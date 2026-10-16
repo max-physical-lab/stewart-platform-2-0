@@ -16,7 +16,8 @@
 // react its moment about the outer one: |R_in| = |m⟂|/a, R_out = −(F⟂ + R_in),
 // m = (L − O) × F (so the axial part of F, at the crank radius, counts);
 // F·A is the axial thrust. e is the total extension; the built rig carries
-// rig.crank_extension of it (the rod forces are the built rig's).
+// rig.crank_extension of it (the rod forces are the built rig's); e = 0 is
+// the reference without any spacer.
 // Crank swing: crank angle range (deg from home) over the samples;
 // one motor encoder turn covers 360°/N of crank.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

@@ -13,10 +13,11 @@ total crank extension E (default the built one, web/assets/rig.json):
   study_accel.png       worst-case translational acceleration (same poses)
 and over the extensions --es (default every one in the data):
   study_threshold.png   smallest collision-free beta vs r: over every ray with
-                        --select (threshold.mjs via select.mjs), else at home
+                        --select (threshold.mjs via select.mjs --threshold,
+                        required), else at home
   study_frontier.png    with --select: stability min(Kt, Kr) vs coverage
-                        relative to the built plate; threshold designs of a
-                        few extensions; dashed: constant Q = J s^2 (the
+                        relative to the built plate; threshold designs of the
+                        extensions; dashed: constant Q = J s^2 (the
                         select.mjs criterion) through the built plate and
                         through the pick
 """
@@ -55,8 +56,10 @@ def load(f: Path) -> list[dict]:
 
 def merged(files: list[Path]) -> dict[tuple, dict]:
     out: dict[tuple, dict] = {}
+    failed = 0
     for f in files:
         for x in load(f):
+            failed += bool(x.get("error"))
             if x.get("error") or x["design"].get("baseline"):
                 continue
             k = key(x)
@@ -64,6 +67,8 @@ def merged(files: list[Path]) -> dict[tuple, dict]:
             if x.get("rays") == [] and prev.get("rays"):  # a home-only run never hides a full one
                 x = {k2: v for k2, v in x.items() if k2 not in ("rays", "sMin", "sMean", "valid", "faults")}
             out[k] = {**prev, **x}
+    if failed:
+        print(f"{failed} failed results left out")
     return out
 
 
@@ -84,8 +89,6 @@ def save(fig, ax, out: Path, name: str, xlabel: str, ylabel: str, log=False, **l
 
 def versus_beta(rows: dict, e: float, out: Path, pick) -> None:
     at_e = [x for k, x in rows.items() if k[2] == e]
-    if not at_e:
-        raise SystemExit(f"--e {e}: no design at this extension (have {sorted({k[2] for k in rows})})")
     radii = sorted({key(x)[0] for x in at_e})
     series = [("sMin", None, "study_coverage.png", r"Workspace coverage $s_{\min}$", False),
               ("fullReach", "stiffT", "study_stiffness.png", r"Worst-case stiffness $K_t$ (N/mm)", True),
@@ -119,11 +122,10 @@ def chosen(have: set, want: list | None) -> list:
     return want
 
 
-def threshold(rows: dict, out: Path, sel: dict | None, want) -> None:
+def threshold(rows: dict, out: Path, sel: dict | None, es: list) -> None:
     """Smallest collision-free beta: over every ray (select.json) or at home."""
     fig, ax, _ = create_figure(dpi=300)
-    if sel and sel["threshold"]:
-        es = chosen({t["design"]["e"] for t in sel["threshold"]}, want)
+    if sel:
         for i, e in enumerate(es):
             pts = sorted((t["design"]["r"], t["design"]["beta"]) for t in sel["threshold"] if t["design"]["e"] == e)
             ax.plot(*zip(*pts), marker=MARKS[i % len(MARKS)], ms=4, lw=1.5, color=colour(i, len(es)),
@@ -131,7 +133,6 @@ def threshold(rows: dict, out: Path, sel: dict | None, want) -> None:
         save(fig, ax, out, "study_threshold.png", r"Plate joint radius $r$ (mm)",
              r"Smallest collision-free $\beta$ (deg)")
         return
-    es = chosen({k[2] for k in rows}, want)
     for i, e in enumerate(es):
         pts = []
         for r in sorted({k[0] for k in rows if k[2] == e}):
@@ -148,12 +149,11 @@ def threshold(rows: dict, out: Path, sel: dict | None, want) -> None:
          r"Smallest collision-free $\beta$ (deg)")
 
 
-def frontier(sel: dict, out: Path, pick, want) -> None:
-    """Stability vs coverage relative to the built plate; threshold designs of a few e."""
+def frontier(sel: dict, out: Path, pick, es: list) -> None:
+    """Stability vs coverage relative to the built plate; threshold designs per e."""
     fig, ax, _ = create_figure(dpi=300)
     ax.plot([r["sMin"] for r in sel["rows"]], [r["J"] for r in sel["rows"]], marker="o", ms=2, ls="none",
             color="0.75", label="valid designs")
-    es = chosen({t["design"]["e"] for t in sel["threshold"] if not t.get("missing")}, want)
     for i, e in enumerate(es):
         pts = [(t["sMin"], t["J"]) for t in sel["threshold"] if t["design"]["e"] == e and not t.get("missing")]
         ax.plot(*zip(*pts), marker=MARKS[i % len(MARKS)], ms=4, ls="none", color=colour(i, len(es)),
@@ -186,17 +186,26 @@ def main() -> None:
     if a.pick is not None and len(a.pick) != 3:
         ap.error("--pick R,BETA,E")
     if a.e is None:
-        a.e = json.loads(RIG.read_text())["crank_extension"]  # KeyError: rig.json predates it, `npm run build`
+        if "crank_extension" not in (rig := json.loads(RIG.read_text())):
+            ap.error(f"{RIG} has no crank_extension: run `npm run build`")
+        a.e = rig["crank_extension"]
     rows = merged(a.studies)
     if a.pick is not None and a.pick not in rows:
         ap.error(f"--pick {a.pick}: no such design in the data")
+    sel = json.loads(a.select.read_text()) if a.select else None
+    if sel is not None and not sel.get("threshold"):
+        ap.error(f"{a.select}: no threshold table (run select.mjs with --threshold)")
+    # every input checked before the first figure is written
+    if not any(k[2] == round(a.e, 3) for k in rows):
+        ap.error(f"--e {a.e}: no design at this extension (have {sorted({k[2] for k in rows})})")
+    es_thr = chosen({t["design"]["e"] for t in sel["threshold"]} if sel else {k[2] for k in rows}, a.es)
+    es_front = chosen({t["design"]["e"] for t in sel["threshold"] if not t.get("missing")}, a.es) if sel else []
     apply_common_style()
     a.out.mkdir(parents=True, exist_ok=True)
-    sel = json.loads(a.select.read_text()) if a.select else None
     versus_beta(rows, round(a.e, 3), a.out, a.pick)
-    threshold(rows, a.out, sel, a.es)
+    threshold(rows, a.out, sel, es_thr)
     if sel:
-        frontier(sel, a.out, a.pick, a.es)
+        frontier(sel, a.out, a.pick, es_front)
 
 
 if __name__ == "__main__":

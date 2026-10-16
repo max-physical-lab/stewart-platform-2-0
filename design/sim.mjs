@@ -5,14 +5,15 @@
 //   J0 (rotor inertia, g·cm²), fill (printed-part effective fill, 0–1),
 //   skew (seed: per-leg command delay drawn from the measured 1.7–2.8 ms,
 //   docs/hardware/servo42d-model.md K7)
-//   -> design/out/sim_<scenario>[_<key><value>…].json
+//   -> design/out/sim_<scenario>[_<key><value>…][_r<r>_b<beta>_e<e>].json: the design
+//   simulated (r, beta, e) + the simulate() result
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { makePlatform } from '../web/kin/platform.js';
 import { ASSUMED, mechModel, PRINT } from '../web/sim/params.js';
 import { SCENARIOS } from '../web/sim/scenarios.js';
 import { simulate } from '../web/sim/sim.js';
 import { loadScene } from './scene.mjs';
-import { builtExtension, designScene } from './variant.mjs';
+import { builtExtension, currentDesign, designScene } from './variant.mjs';
 
 function summary(name, res, mech) {
   const L = res.log.filter((r) => r.t >= 0);
@@ -72,7 +73,7 @@ async function main() {
       density: { ...ASSUMED.density, matte: fill === undefined ? ASSUMED.density.matte : PRINT.density * fill } });
     const t0 = Date.now();
     const res = simulate({ P, mech, servo, ...sc, ...run });
-    writeFileSync(new URL(`./out/sim_${tag}.json`, import.meta.url), JSON.stringify(res));
+    writeFileSync(new URL(`./out/sim_${tag}.json`, import.meta.url), JSON.stringify({ design: currentDesign(scene.rig), ...res }));
     console.log(JSON.stringify({ ...summary(tag, res, mech), ...(run.td ? { tdMs: run.td.map((v) => +(v * 1e3).toFixed(2)) } : {}), ms: Date.now() - t0 }));
   }
 }

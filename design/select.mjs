@@ -2,8 +2,9 @@
 // stop on any ray) against the built plate, worst case over the poses the
 // design reaches (fullReach; full when coverage was not run).
 //   node design/select.mjs a.json b.jsonl … [--threshold threshold.json] [--json out.json]
-// Studies are merged per design (later files win; coverage reclassified with
-// the current rules, as study --reuse does). They must share one built plate
+// Studies are merged per design (later files win, except that a run without
+// coverage never hides one with it; coverage reclassified with the current
+// rules, as study --reuse does; failed/infeasible results are counted). They must share one built plate
 // (the baseline every ratio is against) and one ray set. Prints
 //   threshold   the smallest collision-free β per (e, r) (threshold.mjs) with
 //               its figures — the stiffest plate each (e, r) admits — ranked
@@ -17,7 +18,7 @@
 // Ratios: Kt/Kr stiffness, aT/aR acceleration, vT/vR speed (×built plate);
 // fn lowest natural frequency (Hz), ir load-to-drive inertia ratio.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { reclassify } from './evaluate.mjs';
+import { COVERAGE, reclassify } from './evaluate.mjs';
 
 const OUT = new URL('./out/', import.meta.url);
 const read = (f) => {
@@ -44,12 +45,14 @@ function args(argv) {
 
 export function rowsOf(results) {
   const by = new Map(), bases = new Map(), sets = new Set(); // the built plate is kept apart: it may also be a design
+  let failed = 0;
   for (const x of results) {
-    if (x.error || x.infeasible) continue;
+    if (x.error || x.infeasible) { failed++; continue; }
     const m = x.design.baseline ? bases : by, k = key(x.design), prev = m.get(k) ?? {};
-    if (!x.rays?.length && prev.rays?.length) continue; // a home-only run never hides a full one
+    let y = x.rays?.length ? reclassify(x) : x;
     if (x.rays?.length) sets.add(raySet(x));
-    m.set(k, { ...prev, ...(x.rays?.length ? reclassify(x) : x) });
+    else if (prev.rays?.length) y = Object.fromEntries(Object.entries(x).filter(([f]) => !COVERAGE.includes(f)));
+    m.set(k, { ...prev, ...y });
   }
   if (sets.size > 1) throw new Error(`studies on ${sets.size} different ray sets (--dirs/--seed/--refine): not comparable`);
   const built = [...bases.values()].filter((x) => x.fullReach);
@@ -67,7 +70,7 @@ export function rowsOf(results) {
       const J = Math.min(r.Kt, r.Kr);
       return { ...r, J, Q: J * r.sMin ** 2 / base.sMin ** 2, dyn: Math.min(r.aT, r.aR) };
     });
-  return { rows, base: { design: base.design, sMin: base.sMin, ...B } };
+  return { rows, failed, base: { design: base.design, sMin: base.sMin, ...B } };
 }
 
 const dominates = (b, a) => b.J >= a.J && b.sMin >= a.sMin && b.dyn >= a.dyn
@@ -81,14 +84,17 @@ const fmt = (r) => `e${r.design.e} r${r.design.r} β${r.design.beta}`.padEnd(18)
 
 function main() {
   const a = args(process.argv.slice(2));
-  const { rows, base } = rowsOf(a.files.flatMap(read));
+  const { rows, base, failed } = rowsOf(a.files.flatMap(read));
+  if (failed) console.log(`${failed} failed or infeasible results left out`);
   console.log(`built plate r${base.design.r.toFixed(1)} β${base.design.beta.toFixed(1)}: sMin ${base.sMin.toFixed(2)}`
     + ` Kt ${base.stiffT.toFixed(1)} N/mm Kr ${base.stiffR.toFixed(2)} N·m/° aT ${base.accT.toFixed(1)} m/s²`
     + ` aR ${base.accR.toFixed(0)} rad/s² vT ${base.velT.toFixed(2)} m/s fn ${base.natural.toFixed(1)} Hz ir ${base.inertia.toFixed(1)}`);
   const out = { base, rows, threshold: null, pareto: pareto(rows) };
   if (a.threshold) {
     const at = new Map(rows.map((r) => [key(r.design), r]));
-    out.threshold = read(a.threshold).filter((t) => t.beta !== null).map((t) => at.get(key(t)) ?? { design: t, missing: true });
+    const table = read(a.threshold);
+    if (table.some((t) => !Number.isFinite(t.beta))) throw new Error(`${a.threshold}: rows without a threshold β`);
+    out.threshold = table.map((t) => at.get(key(t)) ?? { design: t, missing: true });
     console.log('\nthreshold (smallest collision-free β per e, r), by Q = J·sMin²:');
     const ranked = out.threshold.filter((r) => !r.missing).sort((x, y) => y.Q - x.Q);
     for (const r of out.threshold.filter((x) => x.missing)) console.log(`  e${r.design.e} r${r.design.r} β${r.design.beta}: no full-model data`);

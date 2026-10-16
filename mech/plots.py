@@ -3,13 +3,14 @@ mechanics: servo model fit/validation, gear-ratio trade-off, simulations.
 
     uv run python -m mech.plots <out_dir> [prefix] [--compare TAG_A,TAG_B]
 
-Inputs: bench raw captures (servo), web/assets/servo.json, design/out/
-mech.json and sim_<scenario>.json (node design/mech.mjs, design/sim.mjs):
-sway/fast at 800 Hz with per-leg delays (sim_{sway,fast}_rate800_skew1);
---compare: push rejection of plate designs, sim_push{,Tilt}_rate800<TAG>
-(design/sim.mjs --design r,beta,e writes TAG = _r<r>_b<beta>_e<e>; an empty
-TAG is the built twin). Make them first:
-    npm run sim -- sway:rate=800,skew=1 fast:rate=800,skew=1 push:rate=800 pushTilt:rate=800
+Inputs (checked before any figure is written): bench raw captures (servo),
+web/assets/servo.json, design/out/mech.json (`npm run mech`) and the sims
+sway/fast at 800 Hz with per-leg delays (sim_{sway,fast}_rate800_skew1):
+    npm run sim -- sway:rate=800,skew=1 fast:rate=800,skew=1
+--compare: push rejection of plate designs (up to 6), sim_push{,Tilt}_rate800<TAG>;
+TAG = _r<r>_b<beta>_e<e> from `npm run sim -- --design r,beta,e push:rate=800
+pushTilt:rate=800`, empty = the built twin (`npm run sim -- push:rate=800
+pushTilt:rate=800`). Legends use the design the sim recorded (or the tag).
 """
 
 from __future__ import annotations
@@ -83,22 +84,40 @@ def ratio_fig(out: Path, pre: str) -> None:
            r"Gear ratio $N$", r"Capability / maximum", fontsize=10, loc="center right")
 
 
-def _design_label(tag: str) -> str:
-    if not tag:
-        return "built plate (cad/plate_design.json)"
-    m = re.fullmatch(r"_r([\d.]+)_b([\d.]+)_e([\d.]+)", tag)
-    if not m:
-        raise ValueError(f"--compare tag {tag!r}: want _r<r>_b<beta>_e<e> or empty (the built twin)")
-    return rf"$r = {m[1]}$ mm, $\beta = {m[2]}^\circ$, $e = {m[3]}$ mm"
+PUSH = (("push", 0, "10 N push along x"), ("pushTilt", 3, r"0.5 N$\cdot$m roll push"))
 
 
-def push_figs(out: Path, pre: str, tags: list[str]) -> None:
-    """Pose error under a held external push, two plate designs overlaid."""
-    labels = [_design_label(tag) for tag in tags]
-    for name, k, what in (("push", 0, "10 N push along x"), ("pushTilt", 3, r"0.5 N$\cdot$m roll push")):
+def _label(tag: str, data: dict, path: Path) -> str:
+    """Legend from the design the sim recorded; older sims: from the tag."""
+    d = data.get("design")
+    if d is None:
+        m = re.fullmatch(r"_r([\d.]+)_b([\d.]+)_e([\d.]+)", tag)
+        if not m:
+            raise SystemExit(f"{path.name}: no design recorded, re-run design/sim.mjs")
+        d = {"r": float(m[1]), "beta": float(m[2]), "e": float(m[3])}
+    return rf"$r = {d['r']:g}$ mm, $\beta = {d['beta']:g}^\circ$, $e = {d['e']:g}$ mm"
+
+
+def load_push(tags: list[str]) -> dict:
+    """{scenario: [(label, log)]} for the compared designs (all files read first)."""
+    if len(tags) > len(TAB):
+        raise SystemExit(f"--compare: at most {len(TAB)} designs")
+    runs = {}
+    for name, _, _ in PUSH:
+        for tag in tags:
+            path = OUT / f"sim_{name}_rate800{tag}.json"
+            if not path.exists():
+                raise SystemExit(f"missing {path} (see the header of mech/plots.py)")
+            data = json.loads(path.read_text())
+            runs.setdefault(name, []).append((_label(tag, data, path), [r for r in data["log"] if r["t"] >= 0]))
+    return runs
+
+
+def push_figs(out: Path, pre: str, runs: dict) -> None:
+    """Pose error under a held external push, plate designs overlaid."""
+    for name, k, what in PUSH:
         fig, ax = fig_ax()
-        for tag, label, c in zip(tags, labels, TAB):
-            log = [r for r in json.loads((OUT / f"sim_{name}_rate800{tag}.json").read_text())["log"] if r["t"] >= 0]
+        for (label, log), c in zip(runs[name], TAB):
             ax.plot([r["t"] for r in log], [r["pose"][k] - r["target"][k] for r in log], color=c, lw=1.5,
                     label=label)
         unit = "mm" if k < 3 else "deg"
@@ -134,13 +153,17 @@ def main(argv: list[str]) -> None:
     ap.add_argument("prefix", nargs="?", default="")
     ap.add_argument("--compare", type=lambda s: s.split(","), help="TAG_A,TAG_B (sim tags; empty = built twin)")
     a = ap.parse_args(argv)
-    out, pre, tags = a.out, a.prefix, a.compare
+    out, pre = a.out, a.prefix
+    need = [OUT / "mech.json"] + [OUT / f"sim_{n}_rate800_skew1.json" for n in ("sway", "fast")]
+    if missing := [str(p) for p in need if not p.exists()]:
+        raise SystemExit(f"missing {missing} (see the header of mech/plots.py)")
+    runs = load_push(a.compare) if a.compare else None
     out.mkdir(parents=True, exist_ok=True)
     servo_figs(out, pre)
     ratio_fig(out, pre)
     sim_figs(out, pre)
-    if tags:
-        push_figs(out, pre, tags)
+    if runs:
+        push_figs(out, pre, runs)
 
 
 if __name__ == "__main__":

@@ -74,10 +74,11 @@ export function variant(rig, { r, beta }) {
 // Crank extension (a leg change: docs/mechanics.md §5): every leg's crank
 // (and the chain above it) slides outward along its motor axis A, on a
 // spacer (radius rig.gearbox.output_hub_r) from the crank hub's old face to
-// its new one — the same operation as the build's twin/extension.py, which
-// the built spacers (legs/leg_i/crank/extension) stay from: they sit on the
-// gearbox face, the new one abuts them. e is the total extension; the built
-// rig already carries rig.crank_extension of it (the result carries e).
+// its new one — the same operation as the build's twin/extension.py. The
+// built spacers (legs/leg_i/crank/extension) stay on the gearbox face and the
+// new one abuts them. e is the total extension; the built rig already carries
+// rig.crank_extension of it (the result carries e). Extends a built scene
+// only once (the study spacer `ext-i` is not a built part).
 // The drive stays put, so the lower joints move; the mounts stay bolted where
 // they were — the result does not close at home until variant() re-solves it.
 // joint_limits.json stays valid: only A (unlimited) changes.
@@ -86,6 +87,7 @@ export function extend(scene, rig, e) {
   if (!Number.isFinite(e)) throw new Error(`crank extension ${e}: not a number`);
   if (de < -1e-9) throw new Error(`crank extension ${e} mm: below the built ${built} mm`);
   if (de < 1e-9) return { ...scene, rig };
+  if (scene.catalog.parts.some((p) => p.id.startsWith('ext-'))) throw new Error('scene is already extended by a study');
   const hubR = rig.gearbox?.output_hub_r;
   if (!hubR) throw new Error('rig.json has no gearbox.output_hub_r: run `npm run build`');
   const name = new Map(scene.catalog.parts.map((p) => [p.id, p.name]));

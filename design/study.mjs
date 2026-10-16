@@ -26,14 +26,13 @@ import { cpus } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { makeCollider } from '../web/collide/engine.js';
 import { makeLimits } from '../web/collide/limits.js';
-import { directions, evaluate, reclassify } from './evaluate.mjs';
+import { COVERAGE, directions, evaluate, reclassify } from './evaluate.mjs';
 import { fullModel, reachPoses, taskPoses } from './fullmodel.mjs';
 import { loadScene } from './scene.mjs';
 import { currentDesign, designScene, extend } from './variant.mjs';
 
 const asset = (f) => JSON.parse(readFileSync(new URL(`../web/assets/${f}`, import.meta.url)));
 
-const COVERAGE = ['valid', 'faults', 'sMin', 'sMean', 'sigmaMinWorst', 'kappaWorst', 'home', 'rays', 'refine'];
 const designKey = (d) => {
   if (![d.r, d.beta, d.e].every(Number.isFinite)) throw new Error(`design without r, beta, e: ${JSON.stringify(d)}`);
   return [d.r, d.beta, d.e].map((v) => v.toFixed(3)).join('/');
@@ -97,7 +96,6 @@ function parse(argv) {
   else {
     if (!a.r || !a.beta) throw new Error('need --r and --beta (or --designs)');
     const [rs, bs, es] = [range(a.r, 'r'), range(a.beta, 'beta'), a.e ? range(a.e, 'e') : [null]];
-    if (es.some((e) => e !== null && e < 0)) throw new Error('--e must be >= 0');
     designs = es.flatMap((e) => rs.flatMap((r) => bs.map((beta) => ({ r, beta, e }))));
   }
   const opts = { dirs: int('dirs', 0), seed: int('seed', 1), refine: int('refine', 0),
@@ -128,6 +126,8 @@ const fmt = (res) => {
 async function main() {
   const { designs, out, workers, opts, reuse } = parse(process.argv.slice(2));
   const built = currentDesign((await loadScene()).rig); // e null -> the built extension
+  const low = designs.filter((d) => d.e !== null && !(d.e >= built.e));
+  if (low.length) throw new Error(`e is the total extension, >= the built ${built.e} mm: ${JSON.stringify(low.slice(0, 3))}`);
   const queue = [{ ...built, baseline: true }, ...designs.map((d) => ({ ...d, e: d.e ?? built.e }))];
   const total = queue.length, results = [];
   mkdirSync(new URL('./out/', import.meta.url), { recursive: true });
