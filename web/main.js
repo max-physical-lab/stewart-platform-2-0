@@ -1,34 +1,45 @@
-// Entry: load model + inventory + rig, expose window.twin for the operator.
+// Entry: load model + catalog + rig, expose window.twin for the operator.
 // The page is read-only by design: no input handlers; drive it via
-// window.twin.* or URL params (?pose=x,y,z,r,p,y&view=az,el,dist&hl=<id prefix>).
+// window.twin.* or URL params (?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>).
 import { createViewer } from './viewer.js';
+import { organize } from './parts.js';
 import { attachRig } from './rig.js';
 
 const status = document.getElementById('status');
-const v = createViewer(document.body);
-const json = async (u) => (await fetch(u)).json();
-const [inv, rig] = await Promise.all([json('./assets/inventory.json'), json('./assets/rig.json')]);
-await v.load('./assets/model.glb');
-const r = attachRig(v, rig);
 
-const byId = new Map(inv.parts.map((p) => [p.id, p]));
-// Select ids by a predicate over inventory rows, or by id prefix.
-const select = (q) => inv.parts
-  .filter(typeof q === 'function' ? q : (p) => p.id.startsWith(q))
-  .map((p) => p.id);
-const name = (id) => rig.names[id];
-
-function setPose(pose) {
-  const out = r.setPose(pose);
-  const fmt = (a) => a.map((x) => x.toFixed(1).padStart(6)).join('');
-  status.textContent = `pose ${fmt(pose)}   ${out.ok ? 'ok' : `UNREACHABLE legs ${out.failed}`}\n`
-    + `crank°${fmt(out.crankDeg)}`;
-  return out;
+async function json(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status} (run \`npm run build\`?)`);
+  return r.json();
 }
 
-window.twin = { ...v, inv, rig, byId, select, name, setPose, kin: r, ready: true };
+async function main() {
+  const v = createViewer(document.body);
+  const [catalog, rig, meshes] = await Promise.all([
+    json('./assets/catalog.json'), json('./assets/rig.json'), v.load('./assets/model.glb')]);
+  const parts = organize(v, meshes, catalog);
+  const kin = attachRig(v, parts.byId, rig);
 
-const q = new URLSearchParams(location.search);
-setPose(q.get('pose') ? q.get('pose').split(',').map(Number) : [0, 0, 0, 0, 0, 0]);
-if (q.get('hl')) v.highlight(select(q.get('hl')), { isolate: q.get('iso') === '1' });
-if (q.get('view')) v.view(...q.get('view').split(',').map(Number));
+  function setPose(pose) {
+    if (!Array.isArray(pose) || pose.length !== 6 || !pose.every(Number.isFinite)) {
+      throw new Error(`pose must be 6 finite numbers [x,y,z,roll,pitch,yaw], got ${pose}`);
+    }
+    const out = kin.setPose(pose);
+    const fmt = (a) => a.map((x) => x.toFixed(1).padStart(6)).join('');
+    status.textContent = `pose ${fmt(pose)}   ${out.ok ? 'ok' : `UNREACHABLE legs ${out.failed}`}\n`
+      + `crank°${fmt(out.crankDeg)}`;
+    return out;
+  }
+
+  window.twin = { ...v, ...parts, catalog, rig, kin, setPose, ready: true };
+
+  const q = new URLSearchParams(location.search);
+  setPose(q.get('pose') ? q.get('pose').split(',').map(Number) : [0, 0, 0, 0, 0, 0]);
+  if (q.get('iso')) parts.isolate(q.get('iso'));
+  if (q.get('view')) v.view(...q.get('view').split(',').map(Number));
+}
+
+main().catch((e) => {
+  status.textContent = `ERROR: ${e.message}`;
+  throw e;
+});

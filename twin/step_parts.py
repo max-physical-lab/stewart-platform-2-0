@@ -1,5 +1,9 @@
 """STEP assembly -> flat list of located solids with stable ids.
 
+Reads the OCAF document directly (not build123d.import_step) because
+Shapr3D attaches its colors to each solid (sub-shape style), which the
+generic importer drops, and because we want the original Unicode names.
+
 Each solid is one renderable/classifiable unit. The id encodes the
 child-index path through the assembly tree (instances of the same product
 share a label, so labels alone are not unique) plus the solid index.
@@ -10,43 +14,98 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from build123d import Shape, Solid, import_step
+from build123d import Solid
+from OCP.IFSelect import IFSelect_RetDone
+from OCP.Quantity import Quantity_Color
+from OCP.STEPCAFControl import STEPCAFControl_Reader
+from OCP.TCollection import TCollection_ExtendedString
+from OCP.TDataStd import TDataStd_Name
+from OCP.TDF import TDF_Label
+from OCP.TDocStd import TDocStd_Document
+from OCP.TopAbs import TopAbs_SOLID
+from OCP.TopExp import TopExp_Explorer
+from OCP.TopLoc import TopLoc_Location
+from OCP.XCAFDoc import (XCAFDoc_ColorGen, XCAFDoc_ColorSurf, XCAFDoc_ColorTool,
+                         XCAFDoc_DocumentTool, XCAFDoc_ShapeTool)
+from OCP.collections import Sequence_TDF_Label
+
+RGB = tuple[float, float, float]  # linear RGB, as OCCT stores it
+# Exporters write the bare B-rep type when a body has no name.
+GENERIC_NAMES = {"COMPOUND", "SOLID", "SHELL", "COMPSOLID"}
 
 
 @dataclass(frozen=True, eq=False)  # identity hash: dict keys
 class Part:
-    id: str  # e.g. "0-3-1#2": child indices below the root, then solid index
-    path: tuple[str, ...]  # human-readable labels along the tree
+    idx: tuple[int, ...]  # child indices below the root
+    path: tuple[str, ...]  # original label names along the tree ("" = unnamed)
     solid: Solid  # already in world coordinates (mm)
-    color: tuple[float, float, float] | None
+    color: RGB | None  # the solid's own CAD color
+    j: int = 0  # solid index inside the leaf shape
+
+    @property
+    def id(self) -> str:  # e.g. "0-3-1#2"; '-' and '#' survive GLTFLoader
+        return "-".join(map(str, self.idx)) + f"#{self.j}"
 
 
-def _rgb(shape: Shape) -> tuple[float, float, float] | None:
-    c = getattr(shape, "color", None)
-    if c is None:
-        return None
-    r, g, b, _ = tuple(c)
-    return (round(r, 3), round(g, 3), round(b, 3))
+def _name(label: TDF_Label) -> str:
+    attr = TDataStd_Name()
+    if label.FindAttribute(TDataStd_Name.GetID_s(), attr):
+        s = attr.Get().ToExtString()
+        # OCAF placeholder or bare type name = unnamed
+        return "" if s.startswith("=>[") or s in GENERIC_NAMES else s
+    return ""
 
 
-def _walk(shape: Shape, idx: tuple[int, ...], path: tuple[str, ...],
-          color, out: list[Part]) -> None:
-    color = _rgb(shape) or color
-    kids = list(getattr(shape, "children", ()) or ())
-    if kids:
-        for i, k in enumerate(kids):
-            _walk(k, idx + (i,), path + (k.label or "?",), color, out)
-        return
-    for j, s in enumerate(shape.solids()):
-        pid = "-".join(map(str, idx)) + f"#{j}"
-        out.append(Part(pid, path, s, _rgb(s) or color))
+def _referred(label: TDF_Label) -> TDF_Label:
+    ref = TDF_Label()
+    return ref if XCAFDoc_ShapeTool.GetReferredShape_s(label, ref) else label
+
+
+def _color(colors: XCAFDoc_ColorTool, shape=None, label=None) -> RGB | None:
+    c = Quantity_Color()
+    for kind in (XCAFDoc_ColorSurf, XCAFDoc_ColorGen):
+        if (shape is not None and colors.GetColor(shape, kind, c)) or \
+           (label is not None and XCAFDoc_ColorTool.GetColor_s(label, kind, c)):
+            return (round(c.Red(), 4), round(c.Green(), 4), round(c.Blue(), 4))
+    return None
 
 
 def load_parts(step: Path) -> list[Part]:
-    root = import_step(str(step))
+    doc = TDocStd_Document(TCollection_ExtendedString("XmlXCAF"))
+    reader = STEPCAFControl_Reader()
+    reader.SetNameMode(True)
+    reader.SetColorMode(True)
+    if reader.ReadFile(str(step)) != IFSelect_RetDone or not reader.Transfer(doc):
+        raise ValueError(f"cannot read STEP {step}")
+    shapes = XCAFDoc_DocumentTool.ShapeTool_s(doc.Main())
+    colors = XCAFDoc_DocumentTool.ColorTool_s(doc.Main())
     out: list[Part] = []
-    # import_step wraps everything in a "root" compound; skip it in labels.
-    _walk(root, (), (), None, out)
+
+    def walk(label, loc: TopLoc_Location, idx, path, inherited) -> None:
+        ref = _referred(label) if XCAFDoc_ShapeTool.IsReference_s(label) else label
+        if ref is not label:
+            loc = loc.Multiplied(XCAFDoc_ShapeTool.GetLocation_s(label))
+        color = _color(colors, label=label) or _color(colors, label=ref) or inherited
+        if XCAFDoc_ShapeTool.IsAssembly_s(ref):
+            kids = Sequence_TDF_Label()
+            XCAFDoc_ShapeTool.GetComponents_s(ref, kids)
+            for i in range(kids.Length()):
+                k = kids.Value(i + 1)
+                walk(k, loc, idx + (i,), path + (_name(k) or _name(_referred(k)),), color)
+            return
+        exp = TopExp_Explorer(XCAFDoc_ShapeTool.GetShape_s(ref), TopAbs_SOLID)
+        j = 0
+        while exp.More():
+            s = exp.Current()
+            out.append(Part(idx, path, Solid(s.Moved(loc)),
+                            _color(colors, shape=s) or color, j))
+            exp.Next()
+            j += 1
+
+    roots = Sequence_TDF_Label()
+    shapes.GetFreeShapes(roots)
+    for i in range(roots.Length()):
+        walk(roots.Value(i + 1), TopLoc_Location(), (), (), None)
     if not out:
         raise ValueError(f"no solids in {step}")
     return out

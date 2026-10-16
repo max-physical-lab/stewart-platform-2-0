@@ -1,5 +1,6 @@
 // Kinematics against the rig extracted from the real STEP (run `npm run build`
-// first). Checks closure, joint coincidence and branch continuity.
+// first). Checks closure, joint coincidence, branch continuity and failure
+// handling.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -8,6 +9,7 @@ import { makePlatform } from '../web/kin/platform.js';
 
 const rig = JSON.parse(readFileSync(new URL('../web/assets/rig.json', import.meta.url)));
 const dist = (a, b) => norm(sub(a, b));
+const wrapAbs = (x) => Math.abs(Math.atan2(Math.sin(x), Math.cos(x)));
 
 // Deterministic pseudo-random poses inside a modest workspace.
 function* poses(n, seed = 7) {
@@ -32,12 +34,9 @@ test('closure: every joint center coincides on both adjacent bodies', () => {
     r.legs.forEach((leg, i) => {
       const g = rig.legs[i];
       const [crank, yoke, rod, rodYoke, fork, mount] = leg.bodies;
-      // lower U-joint center: crank, crank_yoke and rod agree
-      assert.ok(dist(apply(crank, g.lower), apply(rod, g.lower)) < 1e-3);
-      assert.ok(dist(apply(yoke, g.lower), apply(rod, g.lower)) < 1e-3);
-      // upper spherical center: rod, rod_yoke, fork, mount and platform agree
+      for (const T of [crank, yoke]) assert.ok(dist(apply(T, g.lower), apply(rod, g.lower)) < 1e-6);
       const up = apply(r.Tp, g.upper);
-      for (const T of [rod, rodYoke, fork, mount]) assert.ok(dist(apply(T, g.upper), up) < 1e-3);
+      for (const T of [rod, rodYoke, fork, mount]) assert.ok(dist(apply(T, g.upper), up) < 1e-6);
       // mount body is rigidly on the platform (orientation included)
       const probe = [g.upper[0] + 50, g.upper[1], g.upper[2]];
       assert.ok(dist(apply(mount, probe), apply(r.Tp, probe)) < 1e-3);
@@ -45,34 +44,45 @@ test('closure: every joint center coincides on both adjacent bodies', () => {
   }
 });
 
-test('sweep is continuous except the upper gimbal spin (Rr, R3)', () => {
-  // Rr ∥ R3 at home is a true gimbal lock: crossing it spins the fork about
-  // the rod, so q[3] and q[5] may jump (in opposite directions); every other
-  // joint, including the actuated crank, must move smoothly.
+// Sweep a path; all joints but the gimbal spin pair (Rr, R3) stay smooth.
+function sweep(path, steps) {
   const P = makePlatform(rig);
   let prev = null;
-  for (let t = -10; t <= 10; t += 0.05) {
-    const r = P.solve([t, -t / 2, t / 3, t / 2, -t / 3, t / 2]);
-    assert.ok(r.ok);
+  for (let k = 0; k <= steps; k++) {
+    const r = P.solve(path(-1 + (2 * k) / steps));
+    assert.ok(r.ok, `unsolved at step ${k}: ${path(-1 + (2 * k) / steps)}`);
     const q = r.legs.map((l) => l.q);
-    if (prev) q.forEach((qq, i) => [0, 1, 2, 4].forEach((k) => {
-      const d = Math.abs(Math.atan2(Math.sin(qq[k] - prev[i][k]), Math.cos(qq[k] - prev[i][k])));
-      assert.ok(d < 1 * Math.PI / 180, `leg ${i} joint ${k} jumped ${d}`);
+    if (prev) q.forEach((qq, i) => [0, 1, 2, 4].forEach((j) => {
+      const d = wrapAbs(qq[j] - prev[i][j]);
+      assert.ok(d < Math.PI / 180, `leg ${i} joint ${j} jumped ${d} rad at step ${k}`);
     }));
     prev = q;
   }
+}
+
+test('sweep near the gimbal lock is continuous', () => {
+  sweep((t) => [10 * t, -5 * t, 3 * t, 5 * t, -3 * t, 5 * t], 400);
 });
 
-test('pure heave: mirror-pair legs move by equal and opposite crank angles', () => {
+test('sweep exactly through a gimbal-lock pose stays solvable', () => {
+  // Leg 0's Rr ∥ R3 exactly at roll -0.08°, pitch -0.13° (numeric search).
+  sweep((t) => [0, 0, 0.3 * t, -0.08, -0.13, 0], 200);
+});
+
+test('pure heave: mirror-pair legs turn equal and opposite', () => {
   const r = makePlatform(rig).solve([0, 0, 15, 0, 0, 0]);
-  const a = r.crankDeg.map(Math.abs);
-  for (const x of a) assert.ok(Math.abs(x - a[0]) < 0.01); // CAD asymmetry ~1e-3°
-  assert.ok(a[0] > 1);
+  const [a, b, c, d, e, f] = r.crankDeg;
+  for (const x of r.crankDeg) assert.ok(Math.abs(Math.abs(x) - Math.abs(a)) < 0.01);
+  // legs are mirror pairs (0,1) (2,3) (4,5): opposite signs within a pair
+  assert.ok(a * b < 0 && c * d < 0 && e * f < 0 && Math.abs(a) > 1);
 });
 
-test('unreachable pose fails without corrupting state', () => {
+test('partial failure keeps every leg on the previous state', () => {
   const P = makePlatform(rig);
   const before = P.solve([0, 0, 5, 0, 0, 0]).crankDeg;
-  assert.equal(P.solve([0, 0, 400, 0, 0, 0]).ok, false);
+  const r = P.solve([150, 0, 0, 0, 0, 0]); // legs 2 and 5 out of reach
+  assert.equal(r.ok, false);
+  assert.ok(r.legs.some((l) => l.ok), 'pose should fail only some legs');
+  assert.deepEqual(r.crankDeg, before);
   assert.deepEqual(P.solve([0, 0, 5, 0, 0, 0]).crankDeg, before);
 });

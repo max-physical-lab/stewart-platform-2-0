@@ -1,13 +1,13 @@
 // Bind rig.json bodies to meshes and drive them from the kinematics.
 import { makePlatform } from './kin/platform.js';
 
-export function attachRig(viewer, rig) {
-  const { THREE, parts } = viewer;
+export function attachRig(viewer, byId, rig) {
+  const { THREE } = viewer;
   const plat = makePlatform(rig);
   const meshes = (ids) => ids.map((id) => {
-    const m = parts.get(id);
+    const m = byId.get(id);
     if (!m) throw new Error(`rig part missing from model: ${id}`);
-    m.matrixAutoUpdate = false; // we own the world placement
+    m.matrixAutoUpdate = false; // we own the placement (parent groups are identity)
     return m;
   });
   const platformMeshes = meshes(rig.platform.ids);
@@ -15,11 +15,9 @@ export function attachRig(viewer, rig) {
   const legBodies = rig.legs.map((g) =>
     rig.bodies.slice(0, 5).map((b) => meshes(g.bodies[b])));
 
-  const m4 = new THREE.Matrix4();
-  const toM4 = ({ R, t }) => m4.clone().set(
-    R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1);
-  const place = (ms, T) => {
-    const M = toM4(T);
+  const place = (ms, { R, t }) => {
+    const M = new THREE.Matrix4().set(
+      R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1);
     for (const m of ms) { m.matrix.copy(M); m.matrixWorldNeedsUpdate = true; }
   };
 

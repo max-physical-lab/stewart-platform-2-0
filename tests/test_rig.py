@@ -1,9 +1,11 @@
-"""Integration: rig extraction on the committed STEP (~20 s, loads the CAD)."""
+"""Integration: catalog + rig on the committed STEP (~25 s, loads the CAD)."""
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 
+from twin.catalog import build_catalog
 from twin.rig import BODIES, build_rig
 from twin.step_parts import load_parts
 
@@ -16,8 +18,27 @@ def parts():
 
 
 @pytest.fixture(scope="module")
-def rig(parts):
-    return build_rig(parts)
+def catalog(parts):
+    return build_catalog(parts)
+
+
+@pytest.fixture(scope="module")
+def rig(parts, catalog):
+    return build_rig(parts, catalog)
+
+
+def test_every_solid_has_a_cad_color(parts):
+    assert all(p.color is not None for p in parts)
+
+
+def test_catalog_names_unique_and_organized(parts, catalog):
+    names = [catalog["parts"][p.id]["name"] for p in parts]
+    assert len(set(names)) == len(parts) == 212
+    assert {n.split("/")[0] for n in names} == {"frame", "legs", "platform"}
+    for i in range(6):  # every leg has the same inventory
+        leg = sorted(n.split("/", 2)[2] for n in names if n.startswith(f"legs/leg_{i}/"))
+        assert leg == sorted(n.split("/", 2)[2] for n in names if n.startswith("legs/leg_0/"))
+    assert all(e["finish"] in catalog["finishes"] for e in catalog["parts"].values())
 
 
 def test_every_solid_in_exactly_one_body(parts, rig):
@@ -25,24 +46,24 @@ def test_every_solid_in_exactly_one_body(parts, rig):
     for g in rig["legs"]:
         ids += [pid for b in BODIES if b != "mount" for pid in g["bodies"][b]]
     assert sorted(ids) == sorted(p.id for p in parts)
-    assert set(rig["names"]) == {p.id for p in parts}
 
 
 def test_six_identical_legs(rig):
-    legs = rig["legs"]
-    assert [g["index"] for g in legs] == list(range(6))
     for key in ("crank_len", "rod_len"):
-        vals = [g[key] for g in legs]
-        assert max(vals) - min(vals) < 0.01, (key, vals)
+        vals = [g[key] for g in rig["legs"]]
+        assert max(vals) - min(vals) < 1e-3, (key, vals)
 
 
-def test_joint_axes_meet_at_centers(rig):
+def test_joint_axes_meet_and_point_consistently(rig):
     for g in rig["legs"]:
-        assert g["check"]["lower_axes_rms_mm"] < 0.01
-        assert g["check"]["upper_axes_rms_mm"] < 0.01
+        assert g["check"]["lower_axes_rms_mm"] < 1e-3
+        assert g["check"]["upper_axes_rms_mm"] < 1e-3
         assert abs(g["check"]["A_vs_Rc_deg"] - 90) < 0.1
+        a = g["joints"][0]["dir"]
+        radial = g["pivot"] * np.array([1, 1, 0])
+        assert a @ radial > 0, "motor axis A must point outward (gearbox -> hub)"
 
 
 def test_platform_center_is_symmetric(rig):
     x, y, _ = rig["platform"]["center"]
-    assert abs(x) < 0.01 and abs(y) < 0.01
+    assert abs(x) < 1e-3 and abs(y) < 1e-3

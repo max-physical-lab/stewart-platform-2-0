@@ -7,6 +7,7 @@ export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const scale = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const norm = (a) => Math.hypot(a[0], a[1], a[2]);
+export const unit = (a) => scale(a, 1 / norm(a));
 export const cross = (a, b) => [
   a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const DEG = Math.PI / 180;
@@ -35,13 +36,12 @@ export function rot(w, q) {
     z * x * v - y * s, z * y * v + x * s, c + z * z * v];
 }
 
-// Rotation vector (axis * angle) of R; robust near 0, valid below pi.
-export function logR(R) {
-  const c = Math.min(1, Math.max(-1, (R[0] + R[4] + R[8] - 1) / 2));
-  const a = Math.acos(c);
-  const v = [R[7] - R[5], R[2] - R[6], R[3] - R[1]];
-  const k = a < 1e-9 ? 0.5 : a / (2 * Math.sin(a));
-  return scale(v, k);
+// Angle (rad) between rotations A and B, from the trace of A·Bᵀ.
+// atan2 form keeps full precision near 0 (acos of the trace does not).
+export function rotDist(A, B) {
+  const M = mul3(A, tr3(B));
+  const s = Math.hypot(M[7] - M[5], M[2] - M[6], M[3] - M[1]) / 2;
+  return Math.atan2(s, (M[0] + M[4] + M[8] - 1) / 2);
 }
 
 export const T_ID = { R: I3, t: [0, 0, 0] };
@@ -60,25 +60,4 @@ export function poseT(pose, center) {
   const [x, y, z, r, p, yw] = pose;
   const R = mul3(rot([0, 0, 1], yw * DEG), mul3(rot([0, 1, 0], p * DEG), rot([1, 0, 0], r * DEG)));
   return { R, t: add(sub(center, mv3(R, center)), [x, y, z]) };
-}
-
-// Solve A·x = b (n×n, row arrays) by Gaussian elimination, partial pivot.
-export function solve(A, b) {
-  const n = b.length, M = A.map((row, i) => [...row, b[i]]);
-  for (let c = 0; c < n; c++) {
-    let p = c;
-    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
-    [M[c], M[p]] = [M[p], M[c]];
-    for (let r = c + 1; r < n; r++) {
-      const f = M[r][c] / M[c][c];
-      for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
-    }
-  }
-  const x = new Array(n).fill(0);
-  for (let r = n - 1; r >= 0; r--) {
-    let s = M[r][n];
-    for (let k = r + 1; k < n; k++) s -= M[r][k] * x[k];
-    x[r] = s / M[r][r];
-  }
-  return x;
 }

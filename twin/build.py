@@ -1,6 +1,9 @@
-"""CLI: STEP -> web/assets/{model.glb, inventory.json, rig.json}.
+"""CLI: STEP -> web/assets/{model.glb, catalog.json, rig.json}.
 
     uv run python -m twin.build [cad/simplified.step]
+
+Everything is computed before anything is written, so a failing rule or
+geometric check never leaves assets with mismatched ids behind.
 """
 
 from __future__ import annotations
@@ -10,6 +13,9 @@ import sys
 import time
 from pathlib import Path
 
+import numpy as np
+
+from .catalog import build_catalog
 from .glb import write_glb
 from .rig import build_rig
 from .step_parts import Part, load_parts
@@ -19,29 +25,42 @@ ASSETS = ROOT / "web" / "assets"
 DEFAULT_STEP = ROOT / "cad" / "simplified.step"
 
 
-def describe(p: Part) -> dict:
+def _plain(x):
+    """numpy -> JSON-ready; floats rounded only here, at serialization."""
+    if isinstance(x, dict):
+        return {k: _plain(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_plain(v) for v in x]
+    if isinstance(x, np.ndarray):
+        return [_plain(v) for v in x.tolist()]
+    if isinstance(x, (float, np.floating)):
+        return round(float(x), 6)
+    return x
+
+
+def describe(p: Part, entry: dict) -> dict:
     bb = p.solid.bounding_box()
     c = p.solid.center()
-    return {
-        "id": p.id,
-        "path": list(p.path),
-        "volume": round(p.solid.volume, 1),
-        "centroid": [round(c.X, 2), round(c.Y, 2), round(c.Z, 2)],
-        "bbox": [[round(bb.min.X, 2), round(bb.min.Y, 2), round(bb.min.Z, 2)],
-                 [round(bb.max.X, 2), round(bb.max.Y, 2), round(bb.max.Z, 2)]],
-    }
+    return {"id": p.id, **entry, "cad_path": list(p.path),
+            "volume": round(p.solid.volume, 1),
+            "centroid": [round(c.X, 2), round(c.Y, 2), round(c.Z, 2)],
+            "bbox": [[round(v, 2) for v in (bb.min.X, bb.min.Y, bb.min.Z)],
+                     [round(v, 2) for v in (bb.max.X, bb.max.Y, bb.max.Z)]]}
 
 
 def main(argv: list[str]) -> None:
     step = Path(argv[0]) if argv else DEFAULT_STEP
     t0 = time.time()
     parts = load_parts(step)
+    catalog = build_catalog(parts)
+    rig = build_rig(parts, catalog)
+    cat_json = {"source": step.name, "finishes": catalog["finishes"],
+                "parts": sorted((describe(p, catalog["parts"][p.id]) for p in parts),
+                                key=lambda e: e["name"])}
     write_glb(parts, ASSETS / "model.glb")
-    inv = {"source": step.name, "parts": [describe(p) for p in parts]}
-    (ASSETS / "inventory.json").write_text(
-        json.dumps(inv, ensure_ascii=False, indent=1))
-    rig = build_rig(parts)
-    (ASSETS / "rig.json").write_text(json.dumps(rig, ensure_ascii=False, indent=1))
+    (ASSETS / "catalog.json").write_text(json.dumps(cat_json, ensure_ascii=False, indent=1))
+    (ASSETS / "rig.json").write_text(json.dumps(_plain(rig), indent=1))
+    (ASSETS / "inventory.json").unlink(missing_ok=True)  # superseded by catalog.json
     print(f"{len(parts)} solids -> {ASSETS}, {time.time() - t0:.1f}s")
 
 

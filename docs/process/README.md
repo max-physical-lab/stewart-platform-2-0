@@ -23,8 +23,13 @@
 | 17 | ![](17-leg0-rod-and-upper-clamp-at-pose.jpg) | 第 0 腿：運動中的連桿與上夾具 |
 | 18 | ![](18-pitch-10deg-closed-form-solver.jpg) | 改用 closed-form IK 之後：pitch 10° |
 | 19 | ![](19-upper-gimbal-pin-through-eye.jpg) | 上萬向節近拍：銷仍穿在眼孔中心，無分離 |
+| 20 | ![](20-home-pose-rigged.jpg) | 綁定完成後回到 home：所有關節角為 0，跟 CAD 原始姿態一致 |
+| 21 | ![](21-cad-colors-first-try-overexposed.jpg) | 改讀每個 solid 自帶的 Shapr3D 顏色（之前的匯入器會把它丟掉）；光線太亮 |
+| 22 | ![](22-cad-colors-and-finishes.jpg) | 調低光線後：顏色與 Shapr3D 畫面一致；材質依 finish 分（matte / satin / rod / metal / motor / pcb） |
+| 23 | ![](23-name-api-colorize-leg0-ghosted.jpg) | 用名稱操作：`colorize('legs/leg_0/**', 0.12)`，第 0 腿每個零件各一色，其餘半透明 |
 
 ## 結論
 
-- 每腿等效為 RUS：曲柄 68.80 mm、連桿 165.02 mm；下關節兩軸、上關節三軸都交於一點（誤差 0.001 mm）。
-- Rr 與 R3 在 home 位置近乎平行（0.05–0.16°）→ 上萬向節處於 gimbal lock：平台通過 home 附近時，叉會繞連桿軸快速旋轉。
+- 每腿等效為 RUS：曲柄 68.800 mm、連桿 165.016 mm，6 腿完全一致；下關節兩軸、上關節三軸都精確交於一點（殘差 < 1e-6 mm，原始未捨入的資料）。
+- Rr 與 R3 在 home 位置只差 0.127°（6 腿相同），所以上萬向節正處於 gimbal lock：平台通過 home 附近時，叉會繞連桿軸快速旋轉；正好卡死的姿態是第 0 腿 roll −0.08°、pitch −0.13°。
+- 曲柄眼孔軸 R1 和馬達軸 A 之間有 0.48° 的夾角（6 腿相同，CAD 原始幾何）。

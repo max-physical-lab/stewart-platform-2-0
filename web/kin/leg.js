@@ -10,10 +10,12 @@
 // Each subproblem has two branches; the one nearest the previous q is kept,
 // so motion is continuous. Rr and R3 are nearly parallel at home: that is a
 // real gimbal lock — bending across it makes the fork spin on its bearings.
-import { add, apply, compose, cross, dot, logR, mul3, mv3, norm, scale, screw, sub,
-  T_ID, tr3 } from './math.js';
+import { add, apply, compose, cross, dot, mul3, mv3, norm, rot, rotDist, scale,
+  screw, sub, T_ID, tr3, unit } from './math.js';
 
-const unit = (v) => scale(v, 1 / norm(v));
+// Closure tolerances. Rotation is looser: at the gimbal lock PK2's g² sits at
+// float noise (~1e-11) and its square root leaves ~3e-6 rad of residual.
+const POS_TOL_MM = 1e-6, ROT_TOL_RAD = 1e-5;
 const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 
 // PK1: angle about unit w taking u to v (components ⟂ w).
@@ -33,7 +35,7 @@ function pk2(w1, w2, p, q) {
   const g = Math.sqrt(Math.max(0, g2));
   return [g, -g].map((s) => {
     const z = [0, 1, 2].map((i) => alpha * w1[i] + beta * w2[i] + s * n[i]);
-    return [-pk1(w1, q, z), pk1(w2, p, z)];
+    return [pk1(w1, z, q), pk1(w2, p, z)];
   });
 }
 
@@ -48,9 +50,11 @@ export function makeLeg(spec) {
   const { lower, upper } = spec;
   const d0 = unit(sub(upper, lower)); // rod direction at home
   // Derived here, not read from JSON: rounded file values would disagree
-  // with the joint points by ~1e-4 mm and break exact closure.
+  // with the joint points and break exact closure.
   const rodLen = norm(sub(upper, lower));
   const pivot = add(A.p, scale(A.w, dot(sub(lower, A.p), A.w)));
+  const r0 = sub(lower, pivot), c = norm(r0);
+  const e1 = scale(r0, 1 / c), e2 = cross(A.w, e1);
 
   function forward(q) {
     const out = [];
@@ -59,9 +63,7 @@ export function makeLeg(spec) {
     return out;
   }
 
-  // Crank angle θ: |U' - L(θ)| = rod_len, L circling A (two branches).
-  const r0 = sub(lower, pivot), c = norm(r0);
-  const e1 = scale(r0, 1 / c), e2 = cross(A.w, e1);
+  // Crank angle θ: |U' - L(θ)| = rod length, L circling A (two branches).
   function crankAngles(Tt) {
     const u = sub(apply(Tt, upper), pivot);
     const a = dot(u, e1), b = dot(u, e2), h = Math.hypot(a, b);
@@ -72,29 +74,27 @@ export function makeLeg(spec) {
   }
 
   // Joint vector putting the mount body on platform transform Tt.
+  // Returns a fresh q; on failure ok=false and q is a copy of prev.
   function solveQ(Tt, prev) {
+    const fail = { q: [...prev], ok: false, posErr: Infinity, rotErr: Infinity };
     const th = nearest(crankAngles(Tt), [prev[0]]);
-    if (!th) return { q: prev, ok: false, err: Infinity };
+    if (!th) return fail;
     const Tc = screw(A.p, A.w, th[0]);
     const aim = unit(sub(apply(Tt, upper), apply(Tc, lower)));
     const lo = nearest(pk2(Rc.w, R1.w, d0, mv3(tr3(Tc.R), aim)), prev.slice(1, 3));
-    if (!lo) return { q: prev, ok: false, err: Infinity };
+    if (!lo) return fail;
     const Trod = forward([th[0], ...lo, 0, 0, 0])[2];
     const G = mul3(tr3(Trod.R), Tt.R); // Rot(Rr)·Rot(R2)·Rot(R3) must equal G
     const up = nearest(pk2(Rr.w, R2.w, R3.w, mv3(G, R3.w)), prev.slice(3, 5));
-    if (!up) return { q: prev, ok: false, err: Infinity };
-    const H = mul3(tr3(mul3(rot2(Rr.w, up[0]), rot2(R2.w, up[1]))), G);
+    if (!up) return fail;
+    const H = mul3(tr3(mul3(rot(Rr.w, up[0]), rot(R2.w, up[1]))), G);
     const ref = Math.abs(dot(R3.w, [1, 0, 0])) < 0.9 ? [1, 0, 0] : [0, 1, 0];
     const q = [th[0], ...lo, ...up, pk1(R3.w, ref, mv3(H, ref))];
-    // Closure residual: mount body vs platform (position + orientation).
-    const Tm = forward(q)[5];
-    const err = norm(sub(apply(Tm, upper), apply(Tt, upper)))
-      + norm(logR(mul3(Tt.R, tr3(Tm.R))));
-    return { q, ok: err < 1e-6, err };
+    const Tm = forward(q)[5]; // closure: mount body vs platform
+    const posErr = norm(sub(apply(Tm, upper), apply(Tt, upper)));
+    const rotErr = rotDist(Tt.R, Tm.R);
+    return { q, ok: posErr < POS_TOL_MM && rotErr < ROT_TOL_RAD, posErr, rotErr };
   }
 
-  return { joints, forward, solveQ, crankAngles, spec };
+  return { joints, forward, solveQ };
 }
-
-// Pure rotation about an axis through the origin (directions only).
-const rot2 = (w, a) => screw([0, 0, 0], w, a).R;
