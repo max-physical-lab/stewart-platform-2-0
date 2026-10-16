@@ -1,15 +1,20 @@
 // Rigid-body dynamics of the whole platform in crank coordinates q (rad,
 // relative to the CAD angle), from the twin's own kinematics:
 //
-//   M(q) q̈ = τ − g(q)          (velocity-product terms neglected: see below)
+//   M(q) q̈ + h(q, q̇) = τ − g(q)
 //
 // M = Σ_bodies (m·J_vᵀJ_v + J_ωᵀ I_w J_ω) + diag(drive inertia), where J_v,
 // J_ω map crank rates to each body's centroid velocity and angular velocity
 // (cranks, yokes, rods, forks, mounts, plate + payload — every body moves as
 // the closed chain dictates); g = ∂V/∂q from the same Jacobians. Body
 // Jacobians come from central differences in pose space through the exact
-// IK, then x = FK(q) via Newton. Coriolis/centrifugal terms are dropped: at
-// the platform's speeds (crank ≲ 2 rad/s) they are < 1 % of gravity.
+// IK, then x = FK(q) via Newton.
+// h = Coriolis/centrifugal torques. With pose x as coordinates, each body's
+// bias acceleration (its acceleration at ẍ = 0) is the second derivative
+// along the line x + ẋ·t, taken by a central second difference (2 extra IK
+// evaluations); the same for the cranks (β_q). Then, from the virtual work
+// of the bodies (Newton–Euler, incl. ω × Iω) and the drive inertia D on q:
+//   h = Jxᵀ·h_x − Jxᵀ·M_x·Jx·β_q,   h_x = Σ m·J_vᵀ·β_v + J_ωᵀ·(I·β_ω + ω × I·ω)
 import { compose, DEG, mul3, poseT, tr3 } from '../kin/math.js';
 import { inverse, matMul, matVec, solve, transpose, zeros } from './linalg.js';
 import { G } from './params.js';
@@ -64,12 +69,42 @@ export function makeDynamics(P, mech) {
     throw new Error(`FK did not converge for q=${q}`);
   }
 
-  // M(q) and g(q) at a pose (crank coordinates, SI: kg·m², N·m).
-  function model(pose) {
+  // Velocity-product generalized force in pose coordinates (SI) and the
+  // crank bias acceleration β_q, at pose rate xd (pose units/s).
+  function bias(pose, xd, Jv, Jw, Iw) {
+    const m = Math.max(...xd.map(Math.abs));
+    if (!(m > 0)) return { hx: new Array(6).fill(0), bq: new Array(n).fill(0) };
+    const dt = 0.05 / m; // a 0.05 mm/deg step along the motion
+    const at = (s) => bodies(pose.map((x, k) => x + s * xd[k] * dt));
+    const sp = at(1), s0 = bodies(pose), sm = at(-1);
+    const [bp, b0, bm] = [sp, s0, sm].map(all);
+    const bq = s0.legs.map((l, i) => (sp.legs[i].q[0] - 2 * l.q[0] + sm.legs[i].q[0]) / dt ** 2);
+    const hx = new Array(6).fill(0);
+    props.forEach((b, j) => {
+      const bv = [0, 1, 2].map((d) => (bp[j].c[d] - 2 * b0[j].c[d] + bm[j].c[d]) / dt ** 2);
+      const Rdd = bp[j].R.map((x, k) => (x - 2 * b0[j].R[k] + bm[j].R[k]) / dt ** 2);
+      const Rd = bp[j].R.map((x, k) => (x - bm[j].R[k]) / (2 * dt));
+      const vee = (A) => { const D = mul3(A, tr3(b0[j].R)); return [(D[7] - D[5]) / 2, (D[2] - D[6]) / 2, (D[3] - D[1]) / 2]; };
+      const bw = vee(Rdd), w = vee(Rd), I = Iw[j];
+      const Ix = (v) => [0, 1, 2].map((r) => I[3 * r] * v[0] + I[3 * r + 1] * v[1] + I[3 * r + 2] * v[2]);
+      const Iwv = Ix(w), Ib = Ix(bw);
+      const tq = [Ib[0] + w[1] * Iwv[2] - w[2] * Iwv[1], Ib[1] + w[2] * Iwv[0] - w[0] * Iwv[2],
+        Ib[2] + w[0] * Iwv[1] - w[1] * Iwv[0]];
+      for (let a = 0; a < 6; a++) {
+        hx[a] += b.m * (Jv[j][a][0] * bv[0] + Jv[j][a][1] * bv[1] + Jv[j][a][2] * bv[2])
+          + Jw[j][a][0] * tq[0] + Jw[j][a][1] * tq[1] + Jw[j][a][2] * tq[2];
+      }
+    });
+    return { hx, bq };
+  }
+
+  // M(q), g(q) and, given crank rates qd (rad/s), h(q, q̇) at a pose
+  // (crank coordinates, SI: kg·m², N·m).
+  function model(pose, qd = null) {
     const Jq = crankJacobian(pose), Jx = inverse(Jq); // ẋ = Jx q̇
     const plus = H.map((h, k) => { const a = [...pose]; a[k] += h; return all(bodies(a)); });
     const minus = H.map((h, k) => { const a = [...pose]; a[k] -= h; return all(bodies(a)); });
-    const Mx = zeros(6), gx = new Array(6).fill(0);
+    const Mx = zeros(6), gx = new Array(6).fill(0), JV = [], JW = [], IW = [];
     props.forEach((b, j) => {
       const Iw = (R) => mul3(mul3(R, b.I.map((v) => v * 1e-6)), tr3(R)); // kg·m², world
       const Jv = H.map((h, k) => [0, 1, 2].map((d) => (plus[k][j].c[d] - minus[k][j].c[d]) / (2 * h * SI[k])));
@@ -78,6 +113,7 @@ export function makeDynamics(P, mech) {
         return [(D[7] - D[5]) / (2 * s), (D[2] - D[6]) / (2 * s), (D[3] - D[1]) / (2 * s)];
       });
       const I = Iw(plus[0][j].R);
+      JV.push(Jv); JW.push(Jw); IW.push(I);
       for (let a = 0; a < 6; a++) {
         gx[a] += b.m * G * Jv[a][2];
         for (let c = 0; c < 6; c++) {
@@ -87,9 +123,15 @@ export function makeDynamics(P, mech) {
         }
       }
     });
-    const M = matMul(transpose(Jx), matMul(Mx, Jx));
+    const JxT = transpose(Jx), Mq = matMul(JxT, matMul(Mx, Jx)), M = Mq.map((r) => [...r]);
     for (let i = 0; i < n; i++) M[i][i] += mech.driveInertia;
-    return { M, g: matVec(transpose(Jx), gx), Jq, Mx, gx };
+    let h = new Array(n).fill(0);
+    if (qd) {
+      const { hx, bq } = bias(pose, matVec(Jx, qd).map((v, k) => v / SI[k]), JV, JW, IW);
+      const mb = matVec(Mq, bq);
+      h = matVec(JxT, hx).map((x, i) => x - mb[i]);
+    }
+    return { M, g: matVec(JxT, gx), h, Jq, Jx, Mx, gx };
   }
 
   // Gravitational potential (J) at a pose.

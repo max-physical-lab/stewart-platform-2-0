@@ -13,7 +13,7 @@ frame ─A(馬達,主動)→ crank ─Rc→ crank_yoke ─R1→ rod ─Rr→ rod
 
 | 關節 | 位置 | 實體 |
 |---|---|---|
-| A | 馬達 → 減速箱 → hub，同軸 | 主動（減速比未定） |
+| A | 馬達 → 減速箱 → hub，同軸 | 主動（兩級 GT2 皮帶，N = 16，[`mechanics.md`](mechanics.md) §1） |
 | Rc | 曲柄的 6 mm 軸 ↔ 夾具的軸承 | 被動；繞曲柄臂自轉 |
 | R1 | 夾具叉口的軸承 ↔ 連桿端板的舌片銷 | 被動；跟 A 平行（相差 0.46°） |
 | Rr | 連桿 ↔ 上夾具的軸承 | 被動；連桿自轉 |
@@ -43,7 +43,7 @@ frame ─A(馬達,主動)→ crank ─Rc→ crank_yoke ─R1→ rod ─Rr→ rod
 - **Pose** = `[x, y, z, roll, pitch, yaw]`（mm / deg），相對 home，繞平台中心旋轉，`R = Rz(yaw)·Ry(pitch)·Rx(roll)`。
 - **腿編號**：依 pivot 方位角，從 +X 起逆時針排 `leg_0..leg_5`。CAD 裡沒有任何資訊說明哪顆 CAN 位址驅動哪條腿（`motor_id: null`）。
 - **軸向號**（決定各關節角的正負號）：A 從減速箱指向 hub（朝外）；Rc 從 pivot 指向 lower；R1、R2 跟 A 同向；Rr 從 lower 指向 upper；R3 跟 Rr 同向；正角度依右手定則。
-- **曲柄角**是減速箱輸出端的角度；馬達角 = N × 曲柄角（N 未定）。
+- **曲柄角**是減速箱輸出端的角度；馬達角 = N × 曲柄角，N = 16（同向）。
 
 ## 逆運動學（`web/kin/`，closed-form，沒有迭代）
 
@@ -79,5 +79,5 @@ CAD 檔裡的頂座只是順著連桿擺著，**沒有組裝到頂板**。真正
 ## 已知的機構特性
 
 - 上萬向節：鎖上頂板後 R3 垂直，home 時連桿與 R3 夾 26.65°，任務空間內沒有 gimbal lock（舊結論「home 處 gimbal lock」來自未組裝的 CAD 擺位，已推翻）。
-- **還沒建模**：減速箱背隙、馬達力矩極限、Type-II 奇異面的完整分布（條件數只在取樣點上算）。
+- **還沒建模**：減速箱背隙與皮帶彈性、Type-II 奇異面的完整分布（條件數只在取樣點上算）。馬達力矩極限與動力學見 [`mechanics.md`](mechanics.md)。
 - 傾倒（裝配分支翻越）的風險原理見 [`hardware/lessons-from-1.0.md`](hardware/lessons-from-1.0.md#d-機構與安全--原理適用數值要用-20-幾何重算)；2.0 的 Type-II 奇異面還沒計算。

@@ -11,7 +11,8 @@ export function attachCollision(viewer, org, rig, catalog, kin, limitsTable) {
   const { THREE, scene, render } = viewer;
   const geometries = new Map([...org.byId].map(([id, m]) => [id, m.geometry]));
   let collider = null; // BVHs are built on first use
-  const limits = limitsTable && makeLimits(limitsTable, rig);
+  let limits = null, stale = null; // a stale table (other leg geometry) -> mesh checks
+  try { limits = limitsTable && makeLimits(limitsTable, rig); } catch (e) { stale = e.message; }
   const overlay = new THREE.Group();
   overlay.name = 'collision';
   scene.add(overlay);
@@ -92,5 +93,5 @@ export function attachCollision(viewer, org, rig, catalog, kin, limitsTable) {
     org.reset();
   }
 
-  return { inspect, inspectState, inspectJoint, clear, limits: !!limits };
+  return { inspect, inspectState, inspectJoint, clear, limits: !!limits, stale };
 }

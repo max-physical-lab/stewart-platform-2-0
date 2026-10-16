@@ -1201,6 +1201,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "build123d" },
     { name = "numpy" },
+    { name = "scipy" },
 ]
 
 [package.dev-dependencies]
@@ -1216,6 +1217,7 @@ dev = [
 requires-dist = [
     { name = "build123d", specifier = ">=0.13.0" },
     { name = "numpy", specifier = ">=2.5.4" },
+    { name = "scipy", specifier = ">=1.18.1" },
 ]
 
 [package.metadata.requires-dev]

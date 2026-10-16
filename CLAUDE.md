@@ -24,18 +24,19 @@
 ## 日常流程
 
 ```bash
+npm run assets    # 背景跑（~7 min）：build + limits + servo，全部生成物（乾淨 checkout 跑測試前必跑）
 npm run build     # 背景跑；規則不命中或幾何檢查沒過就直接失敗，不會寫出半套資產
 npm run limits    # 背景跑（~5 min）：每個關節單獨掃出幾何極限 → web/assets/joint_limits.json（腿部 CAD 變了才要重跑）
 npm test          # pytest + node --test
 npm run collide -- 0,0,0,0,0,0   # 任意姿態的碰撞報告（零件名、種類、間隙）
-npm run study -- 90:120:10 26:34:1   # 頂板設計掃描（背景跑，數十分鐘）
+npm run study -- --r 90:120:10 --beta 26:34:1 --e 0:40:10   # 設計掃描（背景跑）：碰撞覆蓋 ~1–2 min/設計 + 全模型指標 ~0.2 s/設計；--coverage 0 只算全模型；旗標見 design/study.mjs 檔頭
 npm run servo     # bench 數據 → SERVO42D 模型擬合 → web/assets/servo.json（背景跑）
 npm run mech      # 傳動力學（能力、減速比、皮帶、軸承）→ design/out/mech.json（背景跑）
 npm run sim -- sway:rate=1000   # 馬達→平台完整模擬 → design/out/sim_<tag>.json；情境在 web/sim/scenarios.js
 uv run python -m mech.plots <dir>   # 力學圖（學術格式）
 ```
 
-- **預覽**：`preview_start` → `twin`（`.claude/launch.json`，port 8710）。內建瀏覽器的截圖**常常落後一幀**：操作後等 ~1.5 s 再截；如果左下狀態列顯示的還是舊 pose，就再截一次。Viewer 沒有 rAF 迴圈，每次 API 呼叫完會自己 render。
+- **預覽**：`preview_start` → `twin`（`.claude/launch.json`，port 8710）。內建瀏覽器的截圖**常常落後一幀**：操作後等 ~1.5 s 再截；如果左下狀態列顯示的還是舊 pose，就再截一次。Viewer 平時沒有 rAF 迴圈，每次 API 呼叫完會自己 render；只有模擬播放（`twin.simulate`、`?sim=`）時跑 rAF，`twin.stopSim()` 停止。
 - **辨識零件**：`twin.colorize('legs/leg_0', 0.15)` 給每個零件不同色並回傳 legend，搭配 `twin.view(az, el, dist, [x,y,z])` 對準關節近拍。
 - **CAD 更新時**：使用者重新匯出到 `cad/simplified.step` → build。如果分類規則失敗（體積指紋或子組件名變了），先渲染確認新零件是什麼，再改 `twin/catalog.py` 的規則表，最後跑測試並截圖存檔。
 - 新增零件類型：在 `catalog.py` 加規則與命名 → 如果它屬於運動鏈，再決定它歸哪個剛體（`rig.py` 的 `BODIES` 依名稱前綴歸屬）→ 補測試。

@@ -52,7 +52,7 @@
 | 44 | ![](44-sim-sway-in-viewer-t0.75.jpg) | viewer 播放 sway 模擬 t = 0.75 s：整台平台照模擬結果移動，狀態列顯示誤差、馬達轉矩、RPM |
 | 45 | ![](45-output-bearing-on-motor-pulley.jpg) | 剖視：輸出輪的 15×24 軸承套在馬達輪輪轂上 → 曲柄懸臂負載有一部分經馬達輪傳到馬達軸 |
 | 46 | ![](46-servo-fit-steps.png) | SERVO42D acc=0 步階：量測 vs 擬合模型（2–180°），相對 RMS 7.1 % |
-| 47 | ![](47-servo-validation-acc240.png) | acc=240 步階（未參與主擬合）：時間最優梯形 + ACC 1.5 倍後 RMS 5.9 % |
+| 47 | ![](47-servo-validation-acc240.png) | acc=240 步階（主擬合未用；用來定 FF 與 ACC 兩個參數，屬樣本內）：時間最優梯形 + ACC 1.5 倍後 RMS 5.9 % |
 | 48 | ![](48-servo-track-phase.png) | 正弦追蹤相位（驗證）：0.5–30 Hz 誤差 ≤ 4.3° |
 | 49 | ![](49-ratio-tradeoff.png) | 減速比取捨：旋轉加速度在 N = 16 最大、平移在 21；速度 ∝ 1/N → 16 是好選擇 |
 | 50 | ![](50-sim-sway-pose.png) | sway 模擬（400 Hz F5）：姿態追蹤誤差 < 0.42 mm |

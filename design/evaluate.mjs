@@ -8,9 +8,11 @@
 // of reach / IK branch jump, a joint past its swept range, a part collision,
 // or clearance below CLEAR. Only the top plate is being designed, so each
 // stop is classed: 'design' = the plate layout's fault (legs hitting each
-// other, anything hitting the plate or its mounts, a singular branch jump);
-// 'range' = a motion-range limit of the fixed leg/drive design (one leg's own
-// parts, joint ranges, leg vs frame, reach). Stability is the Jacobian of crank angles w.r.t.
+// other, anything touching the plate or a mount — where the mounts sit is the
+// plate design — or a singular branch jump); 'range' = a motion-range limit
+// of the fixed leg/drive design (one leg's own parts below its mount, joint
+// ranges, leg vs frame, reach). A crank extension e (variant.mjs extend) is a
+// leg change: what it causes is classed like any other leg limit. Stability is the Jacobian of crank angles w.r.t.
 // pose (rotations scaled by L): σ_min = worst-direction stiffness factor
 // (platform stiffness = k_motor·σ²), κ = σ_max/σ_min (isotropy).
 import { compose, DEG, poseT } from '../web/kin/math.js';
@@ -20,7 +22,7 @@ import { poseState } from '../web/kin/placement.js';
 export const HALF = [25, 25, 25, 15, 15, 20];
 export const CLEAR = 1.5; // mm, minimum part clearance (deliberate gaps are 2 mm)
 const L = 100; // mm, characteristic length for rotations
-const S_MAX = 1.5, STEP = 0.1, REFINE = 3;
+const S_MAX = 1.5, STEP = 0.1; // walk; then `refine` bisections: s resolution STEP/2^refine
 
 // 12 axis directions + 20 seeded random combined ones (unit, normalized space).
 export function directions(n = 20, seed = 11) {
@@ -74,7 +76,8 @@ export function jacobian(P, pose) {
 }
 
 const DESIGN_KINDS = new Set(['leg-leg', 'leg-plate', 'mount-mount', 'plate-frame']);
-const cls = (kind) => (DESIGN_KINDS.has(kind) ? 'design' : 'range');
+const onPlate = (name) => name.startsWith('platform/') || /^legs\/leg_\d+\/mount\//.test(name);
+const cls = ({ kind, a, b }) => (DESIGN_KINDS.has(kind) || onPlate(a) || onPlate(b) ? 'design' : 'range');
 
 // First violated constraint at pose (null if fine); design faults first.
 function violation(P, C, rig, limits, pose) {
@@ -85,20 +88,29 @@ function violation(P, C, rig, limits, pose) {
     return { type: jump ? 'branch' : 'reach', cls: jump ? 'design' : 'range', legs: bad };
   }
   const rep = C.check(poseState(rig, r), { margin: CLEAR, limits });
-  const hits = [...rep.collisions].sort((x, y) => (cls(y.kind) === 'design') - (cls(x.kind) === 'design'));
-  const near = rep.near.filter((n) => n.d < CLEAR)
-    .sort((x, y) => (cls(y.kind) === 'design') - (cls(x.kind) === 'design'));
+  const hits = [...rep.collisions].sort((x, y) => (cls(y) === 'design') - (cls(x) === 'design'));
+  const near = rep.near.filter((n) => n.d < CLEAR).sort((x, y) => (cls(y) === 'design') - (cls(x) === 'design'));
   const c = hits[0], n = near[0];
-  if (c && (cls(c.kind) === 'design' || !n || cls(n.kind) !== 'design')) {
+  if (c && (cls(c) === 'design' || !n || cls(n) !== 'design')) {
     return c.kind === 'joint'
       ? { type: 'joint', cls: 'range', leg: c.leg, joint: c.joint, a: c.a, b: c.b }
-      : { type: 'collision', cls: cls(c.kind), kind: c.kind, a: c.a, b: c.b };
+      : { type: 'collision', cls: cls(c), kind: c.kind, a: c.a, b: c.b };
   }
-  if (n) return { type: 'clearance', cls: cls(n.kind), kind: n.kind, a: n.a, b: n.b, d: n.d };
+  if (n) return { type: 'clearance', cls: cls(n), kind: n.kind, a: n.a, b: n.b, d: n.d };
   return null;
 }
 
-export function evaluate(rig, C, limits, dirs = directions()) {
+// Re-derive stop classes, validity and fault count of a stored result with
+// the current rule (results computed before a rule change stay usable).
+export function reclassify(res) {
+  const fix = (st) => (st && (st.type === 'collision' || st.type === 'clearance') ? { ...st, cls: cls(st) } : st);
+  const home = res.home && { ...res.home, violation: fix(res.home.violation) };
+  const rays = res.rays.map((r) => ({ ...r, stop: fix(r.stop) }));
+  const faults = rays.filter((r) => r.stop?.cls === 'design').length;
+  return { ...res, home, rays, faults, valid: !home?.violation && faults === 0 };
+}
+
+export function evaluate(rig, C, limits, dirs = directions(), { refine = 3 } = {}) {
   const P = makePlatform(rig);
   const home = violation(P, C, rig, limits, [0, 0, 0, 0, 0, 0]);
   const homeJ = jacobian(P, [0, 0, 0, 0, 0, 0]);
@@ -115,7 +127,7 @@ export function evaluate(rig, C, limits, dirs = directions()) {
       }
       if (stop) {
         let lo = ok, hi = ok + STEP;
-        for (let k = 0; k < REFINE; k++) {
+        for (let k = 0; k < refine; k++) {
           P.reset(); P.solve(at(lo));
           const mid = (lo + hi) / 2, v = violation(P, C, rig, limits, at(mid));
           if (v) { hi = mid; stop = v; } else lo = mid;

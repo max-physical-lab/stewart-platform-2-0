@@ -1,11 +1,12 @@
 // Simulator pieces: servo parity with the Python fit, mass properties,
-// dynamics consistency (run `npm run build` and `python -m mech.servo_fit` first).
+// dynamics consistency (run `npm run assets` first: build, limits, servo fit).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BoxGeometry } from 'three';
 import { makePlatform } from '../web/kin/platform.js';
 import { makeDynamics } from '../web/sim/dynamics.js';
+import { matVec, solve } from '../web/sim/linalg.js';
 import { meshProps } from '../web/sim/massprops.js';
 import { mechModel } from '../web/sim/params.js';
 import { makeServo } from '../web/sim/servo.js';
@@ -46,8 +47,14 @@ test('mass matrix is symmetric positive definite; gravity matches the potential'
   P.solve(pose);
   const { M, g } = dyn.model(pose);
   for (let i = 0; i < 6; i++) {
-    assert.ok(M[i][i] > 0);
     for (let j = 0; j < 6; j++) assert.ok(Math.abs(M[i][j] - M[j][i]) < 1e-9 * M[i][i]);
+  }
+  const L = M.map(() => new Array(6).fill(0)); // Cholesky succeeds <=> positive definite
+  for (let i = 0; i < 6; i++) {
+    for (let j = 0; j <= i; j++) {
+      const s = M[i][j] - L[i].slice(0, j).reduce((a, x, k) => a + x * L[j][k], 0);
+      if (i === j) { assert.ok(s > 0, `pivot ${i}: ${s}`); L[i][i] = Math.sqrt(s); } else L[i][j] = s / L[j][j];
+    }
   }
   // g = ∂V/∂q: move crank i by δ (others fixed, FK), compare ΔV/δ
   const q = P.lastQ().map((l) => l[0]), d = 1e-5;
@@ -63,4 +70,35 @@ test('FK inverts IK', () => {
   const r = P.solve(pose);
   const x = dyn.fk(r.legs.map((l) => l.q[0]), [0, 0, 0, 0, 0, 0]);
   x.forEach((v, k) => assert.ok(Math.abs(v - pose[k]) < 1e-6, `${x} vs ${pose}`));
+});
+
+// Free inertial motion (actuators cancel gravity exactly, τ = g) conserves
+// kinetic energy ½ q̇ᵀMq̇ only if the velocity-product torques h are right.
+test('Coriolis/centrifugal terms: kinetic energy conserved in free motion', () => {
+  const run = (withH) => {
+    const P = makePlatform(scene.rig), dyn = makeDynamics(P, mech);
+    P.solve([0, 0, 0, 0, 0, 0]);
+    let pose = [0, 0, 0, 0, 0, 0], q = P.lastQ().map((l) => l[0]);
+    const SI = [1e-3, 1e-3, 1e-3, Math.PI / 180, Math.PI / 180, Math.PI / 180];
+    let qd = matVec(dyn.model(pose).Jq, [60, 0, 80, 30, -20, 40].map((v, k) => v * SI[k]));
+    const acc = (qq, vv) => {
+      pose = dyn.fk(qq, pose);
+      const { M, h } = dyn.model(pose, vv);
+      return { qdd: solve(M, (withH ? h : h.map(() => 0)).map((x) => -x)), M };
+    };
+    const energy = (qq, vv) => { const { M } = acc(qq, vv); return 0.5 * vv.reduce((s, v, i) => s + v * matVec(M, vv)[i], 0); };
+    const T0 = energy(q, qd), dt = 2e-3;
+    for (let k = 0; k < 40; k++) { // RK4
+      const f = (qq, vv) => [vv, acc(qq, vv).qdd];
+      const ax = (a, b, c) => a.map((x, i) => x + c * b[i]);
+      const [k1q, k1v] = f(q, qd), [k2q, k2v] = f(ax(q, k1q, dt / 2), ax(qd, k1v, dt / 2));
+      const [k3q, k3v] = f(ax(q, k2q, dt / 2), ax(qd, k2v, dt / 2)), [k4q, k4v] = f(ax(q, k3q, dt), ax(qd, k3v, dt));
+      q = q.map((x, i) => x + (dt / 6) * (k1q[i] + 2 * k2q[i] + 2 * k3q[i] + k4q[i]));
+      qd = qd.map((x, i) => x + (dt / 6) * (k1v[i] + 2 * k2v[i] + 2 * k3v[i] + k4v[i]));
+    }
+    return Math.abs(energy(q, qd) / T0 - 1);
+  };
+  const drift = run(true), without = run(false);
+  assert.ok(drift < 1e-3, `energy drift ${drift}`);
+  assert.ok(without > 10 * drift, `test not sensitive: without h ${without}, with ${drift}`);
 });

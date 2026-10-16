@@ -41,6 +41,8 @@ from .step_parts import Part, load_parts
 
 GT2_PLD = 0.254  # mm, GT2 pitch line below the tip (OD = z·p/π − 2·PLD)
 FIT_MM = 0.05  # registration residual allowed (mm)
+FIT_DEG = 0.2  # and axis direction error (deg)
+VERT_MM = 0.5  # median vertex match (right flip ~0.06 mm, wrong ones > 4 mm)
 ID_BASE = 100  # detailed parts get ids "1<leg>-…", clear of the CAD tree
 
 # (body slug, volume mm³) -> role; the gearbox has no other way to tell
@@ -125,26 +127,38 @@ def _principal(solid: Solid):
     return v, c, w, e
 
 
+def _vertices(solid: Solid) -> np.ndarray:
+    return np.array([(v.X, v.Y, v.Z) for v in solid.vertices()])
+
+
 def register(src: Solid, dst: Solid, axis_src, axis_dst) -> tuple[np.ndarray, np.ndarray]:
     """Isometry (R, t) taking src onto the congruent dst (det R = -1 when
-    dst is a mirror copy): of the 8 principal-frame flips, the one mapping
-    the oriented line axis_src onto axis_dst ((foot, dir) each)."""
+    dst is a mirror copy): of the 8 principal-frame flips, the one that maps
+    the oriented line axis_src onto axis_dst ((foot, dir) each) AND every
+    vertex of src onto a vertex of dst (median distance; the axis alone cannot
+    tell a turn of 180° about itself). Two flips passing both = a symmetric
+    base: refused."""
     vs, cs, ws, es = _principal(src)
     vd, cd, wd, ed = _principal(dst)
     if abs(vs - vd) > 0.005 * vd or np.max(np.abs(ws - wd) / wd) > 0.01:
         raise ValueError(f"gearbox base != motor_block: V {vs:.0f}/{vd:.0f}, I {ws}/{wd}")
-    best = None
+    ps, pd = _vertices(src), _vertices(dst)
+    fits, worst = [], []
     for s in np.array(np.meshgrid([1, -1], [1, -1], [1, -1])).T.reshape(-1, 3):
         r = ed @ np.diag(s) @ es.T
         t = cd - r @ cs
         f, d = r @ axis_src[0] + t, r @ axis_src[1]
         off = f - axis_dst[0]
-        err = np.linalg.norm(off - (off @ axis_dst[1]) * axis_dst[1]) + 100 * (1 - d @ axis_dst[1])
-        if best is None or err < best[0]:
-            best = (err, r, t)
-    if best[0] > FIT_MM:
-        raise ValueError(f"output axis misses motor axis A by {best[0]:.3f}")
-    return best[1], best[2]
+        miss = np.linalg.norm(off - (off @ axis_dst[1]) * axis_dst[1])
+        angle = np.degrees(np.arccos(np.clip(d @ axis_dst[1], -1, 1)))
+        q = ps @ r.T + t
+        vert = float(np.median([np.min(np.linalg.norm(pd - x, axis=1)) for x in q]))  # robust to small CAD edits
+        worst.append((miss, angle, vert))
+        if miss < FIT_MM and angle < FIT_DEG and vert < VERT_MM:
+            fits.append((vert, r, t))
+    if len(fits) != 1:
+        raise ValueError(f"{len(fits)} registrations fit (axis miss mm, angle deg, vertex mm): {worst}")
+    return fits[0][1], fits[0][2]
 
 
 def _moved(p: Part, r: np.ndarray, t: np.ndarray, leg: int) -> Part:
@@ -160,6 +174,17 @@ def _moved(p: Part, r: np.ndarray, t: np.ndarray, leg: int) -> Part:
         tr.Multiply(mirror)
     shape = BRepBuilderAPI_Transform(p.solid.wrapped, tr, True).Shape()
     return replace(p, idx=(ID_BASE + leg,) + p.idx, solid=Solid(shape))
+
+
+def open_belt(z1: int, z2: int, pitch: float, center: float) -> dict:
+    """Open-belt geometry on the pitch circles: small-pulley wrap, teeth in
+    mesh, belt pitch length."""
+    r1, r2 = z1 * pitch / (2 * np.pi), z2 * pitch / (2 * np.pi)
+    phi = np.arcsin((r2 - r1) / center)
+    wrap = np.pi - 2 * phi
+    length = 2 * center * np.cos(phi) + np.pi * (r1 + r2) + 2 * phi * (r2 - r1)
+    return {"wrap_deg": float(np.degrees(wrap)), "teeth_in_mesh": float(z1 * wrap / (2 * np.pi)),
+            "belt_len_mm": float(length), "belt_teeth": float(length / pitch)}
 
 
 def analyze(parts: list[Part]) -> dict:
@@ -188,11 +213,12 @@ def analyze(parts: list[Part]) -> dict:
             zs[r] = band[0]
         z1, z2 = zs[drive]["z"], zs[driven]["z"]
         pitch = [np.pi * (2 * b["tip_r"] + 2 * GT2_PLD) / b["z"] for b in (zs[drive], zs[driven])]
+        center = float(np.linalg.norm(axes[drive] - axes[driven]))
         stages.append({"belt": belt.id, "drive": drive, "driven": driven, "z_drive": z1,
                        "z_driven": z2, "ratio": z2 / z1, "pitch_mm": float(np.mean(pitch)),
-                       "pitch_spread_mm": float(np.ptp(pitch)),
-                       "center_mm": float(np.linalg.norm(axes[drive] - axes[driven])),
-                       "width_mm": float(bb.max.Z - bb.min.Z), "teeth": zs})
+                       "pitch_spread_mm": float(np.ptp(pitch)), "center_mm": center,
+                       "width_mm": float(bb.max.Z - bb.min.Z), "belt_mm3": float(belt.solid.volume),
+                       **open_belt(z1, z2, float(np.mean(pitch)), center), "teeth": zs})
     if len(stages) != 2:
         raise ValueError(f"expected 2 belt stages, found {len(stages)}")
     if np.linalg.norm(axes["motor_pulley"] - axes["output"]) > FIT_MM:

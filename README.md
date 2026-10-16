@@ -11,7 +11,7 @@
 
 ```bash
 uv sync                # Python 3.13 環境（build123d / OCP / numpy）
-npm run build          # STEP → web/assets/{model.glb, catalog.json, rig.json}（約 20–30 秒）
+npm run assets         # 全部生成物：build（STEP → model.glb/catalog/rig，~1 min）+ limits（關節極限，~5 min）+ servo（伺服擬合）
 npm test               # pytest（含整份 STEP 的整合測試）+ node --test（運動學）
 npm run serve          # http://127.0.0.1:8710 唯讀 viewer
 ```

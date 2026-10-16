@@ -1,12 +1,10 @@
 // Design variants. A top-plate design places each leg's upper gimbal center
-// at radius r (mm) and angle φ_pair ± β (deg) on the plate, pairs at 90°,
-// 210°, 330°; each mount keeps its orientation relative to its radial
-// direction. Home is re-solved (level plate, every crank at its CAD angle).
+// at radius r (mm) and angle φ_pair ± β (deg) on the plate, φ_pair = the CAD
+// plate's pair azimuths (rig.platform.pairs, measured by the build); each
+// mount keeps its orientation relative to its radial direction. Home is
+// re-solved (level plate, every crank at its CAD angle).
 import { CylinderGeometry, Matrix4, Quaternion, Vector3 } from 'three';
-import { add, apply, compose, norm, sub } from '../web/kin/math.js';
-
-export const PAIRS = [90, 210, 330];
-const DEG = Math.PI / 180;
+import { add, apply, compose, DEG, norm, sub } from '../web/kin/math.js';
 const az = (p) => Math.atan2(p[1], p[0]);
 const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 const T = ({ R, t }) => ({ R: R.flat(), t });
@@ -15,17 +13,28 @@ const nest = ({ R, t }) => ({ R: [R.slice(0, 3), R.slice(3, 6), R.slice(6, 9)], 
 
 // Per leg: its pair, side (±1) and home gimbal center.
 function layout(rig) {
-  return rig.legs.map((g) => {
+  const pairs = rig.platform.pairs;
+  if (!pairs) throw new Error('rig.json has no platform.pairs: run `npm run build`');
+  const L = rig.legs.map((g) => {
     const U = apply(T(g.mount), g.upper);
-    const pair = PAIRS.reduce((b, p) => (Math.abs(wrap(az(U) - p * DEG)) < Math.abs(wrap(az(U) - b * DEG)) ? p : b));
+    const pair = pairs.reduce((b, p) => (Math.abs(wrap(az(U) - p * DEG)) < Math.abs(wrap(az(U) - b * DEG)) ? p : b));
     return { U, pair, side: Math.sign(wrap(az(U) - pair * DEG)) };
   });
+  for (const p of pairs) { // nearest-pair assignment holds while the built β < 30°
+    const sides = L.filter((l) => l.pair === p).map((l) => l.side).sort();
+    if (sides.join() !== '-1,1') throw new Error(`pair ${p}°: legs on sides ${sides} (built β ≥ 30°?)`);
+  }
+  return L;
 }
 
+// The built rig's (r, β), checked to be the same for every leg.
 export function currentDesign(rig) {
-  const L = layout(rig);
-  return { r: Math.hypot(L[0].U[0], L[0].U[1]),
-    beta: Math.abs(wrap(az(L[0].U) - L[0].pair * DEG)) / DEG };
+  const d = layout(rig).map((l) => ({ r: Math.hypot(l.U[0], l.U[1]),
+    beta: Math.abs(wrap(az(l.U) - l.pair * DEG)) / DEG }));
+  if (d.some((x) => Math.abs(x.r - d[0].r) > 1e-6 || Math.abs(x.beta - d[0].beta) > 1e-6)) {
+    throw new Error(`legs disagree on the plate design: ${JSON.stringify(d)}`);
+  }
+  return d[0];
 }
 
 // Plate lift (from CAD height) closing the leg with its crank at the CAD angle.
@@ -55,12 +64,13 @@ export function variant(rig, { r, beta }) {
   return { ...rig, legs, platform: { ...rig.platform, home: { R: rig.platform.home.R, t: [0, 0, h] }, center } };
 }
 
-// Crank extension: every leg's crank (and the chain above it) slides e mm
-// outward along its motor axis A, on a spacer from the gearbox output face
-// to the hub. The drive stays put, so the lower joints move (base-side
-// motor azimuth/radius change); the mounts stay bolted where they were.
-const SPACER_R = 17.5; // mm, output-pulley hub radius (full_gearbox Part 3)
-const MOVED = ['crank', 'crank_yoke', 'rod', 'rod_yoke', 'fork', 'mount'];
+// Crank extension (a leg change, studied once: docs/mechanics.md §5): every
+// leg's crank (and the chain above it) slides e mm outward along its motor
+// axis A, on a spacer from the gearbox output face to the hub. The drive
+// stays put, so the lower joints move; the mounts stay bolted where they
+// were — the result does not close at home until variant() re-solves it.
+// joint_limits.json stays valid: only A (unlimited) changes.
+const SPACER_R = 17.5; // mm, output-pulley hub radius (cad/full_gearbox.step)
 
 export function extend(scene, rig, e) {
   if (!e) return { ...scene, rig };
@@ -69,7 +79,7 @@ export function extend(scene, rig, e) {
   const geometries = new Map(scene.geometries), parts = [...scene.catalog.parts];
   const legs = rig.legs.map((g, i) => {
     const w = g.joints[0].dir, d = w.map((x) => x * e);
-    for (const b of MOVED) {
+    for (const b of rig.bodies) {
       for (const id of g.bodies[b]) { // the gearbox output (drive/) turns with the crank but stays put
         if (!name.get(id).startsWith(`legs/leg_${i}/drive/`)) {
           geometries.set(id, scene.geometries.get(id).clone().translate(...d));
@@ -88,7 +98,7 @@ export function extend(scene, rig, e) {
     const id = `ext-${i}`;
     geometries.set(id, new CylinderGeometry(SPACER_R, SPACER_R, e, 64)
       .applyMatrix4(new Matrix4().compose(new Vector3(...mid), q, new Vector3(1, 1, 1))));
-    parts.push({ id, name: `legs/leg_${i}/crank/extension` });
+    parts.push({ id, name: `legs/leg_${i}/crank/extension`, finish: 'matte' }); // printed spacer
     const R = T(g.mount).R, Rd = [0, 1, 2].map((k) => R[3 * k] * d[0] + R[3 * k + 1] * d[1] + R[3 * k + 2] * d[2]);
     return {
       ...g,

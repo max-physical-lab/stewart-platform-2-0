@@ -25,7 +25,7 @@ from . import gearbox
 from .catalog import build_catalog
 from .drive import group_inertia, install
 from .glb import write_glb
-from .plate import design_plate, load_design
+from .plate import design_plate, load_design, pair_centers
 from .rig import build_rig
 from .step_parts import Part, load_parts
 
@@ -66,9 +66,10 @@ def main(argv: list[str]) -> None:
     t0 = time.time()
     parts = load_parts(step)
     design = load_design(PLATE_DESIGN)
+    cad_catalog = build_catalog(parts)
+    bolted = [g["plate_holes"] for g in build_rig(parts, cad_catalog)["legs"]]
+    pairs = pair_centers(bolted)  # CAD plate's pair azimuths: fixed by the base symmetry
     if design:
-        cad_catalog = build_catalog(parts)
-        bolted = [g["plate_holes"] for g in build_rig(parts, cad_catalog)["legs"]]
         names = cad_catalog["parts"]
         if not any(e["name"] == "platform/moving_plate" for e in names.values()):
             raise ValueError("plate design given but the CAD has no platform/moving_plate")
@@ -83,6 +84,7 @@ def main(argv: list[str]) -> None:
             {k: v for k, v in s.items() if k != "teeth"} for s in spec["stages"]],
             "groups": group_inertia(gparts, spec)}
     rig = build_rig(parts, catalog)
+    rig["platform"]["pairs"] = pairs
     if gear:
         rig["gearbox"] = gear
     cat_json = {"source": step.name, "finishes": catalog["finishes"],

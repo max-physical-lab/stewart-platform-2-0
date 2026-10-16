@@ -46,7 +46,7 @@ def servo_figs(out: Path, pre: str) -> None:
            r"Normalized position $\theta/\Delta\theta$", fontsize=9, ncol=2)
     fig, ax = fig_ax()
     _steps(ax, ["steps_3000_acc240"], p, (10, 45, 180))
-    finish(fig, ax, out, f"{pre}servo-validation-acc240", r"F5 steps, acc = 240 (held out)",
+    finish(fig, ax, out, f"{pre}servo-validation-acc240", r"F5 steps, acc = 240 (fits FF, ACC)",
            r"Time $t$ (ms)", r"Normalized position $\theta/\Delta\theta$", fontsize=9)
     rows = [r for r in json.loads(F.OUT.read_text())["track"] if r["amp_deg"] == 10]
     rows.sort(key=lambda r: r["freq_hz"])

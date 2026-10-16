@@ -6,8 +6,8 @@
 //   servo (DT):           α_cmd from the fitted cascade (servo.js), torque J0·α_cmd
 //   drive:                rigid belts, crank torque η·N·J0·α_cmd, rotor + pulleys
 //                         reflected (params.js driveInertia)
-//   mechanism (1 ms):     M(q), g(q) at the current pose (dynamics.js)
-//   integration (DT):     M q̈ = τ − g, semi-implicit Euler
+//   mechanism (1 ms):     M(q), g(q), h(q, q̇) at the current state (dynamics.js)
+//   integration (DT):     M q̈ = τ − g − h, semi-implicit Euler
 //
 // Motor angles are relative to the home pose (the encoder zero is taken
 // there, as the firmware does with 0x92 at enable).
@@ -19,6 +19,13 @@ import { makeServo } from './servo.js';
 export function simulate({ P, mech, servo, trajectory, duration, rate = 400, speed = 3000,
   acc = 0, settle = 0.3, logEvery = 1e-3 }) {
   const dyn = makeDynamics(P, mech), n = P.legs.length, N = mech.ratio, dt = servo.dt;
+  const every = (period, what) => { // a whole number of DT steps, or refuse
+    const k = Math.round(period / dt);
+    if (k < 1 || Math.abs(k * dt - period) > 1e-9 * period + 1e-12) {
+      throw new Error(`${what} ${period} s is not a multiple of the servo step ${dt} s`);
+    }
+    return k;
+  };
   const J0 = mech.rotorInertia, eta = mech.efficiency;
   P.reset();
   const home = P.solve([0, 0, 0, 0, 0, 0]);
@@ -33,10 +40,10 @@ export function simulate({ P, mech, servo, trajectory, duration, rate = 400, spe
   };
   const servos = q0.map(() => makeServo(servo, 0));
   let q = [...q0], qd = new Array(n).fill(0), pose = [0, 0, 0, 0, 0, 0];
-  let { M, g } = dyn.model(pose), Minv = inverse(M);
+  let { M, g, h } = dyn.model(pose, qd), Minv = inverse(M);
   const log = [], steps = Math.round((settle + duration) / dt);
-  const hostEvery = Math.round(1 / rate / dt), modelEvery = Math.round(1e-3 / dt);
-  const logStep = Math.round(logEvery / dt);
+  const hostEvery = every(1 / rate, 'host period'), modelEvery = every(1e-3, 'model period');
+  const logStep = every(logEvery, 'log period');
   let target = [0, 0, 0, 0, 0, 0], qT = [...q0], alpha = new Array(n).fill(0);
   // torque statistics over every DT step (log samples alone alias with the
   // host rate): envelope per log interval, global peak, RMS of dτ/dt
@@ -59,19 +66,19 @@ export function simulate({ P, mech, servo, trajectory, duration, rate = 400, spe
       }
     }
     prev = alpha.map((a) => J0 * a);
-    const tau = alpha.map((a, i) => eta * N * J0 * a - g[i]);
+    const tau = alpha.map((a, i) => eta * N * J0 * a - g[i] - h[i]);
     const qdd = matVec(Minv, tau);
     for (let i = 0; i < n; i++) { qd[i] += qdd[i] * dt; q[i] += qd[i] * dt; }
     if (s % modelEvery === 0) {
       pose = dyn.fk(q, pose);
       P.solve(pose); // keep IK branches with the real configuration
-      ({ M, g } = dyn.model(pose));
+      ({ M, g, h } = dyn.model(pose, qd));
       Minv = inverse(M);
     }
     if (s % logStep === 0) {
       log.push({ t: tt, target: [...target], pose: [...pose], q: q.map((x, i) => x - q0[i]),
         qTarget: qT.map((x, i) => x - q0[i]), qd: [...qd], motorTorque: alpha.map((a) => J0 * a),
-        torqueRange: lo.map((x, i) => [x, hi[i]]), gravity: [...g] });
+        torqueRange: lo.map((x, i) => [x, hi[i]]), gravity: [...g], velocityTorque: [...h] });
       lo = lo.map(() => Infinity); hi = hi.map(() => -Infinity);
     }
   }

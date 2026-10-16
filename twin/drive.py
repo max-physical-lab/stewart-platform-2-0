@@ -23,7 +23,7 @@ import re
 import numpy as np
 
 from .catalog import _srgb
-from .gearbox import _moved, _role, mass_props, register
+from .gearbox import _moved, mass_props, register
 from .step_parts import Part
 
 GROUP = {"motor_pulley": "motor", "intermediate": "intermediate", "output": "output",

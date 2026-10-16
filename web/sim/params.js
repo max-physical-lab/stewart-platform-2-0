@@ -4,13 +4,16 @@
 //              has an experiment in docs/mechanics.md that replaces it.
 import { combine, meshProps } from './massprops.js';
 
+export const PRINT = { density: 1240, fill: 0.75 }; // PLA/PETG, ~75 % effective fill (walls + infill)
+
 export const ASSUMED = {
   // densities (kg/m³) by catalog finish (twin/catalog.py FINISHES)
   density: {
-    matte: 1240 * 0.75, // FDM PLA/PETG, ~75 % effective fill (walls + infill)
+    matte: PRINT.density * PRINT.fill, // FDM PLA/PETG
     metal: 7850, // steel screws, inserts, bearings
     rod: 2700, // rod / crank shaft taken as aluminium
     clear: 1190, // acrylic moving plate
+    belt: 1200, // GT2 belt: polyurethane/neoprene with glass cords
   },
   // 42-size stepper, 40 mm body (CAD: stepper volume / 42² face ≈ 37–40 mm)
   rotorInertia: 54e-7, // kg·m², J0 (typical 42×40 datasheets 54–57 g·cm²)
@@ -37,19 +40,26 @@ export function mechModel(scene, rig, a = ASSUMED) {
   const byId = new Map(scene.catalog.parts.map((e) => [e.id, e]));
   const legs = rig.legs.map((g) => rig.bodies.map((b) => bodyProps(g.bodies[b], scene.geometries, byId, a.density)));
   const plate = bodyProps(rig.platform.ids, scene.geometries, byId, a.density);
-  const ctr = rig.platform.center, h = rig.platform.home.t;
+  // payload offset is given in the plate frame at home -> CAD frame (home = R·x_cad + t)
+  const ctr = rig.platform.center, { R, t } = rig.platform.home;
+  const w = [0, 1, 2].map((k) => ctr[k] + a.payload.c[k] - t[k]);
   const payload = { m: a.payload.m, I: new Array(9).fill(0),
-    c: [ctr[0] + a.payload.c[0], ctr[1] + a.payload.c[1], ctr[2] + a.payload.c[2] - h[2]] };
+    c: [0, 1, 2].map((k) => R[0][k] * w[0] + R[1][k] * w[1] + R[2][k] * w[2]) };
   const gb = rig.gearbox;
   if (!gb) throw new Error('rig.json has no gearbox (build with cad/full_gearbox.step)');
   const iAxis = (grp) => a.density.matte * 1e-15 * gb.groups[grp].I_axis_mm5; // printed pulleys
-  const N = gb.ratio, n2 = gb.stages[1].ratio;
+  const [s1, s2] = gb.stages, N = gb.ratio, n2 = s2.ratio, eta = a.stageEfficiency;
+  // a belt moves at its small pulley's pitch speed: m·r² on that shaft
+  const belt = (s) => a.density.belt * 1e-9 * s.belt_mm3 * ((s.z_drive * s.pitch_mm * 1e-3) / (2 * Math.PI)) ** 2;
   return {
     legs, platform: combine([plate, payload].filter((x) => x.m > 0)), ratio: N,
-    efficiency: a.stageEfficiency ** gb.stages.length,
+    efficiency: eta ** gb.stages.length,
     rotorInertia: a.rotorInertia,
-    // crank-side inertia of everything that spins inside the gearbox
-    driveInertia: N ** 2 * (a.rotorInertia + iAxis('motor')) + n2 ** 2 * iAxis('intermediate'),
-    groups: { motor: iAxis('motor'), intermediate: iAxis('intermediate'), output: iAxis('output') },
+    // crank-side inertia of everything spinning in the gearbox, reflected
+    // through the stage losses (forward power flow): τ_crank = η·N·(τ_m − J·N·q̈)
+    driveInertia: eta ** 2 * N ** 2 * (a.rotorInertia + iAxis('motor') + belt(s1))
+      + eta * n2 ** 2 * (iAxis('intermediate') + belt(s2)),
+    groups: { motor: iAxis('motor'), intermediate: iAxis('intermediate'), output: iAxis('output'),
+      belt1: belt(s1), belt2: belt(s2) },
   };
 }
