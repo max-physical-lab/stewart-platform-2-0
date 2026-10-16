@@ -1,0 +1,169 @@
+"""SERVO42D CAN 協議（手冊 V1.0.9，見 docs/hardware/servo42d/）。
+
+座標慣例：axis = 0x31 累積編碼器，16384/圈，CW 為正。
+所有寫入型設定都以 0x00 讀回驗證，不信任回覆（no-ack 下設定類可能不回）。
+"""
+from __future__ import annotations
+
+import time
+
+from .bridge import Bridge
+
+AXIS_PER_REV = 0x4000
+MODES = {"SR_OPEN": 3, "SR_CLOSE": 4, "SR_vFOC": 5}
+MODE_MAX_RPM = {3: 400, 4: 1500, 5: 3000}
+# 0x00 可讀回的設定碼（實測 2026-10-17 全部有回覆）
+CONFIG_CODES = [0x82, 0x83, 0x9B, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x8B,
+                0x8C, 0x8F, 0x95, 0x9D, 0x98, 0x90, 0x94, 0x9A, 0x9E]
+
+
+def i24(v: int) -> bytes:
+    return (v & 0xFFFFFF).to_bytes(3, "big")
+
+
+def signed(b: bytes) -> int:
+    return int.from_bytes(b, "big", signed=True)
+
+
+class Servo:
+    def __init__(self, br: Bridge, cid: int):
+        self.br, self.id = br, cid
+
+    def frame(self, *payload: int) -> bytes:
+        body = bytes(payload)
+        return body + bytes([(self.id + sum(body)) & 0xFF])
+
+    def send(self, *payload: int, label: str = ""):
+        self.br.send(self.id, self.frame(*payload), label or f"{payload[0]:02x}")
+
+    def query(self, *payload: int, code: int | None = None, timeout: float = 0.05, retries: int = 3):
+        for _ in range(retries):
+            r = self.br.query(self.id, self.frame(*payload), payload[0] if code is None else code, timeout)
+            if r:
+                return r[1]
+        return None
+
+    # ---------- reads ----------
+    def pos(self) -> int | None:
+        r = self.query(0x31)
+        return signed(r[1:7]) if r and len(r) == 8 else None
+
+    def raw35(self) -> int | None:
+        r = self.query(0x35)
+        return signed(r[1:7]) if r and len(r) == 8 else None
+
+    def rpm(self) -> int | None:
+        r = self.query(0x32)
+        return signed(r[1:3]) if r and len(r) == 4 else None
+
+    def err(self) -> int | None:
+        r = self.query(0x39)
+        return signed(r[1:5]) if r and len(r) == 6 else None
+
+    def enabled(self) -> int | None:
+        r = self.query(0x3A)
+        return r[1] if r else None
+
+    def stalled(self) -> int | None:
+        r = self.query(0x3E)
+        return r[1] if r else None
+
+    def run_status(self) -> int | None:
+        r = self.query(0xF1)
+        return r[1] if r else None
+
+    def version(self) -> str | None:
+        r = self.query(0x40)
+        return r.hex() if r else None
+
+    def cfg(self, code: int, sub: int | None = None) -> bytes | None:
+        r = self.query(0x00, code, *([] if sub is None else [sub]), code=code)
+        return r[1:-1] if r else None
+
+    def snapshot(self) -> dict:
+        snap = {f"{c:02X}": (self.cfg(c) or b"").hex() for c in CONFIG_CODES}
+        for c in (0x96, 0x97):
+            for s in (0, 1):
+                snap[f"{c:02X}/{s}"] = (self.cfg(c, s) or b"").hex()
+        snap["40"] = self.version()
+        snap["3A"] = self.enabled()
+        snap["35"] = self.raw35()
+        snap["31"] = self.pos()
+        return snap
+
+    # ---------- config writes（逐項讀回驗證）----------
+    def _verify(self, code: int, want: bytes, sub: int | None = None):
+        got = self.cfg(code, sub)
+        if got is None or not got.endswith(want):
+            raise RuntimeError(f"cfg {code:02X}/{sub} want {want.hex()} got {got and got.hex()}")
+
+    def set_mode(self, mode: int):
+        self.send(0x82, mode)
+        time.sleep(0.15)
+        self._verify(0x82, bytes([mode]))
+
+    def set_current(self, ma: int):
+        """不存 flash 的形式（DLC=5，尾 00）。"""
+        self.send(0x83, ma >> 8, ma & 0xFF, 0x00)
+        time.sleep(0.05)
+        self._verify(0x83, ma.to_bytes(2, "big"))
+
+    def set_microstep(self, n: int):
+        assert 1 <= n <= 255
+        self.send(0x84, n)
+        time.sleep(0.05)
+        self._verify(0x84, bytes([n]))
+
+    def set_pid(self, code: int, kp: int, ki: int, kd: int, kv: int):
+        """code=0x96 vFOC / 0x97 CLOSE。"""
+        a = kp.to_bytes(2, "big") + ki.to_bytes(2, "big")
+        b = kd.to_bytes(2, "big") + kv.to_bytes(2, "big")
+        self.send(code, 0x00, *a)
+        time.sleep(0.03)
+        self.send(code, 0x01, *b)
+        time.sleep(0.05)
+        self._verify(code, a, 0)
+        self._verify(code, b, 1)
+
+    def enable(self, on: bool = True):
+        self.send(0xF3, 1 if on else 0)
+        time.sleep(0.05)
+        if self.enabled() != (1 if on else 0):
+            raise RuntimeError("enable state mismatch")
+
+    def zero(self):
+        self.send(0x92)
+        time.sleep(0.05)
+
+    # ---------- motion（no-ack，送出即返回；板上時間戳在 Capture.sends）----------
+    def speed(self, rpm: int, acc: int, label: str = "F6"):
+        """rpm > 0 = CW = axis 增加。"""
+        d = 0x80 if rpm > 0 else 0x00
+        v = min(abs(rpm), 3000)
+        self.send(0xF6, d | (v >> 8), v & 0xFF, acc, label=label)
+
+    def speed_stop(self, acc: int = 240):
+        self.send(0xF6, 0, 0, acc, label="F6stop")
+
+    def f5(self, axis: int, rpm: int, acc: int, label: str = "F5"):
+        self.send(0xF5, rpm >> 8, rpm & 0xFF, acc, *i24(axis), label=label)
+
+    def f4(self, rel: int, rpm: int, acc: int, label: str = "F4"):
+        self.send(0xF4, rpm >> 8, rpm & 0xFF, acc, *i24(rel), label=label)
+
+    def fd(self, pulses: int, rpm: int, acc: int, label: str = "FD"):
+        d = 0x80 if pulses > 0 else 0x00
+        self.send(0xFD, d | (rpm >> 8), rpm & 0xFF, acc, *abs(pulses).to_bytes(3, "big"), label=label)
+
+    def fe(self, abs_pulses: int, rpm: int, acc: int, label: str = "FE"):
+        self.send(0xFE, rpm >> 8, rpm & 0xFF, acc, *i24(abs_pulses), label=label)
+
+    def safe_stop(self):
+        """所有運動指令的減速停止版（acc≠0），對閒置中的模式無害。"""
+        # 連發同 ID 幀會讓馬達漏收下一個請求（實測 5 連發 → 1 次輪詢逾時），每幀間隔 3 ms
+        self.speed_stop(240)
+        for c in (0xF4, 0xF5, 0xFD, 0xFE):
+            self.br.wait_sent()
+            time.sleep(0.003)
+            self.send(c, 0, 0, 240, 0, 0, 0, label="stop")
+        time.sleep(0.4)
