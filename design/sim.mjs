@@ -1,7 +1,10 @@
 // Run motor-to-platform simulations on the built twin and summarize them.
-//   node design/sim.mjs [scenario[:key=value,…] …]   (default: all scenarios)
+//   node design/sim.mjs [--design r,beta,e] [scenario[:key=value,…] …]   (default: all scenarios)
+//   --design: simulate a plate design variant instead of the built twin
 //   keys: rate (host Hz), speed (F5 RPM), acc (F5 0–255); assumptions:
-//   J0 (rotor inertia, g·cm²), fill (printed-part effective fill, 0–1)
+//   J0 (rotor inertia, g·cm²), fill (printed-part effective fill, 0–1),
+//   skew (seed: per-leg command delay drawn from the measured 1.7–2.8 ms,
+//   docs/hardware/servo42d-model.md K7)
 //   -> design/out/sim_<scenario>[_<key><value>…].json
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { makePlatform } from '../web/kin/platform.js';
@@ -9,6 +12,7 @@ import { ASSUMED, mechModel, PRINT } from '../web/sim/params.js';
 import { SCENARIOS } from '../web/sim/scenarios.js';
 import { simulate } from '../web/sim/sim.js';
 import { loadScene } from './scene.mjs';
+import { designScene } from './variant.mjs';
 
 function summary(name, res, mech) {
   const L = res.log.filter((r) => r.t >= 0);
@@ -19,6 +23,7 @@ function summary(name, res, mech) {
     poseErrMax: [0, 1, 2, 3, 4, 5].map((k) => +max((r) => Math.abs(err(r)[k])).toFixed(3)),
     // worst error vector norms: translation (mm), rotation (deg)
     poseErrNormMax: [0, 3].map((k) => +max((r) => Math.hypot(...err(r).slice(k, k + 3))).toFixed(3)),
+    poseErrNormEnd: [0, 3].map((k) => +Math.hypot(...err(L[L.length - 1]).slice(k, k + 3)).toFixed(4)),
     crankErrMaxDeg: +max((r) => Math.max(...r.q.map((x, i) => Math.abs(x - r.qTarget[i])))) * 180 / Math.PI,
     crankRateMax: +max((r) => Math.max(...r.qd.map(Math.abs))).toFixed(3),
     motorRpmMax: +(max((r) => Math.max(...r.qd.map(Math.abs))) * mech.ratio * 60 / (2 * Math.PI)).toFixed(0),
@@ -30,29 +35,45 @@ function summary(name, res, mech) {
   };
 }
 
+// Per-leg command delays: seeded uniform in the measured 1.7–2.8 ms (K7).
+function legDelays(seed, n = 6) {
+  let x = Math.max(1, Math.round(seed));
+  const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
+  return Array.from({ length: n }, () => 1.7e-3 + 1.1e-3 * rnd());
+}
+
 async function main() {
-  const scene = await loadScene();
+  const argv = process.argv.slice(2), at = argv.indexOf('--design');
+  let scene = await loadScene(), label = '';
+  if (at >= 0) {
+    const [r, beta, e = scene.rig.crank_extension ?? 0] = (argv.splice(at, 2)[1] ?? '').split(',').map(Number);
+    if (![r, beta, e].every(Number.isFinite)) throw new Error('--design r,beta,e');
+    const d = designScene(scene, { r, beta, e });
+    if (!d) throw new Error(`design r=${r} beta=${beta} e=${e}: a leg cannot close at home`);
+    scene = d; label = `_r${r}_b${beta}_e${e}`;
+  }
   const servo = JSON.parse(readFileSync(new URL('../web/assets/servo.json', import.meta.url))).params;
   const P = makePlatform(scene.rig);
   mkdirSync(new URL('./out/', import.meta.url), { recursive: true });
-  const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SCENARIOS);
+  const names = argv.length ? argv : Object.keys(SCENARIOS);
   for (const arg of names) {
     const [name, kv = ''] = arg.split(':'), sc = SCENARIOS[name];
     if (!sc) throw new Error(`unknown scenario ${name}: ${Object.keys(SCENARIOS)}`);
     const opts = Object.fromEntries(kv.split(',').filter(Boolean).map((x) => {
       const [k, v] = x.split('=');
-      if (!['rate', 'speed', 'acc', 'J0', 'fill'].includes(k) || !Number.isFinite(+v)) throw new Error(`bad option ${x}`);
+      if (!['rate', 'speed', 'acc', 'J0', 'fill', 'skew'].includes(k) || !Number.isFinite(+v)) throw new Error(`bad option ${x}`);
       return [k, +v];
     }));
-    const tag = [name, ...Object.entries(opts).map(([k, v]) => `${k}${v}`)].join('_');
-    const { J0, fill, ...run } = opts;
+    const tag = [name, ...Object.entries(opts).map(([k, v]) => `${k}${v}`)].join('_') + label;
+    const { J0, fill, skew, ...run } = opts;
+    if (skew !== undefined) run.td = legDelays(skew);
     const mech = mechModel(scene, scene.rig, { ...ASSUMED,
       rotorInertia: J0 === undefined ? ASSUMED.rotorInertia : J0 * 1e-7,
       density: { ...ASSUMED.density, matte: fill === undefined ? ASSUMED.density.matte : PRINT.density * fill } });
     const t0 = Date.now();
     const res = simulate({ P, mech, servo, ...sc, ...run });
     writeFileSync(new URL(`./out/sim_${tag}.json`, import.meta.url), JSON.stringify(res));
-    console.log(JSON.stringify({ ...summary(tag, res, mech), ms: Date.now() - t0 }));
+    console.log(JSON.stringify({ ...summary(tag, res, mech), ...(run.td ? { tdMs: run.td.map((v) => +(v * 1e3).toFixed(2)) } : {}), ms: Date.now() - t0 }));
   }
 }
 

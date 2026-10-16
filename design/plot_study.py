@@ -1,17 +1,24 @@
 """Design-study figures (academic style, bench/plot_style.py).
 
     uv run python -m design.plot_study OUT_DIR study.json... [--e E] [--pick R,BETA,E]
+        [--select select.json]
 
 Studies are merged per design (r, beta, e): later files add or override
 fields, so coverage, full-model and home-only runs of the same design combine.
 Figures, versus the pair half-angle beta, one line per joint radius r, at
 crank extension E (default 0):
   study_coverage.png    workspace coverage s_min (1 = the whole task workspace)
-  study_stiffness.png   worst-case translational stiffness (full model)
-  study_accel.png       worst-case translational / rotational acceleration
+  study_stiffness.png   worst-case translational stiffness (full model over
+                        the poses the design reaches, study.mjs fullReach)
+  study_accel.png       worst-case translational acceleration (same poses)
 and over every extension in the data:
-  study_threshold.png   smallest beta with a collision-free home, vs r
-  study_tradeoff.png    coverage vs stiffness of every valid design
+  study_threshold.png   smallest collision-free beta vs r: over every ray with
+                        --select (threshold.mjs via select.mjs), else at home
+  study_frontier.png    with --select: stability min(Kt, Kr) vs coverage
+                        relative to the built plate; threshold designs of a
+                        few extensions; dashed: constant Q = J s^2 (the
+                        select.mjs criterion) through the built plate and
+                        through the pick
 """
 
 from __future__ import annotations
@@ -73,13 +80,16 @@ def versus_beta(rows: dict, e: float, out: Path, pick) -> None:
     at_e = [x for k, x in rows.items() if k[2] == e]
     radii = sorted({key(x)[0] for x in at_e})
     series = [("sMin", None, "study_coverage.png", r"Workspace coverage $s_{\min}$", False),
-              ("full", "stiffT", "study_stiffness.png", r"Worst-case stiffness $K_t$ (N/mm)", True),
-              ("full", "accT", "study_accel.png", r"Worst-case acceleration $a_t$ (m/s$^2$)", False)]
+              ("fullReach", "stiffT", "study_stiffness.png", r"Worst-case stiffness $K_t$ (N/mm)", True),
+              ("fullReach", "accT", "study_accel.png", r"Worst-case acceleration $a_t$ (m/s$^2$)", False)]
     for field, sub, name, label, log in series:
         fig, ax, _ = create_figure(dpi=300)
         for i, r in enumerate(radii):
+            # full-model figures only where the plate is buildable (an invalid
+            # design's reach collapses to home and reads falsely stiff)
             pts = sorted((key(x)[1], x[field][sub] if sub else x[field]) for x in at_e
-                         if key(x)[0] == r and field in x and x[field] is not None)
+                         if key(x)[0] == r and field in x and x[field] is not None
+                         and (field == "sMin" or x.get("valid")))
             if pts:
                 ax.plot(*zip(*pts), marker="o", ms=2.5, lw=1.5, color=colour(i, len(radii)),
                         label=rf"$r = {r:.0f}$ mm")
@@ -92,10 +102,20 @@ def versus_beta(rows: dict, e: float, out: Path, pick) -> None:
         save(fig, ax, out, name, r"Pair half-angle $\beta$ (deg)", label, log, fontsize=8, ncol=2)
 
 
-def threshold(rows: dict, out: Path) -> None:
-    """Smallest beta whose home pose is collision-free (and all larger ones too)."""
-    es = sorted({k[2] for k in rows})
+def threshold(rows: dict, out: Path, sel: dict | None) -> None:
+    """Smallest collision-free beta: over every ray (select.json) or at home."""
     fig, ax, _ = create_figure(dpi=300)
+    if sel and sel["threshold"]:
+        have = {t["design"]["e"] for t in sel["threshold"]}
+        es = [e for e in (0, 5, 10, 20, 40) if e in have]
+        for i, e in enumerate(es):
+            pts = sorted((t["design"]["r"], t["design"]["beta"]) for t in sel["threshold"] if t["design"]["e"] == e)
+            ax.plot(*zip(*pts), marker=MARKS[i % len(MARKS)], ms=4, lw=1.5, color=colour(i, len(es)),
+                    label=rf"$e = {e:.0f}$ mm")
+        save(fig, ax, out, "study_threshold.png", r"Plate joint radius $r$ (mm)",
+             r"Smallest collision-free $\beta$ (deg)")
+        return
+    es = sorted({k[2] for k in rows})
     for i, e in enumerate(es):
         pts = []
         for r in sorted({k[0] for k in rows if k[2] == e}):
@@ -112,22 +132,31 @@ def threshold(rows: dict, out: Path) -> None:
          r"Smallest collision-free $\beta$ (deg)")
 
 
-def tradeoff(rows: dict, out: Path, pick) -> None:
-    """Coverage vs stiffness, every design with both and no plate-caused stop."""
-    es = sorted({k[2] for k in rows})
+def frontier(sel: dict, out: Path, pick) -> None:
+    """Stability vs coverage relative to the built plate; threshold designs of a few e."""
     fig, ax, _ = create_figure(dpi=300)
+    ax.plot([r["sMin"] for r in sel["rows"]], [r["J"] for r in sel["rows"]], marker="o", ms=2, ls="none",
+            color="0.75", label="valid designs")
+    have = {t["design"]["e"] for t in sel["threshold"] if not t.get("missing")}
+    es = [e for e in (0, 5, 10, 20, 40) if e in have]
     for i, e in enumerate(es):
-        pts = [(x["sMin"], x["full"]["stiffT"]) for k, x in rows.items()
-               if k[2] == e and x.get("valid") and x.get("rays") and x.get("full")]
-        if pts:
-            ax.plot(*zip(*pts), marker=MARKS[i % len(MARKS)], ms=3.5, ls="none", color=colour(i, len(es)),
-                    label=rf"$e = {e:.0f}$ mm")
-    ax.axvline(1.0, ls="--", lw=1.5, color="black")
-    if pick in rows and rows[pick].get("full") and "sMin" in rows[pick]:
-        ax.plot([rows[pick]["sMin"]], [rows[pick]["full"]["stiffT"]], marker="o", ms=12, mfc="none",
-                mec="tab:red", mew=1.8, ls="none", label="chosen")
-    save(fig, ax, out, "study_tradeoff.png", r"Workspace coverage $s_{\min}$",
-         r"Worst-case stiffness $K_t$ (N/mm)", log=True, fontsize=8)
+        pts = [(t["sMin"], t["J"]) for t in sel["threshold"] if t["design"]["e"] == e and not t.get("missing")]
+        ax.plot(*zip(*pts), marker=MARKS[i % len(MARKS)], ms=4, ls="none", color=colour(i, len(es)),
+                label=rf"smallest $\beta$, $e = {e:.0f}$ mm")
+    s0 = sel["base"]["sMin"]
+    grid = [0.25 + 0.01 * k for k in range(100)]
+    hit = [r for r in sel["rows"] if pick and key({"design": r["design"]}) == pick]
+    for q, lab in [(1.0, "built plate")] + ([(hit[0]["Q"], "pick")] if hit else []):
+        ax.plot(grid, [q * s0 ** 2 / s ** 2 for s in grid], ls="--", lw=1.0, color="black",
+                label=rf"$Q = {q:.2f}$ ({lab})")
+    ax.plot([s0], [1.0], marker="*", ms=12, ls="none", color="black", label="built plate")
+    if hit:
+        ax.plot([hit[0]["sMin"]], [hit[0]["J"]], marker="o", ms=12, mfc="none", mec="tab:red", mew=1.8,
+                ls="none", label="chosen")
+    ax.set_ylim(0, 1.15 * max(r["J"] for r in sel["rows"]))
+    ax.set_xlim(0.25, 1.25)
+    save(fig, ax, out, "study_frontier.png", r"Workspace coverage $s_{\min}$",
+         r"Stability $\min(K_t, K_r)$ / built plate", fontsize=7, loc="upper right")
 
 
 def main() -> None:
@@ -136,6 +165,7 @@ def main() -> None:
     ap.add_argument("studies", nargs="+", type=Path)
     ap.add_argument("--e", type=float, default=0.0)
     ap.add_argument("--pick", type=lambda s: tuple(round(float(v), 3) for v in s.split(",")))
+    ap.add_argument("--select", type=Path, help="select.mjs --json output")
     a = ap.parse_args()
     if a.pick is not None and len(a.pick) != 3:
         ap.error("--pick R,BETA,E")
@@ -144,9 +174,11 @@ def main() -> None:
         ap.error(f"--pick {a.pick}: no such design in the data")
     apply_common_style()
     a.out.mkdir(parents=True, exist_ok=True)
+    sel = json.loads(a.select.read_text()) if a.select else None
     versus_beta(rows, round(a.e, 3), a.out, a.pick)
-    threshold(rows, a.out)
-    tradeoff(rows, a.out, a.pick)
+    threshold(rows, a.out, sel)
+    if sel:
+        frontier(sel, a.out, a.pick)
 
 
 if __name__ == "__main__":

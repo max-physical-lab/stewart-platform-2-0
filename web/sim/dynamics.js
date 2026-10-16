@@ -39,8 +39,10 @@ export function makeDynamics(P, mech) {
   // World centroid (m) and rotation of a body with props b under T.
   const place = (T, b) => ({ c: [0, 1, 2].map((k) => (T.R[3 * k] * b.c[0] + T.R[3 * k + 1] * b.c[1]
     + T.R[3 * k + 2] * b.c[2] + T.t[k]) * 1e-3), R: T.R });
-  const all = (s) => [...s.legs.flatMap((l, i) => l.T.map((T, k) => place(T, mech.legs[i][k]))),
-    place(s.plate, mech.platform)];
+  const all = (s) => {
+    if (!s) throw new Error('reach boundary: a leg cannot close at a difference point');
+    return [...s.legs.flatMap((l, i) => l.T.map((T, k) => place(T, mech.legs[i][k]))), place(s.plate, mech.platform)];
+  };
   const props = [...mech.legs.flat(), mech.platform];
 
   // Crank angles at a pose and dq/dx (6×6, SI pose units).
@@ -49,7 +51,7 @@ export function makeDynamics(P, mech) {
       const a = [...pose], b = [...pose];
       a[k] += h; b[k] -= h;
       const qa = bodies(a), qb = bodies(b);
-      if (!qa || !qb) throw new Error(`pose ${pose} at the reach boundary`);
+      if (!qa || !qb) throw new Error(`reach boundary: pose ${pose}`);
       return qa.legs.map((l, i) => (l.q[0] - qb.legs[i].q[0]) / (2 * h * SI[k]));
     });
     return transpose(cols);

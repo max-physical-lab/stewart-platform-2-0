@@ -2,7 +2,8 @@
 // deliver and what it can, from the twin's dynamics (web/sim) and the fitted
 // servo (assets/servo.json). -> design/out/mech.json
 //
-// Per workspace sample (home + the evaluate.mjs rays at s = 0.5, 1):
+// Per workspace sample (home + the evaluate.mjs rays at 0.5 and 1 of the
+// built plate's reach along each, fullmodel.mjs reachPoses):
 //   gravity crank torque g(q); per task axis u (SI units) the acceleration
 //   limit a(u) = min_i (τ_lim − sgn(c_i)·g_i)/|c_i|, c = M·Jq·u, τ_lim = η·N·τ_m,
 //   and the speed limit v(u) = min_i (ω_m/N)/|(Jq·u)_i|.
@@ -14,8 +15,9 @@
 // outer (35×47) and inner (15×24, on the motor pulley) bearings, span a,
 // react its moment about the outer one: |R_in| = |m⟂|/a, R_out = −(F⟂ + R_in),
 // m = (L − O) × F (so the axial part of F, at the crank radius, counts);
-// F·A is the axial thrust.
-// Crank swing: crank angle range (deg from home) over the task samples;
+// F·A is the axial thrust. e is the total extension; the built rig carries
+// rig.crank_extension of it (the rod forces are the built rig's).
+// Crank swing: crank angle range (deg from home) over the samples;
 // one motor encoder turn covers 360°/N of crank.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { DEG } from '../web/kin/math.js';
@@ -23,12 +25,14 @@ import { makePlatform } from '../web/kin/platform.js';
 import { matVec, solve } from '../web/sim/linalg.js';
 import { makeDynamics } from '../web/sim/dynamics.js';
 import { mechModel } from '../web/sim/params.js';
-import { directions, HALF } from './evaluate.mjs';
+import { makeCollider } from '../web/collide/engine.js';
+import { makeLimits } from '../web/collide/limits.js';
+import { directions, evaluate } from './evaluate.mjs';
+import { MOTOR_RPM, reachPoses } from './fullmodel.mjs'; // smooth-motion limit; loaded curve unknown (E4)
 import { loadScene } from './scene.mjs';
 
 const AXES = ['x', 'y', 'z', 'roll', 'pitch', 'yaw'];
 const SI = [1e-3, 1e-3, 1e-3, DEG, DEG, DEG];
-const MOTOR_RPM = 3000; // measured no-load ceiling (vFOC 3000 mA); loaded curve unknown
 const RPM = (2 * Math.PI) / 60;
 
 function capability(s, N, mech, tauMotor) {
@@ -52,15 +56,19 @@ async function main() {
   const mech = mechModel(scene, scene.rig);
   const P = makePlatform(scene.rig), dyn = makeDynamics(P, mech), rig = scene.rig;
   const tauMotor = mech.rotorInertia * servo.amax; // drive's torque ceiling as fitted
-  const poses = [[0, 0, 0, 0, 0, 0]];
-  for (const d of directions()) for (const s of [0.5, 1]) poses.push(d.map((v, k) => v * s * HALF[k]));
+  const limits = makeLimits(JSON.parse(readFileSync(new URL('../web/assets/joint_limits.json', import.meta.url))), rig);
+  const cov = evaluate(rig, makeCollider(scene), limits, directions()); // ~1 min
+  const poses = reachPoses(cov.rays);
   const samples = [], q0 = P.solve([0, 0, 0, 0, 0, 0]).legs.map((l) => l.q[0]);
   let skipped = 0;
   for (const pose of poses) {
     P.reset();
     if (!P.solve(pose).ok) { skipped++; continue; }
     let model;
-    try { model = dyn.model(pose); } catch { skipped++; continue; } // finite differences cross the reach edge
+    try { model = dyn.model(pose); } catch (e) { // finite differences cross the reach edge
+      if (!/reach boundary/.test(e.message)) throw e;
+      skipped++; continue;
+    }
     const { M, g, Jq } = model;
     const Mmech = M.map((r, i) => r.map((x, j) => x - (i === j ? mech.driveInertia : 0)));
     // rod forces: crank torque = F·arm, arm = ((L − pivot) × u_rod)·A
@@ -112,10 +120,11 @@ async function main() {
     rodForce: { gravityMaxN: Math.max(...samples.flatMap((s) => s.g.map((gi, i) => Math.abs(gi / s.arms[i].arm)))),
       limitMaxN: Math.max(...samples.flatMap((s) => s.arms.map((a) => mech.efficiency * N0 * tauMotor / Math.abs(a.arm)))),
       armMinMm: Math.min(...samples.flatMap((s) => s.arms.map((a) => Math.abs(a.arm) * 1e3))) },
-    bearings: [0, 10, 20, 30, 40].map((e) => {
+    bearings: [0, 5, 10, 20, 30, 40].map((e) => {
       const per = (force) => rig.legs.flatMap((leg, i) => samples.map((s) => {
         const [inner, outer] = leg.drive.supports, A = leg.joints[0].dir, a = outer.s - inner.s;
-        const O = leg.joints[0].point.map((x, k) => x + (outer.s - e) * A[k]); // e: the crank moved out
+        const extra = e - (rig.crank_extension ?? 0); // the crank moved out from where it is built
+        const O = leg.joints[0].point.map((x, k) => x + (outer.s - extra) * A[k]);
         const F = s.arms[i].u.map((x) => x * force(s, i)), r = s.arms[i].L.map((x, k) => (x - O[k]) * 1e-3);
         const m = [r[1] * F[2] - r[2] * F[1], r[2] * F[0] - r[0] * F[2], r[0] * F[1] - r[1] * F[0]];
         const dot = (v) => v[0] * A[0] + v[1] * A[1] + v[2] * A[2];
@@ -130,7 +139,7 @@ async function main() {
         gravity: worst(per((s, i) => Math.abs(s.g[i] / s.arms[i].arm))),
         torqueLimit: worst(per((s, i) => mech.efficiency * N0 * tauMotor / Math.abs(s.arms[i].arm))) };
     }),
-    samples: samples.length, skipped,
+    coverage: { valid: cov.valid, sMin: cov.sMin, sMean: cov.sMean }, samples: samples.length, skipped,
   };
   mkdirSync(new URL('./out/', import.meta.url), { recursive: true });
   writeFileSync(new URL('./out/mech.json', import.meta.url), JSON.stringify(res, null, 1));

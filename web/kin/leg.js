@@ -9,7 +9,8 @@
 //   Rr,R2,R3   upper gimbal matches the platform orientation (PK 2 + PK 1).
 // Each subproblem has two branches; the one nearest the previous q is kept,
 // so motion is continuous. The gimbal locks only where the rod lines up with
-// R3 (the plate normal once the mount is bolted on): 43° away at home.
+// R3 (the plate normal once the mount is bolted on): far from it at home
+// (rig.json legs[].check.home_Rr_vs_R3_deg).
 import { add, apply, compose, cross, dot, mul3, mv3, norm, rot, rotDist, scale,
   screw, sub, T_ID, tr3, unit } from './math.js';
 

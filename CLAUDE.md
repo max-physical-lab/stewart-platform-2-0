@@ -29,10 +29,12 @@ npm run build     # 背景跑；規則不命中或幾何檢查沒過就直接失
 npm run limits    # 背景跑（~5 min）：每個關節單獨掃出幾何極限 → web/assets/joint_limits.json（腿部 CAD 變了才要重跑）
 npm test          # pytest + node --test
 npm run collide -- 0,0,0,0,0,0   # 任意姿態的碰撞報告（零件名、種類、間隙）
-npm run study -- --r 90:120:10 --beta 26:34:1 --e 0:40:10   # 設計掃描（背景跑）：碰撞覆蓋 ~1–2 min/設計 + 全模型指標 ~0.2 s/設計；--coverage 0 只算全模型；旗標見 design/study.mjs 檔頭
+npm run study -- --r 90:120:10 --beta 8:16:1 --e 5:20:5   # 設計掃描（背景跑）：碰撞覆蓋 ~1–2 min/設計 + 全模型指標 ~1 s/設計；e 是總延伸（建好的 rig 已含 rig.crank_extension，不能小於它）；--reuse 重用同射線的覆蓋；旗標見 design/study.mjs 檔頭
+node design/threshold.mjs home_scan.json --e 5,10 --r 100:130:5   # 每個 (e, r) 的最小無碰撞 β（先用 study --home-only 1 掃 home；背景跑）
+node design/select.mjs a.json b.jsonl --threshold threshold.json --json select.json   # 合併 study → 門檻設計依 Q = J·s_min² 排序、Pareto；plot_study --select 畫圖
 npm run servo     # bench 數據 → SERVO42D 模型擬合 → web/assets/servo.json（背景跑）
 npm run mech      # 傳動力學（能力、減速比、皮帶、軸承）→ design/out/mech.json（背景跑）
-npm run sim -- sway:rate=1000   # 馬達→平台完整模擬 → design/out/sim_<tag>.json；情境在 web/sim/scenarios.js
+npm run sim -- sway:rate=800,skew=1   # 馬達→平台完整模擬 → design/out/sim_<tag>.json；情境在 web/sim/scenarios.js；skew=種子（每腿延遲 1.7–2.8 ms）；--design r,beta,e 模擬設計變體
 uv run python -m mech.plots <dir>   # 力學圖（學術格式）
 ```
 

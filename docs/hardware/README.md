@@ -8,8 +8,8 @@
 |---|---|---|
 | `frame/` | `base_plate`、`top_plate`（藍）、`walls/wall_0..2`（琥珀）、`center_ring`、`cover`（透明） | 靜止 |
 | `legs/leg_i/drive/` | `motor/`（42 步進 + SERVO42D 驅動板 + 5 mm D 軸 + M3 螺絲 ×4 + 7×3×3 墊柱 ×4，共 15 個 solid）、`motor_block`（白）、`gearbox/`（34 件，來自 `cad/full_gearbox.step`） | 馬達、輸出輪、hub 三者同軸（軸 A）。兩級 GT2 開口皮帶 20T→80T ×2 = **1:16**、中心距 60 mm、帶寬 10 mm、張緊臂 ×2；輸出輪由 35×47×7 和 15×24×5（套在馬達輪輪轂上）支撐。奇數腿鏡像。細節見 [`../mechanics.md`](../mechanics.md) §1 |
-| `legs/leg_i/` 腿部 | `crank`（hub + 6 mm 軸 + 套筒）、`crank_yoke`（夾具 ×2）、`rod`（端板 ×2 + 6 mm 連桿 + 套筒）、`rod_yoke`（夾具 ×2）、`fork`（叉 ×2 + 墊片）、`mount`（三層頂座） | 每個被動關節都是一個軸承座，半徑 11.05 mm（≈608 軸承的外徑 22 mm），套筒把 6 mm 軸轉接到 8 mm 內孔 |
-| `platform/` | `moving_plate`（透明；CAD 原為 Ø220） | 頂座以 3×M3 鎖在頂板下（`twin/mating.py`）。原佈置同對腿在 home 互撞，現行設計 Ø259.4、r=110、β=29°（`cad/plate_design.json`） |
+| `legs/leg_i/` 腿部 | `crank`（hub + 6 mm 軸 + 套筒；設計有曲柄延伸 e 時多一個 Ø35×e 墊片 `crank/extension`，`twin/extension.py`）、`crank_yoke`（夾具 ×2）、`rod`（端板 ×2 + 6 mm 連桿 + 套筒）、`rod_yoke`（夾具 ×2）、`fork`（叉 ×2 + 墊片）、`mount`（三層頂座） | 每個被動關節都是一個軸承座，半徑 11.05 mm（≈608 軸承的外徑 22 mm），套筒把 6 mm 軸轉接到 8 mm 內孔 |
+| `platform/` | `moving_plate`（透明；CAD 原為 Ø220） | 頂座以 3×M3 鎖在頂板下（`twin/mating.py`）。原佈置同對腿在 home 互撞，現行設計 Ø279.4、r=120、β=9°、曲柄延伸 e=5 mm（`cad/plate_design.json`，`docs/mechanics.md` §5） |
 
 機構細節與量測數值見 [`../mechanism.md`](../mechanism.md)。
 

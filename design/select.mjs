@@ -1,0 +1,91 @@
+// Plate selection from design studies: every valid design (no plate-caused
+// stop on any ray) against the built plate, worst case over the poses the
+// design reaches (fullReach; full when coverage was not run).
+//   node design/select.mjs a.json b.jsonl … [--threshold threshold.json] [--json out.json]
+// Studies are merged per design (later files win). Prints
+//   threshold   the smallest collision-free β per (e, r) (threshold.mjs) with
+//               its figures — the stiffest plate each (e, r) admits — ranked
+//               by Q = J·sMin²: stiffness and reach trade like a gear ratio
+//               (crank rate per platform rate c: K ∝ c², range-limited reach
+//               ∝ 1/c), so Q is the stiffness a design delivers per squared
+//               workspace — what the plate geometry adds beyond that trade.
+//               The pick = the threshold design of highest Q
+//   pareto      designs no other beats on stability J = min(Kt, Kr), workspace
+//               sMin and dynamics min(aT, aR) (all relative to the built plate)
+// Ratios: Kt/Kr stiffness, aT/aR acceleration, vT/vR speed (×built plate);
+// fn lowest natural frequency (Hz), ir load-to-drive inertia ratio.
+import { readFileSync, writeFileSync } from 'node:fs';
+
+const OUT = new URL('./out/', import.meta.url);
+const read = (f) => {
+  const text = readFileSync(new URL(f, OUT), 'utf8');
+  return f.endsWith('.jsonl') ? text.split('\n').filter(Boolean).map((l) => JSON.parse(l)) : JSON.parse(text);
+};
+const key = (d) => [d.r, d.beta, d.e ?? 0].map((v) => (+v).toFixed(3)).join('/');
+
+function args(argv) {
+  const a = { files: [], threshold: null, json: null };
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--threshold' || argv[i] === '--json') a[argv[i].slice(2)] = argv[++i];
+    else if (argv[i].startsWith('--')) throw new Error(`bad argument ${argv[i]}`);
+    else a.files.push(argv[i]);
+  }
+  if (!a.files.length) throw new Error('usage: select.mjs study.json… [--threshold t.json] [--json out.json]');
+  return a;
+}
+
+export function rowsOf(results) {
+  const by = new Map();
+  for (const x of results) {
+    if (x.error || x.infeasible) continue;
+    const k = key(x.design), prev = by.get(k) ?? {};
+    if (!x.rays?.length && prev.rays?.length) continue; // a home-only run never hides a full one
+    by.set(k, { ...prev, ...x });
+  }
+  const base = [...by.values()].find((x) => x.design.baseline && x.fullReach);
+  if (!base) throw new Error('no built-plate baseline with coverage in the studies');
+  const B = base.fullReach;
+  const rows = [...by.values()].filter((x) => x.valid && x.rays?.length && x.fullReach && !x.design.baseline)
+    .map((x) => {
+      const f = x.fullReach;
+      const r = { design: { r: x.design.r, beta: x.design.beta, e: x.design.e ?? 0 }, sMin: x.sMin, sMean: x.sMean,
+        Kt: f.stiffT / B.stiffT, Kr: f.stiffR / B.stiffR, aT: f.accT / B.accT, aR: f.accR / B.accR,
+        vT: f.velT / B.velT, vR: f.velR / B.velR, fn: f.natural, ir: f.inertia, plateRadius: x.plateRadius };
+      const J = Math.min(r.Kt, r.Kr);
+      return { ...r, J, Q: J * r.sMin ** 2 / base.sMin ** 2, dyn: Math.min(r.aT, r.aR) };
+    });
+  return { rows, base: { design: base.design, sMin: base.sMin, ...B } };
+}
+
+const dominates = (b, a) => b.J >= a.J && b.sMin >= a.sMin && b.dyn >= a.dyn
+  && (b.J > a.J || b.sMin > a.sMin || b.dyn > a.dyn);
+export const pareto = (rows) => rows.filter((a) => !rows.some((b) => b !== a && dominates(b, a)));
+
+const fmt = (r) => `e${r.design.e} r${r.design.r} β${r.design.beta}`.padEnd(18)
+  + `sMin ${r.sMin.toFixed(2)} sMean ${r.sMean.toFixed(2)} | Kt×${r.Kt.toFixed(2)} Kr×${r.Kr.toFixed(2)}`
+  + ` | aT×${r.aT.toFixed(2)} aR×${r.aR.toFixed(2)} vT×${r.vT.toFixed(2)} vR×${r.vR.toFixed(2)}`
+  + ` | fn ${r.fn.toFixed(1)} Hz ir ${r.ir.toFixed(1)} | R ${r.plateRadius.toFixed(0)} | Q ${r.Q.toFixed(2)}`;
+
+function main() {
+  const a = args(process.argv.slice(2));
+  const { rows, base } = rowsOf(a.files.flatMap(read));
+  console.log(`built plate r${base.design.r.toFixed(1)} β${base.design.beta.toFixed(1)}: sMin ${base.sMin.toFixed(2)}`
+    + ` Kt ${base.stiffT.toFixed(1)} N/mm Kr ${base.stiffR.toFixed(2)} N·m/° aT ${base.accT.toFixed(1)} m/s²`
+    + ` aR ${base.accR.toFixed(0)} rad/s² vT ${base.velT.toFixed(2)} m/s fn ${base.natural.toFixed(1)} Hz ir ${base.inertia.toFixed(1)}`);
+  const out = { base, rows, threshold: null, pareto: pareto(rows) };
+  if (a.threshold) {
+    const at = new Map(rows.map((r) => [key(r.design), r]));
+    out.threshold = read(a.threshold).filter((t) => t.beta !== null).map((t) => at.get(key(t)) ?? { design: t, missing: true });
+    console.log('\nthreshold (smallest collision-free β per e, r), by Q = J·sMin²:');
+    const ranked = out.threshold.filter((r) => !r.missing).sort((x, y) => y.Q - x.Q);
+    for (const r of out.threshold.filter((x) => x.missing)) console.log(`  e${r.design.e} r${r.design.r} β${r.design.beta}: no full-model data`);
+    for (const r of ranked) console.log(`  ${fmt(r)}`);
+    out.pick = ranked[0] ?? null;
+    if (out.pick) console.log(`\npick: e${out.pick.design.e} r${out.pick.design.r} β${out.pick.design.beta} (Q ${out.pick.Q.toFixed(2)}; built plate 1)`);
+  }
+  console.log(`\n${rows.length} valid designs; Pareto on J = min(Kt, Kr), sMin, min(aT, aR) (${out.pareto.length}):`);
+  for (const r of [...out.pareto].sort((x, y) => y.J - x.J)) console.log(`  ${fmt(r)}`);
+  if (a.json) writeFileSync(new URL(a.json, OUT), JSON.stringify(out, null, 1));
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) main();

@@ -77,7 +77,7 @@ export function jacobian(P, pose) {
 
 const DESIGN_KINDS = new Set(['leg-leg', 'leg-plate', 'mount-mount', 'plate-frame']);
 const onPlate = (name) => name.startsWith('platform/') || /^legs\/leg_\d+\/mount\//.test(name);
-const cls = ({ kind, a, b }) => (DESIGN_KINDS.has(kind) || onPlate(a) || onPlate(b) ? 'design' : 'range');
+const cls = ({ kind, a, b }) => (kind !== 'joint' && (DESIGN_KINDS.has(kind) || onPlate(a) || onPlate(b)) ? 'design' : 'range');
 
 // First violated constraint at pose (null if fine); design faults first.
 function violation(P, C, rig, limits, pose) {
@@ -102,6 +102,9 @@ function violation(P, C, rig, limits, pose) {
 
 // Re-derive stop classes, validity and fault count of a stored result with
 // the current rule (results computed before a rule change stay usable).
+// Only the stored stop of each ray is reclassified: where the old rule picked
+// a range stop and a design stop sat at the same pose, the design stop is
+// lost, so a reused result can undercount faults — final picks are re-run.
 export function reclassify(res) {
   const fix = (st) => (st && (st.type === 'collision' || st.type === 'clearance') ? { ...st, cls: cls(st) } : st);
   const home = res.home && { ...res.home, violation: fix(res.home.violation) };
@@ -140,10 +143,11 @@ export function evaluate(rig, C, limits, dirs = directions(), { refine = 3 } = {
   const stab = [homeJ, ...rays.flatMap((r) => r.stab)];
   const faults = rays.filter((r) => r.stop?.cls === 'design');
   return {
-    valid: !home && faults.length === 0, // no plate-caused stop in any direction
+    // no plate-caused stop in any direction (null: home only, no verdict)
+    valid: rays.length ? !home && faults.length === 0 : null,
     faults: faults.length,
-    sMin: Math.min(...rays.map((r) => r.s)),
-    sMean: rays.reduce((a, r) => a + r.s, 0) / rays.length,
+    sMin: rays.length ? Math.min(...rays.map((r) => r.s)) : null,
+    sMean: rays.length ? rays.reduce((a, r) => a + r.s, 0) / rays.length : null,
     sigmaMinWorst: Math.min(...stab.map((x) => x.sigmaMin)),
     kappaWorst: Math.max(...stab.map((x) => x.kappa)),
     home: { violation: home, ...homeJ },

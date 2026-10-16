@@ -67,7 +67,9 @@ function sweep(path, steps) {
 }
 
 test('wide sweep is continuous (no gimbal lock once mounts are bolted)', () => {
-  sweep((t) => [25 * t, -20 * t, 20 * t, 10 * t, -8 * t, 15 * t], 1000);
+  // ends far outside the task workspace (normalized radius ~1.7), inside the
+  // built plate's kinematic reach
+  sweep((t) => [22 * t, -18 * t, 18 * t, 9 * t, -7 * t, 13 * t], 1000);
 });
 
 test('pure heave: mirror-pair legs turn equal and opposite', () => {
@@ -81,9 +83,9 @@ test('pure heave: mirror-pair legs turn equal and opposite', () => {
 test('partial failure keeps every leg on the previous state', () => {
   const P = makePlatform(rig);
   const before = P.solve([0, 0, 5, 0, 0, 0]).crankDeg;
-  const r = P.solve([120, 0, 0, 0, 0, 0]); // legs 2 and 3 out of reach
+  const r = P.solve([120, 0, 0, 0, 0, 0]); // the built plate: leg 2 out of reach
   assert.equal(r.ok, false);
-  assert.deepEqual(r.legs.map((l) => l.ok), [true, true, false, false, true, true]);
+  assert.deepEqual(r.legs.map((l) => l.ok), [true, true, false, true, true, true]);
   assert.deepEqual(r.crankDeg, before);
   assert.deepEqual(P.solve([0, 0, 5, 0, 0, 0]).crankDeg, before);
 });

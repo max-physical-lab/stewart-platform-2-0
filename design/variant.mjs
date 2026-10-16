@@ -20,21 +20,22 @@ function layout(rig) {
     const pair = pairs.reduce((b, p) => (Math.abs(wrap(az(U) - p * DEG)) < Math.abs(wrap(az(U) - b * DEG)) ? p : b));
     return { U, pair, side: Math.sign(wrap(az(U) - pair * DEG)) };
   });
-  for (const p of pairs) { // nearest-pair assignment holds while the built β < 30°
+  for (const p of pairs) { // nearest-pair assignment holds while the built β < 60° (pairs 120° apart)
     const sides = L.filter((l) => l.pair === p).map((l) => l.side).sort();
-    if (sides.join() !== '-1,1') throw new Error(`pair ${p}°: legs on sides ${sides} (built β ≥ 30°?)`);
+    if (sides.join() !== '-1,1') throw new Error(`pair ${p}°: legs on sides ${sides} (built β ≥ 60°?)`);
   }
   return L;
 }
 
-// The built rig's (r, β), checked to be the same for every leg.
+// The built rig's (r, β), checked to be the same for every leg, and its
+// crank extension e (rig.crank_extension, applied by the build).
 export function currentDesign(rig) {
   const d = layout(rig).map((l) => ({ r: Math.hypot(l.U[0], l.U[1]),
     beta: Math.abs(wrap(az(l.U) - l.pair * DEG)) / DEG }));
   if (d.some((x) => Math.abs(x.r - d[0].r) > 1e-6 || Math.abs(x.beta - d[0].beta) > 1e-6)) {
     throw new Error(`legs disagree on the plate design: ${JSON.stringify(d)}`);
   }
-  return d[0];
+  return { ...d[0], e: rig.crank_extension ?? 0 };
 }
 
 // Plate lift (from CAD height) closing the leg with its crank at the CAD angle.
@@ -64,21 +65,25 @@ export function variant(rig, { r, beta }) {
   return { ...rig, legs, platform: { ...rig.platform, home: { R: rig.platform.home.R, t: [0, 0, h] }, center } };
 }
 
-// Crank extension (a leg change, studied once: docs/mechanics.md §5): every
-// leg's crank (and the chain above it) slides e mm outward along its motor
-// axis A, on a spacer from the gearbox output face to the hub. The drive
-// stays put, so the lower joints move; the mounts stay bolted where they
-// were — the result does not close at home until variant() re-solves it.
+// Crank extension (a leg change: docs/mechanics.md §5): every leg's crank
+// (and the chain above it) slides outward along its motor axis A, on a
+// spacer (radius rig.gearbox.output_hub_r) from the crank hub's old face to
+// its new one — the same operation as the build's twin/extension.py. e is the
+// total extension; the built rig already carries rig.crank_extension of it.
+// The drive stays put, so the lower joints move; the mounts stay bolted where
+// they were — the result does not close at home until variant() re-solves it.
 // joint_limits.json stays valid: only A (unlimited) changes.
-const SPACER_R = 17.5; // mm, output-pulley hub radius (cad/full_gearbox.step)
-
 export function extend(scene, rig, e) {
-  if (!e) return { ...scene, rig };
+  const de = e - (rig.crank_extension ?? 0);
+  if (de < -1e-9) throw new Error(`crank extension ${e} mm: below the built ${rig.crank_extension} mm`);
+  if (de < 1e-9) return { ...scene, rig };
+  const hubR = rig.gearbox?.output_hub_r;
+  if (!hubR) throw new Error('rig.json has no gearbox.output_hub_r: run `npm run build`');
   const name = new Map(scene.catalog.parts.map((p) => [p.id, p.name]));
   const named = (n) => scene.catalog.parts.find((p) => p.name === n).id;
   const geometries = new Map(scene.geometries), parts = [...scene.catalog.parts];
   const legs = rig.legs.map((g, i) => {
-    const w = g.joints[0].dir, d = w.map((x) => x * e);
+    const w = g.joints[0].dir, d = w.map((x) => x * de);
     for (const b of rig.bodies) {
       for (const id of g.bodies[b]) { // the gearbox output (drive/) turns with the crank but stays put
         if (!name.get(id).startsWith(`legs/leg_${i}/drive/`)) {
@@ -93,12 +98,12 @@ export function extend(scene, rig, e) {
       s0 = Math.min(s0, [hub.getX(n), hub.getY(n), hub.getZ(n)]
         .reduce((s, x, k) => s + (x - g.joints[0].point[k]) * w[k], 0));
     }
-    const mid = add(g.joints[0].point, w.map((x) => x * (s0 + e / 2)));
+    const mid = add(g.joints[0].point, w.map((x) => x * (s0 + de / 2)));
     const q = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(...w));
     const id = `ext-${i}`;
-    geometries.set(id, new CylinderGeometry(SPACER_R, SPACER_R, e, 64)
+    geometries.set(id, new CylinderGeometry(hubR, hubR, de, 64)
       .applyMatrix4(new Matrix4().compose(new Vector3(...mid), q, new Vector3(1, 1, 1))));
-    parts.push({ id, name: `legs/leg_${i}/crank/extension`, finish: 'matte' }); // printed spacer
+    parts.push({ id, name: `legs/leg_${i}/crank/extension_study`, finish: 'matte' }); // printed spacer
     const R = T(g.mount).R, Rd = [0, 1, 2].map((k) => R[3 * k] * d[0] + R[3 * k + 1] * d[1] + R[3 * k + 2] * d[2]);
     return {
       ...g,
@@ -109,4 +114,43 @@ export function extend(scene, rig, e) {
     };
   });
   return { geometries, catalog: { ...scene.catalog, parts }, rig: { ...rig, legs } };
+}
+
+const PLATE = 'platform/moving_plate';
+const RIM = 3; // mm of plate beyond the outermost mount edge
+
+// Plate disk for a design: radius covers every mount footprint + RIM.
+export function plateFor(scene, rig) {
+  const plate = scene.catalog.parts.find((e) => e.name === PLATE);
+  const [lo, hi] = plate.bbox;
+  let reach = 0;
+  rig.legs.forEach((g) => {
+    const M = new Matrix4().set(...g.mount.R[0], g.mount.t[0], ...g.mount.R[1], g.mount.t[1],
+      ...g.mount.R[2], g.mount.t[2], 0, 0, 0, 1);
+    for (const id of g.bodies.mount) {
+      const pos = scene.geometries.get(id).attributes.position;
+      for (let n = 0; n < pos.count; n++) {
+        const x = pos.getX(n), y = pos.getY(n), z = pos.getZ(n), e = M.elements;
+        reach = Math.max(reach, Math.hypot(e[0] * x + e[4] * y + e[8] * z + e[12],
+          e[1] * x + e[5] * y + e[9] * z + e[13]));
+      }
+    }
+  });
+  const radius = reach + RIM, h = hi[2] - lo[2];
+  const geo = new CylinderGeometry(radius, radius, h, 128).rotateX(Math.PI / 2)
+    .translate(0, 0, (lo[2] + hi[2]) / 2);
+  return { id: plate.id, radius, geo };
+}
+
+// A design's whole scene: crank extension, plate layout, plate disk.
+// -> {geometries, catalog, rig, plateRadius}, or null if a leg cannot close
+// at home. `extended` = extend(scene, scene.rig, e), when cached; e defaults
+// to the built extension.
+export function designScene(scene, { r, beta, e = scene.rig.crank_extension ?? 0 },
+  extended = extend(scene, scene.rig, e)) {
+  const rig = variant(extended.rig, { r, beta });
+  if (!rig) return null;
+  const plate = plateFor(extended, rig);
+  return { geometries: new Map(extended.geometries).set(plate.id, plate.geo), catalog: extended.catalog,
+    rig, plateRadius: plate.radius };
 }

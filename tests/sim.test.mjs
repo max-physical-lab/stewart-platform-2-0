@@ -102,3 +102,27 @@ test('Coriolis/centrifugal terms: kinetic energy conserved in free motion', () =
   assert.ok(drift < 1e-3, `energy drift ${drift}`);
   assert.ok(without > 10 * drift, `test not sensitive: without h ${without}, with ${drift}`);
 });
+
+// The energy test only sees q̇ᵀh; the whole vector must equal the Lagrangian
+// form h = Ṁq̇ − ½·∂(q̇ᵀMq̇)/∂q (M differenced through FK). A sign error in the
+// gyroscopic ω × Iω term (zero power) shows up here as ~10 % (checked).
+test('Coriolis/centrifugal vector matches the Lagrangian form', () => {
+  const P = makePlatform(scene.rig), dyn = makeDynamics(P, mech), d = 3e-4;
+  const SI = [1e-3, 1e-3, 1e-3, Math.PI / 180, Math.PI / 180, Math.PI / 180];
+  for (const pose of [[0, 0, 0, 0, 0, 0], [5, -8, 6, 7, -5, 10]]) {
+    P.reset(); P.solve(pose);
+    const q = P.lastQ().map((l) => l[0]);
+    const qd = matVec(dyn.model(pose).Jq, [60, 0, 80, 30, -20, 40].map((v, k) => v * SI[k]));
+    const { h } = dyn.model(pose, qd);
+    const M = (dq) => dyn.model(dyn.fk(q.map((x, i) => x + dq[i]), pose)).M;
+    const quad = (A) => qd.reduce((s, v, i) => s + v * matVec(A, qd)[i], 0);
+    const Mp = M(qd.map((v) => v * d)), Mm = M(qd.map((v) => -v * d));
+    const Mdq = matVec(Mp.map((r, i) => r.map((x, j) => (x - Mm[i][j]) / (2 * d))), qd);
+    const ref = qd.map((_, i) => {
+      const e = qd.map((__, k) => (k === i ? d : 0));
+      return Mdq[i] - (quad(M(e)) - quad(M(e.map((x) => -x)))) / (4 * d);
+    });
+    const err = Math.hypot(...ref.map((x, i) => x - h[i])) / Math.hypot(...ref);
+    assert.ok(err < 1e-4, `pose ${pose}: |h − h_Lagrange|/|h| = ${err}`);
+  }
+});

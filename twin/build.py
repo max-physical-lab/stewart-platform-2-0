@@ -4,7 +4,8 @@
 
 With cad/plate_design.json present, the moving plate is replaced by the
 designed one (twin/plate.py) and also written to cad/out/moving_plate.step
-for import into Shapr3D. With cad/full_gearbox.step present, every leg gets
+for import into Shapr3D; its crank extension "e" (mm, needs the gearbox)
+moves every crank chain out along its motor axis (twin/extension.py). With cad/full_gearbox.step present, every leg gets
 the detailed belt gearbox (twin/drive.py) and rig.json its spec.
 
 Everything is computed before anything is written, so a failing rule or
@@ -24,6 +25,7 @@ from build123d import export_step
 from . import gearbox
 from .catalog import build_catalog
 from .drive import group_inertia, install
+from .extension import extend, hub_radius
 from .glb import write_glb
 from .plate import design_plate, load_design, pair_centers
 from .rig import build_rig
@@ -83,8 +85,16 @@ def main(argv: list[str]) -> None:
         gear = {"source": GEARBOX_STEP.name, "ratio": spec["ratio"], "stages": [
             {k: v for k, v in s.items() if k != "teeth"} for s in spec["stages"]],
             "groups": group_inertia(gparts, spec)}
+    if gear:
+        gear["output_hub_r"] = hub_radius(catalog["legs"][0]["drive"]["supports"])
+    e = design.get("e", 0) if design else 0
+    if e:
+        if gear is None:
+            raise ValueError("a crank extension needs the gearbox (cad/full_gearbox.step)")
+        parts = extend(parts, catalog, e, gear["output_hub_r"])
     rig = build_rig(parts, catalog)
     rig["platform"]["pairs"] = pairs
+    rig["crank_extension"] = e  # mm, already in every leg (design studies extend from here)
     if gear:
         rig["gearbox"] = gear
     cat_json = {"source": step.name, "finishes": catalog["finishes"],

@@ -18,6 +18,10 @@
 //               limit √(k/D)/2π as the drive inertia D dominates
 //   inertia     load-to-drive inertia ratio λ_max(M − D)/D (servo sizing:
 //               the lower, the closer the loop runs to its no-load tuning)
+// Rotational figures are per ZYX Euler-angle rate (the pose coordinates), not
+// per body angular velocity: exact at home, off by the non-orthogonal Euler
+// map elsewhere (up to ~25 % at 15° pitch). Comparisons between designs on
+// the same poses are unaffected.
 import { DEG } from '../web/kin/math.js';
 import { makePlatform } from '../web/kin/platform.js';
 import { inverse } from '../web/sim/linalg.js';
@@ -25,7 +29,9 @@ import { makeDynamics } from '../web/sim/dynamics.js';
 import { mechModel } from '../web/sim/params.js';
 import { directions, HALF } from './evaluate.mjs';
 
-export const MOTOR_RPM = 3000; // measured no-load ceiling (vFOC 3000 mA)
+// smooth-motion motor speed: above ~1500 RPM the SERVO42D speed loop limit-
+// cycles ±20–25 % (docs/hardware/servo42d-model.md K8); no-load ceiling 3000
+export const MOTOR_RPM = 1500;
 const COUNTS = 16384; // encoder counts per motor turn
 
 // home + every ray at s = 0.5 and 1 (the task workspace evaluate.mjs walks)
@@ -34,6 +40,11 @@ export function taskPoses(dirs = directions()) {
   for (const d of dirs) for (const s of [0.5, 1]) poses.push(d.map((v, k) => v * s * HALF[k]));
   return poses;
 }
+
+// home + every ray at 0.5 and 1 of what the design reaches along it
+// (min(s_ray, 1): evaluate.mjs rays) — the poses it can actually take
+export const reachPoses = (rays) => [[0, 0, 0, 0, 0, 0], ...rays.flatMap((ray) => [0.5, 1].map((s) =>
+  ray.dir.map((v, k) => v * s * Math.min(ray.s, 1) * HALF[k])))];
 
 const rowNorm = (r, k0) => Math.hypot(r[k0], r[k0 + 1], r[k0 + 2]);
 
@@ -83,15 +94,19 @@ export function fullModel(scene, rig, servo, poses = taskPoses()) {
   const k = servo.kp * servo.kv * mech.rotorInertia * N ** 2 * mech.efficiency; // N·m/rad at the crank
   const tauLim = mech.efficiency * N * tauMotor, wLim = (MOTOR_RPM * 2 * Math.PI) / 60 / N;
   const rows = [];
+  let home = null;
   for (const pose of poses) {
     P.reset();
     if (!P.solve(pose).ok) continue;
-    try { rows.push(atPose(dyn, pose, k, tauLim, wLim, (2 * Math.PI) / (COUNTS * N), mech.driveInertia)); } catch { /* reach edge */ }
+    try {
+      rows.push(atPose(dyn, pose, k, tauLim, wLim, (2 * Math.PI) / (COUNTS * N), mech.driveInertia));
+      if (pose.every((v) => v === 0)) home = rows.at(-1);
+    } catch (e) { if (!/reach boundary/.test(e.message)) throw e; } // differences cross the reach edge
   }
   if (!rows.length) return null;
   const worst = Object.fromEntries(Object.keys(rows[0]).map((key) =>
     [key, (WORSE[key] ?? Math.min)(...rows.map((r) => r[key]))]));
-  return { ...worst, home: rows[0], poses: rows.length, of: poses.length,
+  return { ...worst, home, poses: rows.length, of: poses.length,
     plateMass: mech.platform.m, crankStiffness: k, tauLim,
     servoLimitHz: Math.sqrt(k / mech.driveInertia) / (2 * Math.PI) };
 }

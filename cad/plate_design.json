@@ -1,6 +1,7 @@
 {
- "r": 110,
- "beta": 29,
- "radius": 129.7,
- "note": "design/study.mjs 2026-10-17: smallest beta covering the task workspace (sMin>=1) at the r knee; see docs/process"
+ "r": 120,
+ "beta": 9,
+ "e": 5,
+ "radius": 139.7,
+ "note": "design/threshold.mjs + select.mjs 2026-10-17: smallest collision-free beta (stiffest plate) at the r where translational and rotational stiffness gain balance; e = 5 mm moves the binding limit off the gearbox; 212-ray verified. docs/mechanics.md §5"
 }
