@@ -1,6 +1,6 @@
 // Plate selection from design studies: every valid design (no plate-caused
 // stop on any ray) against the built plate, worst case over the poses the
-// design reaches (fullReach; full when coverage was not run).
+// design reaches (fullReach; designs without coverage are left out).
 //   node design/select.mjs a.json b.jsonl … [--threshold threshold.json] [--json out.json]
 // Studies are merged per design (later files win, except that a run without
 // coverage never hides one with it; coverage reclassified with the current
@@ -52,7 +52,9 @@ export function rowsOf(results) {
     let y = x.rays?.length ? reclassify(x) : x;
     if (x.rays?.length) sets.add(raySet(x));
     else if (prev.rays?.length) y = Object.fromEntries(Object.entries(x).filter(([f]) => !COVERAGE.includes(f)));
-    m.set(k, { ...prev, ...y });
+    const merged = { ...prev, ...y };
+    if (x.rays?.length && !x.fullReach) delete merged.fullReach; // computed on the earlier rays
+    m.set(k, merged);
   }
   if (sets.size > 1) throw new Error(`studies on ${sets.size} different ray sets (--dirs/--seed/--refine): not comparable`);
   const built = [...bases.values()].filter((x) => x.fullReach);

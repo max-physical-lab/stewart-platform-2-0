@@ -5,16 +5,18 @@
 // pairs of a round in parallel. Every evaluated design (coverage + full
 // model) is kept in design/out/<out>.jsonl. A design whose legs cannot close
 // at home counts as not collision-free; a failed design stops the search.
-//   node design/threshold.mjs home_scan.json [--e e1,e2,…] [--r 90:160:10]
+//   node design/threshold.mjs home_scan.json [--e 5:20:5] [--r 90:160:10]
 //        [--res 0.5] [--workers 9] [--out threshold] [--reuse a.jsonl,…]
 // --e: total crank extensions (default the built one, rig.crank_extension);
-// --r: `v` or `v0:v1:dv`. Files (home scan, --reuse) are in design/out (.json
-// or .jsonl); --reuse cannot name this run's own <out>.jsonl (emptied at the
-// start: move it aside to resume from it).
+// --e, --r: `v` or `v0:v1:dv`. Files (home scan, --reuse) are in design/out
+// (.json or .jsonl). This run empties <out>.jsonl and <out>_round.jsonl (the
+// round in progress) first, so --reuse cannot name them: to resume, move
+// both aside and pass them to --reuse.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { builtExtension } from './variant.mjs';
+import { range } from './cli.mjs';
+import { betaMax, builtExtension } from './variant.mjs';
 
 const OUT = new URL('./out/', import.meta.url);
 const STUDY = fileURLToPath(new URL('./study.mjs', import.meta.url));
@@ -25,26 +27,8 @@ const read = (f) => {
 };
 const key = (d) => `${d.e}/${d.r}`;
 
-// Largest pair half-angle: half the smallest gap between the plate's pair
-// azimuths (rig.platform.pairs) — beyond it the pairs overlap (variant.mjs).
-function betaMax(rig) {
-  const p = rig.platform.pairs.map((x) => ((x % 360) + 360) % 360).sort((a, b) => a - b);
-  return Math.min(...p.map((x, i) => (i ? x - p[i - 1] : x + 360 - p.at(-1)))) / 2;
-}
-
-function range(text) {
-  const v = text.split(':').map(Number);
-  if (v.some((x) => !Number.isFinite(x)) || (v.length !== 1 && v.length !== 3)) throw new Error(`--r ${text}: want v or v0:v1:dv`);
-  if (v.length === 1) return v;
-  const [x0, x1, dx] = v;
-  if (!(dx > 0) || x1 < x0) throw new Error(`--r ${text}: need dv > 0 and v1 >= v0`);
-  const out = [];
-  for (let x = x0; x <= x1 + 1e-9; x += dx) out.push(+x.toFixed(4));
-  return out;
-}
-
 function args(argv) {
-  const a = { e: '', r: '90:160:10', res: '0.5', workers: '9', out: 'threshold', reuse: '' };
+  const a = { e: null, r: '90:160:10', res: '0.5', workers: '9', out: 'threshold', reuse: '' };
   if (!argv[0] || argv[0].startsWith('--')) throw new Error('usage: threshold.mjs home_scan.json [flags]');
   for (let i = 1; i < argv.length; i += 2) {
     const k = argv[i].replace(/^--/, '');
@@ -52,15 +36,18 @@ function args(argv) {
     a[k] = argv[i + 1];
   }
   const rig = JSON.parse(readFileSync(new URL('../web/assets/rig.json', import.meta.url)));
-  const built = builtExtension(rig), es = a.e ? a.e.split(',').map(Number) : [built];
-  if (!es.every((e) => Number.isFinite(e) && e >= built)) throw new Error(`--e ${a.e}: totals >= the built ${built} mm`);
-  const res = Number(a.res), workers = Number(a.workers);
-  if (!(res > 0)) throw new Error(`--res ${a.res}: want > 0`);
+  const built = builtExtension(rig), es = a.e === null ? [built] : range(a.e, 'e');
+  if (!es.every((e) => e >= built)) throw new Error(`--e ${a.e}: total extensions, >= the built ${built} mm`);
+  const res = Number(a.res), workers = Number(a.workers), cap = betaMax(rig);
+  // probes are keyed to 0.001° (study designKey): a finer step would re-probe the same β
+  if (!(res >= 0.001 && res < cap)) throw new Error(`--res ${a.res}: want 0.001 <= res < ${cap}`);
   if (!Number.isInteger(workers) || workers < 1) throw new Error(`--workers ${a.workers}`);
   const out = inOut(`${a.out}.jsonl`), reuse = a.reuse.split(',').filter(Boolean).map(inOut);
-  if (reuse.includes(out)) throw new Error(`--reuse ${a.out}.jsonl is this run's output: move it aside first`);
-  return { home: argv[0], es, rs: range(a.r), res, workers: String(workers), out: a.out, all: out, reuse,
-    betaMax: betaMax(rig) };
+  const mine = [out, inOut(`${a.out}_round.jsonl`)].map((f) => f.toLowerCase()); // APFS ignores case
+  const clash = reuse.filter((f) => mine.includes(f.toLowerCase()));
+  if (clash.length) throw new Error(`--reuse ${clash}: emptied by this run, move it aside first`);
+  return { home: argv[0], es, rs: range(a.r, 'r'), res, workers: String(workers), out: a.out, all: out, reuse,
+    betaMax: cap };
 }
 
 async function main() {

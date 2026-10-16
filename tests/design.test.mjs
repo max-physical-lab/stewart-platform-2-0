@@ -10,7 +10,7 @@ import { makeLimits } from '../web/collide/limits.js';
 import { makePlatform } from '../web/kin/platform.js';
 import { directions, evaluate } from '../design/evaluate.mjs';
 import { loadScene } from '../design/scene.mjs';
-import { currentDesign, extend, plateFor } from '../design/variant.mjs';
+import { betaMax, currentDesign, designScene, extend, plateFor } from '../design/variant.mjs';
 import { fullModel } from '../design/fullmodel.mjs';
 import { makeDynamics } from '../web/sim/dynamics.js';
 import { mechModel } from '../web/sim/params.js';
@@ -61,6 +61,14 @@ test('a study extension beyond the built one stacks its spacer on the built spac
       assert.ok(Math.abs(b[1] - hub0) < 1e-4 && Math.abs(b[1] - b[0] - e0) < 1e-4, `leg ${i}: built spacer ${b}`);
     }
   });
+  assert.throws(() => extend(ext, ext.rig, e0 + 2 * de), /already extended/);
+  assert.throws(() => extend(scene, scene.rig, e0 - 1), /below the built/);
+});
+
+test('plate designs keep each pair a pair: 0 < β < half the gap between pairs', () => {
+  assert.equal(betaMax(scene.rig), 60);
+  for (const beta of [0, 60, 61]) assert.throws(() => designScene(scene, { r: 120, beta }), /pairs would merge/);
+  assert.ok(designScene(scene, { r: 120, beta: 59 }));
 });
 
 test('no plate-caused contact at home or along any task axis up to its reach', () => {

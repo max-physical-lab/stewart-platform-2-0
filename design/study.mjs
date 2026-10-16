@@ -28,6 +28,7 @@ import { makeCollider } from '../web/collide/engine.js';
 import { makeLimits } from '../web/collide/limits.js';
 import { COVERAGE, directions, evaluate, reclassify } from './evaluate.mjs';
 import { fullModel, reachPoses, taskPoses } from './fullmodel.mjs';
+import { range } from './cli.mjs';
 import { loadScene } from './scene.mjs';
 import { currentDesign, designScene, extend } from './variant.mjs';
 
@@ -67,17 +68,6 @@ async function worker({ opts, reuse }) {
     try { out = run(design); } catch (e) { out = { design, error: `${e.name}: ${e.message}` }; }
     parentPort.postMessage(out);
   });
-}
-
-function range(text, name) {
-  const v = String(text).split(':').map(Number);
-  if (v.some((x) => !Number.isFinite(x)) || (v.length !== 1 && v.length !== 3)) throw new Error(`--${name} ${text}: want v or v0:v1:dv`);
-  if (v.length === 1) return v;
-  const [x0, x1, dx] = v;
-  if (!(dx > 0) || x1 < x0) throw new Error(`--${name} ${text}: need dv > 0 and v1 >= v0`);
-  const out = [];
-  for (let x = x0; x <= x1 + 1e-9; x += dx) out.push(+x.toFixed(4));
-  return out;
 }
 
 function parse(argv) {

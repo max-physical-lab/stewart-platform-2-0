@@ -27,7 +27,7 @@ design/（node CLI，與 viewer 共用同一套 kin/collide）
    scene.mjs 載入資產 · collide.mjs 碰撞報告 · limits.mjs 關節極限 → joint_limits.json
    variant.mjs 設計變體（頂板 r、β；曲柄延伸 e）· evaluate.mjs 約束地圖 + Jacobian · fullmodel.mjs 全模型指標（剛性、加速度、速度、重力、解析度）
    study.mjs 平行掃描（碰撞覆蓋 + 全模型；--home-only 快速找碰撞門檻）· threshold.mjs 每個 (e, r) 二分最小無碰撞 β
-   select.mjs 合併 study、Q = J·s_min² 排序與 Pareto · plot_study.py 圖（學術格式）
+   select.mjs 合併 study、Q = J·s_min² 排序與 Pareto · plot_study.py 圖（學術格式）· cli.mjs 共用的範圍參數解析
    mech.mjs 傳動力學 → out/mech.json · sim.mjs 模擬情境 → out/sim_<tag>.json
 mech/（Python）
    servo_fit.py bench 數據 → 伺服模型擬合 → web/assets/servo.json · plots.py 力學圖（學術格式）
@@ -42,7 +42,7 @@ mech/（Python）
 | 關節軸與 RUS 幾何 | `twin/rig.py`（從 CAD 量測） | 不要在 JS 裡手寫任何幾何常數 |
 | 運動學 | `web/kin/` | 純 JS ES module，node 與瀏覽器共用 |
 | 表面處理預設 | `twin/catalog.py` 的 `FINISHES` | 顏色一律來自 CAD；body 名含 `(transparent)` → `clear`（透明） |
-| 頂板設計 | `cad/plate_design.json`（r、β、曲柄延伸 e、半徑） | 由 `design/threshold.mjs` + `select.mjs` 選出；build 依它重建頂板並外移曲柄（`rig.json` 的 `crank_extension`）；study 的 e 是總延伸，從建好的 rig 再往外推 |
+| 頂板設計 | `cad/plate_design.json`（r、β、曲柄延伸 e、半徑） | 由 `design/threshold.mjs` + `select.mjs` 選出（β 上限 = 對間最小夾角的一半，`variant.mjs` betaMax）；build 依它重建頂板並外移曲柄（`rig.json` 的 `crank_extension`）；study 的 e 是總延伸，從建好的 rig 再往外推 |
 | 頂板成對方位 | `rig.json` 的 `platform.pairs`（由 CAD 頂板量出） | JS 不寫死；`variant.mjs` 讀它 |
 | 齒輪箱 | `cad/full_gearbox.step`（使用者的設計圖） | 齒數、比、軸、軸承都由它量；`rig.json` 的 `gearbox` 與 `legs[i].drive` |
 | 伺服模型 | `web/assets/servo.json`（`npm run servo`，資料來自 `bench/results/`） | 生成物；JS（`web/sim/servo.js`）和 Python（`mech/servo_fit.py`）同一組方程，測試比對到 1e-9 |

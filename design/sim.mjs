@@ -53,6 +53,7 @@ async function main() {
     if (!d) throw new Error(`design r=${r} beta=${beta} e=${e}: a leg cannot close at home`);
     scene = d; label = `_r${r}_b${beta}_e${e}`;
   }
+  const design = currentDesign(scene.rig); // recorded with every result
   const servo = JSON.parse(readFileSync(new URL('../web/assets/servo.json', import.meta.url))).params;
   const P = makePlatform(scene.rig);
   mkdirSync(new URL('./out/', import.meta.url), { recursive: true });
@@ -73,7 +74,7 @@ async function main() {
       density: { ...ASSUMED.density, matte: fill === undefined ? ASSUMED.density.matte : PRINT.density * fill } });
     const t0 = Date.now();
     const res = simulate({ P, mech, servo, ...sc, ...run });
-    writeFileSync(new URL(`./out/sim_${tag}.json`, import.meta.url), JSON.stringify({ design: currentDesign(scene.rig), ...res }));
+    writeFileSync(new URL(`./out/sim_${tag}.json`, import.meta.url), JSON.stringify({ design, ...res }));
     console.log(JSON.stringify({ ...summary(tag, res, mech), ...(run.td ? { tdMs: run.td.map((v) => +(v * 1e3).toFixed(2)) } : {}), ms: Date.now() - t0 }));
   }
 }

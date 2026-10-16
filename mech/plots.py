@@ -3,9 +3,10 @@ mechanics: servo model fit/validation, gear-ratio trade-off, simulations.
 
     uv run python -m mech.plots <out_dir> [prefix] [--compare TAG_A,TAG_B]
 
-Inputs (checked before any figure is written): bench raw captures (servo),
-web/assets/servo.json, design/out/mech.json (`npm run mech`) and the sims
-sway/fast at 800 Hz with per-leg delays (sim_{sway,fast}_rate800_skew1):
+Inputs: bench raw captures (servo) and web/assets/servo.json; checked before
+any figure is written: design/out/mech.json (`npm run mech`) and the sims
+sway/fast at 800 Hz with per-leg delays (sim_{sway,fast}_rate800_skew1) of
+the current plate (cad/plate_design.json; a sim records its design):
     npm run sim -- sway:rate=800,skew=1 fast:rate=800,skew=1
 --compare: push rejection of plate designs (up to 6), sim_push{,Tilt}_rate800<TAG>;
 TAG = _r<r>_b<beta>_e<e> from `npm run sim -- --design r,beta,e push:rate=800
@@ -27,6 +28,7 @@ from bench.plots import TAB, fig_ax, finish, viridis
 from . import servo_fit as F
 
 OUT = F.ROOT / "design" / "out"
+PLATE = F.ROOT / "cad" / "plate_design.json"
 AXES = ["x", "y", "z", "roll", "pitch", "yaw"]
 
 
@@ -95,7 +97,7 @@ def _label(tag: str, data: dict, path: Path) -> str:
         if not m:
             raise SystemExit(f"{path.name}: no design recorded, re-run design/sim.mjs")
         d = {"r": float(m[1]), "beta": float(m[2]), "e": float(m[3])}
-    return rf"$r = {d['r']:g}$ mm, $\beta = {d['beta']:g}^\circ$, $e = {d['e']:g}$ mm"
+    return rf"$r = {d['r']:g}$ mm, $\beta = {d['beta']:g}^\circ$, $e = {d['e']:g}$ mm" + (" (built)" if not tag else "")
 
 
 def load_push(tags: list[str]) -> dict:
@@ -154,9 +156,14 @@ def main(argv: list[str]) -> None:
     ap.add_argument("--compare", type=lambda s: s.split(","), help="TAG_A,TAG_B (sim tags; empty = built twin)")
     a = ap.parse_args(argv)
     out, pre = a.out, a.prefix
-    need = [OUT / "mech.json"] + [OUT / f"sim_{n}_rate800_skew1.json" for n in ("sway", "fast")]
-    if missing := [str(p) for p in need if not p.exists()]:
+    sims = [OUT / f"sim_{n}_rate800_skew1.json" for n in ("sway", "fast")]
+    if missing := [str(p) for p in [OUT / "mech.json", *sims] if not p.exists()]:
         raise SystemExit(f"missing {missing} (see the header of mech/plots.py)")
+    plate = json.loads(PLATE.read_text())
+    for p in sims:
+        d = json.loads(p.read_text()).get("design")
+        if d is None or any(abs(d[k] - plate[k]) > 1e-3 for k in ("r", "beta", "e")):
+            raise SystemExit(f"{p.name}: simulated design {d} is not the current plate {PLATE.name}; re-run the sim")
     runs = load_push(a.compare) if a.compare else None
     out.mkdir(parents=True, exist_ok=True)
     servo_figs(out, pre)

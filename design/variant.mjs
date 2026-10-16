@@ -11,18 +11,30 @@ const T = ({ R, t }) => ({ R: R.flat(), t });
 const rz = (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1];
 const nest = ({ R, t }) => ({ R: [R.slice(0, 3), R.slice(3, 6), R.slice(6, 9)], t });
 
-// Per leg: its pair, side (±1) and home gimbal center.
-function layout(rig) {
+const pairsOf = (rig) => {
   const pairs = rig.platform.pairs;
   if (!pairs) throw new Error('rig.json has no platform.pairs: run `npm run build`');
+  return pairs;
+};
+
+// Largest pair half-angle (deg): half the smallest gap between the pair
+// azimuths — beyond it a leg is nearer the next pair and the pairs overlap.
+export function betaMax(rig) {
+  const p = pairsOf(rig).map((x) => ((x % 360) + 360) % 360).sort((a, b) => a - b);
+  return Math.min(...p.map((x, i) => (i ? x - p[i - 1] : x + 360 - p.at(-1)))) / 2;
+}
+
+// Per leg: its pair, side (±1) and home gimbal center.
+function layout(rig) {
+  const pairs = pairsOf(rig);
   const L = rig.legs.map((g) => {
     const U = apply(T(g.mount), g.upper);
     const pair = pairs.reduce((b, p) => (Math.abs(wrap(az(U) - p * DEG)) < Math.abs(wrap(az(U) - b * DEG)) ? p : b));
     return { U, pair, side: Math.sign(wrap(az(U) - pair * DEG)) };
   });
-  for (const p of pairs) { // nearest-pair assignment holds while the built β < 60° (pairs 120° apart)
+  for (const p of pairs) { // nearest-pair assignment holds while 0 < built β < betaMax
     const sides = L.filter((l) => l.pair === p).map((l) => l.side).sort();
-    if (sides.join() !== '-1,1') throw new Error(`pair ${p}°: legs on sides ${sides} (built β ≥ 60°?)`);
+    if (sides.join() !== '-1,1') throw new Error(`pair ${p}°: legs on sides ${sides} (built β not in (0, ${betaMax(rig)})°?)`);
   }
   return L;
 }
@@ -53,6 +65,8 @@ function lift(g, M) {
 
 // -> rig with moved mounts, new home and center (null if a leg cannot close).
 export function variant(rig, { r, beta }) {
+  if (!(beta > 0 && beta < betaMax(rig))) throw new Error(`β ${beta}°: want 0 < β < ${betaMax(rig)}° (pairs would merge)`);
+  if (!(r > 0)) throw new Error(`r ${r} mm: want > 0`);
   const L = layout(rig), h0 = rig.platform.home.t[2];
   const moved = rig.legs.map((g, i) => {
     const { U, pair, side } = L[i], a = (pair + side * beta) * DEG;

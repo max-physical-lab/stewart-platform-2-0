@@ -42,6 +42,8 @@ from bench.plot_style import (  # noqa: E402
 CMAP = matplotlib.colormaps["viridis"]
 MARKS = "osD^v<>phX*"
 RIG = Path(__file__).resolve().parent.parent / "web" / "assets" / "rig.json"
+# a study result's coverage fields (design/evaluate.mjs COVERAGE)
+COVERAGE = ("valid", "faults", "sMin", "sMean", "sigmaMinWorst", "kappaWorst", "home", "rays", "refine")
 
 
 def key(x: dict) -> tuple:
@@ -59,16 +61,16 @@ def merged(files: list[Path]) -> dict[tuple, dict]:
     failed = 0
     for f in files:
         for x in load(f):
-            failed += bool(x.get("error"))
-            if x.get("error") or x["design"].get("baseline"):
+            failed += bool(x.get("error") or x.get("infeasible"))
+            if x.get("error") or x.get("infeasible") or x["design"].get("baseline"):
                 continue
             k = key(x)
             prev = out.get(k, {})
             if x.get("rays") == [] and prev.get("rays"):  # a home-only run never hides a full one
-                x = {k2: v for k2, v in x.items() if k2 not in ("rays", "sMin", "sMean", "valid", "faults")}
+                x = {k2: v for k2, v in x.items() if k2 not in COVERAGE}
             out[k] = {**prev, **x}
     if failed:
-        print(f"{failed} failed results left out")
+        print(f"{failed} failed or infeasible results left out")
     return out
 
 
@@ -103,7 +105,7 @@ def versus_beta(rows: dict, e: float, out: Path, pick) -> None:
                          and (field == "sMin" or x.get("valid")))
             if pts:
                 ax.plot(*zip(*pts), marker="o", ms=2.5, lw=1.5, color=colour(i, len(radii)),
-                        label=rf"$r = {r:.0f}$ mm")
+                        label=rf"$r = {r:g}$ mm")
         if field == "sMin":
             ax.axhline(1.0, ls="--", lw=1.5, color="black")
         if pick and pick[2] == e and pick in rows and field in rows[pick]:
@@ -129,7 +131,7 @@ def threshold(rows: dict, out: Path, sel: dict | None, es: list) -> None:
         for i, e in enumerate(es):
             pts = sorted((t["design"]["r"], t["design"]["beta"]) for t in sel["threshold"] if t["design"]["e"] == e)
             ax.plot(*zip(*pts), marker=MARKS[i % len(MARKS)], ms=4, lw=1.5, color=colour(i, len(es)),
-                    label=rf"$e = {e:.0f}$ mm")
+                    label=rf"$e = {e:g}$ mm")
         save(fig, ax, out, "study_threshold.png", r"Plate joint radius $r$ (mm)",
              r"Smallest collision-free $\beta$ (deg)")
         return
@@ -144,9 +146,9 @@ def threshold(rows: dict, out: Path, sel: dict | None, es: list) -> None:
                 pts.append((r, min(free)))
         if pts:
             ax.plot(*zip(*pts), marker=MARKS[i % len(MARKS)], ms=4, lw=1.5, color=colour(i, len(es)),
-                    label=rf"$e = {e:.0f}$ mm")
+                    label=rf"$e = {e:g}$ mm")
     save(fig, ax, out, "study_threshold.png", r"Plate joint radius $r$ (mm)",
-         r"Smallest collision-free $\beta$ (deg)")
+         r"Smallest $\beta$ collision-free at home (deg)")
 
 
 def frontier(sel: dict, out: Path, pick, es: list) -> None:
@@ -157,7 +159,7 @@ def frontier(sel: dict, out: Path, pick, es: list) -> None:
     for i, e in enumerate(es):
         pts = [(t["sMin"], t["J"]) for t in sel["threshold"] if t["design"]["e"] == e and not t.get("missing")]
         ax.plot(*zip(*pts), marker=MARKS[i % len(MARKS)], ms=4, ls="none", color=colour(i, len(es)),
-                label=rf"smallest $\beta$, $e = {e:.0f}$ mm")
+                label=rf"smallest $\beta$, $e = {e:g}$ mm")
     s0 = sel["base"]["sMin"]
     grid = [0.25 + 0.01 * k for k in range(100)]
     hit = [r for r in sel["rows"] if pick and key({"design": r["design"]}) == pick]
@@ -192,9 +194,17 @@ def main() -> None:
     rows = merged(a.studies)
     if a.pick is not None and a.pick not in rows:
         ap.error(f"--pick {a.pick}: no such design in the data")
+    if a.pick is not None and a.pick[2] != round(a.e, 3):
+        ap.error(f"--pick {a.pick}: its extension differs from --e {a.e}")
     sel = json.loads(a.select.read_text()) if a.select else None
     if sel is not None and not sel.get("threshold"):
         ap.error(f"{a.select}: no threshold table (run select.mjs with --threshold)")
+    if sel is not None and not sel["rows"]:
+        ap.error(f"{a.select}: no valid designs")
+    if sel is not None and a.pick is not None and not any(key({"design": r["design"]}) == a.pick for r in sel["rows"]):
+        ap.error(f"--pick {a.pick}: not a valid design in {a.select}")
+    if sel is not None and (missing := [t["design"] for t in sel["threshold"] if t.get("missing")]):
+        print(f"threshold designs without full-model data, left out of the frontier: {missing}")
     # every input checked before the first figure is written
     if not any(k[2] == round(a.e, 3) for k in rows):
         ap.error(f"--e {a.e}: no design at this extension (have {sorted({k[2] for k in rows})})")
