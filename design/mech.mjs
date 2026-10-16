@@ -23,13 +23,14 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { DEG } from '../web/kin/math.js';
 import { makePlatform } from '../web/kin/platform.js';
 import { matVec, solve } from '../web/sim/linalg.js';
-import { makeDynamics } from '../web/sim/dynamics.js';
+import { makeDynamics, ReachBoundary } from '../web/sim/dynamics.js';
 import { mechModel } from '../web/sim/params.js';
 import { makeCollider } from '../web/collide/engine.js';
 import { makeLimits } from '../web/collide/limits.js';
 import { directions, evaluate } from './evaluate.mjs';
 import { MOTOR_RPM, reachPoses } from './fullmodel.mjs'; // smooth-motion limit; loaded curve unknown (E4)
 import { loadScene } from './scene.mjs';
+import { builtExtension } from './variant.mjs';
 
 const AXES = ['x', 'y', 'z', 'roll', 'pitch', 'yaw'];
 const SI = [1e-3, 1e-3, 1e-3, DEG, DEG, DEG];
@@ -66,7 +67,7 @@ async function main() {
     if (!P.solve(pose).ok) { skipped++; continue; }
     let model;
     try { model = dyn.model(pose); } catch (e) { // finite differences cross the reach edge
-      if (!/reach boundary/.test(e.message)) throw e;
+      if (!(e instanceof ReachBoundary)) throw e;
       skipped++; continue;
     }
     const { M, g, Jq } = model;
@@ -123,7 +124,7 @@ async function main() {
     bearings: [0, 5, 10, 20, 30, 40].map((e) => {
       const per = (force) => rig.legs.flatMap((leg, i) => samples.map((s) => {
         const [inner, outer] = leg.drive.supports, A = leg.joints[0].dir, a = outer.s - inner.s;
-        const extra = e - (rig.crank_extension ?? 0); // the crank moved out from where it is built
+        const extra = e - builtExtension(rig); // the crank moved out from where it is built
         const O = leg.joints[0].point.map((x, k) => x + (outer.s - extra) * A[k]);
         const F = s.arms[i].u.map((x) => x * force(s, i)), r = s.arms[i].L.map((x, k) => (x - O[k]) * 1e-3);
         const m = [r[1] * F[2] - r[2] * F[1], r[2] * F[0] - r[0] * F[2], r[0] * F[1] - r[1] * F[0]];

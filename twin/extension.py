@@ -53,7 +53,11 @@ def extend(parts: list[Part], catalog: dict, e: float, hub_r: float) -> list[Par
     for i, g in enumerate(catalog["legs"]):
         a_pt, a_dir = (np.asarray(v, float) for v in g["A"])
         chain = tuple(f"legs/leg_{i}/{b}/" for b in BODIES)
-        hub = next(p for p in parts if names[p.id] == f"legs/leg_{i}/crank/hub")
+        hub = next((p for p in parts if names[p.id] == f"legs/leg_{i}/crank/hub"), None)
+        if hub is None:
+            raise ValueError(f"leg {i}: no part legs/leg_{i}/crank/hub")
+        # gearbox-side end of the hub along A: a planar face normal to A, so its
+        # vertices carry the extreme (design/variant.mjs takes it from the mesh)
         s0 = min((np.array([v.X, v.Y, v.Z]) - a_pt) @ a_dir for v in hub.solid.vertices())
         out = [replace(p, solid=_translated(p.solid, a_dir * e)) if names[p.id].startswith(chain) else p
                for p in out]
@@ -61,6 +65,8 @@ def extend(parts: list[Part], catalog: dict, e: float, hub_r: float) -> list[Par
         spacer = Solid(BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(*map(float, foot)), gp_Dir(*map(float, a_dir))),
                                                 hub_r, e).Shape())
         part = Part(idx=(ID_BASE, i), path=("crank_extension",), solid=spacer, color=hub.color)
+        if part.id in catalog["parts"]:
+            raise ValueError(f"spacer id {part.id} already in the catalog")
         spacers.append(part)
         catalog["parts"][part.id] = {"name": f"legs/leg_{i}/crank/extension", "cad_body": "",
                                      "color": catalog["parts"][hub.id]["color"], "finish": "matte"}

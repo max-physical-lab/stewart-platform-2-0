@@ -47,9 +47,10 @@ export function simulate({ P, mech, servo, trajectory, duration, rate = 400, spe
   const servos = q0.map((_, i) => makeServo(td ? { ...servo, td: td[i] } : servo, 0));
   let q = [...q0], qd = new Array(n).fill(0), pose = [0, 0, 0, 0, 0, 0];
   let { M, g, h, Jx } = dyn.model(pose, qd), Minv = inverse(M);
+  let wrench = null; // the wrench applied now (sampled with the model, every 1 ms)
   const external = (tt) => { // crank torques of the disturbance at the current Jx
-    const w = disturb && tt >= 0 ? disturb(tt) : null;
-    return w ? Jx[0].map((_, i) => w.reduce((s, wk, k) => s + Jx[k][i] * wk, 0)) : new Array(n).fill(0);
+    wrench = disturb && tt >= 0 ? disturb(tt) : null;
+    return wrench ? Jx[0].map((_, i) => wrench.reduce((s, wk, k) => s + Jx[k][i] * wk, 0)) : new Array(n).fill(0);
   };
   let ext = external(-1);
   const log = [], steps = Math.round((settle + duration) / dt);
@@ -94,7 +95,7 @@ export function simulate({ P, mech, servo, trajectory, duration, rate = 400, spe
       log.push({ t: tt, target: [...target], pose: [...pose], q: q.map((x, i) => x - q0[i]),
         qTarget: qT.map((x, i) => x - q0[i]), qd: [...qd], motorTorque: alpha.map((a) => J0 * a),
         torqueRange: lo.map((x, i) => [x, hi[i]]), gravity: [...g], velocityTorque: [...h],
-        ...(disturb ? { wrench: disturb(Math.max(tt, 0)) } : {}) });
+        ...(disturb ? { wrench } : {}) });
       lo = lo.map(() => Infinity); hi = hi.map(() => -Infinity);
     }
   }

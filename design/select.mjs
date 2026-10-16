@@ -2,7 +2,9 @@
 // stop on any ray) against the built plate, worst case over the poses the
 // design reaches (fullReach; full when coverage was not run).
 //   node design/select.mjs a.json b.jsonl … [--threshold threshold.json] [--json out.json]
-// Studies are merged per design (later files win). Prints
+// Studies are merged per design (later files win; coverage reclassified with
+// the current rules, as study --reuse does). They must share one built plate
+// (the baseline every ratio is against) and one ray set. Prints
 //   threshold   the smallest collision-free β per (e, r) (threshold.mjs) with
 //               its figures — the stiffest plate each (e, r) admits — ranked
 //               by Q = J·sMin²: stiffness and reach trade like a gear ratio
@@ -15,13 +17,19 @@
 // Ratios: Kt/Kr stiffness, aT/aR acceleration, vT/vR speed (×built plate);
 // fn lowest natural frequency (Hz), ir load-to-drive inertia ratio.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { reclassify } from './evaluate.mjs';
 
 const OUT = new URL('./out/', import.meta.url);
 const read = (f) => {
   const text = readFileSync(new URL(f, OUT), 'utf8');
   return f.endsWith('.jsonl') ? text.split('\n').filter(Boolean).map((l) => JSON.parse(l)) : JSON.parse(text);
 };
-const key = (d) => [d.r, d.beta, d.e ?? 0].map((v) => (+v).toFixed(3)).join('/');
+const key = (d) => {
+  if (![d.r, d.beta, d.e].every(Number.isFinite)) throw new Error(`design without r, beta, e: ${JSON.stringify(d)}`);
+  return [d.r, d.beta, d.e].map((v) => v.toFixed(3)).join('/');
+};
+// Coverage ray set: directions and bisection depth (runs before `refine` was stored used 3).
+const raySet = (x) => JSON.stringify([x.refine ?? 3, x.rays.map((r) => r.dir.map((v) => +v.toFixed(9)))]);
 
 function args(argv) {
   const a = { files: [], threshold: null, json: null };
@@ -35,20 +43,25 @@ function args(argv) {
 }
 
 export function rowsOf(results) {
-  const by = new Map();
+  const by = new Map(), bases = new Map(), sets = new Set(); // the built plate is kept apart: it may also be a design
   for (const x of results) {
     if (x.error || x.infeasible) continue;
-    const k = key(x.design), prev = by.get(k) ?? {};
+    const m = x.design.baseline ? bases : by, k = key(x.design), prev = m.get(k) ?? {};
     if (!x.rays?.length && prev.rays?.length) continue; // a home-only run never hides a full one
-    by.set(k, { ...prev, ...x });
+    if (x.rays?.length) sets.add(raySet(x));
+    m.set(k, { ...prev, ...(x.rays?.length ? reclassify(x) : x) });
   }
-  const base = [...by.values()].find((x) => x.design.baseline && x.fullReach);
-  if (!base) throw new Error('no built-plate baseline with coverage in the studies');
-  const B = base.fullReach;
-  const rows = [...by.values()].filter((x) => x.valid && x.rays?.length && x.fullReach && !x.design.baseline)
+  if (sets.size > 1) throw new Error(`studies on ${sets.size} different ray sets (--dirs/--seed/--refine): not comparable`);
+  const built = [...bases.values()].filter((x) => x.fullReach);
+  if (built.length !== 1) {
+    throw new Error(built.length ? `studies of ${built.length} different built plates: ${built.map((x) => key(x.design)).join(', ')}`
+      : 'no built-plate baseline with coverage in the studies');
+  }
+  const base = built[0], B = base.fullReach;
+  const rows = [...by.values()].filter((x) => x.valid && x.rays?.length && x.fullReach)
     .map((x) => {
       const f = x.fullReach;
-      const r = { design: { r: x.design.r, beta: x.design.beta, e: x.design.e ?? 0 }, sMin: x.sMin, sMean: x.sMean,
+      const r = { design: { r: x.design.r, beta: x.design.beta, e: x.design.e }, sMin: x.sMin, sMean: x.sMean,
         Kt: f.stiffT / B.stiffT, Kr: f.stiffR / B.stiffR, aT: f.accT / B.accT, aR: f.accR / B.accR,
         vT: f.velT / B.velT, vR: f.velR / B.velR, fn: f.natural, ir: f.inertia, plateRadius: x.plateRadius };
       const J = Math.min(r.Kt, r.Kr);

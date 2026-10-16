@@ -6,12 +6,15 @@ mechanics: servo model fit/validation, gear-ratio trade-off, simulations.
 Inputs: bench raw captures (servo), web/assets/servo.json, design/out/
 mech.json and sim_<scenario>.json (node design/mech.mjs, design/sim.mjs):
 sway/fast at 800 Hz with per-leg delays (sim_{sway,fast}_rate800_skew1);
---compare: push rejection of two plate designs, sim_push{,Tilt}_rate800<TAG>
-(design/sim.mjs --design r,beta,e writes TAG = _r<r>_b<beta>_e<e>).
+--compare: push rejection of plate designs, sim_push{,Tilt}_rate800<TAG>
+(design/sim.mjs --design r,beta,e writes TAG = _r<r>_b<beta>_e<e>; an empty
+TAG is the built twin). Make them first:
+    npm run sim -- sway:rate=800,skew=1 fast:rate=800,skew=1 push:rate=800 pushTilt:rate=800
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
@@ -80,15 +83,24 @@ def ratio_fig(out: Path, pre: str) -> None:
            r"Gear ratio $N$", r"Capability / maximum", fontsize=10, loc="center right")
 
 
+def _design_label(tag: str) -> str:
+    if not tag:
+        return "built plate (cad/plate_design.json)"
+    m = re.fullmatch(r"_r([\d.]+)_b([\d.]+)_e([\d.]+)", tag)
+    if not m:
+        raise ValueError(f"--compare tag {tag!r}: want _r<r>_b<beta>_e<e> or empty (the built twin)")
+    return rf"$r = {m[1]}$ mm, $\beta = {m[2]}^\circ$, $e = {m[3]}$ mm"
+
+
 def push_figs(out: Path, pre: str, tags: list[str]) -> None:
     """Pose error under a held external push, two plate designs overlaid."""
+    labels = [_design_label(tag) for tag in tags]
     for name, k, what in (("push", 0, "10 N push along x"), ("pushTilt", 3, r"0.5 N$\cdot$m roll push")):
         fig, ax = fig_ax()
-        for tag, c in zip(tags, TAB):
+        for tag, label, c in zip(tags, labels, TAB):
             log = [r for r in json.loads((OUT / f"sim_{name}_rate800{tag}.json").read_text())["log"] if r["t"] >= 0]
-            r_, b_, e_ = re.fullmatch(r"_r([\d.]+)_b([\d.]+)_e([\d.]+)", tag).groups()
             ax.plot([r["t"] for r in log], [r["pose"][k] - r["target"][k] for r in log], color=c, lw=1.5,
-                    label=rf"$r = {r_}$ mm, $\beta = {b_}^\circ$, $e = {e_}$ mm")
+                    label=label)
         unit = "mm" if k < 3 else "deg"
         finish(fig, ax, out, f"{pre}sim-{name}", f"Push rejection: {what}", r"Time $t$ (s)",
                f"{AXES[k]} error ({unit})", fontsize=9)
@@ -117,13 +129,12 @@ def sim_figs(out: Path, pre: str) -> None:
 
 
 def main(argv: list[str]) -> None:
-    tags = None
-    if "--compare" in argv:
-        at = argv.index("--compare")
-        tags = argv[at + 1].split(",")
-        del argv[at:at + 2]
-    out = Path(argv[0])
-    pre = argv[1] if len(argv) > 1 else ""
+    ap = argparse.ArgumentParser(prog="mech.plots")
+    ap.add_argument("out", type=Path)
+    ap.add_argument("prefix", nargs="?", default="")
+    ap.add_argument("--compare", type=lambda s: s.split(","), help="TAG_A,TAG_B (sim tags; empty = built twin)")
+    a = ap.parse_args(argv)
+    out, pre, tags = a.out, a.prefix, a.compare
     out.mkdir(parents=True, exist_ok=True)
     servo_figs(out, pre)
     ratio_fig(out, pre)

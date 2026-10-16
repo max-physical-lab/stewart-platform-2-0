@@ -20,6 +20,12 @@ import { inverse, matMul, matVec, solve, transpose, zeros } from './linalg.js';
 import { G } from './params.js';
 
 const H = [1e-3, 1e-3, 1e-3, 1e-3, 1e-3, 1e-3]; // FD step, pose units (mm, deg)
+
+// A pose the model samples (the pose itself or a finite-difference
+// neighbor) where a leg cannot close: the pose is at the edge of reach.
+export class ReachBoundary extends Error {
+  constructor(message) { super(`reach boundary: ${message}`); this.name = 'ReachBoundary'; }
+}
 const SI = [1e-3, 1e-3, 1e-3, DEG, DEG, DEG]; // pose unit -> m, rad
 
 export function makeDynamics(P, mech) {
@@ -40,7 +46,7 @@ export function makeDynamics(P, mech) {
   const place = (T, b) => ({ c: [0, 1, 2].map((k) => (T.R[3 * k] * b.c[0] + T.R[3 * k + 1] * b.c[1]
     + T.R[3 * k + 2] * b.c[2] + T.t[k]) * 1e-3), R: T.R });
   const all = (s) => {
-    if (!s) throw new Error('reach boundary: a leg cannot close at a difference point');
+    if (!s) throw new ReachBoundary('a leg cannot close at a sampled pose');
     return [...s.legs.flatMap((l, i) => l.T.map((T, k) => place(T, mech.legs[i][k]))), place(s.plate, mech.platform)];
   };
   const props = [...mech.legs.flat(), mech.platform];
@@ -51,7 +57,7 @@ export function makeDynamics(P, mech) {
       const a = [...pose], b = [...pose];
       a[k] += h; b[k] -= h;
       const qa = bodies(a), qb = bodies(b);
-      if (!qa || !qb) throw new Error(`reach boundary: pose ${pose}`);
+      if (!qa || !qb) throw new ReachBoundary(`a leg cannot close next to pose ${pose}`);
       return qa.legs.map((l, i) => (l.q[0] - qb.legs[i].q[0]) / (2 * h * SI[k]));
     });
     return transpose(cols);

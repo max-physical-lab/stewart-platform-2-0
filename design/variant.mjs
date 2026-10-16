@@ -27,15 +27,21 @@ function layout(rig) {
   return L;
 }
 
+// The built crank extension (mm), applied by the build (twin/extension.py).
+export function builtExtension(rig) {
+  if (!Number.isFinite(rig.crank_extension)) throw new Error('rig.json has no crank_extension: run `npm run build`');
+  return rig.crank_extension;
+}
+
 // The built rig's (r, β), checked to be the same for every leg, and its
-// crank extension e (rig.crank_extension, applied by the build).
+// crank extension e.
 export function currentDesign(rig) {
   const d = layout(rig).map((l) => ({ r: Math.hypot(l.U[0], l.U[1]),
     beta: Math.abs(wrap(az(l.U) - l.pair * DEG)) / DEG }));
   if (d.some((x) => Math.abs(x.r - d[0].r) > 1e-6 || Math.abs(x.beta - d[0].beta) > 1e-6)) {
     throw new Error(`legs disagree on the plate design: ${JSON.stringify(d)}`);
   }
-  return { ...d[0], e: rig.crank_extension ?? 0 };
+  return { ...d[0], e: builtExtension(rig) };
 }
 
 // Plate lift (from CAD height) closing the leg with its crank at the CAD angle.
@@ -68,25 +74,33 @@ export function variant(rig, { r, beta }) {
 // Crank extension (a leg change: docs/mechanics.md §5): every leg's crank
 // (and the chain above it) slides outward along its motor axis A, on a
 // spacer (radius rig.gearbox.output_hub_r) from the crank hub's old face to
-// its new one — the same operation as the build's twin/extension.py. e is the
-// total extension; the built rig already carries rig.crank_extension of it.
+// its new one — the same operation as the build's twin/extension.py, which
+// the built spacers (legs/leg_i/crank/extension) stay from: they sit on the
+// gearbox face, the new one abuts them. e is the total extension; the built
+// rig already carries rig.crank_extension of it (the result carries e).
 // The drive stays put, so the lower joints move; the mounts stay bolted where
 // they were — the result does not close at home until variant() re-solves it.
 // joint_limits.json stays valid: only A (unlimited) changes.
 export function extend(scene, rig, e) {
-  const de = e - (rig.crank_extension ?? 0);
-  if (de < -1e-9) throw new Error(`crank extension ${e} mm: below the built ${rig.crank_extension} mm`);
+  const built = builtExtension(rig), de = e - built;
+  if (!Number.isFinite(e)) throw new Error(`crank extension ${e}: not a number`);
+  if (de < -1e-9) throw new Error(`crank extension ${e} mm: below the built ${built} mm`);
   if (de < 1e-9) return { ...scene, rig };
   const hubR = rig.gearbox?.output_hub_r;
   if (!hubR) throw new Error('rig.json has no gearbox.output_hub_r: run `npm run build`');
   const name = new Map(scene.catalog.parts.map((p) => [p.id, p.name]));
-  const named = (n) => scene.catalog.parts.find((p) => p.name === n).id;
+  const named = (n) => {
+    const p = scene.catalog.parts.find((x) => x.name === n);
+    if (!p) throw new Error(`catalog has no part ${n}`);
+    return p.id;
+  };
   const geometries = new Map(scene.geometries), parts = [...scene.catalog.parts];
   const legs = rig.legs.map((g, i) => {
     const w = g.joints[0].dir, d = w.map((x) => x * de);
     for (const b of rig.bodies) {
-      for (const id of g.bodies[b]) { // the gearbox output (drive/) turns with the crank but stays put
-        if (!name.get(id).startsWith(`legs/leg_${i}/drive/`)) {
+      for (const id of g.bodies[b]) { // the gearbox output (drive/) and built spacers turn with the crank but stay put
+        const n = name.get(id);
+        if (!n.startsWith(`legs/leg_${i}/drive/`) && n !== `legs/leg_${i}/crank/extension`) {
           geometries.set(id, scene.geometries.get(id).clone().translate(...d));
         }
       }
@@ -113,7 +127,7 @@ export function extend(scene, rig, e) {
       bodies: { ...g.bodies, crank: [...g.bodies.crank, id] },
     };
   });
-  return { geometries, catalog: { ...scene.catalog, parts }, rig: { ...rig, legs } };
+  return { geometries, catalog: { ...scene.catalog, parts }, rig: { ...rig, legs, crank_extension: e } };
 }
 
 const PLATE = 'platform/moving_plate';
@@ -146,7 +160,7 @@ export function plateFor(scene, rig) {
 // -> {geometries, catalog, rig, plateRadius}, or null if a leg cannot close
 // at home. `extended` = extend(scene, scene.rig, e), when cached; e defaults
 // to the built extension.
-export function designScene(scene, { r, beta, e = scene.rig.crank_extension ?? 0 },
+export function designScene(scene, { r, beta, e = builtExtension(scene.rig) },
   extended = extend(scene, scene.rig, e)) {
   const rig = variant(extended.rig, { r, beta });
   if (!rig) return null;

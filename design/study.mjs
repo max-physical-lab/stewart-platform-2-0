@@ -3,20 +3,21 @@
 //   coverage    evaluate.mjs: rays through the task workspace, collisions,
 //               joint ranges, reach (expensive: ~1 min per design)
 //   full model  fullmodel.mjs: stiffness, acceleration, speed, gravity,
-//               resolution with the geared SERVO42D drives (~0.2 s), worst
+//               resolution with the geared SERVO42D drives (~1 s), worst
 //               case over the task poses (`full`) and, with coverage, over
 //               the poses the design actually reaches (`fullReach`: each
 //               ray's samples scaled by min(s_ray, 1))
 // -> design/out/<out>.json
 //
-//   node design/study.mjs --r 100:130:5 --beta 24:32:1 [--e 0] [--designs f.json]
+//   node design/study.mjs --r 100:130:5 --beta 8:16:1 [--e 5:20:5] [--designs f.json]
 //        [--workers n] [--out study] [--dirs 20] [--seed 11] [--refine 3]
 //        [--coverage 1] [--full 1] [--home-only 0] [--reuse a.json,b.json]
 // --reuse: take coverage (geometry only) from earlier runs (.json/.jsonl) of the same
 // design instead of recomputing it — e.g. after a dynamics change; only runs
 // on the same rays (--dirs/--seed directions and --refine) are taken. --home-only 1: coverage = the home pose only (one collision check; to
 // bracket the smallest collision-free β fast). A range is `v` or `v0:v1:dv`; --designs (JSON [{r, beta, e?}]) replaces the
-// grid; e defaults to the built crank extension (rig.crank_extension). A design whose legs cannot close at home is reported `infeasible`;
+// grid; e is the total crank extension, at least and by default the built one (rig.crank_extension).
+// A design whose legs cannot close at home is reported `infeasible`;
 // any failed (thrown) design makes the exit code non-zero, and nothing is
 // written if every design failed. Results also stream to design/out/<out>.jsonl
 // as they arrive (an interrupted run keeps what it finished).
@@ -33,7 +34,10 @@ import { currentDesign, designScene, extend } from './variant.mjs';
 const asset = (f) => JSON.parse(readFileSync(new URL(`../web/assets/${f}`, import.meta.url)));
 
 const COVERAGE = ['valid', 'faults', 'sMin', 'sMean', 'sigmaMinWorst', 'kappaWorst', 'home', 'rays', 'refine'];
-const designKey = (d) => [d.r, d.beta, d.e ?? 0].map((v) => (+v).toFixed(3)).join('/');
+const designKey = (d) => {
+  if (![d.r, d.beta, d.e].every(Number.isFinite)) throw new Error(`design without r, beta, e: ${JSON.stringify(d)}`);
+  return [d.r, d.beta, d.e].map((v) => v.toFixed(3)).join('/');
+};
 
 async function worker({ opts, reuse }) {
   const scene = await loadScene();

@@ -8,9 +8,9 @@ cad/simplified.step ──(Shapr3D 匯出, AP242)
    │  twin/rig.py          每腿 6 個關節軸、lower/upper 中心、曲柄長/連桿長；剛體歸屬；home
    │  twin/mating.py       頂座 3 孔 ↔ 頂板孔三角形：螺栓鎖合變換
    │  twin/plate.py        有 cad/plate_design.json 時，依設計重新佈置頂板（並輸出 cad/out/moving_plate.step）
-   │  twin/extension.py    設計的曲柄延伸 e：整條腿鏈沿 A 外移 + Ø(輸出 hub) 墊片
    │  twin/gearbox.py      cad/full_gearbox.step：零件角色、齒數（齒形 FFT）、各級比、軸線、配準（可含反射）
    │  twin/drive.py        把齒輪箱裝到每一腿（取代簡化的 drive/gearbox）；轉動群組、輸出軸承位置 → rig.json
+   │  twin/extension.py    設計的曲柄延伸 e（裝好齒輪箱後，要輸出 hub 半徑）：整條腿鏈沿 A 外移 + 墊片
    │  twin/glb.py          OCCT BRepMesh + RWGltf_CafWriter → 一個 GLB，一個 node 對一個 part id
    ▼  twin/build.py        全部算完才寫檔（失敗不會留下 id 不一致的資產）
 web/assets/{model.glb, catalog.json, rig.json}   ← 生成物，gitignored，`npm run build`
@@ -51,7 +51,7 @@ mech/（Python）
 
 ## Part id 與名稱
 
-- **id**（`0-0-5-1-1#2`）= 組件樹的子索引路徑 + leaf 內的 solid 索引。在同一份 STEP 結構下是穩定的；它是 GLB node 名，也是所有資產之間的鍵。用 `-`/`#` 是因為 GLTFLoader 會刪掉 `.` `[` `]` `:` `/` 和空白。
+- **id**（`0-0-5-1-1#2`）= 組件樹的子索引路徑 + leaf 內的 solid 索引；build 合成的零件用保留前綴：齒輪箱 `100+腿號-…`、曲柄延伸墊片 `200-腿號#0`（study 的墊片 `ext-腿號` 只在記憶體）。在同一份 STEP 結構下是穩定的；它是 GLB node 名，也是所有資產之間的鍵。用 `-`/`#` 是因為 GLTFLoader 會刪掉 `.` `[` `]` `:` `/` 和空白。
 - **name**（`legs/leg_0/rod/end_plate_a`）= 給人和 agent 用的階層名，由 catalog 生成。成對零件用 `_a`/`_b`（沿 A 軸由內而外），頂座用 `plate_lower`/`plate_upper`；同類多個的用 `_0.._n`。
 - 組織：`frame/…`、`legs/leg_i/drive/{motor/…, motor_block, gearbox/<零件>}`（齒輪箱零件如 `gearbox/output`、`gearbox/belt_2`、`gearbox/bearing_35x47x7`）、`legs/leg_i/{crank, crank_yoke, rod, rod_yoke, fork, mount}/…`、`platform/moving_plate`、`frame/cover`。腿底下的群組 = 運動學剛體；`drive/` 裡輸出輪隨曲柄轉，馬達輪與中間軸依 `legs[i].drive.groups` 以 16×、4× 曲柄角轉動（`kin/placement.js`）。
 

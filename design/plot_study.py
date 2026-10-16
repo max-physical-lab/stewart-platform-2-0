@@ -1,17 +1,17 @@
 """Design-study figures (academic style, bench/plot_style.py).
 
-    uv run python -m design.plot_study OUT_DIR study.json... [--e E] [--pick R,BETA,E]
-        [--select select.json]
+    uv run python -m design.plot_study OUT_DIR study.json|.jsonl... [--e E] [--pick R,BETA,E]
+        [--select select.json] [--es E1,E2,...]
 
 Studies are merged per design (r, beta, e): later files add or override
 fields, so coverage, full-model and home-only runs of the same design combine.
 Figures, versus the pair half-angle beta, one line per joint radius r, at
-crank extension E (default 0):
+total crank extension E (default the built one, web/assets/rig.json):
   study_coverage.png    workspace coverage s_min (1 = the whole task workspace)
   study_stiffness.png   worst-case translational stiffness (full model over
                         the poses the design reaches, study.mjs fullReach)
   study_accel.png       worst-case translational acceleration (same poses)
-and over every extension in the data:
+and over the extensions --es (default every one in the data):
   study_threshold.png   smallest collision-free beta vs r: over every ray with
                         --select (threshold.mjs via select.mjs), else at home
   study_frontier.png    with --select: stability min(Kt, Kr) vs coverage
@@ -40,17 +40,23 @@ from bench.plot_style import (  # noqa: E402
 
 CMAP = matplotlib.colormaps["viridis"]
 MARKS = "osD^v<>phX*"
+RIG = Path(__file__).resolve().parent.parent / "web" / "assets" / "rig.json"
 
 
 def key(x: dict) -> tuple:
     d = x["design"]
-    return round(d["r"], 3), round(d["beta"], 3), round(d.get("e", 0.0), 3)
+    return round(d["r"], 3), round(d["beta"], 3), round(d["e"], 3)
+
+
+def load(f: Path) -> list[dict]:
+    text = f.read_text()
+    return [json.loads(line) for line in text.splitlines() if line] if f.suffix == ".jsonl" else json.loads(text)
 
 
 def merged(files: list[Path]) -> dict[tuple, dict]:
     out: dict[tuple, dict] = {}
     for f in files:
-        for x in json.loads(f.read_text()):
+        for x in load(f):
             if x.get("error") or x["design"].get("baseline"):
                 continue
             k = key(x)
@@ -78,6 +84,8 @@ def save(fig, ax, out: Path, name: str, xlabel: str, ylabel: str, log=False, **l
 
 def versus_beta(rows: dict, e: float, out: Path, pick) -> None:
     at_e = [x for k, x in rows.items() if k[2] == e]
+    if not at_e:
+        raise SystemExit(f"--e {e}: no design at this extension (have {sorted({k[2] for k in rows})})")
     radii = sorted({key(x)[0] for x in at_e})
     series = [("sMin", None, "study_coverage.png", r"Workspace coverage $s_{\min}$", False),
               ("fullReach", "stiffT", "study_stiffness.png", r"Worst-case stiffness $K_t$ (N/mm)", True),
@@ -102,12 +110,20 @@ def versus_beta(rows: dict, e: float, out: Path, pick) -> None:
         save(fig, ax, out, name, r"Pair half-angle $\beta$ (deg)", label, log, fontsize=8, ncol=2)
 
 
-def threshold(rows: dict, out: Path, sel: dict | None) -> None:
+def chosen(have: set, want: list | None) -> list:
+    """The extensions to draw: --es (each must be in the data) or all."""
+    if want is None:
+        return sorted(have)
+    if missing := [e for e in want if e not in have]:
+        raise SystemExit(f"--es {missing}: not in the data (have {sorted(have)})")
+    return want
+
+
+def threshold(rows: dict, out: Path, sel: dict | None, want) -> None:
     """Smallest collision-free beta: over every ray (select.json) or at home."""
     fig, ax, _ = create_figure(dpi=300)
     if sel and sel["threshold"]:
-        have = {t["design"]["e"] for t in sel["threshold"]}
-        es = [e for e in (0, 5, 10, 20, 40) if e in have]
+        es = chosen({t["design"]["e"] for t in sel["threshold"]}, want)
         for i, e in enumerate(es):
             pts = sorted((t["design"]["r"], t["design"]["beta"]) for t in sel["threshold"] if t["design"]["e"] == e)
             ax.plot(*zip(*pts), marker=MARKS[i % len(MARKS)], ms=4, lw=1.5, color=colour(i, len(es)),
@@ -115,7 +131,7 @@ def threshold(rows: dict, out: Path, sel: dict | None) -> None:
         save(fig, ax, out, "study_threshold.png", r"Plate joint radius $r$ (mm)",
              r"Smallest collision-free $\beta$ (deg)")
         return
-    es = sorted({k[2] for k in rows})
+    es = chosen({k[2] for k in rows}, want)
     for i, e in enumerate(es):
         pts = []
         for r in sorted({k[0] for k in rows if k[2] == e}):
@@ -132,13 +148,12 @@ def threshold(rows: dict, out: Path, sel: dict | None) -> None:
          r"Smallest collision-free $\beta$ (deg)")
 
 
-def frontier(sel: dict, out: Path, pick) -> None:
+def frontier(sel: dict, out: Path, pick, want) -> None:
     """Stability vs coverage relative to the built plate; threshold designs of a few e."""
     fig, ax, _ = create_figure(dpi=300)
     ax.plot([r["sMin"] for r in sel["rows"]], [r["J"] for r in sel["rows"]], marker="o", ms=2, ls="none",
             color="0.75", label="valid designs")
-    have = {t["design"]["e"] for t in sel["threshold"] if not t.get("missing")}
-    es = [e for e in (0, 5, 10, 20, 40) if e in have]
+    es = chosen({t["design"]["e"] for t in sel["threshold"] if not t.get("missing")}, want)
     for i, e in enumerate(es):
         pts = [(t["sMin"], t["J"]) for t in sel["threshold"] if t["design"]["e"] == e and not t.get("missing")]
         ax.plot(*zip(*pts), marker=MARKS[i % len(MARKS)], ms=4, ls="none", color=colour(i, len(es)),
@@ -163,12 +178,15 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("out", type=Path)
     ap.add_argument("studies", nargs="+", type=Path)
-    ap.add_argument("--e", type=float, default=0.0)
+    ap.add_argument("--e", type=float, help="total crank extension (default: the built one)")
+    ap.add_argument("--es", type=lambda s: [float(v) for v in s.split(",")], help="extensions in the threshold/frontier figures")
     ap.add_argument("--pick", type=lambda s: tuple(round(float(v), 3) for v in s.split(",")))
     ap.add_argument("--select", type=Path, help="select.mjs --json output")
     a = ap.parse_args()
     if a.pick is not None and len(a.pick) != 3:
         ap.error("--pick R,BETA,E")
+    if a.e is None:
+        a.e = json.loads(RIG.read_text())["crank_extension"]  # KeyError: rig.json predates it, `npm run build`
     rows = merged(a.studies)
     if a.pick is not None and a.pick not in rows:
         ap.error(f"--pick {a.pick}: no such design in the data")
@@ -176,9 +194,9 @@ def main() -> None:
     a.out.mkdir(parents=True, exist_ok=True)
     sel = json.loads(a.select.read_text()) if a.select else None
     versus_beta(rows, round(a.e, 3), a.out, a.pick)
-    threshold(rows, a.out, sel)
+    threshold(rows, a.out, sel, a.es)
     if sel:
-        frontier(sel, a.out, a.pick)
+        frontier(sel, a.out, a.pick, a.es)
 
 
 if __name__ == "__main__":

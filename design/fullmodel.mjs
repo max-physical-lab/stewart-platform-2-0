@@ -25,7 +25,7 @@
 import { DEG } from '../web/kin/math.js';
 import { makePlatform } from '../web/kin/platform.js';
 import { inverse } from '../web/sim/linalg.js';
-import { makeDynamics } from '../web/sim/dynamics.js';
+import { makeDynamics, ReachBoundary } from '../web/sim/dynamics.js';
 import { mechModel } from '../web/sim/params.js';
 import { directions, HALF } from './evaluate.mjs';
 
@@ -101,7 +101,7 @@ export function fullModel(scene, rig, servo, poses = taskPoses()) {
     try {
       rows.push(atPose(dyn, pose, k, tauLim, wLim, (2 * Math.PI) / (COUNTS * N), mech.driveInertia));
       if (pose.every((v) => v === 0)) home = rows.at(-1);
-    } catch (e) { if (!/reach boundary/.test(e.message)) throw e; } // differences cross the reach edge
+    } catch (e) { if (!(e instanceof ReachBoundary)) throw e; } // differences cross the reach edge
   }
   if (!rows.length) return null;
   const worst = Object.fromEntries(Object.keys(rows[0]).map((key) =>

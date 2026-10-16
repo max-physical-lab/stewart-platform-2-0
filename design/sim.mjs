@@ -12,7 +12,7 @@ import { ASSUMED, mechModel, PRINT } from '../web/sim/params.js';
 import { SCENARIOS } from '../web/sim/scenarios.js';
 import { simulate } from '../web/sim/sim.js';
 import { loadScene } from './scene.mjs';
-import { designScene } from './variant.mjs';
+import { builtExtension, designScene } from './variant.mjs';
 
 function summary(name, res, mech) {
   const L = res.log.filter((r) => r.t >= 0);
@@ -46,7 +46,7 @@ async function main() {
   const argv = process.argv.slice(2), at = argv.indexOf('--design');
   let scene = await loadScene(), label = '';
   if (at >= 0) {
-    const [r, beta, e = scene.rig.crank_extension ?? 0] = (argv.splice(at, 2)[1] ?? '').split(',').map(Number);
+    const [r, beta, e = builtExtension(scene.rig)] = (argv.splice(at, 2)[1] ?? '').split(',').map(Number);
     if (![r, beta, e].every(Number.isFinite)) throw new Error('--design r,beta,e');
     const d = designScene(scene, { r, beta, e });
     if (!d) throw new Error(`design r=${r} beta=${beta} e=${e}: a leg cannot close at home`);
