@@ -55,7 +55,8 @@ function pairKind(a, b) {
 export function makeCollider({ geometries, catalog, rig, zone = ZONE }) {
   const v = new Vector3(), c = new Vector3(), w = new Vector3();
   const classify = classifier(rig);
-  const parts = catalog.parts.map((e) => {
+  // collide: false = parts enclosed by another that is tested (gearbox internals)
+  const parts = catalog.parts.filter((e) => e.collide !== false).map((e) => {
     const geometry = geometries.get(e.id);
     if (!geometry) throw new Error(`no mesh for part ${e.id} (${e.name})`);
     if (!geometry.boundsTree) geometry.boundsTree = new MeshBVH(geometry);

@@ -128,11 +128,12 @@ def build_rig(parts: list[Part], catalog: dict) -> dict:
         info = leg_rig(by_name, root, g["A"])
         bodies = {b: sorted(pid for pid, n in names.items() if n.startswith(f"{root}/{b}/"))
                   for b in BODIES}
-        bodies["crank"].append(g["gearbox"].id)  # gearbox output turns with the crank
+        bodies["crank"].extend(g["output_ids"])  # gearbox output turns with the crank
         moving.update(pid for ids in bodies.values() for pid in ids)
         bolts.append(bolt_mount([by_id[pid] for pid in bodies["mount"]], holes, under, up,
                                 info["joints"][-1]["dir"]))
-        legs.append({"index": i, "motor_id": None, **info, "bodies": bodies})
+        legs.append({"index": i, "motor_id": None, **info, "bodies": bodies,
+                     **({"drive": g["drive"]} if "drive" in g else {})})
     seats = {tuple(np.round(b["triplet"], 3)) for b in bolts}
     if len(seats) != len(legs):
         raise ValueError(f"mounts share plate hole triangles: {sorted(seats)}")

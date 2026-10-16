@@ -4,11 +4,14 @@
   "type": "module",
   "scripts": {
     "build": "uv run python -m twin.build",
+    "servo": "uv run python -m mech.servo_fit",
     "test": "uv run pytest -q && node --test tests/*.test.mjs",
     "serve": "uv run python -m http.server 8710 --bind 127.0.0.1 --directory web",
     "limits": "node design/limits.mjs",
     "collide": "node design/collide.mjs",
-    "study": "node design/study.mjs"
+    "study": "node design/study.mjs",
+    "mech": "node design/mech.mjs",
+    "sim": "node design/sim.mjs"
   },
   "devDependencies": {
     "three": "0.160.0",

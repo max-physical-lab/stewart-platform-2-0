@@ -130,7 +130,7 @@ def build_catalog(parts: list[Part]) -> dict:
         gear = next(g for g in gears if hubs[g_of[id(g)]] is hub)
         d = gax[id(gear)]["dir"]
         d = d if (center(hub) - center(gear)) @ d > 0 else -d
-        legs.append({"arm": arms[k], "hub": hub, "gearbox": gear,
+        legs.append({"arm": arms[k], "hub": hub, "gearbox": gear, "output_ids": [gear.id],
                      "A": (gax[id(gear)]["foot"], d)})
     legs.sort(key=lambda g: np.arctan2(*center(g["hub"])[1::-1]) % (2 * np.pi))
 

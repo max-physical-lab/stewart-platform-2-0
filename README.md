@@ -1,7 +1,7 @@
 # Stewart Platform 2.0
 
 六軸 Stewart 平台的**第二代**：機構重新設計（減速箱 + 萬向節式腿部關節），從零開發。
-目前的階段：**由 CAD 建立可動的數位分身**。設計在 Shapr3D 裡完成，匯出 STEP 後，自動抽出零件、命名、上色，量出關節軸，再用 closed-form 逆運動學在瀏覽器中驅動整台平台。
+目前的階段：**由 CAD 建立可動的數位分身，並從馬達模擬到平台**。設計在 Shapr3D 裡完成，匯出 STEP 後，自動抽出零件、命名、上色，量出關節軸，再用 closed-form 逆運動學在瀏覽器中驅動整台平台。
 
 > 這是**全新的 repo**，跟 1.0（`MaxChen228/stewart-platform`：ESP32 韌體、Node server、sysid）沒有程式碼相依。1.0 留下的必要硬體知識已經搬到 [`docs/hardware/`](docs/hardware/README.md)。
 
@@ -28,11 +28,16 @@ Viewer 是**純觀看**的：頁面上沒有任何互動元件，由 agent 透�
 | 頂座鎖上頂板（螺栓孔約束） | 殘差 0 mm；R3 垂直 |
 | 零件級碰撞偵測 + 關節極限 + 視覺檢查 | `twin.inspect(pose)`、`npm run collide`、`npm run limits` |
 | 頂板重新設計（原設計同對腿在 home 互撞） | r=110 mm、β=29°、頂板 Ø259.4：整個任務空間無碰撞（間隙 ≥1.5 mm），以剛性最高者為準；STEP：`cad/out/moving_plate.step` |
+| 1:16 皮帶齒輪箱裝上六腿 | 由 `cad/full_gearbox.step` 量出 GT2 20→80→20→80、中心距 60 mm；奇數腿鏡像；viewer 中馬達輪 16×、中間軸 4× 跟著曲柄轉 |
+| SERVO42D 位置模式模型 | 擬合 bench 數據（步階 RMS 7.1 %，正弦追蹤增益誤差 ≤ 3 %）→ `web/assets/servo.json` |
+| 馬達 → 平台完整模擬 | F5 串流 → 六顆伺服 → 齒輪箱 → 閉鏈剛體動力學 → FK；`npm run sim`、`twin.simulate('sway')`；結論見 [`docs/mechanics.md`](docs/mechanics.md) |
 | 過程影像紀錄 | [`docs/process/`](docs/process/README.md) |
 
 | 未決（多數需要使用者決定，見 [`docs/hardware/README.md`](docs/hardware/README.md)） |
 |---|
-| 減速比、馬達型號（CAD 用的是 SERVO42D）、控制器、CAN 位址 ↔ 腿的對應 |
+| 馬達型號（CAD 用的是 SERVO42D）、控制器、CAN 位址 ↔ 腿的對應 |
+| 曲柄在任務工作空間擺動 −33°…+35°，超出單圈編碼器在 N=16 下的唯一範圍 ±11.25° → 需要多圈或歸零方案 |
+| 轉子慣量 J0 與負載下轉矩上限（絕對轉矩數字的唯一主要未知，實驗 E1） |
 | 任務工作空間的大小（目前假設 ±25 mm、±15° 傾斜、±20° yaw） |
 | 下一個瓶頸：下降＋傾斜時連桿撞到自己的馬達座（見 [`docs/mechanism.md`](docs/mechanism.md#約束全貌由-3d-模型直接求出)） |
 | Type-II 奇異面的完整分布、減速箱背隙 |
@@ -42,5 +47,6 @@ Viewer 是**純觀看**的：頁面上沒有任何互動元件，由 agent 透�
 - [`CLAUDE.md`](CLAUDE.md)：給 agent 的開發守則（`AGENTS.md` 是同一份）。
 - [`docs/architecture.md`](docs/architecture.md)：pipeline、真相源、id 與命名、viewer API。
 - [`docs/mechanism.md`](docs/mechanism.md)：拓撲、幾何、慣例、IK、已知特性。
+- [`docs/mechanics.md`](docs/mechanics.md)：齒輪箱、伺服模型、平台力學與模擬、最佳化結論、待做實驗。
 - [`docs/hardware/`](docs/hardware/README.md)：2.0 的硬體清單與待定項、1.0 實機教訓、SERVO42D/42ES CAN 手冊。
 - [`docs/process/`](docs/process/README.md)：數位分身建構過程的截圖與結論。

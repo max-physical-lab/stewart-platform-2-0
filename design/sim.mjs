@@ -1,0 +1,55 @@
+// Run motor-to-platform simulations on the built twin and summarize them.
+//   node design/sim.mjs [scenario[:key=value,…] …]   (default: all scenarios)
+//   keys: rate (host Hz), speed (F5 RPM), acc (F5 0–255)
+//   -> design/out/sim_<scenario>[_<key><value>…].json
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { makePlatform } from '../web/kin/platform.js';
+import { mechModel } from '../web/sim/params.js';
+import { SCENARIOS } from '../web/sim/scenarios.js';
+import { simulate } from '../web/sim/sim.js';
+import { loadScene } from './scene.mjs';
+
+function summary(name, res, mech) {
+  const L = res.log.filter((r) => r.t >= 0);
+  const err = (r) => r.pose.map((x, k) => x - r.target[k]);
+  const max = (f) => Math.max(...L.map(f));
+  return {
+    name,
+    poseErrMax: [0, 1, 2, 3, 4, 5].map((k) => +max((r) => Math.abs(err(r)[k])).toFixed(3)),
+    crankErrMaxDeg: +max((r) => Math.max(...r.q.map((x, i) => Math.abs(x - r.qTarget[i])))) * 180 / Math.PI,
+    crankRateMax: +max((r) => Math.max(...r.qd.map(Math.abs))).toFixed(3),
+    motorRpmMax: +(max((r) => Math.max(...r.qd.map(Math.abs))) * mech.ratio * 60 / (2 * Math.PI)).toFixed(0),
+    motorTorqueMax: +res.stats.peakTorque.toFixed(4), // over every DT step
+    torqueRateRms: +res.stats.torqueRateRms.toFixed(1), // N·m/s: chatter at the host rate
+    poseErrRms: [0, 1, 2, 3, 4, 5].map((k) => +Math.sqrt(L.reduce((s, r) => s + err(r)[k] ** 2, 0) / L.length).toFixed(4)),
+    torqueLimit: +res.saturation.toFixed(4),
+    gravityCrankMax: +max((r) => Math.max(...r.gravity.map(Math.abs))).toFixed(4),
+  };
+}
+
+async function main() {
+  const scene = await loadScene();
+  const servo = JSON.parse(readFileSync(new URL('../web/assets/servo.json', import.meta.url))).params;
+  const mech = mechModel(scene, scene.rig);
+  const P = makePlatform(scene.rig);
+  console.log(`masses kg: platform ${mech.platform.m.toFixed(3)}, leg bodies `
+    + mech.legs[0].map((b) => b.m.toFixed(4)).join(' ') + `; drive inertia at crank ${mech.driveInertia.toExponential(3)} kg·m²`);
+  mkdirSync(new URL('./out/', import.meta.url), { recursive: true });
+  const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SCENARIOS);
+  for (const arg of names) {
+    const [name, kv = ''] = arg.split(':'), sc = SCENARIOS[name];
+    if (!sc) throw new Error(`unknown scenario ${name}: ${Object.keys(SCENARIOS)}`);
+    const opts = Object.fromEntries(kv.split(',').filter(Boolean).map((x) => {
+      const [k, v] = x.split('=');
+      if (!['rate', 'speed', 'acc'].includes(k)) throw new Error(`unknown option ${k}`);
+      return [k, +v];
+    }));
+    const tag = [name, ...Object.entries(opts).map(([k, v]) => `${k}${v}`)].join('_');
+    const t0 = Date.now();
+    const res = simulate({ P, mech, servo, ...sc, ...opts });
+    writeFileSync(new URL(`./out/sim_${tag}.json`, import.meta.url), JSON.stringify(res));
+    console.log(JSON.stringify({ ...summary(tag, res, mech), ms: Date.now() - t0 }));
+  }
+}
+
+await main();

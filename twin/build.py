@@ -4,7 +4,8 @@
 
 With cad/plate_design.json present, the moving plate is replaced by the
 designed one (twin/plate.py) and also written to cad/out/moving_plate.step
-for import into Shapr3D.
+for import into Shapr3D. With cad/full_gearbox.step present, every leg gets
+the detailed belt gearbox (twin/drive.py) and rig.json its spec.
 
 Everything is computed before anything is written, so a failing rule or
 geometric check never leaves assets with mismatched ids behind.
@@ -20,7 +21,9 @@ from pathlib import Path
 import numpy as np
 from build123d import export_step
 
+from . import gearbox
 from .catalog import build_catalog
+from .drive import group_inertia, install
 from .glb import write_glb
 from .plate import design_plate, load_design
 from .rig import build_rig
@@ -31,6 +34,7 @@ ASSETS = ROOT / "web" / "assets"
 DEFAULT_STEP = ROOT / "cad" / "simplified.step"
 PLATE_DESIGN = ROOT / "cad" / "plate_design.json"
 PLATE_STEP = ROOT / "cad" / "out" / "moving_plate.step"
+GEARBOX_STEP = ROOT / "cad" / "full_gearbox.step"
 
 
 def _plain(x):
@@ -71,7 +75,16 @@ def main(argv: list[str]) -> None:
         parts = [design_plate(p, design, bolted) if names[p.id]["name"] == "platform/moving_plate"
                  else p for p in parts]
     catalog = build_catalog(parts)
+    gear = None
+    if GEARBOX_STEP.exists():
+        gparts, spec = gearbox.load(GEARBOX_STEP)
+        parts = install(parts, catalog, gparts, spec)
+        gear = {"source": GEARBOX_STEP.name, "ratio": spec["ratio"], "stages": [
+            {k: v for k, v in s.items() if k != "teeth"} for s in spec["stages"]],
+            "groups": group_inertia(gparts, spec)}
     rig = build_rig(parts, catalog)
+    if gear:
+        rig["gearbox"] = gear
     cat_json = {"source": step.name, "finishes": catalog["finishes"],
                 "parts": sorted((describe(p, catalog["parts"][p.id]) for p in parts),
                                 key=lambda e: e["name"])}

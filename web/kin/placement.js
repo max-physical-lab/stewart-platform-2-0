@@ -1,6 +1,8 @@
 // Where every part is: part id -> {R,t} from its CAD placement, plus each
 // leg's chain-body transforms (crank … mount), as the collider needs them.
-import { T_ID } from './math.js';
+// Gearbox pulleys (rig.legs[i].drive) turn about their own axes at gain ×
+// the crank angle.
+import { screw, T_ID } from './math.js';
 
 function state(rig, plate, legT, legQ) {
   const place = new Map();
@@ -8,6 +10,10 @@ function state(rig, plate, legT, legQ) {
   for (const id of rig.platform.ids) place.set(id, plate);
   rig.legs.forEach((g, i) => rig.bodies.forEach((b, k) => {
     for (const id of g.bodies[b]) place.set(id, legT[i][k]);
+  }));
+  rig.legs.forEach((g, i) => g.drive?.groups.forEach(({ ids, point, dir, gain }) => {
+    const T = screw(point, dir, gain * legQ[i][0]);
+    for (const id of ids) place.set(id, T);
   }));
   return { place, legT, legQ };
 }

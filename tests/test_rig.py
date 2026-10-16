@@ -80,3 +80,47 @@ def test_mounts_bolted_to_plate(rig):
     uppers = [g["mount"]["R"] @ g["upper"] + g["mount"]["t"] for g in rig["legs"]]
     assert len({tuple(np.round(u, 3)) for u in uppers}) == 6
     assert np.ptp([u[2] for u in uppers]) < 1e-6
+
+
+GEARBOX = STEP.parent / "full_gearbox.step"
+
+
+@pytest.fixture(scope="module")
+def geared(parts, catalog):
+    import copy
+
+    from twin import gearbox
+    from twin.drive import install
+
+    gparts, spec = gearbox.load(GEARBOX)
+    cat = copy.deepcopy(catalog)
+    out = install(parts, cat, gparts, spec)
+    return spec, out, cat, build_rig(out, cat)
+
+
+def test_gearbox_measured_ratio(geared):
+    """Two GT2 stages 20T -> 80T at 60 mm: 1:16, as designed."""
+    spec = geared[0]
+    assert spec["ratio"] == pytest.approx(16.0)
+    for s in spec["stages"]:
+        assert (s["z_drive"], s["z_driven"]) == (20, 80)
+        assert s["pitch_mm"] == pytest.approx(2.0, abs=1e-3)
+        assert s["center_mm"] == pytest.approx(60.0, abs=0.05)
+
+
+def test_gearbox_installed_on_every_leg(geared):
+    _, out, cat, rig = geared
+    names = {cat["parts"][p.id]["name"] for p in out}
+    for i, g in enumerate(rig["legs"]):
+        root = f"legs/leg_{i}/drive"
+        assert f"{root}/gearbox" not in names and f"{root}/gearbox/output" in names
+        assert g["drive"]["mirrored"] == (i % 2 == 1)  # odd motor blocks are mirror images
+        assert [x["gain"] for x in g["drive"]["groups"]] == [16, 4]
+        out_ids = set(cat["legs"][i]["output_ids"])
+        assert out_ids and out_ids <= set(g["bodies"]["crank"])
+        s = [x["s"] for x in g["drive"]["supports"]]
+        assert s == pytest.approx([x["s"] for x in rig["legs"][0]["drive"]["supports"]], abs=1e-6)
+        for p in out:  # only the output (pulley + inserts) takes part in collisions
+            e = cat["parts"][p.id]
+            if e["name"].startswith(f"{root}/gearbox/"):
+                assert e.get("collide", True) == (p.id in out_ids), e["name"]

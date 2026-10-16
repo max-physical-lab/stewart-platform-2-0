@@ -7,7 +7,7 @@
 | 群組 | 內容 | 備註 |
 |---|---|---|
 | `frame/` | `base_plate`、`top_plate`（藍）、`walls/wall_0..2`（琥珀）、`center_ring`、`cover`（透明） | 靜止 |
-| `legs/leg_i/drive/` | `motor/`（42 步進 + SERVO42D 驅動板 + 5 mm D 軸 + M3 螺絲 ×4 + 7×3×3 墊柱 ×4，共 15 個 solid）、`motor_block`（白）、`gearbox`（藍） | 馬達、減速箱、hub 三者同軸（軸 A）。**減速箱在 CAD 中被簡化成單一 solid**，內部結構與減速比不在模型裡 |
+| `legs/leg_i/drive/` | `motor/`（42 步進 + SERVO42D 驅動板 + 5 mm D 軸 + M3 螺絲 ×4 + 7×3×3 墊柱 ×4，共 15 個 solid）、`motor_block`（白）、`gearbox/`（34 件，來自 `cad/full_gearbox.step`） | 馬達、輸出輪、hub 三者同軸（軸 A）。兩級 GT2 開口皮帶 20T→80T ×2 = **1:16**、中心距 60 mm、帶寬 10 mm、張緊臂 ×2；輸出輪由 35×47×7 和 15×24×5（套在馬達輪輪轂上）支撐。奇數腿鏡像。細節見 [`../mechanics.md`](../mechanics.md) §1 |
 | `legs/leg_i/` 腿部 | `crank`（hub + 6 mm 軸 + 套筒）、`crank_yoke`（夾具 ×2）、`rod`（端板 ×2 + 6 mm 連桿 + 套筒）、`rod_yoke`（夾具 ×2）、`fork`（叉 ×2 + 墊片）、`mount`（三層頂座） | 每個被動關節都是一個軸承座，半徑 11.05 mm（≈608 軸承的外徑 22 mm），套筒把 6 mm 軸轉接到 8 mm 內孔 |
 | `platform/` | `moving_plate`（透明；CAD 原為 Ø220） | 頂座以 3×M3 鎖在頂板下（`twin/mating.py`）。原佈置同對腿在 home 互撞，現行設計 Ø259.4、r=110、β=29°（`cad/plate_design.json`） |
 
@@ -17,7 +17,7 @@
 
 | 項目 | 現況 | 影響 |
 |---|---|---|
-| 減速比 N | 減速箱在 CAD 中已簡化，數值不明 | 馬達角 = N × 曲柄角；也影響單圈編碼器能唯一定位的曲柄範圍（±180°/N，見 [lessons C](lessons-from-1.0.md#c-編碼器與校正--適用加減速箱後有新問題)） |
+| 開機定位 | **減速比已定 N = 16**：單圈編碼器只能在曲柄 ±11.25° 內唯一定位，但任務工作空間的曲柄擺動是 −33°…+35°（馬達 ±1.5 圈） | 需要其一：開機時平台在已知的降落位（曲柄角落在已知 ±11° 窗內）、歸零開關、曲柄端絕對感測器，或 42ES 原生多圈。見 [lessons C](lessons-from-1.0.md#c-編碼器與校正--適用加減速箱後有新問題) |
 | 馬達型號 | CAD 放的是 SERVO42D | 若換成 42ES：協議位元組相容，但沒有 CAN PID、需要 `0x60` 存檔、有原生多圈。對照表見 [`servo-can-hub.md`](servo-can-hub.md) |
 | 控制器 | 未定 | 1.0 最後的狀態是 ESP32 / ESP32-S3 TWAI + VP230，另外做過 Pi + CANable 的部署嘗試。1.0 時期的選型評估見 [`mega-upgrade-eval/`](mega-upgrade-eval/README.md) |
 | 各腿的 CAN 位址與方向 | 未定 | 2.0 的腿編號是從 +X 起逆時針、依曲柄方位角排序；`rig.json` 中的 `motor_id` 目前是 `null` |

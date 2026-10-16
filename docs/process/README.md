@@ -47,6 +47,18 @@
 | 40 | ![](40-after-same-view-clamps-apart.jpg) | 與 33a 同視角：上夾具分開了 |
 | 40a | ![](40a-after-collision-overlay-none.jpg) | 碰撞檢查：0 碰撞、1.5 mm 內沒有任何零件（全部淡化） |
 | 41 | ![](41-workspace-limit-rod-hits-motor-block.jpg) | 新設計的工作空間邊界：下降＋傾斜時，第 2 腿連桿切進自己的馬達座（紅線）——下一個瓶頸在下半部 |
+| 42 | ![](42-gearbox-leg0-power-path.jpg) | 第 0 腿齒輪箱上色：馬達輪 → 皮帶 1 → 中間軸 → 皮帶 2 → 輸出輪（與曲柄 hub 鎖在一起）；輸出與馬達同軸 |
+| 43 | ![](43-gearbox-leg1-mirrored-axial.jpg) | 第 1 腿（奇數）沿軸向看：張緊臂換到另一側——整組齒輪箱是鏡像件，配準要允許反射 |
+| 44 | ![](44-sim-sway-in-viewer-t0.75.jpg) | viewer 播放 sway 模擬 t = 0.75 s：整台平台照模擬結果移動，狀態列顯示誤差、馬達轉矩、RPM |
+| 45 | ![](45-output-bearing-on-motor-pulley.jpg) | 剖視：輸出輪的 15×24 軸承套在馬達輪輪轂上 → 曲柄懸臂負載有一部分經馬達輪傳到馬達軸 |
+| 46 | ![](46-servo-fit-steps.png) | SERVO42D acc=0 步階：量測 vs 擬合模型（2–180°），相對 RMS 7.1 % |
+| 47 | ![](47-servo-validation-acc240.png) | acc=240 步階（未參與主擬合）：時間最優梯形 + ACC 1.5 倍後 RMS 5.9 % |
+| 48 | ![](48-servo-track-phase.png) | 正弦追蹤相位（驗證）：0.5–30 Hz 誤差 ≤ 4.3° |
+| 49 | ![](49-ratio-tradeoff.png) | 減速比取捨：旋轉加速度在 N = 16 最大、平移在 21；速度 ∝ 1/N → 16 是好選擇 |
+| 50 | ![](50-sim-sway-pose.png) | sway 模擬（400 Hz F5）：姿態追蹤誤差 < 0.42 mm |
+| 51 | ![](51-sim-sway-torque.png) | sway 馬達轉矩包絡：峰值 0.120 N·m（上限 77 %），抖動來自 400 Hz 的目標步階 |
+| 52 | ![](52-sim-fast-pose.png) | fast 模擬（3 Hz heave 15 mm + roll 8°）：最大誤差 1.27 mm |
+| 53 | ![](53-sim-fast-torque.png) | fast 馬達轉矩：400 Hz 時碰到上限 → 建議 1000 Hz（需 1 Mbps CAN） |
 
 ## 結論
 

@@ -1,0 +1,67 @@
+// Run the motor-to-platform simulation in the page and play it back on the
+// twin: every frame shows the simulated pose (FK of the simulated cranks), so
+// legs, cranks and the gearbox pulleys (16× / 4× the crank) move as computed.
+// Read-only by design: driven by window.twin.simulate(name) or ?sim=<name>.
+import { makePlatform } from '../kin/platform.js';
+import { mechModel } from './params.js';
+import { SCENARIOS } from './scenarios.js';
+import { simulate } from './sim.js';
+
+const fmt = (a, d = 2) => a.map((x) => x.toFixed(d).padStart(7)).join('');
+
+export function attachSim(viewer, byId, catalog, rig, kin, servo, status) {
+  const scene = { catalog, geometries: new Map([...byId].map(([id, m]) => [id, m.geometry])) };
+  let mech = null, raf = 0;
+
+  // Simulate a scenario (name or {trajectory, duration}) and play it at
+  // `speed` × real time. Resolves with the run once playback has finished.
+  function run(scenario, { speed = 0.25, loop = false, ...opts } = {}) {
+    const sc = typeof scenario === 'string' ? SCENARIOS[scenario] : scenario;
+    if (!sc) throw new Error(`unknown scenario ${scenario}: ${Object.keys(SCENARIOS)}`);
+    mech ??= mechModel(scene, rig);
+    const t0 = performance.now();
+    const res = simulate({ P: makePlatform(rig), mech, servo, ...sc, ...opts });
+    res.computeMs = performance.now() - t0;
+    return play(res, { speed, loop, label: typeof scenario === 'string' ? scenario : 'custom' })
+      .then(() => res);
+  }
+
+  function play(res, { speed = 0.25, loop = false, label = '' } = {}) {
+    cancelAnimationFrame(raf);
+    const log = res.log, T = log[log.length - 1].t - log[0].t;
+    return new Promise((done) => {
+      const start = performance.now();
+      const frame = () => {
+        let t = ((performance.now() - start) / 1000) * speed;
+        if (t > T) {
+          if (!loop) { show(log[log.length - 1], res, label); done(); return; }
+          t %= T;
+        }
+        const k = Math.min(log.length - 1, Math.round(t / (log[1].t - log[0].t)));
+        show(log[k], res, label);
+        raf = requestAnimationFrame(frame);
+      };
+      frame();
+    });
+  }
+
+  function show(r, res, label) {
+    kin.setPose(r.pose);
+    const err = r.pose.map((x, k) => x - r.target[k]);
+    const tau = Math.max(...r.motorTorque.map(Math.abs));
+    status.textContent = `sim ${label}  t ${r.t.toFixed(3)} s   (computed in ${res.computeMs?.toFixed(0) ?? '?'} ms)\n`
+      + `pose  ${fmt(r.pose)}\nerror ${fmt(err, 3)}\n`
+      + `motor torque max ${(tau * 1e3).toFixed(1)} mN·m of ${(res.saturation * 1e3).toFixed(0)}   `
+      + `motor ${fmt(r.qd.map((w) => (w * res.ratio * 60) / (2 * Math.PI)), 0)} RPM`;
+  }
+
+  // Show the logged state nearest time t (s) of a run, without playback.
+  function frame(res, t, label = '') {
+    cancelAnimationFrame(raf);
+    const r = res.log.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a));
+    show(r, res, label);
+    return r;
+  }
+
+  return { run, play, frame, stop: () => cancelAnimationFrame(raf), scenarios: Object.keys(SCENARIOS) };
+}

@@ -1,0 +1,125 @@
+// Workspace-wide mechanics of the drive: what the 1:16 belt gearbox has to
+// deliver and what it can, from the twin's dynamics (web/sim) and the fitted
+// servo (assets/servo.json). -> design/out/mech.json
+//
+// Per workspace sample (home + the evaluate.mjs rays at s = 0.5, 1):
+//   gravity crank torque g(q); per task axis u (SI units) the acceleration
+//   limit a(u) = min_i (τ_lim − sgn(c_i)·g_i)/|c_i|, c = M·Jq·u, τ_lim = η·N·τ_m,
+//   and the speed limit v(u) = min_i (ω_m/N)/|(Jq·u)_i|.
+// Ratio sweep: the same with N varied (two equal stages, √N each; the
+// mechanism part of M is fixed, the drive part scales as N²·J_motor + N·J_int).
+// Output bearings vs crank extension e: the rod force (crank torque / lever
+// arm, its part ⟂ A) acts c = s_rod − s_outer + e beyond the outer (35×47)
+// bearing; with span a to the inner (15×24, on the motor pulley) bearing the
+// reactions are F(1 + c/a) and F·c/a.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { DEG } from '../web/kin/math.js';
+import { makePlatform } from '../web/kin/platform.js';
+import { matVec, solve } from '../web/sim/linalg.js';
+import { makeDynamics } from '../web/sim/dynamics.js';
+import { mechModel } from '../web/sim/params.js';
+import { directions, HALF } from './evaluate.mjs';
+import { loadScene } from './scene.mjs';
+
+const AXES = ['x', 'y', 'z', 'roll', 'pitch', 'yaw'];
+const SI = [1e-3, 1e-3, 1e-3, DEG, DEG, DEG];
+const MOTOR_RPM = 3000; // measured no-load ceiling (vFOC 3000 mA); loaded curve unknown
+const RPM = (2 * Math.PI) / 60;
+
+function capability(s, N, mech, tauMotor) {
+  const D = N ** 2 * (mech.rotorInertia + mech.groups.motor) + N * mech.groups.intermediate;
+  const M = s.Mmech.map((r, i) => r.map((x, j) => x + (i === j ? D : 0)));
+  const tauLim = mech.efficiency * N * tauMotor, wLim = (MOTOR_RPM * RPM) / N;
+  return AXES.map((_, k) => {
+    const u = AXES.map((__, j) => (j === k ? 1 : 0));
+    const qd = s.Jq.map((r) => r[k]), c = matVec(M, qd);
+    const acc = Math.min(...c.map((ci, i) => (tauLim - Math.sign(ci) * s.g[i]) / Math.abs(ci)),
+      ...c.map((ci, i) => (tauLim + Math.sign(ci) * s.g[i]) / Math.abs(ci))); // ± direction
+    const vel = Math.min(...qd.map((x) => wLim / Math.abs(x)));
+    return { acc, vel, u };
+  });
+}
+
+async function main() {
+  const scene = await loadScene();
+  const servo = JSON.parse(readFileSync(new URL('../web/assets/servo.json', import.meta.url))).params;
+  const mech = mechModel(scene, scene.rig);
+  const P = makePlatform(scene.rig), dyn = makeDynamics(P, mech), rig = scene.rig;
+  const tauMotor = mech.rotorInertia * servo.amax; // drive's torque ceiling as fitted
+  const poses = [[0, 0, 0, 0, 0, 0]];
+  for (const d of directions()) for (const s of [0.5, 1]) poses.push(d.map((v, k) => v * s * HALF[k]));
+  const samples = [];
+  for (const pose of poses) {
+    P.reset();
+    if (!P.solve(pose).ok) continue;
+    const { M, g, Jq } = dyn.model(pose);
+    const Mmech = M.map((r, i) => r.map((x, j) => x - (i === j ? mech.driveInertia : 0)));
+    // rod forces: crank torque = F·arm, arm = ((L − pivot) × u_rod)·A
+    const st = P.solve(pose);
+    const arms = rig.legs.map((leg, i) => {
+      const A = leg.joints[0].dir, T = st.legs[i].bodies[0];
+      const L = matVec([T.R.slice(0, 3), T.R.slice(3, 6), T.R.slice(6, 9)], leg.lower).map((x, k) => x + T.t[k]);
+      const U = matVec([st.mounts[i].R.slice(0, 3), st.mounts[i].R.slice(3, 6), st.mounts[i].R.slice(6, 9)], leg.upper)
+        .map((x, k) => x + st.mounts[i].t[k]);
+      const u = U.map((x, k) => x - L[k]), n = Math.hypot(...u), r = L.map((x, k) => x - leg.pivot[k]);
+      const cr = [r[1] * u[2] - r[2] * u[1], r[2] * u[0] - r[0] * u[2], r[0] * u[1] - r[1] * u[0]];
+      const along = (u[0] * A[0] + u[1] * A[1] + u[2] * A[2]) / n;
+      return { arm: (cr[0] * A[0] + cr[1] * A[1] + cr[2] * A[2]) / n * 1e-3, // m
+        perp: Math.sqrt(Math.max(0, 1 - along * along)) };
+    });
+    samples.push({ pose, M, Mmech, g, Jq, arms });
+  }
+  const worst = (f) => AXES.map((_, k) => Math.min(...samples.map((s) => f(s)[k])));
+  const at = (N, tau = tauMotor) => worst((s) => capability(s, N, mech, tau).map((c) => c.acc));
+  const vAt = (N) => worst((s) => capability(s, N, mech, tauMotor).map((c) => c.vel));
+  const N0 = mech.ratio, Ns = [];
+  for (let N = 4; N <= 40; N += 1) Ns.push(N);
+  const gMax = Math.max(...samples.flatMap((s) => s.g.map(Math.abs)));
+  const home = samples[0], dMech = home.Mmech.map((r, i) => r[i]);
+  const rp = (z) => (z * 2e-3) / (2 * Math.PI); // GT2 pitch radius, m
+  const counts = 16384 * N0, dq = (2 * Math.PI) / counts;
+  const Jx = home.Jq.map((_, j) => solve(home.Jq, home.Jq.map((__, i) => (i === j ? 1 : 0))));
+  const res = {
+    assumptions: { rotorInertia: mech.rotorInertia, efficiency: mech.efficiency, motorRpm: MOTOR_RPM,
+      tauMotor, note: 'tauMotor = J0·A_MAX: scales with the assumed rotor inertia J0' },
+    masses: { platform: mech.platform.m, legBodies: mech.legs[0].map((b) => b.m) },
+    inertia: { driveAtCrank: mech.driveInertia, rotorAtCrank: N0 ** 2 * mech.rotorInertia,
+      mechanismDiagHome: dMech, groups: mech.groups },
+    optimalRatio: Math.sqrt(Math.max(...dMech) / (mech.rotorInertia + mech.groups.motor)),
+    gravity: { crankMax: gMax, motorMax: gMax / (N0 * mech.efficiency),
+      motorShareOfLimit: gMax / (N0 * mech.efficiency) / tauMotor },
+    belt: { stage2AtLimitN: (mech.efficiency * N0 * tauMotor) / rp(80),
+      stage1AtLimitN: (Math.sqrt(mech.efficiency) * tauMotor) / rp(20),
+      stage2GravityN: gMax / rp(80) },
+    capability: { axes: AXES, accWorst: at(N0), velWorst: vAt(N0), units: 'm/s², rad/s; m/s, rad/s' },
+    sweep: Ns.map((N) => ({ N, acc: at(N), vel: vAt(N) })),
+    servoStiffness: { motorNmPerRad: servo.kp * servo.kv * mech.rotorInertia,
+      crankNmPerRad: servo.kp * servo.kv * mech.rotorInertia * N0 ** 2 * mech.efficiency },
+    resolution: { countsPerCrankRev: counts,
+      platformPerCount: AXES.map((_, k) => Math.max(...Jx.map((col) => Math.abs(col[k]))) * dq / SI[k]) },
+    rodForce: { gravityMaxN: Math.max(...samples.flatMap((s) => s.g.map((gi, i) => Math.abs(gi / s.arms[i].arm)))),
+      limitMaxN: Math.max(...samples.flatMap((s) => s.arms.map((a) => mech.efficiency * N0 * tauMotor / Math.abs(a.arm)))),
+      armMinMm: Math.min(...samples.flatMap((s) => s.arms.map((a) => Math.abs(a.arm) * 1e3))) },
+    bearings: [0, 10, 20, 30, 40].map((e) => {
+      const per = (force) => rig.legs.map((leg, i) => {
+        const [inner, outer] = leg.drive.supports, A = leg.joints[0];
+        const sRod = leg.lower.reduce((acc, x, k) => acc + (x - A.point[k]) * A.dir[k], 0);
+        const a = outer.s - inner.s, c = sRod - outer.s + e;
+        const F = Math.max(...samples.map((s) => force(s, i) * s.arms[i].perp));
+        return { outer: F * (1 + c / a), inner: (F * c) / a, c, a };
+      });
+      const worst = (rows) => ({ outerN: Math.max(...rows.map((r) => r.outer)),
+        innerN: Math.max(...rows.map((r) => r.inner)), overhangMm: rows[0].c, spanMm: rows[0].a });
+      return { e,
+        gravity: worst(per((s, i) => Math.abs(s.g[i] / s.arms[i].arm))),
+        torqueLimit: worst(per((s, i) => mech.efficiency * N0 * tauMotor / Math.abs(s.arms[i].arm))) };
+    }),
+    samples: samples.length,
+  };
+  mkdirSync(new URL('./out/', import.meta.url), { recursive: true });
+  writeFileSync(new URL('./out/mech.json', import.meta.url), JSON.stringify(res, null, 1));
+  const { sweep, ...brief } = res;
+  console.log(JSON.stringify(brief, null, 1));
+}
+
+await main();

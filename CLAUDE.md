@@ -29,6 +29,10 @@ npm run limits    # 背景跑（~5 min）：每個關節單獨掃出幾何極限
 npm test          # pytest + node --test
 npm run collide -- 0,0,0,0,0,0   # 任意姿態的碰撞報告（零件名、種類、間隙）
 npm run study -- 90:120:10 26:34:1   # 頂板設計掃描（背景跑，數十分鐘）
+npm run servo     # bench 數據 → SERVO42D 模型擬合 → web/assets/servo.json（背景跑）
+npm run mech      # 傳動力學（能力、減速比、皮帶、軸承）→ design/out/mech.json（背景跑）
+npm run sim -- sway:rate=1000   # 馬達→平台完整模擬 → design/out/sim_<tag>.json；情境在 web/sim/scenarios.js
+uv run python -m mech.plots <dir>   # 力學圖（學術格式）
 ```
 
 - **預覽**：`preview_start` → `twin`（`.claude/launch.json`，port 8710）。內建瀏覽器的截圖**常常落後一幀**：操作後等 ~1.5 s 再截；如果左下狀態列顯示的還是舊 pose，就再截一次。Viewer 沒有 rAF 迴圈，每次 API 呼叫完會自己 render。
@@ -50,10 +54,15 @@ npm run study -- 90:120:10 26:34:1   # 頂板設計掃描（背景跑，數十�
 - **碰撞的「設計接觸」**：同一腿內，接觸點落在關節軸承區（半徑 14 mm、軸向 ±55 mm）內才算設計介面。U 型叉兩端各有一顆軸承，距中心 48 mm，軸向範圍太短會在個別腿上誤報。
 - three-mesh-bvh 的 `closestPointToGeometry`：第二個點在**另一個幾何的座標系**；`maxThreshold` 只用來剪枝，回傳的距離可能大於它，要自己再過濾一次。
 - Three r160：切換 `material.transparent` 後必須設 `material.needsUpdate = true`，否則淡化不會生效。
+- **奇數腿的馬達座是鏡像件**（det −1）：齒輪箱配準必須允許反射，整組鏡像安裝（`gearbox.register`、`_moved`）。簡化 CAD 的 `motor_block` 和齒輪箱 Base 是同一個實體，是配準的基準。
+- 皮帶輪的軸要用離質心最近的圓柱軸，**不能用質心**（平面、頂絲讓質心偏軸）。
+- 齒輪箱內部件 `collide: false`（它們貼著軸承是設計使然）；只有輸出輪參與碰撞。設計變體 `extend()` 移動曲柄鏈時要跳過 `drive/` 下的零件。
+- **轉矩統計不能從 1 ms 的 log 取**：會和主機更新率混疊。用 `sim.js` 在每個 DT 步算的峰值、dτ/dt RMS 與區間包絡。
+- 伺服模型的 acc>0 只驗證到 5 Hz；空載數據定不出 J0，**所有絕對轉矩數字 ∝ 假設的 J0**（`docs/mechanics.md` §6 E1）。
 
 ## 待使用者決定（只有這類才問）
 
-減速比、馬達型號（42D 或 42ES）、控制器選型、CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（目前假設 ±25 mm、傾斜 ±15°、yaw ±20°）、是否把頂板新設計（`cad/out/moving_plate.step`）匯回 Shapr3D。其餘技術選型、實作細節，自己依最佳實踐決定，事後簡報。
+馬達型號（42D 或 42ES；減速比已由 `cad/full_gearbox.step` 定為 16）、控制器選型、CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（目前假設 ±25 mm、傾斜 ±15°、yaw ±20°）、是否把頂板新設計（`cad/out/moving_plate.step`）匯回 Shapr3D。其餘技術選型、實作細節，自己依最佳實踐決定，事後簡報。
 
 ## 文檔地圖
 
@@ -62,6 +71,7 @@ npm run study -- 90:120:10 26:34:1   # 頂板設計掃描（背景跑，數十�
 | [`README.md`](README.md) | 專案簡介、快速開始、現況 |
 | [`docs/architecture.md`](docs/architecture.md) | pipeline、真相源、id/命名、viewer API |
 | [`docs/mechanism.md`](docs/mechanism.md) | 關節拓撲、幾何、慣例（pose、腿序、軸向號）、IK、已知特性 |
+| [`docs/mechanics.md`](docs/mechanics.md) | 齒輪箱、SERVO42D 模型、平台力學與模擬、最佳化結論、待做實驗 |
 | [`docs/hardware/README.md`](docs/hardware/README.md) | 2.0 硬體清單、待定項、手冊索引 |
 | [`docs/hardware/lessons-from-1.0.md`](docs/hardware/lessons-from-1.0.md) | **碰硬體前必讀**：CAN 同 ID 相剋、vFOC 純 P、編碼器、傾倒、安全紀律 |
 | [`docs/process/`](docs/process/README.md) | 建構過程截圖與結論 |
