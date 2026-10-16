@@ -33,8 +33,18 @@ class Servo:
         body = bytes(payload)
         return body + bytes([(self.id + sum(body)) & 0xFF])
 
-    def send(self, *payload: int, label: str = ""):
-        self.br.send(self.id, self.frame(*payload), label or f"{payload[0]:02x}")
+    # 0x8C no-ack 只靜音運動指令；其餘（設定、F3、F7、0x92、讀取）都會回覆 → 走 Q（實測 2026-10-17）
+    SILENT = {0xF4, 0xF5, 0xF6, 0xFD, 0xFE}
+
+    def send(self, *payload: int, label: str = "") -> bytes | None:
+        """運動指令：送出即返回。其餘（設定、F3、0x3D、0x92…）：等並吃掉自己的 ack 再返回——
+        ack 晚到時（保護觸發中實測 >5 ms）否則會被下一個同碼讀取誤認成讀回值。0x3D 解除不回覆，白等 50 ms 無害。"""
+        lbl = label or f"{payload[0]:02x}"
+        if payload[0] in self.SILENT:
+            self.br.send(self.id, self.frame(*payload), lbl, expect=False)
+            return None
+        r = self.br.query(self.id, self.frame(*payload), payload[0], 0.05, label=lbl)
+        return r[1] if r else None
 
     def query(self, *payload: int, code: int | None = None, timeout: float = 0.05, retries: int = 3):
         for _ in range(retries):
@@ -166,4 +176,16 @@ class Servo:
             self.br.wait_sent()
             time.sleep(0.003)
             self.send(c, 0, 0, 240, 0, 0, 0, label="stop")
-        time.sleep(0.4)
+        time.sleep(0.1)
+        self.wait_still()
+
+    def wait_still(self, timeout: float = 15.0) -> bool:
+        """等到真正靜止：0x32=0 且 0xF1=1 連續 3 次。只看 0xF1 不夠——落後追趕時它回報「停止」（實測 5322 RPM 時仍 =1）。
+        運轉中寫設定（0x83/0x9D/F3…）會被拒，寫之前必須先等這個。"""
+        end, n = time.time() + timeout, 0
+        while time.time() < end:
+            n = n + 1 if self.rpm() == 0 and self.run_status() == 1 else 0
+            if n >= 3:
+                return True
+            time.sleep(0.02)
+        return False

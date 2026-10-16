@@ -1,0 +1,65 @@
+03:18:21 f6_unprotected: 10.5s frames=8764 to=0 err=0 bus=S RUNNING 0 0 0 0 0 0 rpm_now=-1 stall=0
+03:18:24 restored; raw35 before=48588227 now=48584974 pos=0 bus=S RUNNING 0 0 0 0 0 0
+03:19:06 f6_9d_manual: 10.4s frames=8608 to=20 err=0 bus=S RUNNING 0 0 0 0 0 0 rpm_now=-1 stall=0
+03:19:17 f6_9d_tight: 10.5s frames=8768 to=20 err=0 bus=S RUNNING 0 0 0 0 0 0 rpm_now=-1 stall=0
+03:19:26 f5_unprotected: 9.5s frames=7794 to=0 err=0 bus=S RUNNING 0 0 0 0 0 0 rpm_now=-1 stall=0
+03:19:36 f5_9d_tight: 9.4s frames=7652 to=20 err=0 bus=S RUNNING 0 0 0 0 0 0 rpm_now=0 stall=0
+03:19:43 !! false_trigger_tight
+Traceback (most recent call last):
+  File "/Users/chenliangyu/project/stewart-platform-2-0/bench/protection.py", line 51, in main
+    cap, meta = fn(s)
+                ~~^^^
+  File "/Users/chenliangyu/project/stewart-platform-2-0/bench/protection.py", line 24, in <lambda>
+    ("false_trigger_tight", lambda s: P.false_trigger(s, TIGHT)),
+                                      ~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/Users/chenliangyu/project/stewart-platform-2-0/bench/tests3.py", line 103, in false_trigger
+    set_9d(s, False)
+    ~~~~~~^^^^^^^^^^
+  File "/Users/chenliangyu/project/stewart-platform-2-0/bench/tests3.py", line 23, in set_9d
+    raise RuntimeError(f"0x9D want {want.hex()} got {got and got.hex()}")
+RuntimeError: 0x9D want 00001436b0 got 01000a091d
+
+03:19:44 !! heartbeat_300ms
+Traceback (most recent call last):
+  File "/Users/chenliangyu/project/stewart-platform-2-0/bench/protection.py", line 51, in main
+    cap, meta = fn(s)
+                ~~^^^
+  File "/Users/chenliangyu/project/stewart-platform-2-0/bench/protection.py", line 25, in <lambda>
+    ("heartbeat_300ms", lambda s: P.heartbeat(s, 300)),
+                                  ~~~~~~~~~~~^^^^^^^^
+  File "/Users/chenliangyu/project/stewart-platform-2-0/bench/tests3.py", line 110, in heartbeat
+    prepare(s, ma_run, None)
+    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/Users/chenliangyu/project/stewart-platform-2-0/bench/tests3.py", line 48, in prepare
+    set_9d(s, False)
+    ~~~~~~^^^^^^^^^^
+  File "/Users/chenliangyu/project/stewart-platform-2-0/bench/tests3.py", line 23, in set_9d
+    raise RuntimeError(f"0x9D want {want.hex()} got {got and got.hex()}")
+RuntimeError: 0x9D want 00001436b0 got 01000a091d
+
+03:19:48 restored; raw35 before=46851599 now=46848354 pos=1 bus=S RUNNING 0 0 0 0 0 0
+03:25:38 false_trigger_tight: 9.7s frames=7906 to=0 err=0 bus=S RUNNING 0 0 0 0 0 0 rpm_now=0 stall=0
+03:25:47 heartbeat_300ms: 8.9s frames=2228 to=0 err=0 bus=S RUNNING 0 0 0 0 0 0 rpm_now=0 stall=0
+03:26:02 criterion_stuck: 15.7s frames=15069 to=101 err=0 bus=S RUNNING 0 0 0 0 0 0 rpm_now=0 stall=0
+03:26:14 triggered_behavior: 11.6s frames=11191 to=39 err=0 bus=S RUNNING 0 0 0 17 0 0 rpm_now=0 stall=0
+03:26:25 lag_clear: 11.4s frames=11328 to=2 err=0 bus=S RUNNING 0 0 0 17 0 0 rpm_now=0 stall=0
+03:26:28 restored; raw35 before=45564783 now=45570328 pos=0 bus=S RUNNING 0 0 0 17 0 0
+03:29:22 e_scan: 22.2s frames=21150 to=157 err=0 bus=S RUNNING 0 0 0 17 0 0 rpm_now=0 stall=0
+03:29:47 w_scan: 24.7s frames=23707 to=157 err=0 bus=S RUNNING 0 0 0 17 0 0 rpm_now=0 stall=0
+03:29:53 triggered_trace: 5.7s frames=4920 to=21 err=0 bus=S RUNNING 0 0 0 34 0 0 rpm_now=0 stall=0
+03:30:26 heartbeat2: 33.0s frames=1731 to=0 err=0 bus=S RUNNING 0 0 0 34 0 0 rpm_now=0 stall=0
+03:30:28 restored; raw35 before=45777256 now=45783324 pos=1 bus=S RUNNING 0 0 0 34 0 0
+03:32:32 reenable_emi: 16.5s frames=15926 to=78 err=18 bus=S RUNNING 0 0 0 17 0 0 rpm_now=0 stall=0
+03:32:34 restored; raw35 before=45783479 now=45783317 pos=1 bus=S RUNNING 0 0 0 17 0 0
+03:35:17 disabled_bus: 41.3s frames=30021 to=0 err=0 bus=S RUNNING 0 0 0 17 0 0 rpm_now=0 stall=0
+03:35:20 restored; raw35 before=45783319 now=45783325 pos=1 bus=S RUNNING 0 0 0 17 0 0
+03:38:15 burst_hunt: 63.0s frames=62594 to=0 err=0 bus=S RUNNING 0 0 0 0 0 0 rpm_now=0 stall=0
+03:38:17 restored; raw35 before=45947821 now=45947179 pos=-1 bus=S RUNNING 0 0 0 0 0 0
+03:39:19 backlog: 4.7s frames=4318 to=0 err=20 bus=S RUNNING 0 0 0 19 0 0 rpm_now=0 stall=0
+03:39:22 restored; raw35 before=45947166 now=45947166 pos=0 bus=S RUNNING 0 0 0 19 0 0
+03:40:40 drain_check: 9.6s frames=9237 to=9 err=0 bus=S RUNNING 0 0 0 0 0 0 rpm_now=0 stall=0
+03:40:46 restored; raw35 before=45947310 now=45947153 pos=1 bus=S RUNNING 0 0 0 0 0 0
+03:42:13 drain_check: 10.8s frames=10235 to=2 err=0 bus=S RUNNING 0 0 0 0 0 0 rpm_now=0 stall=0
+03:42:19 restored; raw35 before=45947311 now=45947153 pos=0 bus=S RUNNING 0 0 0 0 0 0
+03:43:28 err39_decay: 32.4s frames=32132 to=0 err=0 bus=S RUNNING 0 0 0 0 0 0 rpm_now=0 stall=0
+03:43:31 restored; raw35 before=46286903 now=46291235 pos=0 bus=S RUNNING 0 0 0 0 0 0

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import threading
 import time
+from collections import deque
 from dataclasses import dataclass, field
 
 import serial
@@ -28,7 +29,7 @@ class Bridge:
         self._lock = threading.Lock()
         self._cond = threading.Condition(self._lock)
         self._pending: list[tuple[str, str]] = []   # 等 K 的 (hex, label)，FIFO
-        self._last_frame: tuple[int, int, bytes] | None = None
+        self._recent: deque[tuple[int, int, int, bytes]] = deque(maxlen=256)  # (seq, t, id, data)
         self._frame_seq = 0
         self._status: str | None = None
         self._poll_done = 0
@@ -65,8 +66,8 @@ class Bridge:
         cap = self.cap
         if tag == "F":
             cid, hx, t = int(rest[0], 16), rest[1] if len(rest) > 2 else "", int(rest[-1])
-            self._last_frame = (t, cid, bytes.fromhex(hx))
             self._frame_seq += 1
+            self._recent.append((self._frame_seq, t, cid, bytes.fromhex(hx)))
             if cap:
                 cap.frames.append((t, cid, hx))
         elif tag == "K" and rest and rest[0].lstrip("-").isdigit():
@@ -91,15 +92,16 @@ class Bridge:
             self._poll_done += 1
         elif tag == "S":
             self._status = line
-        elif tag == "E":
+        elif tag in ("E", "A"):  # A <alerts> <t_us>：bus error 等告警，帶板上時戳
             if cap:
                 cap.errors.append(line)
 
     # ---------- commands ----------
-    def send(self, cid: int, data: bytes, label: str = ""):
+    def send(self, cid: int, data: bytes, label: str = "", expect: bool = False):
+        """expect=True → 韌體 Q：送出後等該 id 回覆才放行下一幀（會回覆的指令一律如此，避免同 ID 撞幀）。"""
         with self._cond:
             self._pending.append((data.hex(), label))
-        self.ser.write(f"T {cid:x} {data.hex()}\n".encode())
+        self.ser.write(f"{'Q' if expect else 'T'} {cid:x} {data.hex()}\n".encode())
 
     def wait_sent(self, timeout: float = 0.1) -> int:
         """等所有已送出的 T 都拿到板上時間戳，回傳最後一個。"""
@@ -109,17 +111,19 @@ class Bridge:
                 self._cond.wait(0.01)
             return self.last_k_us
 
-    def query(self, cid: int, data: bytes, code: int, timeout: float = 0.05) -> tuple[int, bytes] | None:
-        """送一幀並等回覆（首位元組 == code）。只能在沒有輪詢時用。"""
+    def query(self, cid: int, data: bytes, code: int, timeout: float = 0.05,
+              label: str | None = None) -> tuple[int, bytes] | None:
+        """送一幀（Q）並等回覆（首位元組 == code）。輪詢中也安全：韌體把它排進 ping-pong。
+        只收送出後才到的幀；但同碼的寫入 ack 與讀取回覆無法區分，所以寫入也必須走 query 把自己的 ack 吃掉。"""
         with self._cond:
             seq0 = self._frame_seq
-        self.send(cid, data, f"q{code:02x}")
+        self.send(cid, data, label or f"q{code:02x}", expect=True)
         end = time.time() + timeout
         with self._cond:
             while time.time() < end:
-                f = self._last_frame
-                if self._frame_seq != seq0 and f and f[1] == cid and f[2][:1] == bytes([code]):
-                    return f[0], f[2]
+                for seq, t, fid, fd in self._recent:
+                    if seq > seq0 and fid == cid and fd[:1] == bytes([code]):
+                        return t, fd
                 self._cond.wait(0.005)
         return None
 

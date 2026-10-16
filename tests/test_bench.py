@@ -9,8 +9,12 @@ class _NullBridge:
     def __init__(self):
         self.sent = []
 
-    def send(self, cid, data, label=""):
-        self.sent.append((cid, data, label))
+    def send(self, cid, data, label="", expect=False):
+        self.sent.append((cid, data, label, expect))
+
+    def query(self, cid, data, code, timeout=0.05, label=None):
+        self.send(cid, data, label or "", True)
+        return None
 
 
 def test_frame_crc_matches_manual():
@@ -45,3 +49,22 @@ def test_step_metrics_on_synthetic_second_order():
     assert abs(r["final_err_deg"]) < 0.01
     assert r["settle_0p5deg_ms"] > 0
     assert CPR == 16384
+
+
+def test_replying_commands_use_q_motion_stays_silent():
+    # no-ack 只靜音運動指令；F3 等會回覆 → 必須走 Q（否則回覆與輪詢同 ID 相撞）
+    br = _NullBridge()
+    s = Servo(br, 3)
+    s.speed(100, 240)
+    s.send(0xF3, 1)
+    s.send(0x92)
+    assert [x[3] for x in br.sent] == [False, True, True]
+
+
+def test_fit_trip_recovers_threshold_scale_and_window_unit():
+    from bench.metrics3 import SPEED_GAIN, fit_trip
+    K, u, c = 36000.0, 0.020, 0.015
+    rows = [(r, w, e, e / (K * r / 60 * SPEED_GAIN) + u * w + c)
+            for r, w, e in [(60, 1, 3500), (60, 1, 28000), (120, 10, 778), (120, 66, 778), (30, 20, 14000)]]
+    f = fit_trip(rows)
+    assert abs(f["K"] - K) < 1 and abs(f["unit_s"] - u) < 1e-6 and abs(f["offset_s"] - c) < 1e-6
