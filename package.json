@@ -5,6 +5,13 @@
   "scripts": {
     "build": "uv run python -m twin.build",
     "test": "uv run pytest -q && node --test tests/*.test.mjs",
-    "serve": "uv run python -m http.server 8710 --bind 127.0.0.1 --directory web"
+    "serve": "uv run python -m http.server 8710 --bind 127.0.0.1 --directory web",
+    "limits": "node design/limits.mjs",
+    "collide": "node design/collide.mjs",
+    "study": "node design/study.mjs"
+  },
+  "devDependencies": {
+    "three": "0.160.0",
+    "three-mesh-bvh": "0.7.8"
   }
 }

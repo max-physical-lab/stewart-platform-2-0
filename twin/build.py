@@ -2,6 +2,10 @@
 
     uv run python -m twin.build [cad/simplified.step]
 
+With cad/plate_design.json present, the moving plate is replaced by the
+designed one (twin/plate.py) and also written to cad/out/moving_plate.step
+for import into Shapr3D.
+
 Everything is computed before anything is written, so a failing rule or
 geometric check never leaves assets with mismatched ids behind.
 """
@@ -14,15 +18,19 @@ import time
 from pathlib import Path
 
 import numpy as np
+from build123d import export_step
 
 from .catalog import build_catalog
 from .glb import write_glb
+from .plate import design_plate, load_design
 from .rig import build_rig
 from .step_parts import Part, load_parts
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "web" / "assets"
 DEFAULT_STEP = ROOT / "cad" / "simplified.step"
+PLATE_DESIGN = ROOT / "cad" / "plate_design.json"
+PLATE_STEP = ROOT / "cad" / "out" / "moving_plate.step"
 
 
 def _plain(x):
@@ -53,12 +61,23 @@ def main(argv: list[str]) -> None:
     step = Path(argv[0]) if argv else DEFAULT_STEP
     t0 = time.time()
     parts = load_parts(step)
+    design = load_design(PLATE_DESIGN)
+    if design:
+        cad_catalog = build_catalog(parts)
+        bolted = [g["plate_holes"] for g in build_rig(parts, cad_catalog)["legs"]]
+        names = cad_catalog["parts"]
+        parts = [design_plate(p, design, bolted) if names[p.id]["name"] == "platform/moving_plate"
+                 else p for p in parts]
     catalog = build_catalog(parts)
     rig = build_rig(parts, catalog)
     cat_json = {"source": step.name, "finishes": catalog["finishes"],
                 "parts": sorted((describe(p, catalog["parts"][p.id]) for p in parts),
                                 key=lambda e: e["name"])}
     write_glb(parts, ASSETS / "model.glb")
+    if design:
+        PLATE_STEP.parent.mkdir(parents=True, exist_ok=True)
+        plate = next(p for p in parts if catalog["parts"][p.id]["name"] == "platform/moving_plate")
+        export_step(plate.solid, str(PLATE_STEP))
     (ASSETS / "catalog.json").write_text(json.dumps(cat_json, ensure_ascii=False, indent=1))
     (ASSETS / "rig.json").write_text(json.dumps(_plain(rig), indent=1))
     (ASSETS / "inventory.json").unlink(missing_ok=True)  # superseded by catalog.json

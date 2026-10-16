@@ -123,4 +123,4 @@ def bolt_mount(mount: list[Part], holes: np.ndarray, plate_face: np.ndarray,
     gap = (face @ r.T + t - plate_face) @ up
     if abs(gap) > HOLE_FIT_MM:
         raise ValueError(f"mount {top.id}: bolt face {gap:.3f} mm off the plate underside")
-    return {"R": r, "t": t, "hole_fit_mm": float(res), "triplet": tri.mean(0)}
+    return {"R": r, "t": t, "hole_fit_mm": float(res), "triplet": tri.mean(0), "holes": tri}

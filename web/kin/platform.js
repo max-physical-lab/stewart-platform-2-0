@@ -39,21 +39,34 @@ export function makePlatform(rig) {
     legs: res.map((r, i) => ({ ...r, q: [...qs[i]], bodies: legs[i].forward(qs[i]) })),
   });
 
-  // Returns { ok, crankDeg[6], plate, mounts[6], legs:[{q, ok, bodies:[T…]}], Tp }.
-  // On failure nothing changes: q, bodies and crankDeg report the kept state.
-  function solve(pose, depth = 0) {
+  // Walk to `pose`, halving the step while any joint would jump more than
+  // MAX_JOINT_STEP. Returns null on success, else the failing attempt.
+  function walk(pose, depth) {
     const a = attempt(pose, qs);
-    if (!a.ok) return report(false, poseT(last, center), a.res);
+    if (!a.ok) return a;
     const jump = Math.max(...a.res.flatMap((r, i) => r.q.map((x, k) => wrapAbs(x - qs[i][k]))));
-    if (jump > MAX_JOINT_STEP && depth < MAX_DEPTH) {
-      const mid = pose.map((x, i) => (x + last[i]) / 2);
-      if (!solve(mid, depth + 1).ok) return report(false, poseT(last, center), a.res);
-      return solve(pose, depth + 1);
+    if (jump > MAX_JOINT_STEP) {
+      if (depth >= MAX_DEPTH) return { ...a, ok: false, jump: true }; // likely a branch flip
+      const fail = walk(pose.map((x, i) => (x + last[i]) / 2), depth + 1);
+      return fail ?? walk(pose, depth + 1);
     }
     qs = a.res.map((r) => [...r.q]);
     last = [...pose];
-    return report(true, a.Tp, a.res);
+    return null;
   }
 
-  return { legs, center, homeQ, solve, reset, last: () => [...last] };
+  // Returns { ok, crankDeg[6], plate, mounts[6], legs:[{q, ok, bodies:[T…]}], Tp }.
+  // Transactional: on failure nothing changes (q, bodies, crankDeg report the
+  // kept state) and legs[i].ok marks the legs that failed on the way.
+  function solve(pose) {
+    const kept = { qs, last };
+    const fail = walk(pose, 0);
+    if (!fail) return report(true, poseT(pose, center), legs.map(() => ({ ok: true })));
+    ({ qs, last } = kept);
+    const res = fail.jump ? fail.res.map(() => ({ ok: false, jump: true })) : fail.res;
+    return report(false, poseT(last, center), res);
+  }
+
+  return { legs, center, mounts, home, solve, reset,
+    last: () => [...last], lastQ: () => qs.map((q) => [...q]) };
 }

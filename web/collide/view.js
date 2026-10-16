@@ -1,0 +1,95 @@
+// Collision inspection in the viewer: run the engine at a pose and show what
+// touches what — colliding parts red, near misses amber, the rest ghosted,
+// contact segments (red) and closest-point links (amber) drawn on top.
+import { makeCollider } from './engine.js';
+import { makeLimits, sweptState } from './limits.js';
+import { poseState } from '../kin/placement.js';
+
+const RED = '#ff2d2d', AMBER = '#ffb020';
+
+export function attachCollision(viewer, org, rig, catalog, kin, limitsTable) {
+  const { THREE, scene, render } = viewer;
+  const geometries = new Map([...org.byId].map(([id, m]) => [id, m.geometry]));
+  let collider = null; // BVHs are built on first use
+  const limits = limitsTable && makeLimits(limitsTable);
+  const overlay = new THREE.Group();
+  overlay.name = 'collision';
+  scene.add(overlay);
+
+  function clearOverlay() {
+    for (const o of [...overlay.children]) {
+      o.geometry.dispose();
+      o.material.dispose();
+      overlay.remove(o);
+    }
+  }
+
+  function draw(flat, color, mode) {
+    if (!flat.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(flat, 3));
+    const common = { color, depthTest: false, transparent: true };
+    overlay.add(mode === 'points'
+      ? new THREE.Points(g, new THREE.PointsMaterial({ ...common, size: 5, sizeAttenuation: false }))
+      : new THREE.LineSegments(g, new THREE.LineBasicMaterial(common)));
+    overlay.children.at(-1).renderOrder = 10;
+  }
+
+  function show(rep, ghost) {
+    clearOverlay();
+    org.reset(false);
+    const hit = new Set(rep.collisions.flatMap((c) => [c.a, c.b]));
+    const close = new Set(rep.near.flatMap((n) => [n.a, n.b]).filter((n) => !hit.has(n)));
+    const rest = [...org.parts.keys()].filter((n) => !hit.has(n) && !close.has(n));
+    org.style(rest, { opacity: ghost }, false);
+    org.style([...close], { color: AMBER, opacity: 1 }, false);
+    org.style([...hit], { color: RED, opacity: 1 }, false);
+    const segs = rep.collisions.flatMap((c) => c.segs ?? []).flat();
+    draw(segs, RED, 'lines');
+    draw(segs, RED, 'points');
+    draw(rep.near.flatMap((n) => [...n.pa, ...n.pb]), AMBER, 'lines');
+    render();
+  }
+
+  // Check an arbitrary state (placement.js) and highlight it in place.
+  function inspectState(state, { margin = 1.5, ghost = 0.12 } = {}) {
+    collider ??= makeCollider({ geometries, catalog, rig });
+    const rep = collider.check(state, { margin, limits });
+    show(rep, ghost);
+    return {
+      ok: true, minClearance: rep.minClearance,
+      collisions: rep.collisions.map(({ kind, a, b, count, joint, leg, qDeg, limitDeg }) =>
+        (kind === 'joint' ? { kind, leg, joint, qDeg, limitDeg, a, b } : { kind, a, b, count })),
+      near: rep.near.slice(0, 12).map(({ kind, a, b, d }) => ({ kind, a, b, d: +d.toFixed(2) })),
+    };
+  }
+
+  // Pose (relative to home) -> report summary; parts are highlighted in place.
+  function inspect(pose, opts) {
+    const out = kin.setPose(pose);
+    if (!out.ok) return { ok: false, unreachable: out.failed };
+    return inspectState(poseState(rig, kin.last()), opts);
+  }
+
+  // One joint turned alone from the CAD state, its two bodies checked by
+  // mesh (the swept range is what this reproduces): joint-limit inspection.
+  function inspectJoint(leg, joint, qDeg, opts) {
+    const j = rig.chain.indexOf(joint);
+    if (j < 0) throw new Error(`unknown joint ${joint} (one of ${rig.chain})`);
+    const state = sweptState(rig, leg, j, qDeg);
+    kin.applyState(state);
+    collider ??= makeCollider({ geometries, catalog, rig });
+    const only = (A, B) => A.leg === leg && B.leg === leg
+      && Math.min(A.chain, B.chain) === j && Math.max(A.chain, B.chain) === j + 1;
+    const rep = collider.check(state, { only });
+    show(rep, opts?.ghost ?? 0.12);
+    return rep.collisions.map(({ a, b, count }) => ({ a, b, count }));
+  }
+
+  function clear() {
+    clearOverlay();
+    org.reset();
+  }
+
+  return { inspect, inspectState, inspectJoint, clear, limits: !!limits };
+}

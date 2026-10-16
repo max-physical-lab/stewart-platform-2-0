@@ -27,7 +27,6 @@
 | 21 | ![](21-cad-colors-first-try-overexposed.jpg) | 改讀每個 solid 自帶的 Shapr3D 顏色（之前的匯入器會把它丟掉）；光線太亮 |
 | 22 | ![](22-cad-colors-and-finishes.jpg) | 調低光線後：顏色與 Shapr3D 畫面一致；材質依 finish 分（matte / satin / rod / metal / motor / pcb） |
 | 23 | ![](23-name-api-colorize-leg0-ghosted.jpg) | 用名稱操作：`colorize('legs/leg_0/**', 0.12)`，第 0 腿每個零件各一色，其餘半透明 |
-
 | 24 | ![](24-bodies-colored-by-type.jpg) | 依剛體類型上色（曲柄 / 夾具 / 連桿 / 叉 / 頂座） |
 | 25 | ![](25-unbolted-heave-25.jpg) | （未鎖頂座的舊版）升降 25 mm |
 | 26 | ![](26-unbolted-roll-10.jpg) | （舊版）roll 10° |
@@ -37,6 +36,10 @@
 | 30 | ![](30-bolted-combined-pose.jpg) | 鎖上後複合姿態 [15,−10,10,8,−6,12] |
 | 31 | ![](31-top-view-bolt-triangles.jpg) | 俯視：透明頂板下的頂座與螺栓三角孔 |
 | 32 | ![](32-transparent-cover-isolated.jpg) | 單獨顯示 `frame/cover`（Ø100 盤，z 47–49，透明） |
+| 33a | ![](33a-user-report-clamps-touching.png) | 使用者回報：同一對的兩支腿，上夾具互相碰到 |
+| 33 | ![](33-collision-home-rod-yoke-clamps.jpg) | 零件級碰撞引擎（three-mesh-bvh）在 home 重現：3 對 `rod_yoke/clamp_a` 互撞，紅線是交線；同對的兩個頂座只隔 0.20 mm |
+| 34 | ![](34-joint-limit-R1-rod-tongue-hits-crank-yoke.jpg) | 由幾何掃出的關節極限：R1 −25.66°，連桿舌片撞到曲柄夾具 |
+| 35 | ![](35-joint-limit-R2-fork-hits-rod-yoke.jpg) | R2 ±125.8°，叉撞到上夾具（A、Rc、Rr、R3 整圈都不會撞） |
 
 ## 結論
 

@@ -1,0 +1,187 @@
+// Part-level collision detection at any platform state (browser and node).
+//
+// Every pair of parts that can move relative to each other is tested on its
+// meshes (three-mesh-bvh): triangle–triangle intersections give contact
+// segments, closest points give clearance. Parts meeting at a joint touch by
+// design (pins, bearings, spacers): within one leg, contact inside the
+// bearing zone of a joint between the two bodies (a short cylinder around the
+// joint axis) is the designed interface; contact anywhere else is a
+// collision, so joint-limit interference is caught too. Mounts are bolted to
+// the plate (one rigid body), but mounts of different legs must not overlap.
+import { Box3, Line3, Matrix4, Vector3 } from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
+
+// mm around each joint axis: 608 bearing seat r 11.05 + margin; the U-joint
+// yokes carry a bearing at each end, 48 mm either side of the joint center.
+export const ZONE = { radial: 14, axial: 55 };
+const MAX_SEGS = 400; // contact segments kept per pair (all are counted)
+
+const mat = ({ R, t }) => new Matrix4().set(
+  R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1);
+
+// part id -> {leg, chain, group}. chain 0 = the leg's static drive, 1… =
+// the rig's moving bodies (crank … mount); membership comes from the rig (the
+// gearbox output, named under drive/, turns with the crank).
+function classifier(rig) {
+  const body = new Map();
+  rig.legs.forEach((g, leg) => rig.bodies.forEach((b, k) => {
+    for (const id of g.bodies[b]) body.set(id, { leg, chain: k + 1 });
+  }));
+  const last = rig.bodies.length;
+  return (id, name) => {
+    const m = body.get(id);
+    if (m) return { ...m, group: m.chain === last ? 'platform' : `L${m.leg}B${m.chain}` };
+    const drive = /^legs\/leg_(\d+)\/drive\//.exec(name);
+    if (drive) return { leg: +drive[1], chain: 0, group: 'static' };
+    if (name.startsWith('legs/')) throw new Error(`leg part outside the rig: ${name}`);
+    return { leg: -1, chain: -1, group: name.startsWith('platform/') ? 'platform' : 'static' };
+  };
+}
+
+function pairKind(a, b) {
+  if (a.group === b.group) {
+    return a.group === 'platform' && a.leg >= 0 && b.leg >= 0 && a.leg !== b.leg ? 'mount-mount' : null;
+  }
+  if (a.leg >= 0 && a.leg === b.leg) return 'self'; // incl. the leg's own drive
+  if (a.group === 'static' && b.group === 'static') return null;
+  const legA = a.chain >= 1, legB = b.chain >= 1;
+  if (legA && legB) return 'leg-leg';
+  if (!legA && !legB) return 'plate-frame';
+  return (legA ? b : a).group === 'platform' ? 'leg-plate' : 'leg-frame';
+}
+
+// geometries: Map part id -> BufferGeometry in CAD coordinates.
+export function makeCollider({ geometries, catalog, rig, zone = ZONE }) {
+  const v = new Vector3(), c = new Vector3(), w = new Vector3();
+  const classify = classifier(rig);
+  const parts = catalog.parts.map((e) => {
+    const geometry = geometries.get(e.id);
+    if (!geometry) throw new Error(`no mesh for part ${e.id} (${e.name})`);
+    if (!geometry.boundsTree) geometry.boundsTree = new MeshBVH(geometry);
+    geometry.computeBoundingBox();
+    return { id: e.id, name: e.name, geometry, ...classify(e.id, e.name) };
+  });
+  const joints = rig.legs.map((g) => g.joints.map((j) => ({ p: new Vector3(...j.point),
+    w: new Vector3(...j.dir) })));
+
+  // A part lying wholly inside the zone of a joint fixed to its own body can
+  // only touch the far side inside that zone: such pairs are skipped.
+  // Joint j links chain j and j+1, so chain c carries joints c-1 and c.
+  const inside = (p, j) => {
+    const J = joints[p.leg]?.[j];
+    if (!J) return false;
+    const pos = p.geometry.attributes.position;
+    for (let n = 0; n < pos.count; n++) {
+      v.fromBufferAttribute(pos, n).sub(J.p);
+      const along = v.dot(J.w);
+      if (Math.abs(along) > zone.axial || v.addScaledVector(J.w, -along).length() > zone.radial) {
+        return false;
+      }
+    }
+    return true;
+  };
+  for (const p of parts) p.zoneOf = new Set([p.chain - 1, p.chain].filter((j) => inside(p, j)));
+  const designedOnly = (lo, hi) => lo.zoneOf.has(lo.chain) || hi.zoneOf.has(hi.chain - 1);
+
+  // Contact point inside the bearing zone of a joint between chains ca < cb?
+  // Joint j links chain j and j+1; its axis moves with the distal body.
+  function inZone(p, leg, ca, cb, legM) {
+    for (let j = ca; j < cb; j++) {
+      const J = joints[leg][j], M = legM[leg][j];
+      c.copy(J.p).applyMatrix4(M);
+      w.copy(J.w).transformDirection(M);
+      v.subVectors(p, c);
+      const along = v.dot(w);
+      if (Math.abs(along) <= zone.axial
+        && v.addScaledVector(w, -along).length() <= zone.radial) return true;
+    }
+    return false;
+  }
+
+  // One pair: {a,b,kind,count,segs} if colliding, {a,b,kind,d,pa,pb} if
+  // closer than margin (not for self pairs), else null. World coordinates.
+  const inv = new Matrix4(), rel = new Matrix4(), line = new Line3();
+  const s0 = new Vector3(), e0 = new Vector3();
+  function pair(i, k, kind, M, legM, margin) {
+    const A = parts[i], B = parts[k];
+    const [lo, hi] = A.chain <= B.chain ? [A, B] : [B, A];
+    inv.copy(M[i]).invert();
+    rel.multiplyMatrices(inv, M[k]);
+    let count = 0;
+    const segs = [];
+    A.geometry.boundsTree.bvhcast(B.geometry.boundsTree, rel, {
+      intersectsTriangles(t1, t2) {
+        // coplanar or point/edge contact = touching, not penetrating
+        if (!t1.intersectsTriangle(t2, line, true) || line.distance() < 1e-6) return false;
+        s0.copy(line.start).applyMatrix4(M[i]);
+        e0.copy(line.end).applyMatrix4(M[i]);
+        if (kind === 'self' && inZone(s0, A.leg, lo.chain, hi.chain, legM)
+          && inZone(e0, A.leg, lo.chain, hi.chain, legM)) return false;
+        count++;
+        if (segs.length < MAX_SEGS) segs.push([s0.x, s0.y, s0.z, e0.x, e0.y, e0.z]);
+        return false;
+      },
+    });
+    if (count) return { a: A.name, b: B.name, kind, count, segs };
+    if (kind === 'self') return null;
+    const pa = {}, pb = {};
+    if (!A.geometry.boundsTree.closestPointToGeometry(B.geometry, rel, pa, pb, 0, margin)) return null;
+    return { a: A.name, b: B.name, kind, d: pa.distance,
+      pa: pa.point.applyMatrix4(M[i]).toArray(), pb: pb.point.applyMatrix4(M[k]).toArray() }; // pb is in B's frame
+  }
+
+  // Re-place a cached result of a rigid pair by `move` (then -> now).
+  function carry(res, move) {
+    const at = (x, y, z) => new Vector3(x, y, z).applyMatrix4(move).toArray();
+    if (res.count) return { ...res, segs: res.segs.map((g) => [...at(g[0], g[1], g[2]), ...at(g[3], g[4], g[5])]) };
+    return { ...res, pa: at(...res.pa), pb: at(...res.pb) };
+  }
+  const rigid = new Map();
+
+  // state: {place: Map id -> {R,t}, legT: [leg][chain-1] -> {R,t}, legQ?} (placement.js).
+  // Options: margin (mm) for clearance reports; only(A, B, kind) to restrict
+  // the pairs; limits (limits.js) replaces adjacent-body self pairs by a
+  // check of the joint angle against its swept free range.
+  // Returns {collisions:[{a,b,kind,count,segs}|{kind:'joint',…}], near:[{a,b,kind,d,pa,pb}], minClearance}.
+  function check(state, { margin = 1.5, only = null, limits = null } = {}) {
+    const M = parts.map((p) => {
+      const T = state.place.get(p.id);
+      if (!T) throw new Error(`no placement for ${p.name}`);
+      return mat(T);
+    });
+    const legM = state.legT.map((ts) => ts.map(mat));
+    const box = parts.map((p, i) => new Box3().copy(p.geometry.boundingBox)
+      .applyMatrix4(M[i]).expandByScalar(margin / 2));
+    const collisions = [], near = [];
+    for (let i = 0; i < parts.length; i++) {
+      for (let k = i + 1; k < parts.length; k++) {
+        const A = parts[i], B = parts[k];
+        const kind = pairKind(A, B);
+        if (!kind || (only && !only(A, B, kind)) || !box[i].intersectsBox(box[k])) continue;
+        if (limits && kind === 'self' && Math.abs(A.chain - B.chain) === 1) continue;
+        if (kind === 'self' && designedOnly(...(A.chain <= B.chain ? [A, B] : [B, A]))) continue;
+        if (kind === 'mount-mount') { // fixed on the plate: evaluate once, carry along
+          const key = `${i},${k},${margin}`, relNow = M[i].clone().invert().multiply(M[k]);
+          const hit = rigid.get(key);
+          if (!hit || hit.rel.elements.some((x, n) => Math.abs(x - relNow.elements[n]) > 1e-9)) {
+            rigid.set(key, { res: pair(i, k, kind, M, legM, margin), M0: M[i].clone(), rel: relNow });
+          }
+          const { res, M0 } = rigid.get(key);
+          if (res) {
+            const move = new Matrix4().multiplyMatrices(M[i], M0.clone().invert());
+            (res.count ? collisions : near).push(carry(res, move));
+          }
+          continue;
+        }
+        const res = pair(i, k, kind, M, legM, margin);
+        if (res) (res.count ? collisions : near).push(res);
+      }
+    }
+    if (limits) collisions.push(...limits.violations(state.legQ));
+    near.sort((x, y) => x.d - y.d);
+    const minClearance = collisions.length ? 0 : near.length ? near[0].d : Infinity;
+    return { collisions, near, minClearance };
+  }
+
+  return { parts, check };
+}

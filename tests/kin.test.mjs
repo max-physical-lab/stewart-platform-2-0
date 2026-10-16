@@ -87,3 +87,16 @@ test('partial failure keeps every leg on the previous state', () => {
   assert.deepEqual(r.crankDeg, before);
   assert.deepEqual(P.solve([0, 0, 5, 0, 0, 0]).crankDeg, before);
 });
+
+test('a failure partway through subdivision rolls back and names the failed legs', (t) => {
+  // reproduction from review: the target closes, but a substep on the way does not
+  const P = makePlatform(rig);
+  const start = [-5.2, 16.8, -16.4, -7.8, -0.5, -11.5];
+  const before = P.solve(start);
+  assert.ok(before.ok);
+  const r = P.solve([36.3, 30.1, -42.1, -11.6, 0, -45.4]);
+  if (r.ok) return t.skip('path became feasible with this geometry: pick a new reproduction');
+  assert.ok(r.legs.some((l) => !l.ok), 'ok=false must name at least one failed leg');
+  assert.deepEqual(r.crankDeg, before.crankDeg);
+  assert.deepEqual(P.last(), start);
+});

@@ -1,9 +1,11 @@
 // Entry: load model + catalog + rig, expose window.twin for the operator.
 // The page is read-only by design: no input handlers; drive it via
-// window.twin.* or URL params (?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>).
+// window.twin.* or URL params (?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>
+// &collide=1). twin.inspect(pose) runs the collision check and highlights it.
 import { createViewer } from './viewer.js';
 import { organize } from './parts.js';
 import { attachRig } from './rig.js';
+import { attachCollision } from './collide/view.js';
 
 const status = document.getElementById('status');
 
@@ -15,10 +17,12 @@ async function json(url) {
 
 async function main() {
   const v = createViewer(document.body);
-  const [catalog, rig, meshes] = await Promise.all([
-    json('./assets/catalog.json'), json('./assets/rig.json'), v.load('./assets/model.glb')]);
+  const [catalog, rig, limits, meshes] = await Promise.all([
+    json('./assets/catalog.json'), json('./assets/rig.json'),
+    json('./assets/joint_limits.json'), v.load('./assets/model.glb')]);
   const parts = organize(v, meshes, catalog);
   const kin = attachRig(v, parts.byId, rig);
+  const collision = attachCollision(v, parts, rig, catalog, kin, limits);
 
   function setPose(pose) {
     if (!Array.isArray(pose) || pose.length !== 6 || !pose.every(Number.isFinite)) {
@@ -31,10 +35,22 @@ async function main() {
     return out;
   }
 
-  window.twin = { ...v, ...parts, catalog, rig, kin, setPose, ready: true };
+  function inspect(pose, opts) {
+    setPose(pose);
+    const rep = collision.inspect(pose, opts);
+    if (rep.ok) {
+      status.textContent += `\ncollisions ${rep.collisions.length}   min clearance `
+        + `${rep.minClearance === Infinity ? '>margin' : `${rep.minClearance.toFixed(2)} mm`}`;
+    }
+    return rep;
+  }
+
+  window.twin = { ...v, ...parts, catalog, rig, kin, setPose, inspect,
+    inspectJoint: collision.inspectJoint, clearCollision: collision.clear, ready: true };
 
   const q = new URLSearchParams(location.search);
-  setPose(q.get('pose') ? q.get('pose').split(',').map(Number) : [0, 0, 0, 0, 0, 0]);
+  const pose = q.get('pose') ? q.get('pose').split(',').map(Number) : [0, 0, 0, 0, 0, 0];
+  if (q.get('collide')) inspect(pose); else setPose(pose);
   if (q.get('iso')) parts.isolate(q.get('iso'));
   if (q.get('view')) v.view(...q.get('view').split(',').map(Number));
 }

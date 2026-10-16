@@ -143,6 +143,7 @@ def build_rig(parts: list[Part], catalog: dict) -> dict:
     for g, b in zip(legs, bolts):
         g["mount"] = {"R": b["R"], "t": b["t"] + [0, 0, lift]}
         g["check"]["hole_fit_mm"] = b["hole_fit_mm"]
+        g["plate_holes"] = b["holes"]  # its bolt-hole triangle, plate at CAD height
         rod = g["mount"]["R"] @ g["upper"] + g["mount"]["t"] - g["lower"]
         g["check"]["home_Rr_vs_R3_deg"] = _deg(rod / np.linalg.norm(rod),
                                                b["R"] @ g["joints"][-1]["dir"])
