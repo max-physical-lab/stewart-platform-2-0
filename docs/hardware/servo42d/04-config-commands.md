@@ -38,6 +38,8 @@ DLC=3: `[82, mode, CRC]`
 
 Warning: Do not set maximum current directly — fluctuations may damage driver.
 
+> 🧪 **實測：** 運轉中寫入被拒（0x9D 觸發中可以寫）→ 不能拿來在動作中動態限扭矩 → [model §2](../servo42d-model.md)。
+
 > 🔀 **vs 42ES：** 42D 0x83 有兩種形式——存檔型（`DLC=4`）與不存檔型（`DLC=5`、尾帶 `00`、status `2`=success-without-save）。[[servo42es/04-config-commands|42ES]] 只有單一 `DLC=4` 寫入型，且仍須 0x60 才持久；無 per-command no-save byte。
 
 ## 0x9B — Set Holding Current %
@@ -97,6 +99,8 @@ DLC=3: `[8A, bitRate, CRC]`
 | 0x02 | 500K (**default**) |
 | 0x03 | 1M |
 
+> 🧪 **1.0 實測：** 42D 在 1M 下閒置約 5 s 以上會全聾約 4.2 s（[lessons A9](../lessons-from-1.0.md)）。2.0 的 G474 三條匯流排在 500k 已經夠用 → [controller-g474 §3](../controller-g474.md)。
+
 ## 0x8B — Set Slave CAN ID
 
 DLC=4: `[8B, addr_hi, addr_lo, CRC]`
@@ -118,6 +122,8 @@ Note: In no-response mode (XX=0), motor still executes commands but sends nothin
 In XX=1/YY=0 mode, motor responds immediately with start(01)/fail(00) but does NOT send completion(02)/endstop(03).
 In default mode (XX=1/YY=1), motor sends both immediate response AND completion response.
 
+> 🧪 **實測：** XX=0 只靜音 F4/F5/F6/FD/FE；F3、F7、0x92、設定與讀取照樣回覆。預設 `01 01` 的完成回覆是不請自來的幀，會讓 ping-pong 每次動作積壓 +1 ms → 一律用 `8C 00 00` → [model §1–2](../servo42d-model.md)。
+
 > 🔀 **vs 42ES：** **編碼不同。** 42D 用 2-byte `[8C, XX, YY]`（`DLC=4`）。[[servo42es/04-config-commands|42ES]] 用單一 `ackMode` byte `00`/`01`/`02`（`DLC=3`）。語意可對映（ES `00`≈XX=0；ES `01`≈XX=1/YY=0；ES `02`≈XX=1/YY=1 預設）但 **wire format 不可互換**。
 
 ## 0x8F — Set Key Lock
@@ -135,6 +141,8 @@ DLC=5: `[95, enable, threshold_hi, threshold_lo, CRC]`
 - "Position completed" response only sent when actual position error < threshold.
 
 Note: If motor has no magnet or magnet is far, 0xF1 may return incorrect values. Use 0x95 to disable encoder judgment, then use open-loop mode to check status.
+
+> 🧪 **實測：** 門檻也決定 0xF1 的完成判定，不只完成回覆：轉子鎖住、落後 90° 時，F5 軌跡跑完了仍不報完成。F6 不受此限 → [model §4](../servo42d-model.md)。
 
 > 🔀 **vs 42ES：** **不同碼且不同預設值。** 42D 用 `0x95`，預設 threshold **200**。[[servo42es/04-config-commands|42ES]] 用 `0x98`，預設 **800**。兩者皆上限 65535 = 360°、皆預設啟用。
 

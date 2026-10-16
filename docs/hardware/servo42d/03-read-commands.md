@@ -27,6 +27,8 @@ Response DLC=8: `[31, value(int48), CRC]`
 - 用於 0xF4/0xF5 座標控制的座標值
 - **受 0x92 零點設定影響**：0x92 後此值重置為 0
 
+> 🧪 **實測：** 讀數座標 ≠ 運動座標。清落後（F3 0→1、0x3D）會讓 F4/F5 的座標相對 0x31 平移被清掉的落後量，累加而且讀不出來 → [model §5](../servo42d-model.md)。
+
 ## 0x32 — Read Real-Time Speed
 
 Send: `[32, CRC]` (DLC=2)
@@ -49,6 +51,8 @@ Response DLC=8: `[35, value(int48), CRC]`
 - CW: +0x4000/turn, CCW: -0x4000/turn
 - 用途：自行管理零點時用 0x35 取得不被 0x92 干擾的原始累積位置
 
+> 🧪 **實測：** `0x35 mod 16384` = 物理單圈絕對角，不受 0x92 與清落後影響 → 開機定位的唯一依據 → [model §4–5](../servo42d-model.md)。
+
 > 🔀 **vs 42ES：** 42ES **無此 0x35 獨立指令**（不受 0x92 影響的原始累積值）。自管零點時 42ES 只能用 0x31，須自行扣掉 0x92 偏移。見 [[servo42es/03-read-commands|42ES]]。
 
 ## 0x39 — Read Position Angle Error
@@ -58,6 +62,8 @@ Response DLC=6: `[39, error(int32), CRC]`
 
 - Unit: 0~51200 = 0°~360° (51200/360 ≈ 142.22 per degree)
 - Difference between commanded position and actual position.
+
+> 🧪 **實測：** 「commanded」是內部參考（F5 梯形／F6 速度積分），不是最終目標；負值 = 落後。0x9D 觸發時凍結。Ki 以 τ≈1 s 把殘差積掉（Ki=0 時殘留 ≤0.8°）→ [model §3–4](../servo42d-model.md)。
 
 ## 0x3A — Read Motor Enable Status
 
@@ -109,6 +115,8 @@ Send DLC=5: `[01, code, timer_hi, timer_lo, CRC]`
 Response DLC=4: `[01, code, status, CRC]` (0=fail, 1=success)
 
 After setup, motor auto-sends the parameter at the set interval. Data format matches the parameter's normal response.
+
+> 🧪 **實測：** 週期很準（1 ms → 0.996 ms，抖動 7 µs），也因此量出馬達時脈快 0.35%。但匯流排忙時會跟同 ID 的請求撞幀（150 次查詢撞 68 次）→ 多馬達匯流排不要開 → [model §1](../servo42d-model.md)。
 
 ## 0x00 — Read Configuration Parameter
 

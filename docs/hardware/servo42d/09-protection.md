@@ -38,6 +38,13 @@ Example: `[9D, 01, 00, 14, 36, B0, CRC]`
 → Enable, time=0x0014 (20×15ms=300ms), errors=0x36B0 (14000=180°)
 → If >180° position error within 300ms → protection activates.
 
+> 🧪 **實測（V1.0.9）：單位和判據都跟手冊不同。**
+> - errors：約 **36000 = 360°**（不是 28000）。
+> - time：1 單位 = **20.2 ms**（不是 15 ms）。
+> - 判據是 |誤差| **持續**超過門檻，不是時間窗內累計；另有約 19 ms 偵測延遲。
+> - 所以上例實際是「持續超過約 140°、約 404 ms」才觸發。
+> - 觸發後：失能、軸放鬆、指令全丟；0x3E=1、0x3A=0、0x39 凍結。能擋住 F5/F6 的 5000+ RPM 失控追趕。2.0 起始值 `[9D 01 000A 091D]` → [model §6](../servo42d-model.md)。
+
 ## Stall Detection & Release
 
 當保護觸發時：馬達解鎖、軸釋放。流程：讀 0x3E 確認堵轉 → 排除原因 → 用 0x3D 釋放。
@@ -56,6 +63,13 @@ Response DLC=3: `[3D, status, CRC]`
 
 Note: If stall condition persists after release, protection will re-trigger.
 
+> 🧪 **實測：**
+> - 真的觸發時**不回覆**；1.32 s 後自動在現位重新致能（不追趕，有 1.5–4° 抖動）。
+> - 送出後 +215 ms 起有 100 ms 收不到指令，但仍會排進佇列。
+> - 座標會平移被清掉的落後量。
+>
+> 完整恢復程序 → [model §5–6](../servo42d-model.md)。
+
 ## 0x98 — Set Heartbeat Protection
 
 DLC=6: `[98, time(uint32), CRC]`
@@ -63,3 +77,10 @@ DLC=6: `[98, time(uint32), CRC]`
 - time: ms. 0=disabled (**default**).
 - If motor receives no command within timeout, it stops automatically.
 - Prevents runaway if communication is lost.
+
+> 🧪 **實測：**
+> - 設 300 → 302.6 ms。
+> - 只計發給本 ID 的幀，別顆的流量不算。
+> - 觸發是硬停，不鎖存，保持致能；被打斷的 F5 目標會丟掉。
+>
+> → [model §6](../servo42d-model.md)

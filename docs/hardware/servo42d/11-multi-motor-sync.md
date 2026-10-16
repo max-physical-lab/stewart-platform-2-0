@@ -10,6 +10,8 @@ Send any motion command to CAN ID 0x00 → all motors on bus execute the same co
 
 Example: `00 FD 01 2C 64 00 0C 80 B8` → all motors run FD command.
 
+> 🧪 **實測：** 讀取指令送到 ID 0 或群組 ID 也不會回覆，所以不會六顆同時回覆而撞幀。`0x4A`、`0x8D` 的寫入回覆要 5.4 ms（推測在寫 flash），不要高頻切換。
+
 ## Method 2: Group CAN ID
 
 ### 0x8D — Set Group CAN ID
@@ -50,6 +52,11 @@ DLC=2: `[4B, CRC]`
 No response.
 
 **Important**: Consider sending sync command multiple times at ~1ms intervals for reliability, as some motors may miss it due to bus interference.
+
+> 🧪 **實測：**
+> - 觸發後 1.76 ms 起動；觸發前連送兩個指令，後送的覆寫先送的。
+> - ⚠️ 同步模式下，**F6 停止也會被扣住**，只有 F7 能立即停。
+> - F5 串流本身就能即時改目標，2.0 不用同步旗標 → [model §2](../servo42d-model.md)、[bus §3](../../../bench/results/2026-10-17-servo42d-bus/README.md)。
 
 ### Sync Procedure Example (2 motors)
 

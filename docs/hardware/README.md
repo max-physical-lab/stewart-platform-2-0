@@ -19,11 +19,13 @@
 |---|---|---|
 | 開機定位 | **減速比已定 N = 16**：單圈編碼器只能在曲柄 ±11.25° 內唯一定位，但任務工作空間的曲柄擺動是 −33°…+35°（馬達 ±1.5 圈） | 需要其一：開機時平台在已知的降落位（曲柄角落在已知 ±11° 窗內）、歸零開關、曲柄端絕對感測器，或 42ES 原生多圈。見 [lessons C](lessons-from-1.0.md#c-編碼器與校正--適用加減速箱後有新問題) |
 | 馬達型號 | CAD 放的是 SERVO42D | 若換成 42ES：協議位元組相容，但沒有 CAN PID、需要 `0x60` 存檔、有原生多圈。對照表見 [`servo-can-hub.md`](servo-can-hub.md) |
-| 控制器 | 未定 | 1.0 最後的狀態是 ESP32 / ESP32-S3 TWAI + VP230，另外做過 Pi + CANable 的部署嘗試。1.0 時期的選型評估見 [`mega-upgrade-eval/`](mega-upgrade-eval/README.md) |
-| 各腿的 CAN 位址與方向 | 未定 | 2.0 的腿編號是從 +X 起逆時針、依曲柄方位角排序；`rig.json` 中的 `motor_id` 目前是 `null` |
+| 控制器 | **已定（2026-10-17）：STM32G474，FDCAN1/2/3 各接一顆 VP230，每條匯流排兩顆馬達** | 韌體與接線約束見 [`controller-g474.md`](controller-g474.md)。bench 目前用 ESP32-S3 + VP230 橋接（[`firmware/can-bridge`](../../firmware/can-bridge)） |
+| 各腿的 CAN 位址與方向 | 建議：ID = 腿號 + 1（全域唯一）；FDCAN1 接 leg_0/1、FDCAN2 接 leg_2/3、FDCAN3 接 leg_4/5（同一對腿）；方向在主機端處理 | 尚未寫進 `rig.json`（`motor_id` 仍是 `null`），裝機時實測確認 |
 
 ## 參考文檔（從 1.0 搬入，自成一體）
 
+- [`servo42d-model.md`](servo42d-model.md)：**SERVO42D 實測行為模型**（2.0 bench 三輪研究的整合：通訊、指令語意、控制迴路、狀態量、座標、保護、手冊勘誤、對 2.0 的含義、下一輪負載實驗）。手冊與實測衝突時以它為準。
+- [`controller-g474.md`](controller-g474.md)：STM32G474 × 3 條 CAN 主控的設計約束（FDCAN 官方限制、每條匯流排的預算、排程、開機與故障流程、接線檢查）。
 - [`lessons-from-1.0.md`](lessons-from-1.0.md)：**1.0 實機教訓精華**（CAN 同 ID 相剋、vFOC 純 P、編碼器、傾倒、安全紀律）。碰任何硬體之前必讀。
 - [`servo-can-hub.md`](servo-can-hub.md)：SERVO42D ↔ 42ES 雙產品線總覽（相容矩陣、碼重映射）。
 - [`servo42d/00-index.md`](servo42d/00-index.md)：SERVO42D/57D CAN 手冊（V1.0.9 整理版），可依指令碼查表。

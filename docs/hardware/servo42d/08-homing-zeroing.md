@@ -24,6 +24,8 @@ Response DLC=3: `[92, status, CRC]` (0=fail, 1=success)
 
 Sets current position as coordinate zero point immediately.
 
+> 🧪 **實測：** 只能在 0x39≈0 時下。0x39 有殘差時，之後所有絕對指令會整體偏 −0x39。清落後之後，用它重新同步座標 → [model §5](../servo42d-model.md)。
+
 ## 0x91 — Execute Zero-Return
 
 DLC=3: `[91, goZeroMode, CRC]`

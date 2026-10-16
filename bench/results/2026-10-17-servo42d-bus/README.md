@@ -1,6 +1,8 @@
 # SERVO42D 匯流排行為：服務能力、自動回報、同步/廣播/群組、到位、座標偏移（2026-10-17，CAN ID 3，空載）
 
-六顆共用一條 500 kbps 匯流排之前必須弄懂的行為。重跑：`PYTHONPATH=. uv run python -u -m bench.gaps <port> <本資料夾> [scenario…]`；畫圖：`PYTHONPATH=. uv run python -m bench.plots4 <本資料夾>`。
+> 三輪 bench 的整合模型（含勘誤、對 2.0 的含義）：[`docs/hardware/servo42d-model.md`](../../../docs/hardware/servo42d-model.md)；2.0 主控（G474 × 3 條匯流排、每條兩顆）見 [`controller-g474.md`](../../../docs/hardware/controller-g474.md)。
+
+多顆馬達共用匯流排之前必須弄懂的行為。重跑：`PYTHONPATH=. uv run python -u -m bench.gaps <port> <本資料夾> [scenario…]`；畫圖：`PYTHONPATH=. uv run python -m bench.plots4 <本資料夾>`。
 
 - 條件：SR_vFOC、3 A、no-ack（`8C 00 00`），橋接用最終版韌體（未回請求數管理，見 [protection §5](../2026-10-17-servo42d-protection/README.md)）。
 - 結束狀態：設定與 [`config_original.json`](config_original.json) 一致；`0x8D`=0000、`0x4A`=00、自動回報已關（靜默 1 s 收到 0 幀）；「F5 到現位」移動 0.00°（座標已同步）。
@@ -15,7 +17,7 @@
 
 圖 [b01](plots/b01_service_latency.png)。
 → **每顆馬達「輪詢 + 運動指令」合計 ≤ 1 kHz**，否則請求在馬達端排隊，延遲以每幀 1 ms 增加。主資料夾的「F5 250 Hz + 1 kHz 輪詢」超過 1 kHz：每個 F5 讓下一次輪詢回覆晚約 1 ms。ping-pong 會限制排隊深度，所以這最多只解釋 4–5 ms 等效延遲裡的約 1 ms。
-→ 匯流排總量：一幀約 110–130 µs，500 kbps 每 ms 最多約 8 幀。六顆各 1 請求 + 1 回覆 + 1 F5 共 18 幀，週期 ≈ 2.3 ms（約 430 Hz）。
+→ 匯流排總量（500 kbps，1 bit = 2 µs）：8 位元組幀 111 bit ≈ 0.22 ms，2 位元組請求 63 bit ≈ 0.13 ms（未計位元填充，實際多約 10%）。六顆每週期各 F5 + 讀取請求 + 回覆共 3.4 ms，約 290 Hz；只送 F5 則 1.33 ms，約 750 Hz。
 
 ## 2. 0x01 自動回報
 

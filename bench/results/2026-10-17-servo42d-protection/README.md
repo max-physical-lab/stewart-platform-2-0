@@ -1,5 +1,7 @@
 # SERVO42D 保護機制：0x9D 位置超差、0x3D 解除、0x98 心跳（2026-10-17，CAN ID 3，空載）
 
+> 三輪 bench 的整合模型（含勘誤、對 2.0 的含義）：[`docs/hardware/servo42d-model.md`](../../../docs/hardware/servo42d-model.md)。
+
 接續 [`../2026-10-17-servo42d-id3`](../2026-10-17-servo42d-id3/README.md) §1 的 F6 失控追趕。重跑：
 `PYTHONPATH=. uv run python -u -m bench.protection <port> <本資料夾> [scenario…]`（已存在的 raw 會跳過）；
 畫圖 `PYTHONPATH=. uv run python -m bench.plots3 <本資料夾>`。

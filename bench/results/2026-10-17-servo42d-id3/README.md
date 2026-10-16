@@ -1,5 +1,7 @@
 # SERVO42D 單顆全面特性化（2026-10-17，CAN ID 3，空載）
 
+> 三輪 bench 的整合模型（含勘誤、對 2.0 的含義）：[`docs/hardware/servo42d-model.md`](../../../docs/hardware/servo42d-model.md)。
+
 所有數字可由 `raw/` 重算：`PYTHONPATH=. uv run python -m bench.report bench/results/2026-10-17-servo42d-id3`。
 完整表格見 [`summary.md`](summary.md)（自動產生）；機器可讀 [`summary.json`](summary.json)。
 

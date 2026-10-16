@@ -56,4 +56,9 @@ Motion commands may also return:
 - status=3: endstop stopped
 - status=5: sync mode received
 
+> 🧪 **實測：**
+> - 每顆馬達約每 1 ms 只處理 1 個發給自己的幀，依序處理；別顆的幀不佔它的時間。
+> - 請求與回覆用同一個 ID，CAN 仲裁分不開 → 每顆同時最多只能有 1 個未回請求，否則會撞幀（bit error 叢發）。
+> - 詳見 [model §1](../servo42d-model.md)；2.0 主控的實作見 [controller-g474](../controller-g474.md)。
+
 > 🔀 **vs 42ES：** the status table (0 fail / 1 success / 2 completed / 3 endstop / 5 sync) is identical, but persistence differs. On SERVO42D, config/write commands persist per-command. On [[servo42es/01-protocol|42ES]] write-only parameters live only in RAM until you batch-commit them with a single **`0x60` (SAVE all)** — otherwise every config write is lost on power-down. Keep this in mind when porting config flows between the two manuals.

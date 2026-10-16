@@ -26,11 +26,15 @@ All motion commands only valid in bus control mode (SR_OPEN/SR_CLOSE/SR_vFOC).
 Example: `F6 01 40 02` → CCW, speed=0x140(320 RPM), acc=2
 Example: `F6 81 40 02` → CW, speed=320, acc=2
 
+> 🧪 **實測：** F6 會把速度積分成位置目標。轉子被擋住時落後沒有上限，放開後以約 5300 RPM 追回並過衝約 1.6 圈，0xF1 全程報「停止」→ 要靠 0x9D 擋 → [model §2、§6](../servo42d-model.md)。
+
 ### Run for Duration (DLC=8)
 
 `[F6, dir|speed_hi, speed_lo, acc, runTime(uint24), CRC]`
 
 - runTime unit = 10ms. Range 0~0xFFFFFF.
+
+> 🧪 **實測：** runTime 是到完全停止的總時間（含加減速），太短會變成三角形剖面。可以當「有時限的運動」，在 0x98 之外再加一道 dead-man → [model §2](../servo42d-model.md)。
 
 ### Stop via 0xF6 (DLC=5)
 
@@ -98,6 +102,11 @@ Example: current=0x8000, relAxis=-0x4000 → target=0x4000
 
 Example: `F5 02 58 02 00 40 00` → speed=600, acc=2, to coordinate 0x4000
 Example: `F5 02 58 02 FF C0 00` → speed=600, acc=2, to coordinate -0x4000
+
+> 🧪 **實測：**
+> - speed 只限制參考：acc>0 且轉子落後時，追趕不受 speed 限制（實測 5112 RPM，指令 1000）；只有 acc=0 時實際轉速才被限住。
+> - F4/FD/FE 執行中會忽略新的同類指令，只有 F5 能即時改目標。
+> - 2.0 用法：主機端插值、F5 acc=0 串流（每顆 ≤ 800 Hz）→ [model §2](../servo42d-model.md)、[controller-g474 §3](../controller-g474.md)。
 
 ### Stop 0xF4/0xF5 (DLC=8)
 
