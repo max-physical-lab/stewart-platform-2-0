@@ -11,7 +11,7 @@ export function attachCollision(viewer, org, rig, catalog, kin, limitsTable) {
   const { THREE, scene, render } = viewer;
   const geometries = new Map([...org.byId].map(([id, m]) => [id, m.geometry]));
   let collider = null; // BVHs are built on first use
-  const limits = limitsTable && makeLimits(limitsTable);
+  const limits = limitsTable && makeLimits(limitsTable, rig);
   const overlay = new THREE.Group();
   overlay.name = 'collision';
   scene.add(overlay);
@@ -76,6 +76,7 @@ export function attachCollision(viewer, org, rig, catalog, kin, limitsTable) {
   function inspectJoint(leg, joint, qDeg, opts) {
     const j = rig.chain.indexOf(joint);
     if (j < 0) throw new Error(`unknown joint ${joint} (one of ${rig.chain})`);
+    if (!rig.legs[leg]) throw new Error(`unknown leg ${leg} (0..${rig.legs.length - 1})`);
     const state = sweptState(rig, leg, j, qDeg);
     kin.applyState(state);
     collider ??= makeCollider({ geometries, catalog, rig });

@@ -5,7 +5,9 @@ cad/simplified.step ──(Shapr3D 匯出, AP242)
    │  twin/step_parts.py   OCAF 直讀：212 個帶位置的 solid、原始 Unicode 名、每個 solid 的 CAD 色
    │  twin/features.py     圓柱面 → 共軸群組（軸承座 / 軸 / 孔）= 關節的證據
    │  twin/catalog.py      分類 + 命名（階層名）+ 色彩/表面處理；腿的分派、A 軸方向
-   │  twin/rig.py          每腿 6 個關節軸、lower/upper 中心、曲柄長/連桿長；剛體歸屬
+   │  twin/rig.py          每腿 6 個關節軸、lower/upper 中心、曲柄長/連桿長；剛體歸屬；home
+   │  twin/mating.py       頂座 3 孔 ↔ 頂板孔三角形：螺栓鎖合變換
+   │  twin/plate.py        有 cad/plate_design.json 時，依設計重新佈置頂板（並輸出 cad/out/moving_plate.step）
    │  twin/glb.py          OCCT BRepMesh + RWGltf_CafWriter → 一個 GLB，一個 node 對一個 part id
    ▼  twin/build.py        全部算完才寫檔（失敗不會留下 id 不一致的資產）
 web/assets/{model.glb, catalog.json, rig.json}   ← 生成物，gitignored，`npm run build`
@@ -15,7 +17,11 @@ web/assets/{model.glb, catalog.json, rig.json}   ← 生成物，gitignored，`n
    viewer.js   場景、燈光、Z-up 相機、render-on-demand（沒有 rAF 迴圈）
    parts.js    catalog 名稱 → THREE.Group 樹；每個 mesh 一個材質；用 glob 定址
    rig.js      kin 解出的剛體變換 → mesh.matrix（世界座標，群組保持 identity）
-   kin/        math.js（無依賴）/ leg.js（6R POE + closed-form IK）/ platform.js（分支追蹤）
+   kin/        math.js（無依賴）/ leg.js（6R POE + closed-form IK）/ platform.js（分支追蹤）/ placement.js（零件擺位）
+   collide/    engine.js（零件級碰撞 + 間隙，three-mesh-bvh）/ limits.js（關節極限）/ view.js（標示）
+design/（node CLI，與 viewer 共用同一套 kin/collide）
+   scene.mjs 載入資產 · collide.mjs 碰撞報告 · limits.mjs 關節極限 → joint_limits.json
+   variant.mjs 頂板設計變體 · evaluate.mjs 約束地圖 + Jacobian · study.mjs 平行掃描 · plot_study.py 圖（學術格式）
 ```
 
 ## 真相源（SoT）
@@ -26,22 +32,25 @@ web/assets/{model.glb, catalog.json, rig.json}   ← 生成物，gitignored，`n
 | 零件分類規則 | `twin/catalog.py` 的 `ARM_RULES` / `SUPPORT_RULES` / `MOTOR_PARTS` | 依「Shapr3D 子組件名 + 體積指紋（±1%）」比對；每個 solid 必須恰好命中一條規則，否則 build 直接失敗 |
 | 關節軸與 RUS 幾何 | `twin/rig.py`（從 CAD 量測） | 不要在 JS 裡手寫任何幾何常數 |
 | 運動學 | `web/kin/` | 純 JS ES module，node 與瀏覽器共用 |
-| 表面處理預設 | `twin/catalog.py` 的 `FINISHES` | 顏色一律來自 CAD |
+| 表面處理預設 | `twin/catalog.py` 的 `FINISHES` | 顏色一律來自 CAD；body 名含 `(transparent)` → `clear`（透明） |
+| 頂板設計 | `cad/plate_design.json`（r、β、半徑） | 由 `design/study.mjs` 選出；build 依它重建頂板 |
+| 關節極限 | `web/assets/joint_limits.json`（`npm run limits`） | 只依腿部 CAD；生成物 |
 
 ## Part id 與名稱
 
 - **id**（`0-0-5-1-1#2`）= 組件樹的子索引路徑 + leaf 內的 solid 索引。在同一份 STEP 結構下是穩定的；它是 GLB node 名，也是所有資產之間的鍵。用 `-`/`#` 是因為 GLTFLoader 會刪掉 `.` `[` `]` `:` `/` 和空白。
 - **name**（`legs/leg_0/rod/end_plate_a`）= 給人和 agent 用的階層名，由 catalog 生成。成對零件用 `_a`/`_b`（沿 A 軸由內而外），頂座用 `plate_lower`/`plate_upper`；同類多個的用 `_0.._n`。
-- 組織：`frame/…`、`legs/leg_i/drive/{motor/…, motor_block, gearbox}`、`legs/leg_i/{crank, crank_yoke, rod, rod_yoke, fork, mount}/…`、`platform/top_disk`。腿底下的群組 = 運動學剛體；`drive/` 裡只有 gearbox 會跟著曲柄轉（輸出端）。
+- 組織：`frame/…`、`legs/leg_i/drive/{motor/…, motor_block, gearbox}`、`legs/leg_i/{crank, crank_yoke, rod, rod_yoke, fork, mount}/…`、`platform/moving_plate`、`frame/cover`。腿底下的群組 = 運動學剛體；`drive/` 裡只有 gearbox 會跟著曲柄轉（輸出端）。
 
 ## Viewer（唯讀，由 agent 操作）
 
 使用者要求：**畫面純觀看，沒有任何 UI 互動**；所有操作由 agent 透過 `window.twin` 或 URL 參數完成。
 
-- URL：`?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>`
+- URL：`?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>&collide=1`
 - `twin.setPose([x,y,z,roll,pitch,yaw])` → `{ok, crankDeg[6], failed[]}`。失敗時保持原狀。
 - `twin.view(az, el, dist, [tx,ty,tz])`：相機（az 從 +X 往 +Y 量，單位度；dist 單位 mm）。
-- 零件（pattern 是 glob：`*` 不跨 `/`、`**` 跨層；pattern 會連同整棵子樹一起比對，所以 `legs/leg_0/rod` 就等於整個 rod 剛體。例如 `legs/*/fork`、`**/screw_*`）：`find`、`isolate(pattern, ghost)`、`colorize(pattern, ghost)`（回傳 legend）、`style(pattern, {color, opacity, visible, finish})`、`reset()`、`tree()`。
+- 碰撞：`twin.inspect(pose, {margin, ghost})` → `{collisions:[{kind,a,b,count}|{kind:'joint',leg,joint,qDeg,limitDeg,a,b}], near, minClearance}`，碰撞零件紅、近距離琥珀、其餘半透明，並畫出交線；`twin.inspectJoint(leg, 'R2', 128)` 單獨轉一個關節看它撞到什麼；`twin.clearCollision()`。
+- 零件（pattern 是 glob：`*` 不跨 `/`、`**` 跨層、`?` 單一字元、`a/**/b` 也比對 `a/b`；pattern 會連同整棵子樹一起比對，所以 `legs/leg_0/rod` 就等於整個 rod 剛體。例如 `legs/*/fork`、`**/screw_*`）：`find`、`isolate(pattern, ghost)`、`colorize(pattern, ghost)`（回傳 legend）、`style(pattern, {color, opacity, visible, finish})`、`reset()`、`tree()`。
 - 也暴露 `catalog`、`rig`、`kin`、`scene`、`camera`。API 以 `web/parts.js` 與 `web/main.js` 的檔頭註解為準。
 
 ## 生成物與工具

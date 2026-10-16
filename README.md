@@ -25,14 +25,17 @@ Viewer 是**純觀看**的：頁面上沒有任何互動元件，由 agent 透�
 | STEP → 212 個零件，全部有階層名、CAD 色、表面處理 | `frame/`、`legs/leg_0..5/…`、`platform/`；規則不命中就 build 失敗 |
 | 從幾何量出關節 | 每腿 6 軸（A 主動 + 5 被動），軸線交會誤差 < 0.01 mm；曲柄 68.80 mm、連桿 165.02 mm |
 | closed-form IK + 分支追蹤 | 六腿閉合驗證：位置 1e-6 mm、旋轉 1e-5 rad；連續性測試 |
+| 頂座鎖上頂板（螺栓孔約束） | 殘差 0 mm；R3 垂直 |
+| 零件級碰撞偵測 + 關節極限 + 視覺檢查 | `twin.inspect(pose)`、`npm run collide`、`npm run limits` |
+| 頂板重新設計（原設計同對腿在 home 互撞） | r=110 mm、β=29°、頂板 Ø259.4：整個任務空間無碰撞（間隙 ≥1.5 mm），以剛性最高者為準；STEP：`cad/out/moving_plate.step` |
 | 過程影像紀錄 | [`docs/process/`](docs/process/README.md) |
 
 | 未決（多數需要使用者決定，見 [`docs/hardware/README.md`](docs/hardware/README.md)） |
 |---|
 | 減速比、馬達型號（CAD 用的是 SERVO42D）、控制器、CAN 位址 ↔ 腿的對應 |
-| 平台圓盤（r=110）在 CAD 中沒有接到頂座（r≈158） |
-| 關節極限、碰撞、工作空間、Type-II 奇異面 |
-| 上萬向節在 home 處 gimbal lock（見 [`docs/mechanism.md`](docs/mechanism.md#已知的機構特性)） |
+| 任務工作空間的大小（目前假設 ±25 mm、±15° 傾斜、±20° yaw） |
+| 下一個瓶頸：下降＋傾斜時連桿撞到自己的馬達座（見 [`docs/mechanism.md`](docs/mechanism.md#約束全貌由-3d-模型直接求出)） |
+| Type-II 奇異面的完整分布、減速箱背隙 |
 
 ## 文檔
 

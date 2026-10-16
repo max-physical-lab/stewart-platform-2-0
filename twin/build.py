@@ -66,6 +66,8 @@ def main(argv: list[str]) -> None:
         cad_catalog = build_catalog(parts)
         bolted = [g["plate_holes"] for g in build_rig(parts, cad_catalog)["legs"]]
         names = cad_catalog["parts"]
+        if not any(e["name"] == "platform/moving_plate" for e in names.values()):
+            raise ValueError("plate design given but the CAD has no platform/moving_plate")
         parts = [design_plate(p, design, bolted) if names[p.id]["name"] == "platform/moving_plate"
                  else p for p in parts]
     catalog = build_catalog(parts)
@@ -73,11 +75,12 @@ def main(argv: list[str]) -> None:
     cat_json = {"source": step.name, "finishes": catalog["finishes"],
                 "parts": sorted((describe(p, catalog["parts"][p.id]) for p in parts),
                                 key=lambda e: e["name"])}
-    write_glb(parts, ASSETS / "model.glb")
-    if design:
+    if design:  # before any asset is written: a failure here leaves nothing half-done
         PLATE_STEP.parent.mkdir(parents=True, exist_ok=True)
         plate = next(p for p in parts if catalog["parts"][p.id]["name"] == "platform/moving_plate")
-        export_step(plate.solid, str(PLATE_STEP))
+        if not export_step(plate.solid, str(PLATE_STEP)):
+            raise RuntimeError(f"STEP export failed: {PLATE_STEP}")
+    write_glb(parts, ASSETS / "model.glb")
     (ASSETS / "catalog.json").write_text(json.dumps(cat_json, ensure_ascii=False, indent=1))
     (ASSETS / "rig.json").write_text(json.dumps(_plain(rig), indent=1))
     (ASSETS / "inventory.json").unlink(missing_ok=True)  # superseded by catalog.json

@@ -25,7 +25,10 @@
 
 ```bash
 npm run build     # 背景跑；規則不命中或幾何檢查沒過就直接失敗，不會寫出半套資產
+npm run limits    # 背景跑（~5 min）：每個關節單獨掃出幾何極限 → web/assets/joint_limits.json（腿部 CAD 變了才要重跑）
 npm test          # pytest + node --test
+npm run collide -- 0,0,0,0,0,0   # 任意姿態的碰撞報告（零件名、種類、間隙）
+npm run study -- 90:120:10 26:34:1   # 頂板設計掃描（背景跑，數十分鐘）
 ```
 
 - **預覽**：`preview_start` → `twin`（`.claude/launch.json`，port 8710）。內建瀏覽器的截圖**常常落後一幀**：操作後等 ~1.5 s 再截；如果左下狀態列顯示的還是舊 pose，就再截一次。Viewer 沒有 rAF 迴圈，每次 API 呼叫完會自己 render。
@@ -42,12 +45,15 @@ npm test          # pytest + node --test
 - 共用 TShape 的實例在 XCAF 裡共用 product label：GLB 的 id 必須掛在**實例**的 component label 上（`glb.py`）。網格要用 OCCT 原生的 `RWGltf_CafWriter` + `SetMergeFaces`（~10 s）；Python 逐頂點 tessellate 要好幾分鐘。
 - **幾何不要先四捨五入再拿去算**。特徵與軸線一律保留 float，只在寫 JSON 時才取位數（曾經因此讓「交會 0.001 mm」淪為取整噪音）。
 - **JSON 裡的點經過取整，彼此不再一致**：JS 端的 `rodLen`、`pivot` 要從關節點重新推導，不要直接讀檔案裡的值。
-- 上萬向節在 home 處 gimbal lock，Rr、R3 會快速對轉，這是真實物理（見 `docs/mechanism.md`）。不要把它當 bug「修掉」。分支追蹤靠逐步二分細分。
+- **CAD 擺放不等於組裝**：Shapr3D 檔裡的頂座只是順著連桿擺著，沒有鎖上頂板。曾因此誤判「home 處 gimbal lock」。物理約束（螺栓孔、貼合面）要自己求（`twin/mating.py`），不要相信 CAD 的擺位。
+- **頂板的孔不能單獨分組**：18 個孔有 9 種等邊三角形分法；哪三孔屬於哪個頂座，只能由鎖合結果決定（`rig.json` 的 `legs[i].plate_holes`）。
+- **碰撞的「設計接觸」**：同一腿內，接觸點落在關節軸承區（半徑 14 mm、軸向 ±55 mm）內才算設計介面。U 型叉兩端各有一顆軸承，距中心 48 mm，軸向範圍太短會在個別腿上誤報。
+- three-mesh-bvh 的 `closestPointToGeometry`：第二個點在**另一個幾何的座標系**；`maxThreshold` 只用來剪枝，回傳的距離可能大於它，要自己再過濾一次。
 - Three r160：切換 `material.transparent` 後必須設 `material.needsUpdate = true`，否則淡化不會生效。
 
 ## 待使用者決定（只有這類才問）
 
-減速比、馬達型號（42D 或 42ES）、控制器選型、CAN 位址 ↔ 腿的對應與方向、平台圓盤與頂座在 CAD 中沒接上的缺口、要不要調整 R3 的傾角以避開 gimbal lock。其餘技術選型、實作細節，自己依最佳實踐決定，事後簡報。
+減速比、馬達型號（42D 或 42ES）、控制器選型、CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（目前假設 ±25 mm、傾斜 ±15°、yaw ±20°）、是否把頂板新設計（`cad/out/moving_plate.step`）匯回 Shapr3D。其餘技術選型、實作細節，自己依最佳實踐決定，事後簡報。
 
 ## 文檔地圖
 

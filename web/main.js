@@ -9,9 +9,18 @@ import { attachCollision } from './collide/view.js';
 
 const status = document.getElementById('status');
 
-async function json(url) {
+async function json(url, hint = 'npm run build') {
   const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url}: HTTP ${r.status} (run \`npm run build\`?)`);
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status} (run \`${hint}\`?)`);
+  return r.json();
+}
+
+// Joint ranges are optional: without them adjacent bodies are mesh-checked
+// (exact, slower) and the status line says so.
+async function optionalJson(url) {
+  const r = await fetch(url);
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
   return r.json();
 }
 
@@ -19,7 +28,7 @@ async function main() {
   const v = createViewer(document.body);
   const [catalog, rig, limits, meshes] = await Promise.all([
     json('./assets/catalog.json'), json('./assets/rig.json'),
-    json('./assets/joint_limits.json'), v.load('./assets/model.glb')]);
+    optionalJson('./assets/joint_limits.json'), v.load('./assets/model.glb')]);
   const parts = organize(v, meshes, catalog);
   const kin = attachRig(v, parts.byId, rig);
   const collision = attachCollision(v, parts, rig, catalog, kin, limits);
@@ -40,7 +49,8 @@ async function main() {
     const rep = collision.inspect(pose, opts);
     if (rep.ok) {
       status.textContent += `\ncollisions ${rep.collisions.length}   min clearance `
-        + `${rep.minClearance === Infinity ? '>margin' : `${rep.minClearance.toFixed(2)} mm`}`;
+        + `${rep.minClearance === Infinity ? '>margin' : `${rep.minClearance.toFixed(2)} mm`}`
+        + (collision.limits ? '' : '   (no joint_limits.json: joints mesh-checked; `npm run limits`)');
     }
     return rep;
   }

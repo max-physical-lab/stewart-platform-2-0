@@ -51,8 +51,10 @@ def design_plate(plate: Part, design: dict, bolted: list[np.ndarray]) -> Part:
     `bolted` = each mount's hole triangle (rig legs[i].plate_holes)."""
     holes, under, _ = plate_holes(plate)
     used = np.concatenate(bolted)
-    if len(used) != len(holes) or max(np.min(np.linalg.norm(holes - u, axis=1)) for u in used) > 1e-6:
-        raise ValueError("mount hole triangles do not account for every plate hole")
+    match = [int(np.argmin(np.linalg.norm(holes - u, axis=1))) for u in used]
+    if (len(used) != len(holes) or sorted(match) != list(range(len(holes)))
+            or max(np.linalg.norm(holes[m] - u) for m, u in zip(match, used)) > 1e-6):
+        raise ValueError("mount hole triangles must use every plate hole exactly once")
     bb = plate.solid.bounding_box()
     thick = bb.max.Z - bb.min.Z
     disk = Pos(0, 0, bb.min.Z) * Cylinder(design["radius"], thick,

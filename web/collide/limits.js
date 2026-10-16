@@ -51,8 +51,22 @@ export function sweepLimits(C, rig, log = () => {}) {
   }));
 }
 
-// Range checker over a table from sweepLimits (loaded from joint_limits.json).
-export function makeLimits(table) {
+// Fingerprint of what the sweep depends on: each leg's joint axes and body
+// membership (not the plate or mount placement), so a stale file is caught.
+export function legSignature(rig) {
+  const s = JSON.stringify(rig.legs.map((g) => [
+    g.joints.map((j) => [...j.point, ...j.dir].map((x) => x.toFixed(6))),
+    rig.bodies.map((b) => g.bodies[b])]));
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
+  return h.toString(16);
+}
+
+// Range checker over joint_limits.json ({signature, table} from design/limits.mjs).
+export function makeLimits({ signature, table }, rig) {
+  if (signature !== legSignature(rig)) {
+    throw new Error('joint_limits.json was swept for different leg geometry: run `npm run limits`');
+  }
   function violations(legQ) {
     const out = [];
     legQ.forEach((q, leg) => q.forEach((x, j) => {

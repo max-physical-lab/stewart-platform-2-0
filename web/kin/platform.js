@@ -44,9 +44,12 @@ export function makePlatform(rig) {
   function walk(pose, depth) {
     const a = attempt(pose, qs);
     if (!a.ok) return a;
-    const jump = Math.max(...a.res.flatMap((r, i) => r.q.map((x, k) => wrapAbs(x - qs[i][k]))));
-    if (jump > MAX_JOINT_STEP) {
-      if (depth >= MAX_DEPTH) return { ...a, ok: false, jump: true }; // likely a branch flip
+    const legJump = a.res.map((r, i) => Math.max(...r.q.map((x, k) => wrapAbs(x - qs[i][k]))));
+    if (Math.max(...legJump) > MAX_JOINT_STEP) {
+      if (depth >= MAX_DEPTH) { // likely a branch flip: fail the legs that jumped
+        return { ...a, ok: false, res: a.res.map((r, i) => (legJump[i] > MAX_JOINT_STEP
+          ? { ...r, ok: false, jump: true } : r)) };
+      }
       const fail = walk(pose.map((x, i) => (x + last[i]) / 2), depth + 1);
       return fail ?? walk(pose, depth + 1);
     }
@@ -63,8 +66,7 @@ export function makePlatform(rig) {
     const fail = walk(pose, 0);
     if (!fail) return report(true, poseT(pose, center), legs.map(() => ({ ok: true })));
     ({ qs, last } = kept);
-    const res = fail.jump ? fail.res.map(() => ({ ok: false, jump: true })) : fail.res;
-    return report(false, poseT(last, center), res);
+    return report(false, poseT(last, center), fail.res);
   }
 
   return { legs, center, mounts, home, solve, reset,

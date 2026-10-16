@@ -88,15 +88,23 @@ test('partial failure keeps every leg on the previous state', () => {
   assert.deepEqual(P.solve([0, 0, 5, 0, 0, 0]).crankDeg, before);
 });
 
-test('a failure partway through subdivision rolls back and names the failed legs', (t) => {
-  // reproduction from review: the target closes, but a substep on the way does not
-  const P = makePlatform(rig);
-  const start = [-5.2, 16.8, -16.4, -7.8, -0.5, -11.5];
-  const before = P.solve(start);
-  assert.ok(before.ok);
-  const r = P.solve([36.3, 30.1, -42.1, -11.6, 0, -45.4]);
-  if (r.ok) return t.skip('path became feasible with this geometry: pick a new reproduction');
-  assert.ok(r.legs.some((l) => !l.ok), 'ok=false must name at least one failed leg');
-  assert.deepEqual(r.crankDeg, before.crankDeg);
-  assert.deepEqual(P.last(), start);
+test('a failure partway through subdivision rolls back and names the failed legs', () => {
+  // Search (seeded) for a target that closes when solved from home but not on
+  // the way from `start`: the walk must fail mid-path and leave no trace.
+  let x = 3;
+  const rnd = (a) => ((x = (x * 16807) % 2147483647) / 2147483647 * 2 - 1) * a;
+  const pose = (k) => [rnd(40 * k), rnd(40 * k), rnd(45 * k), rnd(15 * k), rnd(15 * k), rnd(45 * k)];
+  for (let n = 0; n < 400; n++) {
+    const start = pose(1), target = pose(1.2);
+    const P = makePlatform(rig), Q = makePlatform(rig);
+    const before = P.solve(start);
+    if (!before.ok || !Q.solve(target).ok) continue;
+    const r = P.solve(target);
+    if (r.ok) continue;
+    assert.ok(r.legs.some((l) => !l.ok), 'ok=false must name at least one failed leg');
+    assert.deepEqual(r.crankDeg, before.crankDeg);
+    assert.deepEqual(P.last(), start);
+    return;
+  }
+  assert.fail('no mid-path failure found in 400 seeded trials');
 });

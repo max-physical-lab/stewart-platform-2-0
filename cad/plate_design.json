@@ -1,0 +1,6 @@
+{
+ "r": 110,
+ "beta": 29,
+ "radius": 129.7,
+ "note": "design/study.mjs 2026-10-17: smallest beta covering the task workspace (sMin>=1) at the r knee; see docs/process"
+}
