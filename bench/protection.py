@@ -1,4 +1,5 @@
-"""保護機制實驗：PYTHONPATH=. uv run python -m bench.protection <port> <out_dir> [scenario ...]"""
+"""保護機制實驗：PYTHONPATH=. uv run python -m bench.protection <port> <out_dir> [scenario ...]
+共用執行器：bench/gaps.py 傳入自己的情境表。"""
 from __future__ import annotations
 
 import json
@@ -41,7 +42,8 @@ SCENARIOS = [
 ]
 
 
-def main(port: str, out: str, only: list[str]):
+def main(port: str, out: str, only: list[str], scenarios=None):
+    scenarios = scenarios or SCENARIOS
     root = Path(out)
     (root / "raw").mkdir(parents=True, exist_ok=True)
     logf = open(root / "protection.log", "a")
@@ -56,7 +58,7 @@ def main(port: str, out: str, only: list[str]):
     if not (root / "config_original.json").exists():
         json.dump(s.snapshot(), open(root / "config_original.json", "w"), indent=1)
     try:
-        for name, fn in SCENARIOS:
+        for name, fn in scenarios:
             f = root / "raw" / f"{name}.json.gz"
             if (only and not any(o in name for o in only)) or f.exists():
                 continue

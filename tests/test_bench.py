@@ -68,3 +68,15 @@ def test_fit_trip_recovers_threshold_scale_and_window_unit():
             for r, w, e in [(60, 1, 3500), (60, 1, 28000), (120, 10, 778), (120, 66, 778), (30, 20, 14000)]]
     f = fit_trip(rows)
     assert abs(f["K"] - K) < 1 and abs(f["unit_s"] - u) < 1e-6 and abs(f["offset_s"] - c) < 1e-6
+
+
+def test_service_table_pairs_query_latency_and_counts_replies():
+    from bench.metrics4 import service_table
+    # k=2 次靜音幀後查詢：回覆在查詢後 2.9 ms；own_reply k=1：一個 0x30 回覆
+    d = {"sends": [(1000, "f60000f9", "sv:own_silent:2:x"), (1100, "f60000f9", "sv:own_silent:2:x"),
+                   (1200, "3235", "sv:own_silent:2"), (40000, "3033", "sv:own_reply:1:x"), (40100, "3235", "sv:own_reply:1")],
+         "frames": [(4100, 3, "32000035"), (40700, 3, "300000000000000033"), (41700, 3, "32000035")],
+         "errors": []}
+    t = service_table(d)
+    assert abs(t[("own_silent", 2)]["lat_ms"][0] - 2.9) < 1e-9 and t[("own_silent", 2)]["replies30"] == [0]
+    assert t[("own_reply", 1)]["replies30"] == [1] and abs(t[("own_reply", 1)]["lat_ms"][0] - 1.6) < 1e-9

@@ -1,0 +1,12 @@
+03:55:06 service: 7.4s frames=336 to=0 err=37 bus=S RUNNING 116 0 0 38 0 0 rpm_now=0 stall=0
+03:55:15 autoreport: 8.7s frames=2912 to=0 err=3 bus=S RUNNING 0 0 0 38 0 0 rpm_now=-1 stall=0
+03:55:18 restored; raw35 before=46291238 now=46291236 pos=0 bus=S RUNNING 0 0 0 38 0 0
+03:56:41 sync: 10.9s frames=10176 to=1 err=0 bus=S RUNNING 0 0 0 38 0 0 rpm_now=0 stall=0
+03:56:49 reach: 8.0s frames=7586 to=0 err=0 bus=S RUNNING 0 0 0 38 0 0 rpm_now=-8 stall=0
+03:56:57 timed_f6: 8.1s frames=7997 to=0 err=0 bus=S RUNNING 0 0 0 38 0 0 rpm_now=0 stall=0
+03:57:00 restored; raw35 before=46365049 now=46373144 pos=1 bus=S RUNNING 0 0 0 38 0 0
+03:58:39 reach_stuck: 3.3s frames=3223 to=0 err=17 bus=S RUNNING 0 0 0 55 0 0 rpm_now=0 stall=0
+03:58:43 autoreport_load: 4.2s frames=2304 to=0 err=175 bus=S RUNNING 96 0 0 191 48 0 rpm_now=-1 stall=0
+03:58:46 restored; raw35 before=46373279 now=46373139 pos=1 bus=S RUNNING 9 0 0 191 48 0
+03:59:40 rebase: 12.6s frames=12248 to=1 err=0 bus=S RUNNING 0 0 0 191 48 0 rpm_now=-78 stall=0
+03:59:44 restored; raw35 before=46330905 now=46324000 pos=0 bus=S RUNNING 0 0 0 191 48 0
