@@ -1,12 +1,22 @@
 // Part organization: catalog.json names become a THREE.Group tree
 // (frame/…, legs/leg_i/…, platform/…), every mesh gets its own
 // MeshStandardMaterial (CAD color + finish), and parts are addressed by name
-// patterns: "legs/leg_0/rod", "legs/*/fork/**", "**/screw_*".
-// Groups keep identity transforms, so rig.js can place meshes in world space.
+// patterns: "legs/leg_0/rod", "legs/*/fork/**", "**/screw_?" ("a/**/b" also
+// matches "a/b"). Finishes carry an optional opacity ("clear" = see-through
+// CAD bodies). Groups keep identity transforms, so rig.js can place meshes in
+// world space.
 
 const glob = (pattern) => new RegExp(`^${pattern
   .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-  .replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*')}(/.*)?$`);
+  .replace(/\/\*\*\//g, '\u0001').replace(/\*\*/g, '\u0000')
+  .replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]')
+  .replace(/\u0001/g, '(?:/|/.*/)').replace(/\u0000/g, '.*')}(/.*)?$`);
+
+function setOpacity(m, opacity) {
+  const transparent = opacity < 1;
+  if (m.transparent !== transparent) m.needsUpdate = true; // shader define
+  Object.assign(m, { transparent, opacity, depthWrite: !transparent });
+}
 
 export function organize(viewer, meshes, catalog) {
   const { THREE, scene, render } = viewer;
@@ -24,13 +34,25 @@ export function organize(viewer, meshes, catalog) {
     return g;
   };
 
-  const parts = new Map(); // name -> { mesh, entry, base }
+  const finish = (key) => {
+    const f = catalog.finishes[key];
+    if (!f) throw new Error(`unknown finish: ${key}`);
+    return f;
+  };
+  const applyFinish = (m, key) => {
+    const { opacity = 1, ...pbr } = finish(key);
+    Object.assign(m, pbr);
+    setOpacity(m, opacity);
+  };
+
+  const parts = new Map(); // name -> { mesh, entry }
+  const extra = [...meshes.keys()].filter((id) => !catalog.parts.some((e) => e.id === id));
+  if (extra.length) throw new Error(`model meshes not in catalog: ${extra.slice(0, 5)}`);
   for (const e of catalog.parts) {
     const mesh = meshes.get(e.id);
     if (!mesh) throw new Error(`catalog part missing from model: ${e.id} (${e.name})`);
-    const f = catalog.finishes[e.finish];
-    mesh.material = new THREE.MeshStandardMaterial({
-      color: e.color, roughness: f.roughness, metalness: f.metalness });
+    mesh.material = new THREE.MeshStandardMaterial({ color: e.color });
+    applyFinish(mesh.material, e.finish);
     mesh.name = e.name.slice(e.name.lastIndexOf('/') + 1);
     mesh.userData = { id: e.id, name: e.name, finish: e.finish };
     groupOf(e.name.slice(0, e.name.lastIndexOf('/'))).add(mesh);
@@ -44,37 +66,33 @@ export function organize(viewer, meshes, catalog) {
   };
 
   // style(pattern, {color, opacity, visible, finish}); omitted keys untouched.
-  function style(pattern, s = {}) {
-    for (const n of find(pattern)) {
+  function style(pattern, s = {}, draw = true) {
+    for (const n of typeof pattern === 'string' ? find(pattern) : pattern) {
       const { mesh } = parts.get(n), m = mesh.material;
       if (s.color !== undefined) m.color.set(s.color);
-      if (s.finish) Object.assign(m, catalog.finishes[s.finish]);
+      if (s.finish) applyFinish(m, s.finish);
       if (s.visible !== undefined) mesh.visible = s.visible;
-      if (s.opacity !== undefined) {
-        const transparent = s.opacity < 1;
-        if (m.transparent !== transparent) m.needsUpdate = true; // shader define
-        Object.assign(m, { transparent, opacity: s.opacity, depthWrite: !transparent });
-      }
+      if (s.opacity !== undefined) setOpacity(m, s.opacity);
     }
-    render();
+    if (draw) render();
   }
 
-  // Back to CAD colors/finishes, everything visible and opaque.
-  function reset() {
+  // Back to CAD colors/finishes (incl. see-through bodies), all visible.
+  function reset(draw = true) {
     for (const { mesh, entry } of parts.values()) {
       mesh.material.color.set(entry.color);
-      Object.assign(mesh.material, catalog.finishes[entry.finish]);
+      applyFinish(mesh.material, entry.finish);
       mesh.visible = true;
     }
-    style('**', { opacity: 1 });
+    if (draw) render();
   }
 
   // Show only `pattern` (others hidden, or ghosted when ghost > 0).
   function isolate(pattern, ghost = 0) {
-    reset();
+    reset(false);
     const keep = new Set(find(pattern));
     const others = [...parts.keys()].filter((n) => !keep.has(n));
-    for (const n of others) style(n, ghost > 0 ? { opacity: ghost } : { visible: false });
+    style(others, ghost > 0 ? { opacity: ghost } : { visible: false });
   }
 
   // Distinct hues per matched part (identification renders); returns legend.

@@ -26,7 +26,8 @@ DEFAULT_STEP = ROOT / "cad" / "simplified.step"
 
 
 def _plain(x):
-    """numpy -> JSON-ready; floats rounded only here, at serialization."""
+    """numpy -> JSON-ready at full precision: the rig carries rotations and
+    joint points whose closure checks fail on rounded values."""
     if isinstance(x, dict):
         return {k: _plain(v) for k, v in x.items()}
     if isinstance(x, (list, tuple)):
@@ -34,7 +35,7 @@ def _plain(x):
     if isinstance(x, np.ndarray):
         return [_plain(v) for v in x.tolist()]
     if isinstance(x, (float, np.floating)):
-        return round(float(x), 6)
+        return float(x)
     return x
 
 

@@ -2,10 +2,10 @@
 
 Organization (every solid gets exactly one name, or the build fails):
 
-    frame/{base_plate, top_plate, center_ring, center_deck, walls/wall_i}
+    frame/{base_plate, top_plate, center_ring, cover, walls/wall_i}
     legs/leg_i/drive/{motor/…, motor_block, gearbox}
     legs/leg_i/{crank, crank_yoke, rod, rod_yoke, fork, mount}/…
-    platform/top_disk
+    platform/moving_plate         (frame/cover and moving_plate are see-through)
 
 Leg-level groups equal the kinematic bodies (see rig.py); drive/ is static
 except the gearbox output, which turns with the crank. Legs are indexed CCW
@@ -47,17 +47,25 @@ FINISHES = {  # PBR presets; colors always come from the CAD
     "metal": {"roughness": 0.35, "metalness": 0.85},  # screws, shafts, standoffs
     "motor": {"roughness": 0.5, "metalness": 0.5},
     "pcb": {"roughness": 0.6, "metalness": 0.0},
+    "clear": {"roughness": 0.1, "metalness": 0.0, "opacity": 0.3},  # "(transparent)"
 }
+TRANSPARENT_TAG = "(transparent)"  # Shapr3D body-name marker set by the user
 MOTOR_FINISH = {"stepper": "motor", "driver_housing": "motor", "driver_pcb": "pcb",
                 "driver_pcb_part": "pcb", "shaft": "metal", "screw": "metal",
                 "standoff": "metal"}
-OTHER_FINISH = {"rod": "rod", "shaft": "rod", "top_disk": "satin",
-                "center_deck": "satin", "center_ring": "satin"}
+OTHER_FINISH = {"rod": "rod", "shaft": "rod", "center_ring": "satin"}
 
 
-def finish_of(name: str) -> str:
+def finish_of(name: str, body: str) -> str:
+    if TRANSPARENT_TAG in body:
+        return "clear"
     table = MOTOR_FINISH if "/drive/motor/" in name else OTHER_FINISH
     return table.get(_leaf(name), "matte")
+
+
+def slug(body: str) -> str:
+    """CAD body name -> catalog leaf: 'moving plate(transparent)' -> 'moving_plate'."""
+    return re.sub(r"\W+", "_", base(body.replace(TRANSPARENT_TAG, ""))).strip("_").lower()
 
 
 def base(label: str) -> str:
@@ -107,7 +115,8 @@ def build_catalog(parts: list[Part]) -> dict:
             owner = tuple(base(s) for s in p.path[3:])
             rule = by_volume(ARM_RULES.get(owner, []), p.solid.volume, "/".join(p.path))
             arms.setdefault(p.idx[2], []).append((p, rule[1], rule[2]))
-    hubs = [next(p for p, _, n in arms[k] if n == "hub") for k in sorted(arms)]
+    hubs = [_only([p for p, _, n in arms[k] if n == "hub"], f"hub of arm {k}")
+            for k in sorted(arms)]
     gears = [p for p in parts if top(p) == "Gears"]
     if len(hubs) != 6 or len(gears) != 6:
         raise ValueError(f"expected 6 arms/6 gearboxes, got {len(hubs)}/{len(gears)}")
@@ -133,7 +142,7 @@ def build_catalog(parts: list[Part]) -> dict:
     for p in parts:
         if top(p) == "Motors":
             motors.setdefault(p.idx[:3], []).append(p)
-    steppers = {k: next(p for p in v if base(p.path[-1]) == "42_Steeper")
+    steppers = {k: _only([p for p in v if base(p.path[-1]) == "42_Steeper"], f"stepper {k}")
                 for k, v in motors.items()}
     m_of = assign(list(steppers.values()), legs, a_dist)
     blocks = [p for p in parts if top(p) == "Bases"]
@@ -156,19 +165,29 @@ def build_catalog(parts: list[Part]) -> dict:
             name = by_volume(SUPPORT_RULES, p.solid.volume, "Supports")[1]
             (walls.append(p) if name == "wall" else names.__setitem__(p.id, f"frame/{name}"))
         elif top(p) == "" and len(p.path) == 2:  # unnamed top-level compound
-            bb = p.solid.bounding_box().size
-            names[p.id] = "platform/top_disk" if max(bb.X, bb.Y) > 150 else "frame/center_deck"
+            # named in Shapr3D: "moving plate" (platform) and "cover" (on the base)
+            names[p.id] = {"moving_plate": "platform/moving_plate",
+                           "cover": "frame/cover"}[slug(p.body)]
     walls.sort(key=lambda w: np.arctan2(*center(w)[1::-1]) % (2 * np.pi))
     for i, w in enumerate(walls):
         names[w.id] = f"frame/walls/wall_{i}"
 
     missing = [p.id for p in parts if p.id not in names]
-    if missing or len(set(names.values())) != len(names):
-        raise ValueError(f"unnamed {missing[:5]} or duplicate names")
-    entries = {p.id: {"name": names[p.id], "color": _srgb(p.color or (0.5, 0.5, 0.5)),
-                      "finish": finish_of(names[p.id])}
+    dups = [n for n in set(names.values()) if list(names.values()).count(n) > 1]
+    if missing or dups:
+        raise ValueError(f"unnamed parts {missing[:5]}, duplicate names {dups[:5]}")
+    if any(p.color is None for p in parts):
+        raise ValueError("solids without CAD color")
+    entries = {p.id: {"name": names[p.id], "color": _srgb(p.color), "cad_body": p.body,
+                      "finish": finish_of(names[p.id], p.body)}
                for p in parts}
     return {"finishes": FINISHES, "parts": entries, "legs": legs}
+
+
+def _only(items: list, what: str):
+    if len(items) != 1:
+        raise ValueError(f"expected exactly one {what}, found {len(items)}")
+    return items[0]
 
 
 def _leaf(name: str) -> str:
@@ -176,7 +195,7 @@ def _leaf(name: str) -> str:
 
 
 def _numbered(items: list[Part], prefix: str, names: dict) -> None:
-    for n, p in enumerate(sorted(items, key=lambda p: p.id)):
+    for n, p in enumerate(sorted(items, key=lambda p: (p.idx, p.j))):
         names[p.id] = f"{prefix}_{n}" if len(items) > 1 else prefix
 
 
@@ -194,7 +213,6 @@ def _name_motor(solids: list[Part], root: str, names: dict) -> None:
 
 
 def _name_arm(g: dict, root: str, names: dict) -> None:
-    pt, d = g["A"]
     groups: dict[tuple, list[Part]] = {}
     for p, body, name in g["arm"]:
         groups.setdefault((body, name), []).append(p)
@@ -202,8 +220,10 @@ def _name_arm(g: dict, root: str, names: dict) -> None:
         if len(items) == 1:
             names[items[0].id] = f"{root}/{body}/{name}"
             continue
-        # pairs: mount plates by height, everything else inner->outer along A
-        key = (lambda p: center(p)[2]) if body == "mount" else (lambda p: center(p) @ d)
+        # pairs: mount plates by height (11 mm apart); the other halves are
+        # mirror images across a plane, so position cannot order them
+        # robustly — use the CAD solid index, identical on every instance.
+        key = (lambda p: center(p)[2]) if body == "mount" else (lambda p: p.j)
         tags = ("lower", "upper") if body == "mount" else ("a", "b")
         for tag, p in zip(tags, sorted(items, key=key), strict=True):
             names[p.id] = f"{root}/{body}/{name}_{tag}"

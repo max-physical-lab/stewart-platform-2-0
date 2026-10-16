@@ -10,10 +10,9 @@ export function attachRig(viewer, byId, rig) {
     m.matrixAutoUpdate = false; // we own the placement (parent groups are identity)
     return m;
   });
-  const platformMeshes = meshes(rig.platform.ids);
-  // Mounts ride with the platform; the remaining five bodies follow joints.
-  const legBodies = rig.legs.map((g) =>
-    rig.bodies.slice(0, 5).map((b) => meshes(g.bodies[b])));
+  const plateMeshes = meshes(rig.platform.ids);
+  // Five bodies follow the joints; the mount (last) is bolted to the plate.
+  const legBodies = rig.legs.map((g) => rig.bodies.map((b) => meshes(g.bodies[b])));
 
   const place = (ms, { R, t }) => {
     const M = new THREE.Matrix4().set(
@@ -25,8 +24,9 @@ export function attachRig(viewer, byId, rig) {
   function setPose(pose) {
     const r = plat.solve(pose);
     if (r.ok) {
-      place(platformMeshes, r.Tp);
-      r.legs.forEach((leg, i) => legBodies[i].forEach((ms, k) => place(ms, leg.bodies[k])));
+      place(plateMeshes, r.plate);
+      r.legs.forEach((leg, i) => legBodies[i].forEach((ms, k) =>
+        place(ms, k < 5 ? leg.bodies[k] : r.mounts[i])));
       viewer.render();
     }
     last = { pose: [...pose], ...r };

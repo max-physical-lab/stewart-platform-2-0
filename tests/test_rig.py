@@ -44,7 +44,7 @@ def test_catalog_names_unique_and_organized(parts, catalog):
 def test_every_solid_in_exactly_one_body(parts, rig):
     ids = list(rig["frame"]) + list(rig["platform"]["ids"])
     for g in rig["legs"]:
-        ids += [pid for b in BODIES if b != "mount" for pid in g["bodies"][b]]
+        ids += [pid for b in BODIES for pid in g["bodies"][b]]
     assert sorted(ids) == sorted(p.id for p in parts)
 
 
@@ -67,3 +67,16 @@ def test_joint_axes_meet_and_point_consistently(rig):
 def test_platform_center_is_symmetric(rig):
     x, y, _ = rig["platform"]["center"]
     assert abs(x) < 1e-3 and abs(y) < 1e-3
+
+
+def test_mounts_bolted_to_plate(rig):
+    """Each mount's 3-hole pattern sits exactly on its own plate triangle,
+    its bearing axis R3 becomes vertical, and all legs agree on home."""
+    for g in rig["legs"]:
+        assert g["check"]["hole_fit_mm"] < 1e-3
+        r3 = g["mount"]["R"] @ g["joints"][5]["dir"]
+        assert abs(abs(r3[2]) - 1) < 1e-9
+        assert g["check"]["home_Rr_vs_R3_deg"] > 30  # far from gimbal lock
+    uppers = [g["mount"]["R"] @ g["upper"] + g["mount"]["t"] for g in rig["legs"]]
+    assert len({tuple(np.round(u, 3)) for u in uppers}) == 6
+    assert np.ptp([u[2] for u in uppers]) < 1e-6

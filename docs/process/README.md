@@ -28,8 +28,19 @@
 | 22 | ![](22-cad-colors-and-finishes.jpg) | 調低光線後：顏色與 Shapr3D 畫面一致；材質依 finish 分（matte / satin / rod / metal / motor / pcb） |
 | 23 | ![](23-name-api-colorize-leg0-ghosted.jpg) | 用名稱操作：`colorize('legs/leg_0/**', 0.12)`，第 0 腿每個零件各一色，其餘半透明 |
 
+| 24 | ![](24-bodies-colored-by-type.jpg) | 依剛體類型上色（曲柄 / 夾具 / 連桿 / 叉 / 頂座） |
+| 25 | ![](25-unbolted-heave-25.jpg) | （未鎖頂座的舊版）升降 25 mm |
+| 26 | ![](26-unbolted-roll-10.jpg) | （舊版）roll 10° |
+| 27 | ![](27-unbolted-yaw-20.jpg) | （舊版）yaw 20° |
+| 28 | ![](28-bolted-home-transparent-plate.jpg) | **頂座鎖上頂板**：三孔三角形對上頂板孔位（殘差 0），R3 變垂直；home 時曲柄水平，頂板比 CAD 低 10.88 mm；頂板依 `(transparent)` 標記透明 |
+| 29 | ![](29-bolted-mounts-flush-under-plate.jpg) | 側視：6 個頂座貼齊頂板下表面 |
+| 30 | ![](30-bolted-combined-pose.jpg) | 鎖上後複合姿態 [15,−10,10,8,−6,12] |
+| 31 | ![](31-top-view-bolt-triangles.jpg) | 俯視：透明頂板下的頂座與螺栓三角孔 |
+| 32 | ![](32-transparent-cover-isolated.jpg) | 單獨顯示 `frame/cover`（Ø100 盤，z 47–49，透明） |
+
 ## 結論
 
 - 每腿等效為 RUS：曲柄 68.800 mm、連桿 165.016 mm，6 腿完全一致；下關節兩軸、上關節三軸都精確交於一點（殘差 < 1e-6 mm，原始未捨入的資料）。
-- Rr 與 R3 在 home 位置只差 0.127°（6 腿相同），所以上萬向節正處於 gimbal lock：平台通過 home 附近時，叉會繞連桿軸快速旋轉；正好卡死的姿態是第 0 腿 roll −0.08°、pitch −0.13°。
+- ~~Rr∥R3 → gimbal lock~~（已推翻）：CAD 裡的頂座沒有組裝到頂板，只是順著連桿擺放。用螺栓孔約束鎖上之後（頂座 3 孔 r1.6 等邊 25.98 mm ↔ 頂板 6 組同形孔 r1.8），R3 變成垂直，home 時連桿與 R3 夾 43.3°，整個測試工作空間內都沒有 gimbal lock。
+- Home 定義：頂板水平、每支曲柄停在 CAD 角度（水平）；此時頂板比 CAD 低 10.88 mm（上萬向節中心 z=140.12）。純升降可達範圍約 −40 至 +80 mm（只考慮運動學，未檢查碰撞）。
 - 曲柄眼孔軸 R1 和馬達軸 A 之間有 0.48° 的夾角（6 腿相同，CAD 原始幾何）。

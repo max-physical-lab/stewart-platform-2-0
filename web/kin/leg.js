@@ -8,12 +8,12 @@
 //   Rc,R1      lower U-joint aims the rod at the upper center (Paden–Kahan 2),
 //   Rr,R2,R3   upper gimbal matches the platform orientation (PK 2 + PK 1).
 // Each subproblem has two branches; the one nearest the previous q is kept,
-// so motion is continuous. Rr and R3 are nearly parallel at home: that is a
-// real gimbal lock — bending across it makes the fork spin on its bearings.
+// so motion is continuous. The gimbal locks only where the rod lines up with
+// R3 (the plate normal once the mount is bolted on): 43° away at home.
 import { add, apply, compose, cross, dot, mul3, mv3, norm, rot, rotDist, scale,
   screw, sub, T_ID, tr3, unit } from './math.js';
 
-// Closure tolerances. Rotation is looser: at the gimbal lock PK2's g² sits at
+// Closure tolerances. Rotation is looser: near a gimbal lock PK2's g² sits at
 // float noise (~1e-11) and its square root leaves ~3e-6 rad of residual.
 const POS_TOL_MM = 1e-6, ROT_TOL_RAD = 1e-5;
 const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
@@ -73,7 +73,7 @@ export function makeLeg(spec) {
     return [[wrap(base - d)], [wrap(base + d)]];
   }
 
-  // Joint vector putting the mount body on platform transform Tt.
+  // Joint vector putting the mount body at Tt (relative to its CAD placement).
   // Returns a fresh q; on failure ok=false and q is a copy of prev.
   function solveQ(Tt, prev) {
     const fail = { q: [...prev], ok: false, posErr: Infinity, rotErr: Infinity };
