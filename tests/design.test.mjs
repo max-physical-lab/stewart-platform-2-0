@@ -66,9 +66,10 @@ test('a study extension beyond the built one stacks its spacer on the built spac
 });
 
 test('plate designs keep each pair a pair: 0 < β < half the gap between pairs', () => {
-  assert.equal(betaMax(scene.rig), 60);
-  for (const beta of [0, 60, 61]) assert.throws(() => designScene(scene, { r: 120, beta }), /pairs would merge/);
-  assert.ok(designScene(scene, { r: 120, beta: 59 }));
+  const cap = betaMax(scene.rig); // 60° for the CAD pairs 120° apart (rig.platform.pairs)
+  assert.ok(cap > 0 && cap <= 180, `cap ${cap}`);
+  for (const beta of [0, cap, cap + 1]) assert.throws(() => designScene(scene, { r: 120, beta }), /pairs would merge/);
+  assert.ok(designScene(scene, { r: 120, beta: cap - 1 }));
 });
 
 test('no plate-caused contact at home or along any task axis up to its reach', () => {

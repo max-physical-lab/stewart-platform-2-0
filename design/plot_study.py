@@ -68,7 +68,10 @@ def merged(files: list[Path]) -> dict[tuple, dict]:
             prev = out.get(k, {})
             if x.get("rays") == [] and prev.get("rays"):  # a home-only run never hides a full one
                 x = {k2: v for k2, v in x.items() if k2 not in COVERAGE}
-            out[k] = {**prev, **x}
+            merged_x = {**prev, **x}
+            if x.get("rays") and "fullReach" not in x:  # computed on the earlier rays (as select.mjs)
+                merged_x.pop("fullReach", None)
+            out[k] = merged_x
     if failed:
         print(f"{failed} failed or infeasible results left out")
     return out

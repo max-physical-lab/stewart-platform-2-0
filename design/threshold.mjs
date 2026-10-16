@@ -8,10 +8,10 @@
 //   node design/threshold.mjs home_scan.json [--e 5:20:5] [--r 90:160:10]
 //        [--res 0.5] [--workers 9] [--out threshold] [--reuse a.jsonl,…]
 // --e: total crank extensions (default the built one, rig.crank_extension);
-// --e, --r: `v` or `v0:v1:dv`. Files (home scan, --reuse) are in design/out
-// (.json or .jsonl). This run empties <out>.jsonl and <out>_round.jsonl (the
-// round in progress) first, so --reuse cannot name them: to resume, move
-// both aside and pass them to --reuse.
+// --e, --r: `v`, `v0:v1:dv` or `a,b,c`. Files (home scan, --reuse) are in design/out
+// (.json or .jsonl). This run rewrites <out>.jsonl, <out>_round.jsonl (the
+// round in progress) and <out>_round.json, so --reuse cannot name them: to
+// resume, move <out>.jsonl and <out>_round.jsonl aside and pass them to --reuse.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -43,9 +43,9 @@ function args(argv) {
   if (!(res >= 0.001 && res < cap)) throw new Error(`--res ${a.res}: want 0.001 <= res < ${cap}`);
   if (!Number.isInteger(workers) || workers < 1) throw new Error(`--workers ${a.workers}`);
   const out = inOut(`${a.out}.jsonl`), reuse = a.reuse.split(',').filter(Boolean).map(inOut);
-  const mine = [out, inOut(`${a.out}_round.jsonl`)].map((f) => f.toLowerCase()); // APFS ignores case
+  const mine = [out, inOut(`${a.out}_round.jsonl`), inOut(`${a.out}_round.json`)].map((f) => f.toLowerCase()); // APFS ignores case
   const clash = reuse.filter((f) => mine.includes(f.toLowerCase()));
-  if (clash.length) throw new Error(`--reuse ${clash}: emptied by this run, move it aside first`);
+  if (clash.length) throw new Error(`--reuse ${clash}: rewritten by this run, move it aside first`);
   return { home: argv[0], es, rs: range(a.r, 'r'), res, workers: String(workers), out: a.out, all: out, reuse,
     betaMax: cap };
 }

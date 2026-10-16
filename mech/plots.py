@@ -111,6 +111,11 @@ def load_push(tags: list[str]) -> dict:
             if not path.exists():
                 raise SystemExit(f"missing {path} (see the header of mech/plots.py)")
             data = json.loads(path.read_text())
+            if not tag:  # the built twin: must be the current plate
+                d = data.get("design")
+                plate = json.loads(PLATE.read_text())
+                if d is None or any(abs(d[k] - plate[k]) > 1e-3 for k in ("r", "beta", "e")):
+                    raise SystemExit(f"{path.name}: simulated design {d} is not {PLATE.name}; re-run the sim")
             runs.setdefault(name, []).append((_label(tag, data, path), [r for r in data["log"] if r["t"] >= 0]))
     return runs
 
@@ -163,7 +168,8 @@ def main(argv: list[str]) -> None:
     for p in sims:
         d = json.loads(p.read_text()).get("design")
         if d is None or any(abs(d[k] - plate[k]) > 1e-3 for k in ("r", "beta", "e")):
-            raise SystemExit(f"{p.name}: simulated design {d} is not the current plate {PLATE.name}; re-run the sim")
+            raise SystemExit(f"{p.name}: simulated design {d} is not {PLATE.name} {plate}; "
+                             "`npm run build` if the plate changed, then re-run the sim")
     runs = load_push(a.compare) if a.compare else None
     out.mkdir(parents=True, exist_ok=True)
     servo_figs(out, pre)

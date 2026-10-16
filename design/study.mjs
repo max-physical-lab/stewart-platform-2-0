@@ -15,7 +15,7 @@
 // --reuse: take coverage (geometry only) from earlier runs (.json/.jsonl) of the same
 // design instead of recomputing it — e.g. after a dynamics change; only runs
 // on the same rays (--dirs/--seed directions and --refine) are taken. --home-only 1: coverage = the home pose only (one collision check; to
-// bracket the smallest collision-free β fast). A range is `v` or `v0:v1:dv`; --designs (JSON [{r, beta, e?}]) replaces the
+// bracket the smallest collision-free β fast). A range is `v`, `v0:v1:dv` or `a,b,c`; --designs (JSON [{r, beta, e?}]) replaces the
 // grid; e is the total crank extension, at least and by default the built one (rig.crank_extension).
 // A design whose legs cannot close at home is reported `infeasible`;
 // any failed (thrown) design makes the exit code non-zero, and nothing is
