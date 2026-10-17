@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize as norm } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { KEYS_ONLY, SOURCES } from '../design/method/cache.mjs';
 import { decide } from '../design/method/decide.mjs';
 import { makeSearch } from '../design/method/search.mjs';
@@ -107,13 +108,13 @@ test('golden section finds the valid interval when both probes have no valid des
 // The cache fingerprint must change with every module an evaluation runs:
 // the evaluator's and the workers' local imports, transitively.
 test('the cache fingerprint covers every module the evaluator imports', () => {
-  const ROOT = new URL('../', import.meta.url).pathname, seen = new Set(), todo = ['design/method/worker.mjs', 'design/method/evaluator.mjs'];
+  const ROOT = fileURLToPath(new URL('../', import.meta.url)), seen = new Set(), todo = ['design/method/worker.mjs', 'design/method/evaluator.mjs'];
   while (todo.length) {
     const f = todo.pop();
     if (seen.has(f)) continue;
     seen.add(f);
     const src = readFileSync(join(ROOT, f), 'utf8');
-    for (const m of src.matchAll(/from\s+['"](\.[^'"]+)['"]|import\(\s*['"](\.[^'"]+)['"]|new URL\(['"](\.[^'"]+\.m?js)['"]/g)) {
+    for (const m of src.matchAll(/(?:from|import)\s+['"](\.[^'"]+)['"]|import\(\s*['"](\.[^'"]+)['"]|new URL\(['"](\.[^'"]+\.m?js)['"]/g)) {
       const p = norm(join(dirname(f), m[1] ?? m[2] ?? m[3]));
       if (existsSync(join(ROOT, p))) todo.push(p);
     }
