@@ -16,7 +16,7 @@
 // --reuse: take coverage (geometry only) from earlier runs (.json/.jsonl) of the same
 // design instead of recomputing it — e.g. after a dynamics change; only runs
 // on the same rays (--dirs/--seed directions and --refine) are taken. --home-only 1: coverage = the home pose only (one collision check; to
-// bracket the smallest collision-free β fast). A range is `v`, `v0:v1:dv` or `a,b,c`; --designs (JSON [{r, beta, e?}]) replaces the
+// bracket the smallest collision-free β fast). A range is `v`, `v0:v1:dv` or `a,b,c`; --designs (JSON [{r, beta, e?, radius?}]) replaces the
 // grid; e is the total crank extension, at least and by default the built one (rig.crank_extension).
 // --radius (mm): every design's plate disk (a stock size) instead of the smallest
 // one covering its mounts; the baseline is always the built plate (rig.platform.radius).

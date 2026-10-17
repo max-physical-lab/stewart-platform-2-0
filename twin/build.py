@@ -62,7 +62,7 @@ def _plain(x):
 def describe(p: Part, entry: dict) -> dict:
     bb = p.solid.bounding_box()
     c = p.solid.center()
-    return {"id": p.id, **entry, "cad_path": list(p.path),
+    return {"id": p.id, **entry, "cad_body": p.body, "cad_path": list(p.path),  # the part's own (a replaced hub)
             "volume": round(p.solid.volume, 1),
             "centroid": [round(c.X, 2), round(c.Y, 2), round(c.Z, 2)],
             "bbox": [[round(v, 2) for v in (bb.min.X, bb.min.Y, bb.min.Z)],
@@ -95,7 +95,9 @@ def main(argv: list[str]) -> None:
         gear["output_hub_r"] = hub_radius(catalog["legs"][0]["drive"]["supports"])
     e = design.get("e", 0) if design else 0
     hub = load_hub(CRANK_HUB_STEP) if CRANK_HUB_STEP.exists() else None
-    if e or hub:
+    if hub is not None and not design:
+        raise ValueError(f"{CRANK_HUB_STEP.name} carries a crank extension: give its e in {PLATE_DESIGN.name}")
+    if e or hub is not None:
         if gear is None:
             raise ValueError("a crank extension needs the gearbox (cad/full_gearbox.step)")
         parts = extend(parts, catalog, e, gear["output_hub_r"], hub)
@@ -114,11 +116,15 @@ def main(argv: list[str]) -> None:
     if design:  # before any asset is written: a failure here leaves nothing half-done
         PLATE_STEP.parent.mkdir(parents=True, exist_ok=True)
         tmp_step, tmp_pdf = PLATE_STEP.with_suffix(".step.tmp"), PLATE_PDF.with_suffix(".pdf.tmp")
-        tmp_pdf.write_bytes(pdf(drawing(plate_profile)))
-        if not export_step(plate.solid, str(tmp_step)):
-            raise RuntimeError(f"STEP export failed: {tmp_step}")
-        tmp_step.replace(PLATE_STEP)  # the cutting drawing and its STEP land together
-        tmp_pdf.replace(PLATE_PDF)
+        try:
+            tmp_pdf.write_bytes(pdf(drawing(plate_profile)))
+            if not export_step(plate.solid, str(tmp_step)):
+                raise RuntimeError(f"STEP export failed: {tmp_step}")
+            tmp_step.replace(PLATE_STEP)  # the cutting drawing and its STEP land together
+            tmp_pdf.replace(PLATE_PDF)
+        finally:
+            tmp_step.unlink(missing_ok=True)
+            tmp_pdf.unlink(missing_ok=True)
     else:  # no design: a plate STEP/drawing left from one would be stale
         PLATE_STEP.unlink(missing_ok=True)
         PLATE_PDF.unlink(missing_ok=True)

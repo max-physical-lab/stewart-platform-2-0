@@ -3,7 +3,7 @@
 // coverage never hides one with it, and mixed inputs are refused.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rowsOf } from '../design/select.mjs';
+import { rowsOf, thresholdRows } from '../design/select.mjs';
 
 const DIRS = [[1, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0]];
 const full = (k) => ({ stiffT: k, stiffR: k, accT: 1, accR: 1, velT: 1, velR: 1, natural: 1, inertia: 1 });
@@ -37,4 +37,13 @@ test('failed designs are counted; mixed built plates or ray sets are refused', (
   assert.throws(() => rowsOf([b, run({ r: 110, beta: 29, e: 0, baseline: true })]), /2 different built plates/);
   assert.throws(() => rowsOf([b, run({ r: 110, beta: 10, e: 5 }, { dirs: [DIRS[0]] })]), /different ray sets/);
   assert.throws(() => rowsOf([b, run({ r: 110, beta: 10 })]), /without r, beta, e/);
+});
+
+test('a design at a stock plate radius is its own row; a threshold looks up the smallest-disk one', () => {
+  const d = { r: 115, beta: 9.1, e: 5 }, b = run({ ...BUILT, baseline: true });
+  const { rows } = rowsOf([b, run(d, { s: 0.7, k: 2 }), run({ ...d, radius: 140 }, { s: 0.6, k: 3 })]);
+  assert.deepEqual(rows.map((r) => [r.design.radius, r.sMin]), [[undefined, 0.7], [140, 0.6]]);
+  assert.equal(thresholdRows(rows, [d])[0].sMin, 0.7);
+  assert.throws(() => thresholdRows([...rows, rows[0]], [d]), /two rows/);
+  assert.throws(() => thresholdRows(rows, [{ ...d, radius: 140 }]), /smallest disks/);
 });
