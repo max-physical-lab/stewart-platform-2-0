@@ -5,8 +5,10 @@ of the true extreme. From the current pose: push along the objective's
 gradient while it improves; then for each pose coordinate and sign, slide h
 along it and push again, keeping the one that ends highest (not the first:
 stopping points on a boundary agree only to the walk's TOL, and a gain at
-that level must not pick the branch the climb follows); when none
-does, h halves. Every move is a walk (space/space.py), so the optimum is
+that level must not pick the branch the climb follows); when none does, the
+same slides backing away from the objective too (along e_k·sign − ĝ: a
+boundary that bulges across a slide stops a straight one within millimetres,
+the L0 × L1 clamps' wall at y −43); when none of those does, h halves. Every move is a walk (space/space.py), so the optimum is
 reached continuously from zero on the tracked IK branch, and the path to it
 is kept (a pass with the meshes re-walks the kinematic optimum's path
 before searching on its own). Generators: they yield after each walk.
@@ -96,17 +98,23 @@ def climb(space, P, obj, h0: float = 10, hmin: float = 0.5, **walk):
     while h >= hmin:
         while True:  # the best of every slide, not the first: a gain at the TOL level must not pick the branch
             start, top = P.save(), None
-            for k in range(6):
-                for sign in (1, -1):
-                    d = np.zeros(6)
-                    d[k] = sign
-                    slid = yield from move(d, h)
-                    mid = P.last()
-                    _, pstop, pends = yield from push(h)
-                    v = obj.value(P)
-                    if slid and v > best + GAIN * h and (top is None or v > top[0]):
-                        top = (v, P.save(), pstop or slid["stop"], [mid, *pends])
-                    P.restore(start)
+            for back in (False, True):  # straight along a coordinate; else also backing away from the objective
+                g = obj.grad(P) if back else None
+                if back and (top is not None or np.linalg.norm(g) < 1e-12):
+                    break
+                for k in range(6):
+                    for sign in (1, -1):
+                        d = np.zeros(6)
+                        d[k] = sign
+                        if back:  # a boundary that bulges across the slide stops a straight one within mm
+                            d -= g / np.linalg.norm(g)
+                        slid = yield from move(d, h)
+                        mid = P.last()
+                        _, pstop, pends = yield from push(h)
+                        v = obj.value(P)
+                        if slid and v > best + GAIN * h and (top is None or v > top[0]):
+                            top = (v, P.save(), pstop or slid["stop"], [mid, *pends])
+                        P.restore(start)
             if top is None:
                 break
             best, state, stop, ends = top

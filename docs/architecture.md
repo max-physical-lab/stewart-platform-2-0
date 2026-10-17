@@ -45,7 +45,7 @@ design/（node CLI，與 viewer 共用同一套 kin/collide）
    select.mjs 合併 study、Q = J·s_min² 排序與 Pareto · plot_study.py 圖（學術格式）· cli.mjs 共用的範圍參數解析
    mech.mjs 傳動力學 → out/mech.json · sim.mjs 模擬情境 → out/sim_<tag>.json
 space/（Python 動作空間：主機的安全閘、資產、設計檢查的唯一判定，見〈動作空間的 Python 實作〉）
-   scene.py GLB 直讀 · ik.py + nbgeom.py numba 核心 · kin.py、platform.py IK 分支追蹤、零件擺位 · pairs.py、tritri.py、collide.py coal 精確網格碰撞 + 間隙 · limits.py 關節表 · error.py、drift.py、probe.py 操作誤差下的證明 · kinematic.py、space.py walk/path/slice · extent.py、home.py、pipeline.py 極值與 home · oracle.py、parity.py 獨立驗證與對 JS 的閘 · jsjson.py JS 的數字與 JSON 格式（簽章、檔案逐位元相同）
+   scene.py GLB 直讀 · ik.py + nbgeom.py numba 核心 · kin.py、platform.py IK 分支追蹤、零件擺位 · pairs.py、tritri.py、collide.py coal 精確網格碰撞 + 間隙 · limits.py 關節表 · error.py、drift.py、probe.py 操作誤差下的證明 · kinematic.py、space.py walk/path/slice · extent.py、home.py、pipeline.py 極值與 home · symmetry.py 機器的 6 個對稱、explore.py 隨機樹、reseed.py 從對稱像再爬 · trajectory.py 模擬軌跡過碰撞器（接觸對的放開測試） · oracle.py、parity.py 獨立驗證與對 JS 的閘 · jsjson.py JS 的數字與 JSON 格式（簽章、檔案逐位元相同）
 mech/（Python）
    servo_fit.py bench 數據 → 伺服模型擬合 → web/assets/servo.json · plots.py 力學圖（學術格式）
 ```
@@ -86,7 +86,7 @@ mech/（Python）
 - **與 JS 的偏離（都附實測）**：
   - 證明鏈不用「沿記憶軸的 slab 自己的閉合」（JS 的 `s0 − s1 ≥ base`：軸來自歷史），也不用 LOOSE（最近點方向的 slab 緊時就以它的閉合判失敗）：沿固定軸的間隙可以在距離變大時縮小（兩件錯身轉過）。從 0,-60,0 停在 y −43.03（L0 × L1 rod_yoke）往 yaw 切片，LOOSE 在 ±0.19° 停（JS 實際走到 ±39.88° 是靠記憶軸），x 在 −1.6／+1.8 mm（JS 實際 ±2.4）；用 `space/oracle.py` 在誤差球的 412 個姿態上量精確距離，這對的最小值從 1.501 mm 一路變大（yaw 5°：2.91；x 73 mm：6.47），12 個極點上的完整檢查全部乾淨。現在由間隙自己的閉合（12 個極點上的網格距離）判：yaw ±39.88°、x ±73.2 mm、pitch ±5.19°（JS ±0.86）。
   - 小球界的分塊用三角面重心的中位數切（JS：BVH 第 4 層），包圍球以包圍盒中心、到最遠頂點為半徑：都是運動的上界，數值不同。
-  - 極值的爬升在 12 個滑動中取**最好**的，不是第一個變好的：兩條停在同一邊界上的 walk 只一致到 TOL（+roll 在 (0, 0, 20, 32.39°)：pitch 停在 1.47392，JS 1.47758），從那裡 roll 推得動 0.012°（> GAIN·h 0.010）或 0，先到先選會走上不同的分支（認證 29.16° vs 33.12°）。
+  - 極值的爬升在 12 個滑動中取**最好**的，不是第一個變好的：兩條停在同一邊界上的 walk 只一致到 TOL（+roll 在 (0, 0, 20, 32.39°)：pitch 停在 1.47392，JS 1.47758），從那裡 roll 推得動 0.012°（> GAIN·h 0.010）或 0，先到先選會走上不同的分支（認證 29.16° vs 33.12°）。滑動都沒變好時，同樣 12 個再加「退離目標」（e_k·sign − ĝ，JS 是同一輪裡依序試）：一道橫過滑動方向的牆會讓直滑在幾 mm 內就停。
   - `hit()` 只要網格相交就標 collision（JS 只在它找到的第一個 margin 內的點距離為 0 時）；只是標籤。
 - **對 JS 的閘（`python -m space.parity`）**：簽章相同；每題的極值路徑讓 JS 從零位重走，JS 的界較鬆可能先停，停的地方由 oracle 判（JS 指名的那對在那一段 41 點 × 球上 412 個姿態的精確距離 ≥ base；關節停點則查表），另外每題的終點與 12 個極點做完整精確檢查；各軸極值是下界，Python 至少要到 JS 的（差 0.05 內）；home 的 z0 一致或只是平手；JS 認證過的曲柄角都在 Python 的 ctrlrange 內。
 - **成本**（oscar，單執行緒）：完整報告 `check` 546 ms（JS 5.0 s）；主機串流一步（運動學 + 誤差球）中位數 1.27 ms（node server 2.3 ms）；含網格的 20 mm move 0.31 s；`reach 0,-60,0,0,0,0` 6.3 s（JS 10.1 s）；關節表 15 s（JS ~20 s）。
