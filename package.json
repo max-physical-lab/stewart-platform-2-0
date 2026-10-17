@@ -7,6 +7,7 @@
     "assets": "npm run build && npm run space && npm run servo",
     "servo": "uv run python -m mech.servo_fit",
     "test": "uv run pytest -q && node --test tests/*.test.mjs",
+    "test:felix": "sh tools/felix-test.sh",
     "serve": "uv run python -m host.server",
     "limits": "node design/limits.mjs",
     "space": "npm run limits && node design/space.mjs && uv run python -m twin.constrain",
