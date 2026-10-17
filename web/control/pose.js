@@ -57,8 +57,10 @@ export function posePanel(app, { drive, onPose = () => {}, onSettle = () => {} }
   }
 
   const title = el('small', {}, '');
+  let home = [0, 0, 0, 0, 0, 0]; // the host's (hello.home: the rest pose), pose 0 until it says
   const root = card('Target pose', ...sliders.map((s) => s.root),
-    buttons(button('Home', () => set([0, 0, 0, 0, 0, 0]))), reach.root, table);
+    buttons(button('Home', () => set(home))), reach.root, table);
   root.firstChild.append(title);
-  return { root, set, apply, pose: () => [...good], hint: (text) => { title.textContent = text; } };
+  return { root, set, apply, pose: () => [...good], hint: (text) => { title.textContent = text; },
+    home: (h) => { home = [...h]; } };
 }

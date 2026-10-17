@@ -140,6 +140,7 @@ function build(app, link, first) {
       slowAsked.clear();
       dash.alert(''); // a stopped session's alarm ends with the new one
       script.configure(m.scripts);
+      if (m.home) pose.home(m.home);
       catcher.hello(m);
       bar.lock(!!m.power && m.power !== 'on'); // before the first frame says so
       bar.enable('slow', !!m.sim);

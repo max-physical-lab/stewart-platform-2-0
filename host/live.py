@@ -138,7 +138,10 @@ class Live:
             new = self.motion
         elif mode == "balance":
             policy = Balancer(p.ball.k, pivot(p), SPEC)
-            new = Balance(policy, p.ball.k, p.ball.radius * 1e3, self.sensor.cam, lag=self.lag, log=False)
+            self.safety.move(h.setpoint, p.home)  # it balances about home: the way there certified like a move
+            there = plan_move(self.motion.planner, RATE, h.setpoint, p.home, 0.5), self.runner.next
+            new = Balance(policy, p.ball.k, p.ball.radius * 1e3, self.sensor.cam, lag=self.lag, log=False,
+                          base=p.home, approach=there)
         else:
             new = Hold(h.setpoint)
         if mode == "stream":  # certified from where the host is (a move cut short: mid-way)
@@ -204,8 +207,8 @@ class Live:
                 raise ValueError("Run: switch to Script first")
             if msg["name"] not in SCRIPTS:
                 raise ValueError(f"script {msg['name']!r}: one of {list(SCRIPTS)}")
-            self.safety.move(h.setpoint, np.zeros(6))  # the line home first: certified like a move
-            home = plan_move(self.motion.planner, RATE, h.setpoint, np.zeros(6), 0.5)
+            self.safety.move(h.setpoint, self.plant.home)  # the line home first: certified like a move
+            home = plan_move(self.motion.planner, RATE, h.setpoint, self.plant.home, 0.5)
             self.plant.wrench[:] = 0  # a push of the script this one replaces ends with it
             run = h.mode = ScriptRun(msg["name"], home, self.runner.next)
             if run.script.push:

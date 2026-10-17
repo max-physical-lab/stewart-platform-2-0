@@ -16,8 +16,7 @@ from host.server import make_app
 @pytest.fixture(scope="module")
 def live(rig_json):
     """A session driven by hand, without its thread: commands, then simulated time."""
-    out = []
-    s = Live(rig_json, out.append, powered=True)  # booted, on at home
+    s = Live(rig_json, (out := []).append, powered=True)  # booted, on at pose 0
     s.out = out
     return s
 
@@ -81,7 +80,7 @@ def test_a_script_goes_home_first_then_runs(live):
     live._apply({"type": "mode", "mode": "script"})
     live._apply({"type": "script", "name": "heave"})
     f = _run(live, 0.9)
-    assert f["host"]["script"]["name"] == "heave" and f["host"]["setpoint"][2] == pytest.approx(20, abs=1e-6)
+    assert f["host"]["script"]["name"] == "heave" and f["host"]["setpoint"][2] == pytest.approx(live.plant.home[2] + 20)
     live._apply({"type": "mode", "mode": "idle"})
     with pytest.raises(ValueError, match="switch to Script"):
         live._apply({"type": "script", "name": "sway"})
@@ -90,9 +89,10 @@ def test_a_script_goes_home_first_then_runs(live):
 def test_balance_catches_an_aimed_drop_and_reports_its_camera(live):
     h = live.hello()
     assert h["sim"]["drop"] == {"r_mm": 60.0, "height_mm": [10.0, 40.0], "v_max_mm_s": pytest.approx(141.42, abs=0.01)}
-    assert h["balance"]["tiltMax"] > 0 and h["sim"]["landed_mm"] > 0 and h["sim"]["dwell"] > 0
+    assert h["balance"]["tiltMax"] > 0 and h["sim"]["landed_mm"] > 0 and h["sim"]["dwell"] > 0 and h["home"][2] > 0
     live._apply({"type": "mode", "mode": "balance"})
     assert _run(live, 0.0)["host"]["cam"] is None  # no frame yet
+    assert np.allclose(_run(live, 0.8)["host"]["setpoint"], live.plant.home, atol=1e-3)  # moved home, balancing
     live._apply({"type": "sim", "action": "drop", "xy": [30, 20], "height": 25, "v": [50, -50]})
     b = live.plant.ball_state()
     assert np.allclose(b["pos"], [30, 20, 25], atol=0.5) and np.allclose(b["world_vel"][:2], [50, -50])
@@ -189,7 +189,7 @@ def test_a_script_from_anywhere_goes_home_and_its_push_lands_on_time(live):
     run, start = _script(live, "push")
     assert run.home.T > 0  # a real move home from (15, 0, 5)
     live.runner.advance(start + 0.05)
-    assert np.allclose(live.host.setpoint, 0, atol=1e-6) and not live.plant.wrench.any()
+    assert np.allclose(live.host.setpoint, live.plant.home, atol=1e-6) and not live.plant.wrench.any()
     live.runner.advance(start + 0.2)
     assert live.plant.wrench[0] == 10  # the push, 0.1–0.6 s into the script
     live.runner.advance(start + 0.65)

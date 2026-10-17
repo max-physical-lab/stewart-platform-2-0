@@ -64,25 +64,27 @@ DETENT, DETENTS = 0.0, 200
 FRICTION, OMEGA_C = 0.0, 0.5  # N·m, rad/s
 
 
-def _constrained(xml: Path) -> str:
-    """The motion space `xml` was constrained for (twin/constrain.py); refuses
-    a model without one or one older than motion_space.json beside it."""
+def _constrained(xml: Path) -> tuple[str, np.ndarray]:
+    """(The motion space `xml` was constrained for (twin/constrain.py), its
+    home pose: the rest pose with the widest tilt cone); refuses a model
+    without one or one older than motion_space.json beside it."""
     texts = {t.get("name"): t.get("data") for t in ET.parse(xml).iter("text")}
     space = xml.parent / "motion_space.json"
     if not space.exists():
         raise RuntimeError(f"no {space.parent.name}/{space.name}: run `npm run space`")
-    want = json.loads(space.read_text())["signature"]
+    data = json.loads(space.read_text())
+    want = data["signature"]
     if texts.get("motion_space") != want:
         raise RuntimeError(f"{xml.name} is not constrained by {xml.parent.name}/motion_space.json "
                            f"({texts.get('motion_space')} vs {want}): run `npm run space`")
-    return want
+    return want, np.array(data["home"]["pose"], float)
 
 
 class Plant:
     def __init__(self, ball: Ball | str | None = "golf", td=None, xml: Path = ASSETS / "stewart.xml",
                  rig: dict | None = None, powered: bool = True, abs0=None, clocks=None):
         rig = rig or json.loads((xml.parent / "rig.json").read_text())
-        self.signature = _constrained(xml)
+        self.signature, self.home = _constrained(xml)  # home: mm, deg, about pose 0
         self.servo_p, fixed = load()
         self.drive = drive(rig, fixed["j0"])
         self.j0, dt = fixed["j0"], self.servo_p["dt"]

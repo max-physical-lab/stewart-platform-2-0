@@ -32,8 +32,12 @@ LOST = 0.5  # s without a sighting
 
 class Balance:
     def __init__(self, policy: Policy, k: float, radius_mm: float, camera: Camera,
-                 kf: KFSpec = KFSpec(), lag: float = 0.0, log: bool = True):
+                 kf: KFSpec = KFSpec(), lag: float = 0.0, log: bool = True, base=None, approach=None):
+        """`base`: the pose it balances about (the live machine: home); `approach`
+        (plan, t0): a planned move there first (host/plan.py), from host time t0."""
         self.policy, self.k, self.radius, self.cam, self.lag, self.log = policy, k, radius_mm, camera, lag, log
+        self.base = np.zeros(6) if base is None else np.asarray(base, float)
+        self.approach = approach
         self.kf = kf
         self.est = BallKF(k, kf)
         self.expected = np.zeros(6)  # pose the host expects (lagged setpoint)
@@ -42,6 +46,12 @@ class Balance:
         self.seen = None  # the last of them
 
     def pose(self, t: float, host) -> np.ndarray:
+        if self.approach is not None:  # going to base first: the camera still reads, nothing is balanced
+            plan, t0 = self.approach
+            if t - t0 < plan.T:
+                self.expected, self.last = host.setpoint.copy(), t
+                return plan(t - t0)
+            self.approach = None
         dt = 0.0 if self.last is None else t - self.last
         if self.lag <= 0:
             self.expected = host.setpoint.copy()  # what the host sent last tick
@@ -51,7 +61,7 @@ class Balance:
         self.last = t
         if self.est.x is not None and t - self.est.seen > LOST:
             self.est = BallKF(self.k, self.kf)  # forgotten
-        return np.asarray(self.policy(t, self.est.state()), float)
+        return self.base + np.asarray(self.policy(t, self.est.state()), float)  # a translation: tilts add as they are
 
     def frame(self, f, host) -> None:
         """A frame (balance/sensor.py Frame): read, filtered, kept with its reading."""
