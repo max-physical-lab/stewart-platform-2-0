@@ -89,7 +89,7 @@ def test_a_script_goes_home_first_then_runs(live):
 def test_balance_catches_an_aimed_drop_and_reports_its_camera(live):
     h = live.hello()
     assert h["sim"]["drop"] == {"r_mm": 60.0, "height_mm": [10.0, 40.0], "v_max_mm_s": pytest.approx(141.42, abs=0.01)}
-    assert h["balance"]["tiltMax"] == live.plant.tilt_cap < 12 and h["sim"]["landed_mm"] > 0 and h["sim"]["dwell"] > 0 and h["home"][2] > 0
+    assert h["balance"]["tiltMax"] == min(12, live.plant.tilt_cap) and h["sim"]["landed_mm"] > 0 and h["sim"]["dwell"] > 0 and h["home"][2] > 0
     live._apply({"type": "mode", "mode": "balance"})
     assert _run(live, 0.0)["host"]["cam"] is None  # no frame yet
     assert np.allclose(_run(live, 0.8)["host"]["setpoint"], live.plant.home, atol=1e-3)  # moved home, balancing

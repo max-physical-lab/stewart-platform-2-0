@@ -41,7 +41,8 @@ frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.
   move's or script's progress, why the stream stops short (`limit`: the
   motion space, host/safety.py), its estimate of the ball (plate frame mm,
   mm/s) and in Balance `cam` {t exposure, px | null}: the camera's last
-  frame that reached it (null before the first).
+  frame that reached it (null before the first), and `tiltMax` (deg: the
+  balancer's cap, per ball: hello's is the ball's at connect).
 frame sim: the plate's true pose (what the page draws), the ball (world mm,
   quaternion wxyz), the drives' peak load since the last frame (the real
   drives have no such read), how fast it runs (rt: simulated s per wall s).
@@ -95,6 +96,7 @@ def frame(live) -> dict:
     if isinstance(mode, Balance):
         f = mode.seen
         out["cam"] = None if f is None else {"t": f.t, "px": None if f.px is None else f.px.tolist()}
+        out["tiltMax"] = live.spec.tilt_max
     return {"type": "frame", "host": out,
             "sim": {"t": p.t, "world": p.pose().tolist(), "ball": ball, "kind": live.ball,
                     "radius": p.ball.radius * 1e3, "load": live.runner.machine.take_load().tolist(),

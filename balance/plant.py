@@ -113,7 +113,7 @@ class Plant:
         self.rig, self.center = rig, np.asarray(rig["platform"]["center"], float)
         plate = self.m.geom("plate")
         self.plate_top = (plate.pos[2] + plate.size[1]) / MM  # mm above the plate body origin
-        self.tilt_cap = self._certified_cap(envelope)  # deg | None
+        self._envelope = envelope  # home.balance | None: checked when tilt_cap is read
         td = [None] * self.n if td is None else td
         abs0 = np.zeros(self.n) if abs0 is None else abs0
         clocks = [None] * self.n if clocks is None else clocks  # (period, phase) each: clocked drives (CAN)
@@ -130,6 +130,12 @@ class Plant:
     @property
     def t(self) -> float:
         return self.s * self.m.opt.timestep
+
+    @property
+    def tilt_cap(self) -> float | None:
+        """deg; read by the consumer (host/live.py), not at construction: balance/envelope.py
+        builds plants to certify the caps before motion_space.json has them."""
+        return self._certified_cap(self._envelope)
 
     def _certified_cap(self, envelope: dict | None) -> float | None:
         """The balancer's tilt cap at home for this ball (balance/envelope.py): certified

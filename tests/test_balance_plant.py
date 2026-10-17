@@ -91,3 +91,5 @@ def test_the_tilt_cap_is_the_one_certified_about_this_balls_pivot():
         p._certified_cap(None)
     p.ball = dataclasses.replace(p.ball, radius=0.02)  # a caller's own ball: never certified
     assert p._certified_cap(None) is None
+    p.ball = None
+    assert p.tilt_cap is None

@@ -69,7 +69,7 @@ export function makeCatch(app, { sim, right }) {
       if (FLYING.has(was) !== FLYING.has(state.phase)) sketch();
       if (!on) return;
       trail.push(s.t, s.ball?.pos ?? null);
-      panel.update(s.t, ball && { ...ball, speed: state.speed }, h, tiltMax);
+      panel.update(s.t, ball && { ...ball, speed: state.speed }, h, h.tiltMax ?? tiltMax); // the ball's now (a kind change)
       eye?.mark(h.cam ? h.cam.px ?? null : undefined); // no mark: a host that does not say, or no frame yet
     },
     // the panel's words while a drop is followed, else the page's own (base)
