@@ -31,6 +31,7 @@ import { stopText, CLEAR } from '../web/motion/kinematic.js';
 import { ERR } from '../web/motion/error.js';
 import { best } from '../web/motion/home.js';
 import { spaceSignature } from '../web/motion/space.js';
+import { reseed } from '../web/motion/reseed.js';
 import { crankAt, symmetries } from '../web/motion/symmetry.js';
 
 // deg beyond every crank angle seen: the search's spread — after the symmetric
@@ -49,40 +50,12 @@ if (!Number.isInteger(n) || n < 1) {
   process.exit(2);
 }
 
-// A climb is a local optimum, and the machine's walls (a clearance that
-// bulges across a slide) stop one leg's task where its symmetric image got
-// past (legs 0→2→4 rotate into each other, 0↔1 mirror: symmetry.js). Each
-// objective is started again, up to ROUNDS times, from the images of every
-// certified result and every explorer node that reach farther for it (the
-// best SEEDS), by walking the image's path (a seed), until none does.
+// Climbs are local optima: stalled objectives are started again from the
+// symmetric images of the others' results and from random trees' nodes
+// (web/motion/reseed.js; extreme.js, explore.js).
 const SEEDS = 1, ROUNDS = 2, EPS = 2; // an image must beat the result by this much (mm, deg)
 const EXPLORERS = 6, EXPLORE_N = 400; // random trees (space_worker.mjs explore) whose best nodes are seeds too
 const G = symmetries(rig);
-const worth = (o, r) => (o.kind === 'axis' ? o.sign * r.pose[o.index] : o.sign * r.crankDeg[o.index]);
-const image = (g, r) => ({ pose: g.pose(r.pose), crankDeg: r.crankDeg.map((_, i) => crankAt(g, r.crankDeg, i)), path: r.path.map(g.pose) });
-async function reseed(results, nodes) {
-  const pool_ = [...results, ...nodes], tried = new Set();
-  for (let round = 1; round <= ROUNDS; round++) {
-    const jobs = results.flatMap((best_, n) => {
-      const o = best_.objective;
-      return pool_.flatMap((r, m) => G.map((g) => ({ r, m, g, im: image(g, r) })))
-        .filter(({ m, g, im }) => !tried.has(`${n}:${m}:${g.name}`) && worth(o, im) > worth(o, best_) + EPS)
-        .sort((a, b) => worth(o, b.im) - worth(o, a.im)).slice(0, SEEDS)
-        .map(({ r, m, g, im }) => { tried.add(`${n}:${m}:${g.name}`); return { n, o, r, g, im }; });
-    });
-    if (!jobs.length) break;
-    const found = await Promise.all(jobs.map(({ n, o, r, g, im }) => pool.run({ objective: o, seed: im.path }).then((x) => {
-      console.log(`round ${round} ${label(o).padEnd(9)} from ${label(r.objective)} via ${g.name}:`.padEnd(46),
-        fmt(o.sign * worth(o, results[n])).padStart(9), '->', fmt(o.sign * worth(o, x)).padStart(9), stopText(x.stop), `${(x.ms / 1000).toFixed(1)} s`);
-      return { n, x: { objective: o, ...x } };
-    })));
-    for (const { n, x } of found) {
-      pool_.push(x);
-      if (worth(x.objective, x) > worth(x.objective, results[n])) results[n] = x;
-    }
-  }
-  return results.concat(pool_.slice(results.length + nodes.length)); // every certified result: the extents take the farthest pose of any
-}
 
 const t0 = Date.now();
 const pool = await makePool(n, new URL('./space_worker.mjs', import.meta.url));
@@ -115,7 +88,11 @@ const [first, bases, trees] = await Promise.all([
   Promise.all(Array.from({ length: EXPLORERS }, (_, i) => pool.run({ explore: { n: EXPLORE_N, seed: i + 1 } }))),
 ]);
 const nodes = trees.flatMap((t) => t.nodes.map((x) => ({ objective: { kind: 'explore' }, ...x })));
-const results = await reseed(first, nodes);
+const results = await reseed(first, nodes, {
+  symmetries: G, crankAt, seeds: SEEDS, rounds: ROUNDS, eps: EPS, run: (task) => pool.run(task),
+  log: ({ round, objective: o, from, via, before, after }) => console.log(`round ${round} ${label(o).padEnd(9)} from ${label(from)} via ${via}:`.padEnd(46),
+    fmt(before.value).padStart(9), '->', fmt(after.value).padStart(9), stopText(after.stop), `${(after.ms / 1000).toFixed(1)} s`),
+});
 await pool.close();
 const h = best(bases);
 const home = { pose: [0, 0, h.z0, 0, 0, 0], cone: +fmt(h.cone), area: +h.area.toFixed(1),
