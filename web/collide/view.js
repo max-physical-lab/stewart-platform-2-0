@@ -70,9 +70,11 @@ export function attachCollision(viewer, org, rig, catalog, kin, limitsTable) {
 
   // Report a pose without touching the model (its own IK, nothing drawn):
   // e.g. a target pose while the model shows something else. Besides the
-  // summary: state (placement.js, for drawing it elsewhere), contacts (flat
-  // xyz pairs of every contact segment) and per entry `at`, a point to look
-  // at (contact centroid, joint center, or the gap's midpoint).
+  // summary: state (placement.js, for drawing it elsewhere), contacts
+  // ({a, b, segs: flat xyz pairs} per colliding pair) and per entry `at`, a
+  // point to look at (contact centroid, joint center, or the gap's midpoint);
+  // per collision of two bodies sharing a joint, `leg` and `bearing` (that
+  // joint's chain index: contact inside its bearing zone is by design).
   let probe = null;
   function report(pose, { margin = 1.5 } = {}) {
     probe ??= makePlatform(rig);
@@ -81,14 +83,18 @@ export function attachCollision(viewer, org, rig, catalog, kin, limitsTable) {
     if (!r.ok) return { ok: false, unreachable: r.legs.flatMap((l, i) => (l.ok ? [] : [i])) };
     collider ??= makeCollider({ geometries, catalog, rig });
     const state = poseState(rig, r), rep = collider.check(state, { margin, limits }), out = summary(rep);
-    const centroid = (segs) => [0, 1, 2].map((k) => segs.reduce((s, g) => s + g[k] + g[k + 3], 0) / (2 * segs.length));
     const joint = ({ leg, joint: name }) => {
       const j = rig.chain.indexOf(name), J = rig.legs[leg].joints[j], { R, t } = state.legT[leg][j];
       return [0, 1, 2].map((k) => R[3 * k] * J.point[0] + R[3 * k + 1] * J.point[1] + R[3 * k + 2] * J.point[2] + t[k]);
     };
-    out.collisions.forEach((c, i) => { c.at = c.kind === 'joint' ? joint(c) : centroid(rep.collisions[i].segs); });
+    out.collisions.forEach((c, i) => {
+      const r = rep.collisions[i];
+      c.at = c.kind === 'joint' ? joint(c) : r.center;
+      c.bearing = c.kind === 'joint' ? rig.chain.indexOf(c.joint) : r.bearing ?? -1;
+      if (r.bearing >= 0) c.leg = r.leg;
+    });
     out.near.forEach((x, i) => { x.at = rep.near[i].pa.map((p, k) => (p + rep.near[i].pb[k]) / 2); });
-    return { ...out, state, contacts: rep.collisions.flatMap((c) => c.segs ?? []).flat() };
+    return { ...out, state, contacts: rep.collisions.filter((c) => c.segs?.length).map(({ a, b, segs }) => ({ a, b, segs: segs.flat() })) };
   }
 
   // Pose (relative to home) -> report summary; parts are highlighted in place.

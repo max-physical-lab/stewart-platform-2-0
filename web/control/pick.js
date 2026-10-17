@@ -1,8 +1,9 @@
 // Click a part of the model: a small card at the pointer names it (catalog
 // name, id, volume) and offers Isolate — that part alone, through the Show
 // card, so the two never disagree — or Show all. The picked part glows while
-// its card is open. A drag (orbiting) is not a click; ghosted (see-through)
-// and hidden parts are clicked through. Escape or a click on empty space closes.
+// its card is open. A drag (orbiting) or a second finger is not a click;
+// ghosted (see-through) and hidden parts are clicked through. Escape or a
+// click on empty space closes. sync(): the Show card changed (the button follows).
 import { button, el } from './ui.js';
 
 const DRAG = 5; // px: pointer travel that makes a press a drag
@@ -14,7 +15,7 @@ const token = (name) => getComputedStyle(document.documentElement).getPropertyVa
 export function attachPick(app, { show, shown }) {
   const { v, parts } = app, { THREE } = v;
   const canvas = v.renderer.domElement, ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  let down = null, picked = null; // picked: {mesh, emissive, intensity}
+  let down = null, picked = null; // down: {x, y, id} of the press; picked: {mesh, emissive, intensity}
 
   const name = el('div', { class: 'name' }), meta = el('div', { class: 'muted' });
   const isolate = button('Isolate', () => toggle(), true);
@@ -47,8 +48,8 @@ export function attachPick(app, { show, shown }) {
     const { name: full, id } = mesh.userData, entry = parts.parts.get(full).entry;
     name.textContent = full;
     meta.textContent = `id ${id} · ${(entry.volume / 1000).toFixed(2)} cm³`;
-    isolate.textContent = shown() === full ? 'Show all' : 'Isolate';
     card.hidden = false;
+    sync();
     // beside the pointer, kept inside the window
     const w = card.offsetWidth, h = card.offsetHeight;
     card.style.left = `${Math.min(x + 12, window.innerWidth - w - 8)}px`;
@@ -61,16 +62,25 @@ export function attachPick(app, { show, shown }) {
     if (!full) return;
     if (shown() === full) show('**');
     else show(full, full.slice(full.lastIndexOf('/') + 1));
-    isolate.textContent = shown() === full ? 'Show all' : 'Isolate';
   }
 
-  canvas.addEventListener('pointerdown', (e) => { down = e.button === 0 ? [e.clientX, e.clientY] : null; });
+  function sync() {
+    if (picked) isolate.textContent = shown() === picked.mesh.userData.name ? 'Show all' : 'Isolate';
+  }
+
+  // a second pointer (pinch) cancels the press of the first
+  canvas.addEventListener('pointerdown', (e) => {
+    down = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;
+  });
+  canvas.addEventListener('pointercancel', () => { down = null; });
   canvas.addEventListener('pointerup', (e) => {
-    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > DRAG) return;
+    const d = down;
+    down = null; // a press ends here: a release after a press elsewhere is no click
+    if (!d || e.pointerId !== d.id || Math.hypot(e.clientX - d.x, e.clientY - d.y) > DRAG) return;
     const mesh = hitAt(e.clientX, e.clientY);
     if (mesh) open(mesh, e.clientX, e.clientY);
     else close();
   });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
-  return { close };
+  return { close, sync };
 }

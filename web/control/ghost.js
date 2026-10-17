@@ -4,7 +4,7 @@
 // shadows, its own IK. The real model shows where the simulated platform is;
 // the ghost shows where it is told to go. One mesh per rigid body (the plate,
 // each leg's crank … mount: 37 draw calls instead of 145), since the parts of
-// a body always share one placement (placement.js).
+// a body share one placement (placement.js; checked when the ghost is built).
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makePlatform } from '../kin/platform.js';
 import { poseState } from '../kin/placement.js';
@@ -15,15 +15,25 @@ const token = (name) => getComputedStyle(document.documentElement).getPropertyVa
 export function makeGhost(app) {
   const { v, rig, parts } = app, { THREE } = v;
   const bodies = [rig.platform.ids, ...rig.legs.flatMap((g) => rig.bodies.map((b) => g.bodies[b]))];
-  // the parts' geometry (CAD coordinates) merged: position and normal only
-  const merged = (ids) => mergeGeometries(ids.map((id) => {
-    const src = parts.byId.get(id).geometry, g = new THREE.BufferGeometry();
-    g.setAttribute('position', src.attributes.position);
-    if (src.attributes.normal) g.setAttribute('normal', src.attributes.normal);
-    else g.computeVertexNormals();
-    g.setIndex(src.index ?? [...Array(src.attributes.position.count).keys()]);
+  const plat = makePlatform(rig);
+  // the parts' geometry (CAD coordinates) merged: position, normal, index
+  const merged = (ids) => {
+    const g = mergeGeometries(ids.map((id) => {
+      const src = parts.byId.get(id).geometry, out = new THREE.BufferGeometry();
+      if (!src.index || !src.attributes.normal) throw new Error(`ghost: part ${id} has no index or normals`);
+      out.setAttribute('position', src.attributes.position);
+      out.setAttribute('normal', src.attributes.normal);
+      return out.setIndex(src.index);
+    }));
+    if (!g) throw new Error(`ghost: parts ${ids} cannot be merged`);
     return g;
-  }));
+  };
+  // a body drawn as one mesh must move as one: every part on its first part's placement
+  const { place: home } = poseState(rig, plat.solve(new Array(6).fill(0)));
+  for (const ids of bodies) {
+    const odd = ids.find((id) => home.get(id) !== home.get(ids[0]));
+    if (odd !== undefined) throw new Error(`ghost: part ${odd} does not move with part ${ids[0]}`);
+  }
   const material = new THREE.MeshStandardMaterial({ color: token('--stage-ghost') || '#9ccdf2',
     transparent: true, opacity: OPACITY, depthWrite: false, roughness: 0.4, metalness: 0 });
   const root = new THREE.Group();
@@ -38,7 +48,6 @@ export function makeGhost(app) {
   });
   v.scene.add(root);
   v.stage.watchTheme(() => { material.color.set(token('--stage-ghost') || '#9ccdf2'); v.render(); });
-  const plat = makePlatform(rig);
 
   // Put the ghost at a pose; returns the IK result (unchanged if unreachable).
   function setPose(pose) {

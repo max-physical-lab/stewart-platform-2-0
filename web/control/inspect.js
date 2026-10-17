@@ -22,17 +22,19 @@ const hitText = (c) => (c.kind === 'joint'
 const nearText = (n) => `${n.d.toFixed(2)} mm · ${pairText(n.a, n.b)}`;
 
 // getPose() -> the target; onResult(verdict) with 'clear' | 'collides' | 'unreachable' | null (stale);
-// focus(point) turns the camera to a finding.
-export function inspectPanel(app, getPose, { onResult = () => {}, focus = () => {} } = {}) {
+// focus(point) turns the camera to a finding; onShow() follows a change of what is shown.
+export function inspectPanel(app, getPose, { onResult = () => {}, focus = () => {}, onShow = () => {} } = {}) {
   const { collision, parts, rig } = app;
   const heat = makeHeat(app);
   const item = (text, at) => el('li', { title: 'look at it', onclick: () => focus(at) }, text);
   let pattern = '**', ghost = false, gen = 0; // gen: a deferred check from before clear() is dropped
 
   const result = note(), list = el('ul', { class: 'list hits' });
+  // the legend is drawn from the heat map's own scale: the two cannot disagree
+  const scale = heat.scale();
   const legend = el('div', { class: 'heat-legend', hidden: '' },
-    el('div', { class: 'ramp' }), el('div', { class: 'ticks' },
-      ...[['inside', 7], ['0', 14], ['2', 43], ['4', 71], ['6 mm', 100]].map(([t, x]) => el('span', { style: `left:${x}%` }, t))));
+    el('div', { class: 'ramp', style: `background:${scale.gradient}` }), el('div', { class: 'ticks' },
+      ...scale.ticks.map(([t, x]) => el('span', { style: `left:${x.toFixed(1)}%` }, t))));
   function check() {
     const my = ++gen;
     result.set('checking…');
@@ -50,13 +52,15 @@ export function inspectPanel(app, getPose, { onResult = () => {}, focus = () => 
       }
       const n = rep.collisions.length;
       const clear = rep.minClearance === Infinity ? '> 1.5 mm everywhere' : `${rep.minClearance.toFixed(2)} mm`;
-      result.set(n ? `target: ${n} collision${n > 1 ? 's' : ''}` : `target: no collisions · min clearance ${clear}`,
-        n ? 'bad' : rep.near.length ? 'warn' : 'ok');
+      const text = n ? `target: ${n} collision${n > 1 ? 's' : ''}` : `target: no collisions · min clearance ${clear}`;
+      result.set(text, n ? 'bad' : rep.near.length ? 'warn' : 'ok');
+      // near misses too: the heat map paints them either way
       list.replaceChildren(...rep.collisions.map((c) => item(hitText(c), c.at)),
-        ...(n ? [] : rep.near.slice(0, 5).map((x) => item(nearText(x), x.at))));
+        ...rep.near.slice(0, 5).map((x) => item(nearText(x), x.at)));
       legend.hidden = !(n || rep.near.length);
       // painted in slices between frames (heat.js); a clear() or a new check stops it
-      heat.show(rep).then((h) => { if (h) legend.title = `${h.facets} heat facets on ${h.parts} parts, ${h.ms} ms`; });
+      heat.show(rep).then((h) => { if (h) legend.title = `${h.facets} heat facets on ${h.parts} parts, ${h.ms} ms`; },
+        (e) => { if (my === gen) result.set(`${text} · heat map failed: ${e.message}`, 'warn'); });
       onResult(n ? 'collides' : 'clear');
     }, 30);
   }
@@ -73,16 +77,19 @@ export function inspectPanel(app, getPose, { onResult = () => {}, focus = () => 
   function applyView() {
     if (pattern === '**') parts.reset();
     else parts.isolate(pattern, ghost ? GHOST : 0);
+    heat.sync();
+    onShow();
   }
 
   const auto = checkbox('check after every move', true);
   const legs = rig.legs.map((_, i) => [`legs/leg_${i}`, `leg ${i}`]);
   const show = select('show', [['**', 'everything'], ...legs, ['platform', 'moving plate'],
     ['frame', 'frame'], ['legs/*/drive', 'drives (motor + gearbox)']], pattern,
-  (p) => { pattern = p; applyView(); });
+  (p) => { pattern = p; dropPicked(); applyView(); });
   const ghosted = checkbox('ghost the rest instead of hiding', false, (g) => { ghost = g; applyView(); });
   const menu = show.root.querySelector('select');
   // Show any pattern (a picked part): listed under `label` while it is shown.
+  const dropPicked = () => { const o = menu.querySelector('option[data-picked]'); if (o && o.value !== pattern) o.remove(); };
   function showPattern(p, label = p) {
     menu.querySelector('option[data-picked]')?.remove();
     if (![...menu.options].some((o) => o.value === p)) {

@@ -29,7 +29,12 @@ export function makeLive(app, { onFrame = () => {}, onPlan = () => {}, onError =
         onError(data.message, !!data.fatal);
       }
     };
-    w.onerror = (e) => { if (w === worker) onError(`live engine failed: ${e.message}`); };
+    // an error the worker did not catch ends its loop: stopped, like a fatal one
+    w.onerror = (e) => {
+      if (w !== worker) return;
+      stop();
+      onError(`live engine failed: ${e.message}`, true);
+    };
     w.postMessage({ type: 'init', rig: app.rig, mech: app.sim.model(), servo: app.servo,
       rate: RATE, modelPeriod: MODEL_PERIOD });
     w.postMessage({ type: 'timescale', k: scale });

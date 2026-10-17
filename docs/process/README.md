@@ -106,6 +106,8 @@
 | 98 | ![](98-pick-part-card.jpg) | 點模型上的零件：指標旁出現卡片（catalog 名稱、id、體積），零件以 accent 色發光；拖曳旋轉不算點擊，半透明或隱藏的零件會被點穿 |
 | 99 | ![](99-pick-isolate.jpg) | Isolate：只留這個零件（經由 Show 卡片，選單顯示 clamp_b），按鈕變成 Show all。全頁改成英文、JetBrains Mono；圖表軸用 Computer Modern |
 | 100 | ![](100-perf-after.jpg) | 效能（量測於負載高的機器，含 GPU，`gl.finish`）：改前每次 render 6.6 ms（陰影 ~2.5 ms），即時模式每個 frame 畫 2–3 次，`kin.setPose` 同步 render 10.4 ms。改後：一個 frame 最多畫一次；只轉相機不畫陰影 2.2–4.1 ms；模型動了 3–5.7 ms；即時 frame 的主執行緒成本 0.26 ms（靜止時同一姿態不再重算、不重畫）；ghost 合併成每剛體一個 mesh，draw call 557 → 449；儀表只寫有變的 DOM、圖表不再讀版面；熱圖分片繪製，不再卡住頁面 |
+| 101 | ![](101-heat-uniform.jpg) | 熱圖 review 修正後，同一姿態（0,0,-20,0,11,0，19 處碰撞，對焦 L5 rod）：沿長條連續漸層。四分細分保留長條比例（rod 67k 面），改成「切掉長於最長邊一半的邊」＋把錐形長條的梯形部分當作 band 只沿長度對半切（2^k 而非 3^k）；預算改成全域最大面優先，預算吃緊時每個零件同一解析度（23 個零件都到 1.6 mm，舊版 21 個零件停在原始 CAD 面、最長 107 mm）。node 實測 80k 面，瀏覽器分片約 2.8 s；單一碰撞姿態 26k → 9k 面、1.4 → 0.6 s。圖例由同一份色階生成（inside、0–4 mm）|
+| 102 | ![](102-heat-follows-show.jpg) | Show 卡片只顯示 leg 5：其他零件的熱圖跟著隱藏，只剩 leg 5 的接觸區 |
 
 ## 結論
 

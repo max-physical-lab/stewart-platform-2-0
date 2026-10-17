@@ -1,22 +1,27 @@
 // Collision heat map at the target pose (control page): every part in a
 // collision or near miss is painted by its signed distance to the parts it
-// meets — deep red inside the other part, red at contact, orange, yellow,
-// fading out by FADE mm — and the contact curves (where the surfaces cut each
-// other) are drawn on top. An overlay of its own: static parts light up on
-// the model, moving parts at the target pose, i.e. on the ghost; nothing of
-// the model or the ghost is changed.
+// meets (field.js) — deep red inside the other part, red at contact, orange,
+// yellow, fading out by FADE mm — and the contact curves (where the surfaces
+// cut each other) are drawn on top. An overlay of its own: static parts light
+// up on the model, moving parts at the target pose, i.e. on the ghost; nothing
+// of the model or the ghost is changed. A part hidden on the model (the Show
+// card) hides its heat too (sync).
 //
-// CAD meshes have large facets (a flat face can be two triangles), so the
-// color cannot live on their vertices: only facets that come within FADE of a
-// partner are kept, split until RES mm, and colored per new vertex.
-// Inside the other part the color holds to FADE + COARSE deep; deeper is hidden.
-import { MeshBVH } from 'three-mesh-bvh';
+// CAD meshes have large facets (a flat face can be two triangles, a fillet
+// strip 0.5 × 99 mm), so the color cannot live on their vertices: only facets
+// that come within FADE of a partner are kept, refined to RES mm (refine.js:
+// one budget for all parts, the same resolution everywhere when it binds) and
+// colored per new vertex. Inside the other part the color holds to about FADE
+// deep; deeper is not drawn.
+import { makeField } from './field.js';
+import { refine } from './refine.js';
 import { ZONE } from '../collide/engine.js';
 
 const FADE = 4; // mm: the heat fades out at this clearance (and as deep inside)
+const STOPS = [[-1, '--heat-in'], [0, '--heat-hot'], [1.5, '--heat-warm'], [FADE, '--heat-cool']]; // [signed mm, token]
 const RES = 1.25; // mm: facet edge the colors are sampled at
 const COARSE = 8; // mm: facets longer than this are culled by their centroid
-const BUDGET = 80000; // facets in the whole overlay; past it facets stop splitting
+const BUDGET = 80000; // facets in the whole overlay
 const ALPHA = 0.95;
 const XRAY = 0.55; // opacity of the heat seen through the parts
 const STEP = 64; // facets visited between checks of the clock
@@ -37,7 +42,7 @@ const token = (name) => getComputedStyle(document.documentElement).getPropertyVa
 export function makeHeat(app) {
   const { v, catalog, parts, rig } = app, { THREE } = v;
   const idOf = new Map(catalog.parts.map((e) => [e.name, e.id]));
-  const trees = new Map(); // part id -> MeshBVH on a copy of its render mesh (CAD coordinates)
+  const field = makeField(THREE, parts);
   let job = 0; // bumped by clear(): a running paint stops
   const group = new THREE.Group();
   group.name = 'heat';
@@ -45,20 +50,9 @@ export function makeHeat(app) {
   const mat = ({ R, t }) => new THREE.Matrix4().set(
     R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1);
 
-  function tree(id) {
-    if (!trees.has(id)) {
-      const src = parts.byId.get(id).geometry, g = new THREE.BufferGeometry();
-      g.setAttribute('position', src.attributes.position);
-      if (src.index) g.setIndex(src.index.clone()); // the BVH reorders its own copy
-      trees.set(id, new MeshBVH(g));
-    }
-    return trees.get(id);
-  }
-
-  // Gradient stops [signed mm, color] from the tokens: inside, contact, warm, cool.
+  // signed mm -> [color (linear), alpha], from the tokens
   function ramp() {
-    const stops = [[-1, '--heat-in'], [0, '--heat-hot'], [1.5, '--heat-warm'], [FADE, '--heat-cool']]
-      .map(([d, name]) => [d, new THREE.Color(token(name) || '#f00')]);
+    const stops = STOPS.map(([d, name]) => [d, new THREE.Color(token(name) || '#f00')]);
     const c = new THREE.Color();
     return (d) => {
       if (d <= stops[0][0]) return [stops[0][1], ALPHA];
@@ -73,67 +67,44 @@ export function makeHeat(app) {
     };
   }
 
-  // Signed distance (mm, < 0 inside) from a point in A's frame to A's
-  // partners; Infinity if farther than `reach` from every one (deeper inside
-  // than that is hidden by the other part anyway).
-  const pw = new THREE.Vector3(), pb = new THREE.Vector3(), hit = {}, tri = new THREE.Triangle(), n = new THREE.Vector3();
-  function signed(p, partners, reach) {
-    let best = Infinity;
-    for (const q of partners) {
-      pw.copy(p).applyMatrix4(q.toWorld);
-      if (q.zone && q.zone(pw)) continue; // the joint's own bearing zone: contact by design
-      pb.copy(p).applyMatrix4(q.rel);
-      if (!q.bvh.closestPointToPoint(pb, hit, 0, reach)) continue;
-      const pos = q.bvh.geometry.attributes.position, idx = q.bvh.geometry.index, f = 3 * hit.faceIndex;
-      tri.setFromAttributeAndIndices(pos, idx.getX(f), idx.getX(f + 1), idx.getX(f + 2)).getNormal(n);
-      const d = n.dot(pb.sub(hit.point)) < 0 ? -hit.distance : hit.distance;
-      if (d < best) best = d;
+  // The legend, from the ramp itself: a CSS gradient (STOPS[0] to 0 mm over
+  // the first INSIDE % of the bar, then 0 to FADE mm) and ticks [label, %].
+  const INSIDE = 20; // % of the bar
+  function scale() {
+    const color = ramp(), at = (d) => (d <= 0 ? INSIDE * (d - STOPS[0][0]) / -STOPS[0][0] : INSIDE + (100 - INSIDE) * d / FADE);
+    const css = [], rgb = {};
+    for (let d = STOPS[0][0]; d <= FADE + 1e-9; d += 0.25) {
+      const [c, a] = color(d);
+      c.getRGB(rgb, THREE.SRGBColorSpace);
+      css.push(`rgba(${[rgb.r, rgb.g, rgb.b].map((x) => Math.round(255 * x))},${a.toFixed(3)}) ${at(d).toFixed(1)}%`);
     }
-    return best;
+    const ticks = [['inside', 0], ...Array.from({ length: FADE + 1 }, (_, d) => [d === FADE ? `${d} mm` : `${d}`, at(d)])];
+    return { gradient: `linear-gradient(90deg, ${css.join(', ')})`, ticks };
   }
 
-  // The heat mesh of one part: its facets near a partner, split and colored.
-  // A generator: it yields every STEP facets visited, so a long paint can be
-  // spread over frames (show); its return value is the geometry (or null).
-  function* paint(id, partners, color, budget) {
+  // The facets of a part's render mesh, [a, b, c] in CAD coordinates.
+  function* corners(id) {
     const g = parts.byId.get(id).geometry, pos = g.attributes.position, idx = g.index;
-    const count = idx ? idx.count : pos.count, out = [], col = [];
     const corner = (k) => new THREE.Vector3().fromBufferAttribute(pos, idx ? idx.getX(k) : k);
-    // distance at a vertex, once per vertex (neighbouring facets share them)
-    const seen = new Map(), reach = FADE + COARSE;
-    const at = (p) => {
-      const key = `${p.x.toFixed(3)},${p.y.toFixed(3)},${p.z.toFixed(3)}`;
-      if (!seen.has(key)) seen.set(key, signed(p, partners, reach));
-      return seen.get(key);
-    };
-    const emit = (a, b, c) => {
-      for (const p of [a, b, c]) {
-        const [rgb, alpha] = color(at(p));
-        out.push(p.x, p.y, p.z);
-        col.push(rgb.r, rgb.g, rgb.b, alpha);
+    for (let k = 0, n = idx ? idx.count : pos.count; k < n; k += 3) yield [corner(k), corner(k + 1), corner(k + 2)];
+  }
+
+  // Facets [[a, b, c]] -> a heat geometry colored at each vertex by at(p).d
+  // (a generator, like refine: a vertex not sampled yet is a query).
+  function* colored(facets, at, color) {
+    const out = new Float32Array(9 * facets.length), col = new Float32Array(12 * facets.length);
+    let i = 0, j = 0, n = 0;
+    for (const f of facets) {
+      if (++n % STEP === 0) yield;
+      for (const p of f) {
+        const [rgb, alpha] = color(at(p).d);
+        out[i++] = p.x; out[i++] = p.y; out[i++] = p.z;
+        col[j++] = rgb.r; col[j++] = rgb.g; col[j++] = rgb.b; col[j++] = alpha;
       }
-    };
-    const mid = (a, b) => new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
-    const stack = [];
-    for (let k = count - 3; k >= 0; k -= 3) stack.push([corner(k), corner(k + 1), corner(k + 2), 0]);
-    for (let n = 1; stack.length; n++) {
-      if (n % STEP === 0) yield;
-      const [a, b, c, depth] = stack.pop();
-      const edge = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a));
-      if (edge > COARSE) { // big facet: its centroid bounds the whole facet
-        const m = new THREE.Vector3().add(a).add(b).add(c).divideScalar(3);
-        const r = Math.max(m.distanceTo(a), m.distanceTo(b), m.distanceTo(c));
-        if (Math.abs(signed(m, partners, FADE + r)) > FADE + r) continue;
-      } else if (Math.min(Math.abs(at(a)), Math.abs(at(b)), Math.abs(at(c))) > FADE + edge) continue;
-      if (budget.left - out.length / 9 <= 0 || depth > 12 || edge <= RES) { emit(a, b, c); continue; }
-      const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
-      stack.push([ab, bc, ca, depth + 1], [ca, bc, c, depth + 1], [ab, b, bc, depth + 1], [a, ab, ca, depth + 1]);
     }
-    budget.left -= out.length / 9;
-    if (!out.length) return null;
     const geom = new THREE.BufferGeometry();
-    geom.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
-    geom.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+    geom.setAttribute('position', new THREE.BufferAttribute(out, 3));
+    geom.setAttribute('color', new THREE.BufferAttribute(col, 4));
     return geom;
   }
 
@@ -149,6 +120,15 @@ export function makeHeat(app) {
     };
   }
 
+  // Heat follows the model's visibility: a part hidden there (and every
+  // parent shown) hides its heat; a contact curve shows while either part does.
+  const visible = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+  const shown = (id) => visible(parts.byId.get(id));
+  function sync() {
+    for (const o of group.children) o.visible = o.userData.parts.some(shown);
+    v.render();
+  }
+
   function clear() {
     job++; // a paint in progress stops at its next slice
     const owned = new Set(group.children.flatMap((o) => [o.geometry, o.material]));
@@ -157,54 +137,69 @@ export function makeHeat(app) {
     v.render();
   }
 
-  // rep: collide/view.js report (with state and contacts) at the target.
-  // Painting takes 0.1–5 s on a pose full of collisions, so it runs in
-  // slices of SLICE ms between frames (input, the live model and the camera
-  // stay smooth) and each part appears as soon as it is done; the contact
-  // curves come first. Resolves with {parts, facets, ms}, or null if cleared
-  // (or shown again) before it finished.
+  // rep: collide/view.js report (with state, contacts and bearings) at the
+  // target. Painting can take a few seconds on a pose full of collisions,
+  // so it runs in slices of SLICE ms between frames (input, the live model
+  // and the camera stay smooth): the contact curves appear at once, the heat
+  // when it is done; the scene is redrawn only when a slice added something. Resolves with {parts, facets, ms}, or null if cleared (or
+  // shown again) before it finished; rejects if painting failed.
   function show(rep) {
     clear();
     const my = job, t0 = performance.now(), it = painting(rep);
-    return new Promise((done) => {
+    let drawn = 0;
+    const redraw = () => { if (group.children.length !== drawn) { drawn = group.children.length; v.render(); } };
+    return new Promise((done, fail) => {
       const slice = () => {
         if (my !== job) { done(null); return; }
-        const until = performance.now() + SLICE;
-        for (let r = it.next(); ; r = it.next()) {
-          if (r.done) { v.render(); done({ ...r.value, ms: Math.round(performance.now() - t0) }); return; }
-          if (performance.now() >= until) break;
+        try {
+          const until = performance.now() + SLICE;
+          for (let r = it.next(); ; r = it.next()) {
+            if (r.done) { redraw(); done({ ...r.value, ms: Math.round(performance.now() - t0) }); return; }
+            if (performance.now() >= until) break;
+          }
+        } catch (e) {
+          job++; // what was painted stays; nothing more comes
+          fail(e);
+          return;
         }
-        v.render();
+        redraw();
         yieldTo(slice);
       };
       slice();
     });
   }
 
+  function add(o, ids, order, M = null) {
+    o.userData.parts = ids;
+    o.visible = ids.some(shown);
+    o.renderOrder = order;
+    if (M) { o.matrixAutoUpdate = false; o.matrix.copy(M); }
+    group.add(o);
+  }
+
   function* painting(rep) {
     if (!rep.ok) return { parts: 0, facets: 0 };
-    if (rep.contacts.length) {
+    const line = new THREE.LineBasicMaterial({ color: token('--heat-line') || '#fff', depthTest: false, transparent: true });
+    for (const c of rep.contacts) {
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(rep.contacts, 3));
-      const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({
-        color: token('--heat-line') || '#fff', depthTest: false, transparent: true }));
-      lines.renderOrder = 6;
-      group.add(lines);
+      g.setAttribute('position', new THREE.Float32BufferAttribute(c.segs, 3));
+      add(new THREE.LineSegments(g, line), [idOf.get(c.a), idOf.get(c.b)], 6);
     }
     const links = [...rep.collisions, ...rep.near].map((c) => ({ a: idOf.get(c.a), b: idOf.get(c.b),
-      zone: c.kind === 'joint' ? zoneOf(rep.state, c.leg, rig.chain.indexOf(c.joint)) : null }));
+      zone: c.bearing >= 0 ? zoneOf(rep.state, c.leg, c.bearing) : null }));
     const M = (id) => mat(rep.state.place.get(id));
     const partnersOf = new Map();
     for (const { a, b, zone } of links) {
       for (const [x, y] of [[a, b], [b, a]]) {
-        const bvh = tree(y), toWorld = M(x), rel = M(y).invert().multiply(toWorld);
-        bvh.geometry.computeBoundingBox();
+        const toWorld = M(x), rel = M(y).invert().multiply(toWorld);
         if (!partnersOf.has(x)) partnersOf.set(x, []);
-        partnersOf.get(x).push({ bvh, box: bvh.geometry.boundingBox, toWorld, rel, zone });
+        partnersOf.get(x).push({ bvh: field.tree(y), toWorld, rel, zone });
         yield; // building a partner's BVH the first time takes a while
       }
     }
-    const color = ramp(), budget = { left: BUDGET };
+    const ids = [...partnersOf.keys()], probes = ids.map((id) => field.probe(partnersOf.get(id), FADE, COARSE));
+    const facets = yield* refine(ids.map((id, k) => ({ facets: corners(id), keep: probes[k].keep })), { res: RES, budget: BUDGET, step: STEP });
+    const color = ramp();
     // Contact faces lie between the two parts, so the parts hide them: each heat
     // mesh is drawn twice, see-through (dimmer, through everything) and on the
     // visible surface (full strength, depth-tested).
@@ -212,24 +207,15 @@ export function makeHeat(app) {
       side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     const xray = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false,
       depthTest: false, side: THREE.DoubleSide, opacity: XRAY });
-    let painted = 0, facets = 0;
-    for (const [id, partners] of partnersOf) {
-      const geom = yield* paint(id, partners, color, budget);
-      if (!geom) continue;
+    let painted = 0;
+    for (const [k, id] of ids.entries()) {
+      if (!facets[k].length) continue;
+      const geom = yield* colored(facets[k], probes[k].at, color);
       painted++;
-      facets += geom.attributes.position.count / 3;
-      for (const [material, order] of [[xray, 5], [surface, 6]]) { // over the ghost
-        const m = new THREE.Mesh(geom, material);
-        m.matrixAutoUpdate = false;
-        m.matrix.copy(M(id));
-        m.matrixWorldNeedsUpdate = true; // matrixAutoUpdate is off: the renderer would keep identity
-        m.renderOrder = order;
-        group.add(m);
-      }
+      for (const [material, order] of [[xray, 5], [surface, 6]]) add(new THREE.Mesh(geom, material), [id], order, M(id)); // over the ghost
     }
-    if (!painted) { surface.dispose(); xray.dispose(); }
-    return { parts: painted, facets };
+    return { parts: painted, facets: facets.reduce((n, f) => n + f.length, 0) };
   }
 
-  return { show, clear };
+  return { show, clear, sync, scale };
 }

@@ -29,12 +29,14 @@ const cls = (node, name) => { if (node.className !== name) node.className = name
 // A labelled bar against a full scale, with a tick at `limit` (fraction).
 function meter(label, klass, limit = null) {
   const fill = el('div', { class: `fill ${klass}` }), val = el('span', { class: 'val' }, '–');
+  let width = '';
   const track = el('div', { class: 'track' }, fill, limit && el('div', { class: 'tick', style: `left:${100 * limit}%` }));
   return {
     root: el('div', { class: 'meter' }, el('span', { class: 'muted' }, label), track, val),
     set(f, text, alarm = false) {
-      const width = `${Math.min(100, Math.max(0, 100 * f)).toFixed(1)}%`;
-      if (fill.style.width !== width) fill.style.width = width;
+      // compared with what was written: the style reads back normalized ('50.0%' -> '50%')
+      const w = `${Math.min(100, Math.max(0, 100 * f)).toFixed(1)}%`;
+      if (w !== width) fill.style.width = width = w;
       cls(fill, `fill ${klass}${alarm ? ' alarm' : ''}`);
       put(val, text);
     },

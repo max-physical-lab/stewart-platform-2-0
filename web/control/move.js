@@ -16,6 +16,7 @@ export function movePanel({ live, getTarget, check }) {
     if (verdict === 'unreachable') { status.set('the target is unreachable', 'bad'); return; }
     if (verdict !== 'clear') { pendingGo = true; status.set('checking the target…'); check(); return; }
     pendingGo = false;
+    if (!live.running()) { status.set('the live engine is stopped — switch mode to restart it', 'bad'); return; }
     status.set('planning…');
     live.move(getTarget(), speed.get() / 100);
   }
