@@ -39,10 +39,13 @@
 //
 // Schedule: the open points (B* >= (1 - tie)·best certified Q) by B*, the two
 // highest each step, 2·workers certify rays between them: of β_k while
-// B(β_k) reaches the band (towards its validity), else of β_k+1. Rays run in
-// the order learned from every fully run certify design (the baseline first):
-// the directions that held the lowest s/s_min and the lowest j/J of a design,
-// interleaved (j: a ray's poses' stiffness ratio).
+// B(β_k) reaches the band (towards its validity), else of β_k+1 — until a
+// step on β_k+1 leaves its bound where it was (it is likely at its certify Q,
+// in the band); then of β_k, which ends the point either way (a stop moves k;
+// valid, its Q is below the band). Rays run in the order learned from every
+// fully run certify design (the baseline first): the directions that held the
+// lowest s/s_min and the lowest j/J of a design, interleaved (j: a ray's
+// poses' stiffness ratio).
 import { S_MAX, STEP, TOL } from './rays.mjs';
 
 const HOME = [0, 0, 0, 0, 0, 0];
@@ -131,7 +134,8 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
   // tracking from k; once β_k ran fully, its rays are cached).
   const points = new Map();
   async function add(id, { at, k0, K, certify }) {
-    const p = { id, at, K, certify, k0, k: k0, cur: null, nxt: null, proof: null, Q: null, history: [], shifts: [], result: null, rays: 0 };
+    const p = { id, at, K, certify, k0, k: k0, cur: null, nxt: null, proof: null, Q: null, history: [], shifts: [], result: null,
+      rays: 0, stalled: false };
     points.set(id, p);
     p.proof = await prove(p, k0 - 1);
     await place(p, k0);
@@ -194,11 +198,13 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
       if (p.result?.k !== undefined) p.k = p.result.k;
       return p.result ? 'certified' : 'none';
     }
-    // β_k while it reaches the band (or β_k+1 is gone or fully run), else β_k+1
-    const st = bound(p.cur) >= thr || !p.nxt || p.nxt.done === n ? p.cur : p.nxt;
-    const on = p.k + (st === p.cur ? 0 : 1); // before settle moves k
+    // β_k while it reaches the band (or β_k+1 is gone, fully run or stalled), else β_k+1
+    const st = bound(p.cur) >= thr || !p.nxt || p.nxt.done === n || p.stalled ? p.cur : p.nxt;
+    const k = p.k, on = k + (st === p.cur ? 0 : 1), was = bound(p.nxt); // before settle moves k
     p.rays += await advance(st, size);
     await settle(p);
+    if (p.k !== k) p.stalled = false;
+    else if (st === p.nxt) p.stalled = !(bound(p.nxt) < was);
     p.history.push(bstar(p));
     log({ ev: 'certify-step', id, k: p.k, rays: p.rays, on, B: bound(p.cur), Bnext: bound(p.nxt) });
     return p.cur ? 'step' : 'none';

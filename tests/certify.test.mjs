@@ -1,8 +1,8 @@
 // design/method/certify.mjs on synthetic evaluators (no meshes): the bound
 // never falls below the certify Q and tightens to it as rays run; a point
 // whose certify boundary is one β step above the screen's, with a higher Q
-// there, is not dropped on the lower design's bound (premise (2) guard); k's
-// moves and their checks.
+// there, is not dropped on the lower design's bound (premise (2) guard); the
+// schedule leaves a stalled β_k+1 for β_k; k's moves and their checks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeCertifier } from '../design/method/certify.mjs';
@@ -111,6 +111,23 @@ function cworld(D, { n = 24, workers = 2 } = {}) {
   } });
   return { C, events, calls, add };
 }
+
+test('a β_k+1 whose bound stalls in the band leaves the point to β_k', async () => {
+  const w = cworld({
+    a: [{ home: 'home', s: 1 }, { s: 1 }, { s: 1.2 }], // certified first: Q 1, the band from 0.98
+    b: [{ home: 'home', s: 1 }, { s: [0.9, ...new Array(23).fill(1)] }, { s: 0.995 }], // Q 0.81 at β_k, 0.990 at β_k+1
+  });
+  await w.add('a', 1);
+  await w.C.run();
+  const b = await w.add('b', 1);
+  await w.C.run();
+  assert.equal(b.result.Q, 0.81);
+  assert.equal(b.k, 1, 'β_k valid: no rise');
+  const on = w.events.filter((e) => e.ev === 'certify-step' && e.id === 'b').map((e) => e.on);
+  assert.deepEqual(on.slice(0, 3), [1, 2, 2], 'β_k until its bound leaves the band, β_k+1 until a step leaves its bound unchanged');
+  assert.ok(on.slice(3).every((k) => k === 1), 'then β_k to its end');
+  assert.equal(b.rays, 24 + 8, 'four rays per step: 24 of β_k and 8 of β_k+1');
+});
 
 test('k moves: a stop at β_k+1 is reported, a dead β_k+1 is not a stop, a stop at add is a proof; no proof, no lattice left', async () => {
   const w = cworld({
