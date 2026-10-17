@@ -65,7 +65,12 @@ class Balance:
         return self.base + np.asarray(self.policy(t, self.est.state()), float)  # a translation: tilts add as they are
 
     def frame(self, f, host) -> None:
-        """A frame (balance/sensor.py Frame): read, filtered, kept with its reading."""
+        """A frame (balance/sensor.py Frame): read, filtered, kept with its reading.
+        A frame can be ahead of the filter: while the machine is not on (a
+        fault, a stop) the host does not ask for poses, so nothing predicted;
+        the filter goes on to it with the input it last had (the plate held)."""
+        if f.t > self.est.t:
+            self.est.predict(f.t, ball_accel(self.expected, self.k))
         if f.px is not None:
             R, x = host.belief(f.t)
             f = replace(f, xy=self.cam.backproject(f.px, R, x, self.radius)[:2])

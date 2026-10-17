@@ -5,6 +5,9 @@ simulated machine (host/machine.py: firmware over the plant) on the plant's
 clock (host/runner.py); the camera (balance/sensor.py) watches the plant.
 The policy sees only the host's estimate, never the plant. `level` (deg,
 roll and pitch) mis-levels pose 0: an encoder zero error the host cannot see.
+`base`: the pose it balances about; the machine boots at pose 0, so it moves
+there first as the live machine does (host/plan.py plan_move at half speed,
+the camera and filter running), done at `t_base`.
 
 fit_lag: the platform's tilt lag on the plant (the phase of the pose against
 a streamed sine about the pose origin, as a first-order lag; the balancer
@@ -14,13 +17,16 @@ pose for the filter's input (host/modes.py Balance.lag).
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 
 import numpy as np
 
+from host.dynamics import Dynamics
 from host.host import Follow, Host
 from host.machine import SimMachine
 from host.modes import Balance, Policy
+from host.plan import plan_move
 from host.runner import Runner
 
 from .estimator import HISTORY, KFSpec
@@ -41,6 +47,7 @@ class Trial:
     rate: float = 800.0  # Hz, host ticks
     belief: str = "command"  # the host's plate pose for reading frames (host/host.py)
     level: tuple = (0.0, 0.0)  # deg, hidden mis-level of pose 0
+    base: tuple = (0.0,) * 6  # mm, deg: the pose it balances about
 
     def __post_init__(self):
         if not 1 / self.rate <= self.camera.latency < HISTORY:
@@ -51,7 +58,13 @@ class Trial:
         self.machine.level(*self.level)
         self.host = Host(p.rig, self.rate, self.belief)
         self.sensor = Sensor(p, self.camera, self.seed)
-        self.mode = Balance(self.policy, p.ball.k, p.ball.radius * 1e3, self.sensor.cam, self.kf, self.lag)
+        base, approach = np.asarray(self.base, float), None
+        if base.any():
+            plan = plan_move(_planner(p.rig), self.rate, np.zeros(6), base, 0.5)
+            approach = plan, p.t
+        self.t_base = p.t + (approach[0].T if approach else 0.0)
+        self.mode = Balance(self.policy, p.ball.k, p.ball.radius * 1e3, self.sensor.cam, self.kf, self.lag,
+                            base=base, approach=approach)
         self.host.mode = self.mode
         self.runner = Runner(self.host, self.machine, self.sensor, self.events)
 
@@ -74,6 +87,17 @@ class Trial:
         log = {c: np.array([r[i] for r in rows]) for i, c in enumerate(cols)}
         log["frames"] = self.mode.frames[seen:]  # those of this run
         return log
+
+
+_PLANNERS: dict = {}
+
+
+def _planner(rig: dict) -> Dynamics:
+    """The host's move planner for this rig (built once: ~1 s)."""
+    key = json.dumps(rig, sort_keys=True)
+    if key not in _PLANNERS:
+        _PLANNERS[key] = Dynamics(rig)
+    return _PLANNERS[key]
 
 
 def fit_lag(make_plant, f: float = 4.0, amp: float = 3.0, settle: float = 0.5, cycles: int = 4) -> dict:

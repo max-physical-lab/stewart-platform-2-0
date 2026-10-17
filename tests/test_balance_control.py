@@ -6,7 +6,7 @@ import pytest
 from balance.control import Balancer, ControlSpec, gains, pivot, tilt_for
 from balance.estimator import ball_accel
 from balance.kin import pose_rotation
-from balance.loop import fit_lag
+from balance.loop import Trial, fit_lag
 from balance.plant import Plant
 from balance.scenarios import NAMED, run
 from host.host import Follow, Host
@@ -81,6 +81,20 @@ def test_the_fitted_lag_is_a_few_milliseconds():
 
 @pytest.mark.parametrize("name", ["offset", "flick"])
 def test_the_balancer_catches_the_ball(name):
-    m, _ = run(NAMED[name], "golf", seed=1, duration=2.5)  # the flick comes at 0.5 s
+    m, log = run(NAMED[name], "golf", seed=1, duration=2.5)  # the flick comes at 0.5 s
     assert not m["lost"] and m["settle"] is not None and m["settle"] < 1.2
-    assert m["final_rms"] < 0.5 and m["hop"] < 1.0 and m["peak_tilt"] <= 12.0 + 0.05
+    cap = Plant("golf").tilt_cap  # about home (as the live machine), the ball's certified cap there
+    assert m["final_rms"] < 0.5 and m["hop"] < 1.0 and m["peak_tilt"] <= min(12.0, cap) + 0.05
+    assert np.abs(log["cmd"][:, 2] - Plant("golf").home[2]).max() < 3  # balanced about home, not pose 0
+
+
+def test_the_filter_follows_the_frames_while_the_machine_is_stopped():
+    # stopped (or faulted) the host asks no poses, but frames still come: the filter goes on to them
+    p = Plant("golf")
+    trial = Trial(p, Balancer(p.ball.k, pivot(p)))
+    trial.run(0.2)
+    p.place_ball((10, 0))
+    trial.run(0.3)
+    trial.machine.power("stop")
+    trial.run(0.3)
+    assert trial.machine.status().state == "stopped" and trial.mode.est.t > p.t - 0.05
