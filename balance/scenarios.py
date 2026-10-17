@@ -1,9 +1,9 @@
 """The balancer against disturbances: one trial, its metrics, the named set.
 
 Every trial: a fresh plant, the hidden level error set (`level`, deg, roll
-and pitch: Plant.offset), WARMUP s to settle at home, then the ball, the camera
-and filter (balance/loop.py), the balancer (balance/control.py) and the
-disturbance. Disturbances (mm, s; directions in the plate frame at the start):
+and pitch: an encoder zero error, host/machine.py), the host balancing
+(balance/loop.py: camera, filter, balancer balance/control.py) for WARMUP s
+at home with no ball, then the ball and the disturbance. Disturbances (mm, s; directions in the plate frame at the start):
 - offset: let go at rest at `xy`;
 - flick: centered, then a kick of `speed` mm/s along `angle` deg at 0.5 s
   (no spin: the ball slides, then rolls on at speed/(1+k));
@@ -66,10 +66,11 @@ def run(case: dict, ball: str = "golf", camera: CameraSpec = CameraSpec(), kf: K
         control: ControlSpec = ControlSpec(), seed: int = 0, duration: float = DURATION) -> tuple[dict, dict]:
     """One trial: (metrics, log)."""
     p = Plant(ball)
-    p.offset[3:5] = case.get("level", [0.0, 0.0])
-    p.advance(WARMUP - p.m.opt.timestep)  # stops on the step at WARMUP
+    trial = Trial(p, Balancer(p.ball.k, pivot(p), control), camera=camera, kf=kf, lag=lag(ball),
+                  seed=seed, level=tuple(case.get("level", (0.0, 0.0))))
+    trial.run(WARMUP)  # no ball yet: the host holds home
     kind, t0 = case["kind"], p.t
-    events, start = [], 0.0
+    start = 0.0
     if kind == "offset":
         p.place_ball(case["xy"])
     elif kind == "drop":
@@ -79,17 +80,15 @@ def run(case: dict, ball: str = "golf", camera: CameraSpec = CameraSpec(), kf: K
     u = np.array([np.cos(np.radians(case.get("angle", 0))), np.sin(np.radians(case.get("angle", 0)))])
     if kind == "flick":
         start = 0.5
-        events = [(t0 + start, lambda q: q.kick(case["speed"] * u))]
+        trial.runner.at(t0 + start, lambda q: q.kick(case["speed"] * u))
     elif kind == "push":
         start = 0.5
         R, _ = p.plate_frame()
         d = R @ [*u, 0]
         d[2] = 0  # horizontal, along the plate's start direction
         force = p.ball.mass * (1 + p.ball.k) * case["accel"] * 1e-3 * d / np.linalg.norm(d)
-        events = [(t0 + start, lambda q: q.push.__setitem__(slice(None), force)),
-                  (t0 + start + case["hold"], lambda q: q.push.__setitem__(slice(None), 0.0))]
-    trial = Trial(p, Balancer(p.ball.k, pivot(p), control), camera=camera, kf=kf, lag=lag(ball),
-                  seed=seed, events=events)
+        trial.runner.at(t0 + start, lambda q: q.push.__setitem__(slice(None), force))
+        trial.runner.at(t0 + start + case["hold"], lambda q: q.push.__setitem__(slice(None), 0.0))
     log = trial.run(duration)
     log["t"] = log["t"] - t0
     return metrics(log, p, start, landing=LAND if kind == "drop" else 0.0, target=control.target), log

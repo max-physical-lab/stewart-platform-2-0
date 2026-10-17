@@ -91,9 +91,11 @@ def test_open_loop_sensing_is_sharp_and_beats_the_latest_frame():
 
 def test_a_parked_ball_is_not_seen():
     p = Plant("golf")
-    s = Sensor(p)
-    p.advance(0.02)
-    assert s.update() == [] and all(f.xy is None for f in s.frames + list(s.queue))
+    s, frames = Sensor(p), []
+    while p.t < 0.05:
+        p.step()
+        frames += s.update()
+    assert frames and all(f.px is None for f in frames + list(s.queue))
 
 
 def test_frames_must_come_after_the_filter_and_within_its_history():
@@ -106,3 +108,11 @@ def test_frames_must_come_after_the_filter_and_within_its_history():
     for latency in (0.0, 0.2):
         with pytest.raises(ValueError):
             Trial(Plant("golf"), lambda t, e: np.zeros(6), camera=CameraSpec(latency=latency))
+
+
+def test_the_host_reads_frames_with_its_belief_of_the_plate():
+    # wobbling plate: the setpoint leads the platform by the servo lag (~4 ms);
+    # the encoders, polled at 100 Hz, trail it by 0–10 ms, so they are no
+    # better (measured 0.096 vs 0.079 mm); both well under the filter's 0.5 mm
+    a, b = check("golf", "command", duration=1.0), check("golf", "encoders", duration=1.0)
+    assert max(a["frame_rms"]) < 0.12 and max(b["frame_rms"]) < 0.12

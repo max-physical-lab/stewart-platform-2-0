@@ -1,0 +1,54 @@
+"""Balance: the host keeps a ball on the plate (camera -> filter -> balancer).
+
+Each tick the estimator (balance/estimator.py) is advanced to now with the
+input it believed held since the last tick, the policy (balance/control.py
+Balancer, or any (t, estimate) -> pose) picks the next pose from the
+estimate, and the estimator learns what that pose will do to the ball.
+Frames update the estimator whenever they reach the host: the ball's pixel
+read back onto the plate through the host's belief of the plate pose at the
+exposure (host/host.py belief; balance/camera.py backproject).
+
+The input model: the ball's acceleration on a plate at the pose the host
+expects the platform to have, the setpoint through a first-order lag `lag`
+(s; 0: the setpoint itself). The policy sees only the estimate.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from typing import Callable
+
+import numpy as np
+
+from balance.camera import Camera
+from balance.estimator import BallKF, KFSpec, ball_accel
+
+Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
+
+
+class Balance:
+    def __init__(self, policy: Policy, k: float, radius_mm: float, camera: Camera,
+                 kf: KFSpec = KFSpec(), lag: float = 0.0):
+        self.policy, self.k, self.radius, self.cam, self.lag = policy, k, radius_mm, camera, lag
+        self.est = BallKF(k, kf)
+        self.expected = np.zeros(6)  # pose the host expects (lagged setpoint)
+        self.last = None
+        self.frames = []  # every frame that reached the host, with its reading (logs)
+
+    def pose(self, t: float, host) -> np.ndarray:
+        dt = 0.0 if self.last is None else t - self.last
+        if self.lag <= 0:
+            self.expected = host.setpoint.copy()  # what the host sent last tick
+        self.est.predict(t, ball_accel(self.expected, self.k))
+        if self.lag > 0 and dt > 0:
+            self.expected += (host.setpoint - self.expected) * (1 - np.exp(-dt / self.lag))
+        self.last = t
+        return np.asarray(self.policy(t, self.est.state()), float)
+
+    def frame(self, f, host) -> None:
+        """A frame (balance/sensor.py Frame): read, filtered, kept with its reading."""
+        if f.px is not None:
+            R, x = host.belief(f.t)
+            f = replace(f, xy=self.cam.backproject(f.px, R, x, self.radius)[:2])
+            self.est.correct(f.t, f.xy)
+        self.frames.append(f)

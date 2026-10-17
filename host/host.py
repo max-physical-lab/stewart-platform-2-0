@@ -1,0 +1,123 @@
+"""The host: the one controller, for the simulated machine and the real one.
+
+Every tick (`rate` Hz) the active mode picks a pose setpoint; the host
+checks it (every leg must close: otherwise it keeps the last reachable
+setpoint and flags `unreachable`), turns it into crank angles (balance/kin.py
+CrankIK, the branch of the last ones) and returns them for the machine
+(host/machine.py). It keeps the last HISTORY s of its setpoints and of the
+encoder reads, so a late camera frame can be read against the plate pose of
+its exposure (`belief`):
+- "command": the setpoint in force then (the platform lags it ~4 ms, and an
+  encoder zero error is invisible);
+- "encoders": FK of the crank angles read then (lag-free, but still blind
+  to a zero error; the reads are READ_HZ apart).
+
+Modes (`mode`): Hold(pose), Follow(t -> pose) a scripted trajectory streamed
+as it is, Balance (host/modes.py). Units: mm, deg, s; crank angles rad.
+"""
+
+from __future__ import annotations
+
+from collections import deque
+
+import numpy as np
+
+from balance.estimator import HISTORY
+from balance.kin import HOME, CrankIK, pose_rotation
+
+from .machine import Status
+
+BELIEFS = ("command", "encoders")
+
+
+class Hold:
+    """Hold one pose."""
+
+    def __init__(self, pose=HOME):
+        self.target = np.array(pose, float)
+
+    def pose(self, t: float, host: Host) -> np.ndarray:
+        return self.target
+
+
+class Follow:
+    """A trajectory f(t − t0) -> pose, t0 = its first tick; holds f(duration) after."""
+
+    def __init__(self, f, duration: float = np.inf):
+        self.f, self.duration, self.t0 = f, duration, None
+
+    def pose(self, t: float, host: Host) -> np.ndarray:
+        self.t0 = t if self.t0 is None else self.t0
+        return np.asarray(self.f(min(t - self.t0, self.duration)), float)
+
+    def progress(self, t: float) -> float:
+        return 0.0 if self.t0 is None else min(1.0, (t - self.t0) / self.duration)
+
+
+class Host:
+    def __init__(self, rig: dict, rate: float = 800.0, belief: str = "command"):
+        if belief not in BELIEFS:
+            raise ValueError(f"belief {belief!r}: one of {BELIEFS}")
+        self.ik, self.rate, self.belief_kind = CrankIK(rig), rate, belief
+        self.center = self.ik.center
+        self.q = self.ik.solve(HOME, np.zeros(self.ik.n))
+        self.setpoint = HOME.copy()
+        self.unreachable = False
+        self.mode = Hold()
+        self.status: Status | None = None
+        self.ticks: deque = deque()  # (t, setpoint) per tick
+        self.reads: deque = deque()  # (t, q) per new encoder read
+        self._fk = HOME.copy()  # the last FK pose: the next one's guess
+
+    def tick(self, t: float, status: Status) -> np.ndarray:
+        """One host tick at time t: the crank angles to send."""
+        self.status = status
+        if not self.reads or status.t > self.reads[-1][0]:
+            self.reads.append((status.t, status.q))
+        pose = np.asarray(self.mode.pose(t, self), float)
+        q, ok = self.ik.reach(pose, self.q)
+        self.unreachable = not ok.all()
+        if not self.unreachable:
+            self.q, self.setpoint = q, pose.copy()
+        self.ticks.append((t, self.setpoint))
+        for h in (self.ticks, self.reads):
+            while len(h) > 1 and h[1][0] < t - HISTORY:
+                h.popleft()
+        return self.q
+
+    def frame(self, f) -> None:
+        """A camera frame reached the host (balance/sensor.py Frame)."""
+        if hasattr(self.mode, "frame"):
+            self.mode.frame(f, self)
+
+    def pose_at(self, t: float) -> np.ndarray:
+        """The pose the host believes the plate had at time t (mm, deg)."""
+        if self.belief_kind == "command":
+            return _before(self.ticks, t, HOME)
+        return self.fk(_before(self.reads, t, None))
+
+    def belief(self, t: float) -> tuple[np.ndarray, np.ndarray]:
+        """(R, plate origin mm) at time t: pose_at as the camera needs it."""
+        pose = self.pose_at(t)
+        return pose_rotation(*pose[3:]), self.center + pose[:3]
+
+    def fk(self, q) -> np.ndarray:
+        """Pose of crank angles q (None: home)."""
+        if q is None:
+            return HOME.copy()
+        self._fk = self.ik.forward(q, self._fk)
+        return self._fk.copy()
+
+    def measured(self) -> np.ndarray:
+        """The pose the encoders say now."""
+        return self.fk(None if self.status is None else self.status.q)
+
+
+def _before(hist: deque, t: float, empty):
+    """The value of the last entry strictly before t (empty if none)."""
+    out = empty
+    for ti, v in hist:
+        if ti >= t - 1e-12:
+            break
+        out = v
+    return out

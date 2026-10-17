@@ -1,0 +1,63 @@
+"""The host (host/host.py) and the simulated machine behind it (host/machine.py)."""
+
+import numpy as np
+import pytest
+
+from balance.kin import CrankIK
+from balance.plant import Plant
+from host.host import Follow, Hold, Host
+from host.machine import READ_HZ, SimMachine
+from host.runner import Runner
+from tests.test_balance_parts import POSES
+
+
+def test_fk_inverts_the_crank_ik(rig_json):
+    ik = CrankIK(rig_json)
+    for pose in POSES:
+        q = ik.solve(pose, np.zeros(6))
+        assert np.abs(ik.forward(q) - pose).max() < 1e-8, pose
+        assert np.abs(ik.forward(q, np.add(pose, 0.5)) - pose).max() < 1e-8  # the chord, warm
+
+
+def test_the_host_holds_the_last_reachable_setpoint(rig_json):
+    host = Host(rig_json)
+    p = Plant(None)
+    m = SimMachine(p)
+    host.mode = Hold([0, 0, 10, 0, 0, 0])
+    q = host.tick(0.0, m.status())
+    assert not host.unreachable
+    host.mode = Hold([0, 0, 200, 0, 0, 0])
+    assert np.array_equal(host.tick(1e-3, m.status()), q) and host.unreachable
+    assert host.setpoint == pytest.approx([0, 0, 10, 0, 0, 0])
+
+
+def test_a_streamed_pose_is_reached_and_read_back_by_the_encoders():
+    p = Plant(None)
+    host = Host(p.rig)
+    target = np.array([10, -5, 8, 4, -3, 6.0])
+    host.mode = Follow(lambda t: target * min(1.0, t / 0.2))
+    run = Runner(host, SimMachine(p))
+    run.advance(0.5)
+    assert np.abs(p.pose() - target).max() < 0.05  # the servos' P droop is ~0.02 mm
+    assert np.abs(host.measured() - p.pose()).max() < 0.05
+    assert run.machine.status().t == pytest.approx(0.5, abs=1 / READ_HZ)
+
+
+def test_a_mis_leveled_home_is_tilted_and_reads_home():
+    p = Plant(None)
+    host = Host(p.rig)
+    m = SimMachine(p)
+    m.level(1.5, -1.0)
+    Runner(host, m).advance(0.3)
+    assert p.pose()[3:5] == pytest.approx([1.5, -1.0], abs=0.01)
+    assert np.abs(host.measured()).max() < 0.03  # the encoders see home (z: the P droop, 0.01 mm)
+
+
+def test_the_host_believes_the_setpoint_before_the_exposure(rig_json):
+    host = Host(rig_json)
+    m = SimMachine(Plant(None))
+    for k in range(5):
+        host.mode = Hold([0, 0, k, 0, 0, 0])
+        host.tick(k * 1e-3, m.status())
+    assert host.pose_at(2.5e-3)[2] == 2  # the one in force then
+    assert host.pose_at(2e-3)[2] == 1  # a tick at the exposure itself is not yet in force

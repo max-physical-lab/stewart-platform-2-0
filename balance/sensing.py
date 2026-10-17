@@ -2,7 +2,9 @@
 
 The plate wobbles (roll and pitch sines, `amp_deg`) under a ball let go off
 center; the host streams those poses and runs the sensor and estimator
-(balance/loop.py). Compared with the truth:
+(balance/loop.py), reading frames with its belief of the plate pose
+(`belief`: its setpoint, or FK of the encoders; host/host.py). Compared
+with the truth:
 - frame: each frame's position against where the ball was at its exposure;
 - estimate: the filter's position and velocity for *now* against now;
 - latest: the newest frame taken as now (no latency compensation).
@@ -33,12 +35,12 @@ def wobble(amp_deg: float = 1.5):
     return policy
 
 
-def check(ball: str = "golf", pose: str = "command", duration: float = 1.5, seed: int = 1,
-          camera: CameraSpec | None = None) -> dict:
-    cam = camera or CameraSpec(pose=pose)
+def check(ball: str = "golf", belief: str = "command", duration: float = 1.5, seed: int = 1,
+          camera: CameraSpec = CameraSpec()) -> dict:
+    cam = camera
     p = Plant(ball)
     p.place_ball((20, -10))
-    log = Trial(p, wobble(), camera=cam, seed=seed).run(duration)
+    log = Trial(p, wobble(), camera=cam, seed=seed, belief=belief).run(duration)
     keep = log["t"] > SETTLE
     frames = [f for f in log["frames"] if f.t > SETTLE]
     seen = [f for f in frames if f.xy is not None]
@@ -53,7 +55,7 @@ def check(ball: str = "golf", pose: str = "command", duration: float = 1.5, seed
         if i >= 0:
             latest.append(seen[i].xy - truth)
     rms = lambda a: np.sqrt(np.mean(np.asarray(a) ** 2, axis=0)).tolist()  # noqa: E731
-    return {"ball": ball, "pose": cam.pose, "latency": cam.latency, "fps": cam.fps, "noise_px": cam.noise_px,
+    return {"ball": ball, "belief": belief, "latency": cam.latency, "fps": cam.fps, "noise_px": cam.noise_px,
             "seen": len(seen) / max(1, len(frames)), "frame_rms": rms(meas), "frame_max": np.abs(meas).max(0).tolist(),
             "est_rms": rms(est), "est_max": np.abs(est).max(0).tolist(), "vel_rms": rms(vel),
             "latest_rms": rms(latest), "speed_max": float(np.abs(log["vel"][keep]).max()),
@@ -67,7 +69,7 @@ def main() -> None:
     ap.add_argument("-o", "--out", type=Path, default=ROOT / "design" / "out" / "balance")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    res = {f"{b}/{pose}": check(b, pose) for b in ("golf", "pingpong") for pose in ("command", "true")}
+    res = {f"{b}/{belief}": check(b, belief) for b in ("golf", "pingpong") for belief in ("command", "encoders")}
     (args.out / "sensing.json").write_text(json.dumps(res))
     for k, r in res.items():
         print(f"{k:18} seen {r['seen']:.0%}  frame rms {np.round(r['frame_rms'], 3)} mm  "

@@ -59,37 +59,49 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 
 ## 球與平台（`balance/`，球平衡的 plant）
 
-`balance/plant.py` 載入 `stewart.xml`（MjSpec），改成控制器實際面對的系統：
+`balance/plant.py` 載入 `stewart.xml`（MjSpec），改成控制器實際面對的機器（只有物理，沒有主機：驅動器收 F5、沒人下指令就停在 home）。主機與韌體在 `host/`，見下節「主機」：
 
 | 項目 | 內容 |
 |---|---|
-| 主機迴路 | 每 1/rate（預設 800 Hz）把最新指令姿態 → 曲柄角（`balance/kin.py`，web/kin 的曲柄解，測試比對 < 1e-9 rad）→ 每顆馬達一個 F5，排程與 `web/sim/sim.js` 相同 |
 | 驅動 | `balance/servo.py`（擬合模型，DT 1e-4 s；MuJoCo 步長設成同一個 DT）→ 馬達轉矩 J0·α → crank 關節（gear η·N）；轉子等的反射慣量是 armature |
 | 球 | `balance/ball.py`：乒乓球（40 mm、2.7 g、薄殼 k≈0.66、e 0.87）、高爾夫球（42.67 mm、45.9 g、k 0.4、e 0.80）。滑動 μ 0.4、滾動 2e-5 m、扭轉 1e-4 m、空氣阻力 Cd 0.47：除尺寸、質量外都是**佔位**，量測方法寫在模組檔頭 |
 | 接觸 | 橢圓摩擦錐、condim 6；法向是固定 2000 rad/s 的線性彈簧阻尼（solref 直接式 −k, −b），阻尼比由 e 決定 |
-| API | `command(pose)`、`step()`/`advance(t)`、`pose()`、`place_ball(xy, height, v)`、`ball_state()`（頂板座標：位置、相對頂板的速度與自轉）；mm、deg、s、rad/s。放球前球是「停放」的（無重量、無接觸），不會掉到頂板上。`mj_step` 後 MuJoCo 的剛體位姿還是積分前的，plant 讀狀態前先補算（`_sync`） |
+| API | `f5(馬達角, speed, acc)`、`cranks()`（編碼器真值）、`take_load()`、`step()`/`advance(t)`、`pose()`、`place_ball(xy, height, v)`、`ball_state()`（頂板座標：位置、相對頂板的速度與自轉）；mm、deg、s、rad/s。放球前球是「停放」的（無重量、無接觸），不會掉到頂板上。`mj_step` 後 MuJoCo 的剛體位姿還是積分前的，plant 讀狀態前先補算（`_sync`） |
 
-速度：實時的 ~4 倍（0.26 s／模擬秒，含球）。
+速度：~0.7–1.0 s／模擬秒（含球；`mj_step` 佔四成，其餘是六顆伺服的 Python 步進）。
 
 驗證（`uv run python -m balance.validate` → `design/out/balance/`；測試 `tests/test_balance_plant.py`）：
 
 | 對照 | 結果 |
 |---|---|
-| 同一串 F5 下，plant 與 JS 模擬（獨立的閉鏈動力學）的平台位姿 | heave／tilt／sway／fast 最大差 ≤ 0.015 mm、0.0032°（[`process/130`](process/130-plant-vs-js.png)） |
+| 主機串流同一串設定點，plant 與 JS 模擬（獨立的閉鏈動力學）的平台位姿 | heave／tilt／sway／fast 最大差 ≤ 0.015 mm、0.0032°（[`process/130`](process/130-plant-vs-js.png)） |
 | 頂板撐在 5°，球從中心放開 vs g(sinθ − c_r cosθ)/(1+k) | 乒乓球 +0.19 %、高爾夫球 +0.08 %（[`131`](process/131-ball-roll.png)） |
 | 30 mm 落下的反彈 e | 乒乓球 0.878（設 0.87）、高爾夫球 0.783（設 0.80，頂板退讓）（[`132`](process/132-ball-bounce.png)） |
 | 球靜置在水平頂板 1 s | 漂移 < 1e-4 mm |
 
 已知限制：plant 沒有馬達以外的延遲；球只和頂板圓柱接觸（滾出邊緣就掉下去，不會碰到頂座）。
 
+### 主機（`host/`）
+
+唯一的控制器，模擬與實機共用；PC 與 STM32G474 之間傳曲柄角（IK 在 PC 上）。
+
+| 模組 | 內容 |
+|---|---|
+| `machine.py` | USB 介面：`send(q)` 曲柄角（rad，web/kin q[0]，home = 0）、`status()` 最近一次編碼器讀數（時間、q、q̇）與驅動負載。`SimMachine` 是 plant 上的韌體：曲柄角 → 每顆一個 F5（N·(q − q_home)，speed 3000、acc 0），編碼器每 10 ms 讀一次（`controller-g474.md` §3 的 100 Hz）；`level(roll, pitch)` 設編碼器零點誤差（主機看不到） |
+| `host.py` | 每 tick（800 Hz）：模式給設定點 → 每腿都要能閉合，否則保持上一個可達的設定點並標 `unreachable` → 曲柄角（`balance/kin.py`，延續上一組的分支）。存最近 0.15 s 的設定點與編碼器讀數，供晚到的相機幀查「曝光當時的頂板姿態」（`belief`）。模式：`Hold`、`Follow`（腳本軌跡原樣串流） |
+| `modes.py` | `Balance`：相機 → 濾波器 → 平衡器（下兩節） |
+| `runner.py` | 主機 + 模擬機器 + 相機跑在 plant 的時鐘上：擾動 → 主機 tick（若到期，同一步送出）→ 一步 → 收到的幀 |
+
+FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton，之後沿用上次的 Jacobian（chord，每次一個 IK，~0.3 ms）。
+
 ### 相機與估測（主機看到的球）
 
 | 模組 | 內容 |
 |---|---|
 | `camera.py` | 針孔（焦距由 rig.json `camera.fov_v_deg`）+ 兩片壓克力（固定的 cover、跟著姿態轉的頂板）：平板只讓光線側移 t·(d_in/cosθ_in − d/cosθ)。`project`（點→像素，固定點迭代）、`backproject`（像素→頂板上某高度的平面，閉式）。`Sightline`：mj_ray 從鏡頭到球心，透明件（alpha<1）穿過，頂座、連桿會擋 |
-| `sensor.py` | `CameraSpec`：120 fps、延遲 20 ms、0.3 px 雜訊（後兩者**假設**；`Trial` 要求 1 個主機 tick ≤ 延遲 < 濾波器歷史 0.15 s）。球還沒放上（停放）時幀沒有位置。plant 用真實姿態成像，主機用它「以為」的姿態反投影：`pose="command"`（自己的指令；平台的落後、`Plant.offset` 的水平誤差都看不到）或 `"true"`（編碼器 + FK 的上限） |
+| `sensor.py` | 模擬機器上的相機。`CameraSpec`：120 fps、延遲 20 ms、0.3 px 雜訊（後兩者**假設**；`Trial` 要求 1 個主機 tick ≤ 延遲 < 濾波器歷史 0.15 s）。球還沒放上（停放）時幀沒有像素。用真實姿態成像，幀只帶像素；反投影是主機的事（`host/modes.py`），用它「以為」的姿態：`belief="command"`（當時生效的設定點；平台的落後、編碼器零點誤差都看不到）或 `"encoders"`（當時讀到的編碼器 → FK；同樣看不到零點誤差，而且讀取只有 100 Hz） |
 | `estimator.py` | 每軸 [p, v, b]（b：加速度偏差，吸收水平誤差、滾動阻力）；輸入 a = g 在頂板的切向分量/(1+k)，用主機預期的姿態。幀晚到時倒回曝光時刻更新、再用存下的輸入重播到現在（歷史 0.15 s） |
-| `loop.py` | `Trial`：每個主機 tick 預測 → 策略（只看估計值）→ `plant.command`；幀到就更正；`events` 排程擾動 |
+| `loop.py` | `Trial`：主機（Balance 模式：每 tick 預測 → 策略（只看估計值）→ 設定點；幀到就反投影、更正）＋ 模擬機器 ＋ 相機，跑在 plant 的時鐘上（`host/runner.py`）；`events` 排程擾動，`level` 設 home 水平誤差 |
 
 驗證（`uv run python -m balance.sensing` → `design/out/balance/sensing.{json,png}`；測試 `tests/test_balance_sensing.py`）：
 
@@ -99,7 +111,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 | 傾斜頂板上投影→反投影 | < 1e-8 mm |
 | 晚 20 ms 的幀 vs 準時的幀（合成數據） | 估計值與共變異數相同（< 1e-9） |
 | 未建模的 400 mm/s² 推力（`accel` 300） | 偏差 b 6 s 學到 ~90 %（`accel` 是白加速度的 √PSD，mm/s^1.5：速度 σ 每 √s 長這麼多；越大 b 學得越慢） |
-| 開迴路（頂板 ±1.5° 搖、高爾夫／乒乓球，pose=command） | 單幀 0.08 mm rms；濾波器「現在」的位置 0.20 mm、速度 6.8 mm/s rms；直接拿最新一幀當現在是 0.64–0.97 mm（延遲補償 ~4×）。`accel` 300 時是 0.115 mm、3 mm/s（[`process/134`](process/134-sensing.png)，當時的預設），預設改 1000 是為了閉迴路（下節） |
+| 開迴路（頂板 ±1.5° 搖、高爾夫／乒乓球，belief=command） | 單幀 0.08 mm rms；濾波器「現在」的位置 0.20 mm、速度 6.8 mm/s rms；直接拿最新一幀當現在是 0.64–0.97 mm（延遲補償 ~4×）。`accel` 300 時是 0.115 mm、3 mm/s（[`process/134`](process/134-sensing.png)，當時的預設），預設改 1000 是為了閉迴路（下節） |
 | 遮擋與出畫（home，5 mm 格點） | r ≤ 120 mm 全部看得到；被擋從 r ≈ 120 起、只在三組頂座方向（±10° 寬，如 −150° 附近）；出畫從 r = 125 起 |
 
 已知限制：球像取球心投影（實際擬合輪廓在視野邊緣偏 ~1 mm）；沒有動態模糊、曝光時間、滾動快門；延遲與像素雜訊待實測。
@@ -116,17 +128,17 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 
 走過的路（數據見 commit 訊息）：一階延遲 + 傾斜步階 → 12° 上下抖動（指令跳變，平台跟不上，主機對姿態的認知錯了，估計值被污染）；繞原點轉 → 球被甩飛；`accel` 300 → 彈指、推的衝量被偏差 b 吸走、再慢慢吐回來，球停在 4 mm 外（e = K_b·b̂/K_e）；固定 θ̈ 上限 → 把迴路自己的小修正也限速，0.37 mm 極限環。
 
-擾動（`uv run python -m balance.scenarios`；每次先在 home 0.3 s，再放球、開相機；「收斂」＝從此一直在目標 5 mm 內且貼著頂板（間隙 < 0.5 mm），且至少維持到結束前 0.5 s）：
+擾動（`uv run python -m balance.scenarios`；每次主機先在 home 平衡 0.3 s（沒有球），再放球；「收斂」＝從此一直在目標 5 mm 內且貼著頂板（間隙 < 0.5 mm），且至少維持到結束前 0.5 s）：
 
 | 擾動 | 高爾夫球 | 乒乓球 |
 |---|---|---|
-| 從 (60, −40) 靜止放開 | 0.79 s 進 5 mm，最終 0.05 mm rms | 0.81 s |
-| 中心，0.5 s 時彈 400 mm/s（無自轉：先滑，之後以 400/(1+k) 滾） | 0.90 s，最遠 56 mm | 0.88 s，49 mm |
+| 從 (60, −40) 靜止放開 | 0.76 s 進 5 mm，最終 0.08 mm rms | 0.81 s |
+| 中心，0.5 s 時彈 400 mm/s（無自轉：先滑，之後以 400/(1+k) 滾） | 0.89 s，最遠 56 mm | 0.88 s，49 mm |
 | 中心，水平推力（世界固定）600 mm/s² 等效 0.5 s | 0.71 s，最遠 17 mm | 0.71 s |
-| 從 30 mm 高落下、帶 170 mm/s 側向速度 | 0.73 s（彈跳停了才算；0.3 s 後最高仍彈 8.5 mm） | 1.13 s（20 mm） |
-| home 水平誤差 roll 1.5°、pitch −1°（主機不知道） | 估計值平均偏 0.25 mm（rms 0.4），真值停在 2.1 mm 外 | 2.1 mm |
+| 從 30 mm 高落下、帶 170 mm/s 側向速度 | 0.71 s（彈跳停了才算；0.3 s 後最高仍彈 7.8 mm） | 1.14 s（20 mm） |
+| home 水平誤差 roll 1.5°、pitch −1°（編碼器零點誤差，主機不知道） | 真值停在 2.2 mm 外 | 2.1 mm |
 
-水平誤差那一列不是控制誤差：主機用「自己以為的姿態」反投影（pose=command），頂板實際偏 1.8°，球心在頂板座標裡就偏 ~64 mm × 1.8° ≈ 2 mm，相機看不出來。要消掉只能量測水平（例如放球在中心時的靜態偏移）或用編碼器 FK 修正 home。
+水平誤差那一列不是控制誤差：主機用「自己以為的姿態」反投影（belief=command），頂板實際偏 1.8°，球心在頂板座標裡就偏 ~64 mm × 1.8° ≈ 2 mm，相機看不出來。誤差在編碼器零點，所以編碼器 FK 也看不出來；要消掉只能量測水平（例如放球在中心時的靜態偏移、或頂板上的傾角計）再校正零點。
 
 Monte Carlo（`uv run python -m balance.montecarlo -n 200`，種子 0）：擾動（偏置 r ≤ 90、彈 200–600 mm/s、推 300–800 mm/s² 0.2–0.8 s、落 10–40 mm）× 球 × 延遲 10–40 ms × 雜訊 0.2–1.0 px × 水平誤差每軸 ±1.5°：**200/200 收斂、無一掉落**；中位 0.74–0.99 s、p90 1.02–1.44 s、最慢 1.81 s（乒乓球落下，彈跳拖長）；最遠 114 mm（600 mm/s 的彈，板緣 140）；非落下的跳 ≤ 0.19 mm；穩態 rms 中位 1.4 mm（水平誤差造成，見上）。延遲、雜訊與收斂時間的相關係數 0.01、0.03：延遲補償有效（[`process/138`](process/138-balance-scenarios.png)、[`139`](process/139-balance-montecarlo.png)）。
 

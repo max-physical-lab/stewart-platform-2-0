@@ -10,6 +10,9 @@ import pytest
 
 from balance.ball import BALLS
 from balance.plant import Plant
+from host.host import Follow, Host
+from host.machine import SimMachine
+from host.runner import Runner
 from balance.validate import SCENARIOS, bounce, cross_check, rest, roll
 
 FLOOR = [0.02] * 3 + [0.01] * 3  # mm, deg: axes a scenario barely moves
@@ -45,11 +48,13 @@ def test_ball_stays_at_rest_on_the_level_plate(ball):
 def test_ball_state_follows_a_moving_plate():
     # plate rocking (roll ±8°, 3 Hz) with the ball rolling on it, off-center
     p = Plant("golf")
+    host = Host(p.rig)
+    host.mode = Follow(lambda t: [0, 0, 0, 8 * np.sin(2 * np.pi * 3 * t), 0, 0])
+    run = Runner(host, SimMachine(p))
     p.place_ball((40, 25))
     dt, rows = p.m.opt.timestep, []
     while p.t < 0.4:
-        p.command([0, 0, 0, 8 * np.sin(2 * np.pi * 3 * p.t), 0, 0])
-        p.step()
+        run.step()
         if p.t > 0.25:  # in full swing
             rows.append(p.ball_state())
     pos = np.array([r["pos"] for r in rows])

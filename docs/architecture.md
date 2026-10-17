@@ -54,6 +54,7 @@ mech/（Python）
 | 關節軸與 RUS 幾何 | `twin/rig.py`（從 CAD 量測） | 不要在 JS 裡手寫任何幾何常數 |
 | 運動學 | `web/kin/` | 純 JS ES module，node 與瀏覽器共用 |
 | 物理模型 | `twin/mjcf.py`（拓撲、伺服、阻尼）、`twin/mass.py` | `stewart.xml` 是生成物；`tests/test_mjcf.py` 用 web/kin（node，`tests/ik_poses.mjs`）驗證 |
+| 主機 | `host/`：唯一的控制器（模式 → 安全 → IK → 曲柄角），經 `machine.py` 的 USB 介面驅動模擬機器（`SimMachine`：plant 上的韌體）或實機 STM32 | `tests/test_host.py`；docs/simulation.md「主機」 |
 | 球平衡 plant | `balance/`（`plant.py` 把 `stewart.xml` 換上擬合伺服、反射慣量與球；`kin.py`、`servo.py`、`params.py` 是 web/kin、web/sim 的 Python 移植） | `tests/test_balance_parts.py` 逐件比對 JS；`balance/validate.py` 與 JS 模擬對照平台運動、與解析解對照球（docs/simulation.md 末節） |
 | 球的量測與估測 | `balance/camera.py`（針孔 + 壓克力側移，與 `twin/camera.py` 同一套 rig.json `camera`）、`sensor.py`、`estimator.py`、`loop.py` | `tests/test_balance_sensing.py`；`balance/sensing.py` 開迴路對真值（docs/simulation.md「相機與估測」） |
 | 球平衡控制 | `balance/control.py`（積分器鏈 LQR，傾斜繞「不拋球」的支點）、`scenarios.py`（擾動、指標）、`montecarlo.py` | `tests/test_balance_control.py`；docs/simulation.md「平衡器」 |

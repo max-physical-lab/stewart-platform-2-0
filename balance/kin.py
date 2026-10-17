@@ -1,11 +1,15 @@
-"""Pose <-> crank angles in Python for the host loop: web/kin's crank solve.
+"""Pose <-> crank angles in Python for the host: web/kin's crank solve, and FK.
 
 Pose = [x, y, z mm, roll, pitch, yaw deg] relative to home, rotating about
 the platform center: R = Rz(yaw)·Ry(pitch)·Rx(roll) (web/kin/math.js poseT).
 Only the crank angle is needed to drive a leg; it is web/kin/leg.js
 crankAngles (the RUS distance equation, two branches, the one nearest the
 previous angle kept). Angles are web/kin's q[0], i.e. the MJCF A joint's
-qpos. tests/test_balance_parts.py pins it to web/kin.
+qpos: 0 at home (the crank at its CAD angle). tests/test_balance_parts.py
+pins it to web/kin.
+
+`forward` inverts it (crank angles -> pose: what the host reads from the
+encoders), by Newton on the IK with a finite-difference Jacobian.
 """
 
 from __future__ import annotations
@@ -13,16 +17,22 @@ from __future__ import annotations
 import numpy as np
 
 DEG = np.pi / 180
-
-
-def _rot(w, a: float) -> np.ndarray:
-    k = np.array([[0, -w[2], w[1]], [w[2], 0, -w[0]], [-w[1], w[0], 0]])
-    return np.eye(3) + np.sin(a) * k + (1 - np.cos(a)) * k @ k
+HOME = np.zeros(6)
+FK_STEP = [1e-3] * 6  # pose units (mm, deg): the Jacobian's central difference
 
 
 def pose_rotation(roll: float, pitch: float, yaw: float) -> np.ndarray:
     """deg -> R = Rz(yaw)·Ry(pitch)·Rx(roll)."""
-    return _rot([0, 0, 1], yaw * DEG) @ _rot([0, 1, 0], pitch * DEG) @ _rot([1, 0, 0], roll * DEG)
+    cr, sr, cp, sp, cy, sy = (f(a * DEG) for a in (roll, pitch, yaw) for f in (np.cos, np.sin))
+    return np.array([[cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
+                     [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
+                     [-sp, cp * sr, cp * cr]])
+
+
+def euler_rates(roll: float, pitch: float, yaw: float) -> np.ndarray:
+    """E (deg in): world angular velocity = E·(roll, pitch, yaw rates)."""
+    cp, sp, cy, sy = np.cos(pitch * DEG), np.sin(pitch * DEG), np.cos(yaw * DEG), np.sin(yaw * DEG)
+    return np.array([[cy * cp, -sy, 0], [sy * cp, cy, 0], [-sp, 0, 1.0]])
 
 
 def pose_of(R: np.ndarray, offset_mm) -> np.ndarray:
@@ -37,37 +47,84 @@ def _wrap(x):
 
 
 class CrankIK:
-    """Crank angles (rad) of every leg for a pose, on the branch of `prev`."""
+    """Crank angles (rad) of every leg for a pose, on the branch of `prev`.
+    All legs at once: row i of each array is leg i."""
 
     def __init__(self, rig: dict):
         self.center = np.asarray(rig["platform"]["center"], float)
-        legs = []
+        w, pivot, e1, c, rod, upper = [], [], [], [], [], []
         for g in rig["legs"]:
             a = g["joints"][0]
-            p, w = np.asarray(a["point"], float), np.asarray(a["dir"], float)
-            w /= np.linalg.norm(w)
-            lower, upper = np.asarray(g["lower"], float), np.asarray(g["upper"], float)
-            pivot = p + w * ((lower - p) @ w)
-            r0 = lower - pivot
-            c = np.linalg.norm(r0)
-            e1 = r0 / c
-            legs.append({"w": w, "pivot": pivot, "c": c, "e1": e1, "e2": np.cross(w, e1),
-                         "rod": np.linalg.norm(upper - lower),  # derived, as web/kin
-                         "upper": np.asarray(g["mount"]["R"]) @ upper + g["mount"]["t"]})
-        self.legs = legs
+            p, wi = np.asarray(a["point"], float), np.asarray(a["dir"], float)
+            wi = wi / np.linalg.norm(wi)
+            lower, up = np.asarray(g["lower"], float), np.asarray(g["upper"], float)
+            pivot.append(p + wi * ((lower - p) @ wi))
+            r0 = lower - pivot[-1]
+            c.append(np.linalg.norm(r0))
+            w.append(wi)
+            e1.append(r0 / c[-1])
+            rod.append(np.linalg.norm(up - lower))  # derived, as web/kin
+            upper.append(np.asarray(g["mount"]["R"]) @ up + g["mount"]["t"])
+        self.w, self.pivot, self.e1 = np.array(w), np.array(pivot), np.array(e1)
+        self.e2 = np.cross(self.w, self.e1)
+        self.c, self.rod, self.upper = np.array(c), np.array(rod), np.array(upper)
+        self.n = len(c)
+        self._fk_J = None  # the last Newton Jacobian (forward)
+
+    def reach(self, pose, prev) -> tuple[np.ndarray, np.ndarray]:
+        """(crank angles, ok per leg); a leg that cannot close keeps prev."""
+        R = pose_rotation(*pose[3:])
+        t = self.center - R @ self.center + np.asarray(pose[:3], float)
+        u = self.upper @ R.T + t - self.pivot  # mount i at Tp·M_i: its upper center
+        a, b = np.einsum("ij,ij->i", u, self.e1), np.einsum("ij,ij->i", u, self.e2)
+        h = np.hypot(a, b)
+        k = (np.einsum("ij,ij->i", u, u) + self.c ** 2 - self.rod ** 2) / (2 * self.c)
+        ok = np.abs(k) <= h
+        base, d = np.arctan2(b, a), np.arccos(np.clip(k / h, -1, 1))
+        cands = _wrap(np.stack([base - d, base + d]))
+        prev = np.asarray(prev, float)
+        pick = np.abs(_wrap(cands - prev)).argmin(0)
+        return np.where(ok, cands[pick, np.arange(self.n)], prev), ok
 
     def solve(self, pose, prev) -> np.ndarray:
         """pose -> crank angles; raises ValueError where a leg cannot close."""
-        R = pose_rotation(*pose[3:])
-        t = self.center - R @ self.center + np.asarray(pose[:3], float)
-        out = np.empty(len(self.legs))
-        for i, g in enumerate(self.legs):
-            u = R @ g["upper"] + t - g["pivot"]  # mount i at Tp·M_i: its upper center
-            a, b = u @ g["e1"], u @ g["e2"]
-            h, k = np.hypot(a, b), (u @ u + g["c"] ** 2 - g["rod"] ** 2) / (2 * g["c"])
-            if abs(k) > h:
-                raise ValueError(f"pose {list(pose)} out of reach (leg {i})")
-            base, d = np.arctan2(b, a), np.arccos(k / h)
-            cands = _wrap(np.array([base - d, base + d]))
-            out[i] = cands[np.argmin(np.abs(_wrap(cands - prev[i])))]
-        return out
+        q, ok = self.reach(pose, prev)
+        if not ok.all():
+            raise ValueError(f"pose {list(pose)} out of reach (leg {', '.join(map(str, np.where(~ok)[0]))})")
+        return q
+
+    def jacobian(self, pose, prev) -> np.ndarray:
+        """dq/dx (rad per pose unit: mm, deg), central differences."""
+        cols = []
+        for k, h in enumerate(FK_STEP):
+            dx = np.zeros(6)
+            dx[k] = h
+            cols.append((self.solve(pose + dx, prev) - self.solve(pose - dx, prev)) / (2 * h))
+        return np.array(cols).T
+
+    def forward(self, q, guess=HOME, tol: float = 1e-10, iters: int = 12) -> np.ndarray:
+        """Crank angles -> pose from `guess`: the chord method on the last
+        Newton Jacobian (one IK per iteration; the encoders move little
+        between calls), Newton if that stalls; raises if neither converges."""
+        q = np.asarray(q, float)
+        x = None if self._fk_J is None else self._newton(q, guess, tol, iters, self._fk_J)
+        x = self._newton(q, guess, tol, iters, None) if x is None else x
+        if x is None:
+            raise ValueError(f"FK did not converge for q = {list(q)}")
+        return x
+
+    def _newton(self, q, guess, tol: float, iters: int, J) -> np.ndarray | None:
+        """Chord iterations on J, or Newton (J None); None if it stalls."""
+        x, last = np.array(guess, float), np.inf
+        for _ in range(iters):
+            err = q - self.solve(x, q)
+            e = np.abs(err).max()
+            if e < tol:
+                return x
+            if J is not None and e > 0.5 * last:
+                return None
+            last = e
+            if J is None:
+                self._fk_J = Jx = self.jacobian(x, q)
+            x = x + np.linalg.solve(J if J is not None else Jx, err)
+        return None

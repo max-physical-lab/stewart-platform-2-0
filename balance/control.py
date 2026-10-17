@@ -44,7 +44,7 @@ pose origin). A torsion-free tilt would make it second-order; not needed yet. Th
 fit_lag: the platform's tilt lag on the plant (the phase of the pose against
 a commanded sine about the pose origin, as a first-order lag; the loop tilts
 about the pivot, with a translation the legs add): the host's expected pose
-for the filter's input (balance/loop.py Trial.lag).
+for the filter's input (host/modes.py Balance.lag).
 
 Units: mm, s, deg (poses).
 """
@@ -55,6 +55,10 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy.linalg import solve_continuous_are
+
+from host.host import Follow, Host
+from host.machine import SimMachine
+from host.runner import Runner
 
 from .estimator import G_MM
 from .kin import pose_rotation
@@ -151,14 +155,16 @@ class Balancer:
 
 
 def fit_lag(make_plant, f: float = 4.0, amp: float = 3.0, settle: float = 0.5, cycles: int = 4) -> dict:
-    """Roll sine at f Hz on a fresh plant; the pose's phase -> τ = tan(−φ)/(2πf)."""
+    """Roll sine at f Hz streamed by the host to a fresh plant; the pose's
+    phase -> τ = tan(−φ)/(2πf)."""
     p = make_plant()
+    host = Host(p.rig)
+    host.mode = Follow(lambda t: [0, 0, 0, amp * np.sin(2 * np.pi * f * t), 0, 0])
+    run = Runner(host, SimMachine(p))
     t_end = settle + cycles / f
     ts, ys = [], []
     while p.t < t_end:
-        if p.host_due:
-            p.command([0, 0, 0, amp * np.sin(2 * np.pi * f * p.t), 0, 0])
-        p.step()
+        run.step()
         if p.t > settle and p.s % 5 == 0:
             ts.append(p.t)
             ys.append(p.pose()[3])

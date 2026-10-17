@@ -1,28 +1,26 @@
-"""The host loop around the plant: camera frames in, pose commands out.
+"""A balance trial on the simulated machine: the host balancing, logged.
 
-Each host tick (the plant's F5 rate): the estimator is advanced to now with
-the input it believed held since the last tick, the policy picks the next
-pose from the estimate, and the estimator learns what that pose will do to
-the ball. Frames update the estimator whenever they reach the host.
-
-The input model: the ball's acceleration on a plate at the pose the host
-expects the platform to have, the command through a first-order lag `lag`
-(s; 0: the command itself). The policy sees only the
-estimate, never the plant.
+The host (host/host.py, Balance mode: camera -> filter -> policy) drives the
+simulated machine (host/machine.py: firmware over the plant) on the plant's
+clock (host/runner.py); the camera (balance/sensor.py) watches the plant.
+The policy sees only the host's estimate, never the plant. `level` (deg,
+roll and pitch) mis-levels home: an encoder zero error the host cannot see.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable
 
 import numpy as np
 
-from .estimator import HISTORY, BallKF, KFSpec, ball_accel
+from host.host import Host
+from host.machine import SimMachine
+from host.modes import Balance, Policy
+from host.runner import Runner
+
+from .estimator import HISTORY, KFSpec
 from .plant import Plant
 from .sensor import CameraSpec, Sensor
-
-Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
 
 
 @dataclass
@@ -31,53 +29,39 @@ class Trial:
     policy: Policy
     camera: CameraSpec = CameraSpec()
     kf: KFSpec = KFSpec()
-    lag: float = 0.0  # s, command -> pose the estimator assumes
+    lag: float = 0.0  # s, setpoint -> pose the estimator assumes
     seed: int = 0
     events: list = field(default_factory=list)  # [(t, fn(plant))]: disturbances
+    rate: float = 800.0  # Hz, host ticks
+    belief: str = "command"  # the host's plate pose for reading frames (host/host.py)
+    level: tuple = (0.0, 0.0)  # deg, hidden mis-level of home
 
     def __post_init__(self):
-        if not 1 / self.plant.rate <= self.camera.latency < HISTORY:
+        if not 1 / self.rate <= self.camera.latency < HISTORY:
             raise ValueError(f"camera latency {self.camera.latency} s: the filter needs "
-                             f"one host tick ({1 / self.plant.rate} s) <= latency < {HISTORY} s")
-        self.sensor = Sensor(self.plant, self.camera, self.seed)
-        self.est = BallKF(self.plant.ball.k, self.kf)
-        self.expected = np.zeros(6)  # pose the host expects (lagged command)
-        self.cmd = np.zeros(6)
-        self.last = 0.0
-        self.events = sorted(self.events, key=lambda e: e[0])
-
-    def _tick(self, t: float) -> None:
-        dt = t - self.last
-        k = self.plant.ball.k
-        self.est.predict(t, ball_accel(self.expected, k))
-        if self.lag > 0 and dt > 0:
-            self.expected += (self.cmd - self.expected) * (1 - np.exp(-dt / self.lag))
-        self.cmd = np.asarray(self.policy(t, self.est.state()), float)
-        if self.lag <= 0:
-            self.expected = self.cmd.copy()
-        self.plant.command(self.cmd)
-        self.last = t
+                             f"one host tick ({1 / self.rate} s) <= latency < {HISTORY} s")
+        p = self.plant
+        self.machine = SimMachine(p)
+        self.machine.level(*self.level)
+        self.host = Host(p.rig, self.rate, self.belief)
+        self.sensor = Sensor(p, self.camera, self.seed)
+        self.mode = Balance(self.policy, p.ball.k, p.ball.radius * 1e3, self.sensor.cam, self.kf, self.lag)
+        self.host.mode = self.mode
+        self.runner = Runner(self.host, self.machine, self.sensor, self.events)
 
     def run(self, duration: float, log_every: float = 0.005) -> dict:
-        """Run to `duration` s; log truth, estimate, command and pose."""
+        """Run `duration` s on; log truth, estimate, setpoint and pose."""
         p, rows = self.plant, []
         every = round(log_every / p.m.opt.timestep)
         t_end = p.t + duration
         while p.t < t_end - 1e-12:
-            while self.events and self.events[0][0] <= p.t:
-                self.events.pop(0)[1](p)
-            if p.host_due:
-                self._tick(p.t)
-            p.step()
-            for f in self.sensor.update():
-                if f.xy is not None:
-                    self.est.correct(f.t, f.xy)
+            self.runner.step()
             if p.s % every == 0:
-                b, e = p.ball_state(), self.est.state()
+                b, e = p.ball_state(), self.mode.est.state()
                 nan2 = np.full(2, np.nan)
                 rows.append((p.t, b["pos"][:2], b["vel"][:2], e.get("pos", nan2), e.get("vel", nan2),
-                             e.get("bias", nan2), self.cmd.copy(), p.pose(), b["pos"][2]))
+                             e.get("bias", nan2), self.host.setpoint.copy(), p.pose(), b["pos"][2]))
         cols = ("t", "pos", "vel", "est_pos", "est_vel", "bias", "cmd", "pose", "gap")
         log = {c: np.array([r[i] for r in rows]) for i, c in enumerate(cols)}
-        log["frames"] = self.sensor.frames
+        log["frames"] = self.mode.frames
         return log

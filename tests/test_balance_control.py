@@ -8,6 +8,9 @@ from balance.estimator import ball_accel
 from balance.kin import pose_rotation
 from balance.plant import Plant
 from balance.scenarios import NAMED, run
+from host.host import Follow, Host
+from host.machine import SimMachine
+from host.runner import Runner
 
 
 def test_the_lqr_closes_a_stable_loop():
@@ -45,13 +48,17 @@ def _tilt_kick(about: np.ndarray) -> float:
     p = Plant("golf")
     p.place_ball((0, 0))
     p.advance(0.05)
+    host = Host(p.rig)
+    loop = Runner(host, SimMachine(p))
+
+    def ramp(dt: float) -> list:
+        R = pose_rotation(0, 6.0 * dt / 0.06, 0)
+        return [*(about - R @ about), 0, 6.0 * dt / 0.06, 0]
+
+    host.mode = Follow(ramp, 0.06)
     t0 = p.t
     while p.t < t0 + 0.06:
-        if p.host_due:
-            th = 6.0 * (p.t - t0) / 0.06
-            R = pose_rotation(0, th, 0)
-            p.command([*(about - R @ about), 0, th, 0])
-        p.step()
+        loop.step()
     v = p.ball_state()["vel"][0]
     gravity = 9810 * np.sin(np.radians(3)) / (1 + p.ball.k) * 0.06  # mean tilt 3° over 60 ms
     return abs(v - gravity)
