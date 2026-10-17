@@ -56,8 +56,8 @@ export function makeBallDash(right) {
         : ball.gap > 0.5 ? `in the air: ${num(ball.gap, 1, 5)} mm above the plate` : 'on the plate');
       const c = host.cam; // {t, px | null}: a host that reports what its camera gave it
       put(cam, c === undefined ? '' : !c ? 'camera: no frame yet'
-        : c.px ? `camera: seen at ${num(c.px[0], 0, 4)},${num(c.px[1], 0, 4)} px · `
-          + `${num(1e3 * (host.t - c.t), 0, 3)} ms ago` : 'camera: not seen (hidden or not yet in view)');
+        : c.px ? `camera ${num(c.px[0], 0, 4)},${num(c.px[1], 0, 4)} px · ${num(1e3 * (host.t - c.t), 0, 4)} ms ago`
+          : 'camera: ball not seen');
     },
   };
 }

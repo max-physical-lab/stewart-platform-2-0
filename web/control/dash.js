@@ -33,6 +33,8 @@ const ang = (a, b) => Math.max(...[3, 4, 5].map((k) => Math.abs(a[k] - b[k])));
 // costs a style and layout pass.
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const cls = (node, name) => { if (node.className !== name) node.className = name; };
+// a text in a box of fixed lines (.keep*): what does not fit is clipped, so the title has it all
+const told = (node, text) => { if (node.textContent !== text) node.textContent = node.title = text; };
 
 // A labelled bar against a full scale, with a tick at `limit` (fraction).
 function meter(label, klass, limit = null) {
@@ -74,7 +76,7 @@ export function makeDash(right, bottom, { rpmMax, torqueShare }) {
   // of detail, one each of clock and alarm; placed by the page (system.js)
   const word = el('div', { class: 'big' }, 'idle'), say = el('div', { class: 'say keep3' }, '');
   const detail = el('div', { class: 'muted keep2' }, '');
-  const clock = el('div', { class: 'muted line' }, ''), alarm = el('div', { class: 'alarm line' }, '');
+  const clock = el('div', { class: 'muted line' }, ''), alarm = el('div', { class: 'alarm keep2' }, '');
   const status = { word, say, alarm, detail, clock };
 
   // ---- tracking: how far the machine is behind its command and its target ----
@@ -108,14 +110,14 @@ export function makeDash(right, bottom, { rpmMax, torqueShare }) {
   function update(s) {
     put(word, s.status.text);
     cls(word, `big ${s.status.tone ?? ''}`);
-    put(say, s.status.say ?? '');
-    put(detail, s.status.detail ?? '');
+    told(say, s.status.say ?? '');
+    told(detail, s.status.detail ?? '');
     put(clock, `t ${num(s.t, 2)} s`);
 
     const toGoal = dist(s.pose, s.goal), lag = dist(s.pose, s.setpoint);
     track.push(s.t, [toGoal, lag]);
     put(trackNow, `to target ${num(toGoal, 2, 6)} mm ${num(ang(s.pose, s.goal), 2, 5)}°`
-      + ` · lag ${num(lag, 3, 6)} mm ${num(ang(s.pose, s.setpoint), 3, 5)}°`);
+      + `\nlag       ${num(lag, 3, 6)} mm ${num(ang(s.pose, s.setpoint), 3, 5)}°`);
 
     const rpm = s.qd ? s.qd.map((w) => Math.abs(w) * s.ratio * RPM) : null;
     const deg = 180 / Math.PI;
@@ -142,7 +144,7 @@ export function makeDash(right, bottom, { rpmMax, torqueShare }) {
     load.reset();
     word.textContent = text;
     word.className = 'big';
-    say.textContent = detail.textContent = clock.textContent = trackNow.textContent = '';
+    say.textContent = detail.textContent = clock.textContent = trackNow.textContent = say.title = detail.title = '';
     timeline.root.style.visibility = 'hidden';
   }
 
@@ -151,10 +153,10 @@ export function makeDash(right, bottom, { rpmMax, torqueShare }) {
   // sticky: stays until the next alert (a session that stopped)
   let alarmTimer = 0, stuck = false;
   function alert(text, sticky = false) {
-    alarm.textContent = alarm.title = text; // one line: the whole of it on hover
+    told(alarm, text); // two lines kept: a longer one whole on hover
     stuck = sticky;
     clearTimeout(alarmTimer);
-    if (!sticky) alarmTimer = setTimeout(() => { alarm.textContent = ''; }, ALARM_MS);
+    if (!sticky) alarmTimer = setTimeout(() => told(alarm, ''), ALARM_MS);
   }
   return { update, reset, alert, sticky: () => stuck, status };
 }

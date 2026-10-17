@@ -13,17 +13,20 @@ function sweep(lo, hi, d) {
   return out.filter((v) => v >= lo && v <= hi);
 }
 
-// [what, lo, hi, decimals, width]: the padded readouts the page prints
+// [what, lo, hi, decimals, width]: the padded readouts the pages print
 const RANGES = [
-  ['distance to target, mm', 0, 999.99, 2, 6],
-  ['angle to target, deg', 0, 99.99, 2, 5],
-  ['lag, mm', 0, 99.999, 3, 6],
-  ['lag angle, deg', 0, 9.999, 3, 5],
-  ['ball height above the plate, mm', 0, 999.9, 1, 5],
-  ['camera pixel', 0, 9999, 0, 4],
-  ['frame age, ms', 0, 999, 0, 3],
-  ['progress, %', 0, 100, 0, 3],
-  ['sim clock, s', 0, 99999.99, 2, 8],
+  ['Machine: distance to target, mm', 0, 999.99, 2, 6],
+  ['Machine: angle to target, deg', 0, 99.99, 2, 5],
+  ['Machine: lag, mm', 0, 99.999, 3, 6],
+  ['Machine: lag angle, deg', 0, 9.999, 3, 5],
+  ['Ball: height above the plate, mm', 0, 999.9, 1, 5],
+  ['Ball: camera pixel', 0, 9999, 0, 4],
+  ['Ball: frame age, ms', 0, 9999, 0, 4],
+  ['Move: progress, %', 0, 100, 0, 3],
+  ['replay: time, s', 0, 99.999, 3, 6],
+  ['replay: ball from target, mm', 0, 999.9, 1, 5],
+  ['replay: estimate off by, mm', 0, 99.99, 2, 5],
+  ['replay: tilt, deg', 0, 99.9, 1, 4],
 ];
 
 test('padded readouts keep one length over their range', () => {

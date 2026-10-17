@@ -4,9 +4,9 @@
 // read when the chart is laid out (the panel tokens are the same in both
 // themes); drawing waits for the next animation frame, happens at most once
 // per frame, and reads no layout (the width comes from a ResizeObserver).
-// The scale grows at once but shrinks only once the data have stayed under
-// the smaller scale for HOLD seconds: an axis flipping between 5 and 10 at
-// every bump is noise.
+// The scale grows at once but shrinks only after it has been bigger than the
+// data need for HOLD seconds (then to what they need): an axis flipping
+// between 5 and 10 at every bump is noise. A reset starts it afresh.
 const HOLD = 1; // s of data time
 const nice = (x) => { // 1, 2, 5 × 10ⁿ at or above x
   const p = 10 ** Math.floor(Math.log10(x)), m = x / p;
@@ -22,6 +22,7 @@ export function stripChart({ series, span = 4, height = 112, floor = 0.1, unit =
   const data = []; // [t, v0, v1, …]
   let pending = 0, w = 0, token = null, scale = 0, below = null; // below: data time the data fell under scale
   const redraw = () => { pending ||= requestAnimationFrame(draw); };
+  const clear = () => { data.length = 0; scale = 0; below = null; };
   const restyle = () => {
     const css = getComputedStyle(document.documentElement), at = new Map();
     token = (n) => { if (!at.has(n)) at.set(n, css.getPropertyValue(n).trim()); return at.get(n); };
@@ -85,11 +86,11 @@ export function stripChart({ series, span = 4, height = 112, floor = 0.1, unit =
     root: canvas,
     // a sample at time t (s); time going back (a replay looping) restarts the chart
     push(t, values) {
-      if (data.length && t < data[data.length - 1][0]) data.length = 0;
+      if (data.length && t < data[data.length - 1][0]) clear();
       data.push([t, ...values]);
       while (data.length && data[0][0] < t - span) data.shift();
       redraw();
     },
-    reset() { data.length = 0; redraw(); },
+    reset() { clear(); redraw(); },
   };
 }

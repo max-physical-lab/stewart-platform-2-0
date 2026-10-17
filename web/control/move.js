@@ -10,7 +10,7 @@ import { button, buttons, foldable, note, slider, wide } from './ui.js';
 // running() -> the host is connected; go(target, speed) sends the move.
 export function movePanel({ running, go: send, getTarget, check }) {
   let verdict = null, pendingGo = false, plan = null;
-  const status = note(1), info = note(2); // live lines: Go's progress, its plan
+  const status = note(2), info = note(2); // live lines: Go's progress (or why not), its plan
   const speed = slider({ label: 'speed', unit: '%', min: 5, max: 100, step: 5, value: 60, onInput: () => {} });
 
   function go() {

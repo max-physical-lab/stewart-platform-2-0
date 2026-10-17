@@ -143,9 +143,9 @@ table.grid th:first-child, table.grid td:first-child { text-align: left; padding
    many lines, empty or not. */
 table.grid { table-layout: fixed; }
 table.grid tr:first-child > :first-child { width: var(--label, 8ch); }
-table.grid td, table.grid th { white-space: pre; overflow: hidden; }
+table.grid td, table.grid th { white-space: pre; overflow: hidden; text-overflow: ellipsis; } /* never a cut digit */
 .line, .meter .val, .big { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
-.line { min-height: 1lh; } /* empty, it keeps its line */
+.line { height: 1lh; } /* empty, it keeps its line; a newline in it stays clipped */
 .keep1, .keep2, .keep3, .note:is(.keep1, .keep2):empty { display: -webkit-box; -webkit-box-orient: vertical;
   overflow: hidden; white-space: pre-wrap; }
 .keep3 { height: 3lh; -webkit-line-clamp: 3; }
@@ -169,10 +169,10 @@ table.grid td, table.grid th { white-space: pre; overflow: hidden; }
 .eyecam-view p { margin: 5px 0 0; color: var(--panel-muted); font-size: var(--text-dense); }
 
 /* ---------- small screens ----------
-   < 980: no room for the pose strip between the side docks (its table is
-   ~350 px); < 900: the panels drop to the lower right; < 640 (phone): the
+   < 1000: no room for the pose strip between the side docks (its fixed
+   columns need ~390 px for 7-character cells); < 900: the panels drop to the lower right; < 640 (phone): the
    System panel (with the status) and the controls on top, no instruments. */
-@media (max-width: 980px) {
+@media (max-width: 1000px) {
   .dock-bottom { display: none; }
 }
 @media (max-width: 900px) {

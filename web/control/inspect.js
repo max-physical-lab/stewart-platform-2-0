@@ -55,7 +55,8 @@ export function inspectPanel(app, getPose, { onResult = () => {}, focus = () => 
       }
       const n = rep.collisions.length;
       const clear = rep.minClearance === Infinity ? '> 1.5 mm everywhere' : `${rep.minClearance.toFixed(2)} mm`;
-      const text = n ? `target: ${n} collision${n > 1 ? 's' : ''}` : `target: no collisions · min clearance ${clear}`;
+      const m = rep.near.length, nearly = m ? ` · ${m} near miss${m > 1 ? 'es' : ''}` : ''; // the list shows 3 rows
+      const text = `${n ? `target: ${n} collision${n > 1 ? 's' : ''}` : `target: no collisions · min clearance ${clear}`}${nearly}`;
       result.set(text, n ? 'bad' : rep.near.length ? 'warn' : 'ok');
       // near misses too: the heat map paints them either way
       list.replaceChildren(...rep.collisions.map((c) => item(hitText(c), c.at)),

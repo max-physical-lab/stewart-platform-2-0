@@ -185,7 +185,7 @@ function build(app, link, first) {
       if (r.re === 'sim') slowAsked.clear();
     },
     error(e) { // the session's or the world's: every page
-      dash.alert(e.fatal ? `${e.message} — a new session starts when the page reconnects` : e.message, !!e.fatal);
+      dash.alert(e.fatal ? `${e.message} — a new session on reconnect` : e.message, !!e.fatal);
       // a restarted machine is at home: the leading page's sliders still say where to go
       if (e.restarted && mode === 'stream' && led) stream(pose.pose());
     },
