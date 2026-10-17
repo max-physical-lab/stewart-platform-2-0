@@ -12,8 +12,10 @@ geometry is certified before execution and timing only chooses when:
   streams to where the walk stopped, and reports why (`limit`). The stream
   filter's path between two certified poses is not a straight line while
   it turns (ASSUMED within the space's margin, motion_space.json `margin`).
-- move: the straight line from the setpoint, with the meshes, at Go; a
-  move that stops short is refused, with how far it gets.
+- move: the straight line from the setpoint, with the meshes, at Go (and
+  the way home a Script run or Balance plans first); a move that stops
+  short is refused, with how far it gets. Moves walk a platform of their
+  own: a refusal leaves the stream's cursor and limit as they were.
 Scripts are certified once (web/sim/scenarios.js walked in tests/space.test.mjs,
 host/scripts.py pinned to them in tests/test_space.py);
 the balancer's tilt stays inside its cap (balance/control.py).
@@ -32,6 +34,7 @@ class Safety:
         self.space = space or Space()
         if signature is not None and self.space.srv.signature != signature:
             raise RuntimeError(f"motion space {self.space.srv.signature} is not the plant's {signature}: npm run space")
+        self.mover = Space(self.space.srv)  # moves are certified on this one: the stream's platform stays put
         self.cursor = np.zeros(6)  # the last certified pose (the Space's platform is there)
         self.limit: str | None = None  # why the last stream target was cut short
 
@@ -49,10 +52,12 @@ class Safety:
 
     def move(self, start, target) -> None:
         """Refuse (ValueError) a straight move that leaves the space."""
-        self.start(start)
-        w = self.space.segment(target, meshes=True)
+        m = self.mover
+        m.reset()
+        m.segment(start, meshes=False)  # as near the setpoint as the space allows (on the stops: its edge)
+        w = m.segment(target, meshes=True)
         if w.stop is not None:
             end = ", ".join(f"{x:.1f}" for x in w.pose)
             raise ValueError(f"the move leaves the motion space at {100 * w.u:.0f} % ({w.stop['text']}); "
                              f"it gets as far as [{end}]")
-        self.cursor, self.limit = w.pose, None
+        self.limit = None

@@ -1,7 +1,8 @@
 """Scripted runs for the host (control page Script mode): web/sim/scenarios.js
 in Python. name -> Script(label, trajectory(t) -> offset [mm, deg] added to
-where the host's move home ends (ScriptRun; host/live.py plans it to zero
-until it reads motion_space.json's home), duration s, push (wrench, t0, t1) or None: a wrench on the platform
+where the host's move home ends (ScriptRun; host/live.py plans it to
+motion_space.json's home, Plant.home), duration s, push (wrench, t0, t1) or
+None: a wrench on the platform
 (N, N·m about its center, world frame: it does not turn with the plate)
 from t0 to t1 s into the script). The host streams the trajectory as it is
 (no shaping, no gate: the scripts are written inside the drives' limits

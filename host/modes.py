@@ -46,10 +46,11 @@ class Balance:
         self.seen = None  # the last of them
 
     def pose(self, t: float, host) -> np.ndarray:
-        if self.approach is not None:  # going to base first: the camera still reads, nothing is balanced
+        if self.approach is not None:  # going to base first: the filter runs (the camera reads), nothing is balanced
             plan, t0 = self.approach
             if t - t0 < plan.T:
                 self.expected, self.last = host.setpoint.copy(), t
+                self.est.predict(t, ball_accel(self.expected, self.k))
                 return plan(t - t0)
             self.approach = None
         dt = 0.0 if self.last is None else t - self.last

@@ -60,7 +60,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 
 ## 球與平台（`balance/`，球平衡的 plant）
 
-`balance/plant.py` 載入 `stewart.xml`（MjSpec），改成控制器實際面對的機器（只有物理，沒有主機：驅動器收 F5、沒人下指令就停在 home）。主機與韌體在 `host/`，見下節「主機」：
+`balance/plant.py` 載入 `stewart.xml`（MjSpec），改成控制器實際面對的機器（只有物理，沒有主機：驅動器收 F5、沒人下指令就停在零位）。主機與韌體在 `host/`，見下節「主機」：
 
 | 項目 | 內容 |
 |---|---|
@@ -98,7 +98,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 | `setpoint.py`、`motion.py` | 串流濾波器（臨界阻尼二階，加速度、速度依預算等比縮放）；`Motion` 模式：`stream(pose)`、`move(start, target, speed)`（靜止才接受），move 結束交給濾波器，串流命令在移動中以原速度接手 |
 | `runner.py` | 主機 + 模擬機器 + 相機跑在 plant 的時鐘上：擾動 → 主機 tick（若到期，同一步送出）→ 一步 → 收到的幀 |
 | `live.py` | 即時 session：主機 + 模擬機器（clocked 驅動器：每顆時脈 ±0.5 %、相位隨機，F5 延遲 1.7–2.7 ms 依相位；G474 計時器 ±50 ppm）+ 相機，在執行緒裡跟牆鐘跑（每 ~4 ms 一塊、最多 50 ms 模擬時間；跟不上就放慢，rt < 1，不跳步）。機器冷開機：沒通電的 plant 先自由落到 R1 擋塊（1.5 s），再以那裡為出廠校準的降落位開機（`firmware.py`），關著、躺著；Enable 之後才有模式，機器離開 on 就回 idle。訊息分兩類：主機命令（power、mode、stream、move、script、stopScript：實機一樣有）與 `sim` 動作（`world.py`：放球、落球、彈、推、拿走；換球、時間倍率、重置：實機上是手做的事或不存在）。命令來自某一頁，回覆（`refused {re, message}`、`planned`）只給那一頁；hello、frame（內容在 `report.py`）、`error`（session 或世界的事）給每一頁。Stream ↔ Move 不重設整形；壞命令只回 refused、什麼都不改（模式切換與重建都是全有或全無）；步進或組幀失敗就照原樣重建（on 則在 home、保留模式；否則冷開機），重建也失敗或 RETRY 內再失敗即 fatal。實測 rt 1.01（Stream 58 幀/s，Balance 含球與相機 39 幀/s） |
-| `safety.py` | 幾何安全：操作者送的目標先在運動空間（`twin/space.py`，web/motion 的同一套判定，node 子程序）認證才執行。一次查詢 2.3 ms（運動學）到 36 ms（含網格），每 tick 查不起，所以在執行前認證：串流目標從上一個認證點走直線（進 Stream 時從主機的 setpoint 起算，含 move 中途切入）（運動學：關節範圍，R1 範圍已含掃出的零件接觸），到不了就停在走得到的地方並回報原因；Move 在 Go 時以網格認證整條直線，離開就拒絕；腳本由 tests/space.test.mjs 認證（host/scripts.py 釘成同一份），開頭回 home 的直線在 Run 時像 Move 一樣認證。plant 的 MJCF 必須是同一個運動空間（signature）。串流整形在兩個認證點之間不是直線（ASSUMED 在 margin 內）；這層之下的網是驅動器的 0x9D：曲柄被送進擋塊會失速跳脫（實測：roll 30° 的 move 讓 L4 落後 5.3 rad 馬達角，202 ms 後跳脫） |
+| `safety.py` | 幾何安全：操作者送的目標先在運動空間（`twin/space.py`，web/motion 的同一套判定，node 子程序）認證才執行。一次查詢 2.3 ms（運動學）到 36 ms（含網格），每 tick 查不起，所以在執行前認證：串流目標從上一個認證點走直線（進 Stream 時從主機的 setpoint 起算，含 move 中途切入）（運動學：關節範圍，R1 範圍已含掃出的零件接觸），到不了就停在走得到的地方並回報原因；Move 在 Go 時以網格認證整條直線，離開就拒絕；腳本由 tests/space.test.mjs 認證（host/scripts.py 釘成同一份），開頭回 home 的直線在 Run 時像 Move 一樣認證，Balance 進場回 home 的直線亦同（move 在自己的一個平台上認證，被拒時串流的游標與 limit 不動）；平衡器繞樞軸傾斜的包絡（依球而異）尚未認證。plant 的 MJCF 必須是同一個運動空間（signature）。串流整形在兩個認證點之間不是直線（ASSUMED 在 margin 內）；這層之下的網是驅動器的 0x9D：曲柄被送進擋塊會失速跳脫（實測：roll 30° 的 move 讓 L4 落後 5.3 rad 馬達角，202 ms 後跳脫） |
 | `report.py` | 頁面與 session 的協議（命令、回覆、hello、frame）。主機告訴頁面的：hello（`balance.{target, settle, tiltMax}`、`sim.{k, drop, landed_mm, dwell}`：投球範圍 = `balance/scenarios.py` DROP 抽過的方形內切圓（r ≤ 60 mm、高 10–40 mm、|v| ≤ 141 mm/s），接球判定門檻同檔；`you` 由 `server.py` 補上）與 frame：`host`（實機主機會回報的：編碼器 FK、setpoint、目標 `target` 與設定它的頁 `targetBy`、估計值、電源 `power {state, drives, fault}`、串流被運動空間截住的原因 `limit`、Balance 時相機最後一幀 `cam {t, px}`）與 `sim`（真實頂板姿態、球、驅動負載、`k`、rt） |
 | `server.py` | aiohttp：靜態 web/（no-cache）、`/ws` 即時 session（第一個頁面連上才啟動、最後一個離開就停；所有頁面看同一台機器，各有 id）、`/runs/` 錄製。`/ws` 只服務本機頁面：Host 必須是 127.0.0.1／localhost／::1 且 Origin 要相符（擋 DNS rebinding）；命令裡的 NaN 拒收；寫給某頁的佇列超過 4 KB 就跳過該頁的幀；fatal 時關掉所有連線，頁面自動重連到新 session |
 | `scripts.py` | `web/sim/scenarios.js` 的 Python 版（Script 模式：先 min-jerk 回主機的 home（`motion_space.json` 的 home，`Plant.home`；Run 時像 Move 一樣認證這段直線），再以回程的終點為中心跑軌跡（偏移量）；push 類的擾動是資料 `(wrench, t0, t1)`，腳本開始時就排定在 plant 時鐘上，停止腳本即取消；世界座標，不隨頂板轉） |
@@ -125,7 +125,7 @@ FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton�
 | 晚 20 ms 的幀 vs 準時的幀（合成數據） | 估計值與共變異數相同（< 1e-9） |
 | 未建模的 400 mm/s² 推力（`accel` 300） | 偏差 b 6 s 學到 ~90 %（`accel` 是白加速度的 √PSD，mm/s^1.5：速度 σ 每 √s 長這麼多；越大 b 學得越慢） |
 | 開迴路（頂板 ±1.5° 搖、高爾夫／乒乓球，belief=command） | 單幀 0.08 mm rms；濾波器「現在」的位置 0.20 mm、速度 6.8 mm/s rms；直接拿最新一幀當現在是 0.64–0.97 mm（延遲補償 ~4×）。`accel` 300 時是 0.115 mm、3 mm/s（[`process/134`](process/134-sensing.png)，當時的預設），預設改 1000 是為了閉迴路（下節） |
-| 遮擋與出畫（home，5 mm 格點） | r ≤ 120 mm 全部看得到；被擋從 r ≈ 120 起、只在三組頂座方向（±10° 寬，如 −150° 附近）；出畫從 r = 125 起 |
+| 遮擋與出畫（零位，5 mm 格點） | r ≤ 120 mm 全部看得到；被擋從 r ≈ 120 起、只在三組頂座方向（±10° 寬，如 −150° 附近）；出畫從 r = 125 起 |
 
 已知限制：球像取球心投影（實際擬合輪廓在視野邊緣偏 ~1 mm）；沒有動態模糊、曝光時間、滾動快門；延遲與像素雜訊待實測。
 
@@ -141,7 +141,7 @@ FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton�
 
 走過的路（數據見 commit 訊息）：一階延遲 + 傾斜步階 → 12° 上下抖動（指令跳變，平台跟不上，主機對姿態的認知錯了，估計值被污染）；繞原點轉 → 球被甩飛；`accel` 300 → 彈指、推的衝量被偏差 b 吸走、再慢慢吐回來，球停在 4 mm 外（e = K_b·b̂/K_e）；固定 θ̈ 上限 → 把迴路自己的小修正也限速，0.37 mm 極限環。
 
-擾動（`uv run python -m balance.scenarios`；每次主機先在 home 平衡 0.3 s（沒有球），再放球；「收斂」＝從此一直在目標 5 mm 內且貼著頂板（間隙 < 0.5 mm），且至少維持到結束前 0.5 s）：
+擾動（`uv run python -m balance.scenarios`；每次主機先在零位平衡 0.3 s（沒有球；離線試驗 `balance/loop.py` 都在零位，即時機器在 home），再放球；「收斂」＝從此一直在目標 5 mm 內且貼著頂板（間隙 < 0.5 mm），且至少維持到結束前 0.5 s）：
 
 | 擾動 | 高爾夫球 | 乒乓球 |
 |---|---|---|

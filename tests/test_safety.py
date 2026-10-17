@@ -35,3 +35,13 @@ def test_a_move_out_of_the_space_is_refused_with_how_far_it_gets(safety):
 def test_a_plant_built_for_another_space_is_refused(safety):
     with pytest.raises(RuntimeError, match="npm run space"):
         Safety(signature="00000000", space=safety.space)
+
+
+def test_a_refused_move_leaves_the_stream_where_it_was(safety):
+    safety.start(np.zeros(6))
+    safety.stream([0, 0, 0, 30, 0, 0])  # stopped short at the crank stop, and why
+    cursor, limit = safety.cursor.copy(), safety.limit
+    with pytest.raises(ValueError, match="leaves the motion space"):
+        safety.move(np.zeros(6), [0, 0, 0, 30, 0, 0])
+    assert np.allclose(safety.cursor, cursor) and safety.limit == limit
+    assert np.allclose(safety.stream([0, 0, 0, 5, 0, 0]), [0, 0, 0, 5, 0, 0])  # walked from that cursor

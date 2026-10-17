@@ -52,7 +52,8 @@ class Power:
         self.state, self.fault, self.trip_only, self.braked = "fault", why, trip, braked
         if not hold_target:  # the others hold where they are; a silent host: the last targets (§5)
             self.target = self.N * (self.q - self.c)
-        self._f5_all()
+        if not braked:  # braking (F7): let it finish, an F5 here would end the deceleration
+            self._f5_all()
 
     def _say(self, why: str) -> None:
         """Add a cause to the fault (a clear from off has none yet); once each
@@ -109,6 +110,7 @@ class Power:
                 raise ValueError(f"clear: not only stall trips ({self.fault}): Release, then Enable")
             running = all(d == "on" for d in self.drives if d != "tripped")
             self.clear_to = "stopped" if s == "fault" and running else "off"
+            self.trip_only = True  # from off: only these trips are left
             for i in tripped:
                 self._tx(i, 2, drives[i].clear)
                 self.drives[i] = "clearing"
