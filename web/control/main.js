@@ -11,39 +11,44 @@
 import { boot } from '../boot.js';
 import { makeBar } from './bar.js';
 import { cameraCard, centerBetweenDocks } from './camera.js';
+import { makeDash } from './dash.js';
 import { makeGhost } from './ghost.js';
 import { inspectPanel } from './inspect.js';
 import { makeLive } from './live.js';
 import { movePanel } from './move.js';
 import { posePanel } from './pose.js';
 import { simPanel } from './simpanel.js';
-import { card, el, note } from './ui.js';
+import { el } from './ui.js';
 
 const HOME = [0, 0, 0, 0, 0, 0];
 const left = document.getElementById('left'), right = document.getElementById('right');
+const bottom = document.getElementById('bottom');
 const loading = document.getElementById('loading');
 
 async function main() {
-  const readout = el('pre', { class: 'readout' });
-  const app = await boot(document.body, readout);
+  // sim/view.js writes a text readout of a playback; the panels replace it here
+  const app = await boot(document.body, el('pre'));
   loading.remove();
   const ghost = makeGhost(app);
   let mode = null;
 
-  // ---- live engine telemetry (Stream / Move) ----
-  const liveNote = note(), liveText = el('pre', { class: 'readout' });
-  const liveCard = card('Live engine', liveNote.root, liveText);
-  const fmt = (a, d = 2) => a.map((x) => x.toFixed(d).padStart(7)).join('');
+  const dash = makeDash(right, bottom);
+
+  // ---- live engine telemetry (Stream / Move) -> panels ----
+  const SETTLED = 0.05; // mm and deg: closer than this counts as there (the servo's P droop is ~0.02 mm)
+  function liveStatus(f, goal) {
+    const rt = `real time ×${f.rt.toFixed(2)}${f.rt < 0.95 ? ' (this machine is behind)' : ''}`;
+    if (f.unreachable) return { text: 'holding', detail: 'setpoint unreachable: the last reachable one is held', tone: 'alarm' };
+    if (f.move) return { text: `moving ${(100 * f.move.progress).toFixed(0)} %`, detail: rt, tone: 'hot' };
+    const near = Math.hypot(...[0, 1, 2].map((k) => f.pose[k] - goal[k])) < SETTLED
+      && Math.max(...[3, 4, 5].map((k) => Math.abs(f.pose[k] - goal[k]))) < SETTLED;
+    if (near) return { text: 'at target', detail: rt, tone: 'fine' };
+    return { text: mode === 'move' ? 'waiting for Go' : 'tracking', detail: rt, tone: 'cool' };
+  }
   function onFrame(f) {
-    const err = f.pose.map((x, k) => x - f.setpoint[k]), tgt = pose.pose();
-    const toTarget = Math.hypot(...f.pose.slice(0, 3).map((x, k) => x - tgt[k]));
-    const tq = Math.max(...f.torqueRange.flatMap(([lo, hi]) => [Math.abs(lo), Math.abs(hi)])) / f.saturation;
-    const rpm = Math.max(...f.qd.map(Math.abs)) * f.ratio * 60 / (2 * Math.PI);
-    liveNote.set(f.unreachable ? 'setpoint unreachable: holding the last reachable one'
-      : `real time ×${f.rt.toFixed(2)}`, f.unreachable ? 'bad' : f.rt < 0.95 ? 'warn' : '');
-    liveText.textContent = `t ${f.t.toFixed(2)} s   to target ${toTarget.toFixed(2)} mm\n`
-      + `pose     ${fmt(f.pose)}\nlag      ${fmt(err, 3)}\n`
-      + `torque ${(100 * tq).toFixed(0)} % of ceiling   motor ${rpm.toFixed(0)} RPM`;
+    const goal = pose.pose();
+    dash.update({ ...f, goal, status: liveStatus(f, goal),
+      progress: f.move && { f: f.move.progress, label: `${(f.move.progress * f.move.T).toFixed(2)}/${f.move.T.toFixed(2)} s` } });
     move.progress(f.move);
   }
   const live = makeLive(app, { onFrame, onPlan: (p) => move.planned(p), onError: (m) => move.failed(m) });
@@ -56,20 +61,28 @@ async function main() {
   });
   const inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v) });
   const move = movePanel({ live, getTarget: pose.pose, check: inspect.check });
-  const script = simPanel(app, readout, {
-    onStart: () => {}, onFrame: (r) => ghost.setPose(r.target),
-    onStop: () => { app.kin.setPose(HOME); ghost.setPose(HOME); },
+  const script = simPanel(app, {
+    onStart: () => dash.reset('computing…'),
+    onFrame: (r, res, name) => {
+      ghost.setPose(r.target);
+      const t0 = res.log[0].t, T = res.log[res.log.length - 1].t - t0;
+      dash.update({ ...r, setpoint: r.target, goal: r.target, saturation: res.saturation, ratio: res.ratio,
+        status: { text: 'playing', detail: `${name} · computed in ${(res.computeMs / 1e3).toFixed(1)} s`, tone: 'cool' },
+        progress: { f: (r.t - t0) / T, label: `${(r.t - t0).toFixed(2)}/${T.toFixed(2)} s` } });
+    },
+    onStop: () => { app.kin.setPose(HOME); ghost.setPose(HOME); dash.reset(); },
   });
   const [, showCard] = inspect.root;
-  left.append(pose.root, move.root, script.root, liveCard, inspect.collide, showCard, cameraCard(app.v));
-  const fit = centerBetweenDocks(app.v, left, right);
+  left.append(pose.root, move.root, script.root, inspect.collide, showCard, cameraCard(app.v));
+  const fit = centerBetweenDocks(app.v, left, right, bottom);
 
-  const shown = { script: [script.root], stream: [pose.root, liveCard, inspect.collide],
-    move: [pose.root, move.root, liveCard, inspect.collide] };
+  const shown = { script: [script.root], stream: [pose.root, inspect.collide],
+    move: [pose.root, move.root, inspect.collide] };
   function setMode(m) {
     if (m === mode) return;
     mode = m;
-    for (const c of [pose.root, move.root, script.root, liveCard, inspect.collide]) c.hidden = !shown[m].includes(c);
+    for (const c of [pose.root, move.root, script.root, inspect.collide]) c.hidden = !shown[m].includes(c);
+    dash.reset(m === 'script' ? 'pick a scenario, Run' : 'starting…');
     if (m === 'script') {
       live.stop();
       app.kin.setPose(HOME);

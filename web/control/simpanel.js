@@ -2,7 +2,7 @@
 // (web/sim/scenarios.js) through the motor-to-platform simulation in a worker
 // (sim/worker.js; the page stays live and Stop cancels), then play it back on
 // the model; the readout (pose, error, motor torque, RPM) is written by
-// sim/view.js. Stopping hands the model back to the pose sliders.
+// the panels (onFrame). Stopping hands the model back to the pose sliders.
 import { SCENARIOS } from '../sim/scenarios.js';
 import { button, buttons, card, checkbox, el, note, select } from './ui.js';
 
@@ -10,8 +10,8 @@ import { button, buttons, card, checkbox, el, note, select } from './ui.js';
 const RATES = [400, 800, 1000];
 const SPEEDS = [0.1, 0.25, 0.5, 1];
 
-// onFrame(logEntry) for every played frame (the target ghost, panels).
-export function simPanel(app, readout, { onStart, onStop, onFrame = null }) {
+// onFrame(logEntry, run, name) for every played frame (the target ghost, panels).
+export function simPanel(app, { onStart, onStop, onFrame = () => {} }) {
   if (!app.sim) {
     return { root: card('Simulation',
       el('p', { class: 'note warn' }, 'needs assets/servo.json and the gearbox build (npm run assets)')),
@@ -61,7 +61,8 @@ export function simPanel(app, readout, { onStart, onStop, onFrame = null }) {
       worker = null;
       if (data.error) { stop(); status.set(data.error, 'bad'); return; }
       status.set(`playing${looping ? ' (loop)' : ''} · computed in ${elapsed()}`);
-      app.sim.play(data.res, { playback: +speed.get(), loop: looping, label: name, onFrame })
+      app.sim.play(data.res, { playback: +speed.get(), loop: looping, label: name,
+        onFrame: (r, res) => onFrame(r, res, name) })
         .then(() => { if (!looping && playing && id === runs) status.set('done — Stop returns to the sliders'); });
     };
     w.postMessage({ scenario: name, opts: { rate: +rate.get() },
@@ -71,6 +72,6 @@ export function simPanel(app, readout, { onStart, onStop, onFrame = null }) {
   const runBtn = button('Run', run, true);
   const root = card('Script (motor → platform)',
     scenario.root, describe.root, rate.root, speed.root, loop.root,
-    buttons(runBtn, button('Stop', stop)), status.root, readout);
+    buttons(runBtn, button('Stop', stop)), status.root);
   return { root, stop, playing: () => playing };
 }

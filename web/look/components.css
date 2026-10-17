@@ -2,6 +2,9 @@
    full-window canvas: .bar (top center pills), .dock-left (light cards),
    .dock-right / .dock-bottom (dark instrument panels). */
 
+/* the hidden attribute wins over any component's display */
+[hidden] { display: none !important; }
+
 /* ---------- layout regions ---------- */
 .bar { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 3;
   display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 24px); }
@@ -74,11 +77,13 @@ select { font-family: var(--font-ui); width: auto; }
 .panel ul { margin: 4px 0 0; padding-left: 14px; }
 
 /* meter: label | track with fill (and an optional limit tick) | value */
-.meter { display: grid; grid-template-columns: 52px 1fr 70px; gap: 8px; align-items: center; margin: 3px 0; }
+.meter { display: grid; grid-template-columns: 52px 1fr 70px; gap: 8px; align-items: center; margin: 1px 0; }
 .meter .track { position: relative; height: 7px; background: var(--panel-grid); border-radius: 2px; overflow: hidden; }
 .meter .fill { position: absolute; inset: 0 auto 0 0; background: var(--amber); border-radius: 2px; }
 .meter .fill.cool { background: var(--sky); } .meter .fill.alarm { background: var(--red); }
 .meter .val { text-align: right; }
+.meter .tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--panel-ink); opacity: 0.6; }
+.dock-bottom > .panel { flex: 1; max-width: 680px; }
 
 /* small data table (per leg) */
 table.grid { width: 100%; border-collapse: collapse; font: 11px var(--font-mono); }

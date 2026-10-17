@@ -92,6 +92,11 @@
 | 84 | ![](84-control-page-collision-ik-reachable-but-colliding.jpg) | z −20 mm、pitch 11°：IK 可達但有 19 處碰撞（腿 4/5 連桿撞自己的馬達座與輸出輪、腿 0/4/5 R1 超出 25.7° 極限）→「IK 可達」不等於可行，所以預設「每次移動後自動檢查碰撞」 |
 | 85 | ![](85-control-page-sim-worker-playback.jpg) | 模擬改在 Web Worker 計算：sway 在主執行緒算 27 s 會凍住頁面（node 6.8 s），改後頁面持續可操作、Stop 可取消；播放時讀數顯示姿態、誤差、馬達轉矩、RPM |
 | 86 | ![](86-control-page-phone-dark.jpg) | 手機寬度（375 px）＋深色：面板預設收合，直式畫面把 camera.zoom 降到 1.4·寬/高，讓底座整個放得下；無水平捲動 |
+| 87 | ![](87-dashboard-stream-at-target.jpg) | 新外觀＋儀表板（Stream）：滑桿 z 30 → 實體跟著半透明目標；Tracking 圖的「到目標距離」（琥珀）一次 30 mm 峰值後收斂、lag（藍）≤ 0.03 mm；Drives 轉矩峰值約 50 %；停下後 z 29.98，0.02 mm 是伺服純 P 的下垂量 |
+| 88 | ![](88-dashboard-move-target-collides.jpg) | Move：目標 x 20、pitch 12° 時腿 5 的 R1 到 34.5°（極限 25.7°）→ Go 被擋住，機台不動，只有 ghost 移到目標 |
+| 89 | ![](89-dashboard-move-timeline.jpg) | Move：x 15、z 20，速度 10 % → T 1296 ms（最快 130 ms，受腿 1 轉矩限制）；底部時間軸 1.17/1.30 s；轉矩和轉速曲線是平滑的 min-jerk 鐘形；抵達誤差 0.02 mm |
+| 90 | ![](90-dashboard-script-sway.jpg) | Script（sway）：在 worker 計算 4.6 s 後播放，同一組面板顯示 lag 約 0.3 mm、腿 2 轉矩 41 %、494 RPM；Cranks 表顯示每腿的關節空間誤差 |
+| 91 | ![](91-dashboard-dark.jpg) | 深色主題：卡片與舞台改用深色 token，儀表面板兩種主題相同 |
 
 ## 結論
 

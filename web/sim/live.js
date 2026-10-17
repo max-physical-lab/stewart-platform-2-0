@@ -74,8 +74,8 @@ function tick() {
 
 function frame() {
   const st = sim.state(), env = sim.takeEnvelope();
-  postMessage({ type: 'frame', t: st.t, pose: st.pose, setpoint: st.target, q: st.q, qd: st.qd,
-    motorTorque: st.motorTorque, torqueRange: env, saturation: sim.saturation, ratio: sim.ratio,
+  postMessage({ type: 'frame', t: st.t, pose: st.pose, setpoint: st.target, q: st.q, qTarget: st.qTarget,
+    qd: st.qd, motorTorque: st.motorTorque, torqueRange: env, saturation: sim.saturation, ratio: sim.ratio,
     rt: rtWall > 0 ? rtSim / rtWall : 1, unreachable,
     move: move ? { progress: Math.min(1, (st.t - move.t0) / move.plan.T), T: move.plan.T } : null });
   rtSim = rtWall = 0;
