@@ -3,7 +3,8 @@
 // A pinhole at the spec FOV on the 4:3 sensor; the acrylic's refraction is
 // not rendered (rig.json camera.home_plate_top has its effect). Only the
 // machine itself is in the shot, and what it would see on it (a ball:
-// userData.inShot): no ghost, heat map, pedestal or pick glow.
+// userData.inShot): no ghost, heat map, pedestal or pick glow; over it, the
+// host's detection of the ball (mark).
 //
 // A floating dark panel: drag it by its title, collapse it to the title,
 // widen it from its corner, try another lens with the FOV slider (across the
@@ -70,9 +71,15 @@ export function eyeCam(app) {
     root.style.top = `${state.y}px`;
   };
 
-  let dirty = true, sky = token('--stage-sky') || '#e6e7e3';
+  let dirty = true, sky, ink, font; // the theme's: the picture's sky, the mark's color and font
+  const theme = () => {
+    sky = token('--stage-sky') || '#e6e7e3';
+    ink = token('--sky') || '#7cc3ee';
+    font = token('--font-mono') || 'monospace';
+  };
+  theme();
   const redraw = () => { dirty = true; v.render(); };
-  v.stage.watchTheme(() => { sky = token('--stage-sky') || sky; redraw(); });
+  v.stage.watchTheme(() => { theme(); redraw(); });
   function open(on) {
     state.open = on;
     shut(body, !on);
@@ -178,6 +185,7 @@ export function eyeCam(app) {
     try {
       renderer.render(scene, eye);
       ctx.drawImage(buf, 0, buf.height - px.w, px.z, px.w, 0, 0, canvas.width, canvas.height);
+      drawMark();
     } finally {
       for (const o of hidden) o.visible = true;
       for (const [mat, k] of glowing.splice(0)) mat.emissiveIntensity = k;
@@ -188,7 +196,43 @@ export function eyeCam(app) {
     }
   });
 
+  // The host's detection (Balance mode): the pixel of the last frame it got,
+  // on the real lens (rig.json fov_v_deg) and through the acrylic, drawn
+  // along its ray, so it lands right whatever FOV this window shows; the
+  // picture is a pinhole without refraction, so the two differ by the slabs'
+  // shift (< ~1 mm on the plate). seen: [u, v] px | null (not seen) |
+  // undefined (no overlay).
+  let seen;
+  const f = rh / 2 / Math.tan((cam.fov_v_deg * Math.PI) / 360); // the lens, px
+  const right = new THREE.Vector3(...cam.right), up = new THREE.Vector3(...cam.up);
+  const ray = new THREE.Vector3();
+  function drawMark() {
+    if (seen === undefined) return;
+    const s = canvas.width / 320; // sizes as at the default width
+    ctx.font = `${11 * s}px ${font}`;
+    ctx.fillStyle = ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.5 * s;
+    if (seen === null) { ctx.fillText('ball not seen', 8 * s, 16 * s); return; }
+    ray.set(...cam.dir).addScaledVector(right, (seen[0] - rw / 2) / f).addScaledVector(up, -(seen[1] - rh / 2) / f);
+    const p = ray.add(eye.position).project(eye); // NDC
+    const x = ((p.x + 1) / 2) * canvas.width, y = ((1 - p.y) / 2) * canvas.height, r = 9 * s;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, 2 * Math.PI);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      ctx.moveTo(x + dx * r * 0.5, y + dy * r * 0.5);
+      ctx.lineTo(x + dx * r * 1.6, y + dy * r * 1.6);
+    }
+    ctx.stroke();
+  }
+
   setFov(+state.fov);
   settled(() => open(state.open)); // the remembered state, without its animation
-  return { root, open, setFov };
+  return {
+    root, open, setFov,
+    mark(m) {
+      if (m === seen || (m && seen && m[0] === seen[0] && m[1] === seen[1])) return;
+      seen = m;
+      redraw();
+    },
+  };
 }

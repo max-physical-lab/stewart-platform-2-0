@@ -95,10 +95,11 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 | `plan.py` | `plan_move`：直線 min-jerk，T_min 由轉速（1500 RPM）與轉矩（含 F5 階梯抖動，佔上限 0.8）閉式求得，與 JS 版差 < 0.01 %。`StreamBudget`：串流濾波器在當下姿態的關節空間預算（W、C 與 JS 逐位相同） |
 | `setpoint.py`、`motion.py` | 串流濾波器（臨界阻尼二階，加速度、速度依預算等比縮放）；`Motion` 模式：`stream(pose)`、`move(start, target, speed)`（靜止才接受），move 結束交給濾波器，串流命令在移動中以原速度接手 |
 | `runner.py` | 主機 + 模擬機器 + 相機跑在 plant 的時鐘上：擾動 → 主機 tick（若到期，同一步送出）→ 一步 → 收到的幀 |
-| `live.py` | 即時 session：主機 + 模擬機器（每腿命令延遲在 bench 量到的 1.7–2.8 ms 內隨機，六顆一起的偏斜待實測）+ 相機，在執行緒裡跟牆鐘跑（每 ~4 ms 一塊、最多 50 ms 模擬時間；跟不上就放慢，rt < 1，不跳步）。訊息分兩類：主機命令（mode、stream、move、script、stopScript：實機一樣有）與 `sim` 動作（`world.py`：放球、落球、彈、推、拿走；換球、時間倍率、重置：實機上是手做的事或不存在）。命令來自某一頁，回覆（`refused {re, message}`、`planned`）只給那一頁；hello（含 `you`、`balance.{target, settle}`、`sim.k`）、frame、`error`（session 或世界的事）給每一頁。幀分 `host`（實機主機會回報的：編碼器 FK、setpoint、目標 `target` 與設定它的頁 `targetBy`、估計值）與 `sim`（真實頂板姿態、球、驅動負載、`k`、rt）。Stream ↔ Move 不重設整形；壞命令只回 refused、什麼都不改（模式切換與重建都是全有或全無）；步進或組幀失敗就在 home 重建、保留模式，重建也失敗或 RETRY 內再失敗即 fatal。實測 rt 1.01（Stream 58 幀/s，Balance 含球與相機 39 幀/s） |
+| `live.py` | 即時 session：主機 + 模擬機器（每腿命令延遲在 bench 量到的 1.7–2.8 ms 內隨機，六顆一起的偏斜待實測）+ 相機，在執行緒裡跟牆鐘跑（每 ~4 ms 一塊、最多 50 ms 模擬時間；跟不上就放慢，rt < 1，不跳步）。訊息分兩類：主機命令（mode、stream、move、script、stopScript：實機一樣有）與 `sim` 動作（`world.py`：放球、落球、彈、推、拿走；換球、時間倍率、重置：實機上是手做的事或不存在）。命令來自某一頁，回覆（`refused {re, message}`、`planned`）只給那一頁；hello、frame（內容在 `report.py`）、`error`（session 或世界的事）給每一頁。Stream ↔ Move 不重設整形；壞命令只回 refused、什麼都不改（模式切換與重建都是全有或全無）；步進或組幀失敗就在 home 重建、保留模式，重建也失敗或 RETRY 內再失敗即 fatal。實測 rt 1.01（Stream 58 幀/s，Balance 含球與相機 39 幀/s） |
+| `report.py` | 主機告訴頁面的：hello（`you`、`balance.{target, settle, tiltMax}`、`sim.{k, drop, landed_mm, dwell}`：投球範圍 = `balance/montecarlo.py` DROP，接球判定門檻 = `balance/scenarios.py`）與 frame：`host`（實機主機會回報的：編碼器 FK、setpoint、目標 `target` 與設定它的頁 `targetBy`、估計值、Balance 時相機最後一幀 `cam {t, px}`）與 `sim`（真實頂板姿態、球、驅動負載、`k`、rt） |
 | `server.py` | aiohttp：靜態 web/（no-cache）、`/ws` 即時 session（第一個頁面連上才啟動、最後一個離開就停；所有頁面看同一台機器，各有 id）、`/runs/` 錄製。`/ws` 只服務本機頁面：Host 必須是 127.0.0.1／localhost／::1 且 Origin 要相符（擋 DNS rebinding）；命令裡的 NaN 拒收；寫給某頁的佇列超過 4 KB 就跳過該頁的幀；fatal 時關掉所有連線，頁面自動重連到新 session |
 | `scripts.py` | `web/sim/scenarios.js` 的 Python 版（Script 模式：先 min-jerk 回 home，再跑軌跡；push 類的擾動是資料 `(wrench, t0, t1)`，腳本開始時就排定在 plant 時鐘上，停止腳本即取消；世界座標，不隨頂板轉） |
-| `world.py` | 模擬世界的手（實機上是人做的事，主機只看到效果）：球的 place／drop／flick／push／remove，以及腳本的推力排程 |
+| `world.py` | 模擬世界的手（實機上是人做的事，主機只看到效果）：球的 place／drop（可瞄準：落點、高度、側向速度，限 DROP 驗證過的範圍，超出就拒絕）／flick／push／remove，以及腳本的推力排程 |
 | `record.py` | 平衡情境錄成回放檔：`design/out/runs/<球>-<情境>.json`（真實姿態、設定點、球的世界位置與四元數、估計值、主機讀到的每一幀）+ `index.json` |
 
 FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton，之後沿用上次的 Jacobian（chord，每次一個 IK，~0.3 ms）。

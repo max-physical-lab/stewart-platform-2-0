@@ -11,8 +11,9 @@
 //   Stream   the sliders stream the target; the host shapes it to 800 Hz
 //   Move     the sliders place the target; Go: the host plans a min-jerk move
 //   Balance  the host keeps a ball on the plate (camera → filter → balancer)
-// The Ball card is in every mode: the ball is the simulated world's (drop it
-// and steer the plate by hand in Stream, or let the host balance it).
+// The Pitcher card is in every mode: the ball is the simulated world's (drop
+// it and steer the plate by hand in Stream, or let the host balance it; in
+// Balance the page follows the catch: catch/view.js).
 // Every page connected sees the same machine: a mode chosen on one is shown
 // on all. A floating window (eyecam.js) shows the camera under the cover.
 import { boot } from '../boot.js';
@@ -25,13 +26,13 @@ import { makeGhost } from './ghost.js';
 import { inspectPanel } from './inspect.js';
 import { makeLink } from './link.js';
 import { movePanel } from './move.js';
-import { ballCard } from './ballcard.js';
+import { makeCatch } from './catch/view.js';
 import { attachPick } from './pick.js';
 import { posePanel } from './pose.js';
 import { scriptCard } from './scriptcard.js';
 import { leader, pending } from './sync.js';
 import { progress, status } from './status.js';
-import { card, el, fold, shut } from './ui.js';
+import { fold, shut } from './ui.js';
 
 const HOME = [0, 0, 0, 0, 0, 0];
 const MODES = ['script', 'stream', 'move', 'balance'];
@@ -77,18 +78,16 @@ function build(app, link, first) {
   const move = movePanel({ running: link.up, go: (target, speed) => { lead.sent(); link.send({ type: 'move', target, speed }); },
     getTarget: pose.pose, check: inspect.check });
   const script = scriptCard(link.send);
-  const ballTools = ballCard(link.sim); // every mode: the ball is the world's, not a mode's
-  const balance = card('Balance', el('p', { class: 'hint' },
-    'the host keeps the ball on the plate (camera → filter → balancer); put one on with the Ball card'));
+  const catcher = makeCatch(app, { sim: link.sim, right }); // its card in every mode: the ball is the world's
   const [, showCard] = inspect.root;
   pick = attachPick(app, { show: inspect.show, shown: inspect.shown });
-  left.querySelector('#left-body > .stack').append(pose.root, move.root, script.root, balance,
-    inspect.collide, ballTools.root, showCard, camera.root);
+  left.querySelector('#left-body > .stack').append(pose.root, move.root, script.root,
+    inspect.collide, catcher.card.root, showCard, camera.root);
   centerBetweenDocks(app.v, left, right, bottom);
-  eyeCam(app); // floats over everything: placed after the docks
+  catcher.useEye(eyeCam(app)); // floats over everything: placed after the docks
 
   const cards = { script: [script.root], stream: [pose.root, inspect.collide],
-    move: [pose.root, move.root, inspect.collide], balance: [balance] };
+    move: [pose.root, move.root, inspect.collide], balance: [] };
   const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
   const stream = (p) => { lead.sent(); link.send({ type: 'stream', pose: p }); };
   // m chosen here (send: tell the host) or on another page (shown only)
@@ -96,7 +95,8 @@ function build(app, link, first) {
     if (send) modeAsked.ask(m);
     if (m === mode) return;
     mode = m;
-    for (const c of [pose.root, move.root, script.root, balance, inspect.collide]) c.hidden = !cards[m].includes(c);
+    for (const c of [pose.root, move.root, script.root, inspect.collide]) c.hidden = !cards[m].includes(c);
+    catcher.show(m === 'balance');
     dash.reset('…');
     move.cancel();
     script.cancel();
@@ -110,8 +110,9 @@ function build(app, link, first) {
   }
 
   const bar = makeBar(document.getElementById('bar'), {
-    modes: [['script', 'Script', 'a scripted trajectory'], ['stream', 'Stream', 'sliders streamed live (800 Hz)'],
-      ['move', 'Move', 'set a target, then Go'], ['balance', 'Balance', 'the host keeps a ball on the plate']],
+    modes: [['balance', 'Balance', 'the host keeps a ball on the plate', 'Auto'],
+      ['script', 'Script', 'a scripted trajectory', 'Manual'], ['move', 'Move', 'set a target, then Go', 'Manual'],
+      ['stream', 'Stream', 'sliders streamed live (800 Hz)', 'Manual']],
     toggles: [['ghost', 'Ghost', 'show the target pose', true], ['slow', 'Slow-mo', 'the simulation at ¼ speed', false]],
     onMode: setMode,
     onToggle: (id, on) => {
@@ -137,7 +138,7 @@ function build(app, link, first) {
       slowAsked.clear();
       dash.alert(''); // a stopped session's alarm ends with the new one
       script.configure(m.scripts);
-      ballTools.configure(m.sim ?? null);
+      catcher.hello(m);
       bar.enable('slow', !!m.sim);
       if (m.sim) bar.set('slow', m.sim.k < 1);
       if ((m.sim?.plateTop ?? null) !== plateTop) { // a new plant, or a real machine (no simulated ball)
@@ -153,10 +154,8 @@ function build(app, link, first) {
     frame(f) {
       const host = f.host, m = modeAsked.see(host.mode);
       if (MODES.includes(m) && m !== mode) { bar.show(m); setMode(m, false); }
-      if (f.sim) {
-        bar.set('slow', slowAsked.see(f.sim.k) < 1);
-        ballTools.frame(f);
-      }
+      if (f.sim) bar.set('slow', slowAsked.see(f.sim.k) < 1);
+      catcher.frame(f);
       const drawn = f.sim ? f.sim.world : host.pose;
       if (!shown || drawn.some((x, k) => Math.abs(x - shown[k]) > 1e-6)) { app.kin.setPose(drawn); shown = drawn; }
       const mine = led = slider(mode) && lead.leads(host.targetBy); // this page's sliders are the target; else the host's
@@ -168,13 +167,13 @@ function build(app, link, first) {
       const goal = mine ? pose.pose() : host.target;
       dash.update({ t: host.t, pose: host.pose, setpoint: host.setpoint, goal, q: host.q, qTarget: host.qTarget,
         qd: host.qd, load: f.sim?.load ?? null, ratio: h.ratio,
-        status: status(f, { mode, goal, ...h.balance }), progress: progress(f) });
+        status: catcher.status(status(f, { mode, goal, ...h.balance })), progress: progress(f) });
       move.progress(host.move);
       script.frame(f);
     },
     planned: (p) => move.planned(p), // this page's Go
     refused(r) { // one of this page's commands, by its type
-      const card = { move: move, script, stopScript: script, sim: ballTools }[r.re];
+      const card = { move: move, script, stopScript: script, sim: catcher }[r.re];
       if (card) card.failed(r.message);
       else dash.alert(`${r.re ?? 'command'}: ${r.message}`);
       if (r.re === 'mode') modeAsked.clear(); // follow the host's mode again

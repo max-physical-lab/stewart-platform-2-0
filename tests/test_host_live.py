@@ -86,15 +86,29 @@ def test_a_script_goes_home_first_then_runs(live):
         live._apply({"type": "script", "name": "sway"})
 
 
-def test_balance_keeps_a_dropped_ball(live):
+def test_balance_catches_an_aimed_drop_and_reports_its_camera(live):
+    h = live.hello()
+    assert h["sim"]["drop"] == {"r_mm": 60.0, "height_mm": [10.0, 40.0], "v_max_mm_s": 200.0}
+    assert h["balance"]["tiltMax"] > 0 and h["sim"]["landed_mm"] > 0 and h["sim"]["dwell"] > 0
     live._apply({"type": "mode", "mode": "balance"})
-    live._apply({"type": "sim", "action": "drop"})
+    assert _run(live, 0.0)["host"]["cam"] is None  # no frame yet
+    live._apply({"type": "sim", "action": "drop", "xy": [30, 20], "height": 25, "v": [50, -50]})
+    b = live.plant.ball_state()
+    assert np.allclose(b["pos"], [30, 20, 25], atol=0.5) and np.allclose(b["world_vel"][:2], [50, -50])
     f = _run(live, 2.5)
     assert f["sim"]["ball"] is not None and f["host"]["est"] is not None
+    cam = f["host"]["cam"]
+    assert f["host"]["t"] - cam["t"] < 0.05 and len(cam["px"]) == 2  # seen, a frame ago
     b = live.plant.ball_state()["pos"]
     assert np.hypot(*b[:2]) < 5 and abs(b[2]) < 0.5  # on the plate, near the center
+    for aim in ({"xy": [50, 40], "height": 25, "v": [0, 0]}, {"xy": [0, 0], "height": 60, "v": [0, 0]},
+                {"xy": [0, 0], "height": 25, "v": [150, 150]}, {"xy": [0, 0], "height": 25}):
+        with pytest.raises((ValueError, KeyError)):
+            live._apply({"type": "sim", "action": "drop", **aim})
     live._apply({"type": "sim", "action": "remove"})
     assert _run(live, 0.01)["sim"]["ball"] is None
+    live._apply({"type": "mode", "mode": "stream"})
+    assert "cam" not in _run(live, 0.0)["host"]  # only Balance has a camera to report
 
 
 def test_bad_commands_are_refused(live):

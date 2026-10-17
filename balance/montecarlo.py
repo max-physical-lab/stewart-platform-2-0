@@ -27,6 +27,10 @@ from .sensor import CameraSpec
 
 LEVEL = 1.5  # deg
 KINDS = ("offset", "flick", "push", "drop")
+# The drops drawn (and so verified): within r mm of the center, height mm above
+# the plate, each sideways velocity component within ±v/√2 mm/s (|v| ≤ v).
+# A host that offers aimed drops bounds them by this (the disc |v| ≤ v/√2).
+DROP = {"r": 60.0, "height": (10.0, 40.0), "v": 200.0}
 
 
 def draw(rng: np.random.Generator) -> tuple[dict, str, CameraSpec]:
@@ -41,9 +45,9 @@ def draw(rng: np.random.Generator) -> tuple[dict, str, CameraSpec]:
     elif kind == "push":
         case["accel"], case["hold"] = float(rng.uniform(300, 800)), float(rng.uniform(0.2, 0.8))
     else:
-        case["xy"] = (u * 60 * np.sqrt(rng.uniform())).round(2).tolist()
-        case["height"] = float(rng.uniform(10, 40))
-        case["v"] = (rng.uniform(-1, 1, 2) * 200 / np.sqrt(2)).round(1).tolist()
+        case["xy"] = (u * DROP["r"] * np.sqrt(rng.uniform())).round(2).tolist()
+        case["height"] = float(rng.uniform(*DROP["height"]))
+        case["v"] = (rng.uniform(-1, 1, 2) * DROP["v"] / np.sqrt(2)).round(1).tolist()
     ball = ("golf", "pingpong")[rng.integers(2)]
     cam = CameraSpec(latency=float(rng.uniform(0.010, 0.040)), noise_px=float(rng.uniform(0.2, 1.0)))
     return case, ball, cam

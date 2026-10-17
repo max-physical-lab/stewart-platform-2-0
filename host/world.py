@@ -6,7 +6,11 @@ host's: on the real machine these happen, the host only sees their effect.
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
+
+from balance.montecarlo import DROP
 
 BALL_ACTIONS = ("place", "drop", "flick", "push", "remove")
 DROP_R, DROP_H, DROP_V = 40.0, 30.0, 150.0  # mm, mm, mm/s: where and how a drop lands, rolling inward
@@ -14,12 +18,31 @@ FLICK = 400.0  # mm/s sideways
 PUSH, PUSH_S = 0.6, 0.5  # m/s² of rolling (600 mm/s²) for 0.5 s, horizontal, fixed in the world
 
 
-def ball(plant, runner, rng: np.random.Generator, act: str) -> None:
-    """One ball action, in a random direction where it has one."""
+def aimed(msg: dict) -> tuple | None:
+    """A drop's aim (xy plate mm, height mm, v mm/s sideways) from a command,
+    within the drops the Monte Carlo verified (DROP); None: not aimed."""
+    if not any(k in msg for k in ("xy", "height", "v")):
+        return None
+    xy, h, v = (np.asarray(msg[k], float) for k in ("xy", "height", "v"))
+    if xy.shape != (2,) or h.shape != () or v.shape != (2,) or not all(np.isfinite(a).all() for a in (xy, h, v)):
+        raise ValueError("drop: want xy [x, y] mm, height mm, v [vx, vy] mm/s")
+    lo, hi = DROP["height"]
+    if math.hypot(*xy) > DROP["r"] or not lo <= h <= hi or math.hypot(*v) > DROP["v"]:
+        raise ValueError(f"drop: outside the verified drops (within {DROP['r']} mm, {lo}–{hi} mm high, "
+                         f"≤ {DROP['v']} mm/s)")
+    return xy, float(h), [*v, 0.0]
+
+
+def ball(plant, runner, rng: np.random.Generator, act: str, msg: dict | None = None) -> None:
+    """One ball action, in a random direction where it has one; a drop where
+    `msg` aims it (`aimed`)."""
     a = rng.uniform(0, 2 * np.pi)
     u = np.array([np.cos(a), np.sin(a)])
+    aim = aimed(msg or {}) if act == "drop" else None
     if act == "place":
         plant.place_ball((0, 0))
+    elif act == "drop" and aim:
+        plant.place_ball(*aim)
     elif act == "drop":
         plant.place_ball(u * rng.uniform(0, DROP_R), DROP_H, [*(-u * DROP_V), 0])
     elif act in ("flick", "push") and not plant.placed:

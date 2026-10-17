@@ -158,3 +158,7 @@
 | 146 | ![](146-replay-camera-sees-ball.jpg) | 同一個 run 的相機視窗：球（`userData.inShot`）出現在相機畫面中央、隔著頂板，與 `balance/sensor.py` 的成像條件一致；ghost、地台不入鏡 |
 | 147 | ![](147-control-balance-host.jpg) | 控制頁 Balance 模式，經 `/ws` 由 Python 主機控制（頁面只送命令、畫回報）：按 Drop 後 1 s 內 balanced（球距目標 0.1 mm），Flick 後球被彈到 54 mm、主機拉回；右側 Drives 的負載來自 frame 的 `sim.load`（實機沒有這個讀數），Cranks 是編碼器讀數與主機估的速率 |
 | 148 | ![](148-control-ball-card-stream.jpg) | Ball 卡獨立於控制模式、每個模式都在（可收合）：Stream 模式 Place 一顆高爾夫球，滑桿手動傾斜（pitch 4°、roll −5°），球照物理滾下頂板，Ball 卡與狀態面板都報「the ball fell off the plate」；Slow-mo、模式在第二個頁面同步顯示，不再被舊 frame 蓋回 |
+| 150 | ![](150-control-balance-caught.jpg) | control 頁 Balance 模式接住瞄準投球（投球機：高爾夫球、落點 (30, 20) mm、高 25 mm、不帶側向速度）：狀態顯示 caught，落下後 0.61 s 收斂、停在離目標 0.18 mm 處；Ball 面板的距離曲線（天藍＝真值、琥珀＝主機估計值）在彈跳後一同收斂，傾角 0.2°（上限 12°），相機列為 seen (641, 480) px、24 ms 前；手動卡片（姿態、移動）都隱藏 |
+| 151 | ![](151-control-balance-random-drop.jpg) | Random 從驗證過的範圍（`balance/montecarlo.py` DROP）均勻抽一次投球：x −11.6、y 11.4、高 23.7 mm、側向 126 mm/s 朝 284°，0.45 s 接住；投球機的滑桿顯示抽到的值（以 0.1 截斷，仍在範圍內） |
+| 152 | ![](152-control-mode-groups-phone.jpg) | 手機寬度（375 px）：模式列分成兩組膠囊（AUTO：Balance；MANUAL：Script、Move、Stream），兩組都在第一列，切換按鈕在第二列，左側欄仍在兩列之下；Balance 模式下只剩投球機卡片 |
+| 153 | ![](153-control-pitcher-merged-random.jpg) | 投球機併入主線後（取代 Ball 卡，主機端瞄準投球 `host/world.py aimed` 與 frame `host.cam`）：Balance 模式 Random 抽到 x −34.3、y −47.2、高 26.8 mm、側向 198 mm/s，0.9 mm 內 settling；Ball 面板真值／估計曲線、傾角 3.5° 對上限 12°、相機 seen (638, 479) px 23 ms 前；頂板上方的半透明球是下一投的瞄準草圖（釋放點）。rt 0.49 是因背景同時跑 npm test |

@@ -34,6 +34,7 @@ class Balance:
         self.expected = np.zeros(6)  # pose the host expects (lagged setpoint)
         self.last = None
         self.frames = []  # every frame that reached the host, with its reading (if log)
+        self.seen = None  # the last of them
 
     def pose(self, t: float, host) -> np.ndarray:
         dt = 0.0 if self.last is None else t - self.last
@@ -51,5 +52,6 @@ class Balance:
             R, x = host.belief(f.t)
             f = replace(f, xy=self.cam.backproject(f.px, R, x, self.radius)[:2])
             self.est.correct(f.t, f.xy)
+        self.seen = f
         if self.log:
             self.frames.append(f)

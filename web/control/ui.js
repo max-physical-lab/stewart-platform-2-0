@@ -107,6 +107,16 @@ export function fold(btn, key, open, onToggle) {
   return set;
 }
 
+// A light card or a dark panel (kind 'card' | 'panel') that folds to its
+// title: the '–' / '+' button in the title (fold), its open state kept under `key`.
+export function foldable(kind, title, key, open, ...children) {
+  const toggle = el('button', { class: 'btn', title: 'collapse / expand' });
+  const body = el('div', { class: 'fold' }, el('div', {}, ...children));
+  const root = el('section', { class: kind }, el('h2', {}, title, toggle), body);
+  fold(toggle, key, open, (on) => shut(body, !on));
+  return root;
+}
+
 // A status line whose tone (ok / bad / warn / '') can change.
 export function note() {
   const p = el('p', { class: 'note' });

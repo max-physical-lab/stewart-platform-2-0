@@ -21,16 +21,16 @@ simulation has is kept apart, so the real machine drops it and nothing else:
   (host/modes.py with balance/control.py);
 - sim actions, {type: sim, action, ...}: what a hand or the simulator does
   on the real machine's side (host/world.py): place, drop, flick, push,
-  remove the ball (in any mode; only balance keeps it there), kind
+  remove the ball (in any mode; only balance keeps it there; a drop may be
+  aimed: xy, height, v within hello.sim.drop), kind
   (golf|pingpong: a new plant at home, the mode kept), timescale (k,
   0 < k <= MAX_K), reset (likewise). A script's push acts on the plant, at
   simulated times fixed when the script starts.
 Each command comes from a page (`command(msg, page)`); what answers it goes
 to that page only ({to: page, ...}): refused {re: its type, message} and
-planned {T, Tmin, binding}. Everything else goes to every page: hello
-{rate, rpmMax, torqueShare, ratio, scripts, mode, balance: {target, settle},
-sim: {balls, kind, plateTop, k}}, frames (`_frame`) and error {message,
-fatal?} (the world's or the session's: a ball off the plate, a restart).
+planned {T, Tmin, binding}. Everything else goes to every page: hello and
+frames (host/report.py) and error {message, fatal?} (the world's or the
+session's: a ball off the plate, a restart).
 """
 
 from __future__ import annotations
@@ -45,15 +45,15 @@ import numpy as np
 from balance.ball import BALLS
 from balance.control import Balancer, ControlSpec, pivot
 from balance.plant import Plant
-from balance.scenarios import SETTLE_MM, lag
+from balance.scenarios import lag
 from balance.sensor import Sensor
 
 from .host import Hold, Host
 from .machine import SimMachine
 from .modes import Balance
 from .motion import Motion, as_pose
-from .plan import RPM_MAX, TORQUE_SHARE, plan_move
-from . import world
+from .plan import RPM_MAX, plan_move
+from . import report, world
 from .runner import Runner
 from .scripts import SCRIPTS, ScriptRun
 
@@ -71,6 +71,8 @@ RT_EMA = 0.1  # weight of the newest frame interval in the reported rt
 
 
 class Live:
+    rate, spec = RATE, SPEC
+
     def __init__(self, rig: dict, emit, ball: str = "golf"):
         self.rig, self._out, self.ball = rig, emit, ball
         self.inbox: queue.Queue = queue.Queue()
@@ -98,10 +100,7 @@ class Live:
             self._out(msg)
 
     def hello(self) -> dict:
-        return {"type": "hello", "rate": RATE, "rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE,
-                "ratio": self.motion.planner.drive["ratio"], "scripts": {n: s.label for n, s in SCRIPTS.items()},
-                "mode": self.mode, "balance": {"target": list(SPEC.target), "settle": SETTLE_MM},
-                "sim": {"balls": list(BALLS), "kind": self.ball, "plateTop": self.plant.plate_top, "k": self.k}}
+        return report.hello(self)
 
     # ---- the session thread ----
     def _build(self, ball: str) -> None:
@@ -154,7 +153,7 @@ class Live:
             self._build(msg["kind"] if act == "kind" else self.ball)
             self._set_mode(mode)
             return
-        world.ball(p, self.runner, self.rng, act)
+        world.ball(p, self.runner, self.rng, act, msg)
 
     def _apply(self, msg: dict, page=None) -> None:
         if not isinstance(msg, dict):
@@ -254,35 +253,8 @@ class Live:
             time.sleep(max(0.0, TICK - (time.perf_counter() - now)))
 
     def _frame(self) -> dict:
-        """host: what the real host reports: encoder crank angles (rad) and
-        its rates from them, their pose by FK, its setpoint and crank targets,
-        its estimate of the ball (plate frame mm, mm/s). sim: the simulated
-        world: the plate's true pose (what the page draws), the ball (world
-        mm, quaternion wxyz), the drives' peak load since the last frame (the
-        real drives have no such read), how fast it runs (rt: simulated s per
-        wall s, averaged over frames)."""
-        p, h, mode = self.plant, self.host, self.host.mode
-        ball = est = script = None
-        if p.placed:
-            j = p.m.joint("ball").qposadr[0]
-            ball = {"pos": (p.d.qpos[j:j + 3] * 1e3).tolist(), "quat": p.d.qpos[j + 3:j + 7].tolist()}
-        if isinstance(mode, Balance) and (e := mode.est.state())["ok"]:
-            est = {"pos": e["pos"].tolist(), "vel": e["vel"].tolist()}
-        if isinstance(mode, ScriptRun):
-            script = {"name": mode.name, "elapsed": mode.elapsed(h.t), "T": mode.script.duration}
+        """The frame now (host/report.py); rt averaged over the frames since the last."""
         if self.rt_wall > 0:
             self.rt += RT_EMA * (self.rt_sim / self.rt_wall - self.rt)
         self.rt_sim = self.rt_wall = 0.0
-        enc = h.enc
-        return {"type": "frame",
-                "host": {"t": h.t, "mode": self.mode, "pose": h.measured().tolist(),
-                         "setpoint": h.setpoint.tolist(), "qTarget": h.q.tolist(),
-                         "q": None if enc is None else enc.q.tolist(), "qd": None if enc is None else enc.qd.tolist(),
-                         "unreachable": h.unreachable, "blocked": h.blocked,
-                         "move": self.motion.progress() if mode is self.motion else None,
-                         "target": (self.motion.target() if mode is self.motion else h.setpoint).tolist(),
-                         "targetBy": self.target_by if mode is self.motion else None,
-                         "script": script, "est": est},
-                "sim": {"t": p.t, "world": p.pose().tolist(), "ball": ball, "kind": self.ball,
-                        "radius": p.ball.radius * 1e3, "load": self.runner.machine.take_load().tolist(),
-                        "k": self.k, "rt": self.rt, "behind": self.rt < 0.95 * self.k}}
+        return report.frame(self)
