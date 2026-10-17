@@ -16,8 +16,8 @@
 // form (gravity is ~5 % of the ceiling, so the bound costs little).
 // One knob: speed s ∈ (0, 1] -> T = T_min / s.
 //
-// axisLimits: per-axis pose speed and acceleration one axis may use at home
-// under the same budget (for the streaming setpoint filter).
+// streamBudget: the same budget in joint space at home, for the streaming
+// setpoint filter (setpoint.js) to hold on the actual motion.
 import { DEG } from '../kin/math.js';
 import { matVec } from './linalg.js';
 
@@ -53,10 +53,11 @@ export function budget(mech, servo, rate) {
 const rootOf = (a, b, c) => (a > 0 ? (-b + Math.sqrt(b * b + 4 * a * c)) / (2 * a) : b > 0 ? c / b : Infinity);
 
 // from, to: poses [mm, deg]; P: a platform (kin/platform.js) of its own,
-// dyn: makeDynamics(P, mech); rate: host F5 rate (Hz). Throws if the straight
-// path leaves the workspace.
-export function planMove({ P, dyn, mech, servo, rate = 800 }, from, to, speed = 1) {
+// dyn: makeDynamics(P, mech); rate: host F5 rate (Hz; the chatter depends
+// on it). Throws if the straight path leaves the workspace.
+export function planMove({ P, dyn, mech, servo, rate }, from, to, speed = 1) {
   if (!(speed > 0 && speed <= 1)) throw new Error(`speed ${speed}: need 0 < speed <= 1`);
+  if (!(rate > 0)) throw new Error(`planMove needs the host rate, got ${rate}`);
   const d = to.map((x, k) => x - from[k]);
   const at = (u) => from.map((x, k) => x + u * d[k]);
   if (Math.max(...d.map(Math.abs)) < 1e-9) {
@@ -69,6 +70,7 @@ export function planMove({ P, dyn, mech, servo, rate = 800 }, from, to, speed = 
   const bound = (T, kind, leg, tau) => { if (T > Tmin) { Tmin = T; binding = { kind, leg, tau }; } };
   for (let j = 0; j < SAMPLES; j++) {
     const tau = j / (SAMPLES - 1), [u, s1, s2] = minJerk(tau), pose = at(u);
+    if (s1 === 0 && s2 === 0) continue; // the ends: at rest, gravity only (always within budget)
     if (!P.solve(pose).ok) throw new Error(`the straight path leaves the workspace at u = ${u.toFixed(3)}`);
     const q = (uu) => {
       const r = dyn.crankQ(at(uu));
@@ -95,20 +97,24 @@ export function planMove({ P, dyn, mech, servo, rate = 800 }, from, to, speed = 
   return { T, Tmin, binding, trajectory: (t) => at(minJerk(t / T)[0]) };
 }
 
-// Per-axis [vMax, aMax] (pose units/s, /s²) at home for one axis moving
-// alone: half the budget for speed (its chatter), half for acceleration;
-// all scaled by `share` (several axes may move at once).
-export function axisLimits({ P, dyn, mech, servo, rate = 800 }, share = 0.5) {
+// streamBudget: the joint-space budget at home for the streaming filter
+// (setpoint.js): crank rate per pose rate J (rad/s per pose unit/s), motor
+// acceleration per pose acceleration A = perTorque·M·J (rad/s² per pose
+// unit/s²), the crank speed ceiling W (RPM ceiling, and half the
+// acceleration budget for chatter) and per leg the acceleration room (the
+// other half, less gravity).
+export function streamBudget({ P, dyn, mech, servo, rate }) {
+  if (!(rate > 0)) throw new Error(`streamBudget needs the host rate, got ${rate}`);
   P.reset();
   P.solve([0, 0, 0, 0, 0, 0]);
   const { M, g, Jq } = dyn.model([0, 0, 0, 0, 0, 0]);
   const B = budget(mech, servo, rate);
-  return SI.map((si, k) => {
-    const col = Jq.map((r) => r[k]); // crank rad/s per SI unit/s of axis k
-    const tq = matVec(M, col); // crank torque per SI unit/s² of axis k
-    const wMax = Math.min(B.wMax, (0.5 * B.aMax) / B.chatter);
-    const v = wMax / Math.max(...col.map(Math.abs));
-    const a = Math.min(...tq.map((x, i) => (0.5 * B.aMax - B.perTorque * Math.abs(g[i])) / (B.perTorque * Math.abs(x))));
-    return [(share * v) / si, (share * a) / si];
+  const J = Jq.map((r) => r.map((x, k) => x * SI[k]));
+  const A = J.map((_, i) => SI.map((__, k) => B.perTorque * M[i].reduce((s, Mij, j) => s + Mij * J[j][k], 0)));
+  const room = g.map((gi, i) => {
+    const r = 0.5 * B.aMax - B.perTorque * Math.abs(gi);
+    if (!(r > 0)) throw new Error(`gravity alone exceeds the acceleration budget on leg ${i}`);
+    return r;
   });
+  return { J, A, W: Math.min(B.wMax, (0.5 * B.aMax) / B.chatter), room };
 }

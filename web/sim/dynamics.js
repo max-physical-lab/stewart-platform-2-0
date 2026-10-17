@@ -77,13 +77,17 @@ export function makeDynamics(P, mech) {
   // FK: pose with crank angles q, Newton from `guess`. With a Jacobian J
   // (dq/dx, e.g. the last model's Jq, valid near guess) it runs the chord
   // method: each iteration costs one IK instead of thirteen; if that does not
-  // converge, full Newton takes over from where it got.
+  // converge (or steps out of reach), full Newton restarts from the guess.
   function fk(q, guess, J = null) {
-    let x = [...guess];
+    let x;
     const newton = (Jac, iters) => {
+      x = [...guess];
       for (let it = 0; it < iters; it++) {
         const s = crankQ(x);
-        if (!s) throw new Error(`FK left the workspace at ${x}`);
+        if (!s) {
+          if (Jac) return false; // the chord stepped out: let Newton try
+          throw new Error(`FK left the workspace at ${x}`);
+        }
         const err = q.map((qi, i) => qi - s[i]);
         if (Math.max(...err.map(Math.abs)) < 1e-10) return true;
         const dx = solve(Jac ?? crankJacobian(x), err);

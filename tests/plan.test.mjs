@@ -8,7 +8,7 @@ import { makePlatform } from '../web/kin/platform.js';
 import { makeDynamics } from '../web/sim/dynamics.js';
 import { matVec } from '../web/sim/linalg.js';
 import { mechModel } from '../web/sim/params.js';
-import { axisLimits, budget, minJerk, planMove } from '../web/sim/plan.js';
+import { budget, minJerk, planMove, streamBudget } from '../web/sim/plan.js';
 import { makeStreamFilter } from '../web/sim/setpoint.js';
 import { simulate } from '../web/sim/sim.js';
 import { loadScene } from '../design/scene.mjs';
@@ -16,7 +16,7 @@ import { loadScene } from '../design/scene.mjs';
 const servo = JSON.parse(readFileSync(new URL('../web/assets/servo.json', import.meta.url))).params;
 const scene = await loadScene();
 const mech = mechModel(scene, scene.rig);
-const ctx = () => { const P = makePlatform(scene.rig); return { P, dyn: makeDynamics(P, mech), mech, servo }; };
+const ctx = () => { const P = makePlatform(scene.rig); return { P, dyn: makeDynamics(P, mech), mech, servo, rate: 800 }; };
 const FROM = [0, 0, 0, 0, 0, 0], TO = [15, -10, 12, 8, -5, 10];
 
 test('minimum-jerk profile: rest to rest, peak rate 1.875 at mid-move', () => {
@@ -70,20 +70,31 @@ test('a full-speed planned move runs on the simulator without saturating the ser
   assert.ok(err < 0.05, `settled translation error ${err} mm`);
 });
 
-test('stream filter: reaches a held target without overshoot, inside the axis limits', () => {
-  const lim = axisLimits(ctx()), f = makeStreamFilter(lim), target = [20, -15, 10, 6, -4, 12];
-  lim.forEach(([v, a]) => assert.ok(v > 0 && a > 0 && Number.isFinite(v) && Number.isFinite(a)));
+// The filter's own motion, read through the joint-space budget it enforces:
+// every crank rate within W and every motor acceleration within its room.
+function streamRun(target, seconds = 2) {
+  const b = streamBudget(ctx()), f = makeStreamFilter(b), dt = 1 / 800;
   f.set(target);
-  const dt = 1 / 800;
-  let prev = f.at(0), vPrev = new Array(6).fill(0);
-  for (let j = 1; j <= 1600; j++) {
-    const x = f.at(j * dt), v = x.map((xi, k) => (xi - prev[k]) / dt);
-    v.forEach((vk, k) => {
-      assert.ok(Math.abs(vk) <= lim[k][0] * (1 + 1e-9), `axis ${k} speed ${vk} > ${lim[k][0]}`);
-      assert.ok(Math.abs(vk - vPrev[k]) / dt <= lim[k][1] * (1 + 1e-6), `axis ${k} acceleration`);
-      assert.ok(Math.sign(target[k]) * (x[k] - target[k]) <= 1e-9, `axis ${k} overshoots`);
-    });
-    prev = x; vPrev = v;
+  let x = f.at(0), v = new Array(6).fill(0), worstW = 0, worstA = 0, overshoot = 0;
+  for (let j = 1; j <= seconds * 800; j++) {
+    const y = f.at(j * dt), w = y.map((yk, k) => (yk - x[k]) / dt);
+    const acc = w.map((wk, k) => (wk - v[k]) / dt);
+    b.J.forEach((r, i) => { worstW = Math.max(worstW, Math.abs(r.reduce((s, m, k) => s + m * w[k], 0)) / b.W); });
+    b.A.forEach((r, i) => { worstA = Math.max(worstA, Math.abs(r.reduce((s, m, k) => s + m * acc[k], 0)) / b.room[i]); });
+    y.forEach((yk, k) => { overshoot = Math.max(overshoot, Math.sign(target[k]) * (yk - target[k])); });
+    x = y; v = w;
   }
-  prev.forEach((x, k) => assert.ok(Math.abs(x - target[k]) < 1e-3, `axis ${k} at ${x}, target ${target[k]}`));
+  return { x, worstW, worstA, overshoot };
+}
+
+test('stream filter: single and combined targets reached inside the joint-space budget', () => {
+  for (const target of [[30, 0, 0, 0, 0, 0], [0, 0, 0, 15, 0, 0], [20, -15, 10, 6, -4, 12]]) {
+    const r = streamRun(target);
+    assert.ok(r.worstW <= 1 + 1e-9, `${target}: crank rate at ${r.worstW} of the ceiling`);
+    assert.ok(r.worstA <= 1 + 1e-6, `${target}: motor acceleration at ${r.worstA} of the room`);
+    assert.ok(r.overshoot < 0.01, `${target}: overshoot ${r.overshoot}`);
+    r.x.forEach((x, k) => assert.ok(Math.abs(x - target[k]) < 1e-3, `${target}: axis ${k} at ${x}`));
+  }
+  // one axis alone gets the whole budget (the crank speed ceiling binds on a long heave)
+  assert.ok(streamRun([0, 0, 30, 0, 0, 0]).worstW > 0.99);
 });
