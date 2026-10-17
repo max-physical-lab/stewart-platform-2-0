@@ -122,7 +122,9 @@ export function makeDash(right, bottom) {
     pose.set(1, s.setpoint);
     pose.set(2, s.pose);
     pose.set(3, s.pose.map((x, k) => x - s.setpoint[k]), 3);
-    if (timeline.root.hidden !== !s.progress) timeline.root.hidden = !s.progress;
+    // its row stays reserved when idle: the strip keeps one height (the view is centered on it, camera.js)
+    const vis = s.progress ? '' : 'hidden';
+    if (timeline.root.style.visibility !== vis) timeline.root.style.visibility = vis;
     if (s.progress) timeline.set(s.progress.f, s.progress.label);
   }
 
@@ -133,7 +135,7 @@ export function makeDash(right, bottom) {
     word.textContent = text;
     word.className = 'big';
     say.textContent = detail.textContent = clock.textContent = trackNow.textContent = alarm.textContent = '';
-    timeline.root.hidden = true;
+    timeline.root.style.visibility = 'hidden';
   }
 
   reset();

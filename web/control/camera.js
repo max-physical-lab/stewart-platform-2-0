@@ -28,13 +28,15 @@ export function cameraCard(v) {
 }
 
 // Shift the projection center by half the difference of what the left and
-// right docks cover, and up by half the bottom dock (wide windows, open and
-// non-empty docks only); in
-// portrait, zoom out to keep the width. Returns fit() to call after layout changes.
+// right docks cover, and up by half the bottom dock (wide windows, shown
+// docks only); in portrait, zoom out to keep the width. Only the window's
+// layout moves the view: the docks' footprints are fixed by the stylesheet
+// (widths; the pose strip keeps one height), so folding a dock or a panel
+// growing never does.
 export function centerBetweenDocks(v, left, right, bottom) {
   const fit = () => {
     const w = window.innerWidth, h = window.innerHeight;
-    const covers = (d, size) => (w < 640 || !d.childElementCount || d.classList.contains('collapsed')
+    const covers = (d, size) => (w < 640 || !d.childElementCount
       || getComputedStyle(d).display === 'none' ? 0 : size(d) + 12);
     const shift = (covers(left, (d) => d.offsetWidth) - covers(right, (d) => d.offsetWidth)) / 2;
     v.camera.setViewOffset(w, h, -shift, covers(bottom, (d) => d.offsetHeight) / 2, w, h);
@@ -43,10 +45,6 @@ export function centerBetweenDocks(v, left, right, bottom) {
     v.render();
   };
   window.addEventListener('resize', fit); // after the viewer's own resize handler
-  // a dock growing or shrinking (cards, the timeline row); an observer runs
-  // after this frame's animation callbacks: draw now
-  const docks = new ResizeObserver(() => { fit(); v.flush(); });
-  for (const d of [left, right, bottom]) docks.observe(d);
+  document.fonts.ready.then(fit); // the strip's height is in its font
   fit();
-  return fit;
 }

@@ -94,7 +94,7 @@ async function main() {
   const [, showCard] = inspect.root;
   pick = attachPick(app, { show: inspect.show, shown: inspect.shown });
   left.append(pose.root, move.root, script.root, inspect.collide, showCard, camera.root);
-  const fit = centerBetweenDocks(app.v, left, right, bottom);
+  centerBetweenDocks(app.v, left, right, bottom);
   eyeCam(app); // floats over everything: placed after the docks
 
   const shown = { script: [script.root], stream: [pose.root, inspect.collide],
@@ -116,7 +116,6 @@ async function main() {
       ghost.setPose(pose.pose());
       if (m === 'stream') live.stream(pose.pose());
     }
-    fit();
   }
 
   const bar = makeBar(document.getElementById('bar'), {
@@ -129,10 +128,9 @@ async function main() {
       if (id === 'slow') live.timescale(on ? 0.25 : 1);
     },
   });
-  // folds to its title like the camera window, but stays docked; phone: model first
+  // folds to its title like the camera window, but stays docked, and the view stays put; phone: model first
   fold(document.getElementById('collapse'), 'stewart.left', window.innerWidth >= 640, (on) => {
     left.classList.toggle('collapsed', !on);
-    fit();
   });
   pose.set(HOME);
   bar.select(app.sim ? 'stream' : 'script'); // without the servo model only Script explains what is missing
