@@ -72,9 +72,10 @@
   --kind-control: var(--accent);
   --kind-observe: var(--sky);
   --kind-system: var(--ink-muted);
-  --sys: rgba(226, 229, 235, 0.62); /* cool glass: not a card */
+  --sys: rgba(226, 229, 235, 0.84); /* cool glass: not a card */
   --sys-line: rgba(0, 0, 0, 0.1);
   --float-shadow: 0 2px 6px rgba(0, 0, 0, 0.2), 0 18px 44px rgba(0, 0, 0, 0.35);
+  --float-shadow-drag: var(--float-shadow), 0 28px 60px rgba(0, 0, 0, 0.25); /* picked up */
 
   /* 3D stage */
   --stage-disc: #8f9aa6;        /* pedestal under the machine */
@@ -117,7 +118,7 @@
     --stage-shadow: 0.45;
     --stage-ghost: #8fc3ea;
     --stage-sky: #2b2d31;
-    --sys: rgba(60, 62, 69, 0.5);
+    --sys: rgba(54, 56, 63, 0.8);
     --sys-line: rgba(255, 255, 255, 0.09);
   }
 }
@@ -148,7 +149,7 @@
   --stage-shadow: 0.45;
   --stage-ghost: #8fc3ea;
   --stage-sky: #2b2d31;
-  --sys: rgba(60, 62, 69, 0.5);
+  --sys: rgba(54, 56, 63, 0.8);
   --sys-line: rgba(255, 255, 255, 0.09);
 }
 

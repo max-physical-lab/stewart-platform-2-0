@@ -7,9 +7,9 @@
 // host's detection of the ball (mark).
 //
 // A floating dark panel (look/kinds.css .floating: a grip in its title, a
-// higher lift than the docked ones): drag it by its title, collapse it to the title,
-// widen it from its corner, try another lens with the FOV slider (across the
-// spec's axis, e.g. diagonal; "spec" goes back to the lens). Where it is, its
+// higher lift than the docked ones): drag it by its title, collapse it to
+// the title, widen it from its corner, try another lens with the FOV slider
+// (across the spec's axis, e.g. diagonal; "spec" goes back to the lens). Where it is, its
 // width, FOV and whether it is open are remembered in this browser (a
 // convenience: it works without).
 //
@@ -64,7 +64,7 @@ export function eyeCam(app) {
   document.body.append(root);
 
   // a phone: collapsed, at the bottom left (the docks fill the top; place() keeps it inside)
-  const phone = window.innerWidth < 640;
+  const phone = window.innerWidth <= 640; // look/components.css
   const state = { x: phone ? 12 : 288, y: phone ? window.innerHeight : 56, w: 320, open: !phone, fov: cam.fov_deg,
     ...recall() };
   view.style.width = `${state.w}px`;

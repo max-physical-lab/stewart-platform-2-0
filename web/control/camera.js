@@ -36,7 +36,7 @@ export function cameraCard(v) {
 export function centerBetweenDocks(v, left, right, bottom) {
   const fit = () => {
     const w = window.innerWidth, h = window.innerHeight;
-    const covers = (d, size) => (w < 640 || !d.childElementCount
+    const covers = (d, size) => (w <= 640 || !d.childElementCount
       || getComputedStyle(d).display === 'none' ? 0 : size(d) + 12);
     const shift = (covers(left, (d) => d.offsetWidth) - covers(right, (d) => d.offsetWidth)) / 2;
     v.camera.setViewOffset(w, h, -shift, covers(bottom, (d) => d.offsetHeight) / 2, w, h);

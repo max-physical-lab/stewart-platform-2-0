@@ -1,6 +1,6 @@
 // What Balance mode says while it follows a drop (the "What's happening"
-// panel's {text, tone, say}), from the tracker's state (catch/track.js).
-// Pure: the panel only writes it. Tones: look/components.css .big.
+// status of the System panel: {text, tone, say}), from the tracker's state
+// (catch/track.js). Pure: the panel only writes it. Tones: look/kinds.css .sys.
 export function catchStatus(st, { settle_mm, height = null }) {
   switch (st.phase) {
     case 'falling': return { text: 'falling', tone: 'hot',

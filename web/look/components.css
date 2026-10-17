@@ -62,9 +62,9 @@
 
 /* ---------- cards (light controls) ---------- */
 .card { background: var(--card); border: 1px solid var(--card-line); border-radius: var(--radius-card);
-  box-shadow: var(--card-shadow); padding: 10px 12px; backdrop-filter: blur(8px); }
+  padding: 10px 12px; backdrop-filter: blur(8px); } /* its rail and shadow: look/kinds.css */
 /* titles: mono caps on both surfaces (labels are mono, prose is CM) */
-.card > h2, .panel > h2, .panel h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+.card > h2, .panel > h2, .panel h3 { display: flex; align-items: baseline; gap: 8px;
   margin: 0 0 8px; font: 600 var(--text-label) var(--font-mono); letter-spacing: 0.12em;
   text-transform: uppercase; color: var(--ink-muted); transition: margin-bottom var(--fold-time) var(--fold-ease); }
 .card > h2:has(+ .fold.shut), .panel > h2:has(+ .fold.shut) { margin-bottom: 0; }
@@ -100,19 +100,17 @@ select { font: var(--text-ui-s) var(--font-ui); width: auto; }
 
 /* ---------- panels (dark instruments) ---------- */
 .panel { background: var(--panel); border: 1px solid var(--panel-line); border-radius: var(--radius-panel);
-  color: var(--panel-ink); font: var(--text-data)/1.5 var(--font-mono); padding: 9px 11px 10px;
-  box-shadow: var(--panel-shadow); }
+  color: var(--panel-ink); font: var(--text-data)/1.5 var(--font-mono); padding: 9px 11px 10px; }
 .panel > h2 { color: var(--panel-muted); }
 .panel .muted { color: var(--panel-muted); }
 .panel .big { font-size: var(--text-big); font-weight: 600; letter-spacing: -0.01em; }
 .panel .say { margin: 4px 0 2px; color: var(--panel-ink); opacity: 0.85; }
 .panel canvas { width: 100%; display: block; }
 .panel .hot { color: var(--amber); } .panel .cool { color: var(--sky); }
-.panel .alarm { color: var(--red); } .panel .fine { color: var(--green); }
 .panel pre { margin: 0; font: inherit; white-space: pre; overflow-x: auto; }
 .panel ul { margin: 4px 0 0; padding-left: 14px; }
 /* a section of a panel (control/dash.js Machine): ruled off, the first one under the title */
-.panel h3 { margin: 9px 0 4px; padding-top: 8px; border-top: 1px solid var(--panel-line); }
+.panel h3 { justify-content: space-between; margin: 9px 0 4px; padding-top: 8px; border-top: 1px solid var(--panel-line); }
 .panel .fold > div > h3:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 /* a collapse / expand button in a panel title (ui.js fold); folded: the title alone */
 .panel > h2:has(> .btn), .card > h2:has(> .btn) { align-items: center; }
@@ -139,8 +137,8 @@ table.grid th:first-child, table.grid td:first-child { text-align: left; padding
    A live value never resizes or moves a box: a table's columns are fixed
    (the label column --label wide, the rest shared), a meter's value column
    is fixed, a one-line readout (.line) clips instead of wrapping, and a live
-   text (.keep1, .keep2: the status's sentence, ui.js note(lines)) keeps that
-   many lines, empty or not. */
+   text (.keep1, .keep2, .keep3: the status's sentence and detail, ui.js
+   note(lines)) keeps that many lines, empty or not. */
 table.grid { table-layout: fixed; }
 table.grid tr:first-child > :first-child { width: var(--label, 8ch); }
 table.grid td, table.grid th { white-space: pre; overflow: hidden; text-overflow: ellipsis; } /* never a cut digit */
@@ -160,7 +158,8 @@ table.grid td, table.grid th { white-space: pre; overflow: hidden; text-overflow
 .eyecam.dragging > h2 { cursor: grabbing; }
 .eyecam .btn { color: var(--panel-ink); border-color: var(--panel-line); padding: 0 8px 1px; }
 .eyecam .btn:disabled { opacity: 0.4; cursor: default; }
-.eyecam-view { resize: horizontal; overflow: hidden; min-width: 180px; max-width: calc(100vw - 36px); }
+/* the view sets the panel width: at its narrowest still wider than the title */
+.eyecam-view { resize: horizontal; overflow: hidden; min-width: 200px; max-width: calc(100vw - 36px); }
 .eyecam-view canvas { border-radius: 4px; }
 .eyecam-fov { display: grid; grid-template-columns: auto 1fr 3.2em auto; gap: 8px; align-items: center;
   margin-top: 6px; color: var(--panel-muted); }
@@ -170,8 +169,10 @@ table.grid td, table.grid th { white-space: pre; overflow: hidden; text-overflow
 
 /* ---------- small screens ----------
    < 1000: no room for the pose strip between the side docks (its fixed
-   columns need ~390 px for 7-character cells); < 900: the panels drop to the lower right; < 640 (phone): the
-   System panel (with the status) and the controls on top, no instruments. */
+   columns need ~390 px for 7-character cells); < 900: the panels drop to the
+   lower right; ≤ 640 (phone): the left dock (the System panel with the
+   status, then the controls) on top, and of the right dock only its first
+   panel (replay's readout): the control page's instruments not at all. */
 @media (max-width: 1000px) {
   .dock-bottom { display: none; }
 }
@@ -187,7 +188,8 @@ table.grid td, table.grid th { white-space: pre; overflow: hidden; text-overflow
   .pill-group .pill { padding: 3px 8px 4px; }
   .pill-label { padding: 0 3px 0 7px; letter-spacing: 0.04em; }
   .dock-left { width: calc(100vw - 24px); top: 84px; bottom: auto; max-height: 42vh; } /* below two rows of pills */
-  .dock-right { display: none; }
+  .dock-right { width: calc(100vw - 24px); height: auto; max-height: 28vh; }
+  .dock-right > :not(:first-child), .dock-right.instruments { display: none; }
 }
 
 /* lists and tables inside cards */
@@ -203,17 +205,24 @@ table.grid td, table.grid th { white-space: pre; overflow: hidden; text-overflow
 .heat-legend .ticks span:last-child { transform: translateX(-100%); }
 .card table.grid { font-size: var(--text-dense); }
 .card table.grid th, .card table.grid td:first-child { color: var(--ink-muted); }
-/* the controls under the System panel; the bottom padding keeps the last shadow in the scroll */
-.dock-left > .stack { display: flex; flex-direction: column; gap: var(--gap); padding-bottom: 18px; }
+/* the controls under the System panel: they scroll, it stays (the bottom
+   padding keeps the last shadow in the scroll); between them the view is
+   clicked through */
+.dock-left > .sys { flex: none; }
+.dock-left > .stack { display: flex; flex-direction: column; gap: var(--gap); padding-bottom: 18px;
+  flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; pointer-events: none; }
+.dock-left > .stack > * { pointer-events: auto; }
+/* a phone: the whole dock scrolls (too short to give the System panel a part of its own) */
+@media (max-width: 640px) { .dock-left > .stack { flex: none; overflow: visible; } }
 /* the picked part's popover (control/pick.js), beside the pointer */
-.pick { position: fixed; z-index: 4; max-width: 300px; padding: 8px 10px; }
+.sys.pick { position: fixed; z-index: 4; max-width: 300px; padding: 8px 10px; }
 .pick .name { font: 600 var(--text-ui) var(--font-mono); word-break: break-all; }
-.pick .muted { color: var(--ink-muted); font-size: var(--text-dense); margin-top: 2px; }
+.sys.pick .muted { color: var(--ink-muted); font-size: var(--text-dense); margin-top: 2px; }
 
 /* Power card (control/power.js): the machine's state, each drive's, E-stop */
 .card .big { display: block; font-size: var(--text-big); font-weight: 600; letter-spacing: -0.01em; }
 .card .big.fine { color: var(--ok-ink); } .card .big.hot { color: var(--warn-ink); }
-.card .big.alarm { color: var(--bad-ink); } .card .big.cool { color: var(--ink-muted); }
+.card .big.alarm { color: var(--bad-ink); } .card .big.cool { color: var(--soft-ink); }
 .legs { display: flex; gap: 4px; margin: 6px 0; min-height: 18px; } /* empty until the first frame: kept */
 .leg { font: var(--text-dense) var(--font-mono); padding: 1px 5px; border-radius: 4px;
   border: 1px solid var(--card-line); color: var(--ink-muted); }

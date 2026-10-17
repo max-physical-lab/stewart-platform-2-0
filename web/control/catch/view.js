@@ -18,7 +18,7 @@ const JUDGE = { settle_mm: 5, landed_mm: 0.5, dwell: 0.5 };
 const FLYING = new Set(['falling', 'bouncing', 'catching', 'settling']);
 
 // sim(action, extra): the link's simulated-world action; right: the right
-// dock (the Ball panel goes under the status). The camera window (eyecam.js,
+// dock (the Ball panel goes on top, above Machine). The camera window (eyecam.js,
 // placed after the docks) comes later: useEye.
 export function makeCatch(app, { sim, right }) {
   const center = app.rig.platform.center;

@@ -96,19 +96,23 @@ export function fold(btn, key, open, onToggle) {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(key)); } catch { /* private window */ }
   let on = typeof saved === 'boolean' ? saved : open;
-  const set = (o) => {
+  const apply = (o) => {
     on = o;
     btn.textContent = on ? '–' : '+';
-    try { localStorage.setItem(key, JSON.stringify(on)); } catch { /* private window: forget */ }
     onToggle(on);
   };
+  // only a choice is kept: an untouched one follows the default (a phone's, a wide window's)
+  const set = (o) => {
+    apply(o);
+    try { localStorage.setItem(key, JSON.stringify(on)); } catch { /* private window: forget */ }
+  };
   btn.addEventListener('click', () => set(!on));
-  settled(() => set(on));
+  settled(() => apply(on));
   return set;
 }
 
 // Not a phone: cards start open (a phone starts with the model, cards folded).
-export const wide = () => window.innerWidth >= 640;
+export const wide = () => window.innerWidth > 640; // look/components.css: a phone is ≤ 640
 
 // A light card or a dark panel (kind 'card' | 'panel': control or observe,
 // look/kinds.css) that folds to its title: the '–' / '+' button in the title
