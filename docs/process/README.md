@@ -178,3 +178,4 @@
 | 162 | ![](162-control-balance-dark-stable.jpg) | 深色、Balance 接住一顆球：右欄 Ball 在 Machine 上方，右欄底部讓出視角方塊。讀數固定寬度（`readout.js`、`table-layout: fixed`、固定行數），版面探針在 Balance（Random 投球）15 s、Stream（滑桿掃動）12 s 都量到 0 次尺寸／位置變化 |
 | 163 | ![](163-control-phone.jpg) | 手機（375 px）：System 面板（收合到名稱與狀態）與 Power 在上，其他控制卡收合、整欄一起捲動；控制頁不放儀表；相機視窗收在左下；視角方塊縮成 52 px（面的位移跟著 CSS 的 --cube 走） |
 | 164 | ![](164-replay-phone-readout.jpg) | 回放頁（手機）：右欄只留第一個面板（What happened 讀數），底部讓出視角方塊；Camera 卡改成同一個視角方塊 |
+| 165 | ![](165-merged-main-enable-move-home.jpg) | 合併頁面重構後的 main（2721624）：冷開機躺在擋塊 z −20.31 → Enable（on、原地保持）→ Move 的 Home（0, 0, 30）→ Go：545 ms 到達，actual z 29.99、lag 0.008 mm；console 無錯誤 |
