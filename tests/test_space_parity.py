@@ -61,7 +61,7 @@ def test_the_collider_reports_what_the_js_does(scene, margin):
     C, P, place = Collider(scene), Platform(scene.rig), Placement(scene.rig)
     limits = None if margin is None else Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig,
                                                 scene.catalog)
-    poses = POSES if margin is None else POSES[1:]
+    poses = POSES if margin is None else POSES[1:]  # the tables judge joint angles: the CAD placement has none
     for pose, want in zip(poses, js("check", poses) if margin is None else js("checkl", [str(margin), *poses])):
         P.reset()
         if pose == "cad":
@@ -86,11 +86,11 @@ def test_report_is_the_js_servers():
     """twin/space.py Space.report (host/safety.py's way out) against design/space_server.mjs's
     `report`, walked through the same poses (it moves the platform)."""
     from twin.space import Space
+    sp, deep = Space(), 0  # before the server: a failure here leaves no process behind
     srv = subprocess.Popen(["node", "design/space_server.mjs"], cwd=ROOT, stdin=subprocess.PIPE,
                            stdout=subprocess.PIPE, text=True)
     ask = lambda **q: (srv.stdin.write(json.dumps({"id": 1, **q}) + "\n"), srv.stdin.flush(),  # noqa: E731
                        json.loads(srv.stdout.readline()))[2]
-    sp = Space()
     try:
         assert json.loads(srv.stdout.readline())["ready"]
         session = ask(op="open")["session"]
@@ -103,10 +103,13 @@ def test_report_is_the_js_servers():
                 continue
             pa, pb = ({(p["a"], p["b"]): p["d"] for p in r["pairs"]} for r in (a, b))
             assert pa.keys() == pb.keys(), (pose, set(pa) ^ set(pb))
-            assert all(abs(pa[k] - pb[k]) < 1e-4 for k in pa), pose  # float32 meshes
+            # the JS says 0 for any contact; the Python how deep (−d, Collider.depth), at least 0
+            assert all(pb[k] <= 0 if pa[k] == 0 else abs(pa[k] - pb[k]) < 1e-4 for k in pa), pose  # float32 meshes
+            deep += sum(pb[k] < -1e-3 for k in pa if pa[k] == 0)
             ja, jb = ({(j["leg"], j["joint"]): j["past"] for j in r["joints"]} for r in (a, b))
             assert ja.keys() == jb.keys() and all(abs(ja[k] - jb[k]) < 1e-9 for k in ja), pose
     finally:
         sp.close()
         srv.stdin.close()
         srv.wait(10)
+    assert deep > 0  # the low poses press parts into each other: their depths are there

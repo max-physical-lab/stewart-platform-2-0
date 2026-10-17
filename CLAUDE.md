@@ -78,6 +78,7 @@ uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]   # 力學圖（學
   - 在 CAD 座標裡歪著的平行面：fork 在頂板下 2.0 mm，略大於 1.5 mm 門檻，卻剪不掉，佔 37 ms 中的 20 ms。
   
   `mesh.js` 的 `collisionMesh`（`engine.js` 建碰撞器時呼叫）會先把每個零件轉到它自己的座標（`partFrame`：面法向量散佈矩陣的主軸或 CAD 軸，取三角面包圍盒總體積最小的那組），再把超過 `SPLIT`（20 mm）的斜面對半切開。任何剛體座標都是對的，選擇只影響速度；「包圍盒總體積」只是經驗指標：和 f5dc709 的「對齊最大平面」相比，研究射線姿態較快（8.0 vs 11.0 ms），joint-limit 掃描反而較慢（12.5 vs 9.5 s）。曲面不變，所以撞到的零件對、種類都一樣，間隙差 < 1e-5 mm（float32）；會隨三角化改變的是接觸段數（`count`/`segs`），以及最近點不唯一時（平行面）的 `pa`/`pb`。`tests/collide.test.mjs` 以 `prepare: false`（原網格）當對照組比對；另外重跑過的是 final280（5 個設計 × 212 條射線，1060 條逐條相同）、0.1° 門檻表（r 110–130，相同）與 `joint_limits.json`（逐位元相同）——這是實測，不是理論保證。效能問題先用 `C.check({only})` 逐對量測，不要用猜的。
+- **coal 的接觸深度（`Contact.penetration_depth`）在網格上不能用**：BVH 對 BVH 是逐三角面的 EPA，兩片交叉的扁三角面病態，零件只互穿 0.3 mm 卻回 16.8 mm（R1 擋塊，z −20.6）。互穿深度改用 `space/collide.py` 的 `Collider.depth`：交線附近 10 mm 內、在對方裡面（winding number）的頂點到對方表面的最遠距離（下界；同一條線 z −20.6 → −23：0.07 → 1.05 mm），一對 ~14 ms。
 - Three r160：切換 `material.transparent` 後必須設 `material.needsUpdate = true`，否則淡化不會生效。
 - **奇數腿的馬達座是鏡像件**（det −1）：齒輪箱配準必須允許反射，整組鏡像安裝（`gearbox.register`、`_moved`）。簡化 CAD 的 `motor_block` 和齒輪箱 Base 是同一個實體，是配準的基準。
 - 皮帶輪的軸要用離質心最近的圓柱軸，**不能用質心**（平面、頂絲讓質心偏軸）。

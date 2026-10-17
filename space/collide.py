@@ -24,6 +24,7 @@ from __future__ import annotations
 import coal
 import numpy as np
 
+from . import nbgeom
 from .pairs import classifier, decider, pair_kind
 from .platform import Placement
 from .scene import Scene
@@ -33,6 +34,8 @@ CLEAR = 1.5  # mm: least clearance between parts that do not touch by design (de
 ZONE = {"radial": 14.0, "axial": 55.0}  # mm: 608 bearing seat r 11.05 + margin; yoke bearings 48 mm off center
 MAX_SEGS = 400  # contact segments kept per pair (all are counted, and centered)
 ALL = 1 << 20  # contacts asked of coal: every intersecting triangle pair
+REACH = 10.0  # mm around two parts' intersection where Collider.depth looks for a vertex inside
+_POINT = coal.Sphere(1e-9)
 
 
 def _bvh(V: np.ndarray, F: np.ndarray):
@@ -92,7 +95,7 @@ class Collider:
         self.partner = np.array([p[4] for p in pairs])
         self.mount = np.array([p[2] == "mount-mount" for p in pairs])
         self.is_self = np.array([p[2] == "self" for p in pairs], bool)
-        self._rigid = {}
+        self._rigid, self._pair_of = {}, None
 
     def _inside(self, V, leg, j) -> bool:
         if leg < 0 or not 0 <= j < len(self.joints[leg]):
@@ -192,6 +195,40 @@ class Collider:
         return {"a": self.names[i], "b": self.names[k], "kind": kind, "d": max(d, 0.0), "pa": pa, "pb": pb} \
             if d < margin else None
 
+    def depth(self, state, a: str, b: str) -> float:
+        """How deep parts a and b (names, as a pair reports them) are into each
+        other at a placement state, mm: the deepest vertex of either that lies
+        inside the other (winding number), to the other's surface, among the
+        vertices within REACH of their intersection (outside the bearing zone of
+        their joint); 0 if they only touch or are apart. A lower bound of the
+        penetration depth (two faces crossing with no vertex inside: 0). Not
+        coal's contact depth: its EPA on two crossing flat triangles is
+        ill-conditioned (16.8 mm for parts 0.3 mm into each other)."""
+        if self._pair_of is None:
+            self._pair_of = {(self.names[i], self.names[k]): n for n, (i, k, *_) in enumerate(self.pairs)}
+        i, k, _, joint, _ = self.pairs[self._pair_of[(a, b)]]
+        R, t = self.placed(state)
+        tf = [None] * len(R)
+        tf[i], tf[k] = coal.Transform3s(R[i], t[i]), coal.Transform3s(R[k], t[k])
+        s, e = self.contacts(i, k, joint, R, t, state, tf)
+        if not len(s):
+            return 0.0
+        lo, hi = np.minimum(s, e).min(0) - REACH, np.maximum(s, e).max(0) + REACH
+        out = 0.0
+        for x, y in ((i, k), (k, i)):
+            X, Y = self.parts[x], self.parts[y]
+            v = X["V"] @ R[x].T + t[x]
+            v = v[((v >= lo) & (v <= hi)).all(1)]
+            if not len(v):
+                continue
+            local = (v - t[y]) @ R[y]  # in y's frame
+            v = v[_winding(local, Y["V"], Y["F"]) > 0.5]
+            for p in v:
+                req, res = coal.DistanceRequest(), coal.DistanceResult()
+                coal.distance(_POINT, coal.Transform3s(np.eye(3), p), Y["bvh"], tf[y], req, res)
+                out = max(out, abs(res.min_distance))
+        return out
+
     def subset(self, only) -> np.ndarray:
         """Indices of the pairs only(A, B, kind) keeps (for check's `subset`)."""
         return np.array([n for n, (i, k, kind, _, _) in enumerate(self.pairs)
@@ -249,3 +286,10 @@ class Collider:
         else:
             out["pa"], out["pb"] = move(res["pa"])[0], move(res["pb"])[0]
         return out
+
+
+
+def _winding(p, V, F) -> np.ndarray:
+    out = np.empty(len(p))
+    nbgeom.winding(np.ascontiguousarray(p, float), V, F, out)
+    return out

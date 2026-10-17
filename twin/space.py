@@ -150,7 +150,8 @@ class Space:
 
     def report(self, pose) -> dict:
         """The nominal geometry at `pose`, feasible or not (no error ball):
-        {'pairs': [{a, b, d mm}] closer than the margin (0: touching), 'joints':
+        {'pairs': [{a, b, d mm}] closer than the margin (d ≤ 0: in contact, −d
+        how deep: space/collide.py Collider.depth, a lower bound), 'joints':
         [{leg, joint, past deg}] past their swept range}; or {'reach': legs}
         when it does not close (the platform stays). The platform moves there."""
         pose, P = _pose(pose), self._platform()
@@ -159,9 +160,9 @@ class Space:
             r = P.solve(pose)  # transactional: on failure P stays
             if not r.ok:
                 return {"reach": [i for i, ok in enumerate(r.legs_ok) if not ok]}
-            rep = sp.collider.check(sp.collider.placement.pose_state(r), margin=sp.margin)  # the meshes, no tables
+            rep = sp.collider.check(st := sp.collider.placement.pose_state(r), margin=sp.margin)  # the meshes, no tables
             joints = sp.limits.violations(r.q, partners=False)
-        pairs = [{"a": c["a"], "b": c["b"], "d": 0.0} for c in rep["collisions"]]
+            pairs = [{"a": c["a"], "b": c["b"], "d": -sp.collider.depth(st, c["a"], c["b"])} for c in rep["collisions"]]
         pairs += [{"a": n["a"], "b": n["b"], "d": float(n["d"])} for n in rep["near"]]
         return {"pairs": pairs, "joints": [{"leg": j["leg"], "joint": j["joint"], "past": abs(j["qDeg"] - j["limitDeg"])}
                                            for j in joints]}
