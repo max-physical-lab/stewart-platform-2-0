@@ -1,6 +1,6 @@
 // Small DOM builders for the user's control panel (control.html). Each
 // returns its root element plus the accessors the panel needs; styling lives
-// in control.html.
+// in look/components.css.
 
 export function el(tag, attrs = {}, ...children) {
   const e = document.createElement(tag);
@@ -15,8 +15,11 @@ export function el(tag, attrs = {}, ...children) {
 
 export const heading = (text) => el('h2', {}, text);
 
+// A light control card (look/components.css .card) with a small-caps title.
+export const card = (title, ...children) => el('section', { class: 'card' }, heading(title), ...children);
+
 export function button(label, onclick, primary = false) {
-  return el('button', { class: primary ? 'primary' : '', onclick }, label);
+  return el('button', { class: primary ? 'btn primary' : 'btn', onclick }, label);
 }
 
 export const buttons = (...bs) => el('div', { class: 'buttons' }, ...bs);

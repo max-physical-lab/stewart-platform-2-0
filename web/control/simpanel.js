@@ -4,7 +4,7 @@
 // the model; the readout (pose, error, motor torque, RPM) is written by
 // sim/view.js. Stopping hands the model back to the pose sliders.
 import { SCENARIOS } from '../sim/scenarios.js';
-import { button, buttons, checkbox, el, heading, note, select } from './ui.js';
+import { button, buttons, card, checkbox, el, note, select } from './ui.js';
 
 // Host update rates (Hz): 800 is the recommended F5 stream (docs/mechanics.md §4).
 const RATES = [400, 800, 1000];
@@ -12,7 +12,7 @@ const SPEEDS = [0.1, 0.25, 0.5, 1];
 
 export function simPanel(app, readout, { onStart, onStop }) {
   if (!app.sim) {
-    return { root: el('section', {}, heading('Simulation'),
+    return { root: card('Simulation',
       el('p', { class: 'note warn' }, 'needs assets/servo.json and the gearbox build (npm run assets)')),
     stop: () => {} };
   }
@@ -68,7 +68,7 @@ export function simPanel(app, readout, { onStart, onStop }) {
   }
 
   const runBtn = button('Run', run, true);
-  const root = el('section', {}, heading('Simulation (motor → platform)'),
+  const root = card('Simulation (motor → platform)',
     scenario.root, describe.root, rate.root, speed.root, loop.root,
     buttons(runBtn, button('Stop', stop)), status.root, readout);
   return { root, stop, playing: () => playing };

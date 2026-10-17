@@ -34,6 +34,7 @@ export async function boot(container, status) {
     optionalJson('./assets/joint_limits.json'), optionalJson('./assets/servo.json'),
     v.load('./assets/model.glb')]);
   const parts = organize(v, meshes, catalog);
+  v.stage.adopt(parts.root); // shadows, reflections, pedestal fitted to the model
   const kin = attachRig(v, parts.byId, rig);
   const collision = attachCollision(v, parts, rig, catalog, kin, limits);
   const sim = servo && rig.gearbox

@@ -6,9 +6,9 @@ import { boot } from '../boot.js';
 import { inspectPanel } from './inspect.js';
 import { posePanel } from './pose.js';
 import { simPanel } from './simpanel.js';
-import { button, buttons, el, heading } from './ui.js';
+import { button, buttons, card, el } from './ui.js';
 
-const panel = document.getElementById('panel');
+const left = document.getElementById('left'), right = document.getElementById('right');
 const loading = document.getElementById('loading');
 
 // Camera presets: [az, el, dist] as viewer.view (az from +X toward +Y, deg; mm).
@@ -22,18 +22,18 @@ function cameraControls(v) {
   controls.addEventListener('change', v.render); // render on demand, no loop
   controls.update();
   const preset = (name) => { v.view(...VIEWS[name], home.toArray()); controls.update(); };
-  return el('section', {}, heading('Camera'),
-    buttons(...Object.keys(VIEWS).map((name) => button(name, () => preset(name)))));
+  return card('Camera', buttons(...Object.keys(VIEWS).map((name) => button(name, () => preset(name)))));
 }
 
-// Keep the model centered in the area the panel leaves free: shift the
-// projection center left by half the panel (wide windows only; on a phone the
-// panel covers the width anyway); in portrait, zoom out to keep the width.
-function centerBesidePanel(v) {
+// Keep the model centered between the docks: shift the projection center by
+// half the difference of what the left and right columns cover (wide windows,
+// open and non-empty docks only); in portrait, zoom out to keep the width.
+function centerBetweenDocks(v) {
   const fit = () => {
     const w = window.innerWidth, h = window.innerHeight;
-    const covered = panel.classList.contains('collapsed') || w < 700 ? 0 : panel.offsetWidth + 12;
-    v.camera.setViewOffset(w, h, covered / 2, 0, w, h);
+    const covers = (d) => (w < 640 || !d.childElementCount || d.classList.contains('collapsed') ? 0 : d.offsetWidth + 12);
+    const shift = (covers(left) - covers(right)) / 2;
+    v.camera.setViewOffset(w, h, -shift, 0, w, h);
     v.camera.zoom = Math.min(1, (1.4 * w) / h); // portrait (phone): widen so the base fits across
     v.camera.updateProjectionMatrix();
     v.render();
@@ -54,14 +54,14 @@ async function main() {
   });
   inspect = inspectPanel(app, pose.pose, { beforeCheck: () => sim?.stop() });
   sim = simPanel(app, readout, { onStart: inspect.clear, onStop: () => pose.apply() });
-  panel.append(pose.root, cameraControls(app.v), inspect.root, sim.root);
-  const fit = centerBesidePanel(app.v);
+  left.append(pose.root, cameraControls(app.v), ...inspect.root, sim.root);
+  const fit = centerBetweenDocks(app.v);
   document.getElementById('collapse').addEventListener('click', (e) => {
-    const collapsed = panel.classList.toggle('collapsed');
+    const collapsed = left.classList.toggle('collapsed');
     e.currentTarget.textContent = collapsed ? '+' : '–';
     fit();
   });
-  if (window.innerWidth < 700) document.getElementById('collapse').click(); // phone: model first
+  if (window.innerWidth < 640) document.getElementById('collapse').click(); // phone: model first
   pose.set([0, 0, 0, 0, 0, 0]);
 }
 

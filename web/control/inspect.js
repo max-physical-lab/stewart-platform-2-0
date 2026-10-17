@@ -3,7 +3,7 @@
 // near misses amber, the rest ghosted, contacts drawn) on the slider pose, on
 // demand or after every settled move; any pose change clears the stale result.
 // Show: one subsystem alone (the others hidden or ghosted).
-import { button, buttons, checkbox, el, heading, note, select } from './ui.js';
+import { button, buttons, card, checkbox, el, note, select } from './ui.js';
 
 const GHOST = 0.12;
 const nearText = (n) => `${n.d.toFixed(2)} mm  ${n.a} ↔ ${n.b}`;
@@ -29,7 +29,7 @@ export function inspectPanel(app, getPose, { beforeCheck = () => {} } = {}) {
       ghost ? { opacity: GHOST } : { visible: false });
   }
 
-  const result = note(), list = el('ul', { class: 'hits' });
+  const result = note(), list = el('ul', { class: 'list' });
   // keep: leave the highlight up even when nothing collides (manual checks
   // show the near misses; automatic ones restore the normal look)
   function check(keep = true) {
@@ -72,10 +72,10 @@ export function inspectPanel(app, getPose, { beforeCheck = () => {} } = {}) {
   const ghosted = checkbox('ghost the rest instead of hiding', false,
     (g) => { ghost = g; clear(); applyView(); });
 
-  const root = el('section', {},
-    heading('Collision'), auto.root, buttons(button('Check now', () => check(), true), button('Clear', clear)),
-    result.root, list,
-    heading('Show'), show.root, ghosted.root);
+  const root = [
+    card('Collision', auto.root, buttons(button('Check now', () => check(), true), button('Clear', clear)),
+      result.root, list),
+    card('Show', show.root, ghosted.root)];
   return {
     root,
     onPose: clear, // a stale result must not stay on a moved model

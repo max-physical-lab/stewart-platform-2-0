@@ -1,0 +1,108 @@
+/* Design tokens: the single source of every color, radius, shadow and font
+   on both pages and in the 3D stage (look/stage.js reads the --stage-* ones).
+   Theme: follows the system unless <html data-theme="light|dark"> pins it.
+   Two surfaces: light "cards" (controls) and dark "panels" (instruments). */
+:root {
+  color-scheme: light;
+  --font-ui: system-ui, -apple-system, "PingFang TC", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius-card: 12px;
+  --radius-panel: 8px;
+  --radius-pill: 999px;
+  --gap: 10px;
+
+  /* backdrop: soft studio gradient behind the transparent canvas */
+  --bg-center: #f7f7f5;
+  --bg-edge: #d9dad6;
+
+  /* cards (light controls) */
+  --card: rgba(255, 255, 255, 0.92);
+  --card-line: rgba(0, 0, 0, 0.08);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 18px rgba(0, 0, 0, 0.06);
+  --ink: #26272a;
+  --ink-muted: #7a7b7f;
+  --field: #f2f2f0;
+  --field-line: #dcdcd8;
+  --accent: #b46f2a;            /* selected choice (amber-brown) */
+  --accent-ink: #ffffff;
+  --soft: #e3eef8;              /* secondary action tint */
+  --soft-ink: #2c5d8a;
+  --pill: #ffffff;
+  --pill-ink: #3a3b3e;
+  --pill-on: #27282b;
+  --pill-on-ink: #ffffff;
+
+  /* panels (dark instruments): the same in both themes */
+  --panel: rgba(28, 29, 32, 0.94);
+  --panel-line: #3a3c41;
+  --panel-grid: #2f3136;
+  --panel-ink: #e6e6e3;
+  --panel-muted: #8d8f95;
+  --amber: #f1b35b;             /* target / command */
+  --sky: #7cc3ee;               /* actual / measured */
+  --red: #ef5b52;               /* limit, collision */
+  --green: #6cc995;             /* ok */
+  --violet: #b59cf0;
+
+  /* 3D stage */
+  --stage-disc: #8f9aa6;        /* pedestal under the machine */
+  --stage-shadow: 0.22;         /* contact shadow opacity */
+  --stage-ghost: #9ccdf2;       /* target-pose ghost */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg-center: #2a2b2f;
+    --bg-edge: #141518;
+    --card: rgba(38, 39, 43, 0.92);
+    --card-line: rgba(255, 255, 255, 0.08);
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 18px rgba(0, 0, 0, 0.35);
+    --ink: #e4e4e1;
+    --ink-muted: #95969b;
+    --field: #303135;
+    --field-line: #45474c;
+    --accent: #cf8a42;
+    --soft: #23384b;
+    --soft-ink: #a9d1f3;
+    --pill: #303135;
+    --pill-ink: #d9d9d6;
+    --pill-on: #f0f0ec;
+    --pill-on-ink: #1d1e21;
+    --stage-disc: #3b424b;
+    --stage-shadow: 0.45;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-center: #2a2b2f;
+  --bg-edge: #141518;
+  --card: rgba(38, 39, 43, 0.92);
+  --card-line: rgba(255, 255, 255, 0.08);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 18px rgba(0, 0, 0, 0.35);
+  --ink: #e4e4e1;
+  --ink-muted: #95969b;
+  --field: #303135;
+  --field-line: #45474c;
+  --accent: #cf8a42;
+  --soft: #23384b;
+  --soft-ink: #a9d1f3;
+  --pill: #303135;
+  --pill-ink: #d9d9d6;
+  --pill-on: #f0f0ec;
+  --pill-on-ink: #1d1e21;
+  --stage-disc: #3b424b;
+  --stage-shadow: 0.45;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  font: 13px/1.4 var(--font-ui);
+  background: radial-gradient(ellipse 80% 70% at 50% 42%, var(--bg-center), var(--bg-edge));
+  background-color: var(--bg-edge);
+}
+canvas { display: block; }

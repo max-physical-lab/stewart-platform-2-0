@@ -2,7 +2,7 @@
 // home, the same [x,y,z mm, roll,pitch,yaw deg] as twin.setPose) driving the
 // closed-form IK live, a reachability line and the per-leg crank / motor
 // angles. An unreachable pose leaves the model at the last reachable one.
-import { button, buttons, el, heading, note, slider } from './ui.js';
+import { button, buttons, card, el, note, slider } from './ui.js';
 
 // Slider spans (UI ranges, not geometry): wider than the assumed task space
 // (±25 mm, tilt ±15°, yaw ±20°) so the reach boundary can be explored.
@@ -18,7 +18,7 @@ export function posePanel(app, { onPose, onSettle }) {
   const reach = note();
   const cells = (cls) => app.rig.legs.map(() => el('td', { class: cls }, '0.0'));
   const crank = cells(), motor = cells();
-  const table = el('table', { class: 'legs' },
+  const table = el('table', { class: 'grid' },
     el('tr', {}, el('th', {}, 'leg'), ...app.rig.legs.map((_, i) => el('th', {}, String(i)))),
     el('tr', {}, el('td', {}, 'crank°'), ...crank),
     ratio ? el('tr', {}, el('td', {}, 'motor rev'), ...motor) : null);
@@ -51,7 +51,7 @@ export function posePanel(app, { onPose, onSettle }) {
     return out;
   }
 
-  const root = el('section', {}, heading('Pose (relative to home)'),
+  const root = card('Pose (relative to home)',
     ...sliders.map((s) => s.root),
     buttons(button('Home', () => set([0, 0, 0, 0, 0, 0]))),
     reach.root, table);
