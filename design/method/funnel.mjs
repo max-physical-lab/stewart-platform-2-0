@@ -58,15 +58,17 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
 
   // every mesh-screen ray stop: a deciding pair (calibration) or a proxy miss.
   // Complete coverages only: which rays a cancelled (stopOnFault) one ran
-  // depends on timing and on the cache, so the pairs would too. Not a home
-  // violation (every ray carries it): the proxy's home check is the full one.
+  // depends on timing and on the cache, so the pairs would too. A home
+  // violation (every ray carries it) still calibrates — the pair is in reach
+  // near the boundary — but is no miss: the proxy's home check is the full one.
   const note = (c, L) => {
-    if (L !== 'screen' || !c.complete || c.home?.violation) return;
+    if (L !== 'screen' || !c.complete) return;
+    const home = Boolean(c.home?.violation), known = ev.levels.proxy.pairs;
     for (const r of c.rays) {
-      const p = pairOf(r.stop);
+      const p = pairOf(r.stop), k = p?.join('|');
       if (!p) continue;
-      if (ev.levels.proxy.pairs && !ev.levels.proxy.pairs.some((q) => q.join('|') === p.join('|'))) misses.set(p.join('|'), p);
-      else if (!ev.levels.proxy.pairs) pairs.set(p.join('|'), p);
+      if (!known) pairs.set(k, p);
+      else if (!home && !known.some((q) => q.join('|') === k)) misses.set(k, p);
     }
   };
 

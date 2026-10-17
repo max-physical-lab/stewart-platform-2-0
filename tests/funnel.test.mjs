@@ -17,16 +17,21 @@ const SPEC = {
 };
 const YOKES = { type: 'clearance', kind: 'leg-leg', a: 'legs/leg_0/rod_yoke/clamp_a', b: 'legs/leg_1/rod_yoke/clamp_a' };
 const FORK = { type: 'collision', kind: 'leg-plate', a: 'platform/moving_plate', b: 'legs/leg_2/fork/half_a' };
+const MOUNTS = { type: 'collision', kind: 'mount-mount', a: 'legs/leg_0/mount/body', b: 'legs/leg_1/mount/body' };
 
 // β*(r) as in tests/method.test.mjs; Q peaks at (115, 10); J grows with r, falls with e.
 // low: the pair that stops the invalid designs at r <= 112.5 (default the
-// yokes); fac(r) <= 1 scales the certify level's s (more rays, lower s).
-function world({ low = YOKES, fac = () => 1 } = {}) {
+// yokes); fac(r) <= 1 scales the certify level's s (more rays, lower s);
+// flush(r): a stop that makes home itself collide just below the boundary.
+function world({ low = YOKES, fac = () => 1, flush = () => null } = {}) {
   const thr = (r, L) => Math.ceil((Math.asin(36.4 / (2 * r)) * 180 / Math.PI - 4) / 0.1 - 1e-9) + (L === 'certify' && r === 117.5 ? 1 : 0);
   const k = (beta) => Math.round((beta - 4) / 0.1);
   const Q = (d) => 1 - ((d.r - 115) / 20) ** 2 - ((d.e - 10) / 10) ** 2, J = (d) => (d.r / 120) * (1 + (10 - d.e) / 100);
   const scale = { proxy: 0.99, screen: 1.001, certify: 1 }, calls = { proxy: 0, screen: 0, certify: 0 };
+  const atHome = (d) => (k(d.beta) < thr(d.r, 'screen') && flush(d.r) ? { ...flush(d.r), cls: 'design' } : null);
   const res = (d, L) => {
+    const h = atHome(d);
+    if (h) return { design: d, valid: false, complete: true, sMin: 0, plateRadius: 140, home: { violation: h }, stiff: { stiffT: J(d), stiffR: 3 }, rays: [{ s: 0, stop: h }] };
     const valid = k(d.beta) >= thr(d.r, L === 'proxy' ? 'screen' : L), s = Math.sqrt(Math.max(Q(d), 1e-6) / J(d)) * scale[L] * (L === 'certify' ? fac(d.r) : 1);
     return { design: d, valid, complete: true, sMin: s, plateRadius: 140, stiff: { stiffT: J(d), stiffR: 3 },
       rays: [{ s, stop: valid ? null : { ...(d.r <= 112.5 ? low : YOKES), cls: 'design' } }, { s, stop: { type: 'joint', cls: 'range', joint: 'R1' } }] };
@@ -37,7 +42,7 @@ function world({ low = YOKES, fac = () => 1 } = {}) {
     ev: {
       levels,
       setPairs: (L, p) => { levels[L].pairs = p; },
-      home: async (d) => ({ home: { violation: k(d.beta) < thr(d.r, 'screen') - 15 ? { cls: 'design' } : null } }),
+      home: async (d) => ({ home: { violation: atHome(d) ?? (k(d.beta) < thr(d.r, 'screen') - 15 ? { cls: 'design' } : null) } }),
       coverage: async (d, L) => { calls[L]++; return res(d, L); },
       score: async (d, L) => res(d, L),
       ikMin: async () => Infinity,
@@ -77,6 +82,17 @@ test('every mesh screen reports the deciding pairs the proxy lacks', async () =>
   const out = await makeFunnel({ ev: w.ev, spec }).run({ r: 120, beta: 9, e: 5 });
   assert.deepEqual(out.calibration.pairs, [pairOf(YOKES)], 'calibrated at the start (r 120) only');
   assert.deepEqual(out.calibration.misses, [pairOf(FORK)], 'the screen below r 115 met the fork');
+});
+
+// A design whose home collides carries that stop on every ray: it calibrates
+// (the pair is in reach near the boundary) but is no miss later (the proxy's
+// home check is the full one).
+test('home collisions calibrate but are no misses', async () => {
+  const w = world({ low: FORK, flush: (r) => (r === 120 ? FORK : r === 115 ? MOUNTS : null) });
+  const spec = normalize({ ...SPEC, search: { strategy: 'funnel', calibrate: 'start' } }, BUILT);
+  const out = await makeFunnel({ ev: w.ev, spec }).run({ r: 120, beta: 9, e: 5 });
+  assert.deepEqual(out.calibration.pairs, [pairOf(FORK)], 'r 120 collides at home just below its boundary');
+  assert.deepEqual(out.calibration.misses, [pairOf(YOKES)], 'mid-ray yokes above r 112.5 are misses; r 115 home mounts are not');
 });
 
 // The certify level ranks differently from the screen (here: s drops 5 % per
