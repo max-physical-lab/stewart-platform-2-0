@@ -173,3 +173,8 @@
 | 157 | ![](157-control-released-falls-back.jpg) | Release：驅動器停用，物理模擬讓平台自然倒回止擋（z −20.31 mm），主機編碼器讀數跟著下來（command＝actual），狀態回 off |
 | 158 | ![](158-home-cone-binding-clamps.jpg) | home（z0 30）傾斜錐的邊上（roll −18°，φ 180°）：L0（紅）與 L1（藍）的 `rod_yoke/clamp_a` 在對稱面 x = 0 處相距 ~2.1 mm（頂點取樣），誤差 E = 1.5 時要 1.6 mm 才算可行 → 15–55 mm 的 z0 上錐都停在 ~18° 的原因：跨腿夾板間隙是傾斜的瓶頸 |
 | 159 | ![](159-control-pick-clear-plate.jpg) | 透明件（壓克力頂板 `platform/moving_plate`、`frame/cover`，finish clear 不透明度 0.3）原本點不到：pick 把不透明度 < 0.5 的都當成被淡化而穿透。改成只穿透「被 Show 卡淡化」的零件（不透明度低於它自己 finish 的值），透明件在自身不透明度時照常可選 |
+| 160 | ![](160-control-before-kinds.jpg) | 改版前的操作頁（深色、Stream）：狀態 What's happening 是右欄的深色面板，跟 Machine 一樣；Stewart 2.0、Show、Camera 預設視角（iso/front/side/top）都是淺色卡片，和 Target pose、Collision 這些控制卡看不出差別。數字跳動時欄位跟著變寬變高：版面探針量到 15 s 內，Pose 表的欄頭變了 362 次、Ball 表 89 次；狀態換行 12 次，把 Ball 與 Machine 推上推下 |
+| 161 | ![](161-control-kinds-viewcube-light.jpg) | 改版後（淺色）：元件依用途分三類，靠表面、左側欄線、標題前的標記分辨：控制（淺卡、琥珀、▸）、觀測（深色儀表、天藍、○）、系統（毛玻璃、中性、■）。左上的 System 面板合併了名稱、狀態、Show 與操作提示，其下的控制卡各自收合；相機視窗是唯一可移動的元件，標題有握把、陰影較高；右下的視角方塊取代 Camera 卡 |
+| 162 | ![](162-control-balance-dark-stable.jpg) | 深色、Balance 接住一顆球：右欄 Ball 在 Machine 上方，右欄底部讓出視角方塊。讀數固定寬度（`readout.js`、`table-layout: fixed`、固定行數），版面探針在 Balance（Random 投球）15 s、Stream（滑桿掃動）12 s 都量到 0 次尺寸／位置變化 |
+| 163 | ![](163-control-phone.jpg) | 手機（375 px）：System 面板（收合到名稱與狀態）與 Power 在上，其他控制卡收合、整欄一起捲動；控制頁不放儀表；相機視窗收在左下；視角方塊縮成 52 px（面的位移跟著 CSS 的 --cube 走） |
+| 164 | ![](164-replay-phone-readout.jpg) | 回放頁（手機）：右欄只留第一個面板（What happened 讀數），底部讓出視角方塊；Camera 卡改成同一個視角方塊 |

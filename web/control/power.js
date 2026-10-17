@@ -1,10 +1,9 @@
 // Power card (first of the controls, every mode; it never folds: Stop stays
-// in reach): the machine's power as the
-// host reports it (frame host.power: the firmware's state, each drive's,
-// the fault; host/firmware.py) and its four commands — Enable, Release,
-// Stop (E-stop: F7, braked and holding), Clear (stall trips). Which ones a
-// state takes is the firmware's rule (can(), host/fwpower.py); the host
-// refuses the rest anyway.
+// in reach): the machine's power as the host reports it (frame host.power:
+// the firmware's state, each drive's, the fault; host/firmware.py) and its
+// four commands — Enable, Release, Stop (E-stop: F7, braked and holding),
+// Clear (stall trips). Which ones a state takes is the firmware's rule
+// (can(), host/fwpower.py); the host refuses the rest anyway.
 // While the machine is not on, no mode drives it: the mode pills wait.
 import { button, buttons, card, el, note } from './ui.js';
 
