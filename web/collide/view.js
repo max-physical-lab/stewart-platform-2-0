@@ -13,7 +13,7 @@ export function attachCollision(viewer, org, rig, catalog, kin, limitsTable) {
   const geometries = new Map([...org.byId].map(([id, m]) => [id, m.geometry]));
   let collider = null; // BVHs are built on first use
   let limits = null, stale = null; // a stale table (other leg geometry) -> mesh checks
-  try { limits = limitsTable && makeLimits(limitsTable, rig); } catch (e) { stale = e.message; }
+  try { limits = limitsTable && makeLimits(limitsTable, rig, { catalog }); } catch (e) { stale = e.message; }
   const overlay = new THREE.Group();
   overlay.name = 'collision';
   scene.add(overlay);
@@ -55,8 +55,8 @@ export function attachCollision(viewer, org, rig, catalog, kin, limitsTable) {
 
   const summary = (rep) => ({
     ok: true, minClearance: rep.minClearance,
-    collisions: rep.collisions.map(({ kind, a, b, count, joint, leg, qDeg, limitDeg }) =>
-      (kind === 'joint' ? { kind, leg, joint, qDeg, limitDeg, a, b } : { kind, a, b, count })),
+    collisions: rep.collisions.map(({ kind, a, b, count, joint, leg, qDeg, limitDeg, partner }) =>
+      (kind === 'joint' ? { kind, leg, joint, qDeg, limitDeg, a, b, ...(partner && { partner }) } : { kind, a, b, count })),
     near: rep.near.slice(0, 12).map(({ kind, a, b, d }) => ({ kind, a, b, d: +d.toFixed(2) })),
   });
 
@@ -74,7 +74,8 @@ export function attachCollision(viewer, org, rig, catalog, kin, limitsTable) {
   // ({a, b, segs: flat xyz pairs} per colliding pair) and per entry `at`, a
   // point to look at (contact centroid, joint center, or the gap's midpoint);
   // per collision `bearing`, the chain index of the joint two bodies share
-  // (contact inside its bearing zone is by design; with `leg`), else -1.
+  // (contact inside its bearing zone is by design; with `leg`), else -1 (a
+  // partner range closes away from its joint).
   let probe = null;
   function report(pose, { margin = 1.5 } = {}) {
     probe ??= makePlatform(rig);
@@ -90,7 +91,7 @@ export function attachCollision(viewer, org, rig, catalog, kin, limitsTable) {
     out.collisions.forEach((c, i) => {
       const r = rep.collisions[i];
       c.at = c.kind === 'joint' ? joint(c) : r.center;
-      c.bearing = c.kind === 'joint' ? rig.chain.indexOf(c.joint) : r.bearing ?? -1;
+      c.bearing = c.kind === 'joint' && !c.partner ? rig.chain.indexOf(c.joint) : r.bearing ?? -1;
       if (r.bearing >= 0) c.leg = r.leg;
     });
     out.near.forEach((x, i) => { x.at = rep.near[i].pa.map((p, k) => (p + rep.near[i].pb[k]) / 2); });

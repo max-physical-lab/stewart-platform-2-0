@@ -69,6 +69,11 @@ export function makePlatform(rig) {
     return report(false, poseT(last, center), fail.res);
   }
 
-  return { legs, center, mounts, home, solve, reset,
+  // The tracked state (branch and pose): probe ahead with solve(), then come
+  // back without walking again from home.
+  const save = () => ({ qs: qs.map((q) => [...q]), last: [...last] });
+  const restore = (s) => { qs = s.qs.map((q) => [...q]); last = [...s.last]; };
+
+  return { legs, center, mounts, home, solve, reset, save, restore,
     last: () => [...last], lastQ: () => qs.map((q) => [...q]) };
 }

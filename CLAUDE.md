@@ -26,7 +26,7 @@
 ```bash
 npm run assets    # 背景跑（~1.5 min）：build（~70 s）+ limits（~15 s）+ servo（~9 s），全部生成物（乾淨 checkout 跑測試前必跑）
 npm run build     # 背景跑；規則不命中或幾何檢查沒過就直接失敗，不會寫出半套資產
-npm run limits    # ~15 s：每個關節單獨掃出幾何極限 → web/assets/joint_limits.json（腿部 CAD 變了才要重跑）
+npm run limits    # ~20 s：每個關節單獨掃出幾何極限，加上 A、R3 的夥伴範圍（1.5 mm 間隙）→ web/assets/joint_limits.json（任何 CAD 變了都要重跑；過期會被拒用）
 npm test          # pytest + node --test
 npm run collide -- 0,0,0,0,0,0   # 任意姿態的碰撞報告（零件名、種類、間隙）
 npm run study -- --r 90:120:10 --beta 8:16:1 --e 5:20:5   # 設計掃描（背景跑）：碰撞覆蓋 ~5 s/設計（32 條射線；212 條、refine 6 單執行緒約 30 s，5 個 worker 並行時每設計約 1–1.5 min）+ 全模型指標 ~1 s/設計；e 是總延伸（建好的 rig 已含 rig.crank_extension，不能小於它）；--radius 指定頂板規格半徑（預設最小圓盤）；--reuse 重用同射線的覆蓋；旗標見 design/study.mjs 檔頭
@@ -66,6 +66,7 @@ uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]   # 力學圖（學
 - **頂板的孔不能單獨分組**：18 個孔有 9 種等邊三角形分法；哪三孔屬於哪個頂座，只能由鎖合結果決定（`rig.json` 的 `legs[i].plate_holes`）。
 - **碰撞的「設計接觸」**：同一腿內，接觸點落在關節軸承區（半徑 14 mm、軸向 ±55 mm）內才算設計介面。U 型叉兩端各有一顆軸承，距中心 48 mm，軸向範圍太短會在個別腿上誤報。
 - three-mesh-bvh 的 `closestPointToGeometry`：第二個點在**另一個幾何的座標系**；`maxThreshold` 只用來剪枝，回傳的距離可能大於它，要自己再過濾一次。
+- **距離查詢只能在 margin 上做**：`maxThreshold` 放到 5–10 mm，每個姿態要 0.3–6 s（近處的面都要比）。所以動作空間不拿「離最近零件多遠」當步長，而是布林查詢 `minThreshold = maxThreshold = margin`（找到第一個低於 margin 的點就停），步長由零件包圍球的位移界定（`web/motion/space.js`）。
 - **BVH 的包圍盒對齊網格座標軸，零件歪著放就會失效**，有兩種情形：
   - 斜放的細長面：包圍盒遠大於面本身，會和鄰件的每個節點重疊。連桿 99 mm 的長條面對上 15.6k 面的齒形輸出輪，曾經佔一次檢查 92 % 的時間（390 ms/姿態）。
   - 在 CAD 座標裡歪著的平行面：fork 在頂板下 2.0 mm，略大於 1.5 mm 門檻，卻剪不掉，佔 37 ms 中的 20 ms。

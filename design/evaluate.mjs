@@ -18,9 +18,10 @@
 import { compose, DEG, poseT } from '../web/kin/math.js';
 import { makePlatform } from '../web/kin/platform.js';
 import { poseState } from '../web/kin/placement.js';
+import { CLEAR } from '../web/motion/kinematic.js'; // the motion space's clearance: one constant
 
+export { CLEAR };
 export const HALF = [25, 25, 25, 15, 15, 20];
-export const CLEAR = 1.5; // mm, minimum part clearance (deliberate gaps are 2 mm)
 // A study result's coverage fields: evaluate()'s output + the bisection depth it ran with.
 export const COVERAGE = ['valid', 'faults', 'sMin', 'sMean', 'sigmaMinWorst', 'kappaWorst', 'home', 'rays', 'refine'];
 const L = 100; // mm, characteristic length for rotations

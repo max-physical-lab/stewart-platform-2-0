@@ -34,10 +34,11 @@ web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生�
    parts.js    catalog 名稱 → THREE.Group 樹；每個 mesh 一個材質；用 glob 定址
    rig.js      kin 解出的剛體變換 → mesh.matrix（世界座標，群組保持 identity）
    kin/        math.js（無依賴）/ leg.js（6R POE + closed-form IK）/ platform.js（分支追蹤）/ placement.js（零件擺位）
-   collide/    engine.js（零件級碰撞 + 間隙，three-mesh-bvh）/ mesh.js（碰撞網格：零件自身座標、切開斜長面）/ limits.js（關節極限）/ view.js（標示）
+   collide/    engine.js（零件級碰撞 + 間隙，three-mesh-bvh：check 完整報告、probe 第一個違規）/ pairs.js（零件對的分類與相對自由度）/ mesh.js（碰撞網格：零件自身座標、切開斜長面）/ limits.js（關節極限 + 夥伴範圍）/ view.js（標示）
+   motion/     kinematic.js（不靠網格的約束與停止原因，無依賴）/ space.js（動作空間：check、walk/segment、slice；碰撞器由呼叫端注入）
    sim/        servo.js（SERVO42D 模型）/ massprops.js + params.js（質量性質）/ dynamics.js（閉鏈 M、g、科氏/離心 h）/ sim.js（馬達→平台；makeSim 逐步、simulate 批次：agent 頁 `?sim=`、`npm run sim`、設計研究用，不控制使用者頁的機器）/ view.js（播放）
 design/（node CLI，與 viewer 共用同一套 kin/collide）
-   scene.mjs 載入資產 · collide.mjs 碰撞報告 · limits.mjs 關節極限 → joint_limits.json
+   scene.mjs 載入資產 · collide.mjs 碰撞報告 · limits.mjs 關節極限 + 夥伴範圍 → joint_limits.json
    variant.mjs 設計變體（頂板 r、β；曲柄延伸 e）· evaluate.mjs 約束地圖 + Jacobian · fullmodel.mjs 全模型指標（剛性、加速度、速度、重力、解析度）
    study.mjs 平行掃描（碰撞覆蓋 + 全模型；--home-only 快速找碰撞門檻）· threshold.mjs 每個 (e, r) 二分最小無碰撞 β
    select.mjs 合併 study、Q = J·s_min² 排序與 Pareto · plot_study.py 圖（學術格式）· cli.mjs 共用的範圍參數解析
@@ -69,7 +70,25 @@ mech/（Python）
 | 伺服模型 | `web/assets/servo.json`（`npm run servo`，資料來自 `bench/results/`） | 生成物；JS（`web/sim/servo.js`）和 Python（`mech/servo_fit.py`）同一組方程，測試比對到 1e-9 |
 | 密度、效率 | `web/sim/materials.json`（JS `params.js` 與 Python `twin/mass.py`、`balance/params.py` 都讀它） | **假設值**（列印件填充 0.5）；要換成量測值見 `docs/mechanics.md` §6 |
 | 轉子慣量 J0 | `web/assets/servo.json` 的 `fixed.j0` = `params.js` `ASSUMED.rotorInertia`（測試核對相等） | 實測值，範圍 80–165 g·cm² |
-| 關節極限 | `web/assets/joint_limits.json`（`npm run limits`） | 只依腿部 CAD；生成物 |
+| 關節極限 | `web/assets/joint_limits.json`（`npm run limits`） | 生成物。`table` 只依腿部 CAD（`legSignature`）；`partners`（A、R3 的夥伴範圍，在 `CLEAR` 間隙下掃）還依頂板、頂座鎖合位置與每個參與碰撞零件的 id + 體積（`partnerSignature`）。不符就拒用；設計變體不傳 catalog，夥伴對回到網格 |
+| 動作空間的定義 | `web/motion/`（`CLEAR` = 1.5 mm 在 `kinematic.js`，`design/evaluate.mjs` 轉出） | 所有消費端共用一份判定，見下節 |
+
+## 動作空間（`web/motion/`）
+
+可行 = IK 在追蹤的分支上閉合（不跳分支）∧ 每個關節在掃出的範圍內 ∧ 每個夥伴範圍成立 ∧ 沒有軸承區外的接觸 ∧ 非同腿零件間隙 ≥ `CLEAR`。便宜的先判（IK、查表：µs），網格最後（ms）。平台物件 P（`kin/platform.js`，`save`/`restore` 快照）帶著 IK 分支，所以每個查詢都從 P 的姿態沿連續路徑走過去。
+
+零件對依**相對自由度**（兩剛體之間最短路徑上的關節數；靜止件合為 S、頂板與所有頂座合為 P，`collide/pairs.js`）決定由誰判：
+
+| 相對自由度 | 零件對 | 判定 |
+|---|---|---|
+| 0 | 頂座 ↔ 頂座（鎖在頂板上） | 鎖合位置算一次（`probe`）；`check` 照舊帶著報告 |
+| 1 | 相鄰剛體（關節表）；夥伴：曲柄 ↔ 任何靜止件（A）、叉 ↔ 頂板或任何頂座（R3） | 一維表（`joint_limits.json`）：只有一個關節能動它們，擺位只依那個角（`tests/space.test.mjs` 逐姿態核對） |
+| ≥ 2 | 其餘 | 網格 `probe`：布林、遇到第一個就停、上次的肇事對先測；非同腿用 `closestPointToGeometry(min = max = margin)`，同腿用 `bvhcast`（共面或軸承區內的接觸不算） |
+
+- 成本（80 個隨機姿態，同一姿態交錯量測，機器另有負載 load 15–20）：`check`（帶關節表）中位數 45.3 ms → `probe` 12.8 ms（約 3.5×；p90 90.9 → 17.9 ms）。不帶關節表的 `check` 238 ms：相鄰剛體在軸承區內的接觸要逐三角面算完。`tests/space.test.mjs` 在 120 個姿態（含違規）核對 `probe` ≡ `check`、`space.check` ≡ `evaluate.violation`。
+- `walk`/`segment(P, to)`：先找運動學的根（2 mm / 1° 前進 + 二分；在 reach / branch 根往內退 0.01，讓 `dynamics.js` 的差分可解），再在它之內用網格驗證：每步讓每個移動零件的包圍球位移 ≤ `step` = margin / 2（|Δc| + ρ·θ）。兩件每步最多靠近 margin，所以要求間隙的零件對不會在兩個取樣點之間被跳過；只要求不接觸的同腿零件，壁厚 < 2·step 才可能被跳過。第一個違規二分到 0.01 mm / 0.005°。回傳 `{pose, u, stop}`，P 停在最後可行的姿態。
+- `slice(P, axis, sign)`：沿一軸的連通可行區間，三個 pass：運動學 → 網格 4 mm 步 → 網格 `step`（認證）；generator，每個 pass 結束 yield 一次，網格 pass 中逐步 yield（分時用）。
+- 停止原因 `stop`：`reach | branch {legs}`、`joint {leg, joint, qDeg, limitDeg, a, b, partner?}`、`collision | clearance {kind, a, b}`；`stopText` 給一行文字。
 
 ## Part id 與名稱
 

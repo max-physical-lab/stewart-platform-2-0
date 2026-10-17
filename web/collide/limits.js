@@ -4,10 +4,20 @@
 // that joint's mechanical range, and the parts that close it are recorded.
 // Adjacent bodies move relative to each other only through their joint, so
 // at any pose the range check replaces their mesh test exactly (up to TOL).
-import { DEG, screw } from '../kin/math.js';
-import { cadState } from '../kin/placement.js';
+//
+// Partners (pairs.js) are the other pairs one joint alone moves: a crank
+// against any static part (A), a fork against the plate or any mount (R3).
+// They are swept in the bolted home assembly — the moving body turned about
+// its joint, its anchor (the frame, or the plate with its mounts) at home —
+// with the clearance margin, as the meshes would judge them; their ranges
+// stand in for those pairs' mesh tests the same way.
+import { compose, DEG, screw } from '../kin/math.js';
+import { cadState, poseState } from '../kin/placement.js';
+import { makePlatform } from '../kin/platform.js';
+import { decider } from './pairs.js';
 
 const STEP = 2, TOL = 0.05; // deg: coarse march, then bisection to TOL
+const HOME = [0, 0, 0, 0, 0, 0];
 
 // CAD state with joint j of `leg` turned by qDeg (the distal side moves).
 export function sweptState(rig, leg, j, qDeg) {
@@ -22,24 +32,30 @@ export function sweptState(rig, leg, j, qDeg) {
   return st;
 }
 
+// Walking from q0 toward q0 ± 180 (dir = ±1), the last free angle before the
+// first hit (hit(q) -> {a, b} or null): {q, a, b}, or null if none.
+function march(hit, q0, dir) {
+  let ok = 0;
+  for (let s = STEP; s <= 180; s += STEP) {
+    const h = hit(q0 + dir * s);
+    if (!h) { ok = s; continue; }
+    let lo = ok, hi = s, culprit = h;
+    while (hi - lo > TOL) {
+      const mid = (lo + hi) / 2, m = hit(q0 + dir * mid);
+      if (m) { hi = mid; culprit = m; } else lo = mid;
+    }
+    return { q: q0 + dir * lo, a: culprit.a, b: culprit.b };
+  }
+  return null;
+}
+
 // First contact walking from 0 toward ±180 (dir = ±1): {q, a, b} or null.
 function edge(C, rig, leg, j, dir) {
   const only = (A, B) => A.leg === leg && B.leg === leg
     && Math.min(A.chain, B.chain) === j && Math.max(A.chain, B.chain) === j + 1;
   const hit = (q) => C.check(sweptState(rig, leg, j, q), { only }).collisions[0] ?? null;
   if (hit(0)) throw new Error(`leg ${leg} joint ${rig.chain[j]} collides at its CAD angle`);
-  let ok = 0;
-  for (let q = STEP; q <= 180; q += STEP) {
-    const h = hit(dir * q);
-    if (!h) { ok = q; continue; }
-    let lo = ok, hi = q, culprit = h;
-    while (hi - lo > TOL) {
-      const mid = (lo + hi) / 2, m = hit(dir * mid);
-      if (m) { hi = mid; culprit = m; } else lo = mid;
-    }
-    return { q: dir * lo, a: culprit.a, b: culprit.b };
-  }
-  return null;
+  return march(hit, 0, dir);
 }
 
 // -> table[leg][joint] = {joint, min: {q,a,b}|null, max: {q,a,b}|null} (deg).
@@ -53,30 +69,102 @@ export function sweepLimits(C, rig, log = () => {}, which = () => true) {
   }));
 }
 
-// Fingerprint of what the sweep depends on: each leg's joint axes and body
-// membership (not the plate or mount placement), so a stale file is caught.
-export function legSignature(rig) {
-  const s = JSON.stringify(rig.legs.map((g) => [
-    g.joints.map((j) => [...j.point, ...j.dir].map((x) => x.toFixed(6))),
-    rig.bodies.map((b) => g.bodies[b])]));
+// The joints that have partners: A (the crank) and the last (the fork).
+export const partnerJoints = (rig) => [0, rig.chain.length - 1];
+
+// Home assembly with joint j of `leg` at qDeg (absolute, as web/kin's q):
+// only the body that joint moves against its anchor is turned — the crank
+// about A, or the fork about R3 relative to its bolted mount.
+export function partnerState(rig, home, leg, j, qDeg) {
+  const g = rig.legs[leg], J = g.joints[j], last = rig.chain.length - 1;
+  if (j !== 0 && j !== last) throw new Error(`joint ${rig.chain[j]} has no partners`);
+  const mount = home.legT[leg][last], spin = screw(J.point, J.dir, (j === 0 ? 1 : -1) * qDeg * DEG);
+  // T_k = S_1·…·S_k (product of exponentials): crank = S_A(q); fork = mount·S_R3(−q)
+  const T = j === 0 ? spin : compose(mount, spin);
+  const body = j === 0 ? 0 : last - 1;
+  const place = new Map(home.place), legT = home.legT.map((ts) => [...ts]);
+  for (const id of g.bodies[rig.bodies[body]]) place.set(id, T);
+  legT[leg][body] = T;
+  const legQ = home.legQ.map((q) => [...q]);
+  legQ[leg][j] = qDeg * DEG;
+  return { place, legT, legQ };
+}
+// -> partners[leg][joint] = {joint, min, max} (deg, absolute) for the joints
+// that have partners, else null; margin: the clearance the meshes require.
+// which(leg, j): sweep only those joints (the others are left undefined).
+export function sweepPartners(C, rig, margin, log = () => {}, which = () => true) {
+  const r = makePlatform(rig).solve(HOME);
+  if (!r.ok) throw new Error('home pose does not close every leg');
+  const home = poseState(rig, r), joints = partnerJoints(rig);
+  return rig.legs.map((_, leg) => rig.chain.map((name, j) => {
+    if (!joints.includes(j)) return null;
+    if (!which(leg, j)) return undefined;
+    const only = (A, B) => {
+      const d = decider(A, B, rig);
+      return Boolean(d && !d.adjacent && d.leg === leg && d.joint === j);
+    };
+    const hit = (q) => {
+      const rep = C.check(partnerState(rig, home, leg, j, q), { margin, only });
+      return rep.collisions[0] ?? rep.near[0] ?? null;
+    };
+    const q0 = home.legQ[leg][j] / DEG;
+    if (hit(q0)) throw new Error(`leg ${leg} ${name} partners are closer than ${margin} mm at home`);
+    const out = { joint: name, min: march(hit, q0, -1), max: march(hit, q0, +1) };
+    log(leg, out);
+    return out;
+  }));
+}
+
+const fnv = (s) => {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
   return h.toString(16);
+};
+const fixed = (a) => a.map((x) => x.toFixed(6));
+
+// Fingerprint of what the sweep depends on: each leg's joint axes and body
+// membership (not the plate or mount placement), so a stale file is caught.
+export function legSignature(rig) {
+  return fnv(JSON.stringify(rig.legs.map((g) => [
+    g.joints.map((j) => fixed([...j.point, ...j.dir])),
+    rig.bodies.map((b) => g.bodies[b])])));
 }
 
-// Range checker over joint_limits.json ({signature, table} from design/limits.mjs).
-export function makeLimits({ signature, table }, rig) {
+// The partner sweep also depends on the plate, the mounts' bolted placement
+// and the parts (id and volume of every collidable one: a reshaped part is caught).
+export function partnerSignature(rig, catalog) {
+  const shapes = catalog.parts.filter((e) => e.collide !== false).map((e) => [e.id, e.volume.toFixed(3)]);
+  return fnv(JSON.stringify([legSignature(rig), rig.platform.ids, fixed(rig.platform.center),
+    rig.legs.map((g) => fixed([...g.mount.R.flat(), ...g.mount.t])), shapes]));
+}
+
+// Range checker over joint_limits.json ({signature, table, partners?} from
+// design/limits.mjs). The partner ranges are used only with the catalog to
+// verify them against (a design variant moves the plate or the frame: it
+// passes none, and those pairs stay on the meshes), and only at the margin
+// they were swept with: violations(legQ, {partners: false}) leaves them out.
+export function makeLimits({ signature, table, partners = null }, rig, { catalog = null } = {}) {
   if (signature !== legSignature(rig)) {
     throw new Error('joint_limits.json was swept for different leg geometry: run `npm run limits`');
   }
-  function violations(legQ) {
+  let extra = null;
+  if (catalog && partners) {
+    if (partners.signature !== partnerSignature(rig, catalog)) {
+      throw new Error('joint_limits.json partners were swept for another assembly: run `npm run limits`');
+    }
+    extra = partners.table;
+  }
+  const past = (row, d) => (row?.min && d < row.min.q ? row.min : row?.max && d > row.max.q ? row.max : null);
+  function violations(legQ, { partners: withPartners = true } = {}) {
     const out = [];
     legQ.forEach((q, leg) => q.forEach((x, j) => {
-      const { joint, min, max } = table[leg][j], d = x / DEG;
-      const lim = min && d < min.q ? min : max && d > max.q ? max : null;
+      const d = x / DEG, { joint } = table[leg][j];
+      const lim = past(table[leg][j], d);
       if (lim) out.push({ kind: 'joint', leg, joint, qDeg: d, limitDeg: lim.q, a: lim.a, b: lim.b });
+      const far = withPartners && extra && past(extra[leg][j], d);
+      if (far) out.push({ kind: 'joint', partner: true, leg, joint, qDeg: d, limitDeg: far.q, a: far.a, b: far.b });
     }));
     return out;
   }
-  return { table, violations };
+  return { table, partners: Boolean(extra), margin: extra ? partners.margin : null, violations };
 }

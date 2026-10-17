@@ -7,50 +7,32 @@
 // contact inside the bearing zone of their joint (a short cylinder around its
 // axis) is the designed interface; contact anywhere else — and any contact
 // between non-adjacent bodies — is a collision, so joint-limit interference
-// is caught too. Mounts are bolted to
-// the plate (one rigid body), but mounts of different legs must not overlap.
+// is caught too. Mounts are bolted to the plate (one rigid body), but mounts
+// of different legs must not overlap: those pairs never change, so they are
+// evaluated once.
+//
+// Two queries on the same pairs (pairs.js: which pairs, what decides them):
+//   check(state)  the full report — every contact (segments, centroid) and
+//                 every clearance under the margin: inspection, heat maps
+//   probe(state)  the first violation or null — the motion space
+//                 (web/motion/space.js): boolean tests that stop at the first
+//                 hit, the last culprit first
+// With joint tables (limits.js) the pairs one joint alone moves — adjacent
+// bodies, and the partners if the tables have them — are decided by that
+// joint's angle instead of the meshes.
 import { Box3, Line3, Matrix4, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { collisionMesh, hasArea } from './mesh.js';
+import { classifier, decider, pairKind } from './pairs.js';
 
 // mm around each joint axis: 608 bearing seat r 11.05 + margin; the U-joint
 // yokes carry a bearing at each end, 48 mm either side of the joint center.
 export const ZONE = { radial: 14, axial: 55 };
 const MAX_SEGS = 400; // contact segments kept per pair (all are counted, and centered)
 
-const mat = ({ R, t }) => new Matrix4().set(
+const setMat = (M, { R, t }) => M.set(
   R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1);
-
-// part id -> {leg, chain, group}. chain 0 = the leg's static drive, 1… =
-// the rig's moving bodies (crank … mount); membership comes from the rig (the
-// gearbox output, named under drive/, turns with the crank).
-function classifier(rig) {
-  const body = new Map();
-  rig.legs.forEach((g, leg) => rig.bodies.forEach((b, k) => {
-    for (const id of g.bodies[b]) body.set(id, { leg, chain: k + 1 });
-  }));
-  const last = rig.bodies.length;
-  return (id, name) => {
-    const m = body.get(id);
-    if (m) return { ...m, group: m.chain === last ? 'platform' : `L${m.leg}B${m.chain}` };
-    const drive = /^legs\/leg_(\d+)\/drive\//.exec(name);
-    if (drive) return { leg: +drive[1], chain: 0, group: 'static' };
-    if (name.startsWith('legs/')) throw new Error(`leg part outside the rig: ${name}`);
-    return { leg: -1, chain: -1, group: name.startsWith('platform/') ? 'platform' : 'static' };
-  };
-}
-
-function pairKind(a, b) {
-  if (a.group === b.group) {
-    return a.group === 'platform' && a.leg >= 0 && b.leg >= 0 && a.leg !== b.leg ? 'mount-mount' : null;
-  }
-  if (a.leg >= 0 && a.leg === b.leg) return 'self'; // incl. the leg's own drive
-  if (a.group === 'static' && b.group === 'static') return null;
-  const legA = a.chain >= 1, legB = b.chain >= 1;
-  if (legA && legB) return 'leg-leg';
-  if (!legA && !legB) return 'plate-frame';
-  return (legA ? b : a).group === 'platform' ? 'leg-plate' : 'leg-frame';
-}
+const mat = (T) => setMat(new Matrix4(), T);
 
 // geometries: Map part id -> BufferGeometry in CAD coordinates (not changed
 // afterwards: BVHs and collision meshes are cached on them). prepare: false =
@@ -106,20 +88,26 @@ export function makeCollider({ geometries, catalog, rig, zone = ZONE, prepare = 
     return Math.abs(along) <= zone.axial && v.addScaledVector(w, -along).length() <= zone.radial;
   }
 
-  // Every pair that can collide, classified once: [i, k, kind, joint|-1],
-  // joint = the joint linking two adjacent bodies of one leg (designed zone).
+  // Every pair that can collide, classified once: [i, k, kind, joint|-1,
+  // partner], joint = the joint linking two adjacent bodies of one leg
+  // (designed zone); partner = a non-adjacent pair one joint alone moves.
   const pairs = [];
   for (let i = 0; i < parts.length; i++) {
     for (let k = i + 1; k < parts.length; k++) {
       const A = parts[i], B = parts[k], kind = pairKind(A, B);
       if (!kind) continue;
+      const by = decider(A, B, rig), joint = by?.adjacent ? by.joint : -1;
       const [lo, hi] = A.chain <= B.chain ? [A, B] : [B, A];
-      const joint = kind === 'self' && hi.chain - lo.chain === 1 ? lo.chain : -1;
       // a part wholly inside the zone of that joint can only touch inside it
       if (joint >= 0 && (lo.zoneOf.has(joint) || hi.zoneOf.has(joint))) continue;
-      pairs.push([i, k, kind, joint]);
+      pairs.push([i, k, kind, joint, Boolean(by && !by.adjacent)]);
     }
   }
+  // Decided by the joint tables instead of the meshes? Partner ranges hold
+  // for the clearance they were swept with only (at another margin the
+  // meshes decide those pairs).
+  const withPartners = (limits, margin) => Boolean(limits?.partners && limits.margin === margin);
+  const tabled = (limits, joint, partner, partners) => Boolean(limits && (joint >= 0 || (partner && partners)));
 
   // One pair: {a,b,kind,count,segs,center} if colliding (with leg and
   // bearing, the chain index of their joint, for two adjacent bodies),
@@ -167,24 +155,27 @@ export function makeCollider({ geometries, catalog, rig, zone = ZONE, prepare = 
   }
   const rigid = new Map();
 
+  const placed = (state, p) => {
+    const T = state.place.get(p.id);
+    if (!T) throw new Error(`no placement for ${p.name}`);
+    return T;
+  };
+
   // state: {place: Map id -> {R,t}, legT: [leg][chain-1] -> {R,t}, legQ?} (placement.js).
   // Options: margin (mm) for clearance reports; only(A, B, kind) to restrict
-  // the pairs; limits (limits.js) replaces adjacent-body self pairs by a
-  // check of the joint angle against its swept free range.
+  // the pairs; limits (limits.js) replaces the pairs one joint alone moves by
+  // a check of that joint's angle against its swept free range.
   // Returns {collisions:[{a,b,kind,count,segs,center[,leg,bearing]}|{kind:'joint',…}], near:[{a,b,kind,d,pa,pb}]
   // (closest first), minClearance}.
   function check(state, { margin = 1.5, only = null, limits = null } = {}) {
-    const M = parts.map((p) => {
-      const T = state.place.get(p.id);
-      if (!T) throw new Error(`no placement for ${p.name}`);
-      return mat(T).multiply(p.F);
-    });
+    const partners = withPartners(limits, margin);
+    const M = parts.map((p) => mat(placed(state, p)).multiply(p.F));
     const legM = state.legT.map((ts) => ts.map(mat));
     const box = parts.map((p, i) => new Box3().copy(p.geometry.boundingBox)
       .applyMatrix4(M[i]).expandByScalar(margin / 2));
     const collisions = [], near = [];
-    for (const [i, k, kind, joint] of pairs) {
-      if ((limits && joint >= 0) || (only && !only(parts[i], parts[k], kind))
+    for (const [i, k, kind, joint, partner] of pairs) {
+      if (tabled(limits, joint, partner, partners) || (only && !only(parts[i], parts[k], kind))
         || !box[i].intersectsBox(box[k])) continue;
       if (kind === 'mount-mount') { // fixed on the plate: evaluate once, carry along
         const key = `${i},${k},${margin}`, relNow = M[i].clone().invert().multiply(M[k]);
@@ -202,11 +193,94 @@ export function makeCollider({ geometries, catalog, rig, zone = ZONE, prepare = 
       const res = pair(i, k, kind, joint, M, legM, margin);
       if (res) (res.count ? collisions : near).push(res);
     }
-    if (limits) collisions.push(...limits.violations(state.legQ));
+    if (limits) collisions.push(...limits.violations(state.legQ, { partners }));
     near.sort((x, y) => x.d - y.d);
     const minClearance = collisions.length ? 0 : near.length ? near[0].d : Infinity;
     return { collisions, near, minClearance };
   }
 
-  return { parts, check };
+  // Boolean narrow phase of one pair, by the rules of pair(): 'collision',
+  // 'clearance' (closer than margin; not for self pairs) or null.
+  const cpA = {}, cpB = {};
+  function hit(i, k, kind, joint, M, legM, margin) {
+    const A = parts[i], B = parts[k];
+    inv.copy(M[i]).invert();
+    rel.multiplyMatrices(inv, M[k]);
+    if (kind !== 'self') { // a contact is distance 0: one query, stopped at the first point under the margin
+      if (!A.geometry.boundsTree.closestPointToGeometry(B.geometry, rel, cpA, cpB, margin, margin)
+        || !(cpA.distance < margin)) return null;
+      return cpA.distance > 0 ? 'clearance' : 'collision';
+    }
+    let found = false;
+    A.geometry.boundsTree.bvhcast(B.geometry.boundsTree, rel, {
+      intersectsTriangles(t1, t2) {
+        if (!t1.intersectsTriangle(t2, line, true) || line.distance() < 1e-6) return false;
+        if (joint >= 0) {
+          s0.copy(line.start).applyMatrix4(M[i]);
+          e0.copy(line.end).applyMatrix4(M[i]);
+          if (inZone(s0, A.leg, joint, legM) && inZone(e0, A.leg, joint, legM)) return false;
+        }
+        found = true;
+        return true; // stop
+      },
+    });
+    return found ? 'collision' : null;
+  }
+
+  // Mount–mount pairs at their bolted placement (rig.legs[i].mount), once per
+  // margin: the first violation or null.
+  const bolted = new Map();
+  function boltedHit(margin) {
+    if (!bolted.has(margin)) {
+      const M = parts.map((p) => (p.group === 'platform' && p.leg >= 0
+        ? mat({ R: rig.legs[p.leg].mount.R.flat(), t: rig.legs[p.leg].mount.t }).multiply(p.F) : null));
+      let first = null;
+      for (const [i, k, kind, joint] of pairs) {
+        if (kind !== 'mount-mount') continue;
+        const type = hit(i, k, kind, joint, M, null, margin);
+        if (type) { first = { type, kind, a: parts[i].name, b: parts[k].name }; break; }
+      }
+      bolted.set(margin, first);
+    }
+    return bolted.get(margin);
+  }
+
+  // The first violation at a state, or null: a joint past its table
+  // ({kind: 'joint', …} as limits.js reports it), else {type: 'collision' |
+  // 'clearance', kind, a, b}. Same pairs and rules as check().
+  const Mp = parts.map(() => new Matrix4()), boxes = parts.map(() => new Box3());
+  const legMp = rig.legs.map(() => rig.bodies.map(() => new Matrix4()));
+  let culprit = -1; // the pair that hit last: tried first (a bisection keeps hitting it)
+  function probe(state, { margin = 1.5, limits = null } = {}) {
+    const partners = withPartners(limits, margin);
+    if (limits) {
+      const [j] = limits.violations(state.legQ, { partners });
+      if (j) return j;
+    }
+    const fixed = boltedHit(margin);
+    if (fixed) return fixed;
+    parts.forEach((p, i) => {
+      setMat(Mp[i], placed(state, p)).multiply(p.F);
+      boxes[i].copy(p.geometry.boundingBox).applyMatrix4(Mp[i]).expandByScalar(margin / 2);
+    });
+    state.legT.forEach((ts, leg) => ts.forEach((T, j) => setMat(legMp[leg][j], T)));
+    const test = (n) => {
+      const [i, k, kind, joint, partner] = pairs[n];
+      if (kind === 'mount-mount' || tabled(limits, joint, partner, partners) || !boxes[i].intersectsBox(boxes[k])) return null;
+      const type = hit(i, k, kind, joint, Mp, legMp, margin);
+      return type && { type, kind, a: parts[i].name, b: parts[k].name };
+    };
+    if (culprit >= 0) {
+      const first = test(culprit);
+      if (first) return first;
+    }
+    for (let n = 0; n < pairs.length; n++) {
+      if (n === culprit) continue;
+      const found = test(n);
+      if (found) { culprit = n; return found; }
+    }
+    return null;
+  }
+
+  return { parts, pairs, check, probe };
 }
