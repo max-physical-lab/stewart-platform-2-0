@@ -194,7 +194,9 @@ export function makeProbe({ rig, parts, pairs, placed, inZone, withPartners, tab
   // it. Under the operational error its certificates are not equivalent to
   // the gap's own closure, so a pair near its need can pass after a nearby
   // walk and fail fresh (golf's balance tilt toward 211°: 11.94° fresh, 12.17°
-  // right after 212°): forget() makes the next walk's verdicts its own.
+  // right after 212°). The culprit order counts too: an early exit decides
+  // which pairs wrote the memo. forget() clears both; with a fresh start
+  // (space.js keeps a walk's start per platform) the next walk is its own.
   function forget() {
     seen.clear();
     culprit = -1;

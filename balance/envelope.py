@@ -97,10 +97,12 @@ def reach(space: Space, home, c, push: float, to: float = REACH) -> tuple[float,
 
 def _all(ex: ThreadPoolExecutor, f, jobs: list) -> list:
     """f over jobs, in order; the first failure (whichever job) cancels the
-    jobs not yet started and is raised."""
+    jobs not yet started, then is raised."""
     futures = [ex.submit(f, j) for j in jobs]
     try:
-        wait(futures, return_when=FIRST_EXCEPTION)
+        done, _ = wait(futures, return_when=FIRST_EXCEPTION)
+        if any(fu.exception() for fu in done):
+            raise next(fu.exception() for fu in done if fu.exception())
         return [fu.result() for fu in futures]
     except BaseException:
         for fu in futures:
@@ -195,12 +197,14 @@ def main() -> None:
     if _space_of(data) != (signature, home):
         raise SystemExit(f"{ASSET.name} changed while the caps were walked: run `npm run space`")
     data["home"]["balance"] = {"directions": DIRECTIONS, "refine": REFINE, "step": STEP, "balls": balls}
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=ASSET.parent, suffix=".tmp", delete=False) as f:
-        f.write(json.dumps(data, indent=1, ensure_ascii=False))
+    fd, tmp = tempfile.mkstemp(dir=ASSET.parent, suffix=".tmp")
     try:
-        os.replace(f.name, ASSET)  # readers see the old file or the new one
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(data, indent=1, ensure_ascii=False))
+        os.chmod(tmp, ASSET.stat().st_mode & 0o777)  # mkstemp's 0600 otherwise
+        os.replace(tmp, ASSET)  # readers see the old file or the new one
     except BaseException:
-        os.unlink(f.name)
+        Path(tmp).unlink(missing_ok=True)
         raise
     print(f"-> {ASSET} home.balance in {time.time() - t0:.0f} s ({a.workers} workers)")
 

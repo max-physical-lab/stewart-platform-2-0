@@ -170,8 +170,10 @@ class Space:
     def forget(self) -> None:
         """Drop the server's probe memo (every Space on it shares it): near a
         boundary a verdict under the operational error can depend on earlier
-        walks (web/collide/probe.js forget); after this the next walks' are
-        their own."""
+        walks (web/collide/probe.js forget). With reset() first (the walk's
+        start memo is per platform: web/motion/space.js) the next walk is its
+        own, as long as no other Space probes on this server meanwhile; its
+        verdicts still depend on its own chords."""
         self._ask("forget")
 
     def check(self, pose) -> dict | None:
