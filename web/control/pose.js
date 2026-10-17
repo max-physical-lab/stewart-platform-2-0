@@ -30,7 +30,7 @@ export function posePanel(app, { onPose, onSettle }) {
         crank[i].textContent = d.toFixed(1);
         if (ratio) motor[i].textContent = ((d * ratio) / 360).toFixed(2);
       });
-      reach.set('reachable', 'ok');
+      reach.set('IK reachable (collisions: see Collision)', 'ok');
     } else {
       reach.set(`unreachable: leg ${out.failed.join(', ')} — showing the last reachable pose`, 'bad');
     }

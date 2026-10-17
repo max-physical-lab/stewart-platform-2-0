@@ -28,7 +28,10 @@ def main() -> None:
     handler = partial(NoCacheHandler, directory=str(WEB))
     with ThreadingHTTPServer(("127.0.0.1", port), handler) as httpd:
         print(f"serving {WEB} at http://127.0.0.1:{port}/ (control: /control.html)", flush=True)
-        httpd.serve_forever()
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            pass
 
 
 if __name__ == "__main__":

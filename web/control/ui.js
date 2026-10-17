@@ -22,21 +22,25 @@ export function button(label, onclick, primary = false) {
 export const buttons = (...bs) => el('div', { class: 'buttons' }, ...bs);
 
 // Range slider + number box kept in sync. onInput fires while dragging or
-// typing; onChange once the value settles (release / enter / blur).
+// typing; onChange once the value settles (release / enter / blur). The box
+// may go past the range (to probe the reach boundary); an emptied or invalid
+// box falls back to the value in effect.
 export function slider({ label, unit, min, max, step, value = 0, onInput, onChange }) {
   const range = el('input', { type: 'range', min, max, step, value });
   const num = el('input', { type: 'number', min, max, step, value, title: unit });
-  const set = (x) => { range.value = x; num.value = x; };
-  range.addEventListener('input', () => { num.value = range.value; onInput(+range.value); });
-  range.addEventListener('change', () => onChange?.(+range.value));
+  let cur = +value; // the value in effect
+  const set = (x) => { cur = x; range.value = x; num.value = x; };
+  range.addEventListener('input', () => { cur = +range.value; num.value = range.value; onInput(cur); });
+  range.addEventListener('change', () => onChange?.(cur));
   num.addEventListener('input', () => {
     if (num.value === '' || !Number.isFinite(+num.value)) return;
+    cur = +num.value;
     range.value = num.value; // the range clamps; the box keeps what was typed
-    onInput(+num.value);
+    onInput(cur);
   });
-  num.addEventListener('change', () => onChange?.(+num.value));
+  num.addEventListener('change', () => { num.value = cur; onChange?.(cur); });
   const root = el('div', { class: 'row' }, el('label', { title: unit }, label), range, num);
-  return { root, set, get: () => +num.value };
+  return { root, set, get: () => cur };
 }
 
 export function select(label, options, value, onchange) {

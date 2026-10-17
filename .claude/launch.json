@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     { "name": "twin", "runtimeExecutable": "uv",
-      "runtimeArgs": ["run", "--project", "/Users/chenliangyu/project/stewart-platform-2-0", "python", "-m", "twin.serve"],
+      "runtimeArgs": ["run", "--project", "/Users/chenliangyu/project/stewart-platform-2-0", "python", "/Users/chenliangyu/project/stewart-platform-2-0/twin/serve.py"],
       "port": 8710 }
   ]
 }

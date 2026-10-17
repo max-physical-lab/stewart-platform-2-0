@@ -12,6 +12,8 @@ const fmt = (a, d = 2) => a.map((x) => x.toFixed(d).padStart(7)).join('');
 export function attachSim(viewer, byId, catalog, rig, kin, servo, status) {
   const scene = { catalog, geometries: new Map([...byId].map(([id, m]) => [id, m.geometry])) };
   let mech = null, raf = 0, pending = null;
+  // mass model of the twin (plain data: also what a worker needs to simulate)
+  const model = () => (mech ??= mechModel(scene, rig));
 
   // Simulate a scenario (name or {trajectory, duration}) and play it at
   // `playback` × real time; other options (rate, speed = F5 RPM, acc) go to
@@ -20,9 +22,8 @@ export function attachSim(viewer, byId, catalog, rig, kin, servo, status) {
   function run(scenario, { playback = 0.25, loop = false, ...opts } = {}) {
     const sc = typeof scenario === 'string' ? SCENARIOS[scenario] : scenario;
     if (!sc) throw new Error(`unknown scenario ${scenario}: ${Object.keys(SCENARIOS)}`);
-    mech ??= mechModel(scene, rig);
     const t0 = performance.now();
-    const res = simulate({ P: makePlatform(rig), mech, servo, ...sc, ...opts });
+    const res = simulate({ P: makePlatform(rig), mech: model(), servo, ...sc, ...opts });
     res.computeMs = performance.now() - t0;
     return play(res, { playback, loop, label: typeof scenario === 'string' ? scenario : 'custom' })
       .then(() => res);
@@ -73,5 +74,5 @@ export function attachSim(viewer, byId, catalog, rig, kin, servo, status) {
     return r;
   }
 
-  return { run, play, frame, stop, scenarios: Object.keys(SCENARIOS) };
+  return { run, play, frame, stop, model, scenarios: Object.keys(SCENARIOS) };
 }

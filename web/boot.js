@@ -42,5 +42,5 @@ export async function boot(container, status) {
     if (!sim) throw new Error('simulation needs assets/servo.json (mech.servo_fit) and the gearbox build');
     return sim.run(scenario, opts);
   };
-  return { v, parts, kin, collision, sim, simulate, catalog, rig };
+  return { v, parts, kin, collision, sim, simulate, catalog, rig, servo: servo?.params ?? null };
 }
