@@ -69,7 +69,7 @@ def test_a_space_closes_its_session():
 
 def test_the_plant_refuses_a_model_not_constrained_for_the_current_space(tmp_path):
     from balance.plant import _constrained
-    (tmp_path / "motion_space.json").write_text('{"signature": "abc"}')
+    (tmp_path / "motion_space.json").write_text('{"signature": "abc", "home": {"pose": [0, 0, 30, 0, 0, 0]}}')
     (tmp_path / "m.xml").write_text('<mujoco><custom><text name="motion_space" data="old"/></custom></mujoco>')
     with pytest.raises(RuntimeError, match="npm run space"):
         _constrained(tmp_path / "m.xml")
@@ -77,7 +77,8 @@ def test_the_plant_refuses_a_model_not_constrained_for_the_current_space(tmp_pat
     with pytest.raises(RuntimeError, match="npm run space"):
         _constrained(tmp_path / "m.xml")
     (tmp_path / "m.xml").write_text('<mujoco><custom><text name="motion_space" data="abc"/></custom></mujoco>')
-    assert _constrained(tmp_path / "m.xml") == "abc"
+    sig, home = _constrained(tmp_path / "m.xml")
+    assert sig == "abc" and home.tolist() == [0, 0, 30, 0, 0, 0]  # and the machine's home with it
 
 
 def test_the_host_scripts_are_the_scenarios_the_space_was_checked_on():
