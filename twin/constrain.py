@@ -9,7 +9,9 @@ Run by `npm run space`, after design/space.mjs:
   (tests/test_constrain.py checks it against motion_space.json).
 R2, the partner ranges and every collision stay at the command level
 (twin/space.py, for the host's gate): rod_yoke and fork are lumped into
-the rod and the plate here, and MuJoCo would collide the meshes' convex hulls.
+the rod and the plate here. What stops uncommanded motion (a released
+platform) besides R1 is the contact proxies' pairs, declared by
+balance/contacts.py, the last step of `npm run space`.
 The model is compiled and its loops checked (twin/mjcf.check) before the
 file is replaced.
 

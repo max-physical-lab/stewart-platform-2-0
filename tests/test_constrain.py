@@ -11,6 +11,8 @@ import mujoco
 import numpy as np
 import pytest
 
+from balance.riders import Riders, pose
+
 LIMIT = mujoco.mjtConstraint.mjCNSTR_LIMIT_JOINT
 SETTLE_S = 3.0
 
@@ -27,7 +29,9 @@ def settle(m, crank_deg) -> mujoco.MjData:
     m.opt.gravity[:] = 0
     try:
         d.ctrl[:] = np.radians(crank_deg)
+        riders = Riders(m)
         for _ in range(int(SETTLE_S / m.opt.timestep)):
+            pose(m, d, riders)  # the riders where this state has them, before it is collided
             mujoco.mj_step(m, d)
     finally:
         m.opt.gravity[:] = saved

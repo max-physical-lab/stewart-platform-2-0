@@ -8,7 +8,9 @@ web/assets/stewart.xml (twin/mjcf.py) with, at load (MjSpec):
   drive's losses are in the servo fit, joint friction is not modeled (as in
   the JS sim, which tests compare this plant with).
 - the timestep set to the servo's DT (1e-4 s), so the drive runs as fitted;
-- a ball (balance/ball.py) on the plate collider, with quadratic air drag.
+- a ball (balance/ball.py) on the plate collider, with quadratic air drag;
+- the contact proxies that ride a lumped joint (balance/riders.py) posed
+  from this qpos's bodies before every mj_step and mj_forward (`_riders`).
 
 No host here: the drives (balance/drive.py: a SERVO42D each, with its
 enable state and protections) take frames (`f5` to all, or `drives[i]`)
@@ -43,6 +45,7 @@ from .control import pivot
 from .kin import pose_of
 from .params import drive
 from .drive import Drive
+from .riders import Riders
 from .servo import ceiling, load
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
@@ -106,6 +109,7 @@ class Plant:
             add_ball(spec, self.ball)
         self.m = spec.compile()
         self.d = mujoco.MjData(self.m)
+        self.riders = Riders(self.m)
         self.n = self.m.nu
         self.a_adr = np.array([self.m.jnt_qposadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
         self.a_dof = np.array([self.m.jnt_dofadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
@@ -124,8 +128,7 @@ class Plant:
         self.wrench = np.zeros(6)  # N, N·m (world) on the platform about its center: a disturbance
         self.s, self.alpha = 0, np.zeros(self.n)
         self.load = np.zeros(self.n)  # peak |α|/ceiling per drive since take_load()
-        mujoco.mj_forward(self.m, self.d)
-        self.synced = True
+        self._forward()
 
     @property
     def t(self) -> float:
@@ -193,6 +196,7 @@ class Plant:
             plate = self.m.body("plate").id
             mujoco.mj_applyFT(self.m, d, self.wrench[:3], self.wrench[3:], d.xpos[plate], plate, d.qfrc_applied)
         d.qfrc_applied[self.a_dof] += passive * N / self.drive["efficiency"]
+        self._riders()
         mujoco.mj_step(self.m, d)
         self.s += 1
         self.synced = False
@@ -206,13 +210,23 @@ class Plant:
         self.s, self.d.qpos[:], self.d.qvel[:] = s, qpos, qvel
         for dv, (th, om) in zip(self.drives, shafts):
             dv.theta, dv.omega = th, om
-        mujoco.mj_forward(self.m, self.d)
-        self.synced = True
+        self._forward()
 
     def advance(self, t_end: float) -> None:
         """Step until the clock passes t_end (s)."""
         while self.t <= t_end + 1e-12:
             self.step()
+
+    def _riders(self) -> None:
+        """The riders posed for this qpos (its kinematics), before MuJoCo collides it."""
+        if self.riders:
+            mujoco.mj_kinematics(self.m, self.d)
+            self.riders.place(self.d)
+
+    def _forward(self) -> None:
+        self._riders()
+        mujoco.mj_forward(self.m, self.d)
+        self.synced = True
 
     def _sync(self) -> None:
         """Body poses and velocities of the current qpos, qvel: after mj_step
@@ -244,14 +258,12 @@ class Plant:
         j = self.m.joint("ball")
         self.d.qpos[j.qposadr[0]:j.qposadr[0] + 7] = [*(R @ local + x), 1, 0, 0, 0]
         self.d.qvel[j.dofadr[0]:j.dofadr[0] + 6] = [*(np.asarray(v_mm_s, float) * MM), 0, 0, 0]
-        mujoco.mj_forward(self.m, self.d)
-        self.synced = True
+        self._forward()
 
     def park_ball(self) -> None:
         """Take the ball out of the world again (balance/ball.py park)."""
         park(self.m, self.d, self.ball)
-        mujoco.mj_forward(self.m, self.d)
-        self.synced = True
+        self._forward()
 
     @property
     def placed(self) -> bool:

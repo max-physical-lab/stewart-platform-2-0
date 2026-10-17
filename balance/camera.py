@@ -105,12 +105,14 @@ class Sightline:
         self.ball = m.geom("ball").id
         self.clear = m.geom_rgba[:, 3] < 1
         self.gid = np.zeros(1, np.int32)
+        self.groups = np.array([1, 1, 1, 0, 1, 1], np.uint8)  # not group 3: contact geoms (the plate's
+        # collider, twin/proxies.py's proxies) stand in for parts the visual meshes already are
 
     def visible(self, d: mujoco.MjData, center_mm: np.ndarray) -> bool:
         u = _unit(center_mm - self.cam.eye)
         p = (self.cam.eye + self.START_MM * u) * MM
         while True:
-            dist = mujoco.mj_ray(self.m, d, p, u, None, 1, -1, self.gid)
+            dist = mujoco.mj_ray(self.m, d, p, u, self.groups, 1, -1, self.gid)
             g = int(self.gid[0])
             if g < 0 or g == self.ball:
                 return True  # nothing in the way (or the ball itself)

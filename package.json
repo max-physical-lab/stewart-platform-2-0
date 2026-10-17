@@ -10,7 +10,7 @@
     "test:felix": "sh tools/felix-test.sh",
     "serve": "uv run python -m host.server",
     "limits": "node design/limits.mjs",
-    "space": "npm run limits && node design/space.mjs && uv run python -m twin.constrain && uv run python -m balance.envelope",
+    "space": "npm run limits && node design/space.mjs && uv run python -m twin.constrain && uv run python -m balance.envelope && uv run python -m balance.contacts",
     "reach": "node design/reach.mjs",
     "collide": "node design/collide.mjs",
     "study": "node design/study.mjs",

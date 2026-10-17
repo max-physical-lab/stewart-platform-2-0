@@ -76,6 +76,20 @@ export function makeLeg(spec) {
     return [[wrap(base - d)], [wrap(base + d)]];
   }
 
+  // The upper gimbal [Rr, R2, R3] taking the rod, set by low = [A, Rc, R1],
+  // to the mount at Tt, nearest prev (a full q; PK2 has two); null if none.
+  // Exact only where low closes the loop (solveQ); a simulated leg's own
+  // low, closed within its softness, is placed as it is (design/contacts.mjs).
+  function gimbal(low, Tt, prev) {
+    const Trod = forward([...low, 0, 0, 0])[2];
+    const G = mul3(tr3(Trod.R), Tt.R); // Rot(Rr)·Rot(R2)·Rot(R3) must equal G
+    const up = nearest(pk2(Rr.w, R2.w, R3.w, mv3(G, R3.w)), prev.slice(3, 5));
+    if (!up) return null;
+    const H = mul3(tr3(mul3(rot(Rr.w, up[0]), rot(R2.w, up[1]))), G);
+    const ref = Math.abs(dot(R3.w, [1, 0, 0])) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+    return [...up, pk1(R3.w, ref, mv3(H, ref))];
+  }
+
   // Joint vector putting the mount body at Tt (relative to its CAD placement).
   // Returns a fresh q; on failure ok=false and q is a copy of prev.
   // branch: the crank branch to stay on (−1: base − d, +1: base + d; null:
@@ -95,13 +109,9 @@ export function makeLeg(spec) {
     const aim = unit(sub(apply(Tt, upper), apply(Tc, lower)));
     const lo = nearest(pk2(Rc.w, R1.w, d0, mv3(tr3(Tc.R), aim)), prev.slice(1, 3));
     if (!lo) return fail;
-    const Trod = forward([th[0], ...lo, 0, 0, 0])[2];
-    const G = mul3(tr3(Trod.R), Tt.R); // Rot(Rr)·Rot(R2)·Rot(R3) must equal G
-    const up = nearest(pk2(Rr.w, R2.w, R3.w, mv3(G, R3.w)), prev.slice(3, 5));
+    const up = gimbal([th[0], ...lo], Tt, prev);
     if (!up) return fail;
-    const H = mul3(tr3(mul3(rot(Rr.w, up[0]), rot(R2.w, up[1]))), G);
-    const ref = Math.abs(dot(R3.w, [1, 0, 0])) < 0.9 ? [1, 0, 0] : [0, 1, 0];
-    const q = [th[0], ...lo, ...up, pk1(R3.w, ref, mv3(H, ref))];
+    const q = [th[0], ...lo, ...up];
     const Tm = forward(q)[5]; // closure: mount body vs platform
     const posErr = norm(sub(apply(Tm, upper), apply(Tt, upper)));
     const rotErr = rotDist(Tt.R, Tm.R);
@@ -109,5 +119,5 @@ export function makeLeg(spec) {
       branch: th === cands[1] ? 1 : -1, flip };
   }
 
-  return { joints, forward, solveQ };
+  return { joints, forward, gimbal, solveQ };
 }

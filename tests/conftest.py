@@ -1,9 +1,11 @@
 """Fixtures for tests that need the built assets (`npm run build`) or node."""
 
 import json
+import struct
 import subprocess
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,3 +55,29 @@ def web_ik():
             raise RuntimeError(f"tests/ik_poses.mjs failed:\n{out.stderr}")
         return json.loads(out.stdout)
     return run
+
+
+@pytest.fixture(scope="session")
+def glb_vertices() -> dict:
+    """The viewer's meshes (model.glb): part id -> (n, 3) vertices, CAD mm."""
+    data = _built("model.glb").read_bytes()
+    _, _, length = struct.unpack_from("<4sII", data, 0)
+    off, chunks = 12, {}
+    while off < length:
+        n, kind = struct.unpack_from("<I4s", data, off)
+        chunks[kind] = data[off + 8:off + 8 + n]
+        off += 8 + n
+    gltf, blob = json.loads(chunks[b"JSON"]), chunks[b"BIN\x00"]
+    out = {}
+    for node in gltf["nodes"]:
+        if "mesh" not in node:
+            continue
+        pts = []
+        for prim in gltf["meshes"][node["mesh"]]["primitives"]:
+            acc = gltf["accessors"][prim["attributes"]["POSITION"]]
+            view = gltf["bufferViews"][acc["bufferView"]]
+            assert view.get("byteStride", 12) == 12, "interleaved positions"
+            at = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+            pts.append(np.frombuffer(blob, "<f4", acc["count"] * 3, at).reshape(-1, 3))
+        out[node["name"]] = np.vstack(pts).astype(float)
+    return out

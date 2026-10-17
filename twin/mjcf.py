@@ -14,8 +14,10 @@ coordinates and joint axes are rig.json's as they are. Units: m, kg.
 
 Physics placeholders (docs/simulation.md): masses (twin/mass.py), the
 actuator (an ideal joint-level position servo at the crank; balance/plant.py
-swaps in the fitted SERVO42D and the drive inertia), no joint limits, no
-contacts but the plate.
+swaps in the fitted SERVO42D and the drive inertia), no joint limits (twin/
+constrain.py adds them). Contacts: the plate cylinder (the ball's), and the
+contact proxies (twin/proxies.py), which collide only in the pairs
+balance/contacts.py declares.
 """
 
 from __future__ import annotations
@@ -31,6 +33,7 @@ from OCP.StlAPI import StlAPI_Writer
 from .glb import mesh
 from .home import compose, forward, home_q, inverse
 from .mass import MM, combine, density, solid_props
+from . import proxies
 
 CHAIN = [("crank", 0), ("crank_yoke", 1), ("rod", 2)]  # MJCF leg bodies, joint index
 LUMP = {"rod_yoke": "rod", "fork": "plate", "mount": "plate"}  # kin body -> MJCF body
@@ -147,6 +150,7 @@ def to_xml(parts, catalog: dict, rig: dict) -> tuple[str, dict]:
     """(MJCF text, mesh groups to export as meshes/<name>.stl)."""
     bodies = layout(parts, rig)
     meshes = mesh_groups(bodies, catalog)
+    px = proxies.build(bodies, catalog, rig)
     root = ET.Element("mujoco", model="stewart-platform-2.0")
     _el(root, "compiler", angle="radian", meshdir="meshes", inertiafromgeom="false")
     _el(root, "option", timestep=TIMESTEP, integrator="implicitfast")
@@ -159,12 +163,14 @@ def to_xml(parts, catalog: dict, rig: dict) -> tuple[str, dict]:
     asset = _el(root, "asset")
     for name in meshes:
         _el(asset, "mesh", name=name, file=f"{name}.stl", scale=_f([1, 1, 1]))
+    proxies.assets(asset, px)
     world = _el(root, "worldbody")
     _el(world, "light", pos="0 0 1.5", dir="0 0 -1", directional="true")
     cam = rig["camera"]
     _el(world, "camera", name="eye", pos=_f(cam["position"]),
         xyaxes=_f([*cam["right"], *cam["up"]], 1), fovy=f"{cam['fov_v_deg']:.9g}")
     _geoms(world, "world", meshes)
+    proxies.geoms(world, "world", px)
     eq, act = _el(root, "equality"), _el(root, "actuator")
     for g in rig["legs"]:
         i, parent, prev = g["index"], world, I3
@@ -178,6 +184,7 @@ def to_xml(parts, catalog: dict, rig: dict) -> tuple[str, dict]:
                 damping=DAMPING["A" if k == 0 else "passive"])
             _inertial(parent, inertial(body, catalog))
             _geoms(parent, f"{b}{i}", meshes)
+            proxies.geoms(parent, f"{b}{i}", px)
             prev = body["frame"]
         _el(parent, "site", name=f"tip{i}", pos=_f(g["upper"]))
         _el(eq, "connect", name=f"ball{i}", site1=f"tip{i}", site2=f"up{i}",
@@ -191,10 +198,12 @@ def to_xml(parts, catalog: dict, rig: dict) -> tuple[str, dict]:
     _el(pel, "geom", name="plate", type="cylinder", pos=_f(col["pos"]), size=_f(col["size"]),
         contype=1, conaffinity=1, group=3, rgba="0.5 0.5 0.5 0.2")
     _geoms(pel, "plate", meshes)
+    proxies.geoms(pel, "plate", px)
     center = np.asarray(rig["platform"]["center"], float)
     for g in rig["legs"]:
         up = np.asarray(g["mount"]["R"]) @ g["upper"] + g["mount"]["t"]
         _el(pel, "site", name=f"up{g['index']}", pos=_f(up - center))
+    proxies.custom(root, px)
     ET.indent(root)
     return ET.tostring(root, encoding="unicode"), meshes
 

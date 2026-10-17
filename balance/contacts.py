@@ -1,0 +1,249 @@
+"""Which contact proxies the plant needs: release it and see what meets.
+
+The build gives stewart.xml its proxies (twin/proxies.py), paired with
+nothing; this step, the last of `npm run space` (it needs the R1 ranges
+twin/constrain.py writes), declares the pairs. It releases the plant
+where it is likely to lose its drives (`scenarios`: at home, motion_space.json's
+rest pose, each of the 63 sets of released drives, the others holding;
+every drive at once at pose zero, where an unpowered machine boots, at the
+motion space's corners and along each axis from home, and at those turned
+120° and 240° about the machine's axis, walked to from home: the CAD is
+three-fold only to within millimetres, so the turned cases are run, not
+assumed), records each
+collapse until it rests (balance/collapse.py) and walks it through the
+pages' collider (design/contacts.mjs): parts of two MJCF bodies that come
+within MEET of each other, or intersect, put the pair of proxies covering
+them in (of a proxy in pieces, the pieces within MEET of the other proxy
+there: the parts lie in their union, so one is as close as the meshes).
+Then it releases again with those pairs, until a pass adds none (a
+fixed point): declared are the pairs whose meshes meet in these collapses.
+A run is cut at its first state where two parts intersect whose proxies (or
+the pieces of one that cover them) the model did not pair: it let them pass,
+so what follows is not the machine's. R1 is the model's own stop (its range); the collider
+judges it by its swept table.
+The collider places the parts where the plant has them (its plate pose and
+each leg's A, Rc, R1; the lumped gimbals solved), on whichever crank branch.
+Refuses: parts that meet with no proxy covering one (add a rule in
+twin/proxies.py), a joint the model does not limit past its table, and a
+collapse whose loops open (GAP_MM). A collapse need not come to rest: with
+the released shafts free and no joint damping (balance/plant.py, the worst
+case), one that ends hanging clear of every stop swings on like a pendulum;
+the survey covers its first T_MAX and names it.
+
+    uv run python -m balance.contacts
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import xml.etree.ElementTree as ET
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from itertools import combinations
+from pathlib import Path
+
+import mujoco
+import numpy as np
+
+from twin.mjcf import LUMP, check
+from twin.proxies import covering, declare, pieces
+from twin.space import Space
+
+from .collapse import helper, place, release
+from .kin import pose_of, pose_rotation
+from .plant import ASSETS, MM
+from .riders import Riders, pose
+
+MEET = 0.5  # mm: parts this close meet (balance/collapse.PATH: a contact between two samples);
+# not the motion space's 1.5 mm clearance, which a collapse starting at its edge begins inside
+ENFORCED = ["R1"]  # joints the model limits itself (twin/constrain.py)
+GAP_MM = 1.0  # a leg's loop open wider than this: the model came apart, not a collapse (an impact
+# at collapse speed opens the soft connect by about v·τ: 0.5 m/s × 2 ms = 0.5 mm, closed again in ~50 ms)
+T_MAX = 3.0  # s for a collapse to come to rest
+PASSES = 8
+WORKERS = min(8, os.cpu_count() or 1)
+AXES = ["x", "y", "z", "roll", "pitch", "yaw"]
+REACH = [200, 200, 200, 60, 60, 90]  # mm, deg: past every axis's end from home
+TURNS = (120.0, 240.0)  # deg about the machine's axis (world z through pose 0's center)
+ALL = tuple(range(6))
+
+
+def _turned(pose, deg: float) -> np.ndarray:
+    """A pose turned about the machine's axis."""
+    T = pose_rotation(0, 0, deg)
+    return pose_of(T @ pose_rotation(*pose[3:]) @ T.T, T @ np.asarray(pose[:3], float))
+
+
+def scenarios(space: dict) -> list[tuple[str, list, tuple]]:
+    """(name, start pose (about zero), released legs: the others hold)."""
+    home = np.array(space["home"]["pose"], float)
+    out = [(f"home, {''.join(map(str, s))} released", list(home), s)
+           for n in range(1, 7) for s in combinations(range(6), n)]
+    out.append(("power cut at zero", [0.0] * 6, ALL))
+    corners = sorted({tuple(e["at"][k]) for e in space["extents"] for k in ("min", "max")})
+    out += [(f"power cut at {list(p)}", list(p), ALL) for p in corners]
+    walk = Space()
+
+    def reach(to) -> np.ndarray:  # as far as the machine goes from home toward `to`
+        walk.reset()
+        walk.forget()  # each walk its own (twin/space.py forget)
+        walk.segment(home)
+        return walk.segment(to).pose
+
+    try:
+        for p in corners:
+            out += [(f"power cut toward {list(p)} turned {deg:.0f}°", list(reach(aim)), ALL)
+                    for deg in TURNS if not np.allclose(aim := _turned(p, deg), p, atol=0.01)]  # off the axis
+        for k, axis in enumerate(AXES):
+            for sign in (-1, 1):
+                to = home.copy()
+                to[k] += sign * REACH[k]
+                for deg in (0.0, *TURNS):
+                    aim = _turned(to, deg) if deg else to
+                    if deg and np.allclose(aim, to, atol=0.01):
+                        continue  # z, yaw: along the axis
+                    end, turn = reach(aim), f" turned {deg:.0f}°" if deg else ""
+                    out += [(f"power cut at {f:.0%} of {'+-'[sign < 0]}{axis}{turn} from home",
+                             list(home + f * (end - home)), ALL) for f in (0.5, 1.0)]
+    finally:
+        walk.close()
+    return out
+
+
+def _body(rig: dict, ids: dict) -> dict:
+    """Catalog part name -> its MJCF body (twin/mjcf.py layout)."""
+    out = {name: "plate" if name.startswith("platform/") else "world" for name in ids}
+    by_id = {pid: name for name, pid in ids.items()}
+    for g in rig["legs"]:
+        for kin, pids in g["bodies"].items():
+            mj = LUMP.get(kin, kin)
+            for pid in pids:
+                out[by_id[pid]] = "plate" if mj == "plate" else f"{mj}{g['index']}"
+    return out
+
+
+def _run(job) -> dict:
+    """One collapse in a worker process."""
+    xml, legs, at = job
+    plant, f = release(xml, at, legs, T_MAX)
+    return {"poses": f.poses, "cranks": f.cranks, "lows": f.lows, "rest": f.rest, "t": f.t, "gaps": f.gaps,
+            "qpos": f.qpos}
+
+
+def _proxies(m, d, riders, qpos, pa: str, pb: str) -> set:
+    """The proxy pairs (geom names) for parts covered by pa and pb that meet
+    at this state: the two geoms, or the pieces of a proxy in pieces within
+    MEET of the other's (at least the closest)."""
+    names = [m.geom(i).name for i in range(m.ngeom)]
+    A, B = pieces(pa, names), pieces(pb, names)
+    if len(A) == len(B) == 1:
+        return {tuple(sorted((A[0], B[0])))}
+    d.qpos[:] = qpos
+    pose(m, d, riders)
+    far, fr = 10 * MEET * MM, np.zeros(6)
+    dist = {(a, b): mujoco.mj_geomDistance(m, d, m.geom(a).id, m.geom(b).id, far, fr) for a in A for b in B}
+    near = max(MEET * MM, min(dist.values())) + 1e-5  # 0.01 mm: float32 meshes
+    return {tuple(sorted(k)) for k, v in dist.items() if v <= near}
+
+
+def _walk(runs: list, handled: list) -> list:
+    """The collider over every run, the runs split among node processes."""
+    chunks = [runs[k::WORKERS] for k in range(WORKERS)]
+    req = {"margin": MEET, "enforced": ENFORCED, "handled": handled}
+    with ThreadPoolExecutor(WORKERS) as ex:
+        parts = list(ex.map(lambda c: helper({**req, "runs": c})["runs"] if c else [], chunks))
+    out = [None] * len(runs)
+    for k, part in enumerate(parts):
+        out[k::WORKERS] = part
+    return out
+
+
+def survey(xml: str, log=print) -> tuple[set, list]:
+    """(declared proxy pairs, per scenario {name, pose, cranks, t}) at the fixed point."""
+    rig = json.loads((ASSETS / "rig.json").read_text())
+    ids = {e["name"]: e["id"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
+    body, space = _body(rig, ids), json.loads((ASSETS / "motion_space.json").read_text())
+    jobs = scenarios(space)
+    ats = place([p for _, p, _ in jobs])
+    pairs: set = set()
+    tmp = ASSETS / "stewart.contacts.xml"  # beside motion_space.json and meshes/
+    try:
+        for n in range(PASSES):
+            tmp.write_text(declare(xml, pairs))
+            m = mujoco.MjModel.from_xml_path(str(tmp))
+            d, riders = mujoco.MjData(m), Riders(m)
+            with ProcessPoolExecutor(WORKERS) as ex:
+                falls = list(ex.map(_run, [(tmp, legs, at) for (_, _, legs), at in zip(jobs, ats)]))
+            stems = {tuple(sorted(g.split(".")[0] for g in p)) for p in pairs}  # a piece's stem: its proxy
+            handled = [[a, b] for a in ids for b in ids if a < b and covering(a) and covering(b)
+                       and tuple(sorted((covering(a), covering(b)))) in stems]
+            walked = _walk([[{"pose": p, "q": q} for p, q in zip(f["poses"], f["lows"])] for f in falls], handled)
+            new, missing = {}, {}  # pair -> why: the first collapse it met in
+            for (name, _, _), f, run in zip(jobs, falls, walked):
+                if not f["rest"]:
+                    log(f"  {name}: not at rest after {T_MAX} s")
+                cut = len(run)  # samples that are the machine's
+                for k, (r, qpos, t) in enumerate(zip(run, f["qpos"], f["t"])):
+                    passed = False
+                    for h in r["hits"]:
+                        if h["kind"] == "joint":
+                            if h["joint"] not in ENFORCED:
+                                raise RuntimeError(f"{name}: {h['joint']}{h['leg']} past its table, {h['qDeg']:.1f}° ({h['a']} × {h['b']})")
+                            continue
+                        if body[h["a"]] == body[h["b"]]:
+                            continue  # one rigid MJCF body: their joint (Rr, R3) is free
+                        pa, pb = covering(h["a"]), covering(h["b"])
+                        if not (pa and pb):
+                            missing.setdefault((h["a"], h["b"]), f"{name}, {h['d']:.2f} mm")
+                        else:
+                            prs = _proxies(m, d, riders, qpos, pa, pb)
+                            for pr in prs - pairs:
+                                new.setdefault(pr, f"{name}, t {t:.2f} s: {h['a']} × {h['b']} {h['d']:.2f} mm")
+                            passed |= h["d"] == 0 and not prs <= pairs
+                    if passed:  # the model let them pass (the collider cuts only whole proxies it lacks)
+                        cut = k + 1
+                        break
+                if max(f["gaps"][:cut]) > GAP_MM:  # as far as the run is the machine's
+                    raise RuntimeError(f"{name}: a leg's loop opened {max(f['gaps'][:cut]):.2f} mm")
+            log(f"pass {n + 1}: {len(jobs)} collapses, {len(new)} new pairs"
+                + "".join(f"\n  {a} × {b} ({why})" for (a, b), why in sorted(new.items())))
+            if missing:
+                raise RuntimeError("parts meet with no proxy covering one (add a rule in twin/proxies.py):\n"
+                                   + "\n".join(f"  {a} × {b} ({w})" for (a, b), w in sorted(missing.items())))
+            if not new:
+                return pairs, [{"name": nm, "pose": f["poses"][-1], "cranks": f["cranks"][-1], "t": f["t"][-1],
+                                "gap": max(f["gaps"]), "rest": f["rest"]} for (nm, _, _), f in zip(jobs, falls)]
+            pairs |= set(new)
+    finally:
+        tmp.unlink(missing_ok=True)
+    raise RuntimeError(f"no fixed point in {PASSES} passes: {sorted(pairs)}")
+
+
+def main() -> None:
+    path = ASSETS / "stewart.xml"
+    signature = json.loads((ASSETS / "motion_space.json").read_text())["signature"]
+    pairs, landed = survey(path.read_text())
+    root = ET.fromstring(declare(path.read_text(), pairs))
+    custom = root.find("custom")
+    for t in custom.findall("text"):
+        if t.get("name") == "contacts":
+            custom.remove(t)
+    ET.SubElement(custom, "text", name="contacts", data=signature)  # surveyed for this motion space
+    ET.indent(root)
+    tmp = path.with_name("stewart.contacts.xml")
+    tmp.write_text(ET.tostring(root, encoding="unicode"))
+    try:
+        check(tmp)
+    except Exception:
+        tmp.unlink()
+        raise
+    os.replace(tmp, path)
+    rested = [s for s in landed if s["rest"]]
+    lowest, gap = min(rested, key=lambda s: s["pose"][2]), max(landed, key=lambda s: s["gap"])
+    print(f"stewart.xml: {len(pairs)} contact pairs from {len(landed)} collapses; lowest rest "
+          f"z {lowest['pose'][2]:.2f} mm ({lowest['name']}); loops open at most {gap['gap']:.2f} mm ({gap['name']}); "
+          f"still moving at {T_MAX} s: {[s['name'] for s in landed if not s['rest']]}")
+
+
+if __name__ == "__main__":
+    main()

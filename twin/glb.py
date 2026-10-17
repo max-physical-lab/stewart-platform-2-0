@@ -42,10 +42,13 @@ def _doc(parts: list[Part]) -> TDocStd_Document:
     return doc
 
 
-def mesh(parts: list[Part], tol: float = 0.1, ang: float = 0.35) -> None:
+CHORD = 0.1  # mm: the tessellation's absolute chord error (relative=False)
+
+
+def mesh(parts: list[Part], tol: float = CHORD, ang: float = 0.35) -> None:
     """Triangulate in place (kept on the shape; a second call is a no-op)."""
     for p in parts:
-        # relative=False: absolute 0.1 mm chord error; parallel per face.
+        # relative=False: absolute chord error; parallel per face.
         BRepMesh_IncrementalMesh(p.solid.wrapped, tol, False, ang, True)
 
 

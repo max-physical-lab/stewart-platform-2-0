@@ -12,6 +12,8 @@ import mujoco
 import numpy as np
 import pytest
 
+from balance.riders import Riders, pose
+
 POSES = [[0, 0, 0, 0, 0, 0], [0, 0, 25, 0, 0, 0], [0, 0, -18, 0, 0, 0],
          [15, -10, 10, 8, -6, 12], [0, 0, 0, 10, 0, 0], [0, 0, 0, 0, 0, 20],
          [20, 0, 0, 0, 0, 0]]
@@ -45,7 +47,9 @@ def settle(m, crank_deg, gravity=True) -> mujoco.MjData:
     m.opt.gravity[:] = saved if gravity else 0
     try:
         d.ctrl[:] = np.radians(crank_deg)
+        riders = Riders(m)
         for _ in range(int(SETTLE_S / m.opt.timestep)):
+            pose(m, d, riders)  # the riders where this state has them, before it is collided
             mujoco.mj_step(m, d)
     finally:
         m.opt.gravity[:] = saved
@@ -107,8 +111,8 @@ def test_every_mesh_where_web_kin_puts_it(model, rig_json, ik, mjcf_path):
     home = ik[0]
     checked = 0
     for g in range(model.ngeom):
-        if model.geom_type[g] != mujoco.mjtGeom.mjGEOM_MESH:
-            continue
+        if model.geom_type[g] != mujoco.mjtGeom.mjGEOM_MESH or model.geom(g).name.startswith("px_"):
+            continue  # a contact proxy (tests/test_contacts.py)
         mesh = model.mesh(model.geom_dataid[g]).name
         body, src, _ = mesh.split("-")
         if src == "frame":
@@ -124,7 +128,7 @@ def test_every_mesh_where_web_kin_puts_it(model, rig_json, ik, mjcf_path):
         assert len(cad) == len(mj), mesh
         assert np.abs(cad - mj).max() < 1e-3, mesh  # vertex by vertex
         checked += 1
-    assert checked == model.nmesh
+    assert checked == sum(1 for k in range(model.nmesh) if not model.mesh(k).name.startswith("px_"))
 
 
 @pytest.mark.parametrize("n", range(len(POSES)))
