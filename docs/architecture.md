@@ -81,10 +81,10 @@ agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所
 - 三種模式（頂部 pill）：
   - **Script**：選情境（`sim/scenarios.js` 的 `label`）、主機更新率、播放倍速、循環；在 `sim/worker.js` 計算後播放，ghost 跟著 log 的目標。Stop 回 home。
   - **Stream**：滑桿即時串流目標 → 即時引擎（`sim/live.js`，牆鐘驅動，4 ms 力學模型，800 Hz F5）。主機端用 `setpoint.js` 的臨界阻尼濾波整形，整個加速度／速度向量依關節空間預算（`plan.js` `streamBudget`）等比縮放。腿到不了的 setpoint 不送，保持最後一個可達的；跟不上時模擬時鐘變慢（real-time 係數 < 1），不跳步。
-  - **Move**：滑桿只移 ghost；Go 先要求目標通過碰撞檢查，再由 `plan.js` `planMove` 從靜止的現行 setpoint 規劃直線 min-jerk 移動。唯一參數「速度」= T_min / T，T_min 由轉速（1500 RPM）與轉矩（含 F5 階梯抖動，佔上限 0.8）閉式求得。移動中再按 Go 會被拒絕；切到 Stream 會在原處、以原速度接手。
+  - **Move**：滑桿只移 ghost；Go 先要求目標通過碰撞檢查，再由 `plan.js` `planMove` 從靜止的現行 setpoint 規劃直線 min-jerk 移動。唯一參數「速度」= T_min / T，T_min 由轉速（1500 RPM）與轉矩（含 F5 階梯抖動，佔上限 0.8）閉式求得。移動中再按 Go 會被拒絕；切到 Stream 會在原處、以原速度接手，超過串流速度上限的部分在加速度預算內減速。
 - 碰撞（Stream/Move）：檢查的是目標姿態（`collide/view.js` `report`，自己的探針平台，不動模型）；放開滑桿後自動檢查，姿態一動就作廢舊結論。
 - 儀表（`dash.js`，琥珀 = 目標／指令、藍 = 實際）：狀態與說明、追蹤誤差圖（到目標、lag）、每腿馬達轉矩（刻度 = 規劃佔比）與負載圖、每腿曲柄誤差與 RPM、底部姿態表與移動／腳本時間軸。三種模式共用；Script 的轉矩取兩幀之間所有 log 的包絡。
-- 版面：寬 < 980 px 隱藏底部姿態表；< 900 px 右欄移到右下；< 640 px（手機）只留狀態面板，左欄預設收合。投影中心依左右欄寬水平置中、依底部欄高上移。
+- 版面：寬 < 980 px 隱藏底部欄（姿態表與時間軸；Move 卡仍顯示進度）；< 900 px 右欄移到右下；< 640 px（手機）只留狀態面板，左欄預設收合。投影中心依左右欄寬水平置中、依底部欄高上移。
 - 視角：OrbitControls（`change` 時 render，沒有 rAF 迴圈），預設視角 iso/front/side/top 回到初始中心。
 - 主題：pill 切換深淺色；選到與系統相同時改回跟隨系統。字體：Computer Modern（CMU Serif，文字與控制）＋ JetBrains Mono（標題、數字、儀表），CDN 釘版本。
 

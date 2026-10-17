@@ -72,14 +72,17 @@ test('a full-speed planned move runs on the simulator without saturating the ser
 
 // The filter's own motion, read through the joint-space budget it enforces:
 // every crank rate within W and every motor acceleration within its room.
-function streamRun(target, seconds = 2) {
+// start: {pose, vel} handed over (default: at rest at home); wFrom: from
+// which time (s) the crank-rate ceiling is checked.
+function streamRun(target, seconds = 2, start = null, wFrom = 0) {
   const b = streamBudget(ctx()), f = makeStreamFilter(b), dt = 1 / 800;
+  if (start) f.reset(start.pose, start.vel);
   f.set(target);
-  let x = f.at(0), v = new Array(6).fill(0), worstW = 0, worstA = 0, overshoot = 0;
+  let x = f.at(0), v = start ? [...start.vel] : new Array(6).fill(0), worstW = 0, worstA = 0, overshoot = 0;
   for (let j = 1; j <= seconds * 800; j++) {
     const y = f.at(j * dt), w = y.map((yk, k) => (yk - x[k]) / dt);
     const acc = w.map((wk, k) => (wk - v[k]) / dt);
-    b.J.forEach((r, i) => { worstW = Math.max(worstW, Math.abs(r.reduce((s, m, k) => s + m * w[k], 0)) / b.W); });
+    if (j * dt >= wFrom) b.J.forEach((r) => { worstW = Math.max(worstW, Math.abs(r.reduce((s, m, k) => s + m * w[k], 0)) / b.W); });
     b.A.forEach((r, i) => { worstA = Math.max(worstA, Math.abs(r.reduce((s, m, k) => s + m * acc[k], 0)) / b.room[i]); });
     y.forEach((yk, k) => { overshoot = Math.max(overshoot, Math.sign(target[k]) * (yk - target[k])); });
     x = y; v = w;
@@ -97,4 +100,12 @@ test('stream filter: single and combined targets reached inside the joint-space 
   }
   // one axis alone gets the whole budget (the crank speed ceiling binds on a long heave)
   assert.ok(streamRun([0, 0, 30, 0, 0, 0]).worstW > 0.99);
+});
+
+test('stream filter: taken over at twice the crank-rate ceiling, it brakes inside the acceleration room', () => {
+  const b = streamBudget(ctx()), vz = (2 * b.W) / Math.max(...b.J.map((r) => Math.abs(r[2])));
+  const r = streamRun([0, 0, 40, 0, 0, 0], 3, { pose: [0, 0, 5, 0, 0, 0], vel: [0, 0, vz, 0, 0, 0] }, 0.3);
+  assert.ok(r.worstA <= 1 + 1e-6, `motor acceleration at ${r.worstA} of the room`);
+  assert.ok(r.worstW <= 1 + 1e-9, `crank rate at ${r.worstW} of the ceiling after 0.3 s`);
+  assert.ok(Math.abs(r.x[2] - 40) < 1e-3, `z at ${r.x[2]}`);
 });

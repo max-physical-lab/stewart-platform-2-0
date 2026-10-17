@@ -10,7 +10,7 @@ import { button, buttons, card, checkbox, el, note, select } from './ui.js';
 const RATES = [400, 800, 1000];
 const SPEEDS = [0.1, 0.25, 0.5, 1];
 
-// onFrame(logEntry, run, name) for every played frame (the target ghost, panels).
+// onFrame(logEntry, run, name, looping) for every played frame (the target ghost, panels).
 export function simPanel(app, { onStart, onStop, onFrame = () => {} }) {
   if (!app.sim) {
     return { root: card('Simulation',
@@ -62,7 +62,7 @@ export function simPanel(app, { onStart, onStop, onFrame = () => {} }) {
       if (data.error) { stop(); status.set(data.error, 'bad'); return; }
       status.set(`playing${looping ? ' (loop)' : ''} · computed in ${elapsed()}`);
       app.sim.play(data.res, { playback: +speed.get(), loop: looping, label: name,
-        onFrame: (r, res) => onFrame(r, res, name) })
+        onFrame: (r, res) => onFrame(r, res, name, looping) })
         .then(() => { if (!looping && playing && id === runs) status.set('done — Stop returns to home'); });
     };
     w.postMessage({ scenario: name, opts: { rate: +rate.get() },

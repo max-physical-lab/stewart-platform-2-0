@@ -42,7 +42,8 @@ export function makeBar(root, { modes, toggles, onMode, onToggle }) {
   const doc = document.documentElement, system = window.matchMedia('(prefers-color-scheme: dark)');
   const dark = () => (doc.dataset.theme ? doc.dataset.theme === 'dark' : system.matches);
   const show = () => theme.classList.toggle('on', dark());
-  if (store.get()) doc.dataset.theme = store.get();
+  if (store.get() && (store.get() === 'dark') !== system.matches) doc.dataset.theme = store.get();
+  else store.set(null); // a pin equal to the system's look: follow the system
   const theme = pill('Dark', 'light / dark', () => {
     const want = dark() ? 'light' : 'dark';
     if ((want === 'dark') === system.matches) delete doc.dataset.theme; // the system's: follow it

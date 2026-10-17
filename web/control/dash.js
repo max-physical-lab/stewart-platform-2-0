@@ -36,7 +36,8 @@ function meter(label, cls, limit = null) {
   };
 }
 
-// rows: [[label, cls]] × cols: header labels -> {root, set(r, values)}
+// rows: [[label, cls]] × cols: header labels -> {root, set(r, values, rowDigits?)};
+// digits per column unless rowDigits is given
 function grid(cols, rows, digits) {
   const cells = rows.map(() => cols.map(() => el('td', {}, '–')));
   const root = el('table', { class: 'grid' },

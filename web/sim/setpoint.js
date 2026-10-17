@@ -8,13 +8,18 @@
 // vector is scaled so no leg's motor acceleration (A·a) exceeds its room, then
 // the whole velocity so no crank rate (J·v) exceeds W. Uniform scaling keeps
 // the direction, so a single axis gets the full budget and several share it.
+// Taken over faster than W (a planned move cut short: its peak is ~2 W), the
+// filter first brakes along v until the crank rates are back within W, never
+// a jump in speed: as hard as the room left by the extra chatter, (over − 1)·C,
+// allows (at least BRAKE_MIN of it), so the brake firms up as it slows.
 // ωn sets how quickly a held target is reached (≈ 4.7/ωn s to 1 %).
 export const OMEGA = 25; // rad/s: ~0.19 s to settle on a released slider
 const MAX_DT = 0.01; // s
+const BRAKE_MIN = 0.1; // of the room
 
-// The largest s ≤ 1 with |Σ_k M_ik·u_k|·s ≤ cap_i for every row i.
-function fit(M, u, cap) {
-  let s = 1;
+// The largest s ≤ sMax with |Σ_k M_ik·u_k|·s ≤ cap_i for every row i.
+function fit(M, u, cap, sMax = 1) {
+  let s = sMax;
   M.forEach((row, i) => {
     const d = Math.abs(row.reduce((sum, m, k) => sum + m * u[k], 0));
     if (d * s > cap[i]) s = cap[i] / d;
@@ -22,8 +27,8 @@ function fit(M, u, cap) {
   return s;
 }
 
-// budget: {J, A, W, room} from plan.js streamBudget; start: initial pose.
-export function makeStreamFilter({ J, A, W, room }, start = [0, 0, 0, 0, 0, 0], omega = OMEGA) {
+// budget: {J, A, W, C, room} from plan.js streamBudget; start: initial pose.
+export function makeStreamFilter({ J, A, W, C, room }, start = [0, 0, 0, 0, 0, 0], omega = OMEGA) {
   const x = [...start], v = new Array(6).fill(0), wCap = J.map(() => W);
   let target = [...start], last = null;
 
@@ -33,6 +38,14 @@ export function makeStreamFilter({ J, A, W, room }, start = [0, 0, 0, 0, 0, 0], 
     // explicit-Euler step: the filter is at rest there anyway
     const dt = last === null ? 0 : Math.min(Math.max(0, t - last), MAX_DT);
     last = last === null ? t : Math.max(last, t); // a clock going back integrates nothing twice
+    const over = 1 / fit(J, v, wCap, Infinity); // the fastest crank rate, in W
+    if (over > 1) {
+      // brake: dv = −s·v·dt with A·(s·v) at what the chatter leaves, stopping at W
+      const left = room.map((r) => Math.max(BRAKE_MIN * r, r - (over - 1) * C));
+      const s = fit(A, v, left, Infinity), keep = Math.max(1 - s * dt, 1 / over);
+      for (let k = 0; k < 6; k++) { v[k] *= keep; x[k] += v[k] * dt; }
+      return [...x];
+    }
     const a = x.map((xk, k) => omega * omega * (target[k] - xk) - 2 * omega * v[k]);
     const sa = fit(A, a, room);
     for (let k = 0; k < 6; k++) v[k] += sa * a[k] * dt;

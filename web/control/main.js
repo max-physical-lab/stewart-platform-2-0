@@ -73,9 +73,9 @@ async function main() {
   const move = movePanel({ live, getTarget: pose.pose, check: inspect.check });
   const script = simPanel(app, {
     onStart: () => dash.reset('computing…'),
-    onFrame: (r, res, name) => {
+    onFrame: (r, res, name, looping) => {
       ghost.setPose(r.target);
-      const t0 = res.log[0].t, T = res.log[res.log.length - 1].t - t0, done = r.t === res.log[res.log.length - 1].t;
+      const t0 = res.log[0].t, T = res.log[res.log.length - 1].t - t0, done = !looping && r.t === res.log[res.log.length - 1].t;
       dash.update({ ...r, t: r.t - t0, setpoint: r.target, goal: r.target, saturation: res.saturation, ratio: res.ratio,
         status: { text: done ? 'done' : 'playing', say: `${name}: ${SCENARIOS[name].label}`, tone: done ? 'fine' : 'cool',
           detail: `simulated in ${(res.computeMs / 1e3).toFixed(1)} s (worker)` },
@@ -93,19 +93,19 @@ async function main() {
     if (m === mode) return;
     mode = m;
     for (const c of [pose.root, move.root, script.root, inspect.collide]) c.hidden = !shown[m].includes(c);
+    if (m === 'script') live.stop();
+    else script.stop(); // its onStop resets the panels: before ours
+    dash.reset(m === 'script' ? 'pick a scenario, Run' : 'starting…');
+    move.cancel();
     if (m === 'script') {
-      live.stop();
       app.kin.setPose(HOME);
       ghost.setPose(HOME);
     } else {
-      script.stop();
-      live.start();
+      live.start(); // may report an error (no servo model): after the reset, so it stays
       pose.hint(m === 'stream' ? 'streamed live' : 'then Go');
       ghost.setPose(pose.pose());
       if (m === 'stream') live.stream(pose.pose());
     }
-    dash.reset(m === 'script' ? 'pick a scenario, Run' : 'starting…'); // after script.stop's own reset
-    move.cancel();
     fit();
   }
 

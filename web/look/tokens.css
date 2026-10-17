@@ -91,7 +91,6 @@
     --pill-on-ink: #1d1e21;
     --stage-disc: #3b424b;
     --stage-shadow: 0.45;
-  --stage-ghost: #8fc3ea;
     --stage-ghost: #8fc3ea;
   }
 }
@@ -120,6 +119,7 @@
   --pill-on-ink: #1d1e21;
   --stage-disc: #3b424b;
   --stage-shadow: 0.45;
+  --stage-ghost: #8fc3ea;
 }
 
 html, body {

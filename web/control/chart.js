@@ -17,6 +17,7 @@ export function stripChart({ series, span = 4, height = 112, floor = 0.1, unit =
   let pending = 0;
   const redraw = () => { pending ||= requestAnimationFrame(draw); };
   new ResizeObserver(redraw).observe(canvas); // idle charts follow the layout too
+  document.fonts?.ready.then(redraw); // and the webfont once it arrives
 
   function draw() {
     pending = 0;

@@ -39,7 +39,7 @@ export function movePanel({ live, getTarget, check }) {
       else if (plan && status.root.textContent.startsWith('moving')) status.set('arrived', 'ok');
     },
     failed: (msg) => { pendingGo = false; status.set(msg, 'bad'); },
-    // leaving Move (or the engine restarting): no Go waits, no move is shown
+    // a mode change: no Go waits, no move is shown
     cancel: () => { pendingGo = false; plan = null; status.set(''); info.set(''); },
   };
 }

@@ -101,8 +101,8 @@ export function planMove({ P, dyn, mech, servo, rate }, from, to, speed = 1) {
 // (setpoint.js): crank rate per pose rate J (rad/s per pose unit/s), motor
 // acceleration per pose acceleration A = perTorque·M·J (rad/s² per pose
 // unit/s²), the crank speed ceiling W (RPM ceiling, and half the
-// acceleration budget for chatter) and per leg the acceleration room (the
-// other half, less gravity).
+// acceleration budget for chatter), the chatter at W, C (rad/s²), and per
+// leg the acceleration room (the other half, less gravity).
 export function streamBudget({ P, dyn, mech, servo, rate }) {
   if (!(rate > 0)) throw new Error(`streamBudget needs the host rate, got ${rate}`);
   P.reset();
@@ -116,5 +116,6 @@ export function streamBudget({ P, dyn, mech, servo, rate }) {
     if (!(r > 0)) throw new Error(`gravity alone exceeds the acceleration budget on leg ${i}`);
     return r;
   });
-  return { J, A, W: Math.min(B.wMax, (0.5 * B.aMax) / B.chatter), room };
+  const W = Math.min(B.wMax, (0.5 * B.aMax) / B.chatter);
+  return { J, A, W, C: B.chatter * W, room };
 }
