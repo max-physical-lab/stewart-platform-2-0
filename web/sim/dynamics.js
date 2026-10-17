@@ -51,29 +51,52 @@ export function makeDynamics(P, mech) {
   };
   const props = [...mech.legs.flat(), mech.platform];
 
-  // Crank angles at a pose and dq/dx (6×6, SI pose units).
-  function crankJacobian(pose) {
-    const cols = H.map((h, k) => {
-      const a = [...pose], b = [...pose];
-      a[k] += h; b[k] -= h;
-      const qa = bodies(a), qb = bodies(b);
-      if (!qa || !qb) throw new ReachBoundary(`a leg cannot close next to pose ${pose}`);
-      return qa.legs.map((l, i) => (l.q[0] - qb.legs[i].q[0]) / (2 * h * SI[k]));
-    });
-    return transpose(cols);
+  // Crank angles at a pose (IK only: the same numbers as bodies(pose), without
+  // the body transforms), or null if a leg cannot close.
+  function crankQ(pose) {
+    const Tp = poseT(pose, P.center), prev = P.lastQ(), q = [];
+    for (let i = 0; i < n; i++) {
+      const r = P.legs[i].solveQ(compose(Tp, P.mounts[i]), prev[i]);
+      if (!r.ok) return null;
+      q.push(r.q[0]);
+    }
+    return q;
   }
 
-  // FK: pose with crank angles q (Newton from `guess`).
-  function fk(q, guess) {
-    let x = [...guess];
-    for (let it = 0; it < 8; it++) {
-      const s = bodies(x);
-      if (!s) throw new Error(`FK left the workspace at ${x}`);
-      const err = q.map((qi, i) => qi - s.legs[i].q[0]);
-      if (Math.max(...err.map(Math.abs)) < 1e-10) return x;
-      const dx = solve(crankJacobian(x), err);
-      x = x.map((v, k) => v + dx[k] / SI[k]);
-    }
+  // dq/dx (6×6, SI pose units) from crank angles at pose ± H (central).
+  const jacobianOf = (qa, qb, pose) => transpose(H.map((h, k) => {
+    if (!qa[k] || !qb[k]) throw new ReachBoundary(`a leg cannot close next to pose ${pose}`);
+    return qa[k].map((x, i) => (x - qb[k][i]) / (2 * h * SI[k]));
+  }));
+  const step = (pose, k, s) => { const a = [...pose]; a[k] += s; return a; };
+
+  function crankJacobian(pose) {
+    return jacobianOf(H.map((h, k) => crankQ(step(pose, k, h))), H.map((h, k) => crankQ(step(pose, k, -h))), pose);
+  }
+
+  // FK: pose with crank angles q, Newton from `guess`. With a Jacobian J
+  // (dq/dx, e.g. the last model's Jq, valid near guess) it runs the chord
+  // method: each iteration costs one IK instead of thirteen; if that does not
+  // converge (or steps out of reach), full Newton restarts from the guess.
+  function fk(q, guess, J = null) {
+    let x;
+    const newton = (Jac, iters) => {
+      x = [...guess];
+      for (let it = 0; it < iters; it++) {
+        const s = crankQ(x);
+        if (!s) {
+          if (Jac) return false; // the chord stepped out: let Newton try
+          throw new Error(`FK left the workspace at ${x}`);
+        }
+        const err = q.map((qi, i) => qi - s[i]);
+        if (Math.max(...err.map(Math.abs)) < 1e-10) return true;
+        const dx = solve(Jac ?? crankJacobian(x), err);
+        x = x.map((v, k) => v + dx[k] / SI[k]);
+      }
+      return false;
+    };
+    if (J && newton(J, 12)) return x;
+    if (newton(null, 8)) return x;
     throw new Error(`FK did not converge for q=${q}`);
   }
 
@@ -109,9 +132,11 @@ export function makeDynamics(P, mech) {
   // M(q), g(q) and, given crank rates qd (rad/s), h(q, q̇) at a pose
   // (crank coordinates, SI: kg·m², N·m).
   function model(pose, qd = null) {
-    const Jq = crankJacobian(pose), Jx = inverse(Jq); // ẋ = Jx q̇
-    const plus = H.map((h, k) => { const a = [...pose]; a[k] += h; return all(bodies(a)); });
-    const minus = H.map((h, k) => { const a = [...pose]; a[k] -= h; return all(bodies(a)); });
+    // one set of ±H evaluations gives both the crank Jacobian and the body Jacobians
+    const rawP = H.map((h, k) => bodies(step(pose, k, h))), rawM = H.map((h, k) => bodies(step(pose, k, -h)));
+    const cranks = (raw) => raw.map((b) => b && b.legs.map((l) => l.q[0]));
+    const Jq = jacobianOf(cranks(rawP), cranks(rawM), pose), Jx = inverse(Jq); // ẋ = Jx q̇
+    const plus = rawP.map(all), minus = rawM.map(all);
     const Mx = zeros(6), gx = new Array(6).fill(0), JV = [], JW = [], IW = [];
     props.forEach((b, j) => {
       const Iw = (R) => mul3(mul3(R, b.I.map((v) => v * 1e-6)), tr3(R)); // kg·m², world
@@ -145,5 +170,5 @@ export function makeDynamics(P, mech) {
   // Gravitational potential (J) at a pose.
   const potential = (pose) => all(bodies(pose)).reduce((s, b, j) => s + props[j].m * G * b.c[2], 0);
 
-  return { fk, model, crankJacobian, bodies, potential };
+  return { fk, model, crankJacobian, crankQ, bodies, potential };
 }

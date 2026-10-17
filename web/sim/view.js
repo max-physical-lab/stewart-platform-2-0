@@ -12,6 +12,8 @@ const fmt = (a, d = 2) => a.map((x) => x.toFixed(d).padStart(7)).join('');
 export function attachSim(viewer, byId, catalog, rig, kin, servo, status) {
   const scene = { catalog, geometries: new Map([...byId].map(([id, m]) => [id, m.geometry])) };
   let mech = null, raf = 0, pending = null;
+  // mass model of the twin (plain data: also what a worker needs to simulate)
+  const model = () => (mech ??= mechModel(scene, rig));
 
   // Simulate a scenario (name or {trajectory, duration}) and play it at
   // `playback` × real time; other options (rate, speed = F5 RPM, acc) go to
@@ -20,9 +22,8 @@ export function attachSim(viewer, byId, catalog, rig, kin, servo, status) {
   function run(scenario, { playback = 0.25, loop = false, ...opts } = {}) {
     const sc = typeof scenario === 'string' ? SCENARIOS[scenario] : scenario;
     if (!sc) throw new Error(`unknown scenario ${scenario}: ${Object.keys(SCENARIOS)}`);
-    mech ??= mechModel(scene, rig);
     const t0 = performance.now();
-    const res = simulate({ P: makePlatform(rig), mech, servo, ...sc, ...opts });
+    const res = simulate({ P: makePlatform(rig), mech: model(), servo, ...sc, ...opts });
     res.computeMs = performance.now() - t0;
     return play(res, { playback, loop, label: typeof scenario === 'string' ? scenario : 'custom' })
       .then(() => res);
@@ -34,9 +35,26 @@ export function attachSim(viewer, byId, catalog, rig, kin, servo, status) {
     pending = null;
   }
 
-  function play(res, { playback = 0.25, loop = false, label = '' } = {}) {
+  // onFrame(logEntry, res) after each shown frame (e.g. a target ghost, panels);
+  // its torqueRange spans every log entry since the previous frame (a 1 ms
+  // entry alone misses the peaks between frames).
+  function play(res, { playback = 0.25, loop = false, label = '', onFrame = null } = {}) {
     stop();
     const log = res.log, T = log[log.length - 1].t - log[0].t;
+    let prev = -1;
+    const merge = (range, from, to) => { // entries [from, to) into range
+      for (let j = from; j < to; j++) {
+        log[j].torqueRange.forEach(([lo, hi], i) => { range[i] = [Math.min(range[i][0], lo), Math.max(range[i][1], hi)]; });
+      }
+    };
+    const shown = (k) => {
+      const range = log[k].torqueRange.map((r) => [...r]);
+      if (k > prev) merge(range, prev + 1, k);
+      else if (k < prev) { merge(range, prev + 1, log.length); merge(range, 0, k); } // a loop starting over
+      // k === prev: the same entry again, nothing in between
+      prev = k;
+      onFrame?.({ ...log[k], torqueRange: range }, res);
+    };
     return new Promise((done) => {
       pending = done;
       const start = performance.now();
@@ -44,11 +62,12 @@ export function attachSim(viewer, byId, catalog, rig, kin, servo, status) {
         let t = ((performance.now() - start) / 1000) * playback;
         if (t > T) {
           if (pending === done) { pending = null; done(); }
-          if (!loop) { show(log[log.length - 1], res, label); return; }
+          if (!loop) { show(log[log.length - 1], res, label); shown(log.length - 1); return; }
           t %= T;
         }
         const k = Math.min(log.length - 1, Math.round(t / (log[1].t - log[0].t)));
         show(log[k], res, label);
+        shown(k);
         raf = requestAnimationFrame(frame);
       };
       frame();
@@ -57,6 +76,7 @@ export function attachSim(viewer, byId, catalog, rig, kin, servo, status) {
 
   function show(r, res, label) {
     kin.setPose(r.pose);
+    if (!status) return; // a page with its own panels
     const err = r.pose.map((x, k) => x - r.target[k]);
     const tau = Math.max(...r.motorTorque.map(Math.abs));
     status.textContent = `sim ${label}  t ${r.t.toFixed(3)} s   (computed in ${res.computeMs?.toFixed(0) ?? '?'} ms)\n`
@@ -73,5 +93,5 @@ export function attachSim(viewer, byId, catalog, rig, kin, servo, status) {
     return r;
   }
 
-  return { run, play, frame, stop, scenarios: Object.keys(SCENARIOS) };
+  return { run, play, frame, stop, model, scenarios: Object.keys(SCENARIOS) };
 }

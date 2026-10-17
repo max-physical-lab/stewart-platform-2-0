@@ -1,47 +1,16 @@
-// Entry: load model + catalog + rig, expose window.twin for the operator.
-// The page is read-only by design: no input handlers; drive it via
-// window.twin.* or URL params (?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>
-// &collide=1&sim=<scenario>&playback=0.25). twin.inspect(pose) runs the collision
-// check and highlights it; twin.simulate(scenario) runs the motor-to-platform
-// simulation (web/sim) and plays it back.
-import { createViewer } from './viewer.js';
-import { organize } from './parts.js';
-import { attachRig } from './rig.js';
-import { attachCollision } from './collide/view.js';
-import { attachSim } from './sim/view.js';
+// Agent page entry: expose window.twin for the operator. The page is
+// read-only by design: no input handlers; drive it via window.twin.* or URL
+// params (?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>&collide=1
+// &sim=<scenario>&playback=0.25). twin.inspect(pose) runs the collision check
+// and highlights it; twin.simulate(scenario) runs the motor-to-platform
+// simulation (web/sim) and plays it back. The user's interactive page is
+// control.html (control/), a separate tab with its own scene.
+import { boot } from './boot.js';
 
 const status = document.getElementById('status');
 
-async function json(url) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url}: HTTP ${r.status} (run \`npm run build\`?)`);
-  return r.json();
-}
-
-// Joint ranges are optional: without them adjacent bodies are mesh-checked
-// (exact, slower) and the status line says so.
-async function optionalJson(url) {
-  const r = await fetch(url);
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
-  return r.json();
-}
-
 async function main() {
-  const v = createViewer(document.body);
-  const [catalog, rig, limits, servo, meshes] = await Promise.all([
-    json('./assets/catalog.json'), json('./assets/rig.json'),
-    optionalJson('./assets/joint_limits.json'), optionalJson('./assets/servo.json'),
-    v.load('./assets/model.glb')]);
-  const parts = organize(v, meshes, catalog);
-  const kin = attachRig(v, parts.byId, rig);
-  const collision = attachCollision(v, parts, rig, catalog, kin, limits);
-  const sim = servo && rig.gearbox
-    ? attachSim(v, parts.byId, catalog, rig, kin, servo.params, status) : null;
-  const simulate = (scenario, opts) => {
-    if (!sim) throw new Error('simulation needs assets/servo.json (mech.servo_fit) and the gearbox build');
-    return sim.run(scenario, opts);
-  };
+  const { v, parts, kin, collision, sim, simulate, catalog, rig } = await boot(document.body, status);
 
   function setPose(pose) {
     if (!Array.isArray(pose) || pose.length !== 6 || !pose.every(Number.isFinite)) {

@@ -2,28 +2,37 @@
 // fitted SERVO42D models -> 1:16 belt drives -> rigid closed-chain dynamics
 // of the whole platform -> FK -> where the platform actually is.
 //
-//   host loop (rate Hz):  target pose -> crank targets (IK) -> F5(N·q*, speed, acc);
+//   host loop (rate Hz):  setpoint pose -> crank targets (IK) -> F5(N·q*, speed, acc);
 //                         sent at the first servo step at or after each 1/rate
 //                         tick (exact mean rate, jitter < DT, as a real host)
 //   servo (DT):           α_cmd from the fitted cascade (servo.js), torque J0·α_cmd
 //   drive:                rigid belts, crank torque η·N·J0·α_cmd, rotor + pulleys
 //                         reflected (params.js driveInertia)
-//   mechanism (1 ms):     M(q), g(q), h(q, q̇) at the current state (dynamics.js)
+//   mechanism (model period, 1 ms by default): M(q), g(q), h(q, q̇) at the
+//                         current state (dynamics.js); the live engine uses a
+//                         longer period (tests/sim.test.mjs bounds the difference)
 //   disturbance:          external wrench w(t) on the platform (N, N·m about the
 //                         pose's angle axes) -> crank torques Jxᵀ·w
 //   integration (DT):     M q̈ = τ − g − h + Jxᵀ·w, semi-implicit Euler
 //
+// makeSim() is the stepper (batch runs and the live engine, sim/live.js);
+// simulate() runs a whole trajectory and logs it.
 // Motor angles are relative to the home pose (the encoder zero is taken
 // there, as the firmware does with 0x92 at enable).
-import { compose, poseT } from '../kin/math.js';
+import { compose, DEG, poseT } from '../kin/math.js';
 import { inverse, matVec } from './linalg.js';
 import { makeDynamics } from './dynamics.js';
 import { makeServo } from './servo.js';
 
+const HOME = [0, 0, 0, 0, 0, 0];
+const SI = [1e-3, 1e-3, 1e-3, DEG, DEG, DEG]; // pose unit -> m, rad
+
 // td: per-leg command delays (s), e.g. measured 1.7–2.8 ms, default the fit's.
-// disturb(t) -> wrench [Fx,Fy,Fz N, Mx,My,Mz N·m] or null, t = trajectory time.
-export function simulate({ P, mech, servo, trajectory, duration, rate = 400, speed = 3000,
-  acc = 0, settle = 0.3, logEvery = 1e-3, td = null, disturb = null }) {
+// setpoint(t) -> pose the host streams at its tick t (s); disturb(t) ->
+// wrench [Fx,Fy,Fz N, Mx,My,Mz N·m] or null; torque peak/roughness counted
+// from t >= statsFrom.
+export function makeSim({ P, mech, servo, rate = 400, speed = 3000, acc = 0, td = null,
+  disturb = null, setpoint = () => HOME, modelPeriod = 1e-3, statsFrom = 0 }) {
   const dyn = makeDynamics(P, mech), n = P.legs.length, N = mech.ratio, dt = servo.dt;
   const every = (period, what) => { // a whole number of DT steps, or refuse
     const k = Math.round(period / dt);
@@ -32,9 +41,10 @@ export function simulate({ P, mech, servo, trajectory, duration, rate = 400, spe
     }
     return k;
   };
-  const J0 = mech.rotorInertia, eta = mech.efficiency;
+  if (!(rate > 0 && rate <= 1 / dt)) throw new Error(`host rate ${rate} Hz: need 0 < rate <= ${1 / dt}`);
+  const J0 = mech.rotorInertia, eta = mech.efficiency, modelEvery = every(modelPeriod, 'model period');
   P.reset();
-  const home = P.solve([0, 0, 0, 0, 0, 0]);
+  const home = P.solve(HOME);
   const q0 = home.legs.map((l) => l.q[0]); // crank angles at home
   const crankTarget = (pose) => {
     const Tp = poseT(pose, P.center), prev = P.lastQ();
@@ -45,29 +55,35 @@ export function simulate({ P, mech, servo, trajectory, duration, rate = 400, spe
     });
   };
   const servos = q0.map((_, i) => makeServo(td ? { ...servo, td: td[i] } : servo, 0));
-  let q = [...q0], qd = new Array(n).fill(0), pose = [0, 0, 0, 0, 0, 0];
-  let { M, g, h, Jx } = dyn.model(pose, qd), Minv = inverse(M);
-  let wrench = null; // the wrench applied now (sampled with the model, every 1 ms)
-  const external = (tt) => { // crank torques of the disturbance at the current Jx
-    wrench = disturb && tt >= 0 ? disturb(tt) : null;
+  const q = [...q0], qd = new Array(n).fill(0);
+  let pose = [...HOME];
+  let { M, g, h, Jx, Jq } = dyn.model(pose, qd), Minv = inverse(M);
+  let wrench = null; // the wrench applied now (sampled with the model)
+  const external = (t) => { // crank torques of the disturbance at the current Jx
+    wrench = disturb ? disturb(t) : null;
     return wrench ? Jx[0].map((_, i) => wrench.reduce((s, wk, k) => s + Jx[k][i] * wk, 0)) : new Array(n).fill(0);
   };
-  let ext = external(-1);
-  const log = [], steps = Math.round((settle + duration) / dt);
-  if (!(rate > 0 && rate <= 1 / dt)) throw new Error(`host rate ${rate} Hz: need 0 < rate <= ${1 / dt}`);
-  let nextHost = 0;
-  const modelEvery = every(1e-3, 'model period');
-  const logStep = every(logEvery, 'log period');
-  let target = [0, 0, 0, 0, 0, 0], qT = [...q0], alpha = new Array(n).fill(0);
-  // torque statistics over every DT step (log samples alone alias with the
-  // host rate): envelope per log interval, global peak, RMS of dτ/dt
+  let ext = new Array(n).fill(0);
+  let nextHost = 0, s = 0, lastModel = 0;
+  // FK of the current cranks, from the last model's pose extrapolated over
+  // `span` s with its chord Jacobian (~1e-10 rad of crank angle, the FK tolerance)
+  const fkAhead = (span) => {
+    const xd = matVec(Jx, qd);
+    return dyn.fk(q, pose.map((x, k) => x + (xd[k] / SI[k]) * span), Jq);
+  };
+  let target = [...HOME], qT = [...q0];
+  const alpha = new Array(n).fill(0);
+  // torque statistics over every DT step (samples alone alias with the host
+  // rate): envelope since the last take, global peak, RMS of dτ/dt
   let lo = new Array(n).fill(Infinity), hi = new Array(n).fill(-Infinity);
   let peak = 0, rough = 0, roughN = 0, prev = null;
-  for (let s = 0; s <= steps; s++) {
-    const t = s * dt, tt = t - settle; // trajectory time (negative while settling)
+
+  // One servo step at t = s·DT.
+  function step() {
+    const t = s * dt;
     if (t >= nextHost - 1e-12) {
       nextHost += 1 / rate;
-      target = tt < 0 ? [0, 0, 0, 0, 0, 0] : trajectory(tt);
+      target = setpoint(t);
       qT = crankTarget(target);
       qT.forEach((x, i) => servos[i].command(t, N * (x - q0[i]), speed, acc));
     }
@@ -75,7 +91,7 @@ export function simulate({ P, mech, servo, trajectory, duration, rate = 400, spe
     for (let i = 0; i < n; i++) {
       const tm = J0 * alpha[i];
       lo[i] = Math.min(lo[i], tm); hi[i] = Math.max(hi[i], tm);
-      if (tt >= 0) {
+      if (t >= statsFrom) {
         peak = Math.max(peak, Math.abs(tm));
         if (prev) { rough += ((tm - prev[i]) / dt) ** 2; roughN++; }
       }
@@ -85,20 +101,56 @@ export function simulate({ P, mech, servo, trajectory, duration, rate = 400, spe
     const qdd = matVec(Minv, tau);
     for (let i = 0; i < n; i++) { qd[i] += qdd[i] * dt; q[i] += qd[i] * dt; }
     if (s % modelEvery === 0) {
-      pose = dyn.fk(q, pose);
+      pose = fkAhead(modelEvery * dt);
+      lastModel = s;
       P.solve(pose); // keep IK branches with the real configuration
-      ({ M, g, h, Jx } = dyn.model(pose, qd));
-      ext = external(tt);
+      ({ M, g, h, Jx, Jq } = dyn.model(pose, qd));
+      ext = external(t);
       Minv = inverse(M);
     }
-    if (s % logStep === 0) {
-      log.push({ t: tt, target: [...target], pose: [...pose], q: q.map((x, i) => x - q0[i]),
-        qTarget: qT.map((x, i) => x - q0[i]), qd: [...qd], motorTorque: alpha.map((a) => J0 * a),
-        torqueRange: lo.map((x, i) => [x, hi[i]]), gravity: [...g], velocityTorque: [...h],
-        ...(disturb ? { wrench } : {}) });
-      lo = lo.map(() => Infinity); hi = hi.map(() => -Infinity);
+    s++;
+  }
+
+  // Run until the clock reaches tEnd (s).
+  function advance(tEnd) { while (s * dt <= tEnd + 1e-12) step(); }
+
+  // The state after the last step; motor angles relative to home.
+  // Between model updates the pose is solved afresh, so it is never stale.
+  const state = () => ({ t: (s - 1) * dt, target: [...target],
+    pose: lastModel === s - 1 ? [...pose] : fkAhead((s - 1 - lastModel) * dt),
+    q: q.map((x, i) => x - q0[i]), qTarget: qT.map((x, i) => x - q0[i]), qd: [...qd],
+    motorTorque: alpha.map((a) => J0 * a), gravity: [...g], velocityTorque: [...h], wrench });
+  // Per-leg [min, max] motor torque since the previous call.
+  function takeEnvelope() {
+    const out = lo.map((x, i) => [x, hi[i]]);
+    lo = lo.map(() => Infinity); hi = hi.map(() => -Infinity);
+    return out;
+  }
+
+  return { step, advance, state, takeEnvelope, steps: () => s, dt, ratio: N, q0,
+    saturation: J0 * servo.amax,
+    stats: () => ({ peakTorque: peak, torqueRateRms: Math.sqrt(rough / Math.max(1, roughN)) }) };
+}
+
+// A whole run: settle at home, then follow trajectory(t) for `duration`;
+// log every logEvery (t relative to the trajectory start).
+export function simulate({ trajectory, duration, settle = 0.3, logEvery = 1e-3, disturb = null, ...opts }) {
+  const sim = makeSim({ ...opts, statsFrom: settle,
+    setpoint: (t) => (t - settle < 0 ? [...HOME] : trajectory(t - settle)),
+    disturb: disturb && ((t) => (t - settle >= 0 ? disturb(t - settle) : null)) });
+  const k = Math.round(logEvery / sim.dt);
+  if (k < 1 || Math.abs(k * sim.dt - logEvery) > 1e-9 * logEvery + 1e-12) {
+    throw new Error(`log period ${logEvery} s is not a multiple of the servo step ${sim.dt} s`);
+  }
+  const log = [], steps = Math.round((settle + duration) / sim.dt);
+  for (let s = 0; s <= steps; s++) {
+    sim.step();
+    if (s % k === 0) {
+      const st = sim.state();
+      log.push({ t: st.t - settle, target: st.target, pose: st.pose, q: st.q, qTarget: st.qTarget,
+        qd: st.qd, motorTorque: st.motorTorque, torqueRange: sim.takeEnvelope(), gravity: st.gravity,
+        velocityTorque: st.velocityTorque, ...(disturb ? { wrench: st.wrench } : {}) });
     }
   }
-  return { log, ratio: N, q0, saturation: J0 * servo.amax,
-    stats: { peakTorque: peak, torqueRateRms: Math.sqrt(rough / Math.max(1, roughN)) } };
+  return { log, ratio: sim.ratio, q0: sim.q0, saturation: sim.saturation, stats: sim.stats() };
 }

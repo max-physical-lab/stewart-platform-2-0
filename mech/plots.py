@@ -9,7 +9,7 @@ sway/fast at 800 Hz with per-leg delays (sim_{sway,fast}_rate800_skew1) of
 the current plate (cad/plate_design.json; a sim records its design):
     npm run sim -- sway:rate=800,skew=1 fast:rate=800,skew=1
 --compare: push rejection of plate designs (up to 6), sim_push{,Tilt}_rate800<TAG>;
-TAG = _r<r>_b<beta>_e<e> from `npm run sim -- --design r,beta,e push:rate=800
+TAG = _r<r>_b<beta>_e<e>[_R<radius>] from `npm run sim -- --design r,beta,e[,radius] push:rate=800
 pushTilt:rate=800`, empty = the built twin (`npm run sim -- push:rate=800
 pushTilt:rate=800`). Legends use the design the sim recorded (or the tag).
 """
@@ -93,11 +93,13 @@ def _label(tag: str, data: dict, path: Path) -> str:
     """Legend from the design the sim recorded; older sims: from the tag."""
     d = data.get("design")
     if d is None:
-        m = re.fullmatch(r"_r([\d.]+)_b([\d.]+)_e([\d.]+)", tag)
+        m = re.fullmatch(r"_r([\d.]+)_b([\d.]+)_e([\d.]+)", tag)  # sims before the design was recorded (and before _R)
         if not m:
             raise SystemExit(f"{path.name}: no design recorded, re-run design/sim.mjs")
         d = {"r": float(m[1]), "beta": float(m[2]), "e": float(m[3])}
-    return rf"$r = {d['r']:g}$ mm, $\beta = {d['beta']:g}^\circ$, $e = {d['e']:g}$ mm" + (" (built)" if not tag else "")
+    plate = rf", $R = {d['radius']:.4g}$ mm" if "radius" in d else ""  # older sims: the smallest disk
+    return (rf"$r = {d['r']:g}$ mm, $\beta = {d['beta']:g}^\circ$, $e = {d['e']:g}$ mm{plate}"
+            + (" (built)" if not tag else ""))
 
 
 def _check_plate(path: Path, data: dict, plate: dict) -> None:

@@ -2,7 +2,7 @@
 // — optionally with a crank extension e. Every design gets, on worker threads:
 //   coverage    evaluate.mjs: rays through the task workspace, collisions,
 //               joint ranges, reach (the cost: ~5 s per design on 32 rays,
-//               ~1 min on 212 rays at refine 6)
+//               ~30 s single-threaded on 212 rays at refine 6)
 //   full model  fullmodel.mjs: stiffness, acceleration, speed, gravity,
 //               resolution with the geared SERVO42D drives (~1 s), worst
 //               case over the task poses (`full`) and, with coverage, over
@@ -16,7 +16,7 @@
 // --reuse: take coverage (geometry only) from earlier runs (.json/.jsonl) of the same
 // design instead of recomputing it — e.g. after a dynamics change; only runs
 // on the same rays (--dirs/--seed directions and --refine) are taken. --home-only 1: coverage = the home pose only (one collision check; to
-// bracket the smallest collision-free β fast). A range is `v`, `v0:v1:dv` or `a,b,c`; --designs (JSON [{r, beta, e?}]) replaces the
+// bracket the smallest collision-free β fast). A range is `v`, `v0:v1:dv` or `a,b,c`; --designs (JSON [{r, beta, e?, radius?}]) replaces the
 // grid; e is the total crank extension, at least and by default the built one (rig.crank_extension).
 // --radius (mm): every design's plate disk (a stock size) instead of the smallest
 // one covering its mounts; the baseline is always the built plate (rig.platform.radius).

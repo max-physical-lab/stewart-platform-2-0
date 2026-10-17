@@ -12,19 +12,22 @@ cad/simplified.step ──(Shapr3D 匯出, AP242)
    │  twin/gearbox.py      cad/full_gearbox.step：零件角色、齒數（齒形 FFT）、各級比、軸線、配準（可含反射）
    │  twin/drive.py        把齒輪箱裝到每一腿（取代簡化的 drive/gearbox）；轉動群組、輸出軸承位置 → rig.json
    │  twin/extension.py    設計的曲柄延伸 e（裝好齒輪箱後，要輸出 hub 半徑）：整條腿鏈沿 A 外移 + 墊片；有 cad/crank_hub.step 時改用它
-   │  twin/hub.py          重新設計的 hub（e 做在零件裡）：以旋轉複製到 6 腿、每腿量 e（軸孔沿 A 的位移）並核對設計值
+   │  twin/hub.py          重新設計的 hub（e 做在零件裡）：以旋轉複製到 6 腿、核對位置（齒輪箱側端面、螺栓孔型）、每腿量 e（軸孔沿 A 的位移）並核對設計值
    │  twin/glb.py          OCCT BRepMesh + RWGltf_CafWriter → 一個 GLB，一個 node 對一個 part id
    ▼  twin/build.py        全部算完才寫檔（失敗不會留下 id 不一致的資產）
-web/assets/{model.glb, catalog.json, rig.json}   ← 生成物，gitignored，`npm run build`
+web/assets/{model.glb, catalog.json, rig.json}   ← 生成物，gitignored，`npm run build`；`twin/serve.py` 伺服 web/（no-cache）
    │
    ▼  web/（three.js r160，importmap 走 CDN，沒有 bundler）
-   main.js     入口：載入三份資產，暴露 window.twin
-   viewer.js   場景、燈光、Z-up 相機、render-on-demand（只有模擬播放時跑 rAF）
+   boot.js     兩頁共用：載入資產（model/catalog/rig + 選用的 joint_limits/servo），組裝 viewer/parts/kin/collide/sim
+   main.js     agent 頁（index.html）入口：唯讀，暴露 window.twin、讀 URL 參數
+   control.html + control/   使用者頁：main.js（模式切換、接線）/ bar.js（頂部 pill）/ camera.js（OrbitControls、置中）/ ghost.js（目標姿態的半透明機台）/ live.js（即時引擎的主執行緒端）/ pose.js / move.js / inspect.js / simpanel.js / dash.js + chart.js（深色儀表面板）/ ui.js（DOM 元件）
+   look/       外觀模組：tokens.css（顏色、字體、字級、圓角，兩種主題的唯一來源）/ components.css（只用 token 的元件）/ stage.js（攝影棚：環境光、陰影、底盤；讀 --stage-* token）
+   viewer.js   場景、Z-up 相機、render-on-demand（只有模擬播放時跑 rAF；使用者頁的 OrbitControls 在 change 時 render）；燈光與舞台交給 look/stage.js
    parts.js    catalog 名稱 → THREE.Group 樹；每個 mesh 一個材質；用 glob 定址
    rig.js      kin 解出的剛體變換 → mesh.matrix（世界座標，群組保持 identity）
    kin/        math.js（無依賴）/ leg.js（6R POE + closed-form IK）/ platform.js（分支追蹤）/ placement.js（零件擺位）
    collide/    engine.js（零件級碰撞 + 間隙，three-mesh-bvh）/ limits.js（關節極限）/ view.js（標示）
-   sim/        servo.js（SERVO42D 模型）/ massprops.js + params.js（質量性質）/ dynamics.js（閉鏈 M、g、科氏/離心 h）/ sim.js（馬達→平台）/ view.js（播放）
+   sim/        servo.js（SERVO42D 模型）/ massprops.js + params.js（質量性質）/ dynamics.js（閉鏈 M、g、科氏/離心 h）/ sim.js（馬達→平台；makeSim 逐步、simulate 批次）/ plan.js（min-jerk 移動規劃、串流預算）/ setpoint.js（串流整形濾波）/ view.js（播放）/ worker.js（腳本在 Web Worker 計算）/ live.js（即時引擎 worker）
 design/（node CLI，與 viewer 共用同一套 kin/collide）
    scene.mjs 載入資產 · collide.mjs 碰撞報告 · limits.mjs 關節極限 → joint_limits.json
    variant.mjs 設計變體（頂板 r、β；曲柄延伸 e）· evaluate.mjs 約束地圖 + Jacobian · fullmodel.mjs 全模型指標（剛性、加速度、速度、重力、解析度）
@@ -54,13 +57,13 @@ mech/（Python）
 
 ## Part id 與名稱
 
-- **id**（`0-0-5-1-1#2`）= 組件樹的子索引路徑 + leaf 內的 solid 索引；build 合成的零件用保留前綴：齒輪箱 `100+腿號-…`、曲柄延伸墊片 `200-腿號#0`（沒有 `cad/crank_hub.step` 時才有；study 的墊片 `ext-腿號` 只在記憶體）。換上的 hub 沿用原 hub 的 id。在同一份 STEP 結構下是穩定的；它是 GLB node 名，也是所有資產之間的鍵。用 `-`/`#` 是因為 GLTFLoader 會刪掉 `.` `[` `]` `:` `/` 和空白。
+- **id**（`0-0-5-1-1#2`）= 組件樹的子索引路徑 + leaf 內的 solid 索引；build 合成的零件用保留前綴：齒輪箱 `100+腿號-…`、曲柄延伸墊片 `200-腿號#0`（沒有 `cad/crank_hub.step` 時才有；study 的墊片 `ext-腿號` 只在記憶體）。換上的 hub 沿用原 hub 的 id，`catalog.json` 的 `cad_path`/`cad_body` 則是 `crank_hub.step` 的。在同一份 STEP 結構下是穩定的；它是 GLB node 名，也是所有資產之間的鍵。用 `-`/`#` 是因為 GLTFLoader 會刪掉 `.` `[` `]` `:` `/` 和空白。
 - **name**（`legs/leg_0/rod/end_plate_a`）= 給人和 agent 用的階層名，由 catalog 生成。成對零件用 `_a`/`_b`（沿 A 軸由內而外），頂座用 `plate_lower`/`plate_upper`；同類多個的用 `_0.._n`。
 - 組織：`frame/…`、`legs/leg_i/drive/{motor/…, motor_block, gearbox/<零件>}`（齒輪箱零件如 `gearbox/output`、`gearbox/belt_2`、`gearbox/bearing_35x47x7`）、`legs/leg_i/{crank, crank_yoke, rod, rod_yoke, fork, mount}/…`、`platform/moving_plate`、`frame/cover`。腿底下的群組 = 運動學剛體；`drive/` 裡輸出輪隨曲柄轉，馬達輪與中間軸依 `legs[i].drive.groups` 以 16×、4× 曲柄角轉動（`kin/placement.js`）。
 
 ## Viewer（唯讀，由 agent 操作）
 
-使用者要求：**畫面純觀看，沒有任何 UI 互動**；所有操作由 agent 透過 `window.twin` 或 URL 參數完成。
+agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所有操作由 agent 透過 `window.twin` 或 URL 參數完成。使用者自己操作用另一頁（下一節），兩頁各自一份場景，互不干擾。
 
 - URL：`?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>&collide=1&sim=<情境>&playback=0.25`
 - 模擬：`twin.simulate('sway', {playback, loop, rate, speed, acc})` 跑完整模擬後播放（`playback` = 播放倍速；`rate`/`speed`/`acc` = 主機更新率、F5 速度 RPM、F5 加速度，傳給 `sim.js`）（狀態列顯示姿態、誤差、馬達轉矩、RPM）；`twin.simFrame(res, t)` 定格到某時刻（截圖用）；`twin.stopSim()`。需要 `servo.json` 和齒輪箱 build。
@@ -68,10 +71,25 @@ mech/（Python）
 - `twin.view(az, el, dist, [tx,ty,tz])`：相機（az 從 +X 往 +Y 量，單位度；dist 單位 mm）。
 - 碰撞：`twin.inspect(pose, {margin, ghost})` → `{collisions:[{kind,a,b,count}|{kind:'joint',leg,joint,qDeg,limitDeg,a,b}], near, minClearance}`，碰撞零件紅、近距離琥珀、其餘半透明，並畫出交線；`twin.inspectJoint(leg, 'R2', 128)` 單獨轉一個關節看它撞到什麼；`twin.clearCollision()`。
 - 零件（pattern 是 glob：`*` 不跨 `/`、`**` 跨層、`?` 單一字元、`a/**/b` 也比對 `a/b`；pattern 會連同整棵子樹一起比對，所以 `legs/leg_0/rod` 就等於整個 rod 剛體。例如 `legs/*/fork`、`**/screw_*`）：`find`、`isolate(pattern, ghost)`、`colorize(pattern, ghost)`（回傳 legend）、`style(pattern, {color, opacity, visible, finish})`、`reset()`、`tree()`。
-- 也暴露 `catalog`、`rig`、`kin`、`scene`、`camera`。API 以 `web/parts.js` 與 `web/main.js` 的檔頭註解為準。
+- 也暴露 `catalog`、`rig`、`kin`、`scene`、`camera`、`target`。API 以 `web/parts.js` 與 `web/main.js` 的檔頭註解為準；組裝在 `web/boot.js`。
+
+## 使用者操作頁（control.html）
+
+使用者自己操作的頁面，與 agent 頁分開（各自一份場景，不暴露 `window.twin`）；agent 不透過它做事。各區塊的行為以 `web/control/*.js` 檔頭為準。
+
+- 機台：實體 = 模擬出的平台（馬達→平台），半透明 ghost = 目標姿態（`ghost.js`，共用幾何、自己的 IK）。
+- 三種模式（頂部 pill）：
+  - **Script**：選情境（`sim/scenarios.js` 的 `label`）、主機更新率、播放倍速、循環；在 `sim/worker.js` 計算後播放，ghost 跟著 log 的目標。Stop 回 home。
+  - **Stream**：滑桿即時串流目標 → 即時引擎（`sim/live.js`，牆鐘驅動，4 ms 力學模型，800 Hz F5）。主機端用 `setpoint.js` 的臨界阻尼濾波整形，整個加速度／速度向量依關節空間預算（`plan.js` `streamBudget`）等比縮放。腿到不了的 setpoint 不送，保持最後一個可達的；跟不上時模擬時鐘變慢（real-time 係數 < 1），不跳步。
+  - **Move**：滑桿只移 ghost；Go 先要求目標通過碰撞檢查，再由 `plan.js` `planMove` 從靜止的現行 setpoint 規劃直線 min-jerk 移動。唯一參數「速度」= T_min / T，T_min 由轉速（1500 RPM）與轉矩（含 F5 階梯抖動，佔上限 0.8）閉式求得。移動中再按 Go 會被拒絕；切到 Stream 會在原處、以原速度接手，超過串流速度上限的部分在加速度預算內減速。
+- 碰撞（Stream/Move）：檢查的是目標姿態（`collide/view.js` `report`，自己的探針平台，不動模型）；放開滑桿後自動檢查，姿態一動就作廢舊結論。
+- 儀表（`dash.js`，琥珀 = 目標／指令、藍 = 實際）：狀態與說明、追蹤誤差圖（到目標、lag）、每腿馬達轉矩（刻度 = 規劃佔比）與負載圖、每腿曲柄誤差與 RPM、底部姿態表與移動／腳本時間軸。三種模式共用；Script 的轉矩取兩幀之間所有 log 的包絡。
+- 版面：寬 < 980 px 隱藏底部欄（姿態表與時間軸；Move 卡仍顯示進度）；< 900 px 右欄移到右下；< 640 px（手機）只留狀態面板，左欄預設收合。投影中心依左右欄寬水平置中、依底部欄高上移。
+- 視角：OrbitControls（`change` 時 render，沒有 rAF 迴圈），預設視角 iso/front/side/top 回到初始中心。
+- 主題：pill 切換深淺色；選到與系統相同時改回跟隨系統。字體：Computer Modern（CMU Serif，文字與控制）＋ JetBrains Mono（標題、數字、儀表），CDN 釘版本。
 
 ## 生成物與工具
 
 - `npm run build`（= `uv run python -m twin.build`）：約 20–30 s，**一律放背景跑**。
 - `npm test`：pytest（含載入整份 STEP 的整合測試，約 25 s）+ `node --test tests/*.test.mjs`（kin 測試需要先 build 出 `rig.json`）。
-- 預覽：`.claude/launch.json` 的 `twin`（port 8710，靜態伺服 `web/`）；手動跑則用 `npm run serve`。
+- 預覽：`.claude/launch.json` 的 `twin`（port 8710，`twin/serve.py` 靜態伺服 `web/`，送 `Cache-Control: no-cache`：沒有它，瀏覽器會沿用啟發式快取的舊 ES module）；手動跑則用 `npm run serve`。agent 頁 `/`，使用者頁 `/control.html`。

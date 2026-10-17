@@ -1,0 +1,134 @@
+/* Design tokens: the single source of every color, radius, shadow and font
+   on both pages and in the 3D stage (look/stage.js reads the --stage-* ones).
+   Theme: follows the system unless <html data-theme="light|dark"> pins it.
+   Two surfaces: light "cards" (controls) and dark "panels" (instruments).
+   Type: Computer Modern (CMU Serif) for prose and controls, JetBrains Mono
+   for labels, numbers and the instruments; both pinned on the CDN, SIL OFL.
+   CM's small x-height reads ~1 px smaller than the mono: the scale allows. */
+@import url("https://cdn.jsdelivr.net/npm/computer-modern@0.1.2/cmu-serif.css");
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.5/400.css");
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.5/600.css");
+:root {
+  color-scheme: light;
+  --font-ui: "CMU Serif", "Songti TC", "Noto Serif TC", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --text-ui: 14px;     /* CM: body, buttons, pills */
+  --text-ui-s: 13px;   /* CM: field labels, notes, hints */
+  --text-title: 17px;  /* CM bold: the page title */
+  --text-label: 10px;  /* mono caps: card and panel titles */
+  --text-data: 11px;   /* mono: numbers, panels, tables */
+  --text-dense: 10px;  /* mono: wide readouts in a card */
+  --text-big: 19px;    /* mono: the headline reading of a panel */
+  --radius-card: 12px;
+  --radius-panel: 8px;
+  --radius-pill: 999px;
+  --gap: 10px;
+
+  /* backdrop: soft studio gradient behind the transparent canvas */
+  --bg-center: #f7f7f5;
+  --bg-edge: #d9dad6;
+
+  /* cards (light controls) */
+  --card: rgba(255, 255, 255, 0.92);
+  --card-line: rgba(0, 0, 0, 0.08);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 18px rgba(0, 0, 0, 0.06);
+  --ink: #26272a;
+  --ink-muted: #6b6c70;
+  --field: #f2f2f0;
+  --field-line: #dcdcd8;
+  --accent: #a5631f;            /* selected choice (amber-brown) */
+  --accent-ink: #ffffff;
+  --ok-ink: #237a4b;            /* status text on cards (≥ 4.5:1) */
+  --bad-ink: #c0392b;
+  --warn-ink: #8a5a00;
+  --soft: #e3eef8;              /* secondary action tint */
+  --soft-ink: #2c5d8a;
+  --pill: #ffffff;
+  --pill-ink: #3a3b3e;
+  --pill-on: #27282b;
+  --pill-on-ink: #ffffff;
+
+  /* panels (dark instruments): the same in both themes */
+  --panel: rgba(28, 29, 32, 0.94);
+  --panel-line: #3a3c41;
+  --panel-grid: #2f3136;
+  --panel-track: #575a62;   /* empty meter track: 3:1 on the panel */
+  --panel-ink: #e6e6e3;
+  --panel-muted: #8d8f95;
+  --amber: #f1b35b;             /* target / command */
+  --sky: #7cc3ee;               /* actual / measured */
+  --red: #ef5b52;               /* limit, collision */
+  --green: #6cc995;             /* ok */
+
+  /* 3D stage */
+  --stage-disc: #8f9aa6;        /* pedestal under the machine */
+  --stage-shadow: 0.22;         /* contact shadow opacity */
+  --stage-ghost: #9ccdf2;       /* target-pose ghost */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg-center: #2a2b2f;
+    --bg-edge: #141518;
+    --card: rgba(38, 39, 43, 0.92);
+    --card-line: rgba(255, 255, 255, 0.08);
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 18px rgba(0, 0, 0, 0.35);
+    --ink: #e4e4e1;
+    --ink-muted: #95969b;
+    --field: #303135;
+    --field-line: #45474c;
+    --accent: #cf8a42;
+    --accent-ink: #1d1e21;
+    --ok-ink: #6cc995;
+    --bad-ink: #ff7a70;
+    --warn-ink: #f1b35b;
+    --soft: #23384b;
+    --soft-ink: #a9d1f3;
+    --pill: #303135;
+    --pill-ink: #d9d9d6;
+    --pill-on: #f0f0ec;
+    --pill-on-ink: #1d1e21;
+    --stage-disc: #3b424b;
+    --stage-shadow: 0.45;
+    --stage-ghost: #8fc3ea;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-center: #2a2b2f;
+  --bg-edge: #141518;
+  --card: rgba(38, 39, 43, 0.92);
+  --card-line: rgba(255, 255, 255, 0.08);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 18px rgba(0, 0, 0, 0.35);
+  --ink: #e4e4e1;
+  --ink-muted: #95969b;
+  --field: #303135;
+  --field-line: #45474c;
+  --accent: #cf8a42;
+  --accent-ink: #1d1e21;
+  --ok-ink: #6cc995;
+  --bad-ink: #ff7a70;
+  --warn-ink: #f1b35b;
+  --soft: #23384b;
+  --soft-ink: #a9d1f3;
+  --pill: #303135;
+  --pill-ink: #d9d9d6;
+  --pill-on: #f0f0ec;
+  --pill-on-ink: #1d1e21;
+  --stage-disc: #3b424b;
+  --stage-shadow: 0.45;
+  --stage-ghost: #8fc3ea;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  font: var(--text-ui)/1.4 var(--font-ui);
+  background: radial-gradient(ellipse 80% 70% at 50% 42%, var(--bg-center), var(--bg-edge));
+  background-color: var(--bg-edge);
+}
+canvas { display: block; }

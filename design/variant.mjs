@@ -95,8 +95,9 @@ export function variant(rig, { r, beta }) {
 // (and the chain above it) slides outward along its motor axis A, on a
 // spacer (radius rig.gearbox.output_hub_r) from the crank hub's old face to
 // its new one — the same operation as the build's twin/extension.py. The
-// built spacers (legs/leg_i/crank/extension) stay on the gearbox face and the
-// new one abuts them. e is the total extension; the built rig already carries
+// built extension stays: spacers (legs/leg_i/crank/extension) on the gearbox
+// face, which the new one abuts, or a redesigned hub (rig.crank_hub) that
+// carries it and moves out with the crank. e is the total extension; the built rig already carries
 // rig.crank_extension of it (the result carries e). Extends a built scene
 // only once (the study spacer `ext-i` is not a built part).
 // The drive stays put, so the lower joints move; the mounts stay bolted where

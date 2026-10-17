@@ -53,6 +53,9 @@ function args(argv) {
 async function main() {
   const o = args(process.argv.slice(2));
   const home = read(new URL(o.home, OUT)).filter((x) => x.home && !x.design.baseline);
+  if (home.some((x) => x.design.radius !== undefined)) {
+    throw new Error(`${o.home}: home scan of designs with a fixed plate radius; thresholds are on the smallest disks`);
+  }
   const state = new Map(); // (e, r) -> { bad: highest β known to collide, good: lowest known clear }
   for (const e of o.es) {
     for (const r of o.rs) {

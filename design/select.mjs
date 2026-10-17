@@ -73,7 +73,8 @@ export function rowsOf(results) {
   const rows = [...by.values()].filter((x) => x.valid && x.rays?.length && x.fullReach)
     .map((x) => {
       const f = x.fullReach;
-      const r = { design: { r: x.design.r, beta: x.design.beta, e: x.design.e }, sMin: x.sMin, sMean: x.sMean,
+      const { r: rr, beta, e, radius } = x.design; // a stock radius stays part of the design (its own key)
+      const r = { design: { r: rr, beta, e, ...(radius === undefined ? {} : { radius }) }, sMin: x.sMin, sMean: x.sMean,
         Kt: f.stiffT / B.stiffT, Kr: f.stiffR / B.stiffR, aT: f.accT / B.accT, aR: f.accR / B.accR,
         vT: f.velT / B.velT, vR: f.velR / B.velR, fn: f.natural, ir: f.inertia, plateRadius: x.plateRadius };
       const J = Math.min(r.Kt, r.Kr);
@@ -82,11 +83,25 @@ export function rowsOf(results) {
   return { rows, failed, base: { design: base.design, sMin: base.sMin, ...B } };
 }
 
+// The rows of a threshold table (smallest collision-free β per e, r; on the
+// smallest disks, so no radius): {design, missing} where a row has no data.
+export function thresholdRows(rows, table, name = 'threshold table') {
+  const at = new Map();
+  for (const r of rows) {
+    const k = key(r.design);
+    if (at.has(k)) throw new Error(`two rows for design ${k}`);
+    at.set(k, r);
+  }
+  if (table.some((t) => !Number.isFinite(t.beta))) throw new Error(`${name}: rows without a threshold β`);
+  if (table.some((t) => t.radius !== undefined)) throw new Error(`${name}: rows with a plate radius; thresholds are on the smallest disks`);
+  return table.map((t) => at.get(key(t)) ?? { design: t, missing: true });
+}
+
 const dominates = (b, a) => b.J >= a.J && b.sMin >= a.sMin && b.dyn >= a.dyn
   && (b.J > a.J || b.sMin > a.sMin || b.dyn > a.dyn);
 export const pareto = (rows) => rows.filter((a) => !rows.some((b) => b !== a && dominates(b, a)));
 
-const fmt = (r) => `e${r.design.e} r${r.design.r} β${r.design.beta}`.padEnd(18)
+const fmt = (r) => `e${r.design.e} r${r.design.r} β${r.design.beta}${r.design.radius ? ` R${r.design.radius}` : ''}`.padEnd(18)
   + `sMin ${r.sMin.toFixed(2)} sMean ${r.sMean.toFixed(2)} | Kt×${r.Kt.toFixed(2)} Kr×${r.Kr.toFixed(2)}`
   + ` | aT×${r.aT.toFixed(2)} aR×${r.aR.toFixed(2)} vT×${r.vT.toFixed(2)} vR×${r.vR.toFixed(2)}`
   + ` | fn ${r.fn.toFixed(1)} Hz ir ${r.ir.toFixed(1)} | R ${r.plateRadius.toFixed(0)} | Q ${r.Q.toFixed(2)}`;
@@ -100,10 +115,7 @@ function main() {
     + ` aR ${base.accR.toFixed(0)} rad/s² vT ${base.velT.toFixed(2)} m/s fn ${base.natural.toFixed(1)} Hz ir ${base.inertia.toFixed(1)}`);
   const out = { base, rows, threshold: null, tie: a.tie, pareto: pareto(rows) };
   if (a.threshold) {
-    const at = new Map(rows.map((r) => [key(r.design), r]));
-    const table = read(a.threshold);
-    if (table.some((t) => !Number.isFinite(t.beta))) throw new Error(`${a.threshold}: rows without a threshold β`);
-    out.threshold = table.map((t) => at.get(key(t)) ?? { design: t, missing: true });
+    out.threshold = thresholdRows(rows, read(a.threshold), a.threshold);
     console.log('\nthreshold (smallest collision-free β per e, r), by Q = J·sMin²:');
     const ranked = out.threshold.filter((r) => !r.missing).sort((x, y) => y.Q - x.Q);
     for (const r of out.threshold.filter((x) => x.missing)) console.log(`  e${r.design.e} r${r.design.r} β${r.design.beta}: no full-model data`);

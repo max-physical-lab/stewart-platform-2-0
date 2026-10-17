@@ -1,0 +1,59 @@
+// Top pill bar of the user's control page: the control mode (one of three)
+// and view toggles. The theme pill flips light / dark: <html data-theme>
+// (look/tokens.css) is pinned only while the choice differs from the system's,
+// so choosing the system's look follows the system again. The pin is
+// remembered in this browser only (a convenience: the page works without it).
+import { el } from './ui.js';
+
+const KEY = 'stewart-control-theme';
+const store = {
+  get: () => { try { return localStorage.getItem(KEY); } catch { return null; } },
+  set: (v) => {
+    try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch { /* private mode: not remembered */ }
+  },
+};
+
+// modes: [[id, label, title]]; toggles: [[id, label, title, initial]].
+// onMode(id); onToggle(id, on).
+export function makeBar(root, { modes, toggles, onMode, onToggle }) {
+  const pill = (label, title, onclick) => el('button', { class: 'pill', title, onclick }, label);
+  const modePills = new Map(modes.map(([id, label, title]) => [id, pill(label, title, () => select(id))]));
+  function select(id) {
+    for (const [k, p] of modePills) p.classList.toggle('on', k === id);
+    onMode(id);
+  }
+
+  const state = new Map();
+  const togglePills = toggles.map(([id, label, title, initial], i) => {
+    const p = pill(label, title, () => flip(id, p));
+    if (i === 0) p.classList.add('gap');
+    state.set(id, initial);
+    p.classList.toggle('on', initial);
+    return p;
+  });
+  function flip(id, p) {
+    const on = !state.get(id);
+    state.set(id, on);
+    p.classList.toggle('on', on);
+    onToggle(id, on);
+  }
+
+  // theme: pinned choice, else the system's
+  const doc = document.documentElement, system = window.matchMedia('(prefers-color-scheme: dark)');
+  const dark = () => (doc.dataset.theme ? doc.dataset.theme === 'dark' : system.matches);
+  const show = () => theme.classList.toggle('on', dark());
+  if (store.get() && (store.get() === 'dark') !== system.matches) doc.dataset.theme = store.get();
+  else store.set(null); // a pin equal to the system's look: follow the system
+  const theme = pill('Dark', 'light / dark', () => {
+    const want = dark() ? 'light' : 'dark';
+    if ((want === 'dark') === system.matches) delete doc.dataset.theme; // the system's: follow it
+    else doc.dataset.theme = want;
+    store.set(doc.dataset.theme ?? null);
+    show();
+  });
+  system.addEventListener('change', show);
+  show();
+
+  root.append(...modePills.values(), ...togglePills, theme);
+  return { select, on: (id) => state.get(id) };
+}

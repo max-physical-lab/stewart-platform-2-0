@@ -1,0 +1,134 @@
+// The dark instrument panels of the control page (.dock-right, .dock-bottom):
+// what the simulated machine is doing, fed one telemetry sample per shown
+// frame by every mode (live engine frames, script playback). Read-only
+// displays; amber = target / command, sky = actual (look/tokens.css).
+//
+// sample: { t, pose, setpoint, goal, q, qTarget, qd, torqueRange, saturation, ratio,
+//           status: {text, say, detail, tone}, progress: null | {f, label} }
+// pose / setpoint / goal are [mm, deg]: actual, the host's shaped setpoint,
+// and the user's target (the ghost); torqueRange [[lo, hi]] per leg (N·m,
+// since the last sample); q, qTarget, qd crank rad (actual, commanded), rad/s.
+import { RPM_MAX, TORQUE_SHARE } from '../sim/plan.js';
+import { stripChart } from './chart.js';
+import { el } from './ui.js';
+
+const AXES = ['x', 'y', 'z', 'roll', 'pitch', 'yaw'];
+const LEGS = [0, 1, 2, 3, 4, 5];
+const RPM = 60 / (2 * Math.PI);
+const ALARM_MS = 8000;
+const panel = (title, legend, ...children) =>
+  el('section', { class: 'panel' }, el('h2', {}, title, legend && el('small', {}, legend)), ...children);
+const swatch = (cls, text) => el('span', { class: cls }, `— ${text} `);
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const ang = (a, b) => Math.max(...[3, 4, 5].map((k) => Math.abs(a[k] - b[k])));
+
+// A labelled bar against a full scale, with a tick at `limit` (fraction).
+function meter(label, cls, limit = null) {
+  const fill = el('div', { class: `fill ${cls}` }), val = el('span', { class: 'val' }, '–');
+  const track = el('div', { class: 'track' }, fill, limit && el('div', { class: 'tick', style: `left:${100 * limit}%` }));
+  return {
+    root: el('div', { class: 'meter' }, el('span', { class: 'muted' }, label), track, val),
+    set(f, text, alarm = false) {
+      fill.style.width = `${Math.min(100, Math.max(0, 100 * f))}%`;
+      fill.classList.toggle('alarm', alarm);
+      val.textContent = text;
+    },
+  };
+}
+
+// rows: [[label, cls]] × cols: header labels -> {root, set(r, values, rowDigits?)};
+// digits per column unless rowDigits is given
+function grid(cols, rows, digits) {
+  const cells = rows.map(() => cols.map(() => el('td', {}, '–')));
+  const root = el('table', { class: 'grid' },
+    el('tr', {}, el('th', {}, ''), ...cols.map((c) => el('th', {}, c))),
+    ...rows.map(([label, cls], r) => el('tr', { class: cls }, el('td', {}, label), ...cells[r])));
+  return {
+    root,
+    set: (r, values, rowDigits = null) => values.forEach((v, c) => {
+      const d = rowDigits ?? digits[c] ?? digits[0];
+      cells[r][c].textContent = (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toFixed(d); // no "-0.00"
+    }),
+  };
+}
+
+export function makeDash(right, bottom) {
+  // ---- status ----
+  const word = el('div', { class: 'big' }, 'idle'), say = el('div', { class: 'say' }, '');
+  const detail = el('div', { class: 'muted' }, '');
+  const clock = el('div', { class: 'muted' }, ''), alarm = el('div', { class: 'alarm' }, '');
+  const status = panel('What’s happening', null, word, say, detail, clock, alarm);
+
+  // ---- tracking: how far the machine is behind its command and its target ----
+  const track = stripChart({ series: [{ color: '--amber' }, { color: '--sky' }], floor: 0.05, unit: 'mm' });
+  const trackNow = el('div', { class: 'muted' }, '');
+  const tracking = panel('Tracking', el('span', {}, swatch('hot', 'to target'), swatch('cool', 'lag')), track.root, trackNow);
+
+  // ---- drives: per-leg motor torque of the ceiling (tick: the planner's
+  // share); the chart adds the fastest motor against the smooth-speed limit ----
+  const torque = LEGS.map((i) => meter(`τ L${i}`, '', TORQUE_SHARE));
+  const load = stripChart({ series: [{ color: '--amber' }, { color: '--sky' }], height: 84, floor: 1, unit: '%' });
+  const drives = panel('Drives', el('span', {}, swatch('hot', 'τ max'), swatch('cool', `ω max of ${RPM_MAX}`)),
+    ...torque.map((m) => m.root), load.root);
+
+  // ---- per-leg crank table: joint-space tracking ----
+  const cranks = grid(['crank °', 'error °', 'motor RPM'], LEGS.map((i) => [`L${i}`, '']), [2, 3, 0]);
+  const legs = panel('Cranks', null, cranks.root);
+  right.append(status, tracking, drives, legs);
+
+  // ---- bottom: pose strip and timeline ----
+  const pose = grid(AXES, [['target', 'hot'], ['command', ''], ['actual', 'cool'], ['lag', 'muted']], [2]);
+  const timeline = meter('time', '');
+  const strip = panel('Pose', 'mm · deg', pose.root, timeline.root);
+  bottom.append(strip);
+
+  function update(s) {
+    word.textContent = s.status.text;
+    word.className = `big ${s.status.tone ?? ''}`;
+    say.textContent = s.status.say ?? '';
+    detail.textContent = s.status.detail ?? '';
+    clock.textContent = `t ${s.t.toFixed(2)} s`;
+
+    const toGoal = dist(s.pose, s.goal), lag = dist(s.pose, s.setpoint);
+    track.push(s.t, [toGoal, lag]);
+    trackNow.textContent = `to target ${toGoal.toFixed(2)} mm ${ang(s.pose, s.goal).toFixed(2)}°`
+      + ` · lag ${lag.toFixed(3)} mm ${ang(s.pose, s.setpoint).toFixed(3)}°`;
+
+    const tq = s.torqueRange.map(([lo, hi]) => Math.max(Math.abs(lo), Math.abs(hi)));
+    const rpm = s.qd.map((w) => Math.abs(w) * s.ratio * RPM);
+    LEGS.forEach((i) => {
+      const f = tq[i] / s.saturation;
+      torque[i].set(f, `${(100 * f).toFixed(0)} %`, f > 0.95);
+      const deg = 180 / Math.PI;
+      cranks.set(i, [s.q[i] * deg, (s.q[i] - s.qTarget[i]) * deg, rpm[i]]);
+    });
+    load.push(s.t, [(100 * Math.max(...tq)) / s.saturation, (100 * Math.max(...rpm)) / RPM_MAX]);
+
+    pose.set(0, s.goal);
+    pose.set(1, s.setpoint);
+    pose.set(2, s.pose);
+    pose.set(3, s.pose.map((x, k) => x - s.setpoint[k]), 3);
+    timeline.root.hidden = !s.progress;
+    if (s.progress) timeline.set(s.progress.f, s.progress.label);
+  }
+
+  // A new mode or run: the charts start empty.
+  function reset(text = 'idle') {
+    track.reset();
+    load.reset();
+    word.textContent = text;
+    word.className = 'big';
+    say.textContent = detail.textContent = clock.textContent = trackNow.textContent = alarm.textContent = '';
+    timeline.root.hidden = true;
+  }
+
+  reset();
+  // an engine message (error, refused Go): shown for a while, or until the next mode or run
+  let alarmTimer = 0;
+  function alert(text) {
+    alarm.textContent = text;
+    clearTimeout(alarmTimer);
+    alarmTimer = setTimeout(() => { alarm.textContent = ''; }, ALARM_MS);
+  }
+  return { update, reset, alert };
+}

@@ -4,13 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Stewart Twin</title>
+<link rel="stylesheet" href="./look/tokens.css">
 <style>
-  :root { --bg: #f4f4f2; --fg: #333; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #1b1c1e; --fg: #ccc; } }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
-    font: 12px ui-monospace, Menlo, monospace; overflow: hidden; }
-  #status { position: fixed; left: 8px; bottom: 6px; white-space: pre; pointer-events: none; }
-  canvas { display: block; }
+  #status { position: fixed; left: 8px; bottom: 6px; white-space: pre; pointer-events: none;
+    font: var(--text-data) var(--font-mono); }
 </style>
 <script type="importmap">
 { "imports": {

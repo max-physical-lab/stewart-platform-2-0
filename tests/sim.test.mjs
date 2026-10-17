@@ -126,3 +126,31 @@ test('Coriolis/centrifugal vector matches the Lagrangian form', () => {
     assert.ok(err < 1e-4, `pose ${pose}: |h − h_Lagrange|/|h| = ${err}`);
   }
 });
+
+// The live engine runs the mechanism model every 4 ms (servo still every
+// DT, host at 800 Hz): it must follow the 1 ms reference closely.
+test('a 4 ms model period follows the 1 ms reference', async () => {
+  const { simulate } = await import('../web/sim/sim.js');
+  const { SCENARIOS } = await import('../web/sim/scenarios.js');
+  for (const name of ['heave', 'push']) { // push: the wrench is sampled at model updates (≤ 4 ms late)
+    const run = (modelPeriod) => simulate({ P: makePlatform(scene.rig), mech, servo: servoJson.params,
+      ...SCENARIOS[name], rate: 800, modelPeriod });
+    const a = run(1e-3), b = run(4e-3);
+    let dx = 0, dtau = 0;
+    a.log.forEach((r, i) => {
+      dx = Math.max(dx, Math.hypot(...r.pose.slice(0, 3).map((x, k) => x - b.log[i].pose[k])));
+      dtau = Math.max(dtau, ...r.motorTorque.map((x, k) => Math.abs(x - b.log[i].motorTorque[k])));
+    });
+    assert.ok(dx < 2e-3, `${name}: pose differs by ${dx} mm`);
+    assert.ok(dtau < 0.01 * a.saturation, `${name}: motor torque differs by ${dtau} N·m`);
+  }
+});
+
+test('FK with a stale chord Jacobian agrees with full Newton (and falls back)', () => {
+  const P = makePlatform(scene.rig), dyn = makeDynamics(P, mech), pose = [12, -9, 18, 9, -7, 14];
+  P.solve([0, 0, 0, 0, 0, 0]);
+  const Jhome = dyn.model([0, 0, 0, 0, 0, 0]).Jq;
+  const q = P.solve(pose).legs.map((l) => l.q[0]);
+  const a = dyn.fk(q, [0, 0, 0, 0, 0, 0]), b = dyn.fk(q, [0, 0, 0, 0, 0, 0], Jhome);
+  a.forEach((x, k) => assert.ok(Math.abs(x - pose[k]) < 1e-6 && Math.abs(b[k] - pose[k]) < 1e-6, `${a} / ${b} vs ${pose}`));
+});

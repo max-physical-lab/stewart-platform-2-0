@@ -3,6 +3,7 @@
 // contact segments (red) and closest-point links (amber) drawn on top.
 import { makeCollider } from './engine.js';
 import { makeLimits, sweptState } from './limits.js';
+import { makePlatform } from '../kin/platform.js';
 import { poseState } from '../kin/placement.js';
 
 const RED = '#ff2d2d', AMBER = '#ffb020';
@@ -52,17 +53,31 @@ export function attachCollision(viewer, org, rig, catalog, kin, limitsTable) {
     render();
   }
 
+  const summary = (rep) => ({
+    ok: true, minClearance: rep.minClearance,
+    collisions: rep.collisions.map(({ kind, a, b, count, joint, leg, qDeg, limitDeg }) =>
+      (kind === 'joint' ? { kind, leg, joint, qDeg, limitDeg, a, b } : { kind, a, b, count })),
+    near: rep.near.slice(0, 12).map(({ kind, a, b, d }) => ({ kind, a, b, d: +d.toFixed(2) })),
+  });
+
   // Check an arbitrary state (placement.js) and highlight it in place.
   function inspectState(state, { margin = 1.5, ghost = 0.12 } = {}) {
     collider ??= makeCollider({ geometries, catalog, rig });
     const rep = collider.check(state, { margin, limits });
     show(rep, ghost);
-    return {
-      ok: true, minClearance: rep.minClearance,
-      collisions: rep.collisions.map(({ kind, a, b, count, joint, leg, qDeg, limitDeg }) =>
-        (kind === 'joint' ? { kind, leg, joint, qDeg, limitDeg, a, b } : { kind, a, b, count })),
-      near: rep.near.slice(0, 12).map(({ kind, a, b, d }) => ({ kind, a, b, d: +d.toFixed(2) })),
-    };
+    return summary(rep);
+  }
+
+  // Report a pose without touching the model (its own IK, nothing drawn):
+  // e.g. a target pose while the model shows something else.
+  let probe = null;
+  function report(pose, { margin = 1.5 } = {}) {
+    probe ??= makePlatform(rig);
+    probe.reset();
+    const r = probe.solve(pose);
+    if (!r.ok) return { ok: false, unreachable: r.legs.flatMap((l, i) => (l.ok ? [] : [i])) };
+    collider ??= makeCollider({ geometries, catalog, rig });
+    return summary(collider.check(poseState(rig, r), { margin, limits }));
   }
 
   // Pose (relative to home) -> report summary; parts are highlighted in place.
@@ -93,5 +108,5 @@ export function attachCollision(viewer, org, rig, catalog, kin, limitsTable) {
     org.reset();
   }
 
-  return { inspect, inspectState, inspectJoint, clear, limits: !!limits, stale };
+  return { inspect, inspectState, inspectJoint, report, clear, limits: !!limits, stale };
 }

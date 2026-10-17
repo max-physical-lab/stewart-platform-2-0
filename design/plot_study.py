@@ -233,6 +233,8 @@ def main() -> None:
     if a.pick is not None and a.pick[2] != round(a.e, 3):
         ap.error(f"--pick {a.pick}: its extension differs from --e {a.e}")
     sel = json.loads(a.select.read_text()) if a.select else None
+    if sel is not None and any("radius" in r["design"] for r in sel["rows"]):
+        ap.error(f"{a.select}: rows with a fixed plate radius; the figures compare designs on their smallest disks")
     if sel is not None and not sel.get("threshold"):
         ap.error(f"{a.select}: no threshold table (run select.mjs with --threshold)")
     if sel is not None and not sel["rows"]:

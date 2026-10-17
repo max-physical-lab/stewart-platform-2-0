@@ -144,8 +144,42 @@ def test_crank_hub_realizes_the_design_extension(parts, catalog):
     out, es = install(parts, catalog, hub)
     assert es == pytest.approx([e] * 6, abs=1e-3)
     assert len(out) == len(parts)
+    names = {pid: x["name"] for pid, x in catalog["parts"].items()}
+    hubs = [p for p in out if names[p.id].endswith("/crank/hub")]
+    assert len(hubs) == 6 and all(p.path[0] == HUB.name and p.body == hub.body for p in hubs)  # catalog source
     with pytest.raises(ValueError, match="realizes e"):
         extend(parts, catalog, e - 1, 17.5, hub)
+
+
+@pytest.mark.parametrize("move, gate", [
+    ("along", "gearbox-side face"),  # 0.5 mm off the output face
+    ("across", "bolt pattern"),  # 1 mm sideways: face and arm bore still fit
+    ("turn", "bolt pattern"),  # 5° about A
+])
+def test_a_misplaced_crank_hub_is_refused(parts, catalog, move, gate):
+    from dataclasses import replace
+
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+    from OCP.gp import gp_Ax1, gp_Dir, gp_Pnt, gp_Trsf, gp_Vec
+    from build123d import Solid
+
+    from twin.hub import install, load
+
+    hub = load(HUB)
+    c = hub.solid.center()
+    names = {pid: x["name"] for pid, x in catalog["parts"].items()}
+    k = min(range(6), key=lambda i: (next(p for p in parts if names[p.id] == f"legs/leg_{i}/crank/hub")
+                                     .solid.center() - c).length)
+    a_pt, a_dir = (np.asarray(v, float) for v in catalog["legs"][k]["A"])
+    tr = gp_Trsf()
+    if move == "turn":
+        tr.SetRotation(gp_Ax1(gp_Pnt(*a_pt), gp_Dir(*a_dir)), np.radians(5))
+    else:
+        side = np.cross(a_dir, [0, 0, 1])
+        tr.SetTranslation(gp_Vec(*(0.5 * a_dir if move == "along" else side / np.linalg.norm(side))))
+    moved = replace(hub, solid=Solid(BRepBuilderAPI_Transform(hub.solid.wrapped, tr, True).Shape()))
+    with pytest.raises(ValueError, match=gate):
+        install(parts, catalog, moved)
 
 
 def test_built_crank_joints_are_the_cad_ones_moved_e_along_a(rig):
