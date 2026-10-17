@@ -2,7 +2,8 @@
 
 The same web/motion code the pages run, not a port: one node process per
 Python process (started on first use, stopped at exit; its stderr is this
-process's); each Space is a platform of its own on it, starting at zero (pose 0) and
+process's), plus any a caller starts and closes itself (own_server: parallel
+walks, one per thread); each Space is a platform of its own on it, starting at zero (pose 0) and
 carrying its IK branch, so every query walks on from where the last one
 left it. A Space's session closes with it (close(), or when collected).
 A server that dies or answers out of turn is killed: the Spaces on it lost
@@ -165,6 +166,13 @@ class Space:
     def reset(self) -> None:
         """Back to zero (pose 0)."""
         self._ask("reset")
+
+    def forget(self) -> None:
+        """Drop the server's probe memo (every Space on it shares it): near a
+        boundary a verdict under the operational error can depend on earlier
+        walks (web/collide/probe.js forget); after this the next walks' are
+        their own."""
+        self._ask("forget")
 
     def check(self, pose) -> dict | None:
         """The stop at `pose` (None: feasible, and the platform moves there)."""

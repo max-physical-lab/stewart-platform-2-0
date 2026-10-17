@@ -17,6 +17,7 @@
 //   probe(state)  the first violation or null — the motion space
 //                 (web/motion/space.js): boolean tests that stop at the first
 //                 hit, the last culprit first (probe.js)
+//   forget()      drop probe's memo: the next verdicts are history-free
 // With joint tables (limits.js) the pairs one joint alone moves — adjacent
 // bodies, and the partners if the tables have them — are decided by that
 // joint's angle instead of the meshes.
@@ -197,6 +198,6 @@ export function makeCollider({ geometries, catalog, rig, zone = ZONE, prepare = 
     return { collisions, near, minClearance };
   }
 
-  const { probe, distance } = makeProbe({ rig, parts, pairs, placed, inZone, withPartners, tabled });
-  return { parts, pairs, check, probe, distance };
+  const { probe, distance, forget } = makeProbe({ rig, parts, pairs, placed, inZone, withPartners, tabled });
+  return { parts, pairs, check, probe, distance, forget };
 }

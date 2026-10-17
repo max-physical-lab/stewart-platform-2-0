@@ -11,7 +11,7 @@ import pytest
 
 from balance.ball import BALLS
 from balance.control import Balancer, ControlSpec, pivot
-from balance.envelope import ASSET, balance_pose, lean, reach, tilt
+from balance.envelope import ASSET, balance_pose, floor2, lean, reach, tilt
 from balance.estimator import G_MM
 from balance.plant import Plant
 from twin.space import Space
@@ -50,9 +50,21 @@ def test_the_cap_is_certified_and_binds_where_recorded(name, recorded):
     assert r["pivot"] == c[2], f"{name}: the pivot moved, run `npm run space`"
     s = Space()
     try:
-        t, stop = reach(s, home, c, r["push"])
-        assert stop is not None and math.floor(t * 100) / 100 == r["cap"], (t, stop)
-        for d in range(0, 360, 60):  # the cap holds every way (sampled directions, as recorded)
-            assert reach(s, home, c, (r["push"] + d) % 360, r["cap"]) == (r["cap"], None)
+        t, stop = reach(s, home, c, r["push"], r["walk"]["to"])  # the binding walk, again
+        assert stop is not None and t == r["walk"]["at"] and floor2(t) == r["cap"], (t, stop)
+        for push in sorted({r["push"], *range(0, 360, 60)}):  # walked to the cap when recorded
+            assert reach(s, home, c, push, r["cap"]) == (r["cap"], None), push
     finally:
         s.close()
+
+
+def test_a_walk_does_not_depend_on_the_walk_before(recorded):
+    """Without Space.forget, golf toward 211° reached 11.94° fresh and 12.17°
+    right after a walk toward 212° (probe memo, web/collide/probe.js)."""
+    home, _ = recorded
+    c, s = pivot(Plant("golf")), Space()
+    try:
+        after = {before: (reach(s, home, c, before), reach(s, home, c, 211.0))[1] for before in (212.0, 215.0)}
+    finally:
+        s.close()
+    assert after[212.0] == after[215.0], after

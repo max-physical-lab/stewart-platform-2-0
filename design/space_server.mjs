@@ -13,6 +13,9 @@
 //   {"id", "op": "slice", "session", "axis", "sign"}   -> {"id", "kinematic", "scan", "certify"}
 //        each {value, stop}: the feasible interval end along one axis
 //   {"id", "op": "state", "session"}                   -> {"id", "pose", "crankDeg"}
+//   {"id", "op": "forget", "session"}                  -> {"id"}
+//        drops the collider's memo (shared by every session here): the next
+//        walks' verdicts do not depend on earlier queries (web/collide/probe.js)
 // A stop is the violation (web/motion/kinematic.js) plus "text" (stopText).
 // Failures answer {"id", "error"}. First line: {"ready", "signature", "margin", "err"}.
 // The machine's space: the operational error ERR (web/motion/error.js).
@@ -48,6 +51,7 @@ function answer({ op, session, ...a }) {
   if (!P) throw new Error(`no session ${session}`);
   if (op === 'close') { sessions.delete(session); return {}; }
   if (op === 'reset') { P.reset(); return {}; }
+  if (op === 'forget') { space.collider.forget(); return {}; }
   if (op === 'state') return { pose: P.last(), crankDeg: P.lastQ().map((q) => q[0] * 180 / Math.PI) };
   if (op === 'check') {
     const c = space.check(P, vec(a.pose, 6));

@@ -164,7 +164,7 @@ def main() -> None:
     (args.out / "validation.json").write_text(json.dumps(res))
     for s, r in res["cross"].items():
         print(f"{s:6} max |MuJoCo − JS| {np.round(r['err_max'], 4)}  (amplitude {np.round(r['amp'], 2)}; "
-              f"joint range active on {r['limited']} steps)")
+              f"joint range active on {r['limited']} steps); zero → home {np.round(r['approach']['err_max'], 4)}")
     for b in BALLS:
         r, q, z = res["roll"][b], res["bounce"][b], res["rest"][b]
         print(f"{b:8} roll a {r['a']:.4f} vs {r['want']:.4f} m/s² ({r['a'] / r['want'] - 1:+.2%}); "

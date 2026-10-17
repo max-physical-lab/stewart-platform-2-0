@@ -190,5 +190,15 @@ export function makeProbe({ rig, parts, pairs, placed, inZone, withPartners, tab
     return null;
   }
 
-  return { probe, distance };
+  // The memo (seen, culprit) is the collider's, shared by every platform on
+  // it. Under the operational error its certificates are not equivalent to
+  // the gap's own closure, so a pair near its need can pass after a nearby
+  // walk and fail fresh (golf's balance tilt toward 211°: 11.94° fresh, 12.17°
+  // right after 212°): forget() makes the next walk's verdicts its own.
+  function forget() {
+    seen.clear();
+    culprit = -1;
+  }
+
+  return { probe, distance, forget };
 }

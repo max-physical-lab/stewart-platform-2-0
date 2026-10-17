@@ -15,14 +15,20 @@ through the machine's motion space (twin/space.py: the same web/motion code,
 certified, with the operational error) along the balancer's own poses for
 θ = 0…REACH in STEP increments: a polyline, whose chords leave the arc by
 < 0.001 mm. Then every REFINE degrees within one coarse step of the
-narrowest direction. cap = the least θ reached, floored to 0.01°. Between
-two azimuths it is sampled, as home's cone is, not proven.
+narrowest direction; cap = the least θ reached, floored to 0.01°. Then every
+one of those directions is walked to the cap itself (its polyline ends
+there, as a consumer's re-walk does): a walk's verdict near the boundary
+depends on its chords (the error's certificates, web/collide/probe.js), so
+one that stops short lowers the cap to its stop and all are walked again,
+until every direction reaches it. Between two azimuths it is sampled, as
+home's cone is, not proven.
 
     uv run python -m balance.envelope [--workers N]   (the last step of `npm run space`)
 
 writes home.balance = {directions, refine, step, balls: {name: {pivot (mm
 above the pose's origin), cap (deg), push (deg, where the cap binds), tilt
-([roll, pitch] deg at the cap there), stop}}} into the motion_space.json it
+([roll, pitch] deg at the cap there), stop, walk: {to, at} (the binding
+walk: toward push to θ = to, it stopped at θ = at; cap = at floored)}}} into the motion_space.json it
 walked (same signature and home, checked before and after). A consumer
 checks `pivot` against the ball's (balance/control.py) before trusting `cap`.
 """
@@ -34,8 +40,9 @@ import json
 import math
 import os
 import queue
+import tempfile
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_EXCEPTION, ThreadPoolExecutor, wait
 from pathlib import Path
 
 import numpy as np
@@ -76,8 +83,10 @@ def balance_pose(home, c, theta: float, push: float) -> np.ndarray:
 
 def reach(space: Space, home, c, push: float, to: float = REACH) -> tuple[float, dict | None]:
     """How far (θ deg) the tilt toward `push` walks from home, and what
-    stopped it (None: it reached `to`). The space ends where the walk did."""
+    stopped it (None: it reached `to`), history-free (the server's memo
+    forgotten first: Space.forget). The space ends where the walk did."""
     space.reset()
+    space.forget()
     w = space.segment(home)
     if w.stop:
         raise RuntimeError(f"home {list(home)} unreachable: {w.stop['text']}")
@@ -87,9 +96,11 @@ def reach(space: Space, home, c, push: float, to: float = REACH) -> tuple[float,
 
 
 def _all(ex: ThreadPoolExecutor, f, jobs: list) -> list:
-    """f over jobs; the first failure cancels the jobs not yet started."""
+    """f over jobs, in order; the first failure (whichever job) cancels the
+    jobs not yet started and is raised."""
     futures = [ex.submit(f, j) for j in jobs]
     try:
+        wait(futures, return_when=FIRST_EXCEPTION)
         return [fu.result() for fu in futures]
     except BaseException:
         for fu in futures:
@@ -97,37 +108,50 @@ def _all(ex: ThreadPoolExecutor, f, jobs: list) -> list:
         raise
 
 
+def floor2(t: float) -> float:
+    return math.floor(t * 100) / 100
+
+
 def caps(home, pivots: dict, spaces: list[Space]) -> dict:
-    """{ball: {pivot, cap, push, tilt, stop}}: DIRECTIONS azimuths each, then
-    every REFINE degrees around the narrowest; one walk per space at a time."""
+    """{ball: {pivot, cap, push, tilt, stop, walk}}: DIRECTIONS azimuths each,
+    then every REFINE degrees around the narrowest, then all of them to the
+    cap until each reaches it; one walk per space at a time."""
     free: queue.SimpleQueue = queue.SimpleQueue()
     for s in spaces:
         free.put(s)
 
-    def run(job):
-        name, push = job
+    def run(job):  # -> (ball, push, to, θ reached, stop)
+        name, push, to = job
         space = free.get()
         try:
-            return name, push, *reach(space, home, pivots[name], push)
+            return name, push, to, *reach(space, home, pivots[name], push, to)
         finally:
             free.put(space)
 
     def least(rows, name):
-        return min((r for r in rows if r[0] == name), key=lambda r: r[2])
+        return min((r for r in rows if r[0] == name), key=lambda r: r[3])
 
     gap = 360 / DIRECTIONS
-    with ThreadPoolExecutor(len(spaces)) as ex:
-        rows = _all(ex, run, [(b, gap * i) for b in pivots for i in range(DIRECTIONS)])
-        near = np.arange(REFINE, gap, REFINE)
-        rows += _all(ex, run, [(b, (least(rows, b)[1] + s * d) % 360) for b in pivots for d in near for s in (-1, 1)])
     out = {}
-    for name, c in pivots.items():
-        _, push, t, stop = least(rows, name)
-        if stop is None:
-            raise RuntimeError(f"{name}: every direction tilts past REACH {REACH}°; raise it")
-        cap = math.floor(t * 100) / 100
-        out[name] = {"pivot": float(c[2]), "cap": cap, "push": round(push, 6),
-                     "tilt": [round(x, 3) for x in tilt(cap, push)], "stop": stop["text"]}
+    with ThreadPoolExecutor(len(spaces)) as ex:
+        rows = _all(ex, run, [(b, gap * i, REACH) for b in pivots for i in range(DIRECTIONS)])
+        near = np.arange(REFINE, gap, REFINE)
+        rows += _all(ex, run, [(b, (least(rows, b)[1] + s * d) % 360, REACH)
+                               for b in pivots for d in near for s in (-1, 1)])
+        for name, c in pivots.items():
+            bind = least(rows, name)
+            if bind[4] is None:
+                raise RuntimeError(f"{name}: every direction tilts past REACH {REACH}°; raise it")
+            dirs = sorted({r[1] for r in rows if r[0] == name})
+            while True:  # every direction to the cap itself
+                short = [r for r in _all(ex, run, [(name, p, floor2(bind[3])) for p in dirs]) if r[4]]
+                if not short:
+                    break
+                bind = min(short, key=lambda r: r[3])  # stopped short of floor2(t) ≤ t: the cap drops
+            _, push, to, t, stop = bind
+            out[name] = {"pivot": float(c[2]), "cap": floor2(t), "push": float(push),
+                         "tilt": [round(x, 3) for x in tilt(floor2(t), push)], "stop": stop["text"],
+                         "walk": {"to": float(to), "at": float(t)}}
     return out
 
 
@@ -149,13 +173,18 @@ def main() -> None:
         if c[0] or c[1]:
             raise ValueError(f"{name}: pivot {c} off the plate's axis")  # home.balance records its height only
         pivots[name] = c
-    t0, servers = time.time(), [own_server()]  # one first: a stale asset fails once, here
-    try:
-        if servers[0].signature != signature:
+    t0, servers = time.time(), []
+
+    def start(_):  # each kept to be closed; each of the asset's motion space
+        servers.append(srv := own_server())
+        if srv.signature != signature:
             raise SystemExit(f"{ASSET.name} is of another motion space than the assets' "
-                             f"({signature} vs {servers[0].signature}): run `npm run space`")
-        with ThreadPoolExecutor(a.workers - 1 or 1) as ex:  # the rest in parallel, each kept to be closed
-            _all(ex, lambda _: servers.append(own_server()), range(a.workers - 1))
+                             f"({signature} vs {srv.signature}): run `npm run space`")
+
+    try:
+        start(0)  # one first: a stale asset fails once, here
+        with ThreadPoolExecutor(a.workers - 1 or 1) as ex:  # the rest in parallel
+            _all(ex, start, range(a.workers - 1))
         balls = caps(home, pivots, [Space(s) for s in servers])
     finally:
         for s in servers:
@@ -166,9 +195,13 @@ def main() -> None:
     if _space_of(data) != (signature, home):
         raise SystemExit(f"{ASSET.name} changed while the caps were walked: run `npm run space`")
     data["home"]["balance"] = {"directions": DIRECTIONS, "refine": REFINE, "step": STEP, "balls": balls}
-    tmp = ASSET.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, ASSET)  # readers see the old file or the new one
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=ASSET.parent, suffix=".tmp", delete=False) as f:
+        f.write(json.dumps(data, indent=1, ensure_ascii=False))
+    try:
+        os.replace(f.name, ASSET)  # readers see the old file or the new one
+    except BaseException:
+        os.unlink(f.name)
+        raise
     print(f"-> {ASSET} home.balance in {time.time() - t0:.0f} s ({a.workers} workers)")
 
 

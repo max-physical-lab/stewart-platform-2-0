@@ -24,10 +24,10 @@
 ## 日常流程
 
 ```bash
-npm run assets    # 背景跑：build（~70 s）+ space（limits、極值、MJCF 極限）+ servo（~9 s），全部生成物（乾淨 checkout 跑測試前必跑）
+npm run assets    # 背景跑（~17–22 min）：build（~70 s）+ space（limits、極值與 home、MJCF 極限、平衡上限）+ servo（~9 s），全部生成物（乾淨 checkout 跑測試前必跑）
 npm run build     # 背景跑；規則不命中或幾何檢查沒過就直接失敗，不會寫出半套資產
 npm run limits    # ~20 s：每個關節單獨掃出幾何極限，加上 A、R3 的夥伴範圍（1.5 mm 間隙）→ web/assets/joint_limits.json（CAD 變了跑 `npm run space`，它先重掃這張表；過期會被拒用）
-npm run space     # 背景跑（~15–20 min，6 workers；−yaw 的認證爬升最久，11–16 min；平衡上限 1–3 min）：limits → design/space.mjs 動作空間極值與 home（傾斜錐最寬的 z0）→ web/assets/motion_space.json → twin/constrain.py 把 R1 range 與曲柄 ctrlrange 寫進 stewart.xml → balance/envelope.py 平衡器在 home 每顆球的傾斜上限（繞球的樞軸，認證）寫進 motion_space.json 的 home.balance（build 之後必跑）
+npm run space     # 背景跑（~15–20 min，6 workers；−yaw 的認證爬升最久，11–16 min；平衡上限 ~4 min）：limits → design/space.mjs 動作空間極值與 home（傾斜錐最寬的 z0）→ web/assets/motion_space.json → twin/constrain.py 把 R1 range 與曲柄 ctrlrange 寫進 stewart.xml → balance/envelope.py 平衡器在 home 每顆球的傾斜上限（繞球的樞軸，認證）寫進 motion_space.json 的 home.balance（build 之後必跑）
 npm run reach -- 0,-60,0,0,0,0   # 從零位直線走向這個姿態：停在哪、被誰擋，再列出從那裡各軸的可行區間；預設是機器的動作空間（操作誤差球，`ERR`），--no-err 是設計幾何，--kinematic 只算 IK 與表（含誤差的關節餘量）
 npm test          # pytest + node --test
 npm run collide -- 0,0,0,0,0,0   # 任意姿態的碰撞報告（零件名、種類、間隙）
@@ -68,6 +68,7 @@ uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]   # 力學圖（學
 - **頂板的孔不能單獨分組**：18 個孔有 9 種等邊三角形分法；哪三孔屬於哪個頂座，只能由鎖合結果決定（`rig.json` 的 `legs[i].plate_holes`）。
 - **碰撞的「設計接觸」**：同一腿內，接觸點落在關節軸承區（半徑 14 mm、軸向 ±55 mm）內才算設計介面。U 型叉兩端各有一顆軸承，距中心 48 mm，軸向範圍太短會在個別腿上誤報。
 - three-mesh-bvh 的 `closestPointToGeometry`：第二個點在**另一個幾何的座標系**；`maxThreshold` 只用來剪枝，回傳的距離可能大於它，要自己再過濾一次。門檻越大越貴（剪枝變弱）：在網格上用它證明餘裕做 conservative advancement，查詢少 4–6 倍、牆鐘反而慢 2.6–11 倍（`docs/architecture.md` 動作空間節），別再試。
+- **機器空間（操作誤差）的判定會受之前的查詢影響**：探針的記憶（`seen`）由同一個 collider 上所有 platform 共用，誤差下的各級證明（記憶距離減位移、舊軸的 slab、凸包軸、間隙自己的 closure）彼此不等價，剛走過鄰近方向時同一條路可以多走 0.06–0.23°（golf 平衡傾斜 211°：11.94° vs 12.17°）。要可重現的數字（記錄進資產、測試對照），每條走之前 `Space.forget()`／`collider.forget()`；主機安全閘、`npm run space` 的極值與 home 目前沒有這麼做（未修）。
 - **距離查詢只能在 margin 上做**：`maxThreshold` 放到 5–10 mm，每個姿態要 0.3–6 s（近處的面都要比）。所以動作空間不拿「離最近零件多遠」當步長，而是布林查詢 `minThreshold = maxThreshold = margin`（找到第一個低於 margin 的點就停），步長由零件包圍球的位移界定（`web/motion/space.js`）。精確距離在近平行的面上尤其貴：4k 面的跨腿夾板 12–18 ms／次、同腿 `plate_lower` × 夾板 ~100 ms／次（要證明 3.5 mm 內沒有點）。要的是**下界**時用凸包 slab（`web/collide/drift.js`：沿一個固定在零件上的方向，兩件凸包支撐之差，任何擺位都 ≤ 距離，µs 級；方向取最近點或 Gilbert 算的凸包最近方向）：操作誤差的切片因此從 20–120 s 降到 4–8 s，每條只剩 5–7 次精確距離。
 - **BVH 的包圍盒對齊網格座標軸，零件歪著放就會失效**，有兩種情形：
   - 斜放的細長面：包圍盒遠大於面本身，會和鄰件的每個節點重疊。連桿 99 mm 的長條面對上 15.6k 面的齒形輸出輪，曾經佔一次檢查 92 % 的時間（390 ms/姿態）。

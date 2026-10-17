@@ -21,9 +21,9 @@ FLOOR = [0.02] * 3 + [0.01] * 3  # mm, deg: axes a scenario barely moves
 @pytest.mark.parametrize("scenario", SCENARIOS)
 def test_plant_moves_as_the_js_sim(scenario, rig_json):
     r = cross_check(scenario)
-    for part in (r, r["approach"]):  # the scenario about home; the way there from zero
+    for what, part in (("scenario", r), ("approach", r["approach"])):  # about home; the way there from zero
         for k, (err, amp) in enumerate(zip(part["err_max"], part["amp"])):
-            assert err <= max(0.01 * amp, FLOOR[k]), (scenario, k, err, amp)
+            assert err <= max(0.01 * amp, FLOOR[k]), (scenario, what, k, err, amp)
     assert r["limited"] == 0, f"{scenario}: a joint range was active on {r['limited']} steps"
 
 

@@ -6,7 +6,8 @@ mechanics: servo model fit/validation, gear-ratio trade-off, simulations.
 Inputs: bench raw captures (servo) and web/assets/servo.json; checked before
 any figure is written: design/out/mech.json (`npm run mech`) and the sims
 sway/fast at 800 Hz with per-leg delays (sim_{sway,fast}_rate800_skew1) of
-the current plate (cad/plate_design.json; a sim records its design):
+the current plate (cad/plate_design.json; a sim records its design) and
+about the current home (web/assets/motion_space.json; a sim records it):
     npm run sim -- sway:rate=800,skew=1 fast:rate=800,skew=1
 --compare: push rejection of plate designs (up to 6), sim_push{,Tilt}_rate800<TAG>;
 TAG = _r<r>_b<beta>_e<e>[_R<radius>] from `npm run sim -- --design r,beta,e[,radius] push:rate=800
@@ -113,6 +114,8 @@ def _check_plate(path: Path, data: dict, plate: dict) -> None:
 
 def _check_home(path: Path, data: dict) -> None:
     """A sim runs about motion_space.json's home: it must be the current one."""
+    if not SPACE.exists():
+        raise SystemExit(f"missing {SPACE} (`npm run space`; see the header of mech/plots.py)")
     home = json.loads(SPACE.read_text())["home"]["pose"]
     if data.get("home") != home:
         raise SystemExit(f"{path.name}: simulated about home {data.get('home')}, motion_space.json's is {home}; "
@@ -192,8 +195,9 @@ def main(argv: list[str]) -> None:
         raise SystemExit(f"missing {missing} (see the header of mech/plots.py)")
     plate = json.loads(PLATE.read_text())
     for p in sims:
-        _check_plate(p, json.loads(p.read_text()), plate)
-        _check_home(p, json.loads(p.read_text()))
+        data = json.loads(p.read_text())
+        _check_plate(p, data, plate)
+        _check_home(p, data)
     runs = load_push(a.compare, plate) if a.compare else None
     out.mkdir(parents=True, exist_ok=True)
     servo_figs(out, pre)
