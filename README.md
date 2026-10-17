@@ -11,7 +11,7 @@
 
 ```bash
 uv sync                # Python 3.13 環境（build123d / OCP / numpy）
-npm run assets         # 全部生成物：build（STEP → model.glb/catalog/rig，~1 min）+ limits（關節極限，~15 s）+ servo（伺服擬合）
+npm run assets         # 全部生成物：build（STEP → model.glb/catalog/rig/stewart.xml/meshes，~1 min）+ limits（關節極限，~15 s）+ servo（伺服擬合）
 npm test               # pytest（含整份 STEP 的整合測試）+ node --test（運動學）
 npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作頁）、/（agent 的唯讀頁）
 ```
@@ -25,7 +25,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 
 | 已完成 | 數值 / 說明 |
 |---|---|
-| STEP → 212 個零件，全部有階層名、CAD 色、表面處理 | `frame/`、`legs/leg_0..5/…`、`platform/`；規則不命中就 build 失敗 |
+| STEP → 218 個零件（主體 212 + 相機 6），全部有階層名、CAD 色、表面處理 | `frame/`、`legs/leg_0..5/…`、`platform/`；規則不命中就 build 失敗 |
 | 從幾何量出關節 | 每腿 6 軸（A 主動 + 5 被動），軸線交會誤差 < 0.01 mm；曲柄 68.80 mm、連桿 165.02 mm |
 | closed-form IK + 分支追蹤 | 六腿閉合驗證：位置 1e-6 mm、旋轉 1e-5 rad；連續性測試 |
 | 頂座鎖上頂板（螺栓孔約束） | 殘差 0 mm；R3 垂直 |
@@ -34,6 +34,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 | 1:16 皮帶齒輪箱裝上六腿 | 由 `cad/full_gearbox.step` 量出 GT2 20→80→20→80、中心距 60 mm；奇數腿鏡像；viewer 中馬達輪 16×、中間軸 4× 跟著曲柄轉 |
 | SERVO42D 位置模式模型 | 擬合 bench 數據（步階 RMS 7.1 %，正弦追蹤增益誤差 ≤ 3 %）→ `web/assets/servo.json` |
 | 馬達 → 平台完整模擬 | F5 串流 → 六顆伺服 → 齒輪箱 → 閉鏈剛體動力學 → FK；`npm run sim`、`twin.simulate('sway')`；結論見 [`docs/mechanics.md`](docs/mechanics.md) |
+| MuJoCo 物理模型（`stewart.xml`） | 伺服跟 IK 曲柄角、關重力：平台誤差 ≤ 1e-9 mm；質量與致動器是佔位值，見 [`docs/simulation.md`](docs/simulation.md) |
 | 過程影像紀錄 | [`docs/process/`](docs/process/README.md) |
 
 | 未決（多數需要使用者決定，見 [`docs/hardware/README.md`](docs/hardware/README.md)） |
@@ -51,5 +52,6 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 - [`docs/architecture.md`](docs/architecture.md)：pipeline、真相源、id 與命名、viewer API。
 - [`docs/mechanism.md`](docs/mechanism.md)：拓撲、幾何、慣例、IK、已知特性。
 - [`docs/mechanics.md`](docs/mechanics.md)：齒輪箱、伺服模型、平台力學與模擬、最佳化結論、待做實驗。
+- [`docs/simulation.md`](docs/simulation.md)：MuJoCo 模型、驗證數據、佔位值。
 - [`docs/hardware/`](docs/hardware/README.md)：2.0 的硬體清單與待定項、1.0 實機教訓、SERVO42D/42ES CAN 手冊。
 - [`docs/process/`](docs/process/README.md)：數位分身建構過程的截圖與結論。

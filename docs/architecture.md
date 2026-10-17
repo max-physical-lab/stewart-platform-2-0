@@ -1,8 +1,9 @@
 # 架構：CAD → 數位分身
 
 ```
-cad/simplified.step ──(Shapr3D 匯出, AP242)
+cad/simplified.step ──(Shapr3D 匯出, AP242)   cad/camera.step（配件，見下）
    │  twin/step_parts.py   OCAF 直讀：212 個帶位置的 solid、原始 Unicode 名、每個 solid 的 CAD 色
+   │  twin/model.py        主 STEP + 配件 STEP（參考體對位檢查）= 218 個 solid
    │  twin/features.py     圓柱面 → 共軸群組（軸承座 / 軸 / 孔）= 關節的證據
    │  twin/catalog.py      分類 + 命名（階層名）+ 色彩/表面處理；腿的分派、A 軸方向
    │  twin/rig.py          每腿 6 個關節軸、lower/upper 中心、曲柄長/連桿長；剛體歸屬；home
@@ -13,9 +14,13 @@ cad/simplified.step ──(Shapr3D 匯出, AP242)
    │  twin/drive.py        把齒輪箱裝到每一腿（取代簡化的 drive/gearbox）；轉動群組、輸出軸承位置 → rig.json
    │  twin/extension.py    設計的曲柄延伸 e（裝好齒輪箱後，要輸出 hub 半徑）：整條腿鏈沿 A 外移 + 墊片；有 cad/crank_hub.step 時改用它
    │  twin/hub.py          重新設計的 hub（e 做在零件裡）：以旋轉複製到 6 腿、核對位置（齒輪箱側端面、螺栓孔型）、每腿量 e（軸孔沿 A 的位移）並核對設計值
+   │  twin/camera.py       相機針孔位姿 + 規格 FOV + 經壓克力折射的視野（rig.json `camera`）
    │  twin/glb.py          OCCT BRepMesh + RWGltf_CafWriter → 一個 GLB，一個 node 對一個 part id
-   ▼  twin/build.py        全部算完才寫檔（失敗不會留下 id 不一致的資產）
-web/assets/{model.glb, catalog.json, rig.json}   ← 生成物，gitignored，`npm run build`；`twin/serve.py` 伺服 web/（no-cache）
+   │  twin/home.py         每腿 home 關節角（web/kin home 分支的移植，測試釘住兩邊相等）
+   │  twin/mass.py         OCCT 體積積分 × 材料密度 → 質量/質心/慣量（佔位值見 simulation.md）
+   │  twin/mjcf.py         MuJoCo 模型：RUS + connect、home 佈局、STL 網格、eye 相機（docs/simulation.md）
+   ▼  twin/build.py        全部算完才寫檔（失敗不會留下 id 不一致的資產）；MJCF 先在暫存目錄編譯並驗閉合
+web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生成物，gitignored，`npm run build`；`twin/serve.py` 伺服 web/（no-cache）
    │
    ▼  web/（three.js r160，importmap 走 CDN，沒有 bundler）
    boot.js     兩頁共用：載入資產（model/catalog/rig + 選用的 joint_limits/servo），組裝 viewer/parts/kin/collide/sim
@@ -43,9 +48,11 @@ mech/（Python）
 | 東西 | 唯一真相源 | 注意 |
 |---|---|---|
 | 幾何、配置、顏色 | `cad/simplified.step`（Shapr3D 原檔在使用者的 Shapr3D） | 只能重新匯出，**不要手改** STEP |
-| 零件分類規則 | `twin/catalog.py` 的 `ARM_RULES` / `SUPPORT_RULES` / `MOTOR_PARTS` | 依「Shapr3D 子組件名 + 體積指紋（±1%）」比對；每個 solid 必須恰好命中一條規則，否則 build 直接失敗 |
+| 配件 STEP | `twin/model.py` 的 `ACCESSORIES`（id 命名空間 → 檔案） | 從同一份 Shapr3D 設計另外匯出；必須連同至少一個主 CAD 的 body 一起匯出（名稱＋體積＋bbox 對得上 = 同座標系），參考體與 < 0.01 mm³ 的碎片在載入時丟掉 |
+| 零件分類規則 | `twin/catalog.py` 的 `ARM_RULES` / `SUPPORT_RULES` / `MOTOR_PARTS` / `CAMERA_RULES` | 依「Shapr3D 子組件名 + 體積指紋（±1%）」比對；每個 solid 必須恰好命中一條規則，否則 build 直接失敗 |
 | 關節軸與 RUS 幾何 | `twin/rig.py`（從 CAD 量測） | 不要在 JS 裡手寫任何幾何常數 |
 | 運動學 | `web/kin/` | 純 JS ES module，node 與瀏覽器共用 |
+| 物理模型 | `twin/mjcf.py`（拓撲、伺服、阻尼）、`twin/mass.py`（密度表） | `stewart.xml` 是生成物；`tests/test_mjcf.py` 用 web/kin（node，`tests/ik_poses.mjs`）驗證 |
 | 表面處理預設 | `twin/catalog.py` 的 `FINISHES` | 顏色一律來自 CAD；body 名含 `(transparent)` → `clear`（透明） |
 | 頂板設計 | `cad/plate_design.json`（r、β、曲柄延伸 e、半徑） | 由 `design/threshold.mjs` + `select.mjs` 選出（β 上限 = 對間最小夾角的一半，`variant.mjs` betaMax）；build 依它重建頂板並外移曲柄（`rig.json` 的 `crank_extension`）；study 的 e 是總延伸，從建好的 rig 再往外推。半徑是工廠規格（Ø280），build 量出寫進 `rig.json` 的 `platform.radius`；study 的設計預設用頂座外緣 + 3 mm 的最小圓盤，`--radius` 指定規格尺寸，baseline 一律用建好的半徑 |
 | 曲柄 hub | `cad/crank_hub.step`（使用者的 Shapr3D 匯出，一個腿的 `主體 125`） | e 做在零件裡（齒輪箱側凸台加長）；build 量每腿的 e 並與設計比對，不符就失敗；`rig.json` 的 `crank_hub` |
@@ -59,14 +66,16 @@ mech/（Python）
 
 - **id**（`0-0-5-1-1#2`）= 組件樹的子索引路徑 + leaf 內的 solid 索引；build 合成的零件用保留前綴：齒輪箱 `100+腿號-…`、曲柄延伸墊片 `200-腿號#0`（沒有 `cad/crank_hub.step` 時才有；study 的墊片 `ext-腿號` 只在記憶體）。換上的 hub 沿用原 hub 的 id，`catalog.json` 的 `cad_path`/`cad_body` 則是 `crank_hub.step` 的。在同一份 STEP 結構下是穩定的；它是 GLB node 名，也是所有資產之間的鍵。用 `-`/`#` 是因為 GLTFLoader 會刪掉 `.` `[` `]` `:` `/` 和空白。
 - **name**（`legs/leg_0/rod/end_plate_a`）= 給人和 agent 用的階層名，由 catalog 生成。成對零件用 `_a`/`_b`（沿 A 軸由內而外），頂座用 `plate_lower`/`plate_upper`；同類多個的用 `_0.._n`。
-- 組織：`frame/…`、`legs/leg_i/drive/{motor/…, motor_block, gearbox/<零件>}`（齒輪箱零件如 `gearbox/output`、`gearbox/belt_2`、`gearbox/bearing_35x47x7`）、`legs/leg_i/{crank, crank_yoke, rod, rod_yoke, fork, mount}/…`、`platform/moving_plate`、`frame/cover`。腿底下的群組 = 運動學剛體；`drive/` 裡輸出輪隨曲柄轉，馬達輪與中間軸依 `legs[i].drive.groups` 以 16×、4× 曲柄角轉動（`kin/placement.js`）。
+- 配件的 id 帶命名空間前綴（`cam-0-0#27`），不會撞到主 STEP。
+- 組織：`frame/…`、`legs/leg_i/drive/{motor/…, motor_block, gearbox/<零件>}`（齒輪箱零件如 `gearbox/output`、`gearbox/belt_2`、`gearbox/bearing_35x47x7`）、`frame/camera/…`、`legs/leg_i/{crank, crank_yoke, rod, rod_yoke, fork, mount}/…`、`platform/moving_plate`、`frame/cover`。腿底下的群組 = 運動學剛體；`drive/` 裡輸出輪隨曲柄轉，馬達輪與中間軸依 `legs[i].drive.groups` 以 16×、4× 曲柄角轉動（`kin/placement.js`）。
 
 ## Viewer（唯讀，由 agent 操作）
 
 agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所有操作由 agent 透過 `window.twin` 或 URL 參數完成。使用者自己操作用另一頁（下一節），兩頁各自一份場景，互不干擾。
 
-- URL：`?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>&collide=1&sim=<情境>&playback=0.25`
+- URL：`?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>&collide=1&sim=<情境>&playback=0.25&eye`
 - 模擬：`twin.simulate('sway', {playback, loop, rate, speed, acc})` 跑完整模擬後播放（`playback` = 播放倍速；`rate`/`speed`/`acc` = 主機更新率、F5 速度 RPM、F5 加速度，傳給 `sim.js`）（狀態列顯示姿態、誤差、馬達轉矩、RPM）；`twin.simFrame(res, t)` 定格到某時刻（截圖用）；`twin.stopSim()`。需要 `servo.json` 和齒輪箱 build。
+- `twin.eye()`：從相機看出去（`rig.camera`，針孔、4:3 letterbox，不畫折射）；`twin.view()` 回到一般視角。
 - `twin.setPose([x,y,z,roll,pitch,yaw])` → `{ok, crankDeg[6], failed[]}`。失敗時保持原狀。
 - `twin.view(az, el, dist, [tx,ty,tz])`：相機（az 從 +X 往 +Y 量，單位度；dist 單位 mm）。
 - 碰撞：`twin.inspect(pose, {margin, ghost})` → `{collisions:[{kind,a,b,count}|{kind:'joint',leg,joint,qDeg,limitDeg,a,b}], near, minClearance}`，碰撞零件紅、近距離琥珀、其餘半透明，並畫出交線；`twin.inspectJoint(leg, 'R2', 128)` 單獨轉一個關節看它撞到什麼；`twin.clearCollision()`。
@@ -93,6 +102,6 @@ agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所
 
 ## 生成物與工具
 
-- `npm run build`（= `uv run python -m twin.build`）：約 20–30 s，**一律放背景跑**。
-- `npm test`：pytest（含載入整份 STEP 的整合測試，約 25 s）+ `node --test tests/*.test.mjs`（kin 測試需要先 build 出 `rig.json`）。
+- `npm run build`（= `uv run python -m twin.build`）：約 70 s，**一律放背景跑**。
+- `npm test`：pytest（含載入整份 STEP 的整合測試，約 25 s；MJCF 測試需要先 build）+ `node --test tests/*.test.mjs`（kin 測試需要先 build 出 `rig.json`）。
 - 預覽：`.claude/launch.json` 的 `twin`（port 8710，`twin/serve.py` 靜態伺服 `web/`，送 `Cache-Control: no-cache`：沒有它，瀏覽器會沿用啟發式快取的舊 ES module）；手動跑則用 `npm run serve`。agent 頁 `/`，使用者頁 `/control.html`。

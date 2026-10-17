@@ -45,10 +45,11 @@ class Part:
     color: RGB | None  # the solid's own CAD color
     j: int = 0  # solid index inside the leaf shape
     body: str = ""  # the solid's own name in the CAD (Shapr3D body name)
+    ns: str = ""  # source namespace: "" = main STEP, else an accessory file
 
     @property
-    def id(self) -> str:  # e.g. "0-3-1#2"; '-' and '#' survive GLTFLoader
-        return "-".join(map(str, self.idx)) + f"#{self.j}"
+    def id(self) -> str:  # e.g. "0-3-1#2", "cam-0-0#5"; '-' and '#' survive GLTFLoader
+        return "-".join(([self.ns] if self.ns else []) + list(map(str, self.idx))) + f"#{self.j}"
 
 
 def _name(label: TDF_Label) -> str:
@@ -93,7 +94,7 @@ def _color(colors: XCAFDoc_ColorTool, shape=None, label=None) -> RGB | None:
     return None
 
 
-def load_parts(step: Path) -> list[Part]:
+def load_parts(step: Path, ns: str = "") -> list[Part]:
     doc = TDocStd_Document(TCollection_ExtendedString("XmlXCAF"))
     reader = STEPCAFControl_Reader()
     reader.SetNameMode(True)
@@ -123,7 +124,7 @@ def load_parts(step: Path) -> list[Part]:
             s = exp.Current()
             body = next((n for shp, n in named if shp.IsPartner(s)), "")
             out.append(Part(idx, path, Solid(s.Moved(loc)),
-                            _color(colors, shape=s) or color, j, body))
+                            _color(colors, shape=s) or color, j, body, ns))
             exp.Next()
             j += 1
 

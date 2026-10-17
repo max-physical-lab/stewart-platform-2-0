@@ -1,10 +1,11 @@
 // Agent page entry: expose window.twin for the operator. The page is
 // read-only by design: no input handlers; drive it via window.twin.* or URL
 // params (?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>&collide=1
-// &sim=<scenario>&playback=0.25). twin.inspect(pose) runs the collision check
+// &sim=<scenario>&playback=0.25&eye). twin.inspect(pose) runs the collision check
 // and highlights it; twin.simulate(scenario) runs the motor-to-platform
 // simulation (web/sim) and plays it back. The user's interactive page is
-// control.html (control/), a separate tab with its own scene.
+// control.html (control/), a separate tab with its own scene. twin.eye()
+// (or &eye) looks through the camera under the cover; twin.view() leaves it.
 import { boot } from './boot.js';
 
 const status = document.getElementById('status');
@@ -34,7 +35,8 @@ async function main() {
     return rep;
   }
 
-  window.twin = { ...v, ...parts, catalog, rig, kin, setPose, inspect,
+  const eye = () => v.eye(rig.camera);
+  window.twin = { ...v, ...parts, catalog, rig, kin, setPose, inspect, eye,
     inspectJoint: collision.inspectJoint, clearCollision: collision.clear, simulate,
     stopSim: () => sim?.stop(), simFrame: (res, t) => sim?.frame(res, t), ready: true };
 
@@ -44,6 +46,7 @@ async function main() {
   if (q.get('iso')) parts.isolate(q.get('iso'));
   if (q.get('view')) v.view(...q.get('view').split(',').map(Number));
   if (q.get('sim')) simulate(q.get('sim'), { playback: +(q.get('playback') ?? 0.25), loop: true });
+  if (q.has('eye')) eye();
 }
 
 main().catch((e) => {

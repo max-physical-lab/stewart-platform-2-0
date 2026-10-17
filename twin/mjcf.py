@@ -1,0 +1,223 @@
+"""Digital twin -> MuJoCo model: web/assets/stewart.xml + meshes/*.stl.
+
+Topology (exactly constrained RUS, no redundant loop): per leg
+world --A--> crank --Rc--> crank_yoke --R1--> rod, and the rod tip (upper
+center) is tied to the plate by a `connect` equality, an ideal ball. The
+plate is a free body. The real upper gimbal (Rr, R2, R3) is that ball; its
+two small bodies are lumped: rod_yoke rides the rod, fork the plate (each
+off by one self-rotation as the pose moves; exact at home).
+
+Every body is laid out at home (twin/home.py), so qpos0 closes the loops.
+Joint `ref` is the home angle: qpos equals web/kin's q (A = crank angle).
+Body frames are the CAD frame carried to home, so meshes stay in CAD
+coordinates and joint axes are rig.json's as they are. Units: m, kg.
+
+Physics placeholders (docs/simulation.md): masses (twin/mass.py), the
+actuator (an ideal joint-level position servo at the crank: the reduction
+ratio and motor are unknown), no joint limits, no contacts but the plate.
+"""
+
+from __future__ import annotations
+
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import mujoco
+import numpy as np
+from build123d import Compound
+from OCP.StlAPI import StlAPI_Writer
+
+from .glb import mesh
+from .home import compose, forward, home_q, inverse
+from .mass import DENSITY, MM, combine, material, solid_props
+
+CHAIN = [("crank", 0), ("crank_yoke", 1), ("rod", 2)]  # MJCF leg bodies, joint index
+LUMP = {"rod_yoke": "rod", "fork": "plate", "mount": "plate"}  # kin body -> MJCF body
+TIMESTEP = 5e-4
+KP, KV = 30.0, 0.5  # N·m/rad, N·m·s/rad at the crank: placeholder servo
+DAMPING = {"A": 0.02, "passive": 1e-4}  # N·m·s/rad, placeholder
+CONNECT_SOLREF = "0.002 1"
+HOME_GAP_MM = 1e-6  # loop closure required at qpos0
+RENDER = (1280, 960)  # offscreen buffer = camera resolution
+I3 = (np.eye(3), np.zeros(3))
+
+
+def _f(v, k: float = MM) -> str:
+    return " ".join(f"{x * k:.12g}" for x in np.ravel(v))  # 1e-10 mm
+
+
+def _quat(r) -> str:
+    q = np.zeros(4)
+    mujoco.mju_mat2Quat(q, np.asarray(r, float).ravel())
+    return _f(q, 1)
+
+
+def _rgba(hex_color: str, opacity: float) -> str:
+    rgb = [int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    return _f([*rgb, opacity], 1)
+
+
+def layout(parts, rig: dict) -> dict:
+    """Every solid placed in its MJCF body frame: {body: {frame, solids}}.
+    A solid entry is (part, source, transform CAD -> body frame); one source
+    (a kin body of one leg, the platform, the frame) shares one transform."""
+    by_id = {p.id: p for p in parts}
+    plate = (np.eye(3), np.asarray(rig["platform"]["center"], float))
+    home = (np.asarray(rig["platform"]["home"]["R"]), np.asarray(rig["platform"]["home"]["t"]))
+    on_plate = compose(inverse(plate), home)
+    bodies = {"world": {"frame": I3, "solids": [(by_id[i], "frame", I3) for i in rig["frame"]]},
+              "plate": {"frame": plate, "solids": [(by_id[i], "platform", on_plate)
+                                                   for i in rig["platform"]["ids"]]}}
+    for g in rig["legs"]:
+        i, q = g["index"], home_q(g)
+        x = forward(g, q)
+        x[5] = (np.asarray(g["mount"]["R"]), np.asarray(g["mount"]["t"]))  # exact
+        for b, k in CHAIN:
+            bodies[f"{b}{i}"] = {"frame": x[k], "solids": [], "q": q}
+        for k, kin in enumerate(rig["bodies"]):
+            mj = LUMP.get(kin, kin)
+            mj, src = ("plate", f"{kin}{i}") if mj == "plate" else (f"{mj}{i}", kin)
+            rel = compose(inverse(bodies[mj]["frame"]), x[k])
+            bodies[mj]["solids"] += [(by_id[pid], src, rel) for pid in g["bodies"][kin]]
+    return bodies
+
+
+def inertial(body: dict, catalog: dict) -> dict:
+    """Mass props of a body from its solids. Drive parts (the gearbox riding
+    the crank for display) are visual only and not weighed; the rotor and
+    gearbox inertia reflected to the crank (N²·J) is unknown."""
+    items = []
+    for p, _, rel in body["solids"]:
+        e = catalog["parts"][p.id]
+        if "/drive/" not in e["name"]:
+            items.append((*solid_props(p.solid.wrapped), DENSITY[material(e["finish"])], rel))
+    return combine(items)
+
+
+def mesh_groups(bodies: dict, catalog: dict) -> dict:
+    """{mesh name: (body, rel transform, rgba, [parts])}: one mesh per body,
+    source and look, so colors survive and each geom has one placement."""
+    finishes = catalog["finishes"]
+    out = {}
+    for name, b in bodies.items():
+        groups: dict[tuple, list] = {}
+        for p, src, rel in b["solids"]:
+            e = catalog["parts"][p.id]
+            groups.setdefault((src, e["color"], e["finish"]), []).append((p, rel))
+        count: dict[str, int] = {}
+        for (src, color, fin), items in sorted(groups.items()):
+            n = count[src] = count.get(src, -1) + 1
+            rgba = _rgba(color, finishes[fin].get("opacity", 1.0))
+            out[f"{name}-{src}-{n}"] = (name, items[0][1], rgba, [p for p, _ in items])
+    return out
+
+
+def plate_collider(parts, catalog: dict, rig: dict) -> dict:
+    """The moving plate as a cylinder (pos in the plate frame, size), m."""
+    pid = next(i for i in rig["platform"]["ids"]
+               if catalog["parts"][i]["name"] == "platform/moving_plate")
+    if not np.allclose(rig["platform"]["home"]["R"], np.eye(3)):
+        raise ValueError("plate collider assumes a level home plate")
+    bb = next(p for p in parts if p.id == pid).solid.bounding_box()
+    lo = np.array([bb.min.X, bb.min.Y, bb.min.Z]) + rig["platform"]["home"]["t"]
+    hi = np.array([bb.max.X, bb.max.Y, bb.max.Z]) + rig["platform"]["home"]["t"]
+    r = (hi - lo)[:2] / 2
+    if abs(r[0] - r[1]) > 0.5:
+        raise ValueError(f"moving plate is not a disk: bbox half-extents {r}")
+    return {"pos": (lo + hi) / 2 - rig["platform"]["center"], "size": [r.mean(), (hi - lo)[2] / 2]}
+
+
+def _el(parent, tag: str, **attrs) -> ET.Element:
+    return ET.SubElement(parent, tag, {k: str(v) for k, v in attrs.items()})
+
+
+def _inertial(el, props: dict) -> None:
+    i = props["inertia"]
+    _el(el, "inertial", pos=_f(props["pos"], 1), mass=f"{props['mass']:.9g}",
+        fullinertia=_f([i[0, 0], i[1, 1], i[2, 2], i[0, 1], i[0, 2], i[1, 2]], 1))
+
+
+def _geoms(el, body: str, meshes: dict) -> None:
+    for name, (b, rel, rgba, _) in meshes.items():
+        if b == body:
+            _el(el, "geom", type="mesh", mesh=name, pos=_f(rel[1]), quat=_quat(rel[0]),
+                rgba=rgba, **{"class": "visual"})
+
+
+def to_xml(parts, catalog: dict, rig: dict) -> tuple[str, dict]:
+    """(MJCF text, mesh groups to export as meshes/<name>.stl)."""
+    bodies = layout(parts, rig)
+    meshes = mesh_groups(bodies, catalog)
+    root = ET.Element("mujoco", model="stewart-platform-2.0")
+    _el(root, "compiler", angle="radian", meshdir="meshes", inertiafromgeom="false")
+    _el(root, "option", timestep=TIMESTEP, integrator="implicitfast")
+    vis = _el(root, "visual")
+    _el(vis, "global", offwidth=RENDER[0], offheight=RENDER[1])
+    _el(vis, "headlight", ambient="0.4 0.4 0.4", diffuse="0.5 0.5 0.5")
+    dflt = _el(root, "default")
+    _el(dflt, "geom", contype=0, conaffinity=0)
+    _el(_el(dflt, "default", **{"class": "visual"}), "geom", group=2)
+    asset = _el(root, "asset")
+    for name in meshes:
+        _el(asset, "mesh", name=name, file=f"{name}.stl", scale=_f([1, 1, 1]))
+    world = _el(root, "worldbody")
+    _el(world, "light", pos="0 0 1.5", dir="0 0 -1", directional="true")
+    cam = rig["camera"]
+    _el(world, "camera", name="eye", pos=_f(cam["position"]),
+        xyaxes=_f([*cam["right"], *cam["up"]], 1), fovy=f"{cam['fov_v_deg']:.9g}")
+    _geoms(world, "world", meshes)
+    eq, act = _el(root, "equality"), _el(root, "actuator")
+    for g in rig["legs"]:
+        i, parent, prev = g["index"], world, I3
+        for b, k in CHAIN:
+            body = bodies[f"{b}{i}"]
+            rel = compose(inverse(prev), body["frame"])
+            parent = _el(parent, "body", name=f"{b}{i}", pos=_f(rel[1]), quat=_quat(rel[0]))
+            j = g["joints"][k]
+            _el(parent, "joint", name=f"{j['name']}{i}", type="hinge", pos=_f(j["point"]),
+                axis=_f(j["dir"], 1), ref=f"{body['q'][k]:.12g}",
+                damping=DAMPING["A" if k == 0 else "passive"])
+            _inertial(parent, inertial(body, catalog))
+            _geoms(parent, f"{b}{i}", meshes)
+            prev = body["frame"]
+        _el(parent, "site", name=f"tip{i}", pos=_f(g["upper"]))
+        _el(eq, "connect", name=f"ball{i}", site1=f"tip{i}", site2=f"up{i}",
+            solref=CONNECT_SOLREF)
+        _el(act, "position", name=f"crank{i}", joint=f"A{i}", kp=KP, kv=KV)
+    plate = bodies["plate"]
+    pel = _el(world, "body", name="plate", pos=_f(plate["frame"][1]))
+    _el(pel, "freejoint", name="plate")
+    _inertial(pel, inertial(plate, catalog))
+    col = plate_collider(parts, catalog, rig)
+    _el(pel, "geom", name="plate", type="cylinder", pos=_f(col["pos"]), size=_f(col["size"]),
+        contype=1, conaffinity=1, group=3, rgba="0.5 0.5 0.5 0.2")
+    _geoms(pel, "plate", meshes)
+    center = np.asarray(rig["platform"]["center"], float)
+    for g in rig["legs"]:
+        up = np.asarray(g["mount"]["R"]) @ g["upper"] + g["mount"]["t"]
+        _el(pel, "site", name=f"up{g['index']}", pos=_f(up - center))
+    ET.indent(root)
+    return ET.tostring(root, encoding="unicode"), meshes
+
+
+def export_meshes(meshes: dict, out: Path) -> None:
+    """meshes/<name>.stl in CAD coordinates (mm; the MJCF scales them)."""
+    out.mkdir(parents=True)
+    writer = StlAPI_Writer()
+    writer.ASCIIMode = False
+    for name, (_, _, _, items) in meshes.items():
+        mesh(items)
+        if not writer.Write(Compound([p.solid for p in items]).wrapped, str(out / f"{name}.stl")):
+            raise RuntimeError(f"STL export failed: {name}")
+
+
+def check(xml_path: Path) -> mujoco.MjModel:
+    """Compile and require every loop closed at qpos0 (bodies laid out at home)."""
+    m = mujoco.MjModel.from_xml_path(str(xml_path))
+    d = mujoco.MjData(m)
+    mujoco.mj_forward(m, d)
+    gap = max(np.linalg.norm(d.site(f"tip{i}").xpos - d.site(f"up{i}").xpos)
+              for i in range(m.neq)) / MM
+    if gap > HOME_GAP_MM:
+        raise ValueError(f"MJCF home pose leaves a {gap:.2e} mm gap in a leg loop")
+    return m

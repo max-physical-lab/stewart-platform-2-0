@@ -1,21 +1,18 @@
-"""Integration: catalog + rig on the committed STEP (~25 s, loads the CAD)."""
+"""Integration: catalog + rig on the committed STEPs (~25 s, loads the CAD)."""
 
 import json
-from pathlib import Path
 
 import numpy as np
 import pytest
 
 from twin.catalog import build_catalog
 from twin.rig import BODIES, build_rig
-from twin.step_parts import load_parts
-
-STEP = Path(__file__).resolve().parent.parent / "cad" / "simplified.step"
+from twin.model import DEFAULT_STEP as STEP, load_model
 
 
 @pytest.fixture(scope="module")
 def parts():
-    return load_parts(STEP)
+    return load_model()
 
 
 @pytest.fixture(scope="module")
@@ -34,7 +31,7 @@ def test_every_solid_has_a_cad_color(parts):
 
 def test_catalog_names_unique_and_organized(parts, catalog):
     names = [catalog["parts"][p.id]["name"] for p in parts]
-    assert len(set(names)) == len(parts) == 212
+    assert len(set(names)) == len(parts) == 212 + 6  # main + camera
     assert {n.split("/")[0] for n in names} == {"frame", "legs", "platform"}
     for i in range(6):  # every leg has the same inventory
         leg = sorted(n.split("/", 2)[2] for n in names if n.startswith(f"legs/leg_{i}/"))
@@ -193,3 +190,43 @@ def test_built_crank_joints_are_the_cad_ones_moved_e_along_a(rig):
         for k in (1, 2):
             moved = np.array(now["joints"][k]["point"]) - np.array(cad["joints"][k]["point"])
             assert moved == pytest.approx(e * a, abs=1e-6)
+
+
+def test_camera_static_under_the_cover(parts, catalog, rig):
+    """The camera sits on the frame inside the center ring, right below the
+    small transparent cover, its board level."""
+    by_name = {catalog["parts"][p.id]["name"]: p for p in parts}
+    cam = [p for n, p in by_name.items() if n.startswith("frame/camera/")]
+    assert sorted(n.split("/")[-1] for n in by_name if n.startswith("frame/camera/")) == \
+        ["board", "header_2pin", "header_5pin", "screw_0", "screw_1", "set_screw"]
+    assert {p.id for p in cam} <= set(rig["frame"])
+    cover = by_name["frame/cover"].solid.bounding_box()
+    ring = by_name["frame/center_ring"].solid.bounding_box()
+    for p in cam:
+        b = p.solid.bounding_box()
+        assert b.max.Z < cover.min.Z  # below the cover, not touching it
+        assert b.min.Z > ring.min.Z - 10
+        assert max(abs(b.min.X), abs(b.max.X), abs(b.min.Y), abs(b.max.Y)) < ring.max.X
+
+
+def test_camera_optics_through_acrylic(rig):
+    """Pinhole on the lens axis looking straight up; 102 deg diagonal on a
+    4:3 sensor; the acrylic slabs shrink the field on the plate top."""
+    cam = rig["camera"]
+    np.testing.assert_allclose(cam["dir"], [0, 0, 1], atol=1e-9)
+    np.testing.assert_allclose(cam["position"][:2], [0, 0], atol=1e-6)
+    th, tv = (np.tan(np.radians(cam[k]) / 2) for k in ("fov_h_deg", "fov_v_deg"))
+    assert abs(np.hypot(th, tv) - np.tan(np.radians(51))) < 1e-9
+    assert abs(th / tv - 4 / 3) < 1e-9
+    f = cam["home_plate_top"]
+    for k in ("h", "v", "diag"):
+        assert 0 < f["pinhole"][k] - f["refracted"][k] < 6
+    assert f["refracted"]["h"] > 110 > f["refracted"]["v"]  # plate r=110 overflows in v
+
+
+def test_flat_slab_optics():
+    from twin.camera import reach, slab_shift
+    assert reach(0.0, 0, [(10, 16)], 30) == 0
+    assert abs(reach(np.radians(45), 0, [], 30) - 30) < 1e-12
+    assert reach(np.radians(45), 0, [(10, 16)], 30) < 30  # refraction bends inward
+    assert slab_shift(0.0, 6) == 0 and 0.3 < slab_shift(np.radians(10), 6) < 0.4

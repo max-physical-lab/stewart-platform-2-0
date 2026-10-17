@@ -42,10 +42,15 @@ def _doc(parts: list[Part]) -> TDocStd_Document:
     return doc
 
 
-def write_glb(parts: list[Part], out: Path, tol: float = 0.1, ang: float = 0.35) -> None:
+def mesh(parts: list[Part], tol: float = 0.1, ang: float = 0.35) -> None:
+    """Triangulate in place (kept on the shape; a second call is a no-op)."""
     for p in parts:
         # relative=False: absolute 0.1 mm chord error; parallel per face.
         BRepMesh_IncrementalMesh(p.solid.wrapped, tol, False, ang, True)
+
+
+def write_glb(parts: list[Part], out: Path) -> None:
+    mesh(parts)
     out.parent.mkdir(parents=True, exist_ok=True)
     writer = RWGltf_CafWriter(TCollection_AsciiString(str(out)), True)
     writer.SetMergeFaces(True)  # one glTF mesh per part, not per B-rep face

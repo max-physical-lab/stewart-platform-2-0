@@ -112,6 +112,16 @@
 | 104 | ![](104-method-plate-e5-cost.png) | 同一決策兩種射線（合併 main 後的程式碼，各自冷快取、依序跑）：步進射線＋篩選上界（`design/studies/plate-e5-walk.json`）篩選 12 點、認證 8 點，331 s、CPU 1935 s；根求解射線＋IK 上界（`plate-e5.json`）篩選 11 點、認證 6 點，178 s、CPU 887 s。選出的設計與數值相同。CPU 是行程時間，含 worker 執行緒，與 `time` 一致；牆鐘受機器上其他工作影響 |
 | 105 | ![](105-funnel-legs-6d-trace.png) | 六變數漏斗（`design/studies/legs-6d.json`：r、e、rod、crank、γ、ρ，β 取最小無碰撞值）每個門檻設計的 Q，依評分順序：代理（淺綠方塊，80 個）→ 網格篩選（藍綠圓，42 個；開頭幾個是各變數端點的校準點）→ 認證（深紫菱形，26 個），紅線＝目前最佳認證 Q。最佳認證 Q 由 1.91 升到 2.33 後，選中設計鄰點的篩選與認證（認證階段後段的藍綠圓）再把它推到 2.39：r117.5 e15 rod185 crank76.8 γ19.0 ρ165.7 β9.1（J 0.789、s_min 0.909），落在 e、rod、crank 的上界 |
 | 106 | ![](106-funnel-legs-6d-proxy-vs-screen.png) | 代理（20 條射線，網格只含 5 組決定性零件對）vs 網格篩選（32 條射線、完整碰撞器），17 個兩層都評分的門檻設計。門檻：兩層都追過的 22 點中 21 點相同（含 5 點兩層都無有效 β；1 點差 0.1°），misses 為空。代理 Q 偏高的 9 點（1.6–37 %）都是篩選多出的射線找到更差的方向，不是碰撞漏判：差最大的點（篩選 1.13、代理 1.55）上，篩選的最差射線（s 0.641，連桿撞馬達座）不在代理的 20 條裡，次差的兩條（0.750、0.773）兩層相同；其餘 8 點差 ≤ 0.4 % |
+| 107 | ![](107-dash-load-full-speed-move.jpg) | Drives 面板改用隨轉速變的上限：每腿負載 = 每個 servo 步的 \|α_cmd\|/ceiling(N·q̇)（扭矩上限，或 ~400 RPM 以上的電壓限制 P/ω），取兩幀之間的峰值。全速計畫移動（15,−10,12,8,−5,10，T 213 ms）面板峰值 79 %，等於 sim `peakLoad` 0.785；舊算法（τ/0.38 N·m）只會顯示 47 % |
+| 108 | ![](108-dash-load-fast-stream.jpg) | 快速 stream（每 250 ms 跳一次滑桿：x ±25、y ±15、yaw ±20）：面板峰值 100 %，是真的飽和。headless 重跑同一序列 peak load 1.000，舊算法也是 1.000，所以不是面板算錯；stream filter 的預算（在 home 算）在遠離 home 的反向跳動時不夠保守 |
+| 109 | ![](109-dash-load-stream-local-budget.jpg) | 108 的根因：stream filter 用 home 的 J、M。在 x=−25 時真實曲柄轉速達 1.28 W（顫振 ∝ ω，電壓上限 ∝ 1/ω，兩者一起吃掉預算），慣性力矩比 home 估的高 1.39 倍，加上伺服串級的過衝，峰值落在 yaw 反向後 9 ms、leg 4、451 RPM 加速段。修法：`streamBudget.at(pose)` 在 setpoint 自己的位姿算 J、M、g，移動中每 8 ms 更新一次（約 0.6 ms 的動力學模型）。同一序列，面板各腿峰值 65/64/65/46/73/33 %；headless peak load 0.72（< TORQUE_SHARE 0.8）；task space 內隨機跳 6 組，0.72–0.75 |
+| 110 | ![](110-camera-parts-from-below.jpg) | 相機（`cad/camera.step`，ELP-USBFHD01M-L21）仰視逐件上色：板（PCB＋鏡座＋鏡頭為同一 solid，半透明）、2 顆鏡座螺絲、5-pin（藍）與 2-pin（橘）排針；另有 22 個 0.1 mm 的字樣碎片（面積 < 0.01 mm²，埋在排針裡）→ 濾掉 |
+| 111 | ![](111-camera-under-cover-in-ring.jpg) | 只顯示 center_ring（半透明）＋ cover ＋ camera：鏡頭朝上，頂端距 cover 下表面 3.5 mm；PCB 頂面 z=23.0，比 ring 底面（z=24）低 1.0 mm，CAD 中沒有東西固定它 |
+| 112 | ![](112-camera-top-view-through-plates.jpg) | 全機 CAD 色俯視：相機在中心，透過兩片透明板可見 |
+| 113 | ![](113-camera-eye-home.jpg) | `twin.eye()`：從相機看出去（DECXIN-2633V2，102° 對角，4:3，針孔）。home 時頂板（Ø220）左右都在畫面內，上下超出；四角被頂座擋住。整個視野都穿過 cover 的實心區（cover 塗紅不透明時整片都是紅色） |
+| 114 | ![](114-camera-eye-combined-pose.jpg) | 複合姿態 [15,−10,10,8,−6,12] 下的相機視角：頂板偏移，下方頂座和連桿進入畫面 |
+| 115 | ![](115-mujoco-combined-pose.jpg) | MuJoCo（`stewart.xml`，offscreen）：伺服跟 web/kin 的曲柄角、複合姿態 [15,−10,10,8,−6,12]、開重力 3 s。腿與平台閉合，rod_yoke/fork 併入後外觀仍連續 |
+| 116 | ![](116-mujoco-eye-combined-pose.jpg) | 同一姿態下 MuJoCo 的 `eye` 相機（1280×960）：頂板和頂座的取景與 viewer 的 #114 一致 → MJCF 相機 = rig.json camera |
 
 ## 結論
 
@@ -121,6 +131,3 @@
 - 原頂板的成對頂座只隔 26 mm（β=8.3°）：home 就互撞。設計掃描（36–37）顯示 β 是主導變數；先選「整個任務空間無碰撞」中剛性最高的 r=110、β=29°，之後改用「最小無碰撞 β」（剛性最高）並加入曲柄延伸 e：先在 0.5° 解析度選 r=120、β=9°、e=5（57–62），再把門檻細到 0.1°、212 條射線複驗，定案 r=117.5、β=8.9°、e=5 mm：剛性 ×7.5 / ×6.8、工作空間最差方向 0.52（68–77，`docs/mechanics.md` §5）。
 - 關節極限由幾何掃出：R1 單側 25.66°、R2 ±125.8°，其他四軸整圈自由。β=29° 時工作空間邊界大多由連桿 ↔ 自己的馬達座、以及 R1 極限決定；β≈9° 時 e=5 把連桿撞馬達座推出邊界，只剩 R1 極限。
 - 曲柄眼孔軸 R1 和馬達軸 A 之間有 0.48° 的夾角（6 腿相同，CAD 原始幾何）。
-| 101 | ![](101-dash-load-full-speed-move.jpg) | Drives 面板改用隨轉速變的上限：每腿負載 = 每個 servo 步的 \|α_cmd\|/ceiling(N·q̇)（扭矩上限，或 ~400 RPM 以上的電壓限制 P/ω），取兩幀之間的峰值。全速計畫移動（15,−10,12,8,−5,10，T 213 ms）面板峰值 79 %，等於 sim `peakLoad` 0.785；舊算法（τ/0.38 N·m）只會顯示 47 % |
-| 102 | ![](102-dash-load-fast-stream.jpg) | 快速 stream（每 250 ms 跳一次滑桿：x ±25、y ±15、yaw ±20）：面板峰值 100 %，是真的飽和。headless 重跑同一序列 peak load 1.000，舊算法也是 1.000，所以不是面板算錯；stream filter 的預算（在 home 算）在遠離 home 的反向跳動時不夠保守 |
-| 103 | ![](103-dash-load-stream-local-budget.jpg) | 102 的根因：stream filter 用 home 的 J、M。在 x=−25 時真實曲柄轉速達 1.28 W（顫振 ∝ ω，電壓上限 ∝ 1/ω，兩者一起吃掉預算），慣性力矩比 home 估的高 1.39 倍，加上伺服串級的過衝，峰值落在 yaw 反向後 9 ms、leg 4、451 RPM 加速段。修法：`streamBudget.at(pose)` 在 setpoint 自己的位姿算 J、M、g，移動中每 8 ms 更新一次（約 0.6 ms 的動力學模型）。同一序列，面板各腿峰值 65/64/65/46/73/33 %；headless peak load 0.72（< TORQUE_SHARE 0.8）；task space 內隨機跳 6 組，0.72–0.75 |

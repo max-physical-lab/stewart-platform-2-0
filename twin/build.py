@@ -1,6 +1,8 @@
-"""CLI: STEP -> web/assets/{model.glb, catalog.json, rig.json}.
+"""CLI: STEP -> web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}.
 
     uv run python -m twin.build [cad/simplified.step]
+
+Accessory STEPs (twin/model.py) are always added on top of the main one.
 
 With cad/plate_design.json present, the moving plate is replaced by the
 designed one (twin/plate.py) and also written to cad/out/moving_plate.step
@@ -12,13 +14,16 @@ cad/crank_hub.step present that extension is the redesigned hub's
 the detailed belt gearbox (twin/drive.py) and rig.json its spec.
 
 Everything is computed before anything is written, so a failing rule or
-geometric check never leaves assets with mismatched ids behind.
+geometric check never leaves assets with mismatched ids behind. The MuJoCo
+model is staged (meshes exported, compiled, home loops checked) first too.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -32,13 +37,13 @@ from .drive import group_inertia, install
 from .extension import extend, hub_radius
 from .glb import write_glb
 from .hub import load as load_hub
+from .mjcf import check, export_meshes, to_xml
+from .model import DEFAULT_STEP, ROOT, load_model
 from .plate import design_plate, load_design, pair_centers
 from .rig import build_rig
-from .step_parts import Part, load_parts
+from .step_parts import Part
 
-ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "web" / "assets"
-DEFAULT_STEP = ROOT / "cad" / "simplified.step"
 PLATE_DESIGN = ROOT / "cad" / "plate_design.json"
 PLATE_PDF = PLATE_STEP.with_suffix(".pdf")
 GEARBOX_STEP = ROOT / "cad" / "full_gearbox.step"
@@ -69,10 +74,20 @@ def describe(p: Part, entry: dict) -> dict:
                      [round(v, 2) for v in (bb.max.X, bb.max.Y, bb.max.Z)]]}
 
 
+def _swap_in(stage: Path, dest: Path) -> None:
+    """Move every staged output into dest by rename; a replaced directory is
+    first renamed aside into the stage (deleted with it)."""
+    for src in sorted(stage.iterdir()):
+        target = dest / src.name
+        if src.is_dir() and target.exists():
+            os.replace(target, stage / f"{src.name}.old")
+        os.replace(src, target)
+
+
 def main(argv: list[str]) -> None:
     step = Path(argv[0]) if argv else DEFAULT_STEP
     t0 = time.time()
-    parts = load_parts(step)
+    parts = load_model(step)
     design = load_design(PLATE_DESIGN)
     cad_catalog = build_catalog(parts)
     bolted = [g["plate_holes"] for g in build_rig(parts, cad_catalog)["legs"]]
@@ -113,24 +128,34 @@ def main(argv: list[str]) -> None:
     cat_json = {"source": step.name, "finishes": catalog["finishes"],
                 "parts": sorted((describe(p, catalog["parts"][p.id]) for p in parts),
                                 key=lambda e: e["name"])}
-    if design:  # before any asset is written: a failure here leaves nothing half-done
-        PLATE_STEP.parent.mkdir(parents=True, exist_ok=True)
-        tmp_step, tmp_pdf = PLATE_STEP.with_suffix(".step.tmp"), PLATE_PDF.with_suffix(".pdf.tmp")
-        try:
-            tmp_pdf.write_bytes(pdf(drawing(plate_profile)))
-            if not export_step(plate.solid, str(tmp_step)):
-                raise RuntimeError(f"STEP export failed: {tmp_step}")
-            tmp_step.replace(PLATE_STEP)  # the cutting drawing and its STEP land together
-            tmp_pdf.replace(PLATE_PDF)
-        finally:
-            tmp_step.unlink(missing_ok=True)
-            tmp_pdf.unlink(missing_ok=True)
-    else:  # no design: a plate STEP/drawing left from one would be stale
-        PLATE_STEP.unlink(missing_ok=True)
-        PLATE_PDF.unlink(missing_ok=True)
-    write_glb(parts, ASSETS / "model.glb")
-    (ASSETS / "catalog.json").write_text(json.dumps(cat_json, ensure_ascii=False, indent=1))
-    (ASSETS / "rig.json").write_text(json.dumps(_plain(rig), indent=1))
+    xml, meshes = to_xml(parts, catalog, rig)
+    plate_tmp = {PLATE_STEP: PLATE_STEP.with_suffix(".step.tmp"), PLATE_PDF: PLATE_PDF.with_suffix(".pdf.tmp")}
+    ASSETS.mkdir(parents=True, exist_ok=True)
+    try:
+        if design:  # staged with the assets: a failure anywhere leaves nothing half-done
+            PLATE_STEP.parent.mkdir(parents=True, exist_ok=True)
+            plate_tmp[PLATE_PDF].write_bytes(pdf(drawing(plate_profile)))
+            if not export_step(plate.solid, str(plate_tmp[PLATE_STEP])):
+                raise RuntimeError(f"STEP export failed: {plate_tmp[PLATE_STEP]}")
+        # Stage next to ASSETS (same filesystem: os.replace is a rename), so the
+        # old assets are only touched after every output exists and checks out.
+        with tempfile.TemporaryDirectory(dir=ASSETS.parent, prefix=".assets-") as tmp:
+            stage = Path(tmp)
+            export_meshes(meshes, stage / "meshes")
+            (stage / "stewart.xml").write_text(xml)
+            check(stage / "stewart.xml")
+            write_glb(parts, stage / "model.glb")
+            (stage / "catalog.json").write_text(json.dumps(cat_json, ensure_ascii=False, indent=1))
+            (stage / "rig.json").write_text(json.dumps(_plain(rig), indent=1))
+            _swap_in(stage, ASSETS)
+        for dest, staged in plate_tmp.items():
+            if design:  # the cutting drawing and its STEP land together
+                staged.replace(dest)
+            else:  # no design: a plate STEP/drawing left from one would be stale
+                dest.unlink(missing_ok=True)
+    finally:
+        for staged in plate_tmp.values():
+            staged.unlink(missing_ok=True)
     (ASSETS / "inventory.json").unlink(missing_ok=True)  # superseded by catalog.json
     print(f"{len(parts)} solids -> {ASSETS}, {time.time() - t0:.1f}s")
 
