@@ -5,6 +5,9 @@ Python process (started on first use, stopped at exit; its stderr is this
 process's); each Space is a platform of its own on it, starting at home and
 carrying its IK branch, so every query walks on from where the last one
 left it. A Space's session closes with it (close(), or when collected).
+A server that dies or answers out of turn is killed: the Spaces on it lost
+their platforms and raise SpaceError from then on; a new Space starts a new
+server.
 
     s = Space()
     w = s.segment([0, -60, 0, 0, 0, 0])   # Walk(pose≈[0, -44.5, …], u≈0.74, stop={…, 'text': …})

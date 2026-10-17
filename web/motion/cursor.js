@@ -8,19 +8,18 @@
 // the stream) reads this one state, on this one IK branch — the one reached
 // continuously from home.
 import { poseState } from '../kin/placement.js';
+import { BUDGET, nextTick } from './tick.js';
 
 export const HOP = [4, 4, 4, 2, 2, 2]; // mm, deg: longest straight hop before the target is read again
-const BUDGET = 8; // ms of walking per slice
-
-const nextTick = (f) => setTimeout(f, 0);
 
 // onMove(state) after every hop; state = {pose, stop (what holds it short of
 // the target, null: there), st (placement.js state), crankDeg}.
-export function makeCursor(space, { onMove = () => {}, onError = (e) => { throw e; }, budget = BUDGET,
-  yieldTo = nextTick, now = () => performance.now() } = {}) {
+export function makeCursor(space, { onMove = () => {}, budget = BUDGET, yieldTo = nextTick,
+  now = () => performance.now() } = {}) {
   const P = space.platform();
   const at = () => { const r = P.solve(P.last()); return { st: poseState(space.rig, r), crankDeg: r.crankDeg }; };
   let state = { pose: P.last(), stop: null, ...at() };
+  let snap = P.save(); // P at `state`: mid-hop, P is half-way along a walk
   let target = P.last(), blocked = false, running = false, waiters = [];
 
   const there = () => P.last().every((x, k) => Math.abs(x - target[k]) < 1e-9);
@@ -31,7 +30,7 @@ export function makeCursor(space, { onMove = () => {}, onError = (e) => { throw 
   }
   async function loop() {
     running = true;
-    let t0 = now();
+    let t0 = now(), failed = null;
     try {
       while (!blocked && !there()) {
         const aim = [...target], g = space.walk(P, hop());
@@ -43,30 +42,33 @@ export function makeCursor(space, { onMove = () => {}, onError = (e) => { throw 
         // a stop holds it only for the target it was walking to
         blocked = Boolean(r.value.stop) && aim.every((x, k) => x === target[k]);
         state = { pose: P.last(), stop: r.value.stop, ...at() };
+        snap = P.save();
         onMove(state);
       }
     } catch (e) {
-      onError(e);
+      failed = e;
+      P.restore(snap);
     } finally {
       running = false;
-      for (const w of waiters.splice(0)) w(state);
+      for (const w of waiters.splice(0)) (failed ? w.reject(failed) : w.resolve(state));
     }
   }
 
   return {
-    // Walk toward `pose`; resolves with the state where it settles.
+    // Walk toward `pose`: resolves with the state where it settles, rejects
+    // if a walk throws (the cursor stays at its last state).
     goto(pose) {
       if (pose.length !== 6 || !pose.every(Number.isFinite)) throw new Error(`cursor to [${pose}]: want 6 finite coordinates`);
       target = [...pose];
       blocked = false;
-      const settled = new Promise((resolve) => waiters.push(resolve));
+      const settled = new Promise((resolve, reject) => waiters.push({ resolve, reject }));
       if (!running) loop();
       return settled;
     },
     state: () => state,
     target: () => [...target],
     busy: () => running,
-    // a platform at the cursor's pose and IK branch (a copy: read it at will)
-    platform() { const Q = space.platform(); Q.restore(P.save()); return Q; },
+    // a platform at the cursor's state (pose and IK branch; a copy: read it at will)
+    platform() { const Q = space.platform(); Q.restore(snap); return Q; },
   };
 }
