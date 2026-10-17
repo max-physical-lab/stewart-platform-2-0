@@ -11,6 +11,11 @@ export function withRays(ev, res, { n = 4, fault = () => 0 } = {}) {
   const dirs = Array.from({ length: n }, (_, i) => [0, 1, 2, 3, 4, 5].map((k) => (k === i % 6 ? (i < 6 ? 1 : -1) : 0)));
   const count = { rays: 0 };
   const ray = (d, L, i) => {
+    if (L === 'certify') { // the world's premises (above)
+      const c = res(d, 'certify'), s = res(d, 'screen');
+      if (c.sMin > s.sMin) throw new Error(`fake_rays: certify s_min ${c.sMin} above the screen's ${s.sMin}`);
+      if (!c.valid && s.valid && fault(d, 'certify') < 2) throw new Error('fake_rays: a design only the certify level rejects stops on a certify-only ray');
+    }
     const M = i < 2 ? 'screen' : L, x = res(d, M);
     return { dir: dirs[i], s: x.sMin * (1 + 0.1 * (i < 2 ? i : i - 2)), stop: !x.valid && i === fault(d, M) ? { type: 'clearance', cls: 'design' } : null,
       stab: [], refined: i >= 2 };

@@ -179,12 +179,15 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
 
   // A plate-caused stop at β_k moves k up by one; at β_k+1 by two (it shows
   // β_k invalid too: validity is monotone in β). A dead β_k+1 is no stop (the
-  // home check holds at every level, so β_k's screen validity contradicts it):
-  // nonmonotone. Past the lattice: no valid β.
+  // home check holds at every level, so β_k0's screen validity contradicts
+  // it): nonmonotone. A dead β reached as β_k (k moved past a stop) is
+  // invalid all the same, and logged nonmonotone too. Past the lattice: no
+  // valid β.
   async function settle(p) {
     for (;;) {
+      if (p.cur?.dead) log({ ev: 'nonmonotone', level: 'certify', id: p.id, k: p.k, dead: p.cur.dead });
       if (p.cur && !p.cur.fault && p.nxt?.dead) {
-        log({ ev: 'nonmonotone', level: 'certify', id: p.id, k: p.k, dead: p.nxt.dead });
+        log({ ev: 'nonmonotone', level: 'certify', id: p.id, k: p.k + 1, dead: p.nxt.dead });
         break;
       }
       if (!p.cur || !(p.cur.fault || p.nxt?.fault)) break;
@@ -212,7 +215,10 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
     p.rays += await advance(st, size);
     await settle(p);
     if (p.k !== k) p.stalled = false;
-    else if (st === p.nxt) p.stalled = !(bound(p.nxt) < was);
+    else if (st === p.nxt && !(bound(p.nxt) < was)) {
+      p.stalled = true;
+      log({ ev: 'certify-stall', id, k: k + 1, B: bound(p.nxt) });
+    }
     p.history.push(bstar(p));
     log({ ev: 'certify-step', id, k: p.k, rays: p.rays, on, B: bound(p.cur), Bnext: bound(p.nxt) });
     return p.cur ? 'step' : 'none';
@@ -243,7 +249,8 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
     ub0: p.history[0], proof: p.proof, shifts: p.shifts, rays: p.rays, certified: !!p.result, none: p.Q === -Infinity });
   // premise (2) broken: a point (certified or not) whose k rose more than one
   // step, or a certified Q above a bound the point had
+  // (ub: Infinity for a point certified by tracking — proof null — or -Infinity with no valid β)
   const violations = () => [...points.values()].filter((p) => p.k - p.k0 > 1 || (p.result && p.result.Q > Math.min(...p.history) * (1 + 1e-9)))
-    .map((p) => ({ id: p.id, Q: p.result?.Q ?? null, ub: Math.min(...p.history), rise: p.k - p.k0, certified: !!p.result }));
+    .map((p) => ({ id: p.id, k: p.k, Q: p.result?.Q ?? null, ub: Math.min(...p.history), rise: p.k - p.k0, proof: p.proof, certified: !!p.result }));
   return { init, add, run, points, summary, violations, bound: (id) => bstar(points.get(id)), best: () => best };
 }

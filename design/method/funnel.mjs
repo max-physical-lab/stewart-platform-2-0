@@ -162,7 +162,9 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
 
     // 3 certify, best-first over the screened points (certify.mjs)
     base.certify = await ev.score(baseline, 'certify');
-    const C = makeCertifier({ ev, spec, base: base.certify, log: (e) => log(e.id ? { ...e, ...named(e.id.split(',').map(Number)) } : e) });
+    // certify.mjs events and violations by lattice index: with the values
+    const val = (e) => ({ ...e, ...(e.id && named(e.id.split(',').map(Number))), ...(e.k !== undefined && { [bName]: bVals[e.k] ?? null }) });
+    const C = makeCertifier({ ev, spec, base: base.certify, log: (e) => log(val(e)) });
     await C.init();
     const added = new Map();
     const add = (p) => {
@@ -207,8 +209,8 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
       calibration: { pairs: ev.levels.proxy.pairs, misses: [...misses.values()], homeOnly: [...homeOnly.values()], boundary: agree },
       proxy: await level('proxy'), screen: await level('screen'),
       certify: rows.map((r) => ({ ub: r.ub, ub0: r.ub0, rays: r.rays, rise: r.rise, shifts: r.shifts, ...row(r.c, 'certify') })),
-      // premise (2) broken on a certified point (certify.mjs)
-      boundViolations: C.violations().map(({ id: x, ...v }) => ({ ...named(x.split(',').map(Number)), ...v })),
+      // premise (2) broken (certify.mjs)
+      boundViolations: C.violations().map(val),
       pruned: [...C.points.values()].filter((q) => !q.result).map((q) => ({ ...named(q.id.split(',').map(Number)), ...C.summary(q) })),
       rayCount: ev.rayCount(),
       base: Object.fromEntries(Object.entries(base).map(([L, b]) => [L, { design: b.design, sMin: b.sMin, stiffT: b.stiff.stiffT, stiffR: b.stiff.stiffR }])),

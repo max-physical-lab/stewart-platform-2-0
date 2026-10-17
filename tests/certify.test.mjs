@@ -108,10 +108,10 @@ function cworld(D, { n = 24, workers = 2 } = {}) {
   };
   const events = [], calls = [];
   const C = makeCertifier({ ev, spec: normalize(SPEC, BUILT), base: { design: { baseline: true }, sMin: 1, stiff: unit }, log: (e) => events.push(e) });
-  // a point: certify(k) as boundary tracking would find it, at kC (Q = s_min², J 1)
+  // a point: certify(k) as boundary tracking would find it, at kC (Q = s_min², J 1; kC null: no valid β)
   const add = (id, k0, kC = k0) => C.add(id, { at: (k) => ({ id, k }), k0, K: D[id].length, certify: async (k) => {
     calls.push([id, k]);
-    return { Q: Math.min(...[D[id][kC].s].flat()) ** 2, J: 1, k: kC };
+    return kC === null ? null : { Q: Math.min(...[D[id][kC].s].flat()) ** 2, J: 1, k: kC };
   } });
   return { C, events, calls, add };
 }
@@ -130,10 +130,11 @@ test('a β_k+1 whose bound stalls in the band leaves the point to β_k', async (
   const on = w.events.filter((e) => e.ev === 'certify-step' && e.id === 'b').map((e) => e.on);
   assert.deepEqual(on.slice(0, 3), [1, 2, 2], 'β_k until its bound leaves the band, β_k+1 until a step leaves its bound unchanged');
   assert.ok(on.slice(3).every((k) => k === 1), 'then β_k to its end');
+  assert.deepEqual(w.events.filter((e) => e.ev === 'certify-stall').map((e) => [e.id, e.k]), [['b', 2]], 'logged');
   assert.equal(b.rays, 24 + 8, 'four rays per step: 24 of β_k and 8 of β_k+1');
 });
 
-test('k moves: a stop at β_k+1 is reported, a dead β_k+1 is not a stop, a stop at add is a proof; no proof, no lattice left', async () => {
+test('k moves: a stop at β_k+1 is reported, a dead β is nonmonotone, a stop at add is a proof; no proof, no valid β', async () => {
   const w = cworld({
     a: [{ home: 'home', s: 1 }, { s: 1 }, { s: 1.2 }],
     c: [{ home: 'home', s: 1 }, { s: [0.9, ...new Array(23).fill(1)] }, { s: 1, fault: 0 }, { s: 1 }], // β_k+1 stops: k + 2
@@ -141,10 +142,15 @@ test('k moves: a stop at β_k+1 is reported, a dead β_k+1 is not a stop, a stop
     e: [{ s: 1 }, { s: 1, fault: 5, cached: [5] }, { s: 1 }], // no proof for β_k-1, a cached stop at β_k
     g: [{ s: 1 }, { s: 1 }], // no proof for β_k-1
     h: [{ home: 'home', s: 1 }, { s: 1, fault: 2, cached: [2] }], // a stop at the top of the lattice
+    m: [{ home: 'home', s: 1 }, { s: 1, fault: 5, cached: [5] }, { home: 'home', s: 1 }, { s: 1 }], // a stop, then a dead β as β_k
+    x: [{ home: 'home', s: 1 }, { s: [0.9, ...new Array(23).fill(1)] }, { s: 1, fault: 0 }, { s: 0.5 }], // k + 2, then below the band
+    n: [{ home: 'home', s: 1 }, { s: 1 }, { s: 1 }], // tracking finds no valid β
   });
   await w.add('a', 1);
   await w.C.run();
   const [c, d, e, g, h] = [await w.add('c', 1, 3), await w.add('d', 1), await w.add('e', 1, 2), await w.add('g', 1), await w.add('h', 1)];
+  const [m, x, nn] = [await w.add('m', 1, 3), await w.add('x', 1, 3), await w.add('n', 1, null)];
+  assert.deepEqual(m.shifts, [{ from: 1, to: 2 }, { from: 2, to: 3 }], 'the dead β is invalid all the same');
   assert.equal(w.C.bound('g'), Infinity, 'β_k-1 not shown invalid: certified by boundary tracking');
   assert.equal(h.Q, -Infinity);
   assert.ok(w.C.summary(h).none, 'no valid β left');
@@ -153,7 +159,7 @@ test('k moves: a stop at β_k+1 is reported, a dead β_k+1 is not a stop, a stop
   assert.equal(e.k, 2);
   assert.ok(Number.isFinite(w.C.bound('e')), 'the stop proves β_k-1 invalid: e is bounded');
   assert.equal(w.C.bound('d'), Infinity, 'nonmonotone: certified by boundary tracking');
-  assert.deepEqual(w.events.filter((x) => x.ev === 'nonmonotone').map((x) => x.id), ['d']);
+  assert.deepEqual(w.events.filter((ev) => ev.ev === 'nonmonotone').map((ev) => [ev.id, ev.k]), [['d', 2], ['m', 2]]);
   await w.C.run();
   assert.deepEqual(d.shifts, []);
   assert.equal(d.rays, 0, 'no ray before tracking');
@@ -161,7 +167,11 @@ test('k moves: a stop at β_k+1 is reported, a dead β_k+1 is not a stop, a stop
   assert.deepEqual([g.rays, w.calls.find(([id]) => id === 'g')], [0, ['g', 1]]);
   assert.ok(!w.calls.some(([id]) => id === 'h'));
   assert.deepEqual(c.shifts, [{ from: 1, to: 3 }]);
-  assert.deepEqual(w.C.violations().map((v) => [v.id, v.rise]), [['c', 2]], 'two steps above its screen boundary: premise (2) broken');
+  assert.ok(nn.result === null && w.C.summary(nn).none, 'no valid β');
+  assert.ok(w.events.some((ev) => ev.ev === 'certified' && ev.id === 'n' && ev.Q === null), 'logged');
+  assert.ok(!x.result && w.C.bound('x') < 0.98, 'x: dropped at β_k+2');
+  assert.deepEqual(w.C.violations().map((v) => [v.id, v.rise, v.certified]), [['c', 2, true], ['m', 2, true], ['x', 2, false]],
+    'two steps above the screen boundary, certified or not: premise (2) broken');
 });
 
 // Before any certify ray: a refined screen ray caps its certify s at hi, an
