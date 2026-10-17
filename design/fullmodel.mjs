@@ -95,7 +95,8 @@ export const crankStiffness = (mech, servo) => servo.kp * servo.kv * mech.rotorI
 
 // Stiffness alone (IK only, no masses) at each pose: fullModel's stiffT and
 // stiffR (same Jacobian, same arithmetic) at a fraction of the cost; null
-// where the pose does not solve. Each pose is solved from home (P.reset), so
+// where the pose does not solve or its Jacobian probes cross the reach edge
+// (ReachBoundary). Each pose is solved from home (P.reset), so
 // a pose's value does not depend on the other poses of the set.
 export function stiffnessEach(rig, poses, k) {
   const P = makePlatform(rig), dyn = makeDynamics(P, { legs: [], platform: null });

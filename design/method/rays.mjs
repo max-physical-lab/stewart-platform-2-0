@@ -23,12 +23,15 @@
 // refined (in the result): whether s came out of a bisection, the only step
 // that uses refine. An unrefined ray is the same at every refine (same
 // samples, same checks); a refined one at a higher refine continues the same
-// halvings, so its s lies in [s, s + STEP/2^refine) (design/method/certify.mjs).
+// halvings, so its s there lies in [s, hi) — hi (in the result): the
+// bisection's last violated s, < s + STEP/2^refine (design/method/certify.mjs).
+// The IK-only stop bounds s within TOL: a sample can fall in (ik.s, ik.hi).
 import { DEG } from '../../web/kin/math.js';
 import { jacobian, S_MAX, STEP, violation } from '../evaluate.mjs';
 
 export { S_MAX, STEP };
-const H = 0.02, TOL = 1e-6; // IK march step and root tolerance (s)
+const H = 0.02; // IK march step (s)
+export const TOL = 1e-6; // IK root tolerance (s)
 
 // Smallest margin (deg) of any limited joint to its swept range: < 0 = past it.
 function jointMargin(table, legs) {
@@ -79,7 +82,7 @@ function bisect(P, C, rig, limits, at, lo, hi, stop, res, clear) {
     const mid = (lo + hi) / 2, v = violation(P, C, rig, limits, at(mid), clear);
     if (v) { hi = mid; stop = v; } else lo = mid;
   }
-  return { s: lo, stop };
+  return { s: lo, stop, hi };
 }
 
 // One ray, root method -> {dir, s, stop, stab} (evaluate.mjs walk's shape).

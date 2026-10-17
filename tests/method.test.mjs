@@ -40,6 +40,7 @@ test('lattices land on decimal values; specs are normalized, checked and hashed'
   assert.throws(() => normalize({ ...SPEC, search: { strategy: 'grid', top: 3 } }, BUILT), /unknown key/);
   assert.throws(() => normalize({ ...SPEC, fidelity: { ...SPEC.fidelity, screen: { ...SPEC.fidelity.screen, seed: 0 } } }, BUILT), /seed/);
   assert.throws(() => normalize({ ...SPEC, fidelity: { ...SPEC.fidelity, screen: { ...SPEC.fidelity.screen, method: 'walk', verify: 0.1 } } }, BUILT), /only for method root/);
+  assert.throws(() => normalize({ ...SPEC, fidelity: { ...SPEC.fidelity, certify: { ...SPEC.fidelity.certify, refine: 2 } } }, BUILT), /refine/, 'certify bisects at least as finely');
   assert.equal(s.fidelity.screen.method, 'root');
   assert.equal(s.fidelity.screen.verify, 0.25);
   assert.equal(designKey({ r: 117.5, beta: 8.9, e: 5, baseline: true }), 'beta=8.900000/e=5.000000/r=117.500000');

@@ -10,13 +10,14 @@
 //       screen ray with s_S >= 1 (its certify s is >= s_S, and the reach
 //       poses clamp s at 1: fullmodel.mjs reachPoses)
 //   s̄   min over D's certify rays of: s (R and the reproduced rays: exact);
-//       s_S + Δs (the other screen rays: the certify bisection continues the
-//       screen's halvings, Δs = STEP/2^refine_S); the IK-only stop (root
-//       method); S_MAX
+//       the other screen rays' hi (the certify bisection continues the
+//       screen's halvings below it; walk rays: s_S + STEP/2^refine_S); the
+//       IK-only stop + TOL (root method); S_MAX
 // Proof: Kt_C, Kr_C are minima over D's certify reach poses and P is a subset
 // (a pose's stiffness does not depend on the other poses: stiffnessEach);
 // each term of s̄ is >= its ray's certify s (rays.mjs). The only premise is the
-// code's determinism, given the same seed, method and verify (spec.mjs).
+// code's determinism, given the screen's seed, method and verify and a refine
+// at least the screen's (spec.mjs enforces them).
 //
 // Point x. Its certify Q is its certify boundary design's, β_C(x). With k the
 // lowest β index not shown invalid at the certify level (first the screen
@@ -28,8 +29,10 @@
 // plate-caused stop at β_k (or β_k+1: validity is monotone in β, the boundary
 // premise) moves k up. Premise (2): β_C(x) <= β_k+1. Q_C(β_k+1) can exceed
 // Q_C(β_k) (plate-e5 r117.5: 0.980 at 8.9, 0.971 at 8.8), so B(β_k) alone is
-// no bound of x. `history` records every B* a point had: a certified Q above
-// one of them breaks (2) (decide.mjs boundViolations).
+// no bound of x. Checked on the certified points (decide.mjs boundViolations):
+// rise = β_C − the screen boundary (in steps) must be <= 1 — else dropping the
+// point at its screen boundary would have broken (2) — and no B* the point had
+// (`history`) may be below its certified Q.
 //
 // Schedule: the open points (B* >= (1 - tie)·best certified Q) by B*, the
 // highest first; each step runs the next `step` certify rays of β_k while
@@ -37,7 +40,7 @@
 // the order learned from every fully run certify design (the baseline first):
 // the directions that held the lowest s/s_min and the lowest j/J of a design,
 // interleaved (j: a ray's poses' stiffness ratio).
-import { S_MAX, STEP } from './rays.mjs';
+import { S_MAX, STEP, TOL } from './rays.mjs';
 
 const HOME = [0, 0, 0, 0, 0, 0];
 const r9 = (d) => d.map((x) => +x.toFixed(9)).join();
@@ -75,12 +78,12 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
     const [ik, cert, scr, home] = await Promise.all([root ? ev.ik(d, 'certify') : null, ev.peek(d, 'certify'),
       ev.peek(d, 'screen'), ev.stiffEach(d, [HOME])]);
     absorbStiff(st, home);
-    if (ik) ik.forEach((x, i) => { st.cap[i] = Math.min(st.cap[i], x.s); });
+    if (ik) ik.forEach((x, i) => { st.cap[i] = Math.min(st.cap[i], x.s + TOL); });
     const extra = [];
     scr.forEach((ray) => {
       const i = ray ? cIndex.get(r9(ray.dir)) : undefined;
       if (i === undefined || cert[i]) return;
-      st.cap[i] = Math.min(st.cap[i], ray.s + ds);
+      st.cap[i] = Math.min(st.cap[i], ray.hi ?? ray.s + ds);
       if (ray.s >= 1) extra.push(...posesOf(ray, 1));
     });
     if (extra.length) absorbStiff(st, await ev.stiffEach(d, extra));
@@ -125,13 +128,13 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
   // tracking from k; every ray of β_k already cached).
   const points = new Map();
   async function add(id, { at, k0, K, certify }) {
-    const p = { id, at, K, certify, k: k0, cur: null, nxt: null, proof: null, Q: null, history: [], shifts: [], result: null, rays: 0 };
+    const p = { id, at, K, certify, k0, k: k0, cur: null, nxt: null, proof: null, Q: null, history: [], shifts: [], result: null, rays: 0 };
     points.set(id, p);
     p.proof = await prove(p, k0 - 1);
     await place(p, k0);
     await settle(p);
     p.history.push(bstar(p));
-    log({ ev: 'certify-add', id, k: k0, proof: p.proof, bound: bstar(p) });
+    log({ ev: 'certify-add', id, k: p.k, proof: p.proof, bound: bstar(p), B: bound(p.cur), Bnext: bound(p.nxt) });
     return p;
   }
   // β_k-1 invalid at the certify level: its home check, or a screen
@@ -208,7 +211,7 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
     }
   }
 
-  const summary = (p) => ({ id: p.id, k: p.k, bound: bstar(p), ub: Math.min(...p.history),
+  const summary = (p) => ({ id: p.id, k: p.k, rise: p.k - p.k0, bound: bstar(p), ub: Math.min(...p.history),
     ub0: p.history[0], proof: p.proof, shifts: p.shifts, rays: p.rays, certified: p.result !== null });
   return { init, add, run, points, summary, bound: (id) => bstar(points.get(id)), best: () => best };
 }

@@ -8,16 +8,19 @@
 //       parts) already has unrefined (rays.mjs `refined`) is that ray at
 //       every refine: it is reused, not run again.
 //   rayCount()          rays run and reused so far, per level
-//   rays(design, L, idx)  level L's rays idx only (cached, reused or run);
-//       peek(design, L): the known ones only (nothing run)
+//   rays(design, L, idx)  level L's rays idx only (cached, reused or run;
+//       null if infeasible); peek(design, L): the cached or reusable ones
+//       only (nothing run, home not checked: the rest are null)
 //   score(design, L)   coverage + stiffness over the reach poses
-//   stiffEach(design, poses)  stiffness at each pose (fullmodel stiffnessEach)
+//   stiffEach(design, poses)  stiffness at each pose (fullmodel stiffnessEach;
+//       null if infeasible)
 //   rate(x, base)      J = min(Kt, Kr) and Q = J·(s_min/s_min,base)² against
 //       the baseline at the same level (select.mjs definitions)
 //   full(design, L)    full model over the reach poses (reporting)
-//   ik(design, L)      each of level L's rays' IK-only stop {s, stop}: an
-//       upper bound of that ray's s at L (rays.mjs ikRoot; ms per ray)
-//   ikMin(design, L)   their smallest s: an upper bound of s_min at L
+//   ik(design, L)      each of level L's rays' IK-only stop {s, stop}: for root
+//       rays an upper bound of that ray's s within rays.mjs TOL (ikRoot; ms per ray)
+//   ikMin(design, L)   their smallest s: so an upper bound of s_min (root, within TOL)
+//   workers            the pool's size
 //   worst(design, L)   adaptive least-reach direction seeded by L's worst rays
 //       (sphere.mjs), walked with the meshes: how far below the fixed rays'
 //       s_min the continuous minimum lies
@@ -95,24 +98,23 @@ export function makeEvaluator({ pool, cache, spec, built, legs, log = () => {} }
     return h;
   }
 
+  const count = { run: {}, reused: {} }; // rays run and reused per level
   // Level L's ray i of design dk if known: cached at L, or an unrefined root
   // ray of another level with the same samples (then stored under L too).
-  const count = { run: {}, reused: {} }; // rays run and reused per level
-  const dirSet = Object.fromEntries(Object.entries(levels).map(([L, lv]) => [L, new Set(lv.dirs.map((d) => r9(d).join()))]));
   function known(dk, L, i) {
     const lv = levels[L], dir = lv.dirs[i], own = cache.get(rayKey(dk, L, dir));
     if (own || lv.method !== 'root' || lv.pairs) return own;
     for (const [M, mv] of Object.entries(levels)) {
-      if (M === L || mv.method !== 'root' || mv.pairs || mv.verify !== lv.verify || !dirSet[M].has(r9(dir).join())) continue;
+      if (M === L || mv.method !== 'root' || mv.pairs || mv.verify !== lv.verify) continue;
       const r = cache.get(rayKey(dk, M, dir));
       if (r?.refined === false) { cache.set(rayKey(dk, L, dir), r); count.reused[L] = (count.reused[L] ?? 0) + 1; return r; }
     }
     return undefined;
   }
 
-  // Run rays idx of level L (rays[i] filled in place); stopOnFault cancels the
+  // Run rays idx of level L (into[i] filled in place); stopOnFault cancels the
   // rest at the first plate-caused stop. -> whether one was found.
-  async function runRays(design, L, idx, rays, stopOnFault) {
+  async function runRays(design, L, idx, into, stopOnFault) {
     const dk = designKey(design), lv = levels[L];
     const g = `${dk}|${L}|${group++}`, size = Math.min(8, Math.max(1, Math.ceil(idx.length / (2 * pool.size))));
     const chunks = [];
@@ -124,7 +126,7 @@ export function makeEvaluator({ pool, cache, spec, built, legs, log = () => {} }
       if (!res) return; // cancelled
       count.run[L] = (count.run[L] ?? 0) + res.rays.length;
       res.rays.forEach((ray, j) => {
-        rays[part[j]] = ray;
+        into[part[j]] = ray;
         cache.set(rayKey(dk, L, ray.dir), ray);
         if (DESIGN.has(ray.stop?.cls)) {
           const k = r9(ray.dir).join();
@@ -149,7 +151,7 @@ export function makeEvaluator({ pool, cache, spec, built, legs, log = () => {} }
     if (h.infeasible) return null;
     const out = new Array(lv.dirs.length).fill(null), todo = [];
     for (const i of idx) {
-      const c = h.home.violation ? { dir: lv.dirs[i], s: 0, stop: h.home.violation, stab: [] } : known(dk, L, i);
+      const c = h.home.violation ? { dir: lv.dirs[i], s: 0, stop: h.home.violation, stab: [], refined: false } : known(dk, L, i);
       if (c) out[i] = c; else todo.push(i);
     }
     if (todo.length) await runRays(design, L, todo, out, false);
@@ -164,10 +166,10 @@ export function makeEvaluator({ pool, cache, spec, built, legs, log = () => {} }
     let found = false, todo = [];
     const order = [...lv.dirs.keys()].sort((a, b) => seen(lv.dirs[b]) - seen(lv.dirs[a]) || a - b);
     for (const i of order) {
-      const c = h.home.violation ? { dir: lv.dirs[i], s: 0, stop: h.home.violation, stab: [] } : known(dk, L, i);
+      const c = h.home.violation ? { dir: lv.dirs[i], s: 0, stop: h.home.violation, stab: [], refined: false } : known(dk, L, i);
       if (c) { rays[i] = c; found ||= DESIGN.has(c.stop?.cls); } else todo.push(i);
     }
-    const cached = n - todo.length;
+    const cached = n - todo.length; // known: cached or reused
     if (found && stopOnFault) todo = [];
     if (todo.length) found = (await runRays(design, L, todo, rays, stopOnFault)) || found;
     const done = rays.filter(Boolean), complete = done.length === n;
