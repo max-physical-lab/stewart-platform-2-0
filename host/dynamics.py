@@ -15,7 +15,8 @@ cranks, o: the plate's free joint and the passive leg joints),
     h = Tᵀ·(bias(q, v) − bias(q, 0) + M_tree·Ṫq̇),   Ṫq̇ = [0; −Jc_o⁻¹·J̇c·v]
 (J̇c·v from mj_jacDot). A configuration: the plate where the pose puts it,
 the cranks from the IK, the passive joints by Gauss–Newton on each loop
-from the last configuration (the branch carries over). Jq = dq/dx (pose in
+from the last configuration (their branch carries over; the cranks' is
+the home branch by name, balance/kin.py). Jq = dq/dx (pose in
 SI: m, rad) from T's plate rows: the free joint's linear velocity is the
 pose's, its angular velocity (body frame) maps to the Euler rates through
 R and E (balance/kin.py euler_rates).
@@ -66,7 +67,6 @@ class Dynamics:
         self.other = np.array([i for i in range(m.nv) if i not in set(self.crank)])
         self.tips = [(m.site(f"tip{i}").id, m.site(f"up{i}").id) for i in range(n)]
         self.center = self.ik.center * 1e-3
-        self.q = np.zeros(n)  # cranks of the last configuration (the IK branch)
 
     # ---- configuration ----
     def _loops(self) -> tuple[np.ndarray, np.ndarray]:
@@ -86,7 +86,7 @@ class Dynamics:
     def place(self, pose) -> tuple[np.ndarray, np.ndarray]:
         """Put the model at `pose` (mm, deg): (crank angles, Jc there);
         ReachBoundary if a leg cannot close (the model stays where it was)."""
-        q, ok = self.ik.reach(pose, self.q)
+        q, ok = self.ik.reach(pose)
         if not ok.all():
             raise ReachBoundary(f"pose {list(pose)}: leg {np.where(~ok)[0].tolist()} cannot close")
         d = self.d
@@ -98,7 +98,6 @@ class Dynamics:
         for _ in range(20):
             r, J = self._loops()
             if np.abs(r).max() < CLOSE_M:
-                self.q = q
                 return q, J
             for i in range(self.n):  # each loop on its own two passive joints
                 rows = slice(3 * i, 3 * i + 3)
@@ -146,6 +145,6 @@ class Dynamics:
         return out
 
     def crank_q(self, pose) -> np.ndarray | None:
-        """Crank angles at a pose on the current branch (None out of reach)."""
-        q, ok = self.ik.reach(pose, self.q)
+        """Crank angles at a pose, each leg on its home branch (None out of reach)."""
+        q, ok = self.ik.reach(pose)
         return q if ok.all() else None

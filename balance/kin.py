@@ -99,8 +99,8 @@ class CrankIK:
             raise ValueError(f"pose {list(pose)} out of reach (leg {', '.join(map(str, np.where(~ok)[0]))})")
         return q
 
-    def jacobian(self, pose, prev) -> np.ndarray:
-        """dq/dx (rad per pose unit: mm, deg), central differences."""
+    def jacobian(self, pose, prev=None) -> np.ndarray:
+        """dq/dx (rad per pose unit: mm, deg), central differences (prev: reach's fallback)."""
         cols = []
         for k, h in enumerate(FK_STEP):
             dx = np.zeros(6)

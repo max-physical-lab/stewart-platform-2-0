@@ -55,7 +55,7 @@ def _usage(dyn: Dynamics, plan) -> dict:
     K, B = 600, budget(dyn, RATE)
     dt = plan.T / K
     q, prev = [], dyn.place(FROM)[0]
-    for j in range(K + 1):  # the branch carried along the move
+    for j in range(K + 1):  # each leg on its home branch along the move
         prev = dyn.ik.solve(plan(j * dt), prev)
         q.append(prev)
     speed = torque = 0.0

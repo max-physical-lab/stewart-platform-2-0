@@ -7,8 +7,7 @@
                   at its end the stream filter holds the target. A stream
                   command cuts a move short where it is, at its speed.
 
-The filter and the planner have models of their own (host/dynamics.py:
-each follows its own IK branch).
+The filter and the planner have models of their own (host/dynamics.py).
 """
 
 from __future__ import annotations

@@ -124,7 +124,6 @@ def plan_move(dyn: Dynamics, rate: float, start, end, speed: float = 1.0) -> Pla
     if np.abs(d).max() < 1e-9:
         return Plan(a, b, 0.0, 0.0, None)
     B = budget(dyn, rate)
-    dyn.q = np.zeros(dyn.n)  # from the home branch, whatever the planner saw last
     dyn.place(a)
     Tmin, binding = 0.0, None
     for j in range(SAMPLES):
@@ -176,8 +175,8 @@ class StreamBudget:
     gravity). The ceiling only falls with speed, so the budget at W holds at
     every slower speed. J and M are the pose's own: at x = −25 mm the home
     ones read the crank rates 1.28× and the inertial torque 1.39× low. `dyn`
-    is the budget's own model: at() follows the IK branch from the last pose
-    it saw; a pose at the edge of reach gives None."""
+    is the budget's own model (its passive joints carry on from the last pose
+    it saw); a pose at the edge of reach gives None."""
 
     def __init__(self, dyn: Dynamics, rate: float):
         B = self.B = budget(dyn, rate)
