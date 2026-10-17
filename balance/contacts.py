@@ -136,6 +136,9 @@ def _proxies(m, d, riders, qpos, pa: str, pb: str) -> set:
     MEET of the other's (at least the closest)."""
     names = [m.geom(i).name for i in range(m.ngeom)]
     A, B = pieces(pa, names), pieces(pb, names)
+    for p, P in ((pa, A), (pb, B)):
+        if not P:  # twin/proxies.py has a rule the built stewart.xml does not
+            raise RuntimeError(f"stewart.xml has no proxy {p}: run `npm run build`")
     if len(A) == len(B) == 1:
         return {tuple(sorted((A[0], B[0])))}
     d.qpos[:] = qpos

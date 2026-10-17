@@ -31,9 +31,12 @@ import { CLEAR, kinematic } from './kinematic.js';
 
 // What a motion space was computed for (motion_space.json): the assembly,
 // the joint and partner tables (joint_limits.json), the clearance and the
-// operational error (error.js; null: none, the design's own geometry).
+// operational error (error.js; null: none, the design's own geometry), and by
+// which search: SEARCH counts changes to what design/space.mjs finds from the
+// same inputs (2: the extents search's reseeding), so an older file is refused.
+export const SEARCH = 2;
 export const spaceSignature = (rig, catalog, limitsFile, margin = CLEAR, err = null) => fnv(JSON.stringify(
-  [partnerSignature(rig, catalog), limitsFile.table, limitsFile.partners, margin, err]));
+  [partnerSignature(rig, catalog), limitsFile.table, limitsFile.partners, margin, err, SEARCH]));
 
 const KIN = [2, 2, 2, 1, 1, 1]; // mm, deg: kinematic march
 export const TOL = [0.01, 0.01, 0.01, 0.005, 0.005, 0.005]; // mm, deg: boundary resolution
