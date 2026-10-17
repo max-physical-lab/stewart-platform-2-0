@@ -70,7 +70,7 @@ export function makeCatch(app, { sim, right }) {
       if (!on) return;
       trail.push(s.t, s.ball?.pos ?? null);
       panel.update(s.t, ball && { ...ball, speed: state.speed }, h, tiltMax);
-      eye?.mark(h.cam === undefined ? undefined : h.cam?.px ?? null); // undefined: a host that does not say
+      eye?.mark(h.cam ? h.cam.px ?? null : undefined); // no mark: a host that does not say, or no frame yet
     },
     // the panel's words while a drop is followed, else the page's own (base)
     status(base) {

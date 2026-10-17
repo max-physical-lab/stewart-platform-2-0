@@ -88,7 +88,7 @@ def test_a_script_goes_home_first_then_runs(live):
 
 def test_balance_catches_an_aimed_drop_and_reports_its_camera(live):
     h = live.hello()
-    assert h["sim"]["drop"] == {"r_mm": 60.0, "height_mm": [10.0, 40.0], "v_max_mm_s": 200.0}
+    assert h["sim"]["drop"] == {"r_mm": 60.0, "height_mm": [10.0, 40.0], "v_max_mm_s": pytest.approx(141.42, abs=0.01)}
     assert h["balance"]["tiltMax"] > 0 and h["sim"]["landed_mm"] > 0 and h["sim"]["dwell"] > 0
     live._apply({"type": "mode", "mode": "balance"})
     assert _run(live, 0.0)["host"]["cam"] is None  # no frame yet
@@ -102,11 +102,17 @@ def test_balance_catches_an_aimed_drop_and_reports_its_camera(live):
     b = live.plant.ball_state()["pos"]
     assert np.hypot(*b[:2]) < 5 and abs(b[2]) < 0.5  # on the plate, near the center
     for aim in ({"xy": [50, 40], "height": 25, "v": [0, 0]}, {"xy": [0, 0], "height": 60, "v": [0, 0]},
-                {"xy": [0, 0], "height": 25, "v": [150, 150]}, {"xy": [0, 0], "height": 25}):
-        with pytest.raises((ValueError, KeyError)):
+                {"xy": [0, 0], "height": 25, "v": [150, 0]}, {"xy": [0, 0], "height": 25},
+                {"xy": [0, 0], "height": "25", "v": [0, 0]}, {"xy": [0, float("nan")], "height": 25, "v": [0, 0]},
+                {"xy": [0, 0, 0], "height": 25, "v": [0, 0]}, {"xy": [0, 0], "height": True, "v": [0, 0]}):
+        with pytest.raises(ValueError):
             live._apply({"type": "sim", "action": "drop", **aim})
     live._apply({"type": "sim", "action": "remove"})
     assert _run(live, 0.01)["sim"]["ball"] is None
+    assert _run(live, 0.3)["host"]["est"] is not None  # not seen for a moment: still believed
+    f = _run(live, 0.3)
+    assert f["host"]["est"] is None and f["host"]["cam"]["px"] is None  # forgotten after 0.5 s unseen
+    assert np.abs(_run(live, 1.5)["host"]["setpoint"][3:5]).max() < 1e-6  # nothing to balance: level
     live._apply({"type": "mode", "mode": "stream"})
     assert "cam" not in _run(live, 0.0)["host"]  # only Balance has a camera to report
 

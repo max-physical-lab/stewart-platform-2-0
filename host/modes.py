@@ -10,7 +10,10 @@ exposure (host/host.py belief; balance/camera.py backproject).
 
 The input model: the ball's acceleration on a plate at the pose the host
 expects the platform to have, the setpoint through a first-order lag `lag`
-(s; 0: the setpoint itself). The policy sees only the estimate.
+(s; 0: the setpoint itself). The policy sees only the estimate. A ball no
+frame has seen for LOST s is forgotten (taken away, fallen off, hidden):
+the estimate starts over at the next sighting, the policy has none until
+then (balance/control.py: it levels the plate).
 """
 
 from __future__ import annotations
@@ -24,12 +27,14 @@ from balance.camera import Camera
 from balance.estimator import BallKF, KFSpec, ball_accel
 
 Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
+LOST = 0.5  # s without a sighting
 
 
 class Balance:
     def __init__(self, policy: Policy, k: float, radius_mm: float, camera: Camera,
                  kf: KFSpec = KFSpec(), lag: float = 0.0, log: bool = True):
         self.policy, self.k, self.radius, self.cam, self.lag, self.log = policy, k, radius_mm, camera, lag, log
+        self.kf = kf
         self.est = BallKF(k, kf)
         self.expected = np.zeros(6)  # pose the host expects (lagged setpoint)
         self.last = None
@@ -44,6 +49,8 @@ class Balance:
         if self.lag > 0 and dt > 0:
             self.expected += (host.setpoint - self.expected) * (1 - np.exp(-dt / self.lag))
         self.last = t
+        if self.est.x is not None and t - self.est.seen > LOST:
+            self.est = BallKF(self.k, self.kf)  # forgotten
         return np.asarray(self.policy(t, self.est.state()), float)
 
     def frame(self, f, host) -> None:

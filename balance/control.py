@@ -23,6 +23,8 @@ Limits on w, so the servos follow and the ball stays on the plate:
   at the cap, before this limit). Near the center it is loose, so the
   limit never acts on the loop's own small, fast corrections;
 - braking before `tilt_max`: the outward rate ≤ √(2·θ̈_max·room left).
+Without an estimate (no ball yet, or the host forgot a lost one) the tilt
+returns to level at `level` deg/s and the integral is cleared.
 
 The acceleration maps to the tilt exactly (yaw 0, R = Ry(pitch)·Rx(roll)):
     a = g/(1+k)·(sin pitch, −sin roll·cos pitch),
@@ -66,6 +68,7 @@ class ControlSpec:
     a: float = 1000.0  # mm/s²
     j: float = 5e3  # mm/s³ (the tilt's rate)
     slew: float = 100.0  # deg/s, cap on the tilt's rate
+    level: float = 10.0  # deg/s, back to level without an estimate
     lift: float = 0.5  # × g: the plate under a ball s mm out falls at s·θ̈; past g the ball
     #   hops off (0.7–1.2 mm at the cap and at reversals), so θ̈ ≤ lift·g/max(s, s_min)
     s_min: float = 10.0  # mm
@@ -142,5 +145,10 @@ class Balancer:
                     w = w - excess * u
             self.w = self.w + _clip(w - self.w, dw * dt)
             self.a = _clip(self.a + self.w * dt, self.a_cap)
+        elif self.a.any() or self.ie.any():  # nothing to balance: level, gently
+            step = G_MM / (1 + self.k) * self.spec.level * DEG * dt
+            n = np.hypot(*self.a)
+            self.a = self.a * max(0.0, 1 - step / n) if n > 0 else self.a
+            self.w, self.ie = np.zeros(2), np.zeros(2)
         roll, pitch = tilt_for(self.a, self.k, self.spec.tilt_max)
         return np.array([*(self.c - pose_rotation(roll, pitch, 0) @ self.c), roll, pitch, 0])

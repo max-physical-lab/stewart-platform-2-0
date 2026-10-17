@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -41,6 +42,12 @@ ROOT = Path(__file__).resolve().parent.parent
 SETTLE_MM = 5.0
 LANDED_MM = 0.5  # gap under the ball: still bouncing above it
 DWELL = 0.5  # s settled before the run ends
+# The drops the Monte Carlo draws (balance/montecarlo.py), and so verifies:
+# within r mm of the center, height mm above the plate, each sideways
+# velocity component within ±v/√2 mm/s. Aimed drops (host/world.py) are
+# bounded by the disc inside that square: |v| ≤ DROP_V.
+DROP = {"r": 60.0, "height": (10.0, 40.0), "v": 200.0}
+DROP_V = DROP["v"] / math.sqrt(2)  # mm/s
 WARMUP = 0.3  # s at home before the ball
 DURATION = 3.0
 LAND = 0.3  # s after a drop before hops count

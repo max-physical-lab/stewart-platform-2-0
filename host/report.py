@@ -20,15 +20,14 @@ frame sim: the plate's true pose (what the page draws), the ball (world mm,
 from __future__ import annotations
 
 from balance.ball import BALLS
-from balance.montecarlo import DROP
-from balance.scenarios import DWELL, LANDED_MM, SETTLE_MM
+from balance.scenarios import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM
 
 from .modes import Balance
 from .plan import RPM_MAX, TORQUE_SHARE
 from .scripts import SCRIPTS, ScriptRun
 
-# the drops the Monte Carlo verified (balance/montecarlo.py): the pitcher's bounds
-ENVELOPE = {"r_mm": DROP["r"], "height_mm": list(DROP["height"]), "v_max_mm_s": DROP["v"]}
+# the drops the Monte Carlo verified (balance/scenarios.py DROP): the pitcher's bounds
+ENVELOPE = {"r_mm": DROP["r"], "height_mm": list(DROP["height"]), "v_max_mm_s": DROP_V}
 
 
 def hello(live) -> dict:

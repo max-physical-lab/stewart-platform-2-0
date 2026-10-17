@@ -3,8 +3,8 @@
 Each trial draws (uniform unless noted; balance/scenarios.py runs it):
 - the disturbance: offset (let go at rest, r ≤ 90 mm), flick (a 200–600 mm/s
   kick; it rolls on at 1/(1+k) of that),
-  push (300–800 mm/s² for 0.2–0.8 s), drop (10–40 mm high, ≤ 200 mm/s
-  across, r ≤ 60 mm), any direction;
+  push (300–800 mm/s² for 0.2–0.8 s), drop (scenarios.py DROP: r ≤ 60 mm,
+  10–40 mm high, each sideways component within ±141 mm/s), any direction;
 - the ball: golf or ping-pong;
 - the camera: latency 10–40 ms, noise 0.2–1.0 px (both ASSUMED today);
 - the hidden level error: roll and pitch each within ±LEVEL deg.
@@ -22,15 +22,11 @@ from pathlib import Path
 
 import numpy as np
 
-from .scenarios import ROOT, run
+from .scenarios import DROP, ROOT, run
 from .sensor import CameraSpec
 
 LEVEL = 1.5  # deg
 KINDS = ("offset", "flick", "push", "drop")
-# The drops drawn (and so verified): within r mm of the center, height mm above
-# the plate, each sideways velocity component within ±v/√2 mm/s (|v| ≤ v).
-# A host that offers aimed drops bounds them by this (the disc |v| ≤ v/√2).
-DROP = {"r": 60.0, "height": (10.0, 40.0), "v": 200.0}
 
 
 def draw(rng: np.random.Generator) -> tuple[dict, str, CameraSpec]:

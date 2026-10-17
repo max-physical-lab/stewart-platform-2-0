@@ -10,10 +10,10 @@ import math
 
 import numpy as np
 
-from balance.montecarlo import DROP
+from balance.scenarios import DROP, DROP_V
 
 BALL_ACTIONS = ("place", "drop", "flick", "push", "remove")
-DROP_R, DROP_H, DROP_V = 40.0, 30.0, 150.0  # mm, mm, mm/s: where and how a drop lands, rolling inward
+PLAIN = (40.0, 30.0, 120.0)  # an unaimed drop: within mm of the center, mm high, mm/s rolling inward (within DROP)
 FLICK = 400.0  # mm/s sideways
 PUSH, PUSH_S = 0.6, 0.5  # m/s² of rolling (600 mm/s²) for 0.5 s, horizontal, fixed in the world
 
@@ -21,16 +21,23 @@ PUSH, PUSH_S = 0.6, 0.5  # m/s² of rolling (600 mm/s²) for 0.5 s, horizontal, 
 def aimed(msg: dict) -> tuple | None:
     """A drop's aim (xy plate mm, height mm, v mm/s sideways) from a command,
     within the drops the Monte Carlo verified (DROP); None: not aimed."""
-    if not any(k in msg for k in ("xy", "height", "v")):
+    keys = ("xy", "height", "v")
+    if not any(k in msg for k in keys):
         return None
-    xy, h, v = (np.asarray(msg[k], float) for k in ("xy", "height", "v"))
-    if xy.shape != (2,) or h.shape != () or v.shape != (2,) or not all(np.isfinite(a).all() for a in (xy, h, v)):
-        raise ValueError("drop: want xy [x, y] mm, height mm, v [vx, vy] mm/s")
+    shapes = {"xy": 2, "height": None, "v": 2}
+
+    def num(x):
+        return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+    for k, n in shapes.items():
+        x = msg.get(k)
+        if not (num(x) if n is None else isinstance(x, list) and len(x) == n and all(map(num, x))):
+            raise ValueError("an aimed drop: xy [x, y] mm, height mm, v [vx, vy] mm/s, all three as numbers")
+    xy, h, v = np.array(msg["xy"], float), float(msg["height"]), np.array(msg["v"], float)
     lo, hi = DROP["height"]
-    if math.hypot(*xy) > DROP["r"] or not lo <= h <= hi or math.hypot(*v) > DROP["v"]:
-        raise ValueError(f"drop: outside the verified drops (within {DROP['r']} mm, {lo}–{hi} mm high, "
-                         f"≤ {DROP['v']} mm/s)")
-    return xy, float(h), [*v, 0.0]
+    if math.hypot(*xy) > DROP["r"] or not lo <= h <= hi or math.hypot(*v) > DROP_V:
+        raise ValueError(f"drop: outside the verified drops (within {DROP['r']:g} mm, {lo:g}–{hi:g} mm high, "
+                         f"≤ {DROP_V:.0f} mm/s)")
+    return xy, h, [*v, 0.0]
 
 
 def ball(plant, runner, rng: np.random.Generator, act: str, msg: dict | None = None) -> None:
@@ -44,7 +51,8 @@ def ball(plant, runner, rng: np.random.Generator, act: str, msg: dict | None = N
     elif act == "drop" and aim:
         plant.place_ball(*aim)
     elif act == "drop":
-        plant.place_ball(u * rng.uniform(0, DROP_R), DROP_H, [*(-u * DROP_V), 0])
+        r, h, v = PLAIN
+        plant.place_ball(u * rng.uniform(0, r), h, [*(-u * v), 0])
     elif act in ("flick", "push") and not plant.placed:
         raise ValueError(f"{act}: no ball on the plate (place or drop one first)")
     elif act == "flick":
