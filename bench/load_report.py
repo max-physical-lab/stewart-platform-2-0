@@ -53,8 +53,6 @@ def fit(tab: dict, md: dict, metric: str) -> dict:
     res = {}
     for ma in sorted({ma for _, ma in tab}):
         ns = sorted(n for n, m in tab if m == ma and tab[(n, m)][metric])
-        if sum(n > 0 for n in ns) >= 2:  # n=0 起步 ~5 ms 就到速、與耦合振盪同尺度，不在轉矩飽和段 → 有兩個以上加幣點就排除
-            ns = [n for n in ns if n > 0]
         if len(ns) < 2:
             continue
         x = np.array([2 * n * md["J_coin"] for n in ns]) * G_CM2  # 加上的慣量 kg·m²
@@ -65,6 +63,13 @@ def fit(tab: dict, md: dict, metric: str) -> dict:
         res[ma] = {"n": ns, "tau_Nm": tau, "J_b": jb, "J0": jb - md["J_part"],
                    "resid_pct": float(np.max(np.abs((np.polyval([slope, icpt], x) - y) / y)) * 100)}
     return res
+
+
+def torque_by_point(tab: dict, md: dict, j_b: float) -> dict:
+    """固定 J_b（取自所有 n 共線的電流）後，每個 (n, mA) 點的轉矩 τ = α·(J_b + 2n·J_coin)。
+    同一電流下各 n 的 τ 一致 = 轉矩飽和；n=0 偏低 = 裸轉子被控制器限加速（A_MAX），不是轉矩上限。"""
+    return {k: float(np.mean(v["ramp"])) * (j_b + 2 * k[0] * md["J_coin"]) * G_CM2
+            for k, v in tab.items() if v["ramp"]}
 
 
 def main() -> None:
@@ -81,10 +86,20 @@ def main() -> None:
     for (n, ma), v in sorted(tab.items()):
         p, t = np.array(v["peak"]), np.array(v["ramp"])
         print(f"{n:2d} {ma:5d}  {p.mean():8.0f} ±{p.std():5.0f}   {t.mean():8.0f} ±{t.std():5.0f}")
-    for metric in ("ramp", "peak"):
-        for ma, r in fit(tab, md, metric).items():
-            print(f"fit[{metric}] {ma} mA n={r['n']}: τ = {r['tau_Nm']:.3f} N·m、J0+J_part = {r['J_b']:.0f}、"
-                  f"J0 = {r['J0']:.0f} g·cm²、殘差 ≤{r['resid_pct']:.1f}%")
+    fits = fit(tab, md, "ramp")
+    for ma, r in fits.items():
+        print(f"fit {ma} mA n={r['n']}: τ = {r['tau_Nm']:.3f} N·m、J_b = J0+J_part = {r['J_b']:.0f}、"
+              f"J0 = {r['J0']:.0f} g·cm²、殘差 ≤{r['resid_pct']:.1f}%")
+    ok = [(ma, r) for ma, r in fits.items() if len(r["n"]) >= 3 and r["resid_pct"] < 5]
+    if ok:
+        ma0, r0 = min(ok)
+        print(f"\nJ_b 取 {ma0} mA（{len(r0['n'])} 點共線、殘差 {r0['resid_pct']:.1f}%）= {r0['J_b']:.0f} g·cm² → "
+              f"J0 = {r0['J_b']:.0f} − 16.41·m_part")
+        taus = torque_by_point(tab, md, r0["J_b"])
+        for (n, ma), tau in sorted(taus.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+            ref = [t for (k, m), t in taus.items() if m == ma and k > 0]
+            low = n == 0 and ref and tau < 0.85 * np.mean(ref)
+            print(f"  {ma:5d} mA n={n}: τ = {tau:.3f} N·m{'（低於加幣點：裸轉子被控制器限加速，非轉矩上限）' if low else ''}")
 
 
 if __name__ == "__main__":

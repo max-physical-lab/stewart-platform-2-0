@@ -28,3 +28,19 @@
 13:04:55 n=2 == block vfoc_1000_r500 {'mode': 5, 'ma': 1000, 'vfoc': (1024, 10, 0, 0)}
 13:05:09 n=2    accel: 12.4s frames=12270 to=0 err=0 stall/poserr/bus=(0, -32, 'S RUNNING 0 0 0 0 0 0')
 13:05:11 n=2 restored; raw35 before=46328229 now=46323996 pos=0 bus=S RUNNING 0 0 0 0 0 0
+13:14:50 n=4 == block vfoc_3000_r500 {'mode': 5, 'ma': 3000, 'vfoc': (1024, 10, 0, 0)}
+13:14:53 n=4    static: 1.8s frames=1714 to=0 err=0 stall/poserr/bus=(0, 22, 'S RUNNING 0 0 0 1 0 0')
+13:15:06 n=4    accel: 12.7s frames=330 to=15 err=10672 stall/poserr/bus=(None, None, 'S RUNNING 130 0 0 54804 0 0')
+13:15:22 n=4    steps: 15.9s frames=0 to=0 err=1647 stall/poserr/bus=(None, None, 'S RUNNING 130 0 0 126219 0 0')
+13:15:32 n=4    track: 9.8s frames=0 to=0 err=2465 stall/poserr/bus=(None, None, 'S RUNNING 130 0 0 170552 0 0')
+13:15:32 n=4 == block vfoc_2000_r500 {'mode': 5, 'ma': 2000, 'vfoc': (1024, 10, 0, 0)}
+13:16:06 n=4 == block vfoc_3000_r500 {'mode': 5, 'ma': 3000, 'vfoc': (1024, 10, 0, 0)}
+13:16:09 n=4    skip static (exists)
+13:16:09 n=4    skip accel (exists)
+13:16:09 n=4    skip steps (exists)
+13:16:09 n=4    skip track (exists)
+13:16:09 n=4 == block vfoc_2000_r500 {'mode': 5, 'ma': 2000, 'vfoc': (1024, 10, 0, 0)}
+13:16:24 n=4    accel: 12.4s frames=12247 to=0 err=0 stall/poserr/bus=(0, -36, 'S RUNNING 0 0 0 316869 0 0')
+13:16:24 n=4 == block vfoc_1000_r500 {'mode': 5, 'ma': 1000, 'vfoc': (1024, 10, 0, 0)}
+13:16:38 n=4    accel: 12.4s frames=12250 to=0 err=0 stall/poserr/bus=(0, -78, 'S RUNNING 0 0 0 316869 0 0')
+13:16:40 n=4 restored; raw35 before=-235801 now=-239325 pos=-1 bus=S RUNNING 0 0 0 316869 0 0
