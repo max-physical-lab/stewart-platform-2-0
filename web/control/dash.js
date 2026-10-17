@@ -3,11 +3,13 @@
 // frame by every mode (live engine frames, script playback). Read-only
 // displays; amber = target / command, sky = actual (look/tokens.css).
 //
-// sample: { t, pose, setpoint, goal, q, qTarget, qd, torqueRange, saturation, ratio,
+// sample: { t, pose, setpoint, goal, q, qTarget, qd, load, ratio,
 //           status: {text, say, detail, tone}, progress: null | {f, label} }
 // pose / setpoint / goal are [mm, deg]: actual, the host's shaped setpoint,
-// and the user's target (the ghost); torqueRange [[lo, hi]] per leg (N·m,
-// since the last sample); q, qTarget, qd crank rad (actual, commanded), rad/s.
+// and the user's target (the ghost); load per leg: peak |motor torque| of the
+// drive's ceiling at the speed it ran (sim/servo.js ceiling: torque limit, or
+// the voltage limit above ~400 RPM), since the last sample — 1 = saturated;
+// q, qTarget, qd crank rad (actual, commanded), rad/s.
 import { RPM_MAX, TORQUE_SHARE } from '../sim/plan.js';
 import { stripChart } from './chart.js';
 import { el } from './ui.js';
@@ -71,11 +73,11 @@ export function makeDash(right, bottom) {
   const trackNow = el('div', { class: 'muted' }, '');
   const tracking = panel('Tracking', el('span', {}, swatch('hot', 'to target'), swatch('cool', 'lag')), track.root, trackNow);
 
-  // ---- drives: per-leg motor torque of the ceiling (tick: the planner's
-  // share); the chart adds the fastest motor against the smooth-speed limit ----
+  // ---- drives: per-leg load of the speed-dependent ceiling (tick: the
+  // planner's share); the chart adds the fastest motor against the smooth-speed limit ----
   const torque = LEGS.map((i) => meter(`τ L${i}`, '', TORQUE_SHARE));
   const load = stripChart({ series: [{ color: '--amber' }, { color: '--sky' }], height: 84, floor: 1, unit: '%' });
-  const drives = panel('Drives', el('span', {}, swatch('hot', 'τ max'), swatch('cool', `ω max of ${RPM_MAX}`)),
+  const drives = panel('Drives', el('span', {}, swatch('hot', 'load max'), swatch('cool', `ω max of ${RPM_MAX}`)),
     ...torque.map((m) => m.root), load.root);
 
   // ---- per-leg crank table: joint-space tracking ----
@@ -101,15 +103,14 @@ export function makeDash(right, bottom) {
     put(trackNow, `to target ${toGoal.toFixed(2)} mm ${ang(s.pose, s.goal).toFixed(2)}°`
       + ` · lag ${lag.toFixed(3)} mm ${ang(s.pose, s.setpoint).toFixed(3)}°`);
 
-    const tq = s.torqueRange.map(([lo, hi]) => Math.max(Math.abs(lo), Math.abs(hi)));
     const rpm = s.qd.map((w) => Math.abs(w) * s.ratio * RPM);
     LEGS.forEach((i) => {
-      const f = tq[i] / s.saturation;
+      const f = s.load[i];
       torque[i].set(f, `${(100 * f).toFixed(0)} %`, f > 0.95);
       const deg = 180 / Math.PI;
       cranks.set(i, [s.q[i] * deg, (s.q[i] - s.qTarget[i]) * deg, rpm[i]]);
     });
-    load.push(s.t, [(100 * Math.max(...tq)) / s.saturation, (100 * Math.max(...rpm)) / RPM_MAX]);
+    load.push(s.t, [100 * Math.max(...s.load), (100 * Math.max(...rpm)) / RPM_MAX]);
 
     pose.set(0, s.goal);
     pose.set(1, s.setpoint);

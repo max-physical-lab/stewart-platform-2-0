@@ -81,7 +81,7 @@ async function main() {
     onFrame: (r, res, name, looping) => {
       ghost.setPose(r.target);
       const t0 = res.log[0].t, T = res.log[res.log.length - 1].t - t0, done = !looping && r.t === res.log[res.log.length - 1].t;
-      dash.update({ ...r, t: r.t - t0, setpoint: r.target, goal: r.target, saturation: res.saturation, ratio: res.ratio,
+      dash.update({ ...r, t: r.t - t0, setpoint: r.target, goal: r.target, ratio: res.ratio,
         status: { text: done ? 'done' : 'playing', say: `${name}: ${SCENARIOS[name].label}`, tone: done ? 'fine' : 'cool',
           detail: `simulated in ${(res.computeMs / 1e3).toFixed(1)} s (worker)` },
         progress: { f: (r.t - t0) / T, label: `${(r.t - t0).toFixed(2)}/${T.toFixed(2)} s` } });

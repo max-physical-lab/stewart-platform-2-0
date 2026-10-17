@@ -34,8 +34,10 @@ let lastFrame = 0, rtSim = 0, rtWall = 0, restarted = false;
 function start() {
   const { rig, mech, servo, rate, modelPeriod } = cfg;
   const P = makePlatform(rig), dyn = makeDynamics(P, mech);
-  planner = { P, dyn, mech, servo, rate }; // planMove and streamBudget reset P themselves
-  filter = makeStreamFilter(streamBudget(planner));
+  planner = { P, dyn, mech, servo, rate }; // planMove resets P itself
+  // the filter's budget follows the setpoint on a platform of its own
+  const Pf = makePlatform(rig);
+  filter = makeStreamFilter(streamBudget({ P: Pf, dyn: makeDynamics(Pf, mech), mech, servo, rate }));
   check = makePlatform(rig); // reachability of setpoints, its own branch state
   move = null;
   last = { pose: [...HOME] };
@@ -90,7 +92,7 @@ function tick() {
 function frame() {
   const st = sim.state(), env = sim.takeEnvelope();
   postMessage({ type: 'frame', t: st.t, pose: st.pose, setpoint: st.target, q: st.q, qTarget: st.qTarget,
-    qd: st.qd, motorTorque: st.motorTorque, torqueRange: env, saturation: sim.saturation, ratio: sim.ratio,
+    qd: st.qd, motorTorque: st.motorTorque, torqueRange: env.range, load: env.load, ratio: sim.ratio,
     rt: rtWall > 0 ? rtSim / rtWall : 1, behind: rtWall > 0 && rtSim / rtWall < 0.95 * k, unreachable,
     move: move ? { progress: Math.min(1, (st.t - move.t0) / move.plan.T), T: move.plan.T } : null });
   rtSim = rtWall = 0;
