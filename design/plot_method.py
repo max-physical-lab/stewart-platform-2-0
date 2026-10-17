@@ -135,7 +135,7 @@ def cost(runs: list[tuple[str, dict]], path: Path) -> None:
     save(fig, ax, path, "", "wall time (s)", xminor=False, loc="upper right")
 
 
-def bound_trace(log: list[dict], res: dict, spec: dict, path: Path, before: dict | None) -> None:
+def bound_trace(log: list[dict], res: dict, spec: dict, path: Path, before: dict | None):
     thr = (1 - spec["decision"]["tie"]) * res["Qmax"]
     lines: dict[str, list[tuple[int, float]]] = {}
     fate: dict[str, str] = {}  # certified: the line ends at its Q
@@ -179,6 +179,7 @@ def bound_trace(log: list[dict], res: dict, spec: dict, path: Path, before: dict
     ax.set_ylim(lo, hi + 0.3 * (hi - lo))  # room for the legend above the lines
     save(fig, ax, path, "certify rays run on the point (0 at 0.7)", r"$B^*$ / $(1-\mathrm{tie})\,Q_{\max}$",
          loc="upper center", ncol=2, fontsize=11, columnspacing=1.0, handletextpad=0.4)
+    return ax
 
 
 def trace(log: list[dict], path: Path) -> None:

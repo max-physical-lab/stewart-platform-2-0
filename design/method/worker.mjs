@@ -50,7 +50,7 @@ function get(design, table) {
   const key = designKey(design), same = PARAMS.filter((k) => k in design).map((k) => `${k}=${design[k]}`).join('/'); // exact values
   if (designs.has(key)) {
     const x = designs.get(key);
-    if (x.same !== same) throw new Error(`worker: ${same} and ${x.same} share a key (evaluator.mjs gives every task its key's design)`);
+    if (x.same !== same) throw new Error(`worker: ${same} and ${x.same} share a key (evaluator.mjs gives every task its key's design)`); // caught while the first is in the LRU
     designs.delete(key); designs.set(key, x); // most recent last
     return x;
   }

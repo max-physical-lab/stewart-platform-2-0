@@ -30,7 +30,7 @@
 import { createHash } from 'node:crypto';
 import { directions } from '../evaluate.mjs';
 import { reachPoses } from '../fullmodel.mjs';
-import { PARAMS, shapeOf } from './ops.mjs';
+import { keyValue, PARAMS, shapeOf } from './ops.mjs';
 import { designKey } from './spec.mjs';
 
 const r9 = (v) => v.map((x) => +x.toFixed(9));
@@ -48,15 +48,15 @@ export function summarize(home, rays) {
   };
 }
 
-// The design its key (spec.mjs designKey: 6 decimals) names: a parameter
-// whose key is the built twin's takes the built value, any other its 6
-// decimals. A function of the key alone, so the designs sharing a key are one
-// geometry. Here, not in spec.mjs (keys only): it shapes the cached values.
+// The design its key (spec.mjs designKey, ops.mjs keyValue) names: a
+// parameter whose key is the built twin's takes the built value, any other its
+// 6 decimals. A function of the key alone, so the designs sharing a key are
+// one geometry. Here, not in spec.mjs (keys only): it shapes the cached values.
 export const keyDesign = (d, built) => Object.fromEntries(Object.entries(d).map(([k, v]) => {
   if (!PARAMS.includes(k)) return [k, v];
   if (!Number.isFinite(v)) throw new Error(`design ${k}: ${v}`);
-  const x = v.toFixed(6);
-  return [k, built?.[k] !== undefined && built[k].toFixed(6) === x ? built[k] : +x];
+  const x = keyValue(v);
+  return [k, built?.[k] !== undefined && keyValue(built[k]) === x ? built[k] : +x];
 }));
 
 // built: the built twin's parameters (ops.mjs builtParams), legs: its leg count.

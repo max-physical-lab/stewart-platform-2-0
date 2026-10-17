@@ -46,10 +46,10 @@ test('the bound stays above the certify Q and reaches it once every ray ran', as
   assert.equal(p.result.Q, exact);
   assert.equal(p.history.length, 4, 'two rays per step (one worker, one open point)');
   for (const [m, b] of p.history.entries()) {
-    assert.ok(b >= exact * (1 - 1e-12), `bound ${b} below the certify Q ${exact}`);
+    assert.ok(b >= exact, `bound ${b} below the certify Q ${exact}`); // exact: the same arithmetic
     if (m) assert.ok(b < p.history[m - 1], 'tightens with every step');
   }
-  assert.ok(Math.abs(p.history.at(-1) - exact) < 1e-12, 'every ray run: the bound is the certify Q');
+  assert.equal(p.history.at(-1), exact, 'every ray run: the bound is the certify Q');
   assert.ok(p.history[0] > exact * 1.5, 'before any ray: home and the IK caps only');
 });
 

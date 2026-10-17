@@ -62,6 +62,8 @@ test('keyDesign: the design a key names, the built value where the key is the bu
     assert.deepEqual(keyDesign(keyDesign(d, TWIN), TWIN), keyDesign(d, TWIN), 'a fixed point');
   }
   assert.throws(() => keyDesign({ r: NaN }, TWIN), /design r/);
+  assert.deepEqual([designKey({ e: -1e-7 }), designKey({ e: 1e-7 }), designKey(keyDesign({ e: -1e-7 }, TWIN))], ['e=0.000000', 'e=0.000000', 'e=0.000000'], '-0 is 0');
+  assert.ok(Object.is(keyDesign({ e: -1e-7 }, null).e, 0));
 });
 
 // The evaluator hands the pool its key's design, so the results cached under

@@ -44,16 +44,21 @@ def test_bound_trace_skips_and_draws(tmp_path, capsys):
         ev("certify-add", "f", proof="home", B=1.05, Bnext=None),  # older run: β_k+1 not valid (null), drawn at B
         {"ev": "nonmonotone", "level": "screen", "k": 3},  # search.mjs: no id, ignored
     ]
-    bound_trace(log, {"Qmax": 1.0}, SPEC, tmp_path / "b.png", None)
+    ax = bound_trace(log, {"Qmax": 1.0}, SPEC, tmp_path / "b.png", None)
     assert (tmp_path / "b.png").exists()
     assert "2 point(s) went to boundary tracking" in capsys.readouterr().out
+    ys = [list(ln.get_ydata()) for ln in ax.lines]
+    assert [1.05 / 0.98] in ys, "f: at B (older null Bnext: -inf)"
+    assert [1.0 / 0.98] not in ys, "c (no proof) and d (tracked): not drawn"
 
 
 def test_bound_trace_points_with_no_rays(tmp_path):
     log = [ev("certify-add", i, proof="home", B=b, Bnext=-math.inf) for i, b in (("a", 0.9), ("b", 0.95))]  # dropped at add
     with warnings.catch_warnings():
         warnings.simplefilter("error")  # a log axis ending at 0 rays warns
-        bound_trace(log, {"Qmax": 1.0}, SPEC, tmp_path / "b.png", None)
+        ax = bound_trace(log, {"Qmax": 1.0}, SPEC, tmp_path / "b.png", None)
+    assert all(x == 0.7 for ln in ax.lines[:4] for x in ln.get_xdata()), "0 rays: drawn at 0.7 on the log axis"
+    assert ax.get_xlim()[1] > 1
 
 
 def test_bound_trace_nothing_to_draw(tmp_path):

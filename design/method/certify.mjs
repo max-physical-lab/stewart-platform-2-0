@@ -17,7 +17,8 @@
 // Proof: Kt_C, Kr_C are minima over D's certify reach poses and P is a subset
 // (a pose's stiffness does not depend on the other poses: stiffnessEach);
 // each term of s̄ is >= its ray's certify s (rays.mjs); Q_C and B are the
-// same arithmetic of these, so the bound is exact. The only premise is the
+// same arithmetic of these, and IEEE rounding keeps the order of min, /, ·
+// and ² on positive numbers, so the bound is exact. The only premise is the
 // code's determinism, given the screen's seed, method and verify and a refine
 // at least the screen's (spec.mjs enforces them), with a design's checks (the
 // violation at each sampled pose, the IK root) the same at both levels. Every
