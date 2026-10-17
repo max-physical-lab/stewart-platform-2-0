@@ -39,7 +39,7 @@ class Symmetry:
 
 
 def symmetries(rig: dict, log=print) -> list[Symmetry]:
-    """The six symmetries (identity first), each a permutation of the legs by
+    """At most six symmetries (identity first), each a permutation of the legs by
     their crank axes, all derived from rig.json. A symmetry the rig does not
     have to within AXIS_TOL and CENTER_TOL (a CAD that is not three-fold or
     mirror-symmetric) is left out, and said: its images are only seeds and
@@ -57,8 +57,12 @@ def symmetries(rig: dict, log=print) -> list[Symmetry]:
             for p, d in axes:
                 p, d = Q @ p, Q @ d  # the axis is a line: either way along it
                 off = [(np.linalg.norm(np.cross(p - b, w)), 1 - abs(d @ w)) for b, w in axes]
-                j = min(range(len(axes)), key=lambda n: off[n][0])
-                if off[j][0] > AXIS_TOL[0] or off[j][1] > AXIS_TOL[1]:
+                # by direction first (the CAD's six are 30° apart): the lines all lie in one
+                # plane and cross, so by distance alone a leg 2 mm off reads 1.5 mm off another
+                j = min(range(len(axes)), key=lambda n: (off[n][1] > AXIS_TOL[1], off[n][0], off[n][1]))
+                if off[j][1] > AXIS_TOL[1]:
+                    why = why or f"leg {len(leg)}'s crank axis turns {np.degrees(np.arccos(1 - off[j][1])):.1f}° off any leg's"
+                elif off[j][0] > AXIS_TOL[0]:
                     why = why or f"leg {len(leg)}'s crank axis lands {off[j][0]:.2f} mm off leg {j}'s"
                 leg.append(j)
                 crank.append(int(np.sign(d @ axes[j][1]) * round(np.linalg.det(Q))))

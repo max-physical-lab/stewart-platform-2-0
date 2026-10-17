@@ -116,8 +116,9 @@ def test_report_is_the_js_servers():
 
 
 def test_the_space_signature_is_the_js_one(scene):
-    """One SEARCH while both exist (space/space.py, web/motion/space.js): a motion_space.json
-    either side writes is accepted by the other (twin/space.py, design/space.mjs, the pages)."""
+    """One SEARCH while both exist (space/space.py, web/motion/space.js): the same inputs
+    sign the same. The JS search writes design/out/js_space.json only (the parity
+    reference), so web/assets' file is always the Python one."""
     from space.error import ERR
     from space.space import SEARCH, space_signature
     from space.collide import CLEAR

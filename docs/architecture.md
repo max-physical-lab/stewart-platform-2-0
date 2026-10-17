@@ -45,7 +45,7 @@ design/（node CLI，與 viewer 共用同一套 kin/collide）
    select.mjs 合併 study、Q = J·s_min² 排序與 Pareto · plot_study.py 圖（學術格式）· cli.mjs 共用的範圍參數解析
    mech.mjs 傳動力學 → out/mech.json · sim.mjs 模擬情境 → out/sim_<tag>.json
 space/（Python 動作空間：主機的安全閘、資產、設計檢查的唯一判定，見〈動作空間的 Python 實作〉）
-   scene.py GLB 直讀 · ik.py + nbgeom.py numba 核心 · kin.py、platform.py IK 分支追蹤、零件擺位 · pairs.py、tritri.py、collide.py coal 精確網格碰撞 + 間隙 · depth.py 互穿深度（下界） · limits.py 關節表 · error.py、drift.py、probe.py 操作誤差下的證明 · kinematic.py、space.py walk/path/slice · extent.py、home.py、pipeline.py 極值與 home · symmetry.py 機器的 6 個對稱、explore.py 隨機樹、reseed.py 從對稱像再爬 · trajectory.py 模擬軌跡過碰撞器（接觸對的放開測試） · oracle.py、parity.py 獨立驗證與對 JS 的閘 · jsjson.py JS 的數字與 JSON 格式（簽章、檔案逐位元相同）
+   scene.py GLB 直讀 · ik.py + nbgeom.py numba 核心 · kin.py、platform.py IK 分支追蹤、零件擺位 · pairs.py、tritri.py、collide.py coal 精確網格碰撞 + 間隙 · depth.py 互穿深度（下界） · limits.py 關節表 · error.py、drift.py、probe.py 操作誤差下的證明 · kinematic.py、space.py walk/path/slice · extent.py、home.py、pipeline.py 極值與 home · symmetry.py 機器的 至多 6 個對稱、explore.py 隨機樹、reseed.py 從對稱像再爬 · trajectory.py 模擬軌跡過碰撞器（接觸對的放開測試） · oracle.py、parity.py 獨立驗證與對 JS 的閘 · jsjson.py JS 的數字與 JSON 格式（簽章、檔案逐位元相同）
 mech/（Python）
    servo_fit.py bench 數據 → 伺服模型擬合 → web/assets/servo.json · plots.py 力學圖（學術格式）
 ```
@@ -75,7 +75,7 @@ mech/（Python）
 | 轉子慣量 J0 | `web/assets/servo.json` 的 `fixed.j0` = `params.js` `ASSUMED.rotorInertia`（測試核對相等） | 實測值，範圍 80–165 g·cm² |
 | 關節極限 | `web/assets/joint_limits.json`（`npm run limits`） | 生成物。`table` 只依腿部 CAD（`legSignature`）；`partners`（A、R3 的夥伴範圍，在 `CLEAR` 間隙下掃）還依頂板（零件、home、中心）、頂座鎖合位置與每個參與碰撞零件的 id、名稱、體積、形心、包圍盒（`partnerSignature`）。不符就拒用；設計變體不傳 catalog，夥伴對回到網格 |
 | 動作空間的定義 | `web/motion/`（`CLEAR` = 1.5 mm 在 `kinematic.js`，`design/evaluate.mjs` 轉出；操作誤差 `ERR` {e 1.5 mm, ρ 150} 在 `error.js`，待使用者定） | 判定的定義；主機、資產與 CLI 用它的 Python 實作 `space/`（同常數，對 JS 有閘：`space/parity.py`），頁面與設計研究用 JS |
-| 動作空間的極值 | `web/assets/motion_space.json`（`npm run space`） | 生成物：各軸極值（其他五軸自由；任何一題認證到的最遠姿態，記下是哪一題找到的）與那個姿態、擋住那一題的約束；每腿曲柄包絡（每題認證姿態與隨機樹節點上的曲柄角，再取機器 6 個對稱的像的聯集，± 10°：等價腿因此同一個範圍；MJCF ctrlrange，伺服軟限位，不准比可行的命令窄，不是可行判定；`space/symmetry.py`、`space/reseed.py`）；`home`（停靠姿態、錐、面積、擋住最窄方向的約束、每個 z0 的錐）；`home.balance`（`balance/envelope.py`：每顆球繞自己的樞軸平衡時，在 home 認證到的傾斜上限，連同樞軸高度：消費端先比對樞軸再用上限；方向 `push` 是推球的方位角，不是 `home.worst.phi` 的 (roll, pitch) 方位角）；`spaceSignature`（整組 + 兩張表 + `CLEAR` + 操作誤差 e、ρ），過期由 `tests/space.test.mjs` 擋 |
+| 動作空間的極值 | `web/assets/motion_space.json`（`npm run space`） | 生成物：各軸極值（其他五軸自由；任何一題認證到的最遠姿態，記下是哪一題找到的）與那個姿態、擋住那一題的約束；每腿曲柄包絡（每題認證姿態與隨機樹節點上的曲柄角，再取機器對稱（CAD 有的才算，至多 6 個，記在 `symmetries`）的像的聯集，± 10°：等價腿因此同一個範圍；MJCF ctrlrange，伺服軟限位，不准比可行的命令窄，不是可行判定；`space/symmetry.py`、`space/reseed.py`）；`home`（停靠姿態、錐、面積、擋住最窄方向的約束、每個 z0 的錐）；`home.balance`（`balance/envelope.py`：每顆球繞自己的樞軸平衡時，在 home 認證到的傾斜上限，連同樞軸高度：消費端先比對樞軸再用上限；方向 `push` 是推球的方位角，不是 `home.worst.phi` 的 (roll, pitch) 方位角）；`spaceSignature`（整組 + 兩張表 + `CLEAR` + 操作誤差 e、ρ + 搜尋版本 `SEARCH`），過期由 `tests/space.test.mjs` 擋 |
 
 ## 動作空間的 Python 實作（`space/`）
 

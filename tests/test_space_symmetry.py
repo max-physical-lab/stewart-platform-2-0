@@ -47,11 +47,12 @@ def test_a_symmetry_the_cad_does_not_have_is_left_out_and_said(scene):
     rig, said = copy.deepcopy(scene.rig), []
     rig["legs"][2]["joints"][0]["point"][2] += 2.0
     G = symmetries(rig, log=said.append)
-    assert [g.name for g in G] == ["0°"] and len(said) == 5 and "mm off leg" in said[0]
+    assert [g.name for g in G] == ["0°"] and len(said) == 5
+    assert said[0] == "symmetry 120° left out: leg 0's crank axis lands 2.00 mm off leg 2's"  # the leg it maps onto
 
 
-def test_an_image_has_the_cranks_permuted(scene):
-    P, G, n = Platform(scene.rig), symmetries(scene.rig), 0
+def _images_match_the_ik(rig):
+    P, G, n = Platform(rig), symmetries(rig), 0
     for p in _poses(40):
         P.reset()
         a = P.solve(p)
@@ -64,6 +65,23 @@ def test_an_image_has_the_cranks_permuted(scene):
             assert max(abs(b.crank_deg[i] - crank_at(g, a.crank_deg, i)) for i in range(6)) < 1e-6, (g.name, p)
             n += 1
     assert n >= 100
+
+
+def test_an_image_has_the_cranks_permuted(scene):
+    _images_match_the_ik(scene.rig)
+
+
+def test_a_crank_turned_the_other_way_has_its_own_sign(scene):
+    """Leg 1's crank axis reversed (its q[0] counts the other way): the signs are per
+    leg, sign(Q·dir_j · dir_i) · det Q, and the images still are the IK's."""
+    import copy
+    rig = copy.deepcopy(scene.rig)
+    rig["legs"][1]["joints"][0]["dir"] = [-x for x in rig["legs"][1]["joints"][0]["dir"]]
+    G = symmetries(rig)
+    # flipped wherever leg 1 maps or is mapped onto another (120°: 1→3, 5→1), against the CAD's
+    assert [g.crank for g in G] == [(1, 1, 1, 1, 1, 1), (1, -1, 1, 1, 1, -1), (1, -1, 1, -1, 1, 1),
+                                    (1, 1, -1, -1, -1, -1), (-1, 1, 1, -1, -1, -1), (-1, 1, -1, -1, 1, -1)]
+    _images_match_the_ik(rig)
 
 
 def test_the_kinematic_space_is_invariant(scene, limits):

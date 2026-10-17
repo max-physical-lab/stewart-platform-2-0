@@ -1,7 +1,9 @@
-// The motion space's extremes -> web/assets/motion_space.json (after
-// `npm run limits`; part of `npm run space`). Each pose axis and each
-// crank angle, both ways, is climbed from zero, pose 0 (design/space_worker.mjs,
-// in parallel; web/motion/extent.js: a local optimum, so a lower bound):
+// The JS motion space search, kept only as the parity reference for the Python
+// one (space/pipeline.py, `npm run space`) -> design/out/js_space.json, never
+// web/assets: the signature does not tell the two searches apart (space/parity.py).
+// Each pose axis and each crank angle, both ways, is climbed from zero, pose 0
+// (design/space_worker.mjs, in parallel; web/motion/extent.js: a local optimum,
+// so a lower bound):
 // Beyond the climbs, symmetric images and random trees seed them again (reseed below).
 //   extents[axis]  {min, max, at: {min, max}, by: {min, max}, stop: {min, max}}
 //                  mm / deg, every other coordinate free: the farthest
@@ -20,11 +22,11 @@
 //                  web/motion/home.js — (0, 0, z0) with the widest certified
 //                  tilt cone (area the tie-break), z0 on a 5 mm grid, then ±1.25,
 //                  ±2.5 mm around the best
-//   signature      spaceSignature (assembly, joint tables, clearance, error)
+//   signature      spaceSignature (assembly, joint tables, clearance, error, SEARCH)
 //   margin, err    the clearance and the operational error (web/motion/error.js ERR)
 // The machine's space: every pose of the error ball around a pose must be feasible.
 //   node design/space.mjs [--workers N]
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { makePool } from './method/pool.mjs';
 import { stopText, CLEAR } from '../web/motion/kinematic.js';
@@ -114,7 +116,8 @@ const crank = rig.legs.map((_, leg) => {
   const seen = [...results, ...nodes].flatMap((r) => G.map((g) => crankAt(g, r.crankDeg, leg)));
   return { min: +fmt(Math.min(...seen) - CRANK_MARGIN), max: +fmt(Math.max(...seen) + CRANK_MARGIN) };
 });
-writeFileSync(new URL('../web/assets/motion_space.json', import.meta.url), JSON.stringify({
+mkdirSync(new URL('out/', import.meta.url), { recursive: true });
+writeFileSync(new URL('out/js_space.json', import.meta.url), JSON.stringify({
   signature: spaceSignature(rig, catalog, limits, CLEAR, ERR), margin: CLEAR, err: ERR, crankMargin: CRANK_MARGIN, extents, crank, home,
 }, null, 1));
 console.log(`motion space in ${((Date.now() - t0) / 1000).toFixed(0)} s (${n} workers, busy ${(pool.busyMs() / 1000).toFixed(0)} s)`);

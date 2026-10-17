@@ -10,7 +10,8 @@ processes:
   crank[leg]     {min, max} deg: every crank angle seen at a certified pose
                  or an explorer's node, and at their images under the
                  machine's symmetries (space/symmetry.py: equivalent legs get
-                 one range), widened by CRANK_MARGIN — the MJCF ctrlrange
+                 one range; `symmetries`, the ones the CAD has, at most six),
+                 widened by CRANK_MARGIN — the MJCF ctrlrange
                  (twin/constrain.py), a servo soft limit that must never be
                  tighter than a feasible command, never the feasibility test
   home           {pose, cone, area, worst, bases}: space/home.py — (0, 0, z0)
@@ -205,7 +206,8 @@ def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=None)
     seen = [[crank_at(g, r["crankDeg"], leg) for r in results + nodes for g in G] for leg in range(len(scene.rig["legs"]))]
     crank = [{"min": _f(min(q) - CRANK_MARGIN), "max": _f(max(q) + CRANK_MARGIN)} for q in seen]
     doc = {"signature": space_signature(scene.rig, scene.catalog, limits, CLEAR, ERR), "margin": CLEAR, "err": ERR,
-           "crankMargin": CRANK_MARGIN, "extents": extents, "crank": crank, "home": home}
+           "crankMargin": CRANK_MARGIN, "symmetries": [g.name for g in G], "extents": extents, "crank": crank,
+           "home": home}
     out.write_text(pretty(doc), encoding="utf-8")
     tasks_out.parent.mkdir(parents=True, exist_ok=True)
     tasks_out.write_text(json.dumps({"signature": doc["signature"], "tasks": [
