@@ -114,7 +114,7 @@ FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton�
 | `camera.py` | 針孔（焦距由 rig.json `camera.fov_v_deg`）+ 兩片壓克力（固定的 cover、跟著姿態轉的頂板）：平板只讓光線側移 t·(d_in/cosθ_in − d/cosθ)。`project`（點→像素，固定點迭代）、`backproject`（像素→頂板上某高度的平面，閉式）。`Sightline`：mj_ray 從鏡頭到球心，透明件（alpha<1）穿過，頂座、連桿會擋 |
 | `sensor.py` | 模擬機器上的相機。`CameraSpec`：120 fps、延遲 20 ms、0.3 px 雜訊（後兩者**假設**；`Trial` 要求 1 個主機 tick ≤ 延遲 < 濾波器歷史 0.15 s）。球還沒放上（停放）時幀沒有像素。用真實姿態成像，幀只帶像素；反投影是主機的事（`host/modes.py`），用它「以為」的姿態：`belief="command"`（當時生效的設定點；平台的落後、編碼器零點誤差都看不到）或 `"encoders"`（當時讀到的編碼器 → FK；同樣看不到零點誤差，而且讀取只有 100 Hz） |
 | `estimator.py` | 每軸 [p, v, b]（b：加速度偏差，吸收水平誤差、滾動阻力）；輸入 a = g 在頂板的切向分量/(1+k)，用主機預期的姿態。幀晚到時倒回曝光時刻更新、再用存下的輸入重播到現在（歷史 0.15 s） |
-| `loop.py` | `Trial`：主機（Balance 模式：每 tick 預測 → 策略（只看估計值）→ 設定點；幀到就反投影、更正）＋ 模擬機器 ＋ 相機，跑在 plant 的時鐘上（`host/runner.py`）；`events` 排程擾動，`level` 設零位水平誤差；`base` 是平衡的中心（≠ 0 時先像即時機器一樣以半速 min-jerk 從零位移過去，期間相機與濾波器照跑，`t_base` 到達）。機器沒在 on（stop、fault）時主機不要姿態，但幀照來：濾波器以最後的輸入（頂板保持）預測到幀的時間（`host/modes.py`）；曾因此在接觸撞擊後崩潰（幀比濾波器新） |
+| `loop.py` | `Trial`：主機（Balance 模式：每 tick 預測 → 策略（只看估計值）→ 設定點；幀到就反投影、更正）＋ 模擬機器 ＋ 相機，跑在 plant 的時鐘上（`host/runner.py`）；`events` 排程擾動，`level` 設零位水平誤差；`base` 是平衡的中心（≠ 0 時先像即時機器一樣以半速 min-jerk 從零位移過去，期間相機與濾波器照跑，`t_base` 到達）。機器沒在 on（stopped、fault、off）或姿態未知（lost）時主機不要姿態，但幀照來：濾波器以主機的 setpoint（沒在 on 時是編碼器讀到的姿態，lost 時是最後一個）預測到幀的時間（`host/modes.py`）；曾因此在接觸撞擊後崩潰（幀比濾波器新） |
 
 驗證（`uv run python -m balance.sensing` → `design/out/balance/sensing.{json,png}`；測試 `tests/test_balance_sensing.py`）：
 
@@ -133,7 +133,7 @@ FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton�
 
 | 項目 | 內容 |
 |---|---|
-| 模型 | 每軸積分器鏈 ṗ = v、v̇ = a + b、ȧ = w；a 是傾斜給球的加速度（控制器自己的狀態，平台 ~4 ms 跟上：`fit_lag` 量到 4 Hz 增益 1.00、相位 −5.5°），w 是輸入 |
+| 模型 | 每軸積分器鏈 ṗ = v、v̇ = a + b、ȧ = w；a 是傾斜給球的加速度（控制器自己的狀態，平台 ~4 ms 跟上：`fit_lag` 量到 4 Hz 增益 1.00、相位 −5.5°；繞零位量的，平衡在 home，主機與試驗都用它），w 是輸入 |
 | 律 | LQR（連續 Riccati），狀態 [∫e, e, v, a + b]，Bryson 權重 i 3 mm·s、e 10 mm、v 200 mm/s、a 1000 mm/s²、j 5000 mm/s³；積分只在離目標 10 mm 內、且不在傾斜上限時累積 |
 | 傾斜 → 姿態 | a = g/(1+k)·(sin pitch, −sin roll·cos pitch) 的精確反解，上限 12° |
 | **支點** | 球在繞「頂板下 h」的軸轉動的頂板上：(1+k)·s̈ = (h + (1+k)·r)·θ̈ + s·θ̇² − g sin θ（Lagrange）。姿態原點在頂面下 43 mm：快速傾斜會把球甩出去。改繞頂面上 (1+k)·r 的點轉（高爾夫球 29.9 mm），θ̈ 項消失。同一個 60 ms、6° 的斜坡：繞原點球被甩 94 mm/s，繞支點 2.9 mm/s（`tests/test_balance_control.py`）。兩軸同時傾斜時 Ry·Rx 會讓頂板繞法向扭 −sin(roll)·θ̇_pitch：roll 10° 下同一斜坡，60 mm 外的球被甩 ~15 mm/s（仍遠小於 94）；改用無扭轉的傾斜可降成二階，目前不需要。代價：平移 (I − R)·c，12° 時 ~15 mm |
@@ -153,6 +153,6 @@ FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton�
 
 水平誤差那一列不是控制誤差：主機用「自己以為的姿態」反投影（belief=command），頂板實際偏 1.8°，球心在頂板座標裡就偏 ~64 mm × 1.8° ≈ 2 mm，相機看不出來。誤差在編碼器零點，所以編碼器 FK 也看不出來；要消掉只能量測水平（例如放球在中心時的靜態偏移、或頂板上的傾角計）再校正零點。
 
-Monte Carlo（2026-10-18 以前、繞零位、上限 12° 量的；尚未在 home 重跑）（`uv run python -m balance.montecarlo -n 200`，種子 0）：擾動（偏置 r ≤ 90、彈 200–600 mm/s、推 300–800 mm/s² 0.2–0.8 s、落 10–40 mm）× 球 × 延遲 10–40 ms × 雜訊 0.2–1.0 px × 水平誤差每軸 ±1.5°：**200/200 收斂、無一掉落**；中位 0.74–0.99 s、p90 1.02–1.44 s、最慢 1.81 s（乒乓球落下，彈跳拖長）；最遠 114 mm（600 mm/s 的彈，板緣 140）；非落下的跳 ≤ 0.19 mm；穩態 rms 中位 1.4 mm（水平誤差造成，見上）。延遲、雜訊與收斂時間的相關係數 0.01、0.03：延遲補償有效（[`process/138`](process/138-balance-scenarios.png)、[`139`](process/139-balance-montecarlo.png)）。
+Monte Carlo（2026-10-18 以前、繞零位、上限 12° 量的；尚未在 home 重跑）（`uv run python -m balance.montecarlo -n 200`，種子 0）：擾動（偏置 r ≤ 90、彈 200–600 mm/s、推 300–800 mm/s² 0.2–0.8 s、落 10–40 mm）× 球 × 延遲 10–40 ms × 雜訊 0.2–1.0 px × 水平誤差每軸 ±1.5°：**200/200 收斂、無一掉落**；中位 0.74–0.99 s、p90 1.02–1.44 s、最慢 1.81 s（乒乓球落下，彈跳拖長）；最遠 114 mm（600 mm/s 的彈，板緣 140）；非落下的跳 ≤ 0.19 mm；穩態 rms 中位 1.4 mm（水平誤差造成，見上）。延遲、雜訊與收斂時間的相關係數 0.01、0.03：延遲補償有效（圖也是繞零位時的：[`process/138`](process/138-balance-scenarios.png)、[`139`](process/139-balance-montecarlo.png)）。
 
 尚未做：落下時「接」（球著地瞬間頂板往下讓、吸能，消掉反彈）；用平移加速度輔助；目標軌跡追蹤；相機延遲與雜訊、球的摩擦與滾動阻力、真實水平誤差的實測。

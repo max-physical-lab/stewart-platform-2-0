@@ -66,11 +66,12 @@ class Balance:
 
     def frame(self, f, host) -> None:
         """A frame (balance/sensor.py Frame): read, filtered, kept with its reading.
-        A frame can be ahead of the filter: while the machine is not on (a
-        fault, a stop) the host does not ask for poses, so nothing predicted;
-        the filter goes on to it with the input it last had (the plate held)."""
+        A frame can be ahead of the filter: while the machine is not on (stopped,
+        a fault, off) or the pose is lost the host asks for no pose, so nothing
+        predicted; the filter goes on to it with the host's setpoint (not on:
+        the pose the encoders read; lost: the last one there was)."""
         if f.t > self.est.t:
-            self.est.predict(f.t, ball_accel(self.expected, self.k))
+            self.est.predict(f.t, ball_accel(host.setpoint, self.k))
         if f.px is not None:
             R, x = host.belief(f.t)
             f = replace(f, xy=self.cam.backproject(f.px, R, x, self.radius)[:2])
