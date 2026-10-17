@@ -3,7 +3,7 @@ outputs of design/run.mjs (design/out/studies/<name>-<hash>/result.json,
 log.jsonl).
 
     uv run python -m design.plot_method OUT_DIR --line DIR [--before DIR] [--funnel DIR]
-        [--prefix N]
+        [--bound DIR [--bound-before DIR]] [--prefix N]
 
   method-<name>-q-vs-<x>.png
                          one free variable (fibonacci): Q along the boundary
@@ -23,6 +23,13 @@ log.jsonl).
                          with --funnel: proxy Q vs screen Q of the boundary
                          designs both levels scored (and how many of their
                          boundary values agree)
+  cert-<name>-bound.png  with --bound (a run of certify.mjs): per screened
+                         point, its bound B* = max(B(β_k), B(β_k+1)) over
+                         the drop threshold (1 - tie)·Qmax vs the certify
+                         rays it ran; with --bound-before (a run of the
+                         screen bound), that run's bound of each point it
+                         certified
+  cert-<name>-cost.png   with --bound-before: cost() of the two runs
 --prefix N names the files N-…, N+1-… (docs/process numbering).
 """
 
@@ -69,18 +76,24 @@ def line_q(res: dict, spec: dict, path: Path) -> None:
     fig, ax, _ = create_figure()
     scr = [r for r in res["screen"] if not r.get("none")]
     cer = [r for r in res["certify"] if not r.get("none")]
-    ub = [r for r in scr if r.get("ub") is not None]
-    ax.plot([r[f] for r in ub], [r["ub"] for r in ub], "v", color="0.55", ms=6, label="upper bound (certify)")
+    # the bound before any certify ray (certify.mjs: ub0, B* over β_k and β_k+1; the screen bound: ub)
+    ub = [(r[f], r.get("ub0", r.get("ub"))) for r in scr if r.get("ub0", r.get("ub")) is not None]
+    ub = [(x, b) for x, b in ub if b < float("inf")]
+    first = "$B^*$ before certify rays" if any("ub0" in r for r in scr) else "upper bound (certify)"
+    ax.plot([x for x, _ in ub], [b for _, b in ub], "v", color="0.55", ms=6, label=first)
+    drop = [(r[f], r["bound"]) for r in res.get("pruned", []) if r.get("rays")]  # certify.mjs: after its certify rays
+    if drop:
+        ax.plot([x for x, _ in drop], [b for _, b in drop], "v", mfc="white", mec="0.35", ms=6, label="$B^*$ when dropped")
     ax.plot([r[f] for r in scr], [r["Q"] for r in scr], "o", mfc="white", mec=LEVEL["screen"][0], mew=1.4, ms=7, label="screen")
     ax.plot([r[f] for r in cer], [r["Q"] for r in cer], "D", color=LEVEL["certify"][0], ms=6, label="certify")
     ax.axhline((1 - tie) * res["Qmax"], color="0.3", ls="--", lw=1.0, label=f"tie band ({tie:.0%} of best)")
     p = res["pick"]
     ax.plot([p["design"][f]], [p["Q"]], "o", mfc="none", mec="crimson", mew=1.8, ms=15, label="pick")
-    q = [r["Q"] for r in scr] + [r["ub"] for r in ub]
+    q = [r["Q"] for r in scr] + [b for _, b in ub + drop]
     ax.set_ylim(min(q) - 0.45 * (max(q) - min(q)), max(q) + 0.05 * (max(q) - min(q)))  # room for the legend below
     sym, unit = {"gamma": (r"\gamma", "°"), "rho": (r"\rho", "mm"), "beta": (r"\beta", "°")}.get(f, (f, "mm" if f != "scale" else ""))
     save(fig, ax, path, f"${sym}$ ({unit})" if unit else f"${sym}$", r"$Q = J\,(s_{\min}/s_{\min,b})^2$",
-         loc="lower right", fontsize=12, handletextpad=0.3, borderaxespad=0.3)
+         loc="lower center", fontsize=12, handletextpad=0.3, borderaxespad=0.3)
 
 
 def cost(runs: list[tuple[str, dict]], path: Path) -> None:
@@ -103,6 +116,44 @@ def cost(runs: list[tuple[str, dict]], path: Path) -> None:
     ax.set_xlim(-0.6, len(runs) - 0.4)
     ax.set_ylim(0, max(r["wall"]["total"] for _, r in runs) / 1000 * 1.3)
     save(fig, ax, path, "", "wall time (s)", xminor=False, loc="upper right")
+
+
+def bound_trace(log: list[dict], res: dict, spec: dict, path: Path, before: dict | None) -> None:
+    thr = (1 - spec["decision"]["tie"]) * res["Qmax"]
+    lines: dict[str, list[tuple[int, float]]] = {}
+    fate: dict[str, str] = {}  # certified: the line ends at its Q
+    for x in log:  # certify.mjs events: B* after each step (every point here has its β_k - 1 proof)
+        if x.get("ev") == "certify-add":
+            if x["proof"] is None:
+                raise SystemExit(f"bound: point {x['id']} has no proof that β_k - 1 is invalid (B* is infinite)")
+            lines[x["id"]] = [(0, max(x["B"], x["Bnext"]))]
+        elif x.get("ev") == "certify-step":
+            lines[x["id"]].append((x["rays"], max(x["B"], x["Bnext"])))
+        elif x.get("ev") == "certified" and x["Q"] is not None:
+            fate[x["id"]] = "certified"
+            lines[x["id"]].append((x["rays"], x["Q"]))
+    fig, ax, _ = create_figure()
+    lab = set()
+    for i, pts in lines.items():
+        pts = [(n, b) for n, b in pts if b > 0]
+        c = fate.get(i) == "certified"
+        kw = dict(color=LEVEL["certify"][0] if c else "0.6", lw=1.2 if c else 0.8, zorder=3 if c else 2)
+        name = "certified" if c else "dropped"
+        ax.plot([max(n, 0.7) for n, _ in pts], [b / thr for _, b in pts], "-", marker="o" if c else None, ms=2.5,
+                label=None if name in lab else name, **kw)
+        if not c:  # where it left (a point dropped before any certify ray is this marker alone)
+            ax.plot([max(pts[-1][0], 0.7)], [pts[-1][1] / thr], "x", ms=4, mew=0.9, **kw)
+        lab.add(name)
+    if before:  # the screen bound of every point that run certified
+        ub = [r["ub"] / thr for r in before["certify"] if not r.get("none")]
+        ax.plot([0.7] * len(ub), ub, "v", mfc="white", mec="crimson", ms=6, zorder=4, label=f"screen bound ({len(ub)} certified)")
+    ax.axhline(1, color="0.3", ls="--", lw=1.0, label="drop threshold")
+    ax.set_xscale("log")
+    ax.set_xlim(0.6, 1.15 * max(n for pts in lines.values() for n, _ in pts))
+    lo, hi = ax.get_ylim()
+    ax.set_ylim(lo, hi + 0.3 * (hi - lo))  # room for the legend above the lines
+    save(fig, ax, path, "certify rays run on the point (0 at 0.7)", r"$B^*$ / $(1-\mathrm{tie})\,Q_{\max}$",
+         loc="upper center", ncol=2, fontsize=11, columnspacing=1.0, handletextpad=0.4)
 
 
 def trace(log: list[dict], path: Path) -> None:
@@ -150,6 +201,8 @@ def main() -> None:
     a.add_argument("--line", type=Path, required=True)
     a.add_argument("--before", type=Path)
     a.add_argument("--funnel", type=Path)
+    a.add_argument("--bound", type=Path)
+    a.add_argument("--bound-before", type=Path)
     a.add_argument("--prefix", type=int)
     o = a.parse_args()
     apply_common_style()
@@ -167,6 +220,12 @@ def main() -> None:
         fres, fspec = load(o.funnel)
         trace(events(o.funnel), name(f"funnel-{fspec['name']}-trace"))
         agree(fres, fspec, name(f"funnel-{fspec['name']}-proxy-vs-screen"))
+    if o.bound:
+        bres, bspec = load(o.bound)
+        old = load(o.bound_before)[0] if o.bound_before else None
+        bound_trace(events(o.bound), bres, bspec, name(f"cert-{bspec['name']}-bound"), old)
+        if old:
+            cost([("screen bound", old), ("certify.mjs bound", bres)], name(f"cert-{bspec['name']}-cost"))
 
 
 if __name__ == "__main__":
