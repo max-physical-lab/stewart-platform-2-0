@@ -5,9 +5,16 @@ walks of the Python tasks' certified paths (tests/js_certify.mjs).
     uv run python -m space.parity <python.json> <js.json> <tasks.json> <js_certify.json>
 
   signature  equal
-  certified  every Python task's path walks to its end in the JS too, from
-             zero, at the certify step, to the same pose (POSE): the extremes
-             are certified by both
+  certified  every Python task's path walked by the JS from zero at the
+             certify step. The JS's error-ball bound is looser (its pieces and
+             spheres), so it may stop short: where it does, the oracle below
+             must find the pair it names clear, or the gate fails
+  oracle     (the slow part: the space in this process) at the segment where
+             the JS stopped, the named pair's exact distance at 41 points ×
+             412 poses of the error ball (its 12 extremes and convex mixes)
+             is at least its base (margin; 0 for a self pair); at every task's
+             final pose, the full exact check (every pair, the joint tables)
+             at the pose and its 12 extremes is clean
   extents    each a lower bound, so Python's at least the JS's (less SLACK);
              farther is the better search, listed
   home       the same z0; cone and area as two walks' stops agree (CONE, AREA)
@@ -22,21 +29,35 @@ import sys
 
 import numpy as np
 
+from .home import TIE
+
 POSE = 0.01  # mm / deg: a walk's end, the boundary's resolution (TOL) and its rounding
 SLACK = 0.05  # mm / deg an extent may fall short of the JS's: two climbs' stops on one boundary
 CONE, AREA = 0.02, 3e-3  # deg; relative
 AXES = ["x", "y", "z", "roll", "pitch", "yaw"]
 
 
-def gate(py: dict, js: dict, tasks: dict, walks: list) -> list:
+def gate(py: dict, js: dict, tasks: dict, walks: dict, oracle=None) -> list:
+    """walks: tests/js_certify.mjs's {signature, walks}; oracle(task, walk) ->
+    a failure text or None (where the JS stops short)."""
     fails = []
-    if py["signature"] != js["signature"] or tasks["signature"] != py["signature"]:
-        fails.append(f"signature: python {py['signature']}, js {js['signature']}, tasks {tasks['signature']}")
-    for t, w in zip(tasks["tasks"], walks):
+    sigs = {py["signature"], js["signature"], tasks["signature"], walks["signature"]}
+    if len(sigs) != 1:
+        fails.append(f"signature: python {py['signature']}, js {js['signature']}, tasks {tasks['signature']}, "
+                     f"js walks {walks['signature']}")
+    if [t["task"] for t in tasks["tasks"]] != [w["task"] for w in walks["walks"]]:
+        fails.append("the JS walked other tasks than the Python run's (js_certify on another tasks file?)")
+        return fails
+    for t, w in zip(tasks["tasks"], walks["walks"]):
         off = float(np.abs(np.subtract(w["pose"], t["pose"])).max())
-        if w["reached"] < w["of"] or off > POSE:
-            fails.append(f"certified {t['task']}: the JS walk reached {w['reached']}/{w['of']} "
-                         f"({w['stop'] or 'free'}), {off:.4f} from the Python pose")
+        if w["reached"] == w["of"] and off <= POSE:
+            print(f"certified {t['task']:<9} by the JS: all {w['of']} segments")
+            continue
+        why = oracle(t, w) if oracle else "no oracle run"
+        print(f"certified {t['task']:<9} the JS stops at {w['reached']}/{w['of']} ({w['stop'] or 'free'}): "
+              f"{why or 'the oracle finds it clear'}")
+        if why:
+            fails.append(f"certified {t['task']}: {why}")
     print(f"{'axis':<6} {'python':>19} {'js':>19}   Δ (+: python farther)")
     for k, (p, j) in enumerate(zip(py["extents"], js["extents"])):
         lo, hi = j["min"] - p["min"], p["max"] - j["max"]
@@ -48,21 +69,38 @@ def gate(py: dict, js: dict, tasks: dict, walks: list) -> list:
     hp, hj = py["home"], js["home"]
     print(f"home   z0 {hp['pose'][2]} vs {hj['pose'][2]}, cone {hp['cone']} vs {hj['cone']}, "
           f"area {hp['area']} vs {hj['area']}")
-    if hp["pose"] != hj["pose"] or abs(hp["cone"] - hj["cone"]) > CONE or abs(hp["area"] / hj["area"] - 1) > AREA:
-        fails.append("home differs")
+    if [b["z0"] for b in hp["bases"]] != [b["z0"] for b in hj["bases"]]:
+        fails.append(f"home bases at other z0: {[b['z0'] for b in hp['bases']]} vs {[b['z0'] for b in hj['bases']]}")
     for bp, bj in zip(hp["bases"], hj["bases"]):
-        if bp["z0"] != bj["z0"] or ("cone" in bp) != ("cone" in bj) or (
-                "cone" in bp and abs(bp["cone"] - bj["cone"]) > CONE):
+        if ("cone" in bp) != ("cone" in bj) or "cone" in bp and (
+                abs(bp["cone"] - bj["cone"]) > CONE or abs(bp["area"] / bj["area"] - 1) > AREA):
             fails.append(f"home base z0 {bp['z0']}: {bp} vs {bj}")
+    if hp["pose"] != hj["pose"]:  # a different pick is a tie decided by noise, or a failure
+        at = next((b for b in hp["bases"] if b["z0"] == hj["pose"][2] and "cone" in b), None)
+        tie = at is not None and abs(at["cone"] - (hp["cone"] - TIE)) <= CONE or (
+            at is not None and abs(at["cone"] - hp["cone"]) <= TIE + CONE and abs(at["area"] / hp["area"] - 1) <= AREA)
+        if not tie:
+            fails.append(f"home: z0 {hp['pose'][2]} vs the JS's {hj['pose'][2]}, not a tie within the tolerances")
     for leg, (p, j) in enumerate(zip(py["crank"], js["crank"])):
         print(f"crank {leg}  [{p['min']:9.3f} {p['max']:9.3f}]  js [{j['min']:9.3f} {j['max']:9.3f}]")
+        m = py["crankMargin"]  # every angle the JS certified lies in Python's ctrlrange
+        if not (p["min"] <= j["min"] + m and p["max"] >= j["max"] - m):
+            fails.append(f"crank {leg}: python [{p['min']}, {p['max']}] leaves out the JS's certified angles "
+                         f"[{j['min'] + m:.3f}, {j['max'] - m:.3f}]")
     return fails
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 5:
         sys.exit(__doc__)
+    from .oracle import Oracle
     py, js, tasks, walks = (json.loads(open(a, encoding="utf-8").read()) for a in sys.argv[1:])
-    fails = gate(py, js, tasks, walks)
+    o = Oracle()
+    fails = gate(py, js, tasks, walks, o.disputed)
+    for t in tasks["tasks"]:
+        why = o.final(t)
+        print(f"oracle {t['task']:<9} final pose: {why or 'clean'}", flush=True)
+        if why:
+            fails.append(f"oracle {t['task']}: {why}")
     print("\n".join(["", *fails]) if fails else "\nparity: pass")
     sys.exit(1 if fails else 0)

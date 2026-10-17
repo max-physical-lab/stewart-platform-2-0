@@ -34,6 +34,8 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import numpy as np
+
 from .collide import CLEAR, Collider
 from .error import ERR
 from .extent import AxisObjective, CrankObjective, climb, follow
@@ -74,7 +76,7 @@ def _extreme(kind: str, index: int, sign: int) -> dict:
         certified = [*path[: c["reached"] + 1], c["pose"], *fine["path"][1:]]
         c = {"stop": fine["stop"] or c["stop"]}
     value = obj.value(P)
-    return {"value": sign * value, "pose": P.last().tolist(), "crankDeg": P.last_q()[:, 0].tolist(),
+    return {"value": sign * value, "pose": P.last().tolist(), "crankDeg": np.degrees(P.last_q()[:, 0]).tolist(),
             "path": [list(map(float, q)) for q in certified],
             "stop": c["stop"] or mesh["stop"], "ms": 1e3 * (time.perf_counter() - t),
             "passes": {"kinematic": sign * kin["value"], "mesh": sign * mesh["value"], "certified": sign * value}}
@@ -97,14 +99,22 @@ def _label(kind, index, sign) -> str:
 TASKS = Path(__file__).resolve().parent.parent / "design" / "out" / "space_tasks.json"
 
 
-def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=TASKS) -> dict:
+def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=None) -> dict:
     """-> the motion_space.json doc; tasks_out: every task's result with its
-    certified path (space/parity.py checks them against the JS)."""
+    certified path (space/parity.py checks them against the JS; default
+    design/out/space_tasks.json, or <out>.tasks.json beside another out)."""
+    if workers < 1:
+        raise ValueError(f"workers {workers}: want ≥ 1")
+    out = Path(out)
+    tasks_out = Path(tasks_out) if tasks_out else TASKS if out == ASSETS / "motion_space.json" else out.with_suffix(".tasks.json")
     t0 = time.perf_counter()
     scene = load_scene()
+    limits = json.loads((ASSETS / "joint_limits.json").read_text())
+    Limits(limits, scene.rig, scene.catalog)  # stale tables: fail here, not as a broken pool
     tasks = [(kind, i, s) for kind, n in (("axis", 6), ("crank", len(scene.rig["legs"]))) for i in range(n)
              for s in (-1, 1)]
-    with ProcessPoolExecutor(workers, mp.get_context("spawn"), initializer=_init) as pool:
+    pool = ProcessPoolExecutor(workers, mp.get_context("spawn"), initializer=_init)
+    try:
         ext = {task: pool.submit(_extreme, *task) for task in tasks}
         coarse = {z: pool.submit(_base, z) for z in range(0, 65, 5)}
         bases = []
@@ -118,11 +128,18 @@ def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=TASKS
         fine = [pool.submit(_base, z1 + d) for d in (-2.5, -1.25, 1.25, 2.5) if z1 + d >= 0]
         results = []
         for task, fut in ext.items():
-            r = {**fut.result(), "objective": task}
+            try:
+                r = {**fut.result(), "objective": task}
+            except Exception as e:
+                raise RuntimeError(f"motion space task {_label(*task)}: {e}") from e
             results.append(r)
             print(f"{_label(*task):<10} {r['value']:9.3f} (kinematic {r['passes']['kinematic']:.3f}, "
                   f"scan {r['passes']['mesh']:.3f}) {stop_text(r['stop'])} {r['ms'] / 1000:.1f} s", flush=True)
         bases = sorted(bases + [f.result() for f in fine], key=lambda r: r["z0"])
+    except BaseException:
+        pool.shutdown(wait=False, cancel_futures=True)  # not minutes of the other tasks first
+        raise
+    pool.shutdown()
     h = best(bases)
     home = {"pose": [0, 0, h["z0"], 0, 0, 0], "cone": _f(h["cone"]), "area": float(fixed(h["area"], 1)),
             "worst": {"phi": h["worst"]["phi"], "stop": stop_text(h["worst"]["stop"])},
@@ -142,7 +159,6 @@ def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=TASKS
     crank = [{"min": _f(min(r["crankDeg"][leg] for r in results) - CRANK_MARGIN),
               "max": _f(max(r["crankDeg"][leg] for r in results) + CRANK_MARGIN)}
              for leg in range(len(scene.rig["legs"]))]
-    limits = json.loads((ASSETS / "joint_limits.json").read_text())
     doc = {"signature": space_signature(scene.rig, scene.catalog, limits, CLEAR, ERR), "margin": CLEAR, "err": ERR,
            "crankMargin": CRANK_MARGIN, "extents": extents, "crank": crank, "home": home}
     out.write_text(pretty(doc), encoding="utf-8")

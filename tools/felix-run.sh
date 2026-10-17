@@ -6,10 +6,14 @@
 # products (web/assets, cad/out: this working tree's) are set up as
 # tools/felix-test.sh sets them up, and removed afterwards.
 set -eu
+(set -o pipefail) 2>/dev/null && set -o pipefail  # a failed tar is a failure
 [ $# -ge 2 ] || { echo "usage: sh tools/felix-run.sh <ref> '<command>' [path …]" >&2; exit 2; }
 ref=$(git rev-parse --verify "$1^{commit}")
+[ "$ref" = "$(git rev-parse HEAD)" ] && git diff --quiet HEAD -- web cad 2>/dev/null || \
+  echo "felix-run: the assets (web/assets, cad/out) are this working tree's, not $1's" >&2
 cmd=$2
 shift 2
+q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }  # one shell word, quotes and all
 top=$(git rev-parse --show-toplevel)
 felix=chenliangyu@100.118.39.104
 repo=project/stewart-platform-2-0
@@ -29,10 +33,16 @@ ssh_ "$felix" "cd $repo && git fetch -q oscar '+refs/heads/*:refs/runs/$id/*' &&
   && ln -s ~/$repo/node_modules $run/node_modules"
 tar -C "$top" -cf - web/assets cad/out | ssh_ "$felix" "tar -C $run -xf -"
 status=0
-ssh_ "$felix" "cd $run && exec env PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH sh -c '$cmd'" || status=$?
+ssh_ "$felix" "cd $run && exec env PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH sh -c $(q "$cmd")" || status=$?
 if [ $# -gt 0 ]; then
   mkdir -p "$back"
-  ssh_ "$felix" "cd $run && tar -cf - $*" | tar -C "$back" -xf - && echo "felix-run: copied $* to $back"
+  paths=; for f in "$@"; do paths="$paths $(q "$f")"; done
+  if ssh_ "$felix" "cd $run && tar -cf -$paths" | tar -C "$back" -xf -; then
+    echo "felix-run: copied$paths to $back"
+  else
+    echo "felix-run: copying$paths back failed" >&2
+    [ "$status" -ne 0 ] || status=1
+  fi
 fi
 echo "felix: $cmd at $(git rev-parse --short "$ref"): exit $status"
 exit $status
