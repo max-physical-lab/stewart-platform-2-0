@@ -1,6 +1,9 @@
 """Plate cutting drawing (twin/drawing.py): profile extraction, the PDF read back
-by an independent parser (pypdf + dense Bézier sampling), and the hand-made
-drawing of the CAD plate reproduced (~10 s, loads the CAD)."""
+by an independent parser (pypdf + dense Bézier sampling), the hand-made
+drawing of the CAD plate reproduced (~10 s, loads the CAD), and the build's
+drawing (cad/out/moving_plate.pdf, `npm run build`) against the design."""
+
+import json
 
 from pathlib import Path
 
@@ -10,12 +13,13 @@ from build123d import Align, Box, Cylinder, Pos
 from pypdf import PdfReader
 
 from twin.catalog import build_catalog
-from twin.drawing import MARGIN, drawing, pdf, profile, write
+from twin.drawing import MARGIN, MIN_WEB, PLATE_STEP, ROTATE_DEG, drawing, pdf, profile, write
 from twin.step_parts import load_parts
 
 ROOT = Path(__file__).resolve().parent.parent
 HAND_MADE = ROOT / "tests" / "fixtures" / "cad_plate_220mm.pdf"  # the user's drawing of the CAD plate
-PT = 25.4 / 72
+MM_PER_PT = 25.4 / 72
+BUILT_PDF = PLATE_STEP.with_suffix(".pdf")
 
 
 def read(path: Path) -> tuple[float, list[dict]]:
@@ -23,14 +27,14 @@ def read(path: Path) -> tuple[float, list[dict]]:
     mm) and radius from its on-curve points, and the largest radial error of
     the curve sampled densely."""
     page = PdfReader(path).pages[0]
-    w, h = float(page.mediabox.width) * PT, float(page.mediabox.height) * PT
+    w, h = float(page.mediabox.width) * MM_PER_PT, float(page.mediabox.height) * MM_PER_PT
     assert w == pytest.approx(h)
     ops = page.get_contents().get_data().decode("latin1")
     assert " cm" not in ops.replace("1 0 0 1 0 0 cm", "")  # coordinates are page coordinates
     out, nums, path = [], [], []
     for tok in ops.split():
         if tok in ("m", "c"):
-            v = np.array(nums[-2 if tok == "m" else -6:]).reshape(-1, 2) * PT
+            v = np.array(nums[-2 if tok == "m" else -6:]).reshape(-1, 2) * MM_PER_PT
             path.append(v if tok == "m" else np.vstack([path[-1][-1:], v]))
             nums = []
         elif tok == "S":
@@ -75,8 +79,24 @@ def test_profile_of_a_flat_plate():
 ])
 def test_what_a_profile_cannot_describe_is_refused(cut):
     solid = (plate([]) - cut).solids()[0]
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="through-cut|planar faces|beyond the profile"):
         profile(solid)
+
+
+def test_concentric_and_odd_radii_are_kept():
+    """A hole on the outline's axis is a hole, and radii are not rounded."""
+    p = profile(plate([[0.0, 0.0, 5.0], [20.0, 0.0, 1.8125]], R=50.0004))
+    assert p["outline"] == pytest.approx([0, 0, 50.0004], abs=1e-9)
+    assert sorted(h[2] for h in p["holes"]) == pytest.approx([1.8125, 5.0], abs=1e-9)
+
+
+@pytest.mark.parametrize("holes, gate", [
+    ([[50 - 1.8 - MIN_WEB + 0.1, 0.0, 1.8]], "to the rim"),
+    ([[0.0, 0.0, 1.8], [3.6 + MIN_WEB - 0.1, 0.0, 1.8]], "apart"),
+])
+def test_thin_webs_are_refused(holes, gate):
+    with pytest.raises(ValueError, match=gate):
+        profile(plate(holes))
 
 
 def test_pdf_is_true_to_scale(tmp_path):
@@ -89,6 +109,7 @@ def test_pdf_is_true_to_scale(tmp_path):
     rot = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
     want = [(np.zeros(2), 50.0)] + [(rot @ np.array(h[:2]), h[2]) for h in HOLES]
     assert len(got) == len(want)
+    assert got[-1]["r"] == pytest.approx(50.0) and all(g["r"] < 50 for g in got[:-1])  # holes first, outline last
     for g in got:
         c, r = min(want, key=lambda w: np.linalg.norm(w[0] - g["c"]))
         assert np.linalg.norm(g["c"] - c) < 1e-3 and abs(g["r"] - r) < 1e-3
@@ -106,3 +127,28 @@ def test_reproduces_the_hand_made_drawing_of_the_cad_plate(tmp_path):
     for g in theirs:
         m = min(mine, key=lambda k: np.linalg.norm(k["c"] - g["c"]))
         assert np.linalg.norm(m["c"] - g["c"]) < 1e-3 and abs(m["r"] - g["r"]) < 1e-3
+
+
+def test_the_built_drawing_is_the_design(tmp_path):
+    """What goes to the cutter: holes first, the design's disk last; every
+    hole at the built rig's bolting position (turned into the drawing frame),
+    six triangles with centroids at r on the pair axes ± β."""
+    design = json.loads((ROOT / "cad" / "plate_design.json").read_text())
+    rig = json.loads((ROOT / "web" / "assets" / "rig.json").read_text())
+    side, got = read(BUILT_PDF)
+    assert side == pytest.approx(2 * (design["radius"] + MARGIN), abs=1e-3)
+    *holes, outline = got
+    assert outline["r"] == pytest.approx(design["radius"], abs=1e-4) and np.linalg.norm(outline["c"]) < 1e-4
+    assert len(holes) == 18 and all(h["r"] == pytest.approx(1.8, abs=1e-4) for h in holes)
+    a = np.radians(ROTATE_DEG)
+    rot = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+    pairs = [p + ROTATE_DEG for p in rig["platform"]["pairs"]]
+    at = np.array([h["c"] for h in holes])
+    for g in rig["legs"]:
+        tri = np.array(g["plate_holes"])[:, :2] @ rot.T
+        d = np.linalg.norm(at[:, None] - tri[None], axis=2)
+        assert d.min(0).max() < 1e-3  # each of the leg's holes is drawn
+        c = tri.mean(0)
+        az = np.degrees(np.arctan2(c[1], c[0]))
+        off = min(abs((az - p + 180) % 360 - 180) for p in pairs)
+        assert np.hypot(*c) == pytest.approx(design["r"], abs=1e-6) and off == pytest.approx(design["beta"], abs=1e-6)

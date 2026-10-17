@@ -1236,7 +1236,7 @@ bench = [
     { name = "pyserial", specifier = ">=3.5" },
 ]
 dev = [
-    { name = "pypdf", specifier = ">=6.21.0" },
+    { name = "pypdf", specifier = ">=5.0" },
     { name = "pytest", specifier = ">=9.1.1" },
 ]
 

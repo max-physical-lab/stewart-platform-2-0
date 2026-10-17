@@ -14,7 +14,7 @@ bench = [
     "pyserial>=3.5",
 ]
 dev = [
-    "pypdf>=6.21.0",
+    "pypdf>=5.0",
     "pytest>=9.1.1",
 ]
 
