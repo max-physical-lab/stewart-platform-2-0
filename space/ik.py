@@ -16,8 +16,9 @@ from numba import njit as _njit
 
 
 def njit(**kw):
-    """Compiled once, cached; float division as numpy (inf/nan, as JS), not raising."""
-    return _njit(cache=True, error_model="numpy", **kw)
+    """Compiled once, cached; float division as numpy (inf/nan, as JS), not raising; without
+    the GIL (threads walking engines of their own run in parallel: twin/space.py own_server)."""
+    return _njit(cache=True, error_model="numpy", nogil=True, **kw)
 
 POS_TOL, ROT_TOL = 1e-6, 1e-5  # mm, rad: closure (PK2 near a lock leaves ~3e-6 rad)
 

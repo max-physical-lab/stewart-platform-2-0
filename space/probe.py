@@ -43,6 +43,12 @@ class Probe:
         self._bolted = {}
         self.c_whole, self.r_whole = self.drift.c_whole, self.drift.r_whole
 
+    def forget(self) -> None:
+        """Drop the memory (it only ever skipped work)."""
+        self.seen_d[:] = np.nan
+        self.seen_ax[:] = np.nan
+        self.culprit = -1
+
     def hit(self, n, R, t, state, tf, base):
         """Pair n's boolean narrow phase -> 'collision', 'clearance' (closer
         than base > 0) or None."""
