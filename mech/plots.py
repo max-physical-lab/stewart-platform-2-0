@@ -100,7 +100,15 @@ def _label(tag: str, data: dict, path: Path) -> str:
     return rf"$r = {d['r']:g}$ mm, $\beta = {d['beta']:g}^\circ$, $e = {d['e']:g}$ mm" + (" (built)" if not tag else "")
 
 
-def load_push(tags: list[str]) -> dict:
+def _check_plate(path: Path, data: dict, plate: dict) -> None:
+    """A sim of the built twin must be of the current plate design."""
+    d = data.get("design")
+    if d is None or any(abs(d[k] - plate[k]) > 1e-3 for k in ("r", "beta", "e")):
+        raise SystemExit(f"{path.name}: simulated design {d} is not {PLATE.name} {plate}; "
+                         "`npm run build` if the plate changed, then re-run the sim")
+
+
+def load_push(tags: list[str], plate: dict) -> dict:
     """{scenario: [(label, log)]} for the compared designs (all files read first)."""
     if len(tags) > len(TAB):
         raise SystemExit(f"--compare: at most {len(TAB)} designs")
@@ -112,10 +120,7 @@ def load_push(tags: list[str]) -> dict:
                 raise SystemExit(f"missing {path} (see the header of mech/plots.py)")
             data = json.loads(path.read_text())
             if not tag:  # the built twin: must be the current plate
-                d = data.get("design")
-                plate = json.loads(PLATE.read_text())
-                if d is None or any(abs(d[k] - plate[k]) > 1e-3 for k in ("r", "beta", "e")):
-                    raise SystemExit(f"{path.name}: simulated design {d} is not {PLATE.name}; re-run the sim")
+                _check_plate(path, data, plate)
             runs.setdefault(name, []).append((_label(tag, data, path), [r for r in data["log"] if r["t"] >= 0]))
     return runs
 
@@ -166,11 +171,8 @@ def main(argv: list[str]) -> None:
         raise SystemExit(f"missing {missing} (see the header of mech/plots.py)")
     plate = json.loads(PLATE.read_text())
     for p in sims:
-        d = json.loads(p.read_text()).get("design")
-        if d is None or any(abs(d[k] - plate[k]) > 1e-3 for k in ("r", "beta", "e")):
-            raise SystemExit(f"{p.name}: simulated design {d} is not {PLATE.name} {plate}; "
-                             "`npm run build` if the plate changed, then re-run the sim")
-    runs = load_push(a.compare) if a.compare else None
+        _check_plate(p, json.loads(p.read_text()), plate)
+    runs = load_push(a.compare, plate) if a.compare else None
     out.mkdir(parents=True, exist_ok=True)
     servo_figs(out, pre)
     ratio_fig(out, pre)

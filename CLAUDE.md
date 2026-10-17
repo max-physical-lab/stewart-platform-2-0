@@ -31,7 +31,7 @@ npm test          # pytest + node --test
 npm run collide -- 0,0,0,0,0,0   # 任意姿態的碰撞報告（零件名、種類、間隙）
 npm run study -- --r 90:120:10 --beta 8:16:1 --e 5:20:5   # 設計掃描（背景跑）：碰撞覆蓋 ~1–2 min/設計 + 全模型指標 ~1 s/設計；e 是總延伸（建好的 rig 已含 rig.crank_extension，不能小於它）；--reuse 重用同射線的覆蓋；旗標見 design/study.mjs 檔頭
 node design/threshold.mjs home_scan.json --e 5,10 --r 100:130:5   # 每個 (e, r) 的最小無碰撞 β（先用 study --home-only 1 掃 home；背景跑）
-node design/select.mjs a.json b.jsonl --threshold threshold.json --json select.json   # 合併 study → 門檻設計依 Q = J·s_min² 排序、Pareto；plot_study --select 畫圖
+node design/select.mjs a.json b.jsonl --threshold threshold.json --json select.json   # 合併 study → 門檻設計依 Q = J·s_min² 排序（--tie 0.02 內取較剛者）、Pareto；plot_study --select 畫圖（含 study_ridge）
 npm run servo     # bench 數據 → SERVO42D 模型擬合 → web/assets/servo.json（背景跑）
 npm run mech      # 傳動力學（能力、減速比、皮帶、軸承）→ design/out/mech.json（背景跑）
 npm run sim -- sway:rate=800,skew=1   # 馬達→平台完整模擬 → design/out/sim_<tag>.json；情境在 web/sim/scenarios.js；skew=種子（每腿延遲 1.7–2.8 ms）；--design r,beta,e 模擬設計變體

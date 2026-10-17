@@ -1,9 +1,10 @@
 // Plate selection from design studies: every valid design (no plate-caused
 // stop on any ray) against the built plate, worst case over the poses the
 // design reaches (fullReach; designs without coverage are left out).
-//   node design/select.mjs a.json b.jsonl … [--threshold threshold.json] [--json out.json]
+//   node design/select.mjs a.json b.jsonl … [--threshold threshold.json] [--tie 0.02] [--json out.json]
 // Studies are merged per design (later files win, except that a run without
-// coverage never hides one with it; coverage reclassified with the current
+// coverage never hides one with it and a coverage run without the full model
+// drops the earlier fullReach; coverage reclassified with the current
 // rules, as study --reuse does; failed/infeasible results are counted). They must share one built plate
 // (the baseline every ratio is against) and one ray set. Prints
 //   threshold   the smallest collision-free β per (e, r) (threshold.mjs) with
@@ -12,7 +13,8 @@
 //               (crank rate per platform rate c: K ∝ c², range-limited reach
 //               ∝ 1/c), so Q is the stiffness a design delivers per squared
 //               workspace — what the plate geometry adds beyond that trade.
-//               The pick = the threshold design of highest Q
+//               The pick = among the threshold designs within --tie (relative)
+//               of the highest Q, the stiffest (highest J): stability first
 //   pareto      designs no other beats on stability J = min(Kt, Kr), workspace
 //               sMin and dynamics min(aT, aR) (all relative to the built plate)
 // Ratios: Kt/Kr stiffness, aT/aR acceleration, vT/vR speed (×built plate);
@@ -33,9 +35,13 @@ const key = (d) => {
 const raySet = (x) => JSON.stringify([x.refine ?? 3, x.rays.map((r) => r.dir.map((v) => +v.toFixed(9)))]);
 
 function args(argv) {
-  const a = { files: [], threshold: null, json: null };
+  const a = { files: [], threshold: null, json: null, tie: 0.02 };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--threshold' || argv[i] === '--json') a[argv[i].slice(2)] = argv[++i];
+    else if (argv[i] === '--tie') {
+      a.tie = Number(argv[++i]);
+      if (!(a.tie >= 0 && a.tie < 1)) throw new Error(`--tie ${argv[i]}: want 0 <= tie < 1`);
+    }
     else if (argv[i].startsWith('--')) throw new Error(`bad argument ${argv[i]}`);
     else a.files.push(argv[i]);
   }
@@ -101,8 +107,12 @@ function main() {
     const ranked = out.threshold.filter((r) => !r.missing).sort((x, y) => y.Q - x.Q);
     for (const r of out.threshold.filter((x) => x.missing)) console.log(`  e${r.design.e} r${r.design.r} β${r.design.beta}: no full-model data`);
     for (const r of ranked) console.log(`  ${fmt(r)}`);
-    out.pick = ranked[0] ?? null;
-    if (out.pick) console.log(`\npick: e${out.pick.design.e} r${out.pick.design.r} β${out.pick.design.beta} (Q ${out.pick.Q.toFixed(2)}; built plate 1)`);
+    const tied = ranked.filter((r) => r.Q >= (1 - a.tie) * (ranked[0]?.Q ?? 0));
+    out.pick = tied.reduce((b, r) => (b === null || r.J > b.J ? r : b), null);
+    if (out.pick) {
+      console.log(`\npick: e${out.pick.design.e} r${out.pick.design.r} β${out.pick.design.beta} (Q ${out.pick.Q.toFixed(3)},`
+        + ` J ${out.pick.J.toFixed(3)}: stiffest of ${tied.length} within ${a.tie * 100}% of the best Q ${ranked[0].Q.toFixed(3)}; built plate 1)`);
+    }
   }
   console.log(`\n${rows.length} valid designs; Pareto on J = min(Kt, Kr), sMin, min(aT, aR) (${out.pareto.length}):`);
   for (const r of [...out.pareto].sort((x, y) => y.J - x.J)) console.log(`  ${fmt(r)}`);

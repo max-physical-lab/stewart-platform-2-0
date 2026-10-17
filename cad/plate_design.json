@@ -1,7 +1,7 @@
 {
- "r": 120,
- "beta": 9,
+ "r": 117.5,
+ "beta": 8.9,
  "e": 5,
- "radius": 139.7,
- "note": "design/threshold.mjs + select.mjs 2026-10-17: smallest collision-free beta (stiffest plate) at the r where translational and rotational stiffness gain balance; e = 5 mm moves the binding limit off the gearbox; 212-ray verified. docs/mechanics.md §5"
+ "radius": 137.2,
+ "note": "design/threshold.mjs (0.1 deg) + 212-ray refine-6 check + select.mjs 2026-10-17: smallest collision-free beta (stiffest plate per r); among the threshold designs the highest Q = J*sMin^2, ties within 2 % to the stiffer (r 115 beta 9.1 Q 0.986 vs r 117.5 beta 8.9 Q 0.981, J 0.907 vs 0.957); e = 5 mm moves the binding limit off the gearbox. docs/mechanics.md section 5"
 }

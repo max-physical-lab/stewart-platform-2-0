@@ -4,7 +4,9 @@
         [--select select.json] [--es E1,E2,...]
 
 Studies are merged per design (r, beta, e): later files add or override
-fields, so coverage, full-model and home-only runs of the same design combine.
+fields, so coverage, full-model and home-only runs of the same design combine
+(as design/select.mjs: a run without rays never hides coverage, a run with
+rays but no full model drops the earlier fullReach).
 Figures, versus the pair half-angle beta, one line per joint radius r, at
 total crank extension E (default the built one, web/assets/rig.json):
   study_coverage.png    workspace coverage s_min (1 = the whole task workspace)
@@ -20,6 +22,10 @@ and over the extensions --es (default every one in the data):
                         extensions; dashed: constant Q = J s^2 (the
                         select.mjs criterion) through the built plate and
                         through the pick
+  study_ridge.png       with --select: along the threshold of each extension,
+                        Q, J = min(Kt, Kr) and (s_min / built)^2 vs r; the
+                        band marks Q within --tie of the best (a tie goes to
+                        the stiffer design)
 """
 
 from __future__ import annotations
@@ -179,6 +185,30 @@ def frontier(sel: dict, out: Path, pick, es: list) -> None:
          r"Stability $\min(K_t, K_r)$ / built plate", fontsize=7, loc="upper right")
 
 
+def ridge(sel: dict, out: Path, pick, es: list, tie: float) -> None:
+    """Q = J (s/s0)^2 and its two factors along the threshold, per extension."""
+    fig, ax, _ = create_figure(dpi=300)
+    s0 = sel["base"]["sMin"]
+    rows = [t for t in sel["threshold"] if not t.get("missing")]
+    best = max(t["Q"] for t in rows)
+    ax.axhspan((1 - tie) * best, best, color="0.9", lw=0, label=rf"$Q$ within {tie:.0%} of the best")
+    for i, e in enumerate(es):
+        pts = sorted((t["design"]["r"], t["Q"], t["J"], (t["sMin"] / s0) ** 2) for t in rows if t["design"]["e"] == e)
+        c = colour(i, len(es))
+        sfx = rf", $e = {e:g}$ mm" if len(es) > 1 else ""
+        for k, (ls, mk, lab) in enumerate([("-", "o", "$Q$"), ("--", "s", r"$J = \min(K_t, K_r)$"),
+                                          (":", "^", r"$(s_{\min}/s_{\min,0})^2$")], start=1):
+            ax.plot([p[0] for p in pts], [p[k] for p in pts], ls=ls, marker=mk, ms=4, lw=1.5, color=c, label=lab + sfx)
+    hit = [t for t in rows if pick and key({"design": t["design"]}) == pick]
+    if hit:
+        ax.plot([hit[0]["design"]["r"]], [hit[0]["Q"]], marker="o", ms=12, mfc="none", mec="tab:red", mew=1.8,
+                ls="none", label="chosen")
+    b = sel["base"]["design"]
+    save(fig, ax, out, "study_ridge.png", r"Plate joint radius $r$ (mm)",
+         rf"Relative to $r = {b['r']:.4g}$, $\beta = {b['beta']:.4g}^\circ$, $e = {b['e']:g}$",
+         fontsize=7, loc="lower right")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("out", type=Path)
@@ -187,6 +217,7 @@ def main() -> None:
     ap.add_argument("--es", type=lambda s: [float(v) for v in s.split(",")], help="extensions in the threshold/frontier figures")
     ap.add_argument("--pick", type=lambda s: tuple(round(float(v), 3) for v in s.split(",")))
     ap.add_argument("--select", type=Path, help="select.mjs --json output")
+    ap.add_argument("--tie", type=float, default=0.02, help="ridge figure: Q band counted as a tie")
     a = ap.parse_args()
     if a.pick is not None and len(a.pick) != 3:
         ap.error("--pick R,BETA,E")
@@ -219,6 +250,7 @@ def main() -> None:
     threshold(rows, a.out, sel, es_thr)
     if sel:
         frontier(sel, a.out, a.pick, es_front)
+        ridge(sel, a.out, a.pick, es_front, a.tie)
 
 
 if __name__ == "__main__":

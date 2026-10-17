@@ -27,7 +27,7 @@ Viewer 是**純觀看**的：頁面上沒有任何互動元件，由 agent 透�
 | closed-form IK + 分支追蹤 | 六腿閉合驗證：位置 1e-6 mm、旋轉 1e-5 rad；連續性測試 |
 | 頂座鎖上頂板（螺栓孔約束） | 殘差 0 mm；R3 垂直 |
 | 零件級碰撞偵測 + 關節極限 + 視覺檢查 | `twin.inspect(pose)`、`npm run collide`、`npm run limits` |
-| 頂板重新設計（原設計同對腿在 home 互撞） | r=120 mm、β=9°、曲柄延伸 e=5 mm、頂板 Ø279.4：最小的無碰撞 β（剛性最高，間隙 ≥1.5 mm），剛性為 β=29° 設計的 ×7、最差方向工作空間 0.51；取捨與備選見 [`docs/mechanics.md`](docs/mechanics.md) §5；STEP：`cad/out/moving_plate.step` |
+| 頂板重新設計（原設計同對腿在 home 互撞） | r=117.5 mm、β=8.9°、曲柄延伸 e=5 mm、頂板 Ø274.4：最小的無碰撞 β（剛性最高，間隙 ≥1.5 mm；0.1°、212 條射線確認），剛性為 β=29° 設計的 ×7.5 / ×6.8、最差方向工作空間 0.52；選法與數字見 [`docs/mechanics.md`](docs/mechanics.md) §5；STEP：`cad/out/moving_plate.step` |
 | 1:16 皮帶齒輪箱裝上六腿 | 由 `cad/full_gearbox.step` 量出 GT2 20→80→20→80、中心距 60 mm；奇數腿鏡像；viewer 中馬達輪 16×、中間軸 4× 跟著曲柄轉 |
 | SERVO42D 位置模式模型 | 擬合 bench 數據（步階 RMS 7.1 %，正弦追蹤增益誤差 ≤ 3 %）→ `web/assets/servo.json` |
 | 馬達 → 平台完整模擬 | F5 串流 → 六顆伺服 → 齒輪箱 → 閉鏈剛體動力學 → FK；`npm run sim`、`twin.simulate('sway')`；結論見 [`docs/mechanics.md`](docs/mechanics.md) |
@@ -36,10 +36,10 @@ Viewer 是**純觀看**的：頁面上沒有任何互動元件，由 agent 透�
 | 未決（多數需要使用者決定，見 [`docs/hardware/README.md`](docs/hardware/README.md)） |
 |---|
 | 馬達型號（CAD 用的是 SERVO42D）、控制器、CAN 位址 ↔ 腿的對應 |
-| 曲柄在可達工作空間擺動 −34°…+35°，超出單圈編碼器在 N=16 下的唯一範圍 ±11.25° → 需要多圈或歸零方案 |
+| 曲柄在可達工作空間擺動 −34.3°…+34.6°，超出單圈編碼器在 N=16 下的唯一範圍 ±11.25° → 需要多圈或歸零方案 |
 | 轉子慣量 J0 與負載下轉矩上限（絕對轉矩數字的唯一主要未知，實驗 E1） |
 | 任務工作空間的大小（目前假設 ±25 mm、±15° 傾斜、±20° yaw） |
-| 工作空間邊界：現行頂板只剩 R1 關節極限（`crank_yoke` 夾具 ↔ 連桿端板）擋住，最差方向到任務空間的 0.51；要更大只能拿剛性換（[`docs/mechanics.md`](docs/mechanics.md) §5 備選 B），或放寬 R1（腿部零件，不在頂板範圍內） |
+| 工作空間邊界：現行頂板只剩 R1 關節極限（`crank_yoke` 夾具 ↔ 連桿端板）擋住，最差方向到任務空間的 0.52；要更大只能拿剛性換（[`docs/mechanics.md`](docs/mechanics.md) §5 門檻外的設計），或放寬 R1（腿部零件，不在頂板範圍內） |
 | Type-II 奇異面的完整分布、減速箱背隙 |
 
 ## 文檔
