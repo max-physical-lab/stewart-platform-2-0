@@ -100,6 +100,10 @@
 | 92 | ![](92-type-cm-mono-move.jpg) | 字體改成 Computer Modern（CMU Serif：文字、按鈕）＋ JetBrains Mono（標題、數字、儀表）。Move 進行中再按一次 Go 會被拒絕（「still moving」）：min-jerk 必須從靜止出發；狀態面板加上一句說明現在發生什麼 |
 | 93 | ![](93-type-cm-mono-script.jpg) | Script（sway）在新字體下；圖表加上單位、每秒格線與時間標籤（−4 … 0 s） |
 | 94 | ![](94-type-cm-mono-dark.jpg) | 深色主題：ghost 有自己的深色 token（`--stage-ghost` #8fc3ea），切換主題時跟著更新 |
+| 95 | ![](95-method-plate-e5-q-vs-r.png) | 規格驅動的 plate-e5 研究（`design/studies/plate-e5.json`，`node design/run.mjs`）：沿門檻的 Q vs r。空心＝篩選（32 條射線），實心＝認證（212 條、refine 6），灰三角＝認證層 Q 的上界（篩選剛性 × 可達上界，可達上界取篩選 s 與 212 條射線 IK 停點的較小者）；上界碰到平手帶（最佳 2 % 內）的 6 點才認證。選出 r117.5 β8.9 e5（Q 0.980、J 0.957、s_min 0.522），與 §5 相同 |
+| 96 | ![](96-method-plate-e5-cost.png) | 同一決策兩種射線（合併 main 後的程式碼，各自冷快取、依序跑）：步進射線＋篩選上界（`design/studies/plate-e5-walk.json`）篩選 12 點、認證 8 點，331 s、CPU 1935 s；根求解射線＋IK 上界（`plate-e5.json`）篩選 11 點、認證 6 點，178 s、CPU 887 s。選出的設計與數值相同。CPU 是行程時間，含 worker 執行緒，與 `time` 一致；牆鐘受機器上其他工作影響 |
+| 97 | ![](97-funnel-legs-6d-trace.png) | 六變數漏斗（`design/studies/legs-6d.json`：r、e、rod、crank、γ、ρ，β 取最小無碰撞值）每個門檻設計的 Q，依評分順序：代理（淺綠方塊，80 個）→ 網格篩選（藍綠圓，42 個；開頭幾個是各變數端點的校準點）→ 認證（深紫菱形，26 個），紅線＝目前最佳認證 Q。最佳認證 Q 由 1.91 升到 2.33 後，選中設計鄰點的篩選與認證（認證階段後段的藍綠圓）再把它推到 2.39：r117.5 e15 rod185 crank76.8 γ19.0 ρ165.7 β9.1（J 0.789、s_min 0.909），落在 e、rod、crank 的上界 |
+| 98 | ![](98-funnel-legs-6d-proxy-vs-screen.png) | 代理（20 條射線，網格只含 5 組決定性零件對）vs 網格篩選（32 條射線、完整碰撞器），17 個兩層都評分的門檻設計。門檻：兩層都追過的 22 點中 21 點相同（含 5 點兩層都無有效 β；1 點差 0.1°），misses 為空。Q 代理系統性偏高，是射線較少的結果，不是碰撞漏判：差最大的點（篩選 1.13、代理 1.55）上，篩選的最差射線（s 0.641，連桿撞馬達座）不在代理的 20 條裡；共有射線的 s 逐條相同（0.750、0.773） |
 
 ## 結論
 
