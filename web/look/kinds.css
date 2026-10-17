@@ -12,6 +12,7 @@
 .panel { --kind: var(--kind-observe); --lift: var(--panel-shadow); }
 .sys { --kind: var(--kind-system); --lift: var(--card-shadow); }
 .floating { --lift: var(--float-shadow); }
+.floating.dragging { --lift: var(--float-shadow), 0 28px 60px rgba(0, 0, 0, 0.25); }
 .card, .panel, .sys { box-shadow: inset 3px 0 0 var(--kind), var(--lift); }
 
 /* the title: mark, name, then the last of it (a legend, the fold button) at the right */
@@ -23,6 +24,11 @@
 .card > h2::before { clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .panel > h2::before { background: none; box-shadow: inset 0 0 0 1.5px var(--kind); border-radius: 50%; }
 .sys .title h1::before { display: inline-block; margin-right: 8px; vertical-align: 0.12em; border-radius: 1.5px; }
+
+/* movable: a grip (six dots) before the title's button, where the title is dragged from */
+.floating > h2 > .grip { flex: none; width: 8px; height: 12px; margin-left: auto; margin-right: 2px; opacity: 0.7;
+  background: radial-gradient(circle, currentColor 1px, transparent 1.4px) 0 0 / 4px 4px; }
+.floating > h2 > .grip + .btn { margin-left: 6px; }
 
 /* ---------- system: a frosted surface of its own ---------- */
 .sys { background: var(--sys); border: 1px solid var(--sys-line); border-radius: var(--radius-card);

@@ -6,7 +6,8 @@
 // userData.inShot): no ghost, heat map, pedestal or pick glow; over it, the
 // host's detection of the ball (mark).
 //
-// A floating dark panel: drag it by its title, collapse it to the title,
+// A floating dark panel (look/kinds.css .floating: a grip in its title, a
+// higher lift than the docked ones): drag it by its title, collapse it to the title,
 // widen it from its corner, try another lens with the FOV slider (across the
 // spec's axis, e.g. diagonal; "spec" goes back to the lens). Where it is, its
 // width, FOV and whether it is open are remembered in this browser (a
@@ -48,7 +49,8 @@ export function eyeCam(app) {
   const canvas = el('canvas', { style: `aspect-ratio: ${rw} / ${rh}` });
   const ctx = canvas.getContext('2d', { alpha: false });
   const toggle = el('button', { class: 'btn', title: 'collapse / expand' }, '–');
-  const title = el('h2', { title: 'drag to move' }, el('span', {}, 'Camera ', el('small', {}, cam.model)), toggle);
+  const title = el('h2', { title: 'drag to move' }, el('span', {}, 'Camera ', el('small', {}, cam.model)),
+    el('span', { class: 'grip', 'aria-hidden': 'true' }), toggle);
   const fov = el('input', { type: 'range', min: FOV_RANGE[0], max: FOV_RANGE[1], step: 1,
     title: `field of view across the sensor ${cam.fov_axis} (lens spec ${cam.fov_deg}°)` });
   const fovOut = el('output');
@@ -58,7 +60,7 @@ export function eyeCam(app) {
     el('p', {}, `${rw}×${rh} · lens ${cam.fov_deg}° ${cam.fov_axis} · pinhole, no refraction`));
   // folds both ways to its title (look/components.css .fold.x); the view keeps its size meanwhile
   const body = el('div', { class: 'fold x' }, el('div', {}, view));
-  const root = el('section', { class: 'panel eyecam' }, title, body);
+  const root = el('section', { class: 'panel eyecam floating' }, title, body);
   document.body.append(root);
 
   // a phone: collapsed, at the bottom left (the docks fill the top; place() keeps it inside)
