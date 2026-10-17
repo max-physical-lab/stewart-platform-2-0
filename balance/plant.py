@@ -10,16 +10,22 @@ web/assets/stewart.xml (twin/mjcf.py) with, at load (MjSpec):
 - the timestep set to the servo's DT (1e-4 s), so the drive runs as fitted;
 - a ball (balance/ball.py) on the plate collider, with quadratic air drag.
 
-No host here: the drives take F5 frames (`f5`, motor angles relative to
-home) and hold their last one; the firmware that turns the host's crank
-angles into F5 frames, and the host itself, are host/machine.py and
-host/host.py. A plant nobody commands holds home.
+No host here: the drives (balance/drive.py: a SERVO42D each, with its
+enable state and protections) take frames (`f5` to all, or `drives[i]`)
+and hold their last target; the firmware that turns the host's crank angles
+into frames, and the host itself, are host/machine.py and host/host.py.
+`powered`: the drives start enabled, zeroed at home (a booted machine: a
+plant nobody commands holds home); else disabled, the shaft free. A
+disabled drive gives no torque: the cranks are back-driven by the load
+against the motor's detent and friction (`DETENT`, `FRICTION`: placeholders,
+docs/simulation.md).
 Units: the API speaks mm, deg (poses) and s; MuJoCo runs in m, rad.
 """
 
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import mujoco
@@ -28,15 +34,25 @@ import numpy as np
 from .ball import BALLS, Ball, add_ball, drag, park, unpark
 from .kin import pose_of
 from .params import drive
-from .servo import Servo, ceiling, load
+from .drive import Drive
+from .servo import ceiling, load
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 MM = 1e-3
 
 
+# A disabled drive's shaft (motor side): a hybrid stepper's detent, period one
+# full step (200/turn), and Coulomb friction (smoothed below OMEGA_C).
+# PLACEHOLDERS, both 0 until measured (mechanics.md E5): 0 is the worst case
+# for safety (a released platform falls freely). Gravity needs 0.010 N·m at
+# the motor to back-drive a crank at home (measured on this plant), less than
+# a typical NEMA17 detent (0.015–0.03 N·m): the real one may hold itself.
+DETENT, DETENTS = 0.0, 200
+FRICTION, OMEGA_C = 0.0, 0.5  # N·m, rad/s
+
 class Plant:
     def __init__(self, ball: Ball | str | None = "golf", td=None, xml: Path = ASSETS / "stewart.xml",
-                 rig: dict | None = None):
+                 rig: dict | None = None, powered: bool = True, abs0=None):
         rig = rig or json.loads((xml.parent / "rig.json").read_text())
         self.servo_p, fixed = load()
         self.drive = drive(rig, fixed["j0"])
@@ -64,7 +80,10 @@ class Plant:
         plate = self.m.geom("plate")
         self.plate_top = (plate.pos[2] + plate.size[1]) / MM  # mm above the plate body origin
         td = [None] * self.n if td is None else td
-        self.servos = [Servo(self.servo_p, 0.0, td[i]) for i in range(self.n)]
+        abs0 = np.zeros(self.n) if abs0 is None else abs0
+        self.drives = [Drive(self.servo_p, td[i], abs0[i]) for i in range(self.n)]
+        for dv in self.drives:
+            dv.enabled = powered
         self.push = np.zeros(3)  # N (world) on the ball's center: a disturbance (a finger, wind)
         self.wrench = np.zeros(6)  # N, N·m (world) on the platform about its center: a disturbance
         self.s, self.alpha = 0, np.zeros(self.n)
@@ -83,8 +102,8 @@ class Plant:
     def f5(self, targets, speed: float, acc: int) -> None:
         """One F5 frame to every drive now: motor angles (rad, relative to
         home), speed (RPM), acc (0–255)."""
-        for sv, x in zip(self.servos, targets):
-            sv.command(self.t, float(x), speed, acc)
+        for dv, x in zip(self.drives, targets):
+            dv.f5(self.t, float(x), speed, acc)
 
     def cranks(self) -> tuple[np.ndarray, np.ndarray]:
         """Crank angles (rad, MJCF A qpos) and rates (rad/s): the encoders' truth."""
@@ -99,11 +118,15 @@ class Plant:
         """One servo step: drives, air drag, physics."""
         t, N, d = self.t, self.drive["ratio"], self.d
         q, qd = d.qpos[self.a_adr] - self.q0, d.qvel[self.a_dof]
-        for i, sv in enumerate(self.servos):
-            a = self.alpha[i] = sv.step(t, N * q[i], N * qd[i])
+        passive = np.zeros(self.n)  # motor N·m: a disabled drive's detent and friction
+        for i, dv in enumerate(self.drives):
+            th, om = N * q[i], N * qd[i]
+            a = self.alpha[i] = dv.step(t, th, om)
             if a:
-                self.load[i] = max(self.load[i], abs(a) / ceiling(self.servo_p, a, N * qd[i]))
-        d.ctrl[:] = self.j0 * self.alpha
+                self.load[i] = max(self.load[i], abs(a) / ceiling(self.servo_p, a, om))
+            elif not dv.enabled:
+                passive[i] = -DETENT * math.sin(DETENTS * (th + dv.abs0)) - FRICTION * math.tanh(om / OMEGA_C)
+        d.ctrl[:] = self.j0 * self.alpha + passive
         if self.ball:
             drag(self.m, d, self.ball)
             d.xfrc_applied[self.m.body("ball").id, :3] += self.push
