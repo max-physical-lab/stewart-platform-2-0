@@ -49,7 +49,7 @@ from .jsjson import fixed, pretty
 from .kinematic import stop_text
 from .limits import Limits
 from .scene import ASSETS, load_scene
-from .reseed import EXPLORE_N, EXPLORERS, reseed
+from .reseed import EXPLORE_N, EXPLORERS, name, reseed
 from .space import SCAN, Space, run, space_signature
 from .symmetry import crank_at, symmetries
 
@@ -75,7 +75,8 @@ def _extreme(kind: str, index: int, sign: int, seed=None) -> dict:
     P.reset()
     f = run(follow(sp, P, kin["path"], step=SCAN))
     path, mesh = [*kin["path"][: f["reached"] + 1], f["pose"]], kin
-    if f["reached"] < len(kin["path"]) - 1 or f["stop"]:  # the meshes cut the kinematic optimum off
+    if seed is not None or f["reached"] < len(kin["path"]) - 1 or f["stop"]:
+        # the meshes cut the kinematic optimum off, or a seed: an image is no optimum of its own
         mesh = run(climb(sp, P, obj, step=SCAN))
         path += mesh["path"][1:]
     P.reset()
@@ -113,6 +114,13 @@ def _f(x) -> float:
 
 def _label(kind, index, sign) -> str:
     return f"{'+' if sign > 0 else '-'}{AXES[index] if kind == 'axis' else f'crank {index}'}"
+
+
+def _result(fut, what: str):
+    try:
+        return fut.result()
+    except Exception as e:
+        raise RuntimeError(f"motion space {what}: {e}") from e
 
 
 TASKS = Path(__file__).resolve().parent.parent / "design" / "out" / "space_tasks.json"
@@ -160,13 +168,13 @@ def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=None)
             results.append(r)
             print(f"{_label(*task):<10} {r['value']:9.3f} (kinematic {r['passes']['kinematic']:.3f}, "
                   f"scan {r['passes']['mesh']:.3f}) {stop_text(r['stop'])} {r['ms'] / 1000:.1f} s", flush=True)
-        trees = [f.result() for f in trees]
-        nodes = [x for t in trees for x in t["nodes"]]
+        trees = [_result(f, f"explorer {i + 1}") for i, f in enumerate(trees)]
+        nodes = [{**x, "label": f"explore {i + 1}.{k}"} for i, t in enumerate(trees) for k, x in enumerate(t["nodes"])]
         print(f"explorers: {len(nodes)} best nodes, {sum(t['ms'] for t in trees) / 1000:.0f} s", flush=True)
 
         def seeded(jobs):
             futs = [pool.submit(_extreme, *o, seed) for o, seed in jobs]
-            return [f.result() for f in futs]
+            return [_result(f, f"seeded task {_label(*o)}") for f, (o, _) in zip(futs, jobs)]
         results = reseed(results, nodes, G, seeded, lambda o: _label(*o))
         bases = sorted(bases + [f.result() for f in fine], key=lambda r: r["z0"])
     except BaseException:
@@ -196,7 +204,7 @@ def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=None)
     out.write_text(pretty(doc), encoding="utf-8")
     tasks_out.parent.mkdir(parents=True, exist_ok=True)
     tasks_out.write_text(json.dumps({"signature": doc["signature"], "tasks": [
-        {**{k: r[k] for k in ("value", "pose", "path", "passes", "ms")}, "task": _label(*r["objective"]) + (f" ({r['via']})" if "via" in r else ""),
+        {**{k: r[k] for k in ("value", "pose", "path", "passes", "ms")}, "task": name(r, lambda o: _label(*o)),
          "stop": stop_text(r["stop"])} for r in results]}), encoding="utf-8")
     busy = sum(r["ms"] for r in results + bases + trees) / 1000
     print(f"motion space in {time.perf_counter() - t0:.0f} s ({workers} workers, busy {busy:.0f} s)")

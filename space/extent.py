@@ -108,6 +108,8 @@ def climb(space, P, obj, h0: float = 10, hmin: float = 0.5, **walk):
                         d[k] = sign
                         if back:  # a boundary that bulges across the slide stops a straight one within mm
                             d -= g / np.linalg.norm(g)
+                            if np.linalg.norm(d) < 1e-9:  # along the gradient's own axis: no slide
+                                continue
                         slid = yield from move(d, h)
                         mid = P.last()
                         _, pstop, pends = yield from push(h)

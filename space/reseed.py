@@ -23,21 +23,29 @@ def worth(o: tuple, r: dict) -> float:
 
 
 def image(g, r: dict) -> dict:
-    return {"pose": g.pose(r["pose"]), "crankDeg": [crank_at(g, r["crankDeg"], i) for i in range(len(r["crankDeg"]))],
-            "path": [g.pose(p) for p in r["path"]]}
+    """g's image of a result or node, its pose and cranks (the path only for a seed)."""
+    return {"pose": g.pose(r["pose"]), "crankDeg": [crank_at(g, r["crankDeg"], i) for i in range(len(r["crankDeg"]))]}
+
+
+def name(r: dict, label) -> str:
+    """Which result or node: unique (a seeded result names what it came from)."""
+    if "label" in r:
+        return r["label"]
+    return label(r["objective"]) + (f" ({r['via']})" if "via" in r else "")
 
 
 def reseed(results: list, nodes: list, G: list, run_seeded, label, log=print) -> list:
     """results: one per objective ({objective, pose, crankDeg, path, …}); nodes:
     the explorers' ({pose, crankDeg, path}); run_seeded(objectives and seeds) ->
     their results, in order. -> results with each objective's best, then every
-    seeded result (all certified: the extents take the farthest pose of any)."""
+    other result, seeded or replaced (all certified: the extents take the farthest
+    pose of any)."""
     results, pool, tried = list(results), [*results, *nodes], set()
     for rnd in range(1, ROUNDS + 1):
-        jobs = []
+        jobs, ims = [], {(m, g.name): image(g, r) for m, r in enumerate(pool) for g in G}  # once a round
         for n, best in enumerate(results):
             o = best["objective"]
-            cands = [(m, g, image(g, r)) for m, r in enumerate(pool) for g in G if (n, m, g.name) not in tried]
+            cands = [(m, g, ims[m, g.name]) for m, r in enumerate(pool) for g in G if (n, m, g.name) not in tried]
             cands = [c for c in cands if worth(o, c[2]) > worth(o, best) + EPS]
             cands.sort(key=lambda c: -worth(o, c[2]))
             for m, g, im in cands[:SEEDS]:
@@ -45,13 +53,12 @@ def reseed(results: list, nodes: list, G: list, run_seeded, label, log=print) ->
                 jobs.append((n, o, pool[m], g, im))
         if not jobs:
             break
-        found = run_seeded([(o, im["path"]) for _, o, _, _, im in jobs])
+        found = run_seeded([(o, [g.pose(p) for p in r["path"]]) for _, o, r, g, _ in jobs])
         for (n, o, r, g, im), x in zip(jobs, found):
-            src = label(r["objective"]) if "objective" in r else "explore"
-            x = {**x, "objective": o, "via": f"{src} via {g.name}"}
+            x = {**x, "objective": o, "via": f"{name(r, label)} via {g.name}"}
             log(f"round {rnd} {label(o):<9} from {x['via']}:".ljust(46)
                 + f"{o[2] * worth(o, results[n]):9.3f} -> {o[2] * worth(o, x):9.3f} {x['ms'] / 1000:.1f} s")
             pool.append(x)
             if worth(o, x) > worth(o, results[n]):
                 results[n] = x
-    return results + [r for r in pool[len(results) + len(nodes):] if not any(r is b for b in results)]
+    return results + [r for r in pool if "objective" in r and not any(r is b for b in results)]

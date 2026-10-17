@@ -91,3 +91,23 @@ def test_a_climb_gets_past_the_clamps_wall(machine):
     clamps (< 1.5 mm for y in −44…−98 at x = z = 0); the pocket beyond reaches −120.8."""
     res = run(climb(machine, machine.platform(), AxisObjective(1, -1), step=SCAN))
     assert res["value"] > 110, res["value"]
+
+
+def test_reseed_climbs_an_objective_again_from_an_image_that_beats_it(scene):
+    """A result for +x seeds −x through the mirror (x → −x); nothing beats either after; the
+    replaced result stays among the returned (its pose is certified)."""
+    from space.reseed import EPS, reseed
+    G, zero = symmetries(scene.rig), [0.0] * 6
+    r = lambda o, x: {"objective": o, "pose": [x, 0, 20, 0, 0, 0], "crankDeg": [0.0] * 6,  # noqa: E731
+                      "path": [zero, [x, 0, 20, 0, 0, 0]]}
+    plus, minus = r(("axis", 0, 1), 10.0), r(("axis", 0, -1), -10.0 + EPS + 1)
+    calls = []
+
+    def seeded(jobs):  # the climb ends where the seed does
+        calls.append(jobs)
+        return [{"pose": seed[-1], "crankDeg": [0.0] * 6, "path": seed, "ms": 0.0} for _, seed in jobs]
+
+    out = reseed([plus, minus], [], G, seeded, lambda o: f"{'+-'[o[2] < 0]}x", log=lambda *_: None)
+    assert len(calls) == 1 and [o for o, _ in calls[0]] == [("axis", 0, -1)]  # one round, one seed
+    assert out[0] is plus and out[1]["pose"][0] == pytest.approx(-10) and out[1]["via"] == "+x via mirror 0°"
+    assert minus in out[2:]

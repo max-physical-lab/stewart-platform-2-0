@@ -105,7 +105,6 @@ class Safety:
         d = np.asarray(target, float) - a
         n = max(1, math.ceil(max(np.abs(d[:3]).max() / WAY_STEP[0], np.abs(d[3:]).max() / WAY_STEP[1])))
         m.reset()
-        m.forget()  # the target's check is not this walk's
         rule = Exit(m.margin)
         for k in range(n + 1):
             x, at = a + d * k / n, f"{100 * k / n:.0f} %"

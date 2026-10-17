@@ -46,7 +46,6 @@ import mujoco
 import numpy as np
 
 from space.limits import Limits
-from space.scene import load_scene
 from space.trajectory import Walker, place
 from twin.mjcf import LUMP, check
 from twin.proxies import covering, declare, pieces
@@ -164,8 +163,8 @@ def _walk_one(job) -> list:
 def walkers() -> ProcessPoolExecutor:
     """Processes that each hold a Walker (coal holds the GIL), for _walk; stale
     joint tables fail here, with their reason, not as a broken pool."""
-    scene = load_scene()
-    Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog)
+    rig, catalog = (json.loads((ASSETS / f).read_text()) for f in ("rig.json", "catalog.json"))
+    Limits(json.loads((ASSETS / "joint_limits.json").read_text()), rig, catalog)
     return ProcessPoolExecutor(WORKERS, mp_context=get_context("spawn"), initializer=_start)
 
 

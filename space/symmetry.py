@@ -45,7 +45,7 @@ def symmetries(rig: dict) -> list[Symmetry]:
         for k in range(3):
             Q = rot(np.array([0.0, 0, 1]), k * 120 * DEG) @ (MIRROR if mirror else np.eye(3))
             name = f"{'mirror ' if mirror else ''}{k * 120}°"
-            if not np.allclose(Q @ center, center, atol=1e-9):
+            if np.abs(Q @ center - center).max() > 1e-6:  # mm: its effect on an image is at most this
                 raise ValueError(f"symmetry {name}: the plate center {center} is off the machine's axis")
             leg = []
             for p, d in axes:
