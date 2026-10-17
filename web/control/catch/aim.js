@@ -16,7 +16,7 @@ export function fall({ xy, height, v }, r) {
 
 export function makeAim(app) {
   const { v, rig } = app, { THREE } = v;
-  const [cx, cy] = rig.platform.center, top = rig.camera.home_plate_top.z; // the plate's top at home
+  const [cx, cy] = rig.platform.center;
   const root = new THREE.Group();
   root.name = 'catch-aim';
   root.visible = false;
@@ -40,8 +40,8 @@ export function makeAim(app) {
   v.stage.watchTheme(() => { paint(); v.render(); });
 
   return {
-    // throw {xy, height, v}, ball radius r (mm)
-    show(shot, r) {
+    // throw {xy, height, v}, ball radius r, the plate's top at home: z mm (the plant's)
+    show(shot, r, top) {
       const { t, release, land } = fall(shot, r);
       const at = (p) => [cx + p[0], cy + p[1], top + p[2]];
       ball.position.set(...at(release));

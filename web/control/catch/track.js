@@ -1,4 +1,4 @@
-// What the page makes of the live session's frames in Catch mode (pure: no
+// What the page makes of the live session's frames in Balance mode (pure: no
 // DOM, no three): the ball on the plate, and how a catch is going. The host
 // does not judge a catch (the real one would not either); the page does, for
 // its words only, with the host's thresholds (hello.sim: balance/scenarios.py
@@ -28,51 +28,72 @@ export function onPlate(world, pose, center, plateTop, r) {
   return { pos: [l[0], l[1]], gap: l[2] - plateTop - r };
 }
 
-// A throw followed frame by frame. feed(t, ball | null) with ball {pos, gap}
-// (onPlate) -> its state: {phase: 'ready' | 'falling' | 'bouncing' |
-// 'catching' | 'settling' | 'caught' | 'lost', t (s since the throw), r mm
-// from the target (where the balancer keeps the ball: plate frame mm),
-// landedAt, settledAt (s since the throw, the start of the stay that counts),
-// speed (mm/s on the plate, from the last two frames)}.
-// - landed: the gap within landed_mm, or its first rise near the plate (a
-//   bounce can fall between frames); a rise higher up is the plate tilting
-//   away under a falling ball;
+const ARM = 5; // mm: a drop starts ≥ 10 mm up; the ball before it rests or hops lower
+const WAIT = 1; // s of frames without the dropped ball: the drop never came (link down, refused)
+const BOUNCE = 15; // mm: a fall turning to a rise below this is a bounce (≥ one frame of fall at impact)
+
+// Fed every frame, feed(t, ball {pos, gap} (onPlate) | null) -> {phase:
+// 'ready' | 'falling' | 'bouncing' | 'catching' | 'settling' | 'caught' |
+// 'lost', speed (mm/s on the plate, from the last two frames with the ball),
+// and while a drop is followed: t (s since its first frame), r mm from the
+// target (where the balancer keeps the ball: plate frame mm), gap, landedAt,
+// settledAt (s since the first frame, the start of the stay that counts)}.
+// - thrown(): a drop sent; it is followed from the first frame showing the
+//   ball up in the air (or back after none): frames before that still show
+//   the ball before it. None within WAIT s: ready again;
+// - landed: the gap within landed_mm, or a fall turning to a rise below
+//   BOUNCE (the bounce fell between frames); a rise higher up is the plate
+//   tilting away under a falling ball;
 // - caught: on the plate and within settle_mm since settledAt, for dwell s;
-// - lost: the ball gone (the host parks a fallen ball) or off the plate's edge.
-// The frames between thrown() and the drop reaching the host still show the
-// ball before it (or none): a throw starts at the first frame with the ball
-// up in the air (a drop starts ≥ 10 mm high).
+//   the follow ends (ready) when the ball leaves that spot;
+// - lost: the ball gone (the host parks a fallen ball) or off the plate's
+//   edge; a ball back after none is ready again.
 export function makeTracker({ settle_mm, landed_mm, dwell, plate_radius, target = [0, 0] }) {
-  const NEAR = 5; // mm: a rise of the gap below this is a bounce
-  let t0 = null, landedAt = null, settledAt = null, last = null, phase = 'ready', placed = false;
-  const clear = (p) => { t0 = landedAt = settledAt = last = null; phase = p; placed = false; };
+  let phase = 'ready', t0 = null, sent = null, landedAt = null, settledAt = null;
+  let last = null, g1 = null, g2 = null; // the last frame {t, ball}; its gap and the one before (null: no ball)
+  const clear = (p) => { phase = p; t0 = sent = landedAt = settledAt = null; };
+
+  function follow(t, ball) {
+    const s = t - t0, r = Math.hypot(ball.pos[0] - target[0], ball.pos[1] - target[1]);
+    const turned = g1 !== null && g2 !== null && g1 < g2 && ball.gap > g1 && g1 < BOUNCE;
+    if (landedAt === null && (ball.gap <= landed_mm || turned)) landedAt = s;
+    const on = ball.gap <= landed_mm, close = r <= settle_mm;
+    settledAt = on && close ? settledAt ?? s : null;
+    if (Math.hypot(...ball.pos) > plate_radius) phase = 'lost';
+    else if (phase === 'caught' && settledAt === null) clear('ready');
+    else if (landedAt === null) phase = 'falling';
+    else if (settledAt !== null && s - settledAt >= dwell) phase = 'caught';
+    else if (!on) phase = 'bouncing';
+    else phase = close ? 'settling' : 'catching';
+    return phase === 'ready' || phase === 'lost' ? {} : { t: s, r, gap: ball.gap, landedAt, settledAt };
+  }
+
+  function step(t, ball) {
+    if (phase === 'falling' && t0 === null) { // the drop not seen yet
+      sent ??= t;
+      if (ball && (ball.gap > ARM || (last && !last.ball))) { t0 = t; return follow(t, ball); }
+      if (t - sent > WAIT) clear('ready');
+      return phase === 'ready' ? {} : { t: 0 };
+    }
+    if (phase === 'lost' || phase === 'ready') {
+      if (phase === 'lost' && ball && last && !last.ball) clear('ready');
+      return {};
+    }
+    if (!ball) { if (phase === 'caught') clear('ready'); else phase = 'lost'; return {}; } // taken away once caught: over
+    return follow(t, ball);
+  }
+
   return {
-    // a new throw from the next frame on
     thrown() { clear('falling'); },
-    reset() { clear('ready'); },
+    reset() { clear('ready'); last = g1 = g2 = null; },
     feed(t, ball) {
-      if (phase === 'ready') return { phase };
-      if (!ball) {
-        if (placed && phase !== 'lost') phase = 'lost'; // it was on, now it is gone
-        return { phase, t: t0 === null ? 0 : t - t0 };
-      }
-      if (!placed && ball.gap <= NEAR) return { phase, t: 0 }; // the ball before the drop
-      placed = true;
-      t0 ??= t;
-      const s = t - t0, r = Math.hypot(ball.pos[0] - target[0], ball.pos[1] - target[1]);
-      const speed = last && t > last.t ? Math.hypot(ball.pos[0] - last.pos[0], ball.pos[1] - last.pos[1]) / (t - last.t) : 0;
-      if (phase === 'lost' || Math.hypot(...ball.pos) > plate_radius) phase = 'lost';
-      else {
-        if (landedAt === null && (ball.gap <= landed_mm || (last && last.gap < NEAR && ball.gap > last.gap))) landedAt = s;
-        const on = ball.gap <= landed_mm, close = r <= settle_mm;
-        settledAt = on && close ? settledAt ?? s : null;
-        if (landedAt === null) phase = 'falling';
-        else if (settledAt !== null && s - settledAt >= dwell) phase = 'caught';
-        else if (!on) phase = 'bouncing';
-        else phase = close ? 'settling' : 'catching';
-      }
-      last = { t, pos: ball.pos, gap: ball.gap };
-      return { phase, t: s, r, landedAt, settledAt, speed, gap: ball.gap };
+      const speed = ball && last?.ball && t > last.t
+        ? Math.hypot(ball.pos[0] - last.ball.pos[0], ball.pos[1] - last.ball.pos[1]) / (t - last.t) : 0;
+      const out = step(t, ball);
+      g2 = g1;
+      g1 = ball ? ball.gap : null;
+      last = { t, ball };
+      return { phase, speed, ...out };
     },
   };
 }

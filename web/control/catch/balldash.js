@@ -1,8 +1,8 @@
-// The Ball panel of Catch mode (right dock, dark, folds to its title): the
+// The Ball panel of Balance mode (right dock, dark, folds to its title): the
 // ball as it is (the simulated world: --sky, actual) against what the host
 // believes (its filter: --amber), the tilt the balancer commands against
 // its cap, and what the camera last gave the host. Read-only, like the
-// Machine panel; shown only in Catch mode.
+// Machine panel; shown only in Balance mode.
 import { stripChart } from '../chart.js';
 import { el, foldable } from '../ui.js';
 
@@ -20,12 +20,14 @@ export function makeBallDash(right) {
   const tilt = el('div', { class: 'meter' }, el('span', { class: 'muted' }, 'tilt'),
     el('div', { class: 'track' }, fill), val);
   const gap = el('div', { class: 'muted' }, ''), cam = el('div', { class: 'muted' }, '');
-  const root = foldable('panel', 'Ball', 'stewart.ball', true,
+  const root = foldable('panel', 'Ball', 'stewart.ballpanel', true,
     el('h3', {}, 'Off center', el('span', {}, swatch('cool', 'ball'), swatch('hot', 'host'))),
     chart.root, table, tilt, gap, cam);
   root.hidden = true;
-  right.querySelector('.panel')?.after(root); // under the status, above Machine
-  let width = '';
+  const status = right.querySelector('.panel');
+  if (status) status.after(root); // under the status, above Machine
+  else right.append(root);
+  let width = '', tone = '';
 
   return {
     root,
@@ -34,7 +36,8 @@ export function makeBallDash(right) {
       chart.reset();
       for (const row of cells) for (const c of row) c.textContent = '–';
       fill.style.width = width = '0%';
-      val.textContent = gap.textContent = cam.textContent = '';
+      val.textContent = '–';
+      gap.textContent = cam.textContent = '';
     },
     // t: sim s; ball: {pos [x, y] plate mm, gap mm, speed mm/s} | null (the
     // tracker's); host: the frame's (est {pos, vel} | null, setpoint, cam?);
@@ -48,7 +51,8 @@ export function makeBallDash(right) {
       const deg = Math.hypot(host.setpoint[3], host.setpoint[4]); // small angles: the plate's tilt
       const w = tiltMax ? `${Math.min(100, (100 * deg) / tiltMax).toFixed(1)}%` : '0%';
       if (w !== width) fill.style.width = width = w;
-      fill.className = `fill${tiltMax && deg >= tiltMax - 0.05 ? ' alarm' : ''}`;
+      const cls = `fill${tiltMax && deg >= tiltMax - 0.05 ? ' alarm' : ''}`;
+      if (cls !== tone) fill.className = tone = cls;
       put(val, tiltMax ? `${deg.toFixed(1)}° of ${tiltMax}°` : `${deg.toFixed(1)}°`);
       put(gap, !ball ? 'no ball on the plate'
         : ball.gap > 0.5 ? `in the air: ${ball.gap.toFixed(1)} mm above the plate` : 'on the plate');

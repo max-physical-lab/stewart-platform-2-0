@@ -71,9 +71,15 @@ export function eyeCam(app) {
     root.style.top = `${state.y}px`;
   };
 
-  let dirty = true, sky = token('--stage-sky') || '#e6e7e3';
+  let dirty = true, sky, ink, font; // the theme's: the picture's sky, the mark's color and font
+  const theme = () => {
+    sky = token('--stage-sky') || '#e6e7e3';
+    ink = token('--sky') || '#7cc3ee';
+    font = token('--font-mono') || 'monospace';
+  };
+  theme();
   const redraw = () => { dirty = true; v.render(); };
-  v.stage.watchTheme(() => { sky = token('--stage-sky') || sky; redraw(); });
+  v.stage.watchTheme(() => { theme(); redraw(); });
   function open(on) {
     state.open = on;
     shut(body, !on);
@@ -194,20 +200,20 @@ export function eyeCam(app) {
   // on the real lens (rig.json fov_v_deg) and through the acrylic, drawn
   // along its ray, so it lands right whatever FOV this window shows; the
   // picture is a pinhole without refraction, so the two differ by the slabs'
-  // shift (< ~1 mm on the plate). mark: [u, v] px | null (not seen) |
+  // shift (< ~1 mm on the plate). seen: [u, v] px | null (not seen) |
   // undefined (no overlay).
-  let mark;
+  let seen;
   const f = rh / 2 / Math.tan((cam.fov_v_deg * Math.PI) / 360); // the lens, px
   const right = new THREE.Vector3(...cam.right), up = new THREE.Vector3(...cam.up);
   const ray = new THREE.Vector3();
   function drawMark() {
-    if (mark === undefined) return;
+    if (seen === undefined) return;
     const s = canvas.width / 320; // sizes as at the default width
-    ctx.font = `${11 * s}px ${token('--font-mono') || 'monospace'}`;
-    ctx.fillStyle = ctx.strokeStyle = token('--sky') || '#7cc3ee';
+    ctx.font = `${11 * s}px ${font}`;
+    ctx.fillStyle = ctx.strokeStyle = ink;
     ctx.lineWidth = 1.5 * s;
-    if (mark === null) { ctx.fillText('ball not seen', 8 * s, 16 * s); return; }
-    ray.set(...cam.dir).addScaledVector(right, (mark[0] - rw / 2) / f).addScaledVector(up, -(mark[1] - rh / 2) / f);
+    if (seen === null) { ctx.fillText('ball not seen', 8 * s, 16 * s); return; }
+    ray.set(...cam.dir).addScaledVector(right, (seen[0] - rw / 2) / f).addScaledVector(up, -(seen[1] - rh / 2) / f);
     const p = ray.add(eye.position).project(eye); // NDC
     const x = ((p.x + 1) / 2) * canvas.width, y = ((1 - p.y) / 2) * canvas.height, r = 9 * s;
     ctx.beginPath();
@@ -224,8 +230,8 @@ export function eyeCam(app) {
   return {
     root, open, setFov,
     mark(m) {
-      if (m === mark || (m && mark && m[0] === mark[0] && m[1] === mark[1])) return;
-      mark = m;
+      if (m === seen || (m && seen && m[0] === seen[0] && m[1] === seen[1])) return;
+      seen = m;
       redraw();
     },
   };

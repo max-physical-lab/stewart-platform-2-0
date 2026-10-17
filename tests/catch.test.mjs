@@ -1,7 +1,8 @@
 // web/control/catch: the ball on the plate (onPlate) against rotations built
 // by hand; a drop followed through its phases (stale frames before the drop
-// reaches the host, landing, a bounce, settling, caught, lost); the words;
-// the pitcher's envelope (random drops inside it, the disc clamp); the aim's
+// reaches the host, a drop that never comes, landing, a bounce between
+// frames, settling, caught, lost, a new ball after); the words; the
+// pitcher's envelope (random drops inside it, the disc clamp); the aim's
 // fall; the trail's window.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +10,7 @@ import { fall } from '../web/control/catch/aim.js';
 import { clampDisc, randomDrop } from '../web/control/catch/pitcher.js';
 import { catchStatus } from '../web/control/catch/status.js';
 import { makeTracker, onPlate, plateRotation } from '../web/control/catch/track.js';
-import { keep } from '../web/control/catch/trail.js';
+import { stale } from '../web/control/catch/trail.js';
 
 const DEG = Math.PI / 180;
 const C = [0, 0, 148.568], TOP = 43, R = 21.35;
@@ -90,12 +91,13 @@ test('tracker: a bounce lands it; leaving the settle radius restarts the dwell',
     ['falling', 'falling']);
 });
 
-test('tracker: lost when the ball goes or rolls off the edge; reset is ready again', () => {
+test('tracker: lost when the ball goes or rolls off the edge; a new ball or reset is ready again', () => {
   const gone = makeTracker(JUDGE);
   gone.thrown();
   run(gone, [[0, { pos: [0, 0], gap: 20 }], [0.1, { pos: [0, 0], gap: 0 }]]);
   assert.equal(gone.feed(0.2, null).phase, 'lost');
-  assert.equal(gone.feed(0.3, { pos: [0, 0], gap: 0 }).phase, 'lost'); // stays lost
+  assert.equal(gone.feed(0.25, null).phase, 'lost');
+  assert.equal(gone.feed(0.3, { pos: [0, 0], gap: 0 }).phase, 'ready'); // Place: a new ball, nothing followed
   const edge = makeTracker(JUDGE);
   edge.thrown();
   run(edge, [[0, { pos: [0, 0], gap: 20 }], [0.1, { pos: [100, 0], gap: 0 }]]);
@@ -118,20 +120,21 @@ test('catchStatus: words and tones for every phase, nothing when nothing is foll
   assert.equal(catchStatus({ phase: 'ready' }, { settle_mm: 5 }), null);
 });
 
-test('randomDrop stays inside the envelope (after the card truncates to 0.1)', () => {
+test('randomDrop stays inside the envelope, and so does the card truncating it to 0.1', () => {
   const env = { r_mm: 60, height_mm: [10, 40], v_max_mm_s: 200 / Math.SQRT2 };
   let seed = 1;
   const rng = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   const trunc = (x) => Math.trunc(x * 10) / 10;
   for (let i = 0; i < 2000; i++) {
     const d = randomDrop(env, rng);
-    assert.ok(Math.hypot(...d.xy.map(trunc)) <= env.r_mm);
-    assert.ok(Math.hypot(...d.v.map(trunc)) <= env.v_max_mm_s);
+    assert.ok(Math.hypot(...d.xy) <= env.r_mm + 1e-9 && Math.hypot(...d.xy.map(trunc)) <= env.r_mm);
+    assert.ok(Math.hypot(...d.v) <= env.v_max_mm_s + 1e-9 && Math.hypot(...d.v.map(trunc)) <= env.v_max_mm_s);
     assert.ok(d.height >= 10 && d.height <= 40);
   }
-  // the edges: rng 1⁻ reaches the rim less the 0.1
+  // the edge: rng 1⁻ reaches the rim; truncated toward 0, it stays on or inside
   const edge = randomDrop(env, () => 1 - 1e-12);
-  close(Math.hypot(...edge.xy), 59.9, 1e-6);
+  close(Math.hypot(...edge.xy), 60, 1e-6);
+  assert.ok(Math.hypot(...edge.xy.map(trunc)) <= 60);
 });
 
 test('clampDisc: inside unchanged; the moved axis gives way', () => {
@@ -154,10 +157,11 @@ test('fall: free fall from the release height, carried sideways by v', () => {
   close(f.land[2], 21.35);
 });
 
-test('trail keeps the last second, in order', () => {
-  const pts = [0, 0.3, 0.6, 0.9, 1.2, 1.5].map((t) => [t, t, 0, 0]);
-  assert.deepEqual(keep(pts, 1.5).map((p) => p[0]), [0.6, 0.9, 1.2, 1.5]);
-  assert.equal(keep(pts, 0.9), pts); // nothing to drop: the same array
+test('trail keeps the last second', () => {
+  const times = [0, 0.3, 0.6, 0.9, 1.2, 1.5];
+  assert.equal(stale(times, 6, 1.5), 2); // 0 and 0.3 are out
+  assert.equal(stale(times, 6, 0.9), 0);
+  assert.equal(stale(times, 3, 5), 3); // all of the first three
 });
 
 test('tracker: r is from the balancer target; the edge from the plate center', () => {
@@ -168,4 +172,41 @@ test('tracker: r is from the balancer target; the edge from the plate center', (
   assert.equal(s[1].phase, 'settling');
   assert.equal(tr.feed(0.2, { pos: [139, 0], gap: 0 }).phase, 'catching'); // 119 mm off, still on
   assert.equal(tr.feed(0.3, { pos: [141, 0], gap: 0 }).phase, 'lost');
+});
+
+test('tracker: a drop that never shows is given up after a second; speed in every phase', () => {
+  const tr = makeTracker(JUDGE);
+  assert.equal(tr.feed(0, { pos: [10, 0], gap: 0 }).speed, 0);
+  const rolling = tr.feed(0.1, { pos: [20, 0], gap: 0 });
+  assert.equal(rolling.phase, 'ready');
+  close(rolling.speed, 100); // nothing followed, still measured
+  tr.thrown(); // the link was down: the ball rolls on, never dropped
+  assert.equal(tr.feed(0.2, { pos: [30, 0], gap: 0 }).phase, 'falling');
+  assert.equal(tr.feed(1.1, { pos: [40, 0], gap: 0 }).phase, 'falling');
+  assert.equal(tr.feed(1.3, { pos: [42, 0], gap: 0 }).phase, 'ready');
+});
+
+test('tracker: a bounce between frames at impact speed lands it; caught, then moved on, ends the follow', () => {
+  const tr = makeTracker(JUDGE);
+  tr.thrown();
+  // 40 mm drop seen at 60 Hz: 30, 18, 7 mm, the impact and the hop between frames, then 9 mm up
+  const s = run(tr, [[0, { pos: [0, 0], gap: 30 }], [0.017, { pos: [0, 0], gap: 18 }], [0.034, { pos: [0, 0], gap: 7 }],
+    [0.051, { pos: [0, 0], gap: 9 }]]);
+  assert.deepEqual(s.map((x) => x.phase), ['falling', 'falling', 'falling', 'bouncing']);
+  run(tr, [[0.2, { pos: [1, 0], gap: 0 }], [0.75, { pos: [1, 0], gap: 0 }]]);
+  assert.equal(tr.feed(0.8, { pos: [1, 0], gap: 0 }).phase, 'caught');
+  assert.equal(tr.feed(1.0, { pos: [20, 0], gap: 0 }).phase, 'ready'); // flicked away: no longer this drop's
+});
+
+test('every catch module loads (the DOM ones too: no DOM is touched at import)', async () => {
+  const { makeCatch } = await import('../web/control/catch/view.js');
+  assert.equal(typeof makeCatch, 'function');
+});
+
+test('tracker: a caught ball taken away is the follow over, not lost', () => {
+  const tr = makeTracker(JUDGE);
+  tr.thrown();
+  run(tr, [[0, { pos: [0, 0], gap: 20 }], [0.1, { pos: [1, 0], gap: 0 }]]);
+  assert.equal(tr.feed(0.7, { pos: [1, 0], gap: 0 }).phase, 'caught');
+  assert.equal(tr.feed(0.8, null).phase, 'ready');
 });

@@ -1,9 +1,10 @@
-// Balance mode's catch: the pitcher card (aimed drops), its aim sketched in
-// the scene, the ball's last second of path, the Ball panel, the host's
-// detection over the camera window, and the words of a drop followed from
-// release to caught or lost. Fed by the page's link (no transport here):
-// hello(m) on every connect, frame(f) on every frame. The ball itself and the
-// host's estimate ring are web/ball.js's (the page draws them in every mode).
+// The pitcher and Balance mode's catch: the pitcher card (every mode: aimed
+// drops), and in Balance its aim sketched in the scene, the ball's last
+// second of path, the Ball panel, the host's detection over the camera
+// window, and the words of a drop followed from release to caught or lost.
+// Fed by the page's link (no transport here): hello(m) on every connect,
+// frame(f) on every frame. The ball itself and the host's estimate ring are
+// web/ball.js's (the page draws them in every mode).
 import { makeAim } from './aim.js';
 import { makeBallDash } from './balldash.js';
 import { pitcherCard } from './pitcher.js';
@@ -17,16 +18,16 @@ const JUDGE = { settle_mm: 5, landed_mm: 0.5, dwell: 0.5 };
 const FLYING = new Set(['falling', 'bouncing', 'catching', 'settling']);
 
 // sim(action, extra): the link's simulated-world action; right: the right
-// dock (the Ball panel goes under the status); eye: the camera window
-// (eyecam.js), for its mark (or later: useEye, as it is placed after the docks).
-export function makeCatch(app, { sim, right, eye = null }) {
+// dock (the Ball panel goes under the status). The camera window (eyecam.js,
+// placed after the docks) comes later: useEye.
+export function makeCatch(app, { sim, right }) {
   const center = app.rig.platform.center;
   const aim = makeAim(app), trail = makeTrail(app.v), panel = makeBallDash(right);
-  let on = false, world = null, judge = JUDGE, tiltMax = null, tracker = null;
+  let on = false, eye = null, world = null, judge = JUDGE, tiltMax = null, tracker = null;
   let shot = null, dropH = null, radius = null, kind = null, simT = 0, state = { phase: 'ready' };
 
   const sketch = () => {
-    if (on && shot && radius && !FLYING.has(state.phase)) aim.show(shot, radius);
+    if (on && shot && radius && world && !FLYING.has(state.phase)) aim.show(shot, radius, center[2] + world.plateTop);
     else aim.hide();
   };
   function reset() { tracker?.reset(); state = { phase: 'ready' }; trail.clear(); panel.reset(); sketch(); }
@@ -38,14 +39,15 @@ export function makeCatch(app, { sim, right, eye = null }) {
   return {
     card,
     useEye: (e) => { eye = e; },
-    // hello: {sim: {balls, kind, plateTop, drop?, settle_mm?, …} | absent, balance: {target, tiltMax}}
+    // hello: {sim: {balls, kind, plateTop, drop?, landed_mm?, dwell?} | absent, balance: {target, settle?, tiltMax?}}
     hello(m) {
       world = m.sim ?? null;
       tiltMax = m.balance?.tiltMax ?? null;
       judge = Object.fromEntries(Object.entries(JUDGE).map(([k, x]) => [k, world?.[k] ?? x]));
-      tracker = makeTracker({ ...judge, plate_radius: app.rig.platform.radius, target: m.balance?.target });
-      state = { phase: 'ready' };
+      judge.settle_mm = m.balance?.settle ?? judge.settle_mm;
+      tracker = makeTracker({ ...judge, plate_radius: app.rig.platform.radius, target: m.balance?.target ?? [0, 0] });
       card.configure(world);
+      reset();
     },
     // Balance mode shown or left
     show(o) {
@@ -56,6 +58,7 @@ export function makeCatch(app, { sim, right, eye = null }) {
       sketch();
     },
     frame(f) {
+      card.frame(f);
       const s = f.sim, h = f.host;
       if (!s || !world) return;
       if (s.kind !== kind || s.t < simT) { kind = s.kind; radius = s.radius; reset(); } // a new plant: no drop to follow
@@ -66,8 +69,8 @@ export function makeCatch(app, { sim, right, eye = null }) {
       if (FLYING.has(was) !== FLYING.has(state.phase)) sketch();
       if (!on) return;
       trail.push(s.t, s.ball?.pos ?? null);
-      panel.update(s.t, ball && { ...ball, speed: state.speed ?? 0 }, h, tiltMax);
-      if (h.cam !== undefined) eye?.mark(h.cam?.px ?? null);
+      panel.update(s.t, ball && { ...ball, speed: state.speed }, h, tiltMax);
+      eye?.mark(h.cam === undefined ? undefined : h.cam?.px ?? null); // undefined: a host that does not say
     },
     // the panel's words while a drop is followed, else the page's own (base)
     status(base) {
@@ -75,5 +78,6 @@ export function makeCatch(app, { sim, right, eye = null }) {
       const c = catchStatus(state, { settle_mm: judge.settle_mm, height: dropH });
       return c ? { ...c, detail: base.detail } : base;
     },
+    failed: card.failed,
   };
 }
