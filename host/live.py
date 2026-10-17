@@ -32,6 +32,7 @@ from balance.plant import Plant
 from balance.scenarios import lag
 from balance.sensor import Sensor
 
+from .firmware import TICK as FW_TICK
 from .host import Hold, Host
 from .machine import SimMachine
 from .modes import Balance
@@ -48,6 +49,7 @@ TICK = 0.004  # s of wall time per chunk
 MAX_CHUNK = 0.05  # s of simulated time per chunk at most
 RETRY = 1.0  # s of simulated time a restart must survive
 DRIFT = 0.005  # a drive's clock off by up to ±0.5 % (bench: +0.35 % on one, controller-g474.md §3)
+XTAL = 50e-6  # the G474's crystal: its F5 timer off 800 Hz by up to ±50 ppm (beats the host's)
 MODES = ("idle", "stream", "move", "script", "balance")
 MAX_K = 4.0  # fastest timescale
 SPEC = ControlSpec()  # the balancer's
@@ -100,9 +102,10 @@ class Live:
             raise ValueError(f"ball {ball!r}: one of {list(BALLS)}")
         # each drive serves frames off its bus on its own tick: own phase, own clock (balance/drive.py)
         clocks = [(DRIVE_TICK * (1 + self.rng.uniform(-DRIFT, DRIFT)), self.rng.uniform(0, DRIVE_TICK)) for _ in range(6)]
+        tim = (FW_TICK * (1 + self.rng.uniform(-XTAL, XTAL)), self.rng.uniform(0, FW_TICK))  # the G474's F5 timer
         if powered:
             p = Plant(ball, clocks=clocks)
-            machine = SimMachine(p, speed=RPM_MAX)
+            machine = SimMachine(p, speed=RPM_MAX, tim=tim)
         else:  # the factory calibration knows the landing pose (controller-g474.md §6 step 3)
             p = Plant(ball, clocks=clocks, powered=False, abs0=self.rng.uniform(0, 2 * np.pi, 6))
             if ball in self.landed:  # the same fall again: where it ended (deterministic)
@@ -110,12 +113,15 @@ class Live:
             else:
                 p.advance(LANDING)
                 self.landed[ball] = p.snapshot()
-            machine = SimMachine(p, speed=RPM_MAX, land=p.cranks()[0] - p.q0)
+            machine = SimMachine(p, speed=RPM_MAX, land=p.cranks()[0] - p.q0, tim=tim)
         host = Host(p.rig, RATE)
         sensor = Sensor(p)
         runner = Runner(host, machine, sensor)
         motion = self.motion or Motion(self.rig, RATE)  # its models take a second: kept
-        self.safety = self.safety or Safety(p.signature)  # refuses a plant built for another space
+        if self.safety is None or self.safety.space.srv.signature != p.signature:  # npm run space since: anew
+            if self.safety is not None:
+                self.safety.space.close()
+            self.safety = Safety(p.signature)  # refuses a plant built for another space
         tau = self.lags[ball] = self.lags.get(ball) or lag(ball)  # fitted once per ball (~1 s)
         self.ball, self.plant, self.host, self.sensor, self.runner, self.motion, self.lag = (
             ball, p, host, sensor, runner, motion, tau)
@@ -129,8 +135,9 @@ class Live:
         if mode not in MODES:
             raise ValueError(f"mode {mode!r}: one of {MODES}")
         h, p = self.host, self.plant
-        if mode != "idle" and h.power != "on":
-            raise ValueError(f"the machine is {h.power}: Enable it first")
+        state = self.runner.machine.status().state  # now, not as of the last tick
+        if mode != "idle" and state != "on":
+            raise ValueError(f"the machine is {state}: Enable it first")
         if mode in ("stream", "move"):
             new = self.motion
         elif mode == "balance":
@@ -138,8 +145,11 @@ class Live:
             new = Balance(policy, p.ball.k, p.ball.radius * 1e3, self.sensor.cam, lag=self.lag, log=False)
         else:
             new = Hold(h.setpoint)
-        if new is self.motion and h.mode is not self.motion:  # between stream and move it carries on
+        if mode == "stream":  # certified from where the host is (a move cut short: mid-way)
             self.safety.start(h.setpoint)
+        else:
+            self.safety.limit = None  # a stream's
+        if new is self.motion and h.mode is not self.motion:  # between stream and move it carries on
             self.motion.plan = None
             self.motion.filter.reset(h.setpoint)
             self.target_by = None
@@ -196,6 +206,7 @@ class Live:
                 raise ValueError("Run: switch to Script first")
             if msg["name"] not in SCRIPTS:
                 raise ValueError(f"script {msg['name']!r}: one of {list(SCRIPTS)}")
+            self.safety.move(h.setpoint, np.zeros(6))  # the line home first: certified like a move
             home = plan_move(self.motion.planner, RATE, h.setpoint, np.zeros(6), 0.5)
             self.plant.wrench[:] = 0  # a push of the script this one replaces ends with it
             run = h.mode = ScriptRun(msg["name"], home, self.runner.next)
@@ -272,7 +283,7 @@ class Live:
                 except Exception as e2:  # noqa: BLE001 — cannot even start again
                     self.emit({"type": "error", "message": f"simulation stopped (restart failed): {e2}", "fatal": True})
                     return
-                self.emit({"type": "error", "message": f"simulation failed, restarted at home: {e}", "restarted": True})
+                self.emit({"type": "error", "message": f"simulation failed, restarted: {e}", "restarted": True})
                 wall_last = time.perf_counter()  # the rebuild's own time is not simulated
                 restarted = True
                 continue

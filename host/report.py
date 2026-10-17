@@ -30,7 +30,7 @@ times a second. `host` is what the real host can
 report; `sim` (and hello.sim) only a simulation has, and the real machine
 leaves out.
 
-hello {rate, rpmMax, torqueShare, ratio, scripts, mode,
+hello {rate, rpmMax, torqueShare, ratio, scripts, mode, power (the state),
   balance: {target, settle, tiltMax},
   sim: {balls, kind, plateTop, k, drop: {r_mm, height_mm, v_max_mm_s},
         landed_mm, dwell}}
@@ -63,7 +63,7 @@ ENVELOPE = {"r_mm": DROP["r"], "height_mm": list(DROP["height"]), "v_max_mm_s": 
 def hello(live) -> dict:
     return {"type": "hello", "rate": live.rate, "rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE,
             "ratio": live.motion.planner.drive["ratio"], "scripts": {n: s.label for n, s in SCRIPTS.items()},
-            "mode": live.mode,
+            "mode": live.mode, "power": live.runner.machine.status().state,
             "balance": {"target": list(live.spec.target), "settle": SETTLE_MM, "tiltMax": live.spec.tilt_max},
             "sim": {"balls": list(BALLS), "kind": live.ball, "plateTop": live.plant.plate_top, "k": live.k,
                     "drop": ENVELOPE, "landed_mm": LANDED_MM, "dwell": DWELL}}

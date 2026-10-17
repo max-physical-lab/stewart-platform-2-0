@@ -141,6 +141,7 @@ function build(app, link, first) {
       dash.alert(''); // a stopped session's alarm ends with the new one
       script.configure(m.scripts);
       catcher.hello(m);
+      bar.lock(!!m.power && m.power !== 'on'); // before the first frame says so
       bar.enable('slow', !!m.sim);
       if (m.sim) bar.set('slow', m.sim.k < 1);
       if ((m.sim?.plateTop ?? null) !== plateTop) { // a new plant, or a real machine (no simulated ball)
