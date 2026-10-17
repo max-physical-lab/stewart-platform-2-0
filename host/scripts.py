@@ -50,9 +50,9 @@ class Script:
 SCRIPTS = {
     "hold": Script("stand still at home", HOME, 0.3),
     "heave": Script("rise 20 mm in 0.5 s", _move([0, 0, 20, 0, 0, 0], 0.5), 0.8),
-    "tilt": Script("roll 8°, pitch −5° in 0.5 s", _move([0, 0, 0, 8, -5, 0], 0.5), 0.8),
-    "sway": Script("1 Hz sine: x 9, z 5 mm, pitch 4°, yaw 6°", _sine([9, 0, 5, 0, 4, 6], 1), 3),
-    "fast": Script("5 Hz sine: z 9 mm, roll 4.5° (at the drive limit)", _sine([0, 0, 9, 4.5, 0, 0], 5), 2),
+    "tilt": Script("roll 12°, pitch −8° in 0.5 s", _move([0, 0, 0, 12, -8, 0], 0.5), 0.8),
+    "sway": Script("1 Hz sine: x 15, z 8 mm, pitch 6°, yaw 10°", _sine([15, 0, 8, 0, 6, 10], 1), 3),
+    "fast": Script("3 Hz sine: z 15 mm, roll 8° (at the drive limit)", _sine([0, 0, 15, 8, 0, 0], 3), 2),
     "push": Script("10 N sideways push for 0.5 s", HOME, 1, ((10, 0, 0, 0, 0, 0), 0.1, 0.6)),
     "pushTilt": Script("0.5 N·m tilting push for 0.5 s", HOME, 1, ((0, 0, 0, 0.5, 0, 0), 0.1, 0.6)),
 }

@@ -2,7 +2,7 @@
 // deliver and what it can, from the twin's dynamics (web/sim) and the fitted
 // servo (assets/servo.json). -> design/out/mech.json
 //
-// Per workspace sample (home + the evaluate.mjs rays at 0.5 and 1 of the
+// Per workspace sample (zero + the evaluate.mjs rays at 0.5 and 1 of the
 // built plate's reach along each, fullmodel.mjs reachPoses):
 //   gravity crank torque g(q); per task axis u (SI units) the acceleration
 //   limit a(u) = min_i (τ_lim − sgn(c_i)·g_i)/|c_i|, c = M·Jq·u, τ_lim = η·N·τ_m,
@@ -18,7 +18,7 @@
 // F·A is the axial thrust. e is the total extension; the built rig carries
 // rig.crank_extension of it (the rod forces are the built rig's); e = 0 is
 // the reference without any spacer.
-// Crank swing: crank angle range (deg from home) over the samples;
+// Crank swing: crank angle range (deg from zero) over the samples;
 // one motor encoder turn covers 360°/N of crank.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { DEG } from '../web/kin/math.js';
@@ -94,17 +94,17 @@ async function main() {
   const N0 = mech.ratio, Ns = [];
   for (let N = 4; N <= 40; N += 1) Ns.push(N);
   const gMax = Math.max(...samples.flatMap((s) => s.g.map(Math.abs)));
-  const home = samples[0], dMech = home.Mmech.map((r, i) => r[i]);
+  const zero = samples[0], dMech = zero.Mmech.map((r, i) => r[i]);
   const [st1, st2] = rig.gearbox.stages;
   const rp = (st, z) => (z * st.pitch_mm * 1e-3) / (2 * Math.PI); // pitch radius, m
   const counts = 16384 * N0, dq = (2 * Math.PI) / counts;
-  const Jx = home.Jq.map((_, j) => solve(home.Jq, home.Jq.map((__, i) => (i === j ? 1 : 0))));
+  const Jx = zero.Jq.map((_, j) => solve(zero.Jq, zero.Jq.map((__, i) => (i === j ? 1 : 0))));
   const res = {
     assumptions: { rotorInertia: mech.rotorInertia, efficiency: mech.efficiency, motorRpm: MOTOR_RPM,
       tauMotor, note: 'tauMotor = J0·A_MAX = measured low-speed ceiling; above ~400 RPM the drive gives P_ACC/ω (servo.json pacc), not modelled here' },
     masses: { platform: mech.platform.m, legBodies: mech.legs[0].map((b) => b.m) },
     inertia: { driveAtCrank: mech.driveInertia, rotorAtCrank: N0 ** 2 * mech.rotorInertia,
-      mechanismDiagHome: dMech, groups: mech.groups },
+      mechanismDiagZero: dMech, groups: mech.groups },
     optimalRatio: Math.sqrt(Math.max(...dMech) / (mech.rotorInertia + mech.groups.motor)),
     gravity: { crankMax: gMax, motorMax: gMax / (N0 * mech.efficiency),
       motorShareOfLimit: gMax / (N0 * mech.efficiency) / tauMotor },

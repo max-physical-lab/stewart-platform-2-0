@@ -85,7 +85,7 @@ CAD 檔裡的頂座只是順著連桿擺著，**沒有組裝到頂板**。真正
 - **home = (0, 0, 30, 0, 0, 0)**：錐 18.00°、面積 2205 deg²（零位 9.42°、393 deg²）。
 - 代價：home 的平移比零位窄（`npm run reach -- 0,0,30,0,0,0` 與 `0,0,0,0,0,0`，認證、E = 1.5、單軸；括號是零位）：x −43.8／+44.7 mm（−105.7／+91.3）、y −34.9／+80.9（−43.0／+84.7）；z 往下 48.6、往上 58.9 mm；roll −18.0／+29.5°（−9.5／+15.7）、pitch ±26.9°（±10.2）、yaw ±53.5°（±56.4）。x 是夾板擋（L2 × L3 需 1.8 mm）：設計幾何（E = 0）的 home x 到 ±90.8（reach），夾板間隙在 x 44–90 mm 一路停在 1.5–1.8 mm，誤差的 ~0.3 mm 閉合剛好把它切掉。
 - 24 個方向是取樣：最窄的方向可能落在取樣點之間（z0 30：45° 18.3°、60° 19.7°），錐是估計，不是保證。
-- 誰用 home：腳本與模擬情境是相對 home 的偏移（`web/sim/scenarios.js`、`host/scripts.py`；`ScriptRun` 以回程的終點為中心）；JS 模擬從 home 靜止起跑（`simulate({home})`；`npm run sim`、agent 頁讀 `motion_space.json`）。主機的 Hold、Balance 基準、Script 回程與開機姿態改讀 home 由主機端接手（`host/`、`balance/`）；在那之前主機回零位，所以情境振幅維持 Phase 3 縮過的值，`tests/space.test.mjs` 在 home 與零位兩處都認證。原本的振幅（tilt 12°／−8°、sway 15 mm／8 mm／6°／10°、fast 3 Hz z 15 mm／roll 8°）在 home 量過可行（從 home 直線走到兩端，E = 1.5，認證；還沒進測試），主機回 home 之後恢復，由 `tests/space.test.mjs` 驗。
+- 誰用 home：腳本與模擬情境是相對 home 的偏移（`web/sim/scenarios.js`、`host/scripts.py`；`ScriptRun` 以回程的終點為中心）；JS 模擬從 home 靜止起跑（`simulate({home})`；`npm run sim`、agent 頁讀 `motion_space.json`）；主機的 Script 先回 home、Balance 先到 home 再繞它平衡（`Plant.home`，連同簽章讀 `motion_space.json`）。plant 開機仍在零位（R1 頂點的放手姿態），plant 對 JS 的交叉驗證（`balance/validate.py`）兩邊都從零位起跑、走同一條 min-jerk 到 home 再跑情境。情境是原本的振幅（tilt 12°／−8°、sway 15 mm／8 mm／6°／10°、fast 3 Hz z 15 mm／roll 8°）：繞零位會越過 R1，繞 home 可行，`tests/space.test.mjs` 在 home 認證（從零位走到 home，再直線走到情境的兩端，E = 1.5）。
 - 設計研究（`design/study.mjs`、`mech.mjs` 的工作空間取樣）的任務盒仍以零位為中心；改成 home 要重選頂板，屬於任務工作空間的決定（待使用者決定）。
 
 ## 頂板設計研究（`design/study.mjs`、`threshold.mjs`、`select.mjs`）

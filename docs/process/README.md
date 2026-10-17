@@ -179,3 +179,10 @@
 | 163 | ![](163-control-phone.jpg) | 手機（375 px）：System 面板（收合到名稱與狀態）與 Power 在上，其他控制卡收合、整欄一起捲動；控制頁不放儀表；相機視窗收在左下；視角方塊縮成 52 px（面的位移跟著 CSS 的 --cube 走） |
 | 164 | ![](164-replay-phone-readout.jpg) | 回放頁（手機）：右欄只留第一個面板（What happened 讀數），底部讓出視角方塊；Camera 卡改成同一個視角方塊 |
 | 165 | ![](165-merged-main-enable-move-home.jpg) | 合併頁面重構後的 main（2721624）：冷開機躺在擋塊 z −20.31 → Enable（on、原地保持）→ Move 的 Home（0, 0, 30）→ Go：545 ms 到達，actual z 29.99、lag 0.008 mm；console 無錯誤 |
+| 160 | ![](160-sim-sway-pose-home.png) | 情境恢復原本的振幅、繞 home（0, 0, 30）：sway（1 Hz、x 15、z 8 mm、pitch 6°、yaw 10°），800 Hz、每腿延遲隨機，姿態畫相對 home 的偏移：追蹤誤差 0.491 mm（縮過的情境繞零位 0.299，140；同振幅繞零位 0.489） |
+| 161 | ![](161-sim-sway-torque-home.png) | 同上的馬達轉矩（每 1 ms 包絡）：峰值 0.140 N·m、驅動負載 48 %、497 RPM（同振幅繞零位 617 RPM、73 %）；抖動式 KV·KP·ω·J0/(2·rate) 在 497 RPM 預測 0.132 |
+| 162 | ![](162-sim-fast-pose-home.png) | fast 恢復為 3 Hz、z 15 mm、roll 8°，繞 home：誤差 1.18 mm |
+| 163 | ![](163-sim-fast-torque-home.png) | 同上的轉矩：0.272 N·m、1130 RPM，碰到電壓上限（驅動負載 1.0）——仍是「在驅動極限」的情境 |
+| 164 | ![](164-sim-push-x-home.png) | 10 N 側推 0.5 s，三種頂板都在 home（建好分身的 home）上：峰值 68 / 69 / 110 µm、靜態 49 / 49 / 76 µm（建好 / r120 β9 / r115 β16 e20）；零位時 89 / 91 / 152 µm（72） |
+| 165 | ![](165-sim-push-roll-home.png) | 0.5 N·m 翻滾推：峰值 0.0073° / 0.0068° / 0.0110°、靜態 0.0056° / 0.0053° / 0.0085°；零位時 0.011° / 0.011° / 0.018°（73） |
+| 166 | ![](166-plant-vs-js-home.png) | plant 對 JS 模擬繞 home：兩邊都從零位靜止起跑、同一條 min-jerk 0.5 s 走到 home、停 0.5 s，再跑原振幅的情境（畫的是情境那段、相對 home）。四個情境最大差 ≤ 0.0153 mm、0.0040°（fast 的 z、roll；其他 ≤ 0.0108 mm、0.0023°），沒有任何關節碰到 range |

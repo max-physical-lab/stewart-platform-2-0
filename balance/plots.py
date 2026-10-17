@@ -1,6 +1,6 @@
 """Figures of balance/validate.py (academic format, bench/plots.py helpers).
 
-plant-vs-js:  the sway scenario, plant (MuJoCo) against the JS sim
+plant-vs-js:  the sway scenario about home, plant (MuJoCo) against the JS sim
 ball-roll:    downhill distance on a 5° tilt, simulated against ½·a·t²
 ball-bounce:  a 30 mm drop on the plate at home, with the target apex e²·h
 """
@@ -30,7 +30,7 @@ def figures(res: dict, out: Path) -> None:
     ax.text(0.02, 0.03, r"max $|$MuJoCo $-$ JS$|$" + "\n" + "\n".join(lines), transform=ax.transAxes, fontsize=7,
             va="bottom", bbox={"fc": "white", "alpha": 0.85, "lw": 0.5})
     finish(fig, ax, out, "plant-vs-js", "Plant vs JS sim, sway",
-           r"Time $t$ (ms)", r"Platform position (mm)", fontsize=8, loc="upper right")
+           r"Time $t$ (ms)", r"Offset from home (mm)", fontsize=8, loc="upper right")
 
     fig, ax = fig_ax()
     for c, (name, r) in zip(TAB, res["roll"].items()):

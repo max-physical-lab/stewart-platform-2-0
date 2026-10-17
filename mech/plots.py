@@ -132,25 +132,26 @@ def push_figs(out: Path, pre: str, runs: dict) -> None:
     for name, k, what in PUSH:
         fig, ax = fig_ax()
         for (label, log), c in zip(runs[name], TAB):
-            ax.plot([r["t"] for r in log], [r["pose"][k] - r["target"][k] for r in log], color=c, lw=1.5,
+            ax.plot([r["t"] for r in log], [(r["pose"][k] - r["target"][k]) * 1e3 for r in log], color=c, lw=1.5,
                     label=label)
-        unit = "mm" if k < 3 else "deg"
+        unit = r"$\mu$m" if k < 3 else r"$10^{-3}$ deg"  # short tick labels: the y label stays on the page
         finish(fig, ax, out, f"{pre}sim-{name}", f"Push rejection: {what}", r"Time $t$ (s)",
-               f"{AXES[k]} error ({unit})", fontsize=9)
+               f"{AXES[k]} error ({unit})", fontsize=7, loc="lower right")
 
 
 def sim_figs(out: Path, pre: str) -> None:
     for name, ks in (("sway", (0, 2, 5)), ("fast", (2, 3))):
         d = json.loads((OUT / f"sim_{name}_rate800_skew1.json").read_text())
-        log = [r for r in d["log"] if r["t"] >= 0]
+        log, home = [r for r in d["log"] if r["t"] >= 0], d["home"]  # the run is about home
         t = np.array([r["t"] for r in log])
         fig, ax = fig_ax()
         for k, c in zip(ks, TAB):
             unit = "mm" if k < 3 else "deg"
-            ax.plot(t, [r["target"][k] for r in log], "--", color=c, lw=1.2, label=f"{AXES[k]} target ({unit})")
-            ax.plot(t, [r["pose"][k] for r in log], "-", color=c, lw=1.5, label=f"{AXES[k]} simulated")
-        finish(fig, ax, out, f"{pre}sim-{name}-pose", f"Simulated platform pose: {name}",
-               r"Time $t$ (s)", "Pose (mm, deg)", fontsize=9, ncol=2)
+            ax.plot(t, [r["target"][k] - home[k] for r in log], "--", color=c, lw=1.2,
+                    label=f"{AXES[k]} target ({unit})")
+            ax.plot(t, [r["pose"][k] - home[k] for r in log], "-", color=c, lw=1.5, label=f"{AXES[k]} simulated")
+        finish(fig, ax, out, f"{pre}sim-{name}-pose", f"Pose about home: {name}",
+               r"Time $t$ (s)", "Offset from home (mm, deg)", fontsize=9, ncol=2)
         fig, ax = fig_ax()
         rng = np.array([r["torqueRange"] for r in log]) * 1e3  # per-ms envelope (no aliasing)
         for i, c in enumerate(viridis(6)):

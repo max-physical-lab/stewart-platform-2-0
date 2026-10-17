@@ -38,10 +38,12 @@ SCENARIOS = ("heave", "tilt", "sway", "fast")
 G = 9.81
 
 
-def js_trace(scenario: str, rate: float = 800, log_every: float = 5e-3) -> dict:
-    """The JS sim's run of a web/sim scenario: host targets and pose log."""
+def js_trace(scenario: str, home, rate: float = 800, log_every: float = 5e-3) -> dict:
+    """The JS sim's run of a web/sim scenario about home, from rest at zero
+    (balance/js_trace.mjs): host targets and pose log."""
     out = subprocess.run(["node", str(ROOT / "balance" / "js_trace.mjs"), scenario, str(rate),
-                          str(log_every)], capture_output=True, text=True, cwd=ROOT)
+                          str(log_every), ",".join(map(repr, map(float, home)))],
+                         capture_output=True, text=True, cwd=ROOT)
     if out.returncode:
         raise RuntimeError(f"balance/js_trace.mjs failed:\n{out.stderr}")
     return json.loads(out.stdout)
@@ -54,11 +56,13 @@ def _streamed(ball=None, rate: float = 800) -> tuple[Plant, Host, Runner]:
     return p, host, Runner(host, SimMachine(p))
 
 
-def replay(trace: dict, rate: float = 800, ball=None) -> tuple[np.ndarray, int]:
-    """The plant fed the trace's host targets: its pose at each JS log time,
-    and the steps on which a joint range (twin/constrain.py) was active (the
-    scenarios are in the motion space: tests/space.test.mjs)."""
-    p, host, run = _streamed(ball, rate)
+def replay(trace: dict, p: Plant, host: Host, run: Runner) -> tuple[np.ndarray, int]:
+    """A plant just booted (_streamed) fed the trace's host targets: its pose
+    at each JS log time, and the steps on which a joint range
+    (twin/constrain.py) was active (the scenarios are in the motion space
+    about home: tests/space.test.mjs)."""
+    if p.s or not np.allclose(trace["home"], p.home):
+        raise ValueError(f"replay: a plant at rest at zero with home {p.home}, the trace's {trace['home']}")
     dt, d = p.m.opt.timestep, p.d
     times = [r["t"] for r in trace["log"]]
     want = {round((t + SETTLE) / dt) for t in times}  # JS logs the state after step s at s·dt
@@ -83,13 +87,18 @@ def replay(trace: dict, rate: float = 800, ball=None) -> tuple[np.ndarray, int]:
 
 
 def cross_check(scenario: str, rate: float = 800) -> dict:
-    trace = js_trace(scenario, rate)
-    js = np.array([r["pose"] for r in trace["log"]])
-    mj, limited = replay(trace, rate)
-    keep = np.array([r["t"] >= 0 for r in trace["log"]])
-    err = np.abs(mj - js)[keep]
-    return {"t": [r["t"] for r in trace["log"]], "js": js.tolist(), "mj": mj.tolist(),
-            "err_max": err.max(0).tolist(), "amp": np.abs(js[keep]).max(0).tolist(), "limited": limited}
+    """The plant and the JS sim on the same commands: from rest at zero to
+    home, then the scenario about it. Its window (t from the scenario's
+    start; poses as offsets from home) with the largest |MuJoCo − JS| and
+    amplitude per axis."""
+    p, host, run = _streamed(None, rate)
+    trace = js_trace(scenario, p.home, rate)
+    mj, limited = replay(trace, p, host, run)
+    t = np.array([r["t"] for r in trace["log"]]) - trace["start"]
+    keep = t >= -1e-9
+    js, mj = np.array([r["pose"] for r in trace["log"]])[keep] - p.home, mj[keep] - p.home
+    return {"t": t[keep].tolist(), "js": js.tolist(), "mj": mj.tolist(), "home": p.home.tolist(),
+            "err_max": np.abs(mj - js).max(0).tolist(), "amp": np.abs(js).max(0).tolist(), "limited": limited}
 
 
 def roll(ball: str, tilt_deg: float = 5.0, duration: float = 0.3) -> dict:
