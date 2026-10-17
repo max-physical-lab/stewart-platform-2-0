@@ -52,7 +52,7 @@ async function main() {
     onPose: () => { sim?.stop(); inspect?.onPose(); },
     onSettle: () => inspect?.onSettle(),
   });
-  inspect = inspectPanel(app, pose.pose);
+  inspect = inspectPanel(app, pose.pose, { beforeCheck: () => sim?.stop() });
   sim = simPanel(app, readout, { onStart: inspect.clear, onStop: () => pose.apply() });
   panel.append(pose.root, cameraControls(app.v), inspect.root, sim.root);
   const fit = centerBesidePanel(app.v);

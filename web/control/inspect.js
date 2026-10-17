@@ -11,23 +11,35 @@ const hitText = (c) => (c.kind === 'joint'
   ? `leg ${c.leg} ${c.joint} at ${c.qDeg.toFixed(1)}° (limit ${c.limitDeg.toFixed(1)}°): ${c.a} ↔ ${c.b}`
   : `${c.kind}: ${c.a} ↔ ${c.b}`);
 
-export function inspectPanel(app, getPose) {
+export function inspectPanel(app, getPose, { beforeCheck = () => {} } = {}) {
   const { collision, parts, rig } = app;
   let shown = false, pattern = '**', ghost = false;
+  let gen = 0; // bumped by clear(): a deferred check from before it is dropped
 
   function applyView() {
     if (pattern === '**') parts.reset();
     else parts.isolate(pattern, ghost ? GHOST : 0);
   }
 
+  // The highlight ghosts every part it does not flag: keep the Show filter on top.
+  function refilter() {
+    if (pattern === '**') return;
+    const keep = new Set(parts.find(pattern));
+    parts.style([...parts.parts.keys()].filter((n) => !keep.has(n)),
+      ghost ? { opacity: GHOST } : { visible: false });
+  }
+
   const result = note(), list = el('ul', { class: 'hits' });
   // keep: leave the highlight up even when nothing collides (manual checks
   // show the near misses; automatic ones restore the normal look)
   function check(keep = true) {
+    beforeCheck(); // a running simulation would move the highlighted model
+    const my = ++gen;
     result.set('checking…');
     list.replaceChildren();
     // let the line paint first: the first check also builds the collision meshes
     setTimeout(() => {
+      if (my !== gen) return;
       const rep = collision.inspect(getPose());
       if (!rep.ok) { result.set(`unreachable (leg ${rep.unreachable})`, 'bad'); return; }
       shown = true;
@@ -37,16 +49,18 @@ export function inspectPanel(app, getPose) {
         n ? 'bad' : rep.near.length ? 'warn' : 'ok');
       list.replaceChildren(...rep.collisions.map((c) => el('li', {}, hitText(c))),
         ...(n ? [] : rep.near.slice(0, 5).map((x) => el('li', {}, nearText(x)))));
-      if (!n && !keep) { collision.clear(); applyView(); }
+      if (!n && !keep) { shown = false; collision.clear(); applyView(); } else refilter();
     }, 30);
   }
 
+  // Drop any result (and a pending check); restore the Show filter's look.
   function clear() {
+    gen++;
+    result.set('');
+    list.replaceChildren();
     if (!shown) return;
     shown = false;
     collision.clear();
-    result.set('');
-    list.replaceChildren();
     applyView();
   }
 

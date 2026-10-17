@@ -16,7 +16,7 @@ export function simPanel(app, readout, { onStart, onStop }) {
       el('p', { class: 'note warn' }, 'needs assets/servo.json and the gearbox build (npm run assets)')),
     stop: () => {} };
   }
-  let playing = false, worker = null, ticker = 0;
+  let playing = false, worker = null, ticker = 0, runs = 0;
   const names = app.sim.scenarios;
   const scenario = select('scenario', names.map((n) => [n, n]), 'sway', (n) => describe.set(SCENARIOS[n].label));
   const describe = note();
@@ -43,22 +43,27 @@ export function simPanel(app, readout, { onStart, onStop }) {
     stop();
     onStart();
     playing = true;
+    const id = ++runs; // late callbacks of an older run are ignored
     const t0 = performance.now(), name = scenario.get(), looping = loop.get();
     const elapsed = () => `${((performance.now() - t0) / 1000).toFixed(0)} s`;
     status.set('computing… 0 s');
     ticker = setInterval(() => status.set(`computing… ${elapsed()}`), 1000);
-    worker = new Worker(new URL('../sim/worker.js', import.meta.url), { type: 'module' });
-    worker.onerror = (e) => { stop(); status.set(`worker failed: ${e.message}`, 'bad'); };
-    worker.onmessage = ({ data }) => {
+    const w = new Worker(new URL('../sim/worker.js', import.meta.url), { type: 'module' });
+    worker = w;
+    const fail = (msg) => { if (w !== worker) return; stop(); status.set(msg, 'bad'); };
+    w.onerror = (e) => fail(`worker failed: ${e.message}`);
+    w.onmessageerror = () => fail('worker result could not be read');
+    w.onmessage = ({ data }) => {
+      if (w !== worker) return;
       clearInterval(ticker);
-      worker.terminate();
+      w.terminate();
       worker = null;
       if (data.error) { stop(); status.set(data.error, 'bad'); return; }
       status.set(`playing${looping ? ' (loop)' : ''} · computed in ${elapsed()}`);
       app.sim.play(data.res, { playback: +speed.get(), loop: looping, label: name })
-        .then(() => { if (!looping && playing) status.set('done — Stop returns to the sliders'); });
+        .then(() => { if (!looping && playing && id === runs) status.set('done — Stop returns to the sliders'); });
     };
-    worker.postMessage({ scenario: name, opts: { rate: +rate.get() },
+    w.postMessage({ scenario: name, opts: { rate: +rate.get() },
       rig: app.rig, mech: app.sim.model(), servo: app.servo });
   }
 
