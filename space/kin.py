@@ -132,4 +132,4 @@ class Legs:
         out, flip = np.empty((B, 6), np.int64), np.empty((B, 6), np.bool_)
         ik.solve_legs(*self._args(), Rt, tt, pv, br, q, ok, out, flip)
         return {"q": q.reshape(lead + (6, 6)), "ok": ok.reshape(lead + (6,)),
-                "branch": out.reshape(lead + (6,)), "flip": (flip & ok).reshape(lead + (6,))}
+                "branch": out.reshape(lead + (6,)), "flip": flip.reshape(lead + (6,))}

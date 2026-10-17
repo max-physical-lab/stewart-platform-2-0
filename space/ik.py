@@ -17,7 +17,7 @@ from numba import njit as _njit
 
 def njit(**kw):
     """Compiled once, cached; float division as numpy (inf/nan, as JS), not raising."""
-    return _njit(cache=True, error_model="numpy", **{k: v for k, v in kw.items() if k != "cache"})
+    return _njit(cache=True, error_model="numpy", **kw)
 
 POS_TOL, ROT_TOL = 1e-6, 1e-5  # mm, rad: closure (PK2 near a lock leaves ~3e-6 rad)
 

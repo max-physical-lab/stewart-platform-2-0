@@ -10,13 +10,20 @@ from __future__ import annotations
 
 import json
 import math
+from decimal import ROUND_HALF_UP, Decimal
+
+import numpy as np
 
 
 def number(x) -> str:
+    if isinstance(x, np.generic):
+        x = x.item()
     if isinstance(x, bool):
         return "true" if x else "false"
     if isinstance(x, int):
-        return str(x)
+        if abs(x) < 2 ** 53:
+            return str(x)
+        x = float(x)  # a JS number: rounded to a double
     if not math.isfinite(x):
         return "null"
     if x == 0:
@@ -43,9 +50,11 @@ def number(x) -> str:
 
 
 def stringify(x) -> str:
-    """JSON.stringify(x) (no indentation)."""
+    """JSON.stringify(x) (no indentation; string keys, in insertion order)."""
     if x is None:
         return "null"
+    if isinstance(x, np.generic):
+        x = x.item()
     if isinstance(x, (bool, int, float)):
         return number(x)
     if isinstance(x, str):
@@ -54,22 +63,30 @@ def stringify(x) -> str:
         return "{" + ",".join(f"{json.dumps(k, ensure_ascii=False)}:{stringify(v)}" for k, v in x.items()) + "}"
     if isinstance(x, (list, tuple)):
         return "[" + ",".join(stringify(v) for v in x) + "]"
-    if hasattr(x, "tolist"):
+    if isinstance(x, np.ndarray):
         return stringify(x.tolist())
     raise TypeError(f"stringify: {type(x).__name__}")
 
 
 def pretty(x, indent: int = 1, at: int = 0) -> str:
-    """JSON.stringify(x, null, indent)."""
+    """JSON.stringify(x, null, indent) (string keys, in insertion order)."""
     pad, inner = " " * (indent * at), " " * (indent * (at + 1))
     if isinstance(x, dict):
         if not x:
             return "{}"
         body = ",\n".join(f"{inner}{json.dumps(k, ensure_ascii=False)}: {pretty(v, indent, at + 1)}" for k, v in x.items())
         return "{\n" + body + "\n" + pad + "}"
-    if isinstance(x, (list, tuple)) or hasattr(x, "tolist"):
-        x = x.tolist() if hasattr(x, "tolist") else x
+    if isinstance(x, (list, tuple, np.ndarray)):
+        x = x.tolist() if isinstance(x, np.ndarray) else x
         if not x:
             return "[]"
         return "[\n" + ",\n".join(inner + pretty(v, indent, at + 1) for v in x) + "\n" + pad + "]"
     return stringify(x)
+
+
+def fixed(x: float, d: int) -> str:
+    """Number.prototype.toFixed(d): the exact binary value rounded half away
+    from zero (Python's format rounds half to even); −0 prints as 0."""
+    if x == 0:
+        return f"{0:.{d}f}"
+    return f"{Decimal(float(x)).quantize(Decimal(1).scaleb(-d), rounding=ROUND_HALF_UP):f}"

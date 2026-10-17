@@ -17,8 +17,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import ik
-from .kin import MAX_DEPTH, MAX_JOINT_STEP, ZERO, Legs, compose, pose_T, screw, wrap
+from . import ik, nbgeom
+from .kin import MAX_DEPTH, MAX_JOINT_STEP, ZERO, Legs, compose, pose_T, wrap
 
 I3 = np.eye(3)
 
@@ -128,6 +128,8 @@ class Platform:
         each): one batched attempt, a walk only where it would subdivide.
         The state is left as it was."""
         poses = np.asarray(poses, float)
+        if poses.ndim != 2 or poses.shape[1] != 6:
+            raise ValueError(f"solve_many: want n×6 poses, got shape {poses.shape}")
         s0, (Tp, r) = self.save(), self._attempt(poses, self.qs, self.branches)
         ok, bad = r["ok"].all(-1), self._bad(r).any(-1)
         out = []
@@ -172,14 +174,18 @@ class Placement:
                 self.drive.append((s, leg, np.array(grp["point"], float), np.array(grp["dir"], float), grp["gain"]))
                 slot.update({i: s for i in grp["ids"]})
         self.slot, self.n = slot, 2 + 36 + len(self.drive)
+        self._dp = np.array([d[2] for d in self.drive]).reshape(-1, 3)
+        self._dw = np.array([d[3] for d in self.drive]).reshape(-1, 3)
+        self._gain = np.array([d[4] for d in self.drive], float)
+        self._dleg = np.array([d[1] for d in self.drive], int)
 
     def state(self, plate, leg_T, leg_q) -> State:
         R, t = np.empty((self.n, 3, 3)), np.empty((self.n, 3))
         R[0], t[0] = I3, 0
         R[1], t[1] = plate
         R[2:38], t[2:38] = leg_T[0].reshape(36, 3, 3), leg_T[1].reshape(36, 3)
-        for s, leg, p, w, gain in self.drive:
-            R[s], t[s] = screw(p, w, gain * leg_q[leg][0])
+        if self.drive:
+            nbgeom.screws(self._dp, self._dw, self._gain * np.asarray(leg_q, float)[self._dleg, 0], R[38:], t[38:])
         return State(R, t, np.asarray(leg_q, float))
 
     def pose_state(self, r: Report) -> State:

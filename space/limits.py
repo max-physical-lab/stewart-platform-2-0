@@ -20,10 +20,11 @@ character: the files they guard are shared until the JS is gone.
 from __future__ import annotations
 
 import math
+import struct
 
 import numpy as np
 
-from .jsjson import stringify
+from .jsjson import fixed, stringify
 from .kin import DEG, ZERO, compose, screw
 from .pairs import decider
 
@@ -33,14 +34,15 @@ STEP, TOL = 2.0, 0.05  # deg: coarse march, then bisection to TOL
 def fnv(s: str) -> str:
     """FNV-1a over UTF-16 code units, as limits.js fnv (hex, no padding)."""
     h = 2166136261
-    for unit in memoryview(s.encode("utf-16-le")).cast("H"):
+    data = s.encode("utf-16-le")
+    for unit in struct.unpack(f"<{len(data) // 2}H", data):
         h = ((h ^ unit) * 16777619) & 0xFFFFFFFF
     return format(h, "x")
 
 
 def _fixed(a, d: int = 6) -> list:
-    """Number.prototype.toFixed(d) of each (JS prints −0 as 0)."""
-    return [f"{(v if v != 0 else 0.0):.{d}f}" for v in np.ravel(np.asarray(a, float)).tolist()]
+    """Number.prototype.toFixed(d) of each."""
+    return [fixed(v, d) for v in np.ravel(np.asarray(a, float)).tolist()]
 
 
 def leg_signature(rig: dict) -> str:
@@ -52,7 +54,7 @@ def leg_signature(rig: dict) -> str:
 def partner_signature(rig: dict, catalog: dict) -> str:
     """The partner sweep also depends on the plate, the mounts' bolted placement
     and every collidable part (id, name, volume, centroid, bounding box)."""
-    shapes = [[e["id"], e["name"], f"{e['volume']:.3f}", _fixed(e["centroid"]), _fixed(np.ravel(e["bbox"]))]
+    shapes = [[e["id"], e["name"], fixed(e["volume"], 3), _fixed(e["centroid"]), _fixed(np.ravel(e["bbox"]))]
               for e in catalog["parts"] if e.get("collide") is not False]
     p = rig["platform"]
     return fnv(stringify([leg_signature(rig), p["ids"], _fixed(p["center"]),
@@ -200,8 +202,8 @@ class Limits:
         """The end of row's span (center ± 180) x (deg) is within s of or past, or None."""
         if not row:
             return None
-        c = row.get("center", 0)
-        d = c + ((x - c + 180) % 360) - 180
+        c = row.get("center") or 0
+        d = c + math.fmod(math.fmod(x - c + 180, 360) + 360, 360) - 180  # JS's %, sign of the dividend
         if row["min"] and d < row["min"]["q"] + s:
             return row["min"]
         if row["max"] and d > row["max"]["q"] - s:

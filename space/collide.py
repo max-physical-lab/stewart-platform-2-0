@@ -14,7 +14,7 @@ mount–mount pairs of different legs never change, so they are decided once.
 
 check(state)  every contact and every clearance under the margin: the
               report (inspection, heat maps)
-distance(state, i, k, cap)  one pair's mesh distance (inf past cap)
+distance(i, k, tf)  one pair's mesh distance and closest points
 With joint tables (space/limits.py) the pairs one joint alone moves are
 decided by that joint's angle instead of the meshes.
 """
@@ -82,8 +82,7 @@ class Collider:
                     continue
                 by = decider(A, B, rig)
                 joint = by[1] if by and by[2] else -1
-                lo_, hi_ = (P[i], P[k]) if A.chain <= B.chain else (P[k], P[i])
-                if joint >= 0 and (joint in lo_["zone_of"] or joint in hi_["zone_of"]):
+                if joint >= 0 and (joint in P[i]["zone_of"] or joint in P[k]["zone_of"]):
                     continue  # a part wholly inside that joint's zone touches only inside it
                 pairs.append((i, k, kind, joint, bool(by and not by[2])))
         self.pairs = pairs
@@ -114,7 +113,7 @@ class Collider:
         return (np.abs(a) <= self.zone["axial"]) & (np.linalg.norm(v - a[:, None] * w, axis=1) <= self.zone["radial"])
 
     def placed(self, state):
-        """Every part's world transform (R parts×3×3, t parts×3) and coal transforms."""
+        """Every part's world transform (R parts×3×3, t parts×3)."""
         R, t = state.R[self.slot], state.t[self.slot]
         return R, t
 
@@ -144,7 +143,7 @@ class Collider:
         A, B = self.parts[i], self.parts[k]
         Ta = A["V"][A["F"][b1]] @ R[i].T + t[i]
         Tb = B["V"][B["F"][b2]] @ R[k].T + t[k]
-        s, e, hit = segments(Ta, Tb)
+        s, e, hit = segments(Ta, Tb)  # zero-area facets (the GLB has a few) come back as no hit
         s, e = s[hit], e[hit]
         if joint >= 0 and len(s):
             leg = A["m"].leg
@@ -199,16 +198,17 @@ class Collider:
 
     def radius(self, parts, point, axis) -> float:
         """Farthest vertex of these parts from the line through point along axis (CAD, mm)."""
-        p, w = np.asarray(point, float), np.asarray(axis, float) / np.linalg.norm(axis)
+        if not len(parts):
+            return 0.0
+        p, w = np.asarray(point, float), np.asarray(axis, float) / np.linalg.norm(axis)  # rig dirs are unit already
         v = np.concatenate([self.parts[n]["V"] for n in parts]) - p
         return float(np.linalg.norm(v - (v @ w)[:, None] * w, axis=1).max())
 
-    def check(self, state, margin: float = CLEAR, only=None, limits=None, subset=None):
+    def check(self, state, margin: float = CLEAR, limits=None, subset=None):
         """The full report at a placement state -> {collisions, near (closest
-        first), min_clearance}. only(A, B, kind) restricts the pairs (A, B: the
-        parts' dicts); limits (space/limits.py) decides the pairs one joint
-        alone moves by that joint's angle; subset (pair indices, from
-        subset()) tests only those."""
+        first), min_clearance}. limits (space/limits.py) decides the pairs one
+        joint alone moves by that joint's angle; subset (pair indices, from
+        subset(only)) tests only those."""
         partners = bool(limits is not None and limits.partners and limits.margin == margin)
         R, t = self.placed(state)
         cand = self.candidates(R, t, margin, among=subset)
@@ -217,8 +217,6 @@ class Collider:
         for n in cand:
             i, k, kind, joint, partner = self.pairs[n]
             if limits is not None and (joint >= 0 or (partner and partners)):
-                continue
-            if only is not None and not only(self.parts[i], self.parts[k], kind):
                 continue
             res = self._mount(n, R, t, state, tf, margin) if kind == "mount-mount" else \
                 self.pair(n, R, t, state, tf, margin)
@@ -235,7 +233,8 @@ class Collider:
         i, k = self.pairs[n][:2]
         rel = (R[i].T @ R[k], R[i].T @ (t[k] - t[i]))
         hit = self._rigid.get((n, margin))
-        if hit is None or not (np.allclose(hit[1][0], rel[0], atol=1e-9) and np.allclose(hit[1][1], rel[1], atol=1e-9)):
+        if hit is None or not (np.allclose(hit[1][0], rel[0], rtol=0, atol=1e-9)
+                               and np.allclose(hit[1][1], rel[1], rtol=0, atol=1e-9)):
             hit = (self.pair(n, R, t, state, tf, margin), rel, (R[i], t[i]))
             self._rigid[(n, margin)] = hit
         res, _, (R0, t0) = hit

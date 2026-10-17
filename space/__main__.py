@@ -4,14 +4,13 @@
                              part names, kinds, clearances (was design/collide.mjs)
     limits [out.json]        sweep every joint's geometric range and the partners
                              of A and R3 at the clearance -> web/assets/joint_limits.json
-                             (was design/limits.mjs; part of `npm run space`)
+                             (was design/limits.mjs)
 """
 
 from __future__ import annotations
 
 import sys
 import time
-
 from pathlib import Path
 
 from .collide import CLEAR, Collider
@@ -67,7 +66,8 @@ def limits(args: list) -> None:
         f"leg {leg} {r['joint']:<2} partners  min {fmt(r['min'])}  max {fmt(r['max'])}"))
     print(f"partners swept in {time.perf_counter() - t:.1f} s")
     out.write_text(pretty({"signature": leg_signature(scene.rig), "table": table, "partners": {
-        "signature": partner_signature(scene.rig, scene.catalog), "margin": CLEAR, "table": partners}}))
+        "signature": partner_signature(scene.rig, scene.catalog), "margin": CLEAR, "table": partners}}),
+        encoding="utf-8")
 
 
 if __name__ == "__main__":

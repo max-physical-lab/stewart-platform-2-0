@@ -16,8 +16,11 @@ ON = 1e-10  # mm: a vertex this close to the other plane lies on it
 
 
 def _normal(T):
+    """Unit normals; nan for a zero-area facet (it then meets nothing: three-mesh-bvh
+    reports a spurious contact for one, a deliberate difference)."""
     n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
-    return n / np.linalg.norm(n, axis=1, keepdims=True)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return n / np.linalg.norm(n, axis=1, keepdims=True)
 
 
 def _crossing(T, n, p, L):
@@ -45,8 +48,9 @@ def segments(A, B):
         return z, z, np.zeros(0, bool)
     nA, nB = _normal(A), _normal(B)
     L = np.cross(nA, nB)
-    ok = np.abs(np.einsum("ni,ni->n", nA, nB)) <= COPLANAR
+    ok = np.abs(np.einsum("ni,ni->n", nA, nB)) <= COPLANAR  # nan (a zero-area facet): False
     L = L / np.where(ok, np.linalg.norm(L, axis=1), 1)[:, None]
+    nA, nB, L = (np.where(ok[:, None], x, 0.0) for x in (nA, nB, L))
     lo1, hi1, any1 = _crossing(A, nB, B[:, 0], L)
     lo2, hi2, any2 = _crossing(B, nA, A[:, 0], L)
     lo, hi = np.maximum(lo1, lo2), np.minimum(hi1, hi2)
