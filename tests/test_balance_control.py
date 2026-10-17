@@ -3,9 +3,10 @@
 import numpy as np
 import pytest
 
-from balance.control import Balancer, ControlSpec, fit_lag, gains, pivot, tilt_for
+from balance.control import Balancer, ControlSpec, gains, pivot, tilt_for
 from balance.estimator import ball_accel
 from balance.kin import pose_rotation
+from balance.loop import fit_lag
 from balance.plant import Plant
 from balance.scenarios import NAMED, run
 from host.host import Follow, Host

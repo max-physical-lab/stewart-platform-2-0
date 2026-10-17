@@ -98,6 +98,18 @@ def unpark(m: mujoco.MjModel, ball: Ball | None) -> None:
     m.body_gravcomp[b] = 0
 
 
+def park(m: mujoco.MjModel, d: mujoco.MjData, ball: Ball | None) -> None:
+    """Back where add_ball left it: at rest 1 m up, weightless, out of contact."""
+    if ball is None:
+        raise ValueError("this plant has no ball")
+    g, b, j = m.geom("ball").id, m.body("ball").id, m.joint("ball")
+    m.geom_contype[g] = m.geom_conaffinity[g] = 0
+    m.body_contype[b] = m.body_conaffinity[b] = 0
+    m.body_gravcomp[b] = 1
+    d.qpos[j.qposadr[0]:j.qposadr[0] + 7] = [0, 0, 1, 1, 0, 0, 0]
+    d.qvel[j.dofadr[0]:j.dofadr[0] + 6] = 0
+
+
 def drag(m: mujoco.MjModel, d: mujoco.MjData, ball: Ball) -> None:
     """Quadratic air drag on the ball's center, as an applied force."""
     j = m.joint("ball")

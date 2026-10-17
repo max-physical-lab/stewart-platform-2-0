@@ -17,7 +17,7 @@ Bounding |g + c/T²| by |g| + |c|/T² makes the torque bound a quadratic in
 (bisection); gravity is ~5 % of the ceiling, so the bound costs little.
 One knob: speed s ∈ (0, 1] -> T = T_min / s.
 
-stream_budget: the same budget in joint space at a pose, for the streaming
+StreamBudget: the same budget in joint space at a pose, for the streaming
 setpoint filter (host/setpoint.py) to hold on the actual motion.
 """
 
@@ -64,6 +64,8 @@ class Budget:
 
 
 def budget(dyn: Dynamics, rate: float) -> Budget:
+    if not rate > 0:
+        raise ValueError(f"the budget needs the host rate, got {rate}")
     N, eta, j0, servo = dyn.drive["ratio"], dyn.drive["efficiency"], dyn.j0, dyn.servo
     return Budget(per_torque=1 / (eta * N * j0), chatter=servo["kv"] * servo["kp"] * N / (2 * rate),
                   a_max=TORQUE_SHARE * servo["amax"], p_max=TORQUE_SHARE * servo["pacc"],
@@ -122,6 +124,7 @@ def plan_move(dyn: Dynamics, rate: float, start, end, speed: float = 1.0) -> Pla
     if np.abs(d).max() < 1e-9:
         return Plan(a, b, 0.0, 0.0, None)
     B = budget(dyn, rate)
+    dyn.q = np.zeros(dyn.n)  # from the home branch, whatever the planner saw last
     dyn.place(a)
     Tmin, binding = 0.0, None
     for j in range(SAMPLES):

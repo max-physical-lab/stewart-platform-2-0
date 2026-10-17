@@ -42,10 +42,12 @@ uv run python -m balance.validate   # ~15 s：球平衡 plant（MuJoCo + 擬合�
 uv run python -m balance.sensing    # ~5 s：相機（壓克力折射、遮擋、延遲）+ Kalman 濾波器開迴路對真值 → design/out/balance/sensing.{json,png}
 uv run python -m balance.scenarios  # 背景跑（~1 min）：平衡器對五種擾動（偏置、彈指、推、落下、水平誤差）× 兩種球 → design/out/balance/scenarios.json、balance-scenarios.png
 uv run python -m balance.montecarlo -n 200   # 背景跑（5 worker 約 7 min）：隨機擾動 × 延遲 × 雜訊 × 水平誤差 → montecarlo.json、balance-montecarlo.png
+uv run python -m host.record [golf/flick …]   # 背景跑（每個 ~3 s）：平衡情境錄成回放檔 → design/out/runs/（/replay.html 播放）
+npm run serve     # host/server.py：web/ + /ws（即時模擬機器，control 頁用）+ /runs/（錄製）
 uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]   # 力學圖（學術格式）；輸入先備齊：npm run mech、npm run sim -- sway:rate=800,skew=1 fast:rate=800,skew=1；--compare 的每個 tag 要 npm run sim -- [--design 115,16,20] push:rate=800 pushTilt:rate=800（空 tag = 建好的分身）；缺檔會在畫圖前報錯
 ```
 
-- **預覽**：`preview_start` → `twin`（`.claude/launch.json`，port 8710，`twin/serve.py` 送 `Cache-Control: no-cache`，改完 JS 重新整理即生效）；使用者頁在 `/control.html`。內建瀏覽器的截圖**常常落後一幀**：操作後等 ~1.5 s 再截；如果左下狀態列顯示的還是舊 pose，就再截一次。Viewer 平時沒有 rAF 迴圈，每次 API 呼叫完會自己 render；只有模擬播放（`twin.simulate`、`?sim=`）時跑 rAF，`twin.stopSim()` 停止。
+- **預覽**：`preview_start` → `twin`（`.claude/launch.json`，port 8710，`host/server.py`：靜態 web/ 送 `Cache-Control: no-cache`，改完 JS 重新整理即生效；`/ws` 是即時模擬機器的主機；改了 `host/`、`balance/` 的 Python 要重啟伺服器）；使用者頁在 `/control.html`，錄製的模擬在 `/replay.html`（`uv run python -m host.record` 產生）。內建瀏覽器的截圖**常常落後一幀**：操作後等 ~1.5 s 再截；如果左下狀態列顯示的還是舊 pose，就再截一次。Viewer 平時沒有 rAF 迴圈，每次 API 呼叫完會自己 render；只有模擬播放（`twin.simulate`、`?sim=`）時跑 rAF，`twin.stopSim()` 停止。
 - **辨識零件**：`twin.colorize('legs/leg_0', 0.15)` 給每個零件不同色並回傳 legend，搭配 `twin.view(az, el, dist, [x,y,z])` 對準關節近拍。
 - **CAD 更新時**：使用者重新匯出到 `cad/simplified.step` → build。如果分類規則失敗（體積指紋或子組件名變了），先渲染確認新零件是什麼，再改 `twin/catalog.py` 的規則表，最後跑測試並截圖存檔。
 - 相機（或其他配件）更新時：使用者連同一個主 CAD body（目前是 center_ring）重新匯出到 `cad/camera.step`；對位檢查不過就是座標系不同，請使用者重匯，不要在程式裡補偏移。

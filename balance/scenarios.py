@@ -2,8 +2,8 @@
 
 Every trial: a fresh plant, the hidden level error set (`level`, deg, roll
 and pitch: an encoder zero error, host/machine.py), the host balancing
-(balance/loop.py: camera, filter, balancer balance/control.py) for WARMUP s
-at home with no ball, then the ball and the disturbance. Disturbances (mm, s; directions in the plate frame at the start):
+(balance/loop.py: camera, filter, balancer balance/control.py) for WARMUP
+s at home with no ball, then the ball and the disturbance. Disturbances (mm, s; directions in the plate frame at the start):
 - offset: let go at rest at `xy`;
 - flick: centered, then a kick of `speed` mm/s along `angle` deg at 0.5 s
   (no spin: the ball slides, then rolls on at speed/(1+k));
@@ -31,9 +31,9 @@ from pathlib import Path
 
 import numpy as np
 
-from .control import Balancer, ControlSpec, fit_lag, pivot
+from .control import Balancer, ControlSpec, pivot
 from .estimator import KFSpec
-from .loop import Trial
+from .loop import Trial, fit_lag
 from .plant import Plant
 from .sensor import CameraSpec
 
@@ -90,7 +90,7 @@ def run(case: dict, ball: str = "golf", camera: CameraSpec = CameraSpec(), kf: K
         trial.runner.at(t0 + start, lambda q: q.push.__setitem__(slice(None), force))
         trial.runner.at(t0 + start + case["hold"], lambda q: q.push.__setitem__(slice(None), 0.0))
     log = trial.run(duration)
-    log["t"] = log["t"] - t0
+    log["t"], log["t0"] = log["t"] - t0, t0
     return metrics(log, p, start, landing=LAND if kind == "drop" else 0.0, target=control.target), log
 
 

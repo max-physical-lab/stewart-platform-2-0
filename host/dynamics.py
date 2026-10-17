@@ -34,7 +34,7 @@ from balance.params import drive
 from balance.plant import ASSETS
 from balance.servo import load
 
-CLOSE_M = 1e-12  # loop closure, m
+CLOSE_M = 1e-9  # loop closure, m (the floor is ~3e-13: the MJCF's 12 digits vs rig.json)
 
 
 class ReachBoundary(ValueError):
@@ -47,15 +47,15 @@ class Dynamics:
         self.servo, fixed = load()  # the fitted drive (its budget: host/plan.py)
         self.j0 = fixed["j0"]
         self.drive = drive(rig, self.j0)
+        names = [j["name"] for j in rig["legs"][0]["joints"][:3]]  # crank, then the passive pair
         for j in spec.joints:
-            if j.name.startswith("A"):
+            if j.name.rstrip("0123456789") == names[0]:
                 j.armature = self.drive["inertia"]
         self.m = spec.compile()
         self.d = mujoco.MjData(self.m)
         self.ik, self.n = CrankIK(rig), len(rig["legs"])
         m, n = self.m, self.n
         dof = lambda name: m.jnt_dofadr[m.joint(name).id]  # noqa: E731
-        names = [g["joints"][k]["name"] for g in rig["legs"][:1] for k in range(3)]
         self.crank = np.array([dof(f"{names[0]}{i}") for i in range(n)])
         self.passive = np.array([[dof(f"{names[k]}{i}") for k in (1, 2)] for i in range(n)])
         self.passive_adr = np.array([[m.jnt_qposadr[m.joint(f"{names[k]}{i}").id] for k in (1, 2)]
@@ -83,12 +83,14 @@ class Dynamics:
             J[3 * i:3 * i + 3] = ja - jb
         return r, J
 
-    def place(self, pose) -> np.ndarray:
-        """Put the model at `pose` (mm, deg): crank angles; ReachBoundary if a leg cannot close."""
+    def place(self, pose) -> tuple[np.ndarray, np.ndarray]:
+        """Put the model at `pose` (mm, deg): (crank angles, Jc there);
+        ReachBoundary if a leg cannot close (the model stays where it was)."""
         q, ok = self.ik.reach(pose, self.q)
         if not ok.all():
             raise ReachBoundary(f"pose {list(pose)}: leg {np.where(~ok)[0].tolist()} cannot close")
         d = self.d
+        before = d.qpos.copy()
         d.qpos[self.crank_adr] = q
         quat = np.zeros(4)
         mujoco.mju_mat2Quat(quat, pose_rotation(*pose[3:]).ravel())
@@ -97,11 +99,13 @@ class Dynamics:
             r, J = self._loops()
             if np.abs(r).max() < CLOSE_M:
                 self.q = q
-                return q
+                return q, J
             for i in range(self.n):  # each loop on its own two passive joints
                 rows = slice(3 * i, 3 * i + 3)
                 dq = np.linalg.lstsq(J[rows][:, self.passive[i]], -r[rows], rcond=None)[0]
                 d.qpos[self.passive_adr[i]] += dq
+        d.qpos[:] = before
+        self._loops()
         raise ReachBoundary(f"pose {list(pose)}: the loops did not close")
 
     # ---- dynamics ----
@@ -109,9 +113,8 @@ class Dynamics:
         """M, g and (given crank rates qd, rad/s) h at `pose`, crank
         coordinates SI; Jq = dq/dx (rad per m, rad)."""
         pose = np.asarray(pose, float)
-        self.place(pose)
+        _, Jc = self.place(pose)
         m, d = self.m, self.d
-        _, Jc = self._loops()
         T = np.zeros((m.nv, self.n))
         T[self.crank] = np.eye(self.n)
         Jo_inv = np.linalg.inv(Jc[:, self.other])

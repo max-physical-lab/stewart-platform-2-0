@@ -105,7 +105,8 @@ class CrankIK:
     def forward(self, q, guess=HOME, tol: float = 1e-10, iters: int = 12) -> np.ndarray:
         """Crank angles -> pose from `guess`: the chord method on the last
         Newton Jacobian (one IK per iteration; the encoders move little
-        between calls), Newton if that stalls; raises if neither converges."""
+        between calls: the cache changes the cost, not the result), Newton if
+        that stalls or leaves the workspace; raises if neither converges."""
         q = np.asarray(q, float)
         x = None if self._fk_J is None else self._newton(q, guess, tol, iters, self._fk_J)
         x = self._newton(q, guess, tol, iters, None) if x is None else x
@@ -114,10 +115,13 @@ class CrankIK:
         return x
 
     def _newton(self, q, guess, tol: float, iters: int, J) -> np.ndarray | None:
-        """Chord iterations on J, or Newton (J None); None if it stalls."""
+        """Chord iterations on J, or Newton (J None); None if it stalls or leaves the workspace."""
         x, last = np.array(guess, float), np.inf
         for _ in range(iters):
-            err = q - self.solve(x, q)
+            try:
+                err = q - self.solve(x, q)
+            except ValueError:
+                return None  # an iterate left the workspace
             e = np.abs(err).max()
             if e < tol:
                 return x

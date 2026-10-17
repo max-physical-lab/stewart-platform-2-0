@@ -4,7 +4,7 @@ Per plate axis the host's model is a chain of integrators,
     ṗ = v,   v̇ = a + b,   ȧ = w
 a: the ball's acceleration the tilt gives, b: the filter's bias
 (balance/estimator.py), w: the input, how fast the tilt changes. The plate
-follows `a` within ~4 ms (fit_lag), so a is the controller's own state and
+follows `a` within ~4 ms (balance/loop.py fit_lag), so a is the controller's own state and
 the tilt it streams is continuous: the servos follow it, and the host's
 belief of the pose (sensor, filter) stays true. A step in the tilt instead
 overshoots ~20 % and, through a wrong belief, corrupts the estimate it is
@@ -39,12 +39,8 @@ every tilt turns about the point h = −(1+k)·r, i.e. (1+k)·r above the top
 (gravity alone) holds. Exactly so per axis; with both tilted, Ry·Rx also
 twists the plate about its normal at −sin(roll)·θ̇_pitch (a 6° pitch ramp
 at 10° roll: ~15 mm/s on a ball 60 mm out, vs 2.9 at 0° and 94 about the
-pose origin). A torsion-free tilt would make it second-order; not needed yet. The pivot costs a translation (I − R)·c: ~15 mm at 12°.
-
-fit_lag: the platform's tilt lag on the plant (the phase of the pose against
-a commanded sine about the pose origin, as a first-order lag; the loop tilts
-about the pivot, with a translation the legs add): the host's expected pose
-for the filter's input (host/modes.py Balance.lag).
+pose origin). A torsion-free tilt would make it second-order; not needed
+yet. The pivot costs a translation (I − R)·c: ~15 mm at 12°.
 
 Units: mm, s, deg (poses).
 """
@@ -55,10 +51,6 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy.linalg import solve_continuous_are
-
-from host.host import Follow, Host
-from host.machine import SimMachine
-from host.runner import Runner
 
 from .estimator import G_MM
 from .kin import pose_rotation
@@ -152,23 +144,3 @@ class Balancer:
             self.a = _clip(self.a + self.w * dt, self.a_cap)
         roll, pitch = tilt_for(self.a, self.k, self.spec.tilt_max)
         return np.array([*(self.c - pose_rotation(roll, pitch, 0) @ self.c), roll, pitch, 0])
-
-
-def fit_lag(make_plant, f: float = 4.0, amp: float = 3.0, settle: float = 0.5, cycles: int = 4) -> dict:
-    """Roll sine at f Hz streamed by the host to a fresh plant; the pose's
-    phase -> τ = tan(−φ)/(2πf)."""
-    p = make_plant()
-    host = Host(p.rig)
-    host.mode = Follow(lambda t: [0, 0, 0, amp * np.sin(2 * np.pi * f * t), 0, 0])
-    run = Runner(host, SimMachine(p))
-    t_end = settle + cycles / f
-    ts, ys = [], []
-    while p.t < t_end:
-        run.step()
-        if p.t > settle and p.s % 5 == 0:
-            ts.append(p.t)
-            ys.append(p.pose()[3])
-    t, y = np.array(ts), np.array(ys)
-    z = 2 * np.mean(y * np.exp(-2j * np.pi * f * t)) / (-1j * amp)  # pose / command
-    phase = float(np.angle(z))
-    return {"f": f, "gain": float(abs(z)), "phase_deg": phase / DEG, "tau": float(np.tan(-phase) / (2 * np.pi * f))}

@@ -42,11 +42,12 @@ class Frame:
 
 class Sensor:
     def __init__(self, plant: Plant, spec: CameraSpec = CameraSpec(), seed: int = 0, phase: float = 0.0):
+        """`phase`: s after now of the first exposure."""
         self.plant, self.spec = plant, spec
         self.cam = Camera(plant.rig)
         self.sight = Sightline(plant.m, self.cam)
         self.rng = np.random.default_rng(seed)
-        self.next = phase  # first exposure, s
+        self.next = plant.t + phase  # first exposure, s
         self.queue: deque[Frame] = deque()
 
     def _expose(self, t: float) -> Frame:

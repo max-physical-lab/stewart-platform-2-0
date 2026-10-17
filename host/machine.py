@@ -4,12 +4,13 @@ The PC (host/host.py) and the STM32G474 (docs/hardware/controller-g474.md)
 speak crank angles; IK, filtering and safety live on the PC. Per host tick:
     host -> machine  send(q): crank angles, rad (web/kin q[0], MJCF A qpos;
                      0 at home)
-    machine -> host  status(): the last encoder read (crank angles and rates,
-                     with its time) and the drives' load
+    machine -> host  status(): each drive's last encoder read (crank angle
+                     and rate, with its own time) and the drives' load
 The firmware turns each crank angle into an F5 frame for its drive (motor
 angle = N·(q − q_home), the leg's sign; speed, acc fixed) and polls the
-encoders at READ_HZ (controller-g474.md §3: F5 800 Hz + reads 100 Hz per
-drive fill a drive's tick budget).
+encoders at READ_HZ per drive, staggered (controller-g474.md §3, §5: F5
+800 Hz + reads 100 Hz per drive fill a drive's tick budget; lessons A7:
+estimate with each encoder's own timestamps).
 
 SimMachine is that firmware over the MuJoCo plant (balance/plant.py); the
 STM32 is the other implementation, behind the same two calls. What the host
@@ -25,7 +26,7 @@ from typing import Protocol
 
 import numpy as np
 
-from balance.kin import CrankIK, HOME
+from balance.kin import CrankIK
 from balance.plant import Plant
 
 READ_HZ = 100.0  # encoder polls per drive (controller-g474.md §3)
@@ -35,10 +36,14 @@ ACC = 0  # F5 acc: the reference jumps to each target (the host shapes the motio
 
 @dataclass(frozen=True)
 class Status:
-    t: float  # s, when the encoders were read
+    t: np.ndarray  # s, when each drive's encoder was read
     q: np.ndarray  # crank angles, rad (what the encoders say)
     qd: np.ndarray  # crank rates, rad/s
     load: np.ndarray  # peak drive load since the last status (1 = saturated); zeros if unknown
+
+    def at(self, t: float) -> np.ndarray:
+        """Crank angles carried to time t at the rates read."""
+        return self.q + self.qd * (t - self.t)
 
 
 class Machine(Protocol):
@@ -53,9 +58,10 @@ class SimMachine:
     def __init__(self, plant: Plant, speed: float = SPEED_RPM, acc: int = ACC, read_hz: float = READ_HZ):
         self.plant, self.speed, self.acc = plant, speed, acc
         self.zero = np.zeros(plant.n)  # rad: encoder zero error, hidden from the host
-        self.read_every = round(1 / (read_hz * plant.m.opt.timestep))
-        self._read = None
-        self._poll()
+        every = round(1 / (read_hz * plant.m.opt.timestep))  # plant steps between a drive's reads
+        self.slot = (np.arange(plant.n) * every // plant.n, every)  # drive i reads at s % every == slot_i
+        q, qd = plant.cranks()
+        self._t, self._q, self._qd = np.full(plant.n, plant.t), q - self.zero, qd
 
     @property
     def t(self) -> float:
@@ -63,21 +69,21 @@ class SimMachine:
 
     def level(self, roll: float, pitch: float) -> None:
         """Mis-level home by (roll, pitch) deg: the encoders' zeros at that pose."""
-        self.zero = CrankIK(self.plant.rig).solve([0, 0, 0, roll, pitch, 0], HOME) - self.plant.q0
+        p = self.plant
+        self.zero = CrankIK(p.rig).solve([0, 0, 0, roll, pitch, 0], p.q0) - p.q0
+        self._q = p.cranks()[0] - self.zero
 
     def send(self, q) -> None:
         p = self.plant
         p.f5(p.ratio * (np.asarray(q, float) + self.zero - p.q0), self.speed, self.acc)
 
-    def _poll(self) -> None:
-        q, qd = self.plant.cranks()
-        self._read = (self.plant.t, q - self.zero, qd)
-
     def status(self) -> Status:
-        t, q, qd = self._read
-        return Status(t, q.copy(), qd.copy(), self.plant.take_load())
+        return Status(self._t.copy(), self._q.copy(), self._qd.copy(), self.plant.take_load())
 
     def step(self) -> None:
-        self.plant.step()
-        if self.plant.s % self.read_every == 0:
-            self._poll()
+        p = self.plant
+        p.step()
+        due = p.s % self.slot[1] == self.slot[0]
+        if due.any():
+            q, qd = p.cranks()
+            self._t[due], self._q[due], self._qd[due] = p.t, (q - self.zero)[due], qd[due]

@@ -39,9 +39,9 @@ def _fit(M: np.ndarray, u: np.ndarray, cap, s_max: float = 1.0) -> float:
 
 
 class StreamFilter:
-    def __init__(self, budget: StreamBudget, start=np.zeros(6), omega: float = OMEGA):
+    def __init__(self, budget: StreamBudget, start=None, omega: float = OMEGA):
         self.budget, self.omega = budget, omega
-        self.x, self.v = np.array(start, float), np.zeros(6)
+        self.x, self.v = np.zeros(6) if start is None else np.array(start, float), np.zeros(6)
         self.target = self.x.copy()
         self.w_cap = np.full(6, budget.W)
         self.last: float | None = None

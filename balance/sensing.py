@@ -37,10 +37,9 @@ def wobble(amp_deg: float = 1.5):
 
 def check(ball: str = "golf", belief: str = "command", duration: float = 1.5, seed: int = 1,
           camera: CameraSpec = CameraSpec()) -> dict:
-    cam = camera
     p = Plant(ball)
     p.place_ball((20, -10))
-    log = Trial(p, wobble(), camera=cam, seed=seed, belief=belief).run(duration)
+    log = Trial(p, wobble(), camera=camera, seed=seed, belief=belief).run(duration)
     keep = log["t"] > SETTLE
     frames = [f for f in log["frames"] if f.t > SETTLE]
     seen = [f for f in frames if f.xy is not None]
@@ -55,7 +54,7 @@ def check(ball: str = "golf", belief: str = "command", duration: float = 1.5, se
         if i >= 0:
             latest.append(seen[i].xy - truth)
     rms = lambda a: np.sqrt(np.mean(np.asarray(a) ** 2, axis=0)).tolist()  # noqa: E731
-    return {"ball": ball, "belief": belief, "latency": cam.latency, "fps": cam.fps, "noise_px": cam.noise_px,
+    return {"ball": ball, "belief": belief, "latency": camera.latency, "fps": camera.fps, "noise_px": camera.noise_px,
             "seen": len(seen) / max(1, len(frames)), "frame_rms": rms(meas), "frame_max": np.abs(meas).max(0).tolist(),
             "est_rms": rms(est), "est_max": np.abs(est).max(0).tolist(), "vel_rms": rms(vel),
             "latest_rms": rms(latest), "speed_max": float(np.abs(log["vel"][keep]).max()),

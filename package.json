@@ -7,7 +7,7 @@
     "assets": "npm run build && npm run limits && npm run servo",
     "servo": "uv run python -m mech.servo_fit",
     "test": "uv run pytest -q && node --test tests/*.test.mjs",
-    "serve": "uv run python -m twin.serve",
+    "serve": "uv run python -m host.server",
     "limits": "node design/limits.mjs",
     "collide": "node design/collide.mjs",
     "study": "node design/study.mjs",

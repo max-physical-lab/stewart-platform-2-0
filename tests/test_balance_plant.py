@@ -10,10 +10,10 @@ import pytest
 
 from balance.ball import BALLS
 from balance.plant import Plant
+from balance.validate import SCENARIOS, bounce, cross_check, rest, roll
 from host.host import Follow, Host
 from host.machine import SimMachine
 from host.runner import Runner
-from balance.validate import SCENARIOS, bounce, cross_check, rest, roll
 
 FLOOR = [0.02] * 3 + [0.01] * 3  # mm, deg: axes a scenario barely moves
 

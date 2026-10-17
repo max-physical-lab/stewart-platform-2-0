@@ -5,6 +5,11 @@ simulated machine (host/machine.py: firmware over the plant) on the plant's
 clock (host/runner.py); the camera (balance/sensor.py) watches the plant.
 The policy sees only the host's estimate, never the plant. `level` (deg,
 roll and pitch) mis-levels home: an encoder zero error the host cannot see.
+
+fit_lag: the platform's tilt lag on the plant (the phase of the pose against
+a streamed sine about the pose origin, as a first-order lag; the balancer
+tilts about the pivot, with a translation the legs add): the host's expected
+pose for the filter's input (host/modes.py Balance.lag).
 """
 
 from __future__ import annotations
@@ -13,12 +18,13 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from host.host import Host
+from host.host import Follow, Host
 from host.machine import SimMachine
 from host.modes import Balance, Policy
 from host.runner import Runner
 
 from .estimator import HISTORY, KFSpec
+from .kin import DEG
 from .plant import Plant
 from .sensor import CameraSpec, Sensor
 
@@ -50,8 +56,9 @@ class Trial:
         self.runner = Runner(self.host, self.machine, self.sensor, self.events)
 
     def run(self, duration: float, log_every: float = 0.005) -> dict:
-        """Run `duration` s on; log truth, estimate, setpoint and pose."""
-        p, rows = self.plant, []
+        """Run `duration` s on; log truth (the ball also in the world: mm,
+        quaternion), estimate, setpoint and pose."""
+        p, rows, seen = self.plant, [], len(self.mode.frames)
         every = round(log_every / p.m.opt.timestep)
         t_end = p.t + duration
         while p.t < t_end - 1e-12:
@@ -59,9 +66,31 @@ class Trial:
             if p.s % every == 0:
                 b, e = p.ball_state(), self.mode.est.state()
                 nan2 = np.full(2, np.nan)
+                j = p.m.joint("ball").qposadr[0]
                 rows.append((p.t, b["pos"][:2], b["vel"][:2], e.get("pos", nan2), e.get("vel", nan2),
-                             e.get("bias", nan2), self.host.setpoint.copy(), p.pose(), b["pos"][2]))
-        cols = ("t", "pos", "vel", "est_pos", "est_vel", "bias", "cmd", "pose", "gap")
+                             e.get("bias", nan2), self.host.setpoint.copy(), p.pose(), b["pos"][2],
+                             b["world"], p.d.qpos[j + 3:j + 7].copy()))
+        cols = ("t", "pos", "vel", "est_pos", "est_vel", "bias", "cmd", "pose", "gap", "ball", "quat")
         log = {c: np.array([r[i] for r in rows]) for i, c in enumerate(cols)}
-        log["frames"] = self.mode.frames
+        log["frames"] = self.mode.frames[seen:]  # those of this run
         return log
+
+
+def fit_lag(make_plant, f: float = 4.0, amp: float = 3.0, settle: float = 0.5, cycles: int = 4) -> dict:
+    """Roll sine at f Hz streamed by the host to a fresh plant; the pose's
+    phase -> τ = tan(−φ)/(2πf)."""
+    p = make_plant()
+    host = Host(p.rig)
+    host.mode = Follow(lambda t: [0, 0, 0, amp * np.sin(2 * np.pi * f * t), 0, 0])
+    run = Runner(host, SimMachine(p))
+    t_end = settle + cycles / f
+    ts, ys = [], []
+    while p.t < t_end:
+        run.step()
+        if p.t > settle and p.s % 5 == 0:
+            ts.append(p.t)
+            ys.append(p.pose()[3])
+    t, y = np.array(ts), np.array(ys)
+    z = 2 * np.mean(y * np.exp(-2j * np.pi * f * t)) / (-1j * amp)  # pose / command
+    phase = float(np.angle(z))
+    return {"f": f, "gain": float(abs(z)), "phase_deg": phase / DEG, "tau": float(np.tan(-phase) / (2 * np.pi * f))}

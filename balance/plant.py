@@ -25,7 +25,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-from .ball import BALLS, Ball, add_ball, drag, unpark
+from .ball import BALLS, Ball, add_ball, drag, park, unpark
 from .kin import pose_of
 from .params import drive
 from .servo import Servo, ceiling, load
@@ -66,6 +66,7 @@ class Plant:
         td = [None] * self.n if td is None else td
         self.servos = [Servo(self.servo_p, 0.0, td[i]) for i in range(self.n)]
         self.push = np.zeros(3)  # N (world) on the ball's center: a disturbance (a finger, wind)
+        self.wrench = np.zeros(6)  # N, N·m (world) on the platform about its center: a disturbance
         self.s, self.alpha = 0, np.zeros(self.n)
         self.load = np.zeros(self.n)  # peak |α|/ceiling per drive since take_load()
         mujoco.mj_forward(self.m, self.d)
@@ -106,6 +107,10 @@ class Plant:
         if self.ball:
             drag(self.m, d, self.ball)
             d.xfrc_applied[self.m.body("ball").id, :3] += self.push
+        d.qfrc_applied[:] = 0
+        if self.wrench.any():
+            plate = self.m.body("plate").id
+            mujoco.mj_applyFT(self.m, d, self.wrench[:3], self.wrench[3:], d.xpos[plate], plate, d.qfrc_applied)
         mujoco.mj_step(self.m, d)
         self.s += 1
         self.synced = False
@@ -145,6 +150,12 @@ class Plant:
         j = self.m.joint("ball")
         self.d.qpos[j.qposadr[0]:j.qposadr[0] + 7] = [*(R @ local + x), 1, 0, 0, 0]
         self.d.qvel[j.dofadr[0]:j.dofadr[0] + 6] = [*(np.asarray(v_mm_s, float) * MM), 0, 0, 0]
+        mujoco.mj_forward(self.m, self.d)
+        self.synced = True
+
+    def park_ball(self) -> None:
+        """Take the ball out of the world again (balance/ball.py park)."""
+        park(self.m, self.d, self.ball)
         mujoco.mj_forward(self.m, self.d)
         self.synced = True
 

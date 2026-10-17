@@ -54,8 +54,10 @@ def _usage(dyn: Dynamics, plan) -> dict:
     of the planner's budget (speed ceiling; acceleration incl. F5 chatter)."""
     K, B = 600, budget(dyn, RATE)
     dt = plan.T / K
-    dyn.place(FROM)
-    q = [dyn.crank_q(plan(j * dt)) for j in range(K + 1)]
+    q, prev = [], dyn.place(FROM)[0]
+    for j in range(K + 1):  # the branch carried along the move
+        prev = dyn.ik.solve(plan(j * dt), prev)
+        q.append(prev)
     speed = torque = 0.0
     for j in range(1, K):
         qd, qdd = (q[j + 1] - q[j - 1]) / (2 * dt), (q[j + 1] - 2 * q[j] + q[j - 1]) / dt ** 2
@@ -83,10 +85,8 @@ def test_a_full_speed_move_runs_on_the_machine_without_saturating(dyn):
     host = Host(plant.rig, RATE)
     host.mode = Follow(p, p.T)
     run = Runner(host, SimMachine(plant))
-    run.advance(0.01)
-    plant.take_load()
     run.advance(p.T + 0.25)
-    assert plant.take_load().max() < 1
+    assert 0.5 < host.load.max() < 1  # the peak drive load over the move (measured 0.78)
     assert np.abs(plant.pose()[:3] - TO[:3]).max() < 0.05  # settled
 
 
@@ -159,7 +159,27 @@ def test_a_fast_slider_stream_far_from_home_stays_inside_the_drive_ceiling(rig_j
     for k, (axis, x) in enumerate(jumps):
         run.at(t1 + 0.25 * k, lambda _, axis=axis, x=x: (cmd.__setitem__(axis, x), motion.stream(cmd.copy())))
     run.advance(t1)
-    plant.take_load()
+    host.load[:] = 0
     run.advance(t1 + 0.25 * len(jumps) + 0.25)
-    assert plant.take_load().max() < TORQUE_SHARE
+    assert 0.3 < host.load.max() < TORQUE_SHARE  # measured 0.74
     assert np.abs(host.setpoint - cmd).max() < 0.05
+
+
+def test_motion_hands_over_takes_over_and_refuses_a_move_while_moving(rig_json):
+    plant = Plant(None)
+    host = Host(rig_json, RATE)
+    motion = host.mode = Motion(rig_json, RATE)
+    run = Runner(host, SimMachine(plant, speed=RPM_MAX))
+    run.step()
+    plan = motion.move(host.setpoint, TO, 0.5)
+    run.advance(plan.T / 2)
+    with pytest.raises(ValueError, match="still moving"):
+        motion.move(host.setpoint, FROM, 1)
+    v = plan.rate(motion.t - motion.t0)
+    motion.stream(host.setpoint)  # cut short: the filter takes over at the move's speed
+    assert motion.plan is None and np.allclose(motion.filter.v, v)
+    run.advance(run.t + 0.6)  # brakes, comes back to where it was cut, rests
+    assert not motion.filter.moving()
+    plan = motion.move(host.setpoint, FROM, 1)
+    run.advance(run.t + plan.T + 0.05)  # the move ends: the filter holds its end
+    assert motion.plan is None and np.abs(host.setpoint - FROM).max() < 1e-9
