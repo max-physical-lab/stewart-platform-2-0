@@ -37,6 +37,11 @@ def test_a_plant_built_for_another_space_is_refused(safety):
         Safety(signature="00000000", space=safety.space)
 
 
+def test_close_leaves_a_given_space_open(safety):
+    Safety(space=safety.space).close()  # its mover only
+    assert safety.space.segment([0, 0, 0, 1, 0, 0], meshes=False).pose is not None
+
+
 def test_a_refused_move_leaves_the_stream_where_it_was(safety):
     safety.start(np.zeros(6))
     safety.stream([0, 0, 0, 30, 0, 0])  # stopped short at the crank stop, and why

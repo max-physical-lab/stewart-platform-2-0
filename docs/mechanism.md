@@ -40,7 +40,7 @@ frame ─A(馬達,主動)→ crank ─Rc→ crank_yoke ─R1→ rod ─Rr→ rod
 
 ## 慣例（程式依賴這些定義，改動必須同步改程式與測試）
 
-- 單位 mm；Z 朝上；世界座標 = STEP 座標；關節角相對 CAD 匯出姿態（q=0）；**零位 = 頂板水平且曲柄角為 0**（rig.json `platform.home`）：Pose 的原點、IK 分支的參考。**home = 停靠姿態**（`motion_space.json` 的 `home`，見〈Home〉）：腳本、模擬與主機繞著它動。2026-10-17 以前的程式與文件說的 home 是零位（`kin/platform.js` 的 `reset`、關節表與夥伴表的置中、MJCF 的 qpos0、設計研究的任務盒、`host`／`balance` 的 `HOME`），提到 `motion_space.json` 的才是停靠姿態。
+- 單位 mm；Z 朝上；世界座標 = STEP 座標；關節角相對 CAD 匯出姿態（q=0）；**零位 = 頂板水平且曲柄角為 0**（rig.json `platform.home`）：Pose 的原點、IK 分支的參考。**home = 停靠姿態**（`motion_space.json` 的 `home`，見〈Home〉）：腳本、模擬與主機繞著它動。2026-10-17 以前的程式與文件說的 home 是零位（`kin/platform.js` 的 `reset`、關節表與夥伴表的置中、MJCF 的 qpos0、設計研究的任務盒、`host`／`balance` 的 `HOME`，現名 `ZERO`），提到 `motion_space.json` 的才是停靠姿態。
 - **Pose** = `[x, y, z, roll, pitch, yaw]`（mm / deg），相對零位，繞平台中心旋轉，`R = Rz(yaw)·Ry(pitch)·Rx(roll)`。
 - **腿編號**：依 pivot 方位角，從 +X 起逆時針排 `leg_0..leg_5`。CAD 裡沒有任何資訊說明哪顆 CAN 位址驅動哪條腿（`motor_id: null`）。
 - **軸向號**（決定各關節角的正負號）：A 從減速箱指向 hub（朝外）；Rc 從 pivot 指向 lower；R1、R2 跟 A 同向；Rr 從 lower 指向 upper；R3 跟 Rr 同向；正角度依右手定則。

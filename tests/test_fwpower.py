@@ -200,7 +200,7 @@ def test_a_failure_while_clearing_from_off_names_itself_and_an_e_stop_stands_thr
     t = fw2.f5_t
     run2.machine.power("stop")
     _steps(run2, p2, 0.02)
-    assert any(dv.braking for dv in p2.drives)  # still braking (F7: ~0.1 s)
+    assert all(dv.braking for dv in p2.drives)  # still braking (F7: ~0.1 s)
     fw2._fail("leg 1: stall trip (0x9D)", trip=True)  # a fault during the E-stop
     _steps(run2, p2, 0.1)
     assert fw2.braked and fw2.f5_t == t and not any(dv.braking for dv in p2.drives)  # the F7 ran out
@@ -211,7 +211,7 @@ def test_a_fault_in_a_stopped_state_reached_by_a_clear_keeps_the_hold_heartbeat(
     _trip(run, p, run.host.q.copy())
     run.machine.power("clear")
     _steps(run, p, 1.6)
-    assert fw.state == "stopped" and not fw.braked  # no Stop was pressed: nothing to brake
+    assert fw.state == "stopped" and not fw.braked and fw.drives == ["on"] * 6  # no Stop was pressed
     fw._fail("leg 3: something else")
     t = fw.f5_t
     _steps(run, p, 0.05)

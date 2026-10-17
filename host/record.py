@@ -36,7 +36,7 @@ LABELS = {
     "flick": "flicked at 400 mm/s",
     "push": "pushed by a finger for 0.5 s",
     "drop": "dropped from 30 mm, moving sideways",
-    "level": "on a mis-leveled home (roll 1.5°, pitch −1°)",
+    "level": "on a mis-leveled pose 0 (roll 1.5°, pitch −1°)",
 }
 
 

@@ -173,8 +173,8 @@ class StreamBudget:
     ½·min(a_max, p_max/(N·W))) and C, the chatter at W (rad/s²); at(pose)
     per leg the acceleration room (half the drive ceiling at W, less
     gravity). The ceiling only falls with speed, so the budget at W holds at
-    every slower speed. J and M are the pose's own: at x = −25 mm the home
-    ones read the crank rates 1.28× and the inertial torque 1.39× low. `dyn`
+    every slower speed. J and M are the pose's own: at x = −25 mm pose 0's
+    read the crank rates 1.28× and the inertial torque 1.39× low. `dyn`
     is the budget's own model (its passive joints carry on from the last pose
     it saw); a pose at the edge of reach gives None."""
 
@@ -185,7 +185,7 @@ class StreamBudget:
         self.C = B.chatter * self.W
         self.half = 0.5 * min(B.a_max, B.p_max / (B.ratio * self.W))
         if self.at(np.zeros(6)) is None:
-            raise ValueError("stream budget: home is out of reach")
+            raise ValueError("stream budget: pose 0 is out of reach")
 
     def at(self, pose) -> Local | None:
         try:

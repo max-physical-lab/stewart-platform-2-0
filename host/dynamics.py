@@ -16,7 +16,7 @@ cranks, o: the plate's free joint and the passive leg joints),
 (J̇c·v from mj_jacDot). A configuration: the plate where the pose puts it,
 the cranks from the IK, the passive joints by Gauss–Newton on each loop
 from the last configuration (their branch carries over; the cranks' is
-the home branch by name, balance/kin.py). Jq = dq/dx (pose in
+the pose-0 branch by name, balance/kin.py). Jq = dq/dx (pose in
 SI: m, rad) from T's plate rows: the free joint's linear velocity is the
 pose's, its angular velocity (body frame) maps to the Euler rates through
 R and E (balance/kin.py euler_rates).
@@ -145,6 +145,6 @@ class Dynamics:
         return out
 
     def crank_q(self, pose) -> np.ndarray | None:
-        """Crank angles at a pose, each leg on its home branch (None out of reach)."""
+        """Crank angles at a pose, each leg on its pose-0 branch (None out of reach)."""
         q, ok = self.ik.reach(pose)
         return q if ok.all() else None
