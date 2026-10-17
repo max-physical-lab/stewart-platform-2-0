@@ -152,6 +152,34 @@ def _rot_dist(A, B):
 
 
 @njit()
+def gimbal(P, W, ref, a, rc, r1, Rt, prev, q, work):
+    """The upper gimbal [Rr, R2, R3] taking the rod, set by the lower joints
+    (a, rc, r1), to the mount at Rt, nearest prev -> q filled (all six), ok.
+    Exact only where the lower joints close the loop (solve_leg)."""
+    S, G, A, B, M, R, t, _ = work
+    q[:] = 0.0
+    q[0], q[1], q[2] = a, rc, r1
+    forward(P, W, q, R, t)
+    _mtm(R[2], Rt, G)  # Rot(Rr)·Rot(R2)·Rot(R3) must equal G
+    u0, u1, ok = _pk2_nearest(W[3], W[4], W[5], _mv(G, W[5]), prev[3], prev[4])
+    if not ok:
+        return False
+    _rot(W[3], u0, A)
+    _rot(W[4], u1, B)
+    _mtm(_mm(A, B, M), G, S)  # H = (A·B)ᵀ·G, in S
+    q[3], q[4], q[5] = u0, u1, _pk1(W[5], ref, _mv(S, ref))
+    return True
+
+
+@njit()
+def gimbals(P, W, ref, low, Rt, prev, q, ok):
+    """Every leg's gimbal: low 6×3, Rt 6×3×3, prev 6×6 -> q 6×6, ok 6 (filled)."""
+    work = _work()
+    for i in range(6):
+        ok[i] = gimbal(P[i], W[i], ref[i], low[i, 0], low[i, 1], low[i, 2], Rt[i], prev[i], q[i], work)
+
+
+@njit()
 def solve_leg(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, branch, q, work):
     """Joint vector putting the mount body at (Rt, tt) from prev, on crank
     branch `branch` (±1; 0: the nearest) -> q filled (prev where it fails),
@@ -180,17 +208,8 @@ def solve_leg(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, 
     l0, l1, ok = _pk2_nearest(W[1], W[2], d0, _mtv(S, aim), prev[1], prev[2])
     if not ok:
         return False, 0, False
-    qq[:] = 0.0
-    qq[0], qq[1], qq[2] = th, l0, l1
-    forward(P, W, qq, R, t)
-    _mtm(R[2], Rt, G)
-    u0, u1, ok = _pk2_nearest(W[3], W[4], W[5], _mv(G, W[5]), prev[3], prev[4])
-    if not ok:
+    if not gimbal(P, W, ref, th, l0, l1, Rt, prev, qq, work):
         return False, 0, False
-    _rot(W[3], u0, A)
-    _rot(W[4], u1, B)
-    _mtm(_mm(A, B, M), G, S)  # H = (A·B)ᵀ·G, in S
-    qq[3], qq[4], qq[5] = u0, u1, _pk1(W[5], ref, _mv(S, ref))
     forward(P, W, qq, R, t)
     pe = _sub(_add(_mv(R[5], upper), t[5]), ut)
     if not (math.sqrt(_dot(pe, pe)) < POS_TOL and _rot_dist(Rt, R[5]) < ROT_TOL):

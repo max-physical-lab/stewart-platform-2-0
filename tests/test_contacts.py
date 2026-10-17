@@ -2,10 +2,10 @@
 
 Every proxy contains its parts: the viewer's meshes (model.glb) carried into
 MuJoCo's own body frames by web/kin-independent home transforms (twin/home),
-not by twin/mjcf.layout; a rider (balance/riders.py) also wherever web/kin
-puts its parts across the motion space. The pairs are surveyed for the current motion space and
+not by twin/mjcf.layout; a rider (balance/riders.py) also wherever the IK
+(space/) puts its parts across the motion space. The pairs are surveyed for the current motion space and
 stay apart wherever it reaches. A released plant comes to rest on its stops
-with no part through another: the pages' collider (design/contacts.mjs)
+with no part through another: the exact-mesh collider (space/trajectory.py)
 judges the resting pose, and MuJoCo's own contacts and R1 ranges hold within
 their softness.
 """
@@ -17,11 +17,12 @@ import numpy as np
 import pytest
 from scipy.spatial import ConvexHull
 
-from balance.collapse import fall, helper, place, release
 from balance import contacts
+from balance.collapse import fall, release
 from balance.contacts import ENFORCED, MEET, survey
 from balance.plant import Plant
 from balance.riders import Riders, pose
+from space.trajectory import Walker, place
 from twin.home import forward, home_q
 from twin.proxies import covering, pieces
 
@@ -110,7 +111,7 @@ def test_pairs_are_proxies_surveyed_for_this_motion_space(mjcf_path, model, moti
 
 
 def _set(model, d, riders, at, center) -> None:
-    """MuJoCo at web/kin's placement of a pose (joint qpos = web/kin q, plate frame = Tp·center)."""
+    """MuJoCo at space/'s placement of a pose (joint qpos = space q, plate frame = Tp·center)."""
     for i, q in enumerate(at["q"]):
         for k, j in enumerate(("A", "Rc", "R1")):
             d.joint(f"{j}{i}").qpos[0] = q[k]
@@ -154,7 +155,7 @@ def test_riders_on_one_model_agree(mjcf_path):
 
 def test_a_rider_turns_with_its_joint(model, riders, rig_json, catalog_json, glb_vertices, motion_space_json):
     """Across the motion space a rider (the yoke on the rod, the fork on the
-    plate) holds its parts where web/kin puts them (Rr, R3 included), the R2
+    plate) holds its parts where space/ puts them (Rr, R3 included), the R2
     axis it carries ⊥ the rod and R3 to 1e-9."""
     rng = np.random.default_rng(7)
     poses = [e["at"][k] for e in motion_space_json["extents"] for k in ("min", "max")]
@@ -178,7 +179,7 @@ def test_a_rider_turns_with_its_joint(model, riders, rig_json, catalog_json, glb
             k2 = next(k for k, j in enumerate(g["joints"]) if j["name"] == "R2")
             r2 = d.xmat[b].reshape(3, 3) @ turn @ d0.xmat[b].reshape(3, 3).T @ x0[k2][0] @ unit(g["joints"][k2]["dir"])
             assert abs(r2 @ axis["Rr"]) < 1e-9 and abs(r2 @ axis["R3"]) < 1e-9, (g["index"], r2 @ axis["Rr"], r2 @ axis["R3"])
-            assert np.linalg.norm(np.cross(r2, axis["R2"])) < 1e-6  # web/kin's R2, within the loop closure
+            assert np.linalg.norm(np.cross(r2, axis["R2"])) < 1e-6  # space/'s R2, within the loop closure
             Rb, tb = d.xmat[b].reshape(3, 3), d.xpos[b]
             k = kin.index(role)
             for pid in g["bodies"][role]:
@@ -213,8 +214,8 @@ def released(mjcf_path, motion_space_json):
     out["0, 1, 2"] = release(mjcf_path, home, (0, 1, 2), t_max=3.0)  # at home, the others holding
     out["yaw"] = release(mjcf_path, yaw, t_max=3.0)
     runs = [[{"pose": f.poses[-1], "q": f.lows[-1]}] for _, f in out.values()]
-    verdict = helper({"runs": runs, "margin": MEET, "enforced": ENFORCED})
-    return {k: (*v, r[0]) for (k, v), r in zip(out.items(), verdict["runs"])}
+    walker = Walker()
+    return {k: (*v, walker.run(r, MEET, ENFORCED)[0]) for (k, v), r in zip(out.items(), runs)}
 
 
 def _rests_on_its_stops(plant, f, seen):
@@ -234,7 +235,7 @@ def _rests_on_its_stops(plant, f, seen):
 
 def r1_vertex(joint_limits_json) -> float:
     """z (mm) of pose zero's walk straight down where the first R1 meets its
-    swept table (web/kin; not twin/space.py, whose walk keeps the operational
+    swept table (the IK; not twin/space.py, whose walk keeps the operational
     error's margin from it)."""
     zs = np.arange(-24.0, -16.0, 0.1)
     slack = []

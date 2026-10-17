@@ -11,7 +11,7 @@ motion space's corners and along each axis from home, and at those turned
 three-fold only to within millimetres, so the turned cases are run, not
 assumed), records each
 collapse until it rests (balance/collapse.py) and walks it through the
-pages' collider (design/contacts.mjs): parts of two MJCF bodies that come
+exact-mesh collider (space/trajectory.py): parts of two MJCF bodies that come
 within MEET of each other, or intersect, put the pair of proxies covering
 them in (of a proxy in pieces, the pieces within MEET of the other proxy
 there: the parts lie in their union, so one is as close as the meshes).
@@ -38,18 +38,19 @@ from __future__ import annotations
 import json
 import os
 import xml.etree.ElementTree as ET
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor
 from itertools import combinations
-from pathlib import Path
+from multiprocessing import get_context
 
 import mujoco
 import numpy as np
 
+from space.trajectory import Walker, place
 from twin.mjcf import LUMP, check
 from twin.proxies import covering, declare, pieces
 from twin.space import Space
 
-from .collapse import helper, place, release
+from .collapse import release
 from .kin import pose_of, pose_rotation
 from .plant import ASSETS, MM
 from .riders import Riders, pose
@@ -146,16 +147,27 @@ def _proxies(m, d, riders, qpos, pa: str, pb: str) -> set:
     return {tuple(sorted(k)) for k, v in dist.items() if v <= near}
 
 
-def _walk(runs: list, handled: list) -> list:
-    """The collider over every run, the runs split among node processes."""
-    chunks = [runs[k::WORKERS] for k in range(WORKERS)]
-    req = {"margin": MEET, "enforced": ENFORCED, "handled": handled}
-    with ThreadPoolExecutor(WORKERS) as ex:
-        parts = list(ex.map(lambda c: helper({**req, "runs": c})["runs"] if c else [], chunks))
-    out = [None] * len(runs)
-    for k, part in enumerate(parts):
-        out[k::WORKERS] = part
-    return out
+_walker = None
+
+
+def _start() -> None:
+    global _walker
+    _walker = Walker()
+
+
+def _walk_one(job) -> list:
+    run, handled = job
+    return _walker.run(run, MEET, ENFORCED, handled)
+
+
+def walkers() -> ProcessPoolExecutor:
+    """Processes that each hold a Walker (coal holds the GIL), for _walk."""
+    return ProcessPoolExecutor(WORKERS, mp_context=get_context("spawn"), initializer=_start)
+
+
+def _walk(pool, runs: list, handled: list) -> list:
+    """The collider over every run."""
+    return list(pool.map(_walk_one, [(r, handled) for r in runs]))
 
 
 def survey(xml: str, log=print) -> tuple[set, list]:
@@ -171,6 +183,7 @@ def survey(xml: str, log=print) -> tuple[set, list]:
     ats = place([p for _, p, _ in jobs])
     pairs: set = set()
     tmp = ASSETS / "stewart.contacts.xml"  # beside motion_space.json and meshes/
+    pool = walkers()
     try:
         for n in range(PASSES):
             tmp.write_text(declare(xml, pairs))
@@ -181,7 +194,7 @@ def survey(xml: str, log=print) -> tuple[set, list]:
             stems = {tuple(sorted(g.split(".")[0] for g in p)) for p in pairs}  # a piece's stem: its proxy
             handled = [[a, b] for a in ids for b in ids if a < b and covering(a) and covering(b)
                        and tuple(sorted((covering(a), covering(b)))) in stems]
-            walked = _walk([[{"pose": p, "q": q} for p, q in zip(f["poses"], f["lows"])] for f in falls], handled)
+            walked = _walk(pool, [[{"pose": p, "q": q} for p, q in zip(f["poses"], f["lows"])] for f in falls], handled)
             new, missing = {}, {}  # pair -> why: the first collapse it met in
             for (name, _, _), f, run in zip(jobs, falls, walked):
                 if not f["rest"]:
@@ -219,6 +232,7 @@ def survey(xml: str, log=print) -> tuple[set, list]:
                                 "gap": max(f["gaps"]), "rest": f["rest"]} for (nm, _, _), f in zip(jobs, falls)]
             pairs |= set(new)
     finally:
+        pool.shutdown(cancel_futures=True)
         tmp.unlink(missing_ok=True)
     raise RuntimeError(f"no fixed point in {PASSES} passes: {sorted(pairs)}")
 

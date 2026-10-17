@@ -79,7 +79,8 @@ export function makeLeg(spec) {
   // The upper gimbal [Rr, R2, R3] taking the rod, set by low = [A, Rc, R1],
   // to the mount at Tt, nearest prev (a full q; PK2 has two); null if none.
   // Exact only where low closes the loop (solveQ); a simulated leg's own
-  // low, closed within its softness, is placed as it is (design/contacts.mjs).
+  // low, closed within its softness, is placed as it is (space/kin.py
+  // Legs.gimbal, for balance/contacts.py).
   function gimbal(low, Tt, prev) {
     const Trod = forward([...low, 0, 0, 0])[2];
     const G = mul3(tr3(Trod.R), Tt.R); // Rot(Rr)·Rot(R2)·Rot(R3) must equal G

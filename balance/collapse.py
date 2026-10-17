@@ -1,7 +1,7 @@
 """A released platform: the plant with drives let go, recorded until it rests.
 
-The plant is placed at rest at a pose (design/contacts.mjs places it with
-web/kin, walked from pose zero on each leg's crank branch), its drives
+The plant is placed at rest at a pose (space/trajectory.place: the IK,
+walked from pose zero on each leg's crank branch), its drives
 released there, or some of them: the others enabled where they stand, so
 they hold (F3, as a drive does). `fall` steps the plant and keeps
 a sample whenever the plate or a crank tip has moved PATH since the last
@@ -14,8 +14,6 @@ Units: mm, deg, s (the plant's API).
 
 from __future__ import annotations
 
-import json
-import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -24,29 +22,14 @@ import numpy as np
 
 from .plant import MM, Plant
 
-ROOT = Path(__file__).resolve().parent.parent
 PATH = (0.5, 0.25)  # mm of plate or crank-tip travel, deg of plate turn: a new sample
 REST = (1.0, 0.5)  # mm/s (plate, crank tips), deg/s (plate): at rest below these
 REST_S = 0.1  # s at rest to stop
 CHUNK = 20  # plant steps between looks (2 ms)
 
 
-def helper(request: dict) -> dict:
-    """One request to design/contacts.mjs."""
-    out = subprocess.run(["node", str(ROOT / "design" / "contacts.mjs")], input=json.dumps(request),
-                         capture_output=True, text=True, cwd=ROOT)
-    if out.returncode:
-        raise RuntimeError(f"design/contacts.mjs failed:\n{out.stderr}")
-    return json.loads(out.stdout)
-
-
-def place(poses) -> list[dict]:
-    """web/kin's placement of each pose (walked from home): {ok, q, Tp}."""
-    return helper({"place": [[float(x) for x in p] for p in poses]})["place"]
-
-
 def put(plant: Plant, at: dict) -> None:
-    """A plant whose drives are all disabled, at rest at a placement (`place`)."""
+    """A plant whose drives are all disabled, at rest at a placement (space/trajectory.place)."""
     if not at["ok"]:
         raise ValueError(f"no placement: legs {at['legs']} out of reach")
     if any(dv.enabled for dv in plant.drives):
