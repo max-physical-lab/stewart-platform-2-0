@@ -80,7 +80,7 @@ agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所
 - 機台：實體 = 模擬出的平台（馬達→平台），半透明 ghost = 目標姿態（`ghost.js`，自己的 IK；同一剛體的零件合併成一個 mesh，37 個 draw call 而非 145）。儀表與圖表只在值變了才寫 DOM、寬度由 ResizeObserver 給，不在每個 frame 讀版面。
 - 三種模式（頂部 pill）：
   - **Script**：選情境（`sim/scenarios.js` 的 `label`）、主機更新率、播放倍速、循環；在 `sim/worker.js` 計算後播放，ghost 跟著 log 的目標。Stop 回 home。
-  - **Stream**：滑桿即時串流目標 → 即時引擎（`sim/live.js`，牆鐘驅動，4 ms 力學模型，800 Hz F5）。主機端用 `setpoint.js` 的臨界阻尼濾波整形，整個加速度／速度向量依關節空間預算（`plan.js` `streamBudget`）等比縮放。腿到不了的 setpoint 不送，保持最後一個可達的；跟不上時模擬時鐘變慢（real-time 係數 < 1），不跳步。
+  - **Stream**：滑桿即時串流目標 → 即時引擎（`sim/live.js`，牆鐘驅動，4 ms 力學模型，800 Hz F5）。主機端用 `setpoint.js` 的臨界阻尼濾波整形，整個加速度／速度向量依關節空間預算（`plan.js` `streamBudget`，在 setpoint 當下的位姿算 J、M，移動中每 8 ms 更新）等比縮放。腿到不了的 setpoint 不送，保持最後一個可達的；跟不上時模擬時鐘變慢（real-time 係數 < 1），不跳步。
   - **Move**：滑桿只移 ghost；Go 先要求目標通過碰撞檢查，再由 `plan.js` `planMove` 從靜止的現行 setpoint 規劃直線 min-jerk 移動。唯一參數「速度」= T_min / T，T_min 由轉速（1500 RPM）與轉矩（含 F5 階梯抖動，佔上限 0.8）閉式求得。移動中再按 Go 會被拒絕；切到 Stream 會在原處、以原速度接手，超過串流速度上限的部分在加速度預算內減速。
 - 碰撞（Stream/Move）：檢查的是目標姿態（`collide/view.js` `report`，自己的探針平台，不動模型）；放開滑桿後自動檢查，姿態一動就作廢舊結論。
   - 熱圖（`heat.js`）：相撞與近距離的零件依與對方的帶號距離上色（內部深紅 → 接觸紅 → 1.5 mm 橙 → 4 mm 黃、淡出），只取 4 mm 內的面、細分到 1.25 mm 再逐頂點取樣（CAD 網格的面太大，不能直接用原頂點）；兩曲面交線畫白線。接觸面夾在兩零件之間，所以畫兩層：透視層（穿過零件、55 %）＋ 表面層。關節極限的違規排除該關節的軸承區。顏色在 `--heat-*` token。上色分片執行（每片 8 ms，MessageChannel 讓出主執行緒），先畫交線、每個零件完成就顯示；姿態一動或重新檢查就中止。

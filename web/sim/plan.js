@@ -18,9 +18,10 @@
 // the ceiling, so the bound costs little.
 // One knob: speed s ∈ (0, 1] -> T = T_min / s.
 //
-// streamBudget: the same budget in joint space at home, for the streaming
-// setpoint filter (setpoint.js) to hold on the actual motion.
+// streamBudget: the same budget in joint space at the current pose, for the
+// streaming setpoint filter (setpoint.js) to hold on the actual motion.
 import { DEG } from '../kin/math.js';
+import { ReachBoundary } from './dynamics.js';
 import { matVec } from './linalg.js';
 
 // Smooth-motion ceiling of the SERVO42D speed loop: limit cycles above it
@@ -32,6 +33,7 @@ export const TORQUE_SHARE = 0.8;
 const SAMPLES = 61; // along τ ∈ [0, 1]
 const DU = 1e-3; // path-parameter step for dq/du, d²q/du²
 const SI = [1e-3, 1e-3, 1e-3, DEG, DEG, DEG]; // pose unit -> m, rad
+const HOME = [0, 0, 0, 0, 0, 0];
 const RPM = (2 * Math.PI) / 60;
 
 export const minJerk = (tau) => { // [u, du/dτ, d²u/dτ²]
@@ -115,28 +117,38 @@ export function planMove({ P, dyn, mech, servo, rate }, from, to, speed = 1) {
   return { T, Tmin, binding, trajectory: (t) => at(minJerk(t / T)[0]) };
 }
 
-// streamBudget: the joint-space budget at home for the streaming filter
-// (setpoint.js): crank rate per pose rate J (rad/s per pose unit/s), motor
+// streamBudget: the joint-space budget of the streaming filter (setpoint.js)
+// at a pose: crank rate per pose rate J (rad/s per pose unit/s), motor
 // acceleration per pose acceleration A = perTorque·M·J (rad/s² per pose
-// unit/s²), the crank speed ceiling W (RPM ceiling, and half the drive
-// ceiling at W for chatter: chatter·W ≤ ½·min(aMax, pMax/(N·W))), the
-// chatter at W, C (rad/s²), and per leg the acceleration room (the other
-// half at W, less gravity). The ceiling only falls with speed, so the
-// budget at W holds at every slower speed.
+// unit/s²) and per leg the acceleration room (half the drive ceiling at W,
+// less gravity), from at(pose); constant: the crank speed ceiling W (RPM
+// ceiling, and half the drive ceiling at W for chatter: chatter·W ≤
+// ½·min(aMax, pMax/(N·W))) and the chatter at W, C (rad/s²). The ceiling
+// only falls with speed, so the budget at W holds at every slower speed.
+// J and M are the pose's own: at x = −25 mm the home ones read the crank
+// rates 1.28× and the inertial torque 1.39× low, and the drives saturate.
+// P is the budget's own platform: at() follows the IK branch from the last
+// pose it saw (home first); a pose at the edge of reach gives null.
 export function streamBudget({ P, dyn, mech, servo, rate }) {
   if (!(rate > 0)) throw new Error(`streamBudget needs the host rate, got ${rate}`);
-  P.reset();
-  P.solve([0, 0, 0, 0, 0, 0]);
-  const { M, g, Jq } = dyn.model([0, 0, 0, 0, 0, 0]);
   const B = budget(mech, servo, rate);
-  const J = Jq.map((r) => r.map((x, k) => x * SI[k]));
-  const A = J.map((_, i) => SI.map((__, k) => B.perTorque * M[i].reduce((s, Mij, j) => s + Mij * J[j][k], 0)));
   const W = Math.min(B.wMax, (0.5 * B.aMax) / B.chatter, Math.sqrt((0.5 * B.pMax) / (B.ratio * B.chatter)));
   const half = 0.5 * Math.min(B.aMax, B.pMax / (B.ratio * W));
-  const room = g.map((gi, i) => {
-    const r = half - B.perTorque * Math.abs(gi);
-    if (!(r > 0)) throw new Error(`gravity alone exceeds the acceleration budget on leg ${i}`);
-    return r;
-  });
-  return { J, A, W, C: B.chatter * W, room };
+  function at(pose) {
+    if (!P.solve(pose).ok) return null;
+    let m;
+    try { m = dyn.model(pose); } catch (e) { if (e instanceof ReachBoundary) return null; throw e; }
+    const { M, g, Jq } = m;
+    const J = Jq.map((r) => r.map((x, k) => x * SI[k]));
+    const A = J.map((_, i) => SI.map((__, k) => B.perTorque * M[i].reduce((s, Mij, j) => s + Mij * J[j][k], 0)));
+    const room = g.map((gi, i) => {
+      const r = half - B.perTorque * Math.abs(gi);
+      if (!(r > 0)) throw new Error(`gravity alone exceeds the acceleration budget on leg ${i} at ${pose}`);
+      return r;
+    });
+    return { J, A, room };
+  }
+  P.reset();
+  if (!at(HOME)) throw new Error('streamBudget: home is out of reach');
+  return { W, C: B.chatter * W, at };
 }
