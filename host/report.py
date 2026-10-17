@@ -36,7 +36,8 @@ hello {rate, rpmMax, torqueShare, ratio, scripts, mode,
         landed_mm, dwell}}
 frame host: the machine's power {state, drives, fault} (host/firmware.py),
   encoder crank angles (rad) and its rates from them, their pose
-  by FK, its setpoint and crank targets, the target and whose it is, a
+  by FK (`lost`: why they have none; the host then holds the cranks and
+  Enable is refused), its setpoint and crank targets, the target and whose it is, a
   move's or script's progress, why the stream stops short (`limit`: the
   motion space, host/safety.py), its estimate of the ball (plate frame mm,
   mm/s) and in Balance `cam` {t exposure, px | null}: the camera's last
@@ -83,7 +84,7 @@ def frame(live) -> dict:
     out = {"t": h.t, "mode": live.mode, "power": {"state": st.state, "drives": list(st.drives), "fault": st.fault}, "pose": h.measured().tolist(),
            "setpoint": h.setpoint.tolist(), "qTarget": h.q.tolist(),
            "q": None if enc is None else enc.q.tolist(), "qd": None if enc is None else enc.qd.tolist(),
-           "unreachable": h.unreachable, "blocked": h.blocked,
+           "unreachable": h.unreachable, "blocked": h.blocked, "lost": h.lost,
            "move": motion.progress() if mode is motion else None,
            "target": (motion.target() if mode is motion else h.setpoint).tolist(),
            "targetBy": live.target_by if mode is motion else None,

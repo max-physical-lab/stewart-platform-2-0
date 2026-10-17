@@ -22,6 +22,8 @@ export function detail(f) {
 
 export function status(f, { mode, goal = null, target, settle }) {
   const h = f.host, d = detail(f);
+  if (h.lost) return { text: 'pose unknown', tone: 'alarm', detail: d,
+    say: `the encoders' crank angles fit no platform pose: the host holds the cranks and refuses Enable (${h.lost})` };
   if (h.power && h.power.state !== 'on') return { ...powerView(h.power), detail: d }; // no mode drives it
   if (mode === 'idle') return { text: 'holding', tone: 'cool', detail: d, say: 'on, holding where it stands: pick a mode' };
   if (h.unreachable) return { text: 'holding', tone: 'alarm', detail: d,

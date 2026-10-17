@@ -298,3 +298,16 @@ def test_a_new_ball_whose_mode_fails_keeps_the_old_machine(live, monkeypatch):
     with pytest.raises(RuntimeError):
         live._apply({"type": "sim", "action": "kind", "kind": "pingpong" if ball == "golf" else "golf"})
     assert live.plant is plant and live.ball == ball and live.mode == "balance"
+
+
+def test_crank_angles_with_no_pose_hold_the_cranks_and_refuse_enable(rig_json):
+    s = Live(rig_json, lambda m: None)
+    _run(s, 0.05)
+    h = s.host
+    folded = np.full(6, -3.0)  # cranks swung half a turn: a platform folded through itself
+    h.fk(folded)
+    assert h.lost and "no platform pose" in h.lost
+    assert np.allclose(h.fk(h.enc.at(h.t)), h.measured()) and h.lost is None  # found again from where it is
+    h.lost = "test"
+    with pytest.raises(ValueError, match="pose is unknown"):
+        s._apply({"type": "power", "action": "enable"})

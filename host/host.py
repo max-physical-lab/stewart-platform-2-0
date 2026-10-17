@@ -99,6 +99,7 @@ class Host:
         self.reads: deque = deque()  # (t, Reading) per tick
         self._fk = HOME.copy()  # the last FK pose: the next one's guess
         self.power = "on"  # the machine's state at the last tick
+        self.lost: str | None = None  # why the encoders' crank angles have no pose (FK); None: they have one
         self.resynced = 0
 
     def tick(self, t: float, status: Status) -> np.ndarray:
@@ -107,11 +108,13 @@ class Host:
         self.enc = (self.enc or Reading(status.t, status.q, z)).update(status)
         self.reads.append((t, self.enc))
         self.t = t
-        was, self.power = self.power, status.state
-        if self.power != "on" or was != "on":  # not driving, or just turned on: the truth, held
+        was, self.power, lost = self.power, status.state, self.lost
+        if self.power != "on" or was != "on" or lost:  # not driving, just on, or lost: the truth, held
             self.q, self.setpoint = self.enc.at(t), self.measured()
+            if self.lost:  # no pose to drive from: hold the cranks where they are, in crank space
+                return self._keep(t)
             self.unreachable = self.blocked = False
-            if self.power == "on":
+            if self.power == "on":  # on again, or found again: hold there
                 self.mode = Hold(self.setpoint)
                 self.resynced += 1
             return self._keep(t)
@@ -148,10 +151,17 @@ class Host:
         return pose_rotation(*pose[3:]), self.center + pose[:3]
 
     def fk(self, q) -> np.ndarray:
-        """Pose of crank angles q (None: home)."""
+        """Pose of crank angles q (None: home), from the last pose, else from home.
+        Crank angles with no pose (a platform folded past its stops, encoders
+        gone wrong) set `lost` and give the last pose there was."""
         if q is None:
             return HOME.copy()
-        self._fk = self.ik.forward(q, self._fk)
+        for guess in (self._fk, HOME):
+            try:
+                self._fk, self.lost = self.ik.forward(q, guess), None
+                return self._fk.copy()
+            except ValueError as e:
+                self.lost = f"the crank angles have no platform pose ({e})"
         return self._fk.copy()
 
     def measured(self) -> np.ndarray:

@@ -207,6 +207,8 @@ class Live:
             self.plant.wrench[:] = 0
             h.mode = Hold(h.setpoint)
         elif kind == "power":
+            if msg.get("action") == "enable" and h.lost:
+                raise ValueError(f"not while the pose is unknown: {h.lost}")
             self.runner.machine.power(msg["action"])
         elif kind == "sim":
             self._sim(msg)
