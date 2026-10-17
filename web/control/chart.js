@@ -34,7 +34,7 @@ export function stripChart({ series, span = 4, height = 112, floor = 0.1, unit =
     // plot box: unit above the axis labels (left), seconds before now below
     const L = 30, R = 4, T = 16, B = 14, pw = w - L - R, x = (t) => L + ((t - t0) / span) * pw;
     const y = (v) => T + (1 - v / top) * (h - T - B);
-    g.font = `9.5px ${token('--font-mono')}`;
+    g.font = `${token('--text-chart')} ${token('--font-chart')}`;
     g.textBaseline = 'middle';
     g.fillStyle = token('--panel-muted');
     g.strokeStyle = token('--panel-grid');

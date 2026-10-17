@@ -2,19 +2,20 @@
    on both pages and in the 3D stage (look/stage.js reads the --stage-* ones).
    Theme: follows the system unless <html data-theme="light|dark"> pins it.
    Two surfaces: light "cards" (controls) and dark "panels" (instruments).
-   Type: Computer Modern (CMU Serif) for prose and controls, JetBrains Mono
-   for labels, numbers and the instruments; both pinned on the CDN, SIL OFL.
-   CM's small x-height reads ~1 px smaller than the mono: the scale allows. */
+   Type: the page is JetBrains Mono throughout; the charts (canvas) are set in
+   Computer Modern (CMU Serif). Both pinned on the CDN, SIL OFL. */
 @import url("https://cdn.jsdelivr.net/npm/computer-modern@0.1.2/cmu-serif.css");
 @import url("https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.5/400.css");
 @import url("https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.5/600.css");
 :root {
   color-scheme: light;
-  --font-ui: "CMU Serif", "Songti TC", "Noto Serif TC", Georgia, serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  --text-ui: 14px;     /* CM: body, buttons, pills */
-  --text-ui-s: 13px;   /* CM: field labels, notes, hints */
-  --text-title: 17px;  /* CM bold: the page title */
+  --font-mono: "JetBrains Mono", "PingFang TC", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-ui: var(--font-mono);
+  --font-chart: "CMU Serif", Georgia, serif;
+  --text-ui: 12.5px;   /* body, buttons, pills */
+  --text-ui-s: 11.5px; /* field labels, notes, hints */
+  --text-title: 15px;  /* bold: the page title */
+  --text-chart: 11.5px; /* CM: chart axes (its x-height is small) */
   --text-label: 10px;  /* mono caps: card and panel titles */
   --text-data: 11px;   /* mono: numbers, panels, tables */
   --text-dense: 10px;  /* mono: wide readouts in a card */
@@ -64,6 +65,13 @@
   --stage-disc: #8f9aa6;        /* pedestal under the machine */
   --stage-shadow: 0.22;         /* contact shadow opacity */
   --stage-ghost: #9ccdf2;       /* target-pose ghost */
+  /* collision heat map (control/heat.js): inside the other part, contact,
+     2 mm, fading out at 6 mm; the contact curves */
+  --heat-in: #9b0d2e;
+  --heat-hot: #ff2d2d;
+  --heat-warm: #ff9a1f;
+  --heat-cool: #ffe14d;
+  --heat-line: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {

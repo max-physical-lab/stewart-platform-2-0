@@ -19,7 +19,10 @@ export function makeLive(app, { onFrame = () => {}, onPlan = () => {}, onError =
         app.kin.setPose(data.pose);
         onFrame(data);
       } else if (data.type === 'planned') onPlan(data);
-      else if (data.type === 'error') onError(data.message);
+      else if (data.type === 'error') {
+        if (data.fatal) stop(); // the next start() is a fresh engine
+        onError(data.message, !!data.fatal);
+      }
     };
     w.onerror = (e) => { if (w === worker) onError(`live engine failed: ${e.message}`); };
     w.postMessage({ type: 'init', rig: app.rig, mech: app.sim.model(), servo: app.servo,

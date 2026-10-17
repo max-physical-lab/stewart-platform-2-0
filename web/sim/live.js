@@ -9,7 +9,9 @@
 // A setpoint the legs cannot reach is not sent: the host keeps the last
 // reachable one (flagged in the frame). If the machine cannot keep up, the
 // simulated clock slows down (rt < 1) instead of skipping steps. A failing
-// simulation restarts at home (error message, then frames from t = 0).
+// simulation restarts at home (error message, then frames from t = 0); one
+// that fails again within RETRY s of simulated time stops for good (error
+// with fatal: true; a new worker starts over).
 //
 // In:  {type:'init', rig, mech, servo, rate, modelPeriod} · {type:'stream', pose}
 //      {type:'move', target, speed} · {type:'timescale', k} · {type:'reset'}
@@ -23,10 +25,11 @@ import { makeSim } from './sim.js';
 const FRAME = 1 / 60; // s of wall time between frames
 const MAX_CHUNK = 0.05; // s of simulated time per tick at most (stays responsive)
 const HOME = [0, 0, 0, 0, 0, 0];
+const RETRY = 1; // s of simulated time a restart must survive
 
 let cfg = null, sim = null, filter = null, check = null, planner = null, move = null, timer = 0;
 let simClock = 0, wallLast = 0, k = 1, last = { ok: true, pose: HOME }, unreachable = false;
-let lastFrame = 0, rtSim = 0, rtWall = 0;
+let lastFrame = 0, rtSim = 0, rtWall = 0, restarted = false;
 
 function start() {
   const { rig, mech, servo, rate, modelPeriod } = cfg;
@@ -63,11 +66,17 @@ function tick() {
   try {
     sim.advance(due);
   } catch (e) {
+    if (restarted && simClock < RETRY) { // the same failure again: do not loop
+      postMessage({ type: 'error', message: `simulation stopped (failed twice): ${e.message}`, fatal: true });
+      return;
+    }
     postMessage({ type: 'error', message: `simulation failed, restarted at home: ${e.message}` });
     start(); // its clock starts over: nothing of the old run is replayed
+    restarted = true;
     timer = setTimeout(tick, 4);
     return;
   }
+  if (simClock >= RETRY) restarted = false;
   rtSim += due - simClock;
   rtWall += wall;
   simClock = due;

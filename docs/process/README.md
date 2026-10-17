@@ -100,6 +100,11 @@
 | 92 | ![](92-type-cm-mono-move.jpg) | 字體改成 Computer Modern（CMU Serif：文字、按鈕）＋ JetBrains Mono（標題、數字、儀表）。Move 進行中再按一次 Go 會被拒絕（「still moving」）：min-jerk 必須從靜止出發；狀態面板加上一句說明現在發生什麼 |
 | 93 | ![](93-type-cm-mono-script.jpg) | Script（sway）在新字體下；圖表加上單位、每秒格線與時間標籤（−4 … 0 s） |
 | 94 | ![](94-type-cm-mono-dark.jpg) | 深色主題：ghost 有自己的深色 token（`--stage-ghost` #8fc3ea），切換主題時跟著更新 |
+| 95 | ![](95-collision-heatmap-overview.jpg) | 碰撞熱圖（目標 z −20、pitch 11°，19 處碰撞）：每個相撞零件依與對方的帶號距離上色——插入對方內部深紅、接觸紅、1.5 mm 橙、4 mm 黃後淡出；白線是兩曲面的交線。腿 4/5 的連桿穿過馬達座、曲柄 hub |
+| 96 | ![](96-collision-heatmap-focus.jpg) | 點清單裡的一項 → 相機轉到那個接觸點（L5 馬達座 ↔ 連桿）。接觸面夾在兩個零件之間，所以熱圖畫兩層：透視層（55 % 不透明，穿過零件）＋表面層（深度測試、全強度） |
+| 97 | ![](97-collision-heatmap-occluded.jpg) | 除錯：只畫表面層時熱圖完全被零件擋住（看起來「只有文字」）；關掉深度測試才看得到 L5 曲柄夾 ↔ 連桿端板的接觸區 → 改成兩層繪製 |
+| 98 | ![](98-pick-part-card.jpg) | 點模型上的零件：指標旁出現卡片（catalog 名稱、id、體積），零件以 accent 色發光；拖曳旋轉不算點擊，半透明或隱藏的零件會被點穿 |
+| 99 | ![](99-pick-isolate.jpg) | Isolate：只留這個零件（經由 Show 卡片，選單顯示 clamp_b），按鈕變成 Show all。全頁改成英文、JetBrains Mono；圖表軸用 Computer Modern |
 
 ## 結論
 

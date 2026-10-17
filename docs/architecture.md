@@ -83,10 +83,13 @@ agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所
   - **Stream**：滑桿即時串流目標 → 即時引擎（`sim/live.js`，牆鐘驅動，4 ms 力學模型，800 Hz F5）。主機端用 `setpoint.js` 的臨界阻尼濾波整形，整個加速度／速度向量依關節空間預算（`plan.js` `streamBudget`）等比縮放。腿到不了的 setpoint 不送，保持最後一個可達的；跟不上時模擬時鐘變慢（real-time 係數 < 1），不跳步。
   - **Move**：滑桿只移 ghost；Go 先要求目標通過碰撞檢查，再由 `plan.js` `planMove` 從靜止的現行 setpoint 規劃直線 min-jerk 移動。唯一參數「速度」= T_min / T，T_min 由轉速（1500 RPM）與轉矩（含 F5 階梯抖動，佔上限 0.8）閉式求得。移動中再按 Go 會被拒絕；切到 Stream 會在原處、以原速度接手，超過串流速度上限的部分在加速度預算內減速。
 - 碰撞（Stream/Move）：檢查的是目標姿態（`collide/view.js` `report`，自己的探針平台，不動模型）；放開滑桿後自動檢查，姿態一動就作廢舊結論。
+  - 熱圖（`heat.js`）：相撞與近距離的零件依與對方的帶號距離上色（內部深紅 → 接觸紅 → 1.5 mm 橙 → 4 mm 黃、淡出），只取 4 mm 內的面、細分到 1.25 mm 再逐頂點取樣（CAD 網格的面太大，不能直接用原頂點）；兩曲面交線畫白線。接觸面夾在兩零件之間，所以畫兩層：透視層（穿過零件、55 %）＋ 表面層。關節極限的違規排除該關節的軸承區。顏色在 `--heat-*` token。
+  - 清單每一項可點：相機轉到接觸點（接觸段的重心、關節中心或間隙中點：`collide/view.js` `report` 的 `at`）。
 - 儀表（`dash.js`，琥珀 = 目標／指令、藍 = 實際）：狀態與說明、追蹤誤差圖（到目標、lag）、每腿馬達轉矩（刻度 = 規劃佔比）與負載圖、每腿曲柄誤差與 RPM、底部姿態表與移動／腳本時間軸。三種模式共用；Script 的轉矩取兩幀之間所有 log 的包絡。
 - 版面：寬 < 980 px 隱藏底部欄（姿態表與時間軸；Move 卡仍顯示進度）；< 900 px 右欄移到右下；< 640 px（手機）只留狀態面板，左欄預設收合。投影中心依左右欄寬水平置中、依底部欄高上移。
 - 視角：OrbitControls（`change` 時 render，沒有 rAF 迴圈），預設視角 iso/front/side/top 回到初始中心。
-- 主題：pill 切換深淺色；選到與系統相同時改回跟隨系統。字體：Computer Modern（CMU Serif，文字與控制）＋ JetBrains Mono（標題、數字、儀表），CDN 釘版本。
+- 主題：pill 切換深淺色；選到與系統相同時改回跟隨系統。全頁英文、JetBrains Mono；圖表（canvas）的軸用 Computer Modern（CMU Serif），兩者 CDN 釘版本。
+- 點零件（`pick.js`）：拖曳不算點擊、半透明／隱藏的零件點穿；卡片列出 catalog 名稱、id、體積，零件發光；Isolate 經由 Show 卡片只留這個零件（Show all 還原）。
 
 ## 生成物與工具
 
