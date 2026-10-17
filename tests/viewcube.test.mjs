@@ -3,7 +3,7 @@
 // viewer.view builds them: Z-up, looking at the target from (az, el).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FACES, cellDir, cubeMatrix, faceMatrix, viewOf } from '../web/control/viewcube.js';
+import { FACES, cellDir, cubeMatrix, faceMatrix, nextView, viewOf } from '../web/control/viewcube.js';
 
 const RAD = Math.PI / 180;
 const norm = (v) => { const r = Math.hypot(...v); return v.map((x) => x / r); };
@@ -26,6 +26,9 @@ const apply = (m, p) => [0, 1, 2].map((r) => m[r] * p[0] + m[4 + r] * p[1] + m[8
 // where a face-local point (x right, y down) of a face lands in CSS coordinates
 const onScreen = (az, el, face, p) => apply(cubeMatrix(viewMatrix(az, el)), apply(faceMatrix(face, 32), [...p, 0]));
 const face = (name) => FACES.find((f) => f[0] === name);
+// the unit direction a view looks from, and a key that names it to 1e-6
+const viewDir = ([az, el]) => [Math.cos(el * RAD) * Math.cos(az * RAD), Math.cos(el * RAD) * Math.sin(az * RAD), Math.sin(el * RAD)];
+const cellKey = (d) => (Math.abs(d[2]) > 0.9999 ? `pole ${Math.sign(d[2])}` : d.map((x) => (Math.abs(x) < 5e-7 ? 0 : x).toFixed(6)).join()); // no "-0.000000"
 
 test('each face reads upright when the camera looks at it from its own view', () => {
   for (const f of FACES) {
@@ -46,11 +49,40 @@ test('the old presets: front, side (right), top with the front below it', () => 
   assert.ok(onScreen(az, el, face('front'), [0, 0])[1] > onScreen(az, el, face('top'), [0, 0])[1]);
 });
 
-test('straight up or down keeps the side nearest the current view at the bottom', () => {
+test('straight up or down keeps the azimuth nearest the current view: the side faced stays in view', () => {
   assert.equal(viewOf([0, 0, 1], 10)[0], 0);
   assert.equal(viewOf([0, 0, 1], 100)[0], 90);
   assert.equal(viewOf([0, 0, 1], -170)[0], -180);
   assert.deepEqual(viewOf([0, 0, -1], -80), [-90, -89.9]);
+  // from the top FRONT is at the bottom of the screen, from below at the top
+  const y = (view, f) => onScreen(...view, face(f), [0, 0])[1];
+  assert.ok(y(viewOf([0, 0, 1], -90), 'front') > y(viewOf([0, 0, 1], -90), 'back'));
+  assert.ok(y(viewOf([0, 0, -1], -90), 'front') < y(viewOf([0, 0, -1], -90), 'back'));
+});
+
+test('the keyboard steps through the 26 views a click gives', () => {
+  const key = (v) => cellKey(viewDir(v));
+  const clicks = new Set(FACES.flatMap((f) => [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => cellKey(cellDir(f, i, j))))));
+  const seen = new Set(), todo = [[-60, 25]]; // from home, every arrow, until nothing is new
+  while (todo.length) {
+    const v = todo.pop();
+    for (const [a, u] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const n = nextView(...v, a, u), k = key(n);
+      if (!seen.has(k)) { seen.add(k); todo.push(n); }
+    }
+  }
+  assert.equal(seen.size, 26);
+  for (const k of seen) assert.ok(clicks.has(k), `${k} is a cell's view`);
+  // from FRONT: right 45° to the vertical edge, up to the top edge, up again to TOP (front below)
+  assert.deepEqual(nextView(-90, 0, 1, 0).map((x) => +x.toFixed(6)), [-45, 0]);
+  assert.deepEqual(nextView(-90, 0, 0, 1).map((x) => +x.toFixed(6)), [-90, 45]);
+  assert.deepEqual(nextView(-90, 45, 0, 1), [-90, 89.9]);
+  // eight steps go round; above, a step is 90°
+  let v = [-90, 0];
+  for (let i = 0; i < 8; i++) v = nextView(...v, 1, 0);
+  assert.deepEqual(v.map((x) => +x.toFixed(6)), [-90, 0]);
+  assert.deepEqual(nextView(-90, 89.9, 1, 0), [0, 89.9]);
+  assert.deepEqual(nextView(-90, 89.9, -1, 0), [-180, 89.9]);
 });
 
 test('edges and corners: the diagonal views, the same from every face that shares them', () => {

@@ -3,7 +3,9 @@
      control  .card   you set it         --kind-control (the accent: targets, commands)
      observe  .panel  you read it        --kind-observe (sky: actual, measured)
      system   .sys    the page itself    --kind-system (neutral): its name, the
-                                         status, what is shown, the view
+                                         status, what is shown, the view (the
+                                         view cube, look/viewcube.css, has no
+                                         surface: the cube is its face)
    The surface says it, and so do a rail on the left edge and a mark before
    the title in the kind's color (look/tokens.css --kind-*). Whether it moves
    is a second, separate axis: a .floating window (dragged by its title,
