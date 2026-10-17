@@ -24,7 +24,7 @@ export const CLEAR = 1.5; // mm, minimum part clearance (deliberate gaps are 2 m
 // A study result's coverage fields: evaluate()'s output + the bisection depth it ran with.
 export const COVERAGE = ['valid', 'faults', 'sMin', 'sMean', 'sigmaMinWorst', 'kappaWorst', 'home', 'rays', 'refine'];
 const L = 100; // mm, characteristic length for rotations
-const S_MAX = 1.5, STEP = 0.1; // walk; then `refine` bisections: s resolution STEP/2^refine
+export const S_MAX = 1.5, STEP = 0.1; // walk; then `refine` bisections: s resolution STEP/2^refine
 
 // 12 axis directions + 20 seeded random combined ones (unit, normalized space).
 export function directions(n = 20, seed = 11) {

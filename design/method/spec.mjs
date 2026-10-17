@@ -11,14 +11,20 @@
 //     "boundary": { "beta": { "lo": 4, "hi": 29, "step": 0.1 } }
 //   },
 //   "task":     { "half": [25,25,25,15,15,20], "clear": 1.5 },
-//   "fidelity": { "screen":  { "dirs": 20, "seed": 11, "refine": 3 },
+//   "fidelity": { "screen":  { "dirs": 20, "seed": 11, "refine": 3, "method": "root", "verify": 0.25 },
 //                 "certify": { "dirs": 200, "seed": 11, "refine": 6 } },
+//     rays: 12 axes + dirs seeded random directions (evaluate.mjs directions;
+//     seed 1..2^31-2);
+//     method: walk (evaluate.mjs: 0.1 steps + refine bisections) or root
+//     (design/method/rays.mjs: exact IK root, mesh checks every verify below
+//     it); refine: a mesh stop is bisected to 0.1/2^refine
 //   "objective": { "baseline": { "r": 120, "beta": 9, "e": 5 } },   or "built"
 //   "decision":  { "tie": 0.02 },
 //   "search":    { "strategy": "fibonacci" },
 //   "run":       { "workers": 9 }            execution only (not hashed)
 // }
 //
+// Parameters: ops.mjs PARAMS; the built twin's value for any left out.
 // Variables live on lattices lo + k·step. The boundary variable is set, per
 // point of the free variables, to its smallest lattice value with no
 // plate-caused stop on any ray (validity is taken as monotone in it: invalid
@@ -28,11 +34,12 @@
 // (both stiffness ratios against the baseline): stability first.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { PARAMS } from './ops.mjs';
 
-// Operator parameters a study may set (design/method/ops.mjs applies them).
-export const PARAMS = ['r', 'beta', 'e'];
+export { PARAMS };
 const LEVELS = ['screen', 'certify'];
 const STRATEGIES = ['fibonacci', 'grid'];
+const METHODS = ['root', 'walk'];
 
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const fail = (msg) => { throw new Error(`study spec: ${msg}`); };
@@ -78,7 +85,7 @@ function design(d, built) {
   const names = [...Object.keys(fixed), ...Object.keys(free), ...Object.keys(boundary)];
   if (new Set(names).size !== names.length) fail('a parameter is listed twice');
   if (Object.keys(boundary).length !== 1) fail('design.boundary: want exactly one variable');
-  if (!Object.keys(free).length) fail('design.free: want at least one variable');
+  if (Object.keys(free).length !== 1) fail('design.free: want exactly one variable');
   const missing = Object.keys(built).filter((k) => !names.includes(k));
   return { fixed: { ...Object.fromEntries(missing.map((k) => [k, built[k]])), ...fixed }, free, boundary };
 }
@@ -86,9 +93,13 @@ function design(d, built) {
 function fidelity(f) {
   only(f, LEVELS, 'fidelity');
   return Object.fromEntries(LEVELS.map((L) => {
-    const x = only(f[L] ?? fail(`fidelity.${L}: missing`), ['dirs', 'seed', 'refine'], `fidelity.${L}`);
-    return [L, { dirs: num(x.dirs, `fidelity.${L}.dirs`, Number.isInteger), seed: num(x.seed, `fidelity.${L}.seed`, Number.isInteger),
-      refine: num(x.refine, `fidelity.${L}.refine`, (v) => Number.isInteger(v) && v >= 0) }];
+    const x = only(f[L] ?? fail(`fidelity.${L}: missing`), ['dirs', 'seed', 'refine', 'method', 'verify'], `fidelity.${L}`);
+    const method = x.method ?? 'root';
+    if (!METHODS.includes(method)) fail(`fidelity.${L}.method ${method}: want ${METHODS.join(' or ')}`);
+    if (method === 'walk' && x.verify !== undefined) fail(`fidelity.${L}.verify: only for method root`);
+    return [L, { dirs: num(x.dirs, `fidelity.${L}.dirs`, Number.isInteger), seed: num(x.seed, `fidelity.${L}.seed`, (v) => Number.isInteger(v) && v >= 1 && v < 2147483647),
+      refine: num(x.refine, `fidelity.${L}.refine`, (v) => Number.isInteger(v) && v >= 0), method,
+      ...(method === 'root' ? { verify: num(x.verify ?? 0.25, `fidelity.${L}.verify`, (v) => v > 0 && v <= 1.5) } : {}) }];
   }));
 }
 
@@ -110,7 +121,6 @@ export function normalize(raw, built) {
   if (!STRATEGIES.includes(strategy)) fail(`search.strategy ${strategy}: want ${STRATEGIES.join(' or ')}`);
   const run = only(raw.run ?? {}, ['workers'], 'run');
   const des = design(raw.design, built);
-  if (strategy === 'fibonacci' && Object.keys(des.free).length !== 1) fail('search.strategy fibonacci: one free variable');
   return {
     name: raw.name,
     notes: raw.notes ?? '',
@@ -139,6 +149,6 @@ export function loadSpec(file, built) {
   return { spec, hash: specHash(spec) };
 }
 
-// Key of a design (every parameter, 3 decimals: the old tools' resolution).
+// Key of a design (every parameter, 6 decimals: the lattice resolution).
 export const designKey = (d) => Object.keys(d).filter((k) => PARAMS.includes(k)).sort()
-  .map((k) => { num(d[k], `design ${k}`); return `${k}=${d[k].toFixed(3)}`; }).join('/');
+  .map((k) => { num(d[k], `design ${k}`); return `${k}=${d[k].toFixed(6)}`; }).join('/');

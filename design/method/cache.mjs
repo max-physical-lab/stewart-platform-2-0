@@ -14,7 +14,8 @@ export const SOURCES = [
   'web/assets/servo.json', 'web/collide/engine.js', 'web/collide/limits.js', 'web/kin/leg.js', 'web/kin/math.js',
   'web/kin/placement.js', 'web/kin/platform.js', 'web/sim/dynamics.js', 'web/sim/linalg.js', 'web/sim/massprops.js',
   'web/sim/params.js', 'design/evaluate.mjs', 'design/fullmodel.mjs', 'design/variant.mjs', 'design/scene.mjs',
-  'design/method/worker.mjs', 'design/method/ops.mjs',
+  'design/method/worker.mjs', 'design/method/evaluator.mjs', 'design/method/ops.mjs', 'design/method/legops.mjs',
+  'design/method/rays.mjs', 'design/method/sphere.mjs', 'package-lock.json',
 ];
 
 export function fingerprint(files = SOURCES) {
@@ -32,10 +33,12 @@ export function openCache(fp = fingerprint(), dir = new URL('design/out/method-c
   mkdirSync(dir, { recursive: true });
   const file = new URL(`${fp}.jsonl`, dir), map = new Map();
   if (existsSync(file)) {
-    for (const line of readFileSync(file, 'utf8').split('\n')) {
+    const text = readFileSync(file, 'utf8');
+    for (const line of text.split('\n')) {
       if (!line) continue;
       try { const { k, v } = JSON.parse(line); map.set(k, v); } catch { /* a torn last line from an interrupted run */ }
     }
+    if (text && !text.endsWith('\n')) appendFileSync(file, '\n'); // the next entry on a line of its own
   }
   const id = (key) => JSON.stringify(key);
   return {

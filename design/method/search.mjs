@@ -13,6 +13,7 @@
 // Free variable (one): Fibonacci/golden-section search for the highest
 // screen-level Q of the boundary designs b*(x), on the lattice (Q along the
 // boundary is taken as unimodal), or every lattice point (grid).
+// One free variable for now (spec.mjs refuses more).
 import { lattice } from './spec.mjs';
 
 export function makeSearch({ ev, spec, log = () => {} }) {
@@ -107,12 +108,26 @@ export function makeSearch({ ev, spec, log = () => {} }) {
   }
 
   // Highest-Q free index at the screen level: golden section on the lattice
-  // (or every point). Q(i) needs the baseline: rate(i) -> number.
+  // (or every point, in order so each boundary search starts from its
+  // neighbor's). Q(i) needs the baseline: rate(i) -> number. A point with no
+  // valid boundary design has Q = -Inf; the valid points are taken to form an
+  // interval, so a golden step with both probes -Inf first finds a valid
+  // point (coarse to fine) to know which side to keep.
   async function maximize(rate) {
     const f = async (i) => { const p = await point(i, 'screen'); return p ? rate(p) : -Infinity; };
     if (spec.search.strategy === 'grid') {
-      await Promise.all(fVals.map((_, i) => f(i)));
+      for (let i = 0; i < fVals.length; i++) await f(i);
       return;
+    }
+    async function feasible(a, b, tried) {
+      const done = new Set(tried);
+      for (let h = Math.max(1, (b - a) >> 2); ; h >>= 1) {
+        const xs = [];
+        for (let x = a; x <= b; x += h) if (!done.has(x)) { xs.push(x); done.add(x); }
+        const v = await Promise.all(xs.map(f)), hit = xs.find((_, n) => v[n] > -Infinity);
+        if (hit !== undefined) return hit;
+        if (h === 1) return null;
+      }
     }
     let a = 0, b = fVals.length - 1;
     const G = (Math.sqrt(5) - 1) / 2;
@@ -120,7 +135,11 @@ export function makeSearch({ ev, spec, log = () => {} }) {
       let c = b - Math.round(G * (b - a)), d = a + Math.round(G * (b - a));
       if (c >= d) { c = a + Math.floor((b - a) / 2); d = c + 1; }
       const [fc, fd] = await Promise.all([f(c), f(d)]);
-      if (fc >= fd) b = d - 1; else a = c + 1;
+      if (fc === -Infinity && fd === -Infinity) {
+        const x = await feasible(a, b, [c, d]);
+        if (x === null) return; // no valid design at all
+        if (x < c) b = c - 1; else if (x < d) { a = c + 1; b = d - 1; } else a = d + 1;
+      } else if (fc >= fd) b = d - 1; else a = c + 1;
     }
     await Promise.all(Array.from({ length: b - a + 1 }, (_, n) => f(a + n)));
   }

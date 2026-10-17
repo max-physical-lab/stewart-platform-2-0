@@ -3,26 +3,32 @@
 // and a sequential search still keeps the pool busy; there are no rounds.
 // Each task belongs to a group; cancel(group) drops its queued tasks (they
 // resolve to null) — a design is known invalid as soon as one ray finds a
-// plate-caused stop. Queues: 'now' before 'later' (speculative probes).
+// plate-caused stop. A worker that dies (error or exit) fails every task in
+// flight or queued, and every later one: results would be incomplete.
 import { cpus } from 'node:os';
 import { Worker } from 'node:worker_threads';
 
 const WORKER = new URL('./worker.mjs', import.meta.url);
 
 export async function makePool(n = Math.max(1, cpus().length - 1)) {
-  const queues = { now: [], later: [] }, idle = [], all = [], pending = new Map();
-  const cancelled = new Set();
-  let next = 1, busyMs = 0, dead = null;
+  const queue = [], idle = [], all = [], pending = new Map(), cancelled = new Set();
+  let next = 1, busyMs = 0, dead = null, closing = false;
 
   function pump() {
-    while (idle.length) {
-      const job = queues.now.shift() ?? queues.later.shift();
-      if (!job) return;
+    while (idle.length && queue.length) {
+      const job = queue.shift();
       if (cancelled.has(job.group)) { job.resolve(null); continue; }
       const w = idle.pop();
       pending.set(job.task.id, { ...job, w });
       w.postMessage(job.task);
     }
+  }
+
+  function die(e) {
+    if (dead || closing) return;
+    dead = e;
+    for (const job of [...pending.values(), ...queue.splice(0)]) job.reject(e);
+    pending.clear();
   }
 
   await Promise.all(Array.from({ length: n }, () => new Promise((ready, fail) => {
@@ -38,39 +44,26 @@ export async function makePool(n = Math.max(1, cpus().length - 1)) {
       else job.resolve(m);
       pump();
     });
-    w.on('error', (e) => { // a dead worker fails what it held and every later task
-      dead = e;
-      fail(e);
-      for (const [id, job] of pending) if (job.w === w) { pending.delete(id); job.reject(e); }
-    });
+    w.on('error', (e) => { fail(e); die(e); });
+    w.on('exit', (code) => { const e = new Error(`pool worker exited (code ${code})`); fail(e); die(e); });
   })));
 
   return {
     size: n,
     busyMs: () => busyMs,
-    run(task, { group = null, queue = 'now' } = {}) {
+    run(task, { group = null } = {}) {
       if (dead) return Promise.reject(dead);
       if (group !== null && cancelled.has(group)) return Promise.resolve(null);
       return new Promise((resolve, reject) => {
-        queues[queue].push({ task: { ...task, id: next++ }, group, resolve, reject });
+        queue.push({ task: { ...task, id: next++ }, group, resolve, reject });
         pump();
       });
     },
     // Drop the group's queued tasks; tasks already running finish normally.
     cancel(group) {
       cancelled.add(group);
-      for (const q of Object.values(queues)) {
-        for (let i = q.length - 1; i >= 0; i--) if (q[i].group === group) q.splice(i, 1)[0].resolve(null);
-      }
+      for (let i = queue.length - 1; i >= 0; i--) if (queue[i].group === group) queue.splice(i, 1)[0].resolve(null);
     },
-    // A group that may be run again later (a cancelled speculative probe).
-    reopen: (group) => cancelled.delete(group),
-    // Move a group's queued tasks from 'later' to 'now' (a probe became needed).
-    promote(group) {
-      const moved = queues.later.filter((j) => j.group === group);
-      queues.later = queues.later.filter((j) => j.group !== group);
-      queues.now.push(...moved);
-    },
-    close: () => Promise.all(all.map((w) => w.terminate())),
+    close: () => { closing = true; return Promise.all(all.map((w) => w.terminate())); },
   };
 }

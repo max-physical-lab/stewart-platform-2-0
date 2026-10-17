@@ -42,9 +42,9 @@ export function taskPoses(dirs = directions()) {
 }
 
 // home + every ray at 0.5 and 1 of what the design reaches along it
-// (min(s_ray, 1): evaluate.mjs rays) — the poses it can actually take
-export const reachPoses = (rays) => [[0, 0, 0, 0, 0, 0], ...rays.flatMap((ray) => [0.5, 1].map((s) =>
-  ray.dir.map((v, k) => v * s * Math.min(ray.s, 1) * HALF[k])))];
+// (min(s_ray, 1): evaluate.mjs rays, walked in the task box half) — the poses it can actually take
+export const reachPoses = (rays, half = HALF) => [[0, 0, 0, 0, 0, 0], ...rays.flatMap((ray) => [0.5, 1].map((s) =>
+  ray.dir.map((v, k) => v * s * Math.min(ray.s, 1) * half[k])))];
 
 const rowNorm = (r, k0) => Math.hypot(r[k0], r[k0 + 1], r[k0 + 2]);
 

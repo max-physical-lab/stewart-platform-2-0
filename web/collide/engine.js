@@ -155,7 +155,10 @@ function pairKind(a, b) {
 // geometries: Map part id -> BufferGeometry in CAD coordinates (not changed
 // afterwards: BVHs and collision meshes are cached on them). prepare: false =
 // test the meshes as loaded, in CAD coordinates (slow; the reference).
-export function makeCollider({ geometries, catalog, rig, zone = ZONE, prepare = true }) {
+// rest: optional Map part id -> {R, t}, a rigid move of that part's mesh
+// before its placement (a design variant that moves parts without copying
+// meshes: the cached BVHs stay valid).
+export function makeCollider({ geometries, catalog, rig, zone = ZONE, prepare = true, rest = null }) {
   if (typeof prepare !== 'boolean') throw new Error(`prepare ${prepare}: want true or false`);
   const v = new Vector3(), c = new Vector3(), w = new Vector3();
   const classify = classifier(rig);
@@ -167,7 +170,8 @@ export function makeCollider({ geometries, catalog, rig, zone = ZONE, prepare = 
     try {
       mesh = prepare ? collisionMesh(source) : { geometry: source, F: new Matrix4() };
     } catch (err) { throw new Error(`part ${e.id} (${e.name}): ${err.message}`); }
-    const { geometry, F } = mesh;
+    const { geometry } = mesh, moved = rest?.get(e.id);
+    const F = moved ? mat(moved).multiply(mesh.F) : mesh.F; // the cached frame is shared: never mutate it
     geometry.computeBoundingBox();
     if (geometry.boundingBox.isEmpty()) throw new Error(`part ${e.id} (${e.name}): empty mesh`);
     if (!geometry.boundsTree) geometry.boundsTree = new MeshBVH(geometry);

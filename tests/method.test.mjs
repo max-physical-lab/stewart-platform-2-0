@@ -30,17 +30,23 @@ test('lattices land on decimal values; specs are normalized, checked and hashed'
   assert.throws(() => normalize({ ...SPEC, design: { ...SPEC.design, fixed: { q: 1 } } }, BUILT), /unknown parameter q/);
   assert.throws(() => normalize({ ...SPEC, design: { ...SPEC.design, fixed: { r: 100 } } }, BUILT), /listed twice/);
   assert.throws(() => normalize({ ...SPEC, design: { ...SPEC.design, free: { r: { lo: 2, hi: 1, step: 1 } } } }, BUILT), /hi/);
-  assert.equal(designKey({ r: 117.5, beta: 8.9, e: 5, baseline: true }), 'beta=8.900/e=5.000/r=117.500');
+  assert.throws(() => normalize({ ...SPEC, design: { ...SPEC.design, fixed: {}, free: { ...SPEC.design.free, e: { lo: 0, hi: 5, step: 1 } } } }, BUILT), /exactly one/);
+  assert.throws(() => normalize({ ...SPEC, fidelity: { ...SPEC.fidelity, screen: { ...SPEC.fidelity.screen, seed: 0 } } }, BUILT), /seed/);
+  assert.throws(() => normalize({ ...SPEC, fidelity: { ...SPEC.fidelity, screen: { ...SPEC.fidelity.screen, method: 'walk', verify: 0.1 } } }, BUILT), /only for method root/);
+  assert.equal(s.fidelity.screen.method, 'root');
+  assert.equal(s.fidelity.screen.verify, 0.25);
+  assert.equal(designKey({ r: 117.5, beta: 8.9, e: 5, baseline: true }), 'beta=8.900000/e=5.000000/r=117.500000');
 });
 
 // Synthetic world: b*(r) = smallest β with chord 2r·sin β >= 36.4 mm (≈ the
 // plate study), one more 0.1° at the certify level for r = 117.5 (a ray the
 // screen lacks); Q along the boundary peaks near r = 115; J grows with r.
-function world() {
-  const thr = (r, L) => Math.ceil((Math.asin(36.4 / (2 * r)) * 180 / Math.PI - 4) / 0.1 - 1e-9) + (L === 'certify' && r === 117.5 ? 1 : 0);
+// none: no valid β below r = 140 (Q is then -Inf there).
+function world({ none = false } = {}) {
+  const thr = (r, L) => (none && r < 140 ? 1e9 : 0) + Math.ceil((Math.asin(36.4 / (2 * r)) * 180 / Math.PI - 4) / 0.1 - 1e-9) + (L === 'certify' && r === 117.5 ? 1 : 0);
   const k = (beta) => Math.round((beta - 4) / 0.1);
   const valid = (d, L) => k(d.beta) >= thr(d.r, L);
-  const Q = (r) => 1 - ((r - 115) / 20) ** 2, J = (r) => r / 120;
+  const Q = (r) => 1 - ((r - (none ? 150 : 115)) / 20) ** 2, J = (r) => r / 120;
   const calls = { home: 0, coverage: 0 };
   const res = (d, L) => {
     const s = Math.sqrt(Q(d.r) / J(d.r)) * (L === 'screen' ? 1.001 : 1); // Q = J·s² against a unit baseline
@@ -52,6 +58,8 @@ function world() {
       home: async (d) => { calls.home++; return { home: { violation: k(d.beta) < thr(d.r, 'screen') - 15 ? { cls: 'design' } : null } }; },
       coverage: async (d, L) => { calls.coverage++; return res(d, L); },
       score: async (d, L) => (d.baseline ? { sMin: 1, stiff: { stiffT: 1, stiffR: 2 }, design: d } : res(d, L)),
+      ikMin: async () => Infinity, // no IK bound: the screen bound alone
+      worst: async () => ({}),
       rate: (x, b) => { const J = Math.min(x.stiff.stiffT / b.stiff.stiffT, x.stiff.stiffR / b.stiff.stiffR); return { J, Q: J * (x.sMin / b.sMin) ** 2 }; },
     },
   };
@@ -78,4 +86,15 @@ test('golden section + certificate reach the brute-force decision with fewer eva
   assert.equal(gold.out.pick.design.beta, +(4 + 0.1 * gold.thr(117.5, 'certify')).toFixed(6), 'its certify threshold (one step above the screen one)');
   assert.ok(gold.calls < grid.calls / 2, `golden ${gold.calls} vs grid ${grid.calls} coverage evaluations`);
   assert.deepEqual(gold.out.boundViolations, []);
+});
+
+test('golden section finds the valid interval when both probes have no valid design', async () => {
+  const run = async (strategy) => {
+    const w = world({ none: true }), spec = normalize({ ...SPEC, search: { strategy } }, BUILT);
+    const search = makeSearch({ ev: w.ev, spec });
+    return decide({ ev: w.ev, search, spec, baseline: { ...BUILT, baseline: true } });
+  };
+  const grid = await run('grid'), gold = await run('fibonacci');
+  assert.ok(gold.pick.design.r >= 140);
+  assert.deepEqual(gold.pick.design, grid.pick.design);
 });

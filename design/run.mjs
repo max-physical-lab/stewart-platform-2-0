@@ -11,8 +11,8 @@ import { decide } from './method/decide.mjs';
 import { makeEvaluator } from './method/evaluator.mjs';
 import { makePool } from './method/pool.mjs';
 import { makeSearch } from './method/search.mjs';
+import { builtParams } from './method/ops.mjs';
 import { loadSpec } from './method/spec.mjs';
-import { currentDesign } from './variant.mjs';
 
 function args(argv) {
   const a = { file: null, workers: null };
@@ -31,7 +31,7 @@ async function main() {
   const t0 = performance.now();
   const a = args(process.argv.slice(2));
   const rig = JSON.parse(readFileSync(new URL('../web/assets/rig.json', import.meta.url)));
-  const { radius, ...built } = currentDesign(rig);
+  const built = builtParams(rig);
   const { spec, hash } = loadSpec(a.file, built);
   const dir = new URL(`./out/studies/${spec.name}-${hash}/`, import.meta.url);
   mkdirSync(dir, { recursive: true });
@@ -50,7 +50,7 @@ async function main() {
   const pool = await makePool(workers);
   const tReady = performance.now();
   try {
-    const ev = makeEvaluator({ pool, cache, spec, log });
+    const ev = makeEvaluator({ pool, cache, spec, built, legs: rig.legs.length, log });
     const search = makeSearch({ ev, spec, log });
     const baseline = spec.objective.baseline === 'built' ? built : spec.objective.baseline;
     const res = await decide({ ev, search, spec, baseline, log });
