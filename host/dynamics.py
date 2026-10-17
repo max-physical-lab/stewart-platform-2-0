@@ -53,7 +53,7 @@ class Dynamics:
             if j.name.rstrip("0123456789") == names[0]:
                 j.armature = self.drive["inertia"]
         self.m = spec.compile()
-        self.m.opt.disableflags |= mujoco.mjtDisableBit.mjDSBL_CONTACT  # no contacts in the model: the proxies'
+        self.m.opt.disableflags |= mujoco.mjtDisableBit.mjDSBL_CONTACT  # contacts disabled: the proxies'
         #   pairs (twin/proxies.py) only cost its mj_forward (12.7 -> 24.1 µs) and their riders are not posed here
         self.d = mujoco.MjData(self.m)
         self.ik, self.n = CrankIK(rig), len(rig["legs"])

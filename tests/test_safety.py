@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from host.safety import Safety
+from host.safety import Safety, closing, deficits
 
 
 @pytest.fixture(scope="module")
@@ -50,3 +50,24 @@ def test_a_refused_move_leaves_the_stream_where_it_was(safety):
         safety.move(np.zeros(6), [0, 0, 0, 30, 0, 0])
     assert np.allclose(safety.cursor, cursor) and safety.limit == limit
     assert np.allclose(safety.stream([0, 0, 0, 5, 0, 0]), [0, 0, 0, 5, 0, 0])  # walked from that cursor
+
+
+COLD = [0, 0, -20.31, 0, 0, 0]  # a cold machine on its R1 stops (outside the space by the error)
+
+
+def test_closing_is_a_new_deficit_or_a_grown_one():
+    rep = {"pairs": [{"a": "x", "b": "y", "d": 0.2}, {"a": "x", "b": "z", "d": 2.0}],
+           "joints": [{"leg": 1, "joint": "R1", "past": 0.004}]}
+    before = deficits(rep, 1.5)
+    assert before == {("pair", "x", "y"): pytest.approx(1.3), ("joint", 1, "R1"): 0.004}  # 2 mm is clear
+    assert closing(before, {("pair", "x", "y"): 1.0}) is None  # opening up, the joint off its stop
+    assert "closes in" in closing(before, {("pair", "x", "y"): 1.4})
+    assert "closes in" in closing(before, {("pair", "x", "z"): 0.1})  # a new one
+
+
+def test_from_its_stops_a_move_must_leave_them(safety):
+    safety.move(COLD, [0, 0, 30, 0, 0, 0])  # up and away: a way out
+    with pytest.raises(ValueError, match="does not leave it: .*L1|leg_1"):  # yawed low: L1 deeper on its stop
+        safety.move(COLD, [0, 0, -19, 0, 0, 25])
+    with pytest.raises(ValueError, match="outside the motion space"):
+        safety.start(COLD)  # no stream from outside

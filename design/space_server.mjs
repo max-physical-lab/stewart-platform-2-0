@@ -4,8 +4,12 @@
 // platform of its own (it starts at zero, pose 0, and carries its IK branch).
 //   {"id", "op": "open"}                               -> {"id", "session"}
 //   {"id", "op": "close" | "reset", "session"}         -> {"id"}
-//   {"id", "op": "check", "session", "pose"}           -> {"id", "stop", "pose"}
-//        the session moves to pose if it is feasible
+//   {"id", "op": "check", "session", "pose", "meshes"?} -> {"id", "stop", "pose"}
+//        the session moves to pose if it is feasible (meshes false: the kinematic side only)
+//   {"id", "op": "report", "session", "pose"}          -> {"id", "reach"} | {"id", "pairs", "joints"}
+//        the nominal geometry at pose, feasible or not (no error ball): every part pair
+//        closer than the margin {a, b, d mm (0: touching)} and every joint past its
+//        swept range {leg, joint, past deg}; the session moves there (reach: it cannot)
 //   {"id", "op": "segment", "session", "to", "meshes"?} -> {"id", "pose", "u", "stop"}
 //        a walk (web/motion/space.js): the last feasible pose on the line
 //   {"id", "op": "path", "session", "poses"}          -> {"id", "pose", "index", "u", "stop"}
@@ -25,7 +29,8 @@ import { createInterface } from 'node:readline';
 import { makeCollider } from '../web/collide/engine.js';
 import { makeLimits } from '../web/collide/limits.js';
 import { ERR } from '../web/motion/error.js';
-import { stopText } from '../web/motion/kinematic.js';
+import { CLEAR, stopText } from '../web/motion/kinematic.js';
+import { poseState } from '../web/kin/placement.js';
 import { makeSpace, spaceSignature } from '../web/motion/space.js';
 import { loadScene } from './scene.mjs';
 
@@ -54,8 +59,17 @@ function answer({ op, session, ...a }) {
   if (op === 'forget') { space.collider.forget(); return {}; }
   if (op === 'state') return { pose: P.last(), crankDeg: P.lastQ().map((q) => q[0] * 180 / Math.PI) };
   if (op === 'check') {
-    const c = space.check(P, vec(a.pose, 6));
+    const c = space.check(P, vec(a.pose, 6), { meshes: a.meshes ?? true });
     return { stop: stop(c.stop), pose: P.last() };
+  }
+  if (op === 'report') {
+    const r = P.solve(vec(a.pose, 6)); // transactional: on failure P stays
+    if (!r.ok) return { reach: r.legs.flatMap((l, i) => (l.ok ? [] : [i])) };
+    const rep = space.collider.check(poseState(scene.rig, r), { margin: CLEAR }); // the meshes, no tables
+    const pairs = [...rep.collisions.map((c) => ({ a: c.a, b: c.b, d: 0 })), ...rep.near.map((n) => ({ a: n.a, b: n.b, d: n.d }))];
+    const joints = limits.violations(r.legs.map((l) => l.q), { partners: false })
+      .map((j) => ({ leg: j.leg, joint: j.joint, past: Math.abs(j.qDeg - j.limitDeg) }));
+    return { pairs, joints };
   }
   if (op === 'segment') {
     const r = space.segment(P, vec(a.to, 6), { meshes: a.meshes ?? true });

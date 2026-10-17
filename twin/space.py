@@ -176,9 +176,17 @@ class Space:
         verdicts still depend on its own chords."""
         self._ask("forget")
 
-    def check(self, pose) -> dict | None:
-        """The stop at `pose` (None: feasible, and the platform moves there)."""
-        return self._ask("check", pose=_pose(pose))["stop"]
+    def check(self, pose, meshes: bool = True) -> dict | None:
+        """The stop at `pose` (None: feasible, and the platform moves there).
+        meshes: False = the kinematic constraints only."""
+        return self._ask("check", pose=_pose(pose), meshes=meshes)["stop"]
+
+    def report(self, pose) -> dict:
+        """The nominal geometry at `pose`, feasible or not (no error ball):
+        {'pairs': [{a, b, d mm}] closer than the margin (0: touching), 'joints':
+        [{leg, joint, past deg}] past their swept range}; or {'reach': legs}
+        when it does not close (the platform stays). The platform moves there."""
+        return {k: v for k, v in self._ask("report", pose=_pose(pose)).items() if k != "id"}
 
     def segment(self, to, meshes: bool = True) -> Walk:
         """Walk the straight line to `to`; the platform ends at the walk's pose.
