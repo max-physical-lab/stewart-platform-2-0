@@ -92,7 +92,7 @@ function cellName(face, i, j) {
 }
 const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 
-// orbit: camera.js's {controls, look, now, home, stop}; parent: where it goes.
+// orbit: camera.js's {controls, look, now, aim, turning, home, stop}; parent: where it goes.
 export function viewCube(v, orbit, parent = document.body) {
   // each face turned, then set out along its normal by half the edge (look/viewcube.css
   // --cube: smaller on a phone)
@@ -171,8 +171,12 @@ export function viewCube(v, orbit, parent = document.body) {
     if (e.target !== root || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key === 'Home') orbit.home();
     else if (KEYS[e.key]) {
-      const n = orbit.now();
-      orbit.look(...nextView(n.az, n.el, ...KEYS[e.key]));
+      // a step from where the turn under way ends (quick presses add up); a held key
+      // steps once each turn has ended, not on every repeat
+      if (!(e.repeat && orbit.turning())) {
+        const n = orbit.aim();
+        orbit.look(...nextView(n.az, n.el, ...KEYS[e.key]));
+      }
     } else return;
     e.preventDefault(); // the arrows would scroll
   });

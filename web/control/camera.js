@@ -27,8 +27,8 @@ export function orbit(v) {
     return { az: Math.atan2(d.y, d.x) * DEG, el: Math.asin(d.z / r) * DEG, dist: r };
   }
   const put = (az, el, dist, at) => { v.view(az, el, dist, at); controls.update(); };
-  let turning = 0;
-  const stop = () => cancelAnimationFrame(turning); // a turn under way ends where it is
+  let turning = 0, toward = null; // toward: the view {az, el} a turn under way ends at
+  const stop = () => { cancelAnimationFrame(turning); toward = null; }; // a turn under way ends where it is
   controls.addEventListener('start', stop); // a hand on the view wins
   // Turn to (az, el) deg, the short way round; dist and at (mm) default to
   // where they are. now: at once (a drag on the cube).
@@ -37,6 +37,7 @@ export function orbit(v) {
     const a = { ...now(), at: v.target.clone() };
     const b = { az: a.az + shortest(a.az, az), el, dist: dist ?? a.dist, at: at ? v.target.clone().set(...at) : a.at };
     if (atOnce || still()) { put(b.az, b.el, b.dist, b.at.toArray()); return; }
+    toward = { az: b.az, el: b.el };
     const t0 = performance.now();
     const step = (t) => {
       const k = Math.min(1, (t - t0) / TURN), e = ease(k);
@@ -44,6 +45,7 @@ export function orbit(v) {
         a.at.clone().lerp(b.at, e).toArray());
       v.flush(); // in this frame, with the cube (a render() asked for in a frame waits for the next)
       if (k < 1) turning = requestAnimationFrame(step);
+      else toward = null;
     };
     turning = requestAnimationFrame(step);
   }
@@ -56,7 +58,9 @@ export function orbit(v) {
     v.camera.position.copy(v.target).addScaledVector(dir.normalize(), d);
     controls.update();
   }
-  return { controls, now, look, focus, stop, home: () => look(HOME[0], HOME[1], { dist: HOME[2], at: home.toArray() }) };
+  // where the view is going: the end of a turn under way, else where it is (the next key's step starts there)
+  const aim = () => toward ?? now();
+  return { controls, now, aim, turning: () => toward !== null, look, focus, stop, home: () => look(HOME[0], HOME[1], { dist: HOME[2], at: home.toArray() }) };
 }
 
 // Shift the projection center by half the difference of what the left and

@@ -15,7 +15,8 @@ body:has(> .viewcube) { --right-bottom: calc(12px + var(--cube-box) + var(--gap)
   border-radius: 10px; pointer-events: none; user-select: none; -webkit-user-select: none; }
 .viewcube:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .viewcube .stage { position: absolute; left: 0; top: 0; width: var(--cube-span); height: var(--cube-span); }
-.viewcube .cube { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
+.viewcube .cube { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d;
+  pointer-events: auto; } /* it holds the pointer while dragged (0×0: it takes no clicks itself) */
 .viewcube .face { position: absolute; left: calc(var(--cube) / -2); top: calc(var(--cube) / -2);
   width: var(--cube); height: var(--cube); box-sizing: border-box; display: grid;
   grid-template: 1fr 2fr 1fr / 1fr 2fr 1fr; background: var(--cube-face); border: 1px solid var(--cube-line);

@@ -169,8 +169,8 @@ table.grid td, table.grid th { white-space: pre; overflow: hidden; text-overflow
 .eyecam-view p { margin: 5px 0 0; color: var(--panel-muted); font-size: var(--text-dense); }
 
 /* ---------- small screens ----------
-   < 1000: no room for the pose strip between the side docks (its fixed
-   columns need ~390 px for 7-character cells); < 900: the panels drop to the
+   ≤ 1000: no room for the pose strip between the side docks (its fixed
+   columns need ~390 px for 7-character cells); ≤ 900: the panels drop to the
    lower right; ≤ 640 (phone): the left dock (the System panel with the
    status, then the controls) on top, and of the right dock only its first
    panel (replay's readout): the control page's instruments not at all. */
@@ -188,10 +188,11 @@ table.grid td, table.grid th { white-space: pre; overflow: hidden; text-overflow
   .pill-group { gap: 1px; }
   .pill-group .pill { padding: 3px 8px 4px; }
   .pill-label { padding: 0 3px 0 7px; letter-spacing: 0.04em; }
-  .dock-left { width: calc(100vw - 24px); top: 84px; bottom: auto; max-height: 42vh; } /* below two rows of pills */
-  /* the right dock: under the left one (its bottom: 84px + 42vh) and above --right-bottom */
+  .dock-left { width: calc(100vw - 24px); top: 84px; bottom: auto; max-height: 42dvh; } /* below two rows of pills */
+  /* the right dock: under the left one (its bottom: 84px + 42dvh) and above --right-bottom; dvh: the
+     height a phone shows with its toolbars, which is where fixed boxes are placed */
   .dock-right { width: calc(100vw - 24px); height: auto;
-    max-height: min(28vh, calc(100vh - 84px - 42vh - var(--gap) - var(--right-bottom, 12px))); }
+    max-height: min(28dvh, calc(100dvh - 84px - 42dvh - var(--gap) - var(--right-bottom, 12px))); }
   .dock-right > :not(:first-child), .dock-right.instruments { display: none; }
 }
 
