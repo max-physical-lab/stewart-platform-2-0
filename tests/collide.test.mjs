@@ -58,3 +58,34 @@ test('non-adjacent bodies are not exempted: R2 swung to 112° drives rod_yoke in
   const hits = C.check(sweptState(rig, 0, rig.chain.indexOf('R2'), 112)).collisions;
   assert.ok(hits.some((c) => /leg_0\/mount\//.test(c.a + c.b) && /leg_0\/rod_yoke\//.test(c.a + c.b)));
 });
+
+test('splitting long tilted facets changes no report, only the BVH', () => {
+  const whole = makeCollider({ ...scene, split: Infinity });
+  const P = makePlatform(rig);
+  const states = [cadState(rig), sweptState(rig, 0, rig.chain.indexOf('R2'), 112)];
+  for (const pose of [[0, 0, 0, 0, 0, 0], [5, 3, 10, 4, -3, 6], [0, 0, -20, 10, 0, 0], [-15, 10, 5, -6, 8, 18]]) {
+    P.reset();
+    const r = P.solve(pose);
+    assert.ok(r.ok, `pose ${pose}`);
+    states.push(poseState(rig, r));
+  }
+  const sig = (rep) => [rep.collisions.map((c) => `${c.kind} ${c.a} ${c.b}`).sort(),
+    rep.near.map((n) => `${n.kind} ${n.a} ${n.b} ${n.d.toFixed(6)}`).sort()];
+  for (const st of states) assert.deepEqual(sig(C.check(st, { margin: 3 })), sig(whole.check(st, { margin: 3 })));
+  // the split rod is the same surface, with no tilted facet longer than 20 mm
+  const area = (g) => {
+    const p = g.attributes.position, idx = g.index, n = idx ? idx.count : p.count;
+    let s = 0;
+    for (let t = 0; t < n; t += 3) {
+      const [a, b, c] = [0, 1, 2].map((j) => { const k = idx ? idx.getX(t + j) : t + j; return [p.getX(k), p.getY(k), p.getZ(k)]; });
+      const u = b.map((x, i) => x - a[i]), v = c.map((x, i) => x - a[i]);
+      s += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
+    }
+    return s;
+  };
+  const rod = scene.catalog.parts.find((e) => e.name === 'legs/leg_0/rod/rod').id;
+  const [src, cut] = [whole, C].map((x) => x.parts.find((p) => p.id === rod).geometry);
+  assert.notEqual(src, cut);
+  assert.ok(Math.abs(area(cut) - area(src)) < 1e-6 * area(src));
+  assert.throws(() => makeCollider({ ...scene, split: 0 }), /split 0/);
+});

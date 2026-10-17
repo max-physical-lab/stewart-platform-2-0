@@ -9,13 +9,62 @@
 // between non-adjacent bodies — is a collision, so joint-limit interference
 // is caught too. Mounts are bolted to
 // the plate (one rigid body), but mounts of different legs must not overlap.
-import { Box3, Line3, Matrix4, Vector3 } from 'three';
+import { Box3, BufferGeometry, Float32BufferAttribute, Line3, Matrix4, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 
 // mm around each joint axis: 608 bearing seat r 11.05 + margin; the U-joint
 // yokes carry a bearing at each end, 48 mm either side of the joint center.
 export const ZONE = { radial: 14, axial: 55 };
 const MAX_SEGS = 400; // contact segments kept per pair (all are counted)
+
+// mm: facets longer than this and tilted to the part's axes are halved at their
+// longest edge until they are not. The surface is the same, so contacts and
+// clearances are too; only the BVH changes. A long facet at an angle to the
+// axes has a box far larger than itself that overlaps every node of a nearby
+// part: the rod's 99 mm slivers against the toothed output pulley were 92 % of
+// a check. Facets normal to an axis have flat boxes and stay whole (splitting
+// the plate's 137 mm fan only adds nodes). Infinity = the meshes as loaded.
+export const SPLIT = 20;
+const AXIAL = 0.9999; // |n·axis| above which a facet counts as normal to that axis
+const split = new Map(); // SPLIT value -> WeakMap(source geometry -> collision geometry)
+
+// The collision mesh of a geometry: itself when no facet needs splitting.
+// Cached per source object, so a geometry must not change once collided.
+function collisionGeometry(g, L) {
+  if (L === Infinity) return g;
+  if (!split.has(L)) split.set(L, new WeakMap());
+  const cache = split.get(L);
+  if (cache.has(g)) return cache.get(g);
+  const pos = g.attributes.position, idx = g.index, n = idx ? idx.count : pos.count;
+  const at = (k) => [pos.getX(k), pos.getY(k), pos.getZ(k)];
+  const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  const axial = (a, b, c) => {
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const m = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const len = Math.hypot(...m);
+    return len > 0 && Math.max(...m.map(Math.abs)) > AXIAL * len;
+  };
+  const out = [];
+  let changed = false;
+  for (let t = 0; t < n; t += 3) {
+    const stack = [[0, 1, 2].map((j) => at(idx ? idx.getX(t + j) : t + j))];
+    while (stack.length) {
+      const [a, b, c] = stack.pop(), e = [d2(a, b), d2(b, c), d2(c, a)], m = Math.max(...e);
+      if (m <= L * L || axial(a, b, c)) { out.push(...a, ...b, ...c); continue; }
+      changed = true;
+      const [p, q, r] = [[a, b, c], [b, c, a], [c, a, b]][e.indexOf(m)];
+      const mid = p.map((x, i) => (x + q[i]) / 2);
+      stack.push([p, mid, r], [mid, q, r]);
+    }
+  }
+  let res = g;
+  if (changed) {
+    res = new BufferGeometry();
+    res.setAttribute('position', new Float32BufferAttribute(out, 3));
+  }
+  cache.set(g, res);
+  return res;
+}
 
 const mat = ({ R, t }) => new Matrix4().set(
   R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1);
@@ -51,14 +100,17 @@ function pairKind(a, b) {
   return (legA ? b : a).group === 'platform' ? 'leg-plate' : 'leg-frame';
 }
 
-// geometries: Map part id -> BufferGeometry in CAD coordinates.
-export function makeCollider({ geometries, catalog, rig, zone = ZONE }) {
+// geometries: Map part id -> BufferGeometry in CAD coordinates (not changed
+// afterwards: BVHs and split meshes are cached on them).
+export function makeCollider({ geometries, catalog, rig, zone = ZONE, split: L = SPLIT }) {
+  if (!(L > 0)) throw new Error(`split ${L} mm: want > 0 (Infinity = no splitting)`);
   const v = new Vector3(), c = new Vector3(), w = new Vector3();
   const classify = classifier(rig);
   // collide: false = parts enclosed by another that is tested (gearbox internals)
   const parts = catalog.parts.filter((e) => e.collide !== false).map((e) => {
-    const geometry = geometries.get(e.id);
-    if (!geometry) throw new Error(`no mesh for part ${e.id} (${e.name})`);
+    const source = geometries.get(e.id);
+    if (!source) throw new Error(`no mesh for part ${e.id} (${e.name})`);
+    const geometry = collisionGeometry(source, L);
     if (!geometry.boundsTree) geometry.boundsTree = new MeshBVH(geometry);
     geometry.computeBoundingBox();
     return { id: e.id, name: e.name, geometry, ...classify(e.id, e.name) };
