@@ -24,12 +24,12 @@
 ## 日常流程
 
 ```bash
-npm run assets    # 背景跑（~7 min）：build + limits + servo，全部生成物（乾淨 checkout 跑測試前必跑）
+npm run assets    # 背景跑（~1.5 min）：build（~70 s）+ limits（~10 s）+ servo（~9 s），全部生成物（乾淨 checkout 跑測試前必跑）
 npm run build     # 背景跑；規則不命中或幾何檢查沒過就直接失敗，不會寫出半套資產
-npm run limits    # 背景跑（~5 min）：每個關節單獨掃出幾何極限 → web/assets/joint_limits.json（腿部 CAD 變了才要重跑）
+npm run limits    # ~10 s：每個關節單獨掃出幾何極限 → web/assets/joint_limits.json（腿部 CAD 變了才要重跑）
 npm test          # pytest + node --test
 npm run collide -- 0,0,0,0,0,0   # 任意姿態的碰撞報告（零件名、種類、間隙）
-npm run study -- --r 90:120:10 --beta 8:16:1 --e 5:20:5   # 設計掃描（背景跑）：碰撞覆蓋 ~1–2 min/設計 + 全模型指標 ~1 s/設計；e 是總延伸（建好的 rig 已含 rig.crank_extension，不能小於它）；--radius 指定頂板規格半徑（預設最小圓盤）；--reuse 重用同射線的覆蓋；旗標見 design/study.mjs 檔頭
+npm run study -- --r 90:120:10 --beta 8:16:1 --e 5:20:5   # 設計掃描（背景跑）：碰撞覆蓋 ~5 s/設計（32 條射線；212 條、refine 6 約 1 min）+ 全模型指標 ~1 s/設計；e 是總延伸（建好的 rig 已含 rig.crank_extension，不能小於它）；--radius 指定頂板規格半徑（預設最小圓盤）；--reuse 重用同射線的覆蓋；旗標見 design/study.mjs 檔頭
 node design/threshold.mjs home_scan.json --e 5,10 --r 100:130:5   # 每個 (e, r) 的最小無碰撞 β（先用 study --home-only 1 掃 home；背景跑）
 node design/select.mjs a.json b.jsonl --threshold threshold.json --json select.json   # 合併 study → 門檻設計依 Q = J·s_min² 排序（--tie 0.02 內取較剛者）、Pareto；plot_study --select 畫圖（含 study_ridge）
 uv run python -m twin.drawing [plate.step] [-o out.pdf]   # 頂板 1:1 切割圖（build 會自動輸出 cad/out/moving_plate.pdf）；與手繪 CAD 頂板圖對照的測試在 tests/test_drawing.py
@@ -61,7 +61,7 @@ uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]   # 力學圖（學
   - 斜放的細長面：包圍盒遠大於面本身，會和鄰件的每個節點重疊。連桿 99 mm 的長條面對上 15.6k 面的齒形輸出輪，曾經佔一次檢查 92 % 的時間（390 ms/姿態）。
   - 在 CAD 座標裡歪著的平行面：fork 在頂板下 2.0 mm，略大於 1.5 mm 門檻，卻剪不掉，佔 37 ms 中的 20 ms。
   
-  `engine.js` 的 `collisionMesh` 會先把每個零件轉到它自己的面對齊座標（`faceFrame`），再把超過 `SPLIT`（20 mm）的斜面對半切開。曲面不變，所以報告不變（`tests/collide.test.mjs` 對照原網格）；`prepare: false` 是對照組。效能問題先用 `C.check({only})` 逐對量測，不要用猜的。
+  `engine.js` 的 `collisionMesh` 會先把每個零件轉到它自己的座標（`faceFrame`：面法向量散佈矩陣的主軸或 CAD 軸，取三角面包圍盒總體積最小的那組；實測比「對齊最大平面」快），再把超過 `SPLIT`（20 mm）的斜面對半切開。任何剛體座標都是對的，選擇只影響速度。曲面不變，所以撞到的零件對、種類都一樣，間隙差 < 1e-5 mm（float32）；只有接觸段數（`count`/`segs`）會隨三角化改變。`tests/collide.test.mjs` 以 `prepare: false`（原網格）當對照組逐項比對；所有研究結果與 `joint_limits.json` 重跑後逐條相同，這是實測結果，不是理論保證。效能問題先用 `C.check({only})` 逐對量測，不要用猜的。
 - Three r160：切換 `material.transparent` 後必須設 `material.needsUpdate = true`，否則淡化不會生效。
 - **奇數腿的馬達座是鏡像件**（det −1）：齒輪箱配準必須允許反射，整組鏡像安裝（`gearbox.register`、`_moved`）。簡化 CAD 的 `motor_block` 和齒輪箱 Base 是同一個實體，是配準的基準。
 - 皮帶輪的軸要用離質心最近的圓柱軸，**不能用質心**（平面、頂絲讓質心偏軸）。

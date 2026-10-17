@@ -1,12 +1,13 @@
 // Collision engine on the built twin (run `npm run build` first).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeCollider } from '../web/collide/engine.js';
+import { makeCollider, SPLIT } from '../web/collide/engine.js';
 import { legSignature, makeLimits, sweptState } from '../web/collide/limits.js';
 import { compose } from '../web/kin/math.js';
 import { makePlatform } from '../web/kin/platform.js';
 import { cadState, poseState } from '../web/kin/placement.js';
 import { loadScene } from '../design/scene.mjs';
+import { designScene } from '../design/variant.mjs';
 
 const scene = await loadScene();
 const C = makeCollider(scene);
@@ -59,39 +60,73 @@ test('non-adjacent bodies are not exempted: R2 swung to 112° drives rod_yoke in
   assert.ok(hits.some((c) => /leg_0\/mount\//.test(c.a + c.b) && /leg_0\/rod_yoke\//.test(c.a + c.b)));
 });
 
-test('collision meshes (face-aligned frame, split slivers) change no report, only the BVH', () => {
-  const whole = makeCollider({ ...scene, prepare: false });
-  const P = makePlatform(rig);
-  const states = [cadState(rig), sweptState(rig, 0, rig.chain.indexOf('R2'), 112)];
-  for (const pose of [[0, 0, 0, 0, 0, 0], [5, 3, 10, 4, -3, 6], [0, 0, -20, 10, 0, 0], [-15, 10, 5, -6, 8, 18]]) {
-    P.reset();
-    const r = P.solve(pose);
-    assert.ok(r.ok, `pose ${pose}`);
-    states.push(poseState(rig, r));
-  }
-  // float32 vertices re-expressed in the part frame: clearances agree to 1e-4 mm
+test('collision meshes (part frame, split slivers) report the same pairs and clearances', () => {
+  // Reference: the meshes as loaded. Contact segment counts follow the
+  // tessellation and are not compared; float32 vertices re-expressed in the
+  // part frame move clearances by < 1e-5 mm.
   const sig = (rep) => [rep.collisions.map((c) => `${c.kind} ${c.a} ${c.b}`).sort(),
     rep.near.map((n) => `${n.kind} ${n.a} ${n.b}`).sort()];
   const gaps = (rep) => new Map(rep.near.map((n) => [`${n.a} ${n.b}`, n.d]));
-  for (const st of states) {
-    const [a, b] = [C, whole].map((x) => x.check(st, { margin: 3 }));
-    assert.deepEqual(sig(a), sig(b));
-    const gb = gaps(b);
-    for (const [k, d] of gaps(a)) assert.ok(Math.abs(d - gb.get(k)) < 1e-4, `${k}: ${d} vs ${gb.get(k)}`);
-  }
-  // the rod's collision mesh is the same surface
-  const area = (g) => {
-    const p = g.attributes.position, idx = g.index, n = idx ? idx.count : p.count;
-    let s = 0;
-    for (let t = 0; t < n; t += 3) {
-      const [a, b, c] = [0, 1, 2].map((j) => { const k = idx ? idx.getX(t + j) : t + j; return [p.getX(k), p.getY(k), p.getZ(k)]; });
-      const u = b.map((x, i) => x - a[i]), v = c.map((x, i) => x - a[i]);
-      s += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
+  const kinds = new Set();
+  const compare = (prepared, whole, states) => {
+    for (const st of states) {
+      const [a, b] = [prepared, whole].map((x) => x.check(st, { margin: 3 }));
+      assert.deepEqual(sig(a), sig(b));
+      const gb = gaps(b);
+      for (const [k, d] of gaps(a)) assert.ok(Math.abs(d - gb.get(k)) < 1e-4, `${k}: ${d} vs ${gb.get(k)}`);
+      for (const x of [...a.collisions, ...a.near]) kinds.add(x.kind);
     }
-    return s;
   };
+  const posed = (r, poses) => {
+    const P = makePlatform(r);
+    return poses.map((pose) => {
+      P.reset();
+      const res = P.solve(pose);
+      assert.ok(res.ok, `pose ${pose}`);
+      return poseState(r, res);
+    });
+  };
+  const whole = makeCollider({ ...scene, prepare: false });
+  compare(C, whole, [cadState(rig), sweptState(rig, 0, rig.chain.indexOf('R2'), 112),
+    ...posed(rig, [[0, 0, 0, 0, 0, 0], [5, 3, 10, 4, -3, 6], [0, 0, -20, 10, 0, 0], [-15, 10, 5, -6, 8, 18]])]);
+  // a plate with the pairs closed up: mounts and legs of a pair touch
+  const tight = designScene(scene, { r: 117.5, beta: 6 });
+  compare(makeCollider(tight), makeCollider({ ...tight, prepare: false }),
+    posed(tight.rig, [[0, 0, 0, 0, 0, 0], [8, -5, 6, 5, 4, -10]]));
+  for (const k of ['self', 'leg-leg', 'leg-plate', 'mount-mount']) assert.ok(kinds.has(k), `no ${k} pair compared`);
+
+  // the rod's collision mesh: the same surface, no tilted facet longer than SPLIT
+  const tris = (g) => {
+    const p = g.attributes.position, idx = g.index, n = idx ? idx.count : p.count, out = [];
+    for (let t = 0; t < n; t += 3) {
+      out.push([0, 1, 2].map((j) => { const k = idx ? idx.getX(t + j) : t + j; return [p.getX(k), p.getY(k), p.getZ(k)]; }));
+    }
+    return out;
+  };
+  const cross = ([a, b, c]) => {
+    const u = b.map((x, i) => x - a[i]), v = c.map((x, i) => x - a[i]);
+    return [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  };
+  const area = (g) => tris(g).reduce((s, t) => s + Math.hypot(...cross(t)) / 2, 0);
   const rod = scene.catalog.parts.find((e) => e.name === 'legs/leg_0/rod/rod').id;
   const [src, cut] = [whole, C].map((x) => x.parts.find((p) => p.id === rod).geometry);
-  assert.notEqual(src, cut);
   assert.ok(Math.abs(area(cut) - area(src)) < 1e-6 * area(src));
+  const long = tris(cut).filter((t) => {
+    const m = cross(t), edge = Math.max(...t.map((p, i) => Math.hypot(...p.map((x, k) => x - t[(i + 1) % 3][k]))));
+    return edge > SPLIT + 1e-6 && Math.max(...m.map(Math.abs)) <= 0.9999 * Math.hypot(...m);
+  });
+  assert.equal(long.length, 0);
+  assert.ok(tris(src).some((t) => Math.max(...t.map((p, i) => Math.hypot(...p.map((x, k) => x - t[(i + 1) % 3][k])))) > 4 * SPLIT));
+});
+
+test('a mesh without area or a non-boolean prepare is refused, not skipped', async () => {
+  const { BufferGeometry, Float32BufferAttribute } = await import('three');
+  assert.throws(() => makeCollider({ ...scene, prepare: 'yes' }), /prepare yes/);
+  const id = scene.catalog.parts.find((e) => e.name === 'legs/leg_0/rod/rod').id;
+  const flat = new BufferGeometry();
+  flat.setAttribute('position', new Float32BufferAttribute([0, 0, 0, 1, 0, 0, 2, 0, 0], 3));
+  for (const prepare of [true, false]) {
+    const geometries = new Map(scene.geometries).set(id, prepare ? flat : new BufferGeometry().setAttribute('position', new Float32BufferAttribute([], 3)));
+    assert.throws(() => makeCollider({ ...scene, geometries, prepare }), /leg_0\/rod\/rod.*(no facet with area|empty mesh)/);
+  }
 });
