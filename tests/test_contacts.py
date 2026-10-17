@@ -130,7 +130,7 @@ def test_a_build_without_a_rule_s_proxy_is_refused_before_the_survey(mjcf_path, 
     for parent in root.iter():
         for g in [g for g in parent.findall("geom") if g.get("name", "").startswith("px_crank_hub")]:
             parent.remove(g)
-    with pytest.raises(RuntimeError, match="no proxy px_crank_hub0, px_crank_hub1, .*npm run assets"):
+    with pytest.raises(RuntimeError, match=r"no proxy px_crank_hub0, px_crank_hub1, px_crank_hub2, px_crank_hub3, px_crank_hub4, px_crank_hub5: run `npm run assets`"):
         survey(ET.tostring(root, encoding="unicode"))
 
 
