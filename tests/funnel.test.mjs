@@ -93,6 +93,7 @@ test('home collisions calibrate but are no misses', async () => {
   const out = await makeFunnel({ ev: w.ev, spec }).run({ r: 120, beta: 9, e: 5 });
   assert.deepEqual(out.calibration.pairs, [pairOf(FORK)], 'r 120 collides at home just below its boundary');
   assert.deepEqual(out.calibration.misses, [pairOf(YOKES)], 'mid-ray yokes above r 112.5 are misses; r 115 home mounts are not');
+  assert.deepEqual(out.calibration.homeOnly, [pairOf(MOUNTS)], 'but they are listed');
 });
 
 // The certify level ranks differently from the screen (here: s drops 5 % per

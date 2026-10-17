@@ -78,6 +78,7 @@ async function main() {
     if (out.proxy) {
       console.log(`\ncalibrated deciding pairs: ${out.calibration.pairs.map((p) => p.join(' × ')).join('; ') || 'none'}`);
       if (out.calibration.misses.length) console.log(`proxy misses: ${out.calibration.misses.map((p) => p.join(' × ')).join('; ')}`);
+      if (out.calibration.homeOnly.length) console.log(`home-only pairs the proxy lacks (its home check is full): ${out.calibration.homeOnly.map((p) => p.join(' × ')).join('; ')}`);
       table(`proxy (${L.proxy.dirs + 12} rays)`, out.proxy);
     }
     table(`\nscreen (${L.screen.dirs + 12} rays, refine ${L.screen.refine})`, out.screen);

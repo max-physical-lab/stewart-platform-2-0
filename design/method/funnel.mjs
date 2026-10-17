@@ -42,7 +42,7 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
   const named = (x) => Object.fromEntries(free.map((f, j) => [f.name, f.vals[x[j]]]));
   const at = (x, k) => ({ ...spec.design.fixed, ...named(x), [bName]: bVals[k] });
   const found = { proxy: new Map(), screen: new Map(), certify: new Map() }; // id -> {x, k}
-  const memo = new Map(), scored = new Map(), pairs = new Map(), misses = new Map();
+  const memo = new Map(), scored = new Map(), pairs = new Map(), misses = new Map(), homeOnly = new Map();
 
   function nearest(x, L) {
     let best = null;
@@ -60,7 +60,8 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
   // Complete coverages only: which rays a cancelled (stopOnFault) one ran
   // depends on timing and on the cache, so the pairs would too. A home
   // violation (every ray carries it) still calibrates — the pair is in reach
-  // near the boundary — but is no miss: the proxy's home check is the full one.
+  // near the boundary — but is no miss: the proxy's home check is the full
+  // one. Later, such a pair the proxy lacks is listed apart (homeOnly).
   const note = (c, L) => {
     if (L !== 'screen' || !c.complete) return;
     const home = Boolean(c.home?.violation), known = ev.levels.proxy.pairs;
@@ -68,7 +69,7 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
       const p = pairOf(r.stop), k = p?.join('|');
       if (!p) continue;
       if (!known) pairs.set(k, p);
-      else if (!home && !known.some((q) => q.join('|') === k)) misses.set(k, p);
+      else if (!known.some((q) => q.join('|') === k)) (home ? homeOnly : misses).set(k, p);
     }
   };
 
@@ -207,7 +208,7 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
     return {
       pick: pick && row(pick.c, 'certify'), Qmax, tied: tied.map((r) => r.c.design), worst,
       local, atBound: pick ? free.filter((f, j) => pick.c.x[j] === 0 || pick.c.x[j] === f.vals.length - 1).map((f) => f.name) : [],
-      calibration: { pairs: ev.levels.proxy.pairs, misses: [...misses.values()], boundary: agree },
+      calibration: { pairs: ev.levels.proxy.pairs, misses: [...misses.values()], homeOnly: [...homeOnly.values()], boundary: agree },
       proxy: await level('proxy'), screen: await level('screen'),
       certify: [...cert].map(([k, c]) => (c ? { ub: c.ub, ...row(c.c, 'certify') } : { ...named(k.split(',').map(Number)), none: true })),
       boundViolations: rows.filter((r) => r.Q > r.ub * (1 + 1e-9)).map((r) => ({ design: r.c.design, Q: r.Q, ub: r.ub })),

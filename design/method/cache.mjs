@@ -8,10 +8,13 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 
 const ROOT = new URL('../../', import.meta.url);
-// Files an evaluation result depends on (assets and code).
+// Files an evaluation result depends on (assets and code): every module the
+// evaluator and its workers import (tests/method.test.mjs checks), except
+// KEYS_ONLY, which shapes cache keys but no cached value.
+export const KEYS_ONLY = ['design/method/spec.mjs'];
 export const SOURCES = [
   'web/assets/model.glb', 'web/assets/catalog.json', 'web/assets/rig.json', 'web/assets/joint_limits.json',
-  'web/assets/servo.json', 'web/collide/engine.js', 'web/collide/limits.js', 'web/kin/leg.js', 'web/kin/math.js',
+  'web/assets/servo.json', 'web/collide/engine.js', 'web/collide/mesh.js', 'web/collide/limits.js', 'web/kin/leg.js', 'web/kin/math.js',
   'web/kin/placement.js', 'web/kin/platform.js', 'web/sim/dynamics.js', 'web/sim/linalg.js', 'web/sim/massprops.js',
   'web/sim/params.js', 'design/evaluate.mjs', 'design/fullmodel.mjs', 'design/variant.mjs', 'design/scene.mjs',
   'design/method/worker.mjs', 'design/method/evaluator.mjs', 'design/method/ops.mjs', 'design/method/legops.mjs',

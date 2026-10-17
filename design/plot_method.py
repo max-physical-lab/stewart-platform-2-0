@@ -5,18 +5,22 @@ log.jsonl).
     uv run python -m design.plot_method OUT_DIR --line DIR [--before DIR] [--funnel DIR]
         [--prefix N]
 
-  method_line_q.png      one free variable (fibonacci): Q along the boundary
+  method-<name>-q-vs-<x>.png
+                         one free variable (fibonacci): Q along the boundary
                          vs the free variable — screened (open), certified
                          (filled), the certificate's upper bound of every
                          screened point, the tie band, the pick
-  method_cost.png        with --before: wall time per stage and CPU of two
-                         runs of the same decision (design/studies/
-                         plate-e5-walk.json: walk rays and the screen-only
-                         bound vs root rays and the IK bound)
-  funnel_trace.png       with --funnel: Q of every boundary design in
+  method-<name>-cost.png with --before: wall time per stage and CPU of two
+                         runs of the same decision, labeled by their certify
+                         ray method (design/studies/plate-e5-walk.json: walk
+                         rays and the screen-only bound vs root rays and the
+                         IK bound)
+  funnel-<name>-trace.png
+                         with --funnel: Q of every boundary design in
                          evaluation order, by level (proxy, screen, certify),
                          with the best certified Q so far
-  funnel_agree.png       with --funnel: proxy Q vs screen Q of the boundary
+  funnel-<name>-proxy-vs-screen.png
+                         with --funnel: proxy Q vs screen Q of the boundary
                          designs both levels scored (and how many of their
                          boundary values agree)
 --prefix N names the files N-…, N+1-… (docs/process numbering).
@@ -32,24 +36,29 @@ import matplotlib
 
 matplotlib.use("Agg")
 
+from matplotlib.ticker import NullLocator  # noqa: E402
+
 from bench.plot_style import apply_common_style, create_figure, style_axes  # noqa: E402
 
 C = matplotlib.colormaps["viridis"]
 LEVEL = {"proxy": (C(0.85), "s", "proxy"), "screen": (C(0.45), "o", "screen"), "certify": (C(0.05), "D", "certify")}
 
 
-def load(d: Path) -> tuple[dict, list[dict]]:
-    res = json.loads((d / "result.json").read_text())
-    log = [json.loads(x) for x in (d / "log.jsonl").read_text().splitlines() if x]
-    return res, log
+def load(d: Path) -> tuple[dict, dict]:
+    return json.loads((d / "result.json").read_text()), json.loads((d / "spec.json").read_text())
 
 
-def save(fig, ax, path: Path, xlabel: str, ylabel: str, **leg) -> None:
+def events(d: Path) -> list[dict]:
+    return [json.loads(x) for x in (d / "log.jsonl").read_text().splitlines() if x]
+
+
+def save(fig, ax, path: Path, xlabel: str, ylabel: str, xminor: bool = True, **leg) -> None:
     ax.set_xlabel(xlabel)
     ax.set_ylabel(ylabel)
     style_axes(ax)
-    if leg is not None:
-        ax.legend(frameon=False, **leg)
+    if not xminor:  # categories (style_axes turns minor ticks on)
+        ax.xaxis.set_minor_locator(NullLocator())
+    ax.legend(frameon=False, **leg)
     fig.savefig(path, dpi=300)
     print(path)
 
@@ -69,7 +78,8 @@ def line_q(res: dict, spec: dict, path: Path) -> None:
     ax.plot([p["design"][f]], [p["Q"]], "o", mfc="none", mec="crimson", mew=1.8, ms=15, label="pick")
     q = [r["Q"] for r in scr] + [r["ub"] for r in ub]
     ax.set_ylim(min(q) - 0.45 * (max(q) - min(q)), max(q) + 0.05 * (max(q) - min(q)))  # room for the legend below
-    save(fig, ax, path, f"${f}$ (mm)" if f in ("r", "rho", "rod", "crank") else f"${f}$", r"$Q = J\,(s_{\min}/s_{\min,b})^2$",
+    sym, unit = {"gamma": (r"\gamma", "°"), "rho": (r"\rho", "mm"), "beta": (r"\beta", "°")}.get(f, (f, "mm" if f != "scale" else ""))
+    save(fig, ax, path, f"${sym}$ ({unit})" if unit else f"${sym}$", r"$Q = J\,(s_{\min}/s_{\min,b})^2$",
          loc="lower right", fontsize=12, handletextpad=0.3, borderaxespad=0.3)
 
 
@@ -87,12 +97,12 @@ def cost(runs: list[tuple[str, dict]], path: Path) -> None:
             bottom += v
         # results before run.mjs measured process CPU carry worker busy time in cpuMs
         cpu = f"CPU {r['cpuMs'] / 1000:.0f} s" if "busyMs" in r else f"busy {r['cpuMs'] / 1000:.0f} s"
-        ax.text(i, bottom * 1.02, f"{cpu}\n{len(r['certify'])} certified", ha="center", va="bottom", fontsize=12)
+        n = sum(not c.get("none") for c in r["certify"])
+        ax.text(i, bottom * 1.02, f"{cpu}\n{n} certified", ha="center", va="bottom", fontsize=12)
     ax.set_xticks(range(len(runs)), [n for n, _ in runs])
     ax.set_xlim(-0.6, len(runs) - 0.4)
     ax.set_ylim(0, max(r["wall"]["total"] for _, r in runs) / 1000 * 1.3)
-    ax.minorticks_off()
-    save(fig, ax, path, "", "wall time (s)", loc="upper right")
+    save(fig, ax, path, "", "wall time (s)", xminor=False, loc="upper right")
 
 
 def trace(log: list[dict], path: Path) -> None:
@@ -146,16 +156,16 @@ def main() -> None:
     o.out.mkdir(parents=True, exist_ok=True)
     n = iter(range(o.prefix, o.prefix + 10)) if o.prefix is not None else None
     name = lambda stem: o.out / (f"{next(n)}-{stem}.png" if n else f"{stem}.png")  # noqa: E731
-    res, _ = load(o.line)
-    spec = json.loads((o.line / "spec.json").read_text())
+    res, spec = load(o.line)
     line_q(res, spec, name(f"method-{spec['name']}-q-vs-{next(iter(spec['design']['free']))}"))
     if o.before:
-        old, _ = load(o.before)
-        cost([("walk rays,\nscreen bound", old), ("root rays,\nIK bound", res)], name(f"method-{spec['name']}-cost"))
+        old, ospec = load(o.before)
+        m = lambda s: s["fidelity"]["certify"].get("method", "root")  # noqa: E731
+        lab = lambda s: f"{m(s)} rays,\n{'IK' if m(s) == 'root' else 'screen'} bound"  # noqa: E731
+        cost([(lab(ospec), old), (lab(spec), res)], name(f"method-{spec['name']}-cost"))
     if o.funnel:
-        fres, flog = load(o.funnel)
-        fspec = json.loads((o.funnel / "spec.json").read_text())
-        trace(flog, name(f"funnel-{fspec['name']}-trace"))
+        fres, fspec = load(o.funnel)
+        trace(events(o.funnel), name(f"funnel-{fspec['name']}-trace"))
         agree(fres, fspec, name(f"funnel-{fspec['name']}-proxy-vs-screen"))
 
 
