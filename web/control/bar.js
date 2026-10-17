@@ -1,13 +1,16 @@
 // Top pill bar of the user's control page: the control mode (one of three)
-// and view toggles. The theme pill pins <html data-theme> (look/tokens.css);
-// the choice is remembered in this browser only (a convenience: the page
-// works the same without storage).
+// and view toggles. The theme pill flips light / dark: <html data-theme>
+// (look/tokens.css) is pinned only while the choice differs from the system's,
+// so choosing the system's look follows the system again. The pin is
+// remembered in this browser only (a convenience: the page works without it).
 import { el } from './ui.js';
 
 const KEY = 'stewart-control-theme';
 const store = {
   get: () => { try { return localStorage.getItem(KEY); } catch { return null; } },
-  set: (v) => { try { localStorage.setItem(KEY, v); } catch { /* private mode: not remembered */ } },
+  set: (v) => {
+    try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch { /* private mode: not remembered */ }
+  },
 };
 
 // modes: [[id, label, title]]; toggles: [[id, label, title, initial]].
@@ -36,16 +39,19 @@ export function makeBar(root, { modes, toggles, onMode, onToggle }) {
   }
 
   // theme: pinned choice, else the system's
-  const doc = document.documentElement;
-  const dark = () => (doc.dataset.theme ? doc.dataset.theme === 'dark'
-    : window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const doc = document.documentElement, system = window.matchMedia('(prefers-color-scheme: dark)');
+  const dark = () => (doc.dataset.theme ? doc.dataset.theme === 'dark' : system.matches);
+  const show = () => theme.classList.toggle('on', dark());
   if (store.get()) doc.dataset.theme = store.get();
   const theme = pill('Dark', 'light / dark', () => {
-    doc.dataset.theme = dark() ? 'light' : 'dark';
-    store.set(doc.dataset.theme);
-    theme.classList.toggle('on', dark());
+    const want = dark() ? 'light' : 'dark';
+    if ((want === 'dark') === system.matches) delete doc.dataset.theme; // the system's: follow it
+    else doc.dataset.theme = want;
+    store.set(doc.dataset.theme ?? null);
+    show();
   });
-  theme.classList.toggle('on', dark());
+  system.addEventListener('change', show);
+  show();
 
   root.append(...modePills.values(), ...togglePills, theme);
   return { select, on: (id) => state.get(id) };

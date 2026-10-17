@@ -25,6 +25,7 @@ export function makeGhost(app) {
     root.add(m);
   }
   v.scene.add(root);
+  v.stage.watchTheme(() => { material.color.set(token('--stage-ghost') || '#9ccdf2'); v.render(); });
   const plat = makePlatform(rig);
 
   // Put the ghost at a pose; returns the IK result (unchanged if unreachable).
@@ -43,6 +44,5 @@ export function makeGhost(app) {
   }
 
   const show = (on) => { root.visible = on; v.render(); };
-  const sync = () => { material.color.set(token('--stage-ghost') || '#9ccdf2'); v.render(); };
-  return { setPose, show, sync, visible: () => root.visible };
+  return { setPose, show, visible: () => root.visible };
 }

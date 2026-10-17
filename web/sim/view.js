@@ -35,10 +35,22 @@ export function attachSim(viewer, byId, catalog, rig, kin, servo, status) {
     pending = null;
   }
 
-  // onFrame(logEntry, res) after each shown frame (e.g. a target ghost, panels).
+  // onFrame(logEntry, res) after each shown frame (e.g. a target ghost, panels);
+  // its torqueRange spans every log entry since the previous frame (a 1 ms
+  // entry alone misses the peaks between frames).
   function play(res, { playback = 0.25, loop = false, label = '', onFrame = null } = {}) {
     stop();
     const log = res.log, T = log[log.length - 1].t - log[0].t;
+    let prev = -1;
+    const shown = (k) => {
+      const from = k > prev ? prev + 1 : 0; // a loop starting over: from its first entry
+      const range = log[k].torqueRange.map(([lo, hi], i) => {
+        for (let j = from; j < k; j++) { lo = Math.min(lo, log[j].torqueRange[i][0]); hi = Math.max(hi, log[j].torqueRange[i][1]); }
+        return [lo, hi];
+      });
+      prev = k;
+      onFrame?.({ ...log[k], torqueRange: range }, res);
+    };
     return new Promise((done) => {
       pending = done;
       const start = performance.now();
@@ -46,12 +58,12 @@ export function attachSim(viewer, byId, catalog, rig, kin, servo, status) {
         let t = ((performance.now() - start) / 1000) * playback;
         if (t > T) {
           if (pending === done) { pending = null; done(); }
-          if (!loop) { show(log[log.length - 1], res, label); onFrame?.(log[log.length - 1], res); return; }
+          if (!loop) { show(log[log.length - 1], res, label); shown(log.length - 1); return; }
           t %= T;
         }
         const k = Math.min(log.length - 1, Math.round(t / (log[1].t - log[0].t)));
         show(log[k], res, label);
-        onFrame?.(log[k], res);
+        shown(k);
         raf = requestAnimationFrame(frame);
       };
       frame();
@@ -60,6 +72,7 @@ export function attachSim(viewer, byId, catalog, rig, kin, servo, status) {
 
   function show(r, res, label) {
     kin.setPose(r.pose);
+    if (!status) return; // a page with its own panels
     const err = r.pose.map((x, k) => x - r.target[k]);
     const tau = Math.max(...r.motorTorque.map(Math.abs));
     status.textContent = `sim ${label}  t ${r.t.toFixed(3)} s   (computed in ${res.computeMs?.toFixed(0) ?? '?'} ms)\n`

@@ -97,6 +97,9 @@
 | 89 | ![](89-dashboard-move-timeline.jpg) | Move：x 15、z 20，速度 10 % → T 1296 ms（最快 130 ms，受腿 1 轉矩限制）；底部時間軸 1.17/1.30 s；轉矩和轉速曲線是平滑的 min-jerk 鐘形；抵達誤差 0.02 mm |
 | 90 | ![](90-dashboard-script-sway.jpg) | Script（sway）：在 worker 計算 4.6 s 後播放，同一組面板顯示 lag 約 0.3 mm、腿 2 轉矩 41 %、494 RPM；Cranks 表顯示每腿的關節空間誤差 |
 | 91 | ![](91-dashboard-dark.jpg) | 深色主題：卡片與舞台改用深色 token，儀表面板兩種主題相同 |
+| 92 | ![](92-type-cm-mono-move.jpg) | 字體改成 Computer Modern（CMU Serif：文字、按鈕）＋ JetBrains Mono（標題、數字、儀表）。Move 進行中再按一次 Go 會被拒絕（「still moving」）：min-jerk 必須從靜止出發；狀態面板加上一句說明現在發生什麼 |
+| 93 | ![](93-type-cm-mono-script.jpg) | Script（sway）在新字體下；圖表加上單位、每秒格線與時間標籤（−4 … 0 s） |
+| 94 | ![](94-type-cm-mono-dark.jpg) | 深色主題：ghost 有自己的深色 token（`--stage-ghost` #8fc3ea），切換主題時跟著更新 |
 
 ## 結論
 

@@ -26,7 +26,7 @@ async function optionalJson(url) {
 }
 
 // container: where the canvas goes; status: element the simulation playback
-// writes its readout into.
+// writes its readout into (null: none, the page shows playback itself).
 export async function boot(container, status) {
   const v = createViewer(container);
   const [catalog, rig, limits, servo, meshes] = await Promise.all([

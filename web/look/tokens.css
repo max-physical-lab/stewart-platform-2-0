@@ -1,11 +1,24 @@
 /* Design tokens: the single source of every color, radius, shadow and font
    on both pages and in the 3D stage (look/stage.js reads the --stage-* ones).
    Theme: follows the system unless <html data-theme="light|dark"> pins it.
-   Two surfaces: light "cards" (controls) and dark "panels" (instruments). */
+   Two surfaces: light "cards" (controls) and dark "panels" (instruments).
+   Type: Computer Modern (CMU Serif) for prose and controls, JetBrains Mono
+   for labels, numbers and the instruments; both pinned on the CDN, SIL OFL.
+   CM's small x-height reads ~1 px smaller than the mono: the scale allows. */
+@import url("https://cdn.jsdelivr.net/npm/computer-modern@0.1.2/cmu-serif.css");
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.5/400.css");
+@import url("https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.5/600.css");
 :root {
   color-scheme: light;
-  --font-ui: system-ui, -apple-system, "PingFang TC", "Segoe UI", sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-ui: "CMU Serif", "Songti TC", "Noto Serif TC", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --text-ui: 14px;     /* CM: body, buttons, pills */
+  --text-ui-s: 13px;   /* CM: field labels, notes, hints */
+  --text-title: 17px;  /* CM bold: the page title */
+  --text-label: 10px;  /* mono caps: card and panel titles */
+  --text-data: 11px;   /* mono: numbers, panels, tables */
+  --text-dense: 10px;  /* mono: wide readouts in a card */
+  --text-big: 19px;    /* mono: the headline reading of a panel */
   --radius-card: 12px;
   --radius-panel: 8px;
   --radius-pill: 999px;
@@ -39,6 +52,7 @@
   --panel: rgba(28, 29, 32, 0.94);
   --panel-line: #3a3c41;
   --panel-grid: #2f3136;
+  --panel-track: #575a62;   /* empty meter track: 3:1 on the panel */
   --panel-ink: #e6e6e3;
   --panel-muted: #8d8f95;
   --amber: #f1b35b;             /* target / command */
@@ -77,6 +91,8 @@
     --pill-on-ink: #1d1e21;
     --stage-disc: #3b424b;
     --stage-shadow: 0.45;
+  --stage-ghost: #8fc3ea;
+    --stage-ghost: #8fc3ea;
   }
 }
 
@@ -111,7 +127,7 @@ html, body {
   height: 100%;
   overflow: hidden;
   color: var(--ink);
-  font: 13px/1.4 var(--font-ui);
+  font: var(--text-ui)/1.4 var(--font-ui);
   background: radial-gradient(ellipse 80% 70% at 50% 42%, var(--bg-center), var(--bg-edge));
   background-color: var(--bg-edge);
 }

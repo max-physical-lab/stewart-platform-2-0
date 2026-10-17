@@ -1,6 +1,6 @@
 // Move card (Move mode): set the target with the sliders (the ghost moves,
 // the machine does not), then Go — the live engine plans a minimum-jerk move
-// from where the platform is (sim/plan.js) and runs it. One knob, speed: the
+// from its current setpoint, at rest (sim/plan.js), and runs it. One knob, speed: the
 // fraction of the fastest move the drives allow (100 % = the plan's T_min).
 // Go needs a target that was checked collision-free (the straight path between
 // is not checked); it checks first when the verdict is missing.
@@ -32,11 +32,14 @@ export function movePanel({ live, getTarget, check }) {
       plan = p;
       const b = p.binding ? `${p.binding.kind} limit, leg ${p.binding.leg}` : 'already there';
       info.set(`T ${(p.T * 1e3).toFixed(0)} ms (fastest ${(p.Tmin * 1e3).toFixed(0)} ms, ${b})`);
+      status.set('moving 0 %'); // a move shorter than a frame is never seen in progress
     },
     progress: (m) => {
       if (m) status.set(`moving ${(100 * m.progress).toFixed(0)} %`);
       else if (plan && status.root.textContent.startsWith('moving')) status.set('arrived', 'ok');
     },
     failed: (msg) => { pendingGo = false; status.set(msg, 'bad'); },
+    // leaving Move (or the engine restarting): no Go waits, no move is shown
+    cancel: () => { pendingGo = false; plan = null; status.set(''); info.set(''); },
   };
 }

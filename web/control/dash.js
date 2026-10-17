@@ -4,7 +4,7 @@
 // displays; amber = target / command, sky = actual (look/tokens.css).
 //
 // sample: { t, pose, setpoint, goal, q, qTarget, qd, torqueRange, saturation, ratio,
-//           status: {text, detail, tone}, progress: null | {f, label} }
+//           status: {text, say, detail, tone}, progress: null | {f, label} }
 // pose / setpoint / goal are [mm, deg]: actual, the host's shaped setpoint,
 // and the user's target (the ghost); torqueRange [[lo, hi]] per leg (N·m,
 // since the last sample); q, qTarget, qd crank rad (actual, commanded), rad/s.
@@ -15,6 +15,7 @@ import { el } from './ui.js';
 const AXES = ['x', 'y', 'z', 'roll', 'pitch', 'yaw'];
 const LEGS = [0, 1, 2, 3, 4, 5];
 const RPM = 60 / (2 * Math.PI);
+const ALARM_MS = 8000;
 const panel = (title, legend, ...children) =>
   el('section', { class: 'panel' }, el('h2', {}, title, legend && el('small', {}, legend)), ...children);
 const swatch = (cls, text) => el('span', { class: cls }, `— ${text} `);
@@ -43,8 +44,8 @@ function grid(cols, rows, digits) {
     ...rows.map(([label, cls], r) => el('tr', { class: cls }, el('td', {}, label), ...cells[r])));
   return {
     root,
-    set: (r, values) => values.forEach((v, c) => {
-      const d = digits[c] ?? digits[0];
+    set: (r, values, rowDigits = null) => values.forEach((v, c) => {
+      const d = rowDigits ?? digits[c] ?? digits[0];
       cells[r][c].textContent = (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toFixed(d); // no "-0.00"
     }),
   };
@@ -52,9 +53,10 @@ function grid(cols, rows, digits) {
 
 export function makeDash(right, bottom) {
   // ---- status ----
-  const word = el('div', { class: 'big' }, 'idle'), detail = el('div', { class: 'muted' }, '');
-  const clock = el('div', { class: 'muted' }, '');
-  const status = panel('Status', null, word, detail, clock);
+  const word = el('div', { class: 'big' }, 'idle'), say = el('div', { class: 'say' }, '');
+  const detail = el('div', { class: 'muted' }, '');
+  const clock = el('div', { class: 'muted' }, ''), alarm = el('div', { class: 'alarm' }, '');
+  const status = panel('What’s happening', null, word, say, detail, clock, alarm);
 
   // ---- tracking: how far the machine is behind its command and its target ----
   const track = stripChart({ series: [{ color: '--amber' }, { color: '--sky' }], floor: 0.05, unit: 'mm' });
@@ -82,6 +84,7 @@ export function makeDash(right, bottom) {
   function update(s) {
     word.textContent = s.status.text;
     word.className = `big ${s.status.tone ?? ''}`;
+    say.textContent = s.status.say ?? '';
     detail.textContent = s.status.detail ?? '';
     clock.textContent = `t ${s.t.toFixed(2)} s`;
 
@@ -103,7 +106,7 @@ export function makeDash(right, bottom) {
     pose.set(0, s.goal);
     pose.set(1, s.setpoint);
     pose.set(2, s.pose);
-    pose.set(3, s.pose.map((x, k) => x - s.setpoint[k]));
+    pose.set(3, s.pose.map((x, k) => x - s.setpoint[k]), 3);
     timeline.root.hidden = !s.progress;
     if (s.progress) timeline.set(s.progress.f, s.progress.label);
   }
@@ -114,10 +117,17 @@ export function makeDash(right, bottom) {
     load.reset();
     word.textContent = text;
     word.className = 'big';
-    detail.textContent = clock.textContent = trackNow.textContent = '';
+    say.textContent = detail.textContent = clock.textContent = trackNow.textContent = alarm.textContent = '';
     timeline.root.hidden = true;
   }
 
   reset();
-  return { update, reset };
+  // an engine message (error, refused Go): shown for a while, or until the next mode or run
+  let alarmTimer = 0;
+  function alert(text) {
+    alarm.textContent = text;
+    clearTimeout(alarmTimer);
+    alarmTimer = setTimeout(() => { alarm.textContent = ''; }, ALARM_MS);
+  }
+  return { update, reset, alert };
 }

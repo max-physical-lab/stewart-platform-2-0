@@ -45,7 +45,15 @@ export function makeStreamFilter({ J, A, W, room }, start = [0, 0, 0, 0, 0, 0], 
     at,
     set: (pose) => { target = [...pose]; }, // the latest command from the UI
     target: () => [...target],
-    // Jump to a pose at rest (e.g. after a planned move hands over).
-    reset: (pose) => { x.splice(0, 6, ...pose); v.fill(0); target = [...pose]; },
+    // Take over at a pose and velocity (pose units/s), aiming there: a planned
+    // move handing over at its end (at rest) or cut short by a new stream.
+    reset: (pose, vel = null) => {
+      x.splice(0, 6, ...pose);
+      v.splice(0, 6, ...(vel ?? [0, 0, 0, 0, 0, 0]));
+      target = [...pose];
+      last = null;
+    },
+    // Still on its way (faster than 1 µm/s or 0.001°/s on some axis).
+    moving: () => v.some((vk) => Math.abs(vk) > 1e-3),
   };
 }

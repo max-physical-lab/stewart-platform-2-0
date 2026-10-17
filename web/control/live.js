@@ -10,6 +10,7 @@ export function makeLive(app, { onFrame = () => {}, onPlan = () => {}, onError =
 
   function start() {
     if (worker) return;
+    if (!app.sim) { onError('the live engine needs assets/servo.json and the gearbox build (npm run assets)'); return; }
     const w = new Worker(new URL('../sim/live.js', import.meta.url), { type: 'module' });
     worker = w;
     w.onmessage = ({ data }) => {

@@ -17,8 +17,8 @@ import { inspectPanel } from './inspect.js';
 import { makeLive } from './live.js';
 import { movePanel } from './move.js';
 import { posePanel } from './pose.js';
+import { SCENARIOS } from '../sim/scenarios.js';
 import { simPanel } from './simpanel.js';
-import { el } from './ui.js';
 
 const HOME = [0, 0, 0, 0, 0, 0];
 const left = document.getElementById('left'), right = document.getElementById('right');
@@ -26,8 +26,7 @@ const bottom = document.getElementById('bottom');
 const loading = document.getElementById('loading');
 
 async function main() {
-  // sim/view.js writes a text readout of a playback; the panels replace it here
-  const app = await boot(document.body, el('pre'));
+  const app = await boot(document.body, null); // playback readout: the panels
   loading.remove();
   const ghost = makeGhost(app);
   let mode = null;
@@ -37,13 +36,19 @@ async function main() {
   // ---- live engine telemetry (Stream / Move) -> panels ----
   const SETTLED = 0.05; // mm and deg: closer than this counts as there (the servo's P droop is ~0.02 mm)
   function liveStatus(f, goal) {
-    const rt = `real time ×${f.rt.toFixed(2)}${f.rt < 0.95 ? ' (this machine is behind)' : ''}`;
-    if (f.unreachable) return { text: 'holding', detail: 'setpoint unreachable: the last reachable one is held', tone: 'alarm' };
-    if (f.move) return { text: `moving ${(100 * f.move.progress).toFixed(0)} %`, detail: rt, tone: 'hot' };
+    const rt = `real time ×${f.rt.toFixed(2)}${f.behind ? ' (this machine is behind)' : ''}`;
+    if (f.unreachable) return { text: 'holding', tone: 'alarm', detail: rt,
+      say: 'a leg cannot reach the commanded pose: the host keeps sending the last reachable one' };
+    if (f.move) return { text: `moving ${(100 * f.move.progress).toFixed(0)} %`, detail: rt, tone: 'hot',
+      say: 'minimum-jerk move: zero speed and acceleration at both ends, timed by the busiest drive' };
     const near = Math.hypot(...[0, 1, 2].map((k) => f.pose[k] - goal[k])) < SETTLED
       && Math.max(...[3, 4, 5].map((k) => Math.abs(f.pose[k] - goal[k]))) < SETTLED;
-    if (near) return { text: 'at target', detail: rt, tone: 'fine' };
-    return { text: mode === 'move' ? 'waiting for Go' : 'tracking', detail: rt, tone: 'cool' };
+    if (near) return { text: 'at target', detail: rt, tone: 'fine',
+      say: `within ${SETTLED} mm / ${SETTLED}° of the target, held against gravity` };
+    if (mode === 'move') return { text: 'waiting for Go', detail: rt, tone: 'cool',
+      say: 'the ghost shows the target; Go plans the smoothest move at the set speed' };
+    return { text: 'tracking', detail: rt, tone: 'cool',
+      say: 'the host shapes the slider target into an 800 Hz F5 stream the drives can follow' };
   }
   function onFrame(f) {
     const goal = pose.pose();
@@ -51,7 +56,12 @@ async function main() {
       progress: f.move && { f: f.move.progress, label: `${(f.move.progress * f.move.T).toFixed(2)}/${f.move.T.toFixed(2)} s` } });
     move.progress(f.move);
   }
-  const live = makeLive(app, { onFrame, onPlan: (p) => move.planned(p), onError: (m) => move.failed(m) });
+  function onError(m) {
+    move.failed(m);
+    dash.alert(m);
+    if (mode === 'stream') live.stream(pose.pose()); // a restarted engine aims at the target again
+  }
+  const live = makeLive(app, { onFrame, onPlan: (p) => move.planned(p), onError });
 
   // ---- cards ----
   const pose = posePanel(app, {
@@ -65,9 +75,10 @@ async function main() {
     onStart: () => dash.reset('computing…'),
     onFrame: (r, res, name) => {
       ghost.setPose(r.target);
-      const t0 = res.log[0].t, T = res.log[res.log.length - 1].t - t0;
-      dash.update({ ...r, setpoint: r.target, goal: r.target, saturation: res.saturation, ratio: res.ratio,
-        status: { text: 'playing', detail: `${name} · computed in ${(res.computeMs / 1e3).toFixed(1)} s`, tone: 'cool' },
+      const t0 = res.log[0].t, T = res.log[res.log.length - 1].t - t0, done = r.t === res.log[res.log.length - 1].t;
+      dash.update({ ...r, t: r.t - t0, setpoint: r.target, goal: r.target, saturation: res.saturation, ratio: res.ratio,
+        status: { text: done ? 'done' : 'playing', say: `${name}: ${SCENARIOS[name].label}`, tone: done ? 'fine' : 'cool',
+          detail: `simulated in ${(res.computeMs / 1e3).toFixed(1)} s (worker)` },
         progress: { f: (r.t - t0) / T, label: `${(r.t - t0).toFixed(2)}/${T.toFixed(2)} s` } });
     },
     onStop: () => { app.kin.setPose(HOME); ghost.setPose(HOME); dash.reset(); },
@@ -82,7 +93,6 @@ async function main() {
     if (m === mode) return;
     mode = m;
     for (const c of [pose.root, move.root, script.root, inspect.collide]) c.hidden = !shown[m].includes(c);
-    dash.reset(m === 'script' ? 'pick a scenario, Run' : 'starting…');
     if (m === 'script') {
       live.stop();
       app.kin.setPose(HOME);
@@ -94,6 +104,8 @@ async function main() {
       ghost.setPose(pose.pose());
       if (m === 'stream') live.stream(pose.pose());
     }
+    dash.reset(m === 'script' ? 'pick a scenario, Run' : 'starting…'); // after script.stop's own reset
+    move.cancel();
     fit();
   }
 
@@ -114,7 +126,7 @@ async function main() {
   });
   if (window.innerWidth < 640) document.getElementById('collapse').click(); // phone: model first
   pose.set(HOME);
-  bar.select('stream');
+  bar.select(app.sim ? 'stream' : 'script'); // without the servo model only Script explains what is missing
 }
 
 main().catch((e) => {

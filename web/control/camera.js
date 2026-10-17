@@ -34,6 +34,8 @@ export function centerBetweenDocks(v, left, right, bottom) {
     v.render();
   };
   window.addEventListener('resize', fit); // after the viewer's own resize handler
+  const docks = new ResizeObserver(fit); // a dock growing or shrinking (cards, the timeline row)
+  for (const d of [left, right, bottom]) docks.observe(d);
   fit();
   return fit;
 }

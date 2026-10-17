@@ -2,7 +2,7 @@
 // (web/sim/scenarios.js) through the motor-to-platform simulation in a worker
 // (sim/worker.js; the page stays live and Stop cancels), then play it back on
 // the model; the readout (pose, error, motor torque, RPM) is written by
-// the panels (onFrame). Stopping hands the model back to the pose sliders.
+// the panels (onFrame). Stopping returns the model to home.
 import { SCENARIOS } from '../sim/scenarios.js';
 import { button, buttons, card, checkbox, el, note, select } from './ui.js';
 
@@ -63,7 +63,7 @@ export function simPanel(app, { onStart, onStop, onFrame = () => {} }) {
       status.set(`playing${looping ? ' (loop)' : ''} · computed in ${elapsed()}`);
       app.sim.play(data.res, { playback: +speed.get(), loop: looping, label: name,
         onFrame: (r, res) => onFrame(r, res, name) })
-        .then(() => { if (!looping && playing && id === runs) status.set('done — Stop returns to the sliders'); });
+        .then(() => { if (!looping && playing && id === runs) status.set('done — Stop returns to home'); });
     };
     w.postMessage({ scenario: name, opts: { rate: +rate.get() },
       rig: app.rig, mech: app.sim.model(), servo: app.servo });
