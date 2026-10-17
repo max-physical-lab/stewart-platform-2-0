@@ -1,4 +1,4 @@
-"""列印負載（兩端硬幣杯）對馬達軸的轉動慣量與所需轉矩 τ(n)。
+"""列印負載（兩端硬幣杯）對馬達軸的轉動慣量、所需轉矩 τ(n) 與風阻 τ_air(ω)。
 
     PYTHONPATH=. uv run python -m bench.load_inertia [step] [--mass 秤重g] [--alpha rad/s²]
 
@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 from OCP.BRepGProp import BRepGProp
 from OCP.GProp import GProp_GProps
+from build123d import GeomType
 
 from twin.features import cylinder_axes
 from twin.step_parts import load_parts
@@ -23,6 +24,9 @@ COIN_G, COIN_R_MM = 7.5, 13.0
 PLA_RHO = 1.24  # g/cm³，100% 填充；秤重後以 --mass 取代
 J0_ASSUMED = 54.0  # g·cm²，轉子慣量（docs/mechanics.md §2 的假設，L2 實驗待定）
 MIN_BORE_R = 1.5  # mm：更小的圓柱面是圓角
+AIR_RHO = 1.20  # kg/m³（25 °C）
+CD_CUP = 0.8  # 短圓柱（高/徑 ≈ 0.46）橫向流，文獻約 0.6–1.2
+CD_ARM = 1.2  # 鈍邊平板以厚度迎風，含兩面摩擦（摩擦約佔 30%）
 
 
 def geometry(step: Path) -> dict:
@@ -38,6 +42,13 @@ def geometry(step: Path) -> dict:
         v = p - shaft["foot"]
         return float(np.linalg.norm(v - v.dot(a) * a))
 
+    def span(faces):  # 沿軸向的範圍 (mm)
+        t = [float(np.dot(_xyz(v), a)) for f in faces for v in f.vertices()]
+        return max(t) - min(t)
+
+    cup_r = cups[0]["radii"]
+    cup_faces = [f for f in part.solid.faces() if f.geom_type == GeomType.CYLINDER
+                 and round(f.radius, 3) == cup_r[0]]
     g = GProp_GProps()
     BRepGProp.VolumeProperties_s(part.solid.wrapped, g)
     c = g.CentreOfMass()
@@ -47,7 +58,27 @@ def geometry(step: Path) -> dict:
     i_axis = float(a @ i_com @ a) + g.Mass() * dist(com) ** 2  # mm⁵（密度 1），平行軸定理
     return {"volume_mm3": g.Mass(), "rg2_cm2": i_axis / g.Mass() / 100, "com_offset_mm": dist(com),
             "bore_mm": 2 * shaft["radii"][0], "cup_d_mm": [dist(cp["foot"]) for cp in cups],
-            "cup_bore_mm": [2 * cp["radii"][0] for cp in cups]}
+            "cup_bore_mm": [2 * cp["radii"][0] for cp in cups],
+            # 風阻用：杯外半徑、杯高、平板厚（總軸向長 − 杯高）、轂外半徑
+            "cup_ro_mm": cup_r[-1], "cup_h_mm": span(cup_faces),
+            "plate_t_mm": span(part.solid.faces()) - span(cup_faces), "hub_r_mm": shaft["radii"][-1]}
+
+
+def _xyz(v) -> np.ndarray:
+    return np.array([v.X, v.Y, v.Z])
+
+
+def aero_k(geo: dict, cd_cup: float = CD_CUP, cd_arm: float = CD_ARM) -> dict:
+    """風阻轉矩 τ_air = k·ω²（片條理論：每段迎風面積 dA 在半徑 r 的轉矩 ½ρC_d (ωr)² r dA）。
+    杯 = 短圓柱橫向迎風（高 h、徑向 d±R）；臂 = 平板以厚度邊迎風（轂到杯內緣）。
+    靜止空氣、不計空氣被帶著轉（→ 上界）；杯內硬幣不增加迎風面積（疊高 ≤ 杯高時）。"""
+    mm = 1e-3
+    d = float(np.mean(geo["cup_d_mm"])) * mm
+    R, h = geo["cup_ro_mm"] * mm, geo["cup_h_mm"] * mm
+    r1, r2, t = geo["hub_r_mm"] * mm, d - R, geo["plate_t_mm"] * mm
+    k_cup = 2 * 0.5 * AIR_RHO * cd_cup * h * ((d + R) ** 4 - (d - R) ** 4) / 4
+    k_arm = 2 * 0.5 * AIR_RHO * cd_arm * t * (r2 ** 4 - r1 ** 4) / 4
+    return {"k_cup": k_cup, "k_arm": k_arm, "k": k_cup + k_arm}
 
 
 def model(geo: dict, mass_g: float | None, j0: float = J0_ASSUMED) -> dict:
@@ -75,6 +106,16 @@ def main() -> None:
     for n in range(0, 8):
         j = jb + 2 * n * md["J_coin"]
         print(f"{n:2d} {2 * n:4d} {j:9.1f} {j * a.alpha * 1e-7:10.4f}")
+    ak = aero_k(geo)
+    lo, hi = aero_k(geo, 0.6, 1.0)["k"], aero_k(geo, 1.2, 1.5)["k"]
+    print(f"\n風阻 τ_air = k·ω²：k = {ak['k']:.3e} N·m·s²（杯 {ak['k_cup']:.2e}、臂 {ak['k_arm']:.2e}；"
+          f"C_d 範圍 → {lo:.2e}…{hi:.2e}）；杯高 {geo['cup_h_mm']:.1f}、杯外徑 Ø{2 * geo['cup_ro_mm']:.1f}、"
+          f"板厚 {geo['plate_t_mm']:.1f} mm；與 n 無關")
+    print(" RPM   τ_air(mN·m)  範圍         功率(W)")
+    for rpm in (300, 1000, 1500, 2000, 3000):
+        w = rpm * 2 * np.pi / 60
+        print(f"{rpm:5d} {ak['k'] * w * w * 1e3:9.3f}   {lo * w * w * 1e3:.2f}–{hi * w * w * 1e3:.2f}"
+              f"   {ak['k'] * w ** 3:8.3f}")
 
 
 if __name__ == "__main__":
