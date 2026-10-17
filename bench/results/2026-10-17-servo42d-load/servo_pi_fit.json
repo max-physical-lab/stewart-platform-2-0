@@ -1,0 +1,21 @@
+{
+ "model": "1. \u6a23\u672c\u5916\uff1amech/servo_fit.py \u7684\u7a7a\u8f09\u53c3\u6578\uff08\u52a0\u901f\u5ea6\u55ae\u4f4d\u3001\u901f\u5ea6\u74b0\u7d14 P\uff09\u5728 n = 0/2/4 \u8ca0\u8f09\u6b65\u968e\u4e0a\u7684\u8aa4\u5dee\uff0c\n   J0 = \u5be6\u6e2c vs \u5047\u8a2d\u3002\n2. \u65b0\u7d50\u69cb\uff08\u8f49\u77e9\u55ae\u4f4d\u3001\u901f\u5ea6\u74b0 PI\u3001\u96fb\u58d3\u9650\u5236\uff09\uff1a\u8ca0\u8f09\u6b65\u968e\u7684\u632f\u76ea\u983b\u7387 \u221d 1/\u221aJ\uff08n=2 \u224816 Hz\u3001n=4 \u224812 Hz\uff09\uff0c\n   \u4e14 acc=0 \u8d77\u6b65\u901f\u5ea6\u8d85\u8d8a ~50%\uff08\u7a4d\u5206\u98fd\u548c\uff09\u2192 \u901f\u5ea6\u74b0\u662f\u56fa\u5b9a\u8f49\u77e9\u589e\u76ca\u7684 PI\uff1a\n       w_ref = clip(KP\u00b7(r \u2212 \u03b8), \u00b1v)\n       e     = w_ref \u2212 \u03c9\uff1bI += e\u00b7dt\n       \u03c4     = clip(KVP\u00b7e + KVI\u00b7I, \u00b1\u03c4_lim(\u03c9))\uff0c\u03c4_lim = min(\u03c4_max, P/|\u03c9|)\uff08\u52a0\u901f P_acc\u3001\u6e1b\u901f P_brk\uff09\n       \u03c9\u0307     = \u03c4 / J\uff0cJ = J0 + J_load\n   P_acc\u3001P_brk \u53d6\u81ea \u03c4(\u03c9) \u5be6\u6e2c\uff08n4_tw_*\uff1a\u52a0\u901f 0.185 N\u00b7m@766 RPM\u30010.110@1243 \u2192 \u224814.5 W\uff1b\n   \u6e1b\u901f 0.335@854\u30010.243@1239 \u2192 \u224831 W\uff09\u3002\u5728\u7a7a\u8f09 id3 + \u8ca0\u8f09 n=0/2/4 \u7684\u6b65\u968e\u4e0a\u806f\u5408\u64ec\u5408\uff1bJ0 \u56fa\u5b9a\u70ba\u5be6\u6e2c 129\uff08J0 \u653e\u958b\u6642\u64ec\u5408\u6703\u843d\u5230 80\uff0c\u7528\u4f86\u5438\u6536\u7d50\u69cb\u8aa4\u5dee\uff09\u3002\n",
+ "params": {
+  "td": 0.0017838858896561506,
+  "kp": 399.1307117669393,
+  "kvp": 74.8732616497491,
+  "kvi": 6.546184196014483,
+  "tmax": 0.39840429347354245,
+  "imax": 129.2893073030764,
+  "j0": 128.9
+ },
+ "p_acc_W": 14.5,
+ "p_brk_W": 31.0,
+ "rms_rel": {
+  "\u7a7a\u8f09\u8f49\u5b50": 0.08617659070422098,
+  "n=0": 0.08204795689698668,
+  "n=2": 0.12614566950950482,
+  "n=4": 0.173430989088098
+ },
+ "j_b_load_report": 293.0
+}

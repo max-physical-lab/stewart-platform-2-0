@@ -21,12 +21,35 @@ from .bridge import Bridge
 from .campaign import ORIG, TRACK_LITE, configure, restore, save
 from .servo import MODE_MAX_RPM, Servo
 
+STEP_RPM = 500  # τ(ω)：在基準轉速上再加 500 RPM 的 acc=0 階躍（超越 ~50% → 峰值 ≤ 1750 RPM，n≤2 時杯壁 ~25 N）
+TW_BASES = (0, 500, 1000)
 RPM_CAP = 500  # acc=0 起步速度超越 ~50% → 峰值 ~750 RPM（每枚硬幣離心力 ~3.5 N）
 ACCEL = [(RPM_CAP, 0)] * 6  # 正負交替；起步 α 與指令轉速無關（n=0 實測 500/1000 RPM 相同）
 
 
+def speed_torque(s: Servo, bases=TW_BASES, step=STEP_RPM, reps: int = 2, hold: float = 0.5):
+    """τ(ω)：以 acc=240 緩升到基準轉速 → 穩定 → acc=0 上階躍 +step（測加速轉矩）→ 穩定 → acc=0 下階躍回基準
+    （測減速轉矩）。斜坡斜率 × J_total = 該轉速區間的可用轉矩（反電動勢使高速轉矩下降）。正反轉交替。"""
+    with T.Rec(s) as r:
+        for rep in range(reps):
+            sg = 1 if rep % 2 == 0 else -1
+            for b in bases:
+                if b:
+                    s.speed(sg * b, 240, label=f"tw:{sg * b}:base")
+                    time.sleep(b * 16 * 50e-6 + hold)
+                s.speed(sg * (b + step), 0, label=f"tw:{sg * b}:up:{sg * (b + step)}")
+                time.sleep(hold)
+                if b:
+                    s.speed(sg * b, 0, label=f"tw:{sg * b}:down:{sg * b}")
+                    time.sleep(hold)
+                s.speed_stop(200)
+                time.sleep((b + step) * 56 * 50e-6 + 0.4)
+    return r.cap, {"bases": list(bases), "step": step, "reps": reps, "hold": hold}
+
+
 def blocks():
-    out = []
+    out = [("tw_3000", dict(mode=5, ma=3000, vfoc=ORIG["vfoc"]), [("speed_torque", speed_torque)]),
+           ("tw_2000", dict(mode=5, ma=2000, vfoc=ORIG["vfoc"]), [("speed_torque", speed_torque)])]
     for ma in (3000, 2000, 1000):
         tests = [("accel", lambda s: T.accel(s, ACCEL, hold=0.25))]
         if ma == 3000:
