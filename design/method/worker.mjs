@@ -15,9 +15,9 @@
 //   home       {design, clear} -> {home}: the home pose only
 //   stiffness  {design, poses} -> worst stiffT, stiffR (IK only)
 //   full       {design, poses} -> fullModel (masses, servo; ~1 s)
-//   limits     {design, leg} -> {row}: that leg's joint_limits row with the
-//              joints its stretch invalidates swept again on the variant's
-//              meshes (ops.mjs RESWEEP; one task per leg)
+//   limits     {design, leg} -> {row, joints}: that leg's joint_limits row
+//              with the joints its stretch invalidates (legops.mjs resweep)
+//              swept again on the variant's meshes (one task per leg)
 // Every task but limits takes `limits` (that table) for a stretched design.
 // A design that cannot be built answers {infeasible}.
 import { readFileSync } from 'node:fs';
@@ -85,14 +85,15 @@ function sub(x, pairs) {
 
 // A sweep tests one leg's adjacent bodies only: its collider holds that leg's parts.
 function sweep(design, leg) {
-  const s = ops.shape({ ...ops.built, ...design }), joints = shapeOf(design, ops.built)?.joints ?? [];
+  const s = ops.shape({ ...ops.built, ...design }), joints = s.resweep ?? [];
+  if (s.infeasible) return { row: BUILT[leg], joints: [] }; // never used: the design is infeasible
   const own = { ...s, catalog: { ...s.catalog, parts: s.catalog.parts.filter((p) => p.name.startsWith(`legs/leg_${leg}/`)) } };
   const swept = sweepLimits(makeCollider(own), s.rig, () => {}, (l, j) => l === leg && joints.includes(j));
-  return BUILT[leg].map((x, j) => swept[leg][j] ?? x);
+  return { row: BUILT[leg].map((x, j) => swept[leg][j] ?? x), joints };
 }
 
 function run(task) {
-  if (task.kind === 'limits') return { row: sweep(task.design, task.leg) };
+  if (task.kind === 'limits') return sweep(task.design, task.leg);
   if (Boolean(task.limits) !== Boolean(shapeOf(task.design, ops.built))) throw new Error('a stretched design needs its swept limits (and only it)');
   const x = get(task.design, task.limits);
   if (x.infeasible) return { infeasible: x.infeasible };

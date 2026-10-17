@@ -61,12 +61,13 @@ export function makeEvaluator({ pool, cache, spec, built, legs, log = () => {} }
         let t = cache.get(key);
         if (!t) {
           const t0 = performance.now();
-          t = await Promise.all(Array.from({ length: legs }, async (_, leg) => (await pool.run({ kind: 'limits', design, leg })).row));
+          const rows = await Promise.all(Array.from({ length: legs }, (_, leg) => pool.run({ kind: 'limits', design, leg })));
+          t = rows.map((x) => x.row);
           cache.set(key, t);
-          log({ ev: 'limits', shape: sh.key, joints: sh.joints, ms: Math.round(performance.now() - t0) });
+          log({ ev: 'limits', shape: sh.key, joints: rows[0].joints, ms: Math.round(performance.now() - t0) });
         }
         return t;
-      })());
+      })().catch((e) => { sweeps.delete(key.join()); throw e; }));
     }
     return sweeps.get(key.join());
   }

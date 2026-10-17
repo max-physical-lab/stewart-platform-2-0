@@ -1,6 +1,6 @@
 {
   "name": "legs-6d",
-  "notes": "Funnel demo over six operator parameters: plate joint radius r, crank extension e, rod and crank length, base pair half-angle gamma and radius rho; beta = smallest collision-free value per point. Lattices are anchored at the built values (rod 165.016384, crank 68.8, gamma 19.000673, rho 163.194208), so the start point is the built twin. Task box and clearance: the plate study's (unchanged).",
+  "notes": "Funnel demo over six operator parameters: plate joint radius r, crank extension e, rod and crank length, base pair half-angle gamma and radius rho; beta = smallest collision-free value per point. Lattices contain the built values (rod 165.016384, crank 68.8, gamma 19.000673, rho 163.194208), so the start point is the built twin; gamma and rho reach below them (feasible base layouts at the built rho: gamma 18.75-21.00). Task box and clearance: the plate study's (unchanged).",
   "design": {
     "fixed": { "scale": 1 },
     "free": {
@@ -8,8 +8,8 @@
       "e": { "lo": 5, "hi": 15, "step": 2.5 },
       "rod": { "lo": 145.016384, "hi": 185.016384, "step": 5 },
       "crank": { "lo": 62.8, "hi": 76.8, "step": 2 },
-      "gamma": { "lo": 19.000673, "hi": 27.000673, "step": 1 },
-      "rho": { "lo": 163.194208, "hi": 183.194208, "step": 2.5 }
+      "gamma": { "lo": 17.000673, "hi": 27.000673, "step": 1 },
+      "rho": { "lo": 160.694208, "hi": 183.194208, "step": 2.5 }
     },
     "boundary": { "beta": { "lo": 4, "hi": 29, "step": 0.1 } }
   },

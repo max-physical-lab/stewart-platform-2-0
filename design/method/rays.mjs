@@ -9,9 +9,9 @@
 //
 // The meshes then only verify the stretch below that root: collision checks at
 // s = verify, 2·verify, … (and 0.5, 1 for the stability samples) below the IK
-// stop, plus one at the IK stop itself, whose violated side tells whether a
-// mesh contact is there too (a plate-caused one is reported first, as in
-// evaluate.mjs). A mesh violation found at a sample is bracketed by the last
+// stop, one at the last IK-clear s, and one at the IK stop itself, whose
+// violated side tells whether a mesh contact is there too (a plate-caused one
+// is reported first, as in evaluate.mjs). A mesh violation found at a sample is bracketed by the last
 // clear sample and bisected to STEP/2^refine, as the walk does. With
 // verify = STEP the mesh samples are the walk's own, so every mesh stop is
 // found in the same bracket; an IK stop gets its exact root instead of a
@@ -97,9 +97,12 @@ export function rootRay(P, C, rig, limits, d, home, { refine = 3, half, clear, v
     if (Math.abs(s - 0.5) < 1e-9 || Math.abs(s - 1) < 1e-9) stab.push(jacobian(P, at(s)));
   }
   if (!ik.hi) return { dir: d, s: lo, stop: null, stab };
+  // the meshes over the rest of the stretch: at the last IK-clear s (always
+  // solvable; reach and branch stops have no pose beyond it)
   P.reset(); P.solve(at(lo));
+  const v0 = violation(P, C, rig, limits, at(ik.s), clear);
+  if (v0) return { dir: d, ...bisect(P, C, rig, limits, at, lo, ik.s, v0, res, clear), stab };
+  // at the IK stop (within TOL): a mesh contact there is reported first
   const v = violation(P, C, rig, limits, at(ik.hi), clear);
-  // a mesh contact at the IK stop may have begun below it: find where
-  if (v && (v.type === 'collision' || v.type === 'clearance')) return { dir: d, ...bisect(P, C, rig, limits, at, lo, ik.hi, v, res, clear), stab };
-  return { dir: d, s: ik.s, stop: v ?? ik.stop, stab };
+  return { dir: d, s: ik.s, stop: v && (v.type === 'collision' || v.type === 'clearance') ? v : v ?? ik.stop, stab };
 }

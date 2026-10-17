@@ -108,6 +108,12 @@ function fidelity(f, strategy) {
   only(f, [...LEVELS, 'proxy'], 'fidelity');
   const out = Object.fromEntries(LEVELS.map((L) => [L, level(f[L] ?? fail(`fidelity.${L}: missing`), L)]));
   if (f.proxy) out.proxy = level(f.proxy, 'proxy');
+  // the certificate bounds a screened design's certify Q through its screen
+  // rays: the certify rays must contain them, sampled the same way
+  const [S, C] = [out.screen, out.certify];
+  if (S.seed !== C.seed || S.method !== C.method || S.verify !== C.verify || C.dirs < S.dirs) {
+    fail('fidelity.certify: want the screen\'s seed, method and verify, and at least its dirs');
+  }
   if (strategy === 'funnel' && !out.proxy) fail('search.strategy funnel: needs fidelity.proxy');
   return out;
 }

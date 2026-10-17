@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { makePlatform } from '../web/kin/platform.js';
 import { apply, dot, norm, sub, unit } from '../web/kin/math.js';
 import { baseLayout, ID } from '../design/method/legops.mjs';
-import { makeOps, materialize, RESWEEP, shapeOf } from '../design/method/ops.mjs';
+import { makeOps, materialize, shapeOf } from '../design/method/ops.mjs';
 import { loadScene } from '../design/scene.mjs';
 import { designScene, plateFor } from '../design/variant.mjs';
 
@@ -44,9 +44,12 @@ test('plate and extension operators match variant.mjs designScene exactly', () =
 });
 
 test('stretches lengthen only their body, move the distal chain rigidly and close at home', () => {
+  // re-swept: the joints whose two bodies change relative geometry (A Rc R1 Rr R2 R3)
+  const RESWEPT = { rod: [2, 3], crank: [1, 2] }; // the crank stretch lengthens the crank_yoke clamps only
   for (const [body, delta, from, to] of [['rod', 10, 'lower', 'upper'], ['rod', -10, 'lower', 'upper'], ['crank', 5, 'pivot', 'lower']]) {
-    const p = { ...B, [body]: B[body] + delta }, d = ops.build(p), sh = shapeOf(p, B);
-    assert.deepEqual(sh.joints, RESWEEP[body]);
+    const p = { ...B, [body]: B[body] + delta }, d = ops.build(p);
+    assert.ok(shapeOf(p, B));
+    assert.deepEqual(ops.shape(p).resweep, RESWEPT[body], `${body} re-sweeps`);
     makePlatform(d.rig); // throws unless every leg closes at home
     d.rig.legs.forEach((g, i) => {
       const g0 = scene.rig.legs[i], a = unit(sub(g0[to], g0[from]));
@@ -56,7 +59,9 @@ test('stretches lengthen only their body, move the distal chain rigidly and clos
     });
   }
   assert.equal(shapeOf({ ...B, rod: B.rod + 1e-7 }, B), null, 'below 1e-6 mm: the built legs');
-  assert.throws(() => ops.build({ ...B, crank: B.crank - 20 }), /stretchable span/);
+  assert.match(ops.build({ ...B, crank: B.crank - 20 }).infeasible, /stretchable span/);
+  assert.match(ops.build({ ...B, e: B.e - 1 }).infeasible, /below the built/);
+  assert.deepEqual(ops.shape({ ...B, rod: B.rod + 10, crank: B.crank + 5 }).resweep, [1, 2, 3]);
 });
 
 test('base layouts move each leg rigidly to (γ, ρ); overlapping drives are infeasible', () => {
@@ -72,4 +77,6 @@ test('base layouts move each leg rigidly to (γ, ρ); overlapping drives are inf
     for (const b of scene.rig.bodies) for (const id of g0.bodies[b]) near(d.rest.get(id).t, G.t, 1e-9, id);
   });
   assert.match(ops.build({ ...B, gamma: 8 }).infeasible, /drives/);
+  // the built pairs' driver housings touch: touching is not contact, crossing is
+  assert.equal(ops.build({ ...B, rho: B.rho + 10 }).infeasible, undefined);
 });

@@ -37,6 +37,7 @@ export async function makePool(n = Math.max(1, cpus().length - 1)) {
     w.on('message', (m) => {
       if (m.ready) { idle.push(w); ready(); pump(); return; }
       const job = pending.get(m.id);
+      if (!job) return; // the pool died meanwhile: its tasks are already failed
       pending.delete(m.id);
       busyMs += m.ms;
       idle.push(w);

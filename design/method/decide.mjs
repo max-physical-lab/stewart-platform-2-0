@@ -28,7 +28,8 @@ export async function decide({ ev, search, spec, baseline, log = () => {} }) {
   base.certify = await ev.score(baseline, 'certify');
   const ds = STEP / 2 ** spec.fidelity.screen.refine, bounds = new Map();
   const up = (i, p) => {
-    if (!bounds.has(i)) bounds.set(i, ev.ikMin(p.design, 'certify').then((sIK) => {
+    // the IK-only stop bounds s only for root rays (the walk may step over a short violation)
+    if (!bounds.has(i)) bounds.set(i, (spec.fidelity.certify.method === 'root' ? ev.ikMin(p.design, 'certify') : Promise.resolve(Infinity)).then((sIK) => {
       const b = base.certify, r = p.res, s = Math.min(r.sMin + ds, sIK);
       return { ub: Math.min(r.stiff.stiffT / b.stiff.stiffT, r.stiff.stiffR / b.stiff.stiffR) * (s / b.sMin) ** 2, sIK };
     }));

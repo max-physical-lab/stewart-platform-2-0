@@ -61,12 +61,14 @@ async function main() {
     delete out.ms;
     writeFileSync(new URL('result.json', dir), JSON.stringify(out, null, 1));
     const names = Object.keys(spec.design.free), bName = Object.keys(spec.design.boundary)[0];
-    const fmt = (r) => (r.none ? `${names[0]} ${r[names[0]] ?? ''}: no valid boundary design`
+    const fmt = (r) => (r.none ? `${names.map((n) => `${n} ${r[n]}`).join('  ')}: no valid boundary design`
       : `${names.map((n) => `${n} ${r.design[n]}`).join('  ')}  ${bName} ${r.design[bName]}  sMin ${r.sMin.toFixed(3)}  J ${r.J.toFixed(3)}  Q ${r.Q.toFixed(3)}`
         + (r.ub != null ? `  (bound ${r.ub.toFixed(3)})` : ''));
-    const table = (title, rows, n = 12) => {
-      console.log(`${title}${rows.length > n ? ` (best ${n} of ${rows.length})` : ''}:`);
-      for (const r of rows.slice(0, n)) console.log(`  ${fmt(r)}`);
+    // funnel tables: the best by Q (there are many points); one variable: every point in lattice order
+    const table = (title, rows, n = out.proxy ? 12 : Infinity) => {
+      const shown = out.proxy ? [...rows].sort((a, b) => (b.Q ?? -Infinity) - (a.Q ?? -Infinity)) : rows;
+      console.log(`${title}${rows.length > n ? ` (best ${n} of ${rows.length} by Q)` : ''}:`);
+      for (const r of shown.slice(0, n)) console.log(`  ${fmt(r)}`);
     };
     const L = spec.fidelity;
     if (out.proxy) {

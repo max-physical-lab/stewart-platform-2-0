@@ -2,10 +2,11 @@
 //
 // 0 Calibrate. Mesh screen boundary searches at the start point (the lattice
 //   point nearest the baseline) and, with calibrate "axes", at each free
-//   variable's two ends (others at the start). Every plate-caused or range
-//   stop the meshes report names a part pair: those pairs are the deciding
-//   features, and the proxy level checks only them (the home check stays
-//   full). IK-side stops (reach, branch, joint ranges) are exact at every
+//   variable's two ends (others at the start); then every ray of each
+//   boundary design and of the invalid design just below it. Every
+//   plate-caused or range stop the meshes report names a part pair: those
+//   pairs are the deciding features, and the proxy level checks only them
+//   (the home check stays full). IK-side stops (reach, branch, joint ranges) are exact at every
 //   level. Each later mesh screen reports pairs the proxy lacked (misses).
 // 1 Proxy search: compass search on the free lattice (each variable polled
 //   ± h, h from a quarter of its range halving to 1), at every point the
@@ -48,9 +49,11 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
   const predict = (x, L) => (L === 'certify' ? found.screen.get(id(x))?.k ?? null
     : L === 'screen' ? found.proxy.get(id(x))?.k ?? nearest(x, 'screen') : nearest(x, 'proxy')) ?? null;
 
-  // every mesh-screen ray stop: a deciding pair (calibration) or a proxy miss
+  // every mesh-screen ray stop: a deciding pair (calibration) or a proxy miss.
+  // Complete coverages only: which rays a cancelled (stopOnFault) one ran
+  // depends on timing and on the cache, so the pairs would too.
   const note = (c, L) => {
-    if (L !== 'screen' || !c.rays) return;
+    if (L !== 'screen' || !c.complete) return;
     for (const r of c.rays) {
       const p = pairOf(r.stop);
       if (!p) continue;
@@ -66,7 +69,7 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
       const homeValid = async (k) => { const h = await ev.home(at(x, k)); return !h.infeasible && !h.home.violation; };
       const { k, probes } = await track({
         K, guess: predict(x, L), floor: () => homeFloor(K, homeValid),
-        valid: async (k) => { const c = await ev.coverage(at(x, k), L, { stopOnFault: true }); note(c, L); return !c.infeasible && c.valid; },
+        valid: async (k) => { const c = await ev.coverage(at(x, k), L, { stopOnFault: true }); return !c.infeasible && c.valid; },
         nonmonotone: (v, inv) => log({ ev: 'nonmonotone', level: L, ...named(x), valid: v, invalid: inv }),
       });
       found[L].set(id(x), { x, k });
@@ -107,7 +110,12 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
     base.screen = await ev.score(baseline, 'screen');
     note(base.screen, 'screen');
     const calib = [start, ...(calibrate === 'axes' ? free.flatMap((f, j) => [0, f.vals.length - 1].map((i) => start.map((v, n) => (n === j ? i : v)))) : [])];
-    await Promise.all([...new Map(calib.map((x) => [id(x), x])).values()].map((x) => point(x, 'screen')));
+    // each calibration point's boundary design and the invalid one just below
+    // it, every ray: the range stops and the plate-caused faults that decide
+    await Promise.all([...new Map(calib.map((x) => [id(x), x])).values()].map(async (x) => {
+      const p = await point(x, 'screen');
+      if (p && p.k > 0) note(await ev.coverage(at(x, p.k - 1), 'screen'), 'screen');
+    }));
     ev.setPairs('proxy', [...pairs.values()]);
     log({ ev: 'calibrated', pairs: ev.levels.proxy.pairs });
     ms.calibrate = performance.now() - t0;
@@ -145,7 +153,7 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
     base.certify = await ev.score(baseline, 'certify');
     const ds = STEP / 2 ** spec.fidelity.screen.refine, S = await screened(), cert = new Map();
     const ub = new Map(await Promise.all(S.map(async (p) => {
-      const sIK = await ev.ikMin(p.design, 'certify'), b = base.certify, r = p.res;
+      const sIK = spec.fidelity.certify.method === 'root' ? await ev.ikMin(p.design, 'certify') : Infinity, b = base.certify, r = p.res;
       return [id(p.x), Math.min(r.stiff.stiffT / b.stiff.stiffT, r.stiff.stiffR / b.stiff.stiffR) * (Math.min(r.sMin + ds, sIK) / b.sMin) ** 2];
     })));
     let best = -Infinity;
@@ -179,7 +187,7 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
       local, atBound: pick ? free.filter((f, j) => pick.c.x[j] === 0 || pick.c.x[j] === f.vals.length - 1).map((f) => f.name) : [],
       calibration: { pairs: ev.levels.proxy.pairs, misses: [...misses.values()], boundary: agree },
       proxy: await level('proxy'), screen: await level('screen'),
-      certify: [...cert.values()].map((c) => (c ? { ub: c.ub, ...row(c.c, 'certify') } : { none: true })),
+      certify: [...cert].map(([k, c]) => (c ? { ub: c.ub, ...row(c.c, 'certify') } : { ...named(k.split(',').map(Number)), none: true })),
       boundViolations: rows.filter((r) => r.Q > r.ub * (1 + 1e-9)).map((r) => ({ design: r.c.design, Q: r.Q, ub: r.ub })),
       base: Object.fromEntries(Object.entries(base).map(([L, b]) => [L, { design: b.design, sMin: b.sMin, stiffT: b.stiff.stiffT, stiffR: b.stiff.stiffR }])),
       ms: Object.fromEntries(Object.entries(ms).map(([k, v]) => [k, Math.round(v)])),

@@ -4,26 +4,26 @@
 // (design/method/legops.mjs); rest = part id -> rigid move of its mesh.
 //   scale     k: crank, rod, base radius and plate radius × k (the joint
 //             hardware — drives, U-joints, mounts — stays the same size)
-//   crank     crank length (pivot -> lower U-joint), stretch       re-sweeps A, Rc, R1
-//   rod       rod length (lower -> upper joint center), stretch    re-sweeps R1, Rr
+//   crank     crank length (pivot -> lower U-joint), stretch       re-sweeps (built: Rc, R1)
+//   rod       rod length (lower -> upper joint center), stretch    re-sweeps (built: R1, Rr)
 //   e         total crank extension along A                        limits valid
 //   gamma,rho base layout: crank-pivot pair half-angle (deg) and   limits valid
 //             radius (mm), each leg rigidly about z; frame follows (rigid)
 //   r, beta   plate layout (variant.mjs variant) and the smallest  limits valid
 //             plate disk covering the mounts                       (plate only)
-// "re-sweeps": the joints whose adjacent bodies change shape get their swept
-// range again (design/method/worker.mjs, on the variant's own meshes); the
-// rest of joint_limits.json carries over. Base-layout variants must keep the
+// "re-sweeps": the joints whose two bodies change their relative geometry
+// (legops.mjs stretch: shape scene `resweep`) get their swept range again
+// (design/method/worker.mjs, on the variant's own meshes); the rest of
+// joint_limits.json carries over. A variant the operators cannot build
+// (a stretch shorter than its span, e below the built) is infeasible. Base-layout variants must keep the
 // static drives of different legs apart (built: the paired driver housings
-// touch, so γ can only grow, ρ only grow, at the built ρ).
-import { CylinderGeometry, Matrix4 } from 'three';
+// touch; at the built ρ, γ 18.75–21.00° keeps them clear).
+import { CylinderGeometry, Line3, Matrix4 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { currentDesign, variant } from '../variant.mjs';
 import { base, baseLayout, extension, ID, stretch } from './legops.mjs';
 
 export const PARAMS = ['r', 'beta', 'e', 'gamma', 'rho', 'crank', 'rod', 'scale'];
-// Joints (rig.chain indices) a stretched body's neighbors: A Rc R1 Rr R2 R3.
-export const RESWEEP = { crank: [0, 1, 2], rod: [2, 3] };
 
 const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
@@ -37,7 +37,7 @@ export function builtParams(rig) {
 export function shapeOf(design, built) {
   const k = design.scale ?? 1, d = { crank: k * (design.crank ?? built.crank) - built.crank, rod: k * (design.rod ?? built.rod) - built.rod };
   const which = Object.keys(d).filter((b) => Math.abs(d[b]) > 1e-6);
-  return which.length ? { key: which.map((b) => `${b}${d[b].toFixed(6)}`).join('/'), delta: d, joints: [...new Set(which.flatMap((b) => RESWEEP[b]))] } : null;
+  return which.length ? { key: which.map((b) => `${b}${d[b].toFixed(6)}`).join('/'), delta: d } : null;
 }
 
 const mat = (M) => new Matrix4().set(...M.R[0], M.t[0], ...M.R[1], M.t[1], ...M.R[2], M.t[2], 0, 0, 0, 1);
@@ -64,8 +64,18 @@ function plateDisk(s, rig) {
 
 // Do the static drive parts (motor, gearbox housing) of different legs
 // intersect (base layouts)? The collider never tests static pairs; the turning
-// gearbox output is a leg body and is tested at home like any other.
-const bvh = new WeakMap();
+// gearbox output is a leg body and is tested at home like any other. Contact
+// as the collider counts it (web/collide/engine.js): crossing facets, not
+// coplanar or point/edge touching — the built pairs' driver housings touch.
+const bvh = new WeakMap(), line = new Line3();
+const crosses = (A, B, rel) => {
+  let hit = false;
+  A.bvhcast(B, rel, { intersectsTriangles(t1, t2) {
+    hit = t1.intersectsTriangle(t2, line, true) && line.distance() >= 1e-6;
+    return hit;
+  } });
+  return hit;
+};
 function drivesOverlap(s, rig) {
   const moving = new Set(rig.legs.flatMap((g) => rig.bodies.flatMap((b) => g.bodies[b])));
   const parts = s.catalog.parts.filter((p) => !moving.has(p.id) && p.collide !== false).map((p) => {
@@ -80,7 +90,7 @@ function drivesOverlap(s, rig) {
     for (let j = i + 1; j < parts.length; j++) {
       const A = parts[i], B = parts[j];
       if (A.leg === B.leg || !A.box.intersectsBox(B.box)) continue;
-      if (bvh.get(A.geo).intersectsGeometry(B.geo, A.M.clone().invert().multiply(B.M))) return true;
+      if (crosses(bvh.get(A.geo), bvh.get(B.geo), A.M.clone().invert().multiply(B.M))) return true;
     }
   }
   return false;
@@ -94,14 +104,20 @@ export function makeOps(scene) {
   function shape(design) {
     const sh = shapeOf(design, built), key = `${sh?.key ?? 'built'}|e${design.e ?? built.e}`;
     if (!shapes.has(key)) {
-      let s = s0;
-      if (sh) s = stretch(stretch(s, 'crank', sh.delta.crank), 'rod', sh.delta.rod);
-      shapes.set(key, extension(s, design.e ?? built.e));
+      try {
+        let s = s0;
+        if (sh) s = stretch(stretch(s, 'crank', sh.delta.crank), 'rod', sh.delta.rod);
+        shapes.set(key, extension(s, design.e ?? built.e));
+      } catch (e) {
+        if (!e.infeasible) throw e;
+        shapes.set(key, { infeasible: e.message });
+      }
     }
     return shapes.get(key);
   }
   function build(design) {
     const p = { ...built, ...design }, k = p.scale, legs = shape(p);
+    if (legs.infeasible) return legs;
     const s = base(legs, p.gamma, k * p.rho, ref);
     if (s !== legs && drivesOverlap(s, s.rig)) return { infeasible: 'drives of two legs intersect' };
     let rig;

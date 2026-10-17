@@ -9,7 +9,9 @@
 //                         middle of their largest vertex-free span along the
 //                         axis (the shaft or tube between its end fittings);
 //                         what lies beyond moves Δ along the axis with the
-//                         distal chain, faces across the cut lengthen.
+//                         distal chain, faces across the cut lengthen. The
+//                         scene's `resweep` lists the joints whose two bodies
+//                         no longer keep their relative geometry.
 //   extension(s, e)       the chain above A slides out along A (variant.mjs
 //                         extend, here on rest transforms) with a study spacer
 //   base(s, γ, ρ, ref)    each leg (drive + chain) rigidly about z: its crank
@@ -27,9 +29,11 @@ const rz = (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0,
 const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 const az = (p) => Math.atan2(p[1], p[0]);
 export const ID = { R: I3, t: [0, 0, 0] };
+// A variant the operators cannot build (a study treats it as infeasible).
+export const infeasible = (msg) => Object.assign(new Error(msg), { infeasible: true });
 
 const copy = (s) => ({ geometries: new Map(s.geometries), catalog: { ...s.catalog, parts: [...s.catalog.parts] },
-  rig: { ...s.rig, legs: [...s.rig.legs] }, rest: new Map(s.rest) });
+  rig: { ...s.rig, legs: [...s.rig.legs] }, rest: new Map(s.rest), resweep: s.resweep ?? [] });
 const moveRest = (s, id, G) => s.rest.set(id, compose(G, s.rest.get(id) ?? ID));
 // A rigid move G of a leg's joint frames (points, axes) and drive pulleys;
 // the mount's bolted transform M -> M·G⁻¹ (the mount moved by G in CAD).
@@ -65,18 +69,21 @@ const STRETCH = { crank: { from: 'pivot', to: 'lower', bodies: ['crank', 'crank_
 export function stretch(s0, body, delta) {
   if (!delta) return s0;
   const S = STRETCH[body], s = copy(s0), names = new Map(s.catalog.parts.map((p) => [p.id, p.name]));
+  const resweep = new Set(s.resweep);
   s.rig.legs = s.rig.legs.map((g, i) => {
+    const status = new Map(); // part id -> 'moved' | 'stretched' (else fixed)
     const o = g[S.from], len = norm(sub(g[S.to], o)), a = unit(sub(g[S.to], o));
     const own = S.bodies.flatMap((b) => g.bodies[b]).filter((id) => !names.get(id).includes('/drive/'));
     const { cut, width } = cutOf(s, own, o, a, 0, len);
-    if (delta <= -width) throw new Error(`${body} ${delta} mm shorter: more than its stretchable span ${width.toFixed(1)} mm`);
+    if (delta <= -width) throw infeasible(`${body} ${delta} mm shorter: more than its stretchable span ${width.toFixed(1)} mm`);
     const d = scale(a, delta), G = { R: I3, t: d };
     const distal = s.rig.bodies.slice(s.rig.bodies.indexOf(S.bodies.at(-1)) + 1).flatMap((b) => g.bodies[b]);
-    for (const id of distal) moveRest(s, id, G);
+    for (const id of distal) { moveRest(s, id, G); status.set(id, 'moved'); }
     for (const id of own) {
       const v = verts(s, id).map((x) => sub(x, o).reduce((acc, y, k) => acc + y * a[k], 0));
       if (v.every((x) => x < cut)) continue;
-      if (v.every((x) => x > cut)) { moveRest(s, id, G); continue; }
+      if (v.every((x) => x > cut)) { moveRest(s, id, G); status.set(id, 'moved'); continue; }
+      status.set(id, 'stretched');
       const Q = s.rest.get(id) ?? ID, dl = mv3(tr3(Q.R), d), src = s.geometries.get(id), pos = src.attributes.position;
       const geo = new BufferGeometry(), out = new Float32Array(pos.count * 3);
       for (let n = 0; n < pos.count; n++) {
@@ -87,18 +94,26 @@ export function stretch(s0, body, delta) {
       if (src.index) geo.setIndex(src.index);
       s.geometries.set(id, geo);
     }
+    // joint j links chain j (0: the static drive) and j + 1
+    const state = (b) => {
+      const st = g.bodies[b].map((id) => status.get(id) ?? 'fixed');
+      return st.every((x) => x === st[0]) && st[0] !== 'stretched' ? st[0] ?? 'fixed' : 'mixed';
+    };
+    const states = ['fixed', ...s.rig.bodies.map(state)];
+    states.slice(1).forEach((x, j) => { if (x !== states[j] || x === 'mixed') resweep.add(j); });
     const moved = moveLeg(g, G, (k) => k >= S.first);
     // the distal chain moves: the upper center always, the lower one with the crank
     const lower = body === 'crank' ? add(g.lower, d) : g.lower, upper = add(g.upper, d);
     return { ...moved, lower, upper, crank_len: norm(sub(lower, g.pivot)), rod_len: norm(sub(upper, lower)) };
   });
+  s.resweep = [...resweep].sort((a, b) => a - b);
   return s;
 }
 
 // Crank extension to e (total, mm) on rest transforms: variant.mjs extend().
 export function extension(s0, e) {
   const built = s0.rig.crank_extension, de = e - built;
-  if (!Number.isFinite(e) || de < -1e-9) throw new Error(`crank extension ${e} mm: below the built ${built} mm`);
+  if (!Number.isFinite(e) || de < -1e-9) throw infeasible(`crank extension ${e} mm: below the built ${built} mm`);
   if (de < 1e-9) return s0;
   const s = copy(s0), names = new Map(s.catalog.parts.map((p) => [p.id, p.name])), hubR = s.rig.gearbox?.output_hub_r;
   if (!hubR) throw new Error('rig.json has no gearbox.output_hub_r: run `npm run build`');
