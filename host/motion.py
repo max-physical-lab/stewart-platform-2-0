@@ -22,6 +22,14 @@ from .plan import Plan, StreamBudget, plan_move
 from .setpoint import StreamFilter
 
 
+def as_pose(x) -> np.ndarray:
+    """A pose from outside (a page): 6 finite numbers [mm, deg], else ValueError."""
+    p = np.asarray(x, float)
+    if p.shape != (6,) or not np.isfinite(p).all():
+        raise ValueError(f"pose {x!r}: want 6 finite numbers [x, y, z mm, roll, pitch, yaw deg]")
+    return p
+
+
 class Motion:
     def __init__(self, rig: dict, rate: float, start=HOME):
         self.rate = rate
@@ -56,6 +64,10 @@ class Motion:
         self.plan = plan_move(self.planner, self.rate, start, target, speed)
         self.t0 = self.t
         return self.plan
+
+    def target(self) -> np.ndarray:
+        """Where it is headed: the move's end, else the stream's target."""
+        return self.plan.end if self.plan is not None else self.filter.target
 
     def progress(self) -> dict | None:
         if self.plan is None or self.plan.T <= 0:

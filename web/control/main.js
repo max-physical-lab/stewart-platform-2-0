@@ -1,131 +1,125 @@
-// User page entry (control.html): the same twin as the agent page, operated by
-// hand. Its own tab, its own scene: what the user does here never touches the
-// agent's page (index.html, window.twin).
+// User page entry (control.html): the operator's panel of the machine. The
+// host (host/server.py, Python) is the only controller; this page sends it
+// commands over /ws (link.js) and draws what it reports. Its own tab, its own
+// scene: what the user does here never touches the agent's page (index.html).
 //
-// The solid machine is the simulated platform (motor → platform); the
-// translucent ghost is the target pose. Three ways to set the target:
-//   Script  a scenario (sim/scenarios.js) computed in a worker, played back
-//   Stream  the sliders stream the target live; the host shapes it to 800 Hz F5
-//   Move    the sliders place the target; Go runs a minimum-jerk move to it
-// Stream and Move share the live engine (sim/live.js), which keeps running.
-// A floating window (eyecam.js) shows the camera under the cover, live.
+// The solid machine is the platform where the machine says it is (the
+// simulated world's true pose; a real machine's encoders); the translucent
+// ghost is the target: the sliders' pose in Stream and Move, the host's
+// setpoint in Script and Balance. Modes are the host's:
+//   Script   a scripted trajectory (host/scripts.py), after a move home
+//   Stream   the sliders stream the target; the host shapes it to 800 Hz
+//   Move     the sliders place the target; Go: the host plans a min-jerk move
+//   Balance  the host keeps a ball on the plate (camera → filter → balancer)
+// The Ball card is in every mode: the ball is the simulated world's (drop it
+// and steer the plate by hand in Stream, or let the host balance it).
+// Every page connected sees the same machine: a mode chosen on one is shown
+// on all. A floating window (eyecam.js) shows the camera under the cover.
 import { boot } from '../boot.js';
+import { makeBall } from '../ball.js';
 import { makeBar } from './bar.js';
 import { cameraCard, centerBetweenDocks } from './camera.js';
 import { makeDash } from './dash.js';
 import { eyeCam } from './eyecam.js';
 import { makeGhost } from './ghost.js';
 import { inspectPanel } from './inspect.js';
-import { makeLive } from './live.js';
+import { makeLink } from './link.js';
 import { movePanel } from './move.js';
+import { ballCard } from './ballcard.js';
 import { attachPick } from './pick.js';
 import { posePanel } from './pose.js';
-import { SCENARIOS } from '../sim/scenarios.js';
-import { simPanel } from './simpanel.js';
-import { fold, shut } from './ui.js';
+import { scriptCard } from './scriptcard.js';
+import { progress, status } from './status.js';
+import { card, el, fold, shut } from './ui.js';
 
 const HOME = [0, 0, 0, 0, 0, 0];
+const MODES = ['script', 'stream', 'move', 'balance'];
 const left = document.getElementById('left'), right = document.getElementById('right');
 const bottom = document.getElementById('bottom');
 const loading = document.getElementById('loading');
 
 async function main() {
-  const app = await boot(document.body, null, { coalesce: true }); // playback readout: the panels
+  const app = await boot(document.body, null, { coalesce: true }); // the panels are the readout
+  let hello = null, ui = null, early = [];
+  const link = makeLink({
+    onHello: (h) => { hello = h; if (ui) ui.hello(h); else early.forEach((f) => f()); },
+    onFrame: (f) => ui?.frame(f),
+    onPlan: (p) => ui?.planned(p),
+    onError: (m, fatal) => (ui ? ui.error(m, fatal) : (loading.textContent = `ERROR: ${m}`)),
+    onDown: (m) => (ui ? ui.down(m) : loading.textContent.startsWith('ERROR') || (loading.textContent = m)),
+  });
+  if (!hello) await new Promise((r) => early.push(r)); // the drive limits and scripts come with it
   loading.remove();
+  ui = build(app, link, hello);
+  ui.hello(hello);
+}
+
+function build(app, link, first) {
   const ghost = makeGhost(app);
-  let mode = null;
-
-  const dash = makeDash(right, bottom);
-
-  // ---- live engine telemetry (Stream / Move) -> panels ----
-  const SETTLED = 0.05; // mm and deg: closer than this counts as there (the servo's P droop is ~0.02 mm)
-  function liveStatus(f, goal) {
-    const rt = `real time ×${f.rt.toFixed(2)}${f.behind ? ' (this machine is behind)' : ''}`;
-    if (f.unreachable) return { text: 'holding', tone: 'alarm', detail: rt,
-      say: 'a leg cannot reach the commanded pose: the host keeps sending the last reachable one' };
-    if (f.move) return { text: `moving ${(100 * f.move.progress).toFixed(0)} %`, detail: rt, tone: 'hot',
-      say: 'minimum-jerk move: zero speed and acceleration at both ends, timed by the busiest drive' };
-    const near = Math.hypot(...[0, 1, 2].map((k) => f.pose[k] - goal[k])) < SETTLED
-      && Math.max(...[3, 4, 5].map((k) => Math.abs(f.pose[k] - goal[k]))) < SETTLED;
-    if (near) return { text: 'at target', detail: rt, tone: 'fine',
-      say: `within ${SETTLED} mm / ${SETTLED}° of the target, held against gravity` };
-    if (mode === 'move') return { text: 'waiting for Go', detail: rt, tone: 'cool',
-      say: 'the ghost shows the target; Go plans the smoothest move at the set speed' };
-    return { text: 'tracking', detail: rt, tone: 'cool',
-      say: 'the host shapes the slider target into an 800 Hz F5 stream the drives can follow' };
-  }
-  function onFrame(f) {
-    const goal = pose.pose();
-    dash.update({ ...f, goal, status: liveStatus(f, goal),
-      progress: f.move && { f: f.move.progress, label: `${(f.move.progress * f.move.T).toFixed(2)}/${f.move.T.toFixed(2)} s` } });
-    move.progress(f.move);
-  }
-  function onError(m, fatal = false) {
-    move.failed(m);
-    dash.alert(fatal ? `${m} — switch mode to restart` : m);
-    // a restarted engine aims at the target again; a stopped one waits for a mode change
-    if (mode === 'stream' && !fatal) live.stream(pose.pose());
-  }
-  const live = makeLive(app, { onFrame, onPlan: (p) => move.planned(p), onError });
+  const dash = makeDash(right, bottom, { rpmMax: first.rpmMax, torqueShare: first.torqueShare });
+  // mode: the page's; pending: one it sent the host has not shown yet (older
+  // frames still carry the last one); own: this page chose it (its sliders lead)
+  let mode = null, pending = null, own = false, ball = null, plateTop = null, shown = null, h = first;
+  let slowSent = null; // a timescale sent, not yet in the frames
+  const PENDING_MS = 2000; // a sent mode or timescale not shown by then was refused (an error says why)
+  const late = (sent) => performance.now() - sent.t > PENDING_MS;
 
   // ---- cards ----
   const pose = posePanel(app, {
     drive: (p) => ghost.setPose(p),
-    onPose: (p) => { inspect.onPose(); if (mode === 'stream') live.stream(p); },
+    onPose: (p) => { inspect.onPose(); own = true; if (mode === 'stream') link.send({ type: 'stream', pose: p }); },
     onSettle: () => inspect.onSettle(),
   });
   const camera = cameraCard(app.v);
   let pick = null; // attached below: it needs the Show card
   const inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus,
     onShow: () => pick?.sync() });
-  const move = movePanel({ live, getTarget: pose.pose, check: inspect.check });
-  const script = simPanel(app, {
-    onStart: () => dash.reset('computing…'),
-    onFrame: (r, res, name, looping) => {
-      ghost.setPose(r.target);
-      const t0 = res.log[0].t, T = res.log[res.log.length - 1].t - t0, done = !looping && r.t === res.log[res.log.length - 1].t;
-      dash.update({ ...r, t: r.t - t0, setpoint: r.target, goal: r.target, ratio: res.ratio,
-        status: { text: done ? 'done' : 'playing', say: `${name}: ${SCENARIOS[name].label}`, tone: done ? 'fine' : 'cool',
-          detail: `simulated in ${(res.computeMs / 1e3).toFixed(1)} s (worker)` },
-        progress: { f: (r.t - t0) / T, label: `${(r.t - t0).toFixed(2)}/${T.toFixed(2)} s` } });
-    },
-    onStop: () => { app.kin.setPose(HOME); ghost.setPose(HOME); dash.reset(); },
-  });
+  const move = movePanel({ running: link.up, go: (target, speed) => { own = true; link.send({ type: 'move', target, speed }); },
+    getTarget: pose.pose, check: inspect.check });
+  const script = scriptCard(link.send);
+  const ballTools = ballCard(link.sim); // every mode: the ball is the world's, not a mode's
+  const balance = card('Balance', el('p', { class: 'hint' },
+    'the host keeps the ball on the plate (camera → filter → balancer); put one on with the Ball card'));
   const [, showCard] = inspect.root;
   pick = attachPick(app, { show: inspect.show, shown: inspect.shown });
-  left.querySelector('#left-body > .stack').append(pose.root, move.root, script.root, inspect.collide, showCard, camera.root);
+  left.querySelector('#left-body > .stack').append(pose.root, move.root, script.root, balance,
+    inspect.collide, ballTools.root, showCard, camera.root);
   centerBetweenDocks(app.v, left, right, bottom);
   eyeCam(app); // floats over everything: placed after the docks
 
-  const shown = { script: [script.root], stream: [pose.root, inspect.collide],
-    move: [pose.root, move.root, inspect.collide] };
-  function setMode(m) {
+  const cards = { script: [script.root], stream: [pose.root, inspect.collide],
+    move: [pose.root, move.root, inspect.collide], balance: [balance] };
+  const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
+  // m chosen here (send: tell the host) or on another page (shown only)
+  function setMode(m, send = true) {
+    own = send;
+    if (send) pending = { mode: m, t: performance.now() };
     if (m === mode) return;
     mode = m;
-    for (const c of [pose.root, move.root, script.root, inspect.collide]) c.hidden = !shown[m].includes(c);
-    if (m === 'script') { live.stop(); inspect.clear(); } // no target to check: the heat map goes
-    else script.stop(); // its onStop resets the panels: before ours
-    dash.reset(m === 'script' ? 'pick a scenario, Run' : 'starting…');
+    for (const c of [pose.root, move.root, script.root, balance, inspect.collide]) c.hidden = !cards[m].includes(c);
+    dash.reset('…');
     move.cancel();
-    if (m === 'script') {
-      app.kin.setPose(HOME);
-      ghost.setPose(HOME);
-    } else {
-      live.start(); // may report an error (no servo model): after the reset, so it stays
+    script.cancel();
+    if (!slider(m)) inspect.clear(); // no target of the user's to check: the heat map goes
+    if (send) link.send({ type: 'mode', mode: m });
+    if (slider(m)) {
       pose.hint(m === 'stream' ? 'streamed live' : 'then Go');
       ghost.setPose(pose.pose());
-      if (m === 'stream') live.stream(pose.pose());
+      if (send && m === 'stream') link.send({ type: 'stream', pose: pose.pose() });
     }
   }
 
   const bar = makeBar(document.getElementById('bar'), {
-    modes: [['script', 'Script', 'a scripted scenario'], ['stream', 'Stream', 'sliders streamed live (800 Hz F5)'],
-      ['move', 'Move', 'set a target, then Go']],
-    toggles: [['ghost', 'Ghost', 'show the target pose', true], ['slow', 'Slow-mo', 'live engine at ¼ speed', false]],
+    modes: [['script', 'Script', 'a scripted trajectory'], ['stream', 'Stream', 'sliders streamed live (800 Hz)'],
+      ['move', 'Move', 'set a target, then Go'], ['balance', 'Balance', 'the host keeps a ball on the plate']],
+    toggles: [['ghost', 'Ghost', 'show the target pose', true], ['slow', 'Slow-mo', 'the simulation at ¼ speed', false]],
     onMode: setMode,
     onToggle: (id, on) => {
       if (id === 'ghost') ghost.show(on);
-      if (id === 'slow') live.timescale(on ? 0.25 : 1);
+      if (id === 'slow') { // the session's: every page shows it (frames), once the host has it
+        slowSent = { k: on ? 0.25 : 1, t: performance.now() };
+        link.sim('timescale', { k: slowSent.k });
+      }
     },
   });
   // folds to its title like the camera window, but stays docked, and the view stays put; phone: model first
@@ -134,7 +128,64 @@ async function main() {
     shut(document.getElementById('left-body'), !on);
   });
   pose.set(HOME);
-  bar.select(app.sim ? 'stream' : 'script'); // without the servo model only Script explains what is missing
+
+  return {
+    hello(m) { // every (re)connect: the session may be new, or another page's
+      h = m;
+      dash.alert(''); // a stopped session's alarm ends with the new one
+      script.configure(m.scripts);
+      ballTools.configure(m.sim ?? null);
+      bar.enable('slow', !!m.sim);
+      if (m.sim) bar.set('slow', m.sim.k < 1);
+      if ((m.sim?.plateTop ?? null) !== plateTop) { // a new plant, or a real machine (no simulated ball)
+        ball?.dispose();
+        plateTop = m.sim?.plateTop ?? null;
+        ball = plateTop === null ? null : makeBall(app.v, app.rig, plateTop);
+      }
+      const want = MODES.includes(m.mode) ? m.mode : mode ?? (m.sim ? 'stream' : 'script');
+      bar.show(want);
+      mode = null; // the host may hold another mode than this page last chose: set it again
+      setMode(want, m.mode !== want);
+    },
+    frame(f) {
+      const host = f.host;
+      if (pending) {
+        if (host.mode === pending.mode || late(pending)) pending = null;
+      }
+      if (!pending && MODES.includes(host.mode) && host.mode !== mode) { bar.show(host.mode); setMode(host.mode, false); }
+      if (f.sim) {
+        if (slowSent) {
+          if (f.sim.k === slowSent.k || late(slowSent)) slowSent = null;
+        }
+        if (!slowSent) bar.set('slow', f.sim.k < 1);
+        ballTools.frame(f);
+      }
+      const drawn = f.sim ? f.sim.world : host.pose;
+      if (!shown || drawn.some((x, k) => Math.abs(x - shown[k]) > 1e-6)) { app.kin.setPose(drawn); shown = drawn; }
+      const mine = slider(mode) && own; // this page's sliders are the target; else the host's
+      if (!mine) ghost.setPose(host.target);
+      if (ball && f.sim) {
+        ball.set(f.sim.ball, f.sim.kind, f.sim.radius);
+        ball.estimate(host.est, drawn);
+      }
+      const goal = mine ? pose.pose() : host.target;
+      dash.update({ t: host.t, pose: host.pose, setpoint: host.setpoint, goal, q: host.q, qTarget: host.qTarget,
+        qd: host.qd, load: f.sim?.load ?? null, ratio: h.ratio,
+        status: status(f, { mode, goal, ...h.balance }), progress: progress(f) });
+      move.progress(host.move);
+      script.frame(f);
+    },
+    planned: (p) => move.planned(p),
+    error(m, fatal) { // every page hears every error: each card takes only its own
+      move.failed(m);
+      script.failed(m);
+      if (/ball|plate/.test(m)) ballTools.failed(m);
+      dash.alert(fatal ? `${m} — a new session starts when the page reconnects` : m, fatal);
+      // a restarted machine is at home: this page's sliders still say where to go
+      if (!fatal && mode === 'stream' && own && /restarted/.test(m)) link.send({ type: 'stream', pose: pose.pose() });
+    },
+    down: (m) => { dash.reset('offline'); if (!dash.sticky()) dash.alert(m); },
+  };
 }
 
 main().catch((e) => {

@@ -86,7 +86,7 @@ def test_a_full_speed_move_runs_on_the_machine_without_saturating(dyn):
     host.mode = Follow(p, p.T)
     run = Runner(host, SimMachine(plant))
     run.advance(p.T + 0.25)
-    assert 0.5 < host.load.max() < 1  # the peak drive load over the move (measured 0.78)
+    assert 0.5 < plant.take_load().max() < 1  # the peak drive load over the move (measured 0.78)
     assert np.abs(plant.pose()[:3] - TO[:3]).max() < 0.05  # settled
 
 
@@ -159,9 +159,9 @@ def test_a_fast_slider_stream_far_from_home_stays_inside_the_drive_ceiling(rig_j
     for k, (axis, x) in enumerate(jumps):
         run.at(t1 + 0.25 * k, lambda _, axis=axis, x=x: (cmd.__setitem__(axis, x), motion.stream(cmd.copy())))
     run.advance(t1)
-    host.load[:] = 0
+    plant.take_load()
     run.advance(t1 + 0.25 * len(jumps) + 0.25)
-    assert 0.3 < host.load.max() < TORQUE_SHARE  # measured 0.74
+    assert 0.3 < plant.take_load().max() < TORQUE_SHARE  # measured 0.74
     assert np.abs(host.setpoint - cmd).max() < 0.05
 
 

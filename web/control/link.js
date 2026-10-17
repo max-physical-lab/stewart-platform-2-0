@@ -1,0 +1,44 @@
+// The control page's line to the host (host/server.py /ws): the page is the
+// operator's panel, the host the only controller. It sends the host's
+// commands ({type: mode|stream|move|script|stopScript}) and the simulated
+// world's actions ({type: sim, action}), and hands on what comes back:
+// hello (on every connect: rates, drive limits, scripts, the session's mode),
+// frames ({host, sim}), planned moves, errors. A lost connection is retried
+// every RETRY_MS; commands sent while it is down are dropped (reported).
+const RETRY_MS = 1000;
+
+export function makeLink({ onHello = () => {}, onFrame = () => {}, onPlan = () => {}, onError = () => {},
+  onDown = () => {} } = {}) {
+  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+  let ws = null, up = false;
+
+  function connect() {
+    const s = ws = new WebSocket(url);
+    s.onopen = () => { up = true; };
+    s.onmessage = ({ data }) => {
+      const m = JSON.parse(data);
+      if (m.type === 'frame') onFrame(m);
+      else if (m.type === 'hello') onHello(m);
+      else if (m.type === 'planned') onPlan(m);
+      else if (m.type === 'error') onError(m.message, !!m.fatal);
+    };
+    s.onclose = () => {
+      if (s !== ws) return;
+      const was = up;
+      up = false;
+      onDown(was ? 'the host went away — reconnecting…' : 'no host at this address — is `npm run serve` running?');
+      setTimeout(connect, RETRY_MS);
+    };
+  }
+  connect();
+
+  function send(msg) {
+    if (!up) { onError(`not connected: ${msg.type} not sent`); return; }
+    ws.send(JSON.stringify(msg));
+  }
+  return {
+    send,
+    sim: (action, extra = {}) => send({ type: 'sim', action, ...extra }),
+    up: () => up,
+  };
+}

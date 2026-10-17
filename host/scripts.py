@@ -1,10 +1,15 @@
 """Scripted runs for the host (control page Script mode): web/sim/scenarios.js
 in Python. name -> Script(label, trajectory(t) -> pose [mm, deg] relative to
-home, duration s, disturb(t) -> wrench on the platform (N, N·m about its
-center, world frame) or None). The host streams the trajectory as it is
-(host/host.py Follow); a disturbance is the simulated world's (balance/plant.py
-`wrench`), not the host's. push*: hold home and take a hand-sized push
-(10 N sideways / 0.5 N·m tilt) for 0.5 s, then let go.
+home, duration s, push (wrench, t0, t1) or None: a wrench on the platform
+(N, N·m about its center, world frame: it does not turn with the plate)
+from t0 to t1 s into the script). The host streams the trajectory as it is
+(no shaping, no gate: the scripts are written inside the drives' limits);
+a push is the simulated world's (balance/plant.py `wrench`), not the host's.
+push*: hold home and take a hand-sized push (10 N sideways / 0.5 N·m tilt)
+for 0.5 s, then let go.
+
+ScriptRun is the host mode that runs one: a planned move home first, so the
+script starts from home whatever the setpoint was.
 """
 
 from __future__ import annotations
@@ -27,10 +32,6 @@ def _sine(amp, f: float):  # faded in over its first period (no velocity step at
     return lambda t: np.asarray(amp, float) * _smooth(t * f) * np.sin(2 * np.pi * f * t)
 
 
-def _step(w, t0: float, t1: float):
-    return lambda t: np.asarray(w, float) if t0 <= t < t1 else None
-
-
 HOME = lambda t: np.zeros(6)  # noqa: E731
 
 
@@ -39,7 +40,7 @@ class Script:
     label: str
     trajectory: Callable[[float], np.ndarray]
     duration: float
-    disturb: Callable[[float], np.ndarray | None] | None = None
+    push: tuple[tuple, float, float] | None = None
 
 
 SCRIPTS = {
@@ -48,6 +49,22 @@ SCRIPTS = {
     "tilt": Script("roll 12°, pitch −8° in 0.5 s", _move([0, 0, 0, 12, -8, 0], 0.5), 0.8),
     "sway": Script("1 Hz sine: x 15, z 8 mm, pitch 6°, yaw 10°", _sine([15, 0, 8, 0, 6, 10], 1), 3),
     "fast": Script("3 Hz sine: z 15 mm, roll 8° (at the drive limit)", _sine([0, 0, 15, 8, 0, 0], 3), 2),
-    "push": Script("10 N sideways push for 0.5 s", HOME, 1, _step([10, 0, 0, 0, 0, 0], 0.1, 0.6)),
-    "pushTilt": Script("0.5 N·m tilting push for 0.5 s", HOME, 1, _step([0, 0, 0, 0.5, 0, 0], 0.1, 0.6)),
+    "push": Script("10 N sideways push for 0.5 s", HOME, 1, ((10, 0, 0, 0, 0, 0), 0.1, 0.6)),
+    "pushTilt": Script("0.5 N·m tilting push for 0.5 s", HOME, 1, ((0, 0, 0, 0.5, 0, 0), 0.1, 0.6)),
 }
+
+
+class ScriptRun:
+    """Host mode: `home_plan` (a planned move home, host/plan.py), then the
+    script, from host time t0 on (the tick it takes over)."""
+
+    def __init__(self, name: str, home_plan, t0: float):
+        self.name, self.script, self.home, self.t0 = name, SCRIPTS[name], home_plan, t0
+
+    def elapsed(self, t: float) -> float:
+        """s into the script itself (negative while going home)."""
+        return t - self.t0 - self.home.T
+
+    def pose(self, t: float, host) -> np.ndarray:
+        s = self.elapsed(t)
+        return self.home(t - self.t0) if s < 0 else self.script.trajectory(min(s, self.script.duration))

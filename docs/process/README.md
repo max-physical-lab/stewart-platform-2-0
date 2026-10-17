@@ -156,3 +156,5 @@
 | 139 | ![](139-balance-montecarlo.png) | 200 次隨機試驗（擾動 × 球 × 延遲 10–40 ms × 雜訊 0.2–1 px × 水平誤差 ±1.5°）：全部收斂、無一掉落，中位 0.74–0.99 s、最慢 1.81 s（乒乓球落下的彈跳）；收斂時間與延遲、雜訊幾乎無關（r 0.01、0.03） |
 | 145 | ![](145-replay-golf-drop.jpg) | 回放頁（`/replay.html?run=golf-drop`，`host/record.py` 錄的平衡情境）播放中：t 0.35 s 高爾夫球落下後彈起（錄到的跳 7.8 mm），頂板以主機的設定點傾斜 4.3°；右側面板的距離曲線（天藍＝球、琥珀＝主機的估計值）在 0.7 s 進 5 mm 帶，與 `balance.scenarios` 的 0.71 s 一致 |
 | 146 | ![](146-replay-camera-sees-ball.jpg) | 同一個 run 的相機視窗：球（`userData.inShot`）出現在相機畫面中央、隔著頂板，與 `balance/sensor.py` 的成像條件一致；ghost、地台不入鏡 |
+| 147 | ![](147-control-balance-host.jpg) | 控制頁 Balance 模式，經 `/ws` 由 Python 主機控制（頁面只送命令、畫回報）：按 Drop 後 1 s 內 balanced（球距目標 0.1 mm），Flick 後球被彈到 54 mm、主機拉回；右側 Drives 的負載來自 frame 的 `sim.load`（實機沒有這個讀數），Cranks 是編碼器讀數與主機估的速率 |
+| 148 | ![](148-control-ball-card-stream.jpg) | Ball 卡獨立於控制模式、每個模式都在（可收合）：Stream 模式 Place 一顆高爾夫球，滑桿手動傾斜（pitch 4°、roll −5°），球照物理滾下頂板，Ball 卡與狀態面板都報「the ball fell off the plate」；Slow-mo、模式在第二個頁面同步顯示，不再被舊 frame 蓋回 |

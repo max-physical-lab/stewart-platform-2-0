@@ -24,9 +24,9 @@ cad/simplified.step ──(Shapr3D 匯出, AP242)   cad/camera.step（配件，�
 web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生成物，gitignored，`npm run build`；`host/server.py` 伺服 web/（no-cache）與 /ws（即時模擬機器）、/runs/（錄製）
    │
    ▼  web/（three.js r160，importmap 走 CDN，沒有 bundler）
-   boot.js     兩頁共用：載入資產（model/catalog/rig + 選用的 joint_limits/servo），組裝 viewer/parts/kin/collide/sim
+   boot.js     三頁共用：載入資產（model/catalog/rig + 選用的 joint_limits/servo），組裝 viewer/parts/kin/collide/sim
    main.js     agent 頁（index.html）入口：唯讀，暴露 window.twin、讀 URL 參數
-   control.html + control/   使用者頁：main.js（模式切換、接線）/ bar.js（頂部 pill）/ camera.js（OrbitControls、置中）/ ghost.js（目標姿態的半透明機台）/ live.js（即時引擎的主執行緒端）/ pose.js / move.js / inspect.js（碰撞、Show 卡片）+ heat.js / field.js / refine.js（碰撞熱圖：上色、距離場、細分）/ pick.js（點選零件）/ eyecam.js（即時相機視窗：可拖動、收合、拉寬、FOV 滑桿；同一個 WebGL context，`viewer.addPass` 先畫到 canvas 角落再 drawImage 複製出來）/ simpanel.js / dash.js + chart.js（深色儀表面板）/ ui.js（DOM 元件）
+   control.html + control/   使用者頁：main.js（模式切換、接線）/ bar.js（頂部 pill）/ camera.js（OrbitControls、置中）/ ghost.js（目標姿態的半透明機台）/ link.js（主機 `/ws` 的連線：命令出、hello/frame/planned/error 進、斷線重連）/ status.js（由主機 frame 推出的狀態句，純函式）/ pose.js / move.js / scriptcard.js / balancecard.js / inspect.js（碰撞、Show 卡片）+ heat.js / field.js / refine.js（碰撞熱圖：上色、距離場、細分）/ pick.js（點選零件）/ eyecam.js（即時相機視窗：可拖動、收合、拉寬、FOV 滑桿；同一個 WebGL context，`viewer.addPass` 先畫到 canvas 角落再 drawImage 複製出來）/ dash.js + chart.js（深色儀表面板）/ ui.js（DOM 元件）
    replay.html + replay/     回放頁：main.js（接線）/ player.js（錄製取樣之間內插、倍速）/ plot.js（球到目標的距離：真值 vs 主機估計，點擊跳轉）；錄製檔 `/runs/`（`host/record.py`）
    ball.js     球（世界座標 mm、四元數，帶條紋看得出滾動）與主機估計值的環；入相機畫面（`userData.inShot`）
    look/       外觀模組：tokens.css（顏色、字體、字級、圓角，兩種主題的唯一來源）/ components.css（只用 token 的元件）/ stage.js（攝影棚：環境光、陰影、底盤；讀 --stage-* token）
@@ -35,7 +35,7 @@ web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生�
    rig.js      kin 解出的剛體變換 → mesh.matrix（世界座標，群組保持 identity）
    kin/        math.js（無依賴）/ leg.js（6R POE + closed-form IK）/ platform.js（分支追蹤）/ placement.js（零件擺位）
    collide/    engine.js（零件級碰撞 + 間隙，three-mesh-bvh）/ mesh.js（碰撞網格：零件自身座標、切開斜長面）/ limits.js（關節極限）/ view.js（標示）
-   sim/        servo.js（SERVO42D 模型）/ massprops.js + params.js（質量性質）/ dynamics.js（閉鏈 M、g、科氏/離心 h）/ sim.js（馬達→平台；makeSim 逐步、simulate 批次）/ plan.js（min-jerk 移動規劃、串流預算）/ setpoint.js（串流整形濾波）/ view.js（播放）/ worker.js（腳本在 Web Worker 計算）/ live.js（即時引擎 worker）
+   sim/        servo.js（SERVO42D 模型）/ massprops.js + params.js（質量性質）/ dynamics.js（閉鏈 M、g、科氏/離心 h）/ sim.js（馬達→平台；makeSim 逐步、simulate 批次：agent 頁 `?sim=`、`npm run sim`、設計研究用，不控制使用者頁的機器）/ view.js（播放）
 design/（node CLI，與 viewer 共用同一套 kin/collide）
    scene.mjs 載入資產 · collide.mjs 碰撞報告 · limits.mjs 關節極限 → joint_limits.json
    variant.mjs 設計變體（頂板 r、β；曲柄延伸 e）· evaluate.mjs 約束地圖 + Jacobian · fullmodel.mjs 全模型指標（剛性、加速度、速度、重力、解析度）
@@ -80,7 +80,7 @@ mech/（Python）
 
 ## Viewer（唯讀，由 agent 操作）
 
-agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所有操作由 agent 透過 `window.twin` 或 URL 參數完成。使用者自己操作用另一頁（下一節），兩頁各自一份場景，互不干擾。
+agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所有操作由 agent 透過 `window.twin` 或 URL 參數完成。使用者自己操作用另一頁（下一節），回放另有一頁；各頁各自一份場景，互不干擾。
 
 - URL：`?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>&collide=1&sim=<情境>&playback=0.25&eye`
 - 模擬：`twin.simulate('sway', {playback, loop, rate, speed, acc})` 跑完整模擬後播放（`playback` = 播放倍速；`rate`/`speed`/`acc` = 主機更新率、F5 速度 RPM、F5 加速度，傳給 `sim.js`）（狀態列顯示姿態、誤差、馬達轉矩、RPM）；`twin.simFrame(res, t)` 定格到某時刻（截圖用）；`twin.stopSim()`。需要 `servo.json` 和齒輪箱 build。
@@ -93,17 +93,19 @@ agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所
 
 ## 使用者操作頁（control.html）
 
-使用者自己操作的頁面，與 agent 頁分開（各自一份場景，不暴露 `window.twin`）；agent 不透過它做事。各區塊的行為以 `web/control/*.js` 檔頭為準。
+使用者自己操作的頁面，與 agent 頁分開（各自一份場景，不暴露 `window.twin`）；agent 不透過它做事。各區塊的行為以 `web/control/*.js` 檔頭為準。**頁面是操作面板，不是控制器**：唯一的控制器是 Python 主機（`host/`），頁面經 `/ws`（`link.js`）送命令、畫它回報的 frame（`{host, sim}`，協議見 `host/live.py` 檔頭）。所有連上的頁面看同一台機器，一頁換模式，其他頁跟著顯示（頁面送出的模式在主機確認前不被舊 frame 蓋回；Slow-mo 是 session 的，各頁依 frame 的 `sim.k` 顯示）。目標由誰的滑桿決定：最後動過滑桿或按 Go 的頁面畫自己的滑桿，其他頁畫主機回報的 `host.target`。session 致命錯誤時主機關掉所有連線，頁面自動重連到新 session，錯誤訊息保留到新的 hello。
 
-- 機台：實體 = 模擬出的平台（馬達→平台），半透明 ghost = 目標姿態（`ghost.js`，自己的 IK；同一剛體的零件合併成一個 mesh，37 個 draw call 而非 145）。
-- 三種模式（頂部 pill）：
-  - **Script**：選情境（`sim/scenarios.js` 的 `label`）、主機更新率、播放倍速、循環；在 `sim/worker.js` 計算後播放，ghost 跟著 log 的目標。Stop 回 home。
-  - **Stream**：滑桿即時串流目標 → 即時引擎（`sim/live.js`，牆鐘驅動，4 ms 力學模型，800 Hz F5）。主機端用 `setpoint.js` 的臨界阻尼濾波整形，整個加速度／速度向量依關節空間預算（`plan.js` `streamBudget`，在 setpoint 當下的位姿算 J、M，移動中每 8 ms 更新）等比縮放。腿到不了的 setpoint 不送，保持最後一個可達的；跟不上時模擬時鐘變慢（real-time 係數 < 1），不跳步。
-  - **Move**：滑桿只移 ghost；Go 先要求目標通過碰撞檢查，再由 `plan.js` `planMove` 從靜止的現行 setpoint 規劃直線 min-jerk 移動。唯一參數「速度」= T_min / T，T_min 由轉速（1500 RPM）與轉矩（含 F5 階梯抖動，佔上限 0.8）閉式求得。移動中再按 Go 會被拒絕；切到 Stream 會在原處、以原速度接手，超過串流速度上限的部分在加速度預算內減速。
+- 機台：實體 = 機器回報的平台位置（模擬時是 `sim.world` 真值；實機會是編碼器 FK），半透明 ghost = 目標（Stream/Move 是滑桿的姿態，Script/Balance 是主機的 setpoint；`ghost.js`，自己的 IK；同一剛體的零件合併成一個 mesh，37 個 draw call 而非 145）。球與主機估計值的環來自 `ball.js`。
+- 四種模式（頂部 pill，都是主機的模式）：
+  - **Script**：選主機的腳本（`host/scripts.py`，清單由 hello 給）；Run 後主機先 min-jerk 回 home 再照寫的軌跡串流；循環在結束 0.5 s 後由頁面重送。Stop = `stopScript`（不論哪一頁啟動的都停，主機停在原處）；只有本頁啟動的腳本會循環。
+  - **Stream**：滑桿即時串流目標（`{type: stream, pose}`）；主機用 `host/setpoint.py` 的臨界阻尼濾波整形，加速度／速度向量依關節空間預算（`StreamBudget`，在 setpoint 當下的位姿算 J、M）等比縮放，800 Hz 曲柄角送給機器。腿到不了的 setpoint 不送，保持最後一個可達的；模擬跟不上時時鐘變慢（rt < 1），不跳步。
+  - **Move**：滑桿只移 ghost；Go 先要求目標通過碰撞檢查，再送 `{type: move, target, speed}`，主機的 `host/plan.py` 從靜止的現行 setpoint 規劃直線 min-jerk 移動（`planned` 回報 T、T_min 與綁定的限制）。唯一參數「速度」= T_min / T，T_min 由轉速（1500 RPM）與轉矩（含 F5 階梯抖動，佔上限 0.8）求得。移動中再按 Go 會被拒絕；切到 Stream 不重設整形器，第一個串流目標以移動當下的速度接手（Stream ↔ Move 之間都不重設）。
+  - **Balance**：主機自己平衡（相機 → 濾波 → 平衡器，`host/modes.py`）；沒有操作平台的輸入。
+- 球（`ballcard.js`，Ball 卡，**每個模式都在**、可收合、記住開合）：模擬世界的「手」——換球（新 plant）、Place、Drop、Flick、Push、Remove（`{type: sim, action}`，實機沒有，實機時停用）。球不是控制模式：它在任何模式都照物理滾（可在 Stream 手動傾斜頂板玩球），Balance 只是改由主機來平衡。
 - 碰撞（Stream/Move）：檢查的是目標姿態（`collide/view.js` `report`，自己的探針平台，不動模型）；放開滑桿後自動檢查，姿態一動就作廢舊結論。
   - 熱圖（`heat.js`）：相撞與近距離的零件依與對方的帶號距離上色（內部深紅 → 接觸紅 → 1.5 mm 橙 → 4 mm 黃、淡出），只取 4 mm 內的面、細分到 1.25 mm 再逐頂點取樣（CAD 網格的面太大、有 0.5 × 99 mm 的長條，不能直接用原頂點）。細分在 `refine.js`：緊湊的面切成四片；扁平帽形（一條長邊、頂點在中點附近）從長邊中點二分成兩條錐形長條（四分會保持帽形，4^k 片）；錐形長條切成頂端的半尺寸副本＋一條 band（梯形），band 只沿長度對半切（2^k 片；純三角形會 3^k）。全部零件共用 8 萬面預算，最大的面先切，所以預算吃緊時每個零件停在同一解析度。距離場在 `field.js`：每個對方零件一棵 MeshBVH，符號取最近點的角度加權偽法向量（只看單一面的法向量，在銳邊與角落會判錯）。兩曲面交線畫白線。接觸面夾在兩零件之間，所以畫兩層：透視層（穿過零件、55 %）＋ 表面層。兩個相鄰剛體的接觸（關節極限違規，或沒有極限表時的網格碰撞）排除該關節的軸承區；剔除面時用不遮罩的距離，只有三頂點都在軸承區內（區域是凸的）才整面略過。顏色在 `--heat-*` token；圖例由同一份色階生成。Show 卡片隱藏的零件，熱圖也隱藏（交線在任一零件顯示時顯示）。上色分片執行（每片 8 ms，MessageChannel 讓出主執行緒）：交線立刻顯示，熱圖細分完才一起顯示（有新東西才重畫）；姿態一動或重新檢查就中止。測試：`tests/heat.test.mjs`（長條面數、預算均勻、銳邊符號、軸承區剔除）。
   - 清單每一項可點：相機轉到接觸點（接觸段的重心、關節中心或間隙中點：`collide/view.js` `report` 的 `at`）。
-- 儀表（`dash.js`，琥珀 = 目標／指令、藍 = 實際）：狀態與說明、追蹤誤差圖（到目標、lag）、每腿馬達轉矩（刻度 = 規劃佔比）與負載圖、每腿曲柄誤差與 RPM、底部姿態表與移動／腳本時間軸。三種模式共用；Script 的轉矩取兩幀之間所有 log 的包絡。只在值變了才寫 DOM（和上次寫入的字串比，不讀回 style）、圖表寬度由 ResizeObserver 給，不在每個 frame 讀版面。
+- 儀表（`dash.js`，琥珀 = 目標／指令、藍 = 實際）：狀態與說明（`status.js`）、追蹤誤差圖（到目標、lag）、每腿馬達負載（刻度 = 規劃佔比；來自 frame 的 `sim.load`，兩幀之間的峰值，實機沒有這個讀數就顯示 –）與負載圖、每腿曲柄（編碼器讀數）誤差與 RPM（主機由讀數估的速率）、底部姿態表（actual = 編碼器 FK）與移動／腳本時間軸。轉速上限與規劃佔比由 hello 給，頁面不寫死。只在值變了才寫 DOM（和上次寫入的字串比，不讀回 style）、圖表寬度由 ResizeObserver 給，不在每個 frame 讀版面。
 - 版面：寬 < 980 px 隱藏底部欄（姿態表與時間軸；Move 卡仍顯示進度）；< 900 px 右欄移到右下；< 640 px（手機）只留狀態面板，左欄預設收合。投影中心依左右欄寬水平置中、依底部欄高上移。
 - 視角：OrbitControls（`change` 時 render，沒有 rAF 迴圈），預設視角 iso/front/side/top 回到初始中心。
 - 主題：pill 切換深淺色；選到與系統相同時改回跟隨系統。全頁英文、JetBrains Mono；圖表（canvas）的軸用 Computer Modern（CMU Serif），兩者 CDN 釘版本。

@@ -40,7 +40,7 @@ def test_a_streamed_pose_is_reached_and_read_back_by_the_encoders():
     run.advance(0.5)
     assert np.abs(p.pose() - target).max() < 0.05  # the servos' P droop is ~0.02 mm
     assert np.abs(host.measured() - p.pose()).max() < 0.05
-    assert run.machine.status().t == pytest.approx(0.5, abs=1 / READ_HZ)
+    assert run.machine.status().t == pytest.approx(np.full(6, 0.5), abs=1 / READ_HZ)
 
 
 def test_a_mis_leveled_home_is_tilted_and_reads_home():
@@ -61,3 +61,14 @@ def test_the_host_believes_the_setpoint_before_the_exposure(rig_json):
         host.tick(k * 1e-3, m.status())
     assert host.pose_at(2.5e-3)[2] == 2  # the one in force then
     assert host.pose_at(2e-3)[2] == 1  # a tick at the exposure itself is not yet in force
+
+
+def test_rates_come_from_each_drives_own_reads():
+    from host.host import Reading
+    from host.machine import Status
+    r = Reading(np.zeros(2), np.zeros(2), np.zeros(2))
+    r = r.update(Status(np.array([0.01, 0.0]), np.array([0.1, 0.0])))  # drive 0 read again, drive 1 not
+    assert r.qd == pytest.approx([10.0, 0.0])
+    r = r.update(Status(np.array([0.01, 0.005]), np.array([0.1, -0.05])))
+    assert r.qd == pytest.approx([10.0, -10.0])  # drive 0 kept its rate; drive 1 from its own interval
+    assert r.at(0.02) == pytest.approx([0.2, -0.2])

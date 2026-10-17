@@ -50,7 +50,14 @@ export function select(label, options, value, onchange) {
   const s = el('select', { onchange: () => onchange(s.value) },
     ...options.map(([v, text]) => el('option', { value: v }, text)));
   s.value = value;
-  return { root: el('label', { class: 'field' }, el('span', {}, label), s), get: () => s.value };
+  return { root: el('label', { class: 'field' }, el('span', {}, label), s), get: () => s.value,
+    // new options ([[value, text]]), keeping the chosen one if it is still there
+    options(list, fallback) {
+      const keep = s.value;
+      s.replaceChildren(...list.map(([v, text]) => el('option', { value: v }, text)));
+      s.value = list.some(([v]) => String(v) === keep) ? keep : fallback;
+    },
+    set: (v) => { s.value = v; } };
 }
 
 export function checkbox(label, checked, onchange) {
