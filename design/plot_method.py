@@ -81,7 +81,8 @@ def line_q(res: dict, spec: dict, path: Path) -> None:
     ub = [(x, b) for x, b in ub if b < float("inf")]
     first = "$B^*$ before certify rays" if any("ub0" in r for r in scr) else "upper bound (certify)"
     ax.plot([x for x, _ in ub], [b for _, b in ub], "v", color="0.55", ms=6, label=first)
-    drop = [(r[f], r["bound"]) for r in res.get("pruned", []) if r.get("rays")]  # certify.mjs: after its certify rays
+    # certify.mjs: after its certify rays (a point with no valid β has no bound: null)
+    drop = [(r[f], r["bound"]) for r in res.get("pruned", []) if r.get("rays") and r.get("bound") is not None]
     if drop:
         # above the screen circles they often sit on
         ax.plot([x for x, _ in drop], [b for _, b in drop], "v", mfc="white", mec="0.2", mew=1.2, ms=7, zorder=5, label="$B^*$ when dropped")
@@ -124,7 +125,7 @@ def bound_trace(log: list[dict], res: dict, spec: dict, path: Path, before: dict
     lines: dict[str, list[tuple[int, float]]] = {}
     fate: dict[str, str] = {}  # certified: the line ends at its Q
     nb = lambda b: -float("inf") if b is None else b  # noqa: E731  (JSON null: a bound of -inf, no valid design)
-    skip = {x["id"] for x in log if x.get("ev") == "nonmonotone" and x.get("level") == "certify"}
+    skip = {x["id"] for x in log if x.get("ev") == "nonmonotone" and x.get("tracked")}  # its B* went to ∞
     for x in log:  # certify.mjs events: B* after each step
         if x.get("ev") == "certify-add":
             if x["proof"] is None:
@@ -142,6 +143,8 @@ def bound_trace(log: list[dict], res: dict, spec: dict, path: Path, before: dict
     lab = set()
     for i, pts in lines.items():
         pts = [(n, b) for n, b in pts if b > 0]
+        if not pts:  # no valid β from the start (-inf throughout)
+            continue
         c = fate.get(i) == "certified"
         kw = dict(color=LEVEL["certify"][0] if c else "0.6", lw=1.2 if c else 0.8, zorder=3 if c else 2)
         name = "certified" if c else "dropped"

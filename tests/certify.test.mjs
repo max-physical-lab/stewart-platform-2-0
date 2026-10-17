@@ -148,11 +148,13 @@ test('k moves: a stop at β_k+1 is reported, a dead β is nonmonotone, a stop at
     m: [{ home: 'home', s: 1 }, { s: 1, fault: 5, cached: [5] }, { home: 'home', s: 1 }, { s: 1 }], // a stop, then a dead β as β_k
     x: [{ home: 'home', s: 1 }, { s: [0.9, ...new Array(23).fill(1)] }, { s: 1, fault: 0 }, { s: 0.5 }], // k + 2, then below the band
     n: [{ home: 'home', s: 1 }, { s: 1 }, { s: 1 }], // tracking finds no valid β
+    z: [{ home: 'home', s: 1 }, { s: 1, fault: 5, cached: [5] }, { s: 1, fault: 5, cached: [5] }], // stops up to the top
   });
   await w.add('a', 1);
   await w.C.run();
   const [c, d, e, g, h] = [await w.add('c', 1, 3), await w.add('d', 1), await w.add('e', 1, 2), await w.add('g', 1), await w.add('h', 1)];
   const [m, x, nn] = [await w.add('m', 1, 3), await w.add('x', 1, 3), await w.add('n', 1, null)];
+  await w.add('z', 1);
   assert.deepEqual(m.shifts, [{ from: 1, to: 2 }, { from: 2, to: 3 }], 'the dead β is invalid all the same');
   assert.equal(w.C.bound('g'), Infinity, 'β_k-1 not shown invalid: certified by boundary tracking');
   assert.equal(h.Q, -Infinity);
@@ -173,9 +175,13 @@ test('k moves: a stop at β_k+1 is reported, a dead β is nonmonotone, a stop at
   assert.ok(nn.result === null && w.C.summary(nn).none, 'no valid β');
   assert.ok(w.events.some((ev) => ev.ev === 'certified' && ev.id === 'n' && ev.Q === null), 'logged');
   assert.ok(!x.result && w.C.bound('x') < 0.98, 'x: dropped at β_k+2');
-  assert.deepEqual(w.C.violations().map((v) => [v.id, v.k, v.rise, v.certified, v.proof]), [['c', 3, 2, true, 'home'], ['m', 3, 2, true, 'home'], ['x', 3, 2, false, 'home']],
+  assert.deepEqual(w.C.violations().map((v) => [v.id, v.k, v.rise, v.certified, v.proof]),
+    [['c', 3, 2, true, 'home'], ['m', 3, 2, true, 'home'], ['x', 3, 2, false, 'home'], ['z', 3, 2, false, 'home']],
     'two steps above the screen boundary, certified or not: premise (2) broken');
-  assert.equal(w.C.violations().find((v) => v.id === 'x').Q, null, 'not certified: no Q');
+  const vx = w.C.violations().find((v) => v.id === 'x'), vz = w.C.violations().find((v) => v.id === 'z');
+  assert.ok(vx.Q === null && !vx.none && Number.isFinite(vx.ub), 'not certified: no Q, a finite bound');
+  assert.ok(vz.none && vz.ub === -Infinity, 'no valid β: -∞, told apart by none');
+  assert.ok(w.events.filter((ev) => ev.ev === 'certified' && ev.Q === null).every((ev) => !('k' in ev)), 'no β on a no-β event');
 });
 
 // Before any certify ray: a refined screen ray caps its certify s at hi, an

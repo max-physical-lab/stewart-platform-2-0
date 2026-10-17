@@ -12,11 +12,12 @@ export function withRays(ev, res, { n = 4, fault = () => 0 } = {}) {
   const count = { rays: 0 };
   const ray = (d, L, i) => {
     if (L === 'certify') { // the world's premises (above; and the screen's invalid designs are the certify's too)
-      const c = res(d, 'certify'), s = res(d, 'screen'), f = fault(d, 'certify');
+      const c = res(d, 'certify'), s = res(d, 'screen'), f = fault(d, 'certify'), fs = fault(d, 'screen');
       if (!(c.sMin <= s.sMin)) throw new Error(`fake_rays: certify s_min ${c.sMin} not at most the screen's ${s.sMin}`);
       if (!s.valid && c.valid) throw new Error('fake_rays: a design the screen rejects is valid at the certify level');
-      if (!c.valid && !(Number.isInteger(f) && f < n && (s.valid ? f >= 2 : f < 2)))
-        throw new Error(`fake_rays: stop ray ${f}: a certify-only one (2..n-1) for a design only the certify level rejects, else a shared one`);
+      if (!s.valid && !(Number.isInteger(fs) && fs >= 0 && fs < 2)) throw new Error(`fake_rays: screen stop ray ${fs}: one of the shared two`);
+      if (!c.valid && s.valid && !(Number.isInteger(f) && f >= 2 && f < n))
+        throw new Error(`fake_rays: stop ray ${f}: a certify-only one (2..n-1) for a design only the certify level rejects`);
     }
     const M = i < 2 ? 'screen' : L, x = res(d, M);
     return { dir: dirs[i], s: x.sMin * (1 + 0.1 * (i < 2 ? i : i - 2)), stop: !x.valid && i === fault(d, M) ? { type: 'clearance', cls: 'design' } : null,
