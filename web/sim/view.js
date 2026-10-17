@@ -35,7 +35,8 @@ export function attachSim(viewer, byId, catalog, rig, kin, servo, status) {
     pending = null;
   }
 
-  function play(res, { playback = 0.25, loop = false, label = '' } = {}) {
+  // onFrame(logEntry, res) after each shown frame (e.g. a target ghost, panels).
+  function play(res, { playback = 0.25, loop = false, label = '', onFrame = null } = {}) {
     stop();
     const log = res.log, T = log[log.length - 1].t - log[0].t;
     return new Promise((done) => {
@@ -45,11 +46,12 @@ export function attachSim(viewer, byId, catalog, rig, kin, servo, status) {
         let t = ((performance.now() - start) / 1000) * playback;
         if (t > T) {
           if (pending === done) { pending = null; done(); }
-          if (!loop) { show(log[log.length - 1], res, label); return; }
+          if (!loop) { show(log[log.length - 1], res, label); onFrame?.(log[log.length - 1], res); return; }
           t %= T;
         }
         const k = Math.min(log.length - 1, Math.round(t / (log[1].t - log[0].t)));
         show(log[k], res, label);
+        onFrame?.(log[k], res);
         raf = requestAnimationFrame(frame);
       };
       frame();

@@ -1,0 +1,43 @@
+// Main-thread side of the live engine (sim/live.js worker): starts it, sends
+// the user's commands, and puts the simulated platform on the model at every
+// frame. Telemetry frames go to onFrame (panels), plans to onPlan, errors to
+// onError. The engine runs only while a live mode (Stream / Move) is on.
+const RATE = 800; // host F5 rate (Hz): docs/mechanics.md §4
+const MODEL_PERIOD = 4e-3; // s: within 2e-4 mm of the 1 ms model (tests/sim.test.mjs)
+
+export function makeLive(app, { onFrame = () => {}, onPlan = () => {}, onError = () => {} } = {}) {
+  let worker = null, scale = 1;
+
+  function start() {
+    if (worker) return;
+    const w = new Worker(new URL('../sim/live.js', import.meta.url), { type: 'module' });
+    worker = w;
+    w.onmessage = ({ data }) => {
+      if (w !== worker) return;
+      if (data.type === 'frame') {
+        app.kin.setPose(data.pose);
+        onFrame(data);
+      } else if (data.type === 'planned') onPlan(data);
+      else if (data.type === 'error') onError(data.message);
+    };
+    w.onerror = (e) => { if (w === worker) onError(`live engine failed: ${e.message}`); };
+    w.postMessage({ type: 'init', rig: app.rig, mech: app.sim.model(), servo: app.servo,
+      rate: RATE, modelPeriod: MODEL_PERIOD });
+    w.postMessage({ type: 'timescale', k: scale });
+  }
+
+  function stop() {
+    worker?.terminate();
+    worker = null;
+  }
+
+  const send = (msg) => worker?.postMessage(msg);
+  return {
+    start, stop, running: () => !!worker,
+    stream: (pose) => send({ type: 'stream', pose }),
+    move: (target, speed) => send({ type: 'move', target, speed }),
+    reset: () => send({ type: 'reset' }),
+    timescale: (k) => { scale = k; send({ type: 'timescale', k }); },
+    rate: RATE,
+  };
+}
