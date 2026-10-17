@@ -51,6 +51,18 @@ def test_a_symmetry_the_cad_does_not_have_is_left_out_and_said(scene):
     assert said[0] == "symmetry 120° left out: leg 0's crank axis lands 2.00 mm off leg 2's"  # the leg it maps onto
 
 
+def test_a_crank_axis_turned_off_its_image_is_said(scene):
+    """Leg 2's crank axis turned 1° about its point: along no leg's under the symmetries that map it."""
+    import copy
+    rig, said = copy.deepcopy(scene.rig), []
+    j = rig["legs"][2]["joints"][0]
+    d, c, s = np.array(j["dir"], float), np.cos(np.radians(1)), np.sin(np.radians(1))
+    j["dir"] = [c * d[0] - s * d[1], s * d[0] + c * d[1], d[2]]  # about z: the CAD's dirs lie in z = 0
+    G = symmetries(rig, log=said.append)
+    assert [g.name for g in G] == ["0°"] and len(said) == 5
+    assert said[0] == "symmetry 120° left out: leg 0's crank axis turns 1.0° off any leg's"
+
+
 def _images_match_the_ik(rig):
     P, G, n = Platform(rig), symmetries(rig), 0
     for p in _poses(40):

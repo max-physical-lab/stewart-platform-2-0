@@ -20,7 +20,7 @@ import numpy as np
 from .kin import DEG, euler_of, pose_T, rot
 
 MIRROR = np.diag([-1.0, 1.0, 1.0])
-AXIS_TOL = (0.5, 1e-3)  # mm off the line, 1 − |cos|: a leg's crank axis maps onto another's (the CAD: 7e-9 mm)
+AXIS_TOL = (0.5, 1e-5)  # mm off the line, 1 − |cos| (0.26°: 0.5 mm over 110 mm): a leg's crank axis maps onto another's (the CAD: 7e-9 mm)
 CENTER_TOL = 0.5  # mm: the plate center off the machine's axis moves an image's translation by at most this
 
 
@@ -59,7 +59,7 @@ def symmetries(rig: dict, log=print) -> list[Symmetry]:
                 off = [(np.linalg.norm(np.cross(p - b, w)), 1 - abs(d @ w)) for b, w in axes]
                 # by direction first (the CAD's six are 30° apart): the lines all lie in one
                 # plane and cross, so by distance alone a leg 2 mm off reads 1.5 mm off another
-                j = min(range(len(axes)), key=lambda n: (off[n][1] > AXIS_TOL[1], off[n][0])
+                j = min(range(len(axes)), key=lambda n: (False, off[n][0])
                         if off[n][1] <= AXIS_TOL[1] else (True, off[n][1]))  # none along it: the least turned
                 if off[j][1] > AXIS_TOL[1]:
                     why = why or f"leg {len(leg)}'s crank axis turns {np.degrees(np.arccos(1 - off[j][1])):.1f}° off any leg's"
