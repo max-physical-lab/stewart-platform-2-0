@@ -93,19 +93,24 @@ const WORSE = { gravity: Math.max, resT: Math.max, resR: Math.max, inertia: Math
 // Crank-side servo stiffness (N·m/rad) of a mech model (web/sim/params.js).
 export const crankStiffness = (mech, servo) => servo.kp * servo.kv * mech.rotorInertia * mech.ratio ** 2 * mech.efficiency;
 
-// Stiffness alone (IK only, no masses), worst over the poses: fullModel's
-// stiffT and stiffR (same Jacobian, same arithmetic) at a fraction of the cost.
-export function stiffness(rig, poses, k) {
+// Stiffness alone (IK only, no masses) at each pose: fullModel's stiffT and
+// stiffR (same Jacobian, same arithmetic) at a fraction of the cost; null
+// where the pose does not solve. Each pose is solved from home (P.reset), so
+// a pose's value does not depend on the other poses of the set.
+export function stiffnessEach(rig, poses, k) {
   const P = makePlatform(rig), dyn = makeDynamics(P, { legs: [], platform: null });
-  let stiffT = Infinity, stiffR = Infinity, n = 0;
-  for (const pose of poses) {
+  return poses.map((pose) => {
     P.reset();
-    if (!P.solve(pose).ok) continue;
-    let s;
-    try { s = stiffAt(dyn.crankJacobian(pose), k); } catch (e) { if (e instanceof ReachBoundary) continue; throw e; }
-    stiffT = Math.min(stiffT, s.stiffT); stiffR = Math.min(stiffR, s.stiffR); n++;
-  }
-  return n ? { stiffT, stiffR, poses: n, of: poses.length } : null;
+    if (!P.solve(pose).ok) return null;
+    try { return stiffAt(dyn.crankJacobian(pose), k); } catch (e) { if (e instanceof ReachBoundary) return null; throw e; }
+  });
+}
+
+// Worst over the poses (the min of stiffnessEach: a subset's min is >= it).
+export function stiffness(rig, poses, k) {
+  const each = stiffnessEach(rig, poses, k).filter(Boolean);
+  return each.length ? { stiffT: Math.min(...each.map((s) => s.stiffT)), stiffR: Math.min(...each.map((s) => s.stiffR)),
+    poses: each.length, of: poses.length } : null;
 }
 
 // Worst case over the reachable poses. scene: {geometries, catalog} matching

@@ -19,6 +19,11 @@
 //
 // ikRoot's s is also an upper bound of the ray's s at any fidelity: the IK
 // constraints are a subset of all constraints.
+//
+// refined (in the result): whether s came out of a bisection, the only step
+// that uses refine. An unrefined ray is the same at every refine (same
+// samples, same checks); a refined one at a higher refine continues the same
+// halvings, so its s lies in [s, s + STEP/2^refine) (design/method/certify.mjs).
 import { DEG } from '../../web/kin/math.js';
 import { jacobian, S_MAX, STEP, violation } from '../evaluate.mjs';
 
@@ -79,7 +84,7 @@ function bisect(P, C, rig, limits, at, lo, hi, stop, res, clear) {
 
 // One ray, root method -> {dir, s, stop, stab} (evaluate.mjs walk's shape).
 export function rootRay(P, C, rig, limits, d, home, { refine = 3, half, clear, verify = STEP, sMax = S_MAX } = {}) {
-  if (home) return { dir: d, s: 0, stop: home, stab: [] };
+  if (home) return { dir: d, s: 0, stop: home, stab: [], refined: false };
   const at = (s) => d.map((v, i) => v * s * half[i]), res = STEP / 2 ** refine;
   const ik = ikRoot(P, limits.table, d, { half, sMax });
   const below = (s) => (ik.hi ? s < ik.hi - 1e-9 : s <= sMax + 1e-9); // strictly below the IK stop, or up to sMax
@@ -92,17 +97,17 @@ export function rootRay(P, C, rig, limits, d, home, { refine = 3, half, clear, v
   const stab = [];
   for (const s of samples) {
     const v = violation(P, C, rig, limits, at(s), clear);
-    if (v) return { dir: d, ...bisect(P, C, rig, limits, at, lo, s, v, res, clear), stab };
+    if (v) return { dir: d, ...bisect(P, C, rig, limits, at, lo, s, v, res, clear), stab, refined: true };
     lo = s;
     if (Math.abs(s - 0.5) < 1e-9 || Math.abs(s - 1) < 1e-9) stab.push(jacobian(P, at(s)));
   }
-  if (!ik.hi) return { dir: d, s: lo, stop: null, stab };
+  if (!ik.hi) return { dir: d, s: lo, stop: null, stab, refined: false };
   // the meshes over the rest of the stretch: at the last IK-clear s (always
   // solvable; reach and branch stops have no pose beyond it)
   P.reset(); P.solve(at(lo));
   const v0 = violation(P, C, rig, limits, at(ik.s), clear);
-  if (v0) return { dir: d, ...bisect(P, C, rig, limits, at, lo, ik.s, v0, res, clear), stab };
+  if (v0) return { dir: d, ...bisect(P, C, rig, limits, at, lo, ik.s, v0, res, clear), stab, refined: true };
   // at the IK stop (within TOL): a mesh contact there is reported first
   const v = violation(P, C, rig, limits, at(ik.hi), clear);
-  return { dir: d, s: ik.s, stop: v && (v.type === 'collision' || v.type === 'clearance') ? v : v ?? ik.stop, stab };
+  return { dir: d, s: ik.s, stop: v && (v.type === 'collision' || v.type === 'clearance') ? v : v ?? ik.stop, stab, refined: false };
 }

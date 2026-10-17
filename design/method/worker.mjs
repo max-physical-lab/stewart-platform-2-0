@@ -13,7 +13,8 @@
 //              (sphere.mjs) on the IK-only s, or with mesh: on the root-method
 //              s; the direction found is then walked with the meshes
 //   home       {design, clear} -> {home}: the home pose only
-//   stiffness  {design, poses} -> worst stiffT, stiffR (IK only)
+//   stiffness  {design, poses, each} -> worst stiffT, stiffR (IK only); each:
+//              per pose ({stiffT, stiffR} or null: fullmodel.mjs stiffnessEach)
 //   full       {design, poses} -> fullModel (masses, servo; ~1 s)
 //   limits     {design, leg} -> {row, joints}: that leg's joint_limits row
 //              with the joints its stretch invalidates (legops.mjs resweep)
@@ -27,7 +28,7 @@ import { legSignature, makeLimits, sweepLimits } from '../../web/collide/limits.
 import { makePlatform } from '../../web/kin/platform.js';
 import { mechModel } from '../../web/sim/params.js';
 import { jacobian, violation, walk } from '../evaluate.mjs';
-import { crankStiffness, fullModel, stiffness } from '../fullmodel.mjs';
+import { crankStiffness, fullModel, stiffness, stiffnessEach } from '../fullmodel.mjs';
 import { loadScene } from '../scene.mjs';
 import { strip } from './pairs.mjs';
 import { makeOps, materialize, shapeOf } from './ops.mjs';
@@ -113,7 +114,7 @@ function run(task) {
     return { worst: { ...w, mesh: { s: m.s, stop: m.stop } } };
   }
   if (task.kind === 'ik') return { rays: task.dirs.map((dir) => ikRoot(P, limits.table, dir, { half: task.half })) };
-  if (task.kind === 'stiffness') return { stiffness: stiffness(d.rig, task.poses, k) };
+  if (task.kind === 'stiffness') return { stiffness: (task.each ? stiffnessEach : stiffness)(d.rig, task.poses, k) };
   if (task.kind === 'full') return { full: fullModel({ ...d, geometries: materialize(d) }, d.rig, servo, task.poses) };
   throw new Error(`unknown task kind ${task.kind}`);
 }
