@@ -32,7 +32,7 @@ HISTORY = 0.15  # s of ticks kept (> the camera latency)
 @dataclass(frozen=True)
 class KFSpec:
     meas_mm: float = 0.5  # position noise per axis: pixels + the host's pose belief
-    accel: float = 300.0  # mm/s^1.5 (√PSD), unmodeled white acceleration: velocity σ grows 300 mm/s per √s
+    accel: float = 1000.0  # mm/s^1.5 (√PSD), unmodeled white acceleration: velocity σ grows 1 m/s per √s
     bias_walk: float = 50.0  # mm/s² per √s, how fast the bias may drift
     v0: float = 500.0  # mm/s, initial velocity uncertainty
     b0: float = 300.0  # mm/s², initial bias uncertainty (~2.4° of level error)

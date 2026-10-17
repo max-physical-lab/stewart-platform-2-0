@@ -51,7 +51,7 @@ def figures(res: dict, out: Path) -> None:
 
 
 def sensing_figure(r: dict, out: Path) -> None:
-    """One axis of the open-loop trial: truth, frames (at exposure), estimate (now)."""
+    """One axis of the open-loop trial: truth, frames (when they arrive), estimate (now)."""
     apply_common_style()
     tr = r["trace"]
     t = np.array(tr["t"]) * 1e3
@@ -67,3 +67,37 @@ def sensing_figure(r: dict, out: Path) -> None:
     ax.set_ylim(y.min() - 2, y.max() + 2)
     finish(fig, ax, out, "sensing", f"Camera + filter, {r['ball']} ball",
            r"Time $t$ (ms)", r"Ball $x$ on the plate (mm)", fontsize=8, loc="best")
+
+
+def scenario_figure(res: dict, out: Path, ball: str = "golf") -> None:
+    """Distance from the target after each disturbance (balance/scenarios.py)."""
+    apply_common_style()
+    fig, ax = fig_ax()
+    for c, (key, r) in zip(TAB, ((k, v) for k, v in res.items() if k.startswith(ball + "/"))):
+        tr = r["trace"]
+        d = np.hypot(*np.array(tr["pos"]).T)
+        name = key.split("/")[1]
+        if name == "level":  # nothing to settle: where the unseen level error leaves the ball
+            label = f"level error: rests {r['final_rms']:.1f} mm off"
+        else:
+            label = f"{name}: settles in " + ("never" if r["settle"] is None else f"{r['settle']:.2f} s")
+        ax.plot(np.array(tr["t"]) * 1e3, d, "-", color=c, lw=1.1, label=label)
+    ax.axhline(5.0, color="k", lw=0.7, ls=":")
+    finish(fig, ax, out, "balance-scenarios", f"Balancer, {ball} ball (dotted: 5 mm)",
+           r"Time $t$ (ms)", r"Ball's distance from center (mm)", fontsize=8, loc="upper right")
+
+
+def montecarlo_figure(res: dict, out: Path) -> None:
+    """Settle time of every Monte Carlo trial, by disturbance (balance/montecarlo.py)."""
+    apply_common_style()
+    fig, ax = fig_ax()
+    kinds = sorted({r["case"]["kind"] for r in res["trials"]})
+    labels = []
+    for i, (c, kind) in enumerate(zip(TAB, kinds)):
+        rs = [r for r in res["trials"] if r["case"]["kind"] == kind]
+        ok = [r["settle"] * 1e3 for r in rs if r["settle"] is not None and not r["lost"]]
+        ax.plot(ok, np.full(len(ok), i) + np.linspace(-0.25, 0.25, len(ok)), "o", ms=2.5, color=c)
+        labels.append(f"{kind}\n{len(ok)}/{len(rs)}")
+    ax.set_yticks(range(len(kinds)), labels)
+    finish(fig, ax, out, "balance-montecarlo", f"Monte Carlo, {len(res['trials'])} trials",
+           r"Settle time to 5 mm (ms)", "Disturbance", legend=False)

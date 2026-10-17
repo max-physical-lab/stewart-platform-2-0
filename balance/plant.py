@@ -70,6 +70,7 @@ class Plant:
         self.servos = [Servo(self.servo_p, 0.0, td[i]) for i in range(self.n)]
         self.target, self.q_target = HOME.copy(), self.q0.copy()
         self.offset = np.zeros(6)  # added to every command, unknown to the host: a mis-leveled home
+        self.push = np.zeros(3)  # N (world) on the ball's center: a disturbance (a finger, wind)
         self.s, self.next_host, self.alpha = 0, 0.0, np.zeros(self.n)
         mujoco.mj_forward(self.m, self.d)
         self.synced = True
@@ -101,6 +102,7 @@ class Plant:
         d.ctrl[:] = self.j0 * self.alpha
         if self.ball:
             drag(self.m, d, self.ball)
+            d.xfrc_applied[self.m.body("ball").id, :3] += self.push
         mujoco.mj_step(self.m, d)
         self.s += 1
         self.synced = False
@@ -147,6 +149,14 @@ class Plant:
     def placed(self) -> bool:
         """The ball is in play (place_ball), not parked."""
         return bool(self.ball) and self.m.geom_contype[self.m.geom("ball").id] != 0
+
+    def kick(self, dv_mm_s) -> None:
+        """Add dv (plate frame, mm/s; (2,) or (3,)) to the ball's velocity: a flick."""
+        R, _ = self.plate_frame()
+        j = self.m.joint("ball")
+        dv = np.zeros(3)
+        dv[:len(dv_mm_s)] = dv_mm_s
+        self.d.qvel[j.dofadr[0]:j.dofadr[0] + 3] += R @ dv * MM
 
     def ball_state(self) -> dict:
         """Ball on the plate, in the plate frame: position (mm; z = gap from the

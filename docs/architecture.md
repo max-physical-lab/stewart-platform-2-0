@@ -56,6 +56,7 @@ mech/（Python）
 | 物理模型 | `twin/mjcf.py`（拓撲、伺服、阻尼）、`twin/mass.py` | `stewart.xml` 是生成物；`tests/test_mjcf.py` 用 web/kin（node，`tests/ik_poses.mjs`）驗證 |
 | 球平衡 plant | `balance/`（`plant.py` 把 `stewart.xml` 換上擬合伺服、反射慣量與球；`kin.py`、`servo.py`、`params.py` 是 web/kin、web/sim 的 Python 移植） | `tests/test_balance_parts.py` 逐件比對 JS；`balance/validate.py` 與 JS 模擬對照平台運動、與解析解對照球（docs/simulation.md 末節） |
 | 球的量測與估測 | `balance/camera.py`（針孔 + 壓克力側移，與 `twin/camera.py` 同一套 rig.json `camera`）、`sensor.py`、`estimator.py`、`loop.py` | `tests/test_balance_sensing.py`；`balance/sensing.py` 開迴路對真值（docs/simulation.md「相機與估測」） |
+| 球平衡控制 | `balance/control.py`（積分器鏈 LQR，傾斜繞「不拋球」的支點）、`scenarios.py`（擾動、指標）、`montecarlo.py` | `tests/test_balance_control.py`；docs/simulation.md「平衡器」 |
 | 軸承 | `cad/608zz.step`（供應商模型）、`twin/bearings.py` | 座孔由 CAD 量；質量以規格 12 g 為準，build 核對 |
 | 表面處理預設 | `twin/catalog.py` 的 `FINISHES` | 顏色一律來自 CAD；body 名含 `(transparent)` → `clear`（透明） |
 | 頂板設計 | `cad/plate_design.json`（r、β、曲柄延伸 e、半徑） | 由 `design/threshold.mjs` + `select.mjs` 選出（β 上限 = 對間最小夾角的一半，`variant.mjs` betaMax）；build 依它重建頂板並外移曲柄（`rig.json` 的 `crank_extension`）；study 的 e 是總延伸，從建好的 rig 再往外推。半徑是工廠規格（Ø280），build 量出寫進 `rig.json` 的 `platform.radius`；study 的設計預設用頂座外緣 + 3 mm 的最小圓盤，`--radius` 指定規格尺寸，baseline 一律用建好的半徑 |

@@ -1,0 +1,78 @@
+"""The balancer (balance/control.py) and its trials (balance/scenarios.py)."""
+
+import numpy as np
+import pytest
+
+from balance.control import Balancer, ControlSpec, fit_lag, gains, pivot, tilt_for
+from balance.estimator import ball_accel
+from balance.kin import pose_rotation
+from balance.plant import Plant
+from balance.scenarios import NAMED, run
+
+
+def test_the_lqr_closes_a_stable_loop():
+    K = gains(ControlSpec())
+    A = np.diag([1.0, 1.0, 1.0], 1)
+    B = np.array([0, 0, 0, 1.0])
+    assert np.linalg.eigvals(A - np.outer(B, K)).real.max() < 0
+
+
+def test_tilt_for_inverts_ball_accel_and_caps_the_tilt():
+    k = 0.4
+    for a in ([300, -500], [-900, 0], [0, 1200]):
+        roll, pitch = tilt_for(np.array(a, float), k, 12.0)
+        assert ball_accel([0, 0, 0, roll, pitch, 0], k) == pytest.approx(a, abs=1e-9)
+    roll, pitch = tilt_for(np.array([1e5, 1e5]), k, 12.0)
+    normal = pose_rotation(roll, pitch, 0)[:, 2]
+    assert np.degrees(np.arccos(normal[2])) == pytest.approx(12.0, abs=1e-9)
+
+
+def test_balancer_turns_the_plate_about_its_pivot():
+    p = Plant("golf")
+    c = pivot(p)
+    assert c[2] == pytest.approx(p.plate_top + 1.4 * p.ball.radius * 1e3)
+    bal = Balancer(p.ball.k, c)
+    bal.a = np.array([600.0, -400.0])
+    pose = bal(0.0, {"ok": False})
+    R = pose_rotation(*pose[3:])
+    assert R @ c + pose[:3] == pytest.approx(c, abs=1e-9)  # the pivot stays put
+
+
+def _tilt_kick(about: np.ndarray) -> float:
+    """Ball resting at the center; the plate pitches 0 -> 6° in 60 ms about
+    `about` (plate frame). Its velocity on the plate at the end, minus the
+    rolling-down part, mm/s."""
+    p = Plant("golf")
+    p.place_ball((0, 0))
+    p.advance(0.05)
+    t0 = p.t
+    while p.t < t0 + 0.06:
+        if p.host_due:
+            th = 6.0 * (p.t - t0) / 0.06
+            R = pose_rotation(0, th, 0)
+            p.command([*(about - R @ about), 0, th, 0])
+        p.step()
+    v = p.ball_state()["vel"][0]
+    gravity = 9810 * np.sin(np.radians(3)) / 1.4 * 0.06  # mean tilt 3° over 60 ms
+    return abs(v - gravity)
+
+
+def test_turning_about_the_pivot_does_not_throw_the_ball():
+    # (1+k)·s̈ = (h + (1+k)·r)·θ̈ + …: about the pose origin (h = 43 mm) the ramp's
+    # start and stop kick the ball; about the pivot they cancel
+    p = Plant("golf")
+    origin = _tilt_kick(np.zeros(3))
+    about_pivot = _tilt_kick(pivot(p))
+    assert origin > 50 and about_pivot < 0.2 * origin
+
+
+def test_the_fitted_lag_is_a_few_milliseconds():
+    lag = fit_lag(lambda: Plant("golf"))
+    assert lag["gain"] == pytest.approx(1.0, abs=0.02) and 0.002 < lag["tau"] < 0.008
+
+
+@pytest.mark.parametrize("name", ["offset", "flick"])
+def test_the_balancer_catches_the_ball(name):
+    m, _ = run(NAMED[name], "golf", seed=1)
+    assert not m["lost"] and m["settle"] is not None and m["settle"] < 1.2
+    assert m["final_rms"] < 0.5 and m["hop"] < 1.0 and m["peak_tilt"] <= 12.0 + 0.05

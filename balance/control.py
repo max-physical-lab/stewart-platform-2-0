@@ -1,0 +1,163 @@
+"""The balancer: LQR on the estimated ball state, by tilting the plate.
+
+Per plate axis the host's model is a chain of integrators,
+    ṗ = v,   v̇ = a + b,   ȧ = w
+a: the ball's acceleration the tilt gives, b: the filter's bias
+(balance/estimator.py), w: the input, how fast the tilt changes. The plate
+follows `a` within ~4 ms (fit_lag), so a is the controller's own state and
+the tilt it streams is continuous: the servos follow it, and the host's
+belief of the pose (sensor, filter) stays true. A step in the tilt instead
+overshoots ~20 % and, through a wrong belief, corrupts the estimate it is
+computed from (tried: the loop chatters at the cap).
+With z = [∫(p − r), p − r, v, a + b] the law is w = −K·z: LQR, K from the
+continuous Riccati equation, Bryson weights Q = diag(1/i², 1/e², 1/v², 1/a²),
+R = 1/j². The integral removes what the filter's bias has not learned yet
+(the bias learns a level error over seconds); it runs only within `i_band`
+of the target and not at the tilt cap (no windup).
+
+Limits on w, so the servos follow and the ball stays on the plate:
+- `slew`: |θ̇|;
+- θ̈ ≤ lift·g/max(s, s_min): the plate under a ball s mm from the center
+  falls at s·θ̈; past g the ball leaves it (0.7–1.2 mm hops at reversals and
+  at the cap, before this limit). Near the center it is loose, so the
+  limit never acts on the loop's own small, fast corrections;
+- braking before `tilt_max`: the outward rate ≤ √(2·θ̈_max·room left).
+
+The acceleration maps to the tilt exactly (yaw 0, R = Ry(pitch)·Rx(roll)):
+    a = g/(1+k)·(sin pitch, −sin roll·cos pitch),
+capped at `tilt_max` (the plate's normal within that cone).
+
+Where the plate turns matters as much as how far. A ball rolling on a plate
+that pitches by θ about a point h below its top obeys (Lagrange, per axis;
+s along the plate, r the ball's radius)
+    (1+k)·s̈ = (h + (1+k)·r)·θ̈ + s·θ̇² − g·sin θ.
+The pose's own origin is 43 mm under the top: a brisk tilt (θ̈ ~ 100 rad/s²)
+would throw the ball at ~5 m/s², four times what the tilt itself gives. So
+every tilt turns about the point h = −(1+k)·r, i.e. (1+k)·r above the top
+(`pivot`, plate frame): the θ̈ term vanishes and the filter's input model
+(gravity alone) holds. The pivot costs a translation (I − R)·c: ~15 mm at 12°.
+
+fit_lag: the platform's tilt lag on the plant (the phase of the pose against
+a commanded sine, as a first-order lag): the host's expected pose for the
+filter's input (balance/loop.py Trial.lag).
+
+Units: mm, s, deg (poses).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+from scipy.linalg import solve_continuous_are
+
+from .estimator import G_MM, ball_accel
+from .kin import pose_rotation
+
+DEG = np.pi / 180
+
+
+@dataclass(frozen=True)
+class ControlSpec:
+    i: float = 3.0  # mm·s } Bryson weights: errors of equal cost
+    e: float = 10.0  # mm
+    v: float = 200.0  # mm/s
+    a: float = 1000.0  # mm/s²
+    j: float = 5e3  # mm/s³ (the tilt's rate)
+    slew: float = 100.0  # deg/s, cap on the tilt's rate
+    lift: float = 0.5  # × g: the plate under a ball s mm out falls at s·θ̈; past g the ball
+    #   hops off (0.7–1.2 mm at the cap and at reversals), so θ̈ ≤ lift·g/max(s, s_min)
+    s_min: float = 10.0  # mm
+    i_band: float = 10.0  # mm: the integral runs only this close to the target
+    tilt_max: float = 12.0  # deg, cap on the tilt
+    target: tuple[float, float] = (0.0, 0.0)  # mm, where the ball should rest
+
+
+def gains(spec: ControlSpec) -> np.ndarray:
+    """K (4,) of w = −K·[∫(p − r), p − r, v, a + b] for the integrator chain."""
+    A = np.diag([1.0, 1.0, 1.0], 1)
+    B = np.array([[0], [0], [0], [1.0]])
+    Q = np.diag([1 / spec.i ** 2, 1 / spec.e ** 2, 1 / spec.v ** 2, 1 / spec.a ** 2])
+    R = np.array([[1 / spec.j ** 2]])
+    P = solve_continuous_are(A, B, Q, R)
+    return (np.linalg.solve(R, B.T @ P))[0]
+
+
+def tilt_for(a: np.ndarray, k: float, tilt_max: float) -> tuple[float, float]:
+    """(roll, pitch) deg whose plate gives a ball the plate-frame acceleration a (mm/s²)."""
+    n = a * (1 + k) / G_MM  # (sin pitch, −sin roll·cos pitch): the plate normal's tilt
+    cap = np.sin(tilt_max * DEG)
+    if np.hypot(*n) > cap:
+        n = n * cap / np.hypot(*n)
+    pitch = np.arcsin(n[0])
+    roll = np.arcsin(-n[1] / np.cos(pitch))
+    return roll / DEG, pitch / DEG
+
+
+def _clip(v: np.ndarray, cap: float) -> np.ndarray:
+    n = np.hypot(*v)
+    return v if n <= cap else v * cap / n
+
+
+def pivot(plant) -> np.ndarray:
+    """The point (plate frame, mm) a tilt turns about: (1+k)·r above the plate top."""
+    b = plant.ball
+    return np.array([0.0, 0.0, plant.plate_top + (1 + b.k) * b.radius * 1e3])
+
+
+class Balancer:
+    """Policy for balance/loop.py Trial: (t, estimate) -> pose."""
+
+    def __init__(self, k: float, pivot_mm, spec: ControlSpec = ControlSpec()):
+        self.k, self.spec = k, spec
+        self.K = gains(spec)
+        self.r = np.asarray(spec.target, float)
+        self.c = np.asarray(pivot_mm, float)
+        self.a = np.zeros(2)  # mm/s², the acceleration the streamed tilt gives
+        self.ie = np.zeros(2)  # mm·s, ∫(p − r)
+        self.a_cap = G_MM / (1 + k) * np.sin(spec.tilt_max * DEG)
+        self.w_cap = G_MM / (1 + k) * spec.slew * DEG  # at small tilts
+        self.w = np.zeros(2)  # mm/s³, the rate a changes at (∝ θ̇)
+        self.t = None
+
+    def __call__(self, t: float, est: dict) -> np.ndarray:
+        dt = 0.0 if self.t is None else t - self.t
+        self.t = t
+        if est["ok"]:
+            e = est["pos"] - self.r
+            capped = np.hypot(*self.a) >= self.a_cap * 0.999
+            if np.hypot(*e) < self.spec.i_band and not capped:  # conditional integration: no windup
+                self.ie = self.ie + e * dt
+            z = np.stack([self.ie, e, est["vel"], self.a + est["bias"]])  # (4 states, 2 axes)
+            w = -self.K @ z
+            theta_dd = self.spec.lift * G_MM / max(np.hypot(*est["pos"]), self.spec.s_min)  # rad/s²
+            dw = G_MM / (1 + self.k) * theta_dd  # mm/s⁴
+            w = _clip(w, self.w_cap)
+            n = np.hypot(*self.a)
+            if n > 0:  # brake before the tilt cap: outward rate ≤ √(2·dw·room left)
+                u = self.a / n
+                excess = w @ u - np.sqrt(2 * dw * max(0.0, self.a_cap - n))
+                if excess > 0:
+                    w = w - excess * u
+            self.w = self.w + _clip(w - self.w, dw * dt)
+            self.a = _clip(self.a + self.w * dt, self.a_cap)
+        roll, pitch = tilt_for(self.a, self.k, self.spec.tilt_max)
+        return np.array([*(self.c - pose_rotation(roll, pitch, 0) @ self.c), roll, pitch, 0])
+
+
+def fit_lag(make_plant, f: float = 4.0, amp: float = 3.0, settle: float = 0.5, cycles: int = 4) -> dict:
+    """Roll sine at f Hz on a fresh plant; the pose's phase -> τ = tan(−φ)/(2πf)."""
+    p = make_plant()
+    t_end = settle + cycles / f
+    ts, ys = [], []
+    while p.t < t_end:
+        if p.host_due:
+            p.command([0, 0, 0, amp * np.sin(2 * np.pi * f * p.t), 0, 0])
+        p.step()
+        if p.t > settle and p.s % 5 == 0:
+            ts.append(p.t)
+            ys.append(p.pose()[3])
+    t, y = np.array(ts), np.array(ys)
+    z = 2 * np.mean(y * np.exp(-2j * np.pi * f * t)) / (-1j * amp)  # pose / command
+    phase = float(np.angle(z))
+    return {"f": f, "gain": float(abs(z)), "phase_deg": phase / DEG, "tau": float(np.tan(-phase) / (2 * np.pi * f))}

@@ -1,0 +1,127 @@
+"""The balancer against disturbances: one trial, its metrics, the named set.
+
+Every trial: a fresh plant, the hidden level error set (`level`, deg, roll
+and pitch: Plant.offset), 0.3 s to settle at home, then the ball, the camera
+and filter (balance/loop.py), the balancer (balance/control.py) and the
+disturbance. Disturbances (plate frame, mm, s):
+- offset: let go at rest at `xy`;
+- flick: centered, then a kick of `speed` mm/s along `angle` deg at 0.5 s;
+- push: centered, then a force on the ball's center from 0.5 s for `hold` s,
+  sized to roll it at `accel` mm/s² on a level plate, F = m(1+k)·accel;
+- drop: from `height` above the plate at `xy`, moving at `v` (mm/s);
+- level: centered, nothing else (the level error alone).
+
+Metrics, from the disturbance on: `settle` s until the ball stays within
+SETTLE_MM of the target (None: never), `max_r` mm, `final_rms` mm over the
+last 0.5 s, `peak_tilt` deg commanded, `hop` mm the largest gap under the
+ball once it has landed, `lost` (off the plate).
+
+    uv run python -m balance.scenarios [-o design/out/balance]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+
+from .control import Balancer, ControlSpec, fit_lag, pivot
+from .estimator import KFSpec
+from .loop import Trial
+from .plant import Plant
+from .sensor import CameraSpec
+
+ROOT = Path(__file__).resolve().parent.parent
+SETTLE_MM = 5.0
+WARMUP = 0.3  # s at home before the ball
+DURATION = 3.0
+LAND = 0.3  # s after a drop before hops count
+
+NAMED = {
+    "offset": {"kind": "offset", "xy": [60, -40]},
+    "flick": {"kind": "flick", "speed": 400, "angle": 30},
+    "push": {"kind": "push", "accel": 600, "angle": 120, "hold": 0.5},
+    "drop": {"kind": "drop", "xy": [30, 20], "height": 30, "v": [150, -80]},
+    "level": {"kind": "level", "level": [1.5, -1.0]},
+}
+
+_LAG = {}
+
+
+def lag(ball: str) -> float:
+    if ball not in _LAG:
+        _LAG[ball] = fit_lag(lambda: Plant(ball))["tau"]
+    return _LAG[ball]
+
+
+def run(case: dict, ball: str = "golf", camera: CameraSpec = CameraSpec(), kf: KFSpec = KFSpec(),
+        control: ControlSpec = ControlSpec(), seed: int = 0, duration: float = DURATION) -> tuple[dict, dict]:
+    """One trial: (metrics, log)."""
+    p = Plant(ball)
+    p.offset[3:5] = case.get("level", [0.0, 0.0])
+    p.advance(WARMUP)
+    kind, t0 = case["kind"], p.t
+    events, start = [], 0.0
+    if kind == "offset":
+        p.place_ball(case["xy"])
+    elif kind == "drop":
+        p.place_ball(case["xy"], case["height"], [*case["v"], 0])
+    else:
+        p.place_ball((0, 0))
+    u = np.array([np.cos(np.radians(case.get("angle", 0))), np.sin(np.radians(case.get("angle", 0)))])
+    if kind == "flick":
+        start = 0.5
+        events = [(t0 + start, lambda q: q.kick(case["speed"] * u))]
+    elif kind == "push":
+        start = 0.5
+        R, _ = p.plate_frame()
+        force = p.ball.mass * (1 + p.ball.k) * case["accel"] * 1e-3 * (R @ [*u, 0])
+        events = [(t0 + start, lambda q: q.push.__setitem__(slice(None), force)),
+                  (t0 + start + case["hold"], lambda q: q.push.__setitem__(slice(None), 0.0))]
+    trial = Trial(p, Balancer(p.ball.k, pivot(p), control), camera=camera, kf=kf, lag=lag(ball),
+                  seed=seed, events=events)
+    log = trial.run(duration)
+    log["t"] = log["t"] - t0
+    return metrics(log, p, start, landing=LAND if kind == "drop" else 0.0, target=control.target), log
+
+
+def metrics(log: dict, p: Plant, start: float, landing: float = 0.0, target=(0.0, 0.0)) -> dict:
+    t = log["t"]
+    r = np.hypot(*(log["pos"] - np.asarray(target)).T)
+    after = t >= start
+    out = np.where(after & (r > SETTLE_MM))[0]
+    settle = 0.0 if not len(out) else (None if out[-1] == len(t) - 1 else float(t[out[-1] + 1] - start))
+    edge = p.m.geom("plate").size[0] * 1e3
+    lost = bool(np.hypot(*log["pos"][-1]) > edge or log["gap"][-1] < -5)
+    tilt = np.hypot(log["cmd"][:, 3], log["cmd"][:, 4])
+    last = t >= t[-1] - 0.5
+    return {"settle": settle, "max_r": float(r[after].max()), "final_rms": float(np.sqrt(np.mean(r[last] ** 2))),
+            "peak_tilt": float(tilt[after].max()), "hop": float(log["gap"][t >= start + landing].max()),
+            "lost": lost}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("-o", "--out", type=Path, default=ROOT / "design" / "out" / "balance")
+    args = ap.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    res = {}
+    for ball in ("golf", "pingpong"):
+        for name, case in NAMED.items():
+            m, log = run(case, ball, seed=1)
+            res[f"{ball}/{name}"] = {"case": case, **m, "trace": {
+                "t": log["t"][::2].tolist(), "pos": log["pos"][::2].tolist(), "est": log["est_pos"][::2].tolist(),
+                "tilt": log["cmd"][::2, 3:5].tolist(), "gap": log["gap"][::2].tolist()}}
+            s = "never" if m["settle"] is None else f"{m['settle']:.2f} s"
+            print(f"{ball:9}{name:7} settle {s:>7}  max r {m['max_r']:5.1f} mm  final {m['final_rms']:.2f} mm  "
+                  f"tilt ≤ {m['peak_tilt']:4.1f}°  hop {m['hop']:.2f} mm{'  LOST' if m['lost'] else ''}")
+    (args.out / "scenarios.json").write_text(json.dumps(res))
+    from .plots import scenario_figure
+    scenario_figure(res, args.out)
+    print(f"-> {args.out}")
+
+
+if __name__ == "__main__":
+    main()

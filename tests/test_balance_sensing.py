@@ -49,11 +49,11 @@ def test_mounts_hide_the_ball_only_where_they_are():
     assert not s.sight.visible(p.d, p.ball_state()["world"])
 
 
-def _feed(latency: float, seed: int = 3, until: float = 2.0) -> BallKF:
+def _feed(latency: float, seed: int = 3, until: float = 2.0, spec: KFSpec = KFSpec()) -> BallKF:
     """A ball with a constant 400 mm/s² push the model does not know; frames
     on the ticks where 120 Hz meets 800 Hz (every 1/40 s), late by `latency`,
     exposed until 50 ms before `until` so that every one has arrived."""
-    rng, kf = np.random.default_rng(seed), BallKF(0.4, KFSpec())
+    rng, kf = np.random.default_rng(seed), BallKF(0.4, spec)
     dt, frame, pending = 1 / 800, 1 / 120, []
     truth = lambda t: np.array([20 + 30 * t + 200 * t * t, -10 - 15 * t])  # noqa: E731
     noise = {}
@@ -74,8 +74,10 @@ def test_late_frames_give_the_same_estimate_as_timely_ones():
 
 
 def test_the_filter_learns_an_unmodeled_push():
-    # slowly (the white-acceleration allowance takes most of it at first): ~90 % by 6 s
-    s = _feed(0.02, until=6.0).state()
+    # slowly, and the slower the more white acceleration the filter allows (the
+    # default 1000 lets flicks pass as velocity; the balancer integrates the rest):
+    # at 300, ~90 % by 6 s
+    s = _feed(0.02, until=6.0, spec=KFSpec(accel=300)).state()
     assert s["bias"] == pytest.approx([400, 0], abs=60)  # mm/s²
     assert s["vel"] == pytest.approx([30 + 400 * 6.0, -15], abs=30)  # ~12 mm/s rms over seeds
 
@@ -83,8 +85,8 @@ def test_the_filter_learns_an_unmodeled_push():
 def test_open_loop_sensing_is_sharp_and_beats_the_latest_frame():
     r = check("golf", "command", duration=1.2)
     assert r["seen"] == 1.0
-    assert max(r["frame_rms"]) < 0.2 and max(r["est_rms"]) < 0.3 and max(r["vel_rms"]) < 8
-    assert min(r["latest_rms"]) > 3 * max(r["est_rms"])  # the latency is compensated
+    assert max(r["frame_rms"]) < 0.2 and max(r["est_rms"]) < 0.3 and max(r["vel_rms"]) < 10
+    assert min(r["latest_rms"]) > 2.5 * max(r["est_rms"])  # the latency is compensated (~4×)
 
 
 def test_a_parked_ball_is_not_seen():
