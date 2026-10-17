@@ -83,10 +83,12 @@ test('a point is not dropped while the next β could carry a higher Q', async ()
   assert.ok(out.certify.length < 5, `${out.certify.length} of 5 points certified`);
 });
 
-// Certifier worlds on lattice points: D[id][k] = {home, s, fault, cached}
-// (home 'home': its home check fails; s: every ray's s, or per ray; fault: a
-// ray that stops plate-caused; cached: certify rays known before any run).
-// Unit stiffness everywhere and a unit baseline: B = s̄².
+// Certifier worlds on lattice points: D[id][k] = {home, s, fault, cached,
+// screen, ik} (home 'home': its home check fails; s: every certify ray's s,
+// or per ray; fault: a ray that stops plate-caused; cached: certify rays
+// known before any run; screen: the two screen rays, refined, {s, hi}; ik:
+// per ray its IK-only stop). Unit stiffness everywhere and a unit baseline:
+// B = s̄².
 function cworld(D, { n = 24, workers = 2 } = {}) {
   const dirs = Array.from({ length: n }, (_, i) => [0, 1, 2, 3, 4, 5].map((k) => (k === i % 6 ? (i % 12 < 6 ? 1 : -1) * (1 + Math.floor(i / 12)) : 0)));
   const of = (d) => D[d.id][d.k];
@@ -96,8 +98,10 @@ function cworld(D, { n = 24, workers = 2 } = {}) {
   const ev = {
     levels: { screen: { dirs: dirs.slice(0, 2), method: 'root' }, certify: { dirs, method: 'root' } }, workers,
     home: async (d) => ({ home: { violation: !d.baseline && of(d).home === 'home' ? { cls: 'design' } : null } }),
-    ik: async () => dirs.map(() => ({ s: Infinity })),
-    peek: async (d, L) => (L === 'screen' ? [null, null] : dirs.map((_, i) => (of(d).cached?.includes(i) ? ray(d, i) : null))),
+    ik: async (d) => dirs.map((_, i) => ({ s: of(d).ik?.[i] ?? Infinity })),
+    peek: async (d, L) => (L === 'screen'
+      ? [0, 1].map((i) => (of(d).screen?.[i] ? { dir: dirs[i], ...of(d).screen[i], stop: { type: 'collision', cls: 'range' }, stab: [], refined: true } : null))
+      : dirs.map((_, i) => (of(d).cached?.includes(i) ? ray(d, i) : null))),
     rays: async (d, L, idx) => { const out = dirs.map(() => null); for (const i of idx) out[i] = ray(d, i); return out; },
     stiffEach: async (d, poses) => poses.map(() => unit),
     coverage: async () => ({ rays: dirs.map((dir, i) => ({ dir, s: 1 + 0.01 * i, stop: null })) }), // the baseline: order 0, 1, …
@@ -158,4 +162,23 @@ test('k moves: a stop at β_k+1 is reported, a dead β_k+1 is not a stop, a stop
   assert.ok(!w.calls.some(([id]) => id === 'h'));
   assert.deepEqual(c.shifts, [{ from: 1, to: 3 }]);
   assert.deepEqual(w.C.violations().map((v) => [v.id, v.rise]), [['c', 2]], 'two steps above its screen boundary: premise (2) broken');
+});
+
+// Before any certify ray: a refined screen ray caps its certify s at hi, an
+// empty bisection (s_S > hi) at s_S itself, the IK-only stop at its s + TOL.
+test('caps: the screen ray\'s hi, or its s when its bisection was empty, and the IK stop + TOL', async () => {
+  const at = (s, i) => Object.assign(new Array(24).fill(1), { [i]: s });
+  const w = cworld({
+    hi: [{ home: 'home', s: 1 }, { s: at(0.505, 0), screen: [{ s: 0.5, hi: 0.51 }] }, { s: 1 }],
+    empty: [{ home: 'home', s: 1 }, { s: at(0.45, 1), screen: [null, { s: 0.45, hi: 0.44 }] }, { s: 1 }],
+    ik: [{ home: 'home', s: 1 }, { s: at(0.55, 2), ik: at(0.55, 2) }, { s: 1 }],
+    nohi: [{ home: 'home', s: 1 }, { s: 1, screen: [{ s: 0.5 }] }, { s: 1 }],
+  });
+  for (const [id, cap, q] of [['hi', 0.51, 0.505], ['empty', 0.45, 0.45], ['ik', 0.55 + 1e-6, 0.55]]) {
+    await w.add(id, 1);
+    const B = w.events.find((e) => e.ev === 'certify-add' && e.id === id).B;
+    assert.equal(B, cap ** 2, id);
+    assert.ok(B >= q ** 2, `${id}: the bound ${B} below the certify Q ${q ** 2}`);
+  }
+  await assert.rejects(w.add('nohi', 1), /without hi/, 'a refined root screen ray needs its hi');
 });

@@ -7,7 +7,7 @@
 //              ([a, b, kind], names without legs/leg_i/ or @leg_i: pairs.mjs
 //              strip; the home check is full)
 //   ik         {design, dirs, half} -> {rays: [{s, stop}]}: the IK-only stop
-//              of each ray (rays.mjs ikRoot; an upper bound of its s)
+//              of each ray (rays.mjs ikRoot; an upper bound of its s within TOL)
 //   worst      {design, seeds, half, clear, refine, verify, mesh} -> {worst}:
 //              least-reach direction by pattern search from the seed rays
 //              (sphere.mjs) on the IK-only s, or with mesh: on the root-method

@@ -2,7 +2,8 @@
 // certify.mjs), on the built twin's meshes: a screen ray that never bisected
 // (rays.mjs `refined`) is the certify ray exactly, so the evaluator reuses
 // it; a refined one lands at the certify level in [s_S, hi_S), hi_S its
-// bisection's last violated s (< s_S + STEP/2^refine_S);
+// bisection's last violated s (<= s_S + STEP/2^refine_S; an empty bisection,
+// s_S > hi_S, lands on s_S);
 // and the per-pose stiffness's minimum is the stiffness of the pose set.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,7 +40,8 @@ test('unrefined screen rays are the certify rays; refined ones bracket them', as
     screen.rays.forEach((r, i) => {
       const c = fresh.rays[i];
       assert.deepEqual(c.dir, r.dir);
-      if (r.refined) assert.ok(c.s >= r.s && c.s < r.hi && r.hi <= r.s + ds * (1 + 1e-9), `ray ${i}: certify ${c.s} vs screen [${r.s}, ${r.hi})`);
+      if (r.refined && r.hi < r.s) assert.equal(c.s, r.s, `ray ${i}: an empty bisection`);
+      else if (r.refined) assert.ok(c.s >= r.s && c.s < r.hi && r.hi <= r.s + ds * (1 + 1e-9), `ray ${i}: certify ${c.s} vs screen [${r.s}, ${r.hi})`);
       else assert.equal(c.s, r.s);
     });
     const poses = reachPoses(fresh.rays, spec.task.half), each = await a.stiffEach(d, poses), all = await a.score(d, 'certify');

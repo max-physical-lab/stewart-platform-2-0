@@ -17,15 +17,17 @@
 // found in the same bracket; an IK stop gets its exact root instead of a
 // bisection (refine mesh checks saved per IK-limited ray).
 //
-// ikRoot's s is also an upper bound of the ray's s at any fidelity: the IK
-// constraints are a subset of all constraints.
+// ikRoot's s is also an upper bound of the ray's s at any fidelity, within
+// TOL (a mesh sample can fall in (ik.s, ik.hi)): the IK constraints are a
+// subset of all constraints.
 //
 // refined (in the result): whether s came out of a bisection, the only step
 // that uses refine. An unrefined ray is the same at every refine (same
 // samples, same checks); a refined one at a higher refine continues the same
 // halvings, so its s there lies in [s, hi) — hi (in the result): the
-// bisection's last violated s, < s + STEP/2^refine (design/method/certify.mjs).
-// The IK-only stop bounds s within TOL: a sample can fall in (ik.s, ik.hi).
+// bisection's last violated s, <= s + STEP/2^refine (design/method/certify.mjs).
+// One bisection is empty: a clear sample in (ik.s, ik.hi) above a violating
+// ik.s gives s > hi, the same s at every refine.
 import { DEG } from '../../web/kin/math.js';
 import { jacobian, S_MAX, STEP, violation } from '../evaluate.mjs';
 
@@ -85,7 +87,8 @@ function bisect(P, C, rig, limits, at, lo, hi, stop, res, clear) {
   return { s: lo, stop, hi };
 }
 
-// One ray, root method -> {dir, s, stop, stab} (evaluate.mjs walk's shape).
+// One ray, root method -> {dir, s, stop, stab, refined, hi} (evaluate.mjs
+// walk's shape; hi only when refined).
 export function rootRay(P, C, rig, limits, d, home, { refine = 3, half, clear, verify = STEP, sMax = S_MAX } = {}) {
   if (home) return { dir: d, s: 0, stop: home, stab: [], refined: false };
   const at = (s) => d.map((v, i) => v * s * half[i]), res = STEP / 2 ** refine;

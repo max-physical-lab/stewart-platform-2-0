@@ -10,8 +10,9 @@
 //       screen ray with s_S >= 1 (its certify s is >= s_S, and the reach
 //       poses clamp s at 1: fullmodel.mjs reachPoses)
 //   s̄   min over D's certify rays of: s (R and the reproduced rays: exact);
-//       the other screen rays' hi (the certify bisection continues the
-//       screen's halvings below it; walk rays: s_S + STEP/2^refine_S); the
+//       the other screen rays' max(hi, s_S) (the certify bisection continues
+//       the screen's halvings below hi; an empty one, s_S > hi, gives s_S at
+//       every refine: rays.mjs; walk rays: s_S + STEP/2^refine_S); the
 //       IK-only stop + TOL (root method); S_MAX
 // Proof: Kt_C, Kr_C are minima over D's certify reach poses and P is a subset
 // (a pose's stiffness does not depend on the other poses: stiffnessEach);
@@ -89,12 +90,19 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
     scr.forEach((ray) => {
       const i = ray ? cIndex.get(r9(ray.dir)) : undefined;
       if (i === undefined || cert[i]) return;
-      st.cap[i] = Math.min(st.cap[i], ray.hi ?? ray.s + ds);
+      st.cap[i] = Math.min(st.cap[i], capOf(ray));
       if (ray.s >= 1) extra.push(...posesOf(ray, 1));
     });
     if (extra.length) absorbStiff(st, await ev.stiffEach(d, extra));
     await absorb(st, cert.flatMap((ray, i) => (ray ? [i] : [])), cert);
     return st;
+  }
+  // a screen ray's certify s is at most this (header)
+  function capOf(ray) {
+    if (!root) return ray.s + ds;
+    if (ray.refined === false) return ray.s; // the certify ray itself
+    if (ray.hi === undefined) throw new Error(`certify: refined root screen ray without hi (dir ${ray.dir})`);
+    return Math.max(ray.hi, ray.s);
   }
   function absorbStiff(st, each) {
     for (const x of each) if (x) { st.t = Math.min(st.t, x.stiffT); st.r = Math.min(st.r, x.stiffR); }
@@ -230,6 +238,7 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
     }
   }
 
+  // rise: k - k0, the certify boundary's for a certified point, else the current k's
   const summary = (p) => ({ id: p.id, k: p.k, rise: p.k - p.k0, bound: bstar(p), ub: Math.min(...p.history),
     ub0: p.history[0], proof: p.proof, shifts: p.shifts, rays: p.rays, certified: !!p.result, none: p.Q === -Infinity });
   // premise (2) broken: a point (certified or not) whose k rose more than one

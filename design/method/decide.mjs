@@ -75,7 +75,7 @@ export async function decide({ ev, search, spec, baseline, log = () => {} }) {
     // premise (2) broken (certify.mjs)
     boundViolations: C.violations().map(({ id, ...v }) => ({ [f]: search.fVals[id], ...v })),
     pruned: Array.from({ length: n }, (_, i) => i).filter((i) => !C.points.get(i)?.result)
-      .map((i) => ({ [f]: search.fVals[i], screened: S.has(i), ...(sum(i) && { bound: sum(i).bound, ub0: sum(i).ub0, rays: sum(i).rays, proof: sum(i).proof, shifts: sum(i).shifts, none: sum(i).none }) })),
+      .map((i) => ({ [f]: search.fVals[i], screened: S.has(i), ...(sum(i) && { bound: sum(i).bound, ub0: sum(i).ub0, rays: sum(i).rays, proof: sum(i).proof, shifts: sum(i).shifts, rise: sum(i).rise, none: sum(i).none }) })),
     rayCount: ev.rayCount(),
     base: Object.fromEntries(Object.entries(base).map(([L, b]) => [L, { design: b.design, sMin: b.sMin,
       stiffT: b.stiff.stiffT, stiffR: b.stiff.stiffR }])),
