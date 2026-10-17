@@ -12,6 +12,7 @@ import { makeLimits, sweepPartners } from '../web/collide/limits.js';
 import { makePlatform } from '../web/kin/platform.js';
 import { cadState, poseState } from '../web/kin/placement.js';
 import { ERR } from '../web/motion/error.js';
+import { stopText } from '../web/motion/kinematic.js';
 import { makeSpace } from '../web/motion/space.js';
 import { loadScene } from '../design/scene.mjs';
 
@@ -61,7 +62,7 @@ if (what === 'kin') {
     const Q = space.platform(), t = performance.now(), v = a.split(',').map(Number);
     if (what === 'seg') {
       const r = space.segment(Q, v);
-      out.push({ pose: r.pose, u: r.u, stop: r.stop, ms: performance.now() - t });
+      out.push({ pose: r.pose, u: r.u, stop: r.stop, text: stopText(r.stop), ms: performance.now() - t });
     } else {
       const res = {};
       for (const y of space.slice(Q, v[0], v[1])) if ('value' in y) res[y.pass] = { value: y.value, stop: y.stop };

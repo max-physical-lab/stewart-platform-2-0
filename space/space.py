@@ -1,0 +1,266 @@
+"""The motion space (web/motion/space.js): every pose the platform can take,
+reached continuously from zero (pose 0).
+  feasible = the kinematic constraints (space/kinematic.py)
+           ∧ no part contact outside a joint's bearing zone
+           ∧ clearance ≥ margin between parts that do not touch by design
+checked cheap first: IK and joint tables (µs), then the meshes (probe, ms).
+A Platform carries the IK branch, so every query walks from its pose.
+
+walk(P, to): from P's pose along the straight line, to the first violation.
+The kinematic root comes first (a march, then bisection: those constraints
+are smooth); the meshes then verify the stretch below it in steps where no
+part moves more than `step` mm between samples (its bounding sphere:
+|Δc| + r·angle). At step = margin/2 two parts close in by at most the margin
+per step: between two samples where they clear the margin they keep at
+least margin/2 — no contact between parts held to the clearance can fall
+between samples. Parts that only must not touch (one leg's own) would have
+to cross a wall thinner than 2·step. The first violation is bisected to TOL.
+slice(P, axis, sign): the connected feasible interval along one pose axis.
+Both are generators; one dropped before it finishes leaves P where it was.
+"""
+
+from __future__ import annotations
+
+import weakref
+
+import numpy as np
+
+from .collide import CLEAR
+from .jsjson import stringify
+from .kin import rot_dist
+from .kinematic import kinematic
+from .limits import fnv, partner_signature
+from .platform import Platform
+from .probe import Probe
+
+KIN = np.array([2, 2, 2, 1, 1, 1], float)  # mm, deg: kinematic march
+TOL = np.array([0.01, 0.01, 0.01, 0.005, 0.005, 0.005])  # mm, deg: boundary resolution
+BACKOFF = np.full(6, 0.01)  # kept inside a reach / branch root
+SCAN = 4.0  # mm: a slice's first mesh pass (finds what stops it; a thinner violation can slip through)
+
+
+def space_signature(rig, catalog, limits_file, margin: float = CLEAR, err=None) -> str:
+    """What a motion space was computed for (motion_space.json): the assembly,
+    the joint and partner tables, the clearance and the operational error."""
+    return fnv(stringify([partner_signature(rig, catalog), limits_file["table"], limits_file["partners"], margin, err]))
+
+
+def run(g):
+    """Drive a generator to its end -> its return value."""
+    try:
+        while True:
+            next(g)
+    except StopIteration as e:
+        return e.value
+
+
+class Space:
+    def __init__(self, rig, collider=None, limits=None, margin: float = CLEAR, step=None, err=None):
+        if err and limits is None:
+            raise ValueError("Space: the operational error needs the joint tables (limits)")
+        self.rig, self.collider, self.limits, self.margin, self.err = rig, collider, limits, margin, err
+        self.step = margin / 2 if step is None else step
+        self.partners = bool(limits is not None and limits.partners and limits.margin == margin)
+        self.prober = Probe(collider) if collider is not None else None
+        if collider is not None:  # every moving part's bounding sphere (CAD)
+            moving = np.array([p["m"].group != "static" for p in collider.parts])
+            self._slot = collider.slot[moving]
+            self._c, self._r = self.prober.c_whole[moving], self.prober.r_whole[moving]
+        self._cleared = weakref.WeakKeyDictionary()  # P -> its last state the meshes cleared
+
+    def platform(self) -> Platform:
+        return Platform(self.rig)
+
+    def moved(self, st0, st1) -> float:
+        """Most any part moves from one placement state to another (mm, a bound)."""
+        A, B = (st0.R[self._slot], st0.t[self._slot]), (st1.R[self._slot], st1.t[self._slot])
+        d = np.einsum("pij,pj->pi", B[0] - A[0], self._c) + B[1] - A[1]
+        return float((np.linalg.norm(d, axis=1) + self._r * rot_dist(B[0], A[0])).max())
+
+    def _mark(self, P):
+        self._cleared[P] = P.save()
+
+    def _known(self, P) -> bool:
+        s = self._cleared.get(P)
+        now = P.save()
+        return s is not None and np.array_equal(s[1], now[1]) and np.array_equal(s[0], now[0])
+
+    def _probe(self, k):
+        place = self.collider.placement
+        err = {"dq": k["dq"], "ext": k["ext"]} if k.get("dq") is not None else None
+        return self.prober.probe(k["st"], self.margin, self.limits, err,
+                                 [place.pose_state(r) for r in k["ext"]] if err else None)
+
+    def check(self, P, pose, meshes: bool = True) -> dict:
+        """P to `pose` if feasible -> {stop: None, st, r, dq, ext}; else {stop}
+        and P stays. meshes False: the kinematic side only."""
+        saved = P.save()
+        k = kinematic(P, pose, self.limits, self.partners, self.err)
+        if k["stop"]:
+            return {"stop": k["stop"]}
+        k["st"] = self.collider.placement.pose_state(k["r"]) if self.collider else None
+        if meshes and self.collider is not None:
+            v = self._probe(k)
+            if v:
+                P.restore(saved)
+                return {"stop": v}
+            self._mark(P)
+        return k
+
+    def walk(self, P, to, step=None, meshes: bool = True):
+        """A generator (yields u after each mesh probe) -> {pose, u, stop}: the
+        last feasible pose on the line from P's pose to `to` and what stops it
+        there (None: reached). P ends at that pose; dropped early, P is back."""
+        start, done = P.save(), False
+        try:
+            out = yield from self._walk(P, start, np.asarray(to, float), self.step if step is None else step, meshes)
+            done = True
+            return out
+        finally:
+            if not done:
+                P.restore(start)
+
+    def _walk(self, P, start, to, dmax, meshes):
+        if to.shape != (6,) or not np.isfinite(to).all():
+            raise ValueError(f"walk to {to.tolist()}: want 6 finite coordinates")
+        frm = P.last()
+        d = to - frm
+        at = lambda u: frm + u * d  # noqa: E731
+        per = lambda lim: float(np.min(np.where(np.abs(d) > 1e-12, lim / np.where(np.abs(d) > 1e-12, np.abs(d), 1), np.inf)))  # noqa: E731
+        tol_u = per(TOL)
+        if tol_u == np.inf:
+            return {"pose": frm, "u": 1.0, "stop": None}
+        lo, hi, kstop, s_lo = 0.0, None, None, start  # 1. the kinematic root
+        u = min(1.0, per(KIN))
+        while True:
+            c = self.check(P, at(u), meshes=False)
+            if c["stop"]:
+                hi, kstop = u, c["stop"]
+                break
+            lo, s_lo = u, P.save()
+            if u >= 1:
+                break
+            u = min(1.0, u + per(KIN))
+        if hi is not None:
+            while hi - lo > tol_u:
+                mid = (lo + hi) / 2
+                P.restore(s_lo)
+                c = self.check(P, at(mid), meshes=False)
+                if c["stop"]:
+                    hi, kstop = mid, c["stop"]
+                else:
+                    lo, s_lo = mid, P.save()
+            if kstop["type"] in ("reach", "branch"):
+                back = max(0.0, lo - per(BACKOFF))
+                P.restore(s_lo)  # a short step back from the last solved state
+                if back > 0 and self.check(P, at(back), meshes=False)["stop"]:
+                    raise RuntimeError(f"walk: {at(back).tolist()} does not solve a backoff away from {at(lo).tolist()}")
+                lo, s_lo = back, P.save()
+        end = lo
+        if not meshes or self.collider is None:
+            P.restore(s_lo if end > 0 else start)
+            return {"pose": at(end), "u": end, "stop": kstop}
+        P.restore(start)  # 2. the meshes below it
+        if self._known(P):
+            first = {"stop": None, "st": self.collider.placement.pose_state(P.solve(frm))}
+        else:
+            first = self.check(P, frm)
+        if first["stop"]:
+            return {"pose": frm, "u": 0.0, "stop": first["stop"]}
+        u, st0, s0, h = 0.0, first["st"], P.save(), end
+
+        def bisect(a, b, s_a, stop):
+            while b - a > tol_u:
+                mid = (a + b) / 2
+                P.restore(s_a)
+                c = self.check(P, at(mid))
+                yield mid
+                if c["stop"]:
+                    b, stop = mid, c["stop"]
+                else:
+                    a, s_a = mid, P.save()
+            P.restore(s_a)
+            self._mark(P)
+            return {"pose": at(a), "u": a, "stop": stop}
+        while u < end:
+            u1 = min(end, u + h)
+            k = self.check(P, at(u1), meshes=False)
+            if k["stop"]:  # between kinematic samples
+                P.restore(s0)
+                return (yield from bisect(u, u1, s0, k["stop"]))
+            m = self.moved(st0, k["st"])
+            if m > dmax:
+                P.restore(s0)
+                if u1 - u > tol_u:
+                    h = (u1 - u) * max(0.1, 0.9 * dmax / m)
+                    continue
+                self._mark(P)  # a step under TOL moves a part more than `step`: the edge of a singularity
+                return {"pose": at(u), "u": u, "stop": {"type": "singular", "moved": m}}
+            v = self._probe(k)
+            yield u1
+            if v:
+                P.restore(s0)
+                return (yield from bisect(u, u1, s0, v))
+            h = (u1 - u) * min(2.0, 0.9 * dmax / max(m, 1e-9))
+            u, st0, s0 = u1, k["st"], P.save()
+        self._mark(P)
+        return {"pose": at(end), "u": end, "stop": kstop}
+
+    def path(self, P, poses):
+        """The polyline from P's pose through `poses`, walked segment by
+        segment (a generator) -> {pose, index, u, stop}: the last feasible pose,
+        on segment `index` at u of its way. P ends at that pose."""
+        poses = np.asarray(poses, float)
+        if not len(poses):
+            raise ValueError("path: no poses")
+        last, index = {"pose": P.last(), "u": 0.0, "stop": None}, 0
+        while index < len(poses):
+            last = yield from self.walk(P, poses[index])
+            if last["stop"]:
+                break
+            index += 1
+        return {"pose": last["pose"], "index": min(index, len(poses) - 1), "u": last["u"], "stop": last["stop"]}
+
+    def slice(self, P, axis: int, sign: int, reach: float = 50.0):
+        """The connected feasible interval along `axis` from P's pose toward
+        sign (±1), in three passes: kinematic, scan (SCAN mm part steps),
+        certify (`step`). Yields {pass, value, stop} at each pass's end and
+        {pass, at} as the meshes go. P is left where it was."""
+        s0, frm = P.save(), P.last()
+        try:
+            def toward(dist):
+                p = frm.copy()
+                p[axis] += sign * dist
+                return p
+            dist = max(reach, 1.0)
+            while True:
+                kin = run(self.walk(P, toward(dist), meshes=False))
+                P.restore(s0)
+                if kin["stop"] or dist > 1e4:
+                    break
+                dist *= 2
+            yield {"pass": "kinematic", "value": float(kin["pose"][axis]), "stop": kin["stop"]}
+            if self.collider is None:
+                return
+            last = {"value": float(kin["pose"][axis]), "stop": kin["stop"]}
+            for name, dmax in (("scan", SCAN), ("certify", self.step)):
+                aim = kin["pose"].copy()
+                aim[axis] = last["value"]
+                g = self.walk(P, aim, step=dmax)
+                try:
+                    while True:
+                        u = next(g)
+                        yield {"pass": name, "at": frm[axis] + u * (last["value"] - frm[axis])}
+                except StopIteration as e:
+                    r = e.value
+                P.restore(s0)
+                last = {"value": float(r["pose"][axis]), "stop": r["stop"] or last["stop"]}
+                yield {"pass": name, **last}
+        finally:
+            P.restore(s0)
+
+    def segment(self, P, to, step=None, meshes: bool = True) -> dict:
+        return run(self.walk(P, to, step, meshes))
+
+    def certify(self, P, poses) -> dict:
+        return run(self.path(P, poses))

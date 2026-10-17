@@ -1,0 +1,194 @@
+"""The collider's boolean side (web/collide/probe.js): probe(state), the first
+violation or None — the motion space's mesh test: boolean queries that stop
+at the first hit, the last culprit first; under the operational error,
+space/drift.py's certificates.
+
+Same pairs and rules as check(), so the verdict is check()'s; the type is a
+label only: 'collision' for a contact, 'clearance' for a pair closer than
+the margin. With err ({dq, ext}: space/error.py slack's) the joint ranges
+shrink by dq, and a mesh pair must keep its clearance over the error ball,
+cheapest certificate first: its last distance less its motion since, its
+slab along the last axis, the pieces' bound, the slab along the convex
+hulls' own axis; then the meshes' distance with a slab along the closest
+points, and only where that slab is loose the gap's own closure ({need} in
+the stop: what it would take here).
+"""
+
+from __future__ import annotations
+
+import coal
+import numpy as np
+
+from .collide import CLEAR
+from .drift import Drift
+
+REACH = 3.0  # mm: a distance query looks this far past the need, so a pair well apart stays clear that long
+LOOSE = 0.01  # mm: a slab this close to the distance is its closure
+
+
+class Probe:
+    def __init__(self, collider):
+        C = self.C = collider
+        self.drift = Drift(C)
+        n = len(C.pairs)  # per pair, remembered: d (or a lower bound on it), an axis fixed in i's CAD
+        self.seen_d = np.full(n, np.nan)  # frame (nan: none), k's placement in i's frame then
+        self.seen_ax = np.full((n, 3), np.nan)
+        self.seen_R, self.seen_t = np.zeros((n, 3, 3)), np.zeros((n, 3))
+        self.culprit = -1  # the pair that hit last: tried first (a bisection keeps hitting it)
+        self._bolted = {}
+        self.c_whole, self.r_whole = self.drift.c_whole, self.drift.r_whole
+
+    def hit(self, n, R, t, state, tf, base):
+        """Pair n's boolean narrow phase -> 'collision', 'clearance' (closer
+        than base > 0) or None."""
+        i, k, kind, joint, _ = self.C.pairs[n]
+        if base > 0:
+            if not self.C.within(i, k, tf, base):
+                return None
+            return "collision" if self.C.within(i, k, tf, 0.0) else "clearance"
+        s, _ = self.C.contacts(i, k, joint, R, t, state, tf)
+        return "collision" if len(s) else None
+
+    def nearest(self, n, R, t, tf, cap):
+        """Pair n's mesh distance up to cap (inf beyond) and the direction from
+        i's closest point to k's in i's CAD frame (None at a contact or beyond)."""
+        i, k = self.C.pairs[n][:2]
+        d, pa, pb = self.C.distance(i, k, tf)
+        if not d <= cap:
+            return np.inf, None
+        v = pb - pa
+        m = np.linalg.norm(v)
+        return max(d, 0.0), (R[i].T @ (v / m) if m > 1e-6 else None)
+
+    def _rel(self, R, t, i, k):
+        return R[i].T @ R[k], R[i].T @ (t[k] - t[i])
+
+    def far(self, pairs, R, t) -> np.ndarray:
+        """Per pair, its remembered distance less how far part k has moved in
+        i's frame since (its bounding sphere); -inf where nothing is remembered."""
+        I, K = self.C.I[pairs], self.C.K[pairs]
+        Rn = np.swapaxes(R[I], -1, -2) @ R[K]
+        tn = np.einsum("nji,nj->ni", R[I], t[K] - t[I])
+        c = self.c_whole[K]
+        Rm, tm = self.seen_R[pairs], self.seen_t[pairs]
+        tr = np.clip((np.einsum("nij,nij->n", Rn, Rm) - 1) / 2, -1, 1)
+        d = np.linalg.norm(np.einsum("nij,nj->ni", Rn - Rm, c) + tn - tm, axis=1) + self.r_whole[K] * np.arccos(tr)
+        out = self.seen_d[pairs] - d
+        return np.where(np.isnan(out), -np.inf, out)
+
+    def remember(self, n, d, axis, R, t):
+        i, k = self.C.pairs[n][:2]
+        self.seen_d[n] = d
+        self.seen_ax[n] = np.nan if axis is None else axis
+        self.seen_R[n], self.seen_t[n] = self._rel(R, t, i, k)
+
+    def bolted_hit(self, margin):
+        """Mount–mount pairs at their bolted placement, once per margin: the first violation or None."""
+        if margin not in self._bolted:
+            C, rig = self.C, self.C.rig
+            R, t = np.tile(np.eye(3), (len(C.parts), 1, 1)), np.zeros((len(C.parts), 3))
+            for n, p in enumerate(C.parts):
+                if p["m"].group == "platform" and p["m"].leg >= 0:
+                    M = rig["legs"][p["m"].leg]["mount"]
+                    R[n], t[n] = np.array(M["R"], float).reshape(3, 3), M["t"]
+            first = None
+            for n in np.flatnonzero(C.mount):
+                i, k, kind = C.pairs[n][:3]
+                tf = C._transforms(R, t, np.array([n]))
+                kind_hit = self.hit(n, R, t, None, tf, margin)
+                if kind_hit:
+                    first = {"type": kind_hit, "kind": kind, "a": C.names[i], "b": C.names[k]}
+                    break
+            self._bolted[margin] = first
+        return self._bolted[margin]
+
+    def probe(self, state, margin: float = CLEAR, limits=None, err=None, ext_states=None):
+        """The first violation at a pose state (the mounts bolted to the plate),
+        or None: a joint past its table ({kind: 'joint', …}), else {type, kind,
+        a, b[, need]}. err: {dq, ext} with ext_states their placement states."""
+        if err is not None and limits is None:
+            raise ValueError("probe: the operational error needs the joint tables (limits): adjacent bodies "
+                             "have no slack without them")
+        if not margin > 0:
+            raise ValueError(f"probe margin {margin}: want > 0")
+        C = self.C
+        partners = bool(limits is not None and limits.partners and limits.margin == margin)
+        if limits is not None:
+            found = limits.violations(state.leg_q, partners=partners, slack=err["dq"] if err else None)
+            if found:
+                return found[0]
+        fixed = self.bolted_hit(margin)
+        if fixed:
+            return fixed
+        D = self.drift.at(state, ext_states) if err else None
+        R, t = C.placed(state)
+        tabled = (C.joint >= 0) | (C.partner & partners) if limits is not None else np.zeros(len(C.pairs), bool)
+        cand = C.candidates(R, t, margin, pad=D.pad if D else None, among=np.flatnonzero(~C.mount & ~tabled))
+        tf = C._transforms(R, t, cand)
+        order = cand if self.culprit not in cand else np.concatenate([[self.culprit], cand[cand != self.culprit]])
+        if D is not None:  # the cheapest certificate, for every pair at once: clear by its memory
+            far = self.far(order, R, t)
+            base = np.where(np.array([C.pairs[n][2] == "self" for n in order], bool), 0.0, margin)
+            keep = (far < base + D.pad[C.I[order]] + D.pad[C.K[order]]) | (C.joint[order] >= 0)
+            order, far = order[keep], far[keep]
+        else:
+            far = np.full(len(order), -np.inf)
+        for n, f in zip(order, far):
+            found = self._test(n, R, t, state, tf, margin, D, f)
+            if found:
+                self.culprit = int(n)
+                return found
+        return None
+
+    def _test(self, n, R, t, state, tf, margin, D, far):
+        C = self.C
+        i, k, kind, joint, _ = C.pairs[n]
+        base = 0.0 if kind == "self" else margin
+        out = lambda typ, need=None: {"type": typ, "kind": kind, "a": C.names[i], "b": C.names[k],  # noqa: E731
+                                      **({"need": need} if need is not None else {})}
+        if D is None or joint >= 0:
+            typ = self.hit(n, R, t, state, tf, base)
+            return out(typ) if typ else None
+        full = base + D.pad[i] + D.pad[k]
+        if far >= full:
+            return None
+        ax = self.seen_ax[n]
+        s = D.slab(i, k, ax) if not np.isnan(ax[0]) else None
+        if s and (s[0] >= full or s[0] - s[1] >= base):
+            return None
+        more = D.bound(i, k, base)
+        if far >= base + more or (s and s[0] >= base + more):
+            return None
+        a = D.separate(i, k)
+        h = D.slab(i, k, a) if a is not None else None
+        if h and (s is None or not h[0] <= s[0]):
+            s = h
+            self.remember(n, max(h[0], far), a, R, t)
+            if s[0] >= base + more or s[0] - s[1] >= base:
+                return None
+        known = None if np.isnan(self.seen_ax[n][0]) else self.seen_ax[n].copy()
+        d, axis = self.nearest(n, R, t, tf, base + more + REACH)
+        self.remember(n, min(d, base + more + REACH), axis if axis is not None else known, R, t)
+        if d >= base + more:
+            return None
+        typ = "clearance" if d > 0 else "collision"
+        if axis is not None:
+            s = D.slab(i, k, axis)
+            if s[0] - s[1] >= base:
+                return None
+            if d - s[0] <= LOOSE:
+                return out(typ, base + s[1] + (d - s[0]))
+        if d < base:
+            return out(typ, base)  # short of the design's clearance already
+        need = base + (D.closure(d, lambda st: self._distance_at(st, i, k, base + more)) if more > 0 else 0.0)
+        if d >= need and (d > 0 or need > 0):
+            return None
+        return out(typ, need)
+
+    def _distance_at(self, st, i, k, cap):
+        C = self.C
+        R, t = C.placed(st)
+        tf = [None] * len(C.parts)
+        tf[i], tf[k] = coal.Transform3s(R[i], t[i]), coal.Transform3s(R[k], t[k])
+        d = C.distance(i, k, tf)[0]
+        return max(d, 0.0) if d <= cap else np.inf

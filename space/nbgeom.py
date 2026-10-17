@@ -1,8 +1,9 @@
 """Compiled kernels of the error-ball certificates (space/drift.py): per pair
 they run in microseconds where numpy's per-call overhead costs ~100 µs.
-States are 13 placements: the pose (index 0), then its twelve extremes
-(+ then −). Hulls are flat (points N×3 with offsets per part); pieces are
-padded (parts×DEPTH²×3 centers, radii, counts).
+Scalar arithmetic throughout (numba's `@` on 3-vectors calls BLAS and
+allocates: ten times slower). States are 13 placements: the pose (index 0),
+then its twelve extremes (+ then −). Hulls are flat (points N×3 with offsets
+per part); pieces are padded (parts×pieces×3 centers, radii, counts).
 """
 
 from __future__ import annotations
@@ -29,15 +30,34 @@ def screws(P, W, q, R, t):
     """Rotations by q[n] about the lines through P[n] along W[n] -> R n×3×3, t n×3 (filled)."""
     for n in range(len(q)):
         rot(W[n], q[n], R[n])
-        t[n] = P[n] - R[n] @ P[n]
+        for a in range(3):
+            t[n, a] = P[n, a] - (R[n, a, 0] * P[n, 0] + R[n, a, 1] * P[n, 1] + R[n, a, 2] * P[n, 2])
+
+
+@njit(inline="always")
+def _mv(R, v, out):
+    for a in range(3):
+        out[a] = R[a, 0] * v[0] + R[a, 1] * v[1] + R[a, 2] * v[2]
+
+
+@njit(inline="always")
+def _mtv(R, v, out):  # Rᵀ·v
+    for a in range(3):
+        out[a] = R[0, a] * v[0] + R[1, a] * v[1] + R[2, a] * v[2]
+
+
+@njit(inline="always")
+def _dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 
 @njit()
-def sigma(c0, c1, c2):
-    """Largest singular value of the 3×3 matrix with columns c0, c1, c2 (the
-    largest eigenvalue of its Gram matrix, by the trigonometric cubic)."""
-    a, b, d = c0 @ c0, c1 @ c1, c2 @ c2
-    x, y, z = c0 @ c1, c1 @ c2, c0 @ c2
+def sigma(g, lo):
+    """Largest singular value of the 3×3 matrix with columns g[lo], g[lo+1],
+    g[lo+2] (the largest eigenvalue of its Gram matrix, trigonometric cubic)."""
+    c0, c1, c2 = g[lo], g[lo + 1], g[lo + 2]
+    a, b, d = _dot(c0, c0), _dot(c1, c1), _dot(c2, c2)
+    x, y, z = _dot(c0, c1), _dot(c1, c2), _dot(c0, c2)
     p1 = x * x + y * y + z * z
     if p1 < 1e-30:
         return math.sqrt(max(a, b, d))
@@ -50,41 +70,43 @@ def sigma(c0, c1, c2):
 
 
 @njit()
-def turn(R):
-    """Rotation vector (axis × angle) of R."""
-    v = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]])
-    s = math.sqrt(v @ v) / 2
-    a = math.atan2(s, (R[0, 0] + R[1, 1] + R[2, 2] - 1) / 2)
-    return v * (a / (2 * s)) if s > 1e-12 else v / 2
-
-
-@njit()
-def halves(f):
-    """Six per-axis vectors from twelve (+ then −: the side of larger
-    magnitude, as +) -> σ of the translation half and of the rotation half."""
-    g = np.empty((6, 3))
+def halves(f, g):
+    """Six per-axis vectors from twelve f (+ then −: the side of larger
+    magnitude, as +, into g) -> σ of the translation half and the rotation half."""
     for k in range(6):
-        g[k] = f[k] if math.sqrt(f[k] @ f[k]) >= math.sqrt(f[k + 6] @ f[k + 6]) else -f[k + 6]
-    return sigma(g[0], g[1], g[2]), sigma(g[3], g[4], g[5])
+        if _dot(f[k], f[k]) >= _dot(f[k + 6], f[k + 6]):
+            g[k, 0], g[k, 1], g[k, 2] = f[k, 0], f[k, 1], f[k, 2]
+        else:
+            g[k, 0], g[k, 1], g[k, 2] = -f[k + 6, 0], -f[k + 6, 1], -f[k + 6, 2]
+    return sigma(g, 0), sigma(g, 3)
 
 
 @njit()
-def spin(R):
-    """σ of the turns R[s]·R[0]ᵀ over the extremes (both halves)."""
-    w = np.empty((12, 3))
+def spin(R, f, g):
+    """σ of the turns R[s]·R[0]ᵀ over the extremes (both halves); f, g scratch 12×3, 6×3."""
     for s in range(12):
-        w[s] = turn(R[s + 1] @ R[0].T)
-    return halves(w)
+        A, B = R[s + 1], R[0]
+        m = np.empty((3, 3))
+        for a in range(3):
+            for b in range(3):
+                m[a, b] = A[a, 0] * B[b, 0] + A[a, 1] * B[b, 1] + A[a, 2] * B[b, 2]
+        v0, v1, v2 = m[2, 1] - m[1, 2], m[0, 2] - m[2, 0], m[1, 0] - m[0, 1]
+        sn = math.sqrt(v0 * v0 + v1 * v1 + v2 * v2) / 2
+        k = math.atan2(sn, (m[0, 0] + m[1, 1] + m[2, 2] - 1) / 2) / (2 * sn) if sn > 1e-12 else 0.5
+        f[s, 0], f[s, 1], f[s, 2] = v0 * k, v1 * k, v2 * k
+    return halves(f, g)
 
 
 @njit()
-def carry(R, t, c, r, sw0, sw1):
+def carry(R, t, c, r, sw0, sw1, f, g):
     """How far a sphere (c, r) moves over the ball, carried by placements (R, t) 13×."""
-    c0 = R[0] @ c + t[0]
-    v = np.empty((12, 3))
+    c0, x = np.empty(3), np.empty(3)
+    _mv(R[0], c, c0)
     for s in range(12):
-        v[s] = R[s + 1] @ c + t[s + 1] - c0
-    a, b = halves(v)
+        _mv(R[s + 1], c, x)
+        for a in range(3):
+            f[s, a] = x[a] + t[s + 1, a] - c0[a] - t[0, a]
+    a, b = halves(f, g)
     return max(a + r * sw0, b + r * sw1)
 
 
@@ -93,9 +115,14 @@ def rel(R, t, i, k):
     """k's placement in i's frame per state (R, t: states×parts×…)."""
     n = R.shape[0]
     Rr, tr = np.empty((n, 3, 3)), np.empty((n, 3))
+    d = np.empty(3)
     for s in range(n):
-        Rr[s] = R[s, i].T @ R[s, k]
-        tr[s] = R[s, i].T @ (t[s, k] - t[s, i])
+        A, B = R[s, i], R[s, k]
+        for a in range(3):
+            for b in range(3):
+                Rr[s, a, b] = A[0, a] * B[0, b] + A[1, a] * B[1, b] + A[2, a] * B[2, b]
+            d[a] = t[s, k, a] - t[s, i, a]
+        _mtv(A, d, tr[s])
     return Rr, tr
 
 
@@ -104,8 +131,12 @@ def inverse(R, t):
     n = R.shape[0]
     Ri, ti = np.empty((n, 3, 3)), np.empty((n, 3))
     for s in range(n):
-        Ri[s] = R[s].T
-        ti[s] = -(R[s].T @ t[s])
+        for a in range(3):
+            for b in range(3):
+                Ri[s, a, b] = R[s, b, a]
+        _mtv(R[s], t[s], ti[s])
+        for a in range(3):
+            ti[s, a] = -ti[s, a]
     return Ri, ti
 
 
@@ -113,26 +144,27 @@ def inverse(R, t):
 def within(pc, pr, pn, i, k, R, t, base):
     """k held in i's frame (R, t: k in i per state): the largest carry of a
     piece of k whose sphere comes within base + its carry of one of i's."""
-    sw0, sw1 = spin(R)
+    f, g, x = np.empty((12, 3)), np.empty((6, 3)), np.empty(3)
+    sw0, sw1 = spin(R, f, g)
     most = 0.0
     for a in range(pn[k]):
-        d = carry(R, t, pc[k, a], pr[k, a], sw0, sw1)
+        d = carry(R, t, pc[k, a], pr[k, a], sw0, sw1, f, g)
         if d <= most:
             continue
-        x = R[0] @ pc[k, a] + t[0]
+        _mv(R[0], pc[k, a], x)
         for b in range(pn[i]):
-            g = x - pc[i, b]
-            if math.sqrt(g @ g) - pr[i, b] - pr[k, a] < base + d:
+            e0, e1, e2 = x[0] + t[0, 0] - pc[i, b, 0], x[1] + t[0, 1] - pc[i, b, 1], x[2] + t[0, 2] - pc[i, b, 2]
+            if math.sqrt(e0 * e0 + e1 * e1 + e2 * e2) - pr[i, b] - pr[k, a] < base + d:
                 most = d
                 break
     return most
 
 
 @njit()
-def support(H, lo, hi, n):
+def support(H, lo, hi, n0, n1, n2):
     m = -math.inf
     for j in range(lo, hi):
-        v = H[j] @ n
+        v = H[j, 0] * n0 + H[j, 1] * n1 + H[j, 2] * n2
         if v > m:
             m = v
     return m
@@ -142,15 +174,14 @@ def support(H, lo, hi, n):
 def slab(H, off, i, k, axis, R, t):
     """Gap of parts i and k along `axis` (fixed in i's frame) per state ->
     (gap here, its first-order closure over the ball)."""
-    hi = support(H, off[i], off[i + 1], axis)
-    g = np.empty(R.shape[0])
+    hi = support(H, off[i], off[i + 1], axis[0], axis[1], axis[2])
+    g, m = np.empty(R.shape[0]), np.empty(3)
     for s in range(R.shape[0]):
-        m = R[s].T @ axis
-        g[s] = axis @ t[s] - support(H, off[k], off[k + 1], -m) - hi
+        _mtv(R[s], axis, m)
+        g[s] = _dot(axis, t[s]) - support(H, off[k], off[k + 1], -m[0], -m[1], -m[2]) - hi
     best0, best1 = 0.0, 0.0
     for a in range(6):
-        u, v = max(0.0, g[0] - g[a + 1]), max(0.0, g[0] - g[a + 7])
-        x = max(u, v)
+        x = max(0.0, g[0] - g[a + 1], g[0] - g[a + 7])
         if a < 3:
             best0 += x * x
         else:
@@ -159,39 +190,51 @@ def slab(H, off, i, k, axis, R, t):
 
 
 @njit()
-def _farthest(H, lo, hi, n):
+def _farthest(H, lo, hi, n0, n1, n2):
     m, at = -math.inf, lo
     for j in range(lo, hi):
-        v = H[j] @ n
+        v = H[j, 0] * n0 + H[j, 1] * n1 + H[j, 2] * n2
         if v > m:
             m, at = v, j
-    return H[at]
+    return at
 
 
 @njit()
 def separate(H, off, i, k, R, t, steps):
     """Direction from i's convex hull to k's at (R, t) (k in i's frame), by
     Gilbert's algorithm on support points -> (axis, found)."""
-    v = R @ H[off[k]] + t - H[off[i]]
+    v, w, b, m = np.empty(3), np.empty(3), np.empty(3), np.empty(3)
+    _mv(R, H[off[k]], b)
+    for a in range(3):
+        v[a] = b[a] + t[a] - H[off[i], a]
     for _ in range(steps):
-        b = _farthest(H, off[k], off[k + 1], -(R.T @ v))
-        w = R @ b + t - _farthest(H, off[i], off[i + 1], v)
-        vv = v @ v
-        if vv - v @ w <= 1e-9 * vv:
+        _mtv(R, v, m)
+        jb = _farthest(H, off[k], off[k + 1], -m[0], -m[1], -m[2])
+        ja = _farthest(H, off[i], off[i + 1], v[0], v[1], v[2])
+        _mv(R, H[jb], b)
+        for a in range(3):
+            w[a] = b[a] + t[a] - H[ja, a]
+        vv = _dot(v, v)
+        if vv - _dot(v, w) <= 1e-9 * vv:
             break
-        d = w - v
-        v = v + d * max(0.0, min(1.0, -(v @ d) / (d @ d)))
-        if v @ v < 1e-18:
+        d0, d1, d2 = w[0] - v[0], w[1] - v[1], w[2] - v[2]
+        u = max(0.0, min(1.0, -(v[0] * d0 + v[1] * d1 + v[2] * d2) / (d0 * d0 + d1 * d1 + d2 * d2)))
+        v[0], v[1], v[2] = v[0] + u * d0, v[1] + u * d1, v[2] + u * d2
+        if _dot(v, v) < 1e-18:
             return v, False
-    n = math.sqrt(v @ v)
-    return (v / n, True) if n >= 1e-9 else (v, False)
+    n = math.sqrt(_dot(v, v))
+    if n < 1e-9:
+        return v, False
+    return v / n, True
 
 
 @njit()
 def pads(R, t, c, r):
     """Each part's whole sphere carried over the ball (R, t: states×parts×…)."""
     out = np.empty(len(r))
+    f, g = np.empty((12, 3)), np.empty((6, 3))
     for p in range(len(r)):
-        sw0, sw1 = spin(R[:, p])
-        out[p] = carry(R[:, p], t[:, p], c[p], r[p], sw0, sw1)
+        Rp, tp = np.ascontiguousarray(R[:, p]), np.ascontiguousarray(t[:, p])
+        sw0, sw1 = spin(Rp, f, g)
+        out[p] = carry(Rp, tp, c[p], r[p], sw0, sw1, f, g)
     return out

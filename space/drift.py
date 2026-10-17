@@ -1,0 +1,127 @@
+"""The operational error on the meshes (web/collide/drift.js; space/error.py
+has the pose side): how close two parts can come over the error ball around
+a pose, cheapest certificate first.
+  pad[i]: part i's whole bounding sphere carried in the world (the broad
+    phase: a pair farther apart than base + pad[i] + pad[k] is clear);
+  bound(i, k, base): how far the pair can close in — the pieces of one part
+    (≤ 2^DEPTH spheres over its triangles) near the other, carried by their
+    placement relative to it: a bound on any motion, sliding included, but
+    blind to direction;
+  slab(i, k, axis): the pair's gap along a direction fixed in part i — the
+    support of k's convex hull less i's, a lower bound on their distance at
+    any placement — here and at the extremes, and its first-order closure;
+  separate(i, k): an axis for the slab from the hulls alone (Gilbert);
+  closure(d0, dist): the gap's own closure from the meshes' distance at the
+    twelve extremes — the last resort, where the slab is loose.
+Spheres and hulls are in CAD coordinates; transforms are (R, t).
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from scipy.spatial import ConvexHull, QhullError
+
+from . import nbgeom as nb
+from .error import hull
+
+DEPTH = 4  # pieces: triangles split at their centroids' median, 4 levels down
+GILBERT = 40  # steps of the hulls' closest-direction search
+
+
+def _sphere(P):
+    c = (P.min(0) + P.max(0)) / 2
+    return c, float(np.linalg.norm(P - c, axis=1).max())
+
+
+def pieces(V, F) -> tuple:
+    """Spheres covering a mesh: its triangles split at the median of their
+    centroids along the longest axis, DEPTH levels -> (centers n×3, radii n)."""
+    tri = V[F]
+    groups, out = [np.arange(len(F))], []
+    for _ in range(DEPTH):
+        nxt = []
+        for g in groups:
+            if len(g) < 2:
+                nxt.append(g)
+                continue
+            c = tri[g].mean(1)
+            ax = np.argmax(c.max(0) - c.min(0))
+            order = g[np.argsort(c[:, ax], kind="stable")]
+            nxt += [order[: len(g) // 2], order[len(g) // 2:]]
+        groups = nxt
+    for g in groups:
+        out.append(_sphere(tri[g].reshape(-1, 3)))
+    return np.array([c for c, _ in out]), np.array([r for _, r in out])
+
+
+def hull_points(V) -> np.ndarray:
+    """A part's convex hull vertices (all vertices where qhull fails or the
+    hull does not reproduce their support)."""
+    try:
+        H = V[ConvexHull(V).vertices]
+    except QhullError:
+        return V  # degenerate (flat) parts
+    dirs = np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0], [0, -1, 0], [0, 0, -1], [0.6, -0.48, 0.64]])
+    ok = np.abs((H @ dirs.T).max(0) - (V @ dirs.T).max(0)).max() < 1e-6
+    return H if ok else V
+
+
+class Drift:
+    def __init__(self, collider):
+        self.C, self.parts = collider, collider.parts
+        whole = [_sphere(p["V"]) for p in self.parts]
+        self.c_whole = np.array([c for c, _ in whole])
+        self.r_whole = np.array([r for _, r in whole])
+        subs = [pieces(p["V"], p["F"]) for p in self.parts]
+        n = max(len(r) for _, r in subs)
+        self.pc, self.pr = np.zeros((len(subs), n, 3)), np.zeros((len(subs), n))
+        self.pn = np.array([len(r) for _, r in subs])
+        for j, (c, r) in enumerate(subs):
+            self.pc[j, :len(r)], self.pr[j, :len(r)] = c, r
+        hulls = [hull_points(p["V"]) for p in self.parts]
+        self.H = np.ascontiguousarray(np.concatenate(hulls))
+        self.off = np.concatenate([[0], np.cumsum([len(h) for h in hulls])])
+
+    def at(self, st, ext_states):
+        """The ball around state st (ext_states: its twelve extremes' states)
+        -> self, ready for pad/bound/slab/separate/closure."""
+        self.states = [st, *ext_states]
+        slot = self.C.slot
+        self.R = np.ascontiguousarray(np.stack([s.R[slot] for s in self.states]))  # 13×parts×3×3
+        self.t = np.ascontiguousarray(np.stack([s.t[slot] for s in self.states]))
+        self._rels = {}
+        self.pad = nb.pads(self.R, self.t, self.c_whole, self.r_whole)
+        return self
+
+    def rel(self, i, k):
+        """k's placement in i's frame, per state (R 13×3×3, t 13×3)."""
+        key = (i, k)
+        if key not in self._rels:
+            self._rels[key] = nb.rel(self.R, self.t, i, k)
+        return self._rels[key]
+
+    def bound(self, i, k, base: float = 0.0) -> float:
+        """How far parts i and k can close in over the ball (mm): k held in i's
+        frame, i in k's, or both carried in the world, whichever is least."""
+        R, t = self.rel(i, k)
+        Ri, ti = nb.inverse(R, t)
+        return min(self.pad[i] + self.pad[k], nb.within(self.pc, self.pr, self.pn, i, k, R, t, base),
+                   nb.within(self.pc, self.pr, self.pn, k, i, Ri, ti, base))
+
+    def slab(self, i, k, axis) -> tuple:
+        """Gap of i and k along `axis` (unit, fixed in i's CAD frame, i toward k)
+        -> (gap here, its first-order closure over the ball); gap ≤ distance."""
+        R, t = self.rel(i, k)
+        return nb.slab(self.H, self.off, i, k, np.asarray(axis, float), R, t)
+
+    def separate(self, i, k):
+        """The direction from i's convex hull to k's here (Gilbert), or None where they overlap."""
+        R, t = self.rel(i, k)
+        v, ok = nb.separate(self.H, self.off, i, k, R[0], t[0], GILBERT)
+        return v if ok else None
+
+    def closure(self, d0: float, dist) -> float:
+        """The gap's own first-order closure: d0 its distance here, dist(state)
+        its distance at another placement state (inf past the query's reach)."""
+        f = np.maximum(0, d0 - np.array([dist(s) for s in self.states[1:]]))
+        return hull(np.maximum(f[:6], f[6:12]))
