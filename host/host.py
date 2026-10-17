@@ -15,6 +15,13 @@ its exposure (`belief`):
 The machine reports positions only; each drive's rate is the host's,
 from that drive's last two reads and their own timestamps (`Reading`).
 
+Power: the host acts on the machine's state (Status.state, host/firmware.py).
+Only while it is "on" does the mode drive the setpoint; otherwise the host
+follows the encoders (setpoint = the measured pose, crank angles = the reads:
+what it sends is ignored, and a host that resumes starts from the truth).
+On every transition into "on" the mode becomes Hold(the measured pose)
+(`resynced` counts them, so the caller can tell its own mode was dropped).
+
 Modes (`mode`): Hold(pose), Follow(t -> pose) a scripted trajectory streamed
 as it is, Balance (host/modes.py), Motion (host/motion.py: Stream, Move). Units: mm, deg, s; crank angles rad.
 """
@@ -91,6 +98,8 @@ class Host:
         self.ticks: deque = deque()  # (t, setpoint) per tick
         self.reads: deque = deque()  # (t, Reading) per tick
         self._fk = HOME.copy()  # the last FK pose: the next one's guess
+        self.power = "on"  # the machine's state at the last tick
+        self.resynced = 0
 
     def tick(self, t: float, status: Status) -> np.ndarray:
         """One host tick at time t: the crank angles to send."""
@@ -98,12 +107,23 @@ class Host:
         self.enc = (self.enc or Reading(status.t, status.q, z)).update(status)
         self.reads.append((t, self.enc))
         self.t = t
+        was, self.power = self.power, status.state
+        if self.power != "on" or was != "on":  # not driving, or just turned on: the truth, held
+            self.q, self.setpoint = self.enc.at(t), self.measured()
+            self.unreachable = self.blocked = False
+            if self.power == "on":
+                self.mode = Hold(self.setpoint)
+                self.resynced += 1
+            return self._keep(t)
         pose = np.asarray(self.mode.pose(t, self), float)
         q, ok = self.ik.reach(pose, self.q)
         self.unreachable = not ok.all()
         self.blocked = not self.unreachable and self.gate is not None and not self.gate(self.setpoint, pose)
         if not (self.unreachable or self.blocked):
             self.q, self.setpoint = q, pose.copy()
+        return self._keep(t)
+
+    def _keep(self, t: float) -> np.ndarray:
         self.ticks.append((t, self.setpoint))
         for h in (self.ticks, self.reads):
             while len(h) > 1 and h[1][0] < t - HISTORY:

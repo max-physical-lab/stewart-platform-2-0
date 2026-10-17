@@ -12,12 +12,18 @@ encoder positions (0x31) at READ_HZ per drive, staggered (controller-g474.md
 §3, §5: F5 800 Hz + reads 100 Hz per drive fill a drive's tick budget;
 lessons A7: estimate rates from each encoder's own timestamps).
 
-SimMachine is that firmware over the MuJoCo plant (balance/plant.py); the
-STM32 is the other implementation, behind the same two calls. What the host
-cannot know is the machine's: `zero`, an encoder zero error per leg (the
-crank sits at q + zero when its encoder reads q), set from a mis-leveled
-home by `level`. The drives' load (`take_load`) is a simulator's view the
-real machine has no read for: diagnostics beside the interface, not in it.
+Power (`power(action)`: enable, release, stop, clear) and the machine's
+state come with the status: the firmware's states (host/firmware.py), each
+drive's, and the fault if any. The host sends crank angles every tick
+whatever the state; the firmware acts on them only while on.
+
+SimMachine is that firmware (host/firmware.py G474) over the MuJoCo plant
+(balance/plant.py); the STM32 is the other implementation, behind the same
+calls. What the host cannot know is the machine's: `zero`, an encoder zero
+error per leg (the crank sits at q + zero when its encoder reads q), set
+from a mis-leveled home by `level`, or on a cold machine from the
+calibration's error. The drives' load (`take_load`) is a simulator's view
+the real machine has no read for: diagnostics beside the interface, not in it.
 """
 
 from __future__ import annotations
@@ -30,6 +36,8 @@ import numpy as np
 from balance.kin import CrankIK
 from balance.plant import Plant
 
+from .firmware import G474, Calibration
+
 READ_HZ = 100.0  # encoder polls per drive (controller-g474.md §3)
 SPEED_RPM = 3000  # F5 speed field: above every speed the host plans for
 ACC = 0  # F5 acc: the reference jumps to each target (the host shapes the motion)
@@ -39,6 +47,9 @@ ACC = 0  # F5 acc: the reference jumps to each target (the host shapes the motio
 class Status:
     t: np.ndarray  # s, when each drive's encoder was read
     q: np.ndarray  # crank angles, rad (what the encoders say)
+    state: str = "on"  # the firmware's (host/firmware.py STATES)
+    drives: tuple = ()  # each drive's: on, off, tripped, clearing
+    fault: str | None = None
 
 
 class Machine(Protocol):
@@ -46,41 +57,54 @@ class Machine(Protocol):
 
     def status(self) -> Status: ...
 
+    def power(self, action: str) -> None: ...
+
 
 class SimMachine:
-    """Firmware over the plant: crank angles in, F5 frames out, encoders polled."""
+    """The G474 firmware over the plant: crank angles in, F5 frames out,
+    encoders polled. A powered plant is a booted machine, on at home; an
+    unpowered one boots from `cal` (default: the true calibration, the
+    plant's landing `land`, crank rad) with the drives off."""
 
-    def __init__(self, plant: Plant, speed: float = SPEED_RPM, acc: int = ACC, read_hz: float = READ_HZ):
-        self.plant, self.speed, self.acc = plant, speed, acc
-        self.zero = np.zeros(plant.n)  # rad: encoder zero error, hidden from the host
-        every = round(1 / (read_hz * plant.m.opt.timestep))  # plant steps between a drive's reads
-        self.slot = (np.arange(plant.n) * every // plant.n, every)  # drive i reads at s % every == slot_i
-        self._t, self._q = np.full(plant.n, plant.t), plant.cranks()[0] - self.zero
+    def __init__(self, plant: Plant, speed: float = SPEED_RPM, acc: int = ACC, read_hz: float = READ_HZ,
+                 land=None, zero=None):
+        self.plant = plant
+        self.zero = np.zeros(plant.n) if zero is None else np.array(zero, float)  # hidden from the host
+        cal = None
+        if not any(dv.enabled for dv in plant.drives):
+            N = plant.ratio
+            abs_home = np.array([dv.abs0 for dv in plant.drives]) + N * self.zero
+            cal = Calibration(abs_home, np.zeros(plant.n) if land is None else np.asarray(land, float))
+        self.fw = G474(plant, cal, speed, acc, read_hz, origin=-self.zero)
 
     @property
     def t(self) -> float:
         return self.plant.t
 
     def level(self, roll: float, pitch: float) -> None:
-        """Mis-level home by (roll, pitch) deg: the encoders' zeros at that pose."""
-        p = self.plant
-        self.zero = CrankIK(p.rig).solve([0, 0, 0, roll, pitch, 0], p.q0) - p.q0
-        self._t, self._q = np.full(p.n, p.t), p.cranks()[0] - self.zero  # read again, now
+        """Mis-level home by (roll, pitch) deg: the encoders' zeros at that pose (a booted machine)."""
+        p, fw = self.plant, self.fw
+        zero = CrankIK(p.rig).solve([0, 0, 0, roll, pitch, 0], p.q0) - p.q0
+        fw.c += self.zero - zero
+        self.zero = zero
+        fw.t_read[:] = p.t - 1.0  # read again now, as if long ago (no rate from the jump)
+        fw._read(np.ones(p.n, bool))
+        fw.qd[:] = 0
+        fw.target = fw.N * (fw.q - fw.c)
 
     def send(self, q) -> None:
-        p = self.plant
-        p.f5(p.ratio * (np.asarray(q, float) + self.zero - p.q0), self.speed, self.acc)
+        self.fw.usb(q)
+
+    def power(self, action: str) -> None:
+        self.fw.power(action)
 
     def status(self) -> Status:
-        return Status(self._t.copy(), self._q.copy())
+        fw = self.fw
+        return Status(fw.t_read.copy(), fw.q.copy(), fw.state, tuple(fw.drives), fw.fault)
 
     def take_load(self) -> np.ndarray:
         """Sim diagnostics: each drive's peak load since the last call (balance/plant.py)."""
         return self.plant.take_load()
 
     def step(self) -> None:
-        p = self.plant
-        p.step()
-        due = p.s % self.slot[1] == self.slot[0]
-        if due.any():
-            self._t[due], self._q[due] = p.t, (p.cranks()[0] - self.zero)[due]
+        self.fw.step()
