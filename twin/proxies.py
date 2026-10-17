@@ -60,6 +60,7 @@ MM = 1e-3
 # rider, its joint and the joint fixing the other axis)
 RULES = {
     "motor_block": (["drive/motor_block"], "hull", None),
+    "crank_hub": (["crank/hub"], "hull", None),  # meets a rod's end plate at the machine's roll −36° extreme
     "crank_yoke_a": (["crank_yoke/clamp_a"], "hull", None),
     "crank_yoke_b": (["crank_yoke/clamp_b"], "hull", None),
     "rod": (["rod/rod"], "capsule", "Rr"),
