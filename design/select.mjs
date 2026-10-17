@@ -85,15 +85,15 @@ export function rowsOf(results) {
 
 // The rows of a threshold table (smallest collision-free β per e, r; on the
 // smallest disks, so no radius): {design, missing} where a row has no data.
-export function thresholdRows(rows, table) {
+export function thresholdRows(rows, table, name = 'threshold table') {
   const at = new Map();
   for (const r of rows) {
     const k = key(r.design);
     if (at.has(k)) throw new Error(`two rows for design ${k}`);
     at.set(k, r);
   }
-  if (table.some((t) => !Number.isFinite(t.beta))) throw new Error('threshold rows without a β');
-  if (table.some((t) => t.radius !== undefined)) throw new Error('threshold rows with a plate radius: thresholds are on the smallest disks');
+  if (table.some((t) => !Number.isFinite(t.beta))) throw new Error(`${name}: rows without a threshold β`);
+  if (table.some((t) => t.radius !== undefined)) throw new Error(`${name}: rows with a plate radius; thresholds are on the smallest disks`);
   return table.map((t) => at.get(key(t)) ?? { design: t, missing: true });
 }
 
@@ -115,7 +115,7 @@ function main() {
     + ` aR ${base.accR.toFixed(0)} rad/s² vT ${base.velT.toFixed(2)} m/s fn ${base.natural.toFixed(1)} Hz ir ${base.inertia.toFixed(1)}`);
   const out = { base, rows, threshold: null, tie: a.tie, pareto: pareto(rows) };
   if (a.threshold) {
-    out.threshold = thresholdRows(rows, read(a.threshold));
+    out.threshold = thresholdRows(rows, read(a.threshold), a.threshold);
     console.log('\nthreshold (smallest collision-free β per e, r), by Q = J·sMin²:');
     const ranked = out.threshold.filter((r) => !r.missing).sort((x, y) => y.Q - x.Q);
     for (const r of out.threshold.filter((x) => x.missing)) console.log(`  e${r.design.e} r${r.design.r} β${r.design.beta}: no full-model data`);

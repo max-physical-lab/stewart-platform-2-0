@@ -93,10 +93,10 @@ def _label(tag: str, data: dict, path: Path) -> str:
     """Legend from the design the sim recorded; older sims: from the tag."""
     d = data.get("design")
     if d is None:
-        m = re.fullmatch(r"_r([\d.]+)_b([\d.]+)_e([\d.]+)(?:_R([\d.]+))?", tag)
+        m = re.fullmatch(r"_r([\d.]+)_b([\d.]+)_e([\d.]+)", tag)  # sims before the design was recorded (and before _R)
         if not m:
             raise SystemExit(f"{path.name}: no design recorded, re-run design/sim.mjs")
-        d = {"r": float(m[1]), "beta": float(m[2]), "e": float(m[3]), **({"radius": float(m[4])} if m[4] else {})}
+        d = {"r": float(m[1]), "beta": float(m[2]), "e": float(m[3])}
     plate = rf", $R = {d['radius']:.4g}$ mm" if "radius" in d else ""  # older sims: the smallest disk
     return (rf"$r = {d['r']:g}$ mm, $\beta = {d['beta']:g}^\circ$, $e = {d['e']:g}$ mm{plate}"
             + (" (built)" if not tag else ""))

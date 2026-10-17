@@ -9,7 +9,7 @@ Every leg gets a copy by the rotation taking the exported instance's CAD hub
 onto that leg's CAD hub: six identical printed parts. The CAD hub is
 mirror-symmetric, so its mirror copies on the odd legs are reached by a
 rotation too. Each copy must sit where the CAD hub sits on the gearbox: same
-gearbox-side face along A, every CAD bore parallel to A (the bolt pattern)
+gearbox-side face along A, every CAD hole parallel to A (the bolt pattern)
 reproduced coaxially. e is measured on each copy, never assumed: the shift
 along A of the bore coaxial with that leg's CAD crank shaft.
 """
@@ -20,6 +20,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
+from build123d import GeomType
 
 from .features import cylinder_axes
 from .gearbox import _moved, register
@@ -68,25 +69,44 @@ def _bore_shift(old, new, shaft: dict, a_dir) -> float:
     return hits[0]
 
 
+def _holes(solid, a_dir) -> list[tuple[np.ndarray, float]]:
+    """(a point on the axis, radius) of each hole face parallel to A: a
+    cylinder whose outward normal points at its axis (fillets and bosses point
+    away from theirs)."""
+    out = []
+    for f in solid.faces():
+        if f.geom_type != GeomType.CYLINDER:
+            continue
+        ax = f.axis_of_rotation
+        d = np.array([ax.direction.X, ax.direction.Y, ax.direction.Z])
+        if np.linalg.norm(np.cross(d, a_dir)) > 1e-6:
+            continue
+        foot = np.array([ax.position.X, ax.position.Y, ax.position.Z])
+        q = f.position_at(0.5, 0.5)
+        n, x = f.normal_at(q), np.array([q.X, q.Y, q.Z]) - foot
+        if np.dot([n.X, n.Y, n.Z], x - (x @ d) * d) < 0:
+            out.append((foot, f.radius))
+    return out
+
+
 def _pattern(old, new, a_dir, leg: int) -> None:
-    """Every bore of old parallel to A (its bolt pattern onto the output
-    pulley) has a coaxial bore in new with its radii (new may add some: a
-    counterbore). The gearbox-face check fixes the copy along A; this fixes
-    it across A and about A."""
+    """Every hole of old parallel to A (its bolt pattern onto the output
+    pulley) has a coaxial hole in new, of any radius (a print clearance or a
+    counterbore is a design choice). The gearbox-face check fixes the copy
+    along A; this fixes it across A and about A."""
 
-    def parallel(solid):
-        return [g for g in cylinder_axes(solid) if np.linalg.norm(np.cross(g["dir"], a_dir)) < 1e-6]
-
-    def miss(g, h):  # distance between the two parallel axis lines
-        d = h["foot"] - g["foot"]
+    def miss(f, g):  # distance between two axis lines parallel to A
+        d = g - f
         return np.linalg.norm(d - (d @ a_dir) * a_dir)
 
-    mine = parallel(new)
-    for g in parallel(old):
-        if not any(miss(g, h) < FIT_MM and set(g["radii"]) <= set(h["radii"]) for h in mine):
-            near = min((miss(g, h) for h in mine), default=np.inf)
-            raise ValueError(f"leg {leg}: CAD hub bore r {g['radii']} parallel to A has no coaxial bore with its radii "
-                             f"in the new hub (nearest axis {near:.4f} mm): not on the gearbox's bolt pattern")
+    ref, mine = _holes(old, a_dir), _holes(new, a_dir)
+    if not ref:
+        raise ValueError(f"leg {leg}: CAD hub has no hole parallel to A to locate the new hub by")
+    for f, r in ref:
+        near = min((miss(f, g) for g, _ in mine), default=np.inf)
+        if near > FIT_MM:
+            raise ValueError(f"leg {leg}: CAD hub hole r {r:g} parallel to A has no coaxial hole in the new hub "
+                             f"(nearest axis {near:.4f} mm): not on the gearbox's bolt pattern")
 
 
 def install(parts: list[Part], catalog: dict, hub: Part) -> tuple[list[Part], list[float]]:
