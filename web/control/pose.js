@@ -16,7 +16,7 @@ export function posePanel(app, { onPose, onSettle }) {
   const ratio = app.rig.gearbox?.ratio ?? null;
   const pose = [0, 0, 0, 0, 0, 0];
   const reach = note();
-  const cells = (cls) => app.rig.legs.map(() => el('td', { class: cls }, '0.0'));
+  const cells = () => app.rig.legs.map(() => el('td', {}, '0.0'));
   const crank = cells(), motor = cells();
   const table = el('table', { class: 'grid' },
     el('tr', {}, el('th', {}, 'leg'), ...app.rig.legs.map((_, i) => el('th', {}, String(i)))),

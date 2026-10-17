@@ -20,11 +20,14 @@
   --card-line: rgba(0, 0, 0, 0.08);
   --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 18px rgba(0, 0, 0, 0.06);
   --ink: #26272a;
-  --ink-muted: #7a7b7f;
+  --ink-muted: #6b6c70;
   --field: #f2f2f0;
   --field-line: #dcdcd8;
-  --accent: #b46f2a;            /* selected choice (amber-brown) */
+  --accent: #a5631f;            /* selected choice (amber-brown) */
   --accent-ink: #ffffff;
+  --ok-ink: #237a4b;            /* status text on cards (≥ 4.5:1) */
+  --bad-ink: #c0392b;
+  --warn-ink: #8a5a00;
   --soft: #e3eef8;              /* secondary action tint */
   --soft-ink: #2c5d8a;
   --pill: #ffffff;
@@ -42,7 +45,6 @@
   --sky: #7cc3ee;               /* actual / measured */
   --red: #ef5b52;               /* limit, collision */
   --green: #6cc995;             /* ok */
-  --violet: #b59cf0;
 
   /* 3D stage */
   --stage-disc: #8f9aa6;        /* pedestal under the machine */
@@ -63,6 +65,10 @@
     --field: #303135;
     --field-line: #45474c;
     --accent: #cf8a42;
+    --accent-ink: #1d1e21;
+    --ok-ink: #6cc995;
+    --bad-ink: #ff7a70;
+    --warn-ink: #f1b35b;
     --soft: #23384b;
     --soft-ink: #a9d1f3;
     --pill: #303135;
@@ -86,6 +92,10 @@
   --field: #303135;
   --field-line: #45474c;
   --accent: #cf8a42;
+  --accent-ink: #1d1e21;
+  --ok-ink: #6cc995;
+  --bad-ink: #ff7a70;
+  --warn-ink: #f1b35b;
   --soft: #23384b;
   --soft-ink: #a9d1f3;
   --pill: #303135;

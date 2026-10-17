@@ -57,8 +57,8 @@ select { font-family: var(--font-ui); width: auto; }
 .note { font-size: 12px; margin: 5px 0; min-height: 0; }
 .note:empty { display: none; }
 .note.ok { color: var(--green); } .note.bad { color: var(--red); } .note.warn { color: var(--amber); }
-.card .note.ok { color: color-mix(in srgb, var(--green) 70%, var(--ink)); }
-.card .note.warn { color: color-mix(in srgb, var(--amber) 55%, var(--ink)); }
+.card .note.ok { color: var(--ok-ink); } .card .note.bad { color: var(--bad-ink); }
+.card .note.warn { color: var(--warn-ink); }
 
 /* ---------- panels (dark instruments) ---------- */
 .panel { background: var(--panel); border: 1px solid var(--panel-line); border-radius: var(--radius-panel);

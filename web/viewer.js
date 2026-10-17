@@ -21,6 +21,7 @@ export function createViewer(container) {
   camera.up.set(0, 0, 1);
   const target = new THREE.Vector3(0, 0, 60);
   const render = () => renderer.render(scene, camera);
+  stage.watchTheme(render);
 
   function resize() {
     renderer.setPixelRatio(window.devicePixelRatio); // DPR changes with monitor

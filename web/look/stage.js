@@ -1,8 +1,8 @@
 // Studio look of the 3D scene, shared by both pages: image-based lighting
-// (RoomEnvironment, so metal parts reflect), a key light with soft shadows,
+// (RoomEnvironment, so metal parts reflect), a key light with PCF shadows,
 // a pedestal disc under the machine and a contact-shadow floor. Colors come
 // from the CSS tokens (look/tokens.css --stage-*), so the theme lives in one
-// place; call sync() after the theme changes. No tone mapping: CAD colors
+// place; watchTheme(render) follows theme changes. No tone mapping: CAD colors
 // stay as exported (parts are identified by them).
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -21,23 +21,28 @@ function feather() {
 }
 
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const KEY_OFFSET = new THREE.Vector3(260, -320, 700); // key light, from the model center (mm)
+const SHADOW_MARGIN = 60; // mm around the model (the plate moves ~±40 mm)
 
 export function createStage(renderer, scene) {
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+  renderer.shadowMap.type = THREE.PCFShadowMap; // reads shadow.radius (PCFSoft is a fixed kernel)
+  const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment(renderer);
+  room.rotation.x = Math.PI / 2; // the room is Y-up; its ceiling light goes to +Z
+  scene.environment = pmrem.fromScene(room, 0.04).texture;
+  room.dispose();
   pmrem.dispose();
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9a9a, 0.35));
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x9a9a9a, 0.35);
+  hemi.position.set(0, 0, 1); // sky up in this Z-up scene
+  scene.add(hemi);
   const key = new THREE.DirectionalLight(0xffffff, 2.1);
-  key.position.set(260, -320, 700);
+  key.position.copy(KEY_OFFSET);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
-  key.shadow.radius = 6;
+  key.shadow.radius = 4;
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.6;
-  Object.assign(key.shadow.camera, { left: -420, right: 420, top: 420, bottom: -420, near: 50, far: 2000 });
   scene.add(key, key.target);
   const fill = new THREE.DirectionalLight(0xffffff, 0.45);
   fill.position.set(-400, 300, 250);
@@ -53,12 +58,30 @@ export function createStage(renderer, scene) {
   ground.add(floor, disc);
   scene.add(ground);
 
-  // Fit the floor, pedestal and shadow frustum to a loaded model and give
-  // its meshes shadows and reflections.
+  // Shadow frustum: the model's box (plus margin) seen from the key light.
+  function fitShadow(box) {
+    const cam = key.shadow.camera;
+    cam.position.copy(key.position);
+    cam.lookAt(key.target.position);
+    cam.updateMatrixWorld();
+    const lo = new THREE.Vector3(Infinity, Infinity, Infinity), hi = lo.clone().negate();
+    for (let i = 0; i < 8; i++) {
+      const p = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y,
+        i & 4 ? box.max.z : box.min.z).applyMatrix4(cam.matrixWorldInverse);
+      lo.min(p); hi.max(p);
+    }
+    Object.assign(cam, { left: lo.x - SHADOW_MARGIN, right: hi.x + SHADOW_MARGIN,
+      bottom: lo.y - SHADOW_MARGIN, top: hi.y + SHADOW_MARGIN,
+      near: Math.max(1, -hi.z - SHADOW_MARGIN), far: -lo.z + SHADOW_MARGIN });
+    cam.updateProjectionMatrix();
+  }
+
+  // Fit the floor, pedestal, key light and shadow frustum to a loaded model;
+  // its meshes receive shadows and reflect the environment (whether a part
+  // casts a shadow follows its opacity: parts.js).
   function adopt(root) {
     root.traverse((o) => {
       if (!o.isMesh) return;
-      o.castShadow = true;
       o.receiveShadow = true;
       o.material.envMapIntensity = ENV;
     });
@@ -69,15 +92,23 @@ export function createStage(renderer, scene) {
     floor.scale.setScalar(r * 12);
     floor.position.set(c.x, c.y, box.min.z - 2);
     key.target.position.copy(c);
-    key.position.copy(c).add(new THREE.Vector3(260, -320, 700));
+    key.position.copy(c).add(KEY_OFFSET);
+    fitShadow(box);
   }
 
-  // Re-read the --stage-* tokens (after a theme change).
+  // Re-read the --stage-* tokens.
   function sync() {
     disc.material.color.set(token('--stage-disc') || '#8f9aa6');
     floor.material.opacity = +token('--stage-shadow') || 0.22;
   }
   sync();
 
-  return { adopt, sync, key, ground };
+  // Follow theme changes (system setting or <html data-theme>), then redraw.
+  function watchTheme(render) {
+    const again = () => { sync(); render(); };
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', again);
+    new MutationObserver(again).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+
+  return { adopt, sync, watchTheme, key, ground };
 }

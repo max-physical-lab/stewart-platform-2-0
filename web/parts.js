@@ -12,10 +12,15 @@ const glob = (pattern) => new RegExp(`^${pattern
   .replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]')
   .replace(/\u0001/g, '(?:/|/.*/)').replace(/\u0000/g, '.*')}(/.*)?$`);
 
-function setOpacity(m, opacity) {
-  const transparent = opacity < 1;
+// See-through parts (ghosted, clear finish) cast no shadow: the shadow pass
+// ignores opacity, so a faint part would still darken what it ghosts over.
+const SHADOW_MIN_OPACITY = 0.5;
+
+function setOpacity(mesh, opacity) {
+  const m = mesh.material, transparent = opacity < 1;
   if (m.transparent !== transparent) m.needsUpdate = true; // shader define
   Object.assign(m, { transparent, opacity, depthWrite: !transparent });
+  mesh.castShadow = opacity >= SHADOW_MIN_OPACITY;
 }
 
 export function organize(viewer, meshes, catalog) {
@@ -39,10 +44,10 @@ export function organize(viewer, meshes, catalog) {
     if (!f) throw new Error(`unknown finish: ${key}`);
     return f;
   };
-  const applyFinish = (m, key) => {
+  const applyFinish = (mesh, key) => {
     const { opacity = 1, ...pbr } = finish(key);
-    Object.assign(m, pbr);
-    setOpacity(m, opacity);
+    Object.assign(mesh.material, pbr);
+    setOpacity(mesh, opacity);
   };
 
   const parts = new Map(); // name -> { mesh, entry }
@@ -52,7 +57,7 @@ export function organize(viewer, meshes, catalog) {
     const mesh = meshes.get(e.id);
     if (!mesh) throw new Error(`catalog part missing from model: ${e.id} (${e.name})`);
     mesh.material = new THREE.MeshStandardMaterial({ color: e.color });
-    applyFinish(mesh.material, e.finish);
+    applyFinish(mesh, e.finish);
     mesh.name = e.name.slice(e.name.lastIndexOf('/') + 1);
     mesh.userData = { id: e.id, name: e.name, finish: e.finish };
     groupOf(e.name.slice(0, e.name.lastIndexOf('/'))).add(mesh);
@@ -70,9 +75,9 @@ export function organize(viewer, meshes, catalog) {
     for (const n of typeof pattern === 'string' ? find(pattern) : pattern) {
       const { mesh } = parts.get(n), m = mesh.material;
       if (s.color !== undefined) m.color.set(s.color);
-      if (s.finish) applyFinish(m, s.finish);
+      if (s.finish) applyFinish(mesh, s.finish);
       if (s.visible !== undefined) mesh.visible = s.visible;
-      if (s.opacity !== undefined) setOpacity(m, s.opacity);
+      if (s.opacity !== undefined) setOpacity(mesh, s.opacity);
     }
     if (draw) render();
   }
@@ -81,7 +86,7 @@ export function organize(viewer, meshes, catalog) {
   function reset(draw = true) {
     for (const { mesh, entry } of parts.values()) {
       mesh.material.color.set(entry.color);
-      applyFinish(mesh.material, entry.finish);
+      applyFinish(mesh, entry.finish);
       mesh.visible = true;
     }
     if (draw) render();
