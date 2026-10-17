@@ -40,7 +40,7 @@ def test_a_streamed_pose_is_reached_and_read_back_by_the_encoders():
     run.advance(0.5)
     assert np.abs(p.pose() - target).max() < 0.05  # the servos' P droop is ~0.02 mm
     assert np.abs(host.measured() - p.pose()).max() < 0.05
-    assert run.machine.status().t == pytest.approx(0.5, abs=1 / READ_HZ)
+    assert run.machine.status().t == pytest.approx(np.full(6, 0.5), abs=1 / READ_HZ)
 
 
 def test_a_mis_leveled_home_is_tilted_and_reads_home():

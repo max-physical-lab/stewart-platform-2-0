@@ -4,19 +4,20 @@ The PC (host/host.py) and the STM32G474 (docs/hardware/controller-g474.md)
 speak crank angles; IK, filtering and safety live on the PC. Per host tick:
     host -> machine  send(q): crank angles, rad (web/kin q[0], MJCF A qpos;
                      0 at home)
-    machine -> host  status(): each drive's last encoder read (crank angle
-                     and rate, with its own time) and the drives' load
+    machine -> host  status(): each drive's last encoder read (crank angle,
+                     with its own time); rates are the host's to estimate
 The firmware turns each crank angle into an F5 frame for its drive (motor
 angle = N·(q − q_home), the leg's sign; speed, acc fixed) and polls the
-encoders at READ_HZ per drive, staggered (controller-g474.md §3, §5: F5
-800 Hz + reads 100 Hz per drive fill a drive's tick budget; lessons A7:
-estimate with each encoder's own timestamps).
+encoder positions (0x31) at READ_HZ per drive, staggered (controller-g474.md
+§3, §5: F5 800 Hz + reads 100 Hz per drive fill a drive's tick budget;
+lessons A7: estimate rates from each encoder's own timestamps).
 
 SimMachine is that firmware over the MuJoCo plant (balance/plant.py); the
 STM32 is the other implementation, behind the same two calls. What the host
 cannot know is the machine's: `zero`, an encoder zero error per leg (the
 crank sits at q + zero when its encoder reads q), set from a mis-leveled
-home by `level`.
+home by `level`. The drives' load (`take_load`) is a simulator's view the
+real machine has no read for: diagnostics beside the interface, not in it.
 """
 
 from __future__ import annotations
@@ -38,12 +39,6 @@ ACC = 0  # F5 acc: the reference jumps to each target (the host shapes the motio
 class Status:
     t: np.ndarray  # s, when each drive's encoder was read
     q: np.ndarray  # crank angles, rad (what the encoders say)
-    qd: np.ndarray  # crank rates, rad/s
-    load: np.ndarray  # peak drive load since the last status (1 = saturated); zeros if unknown
-
-    def at(self, t: float) -> np.ndarray:
-        """Crank angles carried to time t at the rates read."""
-        return self.q + self.qd * (t - self.t)
 
 
 class Machine(Protocol):
@@ -60,8 +55,7 @@ class SimMachine:
         self.zero = np.zeros(plant.n)  # rad: encoder zero error, hidden from the host
         every = round(1 / (read_hz * plant.m.opt.timestep))  # plant steps between a drive's reads
         self.slot = (np.arange(plant.n) * every // plant.n, every)  # drive i reads at s % every == slot_i
-        q, qd = plant.cranks()
-        self._t, self._q, self._qd = np.full(plant.n, plant.t), q - self.zero, qd
+        self._t, self._q = np.full(plant.n, plant.t), plant.cranks()[0] - self.zero
 
     @property
     def t(self) -> float:
@@ -78,12 +72,15 @@ class SimMachine:
         p.f5(p.ratio * (np.asarray(q, float) + self.zero - p.q0), self.speed, self.acc)
 
     def status(self) -> Status:
-        return Status(self._t.copy(), self._q.copy(), self._qd.copy(), self.plant.take_load())
+        return Status(self._t.copy(), self._q.copy())
+
+    def take_load(self) -> np.ndarray:
+        """Sim diagnostics: each drive's peak load since the last call (balance/plant.py)."""
+        return self.plant.take_load()
 
     def step(self) -> None:
         p = self.plant
         p.step()
         due = p.s % self.slot[1] == self.slot[0]
         if due.any():
-            q, qd = p.cranks()
-            self._t[due], self._q[due], self._qd[due] = p.t, (q - self.zero)[due], qd[due]
+            self._t[due], self._q[due] = p.t, (p.cranks()[0] - self.zero)[due]

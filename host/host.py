@@ -12,6 +12,8 @@ its exposure (`belief`):
   encoder zero error is invisible);
 - "encoders": FK of the encoder reads of that tick, each carried to the
   exposure at its own rate and timestamp (blind to a zero error too).
+The machine reports positions only; each drive's rate is the host's,
+from that drive's last two reads and their own timestamps (`Reading`).
 
 Modes (`mode`): Hold(pose), Follow(t -> pose) a scripted trajectory streamed
 as it is, Balance (host/modes.py), Motion (host/motion.py: Stream, Move). Units: mm, deg, s; crank angles rad.
@@ -20,6 +22,7 @@ as it is, Balance (host/modes.py), Motion (host/motion.py: Stream, Move). Units:
 from __future__ import annotations
 
 from collections import deque
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -29,6 +32,24 @@ from balance.kin import HOME, CrankIK, pose_rotation
 from .machine import Status
 
 BELIEFS = ("command", "encoders")
+
+
+@dataclass(frozen=True)
+class Reading:
+    """The host's view of the encoders: per drive the last read (t, q) and
+    the rate between its last two reads."""
+    t: np.ndarray
+    q: np.ndarray
+    qd: np.ndarray
+
+    def at(self, t: float) -> np.ndarray:
+        """Crank angles carried to time t."""
+        return self.q + self.qd * (t - self.t)
+
+    def update(self, st: Status) -> Reading:
+        new = st.t > self.t
+        qd = np.where(new, (st.q - self.q) / np.where(new, st.t - self.t, 1.0), self.qd)
+        return Reading(st.t.copy(), st.q.copy(), qd)
 
 
 class Hold:
@@ -65,18 +86,17 @@ class Host:
         self.unreachable = self.blocked = False
         self.gate = gate  # (from pose, to pose) -> bool: the step is safe; None: no check
         self.mode = Hold()
-        self.status: Status | None = None
+        self.enc: Reading | None = None
         self.t = 0.0  # host time of the last tick
-        self.load = np.zeros(self.ik.n)  # peak drive load since a reader last zeroed it (telemetry)
         self.ticks: deque = deque()  # (t, setpoint) per tick
-        self.reads: deque = deque()  # (t, status) per tick
+        self.reads: deque = deque()  # (t, Reading) per tick
         self._fk = HOME.copy()  # the last FK pose: the next one's guess
 
     def tick(self, t: float, status: Status) -> np.ndarray:
         """One host tick at time t: the crank angles to send."""
-        self.status = status
-        self.load = np.maximum(self.load, status.load)
-        self.reads.append((t, status))
+        z = np.zeros_like(status.q)
+        self.enc = (self.enc or Reading(status.t, status.q, z)).update(status)
+        self.reads.append((t, self.enc))
         self.t = t
         pose = np.asarray(self.mode.pose(t, self), float)
         q, ok = self.ik.reach(pose, self.q)
@@ -116,7 +136,7 @@ class Host:
 
     def measured(self) -> np.ndarray:
         """The pose the encoders say now (at the last tick)."""
-        return self.fk(None if self.status is None else self.status.at(self.t))
+        return self.fk(None if self.enc is None else self.enc.at(self.t))
 
 
 def _last(hist: deque, t: float, empty):

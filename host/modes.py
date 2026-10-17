@@ -28,12 +28,12 @@ Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
 
 class Balance:
     def __init__(self, policy: Policy, k: float, radius_mm: float, camera: Camera,
-                 kf: KFSpec = KFSpec(), lag: float = 0.0):
-        self.policy, self.k, self.radius, self.cam, self.lag = policy, k, radius_mm, camera, lag
+                 kf: KFSpec = KFSpec(), lag: float = 0.0, log: bool = True):
+        self.policy, self.k, self.radius, self.cam, self.lag, self.log = policy, k, radius_mm, camera, lag, log
         self.est = BallKF(k, kf)
         self.expected = np.zeros(6)  # pose the host expects (lagged setpoint)
         self.last = None
-        self.frames = []  # every frame that reached the host, with its reading (logs)
+        self.frames = []  # every frame that reached the host, with its reading (if log)
 
     def pose(self, t: float, host) -> np.ndarray:
         dt = 0.0 if self.last is None else t - self.last
@@ -51,4 +51,5 @@ class Balance:
             R, x = host.belief(f.t)
             f = replace(f, xy=self.cam.backproject(f.px, R, x, self.radius)[:2])
             self.est.correct(f.t, f.xy)
-        self.frames.append(f)
+        if self.log:
+            self.frames.append(f)
