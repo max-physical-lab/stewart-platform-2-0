@@ -119,7 +119,10 @@ def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=None)
         coarse = {z: pool.submit(_base, z) for z in range(0, 65, 5)}
         bases = []
         for z, fut in coarse.items():
-            r = fut.result()
+            try:
+                r = fut.result()
+            except Exception as e:
+                raise RuntimeError(f"motion space home base z0 {z}: {e}") from e
             bases.append(r)
             print(f"home z0 {z:>5}", f"unreachable: {stop_text(r['stop'])}" if "stop" in r else
                   f"cone {r['cone']:.2f}° (φ {r['worst']['phi']}°: {stop_text(r['worst']['stop'])}), "

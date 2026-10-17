@@ -9,8 +9,8 @@ set -eu
 (set -o pipefail) 2>/dev/null && set -o pipefail  # a failed tar is a failure
 [ $# -ge 2 ] || { echo "usage: sh tools/felix-run.sh <ref> '<command>' [path …]" >&2; exit 2; }
 ref=$(git rev-parse --verify "$1^{commit}")
-[ "$ref" = "$(git rev-parse HEAD)" ] && git diff --quiet HEAD -- web cad 2>/dev/null || \
-  echo "felix-run: the assets (web/assets, cad/out) are this working tree's, not $1's" >&2
+[ "$ref" = "$(git rev-parse HEAD)" ] && git diff --quiet HEAD 2>/dev/null || \
+  echo "felix-run: the assets (web/assets, cad/out) are this working tree's, built from other sources than $1's" >&2
 cmd=$2
 shift 2
 q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }  # one shell word, quotes and all

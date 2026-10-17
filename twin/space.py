@@ -3,15 +3,16 @@ the tests: space/ in this process (exact-mesh collision on coal, the IK
 and joint tables, the operational error ball), a platform per Space.
 
 One engine per process holds the scene, the collider and the joint tables
-(built on first use, ~3 s; built again when the assets it was built from
-change: `npm run space` since), plus any a caller builds for itself
-(own_server: one per thread of parallel walks); each Space is a platform of
+(built on first use, ~3 s; a Space made after the assets it was built from
+changed — `npm run space` since — gets a new one; an existing Space keeps
+its engine: host/live.py compares signatures); each Space is a platform of
 its own on it, starting at zero (pose 0) and carrying its IK branch, so
 every query walks on from where the last one left it. Queries on one engine
 are serialized. Its probe's memory is shared by every Space on it and only
 skips work: a verdict is a function of the pose (or chord) and the
 operational error alone (space/probe.py; tests/test_space_history.py), so
-no query depends on what was asked before.
+no query depends on what was asked before. Parallel walks take a process
+each (balance/envelope.py): coal holds the GIL.
 
     s = Space()
     w = s.segment([0, -60, 0, 0, 0, 0])   # Walk(pose≈[0, -43.0, …], u≈0.72, stop={…, 'text': …})
@@ -85,12 +86,6 @@ def server() -> Engine:
         return _engine
 
 
-def own_server() -> Engine:
-    """An engine of the caller's own, not the process-wide one: parallel walks
-    (one per thread; its own collider and memory). The caller closes it."""
-    return Engine()
-
-
 @dataclass
 class Walk:
     pose: np.ndarray  # the last feasible pose on the line
@@ -137,7 +132,8 @@ class Space:
 
     def reset(self) -> None:
         """Back to zero (pose 0)."""
-        self._platform().reset()
+        with self.srv.lock:
+            self._platform().reset()
 
     def forget(self) -> None:
         """Drop the engine's probe memory (every Space on it shares it). Not
@@ -187,11 +183,13 @@ class Space:
         return out
 
     def pose(self) -> np.ndarray:
-        return self._platform().last()
+        with self.srv.lock:
+            return self._platform().last()
 
     def crank_deg(self) -> np.ndarray:
         """Crank angles (web/kin q[0], deg) at the current pose."""
-        return np.degrees(self._platform().last_q()[:, 0])
+        with self.srv.lock:
+            return np.degrees(self._platform().last_q()[:, 0])
 
 
-__all__ = ["Space", "SpaceError", "Walk", "PathWalk", "server", "own_server"]
+__all__ = ["Space", "SpaceError", "Walk", "PathWalk", "server"]

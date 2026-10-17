@@ -34,7 +34,7 @@ def _walk(sp, to):
 
 @pytest.fixture(scope="module")
 def fresh():
-    return [_walk(_space(Collider(load_scene())), c) for c in CHORDS]  # one new collider per chord
+    return [_walk(_space(Collider(load_scene())), c) for c in CHORDS]  # one new collider per chord (its walk to HOME first)
 
 
 def test_a_chord_after_its_neighbours_ends_as_it_does_fresh(fresh):

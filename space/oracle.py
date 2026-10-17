@@ -58,9 +58,14 @@ class Oracle:
             return "the Python walk does not reach the JS's stop along the same path"
         a, b = np.asarray(walk["pose"], float), np.asarray(task["path"][walk["reached"] + 1], float)
         C, place = self.C, self.C.placement
+        if walk["reached"] + 1 >= len(task["path"]):
+            return f"the JS walked the whole path but ended {walk['pose']}, not at the task's pose"
+        base = None  # a joint stop: the tables decide
         if stop.get("type") in ("clearance", "collision"):
-            i, k = C.names.index(stop["a"]), C.names.index(stop["b"])
-            pair = next(n for n, p in enumerate(C.pairs) if {p[0], p[1]} == {i, k})
+            ids = [C.names.index(x) if x in C.names else -1 for x in (stop["a"], stop["b"])]
+            pair = next((n for n, p in enumerate(C.pairs) if {p[0], p[1]} == set(ids)), None)
+            if pair is None:
+                return f"the JS stop names a pair {stop['a']} × {stop['b']} the Python collider does not test"
             i, k = C.pairs[pair][:2]
             base = 0.0 if C.pairs[pair][2] == "self" else CLEAR
         elif stop.get("type") != "joint":
@@ -81,7 +86,7 @@ class Oracle:
                 R, t = C.placed(st)
                 tf = C._transforms(R, t, np.array([pair]))
                 worst = min(worst, C.distance(i, k, tf)[0])
-        if worst < base:
+        if base is not None and worst < base:
             return f"{stop['a']} × {stop['b']} come within {worst:.3f} mm (base {base}) in the ball"
         return None
 
