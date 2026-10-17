@@ -15,7 +15,7 @@
 // the drawing buffer is still valid, then the main view clears over it. The
 // pass may be the draw that refreshes the shadow map, without what it hides:
 // fine while nothing outside the model casts a shadow (ghost, heat: none).
-import { el } from './ui.js';
+import { el, settled, shut } from './ui.js';
 
 const KEY = 'stewart.eyecam';
 const MARGIN = 8; // px: the panel stays this far inside the window
@@ -54,7 +54,9 @@ export function eyeCam(app) {
   const view = el('div', { class: 'eyecam-view', title: 'drag the corner to resize' }, canvas,
     el('label', { class: 'eyecam-fov' }, el('span', {}, `FOV ${cam.fov_axis.slice(0, 4)}`), fov, fovOut, spec),
     el('p', {}, `${rw}×${rh} · lens ${cam.fov_deg}° ${cam.fov_axis} · pinhole, no refraction`));
-  const root = el('section', { class: 'panel eyecam' }, title, view);
+  // folds both ways to its title (look/components.css .fold.x); the view keeps its size meanwhile
+  const body = el('div', { class: 'fold x' }, el('div', {}, view));
+  const root = el('section', { class: 'panel eyecam' }, title, body);
   document.body.append(root);
 
   const phone = window.innerWidth < 640; // collapsed, below the two rows of pills
@@ -72,13 +74,13 @@ export function eyeCam(app) {
   v.stage.watchTheme(() => { sky = token('--stage-sky') || sky; redraw(); });
   function open(on) {
     state.open = on;
-    view.hidden = !on;
+    shut(body, !on);
     toggle.textContent = on ? '–' : '+';
-    place();
     remember(state);
-    redraw();
+    if (on) redraw(); // drawn before it unfolds
   }
   toggle.addEventListener('click', () => open(!state.open));
+  new ResizeObserver(place).observe(root); // kept inside the window as it unfolds
 
   function setFov(deg) {
     const d = Number.isFinite(deg) ? Math.min(FOV_RANGE[1], Math.max(FOV_RANGE[0], deg)) : cam.fov_deg;
@@ -151,7 +153,7 @@ export function eyeCam(app) {
   v.addPass(() => {
     const buf = renderer.domElement, dpr = renderer.getPixelRatio();
     // a window with no pixels (a hidden tab or pane): nothing to copy from, draw when it has some
-    if (view.hidden || !canvas.width || !buf.width || !buf.height || !(dirty || renderer.shadowMap.needsUpdate)) return;
+    if (!state.open || !canvas.width || !buf.width || !buf.height || !(dirty || renderer.shadowMap.needsUpdate)) return;
     dirty = false;
     const w = Math.min(canvas.width, buf.width), h = Math.min(canvas.height, buf.height);
     const hidden = scene.children.filter((o) => o.visible && o !== parts.root && !o.isLight);
@@ -186,6 +188,6 @@ export function eyeCam(app) {
   });
 
   setFov(+state.fov);
-  open(state.open);
+  settled(() => open(state.open)); // the remembered state, without its animation
   return { root, open, setFov };
 }

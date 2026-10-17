@@ -5,13 +5,34 @@
 /* the hidden attribute wins over any component's display */
 [hidden] { display: none !important; }
 
+/* fold: a region that opens and closes smoothly (control/ui.js fold, shut).
+   Height: its grid row runs 1fr <-> 0fr (every browser), so there is no
+   height to measure, it follows what it holds and it reverses mid-way; its
+   one child is clipped. .x folds the width too, for a shrink-to-fit host
+   (the child keeps its own width, so nothing reflows): fit-content <-> 0
+   needs interpolate-size (Chromium); elsewhere the width snaps, the height
+   still glides. (A 0fr column would not do: in a shrink-to-fit host Chromium
+   sizes any fr below 1 to the minimum at once.) Shut, it is hidden (out of
+   the tab order) once it has closed. */
+.fold { display: grid; grid-template-rows: minmax(0, 1fr); overflow: hidden;
+  transition-property: grid-template-rows, width, opacity, visibility;
+  transition-duration: var(--fold-time), var(--fold-time), var(--fold-time), 0s;
+  transition-timing-function: var(--fold-ease); }
+.fold > * { min-height: 0; }
+.fold.x { interpolate-size: allow-keywords; width: fit-content; }
+.fold.shut { grid-template-rows: minmax(0, 0fr); opacity: 0; visibility: hidden;
+  transition-delay: 0s, 0s, 0s, var(--fold-time); }
+.fold.x.shut { width: 0; }
+/* a state restored at load appears as it is (ui.js settled) */
+.settling, .settling * { transition: none !important; }
+
 /* ---------- layout regions ---------- */
 /* centered by auto margins, not left: 50% (that would halve the width it may wrap in) */
 .bar { position: fixed; top: 12px; left: 0; right: 0; margin: 0 auto; width: fit-content; z-index: 3;
   display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 24px); }
 .dock-left { position: fixed; left: 12px; top: 12px; bottom: 12px; z-index: 2; width: 264px;
   display: flex; flex-direction: column; gap: var(--gap); overflow-y: auto; scrollbar-width: none;
-  pointer-events: none; }
+  pointer-events: none; container-type: inline-size; }
 .dock-right { position: fixed; right: 12px; top: 56px; bottom: 12px; z-index: 2; width: 300px;
   display: flex; flex-direction: column; gap: var(--gap); overflow-y: auto; scrollbar-width: none;
   pointer-events: none; }
@@ -33,7 +54,8 @@
 /* titles: mono caps on both surfaces (labels are mono, prose is CM) */
 .card > h2, .panel > h2, .panel h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
   margin: 0 0 8px; font: 600 var(--text-label) var(--font-mono); letter-spacing: 0.12em;
-  text-transform: uppercase; color: var(--ink-muted); }
+  text-transform: uppercase; color: var(--ink-muted); transition: margin-bottom var(--fold-time) var(--fold-ease); }
+.card > h2:has(+ .fold.shut), .panel > h2:has(+ .fold.shut) { margin-bottom: 0; }
 .card > h2 small, .panel > h2 small, .panel h3 small { font-weight: 400; letter-spacing: 0; text-transform: none; }
 .card .hint { font-size: var(--text-ui-s); color: var(--ink-muted); margin: 4px 0; }
 
@@ -79,11 +101,10 @@ select { font: var(--text-ui-s) var(--font-ui); width: auto; }
 .panel ul { margin: 4px 0 0; padding-left: 14px; }
 /* a section of a panel (control/dash.js Machine): ruled off, the first one under the title */
 .panel h3 { margin: 9px 0 4px; padding-top: 8px; border-top: 1px solid var(--panel-line); }
-.panel h2 + div > h3:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.panel .fold > div > h3:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 /* a collapse / expand button in a panel title (ui.js fold); folded: the title alone */
 .panel > h2:has(> .btn) { align-items: center; }
 .panel > h2 .btn { color: var(--panel-ink); border-color: var(--panel-line); padding: 0 8px 1px; }
-.panel:has(> h2 + [hidden]) > h2 { margin-bottom: 0; }
 
 /* meter: label | track with fill (and an optional limit tick) | value */
 .meter { display: grid; grid-template-columns: 52px 1fr minmax(70px, auto); gap: 8px; align-items: center; margin: 1px 0; }
@@ -151,9 +172,15 @@ table.grid th:first-child, table.grid td:first-child { text-align: left; padding
 .card .title { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .card .title h1 { font: 700 var(--text-title) var(--font-ui); margin: 0; }
 .card .title .btn { padding: 0 8px 1px; }
-/* folded (control/main.js): the title card alone, as wide as its title, like the camera window */
-.dock-left.collapsed > :not(:first-child), .dock-left.collapsed .hint { display: none; }
-.dock-left.collapsed > :first-child { align-self: flex-start; padding: 7px 10px; }
+/* the title card (control.html): the dock's width open, its title's folded, like the camera
+   window; the hint keeps the open width (100cqi: the dock), so it does not reflow as the card narrows */
+.dock-left > .card:first-child { align-self: flex-start; max-width: 100%; box-sizing: border-box;
+  transition: padding var(--fold-time) var(--fold-ease); }
+.dock-left > .card:first-child:has(.fold.shut) { padding: 7px 10px; }
+.dock-left .hint { width: calc(100cqi - 26px); }
+/* the other cards fold under it (#left-body); the stack's padding keeps their shadows in the clip */
+#left-body { margin-top: calc(-1 * var(--gap)); }
+#left-body > .stack { display: flex; flex-direction: column; gap: var(--gap); padding: var(--gap) 0 18px; }
 /* the picked part's card (control/pick.js), beside the pointer */
 .card.pick { position: fixed; z-index: 4; max-width: 300px; padding: 8px 10px; }
 .card.pick .name { font: 600 var(--text-ui) var(--font-mono); word-break: break-all; }

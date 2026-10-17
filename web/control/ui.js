@@ -59,9 +59,32 @@ export function checkbox(label, checked, onchange) {
   return { root: el('label', { class: 'check' }, c, label), get: () => c.checked };
 }
 
+// Apply a change without its transitions (look/components.css .settling): a
+// state restored at load appears as it is instead of playing its fold. The
+// style is flushed inside, so the change is already in place when the
+// transitions return (frame-independent: a hidden tab draws no frames).
+export function settled(apply) {
+  const html = document.documentElement;
+  html.classList.add('settling');
+  try {
+    apply();
+    void html.offsetHeight;
+  } finally {
+    html.classList.remove('settling');
+  }
+}
+
+// Open or shut a .fold region (look/components.css): it animates; shut, it is
+// inert (no focus, no clicks) at once, though it stays visible while closing.
+export function shut(region, closed) {
+  region.classList.toggle('shut', closed);
+  region.inert = closed;
+}
+
 // A collapse / expand button ('–' open, '+' folded to its title).
-// onToggle(open) applies it, at once with the start state; whether it is open
-// is remembered in this browser under `key` (a convenience: it works without).
+// onToggle(open) applies it, at once with the start state (settled: no
+// animation); whether it is open is remembered in this browser under `key`
+// (a convenience: it works without).
 export function fold(btn, key, open, onToggle) {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(key)); } catch { /* private window */ }
@@ -73,7 +96,7 @@ export function fold(btn, key, open, onToggle) {
     onToggle(on);
   };
   btn.addEventListener('click', () => set(!on));
-  set(on);
+  settled(() => set(on));
   return set;
 }
 

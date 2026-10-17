@@ -22,7 +22,7 @@ import { attachPick } from './pick.js';
 import { posePanel } from './pose.js';
 import { SCENARIOS } from '../sim/scenarios.js';
 import { simPanel } from './simpanel.js';
-import { fold } from './ui.js';
+import { fold, shut } from './ui.js';
 
 const HOME = [0, 0, 0, 0, 0, 0];
 const left = document.getElementById('left'), right = document.getElementById('right');
@@ -93,7 +93,7 @@ async function main() {
   });
   const [, showCard] = inspect.root;
   pick = attachPick(app, { show: inspect.show, shown: inspect.shown });
-  left.append(pose.root, move.root, script.root, inspect.collide, showCard, camera.root);
+  left.querySelector('#left-body > .stack').append(pose.root, move.root, script.root, inspect.collide, showCard, camera.root);
   centerBetweenDocks(app.v, left, right, bottom);
   eyeCam(app); // floats over everything: placed after the docks
 
@@ -130,7 +130,8 @@ async function main() {
   });
   // folds to its title like the camera window, but stays docked, and the view stays put; phone: model first
   fold(document.getElementById('collapse'), 'stewart.left', window.innerWidth >= 640, (on) => {
-    left.classList.toggle('collapsed', !on);
+    shut(document.getElementById('left-hint'), !on);
+    shut(document.getElementById('left-body'), !on);
   });
   pose.set(HOME);
   bar.select(app.sim ? 'stream' : 'script'); // without the servo model only Script explains what is missing

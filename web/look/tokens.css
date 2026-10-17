@@ -24,6 +24,8 @@
   --radius-panel: 8px;
   --radius-pill: 999px;
   --gap: 10px;
+  --fold-time: 220ms;   /* a fold opening or closing (components.css .fold) */
+  --fold-ease: cubic-bezier(0.4, 0, 0.2, 1);
 
   /* backdrop: soft studio gradient behind the transparent canvas */
   --bg-center: #f7f7f5;
@@ -143,3 +145,6 @@ html, body {
   background-color: var(--bg-edge);
 }
 canvas { display: block; }
+@media (prefers-reduced-motion: reduce) {
+  :root { --fold-time: 0ms; }
+}
