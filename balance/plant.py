@@ -18,7 +18,9 @@ into frames, and the host itself, are host/machine.py and host/host.py.
 plant nobody commands holds home); else disabled, the shaft free. A
 disabled drive gives no torque: the cranks are back-driven by the load
 against the motor's detent and friction (`DETENT`, `FRICTION`: placeholders,
-docs/simulation.md).
+docs/simulation.md). `clocks` (period, phase per drive): the drives take
+frames off the CAN buses, one per tick (balance/drive.py clocked; the live
+machine); else each command after its lumped delay `td`.
 The model must be constrained for the current motion space (twin/constrain.py:
 its R1 ranges and signature; else refused). The crank ctrlrange it carries
 is an angle: the motors drop it. What a command may ask is the host's to
@@ -50,7 +52,9 @@ MM = 1e-3
 # full step (200/turn), and Coulomb friction (smoothed below OMEGA_C, so it
 # cannot hold a static load: it creeps at ω_c·atanh(load/F) — a stiction
 # model must replace it when a real value comes). Reflected to the crank
-# back-driving: × N/η. PLACEHOLDERS, both 0 until measured (mechanics.md E5):
+# back-driving: × N/η (right for friction, which only takes power; the detent
+# also gives it back, where the gear passes it forward at N·η: to split by
+# the sign of power once DETENT is real). PLACEHOLDERS, both 0 until measured (mechanics.md E5):
 # 0 is the worst case for safety (a released platform falls freely). On
 # this plant gravity loads each crank at home with 0.146 N·m, which back-
 # drives the motor past G·η/N = 0.0082 N·m; the bench's starting friction,
@@ -64,7 +68,10 @@ def _constrained(xml: Path) -> str:
     """The motion space `xml` was constrained for (twin/constrain.py); refuses
     a model without one or one older than motion_space.json beside it."""
     texts = {t.get("name"): t.get("data") for t in ET.parse(xml).iter("text")}
-    want = json.loads((xml.parent / "motion_space.json").read_text())["signature"]
+    space = xml.parent / "motion_space.json"
+    if not space.exists():
+        raise RuntimeError(f"no {space.parent.name}/{space.name}: run `npm run space`")
+    want = json.loads(space.read_text())["signature"]
     if texts.get("motion_space") != want:
         raise RuntimeError(f"{xml.name} is not constrained by {xml.parent.name}/motion_space.json "
                            f"({texts.get('motion_space')} vs {want}): run `npm run space`")
@@ -73,7 +80,7 @@ def _constrained(xml: Path) -> str:
 
 class Plant:
     def __init__(self, ball: Ball | str | None = "golf", td=None, xml: Path = ASSETS / "stewart.xml",
-                 rig: dict | None = None, powered: bool = True, abs0=None):
+                 rig: dict | None = None, powered: bool = True, abs0=None, clocks=None):
         rig = rig or json.loads((xml.parent / "rig.json").read_text())
         self.signature = _constrained(xml)
         self.servo_p, fixed = load()
@@ -104,7 +111,8 @@ class Plant:
         self.plate_top = (plate.pos[2] + plate.size[1]) / MM  # mm above the plate body origin
         td = [None] * self.n if td is None else td
         abs0 = np.zeros(self.n) if abs0 is None else abs0
-        self.drives = [Drive(self.servo_p, td[i], abs0[i]) for i in range(self.n)]
+        clocks = [None] * self.n if clocks is None else clocks  # (period, phase) each: clocked drives (CAN)
+        self.drives = [Drive(self.servo_p, td[i], abs0[i], clocks[i]) for i in range(self.n)]
         for dv in self.drives:
             dv.enabled = powered
         self.push = np.zeros(3)  # N (world) on the ball's center: a disturbance (a finger, wind)
@@ -161,6 +169,18 @@ class Plant:
         mujoco.mj_step(self.m, d)
         self.s += 1
         self.synced = False
+
+    def snapshot(self) -> tuple:
+        """(time, qpos, qvel, each drive's shaft): enough to restore an unpowered machine."""
+        return self.s, self.d.qpos.copy(), self.d.qvel.copy(), [(dv.theta, dv.omega) for dv in self.drives]
+
+    def restore(self, s: int, qpos, qvel, shafts) -> None:
+        """Back to a snapshot (of a plant like this one, its drives disabled)."""
+        self.s, self.d.qpos[:], self.d.qvel[:] = s, qpos, qvel
+        for dv, (th, om) in zip(self.drives, shafts):
+            dv.theta, dv.omega = th, om
+        mujoco.mj_forward(self.m, self.d)
+        self.synced = True
 
     def advance(self, t_end: float) -> None:
         """Step until the clock passes t_end (s)."""

@@ -6,9 +6,15 @@ Units: motor shaft rad, rad/s, s. Coordinates: physical shaft θ (the
 plant's, 0 at home); 0x31 reads θ − zero; a command x means the physical
 target x + zero + Δ (Δ: §5, unreadable).
 
-Commands are served in order, each after its delay: F5 `td` (CAN + the
-drive's tick phase + the start dead time: 1.7–2.8 ms, id3 §4), the others
-SERVICE (they act when served: reply 0.55–1.4 ms, id3 §3).
+Two timings. Lumped (no `clock`; what the JS sim and the fits use): each
+command at `f5(t, ...)` acts after its delay, F5 `td` (CAN + the drive's
+tick phase + the start dead time: 1.7–2.8 ms, id3 §4), the others SERVICE
+(reply 0.55–1.4 ms, id3 §3). Clocked (`clock` = (period, phase): the live
+machine, frames off balance/can.py): t is when the frame's last bit
+arrives; the drive serves one frame per tick of its own clock (0.995 ms,
+§1 C1, FIFO, reads included: `request`), a command acting at its tick, an
+F5 starting `dead` after it: dead = td − the F5's wire time − half a tick,
+so the mean delay is the fitted td (ASSUMED split: the bench saw the sum).
 - F5 `f5`: absolute target. Dropped while tripped (prot §3); while
   disabled by F3 0 it is dropped too (ASSUMED: only the tripped case is
   measured).
@@ -48,21 +54,30 @@ no torque: the load back-drives the shaft (balance/plant.py).
 from __future__ import annotations
 
 import math
+from collections import deque
 
 from .servo import Servo
 
 REENABLE = 1.32  # s after 0x3D (prot §3: 1.28–1.38)
 DEAF = (0.215, 0.315)  # s after 0x3D: requests served then wait for the end of it
 SERVICE = 0.65e-3  # s, median reply: when a non-motion command acts (id3 §3)
+TICK = 0.995e-3  # s, the drive's command tick (servo42d-model §1)
+F5_TX = 0.244e-3  # s, an F5 on the wire at 500 kbps (balance/can.py frame_time(8))
 BRAKE = 0.1  # s, F7 to a stop (id3 §2)
 AT_TARGET = 200 / 65535 * 2 * math.pi  # rad, the 0x95 band (default 200)
 AT_REST = 2 * math.pi / 60  # rad/s (1 RPM): the reference is at rest (it settles to ~1e-6, never exactly)
 
 
 class Drive:
-    def __init__(self, p: dict, td: float | None = None, abs0: float = 0.0):
+    def __init__(self, p: dict, td: float | None = None, abs0: float = 0.0, clock=None):
         self.servo = Servo(p, 0.0, 0.0)  # its delay is the drive's, below
         self.td = p["td"] if td is None else td
+        self.clock = clock  # (period, phase) s: clocked; None: lumped
+        if clock:
+            self.period, self.next_tick = clock[0], clock[1]
+            self.dead = self.td - F5_TX - clock[0] / 2
+        self.rx: deque = deque()  # clocked: (t arrived, n, f5?, fn(θ)) not served yet
+        self.served = 0.0  # clocked: the tick the last request was served at
         self.abs0 = abs0  # rad: the magnet's angle at home (0x35 = (θ + abs0) mod 2π)
         self.queue: list = []  # (t due, n, fn(θ)) commands in flight, served by due time then order
         self.n = 0
@@ -77,17 +92,31 @@ class Drive:
         self.refused = 0  # F3 0 refused while running (a firmware fault if it happens)
 
     # ---- commands ----
-    def _send(self, t: float, delay: float, fn) -> None:
+    def _send(self, t: float, delay: float, fn, f5: bool = False) -> None:
         self.n += 1
+        if self.clock:
+            self.rx.append((t, self.n, f5, fn))
+            self.heard = max(self.heard, t)
+            return
         self.queue.append((t + delay, self.n, fn))
         self.heard = max(self.heard, t + delay)
+
+    def request(self, t: float, fn) -> None:
+        """A read request arriving at t: fn(t served) when the drive answers
+        (reads it then: read_pos, read_abs, read_err, tripped, enabled).
+        Lumped: answered at once."""
+        if self.clock:
+            self._send(t, 0.0, lambda th: fn(self.served))
+        else:
+            self.heard = max(self.heard, t + SERVICE)
+            fn(t)
 
     def f5(self, t: float, target: float, speed_rpm: float, acc: int) -> None:
         def run(th):
             if self.enabled:
                 self.stopped = self.braking = False
                 self.servo.command(-math.inf, target + self.zero_at + self.delta, speed_rpm, acc)
-        self._send(t, self.td, run)
+        self._send(t, self.td, run, f5=True)
 
     def f3(self, t: float, on: bool) -> None:
         self._send(t, SERVICE, lambda th: self._enable(th) if on else self._disable(th))
@@ -173,6 +202,16 @@ class Drive:
         """The drive at time t on the shaft (θ, ω) -> α_cmd (0: no torque)."""
         theta, omega = float(theta), float(omega)
         self.theta, self.omega = theta, omega
+        while self.clock and self.next_tick <= t:  # one frame per tick (C1)
+            tk = self.next_tick
+            self.next_tick += self.period
+            if self.rx and self.rx[0][0] <= tk and not self.deaf[0] <= tk < self.deaf[1]:
+                _, n, f5, fn = self.rx.popleft()
+                if f5:
+                    self.queue.append((tk + self.dead, n, fn))
+                else:
+                    self.served = tk
+                    fn(theta)
         if self.queue:
             self.queue.sort(key=lambda c: (c[0], c[1]))
             while self.queue and self.queue[0][0] <= t:
