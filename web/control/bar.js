@@ -15,7 +15,9 @@ const store = {
 
 // modes: [[id, label, title]]; toggles: [[id, label, title, initial]].
 // onMode(id) when a mode is chosen here (select); show(id) marks one chosen
-// elsewhere (another page) without it. onToggle(id, on).
+// elsewhere (another page) without it. onToggle(id, on) when a toggle is
+// flipped here; set(id, on) shows a state from elsewhere without it;
+// enable(id, on) greys a toggle out.
 export function makeBar(root, { modes, toggles, onMode, onToggle }) {
   const pill = (label, title, onclick) => el('button', { class: 'pill', title, onclick }, label);
   const modePills = new Map(modes.map(([id, label, title]) => [id, pill(label, title, () => select(id))]));
@@ -25,11 +27,12 @@ export function makeBar(root, { modes, toggles, onMode, onToggle }) {
     onMode(id);
   }
 
-  const state = new Map();
+  const state = new Map(), toggleOf = new Map();
   const togglePills = toggles.map(([id, label, title, initial], i) => {
     const p = pill(label, title, () => flip(id, p));
     if (i === 0) p.classList.add('gap');
     state.set(id, initial);
+    toggleOf.set(id, p);
     p.classList.toggle('on', initial);
     return p;
   });
@@ -57,5 +60,7 @@ export function makeBar(root, { modes, toggles, onMode, onToggle }) {
   show();
 
   root.append(...modePills.values(), ...togglePills, theme);
-  return { select, show: mark, on: (id) => state.get(id) };
+  return { select, show: mark, on: (id) => state.get(id),
+    set: (id, on) => { state.set(id, on); toggleOf.get(id).classList.toggle('on', on); },
+    enable: (id, on) => { toggleOf.get(id).disabled = !on; } };
 }

@@ -93,14 +93,15 @@ agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所
 
 ## 使用者操作頁（control.html）
 
-使用者自己操作的頁面，與 agent 頁分開（各自一份場景，不暴露 `window.twin`）；agent 不透過它做事。各區塊的行為以 `web/control/*.js` 檔頭為準。**頁面是操作面板，不是控制器**：唯一的控制器是 Python 主機（`host/`），頁面經 `/ws`（`link.js`）送命令、畫它回報的 frame（`{host, sim}`，協議見 `host/live.py` 檔頭）。所有連上的頁面看同一台機器，一頁換模式，其他頁跟著顯示。
+使用者自己操作的頁面，與 agent 頁分開（各自一份場景，不暴露 `window.twin`）；agent 不透過它做事。各區塊的行為以 `web/control/*.js` 檔頭為準。**頁面是操作面板，不是控制器**：唯一的控制器是 Python 主機（`host/`），頁面經 `/ws`（`link.js`）送命令、畫它回報的 frame（`{host, sim}`，協議見 `host/live.py` 檔頭）。所有連上的頁面看同一台機器，一頁換模式，其他頁跟著顯示（頁面送出的模式在主機確認前不被舊 frame 蓋回；Slow-mo 是 session 的，各頁依 frame 的 `sim.k` 顯示）。目標由誰的滑桿決定：最後動過滑桿或按 Go 的頁面畫自己的滑桿，其他頁畫主機回報的 `host.target`。session 致命錯誤時主機關掉所有連線，頁面自動重連到新 session，錯誤訊息保留到新的 hello。
 
 - 機台：實體 = 機器回報的平台位置（模擬時是 `sim.world` 真值；實機會是編碼器 FK），半透明 ghost = 目標（Stream/Move 是滑桿的姿態，Script/Balance 是主機的 setpoint；`ghost.js`，自己的 IK；同一剛體的零件合併成一個 mesh，37 個 draw call 而非 145）。球與主機估計值的環來自 `ball.js`。
 - 四種模式（頂部 pill，都是主機的模式）：
-  - **Script**：選主機的腳本（`host/scripts.py`，清單由 hello 給）；Run 後主機先 min-jerk 回 home 再照寫的軌跡串流；循環在結束 0.5 s 後由頁面重送。Stop = `stopScript`（主機停在原處）。
+  - **Script**：選主機的腳本（`host/scripts.py`，清單由 hello 給）；Run 後主機先 min-jerk 回 home 再照寫的軌跡串流；循環在結束 0.5 s 後由頁面重送。Stop = `stopScript`（不論哪一頁啟動的都停，主機停在原處）；只有本頁啟動的腳本會循環。
   - **Stream**：滑桿即時串流目標（`{type: stream, pose}`）；主機用 `host/setpoint.py` 的臨界阻尼濾波整形，加速度／速度向量依關節空間預算（`StreamBudget`，在 setpoint 當下的位姿算 J、M）等比縮放，800 Hz 曲柄角送給機器。腿到不了的 setpoint 不送，保持最後一個可達的；模擬跟不上時時鐘變慢（rt < 1），不跳步。
-  - **Move**：滑桿只移 ghost；Go 先要求目標通過碰撞檢查，再送 `{type: move, target, speed}`，主機的 `host/plan.py` 從靜止的現行 setpoint 規劃直線 min-jerk 移動（`planned` 回報 T、T_min 與綁定的限制）。唯一參數「速度」= T_min / T，T_min 由轉速（1500 RPM）與轉矩（含 F5 階梯抖動，佔上限 0.8）求得。移動中再按 Go 會被拒絕；切到 Stream 會在原處、以原速度接手。
-  - **Balance**：主機自己平衡（相機 → 濾波 → 平衡器，`host/modes.py`）；卡片只有模擬世界的「手」：換球（新 plant）、Place、Drop、Flick、Push、Remove（`{type: sim, action}`，實機沒有）。
+  - **Move**：滑桿只移 ghost；Go 先要求目標通過碰撞檢查，再送 `{type: move, target, speed}`，主機的 `host/plan.py` 從靜止的現行 setpoint 規劃直線 min-jerk 移動（`planned` 回報 T、T_min 與綁定的限制）。唯一參數「速度」= T_min / T，T_min 由轉速（1500 RPM）與轉矩（含 F5 階梯抖動，佔上限 0.8）求得。移動中再按 Go 會被拒絕；切到 Stream 不重設整形器，第一個串流目標以移動當下的速度接手（Stream ↔ Move 之間都不重設）。
+  - **Balance**：主機自己平衡（相機 → 濾波 → 平衡器，`host/modes.py`）；沒有操作平台的輸入。
+- 球（`ballcard.js`，Ball 卡，**每個模式都在**、可收合、記住開合）：模擬世界的「手」——換球（新 plant）、Place、Drop、Flick、Push、Remove（`{type: sim, action}`，實機沒有，實機時停用）。球不是控制模式：它在任何模式都照物理滾（可在 Stream 手動傾斜頂板玩球），Balance 只是改由主機來平衡。
 - 碰撞（Stream/Move）：檢查的是目標姿態（`collide/view.js` `report`，自己的探針平台，不動模型）；放開滑桿後自動檢查，姿態一動就作廢舊結論。
   - 熱圖（`heat.js`）：相撞與近距離的零件依與對方的帶號距離上色（內部深紅 → 接觸紅 → 1.5 mm 橙 → 4 mm 黃、淡出），只取 4 mm 內的面、細分到 1.25 mm 再逐頂點取樣（CAD 網格的面太大、有 0.5 × 99 mm 的長條，不能直接用原頂點）。細分在 `refine.js`：緊湊的面切成四片；扁平帽形（一條長邊、頂點在中點附近）從長邊中點二分成兩條錐形長條（四分會保持帽形，4^k 片）；錐形長條切成頂端的半尺寸副本＋一條 band（梯形），band 只沿長度對半切（2^k 片；純三角形會 3^k）。全部零件共用 8 萬面預算，最大的面先切，所以預算吃緊時每個零件停在同一解析度。距離場在 `field.js`：每個對方零件一棵 MeshBVH，符號取最近點的角度加權偽法向量（只看單一面的法向量，在銳邊與角落會判錯）。兩曲面交線畫白線。接觸面夾在兩零件之間，所以畫兩層：透視層（穿過零件、55 %）＋ 表面層。兩個相鄰剛體的接觸（關節極限違規，或沒有極限表時的網格碰撞）排除該關節的軸承區；剔除面時用不遮罩的距離，只有三頂點都在軸承區內（區域是凸的）才整面略過。顏色在 `--heat-*` token；圖例由同一份色階生成。Show 卡片隱藏的零件，熱圖也隱藏（交線在任一零件顯示時顯示）。上色分片執行（每片 8 ms，MessageChannel 讓出主執行緒）：交線立刻顯示，熱圖細分完才一起顯示（有新東西才重畫）；姿態一動或重新檢查就中止。測試：`tests/heat.test.mjs`（長條面數、預算均勻、銳邊符號、軸承區剔除）。
   - 清單每一項可點：相機轉到接觸點（接觸段的重心、關節中心或間隙中點：`collide/view.js` `report` 的 `at`）。

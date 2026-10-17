@@ -38,7 +38,12 @@ def test_a_streamed_target_is_reached(live):
 
 
 def test_go_plans_a_move_and_reports_it(live):
-    live._apply({"type": "mode", "mode": "move"})
+    live._apply({"type": "mode", "mode": "move"})  # the stream's motion carries on: not reset
+    assert live.motion.filter.moving()
+    with pytest.raises(ValueError, match="still moving"):
+        live._apply({"type": "move", "target": [0] * 6, "speed": 1})
+    while live.motion.filter.moving():
+        _run(live, 0.1)
     live.out.clear()
     live._apply({"type": "move", "target": [0, 0, 0, 0, 0, 0], "speed": 1})
     planned = [m for m in live.out if m["type"] == "planned"]

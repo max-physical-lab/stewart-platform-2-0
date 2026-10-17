@@ -10,7 +10,7 @@ const RETRY_MS = 1000;
 export function makeLink({ onHello = () => {}, onFrame = () => {}, onPlan = () => {}, onError = () => {},
   onDown = () => {} } = {}) {
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
-  let ws = null, up = false, closed = false;
+  let ws = null, up = false;
 
   function connect() {
     const s = ws = new WebSocket(url);
@@ -26,7 +26,6 @@ export function makeLink({ onHello = () => {}, onFrame = () => {}, onPlan = () =
       if (s !== ws) return;
       const was = up;
       up = false;
-      if (closed) return;
       onDown(was ? 'the host went away — reconnecting…' : 'no host at this address — is `npm run serve` running?');
       setTimeout(connect, RETRY_MS);
     };
@@ -41,6 +40,5 @@ export function makeLink({ onHello = () => {}, onFrame = () => {}, onPlan = () =
     send,
     sim: (action, extra = {}) => send({ type: 'sim', action, ...extra }),
     up: () => up,
-    close: () => { closed = true; ws?.close(); },
   };
 }

@@ -137,17 +137,19 @@ export function makeDash(right, bottom, { rpmMax, torqueShare }) {
     load.reset();
     word.textContent = text;
     word.className = 'big';
-    say.textContent = detail.textContent = clock.textContent = trackNow.textContent = alarm.textContent = '';
+    say.textContent = detail.textContent = clock.textContent = trackNow.textContent = '';
     timeline.root.style.visibility = 'hidden';
   }
 
   reset();
   // an engine message (error, refused Go): shown for a while, or until the next mode or run
-  let alarmTimer = 0;
-  function alert(text) {
+  // sticky: stays until the next alert (a session that stopped)
+  let alarmTimer = 0, stuck = false;
+  function alert(text, sticky = false) {
     alarm.textContent = text;
+    stuck = sticky;
     clearTimeout(alarmTimer);
-    alarmTimer = setTimeout(() => { alarm.textContent = ''; }, ALARM_MS);
+    if (!sticky) alarmTimer = setTimeout(() => { alarm.textContent = ''; }, ALARM_MS);
   }
-  return { update, reset, alert };
+  return { update, reset, alert, sticky: () => stuck };
 }

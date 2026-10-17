@@ -74,6 +74,10 @@ export function makeBall(v, rig, plateTop) {
       ring.setRotationFromEuler(new THREE.Euler(pose[3] * DEG, pose[4] * DEG, pose[5] * DEG, 'ZYX'));
     },
     showEstimate: (on) => { showEst = on; if (!on) ring.visible = false; },
-    dispose() { scene.remove(ball, ring); },
+    dispose() {
+      scene.remove(ball, ring);
+      for (const m of [ball, ring]) { m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); }
+      v.moved();
+    },
   };
 }

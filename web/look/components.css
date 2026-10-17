@@ -171,7 +171,7 @@ table.grid th:first-child, table.grid td:first-child { text-align: left; padding
 .card table.grid th, .card table.grid td:first-child { color: var(--ink-muted); }
 .card .title { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .card .title h1 { font: 700 var(--text-title) var(--font-ui); margin: 0; }
-.card .title .btn { padding: 0 8px 1px; }
+.card .title .btn, .card > h2 .btn { padding: 0 8px 1px; }
 /* the title card (control.html): the dock's width open, its title's folded, like the camera
    window; the hint keeps the open width (100cqi: the dock), so it does not reflow as the card narrows */
 .dock-left > .card:first-child { align-self: flex-start; max-width: 100%; box-sizing: border-box;

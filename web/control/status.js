@@ -3,12 +3,12 @@
 // view — its setpoint, its encoders' pose, its ball estimate — and the
 // simulated world's only where the real machine has nothing to say (rt).
 //
-// status(frame, {mode, goal, target}) -> {text, say, detail, tone}
+// status(frame, {mode, goal, target, settle}) -> {text, say, detail, tone}
 //   mode: the page's mode (script | stream | move | balance); goal: the
 //   operator's target pose (stream, move); target: where the balancer keeps
-//   the ball (plate frame mm, hello.balance.target).
+//   the ball (plate frame mm) and settle (mm: this close is balanced), both
+//   hello.balance.
 export const SETTLED = 0.05; // mm and deg: closer counts as there (the servos' P droop is ~0.02 mm)
-export const SETTLE_MM = 5; // ball this close to the target: balanced (balance/scenarios.py)
 
 const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < SETTLED
   && Math.max(...[3, 4, 5].map((k) => Math.abs(a[k] - b[k]))) < SETTLED;
@@ -18,7 +18,7 @@ export function detail(f) {
   return `simulated · real time ×${f.sim.rt.toFixed(2)}${f.sim.behind ? ' (this computer is behind)' : ''}`;
 }
 
-export function status(f, { mode, goal = null, target = [0, 0] }) {
+export function status(f, { mode, goal = null, target = [0, 0], settle = 5 }) {
   const h = f.host, d = detail(f);
   if (h.unreachable) return { text: 'holding', tone: 'alarm', detail: d,
     say: 'a leg cannot reach the commanded pose: the host keeps sending the last reachable one' };
@@ -39,7 +39,7 @@ export function status(f, { mode, goal = null, target = [0, 0] }) {
       : { text: 'looking', tone: 'cool', detail: d, say: 'the camera has not found the ball yet' };
     const r = Math.hypot(h.est.pos[0] - target[0], h.est.pos[1] - target[1]);
     const v = Math.hypot(...h.est.vel);
-    return r < SETTLE_MM
+    return r < settle
       ? { text: 'balanced', tone: 'fine', detail: d, say: `ball ${r.toFixed(1)} mm from the target, ${v.toFixed(0)} mm/s` }
       : { text: 'balancing', tone: 'hot', detail: d, say: `ball ${r.toFixed(1)} mm from the target, ${v.toFixed(0)} mm/s` };
   }

@@ -1,7 +1,7 @@
 // The control page's status line (web/control/status.js) from host frames.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { progress, SETTLE_MM, status } from '../web/control/status.js';
+import { progress, status } from '../web/control/status.js';
 
 const frame = (host = {}, sim = { rt: 1, behind: false, ball: null }) => ({
   host: { mode: 'stream', pose: [0, 0, 0, 0, 0, 0], setpoint: [0, 0, 0, 0, 0, 0], unreachable: false, blocked: false,
@@ -25,11 +25,11 @@ test('script: ready, going home, running, done', () => {
 });
 
 test('balance: no ball, looking, balancing, balanced; a real machine has no world to ask', () => {
-  const b = (host, sim) => status(frame(host, sim), { mode: 'balance', target: [0, 0] }).text;
+  const b = (host, sim) => status(frame(host, sim), { mode: 'balance', target: [0, 0], settle: 5 }).text;
   assert.equal(b({}), 'no ball');
   assert.equal(b({}, { rt: 1, ball: { pos: [0, 0, 0] } }), 'looking');
   assert.equal(b({}, null), 'looking'); // no sim part: the host cannot know there is no ball
-  assert.equal(b({ est: { pos: [SETTLE_MM + 1, 0], vel: [0, 0] } }), 'balancing');
+  assert.equal(b({ est: { pos: [6, 0], vel: [0, 0] } }), 'balancing');
   assert.equal(b({ est: { pos: [1, 1], vel: [0, 0] } }), 'balanced');
 });
 

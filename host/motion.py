@@ -65,6 +65,10 @@ class Motion:
         self.t0 = self.t
         return self.plan
 
+    def target(self) -> np.ndarray:
+        """Where it is headed: the move's end, else the stream's target."""
+        return self.plan.end if self.plan is not None else self.filter.target
+
     def progress(self) -> dict | None:
         if self.plan is None or self.plan.T <= 0:
             return None

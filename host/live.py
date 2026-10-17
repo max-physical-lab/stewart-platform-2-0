@@ -39,7 +39,7 @@ import numpy as np
 from balance.ball import BALLS
 from balance.control import Balancer, ControlSpec, pivot
 from balance.plant import Plant
-from balance.scenarios import lag
+from balance.scenarios import SETTLE_MM, lag
 from balance.sensor import Sensor
 
 from .host import Hold, Host
@@ -92,8 +92,8 @@ class Live:
     def hello(self) -> dict:
         return {"type": "hello", "rate": RATE, "rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE,
                 "ratio": self.motion.planner.drive["ratio"], "scripts": {n: s.label for n, s in SCRIPTS.items()},
-                "mode": self.mode, "balance": {"target": list(SPEC.target), "tiltMax": SPEC.tilt_max},
-                "sim": {"balls": list(BALLS), "kind": self.ball, "plateTop": self.plant.plate_top}}
+                "mode": self.mode, "balance": {"target": list(SPEC.target), "settle": SETTLE_MM},
+                "sim": {"balls": list(BALLS), "kind": self.ball, "plateTop": self.plant.plate_top, "k": self.k}}
 
     # ---- the session thread ----
     def _build(self, ball: str) -> None:
@@ -120,8 +120,9 @@ class Live:
         h, self.mode = self.host, mode
         self.plant.wrench[:] = 0
         if mode in ("stream", "move"):
-            self.motion.plan = None
-            self.motion.filter.reset(h.setpoint)
+            if h.mode is not self.motion:  # between stream and move it carries on as it was
+                self.motion.plan = None
+                self.motion.filter.reset(h.setpoint)
             h.mode = self.motion
         elif mode == "balance":
             p = self.plant
@@ -285,7 +286,8 @@ class Live:
                          "q": None if enc is None else enc.q.tolist(), "qd": None if enc is None else enc.qd.tolist(),
                          "unreachable": h.unreachable, "blocked": h.blocked,
                          "move": self.motion.progress() if mode is self.motion else None,
+                         "target": (self.motion.target() if mode is self.motion else h.setpoint).tolist(),
                          "script": script, "est": est},
                 "sim": {"t": p.t, "world": p.pose().tolist(), "ball": ball, "kind": self.ball,
                         "radius": p.ball.radius * 1e3, "load": self.runner.machine.take_load().tolist(),
-                        "rt": self.rt, "behind": self.rt < 0.95 * self.k}}
+                        "k": self.k, "rt": self.rt, "behind": self.rt < 0.95 * self.k}}
