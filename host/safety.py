@@ -71,6 +71,7 @@ class Safety:
             raise ValueError(f"the platform is outside the motion space ({stop['text']}): Move it back in first")
         self.space.reset()
         if self.space.check(pose, meshes=False) is not None:  # passed the meshes on the mover: cannot fail
+            self.cursor = np.zeros(6)  # where the reset left its platform
             raise RuntimeError(f"the stream's platform refused {pose} that the mover's took")
         self.cursor, self.limit = np.asarray(pose, float).copy(), None
 
@@ -106,13 +107,14 @@ class Safety:
         d = np.asarray(target, float) - a
         n = max(1, math.ceil(max(np.abs(d[:3]).max() / WAY_STEP[0], np.abs(d[3:]).max() / WAY_STEP[1])))
         m.reset()
+        m.forget()  # the target's check is not this walk's
         rule = Exit(m.margin)
         for k in range(n + 1):
             x, at = a + d * k / n, f"{100 * k / n:.0f} %"
             rep = m.report(x)
             if "reach" in rep:
                 raise ValueError(f"the way out leaves the legs' reach (leg {rep['reach']}) at {at}")
-            why = rule.feed(rep, float(np.abs(d).max()) * k / n)
+            why = rule.feed(rep)
             if why:
                 raise ValueError(f"the platform rests outside the motion space and this move does not leave it: "
                                  f"{why} at {at}")

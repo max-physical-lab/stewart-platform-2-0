@@ -74,20 +74,24 @@ def _rep(d=None, past=None):
 
 def test_the_way_out_ratchets_and_lets_go_of_what_it_rests_on():
     creep = Exit(1.5)  # small steps do not add up: each against its best
-    assert not any(creep.feed(_rep(d), 0.1 * k) for k, d in enumerate([1.0, 0.995, 0.99]))
-    assert "closes in" in (creep.feed(_rep(0.985), 0.4) or "")
-    off = Exit(1.5)  # resting on a pair: it must come off, and stay off
-    assert off.feed(_rep(0.0), 0.0) is None and off.feed(_rep(0.0), 0.5) is None and off.feed(_rep(0.2), 0.6) is None
-    assert "touching" in off.feed(_rep(0.0), 0.7)
+    assert not any(creep.feed(_rep(d)) for d in [1.0, 0.995, 0.991])
+    assert "closes in" in (creep.feed(_rep(0.98)) or "")
+    edge = Exit(1.5)  # a new deficit within CLOSING (the margin's edge), once: then it may not grow
+    assert edge.feed(_rep(past=0.004)) is None and edge.feed(_rep(1.495, 0.003)) is None
+    assert "closes in" in (edge.feed(_rep(1.494, 0.003)) or "")
+    off = Exit(1.5)  # resting on a pair: off within SEPARATE samples, and stays off
+    assert off.feed(_rep(0.0)) is None and off.feed(_rep(0.005)) is None and off.feed(_rep(0.2)) is None
+    assert "touching" in (off.feed(_rep(0.0)) or "")
     stuck = Exit(1.5)
-    stuck.feed(_rep(0.0), 0.0)
-    assert "does not come off" in stuck.feed(_rep(0.0), SEPARATE + 0.1)
+    assert not any(stuck.feed(_rep(0.0)) for _ in range(SEPARATE))
+    assert "does not come off" in (stuck.feed(_rep(0.0)) or "")
     new = Exit(1.5)
-    new.feed(_rep(past=0.004), 0.0)
-    assert "L0 p × L1 q touching" in new.feed(_rep(0.0, 0.003), 0.15)
+    new.feed(_rep(past=0.004))
+    assert "L0 p × L1 q touching" in (new.feed(_rep(0.0, 0.003)) or "")
     clear = Exit(1.5)
-    clear.feed(_rep(past=0.004), 0.0)
-    assert clear.feed(_rep(), 0.15) is None and clear.clear
+    assert not clear.clear  # nothing fed yet
+    clear.feed(_rep(past=0.004))
+    assert clear.feed(_rep()) is None and clear.clear
 
 
 def test_from_its_stops_a_move_must_leave_them(safety):

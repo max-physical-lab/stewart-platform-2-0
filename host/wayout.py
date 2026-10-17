@@ -3,13 +3,17 @@ along its line, sample by sample, on the nominal geometry (twin/space.py
 Space.report: pairs under the margin with their clearance d, joints past their
 swept range), until a sample is in the space with the error ball too.
 
-- Contacts: the pairs touching at the start (d <= TOUCH: the machine rests on
+- Contacts: the pairs touching at the start (d <= HOLD: the machine rests on
   them; on the real machine the FK's error can even show them a little into each
-  other) must come off within SEPARATE of travel and never touch again; any other
-  pair touching refuses (how deep is not measured: no way out through a part).
+  other) must be off (d > HOLD) within SEPARATE samples and never touch again
+  (d <= TOUCH); any other pair touching refuses. How deep a touching pair is the
+  report does not say (d = 0), so a start's contact pushed deeper goes unseen for
+  up to SEPARATE samples: at most ~1 mm of part motion, then refused. A signed
+  depth (coal's EPA in the Python port) would let it be ratcheted instead.
 - Deficits (mm short of the margin, deg past a range) may only shrink: each is held
-  against its best so far (a ratchet, CLOSING once), and a new one may not appear
-  beyond CLOSING (a pair at the margin's edge jitters by the meshes' noise).
+  against its best so far (a ratchet), and a new one may appear only within
+  CLOSING (a pair at the margin's edge jitters by the meshes' noise), once: from
+  then on it may not grow at all.
 Between samples (WAY_STEP) it is ASSUMED to hold: parts move up to ~0.5 mm between
 them (0.81 mm measured at 0.25 mm / 0.25°, the yaw collapse's way home)."""
 
@@ -20,7 +24,8 @@ import re
 WAY_STEP = (0.15, 0.15)  # mm, deg: the most any coordinate moves between two samples
 CLOSING = (0.01, 0.002)  # mm of clearance, deg of joint: more than this is closing in (the meshes' noise)
 TOUCH = 1e-3  # mm: a pair this close touches
-SEPARATE = 1.0  # mm or deg of the largest coordinate's travel: what it rests on must be off by then
+HOLD = CLOSING[0]  # mm: a pair the start rests on, until it is farther than this (hysteresis over TOUCH)
+SEPARATE = 2  # samples (each moves parts up to ~0.5 mm): what it rests on must be off by then
 
 
 def part(name: str) -> str:
@@ -53,27 +58,32 @@ class Exit:
     """The rule, fed one sample at a time (feed: why it is not leaving, or None)."""
 
     def __init__(self, margin: float):
-        self.margin, self.best, self.held = margin, None, None
+        self.margin, self.best, self.held, self.k = margin, None, None, 0
 
-    def feed(self, report: dict, travel: float) -> str | None:
-        """`report` at a sample `travel` (largest coordinate, mm or deg) from the start."""
-        touch = {(p["a"], p["b"]) for p in report["pairs"] if p["d"] <= TOUCH}
+    def feed(self, report: dict) -> str | None:
+        """The next sample's `report`; why it is not leaving, or None."""
+        d = {(p["a"], p["b"]): p["d"] for p in report["pairs"]}
         if self.held is None:
-            self.held = touch  # what it rests on
-        for a, b in sorted(touch - self.held):
+            self.held = {k for k, v in d.items() if v <= HOLD}  # what it rests on
+        self.held &= {k for k, v in d.items() if v <= HOLD}  # once off, never again
+        for a, b in sorted(k for k, v in d.items() if v <= TOUCH and k not in self.held):
             return f"{part(a)} × {part(b)} touching"
-        if touch and travel > SEPARATE:
-            a, b = sorted(touch)[0]
-            return f"{part(a)} × {part(b)} does not come off in {SEPARATE:g}"
-        self.held &= touch  # once off, never again
+        if self.held and self.k >= SEPARATE:
+            a, b = sorted(self.held)[0]
+            return f"{part(a)} × {part(b)} does not come off in {SEPARATE} samples"
+        self.k += 1
         now = deficits(report, self.margin)
         why = None if self.best is None else closing(self.best, now)
         if why:
             return why
-        self.best = now if self.best is None else {k: min(self.best.get(k, v), v) for k, v in now.items()}
+        if self.best is None:
+            self.best = now
+        else:  # a new one's tolerance is spent: it may not grow from here
+            self.best = {k: min(self.best[k], v) if k in self.best else v - CLOSING[k[0] == "joint"]
+                         for k, v in now.items()}
         return None
 
     @property
     def clear(self) -> bool:
-        """No nominal deficit at the last sample fed."""
-        return not self.best
+        """No nominal deficit at the last sample fed (False before the first)."""
+        return self.best == {}
