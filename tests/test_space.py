@@ -68,8 +68,24 @@ def test_the_plant_refuses_a_model_not_constrained_for_the_current_space(tmp_pat
     assert _constrained(tmp_path / "m.xml") == "abc"
 
 
-def test_a_gated_plant_refuses_a_server_computing_another_signature(monkeypatch):
-    from twin.space import server
-    monkeypatch.setattr(server(), "signature", "other")
-    with pytest.raises(RuntimeError, match="npm run space"):
-        Plant(None)
+def test_the_host_scripts_are_the_scenarios_the_space_was_checked_on():
+    """host/scripts.py streams its scripts ungated: they must be web/sim/scenarios.js,
+    which tests/space.test.mjs walks through the motion space."""
+    import json
+    import subprocess
+    from pathlib import Path
+
+    from host.scripts import SCRIPTS
+    js = """import { SCENARIOS } from './web/sim/scenarios.js';
+const ts = Array.from({ length: 41 }, (_, i) => i / 40);
+console.log(JSON.stringify(Object.fromEntries(Object.entries(SCENARIOS).map(([n, s]) =>
+  [n, { label: s.label, duration: s.duration, poses: ts.map((u) => s.trajectory(u * s.duration)) }]))));"""
+    root = Path(__file__).resolve().parent.parent
+    out = json.loads(subprocess.run(["node", "--input-type=module", "-e", js], cwd=root, check=True,
+                                    capture_output=True, text=True).stdout)
+    assert set(out) == set(SCRIPTS)
+    for name, s in SCRIPTS.items():
+        want = out[name]
+        assert (s.label, s.duration) == (want["label"], want["duration"]), name
+        got = [s.trajectory(u / 40 * s.duration) for u in range(41)]
+        assert np.allclose(got, want["poses"], atol=1e-12), name
