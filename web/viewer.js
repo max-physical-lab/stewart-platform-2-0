@@ -3,12 +3,16 @@
 // (window.twin); control.html attaches its own camera controls to `camera`
 // and `target`.
 // Renders on demand only: nothing animates between API calls, and rAF
-// loops stall while the tab is hidden.
+// loops stall while the tab is hidden. coalesce: render() asks for a frame
+// and the scene is drawn once in it, however many modules redrew for one
+// change (the live model, the ghost, the camera); without it (the agent page)
+// render() draws at once. moved(): the model changed (poses, visibility), so
+// the next render also redraws the shadow map — a camera move alone does not.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createStage } from './look/stage.js';
 
-export function createViewer(container) {
+export function createViewer(container, { coalesce = false } = {}) {
   // alpha: the page's CSS background (light/dark theme) shows through.
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true,
     preserveDrawingBuffer: true });
@@ -20,7 +24,14 @@ export function createViewer(container) {
   const camera = new THREE.PerspectiveCamera(35, 1, 1, 10000);
   camera.up.set(0, 0, 1);
   const target = new THREE.Vector3(0, 0, 60);
-  const render = () => renderer.render(scene, camera);
+  let frame = 0;
+  const draw = () => {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    renderer.render(scene, camera);
+  };
+  // a hidden page gets no animation frames: draw at once there
+  const render = coalesce ? () => { if (document.hidden) draw(); else frame ||= requestAnimationFrame(draw); } : draw;
   stage.watchTheme(render);
 
   function resize() {
@@ -28,7 +39,7 @@ export function createViewer(container) {
     renderer.setSize(window.innerWidth, window.innerHeight);
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
-    render();
+    draw(); // resizing cleared the canvas: no blank frame
   }
   window.addEventListener('resize', resize);
   resize();
@@ -54,5 +65,5 @@ export function createViewer(container) {
   }
 
   view();
-  return { THREE, scene, camera, target, renderer, stage, load, view, render };
+  return { THREE, scene, camera, target, renderer, stage, load, view, render, moved: stage.moved };
 }

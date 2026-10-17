@@ -26,9 +26,10 @@ async function optionalJson(url) {
 }
 
 // container: where the canvas goes; status: element the simulation playback
-// writes its readout into (null: none, the page shows playback itself).
-export async function boot(container, status) {
-  const v = createViewer(container);
+// writes its readout into (null: none, the page shows playback itself);
+// coalesce: one render per animation frame (viewer.js; the interactive page).
+export async function boot(container, status, { coalesce = false } = {}) {
+  const v = createViewer(container, { coalesce });
   const [catalog, rig, limits, servo, meshes] = await Promise.all([
     json('./assets/catalog.json'), json('./assets/rig.json'),
     optionalJson('./assets/joint_limits.json'), optionalJson('./assets/servo.json'),

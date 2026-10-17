@@ -19,12 +19,26 @@ const COARSE = 8; // mm: facets longer than this are culled by their centroid
 const BUDGET = 80000; // facets in the whole overlay; past it facets stop splitting
 const ALPHA = 0.95;
 const XRAY = 0.55; // opacity of the heat seen through the parts
+const STEP = 64; // facets visited between checks of the clock
+const SLICE = 8; // ms of painting per slice
+// the next macrotask, without setTimeout's 4 ms clamp
+let channel = null;
+const queue = [];
+const yieldTo = (f) => {
+  if (!channel) {
+    channel = new MessageChannel();
+    channel.port1.onmessage = () => queue.shift()?.();
+  }
+  queue.push(f);
+  channel.port2.postMessage(0);
+};
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 export function makeHeat(app) {
   const { v, catalog, parts, rig } = app, { THREE } = v;
   const idOf = new Map(catalog.parts.map((e) => [e.name, e.id]));
   const trees = new Map(); // part id -> MeshBVH on a copy of its render mesh (CAD coordinates)
+  let job = 0; // bumped by clear(): a running paint stops
   const group = new THREE.Group();
   group.name = 'heat';
   v.scene.add(group);
@@ -79,7 +93,9 @@ export function makeHeat(app) {
   }
 
   // The heat mesh of one part: its facets near a partner, split and colored.
-  function paint(id, partners, color, budget) {
+  // A generator: it yields every STEP facets visited, so a long paint can be
+  // spread over frames (show); its return value is the geometry (or null).
+  function* paint(id, partners, color, budget) {
     const g = parts.byId.get(id).geometry, pos = g.attributes.position, idx = g.index;
     const count = idx ? idx.count : pos.count, out = [], col = [];
     const corner = (k) => new THREE.Vector3().fromBufferAttribute(pos, idx ? idx.getX(k) : k);
@@ -98,18 +114,21 @@ export function makeHeat(app) {
       }
     };
     const mid = (a, b) => new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
-    const visit = (a, b, c, depth) => {
+    const stack = [];
+    for (let k = count - 3; k >= 0; k -= 3) stack.push([corner(k), corner(k + 1), corner(k + 2), 0]);
+    for (let n = 1; stack.length; n++) {
+      if (n % STEP === 0) yield;
+      const [a, b, c, depth] = stack.pop();
       const edge = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a));
       if (edge > COARSE) { // big facet: its centroid bounds the whole facet
         const m = new THREE.Vector3().add(a).add(b).add(c).divideScalar(3);
         const r = Math.max(m.distanceTo(a), m.distanceTo(b), m.distanceTo(c));
-        if (Math.abs(signed(m, partners, FADE + r)) > FADE + r) return;
-      } else if (Math.min(Math.abs(at(a)), Math.abs(at(b)), Math.abs(at(c))) > FADE + edge) return;
-      if (budget.left - out.length / 9 <= 0 || depth > 12 || edge <= RES) { emit(a, b, c); return; }
+        if (Math.abs(signed(m, partners, FADE + r)) > FADE + r) continue;
+      } else if (Math.min(Math.abs(at(a)), Math.abs(at(b)), Math.abs(at(c))) > FADE + edge) continue;
+      if (budget.left - out.length / 9 <= 0 || depth > 12 || edge <= RES) { emit(a, b, c); continue; }
       const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
-      visit(a, ab, ca, depth + 1); visit(ab, b, bc, depth + 1); visit(ca, bc, c, depth + 1); visit(ab, bc, ca, depth + 1);
-    };
-    for (let k = 0; k < count; k += 3) visit(corner(k), corner(k + 1), corner(k + 2), 0);
+      stack.push([ab, bc, ca, depth + 1], [ca, bc, c, depth + 1], [ab, b, bc, depth + 1], [a, ab, ca, depth + 1]);
+    }
     budget.left -= out.length / 9;
     if (!out.length) return null;
     const geom = new THREE.BufferGeometry();
@@ -131,6 +150,7 @@ export function makeHeat(app) {
   }
 
   function clear() {
+    job++; // a paint in progress stops at its next slice
     const owned = new Set(group.children.flatMap((o) => [o.geometry, o.material]));
     for (const x of owned) x.dispose();
     group.clear();
@@ -138,11 +158,39 @@ export function makeHeat(app) {
   }
 
   // rep: collide/view.js report (with state and contacts) at the target.
-  // Returns {parts, facets, ms} painted.
+  // Painting takes 0.1–5 s on a pose full of collisions, so it runs in
+  // slices of SLICE ms between frames (input, the live model and the camera
+  // stay smooth) and each part appears as soon as it is done; the contact
+  // curves come first. Resolves with {parts, facets, ms}, or null if cleared
+  // (or shown again) before it finished.
   function show(rep) {
     clear();
-    const t0 = performance.now();
-    if (!rep.ok) return { parts: 0, facets: 0, ms: 0 };
+    const my = job, t0 = performance.now(), it = painting(rep);
+    return new Promise((done) => {
+      const slice = () => {
+        if (my !== job) { done(null); return; }
+        const until = performance.now() + SLICE;
+        for (let r = it.next(); ; r = it.next()) {
+          if (r.done) { v.render(); done({ ...r.value, ms: Math.round(performance.now() - t0) }); return; }
+          if (performance.now() >= until) break;
+        }
+        v.render();
+        yieldTo(slice);
+      };
+      slice();
+    });
+  }
+
+  function* painting(rep) {
+    if (!rep.ok) return { parts: 0, facets: 0 };
+    if (rep.contacts.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(rep.contacts, 3));
+      const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({
+        color: token('--heat-line') || '#fff', depthTest: false, transparent: true }));
+      lines.renderOrder = 6;
+      group.add(lines);
+    }
     const links = [...rep.collisions, ...rep.near].map((c) => ({ a: idOf.get(c.a), b: idOf.get(c.b),
       zone: c.kind === 'joint' ? zoneOf(rep.state, c.leg, rig.chain.indexOf(c.joint)) : null }));
     const M = (id) => mat(rep.state.place.get(id));
@@ -153,6 +201,7 @@ export function makeHeat(app) {
         bvh.geometry.computeBoundingBox();
         if (!partnersOf.has(x)) partnersOf.set(x, []);
         partnersOf.get(x).push({ bvh, box: bvh.geometry.boundingBox, toWorld, rel, zone });
+        yield; // building a partner's BVH the first time takes a while
       }
     }
     const color = ramp(), budget = { left: BUDGET };
@@ -163,9 +212,12 @@ export function makeHeat(app) {
       side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     const xray = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false,
       depthTest: false, side: THREE.DoubleSide, opacity: XRAY });
+    let painted = 0, facets = 0;
     for (const [id, partners] of partnersOf) {
-      const geom = paint(id, partners, color, budget);
+      const geom = yield* paint(id, partners, color, budget);
       if (!geom) continue;
+      painted++;
+      facets += geom.attributes.position.count / 3;
       for (const [material, order] of [[xray, 5], [surface, 6]]) { // over the ghost
         const m = new THREE.Mesh(geom, material);
         m.matrixAutoUpdate = false;
@@ -175,18 +227,8 @@ export function makeHeat(app) {
         group.add(m);
       }
     }
-    const meshes = [...new Set(group.children.map((m) => m.geometry))];
-    const facets = meshes.reduce((s, g) => s + g.attributes.position.count / 3, 0), painted = meshes.length;
-    if (rep.contacts.length) {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(rep.contacts, 3));
-      const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({
-        color: token('--heat-line') || '#fff', depthTest: false, transparent: true }));
-      lines.renderOrder = 6;
-      group.add(lines);
-    }
-    v.render();
-    return { parts: painted, facets, ms: Math.round(performance.now() - t0) };
+    if (!painted) { surface.dispose(); xray.dispose(); }
+    return { parts: painted, facets };
   }
 
   return { show, clear };

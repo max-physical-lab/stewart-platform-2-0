@@ -55,12 +55,8 @@ export function inspectPanel(app, getPose, { onResult = () => {}, focus = () => 
       list.replaceChildren(...rep.collisions.map((c) => item(hitText(c), c.at)),
         ...(n ? [] : rep.near.slice(0, 5).map((x) => item(nearText(x), x.at))));
       legend.hidden = !(n || rep.near.length);
-      // the heat map takes a moment (up to seconds on a pose full of collisions): text first
-      setTimeout(() => {
-        if (my !== gen) return;
-        const h = heat.show(rep);
-        legend.title = `${h.facets} heat facets on ${h.parts} parts, ${h.ms} ms`;
-      }, 30);
+      // painted in slices between frames (heat.js); a clear() or a new check stops it
+      heat.show(rep).then((h) => { if (h) legend.title = `${h.facets} heat facets on ${h.parts} parts, ${h.ms} ms`; });
       onResult(n ? 'collides' : 'clear');
     }, 30);
   }

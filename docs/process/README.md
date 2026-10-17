@@ -105,6 +105,7 @@
 | 97 | ![](97-collision-heatmap-occluded.jpg) | 除錯：只畫表面層時熱圖完全被零件擋住（看起來「只有文字」）；關掉深度測試才看得到 L5 曲柄夾 ↔ 連桿端板的接觸區 → 改成兩層繪製 |
 | 98 | ![](98-pick-part-card.jpg) | 點模型上的零件：指標旁出現卡片（catalog 名稱、id、體積），零件以 accent 色發光；拖曳旋轉不算點擊，半透明或隱藏的零件會被點穿 |
 | 99 | ![](99-pick-isolate.jpg) | Isolate：只留這個零件（經由 Show 卡片，選單顯示 clamp_b），按鈕變成 Show all。全頁改成英文、JetBrains Mono；圖表軸用 Computer Modern |
+| 100 | ![](100-perf-after.jpg) | 效能（量測於負載高的機器，含 GPU，`gl.finish`）：改前每次 render 6.6 ms（陰影 ~2.5 ms），即時模式每個 frame 畫 2–3 次，`kin.setPose` 同步 render 10.4 ms。改後：一個 frame 最多畫一次；只轉相機不畫陰影 2.2–4.1 ms；模型動了 3–5.7 ms；即時 frame 的主執行緒成本 0.26 ms（靜止時同一姿態不再重算、不重畫）；ghost 合併成每剛體一個 mesh，draw call 557 → 449；儀表只寫有變的 DOM、圖表不再讀版面；熱圖分片繪製，不再卡住頁面 |
 
 ## 結論
 

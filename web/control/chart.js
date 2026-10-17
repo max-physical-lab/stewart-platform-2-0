@@ -1,8 +1,9 @@
 // Scrolling strip chart for the dark instrument panels: the last `span`
 // seconds of a few series on one autoscaled axis (from 0, so error-like
 // magnitudes read at a glance). Colors are token names (look/tokens.css),
-// read when drawing so a theme change applies; drawing waits for the next
-// animation frame and happens at most once per frame.
+// read when the chart is laid out (the panel tokens are the same in both
+// themes); drawing waits for the next animation frame, happens at most once
+// per frame, and reads no layout (the width comes from a ResizeObserver).
 const nice = (x) => { // 1, 2, 5 × 10ⁿ at or above x
   const p = 10 ** Math.floor(Math.log10(x)), m = x / p;
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
@@ -14,18 +15,21 @@ export function stripChart({ series, span = 4, height = 112, floor = 0.1, unit =
   const canvas = document.createElement('canvas');
   canvas.style.height = `${height}px`;
   const data = []; // [t, v0, v1, …]
-  let pending = 0;
+  let pending = 0, w = 0, token = null;
   const redraw = () => { pending ||= requestAnimationFrame(draw); };
-  new ResizeObserver(redraw).observe(canvas); // idle charts follow the layout too
+  const restyle = () => {
+    const css = getComputedStyle(document.documentElement), at = new Map();
+    token = (n) => { if (!at.has(n)) at.set(n, css.getPropertyValue(n).trim()); return at.get(n); };
+  };
+  new ResizeObserver(([e]) => { w = e.contentRect.width; restyle(); redraw(); }).observe(canvas); // idle charts follow the layout too
   document.fonts?.ready.then(redraw); // and the webfont once it arrives
 
   function draw() {
     pending = 0;
-    const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = height;
-    if (!w) return;
+    const dpr = window.devicePixelRatio || 1, h = height;
+    if (!w || !token) return;
     const W = Math.round(w * dpr), H = Math.round(h * dpr);
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
-    const css = getComputedStyle(document.documentElement), token = (n) => css.getPropertyValue(n).trim();
     const g = canvas.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);

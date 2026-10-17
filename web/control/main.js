@@ -27,7 +27,7 @@ const bottom = document.getElementById('bottom');
 const loading = document.getElementById('loading');
 
 async function main() {
-  const app = await boot(document.body, null); // playback readout: the panels
+  const app = await boot(document.body, null, { coalesce: true }); // playback readout: the panels
   loading.remove();
   const ghost = makeGhost(app);
   let mode = null;

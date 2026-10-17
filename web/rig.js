@@ -19,6 +19,7 @@ export function attachRig(viewer, byId, rig) {
       if (!m) throw new Error(`rig part missing from model: ${id}`);
       place(m, T);
     }
+    viewer.moved(); // shadows follow
     viewer.render();
   }
 
