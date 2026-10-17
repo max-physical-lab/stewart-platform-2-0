@@ -51,7 +51,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 | 致動器 | `stewart.xml` 本身仍是曲柄端的理想位置伺服（kp 30、kv 0.5，供 `test_mjcf` 驗運動學）；`balance/plant.py` 載入時換成擬合的 SERVO42D（`balance/servo.py`，與 `web/sim/servo.js` 逐步相同）＋ 1:16 皮帶（gear = η·N） | 馬達型號定案（42D / 42ES）後重新擬合 |
 | 反射慣量 | plant 把轉子、皮帶輪、皮帶的 N²·J 當 crank 關節的 armature（`balance/params.py`，與 JS `driveInertia` 位元相同：3.10e-3 kg·m²） | J0 實測（`docs/mechanics.md` §6） |
 | 阻尼 | `stewart.xml`：A 0.02、被動關節 1e-4 N·m·s/rad（佔位）；plant 全部歸零（驅動損失已在伺服擬合裡，關節摩擦未建模，與 JS 模擬相同） | 實機辨識 |
-| 失能驅動的反驅 | `balance/plant.py` `DETENT`（步進馬達定位力矩，每圈 200 個）、`FRICTION`（庫倫摩擦）：**都是 0**（佔位，對安全最壞：放開就自由下墜）。home 時重力在馬達端只要 0.010 N·m 就能反驅曲柄（plant 實測），低於一般 NEMA17 的定位力矩 0.015–0.03 N·m：**實機放開可能撐得住、不會塌** | mechanics.md E5：斷電反驅扭矩實測 |
+| 失能驅動的反驅 | `balance/plant.py` `DETENT`（步進馬達定位力矩，每圈 200 個）、`FRICTION`（庫倫摩擦，低速以 tanh 平滑：撐不住靜止負載，換實值前要改成靜摩擦模型），反驅時以 N/η 折到曲柄：**都是 0**（佔位，對安全最壞：放開就自由下墜）。home 時重力在每個曲柄 0.146 N·m，反驅到馬達端需超過 G·η/N = 0.0082 N·m；bench 的起動摩擦 40–70 mA × 0.19 N·m/A ≈ 8–13 mN·m（id3 §7，通電時量）正好跨過：**實機放開會塌還是撐住，未知** | mechanics.md E5：斷電反驅扭矩實測 |
 | 球關節軟度 | `connect` 的 solref `0.002 1`（決定開重力時的迴路間隙） | 需要時再調 |
 | 關節極限 | 沒有 | 量測機構干涉 |
 | 碰撞 | plate 圓柱（group 3）與 plant 加入的球，沒有其他 collider、沒有自碰撞。MuJoCo 的網格碰撞會用凸包，網格目前只有視覺用途 | 需要接觸時再加原始幾何體 |
@@ -64,7 +64,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 
 | 項目 | 內容 |
 |---|---|
-| 驅動 | `balance/drive.py`：每顆一個虛擬 SERVO42D（`docs/hardware/servo42d-model.md` 的實測行為）＝擬合的 vFOC 串級（`balance/servo.py`，DT 1e-4 s；MuJoCo 步長設成同一個 DT）＋驅動器自己的邏輯：指令經各自的延遲 td 依序到達；F5（失能時忽略）、F3 使能／失能（運轉中失能被拒；使能在現位、清掉的落後平移指令座標 Δ）、F7 約 0.1 s 煞停、0x92 歸零、0x3D；監視器 0x9D（\|0x39\| 超過門檻持續 W → 失能、軸放鬆，1.32 s 後在現位自動重新使能）與 0x98（本顆沒有幀 → 現位硬停、保持使能）；讀數 0x31／0x35（單圈絕對角，不受 0x92 與 Δ 影響）／0x39。→ 馬達轉矩 J0·α → crank 關節（gear η·N）；轉子等的反射慣量是 armature。失能時沒有轉矩，曲柄由負載反驅（加上佔位的定位力矩與摩擦）。`Plant(powered=False)`：驅動器開機時失能（實機上電的狀態） |
+| 驅動 | `balance/drive.py`：每顆一個虛擬 SERVO42D（`docs/hardware/servo42d-model.md` 與 protection bench 的實測行為）＝擬合的 vFOC 串級（`balance/servo.py`，DT 1e-4 s；MuJoCo 步長設成同一個 DT）＋驅動器自己的邏輯：F5 經各自的延遲 td（1.7–2.8 ms），其他指令在服務時（0.65 ms）生效，依序；F5（跳脫中丟棄；F3 失能時也丟，假設）、F3 使能／失能（運轉中失能被拒；跳脫中使能無效；使能在現位、清掉的落後平移指令座標 Δ）、F7 約 0.1 s 煞停後保持、0x92 歸零（Δ = −0x39）、0x3D（解除跳脫旗標，1.32 s 後在現位自動使能、Δ 平移凍結的 0x39；+215–315 ms 失聰但照收）；監視器 0x9D（\|0x39\| 超過門檻持續 W → 失能、軸放鬆、0x39 凍結、**鎖存到 0x3D**）與 0x98（本顆沒有任何幀 → 現位硬停、保持使能、丟棄目標）；讀數 0x31／0x35（單圈絕對角，不受 0x92 與 Δ 影響）／0x39（= 實際 − 參考，目標領先時為負）。未建模（檔頭列出）：重新使能的 1.5–4° 抖動、0x9D 額外 19 ms 偵測延遲、讀數量化、每 tick 只服務一幀、acc > 0 的超速追趕（K3）。→ 馬達轉矩 J0·α → crank 關節（gear η·N）；轉子等的反射慣量是 armature。失能時沒有轉矩，曲柄由負載反驅（加上佔位的定位力矩與摩擦）。`Plant(powered=False)`：驅動器開機時失能（實機上電的狀態） |
 | 球 | `balance/ball.py`：乒乓球（40 mm、2.7 g、薄殼 k≈0.66、e 0.87）、高爾夫球（42.67 mm、45.9 g、k 0.4、e 0.80）。滑動 μ 0.4、滾動 2e-5 m、扭轉 1e-4 m、空氣阻力 Cd 0.47：除尺寸、質量外都是**佔位**，量測方法寫在模組檔頭 |
 | 接觸 | 橢圓摩擦錐、condim 6；法向是固定 2000 rad/s 的線性彈簧阻尼（solref 直接式 −k, −b），阻尼比由 e 決定 |
 | API | `f5(馬達角, speed, acc)`、`cranks()`（編碼器真值）、`take_load()`、`step()`/`advance(t)`、`pose()`、`place_ball(xy, height, v)`、`ball_state()`（頂板座標：位置、相對頂板的速度與自轉）；mm、deg、s、rad/s。放球前球是「停放」的（無重量、無接觸），不會掉到頂板上。`mj_step` 後 MuJoCo 的剛體位姿還是積分前的，plant 讀狀態前先補算（`_sync`） |

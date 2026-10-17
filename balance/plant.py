@@ -42,11 +42,15 @@ MM = 1e-3
 
 
 # A disabled drive's shaft (motor side): a hybrid stepper's detent, period one
-# full step (200/turn), and Coulomb friction (smoothed below OMEGA_C).
-# PLACEHOLDERS, both 0 until measured (mechanics.md E5): 0 is the worst case
-# for safety (a released platform falls freely). Gravity needs 0.010 N·m at
-# the motor to back-drive a crank at home (measured on this plant), less than
-# a typical NEMA17 detent (0.015–0.03 N·m): the real one may hold itself.
+# full step (200/turn), and Coulomb friction (smoothed below OMEGA_C, so it
+# cannot hold a static load: it creeps at ω_c·atanh(load/F) — a stiction
+# model must replace it when a real value comes). Reflected to the crank
+# back-driving: × N/η. PLACEHOLDERS, both 0 until measured (mechanics.md E5):
+# 0 is the worst case for safety (a released platform falls freely). On
+# this plant gravity loads each crank at home with 0.146 N·m, which back-
+# drives the motor past G·η/N = 0.0082 N·m; the bench's starting friction,
+# 40–70 mA × 0.19 N·m/A ≈ 8–13 mN·m (id3 §7, under power), straddles it:
+# whether the real machine falls or holds when released is open.
 DETENT, DETENTS = 0.0, 200
 FRICTION, OMEGA_C = 0.0, 0.5  # N·m, rad/s
 
@@ -118,7 +122,7 @@ class Plant:
         """One servo step: drives, air drag, physics."""
         t, N, d = self.t, self.drive["ratio"], self.d
         q, qd = d.qpos[self.a_adr] - self.q0, d.qvel[self.a_dof]
-        passive = np.zeros(self.n)  # motor N·m: a disabled drive's detent and friction
+        passive = np.zeros(self.n)  # motor N·m: a disabled drive's detent and friction (not in alpha)
         for i, dv in enumerate(self.drives):
             th, om = N * q[i], N * qd[i]
             a = self.alpha[i] = dv.step(t, th, om)
@@ -126,7 +130,7 @@ class Plant:
                 self.load[i] = max(self.load[i], abs(a) / ceiling(self.servo_p, a, om))
             elif not dv.enabled:
                 passive[i] = -DETENT * math.sin(DETENTS * (th + dv.abs0)) - FRICTION * math.tanh(om / OMEGA_C)
-        d.ctrl[:] = self.j0 * self.alpha + passive
+        d.ctrl[:] = self.j0 * self.alpha
         if self.ball:
             drag(self.m, d, self.ball)
             d.xfrc_applied[self.m.body("ball").id, :3] += self.push
@@ -134,6 +138,7 @@ class Plant:
         if self.wrench.any():
             plate = self.m.body("plate").id
             mujoco.mj_applyFT(self.m, d, self.wrench[:3], self.wrench[3:], d.xpos[plate], plate, d.qfrc_applied)
+        d.qfrc_applied[self.a_dof] += passive * N / self.drive["efficiency"]
         mujoco.mj_step(self.m, d)
         self.s += 1
         self.synced = False

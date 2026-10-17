@@ -1,45 +1,60 @@
-"""The virtual SERVO42D (balance/drive.py) on an unloaded shaft, and released
-drives on the machine (balance/plant.py)."""
+"""The virtual SERVO42D (balance/drive.py) against the bench
+(docs/hardware/servo42d-model.md, the protection study), on a bare shaft and
+on the machine (balance/plant.py)."""
 
 import math
 
 import numpy as np
 import pytest
 
-from balance.drive import AT_TARGET, BRAKE, REENABLE, Drive
+from balance.drive import AT_TARGET, BRAKE, DEAF, REENABLE, SERVICE, Drive
 from balance.plant import Plant
 from balance.servo import RPM, load
 
 P, _ = load()
 DT = P["dt"]
+STALL = (math.radians(23), 0.202)  # the suggested 0x9D start values (servo42d-model §6)
 
 
 class Shaft:
-    """A drive on a free motor shaft: α_cmd is the acceleration (no load)."""
+    """A drive on a motor shaft: α_cmd accelerates it, `load` (rad/s²) pulls
+    on it; a jammed shaft cannot turn."""
 
-    def __init__(self, td=2e-3, enabled=True):
+    def __init__(self, td=2e-3, enabled=True, load=0.0):
         self.d = Drive(P, td, abs0=1.0)
         self.d.enabled = enabled
         self.t = self.th = self.om = 0.0
-        self.jammed = False  # held fast: it cannot turn
+        self.load, self.jammed = load, False
 
     def run(self, seconds: float, each=None) -> None:
         for _ in range(round(seconds / DT)):
             a = self.d.step(self.t, self.th, self.om)
-            self.om = 0.0 if self.jammed else self.om + a * DT
+            self.om = 0.0 if self.jammed else self.om + (a + self.load) * DT
             self.th += self.om * DT
             self.t += DT
             if each:
                 each(self)
 
 
-def test_a_command_waits_out_the_drives_delay():
+def _tripped(s: Shaft, target=10.0) -> float:
+    """Jam the shaft with a target far off until 0x9D trips: the trip time."""
+    s.d.configure(s.t, *STALL, 0.0)
+    s.jammed = True
+    s.d.f5(s.t, target, 1500, 0)
+    seen = []
+    s.run(0.5, lambda x: seen.append(x.t) if x.d.tripped and not seen else None)
+    s.jammed = False
+    return seen[0]
+
+
+def test_an_f5_waits_out_the_drives_delay_and_others_act_when_served():
     s = Shaft(td=2.5e-3)
     s.d.f5(0.0, 1.0, 1000, 0)
+    s.d.zero(0.0)  # served before the F5 starts
     s.run(2.4e-3)
-    assert s.th == 0
+    assert s.th == 0 and s.d.zero_at == 0.0
     s.run(0.05)
-    assert s.th == pytest.approx(1.0, abs=0.02)
+    assert s.th == pytest.approx(1.0, abs=0.02)  # the target counts from where 0x92 was taken (0 here)
 
 
 def test_a_disabled_drive_ignores_f5_and_gives_no_torque():
@@ -62,25 +77,65 @@ def test_f3_0_is_refused_while_running_and_taken_at_rest():
     assert not s.d.enabled
 
 
-def test_a_jammed_shaft_trips_0x9d_and_reenables_where_it_is_without_catching_up():
+def test_0x9d_trips_on_a_jam_frees_the_shaft_and_stays_tripped():
     s = Shaft()
-    s.d.configure(0.0, math.radians(23), 0.202, 0.0)  # the suggested start values (servo42d-model §6)
-    s.jammed = True
-    s.d.f5(0.0, 10.0, 1500, 0)  # 1.6 turns away, the shaft held: the lag stays over 23°
-    tripped = []
-    s.run(0.5, lambda x: tripped.append(x.t) if x.d.tripped and not tripped else None)
-    assert tripped and tripped[0] == pytest.approx(0.202 + 2e-3, abs=1e-3)  # 23° for 202 ms in a row
-    assert not s.d.enabled and s.d.step(s.t, s.th, s.om) == 0  # free: no torque
-    s.jammed = False  # cleared by hand
-    s.run(tripped[0] + REENABLE - s.t + 1e-3)
-    assert s.d.enabled and not s.d.tripped
+    t = _tripped(s)
+    assert t == pytest.approx(s.d.td + STALL[1], abs=1e-3)  # 23° just after the F5 starts, 202 ms in a row
+    lag = s.d.read_err()
+    assert lag == pytest.approx(-10.0, abs=1e-9)  # 0x39 = shaft − reference: negative, frozen
+    s.run(3.0)
+    assert s.d.tripped and not s.d.enabled and s.d.read_err() == lag  # latched, no self re-enable
+    s.d.f3(s.t, True)  # void while tripped
+    s.d.f5(s.t, 0.0, 1500, 0)  # dropped while tripped
+    s.run(0.05)
+    assert s.d.tripped and not s.d.enabled
+
+
+def test_0x3d_reenables_in_place_after_1_32_s_and_shifts_the_coordinates():
+    s = Shaft()
+    _tripped(s)
+    s.d.clear(s.t)
+    t0 = s.t
+    s.run(0.08)
+    assert not s.d.tripped and not s.d.enabled  # the flag drops at once, the drive waits
+    s.d.f5(t0 + 0.25, 0.5, 1500, 0)  # served while deaf: held back to the end of it, then dropped (disabled)
+    s.run(t0 + SERVICE + REENABLE - 0.01 - s.t)
+    assert not s.d.enabled
+    s.run(0.02)
+    assert s.d.enabled
     s.run(0.3)
-    assert abs(s.th) < 0.02  # re-enabled in place: no catch-up to the 10 rad it was told
-    # the dropped lag moved the command coordinates: the old target now means "here"
-    assert s.d.delta == pytest.approx(-10.0, abs=1e-6)
-    s.d.f5(s.t, 10.0, 1500, 0)  # the same number again: stays (the firmware must resync, §5)
+    assert abs(s.th) < 0.02  # in place: no catch-up to the 10 rad it was told
+    assert s.d.delta == pytest.approx(-10.0, abs=1e-9)  # shifted by the frozen 0x39
+    s.d.f5(s.t, 10.0, 1500, 0)  # the old number now means here (the firmware must resync, §5)
     s.run(0.1)
     assert abs(s.th) < 0.02
+
+
+def test_deaf_after_0x3d_holds_requests_back_and_keeps_their_order():
+    s = Shaft()
+    _tripped(s)
+    s.d.clear(s.t)
+    t0 = s.t
+    s.run(DEAF[0] + 0.01)
+    s.d.zero(s.t)  # served inside the deaf window
+    s.run(0.05)
+    assert s.d.zero_at == 0.0  # not yet
+    s.run(DEAF[1] - (s.t - t0) + 1e-3)
+    assert s.d.zero_at == pytest.approx(s.th)  # served when it hears again
+
+
+def test_f3_off_on_at_rest_drops_the_lag_without_catching_up():
+    s = Shaft(load=-50.0)  # a load it cannot fully hold back while disabled
+    s.d.f5(0.0, 0.0, 1500, 0)
+    s.run(0.1)
+    s.d.f3(s.t, False)
+    s.run(0.2)  # disabled: the load drags the shaft away
+    away = s.th
+    assert away < -0.5
+    s.d.f3(s.t, True)
+    s.run(0.3)
+    assert s.th == pytest.approx(away, abs=0.05)  # holds where it was enabled (prot §4)
+    assert s.d.delta == pytest.approx(away, abs=0.05)  # the target 0 now means `away`
 
 
 def test_silence_stops_the_drive_in_place_still_enabled():
@@ -100,14 +155,28 @@ def test_silence_stops_the_drive_in_place_still_enabled():
     assert s.th == pytest.approx(stop + 1.0, abs=0.02) and not s.d.stopped
 
 
-def test_f7_brakes_to_rest_in_about_a_tenth_of_a_second():
+def test_reads_keep_the_drive_alive():
     s = Shaft()
+    s.d.configure(0.0, 0.0, 0.0, 0.3)
+    s.d.f5(0.0, 1.0, 1500, 0)
+    for _ in range(10):
+        s.run(0.1)
+        s.d.poll(s.t)
+    assert not s.d.stopped
+
+
+def test_f7_brakes_to_rest_in_about_a_tenth_of_a_second_and_holds_against_a_load():
+    s = Shaft(load=-200.0)
     s.d.f5(0.0, 1e3, 1000, 0)
     s.run(0.3)
     assert abs(s.om) == pytest.approx(1000 * RPM, rel=0.05)
     s.d.f7(s.t)
-    s.run(BRAKE + 2e-3 + 0.03)
-    assert abs(s.om) < 2 * RPM
+    t0, rest = s.t, []
+    s.run(0.3, lambda x: rest.append(x.t) if abs(x.om) < 2 * RPM and not rest else None)
+    assert rest and rest[0] - t0 == pytest.approx(BRAKE, abs=0.02)
+    held = s.th
+    s.run(0.5)
+    assert abs(s.th - held) < 0.02  # holds there, the load notwithstanding
 
 
 def test_reads_zero_and_the_absolute_angle():
@@ -115,13 +184,25 @@ def test_reads_zero_and_the_absolute_angle():
     s.d.f5(0.0, 1.0, 1000, 0)
     s.run(0.1)
     assert s.d.read_pos() == pytest.approx(s.th)
+    a = s.d.read_abs()
     s.d.zero(s.t)
     s.run(0.01)
-    assert s.d.read_pos() == pytest.approx(0, abs=1e-6) and s.d.delta == 0
-    assert s.d.read_abs() == pytest.approx((s.th + 1.0) % (2 * math.pi))
+    assert s.d.read_pos() == pytest.approx(0, abs=1e-6) and abs(s.d.delta) < AT_TARGET
+    assert s.d.read_abs() == pytest.approx(a)  # 0x35 does not move with 0x92
     s.d.f5(s.t, 0.5, 1000, 0)  # command coordinates follow the new zero
     s.run(0.1)
     assert s.d.read_pos() == pytest.approx(0.5, abs=AT_TARGET)
+
+
+def test_on_the_machine_f7_and_a_reenable_work_on_numpy_state():
+    p = Plant(None)
+    p.advance(0.2)
+    for dv in p.drives:
+        dv.f7(p.t)
+    p.advance(p.t + 0.3)
+    q0 = p.cranks()[0]
+    p.advance(p.t + 0.3)
+    assert np.abs(p.cranks()[0] - q0).max() < 1e-4  # holding the platform after F7
 
 
 def test_released_drives_let_the_platform_fall():
@@ -133,8 +214,7 @@ def test_released_drives_let_the_platform_fall():
     p.advance(p.t + 0.15)
     assert all(not dv.enabled for dv in p.drives)
     assert p.pose()[2] < z0 - 5  # falls under its own weight (no detent or friction: placeholders 0)
-    q, qd = p.cranks()
-    assert np.abs(qd).max() > 0.5  # the cranks are back-driven
+    assert np.abs(p.cranks()[1]).max() > 0.5  # the cranks are back-driven
 
 
 def test_an_unpowered_plant_starts_with_the_drives_disabled():
