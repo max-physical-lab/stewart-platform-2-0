@@ -17,10 +17,10 @@ from types import MappingProxyType
 
 import numpy as np
 
-from .kin import DEG, euler_of, pose_T, rot, wrap
+from . import ik
+from .kin import wrap
 
 ERR = MappingProxyType({"e": 1.5, "rho": 150})  # tracking measured in the sim (0.9–1.5 mm at a 12° balance tilt)
-_AX = np.eye(3)
 
 
 def hull(d) -> float:
@@ -29,21 +29,12 @@ def hull(d) -> float:
     return float(max(np.linalg.norm(d[..., :3]), np.linalg.norm(d[..., 3:6])))
 
 
-def extremes(pose, center, err: dict) -> np.ndarray:
+def extremes(pose, center, err) -> np.ndarray:
     """The twelve extremes of the ball around `pose`: + then − (rotations about
     the world axes through the rotation center) -> 12×6."""
-    pose = np.asarray(pose, float)
-    R = pose_T(pose, center)[0]
-    e, rho, out = err["e"], err["rho"], []
-    for s in (1, -1):
-        for k in range(3):
-            p = pose.copy()
-            p[k] += s * e
-            out.append(p)
-        for k in range(3):
-            a = euler_of(rot(_AX[k], s * e / rho) @ R)
-            out.append(np.concatenate([pose[:3], pose[3:] + wrap((a - pose[3:]) * DEG) / DEG]))
-    return np.array(out)
+    out = np.empty((12, 6))
+    ik.extremes(np.asarray(pose, float).copy(), np.asarray(center, float), float(err["e"]), float(err["rho"]), out)
+    return out
 
 
 def slack(P, err: dict) -> dict:

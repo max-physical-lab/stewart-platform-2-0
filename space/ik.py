@@ -22,6 +22,62 @@ def njit(**kw):
 POS_TOL, ROT_TOL = 1e-6, 1e-5  # mm, rad: closure (PK2 near a lock leaves ~3e-6 rad)
 
 
+# 3-vectors as tuples (stack values: an array per temporary costs ~50 ns and a
+# leg solve has ~70), 3×3 as arrays; numba's `@` dispatches to BLAS (~0.5 µs on 3×3)
+@njit(inline="always")
+def _dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+@njit(inline="always")
+def _cross(a, b):
+    return a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]
+
+
+@njit(inline="always")
+def _sub(a, b):
+    return a[0] - b[0], a[1] - b[1], a[2] - b[2]
+
+
+@njit(inline="always")
+def _add(a, b):
+    return a[0] + b[0], a[1] + b[1], a[2] + b[2]
+
+
+@njit(inline="always")
+def _sc(k, a):
+    return k * a[0], k * a[1], k * a[2]
+
+
+@njit(inline="always")
+def _mv(A, v):
+    return (A[0, 0] * v[0] + A[0, 1] * v[1] + A[0, 2] * v[2], A[1, 0] * v[0] + A[1, 1] * v[1] + A[1, 2] * v[2],
+            A[2, 0] * v[0] + A[2, 1] * v[1] + A[2, 2] * v[2])
+
+
+@njit(inline="always")
+def _mtv(A, v):
+    return (A[0, 0] * v[0] + A[1, 0] * v[1] + A[2, 0] * v[2], A[0, 1] * v[0] + A[1, 1] * v[1] + A[2, 1] * v[2],
+            A[0, 2] * v[0] + A[1, 2] * v[1] + A[2, 2] * v[2])
+
+
+@njit(inline="always")
+def _mm(A, B, out):
+    for i in range(3):
+        for j in range(3):
+            out[i, j] = A[i, 0] * B[0, j] + A[i, 1] * B[1, j] + A[i, 2] * B[2, j]
+    return out
+
+
+@njit(inline="always")
+def _mtm(A, B, out):
+    """Aᵀ·B."""
+    for i in range(3):
+        for j in range(3):
+            out[i, j] = A[0, i] * B[0, j] + A[1, i] * B[1, j] + A[2, i] * B[2, j]
+    return out
+
+
 @njit(inline="always")
 def _wrap(x):
     return math.atan2(math.sin(x), math.cos(x))
@@ -40,40 +96,43 @@ def _rot(w, q, R):
 @njit()
 def forward(P, W, q, R, t):
     """Body transforms T_k = screw(J1,q1)·…·screw(Jk,qk) -> R 6×3×3, t 6×3 (filled)."""
-    S = np.empty((3, 3))
-    Rc, tc = np.eye(3), np.zeros(3)
+    S, st = np.empty((3, 3)), np.empty(3)
     for k in range(6):
         _rot(W[k], q[k], S)
-        st = P[k] - S @ P[k]  # screw: rotate about the line through P[k]
-        tc = Rc @ st + tc
-        Rc = Rc @ S
-        R[k] = Rc
-        t[k] = tc
+        for i in range(3):  # screw: rotate about the line through P[k]
+            st[i] = P[k, i] - (S[i, 0] * P[k, 0] + S[i, 1] * P[k, 1] + S[i, 2] * P[k, 2])
+        if k == 0:
+            R[0], t[0] = S, st
+            continue
+        for i in range(3):
+            t[k, i] = R[k - 1, i, 0] * st[0] + R[k - 1, i, 1] * st[1] + R[k - 1, i, 2] * st[2] + t[k - 1, i]
+            for j in range(3):
+                R[k, i, j] = R[k - 1, i, 0] * S[0, j] + R[k - 1, i, 1] * S[1, j] + R[k - 1, i, 2] * S[2, j]
 
 
 @njit()
 def _pk1(w, u, v):
-    up = u - w * (w @ u)
-    vp = v - w * (w @ v)
-    return math.atan2(w @ np.cross(up, vp), up @ vp)
+    up = _sub(u, _sc(_dot(w, u), w))
+    vp = _sub(v, _sc(_dot(w, v), w))
+    return math.atan2(_dot(w, _cross(up, vp)), _dot(up, vp))
 
 
 @njit()
 def _pk2_nearest(w1, w2, p, q, prev0, prev1):
     """(a, b) with Rot(w1,a)·Rot(w2,b)·p = q nearest (prev0, prev1), the
     first on a tie -> (a, b, ok)."""
-    c = w1 @ w2
+    c = _dot(w1, w2)
     den = c * c - 1
-    alpha = (c * (w2 @ p) - w1 @ q) / den
-    beta = (c * (w1 @ q) - w2 @ p) / den
-    n = np.cross(w1, w2)
-    g2 = (p @ p - alpha * alpha - beta * beta - 2 * alpha * beta * c) / (n @ n)
+    alpha = (c * _dot(w2, p) - _dot(w1, q)) / den
+    beta = (c * _dot(w1, q) - _dot(w2, p)) / den
+    n = _cross(w1, w2)
+    g2 = (_dot(p, p) - alpha * alpha - beta * beta - 2 * alpha * beta * c) / _dot(n, n)
     if not g2 >= -1e-9:  # also NaN
         return 0.0, 0.0, False
     g = math.sqrt(max(0.0, g2))
     best, ba, bb = math.inf, 0.0, 0.0
     for s in (g, -g):
-        z = alpha * w1 + beta * w2 + s * n
+        z = _add(_add(_sc(alpha, w1), _sc(beta, w2)), _sc(s, n))
         a, b = _pk1(w1, z, q), _pk1(w2, p, z)
         d = _wrap(a - prev0) ** 2 + _wrap(b - prev1) ** 2
         if d < best:
@@ -83,22 +142,27 @@ def _pk2_nearest(w1, w2, p, q, prev0, prev1):
 
 @njit()
 def _rot_dist(A, B):
-    M = A @ B.T
+    M = np.empty((3, 3))
+    for i in range(3):
+        for j in range(3):
+            M[i, j] = A[i, 0] * B[j, 0] + A[i, 1] * B[j, 1] + A[i, 2] * B[j, 2]
     s = math.sqrt((M[2, 1] - M[1, 2]) ** 2 + (M[0, 2] - M[2, 0]) ** 2 + (M[1, 0] - M[0, 1]) ** 2) / 2
     return math.atan2(s, (M[0, 0] + M[1, 1] + M[2, 2] - 1) / 2)
 
 
 @njit()
-def solve_leg(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, branch, q):
+def solve_leg(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, branch, q, work):
     """Joint vector putting the mount body at (Rt, tt) from prev, on crank
     branch `branch` (±1; 0: the nearest) -> q filled (prev where it fails),
-    returns (ok, branch taken ±1, flip: the other branch was nearer)."""
+    returns (ok, branch taken ±1, flip: the other branch was nearer).
+    work: scratch (_work())."""
+    S, G, A, B, M, R, t, qq = work
     q[:] = prev
-    ut = Rt @ upper + tt
-    u = ut - pivot
-    a, b = u @ e1, u @ e2
+    ut = _add(_mv(Rt, upper), tt)
+    u = _sub(ut, pivot)
+    a, b = _dot(u, e1), _dot(u, e2)
     h = math.hypot(a, b)
-    k = (u @ u + c * c - rod * rod) / (2 * c)
+    k = (_dot(u, u) + c * c - rod * rod) / (2 * c)
     if not abs(k) <= h:
         return False, 0, False
     base, d = math.atan2(b, a), math.acos(k / h)
@@ -108,44 +172,48 @@ def solve_leg(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, 
     pick = near if branch == 0 else (1 if branch > 0 else 0)
     th = c1 if pick == 1 else c0
     flip = (g1 if pick == 1 else g0) > min(g0, g1) + 1e-12
-    S = np.empty((3, 3))
     _rot(W[0], th, S)
-    lw = S @ lower + (P[0] - S @ P[0])  # the crank's lower joint
-    aim = ut - lw
-    aim = aim / math.sqrt(aim @ aim)
-    l0, l1, ok = _pk2_nearest(W[1], W[2], d0, S.T @ aim, prev[1], prev[2])
+    lw = _add(_mv(S, lower), _sub(P[0], _mv(S, P[0])))  # the crank's lower joint
+    aim = _sub(ut, lw)
+    aim = _sc(1 / math.sqrt(_dot(aim, aim)), aim)
+    l0, l1, ok = _pk2_nearest(W[1], W[2], d0, _mtv(S, aim), prev[1], prev[2])
     if not ok:
         return False, 0, False
-    qq = np.zeros(6)
+    qq[:] = 0.0
     qq[0], qq[1], qq[2] = th, l0, l1
-    R, t = np.empty((6, 3, 3)), np.empty((6, 3))
     forward(P, W, qq, R, t)
-    G = R[2].T @ Rt
-    u0, u1, ok = _pk2_nearest(W[3], W[4], W[5], G @ W[5], prev[3], prev[4])
+    _mtm(R[2], Rt, G)
+    u0, u1, ok = _pk2_nearest(W[3], W[4], W[5], _mv(G, W[5]), prev[3], prev[4])
     if not ok:
         return False, 0, False
-    A, B = np.empty((3, 3)), np.empty((3, 3))
     _rot(W[3], u0, A)
     _rot(W[4], u1, B)
-    H = (A @ B).T @ G
-    qq[3], qq[4], qq[5] = u0, u1, _pk1(W[5], ref, H @ ref)
+    _mtm(_mm(A, B, M), G, S)  # H = (A·B)ᵀ·G, in S
+    qq[3], qq[4], qq[5] = u0, u1, _pk1(W[5], ref, _mv(S, ref))
     forward(P, W, qq, R, t)
-    pe = R[5] @ upper + t[5] - ut
-    if not (math.sqrt(pe @ pe) < POS_TOL and _rot_dist(Rt, R[5]) < ROT_TOL):
+    pe = _sub(_add(_mv(R[5], upper), t[5]), ut)
+    if not (math.sqrt(_dot(pe, pe)) < POS_TOL and _rot_dist(Rt, R[5]) < ROT_TOL):
         return False, 0, False
     q[:] = qq
     return True, (1 if pick == 1 else -1), flip
 
 
 @njit()
+def _work():
+    return (np.empty((3, 3)), np.empty((3, 3)), np.empty((3, 3)), np.empty((3, 3)), np.empty((3, 3)),
+            np.empty((6, 3, 3)), np.empty((6, 3)), np.empty(6))
+
+
+@njit()
 def solve_legs(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, branch, q, ok, br, flip):
     """Every leg of every pose: Rt B×6×3×3, tt B×6×3, prev B×6×6, branch 6
     -> q B×6×6, ok, br, flip B×6 (filled)."""
+    work = _work()
     for n in range(Rt.shape[0]):
         for i in range(6):
             ok[n, i], br[n, i], flip[n, i] = solve_leg(
                 P[i], W[i], lower[i], upper[i], d0[i], rod[i], pivot[i], c[i], e1[i], e2[i], ref[i],
-                Rt[n, i], tt[n, i], prev[n, i], branch[i], q[n, i])
+                Rt[n, i], tt[n, i], prev[n, i], branch[i], q[n, i], work)
 
 
 @njit()
@@ -167,8 +235,10 @@ def pose_T(pose, center, R, t):
         _rot(ez, pose[n, 5] * d, Z)
         _rot(ey, pose[n, 4] * d, Y)
         _rot(ex, pose[n, 3] * d, X)
-        R[n] = Z @ (Y @ X)
-        t[n] = center - R[n] @ center + pose[n, :3]
+        _mm(Z, _mm(Y, X, np.empty((3, 3))), R[n])
+        m = _mv(R[n], center)
+        for j in range(3):
+            t[n, j] = center[j] - m[j] + pose[n, j]
 
 
 @njit()
@@ -178,5 +248,33 @@ def targets(pose, center, MR, Mt, Rp, tp, Rt, tt):
     pose_T(pose, center, Rp, tp)
     for n in range(pose.shape[0]):
         for i in range(6):
-            Rt[n, i] = Rp[n] @ MR[i]
-            tt[n, i] = Rp[n] @ Mt[i] + tp[n]
+            _mm(Rp[n], MR[i], Rt[n, i])
+            m = _mv(Rp[n], Mt[i])
+            for j in range(3):
+                tt[n, i, j] = m[j] + tp[n, j]
+
+
+@njit()
+def extremes(pose, center, e, rho, out):
+    """The twelve extremes of the error ball around `pose` (space/error.py) -> out 12×6
+    (filled): ±e along x y z, then the turns ±e/ρ about the world axes through
+    the rotation center (euler angles kept within 180° of the pose's)."""
+    R, t, S, M = np.empty((1, 3, 3)), np.empty((1, 3)), np.empty((3, 3)), np.empty((3, 3))
+    pose_T(pose.reshape(1, 6), center, R, t)
+    ax, d = np.zeros(3), math.pi / 180
+    for n, s in enumerate((1.0, -1.0)):
+        for k in range(3):
+            o = out[6 * n + k]
+            o[:] = pose
+            o[k] += s * e
+        for k in range(3):
+            ax[:] = 0.0
+            ax[k] = 1.0
+            _rot(ax, s * e / rho, S)
+            _mm(S, R[0], M)
+            a = (math.atan2(M[2, 1], M[2, 2]) / d, -math.asin(min(1.0, max(-1.0, M[2, 0]))) / d,
+                 math.atan2(M[1, 0], M[0, 0]) / d)
+            o = out[6 * n + 3 + k]
+            o[:3] = pose[:3]
+            for j in range(3):
+                o[3 + j] = pose[3 + j] + _wrap((a[j] - pose[3 + j]) * d) / d
