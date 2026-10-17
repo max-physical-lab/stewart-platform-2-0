@@ -37,7 +37,7 @@ import time
 import numpy as np
 
 from balance.ball import BALLS
-from balance.control import Balancer, pivot
+from balance.control import Balancer, ControlSpec, pivot
 from balance.plant import Plant
 from balance.scenarios import lag
 from balance.sensor import Sensor
@@ -59,6 +59,7 @@ LOST_MM = 100.0  # a ball this far below the plate top has fallen off
 SKEW = (1.7e-3, 2.8e-3)  # s, a drive's command delay (bench, one drive; six together: mechanics.md E8)
 MODES = ("idle", "stream", "move", "script", "balance")
 MAX_K = 4.0  # fastest timescale
+SPEC = ControlSpec()  # the balancer's
 RT_EMA = 0.1  # weight of the newest frame interval in the reported rt
 
 
@@ -91,7 +92,8 @@ class Live:
     def hello(self) -> dict:
         return {"type": "hello", "rate": RATE, "rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE,
                 "ratio": self.motion.planner.drive["ratio"], "scripts": {n: s.label for n, s in SCRIPTS.items()},
-                "mode": self.mode, "sim": {"balls": list(BALLS), "kind": self.ball, "plateTop": self.plant.plate_top}}
+                "mode": self.mode, "balance": {"target": list(SPEC.target), "tiltMax": SPEC.tilt_max},
+                "sim": {"balls": list(BALLS), "kind": self.ball, "plateTop": self.plant.plate_top}}
 
     # ---- the session thread ----
     def _build(self) -> None:
@@ -118,7 +120,7 @@ class Live:
             h.mode = self.motion
         elif mode == "balance":
             p = self.plant
-            policy = Balancer(p.ball.k, pivot(p))
+            policy = Balancer(p.ball.k, pivot(p), SPEC)
             h.mode = Balance(policy, p.ball.k, p.ball.radius * 1e3, self.sensor.cam, lag=self.lag, log=False)
         else:
             h.mode = Hold(h.setpoint)

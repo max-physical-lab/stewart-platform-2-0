@@ -9,7 +9,8 @@ const nice = (x) => { // 1, 2, 5 × 10ⁿ at or above x
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
 };
 
-// series: [{color: '--token'}] (legends live in the panel title); floor:
+// series: [{color: '--token'}] (legends live in the panel title; a value
+// that is not a finite number is unknown: the line breaks there); floor:
 // smallest full-scale value.
 export function stripChart({ series, span = 4, height = 112, floor = 0.1, unit = '' }) {
   const canvas = document.createElement('canvas');
@@ -34,7 +35,7 @@ export function stripChart({ series, span = 4, height = 112, floor = 0.1, unit =
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     const t1 = data.length ? data[data.length - 1][0] : 0, t0 = t1 - span;
-    const top = nice(Math.max(floor, ...data.flatMap((r) => r.slice(1).map(Math.abs))));
+    const top = nice(Math.max(floor, ...data.flatMap((r) => r.slice(1).filter(Number.isFinite).map(Math.abs))));
     // plot box: unit above the axis labels (left), seconds before now below
     const L = 30, R = 4, T = 16, B = 14, pw = w - L - R, x = (t) => L + ((t - t0) / span) * pw;
     const y = (v) => T + (1 - v / top) * (h - T - B);
@@ -61,7 +62,13 @@ export function stripChart({ series, span = 4, height = 112, floor = 0.1, unit =
       g.strokeStyle = token(s.color);
       g.lineWidth = 1.5;
       g.beginPath();
-      data.forEach((r, i) => (i ? g.lineTo(x(r[0]), y(Math.abs(r[k + 1]))) : g.moveTo(x(r[0]), y(Math.abs(r[k + 1])))));
+      let pen = false; // a value that is not a number (unknown) lifts it
+      for (const r of data) {
+        const v = r[k + 1];
+        if (!Number.isFinite(v)) { pen = false; continue; }
+        if (pen) g.lineTo(x(r[0]), y(Math.abs(v))); else g.moveTo(x(r[0]), y(Math.abs(v)));
+        pen = true;
+      }
       g.stroke();
     });
   }

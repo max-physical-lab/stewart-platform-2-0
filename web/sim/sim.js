@@ -9,14 +9,15 @@
 //   drive:                rigid belts, crank torque η·N·J0·α_cmd, rotor + pulleys
 //                         reflected (params.js driveInertia)
 //   mechanism (model period, 1 ms by default): M(q), g(q), h(q, q̇) at the
-//                         current state (dynamics.js); the live engine uses a
-//                         longer period (tests/sim.test.mjs bounds the difference)
+//                         current state (dynamics.js); a longer period is
+//                         allowed (tests/sim.test.mjs bounds the difference)
 //   disturbance:          external wrench w(t) on the platform (N, N·m about the
 //                         pose's angle axes) -> crank torques Jxᵀ·w
 //   integration (DT):     M q̈ = τ − g − h + Jxᵀ·w, semi-implicit Euler
 //
-// makeSim() is the stepper (batch runs and the live engine, sim/live.js);
-// simulate() runs a whole trajectory and logs it.
+// makeSim() is the stepper; simulate() runs a whole trajectory and logs it
+// (the agent page's ?sim=, npm run sim, the design studies). The machine the
+// control page drives is the host's (host/, MuJoCo), not this one.
 // Motor angles are relative to the home pose (the encoder zero is taken
 // there, as the firmware does with 0x92 at enable).
 import { compose, DEG, poseT } from '../kin/math.js';

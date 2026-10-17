@@ -1,12 +1,13 @@
 // Move card (Move mode): set the target with the sliders (the ghost moves,
-// the machine does not), then Go — the live engine plans a minimum-jerk move
-// from its current setpoint, at rest (sim/plan.js), and runs it. One knob, speed: the
+// the machine does not), then Go — the host plans a minimum-jerk move from
+// its current setpoint, at rest (host/plan.py), and runs it. One knob, speed: the
 // fraction of the fastest move the drives allow (100 % = the plan's T_min).
 // Go needs a target that was checked collision-free (the straight path between
 // is not checked); it checks first when the verdict is missing.
 import { button, buttons, card, note, slider } from './ui.js';
 
-export function movePanel({ live, getTarget, check }) {
+// running() -> the host is connected; go(target, speed) sends the move.
+export function movePanel({ running, go: send, getTarget, check }) {
   let verdict = null, pendingGo = false, plan = null;
   const status = note(), info = note();
   const speed = slider({ label: 'speed', unit: '%', min: 5, max: 100, step: 5, value: 60, onInput: () => {} });
@@ -16,9 +17,9 @@ export function movePanel({ live, getTarget, check }) {
     if (verdict === 'unreachable') { status.set('the target is unreachable', 'bad'); return; }
     if (verdict !== 'clear') { pendingGo = true; status.set('checking the target…'); check(); return; }
     pendingGo = false;
-    if (!live.running()) { status.set('the live engine is stopped — switch mode to restart it', 'bad'); return; }
+    if (!running()) { status.set('not connected to the host', 'bad'); return; }
     status.set('planning…');
-    live.move(getTarget(), speed.get() / 100);
+    send(getTarget(), speed.get() / 100);
   }
 
   return {

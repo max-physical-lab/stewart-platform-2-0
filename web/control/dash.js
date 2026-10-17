@@ -1,16 +1,19 @@
 // The dark instrument panels of the control page (.dock-right, .dock-bottom):
-// what the simulated machine is doing, fed one telemetry sample per shown
-// frame by every mode (live engine frames, script playback). Read-only
-// displays; amber = target / command, sky = actual (look/tokens.css).
+// what the machine is doing, fed one sample per host frame (control/main.js).
+// Read-only displays; amber = target / command, sky = actual
+// (look/tokens.css).
 //
 // sample: { t, pose, setpoint, goal, q, qTarget, qd, load, ratio,
 //           status: {text, say, detail, tone}, progress: null | {f, label} }
-// pose / setpoint / goal are [mm, deg]: actual, the host's shaped setpoint,
-// and the user's target (the ghost); load per leg: peak |motor torque| of the
-// drive's ceiling at the speed it ran (sim/servo.js ceiling: torque limit, or
-// the voltage limit above ~400 RPM), since the last sample — 1 = saturated;
-// q, qTarget, qd crank rad (actual, commanded), rad/s.
-import { RPM_MAX, TORQUE_SHARE } from '../sim/plan.js';
+// pose / setpoint / goal are [mm, deg]: the encoders' pose (FK), the host's
+// shaped setpoint, and the target (the ghost); q, qTarget, qd crank rad (the
+// encoders, commanded), rad/s (the host's estimate from the reads; q, qd null
+// before the first read); load per leg: peak |motor torque| of the drive's
+// ceiling at the speed it ran (balance/servo.py ceiling), since the last
+// sample — 1 = saturated; null where nobody can know it (a real drive has no
+// such read: only the simulator reports it).
+// limits (hello): rpmMax, the host's motor speed cap; torqueShare, the share
+// of the ceiling its planner may use (the meters' tick).
 import { stripChart } from './chart.js';
 import { el, fold, shut } from './ui.js';
 
@@ -62,7 +65,7 @@ function grid(cols, rows, digits) {
   };
 }
 
-export function makeDash(right, bottom) {
+export function makeDash(right, bottom, { rpmMax, torqueShare }) {
   // ---- status ----
   const word = el('div', { class: 'big' }, 'idle'), say = el('div', { class: 'say' }, '');
   const detail = el('div', { class: 'muted' }, '');
@@ -76,9 +79,9 @@ export function makeDash(right, bottom) {
 
   // ---- drives: per-leg load of the speed-dependent ceiling (tick: the
   // planner's share); the chart adds the fastest motor against the smooth-speed limit ----
-  const torque = LEGS.map((i) => meter(`τ L${i}`, '', TORQUE_SHARE));
+  const torque = LEGS.map((i) => meter(`τ L${i}`, '', torqueShare));
   const load = stripChart({ series: [{ color: '--amber' }, { color: '--sky' }], height: 84, floor: 1, unit: '%' });
-  const drives = [section('Drives', el('span', {}, swatch('hot', 'load max'), swatch('cool', `ω max of ${RPM_MAX}`))),
+  const drives = [section('Drives', el('span', {}, swatch('hot', 'load max'), swatch('cool', `ω max of ${rpmMax}`))),
     ...torque.map((m) => m.root), load.root];
 
   // ---- per-leg crank table: joint-space tracking ----
@@ -109,14 +112,14 @@ export function makeDash(right, bottom) {
     put(trackNow, `to target ${toGoal.toFixed(2)} mm ${ang(s.pose, s.goal).toFixed(2)}°`
       + ` · lag ${lag.toFixed(3)} mm ${ang(s.pose, s.setpoint).toFixed(3)}°`);
 
-    const rpm = s.qd.map((w) => Math.abs(w) * s.ratio * RPM);
+    const rpm = s.qd ? s.qd.map((w) => Math.abs(w) * s.ratio * RPM) : null;
+    const deg = 180 / Math.PI;
     LEGS.forEach((i) => {
-      const f = s.load[i];
-      torque[i].set(f, `${(100 * f).toFixed(0)} %`, f > 0.95);
-      const deg = 180 / Math.PI;
-      cranks.set(i, [s.q[i] * deg, (s.q[i] - s.qTarget[i]) * deg, rpm[i]]);
+      if (s.load) torque[i].set(s.load[i], `${(100 * s.load[i]).toFixed(0)} %`, s.load[i] > 0.95);
+      else torque[i].set(0, '–');
+      if (s.q) cranks.set(i, [s.q[i] * deg, (s.q[i] - s.qTarget[i]) * deg, rpm[i]]);
     });
-    load.push(s.t, [100 * Math.max(...s.load), (100 * Math.max(...rpm)) / RPM_MAX]);
+    if (rpm) load.push(s.t, [s.load ? 100 * Math.max(...s.load) : NaN, (100 * Math.max(...rpm)) / rpmMax]);
 
     pose.set(0, s.goal);
     pose.set(1, s.setpoint);
