@@ -51,9 +51,9 @@ test('tilt leaves P at its base, also when abandoned; an unreachable base says w
   const P = kin.platform();
   run(tilt(kin, P, 30, { directions: 6 }));
   assert.deepEqual(P.last(), base);
-  const Q = kin.platform(), g = tilt(kin, Q, 30);
-  let n = 0;
-  while (n < 40 && !g.next().done) n++;
+  const Q = kin.platform(), g = tilt(kin, Q, 30); // kinematic: one yield per direction
+  for (let n = 0; n < 5; n++) assert.equal(g.next().done, false);
+  assert.notDeepEqual(Q.last(), base); // at direction 4's end
   g.return();
   assert.deepEqual(Q.last(), base);
   const far = run(tilt(kin, kin.platform(), 200));

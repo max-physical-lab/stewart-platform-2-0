@@ -67,14 +67,14 @@ test('joint slack bounds every joint over sampled poses of the ball (first order
 // Mesh distance of parts i and k at a placement state (up to `max` mm;
 // Infinity beyond), and the unit vector from i's closest point to k's in
 // i's CAD frame.
-const ID = { R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
+const placed = (st, p) => { const T = st.place.get(p.id); if (!T) throw new Error(`no placement for ${p.name}`); return T; };
 function closest(st, i, k, max) {
-  const M = (p) => { const { R, t } = st.place.get(p.id) ?? ID;
+  const M = (p) => { const { R, t } = placed(st, p);
     return new Matrix4().set(R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1).multiply(p.F); };
   const A = C.parts[i], B = C.parts[k], MA = M(A), MB = M(B), rel = MA.clone().invert().multiply(MB), a = {}, b = {};
   if (!A.geometry.boundsTree.closestPointToGeometry(B.geometry, rel, a, b, 0, max)) return { d: Infinity };
   const w = new Vector3().copy(b.point).applyMatrix4(MB).sub(new Vector3().copy(a.point).applyMatrix4(MA)).normalize();
-  const { R } = st.place.get(A.id) ?? ID;
+  const { R } = placed(st, A);
   return { d: a.distance, axis: [0, 1, 2].map((c) => R[c] * w.x + R[3 + c] * w.y + R[6 + c] * w.z) };
 }
 const distance = (st, i, k, max) => closest(st, i, k, max).d;

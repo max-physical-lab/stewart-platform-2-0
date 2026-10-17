@@ -17,7 +17,7 @@ import { makePlatform } from '../kin/platform.js';
 import { decider } from './pairs.js';
 
 const STEP = 2, TOL = 0.05; // deg: coarse march, then bisection to TOL
-const HOME = [0, 0, 0, 0, 0, 0];
+const ZERO = [0, 0, 0, 0, 0, 0];
 
 // CAD state with joint j of `leg` turned by qDeg (the distal side moves).
 export function sweptState(rig, leg, j, qDeg) {
@@ -117,8 +117,8 @@ function radius(C, ids, J) {
 // margin: a contact cannot fall between two samples.
 // which(leg, j): sweep only those joints (the others are left undefined).
 export function sweepPartners(C, rig, margin, log = () => {}, which = () => true) {
-  const r = makePlatform(rig).solve(HOME);
-  if (!r.ok) throw new Error('home pose does not close every leg');
+  const r = makePlatform(rig).solve(ZERO);
+  if (!r.ok) throw new Error('pose zero does not close every leg');
   const home = poseState(rig, r), joints = partnerJoints(rig);
   return rig.legs.map((_, leg) => rig.chain.map((name, j) => {
     if (!joints.includes(j)) return null;

@@ -28,7 +28,7 @@ const joints = makeLimits(file, rig); // joint tables only: the partner pairs st
 const limits = makeLimits(file, rig, { catalog });
 const space = makeSpace({ rig, collider: C, limits });
 const machine = makeSpace({ rig, collider: C, limits, err: ERR }); // what the host streams in
-const HOME = [0, 0, 0, 0, 0, 0];
+const ZERO = [0, 0, 0, 0, 0, 0];
 
 // Deterministic poses over a box wider than the motion space (many violate).
 function* poses(n, seed = 13) {
@@ -92,7 +92,7 @@ test('probe finds a violation exactly where check() reports one; space.check ≡
 test('partner reduction: the swept placement is the pose placement of the moving body', () => {
   // the crank turns about A from the frame; the fork about R3 from its
   // bolted mount — whatever the pose, as partnerState places them
-  const P = makePlatform(rig), home = poseState(rig, P.solve(HOME)), last = rig.chain.length - 1;
+  const P = makePlatform(rig), home = poseState(rig, P.solve(ZERO)), last = rig.chain.length - 1;
   const rel = (A, B) => compose({ R: [0, 3, 6, 1, 4, 7, 2, 5, 8].map((k) => A.R[k]),
     t: [0, 1, 2].map((i) => -(A.R[i] * A.t[0] + A.R[3 + i] * A.t[1] + A.R[6 + i] * A.t[2])) }, B);
   const same = (A, B) => rotDist(A.R, B.R) < 1e-9 && Math.hypot(...A.t.map((x, i) => x - B.t[i])) < 1e-9;
@@ -140,7 +140,7 @@ test('a part planted in the crank sweep closes its partner range where the meshe
   table[0][0] = row;
   const L = makeLimits({ ...file, partners: { ...file.partners, signature: partnerSignature(rig, s.catalog), table } },
     rig, { catalog: s.catalog });
-  const P = makePlatform(rig), home = poseState(s.rig, P.solve(HOME));
+  const P = makePlatform(rig), home = poseState(s.rig, P.solve(ZERO));
   const only = (X, Y) => { const d = decider(X, Y, rig); return Boolean(d && !d.adjacent && d.leg === 0 && d.joint === 0); };
   for (const [q, hit] of [[row.max.q - 0.1, false], [row.max.q + 0.1, true]]) {
     const st = partnerState(s.rig, home, 0, 0, q);
@@ -170,11 +170,11 @@ test('segment stops at a mesh boundary (−y: the rod_yoke clamps) with no viola
   assert.ok(res.stop && /rod_yoke/.test(res.stop.a + res.stop.b), JSON.stringify(res.stop));
   assert.ok(res.pose[1] < -40 && res.pose[1] > -50, `${res.pose}`);
   assert.deepEqual(P.last(), res.pose); // P is left at the last feasible pose
-  certify(space, HOME, res, 180);
+  certify(space, ZERO, res, 180);
 });
 
 test('segment does not step over a thin wall in the plate\'s way', () => {
-  const st = poseState(rig, makePlatform(rig).solve(HOME));
+  const st = poseState(rig, makePlatform(rig).solve(ZERO));
   const id = rig.platform.ids[0], g = scene.geometries.get(id);
   g.computeBoundingBox();
   const { min, max } = g.boundingBox, T = st.place.get(id);
@@ -186,7 +186,7 @@ test('segment does not step over a thin wall in the plate\'s way', () => {
   const P = makePlatform(rig), res = S.segment(P, [40, 0, 0, 0, 0, 0]);
   assert.ok(res.stop && [res.stop.a, res.stop.b].includes('frame/planted_wall'), JSON.stringify(res.stop));
   assert.ok(res.pose[0] > 7 && res.pose[0] < 10, `${res.pose}`);
-  certify(S, HOME, res, 100);
+  certify(S, ZERO, res, 100);
 });
 
 test('motion_space.json is current and self-consistent', () => {
@@ -225,7 +225,7 @@ test('every scripted scenario stays in the machine\'s motion space, about home a
   // walked sample to sample (1 ms).
   const { home } = JSON.parse(readFileSync(new URL('../web/assets/motion_space.json', import.meta.url)));
   assert.ok(home, 'motion_space.json has no home: run `npm run space`');
-  for (const base of [home.pose, HOME]) {
+  for (const base of [home.pose, ZERO]) {
     for (const [name, sc] of Object.entries(SCENARIOS)) {
       const poses = [];
       for (let t = 0; t <= sc.duration + 1e-9; t += 1e-3) poses.push(sc.trajectory(t));
@@ -249,10 +249,15 @@ test('every scripted scenario stays in the machine\'s motion space, about home a
 test('slice: kinematic ⊇ scan ⊇ certify, and certify is where a segment stops', () => {
   const P = makePlatform(rig), ends = {};
   for (const y of space.slice(P, 3, +1)) if ('value' in y) ends[y.pass] = y;
-  assert.deepEqual(P.last(), HOME);
+  assert.deepEqual(P.last(), ZERO);
   assert.ok(ends.kinematic.value >= ends.scan.value && ends.scan.value >= ends.certify.value);
   assert.ok(ends.certify.value > 15 && ends.certify.value < 20, JSON.stringify(ends));
   const seg = space.segment(makePlatform(rig), [0, 0, 0, ends.kinematic.value + 1, 0, 0]);
   assert.ok(Math.abs(seg.pose[3] - ends.certify.value) <= 2 * TOL[3], `${seg.pose[3]} vs ${ends.certify.value}`);
   assert.equal(ends.certify.stop.type, seg.stop.type);
+});
+
+test('refusals: the error without joint tables, a path of no poses', () => {
+  assert.throws(() => makeSpace({ rig, collider: C, err: ERR }), /joint tables/);
+  assert.throws(() => space.path(makePlatform(rig), []).next(), /no poses/);
 });

@@ -45,6 +45,7 @@ export const SCAN = 4; // mm: a slice's first mesh pass (finds what stops it; a 
 // with; at another margin the meshes decide those pairs); err: error.js
 // {e, rho} (the machine: error.js ERR, recorded in motion_space.json; null: design studies).
 export function makeSpace({ rig, collider = null, limits = null, margin = CLEAR, step = margin / 2, err = null }) {
+  if (err && !limits) throw new Error('makeSpace: the operational error needs the joint tables (limits)');
   const partners = Boolean(limits?.partners && limits.margin === margin);
   const probe = (k) => collider.probe(k.st, { margin, limits, err: k.dq && { dq: k.dq, ext: k.ext } });
   // every moving part's bounding sphere (CAD coordinates): center, radius
