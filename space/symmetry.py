@@ -20,7 +20,7 @@ import numpy as np
 from .kin import DEG, euler_of, pose_T, rot
 
 MIRROR = np.diag([-1.0, 1.0, 1.0])
-AXIS_TOL = (0.5, 1e-5)  # mm off the line, 1 − |cos| (0.26°: 0.5 mm over 110 mm): a leg's crank axis maps onto another's (the CAD: 7e-9 mm)
+AXIS_TOL = (0.5, 4.7e-6)  # mm off the line, 1 − |cos| (0.18°: 0.5 mm at the crank pivot, 163 mm along the axis): a leg's crank axis maps onto another's (the CAD: 7e-9 mm)
 CENTER_TOL = 0.5  # mm: the plate center off the machine's axis moves an image's translation by at most this
 
 
