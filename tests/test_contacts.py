@@ -18,6 +18,7 @@ import pytest
 from scipy.spatial import ConvexHull
 
 from balance.collapse import fall, helper, place, release
+from balance import contacts
 from balance.contacts import ENFORCED, MEET, survey
 from balance.plant import Plant
 from balance.riders import Riders, pose
@@ -121,12 +122,15 @@ def _set(model, d, riders, at, center) -> None:
     mujoco.mj_forward(model, d)
 
 
-def test_a_build_without_a_rule_s_proxy_is_refused_before_the_survey(mjcf_path):
+def test_a_build_without_a_rule_s_proxy_is_refused_before_the_survey(mjcf_path, monkeypatch):
+    def ran(*_):
+        raise AssertionError("the survey started")
+    monkeypatch.setattr(contacts, "scenarios", ran)
     root = ET.fromstring(mjcf_path.read_text())
     for parent in root.iter():
         for g in [g for g in parent.findall("geom") if g.get("name", "").startswith("px_crank_hub")]:
             parent.remove(g)
-    with pytest.raises(RuntimeError, match="no proxy px_crank_hub"):
+    with pytest.raises(RuntimeError, match="no proxy px_crank_hub0, px_crank_hub1, .*npm run assets"):
         survey(ET.tostring(root, encoding="unicode"))
 
 

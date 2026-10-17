@@ -163,9 +163,9 @@ def survey(xml: str, log=print) -> tuple[set, list]:
     rig = json.loads((ASSETS / "rig.json").read_text())
     ids = {e["name"]: e["id"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
     names = [g.get("name") for g in ET.fromstring(xml).iter("geom") if g.get("name")]
-    for stem in sorted({covering(a) for a in ids} - {None}):
-        if not pieces(stem, names):  # twin/proxies.py has a rule this build does not
-            raise RuntimeError(f"stewart.xml has no proxy {stem}: run `npm run assets` (build, then space)")
+    gone = sorted(s for s in {covering(a) for a in ids} - {None} if not pieces(s, names))
+    if gone:  # twin/proxies.py has rules this build does not
+        raise RuntimeError(f"stewart.xml has no proxy {', '.join(gone)}: run `npm run assets` (build, then space)")
     body, space = _body(rig, ids), json.loads((ASSETS / "motion_space.json").read_text())
     jobs = scenarios(space)
     ats = place([p for _, p, _ in jobs])
