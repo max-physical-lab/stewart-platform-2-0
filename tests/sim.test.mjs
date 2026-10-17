@@ -134,7 +134,7 @@ test('a 4 ms model period follows the 1 ms reference', async () => {
   const { SCENARIOS } = await import('../web/sim/scenarios.js');
   for (const name of ['heave', 'push']) { // push: the wrench is sampled at model updates (≤ 4 ms late)
     const run = (modelPeriod) => simulate({ P: makePlatform(scene.rig), mech, servo: servoJson.params,
-      ...SCENARIOS[name], rate: 800, modelPeriod });
+      ...SCENARIOS[name], home: [0, 0, 0, 0, 0, 0], rate: 800, modelPeriod });
     const a = run(1e-3), b = run(4e-3);
     let dx = 0, dtau = 0;
     a.log.forEach((r, i) => {
@@ -153,4 +153,18 @@ test('FK with a stale chord Jacobian agrees with full Newton (and falls back)', 
   const q = P.solve(pose).legs.map((l) => l.q[0]);
   const a = dyn.fk(q, [0, 0, 0, 0, 0, 0]), b = dyn.fk(q, [0, 0, 0, 0, 0, 0], Jhome);
   a.forEach((x, k) => assert.ok(Math.abs(x - pose[k]) < 1e-6 && Math.abs(b[k] - pose[k]) < 1e-6, `${a} / ${b} vs ${pose}`));
+});
+
+test('a run starts at rest at home and plays the scenario as offsets from it', async () => {
+  const { simulate } = await import('../web/sim/sim.js');
+  const { SCENARIOS } = await import('../web/sim/scenarios.js');
+  const home = [0, 0, 30, 0, 0, 0], at = (p) => p.map((x, k) => home[k] + x);
+  const opts = { P: makePlatform(scene.rig), mech, servo: servoJson.params, ...SCENARIOS.heave, rate: 800 };
+  const res = simulate({ ...opts, home });
+  const first = res.log[0], last = res.log.at(-1);
+  assert.deepEqual(first.target, home);
+  assert.ok(Math.hypot(...first.pose.map((x, k) => x - home[k])) < 0.05, `${first.pose}`); // gravity sag only
+  assert.ok(Math.max(...first.qd.map(Math.abs)) < 1e-2, `${first.qd}`); // at rest (one servo step in)
+  assert.deepEqual(last.target.map((x) => +x.toFixed(9)), at(SCENARIOS.heave.trajectory(SCENARIOS.heave.duration)));
+  assert.throws(() => simulate(opts), /home/); // no default pose
 });

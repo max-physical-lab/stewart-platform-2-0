@@ -32,7 +32,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 
 ## 驗證（2026-10-17 CAD）
 
-測試門檻（`tests/test_mjcf.py`）：關重力 < 1e-3 mm；開重力只測複合姿態，迴路間隙 < 0.05 mm；網格逐頂點比對 < 1e-3 mm；剛體旋轉 < 1e-6 rad。下表是實測值。做法：伺服目標設成 web/kin IK 的曲柄角，模擬 3 s 後量測。測了 7 個姿態，含 ±25 mm heave、roll 10°、yaw 20°、x 20 mm，以及複合姿態 [15,−10,10,8,−6,12]。
+測試門檻（`tests/test_mjcf.py`）：關重力 < 1e-3 mm；開重力只測複合姿態，迴路間隙 < 0.05 mm；網格逐頂點比對 < 1e-3 mm；剛體旋轉 < 1e-6 rad。下表是實測值。做法：伺服目標設成 web/kin IK 的曲柄角，模擬 3 s 後量測。測了 7 個姿態：heave +25／−18 mm（−25 已越過 R1 的 −20.3）、roll 10°、yaw 20°、x 20 mm，以及複合姿態 [15,−10,10,8,−6,12]。下表數值是 −18 改動前（−25 mm）量的，門檻測試在新姿態組上照跑。
 
 | 條件 | 結果 |
 |---|---|
@@ -53,7 +53,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 | 阻尼 | `stewart.xml`：A 0.02、被動關節 1e-4 N·m·s/rad（佔位）；plant 全部歸零（驅動損失已在伺服擬合裡，關節摩擦未建模，與 JS 模擬相同） | 實機辨識 |
 | 失能驅動的反驅 | `balance/plant.py` `DETENT`（步進馬達定位力矩，每圈 200 個）、`FRICTION`（庫倫摩擦，低速以 tanh 平滑：撐不住靜止負載，換實值前要改成靜摩擦模型），反驅時以 N/η 折到曲柄：**都是 0**（佔位，對安全最壞：放開就自由下墜）。home 時重力在每個曲柄 0.146 N·m，反驅到馬達端需超過 G·η/N = 0.0082 N·m；bench 的起動摩擦 40–70 mA × 0.19 N·m/A ≈ 8–13 mN·m（id3 §7，通電時量）正好跨過：**實機放開會塌還是撐住，未知** | mechanics.md E5：斷電反驅扭矩實測 |
 | 球關節軟度 | `connect` 的 solref `0.002 1`（決定開重力時的迴路間隙） | 需要時再調 |
-| 關節極限 | `npm run space` 的最後一步 `twin/constrain.py` 把 `joint_limits.json` 封住的那一側寫成 `range`（目前只有 R1，一側 ±25.66°、另一側 ±π；A、Rc 自由），曲柄伺服的 `ctrlrange` = `motion_space.json` 的曲柄包絡（每個極值的曲柄角再放寬 2°），`<custom><text name="motion_space">` 記簽章（`tests/test_constrain.py` 對照）。R2 與夥伴範圍只在指令層：rod_yoke、fork 併入了 rod、plate | — |
+| 關節極限 | `npm run space` 的最後一步 `twin/constrain.py` 把 `joint_limits.json` 封住的那一側寫成 `range`（目前只有 R1，一側 ±25.66°、另一側 ±π；A、Rc 自由），曲柄伺服的 `ctrlrange` = `motion_space.json` 的曲柄包絡（任何一題認證姿態上看到的曲柄角，再放寬 `CRANK_MARGIN` 10°；機器空間的局部搜尋下界，偏窄，plant 關掉 `ctrllimited` 不受它夾），`<custom><text name="motion_space">` 記簽章（`tests/test_constrain.py` 對照）。R2 與夥伴範圍只在指令層：rod_yoke、fork 併入了 rod、plate | — |
 | 碰撞 | plate 圓柱（group 3）與 plant 加入的球。零件碰撞與間隙在**指令層**擋，不在物理：動作空間（`twin/space.py` → `design/space_server.mjs`，與網頁同一份 `web/motion` 程式）由 `host/safety.py` 在命令執行前認證；plant 只拒絕不是為目前動作空間封住的模型（簽章）。MuJoCo 的網格碰撞會用凸包，不拿來判零件干涉。**放開（失能）時物理上沒有零件接觸**：只有單邊的 R1 範圍擋著，曲柄鉸鏈不限位；home 附近放開會落在 R1 擋塊上（z −20.32），歪著放開會穿過底座（實測 yaw 40° 放開：0.5 s 後 z −307 mm、曲柄 −243°，主機 FK 失效 → `lost`）。接觸替身（contact proxies）另案進行中 | 接觸替身 |
 
 在馬達確定之前，**不要用這個模型做馬達選型**。開重力時 actuator 的力矩只是曲柄端、在佔位質量下的靜態保持力矩。
@@ -101,7 +101,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 | `safety.py` | 幾何安全：操作者送的目標先在運動空間（`twin/space.py`，web/motion 的同一套判定，node 子程序）認證才執行。一次查詢 2.3 ms（運動學）到 36 ms（含網格），每 tick 查不起，所以在執行前認證：串流目標從上一個認證點走直線（進 Stream 時從主機的 setpoint 起算，含 move 中途切入）（運動學：關節範圍，R1 範圍已含掃出的零件接觸），到不了就停在走得到的地方並回報原因；Move 在 Go 時以網格認證整條直線，離開就拒絕；腳本由 tests/space.test.mjs 認證（host/scripts.py 釘成同一份），開頭回 home 的直線在 Run 時像 Move 一樣認證。plant 的 MJCF 必須是同一個運動空間（signature）。串流整形在兩個認證點之間不是直線（ASSUMED 在 margin 內）；這層之下的網是驅動器的 0x9D：曲柄被送進擋塊會失速跳脫（實測：roll 30° 的 move 讓 L4 落後 5.3 rad 馬達角，202 ms 後跳脫） |
 | `report.py` | 頁面與 session 的協議（命令、回覆、hello、frame）。主機告訴頁面的：hello（`balance.{target, settle, tiltMax}`、`sim.{k, drop, landed_mm, dwell}`：投球範圍 = `balance/scenarios.py` DROP 抽過的方形內切圓（r ≤ 60 mm、高 10–40 mm、|v| ≤ 141 mm/s），接球判定門檻同檔；`you` 由 `server.py` 補上）與 frame：`host`（實機主機會回報的：編碼器 FK、setpoint、目標 `target` 與設定它的頁 `targetBy`、估計值、電源 `power {state, drives, fault}`、串流被運動空間截住的原因 `limit`、Balance 時相機最後一幀 `cam {t, px}`）與 `sim`（真實頂板姿態、球、驅動負載、`k`、rt） |
 | `server.py` | aiohttp：靜態 web/（no-cache）、`/ws` 即時 session（第一個頁面連上才啟動、最後一個離開就停；所有頁面看同一台機器，各有 id）、`/runs/` 錄製。`/ws` 只服務本機頁面：Host 必須是 127.0.0.1／localhost／::1 且 Origin 要相符（擋 DNS rebinding）；命令裡的 NaN 拒收；寫給某頁的佇列超過 4 KB 就跳過該頁的幀；fatal 時關掉所有連線，頁面自動重連到新 session |
-| `scripts.py` | `web/sim/scenarios.js` 的 Python 版（Script 模式：先 min-jerk 回 home，再跑軌跡；push 類的擾動是資料 `(wrench, t0, t1)`，腳本開始時就排定在 plant 時鐘上，停止腳本即取消；世界座標，不隨頂板轉） |
+| `scripts.py` | `web/sim/scenarios.js` 的 Python 版（Script 模式：先 min-jerk 回主機的 home（目前是零位；改讀 `motion_space.json` 的 home 由主機接手），再以回程的終點為中心跑軌跡（偏移量）；push 類的擾動是資料 `(wrench, t0, t1)`，腳本開始時就排定在 plant 時鐘上，停止腳本即取消；世界座標，不隨頂板轉） |
 | `world.py` | 模擬世界的手（實機上是人做的事，主機只看到效果）：球的 place／drop（可瞄準：落點、高度、側向速度，限 DROP 驗證過的範圍，超出或欄位不全就拒絕；不瞄準的落球也在範圍內）／flick／push／remove，以及腳本的推力排程 |
 | `record.py` | 平衡情境錄成回放檔：`design/out/runs/<球>-<情境>.json`（真實姿態、設定點、球的世界位置與四元數、估計值、主機讀到的每一幀）+ `index.json` |
 

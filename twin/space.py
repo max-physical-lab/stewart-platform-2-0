@@ -2,7 +2,7 @@
 
 The same web/motion code the pages run, not a port: one node process per
 Python process (started on first use, stopped at exit; its stderr is this
-process's); each Space is a platform of its own on it, starting at home and
+process's); each Space is a platform of its own on it, starting at zero (pose 0) and
 carrying its IK branch, so every query walks on from where the last one
 left it. A Space's session closes with it (close(), or when collected).
 A server that dies or answers out of turn is killed: the Spaces on it lost
@@ -10,9 +10,9 @@ their platforms and raise SpaceError from then on; a new Space starts a new
 server.
 
     s = Space()
-    w = s.segment([0, -60, 0, 0, 0, 0])   # Walk(pose≈[0, -44.5, …], u≈0.74, stop={…, 'text': …})
+    w = s.segment([0, -60, 0, 0, 0, 0])   # Walk(pose≈[0, -43.0, …], u≈0.72, stop={…, 'text': …})
 
-Poses are [x, y, z mm, roll, pitch, yaw deg] relative to home (web/kin).
+Poses are [x, y, z mm, roll, pitch, yaw deg] relative to zero (pose 0, web/kin; home, the rest pose, is motion_space.json's).
 A stop is the violation that ends a walk (web/motion/kinematic.js), with
 'text', a one-line description; None means the target was reached.
 """
@@ -44,6 +44,7 @@ class _Server:
         self.closing: list[int] = []  # sessions to close, queued by finalizers (which must not take the lock)
         ready = self._read()
         self.signature, self.margin = ready["signature"], ready["margin"]  # spaceSignature of the assets
+        self.err = ready["err"]  # {'e', 'rho'}: the operational error (web/motion/error.js ERR)
 
     def _fail(self, why: str) -> SpaceError:
         """Gone or out of step: stopped for good (server() starts another)."""
@@ -119,6 +120,14 @@ class Walk:
     stop: dict | None  # what ended it there (None: reached)
 
 
+@dataclass
+class PathWalk:
+    pose: np.ndarray  # the last feasible pose on the polyline
+    index: int  # on the segment to poses[index]
+    u: float  # how far along that segment, 0..1
+    stop: dict | None  # what ended it there (None: the whole polyline)
+
+
 def _pose(v) -> list[float]:
     v = [float(x) for x in np.ravel(v)]
     if len(v) != 6 or not all(np.isfinite(v)):
@@ -131,12 +140,14 @@ def _close(srv: _Server, session: int) -> None:
 
 
 class Space:
-    """A platform walking the motion space (starts at home)."""
+    """A platform walking the machine's motion space (starts at zero, pose 0): every
+    pose of the operational error's ball (`err`) around a pose must be feasible."""
 
     def __init__(self, srv: _Server | None = None):
         self.srv = srv or server()
         self.session = self.srv.request("open")["session"]
         self._finalize = weakref.finalize(self, _close, self.srv, self.session)
+        self.signature, self.margin, self.err = self.srv.signature, self.srv.margin, self.srv.err
 
     def close(self) -> None:
         """End this platform's session (sent with the next request; idempotent)."""
@@ -146,7 +157,7 @@ class Space:
         return self.srv.request(op, session=self.session, **kw)
 
     def reset(self) -> None:
-        """Back to home."""
+        """Back to zero (pose 0)."""
         self._ask("reset")
 
     def check(self, pose) -> dict | None:
@@ -158,6 +169,16 @@ class Space:
         meshes: False = the kinematic constraints only (IK, joint tables)."""
         out = self._ask("segment", to=_pose(to), meshes=meshes)
         return Walk(np.array(out["pose"]), out["u"], out["stop"])
+
+    def certify_path(self, poses) -> PathWalk:
+        """Walk the polyline through `poses` (n × 6) from the current pose,
+        segment by segment, to the first violation; the platform ends at the
+        last feasible pose, on its IK branch."""
+        rows = np.atleast_2d(np.asarray(poses, float))
+        if not len(rows):
+            raise ValueError("certify_path: no poses")
+        out = self._ask("path", poses=[_pose(p) for p in rows])
+        return PathWalk(np.array(out["pose"]), out["index"], out["u"], out["stop"])
 
     def slice(self, axis: int, sign: int) -> dict:
         """The feasible interval's end along one axis from the current pose:

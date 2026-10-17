@@ -1,6 +1,6 @@
 // Collision report from the command line (part names, kinds, clearances).
 //   node design/collide.mjs cad              the CAD file as modeled
-//   node design/collide.mjs 0,0,0,0,0,0 …    poses relative to home
+//   node design/collide.mjs 0,0,0,0,0,0 …    poses relative to zero (pose 0)
 import { makeCollider } from '../web/collide/engine.js';
 import { makePlatform } from '../web/kin/platform.js';
 import { cadState, poseState } from '../web/kin/placement.js';

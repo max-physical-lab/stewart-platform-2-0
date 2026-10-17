@@ -16,7 +16,7 @@
 //                 every clearance under the margin: inspection, heat maps
 //   probe(state)  the first violation or null — the motion space
 //                 (web/motion/space.js): boolean tests that stop at the first
-//                 hit, the last culprit first
+//                 hit, the last culprit first (probe.js)
 // With joint tables (limits.js) the pairs one joint alone moves — adjacent
 // bodies, and the partners if the tables have them — are decided by that
 // joint's angle instead of the meshes.
@@ -24,16 +24,13 @@ import { Box3, Line3, Matrix4, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { collisionMesh, hasArea } from './mesh.js';
 import { classifier, decider, pairKind } from './pairs.js';
+import { makeProbe, mat } from './probe.js';
 import { CLEAR } from '../motion/kinematic.js';
 
 // mm around each joint axis: 608 bearing seat r 11.05 + margin; the U-joint
 // yokes carry a bearing at each end, 48 mm either side of the joint center.
 export const ZONE = { radial: 14, axial: 55 };
 const MAX_SEGS = 400; // contact segments kept per pair (all are counted, and centered)
-
-const setMat = (M, { R, t }) => M.set(
-  R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1);
-const mat = (T) => setMat(new Matrix4(), T);
 
 // geometries: Map part id -> BufferGeometry in CAD coordinates (not changed
 // afterwards: BVHs and collision meshes are cached on them). prepare: false =
@@ -200,94 +197,6 @@ export function makeCollider({ geometries, catalog, rig, zone = ZONE, prepare = 
     return { collisions, near, minClearance };
   }
 
-  // Boolean narrow phase of one pair, by the rules of pair(): 'collision',
-  // 'clearance' (closer than margin; not for self pairs) or null.
-  const cpA = {}, cpB = {};
-  function hit(i, k, kind, joint, M, legM, margin) {
-    const A = parts[i], B = parts[k];
-    inv.copy(M[i]).invert();
-    rel.multiplyMatrices(inv, M[k]);
-    if (kind !== 'self') { // a contact is distance 0: one query, stopped at the first point under the margin
-      if (!A.geometry.boundsTree.closestPointToGeometry(B.geometry, rel, cpA, cpB, margin, margin)
-        || !(cpA.distance < margin)) return null;
-      return cpA.distance > 0 ? 'clearance' : 'collision';
-    }
-    let found = false;
-    A.geometry.boundsTree.bvhcast(B.geometry.boundsTree, rel, {
-      intersectsTriangles(t1, t2) {
-        if (!t1.intersectsTriangle(t2, line, true) || line.distance() < 1e-6) return false;
-        if (joint >= 0) {
-          s0.copy(line.start).applyMatrix4(M[i]);
-          e0.copy(line.end).applyMatrix4(M[i]);
-          if (inZone(s0, A.leg, joint, legM) && inZone(e0, A.leg, joint, legM)) return false;
-        }
-        found = true;
-        return true; // stop
-      },
-    });
-    return found ? 'collision' : null;
-  }
-
-  // Mount–mount pairs at their bolted placement (rig.legs[i].mount), once per
-  // margin: the first violation or null.
-  const bolted = new Map();
-  function boltedHit(margin) {
-    if (!bolted.has(margin)) {
-      const M = parts.map((p) => (p.group === 'platform' && p.leg >= 0
-        ? mat({ R: rig.legs[p.leg].mount.R.flat(), t: rig.legs[p.leg].mount.t }).multiply(p.F) : null));
-      let first = null;
-      for (const [i, k, kind, joint] of pairs) {
-        if (kind !== 'mount-mount') continue;
-        const type = hit(i, k, kind, joint, M, null, margin);
-        if (type) { first = { type, kind, a: parts[i].name, b: parts[k].name }; break; }
-      }
-      bolted.set(margin, first);
-    }
-    return bolted.get(margin);
-  }
-
-  // The first violation at a pose state (placement.js poseState: the mounts
-  // bolted to the plate, as the mount–mount pairs are decided), or null: a
-  // joint past its table ({kind: 'joint', …} as limits.js reports it), else
-  // {type, kind, a, b}. Same pairs and rules as check(), so the verdict is
-  // check()'s; the type is a label only: 'collision' for a distance-0 hit (a
-  // touch, which check() lists as near), 'clearance' for the first point
-  // found under the margin (a pair may penetrate elsewhere).
-  const Mp = parts.map(() => new Matrix4()), boxes = parts.map(() => new Box3());
-  const legMp = rig.legs.map(() => rig.bodies.map(() => new Matrix4()));
-  let culprit = -1; // the pair that hit last: tried first (a bisection keeps hitting it)
-  function probe(state, { margin = CLEAR, limits = null } = {}) {
-    // closestPointToGeometry finds nothing at a 0 threshold: a contact is a distance under the margin
-    if (!(margin > 0)) throw new Error(`probe margin ${margin}: want > 0`);
-    const partners = withPartners(limits, margin);
-    if (limits) {
-      const [j] = limits.violations(state.legQ, { partners });
-      if (j) return j;
-    }
-    const fixed = boltedHit(margin);
-    if (fixed) return fixed;
-    parts.forEach((p, i) => {
-      setMat(Mp[i], placed(state, p)).multiply(p.F);
-      boxes[i].copy(p.geometry.boundingBox).applyMatrix4(Mp[i]).expandByScalar(margin / 2);
-    });
-    state.legT.forEach((ts, leg) => ts.forEach((T, j) => setMat(legMp[leg][j], T)));
-    const test = (n) => {
-      const [i, k, kind, joint, partner] = pairs[n];
-      if (kind === 'mount-mount' || tabled(limits, joint, partner, partners) || !boxes[i].intersectsBox(boxes[k])) return null;
-      const type = hit(i, k, kind, joint, Mp, legMp, margin);
-      return type && { type, kind, a: parts[i].name, b: parts[k].name };
-    };
-    if (culprit >= 0) {
-      const first = test(culprit);
-      if (first) return first;
-    }
-    for (let n = 0; n < pairs.length; n++) {
-      if (n === culprit) continue;
-      const found = test(n);
-      if (found) { culprit = n; return found; }
-    }
-    return null;
-  }
-
-  return { parts, pairs, check, probe };
+  const { probe, distance } = makeProbe({ rig, parts, pairs, placed, inZone, withPartners, tabled });
+  return { parts, pairs, check, probe, distance };
 }

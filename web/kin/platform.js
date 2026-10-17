@@ -1,12 +1,12 @@
 // Whole platform: pose -> per-leg joint vectors + body transforms.
-// Pose = [x,y,z mm, roll,pitch,yaw deg] relative to home (level plate, every
+// Pose = [x,y,z mm, roll,pitch,yaw deg] relative to zero (level plate, every
 // crank at its CAD angle), rotating about the centroid of the six upper
 // gimbal centers. Mounts are bolted to the plate: mount i sits at Tp·M_i,
-// where M_i (rig.json legs[i].mount) takes it from its CAD placement to home.
+// where M_i (rig.json legs[i].mount) takes it from its CAD placement to zero.
 import { compose, DEG, poseT } from './math.js';
 import { makeLeg } from './leg.js';
 
-const HOME = [0, 0, 0, 0, 0, 0];
+const ZERO = [0, 0, 0, 0, 0, 0];
 // Branch tracking: if any joint would move more than this in one call, the
 // pose step is subdivided.
 const MAX_JOINT_STEP = 20 * DEG, MAX_DEPTH = 10;
@@ -27,11 +27,11 @@ export function makePlatform(rig) {
 
   // Home branch: the IK solution nearest the CAD joint state (q = 0); each
   // leg's crank branch is then kept by name (leg.js solveQ).
-  const first = attempt(HOME, legs.map(() => [0, 0, 0, 0, 0, 0]));
-  if (!first.ok) throw new Error('home pose does not close every leg');
+  const first = attempt(ZERO, legs.map(() => [0, 0, 0, 0, 0, 0]));
+  if (!first.ok) throw new Error('pose zero does not close every leg');
   const homeQ = first.res.map((r) => r.q), branches = first.res.map((r) => r.branch); // fixed for good
   let qs, last;
-  const reset = () => { qs = homeQ.map((q) => [...q]); last = [...HOME]; };
+  const reset = () => { qs = homeQ.map((q) => [...q]); last = [...ZERO]; };
   reset();
 
   const report = (ok, Tp, res) => ({
@@ -71,7 +71,7 @@ export function makePlatform(rig) {
   }
 
   // The tracked state (branch and pose): probe ahead with solve(), then come
-  // back without walking again from home.
+  // back without walking again from zero.
   const save = () => ({ qs: qs.map((q) => [...q]), last: [...last] });
   const restore = (s) => { qs = s.qs.map((q) => [...q]); last = [...s.last]; };
 

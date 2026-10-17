@@ -6,7 +6,10 @@
 //   skew (seed: per-leg command delay drawn from the measured 1.7–2.8 ms,
 //   docs/hardware/servo42d-model.md K7)
 //   -> design/out/sim_<scenario>[_<key><value>…][_r<r>_b<beta>_e<e>[_R<radius>]].json: the design
-//   simulated (r, beta, e, plate radius) + the simulate() result
+//   simulated (r, beta, e, plate radius), its home + the simulate() result
+// Every run starts at rest at motion_space.json's home (npm run space) and
+// plays the scenario as offsets from it; a design variant at the same pose
+// (its own motion space is not computed: same command, another mechanism).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { makePlatform } from '../web/kin/platform.js';
 import { ASSUMED, mechModel, PRINT } from '../web/sim/params.js';
@@ -56,6 +59,9 @@ async function main() {
   }
   const design = currentDesign(scene.rig); // recorded with every result
   const { params: servo0, fixed } = JSON.parse(readFileSync(new URL('../web/assets/servo.json', import.meta.url)));
+  const space = JSON.parse(readFileSync(new URL('../web/assets/motion_space.json', import.meta.url)));
+  if (!space.home) throw new Error('motion_space.json has no home: run `npm run space`');
+  const home = space.home.pose;
   const P = makePlatform(scene.rig);
   mkdirSync(new URL('./out/', import.meta.url), { recursive: true });
   const names = argv.length ? argv : Object.keys(SCENARIOS);
@@ -76,8 +82,8 @@ async function main() {
     const t0 = Date.now();
     const j = mech.rotorInertia, servo = J0 === undefined ? servo0
       : { ...servo0, amax: fixed.tau_max / j, pacc: fixed.p_acc_W / j, pbrk: fixed.p_brk_W / j };
-    const res = simulate({ P, mech, servo, ...sc, ...run });
-    writeFileSync(new URL(`./out/sim_${tag}.json`, import.meta.url), JSON.stringify({ design, ...res }));
+    const res = simulate({ P, mech, servo, home, ...sc, ...run });
+    writeFileSync(new URL(`./out/sim_${tag}.json`, import.meta.url), JSON.stringify({ design, home, ...res }));
     console.log(JSON.stringify({ ...summary(tag, res, mech), ...(run.td ? { tdMs: run.td.map((v) => +(v * 1e3).toFixed(2)) } : {}), ms: Date.now() - t0 }));
   }
 }

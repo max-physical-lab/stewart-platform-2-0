@@ -8,7 +8,7 @@ Run by `npm run space`, after design/space.mjs:
 - <custom><text name="motion_space" data=signature>: what they come from
   (tests/test_constrain.py checks it against motion_space.json).
 R2, the partner ranges and every collision stay at the command level
-(the host's gate walks twin/space.py): rod_yoke and fork are lumped into
+(twin/space.py, for the host's gate): rod_yoke and fork are lumped into
 the rod and the plate here, and MuJoCo would collide the meshes' convex hulls.
 The model is compiled and its loops checked (twin/mjcf.check) before the
 file is replaced.

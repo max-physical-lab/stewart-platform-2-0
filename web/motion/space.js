@@ -1,7 +1,7 @@
 // The motion space: every pose the platform can take, reached continuously
-// from home. One definition for every consumer — the control page, the
-// agent page, the live engine, the design CLI, and Python / MuJoCo through
-// design/space_server.mjs:
+// from zero (pose 0). One definition for every consumer — the design CLI, the pages
+// (cursor.js, ranges.js), and Python through design/space_server.mjs
+// (twin/space.py: the host's gate, the MJCF limits):
 //   feasible = the kinematic constraints (kinematic.js)
 //            ∧ no part contact outside a joint's bearing zone
 //            ∧ clearance ≥ margin between parts that do not touch by design
@@ -30,9 +30,10 @@ import { makePlatform } from '../kin/platform.js';
 import { CLEAR, kinematic } from './kinematic.js';
 
 // What a motion space was computed for (motion_space.json): the assembly,
-// the joint and partner tables (joint_limits.json) and the clearance.
-export const spaceSignature = (rig, catalog, limitsFile, margin = CLEAR) => fnv(JSON.stringify(
-  [partnerSignature(rig, catalog), limitsFile.table, limitsFile.partners, margin]));
+// the joint and partner tables (joint_limits.json), the clearance and the
+// operational error (error.js; null: none, the design's own geometry).
+export const spaceSignature = (rig, catalog, limitsFile, margin = CLEAR, err = null) => fnv(JSON.stringify(
+  [partnerSignature(rig, catalog), limitsFile.table, limitsFile.partners, margin, err]));
 
 const KIN = [2, 2, 2, 1, 1, 1]; // mm, deg: kinematic march
 export const TOL = [0.01, 0.01, 0.01, 0.005, 0.005, 0.005]; // mm, deg: boundary resolution
@@ -41,9 +42,12 @@ export const SCAN = 4; // mm: a slice's first mesh pass (finds what stops it; a 
 
 // collider: collide/engine.js (null: the kinematic side only); limits:
 // collide/limits.js (its partner ranges count at the margin they were swept
-// with; at another margin the meshes decide those pairs).
-export function makeSpace({ rig, collider = null, limits = null, margin = CLEAR, step = margin / 2 }) {
+// with; at another margin the meshes decide those pairs); err: error.js
+// {e, rho} (the machine: error.js ERR, recorded in motion_space.json; null: design studies).
+export function makeSpace({ rig, collider = null, limits = null, margin = CLEAR, step = margin / 2, err = null }) {
+  if (err && !limits) throw new Error('makeSpace: the operational error needs the joint tables (limits)');
   const partners = Boolean(limits?.partners && limits.margin === margin);
+  const probe = (k) => collider.probe(k.st, { margin, limits, err: k.dq && { dq: k.dq, ext: k.ext } });
   // every moving part's bounding sphere (CAD coordinates): center, radius
   const spheres = (collider?.parts ?? []).filter((p) => p.group !== 'static').map((p) => {
     const { min, max } = p.geometry.boundingBox, e = p.F.elements; // column-major
@@ -75,18 +79,18 @@ export function makeSpace({ rig, collider = null, limits = null, margin = CLEAR,
   // P to `pose` if feasible -> {stop: null, st (placement.js state)}; else
   // {stop} and P stays. meshes: false = the kinematic side only.
   function check(P, pose, { meshes = true } = {}) {
-    const saved = P.save(), { r, stop } = kinematic(P, pose, limits, { partners });
+    const saved = P.save(), { r, stop, dq, ext } = kinematic(P, pose, limits, { partners, err });
     if (stop) return { stop };
-    const st = poseState(rig, r);
+    const k = { stop: null, st: poseState(rig, r), r, dq, ext };
     if (meshes && collider) {
-      const v = collider.probe(st, { margin, limits }); // a mesh stop: the tables passed in kinematic()
+      const v = probe(k); // a mesh stop: the tables passed in kinematic()
       if (v) {
         P.restore(saved);
         return { stop: v };
       }
       mark(P);
     }
-    return { stop: null, st };
+    return k;
   }
 
   // A generator (yields u after each mesh probe, for time slicing) ->
@@ -168,7 +172,7 @@ export function makeSpace({ rig, collider = null, limits = null, margin = CLEAR,
         mark(P); // a step under TOL moves a part more than `step`: the edge of a singularity
         return { pose: at(u), u, stop: { type: 'singular', moved: m } };
       }
-      const v = collider.probe(k.st, { margin, limits });
+      const v = probe(k);
       yield u1;
       if (v) { P.restore(s0); return yield* bisect(u, u1, s0, v); }
       h = (u1 - u) * Math.min(2, (0.9 * dmax) / Math.max(m, 1e-9));
@@ -179,6 +183,20 @@ export function makeSpace({ rig, collider = null, limits = null, margin = CLEAR,
   }
 
   const run = (g) => { let r = g.next(); while (!r.done) r = g.next(); return r.value; };
+
+  // A polyline from P's pose through `poses` (a planned move, a script),
+  // walked segment by segment: {pose, index, u, stop} — the last feasible
+  // pose, on segment `index` (to poses[index]) at u of its way. A generator
+  // like walk; P ends at that pose.
+  function* path(P, poses) {
+    if (!poses.length) throw new Error('path: no poses');
+    let last = { pose: P.last(), u: 0, stop: null }, index = 0;
+    for (; index < poses.length; index++) {
+      last = yield* walk(P, poses[index]);
+      if (last.stop) break;
+    }
+    return { pose: last.pose, index: Math.min(index, poses.length - 1), u: last.u, stop: last.stop };
+  }
 
   // The connected feasible interval along `axis` from P's pose toward sign
   // (±1), from `reach` away (farther while nothing stops it), in three
@@ -212,6 +230,6 @@ export function makeSpace({ rig, collider = null, limits = null, margin = CLEAR,
     }
   }
 
-  return { rig, collider, limits, margin, step, platform: () => makePlatform(rig), check, walk, slice, moved,
-    segment: (P, to, opts) => run(walk(P, to, opts)) };
+  return { rig, collider, limits, margin, step, err, platform: () => makePlatform(rig), check, walk, path, slice, moved,
+    segment: (P, to, opts) => run(walk(P, to, opts)), certify: (P, poses) => run(path(P, poses)) };
 }
