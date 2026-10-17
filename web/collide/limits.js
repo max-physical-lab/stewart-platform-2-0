@@ -32,11 +32,11 @@ export function sweptState(rig, leg, j, qDeg) {
   return st;
 }
 
-// Walking from q0 toward q0 ± 180 (dir = ±1), the last free angle before the
-// first hit (hit(q) -> {a, b} or null): {q, a, b}, or null if none.
-function march(hit, q0, dir) {
+// Walking from q0 toward q0 ± 180 (dir = ±1) in `step`, the last free angle
+// before the first hit (hit(q) -> {a, b} or null): {q, a, b}, or null if none.
+function march(hit, q0, dir, step = STEP) {
   let ok = 0;
-  for (let s = STEP; s <= 180; s += STEP) {
+  for (let s = step; s <= 180; s += step) {
     const h = hit(q0 + dir * s);
     if (!h) { ok = s; continue; }
     let lo = ok, hi = s, culprit = h;
@@ -89,8 +89,27 @@ export function partnerState(rig, home, leg, j, qDeg) {
   legQ[leg][j] = qDeg * DEG;
   return { place, legT, legQ };
 }
-// -> partners[leg][joint] = {joint, min, max} (deg, absolute) for the joints
-// that have partners, else null; margin: the clearance the meshes require.
+// Farthest point of the collidable parts in `ids` from joint J's axis (mm).
+function radius(C, ids, J) {
+  const set = new Set(ids), w = J.dir, v = [0, 0, 0];
+  let r = 0;
+  for (const p of C.parts.filter((x) => set.has(x.id))) {
+    const pos = p.geometry.attributes.position, e = p.F.elements;
+    for (let n = 0; n < pos.count; n++) {
+      const x = pos.getX(n), y = pos.getY(n), z = pos.getZ(n);
+      for (let i = 0; i < 3; i++) v[i] = e[i] * x + e[4 + i] * y + e[8 + i] * z + e[12 + i] - J.point[i];
+      const a = v[0] * w[0] + v[1] * w[1] + v[2] * w[2];
+      r = Math.max(r, Math.hypot(v[0] - a * w[0], v[1] - a * w[1], v[2] - a * w[2]));
+    }
+  }
+  return r;
+}
+
+// -> partners[leg][joint] = {joint, center, min, max} (deg, absolute; the
+// sweep spans center ± 180, center = the home angle) for the joints that
+// have partners, else null; margin: the clearance the meshes require. The
+// march steps so that no point of the turning body moves more than the
+// margin: a contact cannot fall between two samples.
 // which(leg, j): sweep only those joints (the others are left undefined).
 export function sweepPartners(C, rig, margin, log = () => {}, which = () => true) {
   const r = makePlatform(rig).solve(HOME);
@@ -109,13 +128,15 @@ export function sweepPartners(C, rig, margin, log = () => {}, which = () => true
     };
     const q0 = home.legQ[leg][j] / DEG;
     if (hit(q0)) throw new Error(`leg ${leg} ${name} partners are closer than ${margin} mm at home`);
-    const out = { joint: name, min: march(hit, q0, -1), max: march(hit, q0, +1) };
+    const body = rig.legs[leg].bodies[rig.bodies[j === 0 ? 0 : rig.chain.length - 2]];
+    const step = 180 / Math.ceil(180 / Math.min(STEP, (margin / radius(C, body, rig.legs[leg].joints[j])) / DEG));
+    const out = { joint: name, center: q0, min: march(hit, q0, -1, step), max: march(hit, q0, +1, step) };
     log(leg, out);
     return out;
   }));
 }
 
-const fnv = (s) => {
+export const fnv = (s) => {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
   return h.toString(16);
@@ -130,11 +151,15 @@ export function legSignature(rig) {
     rig.bodies.map((b) => g.bodies[b])])));
 }
 
-// The partner sweep also depends on the plate, the mounts' bolted placement
-// and the parts (id and volume of every collidable one: a reshaped part is caught).
+// The partner sweep also depends on the plate (its parts, home and center),
+// the mounts' bolted placement and every collidable part: its id, name (the
+// name classifies it), volume, centroid and bounding box, so a part that is
+// reshaped, moved or renamed is caught.
 export function partnerSignature(rig, catalog) {
-  const shapes = catalog.parts.filter((e) => e.collide !== false).map((e) => [e.id, e.volume.toFixed(3)]);
+  const shapes = catalog.parts.filter((e) => e.collide !== false).map((e) => [e.id, e.name,
+    e.volume.toFixed(3), fixed(e.centroid), fixed(e.bbox.flat())]);
   return fnv(JSON.stringify([legSignature(rig), rig.platform.ids, fixed(rig.platform.center),
+    fixed([...rig.platform.home.R.flat(), ...rig.platform.home.t]),
     rig.legs.map((g) => fixed([...g.mount.R.flat(), ...g.mount.t])), shapes]));
 }
 
@@ -154,7 +179,11 @@ export function makeLimits({ signature, table, partners = null }, rig, { catalog
     }
     extra = partners.table;
   }
-  const past = (row, d) => (row?.min && d < row.min.q ? row.min : row?.max && d > row.max.q ? row.max : null);
+  // d (deg) into the row's sweep span, center ± 180 (joint rows: the CAD angle 0)
+  const past = (row, x) => {
+    const c = row?.center ?? 0, d = c + ((((x - c + 180) % 360) + 360) % 360) - 180;
+    return row?.min && d < row.min.q ? row.min : row?.max && d > row.max.q ? row.max : null;
+  };
   function violations(legQ, { partners: withPartners = true } = {}) {
     const out = [];
     legQ.forEach((q, leg) => q.forEach((x, j) => {

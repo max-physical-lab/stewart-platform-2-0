@@ -48,9 +48,9 @@ export function makeSim({ P, mech, servo, rate = 400, speed = 3000, acc = 0, td 
   const home = P.solve(HOME);
   const q0 = home.legs.map((l) => l.q[0]); // crank angles at home
   const crankTarget = (pose) => {
-    const Tp = poseT(pose, P.center), prev = P.lastQ();
+    const Tp = poseT(pose, P.center), prev = P.lastQ(), br = P.branches();
     return P.legs.map((leg, i) => {
-      const r = leg.solveQ(compose(Tp, P.mounts[i]), prev[i]);
+      const r = leg.solveQ(compose(Tp, P.mounts[i]), prev[i], br[i]);
       if (!r.ok) throw new Error(`target pose ${pose} unreachable (leg ${i})`);
       return r.q[0];
     });

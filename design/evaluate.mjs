@@ -61,9 +61,9 @@ function svd6(J) { // singular values of a 6x6 via eigenvalues of JᵀJ (Jacobi)
 }
 
 export function jacobian(P, pose) {
-  const qs = P.lastQ(), h = 1e-3;
+  const qs = P.lastQ(), br = P.branches(), h = 1e-3;
   const crank = (p) => P.legs.map((leg, i) => {
-    const r = leg.solveQ(compose(poseT(p, P.center), P.mounts[i]), qs[i]);
+    const r = leg.solveQ(compose(poseT(p, P.center), P.mounts[i]), qs[i], br[i]);
     if (!r.ok) throw new Error(`jacobian probe unreachable at ${p}`);
     return r.q[0];
   });

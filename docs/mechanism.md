@@ -50,7 +50,7 @@ frame ─A(馬達,主動)→ crank ─Rc→ crank_yoke ─R1→ rod ─Rr→ rod
 1. A：`|T(upper) − L(θ)| = rod_len`，L 繞 A 旋轉 → `a·cosθ + b·sinθ = k`，有兩個解。
 2. Rc、R1：讓連桿方向對準 upper（Paden–Kahan 子問題 2）。
 3. Rr、R2：把 R3 軸方向映射到平台要求的方向（PK2）；R3 用 PK1 解出。
-4. 每個子問題都有兩個分支，取**最接近上一次 q** 的那個。單次呼叫中只要任何關節跳超過 20°，就把這步 pose 二分細分，確保分支連續。
+4. 每個子問題都有兩個分支。曲柄的兩支（base ∓ d）只在這腿伸到盡頭（d = 0）才相會，所以**依名稱保持 home 的那支**（`leg.js solveQ` 的 `branch`；`platform.js` 追蹤，`save`/`restore` 一起帶）：靠近分支點時「最接近上一次 q」的那支可能是另一支，粗步長就會無聲換支（曾讓一次極值搜尋停在曲柄 −180°，細步重走同一路徑是 −38°）。另一支比較近時記為 `flip`，跟「任何關節跳超過 20°」一樣把這步 pose 二分細分，細到底仍如此就算分支失敗。萬向節兩個子問題取最接近上一次 q 的那支（兩解差 π，只在 gimbal lock 相會）。
 5. 閉合驗證：mount 必須與 `Tp·M_i` 重合（M_i = 頂座從 CAD 擺位到鎖上頂板的變換；位置 1e-6 mm、旋轉 1e-5 rad）。任何一步失敗就整個回滾（transactional），並回報哪幾腿失敗。
 
 ## 頂座與頂板的約束（`twin/mating.py`）
@@ -65,6 +65,8 @@ CAD 檔裡的頂座只是順著連桿擺著，**沒有組裝到頂板**。真正
 | 關節極限 | 每個關節單獨掃 360°（`npm run limits`） | R1 單側 25.66°（`crank_yoke/clamp_a` × `rod/end_plate_a`，成對鏡像）；R2 ±125.8°（`fork/half` × `rod_yoke/clamp_a`）；A、Rc、Rr、R3 整圈自由。夥伴範圍（曲柄繞 A 對所有靜止件、叉繞 R3 對頂板與所有頂座，鎖合的 home 組裝、1.5 mm 間隙）：±180° 內全部自由 |
 | 零件碰撞 | 零件級網格（`web/collide/engine.js`），間隙要求 ≥ 1.5 mm | home 無碰撞；最小間隙 2.00 mm（叉 ↔ 頂板，設計間隙） |
 | 條件數 / 剛性 | Jacobian（曲柄角 ↔ 姿態，旋轉以 L=100 mm 正規化） | home σ_min 1.82e-2、κ 1.96；可達範圍內最差 σ_min 1.41e-2、κ 2.78（212 條射線） |
+
+**動作空間**（`web/motion/`，見 [`architecture.md`](architecture.md#動作空間webmotion)）。從 home 單軸（`npm run reach -- 0,0,0,0,0,0`，認證）：x ±107.2 mm（reach）、y −44.5／+86.2 mm（L0、L1 的 `rod_yoke` 夾板間隙）、z −20.3（R1）／+90.9 mm（夾板）、roll −10.4／+17.25°、pitch ±11.2°（R1）、yaw ±57.1°（夾板）。其他五軸自由時的極值（`motion_space.json`，局部搜尋的下界）：x ±130.3、y −122.5／+137.1、z −20.3／+95.8 mm；roll −32.6／+34.2°、pitch ±31.6°（連桿撞 `motor_block`）、yaw ±59.4°。耦合很強：例如 [10, −5, 20, 3, −4, 8] 處 roll 可到 −19.5（L1 `motor_block`）…+25.9°（L3 連桿撞 `motor_block`），home 只有 −10.4…+17.25°。曲柄包絡（每個極值上看到的曲柄角 ± 2°）約 −148…+149°，是 MJCF 的 ctrlrange。
 
 32 個方向的約束地圖（`design/evaluate.mjs`；s=1 = 任務空間 ±25 mm / ±15° / ±20°）：r=110、β=29° 時 25 個方向到 1.5 倍範圍都沒有碰到任何約束，最先擋住的是**下半部**：連桿撞到自己那腿的 `drive/motor_block`（下降＋傾斜時曲柄約 40°）以及 R1 極限（`docs/process/41`）。現行頂板（r=117.5、β=8.9°、e=5）只剩 R1 極限擋住：最差方向 s=0.52（212 條射線），各軸 z −20.3 mm、roll −10.4°、pitch ±11.2°，其餘超過任務空間（`docs/mechanics.md` §5）。
 

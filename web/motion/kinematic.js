@@ -7,6 +7,7 @@
 //   reach | branch  {legs}            the closed-form IK has no solution / flips
 //   joint           {leg, joint, qDeg, limitDeg, a, b, partner?}
 //   collision | clearance {kind, a, b} (space.js, from the meshes)
+//   singular        {moved}           (space.js: a step under the tolerance moves a part more than its step)
 
 export const CLEAR = 1.5; // mm: least clearance between parts that do not touch by design (deliberate gaps are 2 mm)
 
@@ -34,6 +35,7 @@ export function stopText(s) {
   if (!s) return 'free';
   if (s.type === 'reach') return `out of reach (leg ${s.legs.join(', ')})`;
   if (s.type === 'branch') return `IK branch flips (leg ${s.legs.join(', ')})`;
+  if (s.type === 'singular') return `near a singularity (parts move ${s.moved.toFixed(1)} mm in a step under the tolerance)`;
   if (s.type === 'joint') {
     const what = s.partner ? 'clearance' : 'limit';
     return `L${s.leg} ${s.joint} ${what} ${s.limitDeg.toFixed(1)}° (${part(s.a)} × ${part(s.b)})`;

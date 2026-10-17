@@ -3,8 +3,9 @@
 Pose = [x, y, z mm, roll, pitch, yaw deg] relative to home, rotating about
 the platform center: R = Rz(yaw)·Ry(pitch)·Rx(roll) (web/kin/math.js poseT).
 Only the crank angle is needed to drive a leg; it is web/kin/leg.js
-crankAngles (the RUS distance equation, two branches, the one nearest the
-previous angle kept). Angles are web/kin's q[0], i.e. the MJCF A joint's
+crankAngles (the RUS distance equation, two branches; each leg keeps the
+branch it has at home, by name, as web/kin/platform.js does). Angles are
+web/kin's q[0], i.e. the MJCF A joint's
 qpos: 0 at home (the crank at its CAD angle). tests/test_balance_parts.py
 pins it to web/kin.
 
@@ -47,7 +48,7 @@ def _wrap(x):
 
 
 class CrankIK:
-    """Crank angles (rad) of every leg for a pose, on the branch of `prev`.
+    """Crank angles (rad) of every leg for a pose, on each leg's home branch.
     All legs at once: row i of each array is leg i."""
 
     def __init__(self, rig: dict):
@@ -70,9 +71,11 @@ class CrankIK:
         self.c, self.rod, self.upper = np.array(c), np.array(rod), np.array(upper)
         self.n = len(c)
         self._fk_J = None  # the last Newton Jacobian (forward)
+        # home: the branch nearest the CAD crank angle (q = 0), as web/kin
+        self.branch = np.abs(self._candidates(HOME)[0]).argmin(0)
 
-    def reach(self, pose, prev) -> tuple[np.ndarray, np.ndarray]:
-        """(crank angles, ok per leg); a leg that cannot close keeps prev."""
+    def _candidates(self, pose) -> tuple[np.ndarray, np.ndarray]:
+        """((2, legs) crank angles [base − d, base + d], ok per leg)."""
         R = pose_rotation(*pose[3:])
         t = self.center - R @ self.center + np.asarray(pose[:3], float)
         u = self.upper @ R.T + t - self.pivot  # mount i at Tp·M_i: its upper center
@@ -81,12 +84,15 @@ class CrankIK:
         k = (np.einsum("ij,ij->i", u, u) + self.c ** 2 - self.rod ** 2) / (2 * self.c)
         ok = np.abs(k) <= h
         base, d = np.arctan2(b, a), np.arccos(np.clip(k / h, -1, 1))
-        cands = _wrap(np.stack([base - d, base + d]))
-        prev = np.asarray(prev, float)
-        pick = np.abs(_wrap(cands - prev)).argmin(0)
-        return np.where(ok, cands[pick, np.arange(self.n)], prev), ok
+        return _wrap(np.stack([base - d, base + d])), ok
 
-    def solve(self, pose, prev) -> np.ndarray:
+    def reach(self, pose, prev=None) -> tuple[np.ndarray, np.ndarray]:
+        """(crank angles, ok per leg); a leg that cannot close keeps prev (NaN without)."""
+        cands, ok = self._candidates(pose)
+        keep = np.full(self.n, np.nan) if prev is None else np.asarray(prev, float)
+        return np.where(ok, cands[self.branch, np.arange(self.n)], keep), ok
+
+    def solve(self, pose, prev=None) -> np.ndarray:
         """pose -> crank angles; raises ValueError where a leg cannot close."""
         q, ok = self.reach(pose, prev)
         if not ok.all():

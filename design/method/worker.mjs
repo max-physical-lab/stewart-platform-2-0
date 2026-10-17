@@ -79,7 +79,7 @@ function sub(x, pairs) {
     const want = new Set(pairs.flatMap(([a, b, kind]) => [`${a}|${b}|${kind}`, `${b}|${a}|${kind}`]));
     const C = makeCollider({ ...x.d, catalog: { ...x.d.catalog, parts: x.d.catalog.parts.filter((p) => names.has(strip(p.name))) } });
     const only = (A, B, kind) => want.has(`${strip(A.name)}|${strip(B.name)}|${kind}`);
-    x.sub.set(key, { ...C, check: (state, o = {}) => C.check(state, { ...o, only }) });
+    x.sub.set(key, { check: (state, o = {}) => C.check(state, { ...o, only }) }); // no probe: it would test every pair
   }
   return x.sub.get(key);
 }

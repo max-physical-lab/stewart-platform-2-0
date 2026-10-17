@@ -4,7 +4,7 @@ Every tick (`rate` Hz) the active mode picks a pose setpoint; the host
 checks it (every leg must close, and `gate(from, to)`, the safety check of
 the step from the last setpoint, must pass: otherwise it keeps the last
 accepted setpoint and flags `unreachable` or `blocked`), turns it into
-crank angles (balance/kin.py CrankIK, the branch of the last ones) and
+crank angles (balance/kin.py CrankIK, each leg on its home branch) and
 returns them for the machine (host/machine.py). It keeps the last HISTORY s of its setpoints and of the
 encoder reads, so a late camera frame can be read against the plate pose of
 its exposure (`belief`):

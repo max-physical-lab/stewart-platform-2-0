@@ -1,7 +1,7 @@
 // The motion space (web/motion) and the reductions it stands on (run
 // `npm run assets` first): the probe decides exactly what check() reports,
 // the partner tables replace their pairs' meshes, and a walk stops before
-// the first violation without stepping over it.
+// the first violation it samples, in steps that cannot skip a contact.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,8 +12,10 @@ import { makeLimits, partnerSignature, partnerState, sweepPartners } from '../we
 import { apply, compose, DEG, rotDist, screw } from '../web/kin/math.js';
 import { poseState } from '../web/kin/placement.js';
 import { makePlatform } from '../web/kin/platform.js';
+import { climb, crankObjective, run } from '../web/motion/extent.js';
 import { CLEAR } from '../web/motion/kinematic.js';
-import { makeSpace, TOL } from '../web/motion/space.js';
+import { makeSpace, spaceSignature, TOL } from '../web/motion/space.js';
+import { SCENARIOS } from '../web/sim/scenarios.js';
 import { violation } from '../design/evaluate.mjs';
 import { loadScene } from '../design/scene.mjs';
 
@@ -39,7 +41,8 @@ function planted(center, size, name) {
   const id = `planted-${name}`;
   return {
     geometries: new Map([...scene.geometries, [id, g]]),
-    catalog: { ...catalog, parts: [...catalog.parts, { id, name: `frame/${name}`, volume: size[0] * size[1] * size[2] }] },
+    catalog: { ...catalog, parts: [...catalog.parts, { id, name: `frame/${name}`, volume: size[0] * size[1] * size[2],
+      centroid: center, bbox: [center.map((c, k) => c - size[k] / 2), center.map((c, k) => c + size[k] / 2)] }] },
     rig: { ...rig, frame: [...rig.frame, id] },
   };
 }
@@ -182,6 +185,52 @@ test('segment does not step over a thin wall in the plate\'s way', () => {
   assert.ok(res.stop && [res.stop.a, res.stop.b].includes('frame/planted_wall'), JSON.stringify(res.stop));
   assert.ok(res.pose[0] > 7 && res.pose[0] < 10, `${res.pose}`);
   certify(S, HOME, res, 100);
+});
+
+test('motion_space.json is current and self-consistent', () => {
+  const ms = JSON.parse(readFileSync(new URL('../web/assets/motion_space.json', import.meta.url)));
+  assert.equal(ms.signature, spaceSignature(rig, catalog, file), 'motion_space.json is stale: run `npm run space`');
+  ms.extents.forEach((e, k) => {
+    assert.ok(e.min < 0 && e.max > 0);
+    assert.equal(e.at.min[k], e.min);
+    assert.equal(e.at.max[k], e.max);
+  });
+  for (const c of ms.crank) assert.ok(c.min < -ms.crankMargin && c.max > ms.crankMargin);
+});
+
+test('a climb lands where a fine walk along its path lands (no crank branch change)', () => {
+  // leg 2 driven to its crank minimum passes close to its branch point: a
+  // nearest-angle IK once ended this climb on the other branch (−180° vs −38°)
+  const P = makePlatform(rig), K = makeSpace({ rig, limits });
+  const res = run(climb(K, P, crankObjective(2, -1), { meshes: false }));
+  const R = makePlatform(rig);
+  for (let i = 1; i < res.path.length; i++) {
+    for (let k = 1; k <= 50; k++) {
+      assert.ok(R.solve(res.path[i - 1].map((x, j) => x + (k / 50) * (res.path[i][j] - x))).ok);
+    }
+  }
+  assert.ok(Math.abs(R.lastQ()[2][0] - P.lastQ()[2][0]) < 1e-9, `${R.lastQ()[2][0] / DEG} vs ${P.lastQ()[2][0] / DEG}`);
+});
+
+test('every scripted scenario stays in the motion space', () => {
+  // MuJoCo's R1 range and the plant's gate rely on it. A scenario on one
+  // line through home (all of them so far) is certified by walking to its
+  // two farthest points; any other is walked sample to sample (1 ms).
+  for (const [name, sc] of Object.entries(SCENARIOS)) {
+    const poses = [];
+    for (let t = 0; t <= sc.duration + 1e-9; t += 1e-3) poses.push(sc.trajectory(t));
+    const far = poses.reduce((a, p) => (Math.hypot(...p) > Math.hypot(...a) ? p : a)), n = Math.hypot(...far);
+    const along = poses.map((p) => p.reduce((s, x, k) => s + (x * far[k]) / n, 0));
+    const line = n === 0 || poses.every((p, i) => p.every((x, k) => Math.abs(x - (along[i] * far[k]) / n) < 1e-9));
+    const route = line ? [Math.max(0, ...along), Math.min(0, ...along)].map((s) => [far.map((x) => (s * x) / n)]) : [poses];
+    for (const targets of route) {
+      const P = makePlatform(rig);
+      for (const want of targets) {
+        const r = space.segment(P, want);
+        assert.equal(r.stop, null, `${name} → ${want.map((x) => x.toFixed(2))}: ${JSON.stringify(r.stop)}`);
+      }
+    }
+  }
 });
 
 test('slice: kinematic ⊇ scan ⊇ certify, and certify is where a segment stops', () => {

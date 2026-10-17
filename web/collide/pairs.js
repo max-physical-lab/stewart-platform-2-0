@@ -44,8 +44,8 @@ export function pairKind(a, b) {
   return (legA ? b : a).group === 'platform' ? 'leg-plate' : 'leg-frame';
 }
 
-// Body on the path graph: 0 = S, 6 = P (rig.bodies.length + 1 in general:
-// the plate side of the last joint), 1…5 = the leg's own chain body.
+// Body on the path graph: 0 = S, P = rig.bodies.length (6: the mount, the
+// last chain body, is bolted to the plate), 1…P−1 = the leg's own chain body.
 const node = (p, P) => (p.group === 'static' ? 0 : p.group === 'platform' ? P : p.chain);
 
 // Relative DOF of two classified parts (see the header).

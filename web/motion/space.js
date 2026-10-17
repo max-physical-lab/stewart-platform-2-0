@@ -12,17 +12,27 @@
 // walk(P, to): from P's pose along the straight line, to the first
 // violation. The kinematic root comes first (a march, then bisection: those
 // constraints are smooth); the meshes then verify the stretch below it in
-// steps where no part moves more than `step` mm (its bounding sphere: |Δc| +
-// ρ·angle). At step = margin / 2 two parts close in by at most the margin per
-// step, so a contact between parts held to the clearance cannot fall between
-// two samples; parts that only must not touch (one leg's own) would have to
+// steps where no part moves more than `step` mm between samples (its
+// bounding sphere: |Δc| + ρ·angle; placements are taken to change
+// monotonically over a step this short). At step = margin / 2 two parts close
+// in by at most the margin per step: between two samples where they clear the
+// margin they keep at least margin / 2 — no contact between parts held to the
+// clearance can fall between samples (a gap under the margin can, down to
+// margin / 2). Parts that only must not touch (one leg's own) would have to
 // cross a wall thinner than 2·step. The first violation is bisected to TOL.
 // slice(P, axis, sign): the connected feasible interval along one pose axis.
+// Both are generators; one dropped before it finishes leaves P where it was.
 // Dependency-free: the collider is passed in.
+import { fnv, partnerSignature } from '../collide/limits.js';
 import { add, mv3, norm, rotDist, sub } from '../kin/math.js';
 import { poseState } from '../kin/placement.js';
 import { makePlatform } from '../kin/platform.js';
 import { CLEAR, kinematic } from './kinematic.js';
+
+// What a motion space was computed for (motion_space.json): the assembly,
+// the joint and partner tables (joint_limits.json) and the clearance.
+export const spaceSignature = (rig, catalog, limitsFile, margin = CLEAR) => fnv(JSON.stringify(
+  [partnerSignature(rig, catalog), limitsFile.table, limitsFile.partners, margin]));
 
 const KIN = [2, 2, 2, 1, 1, 1]; // mm, deg: kinematic march
 export const TOL = [0.01, 0.01, 0.01, 0.005, 0.005, 0.005]; // mm, deg: boundary resolution
@@ -55,6 +65,13 @@ export function makeSpace({ rig, collider = null, limits = null, margin = CLEAR,
     return worst;
   }
 
+  // The last state of each platform the meshes cleared: a walk from there
+  // skips probing its start again (a stream of small moves costs one probe each).
+  const cleared = new WeakMap();
+  const mark = (P) => cleared.set(P, P.save());
+  const same = (a, b) => a.last.every((x, k) => x === b.last[k]) && a.qs.every((q, i) => q.every((x, j) => x === b.qs[i][j]));
+  const known = (P) => cleared.has(P) && same(cleared.get(P), P.save());
+
   // P to `pose` if feasible -> {stop: null, st (placement.js state)}; else
   // {stop} and P stays. meshes: false = the kinematic side only.
   function check(P, pose, { meshes = true } = {}) {
@@ -62,11 +79,12 @@ export function makeSpace({ rig, collider = null, limits = null, margin = CLEAR,
     if (stop) return { stop };
     const st = poseState(rig, r);
     if (meshes && collider) {
-      const v = collider.probe(st, { margin, limits });
+      const v = collider.probe(st, { margin, limits }); // a mesh stop: the tables passed in kinematic()
       if (v) {
         P.restore(saved);
-        return { stop: v.type ? v : { type: 'joint', ...v } };
+        return { stop: v };
       }
+      mark(P);
     }
     return { stop: null, st };
   }
@@ -75,13 +93,24 @@ export function makeSpace({ rig, collider = null, limits = null, margin = CLEAR,
   // {pose, u, stop}: the last feasible pose on the line from P's pose to
   // `to` (u ∈ [0, 1] of the way) and what stops it there (null: reached).
   // P ends at that pose. step: the part step of the mesh pass.
-  function* walk(P, to, { step: dmax = step, meshes = true } = {}) {
+  function* walk(P, to, opts = {}) {
+    const start = P.save();
+    let done = false;
+    try {
+      const out = yield* walkFrom(P, start, to, opts);
+      done = true;
+      return out;
+    } finally {
+      if (!done) P.restore(start);
+    }
+  }
+
+  function* walkFrom(P, start, to, { step: dmax = step, meshes = true }) {
     const from = P.last(), d = to.map((x, k) => x - from[k]);
     const at = (u) => from.map((x, k) => x + u * d[k]);
     const per = (lim) => Math.min(...d.map((x, k) => (Math.abs(x) > 1e-12 ? lim[k] / Math.abs(x) : Infinity)));
     const tolU = per(TOL);
     if (tolU === Infinity) return { pose: [...from], u: 1, stop: null };
-    const start = P.save();
     // 1. the kinematic root
     let lo = 0, hi = null, kstop = null, sLo = start;
     for (let u = Math.min(1, per(KIN)); ; u = Math.min(1, u + per(KIN))) {
@@ -97,16 +126,23 @@ export function makeSpace({ rig, collider = null, limits = null, margin = CLEAR,
         const { stop } = check(P, at(mid), { meshes: false });
         if (stop) { hi = mid; kstop = stop; } else { lo = mid; sLo = P.save(); }
       }
-      if (kstop.type === 'reach' || kstop.type === 'branch') lo = Math.max(0, lo - per(BACKOFF));
+      if (kstop.type === 'reach' || kstop.type === 'branch') {
+        const back = Math.max(0, lo - per(BACKOFF));
+        P.restore(sLo); // a short step back from the last solved state
+        if (back > 0 && check(P, at(back), { meshes: false }).stop) {
+          throw new Error(`walk: ${at(back)} does not solve a backoff away from ${at(lo)}`);
+        }
+        lo = back; sLo = P.save();
+      }
     }
     const end = lo;
-    P.restore(start);
     if (!meshes || !collider) {
-      if (end > 0) check(P, at(end), { meshes: false });
+      P.restore(end > 0 ? sLo : start);
       return { pose: at(end), u: end, stop: kstop };
     }
+    P.restore(start);
     // 2. the meshes below it
-    const first = check(P, from);
+    const first = known(P) ? { stop: null, st: poseState(rig, P.solve(from)) } : check(P, from);
     if (first.stop) return { pose: [...from], u: 0, stop: first.stop };
     let u = 0, st0 = first.st, s0 = P.save(), h = end;
     function* bisect(a, b, sA, stop) {
@@ -118,19 +154,26 @@ export function makeSpace({ rig, collider = null, limits = null, margin = CLEAR,
         if (c.stop) { b = mid; stop = c.stop; } else { a = mid; sA = P.save(); }
       }
       P.restore(sA);
+      mark(P);
       return { pose: at(a), u: a, stop };
     }
     while (u < end) {
       const u1 = Math.min(end, u + h), k = check(P, at(u1), { meshes: false });
       if (k.stop) { P.restore(s0); return yield* bisect(u, u1, s0, k.stop); } // between kinematic samples
       const m = moved(st0, k.st);
-      if (m > dmax && u1 - u > tolU) { P.restore(s0); h = (u1 - u) * Math.max(0.1, (0.9 * dmax) / m); continue; }
+      if (m > dmax) {
+        P.restore(s0);
+        if (u1 - u > tolU) { h = (u1 - u) * Math.max(0.1, (0.9 * dmax) / m); continue; }
+        mark(P); // a step under TOL moves a part more than `step`: the edge of a singularity
+        return { pose: at(u), u, stop: { type: 'singular', moved: m } };
+      }
       const v = collider.probe(k.st, { margin, limits });
       yield u1;
-      if (v) { P.restore(s0); return yield* bisect(u, u1, s0, v.type ? v : { type: 'joint', ...v }); }
+      if (v) { P.restore(s0); return yield* bisect(u, u1, s0, v); }
       h = (u1 - u) * Math.min(2, (0.9 * dmax) / Math.max(m, 1e-9));
       u = u1; st0 = k.st; s0 = P.save();
     }
+    mark(P);
     return { pose: at(end), u: end, stop: kstop };
   }
 
@@ -144,23 +187,27 @@ export function makeSpace({ rig, collider = null, limits = null, margin = CLEAR,
   // go. P is left where it was.
   function* slice(P, axis, sign, { reach = 50 } = {}) {
     const s0 = P.save(), from = P.last();
-    const toward = (dist) => from.map((x, k) => (k === axis ? x + sign * dist : x));
-    let kin = null;
-    for (let dist = Math.max(reach, 1); ; dist *= 2) {
-      kin = run(walk(P, toward(dist), { meshes: false }));
+    try {
+      const toward = (dist) => from.map((x, k) => (k === axis ? x + sign * dist : x));
+      let kin = null;
+      for (let dist = Math.max(reach, 1); ; dist *= 2) {
+        kin = run(walk(P, toward(dist), { meshes: false }));
+        P.restore(s0);
+        if (kin.stop || dist > 1e4) break;
+      }
+      yield { pass: 'kinematic', value: kin.pose[axis], stop: kin.stop };
+      if (!collider) return;
+      let last = { value: kin.pose[axis], stop: kin.stop };
+      for (const [pass, dmax] of [['scan', SCAN], ['certify', step]]) {
+        const g = walk(P, kin.pose.map((x, k) => (k === axis ? last.value : x)), { step: dmax });
+        let r = g.next();
+        for (; !r.done; r = g.next()) yield { pass, at: from[axis] + r.value * (last.value - from[axis]) };
+        P.restore(s0);
+        last = { value: r.value.pose[axis], stop: r.value.stop ?? last.stop };
+        yield { pass, ...last };
+      }
+    } finally {
       P.restore(s0);
-      if (kin.stop || dist > 1e4) break;
-    }
-    yield { pass: 'kinematic', value: kin.pose[axis], stop: kin.stop };
-    if (!collider) return;
-    let last = { value: kin.pose[axis], stop: kin.stop };
-    for (const [pass, dmax] of [['scan', SCAN], ['certify', step]]) {
-      const g = walk(P, kin.pose.map((x, k) => (k === axis ? last.value : x)), { step: dmax });
-      let r = g.next();
-      for (; !r.done; r = g.next()) yield { pass, at: from[axis] + r.value * (last.value - from[axis]) };
-      P.restore(s0);
-      last = { value: r.value.pose[axis], stop: r.value.stop ?? last.stop };
-      yield { pass, ...last };
     }
   }
 

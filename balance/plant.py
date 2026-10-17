@@ -19,6 +19,10 @@ plant nobody commands holds home); else disabled, the shaft free. A
 disabled drive gives no torque: the cranks are back-driven by the load
 against the motor's detent and friction (`DETENT`, `FRICTION`: placeholders,
 docs/simulation.md).
+The model must be constrained for the current motion space (twin/constrain.py:
+its R1 ranges and signature; else refused). The crank ctrlrange it carries
+is an angle: the motors drop it. What a command may ask is the host's to
+check (twin/space.py), not the physics'.
 Units: the API speaks mm, deg (poses) and s; MuJoCo runs in m, rad.
 """
 
@@ -26,6 +30,7 @@ from __future__ import annotations
 
 import json
 import math
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import mujoco
@@ -54,10 +59,23 @@ MM = 1e-3
 DETENT, DETENTS = 0.0, 200
 FRICTION, OMEGA_C = 0.0, 0.5  # N·m, rad/s
 
+
+def _constrained(xml: Path) -> str:
+    """The motion space `xml` was constrained for (twin/constrain.py); refuses
+    a model without one or one older than motion_space.json beside it."""
+    texts = {t.get("name"): t.get("data") for t in ET.parse(xml).iter("text")}
+    want = json.loads((xml.parent / "motion_space.json").read_text())["signature"]
+    if texts.get("motion_space") != want:
+        raise RuntimeError(f"{xml.name} is not constrained by {xml.parent.name}/motion_space.json "
+                           f"({texts.get('motion_space')} vs {want}): run `npm run space`")
+    return want
+
+
 class Plant:
     def __init__(self, ball: Ball | str | None = "golf", td=None, xml: Path = ASSETS / "stewart.xml",
                  rig: dict | None = None, powered: bool = True, abs0=None):
         rig = rig or json.loads((xml.parent / "rig.json").read_text())
+        self.signature = _constrained(xml)
         self.servo_p, fixed = load()
         self.drive = drive(rig, fixed["j0"])
         self.j0, dt = fixed["j0"], self.servo_p["dt"]
@@ -70,6 +88,7 @@ class Plant:
                 j.armature = self.drive["inertia"]
         for a in spec.actuators:
             a.set_to_motor()
+            a.ctrllimited = mujoco.mjtLimited.mjLIMITED_FALSE
             a.gear[0] = self.drive["efficiency"] * self.drive["ratio"]
         self.ball = BALLS[ball] if isinstance(ball, str) else ball
         if self.ball:

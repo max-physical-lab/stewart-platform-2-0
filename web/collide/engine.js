@@ -24,6 +24,7 @@ import { Box3, Line3, Matrix4, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { collisionMesh, hasArea } from './mesh.js';
 import { classifier, decider, pairKind } from './pairs.js';
+import { CLEAR } from '../motion/kinematic.js';
 
 // mm around each joint axis: 608 bearing seat r 11.05 + margin; the U-joint
 // yokes carry a bearing at each end, 48 mm either side of the joint center.
@@ -167,7 +168,7 @@ export function makeCollider({ geometries, catalog, rig, zone = ZONE, prepare = 
   // a check of that joint's angle against its swept free range.
   // Returns {collisions:[{a,b,kind,count,segs,center[,leg,bearing]}|{kind:'joint',…}], near:[{a,b,kind,d,pa,pb}]
   // (closest first), minClearance}.
-  function check(state, { margin = 1.5, only = null, limits = null } = {}) {
+  function check(state, { margin = CLEAR, only = null, limits = null } = {}) {
     const partners = withPartners(limits, margin);
     const M = parts.map((p) => mat(placed(state, p)).multiply(p.F));
     const legM = state.legT.map((ts) => ts.map(mat));
@@ -245,13 +246,19 @@ export function makeCollider({ geometries, catalog, rig, zone = ZONE, prepare = 
     return bolted.get(margin);
   }
 
-  // The first violation at a state, or null: a joint past its table
-  // ({kind: 'joint', …} as limits.js reports it), else {type: 'collision' |
-  // 'clearance', kind, a, b}. Same pairs and rules as check().
+  // The first violation at a pose state (placement.js poseState: the mounts
+  // bolted to the plate, as the mount–mount pairs are decided), or null: a
+  // joint past its table ({kind: 'joint', …} as limits.js reports it), else
+  // {type, kind, a, b}. Same pairs and rules as check(), so the verdict is
+  // check()'s; the type is a label only: 'collision' for a distance-0 hit (a
+  // touch, which check() lists as near), 'clearance' for the first point
+  // found under the margin (a pair may penetrate elsewhere).
   const Mp = parts.map(() => new Matrix4()), boxes = parts.map(() => new Box3());
   const legMp = rig.legs.map(() => rig.bodies.map(() => new Matrix4()));
   let culprit = -1; // the pair that hit last: tried first (a bisection keeps hitting it)
-  function probe(state, { margin = 1.5, limits = null } = {}) {
+  function probe(state, { margin = CLEAR, limits = null } = {}) {
+    // closestPointToGeometry finds nothing at a 0 threshold: a contact is a distance under the margin
+    if (!(margin > 0)) throw new Error(`probe margin ${margin}: want > 0`);
     const partners = withPartners(limits, margin);
     if (limits) {
       const [j] = limits.violations(state.legQ, { partners });

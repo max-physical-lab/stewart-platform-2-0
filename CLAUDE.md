@@ -24,9 +24,11 @@
 ## 日常流程
 
 ```bash
-npm run assets    # 背景跑（~1.5 min）：build（~70 s）+ limits（~15 s）+ servo（~9 s），全部生成物（乾淨 checkout 跑測試前必跑）
+npm run assets    # 背景跑：build（~70 s）+ space（limits、極值、MJCF 極限）+ servo（~9 s），全部生成物（乾淨 checkout 跑測試前必跑）
 npm run build     # 背景跑；規則不命中或幾何檢查沒過就直接失敗，不會寫出半套資產
 npm run limits    # ~20 s：每個關節單獨掃出幾何極限，加上 A、R3 的夥伴範圍（1.5 mm 間隙）→ web/assets/joint_limits.json（任何 CAD 變了都要重跑；過期會被拒用）
+npm run space     # 背景跑（~9 min，6 workers；±x 的認證爬升最久）：limits → design/space.mjs 動作空間極值 → web/assets/motion_space.json → twin/constrain.py 把 R1 range 與曲柄 ctrlrange 寫進 stewart.xml（build 之後必跑）
+npm run reach -- 0,-60,0,0,0,0   # 從 home 直線走向這個姿態：停在哪、被誰擋，再列出從那裡各軸的可行區間（--kinematic 只算 IK 與表）
 npm test          # pytest + node --test
 npm run collide -- 0,0,0,0,0,0   # 任意姿態的碰撞報告（零件名、種類、間隙）
 npm run study -- --r 90:120:10 --beta 8:16:1 --e 5:20:5   # 設計掃描（背景跑）：碰撞覆蓋 ~5 s/設計（32 條射線；212 條、refine 6 單執行緒約 30 s，5 個 worker 並行時每設計約 1–1.5 min）+ 全模型指標 ~1 s/設計；e 是總延伸（建好的 rig 已含 rig.crank_extension，不能小於它）；--radius 指定頂板規格半徑（預設最小圓盤）；--reuse 重用同射線的覆蓋；旗標見 design/study.mjs 檔頭

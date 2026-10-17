@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { apply, mv3, norm, sub } from '../web/kin/math.js';
+import { apply, compose, mv3, norm, sub } from '../web/kin/math.js';
 import { makePlatform } from '../web/kin/platform.js';
 
 const rig = JSON.parse(readFileSync(new URL('../web/assets/rig.json', import.meta.url)));
@@ -109,4 +109,16 @@ test('a failure partway through subdivision rolls back and names the failed legs
     return;
   }
   assert.fail('no mid-path failure found in 400 seeded trials');
+});
+
+test('a leg keeps its crank branch by name; the other one nearer is a flip', () => {
+  const P = makePlatform(rig), r = P.solve([10, -5, 12, 3, -2, 6]);
+  const leg = P.legs[2], Tt = compose(r.Tp, P.mounts[2]);
+  const mine = leg.solveQ(Tt, r.legs[2].q, null), other = leg.solveQ(Tt, r.legs[2].q, -mine.branch);
+  assert.ok(mine.ok && other.ok && !mine.flip && other.flip);
+  assert.ok(wrapAbs(mine.q[0] - other.q[0]) > 1e-3);
+  // from the other branch's angle, the named branch still answers, as a flip
+  const back = leg.solveQ(Tt, other.q, mine.branch);
+  assert.ok(back.flip && wrapAbs(back.q[0] - mine.q[0]) < 1e-12);
+  assert.deepEqual(P.save().branches, P.save().branches.map((b) => (b > 0 ? 1 : -1)));
 });
