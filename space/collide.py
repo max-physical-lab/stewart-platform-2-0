@@ -123,11 +123,13 @@ class Collider:
         pad = np.broadcast_to(np.asarray(pad, float), (len(w),))[:, None]
         return w.min(1) - pad, w.max(1) + pad
 
-    def candidates(self, R, t, margin, pad=None):
-        """Pairs whose world boxes (each grown by margin/2 + its pad) overlap: indices into pairs."""
+    def candidates(self, R, t, margin, pad=None, among=None):
+        """Pairs (of `among`, indices into pairs; None: all) whose world boxes,
+        each grown by margin/2 + its pad, overlap -> indices into pairs."""
         lo, hi = self.boxes(R, t, margin / 2 + (0 if pad is None else pad))
-        I, K = self.I, self.K
-        return np.flatnonzero(((lo[I] <= hi[K]) & (lo[K] <= hi[I])).all(1))
+        n = np.arange(len(self.pairs)) if among is None else np.asarray(among, int)
+        I, K = self.I[n], self.K[n]
+        return n[((lo[I] <= hi[K]) & (lo[K] <= hi[I])).all(1)]
 
     def contacts(self, i, k, joint, R, t, state, tf):
         """Penetrating contact segments of parts i, k (world), outside the
@@ -163,8 +165,12 @@ class Collider:
         coal.collide(self.parts[i]["bvh"], tf[i], self.parts[k]["bvh"], tf[k], req, res)
         return res.isCollision()
 
-    def transforms(self, R, t):
-        return [coal.Transform3s(R[n], t[n]) for n in range(len(R))]
+    def _transforms(self, R, t, cand):
+        """coal transforms of the parts in pairs `cand` (others None)."""
+        tf = [None] * len(R)
+        for n in np.unique(np.concatenate([self.I[cand], self.K[cand]])) if len(cand) else []:
+            tf[n] = coal.Transform3s(R[n], t[n])
+        return tf
 
     def pair(self, n, R, t, state, tf, margin):
         """Pair n -> a collision {a, b, kind, count, segs, center[, leg, bearing]},
@@ -186,16 +192,29 @@ class Collider:
         return {"a": self.names[i], "b": self.names[k], "kind": kind, "d": max(d, 0.0), "pa": pa, "pb": pb} \
             if d < margin else None
 
-    def check(self, state, margin: float = CLEAR, only=None, limits=None):
+    def subset(self, only) -> np.ndarray:
+        """Indices of the pairs only(A, B, kind) keeps (for check's `subset`)."""
+        return np.array([n for n, (i, k, kind, _, _) in enumerate(self.pairs)
+                         if only(self.parts[i], self.parts[k], kind)], int)
+
+    def radius(self, parts, point, axis) -> float:
+        """Farthest vertex of these parts from the line through point along axis (CAD, mm)."""
+        p, w = np.asarray(point, float), np.asarray(axis, float) / np.linalg.norm(axis)
+        v = np.concatenate([self.parts[n]["V"] for n in parts]) - p
+        return float(np.linalg.norm(v - (v @ w)[:, None] * w, axis=1).max())
+
+    def check(self, state, margin: float = CLEAR, only=None, limits=None, subset=None):
         """The full report at a placement state -> {collisions, near (closest
         first), min_clearance}. only(A, B, kind) restricts the pairs (A, B: the
         parts' dicts); limits (space/limits.py) decides the pairs one joint
-        alone moves by that joint's angle."""
+        alone moves by that joint's angle; subset (pair indices, from
+        subset()) tests only those."""
         partners = bool(limits is not None and limits.partners and limits.margin == margin)
         R, t = self.placed(state)
-        tf = self.transforms(R, t)
+        cand = self.candidates(R, t, margin, among=subset)
+        tf = self._transforms(R, t, cand)
         collisions, near = [], []
-        for n in self.candidates(R, t, margin):
+        for n in cand:
             i, k, kind, joint, partner = self.pairs[n]
             if limits is not None and (joint >= 0 or (partner and partners)):
                 continue
