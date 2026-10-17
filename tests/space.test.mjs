@@ -214,7 +214,8 @@ test('a climb lands where a fine walk along its path lands (no crank branch chan
 });
 
 test('every scripted scenario stays in the motion space', () => {
-  // MuJoCo's R1 range and the plant's gate rely on it. A scenario on one
+  // host/scripts.py streams them ungated (tests/test_space.py pins the two
+  // together); MuJoCo's R1 range is the last stop. A scenario on one
   // line through home (all of them so far) is certified by walking to its
   // two farthest points; any other is walked sample to sample (1 ms).
   for (const [name, sc] of Object.entries(SCENARIOS)) {
