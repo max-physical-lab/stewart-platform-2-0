@@ -91,6 +91,7 @@ class Collider:
         self.joint = np.array([p[3] for p in pairs])
         self.partner = np.array([p[4] for p in pairs])
         self.mount = np.array([p[2] == "mount-mount" for p in pairs])
+        self.is_self = np.array([p[2] == "self" for p in pairs], bool)
         self._rigid = {}
 
     def _inside(self, V, leg, j) -> bool:

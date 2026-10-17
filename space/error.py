@@ -13,11 +13,13 @@ the meshes' side is space/drift.py.
 
 from __future__ import annotations
 
+from types import MappingProxyType
+
 import numpy as np
 
 from .kin import DEG, euler_of, pose_T, rot, wrap
 
-ERR = {"e": 1.5, "rho": 150}  # tracking measured in the sim (0.9–1.5 mm at a 12° balance tilt)
+ERR = MappingProxyType({"e": 1.5, "rho": 150})  # tracking measured in the sim (0.9–1.5 mm at a 12° balance tilt)
 _AX = np.eye(3)
 
 
@@ -25,12 +27,6 @@ def hull(d) -> float:
     """The larger of the two halves' Euclidean sums of six per-axis magnitudes."""
     d = np.asarray(d, float)
     return float(max(np.linalg.norm(d[..., :3]), np.linalg.norm(d[..., 3:6])))
-
-
-def both(f) -> np.ndarray:
-    """Per axis the larger of the + and − extremes' magnitudes (f: 12 values, + then −)."""
-    f = np.abs(np.asarray(f, float))
-    return np.maximum(f[:6], f[6:12])
 
 
 def extremes(pose, center, err: dict) -> np.ndarray:

@@ -49,16 +49,18 @@ class Probe:
         s, _ = self.C.contacts(i, k, joint, R, t, state, tf)
         return "collision" if len(s) else None
 
-    def nearest(self, n, R, t, tf, cap):
+    def nearest(self, n, R, tf, cap):
         """Pair n's mesh distance up to cap (inf beyond) and the direction from
         i's closest point to k's in i's CAD frame (None at a contact or beyond)."""
         i, k = self.C.pairs[n][:2]
         d, pa, pb = self.C.distance(i, k, tf)
         if not d <= cap:
             return np.inf, None
+        if d <= 0:  # intersecting: coal's two points are then arbitrary, not a direction
+            return 0.0, None
         v = pb - pa
         m = np.linalg.norm(v)
-        return max(d, 0.0), (R[i].T @ (v / m) if m > 1e-6 else None)
+        return d, (R[i].T @ (v / m) if m > 1e-6 else None)
 
     def _rel(self, R, t, i, k):
         return R[i].T @ R[k], R[i].T @ (t[k] - t[i])
@@ -102,10 +104,19 @@ class Probe:
             self._bolted[margin] = first
         return self._bolted[margin]
 
-    def probe(self, state, margin: float = CLEAR, limits=None, err=None, ext_states=None):
+    @classmethod
+    def of(cls, collider) -> "Probe":
+        """The collider's one probe: every space on it shares its memory and culprit (as the JS collider)."""
+        if getattr(collider, "_probe", None) is None:
+            collider._probe = cls(collider)
+        return collider._probe
+
+    def probe(self, state, margin: float = CLEAR, limits=None, err=None):
         """The first violation at a pose state (the mounts bolted to the plate),
         or None: a joint past its table ({kind: 'joint', …}), else {type, kind,
-        a, b[, need]}. err: {dq, ext} with ext_states their placement states."""
+        a, b[, need]}. err: {dq, ext} (space/error.py slack: the extremes'
+        poses; their placement states are built only once the tables and
+        the bolted mounts pass)."""
         if err is not None and limits is None:
             raise ValueError("probe: the operational error needs the joint tables (limits): adjacent bodies "
                              "have no slack without them")
@@ -120,7 +131,7 @@ class Probe:
         fixed = self.bolted_hit(margin)
         if fixed:
             return fixed
-        D = self.drift.at(state, ext_states) if err else None
+        D = self.drift.at(state, [C.placement.pose_state(r) for r in err["ext"]]) if err else None
         R, t = C.placed(state)
         tabled = (C.joint >= 0) | (C.partner & partners) if limits is not None else np.zeros(len(C.pairs), bool)
         cand = C.candidates(R, t, margin, pad=D.pad if D else None, among=np.flatnonzero(~C.mount & ~tabled))
@@ -128,8 +139,8 @@ class Probe:
         order = cand if self.culprit not in cand else np.concatenate([[self.culprit], cand[cand != self.culprit]])
         if D is not None:  # the cheapest certificate, for every pair at once: clear by its memory
             far = self.far(order, R, t)
-            base = np.where(np.array([C.pairs[n][2] == "self" for n in order], bool), 0.0, margin)
-            keep = (far < base + D.pad[C.I[order]] + D.pad[C.K[order]]) | (C.joint[order] >= 0)
+            base = np.where(C.is_self[order], 0.0, margin)  # joint >= 0 pairs: tabled, so not among them
+            keep = far < base + D.pad[C.I[order]] + D.pad[C.K[order]]
             order, far = order[keep], far[keep]
         else:
             far = np.full(len(order), -np.inf)
@@ -167,7 +178,7 @@ class Probe:
             if s[0] >= base + more or s[0] - s[1] >= base:
                 return None
         known = None if np.isnan(self.seen_ax[n][0]) else self.seen_ax[n].copy()
-        d, axis = self.nearest(n, R, t, tf, base + more + REACH)
+        d, axis = self.nearest(n, R, tf, base + more + REACH)
         self.remember(n, min(d, base + more + REACH), axis if axis is not None else known, R, t)
         if d >= base + more:
             return None

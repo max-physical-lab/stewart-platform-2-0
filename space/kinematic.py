@@ -16,6 +16,7 @@ A stop (the violation that ends a move) is {type, …}:
 from __future__ import annotations
 
 from .error import slack
+from .jsjson import fixed, number
 
 
 def kinematic(P, pose, limits, partners: bool = True, err=None) -> dict:
@@ -49,17 +50,17 @@ def stop_text(s) -> str:
     """One line naming what a stop is."""
     if not s:
         return "free"
-    within = f" within the {s['within']} mm error" if s.get("within") else ""
+    within = f" within the {number(s['within'])} mm error" if s.get("within") else ""
     legs = ", ".join(map(str, s.get("legs", [])))
     if s["type"] == "reach":
         return f"out of reach{within} (leg {legs})"
     if s["type"] == "branch":
         return f"IK branch flips{within} (leg {legs})"
     if s["type"] == "singular":
-        return f"near a singularity (parts move {s['moved']:.1f} mm in a step under the tolerance)"
+        return f"near a singularity (parts move {fixed(s['moved'], 1)} mm in a step under the tolerance)"
     if s["type"] == "joint":
         what = "clearance" if s.get("partner") else "limit"
-        less = f" − {s['slackDeg']:.1f}° error" if s["slackDeg"] > 0 else ""
-        return f"L{s['leg']} {s['joint']} {what} {s['limitDeg']:.1f}°{less} ({_part(s['a'])} × {_part(s['b'])})"
-    need = f" (needs {s['need']:.1f} mm with the error)" if s.get("need") else ""
+        less = f" − {fixed(s['slackDeg'], 1)}° error" if s["slackDeg"] > 0 else ""
+        return f"L{s['leg']} {s['joint']} {what} {fixed(s['limitDeg'], 1)}°{less} ({_part(s['a'])} × {_part(s['b'])})"
+    need = f" (needs {fixed(s['need'], 1)} mm with the error)" if s.get("need") else ""
     return f"{s['type']} {_part(s['a'])} × {_part(s['b'])}{need}"

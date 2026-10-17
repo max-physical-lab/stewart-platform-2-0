@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Mapping
 from decimal import ROUND_HALF_UP, Decimal
 
 import numpy as np
@@ -59,7 +60,7 @@ def stringify(x) -> str:
         return number(x)
     if isinstance(x, str):
         return json.dumps(x, ensure_ascii=False)
-    if isinstance(x, dict):
+    if isinstance(x, Mapping):
         return "{" + ",".join(f"{json.dumps(k, ensure_ascii=False)}:{stringify(v)}" for k, v in x.items()) + "}"
     if isinstance(x, (list, tuple)):
         return "[" + ",".join(stringify(v) for v in x) + "]"
@@ -71,7 +72,7 @@ def stringify(x) -> str:
 def pretty(x, indent: int = 1, at: int = 0) -> str:
     """JSON.stringify(x, null, indent) (string keys, in insertion order)."""
     pad, inner = " " * (indent * at), " " * (indent * (at + 1))
-    if isinstance(x, dict):
+    if isinstance(x, Mapping):
         if not x:
             return "{}"
         body = ",\n".join(f"{inner}{json.dumps(k, ensure_ascii=False)}: {pretty(v, indent, at + 1)}" for k, v in x.items())

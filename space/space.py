@@ -61,7 +61,7 @@ class Space:
         self.rig, self.collider, self.limits, self.margin, self.err = rig, collider, limits, margin, err
         self.step = margin / 2 if step is None else step
         self.partners = bool(limits is not None and limits.partners and limits.margin == margin)
-        self.prober = Probe(collider) if collider is not None else None
+        self.prober = Probe.of(collider) if collider is not None else None
         if collider is not None:  # every moving part's bounding sphere (CAD)
             moving = np.array([p["m"].group != "static" for p in collider.parts])
             self._slot = collider.slot[moving]
@@ -86,10 +86,8 @@ class Space:
         return s is not None and np.array_equal(s[1], now[1]) and np.array_equal(s[0], now[0])
 
     def _probe(self, k):
-        place = self.collider.placement
         err = {"dq": k["dq"], "ext": k["ext"]} if k.get("dq") is not None else None
-        return self.prober.probe(k["st"], self.margin, self.limits, err,
-                                 [place.pose_state(r) for r in k["ext"]] if err else None)
+        return self.prober.probe(k["st"], self.margin, self.limits, err)
 
     def check(self, P, pose, meshes: bool = True) -> dict:
         """P to `pose` if feasible -> {stop: None, st, r, dq, ext}; else {stop}
@@ -98,7 +96,7 @@ class Space:
         k = kinematic(P, pose, self.limits, self.partners, self.err)
         if k["stop"]:
             return {"stop": k["stop"]}
-        k["st"] = self.collider.placement.pose_state(k["r"]) if self.collider else None
+        k["st"] = self.collider.placement.pose_state(k["r"]) if self.collider is not None else None  # kinematic space: none
         if meshes and self.collider is not None:
             v = self._probe(k)
             if v:
