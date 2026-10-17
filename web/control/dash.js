@@ -12,7 +12,7 @@
 // q, qTarget, qd crank rad (actual, commanded), rad/s.
 import { RPM_MAX, TORQUE_SHARE } from '../sim/plan.js';
 import { stripChart } from './chart.js';
-import { el, fold } from './ui.js';
+import { el, fold, shut } from './ui.js';
 
 const AXES = ['x', 'y', 'z', 'roll', 'pitch', 'yaw'];
 const LEGS = [0, 1, 2, 3, 4, 5];
@@ -86,9 +86,9 @@ export function makeDash(right, bottom) {
 
   // one panel, folded to its title on demand (the status stays in view)
   const toggle = el('button', { class: 'btn', title: 'collapse / expand' });
-  const body = el('div', {}, ...tracking, ...drives, section('Cranks'), cranks.root);
+  const body = el('div', { class: 'fold' }, el('div', {}, ...tracking, ...drives, section('Cranks'), cranks.root));
   const machine = el('section', { class: 'panel' }, el('h2', {}, 'Machine', toggle), body);
-  fold(toggle, 'stewart.machine', true, (on) => { body.hidden = !on; });
+  fold(toggle, 'stewart.machine', true, (on) => shut(body, !on));
   right.append(status, machine);
 
   // ---- bottom: pose strip and timeline ----

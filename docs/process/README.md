@@ -147,3 +147,4 @@
 | 130 | ![](130-plant-vs-js.png) | 球平衡用的 plant（`balance/plant.py`：MuJoCo + 擬合的 SERVO42D + 齒輪箱反射慣量）與 JS 模擬（`web/sim`，另一套閉鏈動力學）吃同一串 F5：sway 的 x、z 重合；四個情境的最大差 ≤ 0.039 mm、0.016°，遠小於模擬自身的追蹤誤差（sway ~0.5 mm）。兩邊的質量來自同一份 `web/sim/materials.json`（含 608 軸承、列印件 50 % 填充） |
 | 131 | ![](131-ball-roll.png) | 頂板由伺服撐在 roll 5°，球從中心放開：模擬點落在 ½at² 上，a = g(sinθ − c_r cosθ)/(1+k)。乒乓球（薄殼 k≈0.66）0.512 vs 0.511 m/s²（+0.19 %）、高爾夫球（k=0.4）0.605 vs 0.604（+0.05 %） |
 | 132 | ![](132-ball-bounce.png) | 球從 30 mm 落到 home 的頂板：反彈頂點 ≈ e²h（虛線）。乒乓球 e 0.878（設 0.87），高爾夫球 0.783（設 0.80：46 g 的球讓伺服撐住的頂板退讓，吸走一點能量）。接觸用固定 2000 rad/s 的線性彈簧阻尼（solref 直接式），不用 (timeconst, dampratio)：那種寫法剛度 ∝ 1/ζ²，彈性好的球在 1e-4 s 步長下會越彈越高 |
+| 133 | ![](133-fold-midway.jpg) | 三個收合同時進行到 90 ms（`getAnimations()` 暫停後定格）：左側卡片往標題捲起、相機視窗高寬同時縮、Machine 往標題收，皆淡出。高度用 grid 列 1fr↔0fr（各瀏覽器），寬度用 `interpolate-size` 的 fit-content↔0（Chromium；0fr 欄在 shrink-to-fit 宿主裡 Chromium 會直接跳到最小，實測否決）。相機畫面全黑是隱藏窗格 rAF 停擺所致，展開後中心像素為天空灰 |
