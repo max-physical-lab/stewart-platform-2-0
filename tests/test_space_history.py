@@ -17,7 +17,7 @@ from space.scene import ASSETS, load_scene
 from space.space import Space
 
 HOME = [0, 0, 30, 0, 0, 0]
-CHORDS = [[0, 0, 30, -25, 0, 0], [0, 0, 30, 15, 15, 0], [0, 0, 30, 0, 0, 60], [0, 120, 30, 0, 0, 0]]  # each stops on a mesh pair under the error
+CHORDS = [[0, 0, 30, -25, 0, 0], [0, 0, 30, 15, 15, 0], [-130, 0, 30, 0, 0, 0], [0, 120, 30, 0, 0, 0]]  # each stops on a mesh pair under the error
 
 
 def _space(collider):

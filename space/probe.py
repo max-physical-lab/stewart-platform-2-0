@@ -28,7 +28,6 @@ from .collide import CLEAR
 from .drift import Drift
 
 REACH = 3.0  # mm: a distance query looks this far past the need, so a pair well apart stays clear that long
-LOOSE = 0.01  # mm: a slab this close to the distance is its closure
 
 
 class Probe:
@@ -213,8 +212,8 @@ class Probe:
             s = D.slab(i, k, axis)
             if s[0] - s[1] >= base:
                 return None
-            if d - s[0] <= LOOSE:
-                return out(typ, base + s[1] + (d - s[0]))
+            # no verdict from a tight slab failing (the JS's LOOSE: need = base + its closure): a gap
+            # along a fixed axis can close while the distance opens (a pair turning past each other)
         if d < base:
             return out(typ, base)  # short of the design's clearance already
         need = base + (D.closure(d, lambda st: self._distance_at(st, i, k, base + more)) if more > 0 else 0.0)
