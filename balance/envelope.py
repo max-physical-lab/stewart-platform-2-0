@@ -48,7 +48,7 @@ from pathlib import Path
 
 import numpy as np
 
-from twin.space import Space
+from twin.space import Space, current_signature
 
 from .ball import BALLS
 from .control import pivot
@@ -84,10 +84,9 @@ def balance_pose(home, c, theta: float, push: float) -> np.ndarray:
 
 def reach(space: Space, home, c, push: float, to: float = REACH) -> tuple[float, dict | None]:
     """How far (θ deg) the tilt toward `push` walks from home, and what
-    stopped it (None: it reached `to`), history-free (the server's memo
-    forgotten first: Space.forget). The space ends where the walk did."""
+    stopped it (None: it reached `to`): the walk's own verdict (space/probe.py:
+    none depends on earlier walks). The space ends where the walk did."""
     space.reset()
-    space.forget()
     w = space.segment(home)
     if w.stop:
         raise RuntimeError(f"home {list(home)} unreachable: {w.stop['text']}")
@@ -182,7 +181,9 @@ def main() -> None:
             raise ValueError(f"{name}: pivot {c} off the plate's axis")  # home.balance records its height only
         pivots[name] = c
     t0 = time.time()
-    _start(signature)  # here first: a stale asset fails once, before the pool
+    if current_signature() != signature:  # here first, cheaply: in a worker it only breaks the pool
+        raise SystemExit(f"{ASSET.name} is of another motion space than the assets' "
+                         f"({signature} vs {current_signature()}): run `npm run space`")
     with ProcessPoolExecutor(a.workers, mp.get_context("spawn"), initializer=_start, initargs=(signature,)) as ex:
         balls = caps(home, pivots, ex)
     for name, r in balls.items():

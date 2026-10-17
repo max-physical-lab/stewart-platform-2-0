@@ -18,7 +18,8 @@ walks of the Python tasks' certified paths (tests/js_certify.mjs).
              at the pose and its 12 extremes is clean
   extents    each a lower bound, so Python's at least the JS's (less SLACK);
              farther is the better search, listed
-  home       the same z0; cone and area as two walks' stops agree (CONE, AREA)
+  home       the same z0 (or a tie); each base's cone and area at least the
+             JS's (less CONE, AREA): like the extents, walks' stops, lower bounds
   crank      the ctrlrange: listed (it follows the tasks' poses)
   limits     the two joint_limits.json equal in every value but the partner
              tables' centers (midpoints of a free range, from rotations in
@@ -100,9 +101,9 @@ def gate(py: dict, js: dict, tasks: dict, walks: dict, oracle=None) -> list:
           f"area {hp['area']} vs {hj['area']}")
     if [b["z0"] for b in hp["bases"]] != [b["z0"] for b in hj["bases"]]:
         fails.append(f"home bases at other z0: {[b['z0'] for b in hp['bases']]} vs {[b['z0'] for b in hj['bases']]}")
-    for bp, bj in zip(hp["bases"], hj["bases"]):
+    for bp, bj in zip(hp["bases"], hj["bases"]):  # cone and area are walks' stops: lower bounds, as the extents
         if ("cone" in bp) != ("cone" in bj) or "cone" in bp and (
-                abs(bp["cone"] - bj["cone"]) > CONE or abs(bp["area"] / bj["area"] - 1) > AREA):
+                bp["cone"] < bj["cone"] - CONE or bp["area"] < bj["area"] * (1 - AREA)):
             fails.append(f"home base z0 {bp['z0']}: {bp} vs {bj}")
     if hp["pose"] != hj["pose"]:  # a different pick is a tie decided by noise, or a failure
         at = next((b for b in hp["bases"] if b["z0"] == hj["pose"][2] and "cone" in b), None)

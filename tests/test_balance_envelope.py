@@ -1,7 +1,7 @@
 """The balancer's tilt cap at home (balance/envelope.py -> motion_space.json
 home.balance): its poses are the balancer's, and the recorded cap is
 certified and is where the binding direction stops. Needs the built assets
-(`npm run space`) and node."""
+(`npm run space`)."""
 
 import json
 import math
@@ -59,8 +59,8 @@ def test_the_cap_is_certified_and_binds_where_recorded(name, recorded):
 
 
 def test_a_walk_does_not_depend_on_the_walk_before(recorded):
-    """Without Space.forget, golf toward 211° reached 11.94° fresh and 12.17°
-    right after a walk toward 212° (probe memo, web/collide/probe.js)."""
+    """No forget anywhere: a verdict is its own (space/probe.py). The JS's was not:
+    golf toward 211° reached 11.94° fresh, 12.17° right after a walk toward 212°."""
     home, _ = recorded
     c, s = pivot(Plant("golf")), Space()
     try:

@@ -12,7 +12,7 @@ a pose, cheapest certificate first.
     any placement — here and at the extremes, and its first-order closure;
   separate(i, k): an axis for the slab from the hulls alone (Gilbert);
   closure(d0, dist): the gap's own closure from the meshes' distance at the
-    twelve extremes — the last resort, where the slab is loose.
+    twelve extremes — the last resort, and the deciding one, where no slab passes.
 Spheres and hulls are in CAD coordinates; transforms are (R, t).
 """
 

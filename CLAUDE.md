@@ -24,7 +24,7 @@
 ## 日常流程
 
 ```bash
-npm run assets    # 背景跑（~17–22 min）：build（~70 s）+ space（limits、極值與 home、MJCF 極限、平衡上限）+ servo（~9 s），全部生成物（乾淨 checkout 跑測試前必跑）
+npm run assets    # 背景跑（~30 min，接觸對佔 ~22 min）：build（~70 s）+ space（limits、極值與 home、MJCF 極限、平衡上限）+ servo（~9 s），全部生成物（乾淨 checkout 跑測試前必跑）
 npm run build     # 背景跑；規則不命中或幾何檢查沒過就直接失敗，不會寫出半套資產
 npm run limits    # ~15 s（`python -m space limits`）：每個關節單獨掃出幾何極限，加上 A、R3 的夥伴範圍（1.5 mm 間隙）→ web/assets/joint_limits.json（CAD 變了跑 `npm run space`，它先重掃這張表；過期會被拒用）
 npm run space     # 背景跑（felix 6 workers：極值與 home ~3 min、平衡上限 ~2 min、接觸對 ~22 min）：limits → `python -m space space` 動作空間極值與 home（傾斜錐最寬的 z0）→ web/assets/motion_space.json → twin/constrain.py 把 R1 range 與曲柄 ctrlrange 寫進 stewart.xml → balance/envelope.py 平衡器在 home 每顆球的傾斜上限（繞球的樞軸，認證）寫進 motion_space.json 的 home.balance → balance/contacts.py 放開測試選出接觸代理對寫進 stewart.xml（build 之後必跑）

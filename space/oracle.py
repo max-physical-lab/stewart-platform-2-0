@@ -56,10 +56,10 @@ class Oracle:
         P = self._at([*task["path"][: walk["reached"] + 1], walk["pose"]])
         if P is None:
             return "the Python walk does not reach the JS's stop along the same path"
-        a, b = np.asarray(walk["pose"], float), np.asarray(task["path"][walk["reached"] + 1], float)
-        C, place = self.C, self.C.placement
         if walk["reached"] + 1 >= len(task["path"]):
             return f"the JS walked the whole path but ended {walk['pose']}, not at the task's pose"
+        a, b = np.asarray(walk["pose"], float), np.asarray(task["path"][walk["reached"] + 1], float)
+        C, place = self.C, self.C.placement
         base = None  # a joint stop: the tables decide
         if stop.get("type") in ("clearance", "collision"):
             ids = [C.names.index(x) if x in C.names else -1 for x in (stop["a"], stop["b"])]

@@ -63,7 +63,7 @@ class Live:
         self.k = 1.0
         self.rng = np.random.default_rng()
         self.motion: Motion | None = None
-        self.safety: Safety | None = None  # the motion space (a node process): started once
+        self.safety: Safety | None = None  # the motion space (twin/space.py, in this process): built once
         self.lags, self.landed = {}, {}  # per ball: the fitted lag; the state an unpowered machine falls to
         self._stop = threading.Event()
         self.thread = threading.Thread(target=clock.run, args=(self,), name="live", daemon=True)

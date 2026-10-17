@@ -9,8 +9,8 @@ shrink by dq, and a mesh pair must keep its clearance over the error ball,
 cheapest certificate first: its last distance less its motion since, its
 slab along the last axis, the pieces' bound, the slab along the convex
 hulls' own axis; then the meshes' distance with a slab along the closest
-points, and only where that slab is loose the gap's own closure ({need} in
-the stop: what it would take here).
+points; where that fails, the gap's own closure decides ({need} in the stop:
+what it would take here).
 
 A verdict, and the stop it reports (the first failing pair in pair order),
 is a function of the state and the error alone: the memory (distances, axes,
@@ -216,7 +216,7 @@ class Probe:
             # along a fixed axis can close while the distance opens (a pair turning past each other)
         if d < base:
             return out(typ, base)  # short of the design's clearance already
-        need = base + (D.closure(d, lambda st: self._distance_at(st, i, k, base + more)) if more > 0 else 0.0)
+        need = base + D.closure(d, lambda st: self._distance_at(st, i, k, base + more))  # more > 0 here
         if d >= need and (d > 0 or need > 0):
             return None
         return out(typ, need)

@@ -52,6 +52,12 @@ def _stamp() -> tuple:
         raise SpaceError(f"no {e.filename}: npm run assets") from None
 
 
+def current_signature() -> str:
+    """The signature of the space the assets define now (no collider built)."""
+    scene = load_scene()
+    return space_signature(scene.rig, scene.catalog, json.loads((ASSETS / "joint_limits.json").read_text()), CLEAR, ERR)
+
+
 class Engine:
     """The process's motion space: signature, margin, err (as motion_space.json's)."""
 
@@ -70,7 +76,7 @@ class Engine:
         self.lock = threading.Lock()
 
     def close(self) -> None:
-        """Nothing to stop in this process (the node server's had one); kept for its callers."""
+        """Nothing to stop: the engine lives in this process."""
 
 
 _engine: Engine | None = None
@@ -138,7 +144,7 @@ class Space:
     def forget(self) -> None:
         """Drop the engine's probe memory (every Space on it shares it). Not
         needed for a verdict of its own — no verdict depends on the memory —
-        only to free it; kept for the callers of the node server's forget."""
+        only to free it."""
         self._platform()
         with self.srv.lock:
             self.srv.space.prober.forget()
@@ -192,4 +198,4 @@ class Space:
             return np.degrees(self._platform().last_q()[:, 0])
 
 
-__all__ = ["Space", "SpaceError", "Walk", "PathWalk", "server"]
+__all__ = ["Space", "SpaceError", "Walk", "PathWalk", "server", "current_signature"]

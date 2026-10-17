@@ -98,7 +98,7 @@ def test_the_tilt_cap_is_the_one_certified_about_this_balls_pivot():
 
 
 def test_a_plant_builds_before_its_caps_are_certified(tmp_path):
-    """npm run space: design/space.mjs rewrites motion_space.json without home.balance,
+    """npm run space: python -m space space rewrites motion_space.json without home.balance,
     then balance/envelope.py builds plants to certify the caps."""
     assets = ASSETS
     for name in ("stewart.xml", "rig.json", "meshes"):
