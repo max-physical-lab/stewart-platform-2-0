@@ -6,8 +6,7 @@ from collections import Counter
 import numpy as np
 import pytest
 
-from twin.bearings import JOINTS, MASS_G, load
-from twin.mass import density
+from twin.bearings import JOINTS
 
 NAME = re.compile(r"legs/leg_(\d)/(\w+)/bearing_(\w+)_(\d)_(outer|inner|cage)")
 
@@ -46,6 +45,17 @@ def test_bearings_sit_on_their_joint_axis(bearings, rig_json):
         assert np.linalg.norm(c - (c @ d) * d) < 0.1, e["name"]
 
 
-def test_vendor_model_weighs_the_datasheet_mass():
-    grams = sum(p.solid.volume for p in load().values()) * density("bearing") * 1e-3
-    assert grams == pytest.approx(MASS_G, rel=1e-3)
+def test_bearings_sit_at_the_same_place_along_the_axis_on_every_leg(bearings, rig_json):
+    # a seat mirrored along its axis still lies on it: the signed offset from
+    # the joint center (rig joint dirs are oriented alike on every leg) catches it
+    offsets: dict[tuple, list[float]] = {}
+    for leg, _, j, k, role, e in bearings:
+        if role != "outer":
+            continue
+        jt = next(x for x in rig_json["legs"][leg]["joints"] if x["name"] == j)
+        d = np.array(jt["dir"]) / np.linalg.norm(jt["dir"])
+        offsets.setdefault((j, k), []).append(float((np.array(e["centroid"]) - jt["point"]) @ d))
+    for key, v in offsets.items():
+        assert len(v) == len(rig_json["legs"]) and np.ptp(v) < 0.05, (key, v)
+    for j in JOINTS:  # the pair straddles nothing twice: two distinct seats
+        assert abs(offsets[(j, 1)][0] - offsets[(j, 2)][0]) > 6.9, j

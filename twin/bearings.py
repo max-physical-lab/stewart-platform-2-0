@@ -68,7 +68,6 @@ def _bores(solids: list[Part]) -> list[dict]:
             ax = f.axis_of_rotation
             d = np.array([ax.direction.X, ax.direction.Y, ax.direction.Z])
             o = np.array([ax.position.X, ax.position.Y, ax.position.Z])
-            d = d if d[np.argmax(np.abs(d))] > 0 else -d
             s = np.array([[v.X, v.Y, v.Z] for v in f.vertices()]) @ d
             out.append({"dir": d, "foot": o - (o @ d) * d, "lo": s.min(), "hi": s.max()})
     return out
@@ -79,8 +78,10 @@ def _seats(bores: list[dict]) -> list[dict]:
     axes: list[dict] = []
     for b in bores:
         for a in axes:
-            if abs(a["dir"] @ b["dir"]) > PARALLEL and np.linalg.norm(a["foot"] - b["foot"]) < COAXIAL_MM:
-                a["runs"].append((b["lo"], b["hi"]))
+            c = a["dir"] @ b["dir"]
+            if abs(c) > PARALLEL and np.linalg.norm(a["foot"] - b["foot"]) < COAXIAL_MM:
+                # extents along the axis's own direction: a face may report it reversed
+                a["runs"].append((b["lo"], b["hi"]) if c > 0 else (-b["hi"], -b["lo"]))
                 break
         else:
             axes.append({"dir": b["dir"], "foot": b["foot"], "runs": [(b["lo"], b["hi"])]})

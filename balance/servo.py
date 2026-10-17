@@ -3,7 +3,7 @@
 The model fitted by mech/servo_fit.py (params in web/assets/servo.json).
 Units: rad, rad/s, s. `step` returns the no-load acceleration command α_cmd;
 the motor torque is J0·α_cmd, applied by the caller to the loaded shaft.
-tests/test_balance_servo.py pins this port to the JS model step by step.
+tests/test_balance_parts.py pins this port to the JS model step by step.
 
 F5 frame semantics: speed (RPM) caps the speed reference, acc = 0 jumps the
 reference to the target, acc > 0 runs a time-optimal trapezoid at p.acc ×

@@ -4,8 +4,8 @@ Materials come from the catalog finish via web/sim/materials.json, the
 file the JS sim (web/sim/params.js) reads too: both physics models weigh the
 same machine. Only moving parts are weighed (the frame is the world); drive
 parts (motor, gearbox) have no density there and fail loudly. Every density is
-ASSUMED until parts are weighed (see the file's doc). Not in the CAD at all:
-608 bearings, bolts through the mounts, wiring.
+ASSUMED until parts are weighed (see the file's doc). The 608 bearings are
+added by twin/bearings.py; not in the CAD at all: bolts through the mounts, wiring.
 
 Units in: mm (CAD). Units out: kg, m, kg·m² (MJCF).
 """

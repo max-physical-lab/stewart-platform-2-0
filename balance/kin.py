@@ -5,7 +5,7 @@ the platform center: R = Rz(yaw)·Ry(pitch)·Rx(roll) (web/kin/math.js poseT).
 Only the crank angle is needed to drive a leg; it is web/kin/leg.js
 crankAngles (the RUS distance equation, two branches, the one nearest the
 previous angle kept). Angles are web/kin's q[0], i.e. the MJCF A joint's
-qpos. tests/test_balance_kin.py pins it to web/kin.
+qpos. tests/test_balance_parts.py pins it to web/kin.
 """
 
 from __future__ import annotations

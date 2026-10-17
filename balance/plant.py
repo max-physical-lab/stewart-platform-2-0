@@ -24,7 +24,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-from .ball import BALLS, Ball, add_ball, drag
+from .ball import BALLS, Ball, add_ball, drag, unpark
 from .kin import CrankIK, pose_of
 from .params import drive
 from .servo import Servo, load
@@ -71,6 +71,7 @@ class Plant:
         self.target, self.q_target = HOME.copy(), self.q0.copy()
         self.s, self.next_host, self.alpha = 0, 0.0, np.zeros(self.n)
         mujoco.mj_forward(self.m, self.d)
+        self.synced = True
 
     @property
     def t(self) -> float:
@@ -96,14 +97,25 @@ class Plant:
             drag(self.m, d, self.ball)
         mujoco.mj_step(self.m, d)
         self.s += 1
+        self.synced = False
 
     def advance(self, t_end: float) -> None:
         """Step until the clock passes t_end (s)."""
         while self.t <= t_end + 1e-12:
             self.step()
 
+    def _sync(self) -> None:
+        """Body poses and velocities of the current qpos, qvel: after mj_step
+        MuJoCo still holds them from before the integration (one step old)."""
+        if not self.synced:
+            mujoco.mj_kinematics(self.m, self.d)
+            mujoco.mj_comPos(self.m, self.d)
+            mujoco.mj_comVel(self.m, self.d)
+            self.synced = True
+
     def plate_frame(self) -> tuple[np.ndarray, np.ndarray]:
         """(R, origin m) of the plate body; origin = the platform center."""
+        self._sync()
         b = self.d.body("plate")
         return b.xmat.reshape(3, 3).copy(), b.xpos.copy()
 
@@ -114,27 +126,33 @@ class Plant:
 
     def place_ball(self, xy_mm=(0.0, 0.0), height_mm: float = 0.0, v_mm_s=(0.0, 0.0, 0.0)) -> None:
         """Put the ball at (x, y) on the plate top (plate frame), `height_mm`
-        above touching it, moving at v (world, mm/s), not spinning."""
+        above touching it, moving at v (world, mm/s), not spinning. Until
+        then it is parked: no contact, no weight (balance/ball.py)."""
+        unpark(self.m, self.ball)
         R, x = self.plate_frame()
         local = np.array([*xy_mm, self.plate_top + self.ball.radius / MM + height_mm]) * MM
         j = self.m.joint("ball")
         self.d.qpos[j.qposadr[0]:j.qposadr[0] + 7] = [*(R @ local + x), 1, 0, 0, 0]
         self.d.qvel[j.dofadr[0]:j.dofadr[0] + 6] = [*(np.asarray(v_mm_s, float) * MM), 0, 0, 0]
         mujoco.mj_forward(self.m, self.d)
+        self.synced = True
 
     def ball_state(self) -> dict:
-        """Ball on the plate: position (mm, plate frame, z = gap above the top
-        surface to the ball's bottom), velocity (mm/s, plate frame) and world."""
+        """Ball on the plate, in the plate frame: position (mm; z = gap from the
+        top surface to the ball's bottom), velocity (mm/s) and spin (rad/s),
+        both relative to the plate; plus world position and velocity."""
         R, x = self.plate_frame()
         j = self.m.joint("ball")
         p = self.d.qpos[j.qposadr[0]:j.qposadr[0] + 3]
         v = self.d.qvel[j.dofadr[0]:j.dofadr[0] + 3]
         local = R.T @ (p - x) / MM
         local[2] -= self.plate_top + self.ball.radius / MM
-        # plate-frame velocity: subtract the plate's own motion at the ball
+        # the plate's motion at its frame origin xpos (XBODY; BODY is at the center of mass)
         vp = np.zeros(6)
-        mujoco.mj_objectVelocity(self.m, self.d, mujoco.mjtObj.mjOBJ_BODY,
+        mujoco.mj_objectVelocity(self.m, self.d, mujoco.mjtObj.mjOBJ_XBODY,
                                  self.m.body("plate").id, vp, 0)
-        v_plate = vp[3:] + np.cross(vp[:3], p - x)
-        return {"pos": local, "vel": R.T @ (v - v_plate) / MM, "world": p / MM,
-                "world_vel": v / MM, "spin": self.d.qvel[j.dofadr[0] + 3:j.dofadr[0] + 6].copy()}
+        w_plate, v_plate = vp[:3], vp[3:] + np.cross(vp[:3], p - x)
+        # a free joint's angular velocity is in the ball's own (rotating) frame
+        w_ball = self.d.body("ball").xmat.reshape(3, 3) @ self.d.qvel[j.dofadr[0] + 3:j.dofadr[0] + 6]
+        return {"pos": local, "vel": R.T @ (v - v_plate) / MM, "spin": R.T @ (w_ball - w_plate),
+                "world": p / MM, "world_vel": v / MM}

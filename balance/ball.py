@@ -71,19 +71,31 @@ def damping_ratio(e: float) -> float:
 
 
 def add_ball(spec: mujoco.MjSpec, ball: Ball) -> None:
-    """A free `ball` body (placed by Plant.place_ball) that collides with the plate."""
+    """A free `ball` body, parked (no weight, no contact) until Plant.place_ball
+    puts it on the plate (unpark)."""
     body = spec.worldbody.add_body(name="ball", pos=[0, 0, 1])
     body.explicitinertial = True
     body.ipos = [0, 0, 0]  # unset, MjSpec puts the center of mass at the body's pos
     body.iquat = [1, 0, 0, 0]
     body.mass = ball.mass
     body.inertia = [ball.inertia] * 3
+    body.gravcomp = 1  # parked until Plant.place_ball: weightless, and no contact below
     body.add_freejoint(name="ball")
     body.add_geom(name="ball", type=mujoco.mjtGeom.mjGEOM_SPHERE, size=[ball.radius, 0, 0],
-                  contype=1, conaffinity=1, condim=6, priority=1,  # its friction and solref win
+                  contype=0, conaffinity=0, condim=6, priority=1,  # its friction and solref win
                   friction=[ball.mu, ball.spin, ball.roll],
                   solref=[-CONTACT_W ** 2, -2 * damping_ratio(ball.restitution) * CONTACT_W], solimp=SOLIMP,
                   rgba=[1.0, 0.55, 0.1, 1])
+
+
+def unpark(m: mujoco.MjModel, ball: Ball | None) -> None:
+    """The parked ball joins the world: its weight and its contact with the plate."""
+    if ball is None:
+        raise ValueError("this plant has no ball")
+    g, b = m.geom("ball").id, m.body("ball").id
+    m.geom_contype[g] = m.geom_conaffinity[g] = 1
+    m.body_contype[b] = m.body_conaffinity[b] = 1  # the broadphase filters by body first
+    m.body_gravcomp[b] = 0
 
 
 def drag(m: mujoco.MjModel, d: mujoco.MjData, ball: Ball) -> None:

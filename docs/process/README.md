@@ -144,7 +144,7 @@
 | 127 | ![](127-fold-closed.jpg) | 同一視窗兩邊都收合：模型停在與 126 相同的畫面位置；底部 Pose 條高度 143 px 前後不變 |
 | 128 | ![](128-bearings-lower-joint.jpg) | 608ZZ 軸承（`cad/608zz.step`，`twin/bearings.py`）裝進 leg 0 下萬向節，其餘零件淡化：Rc 一對同軸（沿曲柄眼孔軸）、R1 一對垂直於它，各自落在 crank_yoke 的 Ø22.2 座孔裡（座深 7.0–7.2 mm、軸承寬 7 mm）。外環＋護蓋/滾珠歸座孔所在剛體，內環歸關節另一側（Rc→crank、R1→rod） |
 | 129 | ![](129-bearings-upper-joint.jpg) | 同一腿上萬向節：R3 一對疊在頂座兩片板裡（頂板下方），R2、Rr 各一對在 rod_yoke；淡化的其他腿可見同樣的 10 顆。每腿 10 顆 × 12 g = 120 g，運動部件總質量 746 → 1628 g（同時列印件改 50 % 填充） |
-| 130 | ![](130-plant-vs-js.png) | 球平衡用的 plant（`balance/plant.py`：MuJoCo + 擬合的 SERVO42D + 齒輪箱反射慣量）與 JS 模擬（`web/sim`，另一套閉鏈動力學）吃同一串 F5：sway 的 x、z 重合；四個情境的最大差 ≤ 0.039 mm、0.016°，遠小於模擬自身的追蹤誤差（sway ~0.5 mm）。兩邊的質量來自同一份 `web/sim/materials.json`（含 608 軸承、列印件 50 % 填充） |
-| 131 | ![](131-ball-roll.png) | 頂板由伺服撐在 roll 5°，球從中心放開：模擬點落在 ½at² 上，a = g(sinθ − c_r cosθ)/(1+k)。乒乓球（薄殼 k≈0.66）0.512 vs 0.511 m/s²（+0.19 %）、高爾夫球（k=0.4）0.605 vs 0.604（+0.05 %） |
+| 130 | ![](130-plant-vs-js.png) | 球平衡用的 plant（`balance/plant.py`：MuJoCo + 擬合的 SERVO42D + 齒輪箱反射慣量）與 JS 模擬（`web/sim`，另一套閉鏈動力學）吃同一串 F5：sway 的 x、z 重合；四個情境的最大差 ≤ 0.015 mm、0.0032°，遠小於模擬自身的追蹤誤差（sway ~0.5 mm）。兩邊的質量來自同一份 `web/sim/materials.json`（含 608 軸承、列印件 50 % 填充） |
+| 131 | ![](131-ball-roll.png) | 頂板由伺服撐在 roll 5°，球從中心放開：模擬點落在 ½at² 上，a = g(sinθ − c_r cosθ)/(1+k)。乒乓球（薄殼 k≈0.66）0.512 vs 0.511 m/s²（+0.19 %）、高爾夫球（k=0.4）0.605 vs 0.604（+0.08 %） |
 | 132 | ![](132-ball-bounce.png) | 球從 30 mm 落到 home 的頂板：反彈頂點 ≈ e²h（虛線）。乒乓球 e 0.878（設 0.87），高爾夫球 0.783（設 0.80：46 g 的球讓伺服撐住的頂板退讓，吸走一點能量）。接觸用固定 2000 rad/s 的線性彈簧阻尼（solref 直接式），不用 (timeconst, dampratio)：那種寫法剛度 ∝ 1/ζ²，彈性好的球在 1e-4 s 步長下會越彈越高 |
 | 133 | ![](133-fold-midway.jpg) | 三個收合同時進行到 90 ms（`getAnimations()` 暫停後定格）：左側卡片往標題捲起、相機視窗高寬同時縮、Machine 往標題收，皆淡出。高度用 grid 列 1fr↔0fr（各瀏覽器），寬度用 `interpolate-size` 的 fit-content↔0（Chromium；0fr 欄在 shrink-to-fit 宿主裡 Chromium 會直接跳到最小，實測否決）。相機畫面全黑是隱藏窗格 rAF 停擺所致，展開後中心像素為天空灰 |

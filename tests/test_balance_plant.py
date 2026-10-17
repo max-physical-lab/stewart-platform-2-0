@@ -5,9 +5,11 @@ under its own tracking error (~0.5 mm in sway). Ball: analytic rolling, the
 restitution it was given, and rest. Needs the built assets and node.
 """
 
+import numpy as np
 import pytest
 
 from balance.ball import BALLS
+from balance.plant import Plant
 from balance.validate import SCENARIOS, bounce, cross_check, rest, roll
 
 FLOOR = [0.02] * 3 + [0.01] * 3  # mm, deg: axes a scenario barely moves
@@ -38,3 +40,31 @@ def test_ball_bounces_near_its_restitution(ball):
 def test_ball_stays_at_rest_on_the_level_plate(ball):
     r = rest(ball)
     assert r["drift"] < 0.05 and abs(r["gap"]) < 0.01
+
+
+def test_ball_state_follows_a_moving_plate():
+    # plate rocking (roll ±8°, 3 Hz) with the ball rolling on it, off-center
+    p = Plant("golf")
+    p.place_ball((40, 25))
+    dt, rows = p.m.opt.timestep, []
+    while p.t < 0.4:
+        p.command([0, 0, 0, 8 * np.sin(2 * np.pi * 3 * p.t), 0, 0])
+        p.step()
+        if p.t > 0.25:  # in full swing
+            rows.append(p.ball_state())
+    pos = np.array([r["pos"] for r in rows])
+    vel = np.array([r["vel"] for r in rows])
+    fd = (pos[2:] - pos[:-2]) / (2 * dt)  # relative velocity = d/dt of the plate-frame position
+    assert np.abs(vel).max() > 50  # it is moving on the plate
+    assert np.abs(fd - vel[1:-1]).max() < 0.01 * np.abs(vel).max()  # contact compliance jitters µm
+    # rolling without slip: v = ω × (0, 0, r) relative to the plate
+    r = p.ball.radius * 1e3
+    w = np.array([s["spin"] for s in rows])
+    roll_v = np.column_stack([w[:, 1] * r, -w[:, 0] * r])
+    assert np.abs(roll_v - vel[:, :2]).max() < 0.02 * np.abs(vel).max() + 1
+
+
+def test_an_unplaced_ball_stays_out_of_the_world():
+    p = Plant("golf")
+    p.advance(0.6)  # a free ball at its 1 m spawn point would have hit the plate by now
+    assert p.d.ncon == 0 and abs(p.d.body("ball").xpos[2] - 1) < 1e-9

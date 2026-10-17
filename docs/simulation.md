@@ -67,7 +67,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 | 驅動 | `balance/servo.py`（擬合模型，DT 1e-4 s；MuJoCo 步長設成同一個 DT）→ 馬達轉矩 J0·α → crank 關節（gear η·N）；轉子等的反射慣量是 armature |
 | 球 | `balance/ball.py`：乒乓球（40 mm、2.7 g、薄殼 k≈0.66、e 0.87）、高爾夫球（42.67 mm、45.9 g、k 0.4、e 0.80）。滑動 μ 0.4、滾動 2e-5 m、扭轉 1e-4 m、空氣阻力 Cd 0.47：除尺寸、質量外都是**佔位**，量測方法寫在模組檔頭 |
 | 接觸 | 橢圓摩擦錐、condim 6；法向是固定 2000 rad/s 的線性彈簧阻尼（solref 直接式 −k, −b），阻尼比由 e 決定 |
-| API | `command(pose)`、`step()`/`advance(t)`、`pose()`、`place_ball(xy, height, v)`、`ball_state()`（頂板座標：位置、相對速度、自轉）；mm、deg、s |
+| API | `command(pose)`、`step()`/`advance(t)`、`pose()`、`place_ball(xy, height, v)`、`ball_state()`（頂板座標：位置、相對頂板的速度與自轉）；mm、deg、s、rad/s。放球前球是「停放」的（無重量、無接觸），不會掉到頂板上。`mj_step` 後 MuJoCo 的剛體位姿還是積分前的，plant 讀狀態前先補算（`_sync`） |
 
 速度：實時的 ~4 倍（0.26 s／模擬秒，含球）。
 
@@ -75,8 +75,8 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 
 | 對照 | 結果 |
 |---|---|
-| 同一串 F5 下，plant 與 JS 模擬（獨立的閉鏈動力學）的平台位姿 | heave／tilt／sway／fast 最大差 ≤ 0.039 mm、0.016°（[`process/130`](process/130-plant-vs-js.png)） |
-| 頂板撐在 5°，球從中心放開 vs g(sinθ − c_r cosθ)/(1+k) | 乒乓球 +0.19 %、高爾夫球 +0.05 %（[`131`](process/131-ball-roll.png)） |
+| 同一串 F5 下，plant 與 JS 模擬（獨立的閉鏈動力學）的平台位姿 | heave／tilt／sway／fast 最大差 ≤ 0.015 mm、0.0032°（[`process/130`](process/130-plant-vs-js.png)） |
+| 頂板撐在 5°，球從中心放開 vs g(sinθ − c_r cosθ)/(1+k) | 乒乓球 +0.19 %、高爾夫球 +0.08 %（[`131`](process/131-ball-roll.png)） |
 | 30 mm 落下的反彈 e | 乒乓球 0.878（設 0.87）、高爾夫球 0.783（設 0.80，頂板退讓）（[`132`](process/132-ball-bounce.png)） |
 | 球靜置在水平頂板 1 s | 漂移 < 1e-4 mm |
 
