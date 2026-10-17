@@ -61,9 +61,9 @@ test('non-adjacent bodies are not exempted: R2 swung to 112° drives rod_yoke in
 });
 
 test('collision meshes (part frame, split slivers) report the same pairs and clearances', () => {
-  // Reference: the meshes as loaded. Contact segment counts follow the
-  // tessellation and are not compared; float32 vertices re-expressed in the
-  // part frame move clearances by < 1e-5 mm.
+  // Reference: the meshes as loaded. Contact segment counts and non-unique
+  // closest points follow the tessellation and are not compared; float32
+  // vertices re-expressed in the part frame move clearances by < 1e-5 mm.
   const sig = (rep) => [rep.collisions.map((c) => `${c.kind} ${c.a} ${c.b}`).sort(),
     rep.near.map((n) => `${n.kind} ${n.a} ${n.b}`).sort()];
   const gaps = (rep) => new Map(rep.near.map((n) => [`${n.a} ${n.b}`, n.d]));
@@ -73,7 +73,7 @@ test('collision meshes (part frame, split slivers) report the same pairs and cle
       const [a, b] = [prepared, whole].map((x) => x.check(st, { margin: 3 }));
       assert.deepEqual(sig(a), sig(b));
       const gb = gaps(b);
-      for (const [k, d] of gaps(a)) assert.ok(Math.abs(d - gb.get(k)) < 1e-4, `${k}: ${d} vs ${gb.get(k)}`);
+      for (const [k, d] of gaps(a)) assert.ok(Math.abs(d - gb.get(k)) < 1e-5, `${k}: ${d} vs ${gb.get(k)}`);
       for (const x of [...a.collisions, ...a.near]) kinds.add(x.kind);
     }
   };
@@ -125,8 +125,11 @@ test('a mesh without area or a non-boolean prepare is refused, not skipped', asy
   const id = scene.catalog.parts.find((e) => e.name === 'legs/leg_0/rod/rod').id;
   const flat = new BufferGeometry();
   flat.setAttribute('position', new Float32BufferAttribute([0, 0, 0, 1, 0, 0, 2, 0, 0], 3));
+  const empty = new BufferGeometry().setAttribute('position', new Float32BufferAttribute([], 3));
   for (const prepare of [true, false]) {
-    const geometries = new Map(scene.geometries).set(id, prepare ? flat : new BufferGeometry().setAttribute('position', new Float32BufferAttribute([], 3)));
-    assert.throws(() => makeCollider({ ...scene, geometries, prepare }), /leg_0\/rod\/rod.*(no facet with area|empty mesh)/);
+    for (const g of [flat, empty]) {
+      const geometries = new Map(scene.geometries).set(id, g);
+      assert.throws(() => makeCollider({ ...scene, geometries, prepare }), /leg_0\/rod\/rod\): mesh has no facet with area/);
+    }
   }
 });
