@@ -173,6 +173,7 @@ function build(app, link, first) {
     },
     planned: (p) => move.planned(p), // this page's Go
     refused(r) { // one of this page's commands, by its type
+      if (r.re === 'stream' && mode !== 'stream') return; // a drag sent as another page left Stream: moot
       const card = { move: move, script, stopScript: script, sim: catcher }[r.re];
       if (card) card.failed(r.message);
       else dash.alert(`${r.re ?? 'command'}: ${r.message}`);

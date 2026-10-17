@@ -256,3 +256,15 @@ def test_an_answer_goes_to_the_page_that_asked_only():
             await a.close()
             await b.close()
     asyncio.run(go())
+
+
+def test_a_new_ball_whose_mode_fails_keeps_the_old_machine(live, monkeypatch):
+    live._apply({"type": "mode", "mode": "balance"})
+    plant, ball = live.plant, live.ball
+
+    def broken(*a, **k):
+        raise RuntimeError("no balancer")
+    monkeypatch.setattr("host.live.Balancer", broken)
+    with pytest.raises(RuntimeError):
+        live._apply({"type": "sim", "action": "kind", "kind": "pingpong" if ball == "golf" else "golf"})
+    assert live.plant is plant and live.ball == ball and live.mode == "balance"

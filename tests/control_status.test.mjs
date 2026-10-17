@@ -70,6 +70,6 @@ test('a page draws its own sliders while the host says the target is its', async
   assert.ok(l.leads(5)); // just sent: the frames have not caught up
   t = 600;
   assert.ok(l.leads(3) && !l.leads(5)); // another page took it over
-  l.hello(4); // a new session: ids start over
+  l.hello(4); // reconnected: a new id (ids only grow), its own last send forgotten
   assert.ok(!l.leads(3));
 });

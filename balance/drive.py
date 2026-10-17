@@ -15,16 +15,21 @@ SERVICE (they act when served: reply 0.55–1.4 ms, id3 §3).
 - F3 `f3`: enable / disable. F3 0 is refused while running (the reference
   not at rest at the target, or |0x39| over the 0x95 band: §4 0xF1); F3 1
   is void while tripped (prot §3); F3 1 holds the current position: the
-  lag it drops shifts Δ (§5 "清落後", prot §4: no catch-up after).
+  lag it drops shifts Δ (§5 "清落後", prot §4: no catch-up after). Between
+  0x3D and its re-enable, F3 1 enables at once in place of it (Δ shifted
+  once, by the frozen 0x39) and F3 0 does nothing (ASSUMED: not measured).
 - F7 `f7`: brake to rest in ~0.1 s (id3 §2), then hold there (the lag the
   stop drops does not shift Δ: ASSUMED, not measured).
 - 0x92 `zero`: 0x31 reads 0 here; Δ = −0x39 (with a residual, every later
-  absolute command is off by −0x39: id3 §2).
+  absolute command is off by −0x39: id3 §2). Ignored while tripped
+  (ASSUMED: not measured).
 - 0x3D `clear`: only while tripped. The trip flag drops at once (≤80 ms
-  measured); 1.32 s after it the drive re-enables itself in place, the
-  reference at the shaft (no catch-up), Δ shifted by the frozen 0x39 (bus
-  §5); requests served 215–315 ms after it are held back until then (prot
-  §3, C5: deaf but queued).
+  measured); 1.32 s after it is sent the drive re-enables itself in place,
+  the reference at the shaft (no catch-up), Δ shifted by the frozen 0x39
+  (bus §5: unloaded; whether a shaft that moved while released shifts Δ by
+  the frozen or the current lag is ASSUMED, as is 0x39 reading θ − the
+  stale reference until then); requests served 215–315 ms after it are
+  held back until then (prot §3, C5: deaf but queued).
 Monitors, configured by the firmware (`configure`; 0 = off):
 - 0x9D stall: |0x39| > `stall_err` for `stall_time` in a row → tripped:
   disabled, shaft free, 0x39 frozen, LATCHED until 0x3D (prot §3).
@@ -43,7 +48,6 @@ no torque: the load back-drives the shaft (balance/plant.py).
 from __future__ import annotations
 
 import math
-from collections import deque
 
 from .servo import Servo
 
@@ -52,6 +56,7 @@ DEAF = (0.215, 0.315)  # s after 0x3D: requests served then wait for the end of 
 SERVICE = 0.65e-3  # s, median reply: when a non-motion command acts (id3 §3)
 BRAKE = 0.1  # s, F7 to a stop (id3 §2)
 AT_TARGET = 200 / 65535 * 2 * math.pi  # rad, the 0x95 band (default 200)
+AT_REST = 2 * math.pi / 60  # rad/s (1 RPM): the reference is at rest (it settles to ~1e-6, never exactly)
 
 
 class Drive:
@@ -100,14 +105,15 @@ class Drive:
 
     def zero(self, t: float) -> None:
         def run(th):
-            self.zero_at, self.delta = th, -self.read_err()
+            if not self.tripped:
+                self.zero_at, self.delta = th, -self.read_err()
         self._send(t, SERVICE, run)
 
     def clear(self, t: float) -> None:
         def run(th):
             if self.tripped:
                 self.tripped, self.over_since = False, None  # 0x3E drops; still disabled
-                self.reenable_at = t + SERVICE + REENABLE
+                self.reenable_at = t + REENABLE  # from the send, like the deaf window
                 self.deaf = (t + DEAF[0], t + DEAF[1])
         self._send(t, SERVICE, run)
 
@@ -129,18 +135,22 @@ class Drive:
         sv.rd, sv.v, sv.slew = 0.0, math.inf, math.inf
         self.braking = False
 
+    def _at_rest(self) -> bool:
+        sv = self.servo
+        return abs(sv.r - sv.target) <= AT_TARGET and abs(sv.rd) <= AT_REST
+
     def _enable(self, th: float) -> None:
         if self.enabled or self.tripped:  # F3 1 is void while tripped
             return
-        self.delta += self.read_err()  # the numbers it was told now mean here (§5)
+        cleared, self.reenable_at = self.reenable_at is not None, None  # in place of 0x3D's own re-enable
+        self.delta += self.frozen if cleared else self.read_err()  # the numbers it was told now mean here (§5)
         self._hold_here(th)
         self.enabled, self.stopped, self.over_since = True, False, None
 
     def _disable(self, th: float) -> None:
         if not self.enabled:
             return
-        sv = self.servo
-        if sv.rd != 0 or sv.r != sv.target or abs(self.read_err()) > AT_TARGET:
+        if not self._at_rest() or abs(self.read_err()) > AT_TARGET:
             self.refused += 1  # running: refused (§2)
             return
         self.enabled = False
@@ -182,7 +192,7 @@ class Drive:
             self.stopped = True
         sv = self.servo
         a = sv.step(t, theta, omega)
-        if self.braking and abs(sv.target - sv.r) < 1e-9 and abs(sv.rd) <= sv.slew * sv.p["dt"]:
+        if self.braking and self._at_rest():
             self._hold_here(sv.target)  # at rest: holds there as after an F5
         if self.stall_err and abs(theta - sv.r) > self.stall_err:
             self.over_since = t if self.over_since is None else self.over_since

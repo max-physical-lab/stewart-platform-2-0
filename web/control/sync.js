@@ -26,6 +26,6 @@ export function leader(ms = 500, now = () => performance.now()) {
   return {
     hello(you) { me = you; sent = -Infinity; },
     sent() { sent = now(); },
-    leads: (targetBy) => targetBy === me || now() - sent < ms,
+    leads: (targetBy) => me !== null && (targetBy === me || now() - sent < ms), // none before hello
   };
 }

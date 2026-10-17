@@ -7,7 +7,7 @@ import math
 import numpy as np
 import pytest
 
-from balance.drive import AT_TARGET, BRAKE, DEAF, REENABLE, SERVICE, Drive
+from balance.drive import AT_TARGET, BRAKE, DEAF, REENABLE, Drive
 from balance.plant import Plant
 from balance.servo import RPM, load
 
@@ -77,6 +77,22 @@ def test_f3_0_is_refused_while_running_and_taken_at_rest():
     assert not s.d.enabled
 
 
+@pytest.mark.parametrize("how", ["f7", "acc"])
+def test_f3_0_is_taken_at_rest_after_f7_and_after_an_acc_move(how):
+    s = Shaft()
+    if how == "f7":
+        s.d.f5(0.0, 1e3, 1000, 0)
+        s.run(0.2)
+        s.d.f7(s.t)
+    else:
+        s.d.f5(0.0, 20.0, 600, 50)  # 15 rad/s² ramps: ~3 s
+    s.run(4.0)
+    assert not s.d.braking  # F7: at rest, holding as after an F5
+    s.d.f3(s.t, False)
+    s.run(0.01)
+    assert not s.d.enabled and s.d.refused == 0
+
+
 def test_0x9d_trips_on_a_jam_frees_the_shaft_and_stays_tripped():
     s = Shaft()
     t = _tripped(s)
@@ -98,8 +114,7 @@ def test_0x3d_reenables_in_place_after_1_32_s_and_shifts_the_coordinates():
     t0 = s.t
     s.run(0.08)
     assert not s.d.tripped and not s.d.enabled  # the flag drops at once, the drive waits
-    s.d.f5(t0 + 0.25, 0.5, 1500, 0)  # served while deaf: held back to the end of it, then dropped (disabled)
-    s.run(t0 + SERVICE + REENABLE - 0.01 - s.t)
+    s.run(t0 + REENABLE - 0.01 - s.t)
     assert not s.d.enabled
     s.run(0.02)
     assert s.d.enabled
@@ -117,11 +132,26 @@ def test_deaf_after_0x3d_holds_requests_back_and_keeps_their_order():
     s.d.clear(s.t)
     t0 = s.t
     s.run(DEAF[0] + 0.01)
-    s.d.zero(s.t)  # served inside the deaf window
+    s.d.configure(s.t, 0.0, 0.0, 0.3)  # served inside the deaf window, then
+    s.d.configure(s.t + 1e-3, 0.0, 0.0, 0.5)  # this one: the later must win
     s.run(0.05)
-    assert s.d.zero_at == 0.0  # not yet
+    assert s.d.silence == 0.0  # not yet
     s.run(DEAF[1] - (s.t - t0) + 1e-3)
-    assert s.d.zero_at == pytest.approx(s.th)  # served when it hears again
+    assert s.d.silence == 0.5  # both served when it hears again, in order
+
+
+def test_f3_1_before_0x3ds_reenable_takes_its_place_and_shifts_once():
+    s = Shaft()
+    _tripped(s)
+    s.d.zero(s.t)  # ignored while tripped
+    s.d.clear(s.t + 0.01)
+    s.run(0.4)
+    assert s.d.zero_at == 0.0 and not s.d.enabled
+    s.d.f3(s.t, True)
+    s.run(0.01)
+    assert s.d.enabled and s.d.delta == pytest.approx(-10.0, abs=1e-9)
+    s.run(REENABLE)
+    assert s.d.delta == pytest.approx(-10.0, abs=1e-9)  # not shifted again
 
 
 def test_f3_off_on_at_rest_drops_the_lag_without_catching_up():
@@ -194,7 +224,7 @@ def test_reads_zero_and_the_absolute_angle():
     assert s.d.read_pos() == pytest.approx(0.5, abs=AT_TARGET)
 
 
-def test_on_the_machine_f7_and_a_reenable_work_on_numpy_state():
+def test_on_the_machine_f7_holds_on_numpy_state():
     p = Plant(None)
     p.advance(0.2)
     for dv in p.drives:

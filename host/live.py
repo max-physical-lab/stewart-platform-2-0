@@ -29,12 +29,13 @@ simulation has is kept apart, so the real machine drops it and nothing else:
 Each command comes from a page (`command(msg, page)`); what answers it goes
 to that page only ({to: page, ...}): refused {re: its type, message} and
 planned {T, Tmin, binding}. Everything else goes to every page: hello and
-frames (host/report.py) and error {message, fatal?} (the world's or the
-session's: a ball off the plate, a restart).
+frames (host/report.py) and error {message, fatal?, restarted?} (the
+world's or the session's: a ball off the plate, a restart).
 """
 
 from __future__ import annotations
 
+import copy
 import math
 import queue
 import threading
@@ -68,6 +69,8 @@ MODES = ("idle", "stream", "move", "script", "balance")
 MAX_K = 4.0  # fastest timescale
 SPEC = ControlSpec()  # the balancer's
 RT_EMA = 0.1  # weight of the newest frame interval in the reported rt
+# what _build replaces
+SESSION = ("ball", "plant", "host", "sensor", "runner", "lag", "mode", "target_by", "rt", "rt_sim", "rt_wall")
 
 
 class Live:
@@ -148,10 +151,16 @@ class Live:
                 raise ValueError(f"timescale {msg['k']!r}: want 0 < k ≤ {MAX_K}")
             self.k = self.rt = k  # rt: until frames say otherwise, keeping up
             return
-        if act in ("reset", "kind"):
-            mode = self.mode
-            self._build(msg["kind"] if act == "kind" else self.ball)
-            self._set_mode(mode)
+        if act in ("reset", "kind"):  # all or nothing: the old machine back if its mode fails on the new one
+            m = self.motion
+            saved = {k: getattr(self, k) for k in SESSION}, m.plan, copy.copy(m.filter)  # reset() rebinds its arrays
+            try:
+                self._build(msg["kind"] if act == "kind" else self.ball)
+                self._set_mode(saved[0]["mode"])
+            except Exception:
+                self.__dict__.update(saved[0])
+                m.plan, m.filter = saved[1], saved[2]
+                raise
             return
         world.ball(p, self.runner, self.rng, act, msg)
 

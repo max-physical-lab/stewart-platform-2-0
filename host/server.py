@@ -102,9 +102,10 @@ class Session:
                 self.live = await loop.run_in_executor(None, Live, rig, self._emit(loop))
                 self.live.start()
             self.ids += 1
-            self.pages[ws] = (self.ids, transport)
-        await ws.send_str(json.dumps({**self.live.hello(), "you": self.ids}))
-        return self.pages[ws][0]
+            me = self.ids
+            self.pages[ws] = (me, transport)
+        await ws.send_str(json.dumps({**self.live.hello(), "you": me}))
+        return me
 
     async def leave(self, ws: web.WebSocketResponse) -> None:
         async with self.lock:
