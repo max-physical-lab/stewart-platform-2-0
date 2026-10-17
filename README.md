@@ -11,7 +11,7 @@
 
 ```bash
 uv sync                # Python 3.13 環境（build123d / OCP / numpy）
-npm run build          # STEP → web/assets/{model.glb, catalog.json, rig.json}（約 20–30 秒）
+npm run build          # STEP → web/assets/{model.glb, catalog.json, rig.json, stewart.xml}（約 30–40 秒）
 npm test               # pytest（含整份 STEP 的整合測試）+ node --test（運動學）
 npm run serve          # http://127.0.0.1:8710 唯讀 viewer
 ```
@@ -25,6 +25,7 @@ Viewer 是**純觀看**的：頁面上沒有任何互動元件，由 agent 透�
 | STEP → 218 個零件（主體 212 + 相機 6），全部有階層名、CAD 色、表面處理 | `frame/`、`legs/leg_0..5/…`、`platform/`；規則不命中就 build 失敗 |
 | 從幾何量出關節 | 每腿 6 軸（A 主動 + 5 被動），軸線交會誤差 < 0.01 mm；曲柄 68.80 mm、連桿 165.02 mm |
 | closed-form IK + 分支追蹤 | 六腿閉合驗證：位置 1e-6 mm、旋轉 1e-5 rad；連續性測試 |
+| MuJoCo 物理模型（`stewart.xml`） | 伺服跟 IK 曲柄角、關重力：平台誤差 ≤ 1e-9 mm；質量與致動器是佔位值，見 [`docs/simulation.md`](docs/simulation.md) |
 | 過程影像紀錄 | [`docs/process/`](docs/process/README.md) |
 
 | 未決（多數需要使用者決定，見 [`docs/hardware/README.md`](docs/hardware/README.md)） |
@@ -39,5 +40,6 @@ Viewer 是**純觀看**的：頁面上沒有任何互動元件，由 agent 透�
 - [`CLAUDE.md`](CLAUDE.md)：給 agent 的開發守則（`AGENTS.md` 是同一份）。
 - [`docs/architecture.md`](docs/architecture.md)：pipeline、真相源、id 與命名、viewer API。
 - [`docs/mechanism.md`](docs/mechanism.md)：拓撲、幾何、慣例、IK、已知特性。
+- [`docs/simulation.md`](docs/simulation.md)：MuJoCo 模型、驗證數據、佔位值。
 - [`docs/hardware/`](docs/hardware/README.md)：2.0 的硬體清單與待定項、1.0 實機教訓、SERVO42D/42ES CAN 手冊。
 - [`docs/process/`](docs/process/README.md)：數位分身建構過程的截圖與結論。

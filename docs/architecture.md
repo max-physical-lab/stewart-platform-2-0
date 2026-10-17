@@ -9,8 +9,11 @@ cad/simplified.step ──(Shapr3D 匯出, AP242)   cad/camera.step（配件，�
    │  twin/rig.py          每腿 6 個關節軸、lower/upper 中心、曲柄長/連桿長；剛體歸屬
    │  twin/camera.py       相機針孔位姿 + 規格 FOV + 經壓克力折射的視野（rig.json `camera`）
    │  twin/glb.py          OCCT BRepMesh + RWGltf_CafWriter → 一個 GLB，一個 node 對一個 part id
-   ▼  twin/build.py        全部算完才寫檔（失敗不會留下 id 不一致的資產）
-web/assets/{model.glb, catalog.json, rig.json}   ← 生成物，gitignored，`npm run build`
+   │  twin/home.py         每腿 home 關節角（web/kin home 分支的移植，測試釘住兩邊相等）
+   │  twin/mass.py         OCCT 體積積分 × 材料密度 → 質量/質心/慣量（佔位值見 simulation.md）
+   │  twin/mjcf.py         MuJoCo 模型：RUS + connect、home 佈局、STL 網格、eye 相機（docs/simulation.md）
+   ▼  twin/build.py        全部算完才寫檔（失敗不會留下 id 不一致的資產）；MJCF 先在暫存目錄編譯並驗閉合
+web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生成物，gitignored，`npm run build`
    │
    ▼  web/（three.js r160，importmap 走 CDN，沒有 bundler）
    main.js     入口：載入三份資產，暴露 window.twin
@@ -29,6 +32,7 @@ web/assets/{model.glb, catalog.json, rig.json}   ← 生成物，gitignored，`n
 | 零件分類規則 | `twin/catalog.py` 的 `ARM_RULES` / `SUPPORT_RULES` / `MOTOR_PARTS` / `CAMERA_RULES` | 依「Shapr3D 子組件名 + 體積指紋（±1%）」比對；每個 solid 必須恰好命中一條規則，否則 build 直接失敗 |
 | 關節軸與 RUS 幾何 | `twin/rig.py`（從 CAD 量測） | 不要在 JS 裡手寫任何幾何常數 |
 | 運動學 | `web/kin/` | 純 JS ES module，node 與瀏覽器共用 |
+| 物理模型 | `twin/mjcf.py`（拓撲、伺服、阻尼）、`twin/mass.py`（密度表） | `stewart.xml` 是生成物；`tests/test_mjcf.py` 用 web/kin（node，`tests/ik_poses.mjs`）驗證 |
 | 表面處理預設 | `twin/catalog.py` 的 `FINISHES` | 顏色一律來自 CAD |
 
 ## Part id 與名稱
@@ -52,5 +56,5 @@ web/assets/{model.glb, catalog.json, rig.json}   ← 生成物，gitignored，`n
 ## 生成物與工具
 
 - `npm run build`（= `uv run python -m twin.build`）：約 20–30 s，**一律放背景跑**。
-- `npm test`：pytest（含載入整份 STEP 的整合測試，約 25 s）+ `node --test tests/*.test.mjs`（kin 測試需要先 build 出 `rig.json`）。
+- `npm test`：pytest（含載入整份 STEP 的整合測試，約 25 s）+ `node --test tests/*.test.mjs`（kin 與 MJCF 測試需要先 build）。
 - 預覽：`.claude/launch.json` 的 `twin`（port 8710，靜態伺服 `web/`）；手動跑則用 `npm run serve`。

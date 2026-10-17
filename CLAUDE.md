@@ -13,7 +13,7 @@
 
 1. **Python 一律走 uv**（`uv run …`、`uv add …`），禁止直接用 `python`/`python3`。Node 用來跑 ESM 測試和靜態伺服。
 2. **每個檔案 ≤ 300 行**。超過就拆模組，不要壓縮可讀性去湊行數。
-3. **耗時的操作一律放背景**（build 約 20–30 s、pytest 整合測試約 25 s、任何超過 ~10 s 的指令）。
+3. **耗時的操作一律放背景**（build 約 30–40 s、pytest 整合測試約 25 s、任何超過 ~10 s 的指令）。
 4. **結構要親眼看過，不准猜**：判斷零件是什麼、怎麼連接，必須在 viewer 裡用隔離或上色渲染確認。光看特徵數據推論的結論，要標明「未經目視確認」。
 5. **過程影像全部保存**：每張有意義的截圖，依序編號複製到 `docs/process/NN-描述.jpg`，並在 `docs/process/README.md` 表格加一行（看到什麼、得出什麼）。截圖原檔在 session 的 tool-results 目錄（`mcp-Claude_Browser-blob-*.jpg`）。
 6. **Viewer 保持唯讀**：使用者不需要任何 UI 互動，**不准加按鈕、滑桿、OrbitControls 或事件處理器**。所有操作由 agent 透過 `window.twin` 或 URL 參數完成。
@@ -57,6 +57,7 @@ npm test          # pytest + node --test
 | [`README.md`](README.md) | 專案簡介、快速開始、現況 |
 | [`docs/architecture.md`](docs/architecture.md) | pipeline、真相源、id/命名、viewer API |
 | [`docs/mechanism.md`](docs/mechanism.md) | 關節拓撲、幾何、慣例（pose、腿序、軸向號）、IK、已知特性 |
+| [`docs/simulation.md`](docs/simulation.md) | MuJoCo 模型：拓撲、慣例、驗證數據、**佔位值清單**（質量、致動器） |
 | [`docs/hardware/README.md`](docs/hardware/README.md) | 2.0 硬體清單、待定項、手冊索引 |
 | [`docs/hardware/camera.md`](docs/hardware/camera.md) | 相機規格、CAD 替身、壓克力折射造成的視野與誤差 |
 | [`docs/hardware/lessons-from-1.0.md`](docs/hardware/lessons-from-1.0.md) | **碰硬體前必讀**：CAN 同 ID 相剋、vFOC 純 P、編碼器、傾倒、安全紀律 |

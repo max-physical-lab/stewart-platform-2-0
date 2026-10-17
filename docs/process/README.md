@@ -42,6 +42,8 @@
 | 35 | ![](35-camera-top-view-through-plates.jpg) | 全機 CAD 色俯視：相機在中心，透過兩片透明板可見 |
 | 36 | ![](36-camera-eye-home.jpg) | `twin.eye()`：從相機看出去（DECXIN-2633V2，102° 對角，4:3，針孔）。home 時頂板（Ø220）左右都在畫面內，上下超出；四角被頂座擋住。整個視野都穿過 cover 的實心區（cover 塗紅不透明時整片都是紅色） |
 | 37 | ![](37-camera-eye-combined-pose.jpg) | 複合姿態 [15,−10,10,8,−6,12] 下的相機視角：頂板偏移，下方頂座和連桿進入畫面 |
+| 38 | ![](38-mujoco-combined-pose.jpg) | MuJoCo（`stewart.xml`，offscreen）：伺服跟 web/kin 的曲柄角、複合姿態 [15,−10,10,8,−6,12]、開重力 3 s。腿與平台閉合，rod_yoke/fork 併入後外觀仍連續 |
+| 39 | ![](39-mujoco-eye-combined-pose.jpg) | 同一姿態下 MuJoCo 的 `eye` 相機（1280×960）：頂板和頂座的取景與 viewer 的 #37 一致 → MJCF 相機 = rig.json camera |
 
 ## 結論
 
