@@ -19,20 +19,21 @@ const YOKES = { type: 'clearance', kind: 'leg-leg', a: 'legs/leg_0/rod_yoke/clam
 const FORK = { type: 'collision', kind: 'leg-plate', a: 'platform/moving_plate', b: 'legs/leg_2/fork/half_a' };
 
 // β*(r) as in tests/method.test.mjs; Q peaks at (115, 10); J grows with r, falls with e.
-// low: the pair that stops the invalid designs at r <= 112.5 (default the yokes).
-function world(low = YOKES) {
+// low: the pair that stops the invalid designs at r <= 112.5 (default the
+// yokes); fac(r) <= 1 scales the certify level's s (more rays, lower s).
+function world({ low = YOKES, fac = () => 1 } = {}) {
   const thr = (r, L) => Math.ceil((Math.asin(36.4 / (2 * r)) * 180 / Math.PI - 4) / 0.1 - 1e-9) + (L === 'certify' && r === 117.5 ? 1 : 0);
   const k = (beta) => Math.round((beta - 4) / 0.1);
   const Q = (d) => 1 - ((d.r - 115) / 20) ** 2 - ((d.e - 10) / 10) ** 2, J = (d) => (d.r / 120) * (1 + (10 - d.e) / 100);
   const scale = { proxy: 0.99, screen: 1.001, certify: 1 }, calls = { proxy: 0, screen: 0, certify: 0 };
   const res = (d, L) => {
-    const valid = k(d.beta) >= thr(d.r, L === 'proxy' ? 'screen' : L), s = Math.sqrt(Math.max(Q(d), 1e-6) / J(d)) * scale[L];
+    const valid = k(d.beta) >= thr(d.r, L === 'proxy' ? 'screen' : L), s = Math.sqrt(Math.max(Q(d), 1e-6) / J(d)) * scale[L] * (L === 'certify' ? fac(d.r) : 1);
     return { design: d, valid, complete: true, sMin: s, plateRadius: 140, stiff: { stiffT: J(d), stiffR: 3 },
       rays: [{ s, stop: valid ? null : { ...(d.r <= 112.5 ? low : YOKES), cls: 'design' } }, { s, stop: { type: 'joint', cls: 'range', joint: 'R1' } }] };
   };
   const levels = { proxy: {}, screen: {}, certify: {} };
   return {
-    calls, thr, Q, J,
+    calls, thr, Q, J, res,
     ev: {
       levels,
       setPairs: (L, p) => { levels[L].pairs = p; },
@@ -72,8 +73,29 @@ test('the funnel reaches the brute-force decision on a fraction of the lattice',
 });
 
 test('every mesh screen reports the deciding pairs the proxy lacks', async () => {
-  const w = world(FORK), spec = normalize({ ...SPEC, search: { strategy: 'funnel', calibrate: 'start' } }, BUILT);
+  const w = world({ low: FORK }), spec = normalize({ ...SPEC, search: { strategy: 'funnel', calibrate: 'start' } }, BUILT);
   const out = await makeFunnel({ ev: w.ev, spec }).run({ r: 120, beta: 9, e: 5 });
   assert.deepEqual(out.calibration.pairs, [pairOf(YOKES)], 'calibrated at the start (r 120) only');
   assert.deepEqual(out.calibration.misses, [pairOf(FORK)], 'the screen below r 115 met the fork');
+});
+
+// The certify level ranks differently from the screen (here: s drops 5 % per
+// 2.5 mm below r 125), so the screen optimum's neighborhood is not the
+// certified one's: the pick's neighbors are screened and certified until it
+// stands. Brute force over the lattice at the certify level, same tie rule.
+test('certify-level polls move the pick to the certified optimum', async () => {
+  const w = world({ fac: (r) => (r < 125 ? 1 - 0.05 * (125 - r) / 2.5 : 1) }), spec = normalize(SPEC, BUILT);
+  const B = { r: 120, beta: 9, e: 5 };
+  const out = await makeFunnel({ ev: w.ev, spec }).run(B);
+  const base = w.res(B, 'certify'), all = [];
+  for (const r of lattice(spec.design.free.r)) {
+    for (const e of lattice(spec.design.free.e)) {
+      const d = { ...spec.design.fixed, r, e, beta: +(4 + 0.1 * w.thr(r, 'certify')).toFixed(6) };
+      all.push({ d, ...w.ev.rate(w.res(d, 'certify'), base) });
+    }
+  }
+  const Qmax = Math.max(...all.map((x) => x.Q)), best = all.filter((x) => x.Q >= 0.98 * Qmax).reduce((a, x) => (x.J > a.J ? x : a));
+  assert.deepEqual({ r: out.pick.design.r, e: out.pick.design.e }, { r: best.d.r, e: best.d.e });
+  assert.ok(out.pick.design.r > 120, 'the screen optimum (r 115) is not the pick');
+  assert.deepEqual(out.boundViolations, []);
 });

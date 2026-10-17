@@ -29,7 +29,7 @@ function args(argv) {
 }
 
 async function main() {
-  const t0 = performance.now();
+  const t0 = performance.now(), cpu0 = process.cpuUsage();
   const a = args(process.argv.slice(2));
   const rig = JSON.parse(readFileSync(new URL('../web/assets/rig.json', import.meta.url)));
   const built = builtParams(rig);
@@ -41,7 +41,7 @@ async function main() {
   writeFileSync(logFile, '');
   const log = (x) => {
     appendFileSync(logFile, `${JSON.stringify({ t: Math.round(performance.now() - t0), ...x })}\n`);
-    if (['boundary', 'certified', 'nonmonotone', 'screen-fill', 'calibrated', 'proxy-move'].includes(x.ev) && (x.ev !== 'boundary' || x.level !== 'proxy')) {
+    if (['boundary', 'certified', 'nonmonotone', 'screen-fill', 'calibrated', 'proxy-move', 'certify-polls'].includes(x.ev) && (x.ev !== 'boundary' || x.level !== 'proxy')) {
       console.log(`${((performance.now() - t0) / 1000).toFixed(1).padStart(6)} s  ${JSON.stringify(x)}`);
     }
   };
@@ -55,9 +55,12 @@ async function main() {
     const baseline = spec.objective.baseline === 'built' ? built : spec.objective.baseline;
     const res = spec.search.strategy === 'funnel' ? await makeFunnel({ ev, spec, log }).run(baseline)
       : await decide({ ev, search: makeSearch({ ev, spec, log }), spec, baseline, log });
+    const cpu = process.cpuUsage(cpu0);
     const out = { name: spec.name, hash, fingerprint: cache.fp, workers, ...res,
       wall: { setup: Math.round(tReady - t0), ...res.ms, total: Math.round(performance.now() - t0) },
-      cpuMs: Math.round(pool.busyMs()) };
+      // CPU of the process, workers included; busy = summed task wall time
+      // in the workers (larger when the machine is shared)
+      cpuMs: Math.round((cpu.user + cpu.system) / 1000), busyMs: Math.round(pool.busyMs()) };
     delete out.ms;
     writeFileSync(new URL('result.json', dir), JSON.stringify(out, null, 1));
     const names = Object.keys(spec.design.free), bName = Object.keys(spec.design.boundary)[0];
@@ -86,7 +89,7 @@ async function main() {
     console.log(p ? `\npick: ${JSON.stringify(p.design)}  Q ${p.Q.toFixed(3)}  J ${p.J.toFixed(3)}  sMin ${p.sMin.toFixed(3)}`
       + `  (ties: ${out.tied.length})` : '\nno valid design');
     console.log(`wall ${(out.wall.total / 1000).toFixed(1)} s (${Object.entries(out.wall).filter(([k]) => k !== 'total')
-      .map(([k, v]) => `${k} ${(v / 1000).toFixed(1)}`).join(', ')}), cpu ${(out.cpuMs / 1000).toFixed(0)} s -> ${new URL('result.json', dir).pathname}`);
+      .map(([k, v]) => `${k} ${(v / 1000).toFixed(1)}`).join(', ')}), cpu ${(out.cpuMs / 1000).toFixed(0)} s (workers busy ${(out.busyMs / 1000).toFixed(0)} s) -> ${new URL('result.json', dir).pathname}`);
   } finally {
     await pool.close();
   }

@@ -27,7 +27,8 @@
 //   screen optimum's neighborhood is not the certified one's.
 // Not proven: global optimality over the lattice (the searches are local);
 // the result says where the pick sits on a variable's bound (`atBound`:
-// widen it and rerun) and whether the screen optimum is local (`local`).
+// widen it and rerun) and whether stage 2 ended at a screen-level local
+// optimum (`local`). The certify time includes stage 3's neighbor screens.
 import { homeFloor, track } from './boundary.mjs';
 import { pairOf } from './pairs.mjs';
 import { STEP } from './rays.mjs';
@@ -57,9 +58,10 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
 
   // every mesh-screen ray stop: a deciding pair (calibration) or a proxy miss.
   // Complete coverages only: which rays a cancelled (stopOnFault) one ran
-  // depends on timing and on the cache, so the pairs would too.
+  // depends on timing and on the cache, so the pairs would too. Not a home
+  // violation (every ray carries it): the proxy's home check is the full one.
   const note = (c, L) => {
-    if (L !== 'screen' || !c.complete) return;
+    if (L !== 'screen' || !c.complete || c.home?.violation) return;
     for (const r of c.rays) {
       const p = pairOf(r.stop);
       if (!p) continue;
@@ -90,9 +92,10 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
     if (!scored.has(key)) scored.set(key, (async () => {
       const k = await boundary(x, L);
       if (k === null) return null;
-      const res = await ev.score(at(x, k), L);
+      // at the screen level also the design just below: what makes this the boundary
+      const [res, below] = await Promise.all([ev.score(at(x, k), L), L === 'screen' && k > 0 ? ev.coverage(at(x, k - 1), L) : null]);
       note(res, L);
-      if (L === 'screen' && k > 0) note(await ev.coverage(at(x, k - 1), L), L); // what makes it the boundary
+      if (below) note(below, L);
       const p = { x, k, design: at(x, k), res };
       log({ ev: 'scored', level: L, ...named(x), [bName]: bVals[k], Q: rate(p, L).Q });
       return p;
