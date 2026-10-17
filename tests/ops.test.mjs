@@ -59,6 +59,10 @@ test('stretches lengthen only their body, move the distal chain rigidly and clos
     });
   }
   assert.equal(shapeOf({ ...B, rod: B.rod + 1e-7 }, B), null, 'below 1e-6 mm: the built legs');
+  // scaled legs: two stretches the same to 6 decimals (1 ulp, 1.4e-14, apart) are two shapes
+  const s1 = shapeOf({ ...B, scale: 0.96, crank: 71.4, rod: 170 }, B), s2 = shapeOf({ ...B, scale: 1.02, crank: 67.2, rod: 160 }, B);
+  assert.equal(s1.delta.crank.toFixed(6), s2.delta.crank.toFixed(6));
+  assert.notEqual(s1.key, s2.key, 'the shape key is exact');
   assert.match(ops.build({ ...B, crank: B.crank - 20 }).infeasible, /stretchable span/);
   assert.match(ops.build({ ...B, e: B.e - 1 }).infeasible, /below the built/);
   assert.deepEqual(ops.shape({ ...B, rod: B.rod + 10, crank: B.crank + 5 }).resweep, [1, 2, 3]);

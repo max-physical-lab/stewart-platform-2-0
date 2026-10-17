@@ -25,6 +25,11 @@ import { base, baseLayout, extension, ID, stretch } from './legops.mjs';
 
 export const PARAMS = ['r', 'beta', 'e', 'gamma', 'rho', 'crank', 'rod', 'scale'];
 
+// A parameter's value in a design key: 6 decimals (the lattice resolution),
+// −0 as 0. spec.mjs designKey and evaluator.mjs keyDesign share it; here, so
+// the cache fingerprint covers it.
+export const keyValue = (v) => { const x = v.toFixed(6); return x === '-0.000000' ? '0.000000' : x; };
+
 const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 // The built twin's value of every parameter.
@@ -33,12 +38,13 @@ export function builtParams(rig) {
   return { r, beta, e, gamma: b.gamma, rho: b.rho, crank: len(g.lower, g.pivot), rod: len(g.upper, g.lower), scale: 1 };
 }
 
-// Leg-shape key: the stretches a design applies (null: the built legs).
+// Leg-shape key: the stretches a design applies, exact (null: the built legs);
+// the evaluator's designs are their key's (keyDesign), so it follows the key.
 export function shapeOf(design, built) {
   const k = design.scale ?? 1, d = { crank: k * (design.crank ?? built.crank) - built.crank, rod: k * (design.rod ?? built.rod) - built.rod };
   const which = Object.keys(d).filter((b) => Math.abs(d[b]) > 1e-6);
   for (const b of Object.keys(d)) if (!which.includes(b)) d[b] = 0; // a lattice value is the built one up to float noise
-  return which.length ? { key: which.map((b) => `${b}${d[b].toFixed(6)}`).join('/'), delta: d } : null;
+  return which.length ? { key: which.map((b) => `${b}${d[b]}`).join('/'), delta: d } : null;
 }
 
 const mat = (M) => new Matrix4().set(...M.R[0], M.t[0], ...M.R[1], M.t[1], ...M.R[2], M.t[2], 0, 0, 0, 1);

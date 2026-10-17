@@ -9,15 +9,12 @@ import { cpus } from 'node:os';
 import { openCache } from './method/cache.mjs';
 import { decide } from './method/decide.mjs';
 import { makeEvaluator } from './method/evaluator.mjs';
+import { stringify as json } from './method/json.mjs';
 import { makeFunnel } from './method/funnel.mjs';
 import { makePool } from './method/pool.mjs';
 import { makeSearch } from './method/search.mjs';
 import { builtParams } from './method/ops.mjs';
 import { loadSpec } from './method/spec.mjs';
-
-// JSON has no ±∞ or NaN (JSON.stringify writes null): result.json and
-// log.jsonl write them as the strings "Infinity", "-Infinity", "NaN"
-const json = (x, indent) => JSON.stringify(x, (k, v) => (typeof v === 'number' && !Number.isFinite(v) ? String(v) : v), indent);
 
 function args(argv) {
   const a = { file: null, workers: null };

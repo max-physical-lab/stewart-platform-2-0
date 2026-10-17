@@ -36,7 +36,7 @@
 // (both stiffness ratios against the baseline): stability first.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { PARAMS } from './ops.mjs';
+import { keyValue, PARAMS } from './ops.mjs';
 
 export { PARAMS };
 const LEVELS = ['screen', 'certify'];
@@ -177,6 +177,6 @@ export function loadSpec(file, built) {
   return { spec, hash: specHash(spec) };
 }
 
-// Key of a design (every parameter, 6 decimals: the lattice resolution).
+// Key of a design (every parameter, 6 decimals: the lattice resolution; ops.mjs keyValue).
 export const designKey = (d) => Object.keys(d).filter((k) => PARAMS.includes(k)).sort()
-  .map((k) => { num(d[k], `design ${k}`); return `${k}=${d[k].toFixed(6)}`; }).join('/');
+  .map((k) => { num(d[k], `design ${k}`); return `${k}=${keyValue(d[k])}`; }).join('/');

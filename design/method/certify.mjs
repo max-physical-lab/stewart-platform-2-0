@@ -16,15 +16,14 @@
 //       IK-only stop + TOL (root method); S_MAX
 // Proof: Kt_C, Kr_C are minima over D's certify reach poses and P is a subset
 // (a pose's stiffness does not depend on the other poses: stiffnessEach);
-// each term of s̄ is >= its ray's certify s (rays.mjs). Premises: the code's
-// determinism, given the screen's seed, method and verify and a refine at
-// least the screen's (spec.mjs enforces them), with a design's checks (the
-// violation at each sampled pose, the IK root) the same at both levels; and
-// every design sharing D's cache key agrees with D on those checks, and on
-// stiffness within violations()' 1e-9. The key (designKey: each parameter
-// rounded to 6 decimals) names the home, ray, ik and stiffEach entries, and
-// each is written by whichever such design ran it first (studies share the
-// cache): docs/mechanics.md §7.4.
+// each term of s̄ is >= its ray's certify s (rays.mjs); Q_C and B are the
+// same arithmetic of these, and IEEE rounding keeps the order of min, /, ·
+// and ² on positive numbers, so the bound is exact. The only premise is the
+// code's determinism, given the screen's seed, method and verify and a refine
+// at least the screen's (spec.mjs enforces them), with a design's checks (the
+// violation at each sampled pose, the IK root) the same at both levels. Every
+// cache entry is of one geometry: the evaluator builds the design its key
+// names (evaluator.mjs keyDesign), whichever design sharing the key asked first.
 //
 // Point x. Its certify Q is its certify boundary design's, β_C(x). With k the
 // lowest β index not shown invalid at the certify level (first the screen
@@ -257,7 +256,7 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
   // step, or a certified Q above a bound the point had. ub is +∞ when every B*
   // the point had was (sent to boundary tracking), −∞ only with none (stops
   // moved k past the lattice); run.mjs writes infinities as strings
-  const violations = () => [...points.values()].filter((p) => p.k - p.k0 > 1 || (p.result && p.result.Q > Math.min(...p.history) * (1 + 1e-9)))
+  const violations = () => [...points.values()].filter((p) => p.k - p.k0 > 1 || (p.result && p.result.Q > Math.min(...p.history)))
     .map((p) => ({ id: p.id, k: p.k, Q: p.result?.Q ?? null, ub: Math.min(...p.history), rise: p.k - p.k0, proof: p.proof,
       certified: !!p.result, none: p.Q === -Infinity }));
   return { init, add, run, points, summary, violations, bound: (id) => bstar(points.get(id)), best: () => best };
