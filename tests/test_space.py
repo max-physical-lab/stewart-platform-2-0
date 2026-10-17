@@ -66,3 +66,10 @@ def test_the_plant_refuses_a_model_not_constrained_for_the_current_space(tmp_pat
         _constrained(tmp_path / "m.xml")
     (tmp_path / "m.xml").write_text('<mujoco><custom><text name="motion_space" data="abc"/></custom></mujoco>')
     assert _constrained(tmp_path / "m.xml") == "abc"
+
+
+def test_a_gated_plant_refuses_a_server_computing_another_signature(monkeypatch):
+    from twin.space import server
+    monkeypatch.setattr(server(), "signature", "other")
+    with pytest.raises(RuntimeError, match="npm run space"):
+        Plant(None)

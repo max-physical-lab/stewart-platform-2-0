@@ -38,29 +38,45 @@ class _Server:
         self.proc = subprocess.Popen(["node", str(ROOT / "design" / "space_server.mjs")], cwd=ROOT,
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
         self.lock, self.next = threading.Lock(), 0
+        self.closing: list[int] = []  # sessions to close, queued by finalizers (which must not take the lock)
         ready = self._read()
         self.signature, self.margin = ready["signature"], ready["margin"]  # spaceSignature of the assets
+
+    def _fail(self, why: str) -> SpaceError:
+        """Gone or out of step: stopped for good (server() starts another)."""
+        if self.alive():
+            self.proc.kill()
+        return SpaceError(f"design/space_server.mjs {why} (exit {self.proc.wait()}; its stderr is above)")
 
     def _read(self) -> dict:
         line = self.proc.stdout.readline()
         if not line:
-            raise SpaceError(f"design/space_server.mjs stopped (exit {self.proc.poll()}; its stderr is above)")
+            raise self._fail("stopped")
         try:
             return json.loads(line)
-        except json.JSONDecodeError as e:
-            raise SpaceError(f"design/space_server.mjs wrote a line that is not JSON: {line!r}") from e
+        except json.JSONDecodeError:
+            raise self._fail(f"wrote a line that is not JSON: {line!r}") from None
+
+    def _send(self, op: str, **kw) -> dict:  # the lock held
+        self.next += 1
+        rid = self.next
+        try:
+            self.proc.stdin.write(json.dumps({"id": rid, "op": op, **kw}) + "\n")
+            self.proc.stdin.flush()
+        except (BrokenPipeError, ValueError):
+            raise self._fail("is gone") from None
+        out = self._read()
+        if out.get("id") != rid:
+            raise self._fail(f"answered {out.get('id')} to request {rid}")
+        return out
 
     def request(self, op: str, **kw) -> dict:
         with self.lock:
-            self.next += 1
-            rid = self.next
-            self.proc.stdin.write(json.dumps({"id": rid, "op": op, **kw}) + "\n")
-            self.proc.stdin.flush()
-            out = self._read()
+            while self.closing:
+                self._send("close", session=self.closing.pop())  # an error: already closed
+            out = self._send(op, **kw)
         if "error" in out:
             raise SpaceError(f"{op}: {out['error']}")
-        if out.get("id") != rid:
-            raise SpaceError(f"{op}: answer {out.get('id')} to request {rid}")
         return out
 
     def alive(self) -> bool:
@@ -74,19 +90,23 @@ class _Server:
             except subprocess.TimeoutExpired:
                 self.proc.kill()
                 self.proc.wait()
-        self.proc.stdout.close()
+        for f in (self.proc.stdin, self.proc.stdout):
+            if not f.closed:
+                f.close()
 
 
 _server: _Server | None = None
+_server_lock = threading.Lock()
 
 
 def server() -> _Server:
     """The process-wide server (started on first use, again if it died)."""
     global _server
-    if _server is None or not _server.alive():
-        _server = _Server()
-        atexit.register(_server.close)
-    return _server
+    with _server_lock:
+        if _server is None or not _server.alive():
+            _server = _Server()
+            atexit.register(_server.close)
+        return _server
 
 
 @dataclass
@@ -104,8 +124,7 @@ def _pose(v) -> list[float]:
 
 
 def _close(srv: _Server, session: int) -> None:
-    if srv.alive():
-        srv.request("close", session=session)
+    srv.closing.append(session)  # sent before the next request (a finalizer may run inside one)
 
 
 class Space:
@@ -117,7 +136,7 @@ class Space:
         self._finalize = weakref.finalize(self, _close, self.srv, self.session)
 
     def close(self) -> None:
-        """End this platform's session on the server (idempotent)."""
+        """End this platform's session (sent with the next request; idempotent)."""
         self._finalize()
 
     def _ask(self, op: str, **kw) -> dict:

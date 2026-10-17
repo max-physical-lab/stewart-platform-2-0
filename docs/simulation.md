@@ -75,7 +75,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 
 | 對照 | 結果 |
 |---|---|
-| 同一串 F5 下，plant 與 JS 模擬（獨立的閉鏈動力學）的平台位姿 | heave／tilt／sway／fast（動作空間內的版本）最大差 ≤ 0.019 mm、0.0047°（fast；其餘 ≤ 0.010 mm、0.001°；[`process/138`](process/138-plant-vs-js-feasible.png)，舊情境 [130](process/130-plant-vs-js.png)） |
+| 同一串 F5 下，plant 與 JS 模擬（獨立的閉鏈動力學）的平台位姿 | heave／tilt／sway／fast（動作空間內的版本）最大差 ≤ 0.019 mm、0.0047°（fast；其餘 ≤ 0.010 mm、0.001°；[`process/144`](process/144-plant-vs-js-feasible.png)，舊情境 [130](process/130-plant-vs-js.png)） |
 | 頂板撐在 5°，球從中心放開 vs g(sinθ − c_r cosθ)/(1+k) | 乒乓球 +0.19 %、高爾夫球 +0.08 %（[`131`](process/131-ball-roll.png)） |
 | 30 mm 落下的反彈 e | 乒乓球 0.878（設 0.87）、高爾夫球 0.783（設 0.80，頂板退讓）（[`132`](process/132-ball-bounce.png)） |
 | 球靜置在水平頂板 1 s | 漂移 < 1e-4 mm |

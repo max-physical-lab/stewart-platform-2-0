@@ -120,4 +120,7 @@ test('a leg keeps its crank branch by name; the other one nearer is a flip', () 
   // from the other branch's angle, the named branch still answers, as a flip
   const back = leg.solveQ(Tt, other.q, mine.branch);
   assert.ok(back.flip && wrapAbs(back.q[0] - mine.q[0]) < 1e-12);
+  // the platform tracks each leg's home branch, by name, for good
+  assert.equal(P.branches()[2], mine.branch);
+  assert.ok(P.branches().every((b) => b === 1 || b === -1), `${P.branches()}`);
 });

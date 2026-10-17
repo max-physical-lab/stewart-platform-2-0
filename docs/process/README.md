@@ -154,6 +154,11 @@
 | 137 | ![](137-cert-legs-6d-cost.png) | legs-6d 各階段牆鐘：839f60e（篩選上界）vs 3d197f7（certify.mjs 上界），各自冷快取、接在 plate-e5 之後依序跑。CPU 4933 → 2068 s，認證 26 → 5 點，認證射線 8632 → 1632 條（另沿用篩選射線 1437 條）。校準與代理兩層工作幾乎相同（射線數差 < 4 %），牆鐘卻差 1.6／2.1 倍：機器負載不同，所以認證的比較以射線數為準 |
 | 138 | ![](138-balance-scenarios.png) | 平衡器（`balance/scenarios.py`，高爾夫球）對五種擾動：偏置放開、彈 400 mm/s、推、30 mm 落下皆在 0.7–0.9 s 內收斂（5 mm 內且貼板）、最後 0.05–0.11 mm rms，θ̈ ≤ 0.5·g/s 的上限讓球不再離板（跳 ≤ 0.01 mm；落下的跳是球自己反彈）。水平誤差那條停在 2.1 mm：主機用指令姿態反投影，頂板實際偏 1.8°，相機看不出來 |
 | 139 | ![](139-balance-montecarlo.png) | 200 次隨機試驗（擾動 × 球 × 延遲 10–40 ms × 雜訊 0.2–1 px × 水平誤差 ±1.5°）：全部收斂、無一掉落，中位 0.74–0.99 s、最慢 1.81 s（乒乓球落下的彈跳）；收斂時間與延遲、雜訊幾乎無關（r 0.01、0.03） |
+| 140 | ![](140-sim-sway-pose-feasible.png) | 情境改進動作空間後的 sway（1 Hz、x 9、z 5 mm、pitch 4°、yaw 6°；舊版 x 15、z 8、pitch 6°、yaw 10° 越過 R1），800 Hz、每腿延遲隨機：追蹤誤差 0.299 mm（舊 0.489） |
+| 141 | ![](141-sim-sway-torque-feasible.png) | 同上的馬達轉矩（每 1 ms 包絡）：峰值 0.110 N·m = 驅動上限的 29 %、381 RPM；仍是 acc=0 的抖動主導（KV·KP·ω·J0/(2·rate) 在 381 RPM 預測 0.101） |
+| 142 | ![](142-sim-fast-pose-feasible.png) | fast 改為 5 Hz、z 9 mm、roll 4.5°（舊 3 Hz、z 15、roll 8° 越過 R1），維持同級峰速：誤差 1.18 mm |
+| 143 | ![](143-sim-fast-torque-feasible.png) | 同上的轉矩：0.294 N·m、1315 RPM，碰到電壓上限（驅動負載 1.0）——仍是「在驅動極限」的情境。紅虛線是低速上限 0.38 N·m；碰到的是隨轉速下降的 P_ACC/ω（1315 RPM 時 0.105 N·m），圖上沒畫 |
+| 144 | ![](144-plant-vs-js-feasible.png) | 新情境下 plant（MuJoCo，已加 R1 range 與 ctrlrange，重放不經動作空間閘門）對 JS 模擬：四個情境最大差 ≤ 0.019 mm、0.0047°（fast 的 z、roll；其他 ≤ 0.010 mm、0.001°），沒有任何關節碰到 range |
 | 145 | ![](145-replay-golf-drop.jpg) | 回放頁（`/replay.html?run=golf-drop`，`host/record.py` 錄的平衡情境）播放中：t 0.35 s 高爾夫球落下後彈起（錄到的跳 7.8 mm），頂板以主機的設定點傾斜 4.3°；右側面板的距離曲線（天藍＝球、琥珀＝主機的估計值）在 0.7 s 進 5 mm 帶，與 `balance.scenarios` 的 0.71 s 一致 |
 | 146 | ![](146-replay-camera-sees-ball.jpg) | 同一個 run 的相機視窗：球（`userData.inShot`）出現在相機畫面中央、隔著頂板，與 `balance/sensor.py` 的成像條件一致；ghost、地台不入鏡 |
 | 147 | ![](147-control-balance-host.jpg) | 控制頁 Balance 模式，經 `/ws` 由 Python 主機控制（頁面只送命令、畫回報）：按 Drop 後 1 s 內 balanced（球距目標 0.1 mm），Flick 後球被彈到 54 mm、主機拉回；右側 Drives 的負載來自 frame 的 `sim.load`（實機沒有這個讀數），Cranks 是編碼器讀數與主機估的速率 |
@@ -162,8 +167,3 @@
 | 151 | ![](151-control-balance-random-drop.jpg) | Random 從驗證過的範圍（`balance/montecarlo.py` DROP）均勻抽一次投球：x −11.6、y 11.4、高 23.7 mm、側向 126 mm/s 朝 284°，0.45 s 接住；投球機的滑桿顯示抽到的值（以 0.1 截斷，仍在範圍內） |
 | 152 | ![](152-control-mode-groups-phone.jpg) | 手機寬度（375 px）：模式列分成兩組膠囊（AUTO：Balance；MANUAL：Script、Move、Stream），兩組都在第一列，切換按鈕在第二列，左側欄仍在兩列之下；Balance 模式下只剩投球機卡片 |
 | 153 | ![](153-control-pitcher-merged-random.jpg) | 投球機併入主線後（取代 Ball 卡，主機端瞄準投球 `host/world.py aimed` 與 frame `host.cam`）：Balance 模式 Random 抽到 x −34.3、y −47.2、高 26.8 mm、側向 198 mm/s，0.9 mm 內 settling；Ball 面板真值／估計曲線、傾角 3.5° 對上限 12°、相機 seen (638, 479) px 23 ms 前；頂板上方的半透明球是下一投的瞄準草圖（釋放點）。rt 0.49 是因背景同時跑 npm test |
-| 134 | ![](134-sim-sway-pose-feasible.png) | 情境改進動作空間後的 sway（1 Hz、x 9、z 5 mm、pitch 4°、yaw 6°；舊版 x 15、z 8、pitch 6°、yaw 10° 越過 R1），800 Hz、每腿延遲隨機：追蹤誤差 0.299 mm（舊 0.489） |
-| 135 | ![](135-sim-sway-torque-feasible.png) | 同上的馬達轉矩（每 1 ms 包絡）：峰值 0.110 N·m = 驅動上限的 29 %、381 RPM；仍是 acc=0 的抖動主導（KV·KP·ω·J0/(2·rate) 在 381 RPM 預測 0.101） |
-| 136 | ![](136-sim-fast-pose-feasible.png) | fast 改為 5 Hz、z 9 mm、roll 4.5°（舊 3 Hz、z 15、roll 8° 越過 R1），維持同級峰速：誤差 1.18 mm |
-| 137 | ![](137-sim-fast-torque-feasible.png) | 同上的轉矩：0.294 N·m、1315 RPM，碰到電壓上限（驅動負載 1.0）——仍是「在驅動極限」的情境 |
-| 138 | ![](138-plant-vs-js-feasible.png) | 新情境下 plant（MuJoCo，已加 R1 range 與 ctrlrange，重放不經動作空間閘門）對 JS 模擬：四個情境最大差 ≤ 0.019 mm、0.0047°（fast 的 z、roll；其他 ≤ 0.010 mm、0.001°），沒有任何關節碰到 range |

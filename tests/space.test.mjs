@@ -194,6 +194,7 @@ test('motion_space.json is current and self-consistent', () => {
     assert.ok(e.min < 0 && e.max > 0);
     assert.equal(e.at.min[k], e.min);
     assert.equal(e.at.max[k], e.max);
+    for (const by of [e.by.min, e.by.max]) assert.match(by, /^[+-](x|y|z|roll|pitch|yaw|crank [0-5])$/);
   });
   for (const c of ms.crank) assert.ok(c.min < -ms.crankMargin && c.max > ms.crankMargin);
 });

@@ -23,6 +23,7 @@ def test_plant_moves_as_the_js_sim(scenario, rig_json):
     r = cross_check(scenario)
     for k, (err, amp) in enumerate(zip(r["err_max"], r["amp"])):
         assert err <= max(0.01 * amp, FLOOR[k]), (scenario, k, err, amp)
+    assert r["limited"] == 0, f"{scenario}: a joint range was active on {r['limited']} steps"
 
 
 @pytest.mark.parametrize("ball", BALLS)
