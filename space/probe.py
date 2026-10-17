@@ -1,7 +1,6 @@
 """The collider's boolean side (web/collide/probe.js): probe(state), the first
 violation or None — the motion space's mesh test: boolean queries that stop
-at the first hit, the last culprit first; under the operational error,
-space/drift.py's certificates.
+at the first hit; under the operational error, space/drift.py's certificates.
 
 Same pairs and rules as check(), so the verdict is check()'s; the type is a
 label only: 'collision' for a contact, 'clearance' for a pair closer than
@@ -12,6 +11,12 @@ slab along the last axis, the pieces' bound, the slab along the convex
 hulls' own axis; then the meshes' distance with a slab along the closest
 points, and only where that slab is loose the gap's own closure ({need} in
 the stop: what it would take here).
+
+A verdict, and the stop it reports (the first failing pair in pair order),
+is a function of the state and the error alone: the memory (distances, axes,
+the last culprit, tried first) only skips work — every shortcut it allows
+implies a fresh certificate that passes. The JS's verdicts depended on what
+was asked before (a remembered axis's own closure; the culprit's stop).
 """
 
 from __future__ import annotations
@@ -136,7 +141,7 @@ class Probe:
         tabled = (C.joint >= 0) | (C.partner & partners) if limits is not None else np.zeros(len(C.pairs), bool)
         cand = C.candidates(R, t, margin, pad=D.pad if D else None, among=np.flatnonzero(~C.mount & ~tabled))
         tf = C._transforms(R, t, cand)
-        order = cand if self.culprit not in cand else np.concatenate([[self.culprit], cand[cand != self.culprit]])
+        order = cand  # pair order: the stop reported
         if D is not None:  # the cheapest certificate, for every pair at once: clear by its memory
             far = self.far(order, R, t)
             base = np.where(C.is_self[order], 0.0, margin)  # joint >= 0 pairs: tabled, so not among them
@@ -144,11 +149,22 @@ class Probe:
             order, far = order[keep], far[keep]
         else:
             far = np.full(len(order), -np.inf)
-        for n, f in zip(order, far):
-            found = self._test(n, R, t, state, tf, margin, D, f)
-            if found:
-                self.culprit = int(n)
+        far = dict(zip(order.tolist(), far))
+        if self.culprit in far:  # the pair that hit last first (a bisection keeps hitting it) ...
+            found = self._test(self.culprit, R, t, state, tf, margin, D, far[self.culprit])
+            if found:  # ... but the stop reported is the first in pair order, whatever came before
+                for n in order[: order.tolist().index(self.culprit)]:
+                    first = self._test(n, R, t, state, tf, margin, D, far[n])
+                    if first:
+                        self.culprit = int(n)
+                        return first
                 return found
+        for n in order:
+            if n != self.culprit:
+                found = self._test(n, R, t, state, tf, margin, D, far[n])
+                if found:
+                    self.culprit = int(n)
+                    return found
         return None
 
     def _test(self, n, R, t, state, tf, margin, D, far):
@@ -163,19 +179,23 @@ class Probe:
         full = base + D.pad[i] + D.pad[k]
         if far >= full:
             return None
+        # The memory only skips work: each shortcut below implies the fresh
+        # test d ≥ base + more (bound ≤ the pads; far and any slab gap ≤ d), so
+        # a verdict is a function of the pose and the error alone, never of
+        # what was asked before (the JS also passed on a remembered axis's own
+        # closure, s0 − s1 ≥ base: an answer that depended on history).
         ax = self.seen_ax[n]
         s = D.slab(i, k, ax) if not np.isnan(ax[0]) else None
-        if s and (s[0] >= full or s[0] - s[1] >= base):
+        if s and s[0] >= full:
             return None
         more = D.bound(i, k, base)
         if far >= base + more or (s and s[0] >= base + more):
             return None
-        a = D.separate(i, k)
+        a = D.separate(i, k)  # the fresh certificates: Gilbert's axis, then the meshes
         h = D.slab(i, k, a) if a is not None else None
-        if h and (s is None or not h[0] <= s[0]):
-            s = h
+        if h:
             self.remember(n, max(h[0], far), a, R, t)
-            if s[0] >= base + more or s[0] - s[1] >= base:
+            if h[0] >= base + more or h[0] - h[1] >= base:
                 return None
         known = None if np.isnan(self.seen_ax[n][0]) else self.seen_ax[n].copy()
         d, axis = self.nearest(n, R, tf, base + more + REACH)
