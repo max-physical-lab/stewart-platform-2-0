@@ -149,11 +149,30 @@ class Space:
         with self.srv.lock:
             self.srv.space.prober.forget()
 
-    def check(self, pose) -> dict | None:
-        """The stop at `pose` (None: feasible, and the platform moves there)."""
+    def check(self, pose, meshes: bool = True) -> dict | None:
+        """The stop at `pose` (None: feasible, and the platform moves there).
+        meshes: False = the kinematic constraints only."""
         pose, P = _pose(pose), self._platform()
         with self.srv.lock:
-            return _stop(self.srv.space.check(P, pose)["stop"])
+            return _stop(self.srv.space.check(P, pose, meshes=meshes)["stop"])
+
+    def report(self, pose) -> dict:
+        """The nominal geometry at `pose`, feasible or not (no error ball):
+        {'pairs': [{a, b, d mm}] closer than the margin (0: touching), 'joints':
+        [{leg, joint, past deg}] past their swept range}; or {'reach': legs}
+        when it does not close (the platform stays). The platform moves there."""
+        pose, P = _pose(pose), self._platform()
+        sp = self.srv.space
+        with self.srv.lock:
+            r = P.solve(pose)  # transactional: on failure P stays
+            if not r.ok:
+                return {"reach": [i for i, ok in enumerate(r.legs_ok) if not ok]}
+            rep = sp.collider.check(sp.collider.placement.pose_state(r), margin=self.margin)  # the meshes, no tables
+            joints = sp.limits.violations(r.q, partners=False)
+        pairs = [{"a": c["a"], "b": c["b"], "d": 0.0} for c in rep["collisions"]]
+        pairs += [{"a": n["a"], "b": n["b"], "d": float(n["d"])} for n in rep["near"]]
+        return {"pairs": pairs, "joints": [{"leg": j["leg"], "joint": j["joint"], "past": abs(j["qDeg"] - j["limitDeg"])}
+                                           for j in joints]}
 
     def segment(self, to, meshes: bool = True) -> Walk:
         """Walk the straight line to `to`; the platform ends at the walk's pose.

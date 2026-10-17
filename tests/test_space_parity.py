@@ -69,3 +69,36 @@ def test_the_collider_reports_what_the_js_does(scene):
         assert [(n["a"], n["b"]) for n in rep["near"]] == [(n["a"], n["b"]) for n in want["near"]], pose
         for a, b in zip(rep["near"], want["near"]):
             assert abs(a["d"] - b["d"]) < 1e-4, (pose, a["a"], a["b"])  # JS meshes are float32
+
+
+REPORT = [[0, 0, -20.31, 0, 0, 0], [0, 0, 30, 0, 0, 0], [0, -1, -46.5, 0, 0, 49.4], [0, -60, 0, 0, 0, 0],
+          [0, 0, 400, 0, 0, 0], [5, 3, -30, 4, -3, 20]]  # cold, home, collapsed at yaw, a wall, no reach, low
+
+
+def test_report_is_the_js_servers():
+    """twin/space.py Space.report (host/safety.py's way out) against design/space_server.mjs's
+    `report`, walked through the same poses (it moves the platform)."""
+    from twin.space import Space
+    srv = subprocess.Popen(["node", "design/space_server.mjs"], cwd=ROOT, stdin=subprocess.PIPE,
+                           stdout=subprocess.PIPE, text=True)
+    ask = lambda **q: (srv.stdin.write(json.dumps({"id": 1, **q}) + "\n"), srv.stdin.flush(),  # noqa: E731
+                       json.loads(srv.stdout.readline()))[2]
+    try:
+        assert json.loads(srv.stdout.readline())["ready"]
+        session, sp = ask(op="open")["session"], Space()
+        for pose in REPORT:
+            a, b = ask(op="report", session=session, pose=pose), sp.report(pose)
+            assert ("reach" in a) == ("reach" in b), pose
+            if "reach" in a:
+                assert a["reach"] == b["reach"]
+                continue
+            pa, pb = ({(p["a"], p["b"]): p["d"] for p in r["pairs"]} for r in (a, b))
+            assert pa.keys() == pb.keys(), (pose, set(pa) ^ set(pb))
+            assert all(abs(pa[k] - pb[k]) < 1e-4 for k in pa), pose  # float32 meshes
+            ja, jb = ({(j["leg"], j["joint"]): j["past"] for j in r["joints"]} for r in (a, b))
+            assert ja.keys() == jb.keys() and all(abs(ja[k] - jb[k]) < 1e-9 for k in ja), pose
+            assert np.allclose(sp.pose(), ask(op="state", session=session)["pose"], atol=1e-9)
+        sp.close()
+    finally:
+        srv.stdin.close()
+        srv.wait(10)
