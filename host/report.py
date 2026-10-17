@@ -31,7 +31,7 @@ report; `sim` (and hello.sim) only a simulation has, and the real machine
 leaves out.
 
 hello {rate, rpmMax, torqueShare, ratio, scripts, mode, power (the state), home (the rest pose),
-  balance: {target, settle, tiltMax},
+  balance: {target, settle, tiltMax (min(spec, the ball's certified cap at home))},
   sim: {balls, kind, plateTop, k, drop: {r_mm, height_mm, v_max_mm_s},
         landed_mm, dwell}}
 frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.py),

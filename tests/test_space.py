@@ -77,8 +77,8 @@ def test_the_plant_refuses_a_model_not_constrained_for_the_current_space(tmp_pat
     with pytest.raises(RuntimeError, match="npm run space"):
         _constrained(tmp_path / "m.xml")
     (tmp_path / "m.xml").write_text('<mujoco><custom><text name="motion_space" data="abc"/></custom></mujoco>')
-    sig, home = _constrained(tmp_path / "m.xml")
-    assert sig == "abc" and home.tolist() == [0, 0, 30, 0, 0, 0]  # and the machine's home with it
+    sig, home, envelope = _constrained(tmp_path / "m.xml")
+    assert sig == "abc" and home.tolist() == [0, 0, 30, 0, 0, 0] and envelope is None  # home with it, no caps yet
 
 
 def test_the_host_scripts_are_the_scenarios_the_space_was_checked_on():

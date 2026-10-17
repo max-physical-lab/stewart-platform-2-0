@@ -4,7 +4,7 @@ The host (host/host.py, Balance mode: camera -> filter -> policy) drives the
 simulated machine (host/machine.py: firmware over the plant) on the plant's
 clock (host/runner.py); the camera (balance/sensor.py) watches the plant.
 The policy sees only the host's estimate, never the plant. `level` (deg,
-roll and pitch) mis-levels home: an encoder zero error the host cannot see.
+roll and pitch) mis-levels pose 0: an encoder zero error the host cannot see.
 
 fit_lag: the platform's tilt lag on the plant (the phase of the pose against
 a streamed sine about the pose origin, as a first-order lag; the balancer
@@ -40,7 +40,7 @@ class Trial:
     events: list = field(default_factory=list)  # [(t, fn(plant))]: disturbances
     rate: float = 800.0  # Hz, host ticks
     belief: str = "command"  # the host's plate pose for reading frames (host/host.py)
-    level: tuple = (0.0, 0.0)  # deg, hidden mis-level of home
+    level: tuple = (0.0, 0.0)  # deg, hidden mis-level of pose 0
 
     def __post_init__(self):
         if not 1 / self.rate <= self.camera.latency < HISTORY:

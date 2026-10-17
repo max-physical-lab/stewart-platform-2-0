@@ -39,6 +39,7 @@ import mujoco
 import numpy as np
 
 from .ball import BALLS, Ball, add_ball, drag, park, unpark
+from .control import pivot
 from .kin import pose_of
 from .params import drive
 from .drive import Drive
@@ -64,10 +65,11 @@ DETENT, DETENTS = 0.0, 200
 FRICTION, OMEGA_C = 0.0, 0.5  # N·m, rad/s
 
 
-def _constrained(xml: Path) -> tuple[str, np.ndarray]:
+def _constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
     """(The motion space `xml` was constrained for (twin/constrain.py), its
-    home pose: the rest pose with the widest tilt cone); refuses a model
-    without one or one older than motion_space.json beside it."""
+    home pose: the rest pose with the widest tilt cone, the balancer's
+    certified tilt caps there: home.balance); refuses a model without one or
+    one older than motion_space.json beside it."""
     texts = {t.get("name"): t.get("data") for t in ET.parse(xml).iter("text")}
     space = xml.parent / "motion_space.json"
     if not space.exists():
@@ -77,14 +79,14 @@ def _constrained(xml: Path) -> tuple[str, np.ndarray]:
     if texts.get("motion_space") != want:
         raise RuntimeError(f"{xml.name} is not constrained by {xml.parent.name}/motion_space.json "
                            f"({texts.get('motion_space')} vs {want}): run `npm run space`")
-    return want, np.array(data["home"]["pose"], float)
+    return want, np.array(data["home"]["pose"], float), data["home"].get("balance")
 
 
 class Plant:
     def __init__(self, ball: Ball | str | None = "golf", td=None, xml: Path = ASSETS / "stewart.xml",
                  rig: dict | None = None, powered: bool = True, abs0=None, clocks=None):
         rig = rig or json.loads((xml.parent / "rig.json").read_text())
-        self.signature, self.home = _constrained(xml)  # home: mm, deg, about pose 0
+        self.signature, self.home, envelope = _constrained(xml)  # home: mm, deg, about pose 0
         self.servo_p, fixed = load()
         self.drive = drive(rig, fixed["j0"])
         self.j0, dt = fixed["j0"], self.servo_p["dt"]
@@ -111,6 +113,7 @@ class Plant:
         self.rig, self.center = rig, np.asarray(rig["platform"]["center"], float)
         plate = self.m.geom("plate")
         self.plate_top = (plate.pos[2] + plate.size[1]) / MM  # mm above the plate body origin
+        self.tilt_cap = self._certified_cap(envelope)  # deg | None
         td = [None] * self.n if td is None else td
         abs0 = np.zeros(self.n) if abs0 is None else abs0
         clocks = [None] * self.n if clocks is None else clocks  # (period, phase) each: clocked drives (CAN)
@@ -127,6 +130,22 @@ class Plant:
     @property
     def t(self) -> float:
         return self.s * self.m.opt.timestep
+
+    def _certified_cap(self, envelope: dict | None) -> float | None:
+        """The balancer's tilt cap at home for this ball (balance/envelope.py): certified
+        about its pivot, so a ball whose pivot moved since is refused. None: a ball of
+        the caller's own (not in BALLS), never certified."""
+        b = self.ball
+        if b is None or BALLS.get(b.name) is not b:
+            return None
+        rec = (envelope or {}).get("balls", {}).get(b.name)
+        if rec is None:
+            raise RuntimeError(f"motion_space.json has no home.balance for {b.name}: run `npm run space`")
+        c = pivot(self)[2]
+        if abs(rec["pivot"] - c) > 1e-6:
+            raise RuntimeError(f"{b.name}: tilt cap certified about a pivot {rec['pivot']:.6f} mm above "
+                               f"the plate, the plant's is {c:.6f}: run `npm run space`")
+        return float(rec["cap"])
 
     @property
     def ratio(self) -> float:

@@ -21,6 +21,7 @@ import copy
 import math
 import queue
 import threading
+from dataclasses import replace
 
 import numpy as np
 
@@ -47,7 +48,7 @@ SPEC = ControlSpec()  # the balancer's
 RT_EMA = 0.1  # weight of the newest frame interval in the reported rt
 # what _build replaces
 SESSION = ("ball", "plant", "host", "sensor", "runner", "lag", "mode", "target_by", "rt", "rt_sim", "rt_wall",
-           "resynced")
+           "resynced", "spec")
 LANDING = 1.5  # s an unpowered machine is left to fall onto its stops before it boots
 
 
@@ -114,6 +115,7 @@ class Live:
         tau = self.lags[ball] = self.lags.get(ball) or lag(ball)  # fitted once per ball (~1 s)
         self.ball, self.plant, self.host, self.sensor, self.runner, self.motion, self.lag = (
             ball, p, host, sensor, runner, motion, tau)
+        self.spec = replace(SPEC, tilt_max=min(SPEC.tilt_max, p.tilt_cap))  # the cap certified at home
         motion.plan = None
         motion.filter.reset(np.zeros(6))
         self.mode, self.target_by, self.resynced = "idle", None, 0
@@ -132,7 +134,7 @@ class Live:
         if mode in ("stream", "move"):
             new = self.motion
         elif mode == "balance":
-            policy = Balancer(p.ball.k, pivot(p), SPEC)
+            policy = Balancer(p.ball.k, pivot(p), self.spec)
             self.safety.move(h.setpoint, p.home)  # it balances about home: the way there certified like a move
             there = plan_move(self.motion.planner, RATE, h.setpoint, p.home, 0.5), self.runner.next
             new = Balance(policy, p.ball.k, p.ball.radius * 1e3, self.sensor.cam, lag=self.lag, log=False,

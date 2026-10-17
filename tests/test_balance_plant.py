@@ -8,7 +8,10 @@ restitution it was given, and rest. Needs the built assets and node.
 import numpy as np
 import pytest
 
+import dataclasses
+
 from balance.ball import BALLS
+from balance.control import pivot
 from balance.plant import Plant
 from balance.validate import SCENARIOS, bounce, cross_check, rest, roll
 from host.host import Follow, Host
@@ -75,3 +78,16 @@ def test_an_unplaced_ball_stays_out_of_the_world():
     p = Plant("golf")
     p.advance(0.6)  # a free ball at its 1 m spawn point would have hit the plate by now
     assert p.d.ncon == 0 and abs(p.d.body("ball").xpos[2] - 1) < 1e-9
+
+
+def test_the_tilt_cap_is_the_one_certified_about_this_balls_pivot():
+    p = Plant("golf")
+    assert 0 < p.tilt_cap < 12  # motion_space.json home.balance: the cap at home, below the spec's 12°
+    c = pivot(p)[2]
+    assert p._certified_cap({"balls": {"golf": {"pivot": c + 5e-7, "cap": 9.0}}}) == 9.0
+    with pytest.raises(RuntimeError, match="npm run space"):  # the ball changed since: its cap is not certified
+        p._certified_cap({"balls": {"golf": {"pivot": c + 1e-3, "cap": 9.0}}})
+    with pytest.raises(RuntimeError, match="no home.balance"):
+        p._certified_cap(None)
+    p.ball = dataclasses.replace(p.ball, radius=0.02)  # a caller's own ball: never certified
+    assert p._certified_cap(None) is None

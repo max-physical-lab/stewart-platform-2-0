@@ -61,6 +61,7 @@ class Safety:
         """Refuse (ValueError) a straight move that leaves the space."""
         m = self.mover
         m.reset()
+        m.forget()  # its verdict its own: near a boundary a memo of earlier walks can let it farther (twin/space.py)
         m.segment(start, meshes=False)  # as near the setpoint as the space allows (on the stops: its edge)
         w = m.segment(target, meshes=True)
         if w.stop is not None:
