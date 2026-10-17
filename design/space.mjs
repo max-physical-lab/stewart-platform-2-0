@@ -12,12 +12,15 @@
 //                  widened by CRANK_MARGIN — the MJCF ctrlrange (twin/constrain.py),
 //                  a servo soft limit, never the feasibility test (the
 //                  kinematic climbs' angles reach ±180°: no limit at all)
-//   signature      spaceSignature (assembly, joint tables, clearance)
+//   signature      spaceSignature (assembly, joint tables, clearance, error)
+//   margin, err    the clearance and the operational error (web/motion/error.js ERR)
+// The machine's space: every pose of the error ball around a pose must be feasible.
 //   node design/space.mjs [--workers N]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { makePool } from './method/pool.mjs';
 import { stopText, CLEAR } from '../web/motion/kinematic.js';
+import { ERR } from '../web/motion/error.js';
 import { spaceSignature } from '../web/motion/space.js';
 
 // deg beyond every crank angle seen: the search's spread — one task's extreme
@@ -64,6 +67,6 @@ const crank = rig.legs.map((_, leg) => {
   return { min: +fmt(Math.min(...seen) - CRANK_MARGIN), max: +fmt(Math.max(...seen) + CRANK_MARGIN) };
 });
 writeFileSync(new URL('../web/assets/motion_space.json', import.meta.url), JSON.stringify({
-  signature: spaceSignature(rig, catalog, limits), margin: CLEAR, crankMargin: CRANK_MARGIN, extents, crank,
+  signature: spaceSignature(rig, catalog, limits, CLEAR, ERR), margin: CLEAR, err: ERR, crankMargin: CRANK_MARGIN, extents, crank,
 }, null, 1));
 console.log(`motion space in ${((Date.now() - t0) / 1000).toFixed(0)} s (${n} workers, busy ${(pool.busyMs() / 1000).toFixed(0)} s)`);

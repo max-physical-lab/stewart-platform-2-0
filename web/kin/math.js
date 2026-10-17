@@ -61,3 +61,9 @@ export function poseT(pose, center) {
   const R = mul3(rot([0, 0, 1], yw * DEG), mul3(rot([0, 1, 0], p * DEG), rot([1, 0, 0], r * DEG)));
   return { R, t: add(sub(center, mv3(R, center)), [x, y, z]) };
 }
+
+// Inverse of poseT's rotation: [roll, pitch, yaw] (deg) of R = Rz·Ry·Rx.
+export function eulerOf(R) {
+  const p = -Math.asin(Math.max(-1, Math.min(1, R[6])));
+  return [Math.atan2(R[7], R[8]), p, Math.atan2(R[3], R[0])].map((a) => a / DEG);
+}

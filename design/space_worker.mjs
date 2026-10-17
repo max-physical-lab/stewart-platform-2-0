@@ -11,13 +11,14 @@ import { parentPort } from 'node:worker_threads';
 import { makeCollider } from '../web/collide/engine.js';
 import { makeLimits } from '../web/collide/limits.js';
 import { axisObjective, climb, crankObjective, follow, run } from '../web/motion/extent.js';
+import { ERR } from '../web/motion/error.js';
 import { makeSpace, SCAN } from '../web/motion/space.js';
 import { loadScene } from './scene.mjs';
 
 const scene = await loadScene();
 const file = JSON.parse(readFileSync(new URL('../web/assets/joint_limits.json', import.meta.url)));
 const limits = makeLimits(file, scene.rig, { catalog: scene.catalog }); // stale -> throws
-const space = makeSpace({ rig: scene.rig, collider: makeCollider(scene), limits });
+const space = makeSpace({ rig: scene.rig, collider: makeCollider(scene), limits, err: ERR });
 
 function extreme({ kind, index, sign }) {
   const obj = kind === 'axis' ? axisObjective(index, sign) : crankObjective(index, sign);

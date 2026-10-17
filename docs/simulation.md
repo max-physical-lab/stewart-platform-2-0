@@ -53,7 +53,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 | 阻尼 | `stewart.xml`：A 0.02、被動關節 1e-4 N·m·s/rad（佔位）；plant 全部歸零（驅動損失已在伺服擬合裡，關節摩擦未建模，與 JS 模擬相同） | 實機辨識 |
 | 失能驅動的反驅 | `balance/plant.py` `DETENT`（步進馬達定位力矩，每圈 200 個）、`FRICTION`（庫倫摩擦，低速以 tanh 平滑：撐不住靜止負載，換實值前要改成靜摩擦模型），反驅時以 N/η 折到曲柄：**都是 0**（佔位，對安全最壞：放開就自由下墜）。home 時重力在每個曲柄 0.146 N·m，反驅到馬達端需超過 G·η/N = 0.0082 N·m；bench 的起動摩擦 40–70 mA × 0.19 N·m/A ≈ 8–13 mN·m（id3 §7，通電時量）正好跨過：**實機放開會塌還是撐住，未知** | mechanics.md E5：斷電反驅扭矩實測 |
 | 球關節軟度 | `connect` 的 solref `0.002 1`（決定開重力時的迴路間隙） | 需要時再調 |
-| 關節極限 | `npm run space` 的最後一步 `twin/constrain.py` 把 `joint_limits.json` 封住的那一側寫成 `range`（目前只有 R1，一側 ±25.66°、另一側 ±π；A、Rc 自由），曲柄伺服的 `ctrlrange` = `motion_space.json` 的曲柄包絡（任何一題認證姿態上看到的曲柄角，再放寬 `CRANK_MARGIN` 10°），`<custom><text name="motion_space">` 記簽章（`tests/test_constrain.py` 對照）。R2 與夥伴範圍只在指令層：rod_yoke、fork 併入了 rod、plate | — |
+| 關節極限 | `npm run space` 的最後一步 `twin/constrain.py` 把 `joint_limits.json` 封住的那一側寫成 `range`（目前只有 R1，一側 ±25.66°、另一側 ±π；A、Rc 自由），曲柄伺服的 `ctrlrange` = `motion_space.json` 的曲柄包絡（任何一題認證姿態上看到的曲柄角，再放寬 `CRANK_MARGIN` 10°；機器空間的局部搜尋下界，偏窄，plant 關掉 `ctrllimited` 不受它夾），`<custom><text name="motion_space">` 記簽章（`tests/test_constrain.py` 對照）。R2 與夥伴範圍只在指令層：rod_yoke、fork 併入了 rod、plate | — |
 | 碰撞 | plate 圓柱（group 3）與 plant 加入的球。零件碰撞與間隙在**指令層**擋，不在物理：動作空間（`twin/space.py` → `design/space_server.mjs`，與網頁同一份 `web/motion` 程式）由 `host/safety.py` 在命令執行前認證；plant 只拒絕不是為目前動作空間封住的模型（簽章）。MuJoCo 的網格碰撞會用凸包，不拿來判零件干涉。**放開（失能）時物理上沒有零件接觸**：只有單邊的 R1 範圍擋著，曲柄鉸鏈不限位；home 附近放開會落在 R1 擋塊上（z −20.32），歪著放開會穿過底座（實測 yaw 40° 放開：0.5 s 後 z −307 mm、曲柄 −243°，主機 FK 失效 → `lost`）。接觸替身（contact proxies）另案進行中 | 接觸替身 |
 
 在馬達確定之前，**不要用這個模型做馬達選型**。開重力時 actuator 的力矩只是曲柄端、在佔位質量下的靜態保持力矩。

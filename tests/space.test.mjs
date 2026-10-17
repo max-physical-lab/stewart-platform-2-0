@@ -13,6 +13,7 @@ import { apply, compose, DEG, rotDist, screw } from '../web/kin/math.js';
 import { poseState } from '../web/kin/placement.js';
 import { makePlatform } from '../web/kin/platform.js';
 import { climb, crankObjective, run } from '../web/motion/extent.js';
+import { ERR } from '../web/motion/error.js';
 import { CLEAR } from '../web/motion/kinematic.js';
 import { makeSpace, spaceSignature, TOL } from '../web/motion/space.js';
 import { SCENARIOS } from '../web/sim/scenarios.js';
@@ -189,7 +190,8 @@ test('segment does not step over a thin wall in the plate\'s way', () => {
 
 test('motion_space.json is current and self-consistent', () => {
   const ms = JSON.parse(readFileSync(new URL('../web/assets/motion_space.json', import.meta.url)));
-  assert.equal(ms.signature, spaceSignature(rig, catalog, file), 'motion_space.json is stale: run `npm run space`');
+  assert.equal(ms.signature, spaceSignature(rig, catalog, file, CLEAR, ERR), 'motion_space.json is stale: run `npm run space`');
+  assert.deepEqual([ms.margin, ms.err], [CLEAR, ERR]); // the machine's space
   ms.extents.forEach((e, k) => {
     assert.ok(e.min < 0 && e.max > 0);
     assert.equal(e.at.min[k], e.min);

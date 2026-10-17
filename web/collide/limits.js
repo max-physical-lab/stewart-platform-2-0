@@ -184,19 +184,20 @@ export function makeLimits({ signature, table, partners = null }, rig, { catalog
     }
     extra = partners.table;
   }
-  // d (deg) into the row's sweep span, center ± 180 (joint rows: the CAD angle 0)
-  const past = (row, x) => {
+  // d (deg) into the row's sweep span, center ± 180 (joint rows: the CAD angle 0), s deg inside its ends
+  const past = (row, x, s) => {
     const c = row?.center ?? 0, d = c + ((((x - c + 180) % 360) + 360) % 360) - 180;
-    return row?.min && d < row.min.q ? row.min : row?.max && d > row.max.q ? row.max : null;
+    return row?.min && d < row.min.q + s ? row.min : row?.max && d > row.max.q - s ? row.max : null;
   };
-  function violations(legQ, { partners: withPartners = true } = {}) {
+  // slack: [leg][joint] rad each range shrinks by (motion/error.js), or null
+  function violations(legQ, { partners: withPartners = true, slack = null } = {}) {
     const out = [];
     legQ.forEach((q, leg) => q.forEach((x, j) => {
-      const d = x / DEG, { joint } = table[leg][j];
-      const lim = past(table[leg][j], d);
-      if (lim) out.push({ kind: 'joint', leg, joint, qDeg: d, limitDeg: lim.q, a: lim.a, b: lim.b });
-      const far = withPartners && extra && past(extra[leg][j], d);
-      if (far) out.push({ kind: 'joint', partner: true, leg, joint, qDeg: d, limitDeg: far.q, a: far.a, b: far.b });
+      const d = x / DEG, s = slack ? slack[leg][j] / DEG : 0, { joint } = table[leg][j];
+      const lim = past(table[leg][j], d, s);
+      if (lim) out.push({ kind: 'joint', leg, joint, qDeg: d, limitDeg: lim.q, slackDeg: s, a: lim.a, b: lim.b });
+      const far = withPartners && extra && past(extra[leg][j], d, s);
+      if (far) out.push({ kind: 'joint', partner: true, leg, joint, qDeg: d, limitDeg: far.q, slackDeg: s, a: far.a, b: far.b });
     }));
     return out;
   }

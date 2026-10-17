@@ -1,5 +1,6 @@
 """The motion space from Python (twin/space.py) is the JS one
-(design/space_server.mjs running web/motion)."""
+(design/space_server.mjs running web/motion); the plant refuses a model not
+constrained for it, and the host's scripts are the scenarios checked in it."""
 
 import numpy as np
 import pytest
@@ -30,6 +31,17 @@ def test_sessions_carry_their_own_pose():
     assert np.allclose(b.pose(), 0) and np.allclose(a.pose(), [0, 0, 20, 0, 0, 0])
     a.reset()
     assert np.allclose(a.pose(), 0)
+
+
+def test_a_path_stops_on_the_segment_that_leaves_the_space():
+    s = Space()
+    assert s.err == {"e": 1.5, "rho": 150} and s.margin == 1.5
+    p = s.certify_path([[0, 0, 20, 0, 0, 0], [0, -60, 20, 0, 0, 0], [0, 0, 0, 0, 0, 0]])
+    assert p.index == 1 and 0 < p.u < 1 and p.stop["type"] in ("clearance", "collision")
+    assert np.allclose(s.pose(), p.pose) and p.pose[2] == 20
+    assert s.certify_path([[0, 0, 0, 0, 0, 0]]).stop is None and s.check([0, 0, 0, 0, 0, 0]) is None
+    with pytest.raises(ValueError, match="no poses"):
+        s.certify_path(np.zeros((0, 6)))
 
 
 def test_slice_from_home_matches_the_r1_limit():
@@ -89,3 +101,4 @@ console.log(JSON.stringify(Object.fromEntries(Object.entries(SCENARIOS).map(([n,
         assert (s.label, s.duration) == (want["label"], want["duration"]), name
         got = [s.trajectory(u / 40 * s.duration) for u in range(41)]
         assert np.allclose(got, want["poses"], atol=1e-12), name
+

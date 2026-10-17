@@ -8,16 +8,20 @@
 //        the session moves to pose if it is feasible
 //   {"id", "op": "segment", "session", "to", "meshes"?} -> {"id", "pose", "u", "stop"}
 //        a walk (web/motion/space.js): the last feasible pose on the line
+//   {"id", "op": "path", "session", "poses"}          -> {"id", "pose", "index", "u", "stop"}
+//        walks the polyline through poses: the last feasible pose, on segment index
 //   {"id", "op": "slice", "session", "axis", "sign"}   -> {"id", "kinematic", "scan", "certify"}
 //        each {value, stop}: the feasible interval end along one axis
 //   {"id", "op": "state", "session"}                   -> {"id", "pose", "crankDeg"}
 // A stop is the violation (web/motion/kinematic.js) plus "text" (stopText).
-// Failures answer {"id", "error"}. First line: {"ready", "signature", "margin"}.
+// Failures answer {"id", "error"}. First line: {"ready", "signature", "margin", "err"}.
+// The machine's space: the operational error ERR (web/motion/error.js).
 //   node design/space_server.mjs
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { makeCollider } from '../web/collide/engine.js';
 import { makeLimits } from '../web/collide/limits.js';
+import { ERR } from '../web/motion/error.js';
 import { stopText } from '../web/motion/kinematic.js';
 import { makeSpace, spaceSignature } from '../web/motion/space.js';
 import { loadScene } from './scene.mjs';
@@ -25,7 +29,7 @@ import { loadScene } from './scene.mjs';
 const scene = await loadScene();
 const file = JSON.parse(readFileSync(new URL('../web/assets/joint_limits.json', import.meta.url)));
 const limits = makeLimits(file, scene.rig, { catalog: scene.catalog }); // stale -> throws (the client reports it)
-const space = makeSpace({ rig: scene.rig, collider: makeCollider(scene), limits });
+const space = makeSpace({ rig: scene.rig, collider: makeCollider(scene), limits, err: ERR });
 const sessions = new Map();
 let next = 0;
 
@@ -53,6 +57,11 @@ function answer({ op, session, ...a }) {
     const r = space.segment(P, vec(a.to, 6), { meshes: a.meshes ?? true });
     return { pose: r.pose, u: r.u, stop: stop(r.stop) };
   }
+  if (op === 'path') {
+    if (!Array.isArray(a.poses) || !a.poses.length) throw new Error(`want a non-empty list of poses, got ${JSON.stringify(a.poses)}`);
+    const r = space.certify(P, a.poses.map((p) => vec(p, 6)));
+    return { pose: r.pose, index: r.index, u: r.u, stop: stop(r.stop) };
+  }
   if (op === 'slice') {
     if (![0, 1, 2, 3, 4, 5].includes(a.axis) || ![-1, 1].includes(a.sign)) throw new Error(`axis 0..5 and sign ±1, got ${a.axis}, ${a.sign}`);
     const out = {};
@@ -63,7 +72,7 @@ function answer({ op, session, ...a }) {
 }
 
 const say = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
-say({ ready: true, signature: spaceSignature(scene.rig, scene.catalog, file), margin: space.margin });
+say({ ready: true, signature: spaceSignature(scene.rig, scene.catalog, file, space.margin, ERR), margin: space.margin, err: ERR });
 for await (const line of createInterface({ input: process.stdin })) {
   if (!line.trim()) continue;
   let req;
