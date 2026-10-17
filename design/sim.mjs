@@ -2,7 +2,7 @@
 //   node design/sim.mjs [--design r,beta[,e[,radius]]] [scenario[:key=value,…] …]   (default: all scenarios)
 //   --design: simulate a plate design variant instead of the built twin
 //   keys: rate (host Hz), speed (F5 RPM), acc (F5 0–255); assumptions:
-//   J0 (rotor inertia, g·cm²), fill (printed-part effective fill, 0–1),
+//   J0 (rotor inertia, g·cm²; the measured torque and power ceilings stay in N·m, W), fill (printed-part effective fill, 0–1),
 //   skew (seed: per-leg command delay drawn from the measured 1.7–2.8 ms,
 //   docs/hardware/servo42d-model.md K7)
 //   -> design/out/sim_<scenario>[_<key><value>…][_r<r>_b<beta>_e<e>[_R<radius>]].json: the design
@@ -29,6 +29,7 @@ function summary(name, res, mech) {
     crankRateMax: +max((r) => Math.max(...r.qd.map(Math.abs))).toFixed(3),
     motorRpmMax: +(max((r) => Math.max(...r.qd.map(Math.abs))) * mech.ratio * 60 / (2 * Math.PI)).toFixed(0),
     motorTorqueMax: +res.stats.peakTorque.toFixed(4), // over every DT step
+    driveLoadMax: +res.stats.peakLoad.toFixed(3), // peak |α_cmd|/ceiling(ω): 1 = saturated (torque or voltage limit)
     torqueRateRms: +res.stats.torqueRateRms.toFixed(1), // N·m/s: chatter at the host rate
     poseErrRms: [0, 1, 2, 3, 4, 5].map((k) => +Math.sqrt(L.reduce((s, r) => s + err(r)[k] ** 2, 0) / L.length).toFixed(4)),
     torqueLimit: +res.saturation.toFixed(4),
@@ -54,7 +55,7 @@ async function main() {
     scene = d; label = `_r${r}_b${beta}_e${e}${radius === undefined ? '' : `_R${radius}`}`;
   }
   const design = currentDesign(scene.rig); // recorded with every result
-  const servo = JSON.parse(readFileSync(new URL('../web/assets/servo.json', import.meta.url))).params;
+  const { params: servo0, fixed } = JSON.parse(readFileSync(new URL('../web/assets/servo.json', import.meta.url)));
   const P = makePlatform(scene.rig);
   mkdirSync(new URL('./out/', import.meta.url), { recursive: true });
   const names = argv.length ? argv : Object.keys(SCENARIOS);
@@ -73,6 +74,8 @@ async function main() {
       rotorInertia: J0 === undefined ? ASSUMED.rotorInertia : J0 * 1e-7,
       density: { ...ASSUMED.density, matte: fill === undefined ? ASSUMED.density.matte : PRINT.density * fill } });
     const t0 = Date.now();
+    const j = mech.rotorInertia, servo = J0 === undefined ? servo0
+      : { ...servo0, amax: fixed.tau_max / j, pacc: fixed.p_acc_W / j, pbrk: fixed.p_brk_W / j };
     const res = simulate({ P, mech, servo, ...sc, ...run });
     writeFileSync(new URL(`./out/sim_${tag}.json`, import.meta.url), JSON.stringify({ design, ...res }));
     console.log(JSON.stringify({ ...summary(tag, res, mech), ...(run.td ? { tdMs: run.td.map((v) => +(v * 1e3).toFixed(2)) } : {}), ms: Date.now() - t0 }));

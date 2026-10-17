@@ -22,7 +22,7 @@
 import { compose, DEG, poseT } from '../kin/math.js';
 import { inverse, matVec } from './linalg.js';
 import { makeDynamics } from './dynamics.js';
-import { makeServo } from './servo.js';
+import { ceiling, makeServo } from './servo.js';
 
 const HOME = [0, 0, 0, 0, 0, 0];
 const SI = [1e-3, 1e-3, 1e-3, DEG, DEG, DEG]; // pose unit -> m, rad
@@ -76,7 +76,8 @@ export function makeSim({ P, mech, servo, rate = 400, speed = 3000, acc = 0, td 
   // torque statistics over every DT step (samples alone alias with the host
   // rate): envelope since the last take, global peak, RMS of dτ/dt
   let lo = new Array(n).fill(Infinity), hi = new Array(n).fill(-Infinity);
-  let peak = 0, rough = 0, roughN = 0, prev = null;
+  // load: peak |α_cmd| / ceiling(ω) — 1 = the drive saturated (torque or voltage limit)
+  let peak = 0, load = 0, rough = 0, roughN = 0, prev = null;
 
   // One servo step at t = s·DT.
   function step() {
@@ -93,6 +94,7 @@ export function makeSim({ P, mech, servo, rate = 400, speed = 3000, acc = 0, td 
       lo[i] = Math.min(lo[i], tm); hi[i] = Math.max(hi[i], tm);
       if (t >= statsFrom) {
         peak = Math.max(peak, Math.abs(tm));
+        load = Math.max(load, Math.abs(alpha[i]) / ceiling(servo, alpha[i], N * qd[i]));
         if (prev) { rough += ((tm - prev[i]) / dt) ** 2; roughN++; }
       }
     }
@@ -129,7 +131,7 @@ export function makeSim({ P, mech, servo, rate = 400, speed = 3000, acc = 0, td 
 
   return { step, advance, state, takeEnvelope, steps: () => s, dt, ratio: N, q0,
     saturation: J0 * servo.amax,
-    stats: () => ({ peakTorque: peak, torqueRateRms: Math.sqrt(rough / Math.max(1, roughN)) }) };
+    stats: () => ({ peakTorque: peak, peakLoad: load, torqueRateRms: Math.sqrt(rough / Math.max(1, roughN)) }) };
 }
 
 // A whole run: settle at home, then follow trajectory(t) for `duration`;

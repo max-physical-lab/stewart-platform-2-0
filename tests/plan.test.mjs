@@ -8,7 +8,7 @@ import { makePlatform } from '../web/kin/platform.js';
 import { makeDynamics } from '../web/sim/dynamics.js';
 import { matVec } from '../web/sim/linalg.js';
 import { mechModel } from '../web/sim/params.js';
-import { budget, minJerk, planMove, streamBudget } from '../web/sim/plan.js';
+import { budget, ceilingShare, minJerk, planMove, streamBudget } from '../web/sim/plan.js';
 import { makeStreamFilter } from '../web/sim/setpoint.js';
 import { simulate } from '../web/sim/sim.js';
 import { loadScene } from '../design/scene.mjs';
@@ -43,8 +43,8 @@ function usage(plan) {
     P.solve(pose);
     const { M, g, h } = dyn.model(pose, qd), Mq = matVec(M, qdd);
     speed = Math.max(speed, ...qd.map((x) => Math.abs(x) / B.wMax));
-    torque = Math.max(torque, ...Mq.map((x, i) => (B.perTorque * Math.abs(x + h[i] + g[i])
-      + B.chatter * Math.abs(qd[i])) / B.aMax));
+    torque = Math.max(torque, ...Mq.map((x, i) => ceilingShare(B, B.perTorque * Math.abs(x + h[i] + g[i])
+      + B.chatter * Math.abs(qd[i]), Math.abs(qd[i]))));
   }
   return { speed, torque };
 }
@@ -65,7 +65,7 @@ test('a full-speed planned move runs on the simulator without saturating the ser
   const p = planMove(ctx(), FROM, TO, 1);
   const res = simulate({ P: makePlatform(scene.rig), mech, servo, rate: 800,
     trajectory: p.trajectory, duration: p.T + 0.25 });
-  assert.ok(res.stats.peakTorque < res.saturation, `peak ${res.stats.peakTorque} of ${res.saturation}`);
+  assert.ok(res.stats.peakLoad < 1, `peak ${res.stats.peakLoad} of the drive ceiling`);
   const last = res.log.at(-1), err = Math.hypot(...last.pose.slice(0, 3).map((x, k) => x - TO[k]));
   assert.ok(err < 0.05, `settled translation error ${err} mm`);
 });

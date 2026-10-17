@@ -6,9 +6,15 @@
 // F5 frame semantics: speed (RPM) caps the speed reference, acc = 0 jumps
 // the reference to the target, acc > 0 runs a time-optimal trapezoid at
 // p.acc × 20000/(256 − acc) RPM/s (MKS formula, scale fitted) re-planned
-// every step.
+// every step. The drive's torque falls with speed (voltage limit): |α_cmd| ≤
+// min(A_MAX, P/|ω|) with P = pacc while α_cmd·ω > 0 (accelerating), pbrk when
+// braking (α-units: rad²/s³ = W/J0).
 const RPM = (2 * Math.PI) / 60;
 const clip = (x, lim) => Math.min(Math.max(x, -lim), lim);
+
+// Acceleration ceiling (rad/s²) at shaft speed ω for a command of sign a.
+export const ceiling = (p, a, omega) =>
+  Math.min(p.amax, (a * omega > 0 ? p.pacc : p.pbrk) / Math.max(Math.abs(omega), 1e-6));
 
 export const f5Slew = (acc) => (acc === 0 ? Infinity : (20000 / (256 - acc)) * RPM);
 
@@ -32,7 +38,8 @@ export function makeServo(p, theta0 = 0) {
       r += rd * p.dt;
     }
     const w = clip(p.kp * (r - theta) + p.ff * rd, v);
-    return clip(p.kv * (w - omega), p.amax);
+    const a = p.kv * (w - omega);
+    return clip(a, ceiling(p, a, omega));
   }
 
   return { command, step, reference: () => ({ r, rd }) };

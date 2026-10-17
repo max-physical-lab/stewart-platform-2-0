@@ -15,8 +15,11 @@ export const ASSUMED = {
     clear: 1190, // acrylic moving plate
     belt: 1200, // GT2 belt: polyurethane/neoprene with glass cords
   },
-  // 42-size stepper, 40 mm body (CAD: stepper volume / 42² face ≈ 37–40 mm)
-  rotorInertia: 54e-7, // kg·m², J0 (typical 42×40 datasheets 54–57 g·cm²)
+  // Rotor J0, MEASURED on the printed-load bench (docs/hardware/servo42d-model.md §9):
+  // rotor + part = 293 g·cm² (collinear 1 A coin fit) minus the 10.0 g part at
+  // uniform density = 129. The part's real density distribution puts J0 in 80–165.
+  // Must match servo.json "fixed.j0": the torque ceiling is J0·A_MAX = 0.38 N·m.
+  rotorInertia: 129e-7, // kg·m²
   stageEfficiency: 0.95, // GT2 belt stage (typ. 0.95–0.98)
   payload: { m: 0, c: [0, 0, 20] }, // kg, mm above the plate center at home
 };
