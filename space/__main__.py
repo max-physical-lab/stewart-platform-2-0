@@ -5,6 +5,8 @@
     limits [out.json]        sweep every joint's geometric range and the partners
                              of A and R3 at the clearance -> web/assets/joint_limits.json
                              (was design/limits.mjs)
+    space [--workers N] [out.json]   the extremes and home -> web/assets/motion_space.json
+                             (was design/space.mjs)
 """
 
 from __future__ import annotations
@@ -76,5 +78,13 @@ if __name__ == "__main__":
         collide(rest)
     elif cmd == "limits":
         limits(rest)
+    elif cmd == "space":
+        from .pipeline import default_workers, motion_space
+        n = default_workers()
+        if "--workers" in rest:
+            at = rest.index("--workers")
+            n = int(rest[at + 1])
+            del rest[at:at + 2]
+        motion_space(n, *(Path(a) for a in rest[:1]))
     else:
         sys.exit(__doc__)
