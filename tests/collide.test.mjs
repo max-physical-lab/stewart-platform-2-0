@@ -59,8 +59,8 @@ test('non-adjacent bodies are not exempted: R2 swung to 112° drives rod_yoke in
   assert.ok(hits.some((c) => /leg_0\/mount\//.test(c.a + c.b) && /leg_0\/rod_yoke\//.test(c.a + c.b)));
 });
 
-test('splitting long tilted facets changes no report, only the BVH', () => {
-  const whole = makeCollider({ ...scene, split: Infinity });
+test('collision meshes (face-aligned frame, split slivers) change no report, only the BVH', () => {
+  const whole = makeCollider({ ...scene, prepare: false });
   const P = makePlatform(rig);
   const states = [cadState(rig), sweptState(rig, 0, rig.chain.indexOf('R2'), 112)];
   for (const pose of [[0, 0, 0, 0, 0, 0], [5, 3, 10, 4, -3, 6], [0, 0, -20, 10, 0, 0], [-15, 10, 5, -6, 8, 18]]) {
@@ -69,10 +69,17 @@ test('splitting long tilted facets changes no report, only the BVH', () => {
     assert.ok(r.ok, `pose ${pose}`);
     states.push(poseState(rig, r));
   }
+  // float32 vertices re-expressed in the part frame: clearances agree to 1e-4 mm
   const sig = (rep) => [rep.collisions.map((c) => `${c.kind} ${c.a} ${c.b}`).sort(),
-    rep.near.map((n) => `${n.kind} ${n.a} ${n.b} ${n.d.toFixed(6)}`).sort()];
-  for (const st of states) assert.deepEqual(sig(C.check(st, { margin: 3 })), sig(whole.check(st, { margin: 3 })));
-  // the split rod is the same surface, with no tilted facet longer than 20 mm
+    rep.near.map((n) => `${n.kind} ${n.a} ${n.b}`).sort()];
+  const gaps = (rep) => new Map(rep.near.map((n) => [`${n.a} ${n.b}`, n.d]));
+  for (const st of states) {
+    const [a, b] = [C, whole].map((x) => x.check(st, { margin: 3 }));
+    assert.deepEqual(sig(a), sig(b));
+    const gb = gaps(b);
+    for (const [k, d] of gaps(a)) assert.ok(Math.abs(d - gb.get(k)) < 1e-4, `${k}: ${d} vs ${gb.get(k)}`);
+  }
+  // the rod's collision mesh is the same surface
   const area = (g) => {
     const p = g.attributes.position, idx = g.index, n = idx ? idx.count : p.count;
     let s = 0;
@@ -87,5 +94,4 @@ test('splitting long tilted facets changes no report, only the BVH', () => {
   const [src, cut] = [whole, C].map((x) => x.parts.find((p) => p.id === rod).geometry);
   assert.notEqual(src, cut);
   assert.ok(Math.abs(area(cut) - area(src)) < 1e-6 * area(src));
-  assert.throws(() => makeCollider({ ...scene, split: 0 }), /split 0/);
 });

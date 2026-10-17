@@ -57,7 +57,11 @@ uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]   # 力學圖（學
 - **頂板的孔不能單獨分組**：18 個孔有 9 種等邊三角形分法；哪三孔屬於哪個頂座，只能由鎖合結果決定（`rig.json` 的 `legs[i].plate_holes`）。
 - **碰撞的「設計接觸」**：同一腿內，接觸點落在關節軸承區（半徑 14 mm、軸向 ±55 mm）內才算設計介面。U 型叉兩端各有一顆軸承，距中心 48 mm，軸向範圍太短會在個別腿上誤報。
 - three-mesh-bvh 的 `closestPointToGeometry`：第二個點在**另一個幾何的座標系**；`maxThreshold` 只用來剪枝，回傳的距離可能大於它，要自己再過濾一次。
-- **斜放的細長三角面會讓 BVH 失效**：它的包圍盒遠大於它本身，會和鄰件的每個節點都重疊。連桿 99 mm 的長條面對上 15.6k 面的齒形輸出輪，曾經吃掉一次檢查 92 % 的時間（390 ms/姿態）。`engine.js` 會把超過 `SPLIT`（20 mm）且不垂直於座標軸的面對半切開。曲面不變，所以接觸與間隙完全相同（`tests/collide.test.mjs` 有比對）。平行面相距略大於門檻時（例如 fork 和頂板相距 2.0 mm），BVH 一樣剪不掉。效能問題先用 `C.check({only})` 逐對量測，不要用猜的。
+- **BVH 的包圍盒對齊網格座標軸，零件歪著放就會失效**，有兩種情形：
+  - 斜放的細長面：包圍盒遠大於面本身，會和鄰件的每個節點重疊。連桿 99 mm 的長條面對上 15.6k 面的齒形輸出輪，曾經佔一次檢查 92 % 的時間（390 ms/姿態）。
+  - 在 CAD 座標裡歪著的平行面：fork 在頂板下 2.0 mm，略大於 1.5 mm 門檻，卻剪不掉，佔 37 ms 中的 20 ms。
+  
+  `engine.js` 的 `collisionMesh` 會先把每個零件轉到它自己的面對齊座標（`faceFrame`），再把超過 `SPLIT`（20 mm）的斜面對半切開。曲面不變，所以報告不變（`tests/collide.test.mjs` 對照原網格）；`prepare: false` 是對照組。效能問題先用 `C.check({only})` 逐對量測，不要用猜的。
 - Three r160：切換 `material.transparent` 後必須設 `material.needsUpdate = true`，否則淡化不會生效。
 - **奇數腿的馬達座是鏡像件**（det −1）：齒輪箱配準必須允許反射，整組鏡像安裝（`gearbox.register`、`_moved`）。簡化 CAD 的 `motor_block` 和齒輪箱 Base 是同一個實體，是配準的基準。
 - 皮帶輪的軸要用離質心最近的圓柱軸，**不能用質心**（平面、頂絲讓質心偏軸）。

@@ -1,7 +1,8 @@
 // Top-plate design study over (r, β) — plate joint radius and pair half-angle
 // — optionally with a crank extension e. Every design gets, on worker threads:
 //   coverage    evaluate.mjs: rays through the task workspace, collisions,
-//               joint ranges, reach (expensive: ~1 min per design)
+//               joint ranges, reach (the cost: ~5 s per design on 32 rays,
+//               ~1 min on 212 rays at refine 6)
 //   full model  fullmodel.mjs: stiffness, acceleration, speed, gravity,
 //               resolution with the geared SERVO42D drives (~1 s), worst
 //               case over the task poses (`full`) and, with coverage, over

@@ -59,7 +59,7 @@ async function main() {
   const P = makePlatform(scene.rig), dyn = makeDynamics(P, mech), rig = scene.rig;
   const tauMotor = mech.rotorInertia * servo.amax; // drive's torque ceiling as fitted
   const limits = makeLimits(JSON.parse(readFileSync(new URL('../web/assets/joint_limits.json', import.meta.url))), rig);
-  const cov = evaluate(rig, makeCollider(scene), limits, directions()); // ~1 min
+  const cov = evaluate(rig, makeCollider(scene), limits, directions()); // ~5 s
   const poses = reachPoses(cov.rays);
   const samples = [], q0 = P.solve([0, 0, 0, 0, 0, 0]).legs.map((l) => l.q[0]);
   let skipped = 0;

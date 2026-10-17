@@ -17,53 +17,83 @@ import { MeshBVH } from 'three-mesh-bvh';
 export const ZONE = { radial: 14, axial: 55 };
 const MAX_SEGS = 400; // contact segments kept per pair (all are counted)
 
-// mm: facets longer than this and tilted to the part's axes are halved at their
-// longest edge until they are not. The surface is the same, so contacts and
-// clearances are too; only the BVH changes. A long facet at an angle to the
-// axes has a box far larger than itself that overlaps every node of a nearby
-// part: the rod's 99 mm slivers against the toothed output pulley were 92 % of
-// a check. Facets normal to an axis have flat boxes and stay whole (splitting
-// the plate's 137 mm fan only adds nodes). Infinity = the meshes as loaded.
+// Collision meshes. A BVH bounds facets with boxes aligned to the mesh axes,
+// so two things make it slow, and both are fixed here without changing the
+// surface (so contacts and clearances are unchanged; only the BVH is):
+// - The mesh is expressed in the part's own face-aligned frame (faceFrame).
+//   In CAD coordinates a tilted part's faces cut its boxes at an angle, so a
+//   face that is parallel to another part's face, just beyond the margin, cannot
+//   be pruned. Example: a fork 2.0 mm under the plate was 20 ms of a 37 ms check.
+// - Facets longer than SPLIT mm that are tilted in that frame are halved at their
+//   longest edge until they are not. Such a sliver's box is far larger than the
+//   facet and overlaps every nearby node: the rod's 99 mm slivers against the
+//   toothed output pulley were 92 % of a check.
 export const SPLIT = 20;
 const AXIAL = 0.9999; // |n·axis| above which a facet counts as normal to that axis
-const split = new Map(); // SPLIT value -> WeakMap(source geometry -> collision geometry)
+const BIN = 2000; // facet normals binned to 1/BIN to find a part's planar faces
 
-// The collision mesh of a geometry: itself when no facet needs splitting.
-// Cached per source object, so a geometry must not change once collided.
-function collisionGeometry(g, L) {
-  if (L === Infinity) return g;
-  if (!split.has(L)) split.set(L, new WeakMap());
-  const cache = split.get(L);
-  if (cache.has(g)) return cache.get(g);
-  const pos = g.attributes.position, idx = g.index, n = idx ? idx.count : pos.count;
-  const at = (k) => [pos.getX(k), pos.getY(k), pos.getZ(k)];
-  const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
-  const axial = (a, b, c) => {
-    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-    const m = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    const len = Math.hypot(...m);
-    return len > 0 && Math.max(...m.map(Math.abs)) > AXIAL * len;
-  };
-  const out = [];
-  let changed = false;
+const facets = (g) => {
+  const pos = g.attributes.position, idx = g.index, n = idx ? idx.count : pos.count, out = [];
   for (let t = 0; t < n; t += 3) {
-    const stack = [[0, 1, 2].map((j) => at(idx ? idx.getX(t + j) : t + j))];
+    out.push([0, 1, 2].map((j) => new Vector3().fromBufferAttribute(pos, idx ? idx.getX(t + j) : t + j)));
+  }
+  return out;
+};
+const normal = ([a, b, c]) => new Vector3().subVectors(b, a).cross(new Vector3().subVectors(c, a));
+
+// Rigid frame of a part (local -> CAD), origin at its box center: z = the
+// normal of its largest planar face (facets binned by normal, area-weighted),
+// x = the largest one perpendicular to that.
+export function faceFrame(g) {
+  const bins = new Map();
+  for (const f of facets(g)) {
+    const m = normal(f), area = m.length() / 2;
+    if (!(area > 0)) continue;
+    m.normalize();
+    const k = [m.x, m.y, m.z].find((x) => Math.abs(x) > 1e-6);
+    if (k < 0) m.negate();
+    const key = `${Math.round(m.x * BIN)},${Math.round(m.y * BIN)},${Math.round(m.z * BIN)}`;
+    const b = bins.get(key) ?? { area: 0, n: new Vector3() };
+    b.area += area;
+    b.n.addScaledVector(m, area);
+    bins.set(key, b);
+  }
+  const faces = [...bins.values()].sort((p, q) => q.area - p.area).map((b) => b.n.normalize());
+  const z = faces[0] ?? new Vector3(0, 0, 1);
+  const x = (faces.find((n) => Math.abs(n.dot(z)) < 2e-3)
+    ?? (Math.abs(z.x) < 0.9 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0))).clone();
+  x.addScaledVector(z, -x.dot(z)).normalize();
+  g.computeBoundingBox();
+  return new Matrix4().makeBasis(x, new Vector3().crossVectors(z, x), z)
+    .setPosition(g.boundingBox.getCenter(new Vector3()));
+}
+
+const meshes = new WeakMap(); // source geometry -> {geometry, F}
+
+// The collision mesh of a source geometry and its frame F (local -> CAD).
+// Cached per source object, so a geometry must not change once collided.
+function collisionMesh(g) {
+  if (meshes.has(g)) return meshes.get(g);
+  const F = faceFrame(g), inv = F.clone().invert(), out = [];
+  const axial = (f) => {
+    const m = normal(f), len = m.length();
+    return len > 0 && Math.max(Math.abs(m.x), Math.abs(m.y), Math.abs(m.z)) > AXIAL * len;
+  };
+  for (const f of facets(g)) {
+    const stack = [f.map((p) => p.applyMatrix4(inv))];
     while (stack.length) {
-      const [a, b, c] = stack.pop(), e = [d2(a, b), d2(b, c), d2(c, a)], m = Math.max(...e);
-      if (m <= L * L || axial(a, b, c)) { out.push(...a, ...b, ...c); continue; }
-      changed = true;
+      const t = stack.pop(), [a, b, c] = t, e = [a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)];
+      const m = Math.max(...e);
+      if (m <= SPLIT || axial(t)) { for (const p of t) out.push(p.x, p.y, p.z); continue; }
       const [p, q, r] = [[a, b, c], [b, c, a], [c, a, b]][e.indexOf(m)];
-      const mid = p.map((x, i) => (x + q[i]) / 2);
+      const mid = new Vector3().addVectors(p, q).multiplyScalar(0.5);
       stack.push([p, mid, r], [mid, q, r]);
     }
   }
-  let res = g;
-  if (changed) {
-    res = new BufferGeometry();
-    res.setAttribute('position', new Float32BufferAttribute(out, 3));
-  }
-  cache.set(g, res);
-  return res;
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(out, 3));
+  meshes.set(g, { geometry, F });
+  return meshes.get(g);
 }
 
 const mat = ({ R, t }) => new Matrix4().set(
@@ -101,19 +131,19 @@ function pairKind(a, b) {
 }
 
 // geometries: Map part id -> BufferGeometry in CAD coordinates (not changed
-// afterwards: BVHs and split meshes are cached on them).
-export function makeCollider({ geometries, catalog, rig, zone = ZONE, split: L = SPLIT }) {
-  if (!(L > 0)) throw new Error(`split ${L} mm: want > 0 (Infinity = no splitting)`);
+// afterwards: BVHs and collision meshes are cached on them). prepare: false =
+// test the meshes as loaded, in CAD coordinates (slow; the reference).
+export function makeCollider({ geometries, catalog, rig, zone = ZONE, prepare = true }) {
   const v = new Vector3(), c = new Vector3(), w = new Vector3();
   const classify = classifier(rig);
   // collide: false = parts enclosed by another that is tested (gearbox internals)
   const parts = catalog.parts.filter((e) => e.collide !== false).map((e) => {
     const source = geometries.get(e.id);
     if (!source) throw new Error(`no mesh for part ${e.id} (${e.name})`);
-    const geometry = collisionGeometry(source, L);
+    const { geometry, F } = prepare ? collisionMesh(source) : { geometry: source, F: new Matrix4() };
     if (!geometry.boundsTree) geometry.boundsTree = new MeshBVH(geometry);
     geometry.computeBoundingBox();
-    return { id: e.id, name: e.name, geometry, ...classify(e.id, e.name) };
+    return { id: e.id, name: e.name, geometry, F, ...classify(e.id, e.name) }; // F: mesh -> CAD
   });
   const joints = rig.legs.map((g) => g.joints.map((j) => ({ p: new Vector3(...j.point),
     w: new Vector3(...j.dir) })));
@@ -126,7 +156,7 @@ export function makeCollider({ geometries, catalog, rig, zone = ZONE, split: L =
     if (!J) return false;
     const pos = p.geometry.attributes.position;
     for (let n = 0; n < pos.count; n++) {
-      v.fromBufferAttribute(pos, n).sub(J.p);
+      v.fromBufferAttribute(pos, n).applyMatrix4(p.F).sub(J.p);
       const along = v.dot(J.w);
       if (Math.abs(along) > zone.axial || v.addScaledVector(J.w, -along).length() > zone.radial) {
         return false;
@@ -211,7 +241,7 @@ export function makeCollider({ geometries, catalog, rig, zone = ZONE, split: L =
     const M = parts.map((p) => {
       const T = state.place.get(p.id);
       if (!T) throw new Error(`no placement for ${p.name}`);
-      return mat(T);
+      return mat(T).multiply(p.F);
     });
     const legM = state.legT.map((ts) => ts.map(mat));
     const box = parts.map((p, i) => new Box3().copy(p.geometry.boundingBox)
