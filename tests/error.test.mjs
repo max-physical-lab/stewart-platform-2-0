@@ -26,7 +26,8 @@ const unit = () => { const v = [rnd(), rnd(), rnd()]; return v.map((x) => x / no
 
 // A pose of the error ball around `pose`: λ of it a translation, the rest a rotation about the center.
 function inBall(pose) {
-  const lam = Math.random() < 0.3 ? Math.round(Math.random()) : Math.random(), d = unit(), w = unit();
+  const u = () => (rnd() + 1) / 2; // seeded, in [0, 1)
+  const lam = u() < 0.3 ? Math.round(u()) : u(), d = unit(), w = unit();
   const R = mul3(rot(w, ((1 - lam) * ERR.e) / ERR.rho), poseT(pose, rig.platform.center).R);
   return [...pose.slice(0, 3).map((x, k) => x + lam * ERR.e * d[k]), ...eulerOf(R)];
 }

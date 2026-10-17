@@ -10,7 +10,7 @@ their platforms and raise SpaceError from then on; a new Space starts a new
 server.
 
     s = Space()
-    w = s.segment([0, -60, 0, 0, 0, 0])   # Walk(pose≈[0, -44.5, …], u≈0.74, stop={…, 'text': …})
+    w = s.segment([0, -60, 0, 0, 0, 0])   # Walk(pose≈[0, -43.0, …], u≈0.72, stop={…, 'text': …})
 
 Poses are [x, y, z mm, roll, pitch, yaw deg] relative to zero (pose 0, web/kin; home, the rest pose, is motion_space.json's).
 A stop is the violation that ends a walk (web/motion/kinematic.js), with

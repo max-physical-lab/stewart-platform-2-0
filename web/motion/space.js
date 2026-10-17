@@ -43,7 +43,7 @@ export const SCAN = 4; // mm: a slice's first mesh pass (finds what stops it; a 
 // collider: collide/engine.js (null: the kinematic side only); limits:
 // collide/limits.js (its partner ranges count at the margin they were swept
 // with; at another margin the meshes decide those pairs); err: error.js
-// {e, rho} (the machine: ERR, from motion_space.json; null: design studies).
+// {e, rho} (the machine: error.js ERR, recorded in motion_space.json; null: design studies).
 export function makeSpace({ rig, collider = null, limits = null, margin = CLEAR, step = margin / 2, err = null }) {
   const partners = Boolean(limits?.partners && limits.margin === margin);
   const probe = (k) => collider.probe(k.st, { margin, limits, err: k.dq && { dq: k.dq, ext: k.ext } });
@@ -188,6 +188,7 @@ export function makeSpace({ rig, collider = null, limits = null, margin = CLEAR,
   // pose, on segment `index` (to poses[index]) at u of its way. A generator
   // like walk; P ends at that pose.
   function* path(P, poses) {
+    if (!poses.length) throw new Error('path: no poses');
     let last = { pose: P.last(), u: 0, stop: null }, index = 0;
     for (; index < poses.length; index++) {
       last = yield* walk(P, poses[index]);

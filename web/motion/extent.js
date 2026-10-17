@@ -1,11 +1,11 @@
 // Extremes of the motion space (design/space.mjs → motion_space.json): the
-// largest value of an objective over the poses reachable from home, by a
+// largest value of an objective over the poses reachable from zero (pose 0), by a
 // pattern search that slides along the boundary — a local optimum, so a
 // lower bound of the true extreme. From the current pose p:
 // push along the objective's gradient while it improves; then for each pose
 // coordinate and sign, slide h along it and push again, keeping the first
 // that ends higher; when none does, h halves. Every move is a walk
-// (space.js), so the optimum is reached continuously from home on the
+// (space.js), so the optimum is reached continuously from zero on the
 // tracked IK branch, and the path to it is kept (a pass with the meshes
 // re-walks the kinematic optimum's path before searching on its own).
 // A generator: yields after each walk (time slicing); `run` finishes it.

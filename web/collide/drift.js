@@ -20,7 +20,7 @@
 // collide/probe.js applies them; parts are the collider's.
 import { Vector3 } from 'three';
 import { ConvexHull } from 'three/addons/math/ConvexHull.js';
-import { add, apply, compose, dot, mul3, mv3, norm, sub, T_ID, tr3 } from '../kin/math.js';
+import { add, apply, compose, dot, mul3, mv3, norm, sub, tr3 } from '../kin/math.js';
 import { poseState } from '../kin/placement.js';
 import { both, hull } from '../motion/error.js';
 
@@ -120,7 +120,11 @@ export function makeDrift(rig, parts) {
   const hullOf = (i) => { if (!hulls.has(i)) hulls.set(i, hullPoints(parts[i])); return hulls.get(i); };
   const pad = new Float64Array(parts.length), rels = new Map();
   let at = null; // per extreme (index 0: the pose itself): placement.js states
-  const T = (s, i) => s.place.get(parts[i].id) ?? T_ID;
+  const T = (s, i) => {
+    const t = s.place.get(parts[i].id);
+    if (!t) throw new Error(`drift: no placement for ${parts[i].name}`);
+    return t;
+  };
   // k's placement in i's frame, per state of `at`
   const relOf = (i, k) => {
     const key = i * parts.length + k;
@@ -210,7 +214,7 @@ export function makeDrift(rig, parts) {
       if (dot(v, v) < 1e-18) return null;
     }
     const n = norm(v);
-    return v.map((x) => x / n);
+    return n < 1e-9 ? null : v.map((x) => x / n); // touching hulls: no axis
   }
 
   // The gap's own first-order closure (mm): d0 the pair's distance here,

@@ -129,6 +129,7 @@ export function makeProbe({ rig, parts, pairs, placed, inZone, withPartners, tab
   let culprit = -1; // the pair that hit last: tried first (a bisection keeps hitting it)
   const drift = makeDrift(rig, parts), LOOSE = 0.01; // mm: a slab this close to the distance is its closure
   function probe(state, { margin = CLEAR, limits = null, err = null } = {}) {
+    if (err && !limits) throw new Error('probe: the operational error needs the joint tables (limits): adjacent bodies have no slack without them');
     // closestPointToGeometry finds nothing at a 0 threshold: a contact is a distance under the margin
     if (!(margin > 0)) throw new Error(`probe margin ${margin}: want > 0`);
     const partners = withPartners(limits, margin);

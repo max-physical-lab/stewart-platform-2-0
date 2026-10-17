@@ -45,3 +45,18 @@ test('motion_space.json: home is (0, 0, z0) with the widest certified cone it me
     assert.ok(b.cone <= run(tilt(kin, kin.platform(), b.z0)).cone + 1e-6, `z0 ${b.z0}`);
   }
 });
+
+test('tilt leaves P at its base, also when abandoned; an unreachable base says why', () => {
+  const base = [0, 0, 30, 0, 0, 0];
+  const P = kin.platform();
+  run(tilt(kin, P, 30, { directions: 6 }));
+  assert.deepEqual(P.last(), base);
+  const Q = kin.platform(), g = tilt(kin, Q, 30);
+  let n = 0;
+  while (n < 40 && !g.next().done) n++;
+  g.return();
+  assert.deepEqual(Q.last(), base);
+  const far = run(tilt(kin, kin.platform(), 200));
+  assert.equal(far.stop.type, 'reach');
+  assert.equal(far.cone, undefined);
+});

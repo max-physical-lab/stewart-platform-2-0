@@ -27,6 +27,7 @@ const file = JSON.parse(readFileSync(new URL('../web/assets/joint_limits.json', 
 const joints = makeLimits(file, rig); // joint tables only: the partner pairs stay on the meshes
 const limits = makeLimits(file, rig, { catalog });
 const space = makeSpace({ rig, collider: C, limits });
+const machine = makeSpace({ rig, collider: C, limits, err: ERR }); // what the host streams in
 const HOME = [0, 0, 0, 0, 0, 0];
 
 // Deterministic poses over a box wider than the motion space (many violate).
@@ -215,7 +216,7 @@ test('a climb lands where a fine walk along its path lands (no crank branch chan
   assert.ok(Math.abs(R.lastQ()[2][0] - P.lastQ()[2][0]) < 1e-9, `${R.lastQ()[2][0] / DEG} vs ${P.lastQ()[2][0] / DEG}`);
 });
 
-test('every scripted scenario stays in the motion space, about home and about zero', () => {
+test('every scripted scenario stays in the machine\'s motion space, about home and about zero', () => {
   // host/scripts.py streams them ungated (tests/test_space.py pins the two
   // together) as offsets from wherever its move home ends: motion_space.json's
   // home, or zero where the host still homes to zero; MuJoCo's R1 range is
@@ -223,6 +224,7 @@ test('every scripted scenario stays in the motion space, about home and about ze
   // far) is certified by walking to its two farthest points; any other is
   // walked sample to sample (1 ms).
   const { home } = JSON.parse(readFileSync(new URL('../web/assets/motion_space.json', import.meta.url)));
+  assert.ok(home, 'motion_space.json has no home: run `npm run space`');
   for (const base of [home.pose, HOME]) {
     for (const [name, sc] of Object.entries(SCENARIOS)) {
       const poses = [];
@@ -234,9 +236,9 @@ test('every scripted scenario stays in the motion space, about home and about ze
         : line ? [Math.max(0, ...along), Math.min(0, ...along)].map((s) => [far.map((x) => (s * x) / n)]) : [poses];
       for (const targets of route) {
         const P = makePlatform(rig);
-        assert.equal(space.segment(P, base).stop, null, `zero → ${base}`);
+        assert.equal(machine.segment(P, base).stop, null, `zero → ${base}`);
         for (const want of targets.map((p) => p.map((x, k) => base[k] + x))) {
-          const r = space.segment(P, want);
+          const r = machine.segment(P, want);
           assert.equal(r.stop, null, `${name} → ${want.map((x) => x.toFixed(2))}: ${JSON.stringify(r.stop)}`);
         }
       }

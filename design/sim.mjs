@@ -59,7 +59,9 @@ async function main() {
   }
   const design = currentDesign(scene.rig); // recorded with every result
   const { params: servo0, fixed } = JSON.parse(readFileSync(new URL('../web/assets/servo.json', import.meta.url)));
-  const { home: { pose: home } } = JSON.parse(readFileSync(new URL('../web/assets/motion_space.json', import.meta.url)));
+  const space = JSON.parse(readFileSync(new URL('../web/assets/motion_space.json', import.meta.url)));
+  if (!space.home) throw new Error('motion_space.json has no home: run `npm run space`');
+  const home = space.home.pose;
   const P = makePlatform(scene.rig);
   mkdirSync(new URL('./out/', import.meta.url), { recursive: true });
   const names = argv.length ? argv : Object.keys(SCENARIOS);

@@ -1,5 +1,5 @@
 // Whole platform: pose -> per-leg joint vectors + body transforms.
-// Pose = [x,y,z mm, roll,pitch,yaw deg] relative to home (level plate, every
+// Pose = [x,y,z mm, roll,pitch,yaw deg] relative to zero (level plate, every
 // crank at its CAD angle), rotating about the centroid of the six upper
 // gimbal centers. Mounts are bolted to the plate: mount i sits at Tp·M_i,
 // where M_i (rig.json legs[i].mount) takes it from its CAD placement to home.

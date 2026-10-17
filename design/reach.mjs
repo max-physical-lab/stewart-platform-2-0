@@ -1,6 +1,6 @@
 // Is a pose in the motion space, and how far can each axis move from it?
 //   node design/reach.mjs x,y,z,roll,pitch,yaw [--kinematic] [--no-err]
-// Walks from home along the straight line (web/motion/space.js segment):
+// Walks from zero (pose 0) along the straight line (web/motion/space.js segment):
 // where it stops and why; then from the pose it reached, each axis's
 // feasible interval (slice; certified, or IK and tables only with
 // --kinematic). The machine's space (the operational error ERR, web/motion/

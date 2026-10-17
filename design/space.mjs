@@ -1,6 +1,6 @@
 // The motion space's extremes -> web/assets/motion_space.json (after
 // `npm run limits`; part of `npm run space`). Each pose axis and each
-// crank angle, both ways, is climbed from home (design/space_worker.mjs,
+// crank angle, both ways, is climbed from zero, pose 0 (design/space_worker.mjs,
 // in parallel; web/motion/extent.js: a local optimum, so a lower bound):
 //   extents[axis]  {min, max, at: {min, max}, by: {min, max}, stop: {min, max}}
 //                  mm / deg, every other coordinate free: the farthest
@@ -57,17 +57,19 @@ const base = (z0) => pool.run({ home: z0 }).then((r) => {
     : `cone ${r.cone.toFixed(2)}° (φ ${r.worst.phi}°: ${stopText(r.worst.stop)}), area ${r.area.toFixed(0)} deg²`, `${(r.ms / 1000).toFixed(1)} s`);
   return r;
 });
-const [results, coarse] = await Promise.all([
+const refined = (coarse) => { // around the best coarse base, while the extents still run
+  const z1 = best(coarse).z0;
+  return Promise.all([-2.5, -1.25, 1.25, 2.5].map((d) => z1 + d).filter((z) => z >= 0).map(base))
+    .then((fine) => [...coarse, ...fine].sort((a, b) => a.z0 - b.z0));
+};
+const [results, bases] = await Promise.all([
   Promise.all(tasks.map((objective) => pool.run({ objective }).then((r) => {
     console.log(label(objective).padEnd(10), fmt(r.value).padStart(9),
       `(kinematic ${fmt(r.passes.kinematic)}, scan ${fmt(r.passes.mesh)})`, stopText(r.stop), `${(r.ms / 1000).toFixed(1)} s`);
     return { objective, ...r };
   }))),
-  Promise.all(Array.from({ length: 13 }, (_, i) => base(5 * i))),
+  Promise.all(Array.from({ length: 13 }, (_, i) => base(5 * i))).then(refined),
 ]);
-const z1 = best(coarse).z0;
-const bases = [...coarse, ...await Promise.all([-2.5, -1.25, 1.25, 2.5].map((d) => z1 + d).filter((z) => z >= 0).map(base))]
-  .sort((a, b) => a.z0 - b.z0);
 await pool.close();
 const h = best(bases);
 const home = { pose: [0, 0, h.z0, 0, 0, 0], cone: +fmt(h.cone), area: +h.area.toFixed(1),

@@ -8,9 +8,10 @@
 // (roll, pitch) from the base, walked through the motion space; among bases
 // within TIE of the best cone, the largest tilt area wins (the cone is flat
 // over tens of mm of z0 where one pair of parts binds it).
-//   tilt(space, P, z0): a generator (yields after each direction) ->
-//     {z0, cone, area, reach: [deg per direction], worst: {phi, stop}}, or
-//     {z0, stop} if the base itself cannot be reached; P starts at zero.
+//   tilt(space, P, z0): a generator (yields as its walks do) ->
+//     {z0, cone, area, reach: [deg per direction], worst: {phi, stop}}, P
+//     back at the base (also if abandoned midway), or {z0, stop} if the base
+//     itself cannot be reached, P where that walk stopped.
 //   best(rows): the home among measured bases.
 export const DIRECTIONS = 24;
 export const TIE = 0.1; // deg of cone
@@ -21,16 +22,17 @@ export function* tilt(space, P, z0, { directions = DIRECTIONS } = {}) {
   if (b.stop) return { z0, stop: b.stop };
   const s0 = P.save(), reach = [];
   let worst = { t: Infinity };
-  for (let i = 0; i < directions; i++) {
-    const phi = (2 * Math.PI * i) / directions;
-    P.restore(s0);
-    const w = yield* space.walk(P, [0, 0, z0, REACH * Math.cos(phi), REACH * Math.sin(phi), 0]);
-    const t = Math.hypot(w.pose[3], w.pose[4]);
-    reach.push(t);
-    if (t < worst.t) worst = { t, phi: (360 * i) / directions, stop: w.stop };
-    yield i;
-  }
-  P.restore(s0);
+  try {
+    for (let i = 0; i < directions; i++) {
+      const phi = (2 * Math.PI * i) / directions;
+      P.restore(s0);
+      const w = yield* space.walk(P, [0, 0, z0, REACH * Math.cos(phi), REACH * Math.sin(phi), 0]);
+      const t = Math.hypot(w.pose[3], w.pose[4]);
+      reach.push(t);
+      if (t < worst.t) worst = { t, phi: (360 * i) / directions, stop: w.stop };
+      yield i;
+    }
+  } finally { P.restore(s0); }
   const area = (reach.reduce((a, t) => a + t * t, 0) * Math.PI) / directions; // ∫ t²/2 dφ, deg²
   return { z0, cone: worst.t, area, reach, worst: { phi: worst.phi, stop: worst.stop } };
 }

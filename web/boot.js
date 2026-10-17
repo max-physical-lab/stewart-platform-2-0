@@ -42,7 +42,11 @@ export async function boot(container, status, { coalesce = false } = {}) {
   const sim = servo && rig.gearbox && home
     ? attachSim(v, parts.byId, catalog, rig, kin, servo.params, home, status) : null;
   const simulate = (scenario, opts) => {
-    if (!sim) throw new Error('simulation needs assets/servo.json (npm run servo), the gearbox build and motion_space.json\'s home (npm run space)');
+    if (!sim) {
+      const missing = [!servo && 'assets/servo.json (npm run servo)', !rig.gearbox && 'the gearbox build (npm run build)',
+        !home && 'motion_space.json\'s home (npm run space)'].filter(Boolean);
+      throw new Error(`simulation needs ${missing.join(', ')}`);
+    }
     return sim.run(scenario, opts);
   };
   return { v, parts, kin, collision, sim, simulate, catalog, rig, home, servo: servo?.params ?? null };
