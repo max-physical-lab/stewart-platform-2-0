@@ -18,7 +18,7 @@ import pytest
 from scipy.spatial import ConvexHull
 
 from balance.collapse import fall, helper, place, release
-from balance.contacts import ENFORCED, MEET
+from balance.contacts import ENFORCED, MEET, survey
 from balance.plant import Plant
 from balance.riders import Riders, pose
 from twin.home import forward, home_q
@@ -119,6 +119,15 @@ def _set(model, d, riders, at, center) -> None:
     d.joint("plate").qpos[:] = [*((R @ center + t) * MM), *quat]
     pose(model, d, riders)
     mujoco.mj_forward(model, d)
+
+
+def test_a_build_without_a_rule_s_proxy_is_refused_before_the_survey(mjcf_path):
+    root = ET.fromstring(mjcf_path.read_text())
+    for parent in root.iter():
+        for g in [g for g in parent.findall("geom") if g.get("name", "").startswith("px_crank_hub")]:
+            parent.remove(g)
+    with pytest.raises(RuntimeError, match="no proxy px_crank_hub"):
+        survey(ET.tostring(root, encoding="unicode"))
 
 
 def test_riders_on_one_model_agree(mjcf_path):

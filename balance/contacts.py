@@ -136,9 +136,6 @@ def _proxies(m, d, riders, qpos, pa: str, pb: str) -> set:
     MEET of the other's (at least the closest)."""
     names = [m.geom(i).name for i in range(m.ngeom)]
     A, B = pieces(pa, names), pieces(pb, names)
-    for p, P in ((pa, A), (pb, B)):
-        if not P:  # twin/proxies.py has a rule the built stewart.xml does not
-            raise RuntimeError(f"stewart.xml has no proxy {p}: run `npm run build`")
     if len(A) == len(B) == 1:
         return {tuple(sorted((A[0], B[0])))}
     d.qpos[:] = qpos
@@ -165,6 +162,10 @@ def survey(xml: str, log=print) -> tuple[set, list]:
     """(declared proxy pairs, per scenario {name, pose, cranks, t}) at the fixed point."""
     rig = json.loads((ASSETS / "rig.json").read_text())
     ids = {e["name"]: e["id"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
+    names = [g.get("name") for g in ET.fromstring(xml).iter("geom") if g.get("name")]
+    for stem in sorted({covering(a) for a in ids} - {None}):
+        if not pieces(stem, names):  # twin/proxies.py has a rule this build does not
+            raise RuntimeError(f"stewart.xml has no proxy {stem}: run `npm run assets` (build, then space)")
     body, space = _body(rig, ids), json.loads((ASSETS / "motion_space.json").read_text())
     jobs = scenarios(space)
     ats = place([p for _, p, _ in jobs])

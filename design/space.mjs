@@ -10,7 +10,7 @@
 //                  six R1 stops meet) does not hide another's farther pose
 //   crank[leg]     {min, max}  deg (web/kin q[0] = the MJCF A joint's qpos):
 //                  every crank angle seen at a certified pose or an explorer's
-//                  node, and at their images under the machine's symmetries
+//                  best node per objective, and at their images under the machine's symmetries
 //                  (symmetry.js: equivalent legs get one range), widened by
 //                  CRANK_MARGIN — the MJCF ctrlrange (twin/constrain.py), a
 //                  servo soft limit that must never be tighter than a feasible
@@ -108,7 +108,7 @@ const extents = AXES.map((_, k) => {
     by: { min: label(lo.objective), max: label(hi.objective) },
     stop: { min: stopText(lo.stop), max: stopText(hi.stop) } };
 });
-// every crank angle seen at a certified pose or an explorer's node, and at the
+// every crank angle seen at a certified pose or an explorer's best node per objective, and at the
 // images of those under the machine's symmetries (legs permuted, mirror reversed)
 const crank = rig.legs.map((_, leg) => {
   const seen = [...results, ...nodes].flatMap((r) => G.map((g) => crankAt(g, r.crankDeg, leg)));
