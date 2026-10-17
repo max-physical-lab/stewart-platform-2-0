@@ -9,9 +9,10 @@ every drive at once at pose zero, where an unpowered machine boots, at every
 pose the motion space certified (`certified`: each task's, the extents among
 them) and along each axis from home, and at those turned 120° and 240° about
 the machine's axis, walked to from home: the CAD is three-fold only to within
-millimetres, so the turned cases are run, not assumed; and toward the poses
-of carried.json, an earlier space's, so a pair found there stays found
-whatever the current search reaches), records each
+millimetres, so the turned cases are run, not assumed; and at the poses of
+carried.json, an earlier space's, so a pair found there stays found whatever
+the current search reaches: one this space refuses is said, and released as
+near as home's line goes), records each
 collapse until it rests (balance/collapse.py) and walks it through the
 exact-mesh collider (space/trajectory.py): parts of two MJCF bodies that come
 within MEET of each other, or intersect, put the pair of proxies covering
@@ -80,8 +81,9 @@ def _turned(pose, deg: float) -> np.ndarray:
     return pose_of(T @ pose_rotation(*pose[3:]) @ T.T, T @ np.asarray(pose[:3], float))
 
 
-def scenarios(space: dict) -> list[tuple[str, list, tuple]]:
-    """(name, start pose (about zero), released legs: the others hold)."""
+def scenarios(space: dict, log=print) -> list[tuple[str, list, tuple]]:
+    """(name, start pose (about zero), released legs: the others hold). A carried
+    pose this space refuses is said (the earlier space certified it)."""
     home = np.array(space["home"]["pose"], float)
     out = [(f"home, {''.join(map(str, s))} released", list(home), s)
            for n in range(1, 7) for s in combinations(range(6), n)]
@@ -100,7 +102,13 @@ def scenarios(space: dict) -> list[tuple[str, list, tuple]]:
         for p in corners:
             out += [(f"power cut toward {list(p)} turned {deg:.0f}°", list(reach(aim)), ALL)
                     for deg in TURNS if not np.allclose(aim := _turned(p, deg), p, atol=0.01)]  # off the axis
-        out += [(f"power cut toward {p} (carried)", list(reach(p)), ALL) for p in carried]
+        for p in carried:  # in the space (its own check): there; else as near as home's line goes, said
+            walk.reset()
+            stop = walk.check(p)
+            if stop is not None:
+                log(f"carried pose {p} is out of the motion space: {stop['text']}")
+            out.append((f"power cut {'at' if stop is None else 'toward'} {p} (carried)",
+                        list(p) if stop is None else list(reach(p)), ALL))
         for k, axis in enumerate(AXES):
             for sign in (-1, 1):
                 to = home.copy()
