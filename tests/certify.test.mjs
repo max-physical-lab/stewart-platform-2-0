@@ -75,6 +75,7 @@ test('a point is not dropped while the next β could carry a higher Q', async ()
   assert.equal(out.pick.design.beta, 9.1, 'certified one step above its screen boundary');
   const row = out.certify.find((r) => r.r === 120);
   assert.deepEqual(row.shifts, [{ from: k(9), to: k(9.1) }]);
+  assert.equal(row.rise, 1, 'one step above: premise (2) holds');
   assert.deepEqual(out.boundViolations, []);
   assert.ok(out.certify.length < 5, `${out.certify.length} of 5 points certified`);
 });

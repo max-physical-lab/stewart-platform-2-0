@@ -68,9 +68,9 @@ export async function decide({ ev, search, spec, baseline, log = () => {} }) {
   return {
     pick: pick && row(pick.p, 'certify'), Qmax, tied: tied.map((r) => r.p.design), worst,
     screen: [...S].map(([i, p]) => ({ [f]: search.fVals[i], ...(p ? { ...row(p, 'screen'), ub0: sum(i)?.ub0 } : { none: true }) })),
-    certify: rows.map((r) => ({ [f]: search.fVals[r.id], ub: r.ub, ub0: r.ub0, rays: r.rays, shifts: r.shifts, ...row(r.p, 'certify') })),
-    // a certified Q above a bound its point had breaks premise (2) (certify.mjs)
-    boundViolations: rows.filter((r) => r.Q > r.ub * (1 + 1e-9)).map((r) => ({ design: r.p.design, Q: r.Q, ub: r.ub })),
+    certify: rows.map((r) => ({ [f]: search.fVals[r.id], ub: r.ub, ub0: r.ub0, rays: r.rays, rise: r.rise, shifts: r.shifts, ...row(r.p, 'certify') })),
+    // premise (2) broken on a certified point (certify.mjs)
+    boundViolations: rows.filter((r) => r.Q > r.ub * (1 + 1e-9) || r.rise > 1).map((r) => ({ design: r.p.design, Q: r.Q, ub: r.ub, rise: r.rise })),
     pruned: Array.from({ length: n }, (_, i) => i).filter((i) => !C.points.get(i)?.result)
       .map((i) => ({ [f]: search.fVals[i], screened: S.has(i), ...(sum(i) && { bound: sum(i).bound, ub0: sum(i).ub0, rays: sum(i).rays, proof: sum(i).proof, shifts: sum(i).shifts }) })),
     rayCount: ev.rayCount(),

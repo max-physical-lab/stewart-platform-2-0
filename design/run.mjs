@@ -66,7 +66,7 @@ async function main() {
     const names = Object.keys(spec.design.free), bName = Object.keys(spec.design.boundary)[0];
     const fmt = (r) => (r.none ? `${names.map((n) => `${n} ${r[n]}`).join('  ')}: no valid boundary design`
       : `${names.map((n) => `${n} ${r.design[n]}`).join('  ')}  ${bName} ${r.design[bName]}  sMin ${r.sMin.toFixed(3)}  J ${r.J.toFixed(3)}  Q ${r.Q.toFixed(3)}`
-        + (r.ub != null ? `  (bound ${r.ub.toFixed(3)})` : ''));
+        + (r.rays != null ? `  (${r.rays} certify rays${r.rise ? `, β_C ${r.rise} step above the screen's` : ''})` : ''));
     // funnel tables: the best by Q (there are many points); one variable: every point in lattice order
     const table = (title, rows, n = out.proxy ? 12 : Infinity) => {
       const v = (r) => (r.none ? r[names[0]] : r.design[names[0]]);

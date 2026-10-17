@@ -206,9 +206,9 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
       local, atBound: pick ? free.filter((f, j) => pick.c.x[j] === 0 || pick.c.x[j] === f.vals.length - 1).map((f) => f.name) : [],
       calibration: { pairs: ev.levels.proxy.pairs, misses: [...misses.values()], homeOnly: [...homeOnly.values()], boundary: agree },
       proxy: await level('proxy'), screen: await level('screen'),
-      certify: rows.map((r) => ({ ub: r.ub, ub0: r.ub0, rays: r.rays, shifts: r.shifts, ...row(r.c, 'certify') })),
-      // a certified Q above a bound its point had breaks premise (2) (certify.mjs)
-      boundViolations: rows.filter((r) => r.Q > r.ub * (1 + 1e-9)).map((r) => ({ design: r.c.design, Q: r.Q, ub: r.ub })),
+      certify: rows.map((r) => ({ ub: r.ub, ub0: r.ub0, rays: r.rays, rise: r.rise, shifts: r.shifts, ...row(r.c, 'certify') })),
+      // premise (2) broken on a certified point (certify.mjs)
+      boundViolations: rows.filter((r) => r.Q > r.ub * (1 + 1e-9) || r.rise > 1).map((r) => ({ design: r.c.design, Q: r.Q, ub: r.ub, rise: r.rise })),
       pruned: [...C.points.values()].filter((q) => !q.result).map((q) => ({ ...named(q.id.split(',').map(Number)), ...C.summary(q) })),
       rayCount: ev.rayCount(),
       base: Object.fromEntries(Object.entries(base).map(([L, b]) => [L, { design: b.design, sMin: b.sMin, stiffT: b.stiff.stiffT, stiffR: b.stiff.stiffR }])),
