@@ -39,10 +39,15 @@ BACKOFF = np.full(6, 0.01)  # kept inside a reach / branch root
 SCAN = 4.0  # mm: a slice's first mesh pass (finds what stops it; a thinner violation can slip through)
 
 
+SEARCH = 3  # changes to what the search finds from the same inputs (web/motion/space.js SEARCH, the same value)
+
+
 def space_signature(rig, catalog, limits_file, margin: float = CLEAR, err=None) -> str:
     """What a motion space was computed for (motion_space.json): the assembly,
-    the joint and partner tables, the clearance and the operational error."""
-    return fnv(stringify([partner_signature(rig, catalog), limits_file["table"], limits_file["partners"], margin, err]))
+    the joint and partner tables, the clearance, the operational error, and by
+    which search (SEARCH: an older search's file is refused)."""
+    return fnv(stringify([partner_signature(rig, catalog), limits_file["table"], limits_file["partners"], margin, err,
+                          SEARCH]))
 
 
 def run(g):

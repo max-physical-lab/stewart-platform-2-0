@@ -8,7 +8,7 @@ image). The CAD is symmetric only to within millimetres (motor blocks, end
 plates), so an image is a seed to walk, never a certified pose.
 
 A symmetry g maps a pose to g.pose(p); leg i's crank angle there is g.crank
-× the angle of the leg g.leg maps back to i at p (crank_at).
+× the angle of the leg g.leg maps onto i at p (crank_at; g.crank per leg).
 """
 
 from __future__ import annotations
@@ -20,6 +20,8 @@ import numpy as np
 from .kin import DEG, euler_of, pose_T, rot
 
 MIRROR = np.diag([-1.0, 1.0, 1.0])
+AXIS_TOL = (0.5, 1e-3)  # mm off the line, 1 − |cos|: a leg's crank axis maps onto another's (the CAD: 7e-9 mm)
+CENTER_TOL = 0.5  # mm: the plate center off the machine's axis moves an image's translation by at most this
 
 
 @dataclass(frozen=True)
@@ -27,8 +29,8 @@ class Symmetry:
     name: str
     Q: np.ndarray
     center: np.ndarray
-    leg: tuple  # leg i's axis maps onto leg leg[i]'s
-    crank: int  # +1, or −1 under a mirror
+    leg: tuple  # leg j's crank axis maps onto leg leg[j]'s
+    crank: tuple  # per leg j: its angle's sign at the image, sign(Q·dir_j · dir_leg[j]) · det Q
 
     def pose(self, pose) -> list:
         pose = np.asarray(pose, float)
@@ -36,29 +38,42 @@ class Symmetry:
         return [*(self.Q @ pose[:3]), *euler_of(self.Q @ R @ self.Q.T)]
 
 
-def symmetries(rig: dict) -> list[Symmetry]:
-    """The six symmetries (identity first), each a permutation of the legs by their crank axes."""
+def symmetries(rig: dict, log=print) -> list[Symmetry]:
+    """The six symmetries (identity first), each a permutation of the legs by
+    their crank axes, all derived from rig.json. A symmetry the rig does not
+    have to within AXIS_TOL and CENTER_TOL (a CAD that is not three-fold or
+    mirror-symmetric) is left out, and said: its images are only seeds and
+    a widening of the crank envelope, so the search goes on without them."""
     center = np.array(rig["platform"]["center"], float)
     axes = [(np.array(g["joints"][0]["point"], float), np.array(g["joints"][0]["dir"], float)) for g in rig["legs"]]
+    axes = [(p, d / np.linalg.norm(d)) for p, d in axes]
     out = []
     for mirror in (False, True):
         for k in range(3):
             Q = rot(np.array([0.0, 0, 1]), k * 120 * DEG) @ (MIRROR if mirror else np.eye(3))
-            name = f"{'mirror ' if mirror else ''}{k * 120}°"
-            if np.abs(Q @ center - center).max() > 1e-6:  # mm: its effect on an image is at most this
-                raise ValueError(f"symmetry {name}: the plate center {center} is off the machine's axis")
-            leg = []
+            name, why, leg, crank = f"{'mirror ' if mirror else ''}{k * 120}°", None, [], []
+            if np.abs(Q @ center - center).max() > CENTER_TOL:
+                why = f"the plate center {np.round(center, 3).tolist()} is off the machine's axis"
             for p, d in axes:
                 p, d = Q @ p, Q @ d  # the axis is a line: either way along it
-                j = [n for n, (b, w) in enumerate(axes)
-                     if np.linalg.norm(np.cross(p - b, w)) < 1e-3 and abs(abs(d @ w) - 1) < 1e-6]
-                if len(j) != 1:
-                    raise ValueError(f"symmetry {name}: a leg's crank axis does not map onto one leg's")
-                leg.append(j[0])
-            out.append(Symmetry(name, Q, center, tuple(leg), -1 if mirror else 1))
+                off = [(np.linalg.norm(np.cross(p - b, w)), 1 - abs(d @ w)) for b, w in axes]
+                j = min(range(len(axes)), key=lambda n: off[n][0])
+                if off[j][0] > AXIS_TOL[0] or off[j][1] > AXIS_TOL[1]:
+                    why = why or f"leg {len(leg)}'s crank axis lands {off[j][0]:.2f} mm off leg {j}'s"
+                leg.append(j)
+                crank.append(int(np.sign(d @ axes[j][1]) * round(np.linalg.det(Q))))
+            if not why and sorted(leg) != list(range(len(axes))):
+                why = f"the crank axes map onto {leg}, not a permutation"
+            if why:
+                if not (k == 0 and not mirror):
+                    log(f"symmetry {name} left out: {why}")
+                    continue
+                raise ValueError(f"the identity does not map the legs onto themselves ({why}): rig.json is broken")
+            out.append(Symmetry(name, Q, center, tuple(leg), tuple(crank)))
     return out
 
 
 def crank_at(g: Symmetry, q, i: int) -> float:
     """Leg i's crank angle (deg) at g's image of a pose where leg j has q[j]."""
-    return g.crank * q[g.leg.index(i)]
+    j = g.leg.index(i)
+    return g.crank[j] * q[j]

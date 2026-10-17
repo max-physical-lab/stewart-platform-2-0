@@ -4,6 +4,7 @@
 //   node tests/js_ref.mjs checkl <margin> <pose> …  the same with the joint tables, at that margin
 //   node tests/js_ref.mjs viol <{q, slack} json> …  joint_limits.json violations (slack: rad or null)
 //   node tests/js_ref.mjs partners <margin> <leg>   the partner sweep of one leg at that margin
+//   node tests/js_ref.mjs signature           spaceSignature (machine, design) and SEARCH
 //   node tests/js_ref.mjs seg [--no-err] <to> …   the machine's motion space: a walk from zero to each
 //   node tests/js_ref.mjs slice [--no-err] <axis,sign> …   a slice from zero (the three passes)
 // prints one JSON document.
@@ -13,8 +14,8 @@ import { makeLimits, sweepPartners } from '../web/collide/limits.js';
 import { makePlatform } from '../web/kin/platform.js';
 import { cadState, poseState } from '../web/kin/placement.js';
 import { ERR } from '../web/motion/error.js';
-import { stopText } from '../web/motion/kinematic.js';
-import { makeSpace } from '../web/motion/space.js';
+import { CLEAR, stopText } from '../web/motion/kinematic.js';
+import { makeSpace, SEARCH, spaceSignature } from '../web/motion/space.js';
 import { loadScene } from '../design/scene.mjs';
 
 const [what, ...args] = process.argv.slice(2);
@@ -48,6 +49,10 @@ if (what === 'kin') {
     out.push({ ms: performance.now() - t, collisions: rep.collisions.map(({ a, b, kind, leg, bearing, joint }) => ({ a, b, kind, leg, bearing, joint })),
       near: rep.near.map(({ a, b, kind, d }) => ({ a, b, kind, d })) });
   }
+} else if (what === 'signature') {
+  const file = JSON.parse(readFileSync(new URL('../web/assets/joint_limits.json', import.meta.url)));
+  out.push({ search: SEARCH, machine: spaceSignature(scene.rig, scene.catalog, file, CLEAR, ERR),
+    design: spaceSignature(scene.rig, scene.catalog, file, CLEAR, null) });
 } else if (what === 'viol') {
   const L = makeLimits(JSON.parse(readFileSync(new URL('../web/assets/joint_limits.json', import.meta.url))),
     scene.rig, { catalog: scene.catalog });

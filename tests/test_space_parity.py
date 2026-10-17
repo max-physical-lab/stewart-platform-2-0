@@ -113,3 +113,16 @@ def test_report_is_the_js_servers():
         srv.stdin.close()
         srv.wait(10)
     assert deep > 0  # the low poses press parts into each other: their depths are there
+
+
+def test_the_space_signature_is_the_js_one(scene):
+    """One SEARCH while both exist (space/space.py, web/motion/space.js): a motion_space.json
+    either side writes is accepted by the other (twin/space.py, design/space.mjs, the pages)."""
+    from space.error import ERR
+    from space.space import SEARCH, space_signature
+    from space.collide import CLEAR
+    want = js("signature", [])[0]
+    file = json.loads((ASSETS / "joint_limits.json").read_text())
+    assert SEARCH == want["search"]
+    assert space_signature(scene.rig, scene.catalog, file, CLEAR, dict(ERR)) == want["machine"]
+    assert space_signature(scene.rig, scene.catalog, file, CLEAR, None) == want["design"]

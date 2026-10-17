@@ -34,8 +34,10 @@ import { CLEAR, kinematic } from './kinematic.js';
 // operational error (error.js; null: none, the design's own geometry), and by
 // which program: SEARCH counts changes that make the same inputs give another
 // motion_space.json (search, certification, home, envelope; 2: the extents
-// search's reseeding), so an older file is refused.
-export const SEARCH = 2;
+// search's reseeding; 3: the Python search, space/, which writes
+// motion_space.json — space/space.py SEARCH, the same value), so an older file
+// is refused.
+export const SEARCH = 3;
 export const spaceSignature = (rig, catalog, limitsFile, margin = CLEAR, err = null) => fnv(JSON.stringify(
   [partnerSignature(rig, catalog), limitsFile.table, limitsFile.partners, margin, err, SEARCH]));
 

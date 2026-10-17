@@ -37,7 +37,17 @@ def _poses(n, seed=5, scale=1.0):
 def test_six_symmetries_each_a_permutation_of_the_legs(scene):
     G = symmetries(scene.rig)
     assert ["".join(map(str, g.leg)) for g in G] == ["012345", "234501", "450123", "105432", "321054", "543210"]
-    assert [g.crank for g in G] == [1, 1, 1, -1, -1, -1]
+    assert [g.crank for g in G] == [(1,) * 6] * 3 + [(-1,) * 6] * 3  # sign(Q·dir · dir) · det Q, from rig.json
+
+
+def test_a_symmetry_the_cad_does_not_have_is_left_out_and_said(scene):
+    """A crank axis 2 mm off its image (a CAD not three-fold): the rotations and mirrors
+    that would map it are left out, with why; the identity stays."""
+    import copy
+    rig, said = copy.deepcopy(scene.rig), []
+    rig["legs"][2]["joints"][0]["point"][2] += 2.0
+    G = symmetries(rig, log=said.append)
+    assert [g.name for g in G] == ["0°"] and len(said) == 5 and "mm off leg" in said[0]
 
 
 def test_an_image_has_the_cranks_permuted(scene):
