@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 from build123d import Box, Location
 
 from twin.home import rot
@@ -22,14 +23,16 @@ def test_box_props_include_products_of_inertia():
 
 def test_combine_two_boxes_parallel_axis():
     vol, c, inertia = solid_props(Box(10, 10, 10).solid().wrapped)
-    shift = (np.eye(3), np.array([0.0, 0, 50]))
-    body = combine([(vol, c, inertia, 1.0, I3), (vol, c, inertia, 1.0, shift)])
+    d = np.array([30.0, 0, 40])  # off-axis: exercises the -m·d⊗d products
+    body = combine([(vol, c, inertia, 1.0, I3), (vol, c, inertia, 1.0, (np.eye(3), d))])
     m1 = 1000 * 1e-6  # 1000 mm³ at 1 g/cm³ = 1 g
     assert abs(body["mass"] - 2 * m1) < 1e-12
-    assert np.allclose(body["pos"], [0, 0, 0.025])
-    own = 2 * m1 * 100 / 6 * 1e-6  # each cube's central inertia, kg·m²
-    lever = 2 * m1 * 0.025 ** 2
-    assert np.allclose(np.diag(body["inertia"]), [own + lever, own + lever, own])
+    assert np.allclose(body["pos"], d / 2 * 1e-3)
+    h = d / 2 * 1e-3  # each cube sits h from the common center of mass
+    own = m1 * 100 / 6 * 1e-6  # one cube's central inertia, kg·m²
+    want = 2 * (own * np.eye(3) + m1 * ((h @ h) * np.eye(3) - np.outer(h, h)))
+    assert np.allclose(body["inertia"], want, rtol=1e-9, atol=1e-18)
+    assert body["inertia"][0, 2] < 0
 
 
 def test_combine_rotates_into_body_frame():
@@ -41,9 +44,9 @@ def test_combine_rotates_into_body_frame():
     assert np.allclose(body["inertia"], np.diag([1300, 500, 1000]) * k, atol=1e-15)
 
 
-def test_material_from_catalog():
-    assert material("platform/moving_plate", "clear") == "acrylic"
-    assert material("legs/leg_0/rod/rod", "rod") == "steel"
-    assert material("legs/leg_0/crank/shaft", "rod") == "steel"
-    assert material("legs/leg_0/fork/half_a", "matte") == "printed"
-    assert material("frame/camera/screw_0", "metal") == "steel"
+def test_material_by_finish():
+    assert material("clear") == "acrylic"
+    assert material("rod") == material("metal") == "steel"
+    assert material("matte") == "printed"
+    with pytest.raises(ValueError, match="no material"):
+        material("motor")  # drive parts are not weighed

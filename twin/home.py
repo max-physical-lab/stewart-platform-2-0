@@ -75,14 +75,15 @@ def forward(leg: dict, q) -> list[tuple[np.ndarray, np.ndarray]]:
     """Home-world transform of each chain body (crank … mount) at q."""
     out, t = [], (np.eye(3), np.zeros(3))
     for j, a in zip(leg["joints"], q):
-        t = compose(t, screw(np.array(j["point"]), np.array(j["dir"]), a))
+        w = np.array(j["dir"], float) / np.linalg.norm(j["dir"])
+        t = compose(t, screw(np.array(j["point"], float), w, a))
         out.append(t)
     return out
 
 
 def home_q(leg: dict) -> np.ndarray:
     """Joint vector putting the mount at its bolted home placement."""
-    w = [np.array(j["dir"], float) for j in leg["joints"]]
+    w = [np.array(j["dir"], float) / np.linalg.norm(j["dir"]) for j in leg["joints"]]
     lower, upper = np.array(leg["lower"]), np.array(leg["upper"])
     target = (np.array(leg["mount"]["R"]), np.array(leg["mount"]["t"]))
     u = target[0] @ upper + target[1]
