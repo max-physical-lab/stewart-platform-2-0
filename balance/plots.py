@@ -48,3 +48,22 @@ def figures(res: dict, out: Path) -> None:
         ax.axhline(r["target"] ** 2 * 30, color=c, lw=0.8, ls=":")
     finish(fig, ax, out, "ball-bounce", r"30 mm drop (dotted: $e^2h$)",
            r"Time $t$ (ms)", r"Gap under the ball (mm)", fontsize=8, loc="upper right")
+
+
+def sensing_figure(r: dict, out: Path) -> None:
+    """One axis of the open-loop trial: truth, frames (at exposure), estimate (now)."""
+    apply_common_style()
+    tr = r["trace"]
+    t = np.array(tr["t"]) * 1e3
+    fr = np.array(tr["frames"])
+    fig, ax = fig_ax()
+    ax.plot(t, tr["pos"], "-", color="k", lw=1.6, label="ball (truth)")
+    ax.plot(fr[:, 1] * 1e3, fr[:, 2], ".", color=TAB[1], ms=3,
+            label=rf"frame, when it arrives ({r['latency'] * 1e3:.0f} ms late)")
+    ax.plot(t, tr["est"], "--", color=TAB[0], lw=1.2, label="Kalman estimate (now)")
+    ax.set_xlim(600, 1100)
+    win = (t >= 600) & (t <= 1100)
+    y = np.array(tr["pos"])[win]
+    ax.set_ylim(y.min() - 2, y.max() + 2)
+    finish(fig, ax, out, "sensing", f"Camera + filter, {r['ball']} ball",
+           r"Time $t$ (ms)", r"Ball $x$ on the plate (mm)", fontsize=8, loc="best")

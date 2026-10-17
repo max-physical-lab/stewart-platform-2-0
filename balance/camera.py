@@ -1,0 +1,119 @@
+"""The camera under the cover: world point <-> pixel, through the acrylic.
+
+rig.json `camera` (twin/camera.py): a pinhole (rectilinear lens) at
+`position` looking along `dir`; image u along `right`, v along −`up`
+(rows go down), focal length from the vertical FOV. Between the lens and
+the ball are two flat acrylic slabs: frame/cover (fixed, horizontal) and the
+moving plate (tilts with the pose). A flat slab keeps a ray's direction and
+only shifts it sideways, by t·(d_in/cos θ_in − d/cos θ) for a ray d meeting
+the slab of thickness t at incidence θ (d_in: the refracted direction). So
+a ray leaving the lens along d continues, past both slabs, as
+eye + Δ(d) + λ·d, Δ = the sum of the two shifts:
+- project (point -> pixel): d = unit(P − eye − Δ(d)), a fixed point (Δ is
+  ~1 mm against ~150 mm: a few iterations);
+- backproject (pixel -> point on a plane): closed form.
+Both take the plate pose explicitly: the truth when the plant renders a
+frame, the host's belief (e.g. its command) when it interprets one.
+
+The ball's image is taken at its center's projection: a vision pipeline that
+fits the ball's outline recovers it (the outline's own center is off by up
+to ~1 mm at the field edge; not modeled).
+"""
+
+from __future__ import annotations
+
+import mujoco
+import numpy as np
+
+MM = 1e-3
+
+
+def _unit(v: np.ndarray) -> np.ndarray:
+    return v / np.linalg.norm(v)
+
+
+def slab_shift(d: np.ndarray, normal: np.ndarray, t: float, n: float) -> np.ndarray:
+    """Sideways offset (mm) of unit ray d crossing a flat slab (unit normal, thickness t, index n)."""
+    c = abs(d @ normal)
+    nn = normal if d @ normal > 0 else -normal  # along the ray
+    tang = d - c * nn
+    d_in = tang / n + np.sqrt(1 - (tang @ tang) / n ** 2) * nn  # Snell, air -> acrylic
+    return t * (d_in / (d_in @ nn) - d / c)
+
+
+class Camera:
+    def __init__(self, rig: dict):
+        cam = rig["camera"]
+        self.eye = np.asarray(cam["position"], float)
+        self.dir, self.up, self.right = (np.asarray(cam[k], float) for k in ("dir", "up", "right"))
+        self.w, self.h = cam["resolution"]
+        self.f = self.h / 2 / np.tan(np.radians(cam["fov_v_deg"]) / 2)  # px
+        self.n = cam["acrylic"]["n"]
+        (c0, c1), (p0, p1) = cam["acrylic"]["slabs_home_z"]
+        self.cover_t, self.plate_t = c1 - c0, p1 - p0
+        self.cover_n = np.array([0.0, 0, 1])  # frame/cover is fixed and level
+        self.center = np.asarray(rig["platform"]["center"], float)
+        self.plate_top = p1 - self.center[2]  # mm above the plate frame origin (level at home)
+        self.fov = cam["home_plate_top"]
+
+    def _shift(self, d: np.ndarray, R: np.ndarray) -> np.ndarray:
+        return (slab_shift(d, self.cover_n, self.cover_t, self.n)
+                + slab_shift(d, R[:, 2], self.plate_t, self.n))
+
+    def pixel_of(self, d: np.ndarray) -> np.ndarray:
+        z = d @ self.dir
+        return np.array([self.w / 2 + self.f * (d @ self.right) / z, self.h / 2 - self.f * (d @ self.up) / z])
+
+    def ray_of(self, px: np.ndarray) -> np.ndarray:
+        return _unit(self.dir + ((px[0] - self.w / 2) * self.right - (px[1] - self.h / 2) * self.up) / self.f)
+
+    def project(self, p: np.ndarray, R: np.ndarray, iters: int = 20) -> np.ndarray:
+        """Pixel (u, v) of world point p (mm, above the plate), plate rotation R."""
+        d = _unit(p - self.eye)
+        for _ in range(iters):
+            nxt = _unit(p - self.eye - self._shift(d, R))
+            if np.linalg.norm(nxt - d) < 1e-12:
+                break
+            d = nxt
+        return self.pixel_of(d)
+
+    def backproject(self, px: np.ndarray, R: np.ndarray, x: np.ndarray, height: float) -> np.ndarray:
+        """Where the ray of pixel px meets the plane `height` mm above the plate
+        top, in the plate frame (mm; z = height). Plate pose R, x (origin, mm)."""
+        d = self.ray_of(px)
+        q = self.eye + self._shift(d, R)  # a point on the ray past both slabs
+        nz = R[:, 2]
+        lam = (self.plate_top + height - nz @ (q - x)) / (nz @ d)
+        return R.T @ (q + lam * d - x)
+
+    def in_image(self, px: np.ndarray, margin: float = 0.0) -> bool:
+        return margin <= px[0] <= self.w - margin and margin <= px[1] <= self.h - margin
+
+
+class Sightline:
+    """Is the ball's center seen, or hidden by the machine (mounts, legs)?
+
+    A ray from just past the lens to the ball's center, against every
+    geom of the MuJoCo model; see-through geoms (alpha < 1: the cover, the
+    plate) are passed through. Refraction moves the ray < 1 mm: ignored.
+    """
+
+    START_MM = 2.0  # past the stand-in's lens barrel rim
+
+    def __init__(self, m: mujoco.MjModel, cam: Camera):
+        self.m, self.cam = m, cam
+        self.ball = m.geom("ball").id
+        self.clear = m.geom_rgba[:, 3] < 1
+        self.gid = np.zeros(1, np.int32)
+
+    def visible(self, d: mujoco.MjData, center_mm: np.ndarray) -> bool:
+        u = _unit(center_mm - self.cam.eye)
+        p = (self.cam.eye + self.START_MM * u) * MM
+        while True:
+            dist = mujoco.mj_ray(self.m, d, p, u, None, 1, -1, self.gid)
+            g = int(self.gid[0])
+            if g < 0 or g == self.ball:
+                return True  # nothing in the way (or the ball itself)
+            if not self.clear[g]:
+                return False
+            p = p + (dist + 1e-6) * u  # through the see-through slab face

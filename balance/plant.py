@@ -62,13 +62,14 @@ class Plant:
         self.a_adr = np.array([self.m.jnt_qposadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
         self.a_dof = np.array([self.m.jnt_dofadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
         self.q0 = self.d.qpos[self.a_adr].copy()  # home crank angles (= web/kin q[0])
-        self.ik, self.center = CrankIK(rig), np.asarray(rig["platform"]["center"], float)
+        self.rig, self.ik, self.center = rig, CrankIK(rig), np.asarray(rig["platform"]["center"], float)
         plate = self.m.geom("plate")
         self.plate_top = (plate.pos[2] + plate.size[1]) / MM  # mm above the plate body origin
         self.rate, self.speed, self.acc = rate, speed, acc
         td = [None] * self.n if td is None else td
         self.servos = [Servo(self.servo_p, 0.0, td[i]) for i in range(self.n)]
         self.target, self.q_target = HOME.copy(), self.q0.copy()
+        self.offset = np.zeros(6)  # added to every command, unknown to the host: a mis-leveled home
         self.s, self.next_host, self.alpha = 0, 0.0, np.zeros(self.n)
         mujoco.mj_forward(self.m, self.d)
         self.synced = True
@@ -81,12 +82,17 @@ class Plant:
         """Pose setpoint [mm, deg] the host streams from its next tick on."""
         self.target = np.asarray(pose, float)
 
+    @property
+    def host_due(self) -> bool:
+        """The next step sends the host's F5 frame: command before it."""
+        return self.t >= self.next_host - 1e-12
+
     def step(self) -> None:
         """One servo step: host tick (if due), drives, air drag, physics."""
         t, N, d = self.t, self.drive["ratio"], self.d
-        if t >= self.next_host - 1e-12:
+        if self.host_due:
             self.next_host += 1 / self.rate
-            self.q_target = self.ik.solve(self.target, self.q_target)
+            self.q_target = self.ik.solve(self.target + self.offset, self.q_target)
             for i, sv in enumerate(self.servos):
                 sv.command(t, N * (self.q_target[i] - self.q0[i]), self.speed, self.acc)
         q, qd = d.qpos[self.a_adr] - self.q0, d.qvel[self.a_dof]

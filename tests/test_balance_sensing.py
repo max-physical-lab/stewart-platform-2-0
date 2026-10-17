@@ -1,0 +1,86 @@
+"""Camera model, sightline and Kalman filter (balance/camera.py, sensor.py, estimator.py)."""
+
+import numpy as np
+import pytest
+
+from balance.camera import Camera, slab_shift
+from balance.estimator import BallKF, KFSpec
+from balance.kin import pose_rotation
+from balance.plant import Plant
+from balance.sensing import check
+from balance.sensor import Sensor
+
+
+@pytest.fixture(scope="module")
+def cam(rig_json):
+    return Camera(rig_json)
+
+
+def test_field_edges_match_the_twin(cam):
+    # twin/camera.py computes the same refracted field with its own scalar formula
+    for name, px in (("h", [cam.w, cam.h / 2]), ("v", [cam.w / 2, cam.h]), ("diag", [cam.w, cam.h])):
+        p = cam.backproject(np.array(px, float), np.eye(3), cam.center, 0.0)
+        assert np.hypot(p[0], p[1]) == pytest.approx(cam.fov["refracted"][name], abs=1e-6)
+
+
+def test_slab_shift_matches_the_twin(cam):
+    th = np.radians(10)
+    d = np.array([np.sin(th), 0, np.cos(th)])
+    s = slab_shift(d, np.array([0.0, 0, 1]), cam.plate_t, cam.n)
+    assert np.linalg.norm(s - (s @ d) * d) == pytest.approx(cam.fov["shift_tilt10_mm"], rel=1e-9)
+
+
+def test_project_backproject_round_trip_through_a_tilted_plate(cam):
+    R, x = pose_rotation(10, -6, 15), cam.center + [5, -8, 12]
+    for q in ([60, -40, 21.3], [-110, 70, 20.0], [0, 0, 25.0]):
+        q = np.array(q, float)
+        px = cam.project(R @ (q + [0, 0, cam.plate_top]) + x, R)
+        back = cam.backproject(px, R, x, q[2])
+        assert np.abs(back[:2] - q[:2]).max() < 1e-8
+
+
+def test_mounts_hide_the_ball_only_where_they_are():
+    p = Plant("golf")
+    s = Sensor(p)
+    p.place_ball((0, 0))
+    assert s.sight.visible(p.d, p.ball_state()["world"])
+    p.place_ball((135 * np.cos(np.radians(204)), 135 * np.sin(np.radians(204))))  # over a mount (210° is the pair's gap)
+    assert not s.sight.visible(p.d, p.ball_state()["world"])
+
+
+def _feed(latency: float, seed: int = 3, until: float = 2.0) -> BallKF:
+    """A ball with a constant 400 mm/s² push the model does not know; frames
+    on the ticks where 120 Hz meets 800 Hz (every 1/40 s), late by `latency`,
+    exposed until 50 ms before `until` so that every one has arrived."""
+    rng, kf = np.random.default_rng(seed), BallKF(0.4, KFSpec())
+    dt, frame, pending = 1 / 800, 1 / 120, []
+    truth = lambda t: np.array([20 + 30 * t + 200 * t * t, -10 - 15 * t])  # noqa: E731
+    noise = {}
+    for i in range(round(until / dt) + 1):
+        t = i * dt
+        kf.predict(t, np.zeros(2))
+        if t < until - 0.05 and abs(t / frame - round(t / frame)) < 1e-9:
+            noise[round(t / frame)] = rng.normal(0, 0.3, 2)
+            pending.append((t, truth(t) + noise[round(t / frame)]))
+        while pending and pending[0][0] + latency <= t + 1e-12:
+            kf.correct(*pending.pop(0))
+    return kf
+
+
+def test_late_frames_give_the_same_estimate_as_timely_ones():
+    a, b = _feed(0.0), _feed(0.02)  # rewind + replay is exact
+    assert np.allclose(a.x, b.x, atol=1e-9) and np.allclose(a.P, b.P, atol=1e-9)
+
+
+def test_the_filter_learns_an_unmodeled_push():
+    # slowly (the white-acceleration allowance takes most of it at first): ~90 % by 6 s
+    s = _feed(0.02, until=6.0).state()
+    assert s["bias"] == pytest.approx([400, 0], abs=60)  # mm/s²
+    assert s["vel"] == pytest.approx([30 + 400 * 6.0, -15], abs=30)  # ~12 mm/s rms over seeds
+
+
+def test_open_loop_sensing_is_sharp_and_beats_the_latest_frame():
+    r = check("golf", "command", duration=1.2)
+    assert r["seen"] == 1.0
+    assert max(r["frame_rms"]) < 0.2 and max(r["est_rms"]) < 0.3 and max(r["vel_rms"]) < 8
+    assert min(r["latest_rms"]) > 3 * max(r["est_rms"])  # the latency is compensated
