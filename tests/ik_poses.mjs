@@ -1,6 +1,8 @@
 // CLI for the Python tests: web/kin IK at given poses, as JSON on stdout.
 //   node tests/ik_poses.mjs <rig.json> '[[x,y,z,r,p,y], …]'
 // Each pose is solved from home (fresh platform), as a user would command it.
+// Transforms are {R: row-major 9, t} in mm: bodies[leg][k] = chain body k
+// (crank … mount) relative to its CAD placement; Tp = the plate motion.
 import { readFileSync } from 'node:fs';
 import { makePlatform } from '../web/kin/platform.js';
 
@@ -9,6 +11,7 @@ const poses = JSON.parse(process.argv[3]);
 const homeQ = makePlatform(rig).homeQ;
 const solved = poses.map((pose) => {
   const r = makePlatform(rig).solve(pose);
-  return { pose, ok: r.ok, crankDeg: r.crankDeg, q: r.legs.map((l) => l.q), Tp: r.Tp };
+  return { pose, ok: r.ok, crankDeg: r.crankDeg, Tp: r.Tp, plate: r.plate,
+    q: r.legs.map((l) => l.q), bodies: r.legs.map((l) => l.bodies) };
 });
 console.log(JSON.stringify({ homeQ, solved }));

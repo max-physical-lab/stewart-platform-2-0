@@ -1,17 +1,20 @@
-"""CLI: STEP -> web/assets/{model.glb, catalog.json, rig.json}.
+"""CLI: STEP -> web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}.
 
     uv run python -m twin.build [cad/simplified.step]
 
 Accessory STEPs (twin/model.py) are always added on top of the main one.
 
 Everything is computed before anything is written, so a failing rule or
-geometric check never leaves assets with mismatched ids behind.
+geometric check never leaves assets with mismatched ids behind. The MuJoCo
+model is staged (meshes exported, compiled, home loops checked) first too.
 """
 
 from __future__ import annotations
 
 import json
+import shutil
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -19,6 +22,7 @@ import numpy as np
 
 from .catalog import build_catalog
 from .glb import write_glb
+from .mjcf import check, export_meshes, to_xml
 from .model import DEFAULT_STEP, ROOT, load_model
 from .rig import build_rig
 from .step_parts import Part
@@ -59,10 +63,19 @@ def main(argv: list[str]) -> None:
     cat_json = {"source": step.name, "finishes": catalog["finishes"],
                 "parts": sorted((describe(p, catalog["parts"][p.id]) for p in parts),
                                 key=lambda e: e["name"])}
-    write_glb(parts, ASSETS / "model.glb")
-    (ASSETS / "catalog.json").write_text(json.dumps(cat_json, ensure_ascii=False, indent=1))
-    (ASSETS / "rig.json").write_text(json.dumps(_plain(rig), indent=1))
-    (ASSETS / "inventory.json").unlink(missing_ok=True)  # superseded by catalog.json
+    xml, meshes = to_xml(parts, catalog, rig)
+    with tempfile.TemporaryDirectory() as tmp:
+        stage = Path(tmp)
+        export_meshes(meshes, stage / "meshes")
+        (stage / "stewart.xml").write_text(xml)
+        check(stage / "stewart.xml")
+        write_glb(parts, ASSETS / "model.glb")
+        (ASSETS / "catalog.json").write_text(json.dumps(cat_json, ensure_ascii=False, indent=1))
+        (ASSETS / "rig.json").write_text(json.dumps(_plain(rig), indent=1))
+        (ASSETS / "inventory.json").unlink(missing_ok=True)  # superseded by catalog.json
+        shutil.rmtree(ASSETS / "meshes", ignore_errors=True)
+        shutil.move(stage / "meshes", ASSETS / "meshes")
+        shutil.move(stage / "stewart.xml", ASSETS / "stewart.xml")
     print(f"{len(parts)} solids -> {ASSETS}, {time.time() - t0:.1f}s")
 
 
