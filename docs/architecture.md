@@ -36,7 +36,7 @@ web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生�
    rig.js      kin 解出的剛體變換 → mesh.matrix（世界座標，群組保持 identity）
    kin/        math.js（無依賴）/ leg.js（6R POE + closed-form IK）/ platform.js（分支追蹤）/ placement.js（零件擺位）
    collide/    engine.js（零件級碰撞 + 間隙，three-mesh-bvh：check 完整報告）/ probe.js（第一個違規：布林、操作誤差下的證書）/ drift.js（操作誤差在網格上：小球界、凸包 slab、閉合）/ pairs.js（零件對的分類與相對自由度）/ mesh.js（碰撞網格：零件自身座標、切開斜長面）/ limits.js（關節極限 + 夥伴範圍）/ view.js（標示）
-   motion/     kinematic.js（不靠網格的約束與停止原因，無依賴）/ error.js（操作誤差：球的 12 個極點、關節餘量，無依賴）/ space.js（動作空間：check、walk/segment、path、slice；碰撞器由呼叫端注入）/ cursor.js + ranges.js + tick.js（即時游標、耦合區間、分時）/ extent.js（極值：沿邊界滑動的 pattern search）
+   motion/     kinematic.js（不靠網格的約束與停止原因，無依賴）/ error.js（操作誤差：球的 12 個極點、關節餘量，無依賴）/ space.js（動作空間：check、walk/segment、path、slice；碰撞器由呼叫端注入）/ cursor.js + ranges.js + tick.js（即時游標、耦合區間、分時）/ extent.js（極值：沿邊界滑動、必要時一邊後退的 pattern search）/ explore.js（隨機樹：極值的種子與曲柄包絡的見證）/ symmetry.js（機器的 3 重對稱與 x 鏡像：位姿與曲柄角的像）
    sim/        servo.js（SERVO42D 模型）/ massprops.js + params.js（質量性質）/ dynamics.js（閉鏈 M、g、科氏/離心 h）/ sim.js（馬達→平台；makeSim 逐步、simulate 批次：agent 頁 `?sim=`、`npm run sim`、設計研究用，不控制使用者頁的機器）/ view.js（播放）
 design/（node CLI，與 viewer 共用同一套 kin/collide）
    scene.mjs 載入資產 · collide.mjs 碰撞報告 · limits.mjs 關節極限 + 夥伴範圍 → joint_limits.json
@@ -74,7 +74,7 @@ mech/（Python）
 | 轉子慣量 J0 | `web/assets/servo.json` 的 `fixed.j0` = `params.js` `ASSUMED.rotorInertia`（測試核對相等） | 實測值，範圍 80–165 g·cm² |
 | 關節極限 | `web/assets/joint_limits.json`（`npm run limits`） | 生成物。`table` 只依腿部 CAD（`legSignature`）；`partners`（A、R3 的夥伴範圍，在 `CLEAR` 間隙下掃）還依頂板（零件、home、中心）、頂座鎖合位置與每個參與碰撞零件的 id、名稱、體積、形心、包圍盒（`partnerSignature`）。不符就拒用；設計變體不傳 catalog，夥伴對回到網格 |
 | 動作空間的定義 | `web/motion/`（`CLEAR` = 1.5 mm 在 `kinematic.js`，`design/evaluate.mjs` 轉出；操作誤差 `ERR` {e 1.5 mm, ρ 150} 在 `error.js`，待使用者定） | 所有消費端共用一份判定，見下節；Python 經 `design/space_server.mjs` 用同一份程式，不移植 |
-| 動作空間的極值 | `web/assets/motion_space.json`（`npm run space`） | 生成物：各軸極值（其他五軸自由；任何一題認證到的最遠姿態，記下是哪一題找到的）與那個姿態、擋住那一題的約束；每腿曲柄包絡（任何一題認證姿態上的曲柄角 ± 10°：搜尋的離散度，E = 0 時等價腿上同一題差到 7°，E = 1.5 時差到 45°，見 `mechanism.md` 動作空間；MJCF ctrlrange，伺服軟限位，不是可行判定）；`home`（停靠姿態、錐、面積、擋住最窄方向的約束、每個 z0 的錐）；`home.balance`（`balance/envelope.py`：每顆球繞自己的樞軸平衡時，在 home 認證到的傾斜上限，連同樞軸高度：消費端先比對樞軸再用上限；方向 `push` 是推球的方位角，不是 `home.worst.phi` 的 (roll, pitch) 方位角）；`spaceSignature`（整組 + 兩張表 + `CLEAR` + 操作誤差 e、ρ），過期由 `tests/space.test.mjs` 擋 |
+| 動作空間的極值 | `web/assets/motion_space.json`（`npm run space`） | 生成物：各軸極值（其他五軸自由；任何一題認證到的最遠姿態，記下是哪一題找到的）與那個姿態、擋住那一題的約束；每腿曲柄包絡（所有認證姿態與隨機樹節點上的曲柄角，連同它們在 6 個對稱下的像，± 10°；偶數腿 −141…+84.5°、奇數腿 −84.5…+141°；下界加餘量，見 `mechanism.md` 動作空間；MJCF ctrlrange，伺服軟限位，不是可行判定）；`home`（停靠姿態、錐、面積、擋住最窄方向的約束、每個 z0 的錐）；`home.balance`（`balance/envelope.py`：每顆球繞自己的樞軸平衡時，在 home 認證到的傾斜上限，連同樞軸高度：消費端先比對樞軸再用上限；方向 `push` 是推球的方位角，不是 `home.worst.phi` 的 (roll, pitch) 方位角）；`spaceSignature`（整組 + 兩張表 + `CLEAR` + 操作誤差 e、ρ），過期由 `tests/space.test.mjs` 擋 |
 
 ## 動作空間（`web/motion/`）
 
@@ -99,7 +99,7 @@ mech/（Python）
   - 這些證明彼此不等價，又靠 collider 共用的記憶（`seen`、上次的 culprit）挑誰先上：在需要的間隙附近，同一個姿態的判定會隨之前走過什麼、以及這條折線怎麼切而差（golf 平衡傾斜 211°：單獨 11.94°，緊接 212° 之後 12.17°；最後一段不同差 0.014°）。`collider.forget()`（server 的 `forget`、`Space.forget()`）清掉記憶；要可重現的數字照 `balance/envelope.py`：reset、forget、同一條折線、走到記下的值本身確認。
   - slab：沿一個固定在零件 i 上的方向，k 的凸包支撐減 i 的，是任何擺位下兩件距離的下界，µs 級。沿最近點方向、兩件的近側又正是凸包（面對面的塊）時，它等於距離本身，在球上的閉合就是間隙的閉合。`tests/error.test.mjs`：4 個姿態 58/58 對的 slab 等於距離；取樣姿態的閉合最多到 slab 閉合的 0.95（取樣有種子）；12 個極點上的距離都 ≥ slab − 閉合。
   - 成本（home 切片，load ~7）：只用網格距離算閉合時，y− 20 s、x− 120 s（每條約 4,100 次精確距離：夾板對 12–18 ms 一次，同腿 `plate_lower` × 夾板要證明 3.5 mm 內沒有點，約 100 ms）。加上 slab 與凸包軸後 4.2 s、7.9 s，每條只剩 5–7 次精確距離。凸包是便宜的保守距離，上面否決 conservative advancement 時缺的就是它（設計空間還沒用上）。
-- 極值（`extent.js`、`design/space.mjs`）：最大化一個目標（某軸 ±、某腿曲柄角 ±）。從現在的姿態沿梯度推到邊界；再對每個座標 ± 滑 h、再推，取第一個變好的；都不行 h 減半（10 → 0.5 mm / 5 → 0.25°）。每一步都是 walk（路徑記下每一段直線），所以極值是從零位連續走到的。三個 pass：運動學爬升 → 網格（4 mm 步）重走它的路徑、被擋就從那裡接著爬 → 整條路徑用 0.75 mm 步重走（認證），又被擋就從那裡用認證步長再爬。結果是區域最佳，所以是全域極值的**下界**：某一題可能卡在頂點（−z 時六個 R1 同時頂住，只沿座標滑出不去），所以每軸的極值取所有題認證到的姿態中最遠的。
+- 極值（`extent.js`、`design/space.mjs`）：最大化一個目標（某軸 ±、某腿曲柄角 ±）。從現在的姿態沿梯度推到邊界；再對每個座標 ± 滑 h、再推，取第一個變好的；沒有就換**橫移同時往目標反方向退**的變體（邊界凸進橫移的路時，直接橫移在幾 mm 內就進牆；−y 因此從 −43.7 到 −120.8）；都不行 h 減半（10 → 0.5 mm / 5 → 0.25°）。每一步都是 walk（路徑記下每一段直線），所以極值是從零位連續走到的。三個 pass：運動學爬升 → 網格（4 mm 步）重走它的路徑、被擋就從那裡接著爬 → 整條路徑用 0.75 mm 步重走（認證），又被擋就從那裡用認證步長再爬。結果是區域最佳，所以是全域極值的**下界**，所以再加兩層（`space.mjs`）：6 棵隨機樹（`explore.js`，掃描步長）的各目標最佳節點，與所有結果在 6 個對稱（`symmetry.js`）下的像，都當種子（走種子的路徑，再爬），每個目標最多 2 輪、每輪取超過現值 2 mm／° 的最好一個；某一題卡在頂點（−z 時六個 R1 同時頂住）或牆邊時，別題或對稱像到過的地方會帶它過去。每軸的極值取所有題認證到的姿態中最遠的。
 - home（`home.js`，`design/space.mjs`）：(0, 0, z0) 中傾斜錐最寬的那個（`mechanism.md`〈Home〉）。`tilt(space, P, z0)` 是 generator（走路時跟著 walk yield）：先走到基點，再沿 24 個 (roll, pitch) 方向各走到停；`best(rows)` 取錐最寬、`TIE` 0.1° 內面積最大的。`design/space.mjs` 和極值一起放進 pool。
 - 一個指令走一個 walk、平台停在可行點時會記住「網格已清過」，下一個 walk 不重驗起點：串流的小步每步只要一次 probe。
 - 即時操作（不碰 UI，`tests/cursor.test.mjs`）：`cursor.js` 是使用者拖的目標，`goto(pose)` 從所在處沿直線、每段 ≤ `HOP`（4 mm / 2°）走過去，分時（約 8 ms 就讓出執行緒），新的 goto 等這段走完接手；它的狀態 `{pose, stop, st, crankDeg}` 永遠可行，是給鬼影、碰撞報告讀的那一份（同一個 IK 分支；控制頁還沒接上）。`ranges.js` 給耦合滑桿：12 個方向的運動學端點先全部算完，再依呼叫者給的順序逐方向認證網格端點，新姿態一到就丟掉舊的。實測（node，load 6.5）：沿 y 拖、每事件 1.5 mm，中位數 28.7 ms（p90 37 ms），所以快拖時游標以約 50 mm/s 追上；12 個運動學端點 48–68 ms；認證端點每方向中位數 1.7–2.1 s（最多 5.2 s），12 個全部 23–25 s。

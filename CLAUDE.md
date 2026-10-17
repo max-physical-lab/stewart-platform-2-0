@@ -27,7 +27,7 @@
 npm run assets    # 背景跑（~17–22 min）：build（~70 s）+ space（limits、極值與 home、MJCF 極限、平衡上限）+ servo（~9 s），全部生成物（乾淨 checkout 跑測試前必跑）
 npm run build     # 背景跑；規則不命中或幾何檢查沒過就直接失敗，不會寫出半套資產
 npm run limits    # ~20 s：每個關節單獨掃出幾何極限，加上 A、R3 的夥伴範圍（1.5 mm 間隙）→ web/assets/joint_limits.json（CAD 變了跑 `npm run space`，它先重掃這張表；過期會被拒用）
-npm run space     # 背景跑（~35–45 min，6 workers；−yaw 的認證爬升最久，11–16 min；平衡上限 ~4 min；接觸對 ~22 min）：limits → design/space.mjs 動作空間極值與 home（傾斜錐最寬的 z0）→ web/assets/motion_space.json → twin/constrain.py 把 R1 range 與曲柄 ctrlrange 寫進 stewart.xml → balance/envelope.py 平衡器在 home 每顆球的傾斜上限（繞球的樞軸，認證）寫進 motion_space.json 的 home.balance → balance/contacts.py 放開測試選出接觸代理對寫進 stewart.xml（build 之後必跑）
+npm run space     # 背景跑（~35–60 min，6 workers；極值那段 ~43 min：−yaw 的認證爬升最久，9–19 min，之後是對稱像與隨機樹的重新起跑；平衡上限 ~4 min；接觸對 ~22 min）：limits → design/space.mjs 動作空間極值與 home（傾斜錐最寬的 z0）→ web/assets/motion_space.json → twin/constrain.py 把 R1 range 與曲柄 ctrlrange 寫進 stewart.xml → balance/envelope.py 平衡器在 home 每顆球的傾斜上限（繞球的樞軸，認證）寫進 motion_space.json 的 home.balance → balance/contacts.py 放開測試選出接觸代理對寫進 stewart.xml（build 之後必跑）
 npm run reach -- 0,-60,0,0,0,0   # 從零位直線走向這個姿態：停在哪、被誰擋，再列出從那裡各軸的可行區間；預設是機器的動作空間（操作誤差球，`ERR`），--no-err 是設計幾何，--kinematic 只算 IK 與表（含誤差的關節餘量）
 npm test          # pytest + node --test
 npm run collide -- 0,0,0,0,0,0   # 任意姿態的碰撞報告（零件名、種類、間隙）

@@ -4,7 +4,9 @@
 // lower bound of the true extreme. From the current pose p:
 // push along the objective's gradient while it improves; then for each pose
 // coordinate and sign, slide h along it and push again, keeping the first
-// that ends higher; when none does, h halves. Every move is a walk
+// that ends higher — straight along the coordinate, else also backing away
+// from the objective (a boundary that bulges across the slide stops a straight
+// one within millimetres); when none does, h halves. Every move is a walk
 // (space.js), so the optimum is reached continuously from zero on the
 // tracked IK branch, and the path to it is kept (a pass with the meshes
 // re-walks the kinematic optimum's path before searching on its own).
@@ -72,9 +74,11 @@ export function* climb(space, P, obj, { h0 = 10, hmin = 0.5, ...opts } = {}) {
     for (let improved = true; improved;) {
       improved = false;
       for (let k = 0; k < 6 && !improved; k++) {
-        for (const sign of [1, -1]) {
-          const start = P.save();
-          const slid = yield* move(UNIT.map((_, i) => (i === k ? sign : 0)), h);
+        for (const [sign, back] of [[1, 0], [-1, 0], [1, 1], [-1, 1]]) {
+          const start = P.save(), g = back ? obj.grad(P) : null, gn = g ? Math.hypot(...g) : 0;
+          if (back && gn < 1e-12) continue;
+          // along the coordinate; `back`: also away from the objective (a boundary that bulges into the slide)
+          const slid = yield* move(UNIT.map((_, i) => (i === k ? sign : 0) - (back ? g[i] / gn : 0)), h);
           const mid = P.last();
           const p = yield* push(h);
           if (slid && obj.value(P) > best + GAIN * h) {

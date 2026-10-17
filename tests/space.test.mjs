@@ -12,10 +12,11 @@ import { makeLimits, partnerSignature, partnerState, sweepPartners } from '../we
 import { apply, compose, DEG, rotDist, screw } from '../web/kin/math.js';
 import { poseState } from '../web/kin/placement.js';
 import { makePlatform } from '../web/kin/platform.js';
-import { climb, crankObjective, run } from '../web/motion/extent.js';
+import { axisObjective, climb, crankObjective, run } from '../web/motion/extent.js';
 import { ERR } from '../web/motion/error.js';
+import { explore } from '../web/motion/explore.js';
 import { CLEAR } from '../web/motion/kinematic.js';
-import { makeSpace, spaceSignature, TOL } from '../web/motion/space.js';
+import { makeSpace, SCAN, spaceSignature, TOL } from '../web/motion/space.js';
 import { SCENARIOS } from '../web/sim/scenarios.js';
 import { violation } from '../design/evaluate.mjs';
 import { loadScene } from '../design/scene.mjs';
@@ -200,6 +201,25 @@ test('motion_space.json is current and self-consistent', () => {
     for (const by of [e.by.min, e.by.max]) assert.match(by, /^[+-](x|y|z|roll|pitch|yaw|crank [0-5])$/);
   });
   for (const c of ms.crank) assert.ok(c.min < -ms.crankMargin && c.max > ms.crankMargin);
+});
+
+test('a random tree of walks (not the one that built the envelope) stays inside the crank envelope', () => {
+  // the envelope is a soft limit that must never be tighter than a feasible command: the climbs'
+  // angles are lower bounds, so a tree from another seed is the witness
+  const { crank } = JSON.parse(readFileSync(new URL('../web/assets/motion_space.json', import.meta.url)));
+  const { nodes } = explore(machine, { n: 100, seed: 20261018 });
+  assert.ok(nodes.length > 30, `${nodes.length} nodes`);
+  for (const [k, x] of nodes.entries()) {
+    x.crankDeg.forEach((q, leg) => assert.ok(q > crank[leg].min && q < crank[leg].max, `node ${k}: leg ${leg} at ${q.toFixed(1)}° of [${crank[leg].min}, ${crank[leg].max}]`));
+  }
+});
+
+test('a climb slides round a wall that bulges across its slide (−y, the machine: legs 0 and 1\'s rod_yoke clamps)', () => {
+  // pushed to y −43 the pose sits on a curved wall of the clamps' clearance; a slide along x enters it
+  // within 2.5 mm (the stalled search: −43.7), the pocket beyond opens past |x| ~ 35 (−120.8)
+  const P = machine.platform(), res = run(climb(machine, P, axisObjective(1, -1), { step: SCAN }));
+  assert.ok(res.value > 110, `reached ${res.value}`);
+  assert.ok(Math.max(...res.path.map((p) => Math.abs(p[0]))) > 25, 'by way of x');
 });
 
 test('a climb lands where a fine walk along its path lands (no crank branch change)', () => {
