@@ -16,7 +16,8 @@ R = 1/j². The integral removes what the filter's bias has not learned yet
 of the target and not at the tilt cap (no windup).
 
 Limits on w, so the servos follow and the ball stays on the plate:
-- `slew`: |θ̇|;
+- `slew`: |θ̇| (both limits map w to θ via the small-angle slope g/(1+k):
+  ~2 % loose at 12°);
 - θ̈ ≤ lift·g/max(s, s_min): the plate under a ball s mm from the center
   falls at s·θ̈; past g the ball leaves it (0.7–1.2 mm hops at reversals and
   at the cap, before this limit). Near the center it is loose, so the
@@ -35,11 +36,15 @@ The pose's own origin is 43 mm under the top: a brisk tilt (θ̈ ~ 100 rad/s²)
 would throw the ball at ~5 m/s², four times what the tilt itself gives. So
 every tilt turns about the point h = −(1+k)·r, i.e. (1+k)·r above the top
 (`pivot`, plate frame): the θ̈ term vanishes and the filter's input model
-(gravity alone) holds. The pivot costs a translation (I − R)·c: ~15 mm at 12°.
+(gravity alone) holds. Exactly so per axis; with both tilted, Ry·Rx also
+twists the plate about its normal at −sin(roll)·θ̇_pitch (a 6° pitch ramp
+at 10° roll: ~15 mm/s on a ball 60 mm out, vs 2.9 at 0° and 94 about the
+pose origin). A torsion-free tilt would make it second-order; not needed yet. The pivot costs a translation (I − R)·c: ~15 mm at 12°.
 
 fit_lag: the platform's tilt lag on the plant (the phase of the pose against
-a commanded sine, as a first-order lag): the host's expected pose for the
-filter's input (balance/loop.py Trial.lag).
+a commanded sine about the pose origin, as a first-order lag; the loop tilts
+about the pivot, with a translation the legs add): the host's expected pose
+for the filter's input (balance/loop.py Trial.lag).
 
 Units: mm, s, deg (poses).
 """
@@ -51,7 +56,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.linalg import solve_continuous_are
 
-from .estimator import G_MM, ball_accel
+from .estimator import G_MM
 from .kin import pose_rotation
 
 DEG = np.pi / 180

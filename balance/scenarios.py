@@ -1,20 +1,24 @@
 """The balancer against disturbances: one trial, its metrics, the named set.
 
 Every trial: a fresh plant, the hidden level error set (`level`, deg, roll
-and pitch: Plant.offset), 0.3 s to settle at home, then the ball, the camera
+and pitch: Plant.offset), WARMUP s to settle at home, then the ball, the camera
 and filter (balance/loop.py), the balancer (balance/control.py) and the
-disturbance. Disturbances (plate frame, mm, s):
+disturbance. Disturbances (mm, s; directions in the plate frame at the start):
 - offset: let go at rest at `xy`;
-- flick: centered, then a kick of `speed` mm/s along `angle` deg at 0.5 s;
-- push: centered, then a force on the ball's center from 0.5 s for `hold` s,
-  sized to roll it at `accel` mm/s² on a level plate, F = m(1+k)·accel;
+- flick: centered, then a kick of `speed` mm/s along `angle` deg at 0.5 s
+  (no spin: the ball slides, then rolls on at speed/(1+k));
+- push: centered, then a horizontal force, fixed in the world (a finger), on
+  the ball's center from 0.5 s for `hold` s, sized to roll it at `accel`
+  mm/s² on a level plate, F = m(1+k)·accel;
 - drop: from `height` above the plate at `xy`, moving at `v` (mm/s);
 - level: centered, nothing else (the level error alone).
 
-Metrics, from the disturbance on: `settle` s until the ball stays within
-SETTLE_MM of the target (None: never), `max_r` mm, `final_rms` mm over the
+Metrics, from the disturbance on: `settle` s until the ball stays on the
+plate (gap < LANDED_MM) and within SETTLE_MM of the target to the end, at
+least DWELL s (None: never), `max_r` mm, `final_rms` mm over the
 last 0.5 s, `peak_tilt` deg commanded, `hop` mm the largest gap under the
-ball once it has landed, `lost` (off the plate).
+ball once it has landed, `lost` (off the plate at the end: a ball that falls
+stays fallen).
 
     uv run python -m balance.scenarios [-o design/out/balance]
 """
@@ -35,6 +39,8 @@ from .sensor import CameraSpec
 
 ROOT = Path(__file__).resolve().parent.parent
 SETTLE_MM = 5.0
+LANDED_MM = 0.5  # gap under the ball: still bouncing above it
+DWELL = 0.5  # s settled before the run ends
 WARMUP = 0.3  # s at home before the ball
 DURATION = 3.0
 LAND = 0.3  # s after a drop before hops count
@@ -61,7 +67,7 @@ def run(case: dict, ball: str = "golf", camera: CameraSpec = CameraSpec(), kf: K
     """One trial: (metrics, log)."""
     p = Plant(ball)
     p.offset[3:5] = case.get("level", [0.0, 0.0])
-    p.advance(WARMUP)
+    p.advance(WARMUP - p.m.opt.timestep)  # stops on the step at WARMUP
     kind, t0 = case["kind"], p.t
     events, start = [], 0.0
     if kind == "offset":
@@ -77,7 +83,9 @@ def run(case: dict, ball: str = "golf", camera: CameraSpec = CameraSpec(), kf: K
     elif kind == "push":
         start = 0.5
         R, _ = p.plate_frame()
-        force = p.ball.mass * (1 + p.ball.k) * case["accel"] * 1e-3 * (R @ [*u, 0])
+        d = R @ [*u, 0]
+        d[2] = 0  # horizontal, along the plate's start direction
+        force = p.ball.mass * (1 + p.ball.k) * case["accel"] * 1e-3 * d / np.linalg.norm(d)
         events = [(t0 + start, lambda q: q.push.__setitem__(slice(None), force)),
                   (t0 + start + case["hold"], lambda q: q.push.__setitem__(slice(None), 0.0))]
     trial = Trial(p, Balancer(p.ball.k, pivot(p), control), camera=camera, kf=kf, lag=lag(ball),
@@ -91,8 +99,10 @@ def metrics(log: dict, p: Plant, start: float, landing: float = 0.0, target=(0.0
     t = log["t"]
     r = np.hypot(*(log["pos"] - np.asarray(target)).T)
     after = t >= start
-    out = np.where(after & (r > SETTLE_MM))[0]
-    settle = 0.0 if not len(out) else (None if out[-1] == len(t) - 1 else float(t[out[-1] + 1] - start))
+    out = np.where(after & ((r > SETTLE_MM) | (log["gap"] > LANDED_MM)))[0]
+    settle = 0.0 if not len(out) else float(t[out[-1] + 1] - start) if out[-1] < len(t) - 1 else None
+    if settle is not None and start + settle > t[-1] - DWELL:
+        settle = None
     edge = p.m.geom("plate").size[0] * 1e3
     lost = bool(np.hypot(*log["pos"][-1]) > edge or log["gap"][-1] < -5)
     tilt = np.hypot(log["cmd"][:, 3], log["cmd"][:, 4])
@@ -111,7 +121,7 @@ def main() -> None:
     for ball in ("golf", "pingpong"):
         for name, case in NAMED.items():
             m, log = run(case, ball, seed=1)
-            res[f"{ball}/{name}"] = {"case": case, **m, "trace": {
+            res[f"{ball}/{name}"] = {"case": case, **m, "target": list(ControlSpec().target), "trace": {
                 "t": log["t"][::2].tolist(), "pos": log["pos"][::2].tolist(), "est": log["est_pos"][::2].tolist(),
                 "tilt": log["cmd"][::2, 3:5].tolist(), "gap": log["gap"][::2].tolist()}}
             s = "never" if m["settle"] is None else f"{m['settle']:.2f} s"

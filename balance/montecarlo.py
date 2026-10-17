@@ -1,14 +1,14 @@
 """The balancer over random disturbances, sensors and level errors.
 
 Each trial draws (uniform unless noted; balance/scenarios.py runs it):
-- the disturbance: offset (let go at rest, r ≤ 90 mm), flick (200–600 mm/s),
+- the disturbance: offset (let go at rest, r ≤ 90 mm), flick (a 200–600 mm/s
+  kick; it rolls on at 1/(1+k) of that),
   push (300–800 mm/s² for 0.2–0.8 s), drop (10–40 mm high, ≤ 200 mm/s
   across, r ≤ 60 mm), any direction;
 - the ball: golf or ping-pong;
 - the camera: latency 10–40 ms, noise 0.2–1.0 px (both ASSUMED today);
 - the hidden level error: roll and pitch each within ±LEVEL deg.
-A trial succeeds when the ball stays on the plate and settles (within
-SETTLE_MM, for good) before the run ends.
+A trial succeeds when the ball stays on the plate and settles (scenarios.py).
 
     uv run python -m balance.montecarlo [-n 200] [--seed 0] [-j 5] [-o design/out/balance]
 """
@@ -49,6 +49,10 @@ def draw(rng: np.random.Generator) -> tuple[dict, str, CameraSpec]:
     return case, ball, cam
 
 
+def _f(x) -> str:
+    return "  —  " if x is None else f"{x:.2f}"
+
+
 def trial(args) -> dict:
     i, case, ball, cam = args
     m, _ = run(case, ball, camera=cam, seed=i)
@@ -77,7 +81,7 @@ def main() -> None:
                          "settle_p90": float(np.percentile(st, 90)) if st else None}
         s = summary[kind]
         print(f"{kind:7} {s['ok']:3}/{s['n']:3} settle  lost {s['lost']}  "
-              f"median {s['settle_median'] or float('nan'):.2f} s  p90 {s['settle_p90'] or float('nan'):.2f} s")
+              f"median {_f(s['settle_median'])} s  p90 {_f(s['settle_p90'])} s")
     res = {"n": args.n, "seed": args.seed, "summary": summary, "trials": trials}
     (args.out / "montecarlo.json").write_text(json.dumps(res))
     from .plots import montecarlo_figure

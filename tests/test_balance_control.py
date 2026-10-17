@@ -30,7 +30,7 @@ def test_tilt_for_inverts_ball_accel_and_caps_the_tilt():
 def test_balancer_turns_the_plate_about_its_pivot():
     p = Plant("golf")
     c = pivot(p)
-    assert c[2] == pytest.approx(p.plate_top + 1.4 * p.ball.radius * 1e3)
+    assert c[2] == pytest.approx(p.plate_top + (1 + p.ball.k) * p.ball.radius * 1e3)
     bal = Balancer(p.ball.k, c)
     bal.a = np.array([600.0, -400.0])
     pose = bal(0.0, {"ok": False})
@@ -53,7 +53,7 @@ def _tilt_kick(about: np.ndarray) -> float:
             p.command([*(about - R @ about), 0, th, 0])
         p.step()
     v = p.ball_state()["vel"][0]
-    gravity = 9810 * np.sin(np.radians(3)) / 1.4 * 0.06  # mean tilt 3° over 60 ms
+    gravity = 9810 * np.sin(np.radians(3)) / (1 + p.ball.k) * 0.06  # mean tilt 3° over 60 ms
     return abs(v - gravity)
 
 
@@ -73,6 +73,6 @@ def test_the_fitted_lag_is_a_few_milliseconds():
 
 @pytest.mark.parametrize("name", ["offset", "flick"])
 def test_the_balancer_catches_the_ball(name):
-    m, _ = run(NAMED[name], "golf", seed=1)
+    m, _ = run(NAMED[name], "golf", seed=1, duration=2.5)  # the flick comes at 0.5 s
     assert not m["lost"] and m["settle"] is not None and m["settle"] < 1.2
     assert m["final_rms"] < 0.5 and m["hop"] < 1.0 and m["peak_tilt"] <= 12.0 + 0.05

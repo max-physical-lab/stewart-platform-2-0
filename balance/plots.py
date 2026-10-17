@@ -71,20 +71,21 @@ def sensing_figure(r: dict, out: Path) -> None:
 
 def scenario_figure(res: dict, out: Path, ball: str = "golf") -> None:
     """Distance from the target after each disturbance (balance/scenarios.py)."""
+    from .scenarios import SETTLE_MM
     apply_common_style()
     fig, ax = fig_ax()
     for c, (key, r) in zip(TAB, ((k, v) for k, v in res.items() if k.startswith(ball + "/"))):
         tr = r["trace"]
-        d = np.hypot(*np.array(tr["pos"]).T)
+        d = np.hypot(*(np.array(tr["pos"]) - r["target"]).T)
         name = key.split("/")[1]
         if name == "level":  # nothing to settle: where the unseen level error leaves the ball
             label = f"level error: rests {r['final_rms']:.1f} mm off"
         else:
             label = f"{name}: settles in " + ("never" if r["settle"] is None else f"{r['settle']:.2f} s")
         ax.plot(np.array(tr["t"]) * 1e3, d, "-", color=c, lw=1.1, label=label)
-    ax.axhline(5.0, color="k", lw=0.7, ls=":")
-    finish(fig, ax, out, "balance-scenarios", f"Balancer, {ball} ball (dotted: 5 mm)",
-           r"Time $t$ (ms)", r"Ball's distance from center (mm)", fontsize=8, loc="upper right")
+    ax.axhline(SETTLE_MM, color="k", lw=0.7, ls=":")
+    finish(fig, ax, out, "balance-scenarios", f"Balancer, {ball} ball (dotted: {SETTLE_MM:g} mm)",
+           r"Time $t$ (ms)", r"Ball's distance from the target (mm)", fontsize=8, loc="upper right")
 
 
 def montecarlo_figure(res: dict, out: Path) -> None:
