@@ -6,7 +6,9 @@ A thread runs host + SimMachine + camera (host/runner.py) in chunks: each
 (at most MAX_CHUNK at once, so commands stay responsive); if this computer
 cannot keep up, simulated time runs slower (rt < 1) instead of skipping
 steps. Commands from the pages are applied between chunks, on the session
-thread (a bad one is answered with an error and changes nothing else);
+thread (a bad one is answered with an error and changes nothing else; a
+move certified as a way out of a rest outside the motion space takes
+seconds, the simulated clock and the frames waiting: host/safety.py);
 frames (~60 Hz) go out through `emit`. The machine powers up cold: off,
 lying on its stops (host/firmware.py); a failing step or frame rebuilds it
 as it was (on at pose 0, or cold), an error; failing again within RETRY s of

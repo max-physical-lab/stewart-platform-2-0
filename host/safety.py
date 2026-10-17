@@ -18,15 +18,13 @@ geometry is certified before execution and timing only chooses when:
   own: a refusal leaves the stream's cursor and limit as they were.
 - a way out: a platform resting outside the space (a cold machine on its R1
   stops, a released one collapsed onto its parts) can only move by leaving
-  what it rests on. The line to the target (which must be in the space) is
-  sampled from the setpoint (WAY_STEP) on the nominal geometry (no error
-  ball: Space.report) until a sample is in the space, the error ball too;
-  from there the rest of the line is certified as any move. Up to there no
-  part may touch another, nothing new may come under the margin or past a
-  range, and nothing may get worse than it has been (each clearance and
-  joint against its best so far: a ratchet, CLOSING once). Between samples
-  it is ASSUMED to hold: parts move up to ~0.5 mm between them (0.81 mm
-  measured at 0.25 mm / 0.25°, the yaw collapse's way home).
+  what it rests on (host/wayout.py): the line to the target (in the space) is
+  sampled from the setpoint on the nominal geometry until a sample is in the
+  space with the error ball too; the rest of the line is certified from there
+  as any move. Up to there only the nominal geometry must improve: inside the
+  error band, a deeper error-ball violation is not ratcheted. A way out costs
+  ~0.18 s per sample (Space.report): seconds, on the session's thread (the
+  simulated clock waits; the real host must not do this on its tick).
   A stream does not start outside the space: Move it back in first.
 Scripts are certified once (web/sim/scenarios.js walked in tests/space.test.mjs,
 host/scripts.py pinned to them in tests/test_space.py);
@@ -37,39 +35,12 @@ The space must be the one the plant's MJCF was built for (signature).
 from __future__ import annotations
 
 import math
-import re
 
 import numpy as np
 
 from twin.space import Space
 
-
-WAY_STEP = (0.15, 0.15)  # mm, deg: the most any coordinate moves between two samples of a way out
-CLOSING = (0.01, 0.002)  # mm of clearance, deg of joint: more than this is closing in (the meshes' noise)
-
-
-def deficits(report: dict, margin: float) -> dict:
-    """What keeps a pose out of the space at nominal geometry (Space.report): {('pair', a, b):
-    mm short of the margin, ('joint', leg, joint): deg past the range}."""
-    out = {("pair", p["a"], p["b"]): margin - p["d"] for p in report["pairs"] if p["d"] < margin}
-    out.update({("joint", j["leg"], j["joint"]): j["past"] for j in report["joints"]})
-    return out
-
-
-def _part(name: str) -> str:
-    return re.sub(r"^legs/leg_(\d+)/", r"L\1 ", name)  # as web/motion/kinematic.js stopText
-
-
-def closing(best: dict, now: dict) -> str | None:
-    """Why `now` is not leaving (deficits against `best`, each the least it has been):
-    a new one, or one grown past its best; None if leaving."""
-    for k, v in now.items():
-        what = f"{_part(k[1])} × {_part(k[2])}" if k[0] == "pair" else f"L{k[1]} {k[2]}"
-        if k not in best:
-            return f"{what} closes in"
-        if v > best[k] + CLOSING[k[0] == "joint"]:
-            return f"{what} closes in ({best[k]:.3f} -> {v:.3f} {'mm short' if k[0] == 'pair' else 'deg past'})"
-    return None
+from .wayout import WAY_STEP, Exit
 
 
 class Safety:
@@ -99,7 +70,8 @@ class Safety:
         if stop is not None:
             raise ValueError(f"the platform is outside the motion space ({stop['text']}): Move it back in first")
         self.space.reset()
-        self.space.check(pose, meshes=False)  # the stream's platform there (it passed the meshes too)
+        if self.space.check(pose, meshes=False) is not None:  # passed the meshes on the mover: cannot fail
+            raise RuntimeError(f"the stream's platform refused {pose} that the mover's took")
         self.cursor, self.limit = np.asarray(pose, float).copy(), None
 
     def stream(self, target) -> np.ndarray:
@@ -134,22 +106,17 @@ class Safety:
         d = np.asarray(target, float) - a
         n = max(1, math.ceil(max(np.abs(d[:3]).max() / WAY_STEP[0], np.abs(d[3:]).max() / WAY_STEP[1])))
         m.reset()
-        best = None
+        rule = Exit(m.margin)
         for k in range(n + 1):
             x, at = a + d * k / n, f"{100 * k / n:.0f} %"
             rep = m.report(x)
             if "reach" in rep:
                 raise ValueError(f"the way out leaves the legs' reach (leg {rep['reach']}) at {at}")
-            touch = [p for p in rep["pairs"] if p["d"] <= 0]
-            if touch:  # how deep is not measured: no way out through a contact
-                raise ValueError(f"the way out has {_part(touch[0]['a'])} × {_part(touch[0]['b'])} touching at {at}")
-            now = deficits(rep, m.margin)
-            why = None if best is None else closing(best, now)
+            why = rule.feed(rep, float(np.abs(d).max()) * k / n)
             if why:
                 raise ValueError(f"the platform rests outside the motion space and this move does not leave it: "
                                  f"{why} at {at}")
-            best = now if best is None else {key: min(best[key], v) for key, v in now.items()}
-            if not now and m.check(x) is None:  # in the space, the error ball too: the rest as any move
+            if rule.clear and m.check(x) is None:  # in the space, the error ball too: the rest as any move
                 w = m.segment(target, meshes=True)
                 if w.stop is not None:
                     raise ValueError(f"the way out leaves the motion space again ({w.stop['text']})")

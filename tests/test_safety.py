@@ -3,7 +3,8 @@
 import numpy as np
 import pytest
 
-from host.safety import Safety, closing, deficits
+from host.safety import Safety
+from host.wayout import SEPARATE, Exit, closing, deficits
 
 
 @pytest.fixture(scope="module")
@@ -63,16 +64,35 @@ def test_closing_is_a_new_deficit_or_a_grown_one():
     assert closing(before, {("pair", "x", "y"): 1.0}) is None  # opening up, the joint off its stop
     assert "closes in" in closing(before, {("pair", "x", "y"): 1.4})
     assert "closes in" in closing(before, {("pair", "x", "z"): 0.1})  # a new one
-    best, creep = {("pair", "x", "y"): 1.0}, None  # a ratchet: small steps do not add up
-    for v in np.arange(1.0, 1.1, 0.009):
-        creep = creep or closing(best, {("pair", "x", "y"): v})
-        best = {k: min(best[k], v) for k in best}
-    assert creep and "closes in" in creep
+    assert closing(before, {("pair", "x", "w"): 0.005}) is None  # at the margin's edge: the meshes' noise
+
+
+def _rep(d=None, past=None):
+    return {"pairs": [] if d is None else [{"a": "legs/leg_0/p", "b": "legs/leg_1/q", "d": d}],
+            "joints": [] if past is None else [{"leg": 1, "joint": "R1", "past": past}]}
+
+
+def test_the_way_out_ratchets_and_lets_go_of_what_it_rests_on():
+    creep = Exit(1.5)  # small steps do not add up: each against its best
+    assert not any(creep.feed(_rep(d), 0.1 * k) for k, d in enumerate([1.0, 0.995, 0.99]))
+    assert "closes in" in (creep.feed(_rep(0.985), 0.4) or "")
+    off = Exit(1.5)  # resting on a pair: it must come off, and stay off
+    assert off.feed(_rep(0.0), 0.0) is None and off.feed(_rep(0.0), 0.5) is None and off.feed(_rep(0.2), 0.6) is None
+    assert "touching" in off.feed(_rep(0.0), 0.7)
+    stuck = Exit(1.5)
+    stuck.feed(_rep(0.0), 0.0)
+    assert "does not come off" in stuck.feed(_rep(0.0), SEPARATE + 0.1)
+    new = Exit(1.5)
+    new.feed(_rep(past=0.004), 0.0)
+    assert "L0 p × L1 q touching" in new.feed(_rep(0.0, 0.003), 0.15)
+    clear = Exit(1.5)
+    clear.feed(_rep(past=0.004), 0.0)
+    assert clear.feed(_rep(), 0.15) is None and clear.clear
 
 
 def test_from_its_stops_a_move_must_leave_them(safety):
     safety.move(COLD, [0, 0, 30, 0, 0, 0])  # up and away: a way out
-    with pytest.raises(ValueError, match=r"L1 \S+ × L1 \S+ (touching|closes in)"):  # yawed low: L1 onto its stop
+    with pytest.raises(ValueError, match=r"does not leave it: L1 crank_yoke/clamp_a × L1 rod/end_plate_a touching at 1 %"):  # its R1 stop
         safety.move(COLD, [0, 0, -19, 0, 0, 25])
     with pytest.raises(ValueError, match="outside the motion space"):
         safety.start(COLD)  # no stream from outside

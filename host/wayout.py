@@ -1,0 +1,79 @@
+"""The way out (host/safety.py): what a move from outside the motion space must do
+along its line, sample by sample, on the nominal geometry (twin/space.py
+Space.report: pairs under the margin with their clearance d, joints past their
+swept range), until a sample is in the space with the error ball too.
+
+- Contacts: the pairs touching at the start (d <= TOUCH: the machine rests on
+  them; on the real machine the FK's error can even show them a little into each
+  other) must come off within SEPARATE of travel and never touch again; any other
+  pair touching refuses (how deep is not measured: no way out through a part).
+- Deficits (mm short of the margin, deg past a range) may only shrink: each is held
+  against its best so far (a ratchet, CLOSING once), and a new one may not appear
+  beyond CLOSING (a pair at the margin's edge jitters by the meshes' noise).
+Between samples (WAY_STEP) it is ASSUMED to hold: parts move up to ~0.5 mm between
+them (0.81 mm measured at 0.25 mm / 0.25°, the yaw collapse's way home)."""
+
+from __future__ import annotations
+
+import re
+
+WAY_STEP = (0.15, 0.15)  # mm, deg: the most any coordinate moves between two samples
+CLOSING = (0.01, 0.002)  # mm of clearance, deg of joint: more than this is closing in (the meshes' noise)
+TOUCH = 1e-3  # mm: a pair this close touches
+SEPARATE = 1.0  # mm or deg of the largest coordinate's travel: what it rests on must be off by then
+
+
+def part(name: str) -> str:
+    return re.sub(r"^legs/leg_(\d+)/", r"L\1 ", name)  # as web/motion/kinematic.js stopText
+
+
+def deficits(report: dict, margin: float) -> dict:
+    """What keeps a pose out of the space at nominal geometry: {('pair', a, b): mm short
+    of the margin, ('joint', leg, joint): deg past the range}."""
+    out = {("pair", p["a"], p["b"]): margin - p["d"] for p in report["pairs"] if p["d"] < margin}
+    out.update({("joint", j["leg"], j["joint"]): j["past"] for j in report["joints"]})
+    return out
+
+
+def closing(best: dict, now: dict) -> str | None:
+    """Why `now` is not leaving (deficits against `best`, each the least it has been):
+    a new one, or one grown past its best; None if leaving."""
+    for k, v in now.items():
+        what = f"{part(k[1])} × {part(k[2])}" if k[0] == "pair" else f"L{k[1]} {k[2]}"
+        tol = CLOSING[k[0] == "joint"]
+        if k not in best:
+            if v > tol:  # not a pair jittering at the margin's edge
+                return f"{what} closes in"
+        elif v > best[k] + tol:
+            return f"{what} closes in ({best[k]:.3f} -> {v:.3f} {'mm short' if k[0] == 'pair' else 'deg past'})"
+    return None
+
+
+class Exit:
+    """The rule, fed one sample at a time (feed: why it is not leaving, or None)."""
+
+    def __init__(self, margin: float):
+        self.margin, self.best, self.held = margin, None, None
+
+    def feed(self, report: dict, travel: float) -> str | None:
+        """`report` at a sample `travel` (largest coordinate, mm or deg) from the start."""
+        touch = {(p["a"], p["b"]) for p in report["pairs"] if p["d"] <= TOUCH}
+        if self.held is None:
+            self.held = touch  # what it rests on
+        for a, b in sorted(touch - self.held):
+            return f"{part(a)} × {part(b)} touching"
+        if touch and travel > SEPARATE:
+            a, b = sorted(touch)[0]
+            return f"{part(a)} × {part(b)} does not come off in {SEPARATE:g}"
+        self.held &= touch  # once off, never again
+        now = deficits(report, self.margin)
+        why = None if self.best is None else closing(self.best, now)
+        if why:
+            return why
+        self.best = now if self.best is None else {k: min(self.best.get(k, v), v) for k, v in now.items()}
+        return None
+
+    @property
+    def clear(self) -> bool:
+        """No nominal deficit at the last sample fed."""
+        return not self.best
