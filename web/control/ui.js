@@ -1,0 +1,59 @@
+// Small DOM builders for the user's control panel (control.html). Each
+// returns its root element plus the accessors the panel needs; styling lives
+// in control.html.
+
+export function el(tag, attrs = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  e.append(...children.filter((c) => c != null));
+  return e;
+}
+
+export const heading = (text) => el('h2', {}, text);
+
+export function button(label, onclick, primary = false) {
+  return el('button', { class: primary ? 'primary' : '', onclick }, label);
+}
+
+export const buttons = (...bs) => el('div', { class: 'buttons' }, ...bs);
+
+// Range slider + number box kept in sync. onInput fires while dragging or
+// typing; onChange once the value settles (release / enter / blur).
+export function slider({ label, unit, min, max, step, value = 0, onInput, onChange }) {
+  const range = el('input', { type: 'range', min, max, step, value });
+  const num = el('input', { type: 'number', min, max, step, value, title: unit });
+  const set = (x) => { range.value = x; num.value = x; };
+  range.addEventListener('input', () => { num.value = range.value; onInput(+range.value); });
+  range.addEventListener('change', () => onChange?.(+range.value));
+  num.addEventListener('input', () => {
+    if (num.value === '' || !Number.isFinite(+num.value)) return;
+    range.value = num.value; // the range clamps; the box keeps what was typed
+    onInput(+num.value);
+  });
+  num.addEventListener('change', () => onChange?.(+num.value));
+  const root = el('div', { class: 'row' }, el('label', { title: unit }, label), range, num);
+  return { root, set, get: () => +num.value };
+}
+
+export function select(label, options, value, onchange) {
+  const s = el('select', { onchange: () => onchange(s.value) },
+    ...options.map(([v, text]) => el('option', { value: v }, text)));
+  s.value = value;
+  return { root: el('label', { class: 'field' }, el('span', {}, label), s), get: () => s.value };
+}
+
+export function checkbox(label, checked, onchange) {
+  const c = el('input', { type: 'checkbox', onchange: () => onchange?.(c.checked) });
+  c.checked = checked;
+  return { root: el('label', { class: 'check' }, c, label), get: () => c.checked };
+}
+
+// A status line whose tone (ok / bad / warn / '') can change.
+export function note() {
+  const p = el('p', { class: 'note' });
+  return { root: p, set: (text, tone = '') => { p.textContent = text; p.className = `note ${tone}`; } };
+}

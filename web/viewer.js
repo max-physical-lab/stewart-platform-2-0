@@ -1,5 +1,6 @@
-// Read-only scene: renderer, lights, Z-up camera presets, GLB loading.
-// No user input handlers on purpose — the operator drives it via window.twin.
+// Scene: renderer, lights, Z-up camera presets, GLB loading. Adds no input
+// handlers: the agent page stays read-only (window.twin); control.html attaches
+// its own camera controls to `camera` and `target`.
 // Renders on demand only: nothing animates between API calls, and rAF
 // loops stall while the tab is hidden.
 import * as THREE from 'three';
@@ -62,5 +63,5 @@ export function createViewer(container) {
   }
 
   view();
-  return { THREE, scene, camera, renderer, load, view, render };
+  return { THREE, scene, camera, target, renderer, load, view, render };
 }
