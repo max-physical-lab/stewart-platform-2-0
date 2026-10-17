@@ -4,7 +4,6 @@ drawing of the CAD plate reproduced (~10 s, loads the CAD), and the build's
 drawing (cad/out/moving_plate.pdf, `npm run build`) against the design."""
 
 import json
-
 from pathlib import Path
 
 import numpy as np
@@ -13,7 +12,8 @@ from build123d import Align, Box, Cylinder, Pos
 from pypdf import PdfReader
 
 from twin.catalog import build_catalog
-from twin.drawing import MARGIN, MIN_WEB, PLATE_STEP, ROTATE_DEG, drawing, pdf, profile, write
+from twin.drawing import MARGIN, PLATE_STEP, ROTATE_DEG, drawing, MIN_WEB, pdf, profile, write
+from twin.plate import HOLE_R
 from twin.step_parts import load_parts
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -23,15 +23,15 @@ BUILT_PDF = PLATE_STEP.with_suffix(".pdf")
 
 
 def read(path: Path) -> tuple[float, list[dict]]:
-    """Page side (mm) and every stroked path as a circle: center (page-centered,
-    mm) and radius from its on-curve points, and the largest radial error of
-    the curve sampled densely."""
+    """Page side (mm) and every stroked path, in file order, as a circle:
+    center (page-centered, mm) and radius from its on-curve points, the
+    largest radial error of the curve sampled densely, and whether it is closed."""
     page = PdfReader(path).pages[0]
     w, h = float(page.mediabox.width) * MM_PER_PT, float(page.mediabox.height) * MM_PER_PT
     assert w == pytest.approx(h)
     ops = page.get_contents().get_data().decode("latin1")
     assert " cm" not in ops.replace("1 0 0 1 0 0 cm", "")  # coordinates are page coordinates
-    out, nums, path = [], [], []
+    out, nums, path, closed = [], [], [], False
     for tok in ops.split():
         if tok in ("m", "c"):
             v = np.array(nums[-2 if tok == "m" else -6:]).reshape(-1, 2) * MM_PER_PT
@@ -44,8 +44,11 @@ def read(path: Path) -> tuple[float, list[dict]]:
             t = np.linspace(0, 1, 64)[:, None]
             curve = np.vstack([(1 - t) ** 3 * p[0] + 3 * (1 - t) ** 2 * t * p[1] + 3 * (1 - t) * t ** 2 * p[2] + t ** 3 * p[3]
                                for p in path[1:]])
-            out.append({"c": c - w / 2, "r": r, "err": np.abs(np.linalg.norm(curve - c, axis=1) - r).max()})
-            path, nums = [], []
+            out.append({"c": c - w / 2, "r": r, "err": np.abs(np.linalg.norm(curve - c, axis=1) - r).max(),
+                        "closed": closed})
+            path, nums, closed = [], [], False
+        elif tok == "h":
+            closed = True
         else:
             try:
                 nums.append(float(tok))
@@ -72,15 +75,28 @@ def test_profile_of_a_flat_plate():
     assert got == pytest.approx(sorted(map(tuple, HOLES)))
 
 
-@pytest.mark.parametrize("cut", [
-    Pos(10, 20, 13) * Cylinder(1.8, 3, align=(Align.CENTER, Align.CENTER, Align.MIN)),  # blind hole
-    Pos(0, 0, 14) * Box(20, 20, 2, align=(Align.CENTER, Align.CENTER, Align.MIN)),  # pocket
-    Pos(50, 0, 10) * Cylinder(4, 6, align=(Align.CENTER, Align.CENTER, Align.MIN)),  # notch in the rim
+@pytest.mark.parametrize("cut, gate", [
+    (Pos(10, 20, 13) * Cylinder(1.8, 3, align=(Align.CENTER, Align.CENTER, Align.MIN)), "planar faces"),  # blind hole
+    (Pos(0, 0, 14) * Box(20, 20, 2, align=(Align.CENTER, Align.CENTER, Align.MIN)), "planar faces"),  # pocket
+    (Pos(50, 0, 10) * Cylinder(4, 6, align=(Align.CENTER, Align.CENTER, Align.MIN)), "through-cut"),  # rim notch
 ])
-def test_what_a_profile_cannot_describe_is_refused(cut):
+def test_what_a_profile_cannot_describe_is_refused(cut, gate):
     solid = (plate([]) - cut).solids()[0]
-    with pytest.raises(ValueError, match="through-cut|planar faces|beyond the profile"):
+    with pytest.raises(ValueError, match=gate):
         profile(solid)
+
+
+def test_split_cylinder_faces_are_one_circle():
+    """Closed faces split in two (seams, other CAD exports): same profile."""
+    from build123d import Solid
+    from OCP.ShapeUpgrade import ShapeUpgrade_ShapeDivideClosed
+
+    div = ShapeUpgrade_ShapeDivideClosed(plate(HOLES).wrapped)
+    div.SetNbSplitPoints(1)
+    div.Perform()
+    split = Solid(div.Result())
+    assert len(split.faces()) > len(plate(HOLES).faces())
+    assert profile(split) == profile(plate(HOLES))
 
 
 def test_concentric_and_odd_radii_are_kept():
@@ -90,13 +106,21 @@ def test_concentric_and_odd_radii_are_kept():
     assert sorted(h[2] for h in p["holes"]) == pytest.approx([1.8125, 5.0], abs=1e-9)
 
 
+W = MIN_WEB
+
+
 @pytest.mark.parametrize("holes, gate", [
-    ([[50 - 1.8 - MIN_WEB + 0.1, 0.0, 1.8]], "to the rim"),
-    ([[0.0, 0.0, 1.8], [3.6 + MIN_WEB - 0.1, 0.0, 1.8]], "apart"),
+    ([[50 - 1.8 - W + 0.1, 0.0, 1.8]], "to the rim"),
+    ([[0.0, 0.0, 1.8], [3.6 + W - 0.1, 0.0, 1.8]], "apart"),
 ])
 def test_thin_webs_are_refused(holes, gate):
     with pytest.raises(ValueError, match=gate):
         profile(plate(holes))
+
+
+@pytest.mark.parametrize("holes", [[[50 - 1.8 - W - 0.1, 0.0, 1.8]], [[0.0, 0.0, 1.8], [3.6 + W + 0.1, 0.0, 1.8]]])
+def test_webs_just_thick_enough_pass(holes):
+    assert len(profile(plate(holes))["holes"]) == len(holes)
 
 
 def test_pdf_is_true_to_scale(tmp_path):
@@ -108,12 +132,15 @@ def test_pdf_is_true_to_scale(tmp_path):
     a = np.radians(30)
     rot = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
     want = [(np.zeros(2), 50.0)] + [(rot @ np.array(h[:2]), h[2]) for h in HOLES]
-    assert len(got) == len(want)
+    assert len(got) == len(want) and all(g["closed"] for g in got)
     assert got[-1]["r"] == pytest.approx(50.0) and all(g["r"] < 50 for g in got[:-1])  # holes first, outline last
-    for g in got:
-        c, r = min(want, key=lambda w: np.linalg.norm(w[0] - g["c"]))
-        assert np.linalg.norm(g["c"] - c) < 1e-3 and abs(g["r"] - r) < 1e-3
-        assert g["err"] < 1e-5 * r + 1e-4  # the drawn curve, not just its anchors, is the circle
+    drawn = set()
+    for c, r in want:  # every circle drawn exactly once
+        k = min(range(len(got)), key=lambda i: np.linalg.norm(got[i]["c"] - c))
+        assert np.linalg.norm(got[k]["c"] - c) < 1e-3 and abs(got[k]["r"] - r) < 1e-3
+        assert got[k]["err"] < 1e-5 * r + 1e-4  # the drawn curve, not just its anchors, is the circle
+        drawn.add(k)
+    assert len(drawn) == len(want)
 
 
 def test_reproduces_the_hand_made_drawing_of_the_cad_plate(tmp_path):
@@ -129,17 +156,19 @@ def test_reproduces_the_hand_made_drawing_of_the_cad_plate(tmp_path):
         assert np.linalg.norm(m["c"] - g["c"]) < 1e-3 and abs(m["r"] - g["r"]) < 1e-3
 
 
-def test_the_built_drawing_is_the_design(tmp_path):
+def test_the_built_drawing_is_the_design():
     """What goes to the cutter: holes first, the design's disk last; every
     hole at the built rig's bolting position (turned into the drawing frame),
     six triangles with centroids at r on the pair axes ± β."""
     design = json.loads((ROOT / "cad" / "plate_design.json").read_text())
     rig = json.loads((ROOT / "web" / "assets" / "rig.json").read_text())
+    assert BUILT_PDF.exists(), f"{BUILT_PDF} missing: `npm run build` (it is written with cad/plate_design.json)"
     side, got = read(BUILT_PDF)
+    assert all(g["closed"] for g in got)
     assert side == pytest.approx(2 * (design["radius"] + MARGIN), abs=1e-3)
     *holes, outline = got
     assert outline["r"] == pytest.approx(design["radius"], abs=1e-4) and np.linalg.norm(outline["c"]) < 1e-4
-    assert len(holes) == 18 and all(h["r"] == pytest.approx(1.8, abs=1e-4) for h in holes)
+    assert len(holes) == 18 and all(h["r"] == pytest.approx(HOLE_R, abs=1e-4) for h in holes)
     a = np.radians(ROTATE_DEG)
     rot = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
     pairs = [p + ROTATE_DEG for p in rig["platform"]["pairs"]]

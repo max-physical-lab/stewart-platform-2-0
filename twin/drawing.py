@@ -20,6 +20,7 @@ from pathlib import Path
 
 import numpy as np
 from build123d import GeomType, Solid, import_step
+from OCP.BRepAdaptor import BRepAdaptor_Surface
 
 ROOT = Path(__file__).resolve().parent.parent
 PLATE_STEP = ROOT / "cad" / "out" / "moving_plate.step"
@@ -31,8 +32,10 @@ MARGIN = 11.0  # mm of page around the outline (11.05 in the hand-made drawing)
 LINE = 0.1  # mm stroke, as in the hand-made drawing
 PT = 72 / 25.4  # PDF points per mm
 ARCS = 8  # cubic Béziers per circle: radial error 4e-6 R (4 arcs: 2.7e-4 R, 0.04 mm on R 137)
-MIN_WEB = 2.0  # mm of plate between two holes or a hole and the rim
-AXIS_TOL = 1e-6  # |cos| off a unit z axis or face normal
+# mm of plate between two holes or a hole and the rim (not tied to the thickness:
+# the user's own 6 mm CAD plate has 5.06 mm to its rim)
+MIN_WEB = 2.0
+AXIS_SIN = 1e-7  # |sin| off z of a face normal or cylinder axis
 SAME_MM = 1e-6  # mm: two cylinder faces on one circle (center, radius)
 AREA_REL = 1e-6  # relative: face areas against the profile they should have
 
@@ -46,23 +49,24 @@ def profile(solid: Solid) -> dict:
         raise ValueError(f"plate has {odd} faces: not a flat profile")
     planes = [f for f in faces if f.geom_type == GeomType.PLANE]
     normals = [f.normal_at(f.center()) for f in planes]
-    if len(planes) != 2 or any(abs(abs(n.Z) - 1) > AXIS_TOL for n in normals):
+    if len(planes) != 2 or any(np.hypot(n.X, n.Y) > AXIS_SIN for n in normals):
         raise ValueError(f"plate has {len(planes)} planar faces: want a top and a bottom normal to z")
     bottom, top = sorted(planes, key=lambda f: f.center().Z)
-    t = top.center().Z - bottom.center().Z
+    zt, zb = top.center().Z, bottom.center().Z
+    t, zm = zt - zb, (zt + zb) / 2
     circles: list[list[float]] = []  # [x, y, r, area]: cylinder faces grouped by circle, radii unrounded
     for f in faces:
         if f.geom_type != GeomType.CYLINDER:
             continue
-        ax = f.axis_of_rotation
-        if abs(abs(ax.direction.Z) - 1) > AXIS_TOL:
-            raise ValueError(f"cylinder r {f.radius} not along z: not a straight hole or rim")
-        p, d = ax.position, ax.direction
-        x, y = p.X - p.Z / d.Z * d.X, p.Y - p.Z / d.Z * d.Y  # the axis at z = 0
+        cyl = BRepAdaptor_Surface(f.wrapped).Cylinder()  # also for split (trimmed) faces
+        r, p, d = cyl.Radius(), cyl.Axis().Location(), cyl.Axis().Direction()
+        if np.hypot(d.X(), d.Y()) > AXIS_SIN:
+            raise ValueError(f"cylinder r {r} not along z: not a straight hole or rim")
+        x, y = p.X() + (zm - p.Z()) / d.Z() * d.X(), p.Y() + (zm - p.Z()) / d.Z() * d.Y()  # axis at mid-plate
         c = next((c for c in circles if abs(c[0] - x) < SAME_MM and abs(c[1] - y) < SAME_MM
-                  and abs(c[2] - f.radius) < SAME_MM), None)
+                  and abs(c[2] - r) < SAME_MM), None)
         if c is None:
-            circles.append([x, y, f.radius, f.area])
+            circles.append([x, y, r, f.area])
         else:
             c[3] += f.area
     for x, y, r, a in circles:
@@ -70,16 +74,16 @@ def profile(solid: Solid) -> dict:
             raise ValueError(f"cylinder r {r} at ({x:.3f}, {y:.3f}): area {a:.4f}, not a full through-cut")
     circles.sort(key=lambda c: -c[2])
     outline, holes = circles[0][:3], [c[:3] for c in circles[1:]]
-    c = np.array(outline[:2])
+    c, w = np.array(outline[:2]), MIN_WEB
     for h in holes:
         web = outline[2] - np.hypot(h[0] - c[0], h[1] - c[1]) - h[2]
-        if web < MIN_WEB:
-            raise ValueError(f"hole {h}: {web:.3f} mm to the rim, want >= {MIN_WEB}")
+        if web < w:
+            raise ValueError(f"hole {h}: {web:.3f} mm to the rim, want >= {w}")
     for i, h in enumerate(holes):
         for g in holes[i + 1:]:
             web = np.hypot(h[0] - g[0], h[1] - g[1]) - h[2] - g[2]
-            if web < MIN_WEB:
-                raise ValueError(f"holes {h} and {g}: {web:.3f} mm apart, want >= {MIN_WEB}")
+            if web < w:
+                raise ValueError(f"holes {h} and {g}: {web:.3f} mm apart, want >= {w}")
     area = np.pi * (outline[2] ** 2 - sum(h[2] ** 2 for h in holes))
     for f in (top, bottom):  # nothing else cut through or into the faces
         if abs(f.area - area) > AREA_REL * area:
@@ -143,8 +147,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("-o", "--out", type=Path)
     ap.add_argument("--rotate", type=float, default=ROTATE_DEG, help="drawing turn (deg) about the plate center")
     a = ap.parse_args(argv)
-    if a.rotate != ROTATE_DEG and a.out is None:
-        ap.error("--rotate needs -o: the default output is the build's drawing")
+    if a.rotate != ROTATE_DEG and a.out is None and a.step.resolve() == PLATE_STEP.resolve():
+        ap.error("--rotate needs -o here: the default output is the build's drawing")
     solids = import_step(str(a.step)).solids()
     if len(solids) != 1:
         raise ValueError(f"{a.step}: {len(solids)} solids, want the plate alone")
