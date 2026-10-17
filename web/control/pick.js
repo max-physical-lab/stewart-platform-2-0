@@ -2,12 +2,13 @@
 // name, id, volume) and offers Isolate — that part alone, through the Show
 // card, so the two never disagree — or Show all. The picked part glows while
 // its card is open. A drag (orbiting) or a second finger is not a click;
-// ghosted (see-through) and hidden parts are clicked through. Escape or a
+// ghosted and hidden parts are clicked through; a clear body (the acrylic
+// plate, the cover) at its own opacity is a part like any other. Escape or a
 // click on empty space closes. sync(): the Show card changed (the button follows).
 import { button, el } from './ui.js';
 
 const DRAG = 5; // px: pointer travel that makes a press a drag
-const PICKABLE = 0.5; // opacity below which a part is clicked through
+const PICKABLE = 0.5; // opacity below which a part is clicked through, unless it is its own
 const GLOW = 0.35; // emissive intensity of the picked part
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -35,13 +36,14 @@ export function attachPick(app, { show, shown }) {
     glow(null);
   }
 
+  const pickable = (m) => m.material.opacity >= Math.min(PICKABLE, m.userData.opacity ?? 1);
   const visible = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
   function hitAt(x, y) {
     const r = canvas.getBoundingClientRect();
     ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, v.camera);
     return ray.intersectObject(parts.root, true)
-      .find((h) => h.object.isMesh && visible(h.object) && h.object.material.opacity >= PICKABLE)?.object;
+      .find((h) => h.object.isMesh && visible(h.object) && pickable(h.object))?.object;
   }
 
   function open(mesh, x, y) {

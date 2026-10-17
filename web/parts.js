@@ -48,6 +48,7 @@ export function organize(viewer, meshes, catalog) {
     const { opacity = 1, ...pbr } = finish(key);
     Object.assign(mesh.material, pbr);
     setOpacity(mesh, opacity);
+    mesh.userData.opacity = opacity; // its own (a clear body's), not a ghosting's
   };
 
   const parts = new Map(); // name -> { mesh, entry }
@@ -57,9 +58,9 @@ export function organize(viewer, meshes, catalog) {
     const mesh = meshes.get(e.id);
     if (!mesh) throw new Error(`catalog part missing from model: ${e.id} (${e.name})`);
     mesh.material = new THREE.MeshStandardMaterial({ color: e.color });
+    mesh.userData = { id: e.id, name: e.name, finish: e.finish };
     applyFinish(mesh, e.finish);
     mesh.name = e.name.slice(e.name.lastIndexOf('/') + 1);
-    mesh.userData = { id: e.id, name: e.name, finish: e.finish };
     groupOf(e.name.slice(0, e.name.lastIndexOf('/'))).add(mesh);
     parts.set(e.name, { mesh, entry: e });
   }
