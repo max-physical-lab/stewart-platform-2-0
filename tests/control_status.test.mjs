@@ -44,3 +44,32 @@ test('progress: a move, a script past its move home, else none', () => {
   assert.deepEqual(progress(frame({ script: { name: 'x', elapsed: 3, T: 2 } })), { f: 1, label: '2.00/2.00 s' });
   assert.equal(progress(frame()), null);
 });
+
+test('a mode asked for is shown until the host carries it, or until it gives up', async () => {
+  const { pending } = await import('../web/control/sync.js');
+  let t = 0;
+  const p = pending(2000, () => t);
+  assert.equal(p.see('stream'), 'stream'); // nothing asked: the host's
+  p.ask('move');
+  assert.equal(p.see('stream'), 'move'); // an older frame does not undo it
+  t = 100;
+  assert.equal(p.see('move'), 'move'); // the host has it
+  assert.equal(p.see('balance'), 'balance'); // later changes (another page) are followed
+  p.ask('script');
+  t = 2200;
+  assert.equal(p.see('balance'), 'balance'); // never shown by the host: refused, follow it
+});
+
+test('a page draws its own sliders while the host says the target is its', async () => {
+  const { leader } = await import('../web/control/sync.js');
+  let t = 0;
+  const l = leader(500, () => t);
+  l.hello(3);
+  assert.ok(!l.leads(null) && !l.leads(5));
+  l.sent();
+  assert.ok(l.leads(5)); // just sent: the frames have not caught up
+  t = 600;
+  assert.ok(l.leads(3) && !l.leads(5)); // another page took it over
+  l.hello(4); // a new session: ids start over
+  assert.ok(!l.leads(3));
+});

@@ -45,8 +45,7 @@ export function scriptCard(send) {
         send({ type: 'script', name: s.name });
       }
     },
-    // a refused Run of this page's (errors go to every page: the others ignore it)
-    failed: (msg) => { if (state === 'sent') { state = 'idle'; status.set(msg, 'bad'); } },
+    failed: (msg) => { state = 'idle'; status.set(msg, 'bad'); }, // this page's Run or Stop, refused
     // a mode change: nothing runs
     cancel: () => { state = 'idle'; status.set(''); },
   };

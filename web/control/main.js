@@ -29,6 +29,7 @@ import { ballCard } from './ballcard.js';
 import { attachPick } from './pick.js';
 import { posePanel } from './pose.js';
 import { scriptCard } from './scriptcard.js';
+import { leader, pending } from './sync.js';
 import { progress, status } from './status.js';
 import { card, el, fold, shut } from './ui.js';
 
@@ -45,7 +46,8 @@ async function main() {
     onHello: (h) => { hello = h; if (ui) ui.hello(h); else early.forEach((f) => f()); },
     onFrame: (f) => ui?.frame(f),
     onPlan: (p) => ui?.planned(p),
-    onError: (m, fatal) => (ui ? ui.error(m, fatal) : (loading.textContent = `ERROR: ${m}`)),
+    onRefused: (r) => ui?.refused(r),
+    onError: (e) => (ui ? ui.error(e) : (loading.textContent = `ERROR: ${e.message}`)),
     onDown: (m) => (ui ? ui.down(m) : loading.textContent.startsWith('ERROR') || (loading.textContent = m)),
   });
   if (!hello) await new Promise((r) => early.push(r)); // the drive limits and scripts come with it
@@ -57,24 +59,22 @@ async function main() {
 function build(app, link, first) {
   const ghost = makeGhost(app);
   const dash = makeDash(right, bottom, { rpmMax: first.rpmMax, torqueShare: first.torqueShare });
-  // mode: the page's; pending: one it sent the host has not shown yet (older
-  // frames still carry the last one); own: this page chose it (its sliders lead)
-  let mode = null, pending = null, own = false, ball = null, plateTop = null, shown = null, h = first;
-  let slowSent = null; // a timescale sent, not yet in the frames
-  const PENDING_MS = 2000; // a sent mode or timescale not shown by then was refused (an error says why)
-  const late = (sent) => performance.now() - sent.t > PENDING_MS;
+  // mode: the page's; modeAsked, slowAsked: what it asked the host and the
+  // frames do not show yet; lead: whether its sliders are the host's target
+  let mode = null, ball = null, plateTop = null, shown = null, h = first, led = false;
+  const modeAsked = pending(), slowAsked = pending(), lead = leader();
 
   // ---- cards ----
   const pose = posePanel(app, {
     drive: (p) => ghost.setPose(p),
-    onPose: (p) => { inspect.onPose(); own = true; if (mode === 'stream') link.send({ type: 'stream', pose: p }); },
+    onPose: (p) => { inspect.onPose(); if (mode === 'stream') stream(p); },
     onSettle: () => inspect.onSettle(),
   });
   const camera = cameraCard(app.v);
   let pick = null; // attached below: it needs the Show card
   const inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus,
     onShow: () => pick?.sync() });
-  const move = movePanel({ running: link.up, go: (target, speed) => { own = true; link.send({ type: 'move', target, speed }); },
+  const move = movePanel({ running: link.up, go: (target, speed) => { lead.sent(); link.send({ type: 'move', target, speed }); },
     getTarget: pose.pose, check: inspect.check });
   const script = scriptCard(link.send);
   const ballTools = ballCard(link.sim); // every mode: the ball is the world's, not a mode's
@@ -90,10 +90,10 @@ function build(app, link, first) {
   const cards = { script: [script.root], stream: [pose.root, inspect.collide],
     move: [pose.root, move.root, inspect.collide], balance: [balance] };
   const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
+  const stream = (p) => { lead.sent(); link.send({ type: 'stream', pose: p }); };
   // m chosen here (send: tell the host) or on another page (shown only)
   function setMode(m, send = true) {
-    own = send;
-    if (send) pending = { mode: m, t: performance.now() };
+    if (send) modeAsked.ask(m);
     if (m === mode) return;
     mode = m;
     for (const c of [pose.root, move.root, script.root, balance, inspect.collide]) c.hidden = !cards[m].includes(c);
@@ -105,7 +105,7 @@ function build(app, link, first) {
     if (slider(m)) {
       pose.hint(m === 'stream' ? 'streamed live' : 'then Go');
       ghost.setPose(pose.pose());
-      if (send && m === 'stream') link.send({ type: 'stream', pose: pose.pose() });
+      if (send && m === 'stream') stream(pose.pose());
     }
   }
 
@@ -117,8 +117,8 @@ function build(app, link, first) {
     onToggle: (id, on) => {
       if (id === 'ghost') ghost.show(on);
       if (id === 'slow') { // the session's: every page shows it (frames), once the host has it
-        slowSent = { k: on ? 0.25 : 1, t: performance.now() };
-        link.sim('timescale', { k: slowSent.k });
+        slowAsked.ask(on ? 0.25 : 1);
+        link.sim('timescale', { k: on ? 0.25 : 1 });
       }
     },
   });
@@ -132,6 +132,9 @@ function build(app, link, first) {
   return {
     hello(m) { // every (re)connect: the session may be new, or another page's
       h = m;
+      lead.hello(m.you);
+      modeAsked.clear();
+      slowAsked.clear();
       dash.alert(''); // a stopped session's alarm ends with the new one
       script.configure(m.scripts);
       ballTools.configure(m.sim ?? null);
@@ -148,21 +151,15 @@ function build(app, link, first) {
       setMode(want, m.mode !== want);
     },
     frame(f) {
-      const host = f.host;
-      if (pending) {
-        if (host.mode === pending.mode || late(pending)) pending = null;
-      }
-      if (!pending && MODES.includes(host.mode) && host.mode !== mode) { bar.show(host.mode); setMode(host.mode, false); }
+      const host = f.host, m = modeAsked.see(host.mode);
+      if (MODES.includes(m) && m !== mode) { bar.show(m); setMode(m, false); }
       if (f.sim) {
-        if (slowSent) {
-          if (f.sim.k === slowSent.k || late(slowSent)) slowSent = null;
-        }
-        if (!slowSent) bar.set('slow', f.sim.k < 1);
+        bar.set('slow', slowAsked.see(f.sim.k) < 1);
         ballTools.frame(f);
       }
       const drawn = f.sim ? f.sim.world : host.pose;
       if (!shown || drawn.some((x, k) => Math.abs(x - shown[k]) > 1e-6)) { app.kin.setPose(drawn); shown = drawn; }
-      const mine = slider(mode) && own; // this page's sliders are the target; else the host's
+      const mine = led = slider(mode) && lead.leads(host.targetBy); // this page's sliders are the target; else the host's
       if (!mine) ghost.setPose(host.target);
       if (ball && f.sim) {
         ball.set(f.sim.ball, f.sim.kind, f.sim.radius);
@@ -175,14 +172,18 @@ function build(app, link, first) {
       move.progress(host.move);
       script.frame(f);
     },
-    planned: (p) => move.planned(p),
-    error(m, fatal) { // every page hears every error: each card takes only its own
-      move.failed(m);
-      script.failed(m);
-      if (/ball|plate/.test(m)) ballTools.failed(m);
-      dash.alert(fatal ? `${m} — a new session starts when the page reconnects` : m, fatal);
-      // a restarted machine is at home: this page's sliders still say where to go
-      if (!fatal && mode === 'stream' && own && /restarted/.test(m)) link.send({ type: 'stream', pose: pose.pose() });
+    planned: (p) => move.planned(p), // this page's Go
+    refused(r) { // one of this page's commands, by its type
+      const card = { move: move, script, stopScript: script, sim: ballTools }[r.re];
+      if (card) card.failed(r.message);
+      else dash.alert(`${r.re ?? 'command'}: ${r.message}`);
+      if (r.re === 'mode') modeAsked.clear(); // follow the host's mode again
+      if (r.re === 'sim') slowAsked.clear();
+    },
+    error(e) { // the session's or the world's: every page
+      dash.alert(e.fatal ? `${e.message} — a new session starts when the page reconnects` : e.message, !!e.fatal);
+      // a restarted machine is at home: the leading page's sliders still say where to go
+      if (e.restarted && mode === 'stream' && led) stream(pose.pose());
     },
     down: (m) => { dash.reset('offline'); if (!dash.sticky()) dash.alert(m); },
   };

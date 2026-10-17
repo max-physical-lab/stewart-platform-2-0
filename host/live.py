@@ -15,16 +15,22 @@ The pages speak to the host as they would to the real one; what only a
 simulation has is kept apart, so the real machine drops it and nothing else:
 - host commands: {type: mode, mode: idle|stream|move|script|balance},
   {type: stream, pose}, {type: move, target, speed}, {type: script, name},
-  {type: stopScript}. Modes: idle (hold), stream and move (host/motion.py),
+  {type: stopScript} (only while a script runs). Modes: idle (hold), stream
+  and move (host/motion.py; switching between them keeps the motion going),
   script (host/scripts.py: a move home, then the trajectory), balance
   (host/modes.py with balance/control.py);
 - sim actions, {type: sim, action, ...}: what a hand or the simulator does
-  on the real machine's side: place, drop, flick, push, remove the ball
-  (in any mode; only balance keeps it there), kind (golf|pingpong: a new
-  plant), timescale (k, 0 < k ≤ MAX_K), reset. A script's push acts on the
-  plant, at simulated times fixed when the script starts.
-Frames: {type: frame, host: {…what the real host reports}, sim: {…the
-simulated world: true plate pose, ball; rt}} (`_frame`).
+  on the real machine's side (host/world.py): place, drop, flick, push,
+  remove the ball (in any mode; only balance keeps it there), kind
+  (golf|pingpong: a new plant at home, the mode kept), timescale (k,
+  0 < k <= MAX_K), reset (likewise). A script's push acts on the plant, at
+  simulated times fixed when the script starts.
+Each command comes from a page (`command(msg, page)`); what answers it goes
+to that page only ({to: page, ...}): refused {re: its type, message} and
+planned {T, Tmin, binding}. Everything else goes to every page: hello
+{rate, rpmMax, torqueShare, ratio, scripts, mode, balance: {target, settle},
+sim: {balls, kind, plateTop, k}}, frames (`_frame`) and error {message,
+fatal?} (the world's or the session's: a ball off the plate, a restart).
 """
 
 from __future__ import annotations
@@ -47,6 +53,7 @@ from .machine import SimMachine
 from .modes import Balance
 from .motion import Motion, as_pose
 from .plan import RPM_MAX, TORQUE_SHARE, plan_move
+from . import world
 from .runner import Runner
 from .scripts import SCRIPTS, ScriptRun
 
@@ -82,8 +89,9 @@ class Live:
         self._stop.set()
         self.thread.join(timeout=2)
 
-    def command(self, msg) -> None:
-        self.inbox.put(msg)
+    def command(self, msg, page=None) -> None:
+        """A command from `page` (its answers go to it alone)."""
+        self.inbox.put((page, msg))
 
     def emit(self, msg: dict) -> None:
         if not self._stop.is_set():  # a stopped session says nothing more
@@ -111,25 +119,27 @@ class Live:
             ball, p, host, sensor, runner, motion, tau)
         motion.plan = None
         motion.filter.reset(np.zeros(6))
-        self.mode = "idle"
+        self.mode, self.target_by = "idle", None
         self.rt, self.rt_sim, self.rt_wall = self.k, 0.0, 0.0
 
     def _set_mode(self, mode: str) -> None:
+        """The host in `mode`; all or nothing (built before anything changes)."""
         if mode not in MODES:
             raise ValueError(f"mode {mode!r}: one of {MODES}")
-        h, self.mode = self.host, mode
-        self.plant.wrench[:] = 0
+        h, p = self.host, self.plant
         if mode in ("stream", "move"):
-            if h.mode is not self.motion:  # between stream and move it carries on as it was
-                self.motion.plan = None
-                self.motion.filter.reset(h.setpoint)
-            h.mode = self.motion
+            new = self.motion
         elif mode == "balance":
-            p = self.plant
             policy = Balancer(p.ball.k, pivot(p), SPEC)
-            h.mode = Balance(policy, p.ball.k, p.ball.radius * 1e3, self.sensor.cam, lag=self.lag, log=False)
+            new = Balance(policy, p.ball.k, p.ball.radius * 1e3, self.sensor.cam, lag=self.lag, log=False)
         else:
-            h.mode = Hold(h.setpoint)
+            new = Hold(h.setpoint)
+        if new is self.motion and h.mode is not self.motion:  # between stream and move it carries on
+            self.motion.plan = None
+            self.motion.filter.reset(h.setpoint)
+            self.target_by = None
+        p.wrench[:] = 0
+        self.mode, h.mode = mode, new
 
     def _sim(self, msg: dict) -> None:
         p, act = self.plant, msg["action"]
@@ -144,32 +154,19 @@ class Live:
             self._build(msg["kind"] if act == "kind" else self.ball)
             self._set_mode(mode)
             return
-        u = (lambda a: np.array([np.cos(a), np.sin(a)]))(self.rng.uniform(0, 2 * np.pi))
-        if act == "place":
-            p.place_ball((0, 0))
-        elif act == "drop":
-            p.place_ball(u * self.rng.uniform(0, 40), 30.0, [*(-u * 150), 0])
-        elif act in ("flick", "push") and not p.placed:
-            raise ValueError(f"{act}: no ball on the plate (place or drop one first)")
-        elif act == "flick":
-            p.kick(400 * u)
-        elif act == "push":  # 600 mm/s² of rolling for 0.5 s, horizontal, fixed in the world
-            p.push[:] = p.ball.mass * (1 + p.ball.k) * 0.6 * np.array([*u, 0])
-            self.runner.at(p.t + 0.5, lambda q: q.push.__setitem__(slice(None), 0.0))
-        elif act == "remove":
-            p.park_ball()
-        else:
-            raise ValueError(f"sim action {act!r}")
+        world.ball(p, self.runner, self.rng, act)
 
-    def _apply(self, msg: dict) -> None:
+    def _apply(self, msg: dict, page=None) -> None:
         if not isinstance(msg, dict):
             raise ValueError(f"a command is a JSON object, not {type(msg).__name__}")
         kind, h = msg["type"], self.host
         if kind == "mode":
             self._set_mode(msg["mode"])
         elif kind == "stream":
-            if self.mode == "stream":
-                self.motion.stream(as_pose(msg["pose"]))
+            if self.mode != "stream":
+                raise ValueError("stream: switch to Stream first")
+            self.motion.stream(as_pose(msg["pose"]))
+            self.target_by = page
         elif kind == "move":
             if self.mode != "move":
                 raise ValueError("Go: switch to Move first")
@@ -177,7 +174,8 @@ class Live:
             if not 0 < speed <= 1:
                 raise ValueError(f"speed {msg['speed']!r}: want 0 < speed ≤ 1 (of the fastest move)")
             plan = self.motion.move(h.setpoint, as_pose(msg["target"]), speed)
-            self.emit({"type": "planned", "T": plan.T, "Tmin": plan.Tmin, "binding": plan.binding})
+            self.target_by = page
+            self.emit({"type": "planned", "to": page, "T": plan.T, "Tmin": plan.Tmin, "binding": plan.binding})
         elif kind == "script":
             if self.mode != "script":
                 raise ValueError("Run: switch to Script first")
@@ -187,8 +185,10 @@ class Live:
             self.plant.wrench[:] = 0  # a push of the script this one replaces ends with it
             run = h.mode = ScriptRun(msg["name"], home, self.runner.next)
             if run.script.push:
-                self._push(run)
+                world.script_push(self.runner, run, lambda: self.host.mode is run)
         elif kind == "stopScript":
+            if not isinstance(h.mode, ScriptRun):
+                raise ValueError("Stop: no script is running")
             self.plant.wrench[:] = 0
             h.mode = Hold(h.setpoint)
         elif kind == "sim":
@@ -196,23 +196,17 @@ class Live:
         else:
             raise ValueError(f"unknown command {kind!r}")
 
-    def _push(self, run: ScriptRun) -> None:
-        """The script's push on the plant, from t0 to t1 s into the script, while it still runs."""
-        w, t0, t1 = run.script.push
-        start = run.t0 + run.home.T
-        for t, f in ((start + t0, np.asarray(w, float)), (start + t1, 0.0)):
-            self.runner.at(t, lambda p, f=f: p.wrench.__setitem__(slice(None), f) if self.host.mode is run else None)
-
     def _commands(self) -> None:
         """Every queued command, in order (their own time is not simulated: _loop)."""
         while not self.inbox.empty():
-            msg = self.inbox.get()
+            page, msg = self.inbox.get()
+            re = msg.get("type") if isinstance(msg, dict) else None
             try:
-                self._apply(msg)
+                self._apply(msg, page)
             except (ValueError, KeyError, TypeError) as e:
-                self.emit({"type": "error", "message": f"bad command {msg!r}: {e}"})
+                self.emit({"type": "refused", "to": page, "re": re, "message": f"{e}"})
             except Exception as e:  # noqa: BLE001 — refused, reported; the session goes on
-                self.emit({"type": "error", "message": f"command {msg!r} failed: {type(e).__name__}: {e}"})
+                self.emit({"type": "refused", "to": page, "re": re, "message": f"failed: {type(e).__name__}: {e}"})
 
     def _world(self) -> None:
         """The simulated world between chunks: a ball off the plate."""
@@ -252,7 +246,7 @@ class Live:
                 except Exception as e2:  # noqa: BLE001 — cannot even start again
                     self.emit({"type": "error", "message": f"simulation stopped (restart failed): {e2}", "fatal": True})
                     return
-                self.emit({"type": "error", "message": f"simulation failed, restarted at home: {e}"})
+                self.emit({"type": "error", "message": f"simulation failed, restarted at home: {e}", "restarted": True})
                 wall_last = time.perf_counter()  # the rebuild's own time is not simulated
                 restarted = True
                 continue
@@ -287,6 +281,7 @@ class Live:
                          "unreachable": h.unreachable, "blocked": h.blocked,
                          "move": self.motion.progress() if mode is self.motion else None,
                          "target": (self.motion.target() if mode is self.motion else h.setpoint).tolist(),
+                         "targetBy": self.target_by if mode is self.motion else None,
                          "script": script, "est": est},
                 "sim": {"t": p.t, "world": p.pose().tolist(), "ball": ball, "kind": self.ball,
                         "radius": p.ball.radius * 1e3, "load": self.runner.machine.take_load().tolist(),

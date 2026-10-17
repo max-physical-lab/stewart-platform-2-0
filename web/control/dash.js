@@ -142,7 +142,7 @@ export function makeDash(right, bottom, { rpmMax, torqueShare }) {
   }
 
   reset();
-  // an engine message (error, refused Go): shown for a while, or until the next mode or run
+  // a message (an error, a refused command): shown for a while (sticky: until the next one)
   // sticky: stays until the next alert (a session that stopped)
   let alarmTimer = 0, stuck = false;
   function alert(text, sticky = false) {

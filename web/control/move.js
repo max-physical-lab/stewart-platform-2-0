@@ -31,7 +31,6 @@ export function movePanel({ running, go: send, getTarget, check }) {
       else if (pendingGo) go();
     },
     planned: (p) => {
-      if (status.root.textContent !== 'planning…') return; // another page's Go
       plan = p;
       const b = p.binding ? `${p.binding.kind} limit, leg ${p.binding.leg}` : 'already there';
       info.set(`T ${(p.T * 1e3).toFixed(0)} ms (fastest ${(p.Tmin * 1e3).toFixed(0)} ms, ${b})`);
@@ -41,12 +40,7 @@ export function movePanel({ running, go: send, getTarget, check }) {
       if (m) status.set(`moving ${(100 * m.progress).toFixed(0)} %`);
       else if (plan && status.root.textContent.startsWith('moving')) status.set('arrived', 'ok');
     },
-    // a refused Go of this page's (errors go to every page: the others ignore it)
-    failed: (msg) => {
-      if (!pendingGo && status.root.textContent !== 'planning…') return;
-      pendingGo = false;
-      status.set(msg, 'bad');
-    },
+    failed: (msg) => { pendingGo = false; status.set(msg, 'bad'); }, // this page's Go, refused
     // a mode change: no Go waits, no move is shown
     cancel: () => { pendingGo = false; plan = null; status.set(''); info.set(''); },
   };

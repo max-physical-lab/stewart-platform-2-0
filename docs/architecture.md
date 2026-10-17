@@ -26,7 +26,7 @@ web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生�
    ▼  web/（three.js r160，importmap 走 CDN，沒有 bundler）
    boot.js     三頁共用：載入資產（model/catalog/rig + 選用的 joint_limits/servo），組裝 viewer/parts/kin/collide/sim
    main.js     agent 頁（index.html）入口：唯讀，暴露 window.twin、讀 URL 參數
-   control.html + control/   使用者頁：main.js（模式切換、接線）/ bar.js（頂部 pill）/ camera.js（OrbitControls、置中）/ ghost.js（目標姿態的半透明機台）/ link.js（主機 `/ws` 的連線：命令出、hello/frame/planned/error 進、斷線重連）/ status.js（由主機 frame 推出的狀態句，純函式）/ pose.js / move.js / scriptcard.js / balancecard.js / inspect.js（碰撞、Show 卡片）+ heat.js / field.js / refine.js（碰撞熱圖：上色、距離場、細分）/ pick.js（點選零件）/ eyecam.js（即時相機視窗：可拖動、收合、拉寬、FOV 滑桿；同一個 WebGL context，`viewer.addPass` 先畫到 canvas 角落再 drawImage 複製出來）/ dash.js + chart.js（深色儀表面板）/ ui.js（DOM 元件）
+   control.html + control/   使用者頁：main.js（模式切換、接線）/ bar.js（頂部 pill）/ camera.js（OrbitControls、置中）/ ghost.js（目標姿態的半透明機台）/ link.js（主機 `/ws` 的連線：命令出、hello/frame/planned/error 進、斷線重連）/ status.js（由主機 frame 推出的狀態句，純函式）/ pose.js / move.js / scriptcard.js / ballcard.js / sync.js（與主機對齊：送出未確認的模式／倍速、誰的滑桿是目標；純函式）/ inspect.js（碰撞、Show 卡片）+ heat.js / field.js / refine.js（碰撞熱圖：上色、距離場、細分）/ pick.js（點選零件）/ eyecam.js（即時相機視窗：可拖動、收合、拉寬、FOV 滑桿；同一個 WebGL context，`viewer.addPass` 先畫到 canvas 角落再 drawImage 複製出來）/ dash.js + chart.js（深色儀表面板）/ ui.js（DOM 元件）
    replay.html + replay/     回放頁：main.js（接線）/ player.js（錄製取樣之間內插、倍速）/ plot.js（球到目標的距離：真值 vs 主機估計，點擊跳轉）；錄製檔 `/runs/`（`host/record.py`）
    ball.js     球（世界座標 mm、四元數，帶條紋看得出滾動）與主機估計值的環；入相機畫面（`userData.inShot`）
    look/       外觀模組：tokens.css（顏色、字體、字級、圓角，兩種主題的唯一來源）/ components.css（只用 token 的元件）/ stage.js（攝影棚：環境光、陰影、底盤；讀 --stage-* token）
@@ -93,13 +93,13 @@ agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所
 
 ## 使用者操作頁（control.html）
 
-使用者自己操作的頁面，與 agent 頁分開（各自一份場景，不暴露 `window.twin`）；agent 不透過它做事。各區塊的行為以 `web/control/*.js` 檔頭為準。**頁面是操作面板，不是控制器**：唯一的控制器是 Python 主機（`host/`），頁面經 `/ws`（`link.js`）送命令、畫它回報的 frame（`{host, sim}`，協議見 `host/live.py` 檔頭）。所有連上的頁面看同一台機器，一頁換模式，其他頁跟著顯示（頁面送出的模式在主機確認前不被舊 frame 蓋回；Slow-mo 是 session 的，各頁依 frame 的 `sim.k` 顯示）。目標由誰的滑桿決定：最後動過滑桿或按 Go 的頁面畫自己的滑桿，其他頁畫主機回報的 `host.target`。session 致命錯誤時主機關掉所有連線，頁面自動重連到新 session，錯誤訊息保留到新的 hello。
+使用者自己操作的頁面，與 agent 頁分開（各自一份場景，不暴露 `window.twin`）；agent 不透過它做事。各區塊的行為以 `web/control/*.js` 檔頭為準。**頁面是操作面板，不是控制器**：唯一的控制器是 Python 主機（`host/`），頁面經 `/ws`（`link.js`）送命令、畫它回報的 frame（`{host, sim}`，協議見 `host/live.py` 檔頭）。所有連上的頁面看同一台機器，一頁換模式，其他頁跟著顯示（頁面送出的模式在主機確認前不被舊 frame 蓋回；Slow-mo 是 session 的，各頁依 frame 的 `sim.k` 顯示）。目標由主機決定歸屬：frame 的 `host.targetBy` 是最後送串流目標或 Go 的頁面 id（hello 的 `you`），那一頁畫自己的滑桿，其他頁畫主機回報的 `host.target`。命令的回覆（`refused {re, message}`、`planned`）只送給發出命令的那一頁，依 `re` 交給對應的卡片；`error` 是 session 或模擬世界的事（球掉了、重啟），每頁都收到。session 致命錯誤時主機關掉所有連線，頁面自動重連到新 session，錯誤訊息保留到新的 hello。
 
-- 機台：實體 = 機器回報的平台位置（模擬時是 `sim.world` 真值；實機會是編碼器 FK），半透明 ghost = 目標（Stream/Move 是滑桿的姿態，Script/Balance 是主機的 setpoint；`ghost.js`，自己的 IK；同一剛體的零件合併成一個 mesh，37 個 draw call 而非 145）。球與主機估計值的環來自 `ball.js`。
+- 機台：實體 = 機器回報的平台位置（模擬時是 `sim.world` 真值；實機會是編碼器 FK），半透明 ghost = 目標（主導的頁面畫自己的滑桿，其他情況畫主機回報的 `host.target`：移動的終點、串流目標或 setpoint；`ghost.js`，自己的 IK；同一剛體的零件合併成一個 mesh，37 個 draw call 而非 145）。球與主機估計值的環來自 `ball.js`。
 - 四種模式（頂部 pill，都是主機的模式）：
   - **Script**：選主機的腳本（`host/scripts.py`，清單由 hello 給）；Run 後主機先 min-jerk 回 home 再照寫的軌跡串流；循環在結束 0.5 s 後由頁面重送。Stop = `stopScript`（不論哪一頁啟動的都停，主機停在原處）；只有本頁啟動的腳本會循環。
   - **Stream**：滑桿即時串流目標（`{type: stream, pose}`）；主機用 `host/setpoint.py` 的臨界阻尼濾波整形，加速度／速度向量依關節空間預算（`StreamBudget`，在 setpoint 當下的位姿算 J、M）等比縮放，800 Hz 曲柄角送給機器。腿到不了的 setpoint 不送，保持最後一個可達的；模擬跟不上時時鐘變慢（rt < 1），不跳步。
-  - **Move**：滑桿只移 ghost；Go 先要求目標通過碰撞檢查，再送 `{type: move, target, speed}`，主機的 `host/plan.py` 從靜止的現行 setpoint 規劃直線 min-jerk 移動（`planned` 回報 T、T_min 與綁定的限制）。唯一參數「速度」= T_min / T，T_min 由轉速（1500 RPM）與轉矩（含 F5 階梯抖動，佔上限 0.8）求得。移動中再按 Go 會被拒絕；切到 Stream 不重設整形器，第一個串流目標以移動當下的速度接手（Stream ↔ Move 之間都不重設）。
+  - **Move**：滑桿只移 ghost；Go 先要求目標通過碰撞檢查，再送 `{type: move, target, speed}`，主機的 `host/plan.py` 從靜止的現行 setpoint 規劃直線 min-jerk 移動（`planned` 回報 T、T_min 與綁定的限制）。唯一參數「速度」= T_min / T，T_min 由轉速（1500 RPM）與轉矩（含 F5 階梯抖動，佔上限 0.8）求得。移動中再按 Go 會被拒絕；切到 Stream 不重設整形器，第一個串流目標以移動當下的速度接手（Stream ↔ Move 之間都不重設；所以剛從 Stream 切到 Move 時，Go 要等串流整形停穩，最多約 0.6 s，之前會回 refused）。
   - **Balance**：主機自己平衡（相機 → 濾波 → 平衡器，`host/modes.py`）；沒有操作平台的輸入。
 - 球（`ballcard.js`，Ball 卡，**每個模式都在**、可收合、記住開合）：模擬世界的「手」——換球（新 plant）、Place、Drop、Flick、Push、Remove（`{type: sim, action}`，實機沒有，實機時停用）。球不是控制模式：它在任何模式都照物理滾（可在 Stream 手動傾斜頂板玩球），Balance 只是改由主機來平衡。
 - 碰撞（Stream/Move）：檢查的是目標姿態（`collide/view.js` `report`，自己的探針平台，不動模型）；放開滑桿後自動檢查，姿態一動就作廢舊結論。

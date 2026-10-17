@@ -2,13 +2,16 @@
 // operator's panel, the host the only controller. It sends the host's
 // commands ({type: mode|stream|move|script|stopScript}) and the simulated
 // world's actions ({type: sim, action}), and hands on what comes back:
-// hello (on every connect: rates, drive limits, scripts, the session's mode),
-// frames ({host, sim}), planned moves, errors. A lost connection is retried
-// every RETRY_MS; commands sent while it is down are dropped (reported).
+// hello (on every connect: this page's id `you`, rates, drive limits,
+// scripts, the session's mode), frames ({host, sim}), and for this page's
+// own commands only, planned moves and refusals ({re: the command's type,
+// message}); errors are the session's or the world's (every page). A lost
+// connection is retried every RETRY_MS; commands sent while it is down are
+// dropped (reported as refused).
 const RETRY_MS = 1000;
 
-export function makeLink({ onHello = () => {}, onFrame = () => {}, onPlan = () => {}, onError = () => {},
-  onDown = () => {} } = {}) {
+export function makeLink({ onHello = () => {}, onFrame = () => {}, onPlan = () => {}, onRefused = () => {},
+  onError = () => {}, onDown = () => {} } = {}) {
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
   let ws = null, up = false;
 
@@ -20,7 +23,8 @@ export function makeLink({ onHello = () => {}, onFrame = () => {}, onPlan = () =
       if (m.type === 'frame') onFrame(m);
       else if (m.type === 'hello') onHello(m);
       else if (m.type === 'planned') onPlan(m);
-      else if (m.type === 'error') onError(m.message, !!m.fatal);
+      else if (m.type === 'refused') onRefused(m);
+      else if (m.type === 'error') onError(m);
     };
     s.onclose = () => {
       if (s !== ws) return;
@@ -33,7 +37,7 @@ export function makeLink({ onHello = () => {}, onFrame = () => {}, onPlan = () =
   connect();
 
   function send(msg) {
-    if (!up) { onError(`not connected: ${msg.type} not sent`); return; }
+    if (!up) { onRefused({ re: msg.type, message: 'not connected to the host: not sent' }); return; }
     ws.send(JSON.stringify(msg));
   }
   return {

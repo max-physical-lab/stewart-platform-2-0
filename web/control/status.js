@@ -18,7 +18,7 @@ export function detail(f) {
   return `simulated · real time ×${f.sim.rt.toFixed(2)}${f.sim.behind ? ' (this computer is behind)' : ''}`;
 }
 
-export function status(f, { mode, goal = null, target = [0, 0], settle = 5 }) {
+export function status(f, { mode, goal = null, target, settle }) {
   const h = f.host, d = detail(f);
   if (h.unreachable) return { text: 'holding', tone: 'alarm', detail: d,
     say: 'a leg cannot reach the commanded pose: the host keeps sending the last reachable one' };

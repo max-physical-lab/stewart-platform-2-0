@@ -37,17 +37,40 @@ def test_a_streamed_target_is_reached(live):
     assert np.abs(np.subtract(f["host"]["pose"], f["sim"]["world"])).max() < 0.05  # encoders + FK
 
 
-def test_go_plans_a_move_and_reports_it(live):
-    live._apply({"type": "mode", "mode": "move"})  # the stream's motion carries on: not reset
-    assert live.motion.filter.moving()
+def test_switching_stream_and_move_keeps_the_motion_going(live):
+    live._apply({"type": "mode", "mode": "stream"})
+    live._apply({"type": "stream", "pose": [0, 0, 0, 0, 0, 0]}, page=7)
+    _run(live, 0.8)
+    live._apply({"type": "stream", "pose": [20, 0, 0, 0, 0, 0]}, page=7)
+    _run(live, 0.1)
+    v = live.motion.filter.v.copy()
+    assert v[0] > 10  # mm/s, on its way
+    live._apply({"type": "mode", "mode": "move"})
+    assert np.array_equal(live.motion.filter.v, v)  # not reset to rest
+    f = _run(live, 0.0)
+    assert f["host"]["target"][0] == 20 and f["host"]["targetBy"] == 7
     with pytest.raises(ValueError, match="still moving"):
         live._apply({"type": "move", "target": [0] * 6, "speed": 1})
+    with pytest.raises(ValueError, match="switch to Stream"):
+        live._apply({"type": "stream", "pose": [0] * 6})
+    while live.motion.filter.moving():
+        _run(live, 0.1)
+    live._apply({"type": "move", "target": [0, 0, 0, 30, 0, 0], "speed": 1}, page=8)
+    _run(live, 0.05)
+    live._apply({"type": "mode", "mode": "stream"})  # mid-move: taken over at the move's velocity
+    live._apply({"type": "stream", "pose": [0, 0, 0, 30, 0, 0]}, page=8)
+    assert abs(live.motion.filter.v[3]) > 1  # deg/s, not from rest
+    _run(live, 1.0)
+
+
+def test_go_plans_a_move_and_reports_it_to_the_page_that_asked(live):
+    live._apply({"type": "mode", "mode": "move"})
     while live.motion.filter.moving():
         _run(live, 0.1)
     live.out.clear()
-    live._apply({"type": "move", "target": [0, 0, 0, 0, 0, 0], "speed": 1})
+    live._apply({"type": "move", "target": [0, 0, 0, 0, 0, 0], "speed": 1}, page=3)
     planned = [m for m in live.out if m["type"] == "planned"]
-    assert planned and planned[0]["T"] > 0
+    assert planned and planned[0]["T"] > 0 and planned[0]["to"] == 3
     assert _run(live, 0.01)["host"]["move"]["progress"] > 0
     f = _run(live, planned[0]["T"] + 0.1)
     assert f["host"]["move"] is None and np.allclose(f["host"]["setpoint"], 0, atol=1e-9)
@@ -75,7 +98,7 @@ def test_balance_keeps_a_dropped_ball(live):
 
 
 def test_bad_commands_are_refused(live):
-    for msg, match in (({"type": "mode", "mode": "fly"}, "mode"), ({"type": "sim", "action": "zap"}, "sim action"),
+    for msg, match in (({"type": "mode", "mode": "fly"}, "mode"), ({"type": "sim", "action": "zap"}, "ball action"),
                        ({"type": "teleport"}, "unknown command")):
         with pytest.raises(ValueError, match=match):
             live._apply(msg)
@@ -91,7 +114,7 @@ def test_the_server_serves_pages_and_a_live_session():
             assert hello["type"] == "hello" and "sway" in hello["scripts"]
             await ws.send_str(json.dumps({"type": "mode", "mode": "fly"}))
             seen = set()
-            while not {"frame", "error"} <= seen:
+            while not {"frame", "refused"} <= seen:
                 seen.add(json.loads((await ws.receive(timeout=10)).data)["type"])
             await ws.close()
     asyncio.run(go())
@@ -164,10 +187,11 @@ def test_a_malformed_command_is_answered_and_the_session_goes_on(rig_json):
         for msg in ([1, 2], {"mode": "stream"}, {"type": "move"}, {"type": "sim", "action": "timescale", "k": "nan"}):
             s.command(msg)
         deadline = time.time() + 10
-        while sum(m["type"] == "error" for m in out) < 4 and time.time() < deadline:
+        while sum(m["type"] == "refused" for m in out) < 4 and time.time() < deadline:
             time.sleep(0.05)
-        errors = [m for m in out if m["type"] == "error"]
-        assert len(errors) == 4 and not any(m.get("fatal") for m in errors), errors
+        refused = [m for m in out if m["type"] == "refused"]
+        assert len(refused) == 4 and not any(m["type"] == "error" for m in out), out
+        assert [m["re"] for m in refused] == [None, None, "move", "sim"]
         assert s.thread.is_alive()
     finally:
         s.stop()
@@ -189,8 +213,32 @@ def test_only_this_computers_pages_reach_the_machine():
             ws = await c.ws_connect("/ws", headers={"Origin": f"http://{here}"})  # the page itself
             assert json.loads((await ws.receive(timeout=30)).data)["type"] == "hello"
             await ws.send_str('{"type": "stream", "pose": [NaN, 0, 0, 0, 0, 0]}')
-            while (m := json.loads((await ws.receive(timeout=10)).data))["type"] != "error":
+            while (m := json.loads((await ws.receive(timeout=10)).data))["type"] != "refused":
                 pass
             assert "not a number" in m["message"]
             await ws.close()
+    asyncio.run(go())
+
+
+def test_a_stop_with_no_script_running_is_refused(live):
+    live._apply({"type": "mode", "mode": "balance"})
+    with pytest.raises(ValueError, match="no script"):
+        live._apply({"type": "stopScript"})
+    assert live.mode == "balance" and type(live.host.mode).__name__ == "Balance"
+
+
+def test_an_answer_goes_to_the_page_that_asked_only():
+    async def go():
+        async with TestClient(TestServer(make_app())) as c:
+            a, b = await c.ws_connect("/ws"), await c.ws_connect("/ws")
+            ha, hb = [json.loads((await w.receive(timeout=30)).data) for w in (a, b)]
+            assert ha["type"] == hb["type"] == "hello" and ha["you"] != hb["you"]
+            await a.send_str(json.dumps({"type": "teleport"}))
+            while (m := json.loads((await a.receive(timeout=10)).data))["type"] != "refused":
+                pass
+            assert m["to"] == ha["you"] and m["re"] == "teleport"
+            for _ in range(20):  # b sees frames, never a's refusal
+                assert json.loads((await b.receive(timeout=10)).data)["type"] == "frame"
+            await a.close()
+            await b.close()
     asyncio.run(go())
