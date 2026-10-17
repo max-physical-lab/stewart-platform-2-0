@@ -151,7 +151,10 @@ class Space:
     def report(self, pose) -> dict:
         """The nominal geometry at `pose`, feasible or not (no error ball):
         {'pairs': [{a, b, d mm}] closer than the margin (d ≤ 0: in contact, −d
-        how deep: space/collide.py Collider.depth, a lower bound), 'joints':
+        how deep: space/depth.py — a lower bound, monotone only while shallow:
+        a thin part's peaks at half its thickness and then falls, faces crossing
+        with no vertex inside read 0; never ratchet it without a bound, as
+        host/wayout.py's SEPARATE), 'joints':
         [{leg, joint, past deg}] past their swept range}; or {'reach': legs}
         when it does not close (the platform stays). The platform moves there."""
         pose, P = _pose(pose), self._platform()

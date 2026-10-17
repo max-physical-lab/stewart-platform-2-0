@@ -36,21 +36,22 @@ def name(r: dict, label) -> str:
     return label(r["objective"]) + (f" ({r['via']})" if "via" in r else "")
 
 
-def reseed(results: list, nodes: list, G: list, run_seeded, label, log=print) -> list:
+def reseed(results: list, nodes: list, G: list, run_seeded, label, log=print, seeds: int = SEEDS,
+           rounds: int = ROUNDS) -> list:
     """results: one per objective ({objective, pose, crankDeg, path, …}); nodes:
     the explorers' ({pose, crankDeg, path}); run_seeded(objectives and seeds) ->
     their results, in order. -> results with each objective's best, then every
     other result, seeded or replaced (all certified: the extents take the farthest
     pose of any)."""
     results, pool, tried = list(results), [*results, *nodes], set()
-    for rnd in range(1, ROUNDS + 1):
+    for rnd in range(1, rounds + 1):
         jobs, ims = [], {(m, g.name): image(g, r) for m, r in enumerate(pool) for g in G}  # once a round
         for n, best in enumerate(results):
             o = best["objective"]
             cands = [(m, g, ims[m, g.name]) for m, r in enumerate(pool) for g in G if (n, m, g.name) not in tried]
             cands = [c for c in cands if worth(o, c[2]) > worth(o, best) + EPS]
             cands.sort(key=lambda c: -worth(o, c[2]))
-            for m, g, im in cands[:SEEDS]:
+            for m, g, im in cands[:seeds]:
                 tried.add((n, m, g.name))
                 jobs.append((n, o, pool[m], g, im))
         if not jobs:

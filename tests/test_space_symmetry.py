@@ -111,3 +111,33 @@ def test_reseed_climbs_an_objective_again_from_an_image_that_beats_it(scene):
     assert len(calls) == 1 and [o for o, _ in calls[0]] == [("axis", 0, -1)]  # one round, one seed
     assert out[0] is plus and out[1]["pose"][0] == pytest.approx(-10) and out[1]["via"] == "+x via mirror 0°"
     assert minus in out[2:]
+
+
+def test_a_seed_whose_walk_ends_clean_is_climbed_on(machine):
+    """tests/reseed.test.mjs's first case: a seed is climbed on from where its walk ends, not
+    returned as it is (the −y seed ends at −20; the climb goes past the clamps' wall)."""
+    from space.pipeline import extreme
+    seed = [[0.0] * 6, [0, -20, 0, 0, 0, 0]]
+    r = extreme(machine, "axis", 1, -1, seed)
+    assert r["pose"][1] < -100, r["pose"]
+    assert r["path"][0] == seed[0]
+
+
+def test_reseed_returns_what_it_replaced_and_every_seeded_result(scene):
+    """tests/reseed.test.mjs's second case."""
+    from space.reseed import reseed
+    zero = [0.0] * 6
+    at = lambda pose: {"pose": pose, "crankDeg": [0.0] * 6, "path": [zero, pose], "stop": None}  # noqa: E731
+    minus_y, plus_x = {"objective": ("axis", 1, -1), **at([0, -10, 0, 0, 0, 0])}, \
+        {"objective": ("axis", 0, 1), **at([50, 0, 0, 0, 0, 0])}
+    calls = []
+
+    def run(jobs):
+        calls.extend(jobs)
+        return [{**at([0, -60, 0, 0, 0, 0]), "value": -60, "ms": 0.0} for _ in jobs]
+
+    out = reseed([minus_y, plus_x], [], symmetries(scene.rig), run, lambda o: str(o), log=lambda *_: None,
+                 seeds=1, rounds=1)
+    assert any(o == ("axis", 1, -1) for o, _ in calls)  # +x's images reach farther for −y than −10
+    assert any(r is minus_y for r in out) and any(r is plus_x for r in out)
+    assert any(r["pose"][1] == -60 for r in out) and len(out) >= 3

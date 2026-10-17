@@ -66,8 +66,13 @@ def _init():
 
 
 def _extreme(kind: str, index: int, sign: int, seed=None) -> dict:
-    """seed: a path from zero (a symmetric image of another result's) to climb from, not the kinematic climb's."""
-    t, sp = time.perf_counter(), _space
+    return extreme(_space, kind, index, sign, seed)
+
+
+def extreme(sp, kind: str, index: int, sign: int, seed=None) -> dict:
+    """One extreme on space sp (three passes). seed: a path from zero (a symmetric
+    image of another result's) to climb from, not the kinematic climb's."""
+    t = time.perf_counter()
     obj = AxisObjective(index, sign) if kind == "axis" else CrankObjective(index, sign)
     P = sp.platform()
     kin = {"path": [np.asarray(q, float) for q in seed], "value": None, "stop": None} if seed is not None \
