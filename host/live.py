@@ -9,8 +9,8 @@ steps. Commands from the pages are applied between chunks, on the session
 thread (a bad one is answered with an error and changes nothing else);
 frames (~60 Hz) go out through `emit`. The machine powers up cold: off,
 lying on its stops (host/firmware.py); a failing step or frame rebuilds it
-as it was (on at home, or cold), an error; failing again within RETRY s of
-simulated time stops the session (fatal).
+as it was (on at pose 0, or cold), an error; failing again within RETRY s of
+simulated time stops the session (fatal). The wall-clock loop: host/clock.py.
 
 The protocol (commands, replies, hello, frames) is host/report.py's.
 """
@@ -21,7 +21,6 @@ import copy
 import math
 import queue
 import threading
-import time
 
 import numpy as np
 
@@ -36,16 +35,12 @@ from .machine import SimMachine, machine_clocks
 from .modes import Balance
 from .motion import Motion, as_pose
 from .plan import RPM_MAX, plan_move
-from . import report, world
+from . import clock, report, world
 from .runner import Runner
 from .safety import Safety
 from .scripts import SCRIPTS, ScriptRun
 
 RATE = 800.0  # Hz, host ticks
-FRAME = 1 / 60  # s of wall time between frames
-TICK = 0.004  # s of wall time per chunk
-MAX_CHUNK = 0.05  # s of simulated time per chunk at most
-RETRY = 1.0  # s of simulated time a restart must survive
 MODES = ("idle", "stream", "move", "script", "balance")
 MAX_K = 4.0  # fastest timescale
 SPEC = ControlSpec()  # the balancer's
@@ -68,7 +63,7 @@ class Live:
         self.safety: Safety | None = None  # the motion space (a node process): started once
         self.lags, self.landed = {}, {}  # per ball: the fitted lag; the state an unpowered machine falls to
         self._stop = threading.Event()
-        self.thread = threading.Thread(target=self._loop, name="live", daemon=True)
+        self.thread = threading.Thread(target=clock.run, args=(self,), name="live", daemon=True)
         self._build(ball, powered)  # here, not on the thread: hello() needs it
 
     # ---- the pages' side ----
@@ -93,7 +88,7 @@ class Live:
     # ---- the session thread ----
     def _build(self, ball: str, powered: bool) -> None:
         """A new machine with `ball`, idle; all or nothing (a failure keeps the old one). Powered:
-        booted, on at home; else just powered up: off, lying on its stops where it fell."""
+        booted, on at pose 0; else just powered up: off, lying on its stops where it fell."""
         if ball not in BALLS:
             raise ValueError(f"ball {ball!r}: one of {list(BALLS)}")
         clocks, tim = machine_clocks(self.rng)  # each drive's and the G474's own
@@ -115,8 +110,7 @@ class Live:
         if self.safety is None or self.safety.space.srv.signature != p.signature:  # npm run space since: anew
             old, self.safety = self.safety, Safety(p.signature)  # refuses a plant built for another space
             if old is not None:  # only once the new one stands (a failure keeps the old session whole)
-                old.space.close()
-                old.mover.close()
+                old.close()
         tau = self.lags[ball] = self.lags.get(ball) or lag(ball)  # fitted once per ball (~1 s)
         self.ball, self.plant, self.host, self.sensor, self.runner, self.motion, self.lag = (
             ball, p, host, sensor, runner, motion, tau)
@@ -251,46 +245,6 @@ class Live:
                 self.mode, self.target_by = "idle", None
                 if h.power != "on":
                     h.mode = Hold(h.setpoint)
-
-    def _loop(self) -> None:
-        wall_last = last_frame = time.perf_counter()
-        restarted = False
-        while not self._stop.is_set():
-            t_cmd = time.perf_counter()
-            self._commands()
-            wall_last += time.perf_counter() - t_cmd  # a rebuild's second is not simulated
-            now = time.perf_counter()
-            wall, wall_last = now - wall_last, now
-            t0 = self.plant.t
-            due = min(t0 + wall * self.k, t0 + MAX_CHUNK)
-            try:
-                if world.fell(self.plant):
-                    self.emit({"type": "error", "message": "the ball fell off the plate"})
-                self.runner.advance(due)
-                self._power()
-                self.rt_sim += self.plant.t - t0
-                self.rt_wall += wall
-                if now - last_frame >= FRAME:
-                    last_frame = now
-                    self.emit(self._frame())
-            except Exception as e:  # noqa: BLE001 — any failure of the simulation or its report
-                if restarted and self.plant.t < RETRY:
-                    self.emit({"type": "error", "message": f"simulation stopped (failed twice): {e}",
-                               "fatal": True})
-                    return
-                mode, on = self.mode, self.host.power == "on"
-                try:
-                    self._build(self.ball, on)
-                    self._set_mode(mode if on else "idle")
-                except Exception as e2:  # noqa: BLE001 — cannot even start again
-                    self.emit({"type": "error", "message": f"simulation stopped (restart failed): {e2}", "fatal": True})
-                    return
-                self.emit({"type": "error", "message": f"simulation failed, restarted: {e}", "restarted": True})
-                wall_last = time.perf_counter()  # the rebuild's own time is not simulated
-                restarted = True
-                continue
-            restarted = restarted and self.plant.t < RETRY
-            time.sleep(max(0.0, TICK - (time.perf_counter() - now)))
 
     def _frame(self) -> dict:
         """The frame now (host/report.py); rt averaged over the frames since the last."""

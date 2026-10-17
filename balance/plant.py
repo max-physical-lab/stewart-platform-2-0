@@ -14,8 +14,8 @@ No host here: the drives (balance/drive.py: a SERVO42D each, with its
 enable state and protections) take frames (`f5` to all, or `drives[i]`)
 and hold their last target; the firmware that turns the host's crank angles
 into frames, and the host itself, are host/machine.py and host/host.py.
-`powered`: the drives start enabled, zeroed at home (a booted machine: a
-plant nobody commands holds home); else disabled, the shaft free. A
+`powered`: the drives start enabled, zeroed at pose 0 (a booted machine: a
+plant nobody commands holds pose 0); else disabled, the shaft free. A
 disabled drive gives no torque: the cranks are back-driven by the load
 against the motor's detent and friction (`DETENT`, `FRICTION`: placeholders,
 docs/simulation.md). `clocks` (period, phase per drive): the drives take
@@ -56,7 +56,7 @@ MM = 1e-3
 # also gives it back, where the gear passes it forward at N·η: to split by
 # the sign of power once DETENT is real). PLACEHOLDERS, both 0 until measured (mechanics.md E5):
 # 0 is the worst case for safety (a released platform falls freely). On
-# this plant gravity loads each crank at home with 0.146 N·m, which back-
+# this plant gravity loads each crank at pose 0 with 0.146 N·m, which back-
 # drives the motor past G·η/N = 0.0082 N·m; the bench's starting friction,
 # 40–70 mA × 0.19 N·m/A ≈ 8–13 mN·m (id3 §7, under power), straddles it:
 # whether the real machine falls or holds when released is open.
@@ -107,7 +107,7 @@ class Plant:
         self.n = self.m.nu
         self.a_adr = np.array([self.m.jnt_qposadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
         self.a_dof = np.array([self.m.jnt_dofadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
-        self.q0 = self.d.qpos[self.a_adr].copy()  # home crank angles (= web/kin q[0] = 0)
+        self.q0 = self.d.qpos[self.a_adr].copy()  # crank angles at pose 0 (= web/kin q[0] = 0)
         self.rig, self.center = rig, np.asarray(rig["platform"]["center"], float)
         plate = self.m.geom("plate")
         self.plate_top = (plate.pos[2] + plate.size[1]) / MM  # mm above the plate body origin
@@ -134,7 +134,7 @@ class Plant:
 
     def f5(self, targets, speed: float, acc: int) -> None:
         """One F5 frame to every drive now: motor angles (rad, relative to
-        home), speed (RPM), acc (0–255)."""
+        pose 0), speed (RPM), acc (0–255)."""
         for dv, x in zip(self.drives, targets):
             dv.f5(self.t, float(x), speed, acc)
 
@@ -205,7 +205,7 @@ class Plant:
         return b.xmat.reshape(3, 3).copy(), b.xpos.copy()
 
     def pose(self) -> np.ndarray:
-        """Actual platform pose [mm, deg] relative to home."""
+        """Actual platform pose [mm, deg] relative to pose 0."""
         R, x = self.plate_frame()
         return pose_of(R, x / MM - self.center)
 

@@ -196,9 +196,9 @@ def test_a_failure_while_clearing_from_off_names_itself_and_an_e_stop_stands_thr
     st = run.machine.status()
     assert st.state == "fault" and st.fault.startswith("leg 2: something else")
     p2, run2, fw2 = _machine(landed)
-    run2.machine.power("stop")
-    _steps(run2, p2, 0.2)
-    fw2._fail("leg 1: stall trip (0x9D)", trip=True)  # a fault after the E-stop
     t = fw2.f5_t
+    run2.machine.power("stop")
+    _steps(run2, p2, 0.02)  # still braking (F7: ~0.1 s)
+    fw2._fail("leg 1: stall trip (0x9D)", trip=True)  # a fault during the E-stop
     _steps(run2, p2, 0.1)
-    assert fw2.braked and fw2.f5_t == t  # no hold heartbeat over the F7
+    assert fw2.braked and fw2.f5_t == t and not any(dv.braking for dv in p2.drives)  # the F7 ran out

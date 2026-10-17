@@ -3,7 +3,7 @@
 Every trial: a fresh plant, the hidden level error set (`level`, deg, roll
 and pitch: an encoder zero error, host/machine.py), the host balancing
 (balance/loop.py: camera, filter, balancer balance/control.py) for WARMUP
-s at home with no ball, then the ball and the disturbance. Disturbances (mm, s; directions in the plate frame at the start):
+s at pose 0 with no ball, then the ball and the disturbance. Disturbances (mm, s; directions in the plate frame at the start):
 - offset: let go at rest at `xy`;
 - flick: centered, then a kick of `speed` mm/s along `angle` deg at 0.5 s
   (no spin: the ball slides, then rolls on at speed/(1+k));
@@ -48,7 +48,7 @@ DWELL = 0.5  # s settled before the run ends
 # bounded by the disc inside that square: |v| ≤ DROP_V.
 DROP = {"r": 60.0, "height": (10.0, 40.0), "v": 200.0}
 DROP_V = DROP["v"] / math.sqrt(2)  # mm/s
-WARMUP = 0.3  # s at home before the ball
+WARMUP = 0.3  # s at pose 0 before the ball
 DURATION = 3.0
 LAND = 0.3  # s after a drop before hops count
 
@@ -75,7 +75,7 @@ def run(case: dict, ball: str = "golf", camera: CameraSpec = CameraSpec(), kf: K
     p = Plant(ball)
     trial = Trial(p, Balancer(p.ball.k, pivot(p), control), camera=camera, kf=kf, lag=lag(ball),
                   seed=seed, level=tuple(case.get("level", (0.0, 0.0))))
-    trial.run(WARMUP)  # no ball yet: the host holds home
+    trial.run(WARMUP)  # no ball yet: the host holds pose 0
     kind, t0 = case["kind"], p.t
     start = 0.0
     if kind == "offset":

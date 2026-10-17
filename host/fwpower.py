@@ -10,7 +10,8 @@ States (`state`):
             (silent past USB_FAULT: fault, the last targets held)
   stopped   F7: every drive braked to rest and holding; the host ignored
   fault     something failed: the running drives hold where they were
-            (the heartbeat), the host ignored
+            (the heartbeat; after an E-stop no F5 at all: the F7 stands),
+            the host ignored
   clearing  0x3D sent to the tripped drives; stopped once they re-enable
             and are resynced (0x92 there), else fault again
 Commands (`power`; others: ValueError):
@@ -48,7 +49,7 @@ class Power:
             self.trip_only &= trip
             self.relapse = True
             return
-        braked = self.state == "stopped"  # an E-stop stands: no hold heartbeat over the F7
+        braked = self.state == "stopped" and self.braked  # an E-stop stands: no hold heartbeat over the F7
         self.state, self.fault, self.trip_only, self.braked = "fault", why, trip, braked
         if not hold_target:  # the others hold where they are; a silent host: the last targets (§5)
             self.target = self.N * (self.q - self.c)
@@ -96,7 +97,7 @@ class Power:
                 raise ValueError("release: the boot failed, there are no origins: power-cycle the machine")
             self.target = self.N * (self.q - self.c)  # F5 where each stands: no lag for F3 0 to refuse (§4)
             self._f5_all()
-            self.state, self.fault = "off", None
+            self.state, self.fault, self.braked = "off", None, False
             self.due.append((t + RELEASE_AFTER, self._release))
         elif action == "stop" and s in ("on", "enabling", "fault", "clearing"):
             for i, dv in enumerate(drives):

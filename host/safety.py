@@ -38,6 +38,11 @@ class Safety:
         self.cursor = np.zeros(6)  # the last certified pose (the Space's platform is there)
         self.limit: str | None = None  # why the last stream target was cut short
 
+    def close(self) -> None:
+        """End both platforms' sessions on the space server."""
+        self.space.close()
+        self.mover.close()
+
     def start(self, pose) -> None:
         """A stream starts at the host's setpoint: the cursor goes as near it as the
         space allows (a platform lying on its stops is on the boundary)."""
