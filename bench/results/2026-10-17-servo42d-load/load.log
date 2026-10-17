@@ -56,3 +56,8 @@
 13:30:56 n=2    speed_torque: 29.2s frames=28908 to=0 err=0 stall/poserr/bus=(0, -60, 'S RUNNING 0 0 0 316869 0 0')
 13:30:58 n=2 restored; raw35 before=-248720 now=-255724 pos=0 bus=S RUNNING 0 0 0 316869 0 0
 13:33:31 note: tw_3000/tw_2000 run at 13:29 logged as n=2, but standstill α (1964–2038 rad/s² @3 A, 1911–1975 @2 A) matches the n=4 table (2179/1840), not n=2 (3490/3377) → files renamed n4_tw_*
+13:42:54 n=0 == block tw_3000 {'mode': 5, 'ma': 3000, 'vfoc': (1024, 10, 0, 0)}
+13:43:24 n=0    speed_torque: 29.3s frames=28859 to=0 err=0 stall/poserr/bus=(0, -63, 'S RUNNING 0 0 0 316869 0 0')
+13:43:24 n=0 == block tw_2000 {'mode': 5, 'ma': 2000, 'vfoc': (1024, 10, 0, 0)}
+13:43:54 n=0    speed_torque: 29.2s frames=28857 to=0 err=0 stall/poserr/bus=(0, -84, 'S RUNNING 0 0 0 316869 0 0')
+13:43:56 n=0 restored; raw35 before=-254076 now=-255689 pos=-1 bus=S RUNNING 0 0 0 316869 0 0
