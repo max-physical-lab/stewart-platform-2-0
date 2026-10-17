@@ -4,6 +4,7 @@ and Script runs go there first, certified."""
 import numpy as np
 import pytest
 
+from balance.plant import Plant
 from host.live import Live
 
 
@@ -37,4 +38,5 @@ def test_a_balance_frame_carries_the_balls_own_tilt_cap(live):
     if live.mode != "balance":
         live._apply({"type": "mode", "mode": "balance"})
     cap = _run(live, 0.05)["host"]["tiltMax"]
-    assert cap == min(12, live.plant.tilt_cap) and cap != golf  # golf 11.92°, pingpong 11.72°
+    assert cap == min(12, live.plant.tilt_cap) == live.spec.tilt_max  # each ball's own record, under the spec's 12°
+    assert (cap == golf) == (min(12, Plant("golf").tilt_cap) == min(12, live.plant.tilt_cap))

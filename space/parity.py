@@ -3,6 +3,7 @@ is gone): the two motion_space.json for the same geometry, and the JS's
 walks of the Python tasks' certified paths (tests/js_certify.mjs).
 
     uv run python -m space.parity <python.json> <js.json> <tasks.json> <js_certify.json>
+    uv run python -m space.parity limits <python joint_limits.json> <js joint_limits.json>
 
   signature  equal
   certified  every Python task's path walked by the JS from zero at the
@@ -19,6 +20,9 @@ walks of the Python tasks' certified paths (tests/js_certify.mjs).
              farther is the better search, listed
   home       the same z0; cone and area as two walks' stops agree (CONE, AREA)
   crank      the ctrlrange: listed (it follows the tasks' poses)
+  limits     the two joint_limits.json equal in every value but the partner
+             tables' centers (midpoints of a free range, from rotations in
+             another float order), which agree to CENTER
 Exit 1 if a gate fails.
 """
 
@@ -34,7 +38,32 @@ from .home import TIE
 POSE = 0.01  # mm / deg: a walk's end, the boundary's resolution (TOL) and its rounding
 SLACK = 0.05  # mm / deg an extent may fall short of the JS's: two climbs' stops on one boundary
 CONE, AREA = 0.02, 3e-3  # deg; relative
+CENTER = 1e-12  # mm / deg
 AXES = ["x", "y", "z", "roll", "pitch", "yaw"]
+
+
+def limits_gate(py: dict, js: dict) -> list:
+    fails, worst = [], 0.0
+
+    def same(a, b, at):
+        nonlocal worst
+        if isinstance(a, dict) and isinstance(b, dict) and a.keys() == b.keys():
+            for k in a:
+                if at.startswith("partners.table") and k == "center" and isinstance(a[k], float):
+                    worst = max(worst, abs(a[k] - b[k]))
+                    if not abs(a[k] - b[k]) <= CENTER:
+                        fails.append(f"joint_limits {at}.center: {a[k]} vs {b[k]}")
+                else:
+                    same(a[k], b[k], f"{at}.{k}" if at else k)
+        elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+            for n, (x, y) in enumerate(zip(a, b)):
+                same(x, y, f"{at}[{n}]")
+        elif a != b:
+            fails.append(f"joint_limits {at}: {a} vs {b}")
+
+    same(py, js, "")
+    print(f"joint_limits: {'equal' if not fails else f'{len(fails)} differences'}; partner centers within {worst:.1e}")
+    return fails
 
 
 def gate(py: dict, js: dict, tasks: dict, walks: dict, oracle=None) -> list:
@@ -91,6 +120,10 @@ def gate(py: dict, js: dict, tasks: dict, walks: dict, oracle=None) -> list:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "limits":
+        fails = limits_gate(*(json.loads(open(a, encoding="utf-8").read()) for a in sys.argv[2:]))
+        print("\n".join(fails[:20]))
+        sys.exit(1 if fails else 0)
     if len(sys.argv) != 5:
         sys.exit(__doc__)
     from .oracle import Oracle

@@ -83,7 +83,8 @@ def test_an_unplaced_ball_stays_out_of_the_world():
 
 def test_the_tilt_cap_is_the_one_certified_about_this_balls_pivot():
     p = Plant("golf")
-    assert 0 < p.tilt_cap < 12  # motion_space.json home.balance: the cap at home, below the spec's 12°
+    rec = json.loads((ASSETS / "motion_space.json").read_text())["home"]["balance"]["balls"]["golf"]
+    assert 0 < p.tilt_cap == rec["cap"]  # motion_space.json home.balance: the cap certified at home
     c = pivot(p)[2]
     assert p._certified_cap({"balls": {"golf": {"pivot": c + 5e-7, "cap": 9.0}}}) == 9.0
     with pytest.raises(RuntimeError, match="npm run space"):  # the ball changed since: its cap is not certified
