@@ -48,7 +48,7 @@ npm test          # pytest + node --test
 
 ## 待使用者決定（只有這類才問）
 
-減速比、馬達型號（42D 或 42ES）、控制器選型、CAN 位址 ↔ 腿的對應與方向、平台圓盤與頂座在 CAD 中沒接上的缺口、相機板在 CAD 中沒有固定件（PCB 頂面距 center_ring 底 1.0 mm）、要不要調整 R3 的傾角以避開 gimbal lock。其餘技術選型、實作細節，自己依最佳實踐決定，事後簡報。
+減速比、馬達型號（42D 或 42ES）、控制器選型、CAN 位址 ↔ 腿的對應與方向、平台圓盤與頂座在 CAD 中沒接上的缺口、相機板在 CAD 中沒有固定件（PCB 頂面距 center_ring 底 1.0 mm）、相機鏡頭 102° 是對角還是水平、相機板的安裝方向（決定 4:3 長邊朝哪個方向）、要不要調整 R3 的傾角以避開 gimbal lock。其餘技術選型、實作細節，自己依最佳實踐決定，事後簡報。
 
 ## 文檔地圖
 
@@ -58,5 +58,6 @@ npm test          # pytest + node --test
 | [`docs/architecture.md`](docs/architecture.md) | pipeline、真相源、id/命名、viewer API |
 | [`docs/mechanism.md`](docs/mechanism.md) | 關節拓撲、幾何、慣例（pose、腿序、軸向號）、IK、已知特性 |
 | [`docs/hardware/README.md`](docs/hardware/README.md) | 2.0 硬體清單、待定項、手冊索引 |
+| [`docs/hardware/camera.md`](docs/hardware/camera.md) | 相機規格、CAD 替身、壓克力折射造成的視野與誤差 |
 | [`docs/hardware/lessons-from-1.0.md`](docs/hardware/lessons-from-1.0.md) | **碰硬體前必讀**：CAN 同 ID 相剋、vFOC 純 P、編碼器、傾倒、安全紀律 |
 | [`docs/process/`](docs/process/README.md) | 建構過程截圖與結論 |

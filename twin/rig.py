@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from .camera import camera_rig
 from .catalog import line_dist
 from .features import cylinder_axes
 from .mating import bolt_mount, plate_holes
@@ -157,4 +158,6 @@ def build_rig(parts: list[Part], catalog: dict) -> dict:
             "center": np.mean([g["mount"]["R"] @ g["upper"] + g["mount"]["t"] for g in legs],
                               axis=0)},
         "legs": legs,
+        "camera": camera_rig(by_name["frame/camera/board"], by_name["frame/cover"],
+                             by_name["platform/moving_plate"], lift),
     }

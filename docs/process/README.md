@@ -40,6 +40,8 @@
 | 33 | ![](33-camera-parts-from-below.jpg) | 相機（`cad/camera.step`，ELP-USBFHD01M-L21）仰視逐件上色：板（PCB＋鏡座＋鏡頭為同一 solid，半透明）、2 顆鏡座螺絲、5-pin（藍）與 2-pin（橘）排針；另有 22 個 0.1 mm 的字樣碎片（面積 < 0.01 mm²，埋在排針裡）→ 濾掉 |
 | 34 | ![](34-camera-under-cover-in-ring.jpg) | 只顯示 center_ring（半透明）＋ cover ＋ camera：鏡頭朝上，頂端距 cover 下表面 3.5 mm；PCB 頂面 z=23.0，比 ring 底面（z=24）低 1.0 mm，CAD 中沒有東西固定它 |
 | 35 | ![](35-camera-top-view-through-plates.jpg) | 全機 CAD 色俯視：相機在中心，透過兩片透明板可見 |
+| 36 | ![](36-camera-eye-home.jpg) | `twin.eye()`：從相機看出去（DECXIN-2633V2，102° 對角，4:3，針孔）。home 時頂板（Ø220）左右都在畫面內，上下超出；四角被頂座擋住。整個視野都穿過 cover 的實心區（cover 塗紅不透明時整片都是紅色） |
+| 37 | ![](37-camera-eye-combined-pose.jpg) | 複合姿態 [15,−10,10,8,−6,12] 下的相機視角：頂板偏移，下方頂座和連桿進入畫面 |
 
 ## 結論
 

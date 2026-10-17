@@ -1,6 +1,7 @@
 // Entry: load model + catalog + rig, expose window.twin for the operator.
 // The page is read-only by design: no input handlers; drive it via
-// window.twin.* or URL params (?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>).
+// window.twin.* or URL params (?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>&eye).
+// twin.eye() looks through the camera under the cover; twin.view() leaves it.
 import { createViewer } from './viewer.js';
 import { organize } from './parts.js';
 import { attachRig } from './rig.js';
@@ -31,12 +32,14 @@ async function main() {
     return out;
   }
 
-  window.twin = { ...v, ...parts, catalog, rig, kin, setPose, ready: true };
+  const eye = () => v.eye(rig.camera);
+  window.twin = { ...v, ...parts, catalog, rig, kin, setPose, eye, ready: true };
 
   const q = new URLSearchParams(location.search);
   setPose(q.get('pose') ? q.get('pose').split(',').map(Number) : [0, 0, 0, 0, 0, 0]);
   if (q.get('iso')) parts.isolate(q.get('iso'));
   if (q.get('view')) v.view(...q.get('view').split(',').map(Number));
+  if (q.has('eye')) eye();
 }
 
 main().catch((e) => {

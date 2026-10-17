@@ -31,10 +31,22 @@ export function createViewer(container) {
   const target = new THREE.Vector3(0, 0, 60);
   const render = () => renderer.render(scene, camera);
 
+  let lens = null; // { aspect } while looking through the rig camera
+
+  // Full window, or the sensor's aspect letterboxed (tinted, so the image
+  // edge is visible) while looking through the rig camera.
   function resize() {
+    const W = window.innerWidth, H = window.innerHeight;
     renderer.setPixelRatio(window.devicePixelRatio); // DPR changes with monitor
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    camera.aspect = window.innerWidth / window.innerHeight;
+    renderer.setSize(W, H);
+    renderer.setScissorTest(!!lens);
+    renderer.setClearColor(0x808080, lens ? 0.25 : 0);
+    if (lens) {
+      const w = Math.min(W, H * lens.aspect), h = w / lens.aspect;
+      renderer.setViewport((W - w) / 2, (H - h) / 2, w, h);
+      renderer.setScissor((W - w) / 2, (H - h) / 2, w, h);
+    }
+    camera.aspect = lens ? lens.aspect : W / H;
     camera.updateProjectionMatrix();
     render();
   }
@@ -43,6 +55,12 @@ export function createViewer(container) {
 
   // az/el in degrees, az measured from +X toward +Y; dist in mm.
   function view(az = -60, el = 25, dist = 900, at = null) {
+    if (lens) {
+      lens = null;
+      Object.assign(camera, { fov: 35, near: 1 });
+      camera.up.set(0, 0, 1);
+      resize();
+    }
     if (at) target.set(...at);
     const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(el);
     camera.position.set(
@@ -51,6 +69,18 @@ export function createViewer(container) {
       target.z + dist * Math.sin(e));
     camera.lookAt(target);
     render();
+  }
+
+  // Look through a pinhole camera (rig.json `camera`: position, dir, up,
+  // fov_v_deg, resolution). Pure pinhole: the acrylic slabs' refraction is
+  // not rendered (see rig.json camera.home_plate_top). view() leaves it.
+  function eye({ position, dir, up, fov_v_deg: fov, resolution: [w, h] }) {
+    lens = { aspect: w / h };
+    Object.assign(camera, { fov, near: 0.5 });
+    camera.position.set(...position);
+    camera.up.set(...up);
+    camera.lookAt(position[0] + dir[0], position[1] + dir[1], position[2] + dir[2]);
+    resize();
   }
 
   // Load a GLB; returns Map(node name -> Mesh). Node names are part ids.
@@ -62,5 +92,5 @@ export function createViewer(container) {
   }
 
   view();
-  return { THREE, scene, camera, renderer, load, view, render };
+  return { THREE, scene, camera, renderer, load, view, eye, render };
 }

@@ -9,6 +9,7 @@
 | `frame/` | `base_plate`、`top_plate`（藍）、`walls/wall_0..2`（琥珀）、`center_ring`、`center_deck`（灰） | 靜止 |
 | `legs/leg_i/drive/` | `motor/`（42 步進 + SERVO42D 驅動板 + 5 mm D 軸 + M3 螺絲 ×4 + 7×3×3 墊柱 ×4，共 15 個 solid）、`motor_block`（白）、`gearbox`（藍） | 馬達、減速箱、hub 三者同軸（軸 A）。**減速箱在 CAD 中被簡化成單一 solid**，內部結構與減速比不在模型裡 |
 | `legs/leg_i/` 腿部 | `crank`（hub + 6 mm 軸 + 套筒）、`crank_yoke`（夾具 ×2）、`rod`（端板 ×2 + 6 mm 連桿 + 套筒）、`rod_yoke`（夾具 ×2）、`fork`（叉 ×2 + 墊片）、`mount`（三層頂座） | 每個被動關節都是一個軸承座，半徑 11.05 mm（≈608 軸承的外徑 22 mm），套筒把 6 mm 軸轉接到 8 mm 內孔 |
+| `frame/camera/` | `cad/camera.step` 的相機替身（ELP 38×38 板）：在 center_ring 內、cover 正下方，鏡頭朝上 | 實際採購 DECXIN-2633V2 + 102° 無畸變鏡頭，見 [`camera.md`](camera.md)（含兩片壓克力的折射） |
 | `platform/` | `top_disk`（Ø220，灰） | ⚠️ 頂座位在 r≈158 mm，圓盤只到 r=110 mm，**在 CAD 中沒有實體連接** |
 
 機構細節與量測數值見 [`../mechanism.md`](../mechanism.md)。
