@@ -58,20 +58,25 @@ function maxEig(A) { // largest eigenvalue of a symmetric positive (semi)definit
   return mul(v).reduce((s, x, i) => s + x * v[i], 0);
 }
 
-// Per-pose figures; units: N/mm, N·m/deg, m/s², rad/s², m/s, rad/s, µm, deg.
-function atPose(dyn, pose, k, tauLim, wLim, dq, D) {
-  const { M, g, Jq } = dyn.model(pose);
+// Worst-direction translational (N/mm) and rotational (N·m/deg) stiffness
+// of K = k·JqᵀJq: 1/σ_max of the compliance blocks of C = K⁻¹.
+function stiffAt(Jq, k) {
   const JtJ = Jq[0].map((_, a) => Jq[0].map((__, b) => Jq.reduce((s, r) => s + r[a] * r[b], 0)));
   const C = inverse(JtJ.map((r) => r.map((x) => x * k)));
   const blk = (k0) => [0, 1, 2].map((a) => [0, 1, 2].map((b) => C[k0 + a][k0 + b]));
+  return { stiffT: 1 / maxEig(blk(0)) * 1e-3, stiffR: 1 / maxEig(blk(3)) * DEG };
+}
+
+// Per-pose figures; units: N/mm, N·m/deg, m/s², rad/s², m/s, rad/s, µm, deg.
+function atPose(dyn, pose, k, tauLim, wLim, dq, D) {
+  const { M, g, Jq } = dyn.model(pose);
   const MJ = M.map((r) => Jq[0].map((_, c) => r.reduce((s, x, j) => s + x * Jq[j][c], 0)));
   const ball = (rows, k0, lim) => Math.min(...rows.map((r, i) => (lim(i)) / rowNorm(r, k0)));
   const Jx = inverse(Jq); // column i: platform motion per crank radian of leg i
   const step = (k0, unit) => Math.max(...[0, 1, 2, 3, 4, 5].map((i) =>
     Math.hypot(Jx[k0][i], Jx[k0 + 1][i], Jx[k0 + 2][i]))) * dq * unit;
   return {
-    stiffT: 1 / maxEig(blk(0)) * 1e-3,
-    stiffR: 1 / maxEig(blk(3)) * DEG,
+    ...stiffAt(Jq, k),
     accT: ball(MJ, 0, (i) => tauLim - Math.abs(g[i])),
     accR: ball(MJ, 3, (i) => tauLim - Math.abs(g[i])),
     velT: ball(Jq, 0, () => wLim),
@@ -85,13 +90,31 @@ function atPose(dyn, pose, k, tauLim, wLim, dq, D) {
 
 const WORSE = { gravity: Math.max, resT: Math.max, resR: Math.max, inertia: Math.max }; // others: min is worst
 
+// Crank-side servo stiffness (N·m/rad) of a mech model (web/sim/params.js).
+export const crankStiffness = (mech, servo) => servo.kp * servo.kv * mech.rotorInertia * mech.ratio ** 2 * mech.efficiency;
+
+// Stiffness alone (IK only, no masses), worst over the poses: fullModel's
+// stiffT and stiffR (same Jacobian, same arithmetic) at a fraction of the cost.
+export function stiffness(rig, poses, k) {
+  const P = makePlatform(rig), dyn = makeDynamics(P, { legs: [], platform: null });
+  let stiffT = Infinity, stiffR = Infinity, n = 0;
+  for (const pose of poses) {
+    P.reset();
+    if (!P.solve(pose).ok) continue;
+    let s;
+    try { s = stiffAt(dyn.crankJacobian(pose), k); } catch (e) { if (e instanceof ReachBoundary) continue; throw e; }
+    stiffT = Math.min(stiffT, s.stiffT); stiffR = Math.min(stiffR, s.stiffR); n++;
+  }
+  return n ? { stiffT, stiffR, poses: n, of: poses.length } : null;
+}
+
 // Worst case over the reachable poses. scene: {geometries, catalog} matching
 // rig (variant plate included); servo: assets/servo.json params.
 export function fullModel(scene, rig, servo, poses = taskPoses()) {
   const mech = mechModel(scene, rig);
   const P = makePlatform(rig), dyn = makeDynamics(P, mech), N = mech.ratio;
   const tauMotor = mech.rotorInertia * servo.amax; // fitted torque ceiling (∝ assumed J0)
-  const k = servo.kp * servo.kv * mech.rotorInertia * N ** 2 * mech.efficiency; // N·m/rad at the crank
+  const k = crankStiffness(mech, servo); // N·m/rad at the crank
   const tauLim = mech.efficiency * N * tauMotor, wLim = (MOTOR_RPM * 2 * Math.PI) / 60 / N;
   const rows = [];
   let home = null;

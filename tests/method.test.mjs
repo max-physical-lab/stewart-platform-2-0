@@ -1,0 +1,81 @@
+// design/method: spec normalization and the search/decision logic on a
+// synthetic evaluator (no meshes): boundary tracking finds every threshold,
+// the golden-section search and the certificate reach the brute-force
+// decision, and the tie rule picks the stiffer design.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { decide } from '../design/method/decide.mjs';
+import { makeSearch } from '../design/method/search.mjs';
+import { canonical, designKey, lattice, normalize, specHash } from '../design/method/spec.mjs';
+
+const BUILT = { r: 117.5, beta: 8.9, e: 5 };
+const SPEC = {
+  name: 'synthetic',
+  design: { fixed: { e: 5 }, free: { r: { lo: 90, hi: 160, step: 2.5 } }, boundary: { beta: { lo: 4, hi: 29, step: 0.1 } } },
+  fidelity: { screen: { dirs: 20, seed: 11, refine: 3 }, certify: { dirs: 200, seed: 11, refine: 6 } },
+};
+
+test('lattices land on decimal values; specs are normalized, checked and hashed', () => {
+  assert.deepEqual(lattice({ lo: 8.5, hi: 9, step: 0.1 }), [8.5, 8.6, 8.7, 8.8, 8.9, 9]);
+  assert.equal(lattice({ lo: 90, hi: 160, step: 2.5 }).length, 29);
+  const s = normalize(SPEC, BUILT);
+  assert.deepEqual(s.task, { half: [25, 25, 25, 15, 15, 20], clear: 1.5 });
+  assert.equal(s.objective.baseline, 'built');
+  assert.equal(s.decision.tie, 0.02);
+  assert.equal(specHash(s), specHash(normalize({ ...SPEC, notes: 'other words', run: { workers: 3 } }, BUILT)), 'notes and run are not hashed');
+  assert.notEqual(specHash(s), specHash(normalize({ ...SPEC, decision: { tie: 0.03 } }, BUILT)));
+  assert.ok(canonical(s).indexOf('"boundary"') < canonical(s).indexOf('"free"'), 'sorted keys');
+  assert.throws(() => normalize({ ...SPEC, name: 'Bad Name' }, BUILT), /kebab-case/);
+  assert.throws(() => normalize({ ...SPEC, extra: 1 }, BUILT), /unknown key/);
+  assert.throws(() => normalize({ ...SPEC, design: { ...SPEC.design, fixed: { q: 1 } } }, BUILT), /unknown parameter q/);
+  assert.throws(() => normalize({ ...SPEC, design: { ...SPEC.design, fixed: { r: 100 } } }, BUILT), /listed twice/);
+  assert.throws(() => normalize({ ...SPEC, design: { ...SPEC.design, free: { r: { lo: 2, hi: 1, step: 1 } } } }, BUILT), /hi/);
+  assert.equal(designKey({ r: 117.5, beta: 8.9, e: 5, baseline: true }), 'beta=8.900/e=5.000/r=117.500');
+});
+
+// Synthetic world: b*(r) = smallest β with chord 2r·sin β >= 36.4 mm (≈ the
+// plate study), one more 0.1° at the certify level for r = 117.5 (a ray the
+// screen lacks); Q along the boundary peaks near r = 115; J grows with r.
+function world() {
+  const thr = (r, L) => Math.ceil((Math.asin(36.4 / (2 * r)) * 180 / Math.PI - 4) / 0.1 - 1e-9) + (L === 'certify' && r === 117.5 ? 1 : 0);
+  const k = (beta) => Math.round((beta - 4) / 0.1);
+  const valid = (d, L) => k(d.beta) >= thr(d.r, L);
+  const Q = (r) => 1 - ((r - 115) / 20) ** 2, J = (r) => r / 120;
+  const calls = { home: 0, coverage: 0 };
+  const res = (d, L) => {
+    const s = Math.sqrt(Q(d.r) / J(d.r)) * (L === 'screen' ? 1.001 : 1); // Q = J·s² against a unit baseline
+    return { design: d, valid: valid(d, L), complete: true, sMin: s, sMean: s, plateRadius: 140, stiff: { stiffT: J(d.r), stiffR: J(d.r) + 1 } };
+  };
+  return {
+    calls, thr,
+    ev: {
+      home: async (d) => { calls.home++; return { home: { violation: k(d.beta) < thr(d.r, 'screen') - 15 ? { cls: 'design' } : null } }; },
+      coverage: async (d, L) => { calls.coverage++; return res(d, L); },
+      score: async (d, L) => (d.baseline ? { sMin: 1, stiff: { stiffT: 1, stiffR: 2 }, design: d } : res(d, L)),
+      rate: (x, b) => { const J = Math.min(x.stiff.stiffT / b.stiff.stiffT, x.stiff.stiffR / b.stiff.stiffR); return { J, Q: J * (x.sMin / b.sMin) ** 2 }; },
+    },
+  };
+}
+
+test('boundary tracking finds the smallest valid β at every r', async () => {
+  const w = world(), spec = normalize({ ...SPEC, search: { strategy: 'grid' } }, BUILT);
+  const s = makeSearch({ ev: w.ev, spec });
+  for (const [i, r] of s.fVals.entries()) assert.equal(await s.boundary(i, 'screen'), w.thr(r, 'screen'), `r ${r}`);
+  const perPoint = w.calls.coverage / s.fVals.length;
+  assert.ok(perPoint < 4, `${perPoint} coverage evaluations per r once neighbors predict the threshold`);
+});
+
+test('golden section + certificate reach the brute-force decision with fewer evaluations', async () => {
+  const run = async (strategy) => {
+    const w = world(), spec = normalize({ ...SPEC, search: { strategy } }, BUILT);
+    const search = makeSearch({ ev: w.ev, spec });
+    const out = await decide({ ev: w.ev, search, spec, baseline: { ...BUILT, baseline: true } });
+    return { out, calls: w.calls.coverage, thr: w.thr };
+  };
+  const grid = await run('grid'), gold = await run('fibonacci');
+  assert.deepEqual(gold.out.pick.design, grid.out.pick.design);
+  assert.equal(gold.out.pick.design.r, 117.5, 'within 2 % of the best Q (r 115) the stiffer r 117.5 wins');
+  assert.equal(gold.out.pick.design.beta, +(4 + 0.1 * gold.thr(117.5, 'certify')).toFixed(6), 'its certify threshold (one step above the screen one)');
+  assert.ok(gold.calls < grid.calls / 2, `golden ${gold.calls} vs grid ${grid.calls} coverage evaluations`);
+  assert.deepEqual(gold.out.boundViolations, []);
+});

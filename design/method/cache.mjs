@@ -1,0 +1,50 @@
+// Result cache shared by every study: content-addressed, append-only.
+// The engine fingerprint hashes what an evaluation depends on — the built
+// twin (web/assets) and the evaluator's own source — so a rebuild or a code
+// change starts a fresh file instead of reusing stale results. Entries are
+// keyed by (kind, design, fidelity): a ray, a home check, a stiffness or a
+// full-model result. design/out/method-cache/<fingerprint>.jsonl
+import { createHash } from 'node:crypto';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+
+const ROOT = new URL('../../', import.meta.url);
+// Files an evaluation result depends on (assets and code).
+export const SOURCES = [
+  'web/assets/model.glb', 'web/assets/catalog.json', 'web/assets/rig.json', 'web/assets/joint_limits.json',
+  'web/assets/servo.json', 'web/collide/engine.js', 'web/collide/limits.js', 'web/kin/leg.js', 'web/kin/math.js',
+  'web/kin/placement.js', 'web/kin/platform.js', 'web/sim/dynamics.js', 'web/sim/linalg.js', 'web/sim/massprops.js',
+  'web/sim/params.js', 'design/evaluate.mjs', 'design/fullmodel.mjs', 'design/variant.mjs', 'design/scene.mjs',
+  'design/method/worker.mjs', 'design/method/ops.mjs',
+];
+
+export function fingerprint(files = SOURCES) {
+  const h = createHash('sha256');
+  for (const f of files) {
+    const url = new URL(f, ROOT);
+    if (!existsSync(url)) throw new Error(`${f}: missing (run \`npm run assets\`?)`);
+    h.update(f).update(readFileSync(url));
+  }
+  return h.digest('hex').slice(0, 16);
+}
+
+// Map-backed store mirrored to a JSONL file. key: any JSON-able value.
+export function openCache(fp = fingerprint(), dir = new URL('design/out/method-cache/', ROOT)) {
+  mkdirSync(dir, { recursive: true });
+  const file = new URL(`${fp}.jsonl`, dir), map = new Map();
+  if (existsSync(file)) {
+    for (const line of readFileSync(file, 'utf8').split('\n')) {
+      if (!line) continue;
+      try { const { k, v } = JSON.parse(line); map.set(k, v); } catch { /* a torn last line from an interrupted run */ }
+    }
+  }
+  const id = (key) => JSON.stringify(key);
+  return {
+    fp, file, size: () => map.size,
+    get: (key) => map.get(id(key)),
+    set(key, v) {
+      const k = id(key);
+      map.set(k, v);
+      appendFileSync(file, `${JSON.stringify({ k, v })}\n`);
+    },
+  };
+}
