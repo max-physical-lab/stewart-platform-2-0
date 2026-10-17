@@ -15,16 +15,18 @@ cad/simplified.step ──(Shapr3D 匯出, AP242)
    │  twin/hub.py          重新設計的 hub（e 做在零件裡）：以旋轉複製到 6 腿、核對位置（齒輪箱側端面、螺栓孔型）、每腿量 e（軸孔沿 A 的位移）並核對設計值
    │  twin/glb.py          OCCT BRepMesh + RWGltf_CafWriter → 一個 GLB，一個 node 對一個 part id
    ▼  twin/build.py        全部算完才寫檔（失敗不會留下 id 不一致的資產）
-web/assets/{model.glb, catalog.json, rig.json}   ← 生成物，gitignored，`npm run build`
+web/assets/{model.glb, catalog.json, rig.json}   ← 生成物，gitignored，`npm run build`；`twin/serve.py` 伺服 web/（no-cache）
    │
    ▼  web/（three.js r160，importmap 走 CDN，沒有 bundler）
-   main.js     入口：載入三份資產，暴露 window.twin
-   viewer.js   場景、燈光、Z-up 相機、render-on-demand（只有模擬播放時跑 rAF）
+   boot.js     兩頁共用：載入資產（model/catalog/rig + 選用的 joint_limits/servo），組裝 viewer/parts/kin/collide/sim
+   main.js     agent 頁（index.html）入口：唯讀，暴露 window.twin、讀 URL 參數
+   control.html + control/   使用者頁：main.js（OrbitControls、面板）/ ui.js（DOM 元件）/ pose.js / inspect.js / simpanel.js
+   viewer.js   場景、燈光、Z-up 相機、render-on-demand（只有模擬播放時跑 rAF；使用者頁的 OrbitControls 在 change 時 render）
    parts.js    catalog 名稱 → THREE.Group 樹；每個 mesh 一個材質；用 glob 定址
    rig.js      kin 解出的剛體變換 → mesh.matrix（世界座標，群組保持 identity）
    kin/        math.js（無依賴）/ leg.js（6R POE + closed-form IK）/ platform.js（分支追蹤）/ placement.js（零件擺位）
    collide/    engine.js（零件級碰撞 + 間隙，three-mesh-bvh）/ limits.js（關節極限）/ view.js（標示）
-   sim/        servo.js（SERVO42D 模型）/ massprops.js + params.js（質量性質）/ dynamics.js（閉鏈 M、g、科氏/離心 h）/ sim.js（馬達→平台）/ view.js（播放）
+   sim/        servo.js（SERVO42D 模型）/ massprops.js + params.js（質量性質）/ dynamics.js（閉鏈 M、g、科氏/離心 h）/ sim.js（馬達→平台）/ view.js（播放）/ worker.js（使用者頁在 Web Worker 計算）
 design/（node CLI，與 viewer 共用同一套 kin/collide）
    scene.mjs 載入資產 · collide.mjs 碰撞報告 · limits.mjs 關節極限 → joint_limits.json
    variant.mjs 設計變體（頂板 r、β；曲柄延伸 e）· evaluate.mjs 約束地圖 + Jacobian · fullmodel.mjs 全模型指標（剛性、加速度、速度、重力、解析度）
@@ -60,7 +62,7 @@ mech/（Python）
 
 ## Viewer（唯讀，由 agent 操作）
 
-使用者要求：**畫面純觀看，沒有任何 UI 互動**；所有操作由 agent 透過 `window.twin` 或 URL 參數完成。
+agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所有操作由 agent 透過 `window.twin` 或 URL 參數完成。使用者自己操作用另一頁（下一節），兩頁各自一份場景，互不干擾。
 
 - URL：`?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>&collide=1&sim=<情境>&playback=0.25`
 - 模擬：`twin.simulate('sway', {playback, loop, rate, speed, acc})` 跑完整模擬後播放（`playback` = 播放倍速；`rate`/`speed`/`acc` = 主機更新率、F5 速度 RPM、F5 加速度，傳給 `sim.js`）（狀態列顯示姿態、誤差、馬達轉矩、RPM）；`twin.simFrame(res, t)` 定格到某時刻（截圖用）；`twin.stopSim()`。需要 `servo.json` 和齒輪箱 build。
@@ -68,10 +70,20 @@ mech/（Python）
 - `twin.view(az, el, dist, [tx,ty,tz])`：相機（az 從 +X 往 +Y 量，單位度；dist 單位 mm）。
 - 碰撞：`twin.inspect(pose, {margin, ghost})` → `{collisions:[{kind,a,b,count}|{kind:'joint',leg,joint,qDeg,limitDeg,a,b}], near, minClearance}`，碰撞零件紅、近距離琥珀、其餘半透明，並畫出交線；`twin.inspectJoint(leg, 'R2', 128)` 單獨轉一個關節看它撞到什麼；`twin.clearCollision()`。
 - 零件（pattern 是 glob：`*` 不跨 `/`、`**` 跨層、`?` 單一字元、`a/**/b` 也比對 `a/b`；pattern 會連同整棵子樹一起比對，所以 `legs/leg_0/rod` 就等於整個 rod 剛體。例如 `legs/*/fork`、`**/screw_*`）：`find`、`isolate(pattern, ghost)`、`colorize(pattern, ghost)`（回傳 legend）、`style(pattern, {color, opacity, visible, finish})`、`reset()`、`tree()`。
-- 也暴露 `catalog`、`rig`、`kin`、`scene`、`camera`。API 以 `web/parts.js` 與 `web/main.js` 的檔頭註解為準。
+- 也暴露 `catalog`、`rig`、`kin`、`scene`、`camera`、`target`。API 以 `web/parts.js` 與 `web/main.js` 的檔頭註解為準；組裝在 `web/boot.js`。
+
+## 使用者操作頁（control.html）
+
+使用者自己操作的頁面，與 agent 頁分開（各自一份場景，不暴露 `window.twin`）；agent 不透過它做事。各區塊的行為以 `web/control/*.js` 檔頭為準。
+
+- 視角：OrbitControls（左鍵旋轉、右鍵平移、滾輪縮放；`change` 時 render，沒有 rAF 迴圈），預設視角 iso/front/side/top 會回到初始中心。投影中心左移半個面板寬；寬 < 700 px 時面板預設收合，直式畫面降 `camera.zoom`。
+- 姿態：六軸滑桿（相對 home，同 `twin.setPose`），拖曳時即時 IK；滑桿範圍是 UI 範圍（x/y ±50、z ±40 mm、roll/pitch ±30°、yaw ±40°），數字框可輸入範圍外的值。不可達時紅字列出腿號，模型停在最後一個可達姿態。表格列出每腿曲柄角與馬達圈數（× `rig.gearbox.ratio`）。「IK 可達」只代表閉鏈有解，不代表沒有碰撞。
+- 碰撞：預設每次放開滑桿後自動檢查（同 `twin.inspect`）；有碰撞時標紅並列出零件對、關節極限，沒有碰撞時自動檢查恢復原樣、只留文字；姿態一動就清掉舊結果。
+- 顯示：單看一腿、頂板、框架或傳動，其餘隱藏或半透明。
+- 模擬：選情境（`sim/scenarios.js` 的 `label`）、主機更新率、播放倍速、循環；在 Web Worker（`sim/worker.js`）計算，頁面不凍結，Stop 會中止計算或播放並交回滑桿。
 
 ## 生成物與工具
 
 - `npm run build`（= `uv run python -m twin.build`）：約 20–30 s，**一律放背景跑**。
 - `npm test`：pytest（含載入整份 STEP 的整合測試，約 25 s）+ `node --test tests/*.test.mjs`（kin 測試需要先 build 出 `rig.json`）。
-- 預覽：`.claude/launch.json` 的 `twin`（port 8710，靜態伺服 `web/`）；手動跑則用 `npm run serve`。
+- 預覽：`.claude/launch.json` 的 `twin`（port 8710，`twin/serve.py` 靜態伺服 `web/`，送 `Cache-Control: no-cache`：沒有它，瀏覽器會沿用啟發式快取的舊 ES module）；手動跑則用 `npm run serve`。agent 頁 `/`，使用者頁 `/control.html`。

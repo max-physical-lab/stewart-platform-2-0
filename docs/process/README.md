@@ -1,6 +1,6 @@
 # 數位分身建構過程（2026-10-17）
 
-來源：`cad/simplified.step`（Shapr3D 匯出，212 個 solid）。全部截圖出自 `web/` 唯讀 viewer（Z-up、mm）。
+來源：`cad/simplified.step`（Shapr3D 匯出，212 個 solid）。截圖出自 `web/` 唯讀 viewer（Z-up、mm）；82 起含使用者操作頁 `web/control.html`。
 
 | # | 圖 | 看到什麼 / 得出什麼 |
 |---|---|---|
@@ -87,6 +87,11 @@
 | 79 | ![](79-crank-hub-e5-leg5-iso.jpg) | 使用者重畫的 hub（`cad/crank_hub.step`，紅）裝在 leg 5：e=5 做在零件裡，齒輪箱側凸台加長 5 mm、4 個 M4 孔加 Ø6 沉頭、頂面兩個 Ø14 側窗；不再有墊片零件 |
 | 80 | ![](80-crank-hub-e5-leg5-side.jpg) | 側視：hub 齒輪箱側端面貼在輸出輪上（沿 A 位置與原 hub 相同到 1e-4 mm），軸孔與曲柄軸（藍）外移 5.000 mm；6 腿量到的 e 全為 5.000，R1 外移 5.000000 mm，關節極限 144 值全部不變 |
 | 81 | ![](81-plate-drawing-220-vs-280.png) | 頂板改為工廠規格 Ø280（孔位不變）：212 條射線 refine 6 與 Ø274.2 最小圓盤逐射線相同（Δs = 0，停止原因 212/212 相同），頂板從不是限制；只有慣量變大：最低固有頻率 53.2 → 52.7 Hz、加速度 −1 % |
+| 82 | ![](82-control-page-pose-sliders-orbit.jpg) | 使用者操作頁 `control.html`（與 agent 的唯讀頁分開，各自一份場景）：滑桿 z 15 mm、roll 8°、yaw −12° 即時解 IK，滑鼠拖曳轉視角；投影中心左移半個面板寬，模型落在面板左側的空白區 |
+| 83 | ![](83-control-page-unreachable-top-view.jpg) | x 50、z 40、roll/pitch 30°：腿 1、2 IK 不可達 → 紅字提示，模型停在最後一個可達姿態；top 預設視角 |
+| 84 | ![](84-control-page-collision-ik-reachable-but-colliding.jpg) | z −20 mm、pitch 11°：IK 可達但有 19 處碰撞（腿 4/5 連桿撞自己的馬達座與輸出輪、腿 0/4/5 R1 超出 25.7° 極限）→「IK 可達」不等於可行，所以預設「每次移動後自動檢查碰撞」 |
+| 85 | ![](85-control-page-sim-worker-playback.jpg) | 模擬改在 Web Worker 計算：sway 在主執行緒算 27 s 會凍住頁面（node 6.8 s），改後頁面持續可操作、Stop 可取消；播放時讀數顯示姿態、誤差、馬達轉矩、RPM |
+| 86 | ![](86-control-page-phone-dark.jpg) | 手機寬度（375 px）＋深色：面板預設收合，直式畫面把 camera.zoom 降到 1.4·寬/高，讓底座整個放得下；無水平捲動 |
 
 ## 結論
 

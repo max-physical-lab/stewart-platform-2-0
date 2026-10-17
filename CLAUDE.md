@@ -4,7 +4,7 @@
 
 ## 身分：這是全新的 2.0
 
-- 第二代 Stewart 平台，**機構重新設計、從零開發**。現階段的產出：用 Shapr3D 匯出的 STEP 建立可動的數位分身（Python CAD pipeline + three.js 唯讀 viewer + closed-form IK）。
+- 第二代 Stewart 平台，**機構重新設計、從零開發**。現階段的產出：用 Shapr3D 匯出的 STEP 建立可動的數位分身（Python CAD pipeline + three.js viewer：agent 的唯讀頁與使用者的操作頁 + closed-form IK）。
 - **跟 1.0 沒有程式碼相依**。1.0 = `~/project/stewart-platform`（GitHub `MaxChen228/stewart-platform`：ESP32 韌體、Node server、sysid）。**預設不讀 1.0**：必要的硬體、協議知識、實機教訓都已經搬到 [`docs/hardware/`](docs/hardware/README.md)。只有在這裡查不到時才回 1.0 查，查到後把結論補進 2.0 文檔。
 - **不要照搬 1.0 的程式或常數**。1.0 是 6-RSS 直驅、曲柄 73 mm；2.0 有減速箱、腿部是 R-U-S、曲柄 68.8 mm。所有幾何一律從 CAD 量。
 - MANIFEST：`stewart-platform-2-0`，state=dev，managed_on=main（oscar），category=hardware。
@@ -16,7 +16,7 @@
 3. **耗時的操作一律放背景**（build 約 20–30 s、pytest 整合測試約 25 s、任何超過 ~10 s 的指令）。
 4. **結構要親眼看過，不准猜**：判斷零件是什麼、怎麼連接，必須在 viewer 裡用隔離或上色渲染確認。光看特徵數據推論的結論，要標明「未經目視確認」。
 5. **過程影像全部保存**：每張有意義的截圖，依序編號複製到 `docs/process/NN-描述.jpg`，並在 `docs/process/README.md` 表格加一行（看到什麼、得出什麼）。截圖原檔在 session 的 tool-results 目錄（`mcp-Claude_Browser-blob-*.jpg`）。
-6. **Viewer 保持唯讀**：使用者不需要任何 UI 互動，**不准加按鈕、滑桿、OrbitControls 或事件處理器**。所有操作由 agent 透過 `window.twin` 或 URL 參數完成。
+6. **兩個頁面，操作分開**：agent 頁（`web/index.html` + `main.js`）保持唯讀，**不准加按鈕、滑桿、OrbitControls 或事件處理器**，所有操作由 agent 透過 `window.twin` 或 URL 參數完成。使用者的互動頁是 `web/control.html`（`web/control/`），UI 只加在那裡；agent 不透過它做事。兩頁共用 `boot.js` 與底層模組，各自一份場景；`viewer.js`、`parts.js` 等共用模組不加輸入處理。
 7. **STEP 與生成物都不准手改**：`cad/simplified.step`、`cad/crank_hub.step`、`cad/full_gearbox.step` 只能由使用者從 Shapr3D 重新匯出；`web/assets/` 是 build 產物（gitignored）。幾何數字只能從 `rig.json` 取得，JS 裡不准寫死。
 8. **分階段 commit + review**：每個階段都要能獨立 commit，而且可編譯、可測試。commit 前 `npm test` 必須全綠；做下一階段的同時在背景派 agent review 上一階段。規範見 `phased` skill。
 9. **數據說話**：結論要附上量測值或渲染圖；不確定就說不確定（例如減速比、CAN 位址）。
@@ -39,7 +39,7 @@ npm run sim -- sway:rate=800,skew=1   # 馬達→平台完整模擬 → design/o
 uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]   # 力學圖（學術格式）；輸入先備齊：npm run mech、npm run sim -- sway:rate=800,skew=1 fast:rate=800,skew=1；--compare 的每個 tag 要 npm run sim -- [--design 115,16,20] push:rate=800 pushTilt:rate=800（空 tag = 建好的分身）；缺檔會在畫圖前報錯
 ```
 
-- **預覽**：`preview_start` → `twin`（`.claude/launch.json`，port 8710）。內建瀏覽器的截圖**常常落後一幀**：操作後等 ~1.5 s 再截；如果左下狀態列顯示的還是舊 pose，就再截一次。Viewer 平時沒有 rAF 迴圈，每次 API 呼叫完會自己 render；只有模擬播放（`twin.simulate`、`?sim=`）時跑 rAF，`twin.stopSim()` 停止。
+- **預覽**：`preview_start` → `twin`（`.claude/launch.json`，port 8710，`twin/serve.py` 送 `Cache-Control: no-cache`，改完 JS 重新整理即生效）；使用者頁在 `/control.html`。內建瀏覽器的截圖**常常落後一幀**：操作後等 ~1.5 s 再截；如果左下狀態列顯示的還是舊 pose，就再截一次。Viewer 平時沒有 rAF 迴圈，每次 API 呼叫完會自己 render；只有模擬播放（`twin.simulate`、`?sim=`）時跑 rAF，`twin.stopSim()` 停止。
 - **辨識零件**：`twin.colorize('legs/leg_0', 0.15)` 給每個零件不同色並回傳 legend，搭配 `twin.view(az, el, dist, [x,y,z])` 對準關節近拍。
 - **CAD 更新時**：使用者重新匯出到 `cad/simplified.step` → build。如果分類規則失敗（體積指紋或子組件名變了），先渲染確認新零件是什麼，再改 `twin/catalog.py` 的規則表，最後跑測試並截圖存檔。
 - 新增零件類型：在 `catalog.py` 加規則與命名 → 如果它屬於運動鏈，再決定它歸哪個剛體（`rig.py` 的 `BODIES` 依名稱前綴歸屬）→ 補測試。

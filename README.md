@@ -13,10 +13,13 @@
 uv sync                # Python 3.13 環境（build123d / OCP / numpy）
 npm run assets         # 全部生成物：build（STEP → model.glb/catalog/rig，~1 min）+ limits（關節極限，~15 s）+ servo（伺服擬合）
 npm test               # pytest（含整份 STEP 的整合測試）+ node --test（運動學）
-npm run serve          # http://127.0.0.1:8710 唯讀 viewer
+npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作頁）、/（agent 的唯讀頁）
 ```
 
-Viewer 是**純觀看**的：頁面上沒有任何互動元件，由 agent 透過 `window.twin.*` 或 URL（`?pose=0,0,20,5,0,0&view=-60,25,900&iso=legs/leg_0`）操作。API 見 [`docs/architecture.md`](docs/architecture.md#viewer唯讀由-agent-操作)。
+兩個頁面，操作分開，各自一份場景：
+
+- **`/control.html`：使用者操作頁**。拖曳轉視角、六軸姿態滑桿（即時 IK）、碰撞檢查、零件顯示、馬達→平台模擬播放。見 [`docs/architecture.md`](docs/architecture.md#使用者操作頁controlhtml)。
+- **`/`：agent 頁**，純觀看，沒有任何互動元件，由 agent 透過 `window.twin.*` 或 URL（`?pose=0,0,20,5,0,0&view=-60,25,900&iso=legs/leg_0`）操作。API 見 [`docs/architecture.md`](docs/architecture.md#viewer唯讀由-agent-操作)。
 
 ## 現況
 
