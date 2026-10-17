@@ -79,15 +79,15 @@ class Camera:
 
     def backproject(self, px: np.ndarray, R: np.ndarray, x: np.ndarray, height: float) -> np.ndarray:
         """Where the ray of pixel px meets the plane `height` mm above the plate
-        top, in the plate frame (mm; z = height). Plate pose R, x (origin, mm)."""
+        top, in the plate frame (mm; z = plate_top + height). Plate pose R, x (origin, mm)."""
         d = self.ray_of(px)
         q = self.eye + self._shift(d, R)  # a point on the ray past both slabs
         nz = R[:, 2]
         lam = (self.plate_top + height - nz @ (q - x)) / (nz @ d)
         return R.T @ (q + lam * d - x)
 
-    def in_image(self, px: np.ndarray, margin: float = 0.0) -> bool:
-        return margin <= px[0] <= self.w - margin and margin <= px[1] <= self.h - margin
+    def in_image(self, px: np.ndarray) -> bool:
+        return 0 <= px[0] <= self.w and 0 <= px[1] <= self.h
 
 
 class Sightline:

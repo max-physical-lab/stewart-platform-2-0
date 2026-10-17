@@ -4,8 +4,10 @@ Per plate axis, state [p mm, v mm/s, b mm/s²]: position and velocity on the
 plate and a slowly drifting acceleration bias b (a mis-leveled home, rolling
 resistance, anything the input model misses), driven by the acceleration
 the host's own command implies,
-    a = (g_plate,tangential(command) − a_plate)/(1 + k)
-(a ball rolling without slip; the plate's own rotation rates are neglected).
+    a = g_plate,tangential(command)/(1 + k)
+(a ball rolling without slip; the plate's own motion is neglected: the
+balancer turns the plate about the point where its rotation leaves the ball
+alone, balance/control.py).
 Both axes share one covariance: same model, same measurement.
 
 Frames come `latency` s after their exposure. The filter keeps its history
@@ -30,7 +32,7 @@ HISTORY = 0.15  # s of ticks kept (> the camera latency)
 @dataclass(frozen=True)
 class KFSpec:
     meas_mm: float = 0.5  # position noise per axis: pixels + the host's pose belief
-    accel: float = 300.0  # mm/s² rms, unmodeled acceleration (white)
+    accel: float = 300.0  # mm/s^1.5 (√PSD), unmodeled white acceleration: velocity σ grows 300 mm/s per √s
     bias_walk: float = 50.0  # mm/s² per √s, how fast the bias may drift
     v0: float = 500.0  # mm/s, initial velocity uncertainty
     b0: float = 300.0  # mm/s², initial bias uncertainty (~2.4° of level error)
@@ -65,6 +67,8 @@ class BallKF:
     def predict(self, t: float, a: np.ndarray) -> None:
         """Advance to t with the input acceleration `a` (2,) held since self.t.
         Before the first frame only the inputs are kept (x is None)."""
+        if t < self.t - 1e-12:
+            raise ValueError(f"predict to {t} s: the filter is already at {self.t} s")
         if t > self.t:
             self.hist.append((self.t, None if self.x is None else self.x.copy(),
                               None if self.x is None else self.P.copy(), a.copy()))
@@ -76,6 +80,8 @@ class BallKF:
 
     def correct(self, t_meas: float, xy: np.ndarray) -> None:
         """A frame exposed at t_meas (<= self.t) saw the ball at xy (mm)."""
+        if t_meas > self.t + 1e-12:
+            raise ValueError(f"frame at {t_meas} s is ahead of the filter ({self.t} s): predict first")
         s = self.spec
         hist = list(self.hist)
         i = max((j for j, h in enumerate(hist) if h[0] <= t_meas), default=None)

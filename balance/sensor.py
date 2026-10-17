@@ -9,7 +9,7 @@ interprets the pixel with what it believes the plate pose was: its own
 command (`pose="command"`: the platform lags it, and a mis-leveled home,
 Plant.offset, is invisible), or the true pose (`"true"`, an upper bound:
 encoders + FK at the frame time). A ball outside the image or hidden by
-the machine gives a frame without a position.
+the machine, or not yet placed (parked), gives a frame without a position.
 
 Units: mm, s, plate frame (balance/plant.py ball_state's `pos`).
 """
@@ -48,8 +48,7 @@ class Sensor:
         if spec.pose not in ("command", "true"):
             raise ValueError(f"pose {spec.pose!r}: 'command' or 'true'")
         self.plant, self.spec = plant, spec
-        rig = {"camera": plant.rig["camera"], "platform": plant.rig["platform"]}
-        self.cam = Camera(rig)
+        self.cam = Camera(plant.rig)
         self.sight = Sightline(plant.m, self.cam)
         self.rng = np.random.default_rng(seed)
         self.next = phase  # first exposure, s
@@ -71,7 +70,7 @@ class Sensor:
         center = s["world"]
         px = self.cam.project(center, R)
         ready = t + self.spec.latency
-        if not (self.cam.in_image(px) and self.sight.visible(p.d, center)):
+        if not (p.placed and self.cam.in_image(px) and self.sight.visible(p.d, center)):
             return Frame(t, ready, None, None, s["pos"][:2].copy())
         px = px + self.rng.normal(0, self.spec.noise_px, 2)
         Rb, xb = self._belief()

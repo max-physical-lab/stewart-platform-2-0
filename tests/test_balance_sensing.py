@@ -5,10 +5,11 @@ import pytest
 
 from balance.camera import Camera, slab_shift
 from balance.estimator import BallKF, KFSpec
+from balance.loop import Trial
 from balance.kin import pose_rotation
 from balance.plant import Plant
 from balance.sensing import check
-from balance.sensor import Sensor
+from balance.sensor import CameraSpec, Sensor
 
 
 @pytest.fixture(scope="module")
@@ -84,3 +85,22 @@ def test_open_loop_sensing_is_sharp_and_beats_the_latest_frame():
     assert r["seen"] == 1.0
     assert max(r["frame_rms"]) < 0.2 and max(r["est_rms"]) < 0.3 and max(r["vel_rms"]) < 8
     assert min(r["latest_rms"]) > 3 * max(r["est_rms"])  # the latency is compensated
+
+
+def test_a_parked_ball_is_not_seen():
+    p = Plant("golf")
+    s = Sensor(p)
+    p.advance(0.02)
+    assert s.update() == [] and all(f.xy is None for f in s.frames + list(s.queue))
+
+
+def test_frames_must_come_after_the_filter_and_within_its_history():
+    kf = BallKF(0.4)
+    kf.predict(0.01, np.zeros(2))
+    with pytest.raises(ValueError):
+        kf.correct(0.02, np.zeros(2))
+    with pytest.raises(ValueError):
+        kf.predict(0.005, np.zeros(2))
+    for latency in (0.0, 0.2):
+        with pytest.raises(ValueError):
+            Trial(Plant("golf"), lambda t, e: np.zeros(6), camera=CameraSpec(latency=latency))

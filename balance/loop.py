@@ -18,7 +18,7 @@ from typing import Callable
 
 import numpy as np
 
-from .estimator import BallKF, KFSpec, ball_accel
+from .estimator import HISTORY, BallKF, KFSpec, ball_accel
 from .plant import Plant
 from .sensor import CameraSpec, Sensor
 
@@ -36,6 +36,9 @@ class Trial:
     events: list = field(default_factory=list)  # [(t, fn(plant))]: disturbances
 
     def __post_init__(self):
+        if not 1 / self.plant.rate <= self.camera.latency < HISTORY:
+            raise ValueError(f"camera latency {self.camera.latency} s: the filter needs "
+                             f"one host tick ({1 / self.plant.rate} s) <= latency < {HISTORY} s")
         self.sensor = Sensor(self.plant, self.camera, self.seed)
         self.est = BallKF(self.plant.ball.k, self.kf)
         self.expected = np.zeros(6)  # pose the host expects (lagged command)

@@ -143,6 +143,11 @@ class Plant:
         mujoco.mj_forward(self.m, self.d)
         self.synced = True
 
+    @property
+    def placed(self) -> bool:
+        """The ball is in play (place_ball), not parked."""
+        return bool(self.ball) and self.m.geom_contype[self.m.geom("ball").id] != 0
+
     def ball_state(self) -> dict:
         """Ball on the plate, in the plate frame: position (mm; z = gap from the
         top surface to the ball's bottom), velocity (mm/s) and spin (rad/s),
