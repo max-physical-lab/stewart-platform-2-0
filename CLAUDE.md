@@ -17,7 +17,7 @@
 4. **結構要親眼看過，不准猜**：判斷零件是什麼、怎麼連接，必須在 viewer 裡用隔離或上色渲染確認。光看特徵數據推論的結論，要標明「未經目視確認」。
 5. **過程影像全部保存**：每張有意義的截圖，依序編號複製到 `docs/process/NN-描述.jpg`，並在 `docs/process/README.md` 表格加一行（看到什麼、得出什麼）。截圖原檔在 session 的 tool-results 目錄（`mcp-Claude_Browser-blob-*.jpg`）。
 6. **Viewer 保持唯讀**：使用者不需要任何 UI 互動，**不准加按鈕、滑桿、OrbitControls 或事件處理器**。所有操作由 agent 透過 `window.twin` 或 URL 參數完成。
-7. **STEP 與生成物都不准手改**：`cad/simplified.step` 只能由使用者從 Shapr3D 重新匯出；`web/assets/` 是 build 產物（gitignored）。幾何數字只能從 `rig.json` 取得，JS 裡不准寫死。
+7. **STEP 與生成物都不准手改**：`cad/simplified.step`、`cad/crank_hub.step`、`cad/full_gearbox.step` 只能由使用者從 Shapr3D 重新匯出；`web/assets/` 是 build 產物（gitignored）。幾何數字只能從 `rig.json` 取得，JS 裡不准寫死。
 8. **分階段 commit + review**：每個階段都要能獨立 commit，而且可編譯、可測試。commit 前 `npm test` 必須全綠；做下一階段的同時在背景派 agent review 上一階段。規範見 `phased` skill。
 9. **數據說話**：結論要附上量測值或渲染圖；不確定就說不確定（例如減速比、CAN 位址）。
 
@@ -29,13 +29,13 @@ npm run build     # 背景跑；規則不命中或幾何檢查沒過就直接失
 npm run limits    # 背景跑（~5 min）：每個關節單獨掃出幾何極限 → web/assets/joint_limits.json（腿部 CAD 變了才要重跑）
 npm test          # pytest + node --test
 npm run collide -- 0,0,0,0,0,0   # 任意姿態的碰撞報告（零件名、種類、間隙）
-npm run study -- --r 90:120:10 --beta 8:16:1 --e 5:20:5   # 設計掃描（背景跑）：碰撞覆蓋 ~1–2 min/設計 + 全模型指標 ~1 s/設計；e 是總延伸（建好的 rig 已含 rig.crank_extension，不能小於它）；--reuse 重用同射線的覆蓋；旗標見 design/study.mjs 檔頭
+npm run study -- --r 90:120:10 --beta 8:16:1 --e 5:20:5   # 設計掃描（背景跑）：碰撞覆蓋 ~1–2 min/設計 + 全模型指標 ~1 s/設計；e 是總延伸（建好的 rig 已含 rig.crank_extension，不能小於它）；--radius 指定頂板規格半徑（預設最小圓盤）；--reuse 重用同射線的覆蓋；旗標見 design/study.mjs 檔頭
 node design/threshold.mjs home_scan.json --e 5,10 --r 100:130:5   # 每個 (e, r) 的最小無碰撞 β（先用 study --home-only 1 掃 home；背景跑）
 node design/select.mjs a.json b.jsonl --threshold threshold.json --json select.json   # 合併 study → 門檻設計依 Q = J·s_min² 排序（--tie 0.02 內取較剛者）、Pareto；plot_study --select 畫圖（含 study_ridge）
 uv run python -m twin.drawing [plate.step] [-o out.pdf]   # 頂板 1:1 切割圖（build 會自動輸出 cad/out/moving_plate.pdf）；與手繪 CAD 頂板圖對照的測試在 tests/test_drawing.py
 npm run servo     # bench 數據 → SERVO42D 模型擬合 → web/assets/servo.json（背景跑）
 npm run mech      # 傳動力學（能力、減速比、皮帶、軸承）→ design/out/mech.json（背景跑）
-npm run sim -- sway:rate=800,skew=1   # 馬達→平台完整模擬 → design/out/sim_<tag>.json；情境在 web/sim/scenarios.js；skew=種子（每腿延遲 1.7–2.8 ms）；--design r,beta,e 模擬設計變體
+npm run sim -- sway:rate=800,skew=1   # 馬達→平台完整模擬 → design/out/sim_<tag>.json；情境在 web/sim/scenarios.js；skew=種子（每腿延遲 1.7–2.8 ms）；--design r,beta[,e[,radius]] 模擬設計變體
 uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]   # 力學圖（學術格式）；輸入先備齊：npm run mech、npm run sim -- sway:rate=800,skew=1 fast:rate=800,skew=1；--compare 的每個 tag 要 npm run sim -- [--design 115,16,20] push:rate=800 pushTilt:rate=800（空 tag = 建好的分身）；缺檔會在畫圖前報錯
 ```
 
@@ -57,6 +57,7 @@ uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]   # 力學圖（學
 - **頂板的孔不能單獨分組**：18 個孔有 9 種等邊三角形分法；哪三孔屬於哪個頂座，只能由鎖合結果決定（`rig.json` 的 `legs[i].plate_holes`）。
 - **碰撞的「設計接觸」**：同一腿內，接觸點落在關節軸承區（半徑 14 mm、軸向 ±55 mm）內才算設計介面。U 型叉兩端各有一顆軸承，距中心 48 mm，軸向範圍太短會在個別腿上誤報。
 - three-mesh-bvh 的 `closestPointToGeometry`：第二個點在**另一個幾何的座標系**；`maxThreshold` 只用來剪枝，回傳的距離可能大於它，要自己再過濾一次。
+- **斜放的細長三角面會讓 BVH 失效**：它的包圍盒遠大於它本身，會和鄰件的每個節點都重疊。連桿 99 mm 的長條面對上 15.6k 面的齒形輸出輪，曾經吃掉一次檢查 92 % 的時間（390 ms/姿態）。`engine.js` 會把超過 `SPLIT`（20 mm）且不垂直於座標軸的面對半切開。曲面不變，所以接觸與間隙完全相同（`tests/collide.test.mjs` 有比對）。平行面相距略大於門檻時（例如 fork 和頂板相距 2.0 mm），BVH 一樣剪不掉。效能問題先用 `C.check({only})` 逐對量測，不要用猜的。
 - Three r160：切換 `material.transparent` 後必須設 `material.needsUpdate = true`，否則淡化不會生效。
 - **奇數腿的馬達座是鏡像件**（det −1）：齒輪箱配準必須允許反射，整組鏡像安裝（`gearbox.register`、`_moved`）。簡化 CAD 的 `motor_block` 和齒輪箱 Base 是同一個實體，是配準的基準。
 - 皮帶輪的軸要用離質心最近的圓柱軸，**不能用質心**（平面、頂絲讓質心偏軸）。

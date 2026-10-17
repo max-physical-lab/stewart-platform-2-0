@@ -1,12 +1,12 @@
 // Run motor-to-platform simulations on the built twin and summarize them.
-//   node design/sim.mjs [--design r,beta,e] [scenario[:key=value,…] …]   (default: all scenarios)
+//   node design/sim.mjs [--design r,beta[,e[,radius]]] [scenario[:key=value,…] …]   (default: all scenarios)
 //   --design: simulate a plate design variant instead of the built twin
 //   keys: rate (host Hz), speed (F5 RPM), acc (F5 0–255); assumptions:
 //   J0 (rotor inertia, g·cm²), fill (printed-part effective fill, 0–1),
 //   skew (seed: per-leg command delay drawn from the measured 1.7–2.8 ms,
 //   docs/hardware/servo42d-model.md K7)
-//   -> design/out/sim_<scenario>[_<key><value>…][_r<r>_b<beta>_e<e>].json: the design
-//   simulated (r, beta, e) + the simulate() result
+//   -> design/out/sim_<scenario>[_<key><value>…][_r<r>_b<beta>_e<e>[_R<radius>]].json: the design
+//   simulated (r, beta, e, plate radius) + the simulate() result
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { makePlatform } from '../web/kin/platform.js';
 import { ASSUMED, mechModel, PRINT } from '../web/sim/params.js';
@@ -47,11 +47,11 @@ async function main() {
   const argv = process.argv.slice(2), at = argv.indexOf('--design');
   let scene = await loadScene(), label = '';
   if (at >= 0) {
-    const [r, beta, e = builtExtension(scene.rig)] = (argv.splice(at, 2)[1] ?? '').split(',').map(Number);
-    if (![r, beta, e].every(Number.isFinite)) throw new Error('--design r,beta,e');
-    const d = designScene(scene, { r, beta, e });
+    const [r, beta, e = builtExtension(scene.rig), radius] = (argv.splice(at, 2)[1] ?? '').split(',').map(Number);
+    if (![r, beta, e].every(Number.isFinite) || !(radius === undefined || radius > 0)) throw new Error('--design r,beta[,e[,radius]]');
+    const d = designScene(scene, { r, beta, e, radius });
     if (!d) throw new Error(`design r=${r} beta=${beta} e=${e}: a leg cannot close at home`);
-    scene = d; label = `_r${r}_b${beta}_e${e}`;
+    scene = d; label = `_r${r}_b${beta}_e${e}${radius === undefined ? '' : `_R${radius}`}`;
   }
   const design = currentDesign(scene.rig); // recorded with every result
   const servo = JSON.parse(readFileSync(new URL('../web/assets/servo.json', import.meta.url))).params;

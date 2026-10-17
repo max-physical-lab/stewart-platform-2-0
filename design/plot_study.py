@@ -70,6 +70,8 @@ def merged(files: list[Path]) -> dict[tuple, dict]:
             failed += bool(x.get("error") or x.get("infeasible"))
             if x.get("error") or x.get("infeasible") or x["design"].get("baseline"):
                 continue
+            if "radius" in x["design"]:  # the figures compare designs on their smallest disks
+                raise SystemExit(f"{f.name}: a design with a fixed plate radius ({x['design']}): plot studies run without --radius")
             k = key(x)
             prev = out.get(k, {})
             if x.get("rays") == [] and prev.get("rays"):  # a home-only run never hides a full one

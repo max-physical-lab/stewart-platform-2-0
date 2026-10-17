@@ -1,5 +1,6 @@
 """Integration: catalog + rig on the committed STEP (~25 s, loads the CAD)."""
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -124,3 +125,37 @@ def test_gearbox_installed_on_every_leg(geared):
             e = cat["parts"][p.id]
             if e["name"].startswith(f"{root}/gearbox/"):
                 assert e.get("collide", True) == (p.id in out_ids), e["name"]
+
+
+HUB = STEP.parent / "crank_hub.step"
+DESIGN = STEP.parent / "plate_design.json"
+BUILT_RIG = STEP.parent.parent / "web" / "assets" / "rig.json"
+
+
+def test_crank_hub_realizes_the_design_extension(parts, catalog):
+    """The redesigned hub, copied onto every leg by a rotation (six identical
+    printed parts), seats the crank shaft e mm further out along A; a design
+    asking for another e is refused."""
+    from twin.extension import extend
+    from twin.hub import install, load
+
+    hub = load(HUB)
+    e = json.loads(DESIGN.read_text())["e"]
+    out, es = install(parts, catalog, hub)
+    assert es == pytest.approx([e] * 6, abs=1e-3)
+    assert len(out) == len(parts)
+    with pytest.raises(ValueError, match="realizes e"):
+        extend(parts, catalog, e - 1, 17.5, hub)
+
+
+def test_built_crank_joints_are_the_cad_ones_moved_e_along_a(rig):
+    """web/assets/rig.json (npm run build): A stays, Rc/R1 move e along A."""
+    built = json.loads(BUILT_RIG.read_text())
+    e = built["crank_extension"]
+    assert built["crank_hub"] == HUB.name and e == json.loads(DESIGN.read_text())["e"]
+    for cad, now in zip(rig["legs"], built["legs"]):
+        a = np.array(cad["joints"][0]["dir"])
+        assert now["joints"][0]["point"] == pytest.approx(cad["joints"][0]["point"], abs=1e-9)
+        for k in (1, 2):
+            moved = np.array(now["joints"][k]["point"]) - np.array(cad["joints"][k]["point"])
+            assert moved == pytest.approx(e * a, abs=1e-6)

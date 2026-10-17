@@ -45,15 +45,21 @@ export function builtExtension(rig) {
   return rig.crank_extension;
 }
 
-// The built rig's (r, β), checked to be the same for every leg, and its
-// crank extension e.
+// The built plate disk's radius (mm), measured by the build.
+export function builtRadius(rig) {
+  if (!Number.isFinite(rig.platform.radius)) throw new Error('rig.json has no platform.radius: run `npm run build`');
+  return rig.platform.radius;
+}
+
+// The built rig's (r, β), checked to be the same for every leg, its crank
+// extension e and its plate radius.
 export function currentDesign(rig) {
   const d = layout(rig).map((l) => ({ r: Math.hypot(l.U[0], l.U[1]),
     beta: Math.abs(wrap(az(l.U) - l.pair * DEG)) / DEG }));
   if (d.some((x) => Math.abs(x.r - d[0].r) > 1e-6 || Math.abs(x.beta - d[0].beta) > 1e-6)) {
     throw new Error(`legs disagree on the plate design: ${JSON.stringify(d)}`);
   }
-  return { ...d[0], e: builtExtension(rig) };
+  return { ...d[0], e: builtExtension(rig), radius: builtRadius(rig) };
 }
 
 // Plate lift (from CAD height) closing the leg with its crank at the CAD angle.
@@ -149,8 +155,9 @@ export function extend(scene, rig, e) {
 const PLATE = 'platform/moving_plate';
 const RIM = 3; // mm of plate beyond the outermost mount edge
 
-// Plate disk for a design: radius covers every mount footprint + RIM.
-export function plateFor(scene, rig) {
+// Plate disk for a design: radius covers every mount footprint + RIM, or the
+// given radius (a stock size), which must cover them too.
+export function plateFor(scene, rig, radius) {
   const plate = scene.catalog.parts.find((e) => e.name === PLATE);
   const [lo, hi] = plate.bbox;
   let reach = 0;
@@ -166,21 +173,24 @@ export function plateFor(scene, rig) {
       }
     }
   });
-  const radius = reach + RIM, h = hi[2] - lo[2];
-  const geo = new CylinderGeometry(radius, radius, h, 128).rotateX(Math.PI / 2)
+  if (radius !== undefined && !(radius >= reach + RIM - 1e-9)) {
+    throw new Error(`plate radius ${radius} mm: the mounts need ${(reach + RIM).toFixed(3)} (footprint + ${RIM} mm rim)`);
+  }
+  const R = radius ?? reach + RIM, h = hi[2] - lo[2];
+  const geo = new CylinderGeometry(R, R, h, 128).rotateX(Math.PI / 2)
     .translate(0, 0, (lo[2] + hi[2]) / 2);
-  return { id: plate.id, radius, geo };
+  return { id: plate.id, radius: R, geo };
 }
 
 // A design's whole scene: crank extension, plate layout, plate disk.
 // -> {geometries, catalog, rig, plateRadius}, or null if a leg cannot close
 // at home. `extended` = extend(scene, scene.rig, e), when cached; e defaults
-// to the built extension.
-export function designScene(scene, { r, beta, e = builtExtension(scene.rig) },
+// to the built extension, radius to the smallest disk (plateFor).
+export function designScene(scene, { r, beta, e = builtExtension(scene.rig), radius },
   extended = extend(scene, scene.rig, e)) {
   const rig = variant(extended.rig, { r, beta });
   if (!rig) return null;
-  const plate = plateFor(extended, rig);
+  const plate = plateFor(extended, rig, radius);
   return { geometries: new Map(extended.geometries).set(plate.id, plate.geo), catalog: extended.catalog,
-    rig, plateRadius: plate.radius };
+    rig: { ...rig, platform: { ...rig.platform, radius: plate.radius } }, plateRadius: plate.radius };
 }

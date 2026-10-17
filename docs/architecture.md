@@ -11,7 +11,8 @@ cad/simplified.step ──(Shapr3D 匯出, AP242)
    │  twin/drawing.py      頂板 1:1 切割圖 cad/out/moving_plate.pdf（格式同手繪的 CAD 頂板圖；先切孔、外圓最後；只接受等厚、直通孔、肉厚 ≥ 2 mm 的頂板）
    │  twin/gearbox.py      cad/full_gearbox.step：零件角色、齒數（齒形 FFT）、各級比、軸線、配準（可含反射）
    │  twin/drive.py        把齒輪箱裝到每一腿（取代簡化的 drive/gearbox）；轉動群組、輸出軸承位置 → rig.json
-   │  twin/extension.py    設計的曲柄延伸 e（裝好齒輪箱後，要輸出 hub 半徑）：整條腿鏈沿 A 外移 + 墊片
+   │  twin/extension.py    設計的曲柄延伸 e（裝好齒輪箱後，要輸出 hub 半徑）：整條腿鏈沿 A 外移 + 墊片；有 cad/crank_hub.step 時改用它
+   │  twin/hub.py          重新設計的 hub（e 做在零件裡）：以旋轉複製到 6 腿、每腿量 e（軸孔沿 A 的位移）並核對設計值
    │  twin/glb.py          OCCT BRepMesh + RWGltf_CafWriter → 一個 GLB，一個 node 對一個 part id
    ▼  twin/build.py        全部算完才寫檔（失敗不會留下 id 不一致的資產）
 web/assets/{model.glb, catalog.json, rig.json}   ← 生成物，gitignored，`npm run build`
@@ -43,7 +44,8 @@ mech/（Python）
 | 關節軸與 RUS 幾何 | `twin/rig.py`（從 CAD 量測） | 不要在 JS 裡手寫任何幾何常數 |
 | 運動學 | `web/kin/` | 純 JS ES module，node 與瀏覽器共用 |
 | 表面處理預設 | `twin/catalog.py` 的 `FINISHES` | 顏色一律來自 CAD；body 名含 `(transparent)` → `clear`（透明） |
-| 頂板設計 | `cad/plate_design.json`（r、β、曲柄延伸 e、半徑） | 由 `design/threshold.mjs` + `select.mjs` 選出（β 上限 = 對間最小夾角的一半，`variant.mjs` betaMax）；build 依它重建頂板並外移曲柄（`rig.json` 的 `crank_extension`）；study 的 e 是總延伸，從建好的 rig 再往外推 |
+| 頂板設計 | `cad/plate_design.json`（r、β、曲柄延伸 e、半徑） | 由 `design/threshold.mjs` + `select.mjs` 選出（β 上限 = 對間最小夾角的一半，`variant.mjs` betaMax）；build 依它重建頂板並外移曲柄（`rig.json` 的 `crank_extension`）；study 的 e 是總延伸，從建好的 rig 再往外推。半徑是工廠規格（Ø280），build 量出寫進 `rig.json` 的 `platform.radius`；study 的設計預設用頂座外緣 + 3 mm 的最小圓盤，`--radius` 指定規格尺寸，baseline 一律用建好的半徑 |
+| 曲柄 hub | `cad/crank_hub.step`（使用者的 Shapr3D 匯出，一個腿的 `主體 125`） | e 做在零件裡（齒輪箱側凸台加長）；build 量每腿的 e 並與設計比對，不符就失敗；`rig.json` 的 `crank_hub` |
 | 頂板成對方位 | `rig.json` 的 `platform.pairs`（由 CAD 頂板量出） | JS 不寫死；`variant.mjs` 讀它 |
 | 齒輪箱 | `cad/full_gearbox.step`（使用者的設計圖） | 齒數、比、軸、軸承都由它量；`rig.json` 的 `gearbox` 與 `legs[i].drive` |
 | 伺服模型 | `web/assets/servo.json`（`npm run servo`，資料來自 `bench/results/`） | 生成物；JS（`web/sim/servo.js`）和 Python（`mech/servo_fit.py`）同一組方程，測試比對到 1e-9 |
@@ -52,7 +54,7 @@ mech/（Python）
 
 ## Part id 與名稱
 
-- **id**（`0-0-5-1-1#2`）= 組件樹的子索引路徑 + leaf 內的 solid 索引；build 合成的零件用保留前綴：齒輪箱 `100+腿號-…`、曲柄延伸墊片 `200-腿號#0`（study 的墊片 `ext-腿號` 只在記憶體）。在同一份 STEP 結構下是穩定的；它是 GLB node 名，也是所有資產之間的鍵。用 `-`/`#` 是因為 GLTFLoader 會刪掉 `.` `[` `]` `:` `/` 和空白。
+- **id**（`0-0-5-1-1#2`）= 組件樹的子索引路徑 + leaf 內的 solid 索引；build 合成的零件用保留前綴：齒輪箱 `100+腿號-…`、曲柄延伸墊片 `200-腿號#0`（沒有 `cad/crank_hub.step` 時才有；study 的墊片 `ext-腿號` 只在記憶體）。換上的 hub 沿用原 hub 的 id。在同一份 STEP 結構下是穩定的；它是 GLB node 名，也是所有資產之間的鍵。用 `-`/`#` 是因為 GLTFLoader 會刪掉 `.` `[` `]` `:` `/` 和空白。
 - **name**（`legs/leg_0/rod/end_plate_a`）= 給人和 agent 用的階層名，由 catalog 生成。成對零件用 `_a`/`_b`（沿 A 軸由內而外），頂座用 `plate_lower`/`plate_upper`；同類多個的用 `_0.._n`。
 - 組織：`frame/…`、`legs/leg_i/drive/{motor/…, motor_block, gearbox/<零件>}`（齒輪箱零件如 `gearbox/output`、`gearbox/belt_2`、`gearbox/bearing_35x47x7`）、`legs/leg_i/{crank, crank_yoke, rod, rod_yoke, fork, mount}/…`、`platform/moving_plate`、`frame/cover`。腿底下的群組 = 運動學剛體；`drive/` 裡輸出輪隨曲柄轉，馬達輪與中間軸依 `legs[i].drive.groups` 以 16×、4× 曲柄角轉動（`kin/placement.js`）。
 

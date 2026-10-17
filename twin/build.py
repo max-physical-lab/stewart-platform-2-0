@@ -6,7 +6,9 @@ With cad/plate_design.json present, the moving plate is replaced by the
 designed one (twin/plate.py) and also written to cad/out/moving_plate.step
 for import into Shapr3D, with its 1:1 cutting drawing moving_plate.pdf
 (twin/drawing.py); its crank extension "e" (mm, needs the gearbox)
-moves every crank chain out along its motor axis (twin/extension.py). With cad/full_gearbox.step present, every leg gets
+moves every crank chain out along its motor axis (twin/extension.py); with
+cad/crank_hub.step present that extension is the redesigned hub's
+(twin/hub.py), measured and checked against "e". With cad/full_gearbox.step present, every leg gets
 the detailed belt gearbox (twin/drive.py) and rig.json its spec.
 
 Everything is computed before anything is written, so a failing rule or
@@ -25,10 +27,11 @@ from build123d import export_step
 
 from . import gearbox
 from .catalog import build_catalog
-from .drawing import drawing, pdf, profile
+from .drawing import PLATE_STEP, drawing, pdf, profile
 from .drive import group_inertia, install
 from .extension import extend, hub_radius
 from .glb import write_glb
+from .hub import load as load_hub
 from .plate import design_plate, load_design, pair_centers
 from .rig import build_rig
 from .step_parts import Part, load_parts
@@ -37,9 +40,9 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "web" / "assets"
 DEFAULT_STEP = ROOT / "cad" / "simplified.step"
 PLATE_DESIGN = ROOT / "cad" / "plate_design.json"
-PLATE_STEP = ROOT / "cad" / "out" / "moving_plate.step"
 PLATE_PDF = PLATE_STEP.with_suffix(".pdf")
 GEARBOX_STEP = ROOT / "cad" / "full_gearbox.step"
+CRANK_HUB_STEP = ROOT / "cad" / "crank_hub.step"
 
 
 def _plain(x):
@@ -91,13 +94,18 @@ def main(argv: list[str]) -> None:
     if gear:
         gear["output_hub_r"] = hub_radius(catalog["legs"][0]["drive"]["supports"])
     e = design.get("e", 0) if design else 0
-    if e:
+    hub = load_hub(CRANK_HUB_STEP) if CRANK_HUB_STEP.exists() else None
+    if e or hub:
         if gear is None:
             raise ValueError("a crank extension needs the gearbox (cad/full_gearbox.step)")
-        parts = extend(parts, catalog, e, gear["output_hub_r"])
+        parts = extend(parts, catalog, e, gear["output_hub_r"], hub)
     rig = build_rig(parts, catalog)
+    plate = next(p for p in parts if catalog["parts"][p.id]["name"] == "platform/moving_plate")
+    plate_profile = profile(plate.solid)  # also refuses a plate a cutting drawing cannot describe
     rig["platform"]["pairs"] = pairs
+    rig["platform"]["radius"] = plate_profile["outline"][2]  # mm, the built disk (design studies: plateFor)
     rig["crank_extension"] = e  # mm, already in every leg (design studies extend from here)
+    rig["crank_hub"] = CRANK_HUB_STEP.name if hub else None  # the extension is in this part, not a spacer
     if gear:
         rig["gearbox"] = gear
     cat_json = {"source": step.name, "finishes": catalog["finishes"],
@@ -105,11 +113,15 @@ def main(argv: list[str]) -> None:
                                 key=lambda e: e["name"])}
     if design:  # before any asset is written: a failure here leaves nothing half-done
         PLATE_STEP.parent.mkdir(parents=True, exist_ok=True)
-        plate = next(p for p in parts if catalog["parts"][p.id]["name"] == "platform/moving_plate")
-        sheet = pdf(drawing(profile(plate.solid)))
-        if not export_step(plate.solid, str(PLATE_STEP)):
-            raise RuntimeError(f"STEP export failed: {PLATE_STEP}")
-        PLATE_PDF.write_bytes(sheet)
+        tmp_step, tmp_pdf = PLATE_STEP.with_suffix(".step.tmp"), PLATE_PDF.with_suffix(".pdf.tmp")
+        tmp_pdf.write_bytes(pdf(drawing(plate_profile)))
+        if not export_step(plate.solid, str(tmp_step)):
+            raise RuntimeError(f"STEP export failed: {tmp_step}")
+        tmp_step.replace(PLATE_STEP)  # the cutting drawing and its STEP land together
+        tmp_pdf.replace(PLATE_PDF)
+    else:  # no design: a plate STEP/drawing left from one would be stale
+        PLATE_STEP.unlink(missing_ok=True)
+        PLATE_PDF.unlink(missing_ok=True)
     write_glb(parts, ASSETS / "model.glb")
     (ASSETS / "catalog.json").write_text(json.dumps(cat_json, ensure_ascii=False, indent=1))
     (ASSETS / "rig.json").write_text(json.dumps(_plain(rig), indent=1))

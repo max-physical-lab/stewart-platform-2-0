@@ -103,7 +103,7 @@ def _label(tag: str, data: dict, path: Path) -> str:
 def _check_plate(path: Path, data: dict, plate: dict) -> None:
     """A sim of the built twin must be of the current plate design."""
     d = data.get("design")
-    if d is None or any(abs(d[k] - plate[k]) > 1e-3 for k in ("r", "beta", "e")):
+    if d is None or any(k not in d or abs(d[k] - plate[k]) > 1e-3 for k in ("r", "beta", "e", "radius")):
         raise SystemExit(f"{path.name}: simulated design {d} is not {PLATE.name} {plate}; "
                          "`npm run build` if the plate changed, then re-run the sim")
 

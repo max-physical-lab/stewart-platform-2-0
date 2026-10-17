@@ -27,14 +27,15 @@ test('built rig (plate.py -> bolting -> rig) realizes the design parameters', ()
   assert.ok(Math.abs(d.beta - design.beta) < 1e-6, `beta ${d.beta}`);
   assert.equal(d.e, design.e, 'crank extension');
   for (const g of scene.rig.legs) assert.ok(g.check.hole_fit_mm < 1e-3);
-  const need = plateFor(scene, scene.rig).radius; // mounts + rim; the design rounds it up to 0.1 mm
-  assert.ok(design.radius >= need - 1e-9 && design.radius < need + 0.1, `plate radius ${design.radius} vs ${need}`);
+  assert.equal(d.radius, design.radius, 'built plate radius'); // a stock size: at least the mounts + rim
+  assert.ok(design.radius >= plateFor(scene, scene.rig).radius - 1e-9, `plate radius ${design.radius}`);
+  assert.throws(() => plateFor(scene, scene.rig, 130), /the mounts need/);
 });
 
 // variant.mjs extend() on the built twin: the chain moves on, the built
-// spacers stay on the gearbox face and the new spacer fills the rest
-// (mesh positions are float32: 1e-4 mm).
-test('a study extension beyond the built one stacks its spacer on the built spacer', () => {
+// spacers (or, with a redesigned hub, the hub's gearbox face) stay on the
+// gearbox and the new spacer fills the rest (mesh positions are float32: 1e-4 mm).
+test('a study extension beyond the built one stacks its spacer on the built spacer or hub face', () => {
   const e0 = currentDesign(scene.rig).e, de = 10, ext = extend(scene, scene.rig, e0 + de);
   assert.equal(ext.rig.crank_extension, e0 + de);
   const id = (n) => scene.catalog.parts.find((p) => p.name === n)?.id;
@@ -54,7 +55,8 @@ test('a study extension beyond the built one stacks its spacer on the built spac
     const fresh = span(ext.geometries.get(`ext-${i}`));
     assert.ok(Math.abs(hub - hub0 - de) < 1e-4, `leg ${i}: hub moved ${hub - hub0}`);
     assert.ok(Math.abs(fresh[0] - hub0) < 1e-4 && Math.abs(fresh[1] - hub) < 1e-4, `leg ${i}: new spacer ${fresh}`);
-    if (e0 > 0) {
+    if (scene.rig.crank_hub) assert.equal(id(`legs/leg_${i}/crank/extension`), undefined, 'the hub carries e');
+    else if (e0 > 0) {
       const built = id(`legs/leg_${i}/crank/extension`);
       assert.equal(ext.geometries.get(built), scene.geometries.get(built), `leg ${i}: built spacer moved`);
       const b = span(scene.geometries.get(built));

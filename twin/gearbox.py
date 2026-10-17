@@ -131,21 +131,24 @@ def _vertices(solid: Solid) -> np.ndarray:
     return np.array([(v.X, v.Y, v.Z) for v in solid.vertices()])
 
 
-def register(src: Solid, dst: Solid, axis_src, axis_dst) -> tuple[np.ndarray, np.ndarray]:
+def register(src: Solid, dst: Solid, axis_src, axis_dst, proper: bool = False) -> tuple[np.ndarray, np.ndarray]:
     """Isometry (R, t) taking src onto the congruent dst (det R = -1 when
     dst is a mirror copy): of the 8 principal-frame flips, the one that maps
     the oriented line axis_src onto axis_dst ((foot, dir) each) AND every
     vertex of src onto a vertex of dst (median distance; the axis alone cannot
     tell a turn of 180° about itself). Two flips passing both = a symmetric
-    base: refused."""
+    base: refused. proper: rotations only (one printed part copied onto
+    mirror-symmetric CAD instances, mirror copies included)."""
     vs, cs, ws, es = _principal(src)
     vd, cd, wd, ed = _principal(dst)
     if abs(vs - vd) > 0.005 * vd or np.max(np.abs(ws - wd) / wd) > 0.01:
-        raise ValueError(f"gearbox base != motor_block: V {vs:.0f}/{vd:.0f}, I {ws}/{wd}")
+        raise ValueError(f"solids not congruent: V {vs:.0f}/{vd:.0f}, I {ws}/{wd}")
     ps, pd = _vertices(src), _vertices(dst)
     fits, worst = [], []
     for s in np.array(np.meshgrid([1, -1], [1, -1], [1, -1])).T.reshape(-1, 3):
         r = ed @ np.diag(s) @ es.T
+        if proper and np.linalg.det(r) < 0:
+            continue
         t = cd - r @ cs
         f, d = r @ axis_src[0] + t, r @ axis_src[1]
         off = f - axis_dst[0]

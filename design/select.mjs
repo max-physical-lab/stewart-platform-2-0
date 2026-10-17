@@ -29,7 +29,7 @@ const read = (f) => {
 };
 const key = (d) => {
   if (![d.r, d.beta, d.e].every(Number.isFinite)) throw new Error(`design without r, beta, e: ${JSON.stringify(d)}`);
-  return [d.r, d.beta, d.e].map((v) => v.toFixed(3)).join('/');
+  return [d.r, d.beta, d.e, ...(d.radius === undefined ? [] : [d.radius])].map((v) => v.toFixed(3)).join('/');
 };
 // Coverage ray set: directions and bisection depth (runs before `refine` was stored used 3).
 const raySet = (x) => JSON.stringify([x.refine ?? 3, x.rays.map((r) => r.dir.map((v) => +v.toFixed(9)))]);

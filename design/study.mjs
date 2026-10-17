@@ -11,12 +11,14 @@
 //
 //   node design/study.mjs --r 100:130:5 --beta 8:16:1 [--e 5:20:5] [--designs f.json]
 //        [--workers n] [--out study] [--dirs 20] [--seed 11] [--refine 3]
-//        [--coverage 1] [--full 1] [--home-only 0] [--reuse a.json,b.json]
+//        [--coverage 1] [--full 1] [--home-only 0] [--reuse a.json,b.json] [--radius 140]
 // --reuse: take coverage (geometry only) from earlier runs (.json/.jsonl) of the same
 // design instead of recomputing it — e.g. after a dynamics change; only runs
 // on the same rays (--dirs/--seed directions and --refine) are taken. --home-only 1: coverage = the home pose only (one collision check; to
 // bracket the smallest collision-free β fast). A range is `v`, `v0:v1:dv` or `a,b,c`; --designs (JSON [{r, beta, e?}]) replaces the
 // grid; e is the total crank extension, at least and by default the built one (rig.crank_extension).
+// --radius (mm): every design's plate disk (a stock size) instead of the smallest
+// one covering its mounts; the baseline is always the built plate (rig.platform.radius).
 // A design whose legs cannot close at home is reported `infeasible`;
 // any failed (thrown) design makes the exit code non-zero, and nothing is
 // written if every design failed. Results also stream to design/out/<out>.jsonl
@@ -36,7 +38,7 @@ const asset = (f) => JSON.parse(readFileSync(new URL(`../web/assets/${f}`, impor
 
 const designKey = (d) => {
   if (![d.r, d.beta, d.e].every(Number.isFinite)) throw new Error(`design without r, beta, e: ${JSON.stringify(d)}`);
-  return [d.r, d.beta, d.e].map((v) => v.toFixed(3)).join('/');
+  return [d.r, d.beta, d.e, ...(d.radius === undefined ? [] : [d.radius])].map((v) => v.toFixed(3)).join('/');
 };
 
 async function worker({ opts, reuse }) {
@@ -72,7 +74,7 @@ async function worker({ opts, reuse }) {
 
 function parse(argv) {
   const a = { e: '', workers: String(Math.max(1, cpus().length - 1)), out: 'study', dirs: '20', seed: '11',
-    refine: '3', coverage: '1', full: '1', 'home-only': '0', reuse: '' };
+    refine: '3', coverage: '1', full: '1', 'home-only': '0', reuse: '', radius: '' };
   for (let i = 0; i < argv.length; i += 2) {
     const k = argv[i].replace(/^--/, '');
     if (!argv[i].startsWith('--') || argv[i + 1] === undefined || !(k in a || ['r', 'beta', 'designs'].includes(k))) {
@@ -87,6 +89,11 @@ function parse(argv) {
     if (!a.r || !a.beta) throw new Error('need --r and --beta (or --designs)');
     const [rs, bs, es] = [range(a.r, 'r'), range(a.beta, 'beta'), a.e ? range(a.e, 'e') : [null]];
     designs = es.flatMap((e) => rs.flatMap((r) => bs.map((beta) => ({ r, beta, e }))));
+  }
+  if (a.radius) {
+    const radius = Number(a.radius);
+    if (!(radius > 0)) throw new Error(`--radius ${a.radius}`);
+    designs = designs.map((d) => ({ ...d, radius }));
   }
   const opts = { dirs: int('dirs', 0), seed: int('seed', 1), refine: int('refine', 0),
     coverage: !!int('coverage', 0), full: !!int('full', 0), homeOnly: !!int('home-only', 0) };
