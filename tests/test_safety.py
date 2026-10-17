@@ -75,7 +75,7 @@ def _rep(d=None, past=None):
 def test_the_way_out_ratchets_and_lets_go_of_what_it_rests_on():
     creep = Exit(1.5)  # small steps do not add up: each against its best
     assert not any(creep.feed(_rep(d)) for d in [1.0, 0.995, 0.991])
-    assert "closes in" in (creep.feed(_rep(0.98)) or "")
+    assert "closes in" in (creep.feed(_rep(0.989)) or "")  # 0.002 on the last, 0.011 on its best
     edge = Exit(1.5)  # a new deficit within CLOSING (the margin's edge), once: then it may not grow
     assert edge.feed(_rep(past=0.004)) is None and edge.feed(_rep(1.495, 0.003)) is None
     assert "closes in" in (edge.feed(_rep(1.494, 0.003)) or "")
@@ -85,6 +85,9 @@ def test_the_way_out_ratchets_and_lets_go_of_what_it_rests_on():
     stuck = Exit(1.5)
     assert not any(stuck.feed(_rep(0.0)) for _ in range(SEPARATE))
     assert "does not come off" in (stuck.feed(_rep(0.0)) or "")
+    near = Exit(1.5)  # resting within HOLD, not quite touching: it too must come off
+    assert not any(near.feed(_rep(0.005)) for _ in range(SEPARATE))
+    assert "does not come off" in (near.feed(_rep(0.005)) or "")
     new = Exit(1.5)
     new.feed(_rep(past=0.004))
     assert "L0 p × L1 q touching" in (new.feed(_rep(0.0, 0.003)) or "")

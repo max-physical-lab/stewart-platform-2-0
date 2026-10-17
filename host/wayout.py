@@ -5,15 +5,16 @@ swept range), until a sample is in the space with the error ball too.
 
 - Contacts: the pairs touching at the start (d <= HOLD: the machine rests on
   them; on the real machine the FK's error can even show them a little into each
-  other) must be off (d > HOLD) within SEPARATE samples and never touch again
+  other) must be off (d > HOLD) by the SEPARATE-th sample after the start and never touch again
   (d <= TOUCH); any other pair touching refuses. How deep a touching pair is the
   report does not say (d = 0), so a start's contact pushed deeper goes unseen for
   up to SEPARATE samples: at most ~1 mm of part motion, then refused. A signed
   depth (coal's EPA in the Python port) would let it be ratcheted instead.
-- Deficits (mm short of the margin, deg past a range) may only shrink: each is held
-  against its best so far (a ratchet), and a new one may appear only within
-  CLOSING (a pair at the margin's edge jitters by the meshes' noise), once: from
-  then on it may not grow at all.
+- Deficits (mm short of the margin, deg past a range) may not grow: each is held
+  against its best so far (a ratchet) with CLOSING for the meshes' noise; a new one
+  may appear only within CLOSING (a pair at the margin's edge), and that spends it:
+  from then on it may not grow at all (each time it appears: gone and back, it is
+  new again, capped the same).
 Between samples (WAY_STEP) it is ASSUMED to hold: parts move up to ~0.5 mm between
 them (0.81 mm measured at 0.25 mm / 0.25°, the yaw collapse's way home)."""
 
@@ -50,7 +51,8 @@ def closing(best: dict, now: dict) -> str | None:
             if v > tol:  # not a pair jittering at the margin's edge
                 return f"{what} closes in"
         elif v > best[k] + tol:
-            return f"{what} closes in ({best[k]:.3f} -> {v:.3f} {'mm short' if k[0] == 'pair' else 'deg past'})"
+            unit = "mm short" if k[0] == "pair" else "deg past"
+            return f"{what} closes in ({v:.3f} {unit}, at most {best[k] + tol:.3f})"
     return None
 
 
