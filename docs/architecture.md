@@ -74,7 +74,7 @@ mech/（Python）
 | 轉子慣量 J0 | `web/assets/servo.json` 的 `fixed.j0` = `params.js` `ASSUMED.rotorInertia`（測試核對相等） | 實測值，範圍 80–165 g·cm² |
 | 關節極限 | `web/assets/joint_limits.json`（`npm run limits`） | 生成物。`table` 只依腿部 CAD（`legSignature`）；`partners`（A、R3 的夥伴範圍，在 `CLEAR` 間隙下掃）還依頂板（零件、home、中心）、頂座鎖合位置與每個參與碰撞零件的 id、名稱、體積、形心、包圍盒（`partnerSignature`）。不符就拒用；設計變體不傳 catalog，夥伴對回到網格 |
 | 動作空間的定義 | `web/motion/`（`CLEAR` = 1.5 mm 在 `kinematic.js`，`design/evaluate.mjs` 轉出；操作誤差 `ERR` {e 1.5 mm, ρ 150} 在 `error.js`，待使用者定） | 所有消費端共用一份判定，見下節；Python 經 `design/space_server.mjs` 用同一份程式，不移植 |
-| 動作空間的極值 | `web/assets/motion_space.json`（`npm run space`） | 生成物：各軸極值（其他五軸自由；任何一題認證到的最遠姿態，記下是哪一題找到的）與那個姿態、擋住那一題的約束；每腿曲柄包絡（任何一題認證姿態上的曲柄角 ± 10°：搜尋的離散度，E = 0 時等價腿上同一題差到 7°，E = 1.5 時差到 45°，見 `mechanism.md` 動作空間；MJCF ctrlrange，伺服軟限位，不是可行判定）；`home`（停靠姿態、錐、面積、擋住最窄方向的約束、每個 z0 的錐）；`home.balance`（`balance/envelope.py`：每顆球繞自己的樞軸平衡時，在 home 認證到的傾斜上限，連同樞軸高度：消費端先比對樞軸再用上限）；`spaceSignature`（整組 + 兩張表 + `CLEAR` + 操作誤差 e、ρ），過期由 `tests/space.test.mjs` 擋 |
+| 動作空間的極值 | `web/assets/motion_space.json`（`npm run space`） | 生成物：各軸極值（其他五軸自由；任何一題認證到的最遠姿態，記下是哪一題找到的）與那個姿態、擋住那一題的約束；每腿曲柄包絡（任何一題認證姿態上的曲柄角 ± 10°：搜尋的離散度，E = 0 時等價腿上同一題差到 7°，E = 1.5 時差到 45°，見 `mechanism.md` 動作空間；MJCF ctrlrange，伺服軟限位，不是可行判定）；`home`（停靠姿態、錐、面積、擋住最窄方向的約束、每個 z0 的錐）；`home.balance`（`balance/envelope.py`：每顆球繞自己的樞軸平衡時，在 home 認證到的傾斜上限，連同樞軸高度：消費端先比對樞軸再用上限；方向 `push` 是推球的方位角，不是 `home.worst.phi` 的 (roll, pitch) 方位角）；`spaceSignature`（整組 + 兩張表 + `CLEAR` + 操作誤差 e、ρ），過期由 `tests/space.test.mjs` 擋 |
 
 ## 動作空間（`web/motion/`）
 

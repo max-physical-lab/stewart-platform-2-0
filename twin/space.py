@@ -113,6 +113,12 @@ def server() -> _Server:
         return _server
 
 
+def own_server() -> _Server:
+    """A server of the caller's own, not the process-wide one: parallel walks
+    (one per thread). The caller closes it."""
+    return _Server()
+
+
 @dataclass
 class Walk:
     pose: np.ndarray  # the last feasible pose on the line
