@@ -62,6 +62,8 @@ test('stretches lengthen only their body, move the distal chain rigidly and clos
   assert.match(ops.build({ ...B, crank: B.crank - 20 }).infeasible, /stretchable span/);
   assert.match(ops.build({ ...B, e: B.e - 1 }).infeasible, /below the built/);
   assert.deepEqual(ops.shape({ ...B, rod: B.rod + 10, crank: B.crank + 5 }).resweep, [1, 2, 3]);
+  // a lattice value that is the built one up to float noise stretches nothing
+  assert.deepEqual(ops.shape({ ...B, crank: B.crank + 2, rod: B.rod + 1e-7 }).resweep, RESWEPT.crank);
 });
 
 test('base layouts move each leg rigidly to (γ, ρ); overlapping drives are infeasible', () => {
@@ -77,6 +79,10 @@ test('base layouts move each leg rigidly to (γ, ρ); overlapping drives are inf
     for (const b of scene.rig.bodies) for (const id of g0.bodies[b]) near(d.rest.get(id).t, G.t, 1e-9, id);
   });
   assert.match(ops.build({ ...B, gamma: 8 }).infeasible, /drives/);
-  // the built pairs' driver housings touch: touching is not contact, crossing is
+  // the built pairs' driver housings touch: touching is not contact, crossing
+  // is. At the built ρ they stay tangent down to γ 18.8°, where an any-overlap
+  // test already reported contact; at 18.7° the motor blocks cross.
   assert.equal(ops.build({ ...B, rho: B.rho + 10 }).infeasible, undefined);
+  assert.equal(ops.build({ ...B, gamma: 18.8 }).infeasible, undefined);
+  assert.match(ops.build({ ...B, gamma: 18.7 }).infeasible, /drives/);
 });

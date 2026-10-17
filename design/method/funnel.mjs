@@ -7,7 +7,9 @@
 //   plate-caused or range stop the meshes report names a part pair: those
 //   pairs are the deciding features, and the proxy level checks only them
 //   (the home check stays full). IK-side stops (reach, branch, joint ranges) are exact at every
-//   level. Each later mesh screen reports pairs the proxy lacked (misses).
+//   level. Every later mesh screen does the same (its boundary design and
+//   the invalid one below it, every ray) and reports the pairs the proxy
+//   lacked (misses).
 // 1 Proxy search: compass search on the free lattice (each variable polled
 //   ± h, h from a quarter of its range halving to 1), at every point the
 //   boundary design b*(x) by boundary tracking (boundary.mjs; predicted from
@@ -18,7 +20,11 @@
 //   local optimum.
 // 3 Certify: best-first over the screened points by the upper bound of
 //   decide.mjs (screen stiffness, s_up = min(s_min,S + Δs, IK-only certify
-//   stop)); the certified ties within `tie` go to the higher J.
+//   stop)); the certified ties within `tie` go to the higher J. Then the ±1
+//   neighbors of the pick and of the best certified point are screened (and
+//   certified while their bound reaches the tie band), until neither
+//   changes: the screen and certify rankings differ (fewer rays), so the
+//   screen optimum's neighborhood is not the certified one's.
 // Not proven: global optimality over the lattice (the searches are local);
 // the result says where the pick sits on a variable's bound (`atBound`:
 // widen it and rerun) and whether the screen optimum is local (`local`).
@@ -86,6 +92,7 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
       if (k === null) return null;
       const res = await ev.score(at(x, k), L);
       note(res, L);
+      if (L === 'screen' && k > 0) note(await ev.coverage(at(x, k - 1), L), L); // what makes it the boundary
       const p = { x, k, design: at(x, k), res };
       log({ ev: 'scored', level: L, ...named(x), [bName]: bVals[k], Q: rate(p, L).Q });
       return p;
@@ -111,11 +118,8 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
     note(base.screen, 'screen');
     const calib = [start, ...(calibrate === 'axes' ? free.flatMap((f, j) => [0, f.vals.length - 1].map((i) => start.map((v, n) => (n === j ? i : v)))) : [])];
     // each calibration point's boundary design and the invalid one just below
-    // it, every ray: the range stops and the plate-caused faults that decide
-    await Promise.all([...new Map(calib.map((x) => [id(x), x])).values()].map(async (x) => {
-      const p = await point(x, 'screen');
-      if (p && p.k > 0) note(await ev.coverage(at(x, p.k - 1), 'screen'), 'screen');
-    }));
+    // it, every ray (point): the range stops and the plate-caused faults that decide
+    await Promise.all([...new Map(calib.map((x) => [id(x), x])).values()].map((x) => point(x, 'screen')));
     ev.setPairs('proxy', [...pairs.values()]);
     log({ ev: 'calibrated', pairs: ev.levels.proxy.pairs });
     ms.calibrate = performance.now() - t0;
@@ -151,24 +155,37 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
 
     // 3 certify, best-first over the screened points
     base.certify = await ev.score(baseline, 'certify');
-    const ds = STEP / 2 ** spec.fidelity.screen.refine, S = await screened(), cert = new Map();
-    const ub = new Map(await Promise.all(S.map(async (p) => {
+    const ds = STEP / 2 ** spec.fidelity.screen.refine, cert = new Map(), ub = new Map();
+    const bound = async (p) => {
       const sIK = spec.fidelity.certify.method === 'root' ? await ev.ikMin(p.design, 'certify') : Infinity, b = base.certify, r = p.res;
-      return [id(p.x), Math.min(r.stiff.stiffT / b.stiff.stiffT, r.stiff.stiffR / b.stiff.stiffR) * (Math.min(r.sMin + ds, sIK) / b.sMin) ** 2];
-    })));
-    let best = -Infinity;
+      return Math.min(r.stiff.stiffT / b.stiff.stiffT, r.stiff.stiffR / b.stiff.stiffR) * (Math.min(r.sMin + ds, sIK) / b.sMin) ** 2;
+    };
+    let best = -Infinity, rows = [], Qmax = -Infinity, tied = [], pick = null;
     for (;;) {
-      const open = S.filter((p) => !cert.has(id(p.x)) && ub.get(id(p.x)) >= (1 - tie) * best).sort((a, b) => ub.get(id(b.x)) - ub.get(id(a.x)));
-      if (!open.length) break;
-      await Promise.all(open.slice(0, 2).map(async (p) => {
-        const c = await point(p.x, 'certify'), r = c && rate(c, 'certify');
-        cert.set(id(p.x), c && { c, ...r, ub: ub.get(id(p.x)) });
-        if (r) best = Math.max(best, r.Q);
-        log({ ev: 'certified', ...named(p.x), ub: ub.get(id(p.x)), Q: r?.Q ?? null, J: r?.J ?? null });
-      }));
+      const S = await screened();
+      await Promise.all(S.filter((p) => !ub.has(id(p.x))).map(async (p) => ub.set(id(p.x), await bound(p))));
+      for (;;) {
+        const open = S.filter((p) => !cert.has(id(p.x)) && ub.get(id(p.x)) >= (1 - tie) * best).sort((a, b) => ub.get(id(b.x)) - ub.get(id(a.x)));
+        if (!open.length) break;
+        await Promise.all(open.slice(0, 2).map(async (p) => {
+          const c = await point(p.x, 'certify'), r = c && rate(c, 'certify');
+          cert.set(id(p.x), c && { c, ...r, ub: ub.get(id(p.x)) });
+          if (r) best = Math.max(best, r.Q);
+          log({ ev: 'certified', ...named(p.x), ub: ub.get(id(p.x)), Q: r?.Q ?? null, J: r?.J ?? null });
+        }));
+      }
+      rows = [...cert.values()].filter(Boolean);
+      if (!rows.length) break;
+      Qmax = Math.max(...rows.map((r) => r.Q));
+      tied = rows.filter((r) => r.Q >= (1 - tie) * Qmax);
+      pick = tied.reduce((a, r) => (!a || r.J > a.J ? r : a), null);
+      const around = [pick, rows.find((r) => r.Q === Qmax)];
+      const ys = [...new Map(around.flatMap((r) => polls(r.c.x, free.map(() => 1))).map((y) => [id(y), y])).values()]
+        .filter((y) => !scored.has(`screen|${id(y)}`));
+      if (!ys.length) break;
+      log({ ev: 'certify-polls', around: around.map((r) => named(r.c.x)), n: ys.length });
+      await Promise.all(ys.map((y) => point(y, 'screen')));
     }
-    const rows = [...cert.values()].filter(Boolean), Qmax = Math.max(...rows.map((r) => r.Q));
-    const tied = rows.filter((r) => r.Q >= (1 - tie) * Qmax), pick = tied.reduce((a, r) => (!a || r.J > a.J ? r : a), null);
     ms.certify = performance.now() - t0 - ms.calibrate - ms.proxy - ms.screen;
     const worst = await Promise.all(tied.map(async (r) => ({ design: r.c.design, ...(await ev.worst(r.c.design, 'certify')) })));
     ms.worst = performance.now() - t0 - ms.calibrate - ms.proxy - ms.screen - ms.certify;

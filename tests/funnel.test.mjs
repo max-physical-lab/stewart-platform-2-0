@@ -16,9 +16,11 @@ const SPEC = {
   search: { strategy: 'funnel' },
 };
 const YOKES = { type: 'clearance', kind: 'leg-leg', a: 'legs/leg_0/rod_yoke/clamp_a', b: 'legs/leg_1/rod_yoke/clamp_a' };
+const FORK = { type: 'collision', kind: 'leg-plate', a: 'platform/moving_plate', b: 'legs/leg_2/fork/half_a' };
 
 // β*(r) as in tests/method.test.mjs; Q peaks at (115, 10); J grows with r, falls with e.
-function world() {
+// low: the pair that stops the invalid designs at r <= 112.5 (default the yokes).
+function world(low = YOKES) {
   const thr = (r, L) => Math.ceil((Math.asin(36.4 / (2 * r)) * 180 / Math.PI - 4) / 0.1 - 1e-9) + (L === 'certify' && r === 117.5 ? 1 : 0);
   const k = (beta) => Math.round((beta - 4) / 0.1);
   const Q = (d) => 1 - ((d.r - 115) / 20) ** 2 - ((d.e - 10) / 10) ** 2, J = (d) => (d.r / 120) * (1 + (10 - d.e) / 100);
@@ -26,7 +28,7 @@ function world() {
   const res = (d, L) => {
     const valid = k(d.beta) >= thr(d.r, L === 'proxy' ? 'screen' : L), s = Math.sqrt(Math.max(Q(d), 1e-6) / J(d)) * scale[L];
     return { design: d, valid, complete: true, sMin: s, plateRadius: 140, stiff: { stiffT: J(d), stiffR: 3 },
-      rays: [{ s, stop: valid ? null : { ...YOKES, cls: 'design' } }, { s, stop: { type: 'joint', cls: 'range', joint: 'R1' } }] };
+      rays: [{ s, stop: valid ? null : { ...(d.r <= 112.5 ? low : YOKES), cls: 'design' } }, { s, stop: { type: 'joint', cls: 'range', joint: 'R1' } }] };
   };
   const levels = { proxy: {}, screen: {}, certify: {} };
   return {
@@ -67,4 +69,11 @@ test('the funnel reaches the brute-force decision on a fraction of the lattice',
   const n = all.length;
   assert.ok(w.calls.screen < n, `${w.calls.screen} screen evaluations for ${n} lattice points`);
   assert.deepEqual(out.boundViolations, []);
+});
+
+test('every mesh screen reports the deciding pairs the proxy lacks', async () => {
+  const w = world(FORK), spec = normalize({ ...SPEC, search: { strategy: 'funnel', calibrate: 'start' } }, BUILT);
+  const out = await makeFunnel({ ev: w.ev, spec }).run({ r: 120, beta: 9, e: 5 });
+  assert.deepEqual(out.calibration.pairs, [pairOf(YOKES)], 'calibrated at the start (r 120) only');
+  assert.deepEqual(out.calibration.misses, [pairOf(FORK)], 'the screen below r 115 met the fork');
 });

@@ -37,6 +37,7 @@ export function builtParams(rig) {
 export function shapeOf(design, built) {
   const k = design.scale ?? 1, d = { crank: k * (design.crank ?? built.crank) - built.crank, rod: k * (design.rod ?? built.rod) - built.rod };
   const which = Object.keys(d).filter((b) => Math.abs(d[b]) > 1e-6);
+  for (const b of Object.keys(d)) if (!which.includes(b)) d[b] = 0; // a lattice value is the built one up to float noise
   return which.length ? { key: which.map((b) => `${b}${d[b].toFixed(6)}`).join('/'), delta: d } : null;
 }
 
@@ -65,8 +66,10 @@ function plateDisk(s, rig) {
 // Do the static drive parts (motor, gearbox housing) of different legs
 // intersect (base layouts)? The collider never tests static pairs; the turning
 // gearbox output is a leg body and is tested at home like any other. Contact
-// as the collider counts it (web/collide/engine.js): crossing facets, not
-// coplanar or point/edge touching — the built pairs' driver housings touch.
+// as the collider counts it (web/collide/engine.js): facets that cut each
+// other along a segment. Point contact does not count, nor does the built
+// pairs' driver housing tangency (0.00 mm); coplanar faces can (an edge of one
+// lying in the other cuts a segment).
 const bvh = new WeakMap(), line = new Line3();
 const crosses = (A, B, rel) => {
   let hit = false;

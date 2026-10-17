@@ -66,7 +66,8 @@ async function main() {
         + (r.ub != null ? `  (bound ${r.ub.toFixed(3)})` : ''));
     // funnel tables: the best by Q (there are many points); one variable: every point in lattice order
     const table = (title, rows, n = out.proxy ? 12 : Infinity) => {
-      const shown = out.proxy ? [...rows].sort((a, b) => (b.Q ?? -Infinity) - (a.Q ?? -Infinity)) : rows;
+      const v = (r) => (r.none ? r[names[0]] : r.design[names[0]]);
+      const shown = [...rows].sort(out.proxy ? (a, b) => (b.Q ?? -Infinity) - (a.Q ?? -Infinity) : (a, b) => v(a) - v(b));
       console.log(`${title}${rows.length > n ? ` (best ${n} of ${rows.length} by Q)` : ''}:`);
       for (const r of shown.slice(0, n)) console.log(`  ${fmt(r)}`);
     };
