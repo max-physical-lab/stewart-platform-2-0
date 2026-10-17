@@ -36,24 +36,25 @@ export function attachSim(viewer, byId, catalog, rig, kin, servo, status) {
   }
 
   // onFrame(logEntry, res) after each shown frame (e.g. a target ghost, panels);
-  // its torqueRange spans every log entry since the previous frame (a 1 ms
-  // entry alone misses the peaks between frames).
+  // its torqueRange and load span every log entry since the previous frame
+  // (a 1 ms entry alone misses the peaks between frames).
   function play(res, { playback = 0.25, loop = false, label = '', onFrame = null } = {}) {
     stop();
     const log = res.log, T = log[log.length - 1].t - log[0].t;
     let prev = -1;
-    const merge = (range, from, to) => { // entries [from, to) into range
+    const merge = (range, load, from, to) => { // entries [from, to) into range, load
       for (let j = from; j < to; j++) {
         log[j].torqueRange.forEach(([lo, hi], i) => { range[i] = [Math.min(range[i][0], lo), Math.max(range[i][1], hi)]; });
+        log[j].load.forEach((l, i) => { load[i] = Math.max(load[i], l); });
       }
     };
     const shown = (k) => {
-      const range = log[k].torqueRange.map((r) => [...r]);
-      if (k > prev) merge(range, prev + 1, k);
-      else if (k < prev) { merge(range, prev + 1, log.length); merge(range, 0, k); } // a loop starting over
+      const range = log[k].torqueRange.map((r) => [...r]), load = [...log[k].load];
+      if (k > prev) merge(range, load, prev + 1, k);
+      else if (k < prev) { merge(range, load, prev + 1, log.length); merge(range, load, 0, k); } // a loop starting over
       // k === prev: the same entry again, nothing in between
       prev = k;
-      onFrame?.({ ...log[k], torqueRange: range }, res);
+      onFrame?.({ ...log[k], torqueRange: range, load }, res);
     };
     return new Promise((done) => {
       pending = done;
@@ -81,7 +82,7 @@ export function attachSim(viewer, byId, catalog, rig, kin, servo, status) {
     const tau = Math.max(...r.motorTorque.map(Math.abs));
     status.textContent = `sim ${label}  t ${r.t.toFixed(3)} s   (computed in ${res.computeMs?.toFixed(0) ?? '?'} ms)\n`
       + `pose  ${fmt(r.pose)}\nerror ${fmt(err, 3)}\n`
-      + `motor torque max ${(tau * 1e3).toFixed(1)} mN·m of ${(res.saturation * 1e3).toFixed(0)}   `
+      + `motor torque max ${(tau * 1e3).toFixed(1)} mN·m, drive load ${(100 * Math.max(...r.load)).toFixed(0)} %   `
       + `motor ${fmt(r.qd.map((w) => (w * res.ratio * 60) / (2 * Math.PI)), 0)} RPM`;
   }
 

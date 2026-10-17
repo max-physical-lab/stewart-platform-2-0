@@ -76,7 +76,9 @@ export function makeSim({ P, mech, servo, rate = 400, speed = 3000, acc = 0, td 
   // torque statistics over every DT step (samples alone alias with the host
   // rate): envelope since the last take, global peak, RMS of dτ/dt
   let lo = new Array(n).fill(Infinity), hi = new Array(n).fill(-Infinity);
-  // load: peak |α_cmd| / ceiling(ω) — 1 = the drive saturated (torque or voltage limit)
+  // load: |α_cmd| / ceiling(ω) — 1 = the drive saturated (torque or voltage
+  // limit); per-leg peak since the last take (ld), global peak (load)
+  let ld = new Array(n).fill(0);
   let peak = 0, load = 0, rough = 0, roughN = 0, prev = null;
 
   // One servo step at t = s·DT.
@@ -90,11 +92,11 @@ export function makeSim({ P, mech, servo, rate = 400, speed = 3000, acc = 0, td 
     }
     for (let i = 0; i < n; i++) alpha[i] = servos[i].step(t, N * (q[i] - q0[i]), N * qd[i]);
     for (let i = 0; i < n; i++) {
-      const tm = J0 * alpha[i];
-      lo[i] = Math.min(lo[i], tm); hi[i] = Math.max(hi[i], tm);
+      const tm = J0 * alpha[i], li = Math.abs(alpha[i]) / ceiling(servo, alpha[i], N * qd[i]);
+      lo[i] = Math.min(lo[i], tm); hi[i] = Math.max(hi[i], tm); ld[i] = Math.max(ld[i], li);
       if (t >= statsFrom) {
         peak = Math.max(peak, Math.abs(tm));
-        load = Math.max(load, Math.abs(alpha[i]) / ceiling(servo, alpha[i], N * qd[i]));
+        load = Math.max(load, li);
         if (prev) { rough += ((tm - prev[i]) / dt) ** 2; roughN++; }
       }
     }
@@ -122,10 +124,11 @@ export function makeSim({ P, mech, servo, rate = 400, speed = 3000, acc = 0, td 
     pose: lastModel === s - 1 ? [...pose] : fkAhead((s - 1 - lastModel) * dt),
     q: q.map((x, i) => x - q0[i]), qTarget: qT.map((x, i) => x - q0[i]), qd: [...qd],
     motorTorque: alpha.map((a) => J0 * a), gravity: [...g], velocityTorque: [...h], wrench });
-  // Per-leg [min, max] motor torque since the previous call.
+  // Per leg since the previous call: [min, max] motor torque (range) and the
+  // peak drive load (load; 1 = saturated at the speed it ran).
   function takeEnvelope() {
-    const out = lo.map((x, i) => [x, hi[i]]);
-    lo = lo.map(() => Infinity); hi = hi.map(() => -Infinity);
+    const out = { range: lo.map((x, i) => [x, hi[i]]), load: ld };
+    lo = lo.map(() => Infinity); hi = hi.map(() => -Infinity); ld = new Array(n).fill(0);
     return out;
   }
 
@@ -148,9 +151,9 @@ export function simulate({ trajectory, duration, settle = 0.3, logEvery = 1e-3, 
   for (let s = 0; s <= steps; s++) {
     sim.step();
     if (s % k === 0) {
-      const st = sim.state();
+      const st = sim.state(), env = sim.takeEnvelope();
       log.push({ t: st.t - settle, target: st.target, pose: st.pose, q: st.q, qTarget: st.qTarget,
-        qd: st.qd, motorTorque: st.motorTorque, torqueRange: sim.takeEnvelope(), gravity: st.gravity,
+        qd: st.qd, motorTorque: st.motorTorque, torqueRange: env.range, load: env.load, gravity: st.gravity,
         velocityTorque: st.velocityTorque, ...(disturb ? { wrench: st.wrench } : {}) });
     }
   }

@@ -66,6 +66,9 @@ test('a full-speed planned move runs on the simulator without saturating the ser
   const res = simulate({ P: makePlatform(scene.rig), mech, servo, rate: 800,
     trajectory: p.trajectory, duration: p.T + 0.25 });
   assert.ok(res.stats.peakLoad < 1, `peak ${res.stats.peakLoad} of the drive ceiling`);
+  // the per-leg load the panels show spans the same steps: its peak is the run's
+  const shown = Math.max(...res.log.filter((r) => r.t > 0).flatMap((r) => r.load));
+  assert.equal(shown, res.stats.peakLoad);
   const last = res.log.at(-1), err = Math.hypot(...last.pose.slice(0, 3).map((x, k) => x - TO[k]));
   assert.ok(err < 0.05, `settled translation error ${err} mm`);
 });
