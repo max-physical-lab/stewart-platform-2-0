@@ -35,9 +35,9 @@ import { CLEAR, kinematic } from './kinematic.js';
 // which program: SEARCH counts changes that make the same inputs give another
 // motion_space.json (search, certification, home, envelope; 2: the extents
 // search's reseeding; 3: the Python search, space/, which writes
-// motion_space.json — space/space.py SEARCH, the same value), so an older file
-// is refused.
-export const SEARCH = 3;
+// motion_space.json — space/space.py SEARCH, the same value; 4: every
+// certified pose recorded, `certified`), so an older file is refused.
+export const SEARCH = 4;
 export const spaceSignature = (rig, catalog, limitsFile, margin = CLEAR, err = null) => fnv(JSON.stringify(
   [partnerSignature(rig, catalog), limitsFile.table, limitsFile.partners, margin, err, SEARCH]));
 

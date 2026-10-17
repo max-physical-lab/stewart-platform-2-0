@@ -190,11 +190,10 @@ def test_a_rider_turns_with_its_joint(model, riders, rig_json, catalog_json, glb
 
 
 def test_pairs_stay_apart_where_the_motion_space_reaches(model, riders, rig_json, motion_space_json):
-    """Zero, home and the motion space's corners: no declared pair is in
-    contact (a pair acts within its margin), so commanded motion never meets
-    the proxies."""
-    poses = [[0.0] * 6, motion_space_json["home"]["pose"]] + \
-        [e["at"][k] for e in motion_space_json["extents"] for k in ("min", "max")]
+    """Zero, home and every pose the motion space certified (the extents among
+    them): no declared pair is in contact (a pair acts within its margin), so
+    commanded motion never meets the proxies."""
+    poses = [[0.0] * 6, motion_space_json["home"]["pose"]] + [c["pose"] for c in motion_space_json["certified"]]
     d = mujoco.MjData(model)
     for pose, at in zip(poses, place(poses)):
         assert at["ok"], pose

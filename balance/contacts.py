@@ -5,11 +5,13 @@ nothing; this step, the last of `npm run space` (it needs the R1 ranges
 twin/constrain.py writes), declares the pairs. It releases the plant
 where it is likely to lose its drives (`scenarios`: at home, motion_space.json's
 rest pose, each of the 63 sets of released drives, the others holding;
-every drive at once at pose zero, where an unpowered machine boots, at the
-motion space's corners and along each axis from home, and at those turned
-120° and 240° about the machine's axis, walked to from home: the CAD is
-three-fold only to within millimetres, so the turned cases are run, not
-assumed), records each
+every drive at once at pose zero, where an unpowered machine boots, at every
+pose the motion space certified (`certified`: each task's, the extents among
+them) and along each axis from home, and at those turned 120° and 240° about
+the machine's axis, walked to from home: the CAD is three-fold only to within
+millimetres, so the turned cases are run, not assumed; and toward the poses
+of carried.json, an earlier space's, so a pair found there stays found
+whatever the current search reaches), records each
 collapse until it rests (balance/collapse.py) and walks it through the
 exact-mesh collider (space/trajectory.py): parts of two MJCF bodies that come
 within MEET of each other, or intersect, put the pair of proxies covering
@@ -41,6 +43,7 @@ import xml.etree.ElementTree as ET
 from concurrent.futures import ProcessPoolExecutor
 from itertools import combinations
 from multiprocessing import get_context
+from pathlib import Path
 
 import mujoco
 import numpy as np
@@ -68,6 +71,7 @@ AXES = ["x", "y", "z", "roll", "pitch", "yaw"]
 REACH = [200, 200, 200, 60, 60, 90]  # mm, deg: past every axis's end from home
 TURNS = (120.0, 240.0)  # deg about the machine's axis (world z through pose 0's center)
 ALL = tuple(range(6))
+CARRIED = Path(__file__).with_name("carried.json")  # an earlier space's poses: regression starts
 
 
 def _turned(pose, deg: float) -> np.ndarray:
@@ -82,8 +86,9 @@ def scenarios(space: dict) -> list[tuple[str, list, tuple]]:
     out = [(f"home, {''.join(map(str, s))} released", list(home), s)
            for n in range(1, 7) for s in combinations(range(6), n)]
     out.append(("power cut at zero", [0.0] * 6, ALL))
-    corners = sorted({tuple(e["at"][k]) for e in space["extents"] for k in ("min", "max")})
+    corners = sorted({tuple(np.round(c["pose"], 3)) for c in space["certified"]})
     out += [(f"power cut at {list(p)}", list(p), ALL) for p in corners]
+    carried = json.loads(CARRIED.read_text())["poses"]
     walk = Space()
 
     def reach(to) -> np.ndarray:  # as far as the machine goes from home toward `to`
@@ -95,6 +100,7 @@ def scenarios(space: dict) -> list[tuple[str, list, tuple]]:
         for p in corners:
             out += [(f"power cut toward {list(p)} turned {deg:.0f}°", list(reach(aim)), ALL)
                     for deg in TURNS if not np.allclose(aim := _turned(p, deg), p, atol=0.01)]  # off the axis
+        out += [(f"power cut toward {p} (carried)", list(reach(p)), ALL) for p in carried]
         for k, axis in enumerate(AXES):
             for sign in (-1, 1):
                 to = home.copy()

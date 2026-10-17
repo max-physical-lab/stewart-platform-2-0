@@ -39,7 +39,7 @@ BACKOFF = np.full(6, 0.01)  # kept inside a reach / branch root
 SCAN = 4.0  # mm: a slice's first mesh pass (finds what stops it; a thinner violation can slip through)
 
 
-SEARCH = 3  # changes to what the search finds from the same inputs (web/motion/space.js SEARCH, the same value)
+SEARCH = 4  # changes to what the search finds from the same inputs (web/motion/space.js SEARCH, the same value)
 
 
 def space_signature(rig, catalog, limits_file, margin: float = CLEAR, err=None) -> str:

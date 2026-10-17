@@ -17,6 +17,8 @@ processes:
   home           {pose, cone, area, worst, bases}: space/home.py — (0, 0, z0)
                  with the widest certified tilt cone, z0 on a 5 mm grid,
                  then ±1.25, ±2.5 mm around the best
+  certified      [{by, pose}]: every task's certified pose (the extents are the
+                 farthest of these), where balance/contacts.py cuts the power
   signature, margin, err: what it was computed for (space_signature)
 Each extreme in three passes: the kinematic climb (IK and tables); with the
 meshes at the scan step, its path walked again and the climb continued from
@@ -207,7 +209,8 @@ def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=None)
     crank = [{"min": _f(min(q) - CRANK_MARGIN), "max": _f(max(q) + CRANK_MARGIN)} for q in seen]
     doc = {"signature": space_signature(scene.rig, scene.catalog, limits, CLEAR, ERR), "margin": CLEAR, "err": ERR,
            "crankMargin": CRANK_MARGIN, "symmetries": [g.name for g in G], "extents": extents, "crank": crank,
-           "home": home}
+           "home": home, "certified": [{"by": name(r, lambda o: _label(*o)), "pose": [_f(x) for x in r["pose"]]}
+                                       for r in results]}
     out.write_text(pretty(doc), encoding="utf-8")
     tasks_out.parent.mkdir(parents=True, exist_ok=True)
     tasks_out.write_text(json.dumps({"signature": doc["signature"], "tasks": [
