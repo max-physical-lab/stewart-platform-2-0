@@ -122,6 +122,13 @@
 | 114 | ![](114-camera-eye-combined-pose.jpg) | 複合姿態 [15,−10,10,8,−6,12] 下的相機視角：頂板偏移，下方頂座和連桿進入畫面 |
 | 115 | ![](115-mujoco-combined-pose.jpg) | MuJoCo（`stewart.xml`，offscreen）：伺服跟 web/kin 的曲柄角、複合姿態 [15,−10,10,8,−6,12]、開重力 3 s。腿與平台閉合，rod_yoke/fork 併入後外觀仍連續 |
 | 116 | ![](116-mujoco-eye-combined-pose.jpg) | 同一姿態下 MuJoCo 的 `eye` 相機（1280×960）：頂板和頂座的取景與 viewer 的 #114 一致 → MJCF 相機 = rig.json camera |
+| 117 | ![](117-eyecam-live-z12.jpg) | 使用者頁的即時相機視窗（`control/eyecam.js`）：Stream 把 z 推到 12 mm，視窗裡的頂板與頂座跟著模擬出的平台移動；畫面只有機台本體（ghost、熱圖、底盤不入鏡） |
+| 118 | ![](118-eyecam-dragged-over-docks.jpg) | 拖標題移動：視窗浮在儀表面板上（z-index 3），被限制在視窗內（拖到底時停在下緣） |
+| 119 | ![](119-eyecam-collapsed.jpg) | 收合成標題列（`+` 展開）；位置、寬度、開合存在 localStorage，重新整理後還原 |
+| 120 | ![](120-eyecam-widened.jpg) | 右下角拉寬到 447 px：canvas 依 DPR 變成 894×671 裝置像素，4:3 不變；視窗變高後自動移回畫面內 |
+| 121 | ![](121-eyecam-dark.jpg) | Dark 主題：相機上方的天空換成 `--stage-sky` 的暗色 |
+| 122 | ![](122-eyecam-fov-spec.jpg) | 相機視窗加 FOV 滑桿（沿規格軸：對角 30–150°）；在規格 102° 時讀數是白字、「spec」按鈕停用；滑桿值換成針孔的垂直 FOV（102° 對角 → 73.07°，等於 rig.json 的 `fov_v_deg`） |
+| 123 | ![](123-eyecam-fov-143.png) | 拉到 143°：整片頂板、六個頂座和連桿都入鏡（規格 102° 時頂座只露出角落）；讀數變琥珀色表示不是現有的鏡頭，「spec」一鍵回到 102° |
 
 ## 結論
 

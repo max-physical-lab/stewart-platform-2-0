@@ -10,6 +10,8 @@
 // in an animation frame or a ResizeObserver, already past this frame's draw).
 // moved(): the model changed (poses, visibility), so the next render also
 // redraws the shadow map — a camera move alone does not.
+// addPass(fn): fn runs inside every draw, before the main view (a second
+// view rendered into the same context: control/eyecam.js).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createStage } from './look/stage.js';
@@ -28,9 +30,11 @@ export function createViewer(container, { coalesce = false } = {}) {
   camera.up.set(0, 0, 1);
   const target = new THREE.Vector3(0, 0, 60);
   let frame = 0;
+  const passes = [];
   const draw = () => {
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
+    for (const pass of passes) pass();
     renderer.render(scene, camera);
   };
   // a hidden page gets no animation frames: draw at once there
@@ -101,5 +105,6 @@ export function createViewer(container, { coalesce = false } = {}) {
   }
 
   view();
-  return { THREE, scene, camera, target, renderer, stage, load, view, eye, render, flush, moved: stage.moved };
+  return { THREE, scene, camera, target, renderer, stage, load, view, eye, render, flush, moved: stage.moved,
+    addPass: (fn) => passes.push(fn) };
 }

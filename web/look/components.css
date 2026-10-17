@@ -94,6 +94,21 @@ table.grid th { font-weight: normal; color: var(--panel-muted); text-align: righ
 table.grid td { text-align: right; padding: 1px 0 1px 6px; }
 table.grid th:first-child, table.grid td:first-child { text-align: left; padding-left: 0; color: var(--panel-muted); }
 
+/* live camera window (control/eyecam.js): floats over the docks, dragged by its title */
+.eyecam { position: fixed; z-index: 3; padding: 7px 9px 8px; }
+.eyecam > h2 { align-items: center; margin-bottom: 6px; cursor: grab; touch-action: none; user-select: none; }
+.eyecam.dragging > h2 { cursor: grabbing; }
+.eyecam:has(> .eyecam-view[hidden]) > h2 { margin-bottom: 0; }
+.eyecam .btn { color: var(--panel-ink); border-color: var(--panel-line); padding: 0 8px 1px; }
+.eyecam .btn:disabled { opacity: 0.4; cursor: default; }
+.eyecam-view { resize: horizontal; overflow: hidden; min-width: 180px; max-width: calc(100vw - 36px); }
+.eyecam-view canvas { border-radius: 4px; }
+.eyecam-fov { display: grid; grid-template-columns: auto 1fr 3.2em auto; gap: 8px; align-items: center;
+  margin-top: 6px; color: var(--panel-muted); }
+.eyecam-fov input { width: 100%; min-width: 0; margin: 0; accent-color: var(--accent); }
+.eyecam-fov output { color: var(--panel-ink); text-align: right; font-variant-numeric: tabular-nums; }
+.eyecam-view p { margin: 5px 0 0; color: var(--panel-muted); font-size: var(--text-dense); }
+
 /* ---------- small screens ----------
    < 980: no room for the pose strip between the side docks (its table is
    ~350 px); < 900: the panels drop to the lower right; < 640 (phone): the

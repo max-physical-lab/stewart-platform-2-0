@@ -65,6 +65,7 @@
   --stage-disc: #8f9aa6;        /* pedestal under the machine */
   --stage-shadow: 0.22;         /* contact shadow opacity */
   --stage-ghost: #9ccdf2;       /* target-pose ghost */
+  --stage-sky: #e6e7e3;          /* what the camera under the cover sees above the plate */
   /* collision heat map (control/heat.js, where the distances of the stops
      are): inside the other part, contact, warm, cool; the contact curves */
   --heat-in: #9b0d2e;
@@ -100,6 +101,7 @@
     --stage-disc: #3b424b;
     --stage-shadow: 0.45;
     --stage-ghost: #8fc3ea;
+    --stage-sky: #2b2d31;
   }
 }
 
@@ -128,6 +130,7 @@
   --stage-disc: #3b424b;
   --stage-shadow: 0.45;
   --stage-ghost: #8fc3ea;
+  --stage-sky: #2b2d31;
 }
 
 html, body {

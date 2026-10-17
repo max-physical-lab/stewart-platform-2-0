@@ -8,10 +8,12 @@
 //   Stream  the sliders stream the target live; the host shapes it to 800 Hz F5
 //   Move    the sliders place the target; Go runs a minimum-jerk move to it
 // Stream and Move share the live engine (sim/live.js), which keeps running.
+// A floating window (eyecam.js) shows the camera under the cover, live.
 import { boot } from '../boot.js';
 import { makeBar } from './bar.js';
 import { cameraCard, centerBetweenDocks } from './camera.js';
 import { makeDash } from './dash.js';
+import { eyeCam } from './eyecam.js';
 import { makeGhost } from './ghost.js';
 import { inspectPanel } from './inspect.js';
 import { makeLive } from './live.js';
@@ -92,6 +94,7 @@ async function main() {
   pick = attachPick(app, { show: inspect.show, shown: inspect.shown });
   left.append(pose.root, move.root, script.root, inspect.collide, showCard, camera.root);
   const fit = centerBetweenDocks(app.v, left, right, bottom);
+  eyeCam(app); // floats over everything: placed after the docks
 
   const shown = { script: [script.root], stream: [pose.root, inspect.collide],
     move: [pose.root, move.root, inspect.collide] };
