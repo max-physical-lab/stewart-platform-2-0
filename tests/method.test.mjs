@@ -11,6 +11,7 @@ import { KEYS_ONLY, SOURCES } from '../design/method/cache.mjs';
 import { decide } from '../design/method/decide.mjs';
 import { makeSearch } from '../design/method/search.mjs';
 import { canonical, designKey, lattice, normalize, specHash } from '../design/method/spec.mjs';
+import { withRays } from './fake_rays.mjs';
 
 const BUILT = { r: 117.5, beta: 8.9, e: 5 };
 const SPEC = {
@@ -58,17 +59,16 @@ function world({ none = false } = {}) {
     const s = Math.sqrt(Q(d.r) / J(d.r)) * (L === 'screen' ? 1.001 : 1); // Q = J·s² against a unit baseline
     return { design: d, valid: valid(d, L), complete: true, sMin: s, sMean: s, plateRadius: 140, stiff: { stiffT: J(d.r), stiffR: J(d.r) + 1 } };
   };
-  return {
-    calls, thr,
-    ev: {
+  const fake = {
       home: async (d) => { calls.home++; return { home: { violation: k(d.beta) < thr(d.r, 'screen') - 15 ? { cls: 'design' } : null } }; },
       coverage: async (d, L) => { calls.coverage++; return res(d, L); },
       score: async (d, L) => (d.baseline ? { sMin: 1, stiff: { stiffT: 1, stiffR: 2 }, design: d } : res(d, L)),
       ikMin: async () => Infinity, // no IK bound: the screen bound alone
       worst: async () => ({}),
       rate: (x, b) => { const J = Math.min(x.stiff.stiffT / b.stiff.stiffT, x.stiff.stiffR / b.stiff.stiffR); return { J, Q: J * (x.sMin / b.sMin) ** 2 }; },
-    },
   };
+  const { ev, count } = withRays(fake, res);
+  return { calls, thr, ev, count };
 }
 
 test('boundary tracking finds the smallest valid β at every r', async () => {

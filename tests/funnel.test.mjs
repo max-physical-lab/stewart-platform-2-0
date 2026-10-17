@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { makeFunnel } from '../design/method/funnel.mjs';
 import { pairOf } from '../design/method/pairs.mjs';
 import { lattice, normalize } from '../design/method/spec.mjs';
+import { withRays } from './fake_rays.mjs';
 
 const BUILT = { r: 117.5, beta: 8.9, e: 5 };
 const SPEC = {
@@ -37,9 +38,7 @@ function world({ low = YOKES, fac = () => 1, flush = () => null } = {}) {
       rays: [{ s, stop: valid ? null : { ...(d.r <= 112.5 ? low : YOKES), cls: 'design' } }, { s, stop: { type: 'joint', cls: 'range', joint: 'R1' } }] };
   };
   const levels = { proxy: {}, screen: {}, certify: {} };
-  return {
-    calls, thr, Q, J, res,
-    ev: {
+  const fake = {
       levels,
       setPairs: (L, p) => { levels[L].pairs = p; },
       home: async (d) => ({ home: { violation: atHome(d) ?? (k(d.beta) < thr(d.r, 'screen') - 15 ? { cls: 'design' } : null) } }),
@@ -48,8 +47,9 @@ function world({ low = YOKES, fac = () => 1, flush = () => null } = {}) {
       ikMin: async () => Infinity,
       worst: async () => ({}),
       rate: (x, b) => { const j = Math.min(x.stiff.stiffT / b.stiff.stiffT, x.stiff.stiffR / b.stiff.stiffR); return { J: j, Q: j * (x.sMin / b.sMin) ** 2 }; },
-    },
   };
+  const { ev, count } = withRays(fake, res);
+  return { calls, thr, Q, J, res, ev, count };
 }
 
 test('the funnel reaches the brute-force decision on a fraction of the lattice', async () => {

@@ -83,6 +83,9 @@ async function main() {
     }
     table(`\nscreen (${L.screen.dirs + 12} rays, refine ${L.screen.refine})`, out.screen);
     table(`certify (${L.certify.dirs + 12} rays, refine ${L.certify.refine})`, out.certify);
+    const dropped = out.pruned.filter((r) => r.bound !== undefined), rc = out.rayCount;
+    console.log(`certificate: ${out.certify.length} certified, ${dropped.length} dropped by their bound after ${dropped.reduce((a, r) => a + r.rays, 0)} certify rays`
+      + ` (${dropped.filter((r) => !r.rays).length} with none); certify rays run ${rc.run.certify ?? 0}, reused from the screen ${rc.reused.certify ?? 0}`);
     if (out.boundViolations.length) console.log(`bound premise broken: ${JSON.stringify(out.boundViolations)}`);
     if (out.atBound?.length) console.log(`pick on the bound of: ${out.atBound.join(', ')} (widen and rerun)`);
     if (out.local === false) console.log('screen search did not reach a local optimum');
