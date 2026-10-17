@@ -1,0 +1,94 @@
+"""Balls: physical constants, the MuJoCo body, air drag.
+
+Every value but size and mass is ASSUMED until measured on the real plate
+(docs/simulation.md lists the experiment for each):
+- restitution e: ball dropped on the plate held at home, bounce height ratio
+  = e². The contact is a linear spring-damper (MuJoCo solref in its direct
+  form −k, −b, both per unit mass) at a fixed natural frequency CONTACT_W,
+  with the damping ratio that rebounds at e: ζ = −ln e / √(π² + ln² e).
+  Not solref's (timeconst, dampratio) form: its stiffness grows as 1/ζ², so a
+  bouncy ball's contact rings faster than the 1e-4 s step can follow (a
+  ping-pong ball gains energy on every bounce). On the servo-held plate the
+  heavier golf ball rebounds a little lower (the plate gives); tests measure it.
+- sliding friction μ: the ball skids only in hard catches (rolling needs
+  μ ≥ k/(1+k)·tan θ, ~0.08 at 15°); placeholder 0.4.
+- rolling friction (m: resisting torque = coefficient × normal force) and
+  torsional friction (m): coast-down and spin-down on the level plate.
+- drag: ½ρ·Cd·A·|v|·v with Cd 0.47 (smooth sphere, Re 10³–10⁵); a ping-pong
+  ball (2.7 g) loses ~12 % of its weight to drag at 3 m/s, a golf ball ~1 %.
+Inertia I = k·m·r² about any axis: k = 2/5 solid, 2/3 thin shell.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import mujoco
+import numpy as np
+
+AIR = 1.2  # kg/m³
+CONTACT_W = 2000.0  # rad/s: contact natural frequency (ω·dt = 0.2; contact lasts π/ω ≈ 1.6 ms)
+SOLIMP = [0.99, 0.99, 1e-3, 0.5, 2]  # near-hard contact: impedance ~1 at any depth
+
+
+@dataclass(frozen=True)
+class Ball:
+    name: str
+    radius: float  # m
+    mass: float  # kg
+    k: float  # I = k·m·r²
+    restitution: float
+    mu: float = 0.4
+    roll: float = 2e-5  # m; rolling resistance coefficient = roll / radius
+    spin: float = 1e-4  # m
+    cd: float = 0.47
+
+    @property
+    def inertia(self) -> float:
+        return self.k * self.mass * self.radius ** 2
+
+
+def shell_k(radius: float, wall: float) -> float:
+    """k of a hollow sphere with a wall of the given thickness."""
+    a = 1 - wall / radius
+    return 2 / 5 * (1 - a ** 5) / (1 - a ** 3)
+
+
+BALLS = {
+    # ITTF: 40 mm, 2.7 g, 0.4 mm wall; bounces 23 cm from 30.5 cm on steel: e ≈ 0.87
+    "pingpong": Ball("pingpong", 0.020, 0.0027, shell_k(0.020, 0.0004), 0.87),
+    # USGA: ≥ 42.67 mm, ≤ 45.93 g; core + cover taken as uniform; low-speed e on a hard plate
+    "golf": Ball("golf", 0.042672 / 2, 0.04593, 2 / 5, 0.80),
+}
+
+
+def damping_ratio(e: float) -> float:
+    """Damping ratio of a linear spring-damper that rebounds with restitution e."""
+    if not 0 < e < 1:
+        raise ValueError(f"restitution {e}: need 0 < e < 1")
+    return -math.log(e) / math.sqrt(math.pi ** 2 + math.log(e) ** 2)
+
+
+def add_ball(spec: mujoco.MjSpec, ball: Ball) -> None:
+    """A free `ball` body (placed by Plant.place_ball) that collides with the plate."""
+    body = spec.worldbody.add_body(name="ball", pos=[0, 0, 1])
+    body.explicitinertial = True
+    body.ipos = [0, 0, 0]  # unset, MjSpec puts the center of mass at the body's pos
+    body.iquat = [1, 0, 0, 0]
+    body.mass = ball.mass
+    body.inertia = [ball.inertia] * 3
+    body.add_freejoint(name="ball")
+    body.add_geom(name="ball", type=mujoco.mjtGeom.mjGEOM_SPHERE, size=[ball.radius, 0, 0],
+                  contype=1, conaffinity=1, condim=6, priority=1,  # its friction and solref win
+                  friction=[ball.mu, ball.spin, ball.roll],
+                  solref=[-CONTACT_W ** 2, -2 * damping_ratio(ball.restitution) * CONTACT_W], solimp=SOLIMP,
+                  rgba=[1.0, 0.55, 0.1, 1])
+
+
+def drag(m: mujoco.MjModel, d: mujoco.MjData, ball: Ball) -> None:
+    """Quadratic air drag on the ball's center, as an applied force."""
+    j = m.joint("ball")
+    v = d.qvel[j.dofadr[0]:j.dofadr[0] + 3]
+    k = 0.5 * AIR * ball.cd * math.pi * ball.radius ** 2
+    d.xfrc_applied[m.body("ball").id, :3] = -k * np.linalg.norm(v) * v
