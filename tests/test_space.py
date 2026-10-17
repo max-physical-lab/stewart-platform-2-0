@@ -39,8 +39,30 @@ def test_slice_from_home_matches_the_r1_limit():
 
 
 def test_bad_requests_raise():
+    s = Space()
     with pytest.raises(SpaceError, match="6 finite numbers"):
-        Space().srv.request("check", session=1, pose=[0, 0])
+        s.srv.request("check", session=s.session, pose=[0, 0])
     with pytest.raises(ValueError):
         Space().segment([0, 0, 0])
 
+
+def test_a_space_closes_its_session():
+    s = Space()
+    s.segment([0, 0, 5, 0, 0, 0])
+    s.close()
+    with pytest.raises(SpaceError, match="session"):
+        s.pose()
+    s.close()  # idempotent
+
+
+def test_the_plant_refuses_a_model_not_constrained_for_the_current_space(tmp_path):
+    from balance.plant import _constrained
+    (tmp_path / "motion_space.json").write_text('{"signature": "abc"}')
+    (tmp_path / "m.xml").write_text('<mujoco><custom><text name="motion_space" data="old"/></custom></mujoco>')
+    with pytest.raises(RuntimeError, match="npm run space"):
+        _constrained(tmp_path / "m.xml")
+    (tmp_path / "m.xml").write_text("<mujoco/>")  # `npm run build` alone: no signature at all
+    with pytest.raises(RuntimeError, match="npm run space"):
+        _constrained(tmp_path / "m.xml")
+    (tmp_path / "m.xml").write_text('<mujoco><custom><text name="motion_space" data="abc"/></custom></mujoco>')
+    assert _constrained(tmp_path / "m.xml") == "abc"

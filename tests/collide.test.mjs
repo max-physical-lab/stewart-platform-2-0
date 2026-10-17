@@ -53,7 +53,7 @@ test('joint ranges: a joint past its swept limit is reported with its culprits',
 
 test('a stale joint-limit table is refused', () => {
   const table = rig.legs.map(() => rig.chain.map((joint) => ({ joint, min: null, max: null })));
-  assert.throws(() => makeLimits({ signature: 'deadbeef', table }, rig), /npm run limits/);
+  assert.throws(() => makeLimits({ signature: 'deadbeef', table }, rig), /npm run space/);
 });
 
 test('non-adjacent bodies are not exempted: R2 swung to 112° drives rod_yoke into the mount', () => {

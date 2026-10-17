@@ -1,5 +1,5 @@
 // Simulator pieces: servo parity with the Python fit, mass properties,
-// dynamics consistency (run `npm run assets` first: build, limits, servo fit).
+// dynamics consistency (run `npm run assets` first: build, space (limits, extents, MJCF ranges), servo fit).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

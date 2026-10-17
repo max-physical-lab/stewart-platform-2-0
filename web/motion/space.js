@@ -106,6 +106,7 @@ export function makeSpace({ rig, collider = null, limits = null, margin = CLEAR,
   }
 
   function* walkFrom(P, start, to, { step: dmax = step, meshes = true }) {
+    if (to.length !== 6 || !to.every(Number.isFinite)) throw new Error(`walk to [${to}]: want 6 finite coordinates`);
     const from = P.last(), d = to.map((x, k) => x - from[k]);
     const at = (u) => from.map((x, k) => x + u * d[k]);
     const per = (lim) => Math.min(...d.map((x, k) => (Math.abs(x) > 1e-12 ? lim[k] / Math.abs(x) : Infinity)));

@@ -43,7 +43,7 @@ export async function makePool(n = Math.max(1, cpus().length - 1), worker = WORK
       pending.delete(m.id);
       busyMs += m.ms;
       idle.push(w);
-      if (m.error) job.reject(new Error(`task ${job.task.kind} ${JSON.stringify(job.task.design)}: ${m.error}`));
+      if (m.error) job.reject(new Error(`task ${JSON.stringify(job.task.objective ?? [job.task.kind, job.task.design])}: ${m.error}`));
       else job.resolve(m);
       pump();
     });

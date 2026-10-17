@@ -1,6 +1,7 @@
 // Extremes of the motion space (design/space.mjs → motion_space.json): the
 // largest value of an objective over the poses reachable from home, by a
-// pattern search that slides along the boundary. From the current pose p:
+// pattern search that slides along the boundary — a local optimum, so a
+// lower bound of the true extreme. From the current pose p:
 // push along the objective's gradient while it improves; then for each pose
 // coordinate and sign, slide h along it and push again, keeping the first
 // that ends higher; when none does, h halves. Every move is a walk
@@ -23,9 +24,9 @@ export function crankObjective(leg, sign) {
   const value = (P) => sign * P.lastQ()[leg][0] / DEG;
   return {
     value,
-    grad(P) { // one-sided where the other side is out of reach
+    grad(P) { // per unit (D units apart); one-sided where the other side is out of reach
       const s = P.save(), p = P.last(), f0 = value(P);
-      const g = UNIT.map((u, k) => {
+      return UNIT.map((u, k) => {
         for (const d of [D, -D]) {
           const r = P.solve(p.map((x, i) => (i === k ? x + d * u : x)));
           P.restore(s);
@@ -33,7 +34,6 @@ export function crankObjective(leg, sign) {
         }
         return 0;
       });
-      return g.map((x, k) => x * UNIT[k]);
     },
   };
 }
@@ -55,17 +55,19 @@ export function* climb(space, P, obj, { h0 = 10, hmin = 0.5, ...opts } = {}) {
   };
   const push = function* (h) { // along the gradient while it improves (step doubling)
     let gained = false, last = null;
+    const ends = []; // each kept move's end: the path is these straight walks
     for (let s = h; s <= 1e3; s *= 2) {
       const before = P.save(), v0 = obj.value(P);
       const res = yield* move(obj.grad(P), s);
       if (!res || obj.value(P) <= v0 + GAIN * h) { P.restore(before); break; }
       gained = true; last = res.stop;
+      ends.push(P.last());
       if (res.stop) break; // at the boundary
     }
-    return { gained, stop: last };
+    return { gained, stop: last, ends };
   };
   const first = yield* push(h0);
-  if (first.gained) { best = obj.value(P); stop = first.stop; path.push(P.last()); }
+  if (first.gained) { best = obj.value(P); stop = first.stop; path.push(...first.ends); }
   for (let h = h0; h >= hmin; h /= 2) {
     for (let improved = true; improved;) {
       improved = false;
@@ -78,7 +80,7 @@ export function* climb(space, P, obj, { h0 = 10, hmin = 0.5, ...opts } = {}) {
           if (slid && obj.value(P) > best + GAIN * h) {
             best = obj.value(P);
             stop = p.stop ?? slid.stop;
-            path.push(mid, P.last());
+            path.push(mid, ...p.ends);
             improved = true;
             break;
           }

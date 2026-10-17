@@ -221,8 +221,9 @@ test('every scripted scenario stays in the motion space', () => {
     for (let t = 0; t <= sc.duration + 1e-9; t += 1e-3) poses.push(sc.trajectory(t));
     const far = poses.reduce((a, p) => (Math.hypot(...p) > Math.hypot(...a) ? p : a)), n = Math.hypot(...far);
     const along = poses.map((p) => p.reduce((s, x, k) => s + (x * far[k]) / n, 0));
-    const line = n === 0 || poses.every((p, i) => p.every((x, k) => Math.abs(x - (along[i] * far[k]) / n) < 1e-9));
-    const route = line ? [Math.max(0, ...along), Math.min(0, ...along)].map((s) => [far.map((x) => (s * x) / n)]) : [poses];
+    const line = n > 0 && poses.every((p, i) => p.every((x, k) => Math.abs(x - (along[i] * far[k]) / n) < 1e-9));
+    const route = n === 0 ? [[far]] // it stays at home
+      : line ? [Math.max(0, ...along), Math.min(0, ...along)].map((s) => [far.map((x) => (s * x) / n)]) : [poses];
     for (const targets of route) {
       const P = makePlatform(rig);
       for (const want of targets) {

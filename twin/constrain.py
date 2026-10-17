@@ -6,7 +6,7 @@ Run by `npm run space`, after design/space.mjs:
   qpos = web/kin's q (twin/mjcf.py), so the table's q is the range as it is.
 - each crank servo's `ctrlrange`: motion_space.json's crank envelope;
 - <custom><text name="motion_space" data=signature>: what they come from
-  (tests/test_mjcf.py checks it against motion_space.json).
+  (tests/test_constrain.py checks it against motion_space.json).
 R2, the partner ranges and every collision stay at the command level
 (balance/plant.py walks twin/space.py): rod_yoke and fork are lumped into
 the rod and the plate here, and MuJoCo would collide the meshes' convex hulls.

@@ -72,9 +72,9 @@ mech/（Python）
 | 伺服模型 | `web/assets/servo.json`（`npm run servo`，資料來自 `bench/results/`） | 生成物；JS（`web/sim/servo.js`）和 Python（`mech/servo_fit.py`）同一組方程，測試比對到 1e-9 |
 | 密度、效率 | `web/sim/materials.json`（JS `params.js` 與 Python `twin/mass.py`、`balance/params.py` 都讀它） | **假設值**（列印件填充 0.5）；要換成量測值見 `docs/mechanics.md` §6 |
 | 轉子慣量 J0 | `web/assets/servo.json` 的 `fixed.j0` = `params.js` `ASSUMED.rotorInertia`（測試核對相等） | 實測值，範圍 80–165 g·cm² |
-| 關節極限 | `web/assets/joint_limits.json`（`npm run limits`） | 生成物。`table` 只依腿部 CAD（`legSignature`）；`partners`（A、R3 的夥伴範圍，在 `CLEAR` 間隙下掃）還依頂板、頂座鎖合位置與每個參與碰撞零件的 id + 體積（`partnerSignature`）。不符就拒用；設計變體不傳 catalog，夥伴對回到網格 |
+| 關節極限 | `web/assets/joint_limits.json`（`npm run limits`） | 生成物。`table` 只依腿部 CAD（`legSignature`）；`partners`（A、R3 的夥伴範圍，在 `CLEAR` 間隙下掃）還依頂板（零件、home、中心）、頂座鎖合位置與每個參與碰撞零件的 id、名稱、體積、形心、包圍盒（`partnerSignature`）。不符就拒用；設計變體不傳 catalog，夥伴對回到網格 |
 | 動作空間的定義 | `web/motion/`（`CLEAR` = 1.5 mm 在 `kinematic.js`，`design/evaluate.mjs` 轉出） | 所有消費端共用一份判定，見下節；Python 經 `design/space_server.mjs` 用同一份程式，不移植 |
-| 動作空間的極值 | `web/assets/motion_space.json`（`npm run space`） | 生成物：各軸極值（其他五軸自由，滑桿的全跨度）與到達的姿態、擋住的約束；每腿曲柄包絡（MJCF ctrlrange）；`spaceSignature`（整組 + 兩張表 + `CLEAR`），過期由 `tests/space.test.mjs` 擋 |
+| 動作空間的極值 | `web/assets/motion_space.json`（`npm run space`） | 生成物：各軸極值（其他五軸自由；任何一題認證到的最遠姿態，記下是哪一題找到的）與那個姿態、擋住那一題的約束；每腿曲柄包絡（任何一題認證姿態上的曲柄角 ± 10°：搜尋的離散度，等價腿上同一題差到 7°；MJCF ctrlrange，伺服軟限位，不是可行判定）；`spaceSignature`（整組 + 兩張表 + `CLEAR`），過期由 `tests/space.test.mjs` 擋 |
 
 ## 動作空間（`web/motion/`）
 
@@ -91,8 +91,8 @@ mech/（Python）
 - 成本（80 個隨機姿態，同一姿態交錯量測；兩次都在其他 session 的負載下）：`check`（帶關節表）中位數 45.3 → `probe` 12.8 ms（load 15–20，3.5×；p90 90.9 → 17.9 ms），105 → 21.6 ms（load 30–40，4.9×）。不帶關節表的 `check` 238 ms：相鄰剛體在軸承區內的接觸要逐三角面算完。`tests/space.test.mjs` 在 120 個姿態（含違規）核對 `probe` ≡ `check`，其中前 40 個再核對 `space.check` ≡ `evaluate.violation`。檢視（`collide/view.js` 的 `report`、`inspect`）只用關節表，夥伴對照樣走網格，報告才有零件名與間隙。
 - `walk`/`segment(P, to)`：先找運動學的根（2 mm / 1° 前進 + 二分；在 reach / branch 根往內退 0.01，讓 `dynamics.js` 的差分可解），再在它之內用網格驗證：每步讓每個移動零件的包圍球位移 ≤ `step` = margin / 2（|Δc| + ρ·θ；步長這麼短時擺位視為單調變化）。兩件每步最多靠近 margin，兩個取樣點都清出 margin 時，中間至少還有 margin / 2：要求間隙的零件對在取樣點之間**不會接觸**，但間隙可能短暫低於 margin（最低 margin / 2）。只要求不接觸的同腿零件，壁厚 < 2·step 才可能被跳過。第一個違規二分到 0.01 mm / 0.005°；步長縮到容差以下零件仍移動超過 `step` 時以 `singular` 停下。回傳 `{pose, u, stop}`，P 停在最後可行的姿態；generator 中途被丟棄時 P 回到起點。夥伴範圍掃描的角步長也依同一原則：轉動零件最遠點每步移動 ≤ margin。
 - `slice(P, axis, sign)`：沿一軸的連通可行區間，三個 pass：運動學 → 網格 4 mm 步 → 網格 `step`（認證）；generator，每個 pass 結束 yield 一次，網格 pass 中逐步 yield（分時用）。
-- 停止原因 `stop`：`reach | branch {legs}`、`joint {leg, joint, qDeg, limitDeg, a, b, partner?}`、`collision | clearance {kind, a, b}`；`stopText` 給一行文字。
-- 極值（`extent.js`、`design/space.mjs`）：最大化一個目標（某軸 ±、某腿曲柄角 ±）。從現在的姿態沿梯度推到邊界；再對每個座標 ± 滑 h、再推，取第一個變好的；都不行 h 減半（10 → 0.5 mm / 5 → 0.25°）。每一步都是 walk，所以極值是從 home 連續走到的。三個 pass：運動學爬升 → 網格（4 mm 步）重走它的路徑、被擋就從那裡接著爬 → 整條路徑用 0.75 mm 步重走（認證），又被擋就從那裡用認證步長再爬。結果是區域最佳，所以是全域極值的**下界**；滑桿看到更遠的可行區間時會自己放寬。
+- 停止原因 `stop`：`reach | branch {legs}`、`joint {leg, joint, qDeg, limitDeg, a, b, partner?}`、`collision | clearance {kind, a, b}`、`singular {moved}`；`stopText` 給一行文字。
+- 極值（`extent.js`、`design/space.mjs`）：最大化一個目標（某軸 ±、某腿曲柄角 ±）。從現在的姿態沿梯度推到邊界；再對每個座標 ± 滑 h、再推，取第一個變好的；都不行 h 減半（10 → 0.5 mm / 5 → 0.25°）。每一步都是 walk（路徑記下每一段直線），所以極值是從 home 連續走到的。三個 pass：運動學爬升 → 網格（4 mm 步）重走它的路徑、被擋就從那裡接著爬 → 整條路徑用 0.75 mm 步重走（認證），又被擋就從那裡用認證步長再爬。結果是區域最佳，所以是全域極值的**下界**：某一題可能卡在頂點（−z 時六個 R1 同時頂住，只沿座標滑出不去），所以每軸的極值取所有題認證到的姿態中最遠的。
 - 一個指令走一個 walk、平台停在可行點時會記住「網格已清過」，下一個 walk 不重驗起點：串流的小步每步只要一次 probe。
 
 ## Part id 與名稱

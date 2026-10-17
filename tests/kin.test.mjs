@@ -120,5 +120,4 @@ test('a leg keeps its crank branch by name; the other one nearer is a flip', () 
   // from the other branch's angle, the named branch still answers, as a flip
   const back = leg.solveQ(Tt, other.q, mine.branch);
   assert.ok(back.flip && wrapAbs(back.q[0] - mine.q[0]) < 1e-12);
-  assert.deepEqual(P.save().branches, P.save().branches.map((b) => (b > 0 ? 1 : -1)));
 });

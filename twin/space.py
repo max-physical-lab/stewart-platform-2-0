@@ -1,9 +1,10 @@
 """The motion space from Python: design/space_server.mjs over JSON lines.
 
 The same web/motion code the pages run, not a port: one node process per
-Python process (started on first use, stopped at exit); each Space is a
-platform of its own on it, starting at home and carrying its IK branch, so
-every query walks on from where the last one left it.
+Python process (started on first use, stopped at exit; its stderr is this
+process's); each Space is a platform of its own on it, starting at home and
+carrying its IK branch, so every query walks on from where the last one
+left it. A Space's session closes with it (close(), or when collected).
 
     s = Space()
     w = s.segment([0, -60, 0, 0, 0, 0])   # Walk(pose≈[0, -44.5, …], u≈0.74, stop={…, 'text': …})
@@ -19,6 +20,7 @@ import atexit
 import json
 import subprocess
 import threading
+import weakref
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -34,43 +36,54 @@ class SpaceError(RuntimeError):
 class _Server:
     def __init__(self):
         self.proc = subprocess.Popen(["node", str(ROOT / "design" / "space_server.mjs")], cwd=ROOT,
-                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                     stderr=subprocess.PIPE, text=True, bufsize=1)
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
         self.lock, self.next = threading.Lock(), 0
         ready = self._read()
-        self.signature, self.margin = ready["signature"], ready["margin"]
+        self.signature, self.margin = ready["signature"], ready["margin"]  # spaceSignature of the assets
 
     def _read(self) -> dict:
         line = self.proc.stdout.readline()
         if not line:
-            raise SpaceError(f"design/space_server.mjs stopped:\n{self.proc.stderr.read()}")
-        return json.loads(line)
+            raise SpaceError(f"design/space_server.mjs stopped (exit {self.proc.poll()}; its stderr is above)")
+        try:
+            return json.loads(line)
+        except json.JSONDecodeError as e:
+            raise SpaceError(f"design/space_server.mjs wrote a line that is not JSON: {line!r}") from e
 
     def request(self, op: str, **kw) -> dict:
         with self.lock:
             self.next += 1
-            self.proc.stdin.write(json.dumps({"id": self.next, "op": op, **kw}) + "\n")
+            rid = self.next
+            self.proc.stdin.write(json.dumps({"id": rid, "op": op, **kw}) + "\n")
             self.proc.stdin.flush()
             out = self._read()
         if "error" in out:
             raise SpaceError(f"{op}: {out['error']}")
-        if out.get("id") != self.next:
-            raise SpaceError(f"{op}: answer {out.get('id')} to request {self.next}")
+        if out.get("id") != rid:
+            raise SpaceError(f"{op}: answer {out.get('id')} to request {rid}")
         return out
 
+    def alive(self) -> bool:
+        return self.proc.poll() is None
+
     def close(self) -> None:
-        if self.proc.poll() is None:
+        if self.alive():
             self.proc.stdin.close()
-            self.proc.wait(timeout=10)
+            try:
+                self.proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait()
+        self.proc.stdout.close()
 
 
 _server: _Server | None = None
 
 
 def server() -> _Server:
-    """The process-wide server (started on first use)."""
+    """The process-wide server (started on first use, again if it died)."""
     global _server
-    if _server is None:
+    if _server is None or not _server.alive():
         _server = _Server()
         atexit.register(_server.close)
     return _server
@@ -85,9 +98,14 @@ class Walk:
 
 def _pose(v) -> list[float]:
     v = [float(x) for x in np.ravel(v)]
-    if len(v) != 6:
-        raise ValueError(f"a pose has 6 coordinates, got {len(v)}")
+    if len(v) != 6 or not all(np.isfinite(v)):
+        raise ValueError(f"a pose is 6 finite coordinates, got {v}")
     return v
+
+
+def _close(srv: _Server, session: int) -> None:
+    if srv.alive():
+        srv.request("close", session=session)
 
 
 class Space:
@@ -96,6 +114,11 @@ class Space:
     def __init__(self, srv: _Server | None = None):
         self.srv = srv or server()
         self.session = self.srv.request("open")["session"]
+        self._finalize = weakref.finalize(self, _close, self.srv, self.session)
+
+    def close(self) -> None:
+        """End this platform's session on the server (idempotent)."""
+        self._finalize()
 
     def _ask(self, op: str, **kw) -> dict:
         return self.srv.request(op, session=self.session, **kw)
@@ -116,7 +139,8 @@ class Space:
 
     def slice(self, axis: int, sign: int) -> dict:
         """The feasible interval's end along one axis from the current pose:
-        {'kinematic', 'scan', 'certify'} -> {'value', 'stop'} (certify is exact)."""
+        {'kinematic', 'scan', 'certify'} -> {'value', 'stop'} (certify: the
+        walk's guarantee, to its resolution: web/motion/space.js)."""
         return {k: v for k, v in self._ask("slice", axis=axis, sign=sign).items() if k != "id"}
 
     def pose(self) -> np.ndarray:

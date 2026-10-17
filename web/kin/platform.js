@@ -29,9 +29,9 @@ export function makePlatform(rig) {
   // leg's crank branch is then kept by name (leg.js solveQ).
   const first = attempt(HOME, legs.map(() => [0, 0, 0, 0, 0, 0]));
   if (!first.ok) throw new Error('home pose does not close every leg');
-  const homeQ = first.res.map((r) => r.q), homeB = first.res.map((r) => r.branch);
-  let qs, last, branches;
-  const reset = () => { qs = homeQ.map((q) => [...q]); last = [...HOME]; branches = [...homeB]; };
+  const homeQ = first.res.map((r) => r.q), branches = first.res.map((r) => r.branch); // fixed for good
+  let qs, last;
+  const reset = () => { qs = homeQ.map((q) => [...q]); last = [...HOME]; };
   reset();
 
   const report = (ok, Tp, res) => ({
@@ -72,8 +72,8 @@ export function makePlatform(rig) {
 
   // The tracked state (branch and pose): probe ahead with solve(), then come
   // back without walking again from home.
-  const save = () => ({ qs: qs.map((q) => [...q]), last: [...last], branches: [...branches] });
-  const restore = (s) => { qs = s.qs.map((q) => [...q]); last = [...s.last]; branches = [...s.branches]; };
+  const save = () => ({ qs: qs.map((q) => [...q]), last: [...last] });
+  const restore = (s) => { qs = s.qs.map((q) => [...q]); last = [...s.last]; };
 
   return { legs, center, mounts, home, solve, reset, save, restore,
     last: () => [...last], lastQ: () => qs.map((q) => [...q]), branches: () => [...branches] };

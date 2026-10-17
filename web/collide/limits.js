@@ -36,8 +36,9 @@ export function sweptState(rig, leg, j, qDeg) {
 // before the first hit (hit(q) -> {a, b} or null): {q, a, b}, or null if none.
 function march(hit, q0, dir, step = STEP) {
   let ok = 0;
-  for (let s = step; s <= 180; s += step) {
-    const h = hit(q0 + dir * s);
+  const n = Math.round(180 / step); // by index: a float sum can skip s = 180
+  for (let i = 1; i <= n; i++) {
+    const s = i === n ? 180 : i * step, h = hit(q0 + dir * s);
     if (!h) { ok = s; continue; }
     let lo = ok, hi = s, culprit = h;
     while (hi - lo > TOL) {
@@ -71,17 +72,21 @@ export function sweepLimits(C, rig, log = () => {}, which = () => true) {
 
 // The joints that have partners: A (the crank) and the last (the fork).
 export const partnerJoints = (rig) => [0, rig.chain.length - 1];
+// The chain body a partner joint turns: the crank (A) or the fork (the last).
+export function partnerBody(rig, j) {
+  const last = rig.chain.length - 1;
+  if (j !== 0 && j !== last) throw new Error(`joint ${rig.chain[j]} has no partners`);
+  return j === 0 ? 0 : last - 1;
+}
 
 // Home assembly with joint j of `leg` at qDeg (absolute, as web/kin's q):
 // only the body that joint moves against its anchor is turned — the crank
 // about A, or the fork about R3 relative to its bolted mount.
 export function partnerState(rig, home, leg, j, qDeg) {
-  const g = rig.legs[leg], J = g.joints[j], last = rig.chain.length - 1;
-  if (j !== 0 && j !== last) throw new Error(`joint ${rig.chain[j]} has no partners`);
+  const g = rig.legs[leg], J = g.joints[j], last = rig.chain.length - 1, body = partnerBody(rig, j);
   const mount = home.legT[leg][last], spin = screw(J.point, J.dir, (j === 0 ? 1 : -1) * qDeg * DEG);
   // T_k = S_1·…·S_k (product of exponentials): crank = S_A(q); fork = mount·S_R3(−q)
   const T = j === 0 ? spin : compose(mount, spin);
-  const body = j === 0 ? 0 : last - 1;
   const place = new Map(home.place), legT = home.legT.map((ts) => [...ts]);
   for (const id of g.bodies[rig.bodies[body]]) place.set(id, T);
   legT[leg][body] = T;
@@ -128,7 +133,7 @@ export function sweepPartners(C, rig, margin, log = () => {}, which = () => true
     };
     const q0 = home.legQ[leg][j] / DEG;
     if (hit(q0)) throw new Error(`leg ${leg} ${name} partners are closer than ${margin} mm at home`);
-    const body = rig.legs[leg].bodies[rig.bodies[j === 0 ? 0 : rig.chain.length - 2]];
+    const body = rig.legs[leg].bodies[rig.bodies[partnerBody(rig, j)]];
     const step = 180 / Math.ceil(180 / Math.min(STEP, (margin / radius(C, body, rig.legs[leg].joints[j])) / DEG));
     const out = { joint: name, center: q0, min: march(hit, q0, -1, step), max: march(hit, q0, +1, step) };
     log(leg, out);
@@ -170,12 +175,12 @@ export function partnerSignature(rig, catalog) {
 // they were swept with: violations(legQ, {partners: false}) leaves them out.
 export function makeLimits({ signature, table, partners = null }, rig, { catalog = null } = {}) {
   if (signature !== legSignature(rig)) {
-    throw new Error('joint_limits.json was swept for different leg geometry: run `npm run limits`');
+    throw new Error('joint_limits.json was swept for different leg geometry: run `npm run space` (it sweeps the limits first)');
   }
   let extra = null;
   if (catalog && partners) {
     if (partners.signature !== partnerSignature(rig, catalog)) {
-      throw new Error('joint_limits.json partners were swept for another assembly: run `npm run limits`');
+      throw new Error('joint_limits.json partners were swept for another assembly: run `npm run space` (it sweeps the limits first)');
     }
     extra = partners.table;
   }
