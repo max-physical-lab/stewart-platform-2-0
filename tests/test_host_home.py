@@ -26,3 +26,15 @@ def test_balance_with_a_ball_already_on_the_plate_goes_home_and_catches_it(live)
     assert f["host"]["est"] is not None and np.hypot(*b[:2]) < 5  # caught, at the target
     assert abs(f["host"]["setpoint"][2] - live.plant.home[2]) < 1  # about home
 
+
+
+def test_a_balance_frame_carries_the_balls_own_tilt_cap(live):
+    if live.mode != "balance":
+        live._apply({"type": "mode", "mode": "balance"})
+    assert _run(live, 0.05)["host"]["tiltMax"] == min(12, live.plant.tilt_cap) == live.spec.tilt_max
+    golf = live.spec.tilt_max
+    live._apply({"type": "sim", "action": "kind", "kind": "pingpong"})  # rebuilt with the other ball
+    if live.mode != "balance":
+        live._apply({"type": "mode", "mode": "balance"})
+    cap = _run(live, 0.05)["host"]["tiltMax"]
+    assert cap == min(12, live.plant.tilt_cap) and cap != golf  # golf 11.92°, pingpong 11.72°

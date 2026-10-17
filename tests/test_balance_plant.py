@@ -9,10 +9,11 @@ import numpy as np
 import pytest
 
 import dataclasses
+import json
 
 from balance.ball import BALLS
 from balance.control import pivot
-from balance.plant import Plant
+from balance.plant import ASSETS, Plant
 from balance.validate import SCENARIOS, bounce, cross_check, rest, roll
 from host.host import Follow, Host
 from host.machine import SimMachine
@@ -93,3 +94,18 @@ def test_the_tilt_cap_is_the_one_certified_about_this_balls_pivot():
     assert p._certified_cap(None) is None
     p.ball = None
     assert p.tilt_cap is None
+
+
+def test_a_plant_builds_before_its_caps_are_certified(tmp_path):
+    """npm run space: design/space.mjs rewrites motion_space.json without home.balance,
+    then balance/envelope.py builds plants to certify the caps."""
+    assets = ASSETS
+    for name in ("stewart.xml", "rig.json", "meshes"):
+        (tmp_path / name).symlink_to(assets / name)
+    data = json.loads((assets / "motion_space.json").read_text())
+    del data["home"]["balance"]
+    (tmp_path / "motion_space.json").write_text(json.dumps(data))
+    p = Plant("golf", xml=tmp_path / "stewart.xml")
+    assert pivot(p)[2] > 0
+    with pytest.raises(RuntimeError, match="no home.balance"):
+        p.tilt_cap
