@@ -62,12 +62,13 @@ export function attachSim(viewer, byId, catalog, rig, kin, servo, status) {
         let t = ((performance.now() - start) / 1000) * playback;
         if (t > T) {
           if (pending === done) { pending = null; done(); }
-          if (!loop) { show(log[log.length - 1], res, label); shown(log.length - 1); return; }
+          if (!loop) { show(log[log.length - 1], res, label); shown(log.length - 1); viewer.flush(); return; }
           t %= T;
         }
         const k = Math.min(log.length - 1, Math.round(t / (log[1].t - log[0].t)));
         show(log[k], res, label);
         shown(k);
+        viewer.flush(); // in this frame, with the panels (a coalesced render would wait for the next)
         raf = requestAnimationFrame(frame);
       };
       frame();

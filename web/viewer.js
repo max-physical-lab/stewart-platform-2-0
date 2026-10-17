@@ -6,16 +6,19 @@
 // loops stall while the tab is hidden. coalesce: render() asks for a frame
 // and the scene is drawn once in it, however many modules redrew for one
 // change (the live model, the ghost, the camera); without it (the agent page)
-// render() draws at once. moved(): the model changed (poses, visibility), so
-// the next render also redraws the shadow map — a camera move alone does not.
+// render() draws at once. flush(): draw a requested frame now (code running
+// in an animation frame or a ResizeObserver, already past this frame's draw).
+// moved(): the model changed (poses, visibility), so the next render also
+// redraws the shadow map — a camera move alone does not.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createStage } from './look/stage.js';
 
 export function createViewer(container, { coalesce = false } = {}) {
-  // alpha: the page's CSS background (light/dark theme) shows through.
+  // alpha: the page's CSS background (light/dark theme) shows through. The
+  // agent page keeps its last frame readable (canvas read-backs after an API call).
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true,
-    preserveDrawingBuffer: true });
+    preserveDrawingBuffer: !coalesce });
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -32,14 +35,17 @@ export function createViewer(container, { coalesce = false } = {}) {
   };
   // a hidden page gets no animation frames: draw at once there
   const render = coalesce ? () => { if (document.hidden) draw(); else frame ||= requestAnimationFrame(draw); } : draw;
+  const flush = () => { if (frame) draw(); };
   stage.watchTheme(render);
+  // a restored context starts with an empty shadow map
+  renderer.domElement.addEventListener('webglcontextrestored', () => { stage.moved(); render(); });
 
   function resize() {
     renderer.setPixelRatio(window.devicePixelRatio); // DPR changes with monitor
     renderer.setSize(window.innerWidth, window.innerHeight);
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
-    draw(); // resizing cleared the canvas: no blank frame
+    render(); // resizing cleared the canvas; resize events come before this frame's draw
   }
   window.addEventListener('resize', resize);
   resize();
@@ -65,5 +71,5 @@ export function createViewer(container, { coalesce = false } = {}) {
   }
 
   view();
-  return { THREE, scene, camera, target, renderer, stage, load, view, render, moved: stage.moved };
+  return { THREE, scene, camera, target, renderer, stage, load, view, render, flush, moved: stage.moved };
 }

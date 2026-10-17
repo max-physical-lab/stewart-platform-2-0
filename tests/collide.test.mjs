@@ -1,7 +1,8 @@
 // Collision engine on the built twin (run `npm run build` first).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeCollider, SPLIT } from '../web/collide/engine.js';
+import { makeCollider } from '../web/collide/engine.js';
+import { SPLIT } from '../web/collide/mesh.js';
 import { legSignature, makeLimits, sweptState } from '../web/collide/limits.js';
 import { compose } from '../web/kin/math.js';
 import { makePlatform } from '../web/kin/platform.js';

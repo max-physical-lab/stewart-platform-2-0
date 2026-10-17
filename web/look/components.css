@@ -119,11 +119,11 @@ table.grid th:first-child, table.grid td:first-child { text-align: left; padding
 .list.hits li { cursor: pointer; } .list.hits li:hover { color: var(--accent); }
 /* the collision heat map's scale (control/heat.js; colors from the --heat-* tokens) */
 .heat-legend { margin: 6px 0 2px; font: var(--text-dense) var(--font-mono); color: var(--ink-muted); }
-.heat-legend .ramp { height: 7px; border-radius: 3px; background: linear-gradient(90deg,
-  var(--heat-in) 0 14%, var(--heat-hot) 14%, var(--heat-warm) 42%, var(--heat-cool) 85%, transparent); }
-/* stops: inside to 14 %, then 0…6 mm over the rest (0 at 14 %, 2 at 43 %, 4 at 71 %) */
+/* the gradient and the ticks come from the heat map's own scale (heat.js) */
+.heat-legend .ramp { height: 7px; border-radius: 3px; }
 .heat-legend .ticks { position: relative; height: 13px; margin-top: 2px; }
 .heat-legend .ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.heat-legend .ticks span:first-child { transform: none; }
 .heat-legend .ticks span:last-child { transform: translateX(-100%); }
 .card table.grid { font-size: var(--text-dense); }
 .card table.grid th, .card table.grid td:first-child { color: var(--ink-muted); }

@@ -72,7 +72,9 @@ async function main() {
     onSettle: () => inspect.onSettle(),
   });
   const camera = cameraCard(app.v);
-  const inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus });
+  let pick = null; // attached below: it needs the Show card
+  const inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus,
+    onShow: () => pick?.sync() });
   const move = movePanel({ live, getTarget: pose.pose, check: inspect.check });
   const script = simPanel(app, {
     onStart: () => dash.reset('computing…'),
@@ -87,7 +89,7 @@ async function main() {
     onStop: () => { app.kin.setPose(HOME); ghost.setPose(HOME); dash.reset(); },
   });
   const [, showCard] = inspect.root;
-  attachPick(app, { show: inspect.show, shown: inspect.shown });
+  pick = attachPick(app, { show: inspect.show, shown: inspect.shown });
   left.append(pose.root, move.root, script.root, inspect.collide, showCard, camera.root);
   const fit = centerBetweenDocks(app.v, left, right, bottom);
 

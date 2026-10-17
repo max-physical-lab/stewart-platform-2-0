@@ -41,6 +41,7 @@ export function centerBetweenDocks(v, left, right, bottom) {
     v.camera.zoom = Math.min(1, (1.4 * w) / h); // portrait (phone): widen so the base fits across
     v.camera.updateProjectionMatrix();
     v.render();
+    v.flush(); // a ResizeObserver runs after this frame's animation callbacks
   };
   window.addEventListener('resize', fit); // after the viewer's own resize handler
   const docks = new ResizeObserver(fit); // a dock growing or shrinking (cards, the timeline row)

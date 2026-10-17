@@ -65,8 +65,8 @@
   --stage-disc: #8f9aa6;        /* pedestal under the machine */
   --stage-shadow: 0.22;         /* contact shadow opacity */
   --stage-ghost: #9ccdf2;       /* target-pose ghost */
-  /* collision heat map (control/heat.js): inside the other part, contact,
-     2 mm, fading out at 6 mm; the contact curves */
+  /* collision heat map (control/heat.js, where the distances of the stops
+     are): inside the other part, contact, warm, cool; the contact curves */
   --heat-in: #9b0d2e;
   --heat-hot: #ff2d2d;
   --heat-warm: #ff9a1f;
