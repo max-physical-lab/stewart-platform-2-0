@@ -7,10 +7,18 @@
                              (was design/limits.mjs)
     space [--workers N] [out.json]   the extremes and home -> web/assets/motion_space.json
                              (was design/space.mjs)
+    reach <pose> [--kinematic] [--no-err]   walk from zero (pose 0) straight to the
+                             pose: where it stops and why; then from there each
+                             axis's feasible interval (slice: certified, or IK and
+                             tables only with --kinematic); the machine's space
+                             (the operational error), or the design's geometry
+                             with --no-err (was design/reach.mjs)
 """
 
 from __future__ import annotations
 
+import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -72,12 +80,47 @@ def limits(args: list) -> None:
         encoding="utf-8")
 
 
+def reach(args: list) -> None:
+    from .error import ERR
+    from .jsjson import fixed
+    from .kinematic import stop_text
+    from .scene import ASSETS
+    from .space import Space
+
+    flags = {"--kinematic", "--no-err"}
+    rest = [a for a in args if a not in flags]
+    try:
+        pose = [float(x) for x in rest[0].split(",")] if len(rest) == 1 else []
+    except ValueError:
+        pose = []
+    if len(pose) != 6 or not all(map(math.isfinite, pose)):
+        sys.exit("usage: python -m space reach x,y,z,roll,pitch,yaw [--kinematic] [--no-err]")
+    kin_only, err = "--kinematic" in args, None if "--no-err" in args else ERR
+    scene = load_scene()
+    from .limits import Limits
+    limits = Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog)
+    sp = Space(scene.rig, None if kin_only else Collider(scene), limits, err=err)
+    P, f = sp.platform(), lambda x: fixed(x, 3)  # noqa: E731
+    t = time.perf_counter()
+    r = sp.segment(P, pose)
+    print(f"stopped at u = {f(r['u'])}: [{','.join(map(f, r['pose']))}]\n  {stop_text(r['stop'])}" if r["stop"]
+          else f"reached [{','.join(map(f, r['pose']))}]")
+    note = ("   (kinematic only)" if kin_only else "") + (f"   (error {err['e']} mm)" if err else "")
+    print(f"\naxis        min                                  max{note}")
+    for k, name in enumerate(["x mm", "y mm", "z mm", "roll°", "pitch°", "yaw°"]):
+        lo, hi = ([y for y in sp.slice(P, k, sign) if "value" in y][-1] for sign in (-1, 1))
+        print(f"{name:<7} {f(lo['value']):>9}  {stop_text(lo['stop'])[:26]:<26}  {f(hi['value']):>9}  {stop_text(hi['stop'])}")
+    print(f"\n{time.perf_counter() - t:.1f} s")
+
+
 if __name__ == "__main__":
     cmd, *rest = sys.argv[1:] or ["help"]
     if cmd == "collide":
         collide(rest)
     elif cmd == "limits":
         limits(rest)
+    elif cmd == "reach":
+        reach(rest)
     elif cmd == "space":
         from .pipeline import default_workers, motion_space
         n = default_workers()
