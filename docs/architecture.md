@@ -55,6 +55,6 @@ web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生�
 
 ## 生成物與工具
 
-- `npm run build`（= `uv run python -m twin.build`）：約 20–30 s，**一律放背景跑**。
-- `npm test`：pytest（含載入整份 STEP 的整合測試，約 25 s）+ `node --test tests/*.test.mjs`（kin 與 MJCF 測試需要先 build）。
+- `npm run build`（= `uv run python -m twin.build`）：約 30–40 s，**一律放背景跑**。
+- `npm test`：pytest（含載入整份 STEP 的整合測試，約 25 s；MJCF 測試需要先 build）+ `node --test tests/*.test.mjs`（kin 測試需要先 build 出 `rig.json`）。
 - 預覽：`.claude/launch.json` 的 `twin`（port 8710，靜態伺服 `web/`）；手動跑則用 `npm run serve`。

@@ -84,8 +84,8 @@ def layout(parts, rig: dict) -> dict:
 
 def inertial(body: dict, catalog: dict) -> dict:
     """Mass props of a body from its solids. Drive parts (the gearbox riding
-    the crank for display) are visual only: their mass sits on the frame,
-    and the rotor/gearbox inertia reflected to the crank (N²·J) is unknown."""
+    the crank for display) are visual only and not weighed; the rotor and
+    gearbox inertia reflected to the crank (N²·J) is unknown."""
     items = []
     for p, _, rel in body["solids"]:
         e = catalog["parts"][p.id]
@@ -116,6 +116,8 @@ def plate_collider(parts, catalog: dict, rig: dict) -> dict:
     """The moving plate as a cylinder (pos in the plate frame, size), m."""
     pid = next(i for i in rig["platform"]["ids"]
                if catalog["parts"][i]["name"] == "platform/moving_plate")
+    if not np.allclose(rig["platform"]["home"]["R"], np.eye(3)):
+        raise ValueError("plate collider assumes a level home plate")
     bb = next(p for p in parts if p.id == pid).solid.bounding_box()
     lo = np.array([bb.min.X, bb.min.Y, bb.min.Z]) + rig["platform"]["home"]["t"]
     hi = np.array([bb.max.X, bb.max.Y, bb.max.Z]) + rig["platform"]["home"]["t"]

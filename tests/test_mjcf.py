@@ -6,6 +6,7 @@ when the crank servos are driven to the IK's crank angles.
 """
 
 import struct
+import xml.etree.ElementTree as ET
 
 import mujoco
 import numpy as np
@@ -64,20 +65,21 @@ def body_err(d, name, want) -> tuple[float, float]:
     return float(np.linalg.norm(b.xpos / MM - want[1])), float(ang)
 
 
-def legs_err(d, rig, sol) -> float:
-    """Worst body error (mm, rad lumped) of crank, crank_yoke, rod and plate."""
+def legs_err(d, rig, sol) -> tuple[float, float]:
+    """Worst (position mm, rotation rad) of crank, crank_yoke, rod and plate."""
     errs = [body_err(d, "plate", plate_frame(rig, sol))]
     for i in range(6):
         errs += [body_err(d, f"{b}{i}", T(sol["bodies"][i][k]))
                  for k, b in enumerate(["crank", "crank_yoke", "rod"])]
-    return max(max(e) for e in errs)
+    return max(e[0] for e in errs), max(e[1] for e in errs)
 
 
 def test_home_layout_matches_web_kin(model, rig_json, ik):
     d = mujoco.MjData(model)
     mujoco.mj_forward(model, d)
     # web/kin's own home solution carries ~1e-11 rad of noise (×150 mm arms)
-    assert legs_err(d, rig_json, ik[0]) < 1e-7
+    pos, ang = legs_err(d, rig_json, ik[0])
+    assert pos < 1e-7 and ang < 1e-9
     for i in range(6):  # joint ref: qpos reads web/kin's q
         for k, j in enumerate(["A", "Rc", "R1"]):
             assert abs(d.joint(f"{j}{i}").qpos[0] - ik[0]["q"][i][k]) < 1e-9
@@ -86,10 +88,14 @@ def test_home_layout_matches_web_kin(model, rig_json, ik):
 
 
 def _stl(path) -> np.ndarray:
+    """Unique vertices of a binary STL in first-occurrence order (MuJoCo's
+    order after it merges duplicates)."""
     b = path.read_bytes()
     n = struct.unpack("<I", b[80:84])[0]
     rec = np.frombuffer(b[84:84 + 50 * n], dtype=[("n", "<3f4"), ("v", "<9f4"), ("a", "<u2")])
-    return rec["v"].reshape(-1, 3).astype(float)
+    v = rec["v"].reshape(-1, 3)
+    _, first = np.unique(v, axis=0, return_index=True)
+    return v[np.sort(first)].astype(float)
 
 
 def test_every_mesh_where_web_kin_puts_it(model, rig_json, ik, mjcf_path):
@@ -115,8 +121,8 @@ def test_every_mesh_where_web_kin_puts_it(model, rig_json, ik, mjcf_path):
         cad = _stl(mjcf_path.parent / "meshes" / f"{mesh}.stl") @ want[0].T + want[1]
         a, n = model.mesh_vertadr[model.geom_dataid[g]], model.mesh_vertnum[model.geom_dataid[g]]
         mj = (d.geom_xpos[g] + model.mesh_vert[a:a + n] @ d.geom_xmat[g].reshape(3, 3).T) / MM
-        assert np.abs(cad.min(0) - mj.min(0)).max() < 1e-3, mesh
-        assert np.abs(cad.max(0) - mj.max(0)).max() < 1e-3, mesh
+        assert len(cad) == len(mj), mesh
+        assert np.abs(cad - mj).max() < 1e-3, mesh  # vertex by vertex
         checked += 1
     assert checked == model.nmesh
 
@@ -131,7 +137,8 @@ def test_ik_cranks_close_the_platform_gravity_off(model, rig_json, ik, n):
     for i, g in enumerate(rig_json["legs"]):
         up = np.array(g["mount"]["R"]) @ g["upper"] + g["mount"]["t"]
         assert np.linalg.norm(d.site(f"up{i}").xpos / MM - (tp[0] @ up + tp[1])) < 1e-3
-    assert legs_err(d, rig_json, sol) < 1e-3
+    pos, ang = legs_err(d, rig_json, sol)
+    assert pos < 1e-3 and ang < 1e-6
 
 
 def test_loops_stay_closed_under_gravity(model, ik):
@@ -153,7 +160,25 @@ def test_camera_is_the_rig_camera(model, rig_json):
     assert (model.vis.global_.offwidth, model.vis.global_.offheight) == tuple(cam["resolution"])
 
 
+def test_inertials_compile_as_written(model, mjcf_path):
+    """fullinertia (ixx iyy izz ixy ixz iyz, body frame) -> MuJoCo's principal
+    form must give back the same tensor, center of mass and mass."""
+    for el in ET.parse(mjcf_path).iter("body"):
+        inert, b = el.find("inertial"), model.body(el.get("name"))
+        xx, yy, zz, xy, xz, yz = map(float, inert.get("fullinertia").split())
+        want = np.array([[xx, xy, xz], [xy, yy, yz], [xz, yz, zz]])
+        r = np.zeros(9)
+        mujoco.mju_quat2Mat(r, b.iquat)
+        r = r.reshape(3, 3)
+        assert np.allclose(r @ np.diag(b.inertia) @ r.T, want, rtol=1e-6, atol=1e-15)
+        assert np.allclose(b.ipos, list(map(float, inert.get("pos").split())))
+        assert abs(b.mass[0] - float(inert.get("mass"))) < 1e-12
+
+
 def test_masses_are_physical(model):
     masses = {model.body(b).name: model.body_mass[b] for b in range(1, model.nbody)}
     assert all(v > 0 for v in masses.values())
-    assert masses["plate"] > 0.27  # the acrylic plate alone: 227 cm³ × 1.19 g/cm³
+    disk = 227e-6 * 1190  # the acrylic plate alone: 227 cm³ at 1.19 g/cm³, r = 110 mm
+    assert masses["plate"] > disk
+    plate = model.body("plate")
+    assert plate.inertia.max() > disk * 0.11 ** 2 / 2  # Izz of the bare disk

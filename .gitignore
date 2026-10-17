@@ -4,4 +4,5 @@ node_modules/
 __pycache__/
 cad/out/
 web/assets/
+web/.assets-*/
 .pio/
