@@ -29,6 +29,7 @@ from . import servo_fit as F
 
 OUT = F.ROOT / "design" / "out"
 PLATE = F.ROOT / "cad" / "plate_design.json"
+SPACE = F.ROOT / "web" / "assets" / "motion_space.json"
 AXES = ["x", "y", "z", "roll", "pitch", "yaw"]
 
 
@@ -110,6 +111,20 @@ def _check_plate(path: Path, data: dict, plate: dict) -> None:
                          "`npm run build` if the plate changed, then re-run the sim")
 
 
+def _check_home(path: Path, data: dict) -> None:
+    """A sim runs about motion_space.json's home: it must be the current one."""
+    home = json.loads(SPACE.read_text())["home"]["pose"]
+    if data.get("home") != home:
+        raise SystemExit(f"{path.name}: simulated about home {data.get('home')}, motion_space.json's is {home}; "
+                         "re-run the sim")
+
+
+def _headroom(ax, f: float = 0.5) -> None:
+    """Room above the data for the legend."""
+    lo, hi = ax.get_ylim()
+    ax.set_ylim(lo, hi + f * (hi - lo))
+
+
 def load_push(tags: list[str], plate: dict) -> dict:
     """{scenario: [(label, log)]} for the compared designs (all files read first)."""
     if len(tags) > len(TAB):
@@ -123,6 +138,7 @@ def load_push(tags: list[str], plate: dict) -> dict:
             data = json.loads(path.read_text())
             if not tag:  # the built twin: must be the current plate
                 _check_plate(path, data, plate)
+            _check_home(path, data)
             runs.setdefault(name, []).append((_label(tag, data, path), [r for r in data["log"] if r["t"] >= 0]))
     return runs
 
@@ -135,8 +151,9 @@ def push_figs(out: Path, pre: str, runs: dict) -> None:
             ax.plot([r["t"] for r in log], [(r["pose"][k] - r["target"][k]) * 1e3 for r in log], color=c, lw=1.5,
                     label=label)
         unit = r"$\mu$m" if k < 3 else r"$10^{-3}$ deg"  # short tick labels: the y label stays on the page
+        _headroom(ax)
         finish(fig, ax, out, f"{pre}sim-{name}", f"Push rejection: {what}", r"Time $t$ (s)",
-               f"{AXES[k]} error ({unit})", fontsize=7, loc="lower right")
+               f"{AXES[k]} error ({unit})", fontsize=7, loc="upper right")
 
 
 def sim_figs(out: Path, pre: str) -> None:
@@ -150,6 +167,7 @@ def sim_figs(out: Path, pre: str) -> None:
             ax.plot(t, [r["target"][k] - home[k] for r in log], "--", color=c, lw=1.2,
                     label=f"{AXES[k]} target ({unit})")
             ax.plot(t, [r["pose"][k] - home[k] for r in log], "-", color=c, lw=1.5, label=f"{AXES[k]} simulated")
+        _headroom(ax)
         finish(fig, ax, out, f"{pre}sim-{name}-pose", f"Pose about home: {name}",
                r"Time $t$ (s)", "Offset from home (mm, deg)", fontsize=9, ncol=2)
         fig, ax = fig_ax()
@@ -175,6 +193,7 @@ def main(argv: list[str]) -> None:
     plate = json.loads(PLATE.read_text())
     for p in sims:
         _check_plate(p, json.loads(p.read_text()), plate)
+        _check_home(p, json.loads(p.read_text()))
     runs = load_push(a.compare, plate) if a.compare else None
     out.mkdir(parents=True, exist_ok=True)
     servo_figs(out, pre)

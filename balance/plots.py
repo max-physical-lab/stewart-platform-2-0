@@ -2,7 +2,7 @@
 
 plant-vs-js:  the sway scenario about home, plant (MuJoCo) against the JS sim
 ball-roll:    downhill distance on a 5° tilt, simulated against ½·a·t²
-ball-bounce:  a 30 mm drop on the plate at home, with the target apex e²·h
+ball-bounce:  a 30 mm drop on the level plate at zero, with the target apex e²·h
 """
 
 from __future__ import annotations

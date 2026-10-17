@@ -40,7 +40,7 @@ uv run python -m twin.drawing [plate.step] [-o out.pdf]   # 頂板 1:1 切割圖
 npm run servo     # bench 數據 → SERVO42D 模型擬合 → web/assets/servo.json（背景跑）
 npm run mech      # 傳動力學（能力、減速比、皮帶、軸承）→ design/out/mech.json（背景跑）
 npm run sim -- sway:rate=800,skew=1   # 馬達→平台完整模擬 → design/out/sim_<tag>.json；情境在 web/sim/scenarios.js（相對 home 的偏移，從 motion_space.json 的 home 靜止起跑）；skew=種子（每腿延遲 1.7–2.8 ms）；--design r,beta[,e[,radius]] 模擬設計變體
-uv run python -m balance.validate   # ~15 s：球平衡 plant（MuJoCo + 擬合伺服 + 球）對 JS 模擬與解析解的驗證 → design/out/balance/（數據與圖）
+uv run python -m balance.validate   # 背景跑（~30 s）：球平衡 plant（MuJoCo + 擬合伺服 + 球）對 JS 模擬與解析解的驗證 → design/out/balance/（數據與圖）
 uv run python -m balance.sensing    # ~5 s：相機（壓克力折射、遮擋、延遲）+ Kalman 濾波器開迴路對真值 → design/out/balance/sensing.{json,png}
 uv run python -m balance.scenarios  # 背景跑（~1 min）：平衡器對五種擾動（偏置、彈指、推、落下、水平誤差）× 兩種球 → design/out/balance/scenarios.json、balance-scenarios.png
 uv run python -m balance.montecarlo -n 200   # 背景跑（5 worker 約 7 min）：隨機擾動 × 延遲 × 雜訊 × 水平誤差 → montecarlo.json、balance-montecarlo.png

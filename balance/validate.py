@@ -33,7 +33,7 @@ from .ball import BALLS
 from .plant import Plant
 
 ROOT = Path(__file__).resolve().parent.parent
-SETTLE = 0.3  # s at home before a scenario (web/sim simulate's default)
+SETTLE = 0.3  # s the plant rests (at zero, where it boots) before a ball test
 SCENARIOS = ("heave", "tilt", "sway", "fast")
 G = 9.81
 
@@ -61,11 +61,13 @@ def replay(trace: dict, p: Plant, host: Host, run: Runner) -> tuple[np.ndarray, 
     at each JS log time, and the steps on which a joint range
     (twin/constrain.py) was active (the scenarios are in the motion space
     about home: tests/space.test.mjs)."""
-    if p.s or not np.allclose(trace["home"], p.home):
-        raise ValueError(f"replay: a plant at rest at zero with home {p.home}, the trace's {trace['home']}")
+    if p.s:
+        raise ValueError(f"replay: the plant has run {p.s} steps; it takes one just booted (_streamed)")
+    if not np.allclose(trace["home"], p.home):
+        raise ValueError(f"replay: the trace ran about home {trace['home']}, the plant's is {list(p.home)}")
     dt, d = p.m.opt.timestep, p.d
     times = [r["t"] for r in trace["log"]]
-    want = {round((t + SETTLE) / dt) for t in times}  # JS logs the state after step s at s·dt
+    want = {round((t + trace["settle"]) / dt) for t in times}  # JS logs the state after step s at s·dt
     targets, tick = trace["targets"], [0]
 
     def target(t: float):
@@ -90,15 +92,18 @@ def cross_check(scenario: str, rate: float = 800) -> dict:
     """The plant and the JS sim on the same commands: from rest at zero to
     home, then the scenario about it. Its window (t from the scenario's
     start; poses as offsets from home) with the largest |MuJoCo − JS| and
-    amplitude per axis."""
+    amplitude per axis; `approach`: the same before it (rest, the move to
+    home and the hold; amplitude = home's offset from zero)."""
     p, host, run = _streamed(None, rate)
     trace = js_trace(scenario, p.home, rate)
     mj, limited = replay(trace, p, host, run)
     t = np.array([r["t"] for r in trace["log"]]) - trace["start"]
     keep = t >= -1e-9
+    err = np.abs(mj - np.array([r["pose"] for r in trace["log"]]))
     js, mj = np.array([r["pose"] for r in trace["log"]])[keep] - p.home, mj[keep] - p.home
     return {"t": t[keep].tolist(), "js": js.tolist(), "mj": mj.tolist(), "home": p.home.tolist(),
-            "err_max": np.abs(mj - js).max(0).tolist(), "amp": np.abs(js).max(0).tolist(), "limited": limited}
+            "err_max": err[keep].max(0).tolist(), "amp": np.abs(js).max(0).tolist(), "limited": limited,
+            "approach": {"err_max": err[~keep].max(0).tolist(), "amp": np.abs(p.home).tolist()}}
 
 
 def roll(ball: str, tilt_deg: float = 5.0, duration: float = 0.3) -> dict:
@@ -121,7 +126,7 @@ def roll(ball: str, tilt_deg: float = 5.0, duration: float = 0.3) -> dict:
 
 
 def bounce(ball: str, drop_mm: float = 30.0, duration: float = 0.5) -> dict:
-    """Ball dropped onto the plate held at home: gap below it over time."""
+    """Ball dropped onto the level plate where the plant boots (zero): gap below it over time."""
     p = Plant(ball)
     p.advance(SETTLE)
     p.place_ball(height_mm=drop_mm)

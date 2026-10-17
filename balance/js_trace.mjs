@@ -5,8 +5,8 @@
 // 0.3 s (simulate's default), moves to home along a min-jerk line in
 // APPROACH s, holds it HOLD s, then runs the scenario as offsets from home.
 // Prints {targets: [[t, pose] per host tick, t from the start of the run],
-//  log: [{t, pose}] (t from the end of the settle), dt, home, start (the
-// scenario's start on the log's clock)}: the pose each host tick sent,
+//  log: [{t, pose}] (t from the end of the settle), dt, home, settle, start
+// (the scenario's start on the log's clock)}: the pose each host tick sent,
 // scheduled as sim.js does (the first servo step at or after each 1/rate
 // tick), so another plant can be fed the very same commands.
 import { readFileSync } from 'node:fs';
@@ -20,8 +20,10 @@ const ZERO = [0, 0, 0, 0, 0, 0];
 const APPROACH = 0.5, HOLD = 0.5, start = APPROACH + HOLD; // s
 
 const [name, rate, logEvery] = [process.argv[2], +process.argv[3], +process.argv[4]];
-const home = (process.argv[5] ?? '').split(',').map(Number);
-if (!(home.length === 6 && home.every(Number.isFinite))) throw new Error(`home ${process.argv[5]}: want x,y,z,roll,pitch,yaw`);
+const fields = (process.argv[5] ?? '').split(','), home = fields.map(Number);
+if (fields.length !== 6 || fields.some((f) => !f.trim()) || !home.every(Number.isFinite)) {
+  throw new Error(`home ${process.argv[5]}: want x,y,z,roll,pitch,yaw`);
+}
 const sc = SCENARIOS[name];
 if (!sc || sc.disturb) throw new Error(`scenario ${name}: need one without a disturbance`);
 const minJerk = (u) => (u >= 1 ? 1 : u * u * u * (10 - 15 * u + 6 * u * u));
@@ -40,4 +42,4 @@ for (let s = 0, next = 0; s * servo.dt <= settle + start + sc.duration + 1e-12; 
     targets.push([t, t - settle < 0 ? ZERO : run(t - settle)]);
   }
 }
-console.log(JSON.stringify({ targets, log: res.log.map((r) => ({ t: r.t, pose: r.pose })), dt: servo.dt, home, start }));
+console.log(JSON.stringify({ targets, log: res.log.map((r) => ({ t: r.t, pose: r.pose })), dt: servo.dt, home, settle, start }));
