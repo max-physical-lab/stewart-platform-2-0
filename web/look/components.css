@@ -18,7 +18,9 @@
   transition-property: grid-template-rows, width, opacity, visibility;
   transition-duration: var(--fold-time), var(--fold-time), var(--fold-time), 0s;
   transition-timing-function: var(--fold-ease); }
-.fold > * { min-height: 0; }
+/* min-width: 0: what it holds never widens its column (a clamped line's
+   min-content is its whole text) */
+.fold > * { min-height: 0; min-width: 0; }
 .fold.x { interpolate-size: allow-keywords; width: fit-content; }
 .fold.shut { grid-template-rows: minmax(0, 0fr); opacity: 0; visibility: hidden;
   transition-delay: 0s, 0s, 0s, var(--fold-time); }
@@ -117,7 +119,7 @@ select { font: var(--text-ui-s) var(--font-ui); width: auto; }
 .card > h2 .btn { padding: 0 8px 1px; letter-spacing: 0; }
 
 /* meter: label | track with fill (and an optional limit tick) | value */
-.meter { display: grid; grid-template-columns: 52px 1fr minmax(70px, auto); gap: 8px; align-items: center; margin: 1px 0; }
+.meter { display: grid; grid-template-columns: 52px 1fr 13ch; gap: 8px; align-items: center; margin: 1px 0; }
 .meter .track { position: relative; height: 7px; background: var(--panel-track); border-radius: 2px; overflow: hidden; }
 .meter .fill { position: absolute; inset: 0 auto 0 0; background: var(--amber); border-radius: 2px; }
 .meter .fill.cool { background: var(--sky); } .meter .fill.alarm { background: var(--red); }
@@ -131,6 +133,24 @@ table.grid { width: 100%; border-collapse: collapse; font: var(--text-data) var(
 table.grid th { font-weight: normal; color: var(--panel-muted); text-align: right; padding: 1px 0 1px 6px; }
 table.grid td { text-align: right; padding: 1px 0 1px 6px; }
 table.grid th:first-child, table.grid td:first-child { text-align: left; padding-left: 0; color: var(--panel-muted); }
+
+/* ---------- stable readouts (control/readout.js prints the numbers) ----------
+   A live value never resizes or moves a box: a table's columns are fixed
+   (the label column --label wide, the rest shared), a meter's value column
+   is fixed, a one-line readout (.line) clips instead of wrapping, and a live
+   text (.keep1, .keep2: the status's sentence, ui.js note(lines)) keeps that
+   many lines, empty or not. */
+table.grid { table-layout: fixed; }
+table.grid tr:first-child > :first-child { width: var(--label, 8ch); }
+table.grid td, table.grid th { white-space: pre; overflow: hidden; }
+.line, .meter .val, .panel .big { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.line { min-height: 1lh; } /* empty, it keeps its line */
+.keep1, .keep2, .note:is(.keep1, .keep2):empty { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
+  white-space: pre-wrap; }
+.keep2 { height: 2lh; -webkit-line-clamp: 2; }
+.keep1 { height: 1lh; -webkit-line-clamp: 1; }
+.list.hits { height: calc(3 * 1.5em); overflow-y: auto; }
+.list.hits li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
 
 /* live camera window (control/eyecam.js): floats over the docks, dragged by its title */
 .eyecam { position: fixed; z-index: 3; padding: 7px 9px 8px; }

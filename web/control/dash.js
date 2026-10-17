@@ -15,6 +15,7 @@
 // limits (hello): rpmMax, the host's motor speed cap; torqueShare, the share
 // of the ceiling its planner may use (the meters' tick).
 import { stripChart } from './chart.js';
+import { num } from './readout.js';
 import { el, fold, shut } from './ui.js';
 
 const AXES = ['x', 'y', 'z', 'roll', 'pitch', 'yaw'];
@@ -50,31 +51,33 @@ function meter(label, klass, limit = null) {
 }
 
 // rows: [[label, cls]] × cols: header labels -> {root, set(r, values, rowDigits?)};
-// digits per column unless rowDigits is given
-function grid(cols, rows, digits) {
+// digits per column unless rowDigits is given; label: the label column's
+// width (ch). The columns are fixed (look/components.css): no value resizes one.
+function grid(cols, rows, digits, label) {
   const cells = rows.map(() => cols.map(() => el('td', {}, '–')));
-  const root = el('table', { class: 'grid' },
+  const root = el('table', { class: 'grid', style: `--label: ${label}ch` },
     el('tr', {}, el('th', {}, ''), ...cols.map((c) => el('th', {}, c))),
     ...rows.map(([label, cls], r) => el('tr', { class: cls }, el('td', {}, label), ...cells[r])));
   return {
     root,
     set: (r, values, rowDigits = null) => values.forEach((v, c) => {
       const d = rowDigits ?? digits[c] ?? digits[0];
-      put(cells[r][c], (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toFixed(d)); // no "-0.00"
+      put(cells[r][c], num(v, d));
     }),
   };
 }
 
 export function makeDash(right, bottom, { rpmMax, torqueShare }) {
   // ---- status ----
-  const word = el('div', { class: 'big' }, 'idle'), say = el('div', { class: 'say' }, '');
-  const detail = el('div', { class: 'muted' }, '');
-  const clock = el('div', { class: 'muted' }, ''), alarm = el('div', { class: 'alarm' }, '');
+  // fixed lines (look/components.css): the word, two each of say and detail, one of clock
+  const word = el('div', { class: 'big' }, 'idle'), say = el('div', { class: 'say keep2' }, '');
+  const detail = el('div', { class: 'muted keep2' }, '');
+  const clock = el('div', { class: 'muted line' }, ''), alarm = el('div', { class: 'alarm line' }, '');
   const status = panel('What’s happening', null, word, say, detail, clock, alarm);
 
   // ---- tracking: how far the machine is behind its command and its target ----
   const track = stripChart({ series: [{ color: '--amber' }, { color: '--sky' }], floor: 0.05, unit: 'mm' });
-  const trackNow = el('div', { class: 'muted' }, '');
+  const trackNow = el('div', { class: 'muted keep2' }, '');
   const tracking = [section('Tracking', el('span', {}, swatch('hot', 'to target'), swatch('cool', 'lag'))), track.root, trackNow];
 
   // ---- drives: per-leg load of the speed-dependent ceiling (tick: the
@@ -85,7 +88,7 @@ export function makeDash(right, bottom, { rpmMax, torqueShare }) {
     ...torque.map((m) => m.root), load.root];
 
   // ---- per-leg crank table: joint-space tracking ----
-  const cranks = grid(['crank °', 'error °', 'motor RPM'], LEGS.map((i) => [`L${i}`, '']), [2, 3, 0]);
+  const cranks = grid(['crank °', 'error °', 'motor RPM'], LEGS.map((i) => [`L${i}`, '']), [2, 3, 0], 3);
 
   // one panel, folded to its title on demand (the status stays in view)
   const toggle = el('button', { class: 'btn', title: 'collapse / expand' });
@@ -95,7 +98,7 @@ export function makeDash(right, bottom, { rpmMax, torqueShare }) {
   right.append(status, machine);
 
   // ---- bottom: pose strip and timeline ----
-  const pose = grid(AXES, [['target', 'hot'], ['command', ''], ['actual', 'cool'], ['lag', 'muted']], [2]);
+  const pose = grid(AXES, [['target', 'hot'], ['command', ''], ['actual', 'cool'], ['lag', 'muted']], [2], 8);
   const timeline = meter('time', '');
   const strip = panel('Pose', 'mm · deg', pose.root, timeline.root);
   bottom.append(strip);
@@ -105,17 +108,17 @@ export function makeDash(right, bottom, { rpmMax, torqueShare }) {
     cls(word, `big ${s.status.tone ?? ''}`);
     put(say, s.status.say ?? '');
     put(detail, s.status.detail ?? '');
-    put(clock, `t ${s.t.toFixed(2)} s`);
+    put(clock, `t ${num(s.t, 2)} s`);
 
     const toGoal = dist(s.pose, s.goal), lag = dist(s.pose, s.setpoint);
     track.push(s.t, [toGoal, lag]);
-    put(trackNow, `to target ${toGoal.toFixed(2)} mm ${ang(s.pose, s.goal).toFixed(2)}°`
-      + ` · lag ${lag.toFixed(3)} mm ${ang(s.pose, s.setpoint).toFixed(3)}°`);
+    put(trackNow, `to target ${num(toGoal, 2, 6)} mm ${num(ang(s.pose, s.goal), 2, 5)}°`
+      + ` · lag ${num(lag, 3, 6)} mm ${num(ang(s.pose, s.setpoint), 3, 5)}°`);
 
     const rpm = s.qd ? s.qd.map((w) => Math.abs(w) * s.ratio * RPM) : null;
     const deg = 180 / Math.PI;
     LEGS.forEach((i) => {
-      if (s.load) torque[i].set(s.load[i], `${(100 * s.load[i]).toFixed(0)} %`, s.load[i] > 0.95);
+      if (s.load) torque[i].set(s.load[i], `${num(100 * s.load[i], 0)} %`, s.load[i] > 0.95);
       else torque[i].set(0, '–');
       if (s.q) cranks.set(i, [s.q[i] * deg, (s.q[i] - s.qTarget[i]) * deg, rpm[i]]);
     });
@@ -146,7 +149,7 @@ export function makeDash(right, bottom, { rpmMax, torqueShare }) {
   // sticky: stays until the next alert (a session that stopped)
   let alarmTimer = 0, stuck = false;
   function alert(text, sticky = false) {
-    alarm.textContent = text;
+    alarm.textContent = alarm.title = text; // one line: the whole of it on hover
     stuck = sticky;
     clearTimeout(alarmTimer);
     if (!sticky) alarmTimer = setTimeout(() => { alarm.textContent = ''; }, ALARM_MS);

@@ -4,6 +4,10 @@
 // read when the chart is laid out (the panel tokens are the same in both
 // themes); drawing waits for the next animation frame, happens at most once
 // per frame, and reads no layout (the width comes from a ResizeObserver).
+// The scale grows at once but shrinks only once the data have stayed under
+// the smaller scale for HOLD seconds: an axis flipping between 5 and 10 at
+// every bump is noise.
+const HOLD = 1; // s of data time
 const nice = (x) => { // 1, 2, 5 × 10ⁿ at or above x
   const p = 10 ** Math.floor(Math.log10(x)), m = x / p;
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
@@ -16,7 +20,7 @@ export function stripChart({ series, span = 4, height = 112, floor = 0.1, unit =
   const canvas = document.createElement('canvas');
   canvas.style.height = `${height}px`;
   const data = []; // [t, v0, v1, …]
-  let pending = 0, w = 0, token = null;
+  let pending = 0, w = 0, token = null, scale = 0, below = null; // below: data time the data fell under scale
   const redraw = () => { pending ||= requestAnimationFrame(draw); };
   const restyle = () => {
     const css = getComputedStyle(document.documentElement), at = new Map();
@@ -35,7 +39,11 @@ export function stripChart({ series, span = 4, height = 112, floor = 0.1, unit =
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     const t1 = data.length ? data[data.length - 1][0] : 0, t0 = t1 - span;
-    const top = nice(Math.max(floor, ...data.flatMap((r) => r.slice(1).filter(Number.isFinite).map(Math.abs))));
+    const want = nice(Math.max(floor, ...data.flatMap((r) => r.slice(1).filter(Number.isFinite).map(Math.abs))));
+    if (want >= scale || !data.length) below = null;
+    else if (below === null) below = t1;
+    if (below === null || t1 - below >= HOLD) { scale = want; below = null; }
+    const top = scale;
     // plot box: unit above the axis labels (left), seconds before now below
     const L = 30, R = 4, T = 16, B = 14, pw = w - L - R, x = (t) => L + ((t - t0) / span) * pw;
     const y = (v) => T + (1 - v / top) * (h - T - B);

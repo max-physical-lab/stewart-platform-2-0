@@ -10,6 +10,7 @@ import { makeBall } from '../ball.js';
 import { cameraCard, centerBetweenDocks } from '../control/camera.js';
 import { eyeCam } from '../control/eyecam.js';
 import { makeGhost } from '../control/ghost.js';
+import { num } from '../control/readout.js';
 import { button, buttons, card, checkbox, el, note, select, slider } from '../control/ui.js';
 import { makePlayer } from './player.js';
 import { runPlot } from './plot.js';
@@ -34,7 +35,7 @@ async function main() {
 
   // ---- readout (dark panel) ----
   const word = el('div', { class: 'big' }, '–'), say = el('div', { class: 'say' }, '');
-  const now = el('div', { class: 'muted' }, ''), facts = el('div', { class: 'muted' }, '');
+  const now = el('div', { class: 'muted keep2' }, ''), facts = el('div', { class: 'muted' }, '');
   const plot = runPlot({ settleMm: SETTLE_MM, onSeek: (s) => { player.pause(); player.seek(s); } });
   right.append(el('section', { class: 'panel' }, el('h2', {}, 'What happened',
     el('small', {}, el('span', { class: 'cool' }, '— ball '), el('span', { class: 'hot' }, '— host’s estimate'))),
@@ -53,9 +54,9 @@ async function main() {
     const tilt = Math.hypot(s.setpoint[3], s.setpoint[4]);
     const settle = run.metrics.settle;
     put(word, s.ended ? 'done' : settle !== null && s.t >= settle ? 'settled' : 'balancing');
-    put(now, `t ${s.t.toFixed(3)} s · ball ${r.toFixed(1)} mm from target`
-      + `${s.est ? ` · estimate off by ${Math.hypot(s.est.pos[0] - s.truth[0], s.est.pos[1] - s.truth[1]).toFixed(2)} mm` : ''}`
-      + ` · tilt ${tilt.toFixed(1)}°`);
+    const off = s.est ? Math.hypot(s.est.pos[0] - s.truth[0], s.est.pos[1] - s.truth[1]) : null;
+    put(now, `t ${num(s.t, 3, 6)} s · ball ${num(r, 1, 5)} mm from target · estimate off by ${num(off, 2, 5)} mm`
+      + ` · tilt ${num(tilt, 1, 4)}°`);
   });
   const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 

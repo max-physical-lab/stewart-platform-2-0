@@ -4,12 +4,13 @@
 // fraction of the fastest move the drives allow (100 % = the plan's T_min).
 // Go needs a target that was checked collision-free (the straight path between
 // is not checked); it checks first when the verdict is missing.
+import { num } from './readout.js';
 import { button, buttons, card, note, slider } from './ui.js';
 
 // running() -> the host is connected; go(target, speed) sends the move.
 export function movePanel({ running, go: send, getTarget, check }) {
   let verdict = null, pendingGo = false, plan = null;
-  const status = note(), info = note();
+  const status = note(1), info = note(2); // live lines: Go's progress, its plan
   const speed = slider({ label: 'speed', unit: '%', min: 5, max: 100, step: 5, value: 60, onInput: () => {} });
 
   function go() {
@@ -34,10 +35,10 @@ export function movePanel({ running, go: send, getTarget, check }) {
       plan = p;
       const b = p.binding ? `${p.binding.kind} limit, leg ${p.binding.leg}` : 'already there';
       info.set(`T ${(p.T * 1e3).toFixed(0)} ms (fastest ${(p.Tmin * 1e3).toFixed(0)} ms, ${b})`);
-      status.set('moving 0 %'); // a move shorter than a frame is never seen in progress
+      status.set(`moving ${num(0, 0, 3)} %`); // a move shorter than a frame is never seen in progress
     },
     progress: (m) => {
-      if (m) status.set(`moving ${(100 * m.progress).toFixed(0)} %`);
+      if (m) status.set(`moving ${num(100 * m.progress, 0, 3)} %`);
       else if (plan && status.root.textContent.startsWith('moving')) status.set('arrived', 'ok');
     },
     failed: (msg) => { pendingGo = false; status.set(msg, 'bad'); }, // this page's Go, refused

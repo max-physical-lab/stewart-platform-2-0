@@ -26,21 +26,23 @@ const nearText = (n) => `${n.d.toFixed(2)} mm · ${pairText(n.a, n.b)}`;
 export function inspectPanel(app, getPose, { onResult = () => {}, focus = () => {}, onShow = () => {} } = {}) {
   const { collision, parts, rig } = app;
   const heat = makeHeat(app);
-  const item = (text, at) => el('li', { title: 'look at it', onclick: () => focus(at) }, text);
+  const item = (text, at) => el('li', { title: `${text} · look at it`, onclick: () => focus(at) }, text);
   let pattern = '**', ghost = false, gen = 0; // gen: a deferred check from before clear() is dropped
 
-  const result = note(), list = el('ul', { class: 'list hits' });
-  // the legend is drawn from the heat map's own scale: the two cannot disagree
+  const result = note(2), list = el('ul', { class: 'list hits' }); // both keep their height
+  // the legend is drawn from the heat map's own scale: the two cannot disagree;
+  // hidden, it keeps its place (the card's height stays)
   const scale = heat.scale();
-  const legend = el('div', { class: 'heat-legend', hidden: '' },
+  const legend = el('div', { class: 'heat-legend', style: 'visibility: hidden' },
     el('div', { class: 'ramp', style: `background:${scale.gradient}` }), el('div', { class: 'ticks' },
       ...scale.ticks.map(([t, x]) => el('span', { style: `left:${x.toFixed(1)}%` }, t))));
+  const showLegend = (on) => { legend.style.visibility = on ? '' : 'hidden'; };
   function check() {
     const my = ++gen;
     result.set('checking…');
     list.replaceChildren();
     heat.clear();
-    legend.hidden = true;
+    showLegend(false);
     // let the line paint first: the first check also builds the collision meshes
     setTimeout(() => {
       if (my !== gen) return;
@@ -57,7 +59,7 @@ export function inspectPanel(app, getPose, { onResult = () => {}, focus = () => 
       // near misses too: the heat map paints them either way
       list.replaceChildren(...rep.collisions.map((c) => item(hitText(c), c.at)),
         ...rep.near.slice(0, 5).map((x) => item(nearText(x), x.at)));
-      legend.hidden = !(n || rep.near.length);
+      showLegend(n || rep.near.length);
       // painted in slices between frames (heat.js); a clear() or a new check stops it
       heat.show(rep).then((h) => { if (h) legend.title = `${h.facets} heat facets on ${h.parts} parts, ${h.ms} ms`; },
         (e) => { if (my === gen) result.set(`${text} · heat map failed: ${e.message}`, 'warn'); });
@@ -70,7 +72,7 @@ export function inspectPanel(app, getPose, { onResult = () => {}, focus = () => 
     result.set('');
     list.replaceChildren();
     heat.clear();
-    legend.hidden = true;
+    showLegend(false);
     onResult(null);
   }
 

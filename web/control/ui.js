@@ -117,8 +117,15 @@ export function foldable(kind, title, key, open, ...children) {
   return root;
 }
 
-// A status line whose tone (ok / bad / warn / '') can change.
-export function note() {
-  const p = el('p', { class: 'note' });
-  return { root: p, set: (text, tone = '') => { p.textContent = text; p.className = `note ${tone}`; } };
+// A status line whose tone (ok / bad / warn / '') can change. lines (1 | 2):
+// a live note that keeps that many lines, empty or not, so the card does not
+// change height as it changes (longer text is clipped; its title has it all).
+export function note(lines = 0) {
+  const base = lines ? `note keep${lines}` : 'note';
+  const p = el('p', { class: base });
+  return { root: p, set: (text, tone = '') => {
+    p.textContent = text;
+    p.className = `${base} ${tone}`;
+    if (lines) p.title = text;
+  } };
 }
