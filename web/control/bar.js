@@ -19,7 +19,7 @@ const store = {
 // onMode(id) when a mode is chosen here (select); show(id) marks one chosen
 // elsewhere (another page) without it. onToggle(id, on) when a toggle is
 // flipped here; set(id, on) shows a state from elsewhere without it;
-// enable(id, on) greys a toggle out.
+// enable(id, on) greys a toggle out; lock(on) greys the mode pills out.
 export function makeBar(root, { modes, toggles, onMode, onToggle }) {
   const pill = (label, title, onclick) => el('button', { class: 'pill', title, onclick }, label);
   const modePills = new Map(modes.map(([id, label, title]) => [id, pill(label, title, () => select(id))]));
@@ -72,5 +72,6 @@ export function makeBar(root, { modes, toggles, onMode, onToggle }) {
   root.append(...modeRow, ...togglePills, theme);
   return { select, show: mark, on: (id) => state.get(id),
     set: (id, on) => { state.set(id, on); toggleOf.get(id).classList.toggle('on', on); },
-    enable: (id, on) => { toggleOf.get(id).disabled = !on; } };
+    enable: (id, on) => { toggleOf.get(id).disabled = !on; },
+    lock: (on) => { for (const p of modePills.values()) p.disabled = on; } }; // no mode while the machine is not on
 }

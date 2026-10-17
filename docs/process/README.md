@@ -167,3 +167,7 @@
 | 151 | ![](151-control-balance-random-drop.jpg) | Random 從驗證過的範圍（`balance/montecarlo.py` DROP）均勻抽一次投球：x −11.6、y 11.4、高 23.7 mm、側向 126 mm/s 朝 284°，0.45 s 接住；投球機的滑桿顯示抽到的值（以 0.1 截斷，仍在範圍內） |
 | 152 | ![](152-control-mode-groups-phone.jpg) | 手機寬度（375 px）：模式列分成兩組膠囊（AUTO：Balance；MANUAL：Script、Move、Stream），兩組都在第一列，切換按鈕在第二列，左側欄仍在兩列之下；Balance 模式下只剩投球機卡片 |
 | 153 | ![](153-control-pitcher-merged-random.jpg) | 投球機併入主線後（取代 Ball 卡，主機端瞄準投球 `host/world.py aimed` 與 frame `host.cam`）：Balance 模式 Random 抽到 x −34.3、y −47.2、高 26.8 mm、側向 198 mm/s，0.9 mm 內 settling；Ball 面板真值／估計曲線、傾角 3.5° 對上限 12°、相機 seen (638, 479) px 23 ms 前；頂板上方的半透明球是下一投的瞄準草圖（釋放點）。rt 0.49 是因背景同時跑 npm test |
+| 154 | ![](154-control-cold-start-off.jpg) | 冷啟動（虛擬 G474 開機、驅動器未致能）：Power 卡 off、六顆驅動器燈滅，平台靠重力癱在 R1 機械止擋上（z −20.31 mm），模式膠囊全部停用、不畫 ghost；開機時 G474 用 0x35 讀數 + 落地窗圈數定出每軸原點 |
+| 155 | ![](155-control-enabled-move-home.jpg) | Enable 後原地保持（resynced：主機目標＝量到的姿態），Move → Go 回 home：259 ms 到位、誤差 0.01 mm，狀態 at target；安全層在 Go 時以網格驗證整段直線（從止擋上的姿態出發，起點本身的邊界不再誤報 at the limit） |
+| 156 | ![](156-control-stopped-f7.jpg) | Stop（F7 煞停）：六軸 stopped、在原地保持，模式回 idle、膠囊停用；Enable 可從這裡恢復、Release 放手 |
+| 157 | ![](157-control-released-falls-back.jpg) | Release：驅動器停用，物理模擬讓平台自然倒回止擋（z −20.31 mm），主機編碼器讀數跟著下來（command＝actual），狀態回 off |

@@ -4,10 +4,12 @@
 // simulated world's only where the real machine has nothing to say (rt).
 //
 // status(frame, {mode, goal, target, settle}) -> {text, say, detail, tone}
-//   mode: the page's mode (script | stream | move | balance); goal: the
+//   mode: the page's mode (idle | script | stream | move | balance); goal: the
 //   operator's target pose (stream, move); target: where the balancer keeps
 //   the ball (plate frame mm) and settle (mm: this close is balanced), both
 //   hello.balance.
+import { powerView } from './power.js';
+
 export const SETTLED = 0.05; // mm and deg: closer counts as there (the servos' P droop is ~0.02 mm)
 
 const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < SETTLED
@@ -20,6 +22,8 @@ export function detail(f) {
 
 export function status(f, { mode, goal = null, target, settle }) {
   const h = f.host, d = detail(f);
+  if (h.power && h.power.state !== 'on') return { ...powerView(h.power), detail: d }; // no mode drives it
+  if (mode === 'idle') return { text: 'holding', tone: 'cool', detail: d, say: 'on, holding where it stands: pick a mode' };
   if (h.unreachable) return { text: 'holding', tone: 'alarm', detail: d,
     say: 'a leg cannot reach the commanded pose: the host keeps sending the last reachable one' };
   if (h.blocked) return { text: 'holding', tone: 'alarm', detail: d,
@@ -43,6 +47,8 @@ export function status(f, { mode, goal = null, target, settle }) {
       ? { text: 'balanced', tone: 'fine', detail: d, say: `ball ${r.toFixed(1)} mm from the target, ${v.toFixed(0)} mm/s` }
       : { text: 'balancing', tone: 'hot', detail: d, say: `ball ${r.toFixed(1)} mm from the target, ${v.toFixed(0)} mm/s` };
   }
+  if (h.limit) return { text: 'at the limit', tone: 'hot', detail: d,
+    say: `the target is outside the motion space: the host goes as far as it can (${h.limit})` };
   if (h.move) return { text: `moving ${(100 * h.move.progress).toFixed(0)} %`, tone: 'hot', detail: d,
     say: 'minimum-jerk move: zero speed and acceleration at both ends, timed by the busiest drive' };
   if (goal && near(h.pose, goal)) return { text: 'at target', tone: 'fine', detail: d,

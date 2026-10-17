@@ -17,13 +17,14 @@ from host.server import make_app
 def live(rig_json):
     """A session driven by hand, without its thread: commands, then simulated time."""
     out = []
-    s = Live(rig_json, out.append)
+    s = Live(rig_json, out.append, powered=True)  # booted, on at home
     s.out = out
     return s
 
 
 def _run(live: Live, seconds: float) -> dict:
     live.runner.advance(live.plant.t + seconds)
+    live._power()  # as the session loop does after each chunk
     return live._frame()
 
 
@@ -55,10 +56,10 @@ def test_switching_stream_and_move_keeps_the_motion_going(live):
         live._apply({"type": "stream", "pose": [0] * 6})
     while live.motion.filter.moving():
         _run(live, 0.1)
-    live._apply({"type": "move", "target": [0, 0, 0, 30, 0, 0], "speed": 1}, page=8)
+    live._apply({"type": "move", "target": [0, 0, 0, 8, 0, 0], "speed": 1}, page=8)  # inside the motion space
     _run(live, 0.05)
     live._apply({"type": "mode", "mode": "stream"})  # mid-move: taken over at the move's velocity
-    live._apply({"type": "stream", "pose": [0, 0, 0, 30, 0, 0]}, page=8)
+    live._apply({"type": "stream", "pose": [0, 0, 0, 10, 0, 0]}, page=8)
     assert abs(live.motion.filter.v[3]) > 1  # deg/s, not from rest
     _run(live, 1.0)
 
@@ -115,6 +116,29 @@ def test_balance_catches_an_aimed_drop_and_reports_its_camera(live):
     assert np.abs(_run(live, 1.5)["host"]["setpoint"][3:5]).max() < 1e-6  # nothing to balance: level
     live._apply({"type": "mode", "mode": "stream"})
     assert "cam" not in _run(live, 0.0)["host"]  # only Balance has a camera to report
+
+
+def test_a_cold_machine_lies_off_until_enabled_and_falls_back_when_released(rig_json):
+    s = Live(rig_json, lambda m: None)
+    f = _run(s, 0.05)
+    assert f["host"]["power"]["state"] == "off" and f["sim"]["world"][2] < -15  # on its stops
+    with pytest.raises(ValueError, match="off: Enable"):
+        s._apply({"type": "mode", "mode": "stream"})
+    s._apply({"type": "power", "action": "enable"})
+    f = _run(s, 0.2)
+    assert f["host"]["power"] == {"state": "on", "drives": ["on"] * 6, "fault": None} and f["host"]["mode"] == "idle"
+    s._apply({"type": "mode", "mode": "move"})
+    s._apply({"type": "move", "target": [0] * 6, "speed": 1})
+    assert abs(_run(s, 1.5)["sim"]["world"][2]) < 0.05  # home
+    s._apply({"type": "power", "action": "stop"})
+    f = _run(s, 0.2)
+    assert f["host"]["power"]["state"] == "stopped" and f["host"]["mode"] == "idle"
+    s._apply({"type": "power", "action": "release"})
+    f = _run(s, 1.0)
+    assert f["host"]["power"]["state"] == "off" and f["sim"]["world"][2] < -15  # fell back
+    assert abs(f["host"]["pose"][2] - f["sim"]["world"][2]) < 0.1  # the host's encoders follow it down
+    with pytest.raises(ValueError, match="not while off"):
+        s._apply({"type": "power", "action": "release"})
 
 
 def test_bad_commands_are_refused(live):

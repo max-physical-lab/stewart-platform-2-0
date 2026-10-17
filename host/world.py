@@ -15,6 +15,7 @@ from balance.scenarios import DROP, DROP_V
 BALL_ACTIONS = ("place", "drop", "flick", "push", "remove")
 PLAIN = (40.0, 30.0, 120.0)  # an unaimed drop: within mm of the center, mm high, mm/s rolling inward (within DROP)
 FLICK = 400.0  # mm/s sideways
+LOST_MM = 100.0  # a ball this far below the plate top has fallen off
 PUSH, PUSH_S = 0.6, 0.5  # m/s² of rolling (600 mm/s²) for 0.5 s, horizontal, fixed in the world
 
 
@@ -75,3 +76,11 @@ def script_push(runner, run, running) -> None:
     start = run.t0 + run.home.T
     for t, f in ((start + t0, np.asarray(w, float)), (start + t1, 0.0)):
         runner.at(t, lambda p, f=f: p.wrench.__setitem__(slice(None), f) if running() else None)
+
+
+def fell(plant) -> bool:
+    """A ball off the plate is taken out of the world (parked): True then."""
+    if plant.placed and plant.ball_state()["pos"][2] < -LOST_MM:
+        plant.park_ball()
+        return True
+    return False

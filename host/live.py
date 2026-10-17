@@ -7,30 +7,12 @@ A thread runs host + SimMachine + camera (host/runner.py) in chunks: each
 cannot keep up, simulated time runs slower (rt < 1) instead of skipping
 steps. Commands from the pages are applied between chunks, on the session
 thread (a bad one is answered with an error and changes nothing else);
-frames (~60 Hz) go out through `emit`. A failing step or frame restarts at
-home (an error); failing again within RETRY s of simulated time stops the
-session (fatal).
+frames (~60 Hz) go out through `emit`. The machine powers up cold: off,
+lying on its stops (host/firmware.py); a failing step or frame rebuilds it
+as it was (on at home, or cold), an error; failing again within RETRY s of
+simulated time stops the session (fatal).
 
-The pages speak to the host as they would to the real one; what only a
-simulation has is kept apart, so the real machine drops it and nothing else:
-- host commands: {type: mode, mode: idle|stream|move|script|balance},
-  {type: stream, pose}, {type: move, target, speed}, {type: script, name},
-  {type: stopScript} (only while a script runs). Modes: idle (hold), stream
-  and move (host/motion.py; switching between them keeps the motion going),
-  script (host/scripts.py: a move home, then the trajectory), balance
-  (host/modes.py with balance/control.py);
-- sim actions, {type: sim, action, ...}: what a hand or the simulator does
-  on the real machine's side (host/world.py): place, drop, flick, push,
-  remove the ball (in any mode; only balance keeps it there; a drop may be
-  aimed: xy, height, v within hello.sim.drop), kind
-  (golf|pingpong: a new plant at home, the mode kept), timescale (k,
-  0 < k <= MAX_K), reset (likewise). A script's push acts on the plant, at
-  simulated times fixed when the script starts.
-Each command comes from a page (`command(msg, page)`); what answers it goes
-to that page only ({to: page, ...}): refused {re: its type, message} and
-planned {T, Tmin, binding}. Everything else goes to every page: hello and
-frames (host/report.py) and error {message, fatal?, restarted?} (the
-world's or the session's: a ball off the plate, a restart).
+The protocol (commands, replies, hello, frames) is host/report.py's.
 """
 
 from __future__ import annotations
@@ -45,6 +27,7 @@ import numpy as np
 
 from balance.ball import BALLS
 from balance.control import Balancer, ControlSpec, pivot
+from balance.drive import TICK as DRIVE_TICK
 from balance.plant import Plant
 from balance.scenarios import lag
 from balance.sensor import Sensor
@@ -56,6 +39,7 @@ from .motion import Motion, as_pose
 from .plan import RPM_MAX, plan_move
 from . import report, world
 from .runner import Runner
+from .safety import Safety
 from .scripts import SCRIPTS, ScriptRun
 
 RATE = 800.0  # Hz, host ticks
@@ -63,28 +47,31 @@ FRAME = 1 / 60  # s of wall time between frames
 TICK = 0.004  # s of wall time per chunk
 MAX_CHUNK = 0.05  # s of simulated time per chunk at most
 RETRY = 1.0  # s of simulated time a restart must survive
-LOST_MM = 100.0  # a ball this far below the plate top has fallen off
-SKEW = (1.7e-3, 2.8e-3)  # s, a drive's command delay (bench, one drive; six together: mechanics.md E8)
+DRIFT = 0.005  # a drive's clock off by up to ±0.5 % (bench: +0.35 % on one, controller-g474.md §3)
 MODES = ("idle", "stream", "move", "script", "balance")
 MAX_K = 4.0  # fastest timescale
 SPEC = ControlSpec()  # the balancer's
 RT_EMA = 0.1  # weight of the newest frame interval in the reported rt
 # what _build replaces
-SESSION = ("ball", "plant", "host", "sensor", "runner", "lag", "mode", "target_by", "rt", "rt_sim", "rt_wall")
+SESSION = ("ball", "plant", "host", "sensor", "runner", "lag", "mode", "target_by", "rt", "rt_sim", "rt_wall",
+           "resynced")
+LANDING = 1.5  # s an unpowered machine is left to fall onto its stops before it boots
 
 
 class Live:
     rate, spec = RATE, SPEC
 
-    def __init__(self, rig: dict, emit, ball: str = "golf"):
+    def __init__(self, rig: dict, emit, ball: str = "golf", powered: bool = False):
         self.rig, self._out, self.ball = rig, emit, ball
         self.inbox: queue.Queue = queue.Queue()
         self.k = 1.0
         self.rng = np.random.default_rng()
         self.motion: Motion | None = None
+        self.safety: Safety | None = None  # the motion space (a node process): started once
+        self.lags, self.landed = {}, {}  # per ball: the fitted lag; the state an unpowered machine falls to
         self._stop = threading.Event()
         self.thread = threading.Thread(target=self._loop, name="live", daemon=True)
-        self._build(ball)  # here, not on the thread: hello() needs it
+        self._build(ball, powered)  # here, not on the thread: hello() needs it
 
     # ---- the pages' side ----
     def start(self) -> None:
@@ -106,22 +93,35 @@ class Live:
         return report.hello(self)
 
     # ---- the session thread ----
-    def _build(self, ball: str) -> None:
-        """A new machine at home with `ball`, idle; all or nothing (a failure keeps the old one)."""
+    def _build(self, ball: str, powered: bool) -> None:
+        """A new machine with `ball`, idle; all or nothing (a failure keeps the old one). Powered:
+        booted, on at home; else just powered up: off, lying on its stops where it fell."""
         if ball not in BALLS:
             raise ValueError(f"ball {ball!r}: one of {list(BALLS)}")
-        # each drive takes a command 1.7–2.8 ms late, by its own tick phase (controller-g474.md §3)
-        p = Plant(ball, td=self.rng.uniform(SKEW[0], SKEW[1], 6))
+        # each drive serves frames off its bus on its own tick: own phase, own clock (balance/drive.py)
+        clocks = [(DRIVE_TICK * (1 + self.rng.uniform(-DRIFT, DRIFT)), self.rng.uniform(0, DRIVE_TICK)) for _ in range(6)]
+        if powered:
+            p = Plant(ball, clocks=clocks)
+            machine = SimMachine(p, speed=RPM_MAX)
+        else:  # the factory calibration knows the landing pose (controller-g474.md §6 step 3)
+            p = Plant(ball, clocks=clocks, powered=False, abs0=self.rng.uniform(0, 2 * np.pi, 6))
+            if ball in self.landed:  # the same fall again: where it ended (deterministic)
+                p.restore(*self.landed[ball])
+            else:
+                p.advance(LANDING)
+                self.landed[ball] = p.snapshot()
+            machine = SimMachine(p, speed=RPM_MAX, land=p.cranks()[0] - p.q0)
         host = Host(p.rig, RATE)
         sensor = Sensor(p)
-        runner = Runner(host, SimMachine(p, speed=RPM_MAX), sensor)
+        runner = Runner(host, machine, sensor)
         motion = self.motion or Motion(self.rig, RATE)  # its models take a second: kept
-        tau = lag(ball)  # fitted once per ball (~1 s): here, not when balance starts
+        self.safety = self.safety or Safety(p.signature)  # refuses a plant built for another space
+        tau = self.lags[ball] = self.lags.get(ball) or lag(ball)  # fitted once per ball (~1 s)
         self.ball, self.plant, self.host, self.sensor, self.runner, self.motion, self.lag = (
             ball, p, host, sensor, runner, motion, tau)
         motion.plan = None
         motion.filter.reset(np.zeros(6))
-        self.mode, self.target_by = "idle", None
+        self.mode, self.target_by, self.resynced = "idle", None, 0
         self.rt, self.rt_sim, self.rt_wall = self.k, 0.0, 0.0
 
     def _set_mode(self, mode: str) -> None:
@@ -129,6 +129,8 @@ class Live:
         if mode not in MODES:
             raise ValueError(f"mode {mode!r}: one of {MODES}")
         h, p = self.host, self.plant
+        if mode != "idle" and h.power != "on":
+            raise ValueError(f"the machine is {h.power}: Enable it first")
         if mode in ("stream", "move"):
             new = self.motion
         elif mode == "balance":
@@ -137,6 +139,7 @@ class Live:
         else:
             new = Hold(h.setpoint)
         if new is self.motion and h.mode is not self.motion:  # between stream and move it carries on
+            self.safety.start(h.setpoint)
             self.motion.plan = None
             self.motion.filter.reset(h.setpoint)
             self.target_by = None
@@ -155,8 +158,9 @@ class Live:
             m = self.motion
             saved = {k: getattr(self, k) for k in SESSION}, m.plan, copy.copy(m.filter)  # reset() rebinds its arrays
             try:
-                self._build(msg["kind"] if act == "kind" else self.ball)
-                self._set_mode(saved[0]["mode"])
+                on = act == "kind" and self.host.power == "on"  # a new ball, the machine as it was; reset: power-cycled
+                self._build(msg["kind"] if act == "kind" else self.ball, on)
+                self._set_mode(saved[0]["mode"] if on else "idle")
             except Exception:
                 self.__dict__.update(saved[0])
                 m.plan, m.filter = saved[1], saved[2]
@@ -173,7 +177,7 @@ class Live:
         elif kind == "stream":
             if self.mode != "stream":
                 raise ValueError("stream: switch to Stream first")
-            self.motion.stream(as_pose(msg["pose"]))
+            self.motion.stream(self.safety.stream(as_pose(msg["pose"])))  # as far as the space lets it
             self.target_by = page
         elif kind == "move":
             if self.mode != "move":
@@ -181,7 +185,10 @@ class Live:
             speed = float(msg["speed"])
             if not 0 < speed <= 1:
                 raise ValueError(f"speed {msg['speed']!r}: want 0 < speed ≤ 1 (of the fastest move)")
-            plan = self.motion.move(h.setpoint, as_pose(msg["target"]), speed)
+            target = as_pose(msg["target"])
+            if self.motion.plan is None and not self.motion.filter.moving():
+                self.safety.move(h.setpoint, target)  # refused out of the space (moving: refused below)
+            plan = self.motion.move(h.setpoint, target, speed)
             self.target_by = page
             self.emit({"type": "planned", "to": page, "T": plan.T, "Tmin": plan.Tmin, "binding": plan.binding})
         elif kind == "script":
@@ -199,6 +206,8 @@ class Live:
                 raise ValueError("Stop: no script is running")
             self.plant.wrench[:] = 0
             h.mode = Hold(h.setpoint)
+        elif kind == "power":
+            self.runner.machine.power(msg["action"])
         elif kind == "sim":
             self._sim(msg)
         else:
@@ -216,12 +225,17 @@ class Live:
             except Exception as e:  # noqa: BLE001 — refused, reported; the session goes on
                 self.emit({"type": "refused", "to": page, "re": re, "message": f"failed: {type(e).__name__}: {e}"})
 
-    def _world(self) -> None:
-        """The simulated world between chunks: a ball off the plate."""
-        p = self.plant
-        if p.placed and p.ball_state()["pos"][2] < -LOST_MM:
-            p.park_ball()
-            self.emit({"type": "error", "message": "the ball fell off the plate"})
+    def _power(self) -> None:
+        """The mode follows the machine's power: none while it is not on, and
+        after it comes on the host holds where it stands (host/host.py)."""
+        h = self.host
+        if h.resynced != self.resynced or (h.power != "on" and self.mode != "idle"):
+            self.resynced = h.resynced
+            if self.mode != "idle":
+                self.plant.wrench[:] = 0
+                self.mode, self.target_by = "idle", None
+                if h.power != "on":
+                    h.mode = Hold(h.setpoint)
 
     def _loop(self) -> None:
         wall_last = last_frame = time.perf_counter()
@@ -235,8 +249,10 @@ class Live:
             t0 = self.plant.t
             due = min(t0 + wall * self.k, t0 + MAX_CHUNK)
             try:
-                self._world()
+                if world.fell(self.plant):
+                    self.emit({"type": "error", "message": "the ball fell off the plate"})
                 self.runner.advance(due)
+                self._power()
                 self.rt_sim += self.plant.t - t0
                 self.rt_wall += wall
                 if now - last_frame >= FRAME:
@@ -247,10 +263,10 @@ class Live:
                     self.emit({"type": "error", "message": f"simulation stopped (failed twice): {e}",
                                "fatal": True})
                     return
-                mode = self.mode
+                mode, on = self.mode, self.host.power == "on"
                 try:
-                    self._build(self.ball)
-                    self._set_mode(mode)
+                    self._build(self.ball, on)
+                    self._set_mode(mode if on else "idle")
                 except Exception as e2:  # noqa: BLE001 — cannot even start again
                     self.emit({"type": "error", "message": f"simulation stopped (restart failed): {e2}", "fatal": True})
                     return

@@ -1,0 +1,63 @@
+// Power card (top of the left dock, every mode): the machine's power as the
+// host reports it (frame host.power: the firmware's state, each drive's,
+// the fault; host/firmware.py) and its four commands — Enable, Release,
+// Stop (E-stop: F7, braked and holding), Clear (after a fault). Which ones a
+// state takes is the firmware's rule (CAN); the host refuses the rest anyway.
+// While the machine is not on, no mode drives it: the mode pills wait.
+import { button, buttons, card, el, note } from './ui.js';
+
+export const CAN = {
+  enable: ['off', 'stopped'], release: ['on', 'stopped'],
+  stop: ['on', 'enabling', 'fault'], clear: ['fault'],
+};
+
+// power {state, drives, fault} -> {text, tone, say}: pure (status.js uses it too).
+export function powerView(p) {
+  switch (p.state) {
+    case 'booting': return { text: 'booting', tone: 'cool', say: 'configuring the drives, finding where each crank lies' };
+    case 'off': return { text: 'off', tone: 'cool',
+      say: 'drives disabled: the platform rests where it fell. Enable holds it there, then pick a mode' };
+    case 'enabling': return { text: 'enabling', tone: 'hot', say: 'each drive: zero here, enable, hold here' };
+    case 'on': return { text: 'on', tone: 'fine', say: 'the host drives it: 800 Hz crank angles' };
+    case 'stopped': return { text: 'stopped', tone: 'hot',
+      say: 'braked and holding (F7). Enable resumes from here; Release lets it down' };
+    case 'clearing': return { text: 'clearing', tone: 'hot',
+      say: 'the tripped drive re-enables itself 1.4 s after 0x3D, then is zeroed where it stands' };
+    case 'fault': return { text: 'fault', tone: 'alarm', say: `${p.fault ?? 'fault'}; the other legs hold. Clear` };
+    default: return { text: p.state, tone: 'alarm', say: 'unknown state' };
+  }
+}
+
+// send(msg): to the host (link.js).
+export function powerCard(send) {
+  const state = el('span', { class: 'big' }, '–'), say = el('p', { class: 'hint' }, '');
+  const legs = el('div', { class: 'legs' });
+  const status = note();
+  const act = (label, action, title, primary = false) =>
+    Object.assign(button(label, () => { status.set(''); send({ type: 'power', action }); }, primary), { title });
+  const btn = {
+    enable: act('Enable', 'enable', 'zero each drive where it stands, enable it, hold there', true),
+    release: act('Release', 'release', 'disable the drives at rest: the platform falls onto its stops'),
+    stop: act('Stop', 'stop', 'E-stop: brake every drive to rest (F7) and hold'),
+    clear: act('Clear', 'clear', 'clear a stall trip (0x3D): the drive re-enables in 1.4 s'),
+  };
+  btn.stop.classList.add('danger');
+  let last = '';
+
+  return {
+    root: card('Power', state, say, legs, buttons(...Object.values(btn)), status.root),
+    // host.power {state, drives, fault} | undefined (a host without power)
+    frame(p) {
+      const key = p ? `${p.state}|${p.drives.join()}|${p.fault}` : '';
+      if (key === last) return;
+      last = key;
+      const v = p ? powerView(p) : { text: '–', tone: '', say: '' };
+      state.textContent = v.text;
+      state.className = `big ${v.tone}`;
+      say.textContent = v.say;
+      legs.replaceChildren(...(p?.drives ?? []).map((d, i) => el('span', { class: `leg ${d}`, title: d }, `L${i}`)));
+      for (const [a, b] of Object.entries(btn)) b.disabled = !p || !CAN[a].includes(p.state);
+    },
+    failed: (msg) => status.set(msg, 'bad'),
+  };
+}

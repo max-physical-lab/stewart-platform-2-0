@@ -146,14 +146,15 @@ async def socket(request: web.Request) -> web.WebSocketResponse:
     session = request.app[SESSION]
     if why := _local(request):
         raise web.HTTPForbidden(text=f"/ws: {why}")
-    ws = web.WebSocketResponse(heartbeat=20)
+    ws = web.WebSocketResponse()  # no heartbeat: pongs go unread while join builds a session (seconds)
     await ws.prepare(request)
     try:
         try:
             me = await session.join(ws, request.transport)
         except Exception as e:  # noqa: BLE001 — the page is told why there is no session
-            await ws.send_str(json.dumps({"type": "error", "message": f"no live session: {e}", "fatal": True}))
-            await ws.close()
+            if not ws.closed:  # a page gone meanwhile hears nothing
+                await ws.send_str(json.dumps({"type": "error", "message": f"no live session: {e}", "fatal": True}))
+                await ws.close()
             return ws
         async for msg in ws:
             if msg.type != WSMsgType.TEXT:

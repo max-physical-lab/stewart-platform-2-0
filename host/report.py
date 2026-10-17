@@ -1,5 +1,32 @@
-"""What the live session (host/live.py) tells the pages: hello on every
-connect, a frame ~60 times a second. `host` is what the real host can
+"""The protocol between the control pages and the live session (host/live.py).
+
+The pages speak to the host as they would to the real one; what only a
+simulation has is kept apart, so the real machine drops it and nothing else:
+- host commands: {type: power, action: enable|release|stop|clear} (the
+  firmware's rules), {type: mode, mode: idle|stream|move|script|balance}
+  (only while the machine is on; it falls back to idle when it is not),
+  {type: stream, pose} (clamped to the motion space: host/safety.py),
+  {type: move, target, speed} (refused if it leaves the space), {type: script, name},
+  {type: stopScript} (only while a script runs). Modes: idle (hold), stream
+  and move (host/motion.py; switching between them keeps the motion going),
+  script (host/scripts.py: a move home, then the trajectory), balance
+  (host/modes.py with balance/control.py);
+- sim actions, {type: sim, action, ...}: what a hand or the simulator does
+  on the real machine's side (host/world.py): place, drop, flick, push,
+  remove the ball (in any mode; only balance keeps it there; a drop may be
+  aimed: xy, height, v within hello.sim.drop), kind
+  (golf|pingpong: a new plant, on at home with the mode kept if the machine
+  was on, else cold), timescale (k, 0 < k <= live.MAX_K), reset
+  (power-cycled: cold). A script's push acts on the plant, at simulated
+  times fixed when the script starts.
+Each command comes from a page (`command(msg, page)`); what answers it goes
+to that page only ({to: page, ...}): refused {re: its type, message} and
+planned {T, Tmin, binding}. Everything else goes to every page: hello and
+frames (below) and error {message, fatal?, restarted?} (the
+world's or the session's: a ball off the plate, a restart).
+
+What the session tells the pages: hello on every connect, a frame ~60
+times a second. `host` is what the real host can
 report; `sim` (and hello.sim) only a simulation has, and the real machine
 leaves out.
 
@@ -7,9 +34,11 @@ hello {rate, rpmMax, torqueShare, ratio, scripts, mode,
   balance: {target, settle, tiltMax},
   sim: {balls, kind, plateTop, k, drop: {r_mm, height_mm, v_max_mm_s},
         landed_mm, dwell}}
-frame host: encoder crank angles (rad) and its rates from them, their pose
+frame host: the machine's power {state, drives, fault} (host/firmware.py),
+  encoder crank angles (rad) and its rates from them, their pose
   by FK, its setpoint and crank targets, the target and whose it is, a
-  move's or script's progress, its estimate of the ball (plate frame mm,
+  move's or script's progress, why the stream stops short (`limit`: the
+  motion space, host/safety.py), its estimate of the ball (plate frame mm,
   mm/s) and in Balance `cam` {t exposure, px | null}: the camera's last
   frame that reached it (null before the first).
 frame sim: the plate's true pose (what the page draws), the ball (world mm,
@@ -50,15 +79,16 @@ def frame(live) -> dict:
         est = {"pos": e["pos"].tolist(), "vel": e["vel"].tolist()}
     if isinstance(mode, ScriptRun):
         script = {"name": mode.name, "elapsed": mode.elapsed(h.t), "T": mode.script.duration}
-    enc = h.enc
-    out = {"t": h.t, "mode": live.mode, "pose": h.measured().tolist(),
+    enc, st = h.enc, live.runner.machine.status()
+    out = {"t": h.t, "mode": live.mode, "power": {"state": st.state, "drives": list(st.drives), "fault": st.fault}, "pose": h.measured().tolist(),
            "setpoint": h.setpoint.tolist(), "qTarget": h.q.tolist(),
            "q": None if enc is None else enc.q.tolist(), "qd": None if enc is None else enc.qd.tolist(),
            "unreachable": h.unreachable, "blocked": h.blocked,
            "move": motion.progress() if mode is motion else None,
            "target": (motion.target() if mode is motion else h.setpoint).tolist(),
            "targetBy": live.target_by if mode is motion else None,
-           "script": script, "est": est}
+           "script": script, "est": est,
+           "limit": live.safety.limit if mode is motion else None}
     if isinstance(mode, Balance):
         f = mode.seen
         out["cam"] = None if f is None else {"t": f.t, "px": None if f.px is None else f.px.tolist()}

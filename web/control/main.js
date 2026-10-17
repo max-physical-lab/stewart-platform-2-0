@@ -29,13 +29,14 @@ import { movePanel } from './move.js';
 import { makeCatch } from './catch/view.js';
 import { attachPick } from './pick.js';
 import { posePanel } from './pose.js';
+import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
 import { leader, pending } from './sync.js';
 import { progress, status } from './status.js';
 import { fold, shut } from './ui.js';
 
 const HOME = [0, 0, 0, 0, 0, 0];
-const MODES = ['script', 'stream', 'move', 'balance'];
+const MODES = ['idle', 'script', 'stream', 'move', 'balance']; // idle: no mode (the host holds; the machine may be off)
 const left = document.getElementById('left'), right = document.getElementById('right');
 const bottom = document.getElementById('bottom');
 const loading = document.getElementById('loading');
@@ -62,7 +63,7 @@ function build(app, link, first) {
   const dash = makeDash(right, bottom, { rpmMax: first.rpmMax, torqueShare: first.torqueShare });
   // mode: the page's; modeAsked, slowAsked: what it asked the host and the
   // frames do not show yet; lead: whether its sliders are the host's target
-  let mode = null, ball = null, plateTop = null, shown = null, h = first, led = false;
+  let mode = null, ball = null, plateTop = null, shown = null, h = first, led = false, powered = true;
   const modeAsked = pending(), slowAsked = pending(), lead = leader();
 
   // ---- cards ----
@@ -78,16 +79,17 @@ function build(app, link, first) {
   const move = movePanel({ running: link.up, go: (target, speed) => { lead.sent(); link.send({ type: 'move', target, speed }); },
     getTarget: pose.pose, check: inspect.check });
   const script = scriptCard(link.send);
+  const power = powerCard(link.send);
   const catcher = makeCatch(app, { sim: link.sim, right }); // its card in every mode: the ball is the world's
   const [, showCard] = inspect.root;
   pick = attachPick(app, { show: inspect.show, shown: inspect.shown });
-  left.querySelector('#left-body > .stack').append(pose.root, move.root, script.root,
+  left.querySelector('#left-body > .stack').append(power.root, pose.root, move.root, script.root,
     inspect.collide, catcher.card.root, showCard, camera.root);
   centerBetweenDocks(app.v, left, right, bottom);
   catcher.useEye(eyeCam(app)); // floats over everything: placed after the docks
 
   const cards = { script: [script.root], stream: [pose.root, inspect.collide],
-    move: [pose.root, move.root, inspect.collide], balance: [] };
+    move: [pose.root, move.root, inspect.collide], balance: [], idle: [] };
   const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
   const stream = (p) => { lead.sent(); link.send({ type: 'stream', pose: p }); };
   // m chosen here (send: tell the host) or on another page (shown only)
@@ -116,7 +118,7 @@ function build(app, link, first) {
     toggles: [['ghost', 'Ghost', 'show the target pose', true], ['slow', 'Slow-mo', 'the simulation at ¼ speed', false]],
     onMode: setMode,
     onToggle: (id, on) => {
-      if (id === 'ghost') ghost.show(on);
+      if (id === 'ghost') ghost.show(on && powered);
       if (id === 'slow') { // the session's: every page shows it (frames), once the host has it
         slowAsked.ask(on ? 0.25 : 1);
         link.sim('timescale', { k: on ? 0.25 : 1 });
@@ -146,13 +148,17 @@ function build(app, link, first) {
         plateTop = m.sim?.plateTop ?? null;
         ball = plateTop === null ? null : makeBall(app.v, app.rig, plateTop);
       }
-      const want = MODES.includes(m.mode) ? m.mode : mode ?? (m.sim ? 'stream' : 'script');
+      const want = MODES.includes(m.mode) ? m.mode : 'idle'; // the host's: a page never picks one on connect
       bar.show(want);
       mode = null; // the host may hold another mode than this page last chose: set it again
-      setMode(want, m.mode !== want);
+      setMode(want, false);
     },
     frame(f) {
       const host = f.host, m = modeAsked.see(host.mode);
+      power.frame(host.power);
+      const on = !host.power || host.power.state === 'on'; // off: no target to show, nothing to drive
+      if (on !== powered) { powered = on; ghost.show(on && bar.on('ghost')); }
+      bar.lock(!on);
       if (MODES.includes(m) && m !== mode) { bar.show(m); setMode(m, false); }
       if (f.sim) bar.set('slow', slowAsked.see(f.sim.k) < 1);
       catcher.frame(f);
@@ -174,7 +180,7 @@ function build(app, link, first) {
     planned: (p) => move.planned(p), // this page's Go
     refused(r) { // one of this page's commands, by its type
       if (r.re === 'stream' && mode !== 'stream') return; // a drag sent as another page left Stream: moot
-      const card = { move: move, script, stopScript: script, sim: catcher }[r.re];
+      const card = { move: move, script, stopScript: script, sim: catcher, power }[r.re];
       if (card) card.failed(r.message);
       else dash.alert(`${r.re ?? 'command'}: ${r.message}`);
       if (r.re === 'mode') modeAsked.clear(); // follow the host's mode again
