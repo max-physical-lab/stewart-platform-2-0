@@ -176,7 +176,7 @@ def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=None)
             futs = [pool.submit(_extreme, *o, seed) for o, seed in jobs]
             return [_result(f, f"seeded task {_label(*o)}") for f, (o, _) in zip(futs, jobs)]
         results = reseed(results, nodes, G, seeded, lambda o: _label(*o))
-        bases = sorted(bases + [f.result() for f in fine], key=lambda r: r["z0"])
+        bases = sorted(bases + [_result(f, "home base (fine)") for f in fine], key=lambda r: r["z0"])
     except BaseException:
         pool.shutdown(wait=False, cancel_futures=True)  # not minutes of the other tasks first
         raise

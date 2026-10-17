@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from host.safety import Safety
-from host.wayout import Exit, closing, deficits
+from host.wayout import SEPARATE, Exit, closing, deficits
 
 
 @pytest.fixture(scope="module")
@@ -79,17 +79,20 @@ def test_the_way_out_ratchets_and_lets_go_of_what_it_rests_on():
     edge = Exit(1.5)  # a new deficit within CLOSING (the margin's edge), once: then it may not grow
     assert edge.feed(_rep(past=0.004)) is None and edge.feed(_rep(1.495, 0.003)) is None
     assert "closes in" in (edge.feed(_rep(1.494, 0.003)) or "")
-    off = Exit(1.5)  # resting on a pair: it may come off, and then stays off
+    off = Exit(1.5)  # resting on a pair: off within SEPARATE samples, and stays off
     assert off.feed(_rep(-0.05)) is None and off.feed(_rep(0.005)) is None and off.feed(_rep(0.2)) is None
     assert "touching" in (off.feed(_rep(0.0)) or "")
-    slide = Exit(1.5)  # in contact, no deeper than it has been (sliding along what it rests on)
-    assert not any(slide.feed(_rep(d)) for d in [-0.05, -0.05, -0.045, -0.052])
-    deeper = Exit(1.5)  # pushed into what it rests on: its depth is ratcheted (report's d < 0)
-    assert deeper.feed(_rep(-0.05)) is None and deeper.feed(_rep(-0.055)) is None
-    assert "closes in" in (deeper.feed(_rep(-0.065)) or "")
-    near = Exit(1.5)  # resting within HOLD, not quite touching: held, at a constant deficit it may stay
-    assert not any(near.feed(_rep(0.005)) for _ in range(5))
-    assert "closes in" in (near.feed(_rep(-0.006)) or "")  # but not go 0.011 deeper than its best
+    slide = Exit(1.5)  # in contact no deeper than it has been, for SEPARATE samples (sliding off what it rests on)
+    assert not any(slide.feed(_rep(d)) for d in [-0.05, -0.052, 0.3])
+    deeper = Exit(1.5)  # pressed into what it rests on: refused at once (its depth, report's d < 0, is ratcheted)
+    assert deeper.feed(_rep(-0.05)) is None
+    assert "presses in (0.065 mm deep, at most 0.060)" in (deeper.feed(_rep(-0.065)) or "")
+    stuck = Exit(1.5)  # the depth is a lower bound, monotone only while shallow: SEPARATE still bounds a contact
+    assert not any(stuck.feed(_rep(-0.05)) for _ in range(SEPARATE))
+    assert "does not come off" in (stuck.feed(_rep(-0.05)) or "")
+    near = Exit(1.5)  # resting within HOLD, not quite touching: it too must come off
+    assert not any(near.feed(_rep(0.005)) for _ in range(SEPARATE))
+    assert "does not come off" in (near.feed(_rep(0.005)) or "")
     new = Exit(1.5)
     new.feed(_rep(past=0.004))
     assert "L0 p × L1 q touching" in (new.feed(_rep(0.0, 0.003)) or "")

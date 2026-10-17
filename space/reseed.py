@@ -31,6 +31,8 @@ def name(r: dict, label) -> str:
     """Which result or node: unique (a seeded result names what it came from)."""
     if "label" in r:
         return r["label"]
+    if "objective" not in r:
+        return "explore"
     return label(r["objective"]) + (f" ({r['via']})" if "via" in r else "")
 
 
