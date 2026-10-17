@@ -122,7 +122,7 @@ class G474(Power):
         self.enabled[i], self.tripped[i] = enabled, tripped
         if tripped and self.drives[i] != "tripped":
             self.drives[i] = "tripped"
-            if self.state != "off":  # off: nothing runs; it shows, and Enable waits for a clear
+            if self.state not in ("off", "booting"):  # nothing runs: it shows, and Enable waits for a clear
                 self._fail(f"leg {i}: stall trip (0x9D)", trip=True)
         elif not enabled and self.drives[i] == "on" and self.state == "on":  # §6: 0x3A = 0 is a fault too
             self.drives[i] = "off"
@@ -189,9 +189,12 @@ class G474(Power):
 
     def _boot(self) -> None:
         self._configure()
-        for i in range(self.p.n):
-            self._request(i, lambda dv: (dv.read_abs(), dv.read_pos()), lambda v, t, i=i: self._origin(i, *v, t))
         self.boot_sent = True
+
+    def _ask_origin(self, i: int) -> None:
+        """0x35 and 0x31 of a drive not booted yet: asked in its read slot until
+        it answers (a give-up retries; MISSES in a row fault)."""
+        self._request(i, lambda dv: (dv.read_abs(), dv.read_pos()), lambda v, t: self._origin(i, *v, t))
 
     def _origin(self, i: int, a: float, r: float, t: float) -> None:
         """0x35 → the motor angle mod 2π; the turn from the landing window; then 0x92 there."""
@@ -226,7 +229,8 @@ class G474(Power):
             self._boot()
         late = np.flatnonzero(p.t - self.asked > NO_REPLY)
         if late.size:  # given up on (C2): left alone a moment, asked again; MISSES in a row fault
-            self.asked[late], self.quiet[late] = np.nan, p.t + QUIET_GIVE_UP
+            self.asked[late] = np.nan
+            self.quiet[late] = np.maximum(self.quiet[late], p.t + QUIET_GIVE_UP)
             self.asks[late] += 1
             self.misses[late] += 1
             if (out := late[self.misses[late] >= MISSES]).size:
@@ -246,5 +250,10 @@ class G474(Power):
             self._f5_all()  # the heartbeat: the targets in force again (§5)
         p.step()
         due = p.s % self.slot[1] == self.slot[0]
+        if self.state == "booting" and self.boot_sent:  # a drive's slot asks its origin until it has one
+            for i in np.flatnonzero(due & (p.t >= self.quiet)):
+                if i not in self.booted:
+                    self._ask_origin(i)
+            due &= np.isin(np.arange(p.n), list(self.booted))
         if due.any():
             self._read(due)

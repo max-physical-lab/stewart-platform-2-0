@@ -12,8 +12,9 @@ export const CAN = {
   stop: ['on', 'enabling', 'fault', 'clearing'], clear: ['fault'],
 };
 const tripped = (p) => p.drives.some((d) => d === 'tripped');
-// whether power {state, drives} takes the action: CAN, and a clear of legs left tripped while off
-export const can = (action, p) => CAN[action].includes(p.state) || (action === 'clear' && p.state === 'off' && tripped(p));
+// whether power {state, drives, clearable} takes the action (the host says whether a clear would)
+export const can = (action, p) => (action === 'clear' ? !!p.clearable
+  : CAN[action].includes(p.state) && !(action === 'enable' && tripped(p)));
 
 // power {state, drives, fault} -> {text, tone, say}: pure (status.js uses it too).
 export function powerView(p) {
@@ -26,7 +27,7 @@ export function powerView(p) {
     case 'stopped': return { text: 'stopped', tone: 'hot',
       say: 'braked and holding (F7). Enable resumes from here; Release lets it down' };
     case 'clearing': return { text: 'clearing', tone: 'hot',
-      say: 'the tripped drive re-enables itself 1.4 s after 0x3D, then is zeroed where it stands' };
+      say: 'the tripped drive re-enables itself 1.4 s after 0x3D, then is zeroed where it stands (or disabled again, from off)' };
     case 'fault': return { text: 'fault', tone: 'alarm',
       say: `${p.fault ?? 'fault'}; the other legs hold. Clear a stall trip, or Release (then Enable)` };
     default: return { text: p.state, tone: 'alarm', say: 'unknown state' };

@@ -17,15 +17,17 @@ Commands (`power`; others: ValueError):
   enable   off or stopped, the platform at rest (its zero is where the
            last read put it; a stop must have braked)
   release  on or stopped at rest, or fault (the way out of any fault): F5
-           where each drive stands, F3 0 RELEASE_AFTER later, off; Enable then re-zeros every drive where it rests. A machine
-           whose boot failed has no origins: power-cycle it (reset)
+           where each drive stands, F3 0 RELEASE_AFTER later, off; Enable
+           then re-zeros every drive where it rests. A machine whose boot
+           failed has no origins: power-cycle it (reset)
   stop     on, enabling, fault, clearing: F7 to the running drives (in fault
            and clearing the hold heartbeat ends: they brake and hold)
   clear    a fault of stall trips only (0x9D on some legs), or tripped legs
            while off (released from a fault: back to off, F3 0): 0x3D, no reads
            of those legs through the deaf window (§6: 300 ms), CLEAR_WAIT,
-           then 0x92 and F5 0 there; a leg that did not re-enable, or a new
-           failure meanwhile, ends in fault
+           then 0x92 and F5 0 there (stopped; off if the other drives were
+           not running: F3 0, checked); a leg that did not re-enable, or a
+           new failure meanwhile, ends in fault
 """
 
 from __future__ import annotations
@@ -41,7 +43,8 @@ class Power:
         """Into fault (`trip`: a stall trip, which clear can undo); during a
         fault or clearing the cause is added (clearing then ends in fault)."""
         if self.state in ("fault", "clearing"):
-            self.fault = f"{self.fault}; {why}"
+            if why not in self.fault:  # a dead drive's misses refire: said once
+                self.fault = f"{self.fault}; {why}"
             self.trip_only &= trip
             self.relapse = True
             return
@@ -69,6 +72,9 @@ class Power:
                     self.drives[i] = "on"
                 self.state = "enabling"
                 self.due.append((t + self.SETTLE, self._enabled))
+            elif not self.enabled.all():  # stopped after a clear that never ran the others
+                legs = np.flatnonzero(~self.enabled).tolist()
+                raise ValueError(f"enable: legs {legs} are disabled: Release, then Enable")
             else:
                 self.target = self.N * (self.q - self.c)  # resume where it stands
                 self.state, self.fault, self.usb_t = "on", None, t
@@ -93,7 +99,8 @@ class Power:
         elif action == "clear" and (s == "fault" or s == "off" and tripped):
             if s == "fault" and not self.trip_only:
                 raise ValueError(f"clear: not only stall trips ({self.fault}): Release, then Enable")
-            self.clear_to = "stopped" if s == "fault" else "off"
+            running = all(d == "on" for d in self.drives if d != "tripped")
+            self.clear_to = "stopped" if s == "fault" and running else "off"
             for i in tripped:
                 self._tx(i, 2, drives[i].clear)
                 self.drives[i] = "clearing"
@@ -120,7 +127,8 @@ class Power:
             return
         for i, dv in enumerate(self.p.drives):
             self._tx(i, 3, lambda ta, dv=dv: dv.f3(ta, False))
-            self.drives[i] = "off"
+            if self.drives[i] != "tripped":  # Enable waits for a clear of those
+                self.drives[i] = "off"
         self.due.append((self.p.t + self.SETTLE, self._released))
 
     def _released(self) -> None:
@@ -148,6 +156,8 @@ class Power:
         if bad or self.relapse:
             if bad:
                 self.fault, self.trip_only = f"{self.fault}; legs {bad}: did not re-enable after 0x3D", False
-            self.state, self.braked = "fault", False
+            self.state = "fault"  # a Stop meanwhile (braked) stands
             return
         self.state, self.fault = self.clear_to, None
+        if self.clear_to == "off":  # the F3 0s checked like a release's
+            self.due.append((self.p.t + self.SETTLE, self._released))

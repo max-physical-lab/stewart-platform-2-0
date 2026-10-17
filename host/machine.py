@@ -36,6 +36,9 @@ import numpy as np
 from balance.kin import CrankIK
 from balance.plant import Plant
 
+from balance.drive import TICK as DRIVE_TICK
+
+from .firmware import TICK as FW_TICK
 from .firmware import G474, Calibration
 
 READ_HZ = 100.0  # encoder polls per drive (controller-g474.md §3)
@@ -50,6 +53,7 @@ class Status:
     state: str = "on"  # the firmware's (host/firmware.py STATES)
     drives: tuple = ()  # each drive's: on, off, tripped, clearing
     fault: str | None = None
+    clearable: bool = False  # a clear would take (stall trips only, or legs left tripped while off)
 
 
 class Machine(Protocol):
@@ -100,7 +104,9 @@ class SimMachine:
 
     def status(self) -> Status:
         fw = self.fw
-        return Status(fw.t_read.copy(), fw.q.copy(), fw.state, tuple(fw.drives), fw.fault)
+        tripped = "tripped" in fw.drives
+        clearable = tripped and (fw.state == "off" or fw.state == "fault" and fw.trip_only)
+        return Status(fw.t_read.copy(), fw.q.copy(), fw.state, tuple(fw.drives), fw.fault, clearable)
 
     def take_load(self) -> np.ndarray:
         """Sim diagnostics: each drive's peak load since the last call (balance/plant.py)."""
@@ -108,3 +114,14 @@ class SimMachine:
 
     def step(self) -> None:
         self.fw.step()
+
+
+DRIFT = 0.005  # a drive's clock off by up to ±0.5 % (bench: +0.35 % on one, controller-g474.md §3)
+XTAL = 50e-6  # the G474's crystal: its F5 timer off 800 Hz by up to ±50 ppm (beats the host's)
+
+
+def machine_clocks(rng, n: int = 6) -> tuple[list, tuple]:
+    """A machine's clocks, drawn: each drive's (period, phase) (it serves frames off
+    its bus on its own tick, balance/drive.py) and the G474's F5 timer's."""
+    drives = [(DRIVE_TICK * (1 + rng.uniform(-DRIFT, DRIFT)), rng.uniform(0, DRIVE_TICK)) for _ in range(n)]
+    return drives, (FW_TICK * (1 + rng.uniform(-XTAL, XTAL)), rng.uniform(0, FW_TICK))

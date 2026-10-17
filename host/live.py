@@ -27,14 +27,12 @@ import numpy as np
 
 from balance.ball import BALLS
 from balance.control import Balancer, ControlSpec, pivot
-from balance.drive import TICK as DRIVE_TICK
 from balance.plant import Plant
 from balance.scenarios import lag
 from balance.sensor import Sensor
 
-from .firmware import TICK as FW_TICK
 from .host import Hold, Host
-from .machine import SimMachine
+from .machine import SimMachine, machine_clocks
 from .modes import Balance
 from .motion import Motion, as_pose
 from .plan import RPM_MAX, plan_move
@@ -48,8 +46,6 @@ FRAME = 1 / 60  # s of wall time between frames
 TICK = 0.004  # s of wall time per chunk
 MAX_CHUNK = 0.05  # s of simulated time per chunk at most
 RETRY = 1.0  # s of simulated time a restart must survive
-DRIFT = 0.005  # a drive's clock off by up to ±0.5 % (bench: +0.35 % on one, controller-g474.md §3)
-XTAL = 50e-6  # the G474's crystal: its F5 timer off 800 Hz by up to ±50 ppm (beats the host's)
 MODES = ("idle", "stream", "move", "script", "balance")
 MAX_K = 4.0  # fastest timescale
 SPEC = ControlSpec()  # the balancer's
@@ -100,9 +96,7 @@ class Live:
         booted, on at home; else just powered up: off, lying on its stops where it fell."""
         if ball not in BALLS:
             raise ValueError(f"ball {ball!r}: one of {list(BALLS)}")
-        # each drive serves frames off its bus on its own tick: own phase, own clock (balance/drive.py)
-        clocks = [(DRIVE_TICK * (1 + self.rng.uniform(-DRIFT, DRIFT)), self.rng.uniform(0, DRIVE_TICK)) for _ in range(6)]
-        tim = (FW_TICK * (1 + self.rng.uniform(-XTAL, XTAL)), self.rng.uniform(0, FW_TICK))  # the G474's F5 timer
+        clocks, tim = machine_clocks(self.rng)  # each drive's and the G474's own
         if powered:
             p = Plant(ball, clocks=clocks)
             machine = SimMachine(p, speed=RPM_MAX, tim=tim)
@@ -119,9 +113,9 @@ class Live:
         runner = Runner(host, machine, sensor)
         motion = self.motion or Motion(self.rig, RATE)  # its models take a second: kept
         if self.safety is None or self.safety.space.srv.signature != p.signature:  # npm run space since: anew
-            if self.safety is not None:
-                self.safety.space.close()
-            self.safety = Safety(p.signature)  # refuses a plant built for another space
+            old, self.safety = self.safety, Safety(p.signature)  # refuses a plant built for another space
+            if old is not None:  # only once the new one stands (a failure keeps the old session whole)
+                old.space.close()
         tau = self.lags[ball] = self.lags.get(ball) or lag(ball)  # fitted once per ball (~1 s)
         self.ball, self.plant, self.host, self.sensor, self.runner, self.motion, self.lag = (
             ball, p, host, sensor, runner, motion, tau)
@@ -136,6 +130,8 @@ class Live:
             raise ValueError(f"mode {mode!r}: one of {MODES}")
         h, p = self.host, self.plant
         state = self.runner.machine.status().state  # now, not as of the last tick
+        if mode != "idle" and h.lost:
+            raise ValueError(f"not while the pose is unknown: {h.lost}")
         if mode != "idle" and state != "on":
             raise ValueError(f"the machine is {state}: Enable it first")
         if mode in ("stream", "move"):
@@ -187,6 +183,8 @@ class Live:
         elif kind == "stream":
             if self.mode != "stream":
                 raise ValueError("stream: switch to Stream first")
+            if self.motion.plan is not None:  # a move still running under the stream: certified from where it is
+                self.safety.start(h.setpoint)
             self.motion.stream(self.safety.stream(as_pose(msg["pose"])))  # as far as the space lets it
             self.target_by = page
         elif kind == "move":

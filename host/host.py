@@ -108,11 +108,15 @@ class Host:
         self.enc = (self.enc or Reading(status.t, status.q, z)).update(status)
         self.reads.append((t, self.enc))
         self.t = t
-        was, self.power, lost = self.power, status.state, self.lost
-        if self.power != "on" or was != "on" or lost:  # not driving, just on, or lost: the truth, held
-            self.q, self.setpoint = self.enc.at(t), self.measured()
-            if self.lost:  # no pose to drive from: hold the cranks where they are, in crank space
+        was, self.power = self.power, status.state
+        if self.power != "on" or was != "on" or self.lost:  # not driving, just on, or lost: the truth, held
+            pose, why = self._solve(self.enc.at(t))
+            if why:  # no pose to drive from: the cranks held where they were when it was lost
+                if self.lost is None:
+                    self.q = self.enc.at(t)
+                self.lost = why
                 return self._keep(t)
+            self.lost, self.q, self.setpoint = None, self.enc.at(t), pose
             self.unreachable = self.blocked = False
             if self.power == "on":  # on again, or found again: hold there
                 self.mode = Hold(self.setpoint)
@@ -143,26 +147,29 @@ class Host:
         if self.belief_kind == "command":  # the tick at t itself is not in force yet
             return _last(self.ticks, t - 1e-12, HOME)
         st = _last(self.reads, t + 1e-12, None)
-        return self.fk(None if st is None else st.at(t))
+        return self.fk(None if st is None else st.at(t))  # lost: the last pose there was
 
     def belief(self, t: float) -> tuple[np.ndarray, np.ndarray]:
         """(R, plate origin mm) at time t: pose_at as the camera needs it."""
         pose = self.pose_at(t)
         return pose_rotation(*pose[3:]), self.center + pose[:3]
 
-    def fk(self, q) -> np.ndarray:
-        """Pose of crank angles q (None: home), from the last pose, else from home.
-        Crank angles with no pose (a platform folded past its stops, encoders
-        gone wrong) set `lost` and give the last pose there was."""
-        if q is None:
-            return HOME.copy()
+    def _solve(self, q) -> tuple[np.ndarray, str | None]:
+        """(pose of crank angles q, None), from the last pose, else from home;
+        angles with no pose (a platform folded past its stops, encoders gone
+        wrong): (the last pose there was, why). Only the tick decides `lost`."""
+        why = None
         for guess in (self._fk, HOME):
             try:
-                self._fk, self.lost = self.ik.forward(q, guess), None
-                return self._fk.copy()
+                self._fk = self.ik.forward(q, guess)
+                return self._fk.copy(), None
             except ValueError as e:
-                self.lost = f"the crank angles have no platform pose ({e})"
-        return self._fk.copy()
+                why = f"the crank angles have no platform pose ({e})"
+        return self._fk.copy(), why
+
+    def fk(self, q) -> np.ndarray:
+        """Pose of crank angles q (None: home; no pose: the last there was)."""
+        return HOME.copy() if q is None else self._solve(q)[0]
 
     def measured(self) -> np.ndarray:
         """The pose the encoders say now (at the last tick)."""

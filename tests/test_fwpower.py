@@ -159,3 +159,26 @@ def test_a_leg_still_tripped_after_a_release_is_cleared_while_off(landed):
     run.machine.power("enable")
     _steps(run, p, 0.2, usb=run.host.q.copy())
     assert run.machine.status().state == "on"
+
+
+def test_a_stop_during_clearing_stands_when_the_clear_fails(landed):
+    p, run, fw = _machine(landed)
+    _trip(run, p, run.host.q.copy())
+    p.drives[0].clear = lambda t: None  # the 0x3D is lost
+    run.machine.power("clear")
+    _steps(run, p, 0.3)
+    run.machine.power("stop")
+    _steps(run, p, 1.3)
+    assert run.machine.status().state == "fault" and fw.braked  # the E-stop is not undone by the hold heartbeat
+
+
+def test_an_origin_request_given_up_on_is_asked_again(landed):
+    clocks, snap, land = landed
+    p = Plant(None, powered=False, abs0=np.linspace(0.3, 5.9, 6), clocks=clocks)
+    p.restore(*snap)
+    real, dropped = p.drives[4].request, []
+    p.drives[4].request = lambda t, fn: dropped.append(t) if not dropped else real(t, fn)  # the first is lost
+    run = Runner(Host(p.rig, 800.0), SimMachine(p, land=land))
+    run.advance(p.t + 0.4)
+    st = run.machine.status()
+    assert dropped and st.state == "off" and np.abs(st.q - land).max() < 1e-3

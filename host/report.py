@@ -34,7 +34,7 @@ hello {rate, rpmMax, torqueShare, ratio, scripts, mode, power (the state),
   balance: {target, settle, tiltMax},
   sim: {balls, kind, plateTop, k, drop: {r_mm, height_mm, v_max_mm_s},
         landed_mm, dwell}}
-frame host: the machine's power {state, drives, fault} (host/firmware.py),
+frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.py),
   encoder crank angles (rad) and its rates from them, their pose
   by FK (`lost`: why they have none; the host then holds the cranks and
   Enable is refused), its setpoint and crank targets, the target and whose it is, a
@@ -81,7 +81,8 @@ def frame(live) -> dict:
     if isinstance(mode, ScriptRun):
         script = {"name": mode.name, "elapsed": mode.elapsed(h.t), "T": mode.script.duration}
     enc, st = h.enc, live.runner.machine.status()
-    out = {"t": h.t, "mode": live.mode, "power": {"state": st.state, "drives": list(st.drives), "fault": st.fault}, "pose": h.measured().tolist(),
+    out = {"t": h.t, "mode": live.mode, "power": {"state": st.state, "drives": list(st.drives), "fault": st.fault,
+                                                  "clearable": st.clearable}, "pose": h.measured().tolist(),
            "setpoint": h.setpoint.tolist(), "qTarget": h.q.tolist(),
            "q": None if enc is None else enc.q.tolist(), "qd": None if enc is None else enc.qd.tolist(),
            "unreachable": h.unreachable, "blocked": h.blocked, "lost": h.lost,
