@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { makeFunnel } from '../design/method/funnel.mjs';
 import { pairOf } from '../design/method/pairs.mjs';
 import { lattice, normalize } from '../design/method/spec.mjs';
+import { withRays } from './fake_rays.mjs';
 
 const BUILT = { r: 117.5, beta: 8.9, e: 5 };
 const SPEC = {
@@ -37,24 +38,25 @@ function world({ low = YOKES, fac = () => 1, flush = () => null } = {}) {
       rays: [{ s, stop: valid ? null : { ...(d.r <= 112.5 ? low : YOKES), cls: 'design' } }, { s, stop: { type: 'joint', cls: 'range', joint: 'R1' } }] };
   };
   const levels = { proxy: {}, screen: {}, certify: {} };
-  return {
-    calls, thr, Q, J, res,
-    ev: {
+  const fake = {
       levels,
       setPairs: (L, p) => { levels[L].pairs = p; },
       home: async (d) => ({ home: { violation: atHome(d) ?? (k(d.beta) < thr(d.r, 'screen') - 15 ? { cls: 'design' } : null) } }),
       coverage: async (d, L) => { calls[L]++; return res(d, L); },
       score: async (d, L) => res(d, L),
-      ikMin: async () => Infinity,
       worst: async () => ({}),
       rate: (x, b) => { const j = Math.min(x.stiff.stiffT / b.stiff.stiffT, x.stiff.stiffR / b.stiff.stiffR); return { J: j, Q: j * (x.sMin / b.sMin) ** 2 }; },
-    },
   };
+  // the certify-only invalid β of r 117.5 stops on a certify-only ray (3)
+  const ev = withRays(fake, res, { fault: (d, L) => (L === 'certify' && d.r === 117.5 && k(d.beta) === thr(117.5, 'screen') ? 3 : 0) });
+  return { calls, thr, Q, J, res, ev };
 }
 
 test('the funnel reaches the brute-force decision on a fraction of the lattice', async () => {
-  const w = world(), spec = normalize(SPEC, BUILT);
-  const out = await makeFunnel({ ev: w.ev, spec }).run({ r: 120, beta: 9, e: 5 });
+  const w = world(), spec = normalize(SPEC, BUILT), events = [];
+  const out = await makeFunnel({ ev: w.ev, spec, log: (e) => events.push(e) }).run({ r: 120, beta: 9, e: 5 });
+  const adds = events.filter((e) => e.ev === 'certify-add');
+  assert.ok(adds.length && adds.every((e) => [e.r, e.e].every(Number.isFinite) && e.beta === +(4 + 0.1 * e.k).toFixed(6)), 'certify events named by value');
   assert.deepEqual(out.calibration.pairs, [pairOf(YOKES)], 'the yoke pair decides');
   assert.deepEqual(out.calibration.misses, []);
   // brute force at the certify level, same tie rule

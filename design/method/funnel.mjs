@@ -18,10 +18,11 @@
 //   `top`) on the meshes (b* predicted by the proxy's), then mesh compass
 //   polls at h = 1 from the best until no neighbor is better: a screen-level
 //   local optimum.
-// 3 Certify: best-first over the screened points by the upper bound of
-//   decide.mjs (screen stiffness, s_up = min(s_min,S + Δs, IK-only certify
-//   stop)); the certified ties within `tie` go to the higher J. Then the ±1
-//   neighbors of the pick and of the best certified point are screened (and
+// 3 Certify: best-first over the screened points by the bounds of
+//   certify.mjs (tightening with every certify ray run, over the screen
+//   boundary design and the next β); the certified ties within `tie` go to
+//   the higher J. Then the ±1 neighbors of the pick and of the best
+//   certified point are screened (and
 //   certified while their bound reaches the tie band), until neither
 //   changes: the screen and certify rankings differ (fewer rays), so the
 //   screen optimum's neighborhood is not the certified one's.
@@ -31,7 +32,7 @@
 // optimum (`local`). The certify time includes stage 3's neighbor screens.
 import { homeFloor, track } from './boundary.mjs';
 import { pairOf } from './pairs.mjs';
-import { STEP } from './rays.mjs';
+import { makeCertifier } from './certify.mjs';
 import { lattice } from './spec.mjs';
 
 export function makeFunnel({ ev, spec, log = () => {} }) {
@@ -73,13 +74,13 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
     }
   };
 
-  function boundary(x, L) {
+  function boundary(x, L, guess) {
     const key = `${L}|${id(x)}`;
     if (!memo.has(key)) memo.set(key, (async () => {
       const t0 = performance.now();
       const homeValid = async (k) => { const h = await ev.home(at(x, k)); return !h.infeasible && !h.home.violation; };
       const { k, probes } = await track({
-        K, guess: predict(x, L), floor: () => homeFloor(K, homeValid),
+        K, guess: guess ?? predict(x, L), floor: () => homeFloor(K, homeValid),
         valid: async (k) => { const c = await ev.coverage(at(x, k), L, { stopOnFault: true }); return !c.infeasible && c.valid; },
         nonmonotone: (v, inv) => log({ ev: 'nonmonotone', level: L, ...named(x), valid: v, invalid: inv }),
       });
@@ -90,10 +91,10 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
     return memo.get(key);
   }
 
-  function point(x, L) {
+  function point(x, L, guess) {
     const key = `${L}|${id(x)}`;
     if (!scored.has(key)) scored.set(key, (async () => {
-      const k = await boundary(x, L);
+      const k = await boundary(x, L, guess);
       if (k === null) return null;
       // at the screen level also the design just below: what makes this the boundary
       const [res, below] = await Promise.all([ev.score(at(x, k), L), L === 'screen' && k > 0 ? ev.coverage(at(x, k - 1), L) : null]);
@@ -159,28 +160,25 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
     }
     ms.screen = performance.now() - t0 - ms.calibrate - ms.proxy;
 
-    // 3 certify, best-first over the screened points
+    // 3 certify, best-first over the screened points (certify.mjs)
     base.certify = await ev.score(baseline, 'certify');
-    const ds = STEP / 2 ** spec.fidelity.screen.refine, cert = new Map(), ub = new Map();
-    const bound = async (p) => {
-      const sIK = spec.fidelity.certify.method === 'root' ? await ev.ikMin(p.design, 'certify') : Infinity, b = base.certify, r = p.res;
-      return Math.min(r.stiff.stiffT / b.stiff.stiffT, r.stiff.stiffR / b.stiff.stiffR) * (Math.min(r.sMin + ds, sIK) / b.sMin) ** 2;
+    // certify.mjs events and violations by lattice index: with the values
+    const val = (e) => ({ ...e, ...(e.id && named(e.id.split(',').map(Number))), ...(e.k !== undefined && { [bName]: bVals[e.k] ?? null }) });
+    const C = makeCertifier({ ev, spec, base: base.certify, log: (e) => log(val(e)) });
+    await C.init();
+    const added = new Map();
+    const add = (p) => {
+      if (!added.has(id(p.x))) added.set(id(p.x), C.add(id(p.x), { at: (k) => at(p.x, k), k0: p.k, K, certify: async (k) => {
+        const c = await point(p.x, 'certify', k);
+        return c && { ...rate(c, 'certify'), k: c.k, c };
+      } }));
+      return added.get(id(p.x));
     };
-    let best = -Infinity, rows = [], Qmax = -Infinity, tied = [], pick = null;
+    let rows = [], Qmax = -Infinity, tied = [], pick = null;
     for (;;) {
-      const S = await screened();
-      await Promise.all(S.filter((p) => !ub.has(id(p.x))).map(async (p) => ub.set(id(p.x), await bound(p))));
-      for (;;) {
-        const open = S.filter((p) => !cert.has(id(p.x)) && ub.get(id(p.x)) >= (1 - tie) * best).sort((a, b) => ub.get(id(b.x)) - ub.get(id(a.x)));
-        if (!open.length) break;
-        await Promise.all(open.slice(0, 2).map(async (p) => {
-          const c = await point(p.x, 'certify'), r = c && rate(c, 'certify');
-          cert.set(id(p.x), c && { c, ...r, ub: ub.get(id(p.x)) });
-          if (r) best = Math.max(best, r.Q);
-          log({ ev: 'certified', ...named(p.x), ub: ub.get(id(p.x)), Q: r?.Q ?? null, J: r?.J ?? null });
-        }));
-      }
-      rows = [...cert.values()].filter(Boolean);
+      await Promise.all((await screened()).map(add));
+      await C.run();
+      rows = [...C.points.values()].filter((q) => q.result).map((q) => ({ c: q.result.c, J: q.result.J, Q: q.result.Q, ...C.summary(q) }));
       if (!rows.length) break;
       Qmax = Math.max(...rows.map((r) => r.Q));
       tied = rows.filter((r) => r.Q >= (1 - tie) * Qmax);
@@ -210,8 +208,11 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
       local, atBound: pick ? free.filter((f, j) => pick.c.x[j] === 0 || pick.c.x[j] === f.vals.length - 1).map((f) => f.name) : [],
       calibration: { pairs: ev.levels.proxy.pairs, misses: [...misses.values()], homeOnly: [...homeOnly.values()], boundary: agree },
       proxy: await level('proxy'), screen: await level('screen'),
-      certify: [...cert].map(([k, c]) => (c ? { ub: c.ub, ...row(c.c, 'certify') } : { ...named(k.split(',').map(Number)), none: true })),
-      boundViolations: rows.filter((r) => r.Q > r.ub * (1 + 1e-9)).map((r) => ({ design: r.c.design, Q: r.Q, ub: r.ub })),
+      certify: rows.map((r) => ({ ub: r.ub, ub0: r.ub0, rays: r.rays, rise: r.rise, shifts: r.shifts, ...row(r.c, 'certify') })),
+      // premise (2) broken (certify.mjs)
+      boundViolations: C.violations().map(val),
+      pruned: [...C.points.values()].filter((q) => !q.result).map((q) => ({ ...named(q.id.split(',').map(Number)), ...C.summary(q) })),
+      rayCount: ev.rayCount(),
       base: Object.fromEntries(Object.entries(base).map(([L, b]) => [L, { design: b.design, sMin: b.sMin, stiffT: b.stiff.stiffT, stiffR: b.stiff.stiffR }])),
       ms: Object.fromEntries(Object.entries(ms).map(([k, v]) => [k, Math.round(v)])),
     };

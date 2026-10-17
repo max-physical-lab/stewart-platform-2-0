@@ -11,6 +11,7 @@ import { KEYS_ONLY, SOURCES } from '../design/method/cache.mjs';
 import { decide } from '../design/method/decide.mjs';
 import { makeSearch } from '../design/method/search.mjs';
 import { canonical, designKey, lattice, normalize, specHash } from '../design/method/spec.mjs';
+import { withRays } from './fake_rays.mjs';
 
 const BUILT = { r: 117.5, beta: 8.9, e: 5 };
 const SPEC = {
@@ -39,6 +40,7 @@ test('lattices land on decimal values; specs are normalized, checked and hashed'
   assert.throws(() => normalize({ ...SPEC, search: { strategy: 'grid', top: 3 } }, BUILT), /unknown key/);
   assert.throws(() => normalize({ ...SPEC, fidelity: { ...SPEC.fidelity, screen: { ...SPEC.fidelity.screen, seed: 0 } } }, BUILT), /seed/);
   assert.throws(() => normalize({ ...SPEC, fidelity: { ...SPEC.fidelity, screen: { ...SPEC.fidelity.screen, method: 'walk', verify: 0.1 } } }, BUILT), /only for method root/);
+  assert.throws(() => normalize({ ...SPEC, fidelity: { ...SPEC.fidelity, certify: { ...SPEC.fidelity.certify, refine: 2 } } }, BUILT), /refine/, 'certify bisects at least as finely');
   assert.equal(s.fidelity.screen.method, 'root');
   assert.equal(s.fidelity.screen.verify, 0.25);
   assert.equal(designKey({ r: 117.5, beta: 8.9, e: 5, baseline: true }), 'beta=8.900000/e=5.000000/r=117.500000');
@@ -55,20 +57,19 @@ function world({ none = false } = {}) {
   const Q = (r) => 1 - ((r - (none ? 150 : 115)) / 20) ** 2, J = (r) => r / 120;
   const calls = { home: 0, coverage: 0 };
   const res = (d, L) => {
-    const s = Math.sqrt(Q(d.r) / J(d.r)) * (L === 'screen' ? 1.001 : 1); // Q = J·s² against a unit baseline
+    const s = Math.sqrt(Math.max(Q(d.r), 1e-6) / J(d.r)) * (L === 'screen' ? 1.001 : 1); // Q = J·s² against a unit baseline (Q > 0)
     return { design: d, valid: valid(d, L), complete: true, sMin: s, sMean: s, plateRadius: 140, stiff: { stiffT: J(d.r), stiffR: J(d.r) + 1 } };
   };
-  return {
-    calls, thr,
-    ev: {
+  const fake = {
       home: async (d) => { calls.home++; return { home: { violation: k(d.beta) < thr(d.r, 'screen') - 15 ? { cls: 'design' } : null } }; },
       coverage: async (d, L) => { calls.coverage++; return res(d, L); },
       score: async (d, L) => (d.baseline ? { sMin: 1, stiff: { stiffT: 1, stiffR: 2 }, design: d } : res(d, L)),
-      ikMin: async () => Infinity, // no IK bound: the screen bound alone
       worst: async () => ({}),
       rate: (x, b) => { const J = Math.min(x.stiff.stiffT / b.stiff.stiffT, x.stiff.stiffR / b.stiff.stiffR); return { J, Q: J * (x.sMin / b.sMin) ** 2 }; },
-    },
   };
+  // the certify-only invalid β of r 117.5 stops on a certify-only ray (3); the others on ray 0, which both levels run
+  const ev = withRays(fake, res, { fault: (d, L) => (L === 'certify' && d.r === 117.5 && k(d.beta) === thr(117.5, 'screen') ? 3 : 0) });
+  return { calls, thr, ev };
 }
 
 test('boundary tracking finds the smallest valid β at every r', async () => {

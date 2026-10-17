@@ -1,0 +1,54 @@
+"""design/plot_method.py on synthetic run outputs: run.mjs's infinity strings
+and older runs' nulls, the points the bound trace skips, and the empty case."""
+
+import math
+
+import pytest
+
+from design.plot_method import bound_trace, decode, line_q
+
+SPEC = {"name": "t", "design": {"free": {"r": {}}}, "decision": {"tie": 0.02}}
+
+
+def test_decode_infinity_strings():
+    x = decode('{"a": "Infinity", "b": ["-Infinity", 1, ["NaN"]], "c": {"d": "-Infinity"}, "e": "r", "f": null}')
+    assert x["a"] == math.inf and x["b"][0] == -math.inf and x["b"][1] == 1 and math.isnan(x["b"][2][0])
+    assert x["c"]["d"] == -math.inf and x["e"] == "r" and x["f"] is None
+
+
+def ev(kind, i, **kw):
+    return {"ev": kind, "id": i, **kw}
+
+
+def test_bound_trace_skips_and_draws(tmp_path, capsys):
+    log = [
+        ev("certify-add", "a", proof="home", B=1.2, Bnext=1.3),  # certified
+        ev("certify-step", "a", rays=4, B=1.1, Bnext=1.05),
+        ev("certified", "a", Q=1.0, rays=4),
+        ev("certify-add", "b", proof="home", B=0.9, Bnext=-math.inf),  # dropped at add
+        ev("certify-add", "c", proof=None, B=1.0, Bnext=1.0),  # no proof: tracking
+        ev("certify-add", "d", proof="home", B=1.0, Bnext=None),  # tracked nonmonotone (older run: null)
+        ev("nonmonotone", "d", level="certify", k=2, tracked=True),
+        ev("certify-add", "e", proof="home", B=-math.inf, Bnext=-math.inf),  # no valid β: not drawn
+        {"ev": "nonmonotone", "level": "screen", "k": 3},  # search.mjs: no id, ignored
+    ]
+    bound_trace(log, {"Qmax": 1.0}, SPEC, tmp_path / "b.png", None)
+    assert (tmp_path / "b.png").exists()
+    assert "2 point(s) went to boundary tracking" in capsys.readouterr().out
+
+
+def test_bound_trace_nothing_to_draw(tmp_path):
+    log = [ev("certify-add", "e", proof="home", B=-math.inf, Bnext=None)]
+    with pytest.raises(SystemExit, match="no point with a finite bound"):
+        bound_trace(log, {"Qmax": 1.0}, SPEC, tmp_path / "b.png", None)
+
+
+def test_line_q_drops_infinite_bounds(tmp_path):
+    res = {
+        "screen": [{"r": 115, "Q": 0.9, "ub0": 1.1}, {"r": 120, "Q": 0.95, "ub0": math.inf}, {"r": 125, "Q": 0.8, "ub0": -math.inf}],
+        "certify": [{"r": 120, "Q": 0.97}],
+        "pruned": [{"r": 115, "rays": 6, "bound": 0.93}, {"r": 125, "rays": 2, "bound": -math.inf}, {"r": 130, "rays": 0, "bound": None}],
+        "Qmax": 0.97, "pick": {"design": {"r": 120}, "Q": 0.97},
+    }
+    line_q(res, SPEC, tmp_path / "q.png")
+    assert (tmp_path / "q.png").exists()

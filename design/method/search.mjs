@@ -33,14 +33,15 @@ export function makeSearch({ ev, spec, log = () => {} }) {
     return Math.round(i0 === i1 ? k0 : k0 + ((k1 - k0) * (i - i0)) / (i1 - i0));
   }
 
-  // Smallest valid b index at free index i, level L (null: none up to b's hi).
-  function boundary(i, L) {
+  // Smallest valid b index at free index i, level L (null: none up to b's hi);
+  // guess: the first probe (default: predicted from the neighbors).
+  function boundary(i, L, guess) {
     const key = `${L}|${i}`;
     if (!memo.has(key)) memo.set(key, (async () => {
       const t0 = performance.now();
       const homeValid = async (k) => { const h = await ev.home(at(i, k)); return !h.infeasible && !h.home.violation; };
       const { k, probes } = await track({
-        K, guess: predict(i, L), floor: () => homeFloor(K, homeValid),
+        K, guess: guess ?? predict(i, L), floor: () => homeFloor(K, homeValid),
         valid: async (k) => { const c = await ev.coverage(at(i, k), L, { stopOnFault: true }); return !c.infeasible && c.valid; },
         nonmonotone: (v, inv) => log({ ev: 'nonmonotone', level: L, [fName]: fVals[i], valid: v, invalid: inv }),
       });
@@ -54,10 +55,10 @@ export function makeSearch({ ev, spec, log = () => {} }) {
 
   // Boundary design at free index i, scored at level L (null: no valid b).
   const scored = new Map();
-  function point(i, L) {
+  function point(i, L, guess) {
     const key = `${L}|${i}`;
     if (!scored.has(key)) scored.set(key, (async () => {
-      const k = await boundary(i, L);
+      const k = await boundary(i, L, guess);
       if (k === null) return null;
       const res = await ev.score(at(i, k), L);
       return { i, k, design: at(i, k), res };
