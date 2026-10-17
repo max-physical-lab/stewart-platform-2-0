@@ -134,7 +134,7 @@ test('a 4 ms model period follows the 1 ms reference', async () => {
   const { SCENARIOS } = await import('../web/sim/scenarios.js');
   for (const name of ['heave', 'push']) { // push: the wrench is sampled at model updates (≤ 4 ms late)
     const run = (modelPeriod) => simulate({ P: makePlatform(scene.rig), mech, servo: servoJson.params,
-      ...SCENARIOS[name], rate: 800, modelPeriod });
+      ...SCENARIOS[name], home: [0, 0, 0, 0, 0, 0], rate: 800, modelPeriod });
     const a = run(1e-3), b = run(4e-3);
     let dx = 0, dtau = 0;
     a.log.forEach((r, i) => {

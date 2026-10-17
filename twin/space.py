@@ -2,7 +2,7 @@
 
 The same web/motion code the pages run, not a port: one node process per
 Python process (started on first use, stopped at exit; its stderr is this
-process's); each Space is a platform of its own on it, starting at home and
+process's); each Space is a platform of its own on it, starting at zero (pose 0) and
 carrying its IK branch, so every query walks on from where the last one
 left it. A Space's session closes with it (close(), or when collected).
 A server that dies or answers out of turn is killed: the Spaces on it lost
@@ -12,7 +12,7 @@ server.
     s = Space()
     w = s.segment([0, -60, 0, 0, 0, 0])   # Walk(pose≈[0, -44.5, …], u≈0.74, stop={…, 'text': …})
 
-Poses are [x, y, z mm, roll, pitch, yaw deg] relative to home (web/kin).
+Poses are [x, y, z mm, roll, pitch, yaw deg] relative to zero (pose 0, web/kin; home, the rest pose, is motion_space.json's).
 A stop is the violation that ends a walk (web/motion/kinematic.js), with
 'text', a one-line description; None means the target was reached.
 """
@@ -140,7 +140,7 @@ def _close(srv: _Server, session: int) -> None:
 
 
 class Space:
-    """A platform walking the machine's motion space (starts at home): every
+    """A platform walking the machine's motion space (starts at zero, pose 0): every
     pose of the operational error's ball (`err`) around a pose must be feasible."""
 
     def __init__(self, srv: _Server | None = None):
@@ -157,7 +157,7 @@ class Space:
         return self.srv.request(op, session=self.session, **kw)
 
     def reset(self) -> None:
-        """Back to home."""
+        """Back to zero (pose 0)."""
         self._ask("reset")
 
     def check(self, pose) -> dict | None:

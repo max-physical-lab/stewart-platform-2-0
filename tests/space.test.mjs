@@ -215,24 +215,30 @@ test('a climb lands where a fine walk along its path lands (no crank branch chan
   assert.ok(Math.abs(R.lastQ()[2][0] - P.lastQ()[2][0]) < 1e-9, `${R.lastQ()[2][0] / DEG} vs ${P.lastQ()[2][0] / DEG}`);
 });
 
-test('every scripted scenario stays in the motion space', () => {
+test('every scripted scenario stays in the motion space, about home and about zero', () => {
   // host/scripts.py streams them ungated (tests/test_space.py pins the two
-  // together); MuJoCo's R1 range is the last stop. A scenario on one
-  // line through home (all of them so far) is certified by walking to its
-  // two farthest points; any other is walked sample to sample (1 ms).
-  for (const [name, sc] of Object.entries(SCENARIOS)) {
-    const poses = [];
-    for (let t = 0; t <= sc.duration + 1e-9; t += 1e-3) poses.push(sc.trajectory(t));
-    const far = poses.reduce((a, p) => (Math.hypot(...p) > Math.hypot(...a) ? p : a)), n = Math.hypot(...far);
-    const along = poses.map((p) => p.reduce((s, x, k) => s + (x * far[k]) / n, 0));
-    const line = n > 0 && poses.every((p, i) => p.every((x, k) => Math.abs(x - (along[i] * far[k]) / n) < 1e-9));
-    const route = n === 0 ? [[far]] // it stays at home
-      : line ? [Math.max(0, ...along), Math.min(0, ...along)].map((s) => [far.map((x) => (s * x) / n)]) : [poses];
-    for (const targets of route) {
-      const P = makePlatform(rig);
-      for (const want of targets) {
-        const r = space.segment(P, want);
-        assert.equal(r.stop, null, `${name} → ${want.map((x) => x.toFixed(2))}: ${JSON.stringify(r.stop)}`);
+  // together) as offsets from wherever its move home ends: motion_space.json's
+  // home, or zero where the host still homes to zero; MuJoCo's R1 range is
+  // the last stop. A scenario on one line through its base (all of them so
+  // far) is certified by walking to its two farthest points; any other is
+  // walked sample to sample (1 ms).
+  const { home } = JSON.parse(readFileSync(new URL('../web/assets/motion_space.json', import.meta.url)));
+  for (const base of [home.pose, HOME]) {
+    for (const [name, sc] of Object.entries(SCENARIOS)) {
+      const poses = [];
+      for (let t = 0; t <= sc.duration + 1e-9; t += 1e-3) poses.push(sc.trajectory(t));
+      const far = poses.reduce((a, p) => (Math.hypot(...p) > Math.hypot(...a) ? p : a)), n = Math.hypot(...far);
+      const along = poses.map((p) => p.reduce((s, x, k) => s + (x * far[k]) / n, 0));
+      const line = n > 0 && poses.every((p, i) => p.every((x, k) => Math.abs(x - (along[i] * far[k]) / n) < 1e-9));
+      const route = n === 0 ? [[far]] // it stays at its base
+        : line ? [Math.max(0, ...along), Math.min(0, ...along)].map((s) => [far.map((x) => (s * x) / n)]) : [poses];
+      for (const targets of route) {
+        const P = makePlatform(rig);
+        assert.equal(space.segment(P, base).stop, null, `zero → ${base}`);
+        for (const want of targets.map((p) => p.map((x, k) => base[k] + x))) {
+          const r = space.segment(P, want);
+          assert.equal(r.stop, null, `${name} → ${want.map((x) => x.toFixed(2))}: ${JSON.stringify(r.stop)}`);
+        }
       }
     }
   }

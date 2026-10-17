@@ -18,22 +18,24 @@
 // makeSim() is the stepper; simulate() runs a whole trajectory and logs it
 // (the agent page's ?sim=, npm run sim, the design studies). The machine the
 // control page drives is the host's (host/, MuJoCo), not this one.
-// Motor angles are relative to the home pose (the encoder zero is taken
-// there, as the firmware does with 0x92 at enable).
+// The run starts at rest at `home` (a pose: motion_space.json's home, web/motion/home.js);
+// motor angles are relative to it (the encoder zero is taken there, as the
+// firmware does with 0x92 at enable).
 import { compose, DEG, poseT } from '../kin/math.js';
 import { inverse, matVec } from './linalg.js';
 import { makeDynamics } from './dynamics.js';
 import { ceiling, makeServo } from './servo.js';
 
-const HOME = [0, 0, 0, 0, 0, 0];
 const SI = [1e-3, 1e-3, 1e-3, DEG, DEG, DEG]; // pose unit -> m, rad
 
+// home: the pose the run starts at rest at (required: no default pose).
 // td: per-leg command delays (s), e.g. measured 1.7–2.8 ms, default the fit's.
 // setpoint(t) -> pose the host streams at its tick t (s); disturb(t) ->
 // wrench [Fx,Fy,Fz N, Mx,My,Mz N·m] or null; torque peak/roughness counted
 // from t >= statsFrom.
 export function makeSim({ P, mech, servo, rate = 400, speed = 3000, acc = 0, td = null,
-  disturb = null, setpoint = () => HOME, modelPeriod = 1e-3, statsFrom = 0 }) {
+  disturb = null, home, setpoint = () => home, modelPeriod = 1e-3, statsFrom = 0 }) {
+  if (!(home?.length === 6 && home.every(Number.isFinite))) throw new Error(`home ${home}: want a pose of 6 numbers`);
   const dyn = makeDynamics(P, mech), n = P.legs.length, N = mech.ratio, dt = servo.dt;
   const every = (period, what) => { // a whole number of DT steps, or refuse
     const k = Math.round(period / dt);
@@ -45,8 +47,9 @@ export function makeSim({ P, mech, servo, rate = 400, speed = 3000, acc = 0, td 
   if (!(rate > 0 && rate <= 1 / dt)) throw new Error(`host rate ${rate} Hz: need 0 < rate <= ${1 / dt}`);
   const J0 = mech.rotorInertia, eta = mech.efficiency, modelEvery = every(modelPeriod, 'model period');
   P.reset();
-  const home = P.solve(HOME);
-  const q0 = home.legs.map((l) => l.q[0]); // crank angles at home
+  const start = P.solve(home);
+  if (!start.ok) throw new Error(`home ${home} unreachable (legs ${start.legs.flatMap((l, i) => (l.ok ? [] : [i]))})`);
+  const q0 = start.legs.map((l) => l.q[0]); // crank angles at home
   const crankTarget = (pose) => {
     const Tp = poseT(pose, P.center), prev = P.lastQ(), br = P.branches();
     return P.legs.map((leg, i) => {
@@ -57,7 +60,7 @@ export function makeSim({ P, mech, servo, rate = 400, speed = 3000, acc = 0, td 
   };
   const servos = q0.map((_, i) => makeServo(td ? { ...servo, td: td[i] } : servo, 0));
   const q = [...q0], qd = new Array(n).fill(0);
-  let pose = [...HOME];
+  let pose = [...home];
   let { M, g, h, Jx, Jq } = dyn.model(pose, qd), Minv = inverse(M);
   let wrench = null; // the wrench applied now (sampled with the model)
   const external = (t) => { // crank torques of the disturbance at the current Jx
@@ -72,7 +75,7 @@ export function makeSim({ P, mech, servo, rate = 400, speed = 3000, acc = 0, td 
     const xd = matVec(Jx, qd);
     return dyn.fk(q, pose.map((x, k) => x + (xd[k] / SI[k]) * span), Jq);
   };
-  let target = [...HOME], qT = [...q0];
+  let target = [...home], qT = [...q0];
   const alpha = new Array(n).fill(0);
   // torque statistics over every DT step (samples alone alias with the host
   // rate): envelope since the last take, global peak, RMS of dτ/dt
@@ -138,11 +141,12 @@ export function makeSim({ P, mech, servo, rate = 400, speed = 3000, acc = 0, td 
     stats: () => ({ peakTorque: peak, peakLoad: load, torqueRateRms: Math.sqrt(rough / Math.max(1, roughN)) }) };
 }
 
-// A whole run: settle at home, then follow trajectory(t) for `duration`;
+// A whole run: settle at home, then follow home + trajectory(t) (an offset,
+// web/sim/scenarios.js) for `duration`;
 // log every logEvery (t relative to the trajectory start).
-export function simulate({ trajectory, duration, settle = 0.3, logEvery = 1e-3, disturb = null, ...opts }) {
-  const sim = makeSim({ ...opts, statsFrom: settle,
-    setpoint: (t) => (t - settle < 0 ? [...HOME] : trajectory(t - settle)),
+export function simulate({ trajectory, duration, home, settle = 0.3, logEvery = 1e-3, disturb = null, ...opts }) {
+  const sim = makeSim({ ...opts, home, statsFrom: settle,
+    setpoint: (t) => (t - settle < 0 ? [...home] : trajectory(t - settle).map((x, k) => home[k] + x)),
     disturb: disturb && ((t) => (t - settle >= 0 ? disturb(t - settle) : null)) });
   const k = Math.round(logEvery / sim.dt);
   if (k < 1 || Math.abs(k * sim.dt - logEvery) > 1e-9 * logEvery + 1e-12) {

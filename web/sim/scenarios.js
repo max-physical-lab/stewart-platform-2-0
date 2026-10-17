@@ -1,5 +1,6 @@
-// Pose-command scenarios for the simulator: name -> {trajectory(t) -> pose
-// [x,y,z mm, roll,pitch,yaw deg] relative to home, duration s, disturb(t) ->
+// Pose-command scenarios for the simulator: name -> {trajectory(t) -> offset
+// [x,y,z mm, roll,pitch,yaw deg] added to home (motion_space.json's home,
+// web/motion/home.js; sim.js simulate adds it), duration s, disturb(t) ->
 // wrench on the platform (N, N·m) or null, label: one line for control.html}.
 // push*: hold home and take a hand-sized push (10 N sideways / 0.5 N·m tilt)
 // for 0.5 s, then let go.

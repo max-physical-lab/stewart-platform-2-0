@@ -27,7 +27,7 @@
 npm run assets    # 背景跑：build（~70 s）+ space（limits、極值、MJCF 極限）+ servo（~9 s），全部生成物（乾淨 checkout 跑測試前必跑）
 npm run build     # 背景跑；規則不命中或幾何檢查沒過就直接失敗，不會寫出半套資產
 npm run limits    # ~20 s：每個關節單獨掃出幾何極限，加上 A、R3 的夥伴範圍（1.5 mm 間隙）→ web/assets/joint_limits.json（CAD 變了跑 `npm run space`，它先重掃這張表；過期會被拒用）
-npm run space     # 背景跑（~17 min，6 workers；−yaw 的認證爬升最久，~16 min）：limits → design/space.mjs 動作空間極值 → web/assets/motion_space.json → twin/constrain.py 把 R1 range 與曲柄 ctrlrange 寫進 stewart.xml（build 之後必跑）
+npm run space     # 背景跑（~12–17 min，6 workers；−yaw 的認證爬升最久，11–16 min）：limits → design/space.mjs 動作空間極值與 home（傾斜錐最寬的 z0）→ web/assets/motion_space.json → twin/constrain.py 把 R1 range 與曲柄 ctrlrange 寫進 stewart.xml（build 之後必跑）
 npm run reach -- 0,-60,0,0,0,0   # 從 home 直線走向這個姿態：停在哪、被誰擋，再列出從那裡各軸的可行區間（--kinematic 只算 IK 與表）
 npm test          # pytest + node --test
 npm run collide -- 0,0,0,0,0,0   # 任意姿態的碰撞報告（零件名、種類、間隙）
@@ -39,7 +39,7 @@ uv run python -m design.plot_method <out> --line <study dir> [--before <dir>] [-
 uv run python -m twin.drawing [plate.step] [-o out.pdf]   # 頂板 1:1 切割圖（build 會自動輸出 cad/out/moving_plate.pdf）；與手繪 CAD 頂板圖對照的測試在 tests/test_drawing.py
 npm run servo     # bench 數據 → SERVO42D 模型擬合 → web/assets/servo.json（背景跑）
 npm run mech      # 傳動力學（能力、減速比、皮帶、軸承）→ design/out/mech.json（背景跑）
-npm run sim -- sway:rate=800,skew=1   # 馬達→平台完整模擬 → design/out/sim_<tag>.json；情境在 web/sim/scenarios.js；skew=種子（每腿延遲 1.7–2.8 ms）；--design r,beta[,e[,radius]] 模擬設計變體
+npm run sim -- sway:rate=800,skew=1   # 馬達→平台完整模擬 → design/out/sim_<tag>.json；情境在 web/sim/scenarios.js（相對 home 的偏移，從 motion_space.json 的 home 靜止起跑）；skew=種子（每腿延遲 1.7–2.8 ms）；--design r,beta[,e[,radius]] 模擬設計變體
 uv run python -m balance.validate   # ~15 s：球平衡 plant（MuJoCo + 擬合伺服 + 球）對 JS 模擬與解析解的驗證 → design/out/balance/（數據與圖）
 uv run python -m balance.sensing    # ~5 s：相機（壓克力折射、遮擋、延遲）+ Kalman 濾波器開迴路對真值 → design/out/balance/sensing.{json,png}
 uv run python -m balance.scenarios  # 背景跑（~1 min）：平衡器對五種擾動（偏置、彈指、推、落下、水平誤差）× 兩種球 → design/out/balance/scenarios.json、balance-scenarios.png
@@ -83,7 +83,7 @@ uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]   # 力學圖（學
 
 ## 待使用者決定（只有這類才問）
 
-馬達型號（42D 或 42ES；減速比已由 `cad/full_gearbox.step` 定為 16）、控制器選型、CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（目前假設 ±25 mm、傾斜 ±15°、yaw ±20°）、是否把頂板新設計（`cad/out/moving_plate.step`）匯回 Shapr3D、相機板在 CAD 中沒有固定件（PCB 頂面距 center_ring 底 1.0 mm）、相機鏡頭 102° 是對角還是水平、相機板的安裝方向（決定 4:3 長邊朝哪個方向）、操作誤差 E（`web/motion/error.js` `ERR`：目前 1.5 mm、ρ 150，取模擬追蹤誤差；實機要加歸零殘差，量到再定）。其餘技術選型、實作細節，自己依最佳實踐決定，事後簡報。
+馬達型號（42D 或 42ES；減速比已由 `cad/full_gearbox.step` 定為 16）、控制器選型、CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（目前假設 ±25 mm、傾斜 ±15°、yaw ±20°，以零位為中心；要不要改以 home 為中心、連帶重選頂板）、是否把頂板新設計（`cad/out/moving_plate.step`）匯回 Shapr3D、相機板在 CAD 中沒有固定件（PCB 頂面距 center_ring 底 1.0 mm）、相機鏡頭 102° 是對角還是水平、相機板的安裝方向（決定 4:3 長邊朝哪個方向）、操作誤差 E（`web/motion/error.js` `ERR`：目前 1.5 mm、ρ 150，取模擬追蹤誤差；實機要加歸零殘差，量到再定）。其餘技術選型、實作細節，自己依最佳實踐決定，事後簡報。
 
 ## 文檔地圖
 

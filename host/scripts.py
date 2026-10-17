@@ -1,6 +1,6 @@
 """Scripted runs for the host (control page Script mode): web/sim/scenarios.js
-in Python. name -> Script(label, trajectory(t) -> pose [mm, deg] relative to
-home, duration s, push (wrench, t0, t1) or None: a wrench on the platform
+in Python. name -> Script(label, trajectory(t) -> offset [mm, deg] added to
+home (motion_space.json's home, web/motion/home.js), duration s, push (wrench, t0, t1) or None: a wrench on the platform
 (N, N·m about its center, world frame: it does not turn with the plate)
 from t0 to t1 s into the script). The host streams the trajectory as it is
 (no shaping, no gate: the scripts are written inside the drives' limits
@@ -34,7 +34,7 @@ def _sine(amp, f: float):  # faded in over its first period (no velocity step at
     return lambda t: np.asarray(amp, float) * _smooth(t * f) * np.sin(2 * np.pi * f * t)
 
 
-HOME = lambda t: np.zeros(6)  # noqa: E731
+HOME = lambda t: np.zeros(6)  # noqa: E731  (no offset: stay at home)
 
 
 @dataclass(frozen=True)
@@ -58,7 +58,8 @@ SCRIPTS = {
 
 class ScriptRun:
     """Host mode: `home_plan` (a planned move home, host/plan.py), then the
-    script, from host time t0 on (the tick it takes over)."""
+    script, from host time t0 on (the tick it takes over), as offsets from
+    the plan's end: wherever the host puts home, the script runs about it."""
 
     def __init__(self, name: str, home_plan, t0: float):
         self.name, self.script, self.home, self.t0 = name, SCRIPTS[name], home_plan, t0
@@ -69,4 +70,4 @@ class ScriptRun:
 
     def pose(self, t: float, host) -> np.ndarray:
         s = self.elapsed(t)
-        return self.home(t - self.t0) if s < 0 else self.script.trajectory(min(s, self.script.duration))
+        return self.home(t - self.t0) if s < 0 else self.home.end + self.script.trajectory(min(s, self.script.duration))

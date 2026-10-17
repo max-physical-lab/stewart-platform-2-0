@@ -102,3 +102,16 @@ console.log(JSON.stringify(Object.fromEntries(Object.entries(SCENARIOS).map(([n,
         got = [s.trajectory(u / 40 * s.duration) for u in range(41)]
         assert np.allclose(got, want["poses"], atol=1e-12), name
 
+
+def test_a_script_runs_about_where_its_move_home_ends():
+    """ScriptRun plays the script as offsets from its home plan's end, so the
+    host's home (motion_space.json) moves every script with it."""
+    from host.plan import Plan
+    from host.scripts import SCRIPTS, ScriptRun
+
+    home = np.array([0, 0, 30.0, 0, 0, 0])
+    plan = Plan(start=np.zeros(6), end=home, T=0.4, Tmin=0.4, binding=None)
+    run = ScriptRun("tilt", plan, t0=1.0)
+    assert np.allclose(run.pose(1.2, None), plan(0.2))
+    for s in (0.1, 0.5, 0.8, 2.0):
+        assert np.allclose(run.pose(1.4 + s, None), home + SCRIPTS["tilt"].trajectory(min(s, 0.8)))

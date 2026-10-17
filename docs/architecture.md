@@ -74,7 +74,7 @@ mech/（Python）
 | 轉子慣量 J0 | `web/assets/servo.json` 的 `fixed.j0` = `params.js` `ASSUMED.rotorInertia`（測試核對相等） | 實測值，範圍 80–165 g·cm² |
 | 關節極限 | `web/assets/joint_limits.json`（`npm run limits`） | 生成物。`table` 只依腿部 CAD（`legSignature`）；`partners`（A、R3 的夥伴範圍，在 `CLEAR` 間隙下掃）還依頂板（零件、home、中心）、頂座鎖合位置與每個參與碰撞零件的 id、名稱、體積、形心、包圍盒（`partnerSignature`）。不符就拒用；設計變體不傳 catalog，夥伴對回到網格 |
 | 動作空間的定義 | `web/motion/`（`CLEAR` = 1.5 mm 在 `kinematic.js`，`design/evaluate.mjs` 轉出） | 所有消費端共用一份判定，見下節；Python 經 `design/space_server.mjs` 用同一份程式，不移植 |
-| 動作空間的極值 | `web/assets/motion_space.json`（`npm run space`） | 生成物：各軸極值（其他五軸自由；任何一題認證到的最遠姿態，記下是哪一題找到的）與那個姿態、擋住那一題的約束；每腿曲柄包絡（任何一題認證姿態上的曲柄角 ± 10°：搜尋的離散度，E = 0 時等價腿上同一題差到 7°，E = 1.5 時差到 45°，見 `mechanism.md` 動作空間；MJCF ctrlrange，伺服軟限位，不是可行判定）；`spaceSignature`（整組 + 兩張表 + `CLEAR` + 操作誤差 e、ρ），過期由 `tests/space.test.mjs` 擋 |
+| 動作空間的極值 | `web/assets/motion_space.json`（`npm run space`） | 生成物：各軸極值（其他五軸自由；任何一題認證到的最遠姿態，記下是哪一題找到的）與那個姿態、擋住那一題的約束；每腿曲柄包絡（任何一題認證姿態上的曲柄角 ± 10°：搜尋的離散度，E = 0 時等價腿上同一題差到 7°，E = 1.5 時差到 45°，見 `mechanism.md` 動作空間；MJCF ctrlrange，伺服軟限位，不是可行判定）；`home`（停靠姿態、錐、面積、擋住最窄方向的約束、每個 z0 的錐）；`spaceSignature`（整組 + 兩張表 + `CLEAR` + 操作誤差 e、ρ），過期由 `tests/space.test.mjs` 擋 |
 
 ## 動作空間（`web/motion/`）
 
@@ -99,6 +99,7 @@ mech/（Python）
   - slab：沿一個固定在零件 i 上的方向，k 的凸包支撐減 i 的，是任何擺位下兩件距離的下界，µs 級。沿最近點方向、兩件的近側又正是凸包（面對面的塊）時，它等於距離本身，在球上的閉合就是間隙的閉合。`tests/error.test.mjs`：4 個姿態 58/58 對的 slab 等於距離；取樣姿態的閉合最多到 slab 閉合的 0.79–0.82；12 個極點上的距離都 ≥ slab − 閉合。
   - 成本（home 切片，load ~7）：只用網格距離算閉合時，y− 20 s、x− 120 s（每條約 4,100 次精確距離：夾板對 12–18 ms 一次，同腿 `plate_lower` × 夾板要證明 3.5 mm 內沒有點，約 100 ms）。加上 slab 與凸包軸後 4.2 s、7.9 s，每條只剩 5–7 次精確距離。凸包是便宜的保守距離，上面否決 conservative advancement 時缺的就是它（設計空間還沒用上）。
 - 極值（`extent.js`、`design/space.mjs`）：最大化一個目標（某軸 ±、某腿曲柄角 ±）。從現在的姿態沿梯度推到邊界；再對每個座標 ± 滑 h、再推，取第一個變好的；都不行 h 減半（10 → 0.5 mm / 5 → 0.25°）。每一步都是 walk（路徑記下每一段直線），所以極值是從 home 連續走到的。三個 pass：運動學爬升 → 網格（4 mm 步）重走它的路徑、被擋就從那裡接著爬 → 整條路徑用 0.75 mm 步重走（認證），又被擋就從那裡用認證步長再爬。結果是區域最佳，所以是全域極值的**下界**：某一題可能卡在頂點（−z 時六個 R1 同時頂住，只沿座標滑出不去），所以每軸的極值取所有題認證到的姿態中最遠的。
+- home（`home.js`，`design/space.mjs`）：(0, 0, z0) 中傾斜錐最寬的那個（`mechanism.md`〈Home〉）。`tilt(space, P, z0)` 是 generator（每個方向 yield 一次）：先走到基點，再沿 24 個 (roll, pitch) 方向各走到停；`best(rows)` 取錐最寬、`TIE` 0.1° 內面積最大的。`design/space.mjs` 和極值一起放進 pool。
 - 一個指令走一個 walk、平台停在可行點時會記住「網格已清過」，下一個 walk 不重驗起點：串流的小步每步只要一次 probe。
 - 即時操作（不碰 UI，`tests/cursor.test.mjs`）：`cursor.js` 是使用者拖的目標，`goto(pose)` 從所在處沿直線、每段 ≤ `HOP`（4 mm / 2°）走過去，分時（約 8 ms 就讓出執行緒），新的 goto 等這段走完接手；它的狀態 `{pose, stop, st, crankDeg}` 永遠可行，是給鬼影、碰撞報告讀的那一份（同一個 IK 分支；控制頁還沒接上）。`ranges.js` 給耦合滑桿：12 個方向的運動學端點先全部算完，再依呼叫者給的順序逐方向認證網格端點，新姿態一到就丟掉舊的。實測（node，load 6.5）：沿 y 拖、每事件 1.5 mm，中位數 28.7 ms（p90 37 ms），所以快拖時游標以約 50 mm/s 追上；12 個運動學端點 48–68 ms；認證端點每方向中位數 1.7–2.1 s（最多 5.2 s），12 個全部 23–25 s。
 - **試過、否決：在網格上做 conservative advancement**（每對零件證明一段餘裕 σ，兩件累計位移 ≤ σ 前不再查）。σ 用世界包圍盒間距或布林查詢「need + t 內有沒有點」（t = 8/3/1、4/1、16/4/1、2 mm）。6 條射線、逐步結果與每步全查**逐位元相同**，查詢次數少 4–6 倍，牆鐘卻慢 2.6–11 倍（14.1 s → 36–160 s）：`closestPointToGeometry` 在 need + t 證明「沒有點」的成本隨 t 陡增（BVH 剪枝變弱），而擋路的都是一直很近的對（跨腿 `rod_yoke` 夾板 1.5–8 mm），σ 幾步就用完。要有效得先有便宜的保守距離（代理幾何或 SDF），沒有做。另外量過：x→−x 鏡像在零件層級不成立（每腿 driver PCB 偏 35 mm、`frame/top_plate` 差 2 mm），不能拿對稱省算；下半腿（曲柄、夾具、連桿）只依 upper 點，但靠近的對都在上半腿，3-D 表幫不到。

@@ -6,7 +6,7 @@
 // takes over at the end of the current hop, and the hops of one target lie
 // on one line. Whatever reads the target (the ghost, the collision report,
 // the stream) reads this one state, on this one IK branch — the one reached
-// continuously from home.
+// continuously from zero (pose 0).
 import { poseState } from '../kin/placement.js';
 import { BUDGET, nextTick } from './tick.js';
 

@@ -1,7 +1,7 @@
 // The motion space over JSON lines (stdin -> stdout) for Python
 // (twin/space.py) and anything else outside JS: the code the pages run.
 // One request per line, one answer per line, in order; a session is a
-// platform of its own (it starts at home and carries its IK branch).
+// platform of its own (it starts at zero, pose 0, and carries its IK branch).
 //   {"id", "op": "open"}                               -> {"id", "session"}
 //   {"id", "op": "close" | "reset", "session"}         -> {"id"}
 //   {"id", "op": "check", "session", "pose"}           -> {"id", "stop", "pose"}

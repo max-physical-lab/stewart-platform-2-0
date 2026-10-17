@@ -171,4 +171,5 @@
 | 155 | ![](155-control-enabled-move-home.jpg) | Enable 後原地保持（resynced：主機目標＝量到的姿態），Move → Go 回 home：259 ms 到位、誤差 0.01 mm，狀態 at target；安全層在 Go 時以網格驗證整段直線（從止擋上的姿態出發，起點本身的邊界不再誤報 at the limit） |
 | 156 | ![](156-control-stopped-f7.jpg) | Stop（F7 煞停）：六軸 stopped、在原地保持，模式回 idle、膠囊停用；Enable 可從這裡恢復、Release 放手 |
 | 157 | ![](157-control-released-falls-back.jpg) | Release：驅動器停用，物理模擬讓平台自然倒回止擋（z −20.31 mm），主機編碼器讀數跟著下來（command＝actual），狀態回 off |
+| 158 | ![](158-home-cone-binding-clamps.jpg) | home（z0 30）傾斜錐的邊上（roll −18°，φ 180°）：L0（紅）與 L1（藍）的 `rod_yoke/clamp_a` 在對稱面 x = 0 處相距 ~2.1 mm（頂點取樣），誤差 E = 1.5 時要 1.6 mm 才算可行 → 15–55 mm 的 z0 上錐都停在 ~18° 的原因：跨腿夾板間隙是傾斜的瓶頸 |
 | 159 | ![](159-control-pick-clear-plate.jpg) | 透明件（壓克力頂板 `platform/moving_plate`、`frame/cover`，finish clear 不透明度 0.3）原本點不到：pick 把不透明度 < 0.5 的都當成被淡化而穿透。改成只穿透「被 Show 卡淡化」的零件（不透明度低於它自己 finish 的值），透明件在自身不透明度時照常可選 |

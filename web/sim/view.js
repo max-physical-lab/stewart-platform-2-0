@@ -2,6 +2,8 @@
 // twin: every frame shows the simulated pose (FK of the simulated cranks), so
 // legs, cranks and the gearbox pulleys (16× / 4× the crank) move as computed.
 // Read-only by design: driven by window.twin.simulate(name) or ?sim=<name>.
+// Runs start at rest at `home` (motion_space.json's) and play the scenario
+// as offsets from it.
 import { makePlatform } from '../kin/platform.js';
 import { mechModel } from './params.js';
 import { SCENARIOS } from './scenarios.js';
@@ -9,7 +11,7 @@ import { simulate } from './sim.js';
 
 const fmt = (a, d = 2) => a.map((x) => x.toFixed(d).padStart(7)).join('');
 
-export function attachSim(viewer, byId, catalog, rig, kin, servo, status) {
+export function attachSim(viewer, byId, catalog, rig, kin, servo, home, status) {
   const scene = { catalog, geometries: new Map([...byId].map(([id, m]) => [id, m.geometry])) };
   let mech = null, raf = 0, pending = null;
   // mass model of the twin (plain data: also what a worker needs to simulate)
@@ -23,7 +25,7 @@ export function attachSim(viewer, byId, catalog, rig, kin, servo, status) {
     const sc = typeof scenario === 'string' ? SCENARIOS[scenario] : scenario;
     if (!sc) throw new Error(`unknown scenario ${scenario}: ${Object.keys(SCENARIOS)}`);
     const t0 = performance.now();
-    const res = simulate({ P: makePlatform(rig), mech: model(), servo, ...sc, ...opts });
+    const res = simulate({ P: makePlatform(rig), mech: model(), servo, home, ...sc, ...opts });
     res.computeMs = performance.now() - t0;
     return play(res, { playback, loop, label: typeof scenario === 'string' ? scenario : 'custom' })
       .then(() => res);
