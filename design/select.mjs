@@ -39,13 +39,14 @@ function args(argv) {
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--threshold' || argv[i] === '--json') a[argv[i].slice(2)] = argv[++i];
     else if (argv[i] === '--tie') {
-      a.tie = Number(argv[++i]);
-      if (!(a.tie >= 0 && a.tie < 1)) throw new Error(`--tie ${argv[i]}: want 0 <= tie < 1`);
+      const v = argv[++i];
+      a.tie = v?.trim() ? Number(v) : NaN;
+      if (!(a.tie >= 0 && a.tie < 1)) throw new Error(`--tie ${v}: want 0 <= tie < 1`);
     }
     else if (argv[i].startsWith('--')) throw new Error(`bad argument ${argv[i]}`);
     else a.files.push(argv[i]);
   }
-  if (!a.files.length) throw new Error('usage: select.mjs study.json… [--threshold t.json] [--json out.json]');
+  if (!a.files.length) throw new Error('usage: select.mjs study.json… [--threshold t.json] [--tie 0.02] [--json out.json]');
   return a;
 }
 
@@ -97,7 +98,7 @@ function main() {
   console.log(`built plate r${base.design.r.toFixed(1)} β${base.design.beta.toFixed(1)}: sMin ${base.sMin.toFixed(2)}`
     + ` Kt ${base.stiffT.toFixed(1)} N/mm Kr ${base.stiffR.toFixed(2)} N·m/° aT ${base.accT.toFixed(1)} m/s²`
     + ` aR ${base.accR.toFixed(0)} rad/s² vT ${base.velT.toFixed(2)} m/s fn ${base.natural.toFixed(1)} Hz ir ${base.inertia.toFixed(1)}`);
-  const out = { base, rows, threshold: null, pareto: pareto(rows) };
+  const out = { base, rows, threshold: null, tie: a.tie, pareto: pareto(rows) };
   if (a.threshold) {
     const at = new Map(rows.map((r) => [key(r.design), r]));
     const table = read(a.threshold);

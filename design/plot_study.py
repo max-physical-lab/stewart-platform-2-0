@@ -24,8 +24,8 @@ and over the extensions --es (default every one in the data):
                         through the pick
   study_ridge.png       with --select: along the threshold of each extension,
                         Q, J = min(Kt, Kr) and (s_min / built)^2 vs r; the
-                        band marks Q within --tie of the best (a tie goes to
-                        the stiffer design)
+                        band marks Q within select.mjs --tie of the best (a
+                        tie goes to the stiffer design), the circle its pick
 """
 
 from __future__ import annotations
@@ -185,12 +185,12 @@ def frontier(sel: dict, out: Path, pick, es: list) -> None:
          r"Stability $\min(K_t, K_r)$ / built plate", fontsize=7, loc="upper right")
 
 
-def ridge(sel: dict, out: Path, pick, es: list, tie: float) -> None:
+def ridge(sel: dict, out: Path, es: list) -> None:
     """Q = J (s/s0)^2 and its two factors along the threshold, per extension."""
     fig, ax, _ = create_figure(dpi=300)
     s0 = sel["base"]["sMin"]
     rows = [t for t in sel["threshold"] if not t.get("missing")]
-    best = max(t["Q"] for t in rows)
+    best, tie = max(t["Q"] for t in rows), sel["tie"]
     ax.axhspan((1 - tie) * best, best, color="0.9", lw=0, label=rf"$Q$ within {tie:.0%} of the best")
     for i, e in enumerate(es):
         pts = sorted((t["design"]["r"], t["Q"], t["J"], (t["sMin"] / s0) ** 2) for t in rows if t["design"]["e"] == e)
@@ -199,13 +199,14 @@ def ridge(sel: dict, out: Path, pick, es: list, tie: float) -> None:
         for k, (ls, mk, lab) in enumerate([("-", "o", "$Q$"), ("--", "s", r"$J = \min(K_t, K_r)$"),
                                           (":", "^", r"$(s_{\min}/s_{\min,0})^2$")], start=1):
             ax.plot([p[0] for p in pts], [p[k] for p in pts], ls=ls, marker=mk, ms=4, lw=1.5, color=c, label=lab + sfx)
-    hit = [t for t in rows if pick and key({"design": t["design"]}) == pick]
+    hit = [sel["pick"]] if sel.get("pick") else []
     if hit:
         ax.plot([hit[0]["design"]["r"]], [hit[0]["Q"]], marker="o", ms=12, mfc="none", mec="tab:red", mew=1.8,
                 ls="none", label="chosen")
     b = sel["base"]["design"]
-    save(fig, ax, out, "study_ridge.png", r"Plate joint radius $r$ (mm)",
-         rf"Relative to $r = {b['r']:.4g}$, $\beta = {b['beta']:.4g}^\circ$, $e = {b['e']:g}$",
+    ax.text(0.2, 0.03, rf"reference: $r = {b['r']:.4g}$ mm, $\beta = {b['beta']:.4g}^\circ$, $e = {b['e']:g}$ mm",
+            transform=ax.transAxes, fontsize=7, va="bottom")
+    save(fig, ax, out, "study_ridge.png", r"Plate joint radius $r$ (mm)", "Relative to the reference",
          fontsize=7, loc="lower right")
 
 
@@ -217,7 +218,6 @@ def main() -> None:
     ap.add_argument("--es", type=lambda s: [float(v) for v in s.split(",")], help="extensions in the threshold/frontier figures")
     ap.add_argument("--pick", type=lambda s: tuple(round(float(v), 3) for v in s.split(",")))
     ap.add_argument("--select", type=Path, help="select.mjs --json output")
-    ap.add_argument("--tie", type=float, default=0.02, help="ridge figure: Q band counted as a tie")
     a = ap.parse_args()
     if a.pick is not None and len(a.pick) != 3:
         ap.error("--pick R,BETA,E")
@@ -235,6 +235,8 @@ def main() -> None:
         ap.error(f"{a.select}: no threshold table (run select.mjs with --threshold)")
     if sel is not None and not sel["rows"]:
         ap.error(f"{a.select}: no valid designs")
+    if sel is not None and (all(t.get("missing") for t in sel["threshold"]) or "tie" not in sel):
+        ap.error(f"{a.select}: no threshold design with full-model data, or no tie (re-run select.mjs)")
     if sel is not None and a.pick is not None and not any(key({"design": r["design"]}) == a.pick for r in sel["rows"]):
         ap.error(f"--pick {a.pick}: not a valid design in {a.select}")
     if sel is not None and (missing := [t["design"] for t in sel["threshold"] if t.get("missing")]):
@@ -250,7 +252,7 @@ def main() -> None:
     threshold(rows, a.out, sel, es_thr)
     if sel:
         frontier(sel, a.out, a.pick, es_front)
-        ridge(sel, a.out, a.pick, es_front, a.tie)
+        ridge(sel, a.out, es_front)
 
 
 if __name__ == "__main__":

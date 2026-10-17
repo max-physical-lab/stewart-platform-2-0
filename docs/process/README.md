@@ -66,13 +66,13 @@
 | 58 | ![](58-study-frontier-stiffness-vs-workspace.png) | 剛性 min(Kt, Kr)（相對原頂板）對工作空間 s_min；虛線 = 等 Q = J·s²；圈 = 選定 |
 | 59 | ![](59-study-coverage-vs-beta-small.png) | 小 β 區的工作空間（e=0）：低於門檻（碰撞）直接掉到 0 |
 | 60 | ![](60-study-stiffness-vs-beta.png) | 最差平移剛性對 β（只畫可建造的設計）：門檻處約 100 N/mm，幾乎只看 β |
-| 61 | ![](61-sim-push-x.png) | 10 N 側推（800 Hz）：原頂板 0.51 mm 靜態偏移＋30 Hz 振鈴 → 新頂板 0.065 mm |
+| 61 | ![](61-sim-push-x.png) | 10 N 側推（800 Hz）：原頂板 0.51 mm 靜態偏移＋30 Hz 振鈴 → r120 β9 頂板 0.065 mm（定案頂板見 72） |
 | 62 | ![](62-sim-push-roll.png) | 0.5 N·m 翻滾推：0.030° → 0.008° |
-| 63 | ![](63-sim-sway-pose-800hz.png) | sway（800 Hz、每腿延遲 1.7–2.8 ms）在新頂板：誤差 0.48 mm（原頂板 0.46） |
+| 63 | ![](63-sim-sway-pose-800hz.png) | sway（800 Hz、每腿延遲 1.7–2.8 ms）在 r120 β9 頂板（定案見 74）：誤差 0.48 mm（原頂板 0.46） |
 | 64 | ![](64-sim-sway-torque-800hz.png) | sway 馬達轉矩：峰值 0.080 N·m（上限 52 %），馬達 618 RPM |
-| 65 | ![](65-sim-fast-pose-800hz.png) | fast（3 Hz）在新頂板：誤差 1.13 mm（原頂板 1.18） |
+| 65 | ![](65-sim-fast-pose-800hz.png) | fast（3 Hz）在 r120 β9 頂板（定案見 76）：誤差 1.13 mm（原頂板 1.18） |
 | 66 | ![](66-sim-fast-torque-800hz.png) | fast 馬達轉矩：腿 0、1 碰到上限，馬達 1460 RPM（平順上限 1500）——兩種頂板都在驅動極限 |
-| 67 | ![](67-ratio-tradeoff-new-plate.png) | 新頂板的減速比取捨：平移加速度在 N = 16 最大、旋轉在 11（16 時 90 %）→ 16 仍合適 |
+| 67 | ![](67-ratio-tradeoff-new-plate.png) | r120 β9 頂板的減速比取捨（定案見 71）：平移加速度在 N = 16 最大、旋轉在 11（16 時 90 %）→ 16 仍合適 |
 | 68 | ![](68-study-ridge-q-vs-r.png) | 確認最佳解：門檻 β 二分到 0.1°、r 每 2.5 mm、212 條射線 refine 6 複驗。沿門檻 Q 在 r 115–117.5 是平脊（灰帶 = 最高 Q 的 2 % 內），J 隨 r 單調上升 → 平手取較剛的 r = 117.5（β 8.9°）；r120 β9 本身不在門檻上（r = 120 的門檻是 8.6°） |
 | 69 | ![](69-plate-r117.5-b8.9-e5-iso.jpg) | 定案頂板 r=117.5、β=8.9°、e=5 mm、Ø274.4 在 home |
 | 70 | ![](70-plate-r117.5-b8.9-e5-top.jpg) | 俯視：同對上萬向節中心距 2r·sin β = 36.4 mm |
