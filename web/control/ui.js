@@ -59,6 +59,24 @@ export function checkbox(label, checked, onchange) {
   return { root: el('label', { class: 'check' }, c, label), get: () => c.checked };
 }
 
+// A collapse / expand button ('–' open, '+' folded to its title).
+// onToggle(open) applies it, at once with the start state; whether it is open
+// is remembered in this browser under `key` (a convenience: it works without).
+export function fold(btn, key, open, onToggle) {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(key)); } catch { /* private window */ }
+  let on = typeof saved === 'boolean' ? saved : open;
+  const set = (o) => {
+    on = o;
+    btn.textContent = on ? '–' : '+';
+    try { localStorage.setItem(key, JSON.stringify(on)); } catch { /* private window: forget */ }
+    onToggle(on);
+  };
+  btn.addEventListener('click', () => set(!on));
+  set(on);
+  return set;
+}
+
 // A status line whose tone (ok / bad / warn / '') can change.
 export function note() {
   const p = el('p', { class: 'note' });

@@ -31,10 +31,10 @@
 .card { background: var(--card); border: 1px solid var(--card-line); border-radius: var(--radius-card);
   box-shadow: var(--card-shadow); padding: 10px 12px; backdrop-filter: blur(8px); }
 /* titles: mono caps on both surfaces (labels are mono, prose is CM) */
-.card > h2, .panel > h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+.card > h2, .panel > h2, .panel h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
   margin: 0 0 8px; font: 600 var(--text-label) var(--font-mono); letter-spacing: 0.12em;
   text-transform: uppercase; color: var(--ink-muted); }
-.card > h2 small, .panel > h2 small { font-weight: 400; letter-spacing: 0; text-transform: none; }
+.card > h2 small, .panel > h2 small, .panel h3 small { font-weight: 400; letter-spacing: 0; text-transform: none; }
 .card .hint { font-size: var(--text-ui-s); color: var(--ink-muted); margin: 4px 0; }
 
 /* segmented choice: one of a few (selected = accent fill) */
@@ -77,6 +77,13 @@ select { font: var(--text-ui-s) var(--font-ui); width: auto; }
 .panel .alarm { color: var(--red); } .panel .fine { color: var(--green); }
 .panel pre { margin: 0; font: inherit; white-space: pre; overflow-x: auto; }
 .panel ul { margin: 4px 0 0; padding-left: 14px; }
+/* a section of a panel (control/dash.js Machine): ruled off, the first one under the title */
+.panel h3 { margin: 9px 0 4px; padding-top: 8px; border-top: 1px solid var(--panel-line); }
+.panel h2 + div > h3:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+/* a collapse / expand button in a panel title (ui.js fold); folded: the title alone */
+.panel > h2:has(> .btn) { align-items: center; }
+.panel > h2 .btn { color: var(--panel-ink); border-color: var(--panel-line); padding: 0 8px 1px; }
+.panel:has(> h2 + [hidden]) > h2 { margin-bottom: 0; }
 
 /* meter: label | track with fill (and an optional limit tick) | value */
 .meter { display: grid; grid-template-columns: 52px 1fr minmax(70px, auto); gap: 8px; align-items: center; margin: 1px 0; }
@@ -98,7 +105,6 @@ table.grid th:first-child, table.grid td:first-child { text-align: left; padding
 .eyecam { position: fixed; z-index: 3; padding: 7px 9px 8px; }
 .eyecam > h2 { align-items: center; margin-bottom: 6px; cursor: grab; touch-action: none; user-select: none; }
 .eyecam.dragging > h2 { cursor: grabbing; }
-.eyecam:has(> .eyecam-view[hidden]) > h2 { margin-bottom: 0; }
 .eyecam .btn { color: var(--panel-ink); border-color: var(--panel-line); padding: 0 8px 1px; }
 .eyecam .btn:disabled { opacity: 0.4; cursor: default; }
 .eyecam-view { resize: horizontal; overflow: hidden; min-width: 180px; max-width: calc(100vw - 36px); }
@@ -142,9 +148,12 @@ table.grid th:first-child, table.grid td:first-child { text-align: left; padding
 .heat-legend .ticks span:last-child { transform: translateX(-100%); }
 .card table.grid { font-size: var(--text-dense); }
 .card table.grid th, .card table.grid td:first-child { color: var(--ink-muted); }
-.card .title { display: flex; align-items: center; justify-content: space-between; }
+.card .title { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .card .title h1 { font: 700 var(--text-title) var(--font-ui); margin: 0; }
-.dock-left.collapsed > :not(:first-child) { display: none; }
+.card .title .btn { padding: 0 8px 1px; }
+/* folded (control/main.js): the title card alone, as wide as its title, like the camera window */
+.dock-left.collapsed > :not(:first-child), .dock-left.collapsed .hint { display: none; }
+.dock-left.collapsed > :first-child { align-self: flex-start; padding: 7px 10px; }
 /* the picked part's card (control/pick.js), beside the pointer */
 .card.pick { position: fixed; z-index: 4; max-width: 300px; padding: 8px 10px; }
 .card.pick .name { font: 600 var(--text-ui) var(--font-mono); word-break: break-all; }

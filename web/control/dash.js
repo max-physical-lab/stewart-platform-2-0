@@ -12,7 +12,7 @@
 // q, qTarget, qd crank rad (actual, commanded), rad/s.
 import { RPM_MAX, TORQUE_SHARE } from '../sim/plan.js';
 import { stripChart } from './chart.js';
-import { el } from './ui.js';
+import { el, fold } from './ui.js';
 
 const AXES = ['x', 'y', 'z', 'roll', 'pitch', 'yaw'];
 const LEGS = [0, 1, 2, 3, 4, 5];
@@ -20,7 +20,8 @@ const RPM = 60 / (2 * Math.PI);
 const ALARM_MS = 8000;
 const panel = (title, legend, ...children) =>
   el('section', { class: 'panel' }, el('h2', {}, title, legend && el('small', {}, legend)), ...children);
-const swatch = (cls, text) => el('span', { class: cls }, `— ${text} `);
+const section = (title, legend) => el('h3', {}, title, legend && el('small', {}, legend));
+const swatch =(cls, text) => el('span', { class: cls }, `— ${text} `);
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const ang = (a, b) => Math.max(...[3, 4, 5].map((k) => Math.abs(a[k] - b[k])));
 // Write only what changed: at 60 Hz most readings repeat, and every DOM write
@@ -71,19 +72,24 @@ export function makeDash(right, bottom) {
   // ---- tracking: how far the machine is behind its command and its target ----
   const track = stripChart({ series: [{ color: '--amber' }, { color: '--sky' }], floor: 0.05, unit: 'mm' });
   const trackNow = el('div', { class: 'muted' }, '');
-  const tracking = panel('Tracking', el('span', {}, swatch('hot', 'to target'), swatch('cool', 'lag')), track.root, trackNow);
+  const tracking = [section('Tracking', el('span', {}, swatch('hot', 'to target'), swatch('cool', 'lag'))), track.root, trackNow];
 
   // ---- drives: per-leg load of the speed-dependent ceiling (tick: the
   // planner's share); the chart adds the fastest motor against the smooth-speed limit ----
   const torque = LEGS.map((i) => meter(`τ L${i}`, '', TORQUE_SHARE));
   const load = stripChart({ series: [{ color: '--amber' }, { color: '--sky' }], height: 84, floor: 1, unit: '%' });
-  const drives = panel('Drives', el('span', {}, swatch('hot', 'load max'), swatch('cool', `ω max of ${RPM_MAX}`)),
-    ...torque.map((m) => m.root), load.root);
+  const drives = [section('Drives', el('span', {}, swatch('hot', 'load max'), swatch('cool', `ω max of ${RPM_MAX}`))),
+    ...torque.map((m) => m.root), load.root];
 
   // ---- per-leg crank table: joint-space tracking ----
   const cranks = grid(['crank °', 'error °', 'motor RPM'], LEGS.map((i) => [`L${i}`, '']), [2, 3, 0]);
-  const legs = panel('Cranks', null, cranks.root);
-  right.append(status, tracking, drives, legs);
+
+  // one panel, folded to its title on demand (the status stays in view)
+  const toggle = el('button', { class: 'btn', title: 'collapse / expand' });
+  const body = el('div', {}, ...tracking, ...drives, section('Cranks'), cranks.root);
+  const machine = el('section', { class: 'panel' }, el('h2', {}, 'Machine', toggle), body);
+  fold(toggle, 'stewart.machine', true, (on) => { body.hidden = !on; });
+  right.append(status, machine);
 
   // ---- bottom: pose strip and timeline ----
   const pose = grid(AXES, [['target', 'hot'], ['command', ''], ['actual', 'cool'], ['lag', 'muted']], [2]);

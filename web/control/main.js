@@ -22,6 +22,7 @@ import { attachPick } from './pick.js';
 import { posePanel } from './pose.js';
 import { SCENARIOS } from '../sim/scenarios.js';
 import { simPanel } from './simpanel.js';
+import { fold } from './ui.js';
 
 const HOME = [0, 0, 0, 0, 0, 0];
 const left = document.getElementById('left'), right = document.getElementById('right');
@@ -128,12 +129,11 @@ async function main() {
       if (id === 'slow') live.timescale(on ? 0.25 : 1);
     },
   });
-  document.getElementById('collapse').addEventListener('click', (e) => {
-    const collapsed = left.classList.toggle('collapsed');
-    e.currentTarget.textContent = collapsed ? '+' : '–';
+  // folds to its title like the camera window, but stays docked; phone: model first
+  fold(document.getElementById('collapse'), 'stewart.left', window.innerWidth >= 640, (on) => {
+    left.classList.toggle('collapsed', !on);
     fit();
   });
-  if (window.innerWidth < 640) document.getElementById('collapse').click(); // phone: model first
   pose.set(HOME);
   bar.select(app.sim ? 'stream' : 'script'); // without the servo model only Script explains what is missing
 }

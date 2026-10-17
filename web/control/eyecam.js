@@ -149,9 +149,10 @@ export function eyeCam(app) {
   const clear = new THREE.Color(), black = new THREE.Color(0);
   const glowing = []; // a picked part's emissive (pick.js): a UI highlight, not in the shot
   v.addPass(() => {
-    if (view.hidden || !canvas.width || !(dirty || renderer.shadowMap.needsUpdate)) return;
-    dirty = false;
     const buf = renderer.domElement, dpr = renderer.getPixelRatio();
+    // a window with no pixels (a hidden tab or pane): nothing to copy from, draw when it has some
+    if (view.hidden || !canvas.width || !buf.width || !buf.height || !(dirty || renderer.shadowMap.needsUpdate)) return;
+    dirty = false;
     const w = Math.min(canvas.width, buf.width), h = Math.min(canvas.height, buf.height);
     const hidden = scene.children.filter((o) => o.visible && o !== parts.root && !o.isLight);
     for (const o of hidden) o.visible = false;
