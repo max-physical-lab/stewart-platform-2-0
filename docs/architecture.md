@@ -1,8 +1,9 @@
 # 架構：CAD → 數位分身
 
 ```
-cad/simplified.step ──(Shapr3D 匯出, AP242)
+cad/simplified.step ──(Shapr3D 匯出, AP242)   cad/camera.step（配件，見下）
    │  twin/step_parts.py   OCAF 直讀：212 個帶位置的 solid、原始 Unicode 名、每個 solid 的 CAD 色
+   │  twin/model.py        主 STEP + 配件 STEP（參考體對位檢查）= 218 個 solid
    │  twin/features.py     圓柱面 → 共軸群組（軸承座 / 軸 / 孔）= 關節的證據
    │  twin/catalog.py      分類 + 命名（階層名）+ 色彩/表面處理；腿的分派、A 軸方向
    │  twin/rig.py          每腿 6 個關節軸、lower/upper 中心、曲柄長/連桿長；剛體歸屬
@@ -23,7 +24,8 @@ web/assets/{model.glb, catalog.json, rig.json}   ← 生成物，gitignored，`n
 | 東西 | 唯一真相源 | 注意 |
 |---|---|---|
 | 幾何、配置、顏色 | `cad/simplified.step`（Shapr3D 原檔在使用者的 Shapr3D） | 只能重新匯出，**不要手改** STEP |
-| 零件分類規則 | `twin/catalog.py` 的 `ARM_RULES` / `SUPPORT_RULES` / `MOTOR_PARTS` | 依「Shapr3D 子組件名 + 體積指紋（±1%）」比對；每個 solid 必須恰好命中一條規則，否則 build 直接失敗 |
+| 配件 STEP | `twin/model.py` 的 `ACCESSORIES`（id 命名空間 → 檔案） | 從同一份 Shapr3D 設計另外匯出；必須連同至少一個主 CAD 的 body 一起匯出（名稱＋體積＋bbox 對得上 = 同座標系），參考體與 < 0.01 mm³ 的碎片在載入時丟掉 |
+| 零件分類規則 | `twin/catalog.py` 的 `ARM_RULES` / `SUPPORT_RULES` / `MOTOR_PARTS` / `CAMERA_RULES` | 依「Shapr3D 子組件名 + 體積指紋（±1%）」比對；每個 solid 必須恰好命中一條規則，否則 build 直接失敗 |
 | 關節軸與 RUS 幾何 | `twin/rig.py`（從 CAD 量測） | 不要在 JS 裡手寫任何幾何常數 |
 | 運動學 | `web/kin/` | 純 JS ES module，node 與瀏覽器共用 |
 | 表面處理預設 | `twin/catalog.py` 的 `FINISHES` | 顏色一律來自 CAD |
@@ -32,7 +34,8 @@ web/assets/{model.glb, catalog.json, rig.json}   ← 生成物，gitignored，`n
 
 - **id**（`0-0-5-1-1#2`）= 組件樹的子索引路徑 + leaf 內的 solid 索引。在同一份 STEP 結構下是穩定的；它是 GLB node 名，也是所有資產之間的鍵。用 `-`/`#` 是因為 GLTFLoader 會刪掉 `.` `[` `]` `:` `/` 和空白。
 - **name**（`legs/leg_0/rod/end_plate_a`）= 給人和 agent 用的階層名，由 catalog 生成。成對零件用 `_a`/`_b`（沿 A 軸由內而外），頂座用 `plate_lower`/`plate_upper`；同類多個的用 `_0.._n`。
-- 組織：`frame/…`、`legs/leg_i/drive/{motor/…, motor_block, gearbox}`、`legs/leg_i/{crank, crank_yoke, rod, rod_yoke, fork, mount}/…`、`platform/top_disk`。腿底下的群組 = 運動學剛體；`drive/` 裡只有 gearbox 會跟著曲柄轉（輸出端）。
+- 配件的 id 帶命名空間前綴（`cam-0-0#27`），不會撞到主 STEP。
+- 組織：`frame/…`、`frame/camera/…`、`legs/leg_i/drive/{motor/…, motor_block, gearbox}`、`legs/leg_i/{crank, crank_yoke, rod, rod_yoke, fork, mount}/…`、`platform/top_disk`。腿底下的群組 = 運動學剛體；`drive/` 裡只有 gearbox 會跟著曲柄轉（輸出端）。
 
 ## Viewer（唯讀，由 agent 操作）
 

@@ -22,7 +22,7 @@ Viewer 是**純觀看**的：頁面上沒有任何互動元件，由 agent 透�
 
 | 已完成 | 數值 / 說明 |
 |---|---|
-| STEP → 212 個零件，全部有階層名、CAD 色、表面處理 | `frame/`、`legs/leg_0..5/…`、`platform/`；規則不命中就 build 失敗 |
+| STEP → 218 個零件（主體 212 + 相機 6），全部有階層名、CAD 色、表面處理 | `frame/`、`legs/leg_0..5/…`、`platform/`；規則不命中就 build 失敗 |
 | 從幾何量出關節 | 每腿 6 軸（A 主動 + 5 被動），軸線交會誤差 < 0.01 mm；曲柄 68.80 mm、連桿 165.02 mm |
 | closed-form IK + 分支追蹤 | 六腿閉合驗證：位置 1e-6 mm、旋轉 1e-5 rad；連續性測試 |
 | 過程影像紀錄 | [`docs/process/`](docs/process/README.md) |

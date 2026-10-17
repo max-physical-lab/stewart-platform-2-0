@@ -37,6 +37,9 @@
 | 30 | ![](30-bolted-combined-pose.jpg) | 鎖上後複合姿態 [15,−10,10,8,−6,12] |
 | 31 | ![](31-top-view-bolt-triangles.jpg) | 俯視：透明頂板下的頂座與螺栓三角孔 |
 | 32 | ![](32-transparent-cover-isolated.jpg) | 單獨顯示 `frame/cover`（Ø100 盤，z 47–49，透明） |
+| 33 | ![](33-camera-parts-from-below.jpg) | 相機（`cad/camera.step`，ELP-USBFHD01M-L21）仰視逐件上色：板（PCB＋鏡座＋鏡頭為同一 solid，半透明）、2 顆鏡座螺絲、5-pin（藍）與 2-pin（橘）排針；另有 22 個 0.1 mm 的字樣碎片（面積 < 0.01 mm²，埋在排針裡）→ 濾掉 |
+| 34 | ![](34-camera-under-cover-in-ring.jpg) | 只顯示 center_ring（半透明）＋ cover ＋ camera：鏡頭朝上，頂端距 cover 下表面 3.5 mm；PCB 頂面 z=23.0，比 ring 底面（z=24）低 1.0 mm，CAD 中沒有東西固定它 |
+| 35 | ![](35-camera-top-view-through-plates.jpg) | 全機 CAD 色俯視：相機在中心，透過兩片透明板可見 |
 
 ## 結論
 

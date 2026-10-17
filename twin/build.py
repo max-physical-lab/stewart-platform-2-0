@@ -2,6 +2,8 @@
 
     uv run python -m twin.build [cad/simplified.step]
 
+Accessory STEPs (twin/model.py) are always added on top of the main one.
+
 Everything is computed before anything is written, so a failing rule or
 geometric check never leaves assets with mismatched ids behind.
 """
@@ -17,12 +19,11 @@ import numpy as np
 
 from .catalog import build_catalog
 from .glb import write_glb
+from .model import DEFAULT_STEP, ROOT, load_model
 from .rig import build_rig
-from .step_parts import Part, load_parts
+from .step_parts import Part
 
-ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "web" / "assets"
-DEFAULT_STEP = ROOT / "cad" / "simplified.step"
 
 
 def _plain(x):
@@ -52,7 +53,7 @@ def describe(p: Part, entry: dict) -> dict:
 def main(argv: list[str]) -> None:
     step = Path(argv[0]) if argv else DEFAULT_STEP
     t0 = time.time()
-    parts = load_parts(step)
+    parts = load_model(step)
     catalog = build_catalog(parts)
     rig = build_rig(parts, catalog)
     cat_json = {"source": step.name, "finishes": catalog["finishes"],

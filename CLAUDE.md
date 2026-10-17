@@ -31,6 +31,7 @@ npm test          # pytest + node --test
 - **預覽**：`preview_start` → `twin`（`.claude/launch.json`，port 8710）。內建瀏覽器的截圖**常常落後一幀**：操作後等 ~1.5 s 再截；如果左下狀態列顯示的還是舊 pose，就再截一次。Viewer 沒有 rAF 迴圈，每次 API 呼叫完會自己 render。
 - **辨識零件**：`twin.colorize('legs/leg_0', 0.15)` 給每個零件不同色並回傳 legend，搭配 `twin.view(az, el, dist, [x,y,z])` 對準關節近拍。
 - **CAD 更新時**：使用者重新匯出到 `cad/simplified.step` → build。如果分類規則失敗（體積指紋或子組件名變了），先渲染確認新零件是什麼，再改 `twin/catalog.py` 的規則表，最後跑測試並截圖存檔。
+- 相機（或其他配件）更新時：使用者連同一個主 CAD body（目前是 center_ring）重新匯出到 `cad/camera.step`；對位檢查不過就是座標系不同，請使用者重匯，不要在程式裡補偏移。
 - 新增零件類型：在 `catalog.py` 加規則與命名 → 如果它屬於運動鏈，再決定它歸哪個剛體（`rig.py` 的 `BODIES` 依名稱前綴歸屬）→ 補測試。
 
 ## 已踩過的坑（別再踩）
@@ -47,7 +48,7 @@ npm test          # pytest + node --test
 
 ## 待使用者決定（只有這類才問）
 
-減速比、馬達型號（42D 或 42ES）、控制器選型、CAN 位址 ↔ 腿的對應與方向、平台圓盤與頂座在 CAD 中沒接上的缺口、要不要調整 R3 的傾角以避開 gimbal lock。其餘技術選型、實作細節，自己依最佳實踐決定，事後簡報。
+減速比、馬達型號（42D 或 42ES）、控制器選型、CAN 位址 ↔ 腿的對應與方向、平台圓盤與頂座在 CAD 中沒接上的缺口、相機板在 CAD 中沒有固定件（PCB 頂面距 center_ring 底 1.0 mm）、要不要調整 R3 的傾角以避開 gimbal lock。其餘技術選型、實作細節，自己依最佳實踐決定，事後簡報。
 
 ## 文檔地圖
 

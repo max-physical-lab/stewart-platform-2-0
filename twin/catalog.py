@@ -3,6 +3,7 @@
 Organization (every solid gets exactly one name, or the build fails):
 
     frame/{base_plate, top_plate, center_ring, cover, walls/wall_i}
+    frame/camera/{board, screw_i, set_screw, header_5pin, header_2pin}
     legs/leg_i/drive/{motor/…, motor_block, gearbox}
     legs/leg_i/{crank, crank_yoke, rod, rod_yoke, fork, mount}/…
     platform/moving_plate         (frame/cover and moving_plate are see-through)
@@ -40,6 +41,11 @@ MOTOR_PARTS = {"42_Steeper": "stepper", "SERVO42D": "driver_housing",
                "Space_7x3x3": "standoff", "pan cross head_am_B18.6.7M - M3 x 0.5 x 30 "
                "Type I Cross Recessed PHMS --30N": "screw"}
 
+# camera.step (ELP-USBFHD01M-L21 vendor model, unnamed bodies): volume -> leaf.
+# board = PCB + lens holder + lens (one solid); screws hold the lens holder.
+CAMERA_RULES = [(5697.3, "board"), (33.1, "screw"), (15.3, "set_screw"),
+                (124.7, "header_5pin"), (79.7, "header_2pin")]
+
 FINISHES = {  # PBR presets; colors always come from the CAD
     "matte": {"roughness": 0.7, "metalness": 0.0},   # printed / plastic parts
     "satin": {"roughness": 0.45, "metalness": 0.1},  # grey plates
@@ -53,7 +59,8 @@ TRANSPARENT_TAG = "(transparent)"  # Shapr3D body-name marker set by the user
 MOTOR_FINISH = {"stepper": "motor", "driver_housing": "motor", "driver_pcb": "pcb",
                 "driver_pcb_part": "pcb", "shaft": "metal", "screw": "metal",
                 "standoff": "metal"}
-OTHER_FINISH = {"rod": "rod", "shaft": "rod", "center_ring": "satin"}
+OTHER_FINISH = {"rod": "rod", "shaft": "rod", "center_ring": "satin",
+                "screw": "metal", "set_screw": "metal"}
 
 
 def finish_of(name: str, body: str) -> str:
@@ -108,7 +115,8 @@ def top(p: Part) -> str:
     return p.path[1] if len(p.path) > 1 else ""
 
 
-def build_catalog(parts: list[Part]) -> dict:
+def build_catalog(all_parts: list[Part]) -> dict:
+    parts = [p for p in all_parts if not p.ns]  # main STEP; accessories below
     arms: dict[int, list] = {}
     for p in parts:
         if top(p) == "Arms":
@@ -172,6 +180,13 @@ def build_catalog(parts: list[Part]) -> dict:
     for i, w in enumerate(walls):
         names[w.id] = f"frame/walls/wall_{i}"
 
+    cam: dict[str, list[Part]] = {}
+    for p in all_parts:
+        if p.ns == "cam":
+            cam.setdefault(by_volume(CAMERA_RULES, p.solid.volume, "camera")[1], []).append(p)
+    for leaf, items in cam.items():
+        _numbered(items, f"frame/camera/{leaf}", names)
+    parts = all_parts
     missing = [p.id for p in parts if p.id not in names]
     dups = [n for n in set(names.values()) if list(names.values()).count(n) > 1]
     if missing or dups:

@@ -1,20 +1,16 @@
-"""Integration: catalog + rig on the committed STEP (~25 s, loads the CAD)."""
-
-from pathlib import Path
+"""Integration: catalog + rig on the committed STEPs (~25 s, loads the CAD)."""
 
 import numpy as np
 import pytest
 
 from twin.catalog import build_catalog
 from twin.rig import BODIES, build_rig
-from twin.step_parts import load_parts
-
-STEP = Path(__file__).resolve().parent.parent / "cad" / "simplified.step"
+from twin.model import load_model
 
 
 @pytest.fixture(scope="module")
 def parts():
-    return load_parts(STEP)
+    return load_model()
 
 
 @pytest.fixture(scope="module")
@@ -33,7 +29,7 @@ def test_every_solid_has_a_cad_color(parts):
 
 def test_catalog_names_unique_and_organized(parts, catalog):
     names = [catalog["parts"][p.id]["name"] for p in parts]
-    assert len(set(names)) == len(parts) == 212
+    assert len(set(names)) == len(parts) == 212 + 6  # main + camera
     assert {n.split("/")[0] for n in names} == {"frame", "legs", "platform"}
     for i in range(6):  # every leg has the same inventory
         leg = sorted(n.split("/", 2)[2] for n in names if n.startswith(f"legs/leg_{i}/"))
@@ -80,3 +76,20 @@ def test_mounts_bolted_to_plate(rig):
     uppers = [g["mount"]["R"] @ g["upper"] + g["mount"]["t"] for g in rig["legs"]]
     assert len({tuple(np.round(u, 3)) for u in uppers}) == 6
     assert np.ptp([u[2] for u in uppers]) < 1e-6
+
+
+def test_camera_static_under_the_cover(parts, catalog, rig):
+    """The camera sits on the frame inside the center ring, right below the
+    small transparent cover, its board level."""
+    by_name = {catalog["parts"][p.id]["name"]: p for p in parts}
+    cam = [p for n, p in by_name.items() if n.startswith("frame/camera/")]
+    assert sorted(n.split("/")[-1] for n in by_name if n.startswith("frame/camera/")) == \
+        ["board", "header_2pin", "header_5pin", "screw_0", "screw_1", "set_screw"]
+    assert {p.id for p in cam} <= set(rig["frame"])
+    cover = by_name["frame/cover"].solid.bounding_box()
+    ring = by_name["frame/center_ring"].solid.bounding_box()
+    for p in cam:
+        b = p.solid.bounding_box()
+        assert b.max.Z < cover.min.Z  # below the cover, not touching it
+        assert b.min.Z > ring.min.Z - 10
+        assert max(abs(b.min.X), abs(b.max.X), abs(b.min.Y), abs(b.max.Y)) < ring.max.X
