@@ -15,7 +15,8 @@ States (`state`):
             and are resynced (0x92 there), else fault again
 Commands (`power`; others: ValueError):
   enable   off or stopped, the platform at rest (its zero is where the
-           last read put it; a stop must have braked)
+           last read put it; a stop must have braked), no leg tripped, and
+           from stopped every drive enabled
   release  on or stopped at rest, or fault (the way out of any fault): F5
            where each drive stands, F3 0 RELEASE_AFTER later, off; Enable
            then re-zeros every drive where it rests. A machine whose boot
@@ -43,15 +44,23 @@ class Power:
         """Into fault (`trip`: a stall trip, which clear can undo); during a
         fault or clearing the cause is added (clearing then ends in fault)."""
         if self.state in ("fault", "clearing"):
-            if why not in self.fault:  # a dead drive's misses refire: said once
-                self.fault = f"{self.fault}; {why}"
+            self._say(why)
             self.trip_only &= trip
             self.relapse = True
             return
-        self.state, self.fault, self.trip_only, self.braked = "fault", why, trip, False
+        braked = self.state == "stopped"  # an E-stop stands: no hold heartbeat over the F7
+        self.state, self.fault, self.trip_only, self.braked = "fault", why, trip, braked
         if not hold_target:  # the others hold where they are; a silent host: the last targets (§5)
             self.target = self.N * (self.q - self.c)
         self._f5_all()
+
+    def _say(self, why: str) -> None:
+        """Add a cause to the fault (a clear from off has none yet); once each
+        (a dead drive's misses refire)."""
+        if not self.fault:
+            self.fault = why
+        elif why not in self.fault:
+            self.fault = f"{self.fault}; {why}"
 
     def _at_rest(self, action: str) -> None:
         if np.abs(self.qd).max() > self.REST:
@@ -77,7 +86,7 @@ class Power:
                 raise ValueError(f"enable: legs {legs} are disabled: Release, then Enable")
             else:
                 self.target = self.N * (self.q - self.c)  # resume where it stands
-                self.state, self.fault, self.usb_t = "on", None, t
+                self.state, self.fault, self.usb_t, self.braked = "on", None, t, False
                 self._f5_all()
         elif action == "release" and s in ("on", "stopped", "fault"):
             if s != "fault":
@@ -94,9 +103,8 @@ class Power:
                     self._tx(i, 2, dv.f7)
             if s in ("on", "enabling"):
                 self.state = "stopped"
-            else:
-                self.braked = True
-        elif action == "clear" and (s == "fault" or s == "off" and tripped):
+            self.braked = True
+        elif action == "clear" and tripped and s in ("fault", "off"):
             if s == "fault" and not self.trip_only:
                 raise ValueError(f"clear: not only stall trips ({self.fault}): Release, then Enable")
             running = all(d == "on" for d in self.drives if d != "tripped")
@@ -108,8 +116,8 @@ class Power:
                 self.quiet[i] = t + CLEAR_QUIET
             self.state, self.relapse = "clearing", False
             self.due.append((t + self.CLEAR_WAIT, lambda: self._cleared(tripped)))
-        elif action == "clear" and s == "off":
-            raise ValueError("clear: no drive is tripped")
+        elif action == "clear" and s in ("fault", "off"):
+            raise ValueError("clear: no drive is tripped: Release, then Enable")
         else:
             raise ValueError(f"{action}: not while {s}" if action in ("enable", "release", "stop", "clear")
                              else f"power {action!r}: enable, release, stop or clear")
@@ -155,9 +163,14 @@ class Power:
                 self.drives[i] = "on"
         if bad or self.relapse:
             if bad:
-                self.fault, self.trip_only = f"{self.fault}; legs {bad}: did not re-enable after 0x3D", False
+                self._say(f"legs {bad}: did not re-enable after 0x3D")
+                self.trip_only = False
             self.state = "fault"  # a Stop meanwhile (braked) stands
             return
         self.state, self.fault = self.clear_to, None
-        if self.clear_to == "off":  # the F3 0s checked like a release's
+        if self.clear_to == "off":  # every drive left running disabled too, the F3 0s checked like a release's
+            for i, d in enumerate(self.drives):
+                if d == "on":
+                    self._tx(i, 3, lambda ta, dv=self.p.drives[i]: dv.f3(ta, False))
+                    self.drives[i] = "off"
             self.due.append((self.p.t + self.SETTLE, self._released))

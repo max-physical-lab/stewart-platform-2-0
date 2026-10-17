@@ -250,9 +250,9 @@ class G474(Power):
             self._f5_all()  # the heartbeat: the targets in force again (§5)
         p.step()
         due = p.s % self.slot[1] == self.slot[0]
-        if self.state == "booting" and self.boot_sent:  # a drive's slot asks its origin until it has one
+        if self.boot_sent and len(self.booted) < p.n:  # a drive with no origin reads nothing worth reporting
             for i in np.flatnonzero(due & (p.t >= self.quiet)):
-                if i not in self.booted:
+                if i not in self.booted and self.state == "booting":  # its slot asks the origin until it answers
                     self._ask_origin(i)
             due &= np.isin(np.arange(p.n), list(self.booted))
         if due.any():

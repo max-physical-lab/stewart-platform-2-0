@@ -182,3 +182,23 @@ def test_an_origin_request_given_up_on_is_asked_again(landed):
     run.advance(p.t + 0.4)
     st = run.machine.status()
     assert dropped and st.state == "off" and np.abs(st.q - land).max() < 1e-3
+
+
+def test_a_failure_while_clearing_from_off_names_itself_and_an_e_stop_stands_through_a_fault(landed):
+    p, run, fw = _machine(landed)
+    _trip(run, p, run.host.q.copy())
+    run.machine.power("release")
+    _steps(run, p, 0.3)
+    run.machine.power("clear")  # from off: no fault text yet
+    _steps(run, p, 0.5)
+    fw._fail("leg 2: something else")
+    _steps(run, p, 1.2)
+    st = run.machine.status()
+    assert st.state == "fault" and st.fault.startswith("leg 2: something else")
+    p2, run2, fw2 = _machine(landed)
+    run2.machine.power("stop")
+    _steps(run2, p2, 0.2)
+    fw2._fail("leg 1: stall trip (0x9D)", trip=True)  # a fault after the E-stop
+    t = fw2.f5_t
+    _steps(run2, p2, 0.1)
+    assert fw2.braked and fw2.f5_t == t  # no hold heartbeat over the F7
