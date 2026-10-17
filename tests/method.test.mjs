@@ -64,12 +64,12 @@ function world({ none = false } = {}) {
       home: async (d) => { calls.home++; return { home: { violation: k(d.beta) < thr(d.r, 'screen') - 15 ? { cls: 'design' } : null } }; },
       coverage: async (d, L) => { calls.coverage++; return res(d, L); },
       score: async (d, L) => (d.baseline ? { sMin: 1, stiff: { stiffT: 1, stiffR: 2 }, design: d } : res(d, L)),
-      ikMin: async () => Infinity, // no IK bound: the screen bound alone
       worst: async () => ({}),
       rate: (x, b) => { const J = Math.min(x.stiff.stiffT / b.stiff.stiffT, x.stiff.stiffR / b.stiff.stiffR); return { J, Q: J * (x.sMin / b.sMin) ** 2 }; },
   };
-  const { ev, count } = withRays(fake, res);
-  return { calls, thr, ev, count };
+  // the certify-only invalid β of r 117.5 stops on a certify-only ray (3); the others on ray 0, which both levels run
+  const ev = withRays(fake, res, { fault: (d, L) => (L === 'certify' && d.r === 117.5 && k(d.beta) === thr(117.5, 'screen') ? 3 : 0) });
+  return { calls, thr, ev };
 }
 
 test('boundary tracking finds the smallest valid β at every r', async () => {

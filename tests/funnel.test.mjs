@@ -44,12 +44,12 @@ function world({ low = YOKES, fac = () => 1, flush = () => null } = {}) {
       home: async (d) => ({ home: { violation: atHome(d) ?? (k(d.beta) < thr(d.r, 'screen') - 15 ? { cls: 'design' } : null) } }),
       coverage: async (d, L) => { calls[L]++; return res(d, L); },
       score: async (d, L) => res(d, L),
-      ikMin: async () => Infinity,
       worst: async () => ({}),
       rate: (x, b) => { const j = Math.min(x.stiff.stiffT / b.stiff.stiffT, x.stiff.stiffR / b.stiff.stiffR); return { J: j, Q: j * (x.sMin / b.sMin) ** 2 }; },
   };
-  const { ev, count } = withRays(fake, res);
-  return { calls, thr, Q, J, res, ev, count };
+  // the certify-only invalid β of r 117.5 stops on a certify-only ray (3)
+  const ev = withRays(fake, res, { fault: (d, L) => (L === 'certify' && d.r === 117.5 && k(d.beta) === thr(117.5, 'screen') ? 3 : 0) });
+  return { calls, thr, Q, J, res, ev };
 }
 
 test('the funnel reaches the brute-force decision on a fraction of the lattice', async () => {

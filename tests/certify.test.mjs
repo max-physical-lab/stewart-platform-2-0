@@ -1,7 +1,8 @@
 // design/method/certify.mjs on synthetic evaluators (no meshes): the bound
 // never falls below the certify Q and tightens to it as rays run; a point
 // whose certify boundary is one β step above the screen's, with a higher Q
-// there, is not dropped on the lower design's bound (premise (2) guard).
+// there, is not dropped on the lower design's bound (premise (2) guard); k's
+// moves and their checks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeCertifier } from '../design/method/certify.mjs';
@@ -18,33 +19,35 @@ const SPEC = {
 };
 const BUILT = { r: 120, beta: 9, e: 5 };
 
-// One design, six rays: s_i and per-ray stiffness chosen so that the binding
-// s and the binding stiffness sit on different, late rays.
+// One design, six rays: the binding s (ray 3) and the binding stiffness (ray
+// 4) on different rays, which the baseline the order is learned from ranks
+// last — so the bound tightens step by step.
 test('the bound stays above the certify Q and reaches it once every ray ran', async () => {
   const S = [0.9, 0.8, 0.95, 0.6, 1.2, 0.85], K = [1.3, 1.1, 1.2, 1.25, 0.9, 1.4];
+  const SB = [0.7, 0.75, 0.8, 1.3, 1.2, 0.72], KB = [1, 1.05, 1.1, 1.5, 1.6, 1.02]; // the baseline's: order 0 5 1 2 4 3
   const dirs = S.map((_, i) => [0, 1, 2, 3, 4, 5].map((k) => (k === i ? 1 : 0)));
-  const ray = (i) => ({ dir: dirs[i], s: S[i], stop: null, stab: [], refined: true });
-  const at = (p) => { const i = p.findIndex((v) => v !== 0); return i < 0 ? 2 : K[i]; }; // home stiffest
+  const ray = (i, s = S) => ({ dir: dirs[i], s: s[i], stop: null, stab: [], refined: true });
+  const at = (p, k = K) => { const i = p.findIndex((v) => v !== 0); return i < 0 ? 2 : k[i]; }; // home stiffest
   const ev = {
     levels: { screen: { dirs: [] }, certify: { dirs, method: 'root' } }, workers: 1,
     home: async () => ({ home: { violation: null } }),
     ik: async () => S.map((s) => ({ s: s + 0.3 })),
     peek: async () => S.map(() => null),
     rays: async (d, L, idx) => { const out = S.map(() => null); for (const i of idx) out[i] = ray(i); return out; },
-    stiffEach: async (d, poses) => poses.map((p) => ({ stiffT: at(p), stiffR: 2 * at(p) })),
-    coverage: async () => ({ rays: dirs.map((_, i) => ray(i)) }),
+    stiffEach: async (d, poses) => poses.map((p) => ({ stiffT: at(p, d.baseline ? KB : K), stiffR: 2 * at(p, d.baseline ? KB : K) })),
+    coverage: async () => ({ rays: dirs.map((_, i) => ray(i, SB)) }), // the baseline's (init)
   };
-  const spec = normalize(SPEC, BUILT), base = { design: BUILT, sMin: 1, stiff: { stiffT: 1, stiffR: 2 } };
+  const spec = normalize(SPEC, BUILT), base = { design: { ...BUILT, baseline: true }, sMin: 1, stiff: { stiffT: 1, stiffR: 2 } };
   const exact = Math.min(...K) * Math.min(...S) ** 2;
   const C = makeCertifier({ ev, spec, base });
   await C.init();
   const p = await C.add('x', { at: () => ({ r: 120 }), k0: 0, K: 1, certify: async () => ({ Q: exact, J: Math.min(...K), k: 0 }) });
   await C.run();
   assert.equal(p.result.Q, exact);
-  assert.ok(p.history.length >= 4, 'two rays per step (one worker, one open point)');
+  assert.equal(p.history.length, 4, 'two rays per step (one worker, one open point)');
   for (const [m, b] of p.history.entries()) {
     assert.ok(b >= exact * (1 - 1e-12), `bound ${b} below the certify Q ${exact}`);
-    if (m) assert.ok(b <= p.history[m - 1] * (1 + 1e-12), 'never loosens');
+    if (m) assert.ok(b < p.history[m - 1], 'tightens with every step');
   }
   assert.ok(Math.abs(p.history.at(-1) - exact) < 1e-12, 'every ray run: the bound is the certify Q');
   assert.ok(p.history[0] > exact * 1.5, 'before any ray: home and the IK caps only');
@@ -68,7 +71,7 @@ test('a point is not dropped while the next β could carry a higher Q', async ()
     worst: async () => ({}),
     rate: (x, b) => { const j = Math.min(x.stiff.stiffT / b.stiff.stiffT, x.stiff.stiffR / b.stiff.stiffR); return { J: j, Q: j * (x.sMin / b.sMin) ** 2 }; },
   };
-  const { ev } = withRays(fake, res, { fault: (d, L) => (L === 'certify' && d.r === 120 && k(d.beta) === thrS(120) ? 3 : 0) });
+  const ev = withRays(fake, res, { fault: (d, L) => (L === 'certify' && d.r === 120 && k(d.beta) === thrS(120) ? 3 : 0) });
   const spec = normalize(SPEC, BUILT);
   const out = await decide({ ev, search: makeSearch({ ev, spec }), spec, baseline: { ...BUILT, baseline: true } });
   assert.equal(out.pick.design.r, 120);
@@ -78,4 +81,64 @@ test('a point is not dropped while the next β could carry a higher Q', async ()
   assert.equal(row.rise, 1, 'one step above: premise (2) holds');
   assert.deepEqual(out.boundViolations, []);
   assert.ok(out.certify.length < 5, `${out.certify.length} of 5 points certified`);
+});
+
+// Certifier worlds on lattice points: D[id][k] = {home, s, fault, cached}
+// (home 'home': its home check fails; s: every ray's s, or per ray; fault: a
+// ray that stops plate-caused; cached: certify rays known before any run).
+// Unit stiffness everywhere and a unit baseline: B = s̄².
+function cworld(D, { n = 24, workers = 2 } = {}) {
+  const dirs = Array.from({ length: n }, (_, i) => [0, 1, 2, 3, 4, 5].map((k) => (k === i % 6 ? (i % 12 < 6 ? 1 : -1) * (1 + Math.floor(i / 12)) : 0)));
+  const of = (d) => D[d.id][d.k];
+  const ray = (d, i) => ({ dir: dirs[i], s: Array.isArray(of(d).s) ? of(d).s[i] : of(d).s, stab: [], refined: true,
+    stop: of(d).fault === i ? { type: 'clearance', cls: 'design' } : null });
+  const unit = { stiffT: 1, stiffR: 1 };
+  const ev = {
+    levels: { screen: { dirs: dirs.slice(0, 2), method: 'root' }, certify: { dirs, method: 'root' } }, workers,
+    home: async (d) => ({ home: { violation: !d.baseline && of(d).home === 'home' ? { cls: 'design' } : null } }),
+    ik: async () => dirs.map(() => ({ s: Infinity })),
+    peek: async (d, L) => (L === 'screen' ? [null, null] : dirs.map((_, i) => (of(d).cached?.includes(i) ? ray(d, i) : null))),
+    rays: async (d, L, idx) => { const out = dirs.map(() => null); for (const i of idx) out[i] = ray(d, i); return out; },
+    stiffEach: async (d, poses) => poses.map(() => unit),
+    coverage: async () => ({ rays: dirs.map((dir, i) => ({ dir, s: 1 + 0.01 * i, stop: null })) }), // the baseline: order 0, 1, …
+  };
+  const events = [], calls = [];
+  const C = makeCertifier({ ev, spec: normalize(SPEC, BUILT), base: { design: { baseline: true }, sMin: 1, stiff: unit }, log: (e) => events.push(e) });
+  // a point: certify(k) as boundary tracking would find it, at kC (Q = s_min², J 1)
+  const add = (id, k0, kC = k0) => C.add(id, { at: (k) => ({ id, k }), k0, K: D[id].length, certify: async (k) => {
+    calls.push([id, k]);
+    return { Q: Math.min(...[D[id][kC].s].flat()) ** 2, J: 1, k: kC };
+  } });
+  return { C, events, calls, add };
+}
+
+test('k moves: a stop at β_k+1 is reported, a dead β_k+1 is not a stop, a stop at add is a proof; no proof, no lattice left', async () => {
+  const w = cworld({
+    a: [{ home: 'home', s: 1 }, { s: 1 }, { s: 1.2 }],
+    c: [{ home: 'home', s: 1 }, { s: [0.9, ...new Array(23).fill(1)] }, { s: 1, fault: 0 }, { s: 1 }], // β_k+1 stops: k + 2
+    d: [{ home: 'home', s: 1 }, { s: 1 }, { home: 'home', s: 1 }], // β_k+1 dead
+    e: [{ s: 1 }, { s: 1, fault: 5, cached: [5] }, { s: 1 }], // no proof for β_k-1, a cached stop at β_k
+    g: [{ s: 1 }, { s: 1 }], // no proof for β_k-1
+    h: [{ home: 'home', s: 1 }, { s: 1, fault: 2, cached: [2] }], // a stop at the top of the lattice
+  });
+  await w.add('a', 1);
+  await w.C.run();
+  const [c, d, e, g, h] = [await w.add('c', 1, 3), await w.add('d', 1), await w.add('e', 1, 2), await w.add('g', 1), await w.add('h', 1)];
+  assert.equal(w.C.bound('g'), Infinity, 'β_k-1 not shown invalid: certified by boundary tracking');
+  assert.equal(h.Q, -Infinity);
+  assert.ok(w.C.summary(h).none, 'no valid β left');
+  assert.ok(w.events.some((x) => x.ev === 'certified' && x.id === 'h' && x.Q === null), 'logged');
+  assert.equal(e.proof, 'shift');
+  assert.equal(e.k, 2);
+  assert.ok(Number.isFinite(w.C.bound('e')), 'the stop proves β_k-1 invalid: e is bounded');
+  assert.equal(w.C.bound('d'), Infinity, 'nonmonotone: certified by boundary tracking');
+  assert.deepEqual(w.events.filter((x) => x.ev === 'nonmonotone').map((x) => x.id), ['d']);
+  await w.C.run();
+  assert.deepEqual(d.shifts, []);
+  assert.equal(d.rays, 0, 'no ray before tracking');
+  assert.deepEqual(w.calls.find(([id]) => id === 'd'), ['d', 1]);
+  assert.deepEqual([g.rays, w.calls.find(([id]) => id === 'g')], [0, ['g', 1]]);
+  assert.ok(!w.calls.some(([id]) => id === 'h'));
+  assert.deepEqual(c.shifts, [{ from: 1, to: 3 }]);
+  assert.deepEqual(w.C.violations().map((v) => [v.id, v.rise]), [['c', 2]], 'two steps above its screen boundary: premise (2) broken');
 });

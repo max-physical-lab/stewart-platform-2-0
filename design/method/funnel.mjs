@@ -21,8 +21,8 @@
 // 3 Certify: best-first over the screened points by the bounds of
 //   certify.mjs (tightening with every certify ray run, over the screen
 //   boundary design and the next β); the certified ties within `tie` go to
-//   the higher J. Then the ±1
-//   neighbors of the pick and of the best certified point are screened (and
+//   the higher J. Then the ±1 neighbors of the pick and of the best
+//   certified point are screened (and
 //   certified while their bound reaches the tie band), until neither
 //   changes: the screen and certify rankings differ (fewer rays), so the
 //   screen optimum's neighborhood is not the certified one's.
@@ -208,7 +208,7 @@ export function makeFunnel({ ev, spec, log = () => {} }) {
       proxy: await level('proxy'), screen: await level('screen'),
       certify: rows.map((r) => ({ ub: r.ub, ub0: r.ub0, rays: r.rays, rise: r.rise, shifts: r.shifts, ...row(r.c, 'certify') })),
       // premise (2) broken on a certified point (certify.mjs)
-      boundViolations: rows.filter((r) => r.Q > r.ub * (1 + 1e-9) || r.rise > 1).map((r) => ({ design: r.c.design, Q: r.Q, ub: r.ub, rise: r.rise })),
+      boundViolations: C.violations().map(({ id: x, ...v }) => ({ ...named(x.split(',').map(Number)), ...v })),
       pruned: [...C.points.values()].filter((q) => !q.result).map((q) => ({ ...named(q.id.split(',').map(Number)), ...C.summary(q) })),
       rayCount: ev.rayCount(),
       base: Object.fromEntries(Object.entries(base).map(([L, b]) => [L, { design: b.design, sMin: b.sMin, stiffT: b.stiff.stiffT, stiffR: b.stiff.stiffR }])),

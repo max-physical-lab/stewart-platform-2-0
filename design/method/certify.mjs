@@ -29,13 +29,16 @@
 // plate-caused stop at β_k (or β_k+1: validity is monotone in β, the boundary
 // premise) moves k up. Premise (2): β_C(x) <= β_k+1. Q_C(β_k+1) can exceed
 // Q_C(β_k) (plate-e5 r117.5: 0.980 at 8.9, 0.971 at 8.8), so B(β_k) alone is
-// no bound of x. Checked on the certified points (decide.mjs boundViolations):
-// rise = β_C − the screen boundary (in steps) must be <= 1 — else dropping the
-// point at its screen boundary would have broken (2) — and no B* the point had
-// (`history`) may be below its certified Q.
+// no bound of x. Checked (violations(), decide.mjs boundViolations): rise =
+// k − the screen boundary (in steps) must be <= 1 on every point, certified
+// or not — else dropping it at its screen boundary would have broken (2) —
+// and no B* a certified point had (`history`) may be below its certified Q.
+// A dead β_k+1 (home invalid or infeasible) above a β_k not shown invalid
+// breaks the monotone premise: logged nonmonotone, and the point is certified
+// by boundary tracking (B* = ∞), as one with no proof for β_k-1.
 //
-// Schedule: the open points (B* >= (1 - tie)·best certified Q) by B*, the
-// highest first; each step runs the next `step` certify rays of β_k while
+// Schedule: the open points (B* >= (1 - tie)·best certified Q) by B*, the two
+// highest each step, 2·workers certify rays between them: of β_k while
 // B(β_k) reaches the band (towards its validity), else of β_k+1. Rays run in
 // the order learned from every fully run certify design (the baseline first):
 // the directions that held the lowest s/s_min and the lowest j/J of a design,
@@ -125,7 +128,7 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
 
   // Point: at(k) its design at β index k, k0 its screen boundary index, K
   // the lattice size, certify(k) -> its certify-level result (boundary
-  // tracking from k; every ray of β_k already cached).
+  // tracking from k; once β_k ran fully, its rays are cached).
   const points = new Map();
   async function add(id, { at, k0, K, certify }) {
     const p = { id, at, K, certify, k0, k: k0, cur: null, nxt: null, proof: null, Q: null, history: [], shifts: [], result: null, rays: 0 };
@@ -133,8 +136,10 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
     p.proof = await prove(p, k0 - 1);
     await place(p, k0);
     await settle(p);
+    if (!p.proof && p.shifts.length) p.proof = 'shift'; // a stop at the screen boundary: β_k-1 is invalid
     p.history.push(bstar(p));
     log({ ev: 'certify-add', id, k: p.k, proof: p.proof, bound: bstar(p), B: bound(p.cur), Bnext: bound(p.nxt) });
+    if (!p.cur) log({ ev: 'certified', id, k: p.k, Q: null, rays: 0 });
     return p;
   }
   // β_k-1 invalid at the certify level: its home check, or a screen
@@ -155,16 +160,23 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
   }
   const bstar = (p) => {
     if (p.Q !== null) return p.Q;
-    if (!p.proof) return Infinity; // β_k-1 not shown invalid: certify it
+    if (!p.proof || p.nxt?.dead) return Infinity; // β_k-1 not shown invalid, or nonmonotone: certify it
     return Math.max(bound(p.cur), bound(p.nxt));
   };
   const valid = (st) => st && st.done === n && !st.fault;
 
   // A plate-caused stop at β_k moves k up by one; at β_k+1 by two (it shows
-  // β_k invalid too: validity is monotone in β). Past the lattice: no valid β.
+  // β_k invalid too: validity is monotone in β). A dead β_k+1 is no stop (the
+  // home check holds at every level, so β_k's screen validity contradicts it):
+  // nonmonotone. Past the lattice: no valid β.
   async function settle(p) {
-    while (p.cur && (p.cur.fault || p.nxt?.fault)) {
-      const to = p.k + (p.nxt?.fault ? 2 : 1);
+    for (;;) {
+      if (p.cur && !p.cur.fault && p.nxt?.dead) {
+        log({ ev: 'nonmonotone', level: 'certify', id: p.id, k: p.k, dead: p.nxt.dead });
+        break;
+      }
+      if (!p.cur || !(p.cur.fault || p.nxt?.fault)) break;
+      const to = p.k + (p.nxt?.fault && !p.cur.fault ? 2 : 1);
       p.shifts.push({ from: p.k, to });
       log({ ev: 'certify-shift', id: p.id, from: p.k, to });
       if (to === p.k + 1) { p.cur = p.nxt; p.k = to; p.nxt = to + 1 < p.K ? await design(p.at(to + 1)) : null; } else await place(p, to);
@@ -176,7 +188,7 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
   // 'certified' | 'none' (no valid β left) | 'step'.
   async function stepPoint(id, thr, size) {
     const p = points.get(id);
-    if (!p.proof || valid(p.cur)) { // certify (tracking at the certify level resolves an unproven β_k-1)
+    if (bstar(p) === Infinity || valid(p.cur)) { // certify (tracking at the certify level resolves an unproven β_k-1)
       p.result = await p.certify(p.k);
       p.Q = p.result ? p.result.Q : -Infinity;
       if (p.result?.k !== undefined) p.k = p.result.k;
@@ -184,10 +196,11 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
     }
     // β_k while it reaches the band (or β_k+1 is gone or fully run), else β_k+1
     const st = bound(p.cur) >= thr || !p.nxt || p.nxt.done === n ? p.cur : p.nxt;
+    const on = p.k + (st === p.cur ? 0 : 1); // before settle moves k
     p.rays += await advance(st, size);
     await settle(p);
     p.history.push(bstar(p));
-    log({ ev: 'certify-step', id, k: p.k, rays: p.rays, on: st === p.cur ? 'k' : 'k+1', B: bound(p.cur), Bnext: bound(p.nxt) });
+    log({ ev: 'certify-step', id, k: p.k, rays: p.rays, on, B: bound(p.cur), Bnext: bound(p.nxt) });
     return p.cur ? 'step' : 'none';
   }
 
@@ -206,12 +219,16 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
         if (r === 'certified') {
           best = Math.max(best, p.Q);
           log({ ev: 'certified', id: p.id, k: p.k, Q: p.Q, J: p.result.J, ub: Math.min(...p.history), rays: p.rays });
-        }
+        } else if (r === 'none') log({ ev: 'certified', id: p.id, k: p.k, Q: null, rays: p.rays });
       }));
     }
   }
 
   const summary = (p) => ({ id: p.id, k: p.k, rise: p.k - p.k0, bound: bstar(p), ub: Math.min(...p.history),
-    ub0: p.history[0], proof: p.proof, shifts: p.shifts, rays: p.rays, certified: p.result !== null });
-  return { init, add, run, points, summary, bound: (id) => bstar(points.get(id)), best: () => best };
+    ub0: p.history[0], proof: p.proof, shifts: p.shifts, rays: p.rays, certified: !!p.result, none: p.Q === -Infinity });
+  // premise (2) broken: a point (certified or not) whose k rose more than one
+  // step, or a certified Q above a bound the point had
+  const violations = () => [...points.values()].filter((p) => p.k - p.k0 > 1 || (p.result && p.result.Q > Math.min(...p.history) * (1 + 1e-9)))
+    .map((p) => ({ id: p.id, Q: p.result?.Q ?? null, ub: Math.min(...p.history), rise: p.k - p.k0, certified: !!p.result }));
+  return { init, add, run, points, summary, violations, bound: (id) => bstar(points.get(id)), best: () => best };
 }

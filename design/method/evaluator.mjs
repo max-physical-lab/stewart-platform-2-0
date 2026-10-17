@@ -19,7 +19,6 @@
 //   full(design, L)    full model over the reach poses (reporting)
 //   ik(design, L)      each of level L's rays' IK-only stop {s, stop}: for root
 //       rays an upper bound of that ray's s within rays.mjs TOL (ikRoot; ms per ray)
-//   ikMin(design, L)   their smallest s: so an upper bound of s_min (root, within TOL)
 //   workers            the pool's size
 //   worst(design, L)   adaptive least-reach direction seeded by L's worst rays
 //       (sphere.mjs), walked with the meshes: how far below the fixed rays'
@@ -232,7 +231,6 @@ export function makeEvaluator({ pool, cache, spec, built, legs, log = () => {} }
     }));
     return dirs.map((dir) => cache.get(key(dir)));
   }
-  const ikMin = async (design, L) => Math.min(...(await ik(design, L)).map((r) => r.s));
 
   async function worst(design, L, { seeds = 3 } = {}) {
     const cov = await coverage(design, L), lv = levels[L];
@@ -243,5 +241,5 @@ export function makeEvaluator({ pool, cache, spec, built, legs, log = () => {} }
     return { ...res.worst, searched: mesh ? 'mesh' : 'ik', sMin: cov.sMin };
   }
 
-  return { levels, workers: pool.size, rayCount: () => structuredClone(count), home, coverage, rays, peek, score, stiffEach, full, rate, ik, ikMin, worst, limits, setPairs };
+  return { levels, workers: pool.size, rayCount: () => structuredClone(count), home, coverage, rays, peek, score, stiffEach, full, rate, ik, worst, limits, setPairs };
 }

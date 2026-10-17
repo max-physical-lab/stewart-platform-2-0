@@ -21,7 +21,10 @@ export async function decide({ ev, search, spec, baseline, log = () => {} }) {
   const tScreen = performance.now() - t0;
 
   base.certify = await ev.score(baseline, 'certify');
-  const C = makeCertifier({ ev, spec, base: base.certify, log });
+  const bName = Object.keys(spec.design.boundary)[0];
+  // certify.mjs events by lattice index: with the values (as funnel.mjs)
+  const named = (e) => ({ ...e, ...(e.id !== undefined && { [f]: search.fVals[e.id] }), ...(e.k !== undefined && { [bName]: search.bVals[e.k] ?? null }) });
+  const C = makeCertifier({ ev, spec, base: base.certify, log: (e) => log(named(e)) });
   await C.init();
   const added = new Map();
   const add = (i, p) => {
@@ -69,10 +72,10 @@ export async function decide({ ev, search, spec, baseline, log = () => {} }) {
     pick: pick && row(pick.p, 'certify'), Qmax, tied: tied.map((r) => r.p.design), worst,
     screen: [...S].map(([i, p]) => ({ [f]: search.fVals[i], ...(p ? { ...row(p, 'screen'), ub0: sum(i)?.ub0 } : { none: true }) })),
     certify: rows.map((r) => ({ [f]: search.fVals[r.id], ub: r.ub, ub0: r.ub0, rays: r.rays, rise: r.rise, shifts: r.shifts, ...row(r.p, 'certify') })),
-    // premise (2) broken on a certified point (certify.mjs)
-    boundViolations: rows.filter((r) => r.Q > r.ub * (1 + 1e-9) || r.rise > 1).map((r) => ({ design: r.p.design, Q: r.Q, ub: r.ub, rise: r.rise })),
+    // premise (2) broken (certify.mjs)
+    boundViolations: C.violations().map(({ id, ...v }) => ({ [f]: search.fVals[id], ...v })),
     pruned: Array.from({ length: n }, (_, i) => i).filter((i) => !C.points.get(i)?.result)
-      .map((i) => ({ [f]: search.fVals[i], screened: S.has(i), ...(sum(i) && { bound: sum(i).bound, ub0: sum(i).ub0, rays: sum(i).rays, proof: sum(i).proof, shifts: sum(i).shifts }) })),
+      .map((i) => ({ [f]: search.fVals[i], screened: S.has(i), ...(sum(i) && { bound: sum(i).bound, ub0: sum(i).ub0, rays: sum(i).rays, proof: sum(i).proof, shifts: sum(i).shifts, none: sum(i).none }) })),
     rayCount: ev.rayCount(),
     base: Object.fromEntries(Object.entries(base).map(([L, b]) => [L, { design: b.design, sMin: b.sMin,
       stiffT: b.stiff.stiffT, stiffR: b.stiff.stiffR }])),
