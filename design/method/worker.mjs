@@ -1,9 +1,11 @@
 // Pool worker: holds the built twin once and the last few design scenes
 // (rig, collider, platform; design/method/ops.mjs), and runs tasks on them:
-//   rays       {design, dirs, refine, half, clear, method, verify} -> {home,
-//              rays}: each ray from home by the walk (evaluate.mjs) or by
-//              root finding (rays.mjs); a violation at home stops every ray
-//              at s = 0
+//   rays       {design, dirs, refine, half, clear, method, verify, pairs} ->
+//              {home, rays}: each ray from home by the walk (evaluate.mjs) or
+//              by root finding (rays.mjs); a violation at home stops every ray
+//              at s = 0. pairs: check only those part pairs along the rays
+//              ([a, b, kind], names without legs/leg_i/ or @leg_i: pairs.mjs
+//              strip; the home check is full)
 //   ik         {design, dirs, half} -> {rays: [{s, stop}]}: the IK-only stop
 //              of each ray (rays.mjs ikRoot; an upper bound of its s)
 //   worst      {design, seeds, half, clear, refine, verify, mesh} -> {worst}:
@@ -27,6 +29,7 @@ import { mechModel } from '../../web/sim/params.js';
 import { jacobian, violation, walk } from '../evaluate.mjs';
 import { crankStiffness, fullModel, stiffness } from '../fullmodel.mjs';
 import { loadScene } from '../scene.mjs';
+import { strip } from './pairs.mjs';
 import { makeOps, materialize, shapeOf } from './ops.mjs';
 import { ikRoot, rootRay } from './rays.mjs';
 import { minimize } from './sphere.mjs';
@@ -66,9 +69,25 @@ function home(x, clear) {
   return x.home.get(clear);
 }
 
+// Sub-collider of the deciding part pairs (proxy level), per design.
+function sub(x, pairs) {
+  const key = JSON.stringify(pairs);
+  x.sub ??= new Map();
+  if (!x.sub.has(key)) {
+    const names = new Set(pairs.flatMap(([a, b]) => [a, b]));
+    const want = new Set(pairs.flatMap(([a, b, kind]) => [`${a}|${b}|${kind}`, `${b}|${a}|${kind}`]));
+    const C = makeCollider({ ...x.d, catalog: { ...x.d.catalog, parts: x.d.catalog.parts.filter((p) => names.has(strip(p.name))) } });
+    const only = (A, B, kind) => want.has(`${strip(A.name)}|${strip(B.name)}|${kind}`);
+    x.sub.set(key, { ...C, check: (state, o = {}) => C.check(state, { ...o, only }) });
+  }
+  return x.sub.get(key);
+}
+
+// A sweep tests one leg's adjacent bodies only: its collider holds that leg's parts.
 function sweep(design, leg) {
   const s = ops.shape({ ...ops.built, ...design }), joints = shapeOf(design, ops.built)?.joints ?? [];
-  const swept = sweepLimits(makeCollider(s), s.rig, () => {}, (l, j) => l === leg && joints.includes(j));
+  const own = { ...s, catalog: { ...s.catalog, parts: s.catalog.parts.filter((p) => p.name.startsWith(`legs/leg_${leg}/`)) } };
+  const swept = sweepLimits(makeCollider(own), s.rig, () => {}, (l, j) => l === leg && joints.includes(j));
   return BUILT[leg].map((x, j) => swept[leg][j] ?? x);
 }
 
@@ -81,8 +100,8 @@ function run(task) {
   if (task.kind === 'home') return { home: home(x, task.clear), plateRadius: d.plateRadius };
   const opts = { refine: task.refine, half: task.half, clear: task.clear, verify: task.verify };
   if (task.kind === 'rays') {
-    const h = home(x, task.clear), ray = task.method === 'root' ? rootRay : walk;
-    return { home: h, rays: task.dirs.map((dir) => ray(P, x.C, d.rig, limits, dir, h.violation, opts)), plateRadius: d.plateRadius };
+    const h = home(x, task.clear), ray = task.method === 'root' ? rootRay : walk, C = task.pairs ? sub(x, task.pairs) : x.C;
+    return { home: h, rays: task.dirs.map((dir) => ray(P, C, d.rig, limits, dir, h.violation, opts)), plateRadius: d.plateRadius };
   }
   if (task.kind === 'worst') {
     const h = home(x, task.clear);

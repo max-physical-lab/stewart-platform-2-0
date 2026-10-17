@@ -1,6 +1,6 @@
 // Design evaluations at a fidelity level, through the pool and the cache.
 //   coverage(design, L, {stopOnFault})  every ray of level L from home (walk
-//       or root method). stopOnFault: return as soon as one ray ends at a
+//       or root method; on the deciding pairs only after setPairs(L, pairs)). stopOnFault: return as soon as one ray ends at a
 //       plate-caused stop (the design is invalid; the remaining queued rays
 //       are dropped). Rays run in order of how often they found such a stop
 //       before, so invalid probes end early.
@@ -43,7 +43,13 @@ export function makeEvaluator({ pool, cache, spec, built, legs, log = () => {} }
   const faults = new Map(); // direction -> plate-caused stops seen (any level): ray order
   const seen = (dir) => faults.get(r9(dir).join()) ?? 0;
   let group = 0;
-  const rayKey = (dk, L, dir) => ['ray', dk, r9(dir), levels[L].refine, half, clear, levels[L].method, levels[L].verify ?? null];
+  const rayKey = (dk, L, dir) => ['ray', dk, r9(dir), levels[L].refine, half, clear, levels[L].method, levels[L].verify ?? null,
+    levels[L].pairs ? hash(levels[L].pairs) : null];
+  // A level's rays checked on the deciding part pairs only (funnel proxy):
+  // [a, b, kind] with a, b part names without their legs/leg_i/ prefix.
+  function setPairs(L, pairs) {
+    levels[L].pairs = [...new Map(pairs.map((p) => [p.join('|'), p])).values()].sort((x, y) => x.join('|').localeCompare(y.join('|')));
+  }
 
   const sweeps = new Map(); // leg shape -> Promise of its joint-limit table
   function limits(design) {
@@ -99,7 +105,7 @@ export function makeEvaluator({ pool, cache, spec, built, legs, log = () => {} }
       for (let i = 0; i < todo.length; i += size) chunks.push(todo.slice(i, i + size));
       await Promise.all(chunks.map(async (idx) => {
         const res = await run({ kind: 'rays', design, dirs: idx.map((i) => lv.dirs[i]), refine: lv.refine, half, clear,
-          method: lv.method, verify: lv.verify }, { group: g });
+          method: lv.method, verify: lv.verify, pairs: lv.pairs ?? null }, { group: g });
         if (!res) return; // cancelled
         res.rays.forEach((ray, j) => {
           rays[idx[j]] = ray;
@@ -172,5 +178,5 @@ export function makeEvaluator({ pool, cache, spec, built, legs, log = () => {} }
     return { ...res.worst, searched: mesh ? 'mesh' : 'ik', sMin: cov.sMin };
   }
 
-  return { levels, home, coverage, score, full, rate, ikMin, worst, limits };
+  return { levels, home, coverage, score, full, rate, ikMin, worst, limits, setPairs };
 }

@@ -9,6 +9,7 @@ import { cpus } from 'node:os';
 import { openCache } from './method/cache.mjs';
 import { decide } from './method/decide.mjs';
 import { makeEvaluator } from './method/evaluator.mjs';
+import { makeFunnel } from './method/funnel.mjs';
 import { makePool } from './method/pool.mjs';
 import { makeSearch } from './method/search.mjs';
 import { builtParams } from './method/ops.mjs';
@@ -40,7 +41,7 @@ async function main() {
   writeFileSync(logFile, '');
   const log = (x) => {
     appendFileSync(logFile, `${JSON.stringify({ t: Math.round(performance.now() - t0), ...x })}\n`);
-    if (x.ev === 'boundary' || x.ev === 'certified' || x.ev === 'nonmonotone' || x.ev === 'screen-fill') {
+    if (['boundary', 'certified', 'nonmonotone', 'screen-fill', 'calibrated', 'proxy-move'].includes(x.ev) && (x.ev !== 'boundary' || x.level !== 'proxy')) {
       console.log(`${((performance.now() - t0) / 1000).toFixed(1).padStart(6)} s  ${JSON.stringify(x)}`);
     }
   };
@@ -51,30 +52,38 @@ async function main() {
   const tReady = performance.now();
   try {
     const ev = makeEvaluator({ pool, cache, spec, built, legs: rig.legs.length, log });
-    const search = makeSearch({ ev, spec, log });
     const baseline = spec.objective.baseline === 'built' ? built : spec.objective.baseline;
-    const res = await decide({ ev, search, spec, baseline, log });
+    const res = spec.search.strategy === 'funnel' ? await makeFunnel({ ev, spec, log }).run(baseline)
+      : await decide({ ev, search: makeSearch({ ev, spec, log }), spec, baseline, log });
     const out = { name: spec.name, hash, fingerprint: cache.fp, workers, ...res,
       wall: { setup: Math.round(tReady - t0), ...res.ms, total: Math.round(performance.now() - t0) },
       cpuMs: Math.round(pool.busyMs()) };
     delete out.ms;
     writeFileSync(new URL('result.json', dir), JSON.stringify(out, null, 1));
-    const p = out.pick;
-    console.log(`\nscreen (${spec.fidelity.screen.dirs + 12} rays, refine ${spec.fidelity.screen.refine}):`);
-    for (const r of out.screen) {
-      console.log(`  ${search.fName} ${String(r[search.fName]).padStart(6)}  ${r.none ? 'no valid boundary design'
-        : `${search.bName} ${r.design[search.bName]}  sMin ${r.sMin.toFixed(3)}  J ${r.J.toFixed(3)}  Q ${r.Q.toFixed(3)}`}`);
+    const names = Object.keys(spec.design.free), bName = Object.keys(spec.design.boundary)[0];
+    const fmt = (r) => (r.none ? `${names[0]} ${r[names[0]] ?? ''}: no valid boundary design`
+      : `${names.map((n) => `${n} ${r.design[n]}`).join('  ')}  ${bName} ${r.design[bName]}  sMin ${r.sMin.toFixed(3)}  J ${r.J.toFixed(3)}  Q ${r.Q.toFixed(3)}`
+        + (r.ub != null ? `  (bound ${r.ub.toFixed(3)})` : ''));
+    const table = (title, rows, n = 12) => {
+      console.log(`${title}${rows.length > n ? ` (best ${n} of ${rows.length})` : ''}:`);
+      for (const r of rows.slice(0, n)) console.log(`  ${fmt(r)}`);
+    };
+    const L = spec.fidelity;
+    if (out.proxy) {
+      console.log(`\ncalibrated deciding pairs: ${out.calibration.pairs.map((p) => p.join(' × ')).join('; ') || 'none'}`);
+      if (out.calibration.misses.length) console.log(`proxy misses: ${out.calibration.misses.map((p) => p.join(' × ')).join('; ')}`);
+      table(`proxy (${L.proxy.dirs + 12} rays)`, out.proxy);
     }
-    console.log(`certify (${spec.fidelity.certify.dirs + 12} rays, refine ${spec.fidelity.certify.refine}):`);
-    for (const r of out.certify) {
-      console.log(`  ${search.fName} ${String(r[search.fName]).padStart(6)}  ${r.none ? 'no valid boundary design'
-        : `${search.bName} ${r.design[search.bName]}  sMin ${r.sMin.toFixed(3)}  J ${r.J.toFixed(3)}  Q ${r.Q.toFixed(3)}  (bound ${r.ub.toFixed(3)})`}`);
-    }
+    table(`\nscreen (${L.screen.dirs + 12} rays, refine ${L.screen.refine})`, out.screen);
+    table(`certify (${L.certify.dirs + 12} rays, refine ${L.certify.refine})`, out.certify);
     if (out.boundViolations.length) console.log(`bound premise broken: ${JSON.stringify(out.boundViolations)}`);
+    if (out.atBound?.length) console.log(`pick on the bound of: ${out.atBound.join(', ')} (widen and rerun)`);
+    if (out.local === false) console.log('screen search did not reach a local optimum');
+    const p = out.pick;
     console.log(p ? `\npick: ${JSON.stringify(p.design)}  Q ${p.Q.toFixed(3)}  J ${p.J.toFixed(3)}  sMin ${p.sMin.toFixed(3)}`
       + `  (ties: ${out.tied.length})` : '\nno valid design');
-    console.log(`wall ${(out.wall.total / 1000).toFixed(1)} s (setup ${(out.wall.setup / 1000).toFixed(1)}, screen ${(out.wall.screen / 1000).toFixed(1)},`
-      + ` certify ${(out.wall.certify / 1000).toFixed(1)}), cpu ${(out.cpuMs / 1000).toFixed(0)} s -> ${new URL('result.json', dir).pathname}`);
+    console.log(`wall ${(out.wall.total / 1000).toFixed(1)} s (${Object.entries(out.wall).filter(([k]) => k !== 'total')
+      .map(([k, v]) => `${k} ${(v / 1000).toFixed(1)}`).join(', ')}), cpu ${(out.cpuMs / 1000).toFixed(0)} s -> ${new URL('result.json', dir).pathname}`);
   } finally {
     await pool.close();
   }

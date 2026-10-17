@@ -1,19 +1,15 @@
 // Search over a study's lattices with as few design evaluations as possible.
 //
-// Boundary tracking: per point x of the free variables, the boundary variable
-// b is set to its smallest valid lattice value b*(x). Validity is taken as
-// monotone in b, so a bracket (largest known invalid lo, smallest known
-// valid hi) shrinks to hi - lo = 1. The first probes are a predicted pair
-// (g, g-1), g from the thresholds already found at neighboring x (linear in
-// x) or, with none, from the home pose alone (one collision check per probe:
-// home-invalid is invalid); then galloping (doubling steps) away from the
-// known side while the other is open, then bisection.
+// Boundary tracking (boundary.mjs): per point x of the free variable, the
+// boundary variable b is set to its smallest valid lattice value b*(x); the
+// prediction is linear in x from the thresholds found at neighboring x.
 // Invalid probes end at their first plate-caused stop (evaluator stopOnFault).
 //
 // Free variable (one): Fibonacci/golden-section search for the highest
 // screen-level Q of the boundary designs b*(x), on the lattice (Q along the
 // boundary is taken as unimodal), or every lattice point (grid).
 // One free variable for now (spec.mjs refuses more).
+import { homeFloor, track } from './boundary.mjs';
 import { lattice } from './spec.mjs';
 
 export function makeSearch({ ev, spec, log = () => {} }) {
@@ -22,25 +18,8 @@ export function makeSearch({ ev, spec, log = () => {} }) {
   const [fName, fVar] = Object.entries(spec.design.free)[0];
   const fVals = lattice(fVar);
   const at = (i, k) => ({ ...spec.design.fixed, [fName]: fVals[i], [bName]: bVals[k] });
-  const brackets = new Map(); // `${L}|${i}` -> {lo, hi}
   const found = { screen: new Map(), certify: new Map() }; // i -> b* index (null: none valid)
   const memo = new Map(); // `${L}|${i}` -> Promise of the boundary result
-
-  async function homeValid(i, k) {
-    const h = await ev.home(at(i, k));
-    return !h.infeasible && !h.home.violation;
-  }
-
-  // Lower bracket from the home pose: largest home-invalid index below the
-  // home threshold (bisection; -1 if b's lowest value is home-valid).
-  async function homeFloor(i) {
-    let lo = -1, hi = K;
-    while (hi - lo > 1) {
-      const mid = (lo + hi) >> 1;
-      if (await homeValid(i, mid)) hi = mid; else lo = mid;
-    }
-    return lo;
-  }
 
   // Predicted b* index at free index i from thresholds found at level L.
   function predict(i, L) {
@@ -54,38 +33,17 @@ export function makeSearch({ ev, spec, log = () => {} }) {
     return Math.round(i0 === i1 ? k0 : k0 + ((k1 - k0) * (i - i0)) / (i1 - i0));
   }
 
-  async function valid(i, k, L) {
-    const c = await ev.coverage(at(i, k), L, { stopOnFault: true });
-    return !c.infeasible && c.valid;
-  }
-
   // Smallest valid b index at free index i, level L (null: none up to b's hi).
   function boundary(i, L) {
     const key = `${L}|${i}`;
     if (!memo.has(key)) memo.set(key, (async () => {
       const t0 = performance.now();
-      const br = { lo: -1, hi: K };
-      brackets.set(key, br);
-      let guess = predict(i, L), up = 1, down = 1, probes = 0;
-      if (guess === null) br.lo = await homeFloor(i);
-      while (br.hi - br.lo > 1) {
-        let ks;
-        if (guess !== null && guess > br.lo && guess < br.hi) ks = guess - 1 > br.lo ? [guess, guess - 1] : [guess];
-        else if (br.hi === K) { ks = [Math.min(br.lo + up, K - 1)]; up *= 2; }
-        else if (br.lo === -1) { ks = [Math.max(br.hi - down, 0)]; down *= 2; }
-        else ks = [(br.lo + br.hi) >> 1];
-        guess = null;
-        const ok = await Promise.all(ks.map((k) => valid(i, k, L)));
-        probes += ks.length;
-        ks.forEach((k, n) => {
-          if (ok[n]) br.hi = Math.min(br.hi, k); else br.lo = Math.max(br.lo, k);
-        });
-        if (br.lo >= br.hi) {
-          log({ ev: 'nonmonotone', level: L, [fName]: fVals[i], valid: br.hi, invalid: br.lo });
-          br.lo = br.hi - 1; // the smallest valid probe stands; a lower valid one may exist
-        }
-      }
-      const k = br.hi === K ? null : br.hi;
+      const homeValid = async (k) => { const h = await ev.home(at(i, k)); return !h.infeasible && !h.home.violation; };
+      const { k, probes } = await track({
+        K, guess: predict(i, L), floor: () => homeFloor(K, homeValid),
+        valid: async (k) => { const c = await ev.coverage(at(i, k), L, { stopOnFault: true }); return !c.infeasible && c.valid; },
+        nonmonotone: (v, inv) => log({ ev: 'nonmonotone', level: L, [fName]: fVals[i], valid: v, invalid: inv }),
+      });
       found[L].set(i, k);
       log({ ev: 'boundary', level: L, [fName]: fVals[i], [bName]: k === null ? null : bVals[k], probes,
         ms: Math.round(performance.now() - t0) });

@@ -136,7 +136,7 @@ export function baseLayout(rig) {
 // Rigid move of each leg: pivot from (γ0, ρ0) to (γ, ρ), about z. ref = baseLayout
 // of the built rig (pivots before any study extension).
 export function base(s0, gamma, rho, ref) {
-  if (Math.abs(gamma - ref.gamma) < 1e-9 && Math.abs(rho - ref.rho) < 1e-9) return s0;
+  if (Math.abs(gamma - ref.gamma) < 1e-6 && Math.abs(rho - ref.rho) < 1e-6) return s0; // lattice resolution
   const s = copy(s0);
   const G = ref.legs.map((l) => {
     const a = l.pair + l.side * gamma * DEG, a0 = l.pair + l.side * ref.gamma * DEG;

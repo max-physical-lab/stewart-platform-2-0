@@ -30,7 +30,9 @@ test('lattices land on decimal values; specs are normalized, checked and hashed'
   assert.throws(() => normalize({ ...SPEC, design: { ...SPEC.design, fixed: { q: 1 } } }, BUILT), /unknown parameter q/);
   assert.throws(() => normalize({ ...SPEC, design: { ...SPEC.design, fixed: { r: 100 } } }, BUILT), /listed twice/);
   assert.throws(() => normalize({ ...SPEC, design: { ...SPEC.design, free: { r: { lo: 2, hi: 1, step: 1 } } } }, BUILT), /hi/);
-  assert.throws(() => normalize({ ...SPEC, design: { ...SPEC.design, fixed: {}, free: { ...SPEC.design.free, e: { lo: 0, hi: 5, step: 1 } } } }, BUILT), /exactly one/);
+  assert.throws(() => normalize({ ...SPEC, design: { ...SPEC.design, fixed: {}, free: { ...SPEC.design.free, e: { lo: 0, hi: 5, step: 1 } } } }, BUILT), /exactly one free/);
+  assert.throws(() => normalize({ ...SPEC, search: { strategy: 'funnel' } }, BUILT), /needs fidelity.proxy/);
+  assert.throws(() => normalize({ ...SPEC, search: { strategy: 'grid', top: 3 } }, BUILT), /unknown key/);
   assert.throws(() => normalize({ ...SPEC, fidelity: { ...SPEC.fidelity, screen: { ...SPEC.fidelity.screen, seed: 0 } } }, BUILT), /seed/);
   assert.throws(() => normalize({ ...SPEC, fidelity: { ...SPEC.fidelity, screen: { ...SPEC.fidelity.screen, method: 'walk', verify: 0.1 } } }, BUILT), /only for method root/);
   assert.equal(s.fidelity.screen.method, 'root');
