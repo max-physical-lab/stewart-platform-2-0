@@ -65,7 +65,7 @@ class SimMachine:
         """Mis-level home by (roll, pitch) deg: the encoders' zeros at that pose."""
         p = self.plant
         self.zero = CrankIK(p.rig).solve([0, 0, 0, roll, pitch, 0], p.q0) - p.q0
-        self._q = p.cranks()[0] - self.zero
+        self._t, self._q = np.full(p.n, p.t), p.cranks()[0] - self.zero  # read again, now
 
     def send(self, q) -> None:
         p = self.plant

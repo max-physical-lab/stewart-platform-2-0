@@ -45,7 +45,7 @@ from balance.sensor import Sensor
 from .host import Hold, Host
 from .machine import SimMachine
 from .modes import Balance
-from .motion import Motion
+from .motion import Motion, as_pose
 from .plan import RPM_MAX, TORQUE_SHARE, plan_move
 from .runner import Runner
 from .scripts import SCRIPTS, ScriptRun
@@ -72,7 +72,7 @@ class Live:
         self.motion: Motion | None = None
         self._stop = threading.Event()
         self.thread = threading.Thread(target=self._loop, name="live", daemon=True)
-        self._build()  # here, not on the thread: hello() needs it
+        self._build(ball)  # here, not on the thread: hello() needs it
 
     # ---- the pages' side ----
     def start(self) -> None:
@@ -96,18 +96,23 @@ class Live:
                 "sim": {"balls": list(BALLS), "kind": self.ball, "plateTop": self.plant.plate_top}}
 
     # ---- the session thread ----
-    def _build(self) -> None:
+    def _build(self, ball: str) -> None:
+        """A new machine at home with `ball`, idle; all or nothing (a failure keeps the old one)."""
+        if ball not in BALLS:
+            raise ValueError(f"ball {ball!r}: one of {list(BALLS)}")
         # each drive takes a command 1.7–2.8 ms late, by its own tick phase (controller-g474.md §3)
-        p = self.plant = Plant(self.ball, td=self.rng.uniform(SKEW[0], SKEW[1], 6))
-        self.host = Host(p.rig, RATE)
-        self.sensor = Sensor(p)
-        self.runner = Runner(self.host, SimMachine(p, speed=RPM_MAX), self.sensor)
-        self.motion = self.motion or Motion(self.rig, RATE)  # its models take a second: kept
-        self.motion.plan = None
-        self.motion.filter.reset(np.zeros(6))
-        self.lag = lag(self.ball)  # fitted once per ball (~1 s): here, not when balance starts
+        p = Plant(ball, td=self.rng.uniform(SKEW[0], SKEW[1], 6))
+        host = Host(p.rig, RATE)
+        sensor = Sensor(p)
+        runner = Runner(host, SimMachine(p, speed=RPM_MAX), sensor)
+        motion = self.motion or Motion(self.rig, RATE)  # its models take a second: kept
+        tau = lag(ball)  # fitted once per ball (~1 s): here, not when balance starts
+        self.ball, self.plant, self.host, self.sensor, self.runner, self.motion, self.lag = (
+            ball, p, host, sensor, runner, motion, tau)
+        motion.plan = None
+        motion.filter.reset(np.zeros(6))
         self.mode = "idle"
-        self.rt, self.rt_sim, self.rt_wall = 1.0, 0.0, 0.0
+        self.rt, self.rt_sim, self.rt_wall = self.k, 0.0, 0.0
 
     def _set_mode(self, mode: str) -> None:
         if mode not in MODES:
@@ -131,14 +136,11 @@ class Live:
             k = float(msg["k"])
             if not (math.isfinite(k) and 0 < k <= MAX_K):
                 raise ValueError(f"timescale {msg['k']!r}: want 0 < k ≤ {MAX_K}")
-            self.k = k
+            self.k = self.rt = k  # rt: until frames say otherwise, keeping up
             return
         if act in ("reset", "kind"):
-            self.ball = msg.get("kind", self.ball) if act == "kind" else self.ball
-            if self.ball not in BALLS:
-                raise ValueError(f"ball {self.ball!r}: one of {list(BALLS)}")
             mode = self.mode
-            self._build()
+            self._build(msg["kind"] if act == "kind" else self.ball)
             self._set_mode(mode)
             return
         u = (lambda a: np.array([np.cos(a), np.sin(a)]))(self.rng.uniform(0, 2 * np.pi))
@@ -166,11 +168,14 @@ class Live:
             self._set_mode(msg["mode"])
         elif kind == "stream":
             if self.mode == "stream":
-                self.motion.stream(msg["pose"])
+                self.motion.stream(as_pose(msg["pose"]))
         elif kind == "move":
             if self.mode != "move":
                 raise ValueError("Go: switch to Move first")
-            plan = self.motion.move(h.setpoint, msg["target"], msg["speed"])
+            speed = float(msg["speed"])
+            if not 0 < speed <= 1:
+                raise ValueError(f"speed {msg['speed']!r}: want 0 < speed ≤ 1 (of the fastest move)")
+            plan = self.motion.move(h.setpoint, as_pose(msg["target"]), speed)
             self.emit({"type": "planned", "T": plan.T, "Tmin": plan.Tmin, "binding": plan.binding})
         elif kind == "script":
             if self.mode != "script":
@@ -178,6 +183,7 @@ class Live:
             if msg["name"] not in SCRIPTS:
                 raise ValueError(f"script {msg['name']!r}: one of {list(SCRIPTS)}")
             home = plan_move(self.motion.planner, RATE, h.setpoint, np.zeros(6), 0.5)
+            self.plant.wrench[:] = 0  # a push of the script this one replaces ends with it
             run = h.mode = ScriptRun(msg["name"], home, self.runner.next)
             if run.script.push:
                 self._push(run)
@@ -197,6 +203,7 @@ class Live:
             self.runner.at(t, lambda p, f=f: p.wrench.__setitem__(slice(None), f) if self.host.mode is run else None)
 
     def _commands(self) -> None:
+        """Every queued command, in order (their own time is not simulated: _loop)."""
         while not self.inbox.empty():
             msg = self.inbox.get()
             try:
@@ -217,7 +224,9 @@ class Live:
         wall_last = last_frame = time.perf_counter()
         restarted = False
         while not self._stop.is_set():
+            t_cmd = time.perf_counter()
             self._commands()
+            wall_last += time.perf_counter() - t_cmd  # a rebuild's second is not simulated
             now = time.perf_counter()
             wall, wall_last = now - wall_last, now
             t0 = self.plant.t
@@ -235,8 +244,14 @@ class Live:
                     self.emit({"type": "error", "message": f"simulation stopped (failed twice): {e}",
                                "fatal": True})
                     return
+                mode = self.mode
+                try:
+                    self._build(self.ball)
+                    self._set_mode(mode)
+                except Exception as e2:  # noqa: BLE001 — cannot even start again
+                    self.emit({"type": "error", "message": f"simulation stopped (restart failed): {e2}", "fatal": True})
+                    return
                 self.emit({"type": "error", "message": f"simulation failed, restarted at home: {e}"})
-                self._build()
                 wall_last = time.perf_counter()  # the rebuild's own time is not simulated
                 restarted = True
                 continue

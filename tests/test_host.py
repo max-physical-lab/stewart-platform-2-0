@@ -61,3 +61,14 @@ def test_the_host_believes_the_setpoint_before_the_exposure(rig_json):
         host.tick(k * 1e-3, m.status())
     assert host.pose_at(2.5e-3)[2] == 2  # the one in force then
     assert host.pose_at(2e-3)[2] == 1  # a tick at the exposure itself is not yet in force
+
+
+def test_rates_come_from_each_drives_own_reads():
+    from host.host import Reading
+    from host.machine import Status
+    r = Reading(np.zeros(2), np.zeros(2), np.zeros(2))
+    r = r.update(Status(np.array([0.01, 0.0]), np.array([0.1, 0.0])))  # drive 0 read again, drive 1 not
+    assert r.qd == pytest.approx([10.0, 0.0])
+    r = r.update(Status(np.array([0.01, 0.005]), np.array([0.1, -0.05])))
+    assert r.qd == pytest.approx([10.0, -10.0])  # drive 0 kept its rate; drive 1 from its own interval
+    assert r.at(0.02) == pytest.approx([0.2, -0.2])

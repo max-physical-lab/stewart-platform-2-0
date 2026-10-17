@@ -9,9 +9,11 @@
 - /ws: the live session (host/live.py), JSON both ways. It starts with the
   first page that connects and stops with the last one; every page sees the
   same machine (a session whose thread died is replaced by the next page).
-  In: the session's commands; out: hello, frame, planned, error. Pages from
-  another origin are refused (a web page elsewhere must not drive the
-  machine); a page still busy with the last frame skips the next one;
+  In: the session's commands; out: hello, frame, planned, error. Only this
+  computer's pages are served (Host and Origin checked: a web page
+  elsewhere must not drive the machine); a page whose connection is backed
+  up skips frames; a fatal error closes every page's socket, and the pages
+  reconnect to a new session;
 - /runs/: the recorded runs (host/record.py writes design/out/runs/<name>.json
   and their list, index.json).
 """
@@ -24,13 +26,15 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from aiohttp import WSMsgType, web
+from aiohttp import WSCloseCode, WSMsgType, web
 
 from .live import Live
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 RUNS = ROOT / "design" / "out" / "runs"
+LOCAL = {"127.0.0.1", "localhost", "::1"}  # names this computer's pages reach the server by
+BACKLOG = 4096  # bytes queued to a page (~3 frames) past which it skips frames
 
 
 @web.middleware
@@ -41,38 +45,37 @@ async def no_cache(request: web.Request, handler):
 
 
 class Session:
-    """The live session and the pages watching it."""
+    """The live session and the pages watching it (page -> its transport)."""
 
     def __init__(self):
         self.live: Live | None = None
-        self.pages: set[web.WebSocketResponse] = set()
-        self.busy: set[web.WebSocketResponse] = set()  # pages still sending a frame
+        self.pages: dict[web.WebSocketResponse, asyncio.Transport] = {}
         self.lock = asyncio.Lock()
 
     def _emit(self, loop: asyncio.AbstractEventLoop):
         def emit(msg: dict) -> None:  # from the session thread
-            loop.call_soon_threadsafe(self._broadcast, json.dumps(msg), msg.get("type") == "frame")
+            loop.call_soon_threadsafe(self._broadcast, json.dumps(msg), msg)
         return emit
 
-    def _broadcast(self, text: str, frame: bool) -> None:
-        for ws in list(self.pages):
-            if not (frame and ws in self.busy):  # a slow page skips frames, never errors or plans
-                asyncio.ensure_future(self._send(ws, text, frame))
+    def _broadcast(self, text: str, msg: dict) -> None:
+        frame = msg.get("type") == "frame"
+        for ws, tr in list(self.pages.items()):
+            if frame and tr.get_write_buffer_size() > BACKLOG:
+                continue  # a page that cannot keep up skips frames (never errors or plans)
+            asyncio.ensure_future(self._send(ws, text))
+        if msg.get("fatal"):  # the session is gone: the pages reconnect to a new one (and its hello)
+            for ws in list(self.pages):
+                asyncio.ensure_future(ws.close(code=WSCloseCode.INTERNAL_ERROR, message=b"session stopped"))
 
-    async def _send(self, ws: web.WebSocketResponse, text: str, frame: bool) -> None:
-        if ws.closed:
-            return
-        if frame:
-            self.busy.add(ws)
-        try:
-            await ws.send_str(text)
-        except ConnectionError:
-            pass  # the page left: its handler cleans up
-        finally:
-            if frame:
-                self.busy.discard(ws)
+    @staticmethod
+    async def _send(ws: web.WebSocketResponse, text: str) -> None:
+        if not ws.closed:
+            try:
+                await ws.send_str(text)
+            except ConnectionError:
+                pass  # the page left: its handler cleans up
 
-    async def join(self, ws: web.WebSocketResponse) -> None:
+    async def join(self, ws: web.WebSocketResponse, transport: asyncio.Transport) -> None:
         async with self.lock:
             loop = asyncio.get_running_loop()
             if self.live is not None and not self.live.thread.is_alive():  # died (fatal): start anew
@@ -82,13 +85,12 @@ class Session:
                 rig = json.loads((WEB / "assets" / "rig.json").read_text())
                 self.live = await loop.run_in_executor(None, Live, rig, self._emit(loop))
                 self.live.start()
-            self.pages.add(ws)
+            self.pages[ws] = transport
         await ws.send_str(json.dumps(self.live.hello()))
 
     async def leave(self, ws: web.WebSocketResponse) -> None:
         async with self.lock:
-            self.pages.discard(ws)
-            self.busy.discard(ws)
+            self.pages.pop(ws, None)
             if not self.pages:
                 await self.close()
 
@@ -101,25 +103,48 @@ class Session:
 SESSION = web.AppKey("session", Session)
 
 
+def _not_a_number(name: str):
+    raise ValueError(f"{name} is not a number")
+
+
+def _local(request: web.Request) -> str | None:
+    """Why a /ws request is refused, or None: only this computer's own pages
+    drive the machine (Host checked too: a DNS-rebound name with this
+    server's address and port is not one of them)."""
+    host = urlsplit(f"//{request.host}").hostname
+    if host not in LOCAL:
+        return f"host {request.host} is not this computer"
+    origin = request.headers.get("Origin")  # browsers always send it; local tools may not
+    if origin is not None and urlsplit(origin).netloc != request.host:
+        return f"origin {origin} is not this server's"
+    return None
+
+
 async def socket(request: web.Request) -> web.WebSocketResponse:
     session = request.app[SESSION]
-    origin = request.headers.get("Origin")
-    if origin is not None and urlsplit(origin).netloc != request.host:
-        raise web.HTTPForbidden(text=f"/ws: origin {origin} is not this server's")
+    if why := _local(request):
+        raise web.HTTPForbidden(text=f"/ws: {why}")
     ws = web.WebSocketResponse(heartbeat=20)
     await ws.prepare(request)
     try:
         try:
-            await session.join(ws)
+            await session.join(ws, request.transport)
         except Exception as e:  # noqa: BLE001 — the page is told why there is no session
             await ws.send_str(json.dumps({"type": "error", "message": f"no live session: {e}", "fatal": True}))
-            raise
+            await ws.close()
+            return ws
         async for msg in ws:
-            if msg.type == WSMsgType.TEXT:
-                try:
-                    session.live.command(json.loads(msg.data))
-                except json.JSONDecodeError as e:
-                    await ws.send_str(json.dumps({"type": "error", "message": f"bad command: {e}"}))
+            if msg.type != WSMsgType.TEXT:
+                continue
+            try:
+                cmd = json.loads(msg.data, parse_constant=_not_a_number)
+            except ValueError as e:  # JSONDecodeError too
+                await ws.send_str(json.dumps({"type": "error", "message": f"bad command: {e}"}))
+                continue
+            if session.live is None or not session.live.thread.is_alive():
+                await ws.send_str(json.dumps({"type": "error", "message": "the session stopped: reload the page"}))
+                continue
+            session.live.command(cmd)
     finally:
         await session.leave(ws)
     return ws
