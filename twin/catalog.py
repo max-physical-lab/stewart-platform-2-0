@@ -51,6 +51,7 @@ FINISHES = {  # PBR presets; colors always come from the CAD
     "satin": {"roughness": 0.45, "metalness": 0.1},  # grey plates
     "rod": {"roughness": 0.3, "metalness": 0.0},
     "metal": {"roughness": 0.35, "metalness": 0.85},  # screws, shafts, standoffs
+    "bearing": {"roughness": 0.3, "metalness": 0.9},  # 608ZZ (twin/bearings.py)
     "motor": {"roughness": 0.5, "metalness": 0.5},
     "pcb": {"roughness": 0.6, "metalness": 0.0},
     "clear": {"roughness": 0.1, "metalness": 0.0, "opacity": 0.3},  # "(transparent)"

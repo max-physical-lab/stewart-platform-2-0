@@ -11,7 +11,8 @@ for import into Shapr3D, with its 1:1 cutting drawing moving_plate.pdf
 moves every crank chain out along its motor axis (twin/extension.py); with
 cad/crank_hub.step present that extension is the redesigned hub's
 (twin/hub.py), measured and checked against "e". With cad/full_gearbox.step present, every leg gets
-the detailed belt gearbox (twin/drive.py) and rig.json its spec.
+the detailed belt gearbox (twin/drive.py) and rig.json its spec. Every
+passive joint seat gets its 608ZZ from cad/608zz.step (twin/bearings.py).
 
 Everything is computed before anything is written, so a failing rule or
 geometric check never leaves assets with mismatched ids behind. The MuJoCo
@@ -30,7 +31,7 @@ from pathlib import Path
 import numpy as np
 from build123d import export_step
 
-from . import gearbox
+from . import bearings, gearbox
 from .catalog import build_catalog
 from .drawing import PLATE_STEP, drawing, pdf, profile
 from .drive import group_inertia, install
@@ -116,6 +117,7 @@ def main(argv: list[str]) -> None:
         if gear is None:
             raise ValueError("a crank extension needs the gearbox (cad/full_gearbox.step)")
         parts = extend(parts, catalog, e, gear["output_hub_r"], hub)
+    parts = bearings.install(parts, catalog)  # before the rig: bodies collect them by name
     rig = build_rig(parts, catalog)
     plate = next(p for p in parts if catalog["parts"][p.id]["name"] == "platform/moving_plate")
     plate_profile = profile(plate.solid)  # also refuses a plate a cutting drawing cannot describe

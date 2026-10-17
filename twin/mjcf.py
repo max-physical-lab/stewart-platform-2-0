@@ -13,8 +13,9 @@ Body frames are the CAD frame carried to home, so meshes stay in CAD
 coordinates and joint axes are rig.json's as they are. Units: m, kg.
 
 Physics placeholders (docs/simulation.md): masses (twin/mass.py), the
-actuator (an ideal joint-level position servo at the crank: the reduction
-ratio and motor are unknown), no joint limits, no contacts but the plate.
+actuator (an ideal joint-level position servo at the crank; balance/plant.py
+swaps in the fitted SERVO42D and the drive inertia), no joint limits, no
+contacts but the plate.
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ from OCP.StlAPI import StlAPI_Writer
 
 from .glb import mesh
 from .home import compose, forward, home_q, inverse
-from .mass import DENSITY, MM, combine, material, solid_props
+from .mass import MM, combine, density, solid_props
 
 CHAIN = [("crank", 0), ("crank_yoke", 1), ("rod", 2)]  # MJCF leg bodies, joint index
 LUMP = {"rod_yoke": "rod", "fork": "plate", "mount": "plate"}  # kin body -> MJCF body
@@ -83,14 +84,12 @@ def layout(parts, rig: dict) -> dict:
 
 
 def inertial(body: dict, catalog: dict) -> dict:
-    """Mass props of a body from its solids. Drive parts (the gearbox riding
-    the crank for display) are visual only and not weighed; the rotor and
-    gearbox inertia reflected to the crank (N²·J) is unknown."""
-    items = []
-    for p, _, rel in body["solids"]:
-        e = catalog["parts"][p.id]
-        if "/drive/" not in e["name"]:
-            items.append((*solid_props(p.solid.wrapped), DENSITY[material(e["finish"])], rel))
+    """Mass props of a body from its solids, as web/sim/params.js weighs
+    them: the gearbox output wheel and its inserts ride the crank and count.
+    The rest of the drive (rotor, pulleys, belts) is not a body here: the
+    plant reflects it onto the crank joint (balance/params.py)."""
+    items = [(*solid_props(p.solid.wrapped), density(catalog["parts"][p.id]["finish"]), rel)
+             for p, _, rel in body["solids"]]
     return combine(items)
 
 

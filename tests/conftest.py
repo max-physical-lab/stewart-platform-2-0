@@ -23,6 +23,11 @@ def rig_json() -> dict:
 
 
 @pytest.fixture(scope="session")
+def catalog_json() -> dict:
+    return json.loads(_built("catalog.json").read_text())
+
+
+@pytest.fixture(scope="session")
 def mjcf_path() -> Path:
     return _built("stewart.xml")
 
