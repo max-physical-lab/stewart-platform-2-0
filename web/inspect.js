@@ -1,0 +1,92 @@
+// Collision inspection in the viewer, answered by the host (host/inspect.py:
+// space/'s exact-mesh collider and joint tables, in Python): this module only
+// asks and draws — colliding parts red, near misses amber, the rest ghosted,
+// contact segments (red) and closest-point links (amber) on top. No collider
+// runs in the browser. Adds no input handlers (the agent page is read-only).
+const RED = '#ff2d2d', AMBER = '#ffb020';
+
+// A question to the host: GET with no body, else POST of JSON. Rejects with
+// the host's reason (a 400 is the question's fault: {error}).
+export async function ask(what, body) {
+  const r = await fetch(`./api/${what}`, body === undefined ? {}
+    : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const out = await r.json().catch(() => ({ error: `HTTP ${r.status} (is the page served by \`npm run serve\`?)` }));
+  if (!r.ok) throw new Error(out.error ?? `HTTP ${r.status}`);
+  return out;
+}
+
+// A report as the host sends it; JSON has no infinity: no clearance under the margin.
+const unpack = (rep) => (rep.ok ? { ...rep, minClearance: rep.minClearance ?? Infinity } : rep);
+
+export function attachInspect(viewer, org, kin) {
+  const { THREE, scene, render } = viewer;
+  const overlay = new THREE.Group();
+  overlay.name = 'collision';
+  scene.add(overlay);
+  let info = null; // the host's assumptions (margin, joint tables), asked once
+  const hello = async () => (info ??= ask('inspect'));
+
+  function clearOverlay() {
+    for (const o of [...overlay.children]) {
+      o.geometry.dispose();
+      o.material.dispose();
+      overlay.remove(o);
+    }
+  }
+
+  function draw(flat, color, mode) {
+    if (!flat.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(flat, 3));
+    const common = { color, depthTest: false, transparent: true };
+    overlay.add(mode === 'points'
+      ? new THREE.Points(g, new THREE.PointsMaterial({ ...common, size: 5, sizeAttenuation: false }))
+      : new THREE.LineSegments(g, new THREE.LineBasicMaterial(common)));
+    overlay.children.at(-1).renderOrder = 10;
+  }
+
+  function show(rep, ghost) {
+    clearOverlay();
+    org.reset(false);
+    const hit = new Set(rep.collisions.flatMap((c) => [c.a, c.b]));
+    const close = new Set(rep.near.flatMap((n) => [n.a, n.b]).filter((n) => !hit.has(n)));
+    const rest = [...org.parts.keys()].filter((n) => !hit.has(n) && !close.has(n));
+    org.style(rest, { opacity: ghost }, false);
+    org.style([...close], { color: AMBER, opacity: 1 }, false);
+    org.style([...hit], { color: RED, opacity: 1 }, false);
+    const segs = rep.contacts.flatMap((c) => c.segs);
+    draw(segs, RED, 'lines');
+    draw(segs, RED, 'points');
+    draw(rep.near.flatMap((n) => [...n.pa, ...n.pb]), AMBER, 'lines');
+    render();
+  }
+
+  // The report at a pose on the host's own IK (from zero), nothing drawn: e.g.
+  // a target while the model shows something else (space/report.py fields).
+  const report = async (pose) => unpack(await ask('report', { pose }));
+
+  // Pose -> the report; the model moves there and the findings are highlighted.
+  async function inspect(pose, { ghost = 0.12 } = {}) {
+    const out = kin.setPose(pose);
+    if (!out.ok) return { ok: false, unreachable: out.failed };
+    const rep = await report(pose);
+    if (rep.ok) show(rep, ghost);
+    return rep;
+  }
+
+  // One joint turned alone from the CAD state, its two bodies checked by mesh
+  // (the swept range is what this reproduces): joint-limit inspection.
+  async function inspectJoint(leg, joint, qDeg, { ghost = 0.12 } = {}) {
+    const rep = unpack(await ask('joint', { leg, joint, qDeg }));
+    kin.applyState({ place: new Map(Object.entries(rep.state)) });
+    show(rep, ghost);
+    return rep.collisions.map(({ a, b, count }) => ({ a, b, count }));
+  }
+
+  function clear() {
+    clearOverlay();
+    org.reset();
+  }
+
+  return { inspect, inspectJoint, report, clear, hello };
+}
