@@ -53,8 +53,10 @@ function world({ low = YOKES, fac = () => 1, flush = () => null } = {}) {
 }
 
 test('the funnel reaches the brute-force decision on a fraction of the lattice', async () => {
-  const w = world(), spec = normalize(SPEC, BUILT);
-  const out = await makeFunnel({ ev: w.ev, spec }).run({ r: 120, beta: 9, e: 5 });
+  const w = world(), spec = normalize(SPEC, BUILT), events = [];
+  const out = await makeFunnel({ ev: w.ev, spec, log: (e) => events.push(e) }).run({ r: 120, beta: 9, e: 5 });
+  const adds = events.filter((e) => e.ev === 'certify-add');
+  assert.ok(adds.length && adds.every((e) => [e.r, e.e].every(Number.isFinite) && e.beta === +(4 + 0.1 * e.k).toFixed(6)), 'certify events named by value');
   assert.deepEqual(out.calibration.pairs, [pairOf(YOKES)], 'the yoke pair decides');
   assert.deepEqual(out.calibration.misses, []);
   // brute force at the certify level, same tie rule

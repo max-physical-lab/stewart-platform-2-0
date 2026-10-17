@@ -151,7 +151,7 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
     if (!p.proof && p.shifts.length) p.proof = 'shift'; // a stop at the screen boundary: β_k-1 is invalid
     p.history.push(bstar(p));
     log({ ev: 'certify-add', id, k: p.k, proof: p.proof, bound: bstar(p), B: bound(p.cur), Bnext: bound(p.nxt) });
-    if (!p.cur) log({ ev: 'certified', id, k: p.k, Q: null, rays: 0 });
+    if (!p.cur) log({ ev: 'certified', id, Q: null, rays: 0 }); // no valid β (no k: it would read as a β)
     return p;
   }
   // β_k-1 invalid at the certify level: its home check, or a screen
@@ -239,7 +239,7 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
         if (r === 'certified') {
           best = Math.max(best, p.Q);
           log({ ev: 'certified', id: p.id, k: p.k, Q: p.Q, J: p.result.J, ub: Math.min(...p.history), rays: p.rays });
-        } else if (r === 'none') log({ ev: 'certified', id: p.id, k: p.k, Q: null, rays: p.rays });
+        } else if (r === 'none') log({ ev: 'certified', id: p.id, Q: null, rays: p.rays });
       }));
     }
   }
@@ -249,8 +249,11 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
     ub0: p.history[0], proof: p.proof, shifts: p.shifts, rays: p.rays, certified: !!p.result, none: p.Q === -Infinity });
   // premise (2) broken: a point (certified or not) whose k rose more than one
   // step, or a certified Q above a bound the point had
-  // (ub: Infinity for a point certified by tracking — proof null — or -Infinity with no valid β)
+  // (ub as a string when infinite — JSON has no ∞: 'Infinity' for a point
+  // that went to tracking with no finite bound, '-Infinity' when it ran off
+  // the lattice before any)
+  const finite = (x) => (Number.isFinite(x) ? x : String(x));
   const violations = () => [...points.values()].filter((p) => p.k - p.k0 > 1 || (p.result && p.result.Q > Math.min(...p.history) * (1 + 1e-9)))
-    .map((p) => ({ id: p.id, k: p.k, Q: p.result?.Q ?? null, ub: Math.min(...p.history), rise: p.k - p.k0, proof: p.proof, certified: !!p.result }));
+    .map((p) => ({ id: p.id, k: p.k, Q: p.result?.Q ?? null, ub: finite(Math.min(...p.history)), rise: p.k - p.k0, proof: p.proof, certified: !!p.result }));
   return { init, add, run, points, summary, violations, bound: (id) => bstar(points.get(id)), best: () => best };
 }

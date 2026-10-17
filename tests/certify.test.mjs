@@ -73,7 +73,10 @@ test('a point is not dropped while the next β could carry a higher Q', async ()
   };
   const ev = withRays(fake, res, { fault: (d, L) => (L === 'certify' && d.r === 120 && k(d.beta) === thrS(120) ? 3 : 0) });
   const spec = normalize(SPEC, BUILT);
-  const out = await decide({ ev, search: makeSearch({ ev, spec }), spec, baseline: { ...BUILT, baseline: true } });
+  const events = [], log = (e) => events.push(e);
+  const out = await decide({ ev, search: makeSearch({ ev, spec, log }), spec, baseline: { ...BUILT, baseline: true }, log });
+  assert.deepEqual(events.filter((e) => e.ev === 'certify-shift').map((e) => [e.r, e.from, e.to]), [[120, k(9), k(9.1)]], 'certify events named by value');
+  assert.ok(events.filter((e) => e.ev === 'certify-step').every((e) => e.beta === +(4 + 0.1 * e.k).toFixed(6)), 'with their β');
   assert.equal(out.pick.design.r, 120);
   assert.equal(out.pick.design.beta, 9.1, 'certified one step above its screen boundary');
   const row = out.certify.find((r) => r.r === 120);
@@ -170,8 +173,9 @@ test('k moves: a stop at β_k+1 is reported, a dead β is nonmonotone, a stop at
   assert.ok(nn.result === null && w.C.summary(nn).none, 'no valid β');
   assert.ok(w.events.some((ev) => ev.ev === 'certified' && ev.id === 'n' && ev.Q === null), 'logged');
   assert.ok(!x.result && w.C.bound('x') < 0.98, 'x: dropped at β_k+2');
-  assert.deepEqual(w.C.violations().map((v) => [v.id, v.rise, v.certified]), [['c', 2, true], ['m', 2, true], ['x', 2, false]],
+  assert.deepEqual(w.C.violations().map((v) => [v.id, v.k, v.rise, v.certified, v.proof]), [['c', 3, 2, true, 'home'], ['m', 3, 2, true, 'home'], ['x', 3, 2, false, 'home']],
     'two steps above the screen boundary, certified or not: premise (2) broken');
+  assert.equal(w.C.violations().find((v) => v.id === 'x').Q, null, 'not certified: no Q');
 });
 
 // Before any certify ray: a refined screen ray caps its certify s at hi, an

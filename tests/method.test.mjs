@@ -57,7 +57,7 @@ function world({ none = false } = {}) {
   const Q = (r) => 1 - ((r - (none ? 150 : 115)) / 20) ** 2, J = (r) => r / 120;
   const calls = { home: 0, coverage: 0 };
   const res = (d, L) => {
-    const s = Math.sqrt(Q(d.r) / J(d.r)) * (L === 'screen' ? 1.001 : 1); // Q = J·s² against a unit baseline
+    const s = Math.sqrt(Math.max(Q(d.r), 1e-6) / J(d.r)) * (L === 'screen' ? 1.001 : 1); // Q = J·s² against a unit baseline (Q > 0)
     return { design: d, valid: valid(d, L), complete: true, sMin: s, sMean: s, plateRadius: 140, stiff: { stiffT: J(d.r), stiffR: J(d.r) + 1 } };
   };
   const fake = {
