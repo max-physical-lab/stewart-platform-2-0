@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 
 import matplotlib
@@ -51,12 +52,26 @@ C = matplotlib.colormaps["viridis"]
 LEVEL = {"proxy": (C(0.85), "s", "proxy"), "screen": (C(0.45), "o", "screen"), "certify": (C(0.05), "D", "certify")}
 
 
+# run.mjs writes ±∞ and NaN as strings (JSON has none); older runs wrote null
+_INF = {"Infinity": math.inf, "-Infinity": -math.inf, "NaN": math.nan}
+
+
+def _num(v):
+    if isinstance(v, str):
+        return _INF.get(v, v)
+    return [_num(x) for x in v] if isinstance(v, list) else v
+
+
+def decode(text: str):
+    return json.loads(text, object_hook=lambda o: {k: _num(v) for k, v in o.items()})
+
+
 def load(d: Path) -> tuple[dict, dict]:
-    return json.loads((d / "result.json").read_text()), json.loads((d / "spec.json").read_text())
+    return decode((d / "result.json").read_text()), json.loads((d / "spec.json").read_text())
 
 
 def events(d: Path) -> list[dict]:
-    return [json.loads(x) for x in (d / "log.jsonl").read_text().splitlines() if x]
+    return [decode(x) for x in (d / "log.jsonl").read_text().splitlines() if x]
 
 
 def save(fig, ax, path: Path, xlabel: str, ylabel: str, xminor: bool = True, **leg) -> None:
@@ -77,12 +92,12 @@ def line_q(res: dict, spec: dict, path: Path) -> None:
     scr = [r for r in res["screen"] if not r.get("none")]
     cer = [r for r in res["certify"] if not r.get("none")]
     # the bound before any certify ray (certify.mjs: ub0, B* over β_k and β_k+1; the screen bound: ub)
-    ub = [(r[f], r.get("ub0", r.get("ub"))) for r in scr if r.get("ub0", r.get("ub")) is not None]
-    ub = [(x, b) for x, b in ub if b < float("inf")]
+    ub = [(r[f], r.get("ub0", r.get("ub"))) for r in scr]
+    ub = [(x, b) for x, b in ub if b is not None and math.isfinite(b)]
     first = "$B^*$ before certify rays" if any("ub0" in r for r in scr) else "upper bound (certify)"
     ax.plot([x for x, _ in ub], [b for _, b in ub], "v", color="0.55", ms=6, label=first)
-    # certify.mjs: after its certify rays (a point with no valid β has no bound: null)
-    drop = [(r[f], r["bound"]) for r in res.get("pruned", []) if r.get("rays") and r.get("bound") is not None]
+    # certify.mjs: after its certify rays (a point with no valid β has none: -∞, null in older runs)
+    drop = [(r[f], r["bound"]) for r in res.get("pruned", []) if r.get("rays") and r.get("bound") is not None and math.isfinite(r["bound"])]
     if drop:
         # above the screen circles they often sit on
         ax.plot([x for x, _ in drop], [b for _, b in drop], "v", mfc="white", mec="0.2", mew=1.2, ms=7, zorder=5, label="$B^*$ when dropped")
@@ -124,7 +139,7 @@ def bound_trace(log: list[dict], res: dict, spec: dict, path: Path, before: dict
     thr = (1 - spec["decision"]["tie"]) * res["Qmax"]
     lines: dict[str, list[tuple[int, float]]] = {}
     fate: dict[str, str] = {}  # certified: the line ends at its Q
-    nb = lambda b: -float("inf") if b is None else b  # noqa: E731  (JSON null: a bound of -inf, no valid design)
+    nb = lambda b: -math.inf if b is None else b  # noqa: E731  (B of no valid design: -∞, null in older runs)
     skip = {x["id"] for x in log if x.get("ev") == "nonmonotone" and x.get("tracked")}  # its B* went to ∞
     for x in log:  # certify.mjs events: B* after each step
         if x.get("ev") == "certify-add":
@@ -139,12 +154,13 @@ def bound_trace(log: list[dict], res: dict, spec: dict, path: Path, before: dict
             lines[x["id"]].append((x["rays"], x["Q"]))
     if skip:  # B* infinite (no proof for β_k - 1, or nonmonotone): certified by boundary tracking
         print(f"bound: {len(skip)} point(s) went to boundary tracking, not drawn")
+    drawn = {i: [(n, b) for n, b in pts if b > 0] for i, pts in lines.items()}
+    drawn = {i: pts for i, pts in drawn.items() if pts}  # none: no valid β from the start (-∞ throughout)
+    if not drawn:
+        raise SystemExit("bound: no point with a finite bound to draw")
     fig, ax, _ = create_figure()
     lab = set()
-    for i, pts in lines.items():
-        pts = [(n, b) for n, b in pts if b > 0]
-        if not pts:  # no valid β from the start (-inf throughout)
-            continue
+    for i, pts in drawn.items():
         c = fate.get(i) == "certified"
         kw = dict(color=LEVEL["certify"][0] if c else "0.6", lw=1.2 if c else 0.8, zorder=3 if c else 2)
         name = "certified" if c else "dropped"
@@ -158,7 +174,7 @@ def bound_trace(log: list[dict], res: dict, spec: dict, path: Path, before: dict
         ax.plot([0.7] * len(ub), ub, "v", mfc="white", mec="crimson", ms=6, zorder=4, label=f"screen bound ({len(ub)} certified)")
     ax.axhline(1, color="0.3", ls="--", lw=1.0, label="drop threshold")
     ax.set_xscale("log")
-    ax.set_xlim(0.6, 1.15 * max(n for pts in lines.values() for n, _ in pts))
+    ax.set_xlim(0.6, 1.15 * max(1, *(n for pts in drawn.values() for n, _ in pts)))
     lo, hi = ax.get_ylim()
     ax.set_ylim(lo, hi + 0.3 * (hi - lo))  # room for the legend above the lines
     save(fig, ax, path, "certify rays run on the point (0 at 0.7)", r"$B^*$ / $(1-\mathrm{tie})\,Q_{\max}$",

@@ -15,6 +15,10 @@ import { makeSearch } from './method/search.mjs';
 import { builtParams } from './method/ops.mjs';
 import { loadSpec } from './method/spec.mjs';
 
+// JSON has no ±∞ or NaN (JSON.stringify writes null): result.json and
+// log.jsonl write them as the strings "Infinity", "-Infinity", "NaN"
+const json = (x, indent) => JSON.stringify(x, (k, v) => (typeof v === 'number' && !Number.isFinite(v) ? String(v) : v), indent);
+
 function args(argv) {
   const a = { file: null, workers: null };
   for (let i = 0; i < argv.length; i++) {
@@ -40,9 +44,9 @@ async function main() {
   const logFile = new URL('log.jsonl', dir);
   writeFileSync(logFile, '');
   const log = (x) => {
-    appendFileSync(logFile, `${JSON.stringify({ t: Math.round(performance.now() - t0), ...x })}\n`);
+    appendFileSync(logFile, `${json({ t: Math.round(performance.now() - t0), ...x })}\n`);
     if (['boundary', 'certified', 'nonmonotone', 'screen-fill', 'calibrated', 'proxy-move', 'certify-polls'].includes(x.ev) && (x.ev !== 'boundary' || x.level !== 'proxy')) {
-      console.log(`${((performance.now() - t0) / 1000).toFixed(1).padStart(6)} s  ${JSON.stringify(x)}`);
+      console.log(`${((performance.now() - t0) / 1000).toFixed(1).padStart(6)} s  ${json(x)}`);
     }
   };
   const cache = openCache();
@@ -62,7 +66,7 @@ async function main() {
       // in the workers (larger when the machine is shared)
       cpuMs: Math.round((cpu.user + cpu.system) / 1000), busyMs: Math.round(pool.busyMs()) };
     delete out.ms;
-    writeFileSync(new URL('result.json', dir), JSON.stringify(out, null, 1));
+    writeFileSync(new URL('result.json', dir), json(out, 1));
     const names = Object.keys(spec.design.free), bName = Object.keys(spec.design.boundary)[0];
     const fmt = (r) => (r.none ? `${names.map((n) => `${n} ${r[n]}`).join('  ')}: no valid boundary design`
       : `${names.map((n) => `${n} ${r.design[n]}`).join('  ')}  ${bName} ${r.design[bName]}  sMin ${r.sMin.toFixed(3)}  J ${r.J.toFixed(3)}  Q ${r.Q.toFixed(3)}`
@@ -87,7 +91,7 @@ async function main() {
     console.log(`certificate: ${out.certify.length} certified, ${dropped.length} dropped by their bound after ${dropped.reduce((a, r) => a + r.rays, 0)} certify rays`
       + ` (${dropped.filter((r) => !r.rays).length} with none)${none.length ? `, ${none.length} with no valid ${bName} at the certify level` : ''}`
       + `; certify rays run ${rc.run.certify ?? 0}, reused ${rc.reused.certify ?? 0} (unrefined rays another level ran)`);
-    if (out.boundViolations.length) console.log(`bound premise broken: ${JSON.stringify(out.boundViolations)}`);
+    if (out.boundViolations.length) console.log(`bound premise broken: ${json(out.boundViolations)}`);
     if (out.atBound?.length) console.log(`pick on the bound of: ${out.atBound.join(', ')} (widen and rerun)`);
     if (out.local === false) console.log('screen search did not reach a local optimum');
     const p = out.pick;

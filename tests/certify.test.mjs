@@ -149,12 +149,14 @@ test('k moves: a stop at β_k+1 is reported, a dead β is nonmonotone, a stop at
     x: [{ home: 'home', s: 1 }, { s: [0.9, ...new Array(23).fill(1)] }, { s: 1, fault: 0 }, { s: 0.5 }], // k + 2, then below the band
     n: [{ home: 'home', s: 1 }, { s: 1 }, { s: 1 }], // tracking finds no valid β
     z: [{ home: 'home', s: 1 }, { s: 1, fault: 5, cached: [5] }, { s: 1, fault: 5, cached: [5] }], // stops up to the top
+    dn: [{ home: 'home', s: 1 }, { s: 1 }, { home: 'home', s: 1 }], // β_k+1 dead, and tracking finds no valid β
   });
   await w.add('a', 1);
   await w.C.run();
   const [c, d, e, g, h] = [await w.add('c', 1, 3), await w.add('d', 1), await w.add('e', 1, 2), await w.add('g', 1), await w.add('h', 1)];
   const [m, x, nn] = [await w.add('m', 1, 3), await w.add('x', 1, 3), await w.add('n', 1, null)];
   await w.add('z', 1);
+  const dn = await w.add('dn', 1, null);
   assert.deepEqual(m.shifts, [{ from: 1, to: 2 }, { from: 2, to: 3 }], 'the dead β is invalid all the same');
   assert.equal(w.C.bound('g'), Infinity, 'β_k-1 not shown invalid: certified by boundary tracking');
   assert.equal(h.Q, -Infinity);
@@ -164,7 +166,8 @@ test('k moves: a stop at β_k+1 is reported, a dead β is nonmonotone, a stop at
   assert.equal(e.k, 2);
   assert.ok(Number.isFinite(w.C.bound('e')), 'the stop proves β_k-1 invalid: e is bounded');
   assert.equal(w.C.bound('d'), Infinity, 'nonmonotone: certified by boundary tracking');
-  assert.deepEqual(w.events.filter((ev) => ev.ev === 'nonmonotone').map((ev) => [ev.id, ev.k]), [['d', 2], ['m', 2]]);
+  assert.deepEqual(w.events.filter((ev) => ev.ev === 'nonmonotone').map((ev) => [ev.id, ev.k, !!ev.tracked]),
+    [['d', 2, true], ['m', 2, false], ['dn', 2, true]], 'tracked: B* went to ∞ (plot_method.py skips the point)');
   await w.C.run();
   assert.deepEqual(d.shifts, []);
   assert.equal(d.rays, 0, 'no ray before tracking');
@@ -180,7 +183,9 @@ test('k moves: a stop at β_k+1 is reported, a dead β is nonmonotone, a stop at
     'two steps above the screen boundary, certified or not: premise (2) broken');
   const vx = w.C.violations().find((v) => v.id === 'x'), vz = w.C.violations().find((v) => v.id === 'z');
   assert.ok(vx.Q === null && !vx.none && Number.isFinite(vx.ub), 'not certified: no Q, a finite bound');
-  assert.ok(vz.none && vz.ub === -Infinity, 'no valid β: -∞, told apart by none');
+  assert.ok(vz.none && vz.ub === -Infinity, 'stops past the lattice: -∞, only with none');
+  const sdn = w.C.summary(dn);
+  assert.ok(sdn.none && sdn.ub === Infinity && sdn.ub0 === Infinity, 'sent to tracking, which found no β: +∞ with none');
   assert.ok(w.events.filter((ev) => ev.ev === 'certified' && ev.Q === null).every((ev) => !('k' in ev)), 'no β on a no-β event');
 });
 
@@ -203,4 +208,18 @@ test('caps: the screen ray\'s hi, or its s when its bisection was empty, and the
   }
   await assert.rejects(w.add('nohi', 1), /without hi/, 'a refined root screen ray needs its hi');
   await assert.rejects(w.add('unref', 1), /not reused/, 'an unrefined one is the certify ray: reused, never capped');
+});
+
+// The synthetic world refuses settings that break its own premises.
+test('fake_rays: a world that breaks its premises throws', async () => {
+  const stiff = { stiffT: 1, stiffR: 1 };
+  const world = (screen, certify, fault) => withRays({ levels: {} }, (d, L) => ({ stiff, ...(L === 'screen' ? screen : certify) }), { fault });
+  const bad = [
+    [{ valid: true, sMin: 1 }, { valid: true, sMin: 1.1 }, () => 0, /certify s_min 1.1 not at most/],
+    [{ valid: false, sMin: 1 }, { valid: true, sMin: 1 }, () => 0, /the screen rejects is valid/],
+    [{ valid: false, sMin: 1 }, { valid: false, sMin: 1 }, (d, L) => (L === 'screen' ? 3 : 0), /screen stop ray 3/],
+    [{ valid: true, sMin: 1 }, { valid: false, sMin: 1 }, () => 1, /stop ray 1: a certify-only one/],
+  ];
+  for (const [screen, certify, fault, re] of bad) await assert.rejects(world(screen, certify, fault).rays({}, 'certify', [2]), re);
+  await world({ valid: true, sMin: 1 }, { valid: false, sMin: 0.9 }, () => 2).rays({}, 'certify', [2]); // a sound one runs
 });

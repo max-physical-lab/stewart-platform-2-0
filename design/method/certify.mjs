@@ -16,11 +16,15 @@
 //       IK-only stop + TOL (root method); S_MAX
 // Proof: Kt_C, Kr_C are minima over D's certify reach poses and P is a subset
 // (a pose's stiffness does not depend on the other poses: stiffnessEach);
-// each term of s̄ is >= its ray's certify s (rays.mjs). The only premise is the
-// code's determinism, given the screen's seed, method and verify and a refine
-// at least the screen's (spec.mjs enforces them) — and that a cache key names
-// one design: designKey rounds to 1e-6, so designs closer than that share
-// their rays.
+// each term of s̄ is >= its ray's certify s (rays.mjs). Premises: the code's
+// determinism, given the screen's seed, method and verify and a refine at
+// least the screen's (spec.mjs enforces them), with a design's checks (the
+// violation at each sampled pose, the IK root) the same at both levels; and
+// every design sharing D's cache key agrees with D on those checks, and on
+// stiffness within violations()' 1e-9. The key (designKey: each parameter
+// rounded to 6 decimals) names the home, ray, ik and stiffEach entries, and
+// each is written by whichever such design ran it first (studies share the
+// cache): docs/mechanics.md §7.4.
 //
 // Point x. Its certify Q is its certify boundary design's, β_C(x). With k the
 // lowest β index not shown invalid at the certify level (first the screen
@@ -153,7 +157,7 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
     if (!p.proof && p.shifts.length) p.proof = 'shift'; // a stop at the screen boundary: β_k-1 is invalid
     p.history.push(bstar(p));
     log({ ev: 'certify-add', id, k: p.k, proof: p.proof, bound: bstar(p), B: bound(p.cur), Bnext: bound(p.nxt) });
-    if (!p.cur) log({ ev: 'certified', id, Q: null, rays: 0 }); // no valid β
+    if (!p.cur) log({ ev: 'certified', id, Q: null, rays: 0 }); // no valid β (no k: it would read as a β)
     return p;
   }
   // β_k-1 invalid at the certify level: its home check, or a screen
@@ -241,7 +245,7 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
         if (r === 'certified') {
           best = Math.max(best, p.Q);
           log({ ev: 'certified', id: p.id, k: p.k, Q: p.Q, J: p.result.J, ub: Math.min(...p.history), rays: p.rays });
-        } else if (r === 'none') log({ ev: 'certified', id: p.id, Q: null, rays: p.rays }); // no k: tracking found no β
+        } else if (r === 'none') log({ ev: 'certified', id: p.id, Q: null, rays: p.rays }); // no valid β: tracking found none, or stops moved k past the lattice (no k, as in add)
       }));
     }
   }
@@ -250,9 +254,9 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
   const summary = (p) => ({ id: p.id, k: p.k, rise: p.k - p.k0, bound: bstar(p), ub: Math.min(...p.history),
     ub0: p.history[0], proof: p.proof, shifts: p.shifts, rays: p.rays, certified: !!p.result, none: p.Q === -Infinity });
   // premise (2) broken: a point (certified or not) whose k rose more than one
-  // step, or a certified Q above a bound the point had. An infinite bound is
-  // null in result.json, as in the summary rows: -∞ with none (no valid β),
-  // else +∞ (certified by tracking)
+  // step, or a certified Q above a bound the point had. ub is +∞ when every B*
+  // the point had was (sent to boundary tracking), −∞ only with none (stops
+  // moved k past the lattice); run.mjs writes infinities as strings
   const violations = () => [...points.values()].filter((p) => p.k - p.k0 > 1 || (p.result && p.result.Q > Math.min(...p.history) * (1 + 1e-9)))
     .map((p) => ({ id: p.id, k: p.k, Q: p.result?.Q ?? null, ub: Math.min(...p.history), rise: p.k - p.k0, proof: p.proof,
       certified: !!p.result, none: p.Q === -Infinity }));
