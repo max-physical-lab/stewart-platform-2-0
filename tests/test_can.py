@@ -5,8 +5,7 @@ import numpy as np
 import pytest
 
 from balance.can import F5_TX, Bus, frame_time
-from balance.drive import F5_TX as DRIVE_F5_TX
-from balance.drive import TICK, Drive
+from balance.drive import TD_MIN, TICK, Drive
 from balance.servo import load
 
 P, _ = load()
@@ -14,7 +13,6 @@ P, _ = load()
 
 def test_frames_take_their_bits_and_wait_for_their_own_bus():
     assert frame_time(8) == pytest.approx(0.244e-3, abs=1e-6) and frame_time(2) == pytest.approx(0.139e-3, abs=1e-6)
-    assert DRIVE_F5_TX == pytest.approx(F5_TX, abs=1e-6)  # the drive's dead time is split off this
     b, got = Bus((0, 1)), []
     for leg in (0, 1):
         b.send(0.0, 8, lambda t, leg=leg: got.append((leg, t)))
@@ -33,7 +31,7 @@ def _run(d, t0, t1, dt=1e-5):
         d.step(float(t), 0.0, 0.0)
 
 
-def test_an_f5_starts_dead_after_the_tick_that_serves_it_mean_td():
+def test_an_f5_acts_1_7_to_2_7_ms_after_its_send_by_the_tick_phase():
     delays = []
     for phase in np.linspace(0, TICK, 40, endpoint=False):
         d = _drive(phase)
@@ -44,7 +42,7 @@ def test_an_f5_starts_dead_after_the_tick_that_serves_it_mean_td():
             t += 1e-5
         delays.append(t)
     delays = np.array(delays) + F5_TX  # from the send: on the wire first
-    assert delays.mean() == pytest.approx(P["td"], abs=2e-5)
+    assert delays.min() == pytest.approx(TD_MIN, abs=2e-5)  # servo42d-model K7: 1.7–2.8 ms per leg
     assert delays.max() - delays.min() == pytest.approx(TICK, abs=5e-5)  # the tick's phase: one tick of spread
 
 

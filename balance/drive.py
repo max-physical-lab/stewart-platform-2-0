@@ -1,7 +1,7 @@
 """One SERVO42D as the bench found it (docs/hardware/servo42d-model.md; the
 protection study bench/results/2026-10-17-servo42d-protection, "prot"):
 the fitted vFOC cascade (balance/servo.py) inside the drive's own logic.
-What the firmware (host/machine.py) and the physics (balance/plant.py) see.
+What the firmware (host/firmware.py) and the physics (balance/plant.py) see.
 Units: motor shaft rad, rad/s, s. Coordinates: physical shaft θ (the
 plant's, 0 at home); 0x31 reads θ − zero; a command x means the physical
 target x + zero + Δ (Δ: §5, unreadable).
@@ -13,8 +13,10 @@ tick phase + the start dead time: 1.7–2.8 ms, id3 §4), the others SERVICE
 machine, frames off balance/can.py): t is when the frame's last bit
 arrives; the drive serves one frame per tick of its own clock (0.995 ms,
 §1 C1, FIFO, reads included: `request`), a command acting at its tick, an
-F5 starting `dead` after it: dead = td − the F5's wire time − half a tick,
-so the mean delay is the fitted td (ASSUMED split: the bench saw the sum).
+F5 starting `dead` after it: dead = TD_MIN − the F5's wire time, so an F5
+acts 1.7–2.7 ms after it is sent, by the tick's phase (K7: 1.7–2.8 ms per
+leg; the second on a bus 0.24 ms later). The lumped fit's td (1.67 ms) is
+its lower end: the fit saw one phase (ASSUMED split: the bench saw the sum).
 - F5 `f5`: absolute target. Dropped while tripped (prot §3); while
   disabled by F3 0 it is dropped too (ASSUMED: only the tripped case is
   measured).
@@ -56,13 +58,15 @@ from __future__ import annotations
 import math
 from collections import deque
 
+from .can import F5_TX
 from .servo import Servo
+
 
 REENABLE = 1.32  # s after 0x3D (prot §3: 1.28–1.38)
 DEAF = (0.215, 0.315)  # s after 0x3D: requests served then wait for the end of it
 SERVICE = 0.65e-3  # s, median reply: when a non-motion command acts (id3 §3)
 TICK = 0.995e-3  # s, the drive's command tick (servo42d-model §1)
-F5_TX = 0.244e-3  # s, an F5 on the wire at 500 kbps (balance/can.py frame_time(8))
+TD_MIN = 1.7e-3  # s, an F5's least delay from its send (servo42d-model K7)
 BRAKE = 0.1  # s, F7 to a stop (id3 §2)
 AT_TARGET = 200 / 65535 * 2 * math.pi  # rad, the 0x95 band (default 200)
 AT_REST = 2 * math.pi / 60  # rad/s (1 RPM): the reference is at rest (it settles to ~1e-6, never exactly)
@@ -75,7 +79,7 @@ class Drive:
         self.clock = clock  # (period, phase) s: clocked; None: lumped
         if clock:
             self.period, self.next_tick = clock[0], clock[1]
-            self.dead = self.td - F5_TX - clock[0] / 2
+            self.dead = TD_MIN - F5_TX
         self.rx: deque = deque()  # clocked: (t arrived, n, f5?, fn(θ)) not served yet
         self.served = 0.0  # clocked: the tick the last request was served at
         self.abs0 = abs0  # rad: the magnet's angle at home (0x35 = (θ + abs0) mod 2π)

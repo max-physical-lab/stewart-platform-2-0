@@ -67,7 +67,7 @@ class SimMachine:
     plant's landing `land`, crank rad) with the drives off."""
 
     def __init__(self, plant: Plant, speed: float = SPEED_RPM, acc: int = ACC, read_hz: float = READ_HZ,
-                 land=None, zero=None):
+                 land=None, zero=None, tim=None):
         self.plant = plant
         self.zero = np.zeros(plant.n) if zero is None else np.array(zero, float)  # hidden from the host
         cal = None
@@ -75,7 +75,7 @@ class SimMachine:
             N = plant.ratio
             abs_home = np.array([dv.abs0 for dv in plant.drives]) + N * self.zero
             cal = Calibration(abs_home, np.zeros(plant.n) if land is None else np.asarray(land, float))
-        self.fw = G474(plant, cal, speed, acc, read_hz, origin=-self.zero)
+        self.fw = G474(plant, cal, speed, acc, read_hz, origin=-self.zero, **({"tim": tim} if tim else {}))
 
     @property
     def t(self) -> float:

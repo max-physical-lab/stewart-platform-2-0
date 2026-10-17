@@ -1,29 +1,34 @@
 // Power card (top of the left dock, every mode): the machine's power as the
 // host reports it (frame host.power: the firmware's state, each drive's,
 // the fault; host/firmware.py) and its four commands — Enable, Release,
-// Stop (E-stop: F7, braked and holding), Clear (after a fault). Which ones a
-// state takes is the firmware's rule (CAN); the host refuses the rest anyway.
+// Stop (E-stop: F7, braked and holding), Clear (stall trips). Which ones a
+// state takes is the firmware's rule (can(), host/fwpower.py); the host
+// refuses the rest anyway.
 // While the machine is not on, no mode drives it: the mode pills wait.
 import { button, buttons, card, el, note } from './ui.js';
 
 export const CAN = {
-  enable: ['off', 'stopped'], release: ['on', 'stopped'],
-  stop: ['on', 'enabling', 'fault'], clear: ['fault'],
+  enable: ['off', 'stopped'], release: ['on', 'stopped', 'fault'],
+  stop: ['on', 'enabling', 'fault', 'clearing'], clear: ['fault'],
 };
+const tripped = (p) => p.drives.some((d) => d === 'tripped');
+// whether power {state, drives} takes the action: CAN, and a clear of legs left tripped while off
+export const can = (action, p) => CAN[action].includes(p.state) || (action === 'clear' && p.state === 'off' && tripped(p));
 
 // power {state, drives, fault} -> {text, tone, say}: pure (status.js uses it too).
 export function powerView(p) {
   switch (p.state) {
     case 'booting': return { text: 'booting', tone: 'cool', say: 'configuring the drives, finding where each crank lies' };
-    case 'off': return { text: 'off', tone: 'cool',
-      say: 'drives disabled: the platform rests where it fell. Enable holds it there, then pick a mode' };
+    case 'off': return tripped(p) ? { text: 'off', tone: 'hot', say: 'drives disabled; a leg is still tripped: Clear it, then Enable' }
+      : { text: 'off', tone: 'cool', say: 'drives disabled: the platform rests where it fell. Enable holds it there, then pick a mode' };
     case 'enabling': return { text: 'enabling', tone: 'hot', say: 'each drive: zero here, enable, hold here' };
     case 'on': return { text: 'on', tone: 'fine', say: 'the host drives it: 800 Hz crank angles' };
     case 'stopped': return { text: 'stopped', tone: 'hot',
       say: 'braked and holding (F7). Enable resumes from here; Release lets it down' };
     case 'clearing': return { text: 'clearing', tone: 'hot',
       say: 'the tripped drive re-enables itself 1.4 s after 0x3D, then is zeroed where it stands' };
-    case 'fault': return { text: 'fault', tone: 'alarm', say: `${p.fault ?? 'fault'}; the other legs hold. Clear` };
+    case 'fault': return { text: 'fault', tone: 'alarm',
+      say: `${p.fault ?? 'fault'}; the other legs hold. Clear a stall trip, or Release (then Enable)` };
     default: return { text: p.state, tone: 'alarm', say: 'unknown state' };
   }
 }
@@ -56,7 +61,7 @@ export function powerCard(send) {
       state.className = `big ${v.tone}`;
       say.textContent = v.say;
       legs.replaceChildren(...(p?.drives ?? []).map((d, i) => el('span', { class: `leg ${d}`, title: d }, `L${i}`)));
-      for (const [a, b] of Object.entries(btn)) b.disabled = !p || !CAN[a].includes(p.state);
+      for (const [a, b] of Object.entries(btn)) b.disabled = !p || !can(a, p);
     },
     failed: (msg) => status.set(msg, 'bad'),
   };

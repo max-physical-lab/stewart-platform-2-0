@@ -1,0 +1,153 @@
+"""The G474's power states (docs/hardware/controller-g474.md §6): the
+commands of the host's Power card and what the firmware does when a drive
+fails. A mixin of host/firmware.py G474 (its frames, reads and fields).
+
+States (`state`):
+  booting   power-up: configure, find each origin, then off
+  off       drives disabled, the platform where it fell (reads go on)
+  enabling  0x92 → F3 1 → F5 here, per drive; on once all are enabled
+  on        the host's crank angles go out as F5 on the 800 Hz timer
+            (silent past USB_FAULT: fault, the last targets held)
+  stopped   F7: every drive braked to rest and holding; the host ignored
+  fault     something failed: the running drives hold where they were
+            (the heartbeat), the host ignored
+  clearing  0x3D sent to the tripped drives; stopped once they re-enable
+            and are resynced (0x92 there), else fault again
+Commands (`power`; others: ValueError):
+  enable   off or stopped, the platform at rest (its zero is where the
+           last read put it; a stop must have braked)
+  release  on or stopped at rest, or fault (the way out of any fault): F5
+           where each drive stands, F3 0 RELEASE_AFTER later, off; Enable then re-zeros every drive where it rests. A machine
+           whose boot failed has no origins: power-cycle it (reset)
+  stop     on, enabling, fault, clearing: F7 to the running drives (in fault
+           and clearing the hold heartbeat ends: they brake and hold)
+  clear    a fault of stall trips only (0x9D on some legs), or tripped legs
+           while off (released from a fault: back to off, F3 0): 0x3D, no reads
+           of those legs through the deaf window (§6: 300 ms), CLEAR_WAIT,
+           then 0x92 and F5 0 there; a leg that did not re-enable, or a new
+           failure meanwhile, ends in fault
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+RELEASE_AFTER = 0.01  # s from the F5 here to the F3 0 (the reference there, the lag gone)
+CLEAR_QUIET = 0.32  # s after 0x3D before the leg is read again (§6: no requests within 300 ms; DEAF ends 0.315)
+
+
+class Power:
+    def _fail(self, why: str, trip: bool = False, hold_target: bool = False) -> None:
+        """Into fault (`trip`: a stall trip, which clear can undo); during a
+        fault or clearing the cause is added (clearing then ends in fault)."""
+        if self.state in ("fault", "clearing"):
+            self.fault = f"{self.fault}; {why}"
+            self.trip_only &= trip
+            self.relapse = True
+            return
+        self.state, self.fault, self.trip_only, self.braked = "fault", why, trip, False
+        if not hold_target:  # the others hold where they are; a silent host: the last targets (§5)
+            self.target = self.N * (self.q - self.c)
+        self._f5_all()
+
+    def _at_rest(self, action: str) -> None:
+        if np.abs(self.qd).max() > self.REST:
+            raise ValueError(f"{action}: the platform is moving (stop, let it come to rest)")
+
+    def power(self, action: str) -> None:
+        s, t, drives, n = self.state, self.p.t, self.p.drives, self.p.n
+        tripped = [i for i, d in enumerate(self.drives) if d == "tripped"]
+        if action == "enable" and s in ("off", "stopped"):
+            self._at_rest(action)
+            if tripped:
+                raise ValueError(f"enable: legs {tripped} are tripped (0x3E): Clear first")
+            if s == "off":
+                for i, dv in enumerate(drives):
+                    self._zero_here(i)
+                    self._tx(i, 3, lambda ta, dv=dv: dv.f3(ta, True))
+                    self._f5(i, 0.0)
+                    self.drives[i] = "on"
+                self.state = "enabling"
+                self.due.append((t + self.SETTLE, self._enabled))
+            else:
+                self.target = self.N * (self.q - self.c)  # resume where it stands
+                self.state, self.fault, self.usb_t = "on", None, t
+                self._f5_all()
+        elif action == "release" and s in ("on", "stopped", "fault"):
+            if s != "fault":
+                self._at_rest(action)
+            elif len(self.booted) < n:
+                raise ValueError("release: the boot failed, there are no origins: power-cycle the machine")
+            self.target = self.N * (self.q - self.c)  # F5 where each stands: no lag for F3 0 to refuse (§4)
+            self._f5_all()
+            self.state, self.fault = "off", None
+            self.due.append((t + RELEASE_AFTER, self._release))
+        elif action == "stop" and s in ("on", "enabling", "fault", "clearing"):
+            for i, dv in enumerate(drives):
+                if self.drives[i] == "on":
+                    self._tx(i, 2, dv.f7)
+            if s in ("on", "enabling"):
+                self.state = "stopped"
+            else:
+                self.braked = True
+        elif action == "clear" and (s == "fault" or s == "off" and tripped):
+            if s == "fault" and not self.trip_only:
+                raise ValueError(f"clear: not only stall trips ({self.fault}): Release, then Enable")
+            self.clear_to = "stopped" if s == "fault" else "off"
+            for i in tripped:
+                self._tx(i, 2, drives[i].clear)
+                self.drives[i] = "clearing"
+                self.epoch[i] += 1  # a read asked before the 0x3D still says tripped
+                self.quiet[i] = t + CLEAR_QUIET
+            self.state, self.relapse = "clearing", False
+            self.due.append((t + self.CLEAR_WAIT, lambda: self._cleared(tripped)))
+        elif action == "clear" and s == "off":
+            raise ValueError("clear: no drive is tripped")
+        else:
+            raise ValueError(f"{action}: not while {s}" if action in ("enable", "release", "stop", "clear")
+                             else f"power {action!r}: enable, release, stop or clear")
+
+    def _enabled(self) -> None:
+        if self.state not in ("enabling", "stopped"):  # released or failed meanwhile
+            return
+        if not self.enabled.all():
+            self._fail(f"enable: legs {np.flatnonzero(~self.enabled).tolist()} did not take F3 1")
+        elif self.state == "enabling":
+            self.state, self.usb_t = "on", self.p.t
+
+    def _release(self) -> None:
+        if self.state != "off":
+            return
+        for i, dv in enumerate(self.p.drives):
+            self._tx(i, 3, lambda ta, dv=dv: dv.f3(ta, False))
+            self.drives[i] = "off"
+        self.due.append((self.p.t + self.SETTLE, self._released))
+
+    def _released(self) -> None:
+        held = np.flatnonzero(self.enabled).tolist()
+        if held and self.state == "off":
+            for i in held:
+                self.drives[i] = "on"
+            self.target = self.N * (self.q - self.c)
+            self._fail(f"release: legs {held} refused F3 0 (still running)")
+
+    def _cleared(self, which: list) -> None:
+        if self.state != "clearing":
+            return
+        bad = [i for i in which if not self.enabled[i]]
+        for i in which:
+            if i in bad:
+                self.drives[i] = "tripped" if self.tripped[i] else "off"
+            elif self.clear_to == "off":  # re-enabled by the 0x3D: disabled again, at rest in place
+                self._tx(i, 3, lambda ta, dv=self.p.drives[i]: dv.f3(ta, False))
+                self.drives[i] = "off"
+            else:
+                self._zero_here(i)  # resync: Δ shifted by the lag it dropped (servo42d-model §5)
+                self._f5(i, 0.0)
+                self.drives[i] = "on"
+        if bad or self.relapse:
+            if bad:
+                self.fault, self.trip_only = f"{self.fault}; legs {bad}: did not re-enable after 0x3D", False
+            self.state, self.braked = "fault", False
+            return
+        self.state, self.fault = self.clear_to, None
