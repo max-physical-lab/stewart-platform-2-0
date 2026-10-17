@@ -44,3 +44,9 @@
 13:16:24 n=4 == block vfoc_1000_r500 {'mode': 5, 'ma': 1000, 'vfoc': (1024, 10, 0, 0)}
 13:16:38 n=4    accel: 12.4s frames=12250 to=0 err=0 stall/poserr/bus=(0, -78, 'S RUNNING 0 0 0 316869 0 0')
 13:16:40 n=4 restored; raw35 before=-235801 now=-239325 pos=-1 bus=S RUNNING 0 0 0 316869 0 0
+13:21:13 n=4 == block vfoc_3000_r500 {'mode': 5, 'ma': 3000, 'vfoc': (1024, 10, 0, 0)}
+13:21:16 n=4    static: 1.8s frames=1712 to=0 err=0 stall/poserr/bus=(0, 1, 'S RUNNING 0 0 0 316869 0 0')
+13:21:28 n=4    accel: 12.4s frames=12231 to=0 err=0 stall/poserr/bus=(0, -46, 'S RUNNING 0 0 0 316869 0 0')
+13:21:44 n=4    steps: 15.7s frames=15321 to=0 err=0 stall/poserr/bus=(0, 14, 'S RUNNING 0 0 0 316869 0 0')
+13:21:53 n=4    track: 9.6s frames=7483 to=0 err=10 stall/poserr/bus=(0, 14, 'S RUNNING 0 0 0 316869 0 0')
+13:21:56 n=4 restored; raw35 before=-238098 now=-239339 pos=0 bus=S RUNNING 0 0 0 316869 0 0
