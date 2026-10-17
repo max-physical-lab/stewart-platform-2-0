@@ -63,11 +63,16 @@ def test_closing_is_a_new_deficit_or_a_grown_one():
     assert closing(before, {("pair", "x", "y"): 1.0}) is None  # opening up, the joint off its stop
     assert "closes in" in closing(before, {("pair", "x", "y"): 1.4})
     assert "closes in" in closing(before, {("pair", "x", "z"): 0.1})  # a new one
+    best, creep = {("pair", "x", "y"): 1.0}, None  # a ratchet: small steps do not add up
+    for v in np.arange(1.0, 1.1, 0.009):
+        creep = creep or closing(best, {("pair", "x", "y"): v})
+        best = {k: min(best[k], v) for k in best}
+    assert creep and "closes in" in creep
 
 
 def test_from_its_stops_a_move_must_leave_them(safety):
     safety.move(COLD, [0, 0, 30, 0, 0, 0])  # up and away: a way out
-    with pytest.raises(ValueError, match="does not leave it: .*L1|leg_1"):  # yawed low: L1 deeper on its stop
+    with pytest.raises(ValueError, match=r"L1 \S+ × L1 \S+ (touching|closes in)"):  # yawed low: L1 onto its stop
         safety.move(COLD, [0, 0, -19, 0, 0, 25])
     with pytest.raises(ValueError, match="outside the motion space"):
         safety.start(COLD)  # no stream from outside
