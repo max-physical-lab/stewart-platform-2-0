@@ -1,0 +1,109 @@
+// Replay page entry (replay.html): recorded runs of the simulated machine
+// (host/record.py, served at /runs/) played back on the twin. The solid
+// machine is the simulated platform (its true pose), the translucent ghost
+// the host's setpoint, the ball the simulated ball, the blue ring the host's
+// estimate of it; the camera window shows what the camera under the cover
+// saw. The pose is drawn through web/kin (drawing only: the run computed it).
+// ?run=<name> opens that run.
+import { boot } from '../boot.js';
+import { makeBall } from '../ball.js';
+import { cameraCard, centerBetweenDocks } from '../control/camera.js';
+import { eyeCam } from '../control/eyecam.js';
+import { makeGhost } from '../control/ghost.js';
+import { button, buttons, card, checkbox, el, note, select, slider } from '../control/ui.js';
+import { makePlayer } from './player.js';
+import { runPlot } from './plot.js';
+
+const SPEEDS = [0.1, 0.25, 0.5, 1];
+const SETTLE_MM = 5; // balance/scenarios.py: the band a settled ball stays in
+const left = document.getElementById('left'), right = document.getElementById('right');
+const loading = document.getElementById('loading');
+
+async function json(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  return r.json();
+}
+
+async function main() {
+  const app = await boot(document.body, null, { coalesce: true });
+  const runs = await json('./runs/index.json').catch(() => []);
+  loading.remove();
+  const ghost = makeGhost(app);
+  let ball = null, run = null;
+
+  // ---- readout (dark panel) ----
+  const word = el('div', { class: 'big' }, '–'), say = el('div', { class: 'say' }, '');
+  const now = el('div', { class: 'muted' }, ''), facts = el('div', { class: 'muted' }, '');
+  const plot = runPlot({ settleMm: SETTLE_MM, onSeek: (s) => { player.pause(); player.seek(s); } });
+  right.append(el('section', { class: 'panel' }, el('h2', {}, 'What happened',
+    el('small', {}, el('span', { class: 'cool' }, '— ball '), el('span', { class: 'hot' }, '— host’s estimate'))),
+  word, say, now, plot.root, facts));
+
+  const time = slider({ label: 't', unit: 's', min: 0, max: 1, step: 0.005, value: 0,
+    onInput: (s) => { player.pause(); player.seek(s); } });
+  const player = makePlayer((s) => {
+    app.kin.setPose(s.pose);
+    ghost.setPose(s.setpoint);
+    ball.set(s.ball, run.ball.kind, run.ball.radius);
+    ball.estimate(s.est, s.pose);
+    plot.at(s.t);
+    time.set(+s.t.toFixed(3));
+    const r = Math.hypot(s.truth[0] - run.target[0], s.truth[1] - run.target[1]);
+    const tilt = Math.hypot(s.setpoint[3], s.setpoint[4]);
+    const settle = run.metrics.settle;
+    put(word, s.ended ? 'done' : settle !== null && s.t >= settle ? 'settled' : 'balancing');
+    put(now, `t ${s.t.toFixed(3)} s · ball ${r.toFixed(1)} mm from target`
+      + `${s.est ? ` · estimate off by ${Math.hypot(s.est.pos[0] - s.truth[0], s.est.pos[1] - s.truth[1]).toFixed(2)} mm` : ''}`
+      + ` · tilt ${tilt.toFixed(1)}°`);
+  });
+  const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+
+  // ---- controls (light card) ----
+  const status = note();
+  const pick = select('run', runs.map((r) => [r.name, r.label]), runs[0]?.name ?? '', (name) => open(name));
+  const speed = select('speed', SPEEDS.map((k) => [k, `${k}×`]), '0.25', (k) => player.speed(+k));
+  const showGhost = checkbox('setpoint ghost', true, (on) => { ghost.show(on); app.v.render(); });
+  const showEst = checkbox('host’s estimate', true, (on) => { ball?.showEstimate(on); app.v.render(); });
+  const play = button('Play', () => (player.playing() ? player.pause() : player.play()), true);
+  setInterval(() => put(play, player.playing() ? 'Pause' : 'Play'), 200);
+  const camera = cameraCard(app.v);
+  left.querySelector('.stack').append(card('Recorded run', pick.root,
+    buttons(play, button('Restart', () => { player.seek(0); player.play(); })), time.root, speed.root,
+    showGhost.root, showEst.root, status.root), camera.root);
+  centerBetweenDocks(app.v, left, right, document.getElementById('bottom'));
+  eyeCam(app);
+
+  async function open(name) {
+    if (!name) return;
+    player.pause();
+    status.set('loading…');
+    run = await json(`./runs/${encodeURIComponent(name)}.json`);
+    ball?.dispose();
+    ball = makeBall(app.v, app.rig, run.plate_top);
+    ball.showEstimate(showEst.get());
+    const m = run.metrics;
+    put(say, run.label);
+    put(facts, `settled ${m.settle === null ? 'never' : `after ${m.settle.toFixed(2)} s`} · farthest ${m.max_r.toFixed(0)} mm`
+      + ` · peak tilt ${m.peak_tilt.toFixed(1)}° · hop ${m.hop.toFixed(2)} mm${m.lost ? ' · LOST' : ''}`);
+    time.root.querySelectorAll('input').forEach((i) => { i.max = run.t[run.t.length - 1]; });
+    plot.load(run);
+    player.load(run);
+    player.speed(+speed.get());
+    status.set(`${run.t.length} samples · ${run.frames.length} camera frames read`);
+    history.replaceState(null, '', `?run=${encodeURIComponent(name)}`);
+  }
+
+  if (!runs.length) {
+    status.set('no recorded runs: uv run python -m host.record', 'bad');
+    return;
+  }
+  const want = new URLSearchParams(location.search).get('run');
+  await open(runs.some((r) => r.name === want) ? want : runs[0].name);
+  pick.root.querySelector('select').value = run.name;
+}
+
+main().catch((e) => {
+  loading.textContent = `ERROR: ${e.message}`;
+  throw e;
+});

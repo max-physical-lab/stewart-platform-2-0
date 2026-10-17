@@ -27,6 +27,8 @@ web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生�
    boot.js     兩頁共用：載入資產（model/catalog/rig + 選用的 joint_limits/servo），組裝 viewer/parts/kin/collide/sim
    main.js     agent 頁（index.html）入口：唯讀，暴露 window.twin、讀 URL 參數
    control.html + control/   使用者頁：main.js（模式切換、接線）/ bar.js（頂部 pill）/ camera.js（OrbitControls、置中）/ ghost.js（目標姿態的半透明機台）/ live.js（即時引擎的主執行緒端）/ pose.js / move.js / inspect.js（碰撞、Show 卡片）+ heat.js / field.js / refine.js（碰撞熱圖：上色、距離場、細分）/ pick.js（點選零件）/ eyecam.js（即時相機視窗：可拖動、收合、拉寬、FOV 滑桿；同一個 WebGL context，`viewer.addPass` 先畫到 canvas 角落再 drawImage 複製出來）/ simpanel.js / dash.js + chart.js（深色儀表面板）/ ui.js（DOM 元件）
+   replay.html + replay/     回放頁：main.js（接線）/ player.js（錄製取樣之間內插、倍速）/ plot.js（球到目標的距離：真值 vs 主機估計，點擊跳轉）；錄製檔 `/runs/`（`host/record.py`）
+   ball.js     球（世界座標 mm、四元數，帶條紋看得出滾動）與主機估計值的環；入相機畫面（`userData.inShot`）
    look/       外觀模組：tokens.css（顏色、字體、字級、圓角，兩種主題的唯一來源）/ components.css（只用 token 的元件）/ stage.js（攝影棚：環境光、陰影、底盤；讀 --stage-* token）
    viewer.js   場景、Z-up 相機、render-on-demand（只有模擬播放時跑 rAF）；燈光與舞台交給 look/stage.js。agent 頁 render() 立即畫；使用者頁 `coalesce`：render() 只預約下一個 animation frame，一個 frame 最多畫一次（即時模型、ghost、相機各自要求重畫）。陰影圖只在模型動了（`moved()`：rig 擺位、parts 的顯示／透明度）才重畫，只轉相機不畫陰影
    parts.js    catalog 名稱 → THREE.Group 樹；每個 mesh 一個材質；用 glob 定址

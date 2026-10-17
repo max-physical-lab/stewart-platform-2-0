@@ -1,0 +1,79 @@
+// The ball on the plate, drawn from the simulated world (control page live
+// frames, replay recordings): MuJoCo's world × 1000 is the scene's frame
+// (mm, Z up), its quaternion (w, x, y, z) the ball's own turn, shown by a
+// band around it so a roll reads as a roll. Plus the host's estimate of the
+// ball: a ring on the plate (plate frame mm, turned and moved with the
+// plate's pose about the platform center). Both are in the camera window's
+// shot (userData.inShot: eyecam.js). No input handling.
+import { DEG } from './kin/math.js';
+
+const LOOK = { golf: ['#f4f2ec', '#c9c4b8'], pingpong: ['#ff9a3c', '#d9741c'] };
+
+// The world transform of a plate-frame point (mm) at pose [x, y, z, roll, pitch, yaw].
+function onPlate(THREE, center, pose, p) {
+  const e = new THREE.Euler(pose[3] * DEG, pose[4] * DEG, pose[5] * DEG, 'ZYX');
+  const v = new THREE.Vector3(...p).applyEuler(e); // Rz·Ry·Rx
+  return v.add(new THREE.Vector3(center[0] + pose[0], center[1] + pose[1], center[2] + pose[2]));
+}
+
+function bandTexture(THREE, [base, band]) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = base;
+  g.fillRect(0, 0, 256, 128);
+  g.fillStyle = band;
+  g.fillRect(0, 56, 256, 16); // the equator
+  g.fillRect(60, 0, 8, 128); // and one meridian, so a spin about the poles shows too
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// rig: rig.json (the platform center); plateTop: mm from the plate frame's
+// origin to its top surface.
+export function makeBall(v, rig, plateTop) {
+  const { THREE, scene } = v;
+  const center = rig.platform.center;
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0 });
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), mat);
+  ball.castShadow = true;
+  ball.userData.inShot = true;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(5, 6.5, 40),
+    new THREE.MeshBasicMaterial({ color: '#3a8ee6', transparent: true, opacity: 0.9, depthTest: false }));
+  ring.userData.inShot = false;
+  ring.renderOrder = 10;
+  ball.visible = ring.visible = false;
+  scene.add(ball, ring);
+  let kind = null, showEst = true;
+
+  return {
+    // world {pos mm, quat [w,x,y,z]} | null; kind golf|pingpong; radius mm
+    set(world, k, radius) {
+      ball.visible = !!world;
+      if (world) {
+        if (k !== kind) {
+          kind = k;
+          mat.map?.dispose();
+          mat.map = bandTexture(THREE, LOOK[k] ?? LOOK.golf);
+          mat.needsUpdate = true;
+        }
+        ball.scale.setScalar(radius);
+        ball.position.set(...world.pos);
+        const [w, x, y, z] = world.quat;
+        ball.quaternion.set(x, y, z, w);
+      }
+      v.moved(); // its shadow, and the camera window
+    },
+    // est: {pos [x, y] plate frame mm} | null, on the plate at `pose`
+    estimate(est, pose) {
+      ring.visible = !!est && showEst;
+      if (!ring.visible) return;
+      ring.position.copy(onPlate(THREE, center, pose, [est.pos[0], est.pos[1], plateTop + 0.3]));
+      ring.setRotationFromEuler(new THREE.Euler(pose[3] * DEG, pose[4] * DEG, pose[5] * DEG, 'ZYX'));
+    },
+    showEstimate: (on) => { showEst = on; if (!on) ring.visible = false; },
+    dispose() { scene.remove(ball, ring); },
+  };
+}

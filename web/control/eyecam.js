@@ -2,7 +2,8 @@
 // (rig.json `camera`, twin/camera.py) sees, redrawn whenever the model moves.
 // A pinhole at the spec FOV on the 4:3 sensor; the acrylic's refraction is
 // not rendered (rig.json camera.home_plate_top has its effect). Only the
-// machine itself is in the shot: no ghost, heat map, pedestal or pick glow.
+// machine itself is in the shot, and what it would see on it (a ball:
+// userData.inShot): no ghost, heat map, pedestal or pick glow.
 //
 // A floating dark panel: drag it by its title, collapse it to the title,
 // widen it from its corner, try another lens with the FOV slider (across the
@@ -156,7 +157,7 @@ export function eyeCam(app) {
     if (!state.open || !canvas.width || !buf.width || !buf.height || !(dirty || renderer.shadowMap.needsUpdate)) return;
     dirty = false;
     const w = Math.min(canvas.width, buf.width), h = Math.min(canvas.height, buf.height);
-    const hidden = scene.children.filter((o) => o.visible && o !== parts.root && !o.isLight);
+    const hidden = scene.children.filter((o) => o.visible && o !== parts.root && !o.isLight && !o.userData.inShot);
     for (const o of hidden) o.visible = false;
     parts.root.traverse((m) => {
       if (m.isMesh && m.material.emissive && !m.material.emissive.equals(black)) {

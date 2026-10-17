@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stewart Replay</title>
+<link rel="stylesheet" href="./look/tokens.css">
+<link rel="stylesheet" href="./look/components.css">
+<style>
+  #loading { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); font: var(--text-data) var(--font-mono); }
+  .panel .cool { color: var(--sky); }
+  .panel .hot { color: var(--amber); }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js"
+} }
+</script>
+</head>
+<body>
+<aside class="dock-left" id="left">
+  <section class="card">
+    <div class="title"><h1>Stewart 2.0 · replay</h1></div>
+    <p class="hint">recorded runs of the simulated machine · drag to rotate · scroll to zoom</p>
+  </section>
+  <div class="stack"></div>
+</aside>
+<aside class="dock-right" id="right"></aside>
+<div class="dock-bottom" id="bottom"></div>
+<div id="loading">loading…</div>
+<script type="module" src="./replay/main.js"></script>
+</body>
+</html>

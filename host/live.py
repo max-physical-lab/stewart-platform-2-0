@@ -99,7 +99,7 @@ class Live:
     def hello(self) -> dict:
         return {"type": "hello", "rate": RATE, "rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE,
                 "ratio": self.plant.ratio, "scripts": {n: s.label for n, s in SCRIPTS.items()},
-                "mode": self.mode, "sim": {"balls": list(BALLS), "kind": self.ball}}
+                "mode": self.mode, "sim": {"balls": list(BALLS), "kind": self.ball, "plateTop": self.plant.plate_top}}
 
     # ---- the session thread ----
     def _build(self) -> None:

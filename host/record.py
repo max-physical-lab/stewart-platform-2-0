@@ -5,7 +5,8 @@ the simulated machine (balance/scenarios.py), sampled for drawing.
 
 Each run is design/out/runs/<ball>-<scenario>.json:
     name, label, case, metrics (balance/scenarios.py), target (mm),
-    ball: {kind, radius mm}, t (s, 0 = the ball placed),
+    ball: {kind, radius mm}, plate_top (mm above the platform center at
+    home: where the ball sits), t (s, 0 = the ball placed),
     pose, setpoint ([x, y, z mm, roll, pitch, yaw deg]: the plate's true
     pose, the host's setpoint), ball_pos (world mm), ball_quat (w, x, y, z),
     truth, est (the ball and the host's estimate of it, plate frame mm;
@@ -25,6 +26,7 @@ import numpy as np
 
 from balance.ball import BALLS
 from balance.control import ControlSpec
+from balance.plant import Plant
 from balance.scenarios import NAMED, run
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,13 +44,17 @@ def _rows(a: np.ndarray, digits: int = 4) -> list:
     return [[None if np.isnan(x) else round(float(x), digits) for x in r] for r in a]
 
 
+def plate_top() -> float:
+    return Plant(None).plate_top
+
+
 def record(ball: str, name: str) -> dict:
     m, log = run(NAMED[name], ball, seed=1)
     frames = [[round(f.t - (log["t0"]), 5), round(f.ready - log["t0"], 5), *np.round(f.xy, 4).tolist()]
               for f in log["frames"] if f.xy is not None]
     return {"name": f"{ball}-{name}", "label": f"{ball} ball, {LABELS[name]}", "case": NAMED[name],
             "metrics": m, "target": list(ControlSpec().target),
-            "ball": {"kind": ball, "radius": BALLS[ball].radius * 1e3},
+            "ball": {"kind": ball, "radius": BALLS[ball].radius * 1e3}, "plate_top": plate_top(),
             "t": np.round(log["t"], 5).tolist(), "pose": _rows(log["pose"]), "setpoint": _rows(log["cmd"]),
             "ball_pos": _rows(log["ball"]), "ball_quat": _rows(log["quat"], 6),
             "truth": _rows(log["pos"]), "est": _rows(log["est_pos"]), "frames": frames}
