@@ -16,6 +16,7 @@ import { makeGhost } from './ghost.js';
 import { inspectPanel } from './inspect.js';
 import { makeLive } from './live.js';
 import { movePanel } from './move.js';
+import { attachPick } from './pick.js';
 import { posePanel } from './pose.js';
 import { SCENARIOS } from '../sim/scenarios.js';
 import { simPanel } from './simpanel.js';
@@ -26,7 +27,7 @@ const bottom = document.getElementById('bottom');
 const loading = document.getElementById('loading');
 
 async function main() {
-  const app = await boot(document.body, null); // playback readout: the panels
+  const app = await boot(document.body, null, { coalesce: true }); // playback readout: the panels
   loading.remove();
   const ghost = makeGhost(app);
   let mode = null;
@@ -56,10 +57,11 @@ async function main() {
       progress: f.move && { f: f.move.progress, label: `${(f.move.progress * f.move.T).toFixed(2)}/${f.move.T.toFixed(2)} s` } });
     move.progress(f.move);
   }
-  function onError(m) {
+  function onError(m, fatal = false) {
     move.failed(m);
-    dash.alert(m);
-    if (mode === 'stream') live.stream(pose.pose()); // a restarted engine aims at the target again
+    dash.alert(fatal ? `${m} — switch mode to restart` : m);
+    // a restarted engine aims at the target again; a stopped one waits for a mode change
+    if (mode === 'stream' && !fatal) live.stream(pose.pose());
   }
   const live = makeLive(app, { onFrame, onPlan: (p) => move.planned(p), onError });
 
@@ -69,7 +71,8 @@ async function main() {
     onPose: (p) => { inspect.onPose(); if (mode === 'stream') live.stream(p); },
     onSettle: () => inspect.onSettle(),
   });
-  const inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v) });
+  const camera = cameraCard(app.v);
+  const inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus });
   const move = movePanel({ live, getTarget: pose.pose, check: inspect.check });
   const script = simPanel(app, {
     onStart: () => dash.reset('computing…'),
@@ -84,7 +87,8 @@ async function main() {
     onStop: () => { app.kin.setPose(HOME); ghost.setPose(HOME); dash.reset(); },
   });
   const [, showCard] = inspect.root;
-  left.append(pose.root, move.root, script.root, inspect.collide, showCard, cameraCard(app.v));
+  attachPick(app, { show: inspect.show, shown: inspect.shown });
+  left.append(pose.root, move.root, script.root, inspect.collide, showCard, camera.root);
   const fit = centerBetweenDocks(app.v, left, right, bottom);
 
   const shown = { script: [script.root], stream: [pose.root, inspect.collide],
@@ -93,7 +97,7 @@ async function main() {
     if (m === mode) return;
     mode = m;
     for (const c of [pose.root, move.root, script.root, inspect.collide]) c.hidden = !shown[m].includes(c);
-    if (m === 'script') live.stop();
+    if (m === 'script') { live.stop(); inspect.clear(); } // no target to check: the heat map goes
     else script.stop(); // its onStop resets the panels: before ours
     dash.reset(m === 'script' ? 'pick a scenario, Run' : 'starting…');
     move.cancel();

@@ -22,7 +22,7 @@ from twin.step_parts import load_parts
 STEP = Path(__file__).parent / "load" / "motor_test.step"
 COIN_G, COIN_R_MM = 7.5, 13.0
 PLA_RHO = 1.24  # g/cm³，100% 填充；秤重後以 --mass 取代
-J0_ASSUMED = 54.0  # g·cm²，轉子慣量（docs/mechanics.md §2 的假設，L2 實驗待定）
+J0_MEAS = 129.0  # g·cm²，轉子慣量（L2 實測，零件均勻密度；範圍 80–165，docs/mechanics.md §2）
 MIN_BORE_R = 1.5  # mm：更小的圓柱面是圓角
 AIR_RHO = 1.20  # kg/m³（25 °C）
 CD_CUP = 0.8  # 短圓柱（高/徑 ≈ 0.46）橫向流，文獻約 0.6–1.2
@@ -81,7 +81,7 @@ def aero_k(geo: dict, cd_cup: float = CD_CUP, cd_arm: float = CD_ARM) -> dict:
     return {"k_cup": k_cup, "k_arm": k_arm, "k": k_cup + k_arm}
 
 
-def model(geo: dict, mass_g: float | None, j0: float = J0_ASSUMED) -> dict:
+def model(geo: dict, mass_g: float | None, j0: float = J0_MEAS) -> dict:
     m = mass_g if mass_g is not None else geo["volume_mm3"] / 1000 * PLA_RHO
     d = float(np.mean(geo["cup_d_mm"])) / 10  # cm
     j_coin = COIN_G * ((COIN_R_MM / 10) ** 2 / 2 + d ** 2)
@@ -99,7 +99,7 @@ def main() -> None:
     print(f"體積 {geo['volume_mm3']:.1f} mm³、迴轉半徑² {geo['rg2_cm2']:.3f} cm²、質心偏軸 {geo['com_offset_mm']:.3f} mm")
     print(f"軸孔 Ø{geo['bore_mm']:.2f}、杯距軸 {', '.join(f'{d:.2f}' for d in geo['cup_d_mm'])} mm、"
           f"杯內徑 {', '.join(f'Ø{b:.2f}' for b in geo['cup_bore_mm'])}")
-    print(f"零件 {md['part_g']:.2f} g → J_part {md['J_part']:.1f} g·cm²；每枚硬幣 J_coin {md['J_coin']:.1f} g·cm²；J0 {md['J0']:.0f}（假設）")
+    print(f"零件 {md['part_g']:.2f} g → J_part {md['J_part']:.1f} g·cm²；每枚硬幣 J_coin {md['J_coin']:.1f} g·cm²；J0 {md['J0']:.0f}（實測）")
     jb = md["J0"] + md["J_part"]
     print(f"J(n) = {jb:.1f} + {2 * md['J_coin']:.1f}·n  g·cm²   τ(n) = J(n)·α·1e-7 N·m")
     print(f"\n n  總幣  J(g·cm²)  τ@α={a.alpha:.0f}(N·m)")

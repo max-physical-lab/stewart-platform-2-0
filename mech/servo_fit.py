@@ -7,13 +7,19 @@ Phenomenological cascade on the motor shaft (rad, s), stepped at DT:
               c_d (|ṙ| ≤ v, |r̈| ≤ ACC·a, a = 20000/(256 − acc) RPM/s, the MKS
               formula), re-planned every step so a moving target is followed
     w_ref   = clip(KP·(r − θ) + FF·ṙ, ±v)   v = F5 speed (RPM)
-    α_cmd   = clip(KV·(w_ref − ω), ±A_MAX)  no-load acceleration command
+    α_cmd   = clip(KV·(w_ref − ω), ±A_lim(ω))  no-load acceleration command
+    A_lim   = min(A_MAX, P/(J0·|ω|))            P = P_ACC if α_cmd·ω > 0 else P_BRK
     ω̇       = α_cmd·J0/J − τ_load/J        (no load: J = J0, τ_load = 0)
 
 The drive is a current-controlled FOC loop, so α_cmd·J0 is a torque; with a
-load the same command accelerates J = J0 + reflected load. No-load data
-fixes KP, KV, A_MAX, TD only — J0 and the torque scale are NOT identifiable
-from them (see the experiment list in docs/mechanics.md).
+load the same command accelerates J = J0 + reflected load. The torque scale
+comes from the printed-load bench (bench/results/2026-10-17-servo42d-load,
+docs/hardware/servo42d-model.md §9): known coin inertia steps give the
+torque, and τ(ω) steps give the voltage limit. Fixed here, not fitted:
+J0 = 129 g·cm² (rotor + part 293 from the collinear 1 A fit, minus the
+10.0 g part at uniform density; plausible range 80–165), A_MAX = τ_MAX/J0
+with τ_MAX = 0.38 N·m at 3 A, and the constant-power limits P_ACC ≈ 14.5 W
+(accelerating) and P_BRK ≈ 31 W (braking). The no-load steps fix TD, KP, KV.
 
 Fitted on the bench steps (vFOC 3000 mA, [1024,10,0,0]: speed caps 3000 /
 1000 / 300 RPM, 2–180°; FF and ACC on the acc = 240 steps), validated on
@@ -44,6 +50,10 @@ DT = 1e-4  # s, model step (the drive's speed loop runs at 10 kHz)
 RAD = 2 * np.pi / M.CPR  # rad per encoder count
 RPM = 2 * np.pi / 60
 WINDOW = 0.25  # s after each command used in the fit
+J0 = 129e-7  # kg·m², rotor (load bench L2)
+TAU_MAX = 0.38  # N·m at 3 A, low speed (coin-inertia slopes: 0.37–0.40)
+P_ACC, P_BRK = 14.5, 31.0  # W, voltage-limited torque × speed (τ(ω) steps, n=4)
+FIXED = {"amax": TAU_MAX / J0, "pacc": P_ACC / J0, "pbrk": P_BRK / J0}  # α-units: rad/s², rad²/s³
 
 
 def f5(h: str) -> tuple[float, float, float]:
@@ -76,7 +86,9 @@ def simulate(p: dict, cmds: list, t_end: float, theta0: float, j_ratio: float = 
             rd += min(max(vdes - rd, -slew * DT), slew * DT)
             r += rd * DT
         w = min(max(p["kp"] * (r - th) + p["ff"] * rd, -v), v)
-        a = min(max(p["kv"] * (w - om), -p["amax"]), p["amax"]) / j_ratio
+        a = p["kv"] * (w - om)
+        lim = min(p["amax"], (p["pacc"] if a * om > 0 else p["pbrk"]) / max(abs(om), 1e-6))
+        a = min(max(a, -lim), lim) / j_ratio
         om += a * DT  # semi-implicit Euler
         th += om * DT
         out[i] = th, om
@@ -100,7 +112,7 @@ def segments(d: dict) -> list[dict]:
 
 
 def residuals(x, segs, ff=0.0, acc=1.0):
-    p = dict(zip(("td", "kp", "kv", "amax"), np.exp(x)), ff=ff, acc=acc)
+    p = dict(zip(("td", "kp", "kv"), np.exp(x)), ff=ff, acc=acc, **FIXED)
     res = []
     for s in segs:
         t, th, _ = simulate(p, [s["cmd"]], s["t"][-1] + 0.003 + DT, 0.0)
@@ -134,19 +146,21 @@ def main(argv: list[str]) -> None:
     global RESULTS
     RESULTS = Path(argv[0]) if argv else RESULTS
     fit_segs, val_segs = load_segs(FIT), load_segs(ACC_FIT)
-    x0 = np.log([0.002, 150.0, 800.0, 2e4])
+    x0 = np.log([0.002, 150.0, 800.0])
     sol = least_squares(residuals, x0, args=(fit_segs,), x_scale=1.0, diff_step=1e-3)
     rms = lambda r: float(np.sqrt(np.mean(r ** 2)))  # noqa: E731  (fraction of step size)
     # FF and ACC only act with acc > 0 (ṙ = 0 otherwise): the acc = 240 steps decide them
     grid = [(ff, a) for ff in (0.0, 1.0) for a in np.arange(1.0, 2.51, 0.05)]
     val = {g: rms(residuals(sol.x, val_segs, *g)) for g in grid}
     ff, acc = min(val, key=val.get)
-    p = dict(zip(("td", "kp", "kv", "amax"), map(float, np.exp(sol.x))), ff=ff, acc=float(acc))
+    p = dict(zip(("td", "kp", "kv"), map(float, np.exp(sol.x))), ff=ff, acc=float(acc), **FIXED)
     s = val_segs[len(val_segs) // 2]  # parity trace: one validation step
     t, th, om = simulate(p, [s["cmd"]], 0.05, 0.0)
     out = {
         "source": f"{RESULTS.name}/{BLOCK}", "model": __doc__.split("\n\n")[1],
         "params": {**p, "dt": DT},
+        "fixed": {"j0": J0, "tau_max": TAU_MAX, "p_acc_W": P_ACC, "p_brk_W": P_BRK,
+                  "source": "bench/results/2026-10-17-servo42d-load"},
         "fit": {"segments": len(fit_segs), "rms_rel": rms(sol.fun),
                 "acc_steps_rms_rel": {"nominal (ff=1, acc=1)": val[(1.0, 1.0)],
                                       "fitted": val[(ff, acc)]}},

@@ -116,8 +116,21 @@ table.grid th:first-child, table.grid td:first-child { text-align: left; padding
 
 /* lists and tables inside cards */
 .list { margin: 4px 0; padding-left: 16px; font: var(--text-data) var(--font-mono); }
+.list.hits li { cursor: pointer; } .list.hits li:hover { color: var(--accent); }
+/* the collision heat map's scale (control/heat.js; colors from the --heat-* tokens) */
+.heat-legend { margin: 6px 0 2px; font: var(--text-dense) var(--font-mono); color: var(--ink-muted); }
+.heat-legend .ramp { height: 7px; border-radius: 3px; background: linear-gradient(90deg,
+  var(--heat-in) 0 14%, var(--heat-hot) 14%, var(--heat-warm) 42%, var(--heat-cool) 85%, transparent); }
+/* stops: inside to 14 %, then 0…6 mm over the rest (0 at 14 %, 2 at 43 %, 4 at 71 %) */
+.heat-legend .ticks { position: relative; height: 13px; margin-top: 2px; }
+.heat-legend .ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.heat-legend .ticks span:last-child { transform: translateX(-100%); }
 .card table.grid { font-size: var(--text-dense); }
 .card table.grid th, .card table.grid td:first-child { color: var(--ink-muted); }
 .card .title { display: flex; align-items: center; justify-content: space-between; }
 .card .title h1 { font: 700 var(--text-title) var(--font-ui); margin: 0; }
 .dock-left.collapsed > :not(:first-child) { display: none; }
+/* the picked part's card (control/pick.js), beside the pointer */
+.card.pick { position: fixed; z-index: 4; max-width: 300px; padding: 8px 10px; }
+.card.pick .name { font: 600 var(--text-ui) var(--font-mono); word-break: break-all; }
+.card.pick .muted { color: var(--ink-muted); font-size: var(--text-dense); margin-top: 2px; }

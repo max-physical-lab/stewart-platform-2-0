@@ -101,7 +101,7 @@ async function main() {
   const Jx = home.Jq.map((_, j) => solve(home.Jq, home.Jq.map((__, i) => (i === j ? 1 : 0))));
   const res = {
     assumptions: { rotorInertia: mech.rotorInertia, efficiency: mech.efficiency, motorRpm: MOTOR_RPM,
-      tauMotor, note: 'tauMotor = J0·A_MAX: scales with the assumed rotor inertia J0' },
+      tauMotor, note: 'tauMotor = J0·A_MAX = measured low-speed ceiling; above ~400 RPM the drive gives P_ACC/ω (servo.json pacc), not modelled here' },
     masses: { platform: mech.platform.m, legBodies: mech.legs[0].map((b) => b.m) },
     inertia: { driveAtCrank: mech.driveInertia, rotorAtCrank: N0 ** 2 * mech.rotorInertia,
       mechanismDiagHome: dMech, groups: mech.groups },

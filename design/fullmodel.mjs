@@ -113,7 +113,7 @@ export function stiffness(rig, poses, k) {
 export function fullModel(scene, rig, servo, poses = taskPoses()) {
   const mech = mechModel(scene, rig);
   const P = makePlatform(rig), dyn = makeDynamics(P, mech), N = mech.ratio;
-  const tauMotor = mech.rotorInertia * servo.amax; // fitted torque ceiling (∝ assumed J0)
+  const tauMotor = mech.rotorInertia * servo.amax; // measured low-speed torque ceiling (servo.json fixed.tau_max)
   const k = crankStiffness(mech, servo); // N·m/rad at the crank
   const tauLim = mech.efficiency * N * tauMotor, wLim = (MOTOR_RPM * 2 * Math.PI) / 60 / N;
   const rows = [];

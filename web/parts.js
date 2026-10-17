@@ -24,7 +24,7 @@ function setOpacity(mesh, opacity) {
 }
 
 export function organize(viewer, meshes, catalog) {
-  const { THREE, scene, render } = viewer;
+  const { THREE, scene, render, moved } = viewer;
   const root = new THREE.Group();
   root.name = 'twin';
   scene.add(root);
@@ -79,6 +79,7 @@ export function organize(viewer, meshes, catalog) {
       if (s.visible !== undefined) mesh.visible = s.visible;
       if (s.opacity !== undefined) setOpacity(mesh, s.opacity);
     }
+    moved(); // visibility and opacity decide who casts a shadow
     if (draw) render();
   }
 
@@ -89,6 +90,7 @@ export function organize(viewer, meshes, catalog) {
       applyFinish(mesh, entry.finish);
       mesh.visible = true;
     }
+    moved();
     if (draw) render();
   }
 

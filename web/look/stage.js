@@ -27,6 +27,10 @@ const SHADOW_MARGIN = 60; // mm around the model (the plate moves ~±40 mm)
 export function createStage(renderer, scene) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap; // reads shadow.radius (PCFSoft is a fixed kernel)
+  // the shadow pass costs ~40 % of a frame: drawn only when the model moved
+  // (moved()), not when only the camera did
+  renderer.shadowMap.autoUpdate = false;
+  const moved = () => { renderer.shadowMap.needsUpdate = true; };
   const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment(renderer);
   room.rotation.x = Math.PI / 2; // the room is Y-up; its ceiling light goes to +Z
   scene.environment = pmrem.fromScene(room, 0.04).texture;
@@ -94,6 +98,7 @@ export function createStage(renderer, scene) {
     key.target.position.copy(c);
     key.position.copy(c).add(KEY_OFFSET);
     fitShadow(box);
+    moved();
   }
 
   // Re-read the --stage-* tokens.
@@ -110,5 +115,5 @@ export function createStage(renderer, scene) {
     new MutationObserver(again).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
 
-  return { adopt, sync, watchTheme, key, ground };
+  return { adopt, sync, watchTheme, moved, key, ground };
 }

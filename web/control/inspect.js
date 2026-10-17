@@ -1,27 +1,44 @@
 // Collision and visibility cards of the user's control page.
 // Collision: the target pose (the ghost) checked on its own IK
 // (collide/view.js report: parts, joint limits, near misses), on demand or
-// after every settled move; the real model is never moved or recolored, so a
-// running simulation is undisturbed. A pending or shown result is dropped
-// when the target moves. Show: one subsystem alone (the others hidden or ghosted).
+// after every settled move, and shown as a heat map at the target (heat.js);
+// the real model is never moved or recolored, so a running simulation is
+// undisturbed. Each finding in the list turns the camera to it. A pending or
+// shown result is dropped when the target moves. Show: one subsystem alone
+// (the others hidden or ghosted), or a part picked on the model (pick.js).
+import { makeHeat } from './heat.js';
 import { button, buttons, card, checkbox, el, note, select } from './ui.js';
 
 const GHOST = 0.12;
-const nearText = (n) => `${n.d.toFixed(2)} mm  ${n.a} ↔ ${n.b}`;
+// 'legs/leg_1/rod/end_plate_a' -> ['L1', 'rod/end_plate_a']
+const split = (name) => { const m = /^legs\/leg_(\d+)\/(.*)$/.exec(name); return m ? [`L${m[1]}`, m[2]] : ['', name]; };
+function pairText(a, b) {
+  const [la, pa] = split(a), [lb, pb] = split(b);
+  return la === lb ? `${la} ${pa} ↔ ${pb}` : `${la} ${pa} ↔ ${lb} ${pb}`.trim();
+}
 const hitText = (c) => (c.kind === 'joint'
-  ? `leg ${c.leg} ${c.joint} at ${c.qDeg.toFixed(1)}° (limit ${c.limitDeg.toFixed(1)}°): ${c.a} ↔ ${c.b}`
-  : `${c.kind}: ${c.a} ↔ ${c.b}`);
+  ? `L${c.leg} ${c.joint} ${c.qDeg.toFixed(1)}° past ${c.limitDeg.toFixed(1)}° · ${pairText(c.a, c.b)}`
+  : pairText(c.a, c.b));
+const nearText = (n) => `${n.d.toFixed(2)} mm · ${pairText(n.a, n.b)}`;
 
-// getPose() -> the target; onResult(verdict) with 'clear' | 'collides' | 'unreachable' | null (stale).
-export function inspectPanel(app, getPose, { onResult = () => {} } = {}) {
+// getPose() -> the target; onResult(verdict) with 'clear' | 'collides' | 'unreachable' | null (stale);
+// focus(point) turns the camera to a finding.
+export function inspectPanel(app, getPose, { onResult = () => {}, focus = () => {} } = {}) {
   const { collision, parts, rig } = app;
+  const heat = makeHeat(app);
+  const item = (text, at) => el('li', { title: 'look at it', onclick: () => focus(at) }, text);
   let pattern = '**', ghost = false, gen = 0; // gen: a deferred check from before clear() is dropped
 
-  const result = note(), list = el('ul', { class: 'list' });
+  const result = note(), list = el('ul', { class: 'list hits' });
+  const legend = el('div', { class: 'heat-legend', hidden: '' },
+    el('div', { class: 'ramp' }), el('div', { class: 'ticks' },
+      ...[['inside', 7], ['0', 14], ['2', 43], ['4', 71], ['6 mm', 100]].map(([t, x]) => el('span', { style: `left:${x}%` }, t))));
   function check() {
     const my = ++gen;
     result.set('checking…');
     list.replaceChildren();
+    heat.clear();
+    legend.hidden = true;
     // let the line paint first: the first check also builds the collision meshes
     setTimeout(() => {
       if (my !== gen) return;
@@ -35,8 +52,11 @@ export function inspectPanel(app, getPose, { onResult = () => {} } = {}) {
       const clear = rep.minClearance === Infinity ? '> 1.5 mm everywhere' : `${rep.minClearance.toFixed(2)} mm`;
       result.set(n ? `target: ${n} collision${n > 1 ? 's' : ''}` : `target: no collisions · min clearance ${clear}`,
         n ? 'bad' : rep.near.length ? 'warn' : 'ok');
-      list.replaceChildren(...rep.collisions.map((c) => el('li', {}, hitText(c))),
-        ...(n ? [] : rep.near.slice(0, 5).map((x) => el('li', {}, nearText(x)))));
+      list.replaceChildren(...rep.collisions.map((c) => item(hitText(c), c.at)),
+        ...(n ? [] : rep.near.slice(0, 5).map((x) => item(nearText(x), x.at))));
+      legend.hidden = !(n || rep.near.length);
+      // painted in slices between frames (heat.js); a clear() or a new check stops it
+      heat.show(rep).then((h) => { if (h) legend.title = `${h.facets} heat facets on ${h.parts} parts, ${h.ms} ms`; });
       onResult(n ? 'collides' : 'clear');
     }, 30);
   }
@@ -45,6 +65,8 @@ export function inspectPanel(app, getPose, { onResult = () => {} } = {}) {
     gen++;
     result.set('');
     list.replaceChildren();
+    heat.clear();
+    legend.hidden = true;
     onResult(null);
   }
 
@@ -59,9 +81,20 @@ export function inspectPanel(app, getPose, { onResult = () => {} } = {}) {
     ['frame', 'frame'], ['legs/*/drive', 'drives (motor + gearbox)']], pattern,
   (p) => { pattern = p; applyView(); });
   const ghosted = checkbox('ghost the rest instead of hiding', false, (g) => { ghost = g; applyView(); });
+  const menu = show.root.querySelector('select');
+  // Show any pattern (a picked part): listed under `label` while it is shown.
+  function showPattern(p, label = p) {
+    menu.querySelector('option[data-picked]')?.remove();
+    if (![...menu.options].some((o) => o.value === p)) {
+      const o = el('option', { value: p, 'data-picked': '' }, label);
+      menu.append(o);
+    }
+    menu.value = pattern = p;
+    applyView();
+  }
 
   const collide = card('Collision (target)', auto.root,
-    buttons(button('Check now', check, true), button('Clear', clear)), result.root, list);
+    buttons(button('Check now', check, true), button('Clear', clear)), result.root, legend, list);
   return {
     root: [collide, card('Show', show.root, ghosted.root)],
     collide,
@@ -69,5 +102,7 @@ export function inspectPanel(app, getPose, { onResult = () => {} } = {}) {
     onSettle: () => { if (auto.get()) check(); },
     check,
     clear,
+    show: showPattern,
+    shown: () => pattern,
   };
 }

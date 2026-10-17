@@ -21,17 +21,22 @@ const panel = (title, legend, ...children) =>
 const swatch = (cls, text) => el('span', { class: cls }, `— ${text} `);
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const ang = (a, b) => Math.max(...[3, 4, 5].map((k) => Math.abs(a[k] - b[k])));
+// Write only what changed: at 60 Hz most readings repeat, and every DOM write
+// costs a style and layout pass.
+const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+const cls = (node, name) => { if (node.className !== name) node.className = name; };
 
 // A labelled bar against a full scale, with a tick at `limit` (fraction).
-function meter(label, cls, limit = null) {
-  const fill = el('div', { class: `fill ${cls}` }), val = el('span', { class: 'val' }, '–');
+function meter(label, klass, limit = null) {
+  const fill = el('div', { class: `fill ${klass}` }), val = el('span', { class: 'val' }, '–');
   const track = el('div', { class: 'track' }, fill, limit && el('div', { class: 'tick', style: `left:${100 * limit}%` }));
   return {
     root: el('div', { class: 'meter' }, el('span', { class: 'muted' }, label), track, val),
     set(f, text, alarm = false) {
-      fill.style.width = `${Math.min(100, Math.max(0, 100 * f))}%`;
-      fill.classList.toggle('alarm', alarm);
-      val.textContent = text;
+      const width = `${Math.min(100, Math.max(0, 100 * f)).toFixed(1)}%`;
+      if (fill.style.width !== width) fill.style.width = width;
+      cls(fill, `fill ${klass}${alarm ? ' alarm' : ''}`);
+      put(val, text);
     },
   };
 }
@@ -47,7 +52,7 @@ function grid(cols, rows, digits) {
     root,
     set: (r, values, rowDigits = null) => values.forEach((v, c) => {
       const d = rowDigits ?? digits[c] ?? digits[0];
-      cells[r][c].textContent = (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toFixed(d); // no "-0.00"
+      put(cells[r][c], (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toFixed(d)); // no "-0.00"
     }),
   };
 }
@@ -83,16 +88,16 @@ export function makeDash(right, bottom) {
   bottom.append(strip);
 
   function update(s) {
-    word.textContent = s.status.text;
-    word.className = `big ${s.status.tone ?? ''}`;
-    say.textContent = s.status.say ?? '';
-    detail.textContent = s.status.detail ?? '';
-    clock.textContent = `t ${s.t.toFixed(2)} s`;
+    put(word, s.status.text);
+    cls(word, `big ${s.status.tone ?? ''}`);
+    put(say, s.status.say ?? '');
+    put(detail, s.status.detail ?? '');
+    put(clock, `t ${s.t.toFixed(2)} s`);
 
     const toGoal = dist(s.pose, s.goal), lag = dist(s.pose, s.setpoint);
     track.push(s.t, [toGoal, lag]);
-    trackNow.textContent = `to target ${toGoal.toFixed(2)} mm ${ang(s.pose, s.goal).toFixed(2)}°`
-      + ` · lag ${lag.toFixed(3)} mm ${ang(s.pose, s.setpoint).toFixed(3)}°`;
+    put(trackNow, `to target ${toGoal.toFixed(2)} mm ${ang(s.pose, s.goal).toFixed(2)}°`
+      + ` · lag ${lag.toFixed(3)} mm ${ang(s.pose, s.setpoint).toFixed(3)}°`);
 
     const tq = s.torqueRange.map(([lo, hi]) => Math.max(Math.abs(lo), Math.abs(hi)));
     const rpm = s.qd.map((w) => Math.abs(w) * s.ratio * RPM);
@@ -108,7 +113,7 @@ export function makeDash(right, bottom) {
     pose.set(1, s.setpoint);
     pose.set(2, s.pose);
     pose.set(3, s.pose.map((x, k) => x - s.setpoint[k]), 3);
-    timeline.root.hidden = !s.progress;
+    if (timeline.root.hidden !== !s.progress) timeline.root.hidden = !s.progress;
     if (s.progress) timeline.set(s.progress.f, s.progress.label);
   }
 
