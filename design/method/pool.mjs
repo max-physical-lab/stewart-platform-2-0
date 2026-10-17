@@ -10,7 +10,9 @@ import { Worker } from 'node:worker_threads';
 
 const WORKER = new URL('./worker.mjs', import.meta.url);
 
-export async function makePool(n = Math.max(1, cpus().length - 1)) {
+// worker: the module each thread runs (it posts {ready} once loaded, then
+// answers each task {id, …} with {id, ms, …} or {id, error}).
+export async function makePool(n = Math.max(1, cpus().length - 1), worker = WORKER) {
   const queue = [], idle = [], all = [], pending = new Map(), cancelled = new Set();
   let next = 1, busyMs = 0, dead = null, closing = false;
 
@@ -32,7 +34,7 @@ export async function makePool(n = Math.max(1, cpus().length - 1)) {
   }
 
   await Promise.all(Array.from({ length: n }, () => new Promise((ready, fail) => {
-    const w = new Worker(WORKER);
+    const w = new Worker(worker);
     all.push(w);
     w.on('message', (m) => {
       if (m.ready) { idle.push(w); ready(); pump(); return; }
@@ -41,7 +43,7 @@ export async function makePool(n = Math.max(1, cpus().length - 1)) {
       pending.delete(m.id);
       busyMs += m.ms;
       idle.push(w);
-      if (m.error) job.reject(new Error(`task ${job.task.kind} ${JSON.stringify(job.task.design)}: ${m.error}`));
+      if (m.error) job.reject(new Error(`task ${JSON.stringify(job.task.objective ?? [job.task.kind, job.task.design])}: ${m.error}`));
       else job.resolve(m);
       pump();
     });

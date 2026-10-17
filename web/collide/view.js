@@ -5,6 +5,7 @@ import { makeCollider } from './engine.js';
 import { makeLimits, sweptState } from './limits.js';
 import { makePlatform } from '../kin/platform.js';
 import { poseState } from '../kin/placement.js';
+import { CLEAR } from '../motion/kinematic.js';
 
 const RED = '#ff2d2d', AMBER = '#ffb020';
 
@@ -12,7 +13,10 @@ export function attachCollision(viewer, org, rig, catalog, kin, limitsTable) {
   const { THREE, scene, render } = viewer;
   const geometries = new Map([...org.byId].map(([id, m]) => [id, m.geometry]));
   let collider = null; // BVHs are built on first use
-  let limits = null, stale = null; // a stale table (other leg geometry) -> mesh checks
+  // The joint tables only: a report names the parts and gaps of every other
+  // pair, the partners' too (their tables only say a range closes, at the
+  // motion space's margin). A stale table (other leg geometry) -> mesh checks.
+  let limits = null, stale = null;
   try { limits = limitsTable && makeLimits(limitsTable, rig); } catch (e) { stale = e.message; }
   const overlay = new THREE.Group();
   overlay.name = 'collision';
@@ -61,7 +65,7 @@ export function attachCollision(viewer, org, rig, catalog, kin, limitsTable) {
   });
 
   // Check an arbitrary state (placement.js) and highlight it in place.
-  function inspectState(state, { margin = 1.5, ghost = 0.12 } = {}) {
+  function inspectState(state, { margin = CLEAR, ghost = 0.12 } = {}) {
     collider ??= makeCollider({ geometries, catalog, rig });
     const rep = collider.check(state, { margin, limits });
     show(rep, ghost);
@@ -76,7 +80,7 @@ export function attachCollision(viewer, org, rig, catalog, kin, limitsTable) {
   // per collision `bearing`, the chain index of the joint two bodies share
   // (contact inside its bearing zone is by design; with `leg`), else -1.
   let probe = null;
-  function report(pose, { margin = 1.5 } = {}) {
+  function report(pose, { margin = CLEAR } = {}) {
     probe ??= makePlatform(rig);
     probe.reset();
     const r = probe.solve(pose);

@@ -13,9 +13,9 @@ const step = (w, t0, t1) => (t) => (t >= t0 && t < t1 ? w : null);
 export const SCENARIOS = {
   hold: { label: 'stand still at home', trajectory: () => [0, 0, 0, 0, 0, 0], duration: 0.3 },
   heave: { label: 'rise 20 mm in 0.5 s', trajectory: move([0, 0, 20, 0, 0, 0], 0.5), duration: 0.8 },
-  tilt: { label: 'roll 12°, pitch −8° in 0.5 s', trajectory: move([0, 0, 0, 12, -8, 0], 0.5), duration: 0.8 },
-  sway: { label: '1 Hz sine: x 15, z 8 mm, pitch 6°, yaw 10°', trajectory: sine([15, 0, 8, 0, 6, 10], 1), duration: 3 },
-  fast: { label: '3 Hz sine: z 15 mm, roll 8° (at the drive limit)', trajectory: sine([0, 0, 15, 8, 0, 0], 3), duration: 2 },
+  tilt: { label: 'roll 8°, pitch −5° in 0.5 s', trajectory: move([0, 0, 0, 8, -5, 0], 0.5), duration: 0.8 },
+  sway: { label: '1 Hz sine: x 9, z 5 mm, pitch 4°, yaw 6°', trajectory: sine([9, 0, 5, 0, 4, 6], 1), duration: 3 },
+  fast: { label: '5 Hz sine: z 9 mm, roll 4.5° (at the drive limit)', trajectory: sine([0, 0, 9, 4.5, 0, 0], 5), duration: 2 },
   push: { label: '10 N sideways push for 0.5 s', trajectory: () => [0, 0, 0, 0, 0, 0], duration: 1, disturb: step([10, 0, 0, 0, 0, 0], 0.1, 0.6) },
   pushTilt: { label: '0.5 N·m tilting push for 0.5 s', trajectory: () => [0, 0, 0, 0, 0, 0], duration: 1, disturb: step([0, 0, 0, 0.5, 0, 0], 0.1, 0.6) },
 };

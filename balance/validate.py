@@ -22,6 +22,7 @@ import math
 import subprocess
 from pathlib import Path
 
+import mujoco
 import numpy as np
 
 from host.host import Follow, Hold, Host
@@ -53,10 +54,12 @@ def _streamed(ball=None, rate: float = 800) -> tuple[Plant, Host, Runner]:
     return p, host, Runner(host, SimMachine(p))
 
 
-def replay(trace: dict, rate: float = 800, ball=None) -> np.ndarray:
-    """The plant fed the trace's host targets: its pose at each JS log time."""
+def replay(trace: dict, rate: float = 800, ball=None) -> tuple[np.ndarray, int]:
+    """The plant fed the trace's host targets: its pose at each JS log time,
+    and the steps on which a joint range (twin/constrain.py) was active (the
+    scenarios are in the motion space: tests/space.test.mjs)."""
     p, host, run = _streamed(ball, rate)
-    dt = p.m.opt.timestep
+    dt, d = p.m.opt.timestep, p.d
     times = [r["t"] for r in trace["log"]]
     want = {round((t + SETTLE) / dt) for t in times}  # JS logs the state after step s at s·dt
     targets, tick = trace["targets"], [0]
@@ -69,23 +72,24 @@ def replay(trace: dict, rate: float = 800, ball=None) -> np.ndarray:
         return targets[k][1]
 
     host.mode = Follow(lambda _: target(p.t))
-    poses = []
+    poses, limited = [], 0
     while len(poses) < len(times):
         s = p.s
         run.step()
+        limited += bool(np.any(d.efc_type[:d.nefc] == mujoco.mjtConstraint.mjCNSTR_LIMIT_JOINT))
         if s in want:
             poses.append(p.pose())
-    return np.array(poses)
+    return np.array(poses), limited
 
 
 def cross_check(scenario: str, rate: float = 800) -> dict:
     trace = js_trace(scenario, rate)
     js = np.array([r["pose"] for r in trace["log"]])
-    mj = replay(trace, rate)
+    mj, limited = replay(trace, rate)
     keep = np.array([r["t"] >= 0 for r in trace["log"]])
     err = np.abs(mj - js)[keep]
     return {"t": [r["t"] for r in trace["log"]], "js": js.tolist(), "mj": mj.tolist(),
-            "err_max": err.max(0).tolist(), "amp": np.abs(js[keep]).max(0).tolist()}
+            "err_max": err.max(0).tolist(), "amp": np.abs(js[keep]).max(0).tolist(), "limited": limited}
 
 
 def roll(ball: str, tilt_deg: float = 5.0, duration: float = 0.3) -> dict:
@@ -145,7 +149,8 @@ def main() -> None:
            "rest": {b: rest(b) for b in BALLS}}
     (args.out / "validation.json").write_text(json.dumps(res))
     for s, r in res["cross"].items():
-        print(f"{s:6} max |MuJoCo − JS| {np.round(r['err_max'], 4)}  (amplitude {np.round(r['amp'], 2)})")
+        print(f"{s:6} max |MuJoCo − JS| {np.round(r['err_max'], 4)}  (amplitude {np.round(r['amp'], 2)}; "
+              f"joint range active on {r['limited']} steps)")
     for b in BALLS:
         r, q, z = res["roll"][b], res["bounce"][b], res["rest"][b]
         print(f"{b:8} roll a {r['a']:.4f} vs {r['want']:.4f} m/s² ({r['a'] / r['want'] - 1:+.2%}); "

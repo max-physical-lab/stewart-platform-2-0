@@ -53,8 +53,8 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 | 阻尼 | `stewart.xml`：A 0.02、被動關節 1e-4 N·m·s/rad（佔位）；plant 全部歸零（驅動損失已在伺服擬合裡，關節摩擦未建模，與 JS 模擬相同） | 實機辨識 |
 | 失能驅動的反驅 | `balance/plant.py` `DETENT`（步進馬達定位力矩，每圈 200 個）、`FRICTION`（庫倫摩擦，低速以 tanh 平滑：撐不住靜止負載，換實值前要改成靜摩擦模型），反驅時以 N/η 折到曲柄：**都是 0**（佔位，對安全最壞：放開就自由下墜）。home 時重力在每個曲柄 0.146 N·m，反驅到馬達端需超過 G·η/N = 0.0082 N·m；bench 的起動摩擦 40–70 mA × 0.19 N·m/A ≈ 8–13 mN·m（id3 §7，通電時量）正好跨過：**實機放開會塌還是撐住，未知** | mechanics.md E5：斷電反驅扭矩實測 |
 | 球關節軟度 | `connect` 的 solref `0.002 1`（決定開重力時的迴路間隙） | 需要時再調 |
-| 關節極限 | 沒有 | 量測機構干涉 |
-| 碰撞 | plate 圓柱（group 3）與 plant 加入的球，沒有其他 collider、沒有自碰撞。MuJoCo 的網格碰撞會用凸包，網格目前只有視覺用途 | 需要接觸時再加原始幾何體 |
+| 關節極限 | `npm run space` 的最後一步 `twin/constrain.py` 把 `joint_limits.json` 封住的那一側寫成 `range`（目前只有 R1，一側 ±25.66°、另一側 ±π；A、Rc 自由），曲柄伺服的 `ctrlrange` = `motion_space.json` 的曲柄包絡（每個極值的曲柄角再放寬 2°），`<custom><text name="motion_space">` 記簽章（`tests/test_constrain.py` 對照）。R2 與夥伴範圍只在指令層：rod_yoke、fork 併入了 rod、plate | — |
+| 碰撞 | plate 圓柱（group 3）與 plant 加入的球。零件碰撞與間隙在**指令層**擋，不在物理：動作空間（`twin/space.py` → `design/space_server.mjs`，與網頁同一份 `web/motion` 程式）接在主機的 `gate(from, to)`（`host/host.py`）；plant 只拒絕不是為目前動作空間封住的模型（簽章）。MuJoCo 的網格碰撞會用凸包，不拿來判零件干涉 | — |
 
 在馬達確定之前，**不要用這個模型做馬達選型**。開重力時 actuator 的力矩只是曲柄端、在佔位質量下的靜態保持力矩。
 
@@ -75,7 +75,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 
 | 對照 | 結果 |
 |---|---|
-| 主機串流同一串設定點，plant 與 JS 模擬（獨立的閉鏈動力學）的平台位姿 | heave／tilt／sway／fast 最大差 ≤ 0.015 mm、0.0032°（[`process/130`](process/130-plant-vs-js.png)） |
+| 主機串流同一串設定點，plant 與 JS 模擬（獨立的閉鏈動力學）的平台位姿 | heave／tilt／sway／fast（動作空間內的版本）最大差 ≤ 0.019 mm、0.0047°（fast；其餘 ≤ 0.0103 mm、0.0012°；沒有任何關節碰到 range；[`process/144`](process/144-plant-vs-js-feasible.png)，舊情境 [130](process/130-plant-vs-js.png)） |
 | 頂板撐在 5°，球從中心放開 vs g(sinθ − c_r cosθ)/(1+k) | 乒乓球 +0.19 %、高爾夫球 +0.08 %（[`131`](process/131-ball-roll.png)） |
 | 30 mm 落下的反彈 e | 乒乓球 0.878（設 0.87）、高爾夫球 0.783（設 0.80，頂板退讓）（[`132`](process/132-ball-bounce.png)） |
 | 球靜置在水平頂板 1 s | 漂移 < 1e-4 mm |
@@ -89,7 +89,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 | 模組 | 內容 |
 |---|---|
 | `machine.py` | USB 介面：`send(q)` 曲柄角（rad，web/kin q[0]，home = 0）、`status()` 每顆最近一次編碼器位置讀數（各自的時間、q；速率由主機用每顆自己的兩次讀數與時間戳估，`host.Reading`）。驅動負載實機讀不到，只是 `SimMachine.take_load()` 的模擬診斷，走 frame 的 `sim`。`SimMachine` 是 plant 上的韌體（`controller-g474.md` §5）：曲柄角 → 每顆一個 F5（N·(q − q_home)，speed 3000、acc 0），編碼器每顆 100 Hz、六顆錯開讀；`level(roll, pitch)` 設編碼器零點誤差（主機看不到） |
-| `host.py` | 每 tick（800 Hz）：模式給設定點 → 每腿都要能閉合、且 `gate(from, to)`（安全檢查的掛鉤，運動空間用）要放行，否則保持上一個設定點並標 `unreachable`／`blocked` → 曲柄角（`balance/kin.py`，延續上一組的分支）。存最近 0.15 s 的設定點與編碼器讀數，供晚到的相機幀查「曝光當時的頂板姿態」（`belief`；編碼器讀數各自依速度外推到曝光時刻）。模式：`Hold`、`Follow`（腳本軌跡原樣串流）、`Balance`、`Motion` |
+| `host.py` | 每 tick（800 Hz）：模式給設定點 → 每腿都要能閉合、且 `gate(from, to)`（安全檢查的掛鉤，運動空間用）要放行，否則保持上一個設定點並標 `unreachable`／`blocked` → 曲柄角（`balance/kin.py`，每腿依名稱保持 home 的分支，與 web/kin 相同）。存最近 0.15 s 的設定點與編碼器讀數，供晚到的相機幀查「曝光當時的頂板姿態」（`belief`；編碼器讀數各自依速度外推到曝光時刻）。模式：`Hold`、`Follow`（腳本軌跡原樣串流）、`Balance`、`Motion` |
 | `modes.py` | `Balance`：相機 → 濾波器 → 平衡器（下兩節） |
 | `dynamics.py` | 主機自己的動力學模型（同一份 `stewart.xml`，驅動慣量當 armature，無球）：樹的 M、bias 經 18 條 connect 約束降到曲柄座標，T = [I; −Jc_o⁻¹Jc_a]，h 的 J̇c·v 用 `mj_jacDot`；Jq 由 T 的頂板列換成姿態率。對 `web/sim/dynamics.js`（另一套推導）：M、g 差 < 0.3 %（MJCF 把 rod_yoke、fork 併掉），h < 3 %，Jq < 5e-5；~1 ms／次 |
 | `plan.py` | `plan_move`：直線 min-jerk，T_min 由轉速（1500 RPM）與轉矩（含 F5 階梯抖動，佔上限 0.8）閉式求得，與 JS 版差 < 0.01 %。`StreamBudget`：串流濾波器在當下姿態的關節空間預算（W、C 與 JS 逐位相同） |

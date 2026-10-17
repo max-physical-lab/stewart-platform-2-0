@@ -19,16 +19,17 @@ export function makePlatform(rig) {
   const mounts = rig.legs.map((g) => T(g.mount));
   const home = T(rig.platform.home), center = rig.platform.center;
 
-  function attempt(pose, prev) {
+  function attempt(pose, prev, branches) {
     const Tp = poseT(pose, center);
-    const res = legs.map((leg, i) => leg.solveQ(compose(Tp, mounts[i]), prev[i]));
+    const res = legs.map((leg, i) => leg.solveQ(compose(Tp, mounts[i]), prev[i], branches?.[i]));
     return { Tp, res, ok: res.every((r) => r.ok) };
   }
 
-  // Home branch: the IK solution nearest the CAD joint state (q = 0).
+  // Home branch: the IK solution nearest the CAD joint state (q = 0); each
+  // leg's crank branch is then kept by name (leg.js solveQ).
   const first = attempt(HOME, legs.map(() => [0, 0, 0, 0, 0, 0]));
   if (!first.ok) throw new Error('home pose does not close every leg');
-  const homeQ = first.res.map((r) => r.q);
+  const homeQ = first.res.map((r) => r.q), branches = first.res.map((r) => r.branch); // fixed for good
   let qs, last;
   const reset = () => { qs = homeQ.map((q) => [...q]); last = [...HOME]; };
   reset();
@@ -40,15 +41,15 @@ export function makePlatform(rig) {
   });
 
   // Walk to `pose`, halving the step while any joint would jump more than
-  // MAX_JOINT_STEP. Returns null on success, else the failing attempt.
+  // MAX_JOINT_STEP or a crank passes close to its branch point (flip).
+  // Returns null on success, else the failing attempt.
   function walk(pose, depth) {
-    const a = attempt(pose, qs);
+    const a = attempt(pose, qs, branches);
     if (!a.ok) return a;
-    const legJump = a.res.map((r, i) => Math.max(...r.q.map((x, k) => wrapAbs(x - qs[i][k]))));
-    if (Math.max(...legJump) > MAX_JOINT_STEP) {
+    const bad = a.res.map((r, i) => r.flip || Math.max(...r.q.map((x, k) => wrapAbs(x - qs[i][k]))) > MAX_JOINT_STEP);
+    if (bad.some(Boolean)) {
       if (depth >= MAX_DEPTH) { // likely a branch flip: fail the legs that jumped
-        return { ...a, ok: false, res: a.res.map((r, i) => (legJump[i] > MAX_JOINT_STEP
-          ? { ...r, ok: false, jump: true } : r)) };
+        return { ...a, ok: false, res: a.res.map((r, i) => (bad[i] ? { ...r, ok: false, jump: true } : r)) };
       }
       const fail = walk(pose.map((x, i) => (x + last[i]) / 2), depth + 1);
       return fail ?? walk(pose, depth + 1);
@@ -69,6 +70,11 @@ export function makePlatform(rig) {
     return report(false, poseT(last, center), fail.res);
   }
 
-  return { legs, center, mounts, home, solve, reset,
-    last: () => [...last], lastQ: () => qs.map((q) => [...q]) };
+  // The tracked state (branch and pose): probe ahead with solve(), then come
+  // back without walking again from home.
+  const save = () => ({ qs: qs.map((q) => [...q]), last: [...last] });
+  const restore = (s) => { qs = s.qs.map((q) => [...q]); last = [...s.last]; };
+
+  return { legs, center, mounts, home, solve, reset, save, restore,
+    last: () => [...last], lastQ: () => qs.map((q) => [...q]), branches: () => [...branches] };
 }

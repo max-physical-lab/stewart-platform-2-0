@@ -18,9 +18,10 @@
 import { compose, DEG, poseT } from '../web/kin/math.js';
 import { makePlatform } from '../web/kin/platform.js';
 import { poseState } from '../web/kin/placement.js';
+import { CLEAR } from '../web/motion/kinematic.js'; // the motion space's clearance: one constant
 
+export { CLEAR };
 export const HALF = [25, 25, 25, 15, 15, 20];
-export const CLEAR = 1.5; // mm, minimum part clearance (deliberate gaps are 2 mm)
 // A study result's coverage fields: evaluate()'s output + the bisection depth it ran with.
 export const COVERAGE = ['valid', 'faults', 'sMin', 'sMean', 'sigmaMinWorst', 'kappaWorst', 'home', 'rays', 'refine'];
 const L = 100; // mm, characteristic length for rotations
@@ -60,9 +61,9 @@ function svd6(J) { // singular values of a 6x6 via eigenvalues of JᵀJ (Jacobi)
 }
 
 export function jacobian(P, pose) {
-  const qs = P.lastQ(), h = 1e-3;
+  const qs = P.lastQ(), br = P.branches(), h = 1e-3;
   const crank = (p) => P.legs.map((leg, i) => {
-    const r = leg.solveQ(compose(poseT(p, P.center), P.mounts[i]), qs[i]);
+    const r = leg.solveQ(compose(poseT(p, P.center), P.mounts[i]), qs[i], br[i]);
     if (!r.ok) throw new Error(`jacobian probe unreachable at ${p}`);
     return r.q[0];
   });

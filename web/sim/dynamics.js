@@ -33,9 +33,9 @@ export function makeDynamics(P, mech) {
 
   // Every body's world transform at a pose (null if a leg cannot close).
   function bodies(pose) {
-    const Tp = poseT(pose, P.center), prev = P.lastQ(), out = [];
+    const Tp = poseT(pose, P.center), prev = P.lastQ(), br = P.branches(), out = [];
     for (let i = 0; i < n; i++) {
-      const Tm = compose(Tp, P.mounts[i]), r = P.legs[i].solveQ(Tm, prev[i]);
+      const Tm = compose(Tp, P.mounts[i]), r = P.legs[i].solveQ(Tm, prev[i], br[i]);
       if (!r.ok) return null;
       out.push({ q: r.q, T: [...P.legs[i].forward(r.q).slice(0, 5), Tm] });
     }
@@ -54,9 +54,9 @@ export function makeDynamics(P, mech) {
   // Crank angles at a pose (IK only: the same numbers as bodies(pose), without
   // the body transforms), or null if a leg cannot close.
   function crankQ(pose) {
-    const Tp = poseT(pose, P.center), prev = P.lastQ(), q = [];
+    const Tp = poseT(pose, P.center), prev = P.lastQ(), br = P.branches(), q = [];
     for (let i = 0; i < n; i++) {
-      const r = P.legs[i].solveQ(compose(Tp, P.mounts[i]), prev[i]);
+      const r = P.legs[i].solveQ(compose(Tp, P.mounts[i]), prev[i], br[i]);
       if (!r.ok) return null;
       q.push(r.q[0]);
     }

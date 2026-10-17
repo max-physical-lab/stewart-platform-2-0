@@ -58,13 +58,13 @@ def test_crank_ik_matches_web_kin(rig_json, web_ik):
     ik = CrankIK(rig_json)
     for sol in web_ik(POSES)["solved"]:
         assert sol["ok"]
-        q = ik.solve(sol["pose"], np.zeros(len(rig_json["legs"])))
+        q = ik.solve(sol["pose"])
         assert np.abs(q - np.radians(sol["crankDeg"])).max() < 1e-9, sol["pose"]
 
 
 def test_crank_ik_refuses_out_of_reach(rig_json):
     with pytest.raises(ValueError, match="out of reach"):
-        CrankIK(rig_json).solve([0, 0, 200, 0, 0, 0], np.zeros(6))
+        CrankIK(rig_json).solve([0, 0, 200, 0, 0, 0])
 
 
 def test_pose_of_inverts_pose_rotation():

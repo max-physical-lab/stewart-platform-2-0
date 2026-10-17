@@ -7,8 +7,10 @@
 //   A          crank angle from the RUS distance equation,
 //   Rc,R1      lower U-joint aims the rod at the upper center (Paden–Kahan 2),
 //   Rr,R2,R3   upper gimbal matches the platform orientation (PK 2 + PK 1).
-// Each subproblem has two branches; the one nearest the previous q is kept,
-// so motion is continuous. The gimbal locks only where the rod lines up with
+// Each subproblem has two branches. The crank's is kept by name (solveQ's
+// `branch`, home's; the two meet only where the leg is fully stretched); the
+// gimbals keep the one nearest the previous q, so motion is continuous. The
+// gimbal locks only where the rod lines up with
 // R3 (the plate normal once the mount is bolted on): far from it at home
 // (rig.json legs[].check.home_Rr_vs_R3_deg).
 import { add, apply, compose, cross, dot, mul3, mv3, norm, rot, rotDist, scale,
@@ -76,10 +78,19 @@ export function makeLeg(spec) {
 
   // Joint vector putting the mount body at Tt (relative to its CAD placement).
   // Returns a fresh q; on failure ok=false and q is a copy of prev.
-  function solveQ(Tt, prev) {
+  // branch: the crank branch to stay on (−1: base − d, +1: base + d; null:
+  // the one nearest prev). The two meet only where the leg cannot reach any
+  // farther, so a branch is kept by name: `flip` reports that the other one
+  // is nearer prev — the step passed close to that singularity, and a
+  // nearest-angle choice would have changed branch without a trace.
+  function solveQ(Tt, prev, branch = null) {
     const fail = { q: [...prev], ok: false, posErr: Infinity, rotErr: Infinity };
-    const th = nearest(crankAngles(Tt), [prev[0]]);
-    if (!th) return fail;
+    const cands = crankAngles(Tt);
+    if (!cands.length) return fail;
+    const near = nearest(cands, [prev[0]]);
+    const th = branch ? cands[branch > 0 ? 1 : 0] : near;
+    const gap = (c) => Math.abs(wrap(c[0] - prev[0]));
+    const flip = gap(th) > gap(near) + 1e-12;
     const Tc = screw(A.p, A.w, th[0]);
     const aim = unit(sub(apply(Tt, upper), apply(Tc, lower)));
     const lo = nearest(pk2(Rc.w, R1.w, d0, mv3(tr3(Tc.R), aim)), prev.slice(1, 3));
@@ -94,7 +105,8 @@ export function makeLeg(spec) {
     const Tm = forward(q)[5]; // closure: mount body vs platform
     const posErr = norm(sub(apply(Tm, upper), apply(Tt, upper)));
     const rotErr = rotDist(Tt.R, Tm.R);
-    return { q, ok: posErr < POS_TOL_MM && rotErr < ROT_TOL_RAD, posErr, rotErr };
+    return { q, ok: posErr < POS_TOL_MM && rotErr < ROT_TOL_RAD, posErr, rotErr,
+      branch: th === cands[1] ? 1 : -1, flip };
   }
 
   return { joints, forward, solveQ };

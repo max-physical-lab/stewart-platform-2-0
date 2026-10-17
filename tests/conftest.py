@@ -10,11 +10,21 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "web" / "assets"
 
 
-def _built(name: str) -> Path:
+def _built(name: str, by: str = "npm run build") -> Path:
     path = ASSETS / name
     if not path.exists():
-        pytest.fail(f"{path} missing: run `npm run build` first")
+        pytest.fail(f"{path} missing: run `{by}` first")
     return path
+
+
+@pytest.fixture(scope="session")
+def joint_limits_json() -> dict:
+    return json.loads(_built("joint_limits.json", "npm run limits").read_text())
+
+
+@pytest.fixture(scope="session")
+def motion_space_json() -> dict:
+    return json.loads(_built("motion_space.json", "npm run space").read_text())
 
 
 @pytest.fixture(scope="session")
