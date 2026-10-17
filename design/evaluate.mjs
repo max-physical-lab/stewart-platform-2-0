@@ -24,7 +24,7 @@ export const CLEAR = 1.5; // mm, minimum part clearance (deliberate gaps are 2 m
 // A study result's coverage fields: evaluate()'s output + the bisection depth it ran with.
 export const COVERAGE = ['valid', 'faults', 'sMin', 'sMean', 'sigmaMinWorst', 'kappaWorst', 'home', 'rays', 'refine'];
 const L = 100; // mm, characteristic length for rotations
-const S_MAX = 1.5, STEP = 0.1; // walk; then `refine` bisections: s resolution STEP/2^refine
+export const S_MAX = 1.5, STEP = 0.1; // walk; then `refine` bisections: s resolution STEP/2^refine
 
 // 12 axis directions + 20 seeded random combined ones (unit, normalized space).
 export function directions(n = 20, seed = 11) {
@@ -82,16 +82,16 @@ const onPlate = (name) => name.startsWith('platform/') || /^legs\/leg_\d+\/mount
 const cls = ({ kind, a, b }) => (kind !== 'joint' && (DESIGN_KINDS.has(kind) || onPlate(a) || onPlate(b)) ? 'design' : 'range');
 
 // First violated constraint at pose (null if fine); design faults first.
-function violation(P, C, rig, limits, pose) {
+export function violation(P, C, rig, limits, pose, clear = CLEAR) {
   const r = P.solve(pose);
   if (!r.ok) {
     const bad = r.legs.flatMap((l, i) => (l.ok ? [] : [i]));
     const jump = r.legs.some((l) => l.jump);
     return { type: jump ? 'branch' : 'reach', cls: jump ? 'design' : 'range', legs: bad };
   }
-  const rep = C.check(poseState(rig, r), { margin: CLEAR, limits });
+  const rep = C.check(poseState(rig, r), { margin: clear, limits });
   const hits = [...rep.collisions].sort((x, y) => (cls(y) === 'design') - (cls(x) === 'design'));
-  const near = rep.near.filter((n) => n.d < CLEAR).sort((x, y) => (cls(y) === 'design') - (cls(x) === 'design'));
+  const near = rep.near.filter((n) => n.d < clear).sort((x, y) => (cls(y) === 'design') - (cls(x) === 'design'));
   const c = hits[0], n = near[0];
   if (c && (cls(c) === 'design' || !n || cls(n) !== 'design')) {
     return c.kind === 'joint'
@@ -115,33 +115,39 @@ export function reclassify(res) {
   return { ...res, home, rays, faults, valid: !home?.violation && faults === 0 };
 }
 
+// One ray from home (home = the home violation, null if clear): walk out in
+// STEP until the first violation, then `refine` bisections; the stop is the
+// violation at the last violated sample. Stability at s = 0.5 and 1.
+export function walk(P, C, rig, limits, d, home, { refine = 3, half = HALF, clear = CLEAR } = {}) {
+  P.reset();
+  const at = (s) => d.map((v, i) => v * s * half[i]);
+  let ok = 0, stop = home;
+  const stab = [];
+  if (!home) {
+    for (let s = STEP; s <= S_MAX + 1e-9; s += STEP) {
+      const v = violation(P, C, rig, limits, at(s), clear);
+      if (v) { stop = v; break; }
+      ok = s;
+      if (Math.abs(s - 0.5) < 1e-9 || Math.abs(s - 1) < 1e-9) stab.push(jacobian(P, at(s)));
+    }
+    if (stop) {
+      let lo = ok, hi = ok + STEP;
+      for (let k = 0; k < refine; k++) {
+        P.reset(); P.solve(at(lo));
+        const mid = (lo + hi) / 2, v = violation(P, C, rig, limits, at(mid), clear);
+        if (v) { hi = mid; stop = v; } else lo = mid;
+      }
+      ok = lo;
+    }
+  }
+  return { dir: d, s: ok, stop, stab };
+}
+
 export function evaluate(rig, C, limits, dirs = directions(), { refine = 3 } = {}) {
   const P = makePlatform(rig);
   const home = violation(P, C, rig, limits, [0, 0, 0, 0, 0, 0]);
   const homeJ = jacobian(P, [0, 0, 0, 0, 0, 0]);
-  const rays = dirs.map((d) => {
-    P.reset();
-    const at = (s) => d.map((v, i) => v * s * HALF[i]);
-    let ok = 0, stop = home, stab = [];
-    if (!home) {
-      for (let s = STEP; s <= S_MAX + 1e-9; s += STEP) {
-        const v = violation(P, C, rig, limits, at(s));
-        if (v) { stop = v; break; }
-        ok = s;
-        if (Math.abs(s - 0.5) < 1e-9 || Math.abs(s - 1) < 1e-9) stab.push(jacobian(P, at(s)));
-      }
-      if (stop) {
-        let lo = ok, hi = ok + STEP;
-        for (let k = 0; k < refine; k++) {
-          P.reset(); P.solve(at(lo));
-          const mid = (lo + hi) / 2, v = violation(P, C, rig, limits, at(mid));
-          if (v) { hi = mid; stop = v; } else lo = mid;
-        }
-        ok = lo;
-      }
-    }
-    return { dir: d, s: ok, stop, stab };
-  });
+  const rays = dirs.map((d) => walk(P, C, rig, limits, d, home, { refine }));
   const stab = [homeJ, ...rays.flatMap((r) => r.stab)];
   const faults = rays.filter((r) => r.stop?.cls === 'design');
   return {

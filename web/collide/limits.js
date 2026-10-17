@@ -43,8 +43,10 @@ function edge(C, rig, leg, j, dir) {
 }
 
 // -> table[leg][joint] = {joint, min: {q,a,b}|null, max: {q,a,b}|null} (deg).
-export function sweepLimits(C, rig, log = () => {}) {
+// which(leg, j): sweep only those joints (the others are left undefined).
+export function sweepLimits(C, rig, log = () => {}, which = () => true) {
   return rig.legs.map((_, leg) => rig.chain.map((name, j) => {
+    if (!which(leg, j)) return undefined;
     const r = { joint: name, min: edge(C, rig, leg, j, -1), max: edge(C, rig, leg, j, +1) };
     log(leg, r);
     return r;
