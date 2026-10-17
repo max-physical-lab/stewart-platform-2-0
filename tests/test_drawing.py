@@ -1,0 +1,108 @@
+"""Plate cutting drawing (twin/drawing.py): profile extraction, the PDF read back
+by an independent parser (pypdf + dense Bézier sampling), and the hand-made
+drawing of the CAD plate reproduced (~10 s, loads the CAD)."""
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+from build123d import Align, Box, Cylinder, Pos
+from pypdf import PdfReader
+
+from twin.catalog import build_catalog
+from twin.drawing import MARGIN, drawing, pdf, profile, write
+from twin.step_parts import load_parts
+
+ROOT = Path(__file__).resolve().parent.parent
+HAND_MADE = ROOT / "tests" / "fixtures" / "cad_plate_220mm.pdf"  # the user's drawing of the CAD plate
+PT = 25.4 / 72
+
+
+def read(path: Path) -> tuple[float, list[dict]]:
+    """Page side (mm) and every stroked path as a circle: center (page-centered,
+    mm) and radius from its on-curve points, and the largest radial error of
+    the curve sampled densely."""
+    page = PdfReader(path).pages[0]
+    w, h = float(page.mediabox.width) * PT, float(page.mediabox.height) * PT
+    assert w == pytest.approx(h)
+    ops = page.get_contents().get_data().decode("latin1")
+    assert " cm" not in ops.replace("1 0 0 1 0 0 cm", "")  # coordinates are page coordinates
+    out, nums, path = [], [], []
+    for tok in ops.split():
+        if tok in ("m", "c"):
+            v = np.array(nums[-2 if tok == "m" else -6:]).reshape(-1, 2) * PT
+            path.append(v if tok == "m" else np.vstack([path[-1][-1:], v]))
+            nums = []
+        elif tok == "S":
+            on = np.array([seg[-1] for seg in path])
+            c = on.mean(0) if not np.allclose(on[0], on[-1]) else on[1:].mean(0)
+            r = np.linalg.norm(on - c, axis=1).mean()
+            t = np.linspace(0, 1, 64)[:, None]
+            curve = np.vstack([(1 - t) ** 3 * p[0] + 3 * (1 - t) ** 2 * t * p[1] + 3 * (1 - t) * t ** 2 * p[2] + t ** 3 * p[3]
+                               for p in path[1:]])
+            out.append({"c": c - w / 2, "r": r, "err": np.abs(np.linalg.norm(curve - c, axis=1) - r).max()})
+            path, nums = [], []
+        else:
+            try:
+                nums.append(float(tok))
+            except ValueError:
+                nums = []
+    return w, out
+
+
+def plate(holes, R=50.0, t=6.0):
+    p = Pos(0, 0, 10) * Cylinder(R, t, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    for x, y, r in holes:
+        p -= Pos(x, y, 10) * Cylinder(r, t, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    return p.solids()[0]
+
+
+HOLES = [[10.0, 20.0, 1.8], [-30.0, 5.0, 2.5], [0.0, -40.0, 1.8]]
+
+
+def test_profile_of_a_flat_plate():
+    p = profile(plate(HOLES))
+    assert p["thickness"] == pytest.approx(6.0)
+    assert p["outline"] == pytest.approx([0, 0, 50])
+    got = sorted(map(tuple, np.round(p["holes"], 9)))
+    assert got == pytest.approx(sorted(map(tuple, HOLES)))
+
+
+@pytest.mark.parametrize("cut", [
+    Pos(10, 20, 13) * Cylinder(1.8, 3, align=(Align.CENTER, Align.CENTER, Align.MIN)),  # blind hole
+    Pos(0, 0, 14) * Box(20, 20, 2, align=(Align.CENTER, Align.CENTER, Align.MIN)),  # pocket
+    Pos(50, 0, 10) * Cylinder(4, 6, align=(Align.CENTER, Align.CENTER, Align.MIN)),  # notch in the rim
+])
+def test_what_a_profile_cannot_describe_is_refused(cut):
+    solid = (plate([]) - cut).solids()[0]
+    with pytest.raises(ValueError):
+        profile(solid)
+
+
+def test_pdf_is_true_to_scale(tmp_path):
+    p = profile(plate(HOLES))
+    f = tmp_path / "p.pdf"
+    f.write_bytes(pdf(drawing(p, rotate=30.0)))
+    side, got = read(f)
+    assert side == pytest.approx(2 * (50 + MARGIN))
+    a = np.radians(30)
+    rot = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+    want = [(np.zeros(2), 50.0)] + [(rot @ np.array(h[:2]), h[2]) for h in HOLES]
+    assert len(got) == len(want)
+    for g in got:
+        c, r = min(want, key=lambda w: np.linalg.norm(w[0] - g["c"]))
+        assert np.linalg.norm(g["c"] - c) < 1e-3 and abs(g["r"] - r) < 1e-3
+        assert g["err"] < 1e-5 * r + 1e-4  # the drawn curve, not just its anchors, is the circle
+
+
+def test_reproduces_the_hand_made_drawing_of_the_cad_plate(tmp_path):
+    parts = load_parts(ROOT / "cad" / "simplified.step")
+    names = build_catalog(parts)["parts"]
+    cad = next(p for p in parts if names[p.id]["name"] == "platform/moving_plate")
+    f = tmp_path / "cad.pdf"
+    write(cad.solid, f)
+    (_, mine), (_, theirs) = read(f), read(HAND_MADE)
+    assert len(mine) == len(theirs) == 19
+    for g in theirs:
+        m = min(mine, key=lambda k: np.linalg.norm(k["c"] - g["c"]))
+        assert np.linalg.norm(m["c"] - g["c"]) < 1e-3 and abs(m["r"] - g["r"]) < 1e-3

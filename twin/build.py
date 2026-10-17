@@ -4,7 +4,8 @@
 
 With cad/plate_design.json present, the moving plate is replaced by the
 designed one (twin/plate.py) and also written to cad/out/moving_plate.step
-for import into Shapr3D; its crank extension "e" (mm, needs the gearbox)
+for import into Shapr3D, with its 1:1 cutting drawing moving_plate.pdf
+(twin/drawing.py); its crank extension "e" (mm, needs the gearbox)
 moves every crank chain out along its motor axis (twin/extension.py). With cad/full_gearbox.step present, every leg gets
 the detailed belt gearbox (twin/drive.py) and rig.json its spec.
 
@@ -24,6 +25,7 @@ from build123d import export_step
 
 from . import gearbox
 from .catalog import build_catalog
+from .drawing import drawing, pdf, profile
 from .drive import group_inertia, install
 from .extension import extend, hub_radius
 from .glb import write_glb
@@ -36,6 +38,7 @@ ASSETS = ROOT / "web" / "assets"
 DEFAULT_STEP = ROOT / "cad" / "simplified.step"
 PLATE_DESIGN = ROOT / "cad" / "plate_design.json"
 PLATE_STEP = ROOT / "cad" / "out" / "moving_plate.step"
+PLATE_PDF = PLATE_STEP.with_suffix(".pdf")
 GEARBOX_STEP = ROOT / "cad" / "full_gearbox.step"
 
 
@@ -103,8 +106,10 @@ def main(argv: list[str]) -> None:
     if design:  # before any asset is written: a failure here leaves nothing half-done
         PLATE_STEP.parent.mkdir(parents=True, exist_ok=True)
         plate = next(p for p in parts if catalog["parts"][p.id]["name"] == "platform/moving_plate")
+        sheet = pdf(drawing(profile(plate.solid)))
         if not export_step(plate.solid, str(PLATE_STEP)):
             raise RuntimeError(f"STEP export failed: {PLATE_STEP}")
+        PLATE_PDF.write_bytes(sheet)
     write_glb(parts, ASSETS / "model.glb")
     (ASSETS / "catalog.json").write_text(json.dumps(cat_json, ensure_ascii=False, indent=1))
     (ASSETS / "rig.json").write_text(json.dumps(_plain(rig), indent=1))

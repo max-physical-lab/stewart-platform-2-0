@@ -8,6 +8,7 @@ cad/simplified.step ──(Shapr3D 匯出, AP242)
    │  twin/rig.py          每腿 6 個關節軸、lower/upper 中心、曲柄長/連桿長；剛體歸屬；home
    │  twin/mating.py       頂座 3 孔 ↔ 頂板孔三角形：螺栓鎖合變換
    │  twin/plate.py        有 cad/plate_design.json 時，依設計重新佈置頂板（並輸出 cad/out/moving_plate.step）
+   │  twin/drawing.py      頂板 1:1 切割圖 cad/out/moving_plate.pdf（外圓 + 通孔，格式同手繪的 CAD 頂板圖；只接受等厚、直通孔的頂板）
    │  twin/gearbox.py      cad/full_gearbox.step：零件角色、齒數（齒形 FFT）、各級比、軸線、配準（可含反射）
    │  twin/drive.py        把齒輪箱裝到每一腿（取代簡化的 drive/gearbox）；轉動群組、輸出軸承位置 → rig.json
    │  twin/extension.py    設計的曲柄延伸 e（裝好齒輪箱後，要輸出 hub 半徑）：整條腿鏈沿 A 外移 + 墊片

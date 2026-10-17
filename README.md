@@ -27,7 +27,7 @@ Viewer 是**純觀看**的：頁面上沒有任何互動元件，由 agent 透�
 | closed-form IK + 分支追蹤 | 六腿閉合驗證：位置 1e-6 mm、旋轉 1e-5 rad；連續性測試 |
 | 頂座鎖上頂板（螺栓孔約束） | 殘差 0 mm；R3 垂直 |
 | 零件級碰撞偵測 + 關節極限 + 視覺檢查 | `twin.inspect(pose)`、`npm run collide`、`npm run limits` |
-| 頂板重新設計（原設計同對腿在 home 互撞） | r=117.5 mm、β=8.9°、曲柄延伸 e=5 mm、頂板 Ø274.4：最小的無碰撞 β（剛性最高，間隙 ≥1.5 mm；0.1°、212 條射線確認），剛性為 β=29° 設計的 ×7.5 / ×6.8、最差方向工作空間 0.52；選法與數字見 [`docs/mechanics.md`](docs/mechanics.md) §5；STEP：`cad/out/moving_plate.step` |
+| 頂板重新設計（原設計同對腿在 home 互撞） | r=117.5 mm、β=8.9°、曲柄延伸 e=5 mm、頂板 Ø274.4：最小的無碰撞 β（剛性最高，間隙 ≥1.5 mm；0.1°、212 條射線確認），剛性為 β=29° 設計的 ×7.5 / ×6.8、最差方向工作空間 0.52；選法與數字見 [`docs/mechanics.md`](docs/mechanics.md) §5；STEP：`cad/out/moving_plate.step`；1:1 切割圖：`cad/out/moving_plate.pdf` |
 | 1:16 皮帶齒輪箱裝上六腿 | 由 `cad/full_gearbox.step` 量出 GT2 20→80→20→80、中心距 60 mm；奇數腿鏡像；viewer 中馬達輪 16×、中間軸 4× 跟著曲柄轉 |
 | SERVO42D 位置模式模型 | 擬合 bench 數據（步階 RMS 7.1 %，正弦追蹤增益誤差 ≤ 3 %）→ `web/assets/servo.json` |
 | 馬達 → 平台完整模擬 | F5 串流 → 六顆伺服 → 齒輪箱 → 閉鏈剛體動力學 → FK；`npm run sim`、`twin.simulate('sway')`；結論見 [`docs/mechanics.md`](docs/mechanics.md) |
