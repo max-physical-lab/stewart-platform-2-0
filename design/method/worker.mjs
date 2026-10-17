@@ -31,7 +31,7 @@ import { jacobian, violation, walk } from '../evaluate.mjs';
 import { crankStiffness, fullModel, stiffness, stiffnessEach } from '../fullmodel.mjs';
 import { loadScene } from '../scene.mjs';
 import { strip } from './pairs.mjs';
-import { makeOps, materialize, shapeOf } from './ops.mjs';
+import { makeOps, materialize, PARAMS, shapeOf } from './ops.mjs';
 import { ikRoot, rootRay } from './rays.mjs';
 import { minimize } from './sphere.mjs';
 import { designKey } from './spec.mjs';
@@ -47,14 +47,15 @@ const KEEP = 12, designs = new Map(); // key -> {d, C, P, limits, home: {clear -
 const HOME = [0, 0, 0, 0, 0, 0];
 
 function get(design, table) {
-  const key = designKey(design);
+  const key = designKey(design), same = PARAMS.filter((k) => k in design).map((k) => `${k}=${design[k]}`).join('/'); // exact values
   if (designs.has(key)) {
     const x = designs.get(key);
+    if (x.same !== same) throw new Error(`worker: ${same} and ${x.same} share a key (evaluator.mjs gives every task its key's design)`);
     designs.delete(key); designs.set(key, x); // most recent last
     return x;
   }
   const d = ops.build(design);
-  const x = d.infeasible ? d : { d, C: null, P: makePlatform(d.rig), home: new Map(),
+  const x = d.infeasible ? { ...d, same } : { d, C: null, P: makePlatform(d.rig), home: new Map(), same,
     limits: makeLimits({ signature: legSignature(d.rig), table: table ?? BUILT }, d.rig) };
   designs.set(key, x);
   if (designs.size > KEEP) designs.delete(designs.keys().next().value);

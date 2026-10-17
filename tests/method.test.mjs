@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { KEYS_ONLY, SOURCES } from '../design/method/cache.mjs';
 import { decide } from '../design/method/decide.mjs';
 import { makeSearch } from '../design/method/search.mjs';
+import { keyDesign, makeEvaluator } from '../design/method/evaluator.mjs';
 import { canonical, designKey, lattice, normalize, specHash } from '../design/method/spec.mjs';
 import { withRays } from './fake_rays.mjs';
 
@@ -44,6 +45,36 @@ test('lattices land on decimal values; specs are normalized, checked and hashed'
   assert.equal(s.fidelity.screen.method, 'root');
   assert.equal(s.fidelity.screen.verify, 0.25);
   assert.equal(designKey({ r: 117.5, beta: 8.9, e: 5, baseline: true }), 'beta=8.900000/e=5.000000/r=117.500000');
+});
+
+// The built twin of docs/mechanics.md §7.4: its r and β share the key of the
+// lattice point r 117.5, β 8.9.
+const TWIN = { r: 117.49999996365177, beta: 8.900000008421681, e: 5 };
+test('keyDesign: the design a key names, the built value where the key is the built one', () => {
+  const lattice = { r: 117.5, beta: 8.9, e: 5 }, noise = { r: 117.50000000000001, beta: 8.900000000000002, e: 5.0000004 };
+  assert.deepEqual(keyDesign(lattice, TWIN), TWIN, 'the lattice point is the built twin');
+  assert.deepEqual(keyDesign(noise, TWIN), TWIN);
+  assert.deepEqual(keyDesign({ r: 120.00000004, beta: 9.1, baseline: true }, TWIN), { r: 120, beta: 9.1, baseline: true }, 'others: 6 decimals; not a parameter: kept');
+  assert.deepEqual(keyDesign({ r: 117.4999994, beta: 8.9 }, TWIN), { r: 117.499999, beta: TWIN.beta }, 'per parameter');
+  assert.deepEqual(keyDesign(lattice, null), lattice, 'no built twin: 6 decimals');
+  for (const d of [lattice, noise, { r: 92.5, beta: 23.400000000000002, e: 4.9999996 }, TWIN]) {
+    assert.equal(designKey(keyDesign(d, TWIN)), designKey(d), 'same key');
+    assert.deepEqual(keyDesign(keyDesign(d, TWIN), TWIN), keyDesign(d, TWIN), 'a fixed point');
+  }
+  assert.throws(() => keyDesign({ r: NaN }, TWIN), /design r/);
+});
+
+// The evaluator hands the pool its key's design, so the results cached under
+// a key are of one geometry whichever design asked first.
+test('every evaluator task carries the design its key names', async () => {
+  const tasks = [], m = new Map();
+  const pool = { size: 1, cancel() {}, run: async (t) => { tasks.push(t); return t.kind === 'home' ? { home: { violation: null }, plateRadius: 1 } : { stiffness: t.poses.map(() => ({ stiffT: 1, stiffR: 1 })) }; } };
+  const cache = { get: (k) => m.get(JSON.stringify(k)), set: (k, v) => m.set(JSON.stringify(k), v) };
+  const ev = makeEvaluator({ pool, cache, spec: normalize(SPEC, TWIN), built: TWIN, legs: 6 });
+  await ev.home({ r: 117.5, beta: 8.9, e: 5 });
+  await ev.home(TWIN); // the same key: cached
+  await ev.stiffEach({ r: 120.0000001, beta: 9, e: 5 }, [[0, 0, 0, 0, 0, 0]]);
+  assert.deepEqual(tasks.map((t) => [t.kind, t.design]), [['home', TWIN], ['stiffness', { r: 120, beta: 9, e: 5 }]]);
 });
 
 // Synthetic world: b*(r) = smallest β with chord 2r·sin β >= 36.4 mm (≈ the

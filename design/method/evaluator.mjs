@@ -25,10 +25,12 @@
 //       s_min the continuous minimum lies
 // A stretched design (ops.mjs shapeOf) first gets its re-swept joint limits
 // (once per leg shape, a pool task per leg, cached); its tasks carry that table.
+// Every task gets the design its key names (keyDesign): the results cached
+// under a key are of one geometry, whichever design asked first.
 import { createHash } from 'node:crypto';
 import { directions } from '../evaluate.mjs';
 import { reachPoses } from '../fullmodel.mjs';
-import { shapeOf } from './ops.mjs';
+import { PARAMS, shapeOf } from './ops.mjs';
 import { designKey } from './spec.mjs';
 
 const r9 = (v) => v.map((x) => +x.toFixed(9));
@@ -45,6 +47,17 @@ export function summarize(home, rays) {
     sigmaMinWorst: Math.min(...stab.map((x) => x.sigmaMin)), kappaWorst: Math.max(...stab.map((x) => x.kappa)),
   };
 }
+
+// The design its key (spec.mjs designKey: 6 decimals) names: a parameter
+// whose key is the built twin's takes the built value, any other its 6
+// decimals. A function of the key alone, so the designs sharing a key are one
+// geometry. Here, not in spec.mjs (keys only): it shapes the cached values.
+export const keyDesign = (d, built) => Object.fromEntries(Object.entries(d).map(([k, v]) => {
+  if (!PARAMS.includes(k)) return [k, v];
+  if (!Number.isFinite(v)) throw new Error(`design ${k}: ${v}`);
+  const x = v.toFixed(6);
+  return [k, built?.[k] !== undefined && built[k].toFixed(6) === x ? built[k] : +x];
+}));
 
 // built: the built twin's parameters (ops.mjs builtParams), legs: its leg count.
 export function makeEvaluator({ pool, cache, spec, built, legs, log = () => {} }) {
@@ -63,6 +76,7 @@ export function makeEvaluator({ pool, cache, spec, built, legs, log = () => {} }
 
   const sweeps = new Map(); // leg shape -> Promise of its joint-limit table
   function limits(design) {
+    design = keyDesign(design, built);
     const sh = built && shapeOf(design, built);
     if (!sh) return null;
     const key = ['limits', sh.key, design.e ?? built.e];
@@ -82,8 +96,8 @@ export function makeEvaluator({ pool, cache, spec, built, legs, log = () => {} }
     return sweeps.get(key.join());
   }
   const run = async (task, opts) => {
-    const table = await limits(task.design);
-    return pool.run(table ? { ...task, limits: table } : task, opts);
+    const t = { ...task, design: keyDesign(task.design, built) }, table = await limits(t.design);
+    return pool.run(table ? { ...t, limits: table } : t, opts);
   };
 
   async function home(design) {
