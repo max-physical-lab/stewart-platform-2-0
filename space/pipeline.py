@@ -163,7 +163,7 @@ def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=None)
                   f"cone {r['cone']:.2f}° (φ {r['worst']['phi']}°: {stop_text(r['worst']['stop'])}), "
                   f"area {r['area']:.0f} deg²", f"{r['ms'] / 1000:.1f} s", flush=True)
         z1 = best(bases)["z0"]
-        fine = [pool.submit(_base, z1 + d) for d in (-2.5, -1.25, 1.25, 2.5) if z1 + d >= 0]
+        fine = {z1 + d: pool.submit(_base, z1 + d) for d in (-2.5, -1.25, 1.25, 2.5) if z1 + d >= 0}
         results = []
         for task, fut in ext.items():
             try:
@@ -181,7 +181,7 @@ def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=None)
             futs = [pool.submit(_extreme, *o, seed) for o, seed in jobs]
             return [_result(f, f"seeded task {_label(*o)}") for f, (o, _) in zip(futs, jobs)]
         results = reseed(results, nodes, G, seeded, lambda o: _label(*o))
-        bases = sorted(bases + [_result(f, "home base (fine)") for f in fine], key=lambda r: r["z0"])
+        bases = sorted(bases + [_result(f, f"home base z0 {z}") for z, f in fine.items()], key=lambda r: r["z0"])
     except BaseException:
         pool.shutdown(wait=False, cancel_futures=True)  # not minutes of the other tasks first
         raise

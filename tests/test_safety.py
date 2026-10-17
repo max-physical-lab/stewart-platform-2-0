@@ -86,7 +86,7 @@ def test_the_way_out_ratchets_and_lets_go_of_what_it_rests_on():
     assert not any(slide.feed(_rep(d)) for d in [-0.05, -0.052, 0.3])
     deeper = Exit(1.5)  # pressed into what it rests on: refused at once (its depth, report's d < 0, is ratcheted)
     assert deeper.feed(_rep(-0.05)) is None
-    assert "presses in (0.065 mm deep, at most 0.060)" in (deeper.feed(_rep(-0.065)) or "")
+    assert "reads deeper (0.065 mm in, at most 0.060" in (deeper.feed(_rep(-0.065)) or "")
     stuck = Exit(1.5)  # the depth is a lower bound, monotone only while shallow: SEPARATE still bounds a contact
     assert not any(stuck.feed(_rep(-0.05)) for _ in range(SEPARATE))
     assert "does not come off" in (stuck.feed(_rep(-0.05)) or "")

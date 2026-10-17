@@ -28,7 +28,7 @@ def image(g, r: dict) -> dict:
 
 
 def name(r: dict, label) -> str:
-    """Which result or node: unique (a seeded result names what it came from)."""
+    """Which result or node (a seeded result names what it came from; the pipeline labels every node)."""
     if "label" in r:
         return r["label"]
     if "objective" not in r:

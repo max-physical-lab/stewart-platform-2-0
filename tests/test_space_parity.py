@@ -103,7 +103,7 @@ def test_report_is_the_js_servers():
                 continue
             pa, pb = ({(p["a"], p["b"]): p["d"] for p in r["pairs"]} for r in (a, b))
             assert pa.keys() == pb.keys(), (pose, set(pa) ^ set(pb))
-            # the JS says 0 for any contact; the Python how deep (−d, Collider.depth), at least 0
+            # the JS says 0 for any contact; the Python how deep (−d, space/depth.py), at least 0
             assert all(pb[k] <= 0 if pa[k] == 0 else abs(pa[k] - pb[k]) < 1e-4 for k in pa), pose  # float32 meshes
             deep += sum(pb[k] < -1e-3 for k in pa if pa[k] == 0)
             ja, jb = ({(j["leg"], j["joint"]): j["past"] for j in r["joints"]} for r in (a, b))

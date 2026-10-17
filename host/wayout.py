@@ -59,7 +59,7 @@ def closing(best: dict, now: dict, margin: float | None = None) -> str | None:
                 return f"{what} closes in"
         elif v > best[k] + tol:
             if k[0] == "pair" and margin is not None and v > margin:
-                return f"{what} presses in ({v - margin:.3f} mm deep, at most {max(0.0, best[k] + tol - margin):.3f})"
+                return f"{what} reads deeper ({v - margin:.3f} mm in, at most {max(0.0, best[k] + tol - margin):.3f}: a lower bound)"
             unit = "mm short" if k[0] == "pair" else "deg past"
             return f"{what} closes in ({v:.3f} {unit}, at most {best[k] + tol:.3f})"
     return None
