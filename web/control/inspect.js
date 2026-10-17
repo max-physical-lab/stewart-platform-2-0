@@ -1,4 +1,5 @@
-// Collision and visibility cards of the user's control page.
+// Collision card and the Show controls (the System panel's: system.js) of
+// the user's control page.
 // Collision: the target pose (the ghost) checked on its own IK
 // (collide/view.js report: parts, joint limits, near misses), on demand or
 // after every settled move, and shown as a heat map at the target (heat.js);
@@ -7,7 +8,7 @@
 // shown result is dropped when the target moves. Show: one subsystem alone
 // (the others hidden or ghosted), or a part picked on the model (pick.js).
 import { makeHeat } from './heat.js';
-import { button, buttons, card, checkbox, el, note, select } from './ui.js';
+import { button, buttons, checkbox, el, foldable, note, select, wide } from './ui.js';
 
 const GHOST = 0.12;
 // 'legs/leg_1/rod/end_plate_a' -> ['L1', 'rod/end_plate_a']
@@ -102,11 +103,11 @@ export function inspectPanel(app, getPose, { onResult = () => {}, focus = () => 
     applyView();
   }
 
-  const collide = card('Collision (target)', auto.root,
+  const collide = foldable('card', 'Collision (target)', 'stewart.collision', wide(), auto.root,
     buttons(button('Check now', check, true), button('Clear', clear)), result.root, legend, list);
   return {
-    root: [collide, card('Show', show.root, ghosted.root)],
     collide,
+    showControls: [show.root, ghosted.root],
     onPose: clear, // a result must not outlive the target it was for
     onSettle: () => { if (auto.get()) check(); },
     check,

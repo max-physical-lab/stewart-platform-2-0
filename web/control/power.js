@@ -1,4 +1,5 @@
-// Power card (top of the left dock, every mode): the machine's power as the
+// Power card (first of the controls, every mode; it never folds: Stop stays
+// in reach): the machine's power as the
 // host reports it (frame host.power: the firmware's state, each drive's,
 // the fault; host/firmware.py) and its four commands — Enable, Release,
 // Stop (E-stop: F7, braked and holding), Clear (stall trips). Which ones a
@@ -36,7 +37,8 @@ export function powerView(p) {
 
 // send(msg): to the host (link.js).
 export function powerCard(send) {
-  const state = el('span', { class: 'big' }, '–'), say = el('p', { class: 'hint' }, '');
+  // the sentence keeps three lines whatever the state (look/components.css .keep3): the cards below stay put
+  const state = el('span', { class: 'big' }, '–'), say = el('p', { class: 'hint keep3' }, '');
   const legs = el('div', { class: 'legs' });
   const status = note();
   const act = (label, action, title, primary = false) =>
@@ -60,7 +62,7 @@ export function powerCard(send) {
       const v = p ? powerView(p) : { text: '–', tone: '', say: '' };
       state.textContent = v.text;
       state.className = `big ${v.tone}`;
-      say.textContent = v.say;
+      say.textContent = say.title = v.say;
       legs.replaceChildren(...(p?.drives ?? []).map((d, i) => el('span', { class: `leg ${d}`, title: d }, `L${i}`)));
       for (const [a, b] of Object.entries(btn)) b.disabled = !p || !can(a, p);
     },

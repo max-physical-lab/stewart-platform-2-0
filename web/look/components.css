@@ -1,6 +1,7 @@
-/* Components built only from look/tokens.css. Layout regions float over the
-   full-window canvas: .bar (top center pills), .dock-left (light cards),
-   .dock-right / .dock-bottom (dark instrument panels). */
+/* Components built only from look/tokens.css (their kinds: look/kinds.css).
+   Layout regions float over the full-window canvas: .bar (top center pills),
+   .dock-left (the System panel, then the light control cards), .dock-right /
+   .dock-bottom (dark instrument panels). */
 
 /* the hidden attribute wins over any component's display */
 [hidden] { display: none !important; }
@@ -100,7 +101,7 @@ select { font: var(--text-ui-s) var(--font-ui); width: auto; }
 /* ---------- panels (dark instruments) ---------- */
 .panel { background: var(--panel); border: 1px solid var(--panel-line); border-radius: var(--radius-panel);
   color: var(--panel-ink); font: var(--text-data)/1.5 var(--font-mono); padding: 9px 11px 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }
+  box-shadow: var(--panel-shadow); }
 .panel > h2 { color: var(--panel-muted); }
 .panel .muted { color: var(--panel-muted); }
 .panel .big { font-size: var(--text-big); font-weight: 600; letter-spacing: -0.01em; }
@@ -143,10 +144,11 @@ table.grid th:first-child, table.grid td:first-child { text-align: left; padding
 table.grid { table-layout: fixed; }
 table.grid tr:first-child > :first-child { width: var(--label, 8ch); }
 table.grid td, table.grid th { white-space: pre; overflow: hidden; }
-.line, .meter .val, .panel .big { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.line, .meter .val, .big { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
 .line { min-height: 1lh; } /* empty, it keeps its line */
-.keep1, .keep2, .note:is(.keep1, .keep2):empty { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
-  white-space: pre-wrap; }
+.keep1, .keep2, .keep3, .note:is(.keep1, .keep2):empty { display: -webkit-box; -webkit-box-orient: vertical;
+  overflow: hidden; white-space: pre-wrap; }
+.keep3 { height: 3lh; -webkit-line-clamp: 3; }
 .keep2 { height: 2lh; -webkit-line-clamp: 2; }
 .keep1 { height: 1lh; -webkit-line-clamp: 1; }
 .list.hits { height: calc(3 * 1.5em); overflow-y: auto; }
@@ -169,8 +171,7 @@ table.grid td, table.grid th { white-space: pre; overflow: hidden; }
 /* ---------- small screens ----------
    < 980: no room for the pose strip between the side docks (its table is
    ~350 px); < 900: the panels drop to the lower right; < 640 (phone): the
-   controls on top, only the status panel (state, alarms, real-time factor)
-   below the model. */
+   System panel (with the status) and the controls on top, no instruments. */
 @media (max-width: 980px) {
   .dock-bottom { display: none; }
 }
@@ -186,8 +187,7 @@ table.grid td, table.grid th { white-space: pre; overflow: hidden; }
   .pill-group .pill { padding: 3px 8px 4px; }
   .pill-label { padding: 0 3px 0 7px; letter-spacing: 0.04em; }
   .dock-left { width: calc(100vw - 24px); top: 84px; bottom: auto; max-height: 42vh; } /* below two rows of pills */
-  .dock-right { width: calc(100vw - 24px); height: auto; max-height: 28vh; }
-  .dock-right > :not(:first-child) { display: none; }
+  .dock-right { display: none; }
 }
 
 /* lists and tables inside cards */
@@ -203,28 +203,18 @@ table.grid td, table.grid th { white-space: pre; overflow: hidden; }
 .heat-legend .ticks span:last-child { transform: translateX(-100%); }
 .card table.grid { font-size: var(--text-dense); }
 .card table.grid th, .card table.grid td:first-child { color: var(--ink-muted); }
-.card .title { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.card .title h1 { font: 700 var(--text-title) var(--font-ui); margin: 0; }
-.card .title .btn, .card > h2 .btn { padding: 0 8px 1px; }
-/* the title card (control.html): the dock's width open, its title's folded, like the camera
-   window; the hint keeps the open width (100cqi: the dock), so it does not reflow as the card narrows */
-.dock-left > .card:first-child { align-self: flex-start; max-width: 100%; box-sizing: border-box;
-  transition: padding var(--fold-time) var(--fold-ease); }
-.dock-left > .card:first-child:has(.fold.shut) { padding: 7px 10px; }
-.dock-left .hint { width: calc(100cqi - 26px); }
-/* the other cards fold under it (#left-body); the stack's padding keeps their shadows in the clip */
-#left-body { margin-top: calc(-1 * var(--gap)); }
-#left-body > .stack { display: flex; flex-direction: column; gap: var(--gap); padding: var(--gap) 0 18px; }
-/* the picked part's card (control/pick.js), beside the pointer */
-.card.pick { position: fixed; z-index: 4; max-width: 300px; padding: 8px 10px; }
-.card.pick .name { font: 600 var(--text-ui) var(--font-mono); word-break: break-all; }
-.card.pick .muted { color: var(--ink-muted); font-size: var(--text-dense); margin-top: 2px; }
+/* the controls under the System panel; the bottom padding keeps the last shadow in the scroll */
+.dock-left > .stack { display: flex; flex-direction: column; gap: var(--gap); padding-bottom: 18px; }
+/* the picked part's popover (control/pick.js), beside the pointer */
+.pick { position: fixed; z-index: 4; max-width: 300px; padding: 8px 10px; }
+.pick .name { font: 600 var(--text-ui) var(--font-mono); word-break: break-all; }
+.pick .muted { color: var(--ink-muted); font-size: var(--text-dense); margin-top: 2px; }
 
 /* Power card (control/power.js): the machine's state, each drive's, E-stop */
 .card .big { display: block; font-size: var(--text-big); font-weight: 600; letter-spacing: -0.01em; }
 .card .big.fine { color: var(--ok-ink); } .card .big.hot { color: var(--warn-ink); }
 .card .big.alarm { color: var(--bad-ink); } .card .big.cool { color: var(--ink-muted); }
-.legs { display: flex; gap: 4px; margin: 6px 0; }
+.legs { display: flex; gap: 4px; margin: 6px 0; min-height: 18px; } /* empty until the first frame: kept */
 .leg { font: var(--text-dense) var(--font-mono); padding: 1px 5px; border-radius: 4px;
   border: 1px solid var(--card-line); color: var(--ink-muted); }
 .leg.on { color: var(--ok-ink); border-color: var(--ok-ink); }

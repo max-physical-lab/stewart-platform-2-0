@@ -1,10 +1,11 @@
-// Click a part of the model: a small card at the pointer names it (catalog
-// name, id, volume) and offers Isolate — that part alone, through the Show
-// card, so the two never disagree — or Show all. The picked part glows while
-// its card is open. A drag (orbiting) or a second finger is not a click;
-// ghosted and hidden parts are clicked through; a clear body (the acrylic
-// plate, the cover) at its own opacity is a part like any other. Escape or a
-// click on empty space closes. sync(): the Show card changed (the button follows).
+// Click a part of the model: a small popover at the pointer names it
+// (catalog name, id, volume) and offers Isolate — that part alone, through
+// Show (the System panel's), so the two never disagree — or Show all. The
+// picked part glows while it is open. A drag (orbiting) or a second finger
+// is not a click; ghosted and hidden parts are clicked through; a clear body
+// (the acrylic plate, the cover) at its own opacity is a part like any
+// other. Escape or a click on empty space closes. sync(): Show changed (the
+// button follows).
 import { button, el } from './ui.js';
 
 const DRAG = 5; // px: pointer travel that makes a press a drag
@@ -12,7 +13,7 @@ const PICKABLE = 0.5; // opacity below which a part is clicked through, unless i
 const GLOW = 0.35; // emissive intensity of the picked part
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-// show(pattern, label): what the Show card displays (inspect.js); shown(): its pattern.
+// show(pattern, label): what Show displays (inspect.js); shown(): its pattern.
 export function attachPick(app, { show, shown }) {
   const { v, parts } = app, { THREE } = v;
   const canvas = v.renderer.domElement, ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -20,7 +21,7 @@ export function attachPick(app, { show, shown }) {
 
   const name = el('div', { class: 'name' }), meta = el('div', { class: 'muted' });
   const isolate = button('Isolate', () => toggle(), true);
-  const card = el('div', { class: 'card pick', hidden: '' }, name, meta,
+  const card = el('div', { class: 'sys pick', hidden: '' }, name, meta, // about the view: a system popover
     el('div', { class: 'buttons' }, isolate, button('Close', () => close())));
   document.body.append(card);
 

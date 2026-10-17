@@ -24,9 +24,7 @@ export function makeBallDash(right) {
     el('h3', {}, 'Off center', el('span', {}, swatch('cool', 'ball'), swatch('hot', 'host'))),
     chart.root, table, tilt, gap, cam);
   root.hidden = true;
-  const status = right.querySelector('.panel');
-  if (status) status.after(root); // under the status, above Machine
-  else right.append(root);
+  right.prepend(root); // above Machine
   let width = '', tone = '';
 
   return {

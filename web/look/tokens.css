@@ -1,7 +1,8 @@
 /* Design tokens: the single source of every color, radius, shadow and font
    on both pages and in the 3D stage (look/stage.js reads the --stage-* ones).
    Theme: follows the system unless <html data-theme="light|dark"> pins it.
-   Two surfaces: light "cards" (controls) and dark "panels" (instruments).
+   Three surfaces, one per kind of component (look/kinds.css): light "cards"
+   (controls), dark "panels" (instruments), frosted "sys" (the page itself).
    Type: the page is JetBrains Mono throughout; the charts (canvas) are set in
    Computer Modern (CMU Serif). Both pinned on the CDN, SIL OFL. */
 @import url("https://cdn.jsdelivr.net/npm/computer-modern@0.1.2/cmu-serif.css");
@@ -62,6 +63,18 @@
   --sky: #7cc3ee;               /* actual / measured */
   --red: #ef5b52;               /* limit, collision */
   --green: #6cc995;             /* ok */
+  --panel-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+
+  /* kinds of component (look/kinds.css): control (cards: you set it, the
+     accent as targets and commands are), observe (panels: you read it, sky
+     as actual values are), system (the page itself: neutral, on a frosted
+     surface of its own); a floating window lifts higher */
+  --kind-control: var(--accent);
+  --kind-observe: var(--sky);
+  --kind-system: var(--ink-muted);
+  --sys: rgba(226, 229, 235, 0.62); /* cool glass: not a card */
+  --sys-line: rgba(0, 0, 0, 0.1);
+  --float-shadow: 0 2px 6px rgba(0, 0, 0, 0.2), 0 18px 44px rgba(0, 0, 0, 0.35);
 
   /* 3D stage */
   --stage-disc: #8f9aa6;        /* pedestal under the machine */
@@ -104,6 +117,8 @@
     --stage-shadow: 0.45;
     --stage-ghost: #8fc3ea;
     --stage-sky: #2b2d31;
+    --sys: rgba(60, 62, 69, 0.5);
+    --sys-line: rgba(255, 255, 255, 0.09);
   }
 }
 
@@ -133,6 +148,8 @@
   --stage-shadow: 0.45;
   --stage-ghost: #8fc3ea;
   --stage-sky: #2b2d31;
+  --sys: rgba(60, 62, 69, 0.5);
+  --sys-line: rgba(255, 255, 255, 0.09);
 }
 
 html, body {

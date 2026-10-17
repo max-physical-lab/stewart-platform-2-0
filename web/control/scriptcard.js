@@ -2,7 +2,7 @@
 // (host/scripts.py, listed by hello.scripts) — a planned move home first,
 // then the trajectory streamed as written. Run / Stop are host commands;
 // loop runs it again once it has ended. The readout is the panels' (dash.js).
-import { button, buttons, card, checkbox, note, select } from './ui.js';
+import { button, buttons, checkbox, foldable, note, select, wide } from './ui.js';
 
 const LOOP_REST = 0.5; // s held at the end before a loop runs again
 
@@ -26,7 +26,7 @@ export function scriptCard(send) {
   }
 
   return {
-    root: card('Script', pick.root, describe.root, loop.root,
+    root: foldable('card', 'Script', 'stewart.script', wide(), pick.root, describe.root, loop.root,
       buttons(button('Run', run, true), button('Stop', stop)), status.root),
     // hello.scripts: name -> label
     configure(list) {

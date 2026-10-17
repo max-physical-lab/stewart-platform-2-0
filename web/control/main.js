@@ -33,7 +33,7 @@ import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
 import { leader, pending } from './sync.js';
 import { progress, status } from './status.js';
-import { fold, shut } from './ui.js';
+import { systemPanel } from './system.js';
 
 const HOME = [0, 0, 0, 0, 0, 0];
 const MODES = ['idle', 'script', 'stream', 'move', 'balance']; // idle: no mode (the host holds; the machine may be off)
@@ -73,7 +73,7 @@ function build(app, link, first) {
     onSettle: () => inspect.onSettle(),
   });
   const camera = cameraCard(app.v);
-  let pick = null; // attached below: it needs the Show card
+  let pick = null; // attached below: it needs Show (inspect.js)
   const inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus,
     onShow: () => pick?.sync() });
   const move = movePanel({ running: link.up, go: (target, speed) => { lead.sent(); link.send({ type: 'move', target, speed }); },
@@ -81,10 +81,11 @@ function build(app, link, first) {
   const script = scriptCard(link.send);
   const power = powerCard(link.send);
   const catcher = makeCatch(app, { sim: link.sim, right }); // its card in every mode: the ball is the world's
-  const [, showCard] = inspect.root;
   pick = attachPick(app, { show: inspect.show, shown: inspect.shown });
-  left.querySelector('#left-body > .stack').append(power.root, pose.root, move.root, script.root,
-    inspect.collide, catcher.card.root, showCard, camera.root);
+  // the left dock: the System panel (the page itself), then the controls
+  left.prepend(systemPanel(dash.status, inspect.showControls));
+  left.querySelector('.stack').append(power.root, pose.root, move.root, script.root,
+    inspect.collide, catcher.card.root, camera.root);
   centerBetweenDocks(app.v, left, right, bottom);
   catcher.useEye(eyeCam(app)); // floats over everything: placed after the docks
 
@@ -124,11 +125,6 @@ function build(app, link, first) {
         link.sim('timescale', { k: on ? 0.25 : 1 });
       }
     },
-  });
-  // folds to its title like the camera window, but stays docked, and the view stays put; phone: model first
-  fold(document.getElementById('collapse'), 'stewart.left', window.innerWidth >= 640, (on) => {
-    shut(document.getElementById('left-hint'), !on);
-    shut(document.getElementById('left-body'), !on);
   });
   pose.set(HOME);
 

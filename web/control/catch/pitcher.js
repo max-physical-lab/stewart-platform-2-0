@@ -8,7 +8,7 @@
 // DROP); Random draws one uniformly over it. A host without an aimed drop
 // gets a plain {action: 'drop'} (its own). Its face (control/main.js):
 // configure, frame, failed.
-import { button, buttons, el, foldable, note, select, slider } from '../ui.js';
+import { button, buttons, el, foldable, note, select, slider, wide } from '../ui.js';
 
 const RAD = Math.PI / 180;
 
@@ -45,7 +45,7 @@ export function pitcherCard(sim, { onDrop = () => {}, onAim = () => {} } = {}) {
   const kind = select('ball', [], '', (k) => { status.set(''); sim('kind', { kind: k }); aim(); });
   const rows = el('div', {}), random = el('span', {}), hint = el('p', { class: 'hint' });
   const act = (label, action, title) => Object.assign(button(label, () => { status.set(''); sim(action); }), { title });
-  const root = foldable('card', 'Pitcher', 'stewart.pitcher', true, kind.root, rows,
+  const root = foldable('card', 'Pitcher', 'stewart.pitcher', wide(), kind.root, rows,
     buttons(button('Drop', drop, true), random),
     buttons(act('Flick', 'flick', 'kick the ball sideways (400 mm/s)'),
       act('Push', 'push', 'a steady push on the ball for 0.5 s'),

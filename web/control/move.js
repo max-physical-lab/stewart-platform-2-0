@@ -5,7 +5,7 @@
 // Go needs a target that was checked collision-free (the straight path between
 // is not checked); it checks first when the verdict is missing.
 import { num } from './readout.js';
-import { button, buttons, card, note, slider } from './ui.js';
+import { button, buttons, foldable, note, slider, wide } from './ui.js';
 
 // running() -> the host is connected; go(target, speed) sends the move.
 export function movePanel({ running, go: send, getTarget, check }) {
@@ -24,7 +24,7 @@ export function movePanel({ running, go: send, getTarget, check }) {
   }
 
   return {
-    root: card('Move', speed.root, buttons(button('Go', go, true)), status.root, info.root),
+    root: foldable('card', 'Move', 'stewart.move', wide(), speed.root, buttons(button('Go', go, true)), status.root, info.root),
     // collision verdict on the current target (inspect.js onResult)
     verdict: (v) => {
       verdict = v;

@@ -1,5 +1,6 @@
-// The dark instrument panels of the control page (.dock-right, .dock-bottom):
-// what the machine is doing, fed one sample per host frame (control/main.js).
+// The dark instrument panels of the control page (.dock-right, .dock-bottom)
+// and the status (what is happening: its elements go into the System
+// panel, system.js), fed one sample per host frame (control/main.js).
 // Read-only displays; amber = target / command, sky = actual
 // (look/tokens.css).
 //
@@ -69,11 +70,12 @@ function grid(cols, rows, digits, label) {
 
 export function makeDash(right, bottom, { rpmMax, torqueShare }) {
   // ---- status ----
-  // fixed lines (look/components.css): the word, two each of say and detail, one of clock
-  const word = el('div', { class: 'big' }, 'idle'), say = el('div', { class: 'say keep2' }, '');
+  // fixed lines (look/components.css): the word, three of say (the System panel is narrow), two
+  // of detail, one each of clock and alarm; placed by the page (system.js)
+  const word = el('div', { class: 'big' }, 'idle'), say = el('div', { class: 'say keep3' }, '');
   const detail = el('div', { class: 'muted keep2' }, '');
   const clock = el('div', { class: 'muted line' }, ''), alarm = el('div', { class: 'alarm line' }, '');
-  const status = panel('What’s happening', null, word, say, detail, clock, alarm);
+  const status = { word, say, alarm, detail, clock };
 
   // ---- tracking: how far the machine is behind its command and its target ----
   const track = stripChart({ series: [{ color: '--amber' }, { color: '--sky' }], floor: 0.05, unit: 'mm' });
@@ -90,12 +92,12 @@ export function makeDash(right, bottom, { rpmMax, torqueShare }) {
   // ---- per-leg crank table: joint-space tracking ----
   const cranks = grid(['crank °', 'error °', 'motor RPM'], LEGS.map((i) => [`L${i}`, '']), [2, 3, 0], 3);
 
-  // one panel, folded to its title on demand (the status stays in view)
+  // one panel, folded to its title on demand
   const toggle = el('button', { class: 'btn', title: 'collapse / expand' });
   const body = el('div', { class: 'fold' }, el('div', {}, ...tracking, ...drives, section('Cranks'), cranks.root));
   const machine = el('section', { class: 'panel' }, el('h2', {}, 'Machine', toggle), body);
   fold(toggle, 'stewart.machine', true, (on) => shut(body, !on));
-  right.append(status, machine);
+  right.append(machine);
 
   // ---- bottom: pose strip and timeline ----
   const pose = grid(AXES, [['target', 'hot'], ['command', ''], ['actual', 'cool'], ['lag', 'muted']], [2], 8);
@@ -154,5 +156,5 @@ export function makeDash(right, bottom, { rpmMax, torqueShare }) {
     clearTimeout(alarmTimer);
     if (!sticky) alarmTimer = setTimeout(() => { alarm.textContent = ''; }, ALARM_MS);
   }
-  return { update, reset, alert, sticky: () => stuck };
+  return { update, reset, alert, sticky: () => stuck, status };
 }

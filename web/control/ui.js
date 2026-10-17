@@ -107,12 +107,16 @@ export function fold(btn, key, open, onToggle) {
   return set;
 }
 
-// A light card or a dark panel (kind 'card' | 'panel') that folds to its
-// title: the '–' / '+' button in the title (fold), its open state kept under `key`.
+// Not a phone: cards start open (a phone starts with the model, cards folded).
+export const wide = () => window.innerWidth >= 640;
+
+// A light card or a dark panel (kind 'card' | 'panel': control or observe,
+// look/kinds.css) that folds to its title: the '–' / '+' button in the title
+// (fold), its open state kept under `key`. title: text, or nodes (a hint).
 export function foldable(kind, title, key, open, ...children) {
   const toggle = el('button', { class: 'btn', title: 'collapse / expand' });
   const body = el('div', { class: 'fold' }, el('div', {}, ...children));
-  const root = el('section', { class: kind }, el('h2', {}, title, toggle), body);
+  const root = el('section', { class: kind }, el('h2', {}, ...[title].flat(), toggle), body);
   fold(toggle, key, open, (on) => shut(body, !on));
   return root;
 }

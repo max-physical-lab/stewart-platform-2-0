@@ -61,8 +61,10 @@ export function eyeCam(app) {
   const root = el('section', { class: 'panel eyecam' }, title, body);
   document.body.append(root);
 
-  const phone = window.innerWidth < 640; // collapsed, below the two rows of pills
-  const state = { x: 288, y: phone ? 96 : 56, w: 320, open: !phone, fov: cam.fov_deg, ...recall() };
+  // a phone: collapsed, at the bottom left (the docks fill the top; place() keeps it inside)
+  const phone = window.innerWidth < 640;
+  const state = { x: phone ? 12 : 288, y: phone ? window.innerHeight : 56, w: 320, open: !phone, fov: cam.fov_deg,
+    ...recall() };
   view.style.width = `${state.w}px`;
   const place = () => { // inside the window, also after it shrank
     state.x = Math.max(MARGIN, Math.min(state.x, window.innerWidth - root.offsetWidth - MARGIN));

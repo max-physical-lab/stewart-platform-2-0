@@ -5,7 +5,7 @@
 // reachable one. What the target does to the real (simulated) machine is the
 // mode's business (main.js).
 import { num } from './readout.js';
-import { button, buttons, card, el, note, slider } from './ui.js';
+import { button, buttons, el, foldable, note, slider, wide } from './ui.js';
 
 // Slider spans (UI ranges, not geometry): wider than the assumed task space
 // (±25 mm, tilt ±15°, yaw ±20°) so the reach boundary can be explored.
@@ -59,9 +59,8 @@ export function posePanel(app, { drive, onPose = () => {}, onSettle = () => {} }
 
   const title = el('small', {}, '');
   let home = [0, 0, 0, 0, 0, 0]; // the host's (hello.home: the rest pose), pose 0 until it says
-  const root = card('Target pose', ...sliders.map((s) => s.root),
+  const root = foldable('card', ['Target pose', title], 'stewart.pose', wide(), ...sliders.map((s) => s.root),
     buttons(button('Home', () => set(home))), reach.root, table);
-  root.firstChild.append(title);
   return { root, set, apply, pose: () => [...good], hint: (text) => { title.textContent = text; },
     home: (h) => { home = [...h]; } };
 }
