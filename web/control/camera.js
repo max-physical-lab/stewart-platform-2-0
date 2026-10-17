@@ -1,30 +1,61 @@
-// Camera of the user's control page: orbit/pan/zoom (OrbitControls, render
-// on change, no loop), preset views, focusing a point (a collision), and
-// keeping the model centered between the docks that float over the canvas.
+// Camera of the user's pages (control.html, replay.html): orbit/pan/zoom
+// (OrbitControls, render on change, no loop), turning to a view (look:
+// eased, the view cube's, viewcube.js), home, focusing a point (a
+// collision), and keeping the model centered between the docks that float
+// over the canvas.
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { button, buttons, card } from './ui.js';
 
-// Presets: [az, el, dist] as viewer.view (az from +X toward +Y, deg; mm).
-const VIEWS = { iso: [-60, 25, 900], front: [-90, 0, 900], side: [0, 0, 900], top: [-90, 89.9, 900] };
+// Home: [az, el, dist] as viewer.view (az from +X toward +Y, deg; mm), about the first target.
+const HOME = [-60, 25, 900];
 const FOCUS = 380; // mm: how close focus() brings the camera
+const TURN = 320; // ms a turn takes (none with reduced motion)
+const DEG = 180 / Math.PI;
+const shortest = (from, to) => ((((to - from) % 360) + 540) % 360) - 180; // deg, the short way round
+const ease = (k) => (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2); // cubic in-out
+const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function cameraCard(v) {
+export function orbit(v) {
   const controls = new OrbitControls(v.camera, v.renderer.domElement);
-  controls.target = v.target; // shared with v.view(), so presets and dragging agree
+  controls.target = v.target; // shared with v.view(), so turns and dragging agree
   controls.saveState(); // reset() returns to this target, not the constructor's origin
-  const home = v.target.clone(); // presets also undo panning
+  const home = v.target.clone(); // home also undoes panning
   controls.addEventListener('change', v.render);
   controls.update();
-  const preset = (name) => { v.view(...VIEWS[name], home.toArray()); controls.update(); };
+
+  // where the camera looks from: az, el (deg) and dist about the target
+  function now() {
+    const d = v.camera.position.clone().sub(v.target), r = d.length();
+    return { az: Math.atan2(d.y, d.x) * DEG, el: Math.asin(d.z / r) * DEG, dist: r };
+  }
+  const put = (az, el, dist, at) => { v.view(az, el, dist, at); controls.update(); };
+  let turning = 0;
+  controls.addEventListener('start', () => cancelAnimationFrame(turning)); // a hand on the view wins
+  // Turn to (az, el) deg, the short way round; dist and at (mm) default to
+  // where they are. now: at once (a drag on the cube).
+  function look(az, el, { dist, at, now: atOnce = false } = {}) {
+    cancelAnimationFrame(turning);
+    const a = { ...now(), at: v.target.clone() };
+    const b = { az: a.az + shortest(a.az, az), el, dist: dist ?? a.dist, at: at ? v.target.clone().set(...at) : a.at };
+    if (atOnce || still()) { put(b.az, b.el, b.dist, b.at.toArray()); return; }
+    const t0 = performance.now();
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / TURN), e = ease(k);
+      put(a.az + (b.az - a.az) * e, a.el + (b.el - a.el) * e, a.dist + (b.dist - a.dist) * e,
+        a.at.clone().lerp(b.at, e).toArray());
+      if (k < 1) turning = requestAnimationFrame(step);
+    };
+    turning = requestAnimationFrame(step);
+  }
   // Look at a point (mm) from the current direction, at most `dist` away.
   function focus(p, dist = FOCUS) {
+    cancelAnimationFrame(turning);
     const dir = v.camera.position.clone().sub(v.target);
     const d = Math.min(dir.length(), dist);
     v.target.set(...p);
     v.camera.position.copy(v.target).addScaledVector(dir.normalize(), d);
     controls.update();
   }
-  return { root: card('Camera', buttons(...Object.keys(VIEWS).map((name) => button(name, () => preset(name))))), focus };
+  return { controls, now, look, focus, home: () => look(HOME[0], HOME[1], { dist: HOME[2], at: home.toArray() }) };
 }
 
 // Shift the projection center by half the difference of what the left and

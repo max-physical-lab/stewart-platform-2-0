@@ -1,0 +1,32 @@
+/* The view cube (control/viewcube.js), bottom right on the user's pages: a
+   system component (look/kinds.css), the page's view rather than the
+   machine. CSS 3D: .cube turns with the camera (its matrix3d), each face a
+   3×3 grid of cells (the face, its edges, its corners), set out from the
+   center by half of --cube; the world's axes beside it; ⌂ under it. The
+   right dock ends above it. */
+:root { --cube: 64px; --cube-box: calc(var(--cube) + 46px); } /* the cube's edge; all of it with ⌂ */
+@media (max-width: 640px) { :root { --cube: 52px; } }
+body:has(> .viewcube) > .dock-right { bottom: calc(12px + var(--cube-box) + var(--gap)); }
+
+.viewcube { position: fixed; right: 12px; bottom: 12px; z-index: 2; width: 100px; height: var(--cube-box);
+  user-select: none; -webkit-user-select: none; }
+.viewcube .stage { position: absolute; right: 8px; top: 6px; width: var(--cube); height: var(--cube);
+  cursor: grab; touch-action: none; }
+.viewcube.dragging .stage { cursor: grabbing; }
+.viewcube .cube { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
+.viewcube .face { position: absolute; left: calc(var(--cube) / -2); top: calc(var(--cube) / -2);
+  width: var(--cube); height: var(--cube); box-sizing: border-box; display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr); background: var(--cube-face);
+  border: 1px solid var(--cube-line); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.viewcube .face > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font: 600 9px var(--font-mono); letter-spacing: 0.05em; color: var(--ink-muted); pointer-events: none; }
+.viewcube .cell:hover { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+.viewcube .triad { position: absolute; left: 0; bottom: 0; width: 40px; height: 40px; overflow: visible;
+  pointer-events: none; }
+.viewcube .triad line { stroke-width: 1.6; stroke-linecap: round; }
+.viewcube .triad text { font: 600 8px var(--font-mono); text-anchor: middle; dominant-baseline: central; stroke: none; }
+.viewcube .triad .x { stroke: var(--axis-x); fill: var(--axis-x); }
+.viewcube .triad .y { stroke: var(--axis-y); fill: var(--axis-y); }
+.viewcube .triad .z { stroke: var(--axis-z); fill: var(--axis-z); }
+.viewcube > .btn { position: absolute; right: 8px; bottom: 0; padding: 1px 8px 2px; line-height: 1.1;
+  background: var(--sys); border-color: var(--sys-line); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }

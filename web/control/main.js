@@ -19,7 +19,7 @@
 import { boot } from '../boot.js';
 import { makeBall } from '../ball.js';
 import { makeBar } from './bar.js';
-import { cameraCard, centerBetweenDocks } from './camera.js';
+import { centerBetweenDocks, orbit } from './camera.js';
 import { makeDash } from './dash.js';
 import { eyeCam } from './eyecam.js';
 import { makeGhost } from './ghost.js';
@@ -34,6 +34,7 @@ import { scriptCard } from './scriptcard.js';
 import { leader, pending } from './sync.js';
 import { progress, status } from './status.js';
 import { systemPanel } from './system.js';
+import { viewCube } from './viewcube.js';
 
 const HOME = [0, 0, 0, 0, 0, 0];
 const MODES = ['idle', 'script', 'stream', 'move', 'balance']; // idle: no mode (the host holds; the machine may be off)
@@ -72,7 +73,7 @@ function build(app, link, first) {
     onPose: (p) => { inspect.onPose(); if (mode === 'stream') stream(p); },
     onSettle: () => inspect.onSettle(),
   });
-  const camera = cameraCard(app.v);
+  const camera = orbit(app.v);
   let pick = null; // attached below: it needs Show (inspect.js)
   const inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus,
     onShow: () => pick?.sync() });
@@ -85,8 +86,9 @@ function build(app, link, first) {
   // the left dock: the System panel (the page itself), then the controls
   left.prepend(systemPanel(dash.status, inspect.showControls));
   left.querySelector('.stack').append(power.root, pose.root, move.root, script.root,
-    inspect.collide, catcher.card.root, camera.root);
+    inspect.collide, catcher.card.root);
   centerBetweenDocks(app.v, left, right, bottom);
+  viewCube(app.v, camera); // bottom right, under the right dock
   catcher.useEye(eyeCam(app)); // floats over everything: placed after the docks
 
   const cards = { script: [script.root], stream: [pose.root, inspect.collide],

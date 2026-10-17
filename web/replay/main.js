@@ -7,11 +7,12 @@
 // ?run=<name> opens that run.
 import { boot } from '../boot.js';
 import { makeBall } from '../ball.js';
-import { cameraCard, centerBetweenDocks } from '../control/camera.js';
+import { centerBetweenDocks, orbit } from '../control/camera.js';
 import { eyeCam } from '../control/eyecam.js';
 import { makeGhost } from '../control/ghost.js';
 import { num } from '../control/readout.js';
 import { button, buttons, card, checkbox, el, note, select, slider } from '../control/ui.js';
+import { viewCube } from '../control/viewcube.js';
 import { makePlayer } from './player.js';
 import { runPlot } from './plot.js';
 
@@ -68,11 +69,11 @@ async function main() {
   const showEst = checkbox('host’s estimate', true, (on) => { ball?.showEstimate(on); app.v.render(); });
   const play = button('Play', () => (player.playing() ? player.pause() : player.play()), true);
   setInterval(() => put(play, player.playing() ? 'Pause' : 'Play'), 200);
-  const camera = cameraCard(app.v);
   left.querySelector('.stack').append(card('Recorded run', pick.root,
     buttons(play, button('Restart', () => { player.seek(0); player.play(); })), time.root, speed.root,
-    showGhost.root, showEst.root, status.root), camera.root);
+    showGhost.root, showEst.root, status.root));
   centerBetweenDocks(app.v, left, right, document.getElementById('bottom'));
+  viewCube(app.v, orbit(app.v));
   eyeCam(app);
 
   async function open(name) {

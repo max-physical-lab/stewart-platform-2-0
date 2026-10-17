@@ -76,6 +76,12 @@
   --sys-line: rgba(0, 0, 0, 0.1);
   --float-shadow: 0 2px 6px rgba(0, 0, 0, 0.2), 0 18px 44px rgba(0, 0, 0, 0.35);
   --float-shadow-drag: var(--float-shadow), 0 28px 60px rgba(0, 0, 0, 0.25); /* picked up */
+  /* the view cube (look/viewcube.css) and its triad of the world's axes */
+  --cube-face: rgba(244, 245, 247, 0.94);
+  --cube-line: rgba(0, 0, 0, 0.16);
+  --axis-x: #d64541;
+  --axis-y: #2f9e44;
+  --axis-z: #2f6fd6;
 
   /* 3D stage */
   --stage-disc: #8f9aa6;        /* pedestal under the machine */
@@ -120,6 +126,11 @@
     --stage-sky: #2b2d31;
     --sys: rgba(54, 56, 63, 0.8);
     --sys-line: rgba(255, 255, 255, 0.09);
+    --cube-face: rgba(58, 60, 66, 0.94);
+    --cube-line: rgba(255, 255, 255, 0.14);
+    --axis-x: #ef6b62;
+    --axis-y: #5cc46a;
+    --axis-z: #5b9cf0;
   }
 }
 
@@ -151,6 +162,11 @@
   --stage-sky: #2b2d31;
   --sys: rgba(54, 56, 63, 0.8);
   --sys-line: rgba(255, 255, 255, 0.09);
+  --cube-face: rgba(58, 60, 66, 0.94);
+  --cube-line: rgba(255, 255, 255, 0.14);
+  --axis-x: #ef6b62;
+  --axis-y: #5cc46a;
+  --axis-z: #5b9cf0;
 }
 
 html, body {
