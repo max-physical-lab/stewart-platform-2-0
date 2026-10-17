@@ -83,7 +83,8 @@ def line_q(res: dict, spec: dict, path: Path) -> None:
     ax.plot([x for x, _ in ub], [b for _, b in ub], "v", color="0.55", ms=6, label=first)
     drop = [(r[f], r["bound"]) for r in res.get("pruned", []) if r.get("rays")]  # certify.mjs: after its certify rays
     if drop:
-        ax.plot([x for x, _ in drop], [b for _, b in drop], "v", mfc="white", mec="0.35", ms=6, label="$B^*$ when dropped")
+        # above the screen circles they often sit on
+        ax.plot([x for x, _ in drop], [b for _, b in drop], "v", mfc="white", mec="0.2", mew=1.2, ms=7, zorder=5, label="$B^*$ when dropped")
     ax.plot([r[f] for r in scr], [r["Q"] for r in scr], "o", mfc="white", mec=LEVEL["screen"][0], mew=1.4, ms=7, label="screen")
     ax.plot([r[f] for r in cer], [r["Q"] for r in cer], "D", color=LEVEL["certify"][0], ms=6, label="certify")
     ax.axhline((1 - tie) * res["Qmax"], color="0.3", ls="--", lw=1.0, label=f"tie band ({tie:.0%} of best)")
@@ -122,16 +123,21 @@ def bound_trace(log: list[dict], res: dict, spec: dict, path: Path, before: dict
     thr = (1 - spec["decision"]["tie"]) * res["Qmax"]
     lines: dict[str, list[tuple[int, float]]] = {}
     fate: dict[str, str] = {}  # certified: the line ends at its Q
-    for x in log:  # certify.mjs events: B* after each step (every point here has its β_k - 1 proof)
+    nb = lambda b: -float("inf") if b is None else b  # noqa: E731  (JSON null: a bound of -inf, no valid design)
+    skip = {x["id"] for x in log if x.get("ev") == "nonmonotone" and x.get("level") == "certify"}
+    for x in log:  # certify.mjs events: B* after each step
         if x.get("ev") == "certify-add":
             if x["proof"] is None:
-                raise SystemExit(f"bound: point {x['id']} has no proof that β_k - 1 is invalid (B* is infinite)")
-            lines[x["id"]] = [(0, max(x["B"], x["Bnext"]))]
-        elif x.get("ev") == "certify-step":
-            lines[x["id"]].append((x["rays"], max(x["B"], x["Bnext"])))
-        elif x.get("ev") == "certified" and x["Q"] is not None:
+                skip.add(x["id"])
+            if x["id"] not in skip:
+                lines[x["id"]] = [(0, max(nb(x["B"]), nb(x["Bnext"])))]
+        elif x.get("ev") == "certify-step" and x["id"] in lines:
+            lines[x["id"]].append((x["rays"], max(nb(x["B"]), nb(x["Bnext"]))))
+        elif x.get("ev") == "certified" and x["Q"] is not None and x["id"] in lines:
             fate[x["id"]] = "certified"
             lines[x["id"]].append((x["rays"], x["Q"]))
+    if skip:  # B* infinite (no proof for β_k - 1, or nonmonotone): certified by boundary tracking
+        print(f"bound: {len(skip)} point(s) went to boundary tracking, not drawn")
     fig, ax, _ = create_figure()
     lab = set()
     for i, pts in lines.items():

@@ -100,7 +100,7 @@ export function makeCertifier({ ev, spec, base, log = () => {} }) {
   // a screen ray's certify s is at most this (header)
   function capOf(ray) {
     if (!root) return ray.s + ds;
-    if (ray.refined === false) return ray.s; // the certify ray itself
+    if (ray.refined === false) throw new Error(`certify: unrefined screen ray not reused (dir ${ray.dir}): level settings differ?`);
     if (ray.hi === undefined) throw new Error(`certify: refined root screen ray without hi (dir ${ray.dir})`);
     return Math.max(ray.hi, ray.s);
   }

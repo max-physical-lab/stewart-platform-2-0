@@ -103,7 +103,7 @@ function cworld(D, { n = 24, workers = 2 } = {}) {
     home: async (d) => ({ home: { violation: !d.baseline && of(d).home === 'home' ? { cls: 'design' } : null } }),
     ik: async (d) => dirs.map((_, i) => ({ s: of(d).ik?.[i] ?? Infinity })),
     peek: async (d, L) => (L === 'screen'
-      ? [0, 1].map((i) => (of(d).screen?.[i] ? { dir: dirs[i], ...of(d).screen[i], stop: { type: 'collision', cls: 'range' }, stab: [], refined: true } : null))
+      ? [0, 1].map((i) => (of(d).screen?.[i] ? { dir: dirs[i], stop: { type: 'collision', cls: 'range' }, stab: [], refined: true, ...of(d).screen[i] } : null))
       : dirs.map((_, i) => (of(d).cached?.includes(i) ? ray(d, i) : null))),
     rays: async (d, L, idx) => { const out = dirs.map(() => null); for (const i of idx) out[i] = ray(d, i); return out; },
     stiffEach: async (d, poses) => poses.map(() => unit),
@@ -187,6 +187,7 @@ test('caps: the screen ray\'s hi, or its s when its bisection was empty, and the
     empty: [{ home: 'home', s: 1 }, { s: at(0.45, 1), screen: [null, { s: 0.45, hi: 0.44 }] }, { s: 1 }],
     ik: [{ home: 'home', s: 1 }, { s: at(0.55, 2), ik: at(0.55, 2) }, { s: 1 }],
     nohi: [{ home: 'home', s: 1 }, { s: 1, screen: [{ s: 0.5 }] }, { s: 1 }],
+    unref: [{ home: 'home', s: 1 }, { s: 1, screen: [{ s: 0.5, refined: false }] }, { s: 1 }], // the evaluator reuses these
   });
   for (const [id, cap, q] of [['hi', 0.51, 0.505], ['empty', 0.45, 0.45], ['ik', 0.55 + 1e-6, 0.55]]) {
     await w.add(id, 1);
@@ -195,4 +196,5 @@ test('caps: the screen ray\'s hi, or its s when its bisection was empty, and the
     assert.ok(B >= q ** 2, `${id}: the bound ${B} below the certify Q ${q ** 2}`);
   }
   await assert.rejects(w.add('nohi', 1), /without hi/, 'a refined root screen ray needs its hi');
+  await assert.rejects(w.add('unref', 1), /not reused/, 'an unrefined one is the certify ray: reused, never capped');
 });
