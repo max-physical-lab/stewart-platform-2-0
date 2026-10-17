@@ -45,6 +45,8 @@ from multiprocessing import get_context
 import mujoco
 import numpy as np
 
+from space.limits import Limits
+from space.scene import load_scene
 from space.trajectory import Walker, place
 from twin.mjcf import LUMP, check
 from twin.proxies import covering, declare, pieces
@@ -87,7 +89,6 @@ def scenarios(space: dict) -> list[tuple[str, list, tuple]]:
 
     def reach(to) -> np.ndarray:  # as far as the machine goes from home toward `to`
         walk.reset()
-        walk.forget()  # each walk its own (twin/space.py forget)
         walk.segment(home)
         return walk.segment(to).pose
 
@@ -161,13 +162,16 @@ def _walk_one(job) -> list:
 
 
 def walkers() -> ProcessPoolExecutor:
-    """Processes that each hold a Walker (coal holds the GIL), for _walk."""
+    """Processes that each hold a Walker (coal holds the GIL), for _walk; stale
+    joint tables fail here, with their reason, not as a broken pool."""
+    scene = load_scene()
+    Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog)
     return ProcessPoolExecutor(WORKERS, mp_context=get_context("spawn"), initializer=_start)
 
 
 def _walk(pool, runs: list, handled: list) -> list:
     """The collider over every run."""
-    return list(pool.map(_walk_one, [(r, handled) for r in runs]))
+    return list(pool.map(_walk_one, [(r, handled) for r in runs], chunksize=4))
 
 
 def survey(xml: str, log=print) -> tuple[set, list]:
@@ -189,7 +193,7 @@ def survey(xml: str, log=print) -> tuple[set, list]:
             tmp.write_text(declare(xml, pairs))
             m = mujoco.MjModel.from_xml_path(str(tmp))
             d, riders = mujoco.MjData(m), Riders(m)
-            with ProcessPoolExecutor(WORKERS) as ex:
+            with ProcessPoolExecutor(WORKERS, mp_context=get_context("spawn")) as ex:
                 falls = list(ex.map(_run, [(tmp, legs, at) for (_, _, legs), at in zip(jobs, ats)]))
             stems = {tuple(sorted(g.split(".")[0] for g in p)) for p in pairs}  # a piece's stem: its proxy
             handled = [[a, b] for a in ids for b in ids if a < b and covering(a) and covering(b)

@@ -141,14 +141,6 @@ class Space:
         with self.srv.lock:
             self._platform().reset()
 
-    def forget(self) -> None:
-        """Drop the engine's probe memory (every Space on it shares it). Not
-        needed for a verdict of its own — no verdict depends on the memory —
-        only to free it."""
-        self._platform()
-        with self.srv.lock:
-            self.srv.space.prober.forget()
-
     def check(self, pose, meshes: bool = True) -> dict | None:
         """The stop at `pose` (None: feasible, and the platform moves there).
         meshes: False = the kinematic constraints only."""
@@ -167,7 +159,7 @@ class Space:
             r = P.solve(pose)  # transactional: on failure P stays
             if not r.ok:
                 return {"reach": [i for i, ok in enumerate(r.legs_ok) if not ok]}
-            rep = sp.collider.check(sp.collider.placement.pose_state(r), margin=self.margin)  # the meshes, no tables
+            rep = sp.collider.check(sp.collider.placement.pose_state(r), margin=sp.margin)  # the meshes, no tables
             joints = sp.limits.violations(r.q, partners=False)
         pairs = [{"a": c["a"], "b": c["b"], "d": 0.0} for c in rep["collisions"]]
         pairs += [{"a": n["a"], "b": n["b"], "d": float(n["d"])} for n in rep["near"]]

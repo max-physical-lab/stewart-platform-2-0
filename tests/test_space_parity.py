@@ -10,8 +10,9 @@ import numpy as np
 import pytest
 
 from space.collide import Collider
+from space.limits import Limits
 from space.platform import Placement, Platform
-from space.scene import load_scene
+from space.scene import ASSETS, load_scene
 
 ROOT = Path(__file__).resolve().parent.parent
 WALK = ["0,0,0,0,0,0", "0,0,30,0,0,0", "10,-20,25,5,-4,12", "0,-60,0,0,0,0", "0,0,0,0,0,-38",
@@ -53,9 +54,15 @@ def test_solve_many_is_each_solved_from_the_same_state(scene):
         assert one.ok == r.ok and np.array_equal(one.q, r.q)
 
 
-def test_the_collider_reports_what_the_js_does(scene):
+@pytest.mark.parametrize("margin", [None, 0.5])
+def test_the_collider_reports_what_the_js_does(scene, margin):
+    """Bare (the default margin, the meshes for every pair), and as balance/contacts.py asks
+    (space/trajectory.py: the joint tables, at a margin the partner ranges were not swept at)."""
     C, P, place = Collider(scene), Platform(scene.rig), Placement(scene.rig)
-    for pose, want in zip(POSES, js("check", POSES)):
+    limits = None if margin is None else Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig,
+                                                scene.catalog)
+    poses = POSES if margin is None else POSES[1:]
+    for pose, want in zip(poses, js("check", poses) if margin is None else js("checkl", [str(margin), *poses])):
         P.reset()
         if pose == "cad":
             st = place.cad_state()
@@ -63,9 +70,9 @@ def test_the_collider_reports_what_the_js_does(scene):
             r = P.solve([float(x) for x in pose.split(",")])
             assert r.ok == (want is not None), pose
             st = place.pose_state(r)
-        rep = C.check(st)
-        got = {(c["a"], c["b"], c["kind"]) for c in rep["collisions"]}
-        assert got == {(c["a"], c["b"], c["kind"]) for c in want["collisions"]}, pose
+        rep = C.check(st) if margin is None else C.check(st, margin=margin, limits=limits)
+        got = {(c["a"], c["b"], c["kind"], c.get("joint")) for c in rep["collisions"]}
+        assert got == {(c["a"], c["b"], c["kind"], c.get("joint")) for c in want["collisions"]}, pose
         assert [(n["a"], n["b"]) for n in rep["near"]] == [(n["a"], n["b"]) for n in want["near"]], pose
         for a, b in zip(rep["near"], want["near"]):
             assert abs(a["d"] - b["d"]) < 1e-4, (pose, a["a"], a["b"])  # JS meshes are float32
@@ -83,12 +90,14 @@ def test_report_is_the_js_servers():
                            stdout=subprocess.PIPE, text=True)
     ask = lambda **q: (srv.stdin.write(json.dumps({"id": 1, **q}) + "\n"), srv.stdin.flush(),  # noqa: E731
                        json.loads(srv.stdout.readline()))[2]
+    sp = Space()
     try:
         assert json.loads(srv.stdout.readline())["ready"]
-        session, sp = ask(op="open")["session"], Space()
+        session = ask(op="open")["session"]
         for pose in REPORT:
             a, b = ask(op="report", session=session, pose=pose), sp.report(pose)
             assert ("reach" in a) == ("reach" in b), pose
+            assert np.allclose(sp.pose(), ask(op="state", session=session)["pose"], atol=1e-9)  # moved, or stayed
             if "reach" in a:
                 assert a["reach"] == b["reach"]
                 continue
@@ -97,8 +106,7 @@ def test_report_is_the_js_servers():
             assert all(abs(pa[k] - pb[k]) < 1e-4 for k in pa), pose  # float32 meshes
             ja, jb = ({(j["leg"], j["joint"]): j["past"] for j in r["joints"]} for r in (a, b))
             assert ja.keys() == jb.keys() and all(abs(ja[k] - jb[k]) < 1e-9 for k in ja), pose
-            assert np.allclose(sp.pose(), ask(op="state", session=session)["pose"], atol=1e-9)
-        sp.close()
     finally:
+        sp.close()
         srv.stdin.close()
         srv.wait(10)

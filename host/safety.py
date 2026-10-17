@@ -65,7 +65,6 @@ class Safety:
         kinematic: a collapsed platform can pass them with its legs touching."""
         m = self.mover  # checked on the movers' platform: a refusal leaves the stream's where it was
         m.reset()
-        m.forget()
         stop = m.check(pose)
         if stop is not None:
             raise ValueError(f"the platform is outside the motion space ({stop['text']}): Move it back in first")
@@ -84,8 +83,7 @@ class Safety:
     def move(self, start, target) -> None:
         """Refuse (ValueError) a straight move that leaves the space."""
         m = self.mover
-        m.reset()
-        m.forget()  # its verdict its own: near a boundary a memo of earlier walks can let it farther (twin/space.py)
+        m.reset()  # its verdict is the pose's alone, whatever was asked before (twin/space.py)
         if m.check(start) is not None:  # resting outside the space: on its stops, or collapsed onto its parts
             self._way_out(start, target)
             self.limit = None
