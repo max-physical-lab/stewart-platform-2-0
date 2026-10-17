@@ -1,5 +1,6 @@
-// Top pill bar of the user's control page: the control mode (one of three)
-// and view toggles. The theme pill flips light / dark: <html data-theme>
+// Top pill bar of the user's control page: the control mode (one of
+// several, in groups: who sets the target, the machine or the user) and view
+// toggles. The theme pill flips light / dark: <html data-theme>
 // (look/tokens.css) is pinned only while the choice differs from the system's,
 // so choosing the system's look follows the system again. The pin is
 // remembered in this browser only (a convenience: the page works without it).
@@ -13,13 +14,24 @@ const store = {
   },
 };
 
-// modes: [[id, label, title]]; toggles: [[id, label, title, initial]].
-// onMode(id); onToggle(id, on).
+// modes: [[id, label, title, group?]] (a run of one group sits in a capsule
+// headed by its name); toggles: [[id, label, title, initial]].
+// onMode(id) when a mode is chosen here (select); show(id) marks one chosen
+// elsewhere (another page) without it. onToggle(id, on).
 export function makeBar(root, { modes, toggles, onMode, onToggle }) {
   const pill = (label, title, onclick) => el('button', { class: 'pill', title, onclick }, label);
   const modePills = new Map(modes.map(([id, label, title]) => [id, pill(label, title, () => select(id))]));
+  const modeRow = [];
+  for (const [id, , , group] of modes) {
+    const last = modeRow.at(-1);
+    if (!group) modeRow.push(modePills.get(id));
+    else if (last?.dataset.group === group) last.append(modePills.get(id));
+    else modeRow.push(el('div', { class: 'pill-group', role: 'group', 'aria-label': group, 'data-group': group },
+      el('span', { class: 'pill-label' }, group), modePills.get(id)));
+  }
+  const mark = (id) => { for (const [k, p] of modePills) p.classList.toggle('on', k === id); };
   function select(id) {
-    for (const [k, p] of modePills) p.classList.toggle('on', k === id);
+    mark(id);
     onMode(id);
   }
 
@@ -54,6 +66,6 @@ export function makeBar(root, { modes, toggles, onMode, onToggle }) {
   system.addEventListener('change', show);
   show();
 
-  root.append(...modePills.values(), ...togglePills, theme);
-  return { select, on: (id) => state.get(id) };
+  root.append(...modeRow, ...togglePills, theme);
+  return { select, show: mark, on: (id) => state.get(id) };
 }
