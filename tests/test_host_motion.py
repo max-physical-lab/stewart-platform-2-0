@@ -1,0 +1,165 @@
+"""Host motion (host/dynamics.py, plan.py, setpoint.py, motion.py) against
+web/sim/dynamics.js and the simulated machine."""
+
+import json
+import subprocess
+
+import numpy as np
+import pytest
+
+from balance.plant import Plant
+from host.dynamics import Dynamics
+from host.host import Follow, Host
+from host.machine import SimMachine
+from host.motion import Motion
+from host.plan import RPM_MAX, TORQUE_SHARE, StreamBudget, budget, min_jerk, plan_move
+from host.runner import Runner
+from host.setpoint import StreamFilter
+from tests.conftest import ROOT
+
+RATE = 800
+FROM, TO = np.zeros(6), np.array([15, -10, 12, 8, -5, 10.0])
+
+
+@pytest.fixture(scope="module")
+def dyn(rig_json) -> Dynamics:
+    return Dynamics(rig_json)
+
+
+def test_dynamics_match_the_js_model(dyn):
+    # independent derivations: MuJoCo's tree reduced through the loops vs body
+    # Jacobians by finite differences through the IK (web/sim/dynamics.js);
+    # the MJCF lumps rod_yoke into the rod and fork into the plate
+    cases = [[[0] * 6, None], [TO.tolist(), [1, -2, 0.5, 3, -1, 2]], [[0, 0, 20, 0, 0, 0], [2] * 6]]
+    out = subprocess.run(["node", str(ROOT / "tests" / "dyn_model.mjs"), json.dumps(cases)],
+                         capture_output=True, text=True)
+    assert not out.returncode, out.stderr
+    for (pose, qd), js in zip(cases, json.loads(out.stdout)):
+        m = dyn.model(np.array(pose, float), None if qd is None else np.array(qd, float))
+        rel = lambda a, b: np.abs(a - np.array(b)).max() / np.abs(b).max()  # noqa: E731
+        assert rel(m["M"], js["M"]) < 5e-3 and rel(m["g"], js["g"]) < 5e-3, pose
+        assert rel(m["Jq"], js["Jq"]) < 1e-4, pose
+        if qd is not None:
+            assert rel(m["h"], js["h"]) < 0.05, pose
+
+
+def test_minimum_jerk_rest_to_rest_peak_rate_at_mid_move():
+    assert min_jerk(0) == (0, 0, 0) and min_jerk(1) == (1, 0, 0)
+    assert min_jerk(0.5) == pytest.approx((0.5, 1.875, 0), abs=1e-12)
+
+
+def _usage(dyn: Dynamics, plan) -> dict:
+    """Independent check on a 10× finer time grid: q(t) by IK, rates by
+    finite differences in time, torque M q̈ + h + g from the model, as shares
+    of the planner's budget (speed ceiling; acceleration incl. F5 chatter)."""
+    K, B = 600, budget(dyn, RATE)
+    dt = plan.T / K
+    dyn.place(FROM)
+    q = [dyn.crank_q(plan(j * dt)) for j in range(K + 1)]
+    speed = torque = 0.0
+    for j in range(1, K):
+        qd, qdd = (q[j + 1] - q[j - 1]) / (2 * dt), (q[j + 1] - 2 * q[j] + q[j - 1]) / dt ** 2
+        m = dyn.model(plan(j * dt), qd)
+        speed = max(speed, np.abs(qd).max() / B.w_max)
+        need = B.per_torque * np.abs(m["M"] @ qdd + m["h"] + m["g"]) + B.chatter * np.abs(qd)
+        torque = max(torque, max(B.share(a, abs(w)) for a, w in zip(need, qd)))
+    return {"speed": speed, "torque": torque}
+
+
+def test_the_shortest_move_makes_a_drive_limit_just_bind(dyn):
+    p = plan_move(dyn, RATE, FROM, TO, 1)
+    u = _usage(dyn, p)
+    worst = max(u.values())
+    assert 0.95 < worst < 1.01, u
+    assert p.binding["kind"] == ("speed" if u["speed"] >= u["torque"] else "torque")
+    assert plan_move(dyn, RATE, FROM, TO, 0.5).T == pytest.approx(2 * p.T, rel=1e-12)
+    assert p(p.T) == pytest.approx(TO, abs=1e-12)
+    assert plan_move(dyn, RATE, TO, TO, 1).T == 0
+
+
+def test_a_full_speed_move_runs_on_the_machine_without_saturating(dyn):
+    p = plan_move(dyn, RATE, FROM, TO, 1)
+    plant = Plant(None)
+    host = Host(plant.rig, RATE)
+    host.mode = Follow(p, p.T)
+    run = Runner(host, SimMachine(plant))
+    run.advance(0.01)
+    plant.take_load()
+    run.advance(p.T + 0.25)
+    assert plant.take_load().max() < 1
+    assert np.abs(plant.pose()[:3] - TO[:3]).max() < 0.05  # settled
+
+
+def _stream_run(dyn_rig, target, seconds=2.0, start=None, w_from=0.0) -> dict:
+    """The filter's own motion, read through the joint-space budget it enforces:
+    every crank rate within W and every motor acceleration within its room —
+    exactly for the budget it last evaluated (worst), and within the refresh
+    lag for the budget at the pose itself (true; every 4th tick)."""
+    b, truth = StreamBudget(Dynamics(dyn_rig), RATE), StreamBudget(Dynamics(dyn_rig), RATE)
+    used = []
+    at = b.at
+    b.at = lambda pose: used.append(at(pose)) or used[-1]
+    f = StreamFilter(b)
+    if start:
+        f.reset(*start)
+    f.set(target)
+    dt = 1 / RATE
+    x, v = f.at(0), (np.zeros(6) if not start else np.array(start[1], float))
+    worst_w = worst_a = true_w = true_a = over = 0.0
+    share = lambda M, u, cap: float(np.max(np.abs(M @ u) / cap))  # noqa: E731
+    for j in range(1, int(seconds * RATE) + 1):
+        y = f.at(j * dt)
+        w = (y - x) / dt
+        acc = (w - v) / dt
+        here = truth.at(y) if j % 4 == 0 else None
+        if j * dt >= w_from:
+            worst_w = max(worst_w, share(used[-1].J, w, b.W))
+            true_w = max(true_w, share(here.J, w, b.W)) if here else true_w
+        worst_a = max(worst_a, share(used[-1].A, acc, used[-1].room))
+        true_a = max(true_a, share(here.A, acc, here.room)) if here else true_a
+        over = max(over, float(np.max(np.sign(target) * (y - target))))
+        x, v = y, w
+    return {"x": x, "worst_w": worst_w, "worst_a": worst_a, "true_w": true_w, "true_a": true_a, "over": over}
+
+
+@pytest.mark.parametrize("target", [[30, 0, 0, 0, 0, 0], [0, 0, 0, 15, 0, 0], [20, -15, 10, 6, -4, 12]])
+def test_the_stream_filter_reaches_targets_inside_the_joint_space_budget(rig_json, target):
+    r = _stream_run(rig_json, np.array(target, float))
+    assert r["worst_w"] <= 1 + 1e-9 and r["worst_a"] <= 1 + 1e-6, r
+    assert r["true_w"] < 1.03 and r["true_a"] < 1.03, r
+    assert r["over"] < 0.01 and np.abs(r["x"] - target).max() < 1e-3, r
+
+
+def test_one_axis_alone_gets_the_whole_budget(rig_json):
+    assert _stream_run(rig_json, np.array([0, 0, 30, 0, 0, 0.0]))["worst_w"] > 0.99
+
+
+def test_taken_over_at_twice_the_ceiling_the_filter_brakes_inside_its_room(rig_json):
+    b = StreamBudget(Dynamics(rig_json), RATE)
+    vz = 2 * b.W / np.abs(b.at([0, 0, 5, 0, 0, 0]).J[:, 2]).max()
+    r = _stream_run(rig_json, np.array([0, 0, 40, 0, 0, 0.0]), 3.0,
+                    ([0, 0, 5, 0, 0, 0], [0, 0, vz, 0, 0, 0]), w_from=0.3)
+    assert r["worst_a"] <= 1 + 1e-6 and r["worst_w"] <= 1 + 1e-9, r
+    assert abs(r["x"][2] - 40) < 1e-3
+
+
+def test_a_fast_slider_stream_far_from_home_stays_inside_the_drive_ceiling(rig_json):
+    # as on the control page: a planned move to the start, then the filter
+    # takes over and one slider jumps every 250 ms. With the budget at home
+    # the crank rates ran 1.28 W far out and the drives saturated (JS: 1.0)
+    jumps = [[0, 25], [1, -15], [5, 20], [0, -25], [1, 15], [5, -20], [0, 25], [3, 12]]
+    plant = Plant(None)
+    host = Host(rig_json, RATE)
+    motion = host.mode = Motion(rig_json, RATE)
+    run = Runner(host, SimMachine(plant, speed=RPM_MAX))
+    run.step()
+    plan = motion.move(host.setpoint, TO, 1)
+    t1 = plan.T + 0.3
+    cmd = TO.copy()
+    for k, (axis, x) in enumerate(jumps):
+        run.at(t1 + 0.25 * k, lambda _, axis=axis, x=x: (cmd.__setitem__(axis, x), motion.stream(cmd.copy())))
+    run.advance(t1)
+    plant.take_load()
+    run.advance(t1 + 0.25 * len(jumps) + 0.25)
+    assert plant.take_load().max() < TORQUE_SHARE
+    assert np.abs(host.setpoint - cmd).max() < 0.05

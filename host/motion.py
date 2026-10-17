@@ -1,0 +1,63 @@
+"""Motion: the host mode for an operator's commands (control page Stream and Move).
+
+    stream(pose)  slider poses -> the stream filter (host/setpoint.py) -> a
+                  setpoint every tick
+    move(...)     a planned minimum-jerk move (host/plan.py) from the
+                  host's setpoint at rest (refused while it still moves);
+                  at its end the stream filter holds the target. A stream
+                  command cuts a move short where it is, at its speed.
+
+The filter and the planner have models of their own (host/dynamics.py:
+each follows its own IK branch).
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from balance.kin import HOME
+
+from .dynamics import Dynamics
+from .plan import Plan, StreamBudget, plan_move
+from .setpoint import StreamFilter
+
+
+class Motion:
+    def __init__(self, rig: dict, rate: float, start=HOME):
+        self.rate = rate
+        self.planner = Dynamics(rig)
+        self.filter = StreamFilter(StreamBudget(Dynamics(rig), rate), start)
+        self.plan: Plan | None = None
+        self.t0 = 0.0  # host time the plan started
+        self.t = 0.0  # host time of the last tick
+        self.last = np.array(start, float)  # the last setpoint given
+
+    def pose(self, t: float, host) -> np.ndarray:
+        self.t = t
+        if self.plan is not None and t < self.t0 + self.plan.T:
+            self.last = self.plan(t - self.t0)
+        else:
+            if self.plan is not None:  # hand over, at rest
+                self.filter.reset(self.plan.end)
+                self.plan = None
+            self.last = self.filter.at(t)
+        return self.last
+
+    def stream(self, pose) -> None:
+        if self.plan is not None:  # take over mid-move at the move's own velocity
+            self.filter.reset(self.last, self.plan.rate(self.t - self.t0))
+            self.plan = None
+        self.filter.set(pose)
+
+    def move(self, start, target, speed: float) -> Plan:
+        """Plan and start a move from the host's setpoint `start`, at rest."""
+        if self.plan is not None or self.filter.moving():
+            raise ValueError("still moving: Go again once it has settled")
+        self.plan = plan_move(self.planner, self.rate, start, target, speed)
+        self.t0 = self.t
+        return self.plan
+
+    def progress(self) -> dict | None:
+        if self.plan is None or self.plan.T <= 0:
+            return None
+        return {"progress": min(1.0, (self.t - self.t0) / self.plan.T), "T": self.plan.T}

@@ -90,6 +90,9 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 | `machine.py` | USB 介面：`send(q)` 曲柄角（rad，web/kin q[0]，home = 0）、`status()` 最近一次編碼器讀數（時間、q、q̇）與驅動負載。`SimMachine` 是 plant 上的韌體：曲柄角 → 每顆一個 F5（N·(q − q_home)，speed 3000、acc 0），編碼器每 10 ms 讀一次（`controller-g474.md` §3 的 100 Hz）；`level(roll, pitch)` 設編碼器零點誤差（主機看不到） |
 | `host.py` | 每 tick（800 Hz）：模式給設定點 → 每腿都要能閉合，否則保持上一個可達的設定點並標 `unreachable` → 曲柄角（`balance/kin.py`，延續上一組的分支）。存最近 0.15 s 的設定點與編碼器讀數，供晚到的相機幀查「曝光當時的頂板姿態」（`belief`）。模式：`Hold`、`Follow`（腳本軌跡原樣串流） |
 | `modes.py` | `Balance`：相機 → 濾波器 → 平衡器（下兩節） |
+| `dynamics.py` | 主機自己的動力學模型（同一份 `stewart.xml`，驅動慣量當 armature，無球）：樹的 M、bias 經 18 條 connect 約束降到曲柄座標，T = [I; −Jc_o⁻¹Jc_a]，h 的 J̇c·v 用 `mj_jacDot`；Jq 由 T 的頂板列換成姿態率。對 `web/sim/dynamics.js`（另一套推導）：M、g 差 < 0.3 %（MJCF 把 rod_yoke、fork 併掉），h < 3 %，Jq < 5e-5；~1 ms／次 |
+| `plan.py` | `plan_move`：直線 min-jerk，T_min 由轉速（1500 RPM）與轉矩（含 F5 階梯抖動，佔上限 0.8）閉式求得，與 JS 版差 < 0.01 %。`StreamBudget`：串流濾波器在當下姿態的關節空間預算（W、C 與 JS 逐位相同） |
+| `setpoint.py`、`motion.py` | 串流濾波器（臨界阻尼二階，加速度、速度依預算等比縮放）；`Motion` 模式：`stream(pose)`、`move(start, target, speed)`（靜止才接受），move 結束交給濾波器，串流命令在移動中以原速度接手 |
 | `runner.py` | 主機 + 模擬機器 + 相機跑在 plant 的時鐘上：擾動 → 主機 tick（若到期，同一步送出）→ 一步 → 收到的幀 |
 
 FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton，之後沿用上次的 Jacobian（chord，每次一個 IK，~0.3 ms）。
