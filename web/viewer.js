@@ -37,8 +37,8 @@ export function createViewer(container, { coalesce = false } = {}) {
   const render = coalesce ? () => { if (document.hidden) draw(); else frame ||= requestAnimationFrame(draw); } : draw;
   const flush = () => { if (frame) draw(); };
   stage.watchTheme(render);
-  // a restored context starts with an empty shadow map
-  renderer.domElement.addEventListener('webglcontextrestored', () => { stage.moved(); render(); });
+  // a restored context: the stage rebuilt its reflections and shadows (look/stage.js)
+  renderer.domElement.addEventListener('webglcontextrestored', render);
 
   function resize() {
     renderer.setPixelRatio(window.devicePixelRatio); // DPR changes with monitor

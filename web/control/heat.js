@@ -1,5 +1,5 @@
 // Collision heat map at the target pose (control page): every part in a
-// collision or near miss is painted by its signed distance to the parts it
+// collision or in one of the report's near misses (its closest 12) is painted by its signed distance to the parts it
 // meets (field.js) — deep red inside the other part, red at contact, orange,
 // yellow, fading out by FADE mm — and the contact curves (where the surfaces
 // cut each other) are drawn on top. An overlay of its own: static parts light
@@ -141,8 +141,9 @@ export function makeHeat(app) {
   // target. Painting can take a few seconds on a pose full of collisions,
   // so it runs in slices of SLICE ms between frames (input, the live model
   // and the camera stay smooth): the contact curves appear at once, the heat
-  // when it is done; the scene is redrawn only when a slice added something. Resolves with {parts, facets, ms}, or null if cleared (or
-  // shown again) before it finished; rejects if painting failed.
+  // part by part once the refinement is done; the scene is redrawn only when
+  // a slice added something. Resolves with {parts, facets, ms}, or null if
+  // cleared (or shown again) before it finished; rejects if painting failed.
   function show(rep) {
     clear();
     const my = job, t0 = performance.now(), it = painting(rep);
@@ -157,8 +158,8 @@ export function makeHeat(app) {
             if (r.done) { redraw(); done({ ...r.value, ms: Math.round(performance.now() - t0) }); return; }
             if (performance.now() >= until) break;
           }
-        } catch (e) {
-          job++; // what was painted stays; nothing more comes
+        } catch (e) { // what was painted stays (drawn); nothing more comes
+          redraw();
           fail(e);
           return;
         }

@@ -73,8 +73,8 @@ export function attachCollision(viewer, org, rig, catalog, kin, limitsTable) {
   // summary: state (placement.js, for drawing it elsewhere), contacts
   // ({a, b, segs: flat xyz pairs} per colliding pair) and per entry `at`, a
   // point to look at (contact centroid, joint center, or the gap's midpoint);
-  // per collision of two bodies sharing a joint, `leg` and `bearing` (that
-  // joint's chain index: contact inside its bearing zone is by design).
+  // per collision `bearing`, the chain index of the joint two bodies share
+  // (contact inside its bearing zone is by design; with `leg`), else -1.
   let probe = null;
   function report(pose, { margin = 1.5 } = {}) {
     probe ??= makePlatform(rig);

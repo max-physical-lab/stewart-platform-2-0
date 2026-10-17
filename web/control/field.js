@@ -52,10 +52,11 @@ export function makeField(THREE, parts) {
   }
 
   // partners: [{bvh, rel (A's frame -> the partner's), toWorld (A's frame ->
-  // world), zone: world point -> bool, or null}]. Bit k of the mask: p lies in
-  // partner k's zone.
+  // world), zone: world point -> bool, or null}], at most 31 (a part meets 8
+  // at most). Bit k of the mask: p lies in partner k's zone.
   const pw = new THREE.Vector3();
   function zones(p, partners) {
+    if (partners.length > 31) throw new Error(`${partners.length} partners: the zone mask holds 31`);
     let mask = 0;
     for (let k = 0; k < partners.length; k++) {
       if (partners[k].zone?.(pw.copy(p).applyMatrix4(partners[k].toWorld))) mask |= 1 << k;
@@ -64,11 +65,11 @@ export function makeField(THREE, parts) {
   }
 
   // At p (A's frame): raw[k], the distance to partner k (Infinity, or anything
-  // past `reach`, when farther); zone, the mask above; d (when `signed`), the
+  // past `reach`, when farther); when `signed`, zone, the mask above, and d, the
   // signed distance to the nearest partner whose zone does not hold p.
   const pb = new THREE.Vector3(), hit = {}, normal = new THREE.Vector3();
   function sample(p, partners, reach, signed = true) {
-    const zone = zones(p, partners), raw = new Array(partners.length);
+    const zone = signed ? zones(p, partners) : 0, raw = new Array(partners.length);
     let d = Infinity;
     for (let k = 0; k < partners.length; k++) {
       const q = partners[k];
@@ -111,5 +112,5 @@ export function makeField(THREE, parts) {
     return { at, keep };
   }
 
-  return { tree, zones, sample, probe };
+  return { tree, sample, probe };
 }

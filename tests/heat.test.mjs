@@ -17,8 +17,16 @@ test('a 0.5 × 99 mm sliver is cut along its length only, its area kept', () => 
   assert.ok(out.every((f) => longest(f) <= 1.25 + 1e-9));
   assert.ok(Math.abs(out.reduce((s, f) => s + area(f), 0) - area(sliver)) < 1e-6);
   // bands halved until their diagonal fits: 128 bands of 0.77 mm, two facets each;
-  // longest-edge bisection alone makes ~3^6 = 729
+  // longest-edge bisection alone makes 2187 (3^7)
   assert.ok(out.length <= 260, `${out.length} facets`);
+});
+
+test('a flat cap is bisected into two slivers, not cut into four caps', () => {
+  const cap = [V(0, 0), V(100, 0), V(50, 0.5)]; // cutting into four: 4^7 = 16384 facets
+  const [out] = run(refine([{ facets: [cap], keep: () => true }], { res: 1.25, budget: 1e6 }));
+  assert.ok(out.every((f) => longest(f) <= 1.25 + 1e-9));
+  assert.ok(Math.abs(out.reduce((s, f) => s + area(f), 0) - area(cap)) < 1e-6);
+  assert.ok(out.length <= 300, `${out.length} facets`);
 });
 
 test('a binding budget leaves every mesh at the same resolution', () => {

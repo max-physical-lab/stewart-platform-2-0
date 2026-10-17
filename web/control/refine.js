@@ -6,10 +6,13 @@
 // says nothing near it matters.
 //
 // Slivers (CAD strips run 0.5 × 99 mm) are cut across their length only.
-// Triangles alone cannot do that cheaply: halving a tapering sliver leaves a
-// half-size sliver and a trapezoid, whose two triangles taper again — three
-// pieces per halving, 3^k in all. Here the trapezoid stays one piece, a band,
-// halved along its length (2^k) until it is no longer than it is wide.
+// A flat cap (one long edge, the apex just off its middle) is bisected there
+// into two tapering slivers; cutting it into four would keep it a cap, 4^k
+// pieces. A tapering sliver (two long edges, one short) is the hard one with
+// triangles alone: halving it leaves a half-size sliver and a trapezoid, whose
+// two triangles taper again — three pieces per halving, 3^k in all. Here the
+// trapezoid stays one piece, a band, halved along its length (2^k) until it is
+// no longer than it is wide. Compact facets are cut into four.
 import { Vector3 } from 'three';
 
 // A max-heap of pieces by their longest edge.
@@ -50,6 +53,9 @@ const longest = (a, b, c) => Math.max(a.distanceTo(b), b.distanceTo(c), c.distan
 // ends u0u1 and v0v1, long sides u0v0 and u1v1; its triangles (u0, v0, v1), (u0, v1, u1).
 const triangles = (p) => (p.length === 3 ? [p] : [[p[0], p[1], p[2]], [p[0], p[2], p[3]]]);
 
+const FLAT = 0.25; // height / longest edge below which a facet is a sliver, not compact
+const cross = new Vector3(), e1 = new Vector3();
+
 // The pieces a piece is cut into.
 function split(p, edge) {
   if (p.length === 4) {
@@ -59,20 +65,21 @@ function split(p, edge) {
     const m0 = mid(u0, v0), m1 = mid(u1, v1);
     return [[u0, m0, m1, u1], [m0, v0, v1, m1]];
   }
-  const [a, b, c] = p, cut = [a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)].map((e) => e > edge / 2);
+  const [a, b, c] = p, edges = [a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)], cut = edges.map((e) => e > edge / 2);
   const turn = (k) => [[a, b, c], [b, c, a], [c, a, b]][k]; // the k-th edge (ab, bc, ca) first
   const n = cut.filter(Boolean).length;
-  if (n === 3) { // compact: into four
+  if (n === 2) { // tapering (two long edges, apex x): a half-size copy at the apex and a band
+    const [x, y, z] = turn((cut.indexOf(false) + 2) % 3), m1 = mid(x, y), m2 = mid(z, x);
+    return [[x, m1, m2], [m1, y, z, m2]];
+  }
+  const height = cross.subVectors(b, a).cross(e1.subVectors(c, a)).length() / edge;
+  if (n === 3 && height > FLAT * edge) { // compact: into four
     const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
     return [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]];
   }
-  if (n === 1) { // one long edge: bisect it
-    const [x, y, z] = turn(cut.indexOf(true)), m = mid(x, y);
-    return [[x, m, z], [m, y, z]];
-  }
-  // tapering (two long edges, apex x): a half-size copy at the apex and a band
-  const [x, y, z] = turn((cut.indexOf(false) + 2) % 3), m1 = mid(x, y), m2 = mid(z, x);
-  return [[x, m1, m2], [m1, y, z, m2]];
+  // a flat cap: bisect the longest edge (n === 1 only if degenerate)
+  const [x, y, z] = turn(edges.indexOf(edge)), m = mid(x, y);
+  return [[x, m, z], [m, y, z]];
 }
 
 // jobs: [{facets: iterable of [a, b, c] (Vector3), keep(a, b, c, edge) -> bool}].

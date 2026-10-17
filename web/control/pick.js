@@ -48,13 +48,13 @@ export function attachPick(app, { show, shown }) {
     const { name: full, id } = mesh.userData, entry = parts.parts.get(full).entry;
     name.textContent = full;
     meta.textContent = `id ${id} · ${(entry.volume / 1000).toFixed(2)} cm³`;
-    card.hidden = false;
+    glow(mesh); // picked = this part: the button below is for it
     sync();
+    card.hidden = false;
     // beside the pointer, kept inside the window
     const w = card.offsetWidth, h = card.offsetHeight;
     card.style.left = `${Math.min(x + 12, window.innerWidth - w - 8)}px`;
     card.style.top = `${Math.min(y + 12, window.innerHeight - h - 8)}px`;
-    glow(mesh);
   }
 
   function toggle() {

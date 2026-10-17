@@ -31,11 +31,17 @@ export function createStage(renderer, scene) {
   // (moved()), not when only the camera did
   renderer.shadowMap.autoUpdate = false;
   const moved = () => { renderer.shadowMap.needsUpdate = true; };
-  const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment(renderer);
-  room.rotation.x = Math.PI / 2; // the room is Y-up; its ceiling light goes to +Z
-  scene.environment = pmrem.fromScene(room, 0.04).texture;
-  room.dispose();
-  pmrem.dispose();
+  // reflections: a prefiltered RoomEnvironment (a lost context takes it along)
+  function environment() {
+    const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment(renderer);
+    room.rotation.x = Math.PI / 2; // the room is Y-up; its ceiling light goes to +Z
+    scene.environment?.dispose();
+    scene.environment = pmrem.fromScene(room, 0.04).texture;
+    room.dispose();
+    pmrem.dispose();
+  }
+  environment();
+  renderer.domElement.addEventListener('webglcontextrestored', () => { environment(); moved(); });
 
   const hemi = new THREE.HemisphereLight(0xffffff, 0x9a9a9a, 0.35);
   hemi.position.set(0, 0, 1); // sky up in this Z-up scene

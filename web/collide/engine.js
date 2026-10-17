@@ -167,7 +167,8 @@ export function makeCollider({ geometries, catalog, rig, zone = ZONE, prepare = 
   // Options: margin (mm) for clearance reports; only(A, B, kind) to restrict
   // the pairs; limits (limits.js) replaces adjacent-body self pairs by a
   // check of the joint angle against its swept free range.
-  // Returns {collisions:[{a,b,kind,count,segs}|{kind:'joint',…}], near:[{a,b,kind,d,pa,pb}], minClearance}.
+  // Returns {collisions:[{a,b,kind,count,segs,center[,leg,bearing]}|{kind:'joint',…}], near:[{a,b,kind,d,pa,pb}]
+  // (closest first), minClearance}.
   function check(state, { margin = 1.5, only = null, limits = null } = {}) {
     const M = parts.map((p) => {
       const T = state.place.get(p.id);
