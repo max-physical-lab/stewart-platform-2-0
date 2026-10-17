@@ -4,7 +4,7 @@ the real G474 will run on the CAN buses. It knows the drives only through
 their frames (balance/drive.py: F5, F3, F7, 0x92, 0x3D, 0x9D/0x98 settings)
 and their reads (0x31 position, 0x35 single-turn angle, 0x3E/0x3A flags).
 
-Crank angles (the host's, rad, 0 at home) ↔ motor angles: per drive an
+Crank angles (the host's, rad, 0 at pose 0) ↔ motor angles: per drive an
 origin c (the crank angle where its 0x92 zero sits), so a read r means the
 crank at r/N + c and a crank target q is the F5 target N·(q − c). The
 origin comes from the calibration at boot (§6 step 3: 0x35 at the known
@@ -49,10 +49,10 @@ STATES = ("booting", "off", "enabling", "on", "stopped", "fault", "clearing")
 
 @dataclass(frozen=True)
 class Calibration:
-    """What the firmware stores per drive: `abs_home` the 0x35 angle (motor
-    rad) at home, `land` the crank angle (rad) the platform lands at,
+    """What the firmware stores per drive: `abs_zero` the 0x35 angle (motor
+    rad) at pose 0, `land` the crank angle (rad) the platform lands at,
     released. Good to within half a motor turn (2π/N of crank): §6 step 3."""
-    abs_home: np.ndarray
+    abs_zero: np.ndarray
     land: np.ndarray
 
 
@@ -61,7 +61,7 @@ class G474(Power):
 
     def __init__(self, plant, cal: Calibration | None, speed: float, acc: int, read_hz: float, origin=None,
                  tim=(TICK, 0.0)):
-        """`cal` None: the drives are already on, zeroed at home, their origin
+        """`cal` None: the drives are already on, zeroed at pose 0, their origin
         `origin` (crank rad; the encoder zero error's negative): a booted machine.
         `tim` (period, phase) s: the F5 timer on the G474's own clock (clocked drives)."""
         self.p, self.cal, self.speed, self.acc = plant, cal, speed, acc
@@ -96,7 +96,7 @@ class G474(Power):
 
     # ---- reads ----
     def _theta(self) -> np.ndarray:
-        """Each shaft now (motor rad from home): what the encoders measure."""
+        """Each shaft now (motor rad from pose 0): what the encoders measure."""
         p = self.p
         return self.N * (p.cranks()[0] - p.q0)
 
@@ -199,7 +199,7 @@ class G474(Power):
     def _origin(self, i: int, a: float, r: float, t: float) -> None:
         """0x35 → the motor angle mod 2π; the turn from the landing window; then 0x92 there."""
         cal = self.cal
-        m = (a - cal.abs_home[i] + math.pi) % (2 * math.pi) - math.pi
+        m = (a - cal.abs_zero[i] + math.pi) % (2 * math.pi) - math.pi
         m += 2 * math.pi * round((self.N * cal.land[i] - m) / (2 * math.pi))
         self.c[i] = (m - r) / self.N  # the read r then meant crank m/N
         self._got(i, r, False, False, t)

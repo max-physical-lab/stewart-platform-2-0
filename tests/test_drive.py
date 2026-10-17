@@ -209,6 +209,16 @@ def test_f7_brakes_to_rest_in_about_a_tenth_of_a_second_and_holds_against_a_load
     assert abs(s.th - held) < 0.02  # holds there, the load notwithstanding
 
 
+def test_an_f5_still_in_its_dead_time_does_not_undo_a_later_f7():
+    s = Shaft(td=2.5e-3)
+    s.d.f5(0.0, 1e3, 1000, 0)
+    s.run(0.3)
+    s.d.f5(s.t, 2e3, 1000, 0)  # in flight when the F7 lands
+    s.d.f7(s.t + 0.5e-3)
+    s.run(0.3)
+    assert abs(s.om) < 2 * RPM and not s.d.braking  # braked to rest and holding, not off to 2e3
+
+
 def test_reads_zero_and_the_absolute_angle():
     s = Shaft()
     s.d.f5(0.0, 1.0, 1000, 0)

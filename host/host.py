@@ -4,7 +4,7 @@ Every tick (`rate` Hz) the active mode picks a pose setpoint; the host
 checks it (every leg must close, and `gate(from, to)`, the safety check of
 the step from the last setpoint, must pass: otherwise it keeps the last
 accepted setpoint and flags `unreachable` or `blocked`), turns it into
-crank angles (balance/kin.py CrankIK, each leg on its home branch) and
+crank angles (balance/kin.py CrankIK, each leg on its pose-0 branch) and
 returns them for the machine (host/machine.py). It keeps the last HISTORY s of its setpoints and of the
 encoder reads, so a late camera frame can be read against the plate pose of
 its exposure (`belief`):
@@ -34,7 +34,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from balance.estimator import HISTORY
-from balance.kin import HOME, CrankIK, pose_rotation
+from balance.kin import ZERO, CrankIK, pose_rotation
 
 from .machine import Status
 
@@ -62,7 +62,7 @@ class Reading:
 class Hold:
     """Hold one pose."""
 
-    def __init__(self, pose=HOME):
+    def __init__(self, pose=ZERO):
         self.target = np.array(pose, float)
 
     def pose(self, t: float, host: Host) -> np.ndarray:
@@ -88,8 +88,8 @@ class Host:
             raise ValueError(f"belief {belief!r}: one of {BELIEFS}")
         self.ik, self.rate, self.belief_kind = CrankIK(rig), rate, belief
         self.center = self.ik.center
-        self.q = self.ik.solve(HOME, np.zeros(self.ik.n))
-        self.setpoint = HOME.copy()
+        self.q = self.ik.solve(ZERO, np.zeros(self.ik.n))
+        self.setpoint = ZERO.copy()
         self.unreachable = self.blocked = False
         self.gate = gate  # (from pose, to pose) -> bool: the step is safe; None: no check
         self.mode = Hold()
@@ -97,7 +97,7 @@ class Host:
         self.t = 0.0  # host time of the last tick
         self.ticks: deque = deque()  # (t, setpoint) per tick
         self.reads: deque = deque()  # (t, Reading) per tick
-        self._fk = HOME.copy()  # the last FK pose: the next one's guess
+        self._fk = ZERO.copy()  # the last FK pose: the next one's guess
         self.power = "on"  # the machine's state at the last tick
         self.lost: str | None = None  # why the encoders' crank angles have no pose (FK); None: they have one
         self.resynced = 0
@@ -145,7 +145,7 @@ class Host:
     def pose_at(self, t: float) -> np.ndarray:
         """The pose the host believes the plate had at time t (mm, deg)."""
         if self.belief_kind == "command":  # the tick at t itself is not in force yet
-            return _last(self.ticks, t - 1e-12, HOME)
+            return _last(self.ticks, t - 1e-12, ZERO)
         st = _last(self.reads, t + 1e-12, None)
         return self.fk(None if st is None else st.at(t))  # lost: the last pose there was
 
@@ -155,11 +155,11 @@ class Host:
         return pose_rotation(*pose[3:]), self.center + pose[:3]
 
     def _solve(self, q) -> tuple[np.ndarray, str | None]:
-        """(pose of crank angles q, None), from the last pose, else from home;
+        """(pose of crank angles q, None), from the last pose, else from pose 0;
         angles with no pose (a platform folded past its stops, encoders gone
         wrong): (the last pose there was, why). Only the tick decides `lost`."""
         why = None
-        for guess in (self._fk, HOME):
+        for guess in (self._fk, ZERO):
             try:
                 self._fk = self.ik.forward(q, guess)
                 return self._fk.copy(), None
@@ -168,8 +168,8 @@ class Host:
         return self._fk.copy(), why
 
     def fk(self, q) -> np.ndarray:
-        """Pose of crank angles q (None: home; no pose: the last there was)."""
-        return HOME.copy() if q is None else self._solve(q)[0]
+        """Pose of crank angles q (None: pose 0; no pose: the last there was)."""
+        return ZERO.copy() if q is None else self._solve(q)[0]
 
     def measured(self) -> np.ndarray:
         """The pose the encoders say now (at the last tick)."""

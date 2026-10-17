@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from balance.kin import HOME
+from balance.kin import ZERO
 
 from .dynamics import Dynamics
 from .plan import Plan, StreamBudget, plan_move
@@ -30,7 +30,7 @@ def as_pose(x) -> np.ndarray:
 
 
 class Motion:
-    def __init__(self, rig: dict, rate: float, start=HOME):
+    def __init__(self, rig: dict, rate: float, start=ZERO):
         self.rate = rate
         self.planner = Dynamics(rig)
         self.filter = StreamFilter(StreamBudget(Dynamics(rig), rate), start)

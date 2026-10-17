@@ -172,6 +172,7 @@ class Power:
             return
         self.state, self.fault = self.clear_to, None
         if self.clear_to == "off":  # every drive left running disabled too, the F3 0s checked like a release's
+            self.braked = False  # disabled: no F7 stands any more
             for i, d in enumerate(self.drives):
                 if d == "on":
                     self._tx(i, 3, lambda ta, dv=self.p.drives[i]: dv.f3(ta, False))

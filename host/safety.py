@@ -31,6 +31,7 @@ from twin.space import Space
 
 class Safety:
     def __init__(self, signature: str | None = None, space: Space | None = None):
+        self.owns = space is None  # close() ends only the sessions Safety opened
         self.space = space or Space()
         if signature is not None and self.space.srv.signature != signature:
             raise RuntimeError(f"motion space {self.space.srv.signature} is not the plant's {signature}: npm run space")
@@ -39,8 +40,9 @@ class Safety:
         self.limit: str | None = None  # why the last stream target was cut short
 
     def close(self) -> None:
-        """End both platforms' sessions on the space server."""
-        self.space.close()
+        """End the sessions Safety opened on the space server (a given `space` is its caller's)."""
+        if self.owns:
+            self.space.close()
         self.mover.close()
 
     def start(self, pose) -> None:

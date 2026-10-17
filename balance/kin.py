@@ -1,12 +1,12 @@
 """Pose <-> crank angles in Python for the host: web/kin's crank solve, and FK.
 
-Pose = [x, y, z mm, roll, pitch, yaw deg] relative to home, rotating about
+Pose = [x, y, z mm, roll, pitch, yaw deg] relative to pose 0 (零位), rotating about
 the platform center: R = Rz(yaw)·Ry(pitch)·Rx(roll) (web/kin/math.js poseT).
 Only the crank angle is needed to drive a leg; it is web/kin/leg.js
 crankAngles (the RUS distance equation, two branches; each leg keeps the
-branch it has at home, by name, as web/kin/platform.js does). Angles are
+branch it has at pose 0, by name, as web/kin/platform.js does). Angles are
 web/kin's q[0], i.e. the MJCF A joint's
-qpos: 0 at home (the crank at its CAD angle). tests/test_balance_parts.py
+qpos: 0 at pose 0 (the crank at its CAD angle). tests/test_balance_parts.py
 pins it to web/kin.
 
 `forward` inverts it (crank angles -> pose: what the host reads from the
@@ -18,7 +18,7 @@ from __future__ import annotations
 import numpy as np
 
 DEG = np.pi / 180
-HOME = np.zeros(6)
+ZERO = np.zeros(6)  # pose 0 (零位): the coordinate origin, not the rest pose (motion_space.json home)
 FK_STEP = [1e-3] * 6  # pose units (mm, deg): the Jacobian's central difference
 
 
@@ -48,7 +48,7 @@ def _wrap(x):
 
 
 class CrankIK:
-    """Crank angles (rad) of every leg for a pose, on each leg's home branch.
+    """Crank angles (rad) of every leg for a pose, on each leg's pose-0 branch.
     All legs at once: row i of each array is leg i."""
 
     def __init__(self, rig: dict):
@@ -71,8 +71,8 @@ class CrankIK:
         self.c, self.rod, self.upper = np.array(c), np.array(rod), np.array(upper)
         self.n = len(c)
         self._fk_J = None  # the last Newton Jacobian (forward)
-        # home: the branch nearest the CAD crank angle (q = 0), as web/kin
-        self.branch = np.abs(self._candidates(HOME)[0]).argmin(0)
+        # pose 0: the branch nearest the CAD crank angle (q = 0), as web/kin
+        self.branch = np.abs(self._candidates(ZERO)[0]).argmin(0)
 
     def _candidates(self, pose) -> tuple[np.ndarray, np.ndarray]:
         """((2, legs) crank angles [base − d, base + d], ok per leg)."""
@@ -108,7 +108,7 @@ class CrankIK:
             cols.append((self.solve(pose + dx, prev) - self.solve(pose - dx, prev)) / (2 * h))
         return np.array(cols).T
 
-    def forward(self, q, guess=HOME, tol: float = 1e-10, iters: int = 12) -> np.ndarray:
+    def forward(self, q, guess=ZERO, tol: float = 1e-10, iters: int = 12) -> np.ndarray:
         """Crank angles -> pose from `guess`: the chord method on the last
         Newton Jacobian (one IK per iteration; the encoders move little
         between calls: the cache changes the cost, not the result), Newton if

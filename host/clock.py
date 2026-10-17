@@ -2,7 +2,9 @@
 advances the simulated clock by that time × the timescale, at most
 MAX_CHUNK at once; frames every FRAME; a failing step or frame rebuilds the
 machine as it was, and failing again within RETRY s of simulated time stops
-the session (fatal)."""
+the session (fatal). It is Live's own thread, split out for length: it uses
+Live's private state (_stop, _commands, _power, _frame, _build, _set_mode,
+rt_sim/rt_wall) on purpose, not through an interface."""
 
 from __future__ import annotations
 

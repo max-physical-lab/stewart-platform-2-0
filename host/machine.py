@@ -3,11 +3,11 @@
 The PC (host/host.py) and the STM32G474 (docs/hardware/controller-g474.md)
 speak crank angles; IK, filtering and safety live on the PC. Per host tick:
     host -> machine  send(q): crank angles, rad (web/kin q[0], MJCF A qpos;
-                     0 at home)
+                     0 at pose 0)
     machine -> host  status(): each drive's last encoder read (crank angle,
                      with its own time); rates are the host's to estimate
 The firmware turns each crank angle into an F5 frame for its drive (motor
-angle = N·(q − q_home), the leg's sign; speed, acc fixed) and polls the
+angle = N·(q − q_zero), the leg's sign; speed, acc fixed) and polls the
 encoder positions (0x31) at READ_HZ per drive, staggered (controller-g474.md
 §3, §5: F5 800 Hz + reads 100 Hz per drive fill a drive's tick budget;
 lessons A7: estimate rates from each encoder's own timestamps).
@@ -21,7 +21,7 @@ SimMachine is that firmware (host/firmware.py G474) over the MuJoCo plant
 (balance/plant.py); the STM32 is the other implementation, behind the same
 calls. What the host cannot know is the machine's: `zero`, an encoder zero
 error per leg (the crank sits at q + zero when its encoder reads q), set
-from a mis-leveled home by `level`, or on a cold machine from the
+from a mis-leveled pose 0 by `level`, or on a cold machine from the
 calibration's error. The drives' load (`take_load`) is a simulator's view
 the real machine has no read for: diagnostics beside the interface, not in it.
 """
@@ -66,7 +66,7 @@ class Machine(Protocol):
 
 class SimMachine:
     """The G474 firmware over the plant: crank angles in, F5 frames out,
-    encoders polled. A powered plant is a booted machine, on at home; an
+    encoders polled. A powered plant is a booted machine, on at pose 0; an
     unpowered one boots from `cal` (default: the true calibration, the
     plant's landing `land`, crank rad) with the drives off."""
 
@@ -77,8 +77,8 @@ class SimMachine:
         cal = None
         if not any(dv.enabled for dv in plant.drives):
             N = plant.ratio
-            abs_home = np.array([dv.abs0 for dv in plant.drives]) + N * self.zero
-            cal = Calibration(abs_home, np.zeros(plant.n) if land is None else np.asarray(land, float))
+            abs_zero = np.array([dv.abs0 for dv in plant.drives]) + N * self.zero
+            cal = Calibration(abs_zero, np.zeros(plant.n) if land is None else np.asarray(land, float))
         self.fw = G474(plant, cal, speed, acc, read_hz, origin=-self.zero, **({"tim": tim} if tim else {}))
 
     @property
@@ -86,7 +86,7 @@ class SimMachine:
         return self.plant.t
 
     def level(self, roll: float, pitch: float) -> None:
-        """Mis-level home by (roll, pitch) deg: the encoders' zeros at that pose (a booted machine)."""
+        """Mis-level pose 0 by (roll, pitch) deg: the encoders' zeros at that pose (a booted machine)."""
         p, fw = self.plant, self.fw
         zero = CrankIK(p.rig).solve([0, 0, 0, roll, pitch, 0], p.q0) - p.q0
         fw.c += self.zero - zero

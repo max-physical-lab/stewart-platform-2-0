@@ -223,7 +223,7 @@ class Live:
             raise ValueError(f"unknown command {kind!r}")
 
     def _commands(self) -> None:
-        """Every queued command, in order (their own time is not simulated: _loop)."""
+        """Every queued command, in order (their own time is not simulated: host/clock.py)."""
         while not self.inbox.empty():
             page, msg = self.inbox.get()
             re = msg.get("type") if isinstance(msg, dict) else None

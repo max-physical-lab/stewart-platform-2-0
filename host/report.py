@@ -15,7 +15,7 @@ simulation has is kept apart, so the real machine drops it and nothing else:
   on the real machine's side (host/world.py): place, drop, flick, push,
   remove the ball (in any mode; only balance keeps it there; a drop may be
   aimed: xy, height, v within hello.sim.drop), kind
-  (golf|pingpong: a new plant, on at home with the mode kept if the machine
+  (golf|pingpong: a new plant, on at pose 0 with the mode kept if the machine
   was on, else cold), timescale (k, 0 < k <= live.MAX_K), reset
   (power-cycled: cold). A script's push acts on the plant, at simulated
   times fixed when the script starts.
