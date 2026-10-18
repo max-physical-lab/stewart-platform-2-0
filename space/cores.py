@@ -20,6 +20,7 @@ felix's core count.
 
 from __future__ import annotations
 
+import argparse
 import os
 
 import psutil
@@ -34,6 +35,13 @@ def cap() -> int:
         return CAP
     if not (v.isascii() and v.isdigit()) or int(v) < 1:
         raise ValueError(f"SP2_WORKERS={v!r}: want a positive integer")
+    return int(v)
+
+
+def count(v: str) -> int:
+    """An argparse type for --workers: a positive integer (None, the default, is workers())."""
+    if not (v.isascii() and v.isdigit()) or int(v) < 1:
+        raise argparse.ArgumentTypeError(f"{v!r}: want a positive integer")
     return int(v)
 
 

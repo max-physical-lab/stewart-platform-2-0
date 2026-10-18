@@ -46,7 +46,7 @@ from balance.control import pivot
 from balance.envelope import lean, tilt
 from balance.kin import pose_rotation
 from balance.plant import Plant
-from space.cores import workers
+from space.cores import count, workers
 from twin.space import Space, own_server
 
 from .flight import G
@@ -159,7 +159,7 @@ def extras(home, phis, space: Space) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dirs", type=int, default=24)
-    ap.add_argument("--workers", type=int, default=None)
+    ap.add_argument("--workers", type=count, default=None)
     ap.add_argument("-o", "--out", default="design/out/catching")
     ap.add_argument("--authority", action="store_true", help="only the authority and rates, into tilt.json")
     a = ap.parse_args()

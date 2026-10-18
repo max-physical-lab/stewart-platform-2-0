@@ -35,7 +35,7 @@ ssh_ "$felix" "cd $repo && git fetch -q oscar '+refs/heads/*:refs/runs/$id/*' &&
   && ln -s ~/$repo/node_modules $run/node_modules"
 tar -C "$top" -cf - web/assets cad/out | ssh_ "$felix" "tar -C $run -xf -"
 status=0
-probe=0; ssh_ "$felix" "lockf -k -t 0 $lock true" || probe=$?
+probe=0; ssh_ "$felix" "lockf -ks -t 0 $lock true" || probe=$?
 [ "$probe" -ne 75 ] || echo "felix-test: queued behind another suite (at most $wait s)" >&2  # 75: EX_TEMPFAIL, held
 ssh_ "$felix" "cd $run && exec nice -n 10 lockf -k -t $wait $lock env SP2_WORKERS=\$(sysctl -n hw.ncpu) \
   PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH npm --prefix $run test" || status=$?  # $run: cleanup's pkill finds a waiting one

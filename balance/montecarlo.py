@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from space.cores import workers
+from space.cores import count, workers
 
 from .scenarios import DROP, ROOT, run
 from .sensor import CameraSpec
@@ -65,7 +65,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("-n", type=int, default=200)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("-j", type=int, default=None, help="worker processes")
+    ap.add_argument("-j", type=count, default=None, help="worker processes")
     ap.add_argument("-o", "--out", type=Path, default=ROOT / "design" / "out" / "balance")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)

@@ -127,7 +127,7 @@ if __name__ == "__main__":
         n = None
         if "--workers" in rest:
             at = rest.index("--workers")
-            if at + 1 >= len(rest) or not rest[at + 1].isdigit() or int(rest[at + 1]) < 1:
+            if at + 1 >= len(rest) or not (rest[at + 1].isascii() and rest[at + 1].isdigit()) or int(rest[at + 1]) < 1:
                 sys.exit("--workers: a positive integer")
             n = int(rest[at + 1])
             del rest[at:at + 2]
