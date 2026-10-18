@@ -17,7 +17,11 @@ project(sp, P, to): walk's result, run through.
 ranges(sp, P, pose, box): per pose axis, the connected interval [lo, hi]
 around pose with the other five fixed: the walks along the axis both ways,
 each at most to the box's end (a slider's track: an end the walk reaches is
-free, why None).
+free, why None), coarse to fine (climb): a sample certified with a ball of
+radius E covers every pose within E of it, so samples whose balls are E and
+E' may lie (E + E')·(1 − 1e-9) apart — the same cover as walk's, with
+fewer samples where the walls are far; the balls double while they pass and
+halve where they fail, down to e, where walk's bisection finds the wall.
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ import math
 import numpy as np
 
 COVER = 2 * (1 - 1e-9)  # consecutive samples at most this many e apart: their balls meet on the segment
+LADDER = 4  # ranges: samples far from a wall are certified with balls up to e·2^LADDER (climb)
 SPAN = np.array([200, 200, 200, 90, 90, 90], float)  # mm, deg: an axis walk's target, past every wall
 
 
@@ -64,20 +69,65 @@ def walk(sp, P, start, to, tol):
         c = sp.check(P, at(u1), FAST)
         yield u1
         if c["stop"]:
-            a, b, stop = u, u1, c["stop"]
-            while b - a > tol_u:
-                mid = (a + b) / 2
-                P.restore(s0)
-                c = sp.check(P, at(mid), FAST)
-                yield mid
-                if c["stop"]:
-                    b, stop = mid, c["stop"]
-                else:
-                    a, s0 = mid, P.save()
-            P.restore(s0)
+            r = yield from _bisect(sp, P, at, u, u1, s0, c["stop"], tol_u)
             sp._mark(P, FAST)
-            return {"pose": at(a), "u": a, "stop": stop}
+            return r
         u, s0 = u1, P.save()
+    return {"pose": at(1.0), "u": 1.0, "stop": None}
+
+
+def _bisect(sp, P, at, a, b, s0, stop, tol_u):
+    """The last sample that passes between a (passed, P's state s0) and b (failed: stop), to tol_u."""
+    from .space import FAST
+    while b - a > tol_u:
+        mid = (a + b) / 2
+        P.restore(s0)
+        c = sp.check(P, at(mid), FAST)
+        yield mid
+        if c["stop"]:
+            b, stop = mid, c["stop"]
+        else:
+            a, s0 = mid, P.save()
+    P.restore(s0)
+    return {"pose": at(a), "u": a, "stop": stop}
+
+
+def ladder(sp) -> list:
+    """sp and its twins at error balls e·2^j (j = 1 … LADDER): one collider, its tables and probe."""
+    if getattr(sp, "_ladder", None) is None:
+        from .space import Space
+        e, rho = sp.err["e"], sp.err["rho"]
+        sp._ladder = [sp] + [Space(sp.rig, sp.collider, sp.limits, sp.margin, sp.step, {"e": e * 2 ** j, "rho": rho})
+                             for j in range(1, LADDER + 1)]
+    return sp._ladder
+
+
+def climb(sp, P, to, tol):
+    """walk's result (P's pose certified with e already), coarse to fine: each
+    sample's ball one level up from the last one's, down a level per failure
+    (a level that failed is not tried again on this walk), then walk's
+    bisection with e (a generator, as walk)."""
+    from .space import FAST
+    L, e, to, frm = ladder(sp), sp.err["e"], np.asarray(to, float), P.last()
+    d = to - frm
+    at = lambda u: frm + u * d  # noqa: E731
+    moving = np.abs(d) > 1e-12
+    if not moving.any():
+        return {"pose": frm, "u": 1.0, "stop": None}
+    tol_u, unit = float(np.min(tol[moving] / np.abs(d[moving]))), ball_measure(d, sp.err["rho"])
+    u, j, top, s0 = 0.0, 0, LADDER, P.save()
+    while u < 1:
+        k = min(j + 1, top)
+        while True:
+            u1 = min(1.0, u + e * (2 ** j + 2 ** k) * (1 - 1e-9) / unit)
+            c = L[k].check(P, at(u1), FAST)
+            yield u1
+            if not c["stop"] or k == 0:
+                break
+            top = k = k - 1
+        if c["stop"]:
+            return (yield from _bisect(sp, P, at, u, u1, s0, c["stop"], tol_u))
+        u, j, s0 = u1, k, P.save()
     return {"pose": at(1.0), "u": 1.0, "stop": None}
 
 
@@ -90,12 +140,12 @@ def project(sp, P, to) -> dict:
 
 def ranges(sp, P, pose, box=None):
     """A generator (yields between samples) -> per axis the connected interval
-    around `pose` the fast wall certifies with the other five fixed, within
+    around `pose` the fast wall certifies (climb) with the other five fixed, within
     box ([lo, hi], 6 each: no walk past them; None: SPAN): {pose, lo, hi (6
     each), why: {lo, hi} (each axis's stop, text; None: free to the end)},
     or {refused} where `pose` itself is not on it. P is reset and ends at `pose`."""
     from .kinematic import stop_text
-    from .space import FAST
+    from .space import FAST, TOL
     P.reset()
     c = sp.check(P, np.asarray(pose, float), FAST)
     if c["stop"]:
@@ -107,8 +157,10 @@ def ranges(sp, P, pose, box=None):
         for end, out, key in ((ends[0], lo, "lo"), (ends[1], hi, "hi")):
             to = x.copy()
             to[k] = end[k]
-            r = yield from sp.walk(P, to, meshes=FAST)
-            P.restore(s0)
+            try:
+                r = yield from climb(sp, P, to, TOL)
+            finally:
+                P.restore(s0)
             out[k] = r["pose"][k]
             why[key][k] = stop_text(r["stop"]) if r["stop"] else None
     return {"pose": x.tolist(), "lo": lo.tolist(), "hi": hi.tolist(), "why": why}
