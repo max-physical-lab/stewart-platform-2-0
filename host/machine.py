@@ -95,6 +95,7 @@ class SimMachine:
         fw._read(np.ones(p.n, bool))
         fw.qd[:] = 0
         fw.target = fw.N * (fw.q - fw.c)
+        fw._rewake()
 
     def send(self, q) -> None:
         self.fw.usb(q)

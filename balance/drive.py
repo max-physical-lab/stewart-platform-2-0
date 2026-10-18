@@ -57,6 +57,7 @@ no torque: the load back-drives the shaft (balance/plant.py).
 
 from __future__ import annotations
 
+import heapq
 import math
 from collections import deque
 
@@ -85,7 +86,7 @@ class Drive:
         self.rx: deque = deque()  # clocked: (t arrived, n, f5?, fn(θ)) not served yet
         self.served = 0.0  # clocked: the tick the last request was served at
         self.abs0 = abs0  # rad: the magnet's angle at pose 0 (0x35 = (θ + abs0) mod 2π)
-        self.queue: list = []  # (t due, n, fn(θ), f5?) commands in flight, served by due time then order
+        self.queue: list = []  # heap of (t due, n, f5?, fn(θ)): commands in flight, served by due time then order
         self.n = 0
         self.enabled = self.tripped = self.stopped = self.braking = False
         self.zero_at, self.delta = 0.0, 0.0
@@ -104,7 +105,7 @@ class Drive:
             self.rx.append((t, self.n, f5, fn))
             self.heard = max(self.heard, t)
             return
-        self.queue.append((t + delay, self.n, fn, f5))
+        heapq.heappush(self.queue, (t + delay, self.n, f5, fn))
         self.heard = max(self.heard, t + delay)
 
     def request(self, t: float, fn) -> None:
@@ -131,7 +132,8 @@ class Drive:
         n = self.n + 1  # this frame's
 
         def run(th):
-            self.queue = [c for c in self.queue if not (c[3] and c[1] < n)]  # an F5 before it never acts after it
+            self.queue = [c for c in self.queue if not (c[2] and c[1] < n)]  # an F5 before it never acts after it
+            heapq.heapify(self.queue)
             if self.enabled:
                 om, sv = self.omega, self.servo
                 sv.queue.clear()
@@ -217,17 +219,15 @@ class Drive:
             if self.rx and self.rx[0][0] <= tk and not self.deaf[0] <= tk < self.deaf[1]:
                 _, n, f5, fn = self.rx.popleft()
                 if f5:
-                    self.queue.append((tk + self.dead, n, fn, True))
+                    heapq.heappush(self.queue, (tk + self.dead, n, True, fn))
                 else:
                     self.served = tk
                     fn(theta)
-        if self.queue:
-            self.queue.sort(key=lambda c: (c[0], c[1]))
-            while self.queue and self.queue[0][0] <= t:
-                due = self.queue[0][0]
-                if self.deaf[0] <= due < self.deaf[1] and t < self.deaf[1]:
-                    break  # deaf: served once it hears again, in order
-                self.queue.pop(0)[2](theta)
+        while self.queue and self.queue[0][0] <= t:
+            due = self.queue[0][0]
+            if self.deaf[0] <= due < self.deaf[1] and t < self.deaf[1]:
+                break  # deaf: served once it hears again, in order
+            heapq.heappop(self.queue)[3](theta)
         if self.reenable_at is not None and t >= self.reenable_at:  # 1.32 s after 0x3D
             self.reenable_at = None
             self.delta += self.frozen  # shifted by the lag it dropped, as frozen at the trip (bus §5)

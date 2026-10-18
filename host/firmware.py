@@ -10,7 +10,10 @@ crank at r/N + c and a crank target q is the F5 target N·(q − c). The
 origin comes from the calibration at boot (§6 step 3: 0x35 at the known
 landing pose) and is carried over every 0x92 the firmware sends.
 
-The power states and commands: host/fwpower.py.
+The power states and commands: host/fwpower.py; the reads: host/fwreads.py.
+Event-driven: a plant step runs the firmware only when something is due
+(a frame in, the timer, a read slot, a timed step, a timeout: `wake`), so
+the protocol costs nothing on the steps between.
 Frames: with clocked drives (balance/drive.py, the live machine) each goes
 over its leg's bus (balance/can.py); a read is a request served on a drive
 tick and answered over the bus (one outstanding per drive, 150 ms: C2), a
@@ -23,6 +26,7 @@ drives (the validated models): frames act at once, reads are the truth.
 
 from __future__ import annotations
 
+import heapq
 import math
 from dataclasses import dataclass
 
@@ -32,6 +36,7 @@ from balance.can import buses
 from balance.drive import REENABLE
 
 from .fwpower import Power
+from .fwreads import NO_REPLY, Reads
 
 STALL_ERR, STALL_TIME = math.radians(23), 0.202  # 0x9D (servo42d-model §6)
 SILENCE = 0.3026  # s, 0x98 (§6 step 2)
@@ -40,7 +45,6 @@ USB_FAULT = 0.25  # s without a host frame while on
 REST = 0.02  # rad/s of crank: at rest, for a release
 SETTLE = 0.05  # s after an F3 before its effect is checked
 QUIET = 2e-3  # s after a 0x92 before the drive is read again (its read coordinates move when served: C2)
-NO_REPLY = 0.15  # s a request may go unanswered (C2)
 MISSES = 3  # unanswered requests in a row that fault (§6)
 QUIET_GIVE_UP = 3e-3  # s a drive is left alone after a request given up on (C2)
 CLEAR_WAIT = REENABLE + 0.08  # s after 0x3D before the drive is enabled again (§6: wait ~1.4 s)
@@ -56,7 +60,7 @@ class Calibration:
     land: np.ndarray
 
 
-class G474(Power):
+class G474(Reads, Power):
     REST, SETTLE, CLEAR_WAIT = REST, SETTLE, CLEAR_WAIT
 
     def __init__(self, plant, cal: Calibration | None, speed: float, acc: int, read_hz: float, origin=None,
@@ -69,6 +73,8 @@ class G474(Power):
         self.c = np.zeros(n) if origin is None else np.array(origin, float)
         every = round(1 / (read_hz * plant.m.opt.timestep))  # plant steps between a drive's reads
         self.slot = (np.arange(n) * every // n, every)  # drive i reads at s % every == slot_i
+        self.slots = sorted(set(self.slot[0].tolist()))
+        self.slot_s = self._next_slot(plant.s)  # the next plant step a read is due at
         self.t_read, self.q = np.full(n, plant.t), np.zeros(n)
         self.qd = np.zeros(n)  # crank rad/s from the last two reads (a release waits for rest)
         self.target = np.zeros(n)  # motor F5 targets in force
@@ -76,7 +82,9 @@ class G474(Power):
         self.tim_period, self.tim_next = tim[0], plant.t + tim[1]
         self.drives = ["on" if cal is None else "off"] * n
         self.state, self.fault = ("on" if cal is None else "booting"), None
-        self.due: list = []  # (t, fn): the firmware's own timed steps
+        self.due: list = []  # heap of (t, k, fn): the firmware's own timed steps
+        self.k = 0  # timed steps scheduled: their order among equal times
+        self.wake = -math.inf  # nothing to do on a step before this (the timer, a timed step, a timeout, …)
         self.quiet = np.full(n, -np.inf)  # lumped: no read before this (a 0x92 in flight)
         self.enabled, self.tripped = np.zeros(n, bool), np.zeros(n, bool)  # as last read (0x3A, 0x3E)
         clocked = all(dv.clock for dv in plant.drives)
@@ -93,64 +101,6 @@ class G474(Power):
         if cal is None:  # booted before: configured, on, holding where it is
             self._configure()
             self.target = self.N * (self.q - self.c)
-
-    # ---- reads ----
-    def _theta(self) -> np.ndarray:
-        """Each shaft now (motor rad from pose 0): what the encoders measure."""
-        p = self.p
-        return self.N * (p.cranks()[0] - p.q0)
-
-    def _read(self, which: np.ndarray, truth: bool = False) -> None:
-        """0x31 and the flags of the drives `which`: over the bus, or (lumped, or
-        `truth`) the encoders now."""
-        if self.bus and not truth:
-            for i in np.flatnonzero(which & (self.p.t >= self.quiet)):
-                self._request(i, lambda dv: (dv.read_pos(), dv.enabled, dv.tripped),
-                              lambda v, t, i=i: self._got(i, *v, t))
-            return
-        th, t = self._theta(), self.p.t
-        for i in np.flatnonzero(which & (t >= self.quiet)):
-            dv = self.p.drives[i]
-            dv.poll(t)
-            self._got(i, th[i] - dv.zero_at, dv.enabled, dv.tripped, t)
-
-    def _got(self, i: int, r: float, enabled: bool, tripped: bool, t: float) -> None:
-        q = r / self.N + self.c[i]
-        if t > self.t_read[i]:
-            self.qd[i] = (q - self.q[i]) / (t - self.t_read[i])
-        self.t_read[i], self.q[i] = t, q
-        self.enabled[i], self.tripped[i] = enabled, tripped
-        if tripped and self.drives[i] != "tripped":
-            self.drives[i] = "tripped"
-            if self.state not in ("off", "booting"):  # nothing runs: it shows, and Enable waits for a clear
-                self._fail(f"leg {i}: stall trip (0x9D)", trip=True)
-        elif not enabled and self.drives[i] == "on" and self.state == "on":  # §6: 0x3A = 0 is a fault too
-            self.drives[i] = "off"
-            self._fail(f"leg {i}: disabled (0x3A = 0) while on")
-
-    def _request(self, i: int, read, done) -> None:
-        """Ask drive i: done(read(drive) as it answers, t the reply is in).
-        Lumped: answered at once. One outstanding per drive (C2)."""
-        dv, t = self.p.drives[i], self.p.t
-        if not self.bus:
-            done(read(dv), t)
-            return
-        if not np.isnan(self.asked[i]):
-            return
-        self.asks[i] += 1
-        self.asked[i], ep, k = t, self.epoch[i], self.asks[i]
-
-        def answered(tr, v):
-            if k != self.asks[i]:  # given up on: a newer request is out (or none)
-                return
-            self.asked[i], self.misses[i] = np.nan, 0
-            if ep == self.epoch[i]:
-                done(v, tr)
-
-        def served(ts):
-            v = read(dv)
-            self.wire[i].send(ts, 8, lambda tr: answered(tr, v))
-        self._tx(i, 2, lambda ta: dv.request(ta, served))
 
     # ---- frames ----
     def _tx(self, i: int, nbytes: int, fn) -> None:
@@ -220,35 +170,82 @@ class G474(Power):
             if not self.bus:
                 self._f5_all()
 
+    # ---- timing ----
+    def _at(self, t: float, fn) -> None:
+        """fn() on the first step at or after t."""
+        self.k += 1
+        heapq.heappush(self.due, (t, self.k, fn))
+        self.wake = min(self.wake, t)
+
+    def _next_slot(self, s: int) -> int:
+        """The first plant step after s at which some drive's read is due."""
+        every, k = self.slot[1], s % self.slot[1]
+        return s - k + next((o for o in self.slots if o > k), every + self.slots[0])
+
+    def _rewake(self) -> None:
+        """The first time anything of the firmware's own can be due (wire
+        arrivals are the buses'): the timer or the heartbeat, a timed step,
+        a request given up on, a silent host."""
+        p, w = self.p, math.inf
+        if self.bus:
+            w = self.tim_next
+        elif self.state == "on" or self.state == "fault" and not self.braked:
+            w = self.f5_t + TICK - 1e-9
+        if self.due:
+            w = min(w, self.due[0][0])
+        if self.state == "on":
+            w = min(w, self.usb_t + USB_FAULT)
+        if not np.isnan(self.asked).all():
+            w = min(w, float(np.nanmin(self.asked)) + NO_REPLY)
+        if self.state == "booting" and not self.boot_sent:
+            w = p.t
+        self.wake = w
+
     # ---- one plant step ----
     def step(self) -> None:
+        """One plant step; the firmware's work only on the steps something is due."""
+        p = self.p
+        t = p.t
+        if t >= self.wake or self.bus and (t >= self.bus[0].next or t >= self.bus[1].next or t >= self.bus[2].next):
+            self._events(t)
+        p.step()
+        if p.s >= self.slot_s:
+            self.slot_s = self._next_slot(p.s)
+            self._slots()
+            self._rewake()
+
+    def _events(self, t: float) -> None:
         p = self.p
         for b in self.bus or ():
-            b.step(p.t)
+            b.step(t)
         if self.state == "booting" and not self.boot_sent:
             self._boot()
-        late = np.flatnonzero(p.t - self.asked > NO_REPLY)
+        late = np.flatnonzero(t - self.asked > NO_REPLY)
         if late.size:  # given up on (C2): left alone a moment, asked again; MISSES in a row fault
             self.asked[late] = np.nan
-            self.quiet[late] = np.maximum(self.quiet[late], p.t + QUIET_GIVE_UP)
+            self.quiet[late] = np.maximum(self.quiet[late], t + QUIET_GIVE_UP)
             self.asks[late] += 1
             self.misses[late] += 1
             if (out := late[self.misses[late] >= MISSES]).size:
                 self.misses[out] = 0
                 self._fail(f"legs {out.tolist()}: no reply {MISSES}× {NO_REPLY * 1e3:.0f} ms (§6)")
-        while self.due and self.due[0][0] <= p.t:
-            self.due.pop(0)[1]()
-        if self.state == "on" and p.t - self.usb_t > USB_FAULT:
+        while self.due and self.due[0][0] <= t:
+            heapq.heappop(self.due)[2]()
+        if self.state == "on" and t - self.usb_t > USB_FAULT:
             self._fail(f"host silent for {USB_FAULT * 1e3:.0f} ms", hold_target=True)
         sending = self.state == "on" or self.state == "fault" and not self.braked
         if self.bus:
-            if p.t >= self.tim_next:  # the F5 timer: the latest targets, every tick (§5)
+            if t >= self.tim_next:  # the F5 timer: the latest targets, every tick (§5)
                 self.tim_next += self.tim_period
                 if sending:
                     self._f5_all()
-        elif sending and p.t - self.f5_t >= TICK - 1e-9:
+        elif sending and t - self.f5_t >= TICK - 1e-9:
             self._f5_all()  # the heartbeat: the targets in force again (§5)
-        p.step()
+        self._rewake()
+
+    def _slots(self) -> None:
+        """The reads due on this step (its drives' slots)."""
+        p = self.p
         due = p.s % self.slot[1] == self.slot[0]
         if self.boot_sent and len(self.booted) < p.n:  # a drive with no origin reads nothing worth reporting
             for i in np.flatnonzero(due & (p.t >= self.quiet)):

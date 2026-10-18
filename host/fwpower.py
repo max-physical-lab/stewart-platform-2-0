@@ -69,6 +69,10 @@ class Power:
             raise ValueError(f"{action}: the platform is moving (stop, let it come to rest)")
 
     def power(self, action: str) -> None:
+        self._power(action)
+        self._rewake()  # its frames, timed steps and new state: the firmware's next step is due sooner
+
+    def _power(self, action: str) -> None:
         s, t, drives, n = self.state, self.p.t, self.p.drives, self.p.n
         tripped = [i for i, d in enumerate(self.drives) if d == "tripped"]
         if action == "enable" and s in ("off", "stopped"):
@@ -82,7 +86,7 @@ class Power:
                     self._f5(i, 0.0)
                     self.drives[i] = "on"
                 self.state = "enabling"
-                self.due.append((t + self.SETTLE, self._enabled))
+                self._at(t + self.SETTLE, self._enabled)
             elif not self.enabled.all():  # stopped after a clear that never ran the others
                 legs = np.flatnonzero(~self.enabled).tolist()
                 raise ValueError(f"enable: legs {legs} are disabled: Release, then Enable")
@@ -98,7 +102,7 @@ class Power:
             self.target = self.N * (self.q - self.c)  # F5 where each stands: no lag for F3 0 to refuse (§4)
             self._f5_all()
             self.state, self.fault, self.braked = "off", None, False
-            self.due.append((t + RELEASE_AFTER, self._release))
+            self._at(t + RELEASE_AFTER, self._release)
         elif action == "stop" and s in ("on", "enabling", "fault", "clearing"):
             for i, dv in enumerate(drives):
                 if self.drives[i] == "on":
@@ -118,7 +122,7 @@ class Power:
                 self.epoch[i] += 1  # a read asked before the 0x3D still says tripped
                 self.quiet[i] = t + CLEAR_QUIET
             self.state, self.relapse = "clearing", False
-            self.due.append((t + self.CLEAR_WAIT, lambda: self._cleared(tripped)))
+            self._at(t + self.CLEAR_WAIT, lambda: self._cleared(tripped))
         elif action == "clear" and s in ("fault", "off"):
             raise ValueError("clear: no drive is tripped: Release, then Enable")
         else:
@@ -140,7 +144,7 @@ class Power:
             self._tx(i, 3, lambda ta, dv=dv: dv.f3(ta, False))
             if self.drives[i] != "tripped":  # Enable waits for a clear of those
                 self.drives[i] = "off"
-        self.due.append((self.p.t + self.SETTLE, self._released))
+        self._at(self.p.t + self.SETTLE, self._released)
 
     def _released(self) -> None:
         held = np.flatnonzero(self.enabled).tolist()
@@ -177,4 +181,4 @@ class Power:
                 if d == "on":
                     self._tx(i, 3, lambda ta, dv=self.p.drives[i]: dv.f3(ta, False))
                     self.drives[i] = "off"
-            self.due.append((self.p.t + self.SETTLE, self._released))
+            self._at(self.p.t + self.SETTLE, self._released)
