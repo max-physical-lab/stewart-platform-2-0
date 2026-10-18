@@ -214,6 +214,12 @@ def main() -> None:
         k1, k3 = (kappa_needed(R[:, 0], R[:, 1], R[:, 2], R[:, 3], m) for m in (1, 3))
         print(f"{c:<6} {len(R)} rows past the curvature's share; KAPPA covering every excess {k1.max(initial=0):.3f}, "
               f"3× every excess {k3.max(initial=0):.3f} (now {now}: {(k3 > now).sum()} past it)")
+        G = (R[:, 0] * R[:, 2] / 2 + R[:, 1]) * R[:, 2] / np.where(R[:, 2] < 1, 1 - R[:, 2], np.nan)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            share = np.where((G > 0) & (R[:, 2] < 1), (R[:, 3] - R[:, 1]) / G, 0.0)
+        b = np.minimum((R[:, 2] * 10).astype(int), 10)
+        print(f"{c:<6} the geometric series' largest share used per ratio tenth: " + "  ".join(
+            f"{t / 10:.1f}:{share[b == t].max():.2f}({(b == t).sum()})" for t in range(11) if (b == t).any()))
         for i in np.argsort(k3)[::-1][:3]:
             lin, quad, r, need, leg, which, pose, job = R[i]
             what = f"L{int(leg)} #{int(which)}" if c in ("joint", "reach") else f"body {int(leg)} (10·leg + body; a pair 1000×)"
