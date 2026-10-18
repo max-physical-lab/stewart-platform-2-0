@@ -1,0 +1,75 @@
+"""space/nbbroad.py is the numpy broad phase it replaced: the same box bounds
+bit for bit and the same candidate pairs, in order, at random poses, with
+scalar and per-part pads, over all pairs and over a subset."""
+
+import numpy as np
+
+from space.collide import Collider
+from space.platform import Platform
+from space.scene import load_scene
+
+
+def _reference(C, R, t, margin, pad=None, among=None):
+    """Collider.boxes and candidates in numpy (space/collide.py at 4c619b8)."""
+    w = np.einsum("pij,pcj->pci", R, C.corners) + t[:, None]
+    p = np.broadcast_to(np.asarray(margin / 2 + (0 if pad is None else pad), float), (len(w),))[:, None]
+    lo, hi = w.min(1) - p, w.max(1) + p
+    n = np.arange(len(C.pairs)) if among is None else np.asarray(among, int)
+    I, K = C.I[n], C.K[n]
+    return lo, hi, n[((lo[I] <= hi[K]) & (lo[K] <= hi[I])).all(1)]
+
+
+def test_the_compiled_broad_phase_is_the_numpy_one():
+    scene = load_scene()
+    C, P = Collider(scene), Platform(scene.rig)
+    rng = np.random.default_rng(5)
+    subset = np.flatnonzero(~C.mount & (C.joint < 0))
+    seen = 0
+    for n in range(300):
+        P.reset()
+        r = P.solve(rng.uniform(-1, 1, 6) * [40, 40, 40, 15, 15, 30])
+        if not r.ok:
+            continue
+        seen += 1
+        R, t = C.placed(C.placement.pose_state(r))
+        pad = rng.uniform(0, 2, len(R)) if n % 2 else None
+        among = subset if n % 3 else None
+        lo, hi, want = _reference(C, R, t, 1.5, pad, among)
+        got_lo, got_hi = C.boxes(R, t, 0.75 + (0 if pad is None else pad))
+        assert np.array_equal(got_lo, lo) and np.array_equal(got_hi, hi), n
+        assert np.array_equal(C.candidates(R, t, 1.5, pad=pad, among=among), want), n
+    assert seen > 200
+
+
+def test_reused_coal_queries_answer_as_fresh_ones():
+    """space/collide.py reuses one request and result per thread: every pair's
+    within, contacts and distance as with fresh ones, the hits among them."""
+    import coal
+
+    from space.collide import ALL
+    scene = load_scene()
+    C, P = Collider(scene), Platform(scene.rig)
+    st = C.placement.pose_state(P.solve([0, -40, 10, 0, 0, 0]))
+    R, t = C.placed(st)
+    cand = C.candidates(R, t, 3.0)
+    tf = C._transforms(R, t, cand)
+    hits = 0
+    for n in cand:
+        i, k, _, joint, _ = C.pairs[n]
+        A, B = C.parts[i]["bvh"], C.parts[k]["bvh"]
+        for margin in (0.0, 1.5, 3.0):
+            req, res = coal.CollisionRequest(), coal.CollisionResult()
+            req.security_margin, req.num_max_contacts, req.enable_contact = margin, 1, False
+            coal.collide(A, tf[i], B, tf[k], req, res)
+            assert C.within(i, k, tf, margin) == res.isCollision()
+            hits += res.isCollision()
+        req, res = coal.CollisionRequest(), coal.CollisionResult()
+        req.num_max_contacts, req.enable_contact = ALL, False
+        coal.collide(A, tf[i], B, tf[k], req, res)
+        s, e = C.contacts(i, k, joint, R, t, st, tf)
+        assert (len(s) > 0) <= res.isCollision()
+        dreq, dres = coal.DistanceRequest(), coal.DistanceResult()
+        coal.distance(A, tf[i], B, tf[k], dreq, dres)
+        d, pa, pb = C.distance(i, k, tf)
+        assert d == dres.min_distance and np.array_equal(pa, dres.getNearestPoint1())
+    assert hits > 10
