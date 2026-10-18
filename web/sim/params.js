@@ -12,11 +12,11 @@ export const ASSUMED = {
   // densities (kg/m³) by catalog finish (twin/catalog.py FINISHES): materials.json
   density: { matte: PRINT.density * PRINT.fill,
     ...Object.fromEntries(Object.entries(materials.density).map(([k, v]) => [k, v * KG_M3])) },
-  // Rotor J0, MEASURED on the printed-load bench (docs/hardware/servo42d-model.md §9):
-  // rotor + part = 293 g·cm² (collinear 1 A coin fit) minus the 10.0 g part at
-  // uniform density = 129. The part's real density distribution puts J0 in 80–165.
-  // Must match servo.json "fixed.j0": the torque ceiling is J0·A_MAX = 0.38 N·m.
-  rotorInertia: 129e-7, // kg·m²
+  // Rotor J0, MEASURED on the printed-load bench (docs/hardware/servo42d-model.md §9,
+  // mech/servo_bench.py): rotor + part = 292.6 g·cm² (collinear 1 A coin fit) minus
+  // the 10.0 g part at uniform density (164.1) = 128. The part's real density
+  // distribution puts J0 in 80–165. Must match servo.json "fixed.j0".
+  rotorInertia: 128e-7, // kg·m²
   stageEfficiency: materials.stage_efficiency, // per GT2 belt stage (typ. 0.95–0.98)
   payload: { m: 0, c: [0, 0, 20] }, // kg, mm above the plate center at home
 };

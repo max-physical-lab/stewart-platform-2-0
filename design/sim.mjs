@@ -3,8 +3,8 @@
 //   --design: simulate a plate design variant instead of the built twin
 //   keys: rate (host Hz), speed (F5 RPM), acc (F5 0–255); assumptions:
 //   J0 (rotor inertia, g·cm²; the measured torque and power ceilings stay in N·m, W), fill (printed-part effective fill, 0–1),
-//   skew (seed: per-leg command delay drawn from the measured 1.7–2.8 ms,
-//   docs/hardware/servo42d-model.md K7)
+//   skew (seed: per-leg command delay drawn over the drive's tick phase,
+//   td − 0.09 … td + 0.90 ms, a bus pair's second 0.24 ms later: balance/drive.py BENCH_SERVE)
 //   -> design/out/sim_<scenario>[_<key><value>…][_r<r>_b<beta>_e<e>[_R<radius>]].json: the design
 //   simulated (r, beta, e, plate radius), its home + the simulate() result
 // Every run starts at rest at motion_space.json's home (npm run space) and
@@ -40,11 +40,14 @@ function summary(name, res, mech) {
   };
 }
 
-// Per-leg command delays: seeded uniform in the measured 1.7–2.8 ms (K7).
-function legDelays(seed, n = 6) {
+// Per-leg command delays, seeded: the fit's td is the bench's tick phase (an F5
+// served 0.334 ms after its send); a leg's own phase puts its F5 on the wire
+// (0.244 ms; the second of a bus pair waits one more) and then up to one
+// 0.995 ms tick before it is served (balance/drive.py BENCH_SERVE, K7).
+function legDelays(td, seed, n = 6) {
   let x = Math.max(1, Math.round(seed));
   const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
-  return Array.from({ length: n }, () => 1.7e-3 + 1.1e-3 * rnd());
+  return Array.from({ length: n }, (_, i) => td - 0.334e-3 + 0.244e-3 * (1 + (i % 2)) + 0.995e-3 * rnd());
 }
 
 async function main() {
@@ -75,7 +78,7 @@ async function main() {
     }));
     const tag = [name, ...Object.entries(opts).map(([k, v]) => `${k}${v}`)].join('_') + label;
     const { J0, fill, skew, ...run } = opts;
-    if (skew !== undefined) run.td = legDelays(skew);
+    if (skew !== undefined) run.td = legDelays(servo0.td, skew);
     const mech = mechModel(scene, scene.rig, { ...ASSUMED,
       rotorInertia: J0 === undefined ? ASSUMED.rotorInertia : J0 * 1e-7,
       density: { ...ASSUMED.density, matte: fill === undefined ? ASSUMED.density.matte : PRINT.density * fill } });

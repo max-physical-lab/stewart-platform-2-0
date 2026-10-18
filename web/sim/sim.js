@@ -30,7 +30,7 @@ import { ceiling, makeServo } from './servo.js';
 const SI = [1e-3, 1e-3, 1e-3, DEG, DEG, DEG]; // pose unit -> m, rad
 
 // home: the pose the run starts at rest at (required: no default pose).
-// td: per-leg command delays (s), e.g. measured 1.7–2.8 ms, default the fit's.
+// td: per-leg command delays (s), e.g. over the tick phase (design/sim.mjs legDelays), default the fit's.
 // setpoint(t) -> pose the host streams at its tick t (s); disturb(t) ->
 // wrench [Fx,Fy,Fz N, Mx,My,Mz N·m] or null; torque peak/roughness counted
 // from t >= statsFrom.
