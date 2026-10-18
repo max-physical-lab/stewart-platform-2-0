@@ -110,9 +110,11 @@ def _far(P, lo, hi, n0, n1, n2):
 
 
 @njit()
-def axis(P, alo, ahi, blo, bhi, R, t):
+def axis(P, alo, ahi, blo, bhi, R, t, base, ca):
     """Direction from points b's hull (i's, held) to points a's (k's, at R, t)
-    by Gilbert's algorithm -> (unit axis in i's frame, found)."""
+    by Gilbert's algorithm -> (unit axis in i's frame, found, low): the first
+    step whose gap along its direction (v·w/|v|, from the support points it
+    takes anyway) less ca reaches base stops there, low that (else −inf)."""
     v, w, x, m = np.empty(3), np.empty(3), np.empty(3), np.empty(3)
     _mv(R, P[alo], x)
     for c in range(3):
@@ -125,24 +127,32 @@ def axis(P, alo, ahi, blo, bhi, R, t):
         for c in range(3):
             w[c] = x[c] + t[c] - P[jb, c]
         vv = _dot(v, v)
+        low = _dot(v, w) / math.sqrt(vv) - ca
+        if low >= base:
+            return v, False, low
         if vv - _dot(v, w) <= 1e-9 * vv:
             break
         d0, d1, d2 = w[0] - v[0], w[1] - v[1], w[2] - v[2]
         u = max(0.0, min(1.0, -(v[0] * d0 + v[1] * d1 + v[2] * d2) / (d0 * d0 + d1 * d1 + d2 * d2)))
         v[0], v[1], v[2] = v[0] + u * d0, v[1] + u * d1, v[2] + u * d2
         if _dot(v, v) < 1e-18:
-            return v, False
+            return v, False, -math.inf
     n = math.sqrt(_dot(v, v))
     if n < 1e-9:
-        return v, False
-    return v / n, True
+        return v, False, -math.inf
+    return v / n, True, -math.inf
 
 
 @njit()
 def _judge(P, lo, hi, left, c, r, a, b, R, t, base, rr, ca, x, A, nn, w):
     """Node pair (a of k, b of i)'s bound over the ball (ca: a's carry) ->
     low; low ≥ base clears it. Spheres first, then a slab along the two
-    triangles' closest points (leaves) or the nodes' hulls' axis (Gilbert)."""
+    triangles' closest points (leaves) or the nodes' hulls' axis (Gilbert):
+    while Gilbert's search goes, the gap here along its direction less a's
+    carry (how far any point of a's sphere moves over the ball, as the
+    spheres' bound reads it) is a bound on the pair's distance over the
+    ball, and clears it once ≥ base; else, at the search's end, the slab
+    along its axis, vertex by vertex (nbgeom lowest: tighter, ~1 µs)."""
     _mv(R[0], c[a], x)
     e0, e1, e2 = x[0] + t[0, 0] - c[b, 0], x[1] + t[0, 1] - c[b, 1], x[2] + t[0, 2] - c[b, 2]
     low = math.sqrt(e0 * e0 + e1 * e1 + e2 * e2) - r[a] - r[b] - ca
@@ -154,8 +164,10 @@ def _judge(P, lo, hi, left, c, r, a, b, R, t, base, rr, ca, x, A, nn, w):
             for q in range(3):
                 A[j, q] = x[q] + t[0, q]
         n, ok = nn, tri_tri(A, P[lo[b]: hi[b]], nn)
-    elif hi[a] - lo[a] <= SLAB and hi[b] - lo[b] <= SLAB:
-        n, ok = axis(P, lo[a], hi[a], lo[b], hi[b], R[0], t[0])
+    elif hi[a] - lo[a] <= SLAB and hi[b] - lo[b] <= SLAB:  # a gap that clears a's carry is a bound already
+        n, ok, quick = axis(P, lo[a], hi[a], lo[b], hi[b], R[0], t[0], base, ca)
+        if quick >= base:
+            return max(low, quick)
     else:
         n, ok = nn, False
     if ok:
@@ -177,7 +189,11 @@ def least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early, rr, nk, leaf)
     over the ball, inf where every node pair clears base (early: the first
     leaf pair short of base returns its bound, and leaf its two nodes; rr:
     the states' ratio, space/nbfall.py). A node of k's carry is the same for
-    every node of i it meets: computed once."""
+    every node of i it meets: computed once. Past the first short leaf, a
+    node pair is cleared at the least so far (branch and bound): its bound
+    holds for every triangle under it, so what it holds is no less than that
+    least, and the least found stays a lower bound on the distance (no less
+    than the least over every leaf pair's own bound)."""
     f, g, h, x = np.empty((NS, 3)), np.empty((6, 3)), np.empty((6, 3)), np.empty(3)
     A, nn, w, memo = np.empty((3, 3)), np.empty(3), work(), np.full(nk, math.nan)
     sw = spin(R, f, g, h, rr)
@@ -189,11 +205,12 @@ def least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early, rr, nk, leaf)
         ca = memo[a - ka]
         if math.isnan(ca):
             ca = memo[a - ka] = carry(R, t, c[a], r[a], sw, f, g, h, rr)
-        low = _judge(P, lo, hi, left, c, r, a, b, R, t, base, rr, ca, x, A, nn, w)
-        if low >= base:
+        lim = min(base, best)  # a node pair whose bound reaches the least so far holds nothing under it
+        low = _judge(P, lo, hi, left, c, r, a, b, R, t, lim, rr, ca, x, A, nn, w)
+        if low >= lim:
             continue
         if left[a] < 0 and left[b] < 0:
-            best = min(best, low)
+            best = low
             if early:
                 leaf[0], leaf[1] = a, b
                 return best
