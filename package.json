@@ -13,7 +13,7 @@
     "space": "npm run limits && uv run python -m space space && uv run python -m twin.constrain && uv run python -m balance.envelope && uv run python -m balance.contacts",
     "reach": "uv run python -m space reach",
     "collide": "uv run python -m space collide",
-    "study": "node design/study.mjs",
+    "study": "uv run python -m design.study",
     "mech": "uv run python -m mech.mech",
     "sim": "uv run python -m mech.sim"
   },

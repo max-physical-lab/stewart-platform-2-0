@@ -3,11 +3,11 @@
 collider). Every design gets, in worker processes:
   coverage    design/coverage.py: rays through the task workspace,
               collisions, joint ranges, reach
-  full model  metrics(): stiffness, acceleration, speed with the geared
-              drives over the task poses (`full`) and the reached ones
-              (`fullReach`). NOT PORTED YET (design/fullmodel.mjs waits
-              for mech/'s dynamics): every result is then flagged
-              `coverageOnly` and `npm run study` stays the JS's.
+  full model  design/fullmodel.py: stiffness, acceleration, speed,
+              gravity, resolution with the geared SERVO42D drives, worst
+              case over the task poses (`full`) and, with coverage, over
+              the poses the design reaches (`fullReach`: each ray's
+              samples scaled by min(s_ray, 1))
 -> design/out/<out>.json, streamed to design/out/<out>.jsonl as results arrive.
 
     uv run python -m design.study --r 100:130:5 --beta 8:16:1 [--e 5:20:5] [--designs f.json]
@@ -40,13 +40,15 @@ from .cli import OUT, design_key, read_results, value_range
 from .coverage import COVERAGE, directions, evaluate, reclassify
 from .method.poses import reach_poses, task_poses
 
-METRICS_PORTED = False  # metrics() below is a stub until design/fullmodel.py lands
 
 
-def metrics(scene, rig: dict, poses: list) -> dict:
-    """The full model (design/fullmodel.mjs fullModel) of a design scene at
-    poses: {stiffT, stiffR, accT, accR, velT, velR, natural, inertia, …}."""
-    raise NotImplementedError("the full model (design/fullmodel.mjs) is not ported yet: coverage only")
+def metrics(scene, rig: dict, poses: list) -> dict | None:
+    """The full model (design/fullmodel.py) of a design scene at poses: {stiffT,
+    stiffR, accT, accR, velT, velR, gravity, resT, resR, natural, inertia, …}
+    (the mass properties need the parts where they are: rest applied)."""
+    from .fullmodel import full_model
+    from .ops import materialize
+    return full_model(materialize(scene), scene.catalog, rig, _W["servo"], poses)
 
 
 _W: dict = {}  # a worker's state: scene, joint table, rays, scenes per extension, BVHs
@@ -60,7 +62,8 @@ def _init(opts: dict, reuse) -> None:
     table = json.loads((ASSETS / "joint_limits.json").read_text())
     # the built legs' tables serve every variant: e moves only A (unlimited), the plate moves no leg joint
     _W.update(scene=scene, limits=Limits(table, scene.rig), dirs=directions(opts["dirs"], opts["seed"]),
-              opts=opts, reuse=reuse, extended={}, cache=BVHs())
+              opts=opts, reuse=reuse, extended={}, cache=BVHs(),
+              servo=json.loads((ASSETS / "servo.json").read_text())["params"])
 
 
 def run(design: dict) -> dict:
@@ -85,8 +88,6 @@ def run(design: dict) -> dict:
         out["full"] = metrics(d, d.rig, task_poses(_W["dirs"]))
         if out.get("rays"):
             out["fullReach"] = metrics(d, d.rig, reach_poses(out["rays"]))
-    elif o["coverageOnly"]:
-        out["coverageOnly"] = True
     out["ms"] = round((time.time() - t) * 1000)
     return out
 
@@ -129,7 +130,7 @@ def parse(argv: list) -> dict:
             raise ValueError(f"--radius {a['radius']}")
         designs = [{**d, "radius": radius} for d in designs]
     opts = {"dirs": num("dirs", 0), "seed": num("seed", 1), "refine": num("refine", 0), "coverage": bool(num("coverage", 0)),
-            "full": bool(num("full", 0)), "homeOnly": bool(num("home-only", 0)), "coverageOnly": False}
+            "full": bool(num("full", 0)), "homeOnly": bool(num("home-only", 0))}
     dirs = directions(opts["dirs"], opts["seed"])
     same = lambda x: (x.get("refine", 3) == opts["refine"] and len(x["rays"]) == len(dirs)  # noqa: E731
                       and all(abs(v - dirs[i][k]) < 1e-12 for i, r in enumerate(x["rays"]) for k, v in enumerate(r["dir"])))
@@ -168,10 +169,6 @@ def main(argv: list) -> int:
     from .variant import current_design
     p = parse(argv)
     o = p["opts"]
-    if o["full"] and not METRICS_PORTED:
-        print("design.study: the full model is not ported yet (design/fullmodel.mjs): coverage only, "
-              "results flagged coverageOnly", file=sys.stderr)
-        o["full"], o["coverageOnly"] = False, True
     built = current_design(load_scene().rig)
     low = [d for d in p["designs"] if d["e"] is not None and not d["e"] >= built["e"]]
     if low:
