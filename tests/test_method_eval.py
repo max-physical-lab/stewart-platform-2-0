@@ -3,6 +3,7 @@ carrying it, and the pool's group cancellation (tests/method.test.mjs, ported)."
 
 import asyncio
 import math
+import time
 
 import pytest
 
@@ -86,9 +87,12 @@ def test_a_pool_is_ready_when_every_worker_has_started():
     from design.method.pool import Pool  # noqa: PLC0415
 
     async def go():
-        p = Pool(2, abs)
+        p = Pool(2, abs, time.sleep, (0.5,))  # each worker's init takes 0.5 s
         try:
-            return await p.ready()
+            t = time.perf_counter()
+            n = await p.ready()
+            return n, time.perf_counter() - t
         finally:
             p.close()
-    assert asyncio.run(go()) == 2
+    n, dt = asyncio.run(go())
+    assert n == 2 and dt >= 0.5  # both answered: both inits ran (in parallel)

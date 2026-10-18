@@ -16,6 +16,8 @@ import resource
 import time
 from pathlib import Path
 
+from space.jsjson import fixed
+
 from .method import worker
 from .method.cache import Cache
 from .method.decide import decide
@@ -52,7 +54,7 @@ async def study(file: str, workers: int | None) -> tuple[dict, Path]:
         log_file.write(stringify({"t": round(1e3 * el), **x}) + "\n")
         log_file.flush()
         if x["ev"] in SHOWN and (x["ev"] != "boundary" or x.get("level") != "proxy"):
-            print(f"{el:6.1f} s  {stringify(x)}", flush=True)
+            print(f"{fixed(el, 1):>6} s  {stringify(x)}", flush=True)
     cache = Cache()
     n = workers or spec["run"]["workers"] or default_size()
     print(f"study {spec['name']}-{h}: {n} workers, cache {cache.fp} ({cache.size()} entries)", flush=True)

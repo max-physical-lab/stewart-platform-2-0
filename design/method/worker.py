@@ -89,15 +89,15 @@ def _home(x, clear):
 
 
 class _Sub:
-    """The collider checked on the deciding part pairs only (the proxy level)."""
+    """The collider checked on the deciding part pairs only (the proxy level).
+    A pair naming a part this design lacks (crank/extension_study exists only
+    past the built e) decides nothing here, as in the JS."""
 
     def __init__(self, C, pairs):
         from .pairs import strip  # noqa: PLC0415
         want = {f"{a}|{b}|{k}" for a, b, k in pairs} | {f"{b}|{a}|{k}" for a, b, k in pairs}
         self.C, self.placement = C, C.placement
         self.idx = C.subset(lambda A, B, kind: f"{strip(A['name'])}|{strip(B['name'])}|{kind}" in want)
-        if pairs and not len(self.idx):
-            raise RuntimeError(f"none of the deciding pairs {pairs} names a part pair of this design")
 
     def check(self, state, margin, limits=None):
         return self.C.check(state, margin, limits, subset=self.idx)

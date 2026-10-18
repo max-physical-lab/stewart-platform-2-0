@@ -138,11 +138,11 @@ class Live:
         link = Link(np.random.default_rng(self.rng.integers(2**63)), (tim[0], p.t + tim[1]), machine.status())
         runner = Runner(host, machine, sensor, link=link)  # the PC's tick and USB as on the real machine
         motion = motion or Motion(p.rig, RATE)  # its models take a second: kept while the build is
+        tau = lag(ball)  # fitted once per ball and build (~1 s; balance/scenarios.py)
         if self.safety is None or self.safety.space.srv.signature != p.signature:  # npm run space since: anew
             old, self.safety = self.safety, Safety(p.signature)  # refuses a plant built for another space
             if old is not None:  # only once the new one stands (a failure keeps the old session whole)
                 old.close()
-        tau = lag(ball)  # fitted once per ball and build (~1 s; balance/scenarios.py)
         self.ball, self.plant, self.host, self.sensor, self.runner, self.motion, self.lag = (
             ball, p, host, sensor, runner, motion, tau)
         self.built, self.landed, self.cal = built, landed, cal

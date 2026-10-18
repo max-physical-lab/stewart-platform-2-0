@@ -27,10 +27,10 @@ class EvalRays:
         lv = self.levels[L]
         d = lv["dirs"][i]
         own = self.cache.get(self.ray_key(dk, L, d))
-        if own or lv["method"] != "root" or lv.get("pairs"):
+        if own or lv["method"] != "root" or lv.get("pairs") is not None:  # a proxy level ([] too) shares none
             return own
         for M, mv in self.levels.items():
-            if M == L or mv["method"] != "root" or mv.get("pairs") or mv.get("verify") != lv.get("verify"):
+            if M == L or mv["method"] != "root" or mv.get("pairs") is not None or mv.get("verify") != lv.get("verify"):
                 continue
             r = self.cache.get(self.ray_key(dk, M, d))
             if r and r.get("refined") is False:

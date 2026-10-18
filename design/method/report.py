@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from space.jsjson import number
+from space.jsjson import fixed, number
 
 from .jsonout import stringify
 
@@ -16,10 +16,10 @@ def report(out: dict, spec: dict, path) -> None:
         if r.get("none"):
             return f"{'  '.join(f'{n} {number(r[n])}' for n in names)}: no valid boundary design"
         s = (f"{'  '.join(f'{n} {number(r['design'][n])}' for n in names)}  {b_name} {number(r['design'][b_name])}"
-             f"  sMin {r['sMin']:.3f}  J {r['J']:.3f}  Q {r['Q']:.3f}")
+             f"  sMin {fixed(r['sMin'], 3)}  J {fixed(r['J'], 3)}  Q {fixed(r['Q'], 3)}")
         if r.get("rays") is not None:
             rise = r.get("rise")
-            s += (f"  (lowest bound {r['ub']:.3f}, {r['rays']} certify rays on it"
+            s += (f"  (lowest bound {fixed(r['ub'], 3)}, {r['rays']} certify rays on it"
                   + (f", β_C {number(abs(rise))} step{'s' if abs(rise) > 1 else ''} {'above' if rise > 0 else 'below'} the screen's" if rise else "")
                   + ")")
         return s
@@ -59,9 +59,9 @@ def report(out: dict, spec: dict, path) -> None:
     if out.get("local") is False:
         print("screen search did not reach a local optimum")
     p = out["pick"]
-    print(f"\npick: {stringify(p['design'])}  Q {p['Q']:.3f}  J {p['J']:.3f}  sMin {p['sMin']:.3f}  (ties: {len(out['tied'])})"
+    print(f"\npick: {stringify(p['design'])}  Q {fixed(p['Q'], 3)}  J {fixed(p['J'], 3)}  sMin {fixed(p['sMin'], 3)}  (ties: {len(out['tied'])})"
           if p else "\nno valid design")
     w = out["wall"]
-    parts = ", ".join(f"{k} {v / 1000:.1f}" for k, v in w.items() if k != "total")
-    print(f"wall {w['total'] / 1000:.1f} s ({parts}), cpu {out['cpuMs'] / 1000:.0f} s "
-          f"(workers busy {out['busyMs'] / 1000:.0f} s) -> {path}")
+    parts = ", ".join(f"{k} {fixed(v / 1000, 1)}" for k, v in w.items() if k != "total")
+    print(f"wall {fixed(w['total'] / 1000, 1)} s ({parts}), cpu {fixed(out['cpuMs'] / 1000, 0)} s "
+          f"(workers busy {fixed(out['busyMs'] / 1000, 0)} s) -> {path}")

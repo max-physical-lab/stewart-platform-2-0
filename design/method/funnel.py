@@ -76,7 +76,7 @@ class Funnel:
             if not p:
                 continue
             k = _join(p)
-            if not known:
+            if known is None:  # not calibrated yet ([] is: as the JS's !known)
                 self.pairs[k] = p
             elif not any(_join(q) == k for q in known):
                 (self.home_only if home else self.misses)[k] = p
