@@ -137,6 +137,7 @@ class Live:
             old, self.safety = self.safety, Safety(p.signature)  # refuses a plant built for another space
             if old is not None:  # only once the new one stands (a failure keeps the old session whole)
                 old.close()
+        self.certifier.prepare(p.signature)  # its worker builds meanwhile (host/certify.py)
         tau = self.lags[ball] = self.lags.get(ball) or lag(ball)  # fitted once per ball (~1 s)
         self.ball, self.plant, self.host, self.sensor, self.runner, self.motion, self.lag = (
             ball, p, host, sensor, runner, motion, tau)
@@ -210,15 +211,13 @@ class Live:
 
     def _certified(self, page, re: str, about: dict, target, then) -> None:
         """The straight move from the host's setpoint to `target` certified (host/safety.py),
-        then `then()`. With a background certifier, a way out (the host resting outside the
-        space, holding still) is walked off this thread, `then` once it is in (host/certify.py)."""
+        then `then(waypoints)`. With a background certifier, a way out (the host resting outside
+        the space, holding still) is walked in the worker process, `then` once it is in (host/certify.py)."""
         start = self.host.setpoint.copy()
-        def walk(cancelled, progress):
-            return self.safety.move(start, target, cancelled, progress)  # the waypoints, start to target
-        if self.certifier.background and not (self._still() and self.safety.outside(start)):
-            then(walk(lambda: False, None))  # inside the space, or moving (a balance, a script): from this instant, as before
+        if self.certifier.background and self._still() and self.safety.outside(start):
+            self.certifier.run(self, page, re, about, start, target, then)  # a way out: on the worker
             return
-        self.certifier.run(self, page, re, about, walk, then)
+        then(self.safety.move(start, target))  # inside the space, or moving (a balance, a script): from this instant
 
     def _sim(self, msg: dict) -> None:
         p, act = self.plant, msg["action"]

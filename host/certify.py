@@ -1,5 +1,5 @@
-"""A way out of a rest outside the motion space, certified off the session's
-thread (host/live.py, host/safety.py).
+"""A way out of a rest outside the motion space, certified in a process of
+its own (host/live.py, host/safety.py, host/worker.py).
 
 A way out walks its line sample by sample on the meshes: 4–16 s on felix
 (the first in a region of the space has no probe memory: 16.2 s, 46 reports,
@@ -8,10 +8,13 @@ session's thread that stopped the simulated machine, its frames and every
 command behind it (Stop too) for as long; the real host must not do it on its
 tick either. In the background (`background`: the live server) the host goes
 on ticking (the machine holds where it rests: its setpoint does not move
-until the way out is in), frames go on, and while the plant shares the GIL
-with the walk it runs at ~40 % of its speed (0.285 vs 0.679 sim s per wall s
-on felix, measured). Inline (tests, recordings) the walk runs where it is
-asked, as before: deterministic, its wall time not simulated.
+until the way out is in) and frames go on. The walk runs in a worker process
+(`Walks`, its own Safety and collider; one per motion space, shared by every
+session of this process and started when the first is built: the server's
+prewarm), at the default QoS class: on a thread of the server it held the
+GIL through each coal query and the plant ran at ~40 % of its speed (0.285
+vs 0.679 sim s per wall s on felix). Inline (tests, recordings) the walk
+runs where it is asked, as before: deterministic, its wall time not simulated.
 
 One way out at a time. While it is certified (`busy`) the commands that need
 the motion space (DEFERRED) wait, in order, and are applied after it; the
@@ -25,11 +28,13 @@ the ones it was certified from; then it is refused like any command.
 
 from __future__ import annotations
 
-import threading
-from concurrent.futures import Future, ThreadPoolExecutor
+import atexit
+from concurrent.futures import Future
 from dataclasses import dataclass, field
 
 import numpy as np
+
+from .worker import Worker
 
 # what needs the motion space (host/live.py _apply): waits while a way out is certified
 DEFERRED = {"move", "script", "mode", "stream"}
@@ -44,9 +49,8 @@ class Job:
     re: str
     about: dict  # what the frames say is being certified (host/report.py `certifying`)
     guard: tuple
-    cancel: threading.Event = field(default_factory=threading.Event)
     why: str | None = None  # cancelled: why
-    at: dict = field(default_factory=dict)  # the walk's progress {stage, percent} (the worker writes it whole)
+    at: dict = field(default_factory=dict)  # the walk's progress {stage, percent} (the reader writes it whole)
 
     def progress(self, stage: str, fraction: float) -> None:
         self.at = {"stage": stage, "percent": round(100 * min(max(fraction, 0.0), 1.0))}
@@ -55,30 +59,62 @@ class Job:
         return {**self.about, **self.at}
 
 
+class Walks:
+    """The worker's state (host/worker.py): its own Safety for the space `signature`."""
+
+    def __init__(self, signature: str):
+        from .safety import Safety  # in the worker only: its collider, its kernels compiled
+        self.safety = Safety(signature)
+
+    def move(self, call, start, target) -> list:
+        return self.safety.move(np.asarray(start, float), np.asarray(target, float), call.cancelled, call.progress)
+
+
+_workers: dict[str, Worker] = {}  # per motion space: the process's sessions share it (a rebuild keeps it)
+
+
+def worker(signature: str) -> Worker:
+    if signature not in _workers:
+        for old in _workers.values():  # npm run space since: the old space's is moot
+            old.close()
+        _workers.clear()
+        _workers[signature] = Worker("host.certify:Walks", signature)
+    return _workers[signature]
+
+
+@atexit.register
+def _close() -> None:
+    for w in _workers.values():
+        w.close()
+    _workers.clear()
+
+
 class Certifier:
     def __init__(self, background: bool):
         self.background = background
-        self.pool = ThreadPoolExecutor(1, thread_name_prefix="certify") if background else None
+        self.worker: Worker | None = None
         self.job: Job | None = None
 
     @property
     def busy(self) -> bool:
         return self.job is not None
 
-    def run(self, live, page, re: str, about: dict, walk, commit) -> None:
-        """walk(cancelled, progress) certifies (its waypoints; ValueError if refused); commit(them)
-        acts on it. Inline: both now. Background: the walk on the worker, commit when it is in."""
-        if not self.background:
-            commit(walk(lambda: False, None))
-            return
+    def prepare(self, signature: str) -> None:
+        """The worker for the plant's space, started now (it builds while the session does)."""
+        if self.background:
+            self.worker = worker(signature)
+
+    def run(self, live, page, re: str, about: dict, start, target, commit) -> None:
+        """The way from `start` to `target` walked on the worker; commit(waypoints) when it is in."""
         job = Job(None, commit, page, re, about, guard(live))
-        job.future = self.pool.submit(walk, job.cancel.is_set, job.progress)
+        job.future = self.worker.call("move", np.asarray(start, float), np.asarray(target, float),
+                                      progress=job.progress)
         self.job = job
 
     def cancel(self, why: str) -> None:
         if self.job is not None and self.job.why is None:
             self.job.why = why
-            self.job.cancel.set()
+            self.worker.cancel(self.job.future)
 
     def poll(self, live) -> None:
         """On the session thread: a way out that is in is committed (or refused: to its page)."""
@@ -107,9 +143,7 @@ class Certifier:
             self.poll(live)
 
     def close(self) -> None:
-        self.cancel("the session stopped")
-        if self.pool is not None:
-            self.pool.shutdown(wait=False, cancel_futures=True)
+        self.cancel("the session stopped")  # the worker stays: the next session's (closed at exit)
 
 
 def guard(live) -> tuple:

@@ -1,0 +1,173 @@
+"""A persistent child process for work the live session must not do on its own
+threads (host/certify.py: a way out's walk, 10–20 s of coal queries).
+
+coal holds the GIL through every query, so a walk on a thread of the server
+slowed the live plant to ~40 % of its speed (0.285 vs 0.679 sim s per wall s
+on felix) for as long as it ran. In a process of its own it shares nothing
+with the session but a core. The child is spawned (no fork of the server's
+threads), builds its state once (`factory(*args)`, e.g. its own Safety and
+collider, the numba kernels compiled: host/safety.py), and serves calls one
+at a time, in order, at the default QoS class (below the live threads:
+host/qos.py), so on a loaded machine the live twin keeps its share.
+
+    w = Worker("host.certify:Walks", signature)
+    f = w.call("move", start, target, progress=lambda stage, fraction: ...)
+    f.result()       # concurrent.futures.Future: the method's return, or its
+                     # ValueError (a refusal), or RuntimeError (anything else)
+    w.cancel(f)      # the call's `cancelled()` turns true (checked between samples)
+    w.close()
+
+The child calls `getattr(state, name)(call, *args)`; `call.cancelled()` and
+`call.progress(stage, fraction)` reach the caller (progress on the reader
+thread, `progress` must be quick). A child that died fails its pending calls
+and the next call starts a new one (its build costs seconds again). `gate`
+(an Event, set: open) holds the child before each call: tests use it.
+"""
+
+from __future__ import annotations
+
+import importlib
+import itertools
+import multiprocessing as mp
+import threading
+import traceback
+from concurrent.futures import Future
+
+DEFAULT = 0x15  # QOS_CLASS_DEFAULT (sys/qos.h): below the live threads' user-interactive
+
+
+class Worker:
+    def __init__(self, factory: str, *args):
+        self.factory, self.args = factory, args
+        self.ctx = mp.get_context("spawn")
+        self.ids = itertools.count(1)
+        self.lock = threading.Lock()  # sends, and the table of calls
+        self.calls: dict[int, tuple[Future, object]] = {}
+        self.gate = self.ctx.Event()
+        self.gate.set()
+        self.proc = None
+        self._start()
+
+    def _start(self) -> None:
+        self.conn, child = self.ctx.Pipe()
+        self.cancelled = self.ctx.Value("q", 0)  # the id of the call cancelled last
+        self.proc = self.ctx.Process(target=_serve, args=(child, self.factory, self.args, self.cancelled, self.gate),
+                                     name=f"worker {self.factory}", daemon=True)
+        self.proc.start()
+        child.close()
+        self.reader = threading.Thread(target=self._read, args=(self.conn,), name="worker reader", daemon=True)
+        self.reader.start()
+
+    def call(self, name: str, *args, progress=None) -> Future:
+        f: Future = Future()
+        with self.lock:
+            if not self.proc.is_alive():
+                self._start()
+            i = next(self.ids)
+            f.id = i
+            self.calls[i] = (f, progress)
+            try:
+                self.conn.send((i, name, args))
+            except (OSError, EOFError) as e:
+                self.calls.pop(i)
+                f.set_exception(RuntimeError(f"the worker is gone: {e}"))
+        return f
+
+    def cancel(self, f: Future) -> None:
+        with self.cancelled.get_lock():
+            self.cancelled.value = max(self.cancelled.value, f.id)
+
+    def _read(self, conn) -> None:
+        while True:
+            try:
+                kind, i, value = conn.recv()
+            except (EOFError, OSError):
+                break
+            with self.lock:
+                f, progress = self.calls.get(i, (None, None))
+                if kind != "progress":
+                    self.calls.pop(i, None)
+            if f is None:
+                continue
+            if kind == "progress":
+                if progress is not None:
+                    progress(*value)
+            elif kind == "ok":
+                f.set_result(value)
+            else:
+                f.set_exception(ValueError(value) if kind == "refused" else RuntimeError(value))
+        with self.lock:  # the child is gone: what it had is failed (unless a new one serves them)
+            if conn is not self.conn:
+                return
+            pending, self.calls = self.calls, {}
+        for f, _ in pending.values():
+            f.set_exception(RuntimeError("the worker stopped"))
+
+    def close(self) -> None:
+        with self.lock:
+            proc, conn = self.proc, self.conn
+        self.gate.set()
+        with self.cancelled.get_lock():
+            self.cancelled.value = 2**62
+        try:
+            conn.send(None)
+        except (OSError, EOFError):
+            pass
+        proc.join(5)
+        if proc.is_alive():
+            proc.terminate()
+            proc.join(5)
+        conn.close()
+
+
+class _Call:
+    def __init__(self, conn, i: int, cancelled):
+        self.conn, self.i, self._cancelled, self.last = conn, i, cancelled, None
+
+    def cancelled(self) -> bool:
+        return self._cancelled.value >= self.i
+
+    def progress(self, stage: str, fraction: float) -> None:
+        now = (stage, round(100 * fraction))
+        if now != self.last:  # a few dozen a call, not one a sample
+            self.last = now
+            self.conn.send(("progress", self.i, (stage, fraction)))
+
+
+def _qos() -> None:
+    import ctypes
+    import sys
+    if sys.platform == "darwin":
+        try:
+            ctypes.CDLL("/usr/lib/libSystem.dylib").pthread_set_qos_class_self_np(DEFAULT, 0)
+        except (OSError, AttributeError):
+            pass
+
+
+def _serve(conn, factory: str, args, cancelled, gate) -> None:
+    _qos()
+    module, name = factory.split(":")
+    try:
+        state = getattr(importlib.import_module(module), name)(*args)
+    except Exception:  # noqa: BLE001 — every call is told why there is no worker
+        why = traceback.format_exc(limit=3)
+        while (msg := _recv(conn)) is not None:
+            conn.send(("failed", msg[0], f"the worker did not start: {why}"))
+        return
+    while (msg := _recv(conn)) is not None:
+        i, method, a = msg
+        gate.wait()
+        call = _Call(conn, i, cancelled)
+        try:
+            conn.send(("ok", i, getattr(state, method)(call, *a)))
+        except ValueError as e:
+            conn.send(("refused", i, str(e)))
+        except Exception as e:  # noqa: BLE001 — the call fails, the worker serves on
+            conn.send(("failed", i, f"{type(e).__name__}: {e}"))
+
+
+def _recv(conn):
+    try:
+        return conn.recv()
+    except (EOFError, OSError):
+        return None
