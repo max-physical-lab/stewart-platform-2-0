@@ -6,9 +6,11 @@
   operator's; replay.html: recorded runs), with `Cache-Control: no-cache`:
   the browser revalidates every file (unchanged ones come back as 304), so
   an edited ES module or a rebuilt asset is picked up on reload;
-- /ws: the live session (host/live.py), JSON both ways. It starts with the
-  first page that connects and stops with the last one; every page sees the
-  same machine (a session whose thread died is replaced by the next page).
+- /ws: the live session (host/live.py), JSON both ways. It is built when
+  the server starts (a cold build takes 5–20 s: the machine's falls, the
+  motion space) and pauses while no page is connected (a reload finds it
+  as it was); every page sees the same machine (a session whose thread died
+  is replaced by the next page).
   In: the session's commands; out: hello (with `you`, this page's id), frame,
   error, and to the page that sent a command only, refused or planned
   (host/live.py routes them with `to`). Only this
@@ -93,30 +95,45 @@ class Session:
 
     async def join(self, ws: web.WebSocketResponse, transport: asyncio.Transport | None) -> int:
         async with self.lock:
-            loop = asyncio.get_running_loop()
-            if self.live is not None and not self.live.thread.is_alive():  # died (fatal): start anew
-                await loop.run_in_executor(None, self.live.stop)
-                self.live = None
-            if self.live is None:
-                rig = json.loads((WEB / "assets" / "rig.json").read_text())
-                self.live = await loop.run_in_executor(None, Live, rig, self._emit(loop))
-                self.live.start()
+            await self._ready()
+            self.live.paused = False
             self.ids += 1
             me = self.ids
             self.pages[ws] = (me, transport)
         await ws.send_str(json.dumps({**self.live.hello(), "you": me}))
         return me
 
+    async def _ready(self) -> None:
+        """A live session, running (paused until a page joins); a dead one replaced."""
+        loop = asyncio.get_running_loop()
+        if self.live is not None and not self.live.thread.is_alive():  # died (fatal): start anew
+            await loop.run_in_executor(None, self.live.stop)
+            self.live = None
+        if self.live is None:
+            rig = json.loads((WEB / "assets" / "rig.json").read_text())
+            self.live = await loop.run_in_executor(None, Live, rig, self._emit(loop))
+            self.live.paused = not self.pages
+            self.live.start()
+
+    async def prewarm(self) -> None:
+        """At server start: the session built before the first page asks for it."""
+        async with self.lock:
+            try:
+                await self._ready()
+            except Exception as e:  # noqa: BLE001 — the first page retries and is told why
+                print(f"live session not prebuilt: {e}", flush=True)
+
     async def leave(self, ws: web.WebSocketResponse) -> None:
         async with self.lock:
             self.pages.pop(ws, None)
-            if not self.pages:
-                await self.close()
+            if not self.pages and self.live is not None:
+                self.live.paused = True  # kept: the next page (a reload) finds it as it was
 
     async def close(self) -> None:
-        if self.live is not None:
-            live, self.live = self.live, None
-            await asyncio.get_running_loop().run_in_executor(None, live.stop)
+        async with self.lock:  # after a prewarm still building
+            if self.live is not None:
+                live, self.live = self.live, None
+                await asyncio.get_running_loop().run_in_executor(None, live.stop)
 
 
 SESSION = web.AppKey("session", Session)
@@ -177,9 +194,16 @@ async def index(_request: web.Request) -> web.FileResponse:
     return web.FileResponse(WEB / "index.html")
 
 
-def make_app() -> web.Application:
+async def _prewarm(app: web.Application) -> None:
+    app[SESSION]._spawn(app[SESSION].prewarm())
+
+
+def make_app(prewarm: bool = False) -> web.Application:
+    """prewarm: build the live session at startup (the server's; tests build it on their first page)."""
     app = web.Application(middlewares=[no_cache])
     app[SESSION] = Session()
+    if prewarm:
+        app.on_startup.append(_prewarm)
     app.on_cleanup.append(lambda a: a[SESSION].close())
     app.router.add_get("/ws", socket)
     RUNS.mkdir(parents=True, exist_ok=True)
@@ -192,7 +216,7 @@ def make_app() -> web.Application:
 def main() -> None:
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8710
     print(f"serving {WEB} at http://127.0.0.1:{port}/ (control: /control.html, replay: /replay.html)", flush=True)
-    web.run_app(make_app(), host="127.0.0.1", port=port, print=None)
+    web.run_app(make_app(prewarm=True), host="127.0.0.1", port=port, print=None)
 
 
 if __name__ == "__main__":

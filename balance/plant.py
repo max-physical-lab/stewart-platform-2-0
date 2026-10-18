@@ -109,7 +109,7 @@ class Plant:
             add_ball(spec, self.ball)
         self.m = spec.compile()
         self.d, self.n = mujoco.MjData(self.m), self.m.nu
-        self.riders, self._dt = Riders(self.m), self.m.opt.timestep
+        self.riders, self._dt, self._plate = Riders(self.m), self.m.opt.timestep, self.m.body("plate").id
         self._drag = Drag(self.m, self.ball) if self.ball else None
         self.a_adr = np.array([self.m.jnt_qposadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
         self.a_dof = np.array([self.m.jnt_dofadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
@@ -193,8 +193,8 @@ class Plant:
             self._drag(d, self.push)
         d.qfrc_applied[:] = 0
         if self.wrench.any():
-            plate = self.m.body("plate").id
-            mujoco.mj_applyFT(self.m, d, self.wrench[:3], self.wrench[3:], d.xpos[plate], plate, d.qfrc_applied)
+            mujoco.mj_applyFT(self.m, d, self.wrench[:3], self.wrench[3:], d.xpos[self._plate], self._plate,
+                              d.qfrc_applied)
         if passive is not None:
             d.qfrc_applied[self.a_dof] += passive * N / self.drive["efficiency"]
         self._riders()

@@ -18,7 +18,9 @@ FRAME = 1 / 60  # s of wall time between frames
 TICK = 0.004  # s of wall time per chunk
 MAX_CHUNK = 0.05  # s of simulated time per chunk at most
 COST_EMA = 0.2  # weight of the newest chunk in the wall-per-simulated-second estimate
+RT_EMA = 0.1  # weight of the newest frame interval in the reported rt
 RETRY = 1.0  # s of simulated time a restart must survive
+PAUSED = 0.05  # s of wall between looks while paused
 
 
 def chunk(cost: float | None) -> float:
@@ -41,12 +43,30 @@ def ceiling(sim: float, adv: float, over: float, chunks: int, emit: float) -> fl
     return max(0.0, 1 - emit / FRAME) * c / base  # frames FRAME apart take their share of the wall
 
 
+def rates(live) -> None:
+    """At a frame: live.rt averaged over the frames since the last, and live.rt_max, the fastest
+    this computer runs (ceiling), from the chunks since the last frame; their counts restart."""
+    if live.rt_wall > 0:
+        live.rt += RT_EMA * (live.rt_sim / live.rt_wall - live.rt)
+    if live.rt_sim > 0 and live.rt_chunks:
+        x = ceiling(live.rt_sim, live.rt_adv, live.rt_over, live.rt_chunks, live.rt_emit)
+        if live.rt_wall > 0 and live.rt_sim / live.rt_wall < 0.95 * live.k:  # flat out: what it ran is a floor
+            x = max(x, live.rt_sim / live.rt_wall)
+        live.rt_max = x if live.rt_max is None else live.rt_max + RT_EMA * (x - live.rt_max)
+    live.rt_sim = live.rt_wall = live.rt_adv = live.rt_over = 0.0
+    live.rt_chunks = 0
+
+
 def run(live) -> None:
     """The session thread (host/live.py Live): commands, then a chunk of simulated
     time, then maybe a frame, until stopped."""
     wall_last = last_frame = time.perf_counter()
     restarted = False
     while not live._stop.is_set():
+        if live.paused:  # nobody watching: no simulated time passes, no frames
+            time.sleep(PAUSED)
+            wall_last = last_frame = time.perf_counter()
+            continue
         t_cmd = time.perf_counter()
         live._commands()
         wall_last += time.perf_counter() - t_cmd  # a rebuild's second is not simulated
@@ -62,7 +82,7 @@ def run(live) -> None:
             live._power()
             live.rt_sim += live.plant.t - t0
             live.rt_wall += wall
-            # the ceiling's parts (live._frame): advancing, per chunk, per frame
+            # the ceiling's parts (rates): advancing, per chunk, per frame
             live.rt_adv += t_adv - now
             if live.plant.t > t0:
                 c = (t_adv - now) / (live.plant.t - t0)

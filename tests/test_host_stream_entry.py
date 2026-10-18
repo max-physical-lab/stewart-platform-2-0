@@ -53,3 +53,27 @@ def test_stream_refused_while_a_way_out_is_still_moving(rig_json):
     with np.testing.assert_raises_regex(ValueError, "still moving outside the motion space"):
         s._apply({"type": "mode", "mode": "stream"})
     assert s.mode == "move" and s.entering is None  # nothing changed
+
+
+def test_stream_after_a_stop_mid_move_is_not_refused_as_still_moving(rig_json):
+    # stopped mid-move: the move's plan stays in Motion (it only advances as the host's mode)
+    s = Live(rig_json, lambda m: None, powered=True, seed=0)
+    s._apply({"type": "mode", "mode": "move"})
+    s._apply({"type": "move", "target": YAW, "speed": 0.2})
+    _run(s, 0.3)
+    s._apply({"type": "power", "action": "stop"})
+    _run(s, 0.5)
+    assert s.motion.plan is not None and s.mode == "idle"
+    s._apply({"type": "power", "action": "release"})
+    _run(s, 2.5)
+    s._apply({"type": "power", "action": "enable"})
+    _run(s, 0.3)
+    s._apply({"type": "mode", "mode": "stream"})
+    assert s.mode == "stream" and s.entering is not None
+
+
+def test_the_chunk_is_half_a_frame_of_advancing_at_most_max_chunk():
+    from host.clock import FRAME, MAX_CHUNK, chunk
+    assert chunk(None) == MAX_CHUNK  # not measured yet
+    assert chunk(0.01) == MAX_CHUNK  # 100× real time: the cap
+    assert chunk(4.0) == FRAME / 8  # 1/4 real time: 2.1 ms simulated, 8.3 ms of wall
