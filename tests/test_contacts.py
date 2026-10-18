@@ -216,8 +216,9 @@ def test_pairs_stay_apart_where_the_motion_space_reaches(reached):
 
 
 @pytest.mark.xfail(strict=True, reason=(
-    "known model defect (docs/simulation.md): at the certified pose (54.787, 1.573, -23.698, -18.716, 3.531, "
-    "-32.875) px_rod_yoke0 × px_rod_yoke1 are 0.19 mm apart while their meshes are ≥ 1.5 mm apart: a rider "
+    "known model defect (docs/simulation.md): at 5 of the 45 certified poses two neighbours' rider proxies "
+    "overlap, e.g. at (102.532, -9.455, -22.06, -13.368, 3.046, -30.474) px_rod_yoke0 × px_rod_yoke1 by 0.11 mm "
+    "while the rod_yoke meshes are 2.04 mm apart (L2×L3, L4×L5 alike: 0.06–0.15 mm against 2.04–2.17 mm): a rider "
     "proxy is the yoke and its half-turn, so it acts inside the margin where the parts do not (a phantom "
     "contact force, unreal physics); native gimbal bodies (rod_yoke on Rr, fork on R3) remove it"))
 def test_riders_stay_apart_where_the_motion_space_reaches(reached):
