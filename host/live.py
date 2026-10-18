@@ -51,7 +51,7 @@ SPEC = ControlSpec()  # the balancer's
 RT_EMA = 0.1  # weight of the newest frame interval in the reported rt
 # what _build replaces
 SESSION = ("ball", "plant", "host", "sensor", "runner", "lag", "mode", "target_by", "rt", "rt_sim", "rt_wall",
-           "rt_max", "rt_adv", "rt_over", "rt_chunks", "rt_emit", "resynced", "spec")
+           "rt_max", "rt_adv", "rt_over", "rt_chunks", "rt_emit", "resynced", "spec", "entering", "held", "cost")
 LANDING = 1.5  # s an unpowered machine is left to fall onto its stops before it boots
 
 
@@ -129,6 +129,8 @@ class Live:
         motion.plan = None
         motion.filter.reset(np.zeros(6))
         self.mode, self.target_by, self.resynced = "idle", None, 0
+        self.entering = self.held = None  # a stream's way into the space, and its waiting target
+        self.cost = None  # wall s per simulated s of advancing (host/clock.py sizes chunks by it)
         self.rt, self.rt_sim, self.rt_wall = self.k, 0.0, 0.0
         self.rt_max = None  # not measured yet
         self.rt_adv = self.rt_over = self.rt_emit = 0.0
@@ -144,6 +146,15 @@ class Live:
             raise ValueError(f"not while the pose is unknown: {h.lost}")
         if mode != "idle" and state != "on":
             raise ValueError(f"the machine is {state}: Enable it first")
+        entry = None  # a stream from outside the space: the way out to home first (certified as a move)
+        if mode == "stream":
+            try:
+                self.safety.start(h.setpoint)  # certified from where the host is (a move cut short: mid-way)
+            except ValueError:
+                if self.motion.plan is not None or self.motion.filter.moving():
+                    raise ValueError("still moving outside the motion space: Stream once it has settled") from None
+                self.safety.move(h.setpoint, p.home)
+                entry = p.home
         if mode in ("stream", "move"):
             new = self.motion
         elif mode == "balance":
@@ -154,9 +165,7 @@ class Live:
                           base=p.home, approach=there)
         else:
             new = Hold(h.setpoint)
-        if mode == "stream":  # certified from where the host is (a move cut short: mid-way)
-            self.safety.start(h.setpoint)
-        else:
+        if mode != "stream":
             self.safety.limit = None  # a stream's
         if new is self.motion and h.mode is not self.motion:  # between stream and move it carries on
             self.motion.plan = None
@@ -164,6 +173,11 @@ class Live:
             self.target_by = None
         p.wrench[:] = 0
         self.mode, h.mode = mode, new
+        self.entering = self.held = None
+        if entry is not None:  # streamed targets wait (held) until the move is in (_power)
+            self.motion.t = self.runner.next
+            self.motion.move(h.setpoint, entry, 0.5)
+            self.entering = entry
 
     def _sim(self, msg: dict) -> None:
         p, act = self.plant, msg["action"]
@@ -196,6 +210,9 @@ class Live:
         elif kind == "stream":
             if self.mode != "stream":
                 raise ValueError("stream: switch to Stream first")
+            if self.entering is not None:  # on the way into the space: the latest target waits
+                self.held, self.target_by = as_pose(msg["pose"]), page
+                return
             if self.motion.plan is not None:  # a move still running under the stream: certified from where it is
                 self.safety.start(h.setpoint)
             self.motion.stream(self.safety.stream(as_pose(msg["pose"])))  # as far as the space lets it
@@ -257,9 +274,15 @@ class Live:
             self.resynced = h.resynced
             if self.mode != "idle":
                 self.plant.wrench[:] = 0
-                self.mode, self.target_by = "idle", None
+                self.mode, self.target_by, self.entering = "idle", None, None
                 if h.power != "on":
                     h.mode = Hold(h.setpoint)
+        if self.entering is not None and self.motion.plan is None:  # a stream's way in has arrived
+            self.entering = None
+            self.safety.start(h.setpoint)
+            if self.held is not None:
+                self.motion.stream(self.safety.stream(self.held))
+                self.held = None
 
     def _frame(self) -> dict:
         """The frame now (host/report.py); rt averaged over the frames since the last, and rt_max:

@@ -44,8 +44,6 @@ def test_released_at_a_large_yaw_it_rests_known_and_comes_home(rig_json):
     assert np.abs(world[3:] - host[3:]).max() < 0.2  # deg: 0.04 measured (a wrong branch is off by degrees)
     s._apply({"type": "power", "action": "enable"})
     _run(s, 0.3)
-    with np.testing.assert_raises_regex(ValueError, "outside the motion space"):
-        s._apply({"type": "mode", "mode": "stream"})  # no stream from outside the space
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": s.plant.home.tolist(), "speed": 0.5})  # a way out: leaves the contacts
     f = _run(s, 2.5)

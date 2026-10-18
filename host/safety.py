@@ -25,7 +25,8 @@ geometry is certified before execution and timing only chooses when:
   error band, a deeper error-ball violation is not ratcheted. A way out costs
   ~0.18 s per sample (Space.report): seconds, on the session's thread (the
   simulated clock waits; the real host must not do this on its tick).
-  A stream does not start outside the space: Move it back in first.
+  A stream does not start outside the space: entering Stream there takes the
+  way out to home first (host/live.py), its targets waiting until it is in.
 Scripts are certified once (web/sim/scenarios.js walked in tests/space.test.mjs,
 host/scripts.py pinned to them in tests/test_space.py);
 the balancer's tilt stays inside its cap (balance/control.py).
