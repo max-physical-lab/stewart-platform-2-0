@@ -119,9 +119,12 @@ def _stop(s):
 def poses(py: Py, n: int, seed: int) -> dict:
     """n poses at the design space's boundary where meshes stop a walk from zero
     toward a random target (near contact: a part pair at the margin) and n
-    halfway there (inside), from a seeded generator; walk targets too."""
+    halfway there (inside), from a seeded generator; walk targets too. On a
+    collider of its own: the probe's memory these walks leave would favor
+    the Python side's timed queries at these very poses."""
     rng = np.random.default_rng(seed)
-    sp, near, inside, targets = py.spaces["design"], [], [], []
+    sp = Space(py.scene.rig, Collider(py.scene), py.spaces["design"].limits)
+    near, inside, targets = [], [], []
     while len(near) < n and len(targets) < 12 * n:
         to = rng.uniform(-1, 1, 6) * BOX
         to[2] = rng.uniform(-80, BOX[2])
@@ -196,42 +199,54 @@ def agree_limits(a, b):
 def _ends(xs, ys, tol):
     """max |Δ| of walk ends (scaled by the tolerance), stops matching."""
     worst, stops = 0.0, 0
+    if len(xs) != len(ys):
+        raise ValueError(f"{len(xs)} answers against {len(ys)}")
     for x, y in zip(xs, ys):
         worst = max(worst, float((np.abs(np.subtract(x["pose"], y["pose"])) / tol).max()))
         stops += _parts(x["stop"]) == _parts(y["stop"])
     return worst, stops
 
 
-def agree_walks(a, b, tol=TOL):
+def agree_walks(a, b, axes, tol=TOL):
+    """axes: each slice's (its ends within 2·TOL of that axis)."""
     w, ws = _ends(a["walks"], b["walks"], tol)
-    sv, ss, n = 0.0, 0, 0
-    for x, y in zip(a["slices"], b["slices"]):
+    sv, ss, n, far = 0.0, 0, 0, 0.0
+    if len(a["slices"]) != len(b["slices"]) or any(x.keys() != y.keys() for x, y in zip(a["slices"], b["slices"])):
+        return False, "other slices or passes"
+    for axis, x, y in zip(axes, a["slices"], b["slices"]):
         for name in x:
             n += 1
-            sv = max(sv, abs(x[name]["value"] - y[name]["value"]))
+            d = abs(x[name]["value"] - y[name]["value"])
+            sv, far = max(sv, d), max(far, d / tol[axis])
             ss += _parts(x[name]["stop"]) == _parts(y[name]["stop"])
-    ok = w <= 2 and ws == len(a["walks"]) and ss == n
+    ok = w <= 2 and ws == len(a["walks"]) and ss == n and far <= 2
     return ok, (f"walk ends within {w:.2f}·TOL, stops {ws}/{len(a['walks'])}; slice ends max |Δ| {sv:.4f}, "
                 f"stops {ss}/{n}")
 
 
 def agree_reach(a, b, tol=TOL):
+    """Each target's 12 slices: axis k at 2k (−) and 2k + 1 (+)."""
     w, ws = _ends(a, b, tol)
     d = [abs(x["value"] - y["value"]) for r, s in zip(a, b) for x, y in zip(r["slices"], s["slices"])]
+    far = max(abs(x["value"] - y["value"]) / tol[n // 2] for r, s in zip(a, b)
+              for n, (x, y) in enumerate(zip(r["slices"], s["slices"])))
     st = sum(_parts(x["stop"]) == _parts(y["stop"]) for r, s in zip(a, b) for x, y in zip(r["slices"], s["slices"]))
-    ok = w <= 2 and ws == len(a) and max(d) <= 2 * float(tol.max()) and st == len(d)
+    ok = w <= 2 and ws == len(a) and far <= 2 and st == len(d)
     return ok, (f"walk ends within {w:.2f}·TOL, stops {ws}/{len(a)}; {len(d)} slice ends: max |Δ| {max(d):.3f} "
                 f"(median {float(np.median(d)):.3f}), stops {st}/{len(d)}")
 
 
 def agree_home(a, b):
-    worst, stops = 0.0, 0
+    worst, stops, reached = 0.0, 0, 0
+    if len(a) != len(b):
+        raise ValueError(f"{len(a)} bases against {len(b)}")
     for x, y in zip(a, b):
         if ("stop" in x) != ("stop" in y):
             return False, f"z0 {x['z0']}: reached on one side only"
         if "reach" in x:
             worst = max(worst, float(np.abs(np.subtract(x["reach"], y["reach"])).max()))
             stops += _parts(x["worst"]["stop"]) == _parts(y["worst"]["stop"])
+            reached += 1
     cones = ", ".join(f"{x['z0']}: {x.get('cone', math.nan):.3f}/{y.get('cone', math.nan):.3f}" for x, y in zip(a, b))
-    return worst <= 0.02 and stops == len(a), (f"cones (py/js) {cones}°; per direction max |Δ| {worst:.4f}°, "
-                                               f"worst stops {stops}/{len(a)}")
+    return worst <= 0.02 and stops == reached, (f"cones (py/js) {cones}°; per direction max |Δ| {worst:.4f}°, "
+                                               f"worst stops {stops}/{reached}")

@@ -171,7 +171,6 @@ def lowest(V, lo, hi, axis, R, t, rr):
             b1[q] = (b0[0, q] + b0[1, q]) / 2
         rad = math.sqrt((b0[1, 0] - b0[0, 0]) ** 2 + (b0[1, 1] - b0[0, 1]) ** 2 + (b0[1, 2] - b0[0, 2]) ** 2) / 2
         cap = fall_cap(m, tau, b1, rad * (1 + 1e-9), rr, x, np.empty(27), np.empty(27), np.empty(5), np.empty(5))
-        cap = cap * (1 + 1e-9) + 1e-9  # past every rounding of the falls it caps
     for k in range(lo - 1 if cap < math.inf else lo, hi):  # the lowest point first: its bound sets `low`
         j = first if k < lo else k
         x0 = V[j, 0] * m[0, 0] + V[j, 1] * m[0, 1] + V[j, 2] * m[0, 2] + tau[0]

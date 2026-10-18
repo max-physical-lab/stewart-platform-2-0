@@ -115,7 +115,7 @@ def workloads(py, quick: bool) -> list:
          ("reach", {"targets": reach, "space": "machine"}), W.agree_reach),
         ("e", f"{len(walks)} walks + {len(slices)} slices", len(walks) + len(slices),
          lambda: py.walks(walks, slices, "design"), ("walks", {"targets": walks, "slices": slices, "space": "design"}),
-         W.agree_walks),
+         lambda a, b: W.agree_walks(a, b, [axis for axis, _ in slices])),
         ("f", f"home tilt, z0 {z0s}", len(z0s), lambda: py.home(z0s, "design"),
          ("home", {"z0s": z0s, "space": "design"}), W.agree_home),
         ("f2", f"home tilt + error, z0 {z0s}", len(z0s), lambda: py.home(z0s, "machine"),
@@ -160,7 +160,9 @@ def main(argv=None) -> dict:
         row = {"name": name, "label": label, "items": items, "load": [load0, os.getloadavg()[0]],
                **{s: {k: v for k, v in d.items() if k != "out"} for s, d in sides.items()}}
         if js:
-            ok, text = agree(sides["py"]["out"], sides["js"]["out"])
+            pa, ja = sides["py"]["out"], sides["js"]["out"]
+            ok, text = (False, f"{len(pa)} answers against {len(ja)}") if isinstance(pa, list) and \
+                len(pa) != len(ja) else agree(pa, ja)
             row.update(agree=bool(ok), agreement=text, definition="error bounds differ" if name in BOUNDS else "same",
                        wall=sides["js"]["ms"] / sides["py"]["ms"], cpu=sides["js"]["cpuMs"] / sides["py"]["cpuMs"])
         rows.append(row)

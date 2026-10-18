@@ -186,8 +186,8 @@ def fall_cap(m, tau, c, rad, r, x, v0, v1, n0, n1):
     x_s = p·m[s] + tau[s] at the NS states (m NS×3), over every point p
     within rad of c. Each group of curve()'s terms is affine in p, so its
     norm is at most its norm at c plus its Frobenius norm times rad; rest
-    grows with the slope and the curvature share. Scratch: x NS, v0 v1 27,
-    n0 n1 5."""
+    grows with the slope and the curvature share; widened past the rounding
+    of the falls it caps. Scratch: x NS, v0 v1 27, n0 n1 5."""
     for s in range(NS):
         x[s] = c[0] * m[s, 0] + c[1] * m[s, 1] + c[2] * m[s, 2] + tau[s]
     _terms(x, v0)
@@ -204,4 +204,13 @@ def fall_cap(m, tau, c, rad, r, x, v0, v1, n0, n1):
     for q in range(5):
         n0[q] = math.sqrt(n0[q]) + math.sqrt(n1[q]) * rad
     lin = max(n0[0], n0[1])
-    return lin + rest(lin, max(n0[2], n0[3], n0[4]) / 2, r)
+    cap = lin + rest(lin, max(n0[2], n0[3], n0[4]) / 2, r)
+    if not cap < math.inf:
+        return cap
+    # Past rounding: a computed fall errs by some ulps of the heights (|x| ≤ X over the box), which
+    # rest() amplifies by up to F (its slopes in lin and quad: ~r/(1 − r) near 1); 1024 ulps of X·F
+    X = 0.0
+    for s in range(NS):
+        X = max(X, abs(c[0] * m[s, 0] + c[1] * m[s, 1] + c[2] * m[s, 2] + tau[s]))
+    F = 2 + (1 + r) * r / (1 - r) * max(1.0, 2 * KAPPA * r)
+    return cap * (1 + 1e-9) + 1e-9 + 1024 * 2.220446049250313e-16 * (X + rad) * F

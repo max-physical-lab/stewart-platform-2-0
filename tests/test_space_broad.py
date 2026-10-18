@@ -47,13 +47,14 @@ def test_reused_coal_queries_answer_as_fresh_ones():
     import coal
 
     from space.collide import ALL
+    from space.tritri import segments
     scene = load_scene()
     C, P = Collider(scene), Platform(scene.rig)
-    st = C.placement.pose_state(P.solve([0, -40, 10, 0, 0, 0]))
+    st = C.placement.pose_state(P.solve([0, 0, 0, 30, 0, 0]))  # 10 collisions (and near pairs)
     R, t = C.placed(st)
     cand = C.candidates(R, t, 3.0)
     tf = C._transforms(R, t, cand)
-    hits = 0
+    hits = segs = 0
     for n in cand:
         i, k, _, joint, _ = C.pairs[n]
         A, B = C.parts[i]["bvh"], C.parts[k]["bvh"]
@@ -67,9 +68,23 @@ def test_reused_coal_queries_answer_as_fresh_ones():
         req.num_max_contacts, req.enable_contact = ALL, False
         coal.collide(A, tf[i], B, tf[k], req, res)
         s, e = C.contacts(i, k, joint, R, t, st, tf)
-        assert (len(s) > 0) <= res.isCollision()
+        if res.isCollision():  # the old contacts() on the fresh result: the same segments
+            cs = res.getContacts()
+            Pa, Pb = C.parts[i], C.parts[k]
+            Ta = Pa["V"][Pa["F"][[c.b1 for c in cs]]] @ R[i].T + t[i]
+            Tb = Pb["V"][Pb["F"][[c.b2 for c in cs]]] @ R[k].T + t[k]
+            s0, e0, hit = segments(Ta, Tb)
+            s0, e0 = s0[hit], e0[hit]
+            if joint >= 0 and len(s0):
+                keep = ~(C.in_zone(s0, Pa["m"].leg, joint, st) & C.in_zone(e0, Pa["m"].leg, joint, st))
+                s0, e0 = s0[keep], e0[keep]
+            assert np.array_equal(s, s0) and np.array_equal(e, e0)
+            segs += len(s)
+        else:
+            assert len(s) == 0
         dreq, dres = coal.DistanceRequest(), coal.DistanceResult()
         coal.distance(A, tf[i], B, tf[k], dreq, dres)
         d, pa, pb = C.distance(i, k, tf)
-        assert d == dres.min_distance and np.array_equal(pa, dres.getNearestPoint1())
-    assert hits > 10
+        assert d == dres.min_distance and np.array_equal(pa, dres.getNearestPoint1()) \
+            and np.array_equal(pb, dres.getNearestPoint2())
+    assert hits > 10 and segs > 0

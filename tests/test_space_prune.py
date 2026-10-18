@@ -74,3 +74,27 @@ def test_the_skip_changes_nothing_and_the_cap_caps():
             assert max(falls) <= cap * (1 + 1e-12), (n, max(falls), cap)
             skipped += sum(V[j] @ m[0] + tau[0] - cap >= want[1] for j in range(lo, hi))
     assert skipped > 1000  # the skip is exercised
+
+
+def test_the_skip_holds_where_the_falls_are_rounding_amplified():
+    """A part turning about the query axis (its slopes and curvature only
+    rounding), coplanar lowest points, ratios up to just under 1 (where rest()
+    amplifies the rounding ~r/(1 − r)): still the same bits (review of
+    3502d33: the fixed 1e-9 margin let 422 of 1500 differ at r = 0.9999)."""
+    rng = np.random.default_rng(1)
+    for _ in range(300):
+        A = rng.normal(size=3)
+        A /= np.linalg.norm(A)
+        th = W[:, 3] * 0.01 * (1 + 0.05 * rng.normal(size=NS))
+        th[0] = 0
+        R0 = _rot(A * rng.uniform(0, 3))
+        R = np.stack([_rot(A * th[s]) @ R0 for s in range(NS)])
+        t = np.tile(rng.normal(size=3) * 80, (NS, 1))
+        a0 = R0.T @ A
+        u = np.cross(a0, [1, 0, 0])
+        u /= np.linalg.norm(u)
+        v = np.cross(a0, u)
+        P = rng.normal(size=(60, 1)) * 40 * u + rng.normal(size=(60, 1)) * 40 * v + 120 * a0
+        V = np.ascontiguousarray(np.vstack([P, rng.uniform(0, 30, (30, 1)) * a0 + P[:30]]))
+        for rr in (0.0, 0.9, 0.999, 0.9999, 0.99999, 0.999999):
+            assert lowest(V, 0, len(V), A, R, t, rr) == _every_point(V, 0, len(V), A, R, t, rr), rr
