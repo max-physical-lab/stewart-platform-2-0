@@ -3,9 +3,9 @@
 State per throw: position p (m), velocity v (m/s), world Z up. Forces per
 unit mass (balance/ball.py's drag, so the plant and the planner agree):
     a = g + (−c_d·|v|·v) + c_l·(ŝ × v)·|v|,   c_d = ½ρ·Cd·A/m,
-with the lift coefficient C_L ≈ S = r|ω|/|v| (spin ratio; smooth sphere,
-S < 0.3: C_L ≈ 0.5–1.0·S in the literature, taken 1·S here) folded into
-c_l = ½ρ·A·C_L/m. Spin decay over a ≤ 1 s flight is ignored.
+with the lift coefficient C_L = S = r|ω|/|v| (spin ratio; ASSUMED: neither
+ball's C_L is measured at these Reynolds numbers, docs/catching.md) folded
+into c_l = ½ρ·A·C_L/m. Spin decay over a ≤ 1 s flight is ignored.
 
 Everything is vectorised over a leading batch axis: N throws are one RK4 loop,
 no per-throw Python (the RL path, docs/catching.md §RL).
@@ -33,9 +33,8 @@ def accel(v: np.ndarray, ball: Ball, spin: np.ndarray | None = None) -> np.ndarr
     speed = np.linalg.norm(v, axis=-1, keepdims=True)
     a = GRAV - drag_c(ball) * speed * v
     if spin is not None:
-        w = np.linalg.norm(spin, axis=-1, keepdims=True)
-        # F = ½ρA·C_L·|v|²·(ŵ×v̂), C_L = r|ω|/|v|  ->  ½ρA·r/m · (ω × v)
-        a = a + 0.5 * AIR * math.pi * ball.radius ** 3 / ball.mass * np.cross(spin, v) * (w > 0)
+        # F = ½ρA·C_L·|v|²·(ω̂×v̂), C_L = r|ω|/|v|  ->  ½ρA·r/m · (ω × v)
+        a = a + 0.5 * AIR * math.pi * ball.radius ** 3 / ball.mass * np.cross(spin, v)
     return a
 
 
@@ -68,6 +67,8 @@ def crossing(t: np.ndarray, p: np.ndarray, v: np.ndarray, z: float) -> dict:
     """Where each throw first comes down through height z (linear between
     RK4 rows; dt = 1 ms: < 0.01 mm). Arrays (N,) / (N, 3); NaN if it never does."""
     below = (p[:, :, 2] < z) & (v[:, :, 2] < 0)
+    below[1:] &= p[:-1, :, 2] >= z  # a real crossing: the row before is at or above z
+    below[0] = False
     n = p.shape[1]
     k = np.where(below.any(0), below.argmax(0), -1)
     out = {"t": np.full(n, np.nan), "p": np.full((n, 3), np.nan), "v": np.full((n, 3), np.nan)}
@@ -80,12 +81,14 @@ def crossing(t: np.ndarray, p: np.ndarray, v: np.ndarray, z: float) -> dict:
     return out
 
 
-def aim(origin, target, elevation_deg, ball: Ball, iters: int = 40, spin=None) -> np.ndarray:
+def aim(origin, target, elevation_deg, ball: Ball, iters: int = 40) -> np.ndarray:
     """Launch speeds (N,) that bring throws from origin (N, 3) at elevation
     (N,) deg, heading at target (N, 3), down through the targets' common
     height at the target (bisection on speed; drag makes it non-closed-form).
-    NaN: out of reach below 15 m/s."""
+    NaN: out of reach below 15 m/s. No spin (its sideways drift is not aimed out)."""
     origin, target = np.atleast_2d(origin).astype(float), np.atleast_2d(target).astype(float)
+    if np.ptp(target[:, 2]) > 0:
+        raise ValueError("aim: the targets must share one height")
     el = np.radians(np.broadcast_to(np.asarray(elevation_deg, float), origin.shape[:1]))
     flat = target[:, :2] - origin[:, :2]
     head = flat / np.maximum(np.linalg.norm(flat, axis=1, keepdims=True), 1e-12)
@@ -95,9 +98,9 @@ def aim(origin, target, elevation_deg, ball: Ball, iters: int = 40, spin=None) -
     def reach(speed):
         v0 = np.column_stack([head * (speed * np.cos(el))[:, None], speed * np.sin(el)])
         z = target[0, 2]
-        t, p, v = fly(origin, v0, ball, dt=2e-3, t_max=6.0, z_stop=z - 0.01, spin=spin)
+        t, p, v = fly(origin, v0, ball, dt=2e-3, t_max=6.0, z_stop=z - 0.01)
         hit = crossing(t, p, v, z)["p"]
-        return np.nan_to_num(np.einsum("ij,ij->i", hit[:, :2] - origin[:, :2], head), nan=-1.0)
+        return np.nan_to_num(np.einsum("ij,ij->i", hit[:, :2] - origin[:, :2], head), nan=-1.0)  # never there: short
 
     far = reach(hi) >= rng
     for _ in range(iters):

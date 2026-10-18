@@ -3,9 +3,9 @@
 - Heave speed cap V(z): every crank at the K8 motor speed (1500 RPM: above
   it the drive's speed loop limit-cycles ±20–25 %, docs/hardware/servo42d-model.md)
   through the 16:1 gearbox, divided by the steepest leg's |dq/dz| (IK
-  Jacobian, balance/kin.py). Stroke: the z the IK closes and R1 allows.
-- Normal speed along a tilted plate normal: the same cap for a twist of the
-  plate along its own normal.
+  Jacobian, balance/kin.py), over motion_space.json's z extent (the R1
+  floor at the center, z ≈ −20.3, is the planners' own Z_MIN).
+- Normal speed: the same cap for a translation along a tilted plate's normal.
 - Tilt cone at home and the stroke from motion_space.json.
 Units: mm, deg, s.
 """
@@ -23,7 +23,8 @@ from balance.kin import CrankIK
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 RPM_K8 = 1500.0  # motor RPM: smooth-speed ceiling (K8)
-Z_GRID = np.arange(-20.0, 93.0, 2.5)
+Z_STEP = 2.5  # mm: heave table spacing
+AXES = ("x", "y", "z", "roll", "pitch", "yaw")  # motion_space.json extents, by index
 
 
 @lru_cache(maxsize=1)
@@ -36,20 +37,38 @@ def crank_rate(rpm: float = RPM_K8) -> float:
     return rpm * 2 * math.pi / 60 / rig["gearbox"]["ratio"]  # rad/s at the crank
 
 
+@lru_cache(maxsize=1)
+def ik() -> CrankIK:
+    return CrankIK(assets()[0])
+
+
+def extent(axis: str) -> tuple[float, float]:
+    e = assets()[1]["extents"][AXES.index(axis)]
+    return e["min"], e["max"]
+
+
 def speed_cap(pose, direction, rpm: float = RPM_K8) -> float:
     """Largest plate speed (mm/s) along a unit 6-vector `direction` (mm, deg
     per unit) at `pose`: every crank within its rate."""
-    rig, _ = assets()
-    ik = CrankIK(rig)
-    J = ik.jacobian(np.asarray(pose, float))  # rad per pose unit
+    J = ik().jacobian(np.asarray(pose, float))  # rad per pose unit
     rate = np.abs(J @ np.asarray(direction, float)).max()
     return crank_rate(rpm) / rate
 
 
 @lru_cache(maxsize=4)
 def heave_table(rpm: float = RPM_K8) -> tuple[np.ndarray, np.ndarray]:
-    """(z grid, V(z) mm/s) at the center, level."""
-    return Z_GRID, np.array([speed_cap([0, 0, z, 0, 0, 0], [0, 0, 1, 0, 0, 0], rpm) for z in Z_GRID])
+    """(z grid, V(z) mm/s) at the center, level, over the motion space's z
+    extent (0 where the IK does not close)."""
+    lo, hi = extent("z")
+    zg = np.arange(np.ceil(lo / Z_STEP) * Z_STEP, hi, Z_STEP)
+
+    def cap(z):
+        try:
+            return speed_cap([0, 0, z, 0, 0, 0], [0, 0, 1, 0, 0, 0], rpm)
+        except ValueError:
+            return 0.0
+
+    return zg, np.array([cap(z) for z in zg])
 
 
 def heave_cap(z, rpm: float = RPM_K8) -> np.ndarray:
@@ -76,9 +95,6 @@ def tilt_cone() -> dict:
     """Home pose, its tilt cone (deg, motion_space.json home.cone) and each
     ball's certified balance cap; the stroke extents (z min, max)."""
     _, ms = assets()
-    z = next(e for e in ms["extents"] if e["by"]["min"] == "-z")
     return {"home": ms["home"]["pose"], "cone": ms["home"]["cone"],
             "balance_cap": {b: v["cap"] for b, v in ms["home"]["balance"]["balls"].items()},
-            "z": [z["min"], z["max"]],
-            "tilt": {e["by"]["min"].lstrip("-"): [e["min"], e["max"]] for e in ms["extents"]
-                     if e["by"]["min"] in ("-roll", "-pitch")}}
+            "z": list(extent("z")), "tilt": {a: list(extent(a)) for a in ("roll", "pitch")}}

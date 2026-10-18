@@ -29,7 +29,8 @@ def rebound(v_in, u, e):
 
 def roll_out(v, theta, mu, k):
     """Up-slope distance (m) a ball travels after landing with tangential
-    speed v (no spin) on a plate tilted up by θ along its travel."""
+    speed v (no spin) on a plate tilted up by θ along its travel (μ > 0;
+    rolling holds while μ ≥ k/(1+k)·tanθ: 0.12 at 18° for golf)."""
     v, th = np.asarray(v, float), np.asarray(theta, float)
     gs, gc = G * np.sin(th), G * np.cos(th)
     slip_decel = gs + mu * gc * (1 + 1 / k)  # d(v − ωr)/dt while sliding
@@ -65,12 +66,13 @@ def mirror(vh, vz, theta, un, e, mu, k):
 def mirror_capability(vh, vz, e, mu, k, tilt_max_deg, ncap, v1z_max: float = 2.5, drift_max: float = 0.06,
                       vx_max: float = 0.3, thetas: int = 61, speeds: int = 41) -> dict:
     """For incoming (vh, vz) arrays (m/s): whether one touch can leave the
-    ball rising at 0 < out_z ≤ v1z_max (the vertical-only touches after it
-    take that out: catching/oracle.py docks from 1 m, apex after touch 1
-    ~0.3 m) with |out_x| ≤ vx_max and |out_x|·(its flight time) ≤ drift_max
-    (it comes down over the plate, slow enough to roll out), the plate's
-    normal speed within ncap(θ) (m/s, a callable). Picks the feasible
-    (θ, u_n) with the smallest J_n (the softest touch)."""
+    ball rising at 0 < out_z ≤ v1z_max (vertical-only touches take that out
+    after it: the plant oracle docks within 4 touches from a 2 m drop) with
+    |out_x| ≤ vx_max and |out_x|·(its flight time) ≤ drift_max (it comes
+    down over the plate, slow enough to roll out), the plate's normal speed
+    within ncap(θ deg) -> m/s. Picks the feasible (θ, u_n) with the smallest
+    J_n (the softest touch); NaN where none is. vh ≥ 0 (the plate tilts
+    toward the thrower)."""
     vh, vz = np.broadcast_arrays(np.asarray(vh, float), np.asarray(vz, float))
     th = np.radians(np.linspace(0, tilt_max_deg, thetas))
     frac = np.linspace(-1, 1, speeds)
@@ -86,5 +88,7 @@ def mirror_capability(vh, vz, e, mu, k, tilt_max_deg, ncap, v1z_max: float = 2.5
     def pick(a):
         return np.take_along_axis(np.broadcast_to(a, shp).reshape(vh.shape + (-1,)), i[..., None], -1)[..., 0]
 
-    return {"ok": np.isfinite(cost.min(-1)), "theta_deg": np.degrees(pick(TH)), "un": pick(UN),
-            "out_x": pick(ox), "out_z": pick(oz), "jn": pick(jn), "slid": pick(slid)}
+    ok = np.isfinite(cost.min(-1))
+    nan = lambda a: np.where(ok, a, np.nan)  # noqa: E731
+    return {"ok": ok, "theta_deg": nan(np.degrees(pick(TH))), "un": nan(pick(UN)), "out_x": nan(pick(ox)),
+            "out_z": nan(pick(oz)), "jn": nan(pick(jn)), "slid": pick(slid) & ok}

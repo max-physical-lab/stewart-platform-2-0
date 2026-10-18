@@ -10,7 +10,7 @@ from balance.ball import BALLS
 from balance.kin import CrankIK
 from catching import impact
 from catching.flight import G, aim, crossing, fly
-from catching.machine import RPM_K8, crank_rate, heave_cap, heave_table, normal_cap
+from catching.machine import RPM_K8, crank_rate, heave_cap, heave_table, normal_cap, tilt_cone
 from catching.traj import G_MM, Path, meet, poly, quintic, quintics
 
 GOLF = BALLS["golf"]
@@ -29,6 +29,19 @@ def test_drag_shortens_and_crossing_interpolates():
     c, c0 = crossing(t, p, v, 0.0), crossing(t0, p0, v0, 0.0)
     assert c0["p"][0, 0] == pytest.approx(2 * 3 * 3 / G, abs=1e-4)  # vacuum range 2·vx·vz/g
     assert c["p"][0, 0] < 0.85 * c0["p"][0, 0]  # a ping-pong ball loses > 15 % of its range at 4 m/s
+
+
+def test_crossing_is_nan_where_the_ball_never_gets_there():
+    t, p, v = fly([0, 0, 0.0], [1.0, 0, 1.0], GOLF, t_max=0.5)  # apex ~0.05 m
+    assert np.isnan(crossing(t, p, v, 0.2)["t"][0])
+
+
+def test_aim_up_to_a_higher_target():
+    o, tgt = np.array([[-2.0, 0, 0.0]]), np.array([[0, 0, 0.5]])
+    s = aim(o, tgt, [45.0], GOLF)
+    v0 = np.array([[s[0] * math.cos(math.pi / 4), 0, s[0] * math.sin(math.pi / 4)]])
+    t, p, v = fly(o, v0, GOLF, z_stop=0.49)
+    assert crossing(t, p, v, 0.5)["p"][0, 0] == pytest.approx(0.0, abs=1e-4)
 
 
 def test_aim_lands_on_the_target():
@@ -65,6 +78,19 @@ def test_dock_matches_the_ball_and_stays_below():
     assert r["v_peak"] <= 800.0 and r["acc_peak"] <= 30000.0
 
 
+def test_touch_cruises_in_and_respects_the_floor():
+    t = np.arange(0, 0.5, 1e-4)
+    zb, vb = 100.0 - 0.5 * G_MM * t ** 2 - 1500 * t, -1500 - G_MM * t
+    cap = lambda z: np.full(np.shape(z), 800.0)  # noqa: E731
+    r = meet(0.0, (0.0, 0.0, 0.0), t, zb, vb, cap, 30000.0, end_frac=1.0, lead=0.015)
+    assert r["v"] == -800.0 and r["t"] - r["t_end"] == pytest.approx(0.015)
+    k = int(round(r["t"] / 1e-4))
+    assert r["z"] - 800.0 * 0.015 == pytest.approx(zb[k], abs=1e-6)  # the cruise ends at the ball
+    floor = zb[k] + 1.0
+    late = meet(0.0, (0.0, 0.0, 0.0), t, zb, vb, cap, 30000.0, end_frac=1.0, lead=0.015, z_min=floor)
+    assert late is None or late["t"] < r["t"]  # no contact below the floor
+
+
 def test_dock_is_refused_above_the_speed_cap():
     t = np.arange(0, 0.6, 1e-4)
     zb, vb = 500.0 - 0.5 * G_MM * t ** 2 - 2000 * t, -2000 - G_MM * t  # already 2 m/s down
@@ -77,15 +103,19 @@ def test_rebound_and_kill_speed():
     assert impact.rebound(v, e * v / (1 + e), e) == pytest.approx(0.0)  # the plate going down at e/(1+e)·v
 
 
-def test_roll_out_reaches_rolling_at_v_over_1_plus_k():
-    b = GOLF
-    v = 0.5
-    # nearly level: slides to v/(1+k), then rolls on; a 1e-6 rad slope keeps it finite
-    gs, gc = G * math.sin(1e-6), G * math.cos(1e-6)
-    ts = v / (gs + b.mu * gc * (1 + 1 / b.k))
-    v1 = v - (gs + b.mu * gc) * ts
-    assert v1 == pytest.approx(v / (1 + b.k), rel=1e-4)
-    assert impact.roll_out(v, math.radians(12), b.mu, b.k) < impact.roll_out(v, math.radians(6), b.mu, b.k)
+def test_roll_out_against_the_ode():
+    b, th, v0 = GOLF, math.radians(12), 0.6
+    v, w, x, dt = v0, 0.0, 0.0, 1e-6  # w: spin·r; up-slope +
+    while v > 0:
+        slip = v - w
+        f = b.mu * G * math.cos(th) if slip > 1e-9 else None
+        if f is None:  # rolling: a = −g sinθ/(1+k)
+            a = -G * math.sin(th) / (1 + b.k)
+            v, w = v + a * dt, v + a * dt
+        else:
+            v, w = v - (G * math.sin(th) + f) * dt, w + f / b.k * dt
+        x += v * dt
+    assert impact.roll_out(v0, th, b.mu, b.k) == pytest.approx(x, rel=1e-3)
 
 
 def test_mirror_head_on_kill_and_momentum():
@@ -99,6 +129,9 @@ def test_mirror_head_on_kill_and_momentum():
     n, tg = np.array([-math.sin(0.2), math.cos(0.2)]), np.array([math.cos(0.2), math.sin(0.2)])
     dv = np.array([ox - 1.0, oz + 2.0])
     assert dv @ n == pytest.approx(jn) and abs(dv @ tg) <= 0.4 * jn + 1e-12  # inside the friction cone
+    ox, oz, spin, jn, slid = impact.mirror(1.0, 2.0, 0.2, 0.3, e, 5.0, k)  # enough friction: it sticks
+    vt_after = np.array([ox, oz]) @ tg  # the plate moves along n only
+    assert not slid and vt_after - spin == pytest.approx(0.0, abs=1e-12)  # no slip at the contact point
 
 
 def test_mirror_capability_kills_the_horizontal():
@@ -115,3 +148,11 @@ def test_heave_cap_is_the_crank_rate_over_the_steepest_leg(rig_json):
     zg, v = heave_table()
     assert 20 < zg[v.argmax()] < 50 and v.max() > 750  # fastest mid-stroke, ~0.8 m/s at 1500 RPM
     assert normal_cap(0.0) == pytest.approx(heave_cap(30.0), rel=1e-3) and normal_cap(30.0) < normal_cap(0.0)
+
+
+def test_stroke_and_cone_come_from_the_motion_space(motion_space_json):
+    z = motion_space_json["extents"][2]
+    cone = tilt_cone()
+    assert cone["z"] == [z["min"], z["max"]] and cone["cone"] == motion_space_json["home"]["cone"]
+    zg, _ = heave_table()
+    assert zg[0] >= z["min"] and zg[-1] < z["max"]

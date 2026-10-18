@@ -50,8 +50,9 @@ class Seg:
 
 
 class Path:
-    """Piecewise quintic z(t): holds the first state before the first segment
-    and the last after the last."""
+    """Piecewise quintic z(t): the first state before the first segment;
+    after the last, constant velocity from the last state (acc reads 0:
+    every path the planners build ends at rest or cruising)."""
 
     def __init__(self, z0: float, t0: float = 0.0):
         self.segs: list[Seg] = []
@@ -84,9 +85,17 @@ class Path:
         return t, np.array([[self.at(x, d) for x in t] for d in range(3)])
 
 
+def ease_time(v, a: float):
+    """Duration of the quintic from a dock (falling at v, acc −g) to rest
+    (it travels |v|·T/2) with peak deceleration ≤ a: measured 0.63·a at
+    300 mm/s, 0.77·a at 700 (a = 2g)."""
+    return 1.875 * np.abs(v) / a + 0.02
+
+
 def ramp_time(du: float, a_max: float) -> float:
-    """Duration of a quintic velocity change du (acc 0 at both ends; peak acc 1.875·du/T)."""
-    return 1.875 * abs(du) / a_max
+    """Duration of a quintic velocity change du over du·T/2 (acc 0 at both
+    ends: the smoothstep velocity profile, peak acc 1.5·du/T)."""
+    return 1.5 * abs(du) / a_max
 
 
 def quintics(T: np.ndarray, a: tuple, b: tuple) -> np.ndarray:
@@ -112,25 +121,29 @@ def poly(c: np.ndarray, tau: np.ndarray, d: int = 0) -> np.ndarray:
 
 def meet(t_s: float, start: tuple, t: np.ndarray, zb: np.ndarray, vb: np.ndarray, vcap, a_max: float,
          end_frac: float | None = None, lead: float = 0.0, v_dock: float = np.inf, z_min: float = -np.inf,
-         t_min: float = 0.02, t_max: float = 0.3, samples: int = 40) -> dict | None:
+         ease: float | None = None, t_min: float = 0.02, t_max: float = 0.3, samples: int = 40) -> dict | None:
     """A quintic from `start` (z, v, a) at t_s to the ball in free flight
     (bottom zb, velocity vb on times t, falling), staying below it and above
     z_min, |v| ≤ vcap(z), |a| ≤ a_max. One batched solve over candidate
     contact times (every ms; no loop).
-    - dock (end_v None): reach the ball's height, velocity and acceleration
+    - dock (end_frac None, no lead): reach the ball's height, velocity and acceleration
       (−g) at the contact: no impact. Of the feasible contacts where the
       ball falls at ≤ v_dock, the lowest peak acceleration; with none that
-      slow, the one where the ball is slowest;
+      slow, the one where the ball is slowest. With `ease` (mm/s²), the
+      way to rest after the dock (ease_time) must stay above z_min too;
     - touch (end_frac): reach end_frac of the speed cap at the contact
-      (down, acc 0) `lead` s before it, cruising into it: the earliest
-      feasible contact.
+      (down, acc 0) `lead` s before it, cruising into it (the cruise too
+      within z_min and the cap, the ball above the plate and faster than
+      it at the contact): the earliest feasible contact.
     Segments last t_min..t_max s (a long quintic from a moving start swings far).
     Returns {t (contact), t_end (segment end), z, v, a (end state), ...} or None."""
+    dock = end_frac is None
+    if dock and lead:
+        raise ValueError("a dock has no lead cruise")
     k = np.flatnonzero((t >= t_s + t_min + lead) & (t <= t_s + t_max + lead) & (vb <= 0))
     k = k[np.unique(np.round(t[k] * 1e3), return_index=True)[1]]
     if not k.size:
         return None
-    dock = end_frac is None
     v1 = vb[k] if dock else -end_frac * vcap(zb[k])
     a1 = np.full(k.size, -G_MM if dock else 0.0)
     z1 = zb[k] - v1 * lead
@@ -141,6 +154,13 @@ def meet(t_s: float, start: tuple, t: np.ndarray, zb: np.ndarray, vb: np.ndarray
     below = (np.interp(t_s + tau, t, zb) - z >= -1e-6).all(1)
     ok = (below & (np.abs(v) <= vcap(z)).all(1) & (np.abs(acc).max(1) <= a_max) & (z.min(1) >= z_min)
           & (z1 >= z_min) & (np.abs(v1) <= vcap(z1)))
+    if dock and ease is not None:
+        ok &= z1 - np.abs(v1) * ease_time(v1, ease) / 2 >= z_min
+    if not dock:  # the cruise into the contact
+        s2 = np.linspace(0, 1, 9)[None, :] * lead
+        zc = z1[:, None] + v1[:, None] * s2
+        ok &= ((zb[k] >= z_min) & (np.abs(v1) <= vcap(zb[k])) & (vb[k] < v1)
+               & (np.interp(t[k][:, None] - lead + s2, t, zb) - zc >= -1e-6).all(1))
     if not ok.any():
         return None
     peak = np.abs(acc).max(1)
