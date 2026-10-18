@@ -127,7 +127,8 @@ def _least(e, rho, base):
         S = _rot(om, np.linalg.norm(om)) if om.any() else np.eye(3)
         R.append(S), t.append(C - S @ C + e * w[:3])
     T = nbtree.pack([nbtree.build(*U), nbtree.build(*BLOCK)])
-    return nbtree.least(*T[:7], T[7][1], T[7][0], np.ascontiguousarray(R), np.ascontiguousarray(t), base, False, 0.0)
+    return nbtree.least(*T[:7], T[7][1], T[7][0], np.ascontiguousarray(R), np.ascontiguousarray(t), base, False, 0.0,
+                        len(T[1]) - T[7][1])
 
 
 @pytest.mark.parametrize("e", [0.3, 0.8, 1.5])

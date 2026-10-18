@@ -32,6 +32,28 @@ from .drift import GILBERT, Drift
 REACH = 3.0  # mm: a distance query looks this far past the need, so a pair well apart stays clear that long
 
 
+class Later:
+    """A stop's need, base + d less the trees' least over every leaf pair
+    (not the first short one, which decides the verdict): ~15 ms, and a
+    bisection drops all its stops but the last, so it is computed when the
+    stop is reported (finish)."""
+
+    __slots__ = ("plus", "low")
+
+    def __init__(self, plus, low):
+        self.plus, self.low = plus, low
+
+    def __call__(self) -> float:
+        return self.plus - self.low()
+
+
+def finish(stop):
+    """A stop as reported: its need computed -> stop (in place)."""
+    if stop and isinstance(stop.get("need"), Later):
+        stop["need"] = stop["need"]()
+    return stop
+
+
 class Probe:
     def __init__(self, collider):
         C = self.C = collider
@@ -120,12 +142,16 @@ class Probe:
             collider._probe = cls(collider)
         return collider._probe
 
-    def probe(self, state, margin: float = CLEAR, limits=None, err=None):
+    def probe(self, state, margin: float = CLEAR, limits=None, err=None, later: bool = False):
         """The first violation at a pose state (the mounts bolted to the plate),
         or None: a joint past its table ({kind: 'joint', …}), else {type, kind,
         a, b[, need]}. err: {dq, ball, ratio} (space/error.py slack: the IK at the
         ball's states; their placement states are built only once the tables and
-        the bolted mounts pass)."""
+        the bolted mounts pass). later: a stop's need is left to finish()."""
+        found = self._probe(state, margin, limits, err)
+        return found if later else finish(found)
+
+    def _probe(self, state, margin, limits, err):
         if err is not None and limits is None:
             raise ValueError("probe: the operational error needs the joint tables (limits): adjacent bodies "
                              "have no slack without them")
@@ -235,5 +261,6 @@ class Probe:
             return None
         if d < base:
             return out(typ, base)  # short of the design's clearance already
-        low = D.least(i, k, base, early=False)  # the triangle trees: the near features themselves
-        return None if low >= base else out(typ, base + d - low)  # need: what it would take here
+        if D.least(i, k, base) >= base:  # the triangle trees, the near features themselves: no leaf pair short
+            return None
+        return out(typ, Later(base + d, D.least_later(i, k, base)))  # need: what it would take here

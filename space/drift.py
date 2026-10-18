@@ -90,6 +90,7 @@ class Drift:
         self.H = np.ascontiguousarray(np.concatenate(hulls))
         self.off = np.concatenate([[0], np.cumsum([len(h) for h in hulls])])
         self.T = nbtree.pack([nbtree.build(p["V"], p["F"]) for p in self.parts])
+        self.nodes = np.diff(np.append(self.T[7], len(self.T[1])))  # each part's tree's node count
         self.leg = np.array([int(m[1]) if (m := LEG.match(p["name"])) else -1 for p in self.parts])
 
     def at(self, st, ball_states, ratio):
@@ -140,4 +141,12 @@ class Drift:
         triangle trees, inf where every node pair clears base (early: the
         first leaf pair short of base gives its bound, else the least)."""
         R, t = self.rel(i, k)
-        return nbtree.least(*self.T[:7], self.T[7][k], self.T[7][i], R, t, float(base), early, self._rr(i, k))
+        return nbtree.least(*self.T[:7], self.T[7][k], self.T[7][i], R, t, float(base), early, self._rr(i, k),
+                            int(self.nodes[k]))
+
+    def least_later(self, i, k, base: float):
+        """least(i, k, base, early=False) for this ball, computed when called
+        (the placements kept): only a stop that is reported needs it."""
+        R, t = (a.copy() for a in self.rel(i, k))
+        T, ka, ib, rr, nk = self.T, self.T[7][k], self.T[7][i], self._rr(i, k), int(self.nodes[k])
+        return lambda: nbtree.least(*T[:7], ka, ib, R, t, float(base), False, rr, nk)

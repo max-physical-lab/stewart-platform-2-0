@@ -20,7 +20,7 @@ import numpy as np
 
 from .ik import njit
 from .nbfall import NS, _dot
-from .nbgeom import _mtv, _mv, carry, lowest, spin
+from .nbgeom import _mtv, _mv, carry, lowest_w, spin, work
 from .nbtri import tri_tri
 
 LEAF = 1  # triangles per leaf
@@ -139,13 +139,15 @@ def axis(P, alo, ahi, blo, bhi, R, t):
 
 
 @njit()
-def least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early, rr):
-    """Trees ka (k's root, carried by R, t: k in i's frame, NS states) and ib
-    (i's root, held) -> a lower bound on their distance over the
-    ball, inf where every node pair clears base (early: the first leaf pair
-    short of base returns its bound; rr: the states' ratio, space/nbfall.py)."""
+def least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early, rr, nk):
+    """Trees ka (k's root, carried by R, t: k in i's frame, NS states; nk its
+    node count) and ib (i's root, held) -> a lower bound on their distance
+    over the ball, inf where every node pair clears base (early: the first
+    leaf pair short of base returns its bound; rr: the states' ratio,
+    space/nbfall.py). A node of k's carry is the same for every node of i
+    it meets: computed once."""
     f, g, h, x = np.empty((NS, 3)), np.empty((6, 3)), np.empty((6, 3)), np.empty(3)
-    A, nn = np.empty((3, 3)), np.empty(3)
+    A, nn, w, memo = np.empty((3, 3)), np.empty(3), work(), np.full(nk, math.nan)
     sw = spin(R, f, g, h, rr)
     stack = np.empty((256, 2), np.int64)
     stack[0, 0], stack[0, 1], top, best = ka, ib, 1, math.inf
@@ -154,7 +156,10 @@ def least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early, rr):
         a, b = stack[top, 0], stack[top, 1]
         _mv(R[0], c[a], x)
         e0, e1, e2 = x[0] + t[0, 0] - c[b, 0], x[1] + t[0, 1] - c[b, 1], x[2] + t[0, 2] - c[b, 2]
-        low = math.sqrt(e0 * e0 + e1 * e1 + e2 * e2) - r[a] - r[b] - carry(R, t, c[a], r[a], sw, f, g, h, rr)
+        ca = memo[a - ka]
+        if math.isnan(ca):
+            ca = memo[a - ka] = carry(R, t, c[a], r[a], sw, f, g, h, rr)
+        low = math.sqrt(e0 * e0 + e1 * e1 + e2 * e2) - r[a] - r[b] - ca
         if low >= base:
             continue
         leaves = left[a] < 0 and left[b] < 0
@@ -170,7 +175,7 @@ def least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early, rr):
             n, ok = nn, False
         if ok:
             _, top_b = _far(P, lo[b], hi[b], n[0], n[1], n[2])
-            low = max(low, lowest(P, lo[a], hi[a], n, R, t, rr)[1] - top_b)
+            low = max(low, lowest_w(P, lo[a], hi[a], n, R, t, rr, w)[1] - top_b)
             if low >= base:
                 continue
         if leaves:

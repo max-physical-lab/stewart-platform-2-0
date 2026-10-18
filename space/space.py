@@ -31,7 +31,7 @@ from .kin import rot_dist
 from .kinematic import kinematic
 from .limits import fnv, partner_signature
 from .platform import Platform
-from .probe import Probe
+from .probe import Probe, finish
 
 KIN = np.array([2, 2, 2, 1, 1, 1], float)  # mm, deg: kinematic march
 TOL = np.array([0.01, 0.01, 0.01, 0.005, 0.005, 0.005])  # mm, deg: boundary resolution
@@ -92,11 +92,16 @@ class Space:
 
     def _probe(self, k):
         err = {"dq": k["dq"], "ball": k["ball"], "ratio": k["ratio"]} if k.get("dq") is not None else None
-        return self.prober.probe(k["st"], self.margin, self.limits, err)
+        return self.prober.probe(k["st"], self.margin, self.limits, err, later=True)
 
     def check(self, P, pose, meshes: bool = True) -> dict:
         """P to `pose` if feasible -> {stop: None, st, r, dq, ball}; else {stop}
         and P stays. meshes False: the kinematic side only."""
+        out = self._check(P, pose, meshes)
+        finish(out["stop"])
+        return out
+
+    def _check(self, P, pose, meshes: bool = True) -> dict:  # a stop's need left to finish (space/probe.py)
         saved = P.save()
         k = kinematic(P, pose, self.limits, self.partners, self.err)
         if k["stop"]:
@@ -117,6 +122,7 @@ class Space:
         start, done = P.save(), False
         try:
             out = yield from self._walk(P, start, np.asarray(to, float), self.step if step is None else step, meshes)
+            finish(out["stop"])
             done = True
             return out
         finally:
@@ -136,7 +142,7 @@ class Space:
         lo, hi, kstop, s_lo = 0.0, None, None, start  # 1. the kinematic root
         u = min(1.0, per(KIN))
         while True:
-            c = self.check(P, at(u), meshes=False)
+            c = self._check(P, at(u), meshes=False)
             if c["stop"]:
                 hi, kstop = u, c["stop"]
                 break
@@ -148,7 +154,7 @@ class Space:
             while hi - lo > tol_u:
                 mid = (lo + hi) / 2
                 P.restore(s_lo)
-                c = self.check(P, at(mid), meshes=False)
+                c = self._check(P, at(mid), meshes=False)
                 if c["stop"]:
                     hi, kstop = mid, c["stop"]
                 else:
@@ -156,7 +162,7 @@ class Space:
             if kstop["type"] in ("reach", "branch"):
                 back = max(0.0, lo - per(BACKOFF))
                 P.restore(s_lo)  # a short step back from the last solved state
-                if back > 0 and self.check(P, at(back), meshes=False)["stop"]:
+                if back > 0 and self._check(P, at(back), meshes=False)["stop"]:
                     raise RuntimeError(f"walk: {at(back).tolist()} does not solve a backoff away from {at(lo).tolist()}")
                 lo, s_lo = back, P.save()
         end = lo
@@ -167,7 +173,7 @@ class Space:
         if self._known(P):
             first = {"stop": None, "st": self.collider.placement.pose_state(P.solve(frm))}
         else:
-            first = self.check(P, frm)
+            first = self._check(P, frm)
         if first["stop"]:
             return {"pose": frm, "u": 0.0, "stop": first["stop"]}
         u, st0, s0, h = 0.0, first["st"], P.save(), end
@@ -176,7 +182,7 @@ class Space:
             while b - a > tol_u:
                 mid = (a + b) / 2
                 P.restore(s_a)
-                c = self.check(P, at(mid))
+                c = self._check(P, at(mid))
                 yield mid
                 if c["stop"]:
                     b, stop = mid, c["stop"]
@@ -187,7 +193,7 @@ class Space:
             return {"pose": at(a), "u": a, "stop": stop}
         while u < end:
             u1 = min(end, u + h)
-            k = self.check(P, at(u1), meshes=False)
+            k = self._check(P, at(u1), meshes=False)
             if k["stop"]:  # between kinematic samples
                 P.restore(s0)
                 return (yield from bisect(u, u1, s0, k["stop"]))
