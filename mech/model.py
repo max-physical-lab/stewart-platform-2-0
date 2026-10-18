@@ -29,7 +29,7 @@ def _density(fill: float) -> dict:
     return {"matte": PRINT["density"] * fill, **{k: v * KG_M3 for k, v in MATERIALS["density"].items()}}
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Assumed:
     """ASSUMED physical parameters (kg/m³, kg·m², kg, mm). rotor_inertia is MEASURED on the
     printed-load bench (servo42d-model.md §9) and must match servo.json fixed.j0: the torque
@@ -71,7 +71,7 @@ def mesh_props(V: np.ndarray, F: np.ndarray) -> tuple[float, np.ndarray, np.ndar
     return vol, cen, np.array([[yy + zz, -xy, -zx], [-xy, xx + zz, -yz], [-zx, -yz, xx + yy]])
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Body:
     m: float  # kg
     c: np.ndarray  # mm (CAD frame)
@@ -130,7 +130,7 @@ def gearbox(rig: dict, a: Assumed = ASSUMED) -> dict:
     return {"ratio": n, "efficiency": eta ** len(gb["stages"]), "inertia": inertia, "groups": groups}
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Mech:
     legs: list  # [leg][body k, rig.bodies order] Body
     platform: Body  # plate + payload

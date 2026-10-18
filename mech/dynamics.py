@@ -18,7 +18,8 @@ drive inertia D on q:
   h = Jxᵀ·h_x − Jxᵀ·M_x·Jx·β_q,   h_x = Σ m·J_vᵀ·β_v + J_ωᵀ·(I·β_ω + ω × I·ω)
 
 The host's model of the same machine is MuJoCo's (host/dynamics.py: the tree
-reduced through the welds, B-rep masses); the two agree to ~3e-3.
+reduced through the welds, B-rep masses); tests/test_host_motion.py measures
+the two apart by M ≤ 1.2e-3, g, h ≤ 2.7e-3 relative.
 """
 
 from __future__ import annotations
@@ -57,27 +58,35 @@ class Dynamics:
         self.m = np.array([b.m for b in props])
         self.c = np.array([b.c for b in props])  # mm, CAD
         self.I = np.array([b.I for b in props]) * 1e-6  # kg·m², CAD  # noqa: E741
+        self.n_bodies = sum(map(len, mech.legs))  # leg bodies: crank … fork, then the mount (rig.bodies)
+        if [len(leg) for leg in mech.legs] != [6] * len(P.mounts[0]) or P.legs.P.shape[1] != 6:
+            raise ValueError("want six bodies a leg, the mount last (rig.bodies: crank … fork, mount)")
 
-    def _solve(self, poses):
-        """(ok B, crank q B×6, body R B×37×3×3, centroid m B×37×3) at poses B×6."""
+    def _ik(self, poses):
+        """(ok B, joint vectors B×6×6, plate (R, t) B, mounts (R, t) B×6) at poses B×6."""
         P = self.P
         Tp = pose_T(poses, P.center)
         Tm = compose((Tp[0][:, None], Tp[1][:, None]), (P.mounts[0][None], P.mounts[1][None]))
         r = P.legs.solve(Tm, P.last_q(), P.branches)
-        R, t = P.legs.forward(r["q"])  # B×6×6 bodies: crank … fork, then the bolted mount
-        R = np.concatenate([R[:, :, :5], Tm[0][:, :, None]], 2).reshape(len(poses), 36, 3, 3)
-        t = np.concatenate([t[:, :, :5], Tm[1][:, :, None]], 2).reshape(len(poses), 36, 3)
-        Rp, tp = compose(Tp, (P.home[0][None], P.home[1][None]))
+        return r["ok"].all(-1), r["q"], Tp, Tm
+
+    def _solve(self, poses):
+        """(ok B, crank q B×6, body R B×37×3×3, centroid m B×37×3) at poses B×6."""
+        ok, q, Tp, Tm = self._ik(poses)
+        B, n = len(poses), self.n_bodies
+        R, t = self.P.legs.forward(q)  # B×6×6 bodies: crank … fork, then the bolted mount
+        R = np.concatenate([R[:, :, :5], Tm[0][:, :, None]], 2).reshape(B, n, 3, 3)
+        t = np.concatenate([t[:, :, :5], Tm[1][:, :, None]], 2).reshape(B, n, 3)
+        home = self.P.home
+        Rp, tp = compose(Tp, (home[0][None], home[1][None]))
         R, t = np.concatenate([R, Rp[:, None]], 1), np.concatenate([t, tp[:, None]], 1)
         cen = (np.einsum("bjkl,jl->bjk", R, self.c) + t) * 1e-3
-        return r["ok"].all(-1), r["q"][:, :, 0], R, cen
+        return ok, q[:, :, 0], R, cen
 
     def crank_q(self, pose) -> np.ndarray | None:
         """Crank angles at a pose (IK only), or None if a leg cannot close."""
-        Tp = pose_T(np.asarray(pose, float), self.P.center)
-        Tm = compose((Tp[0][None], Tp[1][None]), self.P.mounts)
-        r = self.P.legs.solve(Tm, self.P.last_q(), self.P.branches)
-        return r["q"][:, 0] if r["ok"].all() else None
+        ok, q, _, _ = self._ik(np.asarray(pose, float)[None])
+        return q[0, :, 0] if ok[0] else None
 
     @staticmethod
     def _neighbors(pose) -> np.ndarray:
@@ -87,8 +96,8 @@ class Dynamics:
 
     def crank_jacobian(self, pose) -> np.ndarray:
         """dq/dx (6×6, SI pose units) from crank angles at pose ± H (central)."""
-        ok, q, _, _ = self._solve(self._neighbors(np.asarray(pose, float)))
-        return self._jacobian(ok, q, pose)
+        ok, q, _, _ = self._ik(self._neighbors(np.asarray(pose, float)))  # IK only
+        return self._jacobian(ok, q[:, :, 0], pose)
 
     @staticmethod
     def _jacobian(ok, q, pose) -> np.ndarray:
