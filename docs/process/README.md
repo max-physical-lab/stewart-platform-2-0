@@ -218,4 +218,19 @@
 | 210 | ![](210-balance-from-collapse-home.jpg) | 同一流程認證完成：Balance 進入，平台回到 home（z 29.98），沒有球所以顯示 no ball。之前所有 mode 從塌落姿態都會被拒（「rests outside the motion space」） |
 | 211 | ![](211-move-way-out-planning-percent.jpg) | b3d0dc2，felix 上新 checkout（numba 快取是冷的）：同一個 yaw 49.4 塌落，Move → Home → Go。Move 卡片與 Now 顯示「planning way out… 3 % (the straight line)」，ghost 是目標。Go 0.2 s 後就進入佇列（修正前在 session 執行緒上要 9.4 s：numba 在第一次 `outside()` 裡編譯） |
 | 212 | ![](212-move-way-out-at-home.jpg) | 認證完成後抵達 home（at target，z 29.98），T 1383 ms。這次 felix 負載平均 28–40（同時跑四套測試），認證共 ~60 s，walk 進行中 frame 最長間隔 4.75 s（coal 查詢持有 GIL） |
+| 240 | ![](240-mobile-baseline.jpg) | 手機基準（390×844，改版前）：桌面版面直接縮進手機寬度 → 起點，三個方向（A／B／C）由此出發 |
+| 241 | ![](241-mobile-a-sheet-half.jpg) | 方向 A（Sheet）原型：3D 全螢幕、底部 sheet 半高、Control｜Monitor 分段 → 使用者選定 |
+| 242 | ![](242-mobile-a-sheet-menu.jpg) | 方向 A 原型：頂欄一行，⋯ 展開 SIM／VIEW／WINDOW |
+| 243 | ![](243-mobile-b-tabs-status.jpg) | 方向 B（分頁）原型：狀態頁 |
+| 244 | ![](244-mobile-b-tabs-charts.jpg) | 方向 B 原型：圖表頁 |
+| 245 | ![](245-mobile-c-hud-target.jpg) | 方向 C（HUD）原型：目標控制疊在 3D 上；使用者選了 A |
 | 246 | ![](246-pause-badge-desktop.jpg) | Pause（SIM 第一顆）：host 停在 t 5.55 s，頂欄 Resume 亮起、視圖上方徽章一鍵 Resume。暫停中有頁面連著：host 30 s 內 0.00 s CPU、頁面 3 s 內 0 次 requestAnimationFrame；Resume 從同一狀態接著跑 |
+| 250 | ![](250-phone-sheet-half.jpg) | A 實作（390×844）：sheet 半高（422 px），視圖以 setViewOffset 置中在頂欄與 sheet 之間（camera.js frameIn），機器完整入框 |
+| 251 | ![](251-phone-sheet-peek.jpg) | peek（168 px）：只露標題列與 Control｜Monitor，機器放大到可用寬度；點 grabber 依序 peek→half→most→peek |
+| 252 | ![](252-phone-sheet-most.jpg) | most（86 %）：視窗全展開（Power、Pitcher 全寬、按鈕 ≥ 40 px），視圖退成頂端一條 |
+| 253 | ![](253-phone-sheet-monitor.jpg) | Monitor 半：Now、時間圖。修正：sheet 頭的 pointer capture 吃掉分段按鈕的 click → 分段列上不開始拖曳 |
+| 254 | ![](254-phone-more-menu.jpg) | ⋯ 展開：SIM（Pause + timescale 滑桿，24 px 拇指）、VIEW、WINDOW、說明；疊在視圖上不重新取景。修正：SIM 列溢出 1.4 px（box-sizing） |
+| 255 | ![](255-phone-paused.jpg) | 手機上 Pause：頂欄 ▶ 亮起、徽章一鍵 Resume；暫停時 view cube 下移避開徽章（先前重疊） |
+| 256 | ![](256-phone-landscape-paused.jpg) | 橫向（844×390）：視圖在左、視窗欄在右（min(360px, 46vw)）、view cube 移到左下。修正：取景加上頂欄高度（原本頂板跑到頂欄下） |
+| 257 | ![](257-phone-landscape.jpg) | 橫向執行中：Resume 後徽章消失，頂欄回 ⏸ |
+| 258 | ![](258-desktop-unchanged.jpg) | 桌面 1440×900：版面與改版前相同（無 ⋯、無 sheet；body.phone 只在 (max-width: 640px), (max-height: 520px) 生效） |

@@ -71,6 +71,8 @@ class Live:
         self.gate = Gate()  # shut while no page watches (host/server.py) or the user paused: the thread parks
         self.still: dict | None = None  # the frame the session parked on, paused (host/clock.py): a page joining sees it
         self.keep = None  # where it is kept across a server restart (host/snapshot.py; the server's), or not
+        self.fatal = False  # died (host/clock.py): nothing of it is kept
+        self.taken = 0  # commands taken while paused
         self.rng = np.random.default_rng(seed)
         self.motion: Motion | None = None
         self.safety: Safety | None = None  # the motion space (twin/space.py, in this process): built once
@@ -105,6 +107,9 @@ class Live:
         while paused only some are taken (host/gate.py admit)."""
         if admit(self, msg, page):
             self.inbox.put((page, msg))
+            if self.gate.paused:
+                self.taken += 1  # what is kept is no longer it (host/snapshot.py keep)
+                self.gate.poke()  # the parked thread applies it now, and keeps it (host/clock.py park)
 
     def emit(self, msg: dict) -> None:
         if not self._stop.is_set():  # a stopped session says nothing more
