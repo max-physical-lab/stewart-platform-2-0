@@ -48,7 +48,8 @@ frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.
   frame that reached it (null before the first), and `tiltMax` (deg: the
   balancer's cap, per ball: hello's is the ball's at connect), and what a way out
   being certified off the session thread is for (`certifying`: {move: target} |
-  {mode} | {script}, null: none; host/certify.py).
+  {mode} | {script}, with the walk's `stage` and its `percent` once it reports
+  one, null: none; host/certify.py).
 frame sim: the plate's true pose (what the page draws), the ball (world mm,
   quaternion wxyz), the drives' peak load since the last frame (the real
   drives have no such read), how fast it runs (rt: simulated s per wall s) and
@@ -124,7 +125,7 @@ def frame(live) -> dict:
            "targetBy": live.target_by if mode is motion else None,
            "script": script, "est": est,
            "limit": live.safety.limit if mode is motion else None,
-           "certifying": live.certifier.job.about if live.certifier.busy else None}
+           "certifying": live.certifier.job.state() if live.certifier.busy else None}
     if isinstance(mode, Balance):
         f = mode.seen
         out["cam"] = None if f is None else {"t": f.t, "px": None if f.px is None else f.px.tolist()}

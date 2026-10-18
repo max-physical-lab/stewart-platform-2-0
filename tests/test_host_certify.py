@@ -1,10 +1,10 @@
-"""A way out certified off the session thread (host/certify.py, the live server's Live(background=True)):
-the host goes on ticking while it is walked, commands needing the motion space wait for it in
-order, Stop acts at once and cancels it, and a machine that changed meanwhile refuses it."""
-
-import threading
+"""A way out certified in the worker process (host/certify.py, host/worker.py, the live server's
+Live(background=True)): the host goes on ticking while it is walked, commands needing the motion
+space wait for it in order, Stop acts at once and cancels it, and a machine that changed meanwhile
+refuses it. The worker is the process's, shared by these sessions; its gate holds each walk."""
 
 import numpy as np
+import pytest
 
 from host.live import Live
 
@@ -18,8 +18,21 @@ def _run(s: Live, seconds: float) -> dict:
     return s._frame()
 
 
-def _collapsed(rig_json, out: list) -> tuple[Live, threading.Event]:
-    """Enabled where it fell onto its parts; the next way out waits for the returned gate."""
+@pytest.fixture
+def collapsed(rig_json):
+    """(make(out) -> (session, gate)): enabled where it fell onto its parts; ways out wait for the gate."""
+    made = []
+
+    def make(out):
+        s, gate = _collapsed(rig_json, out)
+        made.append(gate)
+        return s, gate
+    yield make
+    for gate in made:  # the worker is shared: open for whatever comes next
+        gate.set()
+
+
+def _collapsed(rig_json, out: list):
     s = Live(rig_json, out.append, powered=True, seed=0, background=True)
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": YAW, "speed": 0.5})  # from inside the space: certified at once
@@ -29,26 +42,25 @@ def _collapsed(rig_json, out: list) -> tuple[Live, threading.Event]:
     s._apply({"type": "power", "action": "enable"})
     _run(s, 0.3)
     s._apply({"type": "mode", "mode": "move"})
-    gate, move = threading.Event(), s.safety.move
-
-    def gated(start, target, cancelled=lambda: False):
-        gate.wait(60)
-        return move(start, target, cancelled)
-    s.safety.move = gated
+    gate = s.certifier.worker.gate
+    gate.clear()
     out.clear()
     return s, gate
 
 
-def test_the_host_ticks_while_a_way_out_is_certified_then_the_move_runs_home(rig_json):
-    s, gate = _collapsed(rig_json, out := [])
+def test_the_host_ticks_while_a_way_out_is_certified_then_the_move_runs_home(collapsed):
+    s, gate = collapsed(out := [])
     rest, t0 = s.host.setpoint.copy(), s.plant.t
     s.command({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=4)
     f = _run(s, 0.2)
-    assert s.certifier.busy and f["host"]["certifying"] == {"move": s.plant.home.tolist()}
+    assert s.certifier.busy and f["host"]["certifying"] == {"move": s.plant.home.tolist()}  # no stage yet
     assert s.plant.t > t0 + 0.19 and f["host"]["t"] > t0 + 0.19  # simulated, and the host ticked
     assert np.array_equal(s.host.setpoint, rest) and f["host"]["mode"] == "move" and f["host"]["move"] is None
     gate.set()
-    s.certifier.wait(s)  # the walk's seconds
+    stages = set()
+    while s.certifier.busy:  # the walk's seconds, its progress in the frames
+        stages.add((_run(s, 0.05)["host"]["certifying"] or {}).get("stage"))
+    assert "the straight line" in stages
     planned = [m for m in out if m["type"] == "planned"]
     assert planned and planned[0]["to"] == 4 and s.target_by == 4
     f = _run(s, planned[0]["T"] + 0.3)
@@ -56,8 +68,8 @@ def test_the_host_ticks_while_a_way_out_is_certified_then_the_move_runs_home(rig
     assert np.abs(np.array(f["sim"]["world"]) - s.plant.home).max() < 0.05
 
 
-def test_stop_acts_at_once_and_cancels_the_way_out(rig_json):
-    s, gate = _collapsed(rig_json, out := [])
+def test_stop_acts_at_once_and_cancels_the_way_out(collapsed):
+    s, gate = collapsed(out := [])
     s.command({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=4)
     _run(s, 0.05)
     s.command({"type": "power", "action": "stop"}, page=4)
@@ -70,8 +82,8 @@ def test_stop_acts_at_once_and_cancels_the_way_out(rig_json):
     assert s.motion.plan is None and not s.certifier.busy
 
 
-def test_commands_needing_the_space_wait_in_order_and_a_new_mode_cancels(rig_json):
-    s, gate = _collapsed(rig_json, out := [])
+def test_commands_needing_the_space_wait_in_order_and_a_new_mode_cancels(collapsed):
+    s, gate = collapsed(out := [])
     s.command({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=4)
     _run(s, 0.05)
     s.command({"type": "mode", "mode": "stream"}, page=5)  # cancels the Go; waits for the walker
@@ -90,8 +102,8 @@ def test_commands_needing_the_space_wait_in_order_and_a_new_mode_cancels(rig_jso
     assert np.abs(np.array(f["sim"]["world"]) - (s.plant.home + [4, 0, 0, 0, 0, 0])).max() < 0.1
 
 
-def test_a_machine_that_changed_meanwhile_refuses_the_way_out(rig_json):
-    s, gate = _collapsed(rig_json, out := [])
+def test_a_machine_that_changed_meanwhile_refuses_the_way_out(collapsed):
+    s, gate = collapsed(out := [])
     s.command({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=4)
     _run(s, 0.05)
     s.host.setpoint = s.host.setpoint + [0, 0, 0.1, 0, 0, 0]  # as if something else had moved it
@@ -107,3 +119,17 @@ def test_inside_the_space_go_is_certified_at_once_in_the_background_too(rig_json
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=2)
     assert not s.certifier.busy and [m["to"] for m in out if m["type"] == "planned"] == [2]
+
+
+def test_a_paused_session_parks_its_walk_in_the_worker(rig_json):
+    s = Live(rig_json, lambda m: None, seed=0, background=True)
+    g = s.certifier.worker.gate
+    assert g.is_set()
+    s.gate.pause(True)  # the user's Pause (host/gate.py): the worker holds at its walk's next sample
+    assert not g.is_set()
+    s.gate.pause(False)
+    assert g.is_set()
+    s.gate.watch(False)  # nobody watching: parked too
+    assert not g.is_set()
+    s.stop()  # a stopping session opens it for good: whatever waits sees it
+    assert g.is_set()

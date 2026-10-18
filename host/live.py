@@ -40,7 +40,7 @@ from .host import Hold, Host
 from .machine import SimMachine, calibrate, machine_clocks
 from .modes import Balance
 from .motion import Motion
-from .plan import RPM_MAX, plan_move
+from .plan import RPM_MAX, plan_path
 from . import certify, clock, commands, report, world
 from .gate import Gate, admit
 from .runner import Runner
@@ -77,7 +77,7 @@ class Live:
         self.lags, self.landed = {}, {}  # per ball: the fitted lag; the state an unpowered machine falls to
         self.abs0 = self.rng.uniform(0, 2 * np.pi, 6)  # the machine's: each drive's magnet at pose 0 (0x35)
         self.cal = None  # its factory calibration: measured on its first cold build, kept (host/machine.py calibrate)
-        self.certifier = certify.Certifier(background)
+        self.certifier = certify.Certifier(background, self.gate)
         self.later: deque = deque()  # commands waiting for a way out being certified (host/certify.py)
         self._stop = threading.Event()
         self.thread = threading.Thread(target=clock.run, args=(self,), name="live", daemon=True)
@@ -144,6 +144,7 @@ class Live:
             old, self.safety = self.safety, Safety(p.signature)  # refuses a plant built for another space
             if old is not None:  # only once the new one stands (a failure keeps the old session whole)
                 old.close()
+        self.certifier.prepare(p.signature)  # its worker builds meanwhile (host/certify.py)
         tau = self.lags[ball] = self.lags.get(ball) or lag(ball)  # fitted once per ball (~1 s)
         self.ball, self.plant, self.host, self.sensor, self.runner, self.motion, self.lag = (
             ball, p, host, sensor, runner, motion, tau)
@@ -174,23 +175,25 @@ class Live:
             except ValueError:  # motion's plan and filter advance only while it is the host's mode
                 if h.mode is self.motion and (self.motion.plan is not None or self.motion.filter.moving()):
                     raise ValueError("still moving outside the motion space: Stream once it has settled") from None
-                self._certified(page, "mode", {"mode": mode}, p.home, lambda: self._enter(mode, way_in=True))
+                self._certified(page, "mode", {"mode": mode}, p.home, lambda pts: self._enter(mode, pts, way_in=True))
                 return
         if mode == "balance":  # it balances about home: the way there certified like a move
-            self._certified(page, "mode", {"mode": mode}, p.home, lambda: self._enter(mode))
+            self._certified(page, "mode", {"mode": mode}, p.home, lambda pts: self._enter(mode, pts))
             return
         self._enter(mode)
 
-    def _enter(self, mode: str, way_in: bool = False) -> None:
-        """The host in `mode`, its way there certified; `way_in`: a stream from outside
-        the space, the way out to home first (its targets held until it is in: _power)."""
+    def _enter(self, mode: str, points=None, way_in: bool = False) -> None:
+        """The host in `mode`, its way there certified (`points`: home's, a way out's
+        waypoints between); `way_in`: a stream from outside the space, the way out to
+        home first (its targets held until it is in: _power)."""
         h, p = self.host, self.plant
-        entry = plan_move(self.motion.planner, RATE, h.setpoint, p.home, 0.5) if way_in else None  # before any change
+        home = [h.setpoint, *(points[1:] if points is not None else [p.home])]
+        entry = plan_path(self.motion.planner, RATE, home, 0.5) if way_in else None  # before any change
         if mode in ("stream", "move"):
             new = self.motion
         elif mode == "balance":
             policy = Balancer(p.ball.k, pivot(p), self.spec)
-            there = plan_move(self.motion.planner, RATE, h.setpoint, p.home, 0.5), self.runner.next
+            there = plan_path(self.motion.planner, RATE, home, 0.5), self.runner.next
             new = Balance(policy, p.ball.k, p.ball.radius * 1e3, self.sensor.cam, lag=self.lag, log=False,
                           base=p.home, approach=there)
         else:
@@ -215,16 +218,13 @@ class Live:
 
     def _certified(self, page, re: str, about: dict, target, then) -> None:
         """The straight move from the host's setpoint to `target` certified (host/safety.py),
-        then `then()`. With a background certifier, a way out (the host resting outside the
-        space, holding still) is walked off this thread, `then` once it is in (host/certify.py)."""
+        then `then(waypoints)`. With a background certifier, a way out (the host resting outside
+        the space, holding still) is walked in the worker process, `then` once it is in (host/certify.py)."""
         start = self.host.setpoint.copy()
-        def walk(cancelled):
-            self.safety.move(start, target, cancelled)
-        if self.certifier.background and not (self._still() and self.safety.outside(start)):
-            walk(lambda: False)  # inside the space, or moving (a balance, a script): from this instant, as before
-            then()
+        if self.certifier.background and self._still() and self.safety.outside(start):
+            self.certifier.run(self, page, re, about, start, target, then)  # a way out: on the worker
             return
-        self.certifier.run(self, page, re, about, walk, then)
+        then(self.safety.move(start, target))  # inside the space, or moving (a balance, a script): from this instant
 
     def _sim(self, msg: dict) -> None:
         p, act = self.plant, msg["action"]
