@@ -23,7 +23,10 @@ tick and answered over the bus (one outstanding per drive, 150 ms: C2), a
 reply asked before a 0x92 or 0x3D dropped; MISSES unanswered in a row
 fault (§6), and a drive given up on is left alone QUIET_GIVE_UP (C2). A
 read slot asks one register (0x31 or a flag, host/fwreads.py). Lumped
-drives (the validated models): frames act at once, reads are the truth.
+drives (the validated models): frames act at once, reads are the truth
+(a cold boot's chain of requests completes on its first step). Not
+modeled: the replies to F3, 0x92 and F7 (3 bytes each, sent even with
+`8C 00 00`: servo42d-model §1): neither on the wire nor outstanding (C2).
 """
 
 from __future__ import annotations
@@ -37,7 +40,7 @@ import numpy as np
 from balance.can import buses
 from balance.drive import REENABLE
 
-from .fwboot import Boot
+from .fwboot import STEPS, Boot
 from .fwpower import Power
 from .fwreads import NO_REPLY, Reads
 
@@ -62,7 +65,7 @@ class Calibration:
 
 
 class G474(Boot, Reads, Power):
-    REST, SETTLE, CLEAR_WAIT, REENABLE = REST, SETTLE, CLEAR_WAIT, REENABLE
+    REST, SETTLE, CLEAR_WAIT = REST, SETTLE, CLEAR_WAIT
 
     def __init__(self, plant, cal: Calibration | None, speed: float, acc: int, read_hz: float, origin=None,
                  tim=(TICK, 0.0)):
@@ -102,13 +105,14 @@ class G474(Boot, Reads, Power):
         self.clear_to = "stopped"  # where a clear ends: stopped (from a fault) or off
         self.booted, self.boot_sent = set(), False
         self.boot = np.zeros(n, int)  # each drive's boot step (host/fwboot.py STEPS)
+        self.rewrites = np.zeros(n, int)  # its 0x9D writes given up on
         self.rot = np.zeros(n, int)  # each drive's place in the read rotation (host/fwreads.py)
         self.want: list = [None] * n  # a register a check needs read next ("en", "trip")
         self.suspect = np.zeros(n, bool)  # read 0x3A = 0 while on: 0x3E asked to tell a trip
         self.since = np.zeros(n, int)  # requests sent when a check began: a 0x3A asked later shows it
         self.k_en = np.zeros(n, int)  # the request the last 0x3A answered
         if cal is None:  # booted before: configured, on, holding where it is (its reads go on from then)
-            self._booted_before()
+            self.boot[:], self.booted = len(STEPS), set(range(n))
             self._read(np.ones(n, bool), truth=True)
             self.target = self.N * (self.q - self.c)
 
@@ -233,7 +237,7 @@ class G474(Boot, Reads, Power):
         if self.boot_sent and len(self.booted) < p.n:  # a drive with no origin reads nothing worth reporting
             for i in np.flatnonzero(due & (p.t >= self.quiet)):
                 if i not in self.booted and self.state == "booting":  # its slot asks again one given up on
-                    self._boot_step(i)
+                    self._boot_retry(i)
             due &= np.isin(np.arange(p.n), list(self.booted))
         if due.any():
             self._read(due)

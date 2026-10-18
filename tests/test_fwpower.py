@@ -184,16 +184,52 @@ def test_a_stop_during_clearing_stands_when_the_clear_fails(landed):
     assert run.machine.status().state == "fault" and fw.braked  # the E-stop is not undone by the hold heartbeat
 
 
-def test_an_origin_request_given_up_on_is_asked_again(landed):
+def _cold(landed, leg=None, **patch):
+    """A cold machine, drive `leg`'s methods replaced by patch[name](real method)."""
     clocks, snap, land = landed
     p = Plant(None, powered=False, abs0=ABS0, clocks=clocks)
     p.restore(*snap)
-    real, dropped = p.drives[4].request, []
-    p.drives[4].request = lambda t, fn: dropped.append(t) if not dropped else real(t, fn)  # the first is lost
-    run = Runner(Host(p.rig, 800.0), SimMachine(p, cal=Calibration(ABS0, land)))
-    run.advance(p.t + 0.4)
+    for name, wrap in patch.items():
+        setattr(p.drives[leg], name, wrap(getattr(p.drives[leg], name)))
+    return p, Runner(Host(p.rig, 800.0), SimMachine(p, cal=Calibration(ABS0, land))), land
+
+
+def test_a_boot_request_given_up_on_is_asked_again(landed):
+    for name, nth in (("request", 2), ("set_stall", 1)):  # its 0x35 (the 0x00 read is the first), its 0x9D write
+        seen = []
+
+        def lose(real, nth=nth, seen=seen):  # the nth is lost
+            def call(t, *a):
+                seen.append(t)
+                if len(seen) != nth:
+                    real(t, *a)
+            return call
+        p, run, land = _cold(landed, 4, **{name: lose})
+        run.advance(p.t + 0.4)
+        st = run.machine.status()
+        assert len(seen) > nth and st.state == "off" and np.abs(st.q - land).max() < 1e-3, name
+        assert run.machine.fw.rewrites[4] == (name == "set_stall")  # a lost write: read back first, then again
+
+
+def test_a_drive_that_never_answers_its_0x9d_write_fails_the_boot(landed):
+    p, run, _ = _cold(landed, 1, set_stall=lambda real: lambda t, *a: None)
+    run.advance(p.t + 0.8)
     st = run.machine.status()
-    assert dropped and st.state == "off" and np.abs(st.q - land).max() < 1e-3
+    assert st.state == "fault" and "leg 1: 0x9D write unanswered" in st.fault
+
+
+def test_a_leg_that_goes_silent_while_clearing_ends_in_fault_and_release_gets_out(landed):
+    p, run, fw = _machine(landed)
+    _trip(run, p, run.host.q.copy())
+    run.machine.power("clear")
+    _steps(run, p, 1.0)
+    p.drives[0].request = lambda t, fn: None  # the cleared leg stops answering
+    _steps(run, p, 1.0)
+    st = run.machine.status()
+    assert st.state == "fault" and "no reply" in st.fault
+    run.machine.power("release")
+    _steps(run, p, 0.2)
+    assert run.machine.status().state == "off"
 
 
 def test_a_failure_while_clearing_from_off_names_itself_and_an_e_stop_stands_through_a_fault(landed):

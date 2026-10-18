@@ -125,7 +125,7 @@ class Power:
                 self.epoch[i] += 1  # a read asked before the 0x3D still says tripped
                 self.quiet[i] = t + CLEAR_QUIET
             self.state, self.relapse = "clearing", False
-            self._at(t + self.REENABLE, lambda: self._expect(tripped))  # what it should show by the check
+            self._at(t + self.CLEAR_WAIT, lambda: self._expect(tripped))  # past every re-enable (1.28–1.38 s): asked now
             self._at(t + self.CLEAR_WAIT, lambda: self._cleared(tripped))
         elif action == "clear" and s in ("fault", "off"):
             raise ValueError("clear: no drive is tripped: Release, then Enable")
@@ -167,7 +167,7 @@ class Power:
     def _cleared(self, which: list) -> None:
         if self.state != "clearing":
             return
-        if not self._fresh(which):
+        if not self._fresh(which) and not self.relapse:  # a failure meanwhile (a leg gone silent): fault now
             self._at(self.p.t + RECHECK, lambda: self._cleared(which))
             return
         bad = [i for i in which if not self.enabled[i]]

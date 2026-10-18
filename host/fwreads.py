@@ -69,7 +69,7 @@ class Reads:
 
     def _got_en(self, i: int, enabled: bool) -> None:
         self.enabled[i], self.k_en[i] = enabled, self.asks[i]  # the request this answers (C2: the latest)
-        if self.want[i] == "en":
+        if self.want[i] == "en" and self.asks[i] > self.since[i]:  # one asked before the check does not do
             self.want[i] = None
         if not enabled and self.drives[i] == "on" and self.state == "on":  # §6: 0x3A = 0 is a fault too
             if self.bus:  # a trip shows 0x3A = 0 as well: 0x3E tells them apart, asked next
@@ -96,7 +96,7 @@ class Reads:
 
     def _request(self, i: int, read, done, ask: int = 2, answer: int = 8, write=None) -> bool:
         """Ask drive i: done(read(drive) as it answers, t the reply is in); a
-        setting that replies is sent by write(drive, t arrives, fn(t served)).
+        setting that replies is sent by write(drive, t arrives, fn(t it replies)).
         Lumped: answered at once. One outstanding per drive (C2): False if one is."""
         dv, t = self.p.drives[i], self.p.t
         if not self.bus:

@@ -196,10 +196,10 @@ def test_the_boot_reads_0x9d_back_writes_it_only_if_it_differs_then_0x98_and_0x3
             sizes = sorted(n for _, n in log)
             assert sizes == sorted([3, 7] * 2 + ([] if written else [7, 3] * 2) + [6, 3] * 2 + [2, 8] * 2 + [2] * 2)
         assert run.machine.status().state == "off" and np.abs(run.machine.status().q - land).max() < 1e-3
-    assert took[False] - took[True] > 5.4e-3  # the flash write: its reply 5.4 ms after it is served (C4)
+    assert took[False] - took[True] > 5.4e-3  # the flash write: its reply 5.4 ms after it is sent (C4)
 
 
-def test_over_three_can_buses_it_boots_drives_and_loads_each_bus_47_percent():
+def test_over_three_can_buses_it_boots_drives_and_loads_each_bus_46_percent():
     p, land = _clocked()
     host = Host(p.rig, 800.0)
     run = Runner(host, SimMachine(p, cal=Calibration(ABS0, land)))

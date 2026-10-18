@@ -4,7 +4,8 @@ at a time (C2), each step on the last one's reply:
   0x00·0x9D  read back what 0x9D holds (3 bytes; its answer 7);
   0x9D       written only if it differs (C4: a flash write, its reply
              5.4 ms after it is served, the drive deaf meanwhile; 7 bytes);
-  0x98       the silence stop (6 bytes; always: it is not kept, ASSUMED);
+  0x98       the silence stop (6 bytes; written every boot: ASSUMED not
+             kept, unlike 0x9D);
   0x35       the single-turn angle → the motor angle at the landing pose
              (the turn from the calibration's landing window) → 0x92 there:
              its origin. Then off once every drive has one.
@@ -23,6 +24,7 @@ import numpy as np
 STALL_ERR, STALL_TIME = math.radians(23), 0.202  # 0x9D (servo42d-model §6)
 SILENCE = 0.3026  # s, 0x98 (§6 step 2)
 STEPS = ("stall?", "stall", "silence", "origin")  # a drive's boot steps, in order; past the last: booted
+REWRITES = 3  # 0x9D writes given up on before the boot fails (as MISSES, host/firmware.py)
 
 
 class Boot:
@@ -33,7 +35,7 @@ class Boot:
 
     def _boot_step(self, i: int) -> None:
         """Ask drive i its boot step (nothing if a request is out)."""
-        step, dv = STEPS[self.boot[i]], self.p.drives[i]
+        step = STEPS[self.boot[i]]
         if step == "stall?":
             self._request(i, lambda dv: dv.stall_config(), lambda v, t: self._stall_read(i, v), ask=3, answer=7)
         elif step == "stall":
@@ -44,6 +46,16 @@ class Boot:
                           write=lambda dv, ta, fn: dv.set_silence(ta, SILENCE, fn))
         else:  # 0x35 at its landing pose
             self._request(i, lambda dv: dv.read_abs(), lambda a, t: self._origin(i, a, t))
+
+    def _boot_retry(self, i: int) -> None:
+        """Drive i's read slot while booting: its step asked again if the last
+        was given up on; a 0x9D write from its read back (C4: no blind write)."""
+        if np.isnan(self.asked[i]) and STEPS[self.boot[i]] == "stall":
+            self.boot[i], self.rewrites[i] = 0, self.rewrites[i] + 1
+            if self.rewrites[i] >= REWRITES:  # it answers reads, never the write: as a drive that is silent
+                self._fail(f"leg {i}: 0x9D write unanswered {REWRITES}× (§6)")
+                return
+        self._boot_step(i)
 
     def _stall_read(self, i: int, held) -> None:
         self.boot[i] += 1 + bool(np.allclose(held, (STALL_ERR, STALL_TIME)))  # already so: no write (C4)
@@ -65,11 +77,3 @@ class Boot:
         self.booted.add(i)
         if len(self.booted) == self.p.n and self.state == "booting":  # a fault meanwhile stays one
             self.state = "off"
-
-    def _booted_before(self) -> None:
-        """A machine booted before this one began: its drives hold what the
-        boot set (0x9D in their flash, 0x98), each booted."""
-        for dv in self.p.drives:
-            dv.stall_err, dv.stall_time, dv.silence = STALL_ERR, STALL_TIME, SILENCE
-        self.boot[:] = len(STEPS)
-        self.booted = set(range(self.p.n))

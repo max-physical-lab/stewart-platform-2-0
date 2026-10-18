@@ -8,7 +8,8 @@ speak crank angles; IK, filtering and safety live on the PC. Per host tick:
                      with its own time); rates are the host's to estimate
 The firmware turns each crank angle into an F5 frame for its drive (motor
 angle = N·(q − q_zero), the leg's sign; speed, acc fixed) and polls the
-encoder positions (0x31) at READ_HZ per drive, staggered (controller-g474.md
+encoder positions (0x31; 2/3 of the READ_HZ read slots per drive, flags in
+the rest: host/fwreads.py), staggered (controller-g474.md
 §3, §5: F5 800 Hz + reads 100 Hz per drive fill a drive's tick budget;
 lessons A7: estimate rates from each encoder's own timestamps).
 
@@ -40,8 +41,9 @@ from balance.drive import TICK as DRIVE_TICK
 
 from .firmware import TICK as FW_TICK
 from .firmware import G474, Calibration
+from .fwboot import SILENCE, STALL_ERR, STALL_TIME
 
-READ_HZ = 100.0  # encoder polls per drive (controller-g474.md §3)
+READ_HZ = 100.0  # read slots per drive (controller-g474.md §3): 0x31 in 2/3 of them
 SPEED_RPM = 3000  # F5 speed field: above every speed the host plans for
 ACC = 0  # F5 acc: the reference jumps to each target (the host shapes the motion)
 
@@ -78,6 +80,9 @@ class SimMachine:
         cold = not any(dv.enabled for dv in plant.drives)
         if cold != (cal is not None):
             raise ValueError("a cold machine boots from its factory calibration (cal), a booted one has none")
+        if not cold:  # booted before this began: its drives hold what that boot set (0x9D in flash, 0x98)
+            for dv in plant.drives:
+                dv.stall_err, dv.stall_time, dv.silence = STALL_ERR, STALL_TIME, SILENCE
         self.fw = G474(plant, cal, speed, acc, read_hz, origin=-self.zero, **({"tim": tim} if tim else {}))
 
     @property

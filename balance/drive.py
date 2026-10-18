@@ -42,7 +42,8 @@ its lower end: the fit saw one phase (ASSUMED split: the bench saw the sum).
   held back until then (prot §3, C5: deaf but queued).
 Monitors, set by the firmware, each its own frame and replied to
 (`set_stall` 0x9D, `set_silence` 0x98; 0 = off). A 0x9D write goes to the
-drive's flash: its reply comes WRITE (5.4 ms) after it is served, and the
+drive's flash: its reply comes WRITE (4.75 ms) after it is served, ~5.4 ms
+after it is sent as measured (the split ASSUMED), and the
 drive serves nothing meanwhile (frames queue: prot §5); 0x00 reads it back
 (`stall_config`). A new drive holds the manual's default, off (ASSUMED:
 every plant's drives are fresh from the factory, so every cold boot writes):
@@ -55,7 +56,7 @@ Reads: 0x31 `read_pos`, 0x35 `read_abs` (single turn, untouched by 0x92
 and Δ), 0x39 `read_err` (θ − reference; frozen while tripped), `tripped`
 (0x3E). Not modeled: the 1.5–4° jolt at a re-enable, 0x9D's ~19 ms extra
 detection delay, read quantization (0x31/0x35 16384, 0x39 51200 per turn),
-one frame served per 0.995 ms tick (K1), acc > 0 catch-up past the speed
+lumped: one frame served per 0.995 ms tick (K1), acc > 0 catch-up past the speed
 cap (K3: the fitted cascade clips at the speed). A disabled drive puts out
 no torque: the load back-drives the shaft (balance/plant.py).
 """
@@ -74,7 +75,8 @@ REENABLE = 1.32  # s after 0x3D (prot §3: 1.28–1.38)
 DEAF = (0.215, 0.315)  # s after 0x3D: requests served then wait for the end of it
 SERVICE = 0.65e-3  # s, median reply: when a non-motion command acts (id3 §3)
 TICK = 0.995e-3  # s, the drive's command tick (servo42d-model §1)
-WRITE = 5.4e-3  # s from a 0x9D write served to its reply (servo42d-model §1: flash, presumably)
+WRITE = 5.4e-3 - SERVICE  # s from a 0x9D write served to its reply: send → reply 5.4 ms as measured
+# (servo42d-model §1: flash, presumably), less a normal reply's 0.65 ms (ASSUMED split: the bench saw the sum)
 TD_MIN = 1.7e-3  # s, an F5's least delay from its send (servo42d-model K7)
 BRAKE = 0.1  # s, F7 to a stop (id3 §2)
 AT_TARGET = 200 / 65535 * 2 * math.pi  # rad, the 0x95 band (default 200)
