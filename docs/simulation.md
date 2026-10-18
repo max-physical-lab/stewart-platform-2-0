@@ -117,7 +117,7 @@ FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton�
 
 | 層 | 成本 | RL 可略過？ | 略過的誤差／代價 |
 |---|---|---|---|
-| MuJoCo `mj_step` | plant 步的 75–86 %（原生剛體；併體時 41 % + riders 30 %，見下〈原生剛體的成本〉）；配對閘門之後 37 µs、核心 plant 步的 76 % | 不可 | 物理本身 |
+| MuJoCo `mj_step` | plant 步的 75–86 %（原生剛體；併體時 41 % + riders 30 %，見下〈原生剛體的成本〉）；配對閘門之後的核心 plant 步（批次 37.4 µs）除了驅動器 4 %、阻力 5 % 幾乎都是它 | 不可 | 物理本身 |
 | 驅動器（`drive.py` + `servo.py`，六顆 Python） | 9 %；numba 核心（`kernel.py`、`bank.py`）4 %（含每次呼叫 ~1 µs 的開銷） | 不可 | 它就是致動器動態（落後、速度上限、轉矩上限、F5 延遲）；換成理想位置伺服，平台對設定點的 ~4 ms 落後就沒了。0x9D 跳脫要保留當 episode 的失敗條件；0x98 在 800 Hz 串流下不會觸發 |
 | 球的空氣阻力（`ball.py` `Drag`；Cd 0.47 是佔位） | id 與係數建 plant 時查一次（以前每步依名稱查 joint／body，負載下一步 195 µs、整個 plant 最貴的一行）；oscar 上 3 %（4 µs） | 乒乓球不可；高爾夫球勉強 | 推球的是重力在頂板面內的分量 m·g·sinθ：0.5 m/s 時阻力是它的乒乓球 19 %（傾 1°）／4 %（5°）、高爾夫球 1.3 %（1°） |
 | 相機（`sensor.py`，120 fps） | 2 %（球停放時；放著球要算視線） | 不可（policy 看相機時） | 20 ms 延遲與雜訊是觀測模型的一部分 |
@@ -134,7 +134,7 @@ FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton�
 
 | 層 | 內容 | 對參考 |
 |---|---|---|
-| 驅動器（`balance/kernel.py`、`bank.py`） | 六顆 Drive + 伺服改成陣列（`DriveBank`；`DriveView` 保留 Drive 的全部介面）；同樣的 IEEE 運算、同樣的順序（Python 的 min／max 語意照抄），參數照 `servo.py` 從 `servo.json` 讀 | 逐位相同（`tests/test_bank.py`：每種幀的隨機 fuzz、bench 案例重跑） |
+| 驅動器（`balance/kernel.py`、`bank.py`） | 六顆 Drive + 伺服改成陣列（`DriveBank`；`DriveView` 保留 Drive 的全部介面）；同樣的 IEEE 運算、同樣的順序（Python 的 min／max 語意照抄），參數照 `servo.py` 從 `servo.json` 讀，`Drive` 自己推出的延遲（clocked 的 dead、0x9D 的 lag）向一顆參考 `Drive` 取 | 逐位相同（`tests/test_bank.py`：每種幀的隨機 fuzz、bench 案例重跑） |
 | plant 步（`balance/stepper.py`） | 讀曲柄、驅動器、被動軸、阻力、`mj_applyFT`、`mj_step` 在同一個 nogil 函式（MuJoCo 的 C 函式經 llvmlite 載入同一份 libmujoco、numba `ExternalFunction` 直接呼叫）；非 F5 幀的 Python callback 由核心交回，同一步從那顆驅動器接續 | 逐位相同（`tests/test_stepper.py`） |
 | 批次（`host/runner.py` `_idle`） | 主機 tick、事件、USB、韌體、讀取時槽、相機都沒到期的步一次交給核心；每個門檻照原本那個檢查的比較式 | 即時 session 逐位相同（`tests/test_live_parity.py`：qpos、qvel、act、warmstart、驅動器、韌體、frame） |
 | CAN 上的 F5（`balance/canbank.py`） | 三條匯流排改成陣列，F5 幀是資料，韌體沒事時核心自己送達（照 `_events` 的比較式，送達後更新 wake）；其他幀仍是 callback | 同上 |
@@ -150,7 +150,7 @@ felix（2026-10-18，nice 10、負載 45–58：別的 session 的測試與 5–
 
 同一時段部署中的伺服器（main，Python plant，負載 ~56）k = 4：rt 中位 1.11（0.84–1.30）。
 
-剩下的：閘門後 `mj_step` 仍是核心 plant 步的 76 %，大頭是約束（Newton，nefc ~42；負載下 43 µs，narrowphase 從 49 µs 降到幾乎沒有）。不改結果的選項都量過，全部更慢（felix，對基準的成本倍數）：稠密 Jacobian 1.06、稀疏 1.37、關 island 1.07、關 midphase 1.21、2／4 執行緒 ~40（一步太小）、libccd 1.30；改結果的也沒有更快：關 warmstart 1.09（軌跡差 4.6e-8）、tolerance 1e-6 1.21（1.9e-4）、CG 1.17（1.1e-5）。tick 其餘 ~19 %：韌體與 CAN 的 Python（讀取請求與回覆、F5 的送出）、主機 IK 5 %、相機。
+剩下的：閘門後的核心 plant 步幾乎全是 `mj_step`（驅動器 4 %、阻力 5 %），大頭是約束（Newton，nefc ~42；負載下 43 µs，narrowphase 從 49 µs 降到幾乎沒有）。不改結果的選項都量過，全部更慢（felix，對基準的成本倍數）：稠密 Jacobian 1.06、稀疏 1.37、關 island 1.07、關 midphase 1.21、2／4 執行緒 ~40（一步太小）、libccd 1.30；改結果的也沒有更快：關 warmstart 1.09（軌跡差 4.6e-8）、tolerance 1e-6 1.21（1.9e-4）、CG 1.17（1.1e-5）。tick 其餘 ~19 %：韌體與 CAN 的 Python（讀取請求與回覆、F5 的送出）、主機 IK 5 %、相機。
 
 風險：核心直接呼叫 `mj_step`，MuJoCo 的 `mju_error`（例如模擬發散）不經 Python 綁定的錯誤處理，行程會中止而不是丟 `FatalError`（未實測）。numba 快取依原始碼雜湊作廢（`balance/jitcache.py`）；乾淨 checkout 第一次編譯在負載 ~99 的 felix 約 2 分鐘，之後讀快取。
 

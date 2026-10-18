@@ -80,7 +80,7 @@ class Gate:
     """The pairs of m and their gating state (arrays the kernel updates: `update`)."""
 
     def __init__(self, m: mujoco.MjModel, d: mujoco.MjData):
-        self.m = m
+        self.m, self.d = m, d
         np_ = m.npair
         g1, g2 = m.pair_geom1.astype(np.int64), m.pair_geom2.astype(np.int64)
         geoms = sorted(set(g1.tolist()) | set(g2.tolist()))
@@ -101,6 +101,10 @@ class Gate:
         self.shut = -(m.geom_rbound[g1] + m.geom_rbound[g2])  # the sphere filter's bound 0: dropped
         if (m.geom_rbound[g1] <= 0).any() or (m.geom_rbound[g2] <= 0).any():
             raise ValueError("a declared pair with a plane: the sphere filter does not apply")
+        if (m.pair_margin < 0).any():
+            raise ValueError("negative pair margins: a model already gated (its own margins are lost)")
+        if m.opt.integrator == mujoco.mjtIntegrator.mjINT_RK4:
+            raise ValueError("RK4 collides at its stages: configurations the step's Δq does not bound")
         self.jt, self.ja = m.jnt_type.astype(np.int64), m.jnt_qposadr.astype(np.int64)
         self.qprev = d.qpos.copy()
         self.dist, self.acc = np.zeros(np_), np.zeros(np_)
@@ -125,6 +129,7 @@ class Gate:
         self.m.pair_margin[:] = self.margin0
         self.gated[:] = 0
         self.due[:] = 0
+        self.qprev[:] = self.d.qpos  # the poses mj_forward is about to compute: the next measurement's
 
 
 @numba.njit(cache=True)

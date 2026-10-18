@@ -57,20 +57,23 @@ def main(n: int = 20000) -> dict:
     clocks, tim = machine_clocks(np.random.default_rng(SEED))
     p, py, ug = (Plant("golf", clocks=clocks, fast=f) for f in (True, False, True))
     ug._stepper = Stepper(ug, ug.bank, (DETENT, DETENTS, FRICTION, OMEGA_C), gating=False)
+    for q in (p, ug):
+        q.step()  # its kernels compiled (or read from the cache) before any clock starts
     m = SimMachine(Plant("golf", clocks=clocks), tim=tim)
     # cam made before the plant loop: its first update takes that loop's n steps' exposures (one per
     # 83), so its n calls cost what n steps of camera cost (keep "camera" after "plant")
     st, host, cam = m.status(), Host(p.rig, 800.0), Sensor(p)
     th = np.zeros(p.n)
     out = {"plant": _us(p.step, n), "batched": _batched_us(p, n), "python": _us(py.step, n), "ungated": _us(ug.step, n),
-           "mj_step": _us(lambda: mujoco.mj_step(p.m, p.d), n), "drives": _us(lambda: p.bank.step(p.t, th, th), n),
+           "mj_step": _us(lambda: mujoco.mj_step(ug.m, ug.d), n), "drives": _us(lambda: p.bank.step(p.t, th, th), n),
            "drag": _us(lambda: p._drag(p.d, p.push), n), "camera": _us(cam.update, n),
            "machine": _us(m.step, n), "host_tick": _us(lambda: host.tick(m.t, st), n // 10),
            "tick": _tick_us(False, n // 12), "tick_lumped": _tick_us(True, n // 12)}
     step, tick = out["plant"], out["tick"]
     print(f"plant step {step:.1f} µs ({out['batched']:.1f} batched, {out['ungated']:.1f} pairs ungated, "
           f"{out['python']:.1f} in Python): " + ", ".join(
-        f"{k} {100 * out[k] / step:.0f} %" for k in ("mj_step", "drives", "drag", "camera")))
+        f"{k} {100 * out[k] / step:.0f} %" for k in ("drives", "drag", "camera"))
+          + f"; mj_step (pairs ungated) {100 * out['mj_step'] / out['ungated']:.0f} % of the ungated step")
     print(f"firmware + CAN: machine step {100 * (out['machine'] / step - 1):+.0f} % on a plant step; "
           f"tick {tick:.0f} µs: plant steps {100 * 12.5 * step / tick:.0f} %, host IK {100 * out['host_tick'] / tick:.0f} %, "
           f"a lumped tick {100 * (out['tick_lumped'] / tick - 1):+.0f} %")
