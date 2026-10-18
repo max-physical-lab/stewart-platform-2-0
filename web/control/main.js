@@ -6,7 +6,11 @@
 // The solid machine is the platform where the machine says it is (the
 // simulated world's true pose; a real machine's encoders); the translucent
 // ghost is the target: the sliders' pose in Stream and Move, the host's
-// setpoint in Script and Balance. Modes are the host's:
+// setpoint in Script and Balance. One home, the host's (hello.home: the rest
+// pose, motion_space.json's): the sliders and the Pose chart read from it.
+// Changing mode moves nothing by itself: a slider mode takes the host's
+// target as it is (sync.js adopter) and sends none until a slider moves;
+// Balance and Script go home on the host. Modes are the host's:
 //   Script   a scripted trajectory (host/scripts.py), after a move home
 //   Stream   the sliders stream the target; the host shapes it to 800 Hz
 //   Move     the sliders place the target; Go: the host plans a min-jerk move
@@ -34,12 +38,11 @@ import { attachPick } from './pick.js';
 import { posePanel } from './pose.js';
 import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
-import { leader, pending } from './sync.js';
+import { adopter, leader, pending } from './sync.js';
 import { progress, status } from './status.js';
 import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
 
-const HOME = [0, 0, 0, 0, 0, 0];
 const MODES = ['idle', 'script', 'stream', 'move', 'balance']; // idle: no mode (the host holds; the machine may be off)
 const RPM = 60 / (2 * Math.PI);
 const PLAN = { left: ['power', 'target', 'script', 'collision', 'pitcher'], right: ['drives', 'tracking', 'ball', 'camera'],
@@ -73,7 +76,7 @@ function build(app, link, first) {
   const desk = makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean) });
   // mode: the page's; modeAsked: what it asked the host and the frames do not show yet; lead: whether its sliders are the host's target
   let mode = null, ball = null, plateTop = null, shown = null, h = first, led = false, powered = true;
-  const modeAsked = pending(), lead = leader();
+  const modeAsked = pending(), lead = leader(), adopt = adopter();
   let modeRefused = -Infinity; // when the host last refused a mode (its first stream target is refused after it)
 
   // ---- windows, in the order a phone stacks them ----
@@ -83,8 +86,9 @@ function build(app, link, first) {
   const move = movePanel({ running: link.up, go: (target, speed) => { lead.sent(); link.send({ type: 'move', target, speed }); },
     getTarget: () => pose.pose(), check: () => inspect.check() });
   pose = posePanel(desk, {
+    home: first.home,
     drive: (p) => ghost.setPose(p),
-    onPose: (p) => { inspect.onPose(); if (mode === 'stream') stream(p); },
+    onPose: (p, { adopted }) => { inspect.onPose(); if (mode === 'stream' && !adopted) stream(p); },
     onSettle: () => inspect.onSettle(),
     tail: move.tail, after: move.notes,
   });
@@ -120,9 +124,8 @@ function build(app, link, first) {
     if (send) link.send({ type: 'mode', mode: m });
     if (slider(m)) {
       pose.hint(m === 'stream' ? 'streamed live' : 'then Go');
-      ghost.setPose(pose.pose());
-      if (send && m === 'stream') stream(pose.pose());
-    }
+      adopt.enter(m); // the host's target, from its first frame in m: nothing sent
+    } else adopt.drop();
   }
 
   bar = makeBar({
@@ -137,7 +140,6 @@ function build(app, link, first) {
   centerBetweenDocks(app.v, null, null, null); // no docks: the windows float over a centered view
   viewCube(app.v, camera); // bottom right
   desk.ready();
-  pose.set(HOME);
 
   return {
     hello(m) { // every (re)connect: the session may be new, or another page's
@@ -146,7 +148,8 @@ function build(app, link, first) {
       modeAsked.clear();
       now.alert(''); // a stopped session's alarm ends with the new one
       script.configure(m.scripts);
-      if (m.home) { pose.home(m.home); timeline.home(m.home); }
+      pose.home(m.home);
+      timeline.home(m.home);
       catcher.hello(m);
       drives.configure(m);
       bar.configure(m.sim ?? null);
@@ -173,6 +176,8 @@ function build(app, link, first) {
       const drawn = f.sim ? f.sim.world : host.pose;
       if (!shown || drawn.some((x, k) => Math.abs(x - shown[k]) > 1e-6)) { app.kin.setPose(drawn); shown = drawn; }
       const mine = led = slider(mode) && lead.leads(host.targetBy); // this page's sliders are the target; else the host's
+      const took = slider(mode) && on ? adopt.see(host, mine) : null;
+      if (took) pose.adopt(took);
       if (!mine) ghost.setPose(host.target);
       if (ball && f.sim) {
         ball.set(f.sim.ball, f.sim.kind, f.sim.radius);
@@ -207,7 +212,7 @@ function build(app, link, first) {
     },
     error(e) { // the session's or the world's: every page
       now.alert(e.fatal ? `${e.message} — a new session on reconnect` : e.message, !!e.fatal);
-      // a restarted machine is at home: the leading page's sliders still say where to go
+      // a restarted machine is on at pose 0, the mode kept: the leading page's sliders still say where to go
       if (e.restarted && mode === 'stream' && led) stream(pose.pose());
     },
     down: (m) => { now.reset('offline'); if (!now.sticky()) now.alert(m); },

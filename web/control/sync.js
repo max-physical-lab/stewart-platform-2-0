@@ -29,3 +29,27 @@ export function leader(ms = 500, now = () => performance.now()) {
     leads: (targetBy) => me !== null && (targetBy === me || now() - sent < ms), // none before hello
   };
 }
+
+// adopter(): when the host's target becomes the sliders' (Stream and Move),
+// so that changing mode moves nothing. Entering a slider mode sends no
+// target: the sliders take the host's own, as the first frame in that mode
+// carries it (host.target: where the host holds, or where a stream's way
+// into the motion space ends). After that, they take the host's target
+// whenever another page set it (host.targetBy neither null nor this page),
+// so a slider this page touches next starts from where the machine is going.
+// see(host, mine) -> the pose to adopt, or null; mine: this page leads.
+export function adopter() {
+  let want = null;
+  return {
+    enter(mode) { want = mode; },
+    drop() { want = null; },
+    see(host, mine) {
+      if (want !== null) {
+        if (host.mode !== want) return null; // frames from before the host took the mode
+        want = null;
+        return host.target;
+      }
+      return !mine && host.targetBy != null ? host.target : null;
+    },
+  };
+}
