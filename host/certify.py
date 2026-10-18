@@ -66,7 +66,8 @@ class Certifier:
             commit()
             return
         job = Job(None, commit, page, re, about, guard(live))
-        job.future = self.pool.submit(walk, job.cancel.is_set)
+        # parked while the session is (host/gate.py): a walk computes only while the machine runs
+        job.future = self.pool.submit(walk, lambda: live.gate.hold() or job.cancel.is_set())
         self.job = job
 
     def cancel(self, why: str) -> None:

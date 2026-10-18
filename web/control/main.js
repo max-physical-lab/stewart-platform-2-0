@@ -26,6 +26,7 @@ import { makeGhost } from './ghost.js';
 import { inspectPanel } from './inspect.js';
 import { makeLink } from './link.js';
 import { movePanel } from './move.js';
+import { pauseControl } from './pause.js';
 import { cameraPanel } from './panels/camera.js';
 import { drivesPanel, trackingPanel } from './panels/drives.js';
 import { nowPanel } from './panels/now.js';
@@ -101,8 +102,10 @@ function build(app, link, first) {
   const eye = cameraPanel(desk, app);
   pick = attachPick(app, { show: inspect.show, shown: inspect.shown });
 
+  const pause = pauseControl((on) => link.sim('pause', { on })); // the session's: every page shows it
   const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
-  const stream = (p) => { lead.sent(); link.send({ type: 'stream', pose: p }); };
+  // paused: nothing runs to take a target (the host would refuse it); the latest goes on Resume (frame)
+  const stream = (p) => { if (pause.paused()) return; lead.sent(); link.send({ type: 'stream', pose: p }); };
   // m chosen here (send: tell the host) or on another page (shown only)
   function setMode(m, send = true) {
     if (send) modeAsked.ask(m);
@@ -132,8 +135,9 @@ function build(app, link, first) {
     onMode: setMode,
     onGhost: (on) => ghost.show(on && powered),
     onRate: (k) => link.sim('timescale', { k }), // the session's: every page shows it (frames)
-    feed, onReset: () => desk.reset(), show: inspect.showControls,
+    feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button,
   });
+  document.body.append(pause.badge);
   centerBetweenDocks(app.v, null, null, null); // no docks: the windows float over a centered view
   viewCube(app.v, camera); // bottom right
   desk.ready();
@@ -150,6 +154,7 @@ function build(app, link, first) {
       catcher.hello(m);
       drives.configure(m);
       bar.configure(m.sim ?? null);
+      pause.hello(m.sim ?? null);
       bar.lock(!!m.power && m.power !== 'on'); // before the first frame says so
       if ((m.sim?.plateTop ?? null) !== plateTop) { // a new plant, or a real machine (no simulated ball)
         ball?.dispose();
@@ -169,7 +174,12 @@ function build(app, link, first) {
       if (on !== powered) { powered = on; ghost.show(on && bar.ghost()); }
       bar.lock(!on);
       if (MODES.includes(m) && m !== mode) { bar.show(m); setMode(m, false); }
-      if (f.sim) bar.frame(f.sim.k, f.sim.rtMax ?? null);
+      if (f.sim) {
+        const was = pause.paused();
+        bar.frame(f.sim.k, f.sim.rtMax ?? null);
+        pause.frame(f.sim);
+        if (was && !pause.paused() && mode === 'stream' && led) stream(pose.pose()); // resumed: the sliders' latest
+      }
       catcher.frame(f);
       const drawn = f.sim ? f.sim.world : host.pose;
       if (!shown || drawn.some((x, k) => Math.abs(x - shown[k]) > 1e-6)) { app.kin.setPose(drawn); shown = drawn; }
@@ -206,7 +216,7 @@ function build(app, link, first) {
       if (card) card.failed(r.message);
       else now.alert(`${r.re ?? 'command'}: ${r.message}`);
       if (r.re === 'mode') modeAsked.clear(); // follow the host's mode again
-      if (r.re === 'sim') bar.failedRate();
+      if (r.re === 'sim') { bar.failedRate(); pause.failed(); }
     },
     error(e) { // the session's or the world's: every page
       now.alert(e.fatal ? `${e.message} — a new session on reconnect` : e.message, !!e.fatal);

@@ -6,8 +6,11 @@ per 50 ms chunk: 5 Hz at rt 0.28); frames every FRAME; a failing step or
 frame rebuilds the machine as it was, and failing again within RETRY s of
 simulated time stops the session (fatal). It is Live's own thread, split out
 for length: it uses Live's private state (_stop, _commands, _power, _frame,
-_build, _set_mode, rt_*, cost, paused) on purpose, not through an interface;
-paused (no page: host/server.py), it simulates nothing and sends no frames."""
+_build, _set_mode, rt_*, cost, gate, still) on purpose, not through an interface;
+while its gate is shut (no page: host/server.py; the user's Pause: host/gate.py)
+it parks: no simulated time, no frames, no wake-ups (~0 CPU). Paused, it first
+applies the commands sent before the Pause and sends one frame that says so
+(kept as `still`: a page joining while paused is shown it)."""
 
 from __future__ import annotations
 
@@ -21,7 +24,6 @@ MAX_CHUNK = 0.05  # s of simulated time per chunk at most
 COST_EMA = 0.2  # weight of the newest chunk in the wall-per-simulated-second estimate
 RT_EMA = 0.1  # weight of the newest frame interval in the reported rt
 RETRY = 1.0  # s of simulated time a restart must survive
-PAUSED = 0.05  # s of wall between looks while paused
 
 
 def chunk(cost: float | None) -> float:
@@ -71,15 +73,12 @@ def run(live) -> None:
     time, then maybe a frame, until stopped. Ahead of batch work (host/qos.py)."""
     qos.interactive()
     wall_last = last_frame = time.perf_counter()
-    restarted = slept = False
+    restarted = False
     while not live._stop.is_set():
-        if live.paused:  # nobody watching: no simulated time passes, no frames
-            time.sleep(PAUSED)
-            slept = True
+        if not live.gate.open:
+            park(live)
+            wall_last = last_frame = time.perf_counter()  # the wall it was parked is not simulated
             continue
-        if slept:  # unpaused: the wall it slept is not simulated
-            wall_last = last_frame = time.perf_counter()
-            slept = False
         t_cmd = time.perf_counter()
         live._commands()
         wall_last += time.perf_counter() - t_cmd  # a rebuild's second is not simulated
@@ -125,3 +124,14 @@ def run(live) -> None:
             continue
         restarted = restarted and live.plant.t < RETRY
         time.sleep(max(0.0, TICK - (time.perf_counter() - now)))
+
+
+def park(live) -> None:
+    """The gate shut: paused, the commands sent before the Pause are applied and one frame says
+    it is paused (`still`); then the thread waits for the gate, without waking."""
+    if live.gate.paused:
+        live._commands()
+        live.still = live._frame()
+        live.emit(live.still)
+    live.gate.wait()
+    live.still = None

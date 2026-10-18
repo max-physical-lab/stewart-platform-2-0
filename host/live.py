@@ -42,6 +42,7 @@ from .modes import Balance
 from .motion import Motion
 from .plan import RPM_MAX, plan_move
 from . import certify, clock, commands, report, world
+from .gate import Gate
 from .runner import Runner
 from .usb import Link
 from .safety import Safety
@@ -67,7 +68,8 @@ class Live:
         self.inbox: queue.Queue = queue.Queue()
         self.k = 1.0
         self.cost = None  # this computer's wall s per simulated s of advancing (host/clock.py chunk), kept
-        self.paused = False  # no page watching (host/server.py): simulated time stands still
+        self.gate = Gate()  # shut while no page watches (host/server.py) or the user paused: the thread parks
+        self.still: dict | None = None  # the frame the session parked on, paused (host/clock.py): a page joining sees it
         self.rng = np.random.default_rng(seed)
         self.motion: Motion | None = None
         self.safety: Safety | None = None  # the motion space (twin/space.py, in this process): built once
@@ -86,11 +88,24 @@ class Live:
 
     def stop(self) -> None:
         self._stop.set()
+        self.gate.close()  # a parked thread (and walk) wakes to see it
         self.thread.join(timeout=2)
         self.certifier.close()
 
     def command(self, msg, page=None) -> None:
-        """A command from `page` (its answers go to it alone)."""
+        """A command from `page` (its answers go to it alone). Pause and Resume act at once, here
+        (the session thread may be parked); while paused every other command but the timescale is
+        refused (nothing moves to act on it)."""
+        kind = msg.get("type") if isinstance(msg, dict) else None
+        if kind == "sim" and msg.get("action") == "pause":
+            if not isinstance(msg.get("on"), bool):
+                self._out({"type": "refused", "to": page, "re": "sim", "message": "pause: on is true or false"})
+                return
+            self.gate.pause(msg["on"])
+            return
+        if self.gate.paused and not (kind == "sim" and msg.get("action") == "timescale"):
+            self._out({"type": "refused", "to": page, "re": kind, "message": "the simulation is paused: Resume first"})
+            return
         self.inbox.put((page, msg))
 
     def emit(self, msg: dict) -> None:

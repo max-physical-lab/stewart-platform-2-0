@@ -9,8 +9,8 @@
   build products under /assets/ gzipped (host/gzipped.py: model.glb 37 → 15.8 MB);
 - /ws: the live session (host/live.py), JSON both ways. It is built when
   the server starts (a cold build takes 5–20 s: the machine's falls, the
-  motion space) and pauses while no page is connected (a reload finds it
-  as it was); every page sees the same machine (a session whose thread died
+  motion space) and parks while no page is connected (a reload finds it
+  as it was; host/gate.py, ~0 CPU), or while the user paused it; every page sees the same machine (a session whose thread died
   is replaced by the next page).
   In: the session's commands; out: hello (with `you`, this page's id), frame,
   error, and to the page that sent a command only, refused or planned
@@ -101,11 +101,14 @@ class Session:
     async def join(self, ws: web.WebSocketResponse, transport: asyncio.Transport | None) -> int:
         async with self.lock:
             await self._ready()
-            self.live.paused = False
+            self.live.gate.watch(True)
             self.ids += 1
             me = self.ids
             self.pages[ws] = (me, transport)
+            still = self.live.still  # paused: the machine as it stands (no frames come until Resume)
         await ws.send_str(json.dumps({**self.live.hello(), "you": me}))
+        if still is not None:
+            await ws.send_str(json.dumps(still))
         return me
 
     async def _ready(self) -> None:
@@ -118,7 +121,7 @@ class Session:
             rig = json.loads((WEB / "assets" / "rig.json").read_text())
             live = partial(Live, rig, self._emit(loop), background=True)  # ways out off its thread (host/certify.py)
             self.live = await loop.run_in_executor(None, live)
-            self.live.paused = True  # built paused: join unpauses it
+            self.live.gate.watch(False)  # built unwatched: join opens it
             self.live.start()
 
     async def prewarm(self) -> None:
@@ -133,7 +136,7 @@ class Session:
         async with self.lock:
             self.pages.pop(ws, None)
             if not self.pages and self.live is not None:
-                self.live.paused = True  # kept: the next page (a reload) finds it as it was
+                self.live.gate.watch(False)  # kept, parked: the next page (a reload) finds it as it was
 
     async def close(self) -> None:
         async with self.lock:  # after a prewarm still building
