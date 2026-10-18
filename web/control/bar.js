@@ -1,5 +1,5 @@
 // The control page's top bar (look/topbar.css): one system component, its
-// sections in a row — the name; SIM, the time scale (timescale.js: log, up
+// sections in a row — the name; SIM, Pause (pause.js) and the time scale (timescale.js: log, up
 // to the host's kMax, hatched past what this computer runs, sim.rtMax); MODE, the host's (Auto | Manual); VIEW: Ghost, Show ▾ (what is
 // drawn: inspect.js's controls in a popover), Dark; WINDOW, how far back
 // every chart looks (chart/timeaxis.js); Reset layout; help. The theme is
@@ -21,8 +21,8 @@ const HELP = 'SIM: simulated ÷ real time (log); past what this computer runs (m
 
 // modes: [[id, label, title, group]]; onMode(id) chosen here; onGhost(on);
 // onRate(k) (a timescale asked); feed: the charts' (its window); onReset:
-// the layout; show: nodes for the Show popover.
-export function makeBar({ modes, onMode, onGhost, onRate, feed, onReset, show }) {
+// the layout; show: nodes for the Show popover; pause: the Pause button (pause.js), first in SIM.
+export function makeBar({ modes, onMode, onGhost, onRate, feed, onReset, show, pause }) {
   const opt = (label, title, onclick) => el('button', { class: 'opt', title, onclick }, label);
   const sec = (...c) => el('div', { class: 'sec' }, ...c);
 
@@ -42,7 +42,8 @@ export function makeBar({ modes, onMode, onGhost, onRate, feed, onReset, show })
   window.addEventListener('pointerup', () => { held = false; });
   rate.addEventListener('change', () => ask(+rate.value));
   rate.addEventListener('dblclick', () => { const v = Math.min(0, +rate.max); rate.value = v; show_(2 ** v); ask(v); });
-  const sim = sec(el('b', {}, 'SIM'), rate, rateOut, rateMax);
+  const sim = sec(el('b', {}, 'SIM'), pause, rate, rateOut, rateMax);
+  sim.classList.add('simsec');
   sim.title = 'simulated time ÷ real time (log scale). Hatched: past what this computer runs (max); asked '
     + 'there, it runs as fast as it can. Double-click: 1×';
 
