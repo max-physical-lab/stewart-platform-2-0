@@ -32,7 +32,7 @@ def studies():
     e0 = current_design(scene.rig)["e"]
     designs = designs_of(e0)
     js = jsfixture.load("coverage_study", "meshes", "catalog", "rig", "joint_limits", "servo", "materials",
-                        designs=designs, dirs=DIRS, refine=REFINE)
+                        designs=designs, dirs=DIRS, refine=REFINE, seed=11)
     study._init({"dirs": DIRS, "seed": 11, "refine": REFINE, "coverage": True, "full": True, "homeOnly": False}, None)
     py = [study.run(d) for d in [{**current_design(scene.rig), "baseline": True}, *designs]]
     return js, py
