@@ -8,9 +8,10 @@ import numpy as np
 import pytest
 
 from balance.plant import Plant
+from balance.servo import Servo, load
 from host.dynamics import Dynamics
 from host.host import Follow, Host
-from host.machine import SimMachine
+from host.machine import ACC, SimMachine
 from host.motion import Motion
 from host.plan import RPM_MAX, TORQUE_SHARE, StreamBudget, budget, catch_up, min_jerk, plan_move
 from host.runner import Runner
@@ -147,23 +148,33 @@ def test_the_stream_filter_reaches_targets_inside_the_joint_space_budget(rig_jso
 
 def test_one_axis_alone_gets_the_whole_budget(rig_json):
     # 40 mm, was 30: W rose 458 -> 616 RPM (chatter ∝ KV·KP, down 44 % in the
-    # fit to the n0 bench load) and the room fell by the catch-up κ ≈ 1.39, so
-    # a 30 mm z move tops out at 0.95 W
+    # fit to the n0 bench load) and the room now holds the servo's catch-up
+    # peak (1.25–1.4× the steady command), so a 30 mm z move tops out at 0.95 W
     assert _stream_run(rig_json, np.array([0, 0, 40, 0, 0, 0.0]))["worst_w"] > 0.99
 
 
-def test_the_catch_up_peak_is_the_cascades_own(dyn):
-    # the servo loop (balance/servo.py, unclipped) integrated through a step in
-    # reference acceleration: α_cmd's peak over jr·a is catch_up's closed form
-    s, dt = dyn.servo, 1e-6
-    for jr in (1.0, 1.6, 3.0):
-        th = om = peak = 0.0
-        for i in range(int(0.03 / dt)):
+def test_the_catch_up_is_the_drives_own(dyn):
+    # six fitted drives (balance/servo.py, F5 at the host's acc) on the legs'
+    # coupled inertia at an off-center pose, the reference stepping to a
+    # constant acceleration: α_cmd over time is catch_up's H(t)·α_ss
+    pose = [20, 20, 30, 10, -10, 15]
+    B = budget(dyn, RATE)
+    Jr = B.per_torque * dyn.model(pose)["M"] / B.ratio
+    H, (p, _) = catch_up(dyn.servo, Jr), load()
+    for acc in ([300, -200, 150, 0, -250, 100], [1, 1, 1, 1, 1, 1]):
+        acc, dt = np.array(acc, float), p["dt"]
+        drives = [Servo(dict(p), td=0.0) for _ in acc]
+        th, om, alpha = np.zeros(6), np.zeros(6), []
+        for i in range(int(0.1 / dt)):  # three periods of the slowest mode
             t = i * dt
-            a = s["kv"] * (s["kp"] * (t * t / 2 - th) + s["ff"] * t - om)
-            peak, om = max(peak, a / jr), om + a / jr * dt
-            th += om * dt
-        assert abs(catch_up(s, jr)[0] - peak) < 1e-3, jr
+            for k, d in enumerate(drives):
+                d.command(t, acc[k] * t * t / 2, 1e9, ACC)
+            al = np.array([d.step(t, th[k], om[k]) for k, d in enumerate(drives)])
+            alpha.append(al)
+            om = om + np.linalg.solve(Jr, al) * dt
+            th = th + om * dt
+        want = np.abs(H @ (Jr @ acc)).max(axis=0)
+        assert np.allclose(np.abs(alpha).max(axis=0), want, rtol=0.01), (np.abs(alpha).max(axis=0), want)
 
 
 def test_taken_over_at_twice_the_ceiling_the_filter_brakes_inside_its_room(rig_json):
@@ -193,7 +204,7 @@ def test_a_fast_slider_stream_far_from_home_stays_inside_the_drive_ceiling(rig_j
     run.advance(t1)
     plant.take_load()
     run.advance(t1 + 0.25 * len(jumps) + 0.25)
-    # measured 0.68; 0.85 before the room carried the servo's catch-up κ (host/plan.py)
+    # measured 0.68; 0.85 before the room held the servo's catch-up peak (host/plan.py)
     assert 0.3 < plant.take_load().max() < TORQUE_SHARE
     assert np.abs(host.setpoint - cmd).max() < 0.05
 

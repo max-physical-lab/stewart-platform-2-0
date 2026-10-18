@@ -34,7 +34,8 @@ def _at_rest(f: dict, pose, dyn: Dynamics) -> None:
     """Held at `pose`: off it by gravity's sag on the drives' stiffness alone
     (proportional: the integral action is unmeasured, docs/simulation.md), by
     the encoders to their FK's 1e-5; the plate (truth) within the plant's weld
-    compliance of that (MuJoCo's soft loop closures: 0.009 mm at YAW)."""
+    compliance of that (MuJoCo's soft loop closures, twin/mjcf.py WELD_SOLREF:
+    0.009 mm, 0.003° at YAW; a property of the plant, not of the drives)."""
     host, world = np.array(f["host"]["pose"]), np.array(f["sim"]["world"])
     assert np.abs(host - pose - dyn.sag(pose)).max() < 1e-5, host - pose  # mm, deg: 2e-6 measured
     assert np.abs(world - host).max() < 0.02, world - host
