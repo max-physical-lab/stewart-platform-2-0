@@ -120,6 +120,14 @@ def fall(x, g, h, r):
 def fall3(f, g, h, r):
     """fall for a 3-vector's values f (NS×3) -> (σ of its slopes over the
     translation half, over the rotation half, the rest); g, h scratch 6×3."""
+    a, b, quad = curve3(f, g, h)
+    return a, b, rest(max(a, b), quad, r)
+
+
+@njit()
+def curve3(f, g, h):
+    """curve for a 3-vector's values f (NS×3) -> (σ of its slopes over the
+    translation half, over the rotation half, its curvature's share)."""
     huu, hvv, huv = 0.0, 0.0, 0.0
     for a in range(6):
         for k in range(3):
@@ -138,8 +146,7 @@ def fall3(f, g, h, r):
                 hvv += 2 * c * c
             else:
                 huv += c * c
-    a, b = sigma(g, 0), sigma(g, 3)
-    return a, b, rest(max(a, b), math.sqrt(max(huu, hvv, huv)) / 2, r)
+    return sigma(g, 0), sigma(g, 3), math.sqrt(max(huu, hvv, huv)) / 2
 
 
 @njit()

@@ -3,7 +3,8 @@ has the pose side): how close two parts can come over the error ball around
 a pose, cheapest certificate first. Each is a lower bound on the pair's
 distance anywhere in the ball: every point of a part bounded by its own
 fall over the ball's states (space/nbfall.py), past second order by the
-ratio of the legs that carry the two parts.
+ratio of the joints that carry the two parts (space/error.py ratios: a
+part's body's, the plate's and the mounts' the ball's own turn).
   pad[i]: part i's whole bounding sphere carried in the world (the broad
     phase: a pair farther apart than base + pad[i] + pad[k] is clear);
   bound(i, k, base): how far the pair can close in — the pieces of one part
@@ -23,15 +24,12 @@ Spheres and hulls are in CAD coordinates; transforms are (R, t).
 
 from __future__ import annotations
 
-import re
-
 import numpy as np
 from scipy.spatial import ConvexHull, QhullError
 
 from . import nbgeom as nb
 from . import nbtree
 
-LEG = re.compile(r"legs/leg_(\d)/")  # a part its leg's joints carry
 DEPTH = 4  # pieces: triangles split at their centroids' median, 4 levels down
 GILBERT = 40  # steps of the hulls' closest-direction search
 
@@ -90,14 +88,17 @@ class Drift:
         self.H = np.ascontiguousarray(np.concatenate(hulls))
         self.off = np.concatenate([[0], np.cumsum([len(h) for h in hulls])])
         self.T = nbtree.pack([nbtree.build(p["V"], p["F"]) for p in self.parts])
-        self.leg = np.array([int(m[1]) if (m := LEG.match(p["name"])) else -1 for p in self.parts])
+        drive = {s: leg for s, leg, *_ in collider.placement.drive}  # a drive group turns with its leg's A
+        self.body = np.array([(-1, 0) if s < 2 else ((s - 2) // 6, (s - 2) % 6) if s < 38 else (drive[s], 0)
+                              for s in collider.slot])  # (leg, body crank … mount), or (−1, ·): the frame, the plate
 
-    def at(self, st, ball_states, ratio):
+    def at(self, st, ball_states, ratio, rigid):
         """The ball around state st (ball_states: the placements at its other
-        states, space/nbfall.py; ratio: each leg's, space/error.py slack, for
-        the parts it carries) -> self, ready for pad/bound/slab/separate/least."""
+        states, space/nbfall.py; ratio: each body's 6×6, rigid: the plate's,
+        space/error.py slack) -> self, ready for pad/bound/slab/separate/least."""
         self.states = [st, *ball_states]
-        self.rr = np.where(self.leg >= 0, np.asarray(ratio, float)[np.maximum(self.leg, 0)], 0.0)
+        leg, k = self.body[:, 0], self.body[:, 1]
+        self.rr = np.where(leg >= 0, np.asarray(ratio, float)[np.maximum(leg, 0), k], float(rigid))
         slot = self.C.slot
         self.R = np.ascontiguousarray(np.stack([s.R[slot] for s in self.states]))  # NS×parts×3×3
         self.t = np.ascontiguousarray(np.stack([s.t[slot] for s in self.states]))

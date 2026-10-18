@@ -91,7 +91,7 @@ class Space:
         return s is not None and np.array_equal(s[1], now[1]) and np.array_equal(s[0], now[0])
 
     def _probe(self, k):
-        err = {"dq": k["dq"], "ball": k["ball"], "ratio": k["ratio"]} if k.get("dq") is not None else None
+        err = {n: k[n] for n in ("dq", "ball", "ratio", "rigid")} if k.get("dq") is not None else None
         return self.prober.probe(k["st"], self.margin, self.limits, err)
 
     def check(self, P, pose, meshes: bool = True) -> dict:

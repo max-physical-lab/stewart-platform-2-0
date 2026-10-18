@@ -6,14 +6,14 @@ design clearance. The ball is read at 27 states besides the pose (the
 twelve extremes: ±e along x, y, z, turned ±e/rho about x, y, z; the fifteen
 two-axis mixes; each solved on the platform's branch), which give each
 quantity's slopes and whole curvature (space/nbfall.py): its change over the
-ball is bounded to second order, and past it by its source's ratio — how
-fast the leg's joints' series shrink, order by order (a joint near a
-singularity swings tens of degrees within 1.5 mm, where neither order
-holds; at ratio ≥ 1 the pose stops, singular). Here the pose side — the
-states, how far each joint turns over the ball, and whether every leg stays
-within reach over the whole ball (slack: space/reach.py's residuals, each
-by its own fall, as the states alone miss a leg leaving between them); the
-meshes' side is space/drift.py.
+ball is bounded to second order, and past it by its own sources' ratio
+(ratios: how fast the joints it is read through shrink, order by order — a
+joint near a singularity swings tens of degrees within 1.5 mm, where
+neither order holds; at a ratio ≥ 1 the pose stops, singular). Here the
+pose side — the states, how far each joint turns over the ball, and
+whether every leg stays within reach over the whole ball (slack:
+space/reach.py's residuals, each by its own fall, as the states alone miss
+a leg leaving between them); the meshes' side is space/drift.py.
 """
 
 from __future__ import annotations
@@ -81,13 +81,39 @@ def fall(x0, x, r) -> np.ndarray:
     return out.reshape(np.shape(x0))
 
 
+def ratios(c, d, err) -> dict:
+    """The joints' curves c (6×6×3: space/nbfall.py's slope, curvature's
+    share, ratio) and swings d over the states (27×6×6) -> each quantity's
+    ratio from its own sources (legs × the chain A Rc R1 Rr R2 R3):
+      joint: its own and those upstream of it (it is solved from them);
+      body (crank … fork): the joints between the frame and it, and at least
+        their turn (a turn by α: its terms past the second shrink by
+        α/(n + 1) ≤ α/3 per order, a pair's relative turn is at most twice
+        the larger: the turn itself; each joint's to second order, slope +
+        curvature's share, as a ratio is itself an estimate); the mount is
+        bolted to the plate, rigid with the pose: the ball's own turn e/ρ;
+      reach: each residual's (space/reach.py): the crank's reach and the
+        lower pair's from A, Rc, R1, the gimbal's also from Rr and R2; at
+        least the turn they are read through (A, Rc, R1's and the plate's);
+    and dq (6×6 rad, each joint's swing at its ratio). A ratio ≥ 1 is a
+    singularity within the ball (inf past it)."""
+    joint = np.maximum.accumulate(c[..., 2], axis=1)
+    rigid = float(err["e"]) / float(err["rho"])
+    turn = np.cumsum(c[..., 0] + c[..., 1], axis=1)
+    body = np.maximum(joint, turn)
+    body[:, 5] = rigid
+    reach_ = np.maximum(joint[:, [2, 2, 4]], turn[:, 2:3] + rigid)
+    return {"joint": joint, "body": body, "reach": reach_, "rigid": rigid,
+            "dq": fall(np.zeros(joint.shape), d, joint)}
+
+
 def slack(P, err: dict) -> dict:
-    """P at a solved pose -> {dq: 6×6 rad, ratio: 6 per leg, ball: the IK reports
-    at the ball's states}, or {stop} if within the error a leg can leave its
-    IK or its branch (at a state, or between them: its reach residuals' fall)
-    or come near a singularity (a joint's series over the ball not shrinking:
-    ratio ≥ 1). A leg's ratio, the slowest any of its joints shrinks, sizes what lies
-    past second order for everything the leg carries. P is left as it was."""
+    """P at a solved pose -> {dq: 6×6 rad, ratio: 6×6 each body's (crank …
+    mount; ratios), rigid: the plate's, ball: the IK reports at the ball's
+    states}, or {stop} if within the error a leg can leave its IK or its
+    branch (at a state, or between them: its reach residuals' fall) or come
+    near a singularity (a joint's series over the ball not shrinking: ratio
+    ≥ 1). P is left as it was."""
     q0, X = P.last_q(), states(P.last(), P.center, err)
     ball = P.solve_many(X)
     for rep in ball:
@@ -96,13 +122,16 @@ def slack(P, err: dict) -> dict:
             return {"stop": {"type": "branch" if rep.jump.any() else "reach", "legs": legs, "within": err["e"]}}
     d = wrap(np.stack([rep.q for rep in ball]) - q0)  # 27×6×6
     c = curves(np.zeros_like(q0), d)
-    r = c[..., 2].max(1)
+    k = ratios(c, d, err)
     r0, rx = reach.residuals(P, P.last()[None])[0], reach.residuals(P, X)
-    short = ~(r0 - fall(r0, rx, np.where(r < 1, r, 0.0)[:, None]) >= 0).all(-1)  # 6 legs (singular: 2nd order)
+    short = ~(r0 - fall(r0, rx, np.where(k["reach"] < 1, k["reach"], 0.0)) >= 0).all(-1)  # 6 legs (singular: 2nd order)
     if short.any():
         return {"stop": {"type": "reach", "legs": np.flatnonzero(short).tolist(), "within": err["e"]}}
-    if (r >= 1).any():
-        leg = int(np.argmax(r))
-        return {"stop": {"type": "singular", "legs": np.flatnonzero(r >= 1).tolist(), "within": err["e"],
-                         "joint": f"L{leg} {P.joints[leg][int(np.argmax(c[leg, :, 2]))]}"}}
-    return {"ball": ball, "dq": fall(np.zeros_like(q0), d, r[:, None]), "ratio": r}
+    r = c[..., 2].max(1)
+    sing = (r >= 1) | (k["reach"] >= 1).any(1) | (k["body"] >= 1).any(1)  # a ratio ≥ 1: its own, or a turn of ≥ 1 rad
+    if sing.any():
+        leg = int(np.argmax(np.where(sing, r, -1.0)))
+        j = int(np.argmax(c[leg, :, 2])) if r[leg] >= 1 else int(np.argmax(k["dq"][leg]))
+        return {"stop": {"type": "singular", "legs": np.flatnonzero(sing).tolist(), "within": err["e"],
+                         "joint": f"L{leg} {P.joints[leg][j]}"}}
+    return {"ball": ball, "dq": k["dq"], "ratio": k["body"], "rigid": k["rigid"]}
