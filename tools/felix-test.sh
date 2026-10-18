@@ -8,6 +8,7 @@
 # cad/out): they are the working tree's, so test the commit they were built
 # for (a ref other than HEAD, or a dirty tree, is warned about). Interrupted
 # or failed, the run is stopped and removed on felix.
+# Niced (10): the user's live twin (tools/felix-deploy.sh) comes first on felix.
 set -eu
 ref=$(git rev-parse --verify "${1:-HEAD}^{commit}")
 top=$(git rev-parse --show-toplevel)
@@ -30,6 +31,6 @@ ssh_ "$felix" "cd $repo && git fetch -q oscar '+refs/heads/*:refs/runs/$id/*' &&
   && ln -s ~/$repo/node_modules $run/node_modules"
 tar -C "$top" -cf - web/assets cad/out | ssh_ "$felix" "tar -C $run -xf -"
 status=0
-ssh_ "$felix" "cd $run && exec env PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH npm test" || status=$?
+ssh_ "$felix" "cd $run && exec nice -n 10 env PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH npm test" || status=$?
 echo "felix: npm test at $(git rev-parse --short "$ref"): exit $status"
 exit $status
