@@ -204,14 +204,14 @@ def survey(xml: str, log=print) -> tuple[set, list]:
     ats = place([p for _, p, _ in jobs])
     pairs: set = set()
     tmp = ASSETS / "stewart.contacts.xml"  # beside motion_space.json and meshes/
-    n = workers()  # space/cores.py
-    pool = walkers(n)
+    procs = workers()  # space/cores.py
+    pool = walkers(procs)
     try:
         for n in range(PASSES):
             tmp.write_text(declare(xml, pairs))
             m = mujoco.MjModel.from_xml_path(str(tmp))
             d, limited = mujoco.MjData(m), enforced(m)
-            with ProcessPoolExecutor(n, mp_context=get_context("spawn")) as ex:
+            with ProcessPoolExecutor(procs, mp_context=get_context("spawn")) as ex:
                 falls = list(ex.map(_run, [(tmp, legs, at) for (_, _, legs), at in zip(jobs, ats)]))
             stems = {tuple(sorted(g.split(".")[0] for g in p)) for p in pairs}  # a piece's stem: its proxy
             handled = [[a, b] for a in ids for b in ids if a < b and covering(a) and covering(b)

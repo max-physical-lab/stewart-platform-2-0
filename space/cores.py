@@ -32,7 +32,7 @@ def cap() -> int:
     v = os.environ.get("SP2_WORKERS", "")
     if not v:
         return CAP
-    if not v.isdigit() or int(v) < 1:
+    if not (v.isascii() and v.isdigit()) or int(v) < 1:
         raise ValueError(f"SP2_WORKERS={v!r}: want a positive integer")
     return int(v)
 

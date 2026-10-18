@@ -124,7 +124,7 @@ if __name__ == "__main__":
     elif cmd == "space":
         from .cores import workers
         from .pipeline import motion_space
-        n = workers()
+        n = None
         if "--workers" in rest:
             at = rest.index("--workers")
             if at + 1 >= len(rest) or not rest[at + 1].isdigit() or int(rest[at + 1]) < 1:
@@ -133,6 +133,6 @@ if __name__ == "__main__":
             del rest[at:at + 2]
         if len(rest) > 1 or any(a.startswith("-") for a in rest):
             sys.exit(__doc__)
-        motion_space(n, *(Path(a) for a in rest))
+        motion_space(n or workers(), *(Path(a) for a in rest))
     else:
         sys.exit(__doc__)

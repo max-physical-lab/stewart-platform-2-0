@@ -27,7 +27,7 @@ plate is back at rest a rolling ball has the same plate-frame speed. Only
 the tilt (gravity's torque) and the impact take momentum out; the stroke
 buys room (a rest-to-rest stroke L moves the ball L/(1+k) on the plate).
 
-    uv run python -m catching.tilt [--dirs 24] [--workers 6] [-o design/out/catching]
+    uv run python -m catching.tilt [--dirs 24] [--workers N] [-o design/out/catching]
 """
 
 from __future__ import annotations
@@ -46,6 +46,7 @@ from balance.control import pivot
 from balance.envelope import lean, tilt
 from balance.kin import pose_rotation
 from balance.plant import Plant
+from space.cores import workers
 from twin.space import Space, own_server
 
 from .flight import G
@@ -158,10 +159,11 @@ def extras(home, phis, space: Space) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dirs", type=int, default=24)
-    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--workers", type=int, default=None)
     ap.add_argument("-o", "--out", default="design/out/catching")
     ap.add_argument("--authority", action="store_true", help="only the authority and rates, into tilt.json")
     a = ap.parse_args()
+    a.workers = a.workers or workers()  # space/cores.py
     home = assets()[1]["home"]["pose"]
     phis = [360.0 * i / a.dirs for i in range(a.dirs)]
     out = Path(a.out)

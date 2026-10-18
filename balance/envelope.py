@@ -169,8 +169,9 @@ def _space_of(data: dict) -> tuple:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--workers", type=int, default=workers())
+    ap.add_argument("--workers", type=int, default=None)
     a = ap.parse_args()
+    a.workers = workers() if a.workers is None else a.workers  # space/cores.py
     if a.workers < 1:
         ap.error(f"--workers {a.workers}: want a positive integer")
     data = json.loads(ASSET.read_text())

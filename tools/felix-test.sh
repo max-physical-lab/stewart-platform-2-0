@@ -19,6 +19,7 @@ repo=project/stewart-platform-2-0
 id=$ref-$$
 run=/tmp/sp2-test-$id
 lock=/tmp/sp2-test.lock
+wait=3600  # s in the queue before giving up (exit 75): a hung suite does not hold every later one
 ssh_() { ssh -o BatchMode=yes -o ConnectTimeout=10 "$@"; }
 [ "$ref" = "$(git rev-parse HEAD)" ] || echo "felix-test: $ref is not HEAD: the build products are HEAD's" >&2
 git diff --quiet HEAD -- || echo "felix-test: uncommitted changes are not tested" >&2
@@ -34,8 +35,9 @@ ssh_ "$felix" "cd $repo && git fetch -q oscar '+refs/heads/*:refs/runs/$id/*' &&
   && ln -s ~/$repo/node_modules $run/node_modules"
 tar -C "$top" -cf - web/assets cad/out | ssh_ "$felix" "tar -C $run -xf -"
 status=0
-ssh_ "$felix" "lockf -k -t 0 $lock true" 2>/dev/null || echo "felix-test: queued behind another suite" >&2
-ssh_ "$felix" "cd $run && exec nice -n 10 lockf -k $lock env SP2_WORKERS=\$(sysctl -n hw.ncpu) \
+probe=0; ssh_ "$felix" "lockf -k -t 0 $lock true" || probe=$?
+[ "$probe" -ne 75 ] || echo "felix-test: queued behind another suite (at most $wait s)" >&2  # 75: EX_TEMPFAIL, held
+ssh_ "$felix" "cd $run && exec nice -n 10 lockf -k -t $wait $lock env SP2_WORKERS=\$(sysctl -n hw.ncpu) \
   PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH npm --prefix $run test" || status=$?  # $run: cleanup's pkill finds a waiting one
 echo "felix: npm test at $(git rev-parse --short "$ref"): exit $status"
 exit $status
