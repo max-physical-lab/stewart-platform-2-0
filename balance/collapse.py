@@ -35,9 +35,9 @@ def put(plant: Plant, at: dict) -> None:
     if any(dv.enabled for dv in plant.drives):
         raise ValueError("place only an unpowered plant: an enabled drive holds its own target")
     m, qpos = plant.m, plant.d.qpos.copy()
-    for i, q in enumerate(at["q"]):
-        for k, j in enumerate(("A", "Rc", "R1")):
-            qpos[m.joint(f"{j}{i}").qposadr[0]] = q[k]
+    for i, q in enumerate(at["q"]):  # every leg joint (the gimbal's too: the welds closed)
+        for k, j in enumerate(plant.rig["legs"][i]["joints"]):
+            qpos[m.joint(f"{j['name']}{i}").qposadr[0]] = q[k]
     R, t = np.reshape(at["Tp"]["R"], (3, 3)), np.asarray(at["Tp"]["t"], float)
     quat = np.zeros(4)
     mujoco.mju_mat2Quat(quat, R.ravel())
@@ -53,7 +53,7 @@ class Fall:
     poses: list = field(default_factory=list)  # platform pose [mm, deg] at each sample
     cranks: list = field(default_factory=list)  # crank angles (deg, web/kin q[0])
     lows: list = field(default_factory=list)  # each leg's [A, Rc, R1] (rad, MJCF qpos = web/kin q)
-    gaps: list = field(default_factory=list)  # mm: the widest any leg's loop (its connect) is open
+    gaps: list = field(default_factory=list)  # mm: the widest any leg's loop (its weld) is open
     qpos: list = field(default_factory=list)  # the model's state (MJCF qpos)
     rest: bool = False  # came to rest before t_max
 

@@ -27,20 +27,35 @@ def dyn(rig_json) -> Dynamics:
 
 
 def test_dynamics_match_the_js_model(dyn):
-    # independent derivations: MuJoCo's tree reduced through the loops vs body
-    # Jacobians by finite differences through the IK (web/sim/dynamics.js);
-    # the MJCF lumps rod_yoke into the rod and fork into the plate
-    cases = [[[0] * 6, None], [TO.tolist(), [1, -2, 0.5, 3, -1, 2]], [[0, 0, 20, 0, 0, 0], [2] * 6]]
+    # independent derivations: MuJoCo's tree reduced through the welds vs body
+    # Jacobians by finite differences through the IK (web/sim/dynamics.js); both
+    # move every body, the gimbal's yoke and fork on their own joints. Measured:
+    # M ≤ 1.2e-3, g, h ≤ 2.7e-3 (the masses: B-rep vs mesh volumes, < 5e-3 a
+    # body, tests/test_balance_parts.py); the lumped MJCF (yoke on the rod, fork
+    # on the plate: no spin) was 12 % off in h at yaw −30°
+    cases = [[[0] * 6, None], [TO.tolist(), [1, -2, 0.5, 3, -1, 2]], [[0, 0, 20, 0, 0, 0], [2] * 6],
+             [[10, 5, 0, -10, 12, -30], [-2, 1, 0, 2, 1, -1]]]
     out = subprocess.run(["node", str(ROOT / "tests" / "dyn_model.mjs"), json.dumps(cases)],
                          capture_output=True, text=True)
     assert not out.returncode, out.stderr
     for (pose, qd), js in zip(cases, json.loads(out.stdout)):
         m = dyn.model(np.array(pose, float), None if qd is None else np.array(qd, float))
         rel = lambda a, b: np.abs(a - np.array(b)).max() / np.abs(b).max()  # noqa: E731
-        assert rel(m["M"], js["M"]) < 5e-3 and rel(m["g"], js["g"]) < 5e-3, pose
+        assert rel(m["M"], js["M"]) < 2e-3 and rel(m["g"], js["g"]) < 4e-3, pose
         assert rel(m["Jq"], js["Jq"]) < 1e-4, pose
         if qd is not None:
-            assert rel(m["h"], js["h"]) < 0.05, pose
+            assert rel(m["h"], js["h"]) < 4e-3, pose
+
+
+def test_the_loops_close_after_any_jump_between_the_motion_space_extremes(dyn, motion_space_json):
+    # a planner placed far away (a stream, then Go): Gauss–Newton from the last
+    # configuration missed yaw −57.9° -> y +124 mm; from home it closes
+    corners = [e["at"][k] for e in motion_space_json["extents"] for k in ("min", "max")]
+    for a in corners:
+        for b in corners:
+            dyn.place(np.array(a, float))
+            dyn.place(np.array(b, float))
+            assert np.abs(dyn.d.qpos[dyn.passive_adr]).max() <= np.pi  # no turns piled up on a free joint
 
 
 def test_minimum_jerk_rest_to_rest_peak_rate_at_mid_move():

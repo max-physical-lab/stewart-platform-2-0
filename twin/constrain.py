@@ -2,16 +2,16 @@
 
 Run by `npm run space`, after python -m space space:
 - a joint `range` wherever joint_limits.json's swept table closes a side
-  (R1; A and Rc are free); a free side is ±π, the sweep's span. Units:
-  qpos = web/kin's q (twin/mjcf.py), so the table's q is the range as it is.
+  (R1 one side, R2 both; A, Rc, Rr and R3 are free); a free side is ±π,
+  the sweep's span. Units: qpos = web/kin's q (twin/mjcf.py: every leg
+  joint is a joint of the model), so the table's q is the range as it is.
 - each crank servo's `ctrlrange`: motion_space.json's crank envelope;
 - <custom><text name="motion_space" data=signature>: what they come from
   (tests/test_constrain.py checks it against motion_space.json).
-R2, the partner ranges and every collision stay at the command level
-(twin/space.py, for the host's gate): rod_yoke and fork are lumped into
-the rod and the plate here. What stops uncommanded motion (a released
-platform) besides R1 is the contact proxies' pairs, declared by
-balance/contacts.py, the last step of `npm run space`.
+The partner ranges (two joints together) and every collision stay at the
+command level (twin/space.py, for the host's gate). What stops uncommanded
+motion (a released platform) besides the ranges is the contact proxies'
+pairs, declared by balance/contacts.py, the last step of `npm run space`.
 The model is compiled and its loops checked (twin/mjcf.check) before the
 file is replaced.
 
