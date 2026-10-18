@@ -70,23 +70,36 @@ def test_leg_delays_are_the_js_draw():
     assert [round(x * 1e3, 2) for x in leg_delays(1)] == [1.7, 1.84, 2.53, 2.2, 2.29, 1.94]  # design/sim.mjs tdMs
 
 
-def test_a_run_starts_at_rest_at_home_and_a_4ms_model_follows_the_1ms_one():
-    # web/sim's checks (tests/sim.test.mjs): the scenario plays as offsets from home; the
-    # mechanism model every 4 ms (servo still every DT) stays close to the 1 ms reference
+@pytest.fixture(scope="module")
+def built():
     s = load_scene()
-    mech, servo = mech_model(s.meshes, s.catalog, s.rig), load()[0]
+    return s.rig, mech_model(s.meshes, s.catalog, s.rig), load()[0]
+
+
+def test_a_run_starts_at_rest_at_home_and_plays_the_script_about_it(built):
+    # web/sim's check (tests/sim.test.mjs)
+    rig, mech, servo = built
     home, sc = np.array([0, 0, 30, 0, 0, 0.0]), SCRIPTS["heave"]
-    runs = [simulate(Platform(s.rig), mech, servo, home, sc.trajectory, sc.duration, rate=800, model_period=p)
-            for p in (1e-3, 4e-3)]
-    first, last = runs[0]["log"][0], runs[0]["log"][-1]
-    assert first["target"] == home.tolist() and np.abs(np.subtract(first["pose"], home)).max() < 0.05  # gravity sag
+    log = simulate(Platform(rig), mech, servo, home, sc.trajectory, sc.duration, rate=800)["log"]
+    first, last = log[0], log[-1]
+    assert first["target"] == home.tolist() and np.linalg.norm(np.subtract(first["pose"], home)) < 0.05  # gravity sag
     assert np.abs(first["qd"]).max() < 1e-2  # at rest, one servo step in
     assert np.allclose(last["target"], home + sc.trajectory(sc.duration), atol=1e-9)
-    dx = max(np.linalg.norm(np.subtract(a["pose"][:3], b["pose"][:3])) for a, b in zip(*(r["log"] for r in runs)))
-    dtau = max(np.abs(np.subtract(a["motorTorque"], b["motorTorque"])).max() for a, b in zip(*(r["log"] for r in runs)))
-    assert dx < 2e-3 and dtau < 0.01 * runs[0]["saturation"], (dx, dtau)
     with pytest.raises(ValueError, match="home"):
-        simulate(Platform(s.rig), mech, servo, [0, 0, 0], sc.trajectory, sc.duration)
+        simulate(Platform(rig), mech, servo, [0, 0, 0], sc.trajectory, sc.duration)
+
+
+@pytest.mark.parametrize("name", ["heave", "push"])  # push: the wrench is sampled at model updates (<= 4 ms late)
+def test_a_4ms_model_follows_the_1ms_one(built, name):
+    # web/sim's check (tests/sim.test.mjs): the mechanism model every 4 ms (servo still every DT)
+    rig, mech, servo = built
+    sc = SCRIPTS[name]
+    runs = [simulate(Platform(rig), mech, servo, np.zeros(6), sc.trajectory, sc.duration, push=sc.push, rate=800,
+                     model_period=p) for p in (1e-3, 4e-3)]
+    pairs = list(zip(*(r["log"] for r in runs)))
+    dx = max(np.linalg.norm(np.subtract(a["pose"][:3], b["pose"][:3])) for a, b in pairs)
+    dtau = max(np.abs(np.subtract(a["motorTorque"], b["motorTorque"])).max() for a, b in pairs)
+    assert dx < 2e-3 and dtau < 0.01 * runs[0]["saturation"], (name, dx, dtau)
 
 
 def test_plots_compare_reads_what_the_rigid_runs_write(tmp_path, monkeypatch, capsys):

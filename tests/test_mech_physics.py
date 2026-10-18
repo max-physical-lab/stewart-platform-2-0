@@ -54,7 +54,7 @@ def test_mesh_mass_properties_match_a_box():
     F = np.array([[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1],
                   [2, 3, 7], [2, 7, 6], [0, 2, 6], [0, 6, 4], [1, 5, 7], [1, 7, 3]])
     vol, c, inertia = mesh_props(V, F)
-    assert vol == pytest.approx(8000) and np.allclose(c, [1, 2, 3], atol=1e-9)
+    assert abs(vol - 8000) < 1e-6 and np.allclose(c, [1, 2, 3], atol=1e-9)
     assert np.allclose(inertia, np.diag([20 ** 2 + 40 ** 2, 10 ** 2 + 40 ** 2, 10 ** 2 + 20 ** 2]) * vol / 12, rtol=1e-9)
 
 
@@ -79,7 +79,8 @@ def test_fk_inverts_ik_and_a_stale_chord_agrees_with_newton(twin):
     far = np.array([12, -9, 18, 9, -7, 14.0])
     dyn, q = _dyn(twin, far)
     J_home = dyn.model(np.zeros(6))["Jq"]
-    assert np.abs(dyn.fk(q, np.zeros(6), J_home) - far).max() < 1e-6
+    assert np.abs(dyn.fk(q, np.zeros(6)) - far).max() < 1e-6  # full Newton
+    assert np.abs(dyn.fk(q, np.zeros(6), J_home) - far).max() < 1e-6  # a stale chord (and its fallback)
 
 
 def test_coriolis_terms_conserve_kinetic_energy_in_free_motion(twin):
