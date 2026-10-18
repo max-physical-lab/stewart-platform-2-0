@@ -3,7 +3,7 @@ host/firmware.py G474. Each drive, the drives side by side, one request out
 at a time (C2), each step on the last one's reply:
   0x00·0x9D  read back what 0x9D holds (3 bytes; its answer 7);
   0x9D       written only if it differs (C4: a flash write, its reply
-             5.4 ms after it is served, the drive deaf meanwhile; 7 bytes);
+             ~5.4 ms after it is sent, the drive deaf meanwhile; 7 bytes);
   0x98       the silence stop (6 bytes; written every boot: ASSUMED not
              kept, unlike 0x9D);
   0x35       the single-turn angle → the motor angle at the landing pose

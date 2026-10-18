@@ -22,6 +22,7 @@ export function detail(f) {
 
 export function status(f, { mode, goal = null, target, settle }) {
   const h = f.host, d = detail(f);
+  if (h.power && h.power.state === 'booting') return { ...powerView(h.power), detail: d }; // no reads yet: not lost
   if (h.lost) return { text: 'pose unknown', tone: 'alarm', detail: d,
     say: `the encoders' crank angles fit no platform pose: the host holds the cranks and refuses Enable (${h.lost})` };
   if (h.power && h.power.state !== 'on') return { ...powerView(h.power), detail: d }; // no mode drives it

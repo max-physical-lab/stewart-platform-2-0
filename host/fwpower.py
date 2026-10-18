@@ -38,6 +38,7 @@ import numpy as np
 
 RELEASE_AFTER = 0.01  # s from the F5 here to the F3 0 (the reference there, the lag gone)
 RECHECK = 0.01  # s: a check whose 0x3A is not in yet looks again (a read slot later)
+CHECK_FOR = 0.5  # s a clear's check waits for its 0x3A at most (past MISSES × NO_REPLY: a silent leg's)
 CLEAR_QUIET = 0.32  # s after 0x3D before the leg is read again (§6: no requests within 300 ms; DEAF ends 0.315)
 
 
@@ -164,15 +165,19 @@ class Power:
             self.target = self.N * (self.q - self.c)
             self._fail(f"release: legs {held} refused F3 0 (still running)")
 
-    def _cleared(self, which: list) -> None:
+    def _cleared(self, which: list, until: float | None = None) -> None:
         if self.state != "clearing":
             return
-        if not self._fresh(which) and not self.relapse:  # a failure meanwhile (a leg gone silent): fault now
-            self._at(self.p.t + RECHECK, lambda: self._cleared(which))
+        until = self.p.t + CHECK_FOR if until is None else until
+        if not self._fresh(which) and self.p.t < until:
+            self._at(self.p.t + RECHECK, lambda: self._cleared(which, until))
             return
-        bad = [i for i in which if not self.enabled[i]]
+        unknown = [i for i in which if self.k_en[i] <= self.since[i]]  # silent since: not judged on an old read
+        bad = [i for i in which if not self.enabled[i] and i not in unknown]
         for i in which:
-            if i in bad:
+            if i in unknown:
+                self.drives[i] = "off"  # not driven (no 0x92 on an old read): its 0x98 stops it if it re-enabled
+            elif i in bad:
                 self.drives[i] = "tripped" if self.tripped[i] else "off"
             elif self.clear_to == "off":  # re-enabled by the 0x3D: disabled again, at rest in place
                 self._tx(i, 3, lambda ta, dv=self.p.drives[i]: dv.f3(ta, False))
@@ -182,10 +187,12 @@ class Power:
                 self._zero_here(i)  # resync: Δ shifted by the lag it dropped (servo42d-model §5)
                 self._f5(i, 0.0)
                 self.drives[i] = "on"
-        if bad or self.relapse:
+        if bad or unknown or self.relapse:
             if bad:
                 self._say(f"legs {bad}: did not re-enable after 0x3D")
-                self.trip_only = False
+            if unknown:
+                self._say(f"legs {unknown}: no 0x3A after 0x3D")
+            self.trip_only &= not (bad or unknown)
             self.state = "fault"  # a Stop meanwhile (braked) stands
             return
         self.state, self.fault = self.clear_to, None

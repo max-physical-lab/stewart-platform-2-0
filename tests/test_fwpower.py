@@ -218,7 +218,7 @@ def test_a_drive_that_never_answers_its_0x9d_write_fails_the_boot(landed):
     assert st.state == "fault" and "leg 1: 0x9D write unanswered" in st.fault
 
 
-def test_a_leg_that_goes_silent_while_clearing_ends_in_fault_and_release_gets_out(landed):
+def test_a_leg_that_goes_silent_while_clearing_ends_in_fault_judged_on_no_old_read(landed):
     p, run, fw = _machine(landed)
     _trip(run, p, run.host.q.copy())
     run.machine.power("clear")
@@ -226,9 +226,9 @@ def test_a_leg_that_goes_silent_while_clearing_ends_in_fault_and_release_gets_ou
     p.drives[0].request = lambda t, fn: None  # the cleared leg stops answering
     _steps(run, p, 1.0)
     st = run.machine.status()
-    assert st.state == "fault" and "no reply" in st.fault
-    run.machine.power("release")
-    _steps(run, p, 0.2)
+    assert st.state == "fault" and "no reply" in st.fault  # not left clearing for ever
+    assert "re-enable" not in st.fault and st.drives[0] == "off"  # no verdict, no 0x92 on a read from before
+    run.machine.power("release")  # accepted (the silent leg will fault it again: it still answers nothing)
     assert run.machine.status().state == "off"
 
 

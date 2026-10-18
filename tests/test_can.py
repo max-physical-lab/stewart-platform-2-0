@@ -80,7 +80,7 @@ def test_nothing_is_served_while_deaf_after_0x3d_and_then_in_order():
     assert served and served[0] >= 0.315 - 1e-9  # held to the end of the deaf window (0.215–0.315 s)
 
 
-def test_a_0x9d_write_replies_5_4_ms_after_it_is_served_and_holds_the_frames_behind_it():
+def test_a_0x9d_write_replies_about_5_4_ms_after_it_is_sent_and_holds_the_frames_behind_it():
     d = _drive(0.5e-3)
     replied, served = [], []
     d.set_stall(0.0, 0.4, 0.2, replied.append)  # served at the 0.5 ms tick

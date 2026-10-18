@@ -22,8 +22,8 @@ SimMachine is that firmware (host/firmware.py G474) over the MuJoCo plant
 (balance/plant.py); the STM32 is the other implementation, behind the same
 calls. What the host cannot know is the machine's: `zero`, an encoder zero
 error per leg (the crank sits at q + zero when its encoder reads q), set
-from a mis-leveled pose 0 by `level`, or on a cold machine from the
-calibration's error. The drives' load (`take_load`) is a simulator's view
+from a mis-leveled pose 0 by `level` (a booted machine); a cold one's is
+its calibration's (`calibrate(zero=…)`). The drives' load (`take_load`) is a simulator's view
 the real machine has no read for: diagnostics beside the interface, not in it.
 """
 
@@ -80,6 +80,8 @@ class SimMachine:
         cold = not any(dv.enabled for dv in plant.drives)
         if cold != (cal is not None):
             raise ValueError("a cold machine boots from its factory calibration (cal), a booted one has none")
+        if cold and zero is not None:
+            raise ValueError("a cold machine's zero error is its calibration's: calibrate(zero=…)")
         if not cold:  # booted before this began: its drives hold what that boot set (0x9D in flash, 0x98)
             for dv in plant.drives:
                 dv.stall_err, dv.stall_time, dv.silence = STALL_ERR, STALL_TIME, SILENCE

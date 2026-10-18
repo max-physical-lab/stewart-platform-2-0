@@ -115,7 +115,7 @@ class Host:
         if self.power != "on" or was != "on" or self.lost:  # not driving, just on, or lost: the truth, held
             pose, why = self._solve(self.enc.at(t))
             if why:  # no pose to drive from: the cranks held where they were when it was lost
-                if self.lost is None:
+                if self.lost is None or not np.isfinite(self.q).all():  # (lost while booting: none were known)
                     self.q = self.enc.at(t)
                 self.lost = why
                 return self._keep(t)
@@ -162,7 +162,7 @@ class Host:
         angles with no pose (a platform folded past its stops, encoders gone
         wrong): (the last pose there was, why). Only the tick decides `lost`."""
         if not np.isfinite(q).all():  # a drive the machine has not read yet
-            return self._fk.copy(), "no encoder reads yet: the machine is booting"
+            return self._fk.copy(), "no encoder reads yet: the machine has no origins (booting, or its boot failed)"
         why = None
         for guess in (self._fk, ZERO):
             try:

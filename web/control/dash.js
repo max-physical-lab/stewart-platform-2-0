@@ -124,7 +124,7 @@ export function makeDash(right, bottom, { rpmMax, torqueShare }) {
     LEGS.forEach((i) => {
       if (s.load) torque[i].set(s.load[i], `${num(100 * s.load[i], 0)} %`, s.load[i] > 0.95);
       else torque[i].set(0, '–');
-      if (s.q) cranks.set(i, [s.q[i] * deg, (s.q[i] - s.qTarget[i]) * deg, rpm[i]]);
+      if (s.q && s.qTarget && rpm) cranks.set(i, [s.q[i] * deg, (s.q[i] - s.qTarget[i]) * deg, rpm[i]]);
     });
     if (rpm) load.push(s.t, [s.load ? 100 * Math.max(...s.load) : NaN, (100 * Math.max(...rpm)) / rpmMax]);
 
