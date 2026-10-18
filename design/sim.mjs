@@ -11,6 +11,7 @@
 // plays the scenario as offsets from it; a design variant at the same pose
 // (its own motion space is not computed: same command, another mechanism).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { makePlatform } from '../web/kin/platform.js';
 import { ASSUMED, mechModel, PRINT } from '../web/sim/params.js';
 import { SCENARIOS } from '../web/sim/scenarios.js';
@@ -48,7 +49,10 @@ function legDelays(seed, n = 6) {
 }
 
 async function main() {
-  const argv = process.argv.slice(2), at = argv.indexOf('--design');
+  const argv = process.argv.slice(2), o = argv.indexOf('--out');
+  // --out DIR: the parity fixture's (tests/rigid_fixture.py): nothing written to design/out
+  const outDir = o >= 0 ? pathToFileURL(`${argv.splice(o, 2)[1]}/`) : new URL('./out/', import.meta.url);
+  const at = argv.indexOf('--design');
   let scene = await loadScene(), label = '';
   if (at >= 0) {
     const [r, beta, e = builtExtension(scene.rig), radius] = (argv.splice(at, 2)[1] ?? '').split(',').map(Number);
@@ -63,7 +67,7 @@ async function main() {
   if (!space.home) throw new Error('motion_space.json has no home: run `npm run space`');
   const home = space.home.pose;
   const P = makePlatform(scene.rig);
-  mkdirSync(new URL('./out/', import.meta.url), { recursive: true });
+  mkdirSync(outDir, { recursive: true });
   const names = argv.length ? argv : Object.keys(SCENARIOS);
   for (const arg of names) {
     const [name, kv = ''] = arg.split(':'), sc = SCENARIOS[name];
@@ -83,7 +87,7 @@ async function main() {
     const j = mech.rotorInertia, servo = J0 === undefined ? servo0
       : { ...servo0, amax: fixed.tau_max / j, pacc: fixed.p_acc_W / j, pbrk: fixed.p_brk_W / j };
     const res = simulate({ P, mech, servo, home, ...sc, ...run });
-    writeFileSync(new URL(`./out/sim_${tag}.json`, import.meta.url), JSON.stringify({ design, home, ...res }));
+    writeFileSync(new URL(`sim_${tag}.json`, outDir), JSON.stringify({ design, home, ...res }));
     console.log(JSON.stringify({ ...summary(tag, res, mech), ...(run.td ? { tdMs: run.td.map((v) => +(v * 1e3).toFixed(2)) } : {}), ms: Date.now() - t0 }));
   }
 }

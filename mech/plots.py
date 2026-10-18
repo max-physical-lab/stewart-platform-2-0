@@ -10,12 +10,11 @@ the current plate (cad/plate_design.json; a sim records its design) and
 about the current home (web/assets/motion_space.json; a sim records it):
     npm run sim -- sway:rate=800,skew=1 fast:rate=800,skew=1
 (mech/sim.py: the simulated machine). --compare: push rejection of plate designs
-(up to 6), sim_push{,Tilt}_rate800<TAG>; TAG = _r<r>_b<beta>_e<e>[_R<radius>] from
-`node design/sim.mjs --design r,beta,e[,radius] push:rate=800 pushTilt:rate=800`
-(web/sim's rigid model: a design variant has no machine yet), empty = the built
-twin from the same simulator (`node design/sim.mjs push:rate=800 pushTilt:rate=800`:
-it overwrites mech.sim's file of that name; a mix is refused). Legends use the
-design the sim recorded (or the tag).
+(up to 6), on the rigid model (mech/rigid.py: a design variant has no machine),
+sim_push{,Tilt}_rate800<TAG>_rigid; TAG = _r<r>_b<beta>_e<e>[_R<radius>] from
+`npm run sim -- --rigid --design r,beta,e[,radius] push:rate=800 pushTilt:rate=800`,
+empty = the built twin on the same model (`npm run sim -- --rigid push:rate=800
+pushTilt:rate=800`). Legends use the design the sim recorded (or the tag).
 """
 
 from __future__ import annotations
@@ -138,7 +137,7 @@ def load_push(tags: list[str], plate: dict) -> dict:
     runs, models = {}, {}
     for name, _, _ in PUSH:
         for tag in tags:
-            path = OUT / f"sim_{name}_rate800{tag}.json"
+            path = OUT / f"sim_{name}_rate800{tag}_rigid.json"
             if not path.exists():
                 raise SystemExit(f"missing {path} (see the header of mech/plots.py)")
             data = json.loads(path.read_text())
@@ -147,14 +146,15 @@ def load_push(tags: list[str], plate: dict) -> dict:
                 _check_plate(path, data, plate)
             _check_home(path, data)
             runs.setdefault(name, []).append((_label(tag, data, path), [r for r in data["log"] if r["t"] >= 0]))
-    if len(set(models.values())) > 1:  # a design difference must not be a model difference
-        raise SystemExit(f"--compare mixes simulators {models}: run every design on one (see the header)")
+    if set(models.values()) != {"mech.rigid"}:  # a design difference must not be a model difference
+        raise SystemExit(f"--compare wants every design on the rigid model, got {models} (see the header)")
     return runs
 
 
 def model_of(data: dict) -> str:
-    """Which simulator wrote a sim file: mech.sim (the machine) or web/sim (design/sim.mjs)."""
-    return (data.get("machine") or {}).get("model", "web/sim")
+    """Which simulator wrote a sim file: mech.sim (the machine), mech.rigid (the rigid model)
+    or web/sim (design/sim.mjs, which records none)."""
+    return data.get("simulator") or (data.get("machine") or {}).get("model", "web/sim")
 
 
 def push_figs(out: Path, pre: str, runs: dict) -> None:

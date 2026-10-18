@@ -1,0 +1,86 @@
+"""mech/rigid.py (the rigid model, mech.sim --rigid) against design/sim.mjs,
+recorded in tests/fixtures/rigid_sim.json (tests/rigid_fixture.py): the test
+outlives the JS. Plus web/sim's own checks of the model (tests/sim.test.mjs)."""
+
+import json
+
+import numpy as np
+import pytest
+
+from balance.servo import load
+from host.scripts import SCRIPTS
+from mech import sim
+from mech.rigid import simulate
+from mech.rigidrun import design_of, leg_delays, run, scene_of
+from mech.model import mech_model
+from space.platform import Platform
+from space.scene import load_scene
+from tests.rigid_fixture import FIXTURE, fingerprint
+
+# measured on the built twin: <= 1.6e-11 of each quantity's scale (gravity 8.9e-11, h 1.3e-7);
+# a design variant <= 1.1e-7 (the JS moves its meshes in float32, design/variant.py exactly)
+TOL = {None: 1e-9, "variant": 1e-6}
+# acc > 0: the F5 trapezoid's reference v = sign(e)·√(2·slew·|e|) chatters about the target,
+# so round-off decides the chatter. Python against itself with home nudged 1e-12 mm (crank
+# targets 2.4e-15 rad apart), tilt:acc=240: motor torque 1.1e-2 of its scale, torque-rate RMS
+# 1.9e-3; the JS 1.6e-2 and 7.1e-4. The conditioning's tolerance per field (rows and stats):
+CHATTER = {"qd": 2e-3, "velocityTorque": 2e-3, "motorTorque": 5e-2, "torqueRange": 5e-2, "load": 5e-2,
+           "peakTorque": 1e-4, "peakLoad": 1e-4, "torqueRateRms": 5e-3}
+
+
+@pytest.fixture(scope="module")
+def recorded() -> dict:
+    data = json.loads(FIXTURE.read_text())
+    if data["fingerprint"] != fingerprint():
+        pytest.skip(f"the assets changed since {FIXTURE.name} was recorded ({data['fingerprint']} vs "
+                    f"{fingerprint()}): re-record with `uv run python -m tests.rigid_fixture` while design/sim.mjs "
+                    "exists, or drop the case")
+    return data
+
+
+@pytest.mark.parametrize("case", range(3))
+def test_rigid_model_matches_the_recorded_js(recorded, case):
+    c = recorded["cases"][case]
+    scene = load_scene()
+    design = None if c["design"] is None else design_of(c["design"], scene.rig)[0]
+    meshes, catalog, rig = scene_of(design, scene)
+    name, opts, _ = sim.parse(c["arg"], rigid=True)
+    py = run(meshes, catalog, rig, c["home"], name, opts)
+    tol = TOL[None if design is None else "variant"]
+    chatter = opts.get("acc", 0) > 0
+    if chatter:
+        tol = max(tol, 1e-5)  # the pose and cranks still agree (measured <= 2.2e-6)
+    assert len(py["log"]) == c["rows"] and py["ratio"] == c["ratio"] and py["saturation"] == c["saturation"]
+    assert np.abs(np.subtract(py["q0"], c["q0"])).max() < 1e-12
+    for k, v in c["stats"].items():
+        assert py["stats"][k] == pytest.approx(v, rel=CHATTER[k] if chatter else tol * 10), k
+    rows = py["log"][::recorded["every"]]
+    for key in c["log"][0]:
+        a = np.array([r[key] for r in rows], float)
+        b = np.array([r[key] for r in c["log"]], float)
+        t = max(tol, 1e-6) if key == "velocityTorque" else tol  # h: second differences of the IK, ~1e-7 noise
+        t = CHATTER.get(key, t) if chatter else t
+        assert np.abs(a - b).max() <= t * np.abs(b).max() + 1e-12, (c["arg"], key, np.abs(a - b).max())
+
+
+def test_leg_delays_are_the_js_draw():
+    assert [round(x * 1e3, 2) for x in leg_delays(1)] == [1.7, 1.84, 2.53, 2.2, 2.29, 1.94]  # design/sim.mjs tdMs
+
+
+def test_a_run_starts_at_rest_at_home_and_a_4ms_model_follows_the_1ms_one():
+    # web/sim's checks (tests/sim.test.mjs): the scenario plays as offsets from home; the
+    # mechanism model every 4 ms (servo still every DT) stays close to the 1 ms reference
+    s = load_scene()
+    mech, servo = mech_model(s.meshes, s.catalog, s.rig), load()[0]
+    home, sc = np.array([0, 0, 30, 0, 0, 0.0]), SCRIPTS["heave"]
+    runs = [simulate(Platform(s.rig), mech, servo, home, sc.trajectory, sc.duration, rate=800, model_period=p)
+            for p in (1e-3, 4e-3)]
+    first, last = runs[0]["log"][0], runs[0]["log"][-1]
+    assert first["target"] == home.tolist() and np.abs(np.subtract(first["pose"], home)).max() < 0.05  # gravity sag
+    assert np.abs(first["qd"]).max() < 1e-2  # at rest, one servo step in
+    assert np.allclose(last["target"], home + sc.trajectory(sc.duration), atol=1e-9)
+    dx = max(np.linalg.norm(np.subtract(a["pose"][:3], b["pose"][:3])) for a, b in zip(*(r["log"] for r in runs)))
+    dtau = max(np.abs(np.subtract(a["motorTorque"], b["motorTorque"])).max() for a, b in zip(*(r["log"] for r in runs)))
+    assert dx < 2e-3 and dtau < 0.01 * runs[0]["saturation"], (dx, dtau)
+    with pytest.raises(ValueError, match="home"):
+        simulate(Platform(s.rig), mech, servo, [0, 0, 0], sc.trajectory, sc.duration)

@@ -1,6 +1,7 @@
 """Scripted runs on the simulated machine, summarized (was design/sim.mjs on web/sim).
 
     uv run python -m mech.sim [scenario[:key=value,…] …]   (default: all)
+    uv run python -m mech.sim --rigid [--design r,beta[,e[,radius]]] [scenario…]   (mech/rigidrun.py)
 
 Each scenario is the host's script (host/scripts.py) on the machine the pages
 drive (mech/machine.py: the MuJoCo plant, clocked SERVO42D drives, the G474
@@ -13,8 +14,8 @@ home (motion_space.json's), then the script as offsets from it. Keys:
          1.7–2.8 ms F5 delays), the G474's timer, the USB link; default the agent
          page's draw (host/simulate.py: crc32 of the scenario's name)
   fill   refused: the plant's masses are stewart.xml's (B-rep, materials.json's print.fill)
--> design/out/sim_<scenario>[_<key><value>…].json: {design, home, machine, log, ratio, q0,
-saturation, stats}; log rows every ms from 0.3 s before the script to its end, t from the
+-> design/out/sim_<scenario>[_<key><value>…].json: {simulator: mech.sim, design, home, machine,
+log, ratio, q0, saturation, stats}; log rows every ms from 0.3 s before the script to its end, t from the
 script's start: pose (true), target (the host's setpoint), q, qTarget (rad, from home's
 crank angles), qd, motorTorque, torqueRange and load (per leg over the ms, every plant
 step), gravity and velocityTorque (the host's model at the true pose, host/dynamics.py),
@@ -55,14 +56,14 @@ CHECKS = (  # key, valid, what it wants: every option checked before any run
 LOG = 1e-3  # s, log period
 PRE = 0.3  # s logged before the script: the tail of the host's move home (the script starts as it ends)
 ABS0_SEED = 0  # the machine's magnets: host/simulate.py's Live(seed=0)
-DESIGN = ("--design: a plate design has no machine yet: the plant is stewart.xml, built from the CAD's B-rep "
+SIMULATOR = "mech.sim"
+DESIGN = ("--design: a plate design has no machine: the plant is stewart.xml, built from the CAD's B-rep "
           "(twin/mjcf.py) and constrained by its own motion space (npm run space); design/variant.py moves the "
-          "kinematics and the meshes only. Until a variant gets its MJCF: node design/sim.mjs --design … "
-          "(web/sim's rigid model)")
+          "kinematics and the meshes only. Run designs on the rigid model: --rigid --design …")
 
 
-def parse(arg: str) -> tuple[str, dict, str]:
-    """scenario[:k=v,…] -> (name, options, tag)."""
+def parse(arg: str, rigid: bool = False) -> tuple[str, dict, str]:
+    """scenario[:k=v,…] -> (name, options, tag); fill only on the rigid model."""
     name, _, kv = arg.partition(":")
     if name not in SCRIPTS:
         raise SystemExit(f"unknown scenario {name}: {list(SCRIPTS)}")
@@ -79,8 +80,10 @@ def parse(arg: str) -> tuple[str, dict, str]:
     for k, ok, want in CHECKS:
         if k in opts and not ok(opts[k]):
             raise SystemExit(f"{arg}: {k} {number(opts[k])}: want {want}")
-    if "fill" in opts:
-        raise SystemExit("fill: the plant weighs stewart.xml's bodies (B-rep, web/sim/materials.json print.fill): "
+    if "fill" in opts and not 0 < opts["fill"] <= 1:
+        raise SystemExit(f"{arg}: fill {number(opts['fill'])}: want 0 < fill <= 1")
+    if "fill" in opts and not rigid:
+        raise SystemExit("fill: the plant weighs stewart.xml's bodies (B-rep, twin/materials.json print.fill): "
                          "set the fill there and `npm run build`")
     return name, opts, "_".join([name, *(f"{k}{number(v)}" for k, v in opts.items())])
 
@@ -117,16 +120,20 @@ def simulate(rig: dict, home: list, name: str, opts: dict, model: Dynamics) -> d
             row["wrench"] = p.wrench.tolist()
         log.append(row)
     wall = time.perf_counter() - t0
-    machine = {"model": "mech.sim", "seed": seed, "rate": rate, "speed": opts.get("speed", RPM_MAX),
+    machine = {"seed": seed, "rate": rate, "speed": opts.get("speed", RPM_MAX),
                "acc": int(opts.get("acc", 0)),
                "j0": p.j0, "drives": [list(c) for c in run.clocks], "f5Timer": list(run.tim)}
     cost = {"steps": p.s, "wallS": wall, "buildS": t0 - t_build, "modelS": t_model,
             "usPerStep": 1e6 * (wall - t_model) / p.s, "plantUsPerStep": 1e6 * p.wall / p.s}
-    return {"home": home, "machine": machine, "log": log, "ratio": p.ratio, "q0": q_home.tolist(),
+    return {"simulator": SIMULATOR, "home": home, "machine": machine, "log": log, "ratio": p.ratio, "q0": q_home.tolist(),
             "saturation": p.j0 * p.servo_p["amax"], "stats": p.stats(), "cost": cost}
 
 
 def main(argv: list[str]) -> None:
+    if "--rigid" in argv:
+        from .rigidrun import main as rigid  # noqa: PLC0415
+        rigid([a for a in argv if a != "--rigid"], parse, OUT)
+        return
     if "--design" in argv:
         raise SystemExit(DESIGN)
     rig = json.loads((ASSETS / "rig.json").read_text())
