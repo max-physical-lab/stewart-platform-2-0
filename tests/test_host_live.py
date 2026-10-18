@@ -79,7 +79,7 @@ def test_go_plans_a_move_and_reports_it_to_the_page_that_asked(live):
 def test_a_script_goes_home_first_then_runs(live):
     live._apply({"type": "mode", "mode": "script"})
     live._apply({"type": "script", "name": "heave"})
-    f = _run(live, 0.9)
+    f = _run(live, live.host.mode.home.T + 0.6)  # its planned move home, then the 0.5 s rise
     assert f["host"]["script"]["name"] == "heave" and f["host"]["setpoint"][2] == pytest.approx(live.plant.home[2] + 20)
     live._apply({"type": "mode", "mode": "idle"})
     with pytest.raises(ValueError, match="switch to Script"):

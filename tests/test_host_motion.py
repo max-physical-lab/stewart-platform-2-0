@@ -11,11 +11,12 @@ from balance.plant import Plant
 from balance.servo import Servo, load
 from host.dynamics import Dynamics
 from host.host import Follow, Host
-from host.machine import ACC, SimMachine
+from host.machine import ACC, SimMachine, machine_clocks
 from host.motion import Motion
 from host.plan import RPM_MAX, TORQUE_SHARE, StreamBudget, budget, catch_up, min_jerk, plan_move
 from host.runner import Runner
 from host.setpoint import StreamFilter
+from host.usb import Link
 from tests.conftest import ROOT
 
 RATE = 800
@@ -95,14 +96,24 @@ def test_the_shortest_move_makes_a_drive_limit_just_bind(dyn):
     assert plan_move(dyn, RATE, TO, TO, 1).T == 0
 
 
-def test_a_full_speed_move_runs_on_the_machine_without_saturating(dyn):
+def _live(rig: dict, seed: int = 1) -> tuple[Plant, Host, Runner]:
+    """The machine with the live timing the budget's chatter is for (each
+    drive's tick, the G474's timer, USB: host/plan.py delivery_spread)."""
+    rng = np.random.default_rng(seed)
+    clocks, tim = machine_clocks(rng)
+    plant = Plant(None, clocks=clocks)
+    machine, host = SimMachine(plant, speed=RPM_MAX, tim=tim), Host(rig, RATE)
+    link = Link(np.random.default_rng(rng.integers(2**63)), (tim[0], plant.t + tim[1]), machine.status())
+    return plant, host, Runner(host, machine, link=link)
+
+
+def test_a_full_speed_move_runs_on_the_machine_without_saturating(dyn, rig_json):
+    # with the even-step chatter T was 0.163 s and five drives saturated (load 1.0)
     p = plan_move(dyn, RATE, FROM, TO, 1)
-    plant = Plant(None)
-    host = Host(plant.rig, RATE)
+    plant, host, run = _live(rig_json)
     host.mode = Follow(p, p.T)
-    run = Runner(host, SimMachine(plant))
     run.advance(p.T + 0.25)
-    assert 0.5 < plant.take_load().max() < 1  # the peak drive load over the move (measured 0.78)
+    assert 0.5 < plant.take_load().max() < TORQUE_SHARE  # the peak drive load over the move (measured 0.59)
     assert np.abs(plant.pose()[:3] - TO[:3]).max() < 0.05  # settled
 
 
@@ -147,10 +158,7 @@ def test_the_stream_filter_reaches_targets_inside_the_joint_space_budget(rig_jso
 
 
 def test_one_axis_alone_gets_the_whole_budget(rig_json):
-    # 40 mm, was 30: W rose 458 -> 616 RPM (chatter ∝ KV·KP, down 44 % in the
-    # fit to the n0 bench load) and the room now holds the servo's catch-up
-    # peak (1.25–1.4× the steady command), so a 30 mm z move tops out at 0.95 W
-    assert _stream_run(rig_json, np.array([0, 0, 40, 0, 0, 0.0]))["worst_w"] > 0.99
+    assert _stream_run(rig_json, np.array([0, 0, 30, 0, 0, 0.0]))["worst_w"] > 0.99
 
 
 def test_the_catch_up_is_the_drives_own(dyn):
@@ -192,10 +200,8 @@ def test_a_fast_slider_stream_far_from_home_stays_inside_the_drive_ceiling(rig_j
     # takes over and one slider jumps every 250 ms. With the budget at home
     # the crank rates ran 1.28 W far out and the drives saturated (JS: 1.0)
     jumps = [[0, 25], [1, -15], [5, 20], [0, -25], [1, 15], [5, -20], [0, 25], [3, 12]]
-    plant = Plant(None)
-    host = Host(rig_json, RATE)
+    plant, host, run = _live(rig_json)
     motion = host.mode = Motion(rig_json, RATE)
-    run = Runner(host, SimMachine(plant, speed=RPM_MAX))
     run.step()
     plan = motion.move(host.setpoint, TO, 1, run.next)
     t1 = plan.T + 0.3
@@ -205,8 +211,7 @@ def test_a_fast_slider_stream_far_from_home_stays_inside_the_drive_ceiling(rig_j
     run.advance(t1)
     plant.take_load()
     run.advance(t1 + 0.25 * len(jumps) + 0.25)
-    # measured 0.68; 0.85 before the room held the servo's catch-up peak (host/plan.py)
-    assert 0.3 < plant.take_load().max() < TORQUE_SHARE
+    assert 0.3 < plant.take_load().max() < TORQUE_SHARE  # measured 0.59 (live timing)
     assert np.abs(host.setpoint - cmd).max() < 0.05
 
 

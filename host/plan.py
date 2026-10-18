@@ -10,8 +10,11 @@ within
   torque: |M q̈ + h + g|/(η·N·J0) + chatter(ω) ≤ TORQUE_SHARE·min(A_MAX, P_ACC/ω)
 in motor acceleration units (balance/servo.py ceiling: the voltage limit P/ω
 at speed, the accelerating P everywhere), where M q̈ + h ∝ 1/T², g is fixed
-and chatter(ω) = KV·KP·ω/(2·rate): with F5 acc = 0 the servo reference steps
-by ω/rate every host tick and its cascade answers each step with that peak.
+and chatter(ω) = KV·KP·ω·(1/rate + spread)/2: with F5 acc = 0 the servo
+reference steps by ω/rate every host tick, and the shaft, following at the
+loop's bandwidth, sits mid-band; α_cmd = KV·(KP·(r − θ) − θ̇) answers the
+reference's distance from it. Evenly applied steps make a band of ω/rate;
+the drives apply them `spread` apart (delivery_spread), widening it.
 Bounding |g + c/T²| by |g| + |c|/T² makes the torque bound a quadratic in
 1/T (closed form) and the voltage bound, times ω ∝ 1/T, a cubic
 (bisection); gravity is ~5 % of the ceiling, so the bound costs little.
@@ -29,10 +32,13 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from balance.drive import TICK as DRIVE_TICK
 from balance.servo import RPM
 
 from .dynamics import SI, Dynamics, ReachBoundary
-from .machine import ACC
+from .firmware import TICK as FW_TICK
+from .machine import ACC, DRIFT
+from .usb import LATENCY
 
 # Smooth-motion ceiling of the SERVO42D speed loop: limit cycles above it
 # (docs/hardware/servo42d-model.md K8).
@@ -65,11 +71,26 @@ class Budget:
         return a / min(self.a_max, self.p_max / max(self.ratio * w, 1e-9))
 
 
+def delivery_spread() -> float:
+    """s: the spread of the delay from a host tick to the drive applying its
+    frame, on the machine's timing model (every term ASSUMED or from one
+    bench drive; real frame arrivals unmeasured): USB's latency spread
+    (host/usb.py LATENCY), the G474's F5 timer taking the latest frame on its
+    own clock (a slot, host/firmware.py), each drive serving it on its own
+    tick (a tick, at its clock's DRIFT, balance/drive.py). Measured on the
+    live machine (3 s at ~330 RPM, 3 seeds, USB hiccups off): the ripple's
+    99.9th percentile 344–372 of the 394 this gives (motor rad/s² per rad/s;
+    the even-step 109.5 before), its peak 426–480 (rare alignments, out of
+    TORQUE_SHARE's headroom); clocked drives without USB peak at 212 of 267."""
+    return LATENCY[1] + FW_TICK + DRIVE_TICK * (1 + DRIFT)
+
+
 def budget(dyn: Dynamics, rate: float) -> Budget:
     if not rate > 0:
         raise ValueError(f"the budget needs the host rate, got {rate}")
     N, eta, j0, servo = dyn.drive["ratio"], dyn.drive["efficiency"], dyn.j0, dyn.servo
-    return Budget(per_torque=1 / (eta * N * j0), chatter=servo["kv"] * servo["kp"] * N / (2 * rate),
+    chatter = servo["kv"] * servo["kp"] * N * (1 / rate + delivery_spread()) / 2
+    return Budget(per_torque=1 / (eta * N * j0), chatter=chatter,
                   a_max=TORQUE_SHARE * servo["amax"], p_max=TORQUE_SHARE * servo["pacc"],
                   ratio=N, w_max=RPM_MAX * RPM / N)
 
