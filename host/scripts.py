@@ -7,7 +7,7 @@ None: a wrench on the platform
 from t0 to t1 s into the script). The host streams the trajectory as it is
 (no shaping, no gate: the scripts are written inside the drives' limits
 and the motion space: the same numbers as web/sim/scenarios.js, which
-tests/space.test.mjs walks; tests/test_space.py pins the two together);
+tests/test_space.py pins them to; tests/test_space_assets.py walks them);
 a push is the simulated world's (balance/plant.py `wrench`), not the host's.
 push*: hold home and take a hand-sized push (10 N sideways / 0.5 N·m tilt)
 for 0.5 s, then let go.

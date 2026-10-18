@@ -1,10 +1,15 @@
-"""The decision with a certificate (design/method/decide.mjs, ported). Screen:
-maximize Q over the free lattice (Search.maximize). Certify: best-first over
-the bounds of certify.py; an unscreened lattice point is bounded, Q being
-unimodal along the boundary, by its screened neighbors' bounds and screened
-once that reaches the band. The pick is the highest J in the certify-level
-tie set; it and its ties then get the adaptive worst-direction search
-(evaluator.worst). decide.mjs's header has the argument.
+"""The decision with a certificate. Screen: maximize Q over the free lattice
+(Search.maximize). Certify: best-first over the bounds of certify.py — per
+screened point an upper bound of its certify Q that tightens with every
+certify ray run (home, the screen rays the certify level reproduces, the
+rays run, the IK-only stops), taken over the screen boundary design and the
+next β; a point leaves once its bound is below (1 - tie)·(best certified
+Q). An unscreened lattice point is bounded, Q being unimodal along the
+boundary, by its screened neighbors' bounds; it is screened once that
+reaches the band. So the certify-level tie set is complete under the
+premises of certify.py and that one; the pick is the highest J in it
+(spec.py). The pick and its ties then get the adaptive worst-direction
+search (evaluator.worst).
 """
 
 from __future__ import annotations

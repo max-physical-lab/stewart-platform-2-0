@@ -1,16 +1,45 @@
-"""A design study as data (design/method/spec.mjs, ported): one JSON file
-holds everything that decides the result, so a study is reproducible from
-its file and every output is keyed by the hash of its normalized content
-(design/studies/*.json). The format, defaults and checks are spec.mjs's
-header; the hash is the same as the JS's (sha256 of the same canonical JSON,
-space/jsjson.py), so a study keeps its output directory across the port.
+"""A design study as data: one JSON file holds everything that decides the
+result, so a study is reproducible from its file and every output is keyed
+by the hash of its normalized content (design/studies/*.json).
 
-Parameters: PARAMS; the built twin's value for any left out. Variables live
-on lattices lo + k·step. The boundary variable is set, per point of the free
-variables, to its smallest lattice value with no plate-caused stop on any
-ray. The decision: highest Q = J·(s_min / s_min,base)² over those boundary
-designs at the certify fidelity; a design within `tie` (relative) of the
-best Q ties, and a tie goes to the higher J = min(Kt, Kr).
+{
+  "name": "plate-e5",                      kebab-case; output dir <name>-<hash>
+  "notes": "...",                          free text (not hashed)
+  "design": {
+    "fixed":    { "e": 5 },                operator parameters held constant
+    "free":     { "r": { "lo": 90, "hi": 160, "step": 2.5 } },
+    "boundary": { "beta": { "lo": 4, "hi": 29, "step": 0.1 } }
+  },
+  "task":     { "half": [25,25,25,15,15,20], "clear": 1.5 },
+  "fidelity": { "screen":  { "dirs": 20, "seed": 11, "refine": 3, "method": "root", "verify": 0.25 },
+                "certify": { "dirs": 200, "seed": 11, "refine": 6 } },
+    rays: 12 axes + dirs seeded random directions (design/coverage.py
+    directions; seed 1..2^31-2); method: walk (design/coverage.py: 0.1
+    steps + refine bisections) or root (design/method/rays.py: exact IK
+    root, mesh checks every verify below it); refine: a mesh stop is
+    bisected to 0.1/2^refine. The certify level keeps the screen's seed,
+    method and verify, with at least its dirs and refine; an optional
+    "proxy" level (the funnel's) is checked as a level too
+  "objective": { "baseline": { "r": 120, "beta": 9, "e": 5 } },   or "built"
+  "decision":  { "tie": 0.02 },
+  "search":    { "strategy": "fibonacci" },   fibonacci | grid (one free
+               variable) or funnel (any: also "top", "margin", "calibrate";
+               needs fidelity.proxy: design/method/funnel.py)
+  "run":       { "workers": 9 }            execution only (not hashed)
+}
+
+Parameters: PARAMS (design/ops.py's operators); the built twin's value for
+any left out. Variables live on lattices lo + k·step. The boundary variable
+is set, per point of the free variables, to its smallest lattice value with
+no plate-caused stop on any ray (validity is taken as monotone in it:
+invalid below, valid above). The decision: highest Q = J·(s_min / s_min,base)²
+over those boundary designs at the certify fidelity; a design within `tie`
+(relative) of the best Q ties, and a tie goes to the higher J = min(Kt, Kr)
+(both stiffness ratios against the baseline): stability first.
+
+The hash is sha256 of the canonical JSON (space/jsjson.py: JSON.stringify's
+numbers), the same as the JS original's (design/method/spec.mjs, deleted
+2026-10-19), so the studies run before the port keep their directories.
 """
 
 from __future__ import annotations

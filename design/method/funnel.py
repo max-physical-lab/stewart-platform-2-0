@@ -1,11 +1,35 @@
-"""Multi-variable search (search.strategy "funnel"; design/method/funnel.mjs,
-ported): proxy -> screen -> certify. 0 calibrate the deciding part pairs on
-the meshes; 1 compass search at the proxy level; 2 the proxy's best points
-on the meshes, then mesh compass polls at h = 1 to a screen-level local
-optimum; 3 certify best-first (certify.py), screening the ±1 neighbors of
-the pick and of the best certified point until neither changes. Not proven:
-global optimality (the searches are local): `atBound`, `local` say where the
-pick sits. funnel.mjs's header has the details; the stages are funnelrun.py.
+"""Multi-variable search (search.strategy "funnel"): proxy -> screen -> certify.
+The stages are funnelrun.py's.
+
+0 Calibrate. Mesh screen boundary searches at the start point (the lattice
+  point nearest the baseline) and, with calibrate "axes", at each free
+  variable's two ends (others at the start); then every ray of each
+  boundary design and of the invalid design just below it. Every
+  plate-caused or range stop the meshes report names a part pair: those
+  pairs are the deciding features, and the proxy level checks only them
+  (the home check stays full). IK-side stops (reach, branch, joint ranges)
+  are exact at every level. Every later mesh screen does the same (its
+  boundary design and the invalid one below it, every ray) and reports the
+  pairs the proxy lacked (misses).
+1 Proxy search: compass search on the free lattice (each variable polled
+  ± h, h from a quarter of its range halving to 1), at every point the
+  boundary design b*(x) by boundary tracking (boundary.py; predicted from
+  the nearest point already tracked), Q at the proxy level.
+2 Screen: the proxy's best points (Q within `margin` of the best, at most
+  `top`) on the meshes (b* predicted by the proxy's), then mesh compass
+  polls at h = 1 from the best until no neighbor is better: a screen-level
+  local optimum.
+3 Certify: best-first over the screened points by the bounds of certify.py
+  (tightening with every certify ray run, over the screen boundary design
+  and the next β); the certified ties within `tie` go to the higher J. Then
+  the ±1 neighbors of the pick and of the best certified point are screened
+  (and certified while their bound reaches the tie band), until neither
+  changes: the screen and certify rankings differ (fewer rays), so the
+  screen optimum's neighborhood is not the certified one's.
+Not proven: global optimality over the lattice (the searches are local);
+the result says where the pick sits on a variable's bound (`atBound`:
+widen it and rerun) and whether stage 2 ended at a screen-level local
+optimum (`local`). The certify time includes stage 3's neighbor screens.
 """
 
 from __future__ import annotations

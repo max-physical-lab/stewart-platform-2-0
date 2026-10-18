@@ -18,8 +18,6 @@ platform's own IK and checked at their vertices and at points between.
                          path, home's cone (each direction to the cone), and
                          each ball's balance cap (each push azimuth)
   Oracle.path(path)      the first failure along it, or None
-  disputed / final       space/parity.py's: the segment where the JS stopped
-                         short of a Python path, a task's final pose
 Sampled, not proven: what it reports is evidence against a bound that was
 wrong, never a certificate. Only the ball's boundary is sampled: a quantity
 linear in the error is least there, but a clearance is not (a part through
@@ -164,25 +162,3 @@ class Oracle:
                 if (last or s > skip and not end) and (why := check(b if j == m else a + u1 * (b - a), n_end if last else n)):
                     return why, worst, total
         return None, worst, total
-
-    def disputed(self, task: dict, walk: dict):
-        """Where the JS walk of a Python path stopped: the ball clean along that segment."""
-        if walk["reached"] + 1 >= len(task["path"]):
-            return f"the JS walked the whole path but ended {walk['pose']}, not at the task's pose"
-        seg = [*task["path"][: walk["reached"] + 1], walk["pose"], task["path"][walk["reached"] + 1]]
-        return self.path(seg, step=2.0, skip=walk["reached"])[0]
-
-    def refute(self, paths, skip=None):
-        """The failure on the first of `paths` (polylines from zero) the IK
-        walks, or None (also where none walks: nothing shown). skip None: only
-        its end is the claim (a pose the JS certified, reached here on a
-        straight line it never claimed); else every point past its first
-        `skip` segments (a cone: the walk from its base, not the way there)."""
-        for path in paths:
-            why = self.path(path, end=skip is None, skip=skip or 0)[0]
-            if not (why and why.endswith("the path leaves the IK")):
-                return why
-        return None
-
-    def final(self, task: dict):
-        return self.path(task["path"], step=math.inf)[0]

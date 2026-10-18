@@ -1,8 +1,31 @@
-"""The certificate (design/method/certify.mjs, ported; decide.py and funnel.py
-stage 3): which screened points to certify, and how many certify rays each
-needs before it can be dropped. The bound of one design is certbound.py's;
-the points (β_k, β_k+1, the proof that β_k-1 is invalid, the shifts), B*,
-the schedule and the checked premise (2) are certify.mjs's header.
+"""The certificate (decide.py, funnel.py stage 3): which screened points to
+certify, and how many certify rays each needs before it can be dropped. The
+bound B(D) of one design, its proof and the ray order are certbound.py's.
+
+Point x. Its certify Q is its certify boundary design's, β_C(x). With k the
+lowest β index not shown invalid at the certify level (first the screen
+boundary), x is bounded by
+  B*(x) = max(B(β_k), B(β_k+1))   while β_k is not shown valid,
+        = Q_C(β_k)                once all its rays ran with no plate-caused stop;
+β_k-1 is shown invalid at the certify level first (the home check, or a
+certify ray in a direction where the screen stopped plate-caused there). A
+plate-caused stop at β_k (or β_k+1: validity is monotone in β, the boundary
+premise) moves k up. Premise (2): β_C(x) <= β_k+1. Q_C(β_k+1) can exceed
+Q_C(β_k) (plate-e5 r117.5: 0.980 at 8.9, 0.971 at 8.8), so B(β_k) alone is
+no bound of x. Checked (violations(), decide.py's boundViolations): rise =
+k − the screen boundary (in steps) must be <= 1 on every point, certified
+or not — else dropping it at its screen boundary would have broken (2) —
+and no B* a certified point had (`history`) may be below its certified Q.
+A dead β_k+1 (home invalid or infeasible) above a β_k not shown invalid
+breaks the monotone premise: logged nonmonotone, and the point is certified
+by boundary tracking (B* = ∞), as one with no proof for β_k-1.
+
+Schedule: the open points (B* >= (1 - tie)·best certified Q) by B*, the two
+highest each step, 2·workers certify rays between them: of β_k while
+B(β_k) reaches the band (towards its validity), else of β_k+1 — until a
+step on β_k+1 leaves its bound where it was (it is likely at its certify Q,
+in the band); then of β_k, which ends the point either way (a stop moves k;
+valid, its Q is below the band).
 """
 
 from __future__ import annotations

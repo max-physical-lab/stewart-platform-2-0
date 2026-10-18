@@ -1,6 +1,34 @@
-"""The certificate's bound of one design (design/method/certify.mjs, ported:
-the part before the points, which are certify.py's). The bound, its proof
-and the ray order are certify.mjs's header; here only the code.
+"""The certificate's bound of one design (certify.py has the points, decide.py
+and funnel.py stage 3 use it).
+
+Bound of a design D (one β) at the certify level, after any subset R of its
+certify rays has run:
+  Q_C(D) <= B(D) = min(Kt(P)/Kt_b, Kr(P)/Kr_b) · (s̄/s_min,b)²
+  P   poses known to be among D's certify reach poses: home; both poses of
+      every ray of R; of every screen ray of D the certify level reproduces
+      (unrefined: the same at every refine, rays.py); and of every other
+      screen ray with s_S >= 1 (its certify s is >= s_S, and the reach
+      poses clamp s at 1: poses.py reach_poses)
+  s̄   min over D's certify rays of: s (R and the reproduced rays: exact);
+      the other screen rays' max(hi, s_S) (the certify bisection continues
+      the screen's halvings below hi; an empty one, s_S > hi, gives s_S at
+      every refine: rays.py; walk rays: s_S + STEP/2^refine_S); the
+      IK-only stop + TOL (root method); S_MAX
+Proof: Kt_C, Kr_C are minima over D's certify reach poses and P is a subset
+(a pose's stiffness does not depend on the other poses: design/fullmodel.py
+stiffness_each); each term of s̄ is >= its ray's certify s (rays.py); Q_C
+and B are the same arithmetic of these, and IEEE rounding keeps the order of
+min, /, · and ² on positive numbers, so the bound is exact. The only premise
+is the code's determinism, given the screen's seed, method and verify and a
+refine at least the screen's (spec.py enforces them), with a design's checks
+(the violation at each sampled pose, the IK root) the same at both levels.
+Every cache entry is of one geometry: the evaluator builds the design its
+key names (evaluator.py key_design), whichever design sharing the key asked
+first.
+
+Ray order: rays run in the order learned from every fully run certify design
+(the baseline first): the directions that held the lowest s/s_min and the
+lowest j/J of a design, interleaved (j: a ray's poses' stiffness ratio).
 """
 
 from __future__ import annotations
