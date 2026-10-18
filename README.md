@@ -12,7 +12,7 @@
 ```bash
 uv sync                # Python 3.13 環境（build123d / OCP / numpy）
 npm run assets         # 全部生成物：build（STEP → model.glb/catalog/rig/stewart.xml/meshes，~1 min）+ space（關節與夥伴範圍、動作空間極值與 home、MJCF 極限、平衡器在 home 的傾斜上限）+ servo（伺服擬合）；felix 約 60 min（space ~56 min），背景跑
-npm test               # pytest（含整份 STEP 的整合測試）+ node --test（運動學）
+npm test               # pytest（含整份 STEP 的整合測試）+ node --test（頁面的 JS：運動學、控制頁）
 npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作頁）、/（agent 的唯讀頁）
 ```
 
@@ -30,7 +30,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 | closed-form IK + 分支追蹤 | 六腿閉合驗證：位置 1e-6 mm、旋轉 1e-5 rad；連續性測試 |
 | 頂座鎖上頂板（螺栓孔約束） | 殘差 0 mm；R3 垂直 |
 | 零件級碰撞偵測 + 關節極限 + 視覺檢查（主機的 Python 碰撞器回答，頁面只畫；熱圖 numba，0.2–1.3 s） | `await twin.inspect(pose)`、`npm run collide`、`npm run limits` |
-| 動作空間：一份可行定義（IK、關節與夥伴範圍、零件碰撞、1.5 mm 間隙；機器的：操作誤差球 e 1.5 mm 內每個姿態都要可行），所有消費端共用 | `space/`（Python：coal 精確網格、numba IK，判定與查詢歷史無關；主機的安全閘經 `twin/space.py`）；`npm run reach -- <pose>`；各軸極值與曲柄包絡 `motion_space.json`，MJCF 的 R1 range 與 ctrlrange；頁面的碰撞檢視與熱圖問主機（`host/inspect.py`）；設計研究暫用 JS 的 `web/motion/`；見 [`docs/architecture.md`](docs/architecture.md#動作空間的-python-實作space) |
+| 動作空間：一份可行定義（IK、關節與夥伴範圍、零件碰撞、1.5 mm 間隙；機器的：操作誤差球 e 1.5 mm 內每個姿態都要可行），所有消費端共用 | `space/`（Python：coal 精確網格、numba IK，判定與查詢歷史無關；主機的安全閘經 `twin/space.py`）；`npm run reach -- <pose>`；各軸極值與曲柄包絡 `motion_space.json`，MJCF 的 R1 range 與 ctrlrange；頁面的碰撞檢視與熱圖問主機（`host/inspect.py`）；設計研究（`design/`）也用它；見 [`docs/architecture.md`](docs/architecture.md#動作空間的-python-實作space) |
 | 頂板重新設計（原設計同對腿在 home 互撞） | r=117.5 mm、β=8.9°、曲柄延伸 e=5 mm（做在重畫的 hub 裡，`cad/crank_hub.step`）、頂板 Ø280（工廠規格）：最小的無碰撞 β（剛性最高，間隙 ≥1.5 mm；0.1°、212 條射線確認），剛性為 β=29° 設計的 ×7.5 / ×6.8、最差方向工作空間 0.52；選法與數字見 [`docs/mechanics.md`](docs/mechanics.md) §5；STEP：`cad/out/moving_plate.step`；1:1 切割圖：`cad/out/moving_plate.pdf` |
 | 1:16 皮帶齒輪箱裝上六腿 | 由 `cad/full_gearbox.step` 量出 GT2 20→80→20→80、中心距 60 mm；奇數腿鏡像；viewer 中馬達輪 16×、中間軸 4× 跟著曲柄轉 |
 | SERVO42D 位置模式模型 | 擬合 bench 數據（步階 RMS 7.1 %，正弦追蹤增益誤差 ≤ 3 %）→ `web/assets/servo.json` |

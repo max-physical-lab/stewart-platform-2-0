@@ -1,9 +1,33 @@
-"""Design evaluations at a fidelity level, through the pool and the cache
-(design/method/evaluator.mjs, ported; its header has each method). A
-stretched design (ops.py shape_of) first gets its re-swept joint limits
-(once per leg shape, a pool task per leg, cached); its tasks carry that
-table. Every task gets the design its key names (key_design): the results
-cached under a key are of one geometry, whichever design asked first.
+"""Design evaluations at a fidelity level, through the pool and the cache (the
+rays' half is evalrays.py).
+  coverage(design, L, stop_on_fault)  every ray of level L from home (walk
+      or root method; on the deciding pairs only after set_pairs(L, pairs)).
+      stop_on_fault: return as soon as one ray ends at a plate-caused stop
+      (the design is invalid; the remaining queued rays are dropped). Rays
+      run in order of how often they found such a stop before, so invalid
+      probes end early. A root ray another level of the same samples
+      (method, verify, all parts) already has unrefined (rays.py
+      `refined`) is that ray at every refine: it is reused, not run again.
+  ray_count()        rays run and reused so far, per level
+  rays(design, L, idx)  level L's rays idx only (cached, reused or run;
+      None if infeasible); peek(design, L): the cached or reusable ones
+      only (nothing run, home not checked: the rest are None)
+  score(design, L)   coverage + stiffness over the reach poses
+  stiff_each(design, poses)  stiffness at each pose (design/fullmodel.py
+      stiffness_each; None if infeasible)
+  rate(x, base)      J = min(Kt, Kr) and Q = J·(s_min/s_min,base)² against
+      the baseline at the same level (design/select.py's definitions)
+  full(design, L)    full model over the reach poses (reporting)
+  ik(design, L)      each of level L's rays' IK-only stop {s, stop}: for root
+      rays an upper bound of that ray's s within rays.py TOL (ik_root; ms per ray)
+  workers            the pool's size
+  worst(design, L)   adaptive least-reach direction seeded by L's worst rays
+      (sphere.py), walked with the meshes: how far below the fixed rays'
+      s_min the continuous minimum lies
+A stretched design (design/ops.py shape_of) first gets its re-swept joint
+limits (once per leg shape, a pool task per leg, cached); its tasks carry
+that table. Every task gets the design its key names (key_design): the
+results cached under a key are of one geometry, whichever design asked first.
 """
 
 from __future__ import annotations

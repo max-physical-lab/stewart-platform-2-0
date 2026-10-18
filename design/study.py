@@ -1,6 +1,6 @@
 """Top-plate design study over (r, β) — plate joint radius and pair half-angle
-— optionally with a crank extension e (design/study.mjs, on the Python
-collider). Every design gets, in worker processes:
+— optionally with a crank extension e (the Python port of design/study.mjs,
+on coal). Every design gets, in worker processes:
   coverage    design/coverage.py: rays through the task workspace,
               collisions, joint ranges, reach
   full model  design/fullmodel.py: stiffness, acceleration, speed,
@@ -14,14 +14,21 @@ collider). Every design gets, in worker processes:
         [--workers n] [--out study] [--dirs 20] [--seed 11] [--refine 3]
         [--coverage 1] [--full 1] [--home-only 0] [--reuse a.json,b.json] [--radius 140]
 
-The flags are study.mjs's (its header has them in full): --reuse takes
-coverage from earlier runs (.json/.jsonl, JS or Python) of the same design
-on the same rays; --home-only 1: home pose only; --designs (JSON [{r, beta,
-e?, radius?}]) replaces the grid; e is the total crank extension, at least
-and by default the built one; --radius: every design's stock plate radius.
-The built plate is the baseline. A design whose legs cannot close at home
-is `infeasible`; a failed design makes the exit code 1; nothing is written
-if every design failed. Output is JSON.stringify's, character for character.
+--reuse: take coverage (geometry only) from earlier runs (.json/.jsonl) of
+the same design instead of recomputing it — e.g. after a dynamics change;
+only runs on the same rays (--dirs/--seed directions and --refine) are
+taken. --home-only 1: coverage = the home pose only (one collision check; to
+bracket the smallest collision-free β fast). A range is `v`, `v0:v1:dv` or
+`a,b,c`; --designs (JSON [{r, beta, e?, radius?}]) replaces the grid; e is
+the total crank extension, at least and by default the built one
+(rig.crank_extension). --radius (mm): every design's plate disk (a stock
+size) instead of the smallest one covering its mounts; the baseline is
+always the built plate (rig.platform.radius). A design whose legs cannot
+close at home is reported `infeasible`; any failed design makes the exit
+code 1, and nothing is written if every design failed (an interrupted run
+keeps what the .jsonl has). Costs: ~2–3 s CPU per design on 32 rays at
+refine 3, ~12 s on 212 rays at refine 6, ~3 s more for a worker's first
+design (its BVHs). Output is JSON.stringify's, character for character.
 """
 
 from __future__ import annotations

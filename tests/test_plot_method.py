@@ -44,7 +44,7 @@ def test_bound_trace_skips_and_draws(tmp_path, capsys):
         ev("nonmonotone", "d", level="certify", k=2, tracked=True),
         ev("certify-add", "e", proof="home", B=-math.inf, Bnext=-math.inf),  # no valid β: not drawn
         ev("certify-add", "f", proof="home", B=1.05, Bnext=None),  # older run: β_k+1 not valid (null), drawn at B
-        {"ev": "nonmonotone", "level": "screen", "k": 3},  # search.mjs: no id, ignored
+        {"ev": "nonmonotone", "level": "screen", "k": 3},  # search.py: no id, ignored
     ]
     ax = bound_trace(log, {"Qmax": 1.0}, SPEC, tmp_path / "b.png", None)
     assert (tmp_path / "b.png").exists()

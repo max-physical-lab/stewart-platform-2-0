@@ -1,14 +1,33 @@
-"""Ray evaluation by root finding, the `root` method of a fidelity level
-(design/method/rays.mjs, ported; its header has the argument). The IK-side
-constraints (reach, branch continuity, every joint inside its swept range)
-need no meshes: their first violation is found by a fine march and bisection
-to TOL in s (ik_root). The meshes then only verify the stretch below that
-root: at s = verify, 2·verify, … (and 0.5, 1 for the stability samples), at
-the last IK-clear s and at the IK stop itself. A mesh violation is bracketed
-by the last clear sample and bisected to STEP/2^refine, as the walk does.
-`refined`: whether s came out of a bisection; `hi`: the bisection's last
-violated s (design/method/certify.py). ik_root's s is an upper bound of the
-ray's s at any fidelity, within TOL.
+"""Ray evaluation by root finding (the `root` method of a fidelity level).
+
+Along a ray s ↦ pose(s) = s·d∘half, the IK-side constraints — reach, branch
+continuity, every joint inside its swept range (joint_limits.json) — need
+no meshes: their first violation is found by a fine march and bisection to
+TOL in s (ik_root). Joint margins are continuous (degrees to the nearer
+limit); reach and branch are where the closed-form IK stops existing or
+jumps.
+
+The meshes then only verify the stretch below that root: collision checks at
+s = verify, 2·verify, … (and 0.5, 1 for the stability samples) below the IK
+stop, one at the last IK-clear s, and one at the IK stop itself, whose
+violated side tells whether a mesh contact is there too (a plate-caused one
+is reported first, as in design/coverage.py). A mesh violation found at a
+sample is bracketed by the last clear sample and bisected to STEP/2^refine,
+as the walk does. With verify = STEP the mesh samples are the walk's own, so
+every mesh stop is found in the same bracket; an IK stop gets its exact root
+instead of a bisection (refine mesh checks saved per IK-limited ray).
+
+ik_root's s is also an upper bound of the ray's s at any fidelity, within
+TOL (a mesh sample can fall in (ik.s, ik.hi)): the IK constraints are a
+subset of all constraints.
+
+`refined` (in the result): whether s came out of a bisection, the only step
+that uses refine. An unrefined ray is the same at every refine (same
+samples, same checks); a refined one at a higher refine continues the same
+halvings, so its s there lies in [s, hi) — `hi` (in the result): the
+bisection's last violated s, <= s + STEP/2^refine (certbound.py). One
+bisection is empty: a clear sample in (ik.s, ik.hi) above a violating ik.s
+gives s > hi, the same s at every refine.
 P: space.platform.Platform; C: space.collide.Collider; limits:
 space.limits.Limits; violation, jacobian: design/coverage.py.
 """
