@@ -23,7 +23,7 @@ from types import MappingProxyType
 
 import numpy as np
 
-from . import ik, nbfall, reach
+from . import ikpose, nbfall, reach
 from .kin import euler_of, pose_T, rot, wrap
 
 ERR = MappingProxyType({"e": 1.5, "rho": 150})  # tracking measured in the sim (0.9–1.5 mm at a 12° balance tilt)
@@ -33,7 +33,7 @@ def extremes(pose, center, err) -> np.ndarray:
     """The twelve extremes of the ball around `pose`: + then − (rotations about
     the world axes through the rotation center) -> 12×6."""
     out = np.empty((12, 6))
-    ik.extremes(np.asarray(pose, float).copy(), np.asarray(center, float), float(err["e"]), float(err["rho"]), out)
+    ikpose.extremes(np.asarray(pose, float).copy(), np.asarray(center, float), float(err["e"]), float(err["rho"]), out)
     return out
 
 
@@ -106,8 +106,7 @@ def slack(P, err: dict) -> dict:
     d = wrap(ball.q - q0)  # 27×6×6
     c = curves(np.zeros_like(q0), d)
     r = c[..., 2].max(1)
-    res = reach.residuals(P, np.vstack([P.last()[None], X]))  # each pose on its own: one call
-    r0, rx = res[0], res[1:]
+    r0, rx = reach.residuals(P, P.last()[None])[0], ball.res  # the ball's: its solve's (the same kernel)
     short = ~(r0 - fall(r0, rx, np.where(r < 1, r, 0.0)[:, None]) >= 0).all(-1)  # 6 legs (singular: 2nd order)
     if short.any():
         return {"stop": {"type": "reach", "legs": np.flatnonzero(short).tolist(), "within": err["e"]}}

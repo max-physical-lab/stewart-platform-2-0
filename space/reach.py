@@ -17,7 +17,7 @@ import math
 
 import numpy as np
 
-from . import ik
+from . import ik, ikpose
 from .ik import G2_TOL, _add, _cross, _dot, _mtm, _mtv, _mv, _rot, _sc, _sub, _wrap, forward, njit
 
 
@@ -53,7 +53,7 @@ def leg(P, W, lower, upper, d0, rod, pivot, c, e1, e2, Rt, tt, prev, branch, out
     out[1] = _g2(W[1], W[2], d0, aim)
     if not out[1] >= 0:
         return
-    l0, l1, _ = ik._pk2_nearest(W[1], W[2], d0, aim, prev[1], prev[2])
+    l0, l1, _, _ = ik._pk2_nearest(W[1], W[2], d0, aim, prev[1], prev[2])
     q = np.zeros(6)
     q[0], q[1], q[2] = th, l0, l1
     forward(P, W, q, R, t)
@@ -77,7 +77,7 @@ def residuals(P, poses) -> np.ndarray:
     flat = np.ascontiguousarray(np.asarray(poses, float).reshape(-1, 6))
     B, L = len(flat), P.legs
     Rp, tp, Rt, tt = np.empty((B, 3, 3)), np.empty((B, 3)), np.empty((B, 6, 3, 3)), np.empty((B, 6, 3))
-    ik.targets(flat, P.center, *P.mounts, Rp, tp, Rt, tt)
+    ikpose.targets(flat, P.center, *P.mounts, Rp, tp, Rt, tt)
     out = np.empty((B, 6, 3))
     legs(L.P, L.W, L.lower, L.upper, L.d0, L.rod, L.pivot, L.c, L.e1, L.e2, Rt, tt,
          np.ascontiguousarray(P.qs, float), np.asarray(P.branches, np.int64), out)

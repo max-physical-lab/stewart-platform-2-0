@@ -1,10 +1,10 @@
 """The error ball's states batched (space/platform.py solve_ball, ball_states)
 are solve_many's and pose_state's bit for bit: the batched IK keeps every
-state's solve, and numpy's stacked matmul and einsum sum each 3×3 as the
-2-D ones (a numpy that stopped doing so would change the motion space in
-its last bits, unannounced: SEARCH in space/space.py). The screened probe
-(space/nbscreen.py) gives the Python chain's verdicts. Needs the built
-assets (`npm run assets`)."""
+state's solve, its residuals are space/reach.py's, and numpy's stacked
+matmul and einsum sum each 3×3 as the 2-D ones (a numpy that stopped doing
+so would change the motion space in its last bits, unannounced: SEARCH in
+space/space.py). The screened probe (space/nbscreen.py) gives the Python
+chain's verdicts. Needs the built assets (`npm run assets`)."""
 
 import json
 
@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from space import nbgeom as nb
-from space import nbscreen
+from space import nbscreen, reach
 from space.collide import Collider
 from space.drift import Drift
 from space.error import ERR, states
@@ -49,6 +49,7 @@ def test_the_batched_ball_is_solve_many_and_pose_state_bit_for_bit(tw, pose):
     for n, r in enumerate(many):
         assert np.array_equal(ball.q[n], r.q) and np.array_equal(ball.Tp[0][n], r.Tp[0]) \
             and np.array_equal(ball.Tp[1][n], r.Tp[1])
+    assert np.array_equal(ball.res, reach.residuals(P, X))  # the solve's residuals are reach's (error.py slack)
     R, t = C.placement.ball_states(ball)
     for n, r in enumerate(many):
         st = C.placement.pose_state(r)

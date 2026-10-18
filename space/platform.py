@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import ik, ikwalk, nbgeom
+from . import ikpose, ikwalk, nbgeom
 from .kin import MAX_DEPTH, MAX_JOINT_STEP, ZERO, Legs, compose, mv, pose_T, wrap
 
 I3 = np.eye(3)
@@ -79,7 +79,7 @@ class Platform:
         flat = np.ascontiguousarray(pose.reshape(-1, 6))
         B = len(flat)
         Rp, tp, Rt, tt = np.empty((B, 3, 3)), np.empty((B, 3)), np.empty((B, 6, 3, 3)), np.empty((B, 6, 3))
-        ik.targets(flat, self.center, *self.mounts, Rp, tp, Rt, tt)
+        ikpose.targets(flat, self.center, *self.mounts, Rp, tp, Rt, tt)
         lead = pose.shape[:-1]
         Tp = Rp.reshape(lead + (3, 3)), tp.reshape(lead + (3,))
         return Tp, self.legs.solve((Rt.reshape(lead + (6, 3, 3)), tt.reshape(lead + (6, 3))), prev, branches)
@@ -133,7 +133,7 @@ class Platform:
                 break
             q[n], Tp[0][n], Tp[1][n] = rep.q, *rep.Tp
         self.restore(s0)
-        return Ball(self, q, Tp, fail)
+        return Ball(self, q, Tp, r["res"], fail)
 
     def solve_many(self, poses) -> list:
         """Each pose solved from the current state (as restore, solve, for
@@ -162,10 +162,13 @@ class Platform:
 class Ball(Sequence):
     """The error ball's states solved (Platform.solve_ball): q B×6×6 and Tp
     (R B×3×3, t B×3), or fail (index, legs_ok, jump) of the first that does
-    not solve; as a sequence, a Report per state (solve_many's)."""
+    not solve; res B×6×3: each leg's reach residuals at each state from the
+    pose's own joints on its branches (space/reach.py residuals', the same
+    kernel: the batched attempt's, a walked state's too); as a sequence, a
+    Report per state (solve_many's)."""
 
-    def __init__(self, platform, q, Tp, fail):
-        self._p, self.q, self.Tp, self.fail = platform, q, Tp, fail
+    def __init__(self, platform, q, Tp, res, fail):
+        self._p, self.q, self.Tp, self.res, self.fail = platform, q, Tp, res, fail
 
     def __len__(self) -> int:
         return len(self.q)

@@ -2,7 +2,7 @@
 attempts in the same order as the recursion it replaces — a step that turns
 any joint more than max_step, or passes a crank near its branch point
 (flip), is tried again from its midpoint first, max_depth times down — on
-the same kernels (ik.targets, ik.solve_legs), so the joint vectors are the
+the same kernels (ikpose.targets, ik.solve_legs), so the joint vectors are the
 same bits. Python's per-attempt overhead (~50 µs, ~10 attempts a solve from
 zero) was most of a solve.
 """
@@ -11,15 +11,17 @@ from __future__ import annotations
 
 import numpy as np
 
-from .ik import _wrap, njit, solve_legs, targets
+from .ik import _wrap, njit, solve_legs
+from .ikpose import targets
 
 
 def scratch(max_depth: int) -> tuple:
     """walk's work arrays: the attempt's pose, plate and mount targets, prev,
-    the legs' answers; the stack of poses and depths."""
+    the legs' answers; the stack of poses and depths; the legs' residuals."""
     return (np.empty((1, 6)), np.empty((1, 3, 3)), np.empty((1, 3)), np.empty((1, 6, 3, 3)), np.empty((1, 6, 3)),
             np.empty((1, 6, 6)), np.empty((1, 6, 6)), np.empty((1, 6), np.bool_), np.empty((1, 6), np.int64),
-            np.empty((1, 6), np.bool_), np.empty((max_depth + 1, 6)), np.empty(max_depth + 1, np.int64))
+            np.empty((1, 6), np.bool_), np.empty((max_depth + 1, 6)), np.empty(max_depth + 1, np.int64),
+            np.empty((1, 6, 3)))
 
 
 @njit()
@@ -32,7 +34,7 @@ def walk(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, center, MR, Mt, bra
           a leg jumps: d ≥ max_depth -> fail (~jump, jump),
                        else walk((pose + last)/2, d + 1), then walk(pose, d + 1);
           else qs, last = q, pose."""
-    pose1, Rp, tp, Rt, tt, prev, q, okb, br, flip, stack, depth = work
+    pose1, Rp, tp, Rt, tt, prev, q, okb, br, flip, stack, depth, res = work
     sp = 0
     stack[0, :] = pose
     depth[0] = 0
@@ -40,7 +42,7 @@ def walk(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, center, MR, Mt, bra
         pose1[0, :] = stack[sp]
         prev[0, :, :] = qs
         targets(pose1, center, MR, Mt, Rp, tp, Rt, tt)
-        solve_legs(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, branch, q, okb, br, flip)
+        solve_legs(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, branch, q, okb, br, flip, res)
         for i in range(6):
             if not okb[0, i]:
                 for k in range(6):
