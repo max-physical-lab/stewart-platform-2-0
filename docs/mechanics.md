@@ -166,9 +166,9 @@ r = 117.5、β = 8.8° 在 212 條射線上有一處同對 `rod_yoke` 間隙 1.4
 
 故障行為（0x9D 跳脫、卡住後甩動，K3/K4/K9）不在本模型範圍內。
 
-## 7. 設計研究方法（`design/run.mjs`、`design/method/`）
+## 7. 設計研究方法（`design/run.py`、`design/method/`）
 
-§5 的手工流程（study → threshold → select，每步一個腳本、參數寫在指令列）改成**規格驅動**：一個研究 = 一個 JSON（`design/studies/*.json`，欄位見 `design/method/spec.mjs` 檔頭）——固定／自由／邊界變數（格點 lo + k·step）、任務盒與 1.5 mm 間隙、各保真度的射線（12 軸 + n 條種子隨機方向）與 refine、決策規則、搜尋策略。`node design/run.mjs <spec>` → `design/out/studies/<name>-<hash>/`（`result.json`、每次評估的 `log.jsonl`、正規化規格；hash 不含 notes/run；JSON 沒有無窮大與 NaN，這兩個檔把它們寫成字串 `"Infinity"`、`"-Infinity"`、`"NaN"`，`design/plot_method.py` 讀回）。評估結果快取在 `design/out/method-cache/<fingerprint>.jsonl`，fingerprint = 資產＋評估程式碼的雜湊：重 build 或改碼自動換新檔，跨研究重用。
+§5 的手工流程（study → threshold → select，每步一個腳本、參數寫在指令列）改成**規格驅動**：一個研究 = 一個 JSON（`design/studies/*.json`，欄位見 `design/method/spec.mjs` 檔頭）——固定／自由／邊界變數（格點 lo + k·step）、任務盒與 1.5 mm 間隙、各保真度的射線（12 軸 + n 條種子隨機方向）與 refine、決策規則、搜尋策略。`uv run python -m design.run <spec>` → `design/out/studies/<name>-<hash>/`（`result.json`、每次評估的 `log.jsonl`、正規化規格；hash 不含 notes/run；JSON 沒有無窮大與 NaN，這兩個檔把它們寫成字串 `"Infinity"`、`"-Infinity"`、`"NaN"`，`design/plot_method.py` 讀回）。評估結果快取在 `design/out/method-cache/py-<fingerprint>.jsonl`，fingerprint = 資產＋評估程式碼的雜湊（worker 傳遞 import 的每個本 repo 模組，含函式內的 import）：重 build 或改碼自動換新檔，跨研究重用。Python 版（`design/method/*.py`、`design/coverage.py`、`design/ops.py`，碰撞在 coal）與 JS 版（`*.mjs`，只留作對照）決策、表格、規格 hash 相同（`tests/test_method_parity.py`、`test_coverage_parity.py`、`test_design_parity.py`；建好分身的參數逐位元相同，靠 `space/jsjson.hypot` 照 V8 的 `Math.hypot` 算）。
 
 **決策規則（同 §5，寫進規格）**：每個自由變數點，邊界變數 β 取最小的無「頂板引起」停止值；門檻設計中取最高 Q = J·(s_min/s_min,b)²（J = min(Kt, Kr)，都相對基準設計 b）；與最高 Q 差 tie（2 %）內算平手，平手取 J 較高者。
 

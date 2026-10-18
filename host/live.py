@@ -35,6 +35,7 @@ from balance.control import Balancer, ControlSpec, pivot
 from balance.plant import Plant
 from balance.scenarios import lag
 from balance.sensor import Sensor
+from space.scene import stamp
 
 from .host import Hold, Host
 from .machine import SimMachine, calibrate, machine_clocks
@@ -71,7 +72,7 @@ class Live:
         self.rng = np.random.default_rng(seed)
         self.motion: Motion | None = None
         self.safety: Safety | None = None  # the motion space (twin/space.py, in this process): built once
-        self.lags, self.landed = {}, {}  # per ball: the fitted lag; the state an unpowered machine falls to
+        self.landed = {}  # (ball, build stamp): the state an unpowered machine falls to
         self.abs0 = self.rng.uniform(0, 2 * np.pi, 6)  # the machine's: each drive's magnet at pose 0 (0x35)
         self.cal = None  # its factory calibration: measured on its first cold build, kept (host/machine.py calibrate)
         self.certifier = certify.Certifier(background)
@@ -120,11 +121,12 @@ class Live:
         else:  # the factory calibration knows the landing pose (controller-g474.md §6 step 3)
             p = Plant(ball, clocks=clocks, powered=False, abs0=self.abs0)
             at_zero = calibrate(p, np.zeros(p.n)) if self.cal is None else None  # the factory's 0x35 at pose 0
-            if ball in self.landed:  # the same fall again: where it ended (deterministic)
-                p.restore(*self.landed[ball])
+            fell = (ball, stamp())  # a rebuilt stewart.xml falls anew
+            if fell in self.landed:  # the same fall again: where it ended (deterministic)
+                p.restore(*self.landed[fell])
             else:
                 p.advance(LANDING)
-                self.landed[ball] = p.snapshot()
+                self.landed[fell] = p.snapshot()
             if at_zero is not None:  # the factory: this machine's first fall, read off its encoders, kept
                 self.cal = replace(at_zero, land=p.cranks()[0] - p.q0)
             machine = SimMachine(p, speed=RPM_MAX, cal=self.cal, tim=tim)
@@ -137,7 +139,7 @@ class Live:
             old, self.safety = self.safety, Safety(p.signature)  # refuses a plant built for another space
             if old is not None:  # only once the new one stands (a failure keeps the old session whole)
                 old.close()
-        tau = self.lags[ball] = self.lags.get(ball) or lag(ball)  # fitted once per ball (~1 s)
+        tau = lag(ball)  # fitted once per ball and build (~1 s; balance/scenarios.py)
         self.ball, self.plant, self.host, self.sensor, self.runner, self.motion, self.lag = (
             ball, p, host, sensor, runner, motion, tau)
         self.spec = replace(SPEC, tilt_max=min(SPEC.tilt_max, p.tilt_cap))  # the cap certified at home

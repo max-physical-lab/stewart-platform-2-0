@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from space.jsjson import number
+from space.jsjson import hypot, number
 
 from .legops import DesignScene, extension, of
 from .mesh import T, apply, apply4, az, compose, cylinder, nest, rot_x, rz, translation, verts, wrap
@@ -72,7 +72,7 @@ def built_radius(rig: dict) -> float:
 
 def current_design(rig: dict) -> dict:
     """The built rig's (r, β), the same for every leg, its extension e and plate radius."""
-    d = [{"r": float(np.hypot(m["U"][0], m["U"][1])), "beta": abs(wrap(az(m["U"]) - m["pair"] * DEG)) / DEG}
+    d = [{"r": hypot(m["U"][0], m["U"][1]), "beta": float(abs(wrap(az(m["U"]) - m["pair"] * DEG)) / DEG)}
          for m in layout(rig)]
     if any(abs(x["r"] - d[0]["r"]) > 1e-6 or abs(x["beta"] - d[0]["beta"]) > 1e-6 for x in d):
         raise ValueError(f"legs disagree on the plate design: {d}")

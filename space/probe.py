@@ -34,6 +34,8 @@ REACH = 3.0  # mm: a distance query looks this far past the need, so a pair well
 class Probe:
     def __init__(self, collider):
         C = self.C = collider
+        if getattr(C, "_moved", False):  # its bounds (drift.py, bolted_hit) take a part's slot transform as its mesh's
+            raise ValueError("Probe: a collider with rest transforms (a design variant) is not supported; use check()")
         self.drift = Drift(C)
         n = len(C.pairs)  # per pair, remembered: d (or a lower bound on it), an axis fixed in i's CAD
         self.seen_d = np.full(n, np.nan)  # frame (nan: none), k's placement in i's frame then
