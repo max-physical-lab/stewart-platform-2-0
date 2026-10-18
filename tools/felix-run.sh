@@ -6,6 +6,7 @@
 # products (web/assets, cad/out: this working tree's) are set up as
 # tools/felix-test.sh sets them up, and removed afterwards.
 # Niced (10): the user's live twin (tools/felix-deploy.sh) comes first on felix.
+# SP2_WORKERS: parallel jobs use every core felix has free (space/cores.py).
 set -eu
 (set -o pipefail) 2>/dev/null && set -o pipefail  # a failed tar is a failure
 [ $# -ge 2 ] || { echo "usage: sh tools/felix-run.sh <ref> '<command>' [path …]" >&2; exit 2; }
@@ -34,7 +35,7 @@ ssh_ "$felix" "cd $repo && git fetch -q oscar '+refs/heads/*:refs/runs/$id/*' &&
   && ln -s ~/$repo/node_modules $run/node_modules"
 tar -C "$top" -cf - web/assets cad/out | ssh_ "$felix" "tar -C $run -xf -"
 status=0
-ssh_ "$felix" "cd $run && exec nice -n 10 env PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH sh -c $(q "$cmd")" || status=$?
+ssh_ "$felix" "cd $run && exec nice -n 10 env SP2_WORKERS=\$(sysctl -n hw.ncpu) PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH sh -c $(q "$cmd")" || status=$?
 if [ $# -gt 0 ]; then
   mkdir -p "$back"
   paths=; for f in "$@"; do paths="$paths $(q "$f")"; done

@@ -22,10 +22,13 @@ ASSETS = ["web/assets/model.glb", "web/assets/catalog.json", "web/assets/rig.jso
           "web/assets/servo.json", "web/sim/materials.json", "uv.lock"]
 
 
-def imports(start: str = "design/method/worker.py") -> set[str]:
-    """This repo's modules `start` imports, transitively (at any depth of the
+ROOTS = ("design/method/worker.py", "design/method/evaluator.py")  # the workers, and what the evaluator caches (as the JS's SOURCES)
+
+
+def imports(roots=ROOTS) -> set[str]:
+    """This repo's modules `roots` import (and themselves), transitively (at any depth of the
     code: the worker imports where it uses), by reading their source."""
-    seen, todo = set(), [start]
+    seen, todo = set(), list(roots)
     while todo:
         f = todo.pop()
         if f in seen or not (ROOT / f).exists():
@@ -52,7 +55,7 @@ def imports(start: str = "design/method/worker.py") -> set[str]:
 
 def sources() -> list[str]:
     """Every file an evaluation result depends on: the assets and the Python
-    the workers import from this repo, but KEYS_ONLY."""
+    the workers and the evaluator import from this repo, but KEYS_ONLY."""
     return ASSETS + sorted(imports() - set(KEYS_ONLY))
 
 

@@ -43,6 +43,7 @@ from .modes import Balance
 from .motion import Motion
 from .plan import RPM_MAX, plan_move
 from . import certify, clock, commands, report, world
+from .gate import Gate, admit
 from .runner import Runner
 from .usb import Link
 from .safety import Safety
@@ -64,15 +65,18 @@ class Live:
                  background: bool = False):
         """`seed`: the machine (its magnets, clocks), its USB link and the world's hand, drawn from it;
         `background`: ways out certified off the session thread (host/certify.py)."""
-        self.rig, self._out, self.ball = rig, emit, ball
+        self._out, self.ball = emit, ball  # rig: the server's read of rig.json; the machine is the plant's own (p.rig)
         self.inbox: queue.Queue = queue.Queue()
         self.k = 1.0
         self.cost = None  # this computer's wall s per simulated s of advancing (host/clock.py chunk), kept
-        self.paused = False  # no page watching (host/server.py): simulated time stands still
+        self.gate = Gate()  # shut while no page watches (host/server.py) or the user paused: the thread parks
+        self.still: dict | None = None  # the frame the session parked on, paused (host/clock.py): a page joining sees it
+        self.keep = None  # where it is kept across a server restart (host/snapshot.py; the server's), or not
         self.rng = np.random.default_rng(seed)
         self.motion: Motion | None = None
         self.safety: Safety | None = None  # the motion space (twin/space.py, in this process): built once
-        self.landed = {}  # (ball, build stamp): the state an unpowered machine falls to
+        self.built = None  # the build products (space/scene.py stamp) the kept models below are of
+        self.landed = {}  # per ball: the state an unpowered machine falls to
         self.abs0 = self.rng.uniform(0, 2 * np.pi, 6)  # the machine's: each drive's magnet at pose 0 (0x35)
         self.cal = None  # its factory calibration: measured on its first cold build, kept (host/machine.py calibrate)
         self.certifier = certify.Certifier(background)
@@ -92,13 +96,17 @@ class Live:
         inline certifier (background=False: tests, recordings) a way out being
         walked too (4–16 s), the server's runs in the background."""
         self._stop.set()
+        self.certifier.cancel("the session stopped")  # before a parked walk wakes: it stops at once
+        self.gate.close()  # a parked thread (and walk) wakes to see it
         if self.thread.is_alive():
             self.thread.join()
         self.certifier.close()
 
     def command(self, msg, page=None) -> None:
-        """A command from `page` (its answers go to it alone)."""
-        self.inbox.put((page, msg))
+        """A command from `page` (its answers go to it alone): Pause and Resume act at once, and
+        while paused only some are taken (host/gate.py admit)."""
+        if admit(self, msg, page):
+            self.inbox.put((page, msg))
 
     def emit(self, msg: dict) -> None:
         if not self._stop.is_set():  # a stopped session says nothing more
@@ -115,33 +123,36 @@ class Live:
             raise ValueError(f"ball {ball!r}: one of {list(BALLS)}")
         self.certifier.cancel("the machine was rebuilt")  # a restart (host/clock.py): its way out is moot
         clocks, tim = machine_clocks(self.rng)  # each drive's and the G474's own
+        built = stamp()  # before the plant reads stewart.xml: a build that lands meanwhile is the next one's
+        same = built == self.built  # else a rebuilt machine: its fall, calibration and motion models anew
+        landed, cal, motion = (self.landed, self.cal, self.motion) if same else ({}, None, None)
         if powered:
             p = Plant(ball, clocks=clocks, abs0=self.abs0)
             machine = SimMachine(p, speed=RPM_MAX, tim=tim)
         else:  # the factory calibration knows the landing pose (controller-g474.md §6 step 3)
             p = Plant(ball, clocks=clocks, powered=False, abs0=self.abs0)
-            at_zero = calibrate(p, np.zeros(p.n)) if self.cal is None else None  # the factory's 0x35 at pose 0
-            fell = (ball, stamp())  # a rebuilt stewart.xml falls anew
-            if fell in self.landed:  # the same fall again: where it ended (deterministic)
-                p.restore(*self.landed[fell])
+            at_zero = calibrate(p, np.zeros(p.n)) if cal is None else None  # the factory's 0x35 at pose 0
+            if ball in landed:  # the same fall again: where it ended (deterministic)
+                p.restore(*landed[ball])
             else:
                 p.advance(LANDING)
-                self.landed[fell] = p.snapshot()
+                landed = {**landed, ball: p.snapshot()}
             if at_zero is not None:  # the factory: this machine's first fall, read off its encoders, kept
-                self.cal = replace(at_zero, land=p.cranks()[0] - p.q0)
-            machine = SimMachine(p, speed=RPM_MAX, cal=self.cal, tim=tim)
+                cal = replace(at_zero, land=p.cranks()[0] - p.q0)
+            machine = SimMachine(p, speed=RPM_MAX, cal=cal, tim=tim)
         host = Host(p.rig, RATE)
         sensor = Sensor(p)
         link = Link(np.random.default_rng(self.rng.integers(2**63)), (tim[0], p.t + tim[1]), machine.status())
         runner = Runner(host, machine, sensor, link=link)  # the PC's tick and USB as on the real machine
-        motion = self.motion or Motion(self.rig, RATE)  # its models take a second: kept
+        motion = motion or Motion(p.rig, RATE)  # its models take a second: kept while the build is
+        tau = lag(ball)  # fitted once per ball and build (~1 s; balance/scenarios.py)
         if self.safety is None or self.safety.space.srv.signature != p.signature:  # npm run space since: anew
             old, self.safety = self.safety, Safety(p.signature)  # refuses a plant built for another space
             if old is not None:  # only once the new one stands (a failure keeps the old session whole)
                 old.close()
-        tau = lag(ball)  # fitted once per ball and build (~1 s; balance/scenarios.py)
         self.ball, self.plant, self.host, self.sensor, self.runner, self.motion, self.lag = (
             ball, p, host, sensor, runner, motion, tau)
+        self.built, self.landed, self.cal = built, landed, cal
         self.spec = replace(SPEC, tilt_max=min(SPEC.tilt_max, p.tilt_cap))  # the cap certified at home
         motion.plan = None
         motion.filter.reset(np.zeros(6))

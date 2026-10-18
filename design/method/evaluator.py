@@ -77,7 +77,7 @@ class Evaluator(EvalRays):
     def ray_key(self, dk, L, d) -> list:
         lv = self.levels[L]
         return ["ray", dk, r9v(d), lv["refine"], self.half, self.clear, lv["method"], lv.get("verify"),
-                digest(lv["pairs"]) if lv.get("pairs") else None]
+                digest(lv["pairs"]) if lv.get("pairs") is not None else None]  # [] too (as the JS)
 
     def set_pairs(self, L, pairs):
         """A level's rays checked on the deciding part pairs only (funnel proxy)."""

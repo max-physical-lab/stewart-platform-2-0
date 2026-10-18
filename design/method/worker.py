@@ -89,7 +89,9 @@ def _home(x, clear):
 
 
 class _Sub:
-    """The collider checked on the deciding part pairs only (the proxy level)."""
+    """The collider checked on the deciding part pairs only (the proxy level).
+    A pair naming a part this design lacks (crank/extension_study exists only
+    past the built e) decides nothing here, as in the JS."""
 
     def __init__(self, C, pairs):
         from .pairs import strip  # noqa: PLC0415
@@ -143,7 +145,7 @@ def _run(task):
         return {"home": _home(x, task["clear"]), "plateRadius": d.plate_radius}
     if kind == "rays":
         h = _home(x, task["clear"])
-        C = _sub(x, task["pairs"]) if task.get("pairs") else _collider(x)
+        C = _sub(x, task["pairs"]) if task.get("pairs") is not None else _collider(x)  # [] (as the JS): no pair decides
         o = {"refine": task["refine"], "half": task["half"], "clear": task["clear"]}
 
         def ray(dr):

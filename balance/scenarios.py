@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import threading
 from dataclasses import replace
 from pathlib import Path
 
@@ -65,15 +66,19 @@ NAMED = {
     "level": {"kind": "level", "level": [1.5, -1.0]},
 }
 
-_LAG = {}  # (ball, the build products' stamp) -> tau: a rebuilt stewart.xml is fitted anew
+_LAG: dict[tuple, float] = {}  # (ball, the build products' stamp) -> tau: a rebuilt stewart.xml is fitted anew
+_LAG_LOCK = threading.Lock()  # the live session's thread and the /api/ runs' fit concurrently
 
 
 def lag(ball: str) -> float:
-    key = (ball, stamp())
-    if key not in _LAG:
-        _LAG.clear()  # an older build's lags are never asked again
-        _LAG[key] = fit_lag(lambda: Plant(ball))["tau"]
-    return _LAG[key]
+    built = stamp()  # before the plant reads stewart.xml
+    with _LAG_LOCK:  # one fit per (ball, build), whoever asks
+        tau = _LAG.get((ball, built))
+        if tau is None:
+            tau = _LAG[ball, built] = fit_lag(lambda: Plant(ball))["tau"]
+            for k in [k for k in _LAG if k[1] != built]:
+                del _LAG[k]  # an older build's: never asked again
+    return tau
 
 
 def run(case: dict, ball: str = "golf", camera: CameraSpec = CameraSpec(), kf: KFSpec = KFSpec(),

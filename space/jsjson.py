@@ -98,11 +98,13 @@ def hypot(*xs) -> float:
     hypot can differ in the last bits, and a built value the JS printed
     (a study's spec, its hash) must come out the same."""
     a = [abs(float(x)) for x in xs]
-    m = max(a, default=0.0)
-    if math.isinf(m):
+    if any(math.isinf(x) for x in a):  # V8's order: an infinity wins over a NaN
         return math.inf
-    if m == 0 or math.isnan(m):
-        return m
+    if any(math.isnan(x) for x in a):
+        return math.nan
+    m = max(a, default=0.0)
+    if m == 0:
+        return 0.0
     s = c = 0.0
     for x in a:
         n = x / m
