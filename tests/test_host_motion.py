@@ -108,7 +108,7 @@ def test_a_full_speed_move_runs_on_the_machine_without_saturating(dyn):
 
 def _stream_run(dyn_rig, target, seconds=2.0, start=None, w_from=0.0) -> dict:
     """The filter's own motion, read through the joint-space budget it enforces:
-    every crank rate within W and every motor acceleration within its room —
+    every crank rate within W and every drive's catch-up peak within its room —
     exactly for the budget it last evaluated (worst), and within the refresh
     lag for the budget at the pose itself (true; every 4th tick)."""
     b, truth = StreamBudget(Dynamics(dyn_rig), RATE), StreamBudget(Dynamics(dyn_rig), RATE)
@@ -131,8 +131,8 @@ def _stream_run(dyn_rig, target, seconds=2.0, start=None, w_from=0.0) -> dict:
         if j * dt >= w_from:
             worst_w = max(worst_w, share(used[-1].J, w, b.W))
             true_w = max(true_w, share(here.J, w, b.W)) if here else true_w
-        worst_a = max(worst_a, share(used[-1].A, acc, used[-1].room))
-        true_a = max(true_a, share(here.A, acc, here.room)) if here else true_a
+        worst_a = max(worst_a, float(np.max(used[-1].peak(acc) / used[-1].room)))
+        true_a = max(true_a, float(np.max(here.peak(acc) / here.room))) if here else true_a
         over = max(over, float(np.max(np.sign(target) * (y - target))))
         x, v = y, w
     return {"x": x, "worst_w": worst_w, "worst_a": worst_a, "true_w": true_w, "true_a": true_a, "over": over}
@@ -160,7 +160,8 @@ def test_the_catch_up_is_the_drives_own(dyn):
     pose = [20, 20, 30, 10, -10, 15]
     B = budget(dyn, RATE)
     Jr = B.per_torque * dyn.model(pose)["M"] / B.ratio
-    H, (p, _) = catch_up(dyn.servo, Jr), load()
+    (V, y), (p, _) = catch_up(dyn.servo, Jr), load()
+    H = np.einsum("ik,tk,jk->tij", V, y, V)
     for acc in ([300, -200, 150, 0, -250, 100], [1, 1, 1, 1, 1, 1]):
         acc, dt = np.array(acc, float), p["dt"]
         drives = [Servo(dict(p), td=0.0) for _ in acc]

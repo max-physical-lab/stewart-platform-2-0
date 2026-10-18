@@ -163,21 +163,25 @@ def plan_move(dyn: Dynamics, rate: float, start, end, speed: float = 1.0) -> Pla
 @dataclass(frozen=True)
 class Local:
     """The budget at one pose: J crank rate per pose rate, A motor acceleration
-    per pose acceleration (= per_torque·M·J), K = H(t)·A the drives' α_cmd
-    over time after a step to that acceleration (catch_up), room per leg
-    (rad/s²: half the ceiling at W, less gravity)."""
+    per pose acceleration (= per_torque·M·J), the drives' catch-up modes
+    (V, y: catch_up) with VA = Vᵀ·A, room per leg (rad/s²: half the ceiling
+    at W, less gravity)."""
     J: np.ndarray
     A: np.ndarray
-    K: np.ndarray  # (samples, n, n)
+    V: np.ndarray
+    y: np.ndarray  # (samples, n)
+    VA: np.ndarray
     room: np.ndarray
 
     def peak(self, a) -> np.ndarray:
-        """Each drive's peak |α_cmd| (rad/s²) after a step to pose acceleration a."""
-        return np.maximum(np.abs(self.A @ a), np.abs(self.K @ a).max(axis=0))
+        """Each drive's peak |α_cmd| (rad/s²) after a step to pose acceleration
+        a: max over t of |H(t)·A·a| = |V·(y(t) ∘ Vᵀ·A·a)|, and the steady |A·a|."""
+        return np.maximum(np.abs(self.A @ a), np.abs((self.y * (self.VA @ a)) @ self.V.T).max(axis=0))
 
 
-def catch_up(servo: dict, Jr, ff: float = 0.0, periods: float = 3, samples: int = 600) -> np.ndarray:
-    """The servo's catch-up H(t), (samples, n, n): α_cmd(t) = H(t)·α_ss after
+def catch_up(servo: dict, Jr, ff: float = 0.0, periods: float = 3,
+             samples: int = 600) -> tuple[np.ndarray, np.ndarray]:
+    """The servo's catch-up (V, y): H(t) = V·diag(y(t))·Vᵀ, α_cmd(t) = H(t)·α_ss after
     the reference acceleration steps (a stream step: a new target from rest
     or from cruise, the speed cap), α_ss = Jr·a the steady command. The
     legs' loops couple through Jr, the motor-side inertia (in J0, rotor
@@ -187,12 +191,14 @@ def catch_up(servo: dict, Jr, ff: float = 0.0, periods: float = 3, samples: int 
     answers the step as G(s) = (b1·s + b0)/(s² + 2σ·s + b0), b0 = KV·KP/λ,
     b1 = KV·FF/λ, σ = KV/(2λ),
         y(t) = 1 − e^(−σt)·(cos ωd·t + (σ − b1)/ωd·sin ωd·t),
-    so H = V·diag(y)·Vᵀ → I: the lag the loop must open to follow, it opens
-    by overshooting. Sampled over `periods` damped periods of the slowest
+    so H → I: the lag the loop must open to follow, it opens by
+    overshooting (peak 1.25–1.41× the steady command over the workspace). Sampled over `periods` damped periods of the slowest
     mode (a period shrinks a swing ≥ 5× at λ ≤ 3.2). The host's F5 acc = 0
-    (host/machine.py ACC) holds the drive's ṙ at 0: FF idles, ff = 0. Delay
-    and the reference staircase do not enter (the delay acts before the
-    loop; the staircase is the chatter)."""
+    (host/machine.py ACC) holds the drive's ṙ at 0: FF idles, ff = 0. The
+    staircase is the chatter (budgeted apart); a delay common to all legs
+    acts before the loop, but the legs' own (−0.09 … +0.90 ms, balance/can.py)
+    shift the modes' inputs apart: up to 3.6 % over the room (3 poses × 200
+    directions), inside TORQUE_SHARE's skew headroom."""
     lam, V = np.linalg.eigh(np.atleast_2d(np.asarray(Jr, float)))
     b0, b1, sig = servo["kv"] * servo["kp"] / lam, servo["kv"] * ff / lam, servo["kv"] / (2 * lam)
     if not (lam > 0).all() or not (sig * sig < b0).all():
@@ -200,7 +206,7 @@ def catch_up(servo: dict, Jr, ff: float = 0.0, periods: float = 3, samples: int 
     wd = np.sqrt(b0 - sig * sig)
     t = np.linspace(0, periods * 2 * np.pi / wd.min(), samples + 1)[1:, None]
     y = 1 - np.exp(-sig * t) * (np.cos(wd * t) + (sig - b1) / wd * np.sin(wd * t))
-    return np.einsum("ik,tk,jk->tij", V, y, V)
+    return V, y
 
 
 class StreamBudget:
@@ -237,5 +243,5 @@ class StreamBudget:
         if not (room > 0).all():
             raise ValueError(f"gravity alone exceeds the acceleration budget at {list(pose)}")
         A = self.B.per_torque * m["M"] @ J
-        H = catch_up(self.dyn.servo, self.B.per_torque * m["M"] / self.B.ratio)
-        return Local(J, A, H @ A, room)
+        V, y = catch_up(self.dyn.servo, self.B.per_torque * m["M"] / self.B.ratio)
+        return Local(J, A, V, y, V.T @ A, room)
