@@ -216,6 +216,8 @@ class Limits:
         """violations()[0], or None: the scan compiled (_any), the stop built by violations."""
         q = np.ascontiguousarray(leg_q, float)
         sl = np.ascontiguousarray(slack, float) if slack is not None else q
+        if q.shape != self._rows.shape[1:3] or sl.shape != q.shape or not np.isfinite(q).all():
+            return next(iter(self.violations(leg_q, partners, slack)), None)  # off the tables' shape: as it was
         if not _any(q, sl, slack is not None, self._rows, bool(partners and self.extra)):
             return None
         return self.violations(leg_q, partners, slack)[0]

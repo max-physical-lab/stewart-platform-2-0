@@ -102,19 +102,6 @@ class Probe:
     def _rel(self, R, t, i, k):
         return R[i].T @ R[k], R[i].T @ (t[k] - t[i])
 
-    def far(self, pairs, R, t) -> np.ndarray:
-        """Per pair, its remembered distance less how far part k has moved in
-        i's frame since (its bounding sphere); -inf where nothing is remembered."""
-        I, K = self.C.I[pairs], self.C.K[pairs]
-        Rn = np.swapaxes(R[I], -1, -2) @ R[K]
-        tn = np.einsum("nji,nj->ni", R[I], t[K] - t[I])
-        c = self.c_whole[K]
-        Rm, tm = self.seen_R[pairs], self.seen_t[pairs]
-        tr = np.clip((np.einsum("nij,nij->n", Rn, Rm) - 1) / 2, -1, 1)
-        d = np.linalg.norm(np.einsum("nij,nj->ni", Rn - Rm, c) + tn - tm, axis=1) + self.r_whole[K] * np.arccos(tr)
-        out = self.seen_d[pairs] - d
-        return np.where(np.isnan(out), -np.inf, out)
-
     def remember(self, n, d, axis, R, t):
         i, k = self.C.pairs[n][:2]
         self.seen_d[n] = d

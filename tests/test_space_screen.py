@@ -78,6 +78,8 @@ def test_the_screen_hands_the_meshes_what_the_chain_did():
             seen[1][q] = v / np.linalg.norm(v)
         order, base = np.arange(n, dtype=np.int64), rng.choice([0.0, 1.5], n)
         far = np.where(rng.random(n) < 0.3, rng.uniform(-5, 50, n), -np.inf)
+        edge = rng.random(n) < 0.2  # on the pads' own sum, b + (pi + pk): an ulp from b + pi + pk
+        far[edge] = base[edge] + (pad[I] + pad[K])[edge]
         ref = [a.copy() for a in seen]
         want = _chain(order, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, *ref)
         got, more, at = [], np.empty(n), 0
@@ -89,6 +91,35 @@ def test_the_screen_hands_the_meshes_what_the_chain_did():
         assert all(np.array_equal(a, b, equal_nan=True) for a, b in zip(seen, ref))
         handed += len(got)
     assert 0 < handed < 300 * n  # both ways taken
+
+
+def test_the_screen_clears_on_the_pads_sum_as_the_chain_did():
+    """far on b + (pi + pk), an ulp under full's (b + pi) + pk, with tiny pads
+    (the pieces' bounds above them) and overlapping hulls (no slab): the chain
+    cleared it on more = the pads' sum (review of 1d7a645)."""
+    rng = np.random.default_rng(3)
+    hulls = [rng.normal(0, 10, (20, 3)) for _ in range(2)]
+    H, off = np.ascontiguousarray(np.concatenate(hulls)), np.array([0, 20, 40], np.int64)
+    pn, pc, pr = np.full(2, 4, np.int64), np.ascontiguousarray(np.stack([h[:4] for h in hulls])), np.full((2, 4), 3.0)
+    I, K, order, w, tried = np.array([0], np.int64), np.array([1], np.int64), np.array([0], np.int64), nbscreen.scratch(), 0
+    for _ in range(400):
+        R0, t0 = [_rot(rng.normal(0, 1, 3)) for _ in range(2)], rng.normal(0, 1, (2, 3))
+        R, t = np.empty((NS, 2, 3, 3)), np.empty((NS, 2, 3))
+        for s in range(NS):
+            for p in range(2):
+                R[s, p] = R0[p] @ (_rot(rng.normal(0, 1e-3, 3)) if s else np.eye(3))
+                t[s, p] = t0[p] + (rng.normal(0, 0.05, 3) if s else 0)
+        pad = rng.uniform(0, 1e-4, 2)
+        if not 1.5 + (pad[0] + pad[1]) < (1.5 + pad[0]) + pad[1]:
+            continue
+        tried += 1
+        base, far, rr = np.array([1.5]), np.array([1.5 + (pad[0] + pad[1])]), np.zeros(2)
+        seen = [np.full(1, np.nan), np.full((1, 3), np.nan), np.zeros((1, 3, 3)), np.zeros((1, 3))]
+        want = _chain(order, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, *[a.copy() for a in seen])
+        more = np.empty(1)
+        at = nbscreen.screen(order, 0, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, GILBERT, *seen, more, w)
+        assert ([(0, more[0])] if at < 1 else []) == want
+    assert tried > 10
 
 
 def _blob(rng, n, c):

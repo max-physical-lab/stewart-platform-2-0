@@ -89,8 +89,11 @@ def screen(order, start, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, gil
         rel_into(R, t, i, k, Rr, tr, d, 1, R.shape[0])
         r = max(rr[i], rr[k])
         # more = min(pads, k's pieces in i's frame, i's in k's): the pair is clear if far or s0 ≥ base + more,
-        # i.e. (b + · is monotone, and both are short of b + pads here) if one of them ≥ b + either bound
-        top = max(fa, s0)
+        # i.e. (b + · is monotone) if one of them ≥ b + any of the three (b + (pi + pk) is not full's
+        # (b + pi) + pk: they differ by an ulp), the second piece bound only if the others do not clear
+        top, ps = max(fa, s0), pad[i] + pad[k]
+        if top >= b + ps:
+            continue
         w1 = within_w(pc, pr, pn, i, k, Rr, tr, b, r, wk)
         if top >= b + w1:
             continue
@@ -98,7 +101,7 @@ def screen(order, start, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, gil
         w2 = within_w(pc, pr, pn, k, i, Ri, ti, b, r, wk)
         if top >= b + w2:
             continue
-        m = min(pad[i] + pad[k], w1, w2)
+        m = min(ps, w1, w2)
         a, ok = separate(H, off, i, k, Rr[0], tr[0], gilbert)
         if ok:
             h0, h1 = slab_w(H, off, i, k, a, Rr, tr, r, wk)
@@ -116,8 +119,8 @@ def screen(order, start, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, gil
 def far(order, I, K, R, t, c, r, seen_d, seen_R, seen_t, out):
     """Per pair in order: its remembered distance less how far part k (its
     sphere c, r) has moved in i's frame since -> out (−inf: nothing
-    remembered). A lower bound on the distance now (Probe.far's numpy sums
-    in another order: the memory only skips work)."""
+    remembered). A lower bound on the distance now (the turn's chord ≤ r·θ;
+    5834cd7 summed it in numpy, in another order: the memory only skips work)."""
     for at in range(len(order)):
         n = order[at]
         i, k = I[n], K[n]
