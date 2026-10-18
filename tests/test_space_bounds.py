@@ -120,13 +120,16 @@ def test_two_triangles_closest_points_are_coals():
             assert gap == pytest.approx(res.min_distance, abs=1e-9)
 
 
-def _least(e, rho, base):
+def _least(e, rho, base, need=False):
     R, t = [], []
     for w in nbfall.W:  # each state: e·w[:3] of translation, the turn e/ρ·w[3:] about C
         om = e / rho * w[3:]
         S = _rot(om, np.linalg.norm(om)) if om.any() else np.eye(3)
         R.append(S), t.append(C - S @ C + e * w[:3])
     T = nbtree.pack([nbtree.build(*U), nbtree.build(*BLOCK)])
+    if need:  # the full walk started from the early one's bound (a probe's need)
+        return nbtree.need(*T[:7], T[7][1], T[7][0], np.ascontiguousarray(R), np.ascontiguousarray(t), base, 0.0,
+                           len(T[1]) - T[7][1])
     return nbtree.least(*T[:7], T[7][1], T[7][0], np.ascontiguousarray(R), np.ascontiguousarray(t), base, False, 0.0,
                         len(T[1]) - T[7][1], np.empty(2, np.int64))
 
@@ -137,11 +140,12 @@ def test_the_trees_bound_the_distance_over_the_ball_where_the_hulls_cannot(e):
     from each arm: the trees' bound stays under the distance anywhere in the
     ball, and is short of 1.5 exactly where the ball brings them closer."""
     rho = 20.0  # turns large enough to matter on a 22 mm block
-    low, true = _least(e, rho, 1.5), _ball_distance(e, rho)
-    if low == math.inf:  # every node pair clears 1.5: certified
-        assert true >= 1.5
-    else:  # the slide e, less the turn's curvature share (the block's arc off its tangent, ~r·θ²/2)
-        assert low <= true < 1.5 and 2 - e - 0.1 < low < 2 - e
+    true = _ball_distance(e, rho)
+    for low in (_least(e, rho, 1.5), _least(e, rho, 1.5, need=True)):
+        if low == math.inf:  # every node pair clears 1.5: certified
+            assert true >= 1.5
+        else:  # the slide e, less the turn's curvature share (the block's arc off its tangent, ~r·θ²/2)
+            assert low <= true < 1.5 and 2 - e - 0.1 < low < 2 - e
 
 
 def _ball_w(n, seed=0):

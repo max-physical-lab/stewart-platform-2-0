@@ -33,6 +33,7 @@ from scipy.spatial import ConvexHull, QhullError
 
 from . import nbgeom as nb
 from . import nbtree
+from .ik import njit
 from .nbfall import NS
 
 LEG = re.compile(r"legs/leg_(\d)/")  # a part its leg's joints carry
@@ -78,6 +79,19 @@ def hull_points(V) -> np.ndarray:
     return H if ok else V
 
 
+@njit()
+def _gather(R0, t0, R, t, slot, outR, outt):
+    """Each part's placement at the pose's state (R0 slots×3×3, t0) and the
+    ball's (R B×slots×3×3, t) -> outR (B+1)×parts×3×3, outt (filled): a copy."""
+    for n in range(R.shape[0] + 1):
+        for p in range(len(slot)):
+            s = slot[p]
+            for a in range(3):
+                outt[n, p, a] = t0[s, a] if n == 0 else t[n - 1, s, a]
+                for b in range(3):
+                    outR[n, p, a, b] = R0[s, a, b] if n == 0 else R[n - 1, s, a, b]
+
+
 class Drift:
     def __init__(self, collider):
         self.C, self.parts = collider, collider.parts
@@ -108,11 +122,12 @@ class Drift:
     def at_ball(self, st, R, t, ratio):
         """at, the ball's other states as slot arrays (R B×slots×3×3, t B×slots×3:
         space/platform.py Placement.ball_states)."""
-        slot = self.C.slot
-        self.R = np.concatenate([st.R[slot][None], R[:, slot]])  # NS×parts×3×3
-        self.t = np.concatenate([st.t[slot][None], t[:, slot]])
-        if len(self.R) != NS:  # the kernels' scratch (nbscreen, nbgeom) holds NS states
-            raise ValueError(f"Drift: {len(self.R)} states, want the pose and its ball's {NS - 1}")
+        if len(R) + 1 != NS:  # the kernels' scratch (nbscreen, nbgeom) holds NS states
+            raise ValueError(f"Drift: {len(R) + 1} states, want the pose and its ball's {NS - 1}")
+        slot = self.C.slot  # scalar copies: numpy's gather and concatenate, and numba's 3×3 slice copies, ~4x slower
+        self.R, self.t = np.empty((NS, len(slot), 3, 3)), np.empty((NS, len(slot), 3))
+        _gather(np.ascontiguousarray(st.R, float), np.ascontiguousarray(st.t, float), np.ascontiguousarray(R, float),
+                np.ascontiguousarray(t, float), np.asarray(slot, np.int64), self.R, self.t)
         self.rr = np.where(self.leg >= 0, np.asarray(ratio, float)[np.maximum(self.leg, 0)], 0.0)
         self._rels = {}
         self.pad = nb.pads(self.R, self.t, self.c_whole, self.r_whole, self.rr, self.group)
@@ -165,8 +180,8 @@ class Drift:
                               int(leaf[0]), int(leaf[1]))
 
     def least_later(self, i, k, base: float):
-        """least(i, k, base, early=False) for this ball, computed when called
+        """The trees over every leaf pair (nbtree.need) for this ball, computed when called
         (the placements kept): only a stop that is reported needs it."""
         R, t = (a.copy() for a in self.rel(i, k))
         T, ka, ib, rr, nk = self.T, self.T[7][k], self.T[7][i], self._rr(i, k), int(self.nodes[k])
-        return lambda: nbtree.least(*T[:7], ka, ib, R, t, float(base), False, rr, nk, np.empty(2, np.int64))
+        return lambda: nbtree.need(*T[:7], ka, ib, R, t, float(base), rr, nk)

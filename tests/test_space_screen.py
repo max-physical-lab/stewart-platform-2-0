@@ -144,6 +144,8 @@ def test_the_trees_early_walk_decides_as_the_full_one():
                 full = nbtree.least(*T[:7], T[7][1], T[7][0], R, t, base, False, rr, nk, np.empty(2, np.int64))
                 early = nbtree.least(*T[:7], T[7][1], T[7][0], R, t, base, True, rr, nk, leaf)
                 assert (early < base) == (full < base) and early >= full
+                nd = nbtree.need(*T[:7], T[7][1], T[7][0], R, t, base, rr, nk)  # started from early's bound
+                assert (nd < base) == (full < base) and nd <= early  # its pruning is not full's: either may be lower
                 seen = nbtree.witness(*T[:7], T[7][1], T[7][0], R, t, base, rr, leaf[0], leaf[1])
                 assert seen == (early < base)  # the leaf it stopped at witnesses it
                 for la, lb in zip(rng.integers(T[7][1], len(T[1]), 20), rng.integers(0, T[7][1], 20)):

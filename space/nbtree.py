@@ -3,8 +3,9 @@ ball (space/drift.py tree): each part's triangles in a binary tree of
 spheres (split at the median of their centroids), the two trees walked
 together with k carried in i's frame (the NS states of space/nbfall.py). A pair of nodes is
 clear when their spheres stay base apart however far k's sphere is carried
-(nbgeom carry), or when a slab along their hulls' own axis (Gilbert, here)
-does, vertex by vertex (nbgeom lowest); otherwise the larger node splits.
+(nbgeom carry), when the hulls' gap along a step of Gilbert's search (here)
+less that carry does, or when a slab along the axis it ends at does, vertex
+by vertex (nbgeom lowest); otherwise the larger node splits.
 Two leaves (one triangle each) that neither clears give their bound: the
 least such bound is the pair's, a lower bound on its distance anywhere in
 the ball to second order (each point's own motion bounded: space/nbfall.py
@@ -24,7 +25,7 @@ from .nbgeom import _mtv, _mv, carry, lowest_w, spin, work
 from .nbtri import tri_tri
 
 LEAF = 1  # triangles per leaf
-SLAB = 64  # points per node at most for the slab test (larger nodes: spheres only)
+SLAB = 256  # points per node at most for the hulls' tests (larger: spheres only); 64: passes 25 % slower, 1024: 30 %
 STEPS = 40  # Gilbert steps
 
 
@@ -184,6 +185,22 @@ def _splits_a(left, r, a, b):
 
 @njit()
 def least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early, rr, nk, leaf):
+    """_least from no bound yet (see there)."""
+    return _least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early, rr, nk, leaf, math.inf)
+
+
+@njit()
+def need(P, lo, hi, left, right, c, r, ka, ib, R, t, base, rr, nk):
+    """least(early=False), its branch and bound started from the first short
+    leaf's own bound (the early walk's): the same leaves' bounds, cleared
+    sooner (a probe's need: space/probe.py Later)."""
+    leaf = np.empty(2, np.int64)
+    first = _least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, True, rr, nk, leaf, math.inf)
+    return _least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, False, rr, nk, leaf, first)
+
+
+@njit()
+def _least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early, rr, nk, leaf, best):
     """Trees ka (k's root, carried by R, t: k in i's frame, NS states; nk its
     node count) and ib (i's root, held) -> a lower bound on their distance
     over the ball, inf where every node pair clears base (early: the first
@@ -198,7 +215,7 @@ def least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early, rr, nk, leaf)
     A, nn, w, memo = np.empty((3, 3)), np.empty(3), work(), np.full(nk, math.nan)
     sw = spin(R, f, g, h, rr)
     stack = np.empty((256, 2), np.int64)
-    stack[0, 0], stack[0, 1], top, best = ka, ib, 1, math.inf
+    stack[0, 0], stack[0, 1], top = ka, ib, 1
     while top:
         top -= 1
         a, b = stack[top, 0], stack[top, 1]
@@ -207,6 +224,8 @@ def least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early, rr, nk, leaf)
             ca = memo[a - ka] = carry(R, t, c[a], r[a], sw, f, g, h, rr)
         lim = min(base, best)  # a node pair whose bound reaches the least so far holds nothing under it
         low = _judge(P, lo, hi, left, c, r, a, b, R, t, lim, rr, ca, x, A, nn, w)
+        if math.isnan(low):  # unreachable below ratio 1 (carry finite); never a clearance, never the least
+            low = -math.inf
         if low >= lim:
             continue
         if left[a] < 0 and left[b] < 0:
