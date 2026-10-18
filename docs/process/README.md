@@ -203,3 +203,5 @@
 | 187 | ![](187-control-desk-move-cranks.jpg) | Move 模式：Target 視窗含速度與 Go（arrived、規劃 T），Collision 出現；Cranks 檢視六腿各一色、以各自方向畫，±極限色帶 −141° / 84.5° 來自 motion_space.json |
 | 188 | ![](188-control-desk-phone.jpg) | 手機 375×812：頂部列四行（無名稱與 Reset layout，? 說明仍在），模型留在上半，視窗在下半單欄捲動（不能拖），覆蓋視角方塊 |
 | 189 | ![](189-control-desk-dark-script.jpg) | 深色主題、Script 模式（Script 視窗取代 Target／Collision）；卡片、面板、系統列三種表面在深色下仍分得開 |
+| 190 | ![](190-perf-batching-pick-same.jpg) | 合批前（左，main 31d1162）與合批後（右）的 control 頁，同一個點選路徑：點到 `legs/leg_4/rod/end_plate_b` → Isolate（其餘零件 ghost 0.12）。被選零件發光、其餘半透明、卡片內容逐項相同；整頁逐像素比對只有頂部列的即時數字與 ghost 和實體重合處的 z-fighting 不同（兩邊都有，來自即時模擬的微小差異）。draw call 每幀 1332 → 220 |
+| 191 | ![](191-perf-batching-colorize-same.jpg) | agent 頁 `twin.colorize('legs/leg_0', 0.15)`：合批前（左）與後（右）逐像素最大差 5/255（0.002 % 像素 > 2）。上色或透明的零件所在的那一批改畫原零件，其餘批照舊合併；`twin.reset()` 後全部合回（restore 案例：0.0015 % 像素 > 8，散落在共面零件的邊上） |

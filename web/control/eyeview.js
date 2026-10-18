@@ -14,6 +14,7 @@
 // fine while nothing outside the model casts a shadow (ghost, heat: none).
 import { el } from './ui.js';
 
+const SHOT_MS = 29; // a moving model is shot at most this often: every other frame at 60 Hz
 export const FOV_RANGE = [30, 150]; // deg across the spec's axis: a pinhole past ~150 is all stretched corners
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -42,7 +43,9 @@ export function eyeView(app, { onFov = () => {} } = {}) {
   const spec = el('button', { class: 'btn', title: `back to the lens spec, ${cam.fov_deg}°` }, 'spec');
   const fov = el('label', { class: 'eyecam-fov' }, el('span', {}, `FOV ${cam.fov_axis.slice(0, 4)}`), slider, out, spec);
 
-  let dirty = true, on = true, sky, ink, font; // the theme's: the picture's sky, the mark's color and font
+  // dirty: draw at the next main draw (shown, resized, theme, FOV); stale: the
+  // mark changed, or the last shot was over a shadow map not yet redrawn
+  let dirty = true, stale = false, on = true, sky, ink, font; // the theme's: the picture's sky, the mark's color and font
   const theme = () => {
     sky = token('--stage-sky') || '#e6e7e3';
     ink = token('--sky') || '#7cc3ee';
@@ -85,16 +88,29 @@ export function eyeView(app, { onFov = () => {} } = {}) {
   window.addEventListener('resize', fit); // DPR (zoom, another screen)
 
   // Inside every main draw. The camera is fixed to the frame, so its picture
-  // only changes when the model moved (the shadow map's dirty flag says so:
-  // look/stage.js moved()), the window or the theme changed, or it opened.
+  // only changes when the model moved (look/stage.js version()), the mark
+  // did, the window or the theme changed, or it opened. A moving model is
+  // shot at most every SHOT_MS, and not in a draw that also redraws the
+  // shadow map (the two share out the frames); a held-back shot asks for a
+  // later draw, so the last pose is always shown, with its shadow.
   const vp = new THREE.Vector4(), sc = new THREE.Vector4(), px = new THREE.Vector4();
   const clear = new THREE.Color(), black = new THREE.Color(0);
   const glowing = []; // a picked part's emissive (pick.js): a UI highlight, not in the shot
+  let shot = -1, last = -Infinity; // the model's version in the last shot, and when
   v.addPass(() => {
     const buf = renderer.domElement, dpr = renderer.getPixelRatio();
     // a window with no pixels (a hidden tab or pane): nothing to copy from, draw when it has some
-    if (!on || !canvas.width || !buf.width || !buf.height || !(dirty || renderer.shadowMap.needsUpdate)) return;
+    if (!on || !canvas.width || !buf.width || !buf.height) return;
+    const version = v.stage.version(), now = performance.now(), since = now - last;
+    if (!dirty) {
+      if (!stale && version === shot) return;
+      const hold = since < SHOT_MS ? SHOT_MS - since : renderer.shadowMap.needsUpdate && since < 2 * SHOT_MS ? 1 : 0;
+      if (hold) { v.later(hold); return; }
+    }
     dirty = false;
+    stale = v.stage.shadowStale(); // shot over a shadow map not yet redrawn: again once it is
+    shot = version;
+    last = now;
     const w = Math.min(canvas.width, buf.width), h = Math.min(canvas.height, buf.height);
     const hidden = scene.children.filter((o) => o.visible && o !== parts.root && !o.isLight && !o.userData.inShot);
     for (const o of hidden) o.visible = false;
@@ -163,7 +179,8 @@ export function eyeView(app, { onFov = () => {} } = {}) {
     mark(m) {
       if (m === seen || (m && seen && m[0] === seen[0] && m[1] === seen[1])) return;
       seen = m;
-      redraw();
+      stale = true;
+      v.render();
     },
   };
 }

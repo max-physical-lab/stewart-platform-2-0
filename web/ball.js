@@ -47,10 +47,15 @@ export function makeBall(v, rig, plateTop) {
   ball.visible = ring.visible = false;
   scene.add(ball, ring);
   let kind = null, showEst = true;
+  const was = new Float64Array(9).fill(NaN); // shown?, pos, quat, radius last set: an unchanged ball is no move
+  let ringWas = []; // the estimate ring last drawn: [shown, x, y, ...pose]
 
   return {
     // world {pos mm, quat [w,x,y,z]} | null; kind golf|pingpong; radius mm
     set(world, k, radius) {
+      const now = world ? [1, ...world.pos, ...world.quat, radius] : [0, 0, 0, 0, 0, 0, 0, 0, 0];
+      if ((!world || k === kind) && now.every((x, i) => x === was[i])) return; // parked or at rest: no shadow or shot to redo
+      was.set(now);
       ball.visible = !!world;
       if (world) {
         if (k !== kind) {
@@ -65,15 +70,21 @@ export function makeBall(v, rig, plateTop) {
         ball.quaternion.set(x, y, z, w);
       }
       v.moved(); // its shadow, and the camera window
+      v.render();
     },
     // est: {pos [x, y] plate frame mm} | null, on the plate at `pose`
+    // (redrawn when the ring changes: the same estimate on the same pose is no change)
     estimate(est, pose) {
-      ring.visible = !!est && showEst;
-      if (!ring.visible) return;
+      const show = !!est && showEst, now = show ? [1, est.pos[0], est.pos[1], ...pose] : [0];
+      if (now.length === ringWas.length && now.every((x, i) => x === ringWas[i])) return;
+      ringWas = now;
+      ring.visible = show;
+      v.render();
+      if (!show) return;
       ring.position.copy(onPlate(THREE, center, pose, [est.pos[0], est.pos[1], plateTop + 0.3]));
       ring.setRotationFromEuler(new THREE.Euler(pose[3] * DEG, pose[4] * DEG, pose[5] * DEG, 'ZYX'));
     },
-    showEstimate: (on) => { showEst = on; if (!on) ring.visible = false; },
+    showEstimate: (on) => { showEst = on; ringWas = []; if (!on) ring.visible = false; },
     dispose() {
       scene.remove(ball, ring);
       for (const m of [ball, ring]) { m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); }
