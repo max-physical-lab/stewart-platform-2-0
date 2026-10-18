@@ -85,7 +85,7 @@ mech/（Python）
 
 ## 動作空間的 Python 實作（`space/`）
 
-主機的安全閘（`host/safety.py` 經 `twin/space.py`）、資產（`npm run limits`、`npm run space`、`balance/envelope.py`）、`npm run reach`／`collide` 都走這一份；判定的定義與下節 JS 相同，只有下面列出的偏離。設計研究（`npm run study`、`design.threshold`、`design.select`、`design.run`）也是：變體是帶 rest 變換的場景，`Collider` 把它組進擺位（`check()` 認得它；`Probe`／`Space` 的界還不認得，遇到就拒用）。JS（`web/motion/`、`web/collide/`）還在用的地方：`npm run mech`、`npm run sim`，以及留作對照的 JS 原版（`design/*.mjs`、`design/method/*.mjs`）；JS 刪掉之前，`space/parity.py` 與 `tests/test_*_parity.py` 是兩者的對照閘。
+主機的安全閘（`host/safety.py` 經 `twin/space.py`）、資產（`npm run limits`、`npm run space`、`balance/envelope.py`）、`npm run reach`／`collide` 都走這一份；判定的定義與下節 JS 相同，只有下面列出的偏離。設計研究（`npm run study`、`design.threshold`、`design.select`、`design.run`）也是：變體是帶 rest 變換的場景，`Collider` 把它組進擺位（`check()` 認得它；`Probe`／`Space` 的界還不認得，遇到就拒用）。JS（`web/motion/`、`web/collide/`）只剩留作對照的 JS 原版（`design/*.mjs`、`design/method/*.mjs`；`npm run mech`、`npm run sim` 已改走 mech/）；JS 刪掉之前，`space/parity.py` 與 `tests/test_*_parity.py` 是兩者的對照閘。
 
 - **組成**：coal（hpp-fcl 的後繼）對每個零件的原始三角網格建 OBBRSS BVH：精確距離、布林的「margin 內有沒有點」、接觸段（`tritri.py`：三角面交線，共面與點接觸算碰到，規則同 three-mesh-bvh）。IK（closed-form，分支追蹤）、零件擺位、誤差球的 27 個狀態與它們的界（`nbfall.py`）、slab／Gilbert／小球界都是 numba 純量核心（`ik.py`、`nbgeom.py`），不配置陣列、不用 `@`（numba 對 3×3 的 `@` 走 BLAS，~0.5 µs 一次）：一隻腿的 IK 1.8 µs。
 - **判定與查詢歷史無關**：探針的記憶（距離、軸、上次的 culprit）由同一個 collider 上所有 Space 共用，但只用來省工：每條靠記憶通過的捷徑都推得出「現在重算的網格距離 ≥ base + more」（`bound` ≤ 兩件的 pad，記憶距離與任何 slab 都 ≤ 距離），這時重算的證明也會通過；回報的停止原因是依零件對順序的第一個違規（culprit 只是先試）。`tests/test_space_history.py`：四條停在網格零件對上的弦，全新 collider 與先走過三條鄰近弦之後，pose、u、stop 逐位元相同（舊的探針在這個測試上停止原因不同）。所以沒有 `forget()`（不需要清記憶），串流游標、`npm run space` 的極值與 home、平衡上限都可重現。
