@@ -80,11 +80,19 @@ def test_the_way_out_ratchets_and_lets_go_of_what_it_rests_on():
     assert edge.feed(_rep(past=0.004)) is None and edge.feed(_rep(1.495, 0.003)) is None
     assert "closes in" in (edge.feed(_rep(1.494, 0.003)) or "")
     off = Exit(1.5)  # resting on a pair: off within SEPARATE samples, and stays off
-    assert off.feed(_rep(0.0)) is None and off.feed(_rep(0.005)) is None and off.feed(_rep(0.2)) is None
+    assert off.feed(_rep(-0.05)) is None and off.feed(_rep(0.005)) is None and off.feed(_rep(0.2)) is None
     assert "touching" in (off.feed(_rep(0.0)) or "")
-    stuck = Exit(1.5)
-    assert not any(stuck.feed(_rep(0.0)) for _ in range(SEPARATE))
-    assert "does not come off" in (stuck.feed(_rep(0.0)) or "")
+    slide = Exit(1.5)  # in contact no deeper than it has been, for SEPARATE samples (sliding off what it rests on)
+    assert not any(slide.feed(_rep(d)) for d in [-0.05, -0.052, 0.3])
+    deeper = Exit(1.5)  # pressed into what it rests on: refused at once (its depth, report's d < 0, is ratcheted)
+    assert deeper.feed(_rep(-0.05)) is None
+    assert "reads deeper (0.065 mm in, at most 0.060" in (deeper.feed(_rep(-0.065)) or "")
+    stuck = Exit(1.5)  # the depth is a lower bound, monotone only while shallow: SEPARATE still bounds a contact
+    assert not any(stuck.feed(_rep(-0.05)) for _ in range(SEPARATE))
+    assert "does not come off" in (stuck.feed(_rep(-0.05)) or "")
+    falls = Exit(1.5)  # pressed through a thin part: the reading falls, then 0 (no vertex inside), never off
+    assert falls.feed(_rep(-0.3)) is None and falls.feed(_rep(-0.1)) is None
+    assert "does not come off" in (falls.feed(_rep(0.0)) or "")
     near = Exit(1.5)  # resting within HOLD, not quite touching: it too must come off
     assert not any(near.feed(_rep(0.005)) for _ in range(SEPARATE))
     assert "does not come off" in (near.feed(_rep(0.005)) or "")

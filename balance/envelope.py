@@ -11,14 +11,15 @@ vertical in any direction (`tilt_for`). So it is not home's tilt cone
 Per ball, DIRECTIONS azimuths `push` (the direction the tilt pushes the ball,
 plate frame: n = sin θ·(cos push, sin push) = (sin pitch, −sin roll·cos
 pitch); not home.js's (roll, pitch) azimuth) are each walked from home
-through the machine's motion space (twin/space.py: the same web/motion code,
-certified, with the operational error) along the balancer's own poses for
+through the machine's motion space (twin/space.py on space/: certified, with
+the operational error; one Space per worker process) along the balancer's own poses for
 θ = 0…REACH in STEP increments: a polyline, whose chords leave the arc by
 < 0.001 mm. Then every REFINE degrees within one coarse step of the
 narrowest direction; cap = the least θ reached, floored to 0.01°. Then every
 one of those directions is walked to the cap itself (its polyline ends
 there, as a consumer's re-walk does): a walk's verdict near the boundary
-depends on its chords (the error's certificates, web/collide/probe.js), so
+depends on its chords (the error's certificates, space/probe.py; never on
+earlier walks), so
 one that stops short lowers the cap to its stop and all are walked again,
 until every direction reaches it. Between two azimuths it is sampled, as
 home's cone is, not proven.
@@ -38,16 +39,16 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import multiprocessing as mp
 import os
-import queue
 import tempfile
 import time
-from concurrent.futures import FIRST_EXCEPTION, ThreadPoolExecutor, wait
+from concurrent.futures import FIRST_EXCEPTION, Executor, ProcessPoolExecutor, wait
 from pathlib import Path
 
 import numpy as np
 
-from twin.space import Space, own_server
+from twin.space import Space, current_signature
 
 from .ball import BALLS
 from .control import pivot
@@ -83,10 +84,9 @@ def balance_pose(home, c, theta: float, push: float) -> np.ndarray:
 
 def reach(space: Space, home, c, push: float, to: float = REACH) -> tuple[float, dict | None]:
     """How far (θ deg) the tilt toward `push` walks from home, and what
-    stopped it (None: it reached `to`), history-free (the server's memo
-    forgotten first: Space.forget). The space ends where the walk did."""
+    stopped it (None: it reached `to`): the walk's own verdict (space/probe.py:
+    none depends on earlier walks). The space ends where the walk did."""
     space.reset()
-    space.forget()
     w = space.segment(home)
     if w.stop:
         raise RuntimeError(f"home {list(home)} unreachable: {w.stop['text']}")
@@ -95,7 +95,7 @@ def reach(space: Space, home, c, push: float, to: float = REACH) -> tuple[float,
     return (to, None) if pw.stop is None else (lean(pw.pose), pw.stop)
 
 
-def _all(ex: ThreadPoolExecutor, f, jobs: list) -> list:
+def _all(ex: Executor, f, jobs: list) -> list:
     """f over jobs, in order; the first failure (whichever job) cancels the
     jobs not yet started, then is raised."""
     futures = [ex.submit(f, j) for j in jobs]
@@ -114,46 +114,51 @@ def floor2(t: float) -> float:
     return math.floor(t * 100) / 100
 
 
-def caps(home, pivots: dict, spaces: list[Space]) -> dict:
+_space: Space | None = None  # a worker process's own (twin/space.py: coal holds the GIL, so not threads)
+
+
+def _start(signature: str) -> None:
+    global _space
+    _space = Space()
+    if _space.signature != signature:
+        raise SystemExit(f"{ASSET.name} is of another motion space than the assets' "
+                         f"({signature} vs {_space.signature}): run `npm run space`")
+
+
+def _walk(job):  # -> (ball, push, to, θ reached, stop); any worker: a walk's verdict is its own
+    name, push, to, home, c = job
+    return name, push, to, *reach(_space, home, c, push, to)
+
+
+def caps(home, pivots: dict, ex: Executor) -> dict:
     """{ball: {pivot, cap, push, tilt, stop, walk}}: DIRECTIONS azimuths each,
     then every REFINE degrees around the narrowest, then all of them to the
-    cap until each reaches it; one walk per space at a time."""
-    free: queue.SimpleQueue = queue.SimpleQueue()
-    for s in spaces:
-        free.put(s)
-
-    def run(job):  # -> (ball, push, to, θ reached, stop)
-        name, push, to = job
-        space = free.get()
-        try:
-            return name, push, to, *reach(space, home, pivots[name], push, to)
-        finally:
-            free.put(space)
+    cap until each reaches it; the walks spread over ex's workers (_start)."""
+    def walks(jobs):
+        return _all(ex, _walk, [(n, p, to, list(home), np.asarray(pivots[n], float)) for n, p, to in jobs])
 
     def least(rows, name):
         return min((r for r in rows if r[0] == name), key=lambda r: r[3])
 
     gap = 360 / DIRECTIONS
     out = {}
-    with ThreadPoolExecutor(len(spaces)) as ex:
-        rows = _all(ex, run, [(b, gap * i, REACH) for b in pivots for i in range(DIRECTIONS)])
-        near = np.arange(REFINE, gap, REFINE)
-        rows += _all(ex, run, [(b, (least(rows, b)[1] + s * d) % 360, REACH)
-                               for b in pivots for d in near for s in (-1, 1)])
-        for name, c in pivots.items():
-            bind = least(rows, name)
-            if bind[4] is None:
-                raise RuntimeError(f"{name}: every direction tilts past REACH {REACH}°; raise it")
-            dirs = sorted({r[1] for r in rows if r[0] == name})
-            while True:  # every direction to the cap itself
-                short = [r for r in _all(ex, run, [(name, p, floor2(bind[3])) for p in dirs]) if r[4]]
-                if not short:
-                    break
-                bind = min(short, key=lambda r: r[3])  # stopped short of floor2(t) ≤ t: the cap drops
-            _, push, to, t, stop = bind
-            out[name] = {"pivot": float(c[2]), "cap": floor2(t), "push": float(push),
-                         "tilt": [round(x, 3) for x in tilt(floor2(t), push)], "stop": stop["text"],
-                         "walk": {"to": float(to), "at": float(t)}}
+    rows = walks([(b, gap * i, REACH) for b in pivots for i in range(DIRECTIONS)])
+    near = np.arange(REFINE, gap, REFINE)
+    rows += walks([(b, (least(rows, b)[1] + s * d) % 360, REACH) for b in pivots for d in near for s in (-1, 1)])
+    for name, c in pivots.items():
+        bind = least(rows, name)
+        if bind[4] is None:
+            raise RuntimeError(f"{name}: every direction tilts past REACH {REACH}°; raise it")
+        dirs = sorted({r[1] for r in rows if r[0] == name})
+        while True:  # every direction to the cap itself
+            short = [r for r in walks([(name, p, floor2(bind[3])) for p in dirs]) if r[4]]
+            if not short:
+                break
+            bind = min(short, key=lambda r: r[3])  # stopped short of floor2(t) ≤ t: the cap drops
+        _, push, to, t, stop = bind
+        out[name] = {"pivot": float(c[2]), "cap": floor2(t), "push": float(push),
+                     "tilt": [round(x, 3) for x in tilt(floor2(t), push)], "stop": stop["text"],
+                     "walk": {"to": float(to), "at": float(t)}}
     return out
 
 
@@ -175,22 +180,12 @@ def main() -> None:
         if c[0] or c[1]:
             raise ValueError(f"{name}: pivot {c} off the plate's axis")  # home.balance records its height only
         pivots[name] = c
-    t0, servers = time.time(), []
-
-    def start(_):  # each kept to be closed; each of the asset's motion space
-        servers.append(srv := own_server())
-        if srv.signature != signature:
-            raise SystemExit(f"{ASSET.name} is of another motion space than the assets' "
-                             f"({signature} vs {srv.signature}): run `npm run space`")
-
-    try:
-        start(0)  # one first: a stale asset fails once, here
-        with ThreadPoolExecutor(a.workers - 1 or 1) as ex:  # the rest in parallel
-            _all(ex, start, range(a.workers - 1))
-        balls = caps(home, pivots, [Space(s) for s in servers])
-    finally:
-        for s in servers:
-            s.close()
+    t0 = time.time()
+    if current_signature() != signature:  # here first, cheaply: in a worker it only breaks the pool
+        raise SystemExit(f"{ASSET.name} is of another motion space than the assets' "
+                         f"({signature} vs {current_signature()}): run `npm run space`")
+    with ProcessPoolExecutor(a.workers, mp.get_context("spawn"), initializer=_start, initargs=(signature,)) as ex:
+        balls = caps(home, pivots, ex)
     for name, r in balls.items():
         print(f"{name:8} pivot {r['pivot']:.2f} mm: cap {r['cap']:.2f}° (push {r['push']:g}°: {r['stop']})")
     data = json.loads(ASSET.read_text())  # again: written meanwhile?

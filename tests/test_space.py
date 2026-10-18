@@ -1,6 +1,6 @@
-"""The motion space from Python (twin/space.py) is the JS one
-(design/space_server.mjs running web/motion); the plant refuses a model not
-constrained for it, and the host's scripts are the scenarios checked in it."""
+"""The machine's motion space for the host (twin/space.py on space/): walks,
+paths, slices and sessions; the plant refuses a model not constrained for
+it, and the host's scripts are the scenarios checked in it."""
 
 import numpy as np
 import pytest
@@ -52,10 +52,22 @@ def test_slice_from_home_matches_the_r1_limit():
 
 def test_bad_requests_raise():
     s = Space()
-    with pytest.raises(SpaceError, match="6 finite numbers"):
-        s.srv.request("check", session=s.session, pose=[0, 0])
-    with pytest.raises(ValueError):
-        Space().segment([0, 0, 0])
+    with pytest.raises(ValueError, match="6 finite coordinates"):
+        s.check([0, 0])
+    with pytest.raises(ValueError, match="6 finite coordinates"):
+        s.segment([0, 0, 0, 0, 0, np.nan])
+    with pytest.raises(ValueError, match="axis 0..5"):
+        s.slice(6, 1)
+
+
+def test_spaces_share_one_engine_and_its_signature():
+    import json
+
+    from space.scene import ASSETS
+    a, b = Space(), Space()
+    assert a.srv is b.srv
+    assert a.signature == json.loads((ASSETS / "motion_space.json").read_text())["signature"]
+    assert np.allclose(a.crank_deg(), b.crank_deg())  # both at zero
 
 
 def test_a_space_closes_its_session():

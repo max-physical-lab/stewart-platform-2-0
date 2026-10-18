@@ -5,13 +5,16 @@ nothing; this step, the last of `npm run space` (it needs the R1 ranges
 twin/constrain.py writes), declares the pairs. It releases the plant
 where it is likely to lose its drives (`scenarios`: at home, motion_space.json's
 rest pose, each of the 63 sets of released drives, the others holding;
-every drive at once at pose zero, where an unpowered machine boots, at the
-motion space's corners and along each axis from home, and at those turned
-120° and 240° about the machine's axis, walked to from home: the CAD is
-three-fold only to within millimetres, so the turned cases are run, not
-assumed), records each
+every drive at once at pose zero, where an unpowered machine boots, at every
+pose the motion space certified (`certified`: each task's, the extents among
+them) and along each axis from home, and at those turned 120° and 240° about
+the machine's axis, walked to from home: the CAD is three-fold only to within
+millimetres, so the turned cases are run, not assumed; and at the poses of
+carried.json, an earlier space's, so a pair found there stays found whatever
+the current search reaches: one this space refuses is said, and released as
+near as home's line goes), records each
 collapse until it rests (balance/collapse.py) and walks it through the
-pages' collider (design/contacts.mjs): parts of two MJCF bodies that come
+exact-mesh collider (space/trajectory.py): parts of two MJCF bodies that come
 within MEET of each other, or intersect, put the pair of proxies covering
 them in (of a proxy in pieces, the pieces within MEET of the other proxy
 there: the parts lie in their union, so one is as close as the meshes).
@@ -38,18 +41,21 @@ from __future__ import annotations
 import json
 import os
 import xml.etree.ElementTree as ET
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor
 from itertools import combinations
+from multiprocessing import get_context
 from pathlib import Path
 
 import mujoco
 import numpy as np
 
+from space.limits import Limits
+from space.trajectory import Walker, place
 from twin.mjcf import LUMP, check
 from twin.proxies import covering, declare, pieces
 from twin.space import Space
 
-from .collapse import helper, place, release
+from .collapse import release
 from .kin import pose_of, pose_rotation
 from .plant import ASSETS, MM
 from .riders import Riders, pose
@@ -66,6 +72,7 @@ AXES = ["x", "y", "z", "roll", "pitch", "yaw"]
 REACH = [200, 200, 200, 60, 60, 90]  # mm, deg: past every axis's end from home
 TURNS = (120.0, 240.0)  # deg about the machine's axis (world z through pose 0's center)
 ALL = tuple(range(6))
+CARRIED = Path(__file__).with_name("carried.json")  # an earlier space's poses: regression starts
 
 
 def _turned(pose, deg: float) -> np.ndarray:
@@ -74,19 +81,20 @@ def _turned(pose, deg: float) -> np.ndarray:
     return pose_of(T @ pose_rotation(*pose[3:]) @ T.T, T @ np.asarray(pose[:3], float))
 
 
-def scenarios(space: dict) -> list[tuple[str, list, tuple]]:
-    """(name, start pose (about zero), released legs: the others hold)."""
+def scenarios(space: dict, log=print) -> list[tuple[str, list, tuple]]:
+    """(name, start pose (about zero), released legs: the others hold). A carried
+    pose this space refuses is said (the earlier space certified it)."""
     home = np.array(space["home"]["pose"], float)
     out = [(f"home, {''.join(map(str, s))} released", list(home), s)
            for n in range(1, 7) for s in combinations(range(6), n)]
     out.append(("power cut at zero", [0.0] * 6, ALL))
-    corners = sorted({tuple(e["at"][k]) for e in space["extents"] for k in ("min", "max")})
+    corners = sorted({tuple(float(x) for x in np.round(c["pose"], 3)) for c in space["certified"]})
     out += [(f"power cut at {list(p)}", list(p), ALL) for p in corners]
+    carried = json.loads(CARRIED.read_text())["poses"]
     walk = Space()
 
     def reach(to) -> np.ndarray:  # as far as the machine goes from home toward `to`
         walk.reset()
-        walk.forget()  # each walk its own (twin/space.py forget)
         walk.segment(home)
         return walk.segment(to).pose
 
@@ -94,6 +102,13 @@ def scenarios(space: dict) -> list[tuple[str, list, tuple]]:
         for p in corners:
             out += [(f"power cut toward {list(p)} turned {deg:.0f}°", list(reach(aim)), ALL)
                     for deg in TURNS if not np.allclose(aim := _turned(p, deg), p, atol=0.01)]  # off the axis
+        for p in carried:  # in the space (its own check): there; else as near as home's line goes, said
+            walk.reset()
+            stop = walk.check(p)
+            if stop is not None:
+                log(f"carried pose {p} is out of the motion space: {stop['text']}")
+            out.append((f"power cut {'at' if stop is None else 'toward'} {p} (carried)",
+                        list(p) if stop is None else list(reach(p)), ALL))
         for k, axis in enumerate(AXES):
             for sign in (-1, 1):
                 to = home.copy()
@@ -146,16 +161,30 @@ def _proxies(m, d, riders, qpos, pa: str, pb: str) -> set:
     return {tuple(sorted(k)) for k, v in dist.items() if v <= near}
 
 
-def _walk(runs: list, handled: list) -> list:
-    """The collider over every run, the runs split among node processes."""
-    chunks = [runs[k::WORKERS] for k in range(WORKERS)]
-    req = {"margin": MEET, "enforced": ENFORCED, "handled": handled}
-    with ThreadPoolExecutor(WORKERS) as ex:
-        parts = list(ex.map(lambda c: helper({**req, "runs": c})["runs"] if c else [], chunks))
-    out = [None] * len(runs)
-    for k, part in enumerate(parts):
-        out[k::WORKERS] = part
-    return out
+_walker = None
+
+
+def _start() -> None:
+    global _walker
+    _walker = Walker()
+
+
+def _walk_one(job) -> list:
+    run, handled = job
+    return _walker.run(run, MEET, ENFORCED, handled)
+
+
+def walkers() -> ProcessPoolExecutor:
+    """Processes that each hold a Walker (coal holds the GIL), for _walk; stale
+    joint tables fail here, with their reason, not as a broken pool."""
+    rig, catalog = (json.loads((ASSETS / f).read_text()) for f in ("rig.json", "catalog.json"))
+    Limits(json.loads((ASSETS / "joint_limits.json").read_text()), rig, catalog)
+    return ProcessPoolExecutor(WORKERS, mp_context=get_context("spawn"), initializer=_start)
+
+
+def _walk(pool, runs: list, handled: list) -> list:
+    """The collider over every run."""
+    return list(pool.map(_walk_one, [(r, handled) for r in runs], chunksize=4))
 
 
 def survey(xml: str, log=print) -> tuple[set, list]:
@@ -171,17 +200,18 @@ def survey(xml: str, log=print) -> tuple[set, list]:
     ats = place([p for _, p, _ in jobs])
     pairs: set = set()
     tmp = ASSETS / "stewart.contacts.xml"  # beside motion_space.json and meshes/
+    pool = walkers()
     try:
         for n in range(PASSES):
             tmp.write_text(declare(xml, pairs))
             m = mujoco.MjModel.from_xml_path(str(tmp))
             d, riders = mujoco.MjData(m), Riders(m)
-            with ProcessPoolExecutor(WORKERS) as ex:
+            with ProcessPoolExecutor(WORKERS, mp_context=get_context("spawn")) as ex:
                 falls = list(ex.map(_run, [(tmp, legs, at) for (_, _, legs), at in zip(jobs, ats)]))
             stems = {tuple(sorted(g.split(".")[0] for g in p)) for p in pairs}  # a piece's stem: its proxy
             handled = [[a, b] for a in ids for b in ids if a < b and covering(a) and covering(b)
                        and tuple(sorted((covering(a), covering(b)))) in stems]
-            walked = _walk([[{"pose": p, "q": q} for p, q in zip(f["poses"], f["lows"])] for f in falls], handled)
+            walked = _walk(pool, [[{"pose": p, "q": q} for p, q in zip(f["poses"], f["lows"])] for f in falls], handled)
             new, missing = {}, {}  # pair -> why: the first collapse it met in
             for (name, _, _), f, run in zip(jobs, falls, walked):
                 if not f["rest"]:
@@ -219,6 +249,7 @@ def survey(xml: str, log=print) -> tuple[set, list]:
                                 "gap": max(f["gaps"]), "rest": f["rest"]} for (nm, _, _), f in zip(jobs, falls)]
             pairs |= set(new)
     finally:
+        pool.shutdown(cancel_futures=True)
         tmp.unlink(missing_ok=True)
     raise RuntimeError(f"no fixed point in {PASSES} passes: {sorted(pairs)}")
 

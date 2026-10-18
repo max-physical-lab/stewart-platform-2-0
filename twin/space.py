@@ -1,123 +1,95 @@
-"""The motion space from Python: design/space_server.mjs over JSON lines.
+"""The machine's motion space for the host (host/safety.py), the plant and
+the tests: space/ in this process (exact-mesh collision on coal, the IK
+and joint tables, the operational error ball), a platform per Space.
 
-The same web/motion code the pages run, not a port: one node process per
-Python process (started on first use, stopped at exit; its stderr is this
-process's), plus any a caller starts and closes itself (own_server: parallel
-walks, one per thread); each Space is a platform of its own on it, starting at zero (pose 0) and
-carrying its IK branch, so every query walks on from where the last one
-left it. A Space's session closes with it (close(), or when collected).
-A server that dies or answers out of turn is killed: the Spaces on it lost
-their platforms and raise SpaceError from then on; a new Space starts a new
-server.
+One engine per process holds the scene, the collider and the joint tables
+(built on first use, ~3 s; a Space made after the assets it was built from
+changed — `npm run space` since — gets a new one; an existing Space keeps
+its engine: host/live.py compares signatures); each Space is a platform of
+its own on it, starting at zero (pose 0) and carrying its IK branch, so
+every query walks on from where the last one left it. Queries on one engine
+are serialized. Its probe's memory is shared by every Space on it and only
+skips work: a verdict is a function of the pose (or chord) and the
+operational error alone (space/probe.py; tests/test_space_history.py), so
+no query depends on what was asked before. Parallel walks take a process
+each (balance/envelope.py): coal holds the GIL.
 
     s = Space()
     w = s.segment([0, -60, 0, 0, 0, 0])   # Walk(pose≈[0, -43.0, …], u≈0.72, stop={…, 'text': …})
 
 Poses are [x, y, z mm, roll, pitch, yaw deg] relative to zero (pose 0, web/kin; home, the rest pose, is motion_space.json's).
-A stop is the violation that ends a walk (web/motion/kinematic.js), with
-'text', a one-line description; None means the target was reached.
+A stop is the violation that ends a walk (space/kinematic.py), with
+'text', a one-line description (stop_text); None means the target was reached.
 """
 
 from __future__ import annotations
 
-import atexit
 import json
-import subprocess
 import threading
-import weakref
 from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent.parent
+from space.collide import CLEAR, Collider
+from space.error import ERR
+from space.kinematic import stop_text
+from space.limits import Limits
+from space.scene import ASSETS, load_scene
+from space.space import Space as _Space
+from space.space import space_signature
+
+INPUTS = ("model.glb", "catalog.json", "rig.json", "joint_limits.json")  # what the engine is built from
 
 
 class SpaceError(RuntimeError):
     pass
 
 
-class _Server:
+def _stamp() -> tuple:
+    try:
+        return tuple((ASSETS / f).stat().st_mtime_ns for f in INPUTS)
+    except FileNotFoundError as e:
+        raise SpaceError(f"no {e.filename}: npm run assets") from None
+
+
+def current_signature() -> str:
+    """The signature of the space the assets define now (no collider built)."""
+    scene = load_scene()
+    return space_signature(scene.rig, scene.catalog, json.loads((ASSETS / "joint_limits.json").read_text()), CLEAR, ERR)
+
+
+class Engine:
+    """The process's motion space: signature, margin, err (as motion_space.json's)."""
+
     def __init__(self):
-        self.proc = subprocess.Popen(["node", str(ROOT / "design" / "space_server.mjs")], cwd=ROOT,
-                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
-        self.lock, self.next = threading.Lock(), 0
-        self.closing: list[int] = []  # sessions to close, queued by finalizers (which must not take the lock)
-        ready = self._read()
-        self.signature, self.margin = ready["signature"], ready["margin"]  # spaceSignature of the assets
-        self.err = ready["err"]  # {'e', 'rho'}: the operational error (web/motion/error.js ERR)
-
-    def _fail(self, why: str) -> SpaceError:
-        """Gone or out of step: stopped for good (server() starts another)."""
-        if self.alive():
-            self.proc.kill()
-        return SpaceError(f"design/space_server.mjs {why} (exit {self.proc.wait()}; its stderr is above)")
-
-    def _read(self) -> dict:
-        line = self.proc.stdout.readline()
-        if not line:
-            raise self._fail("stopped")
+        self.stamp = _stamp()
+        load_scene.cache_clear()
+        scene = load_scene()
+        file = json.loads((ASSETS / "joint_limits.json").read_text())
         try:
-            return json.loads(line)
-        except json.JSONDecodeError:
-            raise self._fail(f"wrote a line that is not JSON: {line!r}") from None
-
-    def _send(self, op: str, **kw) -> dict:  # the lock held
-        self.next += 1
-        rid = self.next
-        try:
-            self.proc.stdin.write(json.dumps({"id": rid, "op": op, **kw}) + "\n")
-            self.proc.stdin.flush()
-        except (BrokenPipeError, ValueError):
-            raise self._fail("is gone") from None
-        out = self._read()
-        if out.get("id") != rid:
-            raise self._fail(f"answered {out.get('id')} to request {rid}")
-        return out
-
-    def request(self, op: str, **kw) -> dict:
-        with self.lock:
-            while self.closing:
-                self._send("close", session=self.closing.pop())  # an error: already closed
-            out = self._send(op, **kw)
-        if "error" in out:
-            raise SpaceError(f"{op}: {out['error']}")
-        return out
-
-    def alive(self) -> bool:
-        return self.proc.poll() is None
+            limits = Limits(file, scene.rig, scene.catalog)
+        except ValueError as e:  # stale tables
+            raise SpaceError(str(e)) from None
+        self.space = _Space(scene.rig, Collider(scene), limits, err=ERR)
+        self.signature = space_signature(scene.rig, scene.catalog, file, CLEAR, ERR)
+        self.margin, self.err = CLEAR, dict(ERR)
+        self.lock = threading.Lock()
 
     def close(self) -> None:
-        if self.alive():
-            self.proc.stdin.close()
-            try:
-                self.proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                self.proc.kill()
-                self.proc.wait()
-        for f in (self.proc.stdin, self.proc.stdout):
-            if not f.closed:
-                f.close()
+        """Nothing to stop: the engine lives in this process."""
 
 
-_server: _Server | None = None
-_server_lock = threading.Lock()
+_engine: Engine | None = None
+_engine_lock = threading.Lock()
 
 
-def server() -> _Server:
-    """The process-wide server (started on first use, again if it died)."""
-    global _server
-    with _server_lock:
-        if _server is None or not _server.alive():
-            _server = _Server()
-            atexit.register(_server.close)
-        return _server
-
-
-def own_server() -> _Server:
-    """A server of the caller's own, not the process-wide one: parallel walks
-    (one per thread). The caller closes it."""
-    return _Server()
+def server() -> Engine:
+    """The process-wide engine (built on first use, again if its assets changed)."""
+    global _engine
+    with _engine_lock:
+        if _engine is None or _engine.stamp != _stamp():
+            _engine = Engine()
+        return _engine
 
 
 @dataclass
@@ -142,57 +114,69 @@ def _pose(v) -> list[float]:
     return v
 
 
-def _close(srv: _Server, session: int) -> None:
-    srv.closing.append(session)  # sent before the next request (a finalizer may run inside one)
+def _stop(s):
+    return s and {**s, "text": stop_text(s)}
 
 
 class Space:
     """A platform walking the machine's motion space (starts at zero, pose 0): every
     pose of the operational error's ball (`err`) around a pose must be feasible."""
 
-    def __init__(self, srv: _Server | None = None):
+    def __init__(self, srv: Engine | None = None):
         self.srv = srv or server()
-        self.session = self.srv.request("open")["session"]
-        self._finalize = weakref.finalize(self, _close, self.srv, self.session)
+        self.P = self.srv.space.platform()
         self.signature, self.margin, self.err = self.srv.signature, self.srv.margin, self.srv.err
 
     def close(self) -> None:
-        """End this platform's session (sent with the next request; idempotent)."""
-        self._finalize()
+        """End this platform (idempotent); any later query raises SpaceError."""
+        self.P = None
 
-    def _ask(self, op: str, **kw) -> dict:
-        return self.srv.request(op, session=self.session, **kw)
+    def _platform(self):
+        if self.P is None:
+            raise SpaceError("this Space's session is closed")
+        return self.P
 
     def reset(self) -> None:
         """Back to zero (pose 0)."""
-        self._ask("reset")
-
-    def forget(self) -> None:
-        """Drop the server's probe memo (every Space on it shares it): near a
-        boundary a verdict under the operational error can depend on earlier
-        walks (web/collide/probe.js forget). With reset() first (the walk's
-        start memo is per platform: web/motion/space.js) the next walk is its
-        own, as long as no other Space probes on this server meanwhile; its
-        verdicts still depend on its own chords."""
-        self._ask("forget")
+        with self.srv.lock:
+            self._platform().reset()
 
     def check(self, pose, meshes: bool = True) -> dict | None:
         """The stop at `pose` (None: feasible, and the platform moves there).
         meshes: False = the kinematic constraints only."""
-        return self._ask("check", pose=_pose(pose), meshes=meshes)["stop"]
+        pose, P = _pose(pose), self._platform()
+        with self.srv.lock:
+            return _stop(self.srv.space.check(P, pose, meshes=meshes)["stop"])
 
     def report(self, pose) -> dict:
         """The nominal geometry at `pose`, feasible or not (no error ball):
-        {'pairs': [{a, b, d mm}] closer than the margin (0: touching), 'joints':
+        {'pairs': [{a, b, d mm}] closer than the margin (d ≤ 0: in contact, −d
+        how deep: space/depth.py — a lower bound, monotone only while shallow:
+        a thin part's peaks at half its thickness and then falls, faces crossing
+        with no vertex inside read 0; never ratchet it without a bound, as
+        host/wayout.py's SEPARATE), 'joints':
         [{leg, joint, past deg}] past their swept range}; or {'reach': legs}
         when it does not close (the platform stays). The platform moves there."""
-        return {k: v for k, v in self._ask("report", pose=_pose(pose)).items() if k != "id"}
+        pose, P = _pose(pose), self._platform()
+        sp = self.srv.space
+        with self.srv.lock:
+            r = P.solve(pose)  # transactional: on failure P stays
+            if not r.ok:
+                return {"reach": [i for i, ok in enumerate(r.legs_ok) if not ok]}
+            rep = sp.collider.check(st := sp.collider.placement.pose_state(r), margin=sp.margin)  # the meshes, no tables
+            joints = sp.limits.violations(r.q, partners=False)
+            pairs = [{"a": c["a"], "b": c["b"], "d": -sp.collider.depth(st, c["a"], c["b"])} for c in rep["collisions"]]
+        pairs += [{"a": n["a"], "b": n["b"], "d": float(n["d"])} for n in rep["near"]]
+        return {"pairs": pairs, "joints": [{"leg": j["leg"], "joint": j["joint"], "past": abs(j["qDeg"] - j["limitDeg"])}
+                                           for j in joints]}
 
     def segment(self, to, meshes: bool = True) -> Walk:
         """Walk the straight line to `to`; the platform ends at the walk's pose.
         meshes: False = the kinematic constraints only (IK, joint tables)."""
-        out = self._ask("segment", to=_pose(to), meshes=meshes)
-        return Walk(np.array(out["pose"]), out["u"], out["stop"])
+        to, P = _pose(to), self._platform()
+        with self.srv.lock:
+            r = self.srv.space.segment(P, to, meshes=meshes)
+        return Walk(np.array(r["pose"], float), float(r["u"]), _stop(r["stop"]))
 
     def certify_path(self, poses) -> PathWalk:
         """Walk the polyline through `poses` (n × 6) from the current pose,
@@ -201,18 +185,32 @@ class Space:
         rows = np.atleast_2d(np.asarray(poses, float))
         if not len(rows):
             raise ValueError("certify_path: no poses")
-        out = self._ask("path", poses=[_pose(p) for p in rows])
-        return PathWalk(np.array(out["pose"]), out["index"], out["u"], out["stop"])
+        rows, P = [_pose(p) for p in rows], self._platform()
+        with self.srv.lock:
+            r = self.srv.space.certify(P, rows)
+        return PathWalk(np.array(r["pose"], float), int(r["index"]), float(r["u"]), _stop(r["stop"]))
 
     def slice(self, axis: int, sign: int) -> dict:
         """The feasible interval's end along one axis from the current pose:
         {'kinematic', 'scan', 'certify'} -> {'value', 'stop'} (certify: the
-        walk's guarantee, to its resolution: web/motion/space.js)."""
-        return {k: v for k, v in self._ask("slice", axis=axis, sign=sign).items() if k != "id"}
+        walk's guarantee, to its resolution: space/space.py)."""
+        if axis not in range(6) or sign not in (-1, 1):
+            raise ValueError(f"axis 0..5 and sign ±1, got {axis}, {sign}")
+        P, out = self._platform(), {}
+        with self.srv.lock:
+            for y in self.srv.space.slice(P, axis, sign):
+                if "value" in y:
+                    out[y["pass"]] = {"value": y["value"], "stop": _stop(y["stop"])}
+        return out
 
     def pose(self) -> np.ndarray:
-        return np.array(self._ask("state")["pose"])
+        with self.srv.lock:
+            return self._platform().last()
 
     def crank_deg(self) -> np.ndarray:
         """Crank angles (web/kin q[0], deg) at the current pose."""
-        return np.array(self._ask("state")["crankDeg"])
+        with self.srv.lock:
+            return np.degrees(self._platform().last_q()[:, 0])
+
+
+__all__ = ["Space", "SpaceError", "Walk", "PathWalk", "server", "current_signature"]

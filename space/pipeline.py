@@ -1,0 +1,225 @@
+"""The motion space's extremes and home -> web/assets/motion_space.json (was
+design/space.mjs + space_worker.mjs; after the limits sweep, part of
+`npm run space`). Each pose axis and each crank angle, both ways, is climbed
+from zero (space/extent.py: a local optimum, so a lower bound), in worker
+processes:
+  extents[axis]  {min, max, at, by, stop}: mm / deg, every other coordinate
+                 free: the farthest certified pose ANY task reached (by:
+                 which task; stop: what stopped it), so one task stuck at a
+                 vertex does not hide another's farther pose
+  crank[leg]     {min, max} deg: every crank angle seen at a certified pose
+                 or an explorer's node, and at their images under the
+                 machine's symmetries (space/symmetry.py: equivalent legs get
+                 one range; `symmetries`, the ones the CAD has, at most six),
+                 widened by CRANK_MARGIN — the MJCF ctrlrange
+                 (twin/constrain.py), a servo soft limit that must never be
+                 tighter than a feasible command, never the feasibility test
+  home           {pose, cone, area, worst, bases}: space/home.py — (0, 0, z0)
+                 with the widest certified tilt cone, z0 on a 5 mm grid,
+                 then ±1.25, ±2.5 mm around the best
+  certified      [{by, pose}]: every task's certified pose (the extents are the
+                 farthest of these), where balance/contacts.py cuts the power
+  signature, margin, err: what it was computed for (space_signature)
+Each extreme in three passes: the kinematic climb (IK and tables); with the
+meshes at the scan step, its path walked again and the climb continued from
+wherever that stops; then the whole path walked at the certify step. Each
+task keeps that certified path from zero (`path`: what a consumer — or the
+JS, for parity — re-walks to check the extreme). Beyond the climbs, random
+trees (space/explore.py) and the symmetric images of every result seed them
+again (space/reseed.py); a seed takes the kinematic climb's place.
+home.balance (the balancer's tilt cap per ball) is a later step's
+(balance/envelope.py): it walks home through this file's space and adds the
+key; this module writes home without it.
+"""
+
+from __future__ import annotations
+
+import json
+import multiprocessing as mp
+import os
+import time
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+from .collide import CLEAR, Collider
+from .error import ERR
+from .explore import explore, path_to
+from .extent import AxisObjective, CrankObjective, climb, follow
+from .home import best, tilt
+from .jsjson import fixed, pretty
+from .kinematic import stop_text
+from .limits import Limits
+from .scene import ASSETS, load_scene
+from .reseed import EXPLORE_N, EXPLORERS, name, reseed
+from .space import SCAN, Space, run, space_signature
+from .symmetry import crank_at, symmetries
+
+CRANK_MARGIN = 10  # deg beyond every crank angle seen (and its images): for what no run has seen
+AXES = ["x", "y", "z", "roll", "pitch", "yaw"]
+_space = None
+
+
+def _init():
+    global _space
+    scene = load_scene()
+    limits = Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog)
+    _space = Space(scene.rig, Collider(scene), limits, err=ERR)
+
+
+def _extreme(kind: str, index: int, sign: int, seed=None) -> dict:
+    return extreme(_space, kind, index, sign, seed)
+
+
+def extreme(sp, kind: str, index: int, sign: int, seed=None) -> dict:
+    """One extreme on space sp (three passes). seed: a path from zero (a symmetric
+    image of another result's) to climb from, not the kinematic climb's."""
+    t = time.perf_counter()
+    obj = AxisObjective(index, sign) if kind == "axis" else CrankObjective(index, sign)
+    P = sp.platform()
+    kin = {"path": [np.asarray(q, float) for q in seed], "value": None, "stop": None} if seed is not None \
+        else run(climb(sp, P, obj, meshes=False))
+    P.reset()
+    f = run(follow(sp, P, kin["path"], step=SCAN))
+    path, mesh = [*kin["path"][: f["reached"] + 1], f["pose"]], kin
+    if seed is not None or f["reached"] < len(kin["path"]) - 1 or f["stop"]:
+        # the meshes cut the kinematic optimum off, or a seed: an image is no optimum of its own
+        mesh = run(climb(sp, P, obj, step=SCAN))
+        path += mesh["path"][1:]
+    P.reset()
+    c, certified = run(follow(sp, P, path)), path  # at the space's certify step
+    if c["stop"] or c["reached"] < len(path) - 1:  # the scan stepped over something: climb on, certified
+        fine = run(climb(sp, P, obj, h0=5))
+        certified = [*path[: c["reached"] + 1], c["pose"], *fine["path"][1:]]
+        c = {"stop": fine["stop"] or c["stop"]}
+    value = obj.value(P)
+    return {"value": sign * value, "pose": P.last().tolist(), "crankDeg": np.degrees(P.last_q()[:, 0]).tolist(),
+            "path": [list(map(float, q)) for q in certified],
+            "stop": c["stop"] or mesh["stop"], "ms": 1e3 * (time.perf_counter() - t),
+            "passes": {"kinematic": None if kin["value"] is None else sign * kin["value"],
+                       "mesh": None if mesh["value"] is None else sign * mesh["value"], "certified": sign * value}}
+
+
+def _explore(n: int, seed: int) -> dict:
+    """A random tree's best node per objective, with its path from zero."""
+    t = time.perf_counter()
+    e = explore(_space, n, seed)
+    nodes = [{"pose": e["nodes"][k]["pose"].tolist(), "crankDeg": e["nodes"][k]["crankDeg"].tolist(),
+              "path": [q.tolist() for q in path_to(e["nodes"], k)]} for k in e["best"]]
+    return {"nodes": nodes, "ms": 1e3 * (time.perf_counter() - t)}
+
+
+def _base(z0: float) -> dict:
+    t = time.perf_counter()
+    out = run(tilt(_space, _space.platform(), z0))
+    return {**out, "ms": 1e3 * (time.perf_counter() - t)}
+
+
+def _f(x) -> float:
+    return float(fixed(x, 3))
+
+
+def _label(kind, index, sign) -> str:
+    return f"{'+' if sign > 0 else '-'}{AXES[index] if kind == 'axis' else f'crank {index}'}"
+
+
+def _result(fut, what: str):
+    try:
+        return fut.result()
+    except Exception as e:
+        raise RuntimeError(f"motion space {what}: {e}") from e
+
+
+TASKS = Path(__file__).resolve().parent.parent / "design" / "out" / "space_tasks.json"
+
+
+def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=None) -> dict:
+    """-> the motion_space.json doc; tasks_out: every task's result with its
+    certified path (space/parity.py checks them against the JS; default
+    design/out/space_tasks.json, or <out>.tasks.json beside another out)."""
+    if workers < 1:
+        raise ValueError(f"workers {workers}: want ≥ 1")
+    out = Path(out)
+    tasks_out = Path(tasks_out) if tasks_out else TASKS if out == ASSETS / "motion_space.json" else out.with_suffix(".tasks.json")
+    t0 = time.perf_counter()
+    scene = load_scene()
+    limits = json.loads((ASSETS / "joint_limits.json").read_text())
+    Limits(limits, scene.rig, scene.catalog)  # stale tables: fail here, not as a broken pool
+    tasks = [(kind, i, s) for kind, n in (("axis", 6), ("crank", len(scene.rig["legs"]))) for i in range(n)
+             for s in (-1, 1)]
+    tasks.sort(key=lambda t: t[:2] != ("axis", 5))  # yaw is the long pole: first, so it overlaps the others
+    G = symmetries(scene.rig)
+    pool = ProcessPoolExecutor(workers, mp.get_context("spawn"), initializer=_init)
+    try:
+        ext = {task: pool.submit(_extreme, *task) for task in tasks}
+        trees = [pool.submit(_explore, EXPLORE_N, i + 1) for i in range(EXPLORERS)]
+        coarse = {z: pool.submit(_base, z) for z in range(0, 65, 5)}
+        bases = []
+        for z, fut in coarse.items():
+            try:
+                r = fut.result()
+            except Exception as e:
+                raise RuntimeError(f"motion space home base z0 {z}: {e}") from e
+            bases.append(r)
+            print(f"home z0 {z:>5}", f"unreachable: {stop_text(r['stop'])}" if "stop" in r else
+                  f"cone {r['cone']:.2f}° (φ {r['worst']['phi']}°: {stop_text(r['worst']['stop'])}), "
+                  f"area {r['area']:.0f} deg²", f"{r['ms'] / 1000:.1f} s", flush=True)
+        z1 = best(bases)["z0"]
+        fine = {z1 + d: pool.submit(_base, z1 + d) for d in (-2.5, -1.25, 1.25, 2.5) if z1 + d >= 0}
+        results = []
+        for task, fut in ext.items():
+            try:
+                r = {**fut.result(), "objective": task}
+            except Exception as e:
+                raise RuntimeError(f"motion space task {_label(*task)}: {e}") from e
+            results.append(r)
+            print(f"{_label(*task):<10} {r['value']:9.3f} (kinematic {r['passes']['kinematic']:.3f}, "
+                  f"scan {r['passes']['mesh']:.3f}) {stop_text(r['stop'])} {r['ms'] / 1000:.1f} s", flush=True)
+        trees = [_result(f, f"explorer {i + 1}") for i, f in enumerate(trees)]
+        nodes = [{**x, "label": f"explore {i + 1}.{k}"} for i, t in enumerate(trees) for k, x in enumerate(t["nodes"])]
+        print(f"explorers: {len(nodes)} best nodes, {sum(t['ms'] for t in trees) / 1000:.0f} s", flush=True)
+
+        def seeded(jobs):
+            futs = [pool.submit(_extreme, *o, seed) for o, seed in jobs]
+            return [_result(f, f"seeded task {_label(*o)}") for f, (o, _) in zip(futs, jobs)]
+        results = reseed(results, nodes, G, seeded, lambda o: _label(*o))
+        bases = sorted(bases + [_result(f, f"home base z0 {z}") for z, f in fine.items()], key=lambda r: r["z0"])
+    except BaseException:
+        pool.shutdown(wait=False, cancel_futures=True)  # not minutes of the other tasks first
+        raise
+    pool.shutdown()
+    h = best(bases)
+    home = {"pose": [0, 0, h["z0"], 0, 0, 0], "cone": _f(h["cone"]), "area": float(fixed(h["area"], 1)),
+            "worst": {"phi": h["worst"]["phi"], "stop": stop_text(h["worst"]["stop"])},
+            "bases": [{"z0": r["z0"], "stop": stop_text(r["stop"])} if "stop" in r else
+                      {"z0": r["z0"], "cone": _f(r["cone"]), "area": float(fixed(r["area"], 1))} for r in bases]}
+    print(f"home z0 {h['z0']} mm: cone {h['cone']:.2f}°, area {h['area']:.0f} deg²")
+    extents = []
+    for k in range(6):
+        lo = hi = results[0]
+        for r in results[1:]:
+            lo = r if r["pose"][k] < lo["pose"][k] else lo
+            hi = r if r["pose"][k] > hi["pose"][k] else hi
+        extents.append({"min": _f(lo["pose"][k]), "max": _f(hi["pose"][k]),
+                        "at": {"min": [_f(x) for x in lo["pose"]], "max": [_f(x) for x in hi["pose"]]},
+                        "by": {"min": _label(*lo["objective"]), "max": _label(*hi["objective"])},
+                        "stop": {"min": stop_text(lo["stop"]), "max": stop_text(hi["stop"])}})
+    seen = [[crank_at(g, r["crankDeg"], leg) for r in results + nodes for g in G] for leg in range(len(scene.rig["legs"]))]
+    crank = [{"min": _f(min(q) - CRANK_MARGIN), "max": _f(max(q) + CRANK_MARGIN)} for q in seen]
+    doc = {"signature": space_signature(scene.rig, scene.catalog, limits, CLEAR, ERR), "margin": CLEAR, "err": ERR,
+           "crankMargin": CRANK_MARGIN, "symmetries": [g.name for g in G], "extents": extents, "crank": crank,
+           "home": home, "certified": [{"by": name(r, lambda o: _label(*o)), "pose": [_f(x) for x in r["pose"]]}
+                                       for r in results]}
+    out.write_text(pretty(doc), encoding="utf-8")
+    tasks_out.parent.mkdir(parents=True, exist_ok=True)
+    tasks_out.write_text(json.dumps({"signature": doc["signature"], "tasks": [
+        {**{k: r[k] for k in ("value", "pose", "path", "passes", "ms")}, "task": name(r, lambda o: _label(*o)),
+         "stop": stop_text(r["stop"])} for r in results]}), encoding="utf-8")
+    busy = sum(r["ms"] for r in results + bases + trees) / 1000
+    print(f"motion space in {time.perf_counter() - t0:.0f} s ({workers} workers, busy {busy:.0f} s)")
+    return doc
+
+
+def default_workers() -> int:
+    return max(1, min(6, (os.cpu_count() or 2) - 1))

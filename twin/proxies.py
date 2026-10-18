@@ -61,6 +61,7 @@ MM = 1e-3
 RULES = {
     "motor_block": (["drive/motor_block"], "hull", None),
     "crank_hub": (["crank/hub"], "hull", None),  # meets a rod's end plate at the machine's roll −36° extreme
+    "gear_output": (["drive/gearbox/output"], "hull", None),  # meets the next leg's rod end plates past a power cut
     "crank_yoke_a": (["crank_yoke/clamp_a"], "hull", None),
     "crank_yoke_b": (["crank_yoke/clamp_b"], "hull", None),
     "rod": (["rod/rod"], "capsule", "Rr"),

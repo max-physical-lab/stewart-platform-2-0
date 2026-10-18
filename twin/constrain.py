@@ -1,6 +1,6 @@
 """Motion-space limits into the MuJoCo model: web/assets/stewart.xml in place.
 
-Run by `npm run space`, after design/space.mjs:
+Run by `npm run space`, after python -m space space:
 - a joint `range` wherever joint_limits.json's swept table closes a side
   (R1; A and Rc are free); a free side is ±π, the sweep's span. Units:
   qpos = web/kin's q (twin/mjcf.py), so the table's q is the range as it is.

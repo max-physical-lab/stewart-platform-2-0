@@ -24,13 +24,13 @@
 ## 日常流程
 
 ```bash
-npm run assets    # 背景跑（~17–22 min）：build（~70 s）+ space（limits、極值與 home、MJCF 極限、平衡上限）+ servo（~9 s），全部生成物（乾淨 checkout 跑測試前必跑）
+npm run assets    # 背景跑（felix ~60 min：其中極值與 home ~30 min、接觸對 ~23 min）：build（~70 s）+ space（limits、極值與 home、MJCF 極限、平衡上限）+ servo（~9 s），全部生成物（乾淨 checkout 跑測試前必跑）
 npm run build     # 背景跑；規則不命中或幾何檢查沒過就直接失敗，不會寫出半套資產
-npm run limits    # ~20 s：每個關節單獨掃出幾何極限，加上 A、R3 的夥伴範圍（1.5 mm 間隙）→ web/assets/joint_limits.json（CAD 變了跑 `npm run space`，它先重掃這張表；過期會被拒用）
-npm run space     # 背景跑（~35–60 min，6 workers；極值那段 ~43 min：−yaw 的認證爬升最久，9–19 min，之後是對稱像與隨機樹的重新起跑；平衡上限 ~4 min；接觸對 ~22 min）：limits → design/space.mjs 動作空間極值與 home（傾斜錐最寬的 z0）→ web/assets/motion_space.json → twin/constrain.py 把 R1 range 與曲柄 ctrlrange 寫進 stewart.xml → balance/envelope.py 平衡器在 home 每顆球的傾斜上限（繞球的樞軸，認證）寫進 motion_space.json 的 home.balance → balance/contacts.py 放開測試選出接觸代理對寫進 stewart.xml（build 之後必跑）
-npm run reach -- 0,-60,0,0,0,0   # 從零位直線走向這個姿態：停在哪、被誰擋，再列出從那裡各軸的可行區間；預設是機器的動作空間（操作誤差球，`ERR`），--no-err 是設計幾何，--kinematic 只算 IK 與表（含誤差的關節餘量）
+npm run limits    # ~15 s（`python -m space limits`）：每個關節單獨掃出幾何極限，加上 A、R3 的夥伴範圍（1.5 mm 間隙）→ web/assets/joint_limits.json（CAD 變了跑 `npm run space`，它先重掃這張表；過期會被拒用）
+npm run space     # 背景跑（felix 6 workers：極值與 home ~30 min（JS 版 39 min，只到一階）、平衡上限 ~2 min、接觸對 ~23 min）：limits → `python -m space space` 動作空間極值與 home（傾斜錐最寬的 z0）→ web/assets/motion_space.json → twin/constrain.py 把 R1 range 與曲柄 ctrlrange 寫進 stewart.xml → balance/envelope.py 平衡器在 home 每顆球的傾斜上限（繞球的樞軸，認證）寫進 motion_space.json 的 home.balance → balance/contacts.py 放開測試選出接觸代理對寫進 stewart.xml（build 之後必跑）
+npm run reach -- 0,-60,0,0,0,0   # `python -m space reach`，~6 s：從零位直線走向這個姿態：停在哪、被誰擋，再列出從那裡各軸的可行區間；預設是機器的動作空間（操作誤差球，`ERR`），--no-err 是設計幾何，--kinematic 只算 IK 與表（含誤差的關節餘量）
 npm test          # pytest + node --test
-npm run collide -- 0,0,0,0,0,0   # 任意姿態的碰撞報告（零件名、種類、間隙）
+npm run collide -- 0,0,0,0,0,0   # `python -m space collide`：任意姿態的碰撞報告（零件名、種類、間隙；`cad` = CAD 擺位）
 npm run study -- --r 90:120:10 --beta 8:16:1 --e 5:20:5   # 設計掃描（背景跑）：碰撞覆蓋 ~5 s/設計（32 條射線；212 條、refine 6 單執行緒約 30 s，5 個 worker 並行時每設計約 1–1.5 min）+ 全模型指標 ~1 s/設計；e 是總延伸（建好的 rig 已含 rig.crank_extension，不能小於它）；--radius 指定頂板規格半徑（預設最小圓盤）；--reuse 重用同射線的覆蓋；旗標見 design/study.mjs 檔頭
 node design/threshold.mjs home_scan.json --e 5,10 --r 100:130:5   # 每個 (e, r) 的最小無碰撞 β（先用 study --home-only 1 掃 home；背景跑）
 node design/select.mjs a.json b.jsonl --threshold threshold.json --json select.json   # 合併 study → 門檻設計依 Q = J·s_min² 排序（--tie 0.02 內取較剛者）、Pareto；plot_study --select 畫圖（含 study_ridge）
@@ -68,14 +68,17 @@ uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]   # 力學圖（學
 - **頂板的孔不能單獨分組**：18 個孔有 9 種等邊三角形分法；哪三孔屬於哪個頂座，只能由鎖合結果決定（`rig.json` 的 `legs[i].plate_holes`）。
 - **碰撞的「設計接觸」**：同一腿內，接觸點落在關節軸承區（半徑 14 mm、軸向 ±55 mm）內才算設計介面。U 型叉兩端各有一顆軸承，距中心 48 mm，軸向範圍太短會在個別腿上誤報。
 - three-mesh-bvh 的 `closestPointToGeometry`：第二個點在**另一個幾何的座標系**；`maxThreshold` 只用來剪枝，回傳的距離可能大於它，要自己再過濾一次。門檻越大越貴（剪枝變弱）：在網格上用它證明餘裕做 conservative advancement，查詢少 4–6 倍、牆鐘反而慢 2.6–11 倍（`docs/architecture.md` 動作空間節），別再試。
-- **機器空間（操作誤差）的判定會受之前的查詢影響**：探針的記憶（`seen`）由同一個 collider 上所有 platform 共用，誤差下的各級證明（記憶距離減位移、舊軸的 slab、凸包軸、間隙自己的 closure）彼此不等價，剛走過鄰近方向時同一條路可以多走 0.06–0.23°（golf 平衡傾斜 211°：11.94° vs 12.17°）。要可重現的數字（記錄進資產、測試對照），每條走之前 `reset()` 再 `forget()`（期間同一個 server 上不能有別的 Space 在探），而且要走**同一條折線**：判定也跟折線的最後一段有關（走到 40° 停在 11.938°，直接走到 11.93° 停在 11.924°），所以記下的上限要用「走到上限本身」確認（`balance/envelope.py`）。主機安全閘的 move（Go、腳本回 home、Balance 進場）每次 reset + forget，判定只看自己的折線（多 ~0.1 s）；串流只做運動學檢查（`meshes=False` 不經探針），不受記憶影響；`npm run space` 的極值與 home 目前帶著歷史走（未修）。
-- **動作空間的簽章（`spaceSignature`）只雜湊輸入**（組裝、關節表、間隙、誤差），程式改了它看不出來：曾經極值搜尋整個改寫、極值大幅變寬，簽章卻沒變，舊的 `motion_space.json` 照樣通過每道檢查。改了任何會讓同樣輸入算出不同 `motion_space.json` 的程式（`design/space.mjs`、`space_worker.mjs`、`web/motion/` 的搜尋、認證判定、home、包絡）就把 `web/motion/space.js` 的 `SEARCH` 加一，再跑 `npm run space`；沒有測試會抓到忘記加。
+- **動作空間的判定不能依查詢歷史**（`space/probe.py`）：探針的記憶（距離、軸、culprit）由同一個 collider 上所有 Space 共用，只准拿來省工——每條靠記憶通過的捷徑都要推得出一個現在重算也會過的證明（`d ≥ base + more`）。JS 的 `web/collide/probe.js` 沒守這條（記憶軸自己的閉合也算通過、culprit 的停止原因優先），同一條路剛走過鄰近方向時可以多走 0.06–0.23°（golf 211°：11.94° vs 12.17°），所以 JS 那邊要 `reset()` + `forget()` 才可重現；Python 版不用（`tests/test_space_history.py`）。
+- **誤差球上取最小值的量要逐項讀**：最低頂點、最近特徵、最緊的腿，在 12 個極點之間會換手，所以「最小值本身在極點上的變化」不是界（JS 的距離閉合、LOOSE、只在極點解 IK 的 `slack` 都錯在這：真實球面取樣找到極點之間解不出的腿、相碰的同腿零件）。界要每個頂點、每片三角形、每條腿各自的下降，再取最小（`space/nbgeom.py` `lowest`、`space/nbtree.py`、`space/reach.py`）；每項的下降也不能只取一階：關節在極點之間有曲率，靠近奇異時擺 10–40°（`space/nbfall.py`：15 個兩軸混合給整個曲率，更高階由腿的比值定，比值 ≥ 1 就停）；驗證用 `space/oracle.py` 的真實球面取樣（平移球面、轉動球面、邊界混合各 600、加 12 極點，每點 IK + 完整精確檢查），`uv run python -m space.audit` 跑一份 `motion_space.json` 的所有宣稱。12 個極點的凸組合只到內接的十字多面體（對角只有 e/√3），別拿它當球。
+- **numba 核心不准用 `@`、不准在迴圈裡配置小陣列**：3×3 的 `@` 走 BLAS（~0.5 µs），小陣列 ~50 ns 一個；一隻腿的 IK 原本 15 µs，改成 tuple 向量與預配 scratch 後 1.8 µs（`space/ik.py`）。coal 的查詢不釋放 GIL：平行走路要用行程（`balance/envelope.py`、`space/pipeline.py`），執行緒沒用。
+- **動作空間的簽章（Python `space_signature`、JS `spaceSignature`）只雜湊輸入**（組裝、關節表、間隙、誤差），程式改了它看不出來：曾經極值搜尋整個改寫、極值大幅變寬，簽章卻沒變，舊的 `motion_space.json` 照樣通過每道檢查。改了任何會讓同樣輸入算出不同 `motion_space.json` 的程式（`space/` 的搜尋 `pipeline.py`、`extent.py`、`reseed.py`、`explore.py`，認證判定、home、包絡）就把 `SEARCH` 加一（`space/space.py` 與 `web/motion/space.js` 同一個值，parity 要簽章相同），再跑 `npm run space`；沒有測試會抓到忘記加。簽章分不出 JS 和 Python 的搜尋，所以 JS 搜尋（`design/space.mjs`，只留作 parity 對照）只寫 `design/out/js_space.json`，不准寫 `web/assets/`。
 - **距離查詢只能在 margin 上做**：`maxThreshold` 放到 5–10 mm，每個姿態要 0.3–6 s（近處的面都要比）。所以動作空間不拿「離最近零件多遠」當步長，而是布林查詢 `minThreshold = maxThreshold = margin`（找到第一個低於 margin 的點就停），步長由零件包圍球的位移界定（`web/motion/space.js`）。精確距離在近平行的面上尤其貴：4k 面的跨腿夾板 12–18 ms／次、同腿 `plate_lower` × 夾板 ~100 ms／次（要證明 3.5 mm 內沒有點）。要的是**下界**時用凸包 slab（`web/collide/drift.js`：沿一個固定在零件上的方向，兩件凸包支撐之差，任何擺位都 ≤ 距離，µs 級；方向取最近點或 Gilbert 算的凸包最近方向）：操作誤差的切片因此從 20–120 s 降到 4–8 s，每條只剩 5–7 次精確距離。
 - **BVH 的包圍盒對齊網格座標軸，零件歪著放就會失效**，有兩種情形：
   - 斜放的細長面：包圍盒遠大於面本身，會和鄰件的每個節點重疊。連桿 99 mm 的長條面對上 15.6k 面的齒形輸出輪，曾經佔一次檢查 92 % 的時間（390 ms/姿態）。
   - 在 CAD 座標裡歪著的平行面：fork 在頂板下 2.0 mm，略大於 1.5 mm 門檻，卻剪不掉，佔 37 ms 中的 20 ms。
   
   `mesh.js` 的 `collisionMesh`（`engine.js` 建碰撞器時呼叫）會先把每個零件轉到它自己的座標（`partFrame`：面法向量散佈矩陣的主軸或 CAD 軸，取三角面包圍盒總體積最小的那組），再把超過 `SPLIT`（20 mm）的斜面對半切開。任何剛體座標都是對的，選擇只影響速度；「包圍盒總體積」只是經驗指標：和 f5dc709 的「對齊最大平面」相比，研究射線姿態較快（8.0 vs 11.0 ms），joint-limit 掃描反而較慢（12.5 vs 9.5 s）。曲面不變，所以撞到的零件對、種類都一樣，間隙差 < 1e-5 mm（float32）；會隨三角化改變的是接觸段數（`count`/`segs`），以及最近點不唯一時（平行面）的 `pa`/`pb`。`tests/collide.test.mjs` 以 `prepare: false`（原網格）當對照組比對；另外重跑過的是 final280（5 個設計 × 212 條射線，1060 條逐條相同）、0.1° 門檻表（r 110–130，相同）與 `joint_limits.json`（逐位元相同）——這是實測，不是理論保證。效能問題先用 `C.check({only})` 逐對量測，不要用猜的。
+- **coal 的接觸深度（`Contact.penetration_depth`）在網格上不能用**：BVH 對 BVH 是逐三角面的 EPA，兩片交叉的扁三角面病態，零件只互穿 0.3 mm 卻回 16.8 mm（R1 擋塊，z −20.6）。互穿深度改用 `space/depth.py`：交線附近 10 mm 內、在對方裡面（winding number）的頂點到對方表面的最遠距離（下界；同一條線 z −20.6 → −23：0.07 → 1.05 mm），一對 15–100 ms。**它只在淺時單調**：到對方表面的距離最多半個薄件厚度，壓過去反而變小（clamp_a × end_plate_a：z −26 2.33 mm、−36 1.16 mm），沒有頂點在裡面的面交叉讀 0（motor_block × rod：z −30 起）——拿來當棘輪時一定要另有上界（`host/wayout.py` 的 SEPARATE）。
 - Three r160：切換 `material.transparent` 後必須設 `material.needsUpdate = true`，否則淡化不會生效。
 - **奇數腿的馬達座是鏡像件**（det −1）：齒輪箱配準必須允許反射，整組鏡像安裝（`gearbox.register`、`_moved`）。簡化 CAD 的 `motor_block` 和齒輪箱 Base 是同一個實體，是配準的基準。
 - 皮帶輪的軸要用離質心最近的圓柱軸，**不能用質心**（平面、頂絲讓質心偏軸）。

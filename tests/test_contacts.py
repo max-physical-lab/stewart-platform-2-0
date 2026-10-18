@@ -2,10 +2,10 @@
 
 Every proxy contains its parts: the viewer's meshes (model.glb) carried into
 MuJoCo's own body frames by web/kin-independent home transforms (twin/home),
-not by twin/mjcf.layout; a rider (balance/riders.py) also wherever web/kin
-puts its parts across the motion space. The pairs are surveyed for the current motion space and
+not by twin/mjcf.layout; a rider (balance/riders.py) also wherever the IK
+(space/) puts its parts across the motion space. The pairs are surveyed for the current motion space and
 stay apart wherever it reaches. A released plant comes to rest on its stops
-with no part through another: the pages' collider (design/contacts.mjs)
+with no part through another: the exact-mesh collider (space/trajectory.py)
 judges the resting pose, and MuJoCo's own contacts and R1 ranges hold within
 their softness.
 """
@@ -17,11 +17,12 @@ import numpy as np
 import pytest
 from scipy.spatial import ConvexHull
 
-from balance.collapse import fall, helper, place, release
 from balance import contacts
+from balance.collapse import fall, release
 from balance.contacts import ENFORCED, MEET, survey
 from balance.plant import Plant
 from balance.riders import Riders, pose
+from space.trajectory import Walker, place
 from twin.home import forward, home_q
 from twin.proxies import covering, pieces
 
@@ -110,7 +111,7 @@ def test_pairs_are_proxies_surveyed_for_this_motion_space(mjcf_path, model, moti
 
 
 def _set(model, d, riders, at, center) -> None:
-    """MuJoCo at web/kin's placement of a pose (joint qpos = web/kin q, plate frame = Tp·center)."""
+    """MuJoCo at space/'s placement of a pose (joint qpos = space q, plate frame = Tp·center)."""
     for i, q in enumerate(at["q"]):
         for k, j in enumerate(("A", "Rc", "R1")):
             d.joint(f"{j}{i}").qpos[0] = q[k]
@@ -154,7 +155,7 @@ def test_riders_on_one_model_agree(mjcf_path):
 
 def test_a_rider_turns_with_its_joint(model, riders, rig_json, catalog_json, glb_vertices, motion_space_json):
     """Across the motion space a rider (the yoke on the rod, the fork on the
-    plate) holds its parts where web/kin puts them (Rr, R3 included), the R2
+    plate) holds its parts where space/ puts them (Rr, R3 included), the R2
     axis it carries ⊥ the rod and R3 to 1e-9."""
     rng = np.random.default_rng(7)
     poses = [e["at"][k] for e in motion_space_json["extents"] for k in ("min", "max")]
@@ -178,7 +179,7 @@ def test_a_rider_turns_with_its_joint(model, riders, rig_json, catalog_json, glb
             k2 = next(k for k, j in enumerate(g["joints"]) if j["name"] == "R2")
             r2 = d.xmat[b].reshape(3, 3) @ turn @ d0.xmat[b].reshape(3, 3).T @ x0[k2][0] @ unit(g["joints"][k2]["dir"])
             assert abs(r2 @ axis["Rr"]) < 1e-9 and abs(r2 @ axis["R3"]) < 1e-9, (g["index"], r2 @ axis["Rr"], r2 @ axis["R3"])
-            assert np.linalg.norm(np.cross(r2, axis["R2"])) < 1e-6  # web/kin's R2, within the loop closure
+            assert np.linalg.norm(np.cross(r2, axis["R2"])) < 1e-6  # space/'s R2, within the loop closure
             Rb, tb = d.xmat[b].reshape(3, 3), d.xpos[b]
             k = kin.index(role)
             for pid in g["bodies"][role]:
@@ -188,19 +189,42 @@ def test_a_rider_turns_with_its_joint(model, riders, rig_json, catalog_json, glb
                 assert outside(model, geom.name, (world - tb) @ Rb).max() <= TOL_MM * MM, (g["index"], names[pid])
 
 
-def test_pairs_stay_apart_where_the_motion_space_reaches(model, riders, rig_json, motion_space_json):
-    """Zero, home and the motion space's corners: no declared pair is in
-    contact (a pair acts within its margin), so commanded motion never meets
-    the proxies."""
-    poses = [[0.0] * 6, motion_space_json["home"]["pose"]] + \
-        [e["at"][k] for e in motion_space_json["extents"] for k in ("min", "max")]
-    d = mujoco.MjData(model)
+RIDER = ("px_rod_yoke", "px_fork")  # proxies re-posed about their joint (twin/proxies.py rider)
+
+
+@pytest.fixture(scope="module")
+def reached(model, riders, rig_json, motion_space_json):
+    """Zero, home and every pose the motion space certified (the extents among
+    them) -> [(pose, the proxies' contacts there: (a, b, dist mm))]."""
+    poses = [[0.0] * 6, motion_space_json["home"]["pose"]] + [c["pose"] for c in motion_space_json["certified"]]
+    d, out = mujoco.MjData(model), []
     for pose, at in zip(poses, place(poses)):
         assert at["ok"], pose
         _set(model, d, riders, at, np.asarray(rig_json["platform"]["center"], float))
         names = [(model.geom(d.contact[c].geom1).name, model.geom(d.contact[c].geom2).name, d.contact[c].dist / MM)
                  for c in range(d.ncon)]
-        assert not [n for n in names if n[0].startswith("px_") or n[1].startswith("px_")], (pose, names)
+        out.append((pose, [n for n in names if n[0].startswith("px_") or n[1].startswith("px_")]))
+    return out
+
+
+def test_pairs_stay_apart_where_the_motion_space_reaches(reached):
+    """No declared pair is in contact (a pair acts within its margin) where
+    the motion space reaches, so commanded motion never meets the proxies;
+    two riders together are the next test's."""
+    for pose, near in reached:
+        assert not [n for n in near if not (n[0].startswith(RIDER) and n[1].startswith(RIDER))], (pose, near)
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "known model defect (docs/simulation.md): at 5 of the 45 poses (zero, home, the 43 certified) two neighbours' rider proxies "
+    "overlap, e.g. at (102.532, -9.455, -22.06, -13.368, 3.046, -30.474) px_rod_yoke0 × px_rod_yoke1 by 0.11 mm "
+    "while the rod_yoke meshes are 2.04 mm apart (L2×L3, L4×L5 alike: 0.06–0.15 mm against 2.04–2.17 mm): a rider "
+    "proxy is the yoke and its half-turn, so it acts inside the margin where the parts do not (a phantom "
+    "contact force, unreal physics); native gimbal bodies (rod_yoke on Rr, fork on R3) remove it"))
+def test_riders_stay_apart_where_the_motion_space_reaches(reached):
+    """The same for two rider proxies together."""
+    for pose, near in reached:
+        assert not [n for n in near if n[0].startswith(RIDER) and n[1].startswith(RIDER)], (pose, near)
 
 
 @pytest.fixture(scope="module")
@@ -213,8 +237,8 @@ def released(mjcf_path, motion_space_json):
     out["0, 1, 2"] = release(mjcf_path, home, (0, 1, 2), t_max=3.0)  # at home, the others holding
     out["yaw"] = release(mjcf_path, yaw, t_max=3.0)
     runs = [[{"pose": f.poses[-1], "q": f.lows[-1]}] for _, f in out.values()]
-    verdict = helper({"runs": runs, "margin": MEET, "enforced": ENFORCED})
-    return {k: (*v, r[0]) for (k, v), r in zip(out.items(), verdict["runs"])}
+    walker = Walker()
+    return {k: (*v, walker.run(r, MEET, ENFORCED)[0]) for (k, v), r in zip(out.items(), runs)}
 
 
 def _rests_on_its_stops(plant, f, seen):
@@ -234,7 +258,7 @@ def _rests_on_its_stops(plant, f, seen):
 
 def r1_vertex(joint_limits_json) -> float:
     """z (mm) of pose zero's walk straight down where the first R1 meets its
-    swept table (web/kin; not twin/space.py, whose walk keeps the operational
+    swept table (the IK; not twin/space.py, whose walk keeps the operational
     error's margin from it)."""
     zs = np.arange(-24.0, -16.0, 0.1)
     slack = []

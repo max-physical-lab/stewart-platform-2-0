@@ -65,7 +65,7 @@ class Live:
         self.k = 1.0
         self.rng = np.random.default_rng(seed)
         self.motion: Motion | None = None
-        self.safety: Safety | None = None  # the motion space (a node process): started once
+        self.safety: Safety | None = None  # the motion space (twin/space.py, in this process): built once
         self.lags, self.landed = {}, {}  # per ball: the fitted lag; the state an unpowered machine falls to
         self.abs0 = self.rng.uniform(0, 2 * np.pi, 6)  # the machine's: each drive's magnet at pose 0 (0x35)
         self.cal = None  # its factory calibration: measured on its first cold build, kept (host/machine.py calibrate)

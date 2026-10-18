@@ -7,6 +7,9 @@
 // A symmetry g maps a pose to g.pose(p); leg i's crank angle there is
 // g.crank × the angle of the leg g.leg maps back to i at p (crankAt).
 // Dependency-free (kin/math.js). `rig` is rig.json's.
+// OUTDATED, a reference for the parity gate only: space/symmetry.py leaves out a
+// symmetry the CAD does not have (this throws) and signs each leg's crank by its
+// axis (this by the mirror alone).
 import { DEG, eulerOf, mul3, mv3, norm, poseT, rot, sub, tr3 } from '../kin/math.js';
 
 const MIRROR = [-1, 0, 0, 0, 1, 0, 0, 0, 1];

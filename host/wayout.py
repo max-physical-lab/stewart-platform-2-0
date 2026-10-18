@@ -1,15 +1,20 @@
 """The way out (host/safety.py): what a move from outside the motion space must do
 along its line, sample by sample, on the nominal geometry (twin/space.py
-Space.report: pairs under the margin with their clearance d, joints past their
-swept range), until a sample is in the space with the error ball too.
+Space.report: pairs under the margin with their clearance d, signed: −d is how
+deep a pair in contact is, a lower bound (space/depth.py);
+joints past their swept range), until a sample is in the space with the error
+ball too.
 
 - Contacts: the pairs touching at the start (d <= HOLD: the machine rests on
   them; on the real machine the FK's error can even show them a little into each
-  other) must be off (d > HOLD) by the SEPARATE-th sample after the start and never touch again
-  (d <= TOUCH); any other pair touching refuses. How deep a touching pair is the
-  report does not say (d = 0), so a start's contact pushed deeper goes unseen for
-  up to SEPARATE samples: at most ~1 mm of part motion, then refused. A signed
-  depth (coal's EPA in the Python port) would let it be ratcheted instead.
+  other) must be off (d > HOLD) by the SEPARATE-th sample after the start and
+  never touch again (d <= TOUCH); any other pair touching refuses. Until then a
+  start's contact may not go deeper than it has been: its depth is a deficit
+  like any other, ratcheted below. The depth is a lower bound and monotone only
+  while shallow (space/depth.py: past half a thin part's thickness it falls, and
+  faces crossing with no vertex inside read 0), so it does not replace
+  SEPARATE: it refuses a press at once where SEPARATE would let ~1 mm of part
+  motion pass.
 - Deficits (mm short of the margin, deg past a range) may not grow: each is held
   against its best so far (a ratchet) with CLOSING for the meshes' noise; a new one
   may appear only within CLOSING (a pair at the margin's edge), and that spends it:
@@ -35,15 +40,17 @@ def part(name: str) -> str:
 
 def deficits(report: dict, margin: float) -> dict:
     """What keeps a pose out of the space at nominal geometry: {('pair', a, b): mm short
-    of the margin, ('joint', leg, joint): deg past the range}."""
+    of the margin (more than the margin: that much into each other), ('joint', leg,
+    joint): deg past the range}."""
     out = {("pair", p["a"], p["b"]): margin - p["d"] for p in report["pairs"] if p["d"] < margin}
     out.update({("joint", j["leg"], j["joint"]): j["past"] for j in report["joints"]})
     return out
 
 
-def closing(best: dict, now: dict) -> str | None:
+def closing(best: dict, now: dict, margin: float | None = None) -> str | None:
     """Why `now` is not leaving (deficits against `best`, each the least it has been):
-    a new one, or one grown past its best; None if leaving."""
+    a new one, or one grown past its best; None if leaving. margin: to say a pair's
+    growth past it as its depth (the deficit then is margin − d with d < 0)."""
     for k, v in now.items():
         what = f"{part(k[1])} × {part(k[2])}" if k[0] == "pair" else f"L{k[1]} {k[2]}"
         tol = CLOSING[k[0] == "joint"]
@@ -51,6 +58,8 @@ def closing(best: dict, now: dict) -> str | None:
             if v > tol:  # not a pair jittering at the margin's edge
                 return f"{what} closes in"
         elif v > best[k] + tol:
+            if k[0] == "pair" and margin is not None and v > margin:
+                return f"{what} reads deeper ({v - margin:.3f} mm in, at most {max(0.0, best[k] + tol - margin):.3f}: a lower bound)"
             unit = "mm short" if k[0] == "pair" else "deg past"
             return f"{what} closes in ({v:.3f} {unit}, at most {best[k] + tol:.3f})"
     return None
@@ -70,14 +79,14 @@ class Exit:
         self.held &= {k for k, v in d.items() if v <= HOLD}  # once off, never again
         for a, b in sorted(k for k, v in d.items() if v <= TOUCH and k not in self.held):
             return f"{part(a)} × {part(b)} touching"
+        now = deficits(report, self.margin)
+        why = None if self.best is None else closing(self.best, now, self.margin)
+        if why:
+            return why
         if self.held and self.k >= SEPARATE:
             a, b = sorted(self.held)[0]
             return f"{part(a)} × {part(b)} does not come off in {SEPARATE} samples"
         self.k += 1
-        now = deficits(report, self.margin)
-        why = None if self.best is None else closing(self.best, now)
-        if why:
-            return why
         if self.best is None:
             self.best = now
         else:  # a new one's tolerance is spent: it may not grow from here
