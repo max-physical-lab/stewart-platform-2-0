@@ -6,7 +6,8 @@ filter pulls toward the target,
 and the step is held to what the drives can follow, in joint space on the
 actual motion (host/plan.py StreamBudget, at the setpoint's own pose,
 refreshed every REFRESH s while it moves): the whole acceleration vector is
-scaled so no leg's motor acceleration (A·a) exceeds its room, then the whole
+scaled so no leg's motor acceleration (A·a) exceeds its room (which leaves
+the servo's overshoot when that acceleration steps: plan.catch_up), then the whole
 velocity so no crank rate (J·v) exceeds W. Uniform scaling keeps the
 direction, so a single axis gets the full budget and several share it.
 Taken over faster than W (a planned move cut short: its peak is ~2 W), the

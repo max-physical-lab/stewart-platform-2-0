@@ -18,7 +18,9 @@ Bounding |g + c/T²| by |g| + |c|/T² makes the torque bound a quadratic in
 One knob: speed s ∈ (0, 1] -> T = T_min / s.
 
 StreamBudget: the same budget in joint space at a pose, for the streaming
-setpoint filter (host/setpoint.py) to hold on the actual motion.
+setpoint filter (host/setpoint.py) to hold on the actual motion. Its
+acceleration steps (a new target, the speed cap), where a min-jerk plan's
+does not: the room leaves the servo's catch-up overshoot (catch_up).
 """
 
 from __future__ import annotations
@@ -29,7 +31,7 @@ import numpy as np
 
 from balance.servo import RPM
 
-from .dynamics import Dynamics, ReachBoundary
+from .dynamics import SI, Dynamics, ReachBoundary
 
 # Smooth-motion ceiling of the SERVO42D speed loop: limit cycles above it
 # (docs/hardware/servo42d-model.md K8).
@@ -39,7 +41,6 @@ RPM_MAX = 1500
 TORQUE_SHARE = 0.8
 SAMPLES = 61  # along τ ∈ [0, 1]
 DU = 1e-3  # path-parameter step for dq/du, d²q/du²
-SI = np.array([1e-3] * 3 + [np.pi / 180] * 3)  # pose unit -> m, rad
 
 
 def min_jerk(tau: float) -> tuple[float, float, float]:
@@ -167,16 +168,38 @@ class Local:
     room: np.ndarray
 
 
+def catch_up(servo: dict, jr) -> np.ndarray:
+    """The servo's catch-up κ: the peak of its α_cmd over the steady jr·a
+    after the reference acceleration steps to a (a stream step, from rest or
+    from cruise at W), at motor inertia jr (in J0; the other legs' coupling
+    left out). The lag the cascade must open to follow a ramp, (1 − FF)·ω/KP
+    plus jr·a/(KV·KP), it opens by overshooting: α_cmd = jr·θ̈ with
+        θ = G·r,  G(s) = (b1·s + b0)/(s² + 2σ·s + b0),
+    b0 = KV·KP/jr, b1 = KV·FF/jr, σ = KV/(2·jr); θ̈'s step response is G's,
+        y(t) = 1 − e^(−σt)·(cos ωd·t + (σ − b1)/ωd·sin ωd·t),
+    its peak in the first damped period. Delay and the reference staircase do
+    not enter (the delay acts before the loop; the staircase is the chatter)."""
+    jr = np.atleast_1d(np.asarray(jr, float))[:, None]
+    b0, b1, sig = servo["kv"] * servo["kp"] / jr, servo["kv"] * servo["ff"] / jr, servo["kv"] / (2 * jr)
+    if not (sig * sig < b0).all():
+        raise ValueError(f"catch_up: the closed form needs an underdamped loop, jr = {jr.ravel().tolist()}")
+    wd = np.sqrt(b0 - sig * sig)
+    t = np.linspace(0, 1, 513)[None, 1:] * 2 * np.pi / wd
+    y = 1 - np.exp(-sig * t) * (np.cos(wd * t) + (sig - b1) / wd * np.sin(wd * t))
+    return np.maximum(y.max(axis=1), 1.0)
+
+
 class StreamBudget:
     """The streaming filter's joint-space budget: constant W (crank rad/s: the
     RPM ceiling, and half the drive ceiling at W for chatter: chatter·W ≤
     ½·min(a_max, p_max/(N·W))) and C, the chatter at W (rad/s²); at(pose)
-    per leg the acceleration room (half the drive ceiling at W, less
-    gravity). The ceiling only falls with speed, so the budget at W holds at
-    every slower speed. J and M are the pose's own: at x = −25 mm pose 0's
-    read the crank rates 1.28× and the inertial torque 1.39× low. `dyn`
-    is the budget's own model (its passive joints carry on from the last pose
-    it saw); a pose at the edge of reach gives None."""
+    per leg the acceleration room: half the drive ceiling at W, less
+    gravity, over the servo's catch-up κ (catch_up). The ceiling only falls
+    with speed, so the budget at W holds at every slower speed. J and M are
+    the pose's own: at x = −25 mm pose 0's read the crank rates 1.28× and
+    the inertial torque 1.39× low. `dyn` is the budget's own model (its
+    passive joints carry on from the last pose it saw); a pose at the edge
+    of reach gives None."""
 
     def __init__(self, dyn: Dynamics, rate: float):
         B = self.B = budget(dyn, rate)
@@ -193,7 +216,8 @@ class StreamBudget:
         except ReachBoundary:
             return None
         J = m["Jq"] * SI
-        room = self.half - self.B.per_torque * np.abs(m["g"])
+        jr = self.B.per_torque * np.diag(m["M"]) / self.B.ratio  # each motor's inertia, in J0
+        room = (self.half - self.B.per_torque * np.abs(m["g"])) / catch_up(self.dyn.servo, jr)
         if not (room > 0).all():
             raise ValueError(f"gravity alone exceeds the acceleration budget at {list(pose)}")
         return Local(J, self.B.per_torque * m["M"] @ J, room)

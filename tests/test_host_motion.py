@@ -12,7 +12,7 @@ from host.dynamics import Dynamics
 from host.host import Follow, Host
 from host.machine import SimMachine
 from host.motion import Motion
-from host.plan import RPM_MAX, TORQUE_SHARE, StreamBudget, budget, min_jerk, plan_move
+from host.plan import RPM_MAX, TORQUE_SHARE, StreamBudget, budget, catch_up, min_jerk, plan_move
 from host.runner import Runner
 from host.setpoint import StreamFilter
 from tests.conftest import ROOT
@@ -146,7 +146,24 @@ def test_the_stream_filter_reaches_targets_inside_the_joint_space_budget(rig_jso
 
 
 def test_one_axis_alone_gets_the_whole_budget(rig_json):
-    assert _stream_run(rig_json, np.array([0, 0, 30, 0, 0, 0.0]))["worst_w"] > 0.99
+    # 40 mm, was 30: W rose 458 -> 616 RPM (chatter ∝ KV·KP, down 44 % in the
+    # fit to the n0 bench load) and the room fell by the catch-up κ ≈ 1.39, so
+    # a 30 mm z move tops out at 0.95 W
+    assert _stream_run(rig_json, np.array([0, 0, 40, 0, 0, 0.0]))["worst_w"] > 0.99
+
+
+def test_the_catch_up_peak_is_the_cascades_own(dyn):
+    # the servo loop (balance/servo.py, unclipped) integrated through a step in
+    # reference acceleration: α_cmd's peak over jr·a is catch_up's closed form
+    s, dt = dyn.servo, 1e-6
+    for jr in (1.0, 1.6, 3.0):
+        th = om = peak = 0.0
+        for i in range(int(0.03 / dt)):
+            t = i * dt
+            a = s["kv"] * (s["kp"] * (t * t / 2 - th) + s["ff"] * t - om)
+            peak, om = max(peak, a / jr), om + a / jr * dt
+            th += om * dt
+        assert abs(catch_up(s, jr)[0] - peak) < 1e-3, jr
 
 
 def test_taken_over_at_twice_the_ceiling_the_filter_brakes_inside_its_room(rig_json):
@@ -176,7 +193,8 @@ def test_a_fast_slider_stream_far_from_home_stays_inside_the_drive_ceiling(rig_j
     run.advance(t1)
     plant.take_load()
     run.advance(t1 + 0.25 * len(jumps) + 0.25)
-    assert 0.3 < plant.take_load().max() < TORQUE_SHARE  # measured 0.74
+    # measured 0.68; 0.85 before the room carried the servo's catch-up κ (host/plan.py)
+    assert 0.3 < plant.take_load().max() < TORQUE_SHARE
     assert np.abs(host.setpoint - cmd).max() < 0.05
 
 

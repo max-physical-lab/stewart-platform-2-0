@@ -44,6 +44,7 @@ from balance.servo import load
 CLOSE_M = 1e-9  # loop closure, m and rad (the floor is ~1e-12: the MJCF's 12 digits vs rig.json)
 ITERS = 20  # Gauss–Newton steps from one start
 RCOND = 1e-10  # Jc_o's singular values below this (relative) are its null space
+SI = np.array([1e-3] * 3 + [np.pi / 180] * 3)  # pose unit -> m, rad
 
 
 def _solve(A: np.ndarray, B: np.ndarray) -> np.ndarray:
@@ -188,6 +189,20 @@ class Dynamics:
             out["h"] = T.T @ (d.qfrc_bias - g_tree + Mt @ acc)
             d.qvel[:] = 0
         return out
+
+    def stiffness(self) -> float:
+        """Crank N·m/rad of a holding drive: at rest the fitted cascade
+        answers a position error e (motor rad) with α = KV·KP·e, through the
+        gear η·N. Proportional only: the drive's integral action (Ki) is not
+        identified by the bench (docs/simulation.md), so a held load sags."""
+        N = self.drive["ratio"]
+        return self.drive["efficiency"] * N * N * self.j0 * self.servo["kv"] * self.servo["kp"]
+
+    def sag(self, pose) -> np.ndarray:
+        """Where gravity holds the platform off a commanded pose (pose units:
+        mm, deg): each crank off by g/K, mapped through Jq."""
+        m = self.model(pose)
+        return np.linalg.solve(m["Jq"], -m["g"] / self.stiffness()) / SI
 
     def crank_q(self, pose) -> np.ndarray | None:
         """Crank angles at a pose, each leg on its pose-0 branch (None out of reach)."""

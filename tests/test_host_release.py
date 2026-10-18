@@ -5,6 +5,7 @@ motion space, the move home is certified as a way out (host/safety.py)."""
 
 import numpy as np
 
+from host.dynamics import Dynamics
 from host.live import Live
 
 YAW = [0, 0, 0, 0, 0, 38.75]  # where streaming yaw stopped live (tests/test_contacts.py)
@@ -29,13 +30,23 @@ def _watch(s: Live) -> list:
     return lost
 
 
+def _at_rest(f: dict, pose, dyn: Dynamics) -> None:
+    """Held at `pose`: off it by gravity's sag on the drives' stiffness alone
+    (proportional: the integral action is unmeasured, docs/simulation.md), by
+    the encoders to their FK's 1e-5; the plate (truth) within the plant's weld
+    compliance of that (MuJoCo's soft loop closures: 0.009 mm at YAW)."""
+    host, world = np.array(f["host"]["pose"]), np.array(f["sim"]["world"])
+    assert np.abs(host - pose - dyn.sag(pose)).max() < 1e-5, host - pose  # mm, deg: 2e-6 measured
+    assert np.abs(world - host).max() < 0.02, world - host
+
+
 def test_released_at_a_large_yaw_it_rests_known_and_comes_home(rig_json):
     s = Live(rig_json, lambda m: None, powered=True, seed=0)
     lost = _watch(s)
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": YAW, "speed": 0.5})
     f = _run(s, 1.5)
-    assert np.abs(np.array(f["sim"]["world"]) - YAW).max() < 0.05  # there, at rest
+    _at_rest(f, YAW, Dynamics(rig_json))
     s._apply({"type": "power", "action": "release"})
     f = _run(s, 2.5)
     world, host = np.array(f["sim"]["world"]), np.array(f["host"]["pose"])
@@ -47,5 +58,5 @@ def test_released_at_a_large_yaw_it_rests_known_and_comes_home(rig_json):
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": s.plant.home.tolist(), "speed": 0.5})  # a way out: leaves the contacts
     f = _run(s, 2.5)
-    assert np.abs(np.array(f["sim"]["world"]) - s.plant.home).max() < 0.05  # home, mm and deg
+    _at_rest(f, s.plant.home, Dynamics(rig_json))  # home
     assert not lost, lost[:3]
