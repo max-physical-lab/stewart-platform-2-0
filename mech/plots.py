@@ -9,9 +9,11 @@ sway/fast at 800 Hz with per-leg delays (sim_{sway,fast}_rate800_skew1) of
 the current plate (cad/plate_design.json; a sim records its design) and
 about the current home (web/assets/motion_space.json; a sim records it):
     npm run sim -- sway:rate=800,skew=1 fast:rate=800,skew=1
---compare: push rejection of plate designs (up to 6), sim_push{,Tilt}_rate800<TAG>;
-TAG = _r<r>_b<beta>_e<e>[_R<radius>] from `npm run sim -- --design r,beta,e[,radius] push:rate=800
-pushTilt:rate=800`, empty = the built twin (`npm run sim -- push:rate=800
+(mech/sim.py: the simulated machine). --compare: push rejection of plate designs
+(up to 6), on the rigid model (mech/rigid.py: a design variant has no machine),
+sim_push{,Tilt}_rate800<TAG>_rigid; TAG = _r<r>_b<beta>_e<e>[_R<radius>] from
+`npm run sim -- --rigid --design r,beta,e[,radius] push:rate=800 pushTilt:rate=800`,
+empty = the built twin on the same model (`npm run sim -- --rigid push:rate=800
 pushTilt:rate=800`). Legends use the design the sim recorded (or the tag).
 """
 
@@ -97,7 +99,7 @@ def _label(tag: str, data: dict, path: Path) -> str:
     if d is None:
         m = re.fullmatch(r"_r([\d.]+)_b([\d.]+)_e([\d.]+)", tag)  # sims before the design was recorded (and before _R)
         if not m:
-            raise SystemExit(f"{path.name}: no design recorded, re-run design/sim.mjs")
+            raise SystemExit(f"{path.name}: no design recorded, re-run the sim")
         d = {"r": float(m[1]), "beta": float(m[2]), "e": float(m[3])}
     plate = rf", $R = {d['radius']:.4g}$ mm" if "radius" in d else ""  # older sims: the smallest disk
     return (rf"$r = {d['r']:g}$ mm, $\beta = {d['beta']:g}^\circ$, $e = {d['e']:g}$ mm{plate}"
@@ -132,18 +134,27 @@ def load_push(tags: list[str], plate: dict) -> dict:
     """{scenario: [(label, log)]} for the compared designs (all files read first)."""
     if len(tags) > len(TAB):
         raise SystemExit(f"--compare: at most {len(TAB)} designs")
-    runs = {}
+    runs, models = {}, {}
     for name, _, _ in PUSH:
         for tag in tags:
-            path = OUT / f"sim_{name}_rate800{tag}.json"
+            path = OUT / f"sim_{name}_rate800{tag}_rigid.json"
             if not path.exists():
                 raise SystemExit(f"missing {path} (see the header of mech/plots.py)")
             data = json.loads(path.read_text())
+            models[path.name] = model_of(data)
             if not tag:  # the built twin: must be the current plate
                 _check_plate(path, data, plate)
             _check_home(path, data)
             runs.setdefault(name, []).append((_label(tag, data, path), [r for r in data["log"] if r["t"] >= 0]))
+    if set(models.values()) != {"mech.rigid"}:  # a design difference must not be a model difference
+        raise SystemExit(f"--compare wants every design on the rigid model, got {models} (see the header)")
     return runs
+
+
+def model_of(data: dict) -> str:
+    """Which simulator wrote a sim file: mech.sim (the machine), mech.rigid (the rigid model)
+    or web/sim (the deleted design/sim.mjs, which recorded none: such a file is refused)."""
+    return data.get("simulator") or (data.get("machine") or {}).get("model", "web/sim")
 
 
 def push_figs(out: Path, pre: str, runs: dict) -> None:
@@ -196,6 +207,9 @@ def main(argv: list[str]) -> None:
     plate = json.loads(PLATE.read_text())
     for p in sims:
         data = json.loads(p.read_text())
+        if model_of(data) != "mech.sim":  # the deleted design/sim.mjs wrote the same name
+            raise SystemExit(f"{p.name}: simulated by {model_of(data)}, not the machine: re-run `npm run sim` "
+                             "(see the header of mech/plots.py)")
         _check_plate(p, data, plate)
         _check_home(p, data)
     runs = load_push(a.compare, plate) if a.compare else None

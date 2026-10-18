@@ -5,26 +5,26 @@
 
 Studies are merged per design (r, beta, e): later files add or override
 fields, so coverage, full-model and home-only runs of the same design combine
-(as design/select.mjs: a run without rays never hides coverage, a run with
+(as design.select: a run without rays never hides coverage, a run with
 rays but no full model drops the earlier fullReach).
 Figures, versus the pair half-angle beta, one line per joint radius r, at
 total crank extension E (default the built one, web/assets/rig.json):
   study_coverage.png    workspace coverage s_min (1 = the whole task workspace)
   study_stiffness.png   worst-case translational stiffness (full model over
-                        the poses the design reaches, study.mjs fullReach)
+                        the poses the design reaches, design.study fullReach)
   study_accel.png       worst-case translational acceleration (same poses)
 and over the extensions --es (default every one in the data):
   study_threshold.png   smallest collision-free beta vs r: over every ray with
-                        --select (threshold.mjs via select.mjs --threshold,
+                        --select (design.threshold via design.select --threshold,
                         required), else at home
   study_frontier.png    with --select: stability min(Kt, Kr) vs coverage
                         relative to the built plate; threshold designs of the
                         extensions; dashed: constant Q = J s^2 (the
-                        select.mjs criterion) through the built plate and
+                        design.select criterion) through the built plate and
                         through the pick
   study_ridge.png       with --select: along the threshold of each extension,
                         Q, J = min(Kt, Kr) and (s_min / built)^2 vs r; the
-                        band marks Q within select.mjs --tie of the best (a
+                        band marks Q within design.select --tie of the best (a
                         tie goes to the stiffer design), the circle its pick
 """
 
@@ -77,7 +77,7 @@ def merged(files: list[Path]) -> dict[tuple, dict]:
             if x.get("rays") == [] and prev.get("rays"):  # a home-only run never hides a full one
                 x = {k2: v for k2, v in x.items() if k2 not in COVERAGE}
             merged_x = {**prev, **x}
-            if x.get("rays") and "fullReach" not in x:  # computed on the earlier rays (as select.mjs)
+            if x.get("rays") and "fullReach" not in x:  # computed on the earlier rays (as design.select)
                 merged_x.pop("fullReach", None)
             out[k] = merged_x
     if failed:
@@ -219,7 +219,7 @@ def main() -> None:
     ap.add_argument("--e", type=float, help="total crank extension (default: the built one)")
     ap.add_argument("--es", type=lambda s: [float(v) for v in s.split(",")], help="extensions in the threshold/frontier figures")
     ap.add_argument("--pick", type=lambda s: tuple(round(float(v), 3) for v in s.split(",")))
-    ap.add_argument("--select", type=Path, help="select.mjs --json output")
+    ap.add_argument("--select", type=Path, help="design.select --json output")
     a = ap.parse_args()
     if a.pick is not None and len(a.pick) != 3:
         ap.error("--pick R,BETA,E")
@@ -236,11 +236,11 @@ def main() -> None:
     if sel is not None and any("radius" in r["design"] for r in sel["rows"]):
         ap.error(f"{a.select}: rows with a fixed plate radius; the figures compare designs on their smallest disks")
     if sel is not None and not sel.get("threshold"):
-        ap.error(f"{a.select}: no threshold table (run select.mjs with --threshold)")
+        ap.error(f"{a.select}: no threshold table (run design.select with --threshold)")
     if sel is not None and not sel["rows"]:
         ap.error(f"{a.select}: no valid designs")
     if sel is not None and (all(t.get("missing") for t in sel["threshold"]) or "tie" not in sel):
-        ap.error(f"{a.select}: no threshold design with full-model data, or no tie (re-run select.mjs)")
+        ap.error(f"{a.select}: no threshold design with full-model data, or no tie (re-run design.select)")
     if sel is not None and a.pick is not None and not any(key({"design": r["design"]}) == a.pick for r in sel["rows"]):
         ap.error(f"--pick {a.pick}: not a valid design in {a.select}")
     if sel is not None and (missing := [t["design"] for t in sel["threshold"] if t.get("missing")]):

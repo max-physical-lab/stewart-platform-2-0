@@ -1,7 +1,7 @@
 """space/extent.py and space/home.py: the climb's semantics on a toy space
 (the best slide, not the first; the path; P at the optimum), home's tie
-rule, and the machine's home base at z0 30 against the JS run's
-motion_space.json (same signature)."""
+rule, and the machine's home base at z0 30 against the one npm run space
+recorded in motion_space.json (same signature)."""
 
 import json
 
@@ -15,7 +15,6 @@ from space.home import TIE, best, tilt
 from space.limits import Limits
 from space.scene import ASSETS, load_scene
 from space.kin import DEG
-from space.parity import SLACK, gate
 from space.platform import Platform
 from space.space import Space, run, space_signature
 
@@ -94,46 +93,15 @@ def machine():
     return sp, doc
 
 
-def test_home_base_as_js(machine):
+def test_home_base_as_recorded(machine):
     sp, doc = machine
-    js = next(b for b in doc["home"]["bases"] if b["z0"] == 30)
+    rec = next(b for b in doc["home"]["bases"] if b["z0"] == 30)
     P = sp.platform()
     out = run(tilt(sp, P, 30))
     # each direction's reach is a walk's stop: equal to TOL (0.005°) in t, so the cone; the area sums 24 of them
-    assert out["cone"] == pytest.approx(js["cone"], abs=0.01)
-    assert out["area"] == pytest.approx(js["area"], rel=2e-3)
+    assert out["cone"] == pytest.approx(rec["cone"], abs=0.01)
+    assert out["area"] == pytest.approx(rec["area"], rel=2e-3)
     assert np.allclose(P.last(), [0, 0, 30, 0, 0, 0])  # back at the base
-
-
-def _doc(sig="s", ext=10.0, crank=(-100.0, 100.0), z0=30, cone=18.0):
-    e = {"min": -ext, "max": ext, "by": {"min": "-x", "max": "+x"}, "stop": {"min": "free", "max": "free"}}
-    at = lambda k: {"min": list(-ext * np.eye(6)[k]), "max": list(ext * np.eye(6)[k])}  # noqa: E731
-    return {"signature": sig, "crankMargin": 10, "extents": [{**e, "at": at(k)} for k in range(6)],
-            "crank": [{"min": crank[0], "max": crank[1]}] * 6,
-            "home": {"pose": [0, 0, z0, 0, 0, 0], "cone": cone, "area": 2200.0,
-                     "bases": [{"z0": 30, "cone": cone, "area": 2200.0}]}}
-
-
-def test_the_gate():
-    tasks = {"signature": "s", "tasks": [{"task": "+x", "pose": [1.0] * 6, "path": [[0.0] * 6, [1.0] * 6]}]}
-    walks = {"signature": "s", "walks": [{"task": "+x", "reached": 1, "of": 1, "pose": [1.0] * 6, "stop": None}]}
-    assert gate(_doc(), _doc(), tasks, walks) == []
-    assert gate(_doc(ext=10 + 2 * SLACK), _doc(), tasks, walks) == []  # farther: the better search
-    assert any("extent" in f for f in gate(_doc(ext=10 - 2 * SLACK), _doc(), tasks, walks))
-    no = lambda paths, skip: None  # noqa: E731 — the oracle finds the JS's claim clean
-    bad = lambda paths, skip: "R0: leaves the IK"  # noqa: E731 — it finds the JS's claim failing
-    assert any("extent" in f for f in gate(_doc(ext=10 - 2 * SLACK), _doc(), tasks, walks, refute=no))
-    assert gate(_doc(ext=10 - 2 * SLACK), _doc(), tasks, walks, refute=bad) == []  # the JS's farther pose: wrong
-    assert gate(_doc(ext=8, crank=(-70, 100)), _doc(), tasks, walks, refute=bad) == []  # its envelope with it
-    assert any("home base" in f for f in gate(_doc(cone=17.0), _doc(), tasks, walks, refute=no))
-    assert gate(_doc(cone=17.0), _doc(), tasks, walks, refute=bad) == []
-    assert any("crank" in f for f in gate(_doc(crank=(-70, 100)), _doc(), tasks, walks))  # leaves out −90…−80
-    assert any("signature" in f for f in gate(_doc(sig="t"), _doc(), tasks, walks))
-    assert any("other tasks" in f for f in gate(_doc(), _doc(), tasks, {"signature": "s", "walks": []}))
-    short = {"signature": "s", "walks": [{**walks["walks"][0], "reached": 0, "stop": "clearance …"}]}
-    assert any("no oracle" in f for f in gate(_doc(), _doc(), tasks, short))
-    assert gate(_doc(), _doc(), tasks, short, oracle=lambda t, w: None) == []
-    assert any("bad" in f for f in gate(_doc(), _doc(), tasks, short, oracle=lambda t, w: "bad"))
 
 
 def test_the_crank_objective_is_in_degrees():

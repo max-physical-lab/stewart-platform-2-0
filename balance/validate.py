@@ -1,8 +1,10 @@
 """Checks of the plant (balance/plant.py) against independent references.
 
-1. Platform: the JS sim (web/sim, its own closed-chain dynamics) and the
-   host (host/host.py) streaming the same setpoints to the simulated machine
-   (host/machine.py) -> the same platform motion (cross_check).
+1. Platform: the rigid model (mech/rigid.py: web/sim's closed-chain
+   dynamics in Python, its own derivation, pinned to the JS by
+   tests/test_mech_rigid.py) and the host (host/host.py) streaming the same
+   setpoints to the simulated machine (host/machine.py) -> the same platform
+   motion (cross_check).
 2. Ball, analytic: rolling without slip down a held tilt accelerates at
    g·(sin θ − c_r·cos θ)/(1 + k), c_r = rolling coefficient / radius (roll);
    a drop rebounds to e² of its height (bounce); a ball left at rest on the
@@ -19,7 +21,6 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import subprocess
 from pathlib import Path
 
 import mujoco
@@ -28,9 +29,15 @@ import numpy as np
 from host.host import Follow, Hold, Host
 from host.machine import SimMachine
 from host.runner import Runner
+from host.scripts import SCRIPTS
+from mech.model import mech_model
+from mech.rigid import simulate
+from space.platform import Platform
+from space.scene import load_scene
 
 from .ball import BALLS
 from .plant import Plant
+from .servo import load
 
 ROOT = Path(__file__).resolve().parent.parent
 SETTLE = 0.3  # s the plant rests (at zero, where it boots) before a ball test
@@ -38,15 +45,39 @@ SCENARIOS = ("heave", "tilt", "sway", "fast")
 G = 9.81
 
 
-def js_trace(scenario: str, home, rate: float = 800, log_every: float = 5e-3) -> dict:
-    """The JS sim's run of a web/sim scenario about home, from rest at zero
-    (balance/js_trace.mjs): host targets and pose log."""
-    out = subprocess.run(["node", str(ROOT / "balance" / "js_trace.mjs"), scenario, str(rate),
-                          str(log_every), ",".join(map(repr, map(float, home)))],
-                         capture_output=True, text=True, cwd=ROOT)
-    if out.returncode:
-        raise RuntimeError(f"balance/js_trace.mjs failed:\n{out.stderr}")
-    return json.loads(out.stdout)
+APPROACH, HOLD = 0.5, 0.5  # s: the rigid run's min-jerk line from zero to home, then the hold there
+
+
+def rigid_trace(scenario: str, home, rate: float = 800, log_every: float = 5e-3) -> dict:
+    """The rigid model's run of a host script about home (was balance/js_trace.mjs):
+    at rest at zero, where the plant boots, it settles 0.3 s, moves to home along a
+    min-jerk line in APPROACH s, holds HOLD s, then runs the script as offsets from
+    home. {targets: [[t, pose] per host tick, t from the run's start, scheduled as
+    the model does: the first servo step at or after each 1/rate tick], log: [{t,
+    pose}] (t from the settle's end), dt, home, settle, start (the script's start
+    on the log's clock)}: another plant can be fed the very same commands."""
+    sc, home, zero, start, settle = SCRIPTS[scenario], np.asarray(home, float), np.zeros(6), APPROACH + HOLD, 0.3
+    if sc.push:
+        raise ValueError(f"scenario {scenario}: need one without a push")
+
+    def run(t: float) -> np.ndarray:
+        if t >= start:
+            return home + sc.trajectory(t - start)
+        u = min(t / APPROACH, 1.0)
+        return home * (u ** 3 * (10 - 15 * u + 6 * u * u))
+
+    s, servo = load_scene(), load()[0]
+    res = simulate(Platform(s.rig), mech_model(s.meshes, s.catalog, s.rig), servo, zero, run, start + sc.duration,
+                   settle=settle, log_every=log_every, rate=rate)
+    targets, step, nxt = [], 0, 0.0
+    while step * servo["dt"] <= settle + start + sc.duration + 1e-12:
+        t = step * servo["dt"]
+        if t >= nxt - 1e-12:
+            nxt += 1 / rate
+            targets.append([t, (zero if t - settle < 0 else run(t - settle)).tolist()])
+        step += 1
+    return {"targets": targets, "log": [{"t": r["t"], "pose": r["pose"]} for r in res["log"]], "dt": servo["dt"],
+            "home": home.tolist(), "settle": settle, "start": start}
 
 
 def _streamed(ball=None, rate: float = 800) -> tuple[Plant, Host, Runner]:
@@ -58,22 +89,22 @@ def _streamed(ball=None, rate: float = 800) -> tuple[Plant, Host, Runner]:
 
 def replay(trace: dict, p: Plant, host: Host, run: Runner) -> tuple[np.ndarray, int]:
     """A plant just booted (_streamed) fed the trace's host targets: its pose
-    at each JS log time, and the steps on which a joint range
+    at each of the trace's log times, and the steps on which a joint range
     (twin/constrain.py) was active (the scenarios are in the motion space
-    about home: tests/space.test.mjs)."""
+    about home: tests/test_space_assets.py)."""
     if p.s:
         raise ValueError(f"replay: the plant has run {p.s} steps; it takes one just booted (_streamed)")
     if not np.allclose(trace["home"], p.home):
         raise ValueError(f"replay: the trace ran about home {trace['home']}, the plant's is {list(p.home)}")
     dt, d = p.m.opt.timestep, p.d
     times = [r["t"] for r in trace["log"]]
-    want = {round((t + trace["settle"]) / dt) for t in times}  # JS logs the state after step s at s·dt
+    want = {round((t + trace["settle"]) / dt) for t in times}  # the model logs the state after step s at s·dt
     targets, tick = trace["targets"], [0]
 
     def target(t: float):
         k = min(tick[0], len(targets) - 1)
         if tick[0] < len(targets) and abs(targets[k][0] - t) > 1e-9:
-            raise RuntimeError(f"host tick {k} at {t} s, the JS sim's at {targets[k][0]} s")
+            raise RuntimeError(f"host tick {k} at {t} s, the rigid model's at {targets[k][0]} s")
         tick[0] += 1
         return targets[k][1]
 
@@ -89,20 +120,20 @@ def replay(trace: dict, p: Plant, host: Host, run: Runner) -> tuple[np.ndarray, 
 
 
 def cross_check(scenario: str, rate: float = 800) -> dict:
-    """The plant and the JS sim on the same commands: from rest at zero to
+    """The plant and the rigid model on the same commands: from rest at zero to
     home, then the scenario about it. Its window (t from the scenario's
-    start; poses as offsets from home) with the largest |MuJoCo − JS| and
+    start; poses as offsets from home) with the largest |MuJoCo − rigid| and
     amplitude per axis; `approach`: the same before it (rest, the move to
     home and the hold; amplitude = home's offset from zero)."""
     p, host, run = _streamed(None, rate)
-    trace = js_trace(scenario, p.home, rate)
+    trace = rigid_trace(scenario, p.home, rate)
     mj, limited = replay(trace, p, host, run)
     t = np.array([r["t"] for r in trace["log"]]) - trace["start"]
     keep = t >= -1e-9
     err = np.abs(mj - np.array([r["pose"] for r in trace["log"]]))
-    js, mj = np.array([r["pose"] for r in trace["log"]])[keep] - p.home, mj[keep] - p.home
-    return {"t": t[keep].tolist(), "js": js.tolist(), "mj": mj.tolist(), "home": p.home.tolist(),
-            "err_max": err[keep].max(0).tolist(), "amp": np.abs(js).max(0).tolist(), "limited": limited,
+    rigid, mj = np.array([r["pose"] for r in trace["log"]])[keep] - p.home, mj[keep] - p.home
+    return {"t": t[keep].tolist(), "rigid": rigid.tolist(), "mj": mj.tolist(), "home": p.home.tolist(),
+            "err_max": err[keep].max(0).tolist(), "amp": np.abs(rigid).max(0).tolist(), "limited": limited,
             "approach": {"err_max": err[~keep].max(0).tolist(), "amp": np.abs(p.home).tolist()}}
 
 
@@ -163,7 +194,7 @@ def main() -> None:
            "rest": {b: rest(b) for b in BALLS}}
     (args.out / "validation.json").write_text(json.dumps(res))
     for s, r in res["cross"].items():
-        print(f"{s:6} max |MuJoCo − JS| {np.round(r['err_max'], 4)}  (amplitude {np.round(r['amp'], 2)}; "
+        print(f"{s:6} max |MuJoCo − rigid| {np.round(r['err_max'], 4)}  (amplitude {np.round(r['amp'], 2)}; "
               f"joint range active on {r['limited']} steps); zero → home {np.round(r['approach']['err_max'], 4)}")
     for b in BALLS:
         r, q, z = res["roll"][b], res["bounce"][b], res["rest"][b]

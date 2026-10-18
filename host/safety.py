@@ -1,8 +1,8 @@
 """The host's geometric safety: where the operator sends the platform is
 certified in the motion space before the host goes there.
 
-The motion space is web/motion's predicate (twin/space.py: one node process,
-a platform cursor per Space): every leg closes, every joint within its range
+The motion space is space/'s predicate (twin/space.py: one engine in this
+process, a platform per Space): every leg closes, every joint within its range
 (R1 is the mechanical stop: a crank driven past it stalls and trips 0x9D),
 no part collision. A query costs 2.3 ms (kinematic) to 36 ms (with the
 meshes): fine per operator command, far too slow per 800 Hz tick; so
@@ -33,8 +33,8 @@ geometry is certified before execution and timing only chooses when:
   between samples, `progress` hears each stage).
   A stream does not start outside the space: entering Stream there takes the
   way out to home first (host/live.py), its targets waiting until it is in.
-Scripts are certified once (web/sim/scenarios.js walked in tests/space.test.mjs,
-host/scripts.py pinned to them in tests/test_space.py);
+Scripts are certified once (host/scripts.py walked through the machine's
+space about home in tests/test_space_assets.py);
 the balancer's tilt stays inside its cap (balance/control.py).
 The space must be the one the plant's MJCF was built for (signature).
 """

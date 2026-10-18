@@ -1,10 +1,8 @@
-"""space/ (Python, coal) is the JS it replaces (web/kin, web/collide): the
-same IK, the same colliding and near pairs, the same clearances. The JS
-side runs in tests/js_ref.mjs; these tests go with it."""
+"""space/ (Python, coal) is the JS it replaced (web/kin, web/collide): the
+same IK, the same colliding and near pairs, the same clearances as the JS
+answered on these poses (frozen: tests/jsfixture.py)."""
 
 import json
-import subprocess
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -13,18 +11,13 @@ from space.collide import Collider
 from space.limits import Limits
 from space.platform import Placement, Platform
 from space.scene import ASSETS, load_scene
+from tests import jsfixture
 
-ROOT = Path(__file__).resolve().parent.parent
+SCENE = ("meshes", "catalog", "rig")
 WALK = ["0,0,0,0,0,0", "0,0,30,0,0,0", "10,-20,25,5,-4,12", "0,-60,0,0,0,0", "0,0,0,0,0,-38",
         "0,0,0,0,0,170", "300,0,0,0,0,0", "0,0,30,12,0,0", "-15,8,-10,-6,9,-20", "0,-60,0,0,0,0"]
 POSES = ["cad", "0,0,0,0,0,0", "0,0,30,0,0,0", "0,-45,0,0,0,0", "0,-55,0,0,0,0", "0,0,0,0,0,18",
          "0,0,0,25,0,0", "0,-70,0,0,0,0", "45,0,0,0,0,0", "0,0,-25,0,0,0", "0,0,0,0,22,0", "0,0,60,0,0,0"]
-
-
-def js(what, poses):
-    out = subprocess.run(["node", "tests/js_ref.mjs", what, *poses], cwd=ROOT, check=True,
-                         capture_output=True, text=True).stdout
-    return json.loads(out)
 
 
 @pytest.fixture(scope="module")
@@ -34,7 +27,7 @@ def scene():
 
 def test_ik_walks_as_the_js_does(scene):
     P = Platform(scene.rig)
-    for pose, want in zip(WALK, js("kin", WALK)):
+    for pose, want in zip(WALK, jsfixture.load("space_kin", "rig", walk=WALK), strict=True):
         r = P.solve([float(x) for x in pose.split(",")])
         assert r.ok == want["ok"] and r.legs_ok.tolist() == want["legs"], pose
         assert np.abs(r.q - np.array(want["q"])).max() < 1e-12, pose
@@ -62,7 +55,9 @@ def test_the_collider_reports_what_the_js_does(scene, margin):
     limits = None if margin is None else Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig,
                                                 scene.catalog)
     poses = POSES if margin is None else POSES[1:]  # the tables judge joint angles: the CAD placement has none
-    for pose, want in zip(poses, js("check", poses) if margin is None else js("checkl", [str(margin), *poses])):
+    want_all = (jsfixture.load("space_check", *SCENE, poses=poses) if margin is None else
+                jsfixture.load("space_check_limits", *SCENE, "joint_limits", poses=poses, margin=margin))
+    for pose, want in zip(poses, want_all, strict=True):
         P.reset()
         if pose == "cad":
             st = place.cad_state()
@@ -86,18 +81,13 @@ def test_report_is_the_js_servers():
     """twin/space.py Space.report (host/safety.py's way out) against design/space_server.mjs's
     `report`, walked through the same poses (it moves the platform)."""
     from twin.space import Space
-    sp, deep = Space(), 0  # before the server: a failure here leaves no process behind
-    srv = subprocess.Popen(["node", "design/space_server.mjs"], cwd=ROOT, stdin=subprocess.PIPE,
-                           stdout=subprocess.PIPE, text=True)
-    ask = lambda **q: (srv.stdin.write(json.dumps({"id": 1, **q}) + "\n"), srv.stdin.flush(),  # noqa: E731
-                       json.loads(srv.stdout.readline()))[2]
+    walk = jsfixture.load("space_report", *SCENE, "joint_limits", poses=REPORT)
+    sp, deep = Space(), 0
     try:
-        assert json.loads(srv.stdout.readline())["ready"]
-        session = ask(op="open")["session"]
-        for pose in REPORT:
-            a, b = ask(op="report", session=session, pose=pose), sp.report(pose)
+        for pose, w in zip(REPORT, walk, strict=True):
+            a, b = w["report"], sp.report(pose)
             assert ("reach" in a) == ("reach" in b), pose
-            assert np.allclose(sp.pose(), ask(op="state", session=session)["pose"], atol=1e-9)  # moved, or stayed
+            assert np.allclose(sp.pose(), w["pose"], atol=1e-9)  # moved, or stayed
             if "reach" in a:
                 assert a["reach"] == b["reach"]
                 continue
@@ -110,20 +100,4 @@ def test_report_is_the_js_servers():
             assert ja.keys() == jb.keys() and all(abs(ja[k] - jb[k]) < 1e-9 for k in ja), pose
     finally:
         sp.close()
-        srv.stdin.close()
-        srv.wait(10)
     assert deep > 0  # the low poses press parts into each other: their depths are there
-
-
-def test_the_space_signature_is_the_js_one(scene):
-    """One SEARCH while both exist (space/space.py, web/motion/space.js): the same inputs
-    sign the same. The JS search writes design/out/js_space.json only (the parity
-    reference), so web/assets' file is always the Python one."""
-    from space.error import ERR
-    from space.space import SEARCH, space_signature
-    from space.collide import CLEAR
-    want = js("signature", [])[0]
-    file = json.loads((ASSETS / "joint_limits.json").read_text())
-    assert SEARCH == want["search"]
-    assert space_signature(scene.rig, scene.catalog, file, CLEAR, dict(ERR)) == want["machine"]
-    assert space_signature(scene.rig, scene.catalog, file, CLEAR, None) == want["design"]

@@ -1,5 +1,5 @@
-"""space/space.py is web/motion/space.js on the design geometry: walks and
-slices from zero end where the JS ones do (within the boundary resolution
+"""space/space.py is what web/motion/space.js was on the design geometry: walks
+and slices from zero end where the JS ones did (frozen: tests/jsfixture.py) (within the boundary resolution
 TOL), stopped by the same constraint on the same parts. With the
 operational error they part: the JS bounds the ball to first order at its
 twelve extremes only, the Python over the whole ball (space/error.py
@@ -7,8 +7,6 @@ reach, space/nbtree.py), so the machine's walks are held to the oracle
 instead (space/oracle.py: the ball sampled, the IK and the full check)."""
 
 import json
-import subprocess
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -20,14 +18,8 @@ from space.limits import Limits
 from space.oracle import Oracle
 from space.scene import ASSETS, load_scene
 from space.space import TOL, Space, run
-
-ROOT = Path(__file__).resolve().parent.parent
+from tests import jsfixture
 TARGETS = ["0,-60,0,0,0,0", "0,0,0,25,0,0", "0,0,60,0,0,0", "40,0,20,0,0,0", "0,0,30,0,0,-40", "0,0,0,0,0,170"]
-
-
-def js(*args):
-    return json.loads(subprocess.run(["node", "tests/js_ref.mjs", *args], cwd=ROOT, check=True,
-                                     capture_output=True, text=True).stdout)
 
 
 @pytest.fixture(scope="module")
@@ -46,7 +38,8 @@ def _same_stop(a, b):
 
 def test_walks_end_where_the_js_ones_do(setup):
     sp = setup[1]
-    for target, want in zip(TARGETS, js("seg", "--no-err", *TARGETS)):
+    walks = jsfixture.load("space_walks", "meshes", "catalog", "rig", "joint_limits", targets=TARGETS)
+    for target, want in zip(TARGETS, walks, strict=True):
         r = sp.segment(sp.platform(), [float(x) for x in target.split(",")])
         _same_stop(r["stop"], want["stop"])
         assert (np.abs(r["pose"] - want["pose"]) <= 2 * TOL).all(), (target, r["pose"], want["pose"])
@@ -70,7 +63,8 @@ def test_the_machines_walks_end_where_the_ball_is_clean(setup):
 
 def test_slices_end_where_the_js_ones_do(setup):
     sp = setup[1]
-    for (axis, sign), want in zip([(3, 1), (1, -1)], js("slice", "--no-err", "3,1", "1,-1")):
+    slices = jsfixture.load("space_slices", "meshes", "catalog", "rig", "joint_limits", slices=[[3, 1], [1, -1]])
+    for (axis, sign), want in zip([(3, 1), (1, -1)], slices, strict=True):
         got = {y["pass"]: y for y in sp.slice(sp.platform(), axis, sign) if "value" in y}
         for name in ("kinematic", "scan", "certify"):
             _same_stop(got[name]["stop"], want[name]["stop"])

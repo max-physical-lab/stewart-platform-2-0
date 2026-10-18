@@ -1,12 +1,9 @@
-"""The plant's parts against the JS sim they port: servo, crank IK, drive, masses.
+"""The plant's parts against the models they port: servo, crank IK, drive, masses.
 
-Each Python piece of balance/ is compared with the JS module it mirrors, run
-by node on the same inputs (tests/servo_trace.mjs, tests/ik_poses.mjs,
-tests/mech_model.mjs).
+The servo against web/sim/servo.js (frozen: tests/jsfixture.py), the crank IK against web/kin run by node (tests/ik_poses.mjs),
+the drive and the masses against the rigid model's mass model (mech/model.py,
+itself pinned to web/sim's: tests/test_mech_dynamics.py).
 """
-
-import json
-import subprocess
 
 import mujoco
 import numpy as np
@@ -14,31 +11,29 @@ import pytest
 
 from balance.kin import CrankIK, pose_of, pose_rotation
 from balance.params import drive
-from balance.servo import SERVO_JSON, Servo, load
-from tests.conftest import ROOT, _built
+from balance.servo import Servo, load
+from mech.model import mech_model
+from space.scene import load_scene
+from tests import jsfixture
+from tests.conftest import _built
 
+# jumps (acc 0), a speed cap, trapezoids (acc > 0), on a shaft twice the rotor
+SERVO_CMDS = [[0, 3.0, 3000, 0], [0.05, -1.0, 600, 0], [0.1, 2.0, 3000, 120], [0.2, 0.5, 300, 30]]
+SERVO_T, SERVO_LOAD = 0.3, 2.0  # s, × J0
 POSES = [[0, 0, 0, 0, 0, 0], [0, 0, 25, 0, 0, 0], [0, 0, -25, 0, 0, 0],
          [15, -10, 10, 8, -6, 12], [0, 0, 0, 10, 0, 0], [0, 0, 0, 0, 0, 20], [20, 0, 0, 0, 0, 0]]
 
 
-def _node(script: str, *args: str) -> dict:
-    out = subprocess.run(["node", str(ROOT / "tests" / script), *args], capture_output=True, text=True)
-    if out.returncode:
-        raise RuntimeError(f"tests/{script} failed:\n{out.stderr}")
-    return json.loads(out.stdout)
-
-
 @pytest.fixture(scope="module")
-def mech() -> dict:
+def mech():
     _built("model.glb")
-    return _node("mech_model.mjs")
+    s = load_scene()
+    return mech_model(s.meshes, s.catalog, s.rig)
 
 
 def test_servo_port_matches_js_step_by_step():
-    # jumps (acc 0), a speed cap, trapezoids (acc > 0), on a shaft twice the rotor
-    cmds = [[0, 3.0, 3000, 0], [0.05, -1.0, 600, 0], [0.1, 2.0, 3000, 120], [0.2, 0.5, 300, 30]]
-    T, load_ = 0.3, 2.0
-    js = np.array(_node("servo_trace.mjs", str(SERVO_JSON), json.dumps(cmds), str(T), str(load_))["alpha"])
+    cmds, load_ = SERVO_CMDS, SERVO_LOAD
+    js = np.array(jsfixture.load("servo_trace", "servo", cmds=cmds, T=SERVO_T, load=load_))
     p, _ = load()
     sv, theta, omega, nxt, py = Servo(p), 0.0, 0.0, 0, []
     for k in range(len(js)):
@@ -73,21 +68,20 @@ def test_pose_of_inverts_pose_rotation():
         assert np.allclose(back, pose, atol=1e-10)
 
 
-def test_drive_matches_js(rig_json, mech):
+def test_drive_matches_the_rigid_model(rig_json, mech):
     _, fixed = load()
     d = drive(rig_json, fixed["j0"])
-    assert d["inertia"] == pytest.approx(mech["driveInertia"], rel=1e-12)
-    assert d["efficiency"] == pytest.approx(mech["efficiency"], rel=1e-12)
-    assert d["ratio"] == mech["ratio"]
-    assert fixed["j0"] == pytest.approx(mech["rotorInertia"], rel=1e-12)  # params.js ASSUMED = servo.json
+    assert d["inertia"] == pytest.approx(mech.drive_inertia, rel=1e-12)
+    assert d["efficiency"] == pytest.approx(mech.efficiency, rel=1e-12)
+    assert d["ratio"] == mech.ratio
+    assert fixed["j0"] == pytest.approx(mech.rotor_inertia, rel=1e-12)  # mech/model.py ASSUMED = servo.json
 
 
-def test_mjcf_masses_match_js(mjcf_path, mech):
-    # both weigh the same parts at web/sim/materials.json; the JS from meshes,
+def test_mjcf_masses_match_the_rigid_model(mjcf_path, rig_json, mech):
+    # both weigh the same parts at twin/materials.json; mech/model.py from meshes,
     # MuJoCo from exact B-rep volumes; every leg body is a body of the MJCF
     m = mujoco.MjModel.from_xml_path(str(mjcf_path))
-    names = mech["bodies"]
-    for i, leg in enumerate(mech["legs"]):
-        for b, js in zip(names, leg):
-            assert m.body(f"{b}{i}").mass[0] == pytest.approx(js["m"], rel=5e-3), (b, i)
-    assert m.body("plate").mass[0] == pytest.approx(mech["platform"]["m"], rel=5e-3)
+    for i, leg in enumerate(mech.legs):
+        for b, body in zip(rig_json["bodies"], leg):
+            assert m.body(f"{b}{i}").mass[0] == pytest.approx(body.m, rel=5e-3), (b, i)
+    assert m.body("plate").mass[0] == pytest.approx(mech.platform.m, rel=5e-3)

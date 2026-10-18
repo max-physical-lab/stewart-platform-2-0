@@ -2,11 +2,12 @@
 
 web/assets/stewart.xml (twin/mjcf.py) with, at load (MjSpec):
 - the crank servos replaced by the fitted SERVO42D (balance/servo.py) on the
-  motor shaft, as web/sim/sim.js: ctrl = motor torque J0·α_cmd, applied
+  motor shaft, as mech/rigid.py (was web/sim/sim.js): ctrl = motor torque J0·α_cmd, applied
   through the gear η·N; the rotor, pulleys and belts reflected onto the
   crank joint as armature (balance/params.py). Joint damping is zeroed: the
   drive's losses are in the servo fit, joint friction is not modeled (as in
-  the JS sim, which tests compare this plant with).
+  the rigid model, mech/rigid.py, which tests/test_balance_plant.py compares
+  this plant with).
 - the timestep set to the servo's DT (1e-4 s), so the drive runs as fitted;
 - a ball (balance/ball.py) on the plate collider, with quadratic air drag.
 Each step is one plain mj_step: nothing in the model is re-posed from Python.

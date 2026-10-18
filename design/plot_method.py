@@ -1,5 +1,5 @@
 """Design-method figures (academic style, bench/plot_style.py), from the
-outputs of design/run.mjs (design/out/studies/<name>-<hash>/result.json,
+outputs of design.run (design/out/studies/<name>-<hash>/result.json,
 log.jsonl).
 
     uv run python -m design.plot_method OUT_DIR --line DIR [--before DIR] [--funnel DIR]
@@ -23,7 +23,7 @@ log.jsonl).
                          with --funnel: proxy Q vs screen Q of the boundary
                          designs both levels scored (and how many of their
                          boundary values agree)
-  cert-<name>-bound.png  with --bound (a run of certify.mjs): per screened
+  cert-<name>-bound.png  with --bound (a run with the certificate, design/method/certify.py): per screened
                          point, its bound B* = max(B(β_k), B(β_k+1)) over
                          the drop threshold (1 - tie)·Qmax vs the certify
                          rays it ran; with --bound-before (a run of the
@@ -52,7 +52,7 @@ C = matplotlib.colormaps["viridis"]
 LEVEL = {"proxy": (C(0.85), "s", "proxy"), "screen": (C(0.45), "o", "screen"), "certify": (C(0.05), "D", "certify")}
 
 
-# run.mjs writes ±∞ and NaN as strings (JSON has none); older runs wrote null
+# the runs write ±∞ and NaN as strings (JSON has none); older runs wrote null
 _INF = {"Infinity": math.inf, "-Infinity": -math.inf, "NaN": math.nan}
 
 
@@ -91,12 +91,12 @@ def line_q(res: dict, spec: dict, path: Path) -> None:
     fig, ax, _ = create_figure()
     scr = [r for r in res["screen"] if not r.get("none")]
     cer = [r for r in res["certify"] if not r.get("none")]
-    # the bound before any certify ray (certify.mjs: ub0, B* over β_k and β_k+1; the screen bound: ub)
+    # the bound before any certify ray (certify.py: ub0, B* over β_k and β_k+1; the screen bound: ub)
     ub = [(r[f], r.get("ub0", r.get("ub"))) for r in scr]
     ub = [(x, b) for x, b in ub if b is not None and math.isfinite(b)]
     first = "$B^*$ before certify rays" if any("ub0" in r for r in scr) else "upper bound (certify)"
     ax.plot([x for x, _ in ub], [b for _, b in ub], "v", color="0.55", ms=6, label=first)
-    # certify.mjs: after its certify rays (a point with no valid β has none: -∞, null in older runs)
+    # certify.py: after its certify rays (a point with no valid β has none: -∞, null in older runs)
     drop = [(r[f], r["bound"]) for r in res.get("pruned", []) if r.get("rays") and r.get("bound") is not None and math.isfinite(r["bound"])]
     if drop:
         # above the screen circles they often sit on
@@ -141,7 +141,7 @@ def bound_trace(log: list[dict], res: dict, spec: dict, path: Path, before: dict
     fate: dict[str, str] = {}  # certified: the line ends at its Q
     nb = lambda b: -math.inf if b is None else b  # noqa: E731  (B of no valid design: -∞, null in older runs)
     skip = {x["id"] for x in log if x.get("ev") == "nonmonotone" and x.get("tracked")}  # its B* went to ∞
-    for x in log:  # certify.mjs events: B* after each step
+    for x in log:  # certify.py events: B* after each step
         if x.get("ev") == "certify-add":
             if x["proof"] is None:
                 skip.add(x["id"])
@@ -184,7 +184,7 @@ def bound_trace(log: list[dict], res: dict, spec: dict, path: Path, before: dict
 
 def trace(log: list[dict], path: Path) -> None:
     fig, ax, _ = create_figure()
-    pts = {L: [] for L in LEVEL}  # funnel.mjs 'scored' events: every boundary design's Q
+    pts = {L: [] for L in LEVEL}  # funnel.py 'scored' events: every boundary design's Q
     best, cur, n = [], -float("inf"), 0
     for x in log:
         if x.get("ev") == "scored":
@@ -251,7 +251,7 @@ def main() -> None:
         old = load(o.bound_before)[0] if o.bound_before else None
         bound_trace(events(o.bound), bres, bspec, name(f"cert-{bspec['name']}-bound"), old)
         if old:
-            cost([("screen bound", old), ("certify.mjs bound", bres)], name(f"cert-{bspec['name']}-cost"))
+            cost([("screen bound", old), ("certify bound", bres)], name(f"cert-{bspec['name']}-cost"))
 
 
 if __name__ == "__main__":

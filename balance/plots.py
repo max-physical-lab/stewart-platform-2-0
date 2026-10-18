@@ -1,6 +1,6 @@
 """Figures of balance/validate.py (academic format, bench/plots.py helpers).
 
-plant-vs-js:  the sway scenario about home, plant (MuJoCo) against the JS sim
+plant-vs-rigid: the sway scenario about home, plant (MuJoCo) against the rigid model (mech/rigid.py)
 ball-roll:    downhill distance on a 5° tilt, simulated against ½·a·t²
 ball-bounce:  a 30 mm drop on the level plate at zero, with the target apex e²·h
 """
@@ -19,17 +19,17 @@ def figures(res: dict, out: Path) -> None:
     apply_common_style()
     sway = res["cross"]["sway"]
     t = np.array(sway["t"]) * 1e3
-    js, mj = np.array(sway["js"]), np.array(sway["mj"])
+    rigid, mj = np.array(sway["rigid"]), np.array(sway["mj"])
     fig, ax = fig_ax()
     for k, (c, name) in enumerate(zip(TAB, ("x", "z"))):
         axis = (0, 2)[k]
-        ax.plot(t, js[:, axis], "-", color=c, lw=1.5, label=f"{name}, JS sim")
+        ax.plot(t, rigid[:, axis], "-", color=c, lw=1.5, label=f"{name}, rigid model")
         ax.plot(t, mj[:, axis], "--", color="k", lw=0.9, label="MuJoCo plant" if k == 0 else None)
     err = res["cross"]
     lines = [rf"{s}: {max(err[s]['err_max'][:3]):.3f} mm, {max(err[s]['err_max'][3:]):.3f}$^\circ$" for s in err]
-    ax.text(0.02, 0.03, r"max $|$MuJoCo $-$ JS$|$" + "\n" + "\n".join(lines), transform=ax.transAxes, fontsize=7,
+    ax.text(0.02, 0.03, r"max $|$MuJoCo $-$ rigid$|$" + "\n" + "\n".join(lines), transform=ax.transAxes, fontsize=7,
             va="bottom", bbox={"fc": "white", "alpha": 0.85, "lw": 0.5})
-    finish(fig, ax, out, "plant-vs-js", "Plant vs JS sim, sway",
+    finish(fig, ax, out, "plant-vs-rigid", "Plant vs rigid model, sway",
            r"Time $t$ (ms)", r"Offset from home (mm)", fontsize=8, loc="upper right")
 
     fig, ax = fig_ax()

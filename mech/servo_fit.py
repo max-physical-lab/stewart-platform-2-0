@@ -23,8 +23,8 @@ with τ_MAX = 0.38 N·m at 3 A, and the constant-power limits P_ACC ≈ 14.5 W
 
 Fitted on the bench steps (vFOC 3000 mA, [1024,10,0,0]: speed caps 3000 /
 1000 / 300 RPM, 2–180°; FF and ACC on the acc = 240 steps), validated on
-held-out sine tracking with acc = 0 and with acc limiting. Writes web/assets/servo.json (params + a parity trace that the JS
-model in web/sim/servo.js must reproduce).
+held-out sine tracking with acc = 0 and with acc limiting. Writes web/assets/servo.json (params + a parity trace that
+balance/servo.py must reproduce: tests/test_mech_physics.py).
 
     uv run python -m mech.servo_fit [results_dir]
 """
