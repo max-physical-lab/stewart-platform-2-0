@@ -1,8 +1,9 @@
 // Collision card and the Show controls (the System panel's: system.js) of
 // the user's control page.
-// Collision: the target pose (the ghost) checked on its own IK
-// (collide/view.js report: parts, joint limits, near misses), on demand or
-// after every settled move, and shown as a heat map at the target (heat.js);
+// Collision: the target pose (the ghost) checked by the host on its own IK
+// (inspect.js report, space/ in Python: parts, joint limits, near misses), on
+// demand or after every settled move, and shown as a heat map at the target
+// (heat.js);
 // the real model is never moved or recolored, so a running simulation is
 // undisturbed. Each finding in the list turns the camera to it. A pending or
 // shown result is dropped when the target moves. Show: one subsystem alone
@@ -38,35 +39,38 @@ export function inspectPanel(app, getPose, { onResult = () => {}, focus = () => 
     el('div', { class: 'ramp', style: `background:${scale.gradient}` }), el('div', { class: 'ticks' },
       ...scale.ticks.map(([t, x]) => el('span', { style: `left:${x.toFixed(1)}%` }, t))));
   const showLegend = (on) => { legend.style.visibility = on ? '' : 'hidden'; };
-  function check() {
-    const my = ++gen;
+  async function check() {
+    const my = ++gen, pose = getPose();
     result.set('checking…');
     list.replaceChildren();
     heat.clear();
     showLegend(false);
-    // let the line paint first: the first check also builds the collision meshes
-    setTimeout(() => {
-      if (my !== gen) return;
-      const rep = collision.report(getPose());
-      if (!rep.ok) {
-        result.set(`unreachable (leg ${rep.unreachable})`, 'bad');
-        onResult('unreachable');
-        return;
-      }
-      const n = rep.collisions.length;
-      const clear = rep.minClearance === Infinity ? '> 1.5 mm everywhere' : `${rep.minClearance.toFixed(2)} mm`;
-      const m = rep.near.length, nearly = m ? ` · ${m} near miss${m > 1 ? 'es' : ''}` : ''; // the list shows 3 rows
-      const text = `${n ? `target: ${n} collision${n > 1 ? 's' : ''}` : `target: no collisions · min clearance ${clear}`}${nearly}`;
-      result.set(text, n ? 'bad' : rep.near.length ? 'warn' : 'ok');
-      // near misses too: the heat map paints them either way
-      list.replaceChildren(...rep.collisions.map((c) => item(hitText(c), c.at)),
-        ...rep.near.slice(0, 5).map((x) => item(nearText(x), x.at)));
-      showLegend(n || rep.near.length);
-      // painted in slices between frames (heat.js); a clear() or a new check stops it
-      heat.show(rep).then((h) => { if (h) legend.title = `${h.facets} heat facets on ${h.parts} parts, ${h.ms} ms`; },
-        (e) => { if (my === gen) result.set(`${text} · heat map failed: ${e.message}`, 'warn'); });
-      onResult(n ? 'collides' : 'clear');
-    }, 30);
+    let rep;
+    try {
+      rep = await collision.report(pose); // the host's first answer also builds its collision meshes (~1 s)
+    } catch (e) {
+      if (my === gen) { result.set(`no check: ${e.message}`, 'bad'); onResult(null); }
+      return;
+    }
+    if (my !== gen) return;
+    if (!rep.ok) {
+      result.set(`unreachable (leg ${rep.unreachable})`, 'bad');
+      onResult('unreachable');
+      return;
+    }
+    const n = rep.collisions.length;
+    const clear = rep.minClearance === Infinity ? '> margin everywhere' : `${rep.minClearance.toFixed(2)} mm`;
+    const m = rep.near.length, nearly = m ? ` · ${m} near miss${m > 1 ? 'es' : ''}` : ''; // the list shows 3 rows
+    const text = `${n ? `target: ${n} collision${n > 1 ? 's' : ''}` : `target: no collisions · min clearance ${clear}`}${nearly}`;
+    result.set(text, n ? 'bad' : rep.near.length ? 'warn' : 'ok');
+    // near misses too: the heat map paints them either way
+    list.replaceChildren(...rep.collisions.map((c) => item(hitText(c), c.at)),
+      ...rep.near.slice(0, 5).map((x) => item(nearText(x), x.at)));
+    showLegend(n || rep.near.length);
+    // the host's heat field comes later (heat.js); a clear() or a new check drops it
+    heat.show(pose).then((h) => { if (h) legend.title = `${h.facets} heat facets on ${h.parts} parts, ${h.ms} ms`; },
+      (e) => { if (my === gen) result.set(`${text} · heat map failed: ${e.message}`, 'warn'); });
+    onResult(n ? 'collides' : 'clear');
   }
 
   function clear() {
