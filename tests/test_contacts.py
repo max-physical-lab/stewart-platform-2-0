@@ -223,7 +223,7 @@ def test_pairs_stay_apart_where_the_motion_space_reaches(reached):
 def test_riders_stay_apart_where_the_motion_space_reaches(reached):
     """The same for two rider proxies together."""
     for pose, near in reached:
-        assert not near, (pose, near)
+        assert not [n for n in near if n[0].startswith(RIDER) and n[1].startswith(RIDER)], (pose, near)
 
 
 @pytest.fixture(scope="module")

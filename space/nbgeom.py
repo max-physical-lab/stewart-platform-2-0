@@ -51,15 +51,14 @@ def _mtv(R, v, out):  # Rᵀ·v
 def spin(R, f, g, h, rr):
     """fall3 of the turns R[s]·R[0]ᵀ (rotation vectors) over the states, at
     ratio rr; f, g, h scratch NS×3, 6×3, 6×3."""
-    m = np.empty((3, 3))
     for s in range(NS):
         A, B = R[s], R[0]
-        for a in range(3):
-            for b in range(3):
-                m[a, b] = A[a, 0] * B[b, 0] + A[a, 1] * B[b, 1] + A[a, 2] * B[b, 2]
-        v0, v1, v2 = m[2, 1] - m[1, 2], m[0, 2] - m[2, 0], m[1, 0] - m[0, 1]
+
+        def m(a, b):  # (A·Bᵀ)[a, b]
+            return A[a, 0] * B[b, 0] + A[a, 1] * B[b, 1] + A[a, 2] * B[b, 2]
+        v0, v1, v2 = m(2, 1) - m(1, 2), m(0, 2) - m(2, 0), m(1, 0) - m(0, 1)
         sn = math.sqrt(v0 * v0 + v1 * v1 + v2 * v2) / 2
-        k = math.atan2(sn, (m[0, 0] + m[1, 1] + m[2, 2] - 1) / 2) / (2 * sn) if sn > 1e-12 else 0.5
+        k = math.atan2(sn, (m(0, 0) + m(1, 1) + m(2, 2) - 1) / 2) / (2 * sn) if sn > 1e-12 else 0.5
         f[s, 0], f[s, 1], f[s, 2] = v0 * k, v1 * k, v2 * k
     return fall3(f, g, h, rr)
 
