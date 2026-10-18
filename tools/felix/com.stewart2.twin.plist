@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Stewart 2.0 數位分身的常駐主機（只在 felix 載入；tools/felix-deploy.sh 安裝與重啟）。
+     服務 ~/deploy/sp2-live（main 的部署 worktree），只綁 felix 的 Tailscale 位址：
+     http://100.118.39.104:8730/control.html。Interactive：模擬執行緒在效能核上跑
+     （Background 會被排到效率核，每步成本最多 2 倍）。 -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.stewart2.twin</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/chenliangyu/.local/bin/uv</string>
+    <string>run</string>
+    <string>--frozen</string>
+    <string>python</string>
+    <string>-m</string>
+    <string>host.server</string>
+    <string>8730</string>
+    <string>100.118.39.104</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/Users/chenliangyu/deploy/sp2-live</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/Users/chenliangyu/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>ProcessType</key>
+  <string>Interactive</string>
+  <key>StandardOutPath</key>
+  <string>/Users/chenliangyu/Library/Logs/stewart2-twin.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/chenliangyu/Library/Logs/stewart2-twin.err.log</string>
+</dict>
+</plist>

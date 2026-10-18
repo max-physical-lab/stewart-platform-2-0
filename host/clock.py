@@ -6,7 +6,8 @@ per 50 ms chunk: 5 Hz at rt 0.28); frames every FRAME; a failing step or
 frame rebuilds the machine as it was, and failing again within RETRY s of
 simulated time stops the session (fatal). It is Live's own thread, split out
 for length: it uses Live's private state (_stop, _commands, _power, _frame,
-_build, _set_mode, rt_*) on purpose, not through an interface."""
+_build, _set_mode, rt_*, cost, paused) on purpose, not through an interface;
+paused (no page: host/server.py), it simulates nothing and sends no frames."""
 
 from __future__ import annotations
 
@@ -45,14 +46,21 @@ def ceiling(sim: float, adv: float, over: float, chunks: int, emit: float) -> fl
 
 def rates(live) -> None:
     """At a frame: live.rt averaged over the frames since the last, and live.rt_max, the fastest
-    this computer runs (ceiling), from the chunks since the last frame; their counts restart."""
+    this computer runs (ceiling), from the chunks since the last frame; their counts restart.
+    Only a flat-out window (it ran under the timescale) can lower rt_max: one that kept up only
+    raises it. Kept up at a low timescale, the thread mostly sleeps and macOS runs it on the
+    efficiency cores, so its chunks cost up to 2× what flat out does (rt_max 0.11 at 1/16× where
+    flat out ran 0.34–0.59); extrapolated as if flat out, that held the page's SIM slider down."""
     if live.rt_wall > 0:
         live.rt += RT_EMA * (live.rt_sim / live.rt_wall - live.rt)
     if live.rt_sim > 0 and live.rt_chunks:
         x = ceiling(live.rt_sim, live.rt_adv, live.rt_over, live.rt_chunks, live.rt_emit)
-        if live.rt_wall > 0 and live.rt_sim / live.rt_wall < 0.95 * live.k:  # flat out: what it ran is a floor
-            x = max(x, live.rt_sim / live.rt_wall)
-        live.rt_max = x if live.rt_max is None else live.rt_max + RT_EMA * (x - live.rt_max)
+        ran = live.rt_sim / live.rt_wall if live.rt_wall > 0 else 0.0
+        x = max(x, ran)  # what it ran is a floor
+        if live.rt_max is None:
+            live.rt_max = x
+        elif ran < 0.95 * live.k or x > live.rt_max:  # flat out, or kept up and shows it runs faster
+            live.rt_max += RT_EMA * (x - live.rt_max)
     live.rt_sim = live.rt_wall = live.rt_adv = live.rt_over = 0.0
     live.rt_chunks = 0
 
@@ -61,12 +69,15 @@ def run(live) -> None:
     """The session thread (host/live.py Live): commands, then a chunk of simulated
     time, then maybe a frame, until stopped."""
     wall_last = last_frame = time.perf_counter()
-    restarted = False
+    restarted = slept = False
     while not live._stop.is_set():
         if live.paused:  # nobody watching: no simulated time passes, no frames
             time.sleep(PAUSED)
-            wall_last = last_frame = time.perf_counter()
+            slept = True
             continue
+        if slept:  # unpaused: the wall it slept is not simulated
+            wall_last = last_frame = time.perf_counter()
+            slept = False
         t_cmd = time.perf_counter()
         live._commands()
         wall_last += time.perf_counter() - t_cmd  # a rebuild's second is not simulated

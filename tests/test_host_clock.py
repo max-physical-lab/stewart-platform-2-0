@@ -1,5 +1,5 @@
 """The live session's timescale ceiling (host/clock.py ceiling, host/live.py rt_max): what this
-computer can run at most, which the control page's SIM slider stops at."""
+computer can run at most, which the control page's SIM slider marks (hatched past it)."""
 
 import asyncio
 import json
@@ -7,7 +7,9 @@ import json
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
-from host.clock import FRAME, MAX_CHUNK, ceiling
+from types import SimpleNamespace
+
+from host.clock import FRAME, MAX_CHUNK, ceiling, rates
 from host.server import make_app
 
 
@@ -35,3 +37,18 @@ def test_the_timescale_ceiling_does_not_depend_on_the_timescale_and_a_live_sessi
             assert sims[-1]["rtMax"] >= 0.95 * sims[-1]["rt"] > 0  # never below what it runs
             await ws.close()
     asyncio.run(go())
+
+
+def test_only_a_flat_out_window_lowers_the_ceiling():
+    def window(k, sim, wall, adv, rt_max):  # one frame's chunks: sim s in wall s, adv s of it advancing
+        live = SimpleNamespace(k=k, rt=0.0, rt_max=rt_max, rt_sim=sim, rt_wall=wall, rt_adv=adv,
+                               rt_over=0.0, rt_chunks=4, rt_emit=0.0)
+        rates(live)
+        return live.rt_max
+    # kept up at 1/16×, its chunks costing 4 s per simulated s (E-cores): 0.6 measured flat out stays
+    assert window(1 / 16, 1 / 960, 1 / 60, 1 / 240, 0.6) == 0.6
+    # kept up and cheap: it runs faster than thought, so the ceiling rises
+    assert window(1 / 16, 1 / 960, 1 / 60, 1 / 1920, 0.6) > 0.6
+    # flat out (asked 4×, ran 0.3×): the ceiling falls toward what it measures
+    assert window(4.0, 0.005, 1 / 60, 1 / 60, 0.6) < 0.6
+    assert window(4.0, 0.005, 1 / 60, 1 / 60, None) == pytest.approx(0.3)
