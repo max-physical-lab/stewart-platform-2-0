@@ -30,7 +30,7 @@ def _watch(s: Live) -> list:
 
 
 def test_released_at_a_large_yaw_it_rests_known_and_comes_home(rig_json):
-    s = Live(rig_json, lambda m: None, powered=True)
+    s = Live(rig_json, lambda m: None, powered=True, seed=0)
     lost = _watch(s)
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": YAW, "speed": 0.5})

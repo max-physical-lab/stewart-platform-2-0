@@ -9,7 +9,9 @@ Each way is one pipe, in order (a bulk endpoint): a frame sent at t arrives
 at t + LATENCY (USB full speed: it waits for its 1 ms frame) and after the
 one before it; now and then one is LATE (a PC that did not get to its
 write: every frame behind it waits too) or lost (DROP). The PC's tick
-fires TICK_JITTER (σ) off its schedule, now and then TICK_LATE behind it.
+fires TICK_JITTER (σ) off its schedule, now and then TICK_LATE behind it
+(on the plant's 0.1 ms step grid: the σ shows as whole steps; a tick late
+past the next one fires that one on the step after: no tick is skipped).
 Every number is ASSUMED (nothing measured yet: the PC, its OS and the
 G474's USB stack are not chosen). Seeded: `rng`. Random draws come in
 blocks (no generator call per frame); nothing runs on a step with nothing
@@ -25,7 +27,7 @@ import numpy as np
 
 LATENCY = (0.125e-3, 1.0e-3)  # s: least, + up to one 1 ms USB frame (ASSUMED)
 LATE = (1e-3, 1e-3, 5e-3)  # per frame: probability, extra s from–to (ASSUMED: an OS hiccup)
-DROP = 1e-4  # per frame: lost (ASSUMED)
+DROP = 1e-4  # per frame: lost (ASSUMED; bulk retries on the wire: a write the PC's side drops, not the bus)
 TICK_JITTER = 30e-6  # s, σ of the PC's tick about its schedule (ASSUMED)
 TICK_LATE = (1e-3, 0.3e-3, 2e-3)  # per tick: probability, extra s from–to (ASSUMED)
 BLOCK = 4096  # draws per refill

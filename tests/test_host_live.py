@@ -16,7 +16,7 @@ from host.server import make_app
 @pytest.fixture(scope="module")
 def live(rig_json):
     """A session driven by hand, without its thread: commands, then simulated time."""
-    s = Live(rig_json, (out := []).append, powered=True)  # booted, on at pose 0
+    s = Live(rig_json, (out := []).append, powered=True, seed=0)  # booted, on at pose 0
     s.out = out
     return s
 
@@ -119,7 +119,7 @@ def test_balance_catches_an_aimed_drop_and_reports_its_camera(live):
 
 
 def test_a_cold_machine_lies_off_until_enabled_and_falls_back_when_released(rig_json):
-    s = Live(rig_json, lambda m: None)
+    s = Live(rig_json, lambda m: None, seed=0)
     f = _run(s, 0.05)
     assert f["host"]["power"]["state"] == "off" and f["sim"]["world"][2] < -15  # on its stops
     with pytest.raises(ValueError, match="off: Enable"):
@@ -225,7 +225,7 @@ def test_a_bad_command_changes_nothing(live):
 
 def test_a_malformed_command_is_answered_and_the_session_goes_on(rig_json):
     out = []
-    s = Live(rig_json, out.append)
+    s = Live(rig_json, out.append, seed=0)
     s.start()
     try:
         for msg in ([1, 2], {"mode": "stream"}, {"type": "move"}, {"type": "sim", "action": "timescale", "k": "nan"}):

@@ -228,6 +228,7 @@ def test_a_leg_that_goes_silent_while_clearing_ends_in_fault_judged_on_no_old_re
     st = run.machine.status()
     assert st.state == "fault" and "no reply" in st.fault  # not left clearing for ever
     assert "re-enable" not in st.fault and st.drives[0] == "off"  # no verdict, no 0x92 on a read from before
+    assert "legs [0]: no 0x3A after 0x3D" in st.fault
     run.machine.power("release")  # accepted (the silent leg will fault it again: it still answers nothing)
     assert run.machine.status().state == "off"
 

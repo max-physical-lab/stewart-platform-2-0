@@ -5,8 +5,12 @@ from a fixed seed):
 - plant: µs per plant step (balance/plant.py: drives + MuJoCo, no firmware);
 - tick: µs per 800 Hz host tick, all in (host + G474 + buses + 12.5 plant
   steps of 0.1 ms; the plant's share is the plant number × 12.5);
-- live: simulated s per wall s of a powered live session (host/live.py:
-  host, machine, camera; the wall-clock pacing left out) holding pose 0.
+- live: simulated s per CPU s of a powered live session (host/live.py:
+  host, machine, USB link, camera; the wall-clock pacing left out) holding
+  pose 0.
+Times are this process's CPU time (time.process_time), not wall time: on a
+shared, busy computer wall time swings by 2× while CPU time holds within
+a few %.
 """
 
 from __future__ import annotations
@@ -31,27 +35,27 @@ def _plant_us(seconds: float) -> float:
     clocks, _ = machine_clocks(np.random.default_rng(SEED))
     p = Plant("golf", clocks=clocks)
     n = round(seconds / p.m.opt.timestep)
-    t0 = time.perf_counter()
+    t0 = time.process_time()
     for _ in range(n):
         p.step()
-    return (time.perf_counter() - t0) / n * 1e6
+    return (time.process_time() - t0) / n * 1e6
 
 
 def _tick_us(seconds: float) -> float:
     clocks, tim = machine_clocks(np.random.default_rng(SEED))
     p = Plant("golf", clocks=clocks)
     run = Runner(Host(p.rig, 800.0), SimMachine(p, tim=tim))
-    t0 = time.perf_counter()
+    t0 = time.process_time()
     run.advance(p.t + seconds)
-    return (time.perf_counter() - t0) / (seconds * 800.0) * 1e6
+    return (time.process_time() - t0) / (seconds * 800.0) * 1e6
 
 
 def _live_rate(seconds: float) -> float:
     live = Live(json.loads((ASSETS / "rig.json").read_text()), lambda msg: None, powered=True, seed=SEED)
     try:
-        t0, s0 = time.perf_counter(), live.plant.t
+        t0, s0 = time.process_time(), live.plant.t
         live.runner.advance(s0 + seconds)
-        return (live.plant.t - s0) / (time.perf_counter() - t0)
+        return (live.plant.t - s0) / (time.process_time() - t0)
     finally:
         if live.safety is not None:
             live.safety.close()
@@ -60,7 +64,7 @@ def _live_rate(seconds: float) -> float:
 def main(seconds: float = 10.0) -> dict:
     out = {"plant_us": _plant_us(seconds / 2), "tick_us": _tick_us(seconds / 2), "live_rt": _live_rate(seconds)}
     print(f"plant {out['plant_us']:.1f} µs/step · tick {out['tick_us']:.1f} µs/tick · "
-          f"live {out['live_rt']:.2f} sim s/wall s ({seconds:g} s)")
+          f"live {out['live_rt']:.2f} sim s/CPU s ({seconds:g} s)")
     return out
 
 

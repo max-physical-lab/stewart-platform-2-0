@@ -70,3 +70,6 @@ def test_the_runner_over_the_link_delays_both_ways_and_without_it_is_as_before()
     assert lag.min() >= LATENCY[0] - 1e-9 and np.percentile(lag, 50) < LATENCY[0] + LATENCY[1]
     assert len(lag) == pytest.approx(800, abs=5)  # every tick, whatever its jitter
     assert out[True][1].max() < out[False][1].max()  # the reads the host has are older: they came over USB
+    assert link.up.sent == pytest.approx(800, abs=2)  # the G474 reports every timer tick
+    age = out[True][2] - out[True][1]  # how old the host's reads are: 0x31 every 10–20 ms, a report, the pipe
+    assert age.max() < 0.020 + 1 / 800 + LATENCY[0] + LATENCY[1] + LATE[2]

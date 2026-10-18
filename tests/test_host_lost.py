@@ -25,7 +25,7 @@ def test_lost_freezes_the_cranks_until_found(rig_json):
 
 
 def test_a_session_refuses_enable_and_modes_while_lost(rig_json):
-    s = Live(rig_json, lambda m: None)
+    s = Live(rig_json, lambda m: None, seed=0)
     s.runner.advance(s.plant.t + 0.05)
     s.host.lost = "test"
     for msg in ({"type": "power", "action": "enable"}, {"type": "mode", "mode": "stream"}):

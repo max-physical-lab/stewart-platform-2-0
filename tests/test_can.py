@@ -61,7 +61,8 @@ def test_a_flood_fills_the_rx_fifo_and_the_newest_frames_are_lost():
     d = _drive(0.5e-3)
     served = []
     for k in range(10):  # ten requests in before its first tick (a burst the drive cannot keep up with)
-        d.request(0.0, lambda ts, k=k: served.append(k))
+        d.request(0.0 if k < RX_DEPTH else 1e-4, lambda ts, k=k: served.append(k))
+    assert d.heard == 0.0  # the lost ones feed no 0x98: the drive never saw them
     _run(d, 0.0, 12e-3)
     assert served == list(range(RX_DEPTH)) and d.dropped == 10 - RX_DEPTH  # the first six, in order
     d.request(12e-3, lambda ts: served.append("after"))  # drained: heard again

@@ -176,7 +176,7 @@ class Power:
         bad = [i for i in which if not self.enabled[i] and i not in unknown]
         for i in which:
             if i in unknown:
-                self.drives[i] = "off"  # not driven (no 0x92 on an old read): its 0x98 stops it if it re-enabled
+                self.drives[i] = "off"  # not driven (no 0x92 on an old read); re-enabled, it holds where it is
             elif i in bad:
                 self.drives[i] = "tripped" if self.tripped[i] else "off"
             elif self.clear_to == "off":  # re-enabled by the 0x3D: disabled again, at rest in place
