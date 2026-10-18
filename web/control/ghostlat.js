@@ -5,22 +5,24 @@
 // browser tools), served by the host to measure (tools/felix-serve.sh: felix
 // over WiFi):
 //   const { run } = await import('./control/ghostlat.js'); await run({ seconds: 20 })
-// A slider swept at `hz` input events a second (axis `axis`, ±amp about home,
-// one sine per `period` s) -> {inputs, answers, lag: {p50, p90, max} ms from
-// the input to its answer (drawing adds the next animation frame), rtt: one
-// question at a time, the same stats}.
+// A slider swept at `hz` input events a second (axis `axis`, ±amp about
+// `home`, default pose 0, one sine per `period` s) -> {inputs, answers, lag:
+// {p50, p90, max} ms from the input to its answer (pace.js: from the latest
+// input it answers, a lower bound; drawing adds the next animation frame),
+// rtt: one question at a time, the same stats}.
 import { ask } from '../inspect.js';
 import { makePacer } from './pace.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function stats(xs) {
+  if (!xs.length) return { n: 0 };
   const s = [...xs].sort((a, b) => a - b), at = (q) => s[Math.min(s.length - 1, Math.floor(q * s.length))];
   return { n: s.length, p50: +at(0.5).toFixed(1), p90: +at(0.9).toFixed(1), max: +s[s.length - 1].toFixed(1) };
 }
 
 export async function run({ seconds = 20, hz = 60, axis = 1, amp = 20, period = 2, home = null } = {}) {
-  const base = home ?? (await ask('place', { pose: [0, 0, 0, 0, 0, 0] }), [0, 0, 0, 0, 0, 0]);
+  const base = home ?? [0, 0, 0, 0, 0, 0];
   const lags = [];
   let last = null;
   const pacer = makePacer((pose) => ask('place', last ? { pose, from: last } : { pose }),

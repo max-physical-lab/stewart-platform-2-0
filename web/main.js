@@ -25,8 +25,8 @@ async function main() {
     collision.forget(); // an inspection still out is of the pose before: not drawn,
     const my = ++asked; // nor written to the status
     const out = await kin.setPose(pose);
-    const fmt = (a) => a.map((x) => x.toFixed(1).padStart(6)).join('');
-    if (my === asked) {
+    const fmt = (a) => (a ? a.map((x) => x.toFixed(1).padStart(6)).join('') : '   —');
+    if (my === asked && !out.stale) { // stale: overtaken by a drawn frame (a ?sim= playback)
       status.textContent = `pose ${fmt(pose)}   ${out.ok ? 'ok' : `UNREACHABLE: ${out.why}`}\n`
         + `crank°${fmt(out.crankDeg)}`;
     }
@@ -34,8 +34,10 @@ async function main() {
   }
 
   async function inspect(pose, opts) {
-    const out = await setPose(pose), my = asked;
+    const pending = setPose(pose), my = asked; // this pose's: a setPose meanwhile makes it moot
+    const out = await pending;
     if (!out.ok) return { ok: false, unreachable: out.failed };
+    if (my !== asked || out.stale) return { ok: false, stale: true }; // the model is at another pose now
     const [rep, info] = await Promise.all([collision.inspect(pose, opts), collision.hello()]);
     if (rep.ok && my === asked) {
       status.textContent += `\ncollisions ${rep.collisions.length}   min clearance `

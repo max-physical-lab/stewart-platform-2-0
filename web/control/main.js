@@ -193,8 +193,8 @@ function build(app, link, first) {
       catcher.frame(f);
       const drawn = f.sim ? f.sim.world : host.pose;
       const joints = f.sim ? f.sim.joints : host.joints; // the host's: drawn as they are, no IK here (host/report.py)
-      if (!shown || drawn.some((x, k) => Math.abs(x - shown.pose[k]) > 1e-6)
-        || joints.some((q, i) => q.some((x, k) => x !== shown.joints[i][k]))) {
+      if (joints && (!shown || drawn.some((x, k) => Math.abs(x - shown.pose[k]) > 1e-6)
+        || joints.some((q, i) => q.some((x, k) => x !== shown.joints[i][k])))) {
         app.kin.place(drawn, joints);
         shown = { pose: drawn, joints };
       }

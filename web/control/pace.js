@@ -3,7 +3,8 @@
 // MAX_OUT in flight (a slow network queues no more), and an answer older
 // than one already handed on, or than a drop(), is dropped. Each answer
 // handed on carries its lag: ms from when its question was wanted (the
-// slider's input) to its answer. Pure: the question, the clock and the
+// latest slider input it answers; inputs it replaced waited longer: a lower
+// bound) to its answer. Pure: the question, the clock and the
 // timer are injected (tests/pace.test.mjs).
 export const GAP_MS = 1000 / 30;
 export const MAX_OUT = 4;
@@ -23,6 +24,7 @@ export function makePacer(ask, onAnswer, { now = () => performance.now(), later 
     out++;
     ask(q).then((a) => { if (my > shown) { shown = my; onAnswer(a, q, now() - at); } },
       (e) => { if (my > shown) onError(e, q); })
+      .catch((e) => onError(e, q)) // onAnswer threw: told, the pump goes on
       .finally(() => { out--; pump(); });
   }
 

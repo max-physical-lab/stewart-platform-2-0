@@ -13,7 +13,7 @@ from space.kin import compose, pose_T
 from space.platform import Placement, Platform
 from tests.conftest import ROOT, _built
 
-CASES = [[0, 0, 0, 0, 0, 0], [10, -5, 12, 3, -2, 6], [-30, 20, -10, -5, 6, -40]]
+CASES = [[0, 0, 0, 0, 0, 0], [10, -5, 12, 3, -2, 6], [-30, 20, -10, -5, 6, -40], [0, 0, 30, 0, 0, 50], [40, 30, 60, 15, -12, 0]]
 
 
 def test_the_pages_forward_chain_is_the_hosts(rig_json):

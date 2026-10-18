@@ -7,7 +7,7 @@
 // while the user drags the Target sliders a preview by its own closed-form IK
 // (setPose: web/kin, pinned to the host's space/ik.py by tests/test_ik_parity.py),
 // the one IK left in the browser. Asked of the host instead (web/control/
-// ghostlat.js, felix over WiFi), a drag's ghost lagged p50 27–43 ms, p90 71–139 ms,
+// ghostlat.js, felix over WiFi), a drag's ghost lagged p50 26–43 ms, p90 71–139 ms,
 // spikes to 1.3–3.9 s: past the 50 ms a dragged preview may lag
 // (docs/architecture.md). One mesh per rigid body (the plate,
 // each leg's crank … mount: 37 draw calls instead of 145), since the parts of
@@ -22,7 +22,7 @@ const token = (name) => getComputedStyle(document.documentElement).getPropertyVa
 export function makeGhost(app) {
   const { v, rig, parts } = app, { THREE } = v;
   const bodies = [rig.platform.ids, ...rig.legs.flatMap((g) => rig.bodies.map((b) => g.bodies[b]))];
-  const plat = makePlatform(rig);
+  let plat = null; // the slider preview's IK, built when first asked (the replay page only places)
   // the parts' geometry (CAD coordinates) merged: position, normal, index
   const merged = (ids) => {
     const g = mergeGeometries(ids.map((id) => {
@@ -72,7 +72,7 @@ export function makeGhost(app) {
     if (held === null && same(last, pose)) return out;
     last = [...pose];
     held = null;
-    const r = plat.solve(pose);
+    const r = (plat ??= makePlatform(rig)).solve(pose);
     if (r.ok) draw(poseState(rig, r));
     v.render();
     out = { ok: r.ok, crankDeg: r.crankDeg, failed: r.legs.flatMap((l, i) => (l.ok ? [] : [i])) };

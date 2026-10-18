@@ -114,6 +114,12 @@ class Drawn:
 _drawn: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 
 
+def warm(rig: dict) -> None:
+    """The target IK's kernels loaded (numba's cache: ~0.5 s the first time in a process), so the
+    first frame does not wait on them: the server's, while it builds a session."""
+    Platform(rig)
+
+
 def drawn(plant) -> Drawn:
     """The plant's Drawn (built on its first frame: ~1 ms, the first in a process ~0.5 s)."""
     if (d := _drawn.get(plant)) is None:

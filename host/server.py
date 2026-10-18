@@ -142,13 +142,13 @@ class Session:
     def _build(self, emit) -> Live:
         """The session: as it was kept (host/snapshot.py), else cold. Ways out off its thread (host/certify.py)."""
         rig = json.loads((WEB / "assets" / "rig.json").read_text())
+        report.warm(rig)  # the frames' IK kernels load here, off the session thread
         live, h = None, snapshot.head(self.keep) if self.keep is not None else None
         if h is not None:
             try:
                 live = Live(rig, emit, ball=h["ball"], powered=h["on"], background=True)
                 snapshot.restore(live, self.keep)
                 live.keep = self.keep
-                report.drawn(live.plant)  # as a cold boot's (below)
                 if live.gate.paused:
                     live.still = live._frame()  # what a page joining is shown
                 print(f"live session restored at t {live.plant.t:.3f} s (kept {time.time() - h['saved']:.0f} s ago)",
@@ -161,7 +161,6 @@ class Session:
                     live.stop()  # its motion space's sessions (no thread yet)
         live = Live(rig, emit, background=True)
         live.keep = self.keep
-        report.drawn(live.plant)  # the frames' IK (host/report.py): its kernels load here, not on the first frame
         return live
 
     async def prewarm(self) -> None:

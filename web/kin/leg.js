@@ -13,8 +13,9 @@
 // gimbal locks only where the rod lines up with
 // R3 (the plate normal once the mount is bolted on): far from it at home
 // (rig.json legs[].check.home_Rr_vs_R3_deg).
-import { add, apply, compose, cross, dot, mul3, mv3, norm, rot, rotDist, scale,
-  screw, sub, T_ID, tr3, unit } from './math.js';
+import { add, apply, cross, dot, mul3, mv3, norm, rot, rotDist, scale,
+  screw, sub, tr3, unit } from './math.js';
+import { chain } from './placement.js';
 
 // Closure tolerances. Rotation is looser: near a gimbal lock PK2's g² sits at
 // float noise (~1e-11) and its square root leaves ~3e-6 rad of residual.
@@ -59,12 +60,7 @@ export function makeLeg(spec) {
   const r0 = sub(lower, pivot), c = norm(r0);
   const e1 = scale(r0, 1 / c), e2 = cross(A.w, e1);
 
-  function forward(q) {
-    const out = [];
-    let T = T_ID;
-    joints.forEach((j, k) => { T = compose(T, screw(j.p, j.w, q[k])); out.push(T); });
-    return out;
-  }
+  const forward = (q) => chain(spec, q); // the pages' forward chain (placement.js)
 
   // Crank angle θ: |U' - L(θ)| = rod length, L circling A (two branches).
   function crankAngles(Tt) {

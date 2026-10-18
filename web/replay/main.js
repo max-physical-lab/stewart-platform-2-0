@@ -84,6 +84,7 @@ async function main() {
     const next = await json(`./runs/${encodeURIComponent(name)}.json`);
     if (!next.joints) { // drawn from its joints only (no IK here)
       status.set(`${name} was recorded without joints: record it again (uv run python -m host.record)`, 'bad');
+      if (run) pick.root.querySelector('select').value = run.name; // the run still shown
       return;
     }
     run = next;

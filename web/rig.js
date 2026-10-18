@@ -40,22 +40,26 @@ export function attachRig(viewer, byId, rig) {
     applyState(jointState(rig, pose, joints));
     last = { pose: [...pose], joints };
   }
-  const place = (pose, joints) => { asked++; draw(pose, joints); }; // an answer still out is for another pose
+  // Drawn now: an answer still out (setPose) is for another pose, not drawn over it.
+  const place = (pose, joints) => { asked++; draw(pose, joints); };
+  const show = (state) => { asked++; applyState(state); }; // a state the host placed (a joint turned alone)
 
   // Pose -> the host's IK from the last drawn (its branch: host/place.py
   // `from`; if the way from there fails, from pose 0, as the host's report
-  // solves it), drawn if it closes. Resolves { ok, crankDeg, failed, why };
-  // an answer overtaken by a later setPose or place is not drawn (stale: true).
+  // solves it), drawn if it closes. Resolves { ok, crankDeg (the cranks as
+  // drawn: null before anything is), failed, why (the way from the last
+  // drawn's, if both fail) }; an answer overtaken by a later setPose, place or
+  // show is not drawn (stale: true).
   async function setPose(pose) {
     const my = ++asked, from = last;
-    let r = await ask('place', from ? { pose, from } : { pose });
-    if (!r.ok && from) r = await ask('place', { pose });
+    const first = await ask('place', from ? { pose, from } : { pose });
+    const r = first.ok || !from || my !== asked ? first : await ask('place', { pose });
     const stale = my !== asked;
     if (r.ok && !stale) draw(pose, r.joints);
-    const shown = r.ok || !from ? r.joints : from.joints; // unreachable: the cranks as drawn
-    return { ok: r.ok, crankDeg: shown.map((q) => +(q[0] * DEG).toFixed(3)), failed: r.failed, why: r.why,
-      ...(stale ? { stale } : {}) };
+    const shown = r.ok ? r.joints : from?.joints;
+    return { ok: r.ok, crankDeg: shown ? shown.map((q) => +(q[0] * DEG).toFixed(3)) : null,
+      failed: r.ok ? [] : first.failed, why: r.ok ? null : first.why, ...(stale ? { stale } : {}) };
   }
 
-  return { setPose, place, applyState, last: () => last, batches };
+  return { setPose, place, applyState: show, last: () => last, batches };
 }
