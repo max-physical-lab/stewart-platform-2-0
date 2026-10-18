@@ -98,7 +98,9 @@ def test_a_restarted_server_comes_back_to_the_paused_machine(tmp_path):
         async with TestClient(TestServer(app)) as c:
             ws = await c.ws_connect("/ws")
             assert json.loads((await ws.receive(timeout=60)).data)["type"] == "hello"
-            await _until(ws, _frame(lambda m: m["host"]["power"]["state"] == "off"))  # booted cold
+            # booted cold, and read: off once the firmware has its origins, the pose known only once the
+            # host has every drive's first encoder read (USB, a random machine: Enable refused before it)
+            await _until(ws, _frame(lambda m: m["host"]["power"]["state"] == "off" and m["host"]["q"] is not None))
             await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
             await _until(ws, _frame(lambda m: m["host"]["power"]["state"] == "on"))
             await ws.send_str(json.dumps({"type": "sim", "action": "pause", "on": True}))
