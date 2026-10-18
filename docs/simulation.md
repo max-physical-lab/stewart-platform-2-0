@@ -113,20 +113,46 @@ FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton�
 
 ### RL 迴圈：哪些層可以略過
 
-`uv run python -m host.perf`：即時機器的組態（clocked 驅動器走匯流排、固定種子）的三個總數（plant 步、800 Hz tick、即時 session 的模擬秒／CPU 秒）；`uv run python -m host.perfsplit`：各層分開計時、換成佔比。都是 CPU 時間，但忙碌的 Mac 會把工作排到較慢的核心，絕對值仍會放大 1.5–4 倍，**比佔比、或同一時間交錯跑**。一個 tick = 12.5 個 0.1 ms plant 步。條件：Hold 零位、球停放（沒有球的接觸、相機沒有視線檢查、沒有 Balance 的濾波與控制器；平衡時 `mj_step` 與主機的佔比會變）。2026-10-18 felix（`perfsplit` 三次一致）：plant 步 55 µs、tick 820–840 µs，安靜時 `perf` 是 plant 51–54 µs、tick 750–800 µs、即時 session 1.5–1.6 模擬秒／CPU 秒。
+`uv run python -m host.perf`：即時機器的組態（clocked 驅動器走匯流排、固定種子）的三個總數（plant 步、800 Hz tick、即時 session 的模擬秒／CPU 秒）；`uv run python -m host.perfsplit`：各層分開計時、換成佔比。都是 CPU 時間，但忙碌的 Mac 會把工作排到較慢的核心，絕對值仍會放大 1.5–4 倍，**比佔比、或同一時間交錯跑**。一個 tick = 12.5 個 0.1 ms plant 步。條件：Hold 零位、球停放（沒有球的接觸、相機沒有視線檢查、沒有 Balance 的濾波與控制器；平衡時 `mj_step` 與主機的佔比會變）。2026-10-18 felix（`perfsplit` 三次一致）：plant 步 55 µs、tick 820–840 µs，安靜時 `perf` 是 plant 51–54 µs、tick 750–800 µs、即時 session 1.5–1.6 模擬秒／CPU 秒。以下表格是 Python plant 的佔比；換成步進核心與配對閘門之後見下〈步進核心與配對閘門〉。
 
 | 層 | 成本 | RL 可略過？ | 略過的誤差／代價 |
 |---|---|---|---|
-| MuJoCo `mj_step` | plant 步的 75–86 %（原生剛體；併體時 41 % + riders 30 %，見下〈原生剛體的成本〉） | 不可 | 物理本身 |
-| 驅動器（`drive.py` + `servo.py`，六顆 Python） | 9 % | 不可 | 它就是致動器動態（落後、速度上限、轉矩上限、F5 延遲）；換成理想位置伺服，平台對設定點的 ~4 ms 落後就沒了。0x9D 跳脫要保留當 episode 的失敗條件；0x98 在 800 Hz 串流下不會觸發 |
+| MuJoCo `mj_step` | plant 步的 75–86 %（原生剛體；併體時 41 % + riders 30 %，見下〈原生剛體的成本〉）；配對閘門之後 37 µs、核心 plant 步的 76 % | 不可 | 物理本身 |
+| 驅動器（`drive.py` + `servo.py`，六顆 Python） | 9 %；numba 核心（`kernel.py`、`bank.py`）4 %（含每次呼叫 ~1 µs 的開銷） | 不可 | 它就是致動器動態（落後、速度上限、轉矩上限、F5 延遲）；換成理想位置伺服，平台對設定點的 ~4 ms 落後就沒了。0x9D 跳脫要保留當 episode 的失敗條件；0x98 在 800 Hz 串流下不會觸發 |
 | 球的空氣阻力（`ball.py` `Drag`；Cd 0.47 是佔位） | id 與係數建 plant 時查一次（以前每步依名稱查 joint／body，負載下一步 195 µs、整個 plant 最貴的一行）；oscar 上 3 %（4 µs） | 乒乓球不可；高爾夫球勉強 | 推球的是重力在頂板面內的分量 m·g·sinθ：0.5 m/s 時阻力是它的乒乓球 19 %（傾 1°）／4 %（5°）、高爾夫球 1.3 %（1°） |
 | 相機（`sensor.py`，120 fps） | 2 %（球停放時；放著球要算視線） | 不可（policy 看相機時） | 20 ms 延遲與雜訊是觀測模型的一部分 |
-| plant 步其餘的 Python（迴圈、轉矩上限、numpy） | ~22 % | — | 批次化才會消失 |
+| plant 步其餘的 Python（迴圈、轉矩上限、numpy） | ~22 %；已移進核心（`stepper.py`） | — | — |
 | G474 韌體 + 三條 CAN（clocked：匯流排、每顆的 tick、RX 佇列） | 閒置的機器步（沒有主機的 F5，只有輪替讀取）比 plant 步多 10 %，偏低；整個 tick 換成 lumped 只省 5–6 %（韌體是事件驅動，沒事的步不做事） | 可（episode 只在 on 狀態時） | 改 lumped 驅動器（每腿 td 抽 1.7–2.8 ms）、每 tick 直接 F5：少了每幀 ±0.5 ms 的 tick 相位抖動、F5 計時器與 USB 的拍頻（0–1.25 ms）、讀數的取樣（0x31 每顆 66.7 Hz、各自時間戳）——觀測要自己補上取樣與延遲；開機、電源狀態、故障、匯流排負載就不在了 |
 | 主機 IK（`host.tick`） | tick 的 3 % | 可（policy 直接輸出曲柄角時） | 輸出姿態就要 IK；運動空間的安全認證本來就不在 tick 上 |
 | PC tick + USB 連線（`usb.py`） | 量不到（< 1 %） | 可 | 換成固定 1 tick 延遲：少了 0.125–1.125 ms 的延遲分布、σ 30 µs 抖動、1e-3 晚 1–5 ms、1e-4 遺失（全部 ASSUMED，做 domain randomization 比較好） |
 
 結論：plant 步佔 tick 的 82–85 %（`mj_step` 佔 plant 步的 75–86 %），協議層（韌體、CAN、USB、IK）全部略過最多省 ~15 %。更大的速度要靠批次化（MJX）——每步的 Python（驅動器、riders、plant 迴圈）是它的阻礙。
+
+### 步進核心與配對閘門
+
+即時 session 的成本幾乎都在 plant 步，所以每步的 Python 全部移進 numba（`Plant(fast=True)` 是預設；`Plant(fast=False)` 保留原本的 Python 路徑當參考）。物理與模型語意不變，每一層都對參考逐位比對：
+
+| 層 | 內容 | 對參考 |
+|---|---|---|
+| 驅動器（`balance/kernel.py`、`bank.py`） | 六顆 Drive + 伺服改成陣列（`DriveBank`；`DriveView` 保留 Drive 的全部介面）；同樣的 IEEE 運算、同樣的順序（Python 的 min／max 語意照抄），參數照 `servo.py` 從 `servo.json` 讀 | 逐位相同（`tests/test_bank.py`：每種幀的隨機 fuzz、bench 案例重跑） |
+| plant 步（`balance/stepper.py`） | 讀曲柄、驅動器、被動軸、阻力、`mj_applyFT`、`mj_step` 在同一個 nogil 函式（MuJoCo 的 C 函式經 llvmlite 載入同一份 libmujoco、numba `ExternalFunction` 直接呼叫）；非 F5 幀的 Python callback 由核心交回，同一步從那顆驅動器接續 | 逐位相同（`tests/test_stepper.py`） |
+| 批次（`host/runner.py` `_idle`） | 主機 tick、事件、USB、韌體、讀取時槽、相機都沒到期的步一次交給核心；每個門檻照原本那個檢查的比較式 | 即時 session 逐位相同（`tests/test_live_parity.py`：qpos、qvel、act、warmstart、驅動器、韌體、frame） |
+| CAN 上的 F5（`balance/canbank.py`） | 三條匯流排改成陣列，F5 幀是資料，韌體沒事時核心自己送達（照 `_events` 的比較式，送達後更新 wake）；其他幀仍是 callback | 同上 |
+| 配對閘門（`balance/gate.py`） | 幾何體 g 從上次量測起最多移動 D_g = Σ\|Δq_j\|·R_jg（R_jg 與姿態無關：沿樹的偏移加 rbound），一對的距離最多少 D_g1 + D_g2；量到的距離（`mj_geomDistance`）減掉它仍 > margin + gap + 1e-5 m 時，margin 設成 −(rbound1 + rbound2)，MuJoCo 自己的包圍球過濾就在 narrowphase 前丟掉這對。Python 自己碰撞模型前（`Plant._forward`）全部打開 | 接觸相同，所以逐位相同（`tests/test_gate.py`：四種放開，最多 6 個代理對同時接觸；~97 % 的 pair-步被閘掉） |
+
+felix（2026-10-18，nice 10、負載 45–58：別的 session 的測試與 5–8 worker 的研究同時在跑）：`perfsplit`；`Live` k = 4、有電、golf 停放，三種輪流 6 輪、每輪換順序，8 s 窗：
+
+| 量 | Python 參考 | 核心、不閘 | 核心 + 閘門 |
+|---|---|---|---|
+| plant 步（Hold 零位） | 86.8 µs | 70.8 µs | 49.0 µs（批次 37.4 µs） |
+| 即時 session 全速 rt | 1.11–1.28（一輪 0.36：負載尖峰） | 1.28–1.48 | 1.83–2.10 |
+| 每輪比值 | — | — | 對參考 1.55、1.54、1.60、1.77、1.86（尖峰那輪不計）→ 中位 1.60；對不閘 1.39、1.23、1.37、1.43、1.61、1.33 → 1.38 |
+
+同一時段部署中的伺服器（main，Python plant，負載 ~56）k = 4：rt 中位 1.11（0.84–1.30）。
+
+剩下的：閘門後 `mj_step` 仍是核心 plant 步的 76 %，大頭是約束（Newton，nefc ~42；負載下 43 µs，narrowphase 從 49 µs 降到幾乎沒有）。不改結果的選項都量過，全部更慢（felix，對基準的成本倍數）：稠密 Jacobian 1.06、稀疏 1.37、關 island 1.07、關 midphase 1.21、2／4 執行緒 ~40（一步太小）、libccd 1.30；改結果的也沒有更快：關 warmstart 1.09（軌跡差 4.6e-8）、tolerance 1e-6 1.21（1.9e-4）、CG 1.17（1.1e-5）。tick 其餘 ~19 %：韌體與 CAN 的 Python（讀取請求與回覆、F5 的送出）、主機 IK 5 %、相機。
+
+風險：核心直接呼叫 `mj_step`，MuJoCo 的 `mju_error`（例如模擬發散）不經 Python 綁定的錯誤處理，行程會中止而不是丟 `FatalError`（未實測）。numba 快取依原始碼雜湊作廢（`balance/jitcache.py`）；乾淨 checkout 第一次編譯在負載 ~99 的 felix 約 2 分鐘，之後讀快取。
 
 ### 原生剛體的成本（對併體 + riders）
 
