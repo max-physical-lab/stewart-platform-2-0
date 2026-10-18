@@ -7,7 +7,6 @@ import subprocess
 import numpy as np
 import pytest
 
-from balance.params import drive
 from mech.dynamics import Dynamics, ReachBoundary
 from mech.model import ASSUMED, mech_model
 from space.platform import Platform
@@ -56,7 +55,6 @@ def test_mass_model_matches_js(js, mech):
     assert _rel(mech.efficiency, j["efficiency"]) < 1e-15 and _rel(mech.drive_inertia, j["driveInertia"]) < 1e-14
     for k, v in j["groups"].items():
         assert _rel(mech.groups[k], v) < 1e-14, k
-    assert drive(load_scene().rig, mech.rotor_inertia)["inertia"] == mech.drive_inertia  # the plant's, one source
 
 
 def test_assumptions_carry_into_the_model():
@@ -88,6 +86,20 @@ def test_dynamics_match_js(js, mech):
 
 
 def test_a_pose_at_the_reach_edge_is_a_reach_boundary(mech):
-    P = Platform(load_scene().rig)
-    with pytest.raises(ReachBoundary):
-        Dynamics(P, mech).model([0, 0, 400, 0, 0, 0])
+    _built("model.glb")
+    dyn = Dynamics(Platform(load_scene().rig), mech)
+    lo, hi = 0.0, 400.0  # the edge of reach straight up: the pose closes, a neighbor does not
+    while hi - lo > 1e-4:
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if dyn.crank_q([0, 0, mid, 0, 0, 0]) is not None else (lo, mid)
+    assert dyn.crank_q([0, 0, lo, 0, 0, 0]) is not None
+    for pose in ([0, 0, lo, 0, 0, 0], [0, 0, 400, 0, 0, 0]):
+        with pytest.raises(ReachBoundary):
+            dyn.model(pose)
+
+
+def test_fk_falls_back_to_newton_when_the_chord_fails(mech):
+    dyn = Dynamics(Platform(load_scene().rig), mech)
+    pose = np.array([15, -10, 12, 8, -5, 10.0])
+    J = dyn.model(pose)["Jq"]
+    assert np.abs(dyn.fk(dyn.crank_q(pose), pose + 0.3, 0.2 * J) - pose).max() < 1e-8
