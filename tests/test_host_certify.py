@@ -31,9 +31,10 @@ def _collapsed(rig_json, out: list) -> tuple[Live, threading.Event]:
     s._apply({"type": "mode", "mode": "move"})
     gate, move = threading.Event(), s.safety.move
 
-    def gated(start, target, cancelled=lambda: False):
+    def gated(start, target, cancelled=lambda: False, progress=None):
+        progress and progress("the straight line", 0.25)  # what the frames say meanwhile
         gate.wait(60)
-        return move(start, target, cancelled)
+        return move(start, target, cancelled, progress)
     s.safety.move = gated
     out.clear()
     return s, gate
@@ -44,7 +45,8 @@ def test_the_host_ticks_while_a_way_out_is_certified_then_the_move_runs_home(rig
     rest, t0 = s.host.setpoint.copy(), s.plant.t
     s.command({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=4)
     f = _run(s, 0.2)
-    assert s.certifier.busy and f["host"]["certifying"] == {"move": s.plant.home.tolist()}
+    assert s.certifier.busy and f["host"]["certifying"] == {"move": s.plant.home.tolist(),
+                                                            "stage": "the straight line", "percent": 25}
     assert s.plant.t > t0 + 0.19 and f["host"]["t"] > t0 + 0.19  # simulated, and the host ticked
     assert np.array_equal(s.host.setpoint, rest) and f["host"]["mode"] == "move" and f["host"]["move"] is None
     gate.set()

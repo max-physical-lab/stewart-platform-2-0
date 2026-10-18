@@ -17,7 +17,7 @@ import numpy as np
 from balance.kin import ZERO
 
 from .dynamics import Dynamics
-from .plan import Plan, StreamBudget, plan_move
+from .plan import Path, Plan, StreamBudget, plan_path
 from .setpoint import StreamFilter
 
 
@@ -56,13 +56,13 @@ class Motion:
             self.plan = None
         self.filter.set(pose)
 
-    def move(self, start, target, speed: float, t0: float) -> Plan:
-        """Plan and start a move from the host's setpoint `start`, at rest, its first
-        tick at host time `t0` (the next: self.t is the last tick Motion drove, stale
-        while it was not the host's mode)."""
+    def move(self, start, target, speed: float, t0: float, via=()) -> Plan | Path:
+        """Plan and start a move from the host's setpoint `start`, at rest, through the
+        waypoints `via` (a way out's), its first tick at host time `t0` (the next: self.t
+        is the last tick Motion drove, stale while it was not the host's mode)."""
         if self.plan is not None or self.filter.moving():
             raise ValueError("still moving: Go again once it has settled")
-        self.plan = plan_move(self.planner, self.rate, start, target, speed)
+        self.plan = plan_path(self.planner, self.rate, [start, *via, target], speed)
         self.t0 = self.t = t0
         return self.plan
 

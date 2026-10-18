@@ -40,7 +40,7 @@ from .host import Hold, Host
 from .machine import SimMachine, calibrate, machine_clocks
 from .modes import Balance
 from .motion import Motion
-from .plan import RPM_MAX, plan_move
+from .plan import RPM_MAX, plan_path
 from . import certify, clock, commands, report, world
 from .runner import Runner
 from .usb import Link
@@ -86,7 +86,8 @@ class Live:
 
     def stop(self) -> None:
         self._stop.set()
-        self.thread.join(timeout=2)
+        if self.thread.is_alive():  # a session never started (tests, tools) has none to join
+            self.thread.join(timeout=2)
         self.certifier.close()
 
     def command(self, msg, page=None) -> None:
@@ -161,23 +162,25 @@ class Live:
             except ValueError:  # motion's plan and filter advance only while it is the host's mode
                 if h.mode is self.motion and (self.motion.plan is not None or self.motion.filter.moving()):
                     raise ValueError("still moving outside the motion space: Stream once it has settled") from None
-                self._certified(page, "mode", {"mode": mode}, p.home, lambda: self._enter(mode, way_in=True))
+                self._certified(page, "mode", {"mode": mode}, p.home, lambda pts: self._enter(mode, pts, way_in=True))
                 return
         if mode == "balance":  # it balances about home: the way there certified like a move
-            self._certified(page, "mode", {"mode": mode}, p.home, lambda: self._enter(mode))
+            self._certified(page, "mode", {"mode": mode}, p.home, lambda pts: self._enter(mode, pts))
             return
         self._enter(mode)
 
-    def _enter(self, mode: str, way_in: bool = False) -> None:
-        """The host in `mode`, its way there certified; `way_in`: a stream from outside
-        the space, the way out to home first (its targets held until it is in: _power)."""
+    def _enter(self, mode: str, points=None, way_in: bool = False) -> None:
+        """The host in `mode`, its way there certified (`points`: home's, a way out's
+        waypoints between); `way_in`: a stream from outside the space, the way out to
+        home first (its targets held until it is in: _power)."""
         h, p = self.host, self.plant
-        entry = plan_move(self.motion.planner, RATE, h.setpoint, p.home, 0.5) if way_in else None  # before any change
+        home = [h.setpoint, *(points[1:] if points is not None else [p.home])]
+        entry = plan_path(self.motion.planner, RATE, home, 0.5) if way_in else None  # before any change
         if mode in ("stream", "move"):
             new = self.motion
         elif mode == "balance":
             policy = Balancer(p.ball.k, pivot(p), self.spec)
-            there = plan_move(self.motion.planner, RATE, h.setpoint, p.home, 0.5), self.runner.next
+            there = plan_path(self.motion.planner, RATE, home, 0.5), self.runner.next
             new = Balance(policy, p.ball.k, p.ball.radius * 1e3, self.sensor.cam, lag=self.lag, log=False,
                           base=p.home, approach=there)
         else:
@@ -205,11 +208,10 @@ class Live:
         then `then()`. With a background certifier, a way out (the host resting outside the
         space, holding still) is walked off this thread, `then` once it is in (host/certify.py)."""
         start = self.host.setpoint.copy()
-        def walk(cancelled):
-            self.safety.move(start, target, cancelled)
+        def walk(cancelled, progress):
+            return self.safety.move(start, target, cancelled, progress)  # the waypoints, start to target
         if self.certifier.background and not (self._still() and self.safety.outside(start)):
-            walk(lambda: False)  # inside the space, or moving (a balance, a script): from this instant, as before
-            then()
+            then(walk(lambda: False, None))  # inside the space, or moving (a balance, a script): from this instant, as before
             return
         self.certifier.run(self, page, re, about, walk, then)
 

@@ -5,6 +5,7 @@
 // Go needs a target that was checked collision-free (the straight path between
 // is not checked); it checks first when the verdict is missing.
 import { num } from './readout.js';
+import { wayOut } from './status.js';
 import { button, el, note } from './ui.js';
 
 // running() -> the host is connected; go(target, speed) sends the move.
@@ -43,9 +44,9 @@ export function movePanel({ running, go: send, getTarget, check }) {
       info.set(`T ${(p.T * 1e3).toFixed(0)} ms (fastest ${(p.Tmin * 1e3).toFixed(0)} ms, ${b})`);
       status.set(`moving ${num(0, 0, 3)} %`); // a move shorter than a frame is never seen in progress
     },
-    // m: the move's progress; certifying: its way out of a rest outside the motion space is being certified
+    // m: the move's progress; certifying: its way out of a rest outside the motion space, being certified
     progress: (m, certifying) => {
-      if (certifying) status.set('certifying the way out of where it rests (seconds)…');
+      if (certifying) status.set(`planning way out… ${wayOut(certifying)} (${certifying.stage ?? 'starting'})`);
       else if (m) status.set(`moving ${num(100 * m.progress, 0, 3)} %`);
       else if (plan && status.root.textContent.startsWith('moving')) status.set('arrived', 'ok');
     },

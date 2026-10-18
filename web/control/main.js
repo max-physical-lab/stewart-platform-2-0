@@ -194,7 +194,7 @@ function build(app, link, first) {
       drives.update(load);
       tracking.update(toGoal, lag, toDeg, lagDeg);
       eye.update(host);
-      move.progress(host.move, !!host.certifying?.move);
+      move.progress(host.move, host.certifying?.move ? host.certifying : null);
       script.frame(f);
     },
     planned: (p) => move.planned(p), // this page's Go

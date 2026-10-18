@@ -106,8 +106,23 @@ def test_the_way_out_ratchets_and_lets_go_of_what_it_rests_on():
 
 
 def test_from_its_stops_a_move_must_leave_them(safety):
-    safety.move(COLD, [0, 0, 30, 0, 0, 0])  # up and away: a way out
-    with pytest.raises(ValueError, match=r"does not leave it: L1 crank_yoke/clamp_a × L1 rod/end_plate_a touching at 1 %"):  # its R1 stop
-        safety.move(COLD, [0, 0, -19, 0, 0, 25])
+    assert len(safety.move(COLD, [0, 0, 30, 0, 0, 0])) == 2  # up and away: the straight line
+    # the line to a yawed target drives legs 1, 3, 5 back onto R1 (touching at 1 %), and so does the way down
+    # toward it once off (after 4 samples): out toward home instead, then in the space to the target
+    points = safety.move(COLD, [0, 0, -19, 0, 0, 25])
+    assert len(points) > 2 and np.allclose(points[-1], [0, 0, -19, 0, 0, 25])
     with pytest.raises(ValueError, match="outside the motion space"):
         safety.start(COLD)  # no stream from outside
+
+
+def test_a_shallow_rest_comes_off_measured_a_deep_or_stalling_one_does_not():
+    # the simulated machine sinks into what it rests on (felix's deploy: 0.177 mm into L1's crank yoke, R1 0.49°
+    # past): off at ~0.034 mm a sample, past SEPARATE; let on while it measurably comes off, shallow, LEAVE at most
+    sink = Exit(1.5)
+    assert not any(sink.feed(_rep(d)) for d in [-0.177, -0.143, -0.109, -0.074, -0.04, -0.006, 0.03, 0.4])
+    stall = Exit(1.5)  # stops coming off: refused
+    assert not any(stall.feed(_rep(d)) for d in [-0.177, -0.143, -0.109])
+    assert "does not come off" in (stall.feed(_rep(-0.105)) or "")
+    deep = Exit(1.5)  # deeper than SHALLOW once: SEPARATE as before, however it reads after
+    assert not any(deep.feed(_rep(d)) for d in [-0.3, -0.2])
+    assert "does not come off" in (deep.feed(_rep(-0.1)) or "")

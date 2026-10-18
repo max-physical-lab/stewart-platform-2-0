@@ -39,13 +39,20 @@ CANCELS = {"mode", "script", "stopScript"}  # a new intent: the way out pending 
 @dataclass
 class Job:
     future: Future
-    commit: object  # () -> None, on the session thread once the way out is in
+    commit: object  # (waypoints) -> None, on the session thread once the way out is in
     page: object
     re: str
     about: dict  # what the frames say is being certified (host/report.py `certifying`)
     guard: tuple
     cancel: threading.Event = field(default_factory=threading.Event)
     why: str | None = None  # cancelled: why
+    at: dict = field(default_factory=dict)  # the walk's progress {stage, percent} (the worker writes it whole)
+
+    def progress(self, stage: str, fraction: float) -> None:
+        self.at = {"stage": stage, "percent": round(100 * min(max(fraction, 0.0), 1.0))}
+
+    def state(self) -> dict:
+        return {**self.about, **self.at}
 
 
 class Certifier:
@@ -59,14 +66,13 @@ class Certifier:
         return self.job is not None
 
     def run(self, live, page, re: str, about: dict, walk, commit) -> None:
-        """walk(cancelled) certifies (raises ValueError if refused); commit() acts on it.
-        Inline: both now. Background: the walk on the worker, commit when it is in."""
+        """walk(cancelled, progress) certifies (its waypoints; ValueError if refused); commit(them)
+        acts on it. Inline: both now. Background: the walk on the worker, commit when it is in."""
         if not self.background:
-            walk(lambda: False)
-            commit()
+            commit(walk(lambda: False, None))
             return
         job = Job(None, commit, page, re, about, guard(live))
-        job.future = self.pool.submit(walk, job.cancel.is_set)
+        job.future = self.pool.submit(walk, job.cancel.is_set, job.progress)
         self.job = job
 
     def cancel(self, why: str) -> None:
@@ -83,11 +89,11 @@ class Certifier:
         try:
             if job.why is not None:
                 raise ValueError(f"cancelled: {job.why}")
-            job.future.result()
+            points = job.future.result()
             changed = _changed(job.guard, guard(live))
             if changed:
                 raise ValueError(f"the machine changed while the way out was certified ({changed}): try again")
-            job.commit()
+            job.commit(points)
         except (ValueError, KeyError, TypeError) as e:
             live.emit({"type": "refused", "to": job.page, "re": job.re, "message": f"{e}"})
         except Exception as e:  # noqa: BLE001 — refused, reported; the session goes on
