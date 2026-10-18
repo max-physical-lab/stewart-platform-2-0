@@ -9,19 +9,23 @@ is not convex. Proxies are geoms of their MJCF body with no contacts of
 their own (contype = conaffinity = 0, group 3): a collision exists only as
 a declared <contact><pair> between proxies whose meshes do meet
 (balance/contacts.py decides which by releasing the plant; `declare`
-writes them). Each pair acts at `margin` = 2 PAD: the tessellation's chord
-error on both sides, so the shapes stay conservative of the true surfaces.
+writes them). Every proxy is grown by PAD, the tessellation's chord error
+(the true surface may bulge that far past the vertices), so it stays
+conservative of the true surface; a pair then acts at contact (margin 0:
+MJX implements no margin between meshes) where the bare hulls are 2 PAD apart.
 
 A rule covers parts by name within each leg (catalog `legs/leg_<i>/<rest>`,
 RULES) or in the frame (FRAME):
-- hull: the convex hull of the part's own vertices (an inline MJCF mesh in
-  its body's frame, MuJoCo colliding it by that hull), the tightest convex
-  shape containing it. Oriented boxes met the motor block 4.0 mm early at
-  the motion space's pitch extremes, where the meshes just touch.
+- hull: the convex hull of the part's own vertices grown by PAD, as a few of
+  its facet planes pushed out (twin/outer.py, within TOL of the grown hull;
+  an inline MJCF mesh in its body's frame), the tightest convex shape
+  containing it. Oriented boxes met the motor block 4.0 mm early at the
+  motion space's pitch extremes, where the meshes just touch.
 - capsule on a joint axis: the least radius, then the shortest segment
-  keeping every vertex within it (a part coaxial with the joint: the rod).
+  keeping every vertex within it, its radius grown by PAD (a part coaxial
+  with the joint: the rod).
 - slab: a non-convex extrusion (a plate, an L-bent wall) as convex prisms
-  (twin/slab.py), one geom each, `<name>.<k>`.
+  (twin/slab.py), each grown as a hull, one geom each, `<name>.<k>`.
 
 Units: mm in the fits, m in the MJCF.
 """
@@ -37,13 +41,14 @@ from OCP.TopAbs import TopAbs_FACE
 from OCP.TopExp import TopExp_Explorer
 from OCP.TopLoc import TopLoc_Location
 from OCP.TopoDS import TopoDS
-from scipy.spatial import ConvexHull
 
 from .glb import CHORD, mesh
 from .home import compose, forward, home_q, inverse
+from .outer import outer
 from .slab import prisms
 
 PAD = CHORD  # mm: how far the true surface may bulge past the tessellation's vertices
+TOL = CHORD  # mm: how far a grown hull's few planes may overstep it (twin/outer.py)
 MM = 1e-3
 # role -> (part names within a leg, shape, axis joint for a capsule). The
 # gimbal's yoke and fork are bodies of their own (twin/mjcf.py), so their
@@ -69,7 +74,7 @@ FRAME = {"top_plate": (["frame/top_plate"], "slab", None), "cover": (["frame/cov
          "wall": (["frame/walls/*"], "slab", None)}
 # every declared pair: as stiff as the R1 stop (twin/constrain.py LIMIT_SOLREF,
 # MuJoCo's default solimp); μ ASSUMED (printed PLA on PLA and aluminium)
-PAIR = {"condim": "3", "margin": f"{2 * PAD * MM:.12g}", "solref": "0.002 1", "solimp": "0.9 0.95 0.001",
+PAIR = {"condim": "3", "margin": "0", "solref": "0.002 1", "solimp": "0.9 0.95 0.001",
         "friction": "0.3 0.3 0.005 0.0001 0.0001"}
 RGBA = "1 0.4 0.1 0.3"
 
@@ -165,14 +170,14 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
         px = {"body": body, "parts": ids, "type": "capsule" if shape == "capsule" else "hull"}
         if shape == "slab":
             faces = np.vstack([F + sum(len(V) for V, _ in meshes[:k]) for k, (_, F) in enumerate(meshes)])
-            out |= {f"{nm}.{k}": {**px, "verts": prism} for k, prism in enumerate(prisms(pts, faces))}
+            out |= {f"{nm}.{k}": {**px, "verts": outer(prism, PAD, TOL)} for k, prism in enumerate(prisms(pts, faces))}
             continue
         if shape == "hull":
-            px["verts"] = pts[ConvexHull(pts).vertices]
+            px["verts"] = outer(pts, PAD, TOL)
         else:
             p, w, _ = _axis(g, axis, bodies[body]["frame"])
             a, b, r = fit_capsule(pts, p, w)
-            px.update(axis=(p, w), ends=(a, b), radius=r)
+            px.update(axis=(p, w), ends=(a, b), radius=r + PAD)
         out[nm] = px
     return out
 
