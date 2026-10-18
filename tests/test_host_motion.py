@@ -113,7 +113,7 @@ def test_a_full_speed_move_runs_on_the_machine_without_saturating(dyn, rig_json)
     plant, host, run = _live(rig_json)
     host.mode = Follow(p, p.T)
     run.advance(p.T + 0.25)
-    assert 0.5 < plant.take_load().max() < TORQUE_SHARE  # the peak drive load over the move (measured 0.59)
+    assert 0.5 < plant.take_load().max() < TORQUE_SHARE  # the peak drive load over the move (measured 0.65 at 24 V)
     assert np.abs(plant.pose()[:3] - TO[:3]).max() < 0.05  # settled
 
 
@@ -211,7 +211,7 @@ def test_a_fast_slider_stream_far_from_home_stays_inside_the_drive_ceiling(rig_j
     run.advance(t1)
     plant.take_load()
     run.advance(t1 + 0.25 * len(jumps) + 0.25)
-    assert 0.3 < plant.take_load().max() < TORQUE_SHARE  # measured 0.59 (live timing)
+    assert 0.3 < plant.take_load().max() < TORQUE_SHARE  # measured 0.60 (live timing, 24 V)
     assert np.abs(host.setpoint - cmd).max() < 0.05
 
 

@@ -9,7 +9,8 @@ within
   speed:  ω = N·|q̇| ≤ RPM_MAX                                (∝ 1/T)
   torque: |M q̈ + h + g|/(η·N·J0) + chatter(ω) ≤ TORQUE_SHARE·min(A_MAX, P_ACC/ω)
 in motor acceleration units (balance/servo.py ceiling: the voltage limit P/ω
-at speed, the accelerating P everywhere), where M q̈ + h ∝ 1/T², g is fixed
+at speed, the accelerating P everywhere; at the machine's 24 V the dq motor's
+ceiling, held as its constant-power envelope: _power), where M q̈ + h ∝ 1/T², g is fixed
 and chatter(ω) = KV·KP·ω·(1/rate + spread)/2: with F5 acc = 0 the servo
 reference steps by ω/rate every host tick, and the shaft, following at the
 loop's bandwidth, sits mid-band; α_cmd = KV·(KP·(r − θ) − θ̇) answers the
@@ -91,8 +92,20 @@ def budget(dyn: Dynamics, rate: float) -> Budget:
     N, eta, j0, servo = dyn.drive["ratio"], dyn.drive["efficiency"], dyn.j0, dyn.servo
     chatter = servo["kv"] * servo["kp"] * N * (1 / rate + delivery_spread()) / 2
     return Budget(per_torque=1 / (eta * N * j0), chatter=chatter,
-                  a_max=TORQUE_SHARE * servo["amax"], p_max=TORQUE_SHARE * servo["pacc"],
+                  a_max=TORQUE_SHARE * servo["amax"], p_max=TORQUE_SHARE * _power(servo, RPM_MAX * RPM),
                   ratio=N, w_max=RPM_MAX * RPM / N)
+
+
+def _power(servo: dict, w_max: float) -> float:
+    """rad²/s³: the drive's voltage-limited ceiling as P/ω. The fitted P (the
+    bench's supply); at the machine's (balance/servo.py with_vdc: the dq
+    motor) the largest P with P/ω under the dq ceiling from where it leaves
+    A_MAX up to w_max (motor rad/s); below there A_MAX binds anyway."""
+    if "dq" not in servo:
+        return servo["pacc"]
+    w, alpha = servo["dq"]
+    m = (w <= w_max) & (alpha < servo["amax"])
+    return float(np.min(alpha[m] * w[m])) if m.any() else servo["amax"] * w_max
 
 
 def _root2(a: float, b: float, c: float) -> float:

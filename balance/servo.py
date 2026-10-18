@@ -11,7 +11,8 @@ reference to the target, acc > 0 runs a time-optimal trapezoid at p.acc ×
 The drive's torque falls with speed (voltage limit): |α_cmd| ≤ min(A_MAX,
 P/|ω|) with P = pacc while α_cmd·ω > 0 (accelerating), pbrk when braking;
 with_vdc puts the dq motor's ceiling at a supply voltage on the accelerating
-side instead (balance/motor_dq.py: a hypothesis, the fitted P the default).
+side instead (balance/motor_dq.py): the machine's, at MACHINE_VDC (the plant
+and the host's dynamics); the fitted P is the bench's ~12 V, as web/sim/servo.js.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from .motor_dq import torque
 
 RPM = 2 * math.pi / 60
 DQ_RPM, DQ_N = 6000.0, 601  # the dq ceiling's table: 0–6000 RPM, every 10 RPM
+MACHINE_VDC = 24.0  # V: the machine's SERVO42D supply (user, 2026-10-19); the bench's, 12 V by inference (motor_dq)
 SERVO_JSON = Path(__file__).resolve().parent.parent / "web" / "assets" / "servo.json"
 
 

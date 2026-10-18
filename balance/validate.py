@@ -50,8 +50,8 @@ def js_trace(scenario: str, home, rate: float = 800, log_every: float = 5e-3) ->
 
 
 def _streamed(ball=None, rate: float = 800) -> tuple[Plant, Host, Runner]:
-    """A plant, and the host that streams its setpoints to it."""
-    p = Plant(ball)
+    """A plant (the bench's fitted ceiling, as the JS sim's), and the host that streams its setpoints to it."""
+    p = Plant(ball, vdc=None)
     host = Host(p.rig, rate)
     return p, host, Runner(host, SimMachine(p))
 

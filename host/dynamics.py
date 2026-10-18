@@ -39,7 +39,7 @@ import numpy as np
 from balance.kin import CrankIK, euler_rates, pose_rotation
 from balance.params import drive
 from balance.plant import ASSETS
-from balance.servo import load
+from balance.servo import MACHINE_VDC, load, with_vdc
 
 CLOSE_M = 1e-9  # loop closure, m and rad (the floor is ~1e-12: the MJCF's 12 digits vs rig.json)
 ITERS = 20  # Gauss–Newton steps from one start
@@ -64,7 +64,8 @@ class ReachBoundary(ValueError):
 class Dynamics:
     def __init__(self, rig: dict, xml: Path = ASSETS / "stewart.xml"):
         spec = mujoco.MjSpec.from_file(str(xml))
-        self.servo, fixed = load()  # the fitted drive (its budget: host/plan.py)
+        servo, fixed = load()  # the fitted drive at the machine's supply (its budget: host/plan.py)
+        self.servo = with_vdc(servo, fixed, MACHINE_VDC)
         self.j0 = fixed["j0"]
         self.drive = drive(rig, self.j0)
         names = [j["name"] for j in rig["legs"][0]["joints"]]  # crank, then the passive joints
