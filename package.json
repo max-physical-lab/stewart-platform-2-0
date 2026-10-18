@@ -14,8 +14,8 @@
     "reach": "uv run python -m space reach",
     "collide": "uv run python -m space collide",
     "study": "node design/study.mjs",
-    "mech": "node design/mech.mjs",
-    "sim": "node design/sim.mjs"
+    "mech": "uv run python -m mech.mech",
+    "sim": "uv run python -m mech.sim"
   },
   "devDependencies": {
     "three": "0.160.0",

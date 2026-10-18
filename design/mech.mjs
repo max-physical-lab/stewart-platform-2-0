@@ -143,6 +143,10 @@ async function main() {
     }),
     coverage: { valid: cov.valid, sMin: cov.sMin, sMean: cov.sMean }, samples: samples.length, skipped,
   };
+  if (process.argv.includes('--stdout')) { // the parity test's (tests/test_mech_mech.py): nothing written
+    console.log(JSON.stringify(res));
+    return;
+  }
   mkdirSync(new URL('./out/', import.meta.url), { recursive: true });
   writeFileSync(new URL('./out/mech.json', import.meta.url), JSON.stringify(res, null, 1));
   const { sweep, ...brief } = res;
