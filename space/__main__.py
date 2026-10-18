@@ -122,8 +122,9 @@ if __name__ == "__main__":
     elif cmd == "reach":
         reach(rest)
     elif cmd == "space":
-        from .pipeline import default_workers, motion_space
-        n = default_workers()
+        from .cores import workers
+        from .pipeline import motion_space
+        n = workers()
         if "--workers" in rest:
             at = rest.index("--workers")
             if at + 1 >= len(rest) or not rest[at + 1].isdigit() or int(rest[at + 1]) < 1:

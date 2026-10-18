@@ -9,6 +9,8 @@
 # for (a ref other than HEAD, or a dirty tree, is warned about). Interrupted
 # or failed, the run is stopped and removed on felix.
 # Niced (10): the user's live twin (tools/felix-deploy.sh) comes first on felix.
+# Queued (lockf): one suite at a time, each on every idle core (space/cores.py:
+# pytest -n, node --test-concurrency), not seven side by side on a core apiece.
 set -eu
 ref=$(git rev-parse --verify "${1:-HEAD}^{commit}")
 top=$(git rev-parse --show-toplevel)
@@ -16,6 +18,7 @@ felix=chenliangyu@100.118.39.104
 repo=project/stewart-platform-2-0
 id=$ref-$$
 run=/tmp/sp2-test-$id
+lock=/tmp/sp2-test.lock
 ssh_() { ssh -o BatchMode=yes -o ConnectTimeout=10 "$@"; }
 [ "$ref" = "$(git rev-parse HEAD)" ] || echo "felix-test: $ref is not HEAD: the build products are HEAD's" >&2
 git diff --quiet HEAD -- || echo "felix-test: uncommitted changes are not tested" >&2
@@ -31,6 +34,8 @@ ssh_ "$felix" "cd $repo && git fetch -q oscar '+refs/heads/*:refs/runs/$id/*' &&
   && ln -s ~/$repo/node_modules $run/node_modules"
 tar -C "$top" -cf - web/assets cad/out | ssh_ "$felix" "tar -C $run -xf -"
 status=0
-ssh_ "$felix" "cd $run && exec nice -n 10 env PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH npm test" || status=$?
+ssh_ "$felix" "lockf -k -t 0 $lock true" 2>/dev/null || echo "felix-test: queued behind another suite" >&2
+ssh_ "$felix" "cd $run && exec nice -n 10 lockf -k $lock env SP2_WORKERS=\$(sysctl -n hw.ncpu) \
+  PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH npm --prefix $run test" || status=$?  # $run: cleanup's pkill finds a waiting one
 echo "felix: npm test at $(git rev-parse --short "$ref"): exit $status"
 exit $status

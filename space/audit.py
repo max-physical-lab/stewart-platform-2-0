@@ -26,7 +26,8 @@ from pathlib import Path
 import numpy as np
 
 from .oracle import N, N_PATH, STEP, Oracle, certified
-from .pipeline import TASKS, default_workers
+from .cores import workers
+from .pipeline import TASKS
 from .scene import ASSETS
 
 AXES = ["x", "y", "z", "roll", "pitch", "yaw"]
@@ -65,7 +66,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("doc", nargs="?", default=str(ASSETS / "motion_space.json"))
     ap.add_argument("tasks", nargs="?", default=None)
-    ap.add_argument("--workers", type=int, default=default_workers())
+    ap.add_argument("--workers", type=int, default=workers())
     ap.add_argument("--n", type=int, default=N)
     ap.add_argument("--n-path", type=int, default=N_PATH)
     ap.add_argument("--step", type=float, default=STEP)

@@ -48,6 +48,7 @@ from pathlib import Path
 
 import numpy as np
 
+from space.cores import workers
 from twin.space import Space, current_signature
 
 from .ball import BALLS
@@ -168,7 +169,7 @@ def _space_of(data: dict) -> tuple:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--workers", type=int, default=workers())
     a = ap.parse_args()
     if a.workers < 1:
         ap.error(f"--workers {a.workers}: want a positive integer")
