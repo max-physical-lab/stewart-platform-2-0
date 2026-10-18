@@ -1,0 +1,152 @@
+// Draw-call batching of the model: the parts of one rigid set (kin/placement.js
+// rigidSets: the frame, the plate, each leg body, each pulley group) that look
+// alike (same finish, shadow flags; colors become vertex colors) are drawn as
+// one merged mesh, ~110 draws per pass instead of ~600. The parts stay the
+// model: their meshes keep names, materials, visibility, geometry and
+// raycasting (a batch mesh is not hit: userData.batch, raycast is a no-op);
+// while their batch draws them they only have material.visible = false (the
+// main and the shadow pass skip them).
+// sync() before each draw (viewer pass): a batch draws only while every part
+// in it is as it was when batched (color, finish, opacity, emissive glow,
+// visibility of the part and its groups, shadow flags) and still placed with
+// the set's first part; otherwise its own parts draw, until restored. The
+// check reads the parts' state, so any module may style a part directly
+// (parts.js style, pick.js glow, eyecam's emissive mute).
+const TRANSPARENT_SKIP = true; // see-through parts keep their own draw: sorted by depth one by one
+
+// a part's look, color excluded (equal looks share a batch)
+const LOOK = ['roughness', 'metalness', 'envMapIntensity', 'opacity', 'emissiveIntensity'];
+const FLAGS = ['transparent', 'depthWrite', 'wireframe', 'flatShading', 'vertexColors'];
+const N = 3 + 3 + LOOK.length + FLAGS.length + 1 + 3; // color, emissive, look, flags, side, mesh flags
+
+function read(mesh, out, o) {
+  const m = mesh.material;
+  out[o++] = m.color.r; out[o++] = m.color.g; out[o++] = m.color.b;
+  out[o++] = m.emissive.r; out[o++] = m.emissive.g; out[o++] = m.emissive.b;
+  for (const k of LOOK) out[o++] = m[k];
+  for (const k of FLAGS) out[o++] = m[k] ? 1 : 0;
+  out[o++] = m.side;
+  out[o++] = mesh.visible ? 1 : 0; out[o++] = mesh.castShadow ? 1 : 0; out[o++] = mesh.receiveShadow ? 1 : 0;
+}
+
+// a material that can share a batch: a plain MeshStandardMaterial without maps
+const plain = (m) => m?.isMeshStandardMaterial && !m.map && !m.alphaMap && !m.normalMap
+  && !m.roughnessMap && !m.metalnessMap && !m.emissiveMap && !m.aoMap && !m.lightMap
+  && !m.vertexColors;
+
+// position, normal, vertex color (the part's linear color) and index of the parts, merged
+function merge(THREE, meshes) {
+  let nv = 0, ni = 0;
+  for (const { geometry: g } of meshes) { nv += g.attributes.position.count; ni += g.index.count; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3);
+  const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  let v = 0, i = 0;
+  const copy = (attr, dst) => {
+    if (!attr.isInterleavedBufferAttribute && attr.itemSize === 3 && attr.array instanceof Float32Array
+      && !attr.normalized && attr.array.length === attr.count * 3) dst.set(attr.array, v * 3);
+    else for (let k = 0; k < attr.count; k++) dst.set([attr.getX(k), attr.getY(k), attr.getZ(k)], (v + k) * 3);
+  };
+  for (const m of meshes) {
+    const g = m.geometry, n = g.attributes.position.count, { r, g: gg, b } = m.material.color;
+    copy(g.attributes.position, pos);
+    copy(g.attributes.normal, nor);
+    for (let k = 0; k < n; k++) { col[3 * (v + k)] = r; col[3 * (v + k) + 1] = gg; col[3 * (v + k) + 2] = b; }
+    const src = g.index;
+    for (let k = 0; k < src.count; k++) idx[i + k] = src.getX(k) + v;
+    v += n;
+    i += src.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.setIndex(new THREE.BufferAttribute(idx, 1));
+  out.computeBoundingSphere();
+  out.computeBoundingBox();
+  return out;
+}
+
+// byId: part id -> Mesh (in the model's group tree); sets: [{key, ids}]
+// (rigidSets). Returns {sync, batches, stats}; batch meshes go into the
+// model's top group (the scene's child above the parts).
+export function batchModel(THREE, byId, sets) {
+  const first = byId.values().next().value;
+  let top = first;
+  while (top.parent?.parent) top = top.parent;
+  const holder = new THREE.Group();
+  holder.name = 'batches';
+  top.add(holder);
+  const sig = new Float64Array(N);
+  const batches = [];
+  for (const { key, ids } of sets) {
+    const looks = new Map(); // look key -> meshes
+    for (const id of ids) {
+      const m = byId.get(id);
+      if (!m) throw new Error(`batch: part ${id} missing from the model`);
+      if (!plain(m.material) || !m.geometry.index || !m.geometry.attributes.normal) continue;
+      if (TRANSPARENT_SKIP && m.material.transparent) continue;
+      read(m, sig, 0);
+      const look = Array.from(sig.subarray(3)).join(',');
+      if (!looks.has(look)) looks.set(look, []);
+      looks.get(look).push(m);
+    }
+    for (const members of looks.values()) {
+      if (members.length < 2) continue; // one part: nothing to save
+      const ref = members[0];
+      const material = ref.material.clone();
+      material.color.setRGB(1, 1, 1);
+      material.vertexColors = true;
+      material.visible = true;
+      const mesh = new THREE.Mesh(merge(THREE, members), material);
+      Object.assign(mesh, { name: `${key}:${ref.userData.finish ?? material.uuid.slice(0, 4)}`,
+        matrixAutoUpdate: false, castShadow: ref.castShadow, receiveShadow: ref.receiveShadow, visible: false });
+      mesh.raycast = () => {}; // picking hits the parts
+      mesh.userData = { batch: true, ids: members.map((m) => m.userData.id) };
+      holder.add(mesh);
+      const base = new Float64Array(N * members.length);
+      members.forEach((m, k) => read(m, base, k * N));
+      const groups = new Set();
+      for (const m of members) for (let o = m.parent; o && o !== top.parent; o = o.parent) groups.add(o);
+      const culled = new Map(members.map((m) => [m, m.frustumCulled]));
+      batches.push({ mesh, members, ref, base, groups: [...groups], culled, on: false });
+    }
+  }
+
+  // every part as batched, every group shown, every part placed with the first
+  function intact(b) {
+    for (const g of b.groups) if (!g.visible) return false;
+    const R = b.ref.matrix.elements;
+    for (let k = 0; k < b.members.length; k++) {
+      const m = b.members[k];
+      read(m, sig, 0);
+      for (let j = 0, o = k * N; j < N; j++) if (sig[j] !== b.base[o + j]) return false;
+      if (m !== b.ref) {
+        const E = m.matrix.elements;
+        for (let j = 0; j < 16; j++) if (E[j] !== R[j]) return false;
+      }
+    }
+    return true;
+  }
+
+  function sync() {
+    for (const b of batches) {
+      const on = intact(b);
+      if (on !== b.on) {
+        b.on = on;
+        b.mesh.visible = on;
+        for (const m of b.members) {
+          m.material.visible = !on;
+          m.frustumCulled = on ? false : b.culled.get(m); // a part its batch draws: no frustum test either
+        }
+      }
+      if (on && !b.mesh.matrix.equals(b.ref.matrix)) {
+        b.mesh.matrix.copy(b.ref.matrix);
+        b.mesh.matrixWorldNeedsUpdate = true;
+      }
+    }
+  }
+
+  const stats = () => ({ batches: batches.length, drawn: batches.filter((b) => b.on).length,
+    parts: batches.reduce((s, b) => s + b.members.length, 0) });
+  return { sync, batches, stats, holder };
+}

@@ -31,9 +31,10 @@ web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生�
    replay.html + replay/     回放頁：main.js（接線）/ player.js（錄製取樣之間內插、倍速）/ plot.js（球到目標的距離：真值 vs 主機估計，點擊跳轉）；錄製檔 `/runs/`（`host/record.py`）
    ball.js     球（世界座標 mm、四元數，帶條紋看得出滾動）與主機估計值的環；入相機畫面（`userData.inShot`）
    look/       外觀模組：tokens.css（顏色、字體、字級、圓角，兩種主題的唯一來源）/ components.css（只用 token 的元件）/ kinds.css（元件的三種用途與可移動：欄線、標記、表面）/ viewcube.css（視角方塊）/ stage.js（攝影棚：環境光、陰影、底盤；讀 --stage-* token）
-   viewer.js   場景、Z-up 相機、render-on-demand（只有模擬播放時跑 rAF）；燈光與舞台交給 look/stage.js。agent 頁 render() 立即畫；使用者頁 `coalesce`：render() 只預約下一個 animation frame，一個 frame 最多畫一次（即時模型、ghost、相機各自要求重畫）。陰影圖只在模型動了（`moved()`：rig 擺位、parts 的顯示／透明度）才重畫，只轉相機不畫陰影
+   viewer.js   場景、Z-up 相機、render-on-demand（只有模擬播放時跑 rAF）；燈光與舞台交給 look/stage.js。agent 頁 render() 立即畫；使用者頁 `coalesce`：render() 只預約下一個 animation frame，一個 frame 最多畫一次（即時模型、ghost、相機各自要求重畫）。陰影圖只在模型動了（`moved()`：rig 擺位、parts 的顯示／透明度）才重畫，只轉相機不畫陰影。模型完成後 `warm()` 以 `compileAsync` 先編譯 shader，不卡在第一幀
    parts.js    catalog 名稱 → THREE.Group 樹；每個 mesh 一個材質；用 glob 定址
-   rig.js      kin 解出的剛體變換 → mesh.matrix（世界座標，群組保持 identity）
+   batch.js    合批：同一剛體（placement.js `rigidSets`）裡外觀相同（finish、陰影旗標；顏色改成頂點色）的零件合併成一個 mesh，每個 pass ~110 個 draw call 而非 ~600。零件 mesh 照舊是模型（名稱、材質、顯示、幾何、raycast），只在被合批畫時 `material.visible = false`。每次畫之前（`viewer.addPass(sync, true)`）逐件比對外觀、所屬群組的顯示、擺位：任一零件被改過（上色、透明、finish、隱藏、pick 的發光）該批就改畫原零件，恢復後自動合回；半透明零件不合批（要逐件排序）
+   rig.js      kin 解出的剛體變換 → mesh.matrix（世界座標，群組保持 identity）；建合批
    kin/        math.js（無依賴）/ leg.js（6R POE + closed-form IK）/ platform.js（分支追蹤）/ placement.js（零件擺位）
    collide/    engine.js（零件級碰撞 + 間隙，three-mesh-bvh：check 完整報告）/ probe.js（第一個違規：布林、操作誤差下的證書）/ drift.js（操作誤差在網格上：小球界、凸包 slab、閉合）/ pairs.js（零件對的分類與相對自由度）/ mesh.js（碰撞網格：零件自身座標、切開斜長面）/ limits.js（關節極限 + 夥伴範圍）/ view.js（標示）
    motion/     kinematic.js（不靠網格的約束與停止原因，無依賴）/ error.js（操作誤差：球的 12 個極點、關節餘量，無依賴）/ space.js（動作空間：check、walk/segment、path、slice；碰撞器由呼叫端注入）/ cursor.js + ranges.js + tick.js（即時游標、耦合區間、分時）/ extent.js（極值：沿邊界滑動、必要時一邊後退的 pattern search）/ extreme.js（一個認證的極值，種子一律接著爬）/ reseed.js（用對稱像與隨機樹節點重新起跑，連被取代的結果都留著）/ explore.js（隨機樹：極值的種子與曲柄包絡的見證）/ symmetry.js（機器的 3 重對稱與 x 鏡像：位姿與曲柄角的像）

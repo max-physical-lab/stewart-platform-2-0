@@ -9,9 +9,11 @@
 // render() draws at once. flush(): draw a requested frame now (code running
 // in an animation frame or a ResizeObserver, already past this frame's draw).
 // moved(): the model changed (poses, visibility), so the next render also
-// redraws the shadow map — a camera move alone does not.
-// addPass(fn): fn runs inside every draw, before the main view (a second
-// view rendered into the same context: control/eyecam.js).
+// redraws the shadow map — a camera move alone does not. warm(): compile the
+// scene's shaders ahead of the first draw that needs them.
+// addPass(fn, first): fn runs inside every draw, before the main view (a second
+// view rendered into the same context: control/eyecam.js); first: before the
+// passes added so far (batch.js sync: what every view draws).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createStage } from './look/stage.js';
@@ -104,7 +106,11 @@ export function createViewer(container, { coalesce = false } = {}) {
     return meshes;
   }
 
+  // Compile the scene's shaders now, in parallel where the browser can
+  // (KHR_parallel_shader_compile), instead of in the first draw that needs them.
+  const warm = () => renderer.compileAsync(scene, camera).catch(() => {}); // a lost context: the draw compiles
+
   view();
-  return { THREE, scene, camera, target, renderer, stage, load, view, eye, render, flush, moved: stage.moved,
-    addPass: (fn) => passes.push(fn) };
+  return { warm, THREE, scene, camera, target, renderer, stage, load, view, eye, render, flush, moved: stage.moved,
+    addPass: (fn, first = false) => (first ? passes.unshift(fn) : passes.push(fn)) };
 }
