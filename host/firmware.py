@@ -68,6 +68,9 @@ class G474(Boot, Reads, Power):
                  tim=(TICK, 0.0)):
         """`cal` None: the drives are already on, zeroed at pose 0, their origin
         `origin` (crank rad; the encoder zero error's negative): a booted machine.
+        Else a cold one: it knows nothing of the plant but `cal` (what the
+        factory measured) until its boot reads the drives; no position
+        (NaN) before then.
         `tim` (period, phase) s: the F5 timer on the G474's own clock (clocked drives)."""
         self.p, self.cal, self.speed, self.acc = plant, cal, speed, acc
         self.N, n = plant.ratio, plant.n
@@ -76,7 +79,7 @@ class G474(Boot, Reads, Power):
         self.slot = (np.arange(n) * every // n, every)  # drive i reads at s % every == slot_i
         self.slots = sorted(set(self.slot[0].tolist()))
         self.slot_s = self._next_slot(plant.s)  # the next plant step a read is due at
-        self.t_read, self.q = np.full(n, plant.t), np.zeros(n)
+        self.t_read, self.q = np.full(n, np.nan), np.full(n, np.nan)  # each drive's last read: none before its boot
         self.qd = np.zeros(n)  # crank rad/s from the last two reads (a release waits for rest)
         self.target = np.zeros(n)  # motor F5 targets in force
         self.usb_t = self.f5_t = plant.t
@@ -104,9 +107,9 @@ class G474(Boot, Reads, Power):
         self.suspect = np.zeros(n, bool)  # read 0x3A = 0 while on: 0x3E asked to tell a trip
         self.since = np.zeros(n, int)  # requests sent when a check began: a 0x3A asked later shows it
         self.k_en = np.zeros(n, int)  # the request the last 0x3A answered
-        self._read(np.ones(n, bool), truth=True)
-        if cal is None:  # booted before: configured, on, holding where it is
+        if cal is None:  # booted before: configured, on, holding where it is (its reads go on from then)
             self._booted_before()
+            self._read(np.ones(n, bool), truth=True)
             self.target = self.N * (self.q - self.c)
 
     # ---- frames ----

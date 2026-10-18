@@ -66,19 +66,18 @@ class Machine(Protocol):
 
 class SimMachine:
     """The G474 firmware over the plant: crank angles in, F5 frames out,
-    encoders polled. A powered plant is a booted machine, on at pose 0; an
-    unpowered one boots from `cal` (default: the true calibration, the
-    plant's landing `land`, crank rad) with the drives off."""
+    encoders polled. A powered plant is a booted machine, on at pose 0 (its
+    encoders off by `zero`); an unpowered one boots from `cal`, the factory
+    calibration it keeps (host/firmware.py Calibration: `calibrate`), with
+    the drives off: nothing of the plant's state reaches it but its frames."""
 
     def __init__(self, plant: Plant, speed: float = SPEED_RPM, acc: int = ACC, read_hz: float = READ_HZ,
-                 land=None, zero=None, tim=None):
+                 cal: Calibration | None = None, zero=None, tim=None):
         self.plant = plant
         self.zero = np.zeros(plant.n) if zero is None else np.array(zero, float)  # hidden from the host
-        cal = None
-        if not any(dv.enabled for dv in plant.drives):
-            N = plant.ratio
-            abs_zero = np.array([dv.abs0 for dv in plant.drives]) + N * self.zero
-            cal = Calibration(abs_zero, np.zeros(plant.n) if land is None else np.asarray(land, float))
+        cold = not any(dv.enabled for dv in plant.drives)
+        if cold != (cal is not None):
+            raise ValueError("a cold machine boots from its factory calibration (cal), a booted one has none")
         self.fw = G474(plant, cal, speed, acc, read_hz, origin=-self.zero, **({"tim": tim} if tim else {}))
 
     @property
@@ -115,6 +114,19 @@ class SimMachine:
 
     def step(self) -> None:
         self.fw.step()
+
+
+def calibrate(plant: Plant, land, zero=None) -> Calibration:
+    """The factory calibration (controller-g474.md §6 step 3), done once per
+    machine and kept by its G474: each drive's 0x35 with the platform held
+    at pose 0 (`plant` there, before it falls; the fixture off by the
+    encoder zero error `zero`, crank rad) and the crank angles `land` the
+    factory read off a fall onto the stops. A later fall that lands more
+    than half a motor turn (11° of crank) from it boots a wrong origin."""
+    zero = np.zeros(plant.n) if zero is None else np.asarray(zero, float)
+    if np.abs(plant.cranks()[0] - plant.q0).max() > 1e-9:
+        raise ValueError("calibrate: the platform is not at pose 0")
+    return Calibration(np.array([dv.read_abs() for dv in plant.drives]) + plant.ratio * zero, np.asarray(land, float))
 
 
 DRIFT = 0.005  # a drive's clock off by up to ±0.5 % (bench: +0.35 % on one, controller-g474.md §3)

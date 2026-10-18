@@ -34,7 +34,7 @@ from balance.scenarios import lag
 from balance.sensor import Sensor
 
 from .host import Hold, Host
-from .machine import SimMachine, machine_clocks
+from .machine import SimMachine, calibrate, machine_clocks
 from .modes import Balance
 from .motion import Motion, as_pose
 from .plan import RPM_MAX, plan_move
@@ -65,6 +65,8 @@ class Live:
         self.motion: Motion | None = None
         self.safety: Safety | None = None  # the motion space (a node process): started once
         self.lags, self.landed = {}, {}  # per ball: the fitted lag; the state an unpowered machine falls to
+        self.abs0 = self.rng.uniform(0, 2 * np.pi, 6)  # the machine's: each drive's magnet at pose 0 (0x35)
+        self.cal = None  # its factory calibration: measured on its first cold build, kept (host/machine.py calibrate)
         self._stop = threading.Event()
         self.thread = threading.Thread(target=clock.run, args=(self,), name="live", daemon=True)
         self._build(ball, powered)  # here, not on the thread: hello() needs it
@@ -96,16 +98,19 @@ class Live:
             raise ValueError(f"ball {ball!r}: one of {list(BALLS)}")
         clocks, tim = machine_clocks(self.rng)  # each drive's and the G474's own
         if powered:
-            p = Plant(ball, clocks=clocks)
+            p = Plant(ball, clocks=clocks, abs0=self.abs0)
             machine = SimMachine(p, speed=RPM_MAX, tim=tim)
         else:  # the factory calibration knows the landing pose (controller-g474.md §6 step 3)
-            p = Plant(ball, clocks=clocks, powered=False, abs0=self.rng.uniform(0, 2 * np.pi, 6))
+            p = Plant(ball, clocks=clocks, powered=False, abs0=self.abs0)
+            at_zero = calibrate(p, np.zeros(p.n)) if self.cal is None else None  # the factory's 0x35 at pose 0
             if ball in self.landed:  # the same fall again: where it ended (deterministic)
                 p.restore(*self.landed[ball])
             else:
                 p.advance(LANDING)
                 self.landed[ball] = p.snapshot()
-            machine = SimMachine(p, speed=RPM_MAX, land=p.cranks()[0] - p.q0, tim=tim)
+            if at_zero is not None:  # the factory: this machine's first fall, read off its encoders, kept
+                self.cal = replace(at_zero, land=p.cranks()[0] - p.q0)
+            machine = SimMachine(p, speed=RPM_MAX, cal=self.cal, tim=tim)
         host = Host(p.rig, RATE)
         sensor = Sensor(p)
         runner = Runner(host, machine, sensor)

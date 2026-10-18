@@ -6,27 +6,29 @@ import numpy as np
 import pytest
 
 from balance.plant import Plant
+from host.firmware import Calibration
 from host.host import Host
 from host.machine import SimMachine
 from host.runner import Runner
 
+ABS0 = np.linspace(0.3, 5.9, 6)  # each drive's magnet at pose 0: the factory's 0x35 there (the calibration)
 
 
 @pytest.fixture(scope="module")
 def landed():
     rng = np.random.default_rng(3)
     clocks = [(0.995e-3 * (1 + rng.uniform(-0.005, 0.005)), rng.uniform(0, 0.995e-3)) for _ in range(6)]
-    p = Plant(None, powered=False, abs0=np.linspace(0.3, 5.9, 6), clocks=clocks)
+    p = Plant(None, powered=False, abs0=ABS0, clocks=clocks)
     p.advance(1.5)
     return clocks, p.snapshot(), p.cranks()[0] - p.q0
 
 
 def _machine(landed, enable=True):
     clocks, snap, land = landed
-    p = Plant(None, powered=False, abs0=np.linspace(0.3, 5.9, 6), clocks=clocks)
+    p = Plant(None, powered=False, abs0=ABS0, clocks=clocks)
     p.restore(*snap)
     host = Host(p.rig, 800.0)
-    run = Runner(host, SimMachine(p, land=land))
+    run = Runner(host, SimMachine(p, cal=Calibration(ABS0, land)))
     run.advance(p.t + 0.05)
     if enable:
         run.machine.power("enable")
@@ -142,10 +144,10 @@ def test_enable_waits_for_rest(landed):
 
 def test_a_failed_boot_cannot_be_released_into_off(landed):
     clocks, snap, land = landed
-    p = Plant(None, powered=False, abs0=np.linspace(0.3, 5.9, 6), clocks=clocks)
+    p = Plant(None, powered=False, abs0=ABS0, clocks=clocks)
     p.restore(*snap)
     p.drives[4].request = lambda t, fn: None  # leg 4 never answers its 0x35
-    run = Runner(Host(p.rig, 800.0), SimMachine(p, land=land))
+    run = Runner(Host(p.rig, 800.0), SimMachine(p, cal=Calibration(ABS0, land)))
     run.advance(p.t + 0.6)
     st = run.machine.status()
     assert st.state == "fault" and "no reply" in st.fault
@@ -184,11 +186,11 @@ def test_a_stop_during_clearing_stands_when_the_clear_fails(landed):
 
 def test_an_origin_request_given_up_on_is_asked_again(landed):
     clocks, snap, land = landed
-    p = Plant(None, powered=False, abs0=np.linspace(0.3, 5.9, 6), clocks=clocks)
+    p = Plant(None, powered=False, abs0=ABS0, clocks=clocks)
     p.restore(*snap)
     real, dropped = p.drives[4].request, []
     p.drives[4].request = lambda t, fn: dropped.append(t) if not dropped else real(t, fn)  # the first is lost
-    run = Runner(Host(p.rig, 800.0), SimMachine(p, land=land))
+    run = Runner(Host(p.rig, 800.0), SimMachine(p, cal=Calibration(ABS0, land)))
     run.advance(p.t + 0.4)
     st = run.machine.status()
     assert dropped and st.state == "off" and np.abs(st.q - land).max() < 1e-3
