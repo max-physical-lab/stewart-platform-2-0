@@ -1,7 +1,7 @@
-"""design/select.py and design/threshold.py's pieces against the JS they port:
-node design/select.mjs and python -m design.select on the same synthetic
-studies (merges, a stock radius, failures, a threshold table, ties) give
-the same JSON, number for number."""
+"""design/select.py and design/threshold.py's pieces against the JS they ported:
+python -m design.select gives what design/select.mjs gave (frozen:
+tests/jsfixture.py) on the same synthetic studies (merges, a stock radius,
+failures, a threshold table, ties): the same JSON, number for number."""
 
 import json
 import random
@@ -12,6 +12,7 @@ import pytest
 
 from design import select
 from design.cli import value_range
+from tests import jsfixture
 from tests.conftest import ROOT
 
 DIRS = [[1, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0], [0.6, 0, 0, 0.8, 0, 0]]
@@ -36,8 +37,8 @@ def _run(rnd, design, coverage=True, reach=True, valid=True):
     return out
 
 
-@pytest.fixture(scope="module")
-def studies(tmp_path_factory):
+def write_studies(d):
+    """The synthetic studies (a.json, b.jsonl) and threshold table (t.json) into d."""
     rnd = random.Random(5)
     built = {"r": 117.5, "beta": 8.9, "e": 5, "radius": 140, "baseline": True}
     a = [_run(rnd, built)] + [_run(rnd, {"r": r, "beta": b, "e": e}, valid=rnd.random() > 0.2)
@@ -52,7 +53,6 @@ def studies(tmp_path_factory):
                        "stiffR": t1["fullReach"]["stiffR"] * 0.99}
     for r in t2["rays"]:
         r["s"] = t2["sMin"]
-    d = tmp_path_factory.mktemp("sel")
     (d / "a.json").write_text(json.dumps(a))
     (d / "b.jsonl").write_text("\n".join(json.dumps(x) for x in [*b, t1, t2]) + "\n")
     table = [{"e": e, "r": r, "beta": b} for e, r, b in ((5, 100, 9.5), (5, 110, 9.5), (10, 120, 8), (5, 130, 9),
@@ -61,18 +61,22 @@ def studies(tmp_path_factory):
     return d
 
 
+@pytest.fixture(scope="module")
+def studies(tmp_path_factory):
+    return write_studies(tmp_path_factory.mktemp("sel"))
+
+
 def test_select_matches_js(studies):
+    inputs = {f: (studies / f).read_text() for f in ("a.json", "b.jsonl", "t.json")}
+    js = jsfixture.load("select", studies=inputs)
     files = [str(studies / "a.json"), str(studies / "b.jsonl"), "--threshold", str(studies / "t.json"), "--tie", "0.02"]
-    js = subprocess.run(["node", str(ROOT / "design" / "select.mjs"), *files, "--json", str(studies / "js.json")],
-                        capture_output=True, text=True)
-    assert js.returncode == 0, js.stderr
     py = subprocess.run([sys.executable, "-m", "design.select", *files, "--json", str(studies / "py.json")],
                         capture_output=True, text=True, cwd=ROOT)
     assert py.returncode == 0, py.stderr
-    a, b = json.loads((studies / "js.json").read_text()), json.loads((studies / "py.json").read_text())
+    a, b = js["json"], json.loads((studies / "py.json").read_text())
     assert a == b
     assert a["pick"] and len(a["threshold"]) == 6 and any(r.get("missing") for r in a["threshold"])
-    assert js.stdout == py.stdout
+    assert js["stdout"] == py.stdout.replace(str(studies), "<dir>")
 
 
 def test_select_refuses_what_the_js_refuses():
@@ -88,7 +92,7 @@ def test_select_refuses_what_the_js_refuses():
         select.rows_of([base, _run(rnd, {"r": 110, "beta": 10})])
 
 
-def test_value_ranges_match_cli_mjs():
+def test_value_ranges():
     assert value_range("90:160:10", "r") == [90, 100, 110, 120, 130, 140, 150, 160]
     assert value_range("8:9:0.1", "b")[-1] == 9 and len(value_range("8:9:0.1", "b")) == 11
     assert value_range("5,10.5", "e") == [5, 10.5]

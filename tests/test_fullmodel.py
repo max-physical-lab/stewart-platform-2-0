@@ -1,9 +1,8 @@
-"""design/fullmodel.py against design/fullmodel.mjs on the built twin: the
-stiffness at each pose (the study's objective) and the full model's worst
-cases, from the same poses (run `npm run assets` first)."""
+"""design/fullmodel.py against design/fullmodel.mjs on the built twin (frozen:
+tests/jsfixture.py): the stiffness at each pose (the study's objective) and
+the full model's worst cases, from the same poses (run `npm run assets` first)."""
 
 import json
-import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -12,25 +11,15 @@ import pytest
 from design.fullmodel import crank_stiffness, full_model, stiffness_each
 from mech.model import mech_model
 from space.scene import load_scene
+from tests import jsfixture
 
 ROOT = Path(__file__).resolve().parent.parent
 POSES = [[0, 0, 0, 0, 0, 0], [10, -5, 8, 4, -6, 9], [0, 0, -20, 0, 0, 0], [-15, 12, 5, -10, 8, -15], [0, 0, 400, 0, 0, 0]]
-JS = """
-import { readFileSync } from 'node:fs';
-import { crankStiffness, fullModel, stiffnessEach } from './design/fullmodel.mjs';
-import { mechModel } from './web/sim/params.js';
-import { loadScene } from './design/scene.mjs';
-const poses = JSON.parse(process.argv[1]), scene = await loadScene();
-const servo = JSON.parse(readFileSync('web/assets/servo.json')).params;
-const k = crankStiffness(mechModel(scene, scene.rig), servo);
-console.log(JSON.stringify({ k, each: stiffnessEach(scene.rig, poses, k), full: fullModel(scene, scene.rig, servo, poses.slice(0, 4)) }));
-"""
 
 
 @pytest.fixture(scope="module")
 def js():
-    out = subprocess.run(["node", "--input-type=module", "-e", JS, json.dumps(POSES)], cwd=ROOT, capture_output=True, text=True, check=True)
-    return json.loads(out.stdout)
+    return jsfixture.load("fullmodel", "meshes", "catalog", "rig", "servo", "materials", poses=POSES)
 
 
 def test_the_stiffness_and_the_full_model_are_the_js(js):

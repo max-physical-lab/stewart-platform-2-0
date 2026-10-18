@@ -1,6 +1,6 @@
-"""design/variant.py and design/ops.py against the JS they port (design/variant.mjs,
-design/method/ops.mjs + legops.mjs), run by node on the same designs
-(tests/js_design.mjs): the same rig (1e-9), the same placed parts (every
+"""design/variant.py and design/ops.py against the JS they ported (design/variant.mjs,
+design/method/ops.mjs + legops.mjs) on the same designs (tests/js_design.mjs's
+answers, frozen: tests/jsfixture.py): the same rig (1e-9), the same placed parts (every
 part's mesh: counts, sums, bounds, sample vertices) and the same collision
 verdicts at sample poses (the pairs; not the contact segment counts, which
 follow each side's triangulation: the JS splits long facets).
@@ -12,7 +12,6 @@ covering them by as much (PLACED, RADIUS).
 """
 
 import json
-import subprocess
 
 import numpy as np
 import pytest
@@ -24,7 +23,8 @@ from space.collide import CLEAR, Collider
 from space.limits import Limits
 from space.platform import Platform
 from space.scene import load_scene
-from tests.conftest import ROOT, _built
+from tests import jsfixture
+from tests.conftest import _built
 
 RIG, PLACED, RADIUS = 1e-9, 1e-4, 1e-4
 OPS = 3e-5  # mm: both sides on exact rest transforms, the JS's materialized float32
@@ -60,10 +60,7 @@ def runs():
     ops = Ops(scene)
     cases = _cases(ops.built)
     arg = json.dumps([{"mode": m, "design": d, **({"poses": p} if p else {})} for m, d, p in cases])
-    out = subprocess.run(["node", str(ROOT / "tests" / "js_design.mjs"), arg], capture_output=True, text=True)
-    if out.returncode:
-        raise RuntimeError(f"tests/js_design.mjs failed:\n{out.stderr}")
-    js = json.loads(out.stdout)
+    js = jsfixture.load("design_variants", "meshes", "catalog", "rig", "joint_limits", cases=json.loads(arg))
     py = [design_scene(scene, d) if m == "variant" else ops.build(d) for m, d, _ in cases]
     return scene, ops, cases, py, js
 
