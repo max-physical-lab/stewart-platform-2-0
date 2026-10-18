@@ -226,7 +226,7 @@ class Live:
             target = as_pose(msg["target"])
             if self.motion.plan is None and not self.motion.filter.moving():
                 self.safety.move(h.setpoint, target)  # refused out of the space (moving: refused below)
-            plan = self.motion.move(h.setpoint, target, speed)
+            plan = self.motion.move(h.setpoint, target, speed, self.runner.next)
             self.target_by = page
             self.emit({"type": "planned", "to": page, "T": plan.T, "Tmin": plan.Tmin, "binding": plan.binding})
         elif kind == "script":
