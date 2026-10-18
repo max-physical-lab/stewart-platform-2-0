@@ -115,8 +115,7 @@ FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton�
 
 | 層 | 成本 | RL 可略過？ | 略過的誤差／代價 |
 |---|---|---|---|
-| MuJoCo `mj_step` | plant 步的 35 % | 不可 | 物理本身 |
-| riders（`balance/riders.py`：每步 `mj_kinematics` + 擺放隨動的接觸代理） | 27 % | 可（episode 只在認證的運動空間內、驅動器都致能時） | 代理只在沒人命令的運動（放開、塌落、fault）時會碰到：命令的運動在執行前已認證留 1.5 mm 間隙；越界、放開、塌落時接觸就漏了。略過時要連代理的碰撞一起關（contype 0）：只是不擺放，代理會停在舊的轉角照樣碰撞（可達姿態間 Rr 轉 330–346°）。改成原生剛體不會省下這份：原型裡成本轉進 `mj_step`（golf 每步 71 vs 69 µs，見上方碰撞列）；能省的是每步的 Python，它擋住批次化（MJX） |
+| MuJoCo `mj_step` | plant 步的 75–86 %（原生剛體；併體時 41 % + riders 30 %，見下〈原生剛體的成本〉） | 不可 | 物理本身 |
 | 驅動器（`drive.py` + `servo.py`，六顆 Python） | 9 % | 不可 | 它就是致動器動態（落後、速度上限、轉矩上限、F5 延遲）；換成理想位置伺服，平台對設定點的 ~4 ms 落後就沒了。0x9D 跳脫要保留當 episode 的失敗條件；0x98 在 800 Hz 串流下不會觸發 |
 | 球的空氣阻力（`ball.py` `Drag`；Cd 0.47 是佔位） | id 與係數建 plant 時查一次（以前每步依名稱查 joint／body，負載下一步 195 µs、整個 plant 最貴的一行）；oscar 上 3 %（4 µs） | 乒乓球不可；高爾夫球勉強 | 推球的是重力在頂板面內的分量 m·g·sinθ：0.5 m/s 時阻力是它的乒乓球 19 %（傾 1°）／4 %（5°）、高爾夫球 1.3 %（1°） |
 | 相機（`sensor.py`，120 fps） | 2 %（球停放時；放著球要算視線） | 不可（policy 看相機時） | 20 ms 延遲與雜訊是觀測模型的一部分 |
@@ -125,7 +124,23 @@ FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton�
 | 主機 IK（`host.tick`） | tick 的 3 % | 可（policy 直接輸出曲柄角時） | 輸出姿態就要 IK；運動空間的安全認證本來就不在 tick 上 |
 | PC tick + USB 連線（`usb.py`） | 量不到（< 1 %） | 可 | 換成固定 1 tick 延遲：少了 0.125–1.125 ms 的延遲分布、σ 30 µs 抖動、1e-3 晚 1–5 ms、1e-4 遺失（全部 ASSUMED，做 domain randomization 比較好） |
 
-結論：plant 步佔 tick 的 82–85 %（`mj_step` 只是其中的 35 %），協議層（韌體、CAN、USB、IK）全部略過最多省 ~15 %；在運動空間內的 episode 略過 riders 再省 plant 步的 ~27 %。更大的速度要靠批次化（MJX）——每步的 Python（驅動器、riders、plant 迴圈）是它的阻礙。
+結論：plant 步佔 tick 的 82–85 %（`mj_step` 佔 plant 步的 75–86 %），協議層（韌體、CAN、USB、IK）全部略過最多省 ~15 %。更大的速度要靠批次化（MJX）——每步的 Python（驅動器、riders、plant 迴圈）是它的阻礙。
+
+### 原生剛體的成本（對併體 + riders）
+
+felix 上 A/B 交錯三輪（A = main 31d1162 併體 + riders、`web/assets` 4b465f53；B = 原生剛體 e6f40a4、同一個動作空間的新資產；兩邊都 nice 10，負載 7–35，別的 session 的測試同時在跑），取中位數與每輪的比值（比值才穩）：
+
+| 量 | A 併體 | B 原生 | B/A（每輪 → 中位） |
+|---|---|---|---|
+| plant 步（`host.perfsplit`） | 46.3 µs（`mj_step` 41 %、riders 30 %） | 51.5 µs（`mj_step` 75–86 %） | 1.09、1.14、1.18 → 1.14 |
+| 即時 session（`Live`，有電，3 s） | 1.78× 實時 | 1.65× 實時 | 0.94、0.92、1.01 → 0.94 |
+| `mj_step`（擺動、無球） | 21.5 µs（nefc 18、nv 24） | 41.6 µs（nefc 36、nv 42） | 1.94、3.05、1.74 → 1.94 |
+| `mj_step`，接觸全關（golf 落下） | 10.7 µs | 24.0 µs | 2.24、3.81、2.16 → 2.24 |
+| 同腿代理對（golf 落下：只留同腿 − 不宣告） | 6.8 µs（24 對） | 12.8 µs（30 對） | — |
+| `mujoco.rollout`，8 執行緒，B = 64／1024 | 62–80k／55–69k 步/s | 28–32k／33k 步/s | 0.40–0.60 |
+| MJX（JAX CPU；felix 沒有 GPU） | 載入失敗（網格間 margin 0.2 未實作） | 可載入；B = 1 每步 133 ms（負載 28，jit 119 s；負載 ~3 時 132 對的前一版 22 ms）、B = 64 每步 0.95 s（68 步/s，負載 ~3；負載 250 時被 SIGKILL）、B = 1024 沒有跑完：162 個網格對在 JAX CPU 上比 C 慢三個數量級，批次走 `mujoco.rollout` | — |
+
+原生剛體每步的 `mj_step` 是併體的 ~2 倍：約束 36 列、nv 42 讓 Newton 的稠密分解變貴（`fwdConstraint` 12 vs 4 µs；CG、PGS、稀疏 Jacobian 都量過，更慢），代理（Hausdorff 0.1 mm 的凸包頂點比只沿面法向的多，馬達座 264 個）與多出的 mount 下板 × 兩片夾板讓碰撞多 ~7 µs；省掉的 riders（~14 µs）只補回一部分，所以即時 session 慢 ~6 %（仍 > 1.6× 實時；負載 22 時兩邊都 0.88×）。換到的是物理：沒有幻影接觸（`test_pairs_stay_apart_where_the_motion_space_reaches` 全部代理對一起過）、放開時迴路最多開 0.32 mm（併體 0.73）、3 s 仍在擺的斷電 32 種（併體 75）、沒有逐步的 Python（可以 `rollout`、MJX）。批次時併體沒有 riders 就是錯的模型（代理不隨 Rr、R3 轉），所以 rollout 那一列只是速度參考。把同腿的馬達座、端板放寬到 tol 1 mm 會讓認證姿態上 end_plate_b × 馬達座互穿 0.14 mm（tol 0.1 時只剩 0.21 mm），所以沒做；馬達座拆成 3 片時端板各碰到其中 2 片，配對反而多（同腿 42 vs 30），量不出變快，也沒做。
 
 ### 相機與估測（主機看到的球）
 
