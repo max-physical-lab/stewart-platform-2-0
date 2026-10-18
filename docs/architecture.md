@@ -21,7 +21,7 @@ cad/simplified.step ──(Shapr3D 匯出, AP242)   cad/camera.step（配件，�
    │  twin/mass.py         OCCT 體積積分 × 材料密度（twin/materials.py：twin/materials.json 唯一的讀取者，不載入 OCCT，mech/model.py 也用它）→ 質量/質心/慣量（佔位值見 simulation.md）
    │  twin/mjcf.py         MuJoCo 模型：每腿 6R 鏈 + 頂座 weld、home 佈局、STL 網格、eye 相機（docs/simulation.md）
    ▼  twin/build.py        全部算完才寫檔（失敗不會留下 id 不一致的資產）；MJCF 先在暫存目錄編譯並驗閉合
-web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生成物，gitignored，`npm run build`；`host/server.py` 伺服 web/（no-cache）與 /ws（即時模擬機器）、/runs/（錄製）、/api/（頁面的幾何問題：`host/inspect.py`）
+web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生成物，gitignored，`npm run build`；`host/server.py` 伺服 web/（no-cache）與 /ws（即時模擬機器）、/runs/（錄製）、/api/（頁面的幾何問題：`host/inspect.py`；姿態的關節向量：`host/place.py`）
    │  npm run space：python -m space limits → joint_limits.json · python -m space space → motion_space.json · twin/constrain.py → stewart.xml 加上 range、ctrlrange · balance/envelope.py → motion_space.json 的 home.balance · balance/contacts.py → stewart.xml 加上接觸代理對（放開測試選出）
    │
    ▼  web/（three.js r160，importmap 走 CDN，沒有 bundler）
@@ -37,7 +37,7 @@ web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生�
    parts.js    catalog 名稱 → THREE.Group 樹；每個 mesh 一個材質；用 glob 定址
    batch.js    合批：同一剛體（placement.js `rigidSets`）裡外觀相同（finish、陰影旗標；顏色改成頂點色）的零件合併成一個 mesh，每個 pass ~110 個 draw call 而非 ~600。零件 mesh 照舊是模型（名稱、材質、顯示、幾何、raycast），只在被合批畫時移到 layer `BATCHED`（沒有相機畫它：主畫面、陰影、相機視窗都在任何工作前跳過，原件幾何也不上傳 GPU；挑零件的 Raycaster 要 enable 它，見 control/pick.js）。每次畫之前（`viewer.addPass(sync, true)`）逐件比對外觀、所屬群組的顯示、擺位：任一零件被改過（上色、透明、finish、隱藏、pick 的發光）該批就改畫原零件，恢復後自動合回；半透明零件不合批（要逐件排序）
    rig.js      kin 解出的剛體變換 → mesh.matrix（世界座標，群組保持 identity）；建合批
-   kin/        math.js（無依賴）/ leg.js（6R POE + closed-form IK）/ platform.js（分支追蹤）/ placement.js（零件擺位）
+   kin/        math.js（無依賴）/ placement.js（零件擺位：`jointState` 由主機給的關節向量組 FK，頁面畫機台的唯一路徑）/ leg.js（6R POE + closed-form IK）、platform.js（分支追蹤）：只剩控制頁 ghost 的滑桿預覽在用（〈頁面不跑 IK〉）
 design/（設計研究，Python，用 space/、mech/）
    variant.py 設計變體（頂板 r、β；曲柄延伸 e；最小圓盤或規格半徑）· legops.py + frame.py + ops.py 研究運算子（r β e γ ρ crank rod scale；剛體移動是場景的 rest 變換，碰撞器組進擺位，BVH 跨設計重用：`space/bvh.py`）· mesh.py 與 three.js 同頂點同繞向的網格（圓柱、float32）
    coverage.py 射線覆蓋 + Jacobian（碰撞在 coal）· fullmodel.py 全模型指標 · study.py 平行掃描（`npm run study`；studypool.py：spawn 的 worker 各自快取每個 e 的場景與 BVH，死一個只丟它手上的設計）
@@ -60,7 +60,7 @@ mech/（Python）
 | 配件 STEP | `twin/model.py` 的 `ACCESSORIES`（id 命名空間 → 檔案） | 從同一份 Shapr3D 設計另外匯出；必須連同至少一個主 CAD 的 body 一起匯出（名稱＋體積＋bbox 對得上 = 同座標系），參考體與 < 0.01 mm³ 的碎片在載入時丟掉 |
 | 零件分類規則 | `twin/catalog.py` 的 `ARM_RULES` / `SUPPORT_RULES` / `MOTOR_PARTS` / `CAMERA_RULES` | 依「Shapr3D 子組件名 + 體積指紋（±1%）」比對；每個 solid 必須恰好命中一條規則，否則 build 直接失敗 |
 | 關節軸與 RUS 幾何 | `twin/rig.py`（從 CAD 量測） | 不要在 JS 裡手寫任何幾何常數 |
-| 運動學 | `web/kin/` | 純 JS ES module，node 與瀏覽器共用 |
+| 運動學 | 主機 `space/ik.py`、`space/platform.py`（IK、分支追蹤）；頁面 `web/kin/`（FK；IK 只給 ghost 預覽） | 頁面只由關節向量畫（`tests/test_web_fk.py` 對 Python 的 Placement，1e-9）；ghost 的 JS IK 對 space/ik.py（`tests/test_ik_parity.py`，200 個隨機姿態，1e-9 rad） |
 | 物理模型 | `twin/mjcf.py`（拓撲、伺服、阻尼）、`twin/mass.py`、`twin/proxies.py`（接觸代理） | `stewart.xml` 是生成物；`tests/test_mjcf.py` 用 web/kin（node，`tests/ik_poses.mjs`）驗證 |
 | 主機 | `host/`：唯一的控制器（模式 → 可達性檢查 → IK → 曲柄角），經 `machine.py` 的 USB 介面驅動模擬機器（`SimMachine`：plant 上的韌體）或實機 STM32 | `tests/test_host.py`；docs/simulation.md「主機」 |
 | 球平衡 plant | `balance/`（`plant.py` 把 `stewart.xml` 換上擬合伺服、反射慣量與球；`kin.py` 是 web/kin 的、`servo.py`、`params.py` 是原 web/sim 的 Python 移植） | `tests/test_balance_parts.py` 逐件比對（伺服對凍結的 JS、IK 對 web/kin、驅動與質量對 `mech/model.py`）；`balance/validate.py` 與剛體模型（`mech/rigid.py`）對照平台運動、與解析解對照球（docs/simulation.md 末節） |
@@ -112,6 +112,22 @@ mech/（Python）
 
   優化（每項結果逐位元相同，各有對照測試）：`Platform.solve` 的折半遞迴整段進 numba（`space/ikwalk.py`；一次從零位的 solve ~10 次嘗試，每次 ~50 µs 是 Python：0.69 → 0.18 ms）；broad phase 編譯（`space/nbbroad.py`：25,795 對 × 3 軸的 fancy indexing 每次 2 ms，佔設計 walk 一次 probe 的一半；角點仍由 numpy einsum 擺位，它的加總順序隨對齊變，所以照用以保位元）、coal 的 request/result 每執行緒重用（每查詢省 ~1 µs）：walk + slice 1.07 → 0.35 s；誤差球 slab 跳過下不了最低值的凸包頂點（`nbfall.fall_cap`：curve() 的每組項對點是仿射的，盒內的範數 ≤ 中心處 + Frobenius × 半對角線，邊際含 rest() 對捨入的放大）：機器的判定 24.9 → 17.0 ms／姿態（同 load 13）。極值與 home 全管線（`npm run space`）沒有並排：JS（`design/space.mjs`）只到一階、Python 二階加比值，同序做不到；home 的 tilt（f）就是管線 17 個 home 工作本身，在 `err: null` 下兩邊定義相同。
 
+## 頁面不跑 IK（主機給關節向量）
+
+IK 只在主機（`space/ik.py`、`space/platform.py`）。頁面畫機台只用關節向量（6×6 rad，`[leg][A, Rc, R1, Rr, R2, R3]`）組 FK（`web/kin/placement.js` `jointState`：頂板 = poseT(pose)·home，每個剛體含 mount 都在自己的鏈上），關節向量全來自主機：
+
+| 來源 | 關節 | 實作 |
+|---|---|---|
+| 即時 frame | `sim.joints`：MuJoCo qpos 直讀（`twin/mjcf.py` 的 `ref` 讓 qpos 就是 rig 的 q），1e-5 rad（曲柄 68.8 mm 處 0.7 µm）；比對 pose 再解 IK 更真：迴路柔性、塌陷、折腿照實畫 | `balance/joints.py`、`host/report.py` |
+| ghost（Idle、Script、Balance） | `host.targetJoints`：主機對 `host.target` 的完整 IK，每個 plant 一個 Platform 逐 frame 追蹤分支（失敗時從零位重解一次；不是 session 狀態，不進 snapshot）；Stream、Move 不送（ghost 畫頁面自己的滑桿） | `host/report.py` `Drawn` |
+| agent 頁 `twin.setPose` | `POST /api/place` | `host/place.py` |
+| agent 頁 `?sim=` | `/api/simulate` 每幀的 `joints` | `host/simulate.py` |
+| 回放頁 | 錄製檔的 `joints`（機台）、`setpoint_joints`（ghost：主機沿整段 run 追蹤分支解，時間上 unwrap，頁面在取樣間內插）；沒有關節的舊錄製檔拒播（重錄：`uv run python -m host.record`） | `host/record.py` |
+
+- **`/api/place` 的分支追蹤是無狀態的**：請求帶 `from` = 頁面上一個答案 `{pose, joints}`，主機 `Platform.restore` 到那裡再走（與舊 `web/kin/platform.js` 在頁面裡的追蹤同語義），沒有 `from` 就從零位。主機不存每頁狀態（不必過期、任意多頁、重啟不丟），壞的 `from` 也做不出錯答案：曲柄分支依名稱保持、每個答案都驗閉合，`from` 只選最近的萬向節解；不是該姿態自己的關節會讓 walk 跳分支而被拒（`tests/test_host_joints.py`）。`rig.js` 在「從上一個走不過去」時改從零位再問一次（與 `/api/report` 的從零位一致）。
+- **frame 成本**（oscar，`report.frame` + `json.dumps`，各 300 幀的 p50）：Stream 1.49 → 1.85 kB、72 → 83 µs；Script 1.51 → 2.24 kB、69 → 101 µs；Balance 1.93 → 2.66 kB、181 → 213 µs（60 Hz 下 1.3 % 的 frame 週期）。`host/server.py` 的 `BACKLOG`（積壓多少位元組起跳過 frame）4096 → 8192：原本約 3 幀，關節加進來後 4096 只剩 1.5 幀 Balance，改為 3–4 幀。錄製檔 143 → 566 kB（golf-offset，600 樣本）。
+- **ghost 為什麼保留自己的 IK**：Target 滑桿拖曳時，ghost 若每個姿態問主機（`web/control/ghostlat.js`：60 Hz 的輸入、`pace.js` 節流 ≤ 30 Hz、最新的贏、過期答案丟掉、從上一個答案走），oscar 經 WiFi 到 felix（`tools/felix-serve.sh`，ping 6–82 ms）三輪 20 s：輸入到答案 p50 42.6／26.3／26.6 ms、p90 139／103／71 ms、最大 3.9／1.3／0.14 s（單問 RTT p50 12–21、p90 20–111 ms；畫出還要再等下一個 animation frame）。p90 超過 50 ms，所以滑桿預覽留著 `web/kin` 的 closed-form IK（`leg.js`、`platform.js`），由 `tests/test_ik_parity.py` 釘在 `space/ik.py`（200 個隨機姿態，各從零位，ok 相同、q 差 < 1e-9 rad）；這是瀏覽器裡唯一的 IK。`pose.js` 的「不可達就停在上一個可達姿態」也靠它同步回答。
+
 ## 頁面的幾何問題（`host/inspect.py`，Python 回答）
 
 頁面不跑碰撞器：碰撞報告、單獨轉一個關節、熱圖都問主機（`web/inspect.js` 的 `ask`），由 `space/` 的同一個精確網格碰撞器與關節表回答，頁面只畫。只回答本機的請求；第一個問題才載入網格（~1 s）；全部經一把鎖排在 executor 執行緒上，不卡住 `/ws`。
@@ -122,7 +138,8 @@ mech/（Python）
 | `POST /api/report {pose}` | 自己的 IK（從零位）→ `{ok, minClearance（null = margin 外）, collisions, near（最近 12）, contacts, place}` 或 `{ok: false, unreachable}`；30–115 ms | `Inspector.report` |
 | `POST /api/joint {leg, joint, qDeg}` | 從 CAD 擺位單獨轉一個關節，只查它的兩個剛體（關節表掃的就是這個）；另附每個零件的擺位 `state` | `Inspector.joint` |
 | `POST /api/heat {pose}` | 報告 + `heat {parts:[{id, pos, d}]（base64 float32）, facets, fade, ms}` | `space/heat.py`（見使用者操作頁的熱圖） |
-| `GET`／`POST /api/simulate {scenario}` | 腳本清單；在模擬機器上跑一個腳本的 60 fps 取樣 `{name, label, T, fps, ratio, frames:[{t, pose, setpoint, q, qTarget, qd, load}], ms}`（agent 頁 `twin.simulate`） | `host/simulate.py`（不經 Inspector 的鎖，自己一把） |
+| `POST /api/place {pose, from?}` | 主機的 IK → `{ok, joints（6×6 rad）, failed, why}`；`from` = 頁面上一個答案（見〈頁面不跑 IK〉）；不經 Inspector，自己一把鎖，解 ~10 µs | `host/place.py` |
+| `GET`／`POST /api/simulate {scenario}` | 腳本清單；在模擬機器上跑一個腳本的 60 fps 取樣 `{name, label, T, fps, ratio, frames:[{t, pose, joints, setpoint, q, qTarget, qd, load}], ms}`（agent 頁 `twin.simulate`） | `host/simulate.py`（不經 Inspector 的鎖，自己一把） |
 
 欄位名與意義沿用 JS 的報告（`web/collide/view.js`，已刪）；`place` 是每個被點名零件的世界變換，熱圖的頂點在零件自己的座標。
 
@@ -168,7 +185,7 @@ agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所
 - URL：`?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>&collide=1&sim=<情境>&playback=0.25&eye`
 - 模擬（主機跑，要 `npm run serve`）：`await twin.simulate('sway', {playback, loop})` 請主機在模擬機器上跑腳本（`POST /api/simulate`，`host/simulate.py`：主機經模擬 USB 把腳本串給驅動器、MuJoCo plant，與 control 頁 Script 模式同一條路），回傳 60 fps 的取樣後播放（`playback` = 播放倍速）；狀態列顯示真實姿態、對主機設定點的誤差、驅動器負載、馬達 RPM。腳本是 `host/scripts.py` 的（`GET /api/simulate` 列出），從主機回 home 後起算；同一腳本第二次直接回快取（資產重建後重算）（第一次含建 session，數秒到數十秒）。`twin.simFrame(res, t)` 定格到某時刻（截圖用）；`twin.stopSim()`。
 - `twin.eye()`：從相機看出去（`rig.camera`，針孔、4:3 letterbox，不畫折射）；`twin.view()` 回到一般視角。
-- `twin.setPose([x,y,z,roll,pitch,yaw])` → `{ok, crankDeg[6], failed[]}`。失敗時保持原狀。
+- `await twin.setPose([x,y,z,roll,pitch,yaw])` → `{ok, crankDeg[6], failed[], why}`：主機解（`POST /api/place`，從上一個畫出的姿態走過去，走不過去就從零位解），頁面依關節畫。失敗時保持原狀（crankDeg 是畫著的）。`await twin.inspect(pose)` 先 setPose 再問 report。
 - `twin.view(az, el, dist, [tx,ty,tz])`：相機（az 從 +X 往 +Y 量，單位度；dist 單位 mm）。
 - 碰撞（主機回答，要 `npm run serve`）：`await twin.inspect(pose, {ghost})` → `{collisions:[{kind,a,b,count,at,bearing}|{kind:'joint',leg,joint,qDeg,limitDeg,a,b,at}], near, minClearance, contacts, place}`（間隙全在 margin 外時 `minClearance` 為 `Infinity`），碰撞零件紅、近距離琥珀、其餘半透明，並畫出交線；`await twin.inspectJoint(leg, 'R2', 128)` 從 CAD 擺位單獨轉一個關節看它撞到什麼（純網格：轉過頭穿透到面不再相交時回報無碰撞）；`twin.clearCollision()`。
 - 零件（pattern 是 glob：`*` 不跨 `/`、`**` 跨層、`?` 單一字元、`a/**/b` 也比對 `a/b`；pattern 會連同整棵子樹一起比對，所以 `legs/leg_0/rod` 就等於整個 rod 剛體。例如 `legs/*/fork`、`**/screw_*`）：`find`、`isolate(pattern, ghost)`、`colorize(pattern, ghost)`（回傳 legend）、`style(pattern, {color, opacity, visible, finish})`、`reset()`、`tree()`。
@@ -178,7 +195,7 @@ agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所
 
 使用者自己操作的頁面，與 agent 頁分開（各自一份場景，不暴露 `window.twin`）；agent 不透過它做事。各區塊的行為以 `web/control/*.js` 檔頭為準。**頁面是操作面板，不是控制器**：唯一的控制器是 Python 主機（`host/`），頁面經 `/ws`（`link.js`）送命令、畫它回報的 frame（`{host, sim}`，協議全在 `host/report.py` 檔頭）。所有連上的頁面看同一台機器，一頁換模式，其他頁跟著顯示（頁面送出的模式在主機確認前不被舊 frame 蓋回；倍速是 session 的，各頁依 frame 的 `sim.k` 顯示）。目標由主機決定歸屬：frame 的 `host.targetBy` 是最後送串流目標或 Go 的頁面 id（hello 的 `you`），那一頁畫自己的滑桿，其他頁畫主機回報的 `host.target`。命令的回覆（`refused {re, message}`、`planned`）只送給發出命令的那一頁，依 `re` 交給對應的卡片；`error` 是 session 或模擬世界的事（球掉了、重啟），每頁都收到。session 致命錯誤時主機關掉所有連線，頁面自動重連到新 session，錯誤訊息保留到新的 hello。
 
-- 機台：實體 = 機器回報的平台位置（模擬時是 `sim.world` 真值；實機會是編碼器 FK），半透明 ghost = 目標（主導的頁面畫自己的滑桿，其他情況畫主機回報的 `host.target`：移動的終點、串流目標或 setpoint；`ghost.js`，自己的 IK；同一剛體的零件合併成一個 mesh，37 個 draw call 而非 145）。球與主機估計值的環來自 `ball.js`。
+- 機台：實體 = 機器回報的平台位置（模擬時是 `sim.world` 真值與 `sim.joints`：MuJoCo 的關節角，依關節畫，迴路的柔性與塌陷照實顯示；實機會是編碼器 FK 與主機的 `host.joints`），半透明 ghost = 目標（Stream、Move 畫滑桿：拖曳時用 ghost 自己的 IK 預覽，頁面唯一的 IK；其他模式畫主機回報的 `host.target` 與它的 `host.targetJoints`；`ghost.js`；同一剛體的零件合併成一個 mesh，37 個 draw call 而非 145）。球與主機估計值的環來自 `ball.js`。
 - 元件依用途分三類，外觀不同（`look/kinds.css`；兩種主題都看得出來）：**控制**（淺色卡片 `.card`、▸：Power、Target、Script、Collision、Pitcher）、**觀測**（深色儀表 `.panel`、○：Now、Pose · Cranks、Drives、Tracking、Ball、Camera）、**系統**（毛玻璃 `.sys`、■：頂部系統列、Show 彈出框、視角方塊、點零件的卡片）。頂部列整條是一個系統元件（`bar.js`、`look/topbar.css`），分段以細線隔開：名稱｜SIM｜MODE｜VIEW（Ghost、Show ▾、Dark）｜WINDOW｜Reset layout、?；模式選取是中性色，不用卡片的琥珀色。
 - 桌面（`win/desk.js`、`look/desk.css`）：每張卡片與面板都是可自由移動、可重疊的視窗。只有右上角握把能拖（拖標題不動）；按住 Shift 時吸附到畫面邊緣與其他視窗（並排留 10 px、邊對齊，14 px 內才吸；另一軸 48 px 內的視窗才算），虛線導引；左上角 macOS 式 − / + 依序切換尺寸 c / s / h / m / l（c = 收合：只剩標題與最少的摘要，如 Power 的狀態與每腿點、Drives 的峰值與腿、Tracking 的距離、Now 的狀態字）。同一份 markup 依尺寸顯示（`data-min`、`data-only`、`data-c`）。尺寸級距時離畫面邊緣最近的角不動，視窗朝反方向長。版面：使用者沒動過時依計畫排（左欄控制、右欄觀測、下排 Now 與時間軸，時間軸填滿中間的空間、放不下就換小一級；欄太高時由下往上把視窗降一級），模式切換、內容變高、視窗大小變了都重排；一旦拖過或改過尺寸，版面就是使用者的：每個視窗記住最近的角（錨點）與尺寸，存在這個瀏覽器（localStorage；不能存時只在這頁有效），視窗變高時錨點那一角不動；Reset layout 回到計畫。手機（≤ 640 px）改成單欄：模型留在上半，視窗在下半捲動，不能拖。幾何（吸附、錨點、級距、計畫）是純函式（`win/geometry.js`，`tests/control_layout.test.mjs`）。
 - 時間圖表（`chart/timechart.js`）：Pose、Cranks、Drives 的負載、Tracking、Ball 全部用同一個模組，共用一份歷史（每個主機 frame 一筆，依機器時間 t，保留 60 s）、同一個時鐘與時間窗，所以同一時刻在每張圖的 x 相同；頂部 WINDOW 滑桿連續（無刻度）、log 尺度 1–60 s。每張圖只宣告畫什麼（序列、y 範圍：固定／從 0 自動／對稱自動、刻度、極限色帶）；目標虛線、實際實線；自動比例 1-2-5 階，變大立即、變小要連續 1 s 用不到；約每個像素一點抽樣；右側是各實線的當下值，彼此推開不重疊。
