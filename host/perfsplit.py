@@ -48,13 +48,13 @@ def main(n: int = 20000) -> dict:
     # 83), so its n calls cost what n steps of camera cost (keep "camera" after "plant")
     st, host, cam = m.status(), Host(p.rig, 800.0), Sensor(p)
     out = {"plant": _us(p.step, n), "mj_step": _us(lambda: mujoco.mj_step(p.m, p.d), n),
-           "riders": _us(p._riders, n), "drives": 6 * _us(lambda: dv.step(p.t, 0.0, 0.0), n),
+           "drives": 6 * _us(lambda: dv.step(p.t, 0.0, 0.0), n),
            "drag": _us(lambda: p._drag(p.d, p.push), n), "camera": _us(cam.update, n),
            "machine": _us(m.step, n), "host_tick": _us(lambda: host.tick(m.t, st), n // 10),
            "tick": _tick_us(False, n // 12), "tick_lumped": _tick_us(True, n // 12)}
     step, tick = out["plant"], out["tick"]
     print(f"plant step {step:.1f} µs: " + ", ".join(
-        f"{k} {100 * out[k] / step:.0f} %" for k in ("mj_step", "riders", "drives", "drag", "camera")))
+        f"{k} {100 * out[k] / step:.0f} %" for k in ("mj_step", "drives", "drag", "camera")))
     print(f"firmware + CAN: machine step {100 * (out['machine'] / step - 1):+.0f} % on a plant step; "
           f"tick {tick:.0f} µs: plant steps {100 * 12.5 * step / tick:.0f} %, host IK {100 * out['host_tick'] / tick:.0f} %, "
           f"a lumped tick {100 * (out['tick_lumped'] / tick - 1):+.0f} %")
