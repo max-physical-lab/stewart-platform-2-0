@@ -59,3 +59,15 @@
   .topbar .sec + .sec { border-left: 0; margin-left: 0; padding-left: 4px; }
   #rate { width: 84px; } #span { width: 64px; }
 }
+
+/* Pause (control/pause.js): first in SIM; while paused a badge under the bar, its Resume one tap */
+.topbar .opt.pause.on { background: var(--accent); color: var(--accent-ink); }
+.paused-badge { position: fixed; top: 64px; left: 0; right: 0; margin: 0 auto; width: fit-content; z-index: 35;
+  display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border-radius: 12px;
+  font: var(--text-ui) var(--font-mono); color: var(--ink); }
+.paused-badge b { font: 600 var(--text-label) var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--accent); }
+.paused-badge b::before { content: ''; display: inline-block; width: 8px; height: 9px; margin-right: 8px; vertical-align: -0.05em;
+  border-left: 3px solid currentColor; border-right: 3px solid currentColor; box-sizing: border-box; }
+.paused-badge .when { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.paused-badge .btn { min-height: 34px; padding: 0 16px; }
