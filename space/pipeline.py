@@ -36,7 +36,6 @@ from __future__ import annotations
 
 import json
 import multiprocessing as mp
-import os
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -220,6 +219,3 @@ def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=None)
     print(f"motion space in {time.perf_counter() - t0:.0f} s ({workers} workers, busy {busy:.0f} s)")
     return doc
 
-
-def default_workers() -> int:
-    return max(1, min(6, (os.cpu_count() or 2) - 1))

@@ -122,16 +122,17 @@ if __name__ == "__main__":
     elif cmd == "reach":
         reach(rest)
     elif cmd == "space":
-        from .pipeline import default_workers, motion_space
-        n = default_workers()
+        from .cores import workers
+        from .pipeline import motion_space
+        n = None
         if "--workers" in rest:
             at = rest.index("--workers")
-            if at + 1 >= len(rest) or not rest[at + 1].isdigit() or int(rest[at + 1]) < 1:
+            if at + 1 >= len(rest) or not (rest[at + 1].isascii() and rest[at + 1].isdigit()) or int(rest[at + 1]) < 1:
                 sys.exit("--workers: a positive integer")
             n = int(rest[at + 1])
             del rest[at:at + 2]
         if len(rest) > 1 or any(a.startswith("-") for a in rest):
             sys.exit(__doc__)
-        motion_space(n, *(Path(a) for a in rest))
+        motion_space(n or workers(), *(Path(a) for a in rest))
     else:
         sys.exit(__doc__)

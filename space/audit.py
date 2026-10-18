@@ -26,7 +26,8 @@ from pathlib import Path
 import numpy as np
 
 from .oracle import N, N_PATH, STEP, Oracle, certified
-from .pipeline import TASKS, default_workers
+from .cores import count, workers
+from .pipeline import TASKS
 from .scene import ASSETS
 
 AXES = ["x", "y", "z", "roll", "pitch", "yaw"]
@@ -65,7 +66,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("doc", nargs="?", default=str(ASSETS / "motion_space.json"))
     ap.add_argument("tasks", nargs="?", default=None)
-    ap.add_argument("--workers", type=int, default=default_workers())
+    ap.add_argument("--workers", type=count, default=None)
     ap.add_argument("--n", type=int, default=N)
     ap.add_argument("--n-path", type=int, default=N_PATH)
     ap.add_argument("--step", type=float, default=STEP)
@@ -78,6 +79,7 @@ def main() -> None:
     jobs, t0, bad, total = claims(doc, tasks), time.perf_counter(), 0, 0
     print(f"{a.doc} ({doc['signature']}): {len(jobs)} claims, {a.n} samples per family at a claim's end, "
           f"{a.n_path} along its path every {a.step} mm/deg", flush=True)
+    a.workers = a.workers or workers()  # space/cores.py
     with ProcessPoolExecutor(a.workers, mp.get_context("spawn"), initializer=_init) as pool:
         futs = [pool.submit(_one, lab, paths, a.n, a.n_path, a.step, end, skip) for lab, paths, end, skip in jobs]
         for f in futs:
