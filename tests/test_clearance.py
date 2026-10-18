@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from space import clearance as cl
-from space.cleartables import FILE, Tables
+from space.cleartables import FILE, Tables, require
 from space.collide import CLEAR, Collider
 from space.nbclear import clear
 from space.platform import Platform
@@ -88,9 +88,14 @@ def test_the_query_meets_only_clear_cells(setup):
             assert clear(T.root[t], T.child, qa, qb, ha, hb, *stack) == (want and inside)
 
 
-def test_another_assembly_gets_no_tables(setup, tmp_path):
+def test_another_assembly_gets_no_tables_and_the_assets_space_refuses_it(setup, tmp_path):
     C, _, _ = setup
     with np.load(ASSETS / FILE) as f:
         d = {k: f[k] for k in f.files}
     np.savez(tmp_path / FILE, **{**d, "signature": np.array("0")})
     assert len(Tables.load(C, tmp_path / FILE)) == 0 and (Tables.load(C, tmp_path / "none.npz").tab < 0).all()
+    scene = load_scene()
+    require(scene, CLEAR)
+    for path, margin in ((tmp_path / FILE, CLEAR), (tmp_path / "none.npz", CLEAR), (ASSETS / FILE, CLEAR + 1)):
+        with pytest.raises(ValueError):
+            require(scene, margin, path)

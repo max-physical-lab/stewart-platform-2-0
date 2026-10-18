@@ -6,7 +6,9 @@ The file is used only for the assembly it was built for (signature: the
 partner sweep's — legs, plate, mounts, every collidable part — and the
 build's rules); otherwise, or without it, no pair has a table and the fast
 mesh test runs on its other certificates (slower, never less safe: a
-table only adds a certificate).
+table only adds a certificate). Where the assets' own space is used (the
+host's engine, the space search) a missing or stale file is an error
+(require), so their verdicts never depend on whether it was there.
 """
 
 from __future__ import annotations
@@ -67,6 +69,19 @@ def build(workers: int, margin: float, out=None, log=print) -> dict:
     np.savez_compressed(out or ASSETS / FILE, **data)
     return {"tables": len(specs), "nodes": int(root[-1]), "queries": int(sum(g[1] for g in got)),
             "seconds": time.perf_counter() - t0}
+
+
+def require(scene, margin: float, path=None) -> None:
+    """The tables for this assembly are there (else ValueError): where the
+    assets' own space is used (the host's engine, the space search), a
+    missing or stale file is an error, as stale joint tables are."""
+    path = path or ASSETS / FILE
+    if not path.exists():
+        raise ValueError(f"no {path.name}: run `npm run clearance` (part of `npm run space`)")
+    with np.load(path) as f:
+        sig, built = str(f["signature"]), float(f["margin"])
+    if built != margin or sig != signature(scene.rig, scene.catalog, margin):
+        raise ValueError(f"{path.name} was built for another assembly or margin: run `npm run clearance`")
 
 
 class Tables:

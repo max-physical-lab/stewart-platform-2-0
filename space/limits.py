@@ -225,7 +225,8 @@ class Limits:
 
     @staticmethod
     def _any(span, x, s) -> bool:
-        """Any joint within s of or past its span's end (_past, all at once)? NaN counts."""
+        """Any joint within s of or past its span's end (_past, all at once)?
+        A NaN says yes: the loop below then reads it as _past does."""
         c, lo, hi = span
         d = c + np.fmod(np.fmod(x - c + 180, 360) + 360, 360) - 180
         return not ((d >= lo + s) & (d <= hi - s)).all()

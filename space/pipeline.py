@@ -43,6 +43,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .cleartables import require
 from .collide import CLEAR, Collider
 from .error import ERR
 from .explore import explore, path_to
@@ -146,6 +147,7 @@ def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=None)
     scene = load_scene()
     limits = json.loads((ASSETS / "joint_limits.json").read_text())
     Limits(limits, scene.rig, scene.catalog)  # stale tables: fail here, not as a broken pool
+    require(scene, CLEAR)  # the clearance tables too: the search's verdicts are the host's
     tasks = [(kind, i, s) for kind, n in (("axis", 6), ("crank", len(scene.rig["legs"]))) for i in range(n)
              for s in (-1, 1)]
     tasks.sort(key=lambda t: t[:2] != ("axis", 5))  # yaw is the long pole: first, so it overlaps the others
