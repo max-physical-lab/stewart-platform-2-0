@@ -44,23 +44,28 @@ def test_a_balance_frame_carries_the_balls_own_tilt_cap(live):
     assert live.plant.tilt_cap == rec["pingpong"]["cap"] and golf == min(12, rec["golf"]["cap"])  # each its own, unclamped
 
 
+
 def test_one_home_a_mode_change_moves_nothing(rig_json):
-    """Balance → Stream → Move → Balance → Stream as the control page drives them
-    (web/control/main.js, sync.js adopter): entering a slider mode sends no target,
-    the page adopts the frame's host.target and streams that. hello's home is
-    motion_space.json's, and every mode rests there: no mode has a home of its own."""
+    """The host's half of one home (the page's: tests/control_pose.test.mjs,
+    control_sync.test.mjs): hello's home is motion_space.json's, Balance rests
+    there, and entering Stream or Move with no target sent holds where the host
+    is and reports it as host.target (what the page adopts), exactly; a Move
+    from there and back ends at home again."""
     s = Live(rig_json, lambda m: None, powered=True, seed=0)  # booted, on at pose 0
     home = np.array(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
     assert s.hello()["home"] == home.tolist() and np.any(home != 0)  # the rest pose, not pose 0
     s._apply({"type": "mode", "mode": "balance"})
     _run(s, 1.5)  # the way home, then balancing about it (no ball: level)
-    for mode in ("stream", "move", "balance", "stream"):
-        s._apply({"type": "mode", "mode": mode})
-        f = _run(s, 0.02)
-        if mode != "balance":
-            assert np.allclose(f["host"]["target"], home, atol=0.05), (mode, f["host"]["target"])  # what the page adopts
-        if mode == "stream":
-            s._apply({"type": "stream", "pose": f["host"]["target"]})
-        f = _run(s, 0.5)
-        for k in ("setpoint", "pose"):
-            assert np.allclose(f["host"][k], home, atol=0.05), (mode, k, f["host"][k])
+    up = home + [0, 0, 10, 0, 0, 0]
+    for mode, target in (("stream", None), ("move", up), ("move", home), ("balance", None), ("stream", None)):
+        if s.mode != mode:
+            s._apply({"type": "mode", "mode": mode})
+            f = _run(s, 0.02)
+            if mode != "balance":
+                assert np.array_equal(f["host"]["target"], home), (mode, f["host"]["target"])  # held: what the page adopts
+        if target is not None:
+            s._apply({"type": "move", "target": target.tolist(), "speed": 0.5})
+        f = _run(s, 1.0)
+        want = home if target is None else target
+        assert np.allclose(f["host"]["setpoint"], want, atol=1e-6), (mode, f["host"]["setpoint"])
+        assert np.allclose(f["host"]["pose"], want, atol=0.05), (mode, f["host"]["pose"])  # sag 0.014 mm
