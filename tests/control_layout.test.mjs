@@ -63,6 +63,8 @@ test('history: SPAN_MAX s kept, a time going back starts over; the window found 
   assert.ok(h.buf[0].t >= 70 - SPAN_MAX - 1e-9 && h.buf[0].t < 70 - SPAN_MAX + 0.02);
   const k = first(h.buf, 70, 6);
   assert.ok(h.buf[k].t >= 64 && h.buf[k - 1].t < 64);
+  assert.equal(first([{ t: 0 }, { t: 1 }], 10, 5), 2); // all older: an empty window
+  assert.equal(first([], 0, 5), 0);
   h.push({ t: 1 });
   assert.equal(h.buf.length, 1);
   assert.equal(stride(3600, 400), 9);
@@ -77,6 +79,8 @@ test('scale: fixed, or automatic in 1-2-5 steps that grow at once and shrink aft
   assert.deepEqual(s([0.01], 0.5), [0, 0.5]); // not yet
   assert.deepEqual(s([0.01], 0.5 + HOLD), [0, 0.05]);
   assert.deepEqual(s([3], 2), [0, 5]); // at once
+  assert.deepEqual(scaler({ floor: 0 })([], 0)[0], 0);
+  assert.ok(scaler({ floor: 0 })([-3], 0)[1] > 0); // never an empty range
   const y = scaler({ sym: 5 });
   assert.deepEqual(y([-12, 3], 0), [-20, 20]);
 });
@@ -91,6 +95,7 @@ test('cranks: odd legs (limits mirrored) drawn in their own sense, one pair of b
   const c = crankSense([...lim, ...lim, ...lim]);
   assert.deepEqual(c.sign, [1, -1, 1, -1, 1, -1]);
   assert.deepEqual([c.lo, c.hi], [-141.075, 84.505]);
+  assert.deepEqual(crankSense([{ min: -30, max: 60 }, { min: -60.0001, max: 30 }]).sign, [1, -1]); // rounding: still mirrored
 });
 
 test('time scale: never past the ceiling (min of kMax and the measured rtMax), settles on powers of two', () => {
@@ -108,6 +113,8 @@ test('state colors: moving, holding, stopped, off, fault', () => {
   const cases = [[{ text: 'moving 40 %', tone: 'hot' }, 'moving'], [{ text: 'holding', tone: 'cool' }, 'holding'],
     [{ text: 'at target', tone: 'fine' }, 'holding'], [{ text: 'stopped', tone: 'hot' }, 'stopped'],
     [{ text: 'waiting for Go', tone: 'cool' }, 'stopped'], [{ text: 'off', tone: 'cool' }, 'off'],
-    [{ text: 'fault', tone: 'alarm' }, 'fault'], [{ text: 'holding', tone: 'alarm' }, 'fault']];
+    [{ text: 'fault', tone: 'alarm' }, 'fault'], [{ text: 'holding', tone: 'alarm' }, 'fault'],
+    [{ text: 'tracking', tone: 'cool' }, 'moving'], [{ text: 'booting', tone: 'cool' }, 'off'],
+    [{ text: '–', tone: '' }, 'off'], [{ text: 'at the limit', tone: 'hot' }, 'stopped']];
   for (const [s, want] of cases) assert.equal(stateOf(s), want, s.text);
 });

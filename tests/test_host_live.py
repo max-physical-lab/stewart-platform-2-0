@@ -148,6 +148,15 @@ def test_bad_commands_are_refused(live):
             live._apply(msg)
 
 
+def test_the_timescale_ceiling_does_not_depend_on_the_timescale_it_was_measured_at():
+    from host.clock import FRAME, MAX_CHUNK, ceiling
+    # 1 s simulated costs 0.4 s to advance; 50 µs per chunk; a frame 1 ms. At 1/64× the chunks are
+    # 4 ms × 1/64 of simulated time, at 1× 4 ms: the same machine, the same ceiling.
+    slow = ceiling(1.0, 0.4, 50e-6 * 16000, 16000, 1e-3)
+    fast = ceiling(1.0, 0.4, 50e-6 * 250, 250, 1e-3)
+    assert slow == pytest.approx(fast) == pytest.approx((1 - 1e-3 / FRAME) * MAX_CHUNK / (50e-6 + MAX_CHUNK * 0.4))
+
+
 def test_the_server_serves_pages_and_a_live_session():
     async def go():
         async with TestClient(TestServer(make_app())) as c:

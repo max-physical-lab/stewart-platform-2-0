@@ -42,7 +42,7 @@ export function first(buf, now, span) {
     const mid = (lo + hi) >> 1;
     if (buf[mid].t >= now - span) hi = mid; else lo = mid + 1;
   }
-  return Math.max(0, lo);
+  return buf.length && buf[lo].t >= now - span ? lo : buf.length; // all older: an empty window
 }
 
 // Decimation: every stride-th sample, about one per pixel column (n samples, px columns).
@@ -59,7 +59,7 @@ export function scaler(range) {
   return (values, now) => {
     let m = floor;
     for (const v of values) if (Number.isFinite(v)) m = Math.max(m, both ? Math.abs(v) : v);
-    const want = nice(m);
+    const want = nice(Math.max(m, 1e-9)); // nothing above 0: a tiny scale, never an empty one
     if (want >= top) { top = want; under = null; } else {
       under ??= now;
       if (now - under >= HOLD || now < under) { top = want; under = null; }
@@ -90,7 +90,7 @@ export function spread(ys, gap, lo = -Infinity, hi = Infinity) {
 // (sign −1), so one pair of limit bands holds for all. limits: [{min, max}]
 // deg per leg (motion_space.json crank). -> {sign: [±1], lo, hi} (lo, hi: the
 // bands' edges: the widest that every leg's own-sense limits allow)
-export function crankSense(limits, eps = 1e-6) {
+export function crankSense(limits, eps = 1e-3) {
   const [a] = limits;
   const sign = limits.map((l) => (Math.abs(l.min + a.max) < eps && Math.abs(l.max + a.min) < eps
     && Math.abs(l.min - a.min) > eps ? -1 : 1));

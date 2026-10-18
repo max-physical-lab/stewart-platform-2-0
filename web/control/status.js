@@ -77,11 +77,12 @@ export function progress(f) {
 // moving (on its way: amber), holding (there: green), stopped (braked or
 // waiting: sky), off (not driven: grey), fault (red). The tone says most of
 // it; the power states say the rest (a stop is waiting, not under way).
+const OFF = new Set(['off', 'offline', 'idle', '…', '–', 'booting']); // nothing drives it (yet)
 export function stateOf({ text, tone }) {
   if (tone === 'alarm') return 'fault';
-  if (text === 'off' || text === 'offline' || text === 'idle' || text === '…') return 'off';
-  if (text === 'stopped') return 'stopped';
+  if (OFF.has(text)) return 'off';
+  if (text === 'stopped' || text === 'at the limit') return 'stopped'; // braked; held at the motion space's edge
   if (text === 'holding' || tone === 'fine') return 'holding';
-  if (tone === 'hot') return 'moving';
+  if (tone === 'hot' || text === 'tracking') return 'moving'; // tracking: following the streamed target
   return 'stopped';
 }

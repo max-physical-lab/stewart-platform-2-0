@@ -4,7 +4,7 @@ MAX_CHUNK at once; frames every FRAME; a failing step or frame rebuilds the
 machine as it was, and failing again within RETRY s of simulated time stops
 the session (fatal). It is Live's own thread, split out for length: it uses
 Live's private state (_stop, _commands, _power, _frame, _build, _set_mode,
-rt_sim/rt_wall/rt_busy) on purpose, not through an interface."""
+rt_*) on purpose, not through an interface."""
 
 from __future__ import annotations
 
@@ -16,6 +16,15 @@ FRAME = 1 / 60  # s of wall time between frames
 TICK = 0.004  # s of wall time per chunk
 MAX_CHUNK = 0.05  # s of simulated time per chunk at most
 RETRY = 1.0  # s of simulated time a restart must survive
+
+
+def ceiling(sim: float, adv: float, over: float, chunks: int, emit: float) -> float:
+    """Simulated s per wall s of this loop flat out (no sleep, MAX_CHUNK chunks), from what some
+    chunks measured: `sim` s simulated in `adv` s of advancing, `over` s of the chunks' other
+    work over `chunks` chunks, and `emit` s per frame (FRAME apart). The chunks' own size (the
+    timescale they ran at) only enters through the per-chunk overhead it spreads."""
+    per_s, per_chunk = adv / sim, over / chunks
+    return max(0.0, 1 - emit / FRAME) * MAX_CHUNK / (per_chunk + MAX_CHUNK * per_s)
 
 
 def run(live) -> None:
@@ -35,13 +44,19 @@ def run(live) -> None:
             if world.fell(live.plant):
                 live.emit({"type": "error", "message": "the ball fell off the plate"})
             live.runner.advance(due)
+            t_adv = time.perf_counter()
             live._power()
             live.rt_sim += live.plant.t - t0
             live.rt_wall += wall
-            live.rt_busy += time.perf_counter() - now  # the chunk's own work: what a faster timescale could use
+            # the ceiling's parts (live._frame): advancing, per chunk, per frame
+            live.rt_adv += t_adv - now
+            live.rt_over += time.perf_counter() - t_adv
+            live.rt_chunks += 1
             if now - last_frame >= FRAME:
                 last_frame = now
+                t_f = time.perf_counter()
                 live.emit(live._frame())
+                live.rt_emit = time.perf_counter() - t_f
         except Exception as e:  # noqa: BLE001 — any failure of the simulation or its report
             if restarted and live.plant.t < RETRY:
                 live.emit({"type": "error", "message": f"simulation stopped (failed twice): {e}",

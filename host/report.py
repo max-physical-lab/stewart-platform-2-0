@@ -47,8 +47,9 @@ frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.
 frame sim: the plate's true pose (what the page draws), the ball (world mm,
   quaternion wxyz), the drives' peak load since the last frame (the real
   drives have no such read), how fast it runs (rt: simulated s per wall s) and
-  could run (rtMax: simulated s per wall s of the chunks' own work, without
-  their sleep; null before it is measured): the timescale's ceiling here.
+  could run (rtMax: its loop flat out, from the measured cost of advancing,
+  of each chunk and of the frames; null before it is measured): the
+  timescale's ceiling on this computer.
 """
 
 from __future__ import annotations
