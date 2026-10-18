@@ -40,6 +40,7 @@ uv run python -m design.plot_method <out> --line <study dir> [--before <dir>] [-
 uv run python -m twin.drawing [plate.step] [-o out.pdf]   # 頂板 1:1 切割圖（build 會自動輸出 cad/out/moving_plate.pdf）；與手繪 CAD 頂板圖對照的測試在 tests/test_drawing.py
 npm run servo     # bench 數據 → SERVO42D 模型擬合 → web/assets/servo.json（背景跑）
 uv run python -m mech.servo_score [舊.json 新.json]   # 背景跑（felix）：伺服模型對 20 個 bench 資料集的誤差（步階、正弦串流、F6 起步、τ(ω)），換擬合前後對照
+npm run delivery  # ~20 s（6 workers）：模擬機器上量 F5 送達造成的抖動（8 個 G474 相位）→ web/assets/delivery.json，主機的抖動預算讀它（時序模型改了要重跑，過期會被拒用；伺服重擬按 KV·KP 換算）
 npm run mech      # 傳動力學（能力、減速比、皮帶、軸承）→ design/out/mech.json（背景跑）
 npm run sim -- sway:rate=800,skew=1   # 馬達→平台完整模擬 → design/out/sim_<tag>.json；情境在 web/sim/scenarios.js（相對 home 的偏移，從 motion_space.json 的 home 靜止起跑）；skew=種子（每腿延遲在 tick 相位內隨機：td − 0.09 … td + 0.90 ms）；--design r,beta[,e[,radius]] 模擬設計變體
 uv run python -m balance.validate   # 背景跑（~30 s）：球平衡 plant（MuJoCo + 擬合伺服 + 球）對 JS 模擬與解析解的驗證 → design/out/balance/（數據與圖）

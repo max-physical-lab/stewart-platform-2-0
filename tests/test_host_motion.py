@@ -9,6 +9,9 @@ import pytest
 
 from balance.plant import Plant
 from balance.servo import Servo, load
+from host.delivery import OUT as DELIVERY
+from host.delivery import quiet_usb
+from host.firmware import TICK as FW_TICK
 from host.dynamics import Dynamics
 from host.host import Follow, Host
 from host.machine import ACC, SimMachine, machine_clocks
@@ -96,24 +99,39 @@ def test_the_shortest_move_makes_a_drive_limit_just_bind(dyn):
     assert plan_move(dyn, RATE, TO, TO, 1).T == 0
 
 
+@pytest.fixture
+def quiet():
+    """USB without its rare hiccups, as the chatter budget is measured (host/delivery.py)."""
+    with quiet_usb():
+        yield
+
+
 def _live(rig: dict, seed: int = 1) -> tuple[Plant, Host, Runner]:
     """The machine with the live timing the budget's chatter is for (each
-    drive's tick, the G474's timer, USB: host/plan.py delivery_spread)."""
+    drive's tick, the G474's timer, USB: host/plan.py delivery_spread), its
+    G474 timer at the phase the chatter was worst at (host/delivery.py)."""
     rng = np.random.default_rng(seed)
     clocks, tim = machine_clocks(rng)
+    worst = max(json.loads(DELIVERY.read_text())["phases"], key=lambda p: p["max"])["phase"]
+    tim = (tim[0], worst * FW_TICK)
     plant = Plant(None, clocks=clocks)
     machine, host = SimMachine(plant, speed=RPM_MAX, tim=tim), Host(rig, RATE)
     link = Link(np.random.default_rng(rng.integers(2**63)), (tim[0], plant.t + tim[1]), machine.status())
     return plant, host, Runner(host, machine, link=link)
 
 
-def test_a_full_speed_move_runs_on_the_machine_without_saturating(dyn, rig_json):
-    # with the even-step chatter T was 0.163 s and five drives saturated (load 1.0)
+def test_a_full_speed_move_runs_on_the_machine_without_saturating(dyn, rig_json, quiet):
+    # with the even-step chatter T was 0.163 s and five drives saturated (load 1.0).
+    # The plan is chatter-bound: at its binding instant the trajectory needs 3 %
+    # of the ceiling and the budgeted chatter 77 % (the worst G474 phase's peak
+    # over a held sweep); a min-jerk move holds its peak speed briefly, so it
+    # meets 63 % of that (measured 0.486). The floor: the move uses more than
+    # half the share, i.e. the budget is not twice what the timing needs
     p = plan_move(dyn, RATE, FROM, TO, 1)
     plant, host, run = _live(rig_json)
     host.mode = Follow(p, p.T)
     run.advance(p.T + 0.25)
-    assert 0.5 < plant.take_load().max() < TORQUE_SHARE  # the peak drive load over the move (measured 0.65 at 24 V)
+    assert TORQUE_SHARE / 2 < plant.take_load().max() < TORQUE_SHARE  # the peak drive load over the move
     assert np.abs(plant.pose()[:3] - TO[:3]).max() < 0.05  # settled
 
 
@@ -195,7 +213,7 @@ def test_taken_over_at_twice_the_ceiling_the_filter_brakes_inside_its_room(rig_j
     assert abs(r["x"][2] - 40) < 1e-3
 
 
-def test_a_fast_slider_stream_far_from_home_stays_inside_the_drive_ceiling(rig_json):
+def test_a_fast_slider_stream_far_from_home_stays_inside_the_drive_ceiling(rig_json, quiet):
     # as on the control page: a planned move to the start, then the filter
     # takes over and one slider jumps every 250 ms. With the budget at home
     # the crank rates ran 1.28 W far out and the drives saturated (JS: 1.0)
@@ -210,8 +228,10 @@ def test_a_fast_slider_stream_far_from_home_stays_inside_the_drive_ceiling(rig_j
         run.at(t1 + 0.25 * k, lambda _, axis=axis, x=x: (cmd.__setitem__(axis, x), motion.stream(cmd.copy())))
     run.advance(t1)
     plant.take_load()
-    run.advance(t1 + 0.25 * len(jumps) + 0.25)
-    assert 0.3 < plant.take_load().max() < TORQUE_SHARE  # measured 0.60 (live timing, 24 V)
+    run.advance(t1 + 0.25 * len(jumps))
+    while motion.filter.moving() and plant.t < t1 + 0.25 * len(jumps) + 3:  # the last jump, to rest
+        run.advance(plant.t + 0.05)
+    assert 0.3 < plant.take_load().max() < TORQUE_SHARE  # measured 0.38 (live timing, the worst G474 phase)
     assert np.abs(host.setpoint - cmd).max() < 0.05
 
 

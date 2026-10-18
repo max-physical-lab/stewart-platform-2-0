@@ -13,9 +13,9 @@ velocity so no crank rate (J·v) exceeds W, then the step that made, again
 (capping turns v). Uniform scaling keeps the direction, so a single axis
 gets the full budget and several share it. Not covered: a step on top of
 one still ringing, worst a reversal at full acceleration (a 2·room jump:
-≤ (2κ − 1)/κ = 1.29 room, 1.18 measured on a yaw target flipped mid-way),
+≤ (2κ − 1)/κ = 1.29 room, 1.18 measured on a yaw target flipped mid-way at W 616 RPM),
 paid from the chatter half and TORQUE_SHARE.
-Taken over faster than W (a planned move cut short: its peak is ~2 W), the
+Taken over faster than W (a planned move cut short: its peak is past W), the
 filter first brakes along v until the crank rates are back within W, never
 a jump in speed: as hard as the room left by the extra chatter, (over − 1)·C,
 allows (at least BRAKE_MIN of it), so the brake firms up as it slows.
@@ -33,7 +33,7 @@ MAX_DT = 0.01  # s
 BRAKE_MIN = 0.1  # of the room
 # s of host time between budget evaluations while moving (a dynamics model,
 # ~1 ms): the crank rates overrun W by the change of J in between, measured
-# 2 % at 8 ms on a fast stream at x = ±25 mm
+# 2 % at 8 ms on a fast stream at x = ±25 mm (W 458 RPM; slower W, less)
 REFRESH = 8e-3
 
 

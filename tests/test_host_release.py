@@ -46,7 +46,7 @@ def test_released_at_a_large_yaw_it_rests_known_and_comes_home(rig_json):
     lost = _watch(s)
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": YAW, "speed": 0.5})
-    f = _run(s, 1.5)
+    f = _run(s, s.motion.plan.T + 0.5)  # the move, then at rest
     _at_rest(f, YAW, Dynamics(rig_json))
     s._apply({"type": "power", "action": "release"})
     f = _run(s, 2.5)
@@ -58,6 +58,6 @@ def test_released_at_a_large_yaw_it_rests_known_and_comes_home(rig_json):
     _run(s, 0.3)
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": s.plant.home.tolist(), "speed": 0.5})  # a way out: leaves the contacts
-    f = _run(s, 2.5)
+    f = _run(s, s.motion.plan.T + 0.5)
     _at_rest(f, s.plant.home, Dynamics(rig_json))  # home
     assert not lost, lost[:3]
