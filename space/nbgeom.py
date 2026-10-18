@@ -257,15 +257,23 @@ def separate(H, off, i, k, R, t, steps):
 @njit()
 def pads(R, t, c, r, rr, grp):
     """Each part's whole sphere carried over the ball (R, t: states×parts×…; rr each one's ratio;
-    grp: parts of one body and ratio share a group, so their turns' fall (spin) is computed once)."""
+    grp: parts of one body and ratio share a group, so their turns' fall (spin) is computed once).
+    A body the same at every state (the frame) carries its parts by exactly 0 below ratio 1: every
+    difference in fall3 is then 0, and so are rest(0, 0, r) and the spin (R·Rᵀ's antisymmetric part
+    sums the same products in the same order)."""
     out = np.empty(len(r))
     f, g, h, Rp, tp = np.empty((NS, 3)), np.empty((6, 3)), np.empty((6, 3)), np.empty((NS, 3, 3)), np.empty((NS, 3))
-    sw, done = np.empty((grp.max() + 1, 3)), np.zeros(grp.max() + 1, np.bool_)
+    G = grp.max() + 1
+    sw, done, still = np.empty((G, 3)), np.zeros(G, np.bool_), np.zeros(G, np.bool_)
     for p in range(len(r)):
-        Rp[:], tp[:] = R[:, p], t[:, p]
         q = grp[p]
+        if done[q] and still[q] and rr[p] < 1:  # carried nowhere (the frame): its carry is exactly 0
+            out[p] = 0.0
+            continue
+        Rp[:], tp[:] = R[:, p], t[:, p]
         if not done[q]:
             sw[q, 0], sw[q, 1], sw[q, 2] = spin(Rp, f, g, h, rr[p])
+            still[q] = (Rp == Rp[0]).all() and (tp == tp[0]).all()
             done[q] = True
         out[p] = carry(Rp, tp, c[p], r[p], sw[q], f, g, h, rr[p])
     return out

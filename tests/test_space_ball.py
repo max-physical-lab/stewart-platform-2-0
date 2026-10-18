@@ -65,19 +65,29 @@ def test_the_batched_ball_is_solve_many_and_pose_state_bit_for_bit(tw, pose):
         assert nb.carry(Rp, tp, D1.c_whole[p], D1.r_whole[p], sw, f, g, h, D1.rr[p]) == D1.pad[p], p
 
 
-def test_a_ball_that_leaves_the_ik_fails_at_solve_many_s_first_failure(tw):
-    P = tw["space"].platform()
-    for y in np.arange(-60, -200, -10.0):  # out toward −y until a ball state leaves the IK
+def test_walked_and_failing_balls_are_solve_many_s(tw):
+    """Out toward −y from zero every state subdivides (a walk: solve_many's
+    Report, placed by pose_state), then the ball leaves the IK: the first
+    state that fails is solve_many's first, with its legs and jump."""
+    C, P = tw["C"], tw["space"].platform()
+    walked = failed = 0
+    for y in np.arange(-60, -200, -10.0):
         X = states(np.array([0, y, 0, 0, 0, 0]), P.center, ERR)
-        many = P.solve_many(X)
+        many, ball = P.solve_many(X), P.solve_ball(X)
         bad = [n for n, r in enumerate(many) if not r.ok]
-        ball = P.solve_ball(X)
         if bad:
             n, legs_ok, jump = ball.fail
             assert n == bad[0] and np.array_equal(legs_ok, many[n].legs_ok) and np.array_equal(jump, many[n].jump)
-            return
+            failed += 1
+            continue
         assert ball.fail is None
-    pytest.fail("no ball state left the IK")
+        walked += bool(P._bad(P._attempt(X, P.qs, P.branches)[1]).any())  # states the batch left to a walk
+        R, t = C.placement.ball_states(ball)
+        for n, r in enumerate(many):
+            st = C.placement.pose_state(r)
+            assert np.array_equal(ball.q[n], r.q) and np.array_equal(ball.Tp[0][n], r.Tp[0]), (y, n)
+            assert np.array_equal(R[n], st.R) and np.array_equal(t[n], st.t), (y, n)
+    assert walked and failed
 
 
 def test_the_screen_s_gap_is_the_slab_s_first_value(tw):

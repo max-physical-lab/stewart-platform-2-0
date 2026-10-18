@@ -18,6 +18,9 @@ ratio of the legs that carry the two parts.
   least(i, k, base): the two parts' triangle trees walked together, spheres
     and node slabs (space/nbtree.py) — the last resort and the tightest: it
     sees the near features themselves, not the hulls.
+The probe runs pad, the memory's slab, bound and separate compiled in one
+kernel per pair (space/nbscreen.py); the methods here are that chain one
+call at a time (tests, tests/test_space_screen.py's reference).
 Spheres and hulls are in CAD coordinates; transforms are (R, t).
 """
 
@@ -30,6 +33,7 @@ from scipy.spatial import ConvexHull, QhullError
 
 from . import nbgeom as nb
 from . import nbtree
+from .nbfall import NS
 
 LEG = re.compile(r"legs/leg_(\d)/")  # a part its leg's joints carry
 DEPTH = 4  # pieces: triangles split at their centroids' median, 4 levels down
@@ -107,6 +111,8 @@ class Drift:
         slot = self.C.slot
         self.R = np.concatenate([st.R[slot][None], R[:, slot]])  # NS×parts×3×3
         self.t = np.concatenate([st.t[slot][None], t[:, slot]])
+        if len(self.R) != NS:  # the kernels' scratch (nbscreen, nbgeom) holds NS states
+            raise ValueError(f"Drift: {len(self.R)} states, want the pose and its ball's {NS - 1}")
         self.rr = np.where(self.leg >= 0, np.asarray(ratio, float)[np.maximum(self.leg, 0)], 0.0)
         self._rels = {}
         self.pad = nb.pads(self.R, self.t, self.c_whole, self.r_whole, self.rr, self.group)
@@ -142,17 +148,25 @@ class Drift:
         v, ok = nb.separate(self.H, self.off, i, k, R[0], t[0], GILBERT)
         return v if ok else None
 
-    def least(self, i, k, base: float, early: bool = True) -> float:
+    def least(self, i, k, base: float, early: bool = True, leaf=None) -> float:
         """A lower bound on the pair's distance over the ball from their
         triangle trees, inf where every node pair clears base (early: the
-        first leaf pair short of base gives its bound, else the least)."""
+        first leaf pair short of base gives its bound, its nodes into leaf)."""
         R, t = self.rel(i, k)
+        leaf = np.empty(2, np.int64) if leaf is None else leaf
         return nbtree.least(*self.T[:7], self.T[7][k], self.T[7][i], R, t, float(base), early, self._rr(i, k),
-                            int(self.nodes[k]))
+                            int(self.nodes[k]), leaf)
+
+    def witness(self, i, k, base: float, leaf) -> bool:
+        """Whether leaf (k's node, i's: a pair least once stopped at) shows the
+        trees short of base here (nbtree.witness): least(early) < base then."""
+        R, t = self.rel(i, k)
+        return nbtree.witness(*self.T[:7], self.T[7][k], self.T[7][i], R, t, float(base), self._rr(i, k),
+                              int(leaf[0]), int(leaf[1]))
 
     def least_later(self, i, k, base: float):
         """least(i, k, base, early=False) for this ball, computed when called
         (the placements kept): only a stop that is reported needs it."""
         R, t = (a.copy() for a in self.rel(i, k))
         T, ka, ib, rr, nk = self.T, self.T[7][k], self.T[7][i], self._rr(i, k), int(self.nodes[k])
-        return lambda: nbtree.least(*T[:7], ka, ib, R, t, float(base), False, rr, nk)
+        return lambda: nbtree.least(*T[:7], ka, ib, R, t, float(base), False, rr, nk, np.empty(2, np.int64))

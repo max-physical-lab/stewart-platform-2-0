@@ -27,6 +27,7 @@ import numpy as np
 
 from .collide import CLEAR
 from . import nbscreen
+from .bvh import Transforms
 from .drift import GILBERT, Drift
 
 REACH = 3.0  # mm: a distance query looks this far past the need, so a pair well apart stays clear that long
@@ -55,6 +56,10 @@ def finish(stop):
 
 
 class Probe:
+    """One per collider (Probe.of), shared by its spaces: its memory and its
+    kernels' scratch are not for two threads at once (the host serializes
+    each collider's questions behind one lock)."""
+
     def __init__(self, collider):
         C = self.C = collider
         if getattr(C, "_moved", False):  # its bounds (drift.py, bolted_hit) take a part's slot transform as its mesh's
@@ -64,6 +69,7 @@ class Probe:
         self.seen_d = np.full(n, np.nan)  # frame (nan: none), k's placement in i's frame then
         self.seen_ax = np.full((n, 3), np.nan)
         self.seen_R, self.seen_t = np.zeros((n, 3, 3)), np.zeros((n, 3))
+        self.seen_leaf = np.full((n, 2), -1, np.int64)  # the trees' last short leaf pair (k's node, i's)
         self.culprit = -1  # the pair that hit last: tried first (a bisection keeps hitting it)
         self._bolted, self._among = {}, {}
         self.c_whole, self.r_whole = self.drift.c_whole, self.drift.r_whole
@@ -160,9 +166,9 @@ class Probe:
         C = self.C
         partners = bool(limits is not None and limits.partners and limits.margin == margin)
         if limits is not None:
-            found = limits.violations(state.leg_q, partners=partners, slack=err["dq"] if err else None)
+            found = limits.first(state.leg_q, partners=partners, slack=err["dq"] if err else None)
             if found:
-                return found[0]
+                return found
         fixed = self.bolted_hit(margin)
         if fixed:
             return fixed
@@ -173,10 +179,11 @@ class Probe:
             tabled = (C.joint >= 0) | (C.partner & partners) if limits is not None else np.zeros(len(C.pairs), bool)
             self._among[key] = np.flatnonzero(~C.mount & ~tabled)
         cand = C.candidates(R, t, margin, pad=D.pad if D else None, among=self._among[key])
-        tf = C._transforms(R, t, cand)
+        tf = Transforms(R, t)
         order = cand  # pair order: the stop reported
         if D is not None:  # the cheapest certificate, for every pair at once: clear by its memory
-            far = self.far(order, R, t)
+            far = np.empty(len(order))
+            nbscreen.far(order, C.I, C.K, R, t, self.c_whole, self.r_whole, self.seen_d, self.seen_R, self.seen_t, far)
             base = np.where(C.is_self[order], 0.0, margin)  # joint >= 0 pairs: tabled (err needs limits), not among
             keep = far < base + D.pad[C.I[order]] + D.pad[C.K[order]]
             return self._screened(order[keep], base[keep], far[keep], R, t, state, tf, D)
@@ -261,6 +268,7 @@ class Probe:
             return None
         if d < base:
             return out(typ, base)  # short of the design's clearance already
-        if D.least(i, k, base) >= base:  # the triangle trees, the near features themselves: no leaf pair short
-            return None
+        leaf = self.seen_leaf[n]  # the leaf pair the trees stopped at last: a witness, checked first
+        if not D.witness(i, k, base, leaf) and D.least(i, k, base, leaf=leaf) >= base:
+            return None  # the triangle trees, the near features themselves: no leaf pair short
         return out(typ, Later(base + d, D.least_later(i, k, base)))  # need: what it would take here

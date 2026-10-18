@@ -128,7 +128,7 @@ def _least(e, rho, base):
         R.append(S), t.append(C - S @ C + e * w[:3])
     T = nbtree.pack([nbtree.build(*U), nbtree.build(*BLOCK)])
     return nbtree.least(*T[:7], T[7][1], T[7][0], np.ascontiguousarray(R), np.ascontiguousarray(t), base, False, 0.0,
-                        len(T[1]) - T[7][1])
+                        len(T[1]) - T[7][1], np.empty(2, np.int64))
 
 
 @pytest.mark.parametrize("e", [0.3, 0.8, 1.5])

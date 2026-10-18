@@ -88,11 +88,17 @@ def screen(order, start, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, gil
                 continue
         rel_into(R, t, i, k, Rr, tr, d, 1, R.shape[0])
         r = max(rr[i], rr[k])
-        inverse_into(Rr, tr, Ri, ti)
-        m = min(pad[i] + pad[k], within_w(pc, pr, pn, i, k, Rr, tr, b, r, wk),
-                within_w(pc, pr, pn, k, i, Ri, ti, b, r, wk))
-        if fa >= b + m or (has and s0 >= b + m):
+        # more = min(pads, k's pieces in i's frame, i's in k's): the pair is clear if far or s0 ≥ base + more,
+        # i.e. (b + · is monotone, and both are short of b + pads here) if one of them ≥ b + either bound
+        top = max(fa, s0)
+        w1 = within_w(pc, pr, pn, i, k, Rr, tr, b, r, wk)
+        if top >= b + w1:
             continue
+        inverse_into(Rr, tr, Ri, ti)
+        w2 = within_w(pc, pr, pn, k, i, Ri, ti, b, r, wk)
+        if top >= b + w2:
+            continue
+        m = min(pad[i] + pad[k], w1, w2)
         a, ok = separate(H, off, i, k, Rr[0], tr[0], gilbert)
         if ok:
             h0, h1 = slab_w(H, off, i, k, a, Rr, tr, r, wk)
@@ -104,3 +110,33 @@ def screen(order, start, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, gil
         more[at] = m
         return at
     return len(order)
+
+
+@njit()
+def far(order, I, K, R, t, c, r, seen_d, seen_R, seen_t, out):
+    """Per pair in order: its remembered distance less how far part k (its
+    sphere c, r) has moved in i's frame since -> out (−inf: nothing
+    remembered). A lower bound on the distance now (Probe.far's numpy sums
+    in another order: the memory only skips work)."""
+    for at in range(len(order)):
+        n = order[at]
+        i, k = I[n], K[n]
+        A, B, Rm, tm = R[i], R[k], seen_R[n], seen_t[n]
+        tr, e0, e1, e2 = 0.0, 0.0, 0.0, 0.0
+        for a in range(3):
+            row = 0.0
+            for b in range(3):
+                x = A[0, a] * B[0, b] + A[1, a] * B[1, b] + A[2, a] * B[2, b]  # (Aᵀ·B)[a, b]
+                tr += x * Rm[a, b]
+                row += (x - Rm[a, b]) * c[k, b]
+            dt = A[0, a] * (t[k, 0] - t[i, 0]) + A[1, a] * (t[k, 1] - t[i, 1]) + A[2, a] * (t[k, 2] - t[i, 2])
+            v = row + dt - tm[a]
+            if a == 0:
+                e0 = v
+            elif a == 1:
+                e1 = v
+            else:
+                e2 = v
+        d = math.sqrt(e0 * e0 + e1 * e1 + e2 * e2) + r[k] * math.acos(min(1.0, max(-1.0, (tr - 1) / 2)))
+        o = seen_d[n] - d
+        out[at] = -math.inf if math.isnan(o) else o

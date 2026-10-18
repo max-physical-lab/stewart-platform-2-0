@@ -118,6 +118,8 @@ class Platform:
         """solve_many as arrays, up to the first pose that does not solve
         (space/error.py slack stops there). The state is left as it was."""
         poses = np.asarray(poses, float)
+        if poses.ndim != 2 or poses.shape[1] != 6:
+            raise ValueError(f"solve_ball: want n×6 poses, got shape {poses.shape}")
         s0, (Tp, r) = self.save(), self._attempt(poses, self.qs, self.branches)
         q, ok, bad, fail = r["q"], r["ok"].all(-1), self._bad(r).any(-1), None
         for n in np.flatnonzero(~ok | bad):

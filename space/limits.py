@@ -24,6 +24,7 @@ import struct
 
 import numpy as np
 
+from .ik import njit
 from .jsjson import fixed, stringify
 from .kin import DEG, ZERO, compose, screw
 from .pairs import decider
@@ -196,6 +197,7 @@ class Limits:
             self.extra = data["partners"]["table"]
         self.partners = self.extra is not None
         self.margin = data["partners"]["margin"] if self.partners else None
+        self._rows = _pack(self.table, self.extra)
 
     @staticmethod
     def _past(row, x, s):
@@ -209,6 +211,14 @@ class Limits:
         if row["max"] and d > row["max"]["q"] - s:
             return row["max"]
         return None
+
+    def first(self, leg_q, partners: bool = True, slack=None):
+        """violations()[0], or None: the scan compiled (_any), the stop built by violations."""
+        q = np.ascontiguousarray(leg_q, float)
+        sl = np.ascontiguousarray(slack, float) if slack is not None else q
+        if not _any(q, sl, slack is not None, self._rows, bool(partners and self.extra)):
+            return None
+        return self.violations(leg_q, partners, slack)[0]
 
     def violations(self, leg_q, partners: bool = True, slack=None) -> list:
         """Every joint past its range (or its partners'), each range shrunk by
@@ -227,3 +237,35 @@ class Limits:
                     out.append({"kind": "joint", "partner": True, "leg": leg, "joint": row["joint"], "qDeg": d,
                                 "limitDeg": far["q"], "slackDeg": s, "a": far["a"], "b": far["b"]})
         return out
+
+
+def _pack(table, extra) -> np.ndarray:
+    """The tables as arrays for _any: (table, partners) × leg × joint × [row, center, has min, min, has max, max]."""
+    out = np.zeros((2, len(table), max(map(len, table)), 6))
+    for kind, tab in enumerate((table, extra)):
+        for leg, rows in enumerate(tab or []):
+            for j, row in enumerate(rows):
+                if row:
+                    out[kind, leg, j, :2] = 1, row.get("center") or 0
+                    if row["min"]:
+                        out[kind, leg, j, 2:4] = 1, row["min"]["q"]
+                    if row["max"]:
+                        out[kind, leg, j, 4:] = 1, row["max"]["q"]
+    return out
+
+
+@njit()
+def _any(q, slack, slacked, rows, partners) -> bool:
+    """Whether Limits.violations finds anything (its _past, the same arithmetic)."""
+    for leg in range(q.shape[0]):
+        for j in range(q.shape[1]):
+            x = q[leg, j] / DEG
+            s = slack[leg, j] / DEG if slacked else 0.0
+            for kind in range(2 if partners else 1):
+                r = rows[kind, leg, j]
+                if r[0] == 0:
+                    continue
+                d = r[1] + np.fmod(np.fmod(x - r[1] + 180, 360) + 360, 360) - 180  # fmod is exact: math.fmod's
+                if (r[2] != 0 and d < r[3] + s) or (r[4] != 0 and d > r[5] - s):
+                    return True
+    return False

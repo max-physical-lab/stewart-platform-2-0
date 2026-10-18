@@ -18,6 +18,7 @@ meshes' side is space/drift.py.
 
 from __future__ import annotations
 
+from functools import lru_cache
 from types import MappingProxyType
 
 import numpy as np
@@ -44,12 +45,20 @@ def mixes(pose, center, err) -> np.ndarray:
     w = nbfall.W[13:]
     out = np.tile(pose, (len(w), 1))
     out[:, :3] += e * w[:, :3]
-    om = e / rho * w[:, 3:]
+    on, S = _turns(e, rho)
+    out[on, 3:] = pose[3:] + np.degrees(wrap(np.radians(euler_of(S @ pose_T(pose, center)[0]) - pose[3:])))
+    return out
+
+
+@lru_cache(maxsize=8)
+def _turns(e: float, rho: float) -> tuple:
+    """The mixes' turns (the same for every pose): which mixes turn, and their rotations."""
+    om = e / rho * nbfall.W[13:, 3:]
     th = np.linalg.norm(om, axis=1)
     on = th > 0
     S = rot(om[on] / th[on, None], th[on])
-    out[on, 3:] = pose[3:] + np.degrees(wrap(np.radians(euler_of(S @ pose_T(pose, center)[0]) - pose[3:])))
-    return out
+    on.flags.writeable = S.flags.writeable = False
+    return on, S
 
 
 def states(pose, center, err) -> np.ndarray:
@@ -97,7 +106,8 @@ def slack(P, err: dict) -> dict:
     d = wrap(ball.q - q0)  # 27×6×6
     c = curves(np.zeros_like(q0), d)
     r = c[..., 2].max(1)
-    r0, rx = reach.residuals(P, P.last()[None])[0], reach.residuals(P, X)
+    res = reach.residuals(P, np.vstack([P.last()[None], X]))  # each pose on its own: one call
+    r0, rx = res[0], res[1:]
     short = ~(r0 - fall(r0, rx, np.where(r < 1, r, 0.0)[:, None]) >= 0).all(-1)  # 6 legs (singular: 2nd order)
     if short.any():
         return {"stop": {"type": "reach", "legs": np.flatnonzero(short).tolist(), "within": err["e"]}}
