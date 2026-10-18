@@ -208,6 +208,7 @@ def main(argv: list[str]) -> None:
     p = dict(zip(("td", "kp", "kv"), map(float, np.exp(sol.x))), ff=ff, acc=float(acc), **FIXED)
     s = val_segs[len(val_segs) // 2]  # parity trace: one validation step
     t, th, om = simulate(p, [s["cmd"]], 0.05, 0.0)
+    kt = DQ.kt_bench(bench)
     out = {
         "source": f"{RESULTS.name}/{BLOCK}", "model": __doc__.split("\n\n")[1],
         "params": {**p, "dt": DT},
@@ -219,9 +220,10 @@ def main(argv: list[str]) -> None:
                 "rms_rel": rms(sol.fun),
                 "acc_steps_rms_rel": {"nominal (ff=1, acc=1)": val[(1.0, 1.0)],
                                       "fitted": val[(ff, acc)]}},
-        "dq": {**DQ.implied_vdc(bench["evidence"]["tw_n4"], bench["tau_max"]), "source": "balance/motor_dq.py",
-               "datasheet": {"R": DQ.R, "L": DQ.L, "kt": DQ.KT, "poles": DQ.POLES, "i_max": DQ.I_MAX,
-                             "j_rotor": DQ.J_ROTOR}},
+        "dq": {**DQ.implied_vdc(bench["evidence"]["tw_n4"], bench["tau_max"], kt), "kt": kt,
+               "source": "balance/motor_dq.py",
+               "datasheet": {"R": DQ.R, "L": DQ.L, "kt": DQ.KT_DATASHEET, "poles": DQ.POLES,
+                             "i_max": DQ.I_MAX, "j_rotor": DQ.J_ROTOR}},
         "track": track(p), "track_acc_limited": track(p, "track_acc_limited"),
         "parity": {"cmd": list(map(float, s["cmd"])), "t_end": 0.05,
                    "theta": th[::10].tolist(), "omega": om[::10].tolist(), "every": 10},

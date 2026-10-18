@@ -101,8 +101,10 @@ def _power(servo: dict, w_max: float) -> float:
     A_MAX up to w_max (motor rad/s); below there A_MAX binds anyway."""
     if "dq" not in servo:
         return servo["pacc"]
-    w, alpha = servo["dq"]
-    m = (w <= w_max) & (alpha < servo["amax"])
+    dw, acc, _ = servo["dq"]
+    alpha = np.array(acc)
+    w = dw * np.arange(len(alpha))
+    m = (w > 0) & (w <= w_max * (1 + 1e-9)) & (alpha < servo["amax"] * (1 - 1e-12))
     return float(np.min(alpha[m] * w[m])) if m.any() else servo["amax"] * w_max
 
 

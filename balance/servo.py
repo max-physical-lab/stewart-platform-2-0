@@ -10,9 +10,10 @@ reference to the target, acc > 0 runs a time-optimal trapezoid at p.acc ×
 20000/(256 − acc) RPM/s (MKS formula, scale fitted) re-planned every step.
 The drive's torque falls with speed (voltage limit): |α_cmd| ≤ min(A_MAX,
 P/|ω|) with P = pacc while α_cmd·ω > 0 (accelerating), pbrk when braking;
-with_vdc puts the dq motor's ceiling at a supply voltage on the accelerating
-side instead (balance/motor_dq.py): the machine's, at MACHINE_VDC (the plant
-and the host's dynamics); the fitted P is the bench's ~12 V, as web/sim/servo.js.
+with_vdc puts the dq motor's ceiling at a supply voltage instead
+(balance/motor_dq.py): the machine's, at MACHINE_VDC (the plant and the
+host's dynamics); the fitted P is the bench's supply (12–14 V by inference),
+as web/sim/servo.js.
 """
 
 from __future__ import annotations
@@ -24,18 +25,19 @@ from pathlib import Path
 
 import numpy as np
 
-from .motor_dq import torque
+from .motor_dq import kt_bench, torque
 
 RPM = 2 * math.pi / 60
 DQ_RPM, DQ_N = 6000.0, 601  # the dq ceiling's table: 0–6000 RPM, every 10 RPM
-MACHINE_VDC = 24.0  # V: the machine's SERVO42D supply (user, 2026-10-19); the bench's, 12 V by inference (motor_dq)
+MACHINE_VDC = 24.0  # V: the machine's SERVO42D supply (user, 2026-10-19); the bench's, 12–14 V by inference (motor_dq)
 SERVO_JSON = Path(__file__).resolve().parent.parent / "web" / "assets" / "servo.json"
 
 
 def load(path: Path = SERVO_JSON) -> tuple[dict, dict]:
-    """(fitted params, fixed bench values incl. j0) from servo.json (`npm run servo`)."""
+    """(fitted params, fixed bench values incl. j0 and the supply the bench
+    implies, bench_vdc) from servo.json (`npm run servo`)."""
     js = json.loads(path.read_text())
-    return js["params"], js["fixed"]
+    return js["params"], {**js["fixed"], "bench_vdc": js["dq"]["vdc"]}
 
 
 def _clip(x: float, lim: float) -> float:
@@ -48,20 +50,31 @@ def _sign(x: float) -> float:
 
 def ceiling(p: dict, a: float, omega: float) -> float:
     """Acceleration ceiling (rad/s²) at shaft speed ω for a command of sign a."""
-    if a * omega > 0 and "dq" in p:
-        w, alpha = p["dq"]
-        return min(p["amax"], float(np.interp(abs(omega), w, alpha)))
-    return min(p["amax"], (p["pacc"] if a * omega > 0 else p["pbrk"]) / max(abs(omega), 1e-6))
+    w = abs(omega)
+    if "dq" in p:
+        dw, acc, brk = p["dq"]
+        table = acc if a * omega > 0 else brk
+        x = min(w / dw, len(table) - 1.0)
+        i = min(int(x), len(table) - 2)
+        return min(p["amax"], table[i] + (x - i) * (table[i + 1] - table[i]))
+    return min(p["amax"], (p["pacc"] if a * omega > 0 else p["pbrk"]) / max(w, 1e-6))
 
 
 def with_vdc(p: dict, fixed: dict, vdc: float) -> dict:
-    """p with the dq motor's accelerating ceiling at supply `vdc` (V) in place
-    of pacc/|ω| (tabulated to DQ_RPM; past it, its last value); braking keeps
-    the fitted pbrk (the dq model reads the bench's braking 26–31 % low)."""
+    """p with the dq motor's ceiling at supply `vdc` (V), tabulated every
+    DQ_RPM/(DQ_N − 1) to DQ_RPM (past it, the last value): accelerating, the
+    dq ceiling itself (the bench's Kt, the iron's cap); braking, the fitted
+    pbrk/|ω| scaled by the dq brake at `vdc` over the dq brake at the supply
+    the bench implies (the dq model reads the bench's braking 26–31 % low, so
+    only its voltage sensitivity is borrowed)."""
     if not vdc > 0:
         raise ValueError(f"with_vdc: supply {vdc} V")
     w = np.linspace(0.0, DQ_RPM * RPM, DQ_N)
-    return {**p, "vdc": vdc, "dq": (w, torque(w, vdc, tau_cap=fixed["tau_max"]) / fixed["j0"])}
+    kt, cap, j0 = kt_bench(fixed), fixed["tau_max"], fixed["j0"]
+    acc = torque(w, vdc, kt, tau_cap=cap) / j0
+    scale = torque(w, vdc, kt, braking=True) / torque(w, fixed["bench_vdc"], kt, braking=True)
+    brk = np.minimum(p["pbrk"] / np.maximum(w, 1e-6) * scale, p["amax"])
+    return {**p, "vdc": vdc, "dq": (float(w[1]), acc.tolist(), brk.tolist())}
 
 
 def f5_slew(acc: int) -> float:
