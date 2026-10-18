@@ -13,16 +13,19 @@ and so does α. No closed form holds that (a hand composition of the terms
 both double-counted and missed some), so it is measured: the live machine
 (clocked drives, G474, USB) runs a 1 Hz yaw sweep (~330 RPM peak) for
 SECONDS at each of PHASES G474 timer phases over a host period (the
-crystal's ±50 ppm sweeps them all in ~25 s); the ripple is α_cmd less its
+crystal's ±50 ppm sweeps them all in ~25 s), for each of SEEDS draws of the
+drives' clocks (their ticks' phases and rates); the ripple is α_cmd less its
 WINDOW mean (the trajectory's own content is ≤ 5 Hz; a 5 ms mean hid the
 50–200 Hz the timing beats into) per motor rad/s, where the motors run above
 half their peak. Stored: the worst phase's peak as `spread` s, the band
 beyond the even step it amounts to (coefficient = KV·KP·(1/rate + spread)/2),
 so a servo refit rescales it. USB's rare hiccups (LATE, a late PC tick, a
 lost frame: ASSUMED 1e-3 a frame) are left out: they pile frames up and the
-drives saturate for a tick or two (a move at the budget measured load 0.98
-with one, 0.59–0.66 without). Every timing term is ASSUMED or from one bench
-drive; real frame arrivals are unmeasured (servo42d-model K1/K7)."""
+drives saturate for a tick or two. A run whose drives reach their ceiling
+is refused (a clipped α would read low). Every timing term is ASSUMED or
+from one bench drive; real frame arrivals are unmeasured (servo42d-model
+K1/K7). `timing()` holds every term the measurement reads; a change to any
+makes the stored one stale."""
 
 from __future__ import annotations
 
@@ -34,11 +37,14 @@ from pathlib import Path
 
 import numpy as np
 
+from balance import can, drive
 from balance.drive import TICK as DRIVE_TICK
 from balance.plant import ASSETS, Plant
 from balance.servo import load
+from space.cores import workers
 
 from . import usb
+from .firmware import QUIET
 from .firmware import TICK as FW_TICK
 from .host import Follow, Host
 from .machine import DRIFT, READ_HZ, XTAL, SimMachine, machine_clocks
@@ -46,7 +52,8 @@ from .runner import Runner
 
 OUT = ASSETS / "delivery.json"
 RATE = 800  # the host's tick (host/live.py)
-PHASES = 8
+PHASES = 16
+SEEDS = (1, 2, 3)  # the drives' clock draws (machine_clocks); the live tests hold out 4
 SECONDS = 2.5
 SKIP = 0.5  # s: the start (the host's first move from rest)
 F5_RPM = 1500  # the F5 speed field, as the live session's (host/plan.py RPM_MAX)
@@ -55,8 +62,13 @@ WINDOW = 200  # plant steps (20 ms)
 
 def timing() -> dict:
     """The model terms the measurement depends on: a change makes it stale."""
+    p, _ = load()
     return {"rate": RATE, "latency": list(usb.LATENCY), "tick_jitter": usb.TICK_JITTER, "fw_tick": FW_TICK,
-            "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT, "read_hz": READ_HZ, "window": WINDOW}
+            "quiet": QUIET, "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT, "read_hz": READ_HZ,
+            "can": [can.RATE, can.STUFF, [list(x) for x in can.PAIRS]],
+            "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE],
+            "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],
+            "servo": {k: p[k] for k in sorted(p)}}
 
 
 @contextmanager
@@ -92,6 +104,8 @@ def ripple(phase: float | None, seed: int = 1, live: bool = True) -> np.ndarray:
         w.append(p.drive["ratio"] * p.d.qvel[p.a_dof])
     p.step = recorded
     run.advance(p.t + SECONDS)
+    if p.take_load().max() >= 0.999:
+        raise RuntimeError(f"delivery: the drives reached their ceiling (phase {phase}, seed {seed}): α reads clipped")
     k = int(SKIP / p.servo_p["dt"])
     a, w = np.array(a)[k:], np.abs(np.array(w))[k:]
     kernel = np.ones(WINDOW) / WINDOW
@@ -101,20 +115,21 @@ def ripple(phase: float | None, seed: int = 1, live: bool = True) -> np.ndarray:
     return rip[fast] / w[fast]
 
 
-def _phase(k: int) -> dict:
+def _run(task: tuple[int, int]) -> dict:
+    seed, k = task
     with quiet_usb():
-        r = ripple(k / PHASES)
-    return {"phase": k / PHASES, "max": float(r.max()), "p999": float(np.quantile(r, 0.999))}
+        r = ripple(k / PHASES, seed)
+    return {"seed": seed, "phase": k / PHASES, "max": float(r.max()), "p999": float(np.quantile(r, 0.999))}
 
 
-def measure(workers: int = 1) -> dict:
+def measure(n: int = 1) -> dict:
     p, _ = load()
     kvkp = p["kv"] * p["kp"]
-    with ProcessPoolExecutor(workers) as ex:
-        per = list(ex.map(_phase, range(PHASES)))
+    with ProcessPoolExecutor(n) as ex:
+        per = list(ex.map(_run, [(s, k) for s in SEEDS for k in range(PHASES)]))
     peak = max(x["max"] for x in per)
     return {"spread": 2 * peak / kvkp - 1 / RATE, "peak": peak, "kvkp": kvkp, "even": kvkp / (2 * RATE),
-            "phases": per, "timing": timing(), "source": "host/delivery.py"}
+            "runs": per, "timing": timing(), "source": "host/delivery.py"}
 
 
 def spread(path: Path = OUT) -> float:
@@ -129,12 +144,12 @@ def spread(path: Path = OUT) -> float:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("-j", "--workers", type=int, default=1)
+    ap.add_argument("-j", "--workers", type=int, default=None, help="default: space/cores.py")
     ap.add_argument("-o", "--out", type=Path, default=OUT)
     a = ap.parse_args()
-    if a.workers < 1:
+    if a.workers is not None and a.workers < 1:
         ap.error("--workers: at least 1")
-    js = measure(a.workers)
+    js = measure(a.workers or workers())
     a.out.write_text(json.dumps(js, indent=1))
     print(json.dumps(js, indent=1))
 

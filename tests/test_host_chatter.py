@@ -9,7 +9,7 @@ import json
 import numpy as np
 import pytest
 
-from host.delivery import OUT, PHASES, RATE, _phase, ripple
+from host.delivery import OUT, PHASES, RATE, SEEDS, _run, ripple
 from host.dynamics import Dynamics
 from host.plan import budget
 
@@ -21,11 +21,12 @@ def test_lumped_drives_chatter_as_even_steps(rig_json):
 
 def test_the_budget_carries_the_live_timings_measured_chatter(rig_json):
     js = json.loads(OUT.read_text())
-    assert len(js["phases"]) == PHASES
-    assert _phase(0)["max"] == pytest.approx(js["phases"][0]["max"], rel=1e-9)  # it reproduces from the model
+    assert len(js["runs"]) == PHASES * len(SEEDS)
+    worst = max(js["runs"], key=lambda r: r["max"])
+    assert _run((worst["seed"], round(worst["phase"] * PHASES)))["max"] == pytest.approx(worst["max"], rel=1e-9)
     dyn = Dynamics(rig_json)
     s, N = dyn.servo, dyn.drive["ratio"]
-    peak = max(p["max"] for p in js["phases"])
+    peak = worst["max"]
     assert budget(dyn, RATE).chatter == pytest.approx(N * peak * s["kv"] * s["kp"] / js["kvkp"], rel=1e-12)
     assert peak > 3 * s["kv"] * s["kp"] / (2 * RATE)  # the even-step budget would hold a third of it
     assert np.isfinite(js["spread"]) and js["spread"] > 0

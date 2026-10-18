@@ -10,7 +10,7 @@ import pytest
 from balance.plant import Plant
 from balance.servo import Servo, load
 from host.delivery import OUT as DELIVERY
-from host.delivery import quiet_usb
+from host.delivery import SEEDS, quiet_usb
 from host.firmware import TICK as FW_TICK
 from host.dynamics import Dynamics
 from host.host import Follow, Host
@@ -106,13 +106,15 @@ def quiet():
         yield
 
 
-def _live(rig: dict, seed: int = 1) -> tuple[Plant, Host, Runner]:
+def _live(rig: dict, seed: int = 4) -> tuple[Plant, Host, Runner]:
     """The machine with the live timing the budget's chatter is for (each
-    drive's tick, the G474's timer, USB: host/plan.py delivery_spread), its
-    G474 timer at the phase the chatter was worst at (host/delivery.py)."""
+    drive's tick, the G474's timer, USB: host/plan.py delivery_spread): a draw
+    of the drives' clocks the measurement held out (host/delivery.py SEEDS),
+    its G474 timer at the phase the chatter was worst at."""
+    assert seed not in SEEDS
     rng = np.random.default_rng(seed)
     clocks, tim = machine_clocks(rng)
-    worst = max(json.loads(DELIVERY.read_text())["phases"], key=lambda p: p["max"])["phase"]
+    worst = max(json.loads(DELIVERY.read_text())["runs"], key=lambda p: p["max"])["phase"]
     tim = (tim[0], worst * FW_TICK)
     plant = Plant(None, clocks=clocks)
     machine, host = SimMachine(plant, speed=RPM_MAX, tim=tim), Host(rig, RATE)

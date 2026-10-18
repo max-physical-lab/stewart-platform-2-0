@@ -37,7 +37,12 @@ def load(path: Path = SERVO_JSON) -> tuple[dict, dict]:
     """(fitted params, fixed bench values incl. j0 and the supply the bench
     implies, bench_vdc) from servo.json (`npm run servo`)."""
     js = json.loads(path.read_text())
-    return js["params"], {**js["fixed"], "bench_vdc": js["dq"]["vdc"]}
+    fixed, dq = js["fixed"], js.get("dq")
+    if dq is None:
+        return js["params"], fixed  # with_vdc refuses it
+    if dq.get("kt") != kt_bench(fixed):
+        raise RuntimeError(f"{path.name}: its dq fit is not on the bench's Kt (stale): run `npm run servo`")
+    return js["params"], {**fixed, "bench_vdc": dq["vdc"]}
 
 
 def _clip(x: float, lim: float) -> float:
@@ -53,22 +58,26 @@ def ceiling(p: dict, a: float, omega: float) -> float:
     w = abs(omega)
     if "dq" in p:
         dw, acc, brk = p["dq"]
-        table = acc if a * omega > 0 else brk
-        x = min(w / dw, len(table) - 1.0)
-        i = min(int(x), len(table) - 2)
+        table, x = acc if a * omega > 0 else brk, w / dw
+        last = len(table) - 1
+        if x >= last:  # past the table: its last power, held
+            return min(p["amax"], table[last] * last / x)
+        i = int(x)
         return min(p["amax"], table[i] + (x - i) * (table[i + 1] - table[i]))
     return min(p["amax"], (p["pacc"] if a * omega > 0 else p["pbrk"]) / max(w, 1e-6))
 
 
 def with_vdc(p: dict, fixed: dict, vdc: float) -> dict:
     """p with the dq motor's ceiling at supply `vdc` (V), tabulated every
-    DQ_RPM/(DQ_N − 1) to DQ_RPM (past it, the last value): accelerating, the
+    DQ_RPM/(DQ_N − 1) to DQ_RPM (past it, the last power held): accelerating, the
     dq ceiling itself (the bench's Kt, the iron's cap); braking, the fitted
     pbrk/|ω| scaled by the dq brake at `vdc` over the dq brake at the supply
-    the bench implies (the dq model reads the bench's braking 26–31 % low, so
+    the bench implies (the dq model reads the bench's braking ~36 % low, so
     only its voltage sensitivity is borrowed)."""
     if not vdc > 0:
         raise ValueError(f"with_vdc: supply {vdc} V")
+    if "bench_vdc" not in fixed:
+        raise RuntimeError("with_vdc: servo.json has no dq fit: run `npm run servo`")
     w = np.linspace(0.0, DQ_RPM * RPM, DQ_N)
     kt, cap, j0 = kt_bench(fixed), fixed["tau_max"], fixed["j0"]
     acc = torque(w, vdc, kt, tau_cap=cap) / j0
