@@ -32,7 +32,7 @@ ssh_ "set -e; p=~/Library/LaunchAgents/$label.plist
   launchctl kickstart -k gui/\$(id -u)/$label"
 i=0
 until curl -fsS -o /dev/null --max-time 2 "$url"; do
-  i=$((i + 1)); [ $i -lt 60 ] || { echo "felix-deploy: $url not answering; see felix ~/Library/Logs/stewart2-twin.err.log" >&2; exit 1; }
+  i=$((i + 1)); [ $i -lt 180 ] || { echo "felix-deploy: $url not answering; see felix ~/Library/Logs/stewart2-twin.err.log" >&2; exit 1; }
   sleep 1
 done
 echo "felix-deploy: $(git rev-parse --short "$ref") live at $url"

@@ -15,7 +15,9 @@
   error, and to the page that sent a command only, refused or planned
   (host/live.py routes them with `to`). Only this
   computer's pages are served (Host and Origin checked: a web page
-  elsewhere must not drive the machine); a page whose connection is backed
+  elsewhere must not drive the machine), and, bound to an address (felix's
+  deploy: its Tailscale IP), pages that reach it by that literal address (a
+  DNS-rebound page names a host, never the bare IP); a page whose connection is backed
   up skips frames; a fatal error closes every page's socket, and the pages
   reconnect to a new session;
 - /runs/: the recorded runs (host/record.py writes design/out/runs/<name>.json
@@ -137,6 +139,7 @@ class Session:
 
 
 SESSION = web.AppKey("session", Session)
+HOSTS = web.AppKey("hosts", frozenset)
 
 
 def _not_a_number(name: str):
@@ -151,7 +154,7 @@ def _local(request: web.Request) -> str | None:
         host = urlsplit(f"//{request.host}").hostname
     except ValueError:
         return f"host {request.host!r} is not a host name"
-    if host not in LOCAL:
+    if host not in request.app[HOSTS]:
         return f"host {request.host} is not this computer"
     origin = request.headers.get("Origin")  # browsers always send it; local tools may not
     if origin is not None and urlsplit(origin).netloc != request.host:
@@ -198,10 +201,12 @@ async def _prewarm(app: web.Application) -> None:
     app[SESSION]._spawn(app[SESSION].prewarm())
 
 
-def make_app(prewarm: bool = False) -> web.Application:
-    """prewarm: build the live session at startup (the server's; tests build it on their first page)."""
+def make_app(prewarm: bool = False, bind: str | None = None) -> web.Application:
+    """prewarm: build the live session at startup (the server's; tests build it on their first page);
+    bind: the address it is served on, if not this computer's own (pages reaching it by it drive it too)."""
     app = web.Application(middlewares=[no_cache])
     app[SESSION] = Session()
+    app[HOSTS] = frozenset(LOCAL | ({bind} if bind else set()))
     if prewarm:
         app.on_startup.append(_prewarm)
     app.on_cleanup.append(lambda a: a[SESSION].close())
@@ -217,7 +222,7 @@ def main() -> None:
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8710
     host = sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1"  # felix's deploy binds its Tailscale address
     print(f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html)", flush=True)
-    web.run_app(make_app(prewarm=True), host=host, port=port, print=None)
+    web.run_app(make_app(prewarm=True, bind=None if host in LOCAL else host), host=host, port=port, print=None)
 
 
 if __name__ == "__main__":
