@@ -42,6 +42,7 @@ import numpy as np
 from numba import njit
 from scipy.optimize import least_squares
 
+from balance import motor_dq as DQ
 from bench import metrics as M
 from mech import servo_bench as SB
 
@@ -218,12 +219,15 @@ def main(argv: list[str]) -> None:
                 "rms_rel": rms(sol.fun),
                 "acc_steps_rms_rel": {"nominal (ff=1, acc=1)": val[(1.0, 1.0)],
                                       "fitted": val[(ff, acc)]}},
+        "dq": {**DQ.implied_vdc(bench["evidence"]["tw_n4"], bench["tau_max"]), "source": "balance/motor_dq.py",
+               "datasheet": {"R": DQ.R, "L": DQ.L, "kt": DQ.KT, "poles": DQ.POLES, "i_max": DQ.I_MAX,
+                             "j_rotor": DQ.J_ROTOR}},
         "track": track(p), "track_acc_limited": track(p, "track_acc_limited"),
         "parity": {"cmd": list(map(float, s["cmd"])), "t_end": 0.05,
                    "theta": th[::10].tolist(), "omega": om[::10].tolist(), "every": 10},
     }
     OUT.write_text(json.dumps(out, indent=1))
-    print(json.dumps({k: out[k] for k in ("params", "fit")}, indent=1))
+    print(json.dumps({k: out[k] for k in ("params", "fit", "dq")}, indent=1))
     for r in out["track"] + out["track_acc_limited"]:
         print(f"  {r['freq_hz']:5.1f} Hz {r['amp_deg']:4.0f}°  gain {r['gain_meas']:.3f}/{r['gain_model']:.3f}"
               f"  phase {r['phase_meas']:6.1f}/{r['phase_model']:6.1f}")

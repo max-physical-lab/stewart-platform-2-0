@@ -44,7 +44,7 @@ from .control import pivot
 from .kin import pose_of
 from .params import drive
 from .drive import Drive
-from .servo import ceiling, load
+from .servo import ceiling, load, with_vdc
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 MM = 1e-3
@@ -85,10 +85,12 @@ def _constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
 
 class Plant:
     def __init__(self, ball: Ball | str | None = "golf", td=None, xml: Path = ASSETS / "stewart.xml",
-                 rig: dict | None = None, powered: bool = True, abs0=None, clocks=None):
+                 rig: dict | None = None, powered: bool = True, abs0=None, clocks=None, vdc=None):
         rig = rig or json.loads((xml.parent / "rig.json").read_text())
         self.signature, self.home, envelope = _constrained(xml)  # home: mm, deg, about pose 0
         self.servo_p, fixed = load()
+        if vdc is not None:  # the dq motor's ceiling at this supply (balance/servo.py with_vdc), not the fitted P
+            self.servo_p = with_vdc(self.servo_p, fixed, vdc)
         self.drive = drive(rig, fixed["j0"])
         self.j0, dt = fixed["j0"], self.servo_p["dt"]
         spec = mujoco.MjSpec.from_file(str(xml))

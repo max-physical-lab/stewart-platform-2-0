@@ -9,7 +9,9 @@ F5 frame semantics: speed (RPM) caps the speed reference, acc = 0 jumps the
 reference to the target, acc > 0 runs a time-optimal trapezoid at p.acc ×
 20000/(256 − acc) RPM/s (MKS formula, scale fitted) re-planned every step.
 The drive's torque falls with speed (voltage limit): |α_cmd| ≤ min(A_MAX,
-P/|ω|) with P = pacc while α_cmd·ω > 0 (accelerating), pbrk when braking.
+P/|ω|) with P = pacc while α_cmd·ω > 0 (accelerating), pbrk when braking;
+with_vdc puts the dq motor's ceiling at a supply voltage on the accelerating
+side instead (balance/motor_dq.py: a hypothesis, the fitted P the default).
 """
 
 from __future__ import annotations
@@ -19,7 +21,12 @@ import math
 from collections import deque
 from pathlib import Path
 
+import numpy as np
+
+from .motor_dq import torque
+
 RPM = 2 * math.pi / 60
+DQ_RPM, DQ_N = 6000.0, 601  # the dq ceiling's table: 0–6000 RPM, every 10 RPM
 SERVO_JSON = Path(__file__).resolve().parent.parent / "web" / "assets" / "servo.json"
 
 
@@ -39,7 +46,20 @@ def _sign(x: float) -> float:
 
 def ceiling(p: dict, a: float, omega: float) -> float:
     """Acceleration ceiling (rad/s²) at shaft speed ω for a command of sign a."""
+    if a * omega > 0 and "dq" in p:
+        w, alpha = p["dq"]
+        return min(p["amax"], float(np.interp(abs(omega), w, alpha)))
     return min(p["amax"], (p["pacc"] if a * omega > 0 else p["pbrk"]) / max(abs(omega), 1e-6))
+
+
+def with_vdc(p: dict, fixed: dict, vdc: float) -> dict:
+    """p with the dq motor's accelerating ceiling at supply `vdc` (V) in place
+    of pacc/|ω| (tabulated to DQ_RPM; past it, its last value); braking keeps
+    the fitted pbrk (the dq model reads the bench's braking 26–31 % low)."""
+    if not vdc > 0:
+        raise ValueError(f"with_vdc: supply {vdc} V")
+    w = np.linspace(0.0, DQ_RPM * RPM, DQ_N)
+    return {**p, "vdc": vdc, "dq": (w, torque(w, vdc, tau_cap=fixed["tau_max"]) / fixed["j0"])}
 
 
 def f5_slew(acc: int) -> float:
