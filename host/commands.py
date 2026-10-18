@@ -53,7 +53,8 @@ def apply(live, msg: dict, page=None) -> None:
         live.plant.wrench[:] = 0
         h.mode = Hold(h.setpoint)
     elif kind == "ranges":  # the sliders' feasible intervals at a pose (host/gate.py): to this page, later
-        live.safety.gate.ranges(page, as_pose(msg["pose"]))
+        box = msg.get("box")  # [lo, hi]: the sliders' tracks, no walk past them
+        live.safety.gate.ranges(page, as_pose(msg["pose"]), None if box is None else [as_pose(box[0]), as_pose(box[1])])
     elif kind == "power":
         if msg.get("action") == "enable" and h.lost:
             raise ValueError(f"not while the pose is unknown: {h.lost}")

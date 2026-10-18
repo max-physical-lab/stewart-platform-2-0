@@ -14,8 +14,10 @@ most the sum of their changes), lies in one of their balls, so it is
 feasible too: nothing between samples to miss, no kinematic march first.
 The first sample that fails is bisected to TOL.
 project(sp, P, to): walk's result, run through.
-ranges(sp, P): per pose axis, the connected interval [lo, hi] around P's
-pose with the other five fixed: the walks along the axis both ways.
+ranges(sp, P, pose, box): per pose axis, the connected interval [lo, hi]
+around pose with the other five fixed: the walks along the axis both ways,
+each at most to the box's end (a slider's track: an end the walk reaches is
+free, why None).
 """
 
 from __future__ import annotations
@@ -83,11 +85,12 @@ def project(sp, P, to) -> dict:
     return run(sp.walk(P, np.asarray(to, float), meshes=FAST))
 
 
-def ranges(sp, P, pose):
+def ranges(sp, P, pose, box=None):
     """A generator (yields between samples) -> per axis the connected interval
-    around `pose` the fast wall certifies with the other five fixed: {pose,
-    lo, hi (6 each), why: {lo, hi} (each axis's stop, text)}, or {refused}
-    where `pose` itself is not on it. P is reset and ends at `pose`."""
+    around `pose` the fast wall certifies with the other five fixed, within
+    box ([lo, hi], 6 each: no walk past them; None: SPAN): {pose, lo, hi (6
+    each), why: {lo, hi} (each axis's stop, text; None: free to the end)},
+    or {refused} where `pose` itself is not on it. P is reset and ends at `pose`."""
     from .kinematic import stop_text
     from .space import FAST
     P.reset()
@@ -95,11 +98,12 @@ def ranges(sp, P, pose):
     if c["stop"]:
         return {"pose": list(map(float, pose)), "refused": stop_text(c["stop"])}
     x, s0 = P.last(), P.save()
+    ends = (x - SPAN, x + SPAN) if box is None else (np.minimum(x, box[0]), np.maximum(x, box[1]))
     lo, hi, why = x.copy(), x.copy(), {"lo": [None] * 6, "hi": [None] * 6}
     for k in range(6):
-        for sign, out, key in ((-1, lo, "lo"), (1, hi, "hi")):
+        for end, out, key in ((ends[0], lo, "lo"), (ends[1], hi, "hi")):
             to = x.copy()
-            to[k] += sign * SPAN[k]
+            to[k] = end[k]
             r = yield from sp.walk(P, to, meshes=FAST)
             P.restore(s0)
             out[k] = r["pose"][k]

@@ -1,6 +1,6 @@
 // The motion space: every pose the platform can take, reached continuously
 // from zero (pose 0). One definition for every consumer — the design CLI, the pages
-// (cursor.js, ranges.js), and Python through design/space_server.mjs
+// (the agent page), and Python through design/space_server.mjs
 // (twin/space.py: the host's gate, the MJCF limits):
 //   feasible = the kinematic constraints (kinematic.js)
 //            ∧ no part contact outside a joint's bearing zone

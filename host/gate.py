@@ -9,7 +9,7 @@ deterministic.
 
 To the child: ("start", gen, pose) the stream's platform at pose (already
 certified by the session: host/safety.py start); ("stream", gen, target);
-("ranges", key, pose); ("close",). From it: ("streamed", gen, pose, limit),
+("ranges", key, pose, box); ("close",). From it: ("streamed", gen, pose, limit),
 ("ranges", key, reply), ("error", what, message). Only the latest stream
 target is walked (a newer one replaces one waiting), before anything else;
 ranges requests are walked sample by sample between them, one per key (a
@@ -49,14 +49,14 @@ class Work:
         w = self.stream_space.segment(target, meshes=FAST)
         return "streamed", gen, w.pose, None if w.stop is None else w.stop["text"]
 
-    def ranges(self, key, pose):
+    def ranges(self, key, pose, box=None):
         """A generator (yields between samples) -> ("ranges", key, reply)."""
         from space.project import ranges
         sp = self.stream_space.srv.space  # this process's engine, its own platform: no other thread here
         if self.range_space is None:
             self.range_space = sp.platform()
         t0 = time.perf_counter()
-        reply = yield from ranges(sp, self.range_space, pose)
+        reply = yield from ranges(sp, self.range_space, pose, None if box is None else np.asarray(box, float))
         reply["us"] = round((time.perf_counter() - t0) * 1e6)
         return "ranges", key, reply
 
@@ -135,8 +135,9 @@ class Gate:
     def stream(self, target) -> None:
         self._send(("stream", self.gen, np.asarray(target, float).tolist()))
 
-    def ranges(self, key, pose) -> None:
-        self._send(("ranges", key, np.asarray(pose, float).tolist()))
+    def ranges(self, key, pose, box=None) -> None:
+        """Per axis the interval around pose (space/project.py ranges, within box: [lo, hi]), to key later."""
+        self._send(("ranges", key, np.asarray(pose, float).tolist(), None if box is None else np.asarray(box, float).tolist()))
 
     def poll(self) -> list:
         """The replies that came in (streamed ones of an earlier stream dropped)."""

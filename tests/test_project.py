@@ -97,3 +97,16 @@ def test_a_page_asks_for_ranges_and_alone_gets_them(rig_json):
     s._commands()
     far = [m for m in out if m.get("type") == "ranges" and m["to"] == 8]
     assert far and "refused" in far[0]
+
+
+def test_a_box_bounds_the_walks_its_ends_free(raw, home_ranges):
+    sp, P = raw
+    near = np.array([5, 5, 5, 2, 2, 2], float)  # inside every wall at home
+    r = run(ranges(sp, P, HOME, (HOME - near, HOME + near)))
+    assert np.allclose(r["lo"], HOME - near) and np.allclose(r["hi"], HOME + near)
+    assert not any(r["why"]["lo"]) and not any(r["why"]["hi"])
+    k = 3  # a box past roll's wall: the wall, as without one
+    far = HOME.copy()
+    far[k] += 60
+    r = run(ranges(sp, P, HOME, (HOME - near, far)))
+    assert abs(r["hi"][k] - home_ranges["hi"][k]) < 0.02 and r["why"]["hi"][k]

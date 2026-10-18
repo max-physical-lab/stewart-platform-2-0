@@ -60,6 +60,7 @@ async function main() {
     onHello: (h) => { hello = h; if (ui) ui.hello(h); else early.forEach((f) => f()); },
     onFrame: (f) => ui?.frame(f),
     onPlan: (p) => ui?.planned(p),
+    onRanges: (r) => ui?.ranges(r),
     onRefused: (r) => ui?.refused(r),
     onError: (e) => (ui ? ui.error(e) : (loading.textContent = `ERROR: ${e.message}`)),
     onDown: (m) => (ui ? ui.down(m) : loading.textContent.startsWith('ERROR') || (loading.textContent = m)),
@@ -90,6 +91,7 @@ function build(app, link, first) {
     drive: (p) => ghost.setPose(p),
     onPose: (p, { adopted }) => { inspect.onPose(); if (mode === 'stream' && !adopted) stream(p); },
     onSettle: () => inspect.onSettle(),
+    onAsk: (p, box) => { if (slider(mode) && link.up()) link.send({ type: 'ranges', pose: p, box }); }, // band.js
     tail: move.tail, after: move.notes,
   });
   const camera = orbit(app.v);
@@ -126,6 +128,7 @@ function build(app, link, first) {
       pose.hint(m === 'stream' ? 'streamed live' : 'then Go');
       ghost.setPose(pose.pose());
       adopt.enter(m); // the host's target, from its first frame in m: nothing sent
+      pose.ask(); // the sliders' walls at the target
     } else adopt.drop();
   }
 
@@ -204,6 +207,7 @@ function build(app, link, first) {
       script.frame(f);
     },
     planned: (p) => move.planned(p), // this page's Go
+    ranges: (r) => pose.ranges(r), // this page's sliders' walls
     refused(r) { // one of this page's commands, by its type
       // a drag sent as another page left Stream, or the first target after a refused Stream: moot (the mode's says why)
       if (r.re === 'stream' && (mode !== 'stream' || performance.now() - modeRefused < 1000)) return;
