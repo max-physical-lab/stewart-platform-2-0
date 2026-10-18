@@ -83,6 +83,15 @@ def test_the_kinematic_gate_admitted_a_rod_in_its_motor_block_the_fast_one_stops
     assert -20 < f.pose[3] < -15 and f.stop["type"] == "bound", f.stop  # the clamps, near -17.9°
 
 
+@pytest.mark.parametrize("k, end, wall", [(3, -40, -17.9), (1, -80, -34.7)])  # phase 1's two examples
+def test_from_home_the_stream_stops_at_or_inside_the_mesh_wall(space, k, end, wall):
+    to = HOME.copy()
+    to[k] = end
+    f, m = _walk(space, to, FAST), _walk(space, to, True)
+    tol = 0.02  # the walks' bisection (TOL 0.01) and the mesh walk's back-off
+    assert f.pose[k] >= m.pose[k] - tol and f.pose[k] >= wall - tol, (f.pose[k], m.pose[k])
+
+
 # phase 2 on felix (seed 2): rays whose fast stop the mesh test refused — the fast
 # slab's Gilbert axis (REFINE) clears what the mesh test's own axis did not
 REFUSED = [[0.057032, -0.157697, -0.124609, -0.281329, 0.207379, 0.131841],  # L0 motor_block × end_plate
