@@ -6,7 +6,8 @@ Same pairs and rules as check(), so the verdict is check()'s; the type is a
 label only: 'collision' for a contact, 'clearance' for a pair closer than
 the margin. With err ({dq, ball, ratio}: space/error.py slack's) the joint ranges
 shrink by dq, and a mesh pair must keep its clearance over the error ball,
-cheapest certificate first: its last distance less its motion since, its
+cheapest certificate first: the fast ones below (a pair they clear is clear),
+then its last distance less its motion since, its
 slab along the last axis, the pieces' bound, the slab along the convex
 hulls' own axis; then the meshes' distance with a slab along the closest
 points; where that fails, the triangle trees decide (space/nbtree.py; {need}
@@ -22,10 +23,12 @@ was asked before (a remembered axis's own closure; the culprit's stop).
 
 fast (with err only): the bounds alone, no exact distance and no memory —
 the pieces' bound, the slab along the hulls' axis, then the triangle trees
-decide (space/nbtree.py least: the same verdict the mesh test reaches when
-it gets there). Every certificate is a lower bound, so a pose it passes the
-mesh test passes too (the one wall's inner side: host/safety.py); it reads
-nothing remembered, so its verdict is the pose's by construction.
+decide (space/nbtree.py least). Its Gilbert runs longer (REFINE) than the
+mesh test's own, so its slab can clear a pair the mesh test's axis cannot
+(phase 2 on felix: 23 of 300 ray stops); the mesh test therefore tries the
+fast certificates first, per pair, and a pose the fast test passes the mesh
+test passes by construction (the one wall's inner side: host/safety.py). It
+reads nothing remembered, so its verdict is the pose's by construction.
 """
 
 from __future__ import annotations
@@ -164,6 +167,8 @@ class Probe:
             base = np.where(C.is_self[order], 0.0, margin)  # joint >= 0 pairs: tabled, so not among them
             keep = far < base + D.pad[C.I[order]] + D.pad[C.K[order]]
             order, far = order[keep], far[keep]
+            keep = self._open(order, margin, D)  # the fast certificates first: what they clear is clear
+            order, far = order[keep], far[keep]
         else:
             far = np.full(len(order), -np.inf)
         far = dict(zip(order.tolist(), far))
@@ -190,15 +195,31 @@ class Probe:
             self._meshed[partners] = np.flatnonzero(~self.C.mount & ~tabled).astype(np.int64)
         return self._meshed[partners]
 
+    def _first(self, order, margin, D) -> int:
+        """Index into order of the first pair no fast certificate clears at its base, or -1."""
+        C = self.C
+        if margin not in self._base:
+            self._base[margin] = np.where(C.is_self, 0.0, margin)
+        return first(np.ascontiguousarray(order, np.int64), C.I, C.K, self._base[margin], D.R, D.t, D.rr, D.pad,
+                     D.c_whole, D.r_whole, D.H, D.off, D.pc, D.pr, D.pn, *D.T, GILBERT)
+
+    def _open(self, order, margin, D) -> np.ndarray:
+        """Which pairs of order the fast certificates leave open (a mask, order kept)."""
+        keep, s = np.zeros(len(order), bool), 0
+        while s < len(order):
+            j = self._first(order[s:], margin, D)
+            if j < 0:
+                break
+            keep[s + j] = True
+            s += j + 1
+        return keep
+
     def _bounded(self, order, margin, D):
         """The pairs by the bounds alone (fast, space/nbprobe.py): the first whose
         distance over the ball no lower bound puts at its base or more, or None."""
         C = self.C
-        if margin not in self._base:
-            self._base[margin] = np.where(C.is_self, 0.0, margin)
+        j = self._first(order, margin, D)
         base = self._base[margin]
-        j = first(order, C.I, C.K, base, D.R, D.t, D.rr, D.pad, D.c_whole,
-                  D.r_whole, D.H, D.off, D.pc, D.pr, D.pn, *D.T, GILBERT)
         if j < 0:
             return None
         i, k, kind = C.pairs[order[j]][:3]

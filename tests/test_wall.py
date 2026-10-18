@@ -81,3 +81,21 @@ def test_the_kinematic_gate_admitted_a_rod_in_its_motor_block_the_fast_one_stops
     assert any(p["d"] < -2 and "motor_block" in p["a"] and p["b"].endswith("rod/rod") for p in pairs)  # 2.7 mm deep
     f = _walk(space, to, FAST)
     assert -20 < f.pose[3] < -15 and f.stop["type"] == "bound", f.stop  # the clamps, near -17.9°
+
+
+# phase 2 on felix (seed 2): rays whose fast stop the mesh test refused — the fast
+# slab's Gilbert axis (REFINE) clears what the mesh test's own axis did not
+REFUSED = [[0.057032, -0.157697, -0.124609, -0.281329, 0.207379, 0.131841],  # L0 motor_block × end_plate
+           [-0.611887, 0.368768, 0.338164, -0.177074, 0.01917, 0.151747]]  # L4 × L5 rod_yoke clamps
+
+
+@pytest.mark.parametrize("d", REFUSED)
+def test_the_mesh_test_passes_what_the_fast_one_passed(space, d):
+    f = _walk(space, HOME + 260 * np.array(d), FAST)
+    assert f.stop is not None
+    fresh = Space(space.srv)
+    try:
+        fresh.reset()
+        assert fresh.check(f.pose, meshes=True) is None
+    finally:
+        fresh.close()
