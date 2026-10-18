@@ -47,6 +47,17 @@ def test_dynamics_match_the_js_model(dyn):
             assert rel(m["h"], js["h"]) < 4e-3, pose
 
 
+def test_the_loops_close_after_any_jump_between_the_motion_space_extremes(dyn, motion_space_json):
+    # a planner placed far away (a stream, then Go): Gauss–Newton from the last
+    # configuration missed yaw −57.9° -> y +124 mm; from home it closes
+    corners = [e["at"][k] for e in motion_space_json["extents"] for k in ("min", "max")]
+    for a in corners:
+        for b in corners:
+            dyn.place(np.array(a, float))
+            dyn.place(np.array(b, float))
+            assert np.abs(dyn.d.qpos[dyn.passive_adr]).max() <= np.pi  # no turns piled up on a free joint
+
+
 def test_minimum_jerk_rest_to_rest_peak_rate_at_mid_move():
     assert min_jerk(0) == (0, 0, 0) and min_jerk(1) == (1, 0, 0)
     assert min_jerk(0.5) == pytest.approx((0.5, 1.875, 0), abs=1e-12)

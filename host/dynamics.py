@@ -19,8 +19,9 @@ min-norm least squares by SVD),
     h = Tᵀ·(bias(q, v) − bias(q, 0) + M_tree·Ṫq̇),   Jc_o·(Ṫq̇)_o = −J̇c·v
 (J̇c·v from mj_jacDot). A configuration: the plate where the pose puts it,
 the cranks from the IK, the passive joints by Gauss–Newton on each loop
-from the last configuration (their branch, the gimbal's included, carries
-over; the cranks' is the pose-0 branch by name, balance/kin.py). Jq = dq/dx
+from the last configuration (their branch carries over; failing that, from
+home: a far jump may turn the gimbal over, which M, g, h do not see; the
+cranks' is the pose-0 branch by name, balance/kin.py). Jq = dq/dx
 (pose in SI: m, rad) from T's plate rows: the free joint's linear velocity
 is the pose's, its angular velocity (body frame) maps to the Euler rates
 through R and E (balance/kin.py euler_rates).
@@ -41,13 +42,14 @@ from balance.plant import ASSETS
 from balance.servo import load
 
 CLOSE_M = 1e-9  # loop closure, m and rad (the floor is ~1e-12: the MJCF's 12 digits vs rig.json)
+ITERS = 20  # Gauss–Newton steps from one start
 RCOND = 1e-10  # Jc_o's singular values below this (relative) are its null space
 
 
 def _solve(A: np.ndarray, B: np.ndarray) -> np.ndarray:
-    """X with A·X = B: A is square (6 weld rows for 6 joints a leg); LU where
-    it is regular, else the min-norm least squares (SVD: the singular gimbal's
-    co-spin gets no rate)."""
+    """X with A·X = B: A is square (6 weld rows for 6 joints a leg); LU (near
+    the gimbal's singularity: the large co-spin rate the mechanism has), and
+    where it is exactly singular the min-norm least squares (SVD)."""
     try:
         return np.linalg.solve(A, B)
     except np.linalg.LinAlgError:
@@ -86,21 +88,24 @@ class Dynamics:
         self.other = np.array([i for i in range(m.nv) if i not in set(self.crank)])
         self.tips = [(m.site(f"tip{i}").id, m.site(f"up{i}").id) for i in range(n)]
         self.center = self.ik.center * 1e-3
+        self.home = m.qpos0[self.passive_adr].copy()  # qpos0, the layout: every loop closed at pose 0
 
     # ---- configuration ----
     def _loops(self) -> tuple[np.ndarray, np.ndarray]:
         """(residual (6n,), Jc (6n, nv)) of the weld rows at the current qpos:
-        per leg the mount site's offset from its socket, then its small
-        rotation θ (R_mount·R_socketᵀ ≈ I + [θ]×), whose rate is ω_mount − ω_socket."""
+        per leg the mount site's offset from its socket, then its turn
+        R_mount·R_socketᵀ as 2·sin(φ/2)·axis (its quaternion's vector part,
+        w ≥ 0: zero only at φ = 0), whose rate at closure is ω_mount − ω_socket."""
         m, d = self.m, self.d
         mujoco.mj_kinematics(m, d)
         mujoco.mj_comPos(m, d)
         r, J = np.zeros(6 * self.n), np.zeros((6 * self.n, m.nv))
         pa, ra, pb, rb = (np.zeros((3, m.nv)) for _ in range(4))
+        quat = np.zeros(4)
         for i, (a, b) in enumerate(self.tips):
-            E = d.site_xmat[a].reshape(3, 3) @ d.site_xmat[b].reshape(3, 3).T
+            mujoco.mju_mat2Quat(quat, (d.site_xmat[a].reshape(3, 3) @ d.site_xmat[b].reshape(3, 3).T).ravel())
             r[6 * i:6 * i + 3] = d.site_xpos[a] - d.site_xpos[b]
-            r[6 * i + 3:6 * i + 6] = 0.5 * np.array([E[2, 1] - E[1, 2], E[0, 2] - E[2, 0], E[1, 0] - E[0, 1]])
+            r[6 * i + 3:6 * i + 6] = np.copysign(2.0, quat[0]) * quat[1:]
             mujoco.mj_jacSite(m, d, pa, ra, a)
             mujoco.mj_jacSite(m, d, pb, rb, b)
             J[6 * i:6 * i + 3], J[6 * i + 3:6 * i + 6] = pa - pb, ra - rb
@@ -118,18 +123,34 @@ class Dynamics:
         quat = np.zeros(4)
         mujoco.mju_mat2Quat(quat, pose_rotation(*pose[3:]).ravel())
         d.qpos[self.plate_q:self.plate_q + 7] = [*(self.center + np.asarray(pose[:3]) * 1e-3), *quat]
-        for _ in range(20):
-            r, J = self._loops()
-            if np.abs(r).max() < CLOSE_M:
+        for start in (d.qpos[self.passive_adr].copy(), self.home):  # far from the last pose: from home
+            d.qpos[self.passive_adr] = start
+            J = self._close()
+            if J is not None:
+                p = d.qpos[self.passive_adr]
+                d.qpos[self.passive_adr] = np.arctan2(np.sin(p), np.cos(p))  # free joints: no turns piled up
                 return q, J
-            # each loop on its own passive joints, all legs in one batched
-            # Gauss–Newton step (normal equations: 6 rows, 5 joints a leg)
-            A = J.reshape(self.n, 6, -1)[np.arange(self.n)[:, None], :, self.passive].transpose(0, 2, 1)
-            At = A.transpose(0, 2, 1)
-            d.qpos[self.passive_adr] -= np.linalg.solve(At @ A, (At @ r.reshape(self.n, 6, 1)))[..., 0]
         d.qpos[:] = before
         self._loops()
         raise ReachBoundary(f"pose {list(pose)}: the loops did not close")
+
+    def _close(self) -> np.ndarray | None:
+        """Close every loop on its own passive joints from where they are (Jc
+        there), or None: all legs in one batched Gauss–Newton step (6 rows, 5
+        joints a leg; the pseudo-inverse where a leg's step is singular)."""
+        d = self.d
+        for _ in range(ITERS):
+            r, J = self._loops()
+            if np.abs(r).max() < CLOSE_M:
+                return J
+            A = J.reshape(self.n, 6, -1)[np.arange(self.n)[:, None], :, self.passive].transpose(0, 2, 1)
+            At, rr = A.transpose(0, 2, 1), r.reshape(self.n, 6, 1)
+            try:  # the normal equations (16 µs); a batched pinv is 89
+                step = np.linalg.solve(At @ A, At @ rr)
+            except np.linalg.LinAlgError:
+                step = np.linalg.pinv(A) @ rr
+            d.qpos[self.passive_adr] -= step[..., 0]
+        return None
 
     # ---- dynamics ----
     def model(self, pose, qd=None) -> dict:
