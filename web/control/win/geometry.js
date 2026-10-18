@@ -75,15 +75,15 @@ export function stepped(b, w, h, view) {
 
 // The default layout, from what each shown window measures ({id, w, h}):
 // the left column (controls) and the right one (instruments) stacked from
-// under the top bar, the bottom row left to right from the left column's
+// `top` (under the top bar), the bottom row left to right from the left column's
 // edge, its last window (`fill`) as wide as the room left (at most its own
 // width, at least `min`: a view too narrow for it overlaps). -> {id: {x, y,
 // w?}} (w: a width the layout set)
-export function defaults(view, { left = [], right = [], bottom = [], fill = null, min = 200 }) {
+export function defaults(view, { left = [], right = [], bottom = [], fill = null, min = 200, top = TOP }) {
   const out = {};
-  let y = TOP;
+  let y = top;
   for (const b of left) { out[b.id] = { x: M, y }; y += b.h + G; }
-  y = TOP;
+  y = top;
   for (const b of right) { out[b.id] = { x: view.w - M - b.w, y }; y += b.h + G; }
   const lw = left.length ? Math.max(...left.map((b) => b.w)) : 0;
   let x = lw ? M + lw + G : M;

@@ -49,5 +49,7 @@ export async function boot(container, status, { coalesce = false } = {}) {
     }
     return sim.run(scenario, opts);
   };
-  return { v, parts, kin, collision, sim, simulate, catalog, rig, home, servo: servo?.params ?? null };
+  // crankLimits: each crank's range in the motion space (deg per leg, motion_space.json crank), null without one
+  return { v, parts, kin, collision, sim, simulate, catalog, rig, home, servo: servo?.params ?? null,
+    crankLimits: space?.crank ?? null };
 }

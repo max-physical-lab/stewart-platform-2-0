@@ -1,11 +1,10 @@
-// Power card (first of the controls, every mode; it never folds: Stop stays
-// in reach): the machine's power as the host reports it (frame host.power:
+// Power (first of the controls, every mode; Stop stays in every size): the machine's power as the host reports it (frame host.power:
 // the firmware's state, each drive's, the fault; host/firmware.py) and its
 // four commands — Enable, Release, Stop (E-stop: F7, braked and holding),
 // Clear (stall trips). Which ones a state takes is the firmware's rule
 // (can(), host/fwpower.py); the host refuses the rest anyway.
 // While the machine is not on, no mode drives it: the mode pills wait.
-import { button, buttons, card, el, note } from './ui.js';
+import { button, el, note } from './ui.js';
 
 export const CAN = {
   enable: ['off', 'stopped'], release: ['on', 'stopped', 'fault'],
@@ -34,36 +33,54 @@ export function powerView(p) {
   }
 }
 
-// send(msg): to the host (link.js).
-export function powerCard(send) {
-  // the sentence keeps three lines whatever the state (look/components.css .keep3): the cards below stay put
-  const state = el('span', { class: 'big' }, '–'), say = el('p', { class: 'hint keep3' }, '');
-  const legs = el('div', { class: 'legs' });
+// The Power window (the desk's, a card; it never collapses past its Stop:
+// small, the state, a dot per drive and Stop; medium, a cell per drive, the
+// sentence, and every command). Enable becomes Clear while a drive is
+// tripped and the host says a clear would take. send(msg): to the host (link.js).
+export function powerCard(desk, send) {
+  const word = el('span', { class: 'pword', 'data-c': 'also' }, '–');
+  const dots = el('span', { class: 'legdots', 'data-only': 's', 'data-c': 'also' });
+  const cells = el('div', { class: 'cells legs6', 'data-min': 'm' });
+  const say = el('p', { class: 'hint keep2', 'data-min': 'm' }, '');
   const status = note();
-  const act = (label, action, title, primary = false) =>
-    Object.assign(button(label, () => { status.set(''); send({ type: 'power', action }); }, primary), { title });
-  const btn = {
-    enable: act('Enable', 'enable', 'zero each drive where it stands, enable it, hold there', true),
-    release: act('Release', 'release', 'disable the drives at rest: the platform falls onto its stops'),
-    stop: act('Stop', 'stop', 'E-stop: brake every drive to rest (F7) and hold'),
-    clear: act('Clear', 'clear', 'clear a stall trip (0x3D): the drive re-enables in 1.4 s'),
+  const act = (label, action, title) => {
+    const b = button(label, () => { status.set(''); send({ type: 'power', action: b.dataset.action }); });
+    b.title = title;
+    b.dataset.action = action;
+    return b;
   };
-  btn.stop.classList.add('danger');
+  const enable = act('Enable', 'enable', 'zero each drive where it stands, enable it, hold there');
+  const release = act('Release', 'release', 'disable the drives at rest: the platform falls onto its stops');
+  const stop = act('Stop', 'stop', 'E-stop: brake every drive to rest (F7) and hold');
+  stop.classList.add('danger');
+  for (const b of [enable, release]) b.dataset.min = 'm';
+  const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 },
+    head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, release, stop), status.root] });
   let last = '';
 
   return {
-    root: card('Power', state, say, legs, buttons(...Object.values(btn)), status.root),
-    // host.power {state, drives, fault} | undefined (a host without power)
+    root: w.root,
+    // host.power {state, drives, fault, clearable} | undefined (a host without power)
     frame(p) {
-      const key = p ? `${p.state}|${p.drives.join()}|${p.fault}` : '';
+      const key = p ? `${p.state}|${p.drives.join()}|${p.fault}|${p.clearable}` : '';
       if (key === last) return;
       last = key;
       const v = p ? powerView(p) : { text: '–', tone: '', say: '' };
-      state.textContent = v.text;
-      state.className = `big ${v.tone}`;
-      say.textContent = say.title = v.say;
-      legs.replaceChildren(...(p?.drives ?? []).map((d, i) => el('span', { class: `leg ${d}`, title: d }, `L${i}`)));
-      for (const [a, b] of Object.entries(btn)) b.disabled = !p || !can(a, p);
+      word.textContent = v.text;
+      word.className = `pword ${v.tone}`;
+      word.title = say.textContent = say.title = v.say;
+      const drives = p?.drives ?? [];
+      cells.replaceChildren(...drives.map((d, i) => el('span', { class: `legcell ${d}`, title: d }, `L${i}`)));
+      dots.replaceChildren(...drives.map((d, i) => el('i', { class: d, title: `L${i} ${d}` })));
+      const clear = !!p && can('clear', p); // a tripped drive: the first button clears it
+      enable.textContent = clear ? 'Clear' : 'Enable';
+      enable.dataset.action = clear ? 'clear' : 'enable';
+      enable.title = clear ? 'clear a stall trip (0x3D): the drive re-enables in 1.4 s'
+        : 'zero each drive where it stands, enable it, hold there';
+      enable.disabled = !p || !can(enable.dataset.action, p);
+      enable.classList.toggle('primary', !enable.disabled);
+      release.disabled = !p || !can('release', p);
+      stop.disabled = !p || !can('stop', p);
     },
     failed: (msg) => status.set(msg, 'bad'),
   };

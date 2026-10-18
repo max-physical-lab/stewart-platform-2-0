@@ -2,17 +2,21 @@
 // (host/scripts.py, listed by hello.scripts) — a planned move home first,
 // then the trajectory streamed as written. Run / Stop are host commands;
 // loop runs it again once it has ended. The readout is the panels' (dash.js).
-import { button, buttons, checkbox, foldable, note, select, wide } from './ui.js';
+import { button, checkbox, el, note, select } from './ui.js';
 
 const LOOP_REST = 0.5; // s held at the end before a loop runs again
 
+// A window of the desk (a card): small, the script and Run / Stop; medium,
+// what it does and loop. Collapsed: its name, and whether it runs.
 // send(msg): to the host (link.js).
-export function scriptCard(send) {
+export function scriptCard(desk, send) {
   // state: idle | sent (Run sent, the host has not shown it yet) | running
   let scripts = {}, state = 'idle', mine = null; // mine: the script this page ran (only that one loops)
   const describe = note(), status = note();
   const pick = select('script', [], '', (n) => describe.set(scripts[n] ?? ''));
   const loop = checkbox('loop', false);
+  const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
+  describe.root.dataset.min = loop.root.dataset.min = 'm';
 
   function run() {
     state = 'sent';
@@ -26,8 +30,9 @@ export function scriptCard(send) {
   }
 
   return {
-    root: foldable('card', 'Script', 'stewart.script', wide(), pick.root, describe.root, loop.root,
-      buttons(button('Run', run, true), button('Stop', stop)), status.root),
+    win: desk.add({ id: 'script', kind: 'card', title: 'Script', sizes: ['s', 'm'], widths: { s: 240, m: 268 },
+      end: [mini], body: [pick.root, describe.root, loop.root,
+        el('div', { class: 'cells two' }, button('Run', run, true), button('Stop', stop)), status.root] }),
     // hello.scripts: name -> label
     configure(list) {
       scripts = list;
@@ -37,6 +42,8 @@ export function scriptCard(send) {
     // every frame: loop a finished script; a script stopped elsewhere is not ours to loop
     frame(f) {
       const s = f.host.script;
+      const m = s ? `${s.name} ${s.elapsed < 0 ? 'going home' : s.elapsed < s.T ? 'running' : 'done'}` : pick.get();
+      if (mini.textContent !== m) mini.textContent = m;
       if (state === 'sent') { if (s && s.elapsed < s.T) state = 'running'; return; }
       if (!s) { state = 'idle'; return; }
       if (s.name !== mine) { state = 'idle'; return; } // another page's run

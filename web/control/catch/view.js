@@ -1,7 +1,8 @@
 // The pitcher and Balance mode's catch: the pitcher card (every mode: aimed
 // drops), and in Balance its aim sketched in the scene, the ball's last
-// second of path, the Ball panel, the host's detection over the camera
-// window, and the words of a drop followed from release to caught or lost.
+// second of path, the Ball panel and the words of a drop followed from
+// release to caught or lost (the host's detection over the camera is the
+// Camera panel's: panels/camera.js).
 // Fed by the page's link (no transport here): hello(m) on every connect,
 // frame(f) on every frame. The ball itself and the host's estimate ring are
 // web/ball.js's (the page draws them in every mode).
@@ -17,13 +18,12 @@ import { makeTrail } from './trail.js';
 const JUDGE = { settle_mm: 5, landed_mm: 0.5, dwell: 0.5 };
 const FLYING = new Set(['falling', 'bouncing', 'catching', 'settling']);
 
-// sim(action, extra): the link's simulated-world action; right: the right
-// dock (the Ball panel goes on top, above Machine). The camera window (eyecam.js,
-// placed after the docks) comes later: useEye.
-export function makeCatch(app, { sim, right }) {
+// sim(action, extra): the link's simulated-world action; desk: the page's
+// windows (the Pitcher and Ball windows go on it); feed: the charts'.
+export function makeCatch(app, { sim, desk, feed }) {
   const center = app.rig.platform.center;
-  const aim = makeAim(app), trail = makeTrail(app.v), panel = makeBallDash(right);
-  let on = false, eye = null, world = null, judge = JUDGE, tiltMax = null, tracker = null;
+  const aim = makeAim(app), trail = makeTrail(app.v), panel = makeBallDash(desk, feed);
+  let on = false, world = null, judge = JUDGE, tiltMax = null, tracker = null, seen = null;
   let shot = null, dropH = null, radius = null, kind = null, simT = 0, state = { phase: 'ready' };
 
   const sketch = () => {
@@ -31,14 +31,14 @@ export function makeCatch(app, { sim, right }) {
     else aim.hide();
   };
   function reset() { tracker?.reset(); state = { phase: 'ready' }; trail.clear(); panel.reset(); sketch(); }
-  const card = pitcherCard(sim, {
+  const card = pitcherCard(desk, sim, app.rig.platform.radius, {
     onAim: (d) => { shot = d; sketch(); },
     onDrop: (d) => { dropH = d.height ?? null; tracker?.thrown(); state = { phase: 'falling' }; trail.clear(); sketch(); },
   });
 
   return {
     card,
-    useEye: (e) => { eye = e; },
+    ball: () => seen, // the last frame's ball on the plate {pos, gap, speed} | null
     // hello: {sim: {balls, kind, plateTop, drop?, landed_mm?, dwell?} | absent, balance: {target, settle?, tiltMax?}}
     hello(m) {
       world = m.sim ?? null;
@@ -54,7 +54,7 @@ export function makeCatch(app, { sim, right }) {
       on = o;
       panel.show(o);
       trail.show(o);
-      if (!o) { eye?.mark(undefined); trail.clear(); }
+      if (!o) trail.clear();
       sketch();
     },
     frame(f) {
@@ -66,11 +66,11 @@ export function makeCatch(app, { sim, right }) {
       const ball = s.ball && onPlate(s.ball.pos, s.world, center, world.plateTop, s.radius);
       const was = state.phase;
       state = tracker.feed(s.t, ball);
+      seen = ball && { ...ball, speed: state.speed };
       if (FLYING.has(was) !== FLYING.has(state.phase)) sketch();
       if (!on) return;
       trail.push(s.t, s.ball?.pos ?? null);
-      panel.update(s.t, ball && { ...ball, speed: state.speed }, h, h.tiltMax ?? tiltMax); // the ball's now (a kind change)
-      eye?.mark(h.cam ? h.cam.px ?? null : undefined); // no mark: a host that does not say, or no frame yet
+      panel.update(seen, h, h.tiltMax ?? tiltMax); // the ball's now (a kind change)
     },
     // the panel's words while a drop is followed, else the page's own (base)
     status(base) {

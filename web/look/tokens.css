@@ -64,6 +64,15 @@
   --red: #ef5b52;               /* limit, collision */
   --green: #6cc995;             /* ok */
   --panel-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  /* the six pose axes, one hue each (charts: target dashed, actual solid);
+     on the dark panels, then the same hues deep enough for the light cards */
+  --pose-x: #ef6b62; --pose-y: #5cc46a; --pose-z: #5b9cf0;
+  --pose-roll: #e8b23a; --pose-pitch: #d77bd0; --pose-yaw: #3cc2bb;
+  --pose-x-ink: #d64541; --pose-y-ink: #2f9e44; --pose-z-ink: #2f6fd6;
+  --pose-roll-ink: #b8860b; --pose-pitch-ink: #a8479f; --pose-yaw-ink: #178f89;
+  /* the six legs (cranks, drives) */
+  --leg0: #3987e5; --leg1: #e0703e; --leg2: #2bb585; --leg3: #d9a020; --leg4: #d96a93; --leg5: #9085e9;
+  --guide: #e0337a;             /* snap guides (control/win/desk.js) */
 
   /* kinds of component (look/kinds.css): control (cards: you set it, the
      accent as targets and commands are), observe (panels: you read it, sky

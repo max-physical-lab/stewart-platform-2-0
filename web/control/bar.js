@@ -1,77 +1,133 @@
-// Top pill bar of the user's control page: the control mode (one of
-// several) and view toggles. The theme pill flips light / dark: <html data-theme>
-// (look/tokens.css) is pinned only while the choice differs from the system's,
-// so choosing the system's look follows the system again. The pin is
-// remembered in this browser only (a convenience: the page works without it).
+// The control page's top bar (look/topbar.css): one system component, its
+// sections in a row — the name; SIM, the time scale (timescale.js: log,
+// never past what this computer runs, frame sim.rtMax, nor the host's
+// kMax); MODE, the host's (Auto | Manual); VIEW: Ghost, Show ▾ (what is
+// drawn: inspect.js's controls in a popover), Dark; WINDOW, how far back
+// every chart looks (chart/timeaxis.js); Reset layout; help. The theme is
+// pinned on <html data-theme> only while it differs from the system's, and
+// remembered in this browser (a convenience: it works without).
+import { sliderOf, spanOf, spanText } from './chart/timeaxis.js';
+import { LO, ceiling, cut, rateText, settle } from './timescale.js';
 import { el } from './ui.js';
 
 const KEY = 'stewart-control-theme';
 const store = {
   get: () => { try { return localStorage.getItem(KEY); } catch { return null; } },
-  set: (v) => {
-    try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch { /* private mode: not remembered */ }
-  },
+  set: (v) => { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch { /* private */ } },
 };
+const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+const HELP = 'SIM: simulated ÷ real time (log), up to what this computer runs (max) · drag ⠿ (top right) to move a '
+  + 'panel, hold Shift to snap · − / + (top left) resize it · drag the view to rotate, right-drag to pan, scroll to zoom '
+  + '· click a part for its name';
 
-// modes: [[id, label, title, group?]] (a run of one group, e.g. who sets the
-// target: Auto or Manual, sits in a capsule headed by its name);
-// toggles: [[id, label, title, initial]].
-// onMode(id) when a mode is chosen here (select); show(id) marks one chosen
-// elsewhere (another page) without it. onToggle(id, on) when a toggle is
-// flipped here; set(id, on) shows a state from elsewhere without it;
-// enable(id, on) greys a toggle out; lock(on) greys the mode pills out.
-export function makeBar(root, { modes, toggles, onMode, onToggle }) {
-  const pill = (label, title, onclick) => el('button', { class: 'pill', title, onclick }, label);
-  const modePills = new Map(modes.map(([id, label, title]) => [id, pill(label, title, () => select(id))]));
-  const modeRow = [];
-  for (const [id, , , group] of modes) {
-    const last = modeRow.at(-1);
-    if (!group) modeRow.push(modePills.get(id));
-    else if (last?.dataset.group === group) last.append(modePills.get(id));
-    else modeRow.push(el('div', { class: 'pill-group', role: 'group', 'aria-label': group, 'data-group': group },
-      el('span', { class: 'pill-label', 'aria-hidden': 'true' }, group), modePills.get(id)));
-  }
-  const mark = (id) => { for (const [k, p] of modePills) p.classList.toggle('on', k === id); };
-  function select(id) {
-    mark(id);
-    onMode(id);
-  }
+// modes: [[id, label, title, group]]; onMode(id) chosen here; onGhost(on);
+// onRate(k) (a timescale asked); feed: the charts' (its window); onReset:
+// the layout; show: nodes for the Show popover.
+export function makeBar({ modes, onMode, onGhost, onRate, feed, onReset, show }) {
+  const opt = (label, title, onclick) => el('button', { class: 'opt', title, onclick }, label);
+  const sec = (...c) => el('div', { class: 'sec' }, ...c);
 
-  const state = new Map(), toggleOf = new Map();
-  const togglePills = toggles.map(([id, label, title, initial], i) => {
-    const p = pill(label, title, () => flip(id, p));
-    if (i === 0) p.classList.add('gap');
-    state.set(id, initial);
-    toggleOf.set(id, p);
-    p.classList.toggle('on', initial);
-    return p;
+  // ---- SIM ----
+  const rate = el('input', { type: 'range', id: 'rate', min: LO, max: 2, step: 0.01, value: 0,
+    'aria-label': 'time scale (log2)' });
+  const rateOut = el('output', { id: 'rate-out' }, '–'), rateMax = el('span', { class: 'muted' }, '');
+  let kMax = null, top = 2, asked = null; // asked: what this page sent, until the frames carry it
+  const show_ = (k) => {
+    put(rateOut, rateText(k));
+    rateOut.classList.toggle('capped', Math.log2(k) >= top - 1e-6);
+  };
+  rate.addEventListener('input', () => { const v = settle(+rate.value, top); rate.value = v; show_(2 ** v); });
+  const ask = (v) => { asked = { k: 2 ** v, t: performance.now() }; onRate(2 ** v); };
+  let held = false; // a hand on the slider: frames do not move it
+  rate.addEventListener('pointerdown', () => { held = true; });
+  window.addEventListener('pointerup', () => { held = false; });
+  rate.addEventListener('change', () => ask(+rate.value));
+  rate.addEventListener('dblclick', () => { const v = Math.min(0, top); rate.value = v; show_(2 ** v); ask(v); });
+  const sim = sec(el('b', {}, 'SIM'), rate, rateOut, rateMax);
+  sim.title = 'simulated time ÷ real time (log scale). It stops at what this computer can run (max); '
+    + 'hatched: what a faster one would reach. Double-click: 1× (or as fast as it can)';
+
+  // ---- MODE ----
+  const pills = new Map();
+  const mode = sec(el('b', {}, 'MODE'));
+  let group = null;
+  for (const [id, label, title, g] of modes) {
+    if (group && g !== group) mode.append(el('span', { class: 'tick', title: `${group} | ${g}` }));
+    group = g;
+    const p = opt(label, `${g.toLowerCase()}: ${title}`, () => { mark(id); onMode(id); });
+    pills.set(id, p);
+    mode.append(p);
+  }
+  const mark = (id) => { for (const [k, p] of pills) p.classList.toggle('on', k === id); };
+
+  // ---- VIEW ----
+  let ghostOn = true;
+  const ghost = opt('Ghost', 'show the target pose', () => { ghostOn = !ghostOn; ghost.classList.toggle('on', ghostOn); onGhost(ghostOn); });
+  ghost.classList.add('on');
+  const pop = el('div', { class: 'sys showpop', hidden: '' }, ...show);
+  const showBtn = opt('Show ▾', 'what parts are drawn', () => {
+    pop.hidden = !pop.hidden;
+    showBtn.classList.toggle('on', !pop.hidden);
+    if (!pop.hidden) { const r = showBtn.getBoundingClientRect(); pop.style.left = `${Math.max(12, r.left)}px`; pop.style.top = `${r.bottom + 10}px`; }
   });
-  function flip(id, p) {
-    const on = !state.get(id);
-    state.set(id, on);
-    p.classList.toggle('on', on);
-    onToggle(id, on);
-  }
-
-  // theme: pinned choice, else the system's
+  const close = () => { pop.hidden = true; showBtn.classList.remove('on'); };
+  document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(e.target) && e.target !== showBtn) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   const doc = document.documentElement, system = window.matchMedia('(prefers-color-scheme: dark)');
   const dark = () => (doc.dataset.theme ? doc.dataset.theme === 'dark' : system.matches);
-  const show = () => theme.classList.toggle('on', dark());
   if (store.get() && (store.get() === 'dark') !== system.matches) doc.dataset.theme = store.get();
   else store.set(null); // a pin equal to the system's look: follow the system
-  const theme = pill('Dark', 'light / dark', () => {
+  const theme = opt('Dark', 'light / dark', () => {
     const want = dark() ? 'light' : 'dark';
-    if ((want === 'dark') === system.matches) delete doc.dataset.theme; // the system's: follow it
-    else doc.dataset.theme = want;
+    if ((want === 'dark') === system.matches) delete doc.dataset.theme; else doc.dataset.theme = want;
     store.set(doc.dataset.theme ?? null);
-    show();
+    paint();
   });
-  system.addEventListener('change', show);
-  show();
+  const paint = () => theme.classList.toggle('on', dark());
+  system.addEventListener('change', paint);
+  paint();
 
-  root.append(...modeRow, ...togglePills, theme);
-  return { select, show: mark, on: (id) => state.get(id),
-    set: (id, on) => { state.set(id, on); toggleOf.get(id).classList.toggle('on', on); },
-    enable: (id, on) => { toggleOf.get(id).disabled = !on; },
-    lock: (on) => { for (const p of modePills.values()) p.disabled = on; } }; // no mode while the machine is not on
+  // ---- WINDOW ----
+  const span = el('input', { type: 'range', id: 'span', min: 0, max: 1, step: 'any', value: sliderOf(feed.span()),
+    'aria-label': 'chart window' });
+  const spanOut = el('output', { id: 'span-out' }, spanText(feed.span()));
+  span.addEventListener('input', () => feed.setSpan(spanOf(+span.value)));
+  feed.onSpan((s) => put(spanOut, spanText(s)));
+  const win = sec(el('b', {}, 'WINDOW'), span, spanOut);
+  win.title = 'how far back every chart looks (1–60 s)';
+
+  const root = el('nav', { class: 'topbar sys' },
+    sec(el('h1', {}, 'Stewart 2.0')), sim, mode, sec(el('b', {}, 'VIEW'), ghost, showBtn, theme), win,
+    sec(opt('Reset layout', 'put every panel back where it started', onReset), opt('?', HELP, () => {})));
+  document.body.append(root, pop);
+  // a phone stacks the windows under the bar (look/desk.css --bar-h): however many rows it takes
+  new ResizeObserver(() => doc.style.setProperty('--bar-h', `${root.offsetHeight + 20}px`)).observe(root);
+
+  return {
+    root,
+    show: mark, // a mode chosen elsewhere (another page, the host)
+    lock: (on) => { for (const p of pills.values()) p.disabled = on; }, // no mode while the machine is not on
+    ghost: () => ghostOn,
+    // hello.sim: {kMax} | null (a real machine: no time scale)
+    configure(simInfo) {
+      kMax = simInfo?.kMax ?? null;
+      sim.hidden = !kMax;
+      if (!kMax) return;
+      rate.max = Math.log2(kMax);
+      asked = null;
+    },
+    // every frame of a simulation: k the session's timescale, rtMax its ceiling (null: not measured yet)
+    frame(k, rtMax) {
+      if (!kMax) return;
+      top = ceiling(kMax, rtMax);
+      rate.style.setProperty('--cut', `${cut(top, +rate.max).toFixed(1)}%`);
+      put(rateMax, rtMax == null ? '' : `max ${rateText(Math.min(kMax, rtMax))}`);
+      if (asked && (Math.abs(k - asked.k) < 1e-9 || performance.now() - asked.t > 2000)) asked = null;
+      if (held) return;
+      const want = Math.min(top, Math.log2(asked?.k ?? k));
+      if (Math.abs(+rate.value - want) > 1e-6) rate.value = want;
+      show_(2 ** want);
+    },
+    failedRate: () => { asked = null; },
+  };
 }

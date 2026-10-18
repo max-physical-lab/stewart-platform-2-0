@@ -1,17 +1,21 @@
-// Move card (Move mode): set the target with the sliders (the ghost moves,
-// the machine does not), then Go — the host plans a minimum-jerk move from
+// Move (Move mode, on the Target window's last row: pose.js tail): set the
+// target with the sliders (the ghost moves, the machine does not), then Go — the host plans a minimum-jerk move from
 // its current setpoint, at rest (host/plan.py), and runs it. One knob, speed: the
 // fraction of the fastest move the drives allow (100 % = the plan's T_min).
 // Go needs a target that was checked collision-free (the straight path between
 // is not checked); it checks first when the verdict is missing.
 import { num } from './readout.js';
-import { button, buttons, foldable, note, slider, wide } from './ui.js';
+import { button, el, note } from './ui.js';
 
 // running() -> the host is connected; go(target, speed) sends the move.
 export function movePanel({ running, go: send, getTarget, check }) {
   let verdict = null, pendingGo = false, plan = null;
-  const status = note(2), info = note(2); // live lines: Go's progress (or why not), its plan
-  const speed = slider({ label: 'speed', unit: '%', min: 5, max: 100, step: 5, value: 60, onInput: () => {} });
+  const status = note(1), info = note(1); // live lines: Go's progress (or why not), its plan
+  const range = el('input', { type: 'range', min: 5, max: 100, step: 5, value: 60,
+    title: 'speed: the share of the fastest move the drives allow' });
+  const out = el('output', {}, '60 %');
+  range.addEventListener('input', () => { out.textContent = `${range.value} %`; });
+  const speed = { get: () => +range.value };
 
   function go() {
     if (verdict === 'collides') { status.set('the target collides — move it first (see Collision)', 'bad'); return; }
@@ -24,7 +28,9 @@ export function movePanel({ running, go: send, getTarget, check }) {
   }
 
   return {
-    root: foldable('card', 'Move', 'stewart.move', wide(), speed.root, buttons(button('Go', go, true)), status.root, info.root),
+    // on the Target window's last row, then its two lines under it
+    tail: [el('label', { class: 'speed' }, range, out), button('Go', go, true)],
+    notes: [status.root, info.root],
     // collision verdict on the current target (inspect.js onResult)
     verdict: (v) => {
       verdict = v;

@@ -2,7 +2,7 @@
 // (OrbitControls, render on change, no loop), turning to a view (look:
 // eased, the view cube's, viewcube.js), home, focusing a point (a
 // collision), and keeping the model centered between the docks that float
-// over the canvas.
+// over the canvas (none: null, the control page's desk of windows).
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // Home: [az, el, dist] as viewer.view (az from +X toward +Y, deg; mm), about the first target.
@@ -72,7 +72,7 @@ export function orbit(v) {
 export function centerBetweenDocks(v, left, right, bottom) {
   const fit = () => {
     const w = window.innerWidth, h = window.innerHeight;
-    const covers = (d, size) => (w <= 640 || !d.childElementCount
+    const covers = (d, size) => (!d || w <= 640 || !d.childElementCount
       || getComputedStyle(d).display === 'none' ? 0 : size(d) + 12);
     const shift = (covers(left, (d) => d.offsetWidth) - covers(right, (d) => d.offsetWidth)) / 2;
     v.camera.setViewOffset(w, h, -shift, covers(bottom, (d) => d.offsetHeight) / 2, w, h);
