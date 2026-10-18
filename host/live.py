@@ -65,7 +65,7 @@ class Live:
                  background: bool = False):
         """`seed`: the machine (its magnets, clocks), its USB link and the world's hand, drawn from it;
         `background`: ways out certified off the session thread (host/certify.py)."""
-        self._out, self.ball = emit, ball  # rig: the server's read of rig.json; the machine is the plant's own (p.rig)
+        self.rig, self._out, self.ball = rig, emit, ball  # rig: the server's read (host/snapshot.py's); the machine plans on its plant's own
         self.inbox: queue.Queue = queue.Queue()
         self.k = 1.0
         self.cost = None  # this computer's wall s per simulated s of advancing (host/clock.py chunk), kept
