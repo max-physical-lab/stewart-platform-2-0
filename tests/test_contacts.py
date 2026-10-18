@@ -152,11 +152,12 @@ def test_the_gimbal_turns_on_its_own_joints(model, rig_json, catalog_json, glb_v
                 body, k = d.body(f"{role}{i}"), kin.index(role)
                 Rb, tb = body.xmat.reshape(3, 3), body.xpos
                 assert np.linalg.norm(tb / MM - x[k][1]) < 1e-6 and np.abs(Rb - x[k][0]).max() < 1e-9
-                for pid in g["bodies"][role]:
-                    if covering(names[pid]) != f"px_{role}{i}":
-                        continue
+                held = [pid for pid in g["bodies"][role] if covering(names[pid])]  # a spacer has none
+                assert held, (role, i)
+                for pid in held:
                     world = (glb_vertices[pid] @ x[k][0].T + x[k][1]) * MM
-                    assert outside(model, f"px_{role}{i}", (world - tb) @ Rb).max() <= TOL_MM * MM, (i, names[pid])
+                    px = covering(names[pid])  # one per half: px_rod_yoke_a<i>, …
+                    assert outside(model, px, (world - tb) @ Rb).max() <= TOL_MM * MM, (i, names[pid])
 
 
 RIDER = ("px_rod_yoke", "px_fork")  # the upper gimbal's proxies

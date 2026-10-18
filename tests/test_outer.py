@@ -73,6 +73,16 @@ def test_the_closest_point_on_triangles_is_exact():
     assert np.isclose(np.linalg.norm(closest(np.array([[0.5, 5.0, 0.0]]), tri[:1]) - [0.5, 5.0, 0.0]), 5.0)
 
 
+def test_searching_only_the_faces_a_point_sees_finds_the_same_point():
+    rng = np.random.default_rng(4)
+    pts = rng.normal(size=(200, 3)) * [30, 12, 5] + [180, -240, 35]
+    h = ConvexHull(pts)
+    tri = pts[h.simplices]
+    p = np.vstack([rng.normal(size=(300, 3)) * 40 + [180, -240, 35],  # outside and inside
+                   tri[:20].mean(axis=1)])  # on faces
+    assert np.abs(closest(p, tri, h.equations) - closest(p, tri)).max() < 1e-9
+
+
 def test_a_slab_of_normals_bounds_nothing():
     box = np.vstack([np.eye(3), -np.eye(3)])
     assert _bounded(box)
