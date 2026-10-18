@@ -201,6 +201,11 @@ class G474(Boot, Reads, Power):
             self._slots()
             self._rewake()
 
+    def idle_until(self) -> tuple[float, int]:
+        """(t, s): `step` does nothing but the plant step on a step before t (its wake, a frame
+        due off a bus) that ends before step s (the next read slot)."""
+        return min([self.wake, *(b.next for b in self.bus or ())]), self.slot_s
+
     def _events(self, t: float) -> None:
         p = self.p
         for b in self.bus or ():

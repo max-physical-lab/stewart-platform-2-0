@@ -122,6 +122,10 @@ class SimMachine:
     def step(self) -> None:
         self.fw.step()
 
+    def idle_until(self) -> tuple[float, int]:
+        """(t, s): nothing of the firmware's is due on a step before t that ends before step s."""
+        return self.fw.idle_until()
+
 
 def calibrate(plant: Plant, land, zero=None) -> Calibration:
     """The factory calibration (controller-g474.md §6 step 3), done once per

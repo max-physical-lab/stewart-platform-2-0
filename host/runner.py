@@ -8,9 +8,15 @@ With a `link` (host/usb.py, the live session) the host ticks on the PC's
 jittered schedule, its crank angles reach the machine over the USB pipe and
 it reads the status the G474 last sent that is in; without one (lumped
 runs, validation) as above: at once, the machine's now.
+`advance` hands the plant the steps nothing outside it is due on (no
+disturbance, host tick, link frame, firmware wake, bus frame, read slot or
+camera frame: each `due` as `step` checks it), to step in its own loop
+(balance/stepper.py), and steps the others here.
 """
 
 from __future__ import annotations
+
+import math
 
 from .host import Host
 from .machine import SimMachine
@@ -57,5 +63,17 @@ class Runner:
 
     def advance(self, t_end: float) -> None:
         """Step until the clock passes t_end (s)."""
-        while self.t <= t_end + 1e-12:
-            self.step()
+        end = t_end + 1e-12
+        while self.t <= end:
+            self._idle(end)
+            if self.t <= end:
+                self.step()
+
+    def _idle(self, end: float) -> None:
+        """The plant's own steps up to the first one something else is due on."""
+        link, cam = self.link, self.sensor
+        t_fw, s_fw = self.machine.idle_until()
+        pre = min(t_fw, self.next - 1e-12, self.events[0][0] if self.events else math.inf,
+                  math.inf if link is None else link.wake)
+        post, ready = (math.inf, math.inf) if cam is None else cam.idle_until()
+        self.machine.plant.run(s_post=s_fw, pre=pre, end=end, post=post, ready=ready)
