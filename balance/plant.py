@@ -118,8 +118,7 @@ class Plant:
         self.wrench = np.zeros(6)  # N, N·m (world) on the platform about its center: a disturbance
         self.s, self.alpha = 0, np.zeros(self.n)
         self.load = np.zeros(self.n)  # peak |α|/ceiling per drive since take_load()
-        # DETENT, DETENTS, FRICTION, OMEGA_C read here, once
-        self._stepper = Stepper(self, self.bank, (DETENT, DETENTS, FRICTION, OMEGA_C)) if fast else None
+        self._stepper = Stepper(self, self.bank, (DETENT, DETENTS, FRICTION, OMEGA_C)) if fast else None  # read once
         self._forward()
 
     @property
@@ -169,15 +168,11 @@ class Plant:
 
     def step(self) -> None:
         """One servo step: drives, air drag, physics."""
-        if self._stepper is None:
-            self.step_py()
-        else:
-            self.run(self.s + 1)
+        self.step_py() if self._stepper is None else self.run(self.s + 1)
 
     def run(self, s_stop: int = BIG, **limits) -> float | None:
-        """Steps up to s_stop, a limit (balance/stepper.py Stepper.run: the caller's next event)
-        or the end of a step a drive's Python callback ran in (-> the firmware's wake); none for
-        a Python plant."""
+        """Steps up to s_stop, a limit (balance/stepper.py Stepper.run: the caller's next event) or the end
+        of a step a drive's Python callback ran in (-> the firmware's wake); none for a Python plant."""
         if self._stepper is None:
             return None
         if (s := self._stepper.run(self.s, s_stop, **limits)) != self.s:
@@ -228,6 +223,8 @@ class Plant:
             self.run(end=end) if self._stepper else self.step()
 
     def _forward(self) -> None:
+        if self._stepper:
+            self._stepper.open()  # its gated pairs are for the configurations it bounds (balance/gate.py)
         mujoco.mj_forward(self.m, self.d)
         self.synced = True
 
