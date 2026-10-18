@@ -39,6 +39,10 @@ class Gate:
     def close(self) -> None:
         self._set(closed=True)
 
+    def poke(self) -> None:
+        """Nothing changed but a parked thread should look again (a command it takes while paused)."""
+        self._set()
+
     @property
     def open(self) -> bool:
         return self.closed or (self.watched and not self.paused)
@@ -55,14 +59,14 @@ class Gate:
         return False
 
 
-# taken while paused (applied on Resume, before any simulated time passes): the timescale, Stop,
-# Release, a script's Stop; the rest is refused (nothing moves to act on it)
+# taken while paused (applied at once by the parked thread: no simulated time passes): the timescale,
+# Stop, Release, a script's Stop; the rest is refused (nothing moves to act on it)
 TAKEN = {("sim", "timescale"), ("power", "stop"), ("power", "release"), ("stopScript", None)}
 
 
 def admit(live, msg, page) -> bool:
     """Whether a page's command goes to the session's inbox. Pause and Resume act here, at once
-    (the session thread may be parked); while paused only TAKEN goes, the rest is refused."""
+    (the session thread may be parked); while paused only TAKEN goes (the caller pokes the gate), the rest is refused."""
     kind = msg.get("type") if isinstance(msg, dict) else None
     act = msg.get("action") if isinstance(msg, dict) else None
     gate = live.gate
