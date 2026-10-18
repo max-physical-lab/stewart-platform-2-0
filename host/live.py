@@ -85,8 +85,14 @@ class Live:
         self.thread.start()
 
     def stop(self) -> None:
+        """Stop the session thread and wait for it: past this, no plant of this
+        session steps (a timeout here once left a stopped session simulating
+        on). A chunk or a rebuild in flight finishes first: seconds; with an
+        inline certifier (background=False: tests, recordings) a way out being
+        walked too (4–16 s), the server's runs in the background."""
         self._stop.set()
-        self.thread.join(timeout=2)
+        if self.thread.is_alive():
+            self.thread.join()
         self.certifier.close()
 
     def command(self, msg, page=None) -> None:
