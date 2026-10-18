@@ -46,7 +46,7 @@ design/（node CLI，用 web/ 的 kin/collide/motion/sim；頁面只用 kin 畫�
    variant.mjs 設計變體（頂板 r、β；曲柄延伸 e）· evaluate.mjs 約束地圖 + Jacobian · fullmodel.mjs 全模型指標（剛性、加速度、速度、重力、解析度）
    study.mjs 平行掃描（碰撞覆蓋 + 全模型；--home-only 快速找碰撞門檻）· threshold.mjs 每個 (e, r) 二分最小無碰撞 β
    select.mjs 合併 study、Q = J·s_min² 排序與 Pareto · plot_study.py 圖（學術格式）· cli.mjs 共用的範圍參數解析
-   mech.mjs、sim.mjs：JS 版的傳動力學與模擬情境——npm 已改走 mech/（tests/test_mech_mech.py 比對 mech.json），sim.mjs 只剩 --design 用，隨 JS 移除
+   mech.mjs、sim.mjs：JS 版的傳動力學與模擬情境——npm 已改走 mech/（tests/test_mech_mech.py 比對 mech.json），sim.mjs 只剩設計變體的推力比較用（plots --compare：同一模擬器跑每個設計，含建好的分身），隨 JS 移除
 space/（Python 動作空間：主機的安全閘、資產、設計檢查的唯一判定，見〈動作空間的 Python 實作〉）
    scene.py GLB 直讀 · ik.py + nbgeom.py numba 核心 · kin.py、platform.py IK 分支追蹤、零件擺位 · pairs.py、tritri.py、collide.py coal 精確網格碰撞 + 間隙 · depth.py 互穿深度（下界） · limits.py 關節表 · error.py、drift.py、probe.py 操作誤差下的證明 · kinematic.py、space.py walk/path/slice · extent.py、home.py、pipeline.py 極值與 home · symmetry.py 機器的 至多 6 個對稱、explore.py 隨機樹、reseed.py 從對稱像再爬 · trajectory.py 模擬軌跡過碰撞器（接觸對的放開測試） · oracle.py、parity.py 獨立驗證與對 JS 的閘 · jsjson.py JS 的數字與 JSON 格式（簽章、檔案逐位元相同）
 mech/（Python）

@@ -30,4 +30,3 @@ def summary(name: str, res: dict) -> dict:
         "torqueLimit": round(res["saturation"], 4),
         "gravityCrankMax": round(float(np.abs([r["gravity"] for r in L]).max()), 4),
     }
-

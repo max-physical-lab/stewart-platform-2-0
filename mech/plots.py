@@ -13,8 +13,9 @@ about the current home (web/assets/motion_space.json; a sim records it):
 (up to 6), sim_push{,Tilt}_rate800<TAG>; TAG = _r<r>_b<beta>_e<e>[_R<radius>] from
 `node design/sim.mjs --design r,beta,e[,radius] push:rate=800 pushTilt:rate=800`
 (web/sim's rigid model: a design variant has no machine yet), empty = the built
-twin (`npm run sim -- push:rate=800 pushTilt:rate=800`; like for like with the variants: the same design/sim.mjs without --design). Legends use the design
-the sim recorded (or the tag).
+twin from the same simulator (`node design/sim.mjs push:rate=800 pushTilt:rate=800`:
+it overwrites mech.sim's file of that name; a mix is refused). Legends use the
+design the sim recorded (or the tag).
 """
 
 from __future__ import annotations

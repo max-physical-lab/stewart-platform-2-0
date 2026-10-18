@@ -49,7 +49,8 @@ class RecordedPlant(Plant):
             self.servo_p.update(amax=fixed["tau_max"] / j0, pacc=fixed["p_acc_W"] / j0, pbrk=fixed["p_brk_W"] / j0)
             self.drive = drive(self.rig, j0)
             self.m.dof_armature[self.a_dof] = self.drive["inertia"]
-            mujoco.mj_setConst(self.m, self.d)  # the constraints' softness follows the new armature
+            mujoco.mj_setConst(self.m, self.d)  # the constraints' softness follows the new armature (resets
+            # qpos to qpos0: the plant is still at pose 0 here)
             self._forward()
         self.stats_from = np.inf
         self.lo, self.hi, self.ld = np.full(self.n, np.inf), np.full(self.n, -np.inf), np.zeros(self.n)

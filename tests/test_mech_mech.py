@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from mech.mech import mech_json
+from space.jsjson import stringify
 from tests.conftest import ROOT, _built
 
 
@@ -29,11 +30,11 @@ def both():
     _built("joint_limits.json", "npm run limits")
     out = subprocess.run(["node", str(ROOT / "design" / "mech.mjs"), "--stdout"], capture_output=True, text=True)
     assert not out.returncode, out.stderr
-    return json.loads(json.dumps(mech_json())), json.loads(out.stdout)
+    return json.loads(stringify(mech_json())), json.loads(out.stdout)
 
 
 def test_mech_json_matches_js(both):
-    # measured: <= 1e-9 relative on every number (the FD dynamics' IK roundoff)
+    # measured: <= 1.9e-11 relative on every number (the FD dynamics' IK roundoff); the file itself is JSON.stringify's
     py, js = both
     worst = 0.0
     for path, a, b in _walk(py, js):

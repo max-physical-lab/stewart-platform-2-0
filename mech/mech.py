@@ -35,6 +35,7 @@ from design.fullmodel import MOTOR_RPM  # smooth-motion limit; loaded curve unkn
 from design.method.poses import reach_poses
 from design.variant import built_extension
 from space.collide import Collider
+from space.jsjson import pretty
 from space.kin import DEG
 from space.limits import Limits
 from space.platform import Platform
@@ -52,7 +53,8 @@ RPM = 2 * math.pi / 60
 def capability(s: dict, N: float, mech, tau_motor: float) -> tuple[np.ndarray, np.ndarray]:
     """(acceleration, speed) limits per task axis at sample s with ratio N."""
     eta, gr = math.sqrt(mech.efficiency), mech.groups
-    D = eta ** 2 * N ** 2 * (mech.rotor_inertia + gr["motor"] + gr["belt1"]) + eta * N * (gr["intermediate"] + gr["belt2"])
+    D = (eta ** 2 * N ** 2 * (mech.rotor_inertia + gr["motor"] + gr["belt1"])
+         + eta * N * (gr["intermediate"] + gr["belt2"]))
     M = s["Mmech"] + D * np.eye(len(s["g"]))
     tau_lim, w_lim = mech.efficiency * N * tau_motor, MOTOR_RPM * RPM / N
     c, g = M @ s["Jq"], s["g"][:, None]  # column k: c for task axis k
@@ -72,7 +74,8 @@ def _arms(rig: dict, st) -> list:
         U = st.mounts[0][i] @ np.asarray(leg["upper"], float) + st.mounts[1][i]
         u = U - L
         n, r = math.hypot(*u), L - np.asarray(leg["pivot"], float)
-        out.append({"arm": float(np.cross(r, u) @ A) / n * 1e-3, "u": u / n, "L": L, "along": float(u @ A) / n})
+        arm = np.float64(np.cross(r, u) @ A) / n * 1e-3  # numpy: 0 at a dead point makes forces inf (JS: Infinity)
+        out.append({"arm": arm, "u": u / n, "L": L, "along": float(u @ A) / n})
     return out
 
 
@@ -96,6 +99,7 @@ def samples(rig: dict, dyn: Dynamics, P: Platform, poses) -> tuple[list, int]:
 
 
 def mech_json(scene=None) -> dict:
+    """mech.json's content (numbers as computed: write it with space/jsjson.py, not json.dumps)."""
     scene = scene or load_scene()
     rig = scene.rig
     servo = json.loads((ASSETS / "servo.json").read_text())["params"]
@@ -151,8 +155,8 @@ def mech_json(scene=None) -> dict:
 def main() -> None:
     res = mech_json()
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "mech.json").write_text(json.dumps(res, indent=1))
-    print(json.dumps({k: v for k, v in res.items() if k != "sweep"}, indent=1))
+    (OUT / "mech.json").write_text(pretty(res))  # JSON.stringify's: a non-finite number is null
+    print(pretty({k: v for k, v in res.items() if k != "sweep"}))
 
 
 if __name__ == "__main__":

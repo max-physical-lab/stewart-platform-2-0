@@ -45,6 +45,13 @@ from .simsummary import summary
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS, OUT = ROOT / "web" / "assets", ROOT / "design" / "out"
 KEYS = ("rate", "speed", "acc", "J0", "fill", "skew")
+CHECKS = (  # key, valid, what it wants: every option checked before any run
+    ("rate", lambda x: 0 < x <= 1e4, "0 < rate <= 10000 Hz (the plant step)"),
+    ("speed", lambda x: x > 0, "speed > 0 RPM"),
+    ("acc", lambda x: x == int(x) and 0 <= x <= 255, "an integer 0–255"),
+    ("J0", lambda x: x > 0, "J0 > 0 g·cm²"),
+    ("skew", lambda x: x == int(x) and x >= 0, "a seed: an integer >= 0"),
+)
 LOG = 1e-3  # s, log period
 PRE = 0.3  # s logged before the script: the tail of the host's move home (the script starts as it ends)
 ABS0_SEED = 0  # the machine's magnets: host/simulate.py's Live(seed=0)
@@ -69,11 +76,7 @@ def parse(arg: str) -> tuple[str, dict, str]:
         if k not in KEYS or not math.isfinite(val):
             raise SystemExit(f"bad option {x}")
         opts[k] = val
-    for k, ok, want in (("rate", lambda x: 0 < x <= 1e4, "0 < rate <= 10000 Hz (the plant step)"),
-                        ("speed", lambda x: x > 0, "speed > 0 RPM"), ("acc", lambda x: x == int(x) and 0 <= x <= 255,
-                                                                      "an integer 0–255"),
-                        ("J0", lambda x: x > 0, "J0 > 0 g·cm²"), ("skew", lambda x: x == int(x) and x >= 0,
-                                                                  "a seed: an integer >= 0")):
+    for k, ok, want in CHECKS:
         if k in opts and not ok(opts[k]):
             raise SystemExit(f"{arg}: {k} {number(opts[k])}: want {want}")
     if "fill" in opts:
@@ -114,7 +117,8 @@ def simulate(rig: dict, home: list, name: str, opts: dict, model: Dynamics) -> d
             row["wrench"] = p.wrench.tolist()
         log.append(row)
     wall = time.perf_counter() - t0
-    machine = {"model": "mech.sim", "seed": seed, "rate": rate, "speed": opts.get("speed", RPM_MAX), "acc": int(opts.get("acc", 0)),
+    machine = {"model": "mech.sim", "seed": seed, "rate": rate, "speed": opts.get("speed", RPM_MAX),
+               "acc": int(opts.get("acc", 0)),
                "j0": p.j0, "drives": [list(c) for c in run.clocks], "f5Timer": list(run.tim)}
     cost = {"steps": p.s, "wallS": wall, "buildS": t0 - t_build, "modelS": t_model,
             "usPerStep": 1e6 * (wall - t_model) / p.s, "plantUsPerStep": 1e6 * p.wall / p.s}
