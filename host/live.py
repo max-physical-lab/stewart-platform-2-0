@@ -40,6 +40,7 @@ from .motion import Motion, as_pose
 from .plan import RPM_MAX, plan_move
 from . import clock, report, world
 from .runner import Runner
+from .usb import Link
 from .safety import Safety
 from .scripts import SCRIPTS, ScriptRun
 
@@ -57,11 +58,12 @@ LANDING = 1.5  # s an unpowered machine is left to fall onto its stops before it
 class Live:
     rate, spec = RATE, SPEC
 
-    def __init__(self, rig: dict, emit, ball: str = "golf", powered: bool = False):
+    def __init__(self, rig: dict, emit, ball: str = "golf", powered: bool = False, seed=None):
+        """`seed`: the machine (its magnets, clocks), its USB link and the world's hand, drawn from it."""
         self.rig, self._out, self.ball = rig, emit, ball
         self.inbox: queue.Queue = queue.Queue()
         self.k = 1.0
-        self.rng = np.random.default_rng()
+        self.rng = np.random.default_rng(seed)
         self.motion: Motion | None = None
         self.safety: Safety | None = None  # the motion space (a node process): started once
         self.lags, self.landed = {}, {}  # per ball: the fitted lag; the state an unpowered machine falls to
@@ -113,7 +115,8 @@ class Live:
             machine = SimMachine(p, speed=RPM_MAX, cal=self.cal, tim=tim)
         host = Host(p.rig, RATE)
         sensor = Sensor(p)
-        runner = Runner(host, machine, sensor)
+        link = Link(np.random.default_rng(self.rng.integers(2**63)), (tim[0], p.t + tim[1]), machine.status())
+        runner = Runner(host, machine, sensor, link=link)  # the PC's tick and USB as on the real machine
         motion = self.motion or Motion(self.rig, RATE)  # its models take a second: kept
         if self.safety is None or self.safety.space.srv.signature != p.signature:  # npm run space since: anew
             old, self.safety = self.safety, Safety(p.signature)  # refuses a plant built for another space

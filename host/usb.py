@@ -1,0 +1,110 @@
+"""The PC ↔ G474 USB link and the PC's own tick (docs/hardware/controller-g474.md
+§5: the PC sends six crank angles every tick, the G474 its reads every F5
+timer tick): what host/runner.py puts between the host and the machine in
+the live session. Lumped runs (validation, scenarios) go without it, as
+before: the host's frame reaches the firmware on its own step, the status
+it reads is the machine's now.
+
+Each way is one pipe, in order (a bulk endpoint): a frame sent at t arrives
+at t + LATENCY (USB full speed: it waits for its 1 ms frame) and after the
+one before it; now and then one is LATE (a PC that did not get to its
+write: every frame behind it waits too) or lost (DROP). The PC's tick
+fires TICK_JITTER (σ) off its schedule, now and then TICK_LATE behind it.
+Every number is ASSUMED (nothing measured yet: the PC, its OS and the
+G474's USB stack are not chosen). Seeded: `rng`. Random draws come in
+blocks (no generator call per frame); nothing runs on a step with nothing
+due (`wake`).
+"""
+
+from __future__ import annotations
+
+import math
+from collections import deque
+
+import numpy as np
+
+LATENCY = (0.125e-3, 1.0e-3)  # s: least, + up to one 1 ms USB frame (ASSUMED)
+LATE = (1e-3, 1e-3, 5e-3)  # per frame: probability, extra s from–to (ASSUMED: an OS hiccup)
+DROP = 1e-4  # per frame: lost (ASSUMED)
+TICK_JITTER = 30e-6  # s, σ of the PC's tick about its schedule (ASSUMED)
+TICK_LATE = (1e-3, 0.3e-3, 2e-3)  # per tick: probability, extra s from–to (ASSUMED)
+BLOCK = 4096  # draws per refill
+
+
+class Draws:
+    """Uniform [0, 1) draws, a block at a time."""
+
+    def __init__(self, rng: np.random.Generator):
+        self.rng, self.k, self.u = rng, BLOCK, np.empty(0)
+
+    def __call__(self) -> float:
+        if self.k == BLOCK:
+            self.u, self.k = self.rng.random(BLOCK), 0
+        self.k += 1
+        return float(self.u[self.k - 1])
+
+
+class Pipe:
+    """One way of the link: frames in order, each LATENCY (+ LATE) after its send."""
+
+    def __init__(self, u: Draws):
+        self.u, self.q = u, deque()
+        self.last = -math.inf  # the last frame's arrival: the next cannot pass it
+        self.next = math.inf  # the first frame in flight arrives then
+        self.sent = self.lost = self.late = 0
+
+    def put(self, t: float, item) -> None:
+        self.sent += 1
+        if self.u() < DROP:
+            self.lost += 1
+            return
+        a = t + LATENCY[0] + LATENCY[1] * self.u()
+        if self.u() < LATE[0]:
+            self.late += 1
+            a += LATE[1] + (LATE[2] - LATE[1]) * self.u()
+        self.last = max(self.last, a)
+        self.q.append((self.last, item))
+        self.next = self.q[0][0]
+
+    def take(self, t: float) -> list:
+        """The frames in by t, in order."""
+        out = []
+        while self.q and self.q[0][0] <= t:
+            out.append(self.q.popleft()[1])
+        self.next = self.q[0][0] if self.q else math.inf
+        return out
+
+
+class Link:
+    """The PC's tick and the two pipes. `report` (period, first t): when the
+    G474 sends its reads (its F5 timer); `status` the first it sent."""
+
+    def __init__(self, rng: np.random.Generator, report: tuple[float, float], status):
+        self.u = Draws(rng)
+        self.down, self.up = Pipe(self.u), Pipe(self.u)
+        self.period, self.report_t = report
+        self.status = status  # the newest the host has
+        self.wake = min(self.report_t, self.down.next)
+
+    def tick(self, scheduled: float, last: float) -> float:
+        """When the PC's tick scheduled at `scheduled` runs (after the one at `last`)."""
+        g = math.sqrt(-2 * math.log(1 - self.u())) * math.cos(2 * math.pi * self.u())  # normal (Box–Muller)
+        t = scheduled + TICK_JITTER * g
+        if self.u() < TICK_LATE[0]:
+            t += TICK_LATE[1] + (TICK_LATE[2] - TICK_LATE[1]) * self.u()
+        return max(t, last + 1e-6)
+
+    def pump(self, t: float, machine) -> None:
+        """At t: the PC's frames that are in go to the machine; its report, if due, onto the wire."""
+        for q in self.down.take(t):
+            machine.send(q)
+        if t >= self.report_t:
+            self.report_t += self.period
+            self.up.put(t, machine.status())
+        self.wake = min(self.report_t, self.down.next)
+
+    def read(self, t: float):
+        """The newest status in by t (the host's view of the machine)."""
+        for st in self.up.take(t):
+            self.status = st
+        return self.status

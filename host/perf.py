@@ -47,7 +47,7 @@ def _tick_us(seconds: float) -> float:
 
 
 def _live_rate(seconds: float) -> float:
-    live = Live(json.loads((ASSETS / "rig.json").read_text()), lambda msg: None, powered=True)
+    live = Live(json.loads((ASSETS / "rig.json").read_text()), lambda msg: None, powered=True, seed=SEED)
     try:
         t0, s0 = time.perf_counter(), live.plant.t
         live.runner.advance(s0 + seconds)
