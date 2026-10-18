@@ -8,9 +8,10 @@ from a fixed seed):
 - live: simulated s per CPU s of a powered live session (host/live.py:
   host, machine, USB link, camera; the wall-clock pacing left out) holding
   pose 0.
-Times are this process's CPU time (time.process_time), not wall time: on a
-shared, busy computer wall time swings by 2× while CPU time holds within
-a few %.
+Times are this process's CPU time (time.process_time), not wall time. On a
+busy computer both swing: wall time by 2× or more, CPU time by 1.5–4×
+(macOS moves the work to slower cores). Compare runs made side by side, on
+one computer (best of several), or the shares (host/perfsplit.py).
 """
 
 from __future__ import annotations

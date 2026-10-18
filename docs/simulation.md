@@ -66,7 +66,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 | 項目 | 內容 |
 |---|---|
 | 驅動 | `balance/drive.py`：每顆一個虛擬 SERVO42D（`docs/hardware/servo42d-model.md` 與 protection bench 的實測行為）＝擬合的 vFOC 串級（`balance/servo.py`，DT 1e-4 s；MuJoCo 步長設成同一個 DT）＋驅動器自己的邏輯：F5 經各自的延遲 td（1.7–2.8 ms），其他指令在服務時（0.65 ms）生效，依序；F5（跳脫中丟棄；F3 失能時也丟，假設）、F3 使能／失能（運轉中失能被拒；跳脫中使能無效；使能在現位、清掉的落後平移指令座標 Δ）、F7 約 0.1 s 煞停後保持（比它早送、還在延遲中的 F5 作廢：幀依到達順序生效，假設）、0x92 歸零（Δ = −0x39）、0x3D（解除跳脫旗標，1.32 s 後在現位自動使能、Δ 平移凍結的 0x39；+215–315 ms 失聰但照收）；監視器 0x9D（\|0x39\| 超過門檻持續 W → 失能、軸放鬆、0x39 凍結、**鎖存到 0x3D**）與 0x98（本顆沒有任何幀 → 現位硬停、保持使能、丟棄目標），各自一幀設定、都會回覆（`set_stall`、`set_silence`）：0x9D 寫進 flash，送出到回覆 5.4 ms（實測；模型裡是服務後 4.75 ms 回覆、加上一般回覆的 0.65 ms，這個拆法是 ASSUMED），期間不服務任何幀（照收、排隊，prot §5）；0x00 讀回（`stall_config`）；新驅動器出廠值是關（ASSUMED：每個 plant 的驅動器都是全新的，所以每次冷開機都要寫）；讀數 0x31／0x35（單圈絕對角，不受 0x92 與 Δ 影響）／0x39（= 實際 − 參考，目標領先時為負）。未建模（檔頭列出）：重新使能的 1.5–4° 抖動、0x9D 額外 19 ms 偵測延遲、讀數量化、acc > 0 的超速追趕（K3）。兩種時序：lumped（驗證過的模型：F5 延遲 td、其他 SERVICE）；clocked（即時機器：幀從 `balance/can.py` 的匯流排到達後排隊，每顆自己的 0.995 ms tick 服務一幀（C1，讀取也算），F5 在送出後 1.7–2.7 ms 生效（依 tick 相位，K7；同匯流排第二顆再晚 0.24 ms），0x3D 後失聰窗內不服務）。→ 馬達轉矩 J0·α → crank 關節（gear η·N）；轉子等的反射慣量是 armature。失能時沒有轉矩，曲柄由負載反驅（加上佔位的定位力矩與摩擦）。`Plant(powered=False)`：驅動器開機時失能（實機上電的狀態） |
-| CAN | `balance/can.py` + 時鐘化的 drive（`clock`）：三條 FDCAN + VP230（500 kbps，每條一對腿：0–1、2–3、4–5），幀長 (47 + 8n) bit × 1.1（F5 0.244 ms、讀取請求 0.139 ms；每個讀取、設定各自一幀，位元組數照手冊：請求 2、0x31／0x35 回覆 8、0x3A／0x3E 回覆 3、0x00 讀 3 → 7、0x9D 7 → 3、0x98 6 → 3），同一條依序送（FIFO），三條並行；回覆走同一條線。每顆馬達自己的時鐘：每 0.995 ms tick（±0.5 % 時脈偏差、相位隨機，ASSUMED 分佈）只服務一個本 ID 幀（C1，讀取也算），F5 在服務 tick 後 dead = td − 0.244 − tick/2 才起步，所以平均延遲 = 擬合的 td（分解是 ASSUMED：bench 只量到總和）；0x3D 後的失聰窗內不服務；等待服務的幀放在每顆的 RX FIFO（深 6：bench 依序服務過 6 幀深、更深沒測，上限 ASSUMED；滿了就丟最新到的那幀（ASSUMED：比 G474 硬體的 3 格深，是軟體佇列，丟法照 bxCAN／FDCAN 非覆寫模式），線上照樣 ACK，驅動器看不到、也不算 0x98 的心跳（ASSUMED），`dropped` 計數；測試：10 個請求連發只服務前 6 個；800 Hz F5 + 100 Hz 讀取串流 2 s 一幀都沒丟）。即時 session 用時鐘化的 drive（`firmware.py` 走匯流排、讀取一問一答、最多一個未回請求）；其餘（validate、scenarios、montecarlo、JS 對照）保留集總延遲 td，結果逐位元不變。實測（測試）：串流時每條匯流排負載 0.46（旗標回覆 3 位元組，比 0.47 的預算略低；`controller-g474.md` §3），每條每秒 200 個讀取請求、其中 1/3 回旗標 |
+| CAN | `balance/can.py` + 時鐘化的 drive（`clock`）：三條 FDCAN + VP230（500 kbps，每條一對腿：0–1、2–3、4–5），幀長 (47 + 8n) bit × 1.1（F5 0.244 ms、讀取請求 0.139 ms；每個讀取、設定各自一幀，位元組數照手冊：請求 2、0x31／0x35 回覆 8、0x3A／0x3E 回覆 3、0x00 讀 3 → 7、0x9D 7 → 3、0x98 6 → 3），同一條依序送（FIFO），三條並行；回覆走同一條線。每顆馬達自己的時鐘：每 0.995 ms tick（±0.5 % 時脈偏差、相位隨機，ASSUMED 分佈）只服務一個本 ID 幀（C1，讀取也算），F5 在服務 tick 後 dead = td − 0.244 − tick/2 才起步，所以平均延遲 = 擬合的 td（分解是 ASSUMED：bench 只量到總和）；0x3D 後的失聰窗內不服務；等待服務的幀放在每顆的 RX FIFO（深 6：bench 依序服務過 6 幀深、更深沒測，上限 ASSUMED；滿了就丟最新到的那幀（ASSUMED：SERVO42D 用什麼 MCU、佇列怎麼丟，文件都沒寫；比照 bxCAN／FDCAN 非覆寫模式），線上照樣 ACK，驅動器看不到、也不算 0x98 的心跳（ASSUMED），`dropped` 計數；測試：10 個請求連發只服務前 6 個；800 Hz F5 + 100 Hz 讀取串流 2 s 一幀都沒丟）。即時 session 用時鐘化的 drive（`firmware.py` 走匯流排、讀取一問一答、最多一個未回請求）；其餘（validate、scenarios、montecarlo、JS 對照）保留集總延遲 td，結果逐位元不變。實測（測試）：串流時每條匯流排負載 0.46（旗標回覆 3 位元組，比 0.47 的預算略低；`controller-g474.md` §3），每條每秒 200 個讀取請求、其中 1/3 回旗標 |
 | 球 | `balance/ball.py`：乒乓球（40 mm、2.7 g、薄殼 k≈0.66、e 0.87）、高爾夫球（42.67 mm、45.9 g、k 0.4、e 0.80）。滑動 μ 0.4、滾動 2e-5 m、扭轉 1e-4 m、空氣阻力 Cd 0.47：除尺寸、質量外都是**佔位**，量測方法寫在模組檔頭 |
 | 接觸 | 橢圓摩擦錐、condim 6；法向是固定 2000 rad/s 的線性彈簧阻尼（solref 直接式 −k, −b），阻尼比由 e 決定 |
 | API | `f5(馬達角, speed, acc)`、`cranks()`（編碼器真值）、`take_load()`、`step()`/`advance(t)`、`pose()`、`place_ball(xy, height, v)`、`ball_state()`（頂板座標：位置、相對頂板的速度與自轉）；mm、deg、s、rad/s。放球前球是「停放」的（無重量、無接觸），不會掉到頂板上。`mj_step` 後 MuJoCo 的剛體位姿還是積分前的，plant 讀狀態前先補算（`_sync`） |
@@ -111,27 +111,28 @@ FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton�
 
 ### RL 迴圈：哪些層可以略過
 
-`uv run python -m host.perf`：即時機器的組態（clocked 驅動器走匯流排、固定種子），量 CPU 時間（`time.process_time`）。一個 800 Hz tick = 12.5 個 0.1 ms plant 步。2026-10-18 felix 安靜時：plant 51–54 µs／步、tick 750–800 µs、即時 session（主機 + 機器 + USB + 相機）1.5–1.6 模擬秒／CPU 秒。共用機器有負載時絕對值會放大 1.5–4 倍（工作被排到效率核心），所以各層用佔比比較（felix 同一次量測，`plant.step` 85 µs 的負載下）：
+`uv run python -m host.perf`：即時機器的組態（clocked 驅動器走匯流排、固定種子）的三個總數（plant 步、800 Hz tick、即時 session 的模擬秒／CPU 秒）；`uv run python -m host.perfsplit`：各層分開計時、換成佔比。都是 CPU 時間，但忙碌的 Mac 會把工作排到較慢的核心，絕對值仍會放大 1.5–4 倍，**比佔比、或同一時間交錯跑**。一個 tick = 12.5 個 0.1 ms plant 步。條件：Hold 零位、球停放（沒有球的接觸、相機沒有視線檢查、沒有 Balance 的濾波與控制器；平衡時 `mj_step` 與主機的佔比會變）。2026-10-18 felix（`perfsplit` 三次一致）：plant 步 55 µs、tick 820–840 µs，安靜時 `perf` 是 plant 51–54 µs、tick 750–800 µs、即時 session 1.5–1.6 模擬秒／CPU 秒。
 
 | 層 | 成本 | RL 可略過？ | 略過的誤差／代價 |
 |---|---|---|---|
-| MuJoCo `mj_step` | plant 步的 ~51 % | 不可 | 物理本身 |
-| riders（`balance/riders.py`，每步 `mj_kinematics` + 擺放） | ~27 % | 不可（native-gimbal session 正在改成原生 gimbal，這份成本可能消失） | — |
-| 驅動器（`drive.py` + `servo.py`，六顆 Python） | ~9 %（1.2–1.4 µs／顆／步） | 不可 | 它就是致動器動態（落後、速度上限、轉矩上限、F5 延遲）；換成理想位置伺服，平台對設定點的 ~4 ms 落後就沒了。0x9D 跳脫要保留當 episode 的失敗條件；0x98 在 800 Hz 串流下不會觸發 |
-| 球的空氣阻力（`ball.py` `drag`） | ~5 % | 可 | 0.5 m/s 時阻力／重力：高爾夫球 2e-4、乒乓球 3e-3 |
-| G474 韌體 + 三條 CAN（clocked：匯流排、每顆的 tick、RX 佇列） | `machine.step` 比 `plant.step` 多 13–17 %；整個 tick 換成 lumped 只省 3–6 %（韌體是事件驅動，沒事的步不做事） | 可（episode 只在 on 狀態時） | 改 lumped 驅動器（每腿 td 抽 1.7–2.8 ms）、每 tick 直接送 F5：少了每幀 ±0.5 ms 的 tick 相位抖動、F5 計時器與 USB 的拍頻（0–1.25 ms）、讀數的取樣（0x31 每顆 66.7 Hz、各自時間戳）——觀測要自己補上取樣與延遲；開機、電源狀態、故障、匯流排負載就不在了 |
-| 主機 IK（`host.tick`） | ~3 % | 可（policy 直接輸出曲柄角時） | 輸出姿態就要 IK；運動空間的安全認證本來就不在 tick 上 |
+| MuJoCo `mj_step` | plant 步的 35 % | 不可 | 物理本身 |
+| riders（`balance/riders.py`：每步 `mj_kinematics` + 擺放隨動的接觸代理） | 27 % | 可（episode 只在認證的運動空間內、驅動器都致能時） | 代理只在沒人命令的運動（放開、塌落、fault）時會碰到：命令的運動在執行前已認證留 1.5 mm 間隙；越界、放開、塌落時接觸就漏了。改成原生剛體不會省下這份：原型裡成本轉進 `mj_step`（golf 每步 71 vs 69 µs，見上方碰撞列）；能省的是每步的 Python，它擋住批次化（MJX） |
+| 驅動器（`drive.py` + `servo.py`，六顆 Python） | 9 % | 不可 | 它就是致動器動態（落後、速度上限、轉矩上限、F5 延遲）；換成理想位置伺服，平台對設定點的 ~4 ms 落後就沒了。0x9D 跳脫要保留當 episode 的失敗條件；0x98 在 800 Hz 串流下不會觸發 |
+| 球的空氣阻力（`ball.py` `drag`；Cd 0.47 是佔位） | 5 %（大半是每步依名稱查 joint／body：快取 id 就省掉） | 乒乓球不可；高爾夫球勉強 | 推球的是重力在頂板面內的分量 m·g·sinθ：0.5 m/s 時阻力是它的乒乓球 19 %（傾 1°）／4 %（5°）、高爾夫球 1.3 %（1°） |
+| 相機（`sensor.py`，120 fps） | 2 %（球停放時；放著球要算視線） | 不可（policy 看相機時） | 20 ms 延遲與雜訊是觀測模型的一部分 |
+| plant 步其餘的 Python（迴圈、轉矩上限、numpy） | ~22 % | — | 批次化才會消失 |
+| G474 韌體 + 三條 CAN（clocked：匯流排、每顆的 tick、RX 佇列） | 機器步比 plant 步多 10 %；整個 tick 換成 lumped 只省 5–6 %（韌體是事件驅動，沒事的步不做事） | 可（episode 只在 on 狀態時） | 改 lumped 驅動器（每腿 td 抽 1.7–2.8 ms）、每 tick 直接 F5：少了每幀 ±0.5 ms 的 tick 相位抖動、F5 計時器與 USB 的拍頻（0–1.25 ms）、讀數的取樣（0x31 每顆 66.7 Hz、各自時間戳）——觀測要自己補上取樣與延遲；開機、電源狀態、故障、匯流排負載就不在了 |
+| 主機 IK（`host.tick`） | tick 的 3 % | 可（policy 直接輸出曲柄角時） | 輸出姿態就要 IK；運動空間的安全認證本來就不在 tick 上 |
 | PC tick + USB 連線（`usb.py`） | 量不到（< 1 %） | 可 | 換成固定 1 tick 延遲：少了 0.125–1.125 ms 的延遲分布、σ 30 µs 抖動、1e-3 晚 1–5 ms、1e-4 遺失（全部 ASSUMED，做 domain randomization 比較好） |
-| 相機（`sensor.py`，120 fps 投影） | 0.5 µs／步（< 1 %） | 不可（policy 看相機時） | 20 ms 延遲與雜訊是觀測模型的一部分 |
 
-結論：物理（`mj_step` + riders + 驅動器）佔 tick 的 ~85 %，協議層全部略過最多省 ~15 %；RL 的速度要從批次化（MJX 等）和 riders 下手，不是略過協議層。
+結論：plant 步佔 tick 的 82–85 %（`mj_step` 只是其中的 35 %），協議層（韌體、CAN、USB、IK）全部略過最多省 ~15 %；在運動空間內的 episode 略過 riders 再省 plant 步的 ~27 %。更大的速度要靠批次化（MJX）——每步的 Python（驅動器、riders、plant 迴圈）是它的阻礙。
 
 ### 相機與估測（主機看到的球）
 
 | 模組 | 內容 |
 |---|---|
 | `camera.py` | 針孔（焦距由 rig.json `camera.fov_v_deg`）+ 兩片壓克力（固定的 cover、跟著姿態轉的頂板）：平板只讓光線側移 t·(d_in/cosθ_in − d/cosθ)。`project`（點→像素，固定點迭代）、`backproject`（像素→頂板上某高度的平面，閉式）。`Sightline`：mj_ray 從鏡頭到球心，透明件（alpha<1）穿過，頂座、連桿會擋 |
-| `sensor.py` | 模擬機器上的相機。`CameraSpec`：120 fps、延遲 20 ms、0.3 px 雜訊（後兩者**假設**；`Trial` 要求 1 個主機 tick ≤ 延遲 < 濾波器歷史 0.15 s）。球還沒放上（停放）時幀沒有像素。用真實姿態成像，幀只帶像素；反投影是主機的事（`host/modes.py`），用它「以為」的姿態：`belief="command"`（當時生效的設定點；平台的落後、編碼器零點誤差都看不到）或 `"encoders"`（當時讀到的編碼器 → FK；同樣看不到零點誤差，而且讀取只有 100 Hz） |
+| `sensor.py` | 模擬機器上的相機。`CameraSpec`：120 fps、延遲 20 ms、0.3 px 雜訊（後兩者**假設**；`Trial` 要求 1 個主機 tick ≤ 延遲 < 濾波器歷史 0.15 s）。球還沒放上（停放）時幀沒有像素。用真實姿態成像，幀只帶像素；反投影是主機的事（`host/modes.py`），用它「以為」的姿態：`belief="command"`（當時生效的設定點；平台的落後、編碼器零點誤差都看不到）或 `"encoders"`（當時讀到的編碼器 → FK；同樣看不到零點誤差，而且每顆馬達的 0x31 在即時機器上只有 66.7 Hz（輪替 6 格中 4 格），集總模型 100 Hz） |
 | `estimator.py` | 每軸 [p, v, b]（b：加速度偏差，吸收水平誤差、滾動阻力）；輸入 a = g 在頂板的切向分量/(1+k)，用主機預期的姿態。幀晚到時倒回曝光時刻更新、再用存下的輸入重播到現在（歷史 0.15 s） |
 | `loop.py` | `Trial`：主機（Balance 模式：每 tick 預測 → 策略（只看估計值）→ 設定點；幀到就反投影、更正）＋ 模擬機器 ＋ 相機，跑在 plant 的時鐘上（`host/runner.py`）；`events` 排程擾動，`level` 設零位水平誤差；`base` 是平衡的中心（≠ 0 時先像即時機器一樣以半速 min-jerk 從零位移過去，期間相機與濾波器照跑，`t_base` 到達）。機器沒在 on（stopped、fault、off）或姿態未知（lost）時主機不要姿態，但幀照來：濾波器以主機的 setpoint（沒在 on 時是編碼器讀到的姿態，lost 時是最後一個）預測到幀的時間（`host/modes.py`）；曾因此在接觸撞擊後崩潰（幀比濾波器新） |
 

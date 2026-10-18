@@ -53,23 +53,27 @@ def test_the_runner_over_the_link_delays_both_ways_and_without_it_is_as_before()
         p = Plant(None, clocks=clocks)
         m = SimMachine(p, tim=tim)
         link = Link(np.random.default_rng(6), (tim[0], p.t + tim[1]), m.status()) if linked else None
-        run, got, made = Runner(Host(p.rig, 800.0), m, link=link), [], {}
+        run, got, made, ages = Runner(Host(p.rig, 800.0), m, link=link), [], {}, []
         tick, send = run.host.tick, m.send
 
-        def ticked(t, st):  # each frame the host makes, by when it made it
+        def ticked(t, st):  # each frame the host makes, by when it made it; how old its reads were
             q = tick(t, st).copy()
             made[id(q)] = (t, q)
+            ages.append(t - run.host.enc.t)
             return q
         run.host.tick = ticked
         m.send = lambda q: (got.append(p.t - made[id(q)][0]), send(q))
         run.advance(1.0)
         lag = np.array(got)
-        out[linked] = lag, run.host.enc.t, p.t
+        out[linked] = lag, run.host.enc.t, np.array(ages)
     assert np.all(out[False][0] == 0)  # without a link: the host's frame on its own step
     lag = out[True][0]
     assert lag.min() >= LATENCY[0] - 1e-9 and np.percentile(lag, 50) < LATENCY[0] + LATENCY[1]
     assert len(lag) == pytest.approx(800, abs=5)  # every tick, whatever its jitter
     assert out[True][1].max() < out[False][1].max()  # the reads the host has are older: they came over USB
     assert link.up.sent == pytest.approx(800, abs=2)  # the G474 reports every timer tick
-    age = out[True][2] - out[True][1]  # how old the host's reads are: 0x31 every 10–20 ms, a report, the pipe
-    assert age.max() < 0.020 + 1 / 800 + LATENCY[0] + LATENCY[1] + LATE[2]
+    # how old the host's reads are, every tick once booted: a 0x31 gap (10 ms slots, 4 of 6 a 0x31,
+    # a queue-jumping read one more: ≤ 30 ms), then the G474's report (≤ 1 tick) and the pipe
+    age, base = (a[np.all(np.isfinite(a), axis=1)] for a in (out[True][2], out[False][2]))
+    assert len(age) > 400 and age.max() < 0.030 + 1 / 800 + LATENCY[0] + LATENCY[1] + LATE[2]
+    assert np.median(age) > np.median(base) + LATENCY[0]  # older by at least the pipe's least
