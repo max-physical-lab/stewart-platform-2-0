@@ -29,7 +29,7 @@ cleanup() {
     git for-each-ref --format='%(refname)' refs/runs/$id | xargs -n1 git update-ref -d" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
-trap 'exit 130' INT TERM
+trap 'kill $! 2>/dev/null; exit 130' INT TERM
 
 ssh_ "$felix" "cd $repo && git fetch -q oscar '+refs/heads/*:refs/runs/$id/*' && git worktree add -q --detach $run $ref \
   && ln -s ~/$repo/node_modules $run/node_modules"
@@ -37,7 +37,10 @@ tar -C "$top" -cf - web/assets cad/out | ssh_ "$felix" "tar -C $run -xf -"
 status=0
 probe=0; ssh_ "$felix" "lockf -ks -t 0 $lock true" || probe=$?
 [ "$probe" -ne 75 ] || echo "felix-test: queued behind another suite (at most $wait s)" >&2  # 75: EX_TEMPFAIL, held
+# In the background and waited for: a TERM to this script runs the cleanup now,
+# not once the suite (or its hour in the queue) ends — sh defers traps behind a foreground child.
 ssh_ "$felix" "cd $run && exec nice -n 10 lockf -k -t $wait $lock env SP2_WORKERS=\$(sysctl -n hw.ncpu) \
-  PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH npm --prefix $run test" || status=$?  # $run: cleanup's pkill finds a waiting one
+  PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH npm --prefix $run test" </dev/null &  # $run: cleanup's pkill finds a waiting one
+wait $! || status=$?
 echo "felix: npm test at $(git rev-parse --short "$ref"): exit $status"
 exit $status
