@@ -84,7 +84,7 @@ async function main() {
     const next = await json(`./runs/${encodeURIComponent(name)}.json`);
     if (!next.joints) { // drawn from its joints only (no IK here)
       status.set(`${name} was recorded without joints: record it again (uv run python -m host.record)`, 'bad');
-      if (run) pick.set(run.name); // the run still shown
+      pick.set(run ? run.name : ''); // the run still shown, or none
       return;
     }
     run = next;
@@ -109,7 +109,7 @@ async function main() {
   }
   const want = new URLSearchParams(location.search).get('run');
   await open(runs.some((r) => r.name === want) ? want : runs[0].name);
-  if (run) pick.set(run.name); // none: refused (no joints), the status says why
+  pick.set(run ? run.name : ''); // none: refused (no joints), the status says why
 }
 
 main().catch((e) => {
