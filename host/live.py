@@ -78,8 +78,12 @@ class Live:
         self.thread.start()
 
     def stop(self) -> None:
+        """Stop the session thread and wait for it: past this, no plant of this
+        session steps (a chunk or a rebuild in flight finishes first: seconds
+        at most; a timeout here once left a stopped session simulating on)."""
         self._stop.set()
-        self.thread.join(timeout=2)
+        if self.thread.is_alive():
+            self.thread.join()
 
     def command(self, msg, page=None) -> None:
         """A command from `page` (its answers go to it alone)."""

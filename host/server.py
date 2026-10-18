@@ -59,6 +59,7 @@ class Session:
         self.lock = asyncio.Lock()
         self.ids = 0
         self.tasks: set[asyncio.Task] = set()  # sends in flight (a task nobody holds may be collected)
+        self.down = False  # the server is shutting down: no session starts any more
 
     def _emit(self, loop: asyncio.AbstractEventLoop):
         def emit(msg: dict) -> None:  # from the session thread
@@ -99,11 +100,16 @@ class Session:
         async with self.lock:
             loop = asyncio.get_running_loop()
             if self.live is not None and not self.live.thread.is_alive():  # died (fatal): start anew
-                await loop.run_in_executor(None, self.live.stop)
-                self.live = None
+                live, self.live = self.live, None
+                await _stopped(live)
+            if self.down:
+                raise RuntimeError("the server is shutting down")
             if self.live is None:
                 rig = json.loads((WEB / "assets" / "rig.json").read_text())
-                self.live = await loop.run_in_executor(None, Live, rig, self._emit(loop))
+                live = await loop.run_in_executor(None, Live, rig, self._emit(loop))  # seconds: the server may go meanwhile
+                if self.down:  # shut down while it was built (its cleanup saw no session): never started
+                    raise RuntimeError("the server is shutting down")
+                self.live = live
                 self.live.start()
             self.ids += 1
             me = self.ids
@@ -117,10 +123,22 @@ class Session:
             if not self.pages:
                 await self.close()
 
+    async def shutdown(self) -> None:
+        """The server's cleanup: the session stops, and none starts after it."""
+        self.down = True
+        await self.close()
+
     async def close(self) -> None:
         if self.live is not None:
             live, self.live = self.live, None
-            await asyncio.get_running_loop().run_in_executor(None, live.stop)
+            await _stopped(live)
+
+
+async def _stopped(live: Live) -> None:
+    """Stop a session off the event loop, whatever happens to the waiter: a
+    page's handler cancelled (the server going) would otherwise cancel the
+    queued stop too, and the session, already let go, would run on."""
+    await asyncio.shield(asyncio.get_running_loop().run_in_executor(None, live.stop))
 
 
 SESSION = web.AppKey("session", Session)
@@ -184,7 +202,7 @@ async def index(_request: web.Request) -> web.FileResponse:
 def make_app() -> web.Application:
     app = web.Application(middlewares=[no_cache])
     app[SESSION] = Session()
-    app.on_cleanup.append(lambda a: a[SESSION].close())
+    app.on_cleanup.append(lambda a: a[SESSION].shutdown())
     app.router.add_get("/ws", socket)
     inspect.add_routes(app, _local)  # /api/: the pages' geometry questions (host/inspect.py)
     simulate.add_routes(app, _local)  # /api/simulate: the agent page's runs (host/simulate.py)

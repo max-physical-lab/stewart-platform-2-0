@@ -3,6 +3,8 @@
 import json
 import struct
 import subprocess
+import threading
+import time
 from pathlib import Path
 
 import numpy as np
@@ -10,6 +12,18 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "web" / "assets"
+
+
+@pytest.fixture(autouse=True)
+def _no_session_left_running():
+    """A live session (host/live.py) a test started is stopped by its end: one
+    left running steps a plant under every later test (balance/stepcost.py
+    counts every thread's steps). Fails the test that left it."""
+    yield
+    deadline = time.monotonic() + 5  # a server's shutdown may still be stopping it
+    while (left := [t for t in threading.enumerate() if t.name == "live"]) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert not left, f"{len(left)} live session thread(s) left running"
 
 
 def _built(name: str, by: str = "npm run build") -> Path:
