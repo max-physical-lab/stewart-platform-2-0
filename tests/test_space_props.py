@@ -233,6 +233,16 @@ def test_refusals_the_error_without_joint_tables_and_a_path_of_no_poses(tw):
         next(tw["space"].path(tw["space"].platform(), []))
 
 
+def test_a_mesh_without_area_is_refused_not_skipped(tw):
+    """tests/collide.test.mjs: a part whose mesh is one degenerate facet, or none."""
+    scene = tw["scene"]
+    pid = next(e["id"] for e in scene.catalog["parts"] if e["name"] == "legs/leg_0/rod/rod")
+    flat = Mesh(np.array([[0, 0, 0], [1, 0, 0], [2, 0, 0]], float), np.array([[0, 1, 2]]))
+    for mesh in (flat, Mesh(np.zeros((0, 3)), np.zeros((0, 3), np.int64))):
+        with pytest.raises(ValueError, match=r"leg_0/rod/rod\): mesh has no facet with area"):
+            Collider(Scene({**scene.meshes, pid: mesh}, scene.catalog, scene.rig))
+
+
 def test_the_twelve_extremes_are_e_and_e_over_rho_away(tw):
     """+ then − along x, y, z (the rotation center moved e), then turned about
     x, y, z (the center kept, turned e/ρ rad)."""

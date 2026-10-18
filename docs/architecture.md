@@ -38,15 +38,15 @@ web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生�
    batch.js    合批：同一剛體（placement.js `rigidSets`）裡外觀相同（finish、陰影旗標；顏色改成頂點色）的零件合併成一個 mesh，每個 pass ~110 個 draw call 而非 ~600。零件 mesh 照舊是模型（名稱、材質、顯示、幾何、raycast），只在被合批畫時移到 layer `BATCHED`（沒有相機畫它：主畫面、陰影、相機視窗都在任何工作前跳過，原件幾何也不上傳 GPU；挑零件的 Raycaster 要 enable 它，見 control/pick.js）。每次畫之前（`viewer.addPass(sync, true)`）逐件比對外觀、所屬群組的顯示、擺位：任一零件被改過（上色、透明、finish、隱藏、pick 的發光）該批就改畫原零件，恢復後自動合回；半透明零件不合批（要逐件排序）
    rig.js      kin 解出的剛體變換 → mesh.matrix（世界座標，群組保持 identity）；建合批
    kin/        math.js（無依賴）/ leg.js（6R POE + closed-form IK）/ platform.js（分支追蹤）/ placement.js（零件擺位）
-   collide/    engine.js、probe.js、drift.js、pairs.js、mesh.js、limits.js：只剩 design/sim.mjs、design/fullmodel.mjs 的 import 閉包用，隨 web/sim 刪除（頁面的碰撞問主機）
-   motion/     kinematic.js、error.js：同上，隨 web/sim 刪除（動作空間在 space/）
+   collide/    engine.js、limits.js（design/mech.mjs 的碰撞器與關節表）與它們 import 的 mesh.js、pairs.js、probe.js、drift.js：隨 web/sim 刪除（頁面的碰撞問主機）
+   motion/     kinematic.js、error.js（evaluate.mjs 與 collide/ 的 import）：隨 web/sim 刪除（動作空間在 space/）
    sim/        servo.js（SERVO42D 模型）/ massprops.js + params.js（質量性質）/ dynamics.js（閉鏈 M、g、科氏/離心 h）/ sim.js（馬達→平台的剛體模型；只剩 `design/sim.mjs --design`、`design/fullmodel.mjs`、`balance/js_trace.mjs` 與 JS 測試用：`npm run sim`、`npm run mech` 已改走 mech/，待移除）
 design/（設計研究，Python，用 space/、mech/；`sim.mjs`、`mech.mjs` 與它們 import 的 `evaluate.mjs`、`fullmodel.mjs`、`scene.mjs`、`variant.mjs` 是剩下的 JS，隨 web/sim 刪除）
    variant.py 設計變體（頂板 r、β；曲柄延伸 e；最小圓盤或規格半徑）· legops.py + frame.py + ops.py 研究運算子（r β e γ ρ crank rod scale；剛體移動是場景的 rest 變換，碰撞器組進擺位，BVH 跨設計重用：`space/bvh.py`）· mesh.py 與 three.js 同頂點同繞向的網格（圓柱、float32）
    coverage.py 射線覆蓋 + Jacobian（碰撞在 coal）· fullmodel.py 全模型指標 · study.py 平行掃描（`npm run study`；studypool.py：spawn 的 worker 各自快取每個 e 的場景與 BVH，死一個只丟它手上的設計）
    threshold.py 每個 (e, r) 二分最小無碰撞 β · select.py 合併 study、Q = J·s_min² 排序與 Pareto · coverage_parity.py 兩份 study 逐射線比對 · run.py 規格驅動的研究（`design.run`）· cli.py 範圍參數、設計鍵 · plot_study.py 圖（學術格式）
    method/ 研究方法（spec.py 規格與雜湊、search.py、funnel.py、decide.py、certify.py、evaluator.py、worker.py、cache.py…；docs/mechanics.md §7）
-   JS 原版（variant、evaluate、study、threshold、select、cli、method/*）於 2026-10-19 刪除；它們的答案凍結在 tests/fixtures/js/（tests/jsfixture.py），parity 測試照舊比對
+   JS 原版（study、threshold、select、cli、run、method/*）於 2026-10-19 刪除；它們的答案凍結在 tests/fixtures/js/（tests/jsfixture.py），parity 測試照舊比對
    mech.mjs、sim.mjs：JS 版的傳動力學與模擬情境——npm 已改走 mech/（tests/test_mech_mech.py 比對 mech.json），sim.mjs 只剩設計變體的推力比較用（plots --compare：同一模擬器跑每個設計，含建好的分身），隨 JS 移除
 space/（Python 動作空間：主機的安全閘、資產、設計檢查的唯一判定，見〈動作空間的 Python 實作〉）
    scene.py GLB 直讀 · ik.py + nbgeom.py numba 核心 · kin.py、platform.py IK 分支追蹤、零件擺位 · pairs.py、tritri.py、collide.py coal 精確網格碰撞 + 間隙 · depth.py 互穿深度（下界） · limits.py 關節表 · error.py、drift.py、probe.py 操作誤差下的證明 · kinematic.py、space.py walk/path/slice · extent.py、home.py、pipeline.py 極值與 home · symmetry.py 機器的 至多 6 個對稱、explore.py 隨機樹、reseed.py 從對稱像再爬 · trajectory.py 模擬軌跡過碰撞器（接觸對的放開測試） · oracle.py 獨立驗證（真實誤差球取樣）· bench.py 成本 · jsjson.py JS 的數字與 JSON 格式（簽章、檔案逐位元相同）

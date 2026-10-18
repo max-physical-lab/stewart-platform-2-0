@@ -165,6 +165,14 @@ def _study(design, s=1, k=1):
             "refine": 3, "home": {"violation": None}, "valid": True, "faults": 0, "sMin": s, "sMean": s, "fullReach": full}
 
 
+def test_the_built_plate_is_the_baseline_and_may_also_be_a_design():
+    built = {"r": 120, "beta": 9, "e": 5}
+    out = rows_of([_study({**built, "baseline": True}, 0.5, 2), _study(built, 0.5, 2),
+                   _study({"r": 110, "beta": 10, "e": 5}, 1, 1)])
+    assert out["base"]["sMin"] == 0.5
+    assert [(r["design"]["r"], r["J"], r["Q"]) for r in out["rows"]] == [(120, 1, 1), (110, 0.5, 2)]
+
+
 def test_a_threshold_looks_up_the_smallest_disk_row_and_refuses_two_rows_or_a_radius():
     d = {"r": 115, "beta": 9.1, "e": 5}
     rows = rows_of([_study({"r": 120, "beta": 9, "e": 5, "baseline": True}), _study(d, 0.7, 2),

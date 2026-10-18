@@ -60,7 +60,7 @@ def replay(trace: dict, p: Plant, host: Host, run: Runner) -> tuple[np.ndarray, 
     """A plant just booted (_streamed) fed the trace's host targets: its pose
     at each JS log time, and the steps on which a joint range
     (twin/constrain.py) was active (the scenarios are in the motion space
-    about home: tests/space.test.mjs)."""
+    about home: tests/test_space_assets.py)."""
     if p.s:
         raise ValueError(f"replay: the plant has run {p.s} steps; it takes one just booted (_streamed)")
     if not np.allclose(trace["home"], p.home):

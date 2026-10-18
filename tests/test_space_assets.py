@@ -50,8 +50,8 @@ def limits(scene, file):
 
 @pytest.fixture(scope="module")
 def current(scene, file, ms):
-    if ms["signature"] != space_signature(scene.rig, scene.catalog, file, CLEAR, dict(ERR)):
-        pytest.skip("motion_space.json is not this geometry's: run `npm run space`")
+    assert ms["signature"] == space_signature(scene.rig, scene.catalog, file, CLEAR, dict(ERR)), \
+        "motion_space.json is stale: run `npm run space`"  # the scripts' certificate rests on it
     return ms
 
 
