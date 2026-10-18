@@ -55,6 +55,7 @@ frame sim: the plate's true pose (what the page draws), the ball (world mm,
 from __future__ import annotations
 
 import subprocess
+import time
 from pathlib import Path
 
 import numpy as np
@@ -120,7 +121,7 @@ def frame(live) -> dict:
         f = mode.seen
         out["cam"] = None if f is None else {"t": f.t, "px": None if f.px is None else f.px.tolist()}
         out["tiltMax"] = live.spec.tilt_max
-    return {"type": "frame", "host": out,
+    return {"type": "frame", "w": time.perf_counter(), "host": out,  # w: sent at (s, the host's clock: web/control/playout.js)
             "sim": {"t": p.t, "world": p.pose().tolist(), "ball": ball, "kind": live.ball,
                     "radius": p.ball.radius * 1e3, "load": live.runner.machine.take_load().tolist(),
                     "k": live.k, "rt": live.rt, "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k}}
