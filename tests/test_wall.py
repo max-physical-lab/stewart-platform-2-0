@@ -80,4 +80,4 @@ def test_the_kinematic_gate_admitted_a_rod_in_its_motor_block_the_fast_one_stops
     pairs = space.report(k.pose)["pairs"]
     assert any(p["d"] < -2 and "motor_block" in p["a"] and p["b"].endswith("rod/rod") for p in pairs)  # 2.7 mm deep
     f = _walk(space, to, FAST)
-    assert -20 < f.pose[3] < -15 and f.stop["type"] in ("clearance", "collision"), f.stop  # the clamps, near -17.9°
+    assert -20 < f.pose[3] < -15 and f.stop["type"] == "bound", f.stop  # the clamps, near -17.9°

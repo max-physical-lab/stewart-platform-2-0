@@ -43,6 +43,9 @@ def walk(sp, P, start, to, tol):
     from .space import FAST
     if sp.err is None:
         raise ValueError("the fast wall walks the error ball's cover: a Space with err")
+    to = np.asarray(to, float)
+    if to.shape != (6,) or not np.isfinite(to).all():
+        raise ValueError(f"walk to {to!r}: want 6 finite numbers")
     frm = P.last()
     d = to - frm
     at = lambda u: frm + u * d  # noqa: E731

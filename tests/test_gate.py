@@ -1,5 +1,6 @@
 """The wall's child process (host/gate.py): the stream's walks and the slider
-ranges answered off the session's thread, stale stream replies dropped."""
+ranges answered off the session's thread; a dead child said and replaced
+(stale replies: tests/test_stream_chain.py)."""
 
 import json
 import time
@@ -40,13 +41,16 @@ def test_a_stream_target_comes_back_certified(gate):
     assert np.allclose(m[2], [5, -3, 34, 2, -1, 3]) and m[3] is None
 
 
-def test_a_reply_of_an_earlier_stream_is_dropped(gate):
+def test_a_dead_child_is_said_and_a_new_one_starts_with_the_next_stream(gate):
+    gate.proc.kill()
+    gate.proc.join(timeout=5)
+    msgs = gate.poll()
+    assert [m[:2] for m in msgs] == [("error", "gate")] and gate.proc is None
+    gate.stream([0, 0, 32, 0, 0, 0])  # no start since: dropped, no child spawned for it
+    assert gate.proc is None and gate.poll() == []
     gate.start(HOME)
-    gate.stream([0, 0, 30, -40, 0, 0])  # far: walked to the wall
-    gate.start(HOME)  # a new stream before it comes back
     gate.stream([0, 0, 32, 0, 0, 0])
-    m = _until(gate, "streamed")
-    assert np.allclose(m[2], [0, 0, 32, 0, 0, 0]), m  # the old walk's reply never shows
+    assert np.allclose(_until(gate, "streamed")[2], [0, 0, 32, 0, 0, 0])
 
 
 def test_ranges_hold_the_pose_and_stop_at_the_wall(gate):

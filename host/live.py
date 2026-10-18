@@ -44,7 +44,7 @@ from .plan import RPM_MAX, plan_move
 from . import certify, clock, commands, report, world
 from .runner import Runner
 from .usb import Link
-from .safety import Safety
+from .safety import BetweenWalls, Safety
 
 RATE = 800.0  # Hz, host ticks
 MODES = ("idle", "stream", "move", "script", "balance")
@@ -157,9 +157,15 @@ class Live:
             raise ValueError(f"not while the pose is unknown: {h.lost}")
         if mode != "idle" and state != "on":
             raise ValueError(f"the machine is {state}: Enable it first")
+        if mode == "stream" and h.mode is self.motion and self.motion.plan is not None:  # a move under way
+            self._enter(mode)  # it carries on; the stream starts at its end (_power)
+            self.entering = self.motion.plan.end
+            return
         if mode == "stream":
             try:
-                self.safety.start(h.setpoint)  # certified from where the host is (a move cut short: mid-way)
+                self.safety.start(commands.rest(self))  # where the host comes to rest (a stream's filter: its target)
+            except BetweenWalls:  # in the space, past the fast wall: a move inward, not a way out home
+                raise
             except ValueError:  # motion's plan and filter advance only while it is the host's mode
                 if h.mode is self.motion and (self.motion.plan is not None or self.motion.filter.moving()):
                     raise ValueError("still moving outside the motion space: Stream once it has settled") from None
@@ -185,7 +191,7 @@ class Live:
         else:
             new = Hold(h.setpoint)
         if mode != "stream":
-            self.safety.limit = None  # a stream's
+            self.safety.leave()  # a stream's replies on the way, its limit: dropped
         if new is self.motion and h.mode is not self.motion:  # between stream and move it carries on
             self.motion.plan = None
             self.motion.filter.reset(h.setpoint)

@@ -8,13 +8,18 @@ work runs where it is asked and its replies are there at the next poll:
 deterministic.
 
 To the child: ("start", gen, pose) the stream's platform at pose (already
-certified by the session: host/safety.py start); ("stream", gen, target);
+certified by the session: host/safety.py start); ("stream", gen, target)
+(walked from where the last walk ended: the session hands the host every
+streamed pose in order, so the chain is the host's);
 ("ranges", key, pose, box); ("close",). From it: ("streamed", gen, pose, limit),
-("ranges", key, reply), ("error", what, message). Only the latest stream
+("ranges", key, reply), ("error", what, message[, gen: a start's]). Only the latest stream
 target is walked (a newer one replaces one waiting), before anything else;
 ranges requests are walked sample by sample between them, one per key (a
 page), a newer request of that key replacing its one under way. `gen` tells a reply of an earlier stream (a
-start since) from the current one's.
+start since, or a refused one) from the current one's. The child is spawned
+with the gate (its engine warm before the first Stream) on the plant's
+signature (a mismatch refuses every start); if it dies, the next poll says
+so ("error", "gate", …) and the next start spawns it anew.
 """
 
 from __future__ import annotations
@@ -31,21 +36,27 @@ from space.space import FAST
 class Work:
     """The walks themselves, on a twin.space engine (in the child, or inline)."""
 
-    def __init__(self):
+    def __init__(self, signature=None):
         from twin.space import Space
         self.stream_space, self.range_space = Space(), None
-        self.gen = None
+        self.gen = None  # the stream under way
+        got = self.stream_space.srv.signature
+        self.wrong = None if signature in (None, got) else f"the wall's motion space {got} is not the plant's {signature}"
 
     def start(self, gen, pose):
+        self.gen = None  # a refused start streams nothing: its targets are dropped
+        if self.wrong:
+            return "error", "start", self.wrong, gen
         s = self.stream_space
         s.reset()
         stop = s.check(pose, meshes=FAST)
+        if stop is not None:
+            return "error", "start", f"the stream's platform refused it: {stop['text']}", gen
         self.gen = gen
-        return None if stop is None else ("error", "start", f"the stream's platform refused it: {stop['text']}")
 
     def stream(self, gen, target):
         if gen != self.gen:
-            return None  # an earlier stream's target: a start since
+            return None  # an earlier stream's target (a start since), or a refused one's
         w = self.stream_space.segment(target, meshes=FAST)
         return "streamed", gen, w.pose, None if w.stop is None else w.stop["text"]
 
@@ -61,8 +72,13 @@ class Work:
         return "ranges", key, reply
 
 
-def _serve(conn) -> None:
-    work, stream, jobs = Work(), None, {}  # jobs: key -> its ranges walk, oldest first
+def _serve(conn, signature=None) -> None:
+    try:
+        work = Work(signature)
+    except Exception as e:  # noqa: BLE001 — said, then the child ends (the session respawns it at the next start)
+        conn.send(("error", "gate", f"the wall's engine failed: {type(e).__name__}: {e}"))
+        return
+    stream, jobs = None, {}  # jobs: key -> its ranges walk, oldest first
     while True:
         while conn.poll(0 if jobs or stream is not None else None):
             msg = conn.recv()
@@ -70,7 +86,7 @@ def _serve(conn) -> None:
                 return
             if msg[0] == "start":
                 stream = None
-                out = work.start(*msg[1:])
+                out = _safely(lambda m=msg: work.start(*m[1:]), "start")
                 if out:
                     conn.send(out)
             elif msg[0] == "stream":
@@ -103,15 +119,30 @@ def _safely(fn, what):
 
 
 class Gate:
-    def __init__(self, background: bool):
-        self.background, self.gen = background, 0
+    def __init__(self, background: bool, signature: str | None = None):
+        self.background, self.signature, self.gen = background, signature, 0
         self.conn = self.proc = self.work = None
         self.inline: deque = deque()
+        if background:
+            self._spawn()  # its engine and JIT warm before the first Stream
+
+    def _spawn(self) -> None:
+        self.conn, child = mp.get_context("spawn").Pipe()
+        self.proc = mp.get_context("spawn").Process(target=_serve, args=(child, self.signature), name="wall",
+                                                    daemon=True)
+        self.proc.start()
+
+    def _dead(self, e) -> None:
+        """The child is gone (crashed, killed): said once; the next start spawns it anew."""
+        if self.proc is not None and self.proc.is_alive():
+            self.proc.terminate()
+        self.conn = self.proc = None
+        self.inline.append(("error", "gate", f"the wall's process ended ({type(e).__name__}): a new one at the next start"))
 
     def _send(self, msg) -> None:
         if not self.background:
             if self.work is None:
-                self.work = Work()
+                self.work = Work(self.signature)
             if msg[0] == "ranges":
                 from space.space import run
                 out = _safely(lambda: run(self.work.ranges(*msg[1:])), f"ranges {msg[1]}")
@@ -121,10 +152,13 @@ class Gate:
                 self.inline.append(out)
             return
         if self.proc is None:
-            self.conn, child = mp.get_context("spawn").Pipe()
-            self.proc = mp.get_context("spawn").Process(target=_serve, args=(child,), name="wall", daemon=True)
-            self.proc.start()
-        self.conn.send(msg)
+            if msg[0] != "start":
+                return  # a dead child's stream had no start since: dropped (the session restarts it)
+            self._spawn()
+        try:
+            self.conn.send(msg)
+        except (OSError, EOFError) as e:
+            self._dead(e)
 
     def start(self, pose) -> int:
         """The stream's platform at `pose` (certified on the fast wall by the caller): a new stream."""
@@ -135,6 +169,10 @@ class Gate:
     def stream(self, target) -> None:
         self._send(("stream", self.gen, np.asarray(target, float).tolist()))
 
+    def leave(self) -> None:
+        """The stream is over: its replies still on the way are dropped."""
+        self.gen += 1
+
     def ranges(self, key, pose, box=None) -> None:
         """Per axis the interval around pose (space/project.py ranges, within box: [lo, hi]), to key later."""
         self._send(("ranges", key, np.asarray(pose, float).tolist(), None if box is None else np.asarray(box, float).tolist()))
@@ -143,15 +181,19 @@ class Gate:
         """The replies that came in (streamed ones of an earlier stream dropped)."""
         out = list(self.inline)
         self.inline.clear()
-        while self.conn is not None and self.conn.poll():
-            out.append(self.conn.recv())
+        try:
+            while self.conn is not None and self.conn.poll():
+                out.append(self.conn.recv())
+        except (OSError, EOFError) as e:
+            self._dead(e)
+            out.append(self.inline.pop())
         return [m for m in out if m[0] != "streamed" or m[1] == self.gen]
 
     def close(self) -> None:
         if self.proc is not None:
             try:
                 self.conn.send(("close",))
-            except (OSError, BrokenPipeError):
+            except OSError:
                 pass
             self.proc.join(timeout=2)
             if self.proc.is_alive():

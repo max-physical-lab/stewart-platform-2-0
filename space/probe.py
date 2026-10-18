@@ -202,8 +202,8 @@ class Probe:
         if j < 0:
             return None
         i, k, kind = C.pairs[order[j]][:3]
-        return {"type": "clearance" if base[order[j]] else "collision", "kind": kind, "a": C.names[i],
-                "b": C.names[k], "need": float(base[order[j]])}
+        return {"type": "bound", "kind": kind, "a": C.names[i], "b": C.names[k],  # no certificate, not a contact
+                "need": float(base[order[j]])}
 
     def _test(self, n, R, t, state, tf, margin, D, far):
         C = self.C

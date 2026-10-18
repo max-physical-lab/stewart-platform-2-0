@@ -129,6 +129,8 @@ def first(order, I, K, base, R, t, rrp, pad, cw, rw, H, off, pc, pr, pn,
         _mv(Rr[0], cw[k], x)
         e0, e1, e2 = x[0] + tr[0, 0] - cw[i, 0], x[1] + tr[0, 1] - cw[i, 1], x[2] + tr[0, 2] - cw[i, 2]
         moves = carry(Rr, tr, cw[k], rw[k], sw, f, g, h, rr)  # any point of k, relative to i
+        if not math.isfinite(moves):  # a NaN pose or ratio certifies nothing
+            return j
         if math.sqrt(e0 * e0 + e1 * e1 + e2 * e2) - rw[i] - rw[k] - moves >= b:
             continue
         v[0], v[1], v[2] = e0, e1, e2

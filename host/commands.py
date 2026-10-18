@@ -23,11 +23,13 @@ def apply(live, msg: dict, page=None) -> None:
     elif kind == "stream":
         if live.mode != "stream":
             raise ValueError("stream: switch to Stream first")
-        if live.entering is not None:  # on the way into the space: the latest target waits
+        if live.entering is None and live.motion.plan is not None:  # a move running under the stream: to its end
+            live.entering = live.motion.plan.end
+        if live.entering is not None:  # on the way (into the space, or a move's): the latest target waits (_power)
             live.held, live.target_by = as_pose(msg["pose"]), page
             return
-        if live.motion.plan is not None:  # a move still running under the stream: certified from where it is
-            live.safety.start(h.setpoint)
+        if not live.safety.anchored:  # a refused start or a dead gate since: anew where the host rests
+            live.safety.start(rest(live))
         streamed(live, live.safety.stream(as_pose(msg["pose"])))  # as far as the space lets it (maybe later)
         live.target_by = page
     elif kind == "move":
@@ -63,6 +65,13 @@ def apply(live, msg: dict, page=None) -> None:
         live._sim(msg)
     else:
         raise ValueError(f"unknown command {kind!r}")
+
+
+def rest(live):
+    """Where the host comes to rest: the stream filter's target (a certified pose: the last
+    one streamed, a move's end) while it streams or moves, else its setpoint."""
+    h = live.host
+    return live.motion.target() if h.mode is live.motion else h.setpoint
 
 
 def streamed(live, pose) -> None:
