@@ -1,34 +1,108 @@
-"""An independent check of the motion space's certificates (space/parity.py):
-not the walk's chain of bounds (space/probe.py, space/drift.py) but brute
-force — exact distances and the joint tables at many poses of the error
-ball, which the walk only bounds to first order from its 12 extremes.
+"""An independent check of the motion space's certificates: not the walk's
+chain of first-order bounds (space/error.py, space/drift.py, space/probe.py)
+but brute force over the real error ball — {translation Δc, rotation θ
+about the plate's rotation center: |Δc| + ρθ ≤ e}, not the cross-polytope
+the twelve extremes span. Its boundary, sampled (ball):
+  T  the translation sphere |Δc| = e, n directions (a Fibonacci sphere)
+  R  the rotation sphere θ = e/ρ, n axes
+  M  n mixes on the boundary: |Δc| = λe, θ = (1 − λ)e/ρ, λ uniform, random
+     directions and axes
+  X  the twelve extremes
+At each sample: the IK on the platform's branch (from the pose's joints),
+then the full exact check (every pair, the joint tables, the design
+clearance). A pose's ball is clean if every sample is. Paths (polylines
+from zero, every point of each segment certified) are walked by the
+platform's own IK and checked at their vertices and at points between.
 
-  disputed(task, walk)  where the JS walk of a Python path stopped short:
-                        along that segment (41 points), at 412 poses of the
-                        ball around each (its 12 extremes, 400 convex mixes
-                        of them: the ball is their hull), the pair the JS
-                        names keeps its base (the margin; 0 for a self pair),
-                        or its joint stays within its table
-  final(task)           at a task's certified pose and its 12 extremes, the
-                        full exact check (every pair, the joint tables) is clean
-Each returns a failure text, or None. Sampled, not proven: what it reports
-is evidence against a bound that was wrong, never a certificate.
+  certified(doc, tasks)  the motion space's claims: every task's certified
+                         path, home's cone (each direction to the cone), and
+                         each ball's balance cap (each push azimuth)
+  Oracle.path(path)      the first failure along it, or None
+  disputed / final       space/parity.py's: the segment where the JS stopped
+                         short of a Python path, a task's final pose
+Sampled, not proven: what it reports is evidence against a bound that was
+wrong, never a certificate.
 """
 
 from __future__ import annotations
 
 import json
+import math
 
 import numpy as np
 
 from .collide import CLEAR, Collider
 from .error import ERR, extremes
-from .extent import follow
+from .kin import pose_T, wrap
 from .limits import Limits
 from .scene import ASSETS, load_scene
-from .space import Space, run
+from .space import Space
 
-POINTS, MIXES = 41, 400
+N, N_PATH = 600, 200  # samples per family (T, R, M): at a final pose, along a path
+STEP = 5.0  # mm / deg between a path's checked points
+WALK = 1.0  # mm / deg: the IK walked in steps this long between them
+
+
+def fib(n: int) -> np.ndarray:
+    i = np.arange(n) + 0.5
+    phi, th = np.arccos(1 - 2 * i / n), np.pi * (1 + 5 ** 0.5) * i
+    return np.stack([np.cos(th) * np.sin(phi), np.sin(th) * np.sin(phi), np.cos(phi)], 1)
+
+
+def _turn(w, a) -> np.ndarray:
+    w = np.asarray(w, float) / np.linalg.norm(w)
+    K = np.array([[0, -w[2], w[1]], [w[2], 0, -w[0]], [-w[1], w[0], 0]])
+    return np.eye(3) + math.sin(a) * K + (1 - math.cos(a)) * K @ K
+
+
+def _euler(M) -> np.ndarray:  # pose_T's: R = Rz(yaw)·Ry(pitch)·Rx(roll)
+    return np.degrees([math.atan2(M[2, 1], M[2, 2]), -math.asin(max(-1.0, min(1.0, M[2, 0]))),
+                       math.atan2(M[1, 0], M[0, 0])])
+
+
+def ball(pose, center, err, n: int, seed: int = 0) -> tuple[np.ndarray, list]:
+    """Samples of the error ball's boundary around `pose` -> (m×6 poses, tags)."""
+    pose, e, rho = np.asarray(pose, float), float(err["e"]), float(err["rho"])
+    R0 = pose_T(pose, center)[0]
+    rng = np.random.default_rng(seed)
+
+    def at(dc, w, a):  # a turn a about axis w through the moved rotation center, then dc
+        p = pose.copy()
+        p[:3] += dc
+        if a:
+            p[3:] = pose[3:] + np.degrees(wrap(np.radians(_euler(_turn(w, a) @ R0) - pose[3:])))
+        return p
+
+    out, tags = [], []
+    for k, u in enumerate(fib(n)):
+        out.append(at(e * u, None, 0.0)), tags.append(f"T{k}")
+    for k, w in enumerate(fib(n)):
+        out.append(at(np.zeros(3), w, e / rho)), tags.append(f"R{k}")
+    for k in range(n):
+        lam, u, w = rng.uniform(), rng.normal(size=3), rng.normal(size=3)
+        out.append(at(lam * e * u / np.linalg.norm(u), w, (1 - lam) * e / rho)), tags.append(f"M{k}")
+    X = extremes(pose, center, err)
+    return np.vstack([np.array(out), X]), tags + [f"X{k}" for k in range(12)]
+
+
+def certified(doc: dict, tasks: dict) -> list:
+    """The motion space's claims as (label, polyline from zero): every point
+    of every segment certified."""
+    from balance.envelope import balance_pose
+    home = np.array(doc["home"]["pose"], float)
+    z = np.zeros(6)
+    out = [(t["task"], [np.asarray(q, float) for q in t["path"]]) for t in tasks["tasks"]]
+    cone = doc["home"]["cone"]
+    for k in range(24):
+        phi = 2 * math.pi * k / 24
+        out.append((f"home cone φ {15 * k}°", [z, home, home + [0, 0, 0, cone * math.cos(phi), cone * math.sin(phi), 0]]))
+    for name, b in doc["home"].get("balance", {}).get("balls", {}).items():
+        c, n = np.array([0, 0, b["pivot"]]), doc["home"]["balance"]["directions"]
+        for k in range(n):
+            push = 360 * k / n
+            th = np.arange(0, b["cap"], doc["home"]["balance"]["step"]).tolist() + [b["cap"]]
+            out.append((f"{name} cap push {push:g}°", [z, home, *(balance_pose(home, c, t, push) for t in th[1:])]))
+    return out
 
 
 class Oracle:
@@ -38,69 +112,70 @@ class Oracle:
         self.C = Collider(scene)
         self.space = Space(scene.rig, self.C, self.limits, err=err)
         self.err = err
-        self.W = np.vstack([np.eye(12), np.random.default_rng(0).dirichlet(np.full(12, 0.3), MIXES)])
 
-    def _at(self, path):
-        """A platform walked along a certified path (its IK branch), or None if it does not get there."""
+    def at(self, P, n: int = N):
+        """The first failure in the ball around P's pose (on its branch) ->
+        (text or None, the least clearance seen, samples)."""
+        X, tags = ball(P.last(), P.center, self.err, n)
+        worst = math.inf
+        for r, tag, x in zip(P.solve_many(X), tags, X):
+            if not r.ok:
+                return f"{tag} {np.round(x - P.last(), 4).tolist()}: leaves the IK (legs {np.flatnonzero(~r.legs_ok).tolist()})", worst, len(X)
+            rep = self.C.check(self.C.placement.pose_state(r), CLEAR, self.limits)
+            if rep["collisions"] or rep["near"]:
+                x_ = (rep["collisions"] or rep["near"])[0]
+                what = f"{x_['a']} × {x_['b']} {x_['d']:.3f} mm" if "a" in x_ and "d" in x_ else \
+                    f"{x_.get('a', '')} × {x_.get('b', '')} touching" if "a" in x_ else \
+                    f"L{x_.get('leg')} {x_.get('joint')} {x_.get('qDeg', 0):.3f}° past {x_.get('limitDeg', 0):.3f}°"
+                return f"{tag}: {what}", min(worst, rep["min_clearance"]), len(X)
+            worst = min(worst, rep["min_clearance"])
+        return None, worst, len(X)
+
+    def path(self, path, n: int = N_PATH, n_end: int = N, step: float = STEP, skip: int = 0):
+        """Walk a certified polyline from zero with the platform's IK (WALK
+        steps) and check the ball every `step` along it (n_end samples per
+        family at its end; the first `skip` segments only walked) -> (the
+        first failure 'at <pose>: …' or None, the least clearance, samples)."""
         P = self.space.platform()
-        f = run(follow(self.space, P, [np.zeros(6), *path[1:]]))
-        return P if f["reached"] == len(path) - 1 else None
+        pts = [np.asarray(q, float) for q in path]
+        worst, total = math.inf, 0
 
-    def _ball(self, P):
-        """IK reports of the ball's sample poses around P's pose (on its branch); None where one fails."""
-        reps = P.solve_many(self.W @ extremes(P.last(), P.center, self.err))
-        return None if not all(r.ok for r in reps) else reps
+        def check(q, m):
+            nonlocal worst, total
+            why, w, k = self.at(P, m)
+            worst, total = min(worst, w), total + k
+            return f"at {np.round(q, 3).tolist()}: {why}" if why else None
+
+        for s in range(1, len(pts)):
+            a, b = pts[s - 1], pts[s]
+            span = float(np.abs(b - a).max())
+            m = max(1, math.ceil(span / step)) if s > skip else 1
+            if s == skip + 1 and (why := check(a, n)):
+                return why, worst, total
+            for j in range(1, m + 1):
+                u0, u1 = (j - 1) / m, j / m
+                for u in np.linspace(u0, u1, max(2, math.ceil((u1 - u0) * span / WALK) + 1))[1:]:
+                    if not P.solve(a + u * (b - a)).ok:
+                        return f"at {np.round(a + u * (b - a), 3).tolist()}: the path leaves the IK", worst, total
+                if s > skip and (why := check(b if j == m else a + u1 * (b - a), n_end if s == len(pts) - 1 and j == m else n)):
+                    return why, worst, total
+        return None, worst, total
 
     def disputed(self, task: dict, walk: dict):
-        stop = walk.get("raw") or {}
-        P = self._at([*task["path"][: walk["reached"] + 1], walk["pose"]])
-        if P is None:
-            return "the Python walk does not reach the JS's stop along the same path"
+        """Where the JS walk of a Python path stopped: the ball clean along that segment."""
         if walk["reached"] + 1 >= len(task["path"]):
             return f"the JS walked the whole path but ended {walk['pose']}, not at the task's pose"
-        a, b = np.asarray(walk["pose"], float), np.asarray(task["path"][walk["reached"] + 1], float)
-        C, place = self.C, self.C.placement
-        base = None  # a joint stop: the tables decide
-        if stop.get("type") in ("clearance", "collision"):
-            ids = [C.names.index(x) if x in C.names else -1 for x in (stop["a"], stop["b"])]
-            pair = next((n for n, p in enumerate(C.pairs) if {p[0], p[1]} == set(ids)), None)
-            if pair is None:
-                return f"the JS stop names a pair {stop['a']} × {stop['b']} the Python collider does not test"
-            i, k = C.pairs[pair][:2]
-            base = 0.0 if C.pairs[pair][2] == "self" else CLEAR
-        elif stop.get("type") != "joint":
-            return f"the JS stop {stop} is not one the oracle checks"
-        worst = np.inf
-        for u in np.linspace(0, 1, POINTS):
-            if not P.solve(a + u * (b - a)).ok:
-                return f"the segment leaves the IK at u {u:.3f}"
-            reps = self._ball(P)
-            if reps is None:
-                return f"the error ball leaves the IK at u {u:.3f}"
-            for r in reps:
-                st = place.pose_state(r)
-                if stop.get("type") == "joint":
-                    if self.limits.violations(st.leg_q, partners=self.space.partners):
-                        return f"a pose of the ball at u {u:.3f} is past the joint tables"
-                    continue
-                R, t = C.placed(st)
-                tf = C._transforms(R, t, np.array([pair]))
-                worst = min(worst, C.distance(i, k, tf)[0])
-        if base is not None and worst < base:
-            return f"{stop['a']} × {stop['b']} come within {worst:.3f} mm (base {base}) in the ball"
+        seg = [*task["path"][: walk["reached"] + 1], walk["pose"], task["path"][walk["reached"] + 1]]
+        return self.path(seg, step=2.0, skip=walk["reached"])[0]
+
+    def refute(self, paths):
+        """The failure on the first of `paths` (polylines from zero) the IK
+        walks, or None (also where none walks: nothing shown)."""
+        for path in paths:
+            why = self.path(path)[0]
+            if not (why and why.endswith("the path leaves the IK")):
+                return why
         return None
 
     def final(self, task: dict):
-        P = self._at(task["path"])
-        if P is None:
-            return "the Python walk does not reach the task's pose along its own path"
-        place = self.C.placement
-        reps = P.solve_many(extremes(P.last(), P.center, self.err))
-        if not all(r.ok for r in reps):
-            return "an extreme of the error ball at the final pose leaves the IK"
-        for n, r in enumerate([P.solve(P.last()), *reps]):
-            rep = self.C.check(place.pose_state(r), CLEAR, self.limits)
-            if rep["collisions"] or rep["near"]:
-                x = (rep["collisions"] or rep["near"])[0]
-                return f"{'the pose' if n == 0 else f'extreme {n - 1}'}: {x.get('a', x)} × {x.get('b', '')} {x.get('d', '')}"
-        return None
+        return self.path(task["path"], step=math.inf)[0]

@@ -1,6 +1,8 @@
 """The operational error on the meshes (web/collide/drift.js; space/error.py
 has the pose side): how close two parts can come over the error ball around
-a pose, cheapest certificate first.
+a pose, cheapest certificate first. Each is a lower bound on the pair's
+distance anywhere in the ball to first order: every point of a part moves
+linearly in the pose error, read at the twelve extremes.
   pad[i]: part i's whole bounding sphere carried in the world (the broad
     phase: a pair farther apart than base + pad[i] + pad[k] is clear);
   bound(i, k, base): how far the pair can close in — the pieces of one part
@@ -9,10 +11,12 @@ a pose, cheapest certificate first.
     blind to direction;
   slab(i, k, axis): the pair's gap along a direction fixed in part i — the
     support of k's convex hull less i's, a lower bound on their distance at
-    any placement — here and at the extremes, and its first-order closure;
+    any placement — here and its lower bound over the ball, hull vertex by
+    hull vertex (so it holds where the lowest vertex changes);
   separate(i, k): an axis for the slab from the hulls alone (Gilbert);
-  closure(d0, dist): the gap's own closure from the meshes' distance at the
-    twelve extremes — the last resort, and the deciding one, where no slab passes.
+  least(i, k, base): the two parts' triangle trees walked together, spheres
+    and node slabs (space/nbtree.py) — the last resort and the tightest: it
+    sees the near features themselves, not the hulls.
 Spheres and hulls are in CAD coordinates; transforms are (R, t).
 """
 
@@ -22,7 +26,7 @@ import numpy as np
 from scipy.spatial import ConvexHull, QhullError
 
 from . import nbgeom as nb
-from .error import hull
+from . import nbtree
 
 DEPTH = 4  # pieces: triangles split at their centroids' median, 4 levels down
 GILBERT = 40  # steps of the hulls' closest-direction search
@@ -81,10 +85,11 @@ class Drift:
         hulls = [hull_points(p["V"]) for p in self.parts]
         self.H = np.ascontiguousarray(np.concatenate(hulls))
         self.off = np.concatenate([[0], np.cumsum([len(h) for h in hulls])])
+        self.T = nbtree.pack([nbtree.build(p["V"], p["F"]) for p in self.parts])
 
     def at(self, st, ext_states):
         """The ball around state st (ext_states: its twelve extremes' states)
-        -> self, ready for pad/bound/slab/separate/closure."""
+        -> self, ready for pad/bound/slab/separate/least."""
         self.states = [st, *ext_states]
         slot = self.C.slot
         self.R = np.ascontiguousarray(np.stack([s.R[slot] for s in self.states]))  # 13×parts×3×3
@@ -110,7 +115,7 @@ class Drift:
 
     def slab(self, i, k, axis) -> tuple:
         """Gap of i and k along `axis` (unit, fixed in i's CAD frame, i toward k)
-        -> (gap here, its first-order closure over the ball); gap ≤ distance."""
+        -> (gap here, its lower bound over the ball); gap ≤ distance."""
         R, t = self.rel(i, k)
         return nb.slab(self.H, self.off, i, k, np.asarray(axis, float), R, t)
 
@@ -120,8 +125,9 @@ class Drift:
         v, ok = nb.separate(self.H, self.off, i, k, R[0], t[0], GILBERT)
         return v if ok else None
 
-    def closure(self, d0: float, dist) -> float:
-        """The gap's own first-order closure: d0 its distance here, dist(state)
-        its distance at another placement state (inf past the query's reach)."""
-        f = np.maximum(0, d0 - np.array([dist(s) for s in self.states[1:]]))
-        return hull(np.maximum(f[:6], f[6:12]))
+    def least(self, i, k, base: float, early: bool = True) -> float:
+        """A lower bound on the pair's distance over the ball from their
+        triangle trees, inf where every node pair clears base (early: the
+        first leaf pair short of base gives its bound, else the least)."""
+        R, t = self.rel(i, k)
+        return nbtree.least(*self.T[:7], self.T[7][k], self.T[7][i], R, t, float(base), early)

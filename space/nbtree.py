@@ -1,0 +1,187 @@
+"""A sound first-order bound on how close two meshes come over the error
+ball (space/drift.py tree): each part's triangles in a binary tree of
+spheres (split at the median of their centroids), the two trees walked
+together with k carried in i's frame (the 13 states). A pair of nodes is
+clear when their spheres stay base apart however far k's sphere is carried
+(nbgeom carry), or when a slab along their hulls' own axis (Gilbert, here)
+does, vertex by vertex (nbgeom lowest); otherwise the larger node splits.
+Two leaves (one triangle each) that neither clears give their bound: the
+least such bound is the pair's, a lower bound on its distance anywhere in
+the ball to first order (each point's motion is linear in the error), so
+unlike a distance's own closure read at the twelve extremes it holds where
+the nearest features change.
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from .ik import njit
+from .nbgeom import _dot, _mtv, _mv, carry, lowest, spin
+from .nbtri import tri_tri
+
+LEAF = 1  # triangles per leaf
+SLAB = 64  # points per node at most for the slab test (larger nodes: spheres only)
+STEPS = 40  # Gilbert steps
+
+
+@njit()
+def _build(tri, cent, order, lo, hi, left, right, c, r):
+    """Median splits down to LEAF triangles, depth first (node n's triangles
+    are order[lo[n]/3 : hi[n]/3]; its children follow it) -> node count."""
+    m = len(cent)
+    idx = np.arange(m)
+    stack = np.empty((64, 3), np.int64)  # (first, count, parent·2 + side)
+    stack[0, 0], stack[0, 1], stack[0, 2], top, n = 0, m, -1, 1, 0
+    while top:
+        top -= 1
+        s0, cnt, up = stack[top, 0], stack[top, 1], stack[top, 2]
+        if up >= 0:
+            if up % 2 == 0:
+                left[up // 2] = n
+            else:
+                right[up // 2] = n
+        seg = idx[s0: s0 + cnt]
+        lo[n], hi[n], left[n], right[n] = 3 * s0, 3 * (s0 + cnt), -1, -1
+        mn, mx = np.full(3, math.inf), np.full(3, -math.inf)
+        for j in range(cnt):
+            for v in range(3):
+                for a in range(3):
+                    mn[a], mx[a] = min(mn[a], tri[seg[j], v, a]), max(mx[a], tri[seg[j], v, a])
+        for a in range(3):
+            c[n, a] = (mn[a] + mx[a]) / 2
+        rr = 0.0
+        for j in range(cnt):
+            for v in range(3):
+                e0, e1, e2 = tri[seg[j], v, 0] - c[n, 0], tri[seg[j], v, 1] - c[n, 1], tri[seg[j], v, 2] - c[n, 2]
+                rr = max(rr, e0 * e0 + e1 * e1 + e2 * e2)
+        r[n] = math.sqrt(rr)
+        if cnt > LEAF:
+            cmn, cmx = np.full(3, math.inf), np.full(3, -math.inf)
+            for j in range(cnt):
+                for a in range(3):
+                    cmn[a], cmx[a] = min(cmn[a], cent[seg[j], a]), max(cmx[a], cent[seg[j], a])
+            ax = np.argmax(cmx - cmn)
+            seg[:] = seg[np.argsort(cent[seg, ax], kind="mergesort")]
+            h = cnt // 2
+            stack[top, 0], stack[top, 1], stack[top, 2] = s0 + h, cnt - h, 2 * n + 1  # right, popped second
+            stack[top + 1, 0], stack[top + 1, 1], stack[top + 1, 2] = s0, h, 2 * n
+            top += 2
+        n += 1
+    order[:] = idx
+    return n
+
+
+def build(V, F) -> dict:
+    """A part's tree: its triangles' corners in tree order (pts 3m×3) and the
+    nodes (lo, hi: corner range; left, right: −1 at a leaf; sphere c, r)."""
+    tri = np.ascontiguousarray(np.asarray(V, float)[np.asarray(F)])
+    m = len(tri)
+    order, lo, hi, left, right = (np.empty(m, np.int64), *(np.empty(2 * m, np.int64) for _ in range(4)))
+    c, r = np.empty((2 * m, 3)), np.empty(2 * m)
+    n = _build(tri, np.ascontiguousarray(tri.mean(1)), order, lo, hi, left, right, c, r)
+    return {"pts": tri[order].reshape(-1, 3), "lo": lo[:n], "hi": hi[:n], "left": left[:n], "right": right[:n],
+            "c": c[:n], "r": r[:n]}
+
+
+def pack(trees: list) -> tuple:
+    """Trees of every part, flat: (pts, lo, hi, left, right, c, r, root per part)."""
+    po = np.cumsum([0] + [len(t["pts"]) for t in trees])
+    no = np.cumsum([0] + [len(t["lo"]) for t in trees])
+    cat = lambda k, add: np.concatenate([t[k] + a for t, a in zip(trees, add)])  # noqa: E731
+    child = lambda k: np.concatenate([np.where(t[k] < 0, -1, t[k] + a) for t, a in zip(trees, no)])  # noqa: E731
+    return (np.ascontiguousarray(np.concatenate([t["pts"] for t in trees])), cat("lo", po), cat("hi", po),
+            child("left"), child("right"), np.ascontiguousarray(np.concatenate([t["c"] for t in trees])),
+            np.concatenate([t["r"] for t in trees]), no[:-1].astype(np.int64))
+
+
+@njit()
+def _far(P, lo, hi, n0, n1, n2):
+    m, at = -math.inf, lo
+    for j in range(lo, hi):
+        v = P[j, 0] * n0 + P[j, 1] * n1 + P[j, 2] * n2
+        if v > m:
+            m, at = v, j
+    return at, m
+
+
+@njit()
+def axis(P, alo, ahi, blo, bhi, R, t):
+    """Direction from points b's hull (i's, held) to points a's (k's, at R, t)
+    by Gilbert's algorithm -> (unit axis in i's frame, found)."""
+    v, w, x, m = np.empty(3), np.empty(3), np.empty(3), np.empty(3)
+    _mv(R, P[alo], x)
+    for c in range(3):
+        v[c] = x[c] + t[c] - P[blo, c]
+    for _ in range(STEPS):
+        _mtv(R, v, m)
+        ja, _ = _far(P, alo, ahi, -m[0], -m[1], -m[2])
+        jb, _ = _far(P, blo, bhi, v[0], v[1], v[2])
+        _mv(R, P[ja], x)
+        for c in range(3):
+            w[c] = x[c] + t[c] - P[jb, c]
+        vv = _dot(v, v)
+        if vv - _dot(v, w) <= 1e-9 * vv:
+            break
+        d0, d1, d2 = w[0] - v[0], w[1] - v[1], w[2] - v[2]
+        u = max(0.0, min(1.0, -(v[0] * d0 + v[1] * d1 + v[2] * d2) / (d0 * d0 + d1 * d1 + d2 * d2)))
+        v[0], v[1], v[2] = v[0] + u * d0, v[1] + u * d1, v[2] + u * d2
+        if _dot(v, v) < 1e-18:
+            return v, False
+    n = math.sqrt(_dot(v, v))
+    if n < 1e-9:
+        return v, False
+    return v / n, True
+
+
+@njit()
+def least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early):
+    """Trees ka (k's root, carried by R, t: k in i's frame, 13 states) and ib
+    (i's root, held) -> a first-order lower bound on their distance over the
+    ball, inf where every node pair clears base (early: the first leaf pair
+    short of base returns its bound)."""
+    f, g, x, A, nn = np.empty((12, 3)), np.empty((6, 3)), np.empty(3), np.empty((3, 3)), np.empty(3)
+    sw0, sw1 = spin(R, f, g)
+    stack = np.empty((256, 2), np.int64)
+    stack[0, 0], stack[0, 1], top, best = ka, ib, 1, math.inf
+    while top:
+        top -= 1
+        a, b = stack[top, 0], stack[top, 1]
+        _mv(R[0], c[a], x)
+        e0, e1, e2 = x[0] + t[0, 0] - c[b, 0], x[1] + t[0, 1] - c[b, 1], x[2] + t[0, 2] - c[b, 2]
+        low = math.sqrt(e0 * e0 + e1 * e1 + e2 * e2) - r[a] - r[b] - carry(R, t, c[a], r[a], sw0, sw1, f, g)
+        if low >= base:
+            continue
+        leaves = left[a] < 0 and left[b] < 0
+        if leaves and hi[a] - lo[a] == 3 and hi[b] - lo[b] == 3:  # two triangles: their own closest points
+            for j in range(3):
+                _mv(R[0], P[lo[a] + j], x)
+                for q in range(3):
+                    A[j, q] = x[q] + t[0, q]
+            n, ok = nn, tri_tri(A, P[lo[b]: hi[b]], nn)
+        elif hi[a] - lo[a] <= SLAB and hi[b] - lo[b] <= SLAB:
+            n, ok = axis(P, lo[a], hi[a], lo[b], hi[b], R[0], t[0])
+        else:
+            n, ok = nn, False
+        if ok:
+            _, top_b = _far(P, lo[b], hi[b], n[0], n[1], n[2])
+            low = max(low, lowest(P, lo[a], hi[a], n, R, t)[1] - top_b)
+            if low >= base:
+                continue
+        if leaves:
+            best = min(best, low)
+            if early:
+                return best
+            continue
+        if top + 2 > len(stack):
+            grown = np.empty((2 * len(stack), 2), np.int64)
+            grown[:top] = stack[:top]
+            stack = grown
+        if left[b] < 0 or (left[a] >= 0 and r[a] >= r[b]):
+            stack[top, 0], stack[top, 1], stack[top + 1, 0], stack[top + 1, 1] = left[a], b, right[a], b
+        else:
+            stack[top, 0], stack[top, 1], stack[top + 1, 0], stack[top + 1, 1] = a, left[b], a, right[b]
+        top += 2
+    return best

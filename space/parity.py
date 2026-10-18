@@ -16,11 +16,16 @@ walks of the Python tasks' certified paths (tests/js_certify.mjs).
              is at least its base (margin; 0 for a self pair); at every task's
              final pose, the full exact check (every pair, the joint tables)
              at the pose and its 12 extremes is clean
-  extents    each a lower bound, so Python's at least the JS's (less SLACK);
-             farther is the better search, listed
+  extents    each a lower bound, so Python's at least the JS's (less SLACK),
+             or the oracle refutes the JS's pose (its bounds were first order
+             at the twelve extremes only: a leg leaving its reach, or the
+             nearest features changing, between them); farther is the better
+             search, listed
   home       the same z0 (or a tie); each base's cone and area at least the
-             JS's (less CONE, AREA): like the extents, walks' stops, lower bounds
-  crank      the ctrlrange: listed (it follows the tasks' poses)
+             JS's (less CONE, AREA), or the oracle refutes the JS's cone there
+             (every direction walked to it)
+  crank      the ctrlrange holds every angle the JS certified, unless one of
+             its extents was refuted (its poses are the envelope's)
   limits     the two joint_limits.json equal in every value but the partner
              tables' centers (midpoints of a free range, from rotations in
              another float order), which agree to CENTER
@@ -67,10 +72,20 @@ def limits_gate(py: dict, js: dict) -> list:
     return fails
 
 
-def gate(py: dict, js: dict, tasks: dict, walks: dict, oracle=None) -> list:
+def gate(py: dict, js: dict, tasks: dict, walks: dict, oracle=None, refute=None) -> list:
     """walks: tests/js_certify.mjs's {signature, walks}; oracle(task, walk) ->
-    a failure text or None (where the JS stops short)."""
-    fails = []
+    a failure text or None (where the JS stops short); refute(paths) -> the
+    oracle's failure on the first of the paths (from zero) its IK walks, or
+    None (where the JS claims more)."""
+    fails, refuted = [], []
+    z = np.zeros(6)
+
+    def refuted_by(what, paths):
+        why = refute(paths) if refute else None
+        if why:
+            refuted.append(what)
+            print(f"  the JS's {what} fails the oracle: {why}")
+        return why
     sigs = {py["signature"], js["signature"], tasks["signature"], walks["signature"]}
     if len(sigs) != 1:
         fails.append(f"signature: python {py['signature']}, js {js['signature']}, tasks {tasks['signature']}, "
@@ -94,7 +109,8 @@ def gate(py: dict, js: dict, tasks: dict, walks: dict, oracle=None) -> list:
         print(f"{AXES[k]:<6} {p['min']:9.3f} {p['max']:9.3f} {j['min']:9.3f} {j['max']:9.3f}   {lo:+.3f} {hi:+.3f}"
               f"   by {p['by']['min']}/{p['by']['max']} vs {j['by']['min']}/{j['by']['max']}")
         for side, d in (("min", lo), ("max", hi)):
-            if d < -SLACK:
+            q = np.array(j["at"][side], float)
+            if d < -SLACK and not refuted_by(f"{side} {AXES[k]} {j[side]}", [[z, q], [z, np.array(js["home"]["pose"]), q]]):
                 fails.append(f"extent {side} {AXES[k]}: python {p[side]}, js {j[side]} ({d:+.3f})")
     hp, hj = py["home"], js["home"]
     print(f"home   z0 {hp['pose'][2]} vs {hj['pose'][2]}, cone {hp['cone']} vs {hj['cone']}, "
@@ -102,8 +118,14 @@ def gate(py: dict, js: dict, tasks: dict, walks: dict, oracle=None) -> list:
     if [b["z0"] for b in hp["bases"]] != [b["z0"] for b in hj["bases"]]:
         fails.append(f"home bases at other z0: {[b['z0'] for b in hp['bases']]} vs {[b['z0'] for b in hj['bases']]}")
     for bp, bj in zip(hp["bases"], hj["bases"]):  # cone and area are walks' stops: lower bounds, as the extents
-        if ("cone" in bp) != ("cone" in bj) or "cone" in bp and (
-                bp["cone"] < bj["cone"] - CONE or bp["area"] < bj["area"] * (1 - AREA)):
+        short = ("cone" in bp) != ("cone" in bj) or "cone" in bp and (
+            bp["cone"] < bj["cone"] - CONE or bp["area"] < bj["area"] * (1 - AREA))
+        if short and "cone" in bj:
+            base = np.array([0, 0, bj["z0"], 0, 0, 0], float)
+            cone = [[z, base, base + [0, 0, 0, bj["cone"] * np.cos(f), bj["cone"] * np.sin(f), 0]]
+                    for f in np.radians(np.arange(0, 360, 15))]
+            short = not any(refuted_by(f"cone {bj['cone']}° at z0 {bj['z0']}", [c]) for c in cone)
+        if short:
             fails.append(f"home base z0 {bp['z0']}: {bp} vs {bj}")
     if hp["pose"] != hj["pose"]:  # a different pick is a tie decided by noise, or a failure
         at = next((b for b in hp["bases"] if b["z0"] == hj["pose"][2] and "cone" in b), None)
@@ -114,7 +136,8 @@ def gate(py: dict, js: dict, tasks: dict, walks: dict, oracle=None) -> list:
     for leg, (p, j) in enumerate(zip(py["crank"], js["crank"])):
         print(f"crank {leg}  [{p['min']:9.3f} {p['max']:9.3f}]  js [{j['min']:9.3f} {j['max']:9.3f}]")
         m = py["crankMargin"]  # every angle the JS certified lies in Python's ctrlrange
-        if not (p["min"] <= j["min"] + m and p["max"] >= j["max"] - m):
+        if not (p["min"] <= j["min"] + m and p["max"] >= j["max"] - m) and \
+                not any(r.startswith(("min ", "max ")) for r in refuted):
             fails.append(f"crank {leg}: python [{p['min']}, {p['max']}] leaves out the JS's certified angles "
                          f"[{j['min'] + m:.3f}, {j['max'] - m:.3f}]")
     return fails
@@ -130,7 +153,7 @@ if __name__ == "__main__":
     from .oracle import Oracle
     py, js, tasks, walks = (json.loads(open(a, encoding="utf-8").read()) for a in sys.argv[1:])
     o = Oracle()
-    fails = gate(py, js, tasks, walks, o.disputed)
+    fails = gate(py, js, tasks, walks, o.disputed, o.refute)
     for t in tasks["tasks"]:
         why = o.final(t)
         print(f"oracle {t['task']:<9} final pose: {why or 'clean'}", flush=True)

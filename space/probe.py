@@ -9,8 +9,9 @@ shrink by dq, and a mesh pair must keep its clearance over the error ball,
 cheapest certificate first: its last distance less its motion since, its
 slab along the last axis, the pieces' bound, the slab along the convex
 hulls' own axis; then the meshes' distance with a slab along the closest
-points; where that fails, the gap's own closure decides ({need} in the stop:
-what it would take here).
+points; where that fails, the triangle trees decide (space/nbtree.py; {need}
+in the stop: the distance it would take here). Every certificate is a lower
+bound on the pair's distance anywhere in the ball, to first order.
 
 A verdict, and the stop it reports (the first failing pair in pair order),
 is a function of the state and the error alone: the memory (distances, axes,
@@ -21,7 +22,6 @@ was asked before (a remembered axis's own closure; the culprit's stop).
 
 from __future__ import annotations
 
-import coal
 import numpy as np
 
 from .collide import CLEAR
@@ -194,7 +194,7 @@ class Probe:
         h = D.slab(i, k, a) if a is not None else None
         if h:
             self.remember(n, max(h[0], far), a, R, t)
-            if h[0] >= base + more or h[0] - h[1] >= base:
+            if h[0] >= base + more or h[1] >= base:
                 return None
         known = None if np.isnan(self.seen_ax[n][0]) else self.seen_ax[n].copy()
         d, axis = self.nearest(n, R, tf, base + more + REACH)
@@ -202,23 +202,10 @@ class Probe:
         if d >= base + more:
             return None
         typ = "clearance" if d > 0 else "collision"
-        if axis is not None:
-            s = D.slab(i, k, axis)
-            if s[0] - s[1] >= base:
-                return None
-            # no verdict from a tight slab failing (the JS's LOOSE: need = base + its closure): a gap
-            # along a fixed axis can close while the distance opens (a pair turning past each other)
+        if axis is not None and D.slab(i, k, axis)[1] >= base:
+            return None
         if d < base:
             return out(typ, base)  # short of the design's clearance already
-        need = base + D.closure(d, lambda st: self._distance_at(st, i, k, base + more))  # more > 0 here
-        if d >= need and (d > 0 or need > 0):
+        if D.least(i, k, base) >= base:  # the triangle trees: the near features themselves
             return None
-        return out(typ, need)
-
-    def _distance_at(self, st, i, k, cap):
-        C = self.C
-        R, t = C.placed(st)
-        tf = [None] * len(C.parts)
-        tf[i], tf[k] = coal.Transform3s(R[i], t[i]), coal.Transform3s(R[k], t[k])
-        d = C.distance(i, k, tf)[0]
-        return max(d, 0.0) if d <= cap else np.inf
+        return out(typ, base + d - D.least(i, k, base, early=False))  # what it would take here

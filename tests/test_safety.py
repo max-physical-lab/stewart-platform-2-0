@@ -90,6 +90,9 @@ def test_the_way_out_ratchets_and_lets_go_of_what_it_rests_on():
     stuck = Exit(1.5)  # the depth is a lower bound, monotone only while shallow: SEPARATE still bounds a contact
     assert not any(stuck.feed(_rep(-0.05)) for _ in range(SEPARATE))
     assert "does not come off" in (stuck.feed(_rep(-0.05)) or "")
+    falls = Exit(1.5)  # pressed through a thin part: the reading falls, then 0 (no vertex inside), never off
+    assert falls.feed(_rep(-0.3)) is None and falls.feed(_rep(-0.1)) is None
+    assert "does not come off" in (falls.feed(_rep(0.0)) or "")
     near = Exit(1.5)  # resting within HOLD, not quite touching: it too must come off
     assert not any(near.feed(_rep(0.005)) for _ in range(SEPARATE))
     assert "does not come off" in (near.feed(_rep(0.005)) or "")

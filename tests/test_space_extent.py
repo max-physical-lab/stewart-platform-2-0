@@ -105,12 +105,13 @@ def test_home_base_as_js(machine):
     assert np.allclose(P.last(), [0, 0, 30, 0, 0, 0])  # back at the base
 
 
-def _doc(sig="s", ext=10.0, crank=(-100.0, 100.0), z0=30):
+def _doc(sig="s", ext=10.0, crank=(-100.0, 100.0), z0=30, cone=18.0):
     e = {"min": -ext, "max": ext, "by": {"min": "-x", "max": "+x"}, "stop": {"min": "free", "max": "free"}}
-    return {"signature": sig, "crankMargin": 10, "extents": [dict(e) for _ in range(6)],
+    at = lambda k: {"min": list(-ext * np.eye(6)[k]), "max": list(ext * np.eye(6)[k])}  # noqa: E731
+    return {"signature": sig, "crankMargin": 10, "extents": [{**e, "at": at(k)} for k in range(6)],
             "crank": [{"min": crank[0], "max": crank[1]}] * 6,
-            "home": {"pose": [0, 0, z0, 0, 0, 0], "cone": 18.0, "area": 2200.0,
-                     "bases": [{"z0": 30, "cone": 18.0, "area": 2200.0}]}}
+            "home": {"pose": [0, 0, z0, 0, 0, 0], "cone": cone, "area": 2200.0,
+                     "bases": [{"z0": 30, "cone": cone, "area": 2200.0}]}}
 
 
 def test_the_gate():
@@ -119,6 +120,13 @@ def test_the_gate():
     assert gate(_doc(), _doc(), tasks, walks) == []
     assert gate(_doc(ext=10 + 2 * SLACK), _doc(), tasks, walks) == []  # farther: the better search
     assert any("extent" in f for f in gate(_doc(ext=10 - 2 * SLACK), _doc(), tasks, walks))
+    no = lambda paths: None  # noqa: E731 — the oracle finds the JS's claim clean
+    bad = lambda paths: "R0: leaves the IK"  # noqa: E731 — it finds the JS's claim failing
+    assert any("extent" in f for f in gate(_doc(ext=10 - 2 * SLACK), _doc(), tasks, walks, refute=no))
+    assert gate(_doc(ext=10 - 2 * SLACK), _doc(), tasks, walks, refute=bad) == []  # the JS's farther pose: wrong
+    assert gate(_doc(ext=8, crank=(-70, 100)), _doc(), tasks, walks, refute=bad) == []  # its envelope with it
+    assert any("home base" in f for f in gate(_doc(cone=17.0), _doc(), tasks, walks, refute=no))
+    assert gate(_doc(cone=17.0), _doc(), tasks, walks, refute=bad) == []
     assert any("crank" in f for f in gate(_doc(crank=(-70, 100)), _doc(), tasks, walks))  # leaves out −90…−80
     assert any("signature" in f for f in gate(_doc(sig="t"), _doc(), tasks, walks))
     assert any("other tasks" in f for f in gate(_doc(), _doc(), tasks, {"signature": "s", "walks": []}))

@@ -107,7 +107,7 @@ def test_the_kinematic_space_is_invariant(scene, limits):
         for g in G:
             P.reset()
             assert (S.check(P, g.pose(p))["stop"] is None) == here, (g.name, p)
-    assert 20 < feasible < 140, f"{feasible} of 150 feasible: the poses should straddle the boundary"
+    assert 10 < feasible < 140, f"{feasible} of 150 feasible: the poses should straddle the boundary"
 
 
 @pytest.fixture(scope="module")

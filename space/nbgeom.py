@@ -171,22 +171,41 @@ def support(H, lo, hi, n0, n1, n2):
 
 
 @njit()
+def lowest(V, lo, hi, axis, R, t):
+    """Points V[lo:hi] (k's, in its frame) carried by k's placements in i's
+    frame (R, t: the 13 states) -> (their least height along `axis` here,
+    its first-order lower bound over the ball). Each point's height is
+    linear in the pose error to first order, so it falls over the ball by at
+    most the larger of its Euclidean sums over the translation and rotation
+    axes (read at the extremes); the least of (height − that) over the
+    points bounds the least height wherever the lowest point changes."""
+    m, tau, g = np.empty((13, 3)), np.empty(13), np.empty(13)
+    for s in range(13):
+        _mtv(R[s], axis, m[s])
+        tau[s] = _dot(axis, t[s])
+    here, low = math.inf, math.inf
+    for j in range(lo, hi):
+        for s in range(13):
+            g[s] = V[j, 0] * m[s, 0] + V[j, 1] * m[s, 1] + V[j, 2] * m[s, 2] + tau[s]
+        a0, a1 = 0.0, 0.0
+        for a in range(6):
+            x = max(abs(g[a + 1] - g[0]), abs(g[a + 7] - g[0]))
+            if a < 3:
+                a0 += x * x
+            else:
+                a1 += x * x
+        here = min(here, g[0])
+        low = min(low, g[0] - max(math.sqrt(a0), math.sqrt(a1)))
+    return here, low
+
+
+@njit()
 def slab(H, off, i, k, axis, R, t):
-    """Gap of parts i and k along `axis` (fixed in i's frame) per state ->
-    (gap here, its first-order closure over the ball)."""
+    """Gap of parts i and k along `axis` (fixed in i's frame; i's hull held,
+    k's carried) -> (gap here, its first-order lower bound over the ball)."""
     hi = support(H, off[i], off[i + 1], axis[0], axis[1], axis[2])
-    g, m = np.empty(R.shape[0]), np.empty(3)
-    for s in range(R.shape[0]):
-        _mtv(R[s], axis, m)
-        g[s] = _dot(axis, t[s]) - support(H, off[k], off[k + 1], -m[0], -m[1], -m[2]) - hi
-    best0, best1 = 0.0, 0.0
-    for a in range(6):
-        x = max(0.0, g[0] - g[a + 1], g[0] - g[a + 7])
-        if a < 3:
-            best0 += x * x
-        else:
-            best1 += x * x
-    return g[0], max(math.sqrt(best0), math.sqrt(best1))
+    here, low = lowest(H, off[k], off[k + 1], axis, R, t)
+    return here - hi, low - hi
 
 
 @njit()

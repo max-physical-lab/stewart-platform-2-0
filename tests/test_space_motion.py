@@ -1,7 +1,10 @@
-"""space/space.py is web/motion/space.js: walks and slices from zero end
-where the JS ones do (within the boundary resolution TOL), stopped by the
-same constraint on the same parts, for the machine (the operational error)
-and for the design geometry (none)."""
+"""space/space.py is web/motion/space.js on the design geometry: walks and
+slices from zero end where the JS ones do (within the boundary resolution
+TOL), stopped by the same constraint on the same parts. With the
+operational error they part: the JS bounds the ball to first order at its
+twelve extremes only, the Python over the whole ball (space/error.py
+reach, space/nbtree.py), so the machine's walks are held to the oracle
+instead (space/oracle.py: the ball sampled, the IK and the full check)."""
 
 import json
 import subprocess
@@ -14,6 +17,7 @@ from space.collide import Collider
 from space.error import ERR
 from space.kinematic import stop_text
 from space.limits import Limits
+from space.oracle import Oracle
 from space.scene import ASSETS, load_scene
 from space.space import TOL, Space, run
 
@@ -40,19 +44,32 @@ def _same_stop(a, b):
         assert a["type"] == b["type"] and (a.get("a"), a.get("b")) == (b.get("a"), b.get("b"))
 
 
-@pytest.mark.parametrize("err", [True, False])
-def test_walks_end_where_the_js_ones_do(setup, err):
-    sp = setup[0 if err else 1]
-    for target, want in zip(TARGETS, js("seg", *([] if err else ["--no-err"]), *TARGETS)):
+def test_walks_end_where_the_js_ones_do(setup):
+    sp = setup[1]
+    for target, want in zip(TARGETS, js("seg", "--no-err", *TARGETS)):
         r = sp.segment(sp.platform(), [float(x) for x in target.split(",")])
         _same_stop(r["stop"], want["stop"])
         assert (np.abs(r["pose"] - want["pose"]) <= 2 * TOL).all(), (target, r["pose"], want["pose"])
         assert stop_text(r["stop"]) == want["text"], target
 
 
+def test_the_machines_walks_end_where_the_ball_is_clean(setup):
+    """Each walk with the error ends where the oracle finds its ball clean,
+    and no farther along its segment than the design geometry's walk."""
+    oracle = Oracle()
+    for target in TARGETS:
+        to = np.array([float(x) for x in target.split(",")])
+        P = oracle.space.platform()
+        r = oracle.space.segment(P, to)
+        why, _, _ = oracle.at(P, 60)
+        assert why is None, (target, r["pose"], why)
+        free = setup[1].segment(setup[1].platform(), to)["pose"]
+        assert np.linalg.norm(r["pose"]) <= np.linalg.norm(free) + 1e-9, (target, r["pose"], free)
+
+
 def test_slices_end_where_the_js_ones_do(setup):
-    sp = setup[0]
-    for (axis, sign), want in zip([(3, 1), (1, -1)], js("slice", "3,1", "1,-1")):
+    sp = setup[1]
+    for (axis, sign), want in zip([(3, 1), (1, -1)], js("slice", "--no-err", "3,1", "1,-1")):
         got = {y["pass"]: y for y in sp.slice(sp.platform(), axis, sign) if "value" in y}
         for name in ("kinematic", "scan", "certify"):
             _same_stop(got[name]["stop"], want[name]["stop"])
