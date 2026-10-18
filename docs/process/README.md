@@ -203,3 +203,6 @@
 | 187 | ![](187-control-desk-move-cranks.jpg) | Move 模式：Target 視窗含速度與 Go（arrived、規劃 T），Collision 出現；Cranks 檢視六腿各一色、以各自方向畫，±極限色帶 −141° / 84.5° 來自 motion_space.json |
 | 188 | ![](188-control-desk-phone.jpg) | 手機 375×812：頂部列四行（無名稱與 Reset layout，? 說明仍在），模型留在上半，視窗在下半單欄捲動（不能拖），覆蓋視角方塊 |
 | 189 | ![](189-control-desk-dark-script.jpg) | 深色主題、Script 模式（Script 視窗取代 Target／Collision）；卡片、面板、系統列三種表面在深色下仍分得開 |
+| 190 | ![](190-home-mismatch-stream-at-pose0.jpg) | 修正前：Balance → Stream，Target 滑桿（相對零位）讀 z 0.0、Pose 圖（相對 home）讀 z −30.0、Now 說 AT TARGET：頁面的初始目標仍是零位（main.js 的 `HOME`），一進 Stream 就送出，平台從 home 降 30 mm |
+| 191 | ![](191-one-home-stream-after-balance.jpg) | 修正後（7746be3，felix 伺服）：Balance → Move（拖到 z −15 未 Go）→ Balance → Stream：進 Stream 只送模式、不送目標，滑桿採用主機的 target 讀 0（= home），平台停在 z 30 不動 |
+| 192 | ![](192-one-home-move-drag-from-home.jpg) | 修正後：Move 中拖 z 到 −15（相對 home）：不送命令、滑桿不被拉回，ghost 低 15 mm、Pose 圖的目標虛線同步，Now 顯示 WAITING FOR GO |

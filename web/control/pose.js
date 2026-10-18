@@ -61,7 +61,8 @@ export function posePanel(desk, { home: start, drive, onPose = () => {}, onSettl
     return s;
   });
 
-  const place = (p) => p.forEach((x, k) => { pose[k] = x; sliders[k].set(x - home[k]); });
+  // the sliders show the target from home to 0.01 (an adopted pose carries float noise); pose keeps it exact
+  const place = (p) => p.forEach((x, k) => { pose[k] = x; sliders[k].set(Math.round((x - home[k]) * 100) / 100 || 0); });
   function set(p) {
     place(p);
     const out = apply();
