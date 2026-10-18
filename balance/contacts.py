@@ -50,6 +50,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
+from space.cores import workers
 from space.limits import Limits
 from space.trajectory import Walker, place
 from twin.mjcf import check
@@ -66,7 +67,6 @@ GAP_MM = 1.0  # a leg's loop open wider than this: the model came apart, not a c
 # at collapse speed opens the soft weld by about v·τ: 0.5 m/s × 2 ms = 0.5 mm, closed again in ~50 ms)
 T_MAX = 3.0  # s for a collapse to come to rest
 PASSES = 8
-WORKERS = min(8, os.cpu_count() or 1)
 AXES = ["x", "y", "z", "roll", "pitch", "yaw"]
 REACH = [200, 200, 200, 60, 60, 90]  # mm, deg: past every axis's end from home
 TURNS = (120.0, 240.0)  # deg about the machine's axis (world z through pose 0's center)
@@ -178,12 +178,12 @@ def _walk_one(job) -> list:
     return _walker.run(run, MEET, limited, handled)
 
 
-def walkers() -> ProcessPoolExecutor:
+def walkers(n: int) -> ProcessPoolExecutor:
     """Processes that each hold a Walker (coal holds the GIL), for _walk; stale
     joint tables fail here, with their reason, not as a broken pool."""
     rig, catalog = (json.loads((ASSETS / f).read_text()) for f in ("rig.json", "catalog.json"))
     Limits(json.loads((ASSETS / "joint_limits.json").read_text()), rig, catalog)
-    return ProcessPoolExecutor(WORKERS, mp_context=get_context("spawn"), initializer=_start)
+    return ProcessPoolExecutor(n, mp_context=get_context("spawn"), initializer=_start)
 
 
 def _walk(pool, runs: list, handled: list, limited: list) -> list:
@@ -204,13 +204,14 @@ def survey(xml: str, log=print) -> tuple[set, list]:
     ats = place([p for _, p, _ in jobs])
     pairs: set = set()
     tmp = ASSETS / "stewart.contacts.xml"  # beside motion_space.json and meshes/
-    pool = walkers()
+    procs = workers()  # space/cores.py
+    pool = walkers(procs)
     try:
         for n in range(PASSES):
             tmp.write_text(declare(xml, pairs))
             m = mujoco.MjModel.from_xml_path(str(tmp))
             d, limited = mujoco.MjData(m), enforced(m)
-            with ProcessPoolExecutor(WORKERS, mp_context=get_context("spawn")) as ex:
+            with ProcessPoolExecutor(procs, mp_context=get_context("spawn")) as ex:
                 falls = list(ex.map(_run, [(tmp, legs, at) for (_, _, legs), at in zip(jobs, ats)]))
             stems = {tuple(sorted(g.split(".")[0] for g in p)) for p in pairs}  # a piece's stem: its proxy
             handled = [[a, b] for a in ids for b in ids if a < b and covering(a) and covering(b)

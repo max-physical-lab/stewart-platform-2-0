@@ -92,10 +92,16 @@ def _close() -> None:
 
 
 class Certifier:
-    def __init__(self, background: bool):
-        self.background = background
+    def __init__(self, background: bool, gate=None):
+        self.background, self.gate = background, gate
         self.worker: Worker | None = None
         self.job: Job | None = None
+        if gate is not None:  # the session parked (host/gate.py): its walk parks at its next sample
+            gate.listeners.append(self._follow)
+
+    def _follow(self, open: bool) -> None:
+        if self.worker is not None:
+            (self.worker.gate.set if open else self.worker.gate.clear)()
 
     @property
     def busy(self) -> bool:
@@ -105,6 +111,7 @@ class Certifier:
         """The worker for the plant's space, started now (it builds while the session does)."""
         if self.background:
             self.worker = worker(signature)
+            self._follow(self.gate is None or self.gate.open)
 
     def run(self, live, page, re: str, about: dict, start, target, commit) -> None:
         """The way from `start` to `target` walked on the worker; commit(waypoints) when it is in."""

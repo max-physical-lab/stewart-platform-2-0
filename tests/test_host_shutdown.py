@@ -18,6 +18,8 @@ def test_a_stop_survives_its_waiter_being_cancelled():
     stopped = threading.Event()
 
     class Live:  # a session let go: only its stop matters
+        thread = threading.Thread(target=lambda: None)  # never started: not alive, nothing kept
+
         def stop(self):
             stopped.set()
 

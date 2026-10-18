@@ -42,6 +42,7 @@ from .modes import Balance
 from .motion import Motion
 from .plan import RPM_MAX, plan_path
 from . import certify, clock, commands, report, world
+from .gate import Gate, admit
 from .runner import Runner
 from .usb import Link
 from .safety import Safety
@@ -67,14 +68,16 @@ class Live:
         self.inbox: queue.Queue = queue.Queue()
         self.k = 1.0
         self.cost = None  # this computer's wall s per simulated s of advancing (host/clock.py chunk), kept
-        self.paused = False  # no page watching (host/server.py): simulated time stands still
+        self.gate = Gate()  # shut while no page watches (host/server.py) or the user paused: the thread parks
+        self.still: dict | None = None  # the frame the session parked on, paused (host/clock.py): a page joining sees it
+        self.keep = None  # where it is kept across a server restart (host/snapshot.py; the server's), or not
         self.rng = np.random.default_rng(seed)
         self.motion: Motion | None = None
         self.safety: Safety | None = None  # the motion space (twin/space.py, in this process): built once
         self.lags, self.landed = {}, {}  # per ball: the fitted lag; the state an unpowered machine falls to
         self.abs0 = self.rng.uniform(0, 2 * np.pi, 6)  # the machine's: each drive's magnet at pose 0 (0x35)
         self.cal = None  # its factory calibration: measured on its first cold build, kept (host/machine.py calibrate)
-        self.certifier = certify.Certifier(background)
+        self.certifier = certify.Certifier(background, self.gate)
         self.later: deque = deque()  # commands waiting for a way out being certified (host/certify.py)
         self._stop = threading.Event()
         self.thread = threading.Thread(target=clock.run, args=(self,), name="live", daemon=True)
@@ -91,13 +94,17 @@ class Live:
         inline certifier (background=False: tests, recordings) a way out being
         walked too (4–16 s), the server's runs in the background."""
         self._stop.set()
+        self.certifier.cancel("the session stopped")  # before a parked walk wakes: it stops at once
+        self.gate.close()  # a parked thread (and walk) wakes to see it
         if self.thread.is_alive():
             self.thread.join()
         self.certifier.close()
 
     def command(self, msg, page=None) -> None:
-        """A command from `page` (its answers go to it alone)."""
-        self.inbox.put((page, msg))
+        """A command from `page` (its answers go to it alone): Pause and Resume act at once, and
+        while paused only some are taken (host/gate.py admit)."""
+        if admit(self, msg, page):
+            self.inbox.put((page, msg))
 
     def emit(self, msg: dict) -> None:
         if not self._stop.is_set():  # a stopped session says nothing more

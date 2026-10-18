@@ -218,3 +218,4 @@
 | 210 | ![](210-balance-from-collapse-home.jpg) | 同一流程認證完成：Balance 進入，平台回到 home（z 29.98），沒有球所以顯示 no ball。之前所有 mode 從塌落姿態都會被拒（「rests outside the motion space」） |
 | 211 | ![](211-move-way-out-planning-percent.jpg) | b3d0dc2，felix 上新 checkout（numba 快取是冷的）：同一個 yaw 49.4 塌落，Move → Home → Go。Move 卡片與 Now 顯示「planning way out… 3 % (the straight line)」，ghost 是目標。Go 0.2 s 後就進入佇列（修正前在 session 執行緒上要 9.4 s：numba 在第一次 `outside()` 裡編譯） |
 | 212 | ![](212-move-way-out-at-home.jpg) | 認證完成後抵達 home（at target，z 29.98），T 1383 ms。這次 felix 負載平均 28–40（同時跑四套測試），認證共 ~60 s，walk 進行中 frame 最長間隔 4.75 s（coal 查詢持有 GIL） |
+| 246 | ![](246-pause-badge-desktop.jpg) | Pause（SIM 第一顆）：host 停在 t 5.55 s，頂欄 Resume 亮起、視圖上方徽章一鍵 Resume。暫停中有頁面連著：host 30 s 內 0.00 s CPU、頁面 3 s 內 0 次 requestAnimationFrame；Resume 從同一狀態接著跑 |

@@ -11,7 +11,18 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
 ASSETS = ROOT / "web" / "assets"
+
+
+@pytest.hookimpl(optionalhook=True)  # pytest-xdist's: absent without the dev group
+def pytest_xdist_auto_num_workers(config) -> int:
+    """`-n auto` (npm test): the cores idle now (space/cores.py); one is no
+    workers at all, the suite in this process."""
+    from space.cores import workers
+    n = workers()
+    return n if n > 1 else 0
 
 
 @pytest.fixture(autouse=True)

@@ -1,0 +1,71 @@
+// Pause (the top bar's SIM section; host/gate.py): the simulation stops
+// where it is — the host computes nothing, sends no frames, so this page
+// draws nothing either (it draws only when a frame comes or the view is
+// turned) — and Resume continues from the same state. Every page sees it
+// (hello and frames sim.paused): the last frame says so and stays shown,
+// with a badge over the view whose Resume is one tap. A simulator control,
+// like the timescale: a real machine has none (no hello.sim: hidden).
+//
+// state(paused, asked) -> 'running' | 'pausing' | 'paused' | 'resuming':
+// what the host last said (paused) and what this page asked and the host
+// has not shown yet (asked: true | false | null; sync.js pending). Pure.
+import { pending } from './sync.js';
+import { el } from './ui.js';
+
+export function state(paused, asked) {
+  if (asked === true && !paused) return 'pausing';
+  if (asked === false && paused) return 'resuming';
+  return paused ? 'paused' : 'running';
+}
+
+// what the button and the badge show in each state
+export const VIEW = {
+  running: { label: 'Pause', on: false, badge: false, title: 'pause the simulation: nothing computed, nothing drawn; Resume continues where it stood' },
+  pausing: { label: 'Pausing…', on: true, badge: false, title: 'asked the host to pause' },
+  paused: { label: 'Resume', on: true, badge: true, title: 'continue the simulation from where it stood' },
+  resuming: { label: 'Resuming…', on: false, badge: true, title: 'asked the host to resume' },
+};
+
+// send(on): to the host ({type: sim, action: pause, on}). -> {button, badge,
+// hello(sim), frame(sim), failed()}; badge: over the view while paused.
+export function pauseControl(send) {
+  const asked = pending();
+  let paused = false, shown = null, t = null;
+  const button = el('button', { class: 'opt pause', 'aria-pressed': 'false' }, 'Pause');
+  const clock = el('span', { class: 'when' }, '');
+  const resume = el('button', { class: 'btn primary' }, 'Resume');
+  const badge = el('div', { class: 'sys paused-badge', role: 'status', hidden: '' },
+    el('b', {}, 'Paused'), clock, resume);
+  // a request the frames never show (a refusal lost, the host gone) lapses: look again then
+  const ask = (on) => { asked.ask(on); send(on); paint(); setTimeout(paint, 2100); };
+  button.addEventListener('click', () => ask(!(shown === 'paused' || shown === 'pausing')));
+  resume.addEventListener('click', () => ask(false));
+  document.addEventListener('keydown', (e) => { // Space while paused: Resume (not while typing in a field)
+    if (e.key === ' ' && shown === 'paused' && !e.target.closest?.('input, select, textarea, button')) { e.preventDefault(); ask(false); }
+  });
+
+  function paint() {
+    const s = state(paused, asked.see(paused));
+    if (s === shown) return;
+    shown = s;
+    const v = VIEW[s];
+    button.textContent = v.label;
+    button.title = v.title;
+    button.classList.toggle('on', v.on);
+    button.setAttribute('aria-pressed', String(v.on));
+    badge.hidden = !v.badge;
+    resume.disabled = s === 'resuming';
+    document.body.classList.toggle('sim-paused', v.badge);
+  }
+  return {
+    button, badge,
+    hello(sim) { asked.clear(); paused = !!sim?.paused; button.hidden = !sim; paint(); },
+    frame(sim) {
+      paused = !!sim.paused;
+      if (sim.t !== t) { t = sim.t; clock.textContent = `t ${sim.t.toFixed(2)} s`; }
+      paint();
+    },
+    failed() { asked.clear(); paint(); },
+    paused: () => shown !== 'running', // pausing too: a target sent now would be refused
+  };
+}
