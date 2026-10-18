@@ -53,6 +53,9 @@ from .escape import descend, route
 from .wayout import WAY_STEP, Exit
 
 
+_WARM = False  # this process has compiled the space's queries (Safety._warm)
+
+
 class Safety:
     def __init__(self, signature: str | None = None, space: Space | None = None):
         self.owns = space is None  # close() ends only the sessions Safety opened
@@ -63,6 +66,28 @@ class Safety:
         self.cursor = np.zeros(6)  # the last certified pose (the Space's platform is there)
         self.limit: str | None = None  # why the last stream target was cut short
         self.refuge = np.array(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
+        self._warm()
+
+    def _warm(self) -> None:
+        """Once a process: every query a move or a way out makes, asked once. The space's kernels
+        are numba, compiled on first use and cached beside the code: a fresh checkout (a deploy,
+        felix-serve) compiled them in its first way out, measured on felix 7.9 s of it on the
+        session thread (its frames frozen) and ~13 s more before the walk's first sample.
+        Here they compile where the session is built (the server's prewarm, off its thread)."""
+        global _WARM
+        if _WARM:
+            return
+        m, low = self.mover, self.refuge - [0, 0, 50, 0, 0, 0]  # below the space: a rest on the stops
+        for at in (self.refuge, low):
+            m.reset()
+            m.check(at)
+            m.report(at)
+        for meshes in (True, False):
+            m.reset()
+            m.check(self.refuge)
+            m.segment(self.refuge + [1, 0, 0, 0, 0, 1], meshes=meshes)
+        m.reset()
+        _WARM = True
 
     def close(self) -> None:
         """End the sessions Safety opened on the space server (a given `space` is its caller's)."""
