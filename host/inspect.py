@@ -1,0 +1,116 @@
+"""The pages' geometry questions, answered by space/ (host/server.py routes):
+the collision report at a pose, one joint turned alone, the heat field. The
+pages only draw what comes back (CLAUDE.md: control lives in the host, the
+pages render), so the browser runs no collider.
+
+  GET  /api/inspect          {margin, zone, limits, stale}: what the reports assume
+  POST /api/report  {pose}   space/report.py Inspector.report (the target's own IK)
+  POST /api/joint   {leg, joint, qDeg}   Inspector.joint (with the swept state)
+  POST /api/heat    {pose}   space/heat.py: the parts' signed distances near what they meet
+
+One Inspector (its collider's meshes, ~1 s to build) serves every page, its
+questions one at a time on a worker thread: the event loop (the live session's
+frames) never waits on a query; it is built anew when the assets it read
+change (space/scene.py stamp: npm run build, limits, space while serving).
+Only this computer's pages are answered (host/server.py _local). A malformed
+question is refused (400 {error}); anything else that fails is the host's
+(500 {error}, its traceback in the server's log).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import math
+import threading
+import traceback
+
+from aiohttp import web
+
+INSPECTOR = web.AppKey("inspector", object)
+
+
+class Refused(ValueError):
+    """The page's question is malformed: 400, not the host's failure."""
+
+
+class Answers:
+    def __init__(self):
+        self._inspector, self._heat, self._built = None, None, None
+        self._lock = threading.Lock()
+
+    def _get(self):
+        from space.scene import load_scene, stamp  # noqa: PLC0415 — the meshes load on the first question
+        now = stamp()
+        if self._inspector is None or now != self._built:
+            from space.heat import Heat  # noqa: PLC0415
+            from space.report import Inspector  # noqa: PLC0415
+            self._inspector = Inspector(load_scene.__wrapped__())  # read anew: the process's cache may hold the old
+            self._heat, self._built = Heat(self._inspector), now
+        return self._inspector, self._heat
+
+    def ask(self, what: str, body: dict):
+        pose = _pose(body) if what in ("report", "heat") else None  # refused before an Inspector is built
+        q = _number(body.get("qDeg"), "qDeg") if what == "joint" else None
+        with self._lock:
+            ins, heat = self._get()
+            if what == "inspect":
+                return ins.hello()
+            if what == "report":
+                return ins.report(pose)
+            if what == "joint":
+                leg, joint = body.get("leg"), body.get("joint")
+                if isinstance(leg, bool) or not isinstance(leg, int) or not 0 <= leg < len(ins.rig["legs"]):
+                    raise Refused(f"leg {leg!r}: an integer 0..{len(ins.rig['legs']) - 1}")
+                if joint not in ins.rig["chain"]:
+                    raise Refused(f"joint {joint!r}: one of {ins.rig['chain']}")
+                return ins.joint(leg, joint, q)
+            if what == "heat":
+                return heat.field(pose)
+            raise Refused(f"no question {what}")
+
+
+def _number(x, name: str) -> float:
+    if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x):
+        raise Refused(f"{name} {x!r} is not a finite number")
+    return float(x)
+
+
+def _pose(body: dict) -> list:
+    pose = body.get("pose")
+    if not isinstance(pose, list) or len(pose) != 6:
+        raise Refused(f"pose {pose!r}: want [x, y, z, roll, pitch, yaw] (mm, deg)")
+    return [_number(x, "pose") for x in pose]
+
+
+def handler(what: str, local, answer):
+    """/api/<what>: answer(app, body) on a worker thread, as JSON; a refused
+    question (not JSON, not an object, Refused) is the page's: 400 {error}."""
+    async def handle(request: web.Request) -> web.Response:
+        if why := local(request):
+            raise web.HTTPForbidden(text=f"/api/{what}: {why}")
+        try:
+            try:
+                body = {} if request.method == "GET" else await request.json()
+            except json.JSONDecodeError as e:  # the body (an asset read half-written is the host's: 500)
+                raise Refused(f"not JSON: {e}") from None
+            if not isinstance(body, dict):
+                raise Refused("want a JSON object")
+            out = await asyncio.get_running_loop().run_in_executor(None, answer, request.app, body)
+        except Refused as e:  # the page's question, not the host, is wrong
+            return web.json_response({"error": str(e)}, status=400)
+        except web.HTTPException:  # aiohttp's own answer (a body too large: 413)
+            raise
+        except Exception as e:  # noqa: BLE001 — the host's: the page is told why, the log gets the trace
+            traceback.print_exc()
+            return web.json_response({"error": f"{type(e).__name__}: {e}"}, status=500)
+        return web.Response(text=json.dumps(out, allow_nan=False), content_type="application/json")
+    return handle
+
+
+def add_routes(app: web.Application, local) -> None:
+    app[INSPECTOR] = Answers()
+    ask = lambda what: lambda a, body: a[INSPECTOR].ask(what, body)  # noqa: E731
+    app.router.add_get("/api/inspect", handler("inspect", local, ask("inspect")))
+    for what in ("report", "joint", "heat"):
+        app.router.add_post(f"/api/{what}", handler(what, local, ask(what)))

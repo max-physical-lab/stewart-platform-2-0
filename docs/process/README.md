@@ -211,5 +211,9 @@
 | 203 | ![](203-home-mismatch-stream-at-pose0.jpg) | 修正前：Balance → Stream，Target 滑桿（相對零位）讀 z 0.0、Pose 圖（相對 home）讀 z −30.0、Now 說 AT TARGET：頁面的初始目標仍是零位（main.js 的 `HOME`），一進 Stream 就送出，平台從 home 降 30 mm |
 | 204 | ![](204-one-home-stream-after-balance.jpg) | 修正後（7746be3，felix 伺服）：Balance → Move（拖到 z −15 未 Go）→ Balance → Stream：進 Stream 只送模式、不送目標，滑桿採用主機的 target 讀 0（= home），平台停在 z 30 不動 |
 | 205 | ![](205-one-home-move-drag-from-home.jpg) | 修正後：Move 中拖 z 到 −15（相對 home）：不送命令、滑桿不被拉回，ghost 低 15 mm、Pose 圖的目標虛線同步，Now 顯示 WAITING FOR GO |
-| 206 | ![](206-walls-bands-at-home.jpg) | Stream 在 home，主機回 ranges（oscar 首次約 14 s：含子行程啟動與 JIT；之後約 5 s）：每根滑桿畫出牆內區（綠）、離牆 2 mm／1° 的軟限區（琥珀）、牆外斜線；z、yaw 的牆在軌道外，整條綠、無軟限區（`why` 為 null 即畫到軌道端，不畫琥珀） |
-| 207 | ![](207-walls-roll-clamped-at-wall.jpg) | 把 roll 拉到 −30°：本地夾在牆 −17.89°（`band.clamp` 向內取到 0.01），平台停在牆上；放開後重新要 ranges：roll 的下界就是目前值、y 只剩 ≥ 0（roll 的牆與 y 耦合）。數字框寬度只顯示 `-17.` 是既有樣式 |
+| 206 | ![](206-host-heat-map.jpg) | Collision 卡的熱圖改由主機算（`POST /api/heat`，`space/heat.py` numba）：z −50、yaw 45 的 9 碰撞、3 近距；63633 個熱面、18 個零件，主機 954 ms（冷，含建表面；熱 0.66 s，舊的逐點 coal 35.7 s），紅橘落在連桿 × 馬達座 |
+| 207 | ![](207-host-joint-inspect.jpg) | agent 頁 `await twin.inspectJoint(0, 'R1', -90)`：主機單獨轉一個關節，clamp_a × end_plate_a 相碰（紅），其餘淡化；−120° 已穿過、面不再相交，回報無碰撞（純網格判定，與 JS 版同義） |
+| 208 | ![](208-host-simulate-heave.jpg) | agent 頁 `?sim=heave`：模擬改由主機跑（`POST /api/simulate`，`host/simulate.py`：主機把腳本串給驅動器、MuJoCo plant），頁面只播放；結尾 z 49.98（home + 20），對主機設定點誤差 0.021 mm；冷啟（含建 session）45 s（負載 ~13），同一腳本再跑直接回快取 |
+| 246 | ![](246-pause-badge-desktop.jpg) | Pause（SIM 第一顆）：host 停在 t 5.55 s，頂欄 Resume 亮起、視圖上方徽章一鍵 Resume。暫停中有頁面連著：host 30 s 內 0.00 s CPU、頁面 3 s 內 0 次 requestAnimationFrame；Resume 從同一狀態接著跑 |
+| 247 | ![](247-walls-bands-at-home.jpg) | Stream 在 home，主機回 ranges（oscar 首次約 14 s：含子行程啟動與 JIT；之後約 5 s）：每根滑桿畫出牆內區（綠）、離牆 2 mm／1° 的軟限區（琥珀）、牆外斜線；z、yaw 的牆在軌道外，整條綠、無軟限區（`why` 為 null 即畫到軌道端，不畫琥珀） |
+| 248 | ![](248-walls-roll-clamped-at-wall.jpg) | 把 roll 拉到 −30°：本地夾在牆 −17.89°（`band.clamp` 向內取到 0.01），平台停在牆上；放開後重新要 ranges：roll 的下界就是目前值、y 只剩 ≥ 0（roll 的牆與 y 耦合）。數字框寬度只顯示 `-17.` 是既有樣式 |

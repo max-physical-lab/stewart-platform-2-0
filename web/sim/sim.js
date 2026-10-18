@@ -16,8 +16,9 @@
 //   integration (DT):     M q̈ = τ − g − h + Jxᵀ·w, semi-implicit Euler
 //
 // makeSim() is the stepper; simulate() runs a whole trajectory and logs it
-// (the agent page's ?sim=, npm run sim, the design studies). The machine the
-// control page drives is the host's (host/, MuJoCo), not this one.
+// (npm run sim, the design studies). The pages' simulated machine is the
+// host's (host/, MuJoCo: the control page live, the agent page's ?sim= by
+// host/simulate.py), not this one.
 // The run starts at rest at `home` (a pose: motion_space.json's home, web/motion/home.js);
 // motor angles are relative to it (the encoder zero is taken there, as the
 // firmware does with 0x92 at enable).

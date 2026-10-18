@@ -76,14 +76,15 @@ def _build(tri, cent, order, lo, hi, left, right, c, r):
 
 
 def build(V, F) -> dict:
-    """A part's tree: its triangles' corners in tree order (pts 3m×3) and the
-    nodes (lo, hi: corner range; left, right: −1 at a leaf; sphere c, r)."""
+    """A part's tree: its triangles' corners in tree order (pts 3m×3; order:
+    each one's face) and the nodes (lo, hi: corner range; left, right: −1 at
+    a leaf; sphere c, r)."""
     tri = np.ascontiguousarray(np.asarray(V, float)[np.asarray(F)])
     m = len(tri)
     order, lo, hi, left, right = (np.empty(m, np.int64), *(np.empty(2 * m, np.int64) for _ in range(4)))
     c, r = np.empty((2 * m, 3)), np.empty(2 * m)
     n = _build(tri, np.ascontiguousarray(tri.mean(1)), order, lo, hi, left, right, c, r)
-    return {"pts": tri[order].reshape(-1, 3), "lo": lo[:n], "hi": hi[:n], "left": left[:n], "right": right[:n],
+    return {"pts": tri[order].reshape(-1, 3), "order": order, "lo": lo[:n], "hi": hi[:n], "left": left[:n], "right": right[:n],
             "c": c[:n], "r": r[:n]}
 
 

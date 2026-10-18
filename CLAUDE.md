@@ -19,7 +19,7 @@
 5. **過程影像全部保存**：每張有意義的截圖，依序編號複製到 `docs/process/NN-描述.jpg`，並在 `docs/process/README.md` 表格加一行（看到什麼、得出什麼）。截圖原檔在 session 的 tool-results 目錄（`mcp-Claude_Browser-blob-*.jpg`）。
 6. **三個頁面，操作分開**：agent 頁（`web/index.html` + `main.js`）保持唯讀，**不准加按鈕、滑桿、OrbitControls 或事件處理器**，所有操作由 agent 透過 `window.twin` 或 URL 參數完成。使用者的互動頁是 `web/control.html`（`web/control/`，操作主機與模擬機器），回放頁是 `web/replay.html`（`web/replay/`，播放錄製的模擬），UI 只加在這兩頁；agent 不透過它們做事。各頁共用 `boot.js` 與底層模組，各自一份場景；`viewer.js`、`parts.js`、`ball.js` 等共用模組不加輸入處理。**控制只在主機（`host/`）**：頁面只送命令、畫主機回報的東西，不在瀏覽器裡跑控制。
 7. **STEP 與生成物都不准手改**：`cad/simplified.step`、`cad/crank_hub.step`、`cad/full_gearbox.step` 只能由使用者從 Shapr3D 重新匯出（`cad/608zz.step` 是使用者給的供應商軸承模型）；`web/assets/` 是 build 產物（gitignored）。幾何數字只能從 `rig.json` 取得，JS 裡不准寫死。
-8. **分階段 commit + review**：每個階段都要能獨立 commit，而且可編譯、可測試。commit 前 `npm test` 必須全綠；做下一階段的同時在背景派 agent review 上一階段。規範見 `phased` skill。
+8. **分階段 commit + review，每次 commit 立刻 push**：每個階段都要能獨立 commit，而且可編譯、可測試；commit（含合併）後馬上 `git push`（main 與各 session 分支皆然：新 worktree 從 origin/main 切出，沒 push 就會在舊版上開發）。commit 前 `npm test` 必須全綠；做下一階段的同時在背景派 agent review 上一階段。規範見 `phased` skill。
 9. **數據說話**：結論要附上量測值或渲染圖；不確定就說不確定（例如減速比、CAN 位址）。
 
 ## 日常流程
@@ -46,11 +46,11 @@ uv run python -m balance.sensing    # ~5 s：相機（壓克力折射、遮擋�
 uv run python -m balance.scenarios  # 背景跑（~1 min）：平衡器對五種擾動（偏置、彈指、推、落下、水平誤差）× 兩種球 → design/out/balance/scenarios.json、balance-scenarios.png
 uv run python -m balance.montecarlo -n 200   # 背景跑（5 worker 約 7 min）：隨機擾動 × 延遲 × 雜訊 × 水平誤差 → montecarlo.json、balance-montecarlo.png
 uv run python -m host.record [golf/flick …]   # 背景跑（每個 ~3 s）：平衡情境錄成回放檔 → design/out/runs/（/replay.html 播放）
-npm run serve     # host/server.py：web/ + /ws（即時模擬機器，control 頁用）+ /runs/（錄製）
+npm run serve     # host/server.py：web/ + /ws（即時模擬機器，control 頁用）+ /api/（頁面的碰撞報告、單關節、熱圖、agent 頁的模擬：host/inspect.py、host/simulate.py）+ /runs/（錄製）
 uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]   # 力學圖（學術格式）；輸入先備齊：npm run mech、npm run sim -- sway:rate=800,skew=1 fast:rate=800,skew=1；--compare 的每個 tag 要 npm run sim -- [--design 115,16,20] push:rate=800 pushTilt:rate=800（空 tag = 建好的分身）；缺檔會在畫圖前報錯
 ```
 
-- **預覽**：`preview_start` → `twin`（`.claude/launch.json`，port 8710，`host/server.py`；**使用者的即時機器在 felix**：`sh tools/felix-deploy.sh [ref]`（預設 main）把 commit 部署到 felix 常駐主機（launchd `com.stewart2.twin`，`http://100.118.39.104:8730/control.html`，launch.json `twin-felix`）；**任何使用者感受得到的變更（web/、host/、balance/、space/）合進 main 後立刻部署**，使用者要即時感受。`twin-felix-ref` = `sh tools/felix-serve.sh [ref]`：任一 commit 臨時跑在 felix、經 ssh 通道開在本機 8731。兩者都是 felix 的模擬速度（oscar 被其他 session 佔滿時 RTF 只剩 0.1–0.6），只服務已 commit 的程式碼。伺服器啟動就建好即時 session，沒頁面時暫停。`twin` 的靜態 web/ 送 `Cache-Control: no-cache`，改完 JS 重新整理即生效；`/ws` 是即時模擬機器的主機；改了 `host/`、`balance/` 的 Python 要重啟伺服器）；使用者頁在 `/control.html`，錄製的模擬在 `/replay.html`（`uv run python -m host.record` 產生）。內建瀏覽器的截圖**常常落後一幀**：操作後等 ~1.5 s 再截；如果左下狀態列顯示的還是舊 pose，就再截一次。Viewer 平時沒有 rAF 迴圈，每次 API 呼叫完會自己 render；只有模擬播放（`twin.simulate`、`?sim=`）時跑 rAF，`twin.stopSim()` 停止。
+- **預覽**：`preview_start` → `twin`（`.claude/launch.json`，port 8710，`host/server.py`；**使用者的即時機器在 felix**：`sh tools/felix-deploy.sh [ref]`（預設 main）把 commit 部署到 felix 常駐主機（launchd `com.stewart2.twin`，`http://100.118.39.104:8730/control.html`，launch.json `twin-felix`）；**任何使用者感受得到的變更（web/、host/、balance/、space/）合進 main 後立刻部署**，使用者要即時感受。`twin-felix-ref` = `sh tools/felix-serve.sh [ref]`：任一 commit 臨時跑在 felix、經 ssh 通道開在本機 8731。兩者都是 felix 的模擬速度（oscar 被其他 session 佔滿時 RTF 只剩 0.1–0.6），只服務已 commit 的程式碼。伺服器啟動就建好即時 session，沒頁面或使用者按 Pause 時停住（~0 CPU，`host/gate.py`）；停住或關機時寫快照，同一份程式重啟會從那一刻接著跑，不冷開機（`host/snapshot.py`；部署別的 commit 仍冷開機）。`twin` 的靜態 web/ 送 `Cache-Control: no-cache`，改完 JS 重新整理即生效；`/ws` 是即時模擬機器的主機；改了 `host/`、`balance/`、`space/` 的 Python 要重啟伺服器；資產重建後 `/api/` 的檢查與模擬自己依新資產重建）；使用者頁在 `/control.html`，錄製的模擬在 `/replay.html`（`uv run python -m host.record` 產生）。內建瀏覽器的截圖**常常落後一幀**：操作後等 ~1.5 s 再截；如果左下狀態列顯示的還是舊 pose，就再截一次。Viewer 平時沒有 rAF 迴圈，每次 API 呼叫完會自己 render；只有模擬播放（`twin.simulate`、`?sim=`）時跑 rAF，`twin.stopSim()` 停止。
 - **辨識零件**：`twin.colorize('legs/leg_0', 0.15)` 給每個零件不同色並回傳 legend，搭配 `twin.view(az, el, dist, [x,y,z])` 對準關節近拍。
 - **CAD 更新時**：使用者重新匯出到 `cad/simplified.step` → build → space（關節表、動作空間、MJCF 極限都依 CAD）。如果分類規則失敗（體積指紋或子組件名變了），先渲染確認新零件是什麼，再改 `twin/catalog.py` 的規則表，最後跑測試並截圖存檔。
 - 相機（或其他配件）更新時：使用者連同一個主 CAD body（目前是 center_ring）重新匯出到 `cad/camera.step`；對位檢查不過就是座標系不同，請使用者重匯，不要在程式裡補偏移。

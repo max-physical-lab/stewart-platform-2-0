@@ -244,7 +244,7 @@ def test_a_malformed_command_is_answered_and_the_session_goes_on(rig_json):
         s.stop()
     n = len(out)
     s.emit({"type": "frame"})
-    assert len(out) == n  # a stopped session says nothing more
+    assert len(out) == n and not s.thread.is_alive()  # a stopped session says nothing more, steps no more
 
 
 def test_only_this_computers_pages_reach_the_machine():

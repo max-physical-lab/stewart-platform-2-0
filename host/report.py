@@ -17,7 +17,9 @@ simulation has is kept apart, so the real machine drops it and nothing else:
   remove the ball (in any mode; only balance keeps it there; a drop may be
   aimed: xy, height, v within hello.sim.drop), kind
   (golf|pingpong: a new plant, on at pose 0 with the mode kept if the machine
-  was on, else cold), timescale (k, 0 < k <= live.MAX_K), reset
+  was on, else cold), timescale (k, 0 < k <= live.MAX_K), pause (on: true |
+  false; the simulation stops where it is, host/gate.py: while paused only
+  Resume and the timescale are taken, the rest refused), reset
   (power-cycled: cold). A script's push acts on the plant, at simulated
   times fixed when the script starts.
 Each command comes from a page (`command(msg, page)`); what answers it goes
@@ -35,7 +37,7 @@ leaves out.
 
 hello {rate, rpmMax, torqueShare, ratio, scripts, mode, power (the state), home (the rest pose),
   balance: {target, settle, tiltMax (min(spec, the ball's certified cap at home))},
-  sim: {balls, kind, plateTop, k, kMax (the fastest timescale it takes), drop: {r_mm, height_mm, v_max_mm_s},
+  sim: {balls, kind, plateTop, k, paused, kMax (the fastest timescale it takes), drop: {r_mm, height_mm, v_max_mm_s},
         landed_mm, dwell}}
 frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.py),
   encoder crank angles (rad) and its rates from them (null while any is
@@ -55,7 +57,8 @@ frame sim: the plate's true pose (what the page draws), the ball (world mm,
   drives have no such read), how fast it runs (rt: simulated s per wall s) and
   could run (rtMax: its loop flat out, from the measured cost of advancing,
   of each chunk and of the frames; null before it is measured): the
-  timescale's ceiling on this computer.
+  timescale's ceiling on this computer; paused (the user's Pause: the last
+  frame until Resume says so).
 """
 
 from __future__ import annotations
@@ -97,6 +100,7 @@ def hello(live) -> dict:
             "home": live.plant.home.tolist(),
             "balance": {"target": list(live.spec.target), "settle": SETTLE_MM, "tiltMax": live.spec.tilt_max},
             "sim": {"balls": list(BALLS), "kind": live.ball, "plateTop": live.plant.plate_top, "k": live.k,
+                    "paused": live.gate.paused,
                     "kMax": live.max_k,
                     "drop": ENVELOPE, "landed_mm": LANDED_MM, "dwell": DWELL}}
 
@@ -131,7 +135,8 @@ def frame(live) -> dict:
     return {"type": "frame", "w": time.perf_counter(), "host": out,  # w: sent at (s, the host's clock: web/control/playout.js)
             "sim": {"t": p.t, "world": p.pose().tolist(), "ball": ball, "kind": live.ball,
                     "radius": p.ball.radius * 1e3, "load": live.runner.machine.take_load().tolist(),
-                    "k": live.k, "rt": live.rt, "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k}}
+                    "k": live.k, "rt": live.rt, "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k,
+                    "paused": live.gate.paused}}
 
 
 def _known(a) -> list | None:
