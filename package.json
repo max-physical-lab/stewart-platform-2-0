@@ -18,7 +18,6 @@
     "sim": "uv run python -m mech.sim"
   },
   "devDependencies": {
-    "three": "0.160.0",
-    "three-mesh-bvh": "0.7.8"
+    "three": "0.160.0"
   }
 }

@@ -1,6 +1,7 @@
-"""The JS references, frozen: what the JS twin (web/collide, web/motion,
+"""The JS references, frozen: what the JS twin (web/collide, web/motion, web/sim,
 design/*.mjs, design/method/*.mjs) answered on the parity tests' cases, recorded
-once while it existed (tests/record_js.py) into tests/fixtures/js/<name>.json.
+once while it existed (tests/record_js.py, deleted with it: see git history)
+into tests/fixtures/js/<name>.json.
 
 Each fixture is keyed on the inputs its test reads, decoded (not the files'
 bytes: a rebuild that writes the same meshes keeps it): the meshes as the GLB
