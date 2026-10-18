@@ -1,0 +1,96 @@
+"""The error ball's states batched (space/platform.py solve_ball, ball_states)
+are solve_many's and pose_state's bit for bit: the batched IK keeps every
+state's solve, and numpy's stacked matmul and einsum sum each 3×3 as the
+2-D ones (a numpy that stopped doing so would change the motion space in
+its last bits, unannounced: SEARCH in space/space.py). The screened probe
+(space/nbscreen.py) gives the Python chain's verdicts. Needs the built
+assets (`npm run assets`)."""
+
+import json
+
+import numpy as np
+import pytest
+
+from space import nbgeom as nb
+from space import nbscreen
+from space.collide import Collider
+from space.drift import Drift
+from space.error import ERR, states
+from space.limits import Limits
+from space.scene import ASSETS, load_scene
+from space.space import Space
+
+POSES = [[0, 0, 0, 0, 0, 0], [10, -5, 20, 3, -4, 8], [0, 0, 30, -12, 6, 0], [-40, 25, -10, 5, 2, -15],
+         [0, -43.0, 0, 0, 0, 0], [30, 30, 45, 0, 8, 25]]
+
+
+@pytest.fixture(scope="module")
+def tw():
+    scene = load_scene()
+    C = Collider(scene)
+    limits = Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog)
+    return {"C": C, "space": Space(scene.rig, C, limits, err=ERR)}
+
+
+def _at(tw, pose):
+    P = tw["space"].platform()
+    assert tw["space"].segment(P, pose, meshes=False)["stop"] is None, pose
+    return P
+
+
+@pytest.mark.parametrize("pose", POSES)
+def test_the_batched_ball_is_solve_many_and_pose_state_bit_for_bit(tw, pose):
+    C = tw["C"]
+    P = _at(tw, pose)
+    X, s0 = states(P.last(), P.center, ERR), P.save()
+    ball, many = P.solve_ball(X), P.solve_many(X)
+    assert ball.fail is None and all(r.ok for r in many)
+    assert np.array_equal(P.save()[0], s0[0]) and np.array_equal(P.save()[1], s0[1])  # the state as it was
+    for n, r in enumerate(many):
+        assert np.array_equal(ball.q[n], r.q) and np.array_equal(ball.Tp[0][n], r.Tp[0]) \
+            and np.array_equal(ball.Tp[1][n], r.Tp[1])
+    R, t = C.placement.ball_states(ball)
+    for n, r in enumerate(many):
+        st = C.placement.pose_state(r)
+        assert np.array_equal(R[n], st.R) and np.array_equal(t[n], st.t), n
+    st = C.placement.pose_state(P.solve(P.last()))
+    D0, D1 = Drift(C), Drift(C)
+    D0.at(st, [C.placement.pose_state(r) for r in many], np.linspace(0.05, 0.3, 6))
+    D1.at_ball(st, R, t, np.linspace(0.05, 0.3, 6))
+    assert np.array_equal(D0.R, D1.R) and np.array_equal(D0.t, D1.t) and np.array_equal(D0.pad, D1.pad)
+    f, g, h = np.empty((len(D1.R), 3)), np.empty((6, 3)), np.empty((6, 3))
+    for p in range(len(D1.pad)):  # each part on its own (nbgeom.pads shares a body's spin among its parts)
+        Rp, tp = np.ascontiguousarray(D1.R[:, p]), np.ascontiguousarray(D1.t[:, p])
+        sw = nb.spin(Rp, f, g, h, D1.rr[p])
+        assert nb.carry(Rp, tp, D1.c_whole[p], D1.r_whole[p], sw, f, g, h, D1.rr[p]) == D1.pad[p], p
+
+
+def test_a_ball_that_leaves_the_ik_fails_at_solve_many_s_first_failure(tw):
+    P = tw["space"].platform()
+    for y in np.arange(-60, -200, -10.0):  # out toward −y until a ball state leaves the IK
+        X = states(np.array([0, y, 0, 0, 0, 0]), P.center, ERR)
+        many = P.solve_many(X)
+        bad = [n for n, r in enumerate(many) if not r.ok]
+        ball = P.solve_ball(X)
+        if bad:
+            n, legs_ok, jump = ball.fail
+            assert n == bad[0] and np.array_equal(legs_ok, many[n].legs_ok) and np.array_equal(jump, many[n].jump)
+            return
+        assert ball.fail is None
+    pytest.fail("no ball state left the IK")
+
+
+def test_the_screen_s_gap_is_the_slab_s_first_value(tw):
+    C = tw["C"]
+    D = Drift(C)
+    rng = np.random.default_rng(5)
+    P = _at(tw, POSES[1])
+    st = C.placement.pose_state(P.solve(P.last()))
+    ball = P.solve_ball(states(P.last(), P.center, ERR))
+    D.at_ball(st, *C.placement.ball_states(ball), np.full(6, 0.2))
+    for n in rng.choice(len(C.pairs), 200, replace=False):
+        i, k = C.I[n], C.K[n]
+        R, t = D.rel(i, k)
+        ax = rng.normal(size=3)
+        ax /= np.linalg.norm(ax)
+        assert nbscreen.gap(D.H, D.off, i, k, ax, R[0], t[0], np.empty(3)) == nb.slab(D.H, D.off, i, k, ax, R, t, 0.2)[0]

@@ -166,7 +166,7 @@ class Probe:
         fixed = self.bolted_hit(margin)
         if fixed:
             return fixed
-        D = self.drift.at(state, [C.placement.pose_state(r) for r in err["ball"]], err["ratio"]) if err else None
+        D = self.drift.at_ball(state, *C.placement.ball_states(err["ball"]), err["ratio"]) if err else None
         R, t = C.placed(state)
         key = (limits is not None, partners)  # the pairs the meshes decide
         if key not in self._among:

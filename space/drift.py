@@ -92,18 +92,24 @@ class Drift:
         self.T = nbtree.pack([nbtree.build(p["V"], p["F"]) for p in self.parts])
         self.nodes = np.diff(np.append(self.T[7], len(self.T[1])))  # each part's tree's node count
         self.leg = np.array([int(m[1]) if (m := LEG.match(p["name"])) else -1 for p in self.parts])
+        self.group = np.unique(np.stack([collider.slot, self.leg], 1), axis=0, return_inverse=True)[1].ravel()
 
     def at(self, st, ball_states, ratio):
         """The ball around state st (ball_states: the placements at its other
         states, space/nbfall.py; ratio: each leg's, space/error.py slack, for
         the parts it carries) -> self, ready for pad/bound/slab/separate/least."""
-        self.states = [st, *ball_states]
-        self.rr = np.where(self.leg >= 0, np.asarray(ratio, float)[np.maximum(self.leg, 0)], 0.0)
+        R, t = np.stack([s.R for s in ball_states]), np.stack([s.t for s in ball_states])
+        return self.at_ball(st, R, t, ratio)
+
+    def at_ball(self, st, R, t, ratio):
+        """at, the ball's other states as slot arrays (R B×slots×3×3, t B×slots×3:
+        space/platform.py Placement.ball_states)."""
         slot = self.C.slot
-        self.R = np.ascontiguousarray(np.stack([s.R[slot] for s in self.states]))  # NS×parts×3×3
-        self.t = np.ascontiguousarray(np.stack([s.t[slot] for s in self.states]))
+        self.R = np.concatenate([st.R[slot][None], R[:, slot]])  # NS×parts×3×3
+        self.t = np.concatenate([st.t[slot][None], t[:, slot]])
+        self.rr = np.where(self.leg >= 0, np.asarray(ratio, float)[np.maximum(self.leg, 0)], 0.0)
         self._rels = {}
-        self.pad = nb.pads(self.R, self.t, self.c_whole, self.r_whole, self.rr)
+        self.pad = nb.pads(self.R, self.t, self.c_whole, self.r_whole, self.rr, self.group)
         return self
 
     def _rr(self, i, k) -> float:

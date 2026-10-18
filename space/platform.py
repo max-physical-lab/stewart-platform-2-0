@@ -13,12 +13,13 @@ pulley group — and Placement maps every part id to its slot.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
 
 from . import ik, ikwalk, nbgeom
-from .kin import MAX_DEPTH, MAX_JOINT_STEP, ZERO, Legs, compose, pose_T, wrap
+from .kin import MAX_DEPTH, MAX_JOINT_STEP, ZERO, Legs, compose, mv, pose_T, wrap
 
 I3 = np.eye(3)
 
@@ -113,6 +114,25 @@ class Platform:
             return self._report(True, Tp, np.ones(6, bool), np.zeros(6, bool))
         return self._report(False, pose_T(self._last, self.center), ok, jump)  # the tracked state as it was
 
+    def solve_ball(self, poses) -> Ball:
+        """solve_many as arrays, up to the first pose that does not solve
+        (space/error.py slack stops there). The state is left as it was."""
+        poses = np.asarray(poses, float)
+        s0, (Tp, r) = self.save(), self._attempt(poses, self.qs, self.branches)
+        q, ok, bad, fail = r["q"], r["ok"].all(-1), self._bad(r).any(-1), None
+        for n in np.flatnonzero(~ok | bad):
+            if not ok[n]:
+                fail = (int(n), r["ok"][n], np.zeros(6, bool))
+                break
+            self.restore(s0)
+            rep = self.solve(poses[n])
+            if not rep.ok:
+                fail = (int(n), rep.legs_ok, rep.jump)
+                break
+            q[n], Tp[0][n], Tp[1][n] = rep.q, *rep.Tp
+        self.restore(s0)
+        return Ball(self, q, Tp, fail)
+
     def solve_many(self, poses) -> list:
         """Each pose solved from the current state (as restore, solve, for
         each): one batched attempt, a walk only where it would subdivide.
@@ -135,6 +155,25 @@ class Platform:
                 out.append(self.solve(pose))
         self.restore(s0)
         return out
+
+
+class Ball(Sequence):
+    """The error ball's states solved (Platform.solve_ball): q B×6×6 and Tp
+    (R B×3×3, t B×3), or fail (index, legs_ok, jump) of the first that does
+    not solve; as a sequence, a Report per state (solve_many's)."""
+
+    def __init__(self, platform, q, Tp, fail):
+        self._p, self.q, self.Tp, self.fail = platform, q, Tp, fail
+
+    def __len__(self) -> int:
+        return len(self.q)
+
+    def __getitem__(self, n):
+        if isinstance(n, slice):
+            return [self[j] for j in range(*n.indices(len(self)))]
+        if self.fail is not None:
+            raise ValueError("Ball: a state does not solve")
+        return Report(self._p, True, (self.Tp[0][n], self.Tp[1][n]), self.q[n].copy(), np.ones(6, bool), np.zeros(6, bool))
 
 
 @dataclass
@@ -183,6 +222,26 @@ class Placement:
         R = np.concatenate([r.bodies[0][:, :5], r.mounts[0][:, None]], 1)
         t = np.concatenate([r.bodies[1][:, :5], r.mounts[1][:, None]], 1)
         return self.state(r.plate, (R, t), r.q)
+
+    def ball_states(self, ball: Ball) -> tuple:
+        """pose_state at every state of a solved Ball, batched -> (R B×slots×3×3,
+        t B×slots×3). The same sums: numpy's stacked matmul and einsum sum each
+        3×3 as its 2-D one does (tests/test_space_ball.py holds them to it)."""
+        P, q, (Rp, tp) = ball._p, ball.q, ball.Tp
+        B = len(q)
+        R, t = np.empty((B, self.n, 3, 3)), np.empty((B, self.n, 3))
+        R[:, 0], t[:, 0] = I3, 0
+        R[:, 1], t[:, 1] = Rp @ P.home[0], mv(Rp, P.home[1]) + tp
+        bR, bt = P.legs.forward(q)
+        bR[:, :, 5], bt[:, :, 5] = Rp[:, None] @ P.mounts[0][None], mv(Rp[:, None], P.mounts[1][None]) + tp[:, None]
+        R[:, 2:38], t[:, 2:38] = bR.reshape(B, 36, 3, 3), bt.reshape(B, 36, 3)
+        if self.drive:
+            m = len(self.drive)
+            Rd, td = np.empty((B * m, 3, 3)), np.empty((B * m, 3))
+            nbgeom.screws(np.tile(self._dp, (B, 1)), np.tile(self._dw, (B, 1)),
+                          (self._gain * q[:, self._dleg, 0]).ravel(), Rd, td)
+            R[:, 38:], t[:, 38:] = Rd.reshape(B, m, 3, 3), td.reshape(B, m, 3)
+        return R, t
 
     def cad_state(self) -> State:
         return self.state((I3, np.zeros(3)), (np.broadcast_to(I3, (6, 6, 3, 3)), np.zeros((6, 6, 3))),

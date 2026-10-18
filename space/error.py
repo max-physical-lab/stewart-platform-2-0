@@ -82,19 +82,19 @@ def fall(x0, x, r) -> np.ndarray:
 
 
 def slack(P, err: dict) -> dict:
-    """P at a solved pose -> {dq: 6×6 rad, ratio: 6 per leg, ball: the IK reports
-    at the ball's states}, or {stop} if within the error a leg can leave its
+    """P at a solved pose -> {dq: 6×6 rad, ratio: 6 per leg, ball: the IK at the
+    ball's states (space/platform.py Ball)}, or {stop} if within the error a leg can leave its
     IK or its branch (at a state, or between them: its reach residuals' fall)
     or come near a singularity (a joint's series over the ball not shrinking:
     ratio ≥ 1). A leg's ratio, the slowest any of its joints shrinks, sizes what lies
     past second order for everything the leg carries. P is left as it was."""
     q0, X = P.last_q(), states(P.last(), P.center, err)
-    ball = P.solve_many(X)
-    for rep in ball:
-        if not rep.ok:
-            legs = [i for i, ok in enumerate(rep.legs_ok) if not ok]
-            return {"stop": {"type": "branch" if rep.jump.any() else "reach", "legs": legs, "within": err["e"]}}
-    d = wrap(np.stack([rep.q for rep in ball]) - q0)  # 27×6×6
+    ball = P.solve_ball(X)
+    if ball.fail is not None:
+        _, legs_ok, jump = ball.fail
+        legs = [i for i, ok in enumerate(legs_ok) if not ok]
+        return {"stop": {"type": "branch" if jump.any() else "reach", "legs": legs, "within": err["e"]}}
+    d = wrap(ball.q - q0)  # 27×6×6
     c = curves(np.zeros_like(q0), d)
     r = c[..., 2].max(1)
     r0, rx = reach.residuals(P, P.last()[None])[0], reach.residuals(P, X)
