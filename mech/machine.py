@@ -23,7 +23,8 @@ import numpy as np
 
 from balance.params import drive
 from balance.plant import Plant
-from balance.servo import load
+from balance.kernel import pack
+from balance.servo import at_j0, load
 from host.dynamics import Dynamics
 from host.host import Host
 from host.machine import SimMachine, machine_clocks
@@ -44,9 +45,10 @@ class RecordedPlant(Plant):
     def __init__(self, *args, j0: float | None = None, **kw):
         super().__init__(*args, **kw)
         if j0 is not None:  # the servo's cascade is in α units: its ceilings rescale, its gains do not
-            fixed = load()[1]
             self.j0 = j0
-            self.servo_p.update(amax=fixed["tau_max"] / j0, pacc=fixed["p_acc_W"] / j0, pbrk=fixed["p_brk_W"] / j0)
+            self.servo_p.update(at_j0(self.servo_p, load()[1], j0))  # in place: the drives hold it
+            if self.bank is not None:
+                self.bank.P = pack(self.servo_p)
             self.drive = drive(self.rig, j0)
             self.m.dof_armature[self.a_dof] = self.drive["inertia"]
             mujoco.mj_setConst(self.m, self.d)  # the constraints' softness follows the new armature (resets

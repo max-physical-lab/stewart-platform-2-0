@@ -9,7 +9,12 @@ F5 frame semantics: speed (RPM) caps the speed reference, acc = 0 jumps the
 reference to the target, acc > 0 runs a time-optimal trapezoid at p.acc ×
 20000/(256 − acc) RPM/s (MKS formula, scale fitted) re-planned every step.
 The drive's torque falls with speed (voltage limit): |α_cmd| ≤ min(A_MAX,
-P/|ω|) with P = pacc while α_cmd·ω > 0 (accelerating), pbrk when braking.
+P/|ω|) with P = pacc while α_cmd·ω > 0 (accelerating), pbrk when braking;
+with_vdc puts the dq motor's ceiling at a supply voltage instead
+(balance/motor_dq.py): the machine's, at MACHINE_VDC (the plant and the
+host's dynamics, mech/sim.py's machine, mech/rigid.py's runs); the fitted P
+is the bench's supply (12–14 V by inference: `Plant(vdc=None)`, the rigid
+model's recorded JS parity).
 """
 
 from __future__ import annotations
@@ -19,14 +24,26 @@ import math
 from collections import deque
 from pathlib import Path
 
+import numpy as np
+
+from .motor_dq import kt_bench, torque
+
 RPM = 2 * math.pi / 60
+DQ_RPM, DQ_N = 6000.0, 601  # the dq ceiling's table: 0–6000 RPM, every 10 RPM
+MACHINE_VDC = 24.0  # V: the machine's SERVO42D supply (user, 2026-10-19); the bench's, 12–14 V by inference (motor_dq)
 SERVO_JSON = Path(__file__).resolve().parent.parent / "web" / "assets" / "servo.json"
 
 
 def load(path: Path = SERVO_JSON) -> tuple[dict, dict]:
-    """(fitted params, fixed bench values incl. j0) from servo.json (`npm run servo`)."""
+    """(fitted params, fixed bench values incl. j0 and the supply the bench
+    implies, bench_vdc) from servo.json (`npm run servo`)."""
     js = json.loads(path.read_text())
-    return js["params"], js["fixed"]
+    fixed, dq = js["fixed"], js.get("dq")
+    if dq is None:
+        return js["params"], fixed  # with_vdc refuses it
+    if dq.get("kt") != kt_bench(fixed):
+        raise RuntimeError(f"{path.name}: its dq fit is not on the bench's Kt (stale): run `npm run servo`")
+    return js["params"], {**fixed, "bench_vdc": dq["vdc"]}
 
 
 def _clip(x: float, lim: float) -> float:
@@ -39,7 +56,43 @@ def _sign(x: float) -> float:
 
 def ceiling(p: dict, a: float, omega: float) -> float:
     """Acceleration ceiling (rad/s²) at shaft speed ω for a command of sign a."""
-    return min(p["amax"], (p["pacc"] if a * omega > 0 else p["pbrk"]) / max(abs(omega), 1e-6))
+    w = abs(omega)
+    if "dq" in p:
+        dw, acc, brk = p["dq"]
+        table, x = acc if a * omega > 0 else brk, w / dw
+        last = len(table) - 1
+        if x >= last:  # past the table: its last power, held
+            return min(p["amax"], table[last] * last / x)
+        i = int(x)
+        return min(p["amax"], table[i] + (x - i) * (table[i + 1] - table[i]))
+    return min(p["amax"], (p["pacc"] if a * omega > 0 else p["pbrk"]) / max(w, 1e-6))
+
+
+def with_vdc(p: dict, fixed: dict, vdc: float) -> dict:
+    """p with the dq motor's ceiling at supply `vdc` (V), tabulated every
+    DQ_RPM/(DQ_N − 1) to DQ_RPM (past it, the last power held): accelerating, the
+    dq ceiling itself (the bench's Kt, the iron's cap); braking, the fitted
+    pbrk/|ω| scaled by the dq brake at `vdc` over the dq brake at the supply
+    the bench implies (the dq model reads the bench's braking ~36 % low, so
+    only its voltage sensitivity is borrowed)."""
+    if not vdc > 0:
+        raise ValueError(f"with_vdc: supply {vdc} V")
+    if "bench_vdc" not in fixed:
+        raise RuntimeError("with_vdc: servo.json has no dq fit: run `npm run servo`")
+    w = np.linspace(0.0, DQ_RPM * RPM, DQ_N)
+    kt, cap, j0 = kt_bench(fixed), fixed["tau_max"], fixed["j0"]
+    acc = torque(w, vdc, kt, tau_cap=cap) / j0
+    scale = torque(w, vdc, kt, braking=True) / torque(w, fixed["bench_vdc"], kt, braking=True)
+    brk = np.minimum(p["pbrk"] / np.maximum(w, 1e-6) * scale, p["amax"])
+    return {**p, "vdc": vdc, "dq": (float(w[1]), acc.tolist(), brk.tolist())}
+
+
+def at_j0(p: dict, fixed: dict, j0: float) -> dict:
+    """p for a rotor inertia j0 (kg·m²) other than the bench's: the cascade is in
+    α units, so its torque and power ceilings rescale (and a dq table is
+    rebuilt at its supply) while its gains do not."""
+    q = {**p, "amax": fixed["tau_max"] / j0, "pacc": fixed["p_acc_W"] / j0, "pbrk": fixed["p_brk_W"] / j0}
+    return with_vdc(q, {**fixed, "j0": j0}, p["vdc"]) if "dq" in p else q
 
 
 def f5_slew(acc: int) -> float:

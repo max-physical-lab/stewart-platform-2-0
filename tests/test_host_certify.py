@@ -49,7 +49,7 @@ def _collapsed(rig_json, out: list):
     s = Live(rig_json, out.append, powered=True, seed=0, background=True)
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": YAW, "speed": 0.5})  # from inside the space: certified at once
-    _run(s, 1.5)
+    _run(s, s.motion.plan.T + 0.5)  # the move, then at rest
     s._apply({"type": "power", "action": "release"})
     _run(s, 2.5)
     s._apply({"type": "power", "action": "enable"})

@@ -1,0 +1,158 @@
+"""The F5 delivery chatter, measured on the machine model (host/plan.py's
+chatter budget reads it): `uv run python -m host.delivery` -> web/assets/delivery.json.
+
+With F5 acc = 0 every frame steps a drive's reference, and the cascade
+answers its distance from where the shaft follows: α_cmd = KV·(KP·(r − θ) − θ̇).
+Frames applied evenly, one a host tick, make a band of ω/rate: the even-step
+ripple KV·KP·ω/(2·rate) (lumped drives reproduce it). On the machine the
+frames go through USB (host/usb.py), the G474's own F5 timer (it sends the
+latest frame it has: one can be overwritten, the next held two ticks,
+host/firmware.py), the CAN buses (balance/can.py) and each drive's own tick
+(reads take ticks too, balance/drive.py): the reference's staleness wanders,
+and so does α. No closed form holds that (a hand composition of the terms
+both double-counted and missed some), so it is measured: the live machine
+(clocked drives, G474, USB) runs a 1 Hz yaw sweep (~330 RPM peak) for
+SECONDS at each of PHASES G474 timer phases over a host period (the
+crystal's ±50 ppm sweeps them all in ~25 s), for each of SEEDS draws of the
+drives' clocks (their ticks' phases and rates); the ripple is α_cmd less its
+WINDOW mean (the trajectory's own content is ≤ 5 Hz; a 5 ms mean hid the
+50–200 Hz the timing beats into) per motor rad/s, where the motors run above
+half their peak. Stored: the worst phase's peak as `spread` s, the band
+beyond the even step it amounts to (coefficient = KV·KP·(1/rate + spread)/2),
+so a servo refit rescales it. USB's rare hiccups (LATE, a late PC tick, a
+lost frame: ASSUMED 1e-3 a frame) are left out: they pile frames up and the
+drives saturate for a tick or two. A run whose drives reach their ceiling
+is refused (a clipped α would read low). Every timing term is ASSUMED or
+from one bench drive; real frame arrivals are unmeasured (servo42d-model
+K1/K7). `timing()` holds every term the measurement reads; a change to any
+makes the stored one stale."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
+from pathlib import Path
+
+import numpy as np
+
+from balance import can, drive
+from balance.drive import TICK as DRIVE_TICK
+from balance.plant import ASSETS, Plant
+from balance.servo import load
+from space.cores import workers
+
+from . import usb
+from .firmware import QUIET
+from .firmware import TICK as FW_TICK
+from .host import Follow, Host
+from .machine import DRIFT, READ_HZ, XTAL, SimMachine, machine_clocks
+from .runner import Runner
+
+OUT = ASSETS / "delivery.json"
+RATE = 800  # the host's tick (host/live.py)
+PHASES = 16
+SEEDS = (1, 2, 3)  # the drives' clock draws (machine_clocks); the live tests hold out 4
+SECONDS = 2.5
+SKIP = 0.5  # s: the start (the host's first move from rest)
+F5_RPM = 1500  # the F5 speed field, as the live session's (host/plan.py RPM_MAX)
+WINDOW = 200  # plant steps (20 ms)
+
+
+def timing() -> dict:
+    """The model terms the measurement depends on: a change makes it stale."""
+    p, _ = load()
+    return {"rate": RATE, "latency": list(usb.LATENCY), "tick_jitter": usb.TICK_JITTER, "fw_tick": FW_TICK,
+            "quiet": QUIET, "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT, "read_hz": READ_HZ,
+            "can": [can.RATE, can.STUFF, [list(x) for x in can.PAIRS]],
+            "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE],
+            "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],
+            "servo": {k: p[k] for k in sorted(p)}}
+
+
+@contextmanager
+def quiet_usb():
+    """USB without its rare hiccups (LATE, a late PC tick, DROP)."""
+    saved = usb.LATE, usb.TICK_LATE, usb.DROP
+    usb.LATE, usb.TICK_LATE, usb.DROP = (0.0, *saved[0][1:]), (0.0, *saved[1][1:]), 0.0
+    try:
+        yield
+    finally:
+        usb.LATE, usb.TICK_LATE, usb.DROP = saved
+
+
+def ripple(phase: float | None, seed: int = 1, live: bool = True) -> np.ndarray:
+    """|α_cmd − its WINDOW mean| per motor rad/s where the motors run above half
+    their peak: the live machine with its G474 timer at `phase` (of a tick;
+    None: as drawn), or lumped drives (live=False: every frame on its own step)."""
+    rng = np.random.default_rng(seed)
+    clocks, tim = machine_clocks(rng)
+    if phase is not None:
+        tim = (tim[0], phase * FW_TICK)
+    p = Plant(None, clocks=clocks if live else None, fast=False)  # the Python step: every step recorded (same bits)
+    m = SimMachine(p, speed=F5_RPM, tim=tim) if live else SimMachine(p, speed=F5_RPM)
+    host = Host(p.rig, RATE)
+    link = usb.Link(np.random.default_rng(rng.integers(2**63)), (tim[0], p.t + tim[1]), m.status()) if live else None
+    run = Runner(host, m, link=link)
+    host.mode = Follow(lambda t: [0, 0, 0, 0, 0, 10 * (1 - np.cos(2 * np.pi * t))])
+    a, w, step = [], [], p.step
+
+    def recorded():
+        step()
+        a.append(list(p.alpha))
+        w.append(p.drive["ratio"] * p.d.qvel[p.a_dof])
+    p.step = recorded
+    run.advance(p.t + SECONDS)
+    if p.take_load().max() >= 0.999:
+        raise RuntimeError(f"delivery: the drives reached their ceiling (phase {phase}, seed {seed}): α reads clipped")
+    k = int(SKIP / p.servo_p["dt"])
+    a, w = np.array(a)[k:], np.abs(np.array(w))[k:]
+    kernel = np.ones(WINDOW) / WINDOW
+    mean = np.array([np.convolve(c, kernel, mode="same") for c in a.T]).T
+    rip, w = np.abs(a - mean)[WINDOW:-WINDOW], w[WINDOW:-WINDOW]
+    fast = w > 0.5 * w.max()
+    return rip[fast] / w[fast]
+
+
+def _run(task: tuple[int, int]) -> dict:
+    seed, k = task
+    with quiet_usb():
+        r = ripple(k / PHASES, seed)
+    return {"seed": seed, "phase": k / PHASES, "max": float(r.max()), "p999": float(np.quantile(r, 0.999))}
+
+
+def measure(n: int = 1) -> dict:
+    p, _ = load()
+    kvkp = p["kv"] * p["kp"]
+    with ProcessPoolExecutor(n) as ex:
+        per = list(ex.map(_run, [(s, k) for s in SEEDS for k in range(PHASES)]))
+    peak = max(x["max"] for x in per)
+    return {"spread": 2 * peak / kvkp - 1 / RATE, "peak": peak, "kvkp": kvkp, "even": kvkp / (2 * RATE),
+            "runs": per, "timing": timing(), "source": "host/delivery.py"}
+
+
+def spread(path: Path = OUT) -> float:
+    """s: the measured band beyond the even step; refuses a missing or stale measurement."""
+    if not path.exists():
+        raise RuntimeError(f"no {path.parent.name}/{path.name}: run `uv run python -m host.delivery`")
+    js = json.loads(path.read_text())
+    if js["timing"] != json.loads(json.dumps(timing())):
+        raise RuntimeError(f"{path.name} is stale (the timing model changed): run `uv run python -m host.delivery`")
+    return js["spread"]
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("-j", "--workers", type=int, default=None, help="default: space/cores.py")
+    ap.add_argument("-o", "--out", type=Path, default=OUT)
+    a = ap.parse_args()
+    if a.workers is not None and a.workers < 1:
+        ap.error("--workers: at least 1")
+    js = measure(a.workers or workers())
+    a.out.write_text(json.dumps(js, indent=1))
+    print(json.dumps(js, indent=1))
+
+
+if __name__ == "__main__":
+    main()

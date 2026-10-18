@@ -39,9 +39,10 @@ NF = 29
 # I columns
 CLOCKED, ENABLED, TRIPPED, STOPPED, BRAKING, N, DROPPED, REFUSED, PENDING, RX_HEAD, RX_LEN, Q_LEN = range(12)
 NI = 12
-# servo params (P)
-KP, FF, KV, AMAX, PACC, PBRK, DT = range(7)
-NP = 7
+# servo params (P): the fitted ones, then the dq ceiling's tables (balance/servo.py with_vdc;
+# DW 0: none): accelerating P[NP:NP+NDQ], braking P[NP+NDQ:NP+2·NDQ]
+KP, FF, KV, AMAX, PACC, PBRK, DT, DW, NDQ = range(9)
+NP = 9
 SERVO_KEYS = ("kp", "ff", "kv", "amax", "pacc", "pbrk", "dt")
 QCAP = 32  # in-flight commands per drive at first (a few in use: an F5's dead time, a 0x9D reply; grown by bank.py)
 CB, F5 = 0, 1  # frame kinds
@@ -63,9 +64,31 @@ def _clip(x, lim):
     return _min(_max(x, -lim), lim)
 
 
+def pack(p: dict) -> np.ndarray:
+    """P of a servo's params (balance/servo.py): its fitted values, its dq tables if any."""
+    head = [p[k] for k in SERVO_KEYS]
+    if "dq" not in p:
+        return np.array(head + [0.0, 0.0], float)
+    dw, acc, brk = p["dq"]
+    if len(acc) != len(brk) or len(acc) < 2:
+        raise ValueError("pack: the dq tables must be the same length, at least 2")
+    return np.array(head + [dw, len(acc)] + list(acc) + list(brk), float)
+
+
 @numba.njit(inline="always")
 def ceiling(P, a, omega):
-    return _min(P[AMAX], (P[PACC] if a * omega > 0 else P[PBRK]) / _max(abs(omega), 1e-6))
+    """balance/servo.py ceiling, the same operations."""
+    w = abs(omega)
+    if P[DW] > 0:
+        n = int(P[NDQ])
+        last = n - 1
+        base = NP if a * omega > 0 else NP + n
+        x = w / P[DW]
+        if x >= last:  # past the table: its last power, held
+            return _min(P[AMAX], P[base + last] * last / x)
+        i = int(x)
+        return _min(P[AMAX], P[base + i] + (x - i) * (P[base + i + 1] - P[base + i]))
+    return _min(P[AMAX], (P[PACC] if a * omega > 0 else P[PBRK]) / _max(w, 1e-6))
 
 
 @numba.njit(inline="always")

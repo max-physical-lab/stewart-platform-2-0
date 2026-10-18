@@ -7,16 +7,15 @@ plant's, 0 at pose 0); 0x31 reads θ − zero; a command x means the physical
 target x + zero + Δ (Δ: §5, unreadable).
 
 Two timings. Lumped (no `clock`; what the JS sim and the fits use): each
-command at `f5(t, ...)` acts after its delay, F5 `td` (CAN + the drive's
-tick phase + the start dead time: 1.7–2.8 ms, id3 §4), the others SERVICE
-(reply 0.55–1.4 ms, id3 §3). Clocked (`clock` = (period, phase): the live
-machine, frames off balance/can.py): t is when the frame's last bit
-arrives; the drive serves one frame per tick of its own clock (0.995 ms,
-§1 C1, FIFO, reads included: `request`), a command acting at its tick, an
-F5 starting `dead` after it: dead = TD_MIN − the F5's wire time, so an F5
-acts 1.7–2.7 ms after it is sent, by the tick's phase (K7: 1.7–2.8 ms per
-leg; the second on a bus 0.24 ms later). The lumped fit's td (1.67 ms) is
-its lower end: the fit saw one phase (ASSUMED split: the bench saw the sum).
+command at `f5(t, ...)` acts after its delay, F5 `td` (the fit's: the bench's
+one tick phase, below), the others SERVICE (reply 0.55–1.4 ms, id3 §3).
+Clocked (`clock` = (period, phase): the live machine, frames off
+balance/can.py): t is when the frame's last bit arrives; the drive serves one
+frame per tick of its own clock (0.995 ms, §1 C1, FIFO, reads included:
+`request`), a command acting at its tick, an F5 starting `dead` = td −
+BENCH_SERVE after it: the bench sent every F5 0.25 ms after a 0x31 reply
+(raw timestamps), so it was served BENCH_SERVE after its send and td is that
+phase's delay; here the phase is the tick's (td − 0.09 … td + 0.90 ms from the send).
 Frames wait in an RX queue of RX_DEPTH (K1 served 6 queued in order; the
 cap ASSUMED): one arriving at a full queue is lost, the newest (ASSUMED,
 as bxCAN/FDCAN without overwrite; `dropped`), unseen: it feeds no 0x98.
@@ -31,8 +30,8 @@ as bxCAN/FDCAN without overwrite; `dropped`), unseen: it feeds no 0x98.
   once, by the frozen 0x39) and F3 0 does nothing (ASSUMED: not measured).
 - F7 `f7`: brake to rest in ~0.1 s (id3 §2), then hold there (the lag the
   stop drops does not shift Δ: ASSUMED, not measured). An F5 sent before
-  it that has not acted yet (its dead time) is dropped: frames act in the
-  order they arrive, and the stop is the later one (ASSUMED: not measured).
+  it that has not acted yet is dropped (lumped; clocked, its dead < a tick):
+  frames act in the order they arrive (ASSUMED: not measured).
 - 0x92 `zero`: 0x31 reads 0 here; Δ = −0x39 (with a residual, every later
   absolute command is off by −0x39: id3 §2). Ignored while tripped
   (ASSUMED: not measured).
@@ -45,23 +44,22 @@ as bxCAN/FDCAN without overwrite; `dropped`), unseen: it feeds no 0x98.
   held back until then (prot §3, C5: deaf but queued).
 Monitors, set by the firmware, each its own frame and replied to
 (`set_stall` 0x9D, `set_silence` 0x98; 0 = off). A 0x9D write goes to the
-drive's flash: its reply comes WRITE (4.75 ms) after it is served, ~5.4 ms
-after it is sent as measured (the split ASSUMED), and the
-drive serves nothing meanwhile (frames queue: prot §5); 0x00 reads it back
+drive's flash: its reply comes WRITE (4.75 ms) after it is served, ~5.4 ms after
+it is sent as measured (the split ASSUMED), and the drive serves nothing
+meanwhile (frames queue: prot §5); 0x00 reads it back
 (`stall_config`). A new drive holds the manual's default, off (ASSUMED:
 every plant's drives are fresh from the factory, so every cold boot writes):
-- 0x9D stall: |0x39| > `stall_err` for `stall_time` in a row → tripped:
-  disabled, shaft free, 0x39 frozen, LATCHED until 0x3D (prot §3).
-- 0x98 silence: no frame for this drive (commands and reads alike, prot
-  §6) for `silence` s → hard stop where it is, still enabled, the F5
-  target dropped; the next F5 moves it again.
+- 0x9D stall: |0x39| > `stall_err` for `stall_time` + `stall_lag` in a row →
+  tripped: disabled, shaft free, 0x39 frozen, LATCHED until 0x3D (prot §3).
+- 0x98 silence: no frame for this drive (commands and reads alike, prot §6)
+  for `silence` s → hard stop in place, still enabled, F5 target dropped.
 Reads: 0x31 `read_pos`, 0x35 `read_abs` (single turn, untouched by 0x92
 and Δ), 0x39 `read_err` (θ − reference; frozen while tripped), `tripped`
-(0x3E). Not modeled: the 1.5–4° jolt at a re-enable, 0x9D's ~19 ms extra
-detection delay, read quantization (0x31/0x35 16384, 0x39 51200 per turn),
-lumped: one frame served per 0.995 ms tick (K1), acc > 0 catch-up past the speed
-cap (K3: the fitted cascade clips at the speed). A disabled drive puts out
-no torque: the load back-drives the shaft (balance/plant.py).
+(0x3E). Not modeled: the 1.5–4° jolt at a re-enable, read quantization (0x31/
+0x35 16384, 0x39 51200 per turn), 0x98's ~2 ms past its time (§6), lumped: one
+frame per 0.995 ms tick (K1), acc > 0 catch-up past the speed cap (K3: the
+fitted cascade clips at it). A disabled drive puts out no torque: the load
+back-drives the shaft (balance/plant.py).
 """
 
 from __future__ import annotations
@@ -70,7 +68,6 @@ import heapq
 import math
 from collections import deque
 
-from .can import F5_TX
 from .servo import Servo
 
 
@@ -80,8 +77,9 @@ SERVICE = 0.65e-3  # s, median reply: when a non-motion command acts (id3 §3)
 TICK = 0.995e-3  # s, the drive's command tick (servo42d-model §1)
 WRITE = 5.4e-3 - SERVICE  # s, a 0x9D write served → replied: its send → reply 5.4 ms (§1) less 0.65 (ASSUMED split)
 RX_DEPTH = 6  # frames waiting to be served (ASSUMED cap: K1 saw 6 served in order, deeper untested; manual: none)
-TD_MIN = 1.7e-3  # s, an F5's least delay from its send (servo42d-model K7)
+BENCH_SERVE = 0.334e-3  # s, bench F5 send → its tick: replies leave 0.41 ms after a tick (0.55 least round trip − 0.139 request wire; ASSUMED all processing), F5 sent 0.25 later
 BRAKE = 0.1  # s, F7 to a stop (id3 §2)
+STALL_SENT = 19.3e-3  # s, 0x9D trips this long after W counted from the send (21 trips, RMS 10 ms)
 AT_TARGET = 200 / 65535 * 2 * math.pi  # rad, the 0x95 band (default 200)
 AT_REST = 2 * math.pi / 60  # rad/s (1 RPM): the reference is at rest (it settles to ~1e-6, never exactly)
 
@@ -90,10 +88,11 @@ class Drive:
     def __init__(self, p: dict, td: float | None = None, abs0: float = 0.0, clock=None):
         self.servo = Servo(p, 0.0, 0.0)  # its delay is the drive's, below
         self.td = p["td"] if td is None else td
+        self.stall_lag = STALL_SENT - p["td"]  # past W: the bench's lag from the send less its F5 delay
         self.clock = clock  # (period, phase) s: clocked; None: lumped
         if clock:
             self.period, self.next_tick = clock[0], clock[1]
-            self.dead = TD_MIN - F5_TX
+            self.dead = self.td - BENCH_SERVE
         self.rx: deque = deque()  # clocked: (t arrived, n, f5?, fn(θ)) not served yet, RX_DEPTH at most
         self.dropped = 0  # clocked: frames lost to a full RX FIFO
         self.served = 0.0  # clocked: the tick the last request was served at
@@ -291,7 +290,7 @@ class Drive:
             self._hold_here(sv.target)  # at rest: holds there as after an F5
         if self.stall_err and abs(theta - sv.r) > self.stall_err:
             self.over_since = t if self.over_since is None else self.over_since
-            if t - self.over_since >= self.stall_time:
+            if t - self.over_since >= self.stall_time + self.stall_lag:
                 self.frozen = theta - sv.r
                 self.enabled, self.tripped = False, True  # latched until 0x3D
                 return 0.0

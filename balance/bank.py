@@ -46,7 +46,7 @@ class DriveBank:
                 F[i, PERIOD], F[i, NEXT_TICK], F[i, DEAD] = c[0], c[1], ref.dead
         self.rxf, self.rxi = np.zeros((n, RX_DEPTH, 4)), np.zeros((n, RX_DEPTH, 3), np.int64)
         self.qf, self.qi = np.zeros((n, QCAP, 4)), np.zeros((n, QCAP, 3), np.int64)
-        self.P = np.array([p[k] for k in K.SERVO_KEYS], float)
+        self.P = K.pack(p)
         self.slew_scale = p["acc"]
         self.cbs: dict = {}  # id -> fn(θ): the frames the kernel hands back
         self.k = 0

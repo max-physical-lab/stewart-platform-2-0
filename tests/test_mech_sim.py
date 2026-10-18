@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from balance.servo import load
 from host.dynamics import Dynamics
 from host.simulate import Simulator
 from design.variant import current_design
@@ -68,7 +69,7 @@ def test_the_file_is_what_plots_read(rig_json, motion_space_json):
     log = [r for r in res["log"] if r["t"] >= 0]
     assert res["log"][0]["t"] == pytest.approx(-sim.PRE, abs=2e-4) and log[-1]["t"] >= 0.3
     assert np.array(log[0]["torqueRange"]).shape == (6, 2) and res["home"] == home
-    assert abs(res["saturation"] - 0.38) < 1e-12
+    assert abs(res["saturation"] - load()[1]["tau_max"]) < 1e-12  # J0·A_MAX: the bench's torque ceiling
     out = summary("hold", res)
     assert out["poseErrNormMax"][0] < 0.1 and out["driveLoadMax"] < 1
     data = {"design": current_design(rig_json), **res}

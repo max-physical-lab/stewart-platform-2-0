@@ -6,8 +6,7 @@ web/assets/stewart.xml (twin/mjcf.py) with, at load (MjSpec):
   through the gear η·N; the rotor, pulleys and belts reflected onto the
   crank joint as armature (balance/params.py). Joint damping is zeroed: the
   drive's losses are in the servo fit, joint friction is not modeled (as in
-  the rigid model, mech/rigid.py, which tests/test_balance_plant.py compares
-  this plant with).
+  the rigid model, mech/rigid.py: tests/test_balance_plant.py compares them).
 - the timestep set to the servo's DT (1e-4 s), so the drive runs as fitted;
 - a ball (balance/ball.py) on the plate collider, with quadratic air drag.
 Each step is one plain mj_step: nothing in the model is re-posed from Python.
@@ -46,7 +45,7 @@ from .kin import pose_of
 from .params import DETENT, DETENTS, FRICTION, OMEGA_C, drive
 from .bank import DriveBank
 from .drive import Drive
-from .servo import ceiling, load
+from .servo import MACHINE_VDC, ceiling, load, with_vdc
 from .stepper import BIG, Stepper
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
@@ -74,10 +73,11 @@ def _constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
 
 class Plant:
     def __init__(self, ball: Ball | str | None = "golf", td=None, xml: Path = ASSETS / "stewart.xml",
-                 rig: dict | None = None, powered: bool = True, abs0=None, clocks=None, fast: bool = True):
+                 rig: dict | None = None, powered: bool = True, abs0=None, clocks=None, fast=True, vdc=MACHINE_VDC):
         rig = rig or json.loads((xml.parent / "rig.json").read_text())
         self.signature, self.home, envelope = _constrained(xml)  # home: mm, deg, about pose 0
-        self.servo_p, fixed = load()
+        p, fixed = load()  # vdc: the dq motor's ceiling at this supply; None: the bench's fitted P/|ω|
+        self.servo_p = p if vdc is None else with_vdc(p, fixed, vdc)
         self.drive = drive(rig, fixed["j0"])
         self.j0, dt = fixed["j0"], self.servo_p["dt"]
         spec = mujoco.MjSpec.from_file(str(xml))

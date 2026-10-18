@@ -22,7 +22,7 @@ from twin.step_parts import load_parts
 STEP = Path(__file__).parent / "load" / "motor_test.step"
 COIN_G, COIN_R_MM = 7.5, 13.0
 PLA_RHO = 1.24  # g/cm³，100% 填充；秤重後以 --mass 取代
-J0_MEAS = 129.0  # g·cm²，轉子慣量（L2 實測，零件均勻密度；範圍 80–165，docs/mechanics.md §2）
+J0_MEAS = 128.0  # g·cm²，轉子慣量（L2 實測，零件均勻密度；範圍 80–165；mech/servo_bench.py 從原始數據算）
 MIN_BORE_R = 1.5  # mm：更小的圓柱面是圓角
 AIR_RHO = 1.20  # kg/m³（25 °C）
 CD_CUP = 0.8  # 短圓柱（高/徑 ≈ 0.46）橫向流，文獻約 0.6–1.2
