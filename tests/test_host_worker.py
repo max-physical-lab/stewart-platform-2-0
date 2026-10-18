@@ -1,5 +1,6 @@
 """The worker process (host/worker.py): calls in order, progress heard, a refusal is a ValueError
-and anything else a RuntimeError, a call cancelled by its id only, a dead child replaced."""
+and anything else a RuntimeError, a call cancelled by its id only, a call held at its gate between
+samples, a dead child replaced."""
 
 import os
 import time
@@ -65,6 +66,18 @@ def test_cancel_reaches_its_call_only(worker):
     with pytest.raises(ValueError, match="cancelled"):
         a.result(10)
     assert b.result(10) == "done"
+
+
+def test_a_closed_gate_holds_a_call_between_samples(worker):
+    f = worker.call("spin", 0.3)
+    time.sleep(0.15)  # spinning (the child was built by the tests before)
+    worker.gate.clear()
+    try:
+        time.sleep(1.0)
+        assert not f.done()  # 0.3 s of spinning, held at its next check
+    finally:
+        worker.gate.set()
+    assert f.result(10) == "done"
 
 
 def test_a_dead_child_fails_its_call_and_the_next_starts_another(worker):

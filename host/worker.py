@@ -23,7 +23,9 @@ The child calls `getattr(state, name)(call, *args)`; `call.cancelled()` and
 `call.progress(stage, fraction)` reach the caller (progress on the reader
 thread, `progress` must be quick). A child that died fails its pending calls
 and the next call starts a new one (its build costs seconds again). `gate`
-(an Event, set: open) holds the child before each call: tests use it.
+(an Event, set: open) holds the child before each call and, closed mid-call,
+at the call's next `cancelled()`: a paused session's walk costs no CPU until
+it is opened (tests hold calls with it too).
 """
 
 from __future__ import annotations
@@ -123,10 +125,11 @@ class Worker:
 
 
 class _Call:
-    def __init__(self, conn, i: int, cancelled):
-        self.conn, self.i, self._cancelled, self.last = conn, i, cancelled, None
+    def __init__(self, conn, i: int, cancelled, gate):
+        self.conn, self.i, self._cancelled, self.gate, self.last = conn, i, cancelled, gate, None
 
     def cancelled(self) -> bool:
+        self.gate.wait()  # closed: held here, between samples
         return self._cancelled.value >= self.i
 
     def progress(self, stage: str, fraction: float) -> None:
@@ -159,7 +162,7 @@ def _serve(conn, factory: str, args, cancelled, gate, qos: int) -> None:
     while (msg := _recv(conn)) is not None:
         i, method, a = msg
         gate.wait()
-        call = _Call(conn, i, cancelled)
+        call = _Call(conn, i, cancelled, gate)
         try:
             conn.send(("ok", i, getattr(state, method)(call, *a)))
         except ValueError as e:
