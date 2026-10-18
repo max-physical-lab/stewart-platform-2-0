@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { organize } from '../web/parts.js';
-import { batchModel } from '../web/batch.js';
+import { BATCHED, batchModel } from '../web/batch.js';
 import { poseState, rigidSets } from '../web/kin/placement.js';
 import { makePlatform } from '../web/kin/platform.js';
 
@@ -38,10 +38,11 @@ function model() {
   return { scene, parts, b };
 }
 
-// what a pass draws: shown (with every parent) and its material shown
+// what a camera draws: shown (with every parent) and on its layer
+const camera = new THREE.Layers();
 function drawn(scene) {
   const out = [];
-  scene.traverseVisible((o) => { if (o.isMesh && o.material.visible) out.push(o.userData.batch ? `batch:${o.userData.ids}` : o.userData.id); });
+  scene.traverseVisible((o) => { if (o.isMesh && o.layers.test(camera)) out.push(o.userData.batch ? `batch:${o.userData.ids}` : o.userData.id); });
   return out.sort();
 }
 const ALL_BATCHED = ['batch:f0,f1', 'batch:f2,f3', 'batch:p0,p1', 'f4'];
@@ -112,6 +113,7 @@ test('picking hits the part, not its batch', () => {
   const { scene, parts } = model();
   scene.updateMatrixWorld(true);
   const ray = new THREE.Raycaster(new THREE.Vector3(21, 2, 100), new THREE.Vector3(0, 0, -1));
+  ray.layers.enable(BATCHED); // as control/pick.js
   const hits = ray.intersectObject(parts.root, true);
   assert.equal(hits[0].object.userData.id, 'p1'); // the platform pin above the frame part
   assert.equal(hits[1].object.userData.id, 'f1');

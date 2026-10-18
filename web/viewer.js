@@ -10,13 +10,19 @@
 // in an animation frame or a ResizeObserver, already past this frame's draw).
 // moved(): the model changed (poses, visibility), so the next render also
 // redraws the shadow map — a camera move alone does not. warm(): compile the
-// scene's shaders ahead of the first draw that needs them.
+// scene's shaders ahead of the first draw that needs them. later(ms): a draw
+// that soon (a view that skipped part of this one: shadows, control/eyeview.js).
 // addPass(fn, first): fn runs inside every draw, before the main view (a second
-// view rendered into the same context: control/eyecam.js); first: before the
+// view rendered into the same context: control/eyeview.js); first: before the
 // passes added so far (batch.js sync: what every view draws).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createStage } from './look/stage.js';
+
+// the interactive page (coalesce) redraws shadows at most every SHADOW_MS while the
+// model moves: every other frame at 60 Hz (the shadow trails the model by at
+// most a frame); the agent page redraws them with every draw (its captures are exact)
+const SHADOW_MS = 29;
 
 export function createViewer(container, { coalesce = false } = {}) {
   // alpha: the page's CSS background (light/dark theme) shows through. The
@@ -31,11 +37,21 @@ export function createViewer(container, { coalesce = false } = {}) {
   const camera = new THREE.PerspectiveCamera(35, 1, 1, 10000);
   camera.up.set(0, 0, 1);
   const target = new THREE.Vector3(0, 0, 60);
-  let frame = 0;
+  let frame = 0, timer = 0, due = Infinity;
   const passes = [];
+  // a draw within ms from now (a view that held back part of this one)
+  const later = (ms) => {
+    const at = performance.now() + ms;
+    if (timer && at >= due) return;
+    clearTimeout(timer);
+    due = at;
+    timer = setTimeout(() => { timer = 0; due = Infinity; render(); }, ms);
+  };
   const draw = () => {
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
+    const wait = stage.shadows(performance.now(), coalesce ? SHADOW_MS : 0);
+    if (wait) later(wait);
     for (const pass of passes) pass();
     renderer.render(scene, camera);
   };
@@ -108,9 +124,10 @@ export function createViewer(container, { coalesce = false } = {}) {
 
   // Compile the scene's shaders now, in parallel where the browser can
   // (KHR_parallel_shader_compile), instead of in the first draw that needs them.
-  const warm = () => renderer.compileAsync(scene, camera).catch(() => {}); // a lost context: the draw compiles
+  // Fire and forget: a draw before it is done links what is left as before.
+  const warm = () => { renderer.compileAsync(scene, camera); };
 
   view();
   return { warm, THREE, scene, camera, target, renderer, stage, load, view, eye, render, flush, moved: stage.moved,
-    addPass: (fn, first = false) => (first ? passes.unshift(fn) : passes.push(fn)) };
+    later, addPass: (fn, first = false) => (first ? passes.unshift(fn) : passes.push(fn)) };
 }

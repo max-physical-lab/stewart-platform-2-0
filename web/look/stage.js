@@ -27,10 +27,24 @@ const SHADOW_MARGIN = 60; // mm around the model (the plate moves ~±40 mm)
 export function createStage(renderer, scene) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap; // reads shadow.radius (PCFSoft is a fixed kernel)
-  // the shadow pass costs ~40 % of a frame: drawn only when the model moved
-  // (moved()), not when only the camera did
+  // the shadow pass is a second draw of the model: drawn only when the model
+  // moved (moved()), not when only the camera did; version(): counts moves
+  // (what else depends on the model: control/eyeview.js); shadowStale(): the
+  // model moved since the map was last drawn
   renderer.shadowMap.autoUpdate = false;
-  const moved = () => { renderer.shadowMap.needsUpdate = true; };
+  let stale = true, version = 0, last = -Infinity;
+  const moved = () => { stale = true; version++; };
+  // Before a draw: refresh the shadow map if the model moved, at most once
+  // every `every` ms (0: at once). Returns the ms until a held-back refresh
+  // is due (the caller draws again then), else 0.
+  function shadows(now, every = 0) {
+    if (!stale) return 0;
+    if (now - last < every) return every - (now - last);
+    renderer.shadowMap.needsUpdate = true;
+    stale = false;
+    last = now;
+    return 0;
+  }
   // reflections: a prefiltered RoomEnvironment (a lost context takes it along)
   function environment() {
     const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment(renderer);
@@ -121,5 +135,5 @@ export function createStage(renderer, scene) {
     new MutationObserver(again).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
 
-  return { adopt, sync, watchTheme, moved, key, ground };
+  return { adopt, sync, watchTheme, moved, shadows, version: () => version, shadowStale: () => stale, key, ground };
 }

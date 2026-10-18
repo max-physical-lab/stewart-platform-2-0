@@ -4,14 +4,17 @@
 // one merged mesh, ~110 draws per pass instead of ~600. The parts stay the
 // model: their meshes keep names, materials, visibility, geometry and
 // raycasting (a batch mesh is not hit: userData.batch, raycast is a no-op);
-// while their batch draws them they only have material.visible = false (the
-// main and the shadow pass skip them).
+// while their batch draws them they are only moved to layer BATCHED, which no
+// camera draws (main, shadow and camera-window passes skip them before any
+// work: no frustum test, no GPU upload of their geometry) — a Raycaster that
+// picks parts enables it (control/pick.js).
 // sync() before each draw (viewer pass): a batch draws only while every part
 // in it is as it was when batched (color, finish, opacity, emissive glow,
 // visibility of the part and its groups, shadow flags) and still placed with
 // the set's first part; otherwise its own parts draw, until restored. The
 // check reads the parts' state, so any module may style a part directly
 // (parts.js style, pick.js glow, eyecam's emissive mute).
+export const BATCHED = 1; // the layer of parts their batch draws
 const TRANSPARENT_SKIP = true; // see-through parts keep their own draw: sorted by depth one by one
 
 // a part's look, color excluded (equal looks share a batch)
@@ -96,7 +99,6 @@ export function batchModel(THREE, byId, sets) {
       const material = ref.material.clone();
       material.color.setRGB(1, 1, 1);
       material.vertexColors = true;
-      material.visible = true;
       const mesh = new THREE.Mesh(merge(THREE, members), material);
       Object.assign(mesh, { name: `${key}:${ref.userData.finish ?? material.uuid.slice(0, 4)}`,
         matrixAutoUpdate: false, castShadow: ref.castShadow, receiveShadow: ref.receiveShadow, visible: false });
@@ -107,8 +109,8 @@ export function batchModel(THREE, byId, sets) {
       members.forEach((m, k) => read(m, base, k * N));
       const groups = new Set();
       for (const m of members) for (let o = m.parent; o && o !== top.parent; o = o.parent) groups.add(o);
-      const culled = new Map(members.map((m) => [m, m.frustumCulled]));
-      batches.push({ mesh, members, ref, base, groups: [...groups], culled, on: false });
+      const layers = new Map(members.map((m) => [m, m.layers.mask]));
+      batches.push({ mesh, members, ref, base, groups: [...groups], layers, on: false });
     }
   }
 
@@ -135,8 +137,7 @@ export function batchModel(THREE, byId, sets) {
         b.on = on;
         b.mesh.visible = on;
         for (const m of b.members) {
-          m.material.visible = !on;
-          m.frustumCulled = on ? false : b.culled.get(m); // a part its batch draws: no frustum test either
+          if (on) m.layers.set(BATCHED); else m.layers.mask = b.layers.get(m);
         }
       }
       if (on && !b.mesh.matrix.equals(b.ref.matrix)) {

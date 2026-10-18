@@ -47,10 +47,14 @@ export function makeBall(v, rig, plateTop) {
   ball.visible = ring.visible = false;
   scene.add(ball, ring);
   let kind = null, showEst = true;
+  const was = new Float64Array(9).fill(NaN); // shown?, pos, quat, radius last set: an unchanged ball is no move
 
   return {
     // world {pos mm, quat [w,x,y,z]} | null; kind golf|pingpong; radius mm
     set(world, k, radius) {
+      const now = world ? [1, ...world.pos, ...world.quat, radius] : [0, 0, 0, 0, 0, 0, 0, 0, 0];
+      if ((!world || k === kind) && now.every((x, i) => x === was[i])) return; // parked or at rest: no shadow or shot to redo
+      was.set(now);
       ball.visible = !!world;
       if (world) {
         if (k !== kind) {
@@ -65,6 +69,7 @@ export function makeBall(v, rig, plateTop) {
         ball.quaternion.set(x, y, z, w);
       }
       v.moved(); // its shadow, and the camera window
+      v.render();
     },
     // est: {pos [x, y] plate frame mm} | null, on the plate at `pose`
     estimate(est, pose) {
