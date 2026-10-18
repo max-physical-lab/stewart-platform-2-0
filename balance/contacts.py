@@ -88,7 +88,7 @@ def scenarios(space: dict, log=print) -> list[tuple[str, list, tuple]]:
     out = [(f"home, {''.join(map(str, s))} released", list(home), s)
            for n in range(1, 7) for s in combinations(range(6), n)]
     out.append(("power cut at zero", [0.0] * 6, ALL))
-    corners = sorted({tuple(np.round(c["pose"], 3)) for c in space["certified"]})
+    corners = sorted({tuple(float(x) for x in np.round(c["pose"], 3)) for c in space["certified"]})
     out += [(f"power cut at {list(p)}", list(p), ALL) for p in corners]
     carried = json.loads(CARRIED.read_text())["poses"]
     walk = Space()
