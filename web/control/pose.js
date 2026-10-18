@@ -44,10 +44,13 @@ export function posePanel(desk, { home: start, drive, onPose = () => {}, onSettl
     } else {
       reach.set(`unreachable: leg ${out.failed.join(', ')} · the target stays at the last reachable pose`, 'bad');
     }
+    readout();
+    return out;
+  }
+  function readout() { // the target from home: the values, and home or how many axes are off it
     good.forEach((x, k) => put(shown[k], num(x - home[k], 1)));
     const off = good.filter((x, k) => Math.abs(x - home[k]) > 1e-9).length;
     put(mini, off ? `${off} ax${off > 1 ? 'es' : 'is'} off home` : 'home');
-    return out;
   }
 
   const sliders = AXES.map(([name, unit, span], k) => {
@@ -72,6 +75,7 @@ export function posePanel(desk, { home: start, drive, onPose = () => {}, onSettl
     apply(true);
   }
   place(pose); // the sliders read 0: home
+  readout();
 
   const hint = el('span', { class: 'end-hint', 'data-min': 'm' }, '');
   const w = desk.add({ id: 'target', kind: 'card', title: 'Target', sizes: ['s', 'm'], widths: { s: 240, m: 280 },
@@ -83,6 +87,6 @@ export function posePanel(desk, { home: start, drive, onPose = () => {}, onSettl
       if (h.every((x, k) => x === home[k])) return;
       home = [...h];
       place(pose);
-      apply(true);
+      readout();
     } };
 }

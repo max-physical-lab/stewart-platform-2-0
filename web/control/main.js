@@ -124,6 +124,7 @@ function build(app, link, first) {
     if (send) link.send({ type: 'mode', mode: m });
     if (slider(m)) {
       pose.hint(m === 'stream' ? 'streamed live' : 'then Go');
+      ghost.setPose(pose.pose());
       adopt.enter(m); // the host's target, from its first frame in m: nothing sent
     } else adopt.drop();
   }
@@ -175,15 +176,15 @@ function build(app, link, first) {
       catcher.frame(f);
       const drawn = f.sim ? f.sim.world : host.pose;
       if (!shown || drawn.some((x, k) => Math.abs(x - shown[k]) > 1e-6)) { app.kin.setPose(drawn); shown = drawn; }
-      const mine = led = slider(mode) && lead.leads(host.targetBy); // this page's sliders are the target; else the host's
+      const mine = led = slider(mode) && lead.leads(host.targetBy); // the host's target is this page's
       const took = slider(mode) && on ? adopt.see(host, mine) : null;
       if (took) pose.adopt(took);
-      if (!mine) ghost.setPose(host.target);
+      if (!slider(mode)) ghost.setPose(host.target); // in Stream and Move the sliders are the target (adopted when the host's)
       if (ball && f.sim) {
         ball.set(f.sim.ball, f.sim.kind, f.sim.radius);
         ball.estimate(host.est, drawn);
       }
-      const goal = mine ? pose.pose() : host.target;
+      const goal = slider(mode) ? pose.pose() : host.target;
       const load = f.sim?.load ?? null, rpm = host.qd ? Math.max(...host.qd.map((w) => Math.abs(w) * h.ratio * RPM)) : null;
       const toGoal = dist(host.pose, goal), lag = dist(host.pose, host.setpoint), b = catcher.ball();
       feed.push({ t: host.t, goal, pose: host.pose, q: host.q, qTarget: host.qTarget,

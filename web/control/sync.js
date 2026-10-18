@@ -34,22 +34,28 @@ export function leader(ms = 500, now = () => performance.now()) {
 // so that changing mode moves nothing. Entering a slider mode sends no
 // target: the sliders take the host's own, as the first frame in that mode
 // carries it (host.target: where the host holds, or where a stream's way
-// into the motion space ends). After that, they take the host's target
-// whenever another page set it (host.targetBy neither null nor this page),
-// so a slider this page touches next starts from where the machine is going.
-// see(host, mine) -> the pose to adopt, or null; mine: this page leads.
+// into the motion space ends), unless this page has sent one meanwhile.
+// After that, they take the host's target each time another page sets one
+// (host.target or host.targetBy changed, targetBy neither null nor this
+// page: an event, not a state, so a target another page set long ago, or
+// this page's own under its old id before a reconnect, never pins the
+// sliders), so a slider this page touches next starts from where the
+// machine is going. see(host, mine) -> the pose to adopt, or null; mine:
+// this page leads. Called on every frame in a slider mode.
 export function adopter() {
-  let want = null;
+  let want = null, seen = null; // seen: the last frame's target and whose
   return {
     enter(mode) { want = mode; },
     drop() { want = null; },
     see(host, mine) {
+      if (want !== null && host.mode !== want) return null; // frames from before the host took the mode
+      const key = JSON.stringify([host.target, host.targetBy]), changed = key !== seen;
+      seen = key;
       if (want !== null) {
-        if (host.mode !== want) return null; // frames from before the host took the mode
         want = null;
-        return host.target;
+        return mine ? null : host.target;
       }
-      return !mine && host.targetBy != null ? host.target : null;
+      return changed && !mine && host.targetBy != null ? host.target : null;
     },
   };
 }

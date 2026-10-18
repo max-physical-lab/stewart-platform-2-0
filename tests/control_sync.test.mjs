@@ -21,11 +21,27 @@ test("a stream's way into the motion space: the target is where the way in ends"
   assert.deepEqual(a.see(host('stream', HOME), false), HOME); // host.target = the entry plan's end, not the setpoint
 });
 
-test("another page's target is adopted; this page's own, or nobody's, is not", () => {
-  const a = adopter(), there = [5, 0, 30, 0, 0, 0];
+test('a target this page sent before the first frame in the mode is not overwritten', () => {
+  const a = adopter();
+  a.enter('stream');
+  assert.equal(a.see(host('stream', HOME, 3), true), null); // a drag already sent: this page leads
+  assert.equal(a.see(host('stream', [0, 0, 35, 0, 0, 0], 3), true), null);
+});
+
+test("another page's target is adopted each time it sets one; this page's own, or nobody's, is not", () => {
+  const a = adopter(), there = [5, 0, 30, 0, 0, 0], further = [9, 0, 30, 0, 0, 0];
   assert.deepEqual(a.see(host('stream', there, 7), false), there); // page 7 set it
-  assert.equal(a.see(host('stream', there, 3), true), null); // this page leads
-  assert.equal(a.see(host('move', there, null), false), null); // nobody's: Move's sliders are the user's until Go
+  assert.deepEqual(a.see(host('stream', further, 7), false), further); // and again: its drag, frame by frame
+  assert.equal(a.see(host('stream', further, 3), true), null); // this page leads
+  assert.equal(a.see(host('move', HOME, null), false), null); // nobody's: Move's sliders are the user's until Go
+});
+
+test("an old target of another page (or of this page before it reconnected) never pins the sliders", () => {
+  const a = adopter(), old = [5, 0, 30, 0, 0, 0];
+  a.enter('move');
+  assert.deepEqual(a.see(host('move', old, 7), false), old); // entering Move: where the host is going
+  for (let i = 0; i < 3; i++) assert.equal(a.see(host('move', old, 7), false), null); // the user drags: kept
+  assert.deepEqual(a.see(host('move', HOME, 8), false), HOME); // page 8 Goes: a new target, adopted
 });
 
 test('a mode refused or left before its first frame adopts nothing', () => {
