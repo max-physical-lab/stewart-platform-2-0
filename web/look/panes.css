@@ -1,0 +1,107 @@
+/* What the control page's windows hold (control/panels/*, power.js,
+   pose.js, scriptcard.js, catch/pitcher.js, catch/balldash.js): built from
+   look/tokens.css; the windows themselves are look/desk.css. */
+
+/* rows of equal cells: buttons, drives */
+.cells.two { grid-template-columns: repeat(2, 1fr); }
+.cells.three { grid-template-columns: repeat(3, 1fr); }
+.cells.four { grid-template-columns: repeat(4, 1fr); }
+.cells.legs6 { grid-template-columns: repeat(6, 1fr); margin-bottom: 8px; }
+.win .cells { margin-top: 8px; }
+.win .cells:first-child { margin-top: 0; }
+.win .btn { height: 28px; padding: 0 10px; font-size: var(--text-ui-s); border-radius: 7px; }
+.win.card .btn:not(.primary):not(.danger) { background: var(--field); border-color: transparent; }
+.win.card .btn:not(.primary):not(.danger):hover:not(:disabled) { border-color: var(--field-line); }
+.win .btn.danger { font-weight: 600; }
+.win select { font: var(--text-ui-s) var(--font-mono); padding: 2px 4px; }
+.win .field { margin: 0; }
+.win .hint { margin: 6px 0 0; font-size: var(--text-ui-s); color: var(--ink-muted); }
+.win .x { width: 18px; height: 18px; border: 0; background: none; color: var(--ink-muted); cursor: pointer; font-size: 14px;
+  line-height: 1; padding: 0; border-radius: 4px; }
+.win .x:hover:not(:disabled) { color: var(--bad-ink); }
+
+/* Power: the state in the title, a dot per drive (small), a cell per drive */
+.pword { font: 600 var(--text-ui) var(--font-mono); letter-spacing: 0; text-transform: none; color: var(--ink); }
+.pword.fine { color: var(--ok-ink); } .pword.hot { color: var(--warn-ink); }
+.pword.alarm { color: var(--bad-ink); } .pword.cool { color: var(--soft-ink); }
+.legdots { display: flex; gap: 4px; margin-left: auto; }
+.legdots i { width: 6px; height: 6px; border-radius: 50%; background: var(--field-line); }
+.legdots i.on { background: var(--ok-ink); } .legdots i.tripped { background: var(--bad-ink); }
+.legdots i.clearing { background: var(--warn-ink); }
+.legcell { height: 28px; border-radius: 6px; background: var(--field); display: grid; place-items: center; position: relative;
+  font: var(--text-dense) var(--font-mono); color: var(--ink-muted); }
+.legcell::after { content: ''; position: absolute; left: 7px; right: 7px; bottom: 4px; height: 2px; border-radius: 1px;
+  background: var(--field-line); }
+.legcell.on::after { background: var(--ok-ink); }
+.legcell.tripped { color: var(--bad-ink); } .legcell.tripped::after { background: var(--bad-ink); }
+.legcell.clearing::after { background: var(--warn-ink); }
+
+/* Target: an axis per row, its hue on the dot */
+.axes .row { grid-template-columns: 52px 1fr 54px; margin: 0; height: 24px; }
+.axes .row label { display: flex; align-items: center; gap: 7px; }
+.axes input[type=number] { padding: 2px 5px; text-align: right; }
+.win .vals b { font-weight: 400; color: var(--ink); }
+.win.panel .vals b { color: var(--panel-ink); }
+.lastrow { grid-template-columns: auto 1fr auto; align-items: center; }
+.lastrow .speed { display: flex; align-items: center; gap: 6px; min-width: 0; font: var(--text-dense) var(--font-mono);
+  color: var(--ink-muted); }
+.lastrow .speed input { min-width: 0; }
+.lastrow .speed output { width: 5ch; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.end-hint { color: var(--ink-muted); }
+
+/* Pitcher: the plate from above, the drop's height beside it */
+.padrow { display: grid; grid-template-columns: 1fr 26px; gap: 8px; }
+.pad { width: 100%; display: block; touch-action: none; user-select: none; }
+.pad .plate { fill: var(--field); stroke: var(--field-line); stroke-width: 0.8; }
+.pad .cross { stroke: var(--field-line); stroke-width: 0.5; }
+.pad .env { fill: none; stroke: var(--ink-muted); stroke-width: 0.7; stroke-dasharray: 3 3; }
+.pad .env-t { fill: var(--ink-muted); font: 7px var(--font-mono); }
+.pad .arrow { stroke: var(--accent); stroke-width: 1.4; }
+.pad .arrowhead { fill: var(--accent); }
+.pad .ball { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; cursor: grab; }
+.pad .handle { fill: var(--card); stroke: var(--accent); stroke-width: 1.1; cursor: grab; }
+.pad .die { cursor: pointer; } .pad .die rect { fill: var(--card); stroke: var(--field-line); }
+.pad .die circle { fill: var(--ink); } .pad .die:hover rect { stroke: var(--ink-muted); }
+.vslider { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--ink-muted);
+  font: var(--text-dense) var(--font-mono); }
+.vslider input { writing-mode: vertical-lr; direction: rtl; width: 18px; flex: 1; margin: 0; }
+.readout { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; margin-top: 6px;
+  font: var(--text-dense) var(--font-mono); color: var(--ink-muted); }
+.readout b { color: var(--ink); font-weight: 400; font-variant-numeric: tabular-nums; }
+
+/* Now: one word in its state's color (--state, panels/now.js) */
+.now { --state: var(--panel-ink); }
+.now .ringbox { display: grid; place-items: center; margin: -2px 0 2px; }
+.now .ring .track { fill: none; stroke: var(--panel-grid); stroke-width: 6; }
+.now .ring .arc { fill: none; stroke: var(--state); stroke-width: 6; stroke-linecap: round;
+  transition: stroke 240ms, stroke-dasharray 120ms linear; }
+.now .ring .word { fill: var(--state); font: 600 11px var(--font-mono); letter-spacing: 0.04em; transition: fill 240ms; }
+.now .ring .sub { fill: var(--panel-muted); font: 8px var(--font-mono); }
+.now .state { color: var(--state); transition: color 240ms; }
+.now .big.state { font-size: 16px; margin: 2px 0 6px; text-transform: uppercase; }
+.now .say { margin: 8px 0 2px; color: var(--panel-ink); opacity: 0.85; }
+.now .alarm { color: var(--red); }
+.now .alarm:empty { display: none; }
+
+/* Pose · Cranks */
+.vpose { display: grid; grid-template-rows: 1fr 1fr; gap: 10px; }
+.vcranks > .chart, .vpose > .chart { height: 100%; }
+.note-t { flex: 0 1 auto !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.note-t, .keys { letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--panel-muted); }
+.keys { display: flex; gap: 10px; }
+.win .meters { display: grid; gap: 1px; }
+.win .meter.tilt { grid-template-columns: 34px 1fr 12ch; margin-top: 6px; }
+.win table.grid { margin-top: 6px; }
+
+/* Camera */
+.cam canvas { width: 100%; display: block; border-radius: 4px; }
+.cam .muted { color: var(--panel-muted); }
+.cam .eyecam-fov .btn { height: 22px; color: var(--panel-ink); border-color: var(--panel-line); background: none; }
+
+/* Collision (inspect.js's card on the desk) */
+.win .heat-legend { margin-top: 8px; }
+
+/* the Show popover's fields */
+.showpop .field { margin: 4px 0; }
+.showpop .check { margin: 6px 0 0; }
+.pair .deg { display: block; color: var(--panel-muted); font-variant-numeric: tabular-nums; }

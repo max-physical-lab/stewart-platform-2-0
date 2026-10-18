@@ -199,3 +199,7 @@
 | 183 | ![](183-catching-force.png) | 首觸峰值力 vs 落高：Hertz 估計（線）與 plant（點，接觸剛性佔位）；高爾夫的 Hertz 線（板以 0.8 m/s 下行）在 ~1.6 m 穿過 6 mm PMMA 的 877 N；oracle 實際首觸較慢，1.5 m 已 897 N，乒乓到終端速度只有 62 N |
 | 184 | ![](184-catching-trace-golf-1m.png) | 高爾夫 1 m 落下：4 次 touch（反彈 310 → 225 → 150 mm），第 2、3 次在 z 85–92（V(z) 小）只以 34、99 mm/s 下行、幾乎是不動板反彈；第 5 段飛行 dock（黑虛線）後 ease 到靜止；板高 4.6–92.4 mm |
 | 185 | ![](185-catching-capability.png) | 能力地圖（H 0.3 m，D × α，三種相機）：板下相機乒乓 21/44、高爾夫 14/46；擋住的多是相機（C），其次切向（T），高爾夫還有壓克力（V）；外部立體 29/44、21/46 |
+| 186 | ![](186-control-desk-balance.jpg) | 控制頁改成視窗桌面（1280×800，Balance）：頂部一條系統列；左欄 Power、Pitcher（瞄準板），右欄 Drives、Tracking、Ball（因欄高自動降到 s）、Camera，下排 Now、Pose · Cranks（h 半寬）；一次 Drop 走過 falling → bouncing → settling → caught，Now 綠色 CAUGHT，每張圖同一時間窗 |
+| 187 | ![](187-control-desk-move-cranks.jpg) | Move 模式：Target 視窗含速度與 Go（arrived、規劃 T），Collision 出現；Cranks 檢視六腿各一色、以各自方向畫，±極限色帶 −141° / 84.5° 來自 motion_space.json |
+| 188 | ![](188-control-desk-phone.jpg) | 手機 375×812：頂部列四行（無名稱與 Reset layout，? 說明仍在），模型留在上半，視窗在下半單欄捲動（不能拖），覆蓋視角方塊 |
+| 189 | ![](189-control-desk-dark-script.jpg) | 深色主題、Script 模式（Script 視窗取代 Target／Collision）；卡片、面板、系統列三種表面在深色下仍分得開 |

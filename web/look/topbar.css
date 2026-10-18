@@ -1,0 +1,61 @@
+/* The control page's top bar (control/bar.js): one system component, on
+   the system's frosted glass (look/kinds.css .sys), its sections divided by
+   hairlines — the name; SIM, the time scale (simulated ÷ real time, log,
+   stopped at what this computer runs: past it the track is hatched); MODE,
+   the host's; VIEW, what the view shows (Ghost, Show ▾, Dark) and WINDOW,
+   how long every chart looks back; the layout; help. Its choices are
+   neutral (the page's), not the accent of the cards' commands. */
+.topbar { position: fixed; top: 12px; left: 0; right: 0; margin: 0 auto; width: fit-content; max-width: calc(100vw - 24px);
+  z-index: 40; box-sizing: border-box; display: flex; align-items: center; flex-wrap: wrap; justify-content: center;
+  gap: 2px; padding: 3px; border-radius: 12px; box-shadow: var(--card-shadow); white-space: nowrap;
+  font: var(--text-ui-s) var(--font-mono); color: var(--ink); }
+.topbar.sys { padding: 3px 4px; }
+.topbar .sec { display: flex; align-items: center; gap: 2px; padding: 0 4px; }
+.topbar .sec + .sec { border-left: 1px solid var(--sys-line); margin-left: 2px; padding-left: 8px; }
+.topbar .sec > b { font: 600 var(--text-label) var(--font-mono); letter-spacing: 0.12em; color: var(--ink-muted);
+  padding: 0 6px 0 2px; }
+.topbar h1 { font: 700 var(--text-ui) var(--font-mono); margin: 0; padding: 0 6px 0 4px; display: flex; align-items: center; gap: 8px; }
+.topbar h1::before { content: ''; width: 7px; height: 7px; border-radius: 1.5px; background: var(--kind); }
+.topbar .opt { font: 500 var(--text-ui-s) var(--font-mono); color: var(--ink); background: none; border: 0;
+  border-radius: 7px; padding: 4px 8px 5px; cursor: pointer; transition: background 120ms, color 120ms; }
+.topbar .opt:hover:not(:disabled):not(.on) { background: rgba(127, 127, 127, 0.14); }
+.topbar .opt.on { background: var(--pill-on); color: var(--pill-on-ink); }
+.topbar .opt:disabled { opacity: 0.4; cursor: default; }
+.topbar .opt:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+.topbar .tick { width: 1px; height: 12px; background: var(--sys-line); margin: 0 3px; } /* auto | manual */
+.topbar output { font-variant-numeric: tabular-nums; text-align: right; }
+.topbar .muted { color: var(--ink-muted); font-size: var(--text-dense); }
+.topbar output.capped { color: var(--accent); }
+
+/* the two sliders: a hairline track, a small round thumb */
+.topbar input[type=range] { -webkit-appearance: none; appearance: none; height: 16px; margin: 0 6px 0 2px;
+  background: transparent; cursor: pointer; --track: var(--ink-muted); }
+.topbar input[type=range]::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: var(--track); }
+.topbar input[type=range]::-moz-range-track { height: 3px; border-radius: 2px; background: var(--track); }
+.topbar input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 11px; height: 11px; margin-top: -4px;
+  border-radius: 50%; background: var(--ink); border: 2px solid var(--card); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.3); }
+.topbar input[type=range]::-moz-range-thumb { width: 9px; height: 9px; border-radius: 50%; background: var(--ink);
+  border: 2px solid var(--card); }
+.topbar input[type=range]:disabled { opacity: 0.4; cursor: default; }
+#rate { width: 104px; }
+#rate { --track: linear-gradient(to right, var(--ink-muted) var(--cut, 100%), transparent var(--cut, 100%)),
+  repeating-linear-gradient(135deg, var(--field-line) 0 2px, transparent 2px 4px); }
+#span { width: 80px; }
+#rate-out { width: 6ch; } #span-out { width: 4.5ch; }
+
+/* Show ▾: what is drawn (control/inspect.js's controls), a popover under the bar */
+.showpop { position: fixed; z-index: 41; min-width: 220px; padding: 10px 12px; }
+.showpop[hidden] { display: none; }
+.showpop.help { width: 300px; box-sizing: border-box; }
+.showpop.help p { margin: 0 0 5px; font: var(--text-ui-s)/1.45 var(--font-mono); color: var(--ink); white-space: normal; }
+
+/* a phone: the bar on two rows, full width */
+@media (max-width: 640px) {
+  .topbar { width: calc(100vw - 24px); row-gap: 3px; }
+  /* no name, no layout to reset (the windows stack), shorter labels: three rows */
+  .topbar .sec:first-child, .topbar .reset { display: none; }
+  .topbar .sec > b { padding: 0 3px 0 0; letter-spacing: 0.06em; }
+  .topbar .muted { display: none; }
+  .topbar .sec + .sec { border-left: 0; margin-left: 0; padding-left: 4px; }
+  #rate { width: 84px; } #span { width: 64px; }
+}

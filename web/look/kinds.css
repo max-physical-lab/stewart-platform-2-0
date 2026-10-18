@@ -47,3 +47,7 @@
 .sys .title { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .sys .title h1 { font: 700 var(--text-title) var(--font-ui); margin: 0; }
 .sys .title .btn { padding: 0 8px 1px; }
+
+/* windows on the control page's desk (look/desk.css): no rail — the mark
+   before the name says the kind; the lift is the surface's, higher dragged */
+.win.card, .win.panel { box-shadow: var(--lift); }

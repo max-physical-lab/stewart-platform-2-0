@@ -1,0 +1,100 @@
+// Where the control page's windows go (win/desk.js): pure, no DOM. Boxes
+// are {x, y, w, h} in CSS px from the window's top left; the view is
+// {w, h}, the browser window.
+//
+// - snap: with Shift held while dragging, a window takes the nearest of the
+//   view's edges (a margin M in) and the other windows' edges (beside one
+//   with a gap G, or edge on edge) within SNAP px, per axis; another window
+//   counts on an axis only if it is within NEAR px on the other one;
+// - anchor: a window is kept by its nearest corner (left or right, top or
+//   bottom, and how far from those edges), so a resized view keeps every
+//   window by the edges it sits against;
+// - a size step (−/+) keeps the corner nearest the view's edges where it is:
+//   the window grows away from them;
+// - nothing is lost: at least KEEP px of a window stay inside the view.
+export const M = 12; // px: the view's margin
+export const G = 10; // px: the gap between two windows side by side
+export const SNAP = 14; // px: how near an edge has to be to take the window
+export const NEAR = 48; // px: how near on the other axis another window has to be to count
+export const KEEP = 80; // px of a window always in the view
+export const TOP = 56; // px: the top bar's band (the default layout starts under it)
+
+// One axis: the window at v, len long, in [lo, hi], beside the others ({a, b}:
+// their extent on this axis; along(o): near enough on the other axis).
+// -> {v: where it goes, at: where the guide is} | null (nothing within SNAP)
+export function snapAxis(v, len, lo, hi, others, along = () => true) {
+  const c = [{ v: lo + M, at: lo + M }, { v: hi - M - len, at: hi - M }];
+  for (const o of others) {
+    if (!along(o)) continue;
+    c.push({ v: o.b + G, at: o.b + G / 2 }, { v: o.a - G - len, at: o.a - G / 2 }, // beside it
+      { v: o.a, at: o.a }, { v: o.b - len, at: o.b }); // edges aligned
+  }
+  let best = null;
+  for (const k of c) if (Math.abs(k.v - v) <= SNAP && (!best || Math.abs(k.v - v) < Math.abs(best.v - v))) best = k;
+  return best;
+}
+
+// The box b snapped to the view and the other boxes: {x, y, gx, gy} (gx, gy:
+// the guides' positions, null where that axis did not snap). x is settled
+// first; y is judged against where x went.
+export function snap(b, others, view) {
+  const sx = snapAxis(b.x, b.w, 0, view.w, others.map((o) => ({ a: o.x, b: o.x + o.w, o })),
+    ({ o }) => b.y < o.y + o.h + NEAR && b.y + b.h > o.y - NEAR);
+  const x = sx ? sx.v : b.x;
+  const sy = snapAxis(b.y, b.h, 0, view.h, others.map((o) => ({ a: o.y, b: o.y + o.h, o })),
+    ({ o }) => x < o.x + o.w + NEAR && x + b.w > o.x - NEAR);
+  return { x, y: sy ? sy.v : b.y, gx: sx ? sx.at : null, gy: sy ? sy.at : null };
+}
+
+// [x, y] moved just enough that KEEP px of the box stay in view (its top
+// never above the view: the title is what moves it).
+export function keep(x, y, w, h, view) {
+  return [Math.round(Math.max(M - w + KEEP, Math.min(view.w - KEEP, x))),
+    Math.round(Math.max(0, Math.min(view.h - 30, y)))];
+}
+
+// The box's anchor: its nearest corner {h: 'l' | 'r', x, v: 't' | 'b', y}, x and
+// y measured from those edges.
+export function anchorOf(b, view) {
+  const right = b.x + b.w / 2 > view.w / 2, bottom = b.y + b.h / 2 > view.h / 2;
+  return { h: right ? 'r' : 'l', x: right ? view.w - (b.x + b.w) : b.x,
+    v: bottom ? 'b' : 't', y: bottom ? view.h - (b.y + b.h) : b.y };
+}
+
+// Where a box w × h with anchor a goes in this view: [x, y] (kept in view).
+export function fromAnchor(a, w, h, view) {
+  return keep(a.h === 'r' ? view.w - a.x - w : a.x, a.v === 'b' ? view.h - a.y - h : a.y, w, h, view);
+}
+
+// A size step: the box was b, is now w × h; [x, y] keeping its corner
+// nearest the view's edges in place.
+export function stepped(b, w, h, view) {
+  const right = b.x + b.w / 2 > view.w / 2, bottom = b.y + b.h / 2 > view.h / 2;
+  return keep(right ? b.x + b.w - w : b.x, bottom ? b.y + b.h - h : b.y, w, h, view);
+}
+
+// The default layout, from what each shown window measures ({id, w, h}):
+// the left column (controls) and the right one (instruments) stacked from
+// `top` (under the top bar), the bottom row left to right from the left column's
+// edge, its last window (`fill`) as wide as the room left (at most its own
+// width, at least `min`: a view too narrow for it overlaps). -> {id: {x, y,
+// w?}} (w: a width the layout set)
+export function defaults(view, { left = [], right = [], bottom = [], fill = null, min = 200, top = TOP }) {
+  const out = {};
+  let y = top;
+  for (const b of left) { out[b.id] = { x: M, y }; y += b.h + G; }
+  y = top;
+  for (const b of right) { out[b.id] = { x: view.w - M - b.w, y }; y += b.h + G; }
+  const lw = left.length ? Math.max(...left.map((b) => b.w)) : 0;
+  let x = lw ? M + lw + G : M;
+  for (const b of bottom) {
+    let w = b.w;
+    if (b.id === fill) {
+      const rw = right.length ? Math.max(...right.map((r) => r.w)) + G : 0;
+      w = Math.max(min, Math.min(b.w, view.w - x - M - rw));
+      out[b.id] = { x, y: view.h - M - b.h, w };
+    } else out[b.id] = { x, y: view.h - M - b.h };
+    x += w + G;
+  }
+  return out;
+}
