@@ -39,7 +39,7 @@ BACKOFF = np.full(6, 0.01)  # kept inside a reach / branch root
 SCAN = 4.0  # mm: a slice's first mesh pass (finds what stops it; a thinner violation can slip through)
 
 
-SEARCH = 5  # changes to what the search finds from the same inputs (web/motion/space.js SEARCH, the same value)
+SEARCH = 6  # changes to what the search finds from the same inputs (web/motion/space.js SEARCH, the same value)
 
 
 def space_signature(rig, catalog, limits_file, margin: float = CLEAR, err=None) -> str:
@@ -91,11 +91,11 @@ class Space:
         return s is not None and np.array_equal(s[1], now[1]) and np.array_equal(s[0], now[0])
 
     def _probe(self, k):
-        err = {"dq": k["dq"], "ext": k["ext"]} if k.get("dq") is not None else None
+        err = {"dq": k["dq"], "ball": k["ball"], "ratio": k["ratio"]} if k.get("dq") is not None else None
         return self.prober.probe(k["st"], self.margin, self.limits, err)
 
     def check(self, P, pose, meshes: bool = True) -> dict:
-        """P to `pose` if feasible -> {stop: None, st, r, dq, ext}; else {stop}
+        """P to `pose` if feasible -> {stop: None, st, r, dq, ball}; else {stop}
         and P stays. meshes False: the kinematic side only."""
         saved = P.save()
         k = kinematic(P, pose, self.limits, self.partners, self.err)

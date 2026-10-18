@@ -38,8 +38,10 @@ import { CLEAR, kinematic } from './kinematic.js';
 // motion_space.json — space/space.py SEARCH, the same value; 4: every
 // certified pose recorded, `certified`; 5: the error ball's bounds sound to
 // first order over the whole ball — the probe's triangle trees, slabs vertex
-// by vertex, every leg's reach residual), so an older file is refused.
-export const SEARCH = 5;
+// by vertex, every leg's reach residual; 6: second order and past — the
+// ball's two-axis mixes, each leg's ratio, the singular stop), so an older
+// file is refused.
+export const SEARCH = 6;
 export const spaceSignature = (rig, catalog, limitsFile, margin = CLEAR, err = null) => fnv(JSON.stringify(
   [partnerSignature(rig, catalog), limitsFile.table, limitsFile.partners, margin, err, SEARCH]));
 

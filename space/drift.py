@@ -1,8 +1,9 @@
 """The operational error on the meshes (web/collide/drift.js; space/error.py
 has the pose side): how close two parts can come over the error ball around
 a pose, cheapest certificate first. Each is a lower bound on the pair's
-distance anywhere in the ball to first order: every point of a part moves
-linearly in the pose error, read at the twelve extremes.
+distance anywhere in the ball: every point of a part bounded by its own
+fall over the ball's states (space/nbfall.py), past second order by the
+ratio of the legs that carry the two parts.
   pad[i]: part i's whole bounding sphere carried in the world (the broad
     phase: a pair farther apart than base + pad[i] + pad[k] is clear);
   bound(i, k, base): how far the pair can close in — the pieces of one part
@@ -22,12 +23,15 @@ Spheres and hulls are in CAD coordinates; transforms are (R, t).
 
 from __future__ import annotations
 
+import re
+
 import numpy as np
 from scipy.spatial import ConvexHull, QhullError
 
 from . import nbgeom as nb
 from . import nbtree
 
+LEG = re.compile(r"legs/leg_(\d)/")  # a part its leg's joints carry
 DEPTH = 4  # pieces: triangles split at their centroids' median, 4 levels down
 GILBERT = 40  # steps of the hulls' closest-direction search
 
@@ -86,20 +90,27 @@ class Drift:
         self.H = np.ascontiguousarray(np.concatenate(hulls))
         self.off = np.concatenate([[0], np.cumsum([len(h) for h in hulls])])
         self.T = nbtree.pack([nbtree.build(p["V"], p["F"]) for p in self.parts])
+        self.leg = np.array([int(m[1]) if (m := LEG.match(p["name"])) else -1 for p in self.parts])
 
-    def at(self, st, ext_states):
-        """The ball around state st (ext_states: its twelve extremes' states)
-        -> self, ready for pad/bound/slab/separate/least."""
-        self.states = [st, *ext_states]
+    def at(self, st, ball_states, r=None):
+        """The ball around state st (ball_states: the placements at its other
+        states, space/nbfall.py; r: each leg's ratio, space/error.py slack, for
+        the parts it carries) -> self, ready for pad/bound/slab/separate/least."""
+        self.states = [st, *ball_states]
+        self.rr = np.zeros(len(self.parts)) if r is None else \
+            np.where(self.leg >= 0, np.asarray(r, float)[np.maximum(self.leg, 0)], 0.0)
         slot = self.C.slot
-        self.R = np.ascontiguousarray(np.stack([s.R[slot] for s in self.states]))  # 13×parts×3×3
+        self.R = np.ascontiguousarray(np.stack([s.R[slot] for s in self.states]))  # NS×parts×3×3
         self.t = np.ascontiguousarray(np.stack([s.t[slot] for s in self.states]))
         self._rels = {}
-        self.pad = nb.pads(self.R, self.t, self.c_whole, self.r_whole)
+        self.pad = nb.pads(self.R, self.t, self.c_whole, self.r_whole, self.rr)
         return self
 
+    def _rr(self, i, k) -> float:
+        return float(max(self.rr[i], self.rr[k]))
+
     def rel(self, i, k):
-        """k's placement in i's frame, per state (R 13×3×3, t 13×3)."""
+        """k's placement in i's frame, per state (R NS×3×3, t NS×3)."""
         key = (i, k)
         if key not in self._rels:
             self._rels[key] = nb.rel(self.R, self.t, i, k)
@@ -109,15 +120,15 @@ class Drift:
         """How far parts i and k can close in over the ball (mm): k held in i's
         frame, i in k's, or both carried in the world, whichever is least."""
         R, t = self.rel(i, k)
-        Ri, ti = nb.inverse(R, t)
-        return min(self.pad[i] + self.pad[k], nb.within(self.pc, self.pr, self.pn, i, k, R, t, base),
-                   nb.within(self.pc, self.pr, self.pn, k, i, Ri, ti, base))
+        Ri, ti, rr = *nb.inverse(R, t), self._rr(i, k)
+        return min(self.pad[i] + self.pad[k], nb.within(self.pc, self.pr, self.pn, i, k, R, t, base, rr),
+                   nb.within(self.pc, self.pr, self.pn, k, i, Ri, ti, base, rr))
 
     def slab(self, i, k, axis) -> tuple:
         """Gap of i and k along `axis` (unit, fixed in i's CAD frame, i toward k)
         -> (gap here, its lower bound over the ball); gap ≤ distance."""
         R, t = self.rel(i, k)
-        return nb.slab(self.H, self.off, i, k, np.asarray(axis, float), R, t)
+        return nb.slab(self.H, self.off, i, k, np.asarray(axis, float), R, t, self._rr(i, k))
 
     def separate(self, i, k):
         """The direction from i's convex hull to k's here (Gilbert), or None where they overlap."""
@@ -130,4 +141,4 @@ class Drift:
         triangle trees, inf where every node pair clears base (early: the
         first leaf pair short of base gives its bound, else the least)."""
         R, t = self.rel(i, k)
-        return nbtree.least(*self.T[:7], self.T[7][k], self.T[7][i], R, t, float(base), early)
+        return nbtree.least(*self.T[:7], self.T[7][k], self.T[7][i], R, t, float(base), early, self._rr(i, k))

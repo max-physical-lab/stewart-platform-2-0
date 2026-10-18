@@ -1,15 +1,15 @@
-"""A sound first-order bound on how close two meshes come over the error
+"""A bound to second order on how close two meshes come over the error
 ball (space/drift.py tree): each part's triangles in a binary tree of
 spheres (split at the median of their centroids), the two trees walked
-together with k carried in i's frame (the 13 states). A pair of nodes is
+together with k carried in i's frame (the NS states of space/nbfall.py). A pair of nodes is
 clear when their spheres stay base apart however far k's sphere is carried
 (nbgeom carry), or when a slab along their hulls' own axis (Gilbert, here)
 does, vertex by vertex (nbgeom lowest); otherwise the larger node splits.
 Two leaves (one triangle each) that neither clears give their bound: the
 least such bound is the pair's, a lower bound on its distance anywhere in
-the ball to first order (each point's motion is linear in the error), so
-unlike a distance's own closure read at the twelve extremes it holds where
-the nearest features change.
+the ball to second order (each point's own motion bounded: space/nbfall.py
+fall), so unlike a distance's own closure read at the states it holds
+where the nearest features change.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ import math
 import numpy as np
 
 from .ik import njit
-from .nbgeom import _dot, _mtv, _mv, carry, lowest, spin
+from .nbgeom import NS, _dot, _mtv, _mv, carry, lowest, spin
 from .nbtri import tri_tri
 
 LEAF = 1  # triangles per leaf
@@ -137,13 +137,14 @@ def axis(P, alo, ahi, blo, bhi, R, t):
 
 
 @njit()
-def least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early):
-    """Trees ka (k's root, carried by R, t: k in i's frame, 13 states) and ib
-    (i's root, held) -> a first-order lower bound on their distance over the
+def least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early, rr):
+    """Trees ka (k's root, carried by R, t: k in i's frame, NS states) and ib
+    (i's root, held) -> a lower bound on their distance over the
     ball, inf where every node pair clears base (early: the first leaf pair
-    short of base returns its bound)."""
-    f, g, x, A, nn = np.empty((12, 3)), np.empty((6, 3)), np.empty(3), np.empty((3, 3)), np.empty(3)
-    sw0, sw1 = spin(R, f, g)
+    short of base returns its bound; rr: the states' ratio, space/nbfall.py)."""
+    f, g, h, x = np.empty((NS, 3)), np.empty((6, 3)), np.empty((6, 3)), np.empty(3)
+    A, nn = np.empty((3, 3)), np.empty(3)
+    sw = spin(R, f, g, h, rr)
     stack = np.empty((256, 2), np.int64)
     stack[0, 0], stack[0, 1], top, best = ka, ib, 1, math.inf
     while top:
@@ -151,7 +152,7 @@ def least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early):
         a, b = stack[top, 0], stack[top, 1]
         _mv(R[0], c[a], x)
         e0, e1, e2 = x[0] + t[0, 0] - c[b, 0], x[1] + t[0, 1] - c[b, 1], x[2] + t[0, 2] - c[b, 2]
-        low = math.sqrt(e0 * e0 + e1 * e1 + e2 * e2) - r[a] - r[b] - carry(R, t, c[a], r[a], sw0, sw1, f, g)
+        low = math.sqrt(e0 * e0 + e1 * e1 + e2 * e2) - r[a] - r[b] - carry(R, t, c[a], r[a], sw, f, g, h, rr)
         if low >= base:
             continue
         leaves = left[a] < 0 and left[b] < 0
@@ -167,7 +168,7 @@ def least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early):
             n, ok = nn, False
         if ok:
             _, top_b = _far(P, lo[b], hi[b], n[0], n[1], n[2])
-            low = max(low, lowest(P, lo[a], hi[a], n, R, t)[1] - top_b)
+            low = max(low, lowest(P, lo[a], hi[a], n, R, t, rr)[1] - top_b)
             if low >= base:
                 continue
         if leaves:

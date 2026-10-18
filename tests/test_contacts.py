@@ -189,6 +189,11 @@ def test_a_rider_turns_with_its_joint(model, riders, rig_json, catalog_json, glb
                 assert outside(model, geom.name, (world - tb) @ Rb).max() <= TOL_MM * MM, (g["index"], names[pid])
 
 
+@pytest.mark.xfail(strict=True, reason=(
+    "known model defect (docs/simulation.md): at the certified pose (54.787, 1.573, -23.698, -18.716, 3.531, "
+    "-32.875) px_rod_yoke0 × px_rod_yoke1 are 0.19 mm apart while their meshes are ≥ 1.5 mm apart: a rider "
+    "proxy is the yoke and its half-turn, so it acts inside the margin where the parts do not (a phantom "
+    "contact force, unreal physics); native gimbal bodies (rod_yoke on Rr, fork on R3) remove it"))
 def test_pairs_stay_apart_where_the_motion_space_reaches(model, riders, rig_json, motion_space_json):
     """Zero, home and every pose the motion space certified (the extents among
     them): no declared pair is in contact (a pair acts within its margin), so

@@ -4,7 +4,7 @@ at the first hit; under the operational error, space/drift.py's certificates.
 
 Same pairs and rules as check(), so the verdict is check()'s; the type is a
 label only: 'collision' for a contact, 'clearance' for a pair closer than
-the margin. With err ({dq, ext}: space/error.py slack's) the joint ranges
+the margin. With err ({dq, ball}: space/error.py slack's) the joint ranges
 shrink by dq, and a mesh pair must keep its clearance over the error ball,
 cheapest certificate first: its last distance less its motion since, its
 slab along the last axis, the pieces' bound, the slab along the convex
@@ -118,8 +118,8 @@ class Probe:
     def probe(self, state, margin: float = CLEAR, limits=None, err=None):
         """The first violation at a pose state (the mounts bolted to the plate),
         or None: a joint past its table ({kind: 'joint', …}), else {type, kind,
-        a, b[, need]}. err: {dq, ext} (space/error.py slack: the extremes'
-        poses; their placement states are built only once the tables and
+        a, b[, need]}. err: {dq, ball} (space/error.py slack: the IK at the
+        ball's states; their placement states are built only once the tables and
         the bolted mounts pass)."""
         if err is not None and limits is None:
             raise ValueError("probe: the operational error needs the joint tables (limits): adjacent bodies "
@@ -135,7 +135,7 @@ class Probe:
         fixed = self.bolted_hit(margin)
         if fixed:
             return fixed
-        D = self.drift.at(state, [C.placement.pose_state(r) for r in err["ext"]]) if err else None
+        D = self.drift.at(state, [C.placement.pose_state(r) for r in err["ball"]], err.get("ratio")) if err else None
         R, t = C.placed(state)
         tabled = (C.joint >= 0) | (C.partner & partners) if limits is not None else np.zeros(len(C.pairs), bool)
         cand = C.candidates(R, t, margin, pad=D.pad if D else None, among=np.flatnonzero(~C.mount & ~tabled))

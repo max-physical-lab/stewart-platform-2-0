@@ -1,7 +1,8 @@
-"""The error ball's first-order bounds hold over the whole ball, not just at
-the twelve extremes: where the lowest point changes (space/nbgeom.py
-lowest), where the nearest features change (space/nbtree.py least), and
-where a leg leaves its reach between the extremes (space/error.py slack)."""
+"""The error ball's bounds hold over the whole ball, not just at its states:
+where the lowest point changes (space/nbgeom.py lowest), where the nearest
+features change (space/nbtree.py least), where a leg leaves its reach
+between the extremes (space/error.py slack), and where a quantity curves
+between the axes (space/nbfall.py fall: the mixes)."""
 
 from __future__ import annotations
 
@@ -11,9 +12,10 @@ import coal
 import numpy as np
 import pytest
 
-from space import nbtree
+from space import nbfall, nbtree
 from space.nbtri import tri_tri
 from space.error import ERR, extremes, slack
+from space.kin import wrap
 from space.nbgeom import lowest
 from space.oracle import ball, fib
 from space.platform import Platform
@@ -21,11 +23,9 @@ from space.scene import load_scene
 
 
 def _linear_states(e, A, b):
-    """13 states of x ↦ (I + Σ δ_a A_a) x + Σ δ_a b_a at δ = 0, then ±e along each of six axes."""
-    R, t = [np.eye(3)], [np.zeros(3)]
-    for s in (1, -1):
-        for a in range(6):
-            R.append(np.eye(3) + s * e * A[a]), t.append(s * e * b[a])
+    """The ball's states (space/nbfall.py W) of x ↦ (I + Σ δ_a A_a) x + Σ δ_a b_a, δ = e·w."""
+    R = [np.eye(3) + sum(e * w[a] * A[a] for a in range(6)) for w in nbfall.W]
+    t = [sum(e * w[a] * b[a] for a in range(6)) for w in nbfall.W]
     return np.ascontiguousarray(R), np.ascontiguousarray(t)
 
 
@@ -38,10 +38,10 @@ def test_the_lowest_point_bound_holds_where_the_lowest_point_changes():
     A[0][2, 2] = A[1][2, 2] = -1.0  # the height of (0, 0, 1) falls with δx and with δy
     R, t = _linear_states(1.0, A, [np.zeros(3)] * 6)
     V = np.array([[0.0, 0, 0], [0, 0, 1]])
-    here, low = lowest(V, 0, 2, np.array([0.0, 0, 1]), R, t)
+    here, low = lowest(V, 0, 2, np.array([0.0, 0, 1]), R, t, 0.0)
     heights = np.einsum("j,sjk,nk->sn", [0, 0, 1.0], R, V).min(1)  # the least height per state
-    f = np.maximum(np.abs(heights[1:7] - heights[0]), np.abs(heights[7:] - heights[0]))
-    assert here == 0 and (heights == 0).all() and max(np.linalg.norm(f[:3]), np.linalg.norm(f[3:])) == 0
+    f = np.maximum(np.abs(heights[1:7] - heights[0]), np.abs(heights[7:13] - heights[0]))
+    assert here == 0 and (heights[:13] == 0).all() and max(np.linalg.norm(f[:3]), np.linalg.norm(f[3:])) == 0
     d = np.array([1, 1, 0]) / math.sqrt(2)  # the diagonal of the translation half
     true = min(0.0, 1 - d[0] - d[1])
     assert low == pytest.approx(1 - math.sqrt(2)) and low <= true + 1e-12
@@ -121,15 +121,13 @@ def test_two_triangles_closest_points_are_coals():
 
 
 def _least(e, rho, base):
-    R, t = [np.eye(3)], [np.zeros(3)]
-    for s in (1, -1):
-        for a in range(3):
-            R.append(np.eye(3)), t.append(s * e * np.eye(3)[a])
-        for a in range(3):
-            S = _rot(np.eye(3)[a], s * e / rho)
-            R.append(S), t.append(C - S @ C)
+    R, t = [], []
+    for w in nbfall.W:  # each state: e·w[:3] of translation, the turn e/ρ·w[3:] about C
+        om = e / rho * w[3:]
+        S = _rot(om, np.linalg.norm(om)) if om.any() else np.eye(3)
+        R.append(S), t.append(C - S @ C + e * w[:3])
     T = nbtree.pack([nbtree.build(*U), nbtree.build(*BLOCK)])
-    return nbtree.least(*T[:7], T[7][1], T[7][0], np.ascontiguousarray(R), np.ascontiguousarray(t), base, False)
+    return nbtree.least(*T[:7], T[7][1], T[7][0], np.ascontiguousarray(R), np.ascontiguousarray(t), base, False, 0.0)
 
 
 @pytest.mark.parametrize("e", [0.3, 0.8, 1.5])
@@ -141,8 +139,59 @@ def test_the_trees_bound_the_distance_over_the_ball_where_the_hulls_cannot(e):
     low, true = _least(e, rho, 1.5), _ball_distance(e, rho)
     if low == math.inf:  # every node pair clears 1.5: certified
         assert true >= 1.5
-    else:  # first order: the second-order rest is ~r·θ²/2
-        assert low <= true + 1e-3 and low == pytest.approx(2 - e) and true < 1.5
+    else:  # the slide e, less the turn's curvature share (the block's arc off its tangent, ~r·θ²/2)
+        assert low <= true < 1.5 and 2 - e - 0.1 < low < 2 - e
+
+
+def _ball_w(n, seed=0):
+    """Points of the unit ball {|u| + |v| ≤ 1} (units of e and e/ρ), its boundary mostly."""
+    rng = np.random.default_rng(seed)
+    lam, u, v = rng.uniform(size=n), rng.normal(size=(n, 3)), rng.normal(size=(n, 3))
+    s = rng.uniform(size=n) ** 0.1
+    return np.hstack([(s * lam)[:, None] * u / np.linalg.norm(u, axis=1, keepdims=True),
+                      (s * (1 - lam))[:, None] * v / np.linalg.norm(v, axis=1, keepdims=True)])
+
+
+def test_the_fall_holds_where_a_quantity_curves_between_the_axes():
+    """f = w_x·w_y + w_y·w_roll is 0 at every extreme (a first-order bound
+    from them says it cannot change) but reaches 1/2 between the axes; the
+    mixes give its whole curvature, so fall bounds any quadratic over the
+    ball, within ~2×; past it (rest) grows with the source's ratio,
+    infinite from 1."""
+    W, S = nbfall.W, _ball_w(20000)
+    f = lambda w: w[..., 0] * w[..., 1] + w[..., 1] * w[..., 3]  # noqa: E731
+    out = np.empty(1)
+    assert np.abs(f(W[1:13])).max() == 0 and np.abs(f(S)).max() > 0.45
+    nbfall.falls(np.ascontiguousarray(f(W)[:, None]), np.zeros(1), out)
+    assert np.abs(f(S)).max() <= out[0]
+    rng, tight = np.random.default_rng(1), []
+    for _ in range(100):
+        g, H = rng.normal(size=6), rng.normal(size=(6, 6))
+        q = lambda w: w @ g + 0.5 * np.einsum("...i,ij,...j->...", w, H + H.T, w)  # noqa: E731
+        nbfall.falls(np.ascontiguousarray(q(W)[:, None]), np.zeros(1), out)
+        tight.append(np.abs(q(S)).max() / out[0])
+    assert max(tight) <= 1 and min(tight) > 0.4  # Frobenius norms of the blocks: within ~2×
+    x = q(W)[:, None]
+    for r, more in ((0.3, True), (0.6, True), (1.0, None)):
+        last = out[0]
+        nbfall.falls(np.ascontiguousarray(x), np.array([r]), out)
+        assert out[0] == math.inf if more is None else out[0] > last
+
+
+def test_the_joints_swing_over_the_ball_is_bounded_past_first_order():
+    """A pose where the joints swing ~5° within the error: R1's swing,
+    sampled on the ball, exceeds what its twelve extremes give to first
+    order; the slack (second order and past) bounds every joint's."""
+    P = Platform(load_scene().rig)
+    q = np.array([-23.961, -38.206, 23.976, -2.743, -16.245, -17.796])
+    assert all(P.solve(u * q).ok for u in np.linspace(0, 1, 200)[1:])
+    s, q0 = slack(P, ERR), P.last_q()
+    d = np.abs(wrap(np.stack([r.q for r in P.solve_many(extremes(P.last(), P.center, ERR))]) - q0))
+    d = np.maximum(d[:6], d[6:])
+    first = np.maximum(np.sqrt((d[:3] ** 2).sum(0)), np.sqrt((d[3:] ** 2).sum(0)))
+    sampled = np.abs(wrap(np.stack([r.q for r in P.solve_many(ball(P.last(), P.center, ERR, 400)[0])]) - q0)).max(0)
+    assert (sampled[:, 2] - first[:, 2]).max() > math.radians(0.01)
+    assert (sampled <= s["dq"]).all() and (s["ratio"] < 1).all()
 
 
 def test_a_leg_leaving_its_reach_between_the_extremes_stops_the_slack():

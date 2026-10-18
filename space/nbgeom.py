@@ -1,9 +1,9 @@
 """Compiled kernels of the error-ball certificates (space/drift.py): per pair
 they run in microseconds where numpy's per-call overhead costs ~100 µs.
 Scalar arithmetic throughout (numba's `@` on 3-vectors calls BLAS and
-allocates: ten times slower). States are 13 placements: the pose (index 0),
-then its twelve extremes (+ then −). Hulls are flat (points N×3 with offsets
-per part); pieces are padded (parts×pieces×3 centers, radii, counts).
+allocates: ten times slower). States are the NS placements of
+space/nbfall.py. Hulls are flat (points N×3 with offsets per part); pieces
+are padded (parts×pieces×3 centers, radii, counts).
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ import math
 import numpy as np
 
 from .ik import njit
-
+from .nbfall import NS, _dot, fall, fall3
 
 @njit()
 def rot(w, q, R):
@@ -46,47 +46,13 @@ def _mtv(R, v, out):  # Rᵀ·v
         out[a] = R[0, a] * v[0] + R[1, a] * v[1] + R[2, a] * v[2]
 
 
-@njit(inline="always")
-def _dot(a, b):
-    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-
-
 @njit()
-def sigma(g, lo):
-    """Largest singular value of the 3×3 matrix with columns g[lo], g[lo+1],
-    g[lo+2] (the largest eigenvalue of its Gram matrix, trigonometric cubic)."""
-    c0, c1, c2 = g[lo], g[lo + 1], g[lo + 2]
-    a, b, d = _dot(c0, c0), _dot(c1, c1), _dot(c2, c2)
-    x, y, z = _dot(c0, c1), _dot(c1, c2), _dot(c0, c2)
-    p1 = x * x + y * y + z * z
-    if p1 < 1e-30:
-        return math.sqrt(max(a, b, d))
-    q = (a + b + d) / 3
-    p = math.sqrt(((a - q) ** 2 + (b - q) ** 2 + (d - q) ** 2 + 2 * p1) / 6)
-    B0, B1, B2, B4, B5, B8 = (a - q) / p, x / p, z / p, (b - q) / p, y / p, (d - q) / p
-    det = B0 * (B4 * B8 - B5 * B5) - B1 * (B1 * B8 - B5 * B2) + B2 * (B1 * B5 - B4 * B2)
-    phi = math.acos(max(-1.0, min(1.0, det / 2))) / 3
-    return math.sqrt(max(0.0, q + 2 * p * math.cos(phi)))
-
-
-@njit()
-def halves(f, g):
-    """Six per-axis vectors from twelve f (+ then −: the side of larger
-    magnitude, as +, into g) -> σ of the translation half and the rotation half."""
-    for k in range(6):
-        if _dot(f[k], f[k]) >= _dot(f[k + 6], f[k + 6]):
-            g[k, 0], g[k, 1], g[k, 2] = f[k, 0], f[k, 1], f[k, 2]
-        else:
-            g[k, 0], g[k, 1], g[k, 2] = -f[k + 6, 0], -f[k + 6, 1], -f[k + 6, 2]
-    return sigma(g, 0), sigma(g, 3)
-
-
-@njit()
-def spin(R, f, g):
-    """σ of the turns R[s]·R[0]ᵀ over the extremes (both halves); f, g scratch 12×3, 6×3."""
-    for s in range(12):
-        A, B = R[s + 1], R[0]
-        m = np.empty((3, 3))
+def spin(R, f, g, h, rr):
+    """fall3 of the turns R[s]·R[0]ᵀ (rotation vectors) over the states, at
+    ratio rr; f, g, h scratch NS×3, 6×3, 6×3."""
+    m = np.empty((3, 3))
+    for s in range(NS):
+        A, B = R[s], R[0]
         for a in range(3):
             for b in range(3):
                 m[a, b] = A[a, 0] * B[b, 0] + A[a, 1] * B[b, 1] + A[a, 2] * B[b, 2]
@@ -94,20 +60,19 @@ def spin(R, f, g):
         sn = math.sqrt(v0 * v0 + v1 * v1 + v2 * v2) / 2
         k = math.atan2(sn, (m[0, 0] + m[1, 1] + m[2, 2] - 1) / 2) / (2 * sn) if sn > 1e-12 else 0.5
         f[s, 0], f[s, 1], f[s, 2] = v0 * k, v1 * k, v2 * k
-    return halves(f, g)
+    return fall3(f, g, h, rr)
 
 
 @njit()
-def carry(R, t, c, r, sw0, sw1, f, g):
-    """How far a sphere (c, r) moves over the ball, carried by placements (R, t) 13×."""
-    c0, x = np.empty(3), np.empty(3)
-    _mv(R[0], c, c0)
-    for s in range(12):
-        _mv(R[s + 1], c, x)
+def carry(R, t, c, r, sw, f, g, h, rr):
+    """How far a sphere (c, r) moves over the ball, carried by placements (R,
+    t) NS× (sw: spin's of R; rr their ratio): its center's travel and r
+    times the turn, each half's slopes together, then both rests."""
+    for s in range(NS):
         for a in range(3):
-            f[s, a] = x[a] + t[s + 1, a] - c0[a] - t[0, a]
-    a, b = halves(f, g)
-    return max(a + r * sw0, b + r * sw1)
+            f[s, a] = R[s, a, 0] * c[0] + R[s, a, 1] * c[1] + R[s, a, 2] * c[2] + t[s, a]
+    a, b, q = fall3(f, g, h, rr)
+    return max(a + r * sw[0], b + r * sw[1]) + q + r * sw[2]
 
 
 @njit()
@@ -141,14 +106,14 @@ def inverse(R, t):
 
 
 @njit()
-def within(pc, pr, pn, i, k, R, t, base):
+def within(pc, pr, pn, i, k, R, t, base, rr):
     """k held in i's frame (R, t: k in i per state): the largest carry of a
     piece of k whose sphere comes within base + its carry of one of i's."""
-    f, g, x = np.empty((12, 3)), np.empty((6, 3)), np.empty(3)
-    sw0, sw1 = spin(R, f, g)
+    f, g, h, x = np.empty((NS, 3)), np.empty((6, 3)), np.empty((6, 3)), np.empty(3)
+    sw = spin(R, f, g, h, rr)
     most = 0.0
     for a in range(pn[k]):
-        d = carry(R, t, pc[k, a], pr[k, a], sw0, sw1, f, g)
+        d = carry(R, t, pc[k, a], pr[k, a], sw, f, g, h, rr)
         if d <= most:
             continue
         _mv(R[0], pc[k, a], x)
@@ -171,40 +136,32 @@ def support(H, lo, hi, n0, n1, n2):
 
 
 @njit()
-def lowest(V, lo, hi, axis, R, t):
+def lowest(V, lo, hi, axis, R, t, rr):
     """Points V[lo:hi] (k's, in its frame) carried by k's placements in i's
-    frame (R, t: the 13 states) -> (their least height along `axis` here,
-    its first-order lower bound over the ball). Each point's height is
-    linear in the pose error to first order, so it falls over the ball by at
-    most the larger of its Euclidean sums over the translation and rotation
-    axes (read at the extremes); the least of (height − that) over the
+    frame (R, t: the NS states; rr their ratio) -> (their least height along `axis` here,
+    its lower bound over the ball to second order). Each point's height
+    falls by at most its own fall; the least of (height − that) over the
     points bounds the least height wherever the lowest point changes."""
-    m, tau, g = np.empty((13, 3)), np.empty(13), np.empty(13)
-    for s in range(13):
+    m, tau, x, g, h = np.empty((NS, 3)), np.empty(NS), np.empty(NS), np.empty(6), np.empty(6)
+    for s in range(NS):
         _mtv(R[s], axis, m[s])
         tau[s] = _dot(axis, t[s])
     here, low = math.inf, math.inf
     for j in range(lo, hi):
-        for s in range(13):
-            g[s] = V[j, 0] * m[s, 0] + V[j, 1] * m[s, 1] + V[j, 2] * m[s, 2] + tau[s]
-        a0, a1 = 0.0, 0.0
-        for a in range(6):
-            x = max(abs(g[a + 1] - g[0]), abs(g[a + 7] - g[0]))
-            if a < 3:
-                a0 += x * x
-            else:
-                a1 += x * x
-        here = min(here, g[0])
-        low = min(low, g[0] - max(math.sqrt(a0), math.sqrt(a1)))
+        for s in range(NS):
+            x[s] = V[j, 0] * m[s, 0] + V[j, 1] * m[s, 1] + V[j, 2] * m[s, 2] + tau[s]
+        a, b = fall(x, g, h, rr)
+        here = min(here, x[0])
+        low = min(low, x[0] - a - b)
     return here, low
 
 
 @njit()
-def slab(H, off, i, k, axis, R, t):
+def slab(H, off, i, k, axis, R, t, rr):
     """Gap of parts i and k along `axis` (fixed in i's frame; i's hull held,
-    k's carried) -> (gap here, its first-order lower bound over the ball)."""
+    k's carried) -> (gap here, its lower bound over the ball)."""
     hi = support(H, off[i], off[i + 1], axis[0], axis[1], axis[2])
-    here, low = lowest(H, off[k], off[k + 1], axis, R, t)
+    here, low = lowest(H, off[k], off[k + 1], axis, R, t, rr)
     return here - hi, low - hi
 
 
@@ -248,14 +205,13 @@ def separate(H, off, i, k, R, t, steps):
 
 
 @njit()
-def pads(R, t, c, r):
-    """Each part's whole sphere carried over the ball (R, t: states×parts×…)."""
+def pads(R, t, c, r, rr):
+    """Each part's whole sphere carried over the ball (R, t: states×parts×…; rr each one's ratio)."""
     out = np.empty(len(r))
-    f, g = np.empty((12, 3)), np.empty((6, 3))
+    f, g, h = np.empty((NS, 3)), np.empty((6, 3)), np.empty((6, 3))
     for p in range(len(r)):
         Rp, tp = np.ascontiguousarray(R[:, p]), np.ascontiguousarray(t[:, p])
-        sw0, sw1 = spin(Rp, f, g)
-        out[p] = carry(Rp, tp, c[p], r[p], sw0, sw1, f, g)
+        out[p] = carry(Rp, tp, c[p], r[p], spin(Rp, f, g, h, rr[p]), f, g, h, rr[p])
     return out
 
 

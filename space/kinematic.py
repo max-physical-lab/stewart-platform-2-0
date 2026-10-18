@@ -11,6 +11,8 @@ A stop (the violation that ends a move) is {type, …}:
                                     the error's share)
   singular        {moved}           (a step under the tolerance moves a part
                                     more than its step)
+                  {legs, within, joint} (a joint's swing over the error ball
+                                    does not shrink order by order: space/error.py)
 """
 
 from __future__ import annotations
@@ -20,8 +22,8 @@ from .jsjson import fixed, number
 
 
 def kinematic(P, pose, limits, partners: bool = True, err=None) -> dict:
-    """Solve `pose` on P's tracked branch -> {r, stop, dq, ext}. stop None:
-    every kinematic constraint holds and P is at pose (dq, ext: the error's
+    """Solve `pose` on P's tracked branch -> {r, stop, dq, ball}. stop None:
+    every kinematic constraint holds and P is at pose (dq, ball: the error's
     slack, with err); else P is where it was."""
     saved, r = P.save(), P.solve(pose)
     if not r.ok:
@@ -33,7 +35,7 @@ def kinematic(P, pose, limits, partners: bool = True, err=None) -> dict:
         found = limits.violations(r.q, partners=partners, slack=s["dq"])
         j = found[0] if found else None
     if "stop" not in s and not j:
-        return {"r": r, "stop": None, "dq": s["dq"], "ext": s.get("ext")}
+        return {"r": r, "stop": None, "dq": s["dq"], "ball": s.get("ball"), "ratio": s.get("ratio")}
     P.restore(saved)
     return {"r": r, "stop": s.get("stop") or {**j, "type": "joint"}}
 
@@ -56,6 +58,8 @@ def stop_text(s) -> str:
         return f"out of reach{within} (leg {legs})"
     if s["type"] == "branch":
         return f"IK branch flips{within} (leg {legs})"
+    if s["type"] == "singular" and "joint" in s:
+        return f"near a singularity{within} ({s['joint']} swings faster each order)"
     if s["type"] == "singular":
         return f"near a singularity (parts move {fixed(s['moved'], 1)} mm in a step under the tolerance)"
     if s["type"] == "joint":
