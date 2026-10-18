@@ -49,7 +49,7 @@ ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 RUNS = ROOT / "design" / "out" / "runs"
 LOCAL = {"127.0.0.1", "localhost", "::1"}  # names this computer's pages reach the server by
-BACKLOG = 8192  # bytes queued to a page past which it skips frames: 3–4 frames (1.9–2.7 kB with the joints: host/report.py)
+BACKLOG = 6144  # bytes queued to a page past which it skips frames: ~7 deflated Balance frames (docs/architecture.md)
 
 
 @web.middleware

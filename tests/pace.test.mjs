@@ -61,3 +61,20 @@ test('no more than MAX_OUT in flight: the latest waits for an answer', async () 
   assert.equal(asked.length, MAX_OUT + 1);
   assert.equal(asked.at(-1).q, MAX_OUT + 2); // the latest wanted, not the ones it replaced
 });
+
+test('a failed question, or an answer its handler chokes on, is told once and the pump goes on', async () => {
+  let t = 0;
+  const asked = [], errors = [];
+  const ask = (q) => new Promise((resolve, reject) => asked.push({ q, resolve, reject }));
+  const p = makePacer(ask, () => { throw new Error('draw failed'); },
+    { now: () => t, later: setTimeout, onError: (e, q) => errors.push([e.message, q]) });
+  p.want(1);
+  asked[0].reject(new Error('HTTP 500'));
+  await new Promise((r) => setImmediate(r));
+  t += GAP_MS;
+  p.want(2);
+  asked[1].resolve('two');
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(errors, [['HTTP 500', 1], ['draw failed', 2]]);
+  assert.ok(!p.busy());
+});

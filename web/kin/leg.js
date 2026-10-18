@@ -1,3 +1,4 @@
+// (IK for the ghost's slider preview only: see platform.js.)
 // One leg as a 6R serial chain in product-of-exponentials form.
 // Joint axes come from rig.json in home (world) coordinates; body k moves by
 // T_k(q) = screw(J1,q1)·…·screw(Jk,qk), so meshes (exported in home world

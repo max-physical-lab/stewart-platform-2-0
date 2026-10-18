@@ -22,9 +22,11 @@ export function makePacer(ask, onAnswer, { now = () => performance.now(), later 
     want = null;
     sentAt = now();
     out++;
-    ask(q).then((a) => { if (my > shown) { shown = my; onAnswer(a, q, now() - at); } },
-      (e) => { if (my > shown) onError(e, q); })
-      .catch((e) => onError(e, q)) // onAnswer threw: told, the pump goes on
+    ask(q).then((a) => {
+      if (my <= shown) return;
+      shown = my;
+      try { onAnswer(a, q, now() - at); } catch (e) { onError(e, q); } // told once; the pump goes on
+    }, (e) => { if (my > shown) onError(e, q); })
       .finally(() => { out--; pump(); });
   }
 

@@ -115,9 +115,9 @@ _drawn: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 
 
 def warm(rig: dict) -> None:
-    """The target IK's kernels loaded (numba's cache: ~0.5 s the first time in a process), so the
-    first frame does not wait on them: the server's, while it builds a session."""
-    Platform(rig)
+    """The target IK's kernels loaded (numba's cache: ~0.5 s the first time in a process: the
+    platform and its walk), so the first frame does not wait on them: the server's, while it builds a session."""
+    Platform(rig).solve([0, 0, 1, 0, 0, 0])
 
 
 def drawn(plant) -> Drawn:

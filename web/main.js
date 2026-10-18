@@ -36,8 +36,8 @@ async function main() {
   async function inspect(pose, opts) {
     const pending = setPose(pose), my = asked; // this pose's: a setPose meanwhile makes it moot
     const out = await pending;
-    if (!out.ok) return { ok: false, unreachable: out.failed };
     if (my !== asked || out.stale) return { ok: false, stale: true }; // the model is at another pose now
+    if (!out.ok) return { ok: false, unreachable: out.failed };
     const [rep, info] = await Promise.all([collision.inspect(pose, opts), collision.hello()]);
     if (rep.ok && my === asked) {
       status.textContent += `\ncollisions ${rep.collisions.length}   min clearance `

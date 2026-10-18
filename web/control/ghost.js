@@ -72,7 +72,14 @@ export function makeGhost(app) {
     if (held === null && same(last, pose)) return out;
     last = [...pose];
     held = null;
-    const r = (plat ??= makePlatform(rig)).solve(pose);
+    plat ??= makePlatform(rig);
+    let r = plat.solve(pose);
+    if (!r.ok) { // the way from the last preview may be what fails (place() drew the host's since): from pose 0
+      const kept = plat.save();
+      plat.reset();
+      const again = plat.solve(pose);
+      if (again.ok) r = again; else plat.restore(kept); // none: as it was, the first answer's why
+    }
     if (r.ok) draw(poseState(rig, r));
     v.render();
     out = { ok: r.ok, crankDeg: r.crankDeg, failed: r.legs.flatMap((l, i) => (l.ok ? [] : [i])) };

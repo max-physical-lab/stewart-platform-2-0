@@ -19,14 +19,14 @@ world ─A→ crank ─Rc→ crank_yoke ─R1→ rod ─Rr→ rod_yoke ─R2→ 
 | 單位 | m、kg、rad（STL 是 mm，由 `scale` 換算） |
 | 座標系 | 世界座標 = STEP 座標，Z 朝上 |
 | 剛體座標系 | 等於把 CAD 座標系搬到 home，所以網格維持 CAD 座標 |
-| 關節角 | joint `ref` 設成 home 角，因此 `A{i}`、`Rc{i}`、`R1{i}` 的 qpos 就等於 web/kin 的 q |
+| 關節角 | joint `ref` 設成 home 角，因此 `A{i}`、`Rc{i}`、`R1{i}` 的 qpos 就等於 rig 的 q（主機 `space/platform.py`、頁面 `web/kin` 同一個；frame 的 `sim.joints` 就是直讀它，`balance/joints.py`） |
 | plate 位姿 | 原點在平台中心，所以 `body('plate').xpos` = Tp·center |
-| 控制 | `ctrl[i]`（actuator `crank{i}`）= 曲柄角，單位 rad，跟 web/kin 的 `crankDeg` 相同（換成弧度） |
+| 控制 | `ctrl[i]`（actuator `crank{i}`）= 曲柄角，單位 rad，跟 IK（`space/platform.py` Report 的 `crank_deg`）相同（換成弧度） |
 | 相機 | `eye` = rig.json 的 `camera`（位置、xyaxes、fovy = `fov_v_deg`），offscreen buffer 1280×960。跟 `twin.eye()` 一樣是針孔模型，不畫壓克力折射 |
 
 ```python
 m = mujoco.MjModel.from_xml_path("web/assets/stewart.xml"); d = mujoco.MjData(m)
-d.ctrl[:] = np.radians(crank_deg)            # 從 web/kin 的 solve(pose).crankDeg 取得
+d.ctrl[:] = np.radians(crank_deg)            # Platform(rig).solve(pose).crank_deg（space/platform.py）
 for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 ```
 
@@ -90,7 +90,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 
 | 模組 | 內容 |
 |---|---|
-| `machine.py` | USB 介面：`send(q)` 曲柄角（rad，web/kin q[0]，零位 = 0）、`power(action)`（enable、release、stop、clear）、`status()` 每顆最近一次編碼器位置讀數（各自的時間、q；速率由主機用每顆自己的兩次讀數與時間戳估，`host.Reading`）＋ 韌體狀態、每顆的狀態、故障訊息。驅動負載實機讀不到，只是 `SimMachine.take_load()` 的模擬診斷，走 frame 的 `sim`。`SimMachine` = `firmware.py` 的 G474 跑在 plant 上；通電的 plant 是開過機的機器（已設定、已致能、零點在零位），沒通電的照 §6 冷開機，只帶出廠校準（`calibrate`：平台在零位時各顆的 0x35、出廠時一次落下讀到的曲柄角；`Calibration`），開機讀到之前不知道任何位置（`status()` 的 q、t 是 NaN，主機視為 `lost`（沒有原點；控制頁顯示 booting），frame 的 q／qd／qTarget 送 null），韌體不碰 plant 的真值（測試：開機期間 `cranks()` 一被叫就失敗；校準的 0x35 偏 0.2 rad，原點就偏 0.2/N）；`level(roll, pitch)` 設編碼器零點誤差（主機看不到） |
+| `machine.py` | USB 介面：`send(q)` 曲柄角（rad，IK 的 q[0]，零位 = 0）、`power(action)`（enable、release、stop、clear）、`status()` 每顆最近一次編碼器位置讀數（各自的時間、q；速率由主機用每顆自己的兩次讀數與時間戳估，`host.Reading`）＋ 韌體狀態、每顆的狀態、故障訊息。驅動負載實機讀不到，只是 `SimMachine.take_load()` 的模擬診斷，走 frame 的 `sim`。`SimMachine` = `firmware.py` 的 G474 跑在 plant 上；通電的 plant 是開過機的機器（已設定、已致能、零點在零位），沒通電的照 §6 冷開機，只帶出廠校準（`calibrate`：平台在零位時各顆的 0x35、出廠時一次落下讀到的曲柄角；`Calibration`），開機讀到之前不知道任何位置（`status()` 的 q、t 是 NaN，主機視為 `lost`（沒有原點；控制頁顯示 booting），frame 的 q／qd／qTarget 送 null），韌體不碰 plant 的真值（測試：開機期間 `cranks()` 一被叫就失敗；校準的 0x35 偏 0.2 rad，原點就偏 0.2/N）；`level(roll, pitch)` 設編碼器零點誤差（主機看不到） |
 | `firmware.py` | 虛擬 STM32G474（`controller-g474.md` §5–6），只經 drive 的幀與讀數認識馬達。每顆一個原點 c：讀數 r ↔ 曲柄 r/N + c，目標 q ↔ F5 N·(q − c)，每次送 0x92 都把原點搬過去（送出後 2 ms 內不讀；匯流排上 0x92／0x3D 之前發出的讀取回覆也作廢（epoch））。匯流排上 F5 由 G474 自己的 800 Hz 計時器送最新目標（§5：與 USB 解耦，多 0–1.25 ms，兩個時脈會拍頻；晶振 ±50 ppm）；讀取一次一個未回、150 ms 放棄、放棄後 3 ms 不送、連 3 次 → fault（C2、§6）；on 時某顆失能（0x3A = 0）也是 fault。狀態與命令在 `fwpower.py`：fault 的出口是 release（先 F5 到各自現位再 F3 0，免得落後被拒）；clear 只解純失速跳脫（0x3D、300 ms 內不讀、1.4 s 後 0x92 重同步 → stopped；沒重新使能或期間又出事 → 回 fault）；enable 要靜止；stop 在 fault／clearing 也有效（停掉保持心跳、煞住）；開機失敗沒有原點，只能重新上電。狀態：booting（設 0x9D 23°/202 ms、0x98 0.3026 s；讀 0x35，依降落位的已知曲柄角 ±半圈馬達決定圈數 → 原點；0x92）→ off（失能、照讀）→ enabling（每顆 0x92 → F3 1 → F5 0：就地致能不跳）→ on（主機的曲柄角 → F5；主機沒送時以 800 Hz 重送目前目標當 0x98 心跳；主機靜默 0.25 s → fault）；stop = F7 全煞住保持（stopped，enable 從原地續行）；release 在 on／stopped 須靜止（曲柄速率 < 0.02 rad/s），在 fault 不必，先 F5 到現位、10 ms 後 F3 0，被馬達拒絕就轉 fault；某顆 0x9D 跳脫 → fault，其餘以現位保持（E-stop 之後的 fault 不送 F5：煞車做完），clear 對跳脫的送 0x3D，1.4 s 後在原地 0x92 重同步 → stopped（其餘沒在跑就 → off，F3 0 並檢查）；開機（`fwboot.py`，每顆各自、一次一個未回請求，收到回覆就送下一步）：0x00 讀回 0x9D → 不同才寫 0x9D（C4：寫 flash，回覆晚 5.4 ms）→ 0x98（每次開機都寫：ASSUMED 不存 flash）→ 0x35 → 原點、0x92；放棄的請求在該顆的讀取時槽重問（連 3 次 → fault；0x9D 的寫入放棄了就從讀回重來，3 次 → fault）。實測（測試，三條匯流排）：要寫 0x9D 的開機約 10 ms，已寫過的 3.8 ms；lumped 的開機在第一步就完成（請求都立即回覆）。讀取（`fwreads.py`）每個時槽只問一個暫存器、各自一幀：輪替 0x31、0x31、0x3E、0x31、0x31、0x3A（0x31 每顆 66.7 Hz、旗標各 16.7 Hz；輪替樣式 ASSUMED。§3 寫「0x31 為主，0x3E/0x39 穿插」，這裡用 0x3A 取代 0x39：§6 的跳脫判定要 0x3A，韌體沒有用到 0x39 的決策）；檢查 F3 是否生效（enable、release、clear）時，要等「F3 之後才發出的」0x3A 回覆才判定（沒到就插隊問 0x3A、10 ms 後再看）；on 時讀到 0x3A = 0，先問 0x3E 分辨是跳脫（可 clear）還是單純失能，才進 fault；clear 的檢查從 0x3D 後 1.40 s（實測重新使能 1.28–1.38 s 之後）才發的 0x3A 算起，最多等 0.5 s（`CHECK_FOR`：超過一顆失聯腿連 3 次放棄的時間）；等不到的腿不判、不送 0x92（不拿舊讀數當原點），標 off，fault「no 0x3A after 0x3D」。未建模：F3、0x92、F7 的回覆（各 3 位元組，`8C 00 00` 也照回）不上線、也不算未回請求。實測（冷開機、無誤差）：躺在擋塊上 z −20.32 mm、原點誤差 1.7e-16 rad；致能時位移 2.5e-10 mm；放開後 0.13 s 落回擋塊 |
 | `host.py` | 每 tick（800 Hz）：模式給設定點 → 每腿都要能閉合、且 `gate(from, to)`（安全檢查的掛鉤，運動空間用）要放行，否則保持上一個設定點並標 `unreachable`／`blocked` → 曲柄角（`balance/kin.py`，每腿依名稱保持零位的分支，與 web/kin 相同）。存最近 0.15 s 的設定點與編碼器讀數，供晚到的相機幀查「曝光當時的頂板姿態」（`belief`；編碼器讀數各自依速度外推到曝光時刻）。模式：`Hold`、`Follow`（腳本軌跡原樣串流）、`Balance`、`Motion`。電源：機器不是 on 時不問模式，設定點跟著編碼器（送出的曲柄角 = 讀數，被韌體忽略）；每次轉成 on 就以量到的姿態 `Hold`（`resynced` 計數），不從舊目標跳過去。編碼器讀數沒有任何姿態對得上（FK 從上一個姿態、再從零位都不收斂）→ `lost`：只由 tick 判定，曲柄凍結在失去的那一刻，模式與 Enable 都被拒，找回來時以那裡 `Hold` |
 | `modes.py` | `Balance`：相機 → 濾波器 → 平衡器（下兩節），圍繞 `base` 平衡（即時機器 = `motion_space.json` 的 home (0, 0, 30)：傾斜錐 18.0°，零位只有 9.4°；平衡器的輸出是相對零位的平移與傾角，加上 base 的平移） |

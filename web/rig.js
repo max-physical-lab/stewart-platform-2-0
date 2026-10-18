@@ -46,10 +46,10 @@ export function attachRig(viewer, byId, rig) {
 
   // Pose -> the host's IK from the last drawn (its branch: host/place.py
   // `from`; if the way from there fails, from pose 0, as the host's report
-  // solves it), drawn if it closes. Resolves { ok, crankDeg (the cranks as
-  // drawn: null before anything is), failed, why (the way from the last
-  // drawn's, if both fail) }; an answer overtaken by a later setPose, place or
-  // show is not drawn (stale: true).
+  // solves it), drawn if it closes. Resolves { ok, crankDeg (the answer's; if
+  // none closes, the last drawn's: null before anything is), failed, why (the
+  // way from the last drawn's, if both fail) }; an answer overtaken by a later
+  // setPose, place or show is not drawn (stale: true; not retried from pose 0).
   async function setPose(pose) {
     const my = ++asked, from = last;
     const first = await ask('place', from ? { pose, from } : { pose });

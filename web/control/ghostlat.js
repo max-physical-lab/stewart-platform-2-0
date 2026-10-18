@@ -23,6 +23,7 @@ function stats(xs) {
 
 export async function run({ seconds = 20, hz = 60, axis = 1, amp = 20, period = 2, home = null } = {}) {
   const base = home ?? [0, 0, 0, 0, 0, 0];
+  await ask('place', { pose: base }); // unmeasured: a fresh server builds its Platform (~0.5 s) on the first
   const lags = [];
   let last = null;
   const pacer = makePacer((pose) => ask('place', last ? { pose, from: last } : { pose }),
