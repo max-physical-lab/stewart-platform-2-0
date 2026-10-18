@@ -1,13 +1,20 @@
 // The target pose as a translucent second machine: every part that moves
 // with the platform (plate, mounts, legs; not the frame or the gearbox
 // internals), one see-through material in the --stage-ghost token color, no
-// shadows, its own IK. The real model shows where the simulated platform is;
-// the ghost shows where it is told to go. One mesh per rigid body (the plate,
+// shadows. The real model shows where the simulated platform is; the ghost
+// shows where it is told to go: the host's target drawn from the joints the
+// host sends (place: frames' host.targetJoints, a run's setpoint_joints), and
+// while the user drags the Target sliders a preview by its own closed-form IK
+// (setPose: web/kin, pinned to the host's space/ik.py by tests/test_ik_parity.py),
+// the one IK left in the browser. Asked of the host instead (web/control/
+// ghostlat.js, felix over WiFi), a drag's ghost lagged p50 27–43 ms, p90 71–139 ms,
+// spikes to 1.3–3.9 s: past the 50 ms a dragged preview may lag
+// (docs/architecture.md). One mesh per rigid body (the plate,
 // each leg's crank … mount: 37 draw calls instead of 145), since the parts of
 // a body share one placement (placement.js; checked when the ghost is built).
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makePlatform } from '../kin/platform.js';
-import { poseState } from '../kin/placement.js';
+import { jointState, poseState } from '../kin/placement.js';
 
 const OPACITY = 0.28;
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -29,7 +36,7 @@ export function makeGhost(app) {
     return g;
   };
   // a body drawn as one mesh must move as one: every part on its first part's placement
-  const { place: home } = poseState(rig, plat.solve(new Array(6).fill(0)));
+  const { place: home } = jointState(rig, new Array(6).fill(0), rig.legs.map(() => new Array(6).fill(0)));
   for (const ids of bodies) {
     const odd = ids.find((id) => home.get(id) !== home.get(ids[0]));
     if (odd !== undefined) throw new Error(`ghost: part ${odd} does not move with part ${ids[0]}`);
@@ -49,26 +56,39 @@ export function makeGhost(app) {
   v.scene.add(root);
   v.stage.watchTheme(() => { material.color.set(token('--stage-ghost') || '#9ccdf2'); v.render(); });
 
-  // Put the ghost at a pose; returns the IK result (unchanged if unreachable).
-  // The same pose again (every host frame of a still target) changes nothing.
-  let last = null, out = null;
-  function setPose(pose) {
-    if (last && pose.length === 6 && pose.every((x, k) => x === last[k])) return out;
-    last = [...pose];
-    const r = plat.solve(pose);
-    if (r.ok) {
-      const { place } = poseState(rig, r);
-      for (const m of meshes) {
-        const { R, t } = place.get(m.userData.first);
-        m.matrix.set(R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1);
-        m.matrixWorldNeedsUpdate = true;
-      }
+  function draw({ place }) {
+    for (const m of meshes) {
+      const { R, t } = place.get(m.userData.first);
+      m.matrix.set(R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1);
+      m.matrixWorldNeedsUpdate = true;
     }
+  }
+  const same = (a, b) => a && b.length === a.length && b.every((x, k) => x === a[k]);
+
+  // The slider preview: the ghost at a pose by its own IK; returns the IK
+  // result (unchanged if unreachable). The same pose again changes nothing.
+  let last = null, out = null, held = null; // held: the joints place() last drew
+  function setPose(pose) {
+    if (held === null && same(last, pose)) return out;
+    last = [...pose];
+    held = null;
+    const r = plat.solve(pose);
+    if (r.ok) draw(poseState(rig, r));
     v.render();
     out = { ok: r.ok, crankDeg: r.crankDeg, failed: r.legs.flatMap((l, i) => (l.ok ? [] : [i])) };
     return out;
   }
 
+  // The host's target with its joints (6×6 rad; null: it does not close, the
+  // ghost stays). Every frame of a still target sends the same: nothing redrawn.
+  function place(pose, joints) {
+    if (!joints || (held && same(last, pose) && joints.every((q, i) => same(held[i], q)))) return;
+    last = [...pose];
+    held = joints;
+    draw(jointState(rig, pose, joints));
+    v.render();
+  }
+
   const show = (on) => { root.visible = on; v.render(); };
-  return { setPose, show, visible: () => root.visible };
+  return { setPose, place, show, visible: () => root.visible };
 }

@@ -1,8 +1,13 @@
 // Where every part is: part id -> {R,t} from its CAD placement, plus each
-// leg's chain-body transforms (crank … mount), as the collider needs them.
+// leg's chain-body transforms (crank … mount), drawn from a joint vector
+// the host solved (frames, /api/place, recorded runs: host/report.py,
+// host/place.py): the pages compose the forward chain (no IK; poseState is
+// for the one IK left, the control page's slider preview: control/ghost.js).
 // Gearbox pulleys (rig.legs[i].drive) turn about their own axes at gain ×
 // the crank angle.
-import { screw, T_ID } from './math.js';
+import { compose, poseT, screw, T_ID, unit } from './math.js';
+
+const T = ({ R, t }) => ({ R: R.flat(), t });
 
 function state(rig, plate, legT, legQ) {
   const place = new Map();
@@ -12,11 +17,29 @@ function state(rig, plate, legT, legQ) {
     for (const id of g.bodies[b]) place.set(id, legT[i][k]);
   }));
   rig.legs.forEach((g, i) => g.drive?.groups.forEach(({ ids, point, dir, gain }) => {
-    const T = screw(point, dir, gain * legQ[i][0]);
-    for (const id of ids) place.set(id, T);
+    const Tg = screw(point, dir, gain * legQ[i][0]);
+    for (const id of ids) place.set(id, Tg);
   }));
   return { place, legT, legQ };
 }
+
+// One leg as a 6R serial chain in product-of-exponentials form: body k
+// (crank … mount) moves by T_k(q) = screw(J1,q1)·…·screw(Jk,qk), the joint
+// axes rig.json's (home world coordinates), so meshes exported there are
+// placed by T_k directly (space/kin.py Legs.forward).
+export function chain(leg, q) {
+  const out = [];
+  let Tk = T_ID;
+  leg.joints.forEach((j, k) => { Tk = compose(Tk, screw(j.point, unit(j.dir), q[k])); out.push(Tk); });
+  return out;
+}
+
+// The plate at `pose` ([x,y,z mm, roll,pitch,yaw deg] about pose 0), every
+// leg at its joint vector (joints: 6×6 rad, [leg][A, Rc, R1, Rr, R2, R3]):
+// each body on its own chain, the mount too (where it meets the plate is the
+// host's answer: a simulated machine's loops are as compliant as they are).
+export const jointState = (rig, pose, joints) => state(rig,
+  compose(poseT(pose, rig.platform.center), T(rig.platform.home)), rig.legs.map((g, i) => chain(g, joints[i])), joints);
 
 // The parts that state() always places together (one transform each set:
 // the frame, the plate, each leg body, each gearbox pulley group), as

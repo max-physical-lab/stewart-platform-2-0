@@ -66,11 +66,10 @@ export function attachInspect(viewer, org, kin) {
   // a target while the model shows something else (space/report.py fields).
   const report = async (pose) => unpack(await ask('report', { pose }));
 
-  // Pose -> the report; the model moves there and the findings are highlighted.
+  // Pose -> the report, its findings highlighted on the model (placed at
+  // pose by the caller: twin.inspect awaits kin.setPose first).
   async function inspect(pose, { ghost = 0.12 } = {}) {
-    const my = ++gen, out = kin.setPose(pose);
-    if (!out.ok) return { ok: false, unreachable: out.failed };
-    const rep = await report(pose);
+    const my = ++gen, rep = await report(pose);
     if (rep.ok && my === gen) show(rep, ghost);
     return rep;
   }

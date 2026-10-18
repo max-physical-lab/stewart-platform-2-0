@@ -192,13 +192,18 @@ function build(app, link, first) {
       }
       catcher.frame(f);
       const drawn = f.sim ? f.sim.world : host.pose;
-      if (!shown || drawn.some((x, k) => Math.abs(x - shown[k]) > 1e-6)) { app.kin.setPose(drawn); shown = drawn; }
+      const joints = f.sim ? f.sim.joints : host.joints; // the host's: drawn as they are, no IK here (host/report.py)
+      if (!shown || drawn.some((x, k) => Math.abs(x - shown.pose[k]) > 1e-6)
+        || joints.some((q, i) => q.some((x, k) => x !== shown.joints[i][k]))) {
+        app.kin.place(drawn, joints);
+        shown = { pose: drawn, joints };
+      }
       // this page's sliders are the target (in Move also before any page's Go: the host's own is
       // only where it holds, and "at target" there said a collapsed machine had arrived); else the host's
       const mine = led = slider(mode) && (lead.leads(host.targetBy) || (mode === 'move' && host.targetBy == null));
       const took = slider(mode) && on ? adopt.see(host, mine) : null;
       if (took) pose.adopt(took);
-      if (!slider(mode)) ghost.setPose(host.target); // in Stream and Move the sliders are the target (adopted when the host's)
+      if (!slider(mode)) ghost.place(host.target, host.targetJoints); // in Stream and Move the sliders are the target (adopted when the host's)
       if (ball && f.sim) {
         ball.set(f.sim.ball, f.sim.kind, f.sim.radius);
         ball.estimate(host.est, drawn);
