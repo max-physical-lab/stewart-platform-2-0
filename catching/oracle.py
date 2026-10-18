@@ -50,7 +50,8 @@ MAX_TOUCHES = 8
 U_GRID = np.linspace(1.0, 0.1, 10)  # touch speeds, fractions of the cap there
 PICK = "fast"  # touch choice: the fastest u whose rebound docks; "slow": the one whose dock is slowest
 HOLD_STEP = 0.02  # s between the start times tried from rest
-SETTLED_HOP = 2.5  # mm: a flight this low lasts < LATENCY + LAG + meet's t_min (~44 ms): nothing to plan
+SETTLED_HOP = 2.5  # mm above a plate at rest when the flight is known: it lands within ~23 ms < LAG +
+# meet's t_min (24 ms): nothing to plan (a plate still moving down can chase it: not settled)
 
 
 def ease(path: Path, v: float) -> None:
@@ -131,6 +132,8 @@ def try_touch(path: Path, t, zb, vb, e: float, ball, rest: Path | None = None, l
             if r is None:
                 continue
             u = -r["v"]
+            if u < 1.0:  # V(z) is 0 at the contact (outside the heave table): no touch there, a hold is
+                continue
             cand = copy.deepcopy(p0)
             cand.to(r["t_end"], (r["z"], -u, 0)).cruise(r["t"] + WINDOW / 2)
             Tb = ramp_time(u, A_PLAN)
@@ -220,13 +223,14 @@ def catch(mode: str, v_imp: float, ball: str = "golf", z0: float = 85.0, lag: fl
                     log.take()
                 s, zt = p.ball_state(), p.pose()[2]
                 seen = False
-                apex = s["pos"][2] + max(s["world_vel"][2], 0.0) ** 2 / (2 * G_MM)
-                if log.rows[-1][4] > 0 or apex < SETTLED_HOP:  # too small a bounce to plan: settled
+                cut = path_until(path, p.t + lag)  # the host has streamed the old plan up to here
+                still = cut.state[1] == 0 and cut.state[2] == 0
+                apex = s["pos"][2] + max(s["vel"][2], 0.0) ** 2 / (2 * G_MM)  # above the plate, relative
+                if log.rows[-1][4] > 0 or (still and apex < SETTLED_HOP):  # a bounce too small to plan
                     events[-1]["settled_at"] = p.t
                     continue
                 tt, bb, vv = free_fall(s["pos"][2], s["world_vel"][2], p.ball)
-                full = path
-                path = path_until(full, p.t + lag)  # the host has streamed the old plan up to here
+                full, path = path, cut
                 replan(path, tt + p.t, zt + bb, vv, p.ball, events, rest=full, lag=lag)
                 host.mode = Track(path, lag)
                 t_end = events[-1]["t"] + tail

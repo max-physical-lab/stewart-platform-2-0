@@ -52,8 +52,8 @@ def vz_max(oracle: list, ball: str) -> float:
     for r in rows:
         if "error" in r or not r["docked"] or r.get("tripped") or r.get("hop_mm") is None:
             break
-        # the first impact: touch 1's planned speed, else (a hold first) the ball onto the still plate
-        v1 = r["touch_v_rel"][0] if r.get("touch_v_rel") else r["v_imp"] if r.get("holds") else 0.0
+        # the hardest impact: the touches' planned speeds; a hold lets the ball (≤ v_imp) hit the still plate
+        v1 = max((r.get("touch_v_rel") or []) + ([r["v_imp"]] if r.get("holds") else []), default=0.0)
         if r["hop_mm"] > HOP_OK or (r.get("land_v_rel") or 0.0) > LAND_OK or peak_force(BALLS[ball], v1 / 1e3) > p_ok:
             break
         best = r["v_imp"] / 1e3

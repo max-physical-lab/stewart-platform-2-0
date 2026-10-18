@@ -56,7 +56,8 @@ def test_vz_max_stops_at_the_first_failure():
     assert vz_max(rows, "golf") == 2.0
     ok = {"ball": "golf", "mode": "catch", "docked": True, "hop_mm": 1.0}
     for bad in ({"land_v_rel": 400.0}, {"tripped": True}, {"error": "x"}, {"hop_mm": None},
-                {"holds": 1, "touch_v_rel": []}):  # a hold first: the 9 m/s ball hits the still plate (> 877 N)
+                {"holds": 1, "touch_v_rel": []}, {"holds": 1, "touch_v_rel": [1000.0]}):  # a hold: 9 m/s onto
+        # the still plate (> 877 N), whatever touches came after
         assert vz_max([{**ok, "v_imp": 1000}, {**ok, "v_imp": 9000, **bad}], "golf") == 1.0, bad
     assert vz_max([{**ok, "v_imp": 9000, "touch_v_rel": [1000.0]}], "golf") == 9.0
 
