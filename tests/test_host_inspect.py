@@ -14,7 +14,8 @@ from host.server import make_app
 from space.heat import FADE, Heat
 from space.report import Inspector
 
-CLASH = [0, 0, -50, 0, 0, 45]  # motor blocks × rods on the odd legs, clamps 0.46 mm apart (docs/process/190)
+CLASH = [0, 0, -50, 0, 0, 45]  # motor blocks × rods on the odd legs, clamps 0.46 mm apart (docs/process/190;
+# the counts below are the built CAD's: re-read them off the report after a CAD change)
 
 
 @pytest.fixture(scope="module")
@@ -65,8 +66,10 @@ def test_the_routes_answer_this_computers_pages_and_refuse_bad_questions():
             assert hello["margin"] == 1.5 and hello["limits"]
             rep = await (await c.post("/api/report", json={"pose": [0] * 6})).json()
             assert rep["ok"] and rep["minClearance"] is None
-            for what, body in (("report", {"pose": [0] * 5}), ("report", {"pose": "zero"}),
-                               ("joint", {"leg": 0, "joint": "R1"}), ("heat", [0] * 6)):
+            bad = [("report", {"pose": [0] * 5}), ("report", {"pose": "zero"}), ("heat", [0] * 6),
+                   ("joint", {"leg": 0, "joint": "R1"}), ("joint", {"leg": 0, "joint": "R9", "qDeg": 0})]
+            bad += [("joint", {"leg": leg, "joint": "R1", "qDeg": 0}) for leg in (True, 1.5, "1", 6, -1)]
+            for what, body in bad:
                 r = await c.post(f"/api/{what}", json=body)
                 assert r.status == 400 and "error" in await r.json()
             r = await c.post("/api/report", data='{"pose": [NaN, 0, 0, 0, 0, 0]}')

@@ -23,8 +23,9 @@ export function attachInspect(viewer, org, kin) {
   const overlay = new THREE.Group();
   overlay.name = 'collision';
   scene.add(overlay);
-  let info = null; // the host's assumptions (margin, joint tables), asked once
-  const hello = async () => (info ??= ask('inspect'));
+  let info = null; // the host's assumptions (margin, joint tables), asked until answered
+  const hello = () => (info ??= ask('inspect').catch((e) => { info = null; throw e; }));
+  let gen = 0; // bumped by every question and clear(): an answer for an older one is not drawn
 
   function clearOverlay() {
     for (const o of [...overlay.children]) {
@@ -67,23 +68,26 @@ export function attachInspect(viewer, org, kin) {
 
   // Pose -> the report; the model moves there and the findings are highlighted.
   async function inspect(pose, { ghost = 0.12 } = {}) {
-    const out = kin.setPose(pose);
+    const my = ++gen, out = kin.setPose(pose);
     if (!out.ok) return { ok: false, unreachable: out.failed };
     const rep = await report(pose);
-    if (rep.ok) show(rep, ghost);
+    if (rep.ok && my === gen) show(rep, ghost);
     return rep;
   }
 
   // One joint turned alone from the CAD state, its two bodies checked by mesh
   // (the swept range is what this reproduces): joint-limit inspection.
   async function inspectJoint(leg, joint, qDeg, { ghost = 0.12 } = {}) {
-    const rep = unpack(await ask('joint', { leg, joint, qDeg }));
-    kin.applyState({ place: new Map(Object.entries(rep.state)) });
-    show(rep, ghost);
+    const my = ++gen, rep = unpack(await ask('joint', { leg, joint, qDeg }));
+    if (my === gen) {
+      kin.applyState({ place: new Map(Object.entries(rep.state)) });
+      show(rep, ghost);
+    }
     return rep.collisions.map(({ a, b, count }) => ({ a, b, count }));
   }
 
   function clear() {
+    gen++;
     clearOverlay();
     org.reset();
   }

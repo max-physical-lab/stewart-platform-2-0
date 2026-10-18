@@ -72,15 +72,15 @@ def _tri(px, py, pz, P, k, out):
         x, y, z, f = ax, ay, az, 1
     elif d3 >= 0 and d4 <= d3:
         x, y, z, f = bx, by, bz, 2
-    elif vc <= 0 and d1 >= 0 and d3 <= 0:
+    elif vc <= 0 and d1 >= 0 and d3 <= 0 and d1 > d3:  # (d1 = d3: a degenerate edge, its corner)
         s = d1 / (d1 - d3)
         x, y, z, f = ax + s * abx, ay + s * aby, az + s * abz, 4
     elif d6 >= 0 and d5 <= d6:
         x, y, z, f = cx, cy, cz, 3
-    elif vb <= 0 and d2 >= 0 and d6 <= 0:
+    elif vb <= 0 and d2 >= 0 and d6 <= 0 and d2 > d6:
         s = d2 / (d2 - d6)
         x, y, z, f = ax + s * acx, ay + s * acy, az + s * acz, 6
-    elif va <= 0 and d4 - d3 >= 0 and d5 - d6 >= 0:
+    elif va <= 0 and d4 - d3 >= 0 and d5 - d6 >= 0 and (d4 - d3) + (d5 - d6) > 0:
         s = (d4 - d3) / ((d4 - d3) + (d5 - d6))
         x, y, z, f = bx + s * (cx - bx), by + s * (cy - by), bz + s * (cz - bz), 5
     elif va + vb + vc > 0:
@@ -95,7 +95,8 @@ def _tri(px, py, pz, P, k, out):
 @njit()
 def nearest(P, lo, left, right, c, r, root, NT, px, py, pz, stack, out):
     """The surface under root, from p: its signed distance (< 0 inside: the
-    closest feature's pseudo-normal points away from p). stack: scratch int64."""
+    closest feature's pseudo-normal points away from p; inf: no triangle).
+    stack: scratch int64."""
     best, tri, feat = math.inf, -1, 0
     stack[0], top = root, 1
     while top:
@@ -117,6 +118,8 @@ def nearest(P, lo, left, right, c, r, root, NT, px, py, pz, stack, out):
             a, b = b, a
         stack[top], stack[top + 1] = a, b
         top += 2
+    if tri < 0:
+        return math.inf
     g = NT[tri, feat]
     side = g[0] * (px - out[0, 0]) + g[1] * (py - out[0, 1]) + g[2] * (pz - out[0, 2])
     d = math.sqrt(best)

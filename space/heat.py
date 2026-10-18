@@ -10,8 +10,8 @@ the longest piece of all first under one BUDGET, so when it binds every part
 is left at the same resolution (space/nbrefine.py). The sign is the
 angle-weighted pseudo-normal's at the closest point (space/nbnear.py). A
 point in a partner's bearing zone (the joint the two bodies share: contact by
-design) has no distance to that partner. All of it in numba: ~0.1–1 s a pose
-(the per-point coal calls it replaced took 35 s on 9 collisions).
+design) has no distance to that partner. All of it in numba: 0.2–1.3 s a pose
+(the per-point coal calls it replaced took 35.7 s on 9 collisions).
 """
 
 from __future__ import annotations

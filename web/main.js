@@ -38,15 +38,17 @@ async function main() {
   const eye = () => v.eye(rig.camera);
   window.twin = { ...v, ...parts, catalog, rig, kin, setPose, inspect, eye,
     inspectJoint: collision.inspectJoint, clearCollision: collision.clear, simulate,
-    stopSim: () => sim?.stop(), simFrame: (res, t) => sim?.frame(res, t), ready: true };
+    stopSim: () => sim?.stop(), simFrame: (res, t) => sim?.frame(res, t), ready: false };
 
   const q = new URLSearchParams(location.search);
   const pose = q.get('pose') ? q.get('pose').split(',').map(Number) : [0, 0, 0, 0, 0, 0];
-  if (q.get('collide')) await inspect(pose); else setPose(pose);
+  const failed = (e) => { status.textContent += `\nERROR: ${e.message}`; };
+  if (q.get('collide')) await inspect(pose).catch(failed); else setPose(pose);
   if (q.get('iso')) parts.isolate(q.get('iso'));
   if (q.get('view')) v.view(...q.get('view').split(',').map(Number));
-  if (q.get('sim')) simulate(q.get('sim'), { playback: +(q.get('playback') ?? 0.25), loop: true });
+  if (q.get('sim')) simulate(q.get('sim'), { playback: +(q.get('playback') ?? 0.25), loop: true }).catch(failed);
   if (q.has('eye')) eye();
+  window.twin.ready = true; // the URL's view is set up (a ?sim= run plays on: the host may still be computing it)
 }
 
 main().catch((e) => {

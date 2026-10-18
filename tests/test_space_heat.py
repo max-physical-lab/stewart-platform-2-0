@@ -2,9 +2,10 @@
 synthetic meshes, no build needed."""
 
 import numpy as np
+import pytest
 
 from space import nbrefine
-from space.heat import COARSE, FADE, facets, geometry, signed
+from space.heat import COARSE, FADE, FAR, facets, geometry, signed
 from space.nbnear import surface
 
 V = lambda *x: np.array([*x, 0][:3] if len(x) == 2 else x, float)  # noqa: E731
@@ -75,16 +76,17 @@ def test_keep_drops_pieces_before_they_are_cut():
     assert max(f[:, 0].max() for f in out) < 4, "pieces past reach were cut, not dropped"
 
 
+RIDGE = [np.radians(d) for d in (-75, -60, -40, 0, 40, 60, 75)]  # outside, in the wedge ridge's normal cone
+
+
 def test_the_sign_holds_around_a_sharp_ridge():
     P, F = wedge()
     T = P[F]
     n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
     assert ((n * (T.mean(1) - V(-12, 0, 0))).sum(1) > 0).all()  # wound outward
     G = one((P, F))
-    for deg in (-75, -60, -40, 0, 40, 60, 75):  # outside, in the ridge's normal cone: the closest point is on it
-        t = np.radians(deg)
-        d = signed(np.array([[0.5 * np.cos(t), 0.5 * np.sin(t), 1]]), 0, G)[0]
-        assert abs(d - 0.5) < 1e-4, (deg, d)
+    d = signed(np.array([[0.5 * np.cos(t), 0.5 * np.sin(t), 1] for t in RIDGE]), 0, G)  # the closest point on the ridge
+    assert np.allclose(d, 0.5, atol=1e-4), d
     assert (signed(np.array([[-1, 0.05, 1], [-5, 0.5, -3], [-15, -2, 0]]), 0, G) < 0).all()
 
 
@@ -97,11 +99,27 @@ def test_the_sign_holds_at_a_box_corner_and_on_its_faces():
 
 
 def test_the_sign_holds_where_a_render_mesh_repeats_its_corners():
-    P, F = box((-1, -1, -1), (1, 1, 1))
-    split = P[F].reshape(-1, 3), np.arange(3 * len(F)).reshape(-1, 3)  # a vertex per face: welded by position
-    G = one(split)
-    assert (signed(np.array([[1.5, 1.5, 1.5], [1.2, 1.2, 0]]), 0, G) > 0).all()
-    assert (signed(np.array([[0.95, 0.95, 0.95]]), 0, G) < 0).all()
+    P, F = wedge()
+    G = one((P[F].reshape(-1, 3), np.arange(3 * len(F)).reshape(-1, 3)))  # a vertex per face: welded by position
+    d = signed(np.array([[0.5 * np.cos(t), 0.5 * np.sin(t), 1] for t in RIDGE]), 0, G)
+    assert np.allclose(d, 0.5, atol=1e-4), d  # unwelded, the edge's pseudo-normal is one face's: +40°, +75° read -0.5
+
+
+def test_the_sign_holds_past_a_sharp_corner():
+    h = 10  # a needle: its apex's faces stand nearly upright, their own normals point sideways
+    P = np.array([[0, 0, h], [1, 0, 0], [-0.5, 0.866, 0], [-0.5, -0.866, 0]], float)
+    G = one((P, np.array([[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]])))
+    above = np.array([[0.05 * np.cos(a), 0.05 * np.sin(a), h + 0.5] for a in np.linspace(0, 2 * np.pi, 12, endpoint=False)])
+    d = signed(above, 0, G)
+    assert (d > 0).all() and np.allclose(d, np.linalg.norm(above - P[0], axis=1), atol=1e-6), d
+
+
+def test_a_point_in_a_partners_bearing_zone_has_no_distance_to_it():
+    m = box((-1, -1, -1), (1, 1, 1))
+    zone = {"center": [0, 0, 0], "dir": [0, 0, 1], "radial": 5.0, "axial": 5.0}
+    X = np.array([[0, 0, 1.5], [0, 0, 0.5], [9, 0, 0]])
+    d = signed(X, 0, one(m, zone))
+    assert d[0] == d[1] == FAR and d[2] == pytest.approx(8)  # held by the zone; outside it, measured
 
 
 def keep(G, T):
