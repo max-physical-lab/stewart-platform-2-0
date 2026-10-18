@@ -53,7 +53,7 @@
 @media (max-width: 640px) {
   .topbar { width: calc(100vw - 24px); row-gap: 3px; }
   /* no name, no layout to reset (the windows stack), shorter labels: three rows */
-  .topbar .sec:first-child, .topbar .sec:last-child { display: none; }
+  .topbar .sec:first-child, .topbar .reset { display: none; }
   .topbar .sec > b { padding: 0 3px 0 0; letter-spacing: 0.06em; }
   .topbar .muted { display: none; }
   .topbar .sec + .sec { border-left: 0; margin-left: 0; padding-left: 4px; }

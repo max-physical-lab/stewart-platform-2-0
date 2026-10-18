@@ -169,8 +169,8 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
     guide(gv, null);
     guide(gh, null);
     drag = null;
+    if (missed) { missed = false; arrange(true); } // what changed meanwhile (a window shown or hidden), placed before it is kept
     save();
-    if (missed) { missed = false; later(true); } // what changed meanwhile (a window shown or hidden)
   }
   const shift = (on) => (e) => { if (drag && e.key === 'Shift' && drag.shift !== on) { drag.shift = on; move(); } };
   window.addEventListener('keydown', shift(true));

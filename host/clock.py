@@ -25,7 +25,7 @@ def ceiling(sim: float, adv: float, over: float, chunks: int, emit: float) -> fl
     chunk). The chunks' own size (the timescale they ran at) only enters through the per-chunk
     overhead it spreads."""
     base = over / chunks + MAX_CHUNK * adv / sim  # one flat-out chunk's wall, frames aside
-    if base >= FRAME:  # a frame per chunk at most (one is due by the end of each)
+    if base + emit >= FRAME:  # a frame per chunk (frames are due FRAME apart, a frame's own time counted)
         return MAX_CHUNK / (base + emit)
     return max(0.0, 1 - emit / FRAME) * MAX_CHUNK / base  # frames FRAME apart take their share of the wall
 

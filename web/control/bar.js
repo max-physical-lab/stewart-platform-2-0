@@ -94,7 +94,9 @@ export function makeBar({ modes, onMode, onGhost, onRate, feed, onReset, show })
     help.classList.toggle('on', !helpPop.hidden);
     if (!helpPop.hidden) { const r = help.getBoundingClientRect(); helpPop.style.left = `${Math.max(12, r.right - 300)}px`; helpPop.style.top = `${r.bottom + 10}px`; }
   });
-  document.addEventListener('pointerdown', (e) => { if (!helpPop.hidden && e.target !== help) { helpPop.hidden = true; help.classList.remove('on'); } });
+  const closeHelp = () => { helpPop.hidden = true; help.classList.remove('on'); };
+  document.addEventListener('pointerdown', (e) => { if (!helpPop.hidden && !helpPop.contains(e.target) && e.target !== help) closeHelp(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeHelp(); });
 
   // ---- WINDOW ----
   const span = el('input', { type: 'range', id: 'span', min: 0, max: 1, step: 'any', value: sliderOf(feed.span()),
@@ -107,7 +109,7 @@ export function makeBar({ modes, onMode, onGhost, onRate, feed, onReset, show })
 
   const root = el('nav', { class: 'topbar sys' },
     sec(el('h1', {}, 'Stewart 2.0')), sim, mode, sec(el('b', {}, 'VIEW'), ghost, showBtn, theme), win,
-    sec(opt('Reset layout', 'put every panel back where it started', onReset), help));
+    sec(Object.assign(opt('Reset layout', 'put every panel back where it started', onReset), { className: 'opt reset' }), help));
   document.body.append(root, pop, helpPop);
   // a phone stacks the windows under the bar (look/desk.css --bar-h): however many rows it takes
   new ResizeObserver(() => doc.style.setProperty('--bar-h', `${root.offsetHeight + 20}px`)).observe(root);

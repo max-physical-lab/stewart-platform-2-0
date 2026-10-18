@@ -201,5 +201,5 @@
 | 185 | ![](185-catching-capability.png) | 能力地圖（H 0.3 m，D × α，三種相機）：板下相機乒乓 21/44、高爾夫 14/46；擋住的多是相機（C），其次切向（T），高爾夫還有壓克力（V）；外部立體 29/44、21/46 |
 | 186 | ![](186-control-desk-balance.jpg) | 控制頁改成視窗桌面（1280×800，Balance）：頂部一條系統列；左欄 Power、Pitcher（瞄準板），右欄 Drives、Tracking、Ball（因欄高自動降到 s）、Camera，下排 Now、Pose · Cranks（h 半寬）；一次 Drop 走過 falling → bouncing → settling → caught，Now 綠色 CAUGHT，每張圖同一時間窗 |
 | 187 | ![](187-control-desk-move-cranks.jpg) | Move 模式：Target 視窗含速度與 Go（arrived、規劃 T），Collision 出現；Cranks 檢視六腿各一色、以各自方向畫，±極限色帶 −141° / 84.5° 來自 motion_space.json |
-| 188 | ![](188-control-desk-phone.jpg) | 手機 375×812：頂部列四行（無名稱與 Reset layout），模型留在上半，視窗在下半單欄捲動（不能拖），覆蓋視角方塊 |
+| 188 | ![](188-control-desk-phone.jpg) | 手機 375×812：頂部列四行（無名稱與 Reset layout，? 說明仍在），模型留在上半，視窗在下半單欄捲動（不能拖），覆蓋視角方塊 |
 | 189 | ![](189-control-desk-dark-script.jpg) | 深色主題、Script 模式（Script 視窗取代 Target／Collision）；卡片、面板、系統列三種表面在深色下仍分得開 |
