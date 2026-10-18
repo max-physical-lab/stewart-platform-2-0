@@ -200,6 +200,11 @@ SCENARIOS = {
 }
 
 
+# the worlds' data (the frozen JS answers are keyed on it, tests/jsfixture.py); their
+# functions and World classes are not: changing those loses the JS reference
+WORLDS = {"built": BUILT, "spec1": SPEC1, "spec2": SPEC2, "b2": B2, "yokes": YOKES, "fork": FORK, "mounts": MOUNTS}
+
+
 def run(make) -> dict:
     async def go():
         asyncio.get_running_loop().set_task_factory(asyncio.eager_task_factory)  # JS: an async function runs to its first await

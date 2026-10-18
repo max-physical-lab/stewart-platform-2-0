@@ -6,7 +6,7 @@ Each fixture is keyed on the inputs its test reads, decoded (not the files'
 bytes: a rebuild that writes the same meshes keeps it): the meshes as the GLB
 stores them, the catalog fields the collider, the joint tables and the mass
 model read, rig.json, joint_limits.json, servo.json's parameters, the
-materials. Inputs that differ from the recording skip the test (the JS that
+materials (rig.json without its camera and note: no JS read them). Inputs that differ from the recording skip the test (the JS that
 could answer for the new ones is gone); `load` names which.
 """
 
@@ -45,10 +45,11 @@ def _catalog(scene) -> str:
     return _doc([{k: e[k] for k in PART_FIELDS if k in e} for e in scene.catalog["parts"]])
 
 
-def _json(path: Path, part=None):
+def _json(path: Path, part=None, drop=()):
     def read():
         x = json.loads(path.read_text())
-        return _doc(x if part is None else x[part])
+        x = x if part is None else x[part]
+        return _doc({k: v for k, v in x.items() if k not in drop})
     return read
 
 
@@ -71,7 +72,7 @@ def _materials() -> dict:
 INPUTS = {
     "meshes": lambda: _meshes(_loaded()),
     "catalog": lambda: _catalog(_loaded()),
-    "rig": _json(ASSETS / "rig.json"),
+    "rig": _json(ASSETS / "rig.json", drop=("camera", "note")),  # nothing the JS read (the camera is still open)
     "joint_limits": _json(ASSETS / "joint_limits.json"),
     "servo": _json(ASSETS / "servo.json", "params"),
     "materials": lambda: _doc(_materials()),

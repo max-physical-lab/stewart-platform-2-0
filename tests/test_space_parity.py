@@ -56,7 +56,7 @@ def test_the_collider_reports_what_the_js_does(scene, margin):
                                                 scene.catalog)
     poses = POSES if margin is None else POSES[1:]  # the tables judge joint angles: the CAD placement has none
     want_all = (jsfixture.load("space_check", *SCENE, poses=poses) if margin is None else
-                jsfixture.load("space_check_limits", *SCENE, "joint_limits", poses=poses))
+                jsfixture.load("space_check_limits", *SCENE, "joint_limits", poses=poses, margin=margin))
     for pose, want in zip(poses, want_all, strict=True):
         P.reset()
         if pose == "cad":

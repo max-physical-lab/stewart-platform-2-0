@@ -35,7 +35,8 @@ def space():
     from tests.test_space_parity import POSES, REPORT, WALK
     F.save("space_kin", COMMIT, ref("kin", *WALK), "rig", walk=WALK)
     F.save("space_check", COMMIT, ref("check", *POSES), *SCENE, poses=POSES)
-    F.save("space_check_limits", COMMIT, ref("checkl", "0.5", *POSES[1:]), *SCENE, "joint_limits", poses=POSES[1:])
+    F.save("space_check_limits", COMMIT, ref("checkl", "0.5", *POSES[1:]), *SCENE, "joint_limits", poses=POSES[1:],
+           margin=0.5)
     srv = subprocess.Popen(["node", "design/space_server.mjs"], cwd=ROOT, stdin=subprocess.PIPE,
                            stdout=subprocess.PIPE, text=True)
     def ask(**q):
@@ -87,7 +88,8 @@ console.log(JSON.stringify({ k, each: stiffnessEach(scene.rig, poses, k), full: 
 
 def method():
     from tests.test_method_parity import BUILT
-    F.save("method_worlds", COMMIT, json.loads(node("tests/method_worlds.mjs")))
+    from tests.method_worlds import WORLDS
+    F.save("method_worlds", COMMIT, json.loads(node("tests/method_worlds.mjs")), worlds=WORLDS)
     files = sorted((ROOT / "design" / "studies").glob("*.json"))
     script = ("import { loadSpec } from './design/method/spec.mjs';"
               f"const b = {json.dumps(BUILT)};"
@@ -123,14 +125,14 @@ def coverage():
         f = Path(tmp) / "designs.json"
         f.write_text(json.dumps(designs))
         name = f"record_js_{Path(tmp).name}"
-        node("design/study.mjs", "--designs", str(f), "--workers", "1", "--dirs", str(DIRS), "--refine", str(REFINE),
+        node("design/study.mjs", "--designs", str(f), "--workers", "1", "--dirs", str(DIRS), "--refine", str(REFINE), "--seed", "11",
              "--out", name)
         out = ROOT / "design" / "out" / f"{name}.json"
         data = json.loads(out.read_text())
         for g in out.parent.glob(f"{name}.json*"):
             g.unlink()
     F.save("coverage_study", COMMIT, data, *SCENE, "joint_limits", "servo", "materials", designs=designs,
-           dirs=DIRS, refine=REFINE)
+           dirs=DIRS, refine=REFINE, seed=11)
 
 
 def select():

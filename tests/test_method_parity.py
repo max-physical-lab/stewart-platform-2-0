@@ -28,7 +28,7 @@ BUILT = {"r": 117.49999996365177, "beta": 8.900000008421681, "e": 5}
 
 @pytest.fixture(scope="module")
 def both():
-    return jsfixture.load("method_worlds"), method_worlds.run_all()
+    return jsfixture.load("method_worlds", worlds=method_worlds.WORLDS), method_worlds.run_all()
 
 
 @pytest.mark.parametrize("name", list(method_worlds.SCENARIOS))
