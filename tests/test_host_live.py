@@ -155,11 +155,15 @@ def test_the_server_serves_pages_and_a_live_session():
             assert r.status == 200 and r.headers["Cache-Control"] == "no-cache"
             ws = await c.ws_connect("/ws")
             hello = json.loads((await ws.receive(timeout=30)).data)
-            assert hello["type"] == "hello" and "sway" in hello["scripts"]
+            assert hello["type"] == "hello" and "sway" in hello["scripts"] and hello["sim"]["kMax"] == 4
             await ws.send_str(json.dumps({"type": "mode", "mode": "fly"}))
-            seen = set()
-            while not {"frame", "refused"} <= seen:
-                seen.add(json.loads((await ws.receive(timeout=10)).data)["type"])
+            seen, sims = set(), []
+            while not {"frame", "refused"} <= seen or len(sims) < 60:  # a second of frames: both averages settle
+                m = json.loads((await ws.receive(timeout=10)).data)
+                seen.add(m["type"])
+                if m["type"] == "frame" and m["sim"]["rtMax"] is not None:
+                    sims.append(m["sim"])
+            assert sims[-1]["rtMax"] >= 0.95 * sims[-1]["rt"] > 0  # the ceiling: no sleep, so not below what it runs
             await ws.close()
     asyncio.run(go())
 

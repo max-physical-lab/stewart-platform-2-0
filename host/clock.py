@@ -4,7 +4,7 @@ MAX_CHUNK at once; frames every FRAME; a failing step or frame rebuilds the
 machine as it was, and failing again within RETRY s of simulated time stops
 the session (fatal). It is Live's own thread, split out for length: it uses
 Live's private state (_stop, _commands, _power, _frame, _build, _set_mode,
-rt_sim/rt_wall) on purpose, not through an interface."""
+rt_sim/rt_wall/rt_busy) on purpose, not through an interface."""
 
 from __future__ import annotations
 
@@ -38,6 +38,7 @@ def run(live) -> None:
             live._power()
             live.rt_sim += live.plant.t - t0
             live.rt_wall += wall
+            live.rt_busy += time.perf_counter() - now  # the chunk's own work: what a faster timescale could use
             if now - last_frame >= FRAME:
                 last_frame = now
                 live.emit(live._frame())

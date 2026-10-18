@@ -32,7 +32,7 @@ leaves out.
 
 hello {rate, rpmMax, torqueShare, ratio, scripts, mode, power (the state), home (the rest pose),
   balance: {target, settle, tiltMax (min(spec, the ball's certified cap at home))},
-  sim: {balls, kind, plateTop, k, drop: {r_mm, height_mm, v_max_mm_s},
+  sim: {balls, kind, plateTop, k, kMax (the fastest timescale it takes), drop: {r_mm, height_mm, v_max_mm_s},
         landed_mm, dwell}}
 frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.py),
   encoder crank angles (rad) and its rates from them (null while any is
@@ -46,7 +46,9 @@ frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.
   balancer's cap, per ball: hello's is the ball's at connect).
 frame sim: the plate's true pose (what the page draws), the ball (world mm,
   quaternion wxyz), the drives' peak load since the last frame (the real
-  drives have no such read), how fast it runs (rt: simulated s per wall s).
+  drives have no such read), how fast it runs (rt: simulated s per wall s) and
+  could run (rtMax: simulated s per wall s of the chunks' own work, without
+  their sleep; null before it is measured): the timescale's ceiling here.
 """
 
 from __future__ import annotations
@@ -71,6 +73,7 @@ def hello(live) -> dict:
             "home": live.plant.home.tolist(),
             "balance": {"target": list(live.spec.target), "settle": SETTLE_MM, "tiltMax": live.spec.tilt_max},
             "sim": {"balls": list(BALLS), "kind": live.ball, "plateTop": live.plant.plate_top, "k": live.k,
+                    "kMax": live.max_k,
                     "drop": ENVELOPE, "landed_mm": LANDED_MM, "dwell": DWELL}}
 
 
@@ -103,7 +106,7 @@ def frame(live) -> dict:
     return {"type": "frame", "host": out,
             "sim": {"t": p.t, "world": p.pose().tolist(), "ball": ball, "kind": live.ball,
                     "radius": p.ball.radius * 1e3, "load": live.runner.machine.take_load().tolist(),
-                    "k": live.k, "rt": live.rt, "behind": live.rt < 0.95 * live.k}}
+                    "k": live.k, "rt": live.rt, "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k}}
 
 
 def _known(a) -> list | None:

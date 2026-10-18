@@ -51,12 +51,12 @@ SPEC = ControlSpec()  # the balancer's
 RT_EMA = 0.1  # weight of the newest frame interval in the reported rt
 # what _build replaces
 SESSION = ("ball", "plant", "host", "sensor", "runner", "lag", "mode", "target_by", "rt", "rt_sim", "rt_wall",
-           "resynced", "spec")
+           "rt_max", "rt_busy", "resynced", "spec")
 LANDING = 1.5  # s an unpowered machine is left to fall onto its stops before it boots
 
 
 class Live:
-    rate, spec = RATE, SPEC
+    rate, spec, max_k = RATE, SPEC, MAX_K
 
     def __init__(self, rig: dict, emit, ball: str = "golf", powered: bool = False, seed=None):
         """`seed`: the machine (its magnets, clocks), its USB link and the world's hand, drawn from it."""
@@ -130,6 +130,7 @@ class Live:
         motion.filter.reset(np.zeros(6))
         self.mode, self.target_by, self.resynced = "idle", None, 0
         self.rt, self.rt_sim, self.rt_wall = self.k, 0.0, 0.0
+        self.rt_max, self.rt_busy = None, 0.0  # None: not measured yet
 
     def _set_mode(self, mode: str) -> None:
         """The host in `mode`; all or nothing (built before anything changes)."""
@@ -259,8 +260,12 @@ class Live:
                     h.mode = Hold(h.setpoint)
 
     def _frame(self) -> dict:
-        """The frame now (host/report.py); rt averaged over the frames since the last."""
+        """The frame now (host/report.py); rt averaged over the frames since the last, and rt_max:
+        simulated s per wall s of the chunks' own work (no sleep), the fastest this computer runs."""
         if self.rt_wall > 0:
             self.rt += RT_EMA * (self.rt_sim / self.rt_wall - self.rt)
-        self.rt_sim = self.rt_wall = 0.0
+        if self.rt_busy > 0:
+            x = self.rt_sim / self.rt_busy
+            self.rt_max = x if self.rt_max is None else self.rt_max + RT_EMA * (x - self.rt_max)
+        self.rt_sim = self.rt_wall = self.rt_busy = 0.0
         return report.frame(self)
