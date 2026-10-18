@@ -42,15 +42,15 @@ def oracle(rows: list, out: Path, name: str) -> None:
                                 xytext=(2, 3), textcoords="offset points", color=c)
     ax.set_xscale("log")
     ax.set_yscale("log")
-    finish(fig, ax, out, name, "Hop after the catch (numbers: touches before the dock)",
+    finish(fig, ax, out, name, "Hop after the landing (labels: touches)",
            "Drop height above the plate (m)", "Largest gap after the landing (mm)", fontsize=6)
 
 
 def force(rows: list, drop: dict, out: Path, name: str) -> None:
     fig, ax = fig_ax()
     for c, ball in zip(TAB, BALLS):
-        d = drop[ball]["rows"]
-        ax.plot([r["h_m"] for r in d], [max(r["touch1_peak_N"], 1e-2) for r in d], "-", color=c, lw=1.0,
+        d = [r for r in drop[ball]["rows"] if r["touch1_peak_N"] > 0]  # 0: the plate outruns the ball
+        ax.plot([r["h_m"] for r in d], [r["touch1_peak_N"] for r in d], "-", color=c, lw=1.0,
                 label=f"{ball}, Hertz estimate (touch at the plate's top speed)")
         rs = [r for r in rows if r["ball"] == ball and r["mode"] == "catch" and "error" not in r]
         ax.plot([r["h_m"] for r in rs], [r["first_peak_N"] for r in rs], "o", ms=3, color=c,
@@ -104,7 +104,7 @@ def capability(cap: dict, out: Path, name: str) -> None:
     handles = [plt.Rectangle((0, 0), 1, 1, color=c) for c in COLORS]
     fig.legend(handles, ["catchable", "camera", "vertical speed", "tangential speed"], loc="lower center",
                ncol=4, fontsize=6, frameon=False)
-    fig.suptitle(f"Capability map (H = {cap['meta']['H_m']} m, tilt cone {cap['meta']['tilt_max_deg']:.1f}°; "
+    fig.suptitle(f"Capability map (H = {cap['meta']['H_m']} m, tilt cone {cap['meta']['tilt_max_deg']:.1f}$^\\circ$; "
                  "first limit colored, others lettered)", fontsize=7)
     fig.tight_layout(rect=(0, 0.05, 1, 0.97))
     fig.savefig(out / f"{name}.png", dpi=300)
