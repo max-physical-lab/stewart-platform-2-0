@@ -207,6 +207,9 @@ def main(argv: list[str]) -> None:
     plate = json.loads(PLATE.read_text())
     for p in sims:
         data = json.loads(p.read_text())
+        if model_of(data) != "mech.sim":  # design/sim.mjs writes the same name
+            raise SystemExit(f"{p.name}: simulated by {model_of(data)}, not the machine: re-run `npm run sim` "
+                             "(see the header of mech/plots.py)")
         _check_plate(p, data, plate)
         _check_home(p, data)
     runs = load_push(a.compare, plate) if a.compare else None

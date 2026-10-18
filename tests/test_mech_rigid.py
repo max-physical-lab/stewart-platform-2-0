@@ -84,3 +84,29 @@ def test_a_run_starts_at_rest_at_home_and_a_4ms_model_follows_the_1ms_one():
     assert dx < 2e-3 and dtau < 0.01 * runs[0]["saturation"], (dx, dtau)
     with pytest.raises(ValueError, match="home"):
         simulate(Platform(s.rig), mech, servo, [0, 0, 0], sc.trajectory, sc.duration)
+
+
+def test_plots_compare_reads_what_the_rigid_runs_write(tmp_path, monkeypatch, capsys):
+    # mech.sim --rigid [--design] names and tags its files; mech.plots --compare reads those
+    # (sim_<scenario>_rate800<TAG>_rigid.json, simulator mech.rigid) and refuses the rest
+    from mech import plots
+    from mech.rigidrun import main
+
+    main(["hold:rate=800"], sim.parse, tmp_path)
+    main(["--design", "115,16,20", "hold:rate=800"], sim.parse, tmp_path)
+    capsys.readouterr()
+    monkeypatch.setattr(plots, "OUT", tmp_path)
+    monkeypatch.setattr(plots, "PUSH", (("hold", 0, "hold"),))
+    plate = json.loads(plots.PLATE.read_text())
+    runs = plots.load_push(["", "_r115_b16_e20"], plate)["hold"]
+    assert len(runs) == 2 and all(len(log) == 301 for _, log in runs), [len(log) for _, log in runs]
+    f = tmp_path / "sim_hold_rate800_r115_b16_e20_rigid.json"
+    f.write_text(json.dumps({**json.loads(f.read_text()), "simulator": "mech.sim"}))
+    with pytest.raises(SystemExit, match="rigid model"):
+        plots.load_push(["", "_r115_b16_e20"], plate)
+    # the machine's sway/fast: a file of that name from design/sim.mjs (no simulator) is refused
+    (tmp_path / "mech.json").write_text("{}")
+    for n in ("sway", "fast"):
+        (tmp_path / f"sim_{n}_rate800_skew1.json").write_text(json.dumps({"log": []}))
+    with pytest.raises(SystemExit, match="web/sim, not the machine"):
+        plots.main([str(tmp_path / "figs")])

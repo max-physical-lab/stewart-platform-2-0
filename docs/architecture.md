@@ -18,7 +18,7 @@ cad/simplified.step ──(Shapr3D 匯出, AP242)   cad/camera.step（配件，�
    │  twin/camera.py       相機針孔位姿 + 規格 FOV + 經壓克力折射的視野（rig.json `camera`）
    │  twin/glb.py          OCCT BRepMesh + RWGltf_CafWriter → 一個 GLB，一個 node 對一個 part id
    │  twin/home.py         每腿 home 關節角（web/kin home 分支的移植，測試釘住兩邊相等）
-   │  twin/mass.py         OCCT 體積積分 × 材料密度（twin/materials.json，與 mech/model.py 共用）→ 質量/質心/慣量（佔位值見 simulation.md）
+   │  twin/mass.py         OCCT 體積積分 × 材料密度（twin/materials.py：twin/materials.json 唯一的讀取者，不載入 OCCT，mech/model.py 也用它）→ 質量/質心/慣量（佔位值見 simulation.md）
    │  twin/mjcf.py         MuJoCo 模型：每腿 6R 鏈 + 頂座 weld、home 佈局、STL 網格、eye 相機（docs/simulation.md）
    ▼  twin/build.py        全部算完才寫檔（失敗不會留下 id 不一致的資產）；MJCF 先在暫存目錄編譯並驗閉合
 web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生成物，gitignored，`npm run build`；`host/server.py` 伺服 web/（no-cache）與 /ws（即時模擬機器）、/runs/（錄製）、/api/（頁面的幾何問題：`host/inspect.py`）
@@ -53,7 +53,7 @@ space/（Python 動作空間：主機的安全閘、資產、設計檢查的唯�
 mech/（Python）
    servo_fit.py bench 數據 → 伺服模型擬合 → web/assets/servo.json · plots.py 力學圖（學術格式）
    model.py 質量模型（params.js + massprops.js 的移植：GLB 網格體積積分 × 材料密度、齒輪箱反射慣量；balance/params.py 的驅動參數也出自它）· dynamics.py 閉鏈剛體動力學（dynamics.js 的移植：M、g、h、Jq、FK，對 JS 1e-9）
-   mech.py + bearings.py 傳動力學 → design/out/mech.json · machine.py + sim.py + simsummary.py 腳本跑在模擬機器上（host/ 的整台機器，逐 plant 步讀轉矩）→ design/out/sim_<tag>.json
+   mech.py + bearings.py 傳動力學 → design/out/mech.json · machine.py + sim.py + simsummary.py 腳本跑在模擬機器上（host/ 的整台機器，逐 plant 步讀轉矩）→ design/out/sim_<tag>.json · rigid.py + rigidrun.py 剛體模型（sim.js 的移植，`mech.sim --rigid [--design …]`：設計變體）→ design/out/sim_<tag>[_r…]_rigid.json
 ```
 
 ## 真相源（SoT）

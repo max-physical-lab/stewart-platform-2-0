@@ -3,9 +3,12 @@ tests/test_mech_rigid.py to hold mech/rigid.py to after the JS is gone.
 
     uv run python -m tests.rigid_fixture      (needs node and design/sim.mjs)
 
--> tests/fixtures/rigid_sim.json: the assets' fingerprint (the runs are only
-comparable on the same twin: a rebuild skips the test until re-recorded) and
-per case the JS's stats, q0, saturation and every EVERY-th log row.
+-> tests/fixtures/rigid_sim.json: the twin's fingerprint (the runs are only
+comparable on the same twin: a changed one skips the test until re-recorded) and
+per case the JS's stats, home, q0, saturation and every EVERY-th log row. The
+fingerprint is what a run reads, decoded: the rig, the servo fit, the materials,
+every part's mesh and its catalog id, name and finish (not model.glb's bytes,
+not motion_space.json: the test runs at the recorded home).
 """
 
 from __future__ import annotations
@@ -16,10 +19,11 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import numpy as np
+
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "tests" / "fixtures" / "rigid_sim.json"
-INPUTS = ["web/assets/rig.json", "web/assets/catalog.json", "web/assets/model.glb", "web/assets/servo.json",
-          "web/assets/motion_space.json", "twin/materials.json"]
+INPUTS = ["web/assets/rig.json", "web/assets/servo.json", "twin/materials.json"]  # + model.glb, catalog.json decoded
 # (scenario[:options], design or None): the built twin with delays; a design variant
 # with a push; the trapezoid F5 (acc > 0), a speed cap, J0 and fill on another variant
 CASES = [("heave:rate=800,skew=1", None), ("push:rate=800", "115,16,20"),
@@ -30,10 +34,20 @@ KEYS = ("t", "target", "pose", "q", "qTarget", "qd", "motorTorque", "torqueRange
 
 
 def fingerprint() -> str:
+    from space.scene import load_scene
+
     h = hashlib.sha256()
     for f in INPUTS:
         h.update(f.encode())
-        h.update((ROOT / f).read_bytes())
+        h.update(json.dumps(json.loads((ROOT / f).read_text()), sort_keys=True).encode())
+    s = load_scene()
+    for i in sorted(s.meshes):
+        m = s.meshes[i]
+        h.update(i.encode())
+        h.update(np.ascontiguousarray(m.V, np.float64).tobytes())
+        h.update(np.ascontiguousarray(m.F, np.int64).tobytes())
+    parts = sorted((p["id"], p["name"], p["finish"]) for p in s.catalog["parts"])
+    h.update(json.dumps(parts).encode())
     return h.hexdigest()[:16]
 
 
