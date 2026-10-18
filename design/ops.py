@@ -26,6 +26,7 @@ import re
 import coal
 import numpy as np
 
+from space.bvh import BVHs
 from space.jsjson import number
 from space.scene import Mesh
 from space.tritri import TOUCH, segments
@@ -64,18 +65,7 @@ def shape_of(design: dict, built: dict):
     return {"key": "/".join(f"{b}{number(d[b])}" for b in which), "delta": d} if which else None
 
 
-def bvh(mesh: Mesh, cache: dict):
-    """The mesh's coal BVH, built once (cache: id(mesh) -> (mesh, BVH), space/collide.py's)."""
-    hit = cache.get(id(mesh))
-    if hit and hit[0] is mesh:
-        return hit[1]
-    from space.collide import _bvh  # noqa: PLC0415
-    m = _bvh(mesh.V, mesh.F)
-    cache[id(mesh)] = (mesh, m)
-    return m
-
-
-def drives_overlap(s, rig: dict, cache: dict) -> bool:
+def drives_overlap(s, rig: dict, cache: BVHs) -> bool:
     """Do the static drive parts (motor, gearbox housing) of different legs
     cross (base layouts)? The collider never tests static pairs. Contact as
     the collider counts it: facets that cut each other along a segment of at
@@ -99,7 +89,7 @@ def drives_overlap(s, rig: dict, cache: dict) -> bool:
             if A[0] == B[0] or not ((A[4] <= B[5]).all() and (B[4] <= A[5]).all()):
                 continue
             res = coal.CollisionResult()
-            coal.collide(bvh(A[1], cache), coal.Transform3s(A[2], A[3]), bvh(B[1], cache),
+            coal.collide(cache(A[1])[0], coal.Transform3s(A[2], A[3]), cache(B[1])[0],
                          coal.Transform3s(B[2], B[3]), req, res)
             if not res.isCollision():
                 continue
@@ -120,7 +110,7 @@ class Ops:
 
     def __init__(self, scene):
         self.built, self.ref = built_params(scene.rig), base_layout(scene.rig)
-        self.s0, self.shapes, self.cache = of(scene), {}, {}
+        self.s0, self.shapes, self.cache = of(scene), {}, BVHs()
 
     def shape(self, design: dict):
         sh, e = shape_of(design, self.built), _get(design, "e", self.built["e"])

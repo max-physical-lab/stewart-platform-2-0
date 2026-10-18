@@ -36,11 +36,10 @@ from pathlib import Path
 
 from space.jsjson import stringify
 
-from .cli import design_key, read_results, value_range
+from .cli import OUT, design_key, read_results, value_range
 from .coverage import COVERAGE, directions, evaluate, reclassify
 from .method.poses import reach_poses, task_poses
 
-OUT = Path(__file__).resolve().parent / "out"
 METRICS_PORTED = False  # metrics() below is a stub until design/fullmodel.py lands
 
 
@@ -54,13 +53,14 @@ _W: dict = {}  # a worker's state: scene, joint table, rays, scenes per extensio
 
 
 def _init(opts: dict, reuse) -> None:
+    from space.bvh import BVHs
     from space.limits import Limits
     from space.scene import ASSETS, load_scene
     scene = load_scene()
     table = json.loads((ASSETS / "joint_limits.json").read_text())
     # the built legs' tables serve every variant: e moves only A (unlimited), the plate moves no leg joint
     _W.update(scene=scene, limits=Limits(table, scene.rig), dirs=directions(opts["dirs"], opts["seed"]),
-              opts=opts, reuse=reuse, extended={}, cache={})
+              opts=opts, reuse=reuse, extended={}, cache=BVHs())
 
 
 def run(design: dict) -> dict:
