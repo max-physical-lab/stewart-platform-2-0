@@ -33,8 +33,8 @@ PA = np.array([a for a in range(6) for b in range(a + 1, 6)])  # the mixes' axes
 PB = np.array([b for a in range(6) for b in range(a + 1, 6)])
 MIX = np.array([2 ** -0.5 if (a < 3) == (b < 3) else 0.5 for a, b in zip(PA, PB)])  # on the ball's boundary
 NS = 13 + len(PA)
-FORM = (4.2, 7.5)  # rest's (kappa, lam): 3× every sampled excess of a joint's swing, a body's corner, a pair's
-FORM_REACH = (2.4, 5.2)  # the same for the reach residuals (smooth in their sources: no joint solved from them)
+FORM = (4.2, 7.2)  # rest's (kappa, lam): 3× every sampled excess of a joint's swing, a body's corner, a pair's (4.19, 7.17)
+FORM_REACH = (2.4, 5.8)  # the same for the reach residuals (2.34, 5.77; smooth in their sources: no joint solved from them)
 FLOOR = 1e-9  # a curvature share below this is rounding (rad, mm)
 W = np.vstack([np.zeros(6), np.eye(6), -np.eye(6), np.zeros((len(PA), 6))])  # each state's place in the ball
 W[13 + np.arange(len(PA)), PA] = W[13 + np.arange(len(PA)), PB] = MIX  # (units of e and e/ρ)
