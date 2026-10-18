@@ -80,3 +80,12 @@ test('a page draws its own sliders while the host says the target is its', async
   l.hello(4); // reconnected: a new id (ids only grow), its own last send forgotten
   assert.ok(!l.leads(3));
 });
+
+test('a way out being certified, and a leg folded past its toggle, are said as such', () => {
+  assert.equal(status(frame({ mode: 'move', certifying: { move: [0, 0, 30, 0, 0, 0] } }), { mode: 'move', goal: [0, 0, 30, 0, 0, 0] }).text,
+    'certifying');
+  const folded = { lost: 'leg 4 is folded through the line of the rod', folded: [4], power: { state: 'off', drives: [], fault: null } };
+  const s = status(frame(folded), { mode: 'idle' });
+  assert.equal(s.text, 'leg folded');
+  assert.match(s.say, /leg 4 is folded/);
+});

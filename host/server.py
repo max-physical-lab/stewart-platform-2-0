@@ -30,6 +30,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
+from functools import partial
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -115,7 +116,8 @@ class Session:
             self.live = None
         if self.live is None:
             rig = json.loads((WEB / "assets" / "rig.json").read_text())
-            self.live = await loop.run_in_executor(None, Live, rig, self._emit(loop))
+            live = partial(Live, rig, self._emit(loop), background=True)  # ways out off its thread (host/certify.py)
+            self.live = await loop.run_in_executor(None, live)
             self.live.paused = True  # built paused: join unpauses it
             self.live.start()
 

@@ -153,7 +153,7 @@ def test_a_fast_slider_stream_far_from_home_stays_inside_the_drive_ceiling(rig_j
     motion = host.mode = Motion(rig_json, RATE)
     run = Runner(host, SimMachine(plant, speed=RPM_MAX))
     run.step()
-    plan = motion.move(host.setpoint, TO, 1)
+    plan = motion.move(host.setpoint, TO, 1, run.next)
     t1 = plan.T + 0.3
     cmd = TO.copy()
     for k, (axis, x) in enumerate(jumps):
@@ -171,15 +171,15 @@ def test_motion_hands_over_takes_over_and_refuses_a_move_while_moving(rig_json):
     motion = host.mode = Motion(rig_json, RATE)
     run = Runner(host, SimMachine(plant, speed=RPM_MAX))
     run.step()
-    plan = motion.move(host.setpoint, TO, 0.5)
+    plan = motion.move(host.setpoint, TO, 0.5, run.next)
     run.advance(plan.T / 2)
     with pytest.raises(ValueError, match="still moving"):
-        motion.move(host.setpoint, FROM, 1)
+        motion.move(host.setpoint, FROM, 1, run.next)
     v = plan.rate(motion.t - motion.t0)
     motion.stream(host.setpoint)  # cut short: the filter takes over at the move's speed
     assert motion.plan is None and np.allclose(motion.filter.v, v)
     run.advance(run.t + 0.6)  # brakes, comes back to where it was cut, rests
     assert not motion.filter.moving()
-    plan = motion.move(host.setpoint, FROM, 1)
+    plan = motion.move(host.setpoint, FROM, 1, run.next)
     run.advance(run.t + plan.T + 0.05)  # the move ends: the filter holds its end
     assert motion.plan is None and np.abs(host.setpoint - FROM).max() < 1e-9

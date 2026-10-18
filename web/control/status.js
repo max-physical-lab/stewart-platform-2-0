@@ -23,6 +23,8 @@ export function detail(f) {
 export function status(f, { mode, goal = null, target, settle }) {
   const h = f.host, d = detail(f);
   if (h.power && h.power.state === 'booting') return { ...powerView(h.power), detail: d }; // no reads yet: not lost
+  if (h.lost && h.folded) return { text: 'leg folded', tone: 'alarm', detail: d,
+    say: `${h.lost}. The host holds the cranks and refuses Enable` };
   if (h.lost) return { text: 'pose unknown', tone: 'alarm', detail: d,
     say: `the encoders' crank angles fit no platform pose: the host holds the cranks and refuses Enable (${h.lost})` };
   if (h.power && h.power.state !== 'on') return { ...powerView(h.power), detail: d }; // no mode drives it
@@ -52,6 +54,8 @@ export function status(f, { mode, goal = null, target, settle }) {
   }
   if (h.limit) return { text: 'at the limit', tone: 'hot', detail: d,
     say: `the target is outside the motion space: the host goes as far as it can (${h.limit})` };
+  if (h.certifying) return { text: 'certifying', tone: 'hot', detail: d,
+    say: 'the way out of where it rests, sample by sample on the meshes (seconds): the host holds meanwhile' };
   if (h.move) return { text: `moving ${(100 * h.move.progress).toFixed(0)} %`, tone: 'hot', detail: d,
     say: 'minimum-jerk move: zero speed and acceleration at both ends, timed by the busiest drive' };
   if (goal && near(h.pose, goal)) return { text: 'at target', tone: 'fine', detail: d,
