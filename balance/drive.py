@@ -17,6 +17,10 @@ F5 starting `dead` after it: dead = TD_MIN − the F5's wire time, so an F5
 acts 1.7–2.7 ms after it is sent, by the tick's phase (K7: 1.7–2.8 ms per
 leg; the second on a bus 0.24 ms later). The lumped fit's td (1.67 ms) is
 its lower end: the fit saw one phase (ASSUMED split: the bench saw the sum).
+Frames wait to be served in an RX FIFO of RX_DEPTH (6: the bench served 6
+in order, deeper untested; ASSUMED the cap): one arriving at a full FIFO
+is lost (the newest, as bxCAN/FDCAN do without overwrite; `dropped`),
+acked on the wire and unseen by the drive (it feeds no 0x98: ASSUMED).
 - F5 `f5`: absolute target. Dropped while tripped (prot §3); while
   disabled by F3 0 it is dropped too (ASSUMED: only the tripped case is
   measured).
@@ -77,6 +81,8 @@ SERVICE = 0.65e-3  # s, median reply: when a non-motion command acts (id3 §3)
 TICK = 0.995e-3  # s, the drive's command tick (servo42d-model §1)
 WRITE = 5.4e-3 - SERVICE  # s from a 0x9D write served to its reply: send → reply 5.4 ms as measured
 # (servo42d-model §1: flash, presumably), less a normal reply's 0.65 ms (ASSUMED split: the bench saw the sum)
+RX_DEPTH = 6  # frames waiting to be served at most (ASSUMED: the least the bench allows, K1: 6 deep all served
+# in order, deeper untested; the manual states none)
 TD_MIN = 1.7e-3  # s, an F5's least delay from its send (servo42d-model K7)
 BRAKE = 0.1  # s, F7 to a stop (id3 §2)
 AT_TARGET = 200 / 65535 * 2 * math.pi  # rad, the 0x95 band (default 200)
@@ -91,7 +97,8 @@ class Drive:
         if clock:
             self.period, self.next_tick = clock[0], clock[1]
             self.dead = TD_MIN - F5_TX
-        self.rx: deque = deque()  # clocked: (t arrived, n, f5?, fn(θ)) not served yet
+        self.rx: deque = deque()  # clocked: (t arrived, n, f5?, fn(θ)) not served yet, RX_DEPTH at most
+        self.dropped = 0  # clocked: frames lost to a full RX FIFO
         self.served = 0.0  # clocked: the tick the last request was served at
         self.busy = -math.inf  # clocked: writing its flash until then (a 0x9D): serves nothing
         self.abs0 = abs0  # rad: the magnet's angle at pose 0 (0x35 = (θ + abs0) mod 2π)
@@ -109,6 +116,9 @@ class Drive:
 
     # ---- commands ----
     def _send(self, t: float, delay: float, fn, f5: bool = False) -> None:
+        if self.clock and len(self.rx) >= RX_DEPTH:  # full: the newest is lost, unseen (acked on the wire)
+            self.dropped += 1
+            return
         self.n += 1
         if self.clock:
             self.rx.append((t, self.n, f5, fn))

@@ -220,6 +220,7 @@ def test_over_three_can_buses_it_boots_drives_and_loads_each_bus_46_percent():
     for log in seen:  # each read its own frame: a 2-byte request, answered by 0x31 (8 bytes) or a flag (3)
         rate = {n: sum(1 for _, k in log if k == n) / (p.t - t0) for n in (2, 3)}
         assert rate[2] == pytest.approx(200, rel=0.03) and rate[3] == pytest.approx(200 / 3, rel=0.05)
+    assert not any(dv.dropped for dv in p.drives)  # 900 frames/s against a tick of 1005: no backlog, no loss (C1)
     assert np.abs(p.pose()).max() < 0.05 and np.isnan(fw.asked).sum() >= 4  # home; requests answered
     z = p.pose()[2]
     run.machine.power("release")

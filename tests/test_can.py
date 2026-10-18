@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from balance.can import F5_TX, Bus, frame_time
-from balance.drive import TD_MIN, TICK, WRITE, Drive
+from balance.drive import RX_DEPTH, TD_MIN, TICK, WRITE, Drive
 from balance.servo import load
 
 P, _ = load()
@@ -55,6 +55,18 @@ def test_one_frame_per_tick_reads_included():
     _run(d, 0.0, 4e-3)
     assert served == pytest.approx([0.5e-3, 0.5e-3 + TICK, 0.5e-3 + 2 * TICK])
     assert d.heard == 0.0  # 0x98 fed when they arrived
+
+
+def test_a_flood_fills_the_rx_fifo_and_the_newest_frames_are_lost():
+    d = _drive(0.5e-3)
+    served = []
+    for k in range(10):  # ten requests in before its first tick (a burst the drive cannot keep up with)
+        d.request(0.0, lambda ts, k=k: served.append(k))
+    _run(d, 0.0, 12e-3)
+    assert served == list(range(RX_DEPTH)) and d.dropped == 10 - RX_DEPTH  # the first six, in order
+    d.request(12e-3, lambda ts: served.append("after"))  # drained: heard again
+    _run(d, 12e-3, 14e-3)
+    assert served[-1] == "after" and d.dropped == 10 - RX_DEPTH
 
 
 def test_nothing_is_served_while_deaf_after_0x3d_and_then_in_order():
