@@ -7,22 +7,14 @@ import numpy as np
 import pytest
 
 from balance import plant as P
-from balance.bank import DriveBank
 from balance.plant import Plant
-from balance.stepper import Stepper
 
 
 def _pair(clocks):
-    ref, fast = Plant("golf", clocks=clocks), Plant("golf", clocks=clocks)
+    ref, fast = Plant("golf", clocks=clocks, fast=False), Plant("golf", clocks=clocks)
     for p in (ref, fast):
-        if p.riders:  # posed from Python each step: not the kernel's (they go with the native gimbals)
-            p.riders.n = 0
         p.place_ball((12.0, -7.0), 0.5, (40.0, 0.0, 0.0))
-    bank = DriveBank(fast.servo_p, None, np.zeros(fast.n), clocks, n=fast.n)
-    for v in bank.views:
-        v.enabled = True
-    fast.drives = bank.views
-    return ref, fast, Stepper(fast, bank, (P.DETENT, P.DETENTS, P.FRICTION, P.OMEGA_C))
+    return ref, fast
 
 
 def _bits(a, b) -> bool:
@@ -31,10 +23,10 @@ def _bits(a, b) -> bool:
 
 @pytest.mark.parametrize("clocked", [False, True])
 def test_stepper_matches_plant_step(clocked, monkeypatch):
-    monkeypatch.setattr(P, "FRICTION", 2e-3)  # a placeholder 0: nonzero, so the passive torque counts
+    monkeypatch.setattr(P, "FRICTION", 2e-3)  # placeholders 0: nonzero, so the passive torque counts (read at Plant())
     monkeypatch.setattr(P, "DETENT", 1e-3)
     clocks = [(0.995e-3 * (1 + 0.003 * i), 0.15e-3 * i) for i in range(6)] if clocked else None
-    ref, fast, st = _pair(clocks)
+    ref, fast = _pair(clocks)
     rng = np.random.default_rng(4)
     s, chunks = 0, 0
     while s < 6000:
@@ -53,7 +45,7 @@ def test_stepper_matches_plant_step(clocked, monkeypatch):
         n = min(n, 13 - s % 13)
         for _ in range(n):
             ref.step()
-        fast.s = st.run(fast.s, fast.s + n)
+        fast.run(fast.s + n)
         s += n
         chunks += 1
         for name in ("qpos", "qvel", "ctrl", "qfrc_applied", "xfrc_applied"):
