@@ -215,8 +215,9 @@ def make_app(prewarm: bool = False) -> web.Application:
 
 def main() -> None:
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8710
-    print(f"serving {WEB} at http://127.0.0.1:{port}/ (control: /control.html, replay: /replay.html)", flush=True)
-    web.run_app(make_app(prewarm=True), host="127.0.0.1", port=port, print=None)
+    host = sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1"  # felix's deploy binds its Tailscale address
+    print(f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html)", flush=True)
+    web.run_app(make_app(prewarm=True), host=host, port=port, print=None)
 
 
 if __name__ == "__main__":

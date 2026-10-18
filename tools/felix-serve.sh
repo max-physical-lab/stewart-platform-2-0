@@ -1,7 +1,8 @@
 #!/bin/sh
 # sh tools/felix-serve.sh [ref] [port]: the host (host/server.py) of a commit
 # served from felix, the always-on Mac, through an ssh tunnel: the page is
-# http://localhost:<port>/control.html here (default 8730). The live session
+# http://localhost:<port>/control.html here (default 8731; the deployed main,
+# tools/felix-deploy.sh, is on 8730). The live session
 # runs at felix's speed, not this laptop's (on battery in Low Power Mode,
 # oscar ran a plant step 2.7× slower: 137 vs 55 µs). The checkout, venv and
 # build products (web/assets, cad/out: this working tree's) are set up as
@@ -11,7 +12,7 @@ set -eu
 (set -o pipefail) 2>/dev/null && set -o pipefail  # a failed tar is a failure
 cd "$(dirname "$0")/.."  # launch.json runs it from anywhere
 ref=$(git rev-parse --verify "${1:-HEAD}^{commit}")
-port=${2:-8730}
+port=${2:-8731}
 top=$(git rev-parse --show-toplevel)
 felix=chenliangyu@100.118.39.104
 repo=project/stewart-platform-2-0
