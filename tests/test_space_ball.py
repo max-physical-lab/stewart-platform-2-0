@@ -105,3 +105,13 @@ def test_the_screen_s_gap_is_the_slab_s_first_value(tw):
         ax = rng.normal(size=3)
         ax /= np.linalg.norm(ax)
         assert nbscreen.gap(D.H, D.off, i, k, ax, R[0], t[0], np.empty(3)) == nb.slab(D.H, D.off, i, k, ax, R, t, 0.2)[0]
+
+
+def test_the_solves_residuals_are_reachs_where_legs_fail_too(tw):
+    """Poses out to where legs leave their reach (−inf past the first
+    residual that fails): the attempt's res is reach.residuals', bit for bit."""
+    P, rng = _at(tw, POSES[1]), np.random.default_rng(5)
+    poses = P.last() + rng.normal(0, 1, (400, 6)) * [60, 60, 60, 25, 25, 40]
+    res, want = P._attempt(poses, P.qs, P.branches)[1]["res"], reach.residuals(P, poses)
+    assert np.array_equal(res, want)
+    assert (want == -np.inf).any() and (want[..., 0] < 0).any() and np.isfinite(want).all(-1).any()  # every way taken

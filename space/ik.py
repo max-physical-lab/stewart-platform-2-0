@@ -188,7 +188,8 @@ def solve_leg(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, 
     returns (ok, branch taken ±1, flip: the other branch was nearer).
     work: scratch (_work()). res (3, filled): space/reach.py's residuals on
     the branch taken — the crank's reach h − |k|, the lower pair's and the
-    gimbal's discriminants + G2_TOL; −inf past the first that fails."""
+    gimbal's discriminants + G2_TOL; −inf past the first that fails (reach's
+    own bits on branch ±1 and a finite prev)."""
     S, G, A, B, M, R, t, qq = work
     q[:] = prev
     res[0], res[1], res[2] = -math.inf, -math.inf, -math.inf
