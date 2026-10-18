@@ -1,5 +1,5 @@
 """mech/rigid.py (the rigid model, mech.sim --rigid) against design/sim.mjs,
-recorded in tests/fixtures/rigid_sim.json (tests/rigid_fixture.py): the test
+recorded in tests/fixtures/js_rigid_sim.json (tests/frozen.py): the test
 outlives the JS. Plus web/sim's own checks of the model (tests/sim.test.mjs)."""
 
 import json
@@ -15,7 +15,7 @@ from mech.rigidrun import design_of, leg_delays, run, scene_of
 from mech.model import mech_model
 from space.platform import Platform
 from space.scene import load_scene
-from tests.rigid_fixture import FIXTURE, fingerprint
+from tests.frozen import MATERIALS, RIG, SERVO, TWIN, frozen
 
 # measured on the built twin: <= 1.6e-11 of each quantity's scale (gravity 8.9e-11, h 1.3e-7);
 # a design variant <= 1.1e-7 (the JS moves its meshes in float32, design/variant.py exactly)
@@ -30,12 +30,7 @@ CHATTER = {"qd": 2e-3, "velocityTorque": 2e-3, "motorTorque": 5e-2, "torqueRange
 
 @pytest.fixture(scope="module")
 def recorded() -> dict:
-    data = json.loads(FIXTURE.read_text())
-    if data["fingerprint"] != fingerprint():
-        pytest.skip(f"the assets changed since {FIXTURE.name} was recorded ({data['fingerprint']} vs "
-                    f"{fingerprint()}): re-record with `uv run python -m tests.rigid_fixture` while design/sim.mjs "
-                    "exists, or drop the case")
-    return data
+    return frozen("js_rigid_sim", [RIG, SERVO, MATERIALS, TWIN])
 
 
 @pytest.mark.parametrize("case", range(3))

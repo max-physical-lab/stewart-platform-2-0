@@ -1,14 +1,15 @@
-"""mech/mech.py against design/mech.mjs: the same mech.json numbers on the built twin."""
+"""mech/mech.py against design/mech.mjs: the same mech.json numbers on the built twin
+(the JS's, recorded: tests/fixtures/js_mech.json, tests/frozen.py)."""
 
 import json
-import subprocess
 
 import numpy as np
 import pytest
 
 from mech.mech import mech_json
 from space.jsjson import stringify
-from tests.conftest import ROOT, _built
+from tests.conftest import _built
+from tests.frozen import LIMITS, MATERIALS, RIG, SERVO, TWIN, frozen
 
 
 def _walk(a, b, path=""):
@@ -28,9 +29,8 @@ def _walk(a, b, path=""):
 @pytest.fixture(scope="module")
 def both():
     _built("joint_limits.json", "npm run limits")
-    out = subprocess.run(["node", str(ROOT / "design" / "mech.mjs"), "--stdout"], capture_output=True, text=True)
-    assert not out.returncode, out.stderr
-    return json.loads(stringify(mech_json())), json.loads(out.stdout)
+    js = frozen("js_mech", [RIG, SERVO, MATERIALS, LIMITS, TWIN])
+    return json.loads(stringify(mech_json())), js
 
 
 def test_mech_json_matches_js(both):
