@@ -7,6 +7,7 @@
 - 第二代 Stewart 平台，**機構重新設計、從零開發**。現階段的產出：用 Shapr3D 匯出的 STEP 建立可動的數位分身（Python CAD pipeline + three.js viewer：agent 的唯讀頁與使用者的操作頁 + closed-form IK）。
 - **跟 1.0 沒有程式碼相依**。1.0 = `~/project/stewart-platform`（GitHub `MaxChen228/stewart-platform`：ESP32 韌體、Node server、sysid）。**預設不讀 1.0**：必要的硬體、協議知識、實機教訓都已經搬到 [`docs/hardware/`](docs/hardware/README.md)。只有在這裡查不到時才回 1.0 查，查到後把結論補進 2.0 文檔。
 - **不要照搬 1.0 的程式或常數**。1.0 是 6-RSS 直驅、曲柄 73 mm；2.0 有減速箱、腿部是 R-U-S、曲柄 68.8 mm。所有幾何一律從 CAD 量。
+- **馬達已定：MKS SERVO42D**（使用者 2026-10-18 定案，不採用 42ES；減速比 16 由 `cad/full_gearbox.step` 定）。模擬一律用 42D 的實測擬合模型。
 - MANIFEST：`stewart-platform-2-0`，state=dev，managed_on=main（oscar），category=hardware。
 
 ## 鐵律
@@ -88,7 +89,7 @@ uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]   # 力學圖（學
 
 ## 待使用者決定（只有這類才問）
 
-馬達型號（42D 或 42ES；減速比已由 `cad/full_gearbox.step` 定為 16）、控制器選型、CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（目前假設 ±25 mm、傾斜 ±15°、yaw ±20°，以零位為中心；要不要改以 home 為中心、連帶重選頂板）、是否把頂板新設計（`cad/out/moving_plate.step`）匯回 Shapr3D、相機板在 CAD 中沒有固定件（PCB 頂面距 center_ring 底 1.0 mm）、相機鏡頭 102° 是對角還是水平、相機板的安裝方向（決定 4:3 長邊朝哪個方向）、操作誤差 E（`web/motion/error.js` `ERR`：目前 1.5 mm、ρ 150，取模擬追蹤誤差；實機要加歸零殘差，量到再定）。其餘技術選型、實作細節，自己依最佳實踐決定，事後簡報。
+控制器選型、CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（目前假設 ±25 mm、傾斜 ±15°、yaw ±20°，以零位為中心；要不要改以 home 為中心、連帶重選頂板）、是否把頂板新設計（`cad/out/moving_plate.step`）匯回 Shapr3D、相機板在 CAD 中沒有固定件（PCB 頂面距 center_ring 底 1.0 mm）、相機鏡頭 102° 是對角還是水平、相機板的安裝方向（決定 4:3 長邊朝哪個方向）、操作誤差 E（`web/motion/error.js` `ERR`：目前 1.5 mm、ρ 150，取模擬追蹤誤差；實機要加歸零殘差，量到再定）。其餘技術選型、實作細節，自己依最佳實踐決定，事後簡報。
 
 ## 文檔地圖
 
