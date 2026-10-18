@@ -32,6 +32,7 @@ PB = np.array([b for a in range(6) for b in range(a + 1, 6)])
 MIX = np.array([2 ** -0.5 if (a < 3) == (b < 3) else 0.5 for a, b in zip(PA, PB)])  # on the ball's boundary
 NS = 13 + len(PA)
 KAPPA = 2.0  # past the quadratic (rest): 3× the least that covers every joint's swing sampled on the 39 tasks' balls
+FLOOR = 1e-9  # a curvature share below this is rounding (rad, mm)
 W = np.vstack([np.zeros(6), np.eye(6), -np.eye(6), np.zeros((len(PA), 6))])  # each state's place in the ball
 W[13 + np.arange(len(PA)), PA] = W[13 + np.arange(len(PA)), PB] = MIX  # (units of e and e/ρ)
 
@@ -56,21 +57,27 @@ def sigma(g, lo):
 
 @njit(inline="always")
 def ratio(lin, quad):
-    """How fast a quantity's series over the ball shrinks: r = quad / (lin / 2)
-    (an analytic function, its nearest singularity about 1/r ball radii
-    away); a cone (no slope, all curvature) -> inf."""
-    return 0.0 if quad == 0 else 2 * quad / lin if lin > 0 else math.inf
+    """How fast a quantity's series over the ball shrinks: r = quad / (lin / 2),
+    the second term over the first; a cone (no slope, all curvature) -> inf;
+    a curvature under FLOOR (rounding) -> 0. An estimate: a source whose
+    third order outweighs its second (odd, e.g. acos near the crank's dead
+    center) reads low — there the reach residuals (space/reach.py) stop it."""
+    return 0.0 if quad <= FLOOR else 2 * quad / lin if lin > 0 else math.inf
 
 
 @njit(inline="always")
 def rest(lin, quad, r):
     """All but the slope of a quantity's change over the ball whose source
     (its leg's joints: space/error.py slack) shrinks by r per order: its
-    curvature's share quad, then the terms past it, KAPPA·(lin·r + 2·quad)·r²/(1 − r)
-    (each the last times r: the slope carried through the joints' own
-    curvature and on, as the curvature); r ≥ 1 (a singularity within the
-    ball) -> inf."""
-    return quad + KAPPA * (lin * r + 2 * quad) * r * r / (1 - r) if r < 1 else math.inf
+    curvature's share quad, then the terms past it — at least a geometric
+    series from the third, (lin·r/2 + quad)·r/(1 − r) (the slope carried
+    through the source's curvature, and the quantity's own), and the fitted
+    form 2·KAPPA·r times that where it is larger (r > 1/(2·KAPPA): the
+    joints' sampled third order outgrows the geometric one near a
+    singularity); r ≥ 1 (a singularity within the ball) -> inf."""
+    if r >= 1:
+        return math.inf
+    return quad + (lin * r / 2 + quad) * r / (1 - r) * max(1.0, 2 * KAPPA * r)
 
 
 @njit(inline="always")

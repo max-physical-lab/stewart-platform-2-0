@@ -14,7 +14,7 @@ import pytest
 
 from space import nbfall, nbtree
 from space.nbtri import tri_tri
-from space.error import ERR, extremes, slack
+from space.error import ERR, extremes, slack, states
 from space.kin import wrap
 from space.nbgeom import lowest
 from space.oracle import ball, fib
@@ -216,4 +216,5 @@ def test_a_leg_leaving_its_reach_between_the_extremes_stops_the_slack():
             hi = mid
     P.restore(s0)
     assert ext_ok() and not ball_ok(), f"x {lo:.3f}: the extremes' edge, where the ball should not solve"
+    assert all(r.ok for r in P.solve_many(states(P.last(), P.center, ERR)))  # so the stop is the residuals' fall
     assert slack(P, ERR)["stop"]["type"] == "reach"

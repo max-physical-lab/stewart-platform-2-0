@@ -59,6 +59,7 @@ class Report:
 class Platform:
     def __init__(self, rig: dict):
         self.legs = Legs(rig)
+        self.joints = [[j["name"] for j in g["joints"]] for g in rig["legs"]]  # A Rc R1 Rr R2 R3, each leg
         self.center = np.array(rig["platform"]["center"], float)
         self.home = _T(rig["platform"]["home"])
         M = [_T(g["mount"]) for g in rig["legs"]]

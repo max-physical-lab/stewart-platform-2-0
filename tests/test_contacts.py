@@ -189,23 +189,41 @@ def test_a_rider_turns_with_its_joint(model, riders, rig_json, catalog_json, glb
                 assert outside(model, geom.name, (world - tb) @ Rb).max() <= TOL_MM * MM, (g["index"], names[pid])
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "known model defect (docs/simulation.md): at the certified pose (54.787, 1.573, -23.698, -18.716, 3.531, "
-    "-32.875) px_rod_yoke0 × px_rod_yoke1 are 0.19 mm apart while their meshes are ≥ 1.5 mm apart: a rider "
-    "proxy is the yoke and its half-turn, so it acts inside the margin where the parts do not (a phantom "
-    "contact force, unreal physics); native gimbal bodies (rod_yoke on Rr, fork on R3) remove it"))
-def test_pairs_stay_apart_where_the_motion_space_reaches(model, riders, rig_json, motion_space_json):
+RIDER = ("px_rod_yoke", "px_fork")  # proxies re-posed about their joint (twin/proxies.py rider)
+
+
+@pytest.fixture(scope="module")
+def reached(model, riders, rig_json, motion_space_json):
     """Zero, home and every pose the motion space certified (the extents among
-    them): no declared pair is in contact (a pair acts within its margin), so
-    commanded motion never meets the proxies."""
+    them) -> [(pose, the proxies' contacts there: (a, b, dist mm))]."""
     poses = [[0.0] * 6, motion_space_json["home"]["pose"]] + [c["pose"] for c in motion_space_json["certified"]]
-    d = mujoco.MjData(model)
+    d, out = mujoco.MjData(model), []
     for pose, at in zip(poses, place(poses)):
         assert at["ok"], pose
         _set(model, d, riders, at, np.asarray(rig_json["platform"]["center"], float))
         names = [(model.geom(d.contact[c].geom1).name, model.geom(d.contact[c].geom2).name, d.contact[c].dist / MM)
                  for c in range(d.ncon)]
-        assert not [n for n in names if n[0].startswith("px_") or n[1].startswith("px_")], (pose, names)
+        out.append((pose, [n for n in names if n[0].startswith("px_") or n[1].startswith("px_")]))
+    return out
+
+
+def test_pairs_stay_apart_where_the_motion_space_reaches(reached):
+    """No declared pair is in contact (a pair acts within its margin) where
+    the motion space reaches, so commanded motion never meets the proxies;
+    two riders together are the next test's."""
+    for pose, near in reached:
+        assert not [n for n in near if not (n[0].startswith(RIDER) and n[1].startswith(RIDER))], (pose, near)
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "known model defect (docs/simulation.md): at the certified pose (54.787, 1.573, -23.698, -18.716, 3.531, "
+    "-32.875) px_rod_yoke0 × px_rod_yoke1 are 0.19 mm apart while their meshes are ≥ 1.5 mm apart: a rider "
+    "proxy is the yoke and its half-turn, so it acts inside the margin where the parts do not (a phantom "
+    "contact force, unreal physics); native gimbal bodies (rod_yoke on Rr, fork on R3) remove it"))
+def test_riders_stay_apart_where_the_motion_space_reaches(reached):
+    """The same for two rider proxies together."""
+    for pose, near in reached:
+        assert not near, (pose, near)
 
 
 @pytest.fixture(scope="module")

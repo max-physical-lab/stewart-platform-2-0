@@ -5,10 +5,10 @@ tolerances near a gimbal lock and the walk's step limits are not bounded) —
 the crank's reach h − |k| (mm: the upper joint's
 circle meets the crank's), then the discriminants of the lower pair (Rc, R1)
 and of the gimbal (Rr, R2) subproblems (dimensionless, + the solver's
-tolerance). space/error.py bounds their fall over the error ball to first
-order, as for any quantity linear in the pose error: a leg whose residual
-can reach 0 inside the ball is out of reach within the error, though the
-twelve extremes all solve.
+tolerance). space/error.py bounds their fall over the error ball as any
+other quantity's (space/nbfall.py): a leg whose residual can reach 0
+inside the ball is out of reach within the error, though every one of
+the ball's states solves.
 """
 
 from __future__ import annotations

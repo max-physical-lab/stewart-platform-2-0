@@ -120,8 +120,8 @@ def test_the_gate():
     assert gate(_doc(), _doc(), tasks, walks) == []
     assert gate(_doc(ext=10 + 2 * SLACK), _doc(), tasks, walks) == []  # farther: the better search
     assert any("extent" in f for f in gate(_doc(ext=10 - 2 * SLACK), _doc(), tasks, walks))
-    no = lambda paths: None  # noqa: E731 — the oracle finds the JS's claim clean
-    bad = lambda paths: "R0: leaves the IK"  # noqa: E731 — it finds the JS's claim failing
+    no = lambda paths, skip: None  # noqa: E731 — the oracle finds the JS's claim clean
+    bad = lambda paths, skip: "R0: leaves the IK"  # noqa: E731 — it finds the JS's claim failing
     assert any("extent" in f for f in gate(_doc(ext=10 - 2 * SLACK), _doc(), tasks, walks, refute=no))
     assert gate(_doc(ext=10 - 2 * SLACK), _doc(), tasks, walks, refute=bad) == []  # the JS's farther pose: wrong
     assert gate(_doc(ext=8, crank=(-70, 100)), _doc(), tasks, walks, refute=bad) == []  # its envelope with it

@@ -1,5 +1,5 @@
 """An independent check of the motion space's certificates: not the walk's
-chain of first-order bounds (space/error.py, space/drift.py, space/probe.py)
+chain of bounds over the ball's states (space/error.py, space/drift.py, space/probe.py)
 but brute force over the real error ball — {translation Δc, rotation θ
 about the plate's rotation center: |Δc| + ρθ ≤ e}, not the cross-polytope
 the twelve extremes span. Its boundary, sampled (ball):
@@ -172,13 +172,14 @@ class Oracle:
         seg = [*task["path"][: walk["reached"] + 1], walk["pose"], task["path"][walk["reached"] + 1]]
         return self.path(seg, step=2.0, skip=walk["reached"])[0]
 
-    def refute(self, paths, end: bool = True):
+    def refute(self, paths, skip=None):
         """The failure on the first of `paths` (polylines from zero) the IK
-        walks, or None (also where none walks: nothing shown). end: only its
-        end is the claim (a pose the JS certified, reached here on a straight
-        line it never claimed); else every point of it."""
+        walks, or None (also where none walks: nothing shown). skip None: only
+        its end is the claim (a pose the JS certified, reached here on a
+        straight line it never claimed); else every point past its first
+        `skip` segments (a cone: the walk from its base, not the way there)."""
         for path in paths:
-            why = self.path(path, end=end)[0]
+            why = self.path(path, end=skip is None, skip=skip or 0)[0]
             if not (why and why.endswith("the path leaves the IK")):
                 return why
         return None

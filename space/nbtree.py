@@ -19,7 +19,8 @@ import math
 import numpy as np
 
 from .ik import njit
-from .nbgeom import NS, _dot, _mtv, _mv, carry, lowest, spin
+from .nbfall import NS, _dot
+from .nbgeom import _mtv, _mv, carry, lowest, spin
 from .nbtri import tri_tri
 
 LEAF = 1  # triangles per leaf

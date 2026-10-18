@@ -74,14 +74,14 @@ def limits_gate(py: dict, js: dict) -> list:
 
 def gate(py: dict, js: dict, tasks: dict, walks: dict, oracle=None, refute=None) -> list:
     """walks: tests/js_certify.mjs's {signature, walks}; oracle(task, walk) ->
-    a failure text or None (where the JS stops short); refute(paths) -> the
-    oracle's failure on the first of the paths (from zero) its IK walks, or
-    None (where the JS claims more)."""
+    a failure text or None (where the JS stops short); refute(paths, skip) ->
+    the oracle's failure on the first of the paths (from zero) its IK walks,
+    or None (where the JS claims more; skip: space/oracle.py refute's)."""
     fails, refuted = [], []
     z = np.zeros(6)
 
-    def refuted_by(what, paths):
-        why = refute(paths) if refute else None
+    def refuted_by(what, paths, skip=None):
+        why = refute(paths, skip) if refute else None
         if why:
             refuted.append(what)
             print(f"  the JS's {what} fails the oracle: {why}")
@@ -124,7 +124,7 @@ def gate(py: dict, js: dict, tasks: dict, walks: dict, oracle=None, refute=None)
             base = np.array([0, 0, bj["z0"], 0, 0, 0], float)
             cone = [[z, base, base + [0, 0, 0, bj["cone"] * np.cos(f), bj["cone"] * np.sin(f), 0]]
                     for f in np.radians(np.arange(0, 360, 15))]
-            short = not any(refuted_by(f"cone {bj['cone']}° at z0 {bj['z0']}", [c]) for c in cone)
+            short = not any(refuted_by(f"cone {bj['cone']}° at z0 {bj['z0']}", [c], 1) for c in cone)
         if short:
             fails.append(f"home base z0 {bp['z0']}: {bp} vs {bj}")
     if hp["pose"] != hj["pose"]:  # a different pick is a tie decided by noise, or a failure

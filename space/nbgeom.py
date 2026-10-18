@@ -15,6 +15,7 @@ import numpy as np
 from .ik import njit
 from .nbfall import NS, _dot, fall, fall3
 
+
 @njit()
 def rot(w, q, R):
     x, y, z = w[0], w[1], w[2]
@@ -208,9 +209,9 @@ def separate(H, off, i, k, R, t, steps):
 def pads(R, t, c, r, rr):
     """Each part's whole sphere carried over the ball (R, t: states×parts×…; rr each one's ratio)."""
     out = np.empty(len(r))
-    f, g, h = np.empty((NS, 3)), np.empty((6, 3)), np.empty((6, 3))
+    f, g, h, Rp, tp = np.empty((NS, 3)), np.empty((6, 3)), np.empty((6, 3)), np.empty((NS, 3, 3)), np.empty((NS, 3))
     for p in range(len(r)):
-        Rp, tp = np.ascontiguousarray(R[:, p]), np.ascontiguousarray(t[:, p])
+        Rp[:], tp[:] = R[:, p], t[:, p]
         out[p] = carry(Rp, tp, c[p], r[p], spin(Rp, f, g, h, rr[p]), f, g, h, rr[p])
     return out
 

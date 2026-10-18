@@ -25,7 +25,6 @@ import numpy as np
 from . import ik, nbfall, reach
 from .kin import euler_of, pose_T, rot, wrap
 
-JOINTS = ("A", "Rc", "R1", "Rr", "R2", "R3")  # each leg's chain (space/kin.py)
 ERR = MappingProxyType({"e": 1.5, "rho": 150})  # tracking measured in the sim (0.9–1.5 mm at a 12° balance tilt)
 
 
@@ -91,11 +90,11 @@ def slack(P, err: dict) -> dict:
     past second order for everything the leg carries. P is left as it was."""
     q0, X = P.last_q(), states(P.last(), P.center, err)
     ball = P.solve_many(X)
-    for r in ball:
-        if not r.ok:
-            legs = [i for i, ok in enumerate(r.legs_ok) if not ok]
-            return {"stop": {"type": "branch" if r.jump.any() else "reach", "legs": legs, "within": err["e"]}}
-    d = wrap(np.stack([r.q for r in ball]) - q0)  # 27×6×6
+    for rep in ball:
+        if not rep.ok:
+            legs = [i for i, ok in enumerate(rep.legs_ok) if not ok]
+            return {"stop": {"type": "branch" if rep.jump.any() else "reach", "legs": legs, "within": err["e"]}}
+    d = wrap(np.stack([rep.q for rep in ball]) - q0)  # 27×6×6
     c = curves(np.zeros_like(q0), d)
     r = c[..., 2].max(1)
     r0, rx = reach.residuals(P, P.last()[None])[0], reach.residuals(P, X)
@@ -105,5 +104,5 @@ def slack(P, err: dict) -> dict:
     if (r >= 1).any():
         leg = int(np.argmax(r))
         return {"stop": {"type": "singular", "legs": np.flatnonzero(r >= 1).tolist(), "within": err["e"],
-                         "joint": f"L{leg} {JOINTS[int(np.argmax(c[leg, :, 2]))]}"}}
+                         "joint": f"L{leg} {P.joints[leg][int(np.argmax(c[leg, :, 2]))]}"}}
     return {"ball": ball, "dq": fall(np.zeros_like(q0), d, r[:, None]), "ratio": r}
