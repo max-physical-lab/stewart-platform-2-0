@@ -32,9 +32,9 @@ npm run space     # 背景跑（felix 6 workers：極值與 home ~30 min（JS �
 npm run reach -- 0,-60,0,0,0,0   # `python -m space reach`，~6 s：從零位直線走向這個姿態：停在哪、被誰擋，再列出從那裡各軸的可行區間；預設是機器的動作空間（操作誤差球，`ERR`），--no-err 是設計幾何，--kinematic 只算 IK 與表（含誤差的關節餘量）
 npm test          # pytest + node --test
 npm run collide -- 0,0,0,0,0,0   # `python -m space collide`：任意姿態的碰撞報告（零件名、種類、間隙；`cad` = CAD 擺位）
-npm run study -- --r 90:120:10 --beta 8:16:1 --e 5:20:5   # 設計掃描（背景跑）：碰撞覆蓋 ~5 s/設計（32 條射線；212 條、refine 6 單執行緒約 30 s，5 個 worker 並行時每設計約 1–1.5 min）+ 全模型指標 ~1 s/設計；e 是總延伸（建好的 rig 已含 rig.crank_extension，不能小於它）；--radius 指定頂板規格半徑（預設最小圓盤）；--reuse 重用同射線的覆蓋；旗標見 design/study.mjs 檔頭
-node design/threshold.mjs home_scan.json --e 5,10 --r 100:130:5   # 每個 (e, r) 的最小無碰撞 β（先用 study --home-only 1 掃 home；背景跑）
-node design/select.mjs a.json b.jsonl --threshold threshold.json --json select.json   # 合併 study → 門檻設計依 Q = J·s_min² 排序（--tie 0.02 內取較剛者）、Pareto；plot_study --select 畫圖（含 study_ridge）
+npm run study -- --r 90:120:10 --beta 8:16:1 --e 5:20:5   # 設計掃描（Python，背景跑）：碰撞覆蓋 ~2–3 s CPU/設計（32 條射線、refine 3；212 條、refine 6 約 12 s；每個 worker 第一個設計另加 ~3 s 建 BVH；JS 版 3–5 倍慢）+ 全模型指標 ~1 s/設計；e 是總延伸（建好的 rig 已含 rig.crank_extension，不能小於它）；--radius 指定頂板規格半徑（預設最小圓盤）；--reuse 重用同射線的覆蓋（JS 或 Python 的結果都可）；旗標見 design/study.py 檔頭
+uv run python -m design.threshold home_scan.json --e 5,10 --r 100:130:5   # 每個 (e, r) 的最小無碰撞 β（先用 study --home-only 1 掃 home；背景跑）
+uv run python -m design.select a.json b.jsonl --threshold threshold.json --json select.json   # 合併 study → 門檻設計依 Q = J·s_min² 排序（--tie 0.02 內取較剛者）、Pareto；plot_study --select 畫圖（含 study_ridge）
 uv run python -m design.run design/studies/plate-e5.json [--workers n]   # 規格驅動的設計研究（背景跑；取代上三行的手工流程；JS 版 design/run.mjs 只留作 parity 對照）：一個 JSON 定變數／格點／任務盒／保真度／決策規則 → design/out/studies/<name>-<hash>/；評估快取跨研究重用；一維 fibonacci、多維 funnel；方法與運算子（r β e crank rod γ ρ scale）見 docs/mechanics.md §7
 uv run python -m design.plot_method <out> --line <study dir> [--before <dir>] [--funnel <dir>] [--prefix N]   # 研究方法圖（學術格式）
 uv run python -m twin.drawing [plate.step] [-o out.pdf]   # 頂板 1:1 切割圖（build 會自動輸出 cad/out/moving_plate.pdf）；與手繪 CAD 頂板圖對照的測試在 tests/test_drawing.py
