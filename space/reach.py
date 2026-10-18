@@ -1,6 +1,8 @@
 """How far each leg is from leaving its IK (space/ik.py solve_leg): the three
 conditions a leg's solve needs, as residuals that are ≥ 0 where it solves
-and smooth in the pose — the crank's reach h − |k| (mm: the upper joint's
+and smooth in the pose (necessary for a solve, not sufficient: the closure
+tolerances near a gimbal lock and the walk's step limits are not bounded) —
+the crank's reach h − |k| (mm: the upper joint's
 circle meets the crank's), then the discriminants of the lower pair (Rc, R1)
 and of the gimbal (Rr, R2) subproblems (dimensionless, + the solver's
 tolerance). space/error.py bounds their fall over the error ball to first
@@ -16,9 +18,7 @@ import math
 import numpy as np
 
 from . import ik
-from .ik import _add, _cross, _dot, _mtm, _mtv, _mv, _rot, _sc, _sub, _wrap, forward, njit
-
-G2_TOL = 1e-9  # ik._pk2_nearest's: g2 ≥ −G2_TOL solves
+from .ik import G2_TOL, _add, _cross, _dot, _mtm, _mtv, _mv, _rot, _sc, _sub, _wrap, forward, njit
 
 
 @njit()

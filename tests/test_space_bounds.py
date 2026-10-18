@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from space import nbtree
+from space.nbtri import tri_tri
 from space.error import ERR, extremes, slack
 from space.nbgeom import lowest
 from space.oracle import ball, fib
@@ -97,6 +98,26 @@ def _ball_distance(e, rho, n=60):
         coal.distance(a, coal.Transform3s(), b, coal.Transform3s(S, C - S @ C + dc), req, res)
         out.append(res.min_distance)
     return min(out)
+
+
+def test_two_triangles_closest_points_are_coals():
+    """nbtri.tri_tri: the direction between two triangles' closest points; the
+    slab along it is their distance where apart (coal), ≤ 0 where they cross."""
+    rng = np.random.default_rng(3)
+    for _ in range(2000):
+        A, B = rng.normal(size=(3, 3)) * 3, rng.normal(size=(3, 3)) * 3 + rng.normal(size=3) * 4
+        n = np.empty(3)
+        ok = tri_tri(A, B, n)
+        res = coal.DistanceResult()
+        coal.distance(_bvh(A, np.array([[0, 1, 2]])), coal.Transform3s(), _bvh(B, np.array([[0, 1, 2]])),
+                      coal.Transform3s(), coal.DistanceRequest(), res)
+        if not ok:
+            assert res.min_distance <= 1e-9
+            continue
+        gap = (A @ n).min() - (B @ n).max()
+        assert gap <= max(res.min_distance, 0) + 1e-9
+        if res.min_distance > 1e-6:
+            assert gap == pytest.approx(res.min_distance, abs=1e-9)
 
 
 def _least(e, rho, base):

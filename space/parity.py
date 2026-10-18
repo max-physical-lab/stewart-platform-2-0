@@ -7,15 +7,14 @@ walks of the Python tasks' certified paths (tests/js_certify.mjs).
 
   signature  equal
   certified  every Python task's path walked by the JS from zero at the
-             certify step. The JS's error-ball bound is looser (its pieces and
-             spheres), so it may stop short: where it does, the oracle below
-             must find the pair it names clear, or the gate fails
-  oracle     (the slow part: the space in this process) at the segment where
-             the JS stopped, the named pair's exact distance at 41 points ×
-             412 poses of the error ball (its 12 extremes and convex mixes)
-             is at least its base (margin; 0 for a self pair); at every task's
-             final pose, the full exact check (every pair, the joint tables)
-             at the pose and its 12 extremes is clean
+             certify step. The JS's bounds differ (looser pieces and spheres,
+             first order at the extremes only), so it may stop short: where
+             it does, the oracle below must find that segment clean
+  oracle     (the slow part: the space in this process; space/oracle.py)
+             from the JS's stop to the path's next point, every 2 mm/deg, the
+             real ball's boundary (3 × 200 samples and the 12 extremes): the
+             IK and the full exact check (every pair, the joint tables) clean
+             at each; at every task's path vertex the same, 3 × 600 at its end
   extents    each a lower bound, so Python's at least the JS's (less SLACK),
              or the oracle refutes the JS's pose (its bounds were first order
              at the twelve extremes only: a leg leaving its reach, or the
@@ -25,7 +24,8 @@ walks of the Python tasks' certified paths (tests/js_certify.mjs).
              JS's (less CONE, AREA), or the oracle refutes the JS's cone there
              (every direction walked to it)
   crank      the ctrlrange holds every angle the JS certified, unless one of
-             its extents was refuted (its poses are the envelope's)
+             its extents was refuted (its poses are the envelope's; which leg's
+             angles came from which pose the JS does not record, so any)
   limits     the two joint_limits.json equal in every value but the partner
              tables' centers (midpoints of a free range, from rotations in
              another float order), which agree to CENTER
@@ -120,7 +120,7 @@ def gate(py: dict, js: dict, tasks: dict, walks: dict, oracle=None, refute=None)
     for bp, bj in zip(hp["bases"], hj["bases"]):  # cone and area are walks' stops: lower bounds, as the extents
         short = ("cone" in bp) != ("cone" in bj) or "cone" in bp and (
             bp["cone"] < bj["cone"] - CONE or bp["area"] < bj["area"] * (1 - AREA))
-        if short and "cone" in bj:
+        if short and "cone" in bj and "cone" in bp:  # a base Python cannot reach is no cone to refute
             base = np.array([0, 0, bj["z0"], 0, 0, 0], float)
             cone = [[z, base, base + [0, 0, 0, bj["cone"] * np.cos(f), bj["cone"] * np.sin(f), 0]]
                     for f in np.radians(np.arange(0, 360, 15))]

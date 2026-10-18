@@ -21,7 +21,9 @@ platform's own IK and checked at their vertices and at points between.
   disputed / final       space/parity.py's: the segment where the JS stopped
                          short of a Python path, a task's final pose
 Sampled, not proven: what it reports is evidence against a bound that was
-wrong, never a certificate.
+wrong, never a certificate. Only the ball's boundary is sampled: a quantity
+linear in the error is least there, but a clearance is not (a part through
+a thin wall can be closest inside the ball).
 """
 
 from __future__ import annotations
@@ -118,24 +120,25 @@ class Oracle:
         (text or None, the least clearance seen, samples)."""
         X, tags = ball(P.last(), P.center, self.err, n)
         worst = math.inf
-        for r, tag, x in zip(P.solve_many(X), tags, X):
+        for k, (r, tag, x) in enumerate(zip(P.solve_many(X), tags, X)):
             if not r.ok:
-                return f"{tag} {np.round(x - P.last(), 4).tolist()}: leaves the IK (legs {np.flatnonzero(~r.legs_ok).tolist()})", worst, len(X)
+                return f"{tag} {np.round(x - P.last(), 4).tolist()}: leaves the IK (legs {np.flatnonzero(~r.legs_ok).tolist()})", worst, k + 1
             rep = self.C.check(self.C.placement.pose_state(r), CLEAR, self.limits)
             if rep["collisions"] or rep["near"]:
                 x_ = (rep["collisions"] or rep["near"])[0]
                 what = f"{x_['a']} × {x_['b']} {x_['d']:.3f} mm" if "a" in x_ and "d" in x_ else \
                     f"{x_.get('a', '')} × {x_.get('b', '')} touching" if "a" in x_ else \
                     f"L{x_.get('leg')} {x_.get('joint')} {x_.get('qDeg', 0):.3f}° past {x_.get('limitDeg', 0):.3f}°"
-                return f"{tag}: {what}", min(worst, rep["min_clearance"]), len(X)
+                return f"{tag}: {what}", min(worst, rep["min_clearance"]), k + 1
             worst = min(worst, rep["min_clearance"])
         return None, worst, len(X)
 
-    def path(self, path, n: int = N_PATH, n_end: int = N, step: float = STEP, skip: int = 0):
+    def path(self, path, n: int = N_PATH, n_end: int = N, step: float = STEP, skip: int = 0, end: bool = False):
         """Walk a certified polyline from zero with the platform's IK (WALK
         steps) and check the ball every `step` along it (n_end samples per
-        family at its end; the first `skip` segments only walked) -> (the
-        first failure 'at <pose>: …' or None, the least clearance, samples)."""
+        family at its end; the first `skip` segments only walked; end: only
+        the end checked, the polyline a way to its branch, not a claim) ->
+        (the first failure 'at <pose>: …' or None, the least clearance, samples)."""
         P = self.space.platform()
         pts = [np.asarray(q, float) for q in path]
         worst, total = math.inf, 0
@@ -149,15 +152,16 @@ class Oracle:
         for s in range(1, len(pts)):
             a, b = pts[s - 1], pts[s]
             span = float(np.abs(b - a).max())
-            m = max(1, math.ceil(span / step)) if s > skip else 1
-            if s == skip + 1 and (why := check(a, n)):
+            m = max(1, math.ceil(span / step)) if s > skip and not end else 1
+            if s == skip + 1 and not end and (why := check(a, n)):
                 return why, worst, total
             for j in range(1, m + 1):
                 u0, u1 = (j - 1) / m, j / m
                 for u in np.linspace(u0, u1, max(2, math.ceil((u1 - u0) * span / WALK) + 1))[1:]:
                     if not P.solve(a + u * (b - a)).ok:
                         return f"at {np.round(a + u * (b - a), 3).tolist()}: the path leaves the IK", worst, total
-                if s > skip and (why := check(b if j == m else a + u1 * (b - a), n_end if s == len(pts) - 1 and j == m else n)):
+                last = s == len(pts) - 1 and j == m
+                if (last or s > skip and not end) and (why := check(b if j == m else a + u1 * (b - a), n_end if last else n)):
                     return why, worst, total
         return None, worst, total
 
@@ -168,11 +172,13 @@ class Oracle:
         seg = [*task["path"][: walk["reached"] + 1], walk["pose"], task["path"][walk["reached"] + 1]]
         return self.path(seg, step=2.0, skip=walk["reached"])[0]
 
-    def refute(self, paths):
+    def refute(self, paths, end: bool = True):
         """The failure on the first of `paths` (polylines from zero) the IK
-        walks, or None (also where none walks: nothing shown)."""
+        walks, or None (also where none walks: nothing shown). end: only its
+        end is the claim (a pose the JS certified, reached here on a straight
+        line it never claimed); else every point of it."""
         for path in paths:
-            why = self.path(path)[0]
+            why = self.path(path, end=end)[0]
             if not (why and why.endswith("the path leaves the IK")):
                 return why
         return None

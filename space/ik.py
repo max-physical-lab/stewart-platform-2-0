@@ -20,7 +20,7 @@ def njit(**kw):
     the GIL (only these kernels: coal's queries hold it, so parallel walks take processes)."""
     return _njit(cache=True, error_model="numpy", nogil=True, **kw)
 
-POS_TOL, ROT_TOL = 1e-6, 1e-5  # mm, rad: closure (PK2 near a lock leaves ~3e-6 rad)
+POS_TOL, ROT_TOL, G2_TOL = 1e-6, 1e-5, 1e-9  # mm, rad: closure (PK2 near a lock leaves ~3e-6 rad); PK2's g2 ≥ −G2_TOL
 
 
 # 3-vectors as tuples (stack values: an array per temporary costs ~50 ns and a
@@ -128,7 +128,7 @@ def _pk2_nearest(w1, w2, p, q, prev0, prev1):
     beta = (c * _dot(w1, q) - _dot(w2, p)) / den
     n = _cross(w1, w2)
     g2 = (_dot(p, p) - alpha * alpha - beta * beta - 2 * alpha * beta * c) / _dot(n, n)
-    if not g2 >= -1e-9:  # also NaN
+    if not g2 >= -G2_TOL:  # also NaN
         return 0.0, 0.0, False
     g = math.sqrt(max(0.0, g2))
     best, ba, bb = math.inf, 0.0, 0.0

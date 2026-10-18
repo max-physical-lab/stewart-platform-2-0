@@ -206,6 +206,5 @@ class Probe:
             return None
         if d < base:
             return out(typ, base)  # short of the design's clearance already
-        if D.least(i, k, base) >= base:  # the triangle trees: the near features themselves
-            return None
-        return out(typ, base + d - D.least(i, k, base, early=False))  # what it would take here
+        low = D.least(i, k, base, early=False)  # the triangle trees: the near features themselves
+        return None if low >= base else out(typ, base + d - low)  # need: what it would take here

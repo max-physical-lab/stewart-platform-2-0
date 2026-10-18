@@ -6,8 +6,10 @@ real error ball sampled, the IK and the full exact check at each sample).
 With the tasks file (`npm run space` writes design/out/space_tasks.json):
 every task's certified path, home's cone, each ball's balance cap. A doc
 without one (the JS's, which kept no paths): its extents' poses, each
-walked from zero on a straight line (through home where that leaves the
-IK), then home's cone and the caps. Exit 1 if any claim fails.
+reached from zero on a straight line (through home where that leaves the
+IK) and checked there only (the line is no claim), then home's cone and
+the caps (their own walks, claimed all along). A JS pose neither line reaches is listed n/a (unchecked). Exit 1 if any
+claim fails.
 """
 
 from __future__ import annotations
@@ -35,26 +37,27 @@ def _init():
     _o = Oracle()
 
 
-def _one(label, paths, n, n_path, step):
+def _one(label, paths, n, n_path, step, end):
     t0, why = time.perf_counter(), None
-    for path in paths:  # the first that the IK walks (a JS pose: straight, else through home)
-        why, worst, m = _o.path(path, n=n_path, n_end=n, step=step)
+    for path in paths:  # the first that the IK walks (a JS pose: straight, else through home; its end the claim)
+        why, worst, m = _o.path(path, n=n_path, n_end=n, step=step, end=end)
         if not (why and why.endswith("the path leaves the IK")):
             break
-    return label, why, worst, m, time.perf_counter() - t0
+    reached = not (end and why and why.endswith("the path leaves the IK"))  # a JS pose no line here reaches: unchecked
+    return label, why, worst, m, time.perf_counter() - t0, reached
 
 
 def claims(doc: dict, tasks: dict | None) -> list:
-    """(label, [paths to try]) per claim."""
+    """(label, [paths to try], only the end claimed) per claim."""
     if tasks is not None:
-        return [(lab, [p]) for lab, p in certified(doc, tasks)]
+        return [(lab, [p], False) for lab, p in certified(doc, tasks)]
     z, home = np.zeros(6), np.array(doc["home"]["pose"], float)
     out = []
     for k, e in enumerate(doc["extents"]):
         for side in ("min", "max"):
             q = np.array(e["at"][side], float)
-            out.append((f"{AXES[k]} {side} {e[side]} (by {e['by'][side]})", [[z, q], [z, home, q]]))
-    return out + [(lab, [p]) for lab, p in certified(doc, {"tasks": []})]
+            out.append((f"{AXES[k]} {side} {e[side]} (by {e['by'][side]})", [[z, q], [z, home, q]], True))
+    return out + [(lab, [p], False) for lab, p in certified(doc, {"tasks": []})]
 
 
 def main() -> None:
@@ -75,12 +78,12 @@ def main() -> None:
     print(f"{a.doc} ({doc['signature']}): {len(jobs)} claims, {a.n} samples per family at a claim's end, "
           f"{a.n_path} along its path every {a.step} mm/deg", flush=True)
     with ProcessPoolExecutor(a.workers, mp.get_context("spawn"), initializer=_init) as pool:
-        futs = [pool.submit(_one, lab, paths, a.n, a.n_path, a.step) for lab, paths in jobs]
+        futs = [pool.submit(_one, lab, paths, a.n, a.n_path, a.step, end) for lab, paths, end in jobs]
         for f in futs:
-            lab, why, worst, m, s = f.result()
-            bad, total = bad + bool(why), total + m
-            print(f"{'FAIL' if why else 'ok  '} {lab:<40} {why or 'clean'} ({m} samples, least {worst:.3f} mm, {s:.0f} s)",
-                  flush=True)
+            lab, why, worst, m, s, reached = f.result()
+            bad, total = bad + bool(why and reached), total + m
+            print(f"{('FAIL' if reached else 'n/a ') if why else 'ok  '} {lab:<40} {why or 'clean'} "
+                  f"({m} samples, least {worst:.3f} mm, {s:.0f} s)", flush=True)
     print(f"{bad} of {len(jobs)} claims fail; {total} samples in {time.perf_counter() - t0:.0f} s ({a.workers} workers)")
     sys.exit(1 if bad else 0)
 

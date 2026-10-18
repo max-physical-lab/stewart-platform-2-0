@@ -100,7 +100,7 @@ def test_the_kinematic_space_is_invariant(scene, limits):
     S, G, feasible = Space(scene.rig, None, limits, err=ERR), symmetries(scene.rig), 0
     P = S.platform()
     for p in _poses(150, seed=7, scale=2.0):
-        p[3:] *= 1.5
+        p[3:] *= 1.5  # 19 of these are feasible since every leg's reach holds over the whole ball (was 20+)
         P.reset()
         here = S.check(P, p)["stop"] is None
         feasible += here

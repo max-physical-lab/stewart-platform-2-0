@@ -25,12 +25,6 @@ from .kin import wrap
 ERR = MappingProxyType({"e": 1.5, "rho": 150})  # tracking measured in the sim (0.9–1.5 mm at a 12° balance tilt)
 
 
-def hull(d) -> float:
-    """The larger of the two halves' Euclidean sums of six per-axis magnitudes."""
-    d = np.asarray(d, float)
-    return float(max(np.linalg.norm(d[..., :3]), np.linalg.norm(d[..., 3:6])))
-
-
 def extremes(pose, center, err) -> np.ndarray:
     """The twelve extremes of the ball around `pose`: + then − (rotations about
     the world axes through the rotation center) -> 12×6."""

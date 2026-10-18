@@ -55,7 +55,8 @@ def test_walks_end_where_the_js_ones_do(setup):
 
 def test_the_machines_walks_end_where_the_ball_is_clean(setup):
     """Each walk with the error ends where the oracle finds its ball clean,
-    and no farther along its segment than the design geometry's walk."""
+    no farther along its segment than the design geometry's walk, and within
+    3 mm/deg of it (the error costs these 1.5–1.6)."""
     oracle = Oracle()
     for target in TARGETS:
         to = np.array([float(x) for x in target.split(",")])
@@ -64,7 +65,7 @@ def test_the_machines_walks_end_where_the_ball_is_clean(setup):
         why, _, _ = oracle.at(P, 60)
         assert why is None, (target, r["pose"], why)
         free = setup[1].segment(setup[1].platform(), to)["pose"]
-        assert np.linalg.norm(r["pose"]) <= np.linalg.norm(free) + 1e-9, (target, r["pose"], free)
+        assert np.linalg.norm(free) - 3 <= np.linalg.norm(r["pose"]) <= np.linalg.norm(free) + 1e-9, (target, r["pose"], free)
 
 
 def test_slices_end_where_the_js_ones_do(setup):
