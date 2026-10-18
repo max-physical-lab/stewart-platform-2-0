@@ -28,7 +28,7 @@ import numpy as np
 
 from balance.ball import BALLS
 
-from .drop import allowed_force, peak_force
+from .drop import allowed_force, drops, peak_force
 from .impact import mirror_capability, roll_out
 from .machine import assets, normal_cap, speed_cap, tilt_cone
 from .observe import Onboard, Stereo, crb, throws
@@ -36,6 +36,7 @@ from .observe import Onboard, Stereo, crb, throws
 DS = [0.0, 0.3, 0.5, 1.0, 1.5, 2.0, 3.0]  # m
 ALPHAS = [20, 30, 40, 50, 60, 70, 80, 88]  # deg
 H = 0.3  # m: release above the plate top
+Z0 = 85.0  # mm: the pose z the plate waits at (oracle.catch's z0)
 HOP_OK = 4.0  # mm: the open-loop floor is 2–3.6 (the drives' jitter during the ease)
 LAND_OK = 150.0  # mm/s closing speed at the dock's landing
 ROLL_L = 0.10  # m of plate the ball may roll out on (half the visible span)
@@ -49,9 +50,11 @@ def vz_max(oracle: list, ball: str) -> float:
     rows = sorted((r for r in oracle if r["ball"] == ball and r["mode"] == "catch"), key=lambda r: r["v_imp"])
     best, p_ok = 0.0, allowed_force()
     for r in rows:
-        v1 = r.get("touch_v_rel") or [0.0]
-        if ("error" in r or not r["docked"] or r.get("tripped") or r["hop_mm"] > HOP_OK
-                or (r.get("land_v_rel") or 0.0) > LAND_OK or peak_force(BALLS[ball], v1[0] / 1e3) > p_ok):
+        if "error" in r or not r["docked"] or r.get("tripped") or r.get("hop_mm") is None:
+            break
+        # the first impact: touch 1's planned speed, else (a hold first) the ball onto the still plate
+        v1 = r["touch_v_rel"][0] if r.get("touch_v_rel") else r["v_imp"] if r.get("holds") else 0.0
+        if r["hop_mm"] > HOP_OK or (r.get("land_v_rel") or 0.0) > LAND_OK or peak_force(BALLS[ball], v1 / 1e3) > p_ok:
             break
         best = r["v_imp"] / 1e3
     return best
@@ -66,11 +69,12 @@ def tilt_table():
 def classify(ball: str, cam_name: str, oracle: list, tilt_max: float) -> list[dict]:
     rig, _ = assets()
     b = BALLS[ball]
-    on = Onboard.from_rig(rig)
-    D, A = np.meshgrid(DS, ALPHAS, indexing="ij")
-    th = throws(np.maximum(D, 1e-4), A, H, on.top, b)
+    on = Onboard.from_rig(rig, pose_z_mm=Z0)
+    D, A = np.meshgrid([d for d in DS if d > 0], ALPHAS, indexing="ij")
+    th = throws(D, A, H, on.top, b)
     reach = np.isfinite(th["speed"])
-    th = {k: v[reach] for k, v in th.items()}
+    dr = drops([H], on.top)  # D = 0: a drop on the camera's axis (α plotted as 90)
+    th = {k: np.concatenate([dr[k], v[reach]]) for k, v in th.items()}
     cap = tilt_cone()["balance_cap"][ball]
     v_roll = np.linspace(0.01, 3, 600)
     v_roll = v_roll[roll_out(v_roll, math.radians(cap), b.mu, b.k) <= ROLL_L].max()
@@ -83,14 +87,15 @@ def classify(ball: str, cam_name: str, oracle: list, tilt_max: float) -> list[di
     omega = speed_cap([0, 0, 30, 0, 0, 0], [0, 0, 0, 0, 1, 0])  # deg/s
     lead = LEAD_STROKE + 2 * theta / omega
     spec = CAMERAS[cam_name]
-    cam = Stereo() if spec is None else Onboard.from_rig(rig, **spec)
+    cam = Stereo() if spec is None else Onboard.from_rig(rig, pose_z_mm=Z0, **spec)
     r = crb(th, cam, b, on.top, lead)
+    vz_ok = vz_max(oracle, ball)
     out = []
     for i in range(len(th["D"])):
         limits = []
         if not all(r[k][i] <= REQ[k] for k in REQ):
             limits.append("camera")
-        if vz[i] > vz_max(oracle, ball):
+        if vz[i] > vz_ok:
             limits.append("vertical")
         if not (rolls[i] or mir["ok"][i]):
             limits.append("tangential")

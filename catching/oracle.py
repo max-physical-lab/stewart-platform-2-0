@@ -50,6 +50,7 @@ MAX_TOUCHES = 8
 U_GRID = np.linspace(1.0, 0.1, 10)  # touch speeds, fractions of the cap there
 PICK = "fast"  # touch choice: the fastest u whose rebound docks; "slow": the one whose dock is slowest
 HOLD_STEP = 0.02  # s between the start times tried from rest
+SETTLED_HOP = 2.5  # mm: a flight this low lasts < LATENCY + LAG + meet's t_min (~44 ms): nothing to plan
 
 
 def ease(path: Path, v: float) -> None:
@@ -107,17 +108,19 @@ def try_dock(path: Path, t, zb, vb, rest: Path | None = None) -> dict | None:
 
 def try_hold(path: Path, t, zb, rest: Path | None = None) -> dict | None:
     """Come to rest and let the ball bounce (the next flight is lower): the
-    first rest the plan can reach before the ball comes down onto it."""
+    first rest the plan reaches with the ball still above it all the way."""
     for p0 in starts(path, t[-1], rest):
         z, v, a = p0.state
+        ts, (zs, _, _) = p0.span(path.t)
+        clear = bool((np.interp(ts, t, zb) > zs).all())  # the ball above the plate until it rests
         hit = np.flatnonzero((zb <= z) & (t > p0.t))
-        if v == 0 and a == 0 and hit.size:
+        if v == 0 and a == 0 and clear and hit.size:
             path.segs, path.state, path.t = p0.segs, p0.state, p0.t
             return {"t": float(t[hit[0]]), "z": float(z)}
     return None
 
 
-def try_touch(path: Path, t, zb, vb, e: float, ball, rest: Path | None = None) -> dict | None:
+def try_touch(path: Path, t, zb, vb, e: float, ball, rest: Path | None = None, lag: float = LAG) -> dict | None:
     """Append the touch with the fastest u whose rebound can be docked (PICK
     "slow": whose dock meets the ball slowest; else the fastest feasible),
     from the earliest start that has one."""
@@ -137,7 +140,7 @@ def try_touch(path: Path, t, zb, vb, e: float, ball, rest: Path | None = None) -
             v1 = e * (-r["v_ball"] - u) - u  # world, up: the predicted rebound
             tt, bb, vv = free_fall(0.0, v1, ball)
             zt = float(np.interp(r["t"], t, zb))
-            tr = r["t"] + 0.002 + LATENCY + LAG  # where catch() will cut: departure + latency + lag
+            tr = r["t"] + 0.002 + LATENCY + lag  # where catch() will cut: departure + latency + lag
             probe = path_until(cand, tr)
             dock = next((d for q in starts(probe, r["t"] + tt[-1], cand)
                          if (d := dock_from(q, r["t"] + tt, zt + bb, vv))), None)  # as try_dock will
@@ -169,13 +172,13 @@ def path_until(path: Path, t: float) -> Path:
     return out
 
 
-def replan(path: Path, t, zb, vb, ball, events: list, rest: Path | None = None) -> None:
+def replan(path: Path, t, zb, vb, ball, events: list, rest: Path | None = None, lag: float = LAG) -> None:
     """Dock if feasible, else touch, else hold still for a bounce; record what
     was planned and when it was known (t_plan: the cut)."""
     n = sum(ev["kind"] != "dock" for ev in events)
     t_plan = path.t
     for kind, plan in (("dock", lambda: try_dock(path, t, zb, vb, rest)),
-                       ("touch", lambda: try_touch(path, t, zb, vb, ball.restitution, ball, rest)),
+                       ("touch", lambda: try_touch(path, t, zb, vb, ball.restitution, ball, rest, lag)),
                        ("hold", lambda: try_hold(path, t, zb, rest))):
         r = plan() if kind == "dock" or n < MAX_TOUCHES else None
         if r:
@@ -197,7 +200,7 @@ def catch(mode: str, v_imp: float, ball: str = "golf", z0: float = 85.0, lag: fl
         path.cruise(t_place + 2.0)
     else:
         t, b, vb = free_fall(h, vz0, p.ball)
-        replan(path, t + t_place, z0 + b, vb, p.ball, events)
+        replan(path, t + t_place, z0 + b, vb, p.ball, events, lag=lag)
     host.mode = Track(path, lag)
     p.take_load()  # the go_to move and hold are not this catch's load
     log = Log(p)
@@ -208,7 +211,7 @@ def catch(mode: str, v_imp: float, ball: str = "golf", z0: float = 85.0, lag: fl
         log.take()
         f = log.rows[-1][4]
         last = events[-1] if events else None
-        if last and last["kind"] != "dock" and p.t > last["t"] - 0.01:
+        if last and last["kind"] != "dock" and "settled_at" not in last and p.t > last["t"] - 0.01:
             seen |= f > 0
             if seen and f == 0:  # the ball left the plate: its flight is known LATENCY later
                 t_known = p.t + LATENCY
@@ -216,12 +219,17 @@ def catch(mode: str, v_imp: float, ball: str = "golf", z0: float = 85.0, lag: fl
                     run.step()
                     log.take()
                 s, zt = p.ball_state(), p.pose()[2]
+                seen = False
+                apex = s["pos"][2] + max(s["world_vel"][2], 0.0) ** 2 / (2 * G_MM)
+                if log.rows[-1][4] > 0 or apex < SETTLED_HOP:  # too small a bounce to plan: settled
+                    events[-1]["settled_at"] = p.t
+                    continue
                 tt, bb, vv = free_fall(s["pos"][2], s["world_vel"][2], p.ball)
                 full = path
                 path = path_until(full, p.t + lag)  # the host has streamed the old plan up to here
-                replan(path, tt + p.t, zt + bb, vv, p.ball, events, rest=full)
+                replan(path, tt + p.t, zt + bb, vv, p.ball, events, rest=full, lag=lag)
                 host.mode = Track(path, lag)
-                t_end, seen = events[-1]["t"] + tail, False
+                t_end = events[-1]["t"] + tail
     out = metrics(log, events, mode, v_imp, p, path)
     if trace:  # every ms: t (s), plate pose z, ball bottom in pose-z terms (mm), contact force (N)
         L = log.array()[::10]

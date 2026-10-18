@@ -29,3 +29,10 @@ def test_the_oracle_docks_a_100_mm_drop():
     assert r["land_v_rel"] < 150 and r["hop_mm"] < 4.0 and r["z_min"] >= -15.0
     assert r["settle"] is not None and r["settle"] < 0.5
     assert r["touch_v_rel"][0] < r["v_imp"]  # the plate went down into touch 1
+
+
+def test_a_stroke_moves_a_rolling_ball_but_keeps_its_speed():
+    from catching.authority import run
+    c, s = run("golf", 0.0), run("golf", 30.0)
+    assert s["v_after"] == pytest.approx(c["v_after"], rel=0.03)  # no momentum from a rest-to-rest stroke
+    assert s["x_after"] - c["x_after"] == pytest.approx(-30.0 / (1 + s["k"]), rel=0.05)  # it moved −L/(1+k)

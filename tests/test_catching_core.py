@@ -168,3 +168,28 @@ def test_within_checks_every_planned_limit():
     assert np.abs(fast.span(0.0)[1][2]).max() > A_PLAN and not within(fast, 0.0)
     t, s = ok.span(0.05)
     assert np.allclose(s, [[ok.at(x, d) for x in t] for d in range(3)])
+
+
+def test_hold_waits_at_rest_for_a_ball_that_stays_above():
+    from catching.oracle import try_hold
+    t = np.arange(0, 0.2, 1e-4)
+    zb = 10.0 - 0.5 * G_MM * t ** 2  # falls from 10 mm above a plate at rest at 0
+    path = Path(0.0, 0.0)
+    r = try_hold(path, t, zb)
+    assert r["t"] == pytest.approx(np.sqrt(2 * 10.0 / G_MM), abs=2e-4) and r["z"] == 0.0
+    rising = Path(0.0, 0.0).to(0.05, (14.0, 400.0, 0.0))  # braking to rest it rises 4 mm into a ball 3 mm above
+    assert try_hold(rising, t + 0.05, zb - 7.0 + 14.0) is None
+
+
+def test_the_dock_ceiling_counts_the_planners_ramp():
+    from catching.drop import dock_ceiling
+    from catching.traj import ramp_time
+    V, A = 800.0, 30000.0
+    ramp = Path(0.0, 0.0)  # from rest to V (falling) over ramp_time: the planners' smoothstep
+    T = ramp_time(V, A)
+    ramp.to(T, (-V * T / 2, -V, 0.0))
+    _, (z, v, a) = ramp.span(0.0, 1e-5)
+    assert np.abs(a).max() == pytest.approx(A, rel=1e-3)
+    c = -z[-1] * A / V ** 2  # its distance in units of V²/A
+    assert c == pytest.approx(0.75, rel=1e-3)
+    assert dock_ceiling(V / 1e3, A / 1e3, c) == pytest.approx((V ** 2 / (2 * G_MM) + z[-1]) / 1e3, rel=1e-6)
