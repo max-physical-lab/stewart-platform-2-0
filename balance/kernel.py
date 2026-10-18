@@ -26,7 +26,10 @@ import math
 import numba
 import numpy as np
 
+from . import drive, jitcache
 from .drive import AT_REST, AT_TARGET, RX_DEPTH
+
+jitcache.fresh(__file__, drive.__file__)  # its constants are compiled in
 
 # F columns
 (TD, PERIOD, NEXT_TICK, DEAD, SERVED, BUSY, ABS0, ZERO_AT, DELTA, STALL_ERR, STALL_TIME, SILENCE, OVER_SINCE,
@@ -39,7 +42,7 @@ NI = 12
 KP, FF, KV, AMAX, PACC, PBRK, DT = range(7)
 NP = 7
 SERVO_KEYS = ("kp", "ff", "kv", "amax", "pacc", "pbrk", "dt")
-QCAP = 32  # in-flight commands per drive (a few in use: an F5's dead time, a 0x9D reply)
+QCAP = 32  # in-flight commands per drive at first (a few in use: an F5's dead time, a 0x9D reply; grown by bank.py)
 CB, F5 = 0, 1  # frame kinds
 INF = math.inf
 
@@ -109,8 +112,8 @@ def _copy(qf, qi, i, k, j):
 def qpush(I, qf, qi, i, t, n, kind, cb, p0, p1, p2):
     """Into drive i's in-flight list, sorted by (due, n)."""
     k = I[i, Q_LEN]
-    if k == QCAP:
-        raise RuntimeError("a drive's in-flight commands overflow QCAP")
+    if k == qf.shape[1]:  # the kernel's own (a clocked F5 served: a few at most); Python grows the list first
+        raise RuntimeError("a drive's in-flight commands overflow its list")
     while k > 0 and (qf[i, k - 1, 0] > t or (qf[i, k - 1, 0] == t and qi[i, k - 1, 0] > n)):
         _copy(qf, qi, i, k, k - 1)
         k -= 1

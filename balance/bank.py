@@ -90,6 +90,7 @@ class DriveBank:
             I[i, RX_LEN] += 1
             F[i, HEARD] = max(float(F[i, HEARD]), t)
             return
+        self._room(i)
         K.qpush(I, self.qf, self.qi, i, t + delay, n, kind, cb, *pay)
         F[i, HEARD] = max(float(F[i, HEARD]), t + delay)
 
@@ -98,7 +99,14 @@ class DriveBank:
         self.I[i, N] += 1
         self.k += 1
         self.cbs[self.k] = fn
+        self._room(i)
         K.qpush(self.I, self.qf, self.qi, i, t, int(self.I[i, N]), CB, self.k, 0.0, 0.0, 0.0)
+
+    def _room(self, i: int) -> None:
+        """Drive i's in-flight list one longer if it is full (Drive's heap has no bound)."""
+        if self.I[i, Q_LEN] == self.qf.shape[1]:
+            self.qf = np.concatenate([self.qf, np.zeros_like(self.qf)], axis=1)
+            self.qi = np.concatenate([self.qi, np.zeros_like(self.qi)], axis=1)
 
     def drop_f5_before(self, i: int, n: int) -> None:
         """F7: an F5 sent before frame n never acts after it."""
