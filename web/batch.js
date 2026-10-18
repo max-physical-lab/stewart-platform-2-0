@@ -17,19 +17,20 @@
 export const BATCHED = 1; // the layer of parts their batch draws
 const TRANSPARENT_SKIP = true; // see-through parts keep their own draw: sorted by depth one by one
 
-// a part's look, color excluded (equal looks share a batch)
-const LOOK = ['roughness', 'metalness', 'envMapIntensity', 'opacity', 'emissiveIntensity'];
-const FLAGS = ['transparent', 'depthWrite', 'wireframe', 'flatShading', 'vertexColors'];
-const N = 3 + 3 + LOOK.length + FLAGS.length + 1 + 3; // color, emissive, look, flags, side, mesh flags
-
+// A part's look into out[o..o+N): color, then what equal looks share a batch by
+// (emissive, finish, opacity, flags, side, mesh flags). Spelled out: it runs
+// for every batched part before every draw.
+const N = 19;
 function read(mesh, out, o) {
-  const m = mesh.material;
-  out[o++] = m.color.r; out[o++] = m.color.g; out[o++] = m.color.b;
-  out[o++] = m.emissive.r; out[o++] = m.emissive.g; out[o++] = m.emissive.b;
-  for (const k of LOOK) out[o++] = m[k];
-  for (const k of FLAGS) out[o++] = m[k] ? 1 : 0;
-  out[o++] = m.side;
-  out[o++] = mesh.visible ? 1 : 0; out[o++] = mesh.castShadow ? 1 : 0; out[o++] = mesh.receiveShadow ? 1 : 0;
+  const m = mesh.material, c = m.color, e = m.emissive;
+  out[o] = c.r; out[o + 1] = c.g; out[o + 2] = c.b;
+  out[o + 3] = e.r; out[o + 4] = e.g; out[o + 5] = e.b;
+  out[o + 6] = m.roughness; out[o + 7] = m.metalness; out[o + 8] = m.envMapIntensity;
+  out[o + 9] = m.opacity; out[o + 10] = m.emissiveIntensity;
+  out[o + 11] = m.transparent ? 1 : 0; out[o + 12] = m.depthWrite ? 1 : 0; out[o + 13] = m.wireframe ? 1 : 0;
+  out[o + 14] = m.flatShading ? 1 : 0; out[o + 15] = m.vertexColors ? 1 : 0; out[o + 16] = m.side;
+  out[o + 17] = (mesh.visible ? 1 : 0) + (mesh.castShadow ? 2 : 0) + (mesh.receiveShadow ? 4 : 0);
+  out[o + 18] = m.alphaTest;
 }
 
 // a material that can share a batch: a plain MeshStandardMaterial without maps
