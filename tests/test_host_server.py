@@ -19,24 +19,24 @@ def test_the_session_is_prebuilt_paused_and_kept_across_pages():
                     break
                 await asyncio.sleep(0.1)
             live = session.live
-            assert live is not None and live.paused  # built before any page, nobody watching
+            assert live is not None and not live.gate.watched and not live.gate.open  # built before any page, nobody watching
             t0 = live.plant.t
             await asyncio.sleep(0.3)
             assert live.plant.t == t0  # paused: no simulated time
             ws = await c.ws_connect("/ws")
             assert json.loads((await ws.receive(timeout=30)).data)["type"] == "hello"
-            assert not live.paused
+            assert live.gate.open
             while json.loads((await ws.receive(timeout=10)).data)["type"] != "frame":
                 pass
             await ws.close()
             for _ in range(50):
-                if live.paused:
+                if not live.gate.open:
                     break
                 await asyncio.sleep(0.05)
-            assert live.paused and session.live is live  # kept for the next page
+            assert not live.gate.watched and session.live is live  # kept for the next page
             ws = await c.ws_connect("/ws")  # a reload: the same machine
             assert json.loads((await ws.receive(timeout=5)).data)["type"] == "hello"
-            assert session.live is live and not live.paused
+            assert session.live is live and live.gate.open
             await ws.close()
     asyncio.run(go())
 
@@ -49,7 +49,7 @@ def test_a_page_joining_while_the_session_builds_gets_it_and_a_dead_one_is_repla
             ws = await c.ws_connect("/ws")  # at once: the prewarm still building holds the lock
             assert json.loads((await ws.receive(timeout=60)).data)["type"] == "hello"
             first = session.live
-            assert first is not None and not first.paused
+            assert first is not None and first.gate.open
             await ws.close()
             first.stop()  # a session whose thread died (a fatal error)
             ws = await c.ws_connect("/ws")

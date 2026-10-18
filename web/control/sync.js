@@ -29,3 +29,39 @@ export function leader(ms = 500, now = () => performance.now()) {
     leads: (targetBy) => me !== null && (targetBy === me || now() - sent < ms), // none before hello
   };
 }
+
+// adopter(): when the host's target becomes the sliders' (Stream and Move),
+// so that changing mode moves nothing. Entering a slider mode sends no
+// target: the sliders take the host's own, as the first frame in that mode
+// carries it (host.target: where the host holds, or where a stream's way
+// into the motion space ends), unless this page has sent one since it
+// entered (sent()). After that, they take the host's target each time it
+// changes while another page's (host.target or host.targetBy differ from
+// what was last read while this page did not lead; targetBy neither null nor
+// this page): an event, not a state, so a target another page set long ago,
+// or this page's own under its old id before a reconnect, never pins the
+// sliders, and one set while this page led is taken once it no longer does.
+// So a slider this page touches next starts from where the machine is going.
+// see(host, mine) -> the pose to adopt, or null; mine: this page leads.
+// Called on every frame in a slider mode.
+export function adopter() {
+  let want = null, sent = false, seen = null; // seen: the target and whose, as last read
+  const keyOf = (host) => JSON.stringify([host.target, host.targetBy]);
+  return {
+    enter(mode) { want = mode; sent = false; },
+    drop() { want = null; },
+    sent() { sent = true; },
+    see(host, mine) {
+      if (want !== null) {
+        if (host.mode !== want) return null; // frames from before the host took the mode
+        want = null;
+        seen = keyOf(host);
+        return sent ? null : host.target;
+      }
+      if (mine) return null; // leading: the sliders are the target (seen kept: what changed meanwhile is taken later)
+      const key = keyOf(host), changed = key !== seen;
+      seen = key;
+      return changed && host.targetBy != null ? host.target : null;
+    },
+  };
+}

@@ -12,6 +12,11 @@ anywhere else, and any contact between non-adjacent bodies, is a collision,
 so joint-limit interference is caught too. Mounts are bolted to the plate:
 mount–mount pairs of different legs never change, so they are decided once.
 
+A design variant (design/) moves parts rigidly without copying meshes: the
+scene's rest transforms (mesh -> CAD) are composed into every placement,
+so a part's BVH, built once on its mesh, serves every variant that moves
+it (cache: BVHs, kept by the caller across colliders).
+
 check(state)  every contact and every clearance under the margin: the
               report (inspection, heat maps)
 distance(i, k, tf)  one pair's mesh distance and closest points
@@ -27,6 +32,7 @@ import coal
 import numpy as np
 
 from . import nbbroad
+from .bvh import BVHs, _bvh, _has_area
 from .depth import depth
 from .pairs import classifier, decider, pair_kind
 from .platform import Placement
@@ -40,6 +46,7 @@ ALL = 1 << 20  # contacts asked of coal: every intersecting triangle pair
 _NONE = np.zeros((0, 3))
 _NONE.flags.writeable = False
 _TLS = threading.local()  # coal's requests and results, reused per thread (a fresh pair costs ~1 µs a query)
+I3, Z3 = np.eye(3), np.zeros(3)
 
 
 def _queries():
@@ -52,18 +59,12 @@ def _queries():
     return q
 
 
-def _bvh(V: np.ndarray, F: np.ndarray):
-    m = coal.BVHModelOBBRSS()
-    m.beginModel(len(F), len(V))
-    m.addVertices(V)
-    m.addTriangles(F)
-    m.endModel()
-    return m
-
-
 class Collider:
-    def __init__(self, scene: Scene, zone: dict = ZONE):
+    def __init__(self, scene: Scene, zone: dict = ZONE, cache: BVHs | None = None):
+        """cache: BVHs shared by the colliders of design variants (a BVH is
+        8 ms per part: 2.1 s of the twin's 3.3 s build)."""
         rig, self.rig, self.zone = scene.rig, scene.rig, zone
+        rest = scene.rest or {}
         classify, place = classifier(rig), Placement(rig)
         self.placement = place
         self.parts = []
@@ -73,13 +74,18 @@ class Collider:
             mesh = scene.meshes.get(e["id"])
             if mesh is None:
                 raise ValueError(f"no mesh for part {e['id']} ({e['name']})")
-            tri = mesh.V[mesh.F]
-            if not (np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1) > 0).any():
+            bvh, area = cache(mesh) if cache is not None else (None, _has_area(mesh))
+            if not area:
                 raise ValueError(f"part {e['id']} ({e['name']}): mesh has no facet with area")
+            bvh = bvh or _bvh(mesh.V, mesh.F)
+            Rr, tr = rest.get(e["id"], (I3, Z3))
             self.parts.append({"id": e["id"], "name": e["name"], "m": classify(e["id"], e["name"]),
-                               "V": mesh.V, "F": mesh.F, "bvh": _bvh(mesh.V, mesh.F),
-                               "slot": place.slot[e["id"]]})
+                               "V": mesh.V, "F": mesh.F, "bvh": bvh, "slot": place.slot[e["id"]],
+                               "rest": (np.asarray(Rr, float), np.asarray(tr, float))})
         P = self.parts
+        self._restR = np.array([p["rest"][0] for p in P]).reshape(-1, 3, 3)
+        self._restt = np.array([p["rest"][1] for p in P]).reshape(-1, 3)
+        self._moved = any(e["id"] in rest for e in scene.catalog["parts"])
         self.names = [p["name"] for p in P]
         self.slot = np.array([p["slot"] for p in P])
         lo, hi = np.array([p["V"].min(0) for p in P]), np.array([p["V"].max(0) for p in P])
@@ -89,7 +95,7 @@ class Collider:
                         for j in g["joints"]] for g in rig["legs"]]
         for p in P:  # joints whose zone holds the whole part: it can only touch the far side in there
             m = p["m"]
-            p["zone_of"] = {j for j in (m.chain - 1, m.chain) if self._inside(p["V"], m.leg, j)}
+            p["zone_of"] = {j for j in (m.chain - 1, m.chain) if self._inside(self.cad(p), m.leg, j)}
         pairs = []
         for i in range(len(P)):
             for k in range(i + 1, len(P)):
@@ -121,6 +127,12 @@ class Collider:
         return bool((np.abs(a) <= self.zone["axial"]).all()
                     and (np.linalg.norm(v - a[:, None] * w, axis=1) <= self.zone["radial"]).all())
 
+    @staticmethod
+    def cad(p) -> np.ndarray:
+        """A part's vertices in CAD coordinates (its rest move applied)."""
+        R, t = p["rest"]
+        return p["V"] @ R.T + t
+
     def in_zone(self, x, leg, j, state):
         """Points x (n×3, world) inside the bearing zone of joint j of `leg`
         (its axis moves with the distal body, chain body j)."""
@@ -132,9 +144,11 @@ class Collider:
         return (np.abs(a) <= self.zone["axial"]) & (np.linalg.norm(v - a[:, None] * w, axis=1) <= self.zone["radial"])
 
     def placed(self, state):
-        """Every part's world transform (R parts×3×3, t parts×3)."""
+        """Every part's world transform from its mesh (R parts×3×3, t parts×3)."""
         R, t = state.R[self.slot], state.t[self.slot]
-        return R, t
+        if not self._moved:
+            return R, t
+        return R @ self._restR, np.einsum("pij,pj->pi", R, self._restt) + t
 
     def boxes(self, R, t, pad):
         """Every part's world box grown by pad (scalar or per part) -> (lo, hi) parts×3 (space/nbbroad.py)."""
@@ -226,7 +240,7 @@ class Collider:
         if not len(parts):
             return 0.0
         p, w = np.asarray(point, float), np.asarray(axis, float) / np.linalg.norm(axis)  # rig dirs are unit already
-        v = np.concatenate([self.parts[n]["V"] for n in parts]) - p
+        v = np.concatenate([self.cad(self.parts[n]) for n in parts]) - p
         return float(np.linalg.norm(v - (v @ w)[:, None] * w, axis=1).max())
 
     def check(self, state, margin: float = CLEAR, limits=None, subset=None):
@@ -258,8 +272,8 @@ class Collider:
         i, k = self.pairs[n][:2]
         rel = (R[i].T @ R[k], R[i].T @ (t[k] - t[i]))
         hit = self._rigid.get((n, margin))
-        if hit is None or not (np.allclose(hit[1][0], rel[0], rtol=0, atol=1e-9)
-                               and np.allclose(hit[1][1], rel[1], rtol=0, atol=1e-9)):
+        if hit is None or not (np.abs(hit[1][0] - rel[0]).max() <= 1e-9  # allclose(atol 1e-9), 10× cheaper
+                               and np.abs(hit[1][1] - rel[1]).max() <= 1e-9):
             hit = (self.pair(n, R, t, state, tf, margin), rel, (R[i], t[i]))
             self._rigid[(n, margin)] = hit
         res, _, (R0, t0) = hit

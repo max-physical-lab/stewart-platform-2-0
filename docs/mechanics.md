@@ -1,6 +1,6 @@
 # 傳動與力學：齒輪箱 × SERVO42D × 平台
 
-> 量測 = CAD 幾何或 bench 數據（確定）；**假設** = 典型值、尚未在本機量測（每一項在 §6 都有對應實驗）。數字由程式產生：`npm run servo`、`npm run mech`、`npm run sim`（輸出在 `design/out/`），圖由 `uv run python -m mech.plots` 產生。
+> 量測 = CAD 幾何或 bench 數據（確定）；**假設** = 典型值、尚未在本機量測（每一項在 §6 都有對應實驗）。數字由程式產生：`npm run servo`、`npm run mech`、`npm run sim`（輸出在 `design/out/`；§3–§5 的模擬數字是 2026-10-18 前 web/sim 剛體模型的，現在由 `node design/sim.mjs` 重現，`npm run sim` 已是模擬機器，見 §4 第 2 點），圖由 `uv run python -m mech.plots` 產生。
 
 ## 1. 齒輪箱（量自 `cad/full_gearbox.step`，`twin/gearbox.py`）
 
@@ -41,7 +41,7 @@ P = P_ACC（α_cmd·ω > 0，加速）／P_BRK（減速）：電壓限制，高�
 
 驗證（未參與擬合）：acc=0 正弦追蹤 0.5–30 Hz，增益誤差 ≤ 3 %、相位誤差 ≤ 4.3°（0.5–2 Hz 量測多約 3–4° 相位）。**acc>0 的限加速追蹤在 ≥ 10 Hz 不吻合**（模型 0.38、量測 0.66 增益）→ acc>0 只信到 5 Hz。圖：[46](process/46-servo-fit-steps.png)（擬合）、[47](process/47-servo-validation-acc240.png)（acc=240 驗證）、[48](process/48-servo-track-phase.png)（正弦相位）。
 
-## 3. 平台力學（`web/sim/`：閉鏈剛體動力學，所有連桿/軸叉/頂座/頂板都按 CAD 運動）
+## 3. 平台力學（`mech/dynamics.py`、`mech/model.py`：web/sim 閉鏈剛體動力學的 Python 移植，對 JS 1e-9；所有連桿/軸叉/頂座/頂板都按 CAD 運動）
 
 現行頂板（r=117.5、β=8.9°、e=5 mm，Ø280 規格板，§5），在它實際到得了的姿態上取最差值（`npm run mech`：32 條射線各取可達長度的 0.5 與 1 倍）。
 
@@ -58,13 +58,14 @@ P = P_ACC（α_cmd·ω > 0，加速）／P_BRK（減速）：電壓限制，高�
 | 連桿力 | 重力最大 2.3 N；轉矩上限時最大 142 N |
 | 曲柄擺動 | −34.3°…+34.6°（任務盒內，`npm run mech` 的取樣；整個動作空間見下第 5 點） |
 
-敏感度（800 Hz、每腿延遲隨機；轉矩與功率上限固定在 N·m、W；情境繞 home，§4.2）：J0 80 / 129 / 165 g·cm² → sway 誤差 0.496 / 0.491 / 0.490 mm、峰值 0.090 / 0.140 / 0.177 N·m（驅動負載，含電壓限制，31 / 48 / 61 %）；fast 1.17 / 1.18 / 1.18 mm，三者都碰到電壓上限（驅動負載 1.0）。同振幅繞零位（越過 R1，已不跑）時是 sway 0.489 / 0.487 / 0.487 mm、0.106 / 0.169 / 0.215 N·m，fast 1.16 / 1.17 / 1.17 mm。列印填充 50–100 % 對 sway 的影響 < 2 %（J0 54 時量）。**位置預測對 J0 不敏感；轉矩峰值主要是 acc=0 的抖動 KV·KP·ω·J0/(2·rate)，隨 J0 線性縮放。**
+敏感度（web/sim 的剛體模型、`design/sim.mjs`，2026-10-18 前的 `npm run sim`；800 Hz、每腿延遲隨機；轉矩與功率上限固定在 N·m、W；情境繞 home，§4.2）：J0 80 / 129 / 165 g·cm² → sway 誤差 0.496 / 0.491 / 0.490 mm、峰值 0.090 / 0.140 / 0.177 N·m（驅動負載，含電壓限制，31 / 48 / 61 %）；fast 1.17 / 1.18 / 1.18 mm，三者都碰到電壓上限（驅動負載 1.0）。同振幅繞零位（越過 R1，已不跑）時是 sway 0.489 / 0.487 / 0.487 mm、0.106 / 0.169 / 0.215 N·m，fast 1.16 / 1.17 / 1.17 mm。列印填充 50–100 % 對 sway 的影響 < 2 %（J0 54 時量）。**位置預測對 J0 不敏感；轉矩峰值主要是 acc=0 的抖動 KV·KP·ω·J0/(2·rate)，隨 J0 線性縮放。**
 
 ## 4. 最佳化結論
 
 1. **減速比 16（已由齒輪箱 CAD 定案）**：J0 實測 129 後，靜止起步加速度的最佳比降到平移 N = 11（16 時 91–94 %）、z 與旋轉 N = 7–8（16 時 69–79 %）；速度 ∝ 1/N，而電壓限制讓高轉速更吃虧，兩者都偏向較小的 N。代價是解析度、重力餘裕與伺服剛度（∝ N²）。圖 [71](process/71-ratio-tradeoff-r117.5.png) 是 J0 54 時的結果（當時平移最佳 N = 15–16）。
 2. **F5 串流：acc = 0、主機 800 Hz + 讀取 100 Hz、500 kbps、三條匯流排**。bench 實測（[`hardware/servo42d-model.md`](hardware/servo42d-model.md) K1/K2）：每顆馬達每 0.995 ms tick 只服務一個本 ID 幀 → 1000 Hz 吃滿、放不下讀取，不可行；G474 三條匯流排每條兩顆，負載 47 %，不需要 1 Mbps。800 Hz、每腿延遲隨機 1.7–2.8 ms（K7），J0 129 + 電壓限制、運動部件 1628 g（2026-10-17 裝入 608 軸承、列印件 50 % 填充）：繞 home：sway（1 Hz、x 15、z 8 mm、pitch 6°、yaw 10°）誤差 0.491 mm、峰值 0.140 N·m（驅動負載 48 %，497 RPM）；fast（3 Hz、z 15 mm、roll 8°）1.18 mm，在 1130 RPM 碰到電壓上限（驅動負載 1.0）——fast 刻意設在驅動極限，與頂板無關（圖 [166](process/166-sim-sway-pose-home.png)–[169](process/169-sim-fast-torque-home.png)）。
-   **情境繞 home、在動作空間內（2026-10-18）**：tilt（roll 12°、pitch −8°）、sway、fast 是原本的振幅。繞零位時它們越過 R1（最大可行倍率 0.748 / 0.720 / 0.656，`design/reach.mjs`），Phase 3 因此把它們縮到新方向上可行最大值的 0.865–0.887 倍、fast 提到 5 Hz；home 改到 z0 = 30（`mechanism.md`〈Home〉）、主機繞 home 動之後恢復原值，`tests/space.test.mjs` 在 home 認證每個情境都在機器的動作空間內（含操作誤差）。§3–§5 的模擬都從 home 靜止起跑（`npm run sim`；設計變體也在建好分身的 home 上跑）。同振幅下 home 的馬達轉速比零位低約 20 %（sway 497 vs 617 RPM；fast 無延遲 1125 vs 1441）。繞零位的舊結果（同振幅、越過 R1）：1628 g 時 sway 0.489 mm、0.172 N·m（73 %，617 RPM），fast 1.18 mm、飽和；746 g 時 0.49 mm／0.169 N·m（71 %，619 RPM）與 1.17 mm（1438 RPM 飽和）；J0 54、無電壓限制時 0.48 mm／0.080 N·m 與 1.13 mm。縮過的情境繞零位：sway（x 9、z 5 mm、pitch 4°、yaw 6°）0.299 mm、0.110 N·m（29 %，381 RPM），fast（5 Hz、z 9 mm、roll 4.5°）1.18 mm、1315 RPM 飽和。轉矩峰值主要是主機更新率造成的抖動，質量加倍只多 ~2 %；第 6 點的測試移動（T_min 0.213 s、645 RPM、79 %）與串流接手的數字是質量更新前量的。
+   **模擬改走模擬機器（2026-10-18，`mech/sim.py`）**：上面的數字是 web/sim 的剛體模型：F5 每 1.25 ms 準時送達、每腿一個固定延遲。`npm run sim` 現在把主機的腳本跑在頁面用的同一台模擬機器上（MuJoCo plant、各自時脈的驅動器、G474 韌體、USB；沒有 push 的腳本與 agent 頁的模擬逐位元相同，`tests/test_mech_sim.py`），從 pose 0 move 回 home 後接腳本。felix、seed 1：sway 最大誤差 0.837 mm（JS 0.491）、峰值 0.38 N·m 碰到上限（JS 0.140）；fast 2.02 mm（JS 1.18）、0.38 N·m（JS 0.272）。逐項拿掉機器的部分（sway / fast）：USB 換成即時送達 → 0.64 / 1.75 mm、0.313 / 0.38 N·m；再把驅動器換回 JS 的固定延遲（1.70–2.53 ms）→ 0.496 / 1.174 mm、0.142 / 0.297 N·m、曲柄角速度漣波 RMS 0.014 / 0.043 rad/s（JS 0.012 / 0.042）——plant 本身與 JS 剛體模型同到 1 %（誤差）、2 % / 9 %（峰值轉矩）。所以差異來自 F5 的送達時刻：每顆驅動器只在自己 0.995 ms 的 tick 收一幀，G474 每 1.25 ms 送一幀，兩者拍頻讓實際生效的間隔在 ~1–2 ms 間跳動，acc = 0 的參考值有時一次跳兩步，抖動峰值（KV·KP·Δθ·J0）跟著加倍（漣波 RMS 0.014 → 0.117）；USB 的時序抖動再加一些（→ 0.193）。F5 speed 1500 → 3000 不改變任何數字。**含意**：`host/plan.py` 的抖動預算 KV·KP·ω/(2·rate) 假設步距均勻，在時脈化的驅動器上低估約 2 倍；sway 這種 500 RPM 的運動在模擬機器上已碰到 0.38 N·m（圖 [209](process/209-machine-sim-sway-torque.png)、[210](process/210-machine-sim-fast-torque.png)）。要驗證得量實機的幀到達間隔（K1/K7 的延伸）。成本（felix）：plant 183–240 µs/步，整台機器（含韌體、主機、USB）252–329 µs/步，一個情境 13 s（含 ~4 s 每 ms 一次的重力模型）；JS 339–357 µs/步（含每 ms 一次的 M、g、h 與 FK），一個情境 8–11 s。
+   **情境繞 home、在動作空間內（2026-10-18）**：tilt（roll 12°、pitch −8°）、sway、fast 是原本的振幅。繞零位時它們越過 R1（最大可行倍率 0.748 / 0.720 / 0.656，`design/reach.mjs`），Phase 3 因此把它們縮到新方向上可行最大值的 0.865–0.887 倍、fast 提到 5 Hz；home 改到 z0 = 30（`mechanism.md`〈Home〉）、主機繞 home 動之後恢復原值，`tests/space.test.mjs` 在 home 認證每個情境都在機器的動作空間內（含操作誤差）。§3–§5 的模擬都從 home 靜止起跑（web/sim 的剛體模型，`design/sim.mjs`；設計變體也在建好分身的 home 上跑）。同振幅下 home 的馬達轉速比零位低約 20 %（sway 497 vs 617 RPM；fast 無延遲 1125 vs 1441）。繞零位的舊結果（同振幅、越過 R1）：1628 g 時 sway 0.489 mm、0.172 N·m（73 %，617 RPM），fast 1.18 mm、飽和；746 g 時 0.49 mm／0.169 N·m（71 %，619 RPM）與 1.17 mm（1438 RPM 飽和）；J0 54、無電壓限制時 0.48 mm／0.080 N·m 與 1.13 mm。縮過的情境繞零位：sway（x 9、z 5 mm、pitch 4°、yaw 6°）0.299 mm、0.110 N·m（29 %，381 RPM），fast（5 Hz、z 9 mm、roll 4.5°）1.18 mm、1315 RPM 飽和。轉矩峰值主要是主機更新率造成的抖動，質量加倍只多 ~2 %；第 6 點的測試移動（T_min 0.213 s、645 RPM、79 %）與串流接手的數字是質量更新前量的。
 3. **不要用 F5 acc > 0 做串流平滑**：轉矩抖動雖然幾乎消失（dτ/dt RMS 140 → 1.5 N·m/s），但六顆馬達的梯形產生器各自落後的量不同，平台在**沒有指令的軸**上出現 5.6 mm 的誤差（sway）。並聯機構把個別腿的延遲差異放大成姿態誤差；要平滑，就在主機端插值再以 acc = 0 送出。同理，量測到的腿間延遲差（1.7–2.8 ms）本身就在沒指令的軸上造成 0.1–0.3 mm；同步旗標消不掉（K7），只能縮小延遲或在主機端補償。
 4. **速度上限參數**（F5 speed 1500 vs 3000）對追蹤和轉矩沒有改善。
 5. **開機定位是 N = 16 帶來的新硬約束**：任務盒內曲柄相對零位擺動 −34.3°…+34.6°，馬達 = 16 × 曲柄 → ±1.5 圈（整個動作空間裡，偶數腿曲柄到 −142.0…+85.1°、奇數腿鏡像 −85.1…+142.0°，即 −6.3…+3.8 圈與其鏡像，`motion_space.json` 4b465f53 機器空間的包絡去掉 10° 餘量；設計幾何 E = 0 時是 −144…+146°、−6.4…+6.5 圈（JS 的搜尋）。兩者都是局部搜尋的下界）；42D 是單圈絕對編碼器，只在曲柄 ±11.25° 內唯一。開機時要嘛平台停在已知姿態（降落位，曲柄角落在已知的 ±11° 窗內就能推出圈數），要嘛加歸零開關／曲柄端絕對感測器，或改 42ES（原生多圈）。
@@ -165,9 +166,9 @@ r = 117.5、β = 8.8° 在 212 條射線上有一處同對 `rod_yoke` 間隙 1.4
 
 故障行為（0x9D 跳脫、卡住後甩動，K3/K4/K9）不在本模型範圍內。
 
-## 7. 設計研究方法（`design/run.mjs`、`design/method/`）
+## 7. 設計研究方法（`design/run.py`、`design/method/`）
 
-§5 的手工流程（study → threshold → select，每步一個腳本、參數寫在指令列）改成**規格驅動**：一個研究 = 一個 JSON（`design/studies/*.json`，欄位見 `design/method/spec.mjs` 檔頭）——固定／自由／邊界變數（格點 lo + k·step）、任務盒與 1.5 mm 間隙、各保真度的射線（12 軸 + n 條種子隨機方向）與 refine、決策規則、搜尋策略。`node design/run.mjs <spec>` → `design/out/studies/<name>-<hash>/`（`result.json`、每次評估的 `log.jsonl`、正規化規格；hash 不含 notes/run；JSON 沒有無窮大與 NaN，這兩個檔把它們寫成字串 `"Infinity"`、`"-Infinity"`、`"NaN"`，`design/plot_method.py` 讀回）。評估結果快取在 `design/out/method-cache/<fingerprint>.jsonl`，fingerprint = 資產＋評估程式碼的雜湊：重 build 或改碼自動換新檔，跨研究重用。
+§5 的手工流程（study → threshold → select，每步一個腳本、參數寫在指令列）改成**規格驅動**：一個研究 = 一個 JSON（`design/studies/*.json`，欄位見 `design/method/spec.mjs` 檔頭）——固定／自由／邊界變數（格點 lo + k·step）、任務盒與 1.5 mm 間隙、各保真度的射線（12 軸 + n 條種子隨機方向）與 refine、決策規則、搜尋策略。`uv run python -m design.run <spec>` → `design/out/studies/<name>-<hash>/`（`result.json`、每次評估的 `log.jsonl`、正規化規格；hash 不含 notes/run；JSON 沒有無窮大與 NaN，這兩個檔把它們寫成字串 `"Infinity"`、`"-Infinity"`、`"NaN"`，`design/plot_method.py` 讀回）。評估結果快取在 `design/out/method-cache/py-<fingerprint>.jsonl`，fingerprint = 資產＋評估程式碼的雜湊（worker 傳遞 import 的每個本 repo 模組，含函式內的 import）：重 build 或改碼自動換新檔，跨研究重用。Python 版（`design/method/*.py`、`design/coverage.py`、`design/ops.py`，碰撞在 coal）與 JS 版（`*.mjs`，只留作對照）決策、表格、規格 hash 相同（`tests/test_method_parity.py`、`test_coverage_parity.py`、`test_design_parity.py`；建好分身的參數逐位元相同，靠 `space/jsjson.hypot` 照 V8 的 `Math.hypot` 算）。plate-e5 實跑（felix 6 workers、兩邊冷快取、798e969）：`result.json` 除射線計數外逐值相同（1e-9；篩選射線 835 vs 770、重用 296 vs 291——取消前已送出的射線依時序而定）；CPU（user+sys）Python 151 s、JS 313 s（2.1×；oscar 小研究 26.8 vs 65.9 s，2.5×）。牆鐘當時不可比（felix 負載 87–143，Python 437 s、JS 335 s），待安靜時重量。
 
 **決策規則（同 §5，寫進規格）**：每個自由變數點，邊界變數 β 取最小的無「頂板引起」停止值；門檻設計中取最高 Q = J·(s_min/s_min,b)²（J = min(Kt, Kr)，都相對基準設計 b）；與最高 Q 差 tie（2 %）內算平手，平手取 J 較高者。
 

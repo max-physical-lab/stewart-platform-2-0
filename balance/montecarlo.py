@@ -10,7 +10,7 @@ Each trial draws (uniform unless noted; balance/scenarios.py runs it):
 - the hidden level error: roll and pitch each within ±LEVEL deg.
 A trial succeeds when the ball stays on the plate and settles (scenarios.py).
 
-    uv run python -m balance.montecarlo [-n 200] [--seed 0] [-j 5] [-o design/out/balance]
+    uv run python -m balance.montecarlo [-n 200] [--seed 0] [-j N] [-o design/out/balance]
 """
 
 from __future__ import annotations
@@ -21,6 +21,8 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
+
+from space.cores import count, workers
 
 from .scenarios import DROP, ROOT, run
 from .sensor import CameraSpec
@@ -63,13 +65,13 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("-n", type=int, default=200)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("-j", type=int, default=5, help="worker processes")
+    ap.add_argument("-j", type=count, default=None, help="worker processes")
     ap.add_argument("-o", "--out", type=Path, default=ROOT / "design" / "out" / "balance")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(args.seed)
     jobs = [(i, *draw(rng)) for i in range(args.n)]
-    with ProcessPoolExecutor(args.j) as ex:
+    with ProcessPoolExecutor(args.j or workers()) as ex:  # space/cores.py
         trials = list(ex.map(trial, jobs))
     ok = [t for t in trials if not t["lost"] and t["settle"] is not None]
     summary = {}
