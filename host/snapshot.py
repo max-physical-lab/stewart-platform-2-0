@@ -20,12 +20,16 @@ by value (cloudpickle). A snapshot is used only by the same code on the same
 assets (`signature`: the Python sources the session runs, uv.lock, the plant's
 assets): a deploy of another commit, a rebuilt model, boots cold as before.
 A session that died (fatal) leaves none (its state may be what killed it).
+The file is unpickled at start, so it is owner-only (0600), and nothing of it is
+unpickled before its JSON header is checked: this code's signature, the body's
+hash; anything else boots cold and says why.
 """
 
 from __future__ import annotations
 
 import hashlib
 import io
+import json
 import os
 import pickle
 import sys
@@ -143,19 +147,35 @@ def _externals(live) -> dict:
 
 
 def save(live, path: Path = PATH) -> None:
-    """Write the session (its thread parked or stopped: nothing moves meanwhile). Atomic."""
+    """Write the session (its thread parked or stopped: nothing moves meanwhile). Atomic, owner-only:
+    a JSON line (what it is, for which code, the body's hash), then the pickled body."""
     ext = _externals(live)
     buf = io.BytesIO()
-    w = _Writer(buf, {id(v): k for k, v in ext.items()})
-    w.dump({k: v for k, v in vars(live).items() if k not in EXTERNAL})
-    head = {"signature": signature(), "ball": live.ball, "on": live.host.power == "on",
-            "paused": live.gate.paused, "t": live.plant.t, "saved": time.time()}
+    _Writer(buf, {id(v): k for k, v in ext.items()}).dump({k: v for k, v in vars(live).items() if k not in EXTERNAL})
+    body = buf.getvalue()
+    head = {"signature": signature(), "body": hashlib.blake2b(body, digest_size=32).hexdigest(), "ball": live.ball,
+            "on": live.host.power == "on", "paused": live.gate.paused, "t": live.plant.t, "saved": time.time()}
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    with open(tmp, "wb") as f:
-        pickle.dump(head, f, protocol=pickle.HIGHEST_PROTOCOL)
-        f.write(buf.getvalue())
+    tmp.unlink(missing_ok=True)
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
+        f.write(json.dumps(head).encode() + b"\n")
+        f.write(body)
     os.replace(tmp, path)
+
+
+def _read(path: Path) -> tuple[dict, bytes]:
+    """The header and the body, checked before anything is unpickled: this user's own file, no one
+    else may write it, the header plain JSON, the body the one the header hashed. Raises if not."""
+    st = path.stat()
+    if st.st_uid != os.getuid() or st.st_mode & 0o022:
+        raise ValueError(f"{path} is not this user's own, owner-only file")
+    data = path.read_bytes()
+    line, _, body = data.partition(b"\n")
+    head = json.loads(line)
+    if hashlib.blake2b(body, digest_size=32).hexdigest() != head.get("body"):
+        raise ValueError("its body is not the one written (torn or changed)")
+    return head, body
 
 
 def head(path: Path = PATH) -> dict | None:
@@ -163,10 +183,9 @@ def head(path: Path = PATH) -> dict | None:
     if not path.exists():
         return None
     try:
-        with open(path, "rb") as f:
-            h = pickle.load(f)
-    except Exception as e:  # noqa: BLE001 — a torn or foreign file: boot cold
-        print(f"live snapshot unreadable ({e}): cold boot", flush=True)
+        h, _ = _read(path)
+    except Exception as e:  # noqa: BLE001 — torn, foreign or not ours: boot cold
+        print(f"live snapshot not used ({type(e).__name__}: {e}): cold boot", flush=True)
         return None
     if h.get("signature") != signature():
         print("live snapshot from other code or assets: cold boot", flush=True)
@@ -176,13 +195,17 @@ def head(path: Path = PATH) -> dict | None:
 
 def restore(live, path: Path = PATH) -> None:
     """Make `live` (built with the snapshot's ball and power, its thread not started) the
-    session written there; raises if it cannot (the caller boots cold)."""
+    session written there; raises if it cannot (the caller boots cold). Unpickled only once
+    the header says it is this code's and the body is the one written (_read)."""
+    h, body = _read(path)
+    if h.get("signature") != signature():
+        raise ValueError("another build's snapshot")
     models = {fingerprint(m): m for m in _models(live)}
-    with open(path, "rb") as f:
-        h = pickle.load(f)
-        state = _Reader(f, _externals(live), models).load()
+    state = _Reader(io.BytesIO(body), _externals(live), models).load()
     live.__dict__.update(state)
-    live.target_by, live.later = None, type(live.later)()  # the pages that set them are gone
+    # the pages that set these are gone: whose target it was, commands waiting for a way out, a
+    # streamed target waiting for the way into the space (the way itself is the machine's: it goes on)
+    live.target_by, live.later, live.held = None, type(live.later)(), None
     live.gate.pause(h["paused"])
 
 

@@ -30,6 +30,7 @@ def test_a_restored_session_goes_on_bit_for_bit(rig_json, tmp_path):
     _on(a, 0.3)
     a.plant.wrench[:] = [2, 0, 0, 0, 0, 0]  # a push in flight: its step reads the plate's stale xpos
     snapshot.save(a, path)
+    assert path.stat().st_mode & 0o777 == 0o600
     h = snapshot.head(path)
     assert h["ball"] == "golf" and h["on"] and not h["paused"] and h["t"] == a.plant.t
 
@@ -52,6 +53,15 @@ def test_another_builds_snapshot_boots_cold(rig_json, tmp_path, monkeypatch):
     snapshot.save(Live(rig_json, lambda m: None, powered=True, seed=1), path)
     assert snapshot.head(path) is not None
     monkeypatch.setattr(snapshot, "_sig", "another build")
+    assert snapshot.head(path) is None
+    monkeypatch.undo()
+    path.chmod(0o644)
+    assert snapshot.head(path) is not None
+    path.chmod(0o666)  # anyone may write it: not loaded
+    assert snapshot.head(path) is None
+    path.chmod(0o600)
+    data = path.read_bytes()
+    path.write_bytes(data[:-10] + bytes(10))  # changed after the header: not unpickled
     assert snapshot.head(path) is None
     path.write_bytes(b"torn")
     assert snapshot.head(path) is None
