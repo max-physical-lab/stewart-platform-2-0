@@ -15,6 +15,7 @@ Units: mm, s, plate frame (balance/plant.py ball_state's `pos`).
 
 from __future__ import annotations
 
+import math
 from collections import deque
 from dataclasses import dataclass
 
@@ -60,6 +61,11 @@ class Sensor:
         if not (p.placed and self.cam.in_image(px) and self.sight.visible(p.d, center)):
             return Frame(t, ready, None, s["pos"][:2].copy())
         return Frame(t, ready, px + self.rng.normal(0, self.spec.noise_px, 2), s["pos"][:2].copy())
+
+    def idle_until(self) -> tuple[float, float]:
+        """(t, ready): update has nothing to do on a step that ends before t and before
+        ready − 1e-12 (an exposure due, a frame in)."""
+        return self.next - 1e-12, self.queue[0].ready if self.queue else math.inf
 
     def update(self) -> list[Frame]:
         """Call after each plant step: expose if due; frames now at the host."""

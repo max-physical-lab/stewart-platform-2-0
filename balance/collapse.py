@@ -6,7 +6,7 @@ released there, or some of them: the others enabled where they stand, so
 they hold (F3, as a drive does). `fall` steps the plant and keeps
 a sample whenever the plate or a crank tip has moved PATH since the last
 one, and stops once every speed has stayed under REST for REST_S (or at
-t_max). The released shafts are free (balance/plant.py: DETENT and FRICTION
+t_max). The released shafts are free (balance/params.py: DETENT and FRICTION
 are placeholders at 0, the worst case), so the platform comes to rest only
 on its stops: the R1 ranges and the declared contact proxies.
 Units: mm, deg, s (the plant's API).
