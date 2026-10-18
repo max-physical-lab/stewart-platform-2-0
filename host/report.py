@@ -35,7 +35,8 @@ hello {rate, rpmMax, torqueShare, ratio, scripts, mode, power (the state), home 
   sim: {balls, kind, plateTop, k, drop: {r_mm, height_mm, v_max_mm_s},
         landed_mm, dwell}}
 frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.py),
-  encoder crank angles (rad) and its rates from them, their pose
+  encoder crank angles (rad) and its rates from them (null while any is
+  unknown: a machine still booting; so are the crank targets), their pose
   by FK (`lost`: why they have none; the host then holds the cranks and
   Enable is refused), its setpoint and crank targets, the target and whose it is, a
   move's or script's progress, why the stream stops short (`limit`: the
@@ -49,6 +50,8 @@ frame sim: the plate's true pose (what the page draws), the ball (world mm,
 """
 
 from __future__ import annotations
+
+import numpy as np
 
 from balance.ball import BALLS
 from balance.scenarios import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM
@@ -85,8 +88,8 @@ def frame(live) -> dict:
     enc, st = h.enc, live.runner.machine.status()
     out = {"t": h.t, "mode": live.mode, "power": {"state": st.state, "drives": list(st.drives), "fault": st.fault,
                                                   "clearable": st.clearable}, "pose": h.measured().tolist(),
-           "setpoint": h.setpoint.tolist(), "qTarget": h.q.tolist(),
-           "q": None if enc is None else enc.q.tolist(), "qd": None if enc is None else enc.qd.tolist(),
+           "setpoint": h.setpoint.tolist(), "qTarget": _known(h.q),
+           "q": None if enc is None else _known(enc.q), "qd": None if enc is None else _known(enc.qd),
            "unreachable": h.unreachable, "blocked": h.blocked, "lost": h.lost,
            "move": motion.progress() if mode is motion else None,
            "target": (motion.target() if mode is motion else h.setpoint).tolist(),
@@ -101,3 +104,8 @@ def frame(live) -> dict:
             "sim": {"t": p.t, "world": p.pose().tolist(), "ball": ball, "kind": live.ball,
                     "radius": p.ball.radius * 1e3, "load": live.runner.machine.take_load().tolist(),
                     "k": live.k, "rt": live.rt, "behind": live.rt < 0.95 * live.k}}
+
+
+def _known(a) -> list | None:
+    """Crank angles or rates for a page; None while any is unknown (a machine still booting: JSON has no NaN)."""
+    return a.tolist() if np.isfinite(a).all() else None

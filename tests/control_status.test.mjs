@@ -12,6 +12,13 @@ test('a refused setpoint outranks everything', () => {
   assert.equal(status(frame({ blocked: true }), { mode: 'balance' }).text, 'holding');
 });
 
+test('a machine still booting has no reads yet: booting, not a pose lost', () => {
+  const booting = { lost: 'no encoder reads yet', power: { state: 'booting', drives: [], fault: null } };
+  assert.equal(status(frame(booting), { mode: 'idle' }).text, 'booting');
+  assert.equal(status(frame({ ...booting, power: { state: 'off', drives: [], fault: null } }), { mode: 'idle' }).text,
+    'pose unknown');
+});
+
 test('stream and move: moving, at target, waiting, tracking', () => {
   assert.equal(status(frame({ move: { progress: 0.42, T: 1 } }), { mode: 'move' }).text, 'moving 42 %');
   assert.equal(status(frame(), { mode: 'stream', goal: [0, 0, 0.01, 0, 0, 0] }).text, 'at target');

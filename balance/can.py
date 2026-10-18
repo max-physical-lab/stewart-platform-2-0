@@ -17,6 +17,7 @@ error frames, bus-off (§4: none happen in the simulation), the VP230's
 
 from __future__ import annotations
 
+import math
 from collections import deque
 
 RATE = 500e3  # bit/s
@@ -39,6 +40,7 @@ class Bus:
         self.legs = legs
         self.free = 0.0  # s: the wire is busy until then
         self.flight: deque = deque()  # (t arrives, fn(t)) in order
+        self.next = math.inf  # s: the first frame in flight arrives then (nothing to do on a step before it)
         self.bits = 0.0  # s of wire time used (the bus load: bits / elapsed)
 
     def send(self, t: float, nbytes: int, fn) -> float:
@@ -48,6 +50,7 @@ class Bus:
         self.free = start + dt
         self.bits += dt
         self.flight.append((self.free, fn))
+        self.next = min(self.next, self.free)
         return self.free
 
     def step(self, t: float) -> None:
@@ -55,6 +58,7 @@ class Bus:
         while self.flight and self.flight[0][0] <= t:
             ta, fn = self.flight.popleft()
             fn(ta)
+        self.next = self.flight[0][0] if self.flight else math.inf
 
 
 def buses() -> list[Bus]:

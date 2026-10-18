@@ -38,7 +38,7 @@ class Shaft:
 
 def _tripped(s: Shaft, target=10.0) -> float:
     """Jam the shaft with a target far off until 0x9D trips: the trip time."""
-    s.d.configure(s.t, *STALL, 0.0)
+    s.d.set_stall(s.t, *STALL)
     s.jammed = True
     s.d.f5(s.t, target, 1500, 0)
     seen = []
@@ -132,8 +132,8 @@ def test_deaf_after_0x3d_holds_requests_back_and_keeps_their_order():
     s.d.clear(s.t)
     t0 = s.t
     s.run(DEAF[0] + 0.01)
-    s.d.configure(s.t, 0.0, 0.0, 0.3)  # served inside the deaf window, then
-    s.d.configure(s.t + 1e-3, 0.0, 0.0, 0.5)  # this one: the later must win
+    s.d.set_silence(s.t, 0.3)  # served inside the deaf window, then
+    s.d.set_silence(s.t + 1e-3, 0.5)  # this one: the later must win
     s.run(0.05)
     assert s.d.silence == 0.0  # not yet
     s.run(DEAF[1] - (s.t - t0) + 1e-3)
@@ -170,7 +170,7 @@ def test_f3_off_on_at_rest_drops_the_lag_without_catching_up():
 
 def test_silence_stops_the_drive_in_place_still_enabled():
     s = Shaft()
-    s.d.configure(0.0, 0.0, 0.0, 0.3)
+    s.d.set_silence(0.0, 0.3)
     s.d.f5(0.0, 2.0, 1500, 0)
     s.run(0.25)
     assert s.th == pytest.approx(2.0, abs=0.02) and not s.d.stopped
@@ -187,7 +187,7 @@ def test_silence_stops_the_drive_in_place_still_enabled():
 
 def test_reads_keep_the_drive_alive():
     s = Shaft()
-    s.d.configure(0.0, 0.0, 0.0, 0.3)
+    s.d.set_silence(0.0, 0.3)
     s.d.f5(0.0, 1.0, 1500, 0)
     for _ in range(10):
         s.run(0.1)

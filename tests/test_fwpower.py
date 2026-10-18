@@ -6,27 +6,29 @@ import numpy as np
 import pytest
 
 from balance.plant import Plant
+from host.firmware import Calibration
 from host.host import Host
 from host.machine import SimMachine
 from host.runner import Runner
 
+ABS0 = np.linspace(0.3, 5.9, 6)  # each drive's magnet at pose 0: the factory's 0x35 there (the calibration)
 
 
 @pytest.fixture(scope="module")
 def landed():
     rng = np.random.default_rng(3)
     clocks = [(0.995e-3 * (1 + rng.uniform(-0.005, 0.005)), rng.uniform(0, 0.995e-3)) for _ in range(6)]
-    p = Plant(None, powered=False, abs0=np.linspace(0.3, 5.9, 6), clocks=clocks)
+    p = Plant(None, powered=False, abs0=ABS0, clocks=clocks)
     p.advance(1.5)
     return clocks, p.snapshot(), p.cranks()[0] - p.q0
 
 
 def _machine(landed, enable=True):
     clocks, snap, land = landed
-    p = Plant(None, powered=False, abs0=np.linspace(0.3, 5.9, 6), clocks=clocks)
+    p = Plant(None, powered=False, abs0=ABS0, clocks=clocks)
     p.restore(*snap)
     host = Host(p.rig, 800.0)
-    run = Runner(host, SimMachine(p, land=land))
+    run = Runner(host, SimMachine(p, cal=Calibration(ABS0, land)))
     run.advance(p.t + 0.05)
     if enable:
         run.machine.power("enable")
@@ -117,9 +119,19 @@ def test_three_requests_unanswered_in_a_row_fault_one_does_not(landed):
 def test_a_drive_disabled_while_on_is_a_fault(landed):
     p, run, fw = _machine(landed)
     p.drives[3].enabled = False  # 0x3A = 0 without a trip
-    _steps(run, p, 0.05, usb=run.host.q.copy())
+    _steps(run, p, 0.1, usb=run.host.q.copy())  # 0x3A comes every 60 ms of the rotation, then 0x3E: not a trip
     st = run.machine.status()
     assert st.state == "fault" and "leg 3: disabled" in st.fault
+
+
+def test_a_release_right_after_an_enable_and_a_stop_goes_out_on_time(landed):
+    p, run, fw = _machine(landed, enable=False)
+    run.machine.power("enable")
+    _steps(run, p, 0.01)
+    run.machine.power("stop")  # the enable's check (SETTLE, 50 ms) still pending
+    run.machine.power("release")
+    _steps(run, p, 0.02)  # its F3 0s RELEASE_AFTER (10 ms) later, not behind that check
+    assert run.machine.status().state == "off" and not any(dv.enabled for dv in p.drives)
 
 
 def test_enable_waits_for_rest(landed):
@@ -132,10 +144,10 @@ def test_enable_waits_for_rest(landed):
 
 def test_a_failed_boot_cannot_be_released_into_off(landed):
     clocks, snap, land = landed
-    p = Plant(None, powered=False, abs0=np.linspace(0.3, 5.9, 6), clocks=clocks)
+    p = Plant(None, powered=False, abs0=ABS0, clocks=clocks)
     p.restore(*snap)
     p.drives[4].request = lambda t, fn: None  # leg 4 never answers its 0x35
-    run = Runner(Host(p.rig, 800.0), SimMachine(p, land=land))
+    run = Runner(Host(p.rig, 800.0), SimMachine(p, cal=Calibration(ABS0, land)))
     run.advance(p.t + 0.6)
     st = run.machine.status()
     assert st.state == "fault" and "no reply" in st.fault
@@ -172,16 +184,53 @@ def test_a_stop_during_clearing_stands_when_the_clear_fails(landed):
     assert run.machine.status().state == "fault" and fw.braked  # the E-stop is not undone by the hold heartbeat
 
 
-def test_an_origin_request_given_up_on_is_asked_again(landed):
+def _cold(landed, leg=None, **patch):
+    """A cold machine, drive `leg`'s methods replaced by patch[name](real method)."""
     clocks, snap, land = landed
-    p = Plant(None, powered=False, abs0=np.linspace(0.3, 5.9, 6), clocks=clocks)
+    p = Plant(None, powered=False, abs0=ABS0, clocks=clocks)
     p.restore(*snap)
-    real, dropped = p.drives[4].request, []
-    p.drives[4].request = lambda t, fn: dropped.append(t) if not dropped else real(t, fn)  # the first is lost
-    run = Runner(Host(p.rig, 800.0), SimMachine(p, land=land))
-    run.advance(p.t + 0.4)
+    for name, wrap in patch.items():
+        setattr(p.drives[leg], name, wrap(getattr(p.drives[leg], name)))
+    return p, Runner(Host(p.rig, 800.0), SimMachine(p, cal=Calibration(ABS0, land))), land
+
+
+def test_a_boot_request_given_up_on_is_asked_again(landed):
+    for name, nth in (("request", 2), ("set_stall", 1)):  # its 0x35 (the 0x00 read is the first), its 0x9D write
+        seen = []
+
+        def lose(real, nth=nth, seen=seen):  # the nth is lost
+            def call(t, *a):
+                seen.append(t)
+                if len(seen) != nth:
+                    real(t, *a)
+            return call
+        p, run, land = _cold(landed, 4, **{name: lose})
+        run.advance(p.t + 0.4)
+        st = run.machine.status()
+        assert len(seen) > nth and st.state == "off" and np.abs(st.q - land).max() < 1e-3, name
+        assert run.machine.fw.rewrites[4] == (name == "set_stall")  # a lost write: read back first, then again
+
+
+def test_a_drive_that_never_answers_its_0x9d_write_fails_the_boot(landed):
+    p, run, _ = _cold(landed, 1, set_stall=lambda real: lambda t, *a: None)
+    run.advance(p.t + 0.8)
     st = run.machine.status()
-    assert dropped and st.state == "off" and np.abs(st.q - land).max() < 1e-3
+    assert st.state == "fault" and "leg 1: 0x9D write unanswered" in st.fault
+
+
+def test_a_leg_that_goes_silent_while_clearing_ends_in_fault_judged_on_no_old_read(landed):
+    p, run, fw = _machine(landed)
+    _trip(run, p, run.host.q.copy())
+    run.machine.power("clear")
+    _steps(run, p, 1.0)
+    p.drives[0].request = lambda t, fn: None  # the cleared leg stops answering
+    _steps(run, p, 1.0)
+    st = run.machine.status()
+    assert st.state == "fault" and "no reply" in st.fault  # not left clearing for ever
+    assert "re-enable" not in st.fault and st.drives[0] == "off"  # no verdict, no 0x92 on a read from before
+    assert "legs [0]: no 0x3A after 0x3D" in st.fault
+    run.machine.power("release")  # accepted (the silent leg will fault it again: it still answers nothing)
+    assert run.machine.status().state == "off"
 
 
 def test_a_failure_while_clearing_from_off_names_itself_and_an_e_stop_stands_through_a_fault(landed):

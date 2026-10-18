@@ -54,8 +54,11 @@ class Reading:
         return self.q + self.qd * (t - self.t)
 
     def update(self, st: Status) -> Reading:
-        new = st.t > self.t
-        qd = np.where(new, (st.q - self.q) / np.where(new, st.t - self.t, 1.0), self.qd)
+        """With the reads in `st`; a drive not read yet (t NaN: a machine still
+        booting) has no angle (NaN), its first read no rate."""
+        new = np.isfinite(st.t) & ~(st.t <= self.t)
+        rate = new & np.isfinite(self.t)
+        qd = np.where(rate, (st.q - self.q) / np.where(rate, st.t - self.t, 1.0), np.where(new, 0.0, self.qd))
         return Reading(st.t.copy(), st.q.copy(), qd)
 
 
@@ -112,7 +115,7 @@ class Host:
         if self.power != "on" or was != "on" or self.lost:  # not driving, just on, or lost: the truth, held
             pose, why = self._solve(self.enc.at(t))
             if why:  # no pose to drive from: the cranks held where they were when it was lost
-                if self.lost is None:
+                if self.lost is None or not np.isfinite(self.q).all():  # (lost while booting: none were known)
                     self.q = self.enc.at(t)
                 self.lost = why
                 return self._keep(t)
@@ -158,6 +161,8 @@ class Host:
         """(pose of crank angles q, None), from the last pose, else from pose 0;
         angles with no pose (a platform folded past its stops, encoders gone
         wrong): (the last pose there was, why). Only the tick decides `lost`."""
+        if not np.isfinite(q).all():  # a drive the machine has not read yet
+            return self._fk.copy(), "no encoder reads yet: the machine has no origins (booting, or its boot failed)"
         why = None
         for guess in (self._fk, ZERO):
             try:

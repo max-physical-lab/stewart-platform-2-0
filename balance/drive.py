@@ -17,6 +17,9 @@ F5 starting `dead` after it: dead = TD_MIN − the F5's wire time, so an F5
 acts 1.7–2.7 ms after it is sent, by the tick's phase (K7: 1.7–2.8 ms per
 leg; the second on a bus 0.24 ms later). The lumped fit's td (1.67 ms) is
 its lower end: the fit saw one phase (ASSUMED split: the bench saw the sum).
+Frames wait in an RX queue of RX_DEPTH (K1 served 6 queued in order; the
+cap ASSUMED): one arriving at a full queue is lost, the newest (ASSUMED,
+as bxCAN/FDCAN without overwrite; `dropped`), unseen: it feeds no 0x98.
 - F5 `f5`: absolute target. Dropped while tripped (prot §3); while
   disabled by F3 0 it is dropped too (ASSUMED: only the tripped case is
   measured).
@@ -40,7 +43,13 @@ its lower end: the fit saw one phase (ASSUMED split: the bench saw the sum).
   the frozen or the current lag is ASSUMED, as is 0x39 reading θ − the
   stale reference until then); requests served 215–315 ms after it are
   held back until then (prot §3, C5: deaf but queued).
-Monitors, configured by the firmware (`configure`; 0 = off):
+Monitors, set by the firmware, each its own frame and replied to
+(`set_stall` 0x9D, `set_silence` 0x98; 0 = off). A 0x9D write goes to the
+drive's flash: its reply comes WRITE (4.75 ms) after it is served, ~5.4 ms
+after it is sent as measured (the split ASSUMED), and the
+drive serves nothing meanwhile (frames queue: prot §5); 0x00 reads it back
+(`stall_config`). A new drive holds the manual's default, off (ASSUMED:
+every plant's drives are fresh from the factory, so every cold boot writes):
 - 0x9D stall: |0x39| > `stall_err` for `stall_time` in a row → tripped:
   disabled, shaft free, 0x39 frozen, LATCHED until 0x3D (prot §3).
 - 0x98 silence: no frame for this drive (commands and reads alike, prot
@@ -50,13 +59,14 @@ Reads: 0x31 `read_pos`, 0x35 `read_abs` (single turn, untouched by 0x92
 and Δ), 0x39 `read_err` (θ − reference; frozen while tripped), `tripped`
 (0x3E). Not modeled: the 1.5–4° jolt at a re-enable, 0x9D's ~19 ms extra
 detection delay, read quantization (0x31/0x35 16384, 0x39 51200 per turn),
-one frame served per 0.995 ms tick (K1), acc > 0 catch-up past the speed
+lumped: one frame served per 0.995 ms tick (K1), acc > 0 catch-up past the speed
 cap (K3: the fitted cascade clips at the speed). A disabled drive puts out
 no torque: the load back-drives the shaft (balance/plant.py).
 """
 
 from __future__ import annotations
 
+import heapq
 import math
 from collections import deque
 
@@ -68,6 +78,8 @@ REENABLE = 1.32  # s after 0x3D (prot §3: 1.28–1.38)
 DEAF = (0.215, 0.315)  # s after 0x3D: requests served then wait for the end of it
 SERVICE = 0.65e-3  # s, median reply: when a non-motion command acts (id3 §3)
 TICK = 0.995e-3  # s, the drive's command tick (servo42d-model §1)
+WRITE = 5.4e-3 - SERVICE  # s, a 0x9D write served → replied: its send → reply 5.4 ms (§1) less 0.65 (ASSUMED split)
+RX_DEPTH = 6  # frames waiting to be served (ASSUMED cap: K1 saw 6 served in order, deeper untested; manual: none)
 TD_MIN = 1.7e-3  # s, an F5's least delay from its send (servo42d-model K7)
 BRAKE = 0.1  # s, F7 to a stop (id3 §2)
 AT_TARGET = 200 / 65535 * 2 * math.pi  # rad, the 0x95 band (default 200)
@@ -82,10 +94,12 @@ class Drive:
         if clock:
             self.period, self.next_tick = clock[0], clock[1]
             self.dead = TD_MIN - F5_TX
-        self.rx: deque = deque()  # clocked: (t arrived, n, f5?, fn(θ)) not served yet
+        self.rx: deque = deque()  # clocked: (t arrived, n, f5?, fn(θ)) not served yet, RX_DEPTH at most
+        self.dropped = 0  # clocked: frames lost to a full RX FIFO
         self.served = 0.0  # clocked: the tick the last request was served at
+        self.busy = -math.inf  # clocked: writing its flash until then (a 0x9D): serves nothing
         self.abs0 = abs0  # rad: the magnet's angle at pose 0 (0x35 = (θ + abs0) mod 2π)
-        self.queue: list = []  # (t due, n, fn(θ), f5?) commands in flight, served by due time then order
+        self.queue: list = []  # heap of (t due, n, f5?, fn(θ)): commands in flight, served by due time then order
         self.n = 0
         self.enabled = self.tripped = self.stopped = self.braking = False
         self.zero_at, self.delta = 0.0, 0.0
@@ -99,12 +113,15 @@ class Drive:
 
     # ---- commands ----
     def _send(self, t: float, delay: float, fn, f5: bool = False) -> None:
+        if self.clock and len(self.rx) >= RX_DEPTH:  # full: the newest is lost, unseen (acked on the wire)
+            self.dropped += 1
+            return
         self.n += 1
         if self.clock:
             self.rx.append((t, self.n, f5, fn))
             self.heard = max(self.heard, t)
             return
-        self.queue.append((t + delay, self.n, fn, f5))
+        heapq.heappush(self.queue, (t + delay, self.n, f5, fn))
         self.heard = max(self.heard, t + delay)
 
     def request(self, t: float, fn) -> None:
@@ -131,7 +148,8 @@ class Drive:
         n = self.n + 1  # this frame's
 
         def run(th):
-            self.queue = [c for c in self.queue if not (c[3] and c[1] < n)]  # an F5 before it never acts after it
+            self.queue = [c for c in self.queue if not (c[2] and c[1] < n)]  # an F5 before it never acts after it
+            heapq.heapify(self.queue)
             if self.enabled:
                 om, sv = self.omega, self.servo
                 sv.queue.clear()
@@ -155,11 +173,42 @@ class Drive:
                 self.deaf = (t + DEAF[0], t + DEAF[1])
         self._send(t, SERVICE, run)
 
-    def configure(self, t: float, stall_err: float, stall_time: float, silence: float) -> None:
-        """0x9D (motor rad, s) and 0x98 (s); 0 turns one off."""
+    def set_stall(self, t: float, err: float, time: float, fn=None) -> None:
+        """0x9D write (motor rad, s; 0 turns it off): the drive's own flash.
+        fn(t of its reply), WRITE after it is served."""
+        def act():
+            self.stall_err, self.stall_time = err, time
+        self._write(t, act, WRITE, fn)
+
+    def set_silence(self, t: float, silence: float, fn=None) -> None:
+        """0x98 (s; 0 turns it off): fn(t of its reply)."""
+        def act():
+            self.silence = silence
+        self._write(t, act, 0.0, fn)
+
+    def stall_config(self) -> tuple[float, float]:
+        """0x00 of 0x9D, a read: what 0x9D holds (motor rad, s)."""
+        return self.stall_err, self.stall_time
+
+    def _write(self, t: float, act, takes: float, fn) -> None:
+        """A setting that replies: act() when served, the reply `takes` later,
+        the drive serving nothing meanwhile (frames queue). Lumped: acts
+        SERVICE after t, replied at once (as a read)."""
+        fn = fn or (lambda tr: None)
+        if not self.clock:
+            self._send(t, SERVICE, lambda th: act())
+            fn(t)
+            return
+
         def run(th):
-            self.stall_err, self.stall_time, self.silence = stall_err, stall_time, silence
-        self._send(t, SERVICE, run)
+            act()
+            if not takes:
+                fn(self.served)
+                return
+            done = self.busy = self.served + takes
+            self.n += 1
+            heapq.heappush(self.queue, (done, self.n, False, lambda th: fn(done)))
+        self._send(t, 0.0, run)
 
     def poll(self, t: float) -> None:
         """A read request: a frame for this drive (feeds 0x98)."""
@@ -214,20 +263,18 @@ class Drive:
         while self.clock and self.next_tick <= t:  # one frame per tick (C1)
             tk = self.next_tick
             self.next_tick += self.period
-            if self.rx and self.rx[0][0] <= tk and not self.deaf[0] <= tk < self.deaf[1]:
+            if self.rx and self.rx[0][0] <= tk and tk >= self.busy and not self.deaf[0] <= tk < self.deaf[1]:
                 _, n, f5, fn = self.rx.popleft()
                 if f5:
-                    self.queue.append((tk + self.dead, n, fn, True))
+                    heapq.heappush(self.queue, (tk + self.dead, n, True, fn))
                 else:
                     self.served = tk
                     fn(theta)
-        if self.queue:
-            self.queue.sort(key=lambda c: (c[0], c[1]))
-            while self.queue and self.queue[0][0] <= t:
-                due = self.queue[0][0]
-                if self.deaf[0] <= due < self.deaf[1] and t < self.deaf[1]:
-                    break  # deaf: served once it hears again, in order
-                self.queue.pop(0)[2](theta)
+        while self.queue and self.queue[0][0] <= t:
+            due = self.queue[0][0]
+            if self.deaf[0] <= due < self.deaf[1] and t < self.deaf[1]:
+                break  # deaf: served once it hears again, in order
+            heapq.heappop(self.queue)[3](theta)
         if self.reenable_at is not None and t >= self.reenable_at:  # 1.32 s after 0x3D
             self.reenable_at = None
             self.delta += self.frozen  # shifted by the lag it dropped, as frozen at the trip (bus §5)

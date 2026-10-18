@@ -2,18 +2,24 @@
 the host (host/host.py) driving it as on the real machine: power-up on the
 stops, enable, release, E-stop, a stall trip and its clear, a silent host."""
 
+import math
+
 import numpy as np
 import pytest
 
 from balance.plant import Plant
+from host import report
+from host.firmware import Calibration
 from host.host import Follow, Host
 from host.machine import SimMachine
 from host.runner import Runner
 
+ABS0 = np.linspace(0.3, 5.9, 6)  # each drive's magnet at pose 0: the factory's 0x35 there (the calibration)
+
 
 def _landed():
     """An unpowered machine left to fall onto its stops: (plant, crank angles there)."""
-    p = Plant(None, powered=False, abs0=np.linspace(0.3, 5.9, 6))
+    p = Plant(None, powered=False, abs0=ABS0)
     p.advance(1.5)
     return p, p.cranks()[0] - p.q0
 
@@ -21,7 +27,7 @@ def _landed():
 def _cold(off=0.0):
     p, land = _landed()
     host = Host(p.rig, 800.0)
-    run = Runner(host, SimMachine(p, land=land + off))
+    run = Runner(host, SimMachine(p, cal=Calibration(ABS0, land + off)))
     run.advance(p.t + 0.05)
     return p, host, run
 
@@ -40,6 +46,25 @@ def test_a_cold_machine_boots_off_and_knows_where_it_lies(landed):
         assert np.abs(st.q - land).max() < 1e-3  # the turn count resolved from 0x35
         assert np.abs(host.measured() - p.pose()).max() < 0.05  # the host's FK agrees with the plant
         assert p.pose()[2] < -10  # it lies on the stops, below home
+
+
+def test_before_its_boot_the_machine_knows_nothing_of_the_plant_but_its_calibration():
+    p, land = _clocked()
+    p.cranks = lambda: pytest.fail("the firmware read the plant's truth")  # the encoders' truth, for the plant only
+    host = Host(p.rig, 800.0)
+    bad = Calibration(ABS0 + 0.2, land)  # the factory's 0x35 at pose 0 off by 0.2 rad of motor
+    run = Runner(host, SimMachine(p, cal=bad))
+    st = run.machine.status()
+    assert np.isnan(st.q).all() and np.isnan(st.t).all()  # no reads, no position: nothing known yet
+    run.step()
+    assert host.lost and "booting" in host.lost and report._known(host.enc.q) is None  # the pages get none
+    while run.machine.fw.state == "booting":
+        run.step()
+    del p.cranks
+    st = run.machine.status()
+    assert st.state == "off" and np.allclose(st.q, land - 0.2 / p.ratio, atol=1e-3)  # the origin is the calibration's
+    with pytest.raises(ValueError, match="factory calibration"):
+        SimMachine(Plant(None, powered=False))
 
 
 def test_enable_holds_where_it_lies_then_the_host_takes_it_home():
@@ -138,14 +163,46 @@ def test_power_commands_a_state_does_not_take_are_refused():
             run.machine.power(action)
 
 
-def test_over_three_can_buses_it_boots_drives_and_loads_each_bus_47_percent():
+def _clocked():
     rng = np.random.default_rng(3)
     clocks = [(0.995e-3 * (1 + rng.uniform(-0.005, 0.005)), rng.uniform(0, 0.995e-3)) for _ in range(6)]
-    p = Plant(None, powered=False, abs0=np.linspace(0.3, 5.9, 6), clocks=clocks)
+    p = Plant(None, powered=False, abs0=ABS0, clocks=clocks)
     p.advance(1.5)
-    land = p.cranks()[0] - p.q0
+    return p, p.cranks()[0] - p.q0
+
+
+def _wiretap(fw):
+    """Every frame each bus carries: (t queued, data bytes)."""
+    seen = [[] for _ in fw.bus]
+    for b, log in zip(fw.bus, seen):
+        b.send = lambda t, n, fn, send=b.send, log=log: (log.append((t, n)), send(t, n, fn))[1]
+    return seen
+
+
+def test_the_boot_reads_0x9d_back_writes_it_only_if_it_differs_then_0x98_and_0x35_each_its_own_frame():
+    took = {}
+    for written in (False, True):
+        p, land = _clocked()
+        if written:  # booted before: 0x9D already in the drives' flash
+            for dv in p.drives:
+                dv.stall_err, dv.stall_time = math.radians(23), 0.202
+        t0 = p.t
+        run = Runner(Host(p.rig, 800.0), SimMachine(p, cal=Calibration(ABS0, land)))
+        seen = _wiretap(run.machine.fw)
+        while run.machine.fw.state == "booting":
+            run.step()
+        took[written] = p.t - t0
+        for log in seen:  # per bus, two drives: 0x00·0x9D 3 → 7, [0x9D 7 → 3,] 0x98 6 → 3, 0x35 2 → 8, 0x92 2
+            sizes = sorted(n for _, n in log)
+            assert sizes == sorted([3, 7] * 2 + ([] if written else [7, 3] * 2) + [6, 3] * 2 + [2, 8] * 2 + [2] * 2)
+        assert run.machine.status().state == "off" and np.abs(run.machine.status().q - land).max() < 1e-3
+    assert took[False] - took[True] > 5.4e-3  # the flash write: its reply 5.4 ms after it is sent (C4)
+
+
+def test_over_three_can_buses_it_boots_drives_and_loads_each_bus_46_percent():
+    p, land = _clocked()
     host = Host(p.rig, 800.0)
-    run = Runner(host, SimMachine(p, land=land))
+    run = Runner(host, SimMachine(p, cal=Calibration(ABS0, land)))
     fw = run.machine.fw
     assert fw.bus is not None and [b.legs for b in fw.bus] == [(0, 1), (2, 3), (4, 5)]
     run.advance(p.t + 0.05)
@@ -156,10 +213,14 @@ def test_over_three_can_buses_it_boots_drives_and_loads_each_bus_47_percent():
     assert run.machine.status().state == "on"
     start = host.setpoint.copy()
     host.mode = Follow(lambda s: start * max(0.0, 1 - s / 1.5), 1.5)
-    t0, used = p.t, [b.bits for b in fw.bus]
+    t0, used, seen = p.t, [b.bits for b in fw.bus], _wiretap(fw)
     run.advance(p.t + 2.0)
     load = [(b.bits - u) / (p.t - t0) for b, u in zip(fw.bus, used)]
-    assert np.allclose(load, 0.47, atol=0.02)  # F5 800 Hz + reads 100 Hz, two drives (controller-g474.md §3)
+    assert np.allclose(load, 0.46, atol=0.02)  # F5 800 Hz + reads 100 Hz, two drives (controller-g474.md §3)
+    for log in seen:  # each read its own frame: a 2-byte request, answered by 0x31 (8 bytes) or a flag (3)
+        rate = {n: sum(1 for _, k in log if k == n) / (p.t - t0) for n in (2, 3)}
+        assert rate[2] == pytest.approx(200, rel=0.03) and rate[3] == pytest.approx(200 / 3, rel=0.05)
+    assert not any(dv.dropped for dv in p.drives)  # 900 frames/s against a tick of 1005: no backlog, no loss (C1)
     assert np.abs(p.pose()).max() < 0.05 and np.isnan(fw.asked).sum() >= 4  # home; requests answered
     z = p.pose()[2]
     run.machine.power("release")

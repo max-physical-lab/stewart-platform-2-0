@@ -18,7 +18,7 @@ def _run(s: Live, seconds: float) -> dict:
 
 @pytest.fixture(scope="module")
 def live(rig_json):
-    return Live(rig_json, lambda m: None, powered=True)  # booted, on at pose 0
+    return Live(rig_json, lambda m: None, powered=True, seed=0)  # booted, on at pose 0
 
 
 def test_balance_with_a_ball_already_on_the_plate_goes_home_and_catches_it(live):

@@ -8,7 +8,8 @@ speak crank angles; IK, filtering and safety live on the PC. Per host tick:
                      with its own time); rates are the host's to estimate
 The firmware turns each crank angle into an F5 frame for its drive (motor
 angle = N·(q − q_zero), the leg's sign; speed, acc fixed) and polls the
-encoder positions (0x31) at READ_HZ per drive, staggered (controller-g474.md
+encoder positions (0x31; 2/3 of the READ_HZ read slots per drive, flags in
+the rest: host/fwreads.py), staggered (controller-g474.md
 §3, §5: F5 800 Hz + reads 100 Hz per drive fill a drive's tick budget;
 lessons A7: estimate rates from each encoder's own timestamps).
 
@@ -21,8 +22,8 @@ SimMachine is that firmware (host/firmware.py G474) over the MuJoCo plant
 (balance/plant.py); the STM32 is the other implementation, behind the same
 calls. What the host cannot know is the machine's: `zero`, an encoder zero
 error per leg (the crank sits at q + zero when its encoder reads q), set
-from a mis-leveled pose 0 by `level`, or on a cold machine from the
-calibration's error. The drives' load (`take_load`) is a simulator's view
+from a mis-leveled pose 0 by `level` (a booted machine); a cold one's is
+its calibration's (`calibrate(zero=…)`). The drives' load (`take_load`) is a simulator's view
 the real machine has no read for: diagnostics beside the interface, not in it.
 """
 
@@ -40,8 +41,9 @@ from balance.drive import TICK as DRIVE_TICK
 
 from .firmware import TICK as FW_TICK
 from .firmware import G474, Calibration
+from .fwboot import SILENCE, STALL_ERR, STALL_TIME
 
-READ_HZ = 100.0  # encoder polls per drive (controller-g474.md §3)
+READ_HZ = 100.0  # read slots per drive (controller-g474.md §3): 0x31 in 2/3 of them
 SPEED_RPM = 3000  # F5 speed field: above every speed the host plans for
 ACC = 0  # F5 acc: the reference jumps to each target (the host shapes the motion)
 
@@ -66,19 +68,23 @@ class Machine(Protocol):
 
 class SimMachine:
     """The G474 firmware over the plant: crank angles in, F5 frames out,
-    encoders polled. A powered plant is a booted machine, on at pose 0; an
-    unpowered one boots from `cal` (default: the true calibration, the
-    plant's landing `land`, crank rad) with the drives off."""
+    encoders polled. A powered plant is a booted machine, on at pose 0 (its
+    encoders off by `zero`); an unpowered one boots from `cal`, the factory
+    calibration it keeps (host/firmware.py Calibration: `calibrate`), with
+    the drives off: nothing of the plant's state reaches it but its frames."""
 
     def __init__(self, plant: Plant, speed: float = SPEED_RPM, acc: int = ACC, read_hz: float = READ_HZ,
-                 land=None, zero=None, tim=None):
+                 cal: Calibration | None = None, zero=None, tim=None):
         self.plant = plant
         self.zero = np.zeros(plant.n) if zero is None else np.array(zero, float)  # hidden from the host
-        cal = None
-        if not any(dv.enabled for dv in plant.drives):
-            N = plant.ratio
-            abs_zero = np.array([dv.abs0 for dv in plant.drives]) + N * self.zero
-            cal = Calibration(abs_zero, np.zeros(plant.n) if land is None else np.asarray(land, float))
+        cold = not any(dv.enabled for dv in plant.drives)
+        if cold != (cal is not None):
+            raise ValueError("a cold machine boots from its factory calibration (cal), a booted one has none")
+        if cold and zero is not None:
+            raise ValueError("a cold machine's zero error is its calibration's: calibrate(zero=…)")
+        if not cold:  # booted before this began: its drives hold what that boot set (0x9D in flash, 0x98)
+            for dv in plant.drives:
+                dv.stall_err, dv.stall_time, dv.silence = STALL_ERR, STALL_TIME, SILENCE
         self.fw = G474(plant, cal, speed, acc, read_hz, origin=-self.zero, **({"tim": tim} if tim else {}))
 
     @property
@@ -92,9 +98,10 @@ class SimMachine:
         fw.c += self.zero - zero
         self.zero = zero
         fw.t_read[:] = p.t - 1.0  # read again now, as if long ago (no rate from the jump)
-        fw._read(np.ones(p.n, bool))
+        fw._read(np.ones(p.n, bool), reg="pos")
         fw.qd[:] = 0
         fw.target = fw.N * (fw.q - fw.c)
+        fw._rewake()
 
     def send(self, q) -> None:
         self.fw.usb(q)
@@ -114,6 +121,19 @@ class SimMachine:
 
     def step(self) -> None:
         self.fw.step()
+
+
+def calibrate(plant: Plant, land, zero=None) -> Calibration:
+    """The factory calibration (controller-g474.md §6 step 3), done once per
+    machine and kept by its G474: each drive's 0x35 with the platform held
+    at pose 0 (`plant` there, before it falls; the fixture off by the
+    encoder zero error `zero`, crank rad) and the crank angles `land` the
+    factory read off a fall onto the stops. A later fall that lands more
+    than half a motor turn (11° of crank) from it boots a wrong origin."""
+    zero = np.zeros(plant.n) if zero is None else np.asarray(zero, float)
+    if np.abs(plant.cranks()[0] - plant.q0).max() > 1e-9:
+        raise ValueError("calibrate: the platform is not at pose 0")
+    return Calibration(np.array([dv.read_abs() for dv in plant.drives]) + plant.ratio * zero, np.asarray(land, float))
 
 
 DRIFT = 0.005  # a drive's clock off by up to ±0.5 % (bench: +0.35 % on one, controller-g474.md §3)
