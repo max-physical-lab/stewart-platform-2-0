@@ -160,42 +160,20 @@ def test_the_gimbal_turns_on_its_own_joints(model, rig_json, catalog_json, glb_v
                     assert outside(model, px, (world - tb) @ Rb).max() <= TOL_MM * MM, (i, names[pid])
 
 
-RIDER = ("px_rod_yoke", "px_fork")  # the upper gimbal's proxies
-
-
-@pytest.fixture(scope="module")
-def reached(model, rig_json, motion_space_json):
+def test_pairs_stay_apart_where_the_motion_space_reaches(model, rig_json, motion_space_json):
     """Zero, home and every pose the motion space certified (the extents among
-    them) -> [(pose, the proxies' contacts there: (a, b, dist mm))]."""
+    them): no declared pair is in contact (a pair acts within its margin), so
+    commanded motion never meets the proxies. The upper gimbal's included:
+    its proxies turn with their own joints (one per half: a hull of both
+    halves filled the space a neighbour's yoke passes through)."""
     poses = [[0.0] * 6, motion_space_json["home"]["pose"]] + [c["pose"] for c in motion_space_json["certified"]]
-    d, out = mujoco.MjData(model), []
+    d = mujoco.MjData(model)
     for pose, at in zip(poses, place(poses)):
         assert at["ok"], pose
         _set(model, d, rig_json, at)
         names = [(model.geom(d.contact[c].geom1).name, model.geom(d.contact[c].geom2).name, d.contact[c].dist / MM)
                  for c in range(d.ncon)]
-        out.append((pose, [n for n in names if n[0].startswith("px_") or n[1].startswith("px_")]))
-    return out
-
-
-def test_pairs_stay_apart_where_the_motion_space_reaches(reached):
-    """No declared pair is in contact (a pair acts within its margin) where
-    the motion space reaches, so commanded motion never meets the proxies;
-    two riders together are the next test's."""
-    for pose, near in reached:
-        assert not [n for n in near if not (n[0].startswith(RIDER) and n[1].startswith(RIDER))], (pose, near)
-
-
-@pytest.mark.xfail(strict=True, reason=(
-    "known model defect (docs/simulation.md): at 5 of the 45 poses (zero, home, the 43 certified) two neighbours' rider proxies "
-    "overlap, e.g. at (102.532, -9.455, -22.06, -13.368, 3.046, -30.474) px_rod_yoke0 × px_rod_yoke1 by 0.11 mm "
-    "while the rod_yoke meshes are 2.04 mm apart (L2×L3, L4×L5 alike: 0.06–0.15 mm against 2.04–2.17 mm): a rider "
-    "proxy is the yoke and its half-turn, so it acts inside the margin where the parts do not (a phantom "
-    "contact force, unreal physics); native gimbal bodies (rod_yoke on Rr, fork on R3) remove it"))
-def test_riders_stay_apart_where_the_motion_space_reaches(reached):
-    """The same for two rider proxies together."""
-    for pose, near in reached:
-        assert not [n for n in near if n[0].startswith(RIDER) and n[1].startswith(RIDER)], (pose, near)
+        assert not [n for n in names if n[0].startswith("px_") or n[1].startswith("px_")], (pose, names)
 
 
 @pytest.fixture(scope="module")
