@@ -1,9 +1,10 @@
 // Agent page entry: expose window.twin for the operator. The page is
 // read-only by design: no input handlers; drive it via window.twin.* or URL
 // params (?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>&collide=1
-// &sim=<scenario>&playback=0.25&eye). twin.inspect(pose) runs the collision check
-// and highlights it; twin.simulate(scenario) runs the motor-to-platform
-// simulation (web/sim) and plays it back. The user's interactive page is
+// &sim=<scenario>&playback=0.25&eye). await twin.inspect(pose) has the host check
+// collisions there (inspect.js, space/ in Python) and highlights them;
+// twin.simulate(script) has the host run it on the simulated machine
+// (simview.js, host/simulate.py) and plays it back. The user's interactive page is
 // control.html (control/), a separate tab with its own scene. twin.eye()
 // (or &eye) looks through the camera under the cover; twin.view() leaves it.
 import { boot } from './boot.js';
@@ -13,10 +14,13 @@ const status = document.getElementById('status');
 async function main() {
   const { v, parts, kin, collision, sim, simulate, catalog, rig } = await boot(document.body, status);
 
+  let asked = 0; // bumped by every setPose: an inspect() answer for an older pose does not write the status
   function setPose(pose) {
     if (!Array.isArray(pose) || pose.length !== 6 || !pose.every(Number.isFinite)) {
       throw new Error(`pose must be 6 finite numbers [x,y,z,roll,pitch,yaw], got ${pose}`);
     }
+    collision.forget(); // an inspection still out is of the pose before: not drawn,
+    asked++; // nor written to the status
     const out = kin.setPose(pose);
     const fmt = (a) => a.map((x) => x.toFixed(1).padStart(6)).join('');
     status.textContent = `pose ${fmt(pose)}   ${out.ok ? 'ok' : `UNREACHABLE legs ${out.failed}`}\n`
@@ -24,13 +28,14 @@ async function main() {
     return out;
   }
 
-  function inspect(pose, opts) {
+  async function inspect(pose, opts) {
     setPose(pose);
-    const rep = collision.inspect(pose, opts);
-    if (rep.ok) {
+    const my = asked;
+    const [rep, info] = await Promise.all([collision.inspect(pose, opts), collision.hello()]);
+    if (rep.ok && my === asked) {
       status.textContent += `\ncollisions ${rep.collisions.length}   min clearance `
         + `${rep.minClearance === Infinity ? '>margin' : `${rep.minClearance.toFixed(2)} mm`}`
-        + (collision.limits ? '' : `   (${collision.stale ? 'stale' : 'no'} joint_limits.json: joints mesh-checked; \`npm run limits\`)`);
+        + (info.limits ? '' : `   (${info.stale ? 'stale' : 'no'} joint_limits.json: joints mesh-checked; \`npm run limits\`)`);
     }
     return rep;
   }
@@ -38,15 +43,17 @@ async function main() {
   const eye = () => v.eye(rig.camera);
   window.twin = { ...v, ...parts, catalog, rig, kin, setPose, inspect, eye,
     inspectJoint: collision.inspectJoint, clearCollision: collision.clear, simulate,
-    stopSim: () => sim?.stop(), simFrame: (res, t) => sim?.frame(res, t), ready: true };
+    stopSim: () => sim?.stop(), simFrame: (res, t) => sim?.frame(res, t), ready: false };
 
   const q = new URLSearchParams(location.search);
   const pose = q.get('pose') ? q.get('pose').split(',').map(Number) : [0, 0, 0, 0, 0, 0];
-  if (q.get('collide')) inspect(pose); else setPose(pose);
+  const failed = (e) => { status.textContent += `\nERROR: ${e.message}`; };
+  if (q.get('collide')) await inspect(pose).catch(failed); else setPose(pose);
   if (q.get('iso')) parts.isolate(q.get('iso'));
   if (q.get('view')) v.view(...q.get('view').split(',').map(Number));
-  if (q.get('sim')) simulate(q.get('sim'), { playback: +(q.get('playback') ?? 0.25), loop: true });
+  if (q.get('sim')) simulate(q.get('sim'), { playback: +(q.get('playback') ?? 0.25), loop: true }).catch(() => {}); // simview.js shows why
   if (q.has('eye')) eye();
+  window.twin.ready = true; // the URL's view is set up (a ?sim= run plays on: the host may still be computing it)
 }
 
 main().catch((e) => {
