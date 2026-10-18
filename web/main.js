@@ -18,6 +18,7 @@ async function main() {
     if (!Array.isArray(pose) || pose.length !== 6 || !pose.every(Number.isFinite)) {
       throw new Error(`pose must be 6 finite numbers [x,y,z,roll,pitch,yaw], got ${pose}`);
     }
+    collision.forget(); // an inspection still out is of the pose before
     const out = kin.setPose(pose);
     const fmt = (a) => a.map((x) => x.toFixed(1).padStart(6)).join('');
     status.textContent = `pose ${fmt(pose)}   ${out.ok ? 'ok' : `UNREACHABLE legs ${out.failed}`}\n`
@@ -25,10 +26,12 @@ async function main() {
     return out;
   }
 
+  let asked = 0; // the latest inspect(): an earlier one's answer does not write the status
   async function inspect(pose, opts) {
     setPose(pose);
+    const my = ++asked;
     const [rep, info] = await Promise.all([collision.inspect(pose, opts), collision.hello()]);
-    if (rep.ok) {
+    if (rep.ok && my === asked) {
       status.textContent += `\ncollisions ${rep.collisions.length}   min clearance `
         + `${rep.minClearance === Infinity ? '>margin' : `${rep.minClearance.toFixed(2)} mm`}`
         + (info.limits ? '' : `   (${info.stale ? 'stale' : 'no'} joint_limits.json: joints mesh-checked; \`npm run limits\`)`);

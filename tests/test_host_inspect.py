@@ -77,3 +77,30 @@ def test_the_routes_answer_this_computers_pages_and_refuse_bad_questions():
             r = await c.post("/api/report", json={"pose": [0] * 6}, headers={"Origin": "http://evil.example"})
             assert r.status == 403
     asyncio.run(go())
+
+
+def test_the_inspector_is_built_anew_from_new_build_products(monkeypatch):
+    import space.scene  # noqa: PLC0415
+    from host.inspect import Answers  # noqa: PLC0415
+
+    a = Answers()
+    monkeypatch.setattr(space.scene, "stamp", lambda: ("a",))
+    i1, _ = a._get()
+    assert a._get()[0] is i1
+    monkeypatch.setattr(space.scene, "stamp", lambda: ("b",))  # npm run build meanwhile
+    i2, _ = a._get()
+    assert i2 is not i1 and i2.scene is not i1.scene  # the scene read anew, not the process's cached one
+
+
+def test_a_failure_of_the_host_is_told_to_the_page(monkeypatch):
+    from host.inspect import Answers  # noqa: PLC0415
+
+    def boom(self, what, body):
+        raise RuntimeError("the collider broke")
+    monkeypatch.setattr(Answers, "ask", boom)
+
+    async def go():
+        async with TestClient(TestServer(make_app())) as c:
+            r = await c.post("/api/report", json={"pose": [0] * 6})
+            assert r.status == 500 and (await r.json())["error"] == "RuntimeError: the collider broke"
+    asyncio.run(go())

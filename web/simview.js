@@ -10,20 +10,29 @@ const fmt = (a, d = 2) => a.map((x) => x.toFixed(d).padStart(7)).join('');
 const RPM = 60 / (2 * Math.PI);
 
 export function attachSim(viewer, kin, status) {
-  let raf = 0, pending = null;
+  let raf = 0, pending = null, gen = 0; // bumped by stop() (and so by play, frame): a run asked before it is not played
 
   // Ask the host for a run of script `name` (its first run of a script takes
   // seconds; the same script again is kept) and play it at `playback` × real
   // time. Resolves with the run after the first pass (a loop keeps playing)
   // or when stopped.
   async function run(name, { playback = 0.25, loop = false } = {}) {
+    stop();
+    const my = gen;
     if (status) status.textContent = `sim ${name}: running on the host…`;
-    const res = await ask('simulate', { scenario: name });
-    await play(res, { playback, loop });
+    let res;
+    try {
+      res = await ask('simulate', { scenario: name });
+    } catch (e) {
+      if (status && my === gen) status.textContent = `sim ${name}: ${e.message}`;
+      throw e;
+    }
+    if (my === gen) await play(res, { playback, loop });
     return res;
   }
 
   function stop() {
+    gen++;
     cancelAnimationFrame(raf);
     pending?.();
     pending = null;
@@ -33,6 +42,7 @@ export function attachSim(viewer, kin, status) {
   function play(res, { playback = 0.25, loop = false, onFrame = null } = {}) {
     stop();
     const F = res.frames, T = F[F.length - 1].t - F[0].t;
+    if (!(T > 0)) { show(F[0], res); onFrame?.(F[0], res); viewer.flush(); return Promise.resolve(); } // one frame
     const at = (t) => F[Math.min(F.length - 1, Math.round(t * res.fps))];
     return new Promise((done) => {
       pending = done;
@@ -60,7 +70,7 @@ export function attachSim(viewer, kin, status) {
     const err = f.pose.map((x, k) => x - f.setpoint[k]);
     status.textContent = `sim ${res.name}  t ${f.t.toFixed(3)} s   (run on the host in ${res.ms} ms)\n`
       + `pose  ${fmt(f.pose)}\nerror ${fmt(err, 3)}   (to the host's setpoint)\n`
-      + `drive load ${(100 * Math.max(...f.load)).toFixed(0)} %   motor ${fmt(f.qd.map((w) => w * res.ratio * RPM), 0)} RPM`;
+      + `drive load ${(100 * Math.max(...f.load)).toFixed(0)} %   motor ${f.qd ? fmt(f.qd.map((w) => w * res.ratio * RPM), 0) : '   —'} RPM`;
   }
 
   // Show a run's frame nearest time t (s), without playback.

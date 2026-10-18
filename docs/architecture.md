@@ -25,7 +25,7 @@ web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生�
    │  npm run space：python -m space limits → joint_limits.json · python -m space space → motion_space.json · twin/constrain.py → stewart.xml 加上 range、ctrlrange · balance/envelope.py → motion_space.json 的 home.balance · balance/contacts.py → stewart.xml 加上接觸代理對（放開測試選出）
    │
    ▼  web/（three.js r160，importmap 走 CDN，沒有 bundler）
-   boot.js     三頁共用：載入資產（model/catalog/rig + 選用的 servo），組裝 viewer/parts/kin/inspect/sim
+   boot.js     三頁共用：載入資產（model/catalog/rig + 選用的 motion_space，給曲柄圖的極限），組裝 viewer/parts/kin/inspect/sim
    simview.js  agent 頁的模擬：問主機（`/api/simulate`：`host/simulate.py` 在模擬機器上跑腳本）、播放
    inspect.js  碰撞檢視：問主機（`ask`：`/api/report`、`/api/joint`、`/api/heat`）、畫答案（碰撞紅、近距琥珀、交線）；瀏覽器裡不跑碰撞器
    main.js     agent 頁（index.html）入口：唯讀，暴露 window.twin、讀 URL 參數

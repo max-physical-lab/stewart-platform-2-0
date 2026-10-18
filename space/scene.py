@@ -71,6 +71,15 @@ def load_glb(path: Path) -> dict:
     return out
 
 
+def stamp(assets: Path = ASSETS) -> tuple:
+    """The build products as they are now (each entry's name and mtime): it
+    changes with any rebuild (npm run build, space, servo replace whole files
+    and directories), so a reader built from them knows it is stale."""
+    if not assets.is_dir():
+        return ()
+    return tuple(sorted((e.name, e.stat().st_mtime_ns) for e in assets.iterdir()))
+
+
 @lru_cache(maxsize=2)
 def load_scene(assets: Path = ASSETS) -> Scene:
     read = lambda f: json.loads((assets / f).read_text())  # noqa: E731

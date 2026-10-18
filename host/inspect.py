@@ -11,9 +11,10 @@ pages render), so the browser runs no collider.
 One Inspector (its collider's meshes, ~1 s to build) serves every page, its
 questions one at a time on a worker thread: the event loop (the live session's
 frames) never waits on a query; it is built anew when the assets it read
-change (npm run build, limits, space while serving). Only this computer's
-pages are answered (host/server.py _local). A malformed question is refused
-(400 {error}); anything else that fails is the host's (500).
+change (space/scene.py stamp: npm run build, limits, space while serving).
+Only this computer's pages are answered (host/server.py _local). A malformed
+question is refused (400 {error}); anything else that fails is the host's
+(500 {error}, its traceback in the server's log).
 """
 
 from __future__ import annotations
@@ -22,11 +23,11 @@ import asyncio
 import json
 import math
 import threading
+import traceback
 
 from aiohttp import web
 
 INSPECTOR = web.AppKey("inspector", object)
-READS = ("catalog.json", "rig.json", "joint_limits.json", "meshes")  # what an Inspector is built from
 
 
 class Refused(ValueError):
@@ -39,31 +40,34 @@ class Answers:
         self._lock = threading.Lock()
 
     def _get(self):
-        from space.scene import ASSETS  # noqa: PLC0415 — the meshes load on the first question
-        stamp = tuple((ASSETS / f).stat().st_mtime_ns if (ASSETS / f).exists() else None for f in READS)
-        if self._inspector is None or stamp != self._built:
+        from space.scene import load_scene, stamp  # noqa: PLC0415 — the meshes load on the first question
+        now = stamp()
+        if self._inspector is None or now != self._built:
             from space.heat import Heat  # noqa: PLC0415
             from space.report import Inspector  # noqa: PLC0415
+            load_scene.cache_clear()  # the scene is read anew too, not the process's cached one
             self._inspector = Inspector()
-            self._heat, self._built = Heat(self._inspector), stamp
+            self._heat, self._built = Heat(self._inspector), now
         return self._inspector, self._heat
 
     def ask(self, what: str, body: dict):
+        pose = _pose(body) if what in ("report", "heat") else None  # refused before an Inspector is built
+        q = _number(body.get("qDeg"), "qDeg") if what == "joint" else None
         with self._lock:
             ins, heat = self._get()
             if what == "inspect":
                 return ins.hello()
             if what == "report":
-                return ins.report(_pose(body))
+                return ins.report(pose)
             if what == "joint":
                 leg, joint = body.get("leg"), body.get("joint")
                 if isinstance(leg, bool) or not isinstance(leg, int) or not 0 <= leg < len(ins.rig["legs"]):
                     raise Refused(f"leg {leg!r}: an integer 0..{len(ins.rig['legs']) - 1}")
                 if joint not in ins.rig["chain"]:
                     raise Refused(f"joint {joint!r}: one of {ins.rig['chain']}")
-                return ins.joint(leg, joint, _number(body.get("qDeg"), "qDeg"))
+                return ins.joint(leg, joint, q)
             if what == "heat":
-                return heat.field(_pose(body))
+                return heat.field(pose)
             raise Refused(f"no question {what}")
 
 
@@ -93,6 +97,9 @@ def handler(what: str, local, answer):
             out = await asyncio.get_running_loop().run_in_executor(None, answer, request.app, body)
         except (Refused, json.JSONDecodeError) as e:  # the page's question, not the host, is wrong
             return web.json_response({"error": str(e)}, status=400)
+        except Exception as e:  # noqa: BLE001 — the host's: the page is told why, the log gets the trace
+            traceback.print_exc()
+            return web.json_response({"error": f"{type(e).__name__}: {e}"}, status=500)
         return web.Response(text=json.dumps(out, allow_nan=False), content_type="application/json")
     return handle
 

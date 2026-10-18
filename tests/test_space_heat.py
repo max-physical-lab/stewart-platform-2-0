@@ -102,7 +102,7 @@ def test_the_sign_holds_where_a_render_mesh_repeats_its_corners():
     P, F = wedge()
     G = one((P[F].reshape(-1, 3), np.arange(3 * len(F)).reshape(-1, 3)))  # a vertex per face: welded by position
     d = signed(np.array([[0.5 * np.cos(t), 0.5 * np.sin(t), 1] for t in RIDGE]), 0, G)
-    assert np.allclose(d, 0.5, atol=1e-4), d  # unwelded, the edge's pseudo-normal is one face's: +40°, +75° read -0.5
+    assert np.allclose(d, 0.5, atol=1e-4), d  # unwelded, the edge's pseudo-normal is one face's: +40°, +60°, +75° read -0.5
 
 
 def test_the_sign_holds_past_a_sharp_corner():

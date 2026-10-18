@@ -5,11 +5,13 @@ thread running: it would step a plant under every later test)."""
 
 import asyncio
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 
-from aiohttp.test_utils import TestClient, TestServer
+import pytest
 
-from host.server import Session, make_app
+from host import server
+from host.server import Session
 
 
 def test_a_stop_survives_its_waiter_being_cancelled():
@@ -28,7 +30,7 @@ def test_a_stop_survives_its_waiter_being_cancelled():
         s.live = Live()
         closing = asyncio.ensure_future(s.close())
         await asyncio.sleep(0.05)
-        closing.cancel()  # the page's handler cancelled as the server goes (unshielded: the queued stop with it)
+        closing.cancel()  # its waiter cancelled (unshielded: the queued stop with it)
         await asyncio.sleep(0.05)
         busy.set()
         assert s.live is None
@@ -36,9 +38,30 @@ def test_a_stop_survives_its_waiter_being_cancelled():
     assert stopped.is_set()
 
 
-def test_a_session_built_while_the_server_goes_is_never_started():
+def test_a_session_built_while_the_server_goes_is_never_started(monkeypatch):
+    built = []
+
+    class Live:  # seconds to build, as the real one
+        def __init__(self, *_a, **_k):
+            time.sleep(0.3)
+            self.started = self.stopped = False
+            built.append(self)
+
+        def start(self):
+            self.started = True
+
+        def stop(self):
+            self.stopped = True
+
+    monkeypatch.setattr(server, "Live", Live)
+
     async def go():
-        async with TestClient(TestServer(make_app())) as c:
-            await c.ws_connect("/ws")
-            await asyncio.sleep(0.5)  # its session is being built (seconds): the page and the server go first
+        s = Session()
+        joining = asyncio.ensure_future(s.join(None, None))  # a page: its session being built
+        await asyncio.sleep(0.1)
+        await s.shutdown()  # the server goes meanwhile (waits for the lock the build holds)
+        with pytest.raises(RuntimeError, match="shutting down"):
+            await joining
+        assert s.live is None
     asyncio.run(go())
+    assert len(built) == 1 and not built[0].started and built[0].stopped  # let go, never run

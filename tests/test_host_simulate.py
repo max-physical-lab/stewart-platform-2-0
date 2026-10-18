@@ -39,3 +39,22 @@ def test_the_route_lists_the_scripts_and_refuses_an_unknown_one():
                 r = await c.post("/api/simulate", json=body)
                 assert r.status == 400 and "error" in await r.json()
     asyncio.run(go())
+
+
+def test_a_run_does_not_depend_on_what_ran_before(sim):
+    sim.run("heave")  # the kept session has run another script first
+    fresh = Simulator().run("hold")
+    assert [f["pose"] for f in sim.run("hold")["frames"]] == [f["pose"] for f in fresh["frames"]]
+
+
+def test_the_runs_go_stale_with_the_build_products(monkeypatch):
+    import space.scene  # noqa: PLC0415
+
+    sim, made = Simulator(), []
+    monkeypatch.setattr(sim, "_run", lambda name, _assets: made.append(name) or {"name": name})
+    monkeypatch.setattr(space.scene, "stamp", lambda: ("a",))
+    first = sim.run("hold")
+    assert sim.run("hold") is first and made == ["hold"]
+    sim._live = object()  # a session of the old assets
+    monkeypatch.setattr(space.scene, "stamp", lambda: ("b",))  # npm run build meanwhile
+    assert sim.run("hold") is not first and made == ["hold", "hold"] and sim._live is None

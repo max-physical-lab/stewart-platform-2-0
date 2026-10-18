@@ -92,5 +92,8 @@ export function attachInspect(viewer, org, kin) {
     org.reset();
   }
 
-  return { inspect, inspectJoint, report, clear, hello };
+  // The model moved on its own (twin.setPose): an answer still out is for another pose.
+  const forget = () => { gen++; };
+
+  return { inspect, inspectJoint, report, clear, forget, hello };
 }

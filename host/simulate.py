@@ -11,16 +11,21 @@ FPS a second: {t s, pose (the plate's true pose), setpoint (the host's),
 q, qTarget, qd (rad, rad/s at the cranks: the encoders, the host's
 command), load (each drive's share of its torque ceiling)}. One headless
 session (host/live.py, never started: driven here) serves every run, a new
-machine each, booted and on at pose 0; a run is kept (the same script, the
-same run: replaying is free).
+machine each, booted and on at pose 0, its draws (clocks, USB jitter) seeded
+by the script's name: a script's run does not depend on which ran before it.
+A run is kept (replaying is free) until the build products change
+(space/scene.py stamp), when the session is built anew from them.
 """
 
 from __future__ import annotations
 
+import itertools
 import json
 import threading
 import time
+import zlib
 
+import numpy as np
 from aiohttp import web
 
 from .inspect import Refused, handler
@@ -40,6 +45,7 @@ class Simulator:
     def __init__(self):
         self._live: Live | None = None
         self._runs: dict[str, dict] = {}
+        self._built = None  # the build products' stamp the session and the runs are of
         self._lock = threading.Lock()
 
     def scripts(self) -> dict:
@@ -48,25 +54,30 @@ class Simulator:
     def run(self, name: str) -> dict:
         if not isinstance(name, str) or name not in SCRIPTS:
             raise Refused(f"scenario {name!r}: one of {list(SCRIPTS)}")
+        from space.scene import ASSETS, stamp  # noqa: PLC0415
+        now = stamp()
+        if now == self._built and (kept := self._runs.get(name)):
+            return kept  # not behind another script's run
         with self._lock:
+            if now != self._built:  # rebuilt: the old session and runs are of other assets
+                self._live, self._runs, self._built = None, {}, now
             if name not in self._runs:
-                self._runs[name] = self._run(name)
+                self._runs[name] = self._run(name, ASSETS)
             return self._runs[name]
 
-    def _run(self, name: str) -> dict:
+    def _run(self, name: str, assets) -> dict:
         t0 = time.perf_counter()
         if self._live is None:
-            from space.scene import ASSETS  # noqa: PLC0415
-            rig = json.loads((ASSETS / "rig.json").read_text())
+            rig = json.loads((assets / "rig.json").read_text())
             self._live = Live(rig, lambda _msg: None, powered=True, seed=0)  # booted, on at pose 0
-        else:
-            self._live._build(self._live.ball, True)  # a new machine
         live = self._live
+        live.rng = np.random.default_rng(zlib.crc32(name.encode()))
+        live._build(live.ball, True)  # a new machine, its draws the script's
         live._apply({"type": "mode", "mode": "script"})
         live._apply({"type": "script", "name": name})
-        frames, T = [], SCRIPTS[name].duration
-        while True:
-            live.runner.advance(live.plant.t + 1 / FPS)
+        frames, T, t0p = [], SCRIPTS[name].duration, live.plant.t
+        for k in itertools.count(1):  # at absolute times: no step's rounding adds up
+            live.runner.advance(t0p + k / FPS)
             live._power()  # as the session loop does after each chunk
             f = live._frame()
             h, s = f["host"], f["host"]["script"]

@@ -159,8 +159,9 @@ class Session:
 
 async def _stopped(live: Live) -> None:
     """Stop a session off the event loop, whatever happens to the waiter: a
-    page's handler cancelled (the server going) would otherwise cancel the
-    queued stop too, and the session, already let go, would run on."""
+    page's handler cancelled while it replaces a dead session (`_ready`), or
+    the cleanup's, would otherwise cancel the queued stop too, and the
+    session, already let go, would run on."""
     await asyncio.shield(asyncio.get_running_loop().run_in_executor(None, live.stop))
 
 
