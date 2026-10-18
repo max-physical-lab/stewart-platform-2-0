@@ -92,7 +92,7 @@ class SimMachine:
         fw.c += self.zero - zero
         self.zero = zero
         fw.t_read[:] = p.t - 1.0  # read again now, as if long ago (no rate from the jump)
-        fw._read(np.ones(p.n, bool))
+        fw._read(np.ones(p.n, bool), reg="pos")
         fw.qd[:] = 0
         fw.target = fw.N * (fw.q - fw.c)
         fw._rewake()

@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from balance.can import F5_TX, Bus, frame_time
-from balance.drive import TD_MIN, TICK, Drive
+from balance.drive import TD_MIN, TICK, WRITE, Drive
 from balance.servo import load
 
 P, _ = load()
@@ -66,3 +66,16 @@ def test_nothing_is_served_while_deaf_after_0x3d_and_then_in_order():
     d.request(0.25, served.append)
     _run(d, 2e-3, 0.32, dt=1e-4)
     assert served and served[0] >= 0.315 - 1e-9  # held to the end of the deaf window (0.215–0.315 s)
+
+
+def test_a_0x9d_write_replies_5_4_ms_after_it_is_served_and_holds_the_frames_behind_it():
+    d = _drive(0.5e-3)
+    replied, served = [], []
+    d.set_stall(0.0, 0.4, 0.2, replied.append)  # served at the 0.5 ms tick
+    d.request(0.0, served.append)
+    _run(d, 0.0, 8e-3)
+    assert replied == pytest.approx([0.5e-3 + WRITE]) and d.stall_config() == (0.4, 0.2)
+    assert served and served[0] >= 0.5e-3 + WRITE - 1e-9  # deaf while it writes, the request queued (prot §5)
+    d.set_silence(8e-3, 0.3, replied.append)  # 0x98: no flash, replied when served
+    _run(d, 8e-3, 10e-3)
+    assert d.silence == 0.3 and replied[1] - 8e-3 <= TICK

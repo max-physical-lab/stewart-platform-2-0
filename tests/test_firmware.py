@@ -2,6 +2,8 @@
 the host (host/host.py) driving it as on the real machine: power-up on the
 stops, enable, release, E-stop, a stall trip and its clear, a silent host."""
 
+import math
+
 import numpy as np
 import pytest
 
@@ -138,12 +140,44 @@ def test_power_commands_a_state_does_not_take_are_refused():
             run.machine.power(action)
 
 
-def test_over_three_can_buses_it_boots_drives_and_loads_each_bus_47_percent():
+def _clocked():
     rng = np.random.default_rng(3)
     clocks = [(0.995e-3 * (1 + rng.uniform(-0.005, 0.005)), rng.uniform(0, 0.995e-3)) for _ in range(6)]
     p = Plant(None, powered=False, abs0=np.linspace(0.3, 5.9, 6), clocks=clocks)
     p.advance(1.5)
-    land = p.cranks()[0] - p.q0
+    return p, p.cranks()[0] - p.q0
+
+
+def _wiretap(fw):
+    """Every frame each bus carries: (t queued, data bytes)."""
+    seen = [[] for _ in fw.bus]
+    for b, log in zip(fw.bus, seen):
+        b.send = lambda t, n, fn, send=b.send, log=log: (log.append((t, n)), send(t, n, fn))[1]
+    return seen
+
+
+def test_the_boot_reads_0x9d_back_writes_it_only_if_it_differs_then_0x98_and_0x35_each_its_own_frame():
+    took = {}
+    for written in (False, True):
+        p, land = _clocked()
+        if written:  # booted before: 0x9D already in the drives' flash
+            for dv in p.drives:
+                dv.stall_err, dv.stall_time = math.radians(23), 0.202
+        t0 = p.t
+        run = Runner(Host(p.rig, 800.0), SimMachine(p, land=land))
+        seen = _wiretap(run.machine.fw)
+        while run.machine.fw.state == "booting":
+            run.step()
+        took[written] = p.t - t0
+        for log in seen:  # per bus, two drives: 0x00·0x9D 3 → 7, [0x9D 7 → 3,] 0x98 6 → 3, 0x35 2 → 8, 0x92 2
+            sizes = sorted(n for _, n in log)
+            assert sizes == sorted([3, 7] * 2 + ([] if written else [7, 3] * 2) + [6, 3] * 2 + [2, 8] * 2 + [2] * 2)
+        assert run.machine.status().state == "off" and np.abs(run.machine.status().q - land).max() < 1e-3
+    assert took[False] - took[True] > 5.4e-3  # the flash write: its reply 5.4 ms after it is served (C4)
+
+
+def test_over_three_can_buses_it_boots_drives_and_loads_each_bus_47_percent():
+    p, land = _clocked()
     host = Host(p.rig, 800.0)
     run = Runner(host, SimMachine(p, land=land))
     fw = run.machine.fw
@@ -156,10 +190,13 @@ def test_over_three_can_buses_it_boots_drives_and_loads_each_bus_47_percent():
     assert run.machine.status().state == "on"
     start = host.setpoint.copy()
     host.mode = Follow(lambda s: start * max(0.0, 1 - s / 1.5), 1.5)
-    t0, used = p.t, [b.bits for b in fw.bus]
+    t0, used, seen = p.t, [b.bits for b in fw.bus], _wiretap(fw)
     run.advance(p.t + 2.0)
     load = [(b.bits - u) / (p.t - t0) for b, u in zip(fw.bus, used)]
-    assert np.allclose(load, 0.47, atol=0.02)  # F5 800 Hz + reads 100 Hz, two drives (controller-g474.md §3)
+    assert np.allclose(load, 0.46, atol=0.02)  # F5 800 Hz + reads 100 Hz, two drives (controller-g474.md §3)
+    for log in seen:  # each read its own frame: a 2-byte request, answered by 0x31 (8 bytes) or a flag (3)
+        rate = {n: sum(1 for _, k in log if k == n) / (p.t - t0) for n in (2, 3)}
+        assert rate[2] == pytest.approx(200, rel=0.03) and rate[3] == pytest.approx(200 / 3, rel=0.05)
     assert np.abs(p.pose()).max() < 0.05 and np.isnan(fw.asked).sum() >= 4  # home; requests answered
     z = p.pose()[2]
     run.machine.power("release")

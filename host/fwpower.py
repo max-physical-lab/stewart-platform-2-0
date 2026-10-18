@@ -37,6 +37,7 @@ from __future__ import annotations
 import numpy as np
 
 RELEASE_AFTER = 0.01  # s from the F5 here to the F3 0 (the reference there, the lag gone)
+RECHECK = 0.01  # s: a check whose 0x3A is not in yet looks again (a read slot later)
 CLEAR_QUIET = 0.32  # s after 0x3D before the leg is read again (§6: no requests within 300 ms; DEAF ends 0.315)
 
 
@@ -55,6 +56,7 @@ class Power:
             self.target = self.N * (self.q - self.c)
         if not braked:  # braking (F7): let it finish, an F5 here would end the deceleration
             self._f5_all()
+        self._rewake()  # the hold heartbeat (lumped) from now
 
     def _say(self, why: str) -> None:
         """Add a cause to the fault (a clear from off has none yet); once each
@@ -85,6 +87,7 @@ class Power:
                     self._tx(i, 3, lambda ta, dv=dv: dv.f3(ta, True))
                     self._f5(i, 0.0)
                     self.drives[i] = "on"
+                self._expect(range(n))
                 self.state = "enabling"
                 self._at(t + self.SETTLE, self._enabled)
             elif not self.enabled.all():  # stopped after a clear that never ran the others
@@ -122,6 +125,7 @@ class Power:
                 self.epoch[i] += 1  # a read asked before the 0x3D still says tripped
                 self.quiet[i] = t + CLEAR_QUIET
             self.state, self.relapse = "clearing", False
+            self._at(t + self.REENABLE, lambda: self._expect(tripped))  # what it should show by the check
             self._at(t + self.CLEAR_WAIT, lambda: self._cleared(tripped))
         elif action == "clear" and s in ("fault", "off"):
             raise ValueError("clear: no drive is tripped: Release, then Enable")
@@ -132,7 +136,9 @@ class Power:
     def _enabled(self) -> None:
         if self.state not in ("enabling", "stopped"):  # released or failed meanwhile
             return
-        if not self.enabled.all():
+        if not self._fresh(range(self.p.n)):
+            self._at(self.p.t + RECHECK, self._enabled)
+        elif not self.enabled.all():
             self._fail(f"enable: legs {np.flatnonzero(~self.enabled).tolist()} did not take F3 1")
         elif self.state == "enabling":
             self.state, self.usb_t = "on", self.p.t
@@ -144,9 +150,13 @@ class Power:
             self._tx(i, 3, lambda ta, dv=dv: dv.f3(ta, False))
             if self.drives[i] != "tripped":  # Enable waits for a clear of those
                 self.drives[i] = "off"
+        self._expect(range(self.p.n))
         self._at(self.p.t + self.SETTLE, self._released)
 
     def _released(self) -> None:
+        if self.state == "off" and not self._fresh(range(self.p.n)):
+            self._at(self.p.t + RECHECK, self._released)
+            return
         held = np.flatnonzero(self.enabled).tolist()
         if held and self.state == "off":
             for i in held:
@@ -157,12 +167,16 @@ class Power:
     def _cleared(self, which: list) -> None:
         if self.state != "clearing":
             return
+        if not self._fresh(which):
+            self._at(self.p.t + RECHECK, lambda: self._cleared(which))
+            return
         bad = [i for i in which if not self.enabled[i]]
         for i in which:
             if i in bad:
                 self.drives[i] = "tripped" if self.tripped[i] else "off"
             elif self.clear_to == "off":  # re-enabled by the 0x3D: disabled again, at rest in place
                 self._tx(i, 3, lambda ta, dv=self.p.drives[i]: dv.f3(ta, False))
+                self._expect([i])
                 self.drives[i] = "off"
             else:
                 self._zero_here(i)  # resync: Δ shifted by the lag it dropped (servo42d-model §5)
@@ -180,5 +194,6 @@ class Power:
             for i, d in enumerate(self.drives):
                 if d == "on":
                     self._tx(i, 3, lambda ta, dv=self.p.drives[i]: dv.f3(ta, False))
+                    self._expect([i])
                     self.drives[i] = "off"
             self._at(self.p.t + self.SETTLE, self._released)

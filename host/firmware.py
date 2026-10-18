@@ -1,8 +1,9 @@
 """The STM32G474's firmware over the six drives, as docs/hardware/controller-g474.md
 §5–6 specify it: what host/machine.py SimMachine runs on the plant, and what
 the real G474 will run on the CAN buses. It knows the drives only through
-their frames (balance/drive.py: F5, F3, F7, 0x92, 0x3D, 0x9D/0x98 settings)
-and their reads (0x31 position, 0x35 single-turn angle, 0x3E/0x3A flags).
+their frames (balance/drive.py: F5, F3, F7, 0x92, 0x3D, the 0x9D and 0x98
+settings) and their reads (0x31 position, 0x35 single-turn angle, 0x3E/0x3A
+flags, 0x00 a setting), each its own frame.
 
 Crank angles (the host's, rad, 0 at pose 0) ↔ motor angles: per drive an
 origin c (the crank angle where its 0x92 zero sits), so a read r means the
@@ -10,17 +11,18 @@ crank at r/N + c and a crank target q is the F5 target N·(q − c). The
 origin comes from the calibration at boot (§6 step 3: 0x35 at the known
 landing pose) and is carried over every 0x92 the firmware sends.
 
-The power states and commands: host/fwpower.py; the reads: host/fwreads.py.
+The power states and commands: host/fwpower.py; the reads: host/fwreads.py;
+the boot: host/fwboot.py.
 Event-driven: a plant step runs the firmware only when something is due
-(a frame in, the timer, a read slot, a timed step, a timeout: `wake`), so
-the protocol costs nothing on the steps between.
+(a frame in: the buses' `next`; the timer, a timed step, a timeout, the
+boot: `wake`; a read slot: `slot_s`), so the protocol costs nothing on the
+steps between.
 Frames: with clocked drives (balance/drive.py, the live machine) each goes
 over its leg's bus (balance/can.py); a read is a request served on a drive
 tick and answered over the bus (one outstanding per drive, 150 ms: C2), a
 reply asked before a 0x92 or 0x3D dropped; MISSES unanswered in a row
-fault (§6), and a drive given up on is left alone QUIET_GIVE_UP (C2). The
-flags (0x3A, 0x3E) come with each position read (ASSUMED: the real loop
-rotates them with 0x31, §3). Lumped
+fault (§6), and a drive given up on is left alone QUIET_GIVE_UP (C2). A
+read slot asks one register (0x31 or a flag, host/fwreads.py). Lumped
 drives (the validated models): frames act at once, reads are the truth.
 """
 
@@ -35,11 +37,10 @@ import numpy as np
 from balance.can import buses
 from balance.drive import REENABLE
 
+from .fwboot import Boot
 from .fwpower import Power
 from .fwreads import NO_REPLY, Reads
 
-STALL_ERR, STALL_TIME = math.radians(23), 0.202  # 0x9D (servo42d-model §6)
-SILENCE = 0.3026  # s, 0x98 (§6 step 2)
 TICK = 1 / 800  # s, the F5 timer
 USB_FAULT = 0.25  # s without a host frame while on
 REST = 0.02  # rad/s of crank: at rest, for a release
@@ -60,8 +61,8 @@ class Calibration:
     land: np.ndarray
 
 
-class G474(Reads, Power):
-    REST, SETTLE, CLEAR_WAIT = REST, SETTLE, CLEAR_WAIT
+class G474(Boot, Reads, Power):
+    REST, SETTLE, CLEAR_WAIT, REENABLE = REST, SETTLE, CLEAR_WAIT, REENABLE
 
     def __init__(self, plant, cal: Calibration | None, speed: float, acc: int, read_hz: float, origin=None,
                  tim=(TICK, 0.0)):
@@ -97,9 +98,15 @@ class G474(Reads, Power):
         self.trip_only = self.relapse = self.braked = False  # the fault: stall trips only; clearing failed; F7 sent
         self.clear_to = "stopped"  # where a clear ends: stopped (from a fault) or off
         self.booted, self.boot_sent = set(), False
+        self.boot = np.zeros(n, int)  # each drive's boot step (host/fwboot.py STEPS)
+        self.rot = np.zeros(n, int)  # each drive's place in the read rotation (host/fwreads.py)
+        self.want: list = [None] * n  # a register a check needs read next ("en", "trip")
+        self.suspect = np.zeros(n, bool)  # read 0x3A = 0 while on: 0x3E asked to tell a trip
+        self.since = np.zeros(n, int)  # requests sent when a check began: a 0x3A asked later shows it
+        self.k_en = np.zeros(n, int)  # the request the last 0x3A answered
         self._read(np.ones(n, bool), truth=True)
         if cal is None:  # booted before: configured, on, holding where it is
-            self._configure()
+            self._booted_before()
             self.target = self.N * (self.q - self.c)
 
     # ---- frames ----
@@ -120,10 +127,10 @@ class G474(Reads, Power):
                 self._f5(i, float(self.target[i]))
         self.f5_t = self.p.t
 
-    def _zero_here(self, i: int) -> None:
+    def _zero_here(self, i: int, read: bool = True) -> None:
         """0x92 at drive i where it stands (lumped: a read now; else the last,
-        ≤ 10 ms old: only done at rest): the origin follows the zero."""
-        if not self.bus:
+        ≤ 30 ms old: only done at rest): the origin follows the zero."""
+        if read and not self.bus:
             self._read(np.arange(self.p.n) == i)
         self.c[i] = self.q[i]
         self.epoch[i] += 1
@@ -131,33 +138,6 @@ class G474(Reads, Power):
         self._tx(i, 2, dv.zero)
         self.quiet[i] = self.p.t + QUIET
         self.target[i] = 0.0
-
-    # ---- boot (§6) ----
-    def _configure(self) -> None:
-        for i, dv in enumerate(self.p.drives):
-            self._tx(i, 8, lambda ta, dv=dv: dv.configure(ta, STALL_ERR, STALL_TIME, SILENCE))
-
-    def _boot(self) -> None:
-        self._configure()
-        self.boot_sent = True
-
-    def _ask_origin(self, i: int) -> None:
-        """0x35 and 0x31 of a drive not booted yet: asked in its read slot until
-        it answers (a give-up retries; MISSES in a row fault)."""
-        self._request(i, lambda dv: (dv.read_abs(), dv.read_pos()), lambda v, t: self._origin(i, *v, t))
-
-    def _origin(self, i: int, a: float, r: float, t: float) -> None:
-        """0x35 → the motor angle mod 2π; the turn from the landing window; then 0x92 there."""
-        cal = self.cal
-        m = (a - cal.abs_zero[i] + math.pi) % (2 * math.pi) - math.pi
-        m += 2 * math.pi * round((self.N * cal.land[i] - m) / (2 * math.pi))
-        self.c[i] = (m - r) / self.N  # the read r then meant crank m/N
-        self._got(i, r, False, False, t)
-        self.qd[i] = 0.0  # the jump to the found origin is no motion
-        self._zero_here(i)
-        self.booted.add(i)
-        if len(self.booted) == self.p.n and self.state == "booting":  # a fault meanwhile stays one
-            self.state = "off"
 
     # ---- the PC's side ----
     def usb(self, q) -> None:
@@ -175,7 +155,7 @@ class G474(Reads, Power):
         """fn() on the first step at or after t."""
         self.k += 1
         heapq.heappush(self.due, (t, self.k, fn))
-        self.wake = min(self.wake, t)
+        self.wake = min(self.wake, t)  # as _rewake would: callers need not
 
     def _next_slot(self, s: int) -> int:
         """The first plant step after s at which some drive's read is due."""
@@ -185,7 +165,7 @@ class G474(Reads, Power):
     def _rewake(self) -> None:
         """The first time anything of the firmware's own can be due (wire
         arrivals are the buses'): the timer or the heartbeat, a timed step,
-        a request given up on, a silent host."""
+        a request given up on, a silent host, the boot's start."""
         p, w = self.p, math.inf
         if self.bus:
             w = self.tim_next
@@ -206,7 +186,7 @@ class G474(Reads, Power):
         """One plant step; the firmware's work only on the steps something is due."""
         p = self.p
         t = p.t
-        if t >= self.wake or self.bus and (t >= self.bus[0].next or t >= self.bus[1].next or t >= self.bus[2].next):
+        if t >= self.wake or any(t >= b.next for b in self.bus or ()):
             self._events(t)
         p.step()
         if p.s >= self.slot_s:
@@ -249,8 +229,8 @@ class G474(Reads, Power):
         due = p.s % self.slot[1] == self.slot[0]
         if self.boot_sent and len(self.booted) < p.n:  # a drive with no origin reads nothing worth reporting
             for i in np.flatnonzero(due & (p.t >= self.quiet)):
-                if i not in self.booted and self.state == "booting":  # its slot asks the origin until it answers
-                    self._ask_origin(i)
+                if i not in self.booted and self.state == "booting":  # its slot asks again one given up on
+                    self._boot_step(i)
             due &= np.isin(np.arange(p.n), list(self.booted))
         if due.any():
             self._read(due)

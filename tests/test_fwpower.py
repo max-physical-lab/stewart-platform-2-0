@@ -117,9 +117,19 @@ def test_three_requests_unanswered_in_a_row_fault_one_does_not(landed):
 def test_a_drive_disabled_while_on_is_a_fault(landed):
     p, run, fw = _machine(landed)
     p.drives[3].enabled = False  # 0x3A = 0 without a trip
-    _steps(run, p, 0.05, usb=run.host.q.copy())
+    _steps(run, p, 0.1, usb=run.host.q.copy())  # 0x3A comes every 60 ms of the rotation, then 0x3E: not a trip
     st = run.machine.status()
     assert st.state == "fault" and "leg 3: disabled" in st.fault
+
+
+def test_a_release_right_after_an_enable_and_a_stop_goes_out_on_time(landed):
+    p, run, fw = _machine(landed, enable=False)
+    run.machine.power("enable")
+    _steps(run, p, 0.01)
+    run.machine.power("stop")  # the enable's check (SETTLE, 50 ms) still pending
+    run.machine.power("release")
+    _steps(run, p, 0.02)  # its F3 0s RELEASE_AFTER (10 ms) later, not behind that check
+    assert run.machine.status().state == "off" and not any(dv.enabled for dv in p.drives)
 
 
 def test_enable_waits_for_rest(landed):
