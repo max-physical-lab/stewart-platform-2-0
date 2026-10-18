@@ -18,12 +18,11 @@ import math
 import numpy as np
 
 from . import kernel as K
-from .can import F5_TX
-from .drive import BRAKE, DEAF, REENABLE, RX_DEPTH, SERVICE, TD_MIN, WRITE
+from .drive import BRAKE, DEAF, REENABLE, RX_DEPTH, SERVICE, WRITE, Drive
 from .kernel import (ABS0, BRAKING, BUSY, CB, CLOCKED, DEAD, DEAF0, DEAF1, DELTA, DROPPED, ENABLED, F5, FROZEN,
                      HEARD, N, NEXT_TICK, OMEGA, OVER_SINCE, PENDING, PERIOD, Q_LEN, QCAP, REENABLE_AT, REFUSED,
-                     RX_HEAD, RX_LEN, S_R, S_RD, S_SLEW, S_TARGET, S_V, SERVED, SILENCE, STALL_ERR, STALL_TIME,
-                     STOPPED, TD, THETA, TRIPPED, ZERO_AT)
+                     RX_HEAD, RX_LEN, S_R, S_RD, S_SLEW, S_TARGET, S_V, SERVED, SILENCE, STALL_ERR, STALL_LAG,
+                     STALL_TIME, STOPPED, TD, THETA, TRIPPED, ZERO_AT)
 from .servo import RPM, f5_slew
 
 
@@ -39,10 +38,12 @@ class DriveBank:
         F[:, [OVER_SINCE, REENABLE_AT]] = np.nan
         F[:, DEAF0], F[:, DEAF1], F[:, BUSY] = math.inf, -math.inf, -math.inf
         F[:, S_V] = F[:, S_SLEW] = math.inf  # Servo(p, 0, 0): target, r, rd 0
-        for i, c in enumerate(clocks):
+        for i, c in enumerate(clocks):  # the delays a Drive derives, from a Drive (balance/drive.py owns them)
+            ref = Drive(p, td[i], float(abs0[i]), c)
+            F[i, STALL_LAG] = getattr(ref, "stall_lag", 0.0)  # 0x9D's lag past its window, where modeled
             if c:
                 I[i, CLOCKED] = 1
-                F[i, PERIOD], F[i, NEXT_TICK], F[i, DEAD] = c[0], c[1], TD_MIN - F5_TX
+                F[i, PERIOD], F[i, NEXT_TICK], F[i, DEAD] = c[0], c[1], ref.dead
         self.rxf, self.rxi = np.zeros((n, RX_DEPTH, 4)), np.zeros((n, RX_DEPTH, 3), np.int64)
         self.qf, self.qi = np.zeros((n, QCAP, 4)), np.zeros((n, QCAP, 3), np.int64)
         self.P = np.array([p[k] for k in K.SERVO_KEYS], float)

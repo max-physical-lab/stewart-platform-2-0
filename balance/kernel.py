@@ -33,8 +33,9 @@ jitcache.fresh(__file__, drive.__file__)  # its constants are compiled in
 
 # F columns
 (TD, PERIOD, NEXT_TICK, DEAD, SERVED, BUSY, ABS0, ZERO_AT, DELTA, STALL_ERR, STALL_TIME, SILENCE, OVER_SINCE,
- REENABLE_AT, FROZEN, DEAF0, DEAF1, HEARD, THETA, OMEGA, S_TARGET, S_V, S_SLEW, S_R, S_RD, S_PT, S_PV, S_PS) = range(28)
-NF = 28
+ REENABLE_AT, FROZEN, DEAF0, DEAF1, HEARD, THETA, OMEGA, S_TARGET, S_V, S_SLEW, S_R, S_RD, S_PT, S_PV, S_PS,
+ STALL_LAG) = range(29)
+NF = 29
 # I columns
 CLOCKED, ENABLED, TRIPPED, STOPPED, BRAKING, N, DROPPED, REFUSED, PENDING, RX_HEAD, RX_LEN, Q_LEN = range(12)
 NI = 12
@@ -187,7 +188,7 @@ def drive(F, I, rxf, rxi, qf, qi, P, i, t, alpha, out):
     if F[i, STALL_ERR] and abs(theta - F[i, S_R]) > F[i, STALL_ERR]:
         if math.isnan(F[i, OVER_SINCE]):
             F[i, OVER_SINCE] = t
-        if t - F[i, OVER_SINCE] >= F[i, STALL_TIME]:
+        if t - F[i, OVER_SINCE] >= F[i, STALL_TIME] + F[i, STALL_LAG]:
             F[i, FROZEN] = theta - F[i, S_R]
             I[i, ENABLED], I[i, TRIPPED] = 0, 1  # latched until 0x3D
             return True
