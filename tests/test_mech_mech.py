@@ -1,5 +1,5 @@
 """mech/mech.py against design/mech.mjs: the same mech.json numbers on the built twin
-(the JS's, recorded: tests/fixtures/js_mech.json, tests/frozen.py)."""
+(frozen: tests/jsfixture.py)."""
 
 import json
 
@@ -8,8 +8,8 @@ import pytest
 
 from mech.mech import mech_json
 from space.jsjson import stringify
+from tests import jsfixture
 from tests.conftest import _built
-from tests.frozen import LIMITS, MATERIALS, RIG, SERVO, TWIN, frozen
 
 
 def _walk(a, b, path=""):
@@ -29,7 +29,7 @@ def _walk(a, b, path=""):
 @pytest.fixture(scope="module")
 def both():
     _built("joint_limits.json", "npm run limits")
-    js = frozen("js_mech", [RIG, SERVO, MATERIALS, LIMITS, TWIN])
+    js = jsfixture.load("mech", "meshes", "catalog", "rig", "servo", "materials", "joint_limits")
     return json.loads(stringify(mech_json())), js
 
 

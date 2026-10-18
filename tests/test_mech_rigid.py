@@ -1,5 +1,5 @@
 """mech/rigid.py (the rigid model, mech.sim --rigid) against design/sim.mjs,
-recorded in tests/fixtures/js_rigid_sim.json (tests/frozen.py): the test
+frozen (tests/jsfixture.py): the test
 outlives the JS. Plus web/sim's own checks of the model (tests/sim.test.mjs)."""
 
 import json
@@ -15,10 +15,17 @@ from mech.rigidrun import design_of, leg_delays, run, scene_of
 from mech.model import mech_model
 from space.platform import Platform
 from space.scene import load_scene
-from tests.frozen import MATERIALS, RIG, SERVO, TWIN, frozen
+from tests import jsfixture
 
 # measured on the built twin: <= 1.6e-11 of each quantity's scale (gravity 8.9e-11, h 1.3e-7);
 # a design variant <= 1.1e-7 (the JS moves its meshes in float32, design/variant.py exactly)
+# (scenario[:options], design or None): the built twin with delays; a design variant with a
+# push; the trapezoid F5 (acc > 0), a speed cap, J0 and fill on another variant
+CASES = [("heave:rate=800,skew=1", None), ("push:rate=800", "115,16,20"),
+         ("tilt:acc=240,speed=1500,J0=200,fill=0.7", "120,10,10,150")]
+EVERY = 20  # recorded log rows: every 20 ms
+KEYS = ("t", "target", "pose", "q", "qTarget", "qd", "motorTorque", "torqueRange", "load", "gravity",
+        "velocityTorque")
 TOL = {None: 1e-9, "variant": 1e-6}
 # acc > 0: the F5 trapezoid's reference v = sign(e)·√(2·slew·|e|) chatters about the target,
 # so round-off decides the chatter. Python against itself with home nudged 1e-12 mm (crank
@@ -30,12 +37,13 @@ CHATTER = {"qd": 2e-3, "velocityTorque": 2e-3, "motorTorque": 5e-2, "torqueRange
 
 @pytest.fixture(scope="module")
 def recorded() -> dict:
-    return frozen("js_rigid_sim", [RIG, SERVO, MATERIALS, TWIN])
+    return jsfixture.load("rigid_sim", "meshes", "catalog", "rig", "servo", "servo_fixed", "materials",
+                          cases=CASES, every=EVERY, keys=KEYS)
 
 
-@pytest.mark.parametrize("case", range(3))
+@pytest.mark.parametrize("case", range(len(CASES)))
 def test_rigid_model_matches_the_recorded_js(recorded, case):
-    c = recorded["cases"][case]
+    c = recorded[case]
     scene = load_scene()
     design = None if c["design"] is None else design_of(c["design"], scene.rig)[0]
     meshes, catalog, rig = scene_of(design, scene)
@@ -49,7 +57,7 @@ def test_rigid_model_matches_the_recorded_js(recorded, case):
     assert np.abs(np.subtract(py["q0"], c["q0"])).max() < 1e-12
     for k, v in c["stats"].items():
         assert py["stats"][k] == pytest.approx(v, rel=CHATTER[k] if chatter else tol * 10), k
-    rows = py["log"][::recorded["every"]]
+    rows = py["log"][::EVERY]
     for key in c["log"][0]:
         a = np.array([r[key] for r in rows], float)
         b = np.array([r[key] for r in c["log"]], float)

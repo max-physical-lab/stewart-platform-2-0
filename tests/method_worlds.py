@@ -1,4 +1,4 @@
-"""tests/method_worlds.mjs's synthetic worlds and scenarios, through the Python
+"""The synthetic worlds and scenarios of tests/method_worlds.mjs, through the Python
 port (design/method/): `run_all()` -> {scenario: {out, events}} without wall
 times, as the JS prints them (tests/test_method_parity.py compares)."""
 

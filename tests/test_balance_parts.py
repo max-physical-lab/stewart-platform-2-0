@@ -1,7 +1,6 @@
 """The plant's parts against the models they port: servo, crank IK, drive, masses.
 
-The servo against web/sim/servo.js as recorded (tests/fixtures/js_servo_trace.json,
-tests/frozen.py), the crank IK against web/kin run by node (tests/ik_poses.mjs),
+The servo against web/sim/servo.js (frozen: tests/jsfixture.py), the crank IK against web/kin run by node (tests/ik_poses.mjs),
 the drive and the masses against the rigid model's mass model (mech/model.py,
 itself pinned to web/sim's: tests/test_mech_dynamics.py).
 """
@@ -15,9 +14,12 @@ from balance.params import drive
 from balance.servo import Servo, load
 from mech.model import mech_model
 from space.scene import load_scene
+from tests import jsfixture
 from tests.conftest import _built
-from tests.frozen import SERVO, frozen
 
+# jumps (acc 0), a speed cap, trapezoids (acc > 0), on a shaft twice the rotor
+SERVO_CMDS = [[0, 3.0, 3000, 0], [0.05, -1.0, 600, 0], [0.1, 2.0, 3000, 120], [0.2, 0.5, 300, 30]]
+SERVO_T, SERVO_LOAD = 0.3, 2.0  # s, × J0
 POSES = [[0, 0, 0, 0, 0, 0], [0, 0, 25, 0, 0, 0], [0, 0, -25, 0, 0, 0],
          [15, -10, 10, 8, -6, 12], [0, 0, 0, 10, 0, 0], [0, 0, 0, 0, 0, 20], [20, 0, 0, 0, 0, 0]]
 
@@ -30,9 +32,8 @@ def mech():
 
 
 def test_servo_port_matches_js_step_by_step():
-    # jumps (acc 0), a speed cap, trapezoids (acc > 0), on a shaft twice the rotor
-    rec = frozen("js_servo_trace", [SERVO])
-    cmds, load_, js = rec["cmds"], rec["load"], np.array(rec["alpha"])
+    cmds, load_ = SERVO_CMDS, SERVO_LOAD
+    js = np.array(jsfixture.load("servo_trace", "servo", cmds=cmds, T=SERVO_T, load=load_))
     p, _ = load()
     sv, theta, omega, nxt, py = Servo(p), 0.0, 0.0, 0, []
     for k in range(len(js)):

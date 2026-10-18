@@ -1,14 +1,14 @@
-"""design/plot_method.py on synthetic run outputs: run.mjs's infinity strings
+"""design/plot_method.py on synthetic run outputs: the runs' infinity strings
 and older runs' nulls, the points the bound trace skips, and the empty case."""
 
 import math
-import subprocess
 import warnings
-from pathlib import Path
 
 import pytest
 
+from design.method.jsonout import stringify
 from design.plot_method import bound_trace, decode, line_q
+from tests import jsfixture
 
 SPEC = {"name": "t", "design": {"free": {"r": {}}}, "decision": {"tie": 0.02}}
 
@@ -19,12 +19,14 @@ def test_decode_infinity_strings():
     assert x["c"]["d"] == -math.inf and x["e"] == "r" and x["f"] is None
 
 
-def test_decode_reads_what_run_mjs_writes():
-    writer = (Path(__file__).parent.parent / "design/method/json.mjs").as_uri()
-    js = f"import('{writer}').then((m) => process.stdout.write(m.stringify({{ a: Infinity, b: [-Infinity, NaN, 1.5, [Infinity]], c: {{ d: null, e: 'r' }} }}, 1)))"
-    x = decode(subprocess.run(["node", "-e", js], check=True, capture_output=True, text=True).stdout)
-    assert x["a"] == math.inf and x["b"][0] == -math.inf and math.isnan(x["b"][1]) and x["b"][2] == 1.5 and x["b"][3] == [math.inf]
-    assert x["c"] == {"d": None, "e": "r"}
+def test_decode_reads_what_the_runs_write():
+    """What run.mjs wrote (design/method/json.mjs, frozen: tests/jsfixture.py) and
+    what design/run.py writes (design/method/jsonout.py)."""
+    doc = {"a": math.inf, "b": [-math.inf, math.nan, 1.5, [math.inf]], "c": {"d": None, "e": "r"}}
+    for text in (jsfixture.load("method_json"), stringify(doc, 1)):
+        x = decode(text)
+        assert x["a"] == math.inf and x["b"][0] == -math.inf and math.isnan(x["b"][1]) and x["b"][2] == 1.5
+        assert x["b"][3] == [math.inf] and x["c"] == {"d": None, "e": "r"}
 
 
 def ev(kind, i, **kw):

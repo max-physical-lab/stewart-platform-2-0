@@ -1,6 +1,6 @@
 """mech/model.py and mech/dynamics.py against web/sim (params.js, massprops.js,
-dynamics.js) on the same twin, as recorded (tests/fixtures/js_mech_dyn.json,
-tests/frozen.py); the model's physics on its own: tests/test_mech_physics.py."""
+dynamics.js) on the same twin (frozen: tests/jsfixture.py); the model's
+physics on its own: tests/test_mech_physics.py."""
 
 import numpy as np
 import pytest
@@ -9,14 +9,18 @@ from mech.dynamics import Dynamics, ReachBoundary
 from mech.model import ASSUMED, mech_model
 from space.platform import Platform
 from space.scene import load_scene
+from tests import jsfixture
 from tests.conftest import _built
-from tests.frozen import MATERIALS, RIG, TWIN, frozen
+
+CASES = [[[0] * 6, None], [[15, -10, 12, 8, -5, 10], [1, -2, 0.5, 3, -1, 2]], [[0, 0, 20, 0, 0, 0], [2] * 6],
+         [[10, 5, 0, -10, 12, -30], [-2, 1, 0, 2, 1, -1]]]
+ASSUMED_CASE = {"J0": 200, "fill": 0.3}  # g·cm², 0–1
 
 
 @pytest.fixture(scope="module")
 def rec() -> dict:
     _built("model.glb")
-    return frozen("js_mech_dyn", [RIG, MATERIALS, TWIN])
+    return jsfixture.load("mech_dyn", "meshes", "catalog", "rig", "materials", cases=CASES, assumed=ASSUMED_CASE)
 
 
 def _rel(a, b) -> float:
@@ -52,17 +56,17 @@ def test_mass_model_matches_js(js, mech):
 
 
 def test_assumptions_carry_into_the_model(rec):
-    j = rec["assumed"]  # J0 200 g·cm², fill 0.3
+    j = rec["assumed"]
     s = load_scene()
-    m = mech_model(s.meshes, s.catalog, s.rig, ASSUMED.with_(j0=200e-7, fill=0.3))
+    m = mech_model(s.meshes, s.catalog, s.rig, ASSUMED.with_(j0=ASSUMED_CASE["J0"] * 1e-7, fill=ASSUMED_CASE["fill"]))
     assert _rel(m.drive_inertia, j["driveInertia"]) < 1e-14 and _rel(m.legs[0][0].m, j["legs"][0][0]["m"]) < 1e-12
 
 
-def test_dynamics_match_js(rec, js, mech):
+def test_dynamics_match_js(js, mech):
     # measured on the built twin: M, g, Jq, Jx ≤ 2.5e-11, h ≤ 2.6e-9 relative (IK roundoff
     # through the 1e-3 central differences; h's second difference is the noisiest)
     rig = load_scene().rig
-    for (pose, qd), j in zip(rec["cases"], js["cases"]):
+    for (pose, qd), j in zip(CASES, js["cases"]):
         P = Platform(rig)
         P.solve(pose)
         dyn = Dynamics(P, mech)

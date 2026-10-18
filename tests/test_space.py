@@ -95,12 +95,12 @@ def test_the_plant_refuses_a_model_not_constrained_for_the_current_space(tmp_pat
 
 def test_the_host_scripts_are_the_scenarios_the_space_was_checked_on():
     """host/scripts.py streams its scripts ungated: they must be web/sim/scenarios.js
-    (recorded: tests/fixtures/js_scenarios.json), which tests/space.test.mjs walked
-    through the motion space."""
+    (frozen: tests/jsfixture.py), which tests/space.test.mjs walked through the
+    motion space."""
     from host.scripts import SCRIPTS
-    from tests.frozen import frozen
+    from tests import jsfixture
 
-    out = frozen("js_scenarios", [])
+    out = jsfixture.load("scenarios", samples=41)
     assert set(out) == set(SCRIPTS)
     for name, s in SCRIPTS.items():
         want = out[name]
