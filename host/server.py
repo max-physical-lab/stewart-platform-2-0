@@ -25,7 +25,8 @@
   reconnect to a new session;
 - /api/: the pages' geometry questions (host/inspect.py: the collision
   report, a joint turned alone, the heat field), answered by space/; the
-  agent page's simulated runs (host/simulate.py: a script on the plant);
+  joints at a pose (host/place.py: the pages run no IK, they draw from
+  joints); the agent page's simulated runs (host/simulate.py: a script on the plant);
 - /runs/: the recorded runs (host/record.py writes design/out/runs/<name>.json
   and their list, index.json).
 """
@@ -41,14 +42,14 @@ from urllib.parse import urlsplit
 
 from aiohttp import WSCloseCode, WSMsgType, web
 
-from . import gzipped, inspect, qos, simulate, snapshot
+from . import gzipped, inspect, place, qos, report, simulate, snapshot
 from .live import Live
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 RUNS = ROOT / "design" / "out" / "runs"
 LOCAL = {"127.0.0.1", "localhost", "::1"}  # names this computer's pages reach the server by
-BACKLOG = 4096  # bytes queued to a page (~3 frames) past which it skips frames
+BACKLOG = 8192  # bytes queued to a page past which it skips frames: ~3 frames (1.9–2.7 kB with the joints: host/report.py)
 
 
 @web.middleware
@@ -159,6 +160,7 @@ class Session:
                     live.stop()  # its motion space's sessions (no thread yet)
         live = Live(rig, emit, background=True)
         live.keep = self.keep
+        report.drawn(live.plant)  # the frames' IK (host/report.py): its kernels load here, not on the first frame
         return live
 
     async def prewarm(self) -> None:
@@ -273,6 +275,7 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
     app.on_cleanup.append(lambda a: a[SESSION].shutdown())
     app.router.add_get("/ws", socket)
     inspect.add_routes(app, _local)  # /api/: the pages' geometry questions (host/inspect.py)
+    place.add_routes(app, _local)  # /api/place: the joints at a pose (host/place.py: the pages run no IK)
     simulate.add_routes(app, _local)  # /api/simulate: the agent page's runs (host/simulate.py)
     RUNS.mkdir(parents=True, exist_ok=True)
     app.router.add_static("/runs/", RUNS)

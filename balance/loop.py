@@ -29,6 +29,7 @@ from host.modes import Balance, Policy
 from host.plan import plan_move
 from host.runner import Runner
 
+from . import joints
 from .estimator import HISTORY, KFSpec
 from .kin import DEG
 from .plant import Plant
@@ -70,8 +71,10 @@ class Trial:
 
     def run(self, duration: float, log_every: float = 0.005) -> dict:
         """Run `duration` s on; log truth (the ball also in the world: mm,
-        quaternion), estimate, setpoint and pose."""
+        quaternion), estimate, setpoint and pose, and the machine's joint vector (6×6
+        rad: balance/joints.py)."""
         p, rows, seen = self.plant, [], len(self.mode.frames)
+        adr = joints.addresses(p.m, p.rig)
         every = round(log_every / p.m.opt.timestep)
         t_end = p.t + duration
         while p.t < t_end - 1e-12:
@@ -82,8 +85,8 @@ class Trial:
                 j = p.m.joint("ball").qposadr[0]
                 rows.append((p.t, b["pos"][:2], b["vel"][:2], e.get("pos", nan2), e.get("vel", nan2),
                              e.get("bias", nan2), self.host.setpoint.copy(), p.pose(), b["pos"][2],
-                             b["world"], p.d.qpos[j + 3:j + 7].copy()))
-        cols = ("t", "pos", "vel", "est_pos", "est_vel", "bias", "cmd", "pose", "gap", "ball", "quat")
+                             b["world"], p.d.qpos[j + 3:j + 7].copy(), p.d.qpos[adr]))
+        cols = ("t", "pos", "vel", "est_pos", "est_vel", "bias", "cmd", "pose", "gap", "ball", "quat", "joints")
         log = {c: np.array([r[i] for r in rows]) for i, c in enumerate(cols)}
         log["frames"] = self.mode.frames[seen:]  # those of this run
         return log

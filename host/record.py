@@ -8,7 +8,10 @@ Each run is design/out/runs/<ball>-<scenario>.json:
     ball: {kind, radius mm}, plate_top (mm above the platform center at
     home: where the ball sits), t (s, 0 = the ball placed),
     pose, setpoint ([x, y, z mm, roll, pitch, yaw deg]: the plate's true
-    pose, the host's setpoint), ball_pos (world mm), ball_quat (w, x, y, z),
+    pose, the host's setpoint), joints, setpoint_joints (6×6 rad
+    [leg][A, Rc, R1, Rr, R2, R3] each: the machine's, read off the MuJoCo state,
+    and the setpoint's, the host's IK along the run: what the page draws, no
+    IK there; continuous in time, so the page interpolates them), ball_pos (world mm), ball_quat (w, x, y, z),
     truth, est (the ball and the host's estimate of it, plate frame mm;
     null before the filter has a frame),
     frames: [exposure t, ready t, x, y] the host's reading of each frame
@@ -24,10 +27,12 @@ from pathlib import Path
 
 import numpy as np
 
+from balance import joints
 from balance.ball import BALLS
 from balance.control import ControlSpec
-from balance.plant import Plant
+from balance.plant import ASSETS, Plant
 from balance.scenarios import NAMED, run
+from space.platform import Platform
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "design" / "out" / "runs"
@@ -44,6 +49,19 @@ def _rows(a: np.ndarray, digits: int = 4) -> list:
     return [[None if np.isnan(x) else round(float(x), digits) for x in r] for r in a]
 
 
+def setpoint_joints(rig: dict, cmd) -> np.ndarray:
+    """The joint vector of each setpoint (n×6×6 rad), one IK branch tracked along the run (each from the
+    last), unwrapped in time: the page interpolates between samples."""
+    P, out = Platform(rig), []
+    for pose in cmd:
+        r = P.solve(pose)
+        if not r.ok:
+            legs = np.flatnonzero(~r.legs_ok).tolist()
+            raise RuntimeError(f"the setpoint {np.round(pose, 3).tolist()} does not close (legs {legs})")
+        out.append(r.q)
+    return np.unwrap(np.array(out), axis=0)
+
+
 def plate_top() -> float:
     return Plant(None).plate_top
 
@@ -52,10 +70,12 @@ def record(ball: str, name: str) -> dict:
     m, log = run(NAMED[name], ball, seed=1)
     frames = [[round(f.t - (log["t0"]), 5), round(f.ready - log["t0"], 5), *np.round(f.xy, 4).tolist()]
               for f in log["frames"] if f.xy is not None]
+    rig = json.loads((ASSETS / "rig.json").read_text())
     return {"name": f"{ball}-{name}", "label": f"{ball} ball, {LABELS[name]}", "case": NAMED[name],
             "metrics": m, "target": list(ControlSpec().target),
             "ball": {"kind": ball, "radius": BALLS[ball].radius * 1e3}, "plate_top": plate_top(),
             "t": np.round(log["t"], 5).tolist(), "pose": _rows(log["pose"]), "setpoint": _rows(log["cmd"]),
+            "joints": joints.rounded(log["joints"]), "setpoint_joints": joints.rounded(setpoint_joints(rig, log["cmd"])),
             "ball_pos": _rows(log["ball"]), "ball_quat": _rows(log["quat"], 6),
             "truth": _rows(log["pos"]), "est": _rows(log["est_pos"]), "frames": frames}
 

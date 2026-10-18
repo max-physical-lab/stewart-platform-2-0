@@ -7,7 +7,8 @@ the host streaming it to the drives over the simulated USB, the MuJoCo plant
   POST /api/simulate {scenario}    {name, label, T, fps, ratio, frames, ms}
 
 frames: from the script's start (after the host's move home) to its end,
-FPS a second: {t s, pose (the plate's true pose), setpoint (the host's),
+FPS a second: {t s, pose (the plate's true pose), joints (the machine's
+joint vector there, 6×6 rad: what the page draws, no IK), setpoint (the host's),
 q, qTarget, qd (rad, rad/s at the cranks: the encoders, the host's
 command), load (each drive's share of its torque ceiling)}. One headless
 session (host/live.py, never started: driven here) serves every run, a new
@@ -87,6 +88,7 @@ class Simulator:
                 raise RuntimeError(f"the machine left the script: {h['lost'] or h['mode']}")
             if s["elapsed"] >= 0:
                 frames.append({"t": round(s["elapsed"], 5), "pose": _round(f["sim"]["world"]),
+                               "joints": f["sim"]["joints"],
                                "setpoint": _round(h["setpoint"]), "q": _round(h["q"], 6),
                                "qTarget": _round(h["qTarget"], 6), "qd": _round(h["qd"], 5),
                                "load": _round(f["sim"]["load"], 4)})
