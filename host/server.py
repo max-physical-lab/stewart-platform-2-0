@@ -35,7 +35,7 @@ from urllib.parse import urlsplit
 
 from aiohttp import WSCloseCode, WSMsgType, web
 
-from . import gzipped
+from . import gzipped, qos
 from .live import Live
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -224,6 +224,7 @@ def make_app(prewarm: bool = False, bind: str | None = None) -> web.Application:
 def main() -> None:
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8710
     host = sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1"  # felix's deploy binds its Tailscale address
+    qos.interactive()  # the loop that sends the frames, ahead of batch work too
     print(f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html)", flush=True)
     web.run_app(make_app(prewarm=True, bind=None if host in LOCAL else host), host=host, port=port, print=None)
 

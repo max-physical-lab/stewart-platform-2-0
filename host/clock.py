@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import time
 
-from . import world
+from . import qos, world
 
 FRAME = 1 / 60  # s of wall time between frames
 TICK = 0.004  # s of wall time per chunk
@@ -68,7 +68,8 @@ def rates(live) -> None:
 
 def run(live) -> None:
     """The session thread (host/live.py Live): commands, then a chunk of simulated
-    time, then maybe a frame, until stopped."""
+    time, then maybe a frame, until stopped. Ahead of batch work (host/qos.py)."""
+    qos.interactive()
     wall_last = last_frame = time.perf_counter()
     restarted = slept = False
     while not live._stop.is_set():
