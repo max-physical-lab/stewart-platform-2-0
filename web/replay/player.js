@@ -1,7 +1,8 @@
 // Playback of a recorded run (host/record.py): the state at any time by
 // interpolating between the recorded samples (5 ms apart), and a clock that
 // runs at `speed` × real time while playing. onFrame(state) after every
-// change: {t, i, pose, setpoint, ball: {pos, quat}, truth, est}.
+// change: {t, i, pose, setpoint, joints, setpointJoints (6×6 rad: what is
+// drawn there, the host's; no IK in the page), ball: {pos, quat}, truth, est}.
 const lerp = (a, b, f) => a.map((x, k) => x + f * (b[k] - x));
 const nlerp = (a, b, f) => { // quaternions (w, x, y, z), the shorter way round
   const s = a.reduce((d, x, k) => d + x * b[k], 0) < 0 ? -1 : 1;
@@ -22,8 +23,10 @@ export function makePlayer(onFrame) {
 
   function state(s) {
     const [i, f, j] = locate(s), mix = (key) => lerp(run[key][i], run[key][j], f);
+    const legs = (key) => run[key][i].map((q, k) => lerp(q, run[key][j][k], f)); // continuous in time (host/record.py)
     const est = run.est[i][0] === null || run.est[j][0] === null ? null : { pos: mix('est') };
-    return { t: s, i, pose: mix('pose'), setpoint: mix('setpoint'), truth: mix('truth'), est,
+    return { t: s, i, pose: mix('pose'), setpoint: mix('setpoint'), joints: legs('joints'),
+      setpointJoints: legs('setpoint_joints'), truth: mix('truth'), est,
       ball: { pos: mix('ball_pos'), quat: nlerp(run.ball_quat[i], run.ball_quat[j], f) } };
   }
 

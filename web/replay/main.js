@@ -3,7 +3,8 @@
 // machine is the simulated platform (its true pose), the translucent ghost
 // the host's setpoint, the ball the simulated ball, the blue ring the host's
 // estimate of it; the camera window shows what the camera under the cover
-// saw. The pose is drawn through web/kin (drawing only: the run computed it).
+// saw. The machine and the ghost are drawn from the joints the run recorded
+// (host/record.py: no IK in the page).
 // ?run=<name> opens that run.
 import { boot } from '../boot.js';
 import { makeBall } from '../ball.js';
@@ -45,8 +46,8 @@ async function main() {
   const time = slider({ label: 't', unit: 's', min: 0, max: 1, step: 0.005, value: 0,
     onInput: (s) => { player.pause(); player.seek(s); } });
   const player = makePlayer((s) => {
-    app.kin.setPose(s.pose);
-    ghost.setPose(s.setpoint);
+    app.kin.place(s.pose, s.joints); // the run's joints: no IK here
+    ghost.place(s.setpoint, s.setpointJoints);
     ball.set(s.ball, run.ball.kind, run.ball.radius);
     ball.estimate(s.est, s.pose);
     plot.at(s.t);
@@ -80,7 +81,13 @@ async function main() {
     if (!name) return;
     player.pause();
     status.set('loading…');
-    run = await json(`./runs/${encodeURIComponent(name)}.json`);
+    const next = await json(`./runs/${encodeURIComponent(name)}.json`);
+    if (!next.joints) { // drawn from its joints only (no IK here)
+      status.set(`${name} was recorded without joints: record it again (uv run python -m host.record)`, 'bad');
+      pick.set(run ? run.name : ''); // the run still shown, or none
+      return;
+    }
+    run = next;
     ball?.dispose();
     ball = makeBall(app.v, app.rig, run.plate_top);
     ball.showEstimate(showEst.get());
@@ -102,7 +109,7 @@ async function main() {
   }
   const want = new URLSearchParams(location.search).get('run');
   await open(runs.some((r) => r.name === want) ? want : runs[0].name);
-  pick.root.querySelector('select').value = run.name;
+  pick.set(run ? run.name : ''); // none: refused (no joints), the status says why
 }
 
 main().catch((e) => {

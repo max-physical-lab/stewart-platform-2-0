@@ -1,7 +1,7 @@
 # Stewart Platform 2.0
 
 六軸 Stewart 平台的**第二代**：機構重新設計（減速箱 + 萬向節式腿部關節），從零開發。
-目前的階段：**由 CAD 建立可動的數位分身，並從馬達模擬到平台**。設計在 Shapr3D 裡完成，匯出 STEP 後，自動抽出零件、命名、上色，量出關節軸，再用 closed-form 逆運動學在瀏覽器中驅動整台平台。
+目前的階段：**由 CAD 建立可動的數位分身，並從馬達模擬到平台**。設計在 Shapr3D 裡完成，匯出 STEP 後，自動抽出零件、命名、上色，量出關節軸，再由主機（Python）的 closed-form 逆運動學解出關節，在瀏覽器中畫出整台平台。
 
 > 這是**全新的 repo**，跟 1.0（`MaxChen228/stewart-platform`：ESP32 韌體、Node server、sysid）沒有程式碼相依。1.0 留下的必要硬體知識已經搬到 [`docs/hardware/`](docs/hardware/README.md)。
 

@@ -25,7 +25,8 @@
   reconnect to a new session;
 - /api/: the pages' geometry questions (host/inspect.py: the collision
   report, a joint turned alone, the heat field), answered by space/; the
-  agent page's simulated runs (host/simulate.py: a script on the plant);
+  joints at a pose (host/place.py: the pages run no IK, they draw from
+  joints); the agent page's simulated runs (host/simulate.py: a script on the plant);
 - /runs/: the recorded runs (host/record.py writes design/out/runs/<name>.json
   and their list, index.json).
 """
@@ -41,14 +42,14 @@ from urllib.parse import urlsplit
 
 from aiohttp import WSCloseCode, WSMsgType, web
 
-from . import gzipped, inspect, qos, simulate, snapshot
+from . import gzipped, inspect, place, qos, report, simulate, snapshot
 from .live import Live
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 RUNS = ROOT / "design" / "out" / "runs"
 LOCAL = {"127.0.0.1", "localhost", "::1"}  # names this computer's pages reach the server by
-BACKLOG = 4096  # bytes queued to a page (~3 frames) past which it skips frames
+BACKLOG = 6144  # bytes queued to a page past which it skips frames: ~7 deflated Balance frames (docs/architecture.md)
 
 
 @web.middleware
@@ -141,6 +142,7 @@ class Session:
     def _build(self, emit) -> Live:
         """The session: as it was kept (host/snapshot.py), else cold. Ways out off its thread (host/certify.py)."""
         rig = json.loads((WEB / "assets" / "rig.json").read_text())
+        report.warm(rig)  # the frames' IK kernels load here, off the session thread
         live, h = None, snapshot.head(self.keep) if self.keep is not None else None
         if h is not None:
             try:
@@ -273,6 +275,7 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
     app.on_cleanup.append(lambda a: a[SESSION].shutdown())
     app.router.add_get("/ws", socket)
     inspect.add_routes(app, _local)  # /api/: the pages' geometry questions (host/inspect.py)
+    place.add_routes(app, _local)  # /api/place: the joints at a pose (host/place.py: the pages run no IK)
     simulate.add_routes(app, _local)  # /api/simulate: the agent page's runs (host/simulate.py)
     RUNS.mkdir(parents=True, exist_ok=True)
     app.router.add_static("/runs/", RUNS)
