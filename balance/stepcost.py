@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import threading
 import time
 
 import mujoco
@@ -36,17 +37,20 @@ def kind(a: str, b: str) -> str:
 class Timed:
     """While active: every plant's model built with only the pairs `keep`
     (kind -> bool) accepts (and every contact off unless `contacts`), and
-    mj_step timed, its contacts counted."""
+    mj_step timed, its contacts counted — on this thread only (a host's
+    plant stepping on another passes through untimed)."""
 
     def __init__(self, keep, contacts: bool = True):
         self.keep, self.contacts, self.s, self.n, self.ncon = keep, contacts, 0.0, 0, 0
 
     def __enter__(self):
-        real, load, timed = mujoco.mj_step, mujoco.MjSpec.from_file, self
+        real, load, timed, me = mujoco.mj_step, mujoco.MjSpec.from_file, self, threading.get_ident()
         self.real, self.load = real, load
 
         def from_file(path, *a, **k):
             spec = load(path, *a, **k)
+            if threading.get_ident() != me:
+                return spec
             for p in [p for p in spec.pairs if not timed.keep(kind(p.geomname1, p.geomname2))]:
                 spec.delete(p)
             if not timed.contacts:
@@ -54,6 +58,8 @@ class Timed:
             return spec
 
         def step(m, d):
+            if threading.get_ident() != me:
+                return real(m, d)
             t0 = time.perf_counter()
             real(m, d)
             timed.s += time.perf_counter() - t0

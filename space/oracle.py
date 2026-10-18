@@ -126,9 +126,9 @@ class Oracle:
             rep = self.C.check(self.C.placement.pose_state(r), CLEAR, self.limits)
             if rep["collisions"] or rep["near"]:
                 x_ = (rep["collisions"] or rep["near"])[0]
-                what = f"{x_['a']} × {x_['b']} {x_['d']:.3f} mm" if "a" in x_ and "d" in x_ else \
-                    f"{x_.get('a', '')} × {x_.get('b', '')} touching" if "a" in x_ else \
-                    f"L{x_.get('leg')} {x_.get('joint')} {x_.get('qDeg', 0):.3f}° past {x_.get('limitDeg', 0):.3f}°"
+                what = f"{x_['a']} × {x_['b']} {x_['d']:.3f} mm" if "d" in x_ else \
+                    f"L{x_['leg']} {x_['joint']} {x_['qDeg']:.4f}° past its table's {x_['limitDeg']:.4f}° " \
+                    f"({x_.get('a', '')} × {x_.get('b', '')})" if "joint" in x_ else f"{x_.get('a')} × {x_.get('b')} touching"
                 return f"{tag}: {what}", min(worst, rep["min_clearance"]), k + 1
             worst = min(worst, rep["min_clearance"])
         return None, worst, len(X)
