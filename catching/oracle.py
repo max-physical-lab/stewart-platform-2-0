@@ -224,7 +224,7 @@ def catch(mode: str, v_imp: float, ball: str = "golf", z0: float = 85.0, lag: fl
                 s, zt = p.ball_state(), p.pose()[2]
                 seen = False
                 cut = path_until(path, p.t + lag)  # the host has streamed the old plan up to here
-                still = cut.state[1] == 0 and cut.state[2] == 0
+                still = abs(cut.state[1]) < 1e-6 and abs(cut.state[2]) < 1e-6  # a quintic's end reads ~1e-12
                 apex = s["pos"][2] + max(s["vel"][2], 0.0) ** 2 / (2 * G_MM)  # above the plate, relative
                 if log.rows[-1][4] > 0 or (still and apex < SETTLED_HOP):  # a bounce too small to plan
                     events[-1]["settled_at"] = p.t

@@ -5,11 +5,15 @@ pivot at home, x = y = 0, yaw = 0. Here every push azimuth φ (world: the
 plate normal leans toward φ) gets a coordinate ascent over the offset
 o = (s along φ, q across it, dz, yaw ψ) from home: θ(o) is how far a
 polyline from the level pose at o tilts toward φ (rotation about the pose's
-origin; (roll, pitch) = envelope.tilt(θ, φ − ψ): yaw turns the normal's
-azimuth) through the machine's motion space (twin/space.py: certified, the
+origin; (roll, pitch) = envelope.tilt(θ, φ − ψ): φ is the azimuth of
+gravity's pull in the plate frame, what the ball feels (the world normal's
+azimuth differs by 0.6° at 12°, 7.6° at 40°); yaw adds ψ to it) through the machine's motion space (twin/space.py: certified, the
 operational error included), reset and forgotten before each walk (its
 verdict near the boundary still moves ±0.2° with its chords: CLAUDE.md).
-The winner is walked again at STEP_FINE; what stopped it is the binding
+The winner is walked again at STEP_FINE (`theta`; the search's own
+STEP walk is `theta_search`, ±0.2° apart by the chords); `converged` is
+False when MAX_WALKS stopped the ascent first (then θ is a lower bound, as
+it is where an offset sits on BOUNDS). What stopped it is the binding
 constraint (`kind`: a clearance pair's class, a joint limit, reach).
 
 Tilt rate: the crank rate cap (catching/machine.py speed_cap, 1500 RPM)
@@ -81,11 +85,14 @@ def kind(stop: dict) -> str:
 
 
 def ascend(space: Space, home, phi: float) -> dict:
-    o, n = np.zeros(4), 1
+    o, n, done = np.zeros(4), 1, True
     best, stop = walk(space, home, phi, o)
     origin = best
     for h in STEPS:
-        while n < MAX_WALKS:
+        while True:
+            if n >= MAX_WALKS:
+                done = False
+                break
             trials = []
             for i in range(4):
                 for sgn in (-1, 1):
@@ -99,7 +106,8 @@ def ascend(space: Space, home, phi: float) -> dict:
                 break
             o, best, stop = top
     theta, stop = walk(space, home, phi, o, STEP_FINE)
-    return {"push": phi, "theta": math.floor(theta * 100) / 100, "theta_origin": origin,
+    return {"push": phi, "theta": math.floor(theta * 100) / 100, "theta_search": best, "converged": done,
+            "theta_origin": origin,
             "offset": {"s": o[0], "q": o[1], "dz": o[2], "yaw": o[3]},
             "pose": pose_at(home, phi, o, theta).round(3).tolist(), "walks": n + 1,
             "stop": stop["text"] if stop else None, "kind": kind(stop) if stop else None}
@@ -126,7 +134,8 @@ def authority(home, space: Space) -> dict:
         for sign in (-1, 1):
             space.reset()
             space.forget()
-            space.segment(home)
+            if space.segment(home).stop:
+                raise RuntimeError("home unreachable")
             stroke[f"{'-+'[sign > 0]}{name}"] = space.slice(axis, sign)["certify"]["value"] - home[axis]
     out = {"v_lateral_mm_s": v_lat, "stroke_mm": stroke}
     for name, b in BALLS.items():
