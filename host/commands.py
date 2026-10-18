@@ -52,6 +52,8 @@ def apply(live, msg: dict, page=None) -> None:
             raise ValueError("Stop: no script is running")
         live.plant.wrench[:] = 0
         h.mode = Hold(h.setpoint)
+    elif kind == "ranges":  # the sliders' feasible intervals at a pose (host/gate.py): to this page, later
+        live.safety.gate.ranges(page, as_pose(msg["pose"]))
     elif kind == "power":
         if msg.get("action") == "enable" and h.lost:
             raise ValueError(f"not while the pose is unknown: {h.lost}")
@@ -69,11 +71,14 @@ def streamed(live, pose) -> None:
 
 
 def walked(live) -> None:
-    """What the gate certified since the last chunk: the stream's pose; errors to the pages."""
+    """What the gate certified since the last chunk: the stream's pose, ranges to the
+    page that asked, errors to every page."""
     streamed(live, live.safety.poll())
     while live.safety.replies:
         msg = live.safety.replies.pop(0)
-        if msg[0] == "error":
+        if msg[0] == "ranges":
+            live.emit({"type": "ranges", "to": msg[1], **msg[2]})
+        elif msg[0] == "error":
             live.emit({"type": "error", "message": f"the wall ({msg[1]}): {msg[2]}"})
 
 

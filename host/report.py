@@ -7,7 +7,8 @@ simulation has is kept apart, so the real machine drops it and nothing else:
   (only while the machine is on; it falls back to idle when it is not),
   {type: stream, pose} (clamped to the motion space: host/safety.py),
   {type: move, target, speed} (refused if it leaves the space), {type: script, name},
-  {type: stopScript} (only while a script runs). Modes: idle (hold), stream
+  {type: stopScript} (only while a script runs), {type: ranges, pose} (the
+  sliders' feasible intervals there, space/project.py: answered later, host/gate.py). Modes: idle (hold), stream
   and move (host/motion.py; switching between them keeps the motion going),
   script (host/scripts.py: a move home, then the trajectory), balance
   (host/modes.py with balance/control.py);
@@ -20,8 +21,10 @@ simulation has is kept apart, so the real machine drops it and nothing else:
   (power-cycled: cold). A script's push acts on the plant, at simulated
   times fixed when the script starts.
 Each command comes from a page (`command(msg, page)`); what answers it goes
-to that page only ({to: page, ...}): refused {re: its type, message} and
-planned {T, Tmin, binding}. Everything else goes to every page: hello and
+to that page only ({to: page, ...}): refused {re: its type, message},
+planned {T, Tmin, binding} and ranges {pose, lo, hi (6 each: per axis the
+connected interval around pose on the fast wall, the other five fixed), why
+{lo, hi} (each end's stop), us} or {pose, refused} (pose is off the wall). Everything else goes to every page: hello and
 frames (below) and error {message, fatal?, restarted?} (the
 world's or the session's: a ball off the plate, a restart).
 
