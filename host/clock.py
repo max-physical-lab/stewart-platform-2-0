@@ -6,7 +6,8 @@ per 50 ms chunk: 5 Hz at rt 0.28); frames every FRAME; a failing step or
 frame rebuilds the machine as it was, and failing again within RETRY s of
 simulated time stops the session (fatal). It is Live's own thread, split out
 for length: it uses Live's private state (_stop, _commands, _power, _frame,
-_build, _set_mode, rt_*) on purpose, not through an interface."""
+_build, _set_mode, rt_*, cost, paused) on purpose, not through an interface;
+paused (no page: host/server.py), it simulates nothing and sends no frames."""
 
 from __future__ import annotations
 
@@ -61,12 +62,15 @@ def run(live) -> None:
     """The session thread (host/live.py Live): commands, then a chunk of simulated
     time, then maybe a frame, until stopped."""
     wall_last = last_frame = time.perf_counter()
-    restarted = False
+    restarted = slept = False
     while not live._stop.is_set():
         if live.paused:  # nobody watching: no simulated time passes, no frames
             time.sleep(PAUSED)
-            wall_last = last_frame = time.perf_counter()
+            slept = True
             continue
+        if slept:  # unpaused: the wall it slept is not simulated
+            wall_last = last_frame = time.perf_counter()
+            slept = False
         t_cmd = time.perf_counter()
         live._commands()
         wall_last += time.perf_counter() - t_cmd  # a rebuild's second is not simulated

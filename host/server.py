@@ -112,7 +112,7 @@ class Session:
         if self.live is None:
             rig = json.loads((WEB / "assets" / "rig.json").read_text())
             self.live = await loop.run_in_executor(None, Live, rig, self._emit(loop))
-            self.live.paused = not self.pages
+            self.live.paused = True  # built paused: join unpauses it
             self.live.start()
 
     async def prewarm(self) -> None:

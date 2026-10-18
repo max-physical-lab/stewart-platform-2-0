@@ -280,7 +280,7 @@ class Live:
         if self.entering is not None and self.motion.plan is None:  # a stream's way in has arrived
             try:
                 self.safety.start(h.setpoint)
-            except ValueError as e:  # refused where it arrived: hold there, no rebuild
+            except (ValueError, RuntimeError) as e:  # refused where it arrived: hold there, no rebuild
                 self.mode, self.target_by, h.mode = "idle", None, Hold(h.setpoint)
                 self.emit({"type": "error", "message": f"stream: {e}"})
             else:

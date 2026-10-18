@@ -39,3 +39,21 @@ def test_the_session_is_prebuilt_paused_and_kept_across_pages():
             assert session.live is live and not live.paused
             await ws.close()
     asyncio.run(go())
+
+
+def test_a_page_joining_while_the_session_builds_gets_it_and_a_dead_one_is_replaced():
+    async def go():
+        app = make_app(prewarm=True)
+        async with TestClient(TestServer(app)) as c:
+            session = app[SESSION]
+            ws = await c.ws_connect("/ws")  # at once: the prewarm still building holds the lock
+            assert json.loads((await ws.receive(timeout=60)).data)["type"] == "hello"
+            first = session.live
+            assert first is not None and not first.paused
+            await ws.close()
+            first.stop()  # a session whose thread died (a fatal error)
+            ws = await c.ws_connect("/ws")
+            assert json.loads((await ws.receive(timeout=60)).data)["type"] == "hello"
+            assert session.live is not first and session.live.thread.is_alive()
+            await ws.close()
+    asyncio.run(go())

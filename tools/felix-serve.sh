@@ -8,6 +8,8 @@
 # tools/felix-test.sh sets them up; stopped (Ctrl-C), the server and its
 # checkout are removed on felix.
 set -eu
+(set -o pipefail) 2>/dev/null && set -o pipefail  # a failed tar is a failure
+cd "$(dirname "$0")/.."  # launch.json runs it from anywhere
 ref=$(git rev-parse --verify "${1:-HEAD}^{commit}")
 port=${2:-8730}
 top=$(git rev-parse --show-toplevel)
@@ -30,4 +32,5 @@ ssh_ "$felix" "cd $repo && git fetch -q oscar '+refs/heads/*:refs/runs/$id/*' &&
 tar -C "$top" -cf - web/assets cad/out | ssh_ "$felix" "tar -C $run -xf -"
 echo "felix-serve: $(git rev-parse --short "$ref") on felix, page at http://localhost:$port/control.html"
 ssh_ -o ExitOnForwardFailure=yes -L "$port:127.0.0.1:$port" "$felix" \
-  "cd $run && exec env PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH uv run python -m host.server $port"
+  "cd $run && exec env PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH uv run python -m host.server $port" &
+wait $!  # in the background: a TERM to this shell runs its trap (cleanup) at once
