@@ -1,6 +1,6 @@
 // The control page's top bar (look/topbar.css): one system component, its
 // sections in a row — the name; SIM, the time scale (timescale.js: log, up
-// to the host's kMax, hatched past what this computer runs, frame sim.rtMax); MODE, the host's (Auto | Manual); VIEW: Ghost, Show ▾ (what is
+// to the host's kMax, hatched past what this computer runs, sim.rtMax); MODE, the host's (Auto | Manual); VIEW: Ghost, Show ▾ (what is
 // drawn: inspect.js's controls in a popover), Dark; WINDOW, how far back
 // every chart looks (chart/timeaxis.js); Reset layout; help. The theme is
 // pinned on <html data-theme> only while it differs from the system's, and
@@ -15,7 +15,7 @@ const store = {
   set: (v) => { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch { /* private */ } },
 };
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
-const HELP = 'SIM: simulated ÷ real time (log), up to what this computer runs (max) · drag ⠿ (top right) to move a '
+const HELP = 'SIM: simulated ÷ real time (log); past what this computer runs (max, hatched) it runs flat out, behind · drag ⠿ (top right) to move a '
   + 'panel, hold Shift to snap · − / + (top left) resize it · drag the view to rotate, right-drag to pan, scroll to zoom '
   + '· click a part for its name';
 

@@ -1,6 +1,6 @@
 """The host's server: the pages, the live session and the recorded runs.
 
-    uv run python -m host.server [port]        # default 8710, binds 127.0.0.1
+    uv run python -m host.server [port] [addr]   # default 8710 on 127.0.0.1; felix's deploy: its Tailscale IP
 
 - web/ as static files (index.html: the agent's page; control.html: the
   operator's; replay.html: recorded runs), with `Cache-Control: no-cache`:

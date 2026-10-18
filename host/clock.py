@@ -57,9 +57,10 @@ def rates(live) -> None:
         x = ceiling(live.rt_sim, live.rt_adv, live.rt_over, live.rt_chunks, live.rt_emit)
         ran = live.rt_sim / live.rt_wall if live.rt_wall > 0 else 0.0
         x = max(x, ran)  # what it ran is a floor
-        if live.rt_max is None:
+        flat = live.rt_wall > 0 and ran < 0.95 * live.k  # a timescale change restarts the window (live._sim)
+        if live.rt_max is None:  # the first window after a build, flat out or not: a low guess rises later
             live.rt_max = x
-        elif ran < 0.95 * live.k or x > live.rt_max:  # flat out, or kept up and shows it runs faster
+        elif flat or x > live.rt_max:  # flat out, or kept up and shows it runs faster
             live.rt_max += RT_EMA * (x - live.rt_max)
     live.rt_sim = live.rt_wall = live.rt_adv = live.rt_over = 0.0
     live.rt_chunks = 0

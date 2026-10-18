@@ -186,6 +186,7 @@ class Live:
             if not (math.isfinite(k) and 0 < k <= MAX_K):
                 raise ValueError(f"timescale {msg['k']!r}: want 0 < k ≤ {MAX_K}")
             self.k = self.rt = k  # rt: until frames say otherwise, keeping up
+            self.rt_sim = self.rt_wall = self.rt_adv = self.rt_over = self.rt_chunks = 0  # a window at one k
             return
         if act in ("reset", "kind"):  # all or nothing: the old machine back if its mode fails on the new one
             m = self.motion

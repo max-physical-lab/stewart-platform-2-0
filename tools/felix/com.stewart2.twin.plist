@@ -2,8 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- Stewart 2.0 數位分身的常駐主機（只在 felix 載入；tools/felix-deploy.sh 安裝與重啟）。
      服務 ~/deploy/sp2-live（main 的部署 worktree），只綁 felix 的 Tailscale 位址：
-     http://100.118.39.104:8730/control.html。Interactive：模擬執行緒在效能核上跑
-     （Background 會被排到效率核，每步成本最多 2 倍）。 -->
+     http://100.118.39.104:8730/control.html。Interactive：不被當背景工作節流；felix 的批次工作
+     （felix-test/run/serve）以 nice 10 跑，讓使用者的即時機器先拿到 CPU（load 14–30 時全速實跑 1.44–1.59×）。 -->
 <plist version="1.0">
 <dict>
   <key>Label</key>

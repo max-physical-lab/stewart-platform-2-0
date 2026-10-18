@@ -54,6 +54,9 @@ frame sim: the plate's true pose (what the page draws), the ball (world mm,
 
 from __future__ import annotations
 
+import subprocess
+from pathlib import Path
+
 import numpy as np
 
 from balance.ball import BALLS
@@ -67,8 +70,21 @@ from .scripts import SCRIPTS, ScriptRun
 ENVELOPE = {"r_mm": DROP["r"], "height_mm": list(DROP["height"]), "v_max_mm_s": DROP_V}
 
 
+def _build() -> str | None:
+    """The commit this host runs (tools/felix-deploy.sh checks a deploy took), None outside git."""
+    try:
+        out = subprocess.run(["git", "rev-parse", "HEAD"], cwd=Path(__file__).resolve().parent,
+                             capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.stdout.strip() or None
+
+
+BUILD = _build()
+
+
 def hello(live) -> dict:
-    return {"type": "hello", "rate": live.rate, "rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE,
+    return {"type": "hello", "build": BUILD, "rate": live.rate, "rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE,
             "ratio": live.motion.planner.drive["ratio"], "scripts": {n: s.label for n, s in SCRIPTS.items()},
             "mode": live.mode, "power": live.runner.machine.status().state,
             "home": live.plant.home.tolist(),
