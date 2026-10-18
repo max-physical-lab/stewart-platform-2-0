@@ -14,9 +14,7 @@ callback changed (a frame on a bus) before the next step.
 
 from __future__ import annotations
 
-import glob
 import math
-import os
 
 import llvmlite.binding as llvm
 import mujoco
@@ -25,23 +23,16 @@ import numpy as np
 from numba import types
 
 from . import canbank as CB
-from . import drive, jitcache
+from . import drive, gate, jitcache
 from . import kernel as K
 from .drive import RX_DEPTH
+from .gate import Gate
+from .mjlib import LIBMUJOCO
 
-jitcache.fresh(__file__, K.__file__, drive.__file__, CB.__file__)  # inlined here: their code and constants
-
-
-def _libmujoco() -> str:
-    """The library the bindings load (one image: dlopen hands back the same)."""
-    here = os.path.dirname(mujoco.__file__)
-    found = sorted(glob.glob(os.path.join(here, "libmujoco*.dylib")) + glob.glob(os.path.join(here, "libmujoco.so*")))
-    if not found:
-        raise RuntimeError(f"no libmujoco next to {mujoco.__file__}")
-    return found[0]
+jitcache.fresh(__file__, K.__file__, drive.__file__, CB.__file__, gate.__file__)  # compiled in: their code, constants
 
 
-llvm.load_library_permanently(_libmujoco())  # its symbols by name: a cached kernel links to them again
+llvm.load_library_permanently(LIBMUJOCO)  # its symbols by name: a cached kernel links to them again
 _ptr = types.uintp
 _mj_step = types.ExternalFunction("mj_step", types.void(_ptr, _ptr))
 _mj_applyFT = types.ExternalFunction("mj_applyFT", types.void(_ptr, _ptr, _ptr, _ptr, _ptr, types.intc, _ptr))
@@ -98,7 +89,8 @@ def _deliver(bf, bk, bi, bs, F, I, rxf, rxi, L, t):
 
 @numba.njit(nogil=True, cache=True)
 def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, G, H, push, wrench, F, I, rxf, rxi, qf, qi, P,
-          bf, bk, bi, bs, alpha, load, passive, L, C):
+          bf, bk, bi, bs, alpha, load, passive, L, C, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr,
+          gj, gv, jt, ja, qprev, dist, acc, gstate, due, turn, shift, Dg, stats):
     """Plant steps from C[S] (C[S] advanced past each): -> steps done; C[RESUME] ≥ 0 when a
     callback (C[CBID]) of that drive is due within step C[S] (the caller runs it, then calls again)."""
     n, dt, done = F.shape[0], G[DT], 0
@@ -144,6 +136,9 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, G, H, push, wrench, F, I, rx
         if anyp:
             for i in range(n):
                 qfrc[H[ADR + n + i]] += passive[i] * G[RATIO] / G[EFF]
+        if gated:  # the declared pairs that cannot touch at this qpos skip the narrowphase (balance/gate.py)
+            gate.update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt, ja, qprev,
+                        dist, acc, gstate, due, turn, shift, Dg, stats)
         _mj_step(m, d)
         C[S] = s + 1
         done += 1
@@ -161,8 +156,10 @@ class Stepper:
     the drive bank `bank` whose views are its drives) and its passive-shaft
     constants `shaft` = (DETENT, DETENTS, FRICTION, OMEGA_C)."""
 
-    def __init__(self, plant, bank, shaft):
+    def __init__(self, plant, bank, shaft, gating: bool = True):
         m, d, n = plant.m, plant.d, plant.n
+        self.gate = Gate(m, d) if gating and m.npair else None
+        self._gate = (True, *self.gate.arrays()) if self.gate else (False, *Gate.none())
         self.plant, self.bank = plant, bank
         self.md = (m._address, d._address)
         self.views = (d.qpos, d.qvel, d.ctrl, d.qfrc_applied, d.xfrc_applied, d.xpos)
@@ -176,6 +173,11 @@ class Stepper:
         self.L[[AMIN, USB_T]] = np.nan
         self.no_buses = (np.zeros((0, CB.CAP, 4)), np.zeros((0, CB.CAP, 3), np.int64), np.zeros((0, 2), np.int64),
                          np.zeros((0, 3)))
+
+    def open(self) -> None:
+        """Every pair back to its own margin: before Python collides the model itself (mj_forward)."""
+        if self.gate:
+            self.gate.open_all()
 
     def run(self, s: int, s_stop: int, s_post: int = BIG, pre: float = np.inf, end: float = np.inf,
             post: float = np.inf, ready: float = np.inf, fw=None) -> int:
@@ -193,7 +195,7 @@ class Stepper:
         buses = self.no_buses if w is None or fw is None else (w.f, w.k, w.i, w.s)
         while True:
             steps(*self.md, *self.views, self.G, self.H, p.push, p.wrench, b.F, b.I, b.rxf, b.rxi, b.qf, b.qi, b.P,
-                  *buses, p.alpha, p.load, self.passive, L, C)
+                  *buses, p.alpha, p.load, self.passive, L, C, *self._gate)
             i = int(C[RESUME])
             if i < 0:
                 self.wake = float(L[WAKE])
