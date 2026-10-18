@@ -123,7 +123,3 @@ class Drag:
         f = -self.k * math.sqrt(v @ v) * v
         d.xfrc_applied[self.body, :3] = f if push is None else f + push
 
-
-def drag(m: mujoco.MjModel, d: mujoco.MjData, ball: Ball) -> None:
-    """Quadratic air drag on the ball's center, as an applied force."""
-    Drag(m, ball)(d)

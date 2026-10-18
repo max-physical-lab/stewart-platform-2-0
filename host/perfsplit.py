@@ -15,7 +15,6 @@ import time
 import mujoco
 import numpy as np
 
-from balance.ball import drag
 from balance.plant import Plant
 from balance.sensor import Sensor
 
@@ -50,7 +49,7 @@ def main(n: int = 20000) -> dict:
     st, host, cam = m.status(), Host(p.rig, 800.0), Sensor(p)
     out = {"plant": _us(p.step, n), "mj_step": _us(lambda: mujoco.mj_step(p.m, p.d), n),
            "riders": _us(p._riders, n), "drives": 6 * _us(lambda: dv.step(p.t, 0.0, 0.0), n),
-           "drag": _us(lambda: drag(p.m, p.d, p.ball), n), "camera": _us(cam.update, n),
+           "drag": _us(lambda: p._drag(p.d, p.push), n), "camera": _us(cam.update, n),
            "machine": _us(m.step, n), "host_tick": _us(lambda: host.tick(m.t, st), n // 10),
            "tick": _tick_us(False, n // 12), "tick_lumped": _tick_us(True, n // 12)}
     step, tick = out["plant"], out["tick"]
