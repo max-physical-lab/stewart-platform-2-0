@@ -1,0 +1,165 @@
+"""Heave strokes on the MuJoCo plant (measured, not derived), and the rig
+the oracle catches (catching/oracle.py) run on.
+
+The host (host/host.py, 800 Hz) streams a planned heave Path (`Track`) to
+the simulated machine (virtual G474, SERVO42D drives, CAN delays:
+host/machine.py) over the plant (balance/plant.py). No camera, no safety
+gate: these runs bound what a perfect estimator could do.
+`stroke`: how fast the plate really goes down against the command, and the
+drive load (1 = torque ceiling incl. the voltage limit) per phase.
+
+The host's setpoints lead the plan by LAG (balance/loop.py fit_lag on this
+plant: roll 3° at 4 Hz, no ball, gain 1.002, phase −5.54° -> 3.86 ms).
+
+    uv run python -m catching.stroke [-o design/out/catching]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from pathlib import Path as FPath
+
+import mujoco
+import numpy as np
+
+from balance.plant import Plant
+from host.host import Host
+from host.machine import SimMachine
+from host.runner import Runner
+
+from .flight import crossing, fly
+from .traj import G_MM, Path, ramp_time
+
+ROOT = FPath(__file__).resolve().parent.parent
+LAG = 0.00386  # s: the plate behind its setpoint (fit_lag, module doc)
+A_MAX = 30000.0  # mm/s²: planned heave acceleration (stroke(): tracked within 0.4 mm at 800 mm/s)
+SETTLE = 0.25  # s holding the start pose before anything moves
+
+
+def rig(ball: str | None = "golf") -> tuple[Plant, Host, Runner]:
+    p = Plant(ball)
+    host = Host(p.rig)
+    return p, host, Runner(host, SimMachine(p))
+
+
+def go_to(p: Plant, host: Host, run: Runner, z: float, T: float = 0.5) -> None:
+    """From pose 0 to (0, 0, z) on a quintic, then hold SETTLE s (the plant boots at pose 0)."""
+    host.mode = Track(Path(0.0, p.t).to(p.t + T, (z, 0, 0)), 0.0)
+    run.advance(p.t + T + SETTLE)
+
+
+class Log:
+    """Per-step truth: plate z (mm), its velocity, the ball's gap and world
+    velocity, the ball–plate normal force (N), and the drives' peak load."""
+
+    def __init__(self, p: Plant):
+        self.p = p
+        self.rows: list = []
+        self.cid = None
+        if p.ball:
+            self.bg, self.pg = p.m.geom("ball").id, p.m.geom("plate").id
+        self.f6 = np.zeros(6)
+        self.load: list = []  # per step: the highest drive load (1 = saturated)
+
+    def force(self) -> float:
+        p, d = self.p, self.p.d
+        for i in range(d.ncon):
+            c = d.contact[i]
+            if {c.geom1, c.geom2} == {self.bg, self.pg}:
+                mujoco.mj_contactForce(p.m, d, i, self.f6)
+                return float(self.f6[0])
+        return 0.0
+
+    def take(self) -> None:
+        p = self.p
+        z = p.pose()[2]
+        row = [p.t, z]
+        if p.ball and p.placed:
+            b = p.ball_state()
+            row += [b["pos"][2], b["world_vel"][2], self.force()]
+        else:
+            row += [np.nan, np.nan, 0.0]
+        self.rows.append(row)
+        self.load.append(float(p.take_load().max()))
+
+    def array(self) -> np.ndarray:
+        return np.array(self.rows)
+
+
+class Track:
+    """Host mode: the planned heave at absolute plant time, `lag` s ahead."""
+
+    def __init__(self, path: Path, lag: float = LAG):
+        self.path, self.lag = path, lag
+
+    def pose(self, t: float, host) -> np.ndarray:
+        return np.array([0, 0, self.path.at(t + self.lag), 0, 0, 0])
+
+
+def stroke(u: float, a: float = A_MAX, z0: float = 60.0, cruise: float = 0.04, lag: float = LAG) -> dict:
+    """Down-stroke from z0 at u mm/s (planned accel a): achieved velocity and load."""
+    p, host, run = rig(None)
+    go_to(p, host, run, z0)
+    t0 = p.t + 0.02
+    Ta = ramp_time(u, a)
+    path = (Path(z0, t0).to(t0 + Ta, (z0 - u * Ta / 2, -u, 0)).cruise(t0 + Ta + cruise))
+    zc = path.state[0]
+    path.to(path.t + Ta, (zc - u * Ta / 2, 0, 0))
+    host.mode = Track(path, lag)
+    p.take_load()
+    log = Log(p)
+    while p.t < path.t + 0.1:
+        run.step()
+        log.take()
+    L, load = log.array(), np.array(log.load)
+    v = np.gradient(L[:, 1], L[:, 0])
+    t = L[:, 0]
+    win = (t > t0 + Ta + lag) & (t < t0 + Ta + cruise)
+    plan = np.array([path.at(x) for x in t])
+    phases = {"accel": (t0, t0 + Ta), "cruise": (t0 + Ta, t0 + Ta + cruise), "brake": (t0 + Ta + cruise, path.t)}
+    return {"u": u, "a": a, "z0": z0, "v_cruise_mean": float(-v[win].mean()), "v_cruise_min": float(-v[win].max()),
+            "v_cruise_max": float(-v[win].min()), "track_mm": float(np.abs(L[:, 1] - plan).max()),
+            "load": {k: {"max": float(load[(t >= a0) & (t < a1)].max()),
+                         "saturated": float((load[(t >= a0) & (t < a1)] >= 0.999).mean())}
+                     for k, (a0, a1) in phases.items()},
+            "z_end": float(L[-1, 1])}
+
+
+def ball_fall(p: Plant, height: float, v_imp: float) -> tuple[float, float]:
+    """Place the ball `height` mm above the plate top (plate still), moving
+    down so it would reach the plate at v_imp mm/s (drag included: the
+    launch speed is solved). Returns (t of contact if the plate stays put, launch speed)."""
+    b = p.ball
+    vz = -math.sqrt(max(v_imp ** 2 - 2 * G_MM * height, 0.0))
+    for _ in range(30):  # secant-free: correct for drag
+        t, ps, vs = fly([0, 0, height * 1e-3], [0, 0, vz * 1e-3], b, dt=1e-4, t_max=1.0, z_stop=-1e-3)
+        c = crossing(t, ps, vs, 0.0)
+        err = -c["v"][0, 2] * 1e3 - v_imp
+        if abs(err) < 0.05:
+            break
+        vz += err
+    p.place_ball((0, 0), height, (0, 0, vz))
+    return p.t + float(c["t"][0]), vz
+
+
+def free_fall(z_mm: float, vz_mm: float, ball, t_max: float = 1.5):
+    """Ball bottom height (mm) and velocity of a vertical free flight with drag, from (z, vz)."""
+    t, ps, vs = fly([0, 0, z_mm * 1e-3], [0, 0, vz_mm * 1e-3], ball, dt=1e-4, t_max=t_max)
+    return t, ps[:, 0, 2] * 1e3, vs[:, 0, 2] * 1e3
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="heave strokes on the plant")
+    ap.add_argument("-o", "--out", default="design/out/catching")
+    out = FPath(ap.parse_args().out)
+    out.mkdir(parents=True, exist_ok=True)
+    rows = [stroke(u, a, z0=85.0) for u in (300, 500, 650, 800) for a in (15000.0, 30000.0, 60000.0)]
+    (out / "stroke.json").write_text(json.dumps(rows, indent=1))
+    for r in rows:
+        print(r["u"], r["a"], round(r["v_cruise_mean"]), round(r["track_mm"], 2), r["load"]["cruise"])
+
+
+if __name__ == "__main__":
+    main()
