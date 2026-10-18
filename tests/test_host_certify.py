@@ -30,9 +30,12 @@ def _collapsed(rig_json, out: list) -> tuple[Live, threading.Event]:
     _run(s, 0.3)
     s._apply({"type": "mode", "mode": "move"})
     gate, move = threading.Event(), s.safety.move
+    s.reported = threading.Event()  # the walk has said how far it is
 
     def gated(start, target, cancelled=lambda: False, progress=None):
-        progress and progress("the straight line", 0.25)  # what the frames say meanwhile
+        if progress:
+            progress("the straight line", 0.25)  # what the frames say meanwhile
+        s.reported.set()
         gate.wait(60)
         return move(start, target, cancelled, progress)
     s.safety.move = gated
@@ -44,6 +47,8 @@ def test_the_host_ticks_while_a_way_out_is_certified_then_the_move_runs_home(rig
     s, gate = _collapsed(rig_json, out := [])
     rest, t0 = s.host.setpoint.copy(), s.plant.t
     s.command({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=4)
+    s._commands()  # the walk starts on the worker
+    assert s.reported.wait(10)
     f = _run(s, 0.2)
     assert s.certifier.busy and f["host"]["certifying"] == {"move": s.plant.home.tolist(),
                                                             "stage": "the straight line", "percent": 25}
