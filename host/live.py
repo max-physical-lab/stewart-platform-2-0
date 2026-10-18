@@ -8,8 +8,9 @@ frame's wall of advancing, so frames keep coming on a slow computer); if
 this computer cannot keep up, simulated time runs slower (rt < 1) instead
 of skipping steps. Commands from the pages are applied between chunks, on the session
 thread (a bad one is answered with an error and changes nothing else; a
-move certified as a way out of a rest outside the motion space takes
-seconds, the simulated clock and the frames waiting: host/safety.py);
+way out of a rest outside the motion space takes seconds to certify: with
+`background` (the server) off this thread, the host ticking meanwhile, else
+inline, the simulated clock and the frames waiting: host/certify.py);
 frames (~60 Hz) go out through `emit`. The machine powers up cold: off,
 lying on its stops (host/firmware.py); a failing step or frame rebuilds it
 as it was (on at pose 0, or cold), an error; failing again within RETRY s of
@@ -24,6 +25,7 @@ import copy
 import math
 import queue
 import threading
+from collections import deque
 from dataclasses import replace
 
 import numpy as np
@@ -37,13 +39,12 @@ from balance.sensor import Sensor
 from .host import Hold, Host
 from .machine import SimMachine, calibrate, machine_clocks
 from .modes import Balance
-from .motion import Motion, as_pose
+from .motion import Motion
 from .plan import RPM_MAX, plan_move
-from . import clock, report, world
+from . import certify, clock, commands, report, world
 from .runner import Runner
 from .usb import Link
 from .safety import Safety
-from .scripts import SCRIPTS, ScriptRun
 
 RATE = 800.0  # Hz, host ticks
 MODES = ("idle", "stream", "move", "script", "balance")
@@ -58,8 +59,10 @@ LANDING = 1.5  # s an unpowered machine is left to fall onto its stops before it
 class Live:
     rate, spec, max_k = RATE, SPEC, MAX_K
 
-    def __init__(self, rig: dict, emit, ball: str = "golf", powered: bool = False, seed=None):
-        """`seed`: the machine (its magnets, clocks), its USB link and the world's hand, drawn from it."""
+    def __init__(self, rig: dict, emit, ball: str = "golf", powered: bool = False, seed=None,
+                 background: bool = False):
+        """`seed`: the machine (its magnets, clocks), its USB link and the world's hand, drawn from it;
+        `background`: ways out certified off the session thread (host/certify.py)."""
         self.rig, self._out, self.ball = rig, emit, ball
         self.inbox: queue.Queue = queue.Queue()
         self.k = 1.0
@@ -71,6 +74,8 @@ class Live:
         self.lags, self.landed = {}, {}  # per ball: the fitted lag; the state an unpowered machine falls to
         self.abs0 = self.rng.uniform(0, 2 * np.pi, 6)  # the machine's: each drive's magnet at pose 0 (0x35)
         self.cal = None  # its factory calibration: measured on its first cold build, kept (host/machine.py calibrate)
+        self.certifier = certify.Certifier(background)
+        self.later: deque = deque()  # commands waiting for a way out being certified (host/certify.py)
         self._stop = threading.Event()
         self.thread = threading.Thread(target=clock.run, args=(self,), name="live", daemon=True)
         self._build(ball, powered)  # here, not on the thread: hello() needs it
@@ -82,6 +87,7 @@ class Live:
     def stop(self) -> None:
         self._stop.set()
         self.thread.join(timeout=2)
+        self.certifier.close()
 
     def command(self, msg, page=None) -> None:
         """A command from `page` (its answers go to it alone)."""
@@ -100,6 +106,7 @@ class Live:
         booted, on at pose 0; else just powered up: off, lying on its stops where it fell."""
         if ball not in BALLS:
             raise ValueError(f"ball {ball!r}: one of {list(BALLS)}")
+        self.certifier.cancel("the machine was rebuilt")  # a restart (host/clock.py): its way out is moot
         clocks, tim = machine_clocks(self.rng)  # each drive's and the G474's own
         if powered:
             p = Plant(ball, clocks=clocks, abs0=self.abs0)
@@ -137,8 +144,9 @@ class Live:
         self.rt_adv = self.rt_over = self.rt_emit = 0.0
         self.rt_chunks = 0
 
-    def _set_mode(self, mode: str) -> None:
-        """The host in `mode`; all or nothing (built before anything changes)."""
+    def _set_mode(self, mode: str, page=None) -> None:
+        """The host in `mode`; all or nothing (built before anything changes). Stream from
+        outside the space and Balance go home first: certified like a move (_certified)."""
         if mode not in MODES:
             raise ValueError(f"mode {mode!r}: one of {MODES}")
         h, p = self.host, self.plant
@@ -147,20 +155,28 @@ class Live:
             raise ValueError(f"not while the pose is unknown: {h.lost}")
         if mode != "idle" and state != "on":
             raise ValueError(f"the machine is {state}: Enable it first")
-        entry = None  # a stream from outside the space: the way out to home first (certified as a move)
         if mode == "stream":
             try:
                 self.safety.start(h.setpoint)  # certified from where the host is (a move cut short: mid-way)
             except ValueError:  # motion's plan and filter advance only while it is the host's mode
                 if h.mode is self.motion and (self.motion.plan is not None or self.motion.filter.moving()):
                     raise ValueError("still moving outside the motion space: Stream once it has settled") from None
-                self.safety.move(h.setpoint, p.home)
-                entry = plan_move(self.motion.planner, RATE, h.setpoint, p.home, 0.5)  # before anything changes
+                self._certified(page, "mode", {"mode": mode}, p.home, lambda: self._enter(mode, way_in=True))
+                return
+        if mode == "balance":  # it balances about home: the way there certified like a move
+            self._certified(page, "mode", {"mode": mode}, p.home, lambda: self._enter(mode))
+            return
+        self._enter(mode)
+
+    def _enter(self, mode: str, way_in: bool = False) -> None:
+        """The host in `mode`, its way there certified; `way_in`: a stream from outside
+        the space, the way out to home first (its targets held until it is in: _power)."""
+        h, p = self.host, self.plant
+        entry = plan_move(self.motion.planner, RATE, h.setpoint, p.home, 0.5) if way_in else None  # before any change
         if mode in ("stream", "move"):
             new = self.motion
         elif mode == "balance":
             policy = Balancer(p.ball.k, pivot(p), self.spec)
-            self.safety.move(h.setpoint, p.home)  # it balances about home: the way there certified like a move
             there = plan_move(self.motion.planner, RATE, h.setpoint, p.home, 0.5), self.runner.next
             new = Balance(policy, p.ball.k, p.ball.radius * 1e3, self.sensor.cam, lag=self.lag, log=False,
                           base=p.home, approach=there)
@@ -178,6 +194,24 @@ class Live:
         if entry is not None:  # streamed targets wait (held) until the move is in (_power)
             self.motion.plan, self.motion.t0 = entry, self.runner.next
             self.motion.t, self.entering = self.runner.next, entry.end
+
+    def _still(self) -> bool:
+        """The host's setpoint stays where it is until a command moves it: holding, or Motion at rest."""
+        m = self.host.mode
+        return isinstance(m, Hold) or m is self.motion and self.motion.plan is None and not self.motion.filter.moving()
+
+    def _certified(self, page, re: str, about: dict, target, then) -> None:
+        """The straight move from the host's setpoint to `target` certified (host/safety.py),
+        then `then()`. With a background certifier, a way out (the host resting outside the
+        space, holding still) is walked off this thread, `then` once it is in (host/certify.py)."""
+        start = self.host.setpoint.copy()
+        def walk(cancelled):
+            self.safety.move(start, target, cancelled)
+        if self.certifier.background and not (self._still() and self.safety.outside(start)):
+            walk(lambda: False)  # inside the space, or moving (a balance, a script): from this instant, as before
+            then()
+            return
+        self.certifier.run(self, page, re, about, walk, then)
 
     def _sim(self, msg: dict) -> None:
         p, act = self.plant, msg["action"]
@@ -202,69 +236,16 @@ class Live:
         world.ball(p, self.runner, self.rng, act, msg)
 
     def _apply(self, msg: dict, page=None) -> None:
-        if not isinstance(msg, dict):
-            raise ValueError(f"a command is a JSON object, not {type(msg).__name__}")
-        kind, h = msg["type"], self.host
-        if kind == "mode":
-            self._set_mode(msg["mode"])
-        elif kind == "stream":
-            if self.mode != "stream":
-                raise ValueError("stream: switch to Stream first")
-            if self.entering is not None:  # on the way into the space: the latest target waits
-                self.held, self.target_by = as_pose(msg["pose"]), page
-                return
-            if self.motion.plan is not None:  # a move still running under the stream: certified from where it is
-                self.safety.start(h.setpoint)
-            self.motion.stream(self.safety.stream(as_pose(msg["pose"])))  # as far as the space lets it
-            self.target_by = page
-        elif kind == "move":
-            if self.mode != "move":
-                raise ValueError("Go: switch to Move first")
-            speed = float(msg["speed"])
-            if not 0 < speed <= 1:
-                raise ValueError(f"speed {msg['speed']!r}: want 0 < speed ≤ 1 (of the fastest move)")
-            target = as_pose(msg["target"])
-            if self.motion.plan is None and not self.motion.filter.moving():
-                self.safety.move(h.setpoint, target)  # refused out of the space (moving: refused below)
-            plan = self.motion.move(h.setpoint, target, speed, self.runner.next)
-            self.target_by = page
-            self.emit({"type": "planned", "to": page, "T": plan.T, "Tmin": plan.Tmin, "binding": plan.binding})
-        elif kind == "script":
-            if self.mode != "script":
-                raise ValueError("Run: switch to Script first")
-            if msg["name"] not in SCRIPTS:
-                raise ValueError(f"script {msg['name']!r}: one of {list(SCRIPTS)}")
-            self.safety.move(h.setpoint, self.plant.home)  # the line home first: certified like a move
-            home = plan_move(self.motion.planner, RATE, h.setpoint, self.plant.home, 0.5)
-            self.plant.wrench[:] = 0  # a push of the script this one replaces ends with it
-            run = h.mode = ScriptRun(msg["name"], home, self.runner.next)
-            if run.script.push:
-                world.script_push(self.runner, run, lambda: self.host.mode is run)
-        elif kind == "stopScript":
-            if not isinstance(h.mode, ScriptRun):
-                raise ValueError("Stop: no script is running")
-            self.plant.wrench[:] = 0
-            h.mode = Hold(h.setpoint)
-        elif kind == "power":
-            if msg.get("action") == "enable" and h.lost:
-                raise ValueError(f"not while the pose is unknown: {h.lost}")
-            self.runner.machine.power(msg["action"])
-        elif kind == "sim":
-            self._sim(msg)
-        else:
-            raise ValueError(f"unknown command {kind!r}")
+        """One command from `page` (raises: refused, nothing changed): host/commands.py."""
+        commands.apply(self, msg, page)
 
     def _commands(self) -> None:
-        """Every queued command, in order (their own time is not simulated: host/clock.py)."""
-        while not self.inbox.empty():
-            page, msg = self.inbox.get()
-            re = msg.get("type") if isinstance(msg, dict) else None
-            try:
-                self._apply(msg, page)
-            except (ValueError, KeyError, TypeError) as e:
-                self.emit({"type": "refused", "to": page, "re": re, "message": f"{e}"})
-            except Exception as e:  # noqa: BLE001 — refused, reported; the session goes on
-                self.emit({"type": "refused", "to": page, "re": re, "message": f"failed: {type(e).__name__}: {e}"})
+        """Every queued command, in order; those needing the motion space wait for a way out
+        being certified (host/certify.py). Their own time is not simulated (host/clock.py)."""
+        certify.commands(self)
+
+    def _run_command(self, page, msg) -> None:
+        commands.run(self, page, msg)
 
     def _power(self) -> None:
         """The mode follows the machine's power: none while it is not on, and
@@ -272,6 +253,7 @@ class Live:
         h = self.host
         if h.resynced != self.resynced or (h.power != "on" and self.mode != "idle"):
             self.resynced = h.resynced
+            self.certifier.cancel("the machine's power")  # it holds no more where the way out starts
             if self.mode != "idle":
                 self.plant.wrench[:] = 0
                 self.mode, self.target_by, self.entering, self.held = "idle", None, None, None

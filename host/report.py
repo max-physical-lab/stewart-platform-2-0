@@ -37,13 +37,16 @@ hello {rate, rpmMax, torqueShare, ratio, scripts, mode, power (the state), home 
 frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.py),
   encoder crank angles (rad) and its rates from them (null while any is
   unknown: a machine still booting; so are the crank targets), their pose
-  by FK (`lost`: why they have none; the host then holds the cranks and
+  by FK (`lost`: why it cannot drive from them, with `folded`: the legs past their
+  toggle when that is why (a pose, on their other branch); the host then holds the cranks and
   Enable is refused), its setpoint and crank targets, the target and whose it is, a
   move's or script's progress, why the stream stops short (`limit`: the
   motion space, host/safety.py), its estimate of the ball (plate frame mm,
   mm/s) and in Balance `cam` {t exposure, px | null}: the camera's last
   frame that reached it (null before the first), and `tiltMax` (deg: the
-  balancer's cap, per ball: hello's is the ball's at connect).
+  balancer's cap, per ball: hello's is the ball's at connect), and what a way out
+  being certified off the session thread is for (`certifying`: {move: target} |
+  {mode} | {script}, null: none; host/certify.py).
 frame sim: the plate's true pose (what the page draws), the ball (world mm,
   quaternion wxyz), the drives' peak load since the last frame (the real
   drives have no such read), how fast it runs (rt: simulated s per wall s) and
@@ -94,12 +97,13 @@ def frame(live) -> dict:
                                                   "clearable": st.clearable}, "pose": h.measured().tolist(),
            "setpoint": h.setpoint.tolist(), "qTarget": _known(h.q),
            "q": None if enc is None else _known(enc.q), "qd": None if enc is None else _known(enc.qd),
-           "unreachable": h.unreachable, "blocked": h.blocked, "lost": h.lost,
+           "unreachable": h.unreachable, "blocked": h.blocked, "lost": h.lost, "folded": h.folded,
            "move": motion.progress() if mode is motion else None,
            "target": (motion.target() if mode is motion else h.setpoint).tolist(),
            "targetBy": live.target_by if mode is motion else None,
            "script": script, "est": est,
-           "limit": live.safety.limit if mode is motion else None}
+           "limit": live.safety.limit if mode is motion else None,
+           "certifying": live.certifier.job.about if live.certifier.busy else None}
     if isinstance(mode, Balance):
         f = mode.seen
         out["cam"] = None if f is None else {"t": f.t, "px": None if f.px is None else f.px.tolist()}

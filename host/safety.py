@@ -23,8 +23,9 @@ geometry is certified before execution and timing only chooses when:
   space with the error ball too; the rest of the line is certified from there
   as any move. Up to there only the nominal geometry must improve: inside the
   error band, a deeper error-ball violation is not ratcheted. A way out costs
-  ~0.18 s per sample (Space.report): seconds, on the session's thread (the
-  simulated clock waits; the real host must not do this on its tick).
+  seconds (4–16 s on felix: the samples' reports and checks, then the last
+  segment), so the live session walks it off its thread while the host holds
+  (host/certify.py; `outside` tells it is one; `cancelled` stops it between samples).
   A stream does not start outside the space: entering Stream there takes the
   way out to home first (host/live.py), its targets waiting until it is in.
 Scripts are certified once (web/sim/scenarios.js walked in tests/space.test.mjs,
@@ -81,12 +82,18 @@ class Safety:
         self.cursor, self.limit = w.pose, None if w.stop is None else w.stop["text"]
         return self.cursor.copy()
 
-    def move(self, start, target) -> None:
-        """Refuse (ValueError) a straight move that leaves the space."""
+    def outside(self, start) -> bool:
+        """Resting outside the space: a move from `start` is a way out (seconds: host/certify.py)."""
+        self.mover.reset()
+        return self.mover.check(start) is not None
+
+    def move(self, start, target, cancelled=lambda: False) -> None:
+        """Refuse (ValueError) a straight move that leaves the space; a way out stops
+        between its samples once `cancelled()` (ValueError too)."""
         m = self.mover
         m.reset()  # its verdict is the pose's alone, whatever was asked before (twin/space.py)
         if m.check(start) is not None:  # resting outside the space: on its stops, or collapsed onto its parts
-            self._way_out(start, target)
+            self._way_out(start, target, cancelled)
             self.limit = None
             return
         w = m.segment(target, meshes=True)
@@ -96,7 +103,7 @@ class Safety:
                              f"it gets as far as [{end}]")
         self.limit = None
 
-    def _way_out(self, start, target) -> None:
+    def _way_out(self, start, target, cancelled) -> None:
         """Refuse (ValueError) a move from outside the space unless it only leaves what it rests on."""
         m = self.mover
         stop = m.check(target)
@@ -108,6 +115,8 @@ class Safety:
         m.reset()
         rule = Exit(m.margin)
         for k in range(n + 1):
+            if cancelled():
+                raise ValueError(f"the way out was cancelled at {100 * k / n:.0f} %")
             x, at = a + d * k / n, f"{100 * k / n:.0f} %"
             rep = m.report(x)
             if "reach" in rep:

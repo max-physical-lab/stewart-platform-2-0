@@ -162,7 +162,8 @@ function build(app, link, first) {
       setMode(want, false);
     },
     frame(f) {
-      const host = f.host, m = modeAsked.see(host.mode);
+      // a mode whose way in is being certified (host/certify.py) is the one asked, not refused yet
+      const host = f.host, m = modeAsked.see(host.certifying?.mode ?? host.mode);
       power.frame(host.power);
       const on = !host.power || host.power.state === 'on'; // off: no target to show, nothing to drive
       if (on !== powered) { powered = on; ghost.show(on && bar.ghost()); }
@@ -172,7 +173,9 @@ function build(app, link, first) {
       catcher.frame(f);
       const drawn = f.sim ? f.sim.world : host.pose;
       if (!shown || drawn.some((x, k) => Math.abs(x - shown[k]) > 1e-6)) { app.kin.setPose(drawn); shown = drawn; }
-      const mine = led = slider(mode) && lead.leads(host.targetBy); // this page's sliders are the target; else the host's
+      // this page's sliders are the target (in Move also before any page's Go: the host's own is
+      // only where it holds, and "at target" there said a collapsed machine had arrived); else the host's
+      const mine = led = slider(mode) && (lead.leads(host.targetBy) || (mode === 'move' && host.targetBy == null));
       if (!mine) ghost.setPose(host.target);
       if (ball && f.sim) {
         ball.set(f.sim.ball, f.sim.kind, f.sim.radius);
@@ -191,7 +194,7 @@ function build(app, link, first) {
       drives.update(load);
       tracking.update(toGoal, lag, toDeg, lagDeg);
       eye.update(host);
-      move.progress(host.move);
+      move.progress(host.move, !!host.certifying?.move);
       script.frame(f);
     },
     planned: (p) => move.planned(p), // this page's Go
