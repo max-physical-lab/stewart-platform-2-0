@@ -59,6 +59,9 @@ def test_the_batched_ball_is_solve_many_and_pose_state_bit_for_bit(tw, pose):
     D0.at(st, [C.placement.pose_state(r) for r in many], np.linspace(0.05, 0.3, 6))
     D1.at_ball(st, R, t, np.linspace(0.05, 0.3, 6))
     assert np.array_equal(D0.R, D1.R) and np.array_equal(D0.t, D1.t) and np.array_equal(D0.pad, D1.pad)
+    slot = C.slot  # the gather's copy is the numpy expression it replaced
+    assert np.array_equal(D1.R, np.concatenate([st.R[slot][None], R[:, slot]])) \
+        and np.array_equal(D1.t, np.concatenate([st.t[slot][None], t[:, slot]]))
     f, g, h = np.empty((len(D1.R), 3)), np.empty((6, 3)), np.empty((6, 3))
     for p in range(len(D1.pad)):  # each part on its own (nbgeom.pads shares a body's spin among its parts)
         Rp, tp = np.ascontiguousarray(D1.R[:, p]), np.ascontiguousarray(D1.t[:, p])

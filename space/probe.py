@@ -34,8 +34,8 @@ REACH = 3.0  # mm: a distance query looks this far past the need, so a pair well
 
 
 class Later:
-    """A stop's need, base + d less the trees' least over every leaf pair
-    (not the first short one, which decides the verdict): ~15 ms, and a
+    """A stop's need, base + d less the trees' bound over all their leaf pairs
+    (nbtree.need; not the first short one, which decides the verdict): ~1 ms, and a
     bisection drops all its stops but the last, so it is computed when the
     stop is reported (finish)."""
 

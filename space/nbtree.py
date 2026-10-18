@@ -191,9 +191,10 @@ def least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early, rr, nk, leaf)
 
 @njit()
 def need(P, lo, hi, left, right, c, r, ka, ib, R, t, base, rr, nk):
-    """least(early=False), its branch and bound started from the first short
-    leaf's own bound (the early walk's): the same leaves' bounds, cleared
-    sooner (a probe's need: space/probe.py Later)."""
+    """least(early=False) with its branch and bound started from the first
+    short leaf's own bound (the early walk's; a probe's need: space/probe.py
+    Later). It prunes other pairs than least(early=False) does, so either may
+    come out lower; both are lower bounds, short of base iff early is."""
     leaf = np.empty(2, np.int64)
     first = _least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, True, rr, nk, leaf, math.inf)
     return _least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, False, rr, nk, leaf, first)
@@ -210,7 +211,8 @@ def _least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early, rr, nk, leaf
     node pair is cleared at the least so far (branch and bound): its bound
     holds for every triangle under it, so what it holds is no less than that
     least, and the least found stays a lower bound on the distance (no less
-    than the least over every leaf pair's own bound)."""
+    than the least over every leaf pair's own bound). best: the least so far
+    to start from, inf or a leaf pair's own bound under base (need)."""
     f, g, h, x = np.empty((NS, 3)), np.empty((6, 3)), np.empty((6, 3)), np.empty(3)
     A, nn, w, memo = np.empty((3, 3)), np.empty(3), work(), np.full(nk, math.nan)
     sw = spin(R, f, g, h, rr)

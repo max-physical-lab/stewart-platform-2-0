@@ -124,6 +124,9 @@ class Drift:
         space/platform.py Placement.ball_states)."""
         if len(R) + 1 != NS:  # the kernels' scratch (nbscreen, nbgeom) holds NS states
             raise ValueError(f"Drift: {len(R) + 1} states, want the pose and its ball's {NS - 1}")
+        n = len(st.R)  # _gather reads unchecked: the slot arrays must agree
+        if R.shape[1:] != (n, 3, 3) or t.shape != (len(R), n, 3) or st.t.shape != (n, 3) or self.C.slot.max() >= n:
+            raise ValueError(f"Drift: ball states {R.shape}, {t.shape} for {n} slots")
         slot = self.C.slot  # scalar copies: numpy's gather and concatenate, and numba's 3×3 slice copies, ~4x slower
         self.R, self.t = np.empty((NS, len(slot), 3, 3)), np.empty((NS, len(slot), 3))
         _gather(np.ascontiguousarray(st.R, float), np.ascontiguousarray(st.t, float), np.ascontiguousarray(R, float),
@@ -180,7 +183,7 @@ class Drift:
                               int(leaf[0]), int(leaf[1]))
 
     def least_later(self, i, k, base: float):
-        """The trees over every leaf pair (nbtree.need) for this ball, computed when called
+        """The trees' bound over all their leaf pairs (nbtree.need) for this ball, computed when called
         (the placements kept): only a stop that is reported needs it."""
         R, t = (a.copy() for a in self.rel(i, k))
         T, ka, ib, rr, nk = self.T, self.T[7][k], self.T[7][i], self._rr(i, k), int(self.nodes[k])
