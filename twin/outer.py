@@ -4,17 +4,19 @@ a tolerance of it (contact proxies, twin/proxies.py).
 A proxy's surface must lie outside its part's by the tessellation's chord
 error (PAD) for contacts to stay conservative. MuJoCo can grow a pair by a
 `margin`, but MJX does not implement one between meshes, so the proxy is
-grown instead: `outer` keeps some of the hull's own facet planes, each
-pushed out by `pad`. Every kept plane supports the hull grown by pad, so
-their intersection contains it whichever are kept. It starts from the
-points' principal box (each face at the points' support plus pad, there to
-bound it) and adds, one at a time, the facet plane the current polytope
-oversteps most, until no vertex lies more than `tol` outside any grown
-facet plane; then drops the box faces that are not needed for that. The
-result is within tol (along the facet normals) of the hull grown by pad
-and outside it everywhere; its corners stay sharp where a margin would
-round them (adding edge and vertex planes moved no release rest:
-docs/simulation.md). Units: the points' (mm in twin/proxies.py).
+grown instead: `outer` intersects a few planes, each supporting the hull
+grown by pad (its normal u at the hull's support along u plus pad), so the
+intersection contains it whichever are kept. It starts from the points'
+principal box and adds, round by round, the planes that cut off the
+polytope's vertices farthest out (u from a vertex's closest point on the
+hull; farthest first, skipping a vertex a plane of the round cut off),
+until every vertex lies within pad + tol of the hull; then drops the box
+faces that are not needed for that. A convex polytope whose vertices all
+lie in the hull grown by pad + tol lies in it entirely, so the result is
+within tol (Hausdorff) of the hull grown by pad and outside it everywhere:
+a sharp corner is bevelled where a facet plane pushed out by pad would
+overshoot it by pad/sin(θ/2) (a thin wedge: 1.6 mm at pad 0.1). Units: the
+points' (mm in twin/proxies.py).
 """
 
 from __future__ import annotations
@@ -22,51 +24,81 @@ from __future__ import annotations
 import numpy as np
 from scipy.spatial import ConvexHull, HalfspaceIntersection, QhullError
 
-MAX_PLANES = 400  # a hull's facets are fewer; a guard against a non-terminating loop
+MAX_PLANES = 2000  # far past any proxy's need; a guard against a non-terminating loop
 
 
-def _vertices(planes: np.ndarray, inside: np.ndarray, reach: float) -> np.ndarray | None:
-    """Vertices of {x: n·x ≤ h} for rows (n, h), an interior point given;
-    None if it reaches farther than `reach` from that point (unbounded: qhull
-    puts the vertices at infinity near 1e16)."""
+def _bounded(normals: np.ndarray) -> bool:
+    """Whether planes with these normals bound a region: the origin lies
+    strictly inside their normals' hull (they span every direction)."""
     try:
-        with np.errstate(divide="ignore", invalid="ignore"):  # parallel planes: dual point at infinity
-            v = HalfspaceIntersection(np.hstack([planes[:, :3], -planes[:, 3:]]), inside).intersections
-    except QhullError:
+        return bool((ConvexHull(normals).equations[:, 3] < -1e-9).all())
+    except QhullError:  # coplanar normals: a slab or a prism, unbounded
+        return False
+
+
+def _vertices(planes: np.ndarray, inside: np.ndarray) -> np.ndarray | None:
+    """Vertices of {x: n·x ≤ h} for rows (n, h), an interior point given; None if unbounded."""
+    if not _bounded(planes[:, :3]):
         return None
-    if not np.isfinite(v).all() or np.abs(v - inside).max() > reach:
-        return None
+    with np.errstate(divide="ignore", invalid="ignore"):  # parallel planes: dual point at infinity
+        v = HalfspaceIntersection(np.hstack([planes[:, :3], -planes[:, 3:]]), inside).intersections
     return v[ConvexHull(v).vertices]
 
 
-def _excess(v: np.ndarray, cand: np.ndarray) -> np.ndarray:
-    """(vertices, facets): how far each vertex lies outside each grown facet plane."""
-    return v @ cand[:, :3].T - cand[:, 3]
+def _segment(p: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Closest points to p on segments ab (broadcast)."""
+    ab = b - a
+    t = np.clip(((p - a) * ab).sum(-1) / np.maximum((ab * ab).sum(-1), 1e-300), 0, 1)
+    return a + t[..., None] * ab
+
+
+def closest(p: np.ndarray, tri: np.ndarray) -> np.ndarray:
+    """Closest point to each of points p (m, 3) on the triangles tri (t, 3, 3), (m, 3)."""
+    a, b, c = (tri[None, :, k] for k in range(3))
+    q = p[:, None]
+    n = np.cross(b - a, c - a)
+    n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-300)
+    f = q - ((q - a) * n).sum(-1, keepdims=True) * n  # the plane's foot
+    bary = [(np.cross(v - u, f - u) * n).sum(-1) for u, v in ((a, b), (b, c), (c, a))]
+    on = (bary[0] >= 0) & (bary[1] >= 0) & (bary[2] >= 0)
+    cand = np.stack([f, _segment(q, a, b), _segment(q, b, c), _segment(q, c, a)])  # (4, m, t, 3)
+    d = ((cand - q) ** 2).sum(-1)
+    d[0][~on] = np.inf
+    k, j = np.divmod(d.transpose(1, 0, 2).reshape(len(p), -1).argmin(1), d.shape[2])  # over (candidate, triangle)
+    return cand[k, np.arange(len(p)), j]
 
 
 def outer(points: np.ndarray, pad: float, tol: float) -> np.ndarray:
     """Vertices of a convex polytope ⊇ hull(points) ⊕ ball(pad), within tol of it."""
     pts = np.asarray(points, float)
     hull = ConvexHull(pts)
-    cand = np.hstack([hull.equations[:, :3], (pad - hull.equations[:, 3])[:, None]])  # n·x ≤ support + pad
+    tri = pts[hull.simplices]
+    inside = pts[hull.vertices].mean(axis=0)
+
+    def excess(v):  # each vertex's distance past the hull grown by pad, and its outward direction
+        c = closest(v, tri)
+        d = np.linalg.norm(v - c, axis=1)
+        return d - pad, (v - c) / np.maximum(d, 1e-300)[:, None]
+
     c = pts.mean(axis=0)
     axes = np.linalg.svd(pts - c, full_matrices=False)[2]
     box = np.vstack([axes, -axes])
     planes = np.hstack([box, ((pts @ box.T).max(axis=0) + pad)[:, None]])
-    inside = pts[hull.vertices].mean(axis=0)
-    reach = 2 * np.abs(pts - inside).max() + 2 * pad + tol  # past it: unbounded
-    for _ in range(MAX_PLANES):
-        v = _vertices(planes, inside, reach)
-        over = _excess(v, cand)
-        k = np.unravel_index(np.argmax(over), over.shape)
-        if over[k] <= tol:
+    while len(planes) < MAX_PLANES:
+        v = _vertices(planes, inside)
+        over, u = excess(v)
+        if over.max() <= tol:
             break
-        planes = np.vstack([planes, cand[k[1]]])
+        new = []
+        for k in np.argsort(-over)[: np.count_nonzero(over > tol)]:  # farthest first, each
+            if all(v[k] @ n[:3] <= n[3] for n in new):  # not already cut off by this round's
+                new.append(np.r_[u[k], (pts @ u[k]).max() + pad])
+        planes = np.vstack([planes, new])
     else:
         raise RuntimeError(f"outer: {len(planes)} planes and still beyond tol {tol}")
     for i in reversed(range(len(box))):  # the box faces, last to first
         trial = np.delete(planes, i, axis=0)
-        w = _vertices(trial, inside, reach)
-        if w is not None and _excess(w, cand).max() <= tol:
+        w = _vertices(trial, inside)
+        if w is not None and excess(w)[0].max() <= tol:
             planes, v = trial, w
     return v
