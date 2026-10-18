@@ -16,6 +16,14 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "web" / "assets"
 
 
+def pytest_configure(config) -> None:
+    """The numba kernels compiled once, here, before any xdist worker starts (each then reads the
+    cache): a cold compile inside a timed test (a server's first steps) is a minute on a loaded felix."""
+    if not hasattr(config, "workerinput"):  # the controller, or a run without workers
+        from balance.jitcache import warm
+        warm()
+
+
 @pytest.hookimpl(optionalhook=True)  # pytest-xdist's: absent without the dev group
 def pytest_xdist_auto_num_workers(config) -> int:
     """`-n auto` (npm test): the cores idle now (space/cores.py); one is no
