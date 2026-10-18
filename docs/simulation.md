@@ -150,7 +150,7 @@ felix（2026-10-18，nice 10、負載 45–58：別的 session 的測試與 5–
 
 同一時段部署中的伺服器（main，Python plant，負載 ~56）k = 4：rt 中位 1.11（0.84–1.30）。
 
-剩下的：閘門後的核心 plant 步幾乎全是 `mj_step`（驅動器 4 %、阻力 5 %），大頭是約束（Newton，nefc ~42；負載下 43 µs，narrowphase 從 49 µs 降到幾乎沒有）。不改結果的選項都量過，全部更慢（felix，對基準的成本倍數）：稠密 Jacobian 1.06、稀疏 1.37、關 island 1.07、關 midphase 1.21、2／4 執行緒 ~40（一步太小）、libccd 1.30；改結果的也沒有更快：關 warmstart 1.09（軌跡差 4.6e-8）、tolerance 1e-6 1.21（1.9e-4）、CG 1.17（1.1e-5）。tick 其餘 ~19 %：韌體與 CAN 的 Python（讀取請求與回覆、F5 的送出）、主機 IK 5 %、相機。
+剩下的：閘門後的核心 plant 步幾乎全是 `mj_step`（驅動器 4 %、阻力 5 %），大頭是約束（Newton，nefc ~42；負載下 43 µs，narrowphase 從 49 µs 降到幾乎沒有）。不改結果的選項都量過，全部更慢（felix，對基準的成本倍數）：稠密 Jacobian 1.06、稀疏 1.37、關 island 1.07、關 midphase 1.21、2／4 執行緒 ~40（一步太小）、libccd 1.30；改結果的也沒有更快：關 warmstart 1.09（軌跡差 4.6e-8）、tolerance 1e-6 1.21（1.9e-4）、CG 1.17（1.1e-5）。solver 選項在核心上重量（felix，有電、golf 停放、從 home 串流 1 s 擺動，三輪輪流）：Newton 每步 1 次就收斂（沒有接觸時只剩 weld，代價是二次的，Newton 一步精確），所以 iterations 3、ls_iterations 5、tolerance 1e-6／1e-4 逐位不變，成本 0.87–1.13（負載 55–126 的雜訊內）；noslip 3（0.96–1.20）、關 warmstart（0.97–0.99，差 1e-13 mm）、pyramidal 錐（1.04–1.11；改變球的滾動）也都沒有更快：剩下的是那一次的 Hessian 分解，選項碰不到。把頂板鎖成 mount0 的子剛體（拿掉頂板的自由關節與 bolt0：nv 48 → 42、nefc 36 → 30）plant 步便宜 12 %，平台在 20–38 mm、5–8° 的擺動裡和 weld 版差 ≤ 9 µm、0.002°，但球的接觸變了：接觸點的切向滑動中位 0.07 → 7.8 mm/s（最大 0.23 → 13.3）、互穿 0.1 → 0.5 µm，`test_ball_state_follows_a_moving_plate` 不過。頂板掛在一條腿的開鏈末端，接觸在樹裡看到的頂板輕得多，直接式 solref 的剛度在加速度空間，等於接觸變軟；把 weld 版的 `body_invweight0`／`dof_invweight0` 搬過去沒有用。所以沒做。代理的容差也不再是槓桿：閘門後 narrowphase 幾乎不跑（不閘 78 µs → 50 µs），只有零件真的靠近（放開、落下）時才算。tick 其餘 ~19 %：韌體與 CAN 的 Python（讀取請求與回覆、F5 的送出）、主機 IK 5 %、相機。
 
 風險：核心直接呼叫 `mj_step`，MuJoCo 的 `mju_error`（例如模擬發散）不經 Python 綁定的錯誤處理，行程會中止而不是丟 `FatalError`（未實測）。numba 快取依原始碼雜湊作廢（`balance/jitcache.py`）；乾淨 checkout 第一次編譯在負載 ~99 的 felix 約 2 分鐘，之後讀快取。
 
