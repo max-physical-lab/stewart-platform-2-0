@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import ik, nbgeom
+from . import ik, ikwalk, nbgeom
 from .kin import MAX_DEPTH, MAX_JOINT_STEP, ZERO, Legs, compose, pose_T, wrap
 
 I3 = np.eye(3)
@@ -68,6 +68,8 @@ class Platform:
         if not first[1]["ok"].all():
             raise RuntimeError("pose zero does not close every leg")
         self.home_q, self.branches = first[1]["q"].copy(), first[1]["branch"].copy()
+        self._args = (*self.legs._args(), self.center, *self.mounts, self.branches)
+        self._work = ikwalk.scratch(MAX_DEPTH)
         self.reset()
 
     def _attempt(self, pose, prev, branches):
@@ -101,28 +103,14 @@ class Platform:
     def _bad(self, r):
         return r["flip"] | (np.abs(wrap(r["q"] - self.qs)).max(-1) > MAX_JOINT_STEP)
 
-    def _walk(self, pose, depth):
-        """None on success (the state at pose), else (legs ok, jump)."""
-        _, r = self._attempt(pose, self.qs, self.branches)
-        if not r["ok"].all():
-            return r["ok"], np.zeros(6, bool)
-        bad = self._bad(r)
-        if bad.any():
-            if depth >= MAX_DEPTH:  # likely a branch flip: fail the legs that jumped
-                return ~bad, bad
-            fail = self._walk((np.asarray(pose) + self._last) / 2, depth + 1)
-            return fail if fail is not None else self._walk(pose, depth + 1)
-        self.qs, self._last = r["q"], np.array(pose, float)
-        return None
-
     def solve(self, pose) -> Report:
-        pose = np.asarray(pose, float)
-        kept = self.save()
-        fail = self._walk(pose, 0)
-        if fail is None:
-            return self._report(True, pose_T(pose, self.center), np.ones(6, bool), np.zeros(6, bool))
-        self.restore(kept)
-        return self._report(False, pose_T(self._last, self.center), *fail)
+        pose = np.ascontiguousarray(pose, float)
+        qs, last, ok, jump, Tp = self.qs.copy(), self._last.copy(), np.empty(6, bool), np.empty(6, bool), (
+            np.empty((3, 3)), np.empty(3))
+        if ikwalk.walk(*self._args, pose, last, qs, MAX_JOINT_STEP, MAX_DEPTH, ok, jump, *Tp, self._work):
+            self.qs, self._last = qs, last
+            return self._report(True, Tp, np.ones(6, bool), np.zeros(6, bool))
+        return self._report(False, pose_T(self._last, self.center), ok, jump)  # the tracked state as it was
 
     def solve_many(self, poses) -> list:
         """Each pose solved from the current state (as restore, solve, for
