@@ -34,28 +34,34 @@ export function leader(ms = 500, now = () => performance.now()) {
 // so that changing mode moves nothing. Entering a slider mode sends no
 // target: the sliders take the host's own, as the first frame in that mode
 // carries it (host.target: where the host holds, or where a stream's way
-// into the motion space ends), unless this page has sent one meanwhile.
-// After that, they take the host's target each time another page sets one
-// (host.target or host.targetBy changed, targetBy neither null nor this
-// page: an event, not a state, so a target another page set long ago, or
-// this page's own under its old id before a reconnect, never pins the
-// sliders), so a slider this page touches next starts from where the
-// machine is going. see(host, mine) -> the pose to adopt, or null; mine:
-// this page leads. Called on every frame in a slider mode.
+// into the motion space ends), unless this page has sent one since it
+// entered (sent()). After that, they take the host's target each time it
+// changes while another page's (host.target or host.targetBy differ from
+// what was last read while this page did not lead; targetBy neither null nor
+// this page): an event, not a state, so a target another page set long ago,
+// or this page's own under its old id before a reconnect, never pins the
+// sliders, and one set while this page led is taken once it no longer does.
+// So a slider this page touches next starts from where the machine is going.
+// see(host, mine) -> the pose to adopt, or null; mine: this page leads.
+// Called on every frame in a slider mode.
 export function adopter() {
-  let want = null, seen = null; // seen: the last frame's target and whose
+  let want = null, sent = false, seen = null; // seen: the target and whose, as last read
+  const keyOf = (host) => JSON.stringify([host.target, host.targetBy]);
   return {
-    enter(mode) { want = mode; },
+    enter(mode) { want = mode; sent = false; },
     drop() { want = null; },
+    sent() { sent = true; },
     see(host, mine) {
-      if (want !== null && host.mode !== want) return null; // frames from before the host took the mode
-      const key = JSON.stringify([host.target, host.targetBy]), changed = key !== seen;
-      seen = key;
       if (want !== null) {
+        if (host.mode !== want) return null; // frames from before the host took the mode
         want = null;
-        return mine ? null : host.target;
+        seen = keyOf(host);
+        return sent ? null : host.target;
       }
-      return changed && !mine && host.targetBy != null ? host.target : null;
+      if (mine) return null; // leading: the sliders are the target (seen kept: what changed meanwhile is taken later)
+      const key = keyOf(host), changed = key !== seen;
+      seen = key;
+      return changed && host.targetBy != null ? host.target : null;
     },
   };
 }

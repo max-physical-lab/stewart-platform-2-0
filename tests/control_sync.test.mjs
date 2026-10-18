@@ -21,11 +21,13 @@ test("a stream's way into the motion space: the target is where the way in ends"
   assert.deepEqual(a.see(host('stream', HOME), false), HOME); // host.target = the entry plan's end, not the setpoint
 });
 
-test('a target this page sent before the first frame in the mode is not overwritten', () => {
-  const a = adopter();
+test('a target this page sent since it entered is not overwritten; one it set long ago is', () => {
+  const a = adopter(), drag = [0, 0, 35, 0, 0, 0], go = [0, 0, 40, 0, 0, 0];
   a.enter('stream');
-  assert.equal(a.see(host('stream', HOME, 3), true), null); // a drag already sent: this page leads
-  assert.equal(a.see(host('stream', [0, 0, 35, 0, 0, 0], 3), true), null);
+  a.sent(); // a drag before the host's first stream frame
+  assert.equal(a.see(host('stream', drag, 3), true), null);
+  a.enter('move'); // this page's Go long ago (targetBy is still its own): entering adopts where the host is going
+  assert.deepEqual(a.see(host('move', go, 3), true), go);
 });
 
 test("another page's target is adopted each time it sets one; this page's own, or nobody's, is not", () => {
@@ -36,7 +38,14 @@ test("another page's target is adopted each time it sets one; this page's own, o
   assert.equal(a.see(host('move', HOME, null), false), null); // nobody's: Move's sliders are the user's until Go
 });
 
-test("an old target of another page (or of this page before it reconnected) never pins the sliders", () => {
+test("another page's target set while this page still led is taken once it no longer leads", () => {
+  const a = adopter(), mine = [0, 0, 35, 0, 0, 0], theirs = [0, 0, 25, 0, 0, 0];
+  assert.equal(a.see(host('stream', mine, 3), true), null);
+  assert.equal(a.see(host('stream', theirs, 7), true), null); // within this page's lead window
+  assert.deepEqual(a.see(host('stream', theirs, 7), false), theirs); // the window over: where the host is going
+});
+
+test('an old target of another page (or of this page before it reconnected) never pins the sliders', () => {
   const a = adopter(), old = [5, 0, 30, 0, 0, 0];
   a.enter('move');
   assert.deepEqual(a.see(host('move', old, 7), false), old); // entering Move: where the host is going

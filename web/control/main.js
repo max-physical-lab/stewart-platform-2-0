@@ -83,7 +83,7 @@ function build(app, link, first) {
   const now = nowPanel(desk);
   const power = powerCard(desk, link.send);
   let pose = null, inspect = null;
-  const move = movePanel({ running: link.up, go: (target, speed) => { lead.sent(); link.send({ type: 'move', target, speed }); },
+  const move = movePanel({ running: link.up, go: (target, speed) => { lead.sent(); adopt.sent(); link.send({ type: 'move', target, speed }); },
     getTarget: () => pose.pose(), check: () => inspect.check() });
   pose = posePanel(desk, {
     home: first.home,
@@ -106,7 +106,7 @@ function build(app, link, first) {
   pick = attachPick(app, { show: inspect.show, shown: inspect.shown });
 
   const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
-  const stream = (p) => { lead.sent(); link.send({ type: 'stream', pose: p }); };
+  const stream = (p) => { lead.sent(); adopt.sent(); link.send({ type: 'stream', pose: p }); };
   // m chosen here (send: tell the host) or on another page (shown only)
   function setMode(m, send = true) {
     if (send) modeAsked.ask(m);
