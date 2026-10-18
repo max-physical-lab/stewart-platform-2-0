@@ -111,7 +111,12 @@ def inverse(R, t):
 def within(pc, pr, pn, i, k, R, t, base, rr):
     """k held in i's frame (R, t: k in i per state): the largest carry of a
     piece of k whose sphere comes within base + its carry of one of i's."""
-    f, g, h, x = np.empty((NS, 3)), np.empty((6, 3)), np.empty((6, 3)), np.empty(3)
+    return within_w(pc, pr, pn, i, k, R, t, base, rr, work())
+
+
+@njit()
+def within_w(pc, pr, pn, i, k, R, t, base, rr, w):
+    f, g, h, x = w[11:]
     sw = spin(R, f, g, h, rr)
     most = 0.0
     for a in range(pn[k]):
@@ -138,7 +143,20 @@ def support(H, lo, hi, n0, n1, n2):
 
 
 @njit()
+def work():
+    """Scratch for lowest_w and within_w: allocating it per call costs ~50 ns an array."""
+    return (np.empty((NS, 3)), np.empty(NS), np.empty(NS), np.empty(6), np.empty(6), np.empty((2, 3)), np.empty(3),
+            np.empty(27), np.empty(27), np.empty(5), np.empty(5), np.empty((NS, 3)), np.empty((6, 3)),
+            np.empty((6, 3)), np.empty(3))
+
+
+@njit()
 def lowest(V, lo, hi, axis, R, t, rr):
+    return lowest_w(V, lo, hi, axis, R, t, rr, work())
+
+
+@njit()
+def lowest_w(V, lo, hi, axis, R, t, rr, w):
     """Points V[lo:hi] (k's, in its frame) carried by k's placements in i's
     frame (R, t: the NS states; rr their ratio) -> (their least height along `axis` here,
     its lower bound over the ball to second order). Each point's height
@@ -149,7 +167,7 @@ def lowest(V, lo, hi, axis, R, t, rr):
     least, the lowest point taken first: the same two values, a 28-state
     fall for a few points instead of all (a hull's are spread over tens of
     mm along the axis; the falls are a few)."""
-    m, tau, x, g, h = np.empty((NS, 3)), np.empty(NS), np.empty(NS), np.empty(6), np.empty(6)
+    m, tau, x, g, h, b0, b1, v0, v1, n0, n1 = w[:11]
     for s in range(NS):
         _mtv(R[s], axis, m[s])
         tau[s] = _dot(axis, t[s])
@@ -158,7 +176,6 @@ def lowest(V, lo, hi, axis, R, t, rr):
         return here, low
     cap, first = math.inf, lo  # no point skipped
     if hi - lo >= PRUNE:  # a cap on every point's fall: a point whose height less it cannot lower `low` is skipped
-        b0, b1 = np.empty((2, 3)), np.empty(3)
         for q in range(3):
             b0[0, q], b0[1, q] = math.inf, -math.inf
         for j in range(lo, hi):
@@ -170,7 +187,7 @@ def lowest(V, lo, hi, axis, R, t, rr):
         for q in range(3):
             b1[q] = (b0[0, q] + b0[1, q]) / 2
         rad = math.sqrt((b0[1, 0] - b0[0, 0]) ** 2 + (b0[1, 1] - b0[0, 1]) ** 2 + (b0[1, 2] - b0[0, 2]) ** 2) / 2
-        cap = fall_cap(m, tau, b1, rad * (1 + 1e-9), rr, x, np.empty(27), np.empty(27), np.empty(5), np.empty(5))
+        cap = fall_cap(m, tau, b1, rad * (1 + 1e-9), rr, x, v0, v1, n0, n1)
     for k in range(lo - 1 if cap < math.inf else lo, hi):  # the lowest point first: its bound sets `low`
         j = first if k < lo else k
         x0 = V[j, 0] * m[0, 0] + V[j, 1] * m[0, 1] + V[j, 2] * m[0, 2] + tau[0]
@@ -188,8 +205,13 @@ def lowest(V, lo, hi, axis, R, t, rr):
 def slab(H, off, i, k, axis, R, t, rr):
     """Gap of parts i and k along `axis` (fixed in i's frame; i's hull held,
     k's carried) -> (gap here, its lower bound over the ball)."""
+    return slab_w(H, off, i, k, axis, R, t, rr, work())
+
+
+@njit()
+def slab_w(H, off, i, k, axis, R, t, rr, w):
     hi = support(H, off[i], off[i + 1], axis[0], axis[1], axis[2])
-    here, low = lowest(H, off[k], off[k + 1], axis, R, t, rr)
+    here, low = lowest_w(H, off[k], off[k + 1], axis, R, t, rr, w)
     return here - hi, low - hi
 
 
