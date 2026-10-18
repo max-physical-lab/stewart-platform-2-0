@@ -72,3 +72,16 @@ export function progress(f) {
   }
   return null;
 }
+
+// The Now panel's color for a status {text, tone}: one per kind of state —
+// moving (on its way: amber), holding (there: green), stopped (braked or
+// waiting: sky), off (not driven: grey), fault (red). The tone says most of
+// it; the power states say the rest (a stop is waiting, not under way).
+export function stateOf({ text, tone }) {
+  if (tone === 'alarm') return 'fault';
+  if (text === 'off' || text === 'offline' || text === 'idle' || text === '…') return 'off';
+  if (text === 'stopped') return 'stopped';
+  if (text === 'holding' || tone === 'fine') return 'holding';
+  if (tone === 'hot') return 'moving';
+  return 'stopped';
+}
