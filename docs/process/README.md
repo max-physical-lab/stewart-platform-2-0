@@ -196,6 +196,6 @@
 | 180 | ![](180-release-home-legs012.jpg) | home 只放開 0、1、2 腿（3、4、5 保持）：頂板向放開側塌、扭 −19.7°，1.32 s 停在 (48.64, 16.96, −13.66 mm, −12.03°, −19.04°, −19.66°)；接觸 rod_yoke0×rod_yoke1、頂板的一塊 × rod_yoke2 |
 | 181 | ![](181-release-x-corner.jpg) | 動作空間 +x 角落（98.7, −5, 0）斷電：塌到 z −51 後仍在擺（被動關節阻尼是佔位 1e-4），3 s 時 rod_yoke2 靠在 mount_lower2 上（0.14 mm）。這類 6 種到 3 s 未靜止，放開測試只要求不穿透、迴路不開 |
 | 182 | ![](182-catching-oracle.png) | 落下梯子 0.01–20 m（含阻力），不動板 vs oracle 接球（數字 = touch 數）：不動板彈 6 mm–5.7 m；oracle 全 32 階落定，hop 0.97–2.94 mm，touch 0–6（`docs/catching.md` §2.2） |
-| 183 | ![](183-catching-force.png) | 首觸峰值力 vs 落高：Hertz 估計（線）與 plant（點，接觸剛性佔位）；高爾夫的 Hertz 線在 ~1.6 m 穿過 6 mm PMMA 的 877 N，乒乓到終端速度只有 62 N |
-| 184 | ![](184-catching-trace-golf-1m.png) | 高爾夫 1 m 落下：4 次 touch（板往下帶走能量，反彈 310 → 225 → 150 mm），第 5 段飛行 dock（黑虛線）後 ease 到靜止；板高 z −15 … 93 mm 內 |
+| 183 | ![](183-catching-force.png) | 首觸峰值力 vs 落高：Hertz 估計（線）與 plant（點，接觸剛性佔位）；高爾夫的 Hertz 線（板以 0.8 m/s 下行）在 ~1.6 m 穿過 6 mm PMMA 的 877 N；oracle 實際首觸較慢，1.5 m 已 897 N，乒乓到終端速度只有 62 N |
+| 184 | ![](184-catching-trace-golf-1m.png) | 高爾夫 1 m 落下：4 次 touch（反彈 310 → 225 → 150 mm），第 2、3 次在 z 85–92（V(z) 小）只以 34、99 mm/s 下行、幾乎是不動板反彈；第 5 段飛行 dock（黑虛線）後 ease 到靜止；板高 4.6–92.4 mm |
 | 185 | ![](185-catching-capability.png) | 能力地圖（H 0.3 m，D × α，三種相機）：板下相機乒乓 21/44、高爾夫 14/46；擋住的多是相機（C），其次切向（T），高爾夫還有壓克力（V）；外部立體 29/44、21/46 |

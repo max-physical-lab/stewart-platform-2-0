@@ -3,7 +3,7 @@
 Impact speed with drag (catching/drop.py); each drop run as catching/oracle.py
 catch() in both modes; plus four traced catches (0.1 and 1 m, both balls).
 
-    uv run python -m catching.ladder [-o design/out/catching]   (felix: ~30 min)
+    uv run python -m catching.ladder [-o design/out/catching]   (felix: ~70 min single-process)
 """
 
 from __future__ import annotations
