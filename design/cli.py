@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from pathlib import Path
 
@@ -48,8 +49,13 @@ def read_results(path) -> list:
     return [json.loads(x) for x in text.split("\n") if x] if str(path).endswith(".jsonl") else json.loads(text)
 
 
+def _finite(x) -> bool:
+    """Number.isFinite: a finite number (not a bool, NaN or ±inf)."""
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
 def design_key(d: dict) -> str:
     """A study design's key (study.mjs designKey): r/beta/e[/radius] at 3 decimals."""
-    if not all(isinstance(d.get(k), (int, float)) and not isinstance(d.get(k), bool) for k in ("r", "beta", "e")):
+    if not all(_finite(d.get(k)) for k in ("r", "beta", "e")):
         raise ValueError(f"design without r, beta, e: {stringify(d)}")
     return "/".join(fixed(v, 3) for v in [d["r"], d["beta"], d["e"], *([d["radius"]] if "radius" in d else [])])

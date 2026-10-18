@@ -74,7 +74,7 @@ def main(argv: list) -> None:
             hit = [x["design"]["beta"] for x in v if x["home"]["violation"]]
             state[_key({"e": e, "r": r})] = {"e": e, "r": r, "good": None, "step": 1.5,
                                              "bad": max([*hit, min(x["design"]["beta"] for x in v) - o["res"]])}
-    o["all"].write_text("")
+    o["all"].write_text("", encoding="utf-8")
     reuse = ",".join(str(f) for f in [*o["reuse"], o["all"]])
     for rnd in range(1, 10 ** 6):
         probes = []
@@ -93,13 +93,14 @@ def main(argv: list) -> None:
         if not probes:
             break
         file, stream = OUT / f"{o['out']}_probes.json", OUT / f"{o['out']}_round.jsonl"
-        file.write_text(stringify(probes))
-        stream.write_text("")  # never read an earlier round's results
+        file.write_text(stringify(probes), encoding="utf-8")
+        stream.write_text("", encoding="utf-8")  # never read an earlier round's results
         print(f"round {rnd}: {len(probes)} designs", flush=True)
         run = subprocess.run([sys.executable, "-m", "design.study", "--designs", str(file), "--workers", o["workers"],
-                              "--out", f"{o['out']}_round", "--reuse", reuse], stdin=subprocess.DEVNULL)
+                              "--out", f"{o['out']}_round", "--reuse", reuse], stdin=subprocess.DEVNULL,
+                             cwd=OUT.parent.parent)  # -m design.study: from the repo root
         got = read_results(stream)
-        with o["all"].open("a") as fh:
+        with o["all"].open("a", encoding="utf-8") as fh:
             for x in got:  # the baseline too: later rounds reuse it
                 fh.write(stringify(x) + "\n")
         errors = [f"e={number(x['design']['e'])} r={number(x['design']['r'])} β={number(x['design']['beta'])}: "
@@ -127,7 +128,7 @@ def main(argv: list) -> None:
                 if s["good"] is None:
                     s["step"] *= 2
     table = [{"e": s["e"], "r": s["r"], "beta": s["good"]} for s in state.values()]
-    (OUT / f"{o['out']}.json").write_text(pretty(table, 1))
+    (OUT / f"{o['out']}.json").write_text(pretty(table, 1), encoding="utf-8")
     for e in o["es"]:
         print(f"e={number(e)}", " ".join(f"{number(t['r'])}:{'null' if t['beta'] is None else number(t['beta'])}" for t in table if t["e"] == e))
 
