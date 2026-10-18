@@ -33,7 +33,8 @@ from OCP.StlAPI import StlAPI_Writer
 
 from .glb import mesh
 from .home import compose, forward, home_q, inverse
-from .mass import MM, combine, density, solid_props
+from .mass import MM, combine, solid_props
+from .materials import density
 from . import proxies
 
 CHAIN = [("crank", 0), ("crank_yoke", 1), ("rod", 2), ("rod_yoke", 3), ("fork", 4), ("mount", 5)]

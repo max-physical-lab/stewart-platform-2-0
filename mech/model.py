@@ -13,15 +13,12 @@ volume integrals): the two differ by the tessellation, < 5e-3 a body.
 
 from __future__ import annotations
 
-import json
 import math
 from dataclasses import dataclass, field, replace
-from pathlib import Path
 
 import numpy as np
 
-# twin/mass.py's table, read here: importing twin.mass loads OCCT (OCP), 6 s in every fresh worker
-MATERIALS = json.loads((Path(__file__).resolve().parent.parent / "web" / "sim" / "materials.json").read_text())
+from twin.materials import MATERIALS  # not twin.mass: that loads OCCT (OCP), 6 s in every fresh worker
 
 KG_M3 = 1000  # per g/cm³
 PRINT = {"density": MATERIALS["print"]["density"] * KG_M3, "fill": MATERIALS["print"]["fill"]}

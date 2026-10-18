@@ -25,7 +25,7 @@ from OCP.TopLoc import TopLoc_Location
 
 from .catalog import _srgb
 from .features import cylinder_axes
-from .mass import density
+from .materials import density
 from .model import ROOT
 from .step_parts import Part, load_parts
 
