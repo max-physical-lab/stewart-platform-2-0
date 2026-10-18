@@ -7,8 +7,10 @@ on felix) for as long as it ran. In a process of its own it shares nothing
 with the session but a core. The child is spawned (no fork of the server's
 threads), builds its state once (`factory(*args)`, e.g. its own Safety and
 collider, the numba kernels compiled: host/safety.py), and serves calls one
-at a time, in order, at the default QoS class (below the live threads:
-host/qos.py), so on a loaded machine the live twin keeps its share.
+at a time, in order, at a QoS class below the live threads' (host/qos.py),
+so on a loaded machine the live twin keeps its share. A second busy process
+still costs the plant some speed (cores, clocks, memory shared), so `qos` is
+the caller's to choose: host/certify.py measured it.
 
     w = Worker("host.certify:Walks", signature)
     f = w.call("move", start, target, progress=lambda stage, fraction: ...)
@@ -33,12 +35,12 @@ import threading
 import traceback
 from concurrent.futures import Future
 
-DEFAULT = 0x15  # QOS_CLASS_DEFAULT (sys/qos.h): below the live threads' user-interactive
+DEFAULT, UTILITY, BACKGROUND = 0x15, 0x11, 0x09  # QOS_CLASS_* (sys/qos.h), below the live threads' 0x21
 
 
 class Worker:
-    def __init__(self, factory: str, *args):
-        self.factory, self.args = factory, args
+    def __init__(self, factory: str, *args, qos: int = DEFAULT):
+        self.factory, self.args, self.qos = factory, args, qos
         self.ctx = mp.get_context("spawn")
         self.ids = itertools.count(1)
         self.lock = threading.Lock()  # sends, and the table of calls
@@ -51,7 +53,7 @@ class Worker:
     def _start(self) -> None:
         self.conn, child = self.ctx.Pipe()
         self.cancelled = self.ctx.Value("q", 0)  # the id of the call cancelled last
-        self.proc = self.ctx.Process(target=_serve, args=(child, self.factory, self.args, self.cancelled, self.gate),
+        self.proc = self.ctx.Process(target=_serve, args=(child, self.factory, self.args, self.cancelled, self.gate, self.qos),
                                      name=f"worker {self.factory}", daemon=True)
         self.proc.start()
         child.close()
@@ -134,18 +136,18 @@ class _Call:
             self.conn.send(("progress", self.i, (stage, fraction)))
 
 
-def _qos() -> None:
+def _qos(cls: int) -> None:
     import ctypes
     import sys
     if sys.platform == "darwin":
         try:
-            ctypes.CDLL("/usr/lib/libSystem.dylib").pthread_set_qos_class_self_np(DEFAULT, 0)
+            ctypes.CDLL("/usr/lib/libSystem.dylib").pthread_set_qos_class_self_np(cls, 0)
         except (OSError, AttributeError):
             pass
 
 
-def _serve(conn, factory: str, args, cancelled, gate) -> None:
-    _qos()
+def _serve(conn, factory: str, args, cancelled, gate, qos: int) -> None:
+    _qos(qos)
     module, name = factory.split(":")
     try:
         state = getattr(importlib.import_module(module), name)(*args)

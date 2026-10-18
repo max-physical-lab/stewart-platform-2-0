@@ -11,9 +11,11 @@ on ticking (the machine holds where it rests: its setpoint does not move
 until the way out is in) and frames go on. The walk runs in a worker process
 (`Walks`, its own Safety and collider; one per motion space, shared by every
 session of this process and started when the first is built: the server's
-prewarm), at the default QoS class: on a thread of the server it held the
-GIL through each coal query and the plant ran at ~40 % of its speed (0.285
-vs 0.679 sim s per wall s on felix). Inline (tests, recordings) the walk
+prewarm), at the utility QoS class. On a thread of the server it held the
+GIL through each coal query: the plant, saturated (oscar, k=1), ran at 0.68
+and 0.69 of its idle speed while a way out was walked. In the worker: 0.79–0.90
+at the default class, 0.85–0.86 at background (efficiency cores only, the walk
+8.4 vs 6 s), 0.89–1.00 at utility (3 samples each at most, oscar at load 8). Inline (tests, recordings) the walk
 runs where it is asked, as before: deterministic, its wall time not simulated.
 
 One way out at a time. While it is certified (`busy`) the commands that need
@@ -34,7 +36,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .worker import Worker
+from .worker import UTILITY, Worker
 
 # what needs the motion space (host/live.py _apply): waits while a way out is certified
 DEFERRED = {"move", "script", "mode", "stream"}
@@ -78,7 +80,7 @@ def worker(signature: str) -> Worker:
         for old in _workers.values():  # npm run space since: the old space's is moot
             old.close()
         _workers.clear()
-        _workers[signature] = Worker("host.certify:Walks", signature)
+        _workers[signature] = Worker("host.certify:Walks", signature, qos=UTILITY)
     return _workers[signature]
 
 
