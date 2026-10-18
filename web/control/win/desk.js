@@ -11,12 +11,11 @@
 // changes. Once moved, the layout is the user's: each shown window kept by
 // its nearest corner (its anchor), remembered in this browser with its size
 // (a convenience: without storage it is this page's), and a window that grows
-// keeps that corner. Reset layout forgets it. A phone (≤ 640 px) stacks the
-// windows in one scrolling column instead: nothing is dragged.
+// keeps that corner. Reset layout forgets it. A phone (win/phone.js PHONE)
+// puts them in a bottom sheet instead (win/phone.js): nothing is dragged.
 import { el } from '../ui.js';
 import { G, M, TOP, anchorOf, defaults, fromAnchor, keep, snap, stepped } from './geometry.js';
-
-const PHONE = '(max-width: 640px)'; // look/components.css: a phone
+import { PHONE } from './phone.js';
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const store = (k, v) => {
   try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ }
@@ -225,7 +224,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
     };
   }
 
-  const stack = () => { root.classList.toggle('stacked', phone.matches); if (!phone.matches) later(true); };
+  const stack = () => { if (!phone.matches) later(true); }; // a phone's layout: win/phone.js
   phone.addEventListener('change', stack);
   window.addEventListener('resize', () => { if (saved) shown().forEach((w) => w.anchor && reanchor(w)); else later(true); });
   return {

@@ -214,4 +214,19 @@
 | 206 | ![](206-host-heat-map.jpg) | Collision 卡的熱圖改由主機算（`POST /api/heat`，`space/heat.py` numba）：z −50、yaw 45 的 9 碰撞、3 近距；63633 個熱面、18 個零件，主機 954 ms（冷，含建表面；熱 0.66 s，舊的逐點 coal 35.7 s），紅橘落在連桿 × 馬達座 |
 | 207 | ![](207-host-joint-inspect.jpg) | agent 頁 `await twin.inspectJoint(0, 'R1', -90)`：主機單獨轉一個關節，clamp_a × end_plate_a 相碰（紅），其餘淡化；−120° 已穿過、面不再相交，回報無碰撞（純網格判定，與 JS 版同義） |
 | 208 | ![](208-host-simulate-heave.jpg) | agent 頁 `?sim=heave`：模擬改由主機跑（`POST /api/simulate`，`host/simulate.py`：主機把腳本串給驅動器、MuJoCo plant），頁面只播放；結尾 z 49.98（home + 20），對主機設定點誤差 0.021 mm；冷啟（含建 session）45 s（負載 ~13），同一腳本再跑直接回快取 |
+| 240 | ![](240-mobile-baseline.jpg) | 手機基準（390×844，改版前）：桌面版面直接縮進手機寬度 → 起點，三個方向（A／B／C）由此出發 |
+| 241 | ![](241-mobile-a-sheet-half.jpg) | 方向 A（Sheet）原型：3D 全螢幕、底部 sheet 半高、Control｜Monitor 分段 → 使用者選定 |
+| 242 | ![](242-mobile-a-sheet-menu.jpg) | 方向 A 原型：頂欄一行，⋯ 展開 SIM／VIEW／WINDOW |
+| 243 | ![](243-mobile-b-tabs-status.jpg) | 方向 B（分頁）原型：狀態頁 |
+| 244 | ![](244-mobile-b-tabs-charts.jpg) | 方向 B 原型：圖表頁 |
+| 245 | ![](245-mobile-c-hud-target.jpg) | 方向 C（HUD）原型：目標控制疊在 3D 上；使用者選了 A |
 | 246 | ![](246-pause-badge-desktop.jpg) | Pause（SIM 第一顆）：host 停在 t 5.55 s，頂欄 Resume 亮起、視圖上方徽章一鍵 Resume。暫停中有頁面連著：host 30 s 內 0.00 s CPU、頁面 3 s 內 0 次 requestAnimationFrame；Resume 從同一狀態接著跑 |
+| 250 | ![](250-phone-sheet-half.jpg) | A 實作（390×844）：sheet 半高（422 px），視圖以 setViewOffset 置中在頂欄與 sheet 之間（camera.js frameIn），機器完整入框 |
+| 251 | ![](251-phone-sheet-peek.jpg) | peek（168 px）：只露標題列與 Control｜Monitor，機器放大到可用寬度；點 grabber 依序 peek→half→most→peek |
+| 252 | ![](252-phone-sheet-most.jpg) | most（86 %）：視窗全展開（Power、Pitcher 全寬、按鈕 ≥ 40 px），視圖退成頂端一條 |
+| 253 | ![](253-phone-sheet-monitor.jpg) | Monitor 半：Now、時間圖。修正：sheet 頭的 pointer capture 吃掉分段按鈕的 click → 分段列上不開始拖曳 |
+| 254 | ![](254-phone-more-menu.jpg) | ⋯ 展開：SIM（Pause + timescale 滑桿，24 px 拇指）、VIEW、WINDOW、說明；疊在視圖上不重新取景。修正：SIM 列溢出 1.4 px（box-sizing） |
+| 255 | ![](255-phone-paused.jpg) | 手機上 Pause：頂欄 ▶ 亮起、徽章一鍵 Resume；暫停時 view cube 下移避開徽章（先前重疊） |
+| 256 | ![](256-phone-landscape-paused.jpg) | 橫向（844×390）：視圖在左、視窗欄在右（min(360px, 46vw)）、view cube 移到左下。修正：取景加上頂欄高度（原本頂板跑到頂欄下） |
+| 257 | ![](257-phone-landscape.jpg) | 橫向執行中：Resume 後徽章消失，頂欄回 ⏸ |
+| 258 | ![](258-desktop-unchanged.jpg) | 桌面 1440×900：版面與改版前相同（無 ⋯、無 sheet；body.phone 只在 (max-width: 640px), (max-height: 520px) 生效） |
