@@ -17,7 +17,8 @@
   up skips frames; a fatal error closes every page's socket, and the pages
   reconnect to a new session;
 - /api/: the pages' geometry questions (host/inspect.py: the collision
-  report, a joint turned alone, the heat field), answered by space/;
+  report, a joint turned alone, the heat field), answered by space/; the
+  agent page's simulated runs (host/simulate.py: a script on the plant);
 - /runs/: the recorded runs (host/record.py writes design/out/runs/<name>.json
   and their list, index.json).
 """
@@ -32,7 +33,7 @@ from urllib.parse import urlsplit
 
 from aiohttp import WSCloseCode, WSMsgType, web
 
-from .inspect import add_routes
+from . import inspect, simulate
 from .live import Live
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -185,7 +186,8 @@ def make_app() -> web.Application:
     app[SESSION] = Session()
     app.on_cleanup.append(lambda a: a[SESSION].close())
     app.router.add_get("/ws", socket)
-    add_routes(app, _local)  # /api/: the pages' geometry questions (host/inspect.py)
+    inspect.add_routes(app, _local)  # /api/: the pages' geometry questions (host/inspect.py)
+    simulate.add_routes(app, _local)  # /api/simulate: the agent page's runs (host/simulate.py)
     RUNS.mkdir(parents=True, exist_ok=True)
     app.router.add_static("/runs/", RUNS)
     app.router.add_get("/", index)

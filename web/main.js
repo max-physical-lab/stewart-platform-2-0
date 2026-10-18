@@ -2,8 +2,9 @@
 // read-only by design: no input handlers; drive it via window.twin.* or URL
 // params (?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>&collide=1
 // &sim=<scenario>&playback=0.25&eye). await twin.inspect(pose) has the host check
-// collisions there (inspect.js, space/ in Python) and highlights them; twin.simulate(scenario) runs the motor-to-platform
-// simulation (web/sim) and plays it back. The user's interactive page is
+// collisions there (inspect.js, space/ in Python) and highlights them;
+// twin.simulate(script) has the host run it on the simulated machine
+// (simview.js, host/simulate.py) and plays it back. The user's interactive page is
 // control.html (control/), a separate tab with its own scene. twin.eye()
 // (or &eye) looks through the camera under the cover; twin.view() leaves it.
 import { boot } from './boot.js';

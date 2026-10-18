@@ -26,6 +26,7 @@ web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生�
    │
    ▼  web/（three.js r160，importmap 走 CDN，沒有 bundler）
    boot.js     三頁共用：載入資產（model/catalog/rig + 選用的 servo），組裝 viewer/parts/kin/inspect/sim
+   simview.js  agent 頁的模擬：問主機（`/api/simulate`：`host/simulate.py` 在模擬機器上跑腳本）、播放
    inspect.js  碰撞檢視：問主機（`ask`：`/api/report`、`/api/joint`、`/api/heat`）、畫答案（碰撞紅、近距琥珀、交線）；瀏覽器裡不跑碰撞器
    main.js     agent 頁（index.html）入口：唯讀，暴露 window.twin、讀 URL 參數
    control.html + control/   使用者頁：main.js（模式切換、接線）/ win/desk.js + win/geometry.js（視窗桌面：拖曳、Shift 吸附、尺寸級距、版面；幾何是純函式）/ bar.js（頂部系統列：名稱、SIM 倍速、MODE、VIEW、WINDOW、版面重設）/ timescale.js（倍速滑桿的 log 與上限，純函式）/ chart/timechart.js + chart/timeaxis.js（所有時間圖表共用：同一份歷史、時鐘與時間窗；比例、抽樣、端點標籤是純函式）/ panels/（Now、Pose · Cranks、Drives + Tracking、Camera）/ camera.js（OrbitControls、轉向與 home、置中）/ viewcube.js（右下角視角方塊：點面／邊／角轉到 26 個視角、拖曳環繞；純 DOM／CSS 3D）/ ghost.js（目標姿態的半透明機台）/ link.js（主機 `/ws` 的連線：命令出、hello/frame/planned/error 進、斷線重連）/ status.js（由主機 frame 推出的狀態句與狀態色，純函式）/ power.js / pose.js（Target 視窗）/ move.js（Target 的速度與 Go）/ scriptcard.js / catch/（投球機的瞄準板、Balance 的接球追蹤與 Ball 面板）/ sync.js（與主機對齊：送出未確認的模式、誰的滑桿是目標；純函式）/ inspect.js（Collision 卡、Show 控制項）+ heat.js（碰撞熱圖：主機的距離場上色）/ pick.js（點選零件）/ eyeview.js（相機畫面：同一個 WebGL context，`viewer.addPass` 先畫到 canvas 角落再 drawImage 複製出來；控制頁放進 Camera 視窗，回放頁由 eyecam.js 包成浮動視窗）/ readout.js（固定寬度的數字：值變了欄位不變寬）/ ui.js（DOM 元件）
@@ -38,7 +39,7 @@ web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生�
    kin/        math.js（無依賴）/ leg.js（6R POE + closed-form IK）/ platform.js（分支追蹤）/ placement.js（零件擺位）
    collide/    engine.js（零件級碰撞 + 間隙，three-mesh-bvh：check 完整報告）/ probe.js（第一個違規：布林、操作誤差下的證書）/ drift.js（操作誤差在網格上：小球界、凸包 slab、閉合）/ pairs.js（零件對的分類與相對自由度）/ mesh.js（碰撞網格：零件自身座標、切開斜長面）/ limits.js（關節極限 + 夥伴範圍）；只剩 design/ 用（頁面的碰撞問主機）
    motion/     kinematic.js（不靠網格的約束與停止原因，無依賴）/ error.js（操作誤差：球的 12 個極點、關節餘量，無依賴）/ space.js（動作空間：check、walk/segment、path、slice；碰撞器由呼叫端注入）/ cursor.js + ranges.js + tick.js（即時游標、耦合區間、分時）/ extent.js（極值：沿邊界滑動、必要時一邊後退的 pattern search）/ extreme.js（一個認證的極值，種子一律接著爬）/ reseed.js（用對稱像與隨機樹節點重新起跑，連被取代的結果都留著）/ explore.js（隨機樹：極值的種子與曲柄包絡的見證）/ symmetry.js（機器的 3 重對稱與 x 鏡像：位姿與曲柄角的像）
-   sim/        servo.js（SERVO42D 模型）/ massprops.js + params.js（質量性質）/ dynamics.js（閉鏈 M、g、科氏/離心 h）/ sim.js（馬達→平台；makeSim 逐步、simulate 批次：agent 頁 `?sim=`、`npm run sim`、設計研究用，不控制使用者頁的機器）/ view.js（播放）
+   sim/        servo.js（SERVO42D 模型）/ massprops.js + params.js（質量性質）/ dynamics.js（閉鏈 M、g、科氏/離心 h）/ sim.js（馬達→平台；makeSim 逐步、simulate 批次：`npm run sim`、設計研究用；頁面不再用它）
 design/（node CLI，用 web/ 的 kin/collide/motion/sim；頁面只用 kin 畫）
    scene.mjs 載入資產 · collide.mjs、limits.mjs、space.mjs + space_worker.mjs、reach.mjs、space_server.mjs：JS 版的碰撞報告、關節表、極值與 home、可達性、JSON lines 介面——npm 已改走 space/，留作對照（space/parity.py），隨 JS 移除
    variant.mjs 設計變體（頂板 r、β；曲柄延伸 e）· evaluate.mjs 約束地圖 + Jacobian · fullmodel.mjs 全模型指標（剛性、加速度、速度、重力、解析度）
@@ -102,6 +103,7 @@ mech/（Python）
 | `POST /api/report {pose}` | 自己的 IK（從零位）→ `{ok, minClearance（null = margin 外）, collisions, near（最近 12）, contacts, place}` 或 `{ok: false, unreachable}`；30–115 ms | `Inspector.report` |
 | `POST /api/joint {leg, joint, qDeg}` | 從 CAD 擺位單獨轉一個關節，只查它的兩個剛體（關節表掃的就是這個）；另附每個零件的擺位 `state` | `Inspector.joint` |
 | `POST /api/heat {pose}` | 報告 + `heat {parts:[{id, pos, d}]（base64 float32）, facets, fade, ms}` | `space/heat.py`（見使用者操作頁的熱圖） |
+| `GET`／`POST /api/simulate {scenario}` | 腳本清單；在模擬機器上跑一個腳本的 60 fps 取樣 `{name, label, T, fps, ratio, frames:[{t, pose, setpoint, q, qTarget, qd, load}], ms}`（agent 頁 `twin.simulate`） | `host/simulate.py`（不經 Inspector 的鎖，自己一把） |
 
 欄位名與意義沿用 JS 的報告（`web/collide/view.js`，已刪）；`place` 是每個被點名零件的世界變換，熱圖的頂點在零件自己的座標。
 
@@ -146,7 +148,7 @@ mech/（Python）
 agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所有操作由 agent 透過 `window.twin` 或 URL 參數完成。使用者自己操作用另一頁（下一節），回放另有一頁；各頁各自一份場景，互不干擾。
 
 - URL：`?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>&collide=1&sim=<情境>&playback=0.25&eye`
-- 模擬：`twin.simulate('sway', {playback, loop, rate, speed, acc})` 跑完整模擬後播放（`playback` = 播放倍速；`rate`/`speed`/`acc` = 主機更新率、F5 速度 RPM、F5 加速度，傳給 `sim.js`）（狀態列顯示姿態、誤差、馬達轉矩、RPM）；`twin.simFrame(res, t)` 定格到某時刻（截圖用）；`twin.stopSim()`。需要 `servo.json`、齒輪箱 build 與 `motion_space.json` 的 home：從 home 靜止起跑，情境（含自訂的 `{trajectory, duration}`）是相對 home 的偏移。
+- 模擬（主機跑，要 `npm run serve`）：`await twin.simulate('sway', {playback, loop})` 請主機在模擬機器上跑腳本（`POST /api/simulate`，`host/simulate.py`：主機經模擬 USB 把腳本串給驅動器、MuJoCo plant，與 control 頁 Script 模式同一條路），回傳 60 fps 的取樣後播放（`playback` = 播放倍速）；狀態列顯示真實姿態、對主機設定點的誤差、驅動器負載、馬達 RPM。腳本是 `host/scripts.py` 的（`GET /api/simulate` 列出），從主機回 home 後起算；同一腳本第二次直接回快取（第一次含建 session，數秒到數十秒）。`twin.simFrame(res, t)` 定格到某時刻（截圖用）；`twin.stopSim()`。
 - `twin.eye()`：從相機看出去（`rig.camera`，針孔、4:3 letterbox，不畫折射）；`twin.view()` 回到一般視角。
 - `twin.setPose([x,y,z,roll,pitch,yaw])` → `{ok, crankDeg[6], failed[]}`。失敗時保持原狀。
 - `twin.view(az, el, dist, [tx,ty,tz])`：相機（az 從 +X 往 +Y 量，單位度；dist 單位 mm）。

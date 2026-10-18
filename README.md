@@ -34,7 +34,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 | 頂板重新設計（原設計同對腿在 home 互撞） | r=117.5 mm、β=8.9°、曲柄延伸 e=5 mm（做在重畫的 hub 裡，`cad/crank_hub.step`）、頂板 Ø280（工廠規格）：最小的無碰撞 β（剛性最高，間隙 ≥1.5 mm；0.1°、212 條射線確認），剛性為 β=29° 設計的 ×7.5 / ×6.8、最差方向工作空間 0.52；選法與數字見 [`docs/mechanics.md`](docs/mechanics.md) §5；STEP：`cad/out/moving_plate.step`；1:1 切割圖：`cad/out/moving_plate.pdf` |
 | 1:16 皮帶齒輪箱裝上六腿 | 由 `cad/full_gearbox.step` 量出 GT2 20→80→20→80、中心距 60 mm；奇數腿鏡像；viewer 中馬達輪 16×、中間軸 4× 跟著曲柄轉 |
 | SERVO42D 位置模式模型 | 擬合 bench 數據（步階 RMS 7.1 %，正弦追蹤增益誤差 ≤ 3 %）→ `web/assets/servo.json` |
-| 馬達 → 平台完整模擬 | F5 串流 → 六顆伺服 → 齒輪箱 → 閉鏈剛體動力學 → FK；`npm run sim`、`twin.simulate('sway')`；結論見 [`docs/mechanics.md`](docs/mechanics.md) |
+| 馬達 → 平台完整模擬 | F5 串流 → 六顆伺服 → 齒輪箱 → 閉鏈剛體動力學 → FK；`npm run sim`（JS 模型）；agent 頁 `twin.simulate('sway')` 由主機在 MuJoCo plant 上跑；結論見 [`docs/mechanics.md`](docs/mechanics.md) |
 | MuJoCo 物理模型（`stewart.xml`） | 伺服跟 IK 曲柄角、關重力：平台誤差 ≤ 1e-9 mm；質量與致動器是佔位值，見 [`docs/simulation.md`](docs/simulation.md) |
 | 過程影像紀錄 | [`docs/process/`](docs/process/README.md) |
 
