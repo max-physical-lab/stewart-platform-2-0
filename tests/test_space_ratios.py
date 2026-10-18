@@ -7,14 +7,17 @@ ball agrees."""
 
 from __future__ import annotations
 
-import numpy as np
+import math
 
-from space import reach
-from space.nbfall import FORM_REACH
+import numpy as np
+import pytest
+
+from space import nbfall, reach
 from space.collide import Collider
 from space.drift import Drift
 from space.error import ERR, curves, fall, ratios, states
 from space.kin import wrap
+from space.nbfall import FORM, FORM_REACH
 from space.oracle import ball
 from space.platform import Platform
 from space.scene import load_scene
@@ -66,3 +69,15 @@ def test_a_legs_reach_is_sized_by_its_residuals_sources_and_the_ball_agrees():
     x0, xs = reach.residuals(P, P.last()[None])[0], reach.residuals(P, ball(P.last(), P.center, ERR, 200)[0])
     bound = fall(x0, reach.residuals(P, X), k["reach"], FORM_REACH)
     assert np.isfinite(xs).all() and (np.abs(xs - x0).max(0) <= bound).all()
+
+
+def test_the_fitted_form_peaks_where_a_square_root_enters_the_ball():
+    """Past the geometric series G the sampled excess peaks near r = 1/2 (a
+    √-type source's root enters the ball there) and falls past it: the tent
+    multiplies G most there and leaves it alone toward r = 1 and r = 0."""
+    lin, quad = 1.0, 0.2
+    for form in (FORM, FORM_REACH):
+        G = lambda r: (lin * r / 2 + quad) * r / (1 - r)  # noqa: E731
+        f = {r: (nbfall.rest(lin, quad, r, form) - quad) / G(r) for r in (0.05, 0.2, 0.46, 0.55, 0.8, 0.95)}
+        assert f[0.05] == pytest.approx(1) and f[0.95] == pytest.approx(1) and max(f, key=f.get) in (0.46, 0.55) and f[0.8] < f[0.55]
+        assert max(f.values()) <= max(form) and nbfall.rest(lin, quad, 1.0, form) == math.inf
