@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import math
 
+from space.jsjson import number
+
 from .jsonout import stringify
 
 
@@ -12,13 +14,13 @@ def report(out: dict, spec: dict, path) -> None:
 
     def fmt(r):
         if r.get("none"):
-            return f"{'  '.join(f'{n} {r[n]}' for n in names)}: no valid boundary design"
-        s = (f"{'  '.join(f'{n} {r['design'][n]}' for n in names)}  {b_name} {r['design'][b_name]}"
+            return f"{'  '.join(f'{n} {number(r[n])}' for n in names)}: no valid boundary design"
+        s = (f"{'  '.join(f'{n} {number(r['design'][n])}' for n in names)}  {b_name} {number(r['design'][b_name])}"
              f"  sMin {r['sMin']:.3f}  J {r['J']:.3f}  Q {r['Q']:.3f}")
         if r.get("rays") is not None:
             rise = r.get("rise")
             s += (f"  (lowest bound {r['ub']:.3f}, {r['rays']} certify rays on it"
-                  + (f", β_C {abs(rise)} step{'s' if abs(rise) > 1 else ''} {'above' if rise > 0 else 'below'} the screen's" if rise else "")
+                  + (f", β_C {number(abs(rise))} step{'s' if abs(rise) > 1 else ''} {'above' if rise > 0 else 'below'} the screen's" if rise else "")
                   + ")")
         return s
 

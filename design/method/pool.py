@@ -31,6 +31,15 @@ class Pool:
         self._queue: deque = deque()
         self._free, self._cancelled, self._busy, self._dead = n, set(), 0.0, None
 
+    async def ready(self) -> int:
+        """Every worker started and initialized (the executor starts them on
+        demand: a study's setup, as the JS's makePool, waits for them all)."""
+        loop, seen = asyncio.get_running_loop(), set()
+        while len(seen) < self.size:  # a worker answers only once initialized; a fast one may answer for several
+            seen |= set(await asyncio.gather(*(loop.run_in_executor(self._ex, os.getpid) for _ in range(self.size))))
+            await asyncio.sleep(0.02)
+        return len(seen)
+
     def busy_ms(self) -> float:
         return self._busy
 

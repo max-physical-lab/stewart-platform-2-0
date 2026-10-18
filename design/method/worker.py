@@ -96,6 +96,8 @@ class _Sub:
         want = {f"{a}|{b}|{k}" for a, b, k in pairs} | {f"{b}|{a}|{k}" for a, b, k in pairs}
         self.C, self.placement = C, C.placement
         self.idx = C.subset(lambda A, B, kind: f"{strip(A['name'])}|{strip(B['name'])}|{kind}" in want)
+        if pairs and not len(self.idx):
+            raise RuntimeError(f"none of the deciding pairs {pairs} names a part pair of this design")
 
     def check(self, state, margin, limits=None):
         return self.C.check(state, margin, limits, subset=self.idx)
@@ -143,7 +145,7 @@ def _run(task):
         return {"home": _home(x, task["clear"]), "plateRadius": d.plate_radius}
     if kind == "rays":
         h = _home(x, task["clear"])
-        C = _sub(x, task["pairs"]) if task.get("pairs") else _collider(x)
+        C = _sub(x, task["pairs"]) if task.get("pairs") is not None else _collider(x)  # [] (as the JS): no pair decides
         o = {"refine": task["refine"], "half": task["half"], "clear": task["clear"]}
 
         def ray(dr):

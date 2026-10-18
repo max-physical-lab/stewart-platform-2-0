@@ -80,3 +80,15 @@ def test_the_pool_drops_a_cancelled_groups_queued_tasks_and_runs_the_rest():
             pool.close()
     out, busy = asyncio.run(go())
     assert out == [{"n": 0}, None, None, None, {"n": 9}, None] and busy == 2  # the running one finishes
+
+
+def test_a_pool_is_ready_when_every_worker_has_started():
+    from design.method.pool import Pool  # noqa: PLC0415
+
+    async def go():
+        p = Pool(2, abs)
+        try:
+            return await p.ready()
+        finally:
+            p.close()
+    assert asyncio.run(go()) == 2

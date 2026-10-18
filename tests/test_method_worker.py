@@ -26,7 +26,17 @@ def test_the_built_twin_is_free_at_home_and_its_rays_reach_out(built):
     for a, b, c in zip(root["rays"], walked["rays"], ik["rays"]):
         assert 0 < a["s"] <= c["s"] + 1e-9 and 0 < b["s"] <= c["s"] + 1e-9  # the meshes stop no later than IK
         assert abs(a["s"] - b["s"]) < 0.1  # the walk's 0.1 steps, refined, against the root
-    assert worker.run({"kind": "home", "design": {**built}, "clear": CLEAR})["home"] == home["home"]  # kept
+    x = next(iter(worker._W["designs"].values()))
+    assert len(worker._W["designs"]) == 1 and CLEAR in x["home"] and x["C"] is not None  # one scene, kept for every task
+
+
+def test_the_deciding_pairs_check_only_those_and_none_checks_none(built):
+    o = {"kind": "rays", "method": "root", "design": built, "dirs": directions(3, 5), "half": HALF, "clear": CLEAR,
+         "refine": 2, "verify": 0.5}
+    ik = worker.run({"kind": "ik", "design": built, "dirs": o["dirs"], "half": HALF})["rays"]
+    none = worker.run({**o, "pairs": []})["rays"]  # [] as the JS: an empty sub-collider, the IK stops alone
+    assert [r["s"] for r in none] == pytest.approx([r["s"] for r in ik], abs=1e-6)
+    assert "names a part pair" in worker.run({**o, "pairs": [["no_such", "part", "cross"]]})["error"]
 
 
 def test_a_stretched_design_needs_its_limits_and_a_failure_is_an_answer(built):
@@ -40,7 +50,8 @@ def test_the_cache_fingerprint_covers_what_the_workers_import(monkeypatch, tmp_p
     from design.method.cache import KEYS_ONLY, fingerprint, sources  # noqa: PLC0415
     s = set(sources())
     assert {"design/coverage.py", "design/ops.py", "design/fullmodel.py", "space/collide.py", "space/ik.py",
-            "mech/model.py", "design/method/rays.py", "web/assets/model.glb"} <= s  # imported in functions too
+            "mech/model.py", "design/method/rays.py", "web/assets/model.glb",  # imported in functions too
+            "design/method/evaluator.py", "design/method/evalrays.py", "design/method/certbound.py"} <= s  # what it caches
     assert not s & set(KEYS_ONLY) and all(not f.startswith("tests/") for f in s)
     (tmp_path / "a.py").write_text("x = 1")
     monkeypatch.setattr(cache, "ROOT", tmp_path)

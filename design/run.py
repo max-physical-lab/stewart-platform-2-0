@@ -57,8 +57,9 @@ async def study(file: str, workers: int | None) -> tuple[dict, Path]:
     n = workers or spec["run"]["workers"] or default_size()
     print(f"study {spec['name']}-{h}: {n} workers, cache {cache.fp} ({cache.size()} entries)", flush=True)
     pool = Pool(n, worker.run, worker.init)
-    t_ready = time.perf_counter()
     try:
+        await pool.ready()  # the workers' init (the built twin, its mass model) is setup
+        t_ready = time.perf_counter()
         ev = Evaluator(pool, cache, spec, built, len(rig["legs"]), log)
         baseline = built if spec["objective"]["baseline"] == "built" else spec["objective"]["baseline"]
         if spec["search"]["strategy"] == "funnel":
