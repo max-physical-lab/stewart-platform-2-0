@@ -12,8 +12,6 @@ import mujoco
 import numpy as np
 import pytest
 
-from balance.riders import Riders, pose
-
 POSES = [[0, 0, 0, 0, 0, 0], [0, 0, 25, 0, 0, 0], [0, 0, -18, 0, 0, 0],
          [15, -10, 10, 8, -6, 12], [0, 0, 0, 10, 0, 0], [0, 0, 0, 0, 0, 20],
          [20, 0, 0, 0, 0, 0]]
@@ -47,9 +45,7 @@ def settle(m, crank_deg, gravity=True) -> mujoco.MjData:
     m.opt.gravity[:] = saved if gravity else 0
     try:
         d.ctrl[:] = np.radians(crank_deg)
-        riders = Riders(m)
         for _ in range(int(SETTLE_S / m.opt.timestep)):
-            pose(m, d, riders)  # the riders where this state has them, before it is collided
             mujoco.mj_step(m, d)
     finally:
         m.opt.gravity[:] = saved
@@ -70,12 +66,19 @@ def body_err(d, name, want) -> tuple[float, float]:
 
 
 def legs_err(d, rig, sol) -> tuple[float, float]:
-    """Worst (position mm, rotation rad) of crank, crank_yoke, rod and plate."""
+    """Worst (position mm, rotation rad) of the plate and every leg body
+    (the gimbal's yoke and fork included: they turn on their own joints)."""
     errs = [body_err(d, "plate", plate_frame(rig, sol))]
     for i in range(6):
-        errs += [body_err(d, f"{b}{i}", T(sol["bodies"][i][k]))
-                 for k, b in enumerate(["crank", "crank_yoke", "rod"])]
+        errs += [body_err(d, f"{b}{i}", T(sol["bodies"][i][k])) for k, b in enumerate(rig["bodies"])]
     return max(e[0] for e in errs), max(e[1] for e in errs)
+
+
+def weld_gap(d, i) -> tuple[float, float]:
+    """(mm, rad) between a leg's mount and its plate socket (the weld's two frames)."""
+    a, b = d.site(f"tip{i}"), d.site(f"up{i}")
+    r = a.xmat.reshape(3, 3).T @ b.xmat.reshape(3, 3)
+    return float(np.linalg.norm(a.xpos - b.xpos) / MM), float(np.linalg.norm(r - np.eye(3)) / np.sqrt(2))
 
 
 def test_home_layout_matches_web_kin(model, rig_json, ik):
@@ -84,11 +87,11 @@ def test_home_layout_matches_web_kin(model, rig_json, ik):
     # web/kin's own home solution carries ~1e-11 rad of noise (×150 mm arms)
     pos, ang = legs_err(d, rig_json, ik[0])
     assert pos < 1e-7 and ang < 1e-9
-    for i in range(6):  # joint ref: qpos reads web/kin's q
-        for k, j in enumerate(["A", "Rc", "R1"]):
-            assert abs(d.joint(f"{j}{i}").qpos[0] - ik[0]["q"][i][k]) < 1e-9
-        gap = np.linalg.norm(d.site(f"tip{i}").xpos - d.site(f"up{i}").xpos) / MM
-        assert gap < 1e-6
+    for i, g in enumerate(rig_json["legs"]):  # joint ref: qpos reads web/kin's q
+        for k, j in enumerate(g["joints"]):
+            assert abs(d.joint(f"{j['name']}{i}").qpos[0] - ik[0]["q"][i][k]) < 1e-9
+        gap, turn = weld_gap(d, i)
+        assert gap < 1e-6 and turn < 1e-9
 
 
 def _stl(path) -> np.ndarray:
@@ -148,8 +151,8 @@ def test_ik_cranks_close_the_platform_gravity_off(model, rig_json, ik, n):
 def test_loops_stay_closed_under_gravity(model, ik):
     sol = ik[3]  # combined pose
     d = settle(model, sol["crankDeg"], gravity=True)
-    gap = max(np.linalg.norm(d.site(f"tip{i}").xpos - d.site(f"up{i}").xpos) for i in range(6))
-    assert gap / MM < 0.05
+    gaps = [weld_gap(d, i) for i in range(6)]
+    assert max(g for g, _ in gaps) < 0.05 and max(t for _, t in gaps) < 1e-3
 
 
 def test_camera_is_the_rig_camera(model, rig_json):

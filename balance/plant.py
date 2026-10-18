@@ -8,9 +8,8 @@ web/assets/stewart.xml (twin/mjcf.py) with, at load (MjSpec):
   drive's losses are in the servo fit, joint friction is not modeled (as in
   the JS sim, which tests compare this plant with).
 - the timestep set to the servo's DT (1e-4 s), so the drive runs as fitted;
-- a ball (balance/ball.py) on the plate collider, with quadratic air drag;
-- the contact proxies that ride a lumped joint (balance/riders.py) posed
-  from this qpos's bodies before every mj_step and mj_forward (`_riders`).
+- a ball (balance/ball.py) on the plate collider, with quadratic air drag.
+Each step is one plain mj_step: nothing in the model is re-posed from Python.
 
 No host here: the drives (balance/drive.py: a SERVO42D each, with its
 enable state and protections) take frames (`f5` to all, or `drives[i]`)
@@ -45,7 +44,6 @@ from .control import pivot
 from .kin import pose_of
 from .params import drive
 from .drive import Drive
-from .riders import Riders
 from .servo import ceiling, load
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
@@ -109,7 +107,6 @@ class Plant:
             add_ball(spec, self.ball)
         self.m = spec.compile()
         self.d = mujoco.MjData(self.m)
-        self.riders = Riders(self.m)
         self.n = self.m.nu
         self.a_adr = np.array([self.m.jnt_qposadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
         self.a_dof = np.array([self.m.jnt_dofadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
@@ -196,7 +193,6 @@ class Plant:
             plate = self.m.body("plate").id
             mujoco.mj_applyFT(self.m, d, self.wrench[:3], self.wrench[3:], d.xpos[plate], plate, d.qfrc_applied)
         d.qfrc_applied[self.a_dof] += passive * N / self.drive["efficiency"]
-        self._riders()
         mujoco.mj_step(self.m, d)
         self.s += 1
         self.synced = False
@@ -217,14 +213,7 @@ class Plant:
         while self.t <= t_end + 1e-12:
             self.step()
 
-    def _riders(self) -> None:
-        """The riders posed for this qpos (its kinematics), before MuJoCo collides it."""
-        if self.riders:
-            mujoco.mj_kinematics(self.m, self.d)
-            self.riders.place(self.d)
-
     def _forward(self) -> None:
-        self._riders()
         mujoco.mj_forward(self.m, self.d)
         self.synced = True
 

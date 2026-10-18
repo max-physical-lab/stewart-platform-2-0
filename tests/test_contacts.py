@@ -2,8 +2,8 @@
 
 Every proxy contains its parts: the viewer's meshes (model.glb) carried into
 MuJoCo's own body frames by web/kin-independent home transforms (twin/home),
-not by twin/mjcf.layout; a rider (balance/riders.py) also wherever the IK
-(space/) puts its parts across the motion space. The pairs are surveyed for the current motion space and
+not by twin/mjcf.layout; the gimbal's yoke and fork, on their own joints,
+also wherever the IK (space/) puts them across the motion space. The pairs are surveyed for the current motion space and
 stay apart wherever it reaches. A released plant comes to rest on its stops
 with no part through another: the exact-mesh collider (space/trajectory.py)
 judges the resting pose, and MuJoCo's own contacts and R1 ranges hold within
@@ -21,7 +21,6 @@ from balance import contacts
 from balance.collapse import fall, release
 from balance.contacts import ENFORCED, MEET, survey
 from balance.plant import Plant
-from balance.riders import Riders, pose
 from space.trajectory import Walker, place
 from twin.home import forward, home_q
 from twin.proxies import covering, pieces
@@ -30,7 +29,7 @@ MM = 1e-3
 TOL_MM = 1e-3  # float32 meshes
 SOFT_MM = 0.1  # the stiff contacts' give at rest (solref 0.002)
 R1_SOFT_DEG = 0.1  # the R1 range's give at rest
-RIDERS = ["rod_yoke", "fork"]  # lumped kin bodies with a rider proxy (each turning with its joint)
+GIMBAL = ["rod_yoke", "fork"]  # the upper gimbal's bodies: turning on Rr, and on R2 and R3
 YAW = [0, 0, 0, 0, 0, 38.75]  # where streaming yaw stopped live (the safety gate: L5 motor_block)
 LIMIT = mujoco.mjtConstraint.mjCNSTR_LIMIT_JOINT
 
@@ -38,11 +37,6 @@ LIMIT = mujoco.mjtConstraint.mjCNSTR_LIMIT_JOINT
 @pytest.fixture(scope="module")
 def model(mjcf_path):
     return mujoco.MjModel.from_xml_path(str(mjcf_path))
-
-
-@pytest.fixture(scope="module")
-def riders(model):
-    return Riders(model)
 
 
 def home_transforms(rig) -> dict:
@@ -74,10 +68,10 @@ def outside(model, geom, pts) -> np.ndarray:
     return (local @ hull.equations[:, :3].T + hull.equations[:, 3]).max(1)
 
 
-def test_every_proxy_contains_its_parts(model, riders, rig_json, catalog_json, glb_vertices):
-    """At pose 0 (riders at their build pose; test_a_rider_turns_with_its_joint: elsewhere)."""
+def test_every_proxy_contains_its_parts(model, rig_json, catalog_json, glb_vertices):
+    """At pose 0 (test_the_gimbal_turns_on_its_own_joints: elsewhere)."""
     d = mujoco.MjData(model)
-    pose(model, d, riders)  # pose 0: riders at their build pose
+    mujoco.mj_kinematics(model, d)
     home = home_transforms(rig_json)
     covered: dict = {}
     for e in catalog_json["parts"]:
@@ -110,16 +104,17 @@ def test_pairs_are_proxies_surveyed_for_this_motion_space(mjcf_path, model, moti
     assert model.geom("plate").contype[0] == 1 and model.geom("plate").conaffinity[0] == 1  # the ball's contact
 
 
-def _set(model, d, riders, at, center) -> None:
-    """MuJoCo at space/'s placement of a pose (joint qpos = space q, plate frame = Tp·center)."""
+def _set(model, d, rig, at) -> None:
+    """MuJoCo at space/'s placement of a pose (joint qpos = space q, every
+    leg joint; plate frame = Tp·center)."""
+    center = np.asarray(rig["platform"]["center"], float)
     for i, q in enumerate(at["q"]):
-        for k, j in enumerate(("A", "Rc", "R1")):
-            d.joint(f"{j}{i}").qpos[0] = q[k]
+        for k, j in enumerate(rig["legs"][i]["joints"]):
+            d.joint(f"{j['name']}{i}").qpos[0] = q[k]
     R, t = np.reshape(at["Tp"]["R"], (3, 3)), np.asarray(at["Tp"]["t"])
     quat = np.zeros(4)
     mujoco.mju_mat2Quat(quat, R.ravel())
     d.joint("plate").qpos[:] = [*((R @ center + t) * MM), *quat]
-    pose(model, d, riders)
     mujoco.mj_forward(model, d)
 
 
@@ -135,72 +130,47 @@ def test_a_build_without_a_rule_s_proxy_is_refused_before_the_survey(mjcf_path, 
         survey(ET.tostring(root, encoding="unicode"))
 
 
-def test_riders_on_one_model_agree(mjcf_path):
-    """A rider's build pose is its mesh's frame, not wherever another Riders
-    left its geom: one made after the model was turned places it the same."""
-    m = mujoco.MjModel.from_xml_path(str(mjcf_path))
-    first = Riders(m)
-    assert np.array_equal(m.geom_quat[first.geom], m.mesh_quat[m.geom_dataid[first.geom]])
-    d = mujoco.MjData(m)
-    a = m.joint("plate").qposadr[0]
-    for turn in (0.3, -0.2):
-        d.qpos[:] = m.qpos0
-        d.qpos[a + 3:a + 7] = [np.cos(turn), 0, 0, np.sin(turn)]  # the plate about z: the rods' gimbals turn
-        pose(m, d, first)
-        placed = m.geom_quat[first.geom].copy(), m.geom_pos[first.geom].copy()
-        pose(m, d, Riders(m))
-        assert np.abs(m.geom_quat[first.geom] - placed[0]).max() < 1e-12
-        assert np.abs(m.geom_pos[first.geom] - placed[1]).max() < 1e-12
-
-
-def test_a_rider_turns_with_its_joint(model, riders, rig_json, catalog_json, glb_vertices, motion_space_json):
-    """Across the motion space a rider (the yoke on the rod, the fork on the
-    plate) holds its parts where space/ puts them (Rr, R3 included), the R2
-    axis it carries ⊥ the rod and R3 to 1e-9."""
+def test_the_gimbal_turns_on_its_own_joints(model, rig_json, catalog_json, glb_vertices, motion_space_json):
+    """Across the motion space, at the IK's (space/) joint angles, every leg's weld is
+    closed: the yoke and fork are where the IK puts them (Rr, R2, R3 are
+    the model's joints) and their proxies hold their parts."""
     rng = np.random.default_rng(7)
     poses = [e["at"][k] for e in motion_space_json["extents"] for k in ("min", "max")]
     poses += list(np.array(motion_space_json["home"]["pose"]) + rng.uniform(-1, 1, (8, 6)) * [20, 20, 20, 10, 10, 30])
-    d0, d = mujoco.MjData(model), mujoco.MjData(model)
-    mujoco.mj_kinematics(model, d0)  # pose 0: every rider at its build pose
-    center, kin = np.asarray(rig_json["platform"]["center"], float), rig_json["bodies"]
+    d, kin = mujoco.MjData(model), rig_json["bodies"]
     names = {e["id"]: e["name"] for e in catalog_json["parts"]}
-    unit = lambda v: np.asarray(v, float) / np.linalg.norm(v)  # noqa: E731
     for at in place(poses):
         assert at["ok"]
-        _set(model, d, riders, at, center)
-        for g, role in ((g, role) for g in rig_json["legs"] for role in RIDERS):
-            geom = model.geom(f"px_{role}{g['index']}")
-            b, R, R0 = model.geom_bodyid[geom.id], np.zeros(9), np.zeros(9)
-            mujoco.mju_quat2Mat(R, geom.quat)
-            mujoco.mju_quat2Mat(R0, riders.q0[list(riders.geom).index(geom.id)])
-            turn = R.reshape(3, 3) @ R0.reshape(3, 3).T  # the geom's turn in its body since the build
-            x, x0 = forward(g, at["q"][g["index"]]), forward(g, home_q(g))
-            axis = {j["name"]: x[k][0] @ unit(j["dir"]) for k, j in enumerate(g["joints"])}
-            k2 = next(k for k, j in enumerate(g["joints"]) if j["name"] == "R2")
-            r2 = d.xmat[b].reshape(3, 3) @ turn @ d0.xmat[b].reshape(3, 3).T @ x0[k2][0] @ unit(g["joints"][k2]["dir"])
-            assert abs(r2 @ axis["Rr"]) < 1e-9 and abs(r2 @ axis["R3"]) < 1e-9, (g["index"], r2 @ axis["Rr"], r2 @ axis["R3"])
-            assert np.linalg.norm(np.cross(r2, axis["R2"])) < 1e-6  # space/'s R2, within the loop closure
-            Rb, tb = d.xmat[b].reshape(3, 3), d.xpos[b]
-            k = kin.index(role)
-            for pid in g["bodies"][role]:
-                if covering(names[pid]) != geom.name:
-                    continue
-                world = (glb_vertices[pid] @ x[k][0].T + x[k][1]) * MM
-                assert outside(model, geom.name, (world - tb) @ Rb).max() <= TOL_MM * MM, (g["index"], names[pid])
+        _set(model, d, rig_json, at)
+        for g in rig_json["legs"]:
+            i = g["index"]
+            a, b = d.site(f"tip{i}"), d.site(f"up{i}")
+            assert np.linalg.norm(a.xpos - b.xpos) / MM < 1e-6, i
+            assert np.abs(a.xmat - b.xmat).max() < 1e-9, i
+            x = forward(g, at["q"][i])
+            for role in GIMBAL:
+                body, k = d.body(f"{role}{i}"), kin.index(role)
+                Rb, tb = body.xmat.reshape(3, 3), body.xpos
+                assert np.linalg.norm(tb / MM - x[k][1]) < 1e-6 and np.abs(Rb - x[k][0]).max() < 1e-9
+                for pid in g["bodies"][role]:
+                    if covering(names[pid]) != f"px_{role}{i}":
+                        continue
+                    world = (glb_vertices[pid] @ x[k][0].T + x[k][1]) * MM
+                    assert outside(model, f"px_{role}{i}", (world - tb) @ Rb).max() <= TOL_MM * MM, (i, names[pid])
 
 
-RIDER = ("px_rod_yoke", "px_fork")  # proxies re-posed about their joint (twin/proxies.py rider)
+RIDER = ("px_rod_yoke", "px_fork")  # the upper gimbal's proxies
 
 
 @pytest.fixture(scope="module")
-def reached(model, riders, rig_json, motion_space_json):
+def reached(model, rig_json, motion_space_json):
     """Zero, home and every pose the motion space certified (the extents among
     them) -> [(pose, the proxies' contacts there: (a, b, dist mm))]."""
     poses = [[0.0] * 6, motion_space_json["home"]["pose"]] + [c["pose"] for c in motion_space_json["certified"]]
     d, out = mujoco.MjData(model), []
     for pose, at in zip(poses, place(poses)):
         assert at["ok"], pose
-        _set(model, d, riders, at, np.asarray(rig_json["platform"]["center"], float))
+        _set(model, d, rig_json, at)
         names = [(model.geom(d.contact[c].geom1).name, model.geom(d.contact[c].geom2).name, d.contact[c].dist / MM)
                  for c in range(d.ncon)]
         out.append((pose, [n for n in names if n[0].startswith("px_") or n[1].startswith("px_")]))

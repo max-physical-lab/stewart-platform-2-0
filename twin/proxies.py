@@ -20,17 +20,6 @@ RULES) or in the frame (FRAME):
   the motion space's pitch extremes, where the meshes just touch.
 - capsule on a joint axis: the least radius, then the shortest segment
   keeping every vertex within it (a part coaxial with the joint: the rod).
-- rider: parts lumped into a body across a joint (twin/mjcf.py LUMP:
-  rod_yoke rides the rod, off it by the Rr angle, which turns through
-  ±180° across the reachable poses) turn about that axis relative to the
-  body; any shape fixed to it is their solid of revolution, which met the
-  neighbouring yoke 4.8 mm early at home and overlapped it by 2.9 mm at the
-  motion space's yaw extremes. A rider is instead the hull of the parts and
-  their half-turn, re-posed at every step from where the two bodies are
-  (balance/riders.py): R2 is ⊥ Rr and ⊥ R3 (fixed in the plate), so the
-  yoke's turn is that of rod axis × R3 axis. The fork, lumped into the
-  plate, turns about R3 the same way. `custom` writes each rider's axes as
-  an MJCF numeric.
 - slab: a non-convex extrusion (a plate, an L-bent wall) as convex prisms
   (twin/slab.py), one geom each, `<name>.<k>`.
 
@@ -56,8 +45,11 @@ from .slab import prisms
 
 PAD = CHORD  # mm: how far the true surface may bulge past the tessellation's vertices
 MM = 1e-3
-# role -> (part names within a leg, shape, axis joint for a capsule; for a
-# rider, its joint and the joint fixing the other axis)
+# role -> (part names within a leg, shape, axis joint for a capsule). The
+# gimbal's yoke and fork are bodies of their own (twin/mjcf.py), so their
+# hulls turn with them: a shape fixed to the rod around the yoke would have
+# to be its solid of revolution about Rr, which met the neighbouring yoke
+# 4.8 mm early at home.
 RULES = {
     "motor_block": (["drive/motor_block"], "hull", None),
     "crank_hub": (["crank/hub"], "hull", None),  # meets a rod's end plate at the machine's roll −36° extreme
@@ -67,9 +59,9 @@ RULES = {
     "rod": (["rod/rod"], "capsule", "Rr"),
     "end_plate_a": (["rod/end_plate_a"], "hull", None),
     "end_plate_b": (["rod/end_plate_b"], "hull", None),
-    "rod_yoke": (["rod_yoke/clamp_a", "rod_yoke/clamp_b"], "rider", ("Rr", "R3")),
-    "fork": (["fork/half_a", "fork/half_b"], "rider", ("R3", "Rr")),  # on the plate, turning about R3
-    "mount_lower": (["mount/plate_lower"], "hull", None),  # on the plate: the yoke's clamps reach its underside
+    "rod_yoke": (["rod_yoke/clamp_a", "rod_yoke/clamp_b"], "hull", None),
+    "fork": (["fork/half_a", "fork/half_b"], "hull", None),
+    "mount_lower": (["mount/plate_lower"], "hull", None),  # the yoke's clamps reach its underside
 }
 # role -> (part names, shape, axis); a part matched by a `*` pattern gets a
 # proxy of its own, named after it (frame/walls/wall_0: px_wall_0)
@@ -150,7 +142,7 @@ def _axis(g: dict, joint: str, frame) -> tuple[np.ndarray, np.ndarray, int]:
 
 def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
     """{geom name: proxy} for every rule (in every leg): {body, parts (ids),
-    type, and verts (hull) or ends/radius/axis (capsule); a rider its axis and rider: (other axis, other body)} in its MJCF body's
+    type, and verts (hull) or ends/radius/axis (capsule)} in its MJCF body's
     frame (twin/mjcf.layout), mm. A slab is hulls named `<name>.<k>`."""
     names = {pid: e["name"] for pid, e in catalog["parts"].items()}
     where = {p.id: (body, p, rel) for body, b in bodies.items() for p, _, rel in b["solids"]}
@@ -178,18 +170,9 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
         if shape == "hull":
             px["verts"] = pts[ConvexHull(pts).vertices]
         else:
-            p, w, _ = _axis(g, axis if shape == "capsule" else axis[0], bodies[body]["frame"])
-            px["axis"] = (p, w)
-            if shape == "rider":
-                k = next(k for k, j in enumerate(g["joints"]) if j["name"] == axis[1])
-                other = where[g["bodies"][rig["bodies"][k]][0]][0]  # the MJCF body the other axis is fixed in
-                _, e, _ = _axis(g, axis[1], bodies[other]["frame"])
-                half = p + (pts - p) @ (2 * np.outer(w, w) - np.eye(3)).T  # turned 180° about the axis
-                both = np.vstack([pts, half])
-                px.update(verts=both[ConvexHull(both).vertices], rider=(e, other))
-            else:
-                a, b, r = fit_capsule(pts, p, w)
-                px.update(ends=(a, b), radius=r)
+            p, w, _ = _axis(g, axis, bodies[body]["frame"])
+            a, b, r = fit_capsule(pts, p, w)
+            px.update(axis=(p, w), ends=(a, b), radius=r)
         out[nm] = px
     return out
 
@@ -203,19 +186,6 @@ def assets(asset: ET.Element, proxies: dict) -> None:
     for nm, px in proxies.items():
         if px["type"] == "hull":
             ET.SubElement(asset, "mesh", name=nm, vertex=_f(px["verts"]))
-
-
-def custom(root: ET.Element, proxies: dict) -> None:
-    """Each rider's axes for balance/riders.py: <numeric name="rider:<geom>:
-    <other body>" data="p (m) w e">."""
-    el = root.find("custom")
-    if el is None:
-        el = ET.SubElement(root, "custom")
-    for nm, px in proxies.items():
-        if "rider" in px:
-            e, other = px["rider"]
-            ET.SubElement(el, "numeric", name=f"rider:{nm}:{other}",
-                          data=" ".join([_f(px["axis"][0]), _f(px["axis"][1], 1), _f(e, 1)]))
 
 
 def geoms(parent: ET.Element, body: str, proxies: dict) -> None:

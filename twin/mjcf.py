@@ -1,11 +1,12 @@
 """Digital twin -> MuJoCo model: web/assets/stewart.xml + meshes/*.stl.
 
-Topology (exactly constrained RUS, no redundant loop): per leg
-world --A--> crank --Rc--> crank_yoke --R1--> rod, and the rod tip (upper
-center) is tied to the plate by a `connect` equality, an ideal ball. The
-plate is a free body. The real upper gimbal (Rr, R2, R3) is that ball; its
-two small bodies are lumped: rod_yoke rides the rod, fork the plate (each
-off by one self-rotation as the pose moves; exact at home).
+Topology (exactly constrained, no redundant row): every leg is the real
+chain world --A--> crank --Rc--> crank_yoke --R1--> rod --Rr--> rod_yoke
+--R2--> fork --R3--> mount, and its mount is welded to the plate (a free
+body) where it is bolted: one `weld` equality, 6 independent rows (sites
+tip<i> on the mount, up<i> on the plate, coincident frames). The upper
+gimbal's two small bodies turn on their own joints, so contacts see the
+yoke spin about Rr and the fork about R3.
 
 Every body is laid out at home (twin/home.py), so qpos0 closes the loops.
 Joint `ref` is the home angle: qpos equals web/kin's q (A = crank angle).
@@ -35,12 +36,12 @@ from .home import compose, forward, home_q, inverse
 from .mass import MM, combine, density, solid_props
 from . import proxies
 
-CHAIN = [("crank", 0), ("crank_yoke", 1), ("rod", 2)]  # MJCF leg bodies, joint index
-LUMP = {"rod_yoke": "rod", "fork": "plate", "mount": "plate"}  # kin body -> MJCF body
+CHAIN = [("crank", 0), ("crank_yoke", 1), ("rod", 2), ("rod_yoke", 3), ("fork", 4), ("mount", 5)]
+LUMP: dict = {}  # kin body -> MJCF body: none since the gimbal's bodies are native (balance/contacts.py reads it)
 TIMESTEP = 5e-4
 KP, KV = 30.0, 0.5  # N·m/rad, N·m·s/rad at the crank: placeholder servo
 DAMPING = {"A": 0.02, "passive": 1e-4}  # N·m·s/rad, placeholder
-CONNECT_SOLREF = "0.002 1"
+WELD_SOLREF = "0.001 1"  # the mount bolted to the plate: rigid, 2 timesteps (0.002: 0.014 mm open at rest)
 HOME_GAP_MM = 1e-6  # loop closure required at qpos0
 RENDER = (1280, 960)  # offscreen buffer = camera resolution
 I3 = (np.eye(3), np.zeros(3))
@@ -79,10 +80,8 @@ def layout(parts, rig: dict) -> dict:
         for b, k in CHAIN:
             bodies[f"{b}{i}"] = {"frame": x[k], "solids": [], "q": q}
         for k, kin in enumerate(rig["bodies"]):
-            mj = LUMP.get(kin, kin)
-            mj, src = ("plate", f"{kin}{i}") if mj == "plate" else (f"{mj}{i}", kin)
-            rel = compose(inverse(bodies[mj]["frame"]), x[k])
-            bodies[mj]["solids"] += [(by_id[pid], src, rel) for pid in g["bodies"][kin]]
+            rel = compose(inverse(bodies[f"{kin}{i}"]["frame"]), x[k])
+            bodies[f"{kin}{i}"]["solids"] += [(by_id[pid], kin, rel) for pid in g["bodies"][kin]]
     return bodies
 
 
@@ -186,9 +185,8 @@ def to_xml(parts, catalog: dict, rig: dict) -> tuple[str, dict]:
             _geoms(parent, f"{b}{i}", meshes)
             proxies.geoms(parent, f"{b}{i}", px)
             prev = body["frame"]
-        _el(parent, "site", name=f"tip{i}", pos=_f(g["upper"]))
-        _el(eq, "connect", name=f"ball{i}", site1=f"tip{i}", site2=f"up{i}",
-            solref=CONNECT_SOLREF)
+        _el(parent, "site", name=f"tip{i}", pos=_f(g["upper"]))  # the mount frame's axes, at the gimbal center
+        _el(eq, "weld", name=f"bolt{i}", site1=f"tip{i}", site2=f"up{i}", solref=WELD_SOLREF)
         _el(act, "position", name=f"crank{i}", joint=f"A{i}", kp=KP, kv=KV)
     plate = bodies["plate"]
     pel = _el(world, "body", name="plate", pos=_f(plate["frame"][1]))
@@ -201,9 +199,8 @@ def to_xml(parts, catalog: dict, rig: dict) -> tuple[str, dict]:
     proxies.geoms(pel, "plate", px)
     center = np.asarray(rig["platform"]["center"], float)
     for g in rig["legs"]:
-        up = np.asarray(g["mount"]["R"]) @ g["upper"] + g["mount"]["t"]
-        _el(pel, "site", name=f"up{g['index']}", pos=_f(up - center))
-    proxies.custom(root, px)
+        R = np.asarray(g["mount"]["R"])
+        _el(pel, "site", name=f"up{g['index']}", pos=_f(R @ g["upper"] + g["mount"]["t"] - center), quat=_quat(R))
     ET.indent(root)
     return ET.tostring(root, encoding="unicode"), meshes
 
@@ -220,12 +217,14 @@ def export_meshes(meshes: dict, out: Path) -> None:
 
 
 def check(xml_path: Path) -> mujoco.MjModel:
-    """Compile and require every loop closed at qpos0 (bodies laid out at home)."""
+    """Compile and require every loop closed at qpos0 (bodies laid out at home):
+    each weld's two site frames coincide."""
     m = mujoco.MjModel.from_xml_path(str(xml_path))
     d = mujoco.MjData(m)
     mujoco.mj_forward(m, d)
     gap = max(np.linalg.norm(d.site(f"tip{i}").xpos - d.site(f"up{i}").xpos)
               for i in range(m.neq)) / MM
-    if gap > HOME_GAP_MM:
-        raise ValueError(f"MJCF home pose leaves a {gap:.2e} mm gap in a leg loop")
+    turn = max(np.linalg.norm(d.site(f"tip{i}").xmat - d.site(f"up{i}").xmat) for i in range(m.neq))
+    if gap > HOME_GAP_MM or turn > HOME_GAP_MM * 1e-3:  # rad ≈ mm over a metre
+        raise ValueError(f"MJCF home pose leaves a leg loop open: {gap:.2e} mm, {turn:.2e} rad")
     return m

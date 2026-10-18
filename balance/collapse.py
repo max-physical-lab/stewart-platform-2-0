@@ -35,9 +35,9 @@ def put(plant: Plant, at: dict) -> None:
     if any(dv.enabled for dv in plant.drives):
         raise ValueError("place only an unpowered plant: an enabled drive holds its own target")
     m, qpos = plant.m, plant.d.qpos.copy()
-    for i, q in enumerate(at["q"]):
-        for k, j in enumerate(("A", "Rc", "R1")):
-            qpos[m.joint(f"{j}{i}").qposadr[0]] = q[k]
+    for i, q in enumerate(at["q"]):  # every leg joint (the gimbal's too: the welds closed)
+        for k, j in enumerate(plant.rig["legs"][i]["joints"]):
+            qpos[m.joint(f"{j['name']}{i}").qposadr[0]] = q[k]
     R, t = np.reshape(at["Tp"]["R"], (3, 3)), np.asarray(at["Tp"]["t"], float)
     quat = np.zeros(4)
     mujoco.mju_mat2Quat(quat, R.ravel())

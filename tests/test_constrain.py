@@ -11,8 +11,6 @@ import mujoco
 import numpy as np
 import pytest
 
-from balance.riders import Riders, pose
-
 LIMIT = mujoco.mjtConstraint.mjCNSTR_LIMIT_JOINT
 SETTLE_S = 3.0
 
@@ -29,9 +27,7 @@ def settle(m, crank_deg) -> mujoco.MjData:
     m.opt.gravity[:] = 0
     try:
         d.ctrl[:] = np.radians(crank_deg)
-        riders = Riders(m)
         for _ in range(int(SETTLE_S / m.opt.timestep)):
-            pose(m, d, riders)  # the riders where this state has them, before it is collided
             mujoco.mj_step(m, d)
     finally:
         m.opt.gravity[:] = saved
@@ -51,7 +47,7 @@ def test_the_model_is_constrained_by_the_current_motion_space(mjcf_path, motion_
 def test_joint_ranges_are_the_swept_table(model, joint_limits_json):
     ranged = 0
     for leg, rows in enumerate(joint_limits_json["table"]):
-        for row in rows[:3]:  # the MJCF leg joints: A, Rc, R1
+        for row in rows:  # every leg joint, the gimbal's included
             j = model.joint(f"{row['joint']}{leg}")
             if not (row["min"] or row["max"]):
                 assert not model.jnt_limited[j.id], j.name
@@ -60,7 +56,7 @@ def test_joint_ranges_are_the_swept_table(model, joint_limits_json):
             hi = math.radians(row["max"]["q"]) if row["max"] else math.pi
             assert model.jnt_limited[j.id] and np.allclose(j.range, [lo, hi], atol=1e-12), j.name
             ranged += 1
-    assert ranged == 6  # R1 of every leg, one side each
+    assert ranged == 12  # R1 of every leg (one side) and R2 (both sides)
 
 
 def test_servo_ctrlrange_is_the_crank_envelope(model, motion_space_json):
