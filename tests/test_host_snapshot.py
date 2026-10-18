@@ -68,12 +68,22 @@ def test_another_builds_snapshot_boots_cold(rig_json, tmp_path, monkeypatch):
 
 
 async def _until(ws, pred, timeout=60.0) -> dict:
-    """The first message for which pred holds (a deadline: a test that waits fails, it does not hang)."""
+    """The first message for which pred holds (a deadline: a test that waits fails, it does not hang,
+    and says what it saw: every message but frames, and the last frame's power and sim clock)."""
+    seen, last = [], None
+
     async def go():
+        nonlocal last
         while not pred(m := json.loads((await ws.receive()).data)):
-            pass
+            if m["type"] == "frame":
+                last = (m["host"]["power"], m["sim"]["t"])
+            else:
+                seen.append(m)
         return m
-    return await asyncio.wait_for(go(), timeout)
+    try:
+        return await asyncio.wait_for(go(), timeout)
+    except TimeoutError:
+        raise AssertionError(f"not within {timeout} s; messages {seen}; last frame (power, t) {last}") from None
 
 
 def _frame(pred):
