@@ -174,7 +174,8 @@ def least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early, rr):
             if low >= base:
                 continue
         if leaves:
-            best = min(best, low)
+            if best == best and not low >= best:  # NaN too, and kept: no bound, so no pass
+                best = low
             if early:
                 return best
             continue

@@ -237,3 +237,5 @@
 | 259 | ![](259-machine-sim-sway-torque.png) | `npm run sim -- sway:rate=800,skew=1` 改走 `mech/sim.py`（主機腳本跑在模擬機器上：MuJoCo plant、時脈化驅動器、G474、USB；felix 1653823），每 1 ms 的轉矩包絡（逐 plant 步讀）：抖動到 ±0.3 N·m、峰值碰到 0.38 上限，JS 剛體模型同情境 0.140。拆解（mechanics.md §4 第 2 點）：驅動器 0.995 ms tick 對 1.25 ms F5 的拍頻 + USB 抖動；把兩者拿掉，plant 與 JS 的誤差同到 1 %、峰值轉矩 2 %（sway）／9 %（fast） |
 | 260 | ![](260-machine-sim-fast-torque.png) | 同上，fast（z 15 mm、roll 8°、3 Hz）：抖動整段頂到 ±0.38 N·m（驅動負載 1.0），姿態誤差最大 2.02 mm（JS 1.18） |
 | 261 | ![](261-felix-move-from-collapse-merged.jpg) | 816f47a（move-fix + 手機版面 + step-kernel 合併後部署 felix）：冷開機塌在 z −50.3，Enable → Move → Home → Go：arrived，T 545 ms，碰撞檢查 clearance > margin everywhere；頂欄 1.0×（max 2.4×，felix 同時跑測試套件） |
+| 262 | ![](262-walls-bands-at-home.jpg) | Stream 在 home，主機回 ranges（oscar 首次約 14 s：含子行程啟動與 JIT；之後約 5 s）：每根滑桿畫出牆內區（綠）、離牆 2 mm／1° 的軟限區（琥珀）、牆外斜線；z、yaw 的牆在軌道外，整條綠、無軟限區（`why` 為 null 即畫到軌道端，不畫琥珀） |
+| 263 | ![](263-walls-roll-clamped-at-wall.jpg) | 把 roll 拉到 −30°：本地夾在牆 −17.89°（`band.clamp` 向內取到 0.01），平台停在牆上；放開後重新要 ranges：roll 的下界就是目前值、y 只剩 ≥ 0（roll 的牆與 y 耦合）。數字框寬度只顯示 `-17.` 是既有樣式 |

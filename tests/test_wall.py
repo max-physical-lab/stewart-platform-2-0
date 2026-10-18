@@ -1,0 +1,110 @@
+"""The one wall (space/project.py, space/probe.py fast): the fast mesh test
+is an inner side of the mesh test, its walks stop at or before the mesh
+wall, never in contact, and its verdict is the pose's alone."""
+
+import json
+
+import numpy as np
+import pytest
+
+from space.scene import ASSETS
+from space.space import FAST
+from space.wall import RHO, rays
+from twin.space import Space
+
+HOME = np.array(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
+RAYS = rays(6, 11)  # directions on the [mm, deg·ρ] sphere
+REACH = 260.0
+
+
+@pytest.fixture(scope="module")
+def space():
+    return Space()
+
+
+def _walk(s, to, meshes):
+    s.reset()
+    assert s.check(HOME, meshes=False) is None
+    return s.segment(to, meshes=meshes)
+
+
+@pytest.fixture(scope="module")
+def stops(space):
+    """Each ray's fast stop and the mesh walk's u on it."""
+    out = []
+    for d in RAYS:
+        to = HOME + REACH * d
+        f = _walk(space, to, FAST)
+        m = _walk(space, to, True)
+        out.append((to, f, m))
+    return out
+
+
+def test_the_fast_walk_stops_at_or_before_the_mesh_wall_never_in_contact(space, stops):
+    for to, f, m in stops:
+        assert f.u <= m.u + 0.02 / np.abs(to - HOME).max(), (to, f.stop, m.stop)  # the mesh walk backs 0.01 off a reach
+        _walk(space, f.pose, FAST)  # the platform at the fast stop, on its branch
+        assert space.check(f.pose, meshes=True) is None  # the mesh test takes it, the error ball too
+        rep = space.report(f.pose)
+        assert "reach" not in rep and not rep["joints"]
+        assert all(p["d"] >= space.margin or (p["d"] > 0 and "legs/leg_" in p["a"] and p["a"][:11] == p["b"][:11])
+                   for p in rep["pairs"]), rep["pairs"]  # clear by the margin (a leg's own parts: not touching)
+
+
+def test_poses_around_the_fast_wall_it_passes_the_meshes_pass(space, stops):
+    rng = np.random.default_rng(3)
+    for to, f, _ in stops:
+        for _ in range(6):  # the boundary's neighbourhood, both sides
+            x = f.pose + rng.normal(0, 1, 6) * np.r_[0.6, 0.6, 0.6, 0.6 / RHO, 0.6 / RHO, 0.6 / RHO]
+            w = _walk(space, x, FAST)
+            if w.stop is None:  # reached on the fast wall: the mesh test takes it
+                assert space.check(x, meshes=True) is None, x
+
+
+def test_a_fast_verdict_is_the_poses_alone(space, stops):
+    fresh = Space()  # same engine, a platform that walked nowhere
+    for to, f, _ in stops:
+        for u in (0.999, 1.0, 1.001):
+            x = HOME + u * (f.pose - HOME)
+            a = _walk(space, x, FAST).stop is None
+            fresh.reset()
+            fresh.check(HOME, meshes=False)
+            b = fresh.segment(x, meshes=FAST).stop is None
+            assert a == b, x
+
+
+def test_the_kinematic_gate_admitted_a_rod_in_its_motor_block_the_fast_one_stops_short(space):
+    to = [0, 0, 30, -40, 0, 0]  # roll from home: the kinematic walk stops at an R1 limit, -27.9°
+    k = _walk(space, to, False)
+    assert k.pose[3] < -27 and "R1 limit" in k.stop["text"]
+    pairs = space.report(k.pose)["pairs"]
+    assert any(p["d"] < -2 and "motor_block" in p["a"] and p["b"].endswith("rod/rod") for p in pairs)  # 2.7 mm deep
+    f = _walk(space, to, FAST)
+    assert -20 < f.pose[3] < -15 and f.stop["type"] == "bound", f.stop  # the clamps, near -17.9°
+
+
+@pytest.mark.parametrize("k, end, wall", [(3, -40, -17.9), (1, -80, -34.7)])  # phase 1's two examples
+def test_from_home_the_stream_stops_at_or_inside_the_mesh_wall(space, k, end, wall):
+    to = HOME.copy()
+    to[k] = end
+    f, m = _walk(space, to, FAST), _walk(space, to, True)
+    tol = 0.02  # the walks' bisection (TOL 0.01) and the mesh walk's back-off
+    assert f.pose[k] >= m.pose[k] - tol and f.pose[k] >= wall - tol, (f.pose[k], m.pose[k])
+
+
+# phase 2 on felix (seed 2): rays whose fast stop the mesh test refused — the fast
+# slab's Gilbert axis (REFINE) clears what the mesh test's own axis did not
+REFUSED = [[0.057032, -0.157697, -0.124609, -0.281329, 0.207379, 0.131841],  # L0 motor_block × end_plate
+           [-0.611887, 0.368768, 0.338164, -0.177074, 0.01917, 0.151747]]  # L4 × L5 rod_yoke clamps
+
+
+@pytest.mark.parametrize("d", REFUSED)
+def test_the_mesh_test_passes_what_the_fast_one_passed(space, d):
+    f = _walk(space, HOME + 260 * np.array(d), FAST)
+    assert f.stop is not None
+    fresh = Space(space.srv)
+    try:
+        fresh.reset()
+        assert fresh.check(f.pose, meshes=True) is None
+    finally:
+        fresh.close()
