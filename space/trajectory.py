@@ -9,8 +9,9 @@ Walker.run(samples, …) takes a run of the model, per sample its plate pose
 and each leg's lower joints as the model has them (MJCF qpos = space q), so
 a leg is where the model put it, on whichever crank branch, closed within
 the model's softness (no IK: near a stretched leg the crank angle is ill-
-conditioned); the upper gimbal (lumped into rod and plate there) nearest the
-previous sample's, the first's walked from zero. Per sample its hits: a pair
+conditioned); the upper gimbal solved from them (the model's own Rr, R2,
+R3, within its softness) nearest the previous sample's, the first's walked
+from zero. Per sample its hits: a pair
 of parts closer than the margin, {a, b, kind, d} (d mm; 0: they intersect),
 or a joint past its swept table (joint_limits.json), {kind: 'joint', joint,
 leg, qDeg, limitDeg, a, b}: the pairs one joint alone moves are decided by

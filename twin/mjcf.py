@@ -37,7 +37,6 @@ from .mass import MM, combine, density, solid_props
 from . import proxies
 
 CHAIN = [("crank", 0), ("crank_yoke", 1), ("rod", 2), ("rod_yoke", 3), ("fork", 4), ("mount", 5)]
-LUMP: dict = {}  # kin body -> MJCF body: none since the gimbal's bodies are native (balance/contacts.py reads it)
 TIMESTEP = 5e-4
 KP, KV = 30.0, 0.5  # N·m/rad, N·m·s/rad at the crank: placeholder servo
 DAMPING = {"A": 0.02, "passive": 1e-4}  # N·m·s/rad, placeholder

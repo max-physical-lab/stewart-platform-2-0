@@ -22,10 +22,10 @@ Then it releases again with those pairs, until a pass adds none (a
 fixed point): declared are the pairs whose meshes meet in these collapses.
 A run is cut at its first state where two parts intersect whose proxies (or
 the pieces of one that cover them) the model did not pair: it let them pass,
-so what follows is not the machine's. R1 is the model's own stop (its range); the collider
-judges it by its swept table.
+so what follows is not the machine's. R1 and R2 are the model's own stops (their
+ranges, twin/constrain.py); the collider judges them by its swept table.
 The collider places the parts where the plant has them (its plate pose and
-each leg's A, Rc, R1; the lumped gimbals solved), on whichever crank branch.
+each leg's A, Rc, R1; the gimbal solved from them), on whichever crank branch.
 Refuses: parts that meet with no proxy covering one (add a rule in
 twin/proxies.py), a joint the model does not limit past its table, and a
 collapse whose loops open (GAP_MM). A collapse need not come to rest: with
@@ -51,20 +51,19 @@ import numpy as np
 
 from space.limits import Limits
 from space.trajectory import Walker, place
-from twin.mjcf import LUMP, check
+from twin.mjcf import check
 from twin.proxies import covering, declare, pieces
 from twin.space import Space
 
 from .collapse import release
 from .kin import pose_of, pose_rotation
 from .plant import ASSETS, MM
-from .riders import Riders, pose
 
 MEET = 0.5  # mm: parts this close meet (balance/collapse.PATH: a contact between two samples);
 # not the motion space's 1.5 mm clearance, which a collapse starting at its edge begins inside
-ENFORCED = ["R1"]  # joints the model limits itself (twin/constrain.py)
+ENFORCED = ["R1", "R2"]  # joints the model limits itself (twin/constrain.py)
 GAP_MM = 1.0  # a leg's loop open wider than this: the model came apart, not a collapse (an impact
-# at collapse speed opens the soft connect by about v·τ: 0.5 m/s × 2 ms = 0.5 mm, closed again in ~50 ms)
+# at collapse speed opens the soft weld by about v·τ: 0.5 m/s × 2 ms = 0.5 mm, closed again in ~50 ms)
 T_MAX = 3.0  # s for a collapse to come to rest
 PASSES = 8
 WORKERS = min(8, os.cpu_count() or 1)
@@ -131,9 +130,8 @@ def _body(rig: dict, ids: dict) -> dict:
     by_id = {pid: name for name, pid in ids.items()}
     for g in rig["legs"]:
         for kin, pids in g["bodies"].items():
-            mj = LUMP.get(kin, kin)
             for pid in pids:
-                out[by_id[pid]] = "plate" if mj == "plate" else f"{mj}{g['index']}"
+                out[by_id[pid]] = f"{kin}{g['index']}"
     return out
 
 
@@ -145,7 +143,7 @@ def _run(job) -> dict:
             "qpos": f.qpos}
 
 
-def _proxies(m, d, riders, qpos, pa: str, pb: str) -> set:
+def _proxies(m, d, qpos, pa: str, pb: str) -> set:
     """The proxy pairs (geom names) for parts covered by pa and pb that meet
     at this state: the two geoms, or the pieces of a proxy in pieces within
     MEET of the other's (at least the closest)."""
@@ -154,7 +152,7 @@ def _proxies(m, d, riders, qpos, pa: str, pb: str) -> set:
     if len(A) == len(B) == 1:
         return {tuple(sorted((A[0], B[0])))}
     d.qpos[:] = qpos
-    pose(m, d, riders)
+    mujoco.mj_kinematics(m, d)
     far, fr = 10 * MEET * MM, np.zeros(6)
     dist = {(a, b): mujoco.mj_geomDistance(m, d, m.geom(a).id, m.geom(b).id, far, fr) for a in A for b in B}
     near = max(MEET * MM, min(dist.values())) + 1e-5  # 0.01 mm: float32 meshes
@@ -205,7 +203,7 @@ def survey(xml: str, log=print) -> tuple[set, list]:
         for n in range(PASSES):
             tmp.write_text(declare(xml, pairs))
             m = mujoco.MjModel.from_xml_path(str(tmp))
-            d, riders = mujoco.MjData(m), Riders(m)
+            d = mujoco.MjData(m)
             with ProcessPoolExecutor(WORKERS, mp_context=get_context("spawn")) as ex:
                 falls = list(ex.map(_run, [(tmp, legs, at) for (_, _, legs), at in zip(jobs, ats)]))
             stems = {tuple(sorted(g.split(".")[0] for g in p)) for p in pairs}  # a piece's stem: its proxy
@@ -225,12 +223,12 @@ def survey(xml: str, log=print) -> tuple[set, list]:
                                 raise RuntimeError(f"{name}: {h['joint']}{h['leg']} past its table, {h['qDeg']:.1f}° ({h['a']} × {h['b']})")
                             continue
                         if body[h["a"]] == body[h["b"]]:
-                            continue  # one rigid MJCF body: their joint (Rr, R3) is free
+                            continue  # one rigid MJCF body
                         pa, pb = covering(h["a"]), covering(h["b"])
                         if not (pa and pb):
                             missing.setdefault((h["a"], h["b"]), f"{name}, {h['d']:.2f} mm")
                         else:
-                            prs = _proxies(m, d, riders, qpos, pa, pb)
+                            prs = _proxies(m, d, qpos, pa, pb)
                             for pr in prs - pairs:
                                 new.setdefault(pr, f"{name}, t {t:.2f} s: {h['a']} × {h['b']} {h['d']:.2f} mm")
                             passed |= h["d"] == 0 and not prs <= pairs

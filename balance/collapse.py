@@ -53,7 +53,7 @@ class Fall:
     poses: list = field(default_factory=list)  # platform pose [mm, deg] at each sample
     cranks: list = field(default_factory=list)  # crank angles (deg, web/kin q[0])
     lows: list = field(default_factory=list)  # each leg's [A, Rc, R1] (rad, MJCF qpos = web/kin q)
-    gaps: list = field(default_factory=list)  # mm: the widest any leg's loop (its connect) is open
+    gaps: list = field(default_factory=list)  # mm: the widest any leg's loop (its weld) is open
     qpos: list = field(default_factory=list)  # the model's state (MJCF qpos)
     rest: bool = False  # came to rest before t_max
 
