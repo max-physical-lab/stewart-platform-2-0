@@ -1,8 +1,9 @@
 """The plant (balance/plant.py) against independent references (balance/validate.py).
 
-Platform: the JS sim fed the same F5 stream moves the same way, to well
-under its own tracking error (~0.5 mm in sway). Ball: analytic rolling, the
-restitution it was given, and rest. Needs the built assets and node.
+Platform: the rigid model (mech/rigid.py, web/sim's in Python) fed the same
+F5 stream moves the same way, to well under its own tracking error (~0.5 mm
+in sway). Ball: analytic rolling, the restitution it was given, and rest.
+Needs the built assets.
 """
 
 import numpy as np
@@ -23,7 +24,7 @@ FLOOR = [0.02] * 3 + [0.01] * 3  # mm, deg: axes a scenario barely moves
 
 
 @pytest.mark.parametrize("scenario", SCENARIOS)
-def test_plant_moves_as_the_js_sim(scenario, rig_json):
+def test_plant_moves_as_the_rigid_model(scenario, rig_json):
     r = cross_check(scenario)
     for what, part in (("scenario", r), ("approach", r["approach"])):  # about home; the way there from zero
         for k, (err, amp) in enumerate(zip(part["err_max"], part["amp"])):

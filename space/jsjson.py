@@ -91,3 +91,25 @@ def fixed(x: float, d: int) -> str:
     if x == 0:
         return f"{0:.{d}f}"
     return f"{Decimal(float(x)).quantize(Decimal(1).scaleb(-d), rounding=ROUND_HALF_UP):f}"
+
+
+def hypot(*xs) -> float:
+    """Math.hypot as V8 computes it (scaled by the largest, Kahan-summed): C's
+    hypot can differ in the last bits, and a built value the JS printed
+    (a study's spec, its hash) must come out the same."""
+    a = [abs(float(x)) for x in xs]
+    if any(math.isinf(x) for x in a):  # V8's order: an infinity wins over a NaN
+        return math.inf
+    if any(math.isnan(x) for x in a):
+        return math.nan
+    m = max(a, default=0.0)
+    if m == 0:
+        return 0.0
+    s = c = 0.0
+    for x in a:
+        n = x / m
+        y = n * n - c
+        t = s + y
+        c = (t - s) - y
+        s = t
+    return math.sqrt(s) * m

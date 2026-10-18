@@ -26,8 +26,9 @@ Fitted on the bench steps (vFOC 3000 mA, [1024,10,0,0]): the bare rotor's
 J ≈ 2.3·J0, caps 500 / 1000 RPM, 2–180°), which bracket the machine's motor
 side (≈ 1.3·J0), and both loads' F5 sine streams (250 Hz, 1–30 Hz: the way
 the machine drives it); FF and ACC on the acc = 240 steps. Held out: the
-acc-limited stream, the n = 2/4 coin loads, F6 runs (mech/servo_score.py). Writes web/assets/servo.json (params + a parity trace that the JS
-model in web/sim/servo.js must reproduce).
+acc-limited stream, the n = 2/4 coin loads, F6 runs (mech/servo_score.py).
+Writes web/assets/servo.json (params + a parity trace that
+balance/servo.py must reproduce: tests/test_mech_physics.py).
 
     uv run python -m mech.servo_fit [results_dir]
 """
@@ -88,7 +89,7 @@ def simulate(p: dict, cmds: list, t_end: float, theta0: float, j_ratio: float = 
 
 
 @njit(cache=True)
-def _run(par, c, t_end, theta0, j_ratio):  # the model step by step (web/sim/servo.js, balance/servo.py)
+def _run(par, c, t_end, theta0, j_ratio):  # the model step by step (balance/servo.py)
     td, kp, kv, ff, acc, amax, pacc, pbrk = par[0], par[1], par[2], par[3], par[4], par[5], par[6], par[7]
     n = int(t_end / DT) + 1
     th, om, r, rd = theta0, 0.0, theta0, 0.0

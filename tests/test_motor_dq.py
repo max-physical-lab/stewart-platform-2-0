@@ -54,4 +54,4 @@ def test_the_machine_runs_the_dq_ceiling_at_24_v(servo):
     assert ceiling(q, 1.0, 1250 * RPM) > 1.8 * ceiling(p, 1.0, 1250 * RPM)
     assert ceiling(q, 1.0, 0.0) == p["amax"] == ceiling(q, -1.0, 0.0)
     assert MACHINE_VDC == 24.0 and Plant(None).servo_p["vdc"] == 24.0  # the user's decision, 2026-10-19
-    assert "dq" not in Plant(None, vdc=None).servo_p  # the bench's fitted ceiling (the JS sim's)
+    assert "dq" not in Plant(None, vdc=None).servo_p  # the bench's fitted ceiling (the recorded JS's)

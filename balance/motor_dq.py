@@ -27,7 +27,7 @@ did not see come out ~36 % low (regeneration is not this model's), so the
 braking ceiling keeps the fitted pbrk and borrows only the model's voltage
 sensitivity. The plant and the host run this ceiling at the machine's
 24 V (balance/servo.py with_vdc, MACHINE_VDC); `Plant(vdc=None)` keeps the
-fitted P/|ω| (the JS sim's). The bench's real supply is unrecorded: it
+fitted P/|ω| (the rigid model's recorded JS parity). The bench's real supply is unrecorded: it
 would settle the inference (servo42d-model.md).
 """
 

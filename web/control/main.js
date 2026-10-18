@@ -23,7 +23,7 @@
 import { boot } from '../boot.js';
 import { makeBall } from '../ball.js';
 import { makeBar } from './bar.js';
-import { centerBetweenDocks, orbit } from './camera.js';
+import { frameIn, orbit } from './camera.js';
 import { makeCatch } from './catch/view.js';
 import { makeFeed } from './chart/timechart.js';
 import { makeGhost } from './ghost.js';
@@ -43,6 +43,7 @@ import { adopter, leader, pending } from './sync.js';
 import { progress, status } from './status.js';
 import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
+import { phoneShell } from './win/phone.js';
 
 const MODES = ['idle', 'script', 'stream', 'move', 'balance']; // idle: no mode (the host holds; the machine may be off)
 const RPM = 60 / (2 * Math.PI);
@@ -142,9 +143,11 @@ function build(app, link, first) {
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button,
   });
   document.body.append(pause.badge);
-  centerBetweenDocks(app.v, null, null, null); // no docks: the windows float over a centered view
   viewCube(app.v, camera); // bottom right
   desk.ready();
+  let refit = () => {};
+  const phone = phoneShell({ desk: document.querySelector('.desk'), bar: bar.root, onCover: () => refit() });
+  refit = frameIn(app.v, phone.cover); // a phone: the part its windows leave; else centered under them
 
   return {
     hello(m) { // every (re)connect: the session may be new, or another page's
@@ -210,7 +213,7 @@ function build(app, link, first) {
       drives.update(load);
       tracking.update(toGoal, lag, toDeg, lagDeg);
       eye.update(host);
-      move.progress(host.move, !!host.certifying?.move);
+      move.progress(host.move, host.certifying?.move ? host.certifying : null);
       script.frame(f);
     },
     planned: (p) => move.planned(p), // this page's Go

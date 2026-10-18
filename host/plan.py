@@ -194,6 +194,38 @@ def plan_move(dyn: Dynamics, rate: float, start, end, speed: float = 1.0) -> Pla
     return Plan(a, b, Tmin / speed, Tmin, binding)
 
 
+class Path:
+    """Plans through waypoints, one after another, at rest at each (a way out from a rest
+    outside the motion space: host/safety.py, host/escape.py): a Plan's interface."""
+
+    def __init__(self, plans: list[Plan]):
+        self.plans = plans
+        self.start, self.end = plans[0].start, plans[-1].end
+        self.T, self.Tmin = sum(p.T for p in plans), sum(p.Tmin for p in plans)
+        self.binding = max(plans, key=lambda p: p.Tmin).binding
+
+    def _at(self, t: float) -> tuple[Plan, float]:
+        for p in self.plans[:-1]:
+            if t < p.T:
+                return p, t
+            t -= p.T
+        return self.plans[-1], t
+
+    def __call__(self, t: float) -> np.ndarray:
+        p, s = self._at(t)
+        return p(min(s, p.T))
+
+    def rate(self, t: float) -> np.ndarray:
+        p, s = self._at(t)
+        return p.rate(s)
+
+
+def plan_path(dyn: Dynamics, rate: float, points, speed: float = 1.0) -> Plan | Path:
+    """Minimum-jerk moves through `points` (the certified waypoints, start first), at rest at each."""
+    plans = [plan_move(dyn, rate, a, b, speed) for a, b in zip(points[:-1], points[1:])]
+    return plans[0] if len(plans) == 1 else Path(plans)
+
+
 @dataclass(frozen=True)
 class Local:
     """The budget at one pose: J crank rate per pose rate, A motor acceleration

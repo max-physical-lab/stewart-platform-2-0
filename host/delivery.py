@@ -90,7 +90,7 @@ def ripple(phase: float | None, seed: int = 1, live: bool = True) -> np.ndarray:
     clocks, tim = machine_clocks(rng)
     if phase is not None:
         tim = (tim[0], phase * FW_TICK)
-    p = Plant(None, clocks=clocks if live else None)
+    p = Plant(None, clocks=clocks if live else None, fast=False)  # the Python step: every step recorded (same bits)
     m = SimMachine(p, speed=F5_RPM, tim=tim) if live else SimMachine(p, speed=F5_RPM)
     host = Host(p.rig, RATE)
     link = usb.Link(np.random.default_rng(rng.integers(2**63)), (tim[0], p.t + tim[1]), m.status()) if live else None

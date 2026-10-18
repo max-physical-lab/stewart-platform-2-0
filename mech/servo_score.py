@@ -3,8 +3,8 @@
     uv run python -m mech.servo_score [servo.json …] [--json out.json]
 
 Each servo.json (default web/assets/servo.json, the live sim's) is run
-through mech/servo_fit.simulate — the model balance/servo.py and
-web/sim/servo.js are pinned to — with the bench's own command streams, on
+through mech/servo_fit.simulate — the model balance/servo.py is
+pinned to — with the bench's own command streams, on
 the bench's inertia (J/J0: no-load rotor 1; printed load n coins a side
 J_b + 2n·J_coin, mech/servo_bench.py). All vFOC 3000 mA, PID [1024,10,0,0]
 (the machine's setting):

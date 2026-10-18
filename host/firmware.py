@@ -38,6 +38,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from balance.can import buses
+from balance.canbank import BusBank, F5Frame
 from balance.drive import REENABLE
 
 from .fwboot import STEPS, Boot
@@ -95,7 +96,9 @@ class G474(Boot, Reads, Power):
         self.quiet = np.full(n, -np.inf)  # lumped: no read before this (a 0x92 in flight)
         self.enabled, self.tripped = np.zeros(n, bool), np.zeros(n, bool)  # as last read (0x3A, 0x3E)
         clocked = all(dv.clock for dv in plant.drives)
-        self.bus = buses() if clocked else None
+        bank = getattr(plant, "bank", None)  # drives as arrays: F5s on the wire as data its kernel delivers
+        self.bus = (buses() if bank is None else BusBank(bank).views) if clocked else None
+        self.banked = clocked and bank is not None
         self.wire = {leg: b for b in self.bus for leg in b.legs} if clocked else {}
         self.asked = np.full(n, np.nan)  # t a request went out, unanswered (C2)
         self.epoch = np.zeros(n, int)  # 0x92s and 0x3Ds sent: a reply from before one is stale
@@ -126,7 +129,7 @@ class G474(Boot, Reads, Power):
 
     def _f5(self, i: int, x: float) -> None:
         dv = self.p.drives[i]
-        self._tx(i, 8, lambda ta: dv.f5(ta, x, self.speed, self.acc))
+        self._tx(i, 8, F5Frame(i, dv, x, self.speed, self.acc))
 
     def _f5_all(self) -> None:
         for i in range(self.p.n):
@@ -170,6 +173,9 @@ class G474(Boot, Reads, Power):
         return s - k + next((o for o in self.slots if o > k), every + self.slots[0])
 
     def _rewake(self) -> None:
+        self.wake = self._next_wake()
+
+    def _next_wake(self) -> float:
         """The first time anything of the firmware's own can be due (wire
         arrivals are the buses'): the timer or the heartbeat, a timed step,
         a request given up on, a silent host, the boot's start."""
@@ -182,11 +188,11 @@ class G474(Boot, Reads, Power):
             w = min(w, self.due[0][0])
         if self.state == "on":
             w = min(w, self.usb_t + USB_FAULT)
-        if not np.isnan(self.asked).all():
-            w = min(w, float(np.nanmin(self.asked)) + NO_REPLY)
+        if not math.isnan(a := self._amin()):
+            w = min(w, a + NO_REPLY)
         if self.state == "booting" and not self.boot_sent:
             w = p.t
-        self.wake = w
+        return w
 
     # ---- one plant step ----
     def step(self) -> None:
@@ -200,6 +206,24 @@ class G474(Boot, Reads, Power):
             self.slot_s = self._next_slot(p.s)
             self._slots()
             self._rewake()
+
+    def idle_until(self) -> tuple[float, int, tuple | None]:
+        """(t, s, fw): `step` does nothing but the plant step on a step before t (its wake, a frame
+        due off a bus) that ends before step s (the next read slot). Banked buses (fw: the plant
+        kernel's firmware limits, balance/stepper.py): t leaves the wake and the buses to the kernel,
+        which delivers the F5s due when nothing else is (as _events would) and rewakes; idled(wake)."""
+        if not self.banked:
+            return min([self.wake, *(b.next for b in self.bus or ())]), self.slot_s, None
+        return math.inf, self.slot_s, (self.wake, self._next_wake(), self._amin(), NO_REPLY,
+                                       self.usb_t if self.state == "on" else math.nan, USB_FAULT)
+
+    def _amin(self) -> float:
+        """The oldest request still unanswered (nan: none); in Python (a call per batch of steps)."""
+        return min((a for a in self.asked.tolist() if a == a), default=math.nan)
+
+    def idled(self, wake: float) -> None:
+        """The kernel's steps are over: its wake (a delivery rewoke it)."""
+        self.wake = wake
 
     def _events(self, t: float) -> None:
         p = self.p

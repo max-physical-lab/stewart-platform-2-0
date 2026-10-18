@@ -89,7 +89,7 @@ def fixed() -> dict:
     p_brk = float(np.mean([r["P"] for r in tw4 if r["kind"] == "down"]))
     tw0 = speed_torque(0, jb)
     return {
-        # j0 in whole g·cm² (±40 from the part's split); web/sim/params.js carries the same number
+        # j0 in whole g·cm² (±40 from the part's split); mech/model.py ASSUMED carries the same number
         "j0": float(round(jb - md["J_part"])), "j_b": jb, "j_part": md["J_part"], "j_coin": jc,
         "tau_max": tau_max, "p_acc_W": p_acc, "p_brk_W": p_brk,
         "evidence": {

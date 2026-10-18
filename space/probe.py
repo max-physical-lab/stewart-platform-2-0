@@ -34,13 +34,15 @@ REACH = 3.0  # mm: a distance query looks this far past the need, so a pair well
 class Probe:
     def __init__(self, collider):
         C = self.C = collider
+        if getattr(C, "_moved", False):  # its bounds (drift.py, bolted_hit) take a part's slot transform as its mesh's
+            raise ValueError("Probe: a collider with rest transforms (a design variant) is not supported; use check()")
         self.drift = Drift(C)
         n = len(C.pairs)  # per pair, remembered: d (or a lower bound on it), an axis fixed in i's CAD
         self.seen_d = np.full(n, np.nan)  # frame (nan: none), k's placement in i's frame then
         self.seen_ax = np.full((n, 3), np.nan)
         self.seen_R, self.seen_t = np.zeros((n, 3, 3)), np.zeros((n, 3))
         self.culprit = -1  # the pair that hit last: tried first (a bisection keeps hitting it)
-        self._bolted = {}
+        self._bolted, self._among = {}, {}
         self.c_whole, self.r_whole = self.drift.c_whole, self.drift.r_whole
 
     def hit(self, n, R, t, state, tf, base):
@@ -138,8 +140,11 @@ class Probe:
             return fixed
         D = self.drift.at(state, [C.placement.pose_state(r) for r in err["ball"]], err["ratio"]) if err else None
         R, t = C.placed(state)
-        tabled = (C.joint >= 0) | (C.partner & partners) if limits is not None else np.zeros(len(C.pairs), bool)
-        cand = C.candidates(R, t, margin, pad=D.pad if D else None, among=np.flatnonzero(~C.mount & ~tabled))
+        key = (limits is not None, partners)  # the pairs the meshes decide
+        if key not in self._among:
+            tabled = (C.joint >= 0) | (C.partner & partners) if limits is not None else np.zeros(len(C.pairs), bool)
+            self._among[key] = np.flatnonzero(~C.mount & ~tabled)
+        cand = C.candidates(R, t, margin, pad=D.pad if D else None, among=self._among[key])
         tf = C._transforms(R, t, cand)
         order = cand  # pair order: the stop reported
         if D is not None:  # the cheapest certificate, for every pair at once: clear by its memory

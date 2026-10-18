@@ -32,6 +32,7 @@ class Scene:
     meshes: dict  # part id -> Mesh
     catalog: dict
     rig: dict
+    rest: dict | None = None  # part id -> (R 3×3, t 3): a rigid move of its mesh into CAD (design variants)
 
 
 def _accessor(gltf: dict, binary: memoryview, k: int) -> np.ndarray:

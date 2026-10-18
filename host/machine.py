@@ -122,6 +122,13 @@ class SimMachine:
     def step(self) -> None:
         self.fw.step()
 
+    def idle_until(self) -> tuple:
+        """host/firmware.py G474.idle_until; then idled(wake)."""
+        return self.fw.idle_until()
+
+    def idled(self, wake: float) -> None:
+        self.fw.idled(wake)
+
 
 def calibrate(plant: Plant, land, zero=None) -> Calibration:
     """The factory calibration (controller-g474.md §6 step 3), done once per

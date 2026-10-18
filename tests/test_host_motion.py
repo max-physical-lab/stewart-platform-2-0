@@ -1,8 +1,8 @@
 """Host motion (host/dynamics.py, plan.py, setpoint.py, motion.py) against
-web/sim/dynamics.js and the simulated machine."""
+the rigid model's dynamics (mech/dynamics.py, web/sim/dynamics.js in Python)
+and the simulated machine."""
 
 import json
-import subprocess
 
 import numpy as np
 import pytest
@@ -20,7 +20,10 @@ from host.plan import RPM_MAX, TORQUE_SHARE, StreamBudget, budget, catch_up, min
 from host.runner import Runner
 from host.setpoint import StreamFilter
 from host.usb import Link
-from tests.conftest import ROOT
+from mech.dynamics import Dynamics as RigidDynamics
+from mech.model import mech_model
+from space.platform import Platform
+from space.scene import load_scene
 
 RATE = 800
 FROM, TO = np.zeros(6), np.array([15, -10, 12, 8, -5, 10.0])
@@ -31,19 +34,21 @@ def dyn(rig_json) -> Dynamics:
     return Dynamics(rig_json)
 
 
-def test_dynamics_match_the_js_model(dyn):
+def test_dynamics_match_the_rigid_model(dyn):
     # independent derivations: MuJoCo's tree reduced through the welds vs body
-    # Jacobians by finite differences through the IK (web/sim/dynamics.js); both
+    # Jacobians by finite differences through the IK (mech/dynamics.py); both
     # move every body, the gimbal's yoke and fork on their own joints. Measured:
     # M ≤ 1.2e-3, g, h ≤ 2.7e-3 (the masses: B-rep vs mesh volumes, < 5e-3 a
     # body, tests/test_balance_parts.py); the lumped MJCF (yoke on the rod, fork
     # on the plate: no spin) was 12 % off in h at yaw −30°
     cases = [[[0] * 6, None], [TO.tolist(), [1, -2, 0.5, 3, -1, 2]], [[0, 0, 20, 0, 0, 0], [2] * 6],
              [[10, 5, 0, -10, 12, -30], [-2, 1, 0, 2, 1, -1]]]
-    out = subprocess.run(["node", str(ROOT / "tests" / "dyn_model.mjs"), json.dumps(cases)],
-                         capture_output=True, text=True)
-    assert not out.returncode, out.stderr
-    for (pose, qd), js in zip(cases, json.loads(out.stdout)):
+    s = load_scene()
+    mech = mech_model(s.meshes, s.catalog, s.rig)
+    for pose, qd in cases:
+        P = Platform(s.rig)
+        P.solve(pose)
+        js = RigidDynamics(P, mech).model(pose, qd)  # each pose solved from home, as the JS did
         m = dyn.model(np.array(pose, float), None if qd is None else np.array(qd, float))
         rel = lambda a, b: np.abs(a - np.array(b)).max() / np.abs(b).max()  # noqa: E731
         assert rel(m["M"], js["M"]) < 2e-3 and rel(m["g"], js["g"]) < 4e-3, pose

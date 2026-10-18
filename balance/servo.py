@@ -12,8 +12,9 @@ The drive's torque falls with speed (voltage limit): |α_cmd| ≤ min(A_MAX,
 P/|ω|) with P = pacc while α_cmd·ω > 0 (accelerating), pbrk when braking;
 with_vdc puts the dq motor's ceiling at a supply voltage instead
 (balance/motor_dq.py): the machine's, at MACHINE_VDC (the plant and the
-host's dynamics); the fitted P is the bench's supply (12–14 V by inference),
-as web/sim/servo.js.
+host's dynamics, mech/sim.py's machine, mech/rigid.py's runs); the fitted P
+is the bench's supply (12–14 V by inference: `Plant(vdc=None)`, the rigid
+model's recorded JS parity).
 """
 
 from __future__ import annotations
@@ -84,6 +85,14 @@ def with_vdc(p: dict, fixed: dict, vdc: float) -> dict:
     scale = torque(w, vdc, kt, braking=True) / torque(w, fixed["bench_vdc"], kt, braking=True)
     brk = np.minimum(p["pbrk"] / np.maximum(w, 1e-6) * scale, p["amax"])
     return {**p, "vdc": vdc, "dq": (float(w[1]), acc.tolist(), brk.tolist())}
+
+
+def at_j0(p: dict, fixed: dict, j0: float) -> dict:
+    """p for a rotor inertia j0 (kg·m²) other than the bench's: the cascade is in
+    α units, so its torque and power ceilings rescale (and a dq table is
+    rebuilt at its supply) while its gains do not."""
+    q = {**p, "amax": fixed["tau_max"] / j0, "pacc": fixed["p_acc_W"] / j0, "pbrk": fixed["p_brk_W"] / j0}
+    return with_vdc(q, {**fixed, "j0": j0}, p["vdc"]) if "dq" in p else q
 
 
 def f5_slew(acc: int) -> float:

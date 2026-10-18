@@ -25,8 +25,8 @@ cranks' is the pose-0 branch by name, balance/kin.py). Jq = dq/dx
 (pose in SI: m, rad) from T's plate rows: the free joint's linear velocity
 is the pose's, its angular velocity (body frame) maps to the Euler rates
 through R and E (balance/kin.py euler_rates).
-tests/test_host_motion.py pins M, g, h to web/sim/dynamics.js (every body
-moved through the IK, the yokes' and forks' own turns included).
+tests/test_host_motion.py pins M, g, h to mech/dynamics.py (another derivation:
+every body moved through the IK, the yokes' and forks' own turns included).
 """
 
 from __future__ import annotations

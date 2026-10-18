@@ -71,3 +71,8 @@
   border-left: 3px solid currentColor; border-right: 3px solid currentColor; box-sizing: border-box; }
 .paused-badge .when { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .paused-badge .btn { min-height: 34px; padding: 0 16px; }
+/* its icon, drawn: two bars (pause), a triangle (resume) */
+.topbar .pause { display: inline-flex; align-items: center; gap: 6px; }
+.topbar .pause .ico { width: 8px; height: 9px; box-sizing: border-box; border: solid currentColor; border-width: 0 3px; }
+.topbar .pause:is([data-s="paused"], [data-s="resuming"]) .ico { border-width: 4.5px 0 4.5px 8px;
+  border-color: transparent transparent transparent currentColor; }

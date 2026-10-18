@@ -2,11 +2,11 @@
 
 web/assets/stewart.xml (twin/mjcf.py) with, at load (MjSpec):
 - the crank servos replaced by the fitted SERVO42D (balance/servo.py) on the
-  motor shaft, as web/sim/sim.js: ctrl = motor torque J0·α_cmd, applied
+  motor shaft, as mech/rigid.py (was web/sim/sim.js): ctrl = motor torque J0·α_cmd, applied
   through the gear η·N; the rotor, pulleys and belts reflected onto the
   crank joint as armature (balance/params.py). Joint damping is zeroed: the
   drive's losses are in the servo fit, joint friction is not modeled (as in
-  the JS sim, which tests compare this plant with).
+  the rigid model, mech/rigid.py: tests/test_balance_plant.py compares them).
 - the timestep set to the servo's DT (1e-4 s), so the drive runs as fitted;
 - a ball (balance/ball.py) on the plate collider, with quadratic air drag.
 Each step is one plain mj_step: nothing in the model is re-posed from Python.
@@ -18,8 +18,8 @@ into frames, and the host itself, are host/machine.py and host/host.py.
 `powered`: the drives start enabled, zeroed at pose 0 (a booted machine: a
 plant nobody commands holds pose 0); else disabled, the shaft free. A
 disabled drive gives no torque: the cranks are back-driven by the load
-against the motor's detent and friction (`DETENT`, `FRICTION`: placeholders,
-docs/simulation.md). `clocks` (period, phase per drive): the drives take
+against the motor's detent and friction (balance/params.py `DETENT`, `FRICTION`:
+placeholders, docs/simulation.md). `clocks` (period, phase per drive): the drives take
 frames off the CAN buses, one per tick (balance/drive.py clocked; the live
 machine); else each command after its lumped delay `td`.
 The model must be constrained for the current motion space (twin/constrain.py:
@@ -42,28 +42,16 @@ import numpy as np
 from .ball import BALLS, Ball, Drag, add_ball, park, unpark
 from .control import pivot
 from .kin import pose_of
-from .params import drive
+from .params import DETENT, DETENTS, FRICTION, OMEGA_C, drive
+from .bank import DriveBank
 from .drive import Drive
 from .servo import MACHINE_VDC, ceiling, load, with_vdc
+from .stepper import BIG, Stepper
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 MM = 1e-3
 
 
-# A disabled drive's shaft (motor side): a hybrid stepper's detent, period one
-# full step (200/turn), and Coulomb friction (smoothed below OMEGA_C, so it
-# cannot hold a static load: it creeps at ω_c·atanh(load/F) — a stiction
-# model must replace it when a real value comes). Reflected to the crank
-# back-driving: × N/η (right for friction, which only takes power; the detent
-# also gives it back, where the gear passes it forward at N·η: to split by
-# the sign of power once DETENT is real). PLACEHOLDERS, both 0 until measured (mechanics.md E5):
-# 0 is the worst case for safety (a released platform falls freely). On
-# this plant gravity loads each crank at pose 0 with 0.146 N·m, which back-
-# drives the motor past G·η/N = 0.0082 N·m; the bench's starting friction,
-# 40–70 mA × 0.19 N·m/A ≈ 8–13 mN·m (id3 §7, under power), straddles it:
-# whether the real machine falls or holds when released is open.
-DETENT, DETENTS = 0.0, 200
-FRICTION, OMEGA_C = 0.0, 0.5  # N·m, rad/s
 
 
 def _constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
@@ -85,12 +73,11 @@ def _constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
 
 class Plant:
     def __init__(self, ball: Ball | str | None = "golf", td=None, xml: Path = ASSETS / "stewart.xml",
-                 rig: dict | None = None, powered: bool = True, abs0=None, clocks=None, vdc=MACHINE_VDC):
+                 rig: dict | None = None, powered: bool = True, abs0=None, clocks=None, fast=True, vdc=MACHINE_VDC):
         rig = rig or json.loads((xml.parent / "rig.json").read_text())
         self.signature, self.home, envelope = _constrained(xml)  # home: mm, deg, about pose 0
-        self.servo_p, fixed = load()
-        if vdc is not None:  # the dq motor's ceiling at this supply (with_vdc); None: the bench's fitted P (web/sim)
-            self.servo_p = with_vdc(self.servo_p, fixed, vdc)
+        p, fixed = load()  # vdc: the dq motor's ceiling at this supply; None: the bench's fitted P/|ω|
+        self.servo_p = p if vdc is None else with_vdc(p, fixed, vdc)
         self.drive = drive(rig, fixed["j0"])
         self.j0, dt = fixed["j0"], self.servo_p["dt"]
         spec = mujoco.MjSpec.from_file(str(xml))
@@ -121,13 +108,18 @@ class Plant:
         td = [None] * self.n if td is None else td
         abs0 = np.zeros(self.n) if abs0 is None else abs0
         clocks = [None] * self.n if clocks is None else clocks  # (period, phase) each: clocked drives (CAN)
-        self.drives = [Drive(self.servo_p, td[i], abs0[i], clocks[i]) for i in range(self.n)]
+        if fast:  # the drives as arrays, the step in numba (balance/stepper.py: the same bits)
+            self.bank = DriveBank(self.servo_p, td, abs0, clocks, n=self.n)
+            self.drives = self.bank.views
+        else:  # the Python reference
+            self.bank, self.drives = None, [Drive(self.servo_p, td[i], abs0[i], clocks[i]) for i in range(self.n)]
         for dv in self.drives:
             dv.enabled = powered
         self.push = np.zeros(3)  # N (world) on the ball's center: a disturbance (a finger, wind)
         self.wrench = np.zeros(6)  # N, N·m (world) on the platform about its center: a disturbance
         self.s, self.alpha = 0, np.zeros(self.n)
         self.load = np.zeros(self.n)  # peak |α|/ceiling per drive since take_load()
+        self._stepper = Stepper(self, self.bank, (DETENT, DETENTS, FRICTION, OMEGA_C)) if fast else None  # read once
         self._forward()
 
     @property
@@ -177,6 +169,19 @@ class Plant:
 
     def step(self) -> None:
         """One servo step: drives, air drag, physics."""
+        self.step_py() if self._stepper is None else self.run(self.s + 1)
+
+    def run(self, s_stop: int = BIG, **limits) -> float | None:
+        """Steps up to s_stop, a limit (balance/stepper.py Stepper.run: the caller's next event) or the end
+        of a step a drive's Python callback ran in (-> the firmware's wake); none for a Python plant."""
+        if self._stepper is None:
+            return None
+        if (s := self._stepper.run(self.s, s_stop, **limits)) != self.s:
+            self.s, self.synced = s, False
+        return self._stepper.wake
+
+    def step_py(self) -> None:
+        """Plant.step in Python: the reference balance/stepper.py is checked against (fast=False)."""
         t, N, d = self.t, self.drive["ratio"], self.d
         q, qd = (d.qpos[self.a_adr] - self.q0).tolist(), d.qvel[self.a_dof].tolist()  # floats: numpy scalars are slow
         passive = None  # motor N·m: a disabled drive's detent and friction (not in alpha)
@@ -214,10 +219,13 @@ class Plant:
 
     def advance(self, t_end: float) -> None:
         """Step until the clock passes t_end (s)."""
-        while self.t <= t_end + 1e-12:
-            self.step()
+        end = t_end + 1e-12
+        while self.t <= end:
+            self.run(end=end) if self._stepper else self.step()
 
     def _forward(self) -> None:
+        if self._stepper:
+            self._stepper.open()  # its gated pairs are for the configurations it bounds (balance/gate.py)
         mujoco.mj_forward(self.m, self.d)
         self.synced = True
 

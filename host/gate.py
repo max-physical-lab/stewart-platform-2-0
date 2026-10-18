@@ -5,7 +5,8 @@ connected, host/server.py) and the user's Pause (`paused`: a sim command,
 {type: sim, action: pause, on}; every page sees it, frames and hello
 `sim.paused`). Stopped, the session thread parks on a condition (no
 wake-ups: ~0 CPU), no simulated time passes and no frames go out; a way out
-being certified off the thread (host/certify.py) parks at its next sample.
+being certified in the worker process (host/certify.py) parks at its next sample
+(`listeners`: the worker's own gate follows this one).
 The state stays as it is: opening the gate continues from it at once, no
 rebuild (while paused, commands: `admit`). Every change counts (`version`), so a thread doing something
 before it waits (host/clock.py park) waits only if nothing changed meanwhile
@@ -22,6 +23,7 @@ class Gate:
         self._cv = threading.Condition()
         self.watched, self.paused, self.closed = watched, False, False
         self.version = 0
+        self.listeners: list = []  # f(open) after every change: a way out walked in another process (host/certify.py)
 
     def _set(self, **kw) -> None:
         with self._cv:
@@ -29,6 +31,9 @@ class Gate:
                 setattr(self, k, v)
             self.version += 1
             self._cv.notify_all()
+            now = self.open
+        for f in self.listeners:
+            f(now)
 
     def watch(self, on: bool) -> None:
         self._set(watched=on)
@@ -38,6 +43,10 @@ class Gate:
 
     def close(self) -> None:
         self._set(closed=True)
+
+    def poke(self) -> None:
+        """Nothing changed but a parked thread should look again (a command it takes while paused)."""
+        self._set()
 
     @property
     def open(self) -> bool:
@@ -55,14 +64,14 @@ class Gate:
         return False
 
 
-# taken while paused (applied on Resume, before any simulated time passes): the timescale, Stop,
-# Release, a script's Stop; the rest is refused (nothing moves to act on it)
+# taken while paused (applied at once by the parked thread: no simulated time passes): the timescale,
+# Stop, Release, a script's Stop; the rest is refused (nothing moves to act on it)
 TAKEN = {("sim", "timescale"), ("power", "stop"), ("power", "release"), ("stopScript", None)}
 
 
 def admit(live, msg, page) -> bool:
     """Whether a page's command goes to the session's inbox. Pause and Resume act here, at once
-    (the session thread may be parked); while paused only TAKEN goes, the rest is refused."""
+    (the session thread may be parked); while paused only TAKEN goes (the caller pokes the gate), the rest is refused."""
     kind = msg.get("type") if isinstance(msg, dict) else None
     act = msg.get("action") if isinstance(msg, dict) else None
     gate = live.gate

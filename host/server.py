@@ -141,9 +141,7 @@ class Session:
     def _build(self, emit) -> Live:
         """The session: as it was kept (host/snapshot.py), else cold. Ways out off its thread (host/certify.py)."""
         rig = json.loads((WEB / "assets" / "rig.json").read_text())
-        if self.keep is not None:
-            snapshot.signature()  # hashed now, at start (~0.5 s), not when the session first parks
-        h = snapshot.head(self.keep) if self.keep is not None else None
+        live, h = None, snapshot.head(self.keep) if self.keep is not None else None
         if h is not None:
             try:
                 live = Live(rig, emit, ball=h["ball"], powered=h["on"], background=True)
@@ -156,6 +154,9 @@ class Session:
                 return live
             except Exception as e:  # noqa: BLE001 — not restorable: cold, as before
                 print(f"live snapshot not restored ({type(e).__name__}: {e}): cold boot", flush=True)
+                snapshot.discard(self.keep)
+                if live is not None:
+                    live.stop()  # its motion space's sessions (no thread yet)
         live = Live(rig, emit, background=True)
         live.keep = self.keep
         return live
@@ -183,10 +184,10 @@ class Session:
         async with self.lock:  # after a prewarm still building
             if self.live is not None:
                 live, self.live = self.live, None
-                alive = live.thread.is_alive()
                 await _stopped(live)
-                if self.keep is not None and alive:  # stopped between chunks: kept
-                    await asyncio.shield(asyncio.get_running_loop().run_in_executor(None, snapshot.save, live, self.keep))
+                if self.keep is not None:  # stopped between chunks: kept, unless it had died
+                    keep = (lambda: snapshot.discard(self.keep)) if live.fatal else (lambda: snapshot.keep(live, self.keep))
+                    await asyncio.shield(asyncio.get_running_loop().run_in_executor(None, keep))
 
 
 async def _stopped(live: Live) -> None:

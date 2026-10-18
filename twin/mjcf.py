@@ -33,7 +33,8 @@ from OCP.StlAPI import StlAPI_Writer
 
 from .glb import mesh
 from .home import compose, forward, home_q, inverse
-from .mass import MM, combine, density, solid_props
+from .mass import MM, combine, solid_props
+from .materials import density
 from . import proxies
 
 CHAIN = [("crank", 0), ("crank_yoke", 1), ("rod", 2), ("rod_yoke", 3), ("fork", 4), ("mount", 5)]
@@ -85,7 +86,7 @@ def layout(parts, rig: dict) -> dict:
 
 
 def inertial(body: dict, catalog: dict) -> dict:
-    """Mass props of a body from its solids, as web/sim/params.js weighs
+    """Mass props of a body from its solids, as mech/model.py weighs
     them: the gearbox output wheel and its inserts ride the crank and count.
     The rest of the drive (rotor, pulleys, belts) is not a body here: the
     plant reflects it onto the crank joint (balance/params.py)."""
