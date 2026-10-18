@@ -102,7 +102,8 @@ def ratios(c, d, err) -> dict:
     turn = np.cumsum(c[..., 0] + c[..., 1], axis=1)
     body = np.maximum(joint, turn)
     body[:, 5] = rigid
-    reach_ = np.maximum(joint[:, [2, 2, 4]], turn[:, 2:3] + rigid)
+    up = np.column_stack([np.zeros(len(joint)), joint[:, 0], joint[:, 2]])  # computed from: the pose; A; A Rc R1
+    reach_ = np.maximum(up, np.column_stack([np.zeros(len(turn)), turn[:, 0], turn[:, 2]]) + rigid)
     return {"joint": joint, "body": body, "reach": reach_, "rigid": rigid,
             "dq": fall(np.zeros(joint.shape), d, joint)}
 

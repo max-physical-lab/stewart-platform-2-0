@@ -1,6 +1,6 @@
 """KAPPA (space/nbfall.py rest) from sampled data: along the motion space's
-certified paths (and the extra poses' lines, where a looser bound would
-reach), the real error ball sampled (space/oracle.py ball) against each
+certified paths (and lines toward extra poses and past the tasks' ends,
+as far as the IK goes: where a looser bound would reach), the real error ball sampled (space/oracle.py ball) against each
 quantity's second-order model from the 27 states and its own sources'
 ratio (space/error.py ratios):
   joint  each joint's swing |Δq| (rad; ratio: its own and those upstream)
@@ -13,7 +13,8 @@ max(1, 2·KAPPA·r): the least KAPPA that covers it is (need − quad)/(2r·G),
 G the geometric series. Poses whose ball leaves the IK somewhere are
 skipped (the slack stops them: reach). Sampled, not proven.
 
-    uv run python -m space.calibrate [tasks.json] [--extra balance/carried.json] [--n 100] [--step 5] [--workers N]
+    uv run python -m space.calibrate [tasks.json] [--extra balance/carried.json] [--beyond 1.5] [--n 100]
+                                     [--step 5] [--workers N]
 """
 
 from __future__ import annotations
@@ -151,6 +152,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("tasks", nargs="?", default=str(TASKS))
     ap.add_argument("--extra", default=None, help="a JSON with poses: each walked toward from zero (else through home)")
+    ap.add_argument("--beyond", type=float, default=0.0,
+                    help="also each task's end pose times this, walked toward from zero as far as the IK goes")
     ap.add_argument("--n", type=int, default=100)
     ap.add_argument("--step", type=float, default=STEP)
     ap.add_argument("--workers", type=int, default=default_workers())
@@ -158,10 +161,12 @@ def main() -> None:
     tasks = json.loads(open(a.tasks).read())
     doc = json.loads((ASSETS / "motion_space.json").read_text())
     jobs = [(t["task"], t["path"], False) for t in tasks["tasks"]]
-    if a.extra:
-        home = doc["home"]["pose"]
-        for q in json.loads(open(a.extra).read())["poses"]:
-            jobs += [(f"extra {q} (straight)", [[0] * 6, q], True), (f"extra {q} (via home)", [[0] * 6, home, q], True)]
+    home = doc["home"]["pose"]
+    extra = json.loads(open(a.extra).read())["poses"] if a.extra else []
+    if a.beyond:
+        extra += [(np.asarray(t["pose"], float) * a.beyond).round(3).tolist() for t in tasks["tasks"]]
+    for q in extra:
+        jobs += [(f"extra {q} (straight)", [[0] * 6, q], True), (f"extra {q} (via home)", [[0] * 6, home, q], True)]
     t0, got = time.perf_counter(), {c: [] for c in CLASSES}
     poses = skipped = 0
     with ProcessPoolExecutor(a.workers, mp.get_context("spawn"), initializer=_init, initargs=(dict(ERR),)) as pool:
@@ -180,6 +185,13 @@ def main() -> None:
         fin = k[np.isfinite(k)]
         bad = np.flatnonzero(~np.isfinite(k))
         top = np.argsort(np.where(np.isfinite(k), k, -1))[::-1][:3]
+        G = (R[:, 0] * R[:, 2] / 2 + R[:, 1]) * R[:, 2] / np.where(R[:, 2] < 1, 1 - R[:, 2], np.nan)
+        x = R[:, 3] - R[:, 1]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            use = np.where((G > 0) & (R[:, 2] < 1), x / G, 0.0)
+            k3 = np.where((3 * x > G) & (R[:, 2] < 1), 3 * x / (2 * R[:, 2] * G), 0.0)
+        print(f"{c:<6} the geometric series' share used: max {np.nanmax(use, initial=0):.3f}; "
+              f"KAPPA covering 3× every excess: {np.nanmax(k3, initial=0):.3f}")
         print(f"{c:<6} {len(R)} rows past the curvature's share; KAPPA needed: max {fin.max(initial=0):.3f}, "
               f"{(fin > 0).sum()} need the fitted form, {(k > nbfall.KAPPA).sum()} past KAPPA now; "
               f"{len(bad)} uncovered (r 0, worst {(R[bad, 3] - R[bad, 1]).max(initial=0):.2e})")
