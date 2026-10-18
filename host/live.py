@@ -3,9 +3,10 @@
 One session per server (host/server.py), shared by every open control page.
 A thread runs host + SimMachine + camera (host/runner.py) in chunks: each
 ~4 ms of wall time advances the simulated clock by that time × `timescale`
-(at most MAX_CHUNK at once, so commands stay responsive); if this computer
-cannot keep up, simulated time runs slower (rt < 1) instead of skipping
-steps. Commands from the pages are applied between chunks, on the session
+(at most MAX_CHUNK at once, so commands stay responsive, and at most half a
+frame's wall of advancing, so frames keep coming on a slow computer); if
+this computer cannot keep up, simulated time runs slower (rt < 1) instead
+of skipping steps. Commands from the pages are applied between chunks, on the session
 thread (a bad one is answered with an error and changes nothing else; a
 move certified as a way out of a rest outside the motion space takes
 seconds, the simulated clock and the frames waiting: host/safety.py);
@@ -48,10 +49,9 @@ RATE = 800.0  # Hz, host ticks
 MODES = ("idle", "stream", "move", "script", "balance")
 MAX_K = 4.0  # fastest timescale
 SPEC = ControlSpec()  # the balancer's
-RT_EMA = 0.1  # weight of the newest frame interval in the reported rt
 # what _build replaces
 SESSION = ("ball", "plant", "host", "sensor", "runner", "lag", "mode", "target_by", "rt", "rt_sim", "rt_wall",
-           "rt_max", "rt_adv", "rt_over", "rt_chunks", "rt_emit", "resynced", "spec")
+           "rt_max", "rt_adv", "rt_over", "rt_chunks", "rt_emit", "resynced", "spec", "entering", "held")
 LANDING = 1.5  # s an unpowered machine is left to fall onto its stops before it boots
 
 
@@ -63,6 +63,8 @@ class Live:
         self.rig, self._out, self.ball = rig, emit, ball
         self.inbox: queue.Queue = queue.Queue()
         self.k = 1.0
+        self.cost = None  # this computer's wall s per simulated s of advancing (host/clock.py chunk), kept
+        self.paused = False  # no page watching (host/server.py): simulated time stands still
         self.rng = np.random.default_rng(seed)
         self.motion: Motion | None = None
         self.safety: Safety | None = None  # the motion space (twin/space.py, in this process): built once
@@ -129,6 +131,7 @@ class Live:
         motion.plan = None
         motion.filter.reset(np.zeros(6))
         self.mode, self.target_by, self.resynced = "idle", None, 0
+        self.entering = self.held = None  # a stream's way into the space, and its waiting target
         self.rt, self.rt_sim, self.rt_wall = self.k, 0.0, 0.0
         self.rt_max = None  # not measured yet
         self.rt_adv = self.rt_over = self.rt_emit = 0.0
@@ -144,6 +147,15 @@ class Live:
             raise ValueError(f"not while the pose is unknown: {h.lost}")
         if mode != "idle" and state != "on":
             raise ValueError(f"the machine is {state}: Enable it first")
+        entry = None  # a stream from outside the space: the way out to home first (certified as a move)
+        if mode == "stream":
+            try:
+                self.safety.start(h.setpoint)  # certified from where the host is (a move cut short: mid-way)
+            except ValueError:  # motion's plan and filter advance only while it is the host's mode
+                if h.mode is self.motion and (self.motion.plan is not None or self.motion.filter.moving()):
+                    raise ValueError("still moving outside the motion space: Stream once it has settled") from None
+                self.safety.move(h.setpoint, p.home)
+                entry = plan_move(self.motion.planner, RATE, h.setpoint, p.home, 0.5)  # before anything changes
         if mode in ("stream", "move"):
             new = self.motion
         elif mode == "balance":
@@ -154,9 +166,7 @@ class Live:
                           base=p.home, approach=there)
         else:
             new = Hold(h.setpoint)
-        if mode == "stream":  # certified from where the host is (a move cut short: mid-way)
-            self.safety.start(h.setpoint)
-        else:
+        if mode != "stream":
             self.safety.limit = None  # a stream's
         if new is self.motion and h.mode is not self.motion:  # between stream and move it carries on
             self.motion.plan = None
@@ -164,6 +174,10 @@ class Live:
             self.target_by = None
         p.wrench[:] = 0
         self.mode, h.mode = mode, new
+        self.entering = self.held = None
+        if entry is not None:  # streamed targets wait (held) until the move is in (_power)
+            self.motion.plan, self.motion.t0 = entry, self.runner.next
+            self.motion.t, self.entering = self.runner.next, entry.end
 
     def _sim(self, msg: dict) -> None:
         p, act = self.plant, msg["action"]
@@ -196,6 +210,9 @@ class Live:
         elif kind == "stream":
             if self.mode != "stream":
                 raise ValueError("stream: switch to Stream first")
+            if self.entering is not None:  # on the way into the space: the latest target waits
+                self.held, self.target_by = as_pose(msg["pose"]), page
+                return
             if self.motion.plan is not None:  # a move still running under the stream: certified from where it is
                 self.safety.start(h.setpoint)
             self.motion.stream(self.safety.stream(as_pose(msg["pose"])))  # as far as the space lets it
@@ -257,20 +274,21 @@ class Live:
             self.resynced = h.resynced
             if self.mode != "idle":
                 self.plant.wrench[:] = 0
-                self.mode, self.target_by = "idle", None
+                self.mode, self.target_by, self.entering, self.held = "idle", None, None, None
                 if h.power != "on":
                     h.mode = Hold(h.setpoint)
+        if self.entering is not None and self.motion.plan is None:  # a stream's way in has arrived
+            try:
+                self.safety.start(h.setpoint)
+            except ValueError as e:  # refused where it arrived: hold there, no rebuild
+                self.mode, self.target_by, h.mode = "idle", None, Hold(h.setpoint)
+                self.emit({"type": "error", "message": f"stream: {e}"})
+            else:
+                if self.held is not None:
+                    self.motion.stream(self.safety.stream(self.held))
+            self.entering = self.held = None
 
     def _frame(self) -> dict:
-        """The frame now (host/report.py); rt averaged over the frames since the last, and rt_max:
-        the fastest this computer runs (host/clock.py ceiling), from the chunks since the last frame."""
-        if self.rt_wall > 0:
-            self.rt += RT_EMA * (self.rt_sim / self.rt_wall - self.rt)
-        if self.rt_sim > 0 and self.rt_chunks:
-            x = clock.ceiling(self.rt_sim, self.rt_adv, self.rt_over, self.rt_chunks, self.rt_emit)
-            if self.rt_wall > 0 and self.rt_sim / self.rt_wall < 0.95 * self.k:  # flat out: what it ran is a floor
-                x = max(x, self.rt_sim / self.rt_wall)
-            self.rt_max = x if self.rt_max is None else self.rt_max + RT_EMA * (x - self.rt_max)
-        self.rt_sim = self.rt_wall = self.rt_adv = self.rt_over = 0.0
-        self.rt_chunks = 0
+        """The frame now (host/report.py), rt and rt_max updated (host/clock.py rates)."""
+        clock.rates(self)
         return report.frame(self)

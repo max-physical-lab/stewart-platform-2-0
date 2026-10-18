@@ -16,7 +16,9 @@ def test_the_timescale_ceiling_does_not_depend_on_the_timescale_and_a_live_sessi
     # 4 ms × 1/64 of simulated time, at 1× 4 ms: the same machine, the same ceiling.
     slow = ceiling(1.0, 0.4, 50e-6 * 16000, 16000, 1e-3)
     fast = ceiling(1.0, 0.4, 50e-6 * 250, 250, 1e-3)
-    assert slow == pytest.approx(fast) == pytest.approx(MAX_CHUNK / (50e-6 + MAX_CHUNK * 0.4 + 1e-3))  # 20 ms chunks
+    c = FRAME / (2 * 0.4)  # a chunk advances what half a frame's wall does: 20.8 ms, under MAX_CHUNK
+    # 8.4 ms a chunk, a frame every other: frames take their share of the wall
+    assert slow == pytest.approx(fast) == pytest.approx((1 - 1e-3 / FRAME) * c / (50e-6 + c * 0.4))
     # a fast computer: 5 ms chunks, frames take their share of the wall
     assert ceiling(1.0, 0.05, 0.0, 10, 1e-3) == pytest.approx((1 - 1e-3 / FRAME) * MAX_CHUNK / (MAX_CHUNK * 0.05))
 
