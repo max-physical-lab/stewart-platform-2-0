@@ -76,7 +76,11 @@ def run(live) -> None:
     restarted = False
     while not live._stop.is_set():
         if not live.gate.open:
-            park(live)
+            try:
+                park(live)
+            except Exception as e:  # noqa: BLE001 — its frame or a command failed while parked: start anew
+                live.emit({"type": "error", "message": f"simulation stopped (while parked): {e}", "fatal": True})
+                return
             wall_last = last_frame = time.perf_counter()  # the wall it was parked is not simulated
             continue
         t_cmd = time.perf_counter()
@@ -127,11 +131,15 @@ def run(live) -> None:
 
 
 def park(live) -> None:
-    """The gate shut: paused, the commands sent before the Pause are applied and one frame says
-    it is paused (`still`); then the thread waits for the gate, without waking."""
-    if live.gate.paused:
-        live._commands()
-        live.still = live._frame()
-        live.emit(live.still)
-    live.gate.wait()
+    """The gate shut: paused, the commands sent before the Pause are applied and a frame says it
+    is paused (`still`); then the thread waits without waking, until the gate opens or changes
+    (a Resume and a Pause again while it worked: it looks again, and says so again)."""
+    gate = live.gate
+    while not gate.open and not live._stop.is_set():
+        v = gate.version
+        if gate.paused:
+            live._commands()
+            live.still = live._frame()
+            live.emit(live.still)
+        gate.wait(v)
     live.still = None

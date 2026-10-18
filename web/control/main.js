@@ -216,7 +216,10 @@ function build(app, link, first) {
       if (card) card.failed(r.message);
       else now.alert(`${r.re ?? 'command'}: ${r.message}`);
       if (r.re === 'mode') modeAsked.clear(); // follow the host's mode again
-      if (r.re === 'sim') { bar.failedRate(); pause.failed(); }
+      if (r.re === 'sim') { // by its action when the host says (else both: they may have been)
+        if (!r.action || r.action === 'timescale') bar.failedRate();
+        if (!r.action || r.action === 'pause') pause.failed();
+      }
     },
     error(e) { // the session's or the world's: every page
       now.alert(e.fatal ? `${e.message} — a new session on reconnect` : e.message, !!e.fatal);

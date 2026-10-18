@@ -36,7 +36,8 @@ export function pauseControl(send) {
   const resume = el('button', { class: 'btn primary' }, 'Resume');
   const badge = el('div', { class: 'sys paused-badge', role: 'status', hidden: '' },
     el('b', {}, 'Paused'), clock, resume);
-  const ask = (on) => { asked.ask(on); send(on); paint(); };
+  // a request the frames never show (a refusal lost, the host gone) lapses: look again then
+  const ask = (on) => { asked.ask(on); send(on); paint(); setTimeout(paint, 2100); };
   button.addEventListener('click', () => ask(!(shown === 'paused' || shown === 'pausing')));
   resume.addEventListener('click', () => ask(false));
   document.addEventListener('keydown', (e) => { // Space while paused: Resume (not while typing in a field)
@@ -65,6 +66,6 @@ export function pauseControl(send) {
       paint();
     },
     failed() { asked.clear(); paint(); },
-    paused: () => shown === 'paused' || shown === 'resuming',
+    paused: () => shown !== 'running', // pausing too: a target sent now would be refused
   };
 }

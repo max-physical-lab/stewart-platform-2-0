@@ -42,7 +42,7 @@ from .modes import Balance
 from .motion import Motion
 from .plan import RPM_MAX, plan_move
 from . import certify, clock, commands, report, world
-from .gate import Gate
+from .gate import Gate, admit
 from .runner import Runner
 from .usb import Link
 from .safety import Safety
@@ -88,25 +88,16 @@ class Live:
 
     def stop(self) -> None:
         self._stop.set()
+        self.certifier.cancel("the session stopped")  # before a parked walk wakes: it stops at once
         self.gate.close()  # a parked thread (and walk) wakes to see it
         self.thread.join(timeout=2)
         self.certifier.close()
 
     def command(self, msg, page=None) -> None:
-        """A command from `page` (its answers go to it alone). Pause and Resume act at once, here
-        (the session thread may be parked); while paused every other command but the timescale is
-        refused (nothing moves to act on it)."""
-        kind = msg.get("type") if isinstance(msg, dict) else None
-        if kind == "sim" and msg.get("action") == "pause":
-            if not isinstance(msg.get("on"), bool):
-                self._out({"type": "refused", "to": page, "re": "sim", "message": "pause: on is true or false"})
-                return
-            self.gate.pause(msg["on"])
-            return
-        if self.gate.paused and not (kind == "sim" and msg.get("action") == "timescale"):
-            self._out({"type": "refused", "to": page, "re": kind, "message": "the simulation is paused: Resume first"})
-            return
-        self.inbox.put((page, msg))
+        """A command from `page` (its answers go to it alone): Pause and Resume act at once, and
+        while paused only some are taken (host/gate.py admit)."""
+        if admit(self, msg, page):
+            self.inbox.put((page, msg))
 
     def emit(self, msg: dict) -> None:
         if not self._stop.is_set():  # a stopped session says nothing more

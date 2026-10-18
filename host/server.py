@@ -79,7 +79,8 @@ class Session:
         task.add_done_callback(self.tasks.discard)
 
     def _broadcast(self, text: str, msg: dict) -> None:
-        frame, to = msg.get("type") == "frame", msg.get("to")
+        # a frame may be skipped, but not the one a pause parks on: no other comes until Resume
+        frame, to = msg.get("type") == "frame" and not (msg.get("sim") or {}).get("paused"), msg.get("to")
         for ws, (pid, tr) in list(self.pages.items()):
             if "to" in msg and pid != to:
                 continue  # an answer to another page's command
@@ -105,7 +106,7 @@ class Session:
             self.ids += 1
             me = self.ids
             self.pages[ws] = (me, transport)
-            still = self.live.still  # paused: the machine as it stands (no frames come until Resume)
+            still = self.live.still if self.live.gate.paused else None  # the machine as it stands (no frames until Resume)
         await ws.send_str(json.dumps({**self.live.hello(), "you": me}))
         if still is not None:
             await ws.send_str(json.dumps(still))
