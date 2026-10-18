@@ -21,10 +21,13 @@ RETRY = 1.0  # s of simulated time a restart must survive
 def ceiling(sim: float, adv: float, over: float, chunks: int, emit: float) -> float:
     """Simulated s per wall s of this loop flat out (no sleep, MAX_CHUNK chunks), from what some
     chunks measured: `sim` s simulated in `adv` s of advancing, `over` s of the chunks' other
-    work over `chunks` chunks, and `emit` s per frame (FRAME apart). The chunks' own size (the
-    timescale they ran at) only enters through the per-chunk overhead it spreads."""
-    per_s, per_chunk = adv / sim, over / chunks
-    return max(0.0, 1 - emit / FRAME) * MAX_CHUNK / (per_chunk + MAX_CHUNK * per_s)
+    work over `chunks` chunks, and `emit` s per frame (FRAME apart of wall time, so at most one a
+    chunk). The chunks' own size (the timescale they ran at) only enters through the per-chunk
+    overhead it spreads."""
+    base = over / chunks + MAX_CHUNK * adv / sim  # one flat-out chunk's wall, frames aside
+    if base >= FRAME:  # a frame per chunk at most (one is due by the end of each)
+        return MAX_CHUNK / (base + emit)
+    return max(0.0, 1 - emit / FRAME) * MAX_CHUNK / base  # frames FRAME apart take their share of the wall
 
 
 def run(live) -> None:

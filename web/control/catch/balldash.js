@@ -51,7 +51,7 @@ export function makeBallDash(desk, feed) {
       if (ww !== width) fill.style.width = width = ww;
       const cls = `fill${tiltMax && deg >= tiltMax - 0.05 ? ' alarm' : ''}`;
       if (cls !== tone) fill.className = tone = cls;
-      put(val, tiltMax ? `${num(deg, 1)}° / ${tiltMax}°` : `${num(deg, 1)}°`);
+      put(val, tiltMax ? `${num(deg, 1)}° / ${num(tiltMax, 1)}°` : `${num(deg, 1)}°`);
       put(gap, !ball ? 'no ball on the plate'
         : ball.gap > 0.5 ? `in the air: ${num(ball.gap, 1)} mm up` : 'on the plate');
       put(mini, ball ? `${num(Math.hypot(...ball.pos), 1)} mm off` : 'no ball');

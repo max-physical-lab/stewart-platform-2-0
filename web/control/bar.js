@@ -87,6 +87,15 @@ export function makeBar({ modes, onMode, onGhost, onRate, feed, onReset, show })
   system.addEventListener('change', paint);
   paint();
 
+  // ---- help: a popover (a touch screen has no tooltips) ----
+  const helpPop = el('div', { class: 'sys showpop help', hidden: '' }, ...HELP.split(' · ').map((t) => el('p', {}, t)));
+  const help = opt('?', 'how to use this page', () => {
+    helpPop.hidden = !helpPop.hidden;
+    help.classList.toggle('on', !helpPop.hidden);
+    if (!helpPop.hidden) { const r = help.getBoundingClientRect(); helpPop.style.left = `${Math.max(12, r.right - 300)}px`; helpPop.style.top = `${r.bottom + 10}px`; }
+  });
+  document.addEventListener('pointerdown', (e) => { if (!helpPop.hidden && e.target !== help) { helpPop.hidden = true; help.classList.remove('on'); } });
+
   // ---- WINDOW ----
   const span = el('input', { type: 'range', id: 'span', min: 0, max: 1, step: 'any', value: sliderOf(feed.span()),
     'aria-label': 'chart window' });
@@ -98,8 +107,8 @@ export function makeBar({ modes, onMode, onGhost, onRate, feed, onReset, show })
 
   const root = el('nav', { class: 'topbar sys' },
     sec(el('h1', {}, 'Stewart 2.0')), sim, mode, sec(el('b', {}, 'VIEW'), ghost, showBtn, theme), win,
-    sec(opt('Reset layout', 'put every panel back where it started', onReset), opt('?', HELP, () => {})));
-  document.body.append(root, pop);
+    sec(opt('Reset layout', 'put every panel back where it started', onReset), help));
+  document.body.append(root, pop, helpPop);
   // a phone stacks the windows under the bar (look/desk.css --bar-h): however many rows it takes
   new ResizeObserver(() => doc.style.setProperty('--bar-h', `${root.offsetHeight + 20}px`)).observe(root);
 

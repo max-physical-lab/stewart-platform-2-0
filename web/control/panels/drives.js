@@ -7,7 +7,8 @@
 // motor's speed as a share of the cap (hello.rpmMax). Collapsed: the peak
 // and its leg, red past the planner's share.
 // Tracking: how far the machine is from its target (to target) and behind
-// its command (lag), mm; small, the two numbers; larger, their chart.
+// its command (lag): mm, and the largest angle off (deg); small, the numbers;
+// larger, the mm over time (one unit per chart: the angles stay in numbers).
 import { timeChart } from '../chart/timechart.js';
 import { num } from '../readout.js';
 import { el } from '../ui.js';
@@ -20,10 +21,11 @@ const chartBox = (height) => { const c = el('canvas'); return { canvas: c, box: 
 function meter(label, limit) {
   const fill = el('div', { class: 'fill' }), val = el('span', { class: 'val' }, '–');
   let width = '', cls = '';
-  const root = el('div', { class: 'meter' }, el('span', { class: 'muted' }, label),
-    el('div', { class: 'track' }, fill, el('div', { class: 'tick', style: `left:${100 * limit}%` })), val);
+  const tick = el('div', { class: 'tick', style: `left:${100 * limit}%` });
+  const root = el('div', { class: 'meter' }, el('span', { class: 'muted' }, label), el('div', { class: 'track' }, fill, tick), val);
   return {
     root,
+    limit: (f) => { tick.style.left = `${100 * f}%`; },
     set(f, text, alarm) {
       const w = `${Math.min(100, Math.max(0, 100 * f)).toFixed(1)}%`;
       if (w !== width) fill.style.width = width = w;
@@ -34,18 +36,26 @@ function meter(label, limit) {
   };
 }
 
-// feed: the charts' (samples {t, loadMax %, wMax %, dist, lag} mm); limits: hello's {rpmMax, torqueShare}
+// feed: the charts' (samples {t, loadMax %, wMax %}); limits: hello's {rpmMax, torqueShare} (configure: every hello's)
 export function drivesPanel(desk, feed, { rpmMax, torqueShare }) {
   const meters = LEGS.map((i) => meter(`τ L${i}`, torqueShare));
+  const omega = key('--sky', '');
   const load = chartBox(64);
   timeChart(load.canvas, feed, { unit: '%', range: [0, 100], ticks: [0, 100], series: [
     { get: (b) => b.loadMax, color: '--amber', label: (b) => num(b.loadMax, 0) },
     { get: (b) => b.wMax, color: '--sky', label: (b) => num(b.wMax, 0) }] });
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '–');
   desk.add({ id: 'drives', kind: 'panel', title: 'Drives', sizes: ['s', 'm'], widths: { s: 250, m: 286 },
-    end: [mini, el('span', { class: 'keys', 'data-min': 'm' }, key('--amber', 'load'), key('--sky', `ω of ${rpmMax}`))],
+    end: [mini, el('span', { class: 'keys', 'data-min': 'm' }, key('--amber', 'load'), omega)],
     body: [el('div', { class: 'meters' }, ...meters.map((m) => m.root)), load.box] });
+  function configure(h) {
+    ({ rpmMax, torqueShare } = h);
+    omega.lastChild.textContent = `ω of ${rpmMax}`;
+    for (const m of meters) m.limit(torqueShare);
+  }
+  configure({ rpmMax, torqueShare });
   return {
+    configure,
     // load: per leg, of the ceiling (null: unknown)
     update(loads) {
       LEGS.forEach((i) => {
@@ -66,16 +76,20 @@ export function trackingPanel(desk, feed) {
     { get: (b) => b.dist, color: '--amber', label: (b) => num(b.dist, 2) },
     { get: (b) => b.lag, color: '--sky', label: (b) => num(b.lag, 3) }] });
   const to = el('b', { class: 'big', style: 'color: var(--amber)' }, '–'), lag = el('b', { class: 'big', style: 'color: var(--sky)' }, '–');
+  const toDeg = el('span', { class: 'deg' }, ''), lagDeg = el('span', { class: 'deg' }, '');
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '–');
   desk.add({ id: 'tracking', kind: 'panel', title: 'Tracking', sizes: ['s', 'm'], widths: { s: 200, m: 286 },
     end: [mini, el('span', { class: 'keys', 'data-min': 'm' }, key('--amber', 'to target'), key('--sky', 'lag'))],
-    body: [el('div', { class: 'pair', 'data-only': 's' }, el('div', {}, el('span', {}, 'to target mm'), to),
-      el('div', {}, el('span', {}, 'lag mm'), lag)), chart.box] });
+    body: [el('div', { class: 'pair', 'data-only': 's' }, el('div', {}, el('span', {}, 'to target mm'), to, toDeg),
+      el('div', {}, el('span', {}, 'lag mm'), lag, lagDeg)), chart.box] });
   return {
-    update(dist, lagMm) {
+    // mm and deg: to the target, behind the command
+    update(dist, lagMm, distDeg, lagDegs) {
       put(to, num(dist, 2));
       put(lag, num(lagMm, 3));
-      put(mini, `${num(dist, 2)} mm`);
+      put(toDeg, `${num(distDeg, 2)}°`);
+      put(lagDeg, `${num(lagDegs, 3)}°`);
+      put(mini, `${num(dist, 2)} mm ${num(distDeg, 1)}°`);
     },
   };
 }

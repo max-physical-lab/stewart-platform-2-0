@@ -268,6 +268,8 @@ class Live:
             self.rt += RT_EMA * (self.rt_sim / self.rt_wall - self.rt)
         if self.rt_sim > 0 and self.rt_chunks:
             x = clock.ceiling(self.rt_sim, self.rt_adv, self.rt_over, self.rt_chunks, self.rt_emit)
+            if self.rt_wall > 0 and self.rt_sim / self.rt_wall < 0.95 * self.k:  # flat out: what it ran is a floor
+                x = max(x, self.rt_sim / self.rt_wall)
             self.rt_max = x if self.rt_max is None else self.rt_max + RT_EMA * (x - self.rt_max)
         self.rt_sim = self.rt_wall = self.rt_adv = self.rt_over = 0.0
         self.rt_chunks = 0

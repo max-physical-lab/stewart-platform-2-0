@@ -38,14 +38,14 @@ export function nowPanel(desk) {
   w.root.classList.add('now');
   let state = null;
 
-  // s: {status {text, say, detail, tone}, progress {f, label} | null, dist mm | null, t s}
+  // s: {status {text, say, detail, tone}, progress {f, label} | null, dist mm | null, deg (the largest angle off), t s}
   function update(s) {
     const st = stateOf(s.status);
     if (st !== state) { state = st; w.root.style.setProperty('--state', `var(${COLOR[st]})`); }
     const text = s.status.text.toUpperCase();
     if (word.textContent !== text) { // a long word set smaller: it stays inside the ring
       word.textContent = text;
-      word.style.fontSize = `${Math.min(11, 74 / (0.6 * text.length)).toFixed(1)}px`;
+      word.style.fontSize = `${Math.min(11, 64 / (0.62 * text.length)).toFixed(1)}px`;
     }
     put(big, text);
     put(mini, s.status.text);
@@ -53,7 +53,7 @@ export function nowPanel(desk) {
     const dash = `${(100 * Math.min(1, Math.max(0, f))).toFixed(1)} 100`;
     if (arc.getAttribute('stroke-dasharray') !== dash) arc.setAttribute('stroke-dasharray', dash);
     put(sub, s.progress ? s.progress.label : '');
-    put(dist, s.dist == null ? '–' : `${num(s.dist, 2)} mm`);
+    put(dist, s.dist == null ? '–' : `${num(s.dist, 2)} mm ${num(s.deg, 1)}°`);
     told(say, s.status.say ?? '');
     told(detail, s.status.detail ?? '');
     put(clock, `t ${num(s.t, 2)} s`);

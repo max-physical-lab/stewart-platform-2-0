@@ -23,6 +23,14 @@ const store = (k, v) => {
 };
 const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
 const view = () => ({ w: window.innerWidth, h: window.innerHeight });
+// a remembered layout as it should be (another version's, or a hand-edited one: what is not, is dropped)
+const fine = (a) => a && (a.h === 'l' || a.h === 'r') && (a.v === 't' || a.v === 'b')
+  && Number.isFinite(a.x) && Number.isFinite(a.y);
+function valid(s) {
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return null;
+  const out = Object.fromEntries(Object.entries(s).filter(([, e]) => e && fine(e.a) && typeof e.s === 'string'));
+  return Object.keys(out).length ? out : null;
+}
 
 // plan: {left, right, bottom: [ids] (the default columns and row, in order),
 // fill: the bottom row's id that takes the room left, sizes: {id: size} the
@@ -33,9 +41,8 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
   const gv = el('div', { class: 'guide v' }), gh = el('div', { class: 'guide h' }), toast = el('div', { class: 'toast' });
   document.body.append(root, gv, gh, toast);
   const wins = new Map(); // id -> window
-  let saved = load(key); // {id: {a: anchor, s: size}} | null: the plan's
-  if (saved && typeof saved !== 'object') saved = null;
-  let z = 1, drag = null, queued = 0;
+  let saved = valid(load(key)); // {id: {a: anchor, s: size}} | null: the plan's
+  let z = 1, drag = null, queued = 0, missed = false; // missed: a layout skipped while dragging
   const phone = window.matchMedia(PHONE);
   const shown = () => [...wins.values()].filter((w) => !w.root.hidden);
 
@@ -63,7 +70,8 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
   // (a window's content changed height: re-sizing then would loop, a size step being a height change)
   function arrange(resize = false) {
     queued = 0;
-    if (phone.matches || drag) return;
+    if (drag) { missed = true; return; }
+    if (phone.matches) return;
     const list = shown();
     if (resize) {
       for (const w of list) {
@@ -95,7 +103,8 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
   let resizing = false; // the queued arrange chooses sizes too
   const later = (resize = false) => {
     resizing ||= resize;
-    queued ||= requestAnimationFrame(() => { const r = resizing; resizing = false; arrange(r); });
+    // a task, not an animation frame: a background tab draws no frames, and its layout must still follow
+    queued ||= setTimeout(() => { const r = resizing; resizing = false; arrange(r); });
   };
   // a column of the plan taller than the view: its windows the user never sized step down
   // (the lowest first) until it fits or none is above its small size
@@ -111,7 +120,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
   }
 
   function save() {
-    saved = { ...(saved ?? {}) };
+    saved = Object.fromEntries(Object.entries(saved ?? {}).filter(([id]) => wins.has(id))); // windows that are gone: forgotten
     for (const w of shown()) saved[w.id] = { a: w.anchor, s: w.size };
     store(key, saved);
   }
@@ -145,7 +154,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
     if (e.button !== 0 || phone.matches || drag) return;
     const b = box(w.root);
     drag = { w, id: e.pointerId, dx: e.clientX - b.x, dy: e.clientY - b.y, cx: e.clientX, cy: e.clientY, shift: e.shiftKey };
-    grip.setPointerCapture(e.pointerId);
+    try { grip.setPointerCapture(e.pointerId); } catch { /* not a live pointer (a synthetic event): moves still reach the grip */ }
     w.root.classList.add('dragging');
     hint();
   }
@@ -161,6 +170,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
     guide(gh, null);
     drag = null;
     save();
+    if (missed) { missed = false; later(true); } // what changed meanwhile (a window shown or hidden)
   }
   const shift = (on) => (e) => { if (drag && e.key === 'Shift' && drag.shift !== on) { drag.shift = on; move(); } };
   window.addEventListener('keydown', shift(true));

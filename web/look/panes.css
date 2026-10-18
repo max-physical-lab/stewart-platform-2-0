@@ -104,3 +104,4 @@
 /* the Show popover's fields */
 .showpop .field { margin: 4px 0; }
 .showpop .check { margin: 6px 0 0; }
+.pair .deg { display: block; color: var(--panel-muted); font-variant-numeric: tabular-nums; }

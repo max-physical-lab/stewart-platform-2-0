@@ -6,7 +6,7 @@
    size alone, [data-c] in the collapsed title (also: and when open; only:
    collapsed alone). A phone stacks them in one scrolling column. The kinds'
    surfaces are look/kinds.css's; the top bar is look/topbar.css. */
-.desk { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+.desk { position: fixed; inset: 0; z-index: 3; pointer-events: none; } /* over the view cube (2) */
 .win { position: absolute; display: flex; flex-direction: column; min-height: 0; pointer-events: auto;
   box-sizing: border-box; }
 .win.card { padding: 8px 12px 12px; }
@@ -103,8 +103,10 @@
 .cells { display: grid; gap: 6px; }
 .cells > * { min-width: 0; }
 
-/* ---------- a phone: one scrolling column under the bar, no dragging ---------- */
-.desk.stacked { position: fixed; inset: auto 0 0 0; top: var(--bar-h, 96px); overflow-y: auto; pointer-events: auto;
+/* ---------- a phone: one scrolling column, no dragging ---------- */
+/* the model keeps the top of the screen (under the bar); the windows scroll in the lower part, over the cube */
+.desk.stacked { position: fixed; inset: auto 0 0 0; top: max(var(--bar-h, 96px), 46dvh); overflow-y: auto; pointer-events: auto;
+  z-index: 3;
   display: flex; flex-direction: column; gap: var(--gap); padding: 0 12px 16px; scrollbar-width: none; }
 .desk.stacked > .win { position: relative; left: auto !important; top: auto !important; width: auto !important;
   max-width: none; flex: none; }

@@ -60,7 +60,7 @@ export function makeCatch(app, { sim, desk, feed }) {
     frame(f) {
       card.frame(f);
       const s = f.sim, h = f.host;
-      if (!s || !world) return;
+      if (!s || !world) { seen = null; return; }
       if (s.kind !== kind || s.t < simT) { kind = s.kind; radius = s.radius; reset(); } // a new plant: no drop to follow
       simT = s.t;
       const ball = s.ball && onPlate(s.ball.pos, s.world, center, world.plateTop, s.radius);

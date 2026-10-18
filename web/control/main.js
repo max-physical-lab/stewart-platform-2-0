@@ -47,7 +47,8 @@ const PLAN = { left: ['power', 'target', 'script', 'collision', 'pitcher'], righ
   sizes: { power: 'm', target: 'm', script: 'm', collision: 'm', pitcher: 'm', now: 'm', time: 'm', drives: 'm',
     tracking: 'm', ball: 'm', camera: 's' } };
 const loading = document.getElementById('loading');
-const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); // mm
+const ang = (a, b) => Math.max(...[3, 4, 5].map((k) => Math.abs(a[k] - b[k]))); // deg: the largest axis off
 
 async function main() {
   const app = await boot(document.body, null, { coalesce: true }); // the windows are the readout
@@ -147,6 +148,7 @@ function build(app, link, first) {
       script.configure(m.scripts);
       if (m.home) { pose.home(m.home); timeline.home(m.home); }
       catcher.hello(m);
+      drives.configure(m);
       bar.configure(m.sim ?? null);
       bar.lock(!!m.power && m.power !== 'on'); // before the first frame says so
       if ((m.sim?.plateTop ?? null) !== plateTop) { // a new plant, or a real machine (no simulated ball)
@@ -182,10 +184,12 @@ function build(app, link, first) {
       feed.push({ t: host.t, goal, pose: host.pose, q: host.q, qTarget: host.qTarget,
         loadMax: load ? 100 * Math.max(...load) : null, wMax: rpm == null ? null : (100 * rpm) / h.rpmMax,
         dist: toGoal, lag, ballR: b ? Math.hypot(...b.pos) : null, estR: host.est ? Math.hypot(...host.est.pos) : null });
-      now.update({ status: catcher.status(status(f, { mode, goal, ...h.balance })), progress: progress(f), dist: toGoal, t: host.t });
+      const toDeg = ang(host.pose, goal), lagDeg = ang(host.pose, host.setpoint);
+      now.update({ status: catcher.status(status(f, { mode, goal, ...h.balance })), progress: progress(f), dist: toGoal,
+        deg: toDeg, t: host.t });
       timeline.update(feed.hist.last(), lag);
       drives.update(load);
-      tracking.update(toGoal, lag);
+      tracking.update(toGoal, lag, toDeg, lagDeg);
       eye.update(host);
       move.progress(host.move);
       script.frame(f);
