@@ -1,4 +1,4 @@
-"""KAPPA (space/nbfall.py rest) from sampled data: along the motion space's
+"""rest's fitted form (space/nbfall.py FORM, FORM_REACH) from sampled data: along the motion space's
 certified paths (and lines toward extra poses and past the tasks' ends,
 as far as the IK goes: where a looser bound would reach), the real error ball sampled (space/oracle.py ball) against each
 quantity's second-order model from the 27 states and its own sources'
@@ -13,8 +13,8 @@ ratio (space/error.py ratios):
          crank's, the rod yoke in the crank yoke's
 A quantity's excess past its slope and curvature's share is covered by the
 geometric series past it, G, or else by the fitted form, rest's
-max(1, 2·KAPPA·r): KAPPA (joints, bodies, pairs) and KAPPA_REACH cover three
-times every sampled excess, (3·excess)/(2r·G). Poses whose ball leaves the
+max(1, min(2·kappa·r, lam·(1 − r))): FORM (joints, bodies, pairs) and
+FORM_REACH cover three times every sampled excess. Poses whose ball leaves the
 IK somewhere are skipped, each checked to be one the slack stops (else a
 miss, reported). Sampled, not proven.
 
@@ -147,7 +147,7 @@ class _Worker:
                     missed.append(np.round(P.last(), 3).tolist())
                 for cls, cols in (got if isinstance(got, dict) else {}).items():
                     lin, quad, rr, need = (np.ravel(np.asarray(x, float)) for x in cols[:4])
-                    keep = need > quad  # covered at any KAPPA otherwise
+                    keep = need > quad  # covered by any form otherwise
                     rows[cls].append(np.column_stack([lin, quad, rr, need, np.ravel(cols[4]), np.ravel(cols[5]),
                                                       np.full(len(lin), poses)])[keep])
         return label, _stack(rows), poses, skipped, missed
@@ -166,15 +166,17 @@ def _job(label, pts, n, step, walk_out):
     return _w.path(label, pts, n, step, walk_out)
 
 
-def kappa_needed(lin, quad, r, need, times: float = 1.0) -> np.ndarray:
-    """The least KAPPA covering `times` each row's sampled excess past the
-    curvature's share (0: the geometric series does; inf: nothing does, r = 0
-    with an excess)."""
+def needed(lin, quad, r, need, times: float = 1.0) -> tuple:
+    """The least (kappa, lam) of rest's tent covering `times` each row's
+    sampled excess past the curvature's share: the factor f = times·excess/G
+    the tent must reach where it is > 1 (G alone covers the rest; r ≥ 1:
+    rest is inf, the pose stops singular), f/(2r) and f/(1 − r) -> (kappa,
+    lam, f per row; inf: nothing covers it, r = 0 with an excess)."""
     G = (lin * r / 2 + quad) * r / np.where(r < 1, 1 - r, np.nan)
-    x = times * (need - quad)
     with np.errstate(divide="ignore", invalid="ignore"):
-        k = np.where(x <= G, 0.0, np.where(2 * r * G > 0, x / (2 * r * G), math.inf))
-    return np.where(r >= 1, 0.0, k)  # r ≥ 1: rest is inf, the pose stops singular
+        f = np.where(r >= 1, 0.0, np.where(G > 0, times * (need - quad) / G, np.where(need > quad, math.inf, 0.0)))
+        over = f > 1
+        return (float(np.max(f[over] / (2 * r[over]), initial=0)), float(np.max(f[over] / (1 - r[over]), initial=0)), f)
 
 
 def main() -> None:
@@ -210,20 +212,19 @@ def main() -> None:
           f"{time.perf_counter() - t0:.0f} s")
     for c in CLASSES:
         R = np.concatenate(got[c])
-        now = nbfall.KAPPA_REACH if c == "reach" else nbfall.KAPPA
-        k1, k3 = (kappa_needed(R[:, 0], R[:, 1], R[:, 2], R[:, 3], m) for m in (1, 3))
-        print(f"{c:<6} {len(R)} rows past the curvature's share; KAPPA covering every excess {k1.max(initial=0):.3f}, "
-              f"3× every excess {k3.max(initial=0):.3f} (now {now}: {(k3 > now).sum()} past it)")
-        G = (R[:, 0] * R[:, 2] / 2 + R[:, 1]) * R[:, 2] / np.where(R[:, 2] < 1, 1 - R[:, 2], np.nan)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            share = np.where((G > 0) & (R[:, 2] < 1), (R[:, 3] - R[:, 1]) / G, 0.0)
+        now = nbfall.FORM_REACH if c == "reach" else nbfall.FORM
+        k1, l1, _ = needed(*R[:, :4].T)
+        k3, l3, f = needed(*R[:, :4].T, times=3)
+        past = f > np.maximum(1, np.minimum(2 * now[0] * R[:, 2], now[1] * (1 - R[:, 2])))
         b = np.minimum((R[:, 2] * 10).astype(int), 10)
+        print(f"{c:<6} {len(R)} rows past the curvature's share; (kappa, lam) covering every excess ({k1:.3f}, {l1:.3f}), "
+              f"3× every excess ({k3:.3f}, {l3:.3f}) (now {now}: {past.sum()} past it)")
         print(f"{c:<6} the geometric series' largest share used per ratio tenth: " + "  ".join(
-            f"{t / 10:.1f}:{share[b == t].max():.2f}({(b == t).sum()})" for t in range(11) if (b == t).any()))
-        for i in np.argsort(k3)[::-1][:3]:
+            f"{t / 10:.1f}:{f[b == t].max() / 3:.2f}({(b == t).sum()})" for t in range(11) if (b == t).any()))
+        for i in np.argsort(f)[::-1][:3]:
             lin, quad, r, need, leg, which, pose, job = R[i]
             what = f"L{int(leg)} #{int(which)}" if c in ("joint", "reach") else f"body {int(leg)} (10·leg + body; a pair 1000×)"
-            print(f"       {k3[i]:.3f}: {jobs[int(job)][0][:48]} pose {int(pose)} {what} "
+            print(f"       3×share {f[i]:.3f}: {jobs[int(job)][0][:48]} pose {int(pose)} {what} "
                   f"lin {lin:.4g} quad {quad:.4g} r {r:.3f} need {need:.4g}")
     for lab, q in missed[:5]:
         print(f"MISSED {lab[:48]} at {q}: the ball leaves the IK, the slack passes")

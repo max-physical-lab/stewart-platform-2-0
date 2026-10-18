@@ -72,12 +72,12 @@ def curves(x0, x) -> np.ndarray:
     return out.reshape(np.shape(x0) + (3,))
 
 
-def fall(x0, x, r, kappa: float = nbfall.KAPPA) -> np.ndarray:
+def fall(x0, x, r, form: tuple = nbfall.FORM) -> np.ndarray:
     """How far quantities x0 (…) can change over the ball from their values x
     at the states (27×…), their sources shrinking by r (…, < 1) per order."""
     X = _columns(x0, x)
     out = np.empty(X.shape[1])
-    nbfall.falls(X, np.ascontiguousarray(np.broadcast_to(r, np.shape(x0)), float).ravel(), float(kappa), out)
+    nbfall.falls(X, np.ascontiguousarray(np.broadcast_to(r, np.shape(x0)), float).ravel(), tuple(map(float, form)), out)
     return out.reshape(np.shape(x0))
 
 
@@ -128,7 +128,7 @@ def slack(P, err: dict) -> dict:
     k = ratios(c, d, err)
     r0, rx = reach.residuals(P, P.last()[None])[0], reach.residuals(P, X)
     rr = np.where(k["reach"] < 1, k["reach"], 0.0)  # singular: 2nd order, then the singular stop
-    short = ~(r0 - fall(r0, rx, rr, nbfall.KAPPA_REACH) >= 0).all(-1)  # 6 legs
+    short = ~(r0 - fall(r0, rx, rr, nbfall.FORM_REACH) >= 0).all(-1)  # 6 legs
     if short.any():
         return {"stop": {"type": "reach", "legs": np.flatnonzero(short).tolist(), "within": err["e"]}}
     r = c[..., 2].max(1)

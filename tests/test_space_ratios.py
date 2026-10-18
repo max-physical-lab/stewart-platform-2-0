@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 
 from space import reach
-from space.nbfall import KAPPA_REACH
+from space.nbfall import FORM_REACH
 from space.collide import Collider
 from space.drift import Drift
 from space.error import ERR, curves, fall, ratios, states
@@ -64,5 +64,5 @@ def test_a_legs_reach_is_sized_by_its_residuals_sources_and_the_ball_agrees():
     k = ratios(c, d, ERR)
     assert c[5, 3:, 2].min() > 0.45 and (k["reach"][5] < c[5, :, 2].max() - 0.05).all()
     x0, xs = reach.residuals(P, P.last()[None])[0], reach.residuals(P, ball(P.last(), P.center, ERR, 200)[0])
-    bound = fall(x0, reach.residuals(P, X), k["reach"], KAPPA_REACH)
+    bound = fall(x0, reach.residuals(P, X), k["reach"], FORM_REACH)
     assert np.isfinite(xs).all() and (np.abs(xs - x0).max(0) <= bound).all()
