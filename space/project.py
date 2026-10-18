@@ -31,7 +31,7 @@ import math
 import numpy as np
 
 COVER = 2 * (1 - 1e-9)  # consecutive samples at most this many e apart: their balls meet on the segment
-LADDER = 4  # ranges: samples far from a wall are certified with balls up to e·2^LADDER (climb)
+LADDER = 2  # ranges: balls up to e·2^LADDER (climb; 2 asks fewest: a larger ball rarely passes, space.climbaudit)
 SPAN = np.array([200, 200, 200, 90, 90, 90], float)  # mm, deg: an axis walk's target, past every wall
 
 

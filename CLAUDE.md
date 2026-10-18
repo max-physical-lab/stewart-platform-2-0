@@ -28,7 +28,7 @@
 npm run assets    # 背景跑（felix ~60 min：其中極值與 home ~30 min、接觸對 ~23 min）：build（~70 s）+ space（limits、極值與 home、MJCF 極限、平衡上限）+ servo（~9 s），全部生成物（乾淨 checkout 跑測試前必跑）
 npm run build     # 背景跑；規則不命中或幾何檢查沒過就直接失敗，不會寫出半套資產
 npm run limits    # ~15 s（`python -m space limits`）：每個關節單獨掃出幾何極限，加上 A、R3 的夥伴範圍（1.5 mm 間隙）→ web/assets/joint_limits.json（CAD 變了跑 `npm run space`，它先重掃這張表；過期會被拒用）
-npm run clearance # 背景跑（oscar 2 workers 17 min）：每個相對自由度 2 的零件對的二維間隙表（兩關節角的四分樹）→ web/assets/clearance.npz（FAST 牆與網格測試的第一個證明；過期或沒有就不用）
+npm run clearance # 背景跑（felix 6 workers ~5 min）：每個相對自由度 2 的零件對的二維間隙表（兩關節角的四分樹）→ web/assets/clearance.npz（FAST 牆與網格測試的第一個證明；主機的引擎與 space 搜尋要它，過期或沒有就拒絕）
 npm run space     # 背景跑（felix 6 workers：極值與 home ~30 min（JS 版 39 min，只到一階）、平衡上限 ~2 min、接觸對 ~23 min）：limits → clearance → `python -m space space` 動作空間極值與 home（傾斜錐最寬的 z0）→ web/assets/motion_space.json → twin/constrain.py 把 R1 range 與曲柄 ctrlrange 寫進 stewart.xml → balance/envelope.py 平衡器在 home 每顆球的傾斜上限（繞球的樞軸，認證）寫進 motion_space.json 的 home.balance → balance/contacts.py 放開測試選出接觸代理對寫進 stewart.xml（build 之後必跑）
 npm run reach -- 0,-60,0,0,0,0   # `python -m space reach`，~6 s：從零位直線走向這個姿態：停在哪、被誰擋，再列出從那裡各軸的可行區間；預設是機器的動作空間（操作誤差球，`ERR`），--no-err 是設計幾何，--kinematic 只算 IK 與表（含誤差的關節餘量）
 npm test          # pytest + node --test
