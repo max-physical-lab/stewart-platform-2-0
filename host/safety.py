@@ -29,12 +29,17 @@ geometry is certified before execution and timing only chooses when:
   stops, a released one collapsed onto its parts) can only move by leaving
   what it rests on (host/wayout.py): the line to the target (in the space) is
   sampled from the setpoint on the nominal geometry until a sample is in the
-  space with the error ball too; the rest of the line is certified from there
-  as any move. Up to there only the nominal geometry must improve: inside the
-  error band, a deeper error-ball violation is not ratcheted. A way out costs
-  seconds (4–16 s on felix: the samples' reports and checks, then the last
-  segment), so the live session walks it off its thread while the host holds
-  (host/certify.py; `outside` tells it is one; `cancelled` stops it between samples).
+  space with the error ball too; where that line presses it harder, down what
+  it rests on first (host/escape.py); toward the space's home (`refuge`) if
+  neither leaves it toward the target (from the cold stops, a yawed target
+  drives three legs back onto R1). Up to there only the nominal geometry must
+  improve: inside the error band, a deeper error-ball violation is not
+  ratcheted. From there on it is routed to the target as any move, on the
+  meshes (host/escape.py route), its waypoints driven at rest at each
+  (host/plan.py plan_path). A way out costs seconds (10–16 s on felix from its
+  deploy's collapse), so the live session walks it off its thread while the
+  host holds (host/certify.py; `outside` tells it is one; `cancelled` stops it
+  between samples, `progress` hears each stage).
   A stream does not start outside the space: entering Stream there takes the
   way out to home first (host/live.py), its targets waiting until it is in.
 Scripts are certified once (web/sim/scenarios.js walked in tests/space.test.mjs,
@@ -45,16 +50,22 @@ The space must be the one the plant's MJCF was built for (signature).
 
 from __future__ import annotations
 
+import json
 import math
 from collections import deque
 
 import numpy as np
 
+from space.scene import ASSETS
 from space.space import FAST
 from twin.space import Space
 
+from .escape import descend, route
 from .wallgate import WallGate
 from .wayout import WAY_STEP, Exit
+
+
+_WARM: set = set()  # what this process has compiled of the space's queries (Safety._warm)
 
 
 class BetweenWalls(ValueError):
@@ -62,7 +73,10 @@ class BetweenWalls(ValueError):
 
 
 class Safety:
-    def __init__(self, signature: str | None = None, space: Space | None = None, background: bool = False):
+    def __init__(self, signature: str | None = None, space: Space | None = None, walks: bool = False,
+                 background: bool = False):
+        """`walks`: this one walks ways out (the certify worker's: host/certify.py), warmed for
+        them; `background`: the stream's walks and slider ranges in their own process (the server's)."""
         self.owns = space is None  # close() ends only the sessions Safety opened
         self.space = space or Space()
         if signature is not None and self.space.srv.signature != signature:
@@ -74,6 +88,32 @@ class Safety:
         self.chain: deque = deque()  # certified stream poses back from the gate, not yet handed on
         self.wall = WallGate(background, signature)  # the stream's walks and the slider ranges (host/wallgate.py)
         self.replies: list = []  # the gate's other replies since the last poll (ranges, errors)
+        self.refuge = np.array(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
+        self._warm(walks)
+
+    def _warm(self, walks: bool) -> None:
+        """Once a process: every query a move makes (and a way out's walk: `walks`, the worker
+        that walks them, host/certify.py), asked once. The space's kernels
+        are numba, compiled on first use and cached beside the code: a fresh checkout (a deploy,
+        felix-serve) compiled them in its first way out, measured on felix 7.9 s of it on the
+        session thread (its frames frozen) and ~13 s more before the walk's first sample.
+        Here they compile where the session is built (the server's prewarm, off its thread)."""
+        m, low = self.mover, self.refuge - [0, 0, 50, 0, 0, 0]  # below the space: a rest on the stops
+        if "moves" not in _WARM:
+            for at in (self.refuge, low):
+                m.reset()
+                m.check(at)
+            for meshes in (True, False, FAST):  # FAST: a stream's start (the walks are the wall's process)
+                m.reset()
+                m.check(self.refuge)
+                m.segment(self.refuge + [1, 0, 0, 0, 0, 1], meshes=meshes)
+            _WARM.add("moves")
+        if walks and "walks" not in _WARM:
+            for at in (self.refuge, low):
+                m.reset()
+                m.report(at)
+            _WARM.add("walks")
+        m.reset()
 
     def close(self) -> None:
         """End the sessions Safety opened on the space server (a given `space` is its caller's)."""
@@ -136,28 +176,61 @@ class Safety:
         self.mover.reset()
         return self.mover.check(start) is not None
 
-    def move(self, start, target, cancelled=lambda: False) -> None:
-        """Refuse (ValueError) a straight move that leaves the space; a way out stops
-        between its samples once `cancelled()` (ValueError too)."""
+    def move(self, start, target, cancelled=lambda: False, progress=None) -> list[np.ndarray]:
+        """The certified waypoints [start, …, target] of a move (ValueError: refused): in the
+        space, the straight line; from a rest outside it, its way out (`cancelled()` stops it
+        between samples; `progress(stage, fraction)` hears how far each stage is)."""
         m = self.mover
         m.reset()  # its verdict is the pose's alone, whatever was asked before (twin/space.py)
         if m.check(start) is not None:  # resting outside the space: on its stops, or collapsed onto its parts
-            self._way_out(start, target, cancelled)
+            points = self._way_out(start, target, cancelled, progress or (lambda stage, f: None))
             self.limit = None
-            return
+            return points
         w = m.segment(target, meshes=True)
         if w.stop is not None:
             end = ", ".join(f"{x:.1f}" for x in w.pose)
             raise ValueError(f"the move leaves the motion space at {100 * w.u:.0f} % ({w.stop['text']}); "
                              f"it gets as far as [{end}]")
         self.limit = None
+        return [np.asarray(start, float), np.asarray(target, float)]
 
-    def _way_out(self, start, target, cancelled) -> None:
-        """Refuse (ValueError) a move from outside the space unless it only leaves what it rests on."""
+    def _way_out(self, start, target, cancelled, progress) -> list[np.ndarray]:
+        """A move from outside the space that only leaves what it rests on (ValueError if none):
+        the straight line, else down the deficits first (host/escape.py); from where it is in
+        the space, routed to the target."""
         m = self.mover
         stop = m.check(target)
         if stop is not None:
             raise ValueError(f"the target is outside the motion space ({stop['text']})")
+        tried = []
+        for aim in [target] + ([self.refuge] if not np.allclose(target, self.refuge) else []):
+            try:
+                points, c = self._out(start, aim, cancelled, progress)
+                break
+            except ValueError as e:
+                if cancelled():
+                    raise
+                tried.append(f"{'to the target' if aim is target else 'to home'}: {e}")
+        else:
+            raise ValueError("the platform rests outside the motion space and no way out leaves it: " + "; ".join(tried))
+        rest = route(m, c, target, progress, via=self.refuge, cancelled=cancelled)
+        return points + ([] if len(rest) == 1 else [c, *rest[:-1]]) + [np.asarray(target, float)]
+
+    def _out(self, start, aim, cancelled, progress) -> tuple[list[np.ndarray], np.ndarray]:
+        """(waypoints from start, c in the space): the straight line toward `aim`, else down first."""
+        try:
+            return self._straight_out(start, aim, cancelled, progress)
+        except ValueError as straight:
+            if cancelled():
+                raise
+            try:
+                return descend(self.mover, start, aim, self.mover.margin, cancelled, progress)
+            except ValueError as down:
+                raise ValueError(f"the straight line: {straight}; down what it rests on: {down}") from None
+
+    def _straight_out(self, start, target, cancelled, progress) -> tuple[list[np.ndarray], np.ndarray]:
+        """([start], c): the straight line's samples fed to the rule until c is in the space."""
+        m = self.mover
         a = np.asarray(start, float)
         d = np.asarray(target, float) - a
         n = max(1, math.ceil(max(np.abs(d[:3]).max() / WAY_STEP[0], np.abs(d[3:]).max() / WAY_STEP[1])))
@@ -167,16 +240,13 @@ class Safety:
             if cancelled():
                 raise ValueError(f"the way out was cancelled at {100 * k / n:.0f} %")
             x, at = a + d * k / n, f"{100 * k / n:.0f} %"
+            progress("the straight line", k / n)
             rep = m.report(x)
             if "reach" in rep:
-                raise ValueError(f"the way out leaves the legs' reach (leg {rep['reach']}) at {at}")
+                raise ValueError(f"it leaves the legs' reach (leg {rep['reach']}) at {at}")
             why = rule.feed(rep)
             if why:
-                raise ValueError(f"the platform rests outside the motion space and this move does not leave it: "
-                                 f"{why} at {at}")
-            if rule.clear and m.check(x) is None:  # in the space, the error ball too: the rest as any move
-                w = m.segment(target, meshes=True)
-                if w.stop is not None:
-                    raise ValueError(f"the way out leaves the motion space again ({w.stop['text']})")
-                return
-        raise ValueError("the way out never enters the motion space")  # the target is in it: not reached
+                raise ValueError(f"{why} at {at}")
+            if rule.clear and m.check(x) is None:  # in the space, the error ball too
+                return [a], x
+        raise ValueError("it never enters the motion space")  # the target is in it: not reached

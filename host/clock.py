@@ -80,7 +80,7 @@ def run(live) -> None:
             try:
                 park(live)
             except Exception as e:  # noqa: BLE001 — its frame or a command failed while parked: start anew
-                live.emit({"type": "error", "message": f"simulation stopped (while parked): {e}", "fatal": True})
+                fatal(live, f"simulation stopped (while parked): {e}")
                 return
             wall_last = last_frame = time.perf_counter()  # the wall it was parked is not simulated
             continue
@@ -113,15 +113,14 @@ def run(live) -> None:
                 live.rt_emit = time.perf_counter() - t_f
         except Exception as e:  # noqa: BLE001 — any failure of the simulation or its report
             if restarted and live.plant.t < RETRY:
-                live.emit({"type": "error", "message": f"simulation stopped (failed twice): {e}",
-                           "fatal": True})
+                fatal(live, f"simulation stopped (failed twice): {e}")
                 return
             mode, on = live.mode, live.host.power == "on"
             try:
                 live._build(live.ball, on)
                 live._set_mode(mode if on else "idle")
             except Exception as e2:  # noqa: BLE001 — cannot even start again
-                live.emit({"type": "error", "message": f"simulation stopped (restart failed): {e2}", "fatal": True})
+                fatal(live, f"simulation stopped (restart failed): {e2}")
                 return
             live.emit({"type": "error", "message": f"simulation failed, restarted: {e}", "restarted": True})
             wall_last = time.perf_counter()  # the rebuild's own time is not simulated
@@ -131,11 +130,20 @@ def run(live) -> None:
         time.sleep(max(0.0, TICK - (time.perf_counter() - now)))
 
 
+def fatal(live, message: str) -> None:
+    """The session dies (its thread returns after this): nothing of it is kept (host/snapshot.py)."""
+    live.fatal = True
+    if live.keep is not None:
+        snapshot.discard(live.keep)
+    live.emit({"type": "error", "message": message, "fatal": True})
+
+
 def park(live) -> None:
-    """The gate shut: paused, the commands sent before the Pause are applied and a frame says it
-    is paused (`still`); the session is written to disk if the server keeps it; then the thread
-    waits without waking, until the gate opens or changes (a Resume and a Pause again while it
-    worked: it looks again, and says so again)."""
+    """The gate shut: paused, the commands sent before the Pause (or taken during it) are applied
+    and a frame says it is paused (`still`); the session is written to disk if the server keeps it
+    (only when it changed); then the thread waits without waking, until the gate opens or changes
+    (a Resume and a Pause again while it worked: it looks again, and says so again). Opened, the
+    file goes: it is what the session was while parked, and it runs on from there."""
     gate = live.gate
     while not gate.open and not live._stop.is_set():
         v = gate.version
@@ -145,8 +153,10 @@ def park(live) -> None:
             live.emit(live.still)
         if live.keep is not None:  # kept as it stands: a server restart from here boots nothing (host/snapshot.py)
             try:
-                snapshot.save(live, live.keep)
+                snapshot.keep(live, live.keep)
             except Exception as e:  # noqa: BLE001 — not kept; the session goes on
                 print(f"live snapshot not written: {type(e).__name__}: {e}", flush=True)
         gate.wait(v)
     live.still = None
+    if live.keep is not None and not live._stop.is_set():  # running again: a restart must not go back to it
+        snapshot.discard(live.keep, live)

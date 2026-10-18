@@ -31,7 +31,8 @@ export const VIEW = {
 export function pauseControl(send) {
   const asked = pending();
   let paused = false, shown = null, t = null;
-  const button = el('button', { class: 'opt pause', 'aria-pressed': 'false' }, 'Pause');
+  const ico = el('i', { class: 'ico', 'aria-hidden': 'true' }), lbl = el('span', { class: 'lbl' }, 'Pause');
+  const button = el('button', { class: 'opt pause', 'aria-pressed': 'false', 'data-s': 'running' }, ico, lbl); // a phone: the icon
   const clock = el('span', { class: 'when' }, '');
   const resume = el('button', { class: 'btn primary' }, 'Resume');
   const badge = el('div', { class: 'sys paused-badge', role: 'status', hidden: '' },
@@ -49,8 +50,9 @@ export function pauseControl(send) {
     if (s === shown) return;
     shown = s;
     const v = VIEW[s];
-    button.textContent = v.label;
-    button.title = v.title;
+    lbl.textContent = v.label;
+    button.title = button.ariaLabel = v.title;
+    button.dataset.s = s;
     button.classList.toggle('on', v.on);
     button.setAttribute('aria-pressed', String(v.on));
     badge.hidden = !v.badge;

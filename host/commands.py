@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from .host import Hold
 from .motion import as_pose
-from .plan import plan_move
+from .plan import plan_path
 from .scripts import SCRIPTS, ScriptRun
 from . import world
 
@@ -41,14 +41,14 @@ def apply(live, msg: dict, page=None) -> None:
         target = as_pose(msg["target"])
         if live.motion.plan is not None or live.motion.filter.moving():
             raise ValueError("still moving: Go again once it has settled")
-        live._certified(page, "move", {"move": target.tolist()}, target, lambda: go(live, page, target, speed))
+        live._certified(page, "move", {"move": target.tolist()}, target, lambda pts: go(live, page, pts, speed))
     elif kind == "script":
         if live.mode != "script":
             raise ValueError("Run: switch to Script first")
         name = msg["name"]
         if name not in SCRIPTS:
             raise ValueError(f"script {name!r}: one of {list(SCRIPTS)}")
-        live._certified(page, "script", {"script": name}, live.plant.home, lambda: script(live, name))  # home first
+        live._certified(page, "script", {"script": name}, live.plant.home, lambda pts: script(live, name, pts))
     elif kind == "stopScript":
         if not isinstance(h.mode, ScriptRun):
             raise ValueError("Stop: no script is running")
@@ -92,17 +92,18 @@ def walked(live) -> None:
             live.emit({"type": "error", "message": f"the wall ({msg[1]}): {msg[2]}"})
 
 
-def go(live, page, target, speed: float) -> None:
-    """Go, certified: the move planned from the host's setpoint, its first tick the next."""
-    plan = live.motion.move(live.host.setpoint, target, speed, live.runner.next)
+def go(live, page, points, speed: float) -> None:
+    """Go, certified (`points`: start, a way out's waypoints, target): the move planned from
+    the host's setpoint, its first tick the next."""
+    plan = live.motion.move(live.host.setpoint, points[-1], speed, live.runner.next, via=points[1:-1])
     live.target_by = page
     live.emit({"type": "planned", "to": page, "T": plan.T, "Tmin": plan.Tmin, "binding": plan.binding})
 
 
-def script(live, name: str) -> None:
-    """A Script run, its line home certified: home, then the trajectory."""
+def script(live, name: str, points) -> None:
+    """A Script run, its way home certified (`points`): home, then the trajectory."""
     h = live.host
-    home = plan_move(live.motion.planner, live.rate, h.setpoint, live.plant.home, 0.5)
+    home = plan_path(live.motion.planner, live.rate, [h.setpoint, *points[1:]], 0.5)
     live.plant.wrench[:] = 0  # a push of the script this one replaces ends with it
     run = h.mode = ScriptRun(name, home, live.runner.next)
     if run.script.push:

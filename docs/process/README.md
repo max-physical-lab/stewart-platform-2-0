@@ -214,6 +214,25 @@
 | 206 | ![](206-host-heat-map.jpg) | Collision 卡的熱圖改由主機算（`POST /api/heat`，`space/heat.py` numba）：z −50、yaw 45 的 9 碰撞、3 近距；63633 個熱面、18 個零件，主機 954 ms（冷，含建表面；熱 0.66 s，舊的逐點 coal 35.7 s），紅橘落在連桿 × 馬達座 |
 | 207 | ![](207-host-joint-inspect.jpg) | agent 頁 `await twin.inspectJoint(0, 'R1', -90)`：主機單獨轉一個關節，clamp_a × end_plate_a 相碰（紅），其餘淡化；−120° 已穿過、面不再相交，回報無碰撞（純網格判定，與 JS 版同義） |
 | 208 | ![](208-host-simulate-heave.jpg) | agent 頁 `?sim=heave`：模擬改由主機跑（`POST /api/simulate`，`host/simulate.py`：主機把腳本串給驅動器、MuJoCo plant），頁面只播放；結尾 z 49.98（home + 20），對主機設定點誤差 0.021 mm；冷啟（含建 session）45 s（負載 ~13），同一腳本再跑直接回快取 |
+| 209 | ![](209-balance-way-in-planning.jpg) | 733f694（felix）：yaw 38.75° 放手塌到 z −46.5、yaw 49.4，Enable 後按 Balance：Now 顯示「planning way out… 0 %」，way out 在背景認證，frame 照常更新（rt 0.30）；routing 階段一段 segment 是一次 engine 呼叫，所以百分比停在 0（之後改成每段分 4 片回報） |
+| 210 | ![](210-balance-from-collapse-home.jpg) | 同一流程認證完成：Balance 進入，平台回到 home（z 29.98），沒有球所以顯示 no ball。之前所有 mode 從塌落姿態都會被拒（「rests outside the motion space」） |
+| 211 | ![](211-move-way-out-planning-percent.jpg) | b3d0dc2，felix 上新 checkout（numba 快取是冷的）：同一個 yaw 49.4 塌落，Move → Home → Go。Move 卡片與 Now 顯示「planning way out… 3 % (the straight line)」，ghost 是目標。Go 0.2 s 後就進入佇列（修正前在 session 執行緒上要 9.4 s：numba 在第一次 `outside()` 裡編譯） |
+| 212 | ![](212-move-way-out-at-home.jpg) | 認證完成後抵達 home（at target，z 29.98），T 1383 ms。這次 felix 負載平均 28–40（同時跑四套測試），認證共 ~60 s，walk 進行中 frame 最長間隔 4.75 s（coal 查詢持有 GIL） |
+| 240 | ![](240-mobile-baseline.jpg) | 手機基準（390×844，改版前）：桌面版面直接縮進手機寬度 → 起點，三個方向（A／B／C）由此出發 |
+| 241 | ![](241-mobile-a-sheet-half.jpg) | 方向 A（Sheet）原型：3D 全螢幕、底部 sheet 半高、Control｜Monitor 分段 → 使用者選定 |
+| 242 | ![](242-mobile-a-sheet-menu.jpg) | 方向 A 原型：頂欄一行，⋯ 展開 SIM／VIEW／WINDOW |
+| 243 | ![](243-mobile-b-tabs-status.jpg) | 方向 B（分頁）原型：狀態頁 |
+| 244 | ![](244-mobile-b-tabs-charts.jpg) | 方向 B 原型：圖表頁 |
+| 245 | ![](245-mobile-c-hud-target.jpg) | 方向 C（HUD）原型：目標控制疊在 3D 上；使用者選了 A |
 | 246 | ![](246-pause-badge-desktop.jpg) | Pause（SIM 第一顆）：host 停在 t 5.55 s，頂欄 Resume 亮起、視圖上方徽章一鍵 Resume。暫停中有頁面連著：host 30 s 內 0.00 s CPU、頁面 3 s 內 0 次 requestAnimationFrame；Resume 從同一狀態接著跑 |
-| 247 | ![](247-walls-bands-at-home.jpg) | Stream 在 home，主機回 ranges（oscar 首次約 14 s：含子行程啟動與 JIT；之後約 5 s）：每根滑桿畫出牆內區（綠）、離牆 2 mm／1° 的軟限區（琥珀）、牆外斜線；z、yaw 的牆在軌道外，整條綠、無軟限區（`why` 為 null 即畫到軌道端，不畫琥珀） |
-| 248 | ![](248-walls-roll-clamped-at-wall.jpg) | 把 roll 拉到 −30°：本地夾在牆 −17.89°（`band.clamp` 向內取到 0.01），平台停在牆上；放開後重新要 ranges：roll 的下界就是目前值、y 只剩 ≥ 0（roll 的牆與 y 耦合）。數字框寬度只顯示 `-17.` 是既有樣式 |
+| 250 | ![](250-phone-sheet-half.jpg) | A 實作（390×844）：sheet 半高（422 px），視圖以 setViewOffset 置中在頂欄與 sheet 之間（camera.js frameIn），機器完整入框 |
+| 251 | ![](251-phone-sheet-peek.jpg) | peek（168 px）：只露標題列與 Control｜Monitor，機器放大到可用寬度；點 grabber 依序 peek→half→most→peek |
+| 252 | ![](252-phone-sheet-most.jpg) | most（86 %）：視窗全展開（Power、Pitcher 全寬、按鈕 ≥ 40 px），視圖退成頂端一條 |
+| 253 | ![](253-phone-sheet-monitor.jpg) | Monitor 半：Now、時間圖。修正：sheet 頭的 pointer capture 吃掉分段按鈕的 click → 分段列上不開始拖曳 |
+| 254 | ![](254-phone-more-menu.jpg) | ⋯ 展開：SIM（Pause + timescale 滑桿，24 px 拇指）、VIEW、WINDOW、說明；疊在視圖上不重新取景。修正：SIM 列溢出 1.4 px（box-sizing） |
+| 255 | ![](255-phone-paused.jpg) | 手機上 Pause：頂欄 ▶ 亮起、徽章一鍵 Resume；暫停時 view cube 下移避開徽章（先前重疊） |
+| 256 | ![](256-phone-landscape-paused.jpg) | 橫向（844×390）：視圖在左、視窗欄在右（min(360px, 46vw)）、view cube 移到左下。修正：取景加上頂欄高度（原本頂板跑到頂欄下） |
+| 257 | ![](257-phone-landscape.jpg) | 橫向執行中：Resume 後徽章消失，頂欄回 ⏸ |
+| 258 | ![](258-desktop-unchanged.jpg) | 桌面 1440×900：版面與改版前相同（無 ⋯、無 sheet；body.phone 只在 (max-width: 640px), (max-height: 520px) 生效） |
+| 259 | ![](259-walls-bands-at-home.jpg) | Stream 在 home，主機回 ranges（oscar 首次約 14 s：含子行程啟動與 JIT；之後約 5 s）：每根滑桿畫出牆內區（綠）、離牆 2 mm／1° 的軟限區（琥珀）、牆外斜線；z、yaw 的牆在軌道外，整條綠、無軟限區（`why` 為 null 即畫到軌道端，不畫琥珀） |
+| 260 | ![](260-walls-roll-clamped-at-wall.jpg) | 把 roll 拉到 −30°：本地夾在牆 −17.89°（`band.clamp` 向內取到 0.01），平台停在牆上；放開後重新要 ranges：roll 的下界就是目前值、y 只剩 ≥ 0（roll 的牆與 y 耦合）。數字框寬度只顯示 `-17.` 是既有樣式 |

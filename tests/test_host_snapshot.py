@@ -4,11 +4,12 @@ comes back to the paused machine as it stood."""
 
 import asyncio
 import json
+import time
 
 import numpy as np
 from aiohttp.test_utils import TestClient, TestServer
 
-from host import report, snapshot
+from host import clock, report, snapshot
 from host.live import Live
 from host.server import SESSION, make_app
 
@@ -36,10 +37,12 @@ def test_a_restored_session_goes_on_bit_for_bit(rig_json, tmp_path):
 
     b = Live(rig_json, lambda m: None, ball=h["ball"], powered=h["on"], seed=99)  # another machine, made this one
     snapshot.restore(b, path)
+    assert np.array_equal(b.safety.cursor, a.safety.cursor)  # the stream walks on from where it stood, not pose 0
     for live in (a, b):
         live.command({"type": "stream", "pose": [-4, 2, 1, 1, 0, 2]})
         live._commands()
         _on(live, 1.0)
+    assert np.array_equal(a.safety.cursor, b.safety.cursor) and a.safety.limit == b.safety.limit
     fa, fb = report.frame(a), report.frame(b)
     fa.pop("w")
     fb.pop("w")
@@ -48,32 +51,88 @@ def test_a_restored_session_goes_on_bit_for_bit(rig_json, tmp_path):
     assert a.rng.random() == b.rng.random()  # and what comes next
 
 
-def test_another_builds_snapshot_boots_cold(rig_json, tmp_path, monkeypatch):
+def test_another_builds_or_a_tampered_snapshot_boots_cold_and_goes(rig_json, tmp_path, monkeypatch):
     path = tmp_path / "snap.pkl"
-    snapshot.save(Live(rig_json, lambda m: None, powered=True, seed=1), path)
+    a = Live(rig_json, lambda m: None, powered=True, seed=1)
+    snapshot.save(a, path)
+    good = path.read_bytes()
+
+    def bad(change) -> bool:  # head() refuses it, and the file is gone (a restart after does not try again)
+        path.write_bytes(good)
+        path.chmod(0o600)
+        change()
+        return snapshot.head(path) is None and not path.exists()
     assert snapshot.head(path) is not None
-    monkeypatch.setattr(snapshot, "_sig", "another build")
-    assert snapshot.head(path) is None
+    assert bad(lambda: monkeypatch.setattr(snapshot, "_sig", "another build"))
     monkeypatch.undo()
+    assert bad(lambda: path.chmod(0o666))  # anyone may write it: not loaded
+    assert bad(lambda: path.write_bytes(good[:-10] + bytes(10)))  # changed after the header: not unpickled
+    assert bad(lambda: path.write_bytes(b"torn"))
+    path.write_bytes(good)
     path.chmod(0o644)
     assert snapshot.head(path) is not None
-    path.chmod(0o666)  # anyone may write it: not loaded
-    assert snapshot.head(path) is None
-    path.chmod(0o600)
-    data = path.read_bytes()
-    path.write_bytes(data[:-10] + bytes(10))  # changed after the header: not unpickled
-    assert snapshot.head(path) is None
-    path.write_bytes(b"torn")
-    assert snapshot.head(path) is None
+
+
+def test_kept_while_parked_only_when_it_changed_and_gone_once_it_runs_or_dies(rig_json, tmp_path):
+    path = tmp_path / "snap.pkl"
+    live = Live(rig_json, lambda m: None, powered=True, seed=2)
+    live.keep = path
+    live.gate.pause(True)
+    snapshot.keep(live, path)
+    written = path.stat().st_mtime_ns
+    snapshot.keep(live, path)  # a page came and went: nothing changed, nothing written
+    assert path.stat().st_mtime_ns == written
+    live.command({"type": "power", "action": "stop"})  # a Stop while paused is taken: kept again
+    live._commands()
+    snapshot.keep(live, path)
+    assert path.stat().st_mtime_ns != written
+    snapshot.discard(path, live)  # running again: gone, and the next park writes anew
+    snapshot.keep(live, path)
+    assert path.exists()
+    clock.fatal(live, "a test")  # died: nothing of it is kept
+    assert not path.exists()
+
+
+def test_a_session_that_parks_is_kept_and_resumed_is_not(rig_json, tmp_path):
+    path = tmp_path / "snap.pkl"
+    live = Live(rig_json, lambda m: None, powered=True, seed=4)
+    live.keep = path
+    live.start()
+    try:
+        live.command({"type": "sim", "action": "pause", "on": True})
+        assert _wait(lambda: path.exists() and live.still is not None)
+        live.command({"type": "sim", "action": "pause", "on": False})
+        assert _wait(lambda: not path.exists())  # running again: a restart must not take it back there
+    finally:
+        live.stop()
+
+
+def _wait(cond, timeout=30.0) -> bool:
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if cond():
+            return True
+        time.sleep(0.01)
+    return False
 
 
 async def _until(ws, pred, timeout=60.0) -> dict:
-    """The first message for which pred holds (a deadline: a test that waits fails, it does not hang)."""
+    """The first message for which pred holds (a deadline: a test that waits fails, it does not hang,
+    and says what it saw: every message but frames, and the last frame's power and sim clock)."""
+    seen, last = [], None
+
     async def go():
+        nonlocal last
         while not pred(m := json.loads((await ws.receive()).data)):
-            pass
+            if m["type"] == "frame":
+                last = (m["host"]["power"], m["sim"]["t"])
+            else:
+                seen.append(m)
         return m
-    return await asyncio.wait_for(go(), timeout)
+    try:
+        return await asyncio.wait_for(go(), timeout)
+    except TimeoutError:
+        raise AssertionError(f"not within {timeout} s; messages {seen}; last frame (power, t) {last}") from None
 
 
 def _frame(pred):
@@ -88,7 +147,9 @@ def test_a_restarted_server_comes_back_to_the_paused_machine(tmp_path):
         async with TestClient(TestServer(app)) as c:
             ws = await c.ws_connect("/ws")
             assert json.loads((await ws.receive(timeout=60)).data)["type"] == "hello"
-            await _until(ws, _frame(lambda m: m["host"]["power"]["state"] == "off"))  # booted cold
+            # booted cold, and read: off once the firmware has its origins, the pose known only once the
+            # host has every drive's first encoder read (USB, a random machine: Enable refused before it)
+            await _until(ws, _frame(lambda m: m["host"]["power"]["state"] == "off" and m["host"]["q"] is not None))
             await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
             await _until(ws, _frame(lambda m: m["host"]["power"]["state"] == "on"))
             await ws.send_str(json.dumps({"type": "sim", "action": "pause", "on": True}))

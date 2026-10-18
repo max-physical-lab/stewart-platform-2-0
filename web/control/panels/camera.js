@@ -16,10 +16,15 @@ export function cameraPanel(desk, app) {
   const eye = eyeView(app, { onFov: (d) => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* forget */ } } });
   const age = el('span', {}, ''), mini = el('span', { class: 'mini', 'data-c': 'only' }, '–');
   const fov = el('div', { 'data-only': 'l' }, eye.fov);
+  // drawn only while it can be seen: open, and on screen (a phone's sheet scrolled past it, another
+  // tab of it, hidden: a second render of the scene saved on every frame the model moves)
+  let open = true, seen = true;
+  const draw = () => eye.show(open && seen);
   const w = desk.add({ id: 'camera', kind: 'panel', title: 'Camera', sizes: ['s', 'm', 'l'], widths: { s: 220, m: 300, l: 440 },
     end: [mini, el('span', { class: 'muted', 'data-min': 'm' }, `${eye.spec.model} `, age)],
-    body: [eye.canvas, fov], sized: (s) => eye.show(s !== 'c') });
+    body: [eye.canvas, fov], sized: (s) => { open = s !== 'c'; draw(); } });
   w.root.classList.add('cam');
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; draw(); }).observe(eye.canvas);
   eye.setFov(Number.isFinite(saved) ? saved : eye.spec.fov_deg);
   return {
     // frame host: its cam {t, px | null} (Balance) | undefined, and its clock t

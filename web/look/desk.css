@@ -102,13 +102,3 @@
 .win .buttons { margin: 8px 0 0; }
 .cells { display: grid; gap: 6px; }
 .cells > * { min-width: 0; }
-
-/* ---------- a phone: one scrolling column, no dragging ---------- */
-/* the model keeps the top of the screen (under the bar); the windows scroll in the lower part, over the cube */
-.desk.stacked { position: fixed; inset: auto 0 0 0; top: max(var(--bar-h, 96px), 46dvh); overflow-y: auto; pointer-events: auto;
-  z-index: 3;
-  display: flex; flex-direction: column; gap: var(--gap); padding: 0 12px 16px; scrollbar-width: none; }
-.desk.stacked > .win { position: relative; left: auto !important; top: auto !important; width: auto !important;
-  max-width: none; flex: none; }
-.desk.stacked > .win[data-size="c"] { width: auto !important; }
-.desk.stacked > .win > .grip { display: none; }

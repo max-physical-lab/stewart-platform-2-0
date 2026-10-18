@@ -84,3 +84,24 @@ export function centerBetweenDocks(v, left, right, bottom) {
   document.fonts.ready.then(fit); // the strip's height is in its font
   fit();
 }
+
+// The control page's view, centered in the part of the screen its windows
+// leave free: cover() -> {top, bottom, left, right} px covered (a phone:
+// win/phone.js), or null (the desk's windows float over a centered view).
+// The projection center moves to that part's center, and the zoom fits the
+// machine to it (portrait: to its width). -> refit(), for when it changes.
+export function frameIn(v, cover) {
+  const fit = () => {
+    const w = window.innerWidth, h = window.innerHeight;
+    const c = cover() ?? { top: 0, bottom: 0, left: 0, right: 0 };
+    const rw = Math.max(1, w - c.left - c.right), rh = Math.max(1, h - c.top - c.bottom);
+    const dx = (c.right - c.left) / 2, dy = (c.bottom - c.top) / 2;
+    v.camera.setViewOffset(w, h, dx, dy, w, h);
+    v.camera.zoom = Math.min(1, rh / h, (1.4 * rw) / h);
+    v.camera.updateProjectionMatrix();
+    v.render();
+  };
+  window.addEventListener('resize', fit); // after the viewer's own resize handler
+  fit();
+  return fit;
+}

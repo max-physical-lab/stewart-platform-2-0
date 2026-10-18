@@ -1,0 +1,79 @@
+/* The control page on a phone (control/win/phone.js sets body.phone): the
+   view full screen, the windows in a bottom sheet (its height --sheet: a
+   detent or a drag), the top bar one row. Touch targets 40–44 px, text
+   ≥ 11 px, no horizontal page scroll. On its side the sheet is a column on
+   the right. Desktop never matches: every rule here is under body.phone. */
+body.phone { overflow: hidden; --tap: 44px; }
+
+/* ---------- the top bar: one row, its modes; ⋯ opens the rest ---------- */
+body.phone .topbar { top: max(8px, env(safe-area-inset-top)); width: calc(100vw - 16px); max-width: none;
+  flex-wrap: nowrap; justify-content: space-between; padding: 3px; gap: 0; border-radius: 14px; }
+body.phone .topbar > .sec { display: none; }
+body.phone .topbar > .sec.mode { display: flex; flex: 1; justify-content: space-between; padding: 0; border: 0; margin: 0; }
+body.phone .topbar > .sec.mode > b, body.phone .topbar .tick { display: none; }
+body.phone .topbar .opt { min-height: 38px; padding: 0 9px; font-size: 12px; border-radius: 10px; }
+body.phone .topbar .more { flex: none; width: 40px; font-size: 18px; line-height: 1; }
+/* Pause stays in the row (its icon): one tap, whatever is open */
+body.phone .topbar > .sec.simsec { display: flex; flex: none; order: 1; padding: 0; margin: 0; border: 0; }
+body.phone .topbar:not(.open) > .sec.simsec > :not(.pause) { display: none; }
+body.phone .topbar:not(.open) .pause { width: 40px; justify-content: center; padding: 0; }
+body.phone .topbar:not(.open) .pause .lbl { display: none; }
+body.phone .topbar .more { order: 2; }
+body.phone .topbar .opt { padding: 0 7px; }
+body.phone .topbar.open { flex-wrap: wrap; row-gap: 6px; }
+body.phone .topbar.open > .sec:not(:first-child) { display: flex; flex: 1 0 100%; border: 0; margin: 0; min-width: 0;
+  box-sizing: border-box; padding: 2px 4px; border-top: 1px solid var(--sys-line); }
+body.phone .topbar.open > .sec.mode { flex: 1; border-top: 0; order: -1; }
+body.phone .topbar.open > .sec.simsec { order: 0; }
+body.phone .topbar.open .more { order: -1; margin-left: auto; position: absolute; right: 3px; top: 3px; }
+body.phone .topbar.open > .sec.mode { padding-right: 42px; }
+body.phone .topbar .sec > b { width: 64px; flex: none; }
+body.phone .topbar .muted { display: inline; flex: none; }
+body.phone .topbar.open { box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35); }
+/* the sliders: a thumb a thumb can hold */
+body.phone input[type=range] { height: var(--tap); flex: 1; min-width: 0; }
+body.phone .topbar input[type=range]::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -10.5px; }
+body.phone .win input[type=range]::-webkit-slider-thumb { width: 24px; height: 24px; }
+body.phone #rate, body.phone #span { width: auto; }
+
+/* ---------- the windows: in the flow of their container, full width ---------- */
+body.phone .desk { pointer-events: auto; scrollbar-width: none; overscroll-behavior: contain; }
+body.phone .desk > .win { position: relative; left: auto !important; top: auto !important; width: auto !important; flex: none; }
+body.phone .desk > .win.away { display: none; }
+body.phone .win > .grip, body.phone .win .lights { display: none; }
+body.phone .win > .head { height: 24px; padding-right: 0; }
+body.phone .win .btn, body.phone .win button:not(.min):not(.max), body.phone .win select { min-height: 40px; }
+body.phone .win .seg.dark button { min-height: 30px; }
+
+/* the view cube: smaller, top right under the bar; the paused badge under the bar too */
+body.phone .viewcube { --cube: 40px; top: 66px; bottom: auto; right: 4px; }
+body.phone .paused-badge { top: 60px; }
+body.phone.sim-paused .viewcube { top: 116px; }
+
+/* ---------- the sheet: peek | half | most (win/sheet.js), Control | Monitor ---------- */
+body.phone .desk { position: fixed; inset: auto 0 0 0; height: var(--sheet, 50dvh); z-index: 30;
+  display: flex; flex-direction: column; gap: var(--gap); padding: 0 10px calc(16px + env(safe-area-inset-bottom));
+  overflow-y: auto; background: var(--sys); border-top: 1px solid var(--sys-line); border-radius: 18px 18px 0 0;
+  -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.18); transition: height 240ms var(--fold-ease); }
+body.phone .desk.dragging { transition: none; }
+.sheet-head { position: sticky; top: 0; z-index: 5; margin: 0 -10px; padding: 6px 10px 8px; touch-action: none;
+  background: var(--sys); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.sheet-head .grabber { display: block; width: 44px; height: 5px; border-radius: 3px; margin: 2px auto 8px;
+  background: var(--ink-muted); opacity: 0.45; padding: 0; box-sizing: content-box; border: 14px solid transparent;
+  border-width: 6px 40px; background-clip: content-box; cursor: grab; }
+.segbar { display: flex; gap: 2px; padding: 2px; border-radius: 11px; background: rgba(127, 127, 127, 0.16); }
+.seg-b { flex: 1; min-height: 36px; border: 0; border-radius: 9px; background: none; color: var(--ink);
+  font: 600 12px var(--font-mono); letter-spacing: 0.04em; cursor: pointer; }
+.seg-b.on { background: var(--card); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+
+/* ---------- a phone on its side: the view left, the windows a column on the right ---------- */
+@media (orientation: landscape) {
+  body.phone .topbar { width: auto; left: 8px; right: auto; margin: 0; max-width: calc(100vw - 380px); }
+  body.phone .desk { inset: 0 0 0 auto !important; top: 0 !important; height: auto !important; max-height: none !important;
+    width: min(360px, 46vw); border-radius: 0; flex-direction: column !important; overflow-y: auto !important;
+    overflow-x: hidden !important; padding: 0 8px 12px !important; }
+  body.phone .sheet-head .grabber { display: none; }
+  body.phone .paused-badge { right: min(360px, 46vw); }
+  body.phone .viewcube, body.phone.sim-paused .viewcube { top: auto; bottom: 8px; right: auto; left: 8px; } /* the view's corner, clear of the column */
+}
