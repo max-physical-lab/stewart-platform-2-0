@@ -9,6 +9,7 @@ from pathlib import Path
 
 from space.jsjson import fixed, stringify
 
+OUT = Path(__file__).resolve().parent / "out"  # the design tools' results
 _NUM = re.compile(r"^\s*[-+]?(\d+\.?\d*|\.\d+)\s*$")
 
 
