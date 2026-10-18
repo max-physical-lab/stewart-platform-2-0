@@ -26,9 +26,12 @@ decided by that joint's angle instead of the meshes.
 
 from __future__ import annotations
 
+import threading
+
 import coal
 import numpy as np
 
+from . import nbbroad
 from .bvh import BVHs, _bvh, _has_area
 from .depth import depth
 from .pairs import classifier, decider, pair_kind
@@ -40,7 +43,20 @@ CLEAR = 1.5  # mm: least clearance between parts that do not touch by design (de
 ZONE = {"radial": 14.0, "axial": 55.0}  # mm: 608 bearing seat r 11.05 + margin; yoke bearings 48 mm off center
 MAX_SEGS = 400  # contact segments kept per pair (all are counted, and centered)
 ALL = 1 << 20  # contacts asked of coal: every intersecting triangle pair
+_NONE = np.zeros((0, 3))
+_NONE.flags.writeable = False
+_TLS = threading.local()  # coal's requests and results, reused per thread (a fresh pair costs ~1 µs a query)
 I3, Z3 = np.eye(3), np.zeros(3)
+
+
+def _queries():
+    q = getattr(_TLS, "q", None)
+    if q is None:
+        within, contacts = coal.CollisionRequest(), coal.CollisionRequest()
+        within.num_max_contacts, within.enable_contact = 1, False
+        contacts.num_max_contacts, contacts.enable_contact = ALL, False
+        q = _TLS.q = (within, contacts, coal.CollisionResult(), coal.DistanceRequest(), coal.DistanceResult())
+    return q
 
 
 class Collider:
@@ -93,8 +109,9 @@ class Collider:
                     continue  # a part wholly inside that joint's zone touches only inside it
                 pairs.append((i, k, kind, joint, bool(by and not by[2])))
         self.pairs = pairs
-        self.I = np.array([p[0] for p in pairs])
-        self.K = np.array([p[1] for p in pairs])
+        self.I = np.array([p[0] for p in pairs], np.int64)
+        self.K = np.array([p[1] for p in pairs], np.int64)
+        self._all = np.arange(len(pairs), dtype=np.int64)
         self.joint = np.array([p[3] for p in pairs])
         self.partner = np.array([p[4] for p in pairs])
         self.mount = np.array([p[2] == "mount-mount" for p in pairs])
@@ -134,26 +151,24 @@ class Collider:
         return R @ self._restR, np.einsum("pij,pj->pi", R, self._restt) + t
 
     def boxes(self, R, t, pad):
-        w = np.einsum("pij,pcj->pci", R, self.corners) + t[:, None]
-        pad = np.broadcast_to(np.asarray(pad, float), (len(w),))[:, None]
-        return w.min(1) - pad, w.max(1) + pad
+        """Every part's world box grown by pad (scalar or per part) -> (lo, hi) parts×3 (space/nbbroad.py)."""
+        return nbbroad.place(R, t, self.corners, np.broadcast_to(np.asarray(pad, float), (len(R),)))
 
     def candidates(self, R, t, margin, pad=None, among=None):
         """Pairs (of `among`, indices into pairs; None: all) whose world boxes,
         each grown by margin/2 + its pad, overlap -> indices into pairs."""
         lo, hi = self.boxes(R, t, margin / 2 + (0 if pad is None else pad))
-        n = np.arange(len(self.pairs)) if among is None else np.asarray(among, int)
-        I, K = self.I[n], self.K[n]
-        return n[((lo[I] <= hi[K]) & (lo[K] <= hi[I])).all(1)]
+        n = self._all if among is None else np.asarray(among, np.int64)
+        return nbbroad.overlapping(self.I, self.K, n, lo, hi)
 
     def contacts(self, i, k, joint, R, t, state, tf):
         """Penetrating contact segments of parts i, k (world), outside the
         bearing zone of `joint` (≥ 0: adjacent bodies) -> (start, end)."""
-        req, res = coal.CollisionRequest(), coal.CollisionResult()
-        req.num_max_contacts, req.enable_contact = ALL, False
+        _, req, res, _, _ = _queries()
+        res.clear()
         coal.collide(self.parts[i]["bvh"], tf[i], self.parts[k]["bvh"], tf[k], req, res)
         if not res.isCollision():
-            return np.zeros((0, 3)), np.zeros((0, 3))
+            return _NONE, _NONE
         cs = res.getContacts()
         b1, b2 = np.array([c.b1 for c in cs]), np.array([c.b2 for c in cs])
         A, B = self.parts[i], self.parts[k]
@@ -169,14 +184,16 @@ class Collider:
 
     def distance(self, i, k, tf):
         """Exact mesh distance of parts i and k and the closest points (world)."""
-        req, res = coal.DistanceRequest(), coal.DistanceResult()
+        req, res = _queries()[3:]
+        res.clear()
         coal.distance(self.parts[i]["bvh"], tf[i], self.parts[k]["bvh"], tf[k], req, res)
         return res.min_distance, np.array(res.getNearestPoint1()), np.array(res.getNearestPoint2())
 
     def within(self, i, k, tf, margin) -> bool:
         """Any point of parts i and k closer than margin (a contact included)?"""
-        req, res = coal.CollisionRequest(), coal.CollisionResult()
-        req.security_margin, req.num_max_contacts, req.enable_contact = margin, 1, False
+        req, _, res, _, _ = _queries()
+        req.security_margin = margin
+        res.clear()
         coal.collide(self.parts[i]["bvh"], tf[i], self.parts[k]["bvh"], tf[k], req, res)
         return res.isCollision()
 

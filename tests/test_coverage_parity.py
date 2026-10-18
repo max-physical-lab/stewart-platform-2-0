@@ -5,6 +5,7 @@ same reach and stop on every ray, home verdict, validity and fault count,
 model over the task poses and the reached ones (1e-8 relative)."""
 
 import json
+import os
 import subprocess
 
 import pytest
@@ -30,16 +31,17 @@ def studies(tmp_path_factory):
     designs = [{"r": 110, "beta": 9.6, "e": e0 + 5}, {"r": 100, "beta": 6, "e": e0}, {"r": 128, "beta": 14, "e": e0}]
     f = tmp_path_factory.mktemp("cov") / "designs.json"
     f.write_text(json.dumps(designs))
-    out = "test_coverage_parity_js"
+    out = f"test_coverage_parity_js_{os.getpid()}"
     run = subprocess.run(["node", str(ROOT / "design" / "study.mjs"), "--designs", str(f), "--workers", "1",
                           "--dirs", str(DIRS), "--refine", str(REFINE), "--out", out],
                          capture_output=True, text=True)
     if run.returncode:
         raise RuntimeError(f"design/study.mjs failed:\n{run.stderr}")
-    path = ROOT / "design" / "out" / f"{out}.json"
-    js = json.loads(path.read_text())
-    path.unlink()
-    (ROOT / "design" / "out" / f"{out}.jsonl").unlink()
+    try:
+        js = json.loads((ROOT / "design" / "out" / f"{out}.json").read_text())
+    finally:
+        for f in (ROOT / "design" / "out").glob(f"{out}.json*"):
+            f.unlink()
     study._init({"dirs": DIRS, "seed": 11, "refine": REFINE, "coverage": True, "full": True, "homeOnly": False}, None)
     py = [study.run(d) for d in [{**current_design(scene.rig), "baseline": True}, *designs]]
     return js, py

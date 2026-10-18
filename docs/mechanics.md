@@ -73,7 +73,7 @@ P = P_ACC（α_cmd·ω > 0，加速）／P_BRK（減速）：電壓限制，高�
 
 模擬圖（800 Hz、每腿延遲隨機，繞 home，姿態畫相對 home 的偏移）：sway [166](process/166-sim-sway-pose-home.png)、[167](process/167-sim-sway-torque-home.png)；fast [168](process/168-sim-fast-pose-home.png)、[169](process/169-sim-fast-torque-home.png)。轉矩圖畫的是每 1 ms 區間的最小–最大包絡（DT = 0.1 ms 取樣），紅虛線是擬合轉矩上限。縮過的情境繞零位：[140](process/140-sim-sway-pose-feasible.png)–[143](process/143-sim-fast-torque-feasible.png)。原振幅繞零位（越過 R1，J0 54 時畫的，轉矩軸要乘 ~2.1）：[74](process/74-sim-sway-pose-r117.5.png)–[77](process/77-sim-fast-torque-r117.5.png)，r120 β9 的同圖 [63](process/63-sim-sway-pose-800hz.png)–[66](process/66-sim-fast-torque-800hz.png)（差 < 2 %）。400 Hz 的舊圖：[50](process/50-sim-sway-pose.png)–[53](process/53-sim-fast-torque.png)。
 
-## 5. 頂板最佳化：r、β、e（`design/threshold.mjs` → `design/select.mjs`）
+## 5. 頂板最佳化：r、β、e（`design/threshold.py` → `design/select.py`；本節的數字當時由 JS 版 `.mjs` 跑出）
 
 三個設計變數：頂板關節半徑 r、成對半角 β（成對方位固定在 CAD 量出的 −150°/−30°/90°）、曲柄沿馬達軸 A 外推 e（研究時加一段 Ø35 墊片接續輸出輪 hub，`twin/extension.py`；定案的 e = 5 由使用者重畫的 hub 實現，`cad/crank_hub.step`，見本節末）。
 
@@ -172,13 +172,13 @@ r = 117.5、β = 8.8° 在 212 條射線上有一處同對 `rod_yoke` 間隙 1.4
 
 **決策規則（同 §5，寫進規格）**：每個自由變數點，邊界變數 β 取最小的無「頂板引起」停止值；門檻設計中取最高 Q = J·(s_min/s_min,b)²（J = min(Kt, Kr)，都相對基準設計 b）；與最高 Q 差 tie（2 %）內算平手，平手取 J 較高者。
 
-### 7.1 變數運算子（`ops.mjs`、`legops.mjs`）
+### 7.1 變數運算子（`design/ops.py`、`legops.py`、`frame.py`；JS 原版 `method/ops.mjs`、`legops.mjs`）
 
-規格沒寫的參數取建好分身的值（`builtParams`）。剛體移動以碰撞器 `rest` 變換實現（不複製網格，BVH 快取有效）；只有被拉長的零件產生新網格。
+規格沒寫的參數取建好分身的值（`built_params`）。剛體移動以場景的 `rest` 變換實現（不複製網格；`space/bvh.py` 的 BVH 快取跨設計有效，每個設計只新建頂板圓盤）；只有被拉長的零件產生新網格。
 
 | 參數 | 意義 | 作法 | 關節極限 |
 |---|---|---|---|
-| r, β | 頂板關節半徑、成對半角 | `variant.mjs`（重解 home：頂板水平、曲柄在 CAD 角） | 不變 |
+| r, β | 頂板關節半徑、成對半角 | `variant.py`（重解 home：頂板水平、曲柄在 CAD 角） | 不變 |
 | e | 曲柄沿 A 總延伸 | 遠端鏈沿 A 平移＋研究墊片（同 `extend`） | 不變 |
 | crank | 曲柄長（pivot → 下萬向節中心） | 在曲柄＋crank_yoke 頂點沿軸最大空隙的中點切開；切面外的零件平移、跨切面的（夾具）網格拉長；遠端鏈平移 | 重掃（建好的分身：Rc、R1） |
 | rod | 連桿長（上下萬向節中心距） | 同上，切在連桿管中段（空隙 62 mm） | 重掃（R1、Rr） |
@@ -188,6 +188,10 @@ r = 117.5、β = 8.8° 在 212 條射線上有一處同對 `rod_yoke` 間隙 1.4
 重掃的關節由運算子自己判定：關節兩側的本體只要有一側被拉長、或一側平移一側不動，就重掃；兩側一起平移或都不動則沿用。曲柄的切點落在 crank_yoke 夾具中（曲柄軸、套筒、hub 都在切點內側不動），所以重掃 Rc、R1，A 不必（A 是整圈自由的關節，原本佔重掃時間的大半）。每種腿形狀掃一次（每腿一個 pool 任務，快取）。曲柄最多能縮 9.2 mm（夾具內的空隙），連桿 62 mm；超過就是不可行設計（不中斷研究），e 低於建好的值也一樣。曲柄 ±5 mm 讓 R1 單側極限 25.7° → 31.5° / 17.5°（夾具到連桿端板的距離變了）；連桿 ±10 mm 不改任何極限。
 
 驗證（`tests/ops.test.mjs`）：建好的參數重建分身；頂板＋延伸運算子與 `variant.mjs designScene` 逐頂點一致（1e-4 mm，float32）；拉長只改該段長度、遠端鏈剛體平移、home 閉合；底座移動對每腿是單一剛體變換。另外在開發時比對過 3 個設計 × 32 條射線，s 與停止原因逐條相同（原型腳本，沒有進測試）。
+
+Python 版對 JS（node 跑同一批設計）：`tests/test_design_parity.py` 15 個設計（4 個頂板＋延伸含建好的與規格半徑、11 個運算子組合含拉長／底座／scale，4 個不可行）的 rig 逐數 1e-9、每個零件的網格（點數、面數、平均、邊界、取樣頂點）1e-4 mm（運算子 3e-5）、每個解得出的取樣姿態（≥ 20 個）碰撞與 < 1.5 mm 間隙是同一組零件對；`test_coverage_parity.py` 4 個設計 × 15 條射線的 s 與停止原因逐條相同，σ_min、κ 1e-11、全模型 1e-8。刻意的偏離：JS 的 `extend` 平移 float32 網格，Python 用精確的 rest 變換（擺位差 ≤ 1.5e-5 mm，延伸設計的質量性質因此差 1.4e-8，頂板半徑差 1e-5）；底座的驅動相交不把共面面片算成穿越（`space/tritri.py`；three-mesh-bvh 可能把落在共面面片裡的邊算進去），γ 18.7° 相交、18.8° 不相交兩邊一致。
+
+速度（同機、同設計，CPU 秒＝所有行程的 user + sys，不受主機負載影響；`tools/design-bench.sh`）：felix（負載 110–130）上 7 個設計 × 32 條射線、refine 3、單 worker：JS 75.0 s、Python 23.0 s；3 個設計 × 212 條、refine 6：JS 175.2 s、Python 36.3 s；25 個設計、5 個 worker：JS 184.8 s（牆鐘 248 s）、Python 44.5 s（牆鐘 50 s）。oscar 上 3 個設計 × 32 條：每設計 JS 7.6–10.9 s、Python 1.6–3.9 s（第一個含建 BVH 與 JIT），逐條射線相同。Python 每次檢查 ~5.5 ms（候選對的包圍盒篩選佔 1/3）；變體的碰撞器 0.1 s（BVH 快取命中，只新建頂板圓盤）。
 
 **底座的實際約束**：建好的分身中，成對兩腿的馬達驅動器外殼（`drive/motor/driver_housing`）相切（最近距離 0.00 mm）。「相交」照碰撞器的定義判（面片穿越，相切不算），逐 0.05° 掃描：建好的 ρ 下 γ 可在 18.75–21.00°（小於下限成對外殼互穿，大於上限換相鄰對）；ρ +2.5 / +5 / +10 / +20 mm 時 γ 18.25–22.80 / 17.80–24.45 / 16.95–27.40 / 15.45–32.15°；建好的 γ 下 ρ ≥ 162.3 mm。
 

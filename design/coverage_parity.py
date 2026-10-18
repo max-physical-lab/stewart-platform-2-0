@@ -37,11 +37,13 @@ def compare(A: list, B: list) -> dict:
         x, y = a[k], b[k]
         ms["a"].append(x.get("ms"))
         ms["b"].append(y.get("ms"))
-        for f in ("valid", "faults"):
-            if x[f] != y[f]:
+        for f in ("valid", "faults", "refine", "sMin", "sMean"):
+            if x.get(f) != y.get(f):
                 diffs.append({"design": k, "field": f, "a": x[f], "b": y[f]})
+        if abs(x["plateRadius"] - y["plateRadius"]) > D:  # float32 meshes (JS) vs exact rest moves: 1e-5
+            diffs.append({"design": k, "field": "plateRadius", "a": x["plateRadius"], "b": y["plateRadius"]})
         for f in ("sigmaMinWorst", "kappaWorst"):
-            rel = abs(x[f] - y[f]) / abs(y[f])
+            rel = abs(x[f] - y[f]) / max(abs(y[f]), 1e-300)
             worst_sig = max(worst_sig, rel)
             if rel > SIGMA:
                 diffs.append({"design": k, "field": f, "a": x[f], "b": y[f]})

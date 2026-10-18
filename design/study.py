@@ -27,18 +27,17 @@ if every design failed. Output is JSON.stringify's, character for character.
 from __future__ import annotations
 
 import json
-import multiprocessing as mp
 import os
 import sys
 import time
-from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
-from space.jsjson import stringify
+from space.jsjson import fixed, number, stringify
 
 from .cli import OUT, design_key, read_results, value_range
 from .coverage import COVERAGE, directions, evaluate, reclassify
 from .method.poses import reach_poses, task_poses
+from .studypool import run_pool
 
 
 
@@ -176,32 +175,26 @@ def main(argv: list) -> int:
     queue = [{**built, "baseline": True}, *({**d, "e": built["e"] if d["e"] is None else d["e"]} for d in p["designs"])]
     OUT.mkdir(parents=True, exist_ok=True)
     stream, results = OUT / f"{p['out']}.jsonl", []
-    stream.write_text("")
+    stream.write_text("", encoding="utf-8")
 
     def report(res):
         results.append(res)
-        with stream.open("a") as fh:
+        with stream.open("a", encoding="utf-8") as fh:
             fh.write(stringify(res) + "\n")
         d = res["design"]
-        print(f"[{len(results)}/{len(queue)}] e={d['e']} r={d['r']:.2f} β={d['beta']:.2f} {fmt(res)}", flush=True)
+        print(f"[{len(results)}/{len(queue)}] e={number(d['e'])} r={fixed(d['r'], 2)} β={fixed(d['beta'], 2)} {fmt(res)}",
+              flush=True)
     if p["workers"] == 1:  # in this process: one thread, as study.mjs --workers 1
         _init(o, p["reuse"])
         for d in queue:
             report(_safe(d))
     else:
-        ctx = mp.get_context("spawn")  # coal and numba state is not fork-safe
-        with ProcessPoolExecutor(min(p["workers"], len(queue)), ctx, initializer=_init, initargs=(o, p["reuse"])) as ex:
-            jobs = {ex.submit(_safe, d): d for d in queue}
-            for job in as_completed(jobs):
-                try:
-                    report(job.result())
-                except Exception as e:  # noqa: BLE001 — the worker is gone: its design is reported
-                    report({"design": jobs[job], "error": f"worker died: {e}"})
+        run_pool(queue, p["workers"], _init, _safe, (o, p["reuse"]), report)
     failed = sum(1 for r in results if r.get("error"))
     if failed == len(results):
         print("every design failed: nothing written", file=sys.stderr)
         return 1
-    (OUT / f"{p['out']}.json").write_text(stringify(results))
+    (OUT / f"{p['out']}.json").write_text(stringify(results), encoding="utf-8")
     print(f"{len(results) - failed}/{len(results)} designs -> design/out/{p['out']}.json"
           + (f" ({failed} failed)" if failed else ""))
     return 1 if failed else 0

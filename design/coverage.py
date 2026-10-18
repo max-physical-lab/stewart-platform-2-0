@@ -31,6 +31,7 @@ import numpy as np
 from design.method.poses import HALF
 from design.method.rayconst import S_MAX, STEP
 from space.collide import CLEAR
+from space.jsjson import hypot
 from space.platform import Platform
 
 # A study result's coverage fields: evaluate()'s output + the bisection depth it ran with.
@@ -51,7 +52,7 @@ def directions(n: int = 20, seed: int = 11) -> list:
         return x / 2147483647 * 2 - 1
     while len(out) < 12 + n:
         d = [rnd() for _ in range(6)]
-        m = math.hypot(*d)
+        m = hypot(*d)  # V8's Math.hypot: the same unit vectors, bit for bit
         if m > 0.3:
             out.append([v / m for v in d])
     return out
@@ -154,6 +155,14 @@ def walk(P: Platform, C, limits, d, home, refine: int = 3, half=HALF, clear: flo
     return {"dir": list(d), "s": ok, "stop": stop, "stab": stab}
 
 
+def _plain_sum(xs) -> float:
+    """Left to right, as JS's reduce (Python's sum compensates: other last bits)."""
+    t = 0
+    for x in xs:
+        t += x
+    return t
+
+
 def evaluate(rig: dict, C, limits, dirs=None, refine: int = 3) -> dict:
     """Every ray of dirs (default directions()) from home -> the coverage
     fields (COVERAGE but refine). limits: space.limits.Limits on the leg
@@ -169,7 +178,7 @@ def evaluate(rig: dict, C, limits, dirs=None, refine: int = 3) -> dict:
         "valid": (not home and faults == 0) if rays else None,  # None: home only, no verdict
         "faults": faults,
         "sMin": min(r["s"] for r in rays) if rays else None,
-        "sMean": sum(r["s"] for r in rays) / len(rays) if rays else None,
+        "sMean": _plain_sum(r["s"] for r in rays) / len(rays) if rays else None,
         "sigmaMinWorst": min(x["sigmaMin"] for x in stab),
         "kappaWorst": max(x["kappa"] for x in stab),
         "home": {"violation": home, **home_j},

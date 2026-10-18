@@ -41,11 +41,12 @@ web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生�
    collide/    engine.js（零件級碰撞 + 間隙，three-mesh-bvh：check 完整報告）/ probe.js（第一個違規：布林、操作誤差下的證書）/ drift.js（操作誤差在網格上：小球界、凸包 slab、閉合）/ pairs.js（零件對的分類與相對自由度）/ mesh.js（碰撞網格：零件自身座標、切開斜長面）/ limits.js（關節極限 + 夥伴範圍）；只剩 design/ 用（頁面的碰撞問主機）
    motion/     kinematic.js（不靠網格的約束與停止原因，無依賴）/ error.js（操作誤差：球的 12 個極點、關節餘量，無依賴）/ space.js（動作空間：check、walk/segment、path、slice；碰撞器由呼叫端注入）/ cursor.js + ranges.js + tick.js（即時游標、耦合區間、分時）/ extent.js（極值：沿邊界滑動、必要時一邊後退的 pattern search）/ extreme.js（一個認證的極值，種子一律接著爬）/ reseed.js（用對稱像與隨機樹節點重新起跑，連被取代的結果都留著）/ explore.js（隨機樹：極值的種子與曲柄包絡的見證）/ symmetry.js（機器的 3 重對稱與 x 鏡像：位姿與曲柄角的像）
    sim/        servo.js（SERVO42D 模型）/ massprops.js + params.js（質量性質）/ dynamics.js（閉鏈 M、g、科氏/離心 h）/ sim.js（馬達→平台的剛體模型；只剩 `design/sim.mjs --design`、`design/fullmodel.mjs`、`balance/js_trace.mjs` 與 JS 測試用：`npm run sim`、`npm run mech` 已改走 mech/，待移除）
-design/（node CLI，用 web/ 的 kin/collide/motion/sim；頁面只用 kin 畫）
+design/（設計研究。Python 版在 space/、mech/ 上，npm 走它；`*.mjs` 是 JS 原版，用 web/ 的 kin/collide/motion/sim，只留作對照（`tests/test_*_parity.py` 跑 node 比對），隨 JS 移除）
+   variant.py 設計變體（頂板 r、β；曲柄延伸 e；最小圓盤或規格半徑）· legops.py + frame.py + ops.py 研究運算子（r β e γ ρ crank rod scale；剛體移動是場景的 rest 變換，碰撞器組進擺位，BVH 跨設計重用：`space/bvh.py`）· mesh.py 與 three.js 同頂點同繞向的網格（圓柱、float32）
+   coverage.py 射線覆蓋 + Jacobian（evaluate.mjs 的取樣與停止順序，碰撞在 coal）· fullmodel.py 全模型指標 · study.py 平行掃描（`npm run study`；studypool.py：spawn 的 worker 各自快取每個 e 的場景與 BVH，死一個只丟它手上的設計）
+   threshold.py 每個 (e, r) 二分最小無碰撞 β · select.py 合併 study、Q = J·s_min² 排序與 Pareto · coverage_parity.py 兩份 study 逐射線比對 · cli.py 範圍參數、設計鍵 · plot_study.py 圖（學術格式）
    scene.mjs 載入資產 · collide.mjs、limits.mjs、space.mjs + space_worker.mjs、reach.mjs、space_server.mjs：JS 版的碰撞報告、關節表、極值與 home、可達性、JSON lines 介面——npm 已改走 space/，留作對照（space/parity.py），隨 JS 移除
-   variant.mjs 設計變體（頂板 r、β；曲柄延伸 e）· evaluate.mjs 約束地圖 + Jacobian · fullmodel.mjs 全模型指標（剛性、加速度、速度、重力、解析度）
-   study.mjs 平行掃描（碰撞覆蓋 + 全模型；--home-only 快速找碰撞門檻）· threshold.mjs 每個 (e, r) 二分最小無碰撞 β
-   select.mjs 合併 study、Q = J·s_min² 排序與 Pareto · plot_study.py 圖（學術格式）· cli.mjs 共用的範圍參數解析
+   JS 原版：variant.mjs、evaluate.mjs、fullmodel.mjs、study.mjs、threshold.mjs、select.mjs、cli.mjs、method/*.mjs（同名 .py 是它們的移植）
    mech.mjs、sim.mjs：JS 版的傳動力學與模擬情境——npm 已改走 mech/（tests/test_mech_mech.py 比對 mech.json），sim.mjs 只剩設計變體的推力比較用（plots --compare：同一模擬器跑每個設計，含建好的分身），隨 JS 移除
 space/（Python 動作空間：主機的安全閘、資產、設計檢查的唯一判定，見〈動作空間的 Python 實作〉）
    scene.py GLB 直讀 · ik.py + nbgeom.py numba 核心 · kin.py、platform.py IK 分支追蹤、零件擺位 · pairs.py、tritri.py、collide.py coal 精確網格碰撞 + 間隙 · depth.py 互穿深度（下界） · limits.py 關節表 · error.py、drift.py、probe.py 操作誤差下的證明 · kinematic.py、space.py walk/path/slice · extent.py、home.py、pipeline.py 極值與 home · symmetry.py 機器的 至多 6 個對稱、explore.py 隨機樹、reseed.py 從對稱像再爬 · trajectory.py 模擬軌跡過碰撞器（接觸對的放開測試） · oracle.py、parity.py 獨立驗證與對 JS 的閘 · jsjson.py JS 的數字與 JSON 格式（簽章、檔案逐位元相同）
@@ -71,7 +72,7 @@ mech/（Python）
 | 球平衡控制 | `balance/control.py`（積分器鏈 LQR，傾斜繞「不拋球」的支點）、`scenarios.py`（擾動、指標）、`montecarlo.py` | `tests/test_balance_control.py`；docs/simulation.md「平衡器」 |
 | 軸承 | `cad/608zz.step`（供應商模型）、`twin/bearings.py` | 座孔由 CAD 量；質量以規格 12 g 為準，build 核對 |
 | 表面處理預設 | `twin/catalog.py` 的 `FINISHES` | 顏色一律來自 CAD；body 名含 `(transparent)` → `clear`（透明） |
-| 頂板設計 | `cad/plate_design.json`（r、β、曲柄延伸 e、半徑） | 由 `design/threshold.mjs` + `select.mjs` 選出（β 上限 = 對間最小夾角的一半，`variant.mjs` betaMax）；build 依它重建頂板並外移曲柄（`rig.json` 的 `crank_extension`）；study 的 e 是總延伸，從建好的 rig 再往外推。半徑是工廠規格（Ø280），build 量出寫進 `rig.json` 的 `platform.radius`；study 的設計預設用頂座外緣 + 3 mm 的最小圓盤，`--radius` 指定規格尺寸，baseline 一律用建好的半徑 |
+| 頂板設計 | `cad/plate_design.json`（r、β、曲柄延伸 e、半徑） | 由 `design/threshold.mjs` + `select.mjs` 選出（現為 `threshold.py`、`select.py`；β 上限 = 對間最小夾角的一半，`variant.py` beta_max）；build 依它重建頂板並外移曲柄（`rig.json` 的 `crank_extension`）；study 的 e 是總延伸，從建好的 rig 再往外推。半徑是工廠規格（Ø280），build 量出寫進 `rig.json` 的 `platform.radius`；study 的設計預設用頂座外緣 + 3 mm 的最小圓盤，`--radius` 指定規格尺寸，baseline 一律用建好的半徑 |
 | 曲柄 hub | `cad/crank_hub.step`（使用者的 Shapr3D 匯出，一個腿的 `主體 125`） | e 做在零件裡（齒輪箱側凸台加長）；build 量每腿的 e 並與設計比對，不符就失敗；`rig.json` 的 `crank_hub` |
 | 頂板成對方位 | `rig.json` 的 `platform.pairs`（由 CAD 頂板量出） | JS 不寫死；`variant.mjs` 讀它 |
 | 齒輪箱 | `cad/full_gearbox.step`（使用者的設計圖） | 齒數、比、軸、軸承都由它量；`rig.json` 的 `gearbox` 與 `legs[i].drive` |
@@ -79,12 +80,12 @@ mech/（Python）
 | 密度、效率 | `twin/materials.json`（`twin/mass.py`、`mech/model.py`（連帶 `balance/params.py`）都讀它；JS `params.js` 移除前也讀） | **假設值**（列印件填充 0.5）；要換成量測值見 `docs/mechanics.md` §6 |
 | 轉子慣量 J0 | `web/assets/servo.json` 的 `fixed.j0` = `params.js` `ASSUMED.rotorInertia`（測試核對相等） | 實測值，範圍 80–165 g·cm² |
 | 關節極限 | `web/assets/joint_limits.json`（`npm run limits`） | 生成物。`table` 只依腿部 CAD（`legSignature`）；`partners`（A、R3 的夥伴範圍，在 `CLEAR` 間隙下掃）還依頂板（零件、home、中心）、頂座鎖合位置與每個參與碰撞零件的 id、名稱、體積、形心、包圍盒（`partnerSignature`）。不符就拒用；設計變體不傳 catalog，夥伴對回到網格 |
-| 動作空間的定義 | `web/motion/`（`CLEAR` = 1.5 mm 在 `kinematic.js`，`design/evaluate.mjs` 轉出；操作誤差 `ERR` {e 1.5 mm, ρ 150} 在 `error.js`，待使用者定） | 判定的定義；主機、資產與 CLI 用它的 Python 實作 `space/`（同常數，對 JS 有閘：`space/parity.py`），設計研究用 JS（頁面的碰撞與熱圖問主機） |
+| 動作空間的定義 | `web/motion/`（`CLEAR` = 1.5 mm 在 `kinematic.js`，`space/collide.py` 同值；操作誤差 `ERR` {e 1.5 mm, ρ 150} 在 `error.js`，待使用者定） | 判定的定義；主機、資產與 CLI 用它的 Python 實作 `space/`（同常數，對 JS 有閘：`space/parity.py`），設計研究也是（`design/coverage.py`；頁面的碰撞與熱圖問主機） |
 | 動作空間的極值 | `web/assets/motion_space.json`（`npm run space`） | 生成物：各軸極值（其他五軸自由；任何一題認證到的最遠姿態，記下是哪一題找到的）與那個姿態、擋住那一題的約束；每腿曲柄包絡（每題認證姿態與隨機樹節點上的曲柄角，再取機器對稱（CAD 有的才算，至多 6 個，記在 `symmetries`）的像的聯集，± 10°：等價腿因此同一個範圍；MJCF ctrlrange，伺服軟限位，不准比可行的命令窄，不是可行判定；`space/symmetry.py`、`space/reseed.py`）；`home`（停靠姿態、錐、面積、擋住最窄方向的約束、每個 z0 的錐）；`home.balance`（`balance/envelope.py`：每顆球繞自己的樞軸平衡時，在 home 認證到的傾斜上限，連同樞軸高度：消費端先比對樞軸再用上限；方向 `push` 是推球的方位角，不是 `home.worst.phi` 的 (roll, pitch) 方位角）；`spaceSignature`（整組 + 兩張表 + `CLEAR` + 操作誤差 e、ρ + 搜尋版本 `SEARCH`），過期由 `tests/space.test.mjs` 擋 |
 
 ## 動作空間的 Python 實作（`space/`）
 
-主機的安全閘（`host/safety.py` 經 `twin/space.py`）、資產（`npm run limits`、`npm run space`、`balance/envelope.py`）、`npm run reach`／`collide` 都走這一份；判定的定義與下節 JS 相同，只有下面列出的偏離。JS（`web/motion/`、`web/collide/`）還在用的地方：`design/` 的設計研究（`study`、`run`、`threshold`、`mech`、`method/`）；它們移植之前 JS 不刪，`space/parity.py` 是兩者的對照閘。
+主機的安全閘（`host/safety.py` 經 `twin/space.py`）、資產（`npm run limits`、`npm run space`、`balance/envelope.py`）、`npm run reach`／`collide` 都走這一份；判定的定義與下節 JS 相同，只有下面列出的偏離。設計研究（`npm run study`、`design.threshold`、`design.select`、`design.run`）也是：變體是帶 rest 變換的場景，`Collider` 把它組進擺位（`check()` 認得它；`Probe`／`Space` 的界還不認得，遇到就拒用）。JS（`web/motion/`、`web/collide/`）只剩留作對照的 JS 原版（`design/*.mjs`、`design/method/*.mjs`；`npm run mech`、`npm run sim` 已改走 mech/）；JS 刪掉之前，`space/parity.py` 與 `tests/test_*_parity.py` 是兩者的對照閘。
 
 - **組成**：coal（hpp-fcl 的後繼）對每個零件的原始三角網格建 OBBRSS BVH：精確距離、布林的「margin 內有沒有點」、接觸段（`tritri.py`：三角面交線，共面與點接觸算碰到，規則同 three-mesh-bvh）。IK（closed-form，分支追蹤）、零件擺位、誤差球的 27 個狀態與它們的界（`nbfall.py`）、slab／Gilbert／小球界都是 numba 純量核心（`ik.py`、`nbgeom.py`），不配置陣列、不用 `@`（numba 對 3×3 的 `@` 走 BLAS，~0.5 µs 一次）：一隻腿的 IK 1.8 µs。
 - **判定與查詢歷史無關**：探針的記憶（距離、軸、上次的 culprit）由同一個 collider 上所有 Space 共用，但只用來省工：每條靠記憶通過的捷徑都推得出「現在重算的網格距離 ≥ base + more」（`bound` ≤ 兩件的 pad，記憶距離與任何 slab 都 ≤ 距離），這時重算的證明也會通過；回報的停止原因是依零件對順序的第一個違規（culprit 只是先試）。`tests/test_space_history.py`：四條停在網格零件對上的弦，全新 collider 與先走過三條鄰近弦之後，pose、u、stop 逐位元相同（舊的探針在這個測試上停止原因不同）。所以沒有 `forget()`（不需要清記憶），串流游標、`npm run space` 的極值與 home、平衡上限都可重現。
@@ -94,7 +95,19 @@ mech/（Python）
   - 極值的爬升在 12 個滑動中取**最好**的，不是第一個變好的：兩條停在同一邊界上的 walk 只一致到 TOL（+roll 在 (0, 0, 20, 32.39°)：pitch 停在 1.47392，JS 1.47758），從那裡 roll 推得動 0.012°（> GAIN·h 0.010）或 0，先到先選會走上不同的分支（認證 29.16° vs 33.12°）。滑動都沒變好時，同樣 12 個再加「退離目標」（e_k·sign − ĝ，JS 是同一輪裡依序試）：一道橫過滑動方向的牆會讓直滑在幾 mm 內就停。
   - `hit()` 只要網格相交就標 collision（JS 只在它找到的第一個 margin 內的點距離為 0 時）；只是標籤。
 - **對 JS 的閘（`python -m space.parity`）**：簽章相同；每題的極值路徑讓 JS 從零位重走，JS 的界不同可能先停，從停點到路徑下一點每 2 mm/deg 由 oracle 判（`space/oracle.py`：真實誤差球的邊界，平移球面、轉動球面、混合各 200 加 12 極點，每點 IK 加完整精確檢查：每一對、關節表），每題的路徑頂點也一樣，終點各 600；各軸極值是下界，Python 至少要到 JS 的（差 0.05 內），否則 oracle 要駁倒 JS 的那個姿態（JS 只在 12 個極點上讀一階：極點之間離開可達範圍的腿、換手的最近特徵）；home 的 z0 一致或只是平手，每個 base 的錐與面積至少到 JS 的，否則 oracle 要駁倒 JS 在那裡的錐；JS 認證過的曲柄角都在 Python 的 ctrlrange 內，除非它有極值被駁倒（包絡的姿態來自極值，JS 沒記哪條腿的角來自哪個姿態）。SEARCH 6（二階加比值）之後 Python 的界比 JS 的嚴，極值這條不再成立：4b465f53 對 ada3de0 在 +z（差 1.0 mm）、−yaw（0.38°）、+yaw（1.2°）比 JS 近，oracle 在 JS 的那些終點取樣都乾淨（取樣不是證明，Python 的界在那裡保守）；−y 的差（0.84）由 oracle 駁倒（leg 1 在球裡離開 IK）。閘留作比對工具（關節表那條照舊），JS 的動作空間不再寫進 `web/assets/`。
-- **成本**（oscar，單執行緒）：完整報告 `check` 546 ms（JS 5.0 s）；主機串流一步（運動學 + 誤差球）中位數 1.27 ms（node server 2.3 ms）；含網格的 20 mm move 0.31 s；`reach 0,-60,0,0,0,0` 6.3 s（JS 10.1 s）；關節表 15 s（JS ~20 s）。
+- **成本：與 JS 並排**（`space/bench.py`，JS 端 `space/bench.mjs` 逐個 op 對應 `web/collide`、`web/motion`）：兩邊各一個行程、同一份輸入（種子固定；接觸邊緣的姿態 = 從零位朝隨機目標走、被網格擋下的停點，另一半取它們的一半，存在 `design/out/bench_poses.json`，依簽章重生）；每項工作交錯跑（先後輪替），記牆鐘與行程 CPU，場景、BVH 與暖機（新 checkout 的 numba 編譯：第一個誤差球檢查 6.6 s）另計；答案逐項比對。單執行緒。重跑：`uv run python -m space.bench --js [--quick] [--only a1,c,…]` → `design/out/bench.json` 與一張表；felix 上用 `sh tools/felix-run.sh <ref> 'uv run python -m space.bench --js --out design/out/bench.json' design/out/bench.json`，**只在 load < 8 時量**（load 高時牆鐘無意義，看 CPU 欄）。
+  | 工作（full：40 姿態 = 20 接觸邊緣 + 20 內部） | 定義 | 優化前 felix dd957f6（load 56–78），CPU s：JS / Python = 比 | 優化後 oscar 3502d33（quick：6 姿態、1 目標；load 9），牆鐘比（CPU 比） | 一致 |
+  |---|---|---|---|---|
+  | a1 完整報告（每一對網格，不用表） | 同 | 6.18 / 0.89 = 7.0× | 7.5×（8.1×） | 碰撞集合相同，near 距離差 0 |
+  | a2 動作空間判定（IK、表、網格），`err: null` | 同 | 0.41 / 0.09 = 4.3× | 10.6×（13.0×） | 判定、停止原因與零件相同 |
+  | a3 同上加誤差球 | **不同**（Python 整顆球二階＋比值，JS 12 極點一階） | 0.61 / 0.42 = 1.4× | 1.6×（2.0×） | 這組姿態判定相同（不保證） |
+  | b IK，2000 姿態，各從零位 | 同 | 0.83 / 0.77 = 1.1× | 2.3×（3.4×） | ok 相同，\|Δq\| ≤ 3e-14 rad |
+  | c 關節表 + 夥伴範圍（`limits`） | 同 | 26.3 / 5.1 = 5.1× | 待量 | `joint_limits.json` 相等（中心 2.8e-14） |
+  | d `reach` 4 目標（walk + 12 slice），誤差球 | **不同** | 66.4 / 53.0 = 1.3× | 2.6×（2.8×）（1 目標） | slice 中位差 0.08；+yaw 39.6°：JS 靠記憶軸（上節） |
+  | e 6 walk + 4 slice，`err: null` | 同 | 18.5 / 5.3 = 3.5× | 9.6×（7.9×）：b5f2daa，load 105 | 終點 ≤ 0.69·TOL，停止原因相同 |
+  | f home 傾斜（24 walk），z0 20、40，`err: null` | 同 | 未量完 | Python 9.35 → 3.73 s（JS 同日 quick 73.9 s，load 27） | 錐 18.030 / 18.029°，每方向 ≤ 0.005° |
+
+  優化（每項結果逐位元相同，各有對照測試）：`Platform.solve` 的折半遞迴整段進 numba（`space/ikwalk.py`；一次從零位的 solve ~10 次嘗試，每次 ~50 µs 是 Python：0.69 → 0.18 ms）；broad phase 編譯（`space/nbbroad.py`：25,795 對 × 3 軸的 fancy indexing 每次 2 ms，佔設計 walk 一次 probe 的一半；角點仍由 numpy einsum 擺位，它的加總順序隨對齊變，所以照用以保位元）、coal 的 request/result 每執行緒重用（每查詢省 ~1 µs）：walk + slice 1.07 → 0.35 s；誤差球 slab 跳過下不了最低值的凸包頂點（`nbfall.fall_cap`：curve() 的每組項對點是仿射的，盒內的範數 ≤ 中心處 + Frobenius × 半對角線，邊際含 rest() 對捨入的放大）：機器的判定 24.9 → 17.0 ms／姿態（同 load 13）。誤差球那三列（a3、d、f2）Python 做的工作比 JS 多，比值不是同工比較。極值與 home 全管線（`npm run space`）沒有並排：JS（`design/space.mjs`）只到一階、Python 二階加比值，同序做不到；home 的 tilt（f）就是管線 17 個 home 工作本身，在 `err: null` 下兩邊定義相同。**最終的 felix 並排（load < 8，兩次）待 felix 恢復後補**。
 
 ## 頁面的幾何問題（`host/inspect.py`，Python 回答）
 

@@ -20,9 +20,9 @@ from __future__ import annotations
 import json
 import sys
 
-from space.jsjson import fixed, pretty
+from space.jsjson import fixed, number, pretty
 
-from .cli import OUT, design_key, read_results
+from .cli import OUT, _finite, design_key, read_results
 from .coverage import COVERAGE, reclassify
 
 
@@ -77,7 +77,7 @@ def threshold_rows(rows: list, table: list, name: str = "threshold table") -> li
         if k in at:
             raise ValueError(f"two rows for design {k}")
         at[k] = r
-    if any(not isinstance(t.get("beta"), (int, float)) for t in table):
+    if any(not _finite(t.get("beta")) for t in table):
         raise ValueError(f"{name}: rows without a threshold β")
     if any("radius" in t for t in table):
         raise ValueError(f"{name}: rows with a plate radius; thresholds are on the smallest disks")
@@ -153,12 +153,12 @@ def main(argv: list) -> dict:
         out["pick"] = pick
         if pick:
             print(f"\npick: e{pick['design']['e']} r{pick['design']['r']} β{pick['design']['beta']} (Q {pick['Q']:.3f},"
-                  f" J {pick['J']:.3f}: stiffest of {len(tied)} within {a['tie'] * 100:g}% of the best Q {best:.3f}; built plate 1)")
+                  f" J {pick['J']:.3f}: stiffest of {len(tied)} within {number(a['tie'] * 100)}% of the best Q {best:.3f}; built plate 1)")
     print(f"\n{len(rows)} valid designs; Pareto on J = min(Kt, Kr), sMin, min(aT, aR) ({len(out['pareto'])}):")
     for r in sorted(out["pareto"], key=lambda r: -r["J"]):
         print(f"  {_fmt(r)}")
     if a["json"]:
-        (OUT / a["json"]).write_text(pretty(out, 1))
+        (OUT / a["json"]).write_text(pretty(out, 1), encoding="utf-8")
     return out
 
 
