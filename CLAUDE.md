@@ -39,8 +39,9 @@ node design/run.mjs design/studies/plate-e5.json   # 規格驅動的設計研究
 uv run python -m design.plot_method <out> --line <study dir> [--before <dir>] [--funnel <dir>] [--prefix N]   # 研究方法圖（學術格式）
 uv run python -m twin.drawing [plate.step] [-o out.pdf]   # 頂板 1:1 切割圖（build 會自動輸出 cad/out/moving_plate.pdf）；與手繪 CAD 頂板圖對照的測試在 tests/test_drawing.py
 npm run servo     # bench 數據 → SERVO42D 模型擬合 → web/assets/servo.json（背景跑）
+uv run python -m mech.servo_score [舊.json 新.json]   # 背景跑（felix）：伺服模型對 20 個 bench 資料集的誤差（步階、正弦串流、F6 起步、τ(ω)），換擬合前後對照
 npm run mech      # 傳動力學（能力、減速比、皮帶、軸承）→ design/out/mech.json（背景跑）
-npm run sim -- sway:rate=800,skew=1   # 馬達→平台完整模擬 → design/out/sim_<tag>.json；情境在 web/sim/scenarios.js（相對 home 的偏移，從 motion_space.json 的 home 靜止起跑）；skew=種子（每腿延遲 1.7–2.8 ms）；--design r,beta[,e[,radius]] 模擬設計變體
+npm run sim -- sway:rate=800,skew=1   # 馬達→平台完整模擬 → design/out/sim_<tag>.json；情境在 web/sim/scenarios.js（相對 home 的偏移，從 motion_space.json 的 home 靜止起跑）；skew=種子（每腿延遲在 tick 相位內隨機：td − 0.09 … td + 0.90 ms）；--design r,beta[,e[,radius]] 模擬設計變體
 uv run python -m balance.validate   # 背景跑（~30 s）：球平衡 plant（MuJoCo + 擬合伺服 + 球）對 JS 模擬與解析解的驗證 → design/out/balance/（數據與圖）
 uv run python -m balance.sensing    # ~5 s：相機（壓克力折射、遮擋、延遲）+ Kalman 濾波器開迴路對真值 → design/out/balance/sensing.{json,png}
 uv run python -m balance.scenarios  # 背景跑（~1 min）：平衡器對五種擾動（偏置、彈指、推、落下、水平誤差）× 兩種球 → design/out/balance/scenarios.json、balance-scenarios.png
