@@ -53,8 +53,8 @@ frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.
   being certified off the session thread is for (`certifying`: {move: target} |
   {mode} | {script}, with the walk's `stage` and its `percent` once it reports
   one, null: none; host/certify.py); outside Stream and Move, `targetJoints`:
-  the target's joint vector (6×6 rad [leg][A, Rc, R1, Rr, R2, R3], the
-  host's IK, its branch tracked frame to frame; null if it does not close),
+  the target's joint vector (6×6 rad [leg][A, Rc, R1, Rr, R2, R3], solved on
+  the host: Drawn below; null if it does not close),
   the ghost the pages draw (in Stream and Move it is their sliders',
   host/place.py). The pages run no IK: they draw a pose from its joints.
 frame sim: the plate's true pose (`world`) and the machine's joint vector
@@ -93,18 +93,25 @@ ENVELOPE = {"r_mm": DROP["r"], "height_mm": list(DROP["height"]), "v_max_mm_s": 
 
 class Drawn:
     """What the pages draw without IK, per plant: its joint vector's qpos
-    addresses, and the target's IK, its branch tracked from frame to frame
-    (a Platform: the gimbals nearest the last frame's)."""
+    addresses, and the target's full IK on the host (space/platform.py, not
+    the control loop's crank IK), its branch tracked from frame to frame (the
+    gimbals nearest the last frame's). Not session state: a restored session
+    walks from pose 0 again (the same branches: the cranks' kept by name)."""
 
     def __init__(self, plant):
         self.adr, self._aim = joints.addresses(plant.m, plant.rig), Platform(plant.rig)
 
     def target(self, pose) -> list | None:
         r = self._aim.solve(pose)
+        if not r.ok:  # the way from the last target may be what fails (a flip, out of reach between): from pose 0
+            self._aim.reset()
+            r = self._aim.solve(pose)
         return joints.rounded(r.q) if r.ok else None  # unreachable: none (the pages keep the last)
 
 
-_drawn: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # plant -> Drawn: not the session's state
+# plant -> Drawn, not the session's state (never written to a snapshot). Each plant's frames are built
+# on one thread (its session's, simulate.py's, a restore's before it starts); entries are GIL-atomic
+_drawn: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 
 
 def drawn(plant) -> Drawn:

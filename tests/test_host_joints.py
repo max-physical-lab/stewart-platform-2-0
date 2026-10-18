@@ -48,9 +48,18 @@ def test_place_keeps_where_it_was_when_a_pose_does_not_close(placer):
     assert out["joints"] == start["joints"]  # the state it was given
 
 
+def test_place_walks_from_the_state_it_is_given(placer):
+    zero = placer.place({"pose": [0] * 6})["joints"]
+    far = PATH[3]
+    assert placer.place({"pose": far})["ok"]  # from pose 0 it closes
+    out = placer.place({"pose": far, "from": {"pose": far, "joints": zero}})  # joints that are not far's own
+    assert not out["ok"] and "jump" in out["why"] and out["joints"] == zero
+
+
 @pytest.mark.parametrize("body, why", [
     ({"pose": [0] * 5}, "pose"),
     ({"pose": [0] * 6, "from": [0] * 6}, "from"),
+    ({"pose": [0] * 6, "from": {"pose": [0] * 5, "joints": [[0] * 6] * 6}}, "from.pose"),
     ({"pose": [0] * 6, "from": {"pose": [0] * 6, "joints": [[0] * 6] * 5}}, "from.joints"),
     ({"pose": [0] * 6, "from": {"pose": [0] * 6, "joints": [[0] * 5 + ["x"]] * 6}}, "from.joints"),
 ])

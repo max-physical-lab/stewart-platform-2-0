@@ -10,8 +10,9 @@ Each run is design/out/runs/<ball>-<scenario>.json:
     pose, setpoint ([x, y, z mm, roll, pitch, yaw deg]: the plate's true
     pose, the host's setpoint), joints, setpoint_joints (6×6 rad
     [leg][A, Rc, R1, Rr, R2, R3] each: the machine's, read off the MuJoCo state,
-    and the setpoint's, the host's IK along the run: what the page draws, no
-    IK there; continuous in time, so the page interpolates them), ball_pos (world mm), ball_quat (w, x, y, z),
+    and the setpoint's, solved on the host (space/platform.py) along the run:
+    what the page draws, no IK there; continuous in time, so the page
+    interpolates them; ~4 times the rest of a run's bytes), ball_pos (world mm), ball_quat (w, x, y, z),
     truth, est (the ball and the host's estimate of it, plate frame mm;
     null before the filter has a frame),
     frames: [exposure t, ready t, x, y] the host's reading of each frame

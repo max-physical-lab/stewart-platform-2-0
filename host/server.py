@@ -49,7 +49,7 @@ ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 RUNS = ROOT / "design" / "out" / "runs"
 LOCAL = {"127.0.0.1", "localhost", "::1"}  # names this computer's pages reach the server by
-BACKLOG = 8192  # bytes queued to a page past which it skips frames: ~3 frames (1.9–2.7 kB with the joints: host/report.py)
+BACKLOG = 8192  # bytes queued to a page past which it skips frames: 3–4 frames (1.9–2.7 kB with the joints: host/report.py)
 
 
 @web.middleware
@@ -148,6 +148,7 @@ class Session:
                 live = Live(rig, emit, ball=h["ball"], powered=h["on"], background=True)
                 snapshot.restore(live, self.keep)
                 live.keep = self.keep
+                report.drawn(live.plant)  # as a cold boot's (below)
                 if live.gate.paused:
                     live.still = live._frame()  # what a page joining is shown
                 print(f"live session restored at t {live.plant.t:.3f} s (kept {time.time() - h['saved']:.0f} s ago)",
