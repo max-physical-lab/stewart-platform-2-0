@@ -1,10 +1,15 @@
 // Bind rig.json bodies to meshes and drive them from the kinematics.
 import { makePlatform } from './kin/platform.js';
-import { poseState } from './kin/placement.js';
+import { poseState, rigidSets } from './kin/placement.js';
+import { batchModel } from './batch.js';
 
 export function attachRig(viewer, byId, rig) {
   const plat = makePlatform(rig);
   for (const m of byId.values()) m.matrixAutoUpdate = false; // parents are identity
+  // a rigid set's alike parts drawn as one mesh, checked before every draw (batch.js)
+  const batches = batchModel(viewer.THREE, byId, rigidSets(rig));
+  viewer.addPass(batches.sync, true);
+  viewer.warm(); // the model is complete: its shaders compile while the page loads on
 
   const place = (m, { R, t }) => {
     m.matrix.set(R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2],
@@ -35,5 +40,5 @@ export function attachRig(viewer, byId, rig) {
     };
   }
 
-  return { setPose, applyState, platform: plat, last: () => last };
+  return { setPose, applyState, platform: plat, last: () => last, batches };
 }

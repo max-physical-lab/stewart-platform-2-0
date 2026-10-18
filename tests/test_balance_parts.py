@@ -84,15 +84,10 @@ def test_drive_matches_js(rig_json, mech):
 
 def test_mjcf_masses_match_js(mjcf_path, mech):
     # both weigh the same parts at web/sim/materials.json; the JS from meshes,
-    # MuJoCo from exact B-rep volumes; the MJCF lumps rod_yoke into rod, fork
-    # and mount into the plate
+    # MuJoCo from exact B-rep volumes; every leg body is a body of the MJCF
     m = mujoco.MjModel.from_xml_path(str(mjcf_path))
     names = mech["bodies"]
     for i, leg in enumerate(mech["legs"]):
-        js = dict(zip(names, (b["m"] for b in leg)))
-        assert m.body(f"crank{i}").mass[0] == pytest.approx(js["crank"], rel=5e-3)
-        assert m.body(f"crank_yoke{i}").mass[0] == pytest.approx(js["crank_yoke"], rel=5e-3)
-        assert m.body(f"rod{i}").mass[0] == pytest.approx(js["rod"] + js["rod_yoke"], rel=5e-3)
-    plate = mech["platform"]["m"] + sum(leg[names.index(b)]["m"] for leg in mech["legs"]
-                                       for b in ("fork", "mount"))
-    assert m.body("plate").mass[0] == pytest.approx(plate, rel=5e-3)
+        for b, js in zip(names, leg):
+            assert m.body(f"{b}{i}").mass[0] == pytest.approx(js["m"], rel=5e-3), (b, i)
+    assert m.body("plate").mass[0] == pytest.approx(mech["platform"]["m"], rel=5e-3)

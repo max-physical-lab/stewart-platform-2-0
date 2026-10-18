@@ -43,8 +43,10 @@ export function movePanel({ running, go: send, getTarget, check }) {
       info.set(`T ${(p.T * 1e3).toFixed(0)} ms (fastest ${(p.Tmin * 1e3).toFixed(0)} ms, ${b})`);
       status.set(`moving ${num(0, 0, 3)} %`); // a move shorter than a frame is never seen in progress
     },
-    progress: (m) => {
-      if (m) status.set(`moving ${num(100 * m.progress, 0, 3)} %`);
+    // m: the move's progress; certifying: its way out of a rest outside the motion space is being certified
+    progress: (m, certifying) => {
+      if (certifying) status.set('certifying the way out of where it rests (seconds)…');
+      else if (m) status.set(`moving ${num(100 * m.progress, 0, 3)} %`);
       else if (plan && status.root.textContent.startsWith('moving')) status.set('arrived', 'ok');
     },
     failed: (msg) => { pendingGo = false; status.set(msg, 'bad'); }, // this page's Go, refused

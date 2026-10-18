@@ -103,6 +103,7 @@ class Host:
         self._fk = ZERO.copy()  # the last FK pose: the next one's guess
         self.power = "on"  # the machine's state at the last tick
         self.lost: str | None = None  # why the encoders' crank angles have no pose (FK); None: they have one
+        self.folded: list[int] | None = None  # the legs on their other branch: a pose, but not one to drive from
         self.resynced = 0
 
     def tick(self, t: float, status: Status) -> np.ndarray:
@@ -159,18 +160,35 @@ class Host:
 
     def _solve(self, q) -> tuple[np.ndarray, str | None]:
         """(pose of crank angles q, None), from the last pose, else from pose 0;
-        angles with no pose (a platform folded past its stops, encoders gone
-        wrong): (the last pose there was, why). Only the tick decides `lost`."""
+        a platform with legs folded through the line of their rod (released at a
+        large yaw, it falls so: 38.75° no, 45° leg 4, 54° legs 0, 2, 4) has a pose,
+        but with those legs on their other branch, where the host's IK does not
+        drive: (that pose, why; `folded` names them); angles with no pose on any
+        branches (encoders gone wrong): (the last pose there was, why). Only the
+        tick decides `lost`."""
         if not np.isfinite(q).all():  # a drive the machine has not read yet
             return self._fk.copy(), "no encoder reads yet: the machine has no origins (booting, or its boot failed)"
+        if self.folded is not None and (got := self.ik.folded(q, (self._fk,))) is not None:  # most likely still
+            return self._fold(*got)
         why = None
         for guess in (self._fk, ZERO):
             try:
                 self._fk = self.ik.forward(q, guess)
+                self.folded = None
                 return self._fk.copy(), None
             except ValueError as e:
                 why = f"the crank angles have no platform pose ({e})"
+        if (got := self.ik.folded(q, (self._fk, ZERO))) is not None:
+            return self._fold(*got)
+        self.folded = None
         return self._fk.copy(), why
+
+    def _fold(self, pose, legs: list[int]) -> tuple[np.ndarray, str]:
+        self._fk, self.folded = pose, legs
+        which = f"legs {', '.join(map(str, legs))} are" if len(legs) > 1 else f"leg {legs[0]} is"
+        return pose.copy(), (f"{which} folded through the line of the rod (the crank past its toggle: the other IK "
+                             "branch); the host drives each leg on its pose-0 branch, not from there: lift the "
+                             "platform back by hand (simulation: Reset)")
 
     def fk(self, q) -> np.ndarray:
         """Pose of crank angles q (None: pose 0; no pose: the last there was)."""

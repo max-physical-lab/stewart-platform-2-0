@@ -275,7 +275,7 @@ uv run python -m catching.stroke       # 下行衝程（~1 min）→ design/out/
 uv run python -m catching.drop         # 任意高度的撞擊、力、相機（~2 min）→ drop.json
 uv run python -m catching.ladder       # 背景跑、放 felix（單程序 ~70 min；本文數據是兩顆球分兩個程序跑 sweep(balls=…) 再合併）：梯子 0.01–20 m + 4 條軌跡 → oracle.json、oracle_traces.json
 uv run python -m catching.authority    # 平移權限（~30 s）→ authority.json
-uv run python -m catching.tilt         # 背景跑（6 worker ~1 h）：6-DOF 真實傾角 → tilt.json
+uv run python -m catching.tilt         # 背景跑（felix 6 worker ~1 h；並行數見 `space/cores.py`）：6-DOF 真實傾角 → tilt.json
 uv run python -m catching.capability   # 能力地圖 → capability.json（--tilt 30 → capability-tilt30.json）
 uv run python -m catching.plots design/out/catching -o docs/process --prefix 182
 uv run python -m catching.cost         # 每步成本

@@ -1,7 +1,6 @@
 // The control page's top bar (look/topbar.css): one system component, its
-// sections in a row — the name; SIM, the time scale (timescale.js: log,
-// never past what this computer runs, frame sim.rtMax, nor the host's
-// kMax); MODE, the host's (Auto | Manual); VIEW: Ghost, Show ▾ (what is
+// sections in a row — the name; SIM, Pause (pause.js) and the time scale (timescale.js: log, up
+// to the host's kMax, hatched past what this computer runs, sim.rtMax); MODE, the host's (Auto | Manual); VIEW: Ghost, Show ▾ (what is
 // drawn: inspect.js's controls in a popover), Dark; WINDOW, how far back
 // every chart looks (chart/timeaxis.js); Reset layout; help. The theme is
 // pinned on <html data-theme> only while it differs from the system's, and
@@ -16,14 +15,14 @@ const store = {
   set: (v) => { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch { /* private */ } },
 };
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
-const HELP = 'SIM: simulated ÷ real time (log), up to what this computer runs (max) · drag ⠿ (top right) to move a '
+const HELP = 'SIM: simulated ÷ real time (log); past what this computer runs (max, hatched) it runs flat out, behind · drag ⠿ (top right) to move a '
   + 'panel, hold Shift to snap · − / + (top left) resize it · drag the view to rotate, right-drag to pan, scroll to zoom '
   + '· click a part for its name';
 
 // modes: [[id, label, title, group]]; onMode(id) chosen here; onGhost(on);
 // onRate(k) (a timescale asked); feed: the charts' (its window); onReset:
-// the layout; show: nodes for the Show popover.
-export function makeBar({ modes, onMode, onGhost, onRate, feed, onReset, show }) {
+// the layout; show: nodes for the Show popover; pause: the Pause button (pause.js), first in SIM.
+export function makeBar({ modes, onMode, onGhost, onRate, feed, onReset, show, pause }) {
   const opt = (label, title, onclick) => el('button', { class: 'opt', title, onclick }, label);
   const sec = (...c) => el('div', { class: 'sec' }, ...c);
 
@@ -31,21 +30,22 @@ export function makeBar({ modes, onMode, onGhost, onRate, feed, onReset, show })
   const rate = el('input', { type: 'range', id: 'rate', min: LO, max: 2, step: 0.01, value: 0,
     'aria-label': 'time scale (log2)' });
   const rateOut = el('output', { id: 'rate-out' }, '–'), rateMax = el('span', { class: 'muted' }, '');
-  let kMax = null, top = 2, asked = null; // asked: what this page sent, until the frames carry it
+  let kMax = null, top = 2, asked = null; // top: the ceiling, log2; asked: what this page sent, until the frames carry it
   const show_ = (k) => {
     put(rateOut, rateText(k));
     rateOut.classList.toggle('capped', Math.log2(k) >= top - 1e-6);
   };
-  rate.addEventListener('input', () => { const v = settle(+rate.value, top); rate.value = v; show_(2 ** v); });
+  rate.addEventListener('input', () => { const v = settle(+rate.value, +rate.max); rate.value = v; show_(2 ** v); });
   const ask = (v) => { asked = { k: 2 ** v, t: performance.now() }; onRate(2 ** v); };
   let held = false; // a hand on the slider: frames do not move it
   rate.addEventListener('pointerdown', () => { held = true; });
   window.addEventListener('pointerup', () => { held = false; });
   rate.addEventListener('change', () => ask(+rate.value));
-  rate.addEventListener('dblclick', () => { const v = Math.min(0, top); rate.value = v; show_(2 ** v); ask(v); });
-  const sim = sec(el('b', {}, 'SIM'), rate, rateOut, rateMax);
-  sim.title = 'simulated time ÷ real time (log scale). It stops at what this computer can run (max); '
-    + 'hatched: what a faster one would reach. Double-click: 1× (or as fast as it can)';
+  rate.addEventListener('dblclick', () => { const v = Math.min(0, +rate.max); rate.value = v; show_(2 ** v); ask(v); });
+  const sim = sec(el('b', {}, 'SIM'), pause, rate, rateOut, rateMax);
+  sim.classList.add('simsec');
+  sim.title = 'simulated time ÷ real time (log scale). Hatched: past what this computer runs (max); asked '
+    + 'there, it runs as fast as it can. Double-click: 1×';
 
   // ---- MODE ----
   const pills = new Map();
@@ -135,7 +135,7 @@ export function makeBar({ modes, onMode, onGhost, onRate, feed, onReset, show })
       put(rateMax, rtMax == null ? '' : `max ${rateText(Math.min(kMax, rtMax))}`);
       if (asked && (Math.abs(k - asked.k) < 1e-9 || performance.now() - asked.t > 2000)) asked = null;
       if (held) return;
-      const want = Math.min(top, Math.log2(asked?.k ?? k));
+      const want = Math.min(+rate.max, Math.log2(asked?.k ?? k));
       if (Math.abs(+rate.value - want) > 1e-6) rate.value = want;
       show_(2 ** want);
     },

@@ -16,7 +16,9 @@ simulation has is kept apart, so the real machine drops it and nothing else:
   remove the ball (in any mode; only balance keeps it there; a drop may be
   aimed: xy, height, v within hello.sim.drop), kind
   (golf|pingpong: a new plant, on at pose 0 with the mode kept if the machine
-  was on, else cold), timescale (k, 0 < k <= live.MAX_K), reset
+  was on, else cold), timescale (k, 0 < k <= live.MAX_K), pause (on: true |
+  false; the simulation stops where it is, host/gate.py: while paused only
+  Resume and the timescale are taken, the rest refused), reset
   (power-cycled: cold). A script's push acts on the plant, at simulated
   times fixed when the script starts.
 Each command comes from a page (`command(msg, page)`); what answers it goes
@@ -32,27 +34,35 @@ leaves out.
 
 hello {rate, rpmMax, torqueShare, ratio, scripts, mode, power (the state), home (the rest pose),
   balance: {target, settle, tiltMax (min(spec, the ball's certified cap at home))},
-  sim: {balls, kind, plateTop, k, kMax (the fastest timescale it takes), drop: {r_mm, height_mm, v_max_mm_s},
+  sim: {balls, kind, plateTop, k, paused, kMax (the fastest timescale it takes), drop: {r_mm, height_mm, v_max_mm_s},
         landed_mm, dwell}}
 frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.py),
   encoder crank angles (rad) and its rates from them (null while any is
   unknown: a machine still booting; so are the crank targets), their pose
-  by FK (`lost`: why they have none; the host then holds the cranks and
+  by FK (`lost`: why it cannot drive from them, with `folded`: the legs past their
+  toggle when that is why (a pose, on their other branch); the host then holds the cranks and
   Enable is refused), its setpoint and crank targets, the target and whose it is, a
   move's or script's progress, why the stream stops short (`limit`: the
   motion space, host/safety.py), its estimate of the ball (plate frame mm,
   mm/s) and in Balance `cam` {t exposure, px | null}: the camera's last
   frame that reached it (null before the first), and `tiltMax` (deg: the
-  balancer's cap, per ball: hello's is the ball's at connect).
+  balancer's cap, per ball: hello's is the ball's at connect), and what a way out
+  being certified off the session thread is for (`certifying`: {move: target} |
+  {mode} | {script}, null: none; host/certify.py).
 frame sim: the plate's true pose (what the page draws), the ball (world mm,
   quaternion wxyz), the drives' peak load since the last frame (the real
   drives have no such read), how fast it runs (rt: simulated s per wall s) and
   could run (rtMax: its loop flat out, from the measured cost of advancing,
   of each chunk and of the frames; null before it is measured): the
-  timescale's ceiling on this computer.
+  timescale's ceiling on this computer; paused (the user's Pause: the last
+  frame until Resume says so).
 """
 
 from __future__ import annotations
+
+import subprocess
+import time
+from pathlib import Path
 
 import numpy as np
 
@@ -67,13 +77,27 @@ from .scripts import SCRIPTS, ScriptRun
 ENVELOPE = {"r_mm": DROP["r"], "height_mm": list(DROP["height"]), "v_max_mm_s": DROP_V}
 
 
+def _build() -> str | None:
+    """The commit this host runs (tools/felix-deploy.sh checks a deploy took), None outside git."""
+    try:
+        out = subprocess.run(["git", "rev-parse", "HEAD"], cwd=Path(__file__).resolve().parent,
+                             capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.stdout.strip() or None
+
+
+BUILD = _build()
+
+
 def hello(live) -> dict:
-    return {"type": "hello", "rate": live.rate, "rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE,
+    return {"type": "hello", "build": BUILD, "rate": live.rate, "rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE,
             "ratio": live.motion.planner.drive["ratio"], "scripts": {n: s.label for n, s in SCRIPTS.items()},
             "mode": live.mode, "power": live.runner.machine.status().state,
             "home": live.plant.home.tolist(),
             "balance": {"target": list(live.spec.target), "settle": SETTLE_MM, "tiltMax": live.spec.tilt_max},
             "sim": {"balls": list(BALLS), "kind": live.ball, "plateTop": live.plant.plate_top, "k": live.k,
+                    "paused": live.gate.paused,
                     "kMax": live.max_k,
                     "drop": ENVELOPE, "landed_mm": LANDED_MM, "dwell": DWELL}}
 
@@ -94,20 +118,22 @@ def frame(live) -> dict:
                                                   "clearable": st.clearable}, "pose": h.measured().tolist(),
            "setpoint": h.setpoint.tolist(), "qTarget": _known(h.q),
            "q": None if enc is None else _known(enc.q), "qd": None if enc is None else _known(enc.qd),
-           "unreachable": h.unreachable, "blocked": h.blocked, "lost": h.lost,
+           "unreachable": h.unreachable, "blocked": h.blocked, "lost": h.lost, "folded": h.folded,
            "move": motion.progress() if mode is motion else None,
            "target": (motion.target() if mode is motion else h.setpoint).tolist(),
            "targetBy": live.target_by if mode is motion else None,
            "script": script, "est": est,
-           "limit": live.safety.limit if mode is motion else None}
+           "limit": live.safety.limit if mode is motion else None,
+           "certifying": live.certifier.job.about if live.certifier.busy else None}
     if isinstance(mode, Balance):
         f = mode.seen
         out["cam"] = None if f is None else {"t": f.t, "px": None if f.px is None else f.px.tolist()}
         out["tiltMax"] = live.spec.tilt_max
-    return {"type": "frame", "host": out,
+    return {"type": "frame", "w": time.perf_counter(), "host": out,  # w: sent at (s, the host's clock: web/control/playout.js)
             "sim": {"t": p.t, "world": p.pose().tolist(), "ball": ball, "kind": live.ball,
                     "radius": p.ball.radius * 1e3, "load": live.runner.machine.take_load().tolist(),
-                    "k": live.k, "rt": live.rt, "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k}}
+                    "k": live.k, "rt": live.rt, "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k,
+                    "paused": live.gate.paused}}
 
 
 def _known(a) -> list | None:

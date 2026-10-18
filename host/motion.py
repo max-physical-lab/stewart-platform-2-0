@@ -56,12 +56,14 @@ class Motion:
             self.plan = None
         self.filter.set(pose)
 
-    def move(self, start, target, speed: float) -> Plan:
-        """Plan and start a move from the host's setpoint `start`, at rest."""
+    def move(self, start, target, speed: float, t0: float) -> Plan:
+        """Plan and start a move from the host's setpoint `start`, at rest, its first
+        tick at host time `t0` (the next: self.t is the last tick Motion drove, stale
+        while it was not the host's mode)."""
         if self.plan is not None or self.filter.moving():
             raise ValueError("still moving: Go again once it has settled")
         self.plan = plan_move(self.planner, self.rate, start, target, speed)
-        self.t0 = self.t
+        self.t0 = self.t = t0
         return self.plan
 
     def target(self) -> np.ndarray:

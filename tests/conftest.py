@@ -3,13 +3,41 @@
 import json
 import struct
 import subprocess
+import threading
+import time
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
 ASSETS = ROOT / "web" / "assets"
+
+
+@pytest.hookimpl(optionalhook=True)  # pytest-xdist's: absent without the dev group
+def pytest_xdist_auto_num_workers(config) -> int:
+    """`-n auto` (npm test): the cores idle now (space/cores.py); one is no
+    workers at all, the suite in this process."""
+    from space.cores import workers
+    n = workers()
+    return n if n > 1 else 0
+
+
+@pytest.fixture(autouse=True)
+def _no_session_left_running():
+    """A live session (host/live.py) a test started is stopped by its end: one
+    left running steps a plant under every later test (balance/stepcost.py
+    counts every thread's steps). Fails the test that left it."""
+    yield
+    deadline = time.monotonic() + 5  # a server's shutdown may still be stopping it
+    while (left := [t for t in threading.enumerate() if t.name == "live"]) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    for t in left:  # stopped here, or every later test fails with this one (Thread._args: private, gone once it ends)
+        if live := (getattr(t, "_args", None) or (None,))[0]:
+            live._stop.set()
+    assert not left, f"{len(left)} live session thread(s) left running"
 
 
 def _built(name: str, by: str = "npm run build") -> Path:

@@ -8,9 +8,8 @@ web/assets/stewart.xml (twin/mjcf.py) with, at load (MjSpec):
   drive's losses are in the servo fit, joint friction is not modeled (as in
   the JS sim, which tests compare this plant with).
 - the timestep set to the servo's DT (1e-4 s), so the drive runs as fitted;
-- a ball (balance/ball.py) on the plate collider, with quadratic air drag;
-- the contact proxies that ride a lumped joint (balance/riders.py) posed
-  from this qpos's bodies before every mj_step and mj_forward (`_riders`).
+- a ball (balance/ball.py) on the plate collider, with quadratic air drag.
+Each step is one plain mj_step: nothing in the model is re-posed from Python.
 
 No host here: the drives (balance/drive.py: a SERVO42D each, with its
 enable state and protections) take frames (`f5` to all, or `drives[i]`)
@@ -40,12 +39,11 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-from .ball import BALLS, Ball, add_ball, drag, park, unpark
+from .ball import BALLS, Ball, Drag, add_ball, park, unpark
 from .control import pivot
 from .kin import pose_of
 from .params import drive
 from .drive import Drive
-from .riders import Riders
 from .servo import ceiling, load
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
@@ -108,9 +106,9 @@ class Plant:
         if self.ball:
             add_ball(spec, self.ball)
         self.m = spec.compile()
-        self.d = mujoco.MjData(self.m)
-        self.riders = Riders(self.m)
-        self.n = self.m.nu
+        self.d, self.n = mujoco.MjData(self.m), self.m.nu
+        self._dt, self._plate = self.m.opt.timestep, self.m.body("plate").id
+        self._drag = Drag(self.m, self.ball) if self.ball else None
         self.a_adr = np.array([self.m.jnt_qposadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
         self.a_dof = np.array([self.m.jnt_dofadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
         self.q0 = self.d.qpos[self.a_adr].copy()  # crank angles at pose 0 (= web/kin q[0] = 0)
@@ -132,7 +130,7 @@ class Plant:
 
     @property
     def t(self) -> float:
-        return self.s * self.m.opt.timestep
+        return self.s * self._dt
 
     @property
     def tilt_cap(self) -> float | None:
@@ -178,25 +176,25 @@ class Plant:
     def step(self) -> None:
         """One servo step: drives, air drag, physics."""
         t, N, d = self.t, self.drive["ratio"], self.d
-        q, qd = d.qpos[self.a_adr] - self.q0, d.qvel[self.a_dof]
-        passive = np.zeros(self.n)  # motor N·m: a disabled drive's detent and friction (not in alpha)
+        q, qd = (d.qpos[self.a_adr] - self.q0).tolist(), d.qvel[self.a_dof].tolist()  # floats: numpy scalars are slow
+        passive = None  # motor N·m: a disabled drive's detent and friction (not in alpha)
         for i, dv in enumerate(self.drives):
             th, om = N * q[i], N * qd[i]
             a = self.alpha[i] = dv.step(t, th, om)
             if a:
                 self.load[i] = max(self.load[i], abs(a) / ceiling(self.servo_p, a, om))
             elif not dv.enabled:
+                passive = np.zeros(self.n) if passive is None else passive
                 passive[i] = -DETENT * math.sin(DETENTS * (th + dv.abs0)) - FRICTION * math.tanh(om / OMEGA_C)
         d.ctrl[:] = self.j0 * self.alpha
-        if self.ball:
-            drag(self.m, d, self.ball)
-            d.xfrc_applied[self.m.body("ball").id, :3] += self.push
+        if self._drag:
+            self._drag(d, self.push)
         d.qfrc_applied[:] = 0
         if self.wrench.any():
-            plate = self.m.body("plate").id
-            mujoco.mj_applyFT(self.m, d, self.wrench[:3], self.wrench[3:], d.xpos[plate], plate, d.qfrc_applied)
-        d.qfrc_applied[self.a_dof] += passive * N / self.drive["efficiency"]
-        self._riders()
+            mujoco.mj_applyFT(self.m, d, self.wrench[:3], self.wrench[3:], d.xpos[self._plate], self._plate,
+                              d.qfrc_applied)
+        if passive is not None:
+            d.qfrc_applied[self.a_dof] += passive * N / self.drive["efficiency"]
         mujoco.mj_step(self.m, d)
         self.s += 1
         self.synced = False
@@ -217,14 +215,7 @@ class Plant:
         while self.t <= t_end + 1e-12:
             self.step()
 
-    def _riders(self) -> None:
-        """The riders posed for this qpos (its kinematics), before MuJoCo collides it."""
-        if self.riders:
-            mujoco.mj_kinematics(self.m, self.d)
-            self.riders.place(self.d)
-
     def _forward(self) -> None:
-        self._riders()
         mujoco.mj_forward(self.m, self.d)
         self.synced = True
 
