@@ -88,8 +88,9 @@ class Drift:
         self.H = np.ascontiguousarray(np.concatenate(hulls))
         self.off = np.concatenate([[0], np.cumsum([len(h) for h in hulls])])
         self.T = nbtree.pack([nbtree.build(p["V"], p["F"]) for p in self.parts])
-        drive = {s: leg for s, leg, *_ in collider.placement.drive}  # a drive group turns with its leg's A
-        self.body = np.array([(-1, 0) if s < 2 else ((s - 2) // 6, (s - 2) % 6) if s < 38 else (drive[s], 0)
+        if (collider.slot >= 38).any():  # a drive group turns gain × A: its ratio would want gain × the crank's turn
+            raise ValueError("Drift: drive groups (gearbox internals, collide: false) have no ratio")
+        self.body = np.array([(-1, 0) if s < 2 else ((s - 2) // 6, (s - 2) % 6)
                               for s in collider.slot])  # (leg, body crank … mount), or (−1, ·): the frame, the plate
 
     def at(self, st, ball_states, ratio, rigid):

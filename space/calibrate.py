@@ -7,11 +7,16 @@ ratio (space/error.py ratios):
   reach  each reach residual's change (space/reach.py; its sources')
   body   each body's bounding-box corners' travel (mm; crank … fork: the
          joints between the frame and it; the plate and the mounts rigid)
+  pair   a body's corners held in another's frame, as the probe reads a
+         pair (space/drift.py rel; the larger ratio): each leg's bodies in
+         the plate's and in the next leg's same body, the fork in the
+         crank's, the rod yoke in the crank yoke's
 A quantity's excess past its slope and curvature's share is covered by the
 geometric series past it, G, or else by the fitted form, rest's
-max(1, 2·KAPPA·r): KAPPA (joints, bodies) and KAPPA_REACH cover three times
-every sampled excess, (3·excess)/(2r·G). Poses whose ball leaves the IK somewhere are
-skipped (the slack stops them: reach). Sampled, not proven.
+max(1, 2·KAPPA·r): KAPPA (joints, bodies, pairs) and KAPPA_REACH cover three
+times every sampled excess, (3·excess)/(2r·G). Poses whose ball leaves the
+IK somewhere are skipped, each checked to be one the slack stops (else a
+miss, reported). Sampled, not proven.
 
     uv run python -m space.calibrate [tasks.json] [--extra balance/carried.json] [--beyond 1.5] [--n 100]
                                      [--step 5] [--workers N]
@@ -25,19 +30,20 @@ import math
 import multiprocessing as mp
 import time
 from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
 
 import numpy as np
 
 from . import nbfall, reach
 from .collide import Collider
-from .error import ERR, curves, ratios, states
+from .error import ERR, curves, ratios, slack, states
 from .kin import wrap
 from .oracle import STEP, WALK, ball
 from .pipeline import TASKS, default_workers
 from .platform import Platform
 from .scene import ASSETS, load_scene
 
-CLASSES = ("joint", "reach", "body")
+CLASSES = ("joint", "reach", "body", "pair")
 _w = None
 
 
@@ -52,24 +58,42 @@ class _Worker:
             V = np.concatenate([p["V"] for p, x in zip(self.C.parts, self.C.slot) if x == s])
             lo, hi = V.min(0), V.max(0)
             self.corners[n] = [[(hi if m >> a & 1 else lo)[a] for a in range(3)] for m in range(8)]
+        at = {s: n for n, s in enumerate(slots)}
+        b = lambda leg, k: at[2 + 6 * leg + k]  # noqa: E731
+        self.pairs = np.array([(at[1], b(leg, k)) for leg in range(6) for k in range(5)]
+                              + [(b(leg, k), b((leg + 1) % 6, k)) for leg in range(6) for k in range(5)]
+                              + [(b(leg, 0), b(leg, 4)) for leg in range(6)] + [(b(leg, 1), b(leg, 3)) for leg in range(6)])
 
-    def _places(self, reps) -> np.ndarray:
-        """The corners per state -> states×bodies×8×3."""
-        out = np.empty((len(reps), len(self.slots), 8, 3))
+    def _places(self, reps) -> tuple:
+        """The bodies' frames and corners per state -> (R, t, corners states×bodies×8×3)."""
+        R, t = np.empty((len(reps), len(self.slots), 3, 3)), np.empty((len(reps), len(self.slots), 3))
         for i, r in enumerate(reps):
             st = self.C.placement.pose_state(r)
-            R, t = st.R[self.slots], st.t[self.slots]
-            out[i] = np.einsum("bij,bcj->bci", R, self.corners) + t[:, None]
-        return out
+            R[i], t[i] = st.R[self.slots], st.t[self.slots]
+        return R, t, np.einsum("sbij,bcj->sbci", R, self.corners) + t[:, :, None]
+
+    def _pairs(self, R, t, x) -> np.ndarray:
+        """Each pair's second body's corners in the first's frame -> states×pairs×8×3."""
+        i, k = self.pairs[:, 0], self.pairs[:, 1]
+        return np.einsum("spji,spcj->spci", R[:, i], x[:, k] - t[:, i, None])
+
+    @staticmethod
+    def _curve3(f0, f27):
+        """curve3 per point (f0 m×3, f27 27×m×3) -> (slope m, curvature's share m)."""
+        f = np.ascontiguousarray(np.concatenate([f0[None], f27]).transpose(1, 0, 2))
+        g, h = np.empty((6, 3)), np.empty((6, 3))
+        ab = np.array([nbfall.curve3(f[m], g, h) for m in range(len(f))])
+        return np.maximum(ab[:, 0], ab[:, 1]), ab[:, 2]
 
     def sample(self, P, r0, n, seed):
-        """At P's pose (r0 its report) -> {class: rows lin, quad, ratio, need, leg, which} or None (the ball leaves the IK)."""
+        """At P's pose (r0 its report) -> {class: rows lin, quad, ratio, need, leg, which},
+        or None where the ball leaves the IK: 'missed' where the slack does not stop it."""
         pose, err = P.last(), self.err
         X = states(pose, P.center, err)
         S = ball(pose, P.center, err, n, seed)[0]
         b27, bs = P.solve_many(X), P.solve_many(S)
         if not all(r.ok for r in b27) or not all(r.ok for r in bs):
-            return None
+            return None if "stop" in slack(P, err) else "missed"
         q0 = P.last_q()
         d27 = wrap(np.stack([r.q for r in b27]) - q0)
         ds = np.abs(wrap(np.stack([r.q for r in bs]) - q0)).max(0)
@@ -81,24 +105,26 @@ class _Worker:
         cr = curves(x0, x27)
         legs, which = np.indices((6, 3))
         out["reach"] = (cr[..., 0], cr[..., 1], k["reach"], np.abs(xs - x0).max(0) - cr[..., 0], legs, which)
-        p0, p27, ps = self._places([r0])[0], self._places(b27), self._places(bs)
-        f = np.ascontiguousarray(np.concatenate([p0[None], p27]).reshape(nbfall.NS, -1, 3).transpose(1, 0, 2))
-        g, h = np.empty((6, 3)), np.empty((6, 3))
-        ab = np.array([nbfall.curve3(f[m], g, h) for m in range(len(f))]).reshape(len(self.slots), 8, 3)
-        lin, quad = np.maximum(ab[..., 0], ab[..., 1]), ab[..., 2]
+        (R, t, x), (Rs, ts, xs) = self._places([r0, *b27]), self._places(bs)
         leg, body = (self.slots - 2) // 6, (self.slots - 2) % 6
         rr = np.where(self.slots >= 2, k["body"][np.maximum(leg, 0), body], k["rigid"])
-        need = np.linalg.norm(ps - p0, axis=-1).max(0) - lin
-        out["body"] = (lin, quad, np.broadcast_to(rr[:, None], lin.shape), need,
-                       np.broadcast_to(np.where(self.slots >= 2, leg, -1)[:, None], lin.shape),
-                       np.broadcast_to(np.where(self.slots >= 2, body, -1)[:, None], lin.shape))
+        tag = np.where(self.slots >= 2, 10 * leg + body, -1)
+        for cls, y, ys, rp, tp in (("body", x, xs, rr, tag),
+                                   ("pair", self._pairs(R, t, x), self._pairs(Rs, ts, xs), None, None)):
+            m = ys.shape[1]
+            lin, quad = self._curve3(y[0].reshape(-1, 3), y[1:].reshape(nbfall.NS - 1, -1, 3))
+            need = np.linalg.norm(ys - y[0], axis=-1).max(0).ravel() - lin
+            if rp is None:  # a pair: the larger ratio, tagged first body · second
+                i, j = self.pairs[:, 0], self.pairs[:, 1]
+                rp, tp = np.maximum(rr[i], rr[j]), 1000 * tag[i] + tag[j]
+            out[cls] = (lin, quad, np.repeat(rp, 8), need, np.repeat(tp, 8), np.zeros(8 * m))
         return out
 
     def path(self, label, pts, n, step, walk_out):
-        """Walk a polyline from zero (every `step` sampled) -> (label, rows per class, poses, skipped).
+        """Walk a polyline from zero (every `step` sampled) -> (label, rows per class, poses, skipped, missed).
         walk_out: a line to an extra pose, sampled as far as the IK walks."""
         P = Platform(self.rig)
-        rows, poses, skipped = {c: [] for c in CLASSES}, 0, 0
+        rows, poses, skipped, missed = {c: [] for c in CLASSES}, 0, 0, []
         pts = [np.asarray(q, float) for q in pts]
         seed = 0
         for s in range(1, len(pts)):
@@ -112,17 +138,19 @@ class _Worker:
                     r = P.solve(a + u * (b - a))
                     if not r.ok:
                         if walk_out:
-                            return label, _stack(rows), poses, skipped
+                            return label, _stack(rows), poses, skipped, missed
                         raise RuntimeError(f"{label}: the certified path leaves the IK at {np.round(a + u * (b - a), 3)}")
                 seed += 1
                 got = self.sample(P, r, n, seed)
-                poses, skipped = poses + 1, skipped + (got is None)
-                for cls, cols in (got or {}).items():
+                poses, skipped = poses + 1, skipped + (not isinstance(got, dict))
+                if got == "missed":
+                    missed.append(np.round(P.last(), 3).tolist())
+                for cls, cols in (got if isinstance(got, dict) else {}).items():
                     lin, quad, rr, need = (np.ravel(np.asarray(x, float)) for x in cols[:4])
                     keep = need > quad  # covered at any KAPPA otherwise
                     rows[cls].append(np.column_stack([lin, quad, rr, need, np.ravel(cols[4]), np.ravel(cols[5]),
                                                       np.full(len(lin), poses)])[keep])
-        return label, _stack(rows), poses, skipped
+        return label, _stack(rows), poses, skipped, missed
 
 
 def _stack(rows):
@@ -159,22 +187,23 @@ def main() -> None:
     ap.add_argument("--step", type=float, default=STEP)
     ap.add_argument("--workers", type=int, default=default_workers())
     a = ap.parse_args()
-    tasks = json.loads(open(a.tasks).read())
+    tasks = json.loads(Path(a.tasks).read_text())
     doc = json.loads((ASSETS / "motion_space.json").read_text())
     jobs = [(t["task"], t["path"], False) for t in tasks["tasks"]]
     home = doc["home"]["pose"]
-    extra = json.loads(open(a.extra).read())["poses"] if a.extra else []
+    extra = json.loads(Path(a.extra).read_text())["poses"] if a.extra else []
     if a.beyond:
         extra += [(np.asarray(t["pose"], float) * a.beyond).round(3).tolist() for t in tasks["tasks"]]
     for q in extra:
         jobs += [(f"extra {q} (straight)", [[0] * 6, q], True), (f"extra {q} (via home)", [[0] * 6, home, q], True)]
     t0, got = time.perf_counter(), {c: [] for c in CLASSES}
     poses = skipped = 0
+    missed = []
     with ProcessPoolExecutor(a.workers, mp.get_context("spawn"), initializer=_init, initargs=(dict(ERR),)) as pool:
         futs = [pool.submit(_job, lab, pts, a.n, a.step, out) for lab, pts, out in jobs]
         for n, f in enumerate(futs):
-            lab, rows, m, sk = f.result()
-            poses, skipped = poses + m, skipped + sk
+            lab, rows, m, sk, miss = f.result()
+            poses, skipped, missed = poses + m, skipped + sk, missed + [(lab, q) for q in miss]
             for c in CLASSES:
                 got[c].append(np.column_stack([rows[c], np.full(len(rows[c]), n)]))
     print(f"{len(jobs)} paths, {poses} poses ({skipped} whose ball leaves the IK), {3 * a.n + 12} samples each, "
@@ -187,8 +216,13 @@ def main() -> None:
               f"3× every excess {k3.max(initial=0):.3f} (now {now}: {(k3 > now).sum()} past it)")
         for i in np.argsort(k3)[::-1][:3]:
             lin, quad, r, need, leg, which, pose, job = R[i]
-            print(f"       {k3[i]:.3f}: {jobs[int(job)][0][:48]} pose {int(pose)} L{int(leg)} #{int(which)} "
+            what = f"L{int(leg)} #{int(which)}" if c in ("joint", "reach") else f"body {int(leg)} (10·leg + body; a pair 1000×)"
+            print(f"       {k3[i]:.3f}: {jobs[int(job)][0][:48]} pose {int(pose)} {what} "
                   f"lin {lin:.4g} quad {quad:.4g} r {r:.3f} need {need:.4g}")
+    for lab, q in missed[:5]:
+        print(f"MISSED {lab[:48]} at {q}: the ball leaves the IK, the slack passes")
+    if missed:
+        raise SystemExit(f"{len(missed)} poses whose ball leaves the IK pass the slack")
 
 
 if __name__ == "__main__":

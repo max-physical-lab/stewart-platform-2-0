@@ -4,7 +4,8 @@ its twelve extremes (±e along x y z, ±e/ρ about them; + then −), then the
 fifteen two-axis mixes (axes PA, PB at MIX each, on the ball's boundary) —
 gives its slopes and its whole curvature, so its change over the ball is
 bounded to second order (curve), and past it (rest) by how fast its
-source's series shrinks (ratio: its leg's joints). The first-order bound
+sources' series shrink (ratio: the joints it is read through, space/error.py
+ratios). The first-order bound
 (slopes from the extremes alone) missed where joints swing degrees within
 the error: a point's arc leaves its tangent by r·φ²/2, between the axes;
 the second order alone, near a singularity (the crank and the rod in line,

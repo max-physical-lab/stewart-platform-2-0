@@ -92,9 +92,11 @@ def ratios(c, d, err) -> dict:
         the larger: the turn itself; each joint's to second order, slope +
         curvature's share, as a ratio is itself an estimate); the mount is
         bolted to the plate, rigid with the pose: the ball's own turn e/ρ;
-      reach: each residual's (space/reach.py): the crank's reach and the
-        lower pair's from A, Rc, R1, the gimbal's also from Rr and R2; at
-        least the turn they are read through (A, Rc, R1's and the plate's);
+      reach: each residual's (space/reach.py): the joints it is computed
+        from — the crank's reach none (the pose), the lower pair's A, the
+        gimbal's A, Rc, R1 — not those solved from it (their root, where
+        it reaches 0, is no term of its own series); at least the turn it
+        is read through, theirs and the plate's;
     and dq (6×6 rad, each joint's swing at its ratio). A ratio ≥ 1 is a
     singularity within the ball (inf past it)."""
     joint = np.maximum.accumulate(c[..., 2], axis=1)
