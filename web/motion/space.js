@@ -39,9 +39,10 @@ import { CLEAR, kinematic } from './kinematic.js';
 // certified pose recorded, `certified`; 5: the error ball's bounds sound to
 // first order over the whole ball — the probe's triangle trees, slabs vertex
 // by vertex, every leg's reach residual; 6: second order and past — the
-// ball's two-axis mixes, each leg's ratio, the singular stop), so an older
-// file is refused.
-export const SEARCH = 6;
+// ball's two-axis mixes, each leg's ratio, the singular stop; 7: the mesh
+// test tries the fast certificates first, the two-joint clearance tables
+// among them — space/clearance.py), so an older file is refused.
+export const SEARCH = 7;
 export const spaceSignature = (rig, catalog, limitsFile, margin = CLEAR, err = null) => fnv(JSON.stringify(
   [partnerSignature(rig, catalog), limitsFile.table, limitsFile.partners, margin, err, SEARCH]));
 
