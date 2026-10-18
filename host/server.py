@@ -5,7 +5,8 @@
 - web/ as static files (index.html: the agent's page; control.html: the
   operator's; replay.html: recorded runs), with `Cache-Control: no-cache`:
   the browser revalidates every file (unchanged ones come back as 304), so
-  an edited ES module or a rebuilt asset is picked up on reload;
+  an edited ES module or a rebuilt asset is picked up on reload; large
+  build products under /assets/ gzipped (host/gzipped.py: model.glb 37 → 15.8 MB);
 - /ws: the live session (host/live.py), JSON both ways. It is built when
   the server starts (a cold build takes 5–20 s: the machine's falls, the
   motion space) and pauses while no page is connected (a reload finds it
@@ -34,6 +35,7 @@ from urllib.parse import urlsplit
 
 from aiohttp import WSCloseCode, WSMsgType, web
 
+from . import gzipped
 from .live import Live
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -214,6 +216,7 @@ def make_app(prewarm: bool = False, bind: str | None = None) -> web.Application:
     RUNS.mkdir(parents=True, exist_ok=True)
     app.router.add_static("/runs/", RUNS)
     app.router.add_get("/", index)
+    app.router.add_get("/assets/{name:.+}", gzipped.handler(WEB / "assets"))  # large build products, gzipped
     app.router.add_static("/", WEB)
     return app
 
