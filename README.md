@@ -11,7 +11,7 @@
 
 ```bash
 uv sync                # Python 3.13 環境（build123d / OCP / numpy）
-npm run assets         # 全部生成物：build（STEP → model.glb/catalog/rig/stewart.xml/meshes，~1 min）+ space（關節與夥伴範圍、動作空間極值與 home、MJCF 極限、平衡器在 home 的傾斜上限）+ servo（伺服擬合）；felix 約 18 min（space ~16 min），背景跑
+npm run assets         # 全部生成物：build（STEP → model.glb/catalog/rig/stewart.xml/meshes，~1 min）+ space（關節與夥伴範圍、動作空間極值與 home、MJCF 極限、平衡器在 home 的傾斜上限）+ servo（伺服擬合）；felix 約 60 min（space ~56 min），背景跑
 npm test               # pytest（含整份 STEP 的整合測試）+ node --test（運動學）
 npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作頁）、/（agent 的唯讀頁）
 ```
