@@ -95,7 +95,19 @@ mech/（Python）
   - 極值的爬升在 12 個滑動中取**最好**的，不是第一個變好的：兩條停在同一邊界上的 walk 只一致到 TOL（+roll 在 (0, 0, 20, 32.39°)：pitch 停在 1.47392，JS 1.47758），從那裡 roll 推得動 0.012°（> GAIN·h 0.010）或 0，先到先選會走上不同的分支（認證 29.16° vs 33.12°）。滑動都沒變好時，同樣 12 個再加「退離目標」（e_k·sign − ĝ，JS 是同一輪裡依序試）：一道橫過滑動方向的牆會讓直滑在幾 mm 內就停。
   - `hit()` 只要網格相交就標 collision（JS 只在它找到的第一個 margin 內的點距離為 0 時）；只是標籤。
 - **對 JS 的閘（`python -m space.parity`）**：簽章相同；每題的極值路徑讓 JS 從零位重走，JS 的界不同可能先停，從停點到路徑下一點每 2 mm/deg 由 oracle 判（`space/oracle.py`：真實誤差球的邊界，平移球面、轉動球面、混合各 200 加 12 極點，每點 IK 加完整精確檢查：每一對、關節表），每題的路徑頂點也一樣，終點各 600；各軸極值是下界，Python 至少要到 JS 的（差 0.05 內），否則 oracle 要駁倒 JS 的那個姿態（JS 只在 12 個極點上讀一階：極點之間離開可達範圍的腿、換手的最近特徵）；home 的 z0 一致或只是平手，每個 base 的錐與面積至少到 JS 的，否則 oracle 要駁倒 JS 在那裡的錐；JS 認證過的曲柄角都在 Python 的 ctrlrange 內，除非它有極值被駁倒（包絡的姿態來自極值，JS 沒記哪條腿的角來自哪個姿態）。SEARCH 6（二階加比值）之後 Python 的界比 JS 的嚴，極值這條不再成立：4b465f53 對 ada3de0 在 +z（差 1.0 mm）、−yaw（0.38°）、+yaw（1.2°）比 JS 近，oracle 在 JS 的那些終點取樣都乾淨（取樣不是證明，Python 的界在那裡保守）；−y 的差（0.84）由 oracle 駁倒（leg 1 在球裡離開 IK）。閘留作比對工具（關節表那條照舊），JS 的動作空間不再寫進 `web/assets/`。
-- **成本**（oscar，單執行緒）：完整報告 `check` 546 ms（JS 5.0 s）；主機串流一步（運動學 + 誤差球）中位數 1.27 ms（node server 2.3 ms）；含網格的 20 mm move 0.31 s；`reach 0,-60,0,0,0,0` 6.3 s（JS 10.1 s）；關節表 15 s（JS ~20 s）。
+- **成本：與 JS 並排**（`space/bench.py`，JS 端 `space/bench.mjs` 逐個 op 對應 `web/collide`、`web/motion`）：兩邊各一個行程、同一份輸入（種子固定；接觸邊緣的姿態 = 從零位朝隨機目標走、被網格擋下的停點，另一半取它們的一半，存在 `design/out/bench_poses.json`，依簽章重生）；每項工作交錯跑（先後輪替），記牆鐘與行程 CPU，場景、BVH 與暖機（新 checkout 的 numba 編譯：第一個誤差球檢查 6.6 s）另計；答案逐項比對。單執行緒。重跑：`uv run python -m space.bench --js [--quick] [--only a1,c,…]` → `design/out/bench.json` 與一張表；felix 上用 `sh tools/felix-run.sh <ref> 'uv run python -m space.bench --js --out design/out/bench.json' design/out/bench.json`，**只在 load < 8 時量**（load 高時牆鐘無意義，看 CPU 欄）。
+  | 工作（full：40 姿態 = 20 接觸邊緣 + 20 內部） | 定義 | 優化前 felix dd957f6（load 56–78），CPU s：JS / Python = 比 | 優化後 oscar 3502d33（quick：6 姿態、1 目標；load 9），牆鐘比（CPU 比） | 一致 |
+  |---|---|---|---|---|
+  | a1 完整報告（每一對網格，不用表） | 同 | 6.18 / 0.89 = 7.0× | 7.5×（8.1×） | 碰撞集合相同，near 距離差 0 |
+  | a2 動作空間判定（IK、表、網格），`err: null` | 同 | 0.41 / 0.09 = 4.3× | 10.6×（13.0×） | 判定、停止原因與零件相同 |
+  | a3 同上加誤差球 | **不同**（Python 整顆球二階＋比值，JS 12 極點一階） | 0.61 / 0.42 = 1.4× | 1.6×（2.0×） | 這組姿態判定相同（不保證） |
+  | b IK，2000 姿態，各從零位 | 同 | 0.83 / 0.77 = 1.1× | 2.3×（3.4×） | ok 相同，\|Δq\| ≤ 3e-14 rad |
+  | c 關節表 + 夥伴範圍（`limits`） | 同 | 26.3 / 5.1 = 5.1× | 待量 | `joint_limits.json` 相等（中心 2.8e-14） |
+  | d `reach` 4 目標（walk + 12 slice），誤差球 | **不同** | 66.4 / 53.0 = 1.3× | 2.6×（2.8×）（1 目標） | slice 中位差 0.08；+yaw 39.6°：JS 靠記憶軸（上節） |
+  | e 6 walk + 4 slice，`err: null` | 同 | 18.5 / 5.3 = 3.5× | 9.6×（7.9×）：b5f2daa，load 105 | 終點 ≤ 0.69·TOL，停止原因相同 |
+  | f home 傾斜（24 walk），z0 20、40，`err: null` | 同 | 未量完 | Python 9.35 → 3.73 s（JS 同日 quick 73.9 s，load 27） | 錐 18.030 / 18.029°，每方向 ≤ 0.005° |
+
+  優化（每項結果逐位元相同，各有對照測試）：`Platform.solve` 的折半遞迴整段進 numba（`space/ikwalk.py`；一次從零位的 solve ~10 次嘗試，每次 ~50 µs 是 Python：0.69 → 0.18 ms）；broad phase 編譯（`space/nbbroad.py`：25,795 對 × 3 軸的 fancy indexing 每次 2 ms，佔設計 walk 一次 probe 的一半；角點仍由 numpy einsum 擺位，它的加總順序隨對齊變，所以照用以保位元）、coal 的 request/result 每執行緒重用（每查詢省 ~1 µs）：walk + slice 1.07 → 0.35 s；誤差球 slab 跳過下不了最低值的凸包頂點（`nbfall.fall_cap`：curve() 的每組項對點是仿射的，盒內的範數 ≤ 中心處 + Frobenius × 半對角線，邊際含 rest() 對捨入的放大）：機器的判定 24.9 → 17.0 ms／姿態（同 load 13）。誤差球那三列（a3、d、f2）Python 做的工作比 JS 多，比值不是同工比較。極值與 home 全管線（`npm run space`）沒有並排：JS（`design/space.mjs`）只到一階、Python 二階加比值，同序做不到；home 的 tilt（f）就是管線 17 個 home 工作本身，在 `err: null` 下兩邊定義相同。**最終的 felix 並排（load < 8，兩次）待 felix 恢復後補**。
 
 ## 頁面的幾何問題（`host/inspect.py`，Python 回答）
 

@@ -162,3 +162,55 @@ def falls(X, r, out):
             x[s] = X[s, j]
         a, b = fall(x, g, h, r[j])
         out[j] = a + b
+
+
+GROUP = np.array([0] * 3 + [1] * 3 + [2] * 3 + [3] * 3 + [2 if b < 3 else 3 if a >= 3 else 4 for a, b in zip(PA, PB)])
+WEIGHT = np.array([1.0] * 12 + [2 ** 0.5 if b < 3 or a >= 3 else 1.0 for a, b in zip(PA, PB)])
+
+
+@njit(inline="always")
+def _terms(x, v):
+    """curve()'s terms at values x -> v (27): the slopes g, the diagonal
+    curvatures h, the mixes' cross terms (weighted as curve sums their
+    squares); GROUP: whose norm each enters (g_u, g_v, H_uu, H_vv, H_uv)."""
+    for a in range(6):
+        v[a], v[6 + a] = (x[1 + a] - x[7 + a]) / 2, x[1 + a] + x[7 + a] - 2 * x[0]
+    for n in range(len(PA)):
+        a, b, m = PA[n], PB[n], MIX[n]
+        v[12 + n] = ((x[13 + n] - x[0] - m * (v[a] + v[b])) / (m * m) - (v[6 + a] + v[6 + b]) / 2) * WEIGHT[12 + n]
+
+
+@njit()
+def fall_cap(m, tau, c, rad, r, x, v0, v1, n0, n1):
+    """An upper bound on fall's sum (slope + rest) for the heights
+    x_s = p·m[s] + tau[s] at the NS states (m NS×3), over every point p
+    within rad of c. Each group of curve()'s terms is affine in p, so its
+    norm is at most its norm at c plus its Frobenius norm times rad; rest
+    grows with the slope and the curvature share; widened past the rounding
+    of the falls it caps. Scratch: x NS, v0 v1 27, n0 n1 5."""
+    for s in range(NS):
+        x[s] = c[0] * m[s, 0] + c[1] * m[s, 1] + c[2] * m[s, 2] + tau[s]
+    _terms(x, v0)
+    for q in range(5):
+        n0[q], n1[q] = 0.0, 0.0
+    for q in range(len(v0)):
+        n0[GROUP[q]] += v0[q] * v0[q]
+    for j in range(3):  # the maps' columns: unit steps from c
+        for s in range(NS):
+            x[s] = c[0] * m[s, 0] + c[1] * m[s, 1] + c[2] * m[s, 2] + m[s, j] + tau[s]
+        _terms(x, v1)
+        for q in range(len(v0)):
+            n1[GROUP[q]] += (v1[q] - v0[q]) ** 2
+    for q in range(5):
+        n0[q] = math.sqrt(n0[q]) + math.sqrt(n1[q]) * rad
+    lin = max(n0[0], n0[1])
+    cap = lin + rest(lin, max(n0[2], n0[3], n0[4]) / 2, r)
+    if not cap < math.inf:
+        return cap
+    # Past rounding: a computed fall errs by some ulps of the heights (|x| ≤ X over the box), which
+    # rest() amplifies by up to F (its slopes in lin and quad: ~r/(1 − r) near 1); 1024 ulps of X·F
+    X = 0.0
+    for s in range(NS):
+        X = max(X, abs(c[0] * m[s, 0] + c[1] * m[s, 1] + c[2] * m[s, 2] + tau[s]))
+    F = 2 + (1 + r) * r / (1 - r) * max(1.0, 2 * KAPPA * r)
+    return cap * (1 + 1e-9) + 1e-9 + 1024 * 2.220446049250313e-16 * (X + rad) * F
