@@ -9,7 +9,10 @@ gate: these runs bound what a perfect estimator could do.
 drive load (1 = torque ceiling incl. the voltage limit) per phase.
 
 The host's setpoints lead the plan by LAG (balance/loop.py fit_lag on this
-plant: roll 3° at 4 Hz, no ball, gain 1.002, phase −5.54° -> 3.86 ms).
+plant: roll 3° at 4 Hz, no ball, gain 1.002, phase −5.54° -> 3.85 ms; 3.86
+used: the strokes' own lag measures 3.9–4.0 ms). The plant does not model
+the drive's limit cycle above 1500 RPM, so strokes past V(z) are flagged
+(`over_cap`) and are not evidence; `on_stop`: the stroke reached the R1 stop.
 
     uv run python -m catching.stroke [-o design/out/catching]
 """
@@ -19,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import warnings
 from pathlib import Path as FPath
 
 import mujoco
@@ -30,11 +34,13 @@ from host.machine import SimMachine
 from host.runner import Runner
 
 from .flight import crossing, fly
+from .machine import heave_cap
 from .traj import G_MM, Path, ramp_time
 
 ROOT = FPath(__file__).resolve().parent.parent
 LAG = 0.00386  # s: the plate behind its setpoint (fit_lag, module doc)
-A_MAX = 30000.0  # mm/s²: planned heave acceleration (stroke(): tracked within 0.4 mm at 800 mm/s)
+A_MAX = 30000.0  # mm/s²: planned heave acceleration (stroke(): within V(z), 500 mm/s tracked to 0.24 mm)
+Z_STOP = -20.0  # mm: below this the plate is on the R1 stop (stroke(800, 15000) ended at −20.4)
 SETTLE = 0.25  # s holding the start pose before anything moves
 
 
@@ -51,17 +57,20 @@ def go_to(p: Plant, host: Host, run: Runner, z: float, T: float = 0.5) -> None:
 
 
 class Log:
-    """Per-step truth: plate z (mm), its velocity, the ball's gap and world
-    velocity, the ball–plate normal force (N), and the drives' peak load."""
+    """Per-step truth rows [t, plate z, the ball's gap, its world vz, the
+    ball–plate normal force (N)] (mm, s); the drives' peak load, their largest
+    following error |0x39| (motor rad: the 0x9D stall watchdog trips past
+    23° for 202 ms) and whether any tripped."""
 
     def __init__(self, p: Plant):
         self.p = p
         self.rows: list = []
-        self.cid = None
         if p.ball:
             self.bg, self.pg = p.m.geom("ball").id, p.m.geom("plate").id
         self.f6 = np.zeros(6)
         self.load: list = []  # per step: the highest drive load (1 = saturated)
+        self.err = 0.0
+        self.tripped = False
 
     def force(self) -> float:
         p, d = self.p, self.p.d
@@ -83,6 +92,8 @@ class Log:
             row += [np.nan, np.nan, 0.0]
         self.rows.append(row)
         self.load.append(float(p.take_load().max()))
+        self.err = max(self.err, max(abs(dv.read_err()) for dv in p.drives))
+        self.tripped |= any(dv.tripped for dv in p.drives)
 
     def array(self) -> np.ndarray:
         return np.array(self.rows)
@@ -107,6 +118,8 @@ def stroke(u: float, a: float = A_MAX, z0: float = 60.0, cruise: float = 0.04, l
     path = (Path(z0, t0).to(t0 + Ta, (z0 - u * Ta / 2, -u, 0)).cruise(t0 + Ta + cruise))
     zc = path.state[0]
     path.to(path.t + Ta, (zc - u * Ta / 2, 0, 0))
+    _, (zs, vs, _) = path.span(t0)
+    over_cap = bool((np.abs(vs) > 1.01 * heave_cap(zs) + 1).any())
     host.mode = Track(path, lag)
     p.take_load()
     log = Log(p)
@@ -124,7 +137,7 @@ def stroke(u: float, a: float = A_MAX, z0: float = 60.0, cruise: float = 0.04, l
             "load": {k: {"max": float(load[(t >= a0) & (t < a1)].max()),
                          "saturated": float((load[(t >= a0) & (t < a1)] >= 0.999).mean())}
                      for k, (a0, a1) in phases.items()},
-            "z_end": float(L[-1, 1])}
+            "z_end": float(L[-1, 1]), "over_cap": over_cap, "on_stop": bool(L[:, 1].min() < Z_STOP)}
 
 
 def ball_fall(p: Plant, height: float, v_imp: float) -> tuple[float, float]:
@@ -133,18 +146,20 @@ def ball_fall(p: Plant, height: float, v_imp: float) -> tuple[float, float]:
     launch speed is solved). Returns (t of contact if the plate stays put, launch speed)."""
     b = p.ball
     vz = -math.sqrt(max(v_imp ** 2 - 2 * G_MM * height, 0.0))
-    for _ in range(30):  # secant-free: correct for drag
+    for _ in range(30):  # fixed-point on the launch speed: drag takes out ~err
         t, ps, vs = fly([0, 0, height * 1e-3], [0, 0, vz * 1e-3], b, dt=1e-4, t_max=1.0, z_stop=-1e-3)
         c = crossing(t, ps, vs, 0.0)
         err = -c["v"][0, 2] * 1e3 - v_imp
         if abs(err) < 0.05:
             break
         vz += err
+    else:
+        warnings.warn(f"ball_fall: launch speed off by {err:.2f} mm/s at the plate")
     p.place_ball((0, 0), height, (0, 0, vz))
     return p.t + float(c["t"][0]), vz
 
 
-def free_fall(z_mm: float, vz_mm: float, ball, t_max: float = 1.5):
+def free_fall(z_mm: float, vz_mm: float, ball, t_max: float = 3.0):
     """Ball bottom height (mm) and velocity of a vertical free flight with drag, from (z, vz)."""
     t, ps, vs = fly([0, 0, z_mm * 1e-3], [0, 0, vz_mm * 1e-3], ball, dt=1e-4, t_max=t_max)
     return t, ps[:, 0, 2] * 1e3, vs[:, 0, 2] * 1e3
@@ -158,7 +173,8 @@ def main() -> None:
     rows = [stroke(u, a, z0=85.0) for u in (300, 500, 650, 800) for a in (15000.0, 30000.0, 60000.0)]
     (out / "stroke.json").write_text(json.dumps(rows, indent=1))
     for r in rows:
-        print(r["u"], r["a"], round(r["v_cruise_mean"]), round(r["track_mm"], 2), r["load"]["cruise"])
+        print(r["u"], r["a"], round(r["v_cruise_mean"]), round(r["track_mm"], 2), r["load"]["cruise"],
+              "over V(z)" * r["over_cap"], "on the R1 stop" * r["on_stop"])
 
 
 if __name__ == "__main__":

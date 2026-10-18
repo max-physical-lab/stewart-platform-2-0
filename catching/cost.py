@@ -4,8 +4,11 @@ Measured with numpy on this machine, batched over N envs (µs per env-step
 = wall / (N · steps)):
 - predict: one RK4 step of the ball's flight (flight.accel ×4), N balls;
 - setpoint: one quintic evaluation (pos, vel, acc) per env (traj.poly);
-- plan: one traj.meet() (a dock search over ~300 contact times): once per
-  ball flight, not per step: reported per call;
+- meet: one traj.meet() (a batched search over the contact times);
+- replan: one oracle replan (catching/oracle.py), the first of a golf
+  100 mm catch: its dock fails, so it searches touches × start times, each
+  with a nested dock check (hundreds of meet() calls). The oracle is an
+  offline teacher; this is not on the RL step;
 - plant: balance.plant.Plant.step (the MuJoCo plant with six virtual
   drives), for scale.
 
@@ -23,8 +26,11 @@ import numpy as np
 from balance.ball import BALLS
 from balance.plant import Plant
 
+from . import oracle
 from .flight import accel
-from .traj import G_MM, meet, poly, quintics
+from .machine import heave_cap
+from .stroke import free_fall
+from .traj import G_MM, Path, meet, poly, quintics
 
 
 def _time(fn, reps: int) -> float:
@@ -40,11 +46,15 @@ def measure(n: int = 4096, reps: int = 200) -> dict:
     v = np.random.default_rng(0).normal(0, 3, (n, 3))
     dt = 1e-3
 
+    p0 = np.zeros((n, 3))
+
     def rk4():
         k1 = accel(v, ball)
         k2 = accel(v + dt / 2 * k1, ball)
         k3 = accel(v + dt / 2 * k2, ball)
-        accel(v + dt * k3, ball)
+        k4 = accel(v + dt * k3, ball)
+        return p0 + dt / 6 * (v + 2 * (v + dt / 2 * k1) + 2 * (v + dt / 2 * k2) + v + dt * k3), \
+            v + dt / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
 
     c = quintics(np.full(n, 0.1), (0.0, 0.0, 0.0), (10.0, -500.0, -G_MM))
     tau = np.full((n, 1), 0.05)
@@ -56,13 +66,27 @@ def measure(n: int = 4096, reps: int = 200) -> dict:
     zb, vb = 20.0 - 0.5 * G_MM * t ** 2, -G_MM * t
 
     def plan():
-        meet(0.0, (0.0, 0.0, 0.0), t, zb, vb, lambda z: np.full(np.shape(z), 800.0), 30000.0)
+        meet(0.0, (85.0, 0.0, 0.0), t, 85.0 + zb, vb, heave_cap, 30000.0)
+
+    calls = [0]
+
+    def counted(*a, **k):
+        calls[0] += 1
+        return meet(*a, **k)
+
+    tf, bf, vf = free_fall(100.0, 0.0, ball)
+    oracle.meet = counted
+    t0 = time.perf_counter()
+    oracle.replan(Path(85.0, 0.0).cruise(0.005), tf, 85.0 + bf, vf, ball, [])
+    replan_s = time.perf_counter() - t0
+    oracle.meet = meet
 
     p = Plant("golf")
     p.place_ball((0, 0), 0.0)
     return {"n": n, "predict_us_per_env_step": 1e6 * _time(rk4, reps) / n,
             "setpoint_us_per_env_step": 1e6 * _time(setpoint, reps) / n,
-            "plan_ms_per_call": 1e3 * _time(plan, 20),
+            "meet_ms_per_call": 1e3 * _time(plan, 20),
+            "replan_s": replan_s, "replan_meet_calls": calls[0],
             "plant_us_per_step": 1e6 * _time(p.step, 2000)}
 
 

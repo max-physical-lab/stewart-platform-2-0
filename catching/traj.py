@@ -79,10 +79,22 @@ class Path:
         z, v, a = self.state
         return z + v * (t - self.t) if d == 0 else v if d == 1 else 0.0
 
+    def span(self, t0: float, dt: float = 1e-3) -> tuple[np.ndarray, np.ndarray]:
+        """(t, (3, T) z, v, acc) from t0 to the path's end, one vector op per segment."""
+        t = np.arange(t0, self.t + dt / 2, dt)
+        out, todo = np.empty((3, len(t))), np.ones(len(t), bool)
+        for s in self.segs:
+            m = todo & (t <= s.t1)
+            if m.any():
+                out[:, m] = [s.at(t[m], d) for d in range(3)]
+                todo &= ~m
+        z, v, _ = self.state
+        out[:, todo] = [z + v * (t[todo] - self.t), np.full(todo.sum(), v), np.zeros(todo.sum())]
+        return t, out
+
     def sample(self, dt: float = 1e-4) -> tuple[np.ndarray, np.ndarray]:
         """(t, (3, T) z, v, acc) from the first segment to the last."""
-        t = np.arange(self.segs[0].t0, self.t + dt / 2, dt)
-        return t, np.array([[self.at(x, d) for x in t] for d in range(3)])
+        return self.span(self.segs[0].t0, dt)
 
 
 def ease_time(v, a: float):

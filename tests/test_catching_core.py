@@ -156,3 +156,15 @@ def test_stroke_and_cone_come_from_the_motion_space(motion_space_json):
     assert cone["z"] == [z["min"], z["max"]] and cone["cone"] == motion_space_json["home"]["cone"]
     zg, _ = heave_table()
     assert zg[0] >= z["min"] and zg[-1] < z["max"]
+
+
+def test_within_checks_every_planned_limit():
+    from catching.oracle import A_PLAN, Z_MIN, within
+    ok = Path(30.0, 0.0).to(0.1, (10.0, 0.0, 0.0))
+    assert within(ok, 0.0)
+    assert not within(Path(30.0, 0.0).to(0.1, (Z_MIN - 1, 0.0, 0.0)), 0.0)  # below the floor
+    assert not within(Path(30.0, 0.0).cruise(0.01).to(0.2, (-400.0, -2000.0, 0.0)), 0.0)  # past V(z) and A_PLAN
+    fast = Path(30.0, 0.0).to(0.01, (25.0, 0.0, 0.0))  # 5 mm in 10 ms: ~5.8·10⁴ mm/s² peak
+    assert np.abs(fast.span(0.0)[1][2]).max() > A_PLAN and not within(fast, 0.0)
+    t, s = ok.span(0.05)
+    assert np.allclose(s, [[ok.at(x, d) for x in t] for d in range(3)])

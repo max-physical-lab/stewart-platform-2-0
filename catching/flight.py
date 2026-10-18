@@ -98,7 +98,7 @@ def aim(origin, target, elevation_deg, ball: Ball, iters: int = 40) -> np.ndarra
     def reach(speed):
         v0 = np.column_stack([head * (speed * np.cos(el))[:, None], speed * np.sin(el)])
         z = target[0, 2]
-        t, p, v = fly(origin, v0, ball, dt=2e-3, t_max=6.0, z_stop=z - 0.01)
+        t, p, v = fly(origin, v0, ball, dt=2e-3, t_max=15.0, z_stop=z - 0.01)
         hit = crossing(t, p, v, z)["p"]
         return np.nan_to_num(np.einsum("ij,ij->i", hit[:, :2] - origin[:, :2], head), nan=-1.0)  # never there: short
 
