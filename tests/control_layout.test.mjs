@@ -98,11 +98,12 @@ test('cranks: odd legs (limits mirrored) drawn in their own sense, one pair of b
   assert.deepEqual(crankSense([{ min: -30, max: 60 }, { min: -60.0001, max: 30 }]).sign, [1, -1]); // rounding: still mirrored
 });
 
-test('time scale: never past the ceiling (min of kMax and the measured rtMax), settles on powers of two', () => {
+test('time scale: the ceiling (min of kMax and the measured rtMax) only marks the track; settles on powers of two up to kMax', () => {
   assert.equal(ceiling(4, null), 2);
   assert.ok(Math.abs(ceiling(4, 0.39) - Math.log2(0.39)) < 1e-12);
-  const top = ceiling(4, 0.39);
-  assert.equal(settle(1, top), top); // past it: held at it
+  const top = Math.log2(4); // the slider's own max, not the ceiling
+  assert.equal(settle(1, top), 1); // past the measured ceiling (0.39×): 2× is still asked
+  assert.equal(settle(3, top), top); // past kMax: held at it
   assert.equal(settle(-2.05, top), -2); // ¼×
   assert.equal(settle(-1.5, top), -1.5);
   assert.equal(settle(LO, top), LO);

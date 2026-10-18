@@ -6,6 +6,7 @@
 // (the acrylic plate, the cover) at its own opacity is a part like any
 // other. Escape or a click on empty space closes. sync(): Show changed (the
 // button follows).
+import { BATCHED } from '../batch.js';
 import { button, el } from './ui.js';
 
 const DRAG = 5; // px: pointer travel that makes a press a drag
@@ -17,6 +18,7 @@ const token = (name) => getComputedStyle(document.documentElement).getPropertyVa
 export function attachPick(app, { show, shown }) {
   const { v, parts } = app, { THREE } = v;
   const canvas = v.renderer.domElement, ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  ray.layers.enable(BATCHED); // parts their batch draws are still parts (batch.js)
   let down = null, picked = null; // down: {x, y, id} of the press; picked: {mesh, emissive, intensity}
 
   const name = el('div', { class: 'name' }), meta = el('div', { class: 'muted' });

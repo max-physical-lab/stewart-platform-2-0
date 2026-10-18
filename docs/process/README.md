@@ -203,6 +203,11 @@
 | 187 | ![](187-control-desk-move-cranks.jpg) | Move 模式：Target 視窗含速度與 Go（arrived、規劃 T），Collision 出現；Cranks 檢視六腿各一色、以各自方向畫，±極限色帶 −141° / 84.5° 來自 motion_space.json |
 | 188 | ![](188-control-desk-phone.jpg) | 手機 375×812：頂部列四行（無名稱與 Reset layout，? 說明仍在），模型留在上半，視窗在下半單欄捲動（不能拖），覆蓋視角方塊 |
 | 189 | ![](189-control-desk-dark-script.jpg) | 深色主題、Script 模式（Script 視窗取代 Target／Collision）；卡片、面板、系統列三種表面在深色下仍分得開 |
-| 190 | ![](190-host-heat-map.jpg) | Collision 卡的熱圖改由主機算（`POST /api/heat`，`space/heat.py` numba）：z −50、yaw 45 的 9 碰撞、3 近距；63633 個熱面、18 個零件，主機 954 ms（冷，含建表面；熱 0.66 s，舊的逐點 coal 35.7 s），紅橘落在連桿 × 馬達座 |
-| 191 | ![](191-host-joint-inspect.jpg) | agent 頁 `await twin.inspectJoint(0, 'R1', -90)`：主機單獨轉一個關節，clamp_a × end_plate_a 相碰（紅），其餘淡化；−120° 已穿過、面不再相交，回報無碰撞（純網格判定，與 JS 版同義） |
-| 192 | ![](192-host-simulate-heave.jpg) | agent 頁 `?sim=heave`：模擬改由主機跑（`POST /api/simulate`，`host/simulate.py`：主機把腳本串給驅動器、MuJoCo plant），頁面只播放；結尾 z 49.98（home + 20），對主機設定點誤差 0.021 mm；冷啟（含建 session）45 s（負載 ~13），同一腳本再跑直接回快取 |
+| 190 | ![](190-perf-batching-pick-same.jpg) | 合批前（左，main 31d1162）與合批後（右）的 control 頁，同一個點選路徑：點到 `legs/leg_4/rod/end_plate_b` → Isolate（其餘零件 ghost 0.12）。被選零件發光、其餘半透明、卡片內容逐項相同；整頁逐像素比對只有頂部列的即時數字與 ghost 和實體重合處的 z-fighting 不同（兩邊都有，來自即時模擬的微小差異）。draw call 每幀 1332 → 220 |
+| 191 | ![](191-perf-batching-colorize-same.jpg) | agent 頁 `twin.colorize('legs/leg_0', 0.15)`：合批前（左）與後（右）逐像素最大差 5/255（0.002 % 像素 > 2）。上色或透明的零件所在的那一批改畫原零件，其餘批照舊合併；`twin.reset()` 後全部合回（restore 案例：0.0015 % 像素 > 8，散落在共面零件的邊上） |
+| 200 | ![](200-move-collapsed-yaw49-enabled.jpg) | 使用者回報的狀態重現（felix，430bb70）：yaw 38.75° 放手後塌到 z −46.5、yaw 49.4（圖中自 home 量 z −76.5），Enable 後 on、停在那裡；Move／Home／Go 從這裡起算 |
+| 201 | ![](201-move-way-out-home-arrived.jpg) | 同一狀態 Go home：「planning…」約 8 s（way out 在 session 執行緒上認證，期間無 frame），之後 T 782 ms 到 home（arrived）；藍色是 Collision 熱圖的近距離面 |
+| 202 | ![](202-move-way-out-home-oscar.jpg) | oscar（sim 0.07×）同一流程也到 home，只是認證凍結更久；使用者看到的「Move 壞了」＝這段凍結（frames、Stop 都卡在它後面） |
+| 203 | ![](203-host-heat-map.jpg) | Collision 卡的熱圖改由主機算（`POST /api/heat`，`space/heat.py` numba）：z −50、yaw 45 的 9 碰撞、3 近距；63633 個熱面、18 個零件，主機 954 ms（冷，含建表面；熱 0.66 s，舊的逐點 coal 35.7 s），紅橘落在連桿 × 馬達座 |
+| 204 | ![](204-host-joint-inspect.jpg) | agent 頁 `await twin.inspectJoint(0, 'R1', -90)`：主機單獨轉一個關節，clamp_a × end_plate_a 相碰（紅），其餘淡化；−120° 已穿過、面不再相交，回報無碰撞（純網格判定，與 JS 版同義） |
+| 205 | ![](205-host-simulate-heave.jpg) | agent 頁 `?sim=heave`：模擬改由主機跑（`POST /api/simulate`，`host/simulate.py`：主機把腳本串給驅動器、MuJoCo plant），頁面只播放；結尾 z 49.98（home + 20），對主機設定點誤差 0.021 mm；冷啟（含建 session）45 s（負載 ~13），同一腳本再跑直接回快取 |

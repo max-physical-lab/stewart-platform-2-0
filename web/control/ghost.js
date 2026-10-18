@@ -50,7 +50,11 @@ export function makeGhost(app) {
   v.stage.watchTheme(() => { material.color.set(token('--stage-ghost') || '#9ccdf2'); v.render(); });
 
   // Put the ghost at a pose; returns the IK result (unchanged if unreachable).
+  // The same pose again (every host frame of a still target) changes nothing.
+  let last = null, out = null;
   function setPose(pose) {
+    if (last && pose.length === 6 && pose.every((x, k) => x === last[k])) return out;
+    last = [...pose];
     const r = plat.solve(pose);
     if (r.ok) {
       const { place } = poseState(rig, r);
@@ -61,7 +65,8 @@ export function makeGhost(app) {
       }
     }
     v.render();
-    return { ok: r.ok, crankDeg: r.crankDeg, failed: r.legs.flatMap((l, i) => (l.ok ? [] : [i])) };
+    out = { ok: r.ok, crankDeg: r.crankDeg, failed: r.legs.flatMap((l, i) => (l.ok ? [] : [i])) };
+    return out;
   }
 
   const show = (on) => { root.visible = on; v.render(); };

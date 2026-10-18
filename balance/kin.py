@@ -71,6 +71,7 @@ class CrankIK:
         self.c, self.rod, self.upper = np.array(c), np.array(rod), np.array(upper)
         self.n = len(c)
         self._fk_J = None  # the last Newton Jacobian (forward)
+        self._fold = None  # (branch, Jacobian) of the last folded FK: the next one's chord
         # pose 0: the branch nearest the CAD crank angle (q = 0), as web/kin
         self.branch = np.abs(self._candidates(ZERO)[0]).argmin(0)
 
@@ -86,26 +87,27 @@ class CrankIK:
         base, d = np.arctan2(b, a), np.arccos(np.clip(k / h, -1, 1))
         return _wrap(np.stack([base - d, base + d])), ok
 
-    def reach(self, pose, prev=None) -> tuple[np.ndarray, np.ndarray]:
-        """(crank angles, ok per leg); a leg that cannot close keeps prev (NaN without)."""
+    def reach(self, pose, prev=None, branch=None) -> tuple[np.ndarray, np.ndarray]:
+        """(crank angles, ok per leg); a leg that cannot close keeps prev (NaN without).
+        branch: each leg's (0 | 1), None: its pose-0 one."""
         cands, ok = self._candidates(pose)
         keep = np.full(self.n, np.nan) if prev is None else np.asarray(prev, float)
-        return np.where(ok, cands[self.branch, np.arange(self.n)], keep), ok
+        return np.where(ok, cands[self.branch if branch is None else branch, np.arange(self.n)], keep), ok
 
-    def solve(self, pose, prev=None) -> np.ndarray:
+    def solve(self, pose, prev=None, branch=None) -> np.ndarray:
         """pose -> crank angles; raises ValueError where a leg cannot close."""
-        q, ok = self.reach(pose, prev)
+        q, ok = self.reach(pose, prev, branch)
         if not ok.all():
             raise ValueError(f"pose {list(pose)} out of reach (leg {', '.join(map(str, np.where(~ok)[0]))})")
         return q
 
-    def jacobian(self, pose, prev=None) -> np.ndarray:
+    def jacobian(self, pose, prev=None, branch=None) -> np.ndarray:
         """dq/dx (rad per pose unit: mm, deg), central differences (prev: reach's fallback)."""
         cols = []
         for k, h in enumerate(FK_STEP):
             dx = np.zeros(6)
             dx[k] = h
-            cols.append((self.solve(pose + dx, prev) - self.solve(pose - dx, prev)) / (2 * h))
+            cols.append((self.solve(pose + dx, prev, branch) - self.solve(pose - dx, prev, branch)) / (2 * h))
         return np.array(cols).T
 
     def forward(self, q, guess=ZERO, tol: float = 1e-10, iters: int = 12) -> np.ndarray:
@@ -120,12 +122,55 @@ class CrankIK:
             raise ValueError(f"FK did not converge for q = {list(q)}")
         return x
 
-    def _newton(self, q, guess, tol: float, iters: int, J) -> np.ndarray | None:
+    def folded(self, q, guesses, tol: float = 1e-10, steps: int = 40):
+        """FK of a platform with legs folded through the line of their rod (the crank past
+        its toggle, on the leg's other branch, which `forward` does not search): damped
+        Newton from each guess, each leg on the branch its crank angle q is nearest at the
+        iterate (pose 0 to a 54° collapse: 8 steps). (pose, the legs off their pose-0
+        branch) if it converges with some off, else None (no pose fits q on any branches)."""
+        q = np.asarray(q, float)
+        if self._fold is not None:  # still folded, most likely: chord steps from the first guess (a few IK)
+            branch, J = self._fold
+            x = self._newton(q, guesses[0], tol, 12, J, branch)
+            if x is not None:
+                return x, [int(i) for i in np.flatnonzero(branch != self.branch)]
+        for guess in guesses:
+            x = np.array(guess, float)
+            for _ in range(steps):
+                cands, ok = self._candidates(x)
+                if not ok.all():
+                    break
+                branch = np.abs(_wrap(cands - q)).argmin(0)
+                if np.abs(_wrap(q - cands[branch, np.arange(self.n)])).max() < tol:
+                    off = np.flatnonzero(branch != self.branch)
+                    self._fold = (branch, self.jacobian(x, q, branch)) if len(off) else None
+                    return (x, [int(i) for i in off]) if len(off) else None
+                x = self._step(q, x, branch)
+                if x is None:
+                    break
+        self._fold = None
+        return None
+
+    def _step(self, q, x, branch) -> np.ndarray | None:
+        """One damped Newton step toward q on `branch` (halved until it stays in the workspace)."""
+        try:
+            dx = np.linalg.solve(self.jacobian(x, q, branch), _wrap(q - self.solve(x, q, branch)))
+        except (ValueError, np.linalg.LinAlgError):
+            return None
+        for _ in range(8):
+            try:
+                self.solve(x + dx, q, branch)
+                return x + dx
+            except ValueError:
+                dx = dx / 2
+        return None
+
+    def _newton(self, q, guess, tol: float, iters: int, J, branch=None) -> np.ndarray | None:
         """Chord iterations on J, or Newton (J None); None if it stalls or leaves the workspace."""
         x, last = np.array(guess, float), np.inf
         for _ in range(iters):
             try:
-                err = q - self.solve(x, q)
+                err = _wrap(q - self.solve(x, q, branch))  # an encoder past ±π: the same crank angle
             except ValueError:
                 return None  # an iterate left the workspace
             e = np.abs(err).max()
@@ -135,6 +180,8 @@ class CrankIK:
                 return None
             last = e
             if J is None:
-                self._fk_J = Jx = self.jacobian(x, q)
+                Jx = self.jacobian(x, q, branch)
+                if branch is None:
+                    self._fk_J = Jx
             x = x + np.linalg.solve(J if J is not None else Jx, err)
         return None

@@ -1,48 +1,92 @@
 """The live session's wall-clock loop (host/live.py): each ~TICK of wall time
 advances the simulated clock by that time × the timescale, at most
-MAX_CHUNK at once; frames every FRAME; a failing step or frame rebuilds the
-machine as it was, and failing again within RETRY s of simulated time stops
-the session (fatal). It is Live's own thread, split out for length: it uses
-Live's private state (_stop, _commands, _power, _frame, _build, _set_mode,
-rt_*) on purpose, not through an interface."""
+MAX_CHUNK at once and at most what advances in half a FRAME of wall (a
+computer slower than the timescale still sends frames FRAME apart, not one
+per 50 ms chunk: 5 Hz at rt 0.28); frames every FRAME; a failing step or
+frame rebuilds the machine as it was, and failing again within RETRY s of
+simulated time stops the session (fatal). It is Live's own thread, split out
+for length: it uses Live's private state (_stop, _commands, _power, _frame,
+_build, _set_mode, rt_*, cost, paused) on purpose, not through an interface;
+paused (no page: host/server.py), it simulates nothing and sends no frames."""
 
 from __future__ import annotations
 
 import time
 
-from . import world
+from . import qos, world
 
 FRAME = 1 / 60  # s of wall time between frames
 TICK = 0.004  # s of wall time per chunk
 MAX_CHUNK = 0.05  # s of simulated time per chunk at most
+COST_EMA = 0.2  # weight of the newest chunk in the wall-per-simulated-second estimate
+RT_EMA = 0.1  # weight of the newest frame interval in the reported rt
 RETRY = 1.0  # s of simulated time a restart must survive
+PAUSED = 0.05  # s of wall between looks while paused
+
+
+def chunk(cost: float | None) -> float:
+    """The most simulated time one chunk advances: MAX_CHUNK, or what advances in half a FRAME of
+    wall at `cost` wall s per simulated s (None: not measured yet): a frame falls due within a
+    chunk of its time, not up to a whole frame late (chunks of a whole FRAME sent 30 Hz, p90 33 ms)."""
+    return MAX_CHUNK if not cost else min(MAX_CHUNK, FRAME / (2 * cost))
 
 
 def ceiling(sim: float, adv: float, over: float, chunks: int, emit: float) -> float:
-    """Simulated s per wall s of this loop flat out (no sleep, MAX_CHUNK chunks), from what some
+    """Simulated s per wall s of this loop flat out (no sleep, `chunk`-sized chunks), from what some
     chunks measured: `sim` s simulated in `adv` s of advancing, `over` s of the chunks' other
     work over `chunks` chunks, and `emit` s per frame (FRAME apart of wall time, so at most one a
     chunk). The chunks' own size (the timescale they ran at) only enters through the per-chunk
     overhead it spreads."""
-    base = over / chunks + MAX_CHUNK * adv / sim  # one flat-out chunk's wall, frames aside
+    c = chunk(adv / sim)
+    base = over / chunks + c * adv / sim  # one flat-out chunk's wall, frames aside
     if base + emit >= FRAME:  # a frame per chunk (frames are due FRAME apart, a frame's own time counted)
-        return MAX_CHUNK / (base + emit)
-    return max(0.0, 1 - emit / FRAME) * MAX_CHUNK / base  # frames FRAME apart take their share of the wall
+        return c / (base + emit)
+    return max(0.0, 1 - emit / FRAME) * c / base  # frames FRAME apart take their share of the wall
+
+
+def rates(live) -> None:
+    """At a frame: live.rt averaged over the frames since the last, and live.rt_max, the fastest
+    this computer runs (ceiling), from the chunks since the last frame; their counts restart.
+    Only a flat-out window (it ran under the timescale) can lower rt_max: one that kept up only
+    raises it. Kept up at a low timescale, the thread mostly sleeps and macOS runs it on the
+    efficiency cores, so its chunks cost up to 2× what flat out does (rt_max 0.11 at 1/16× where
+    flat out ran 0.34–0.59); extrapolated as if flat out, that held the page's SIM slider down."""
+    if live.rt_wall > 0:
+        live.rt += RT_EMA * (live.rt_sim / live.rt_wall - live.rt)
+    if live.rt_sim > 0 and live.rt_chunks:
+        x = ceiling(live.rt_sim, live.rt_adv, live.rt_over, live.rt_chunks, live.rt_emit)
+        ran = live.rt_sim / live.rt_wall if live.rt_wall > 0 else 0.0
+        x = max(x, ran)  # what it ran is a floor
+        flat = live.rt_wall > 0 and ran < 0.95 * live.k  # a timescale change restarts the window (live._sim)
+        if live.rt_max is None:  # the first window after a build, flat out or not: a low guess rises later
+            live.rt_max = x
+        elif flat or x > live.rt_max:  # flat out, or kept up and shows it runs faster
+            live.rt_max += RT_EMA * (x - live.rt_max)
+    live.rt_sim = live.rt_wall = live.rt_adv = live.rt_over = 0.0
+    live.rt_chunks = 0
 
 
 def run(live) -> None:
     """The session thread (host/live.py Live): commands, then a chunk of simulated
-    time, then maybe a frame, until stopped."""
+    time, then maybe a frame, until stopped. Ahead of batch work (host/qos.py)."""
+    qos.interactive()
     wall_last = last_frame = time.perf_counter()
-    restarted = False
+    restarted = slept = False
     while not live._stop.is_set():
+        if live.paused:  # nobody watching: no simulated time passes, no frames
+            time.sleep(PAUSED)
+            slept = True
+            continue
+        if slept:  # unpaused: the wall it slept is not simulated
+            wall_last = last_frame = time.perf_counter()
+            slept = False
         t_cmd = time.perf_counter()
         live._commands()
         wall_last += time.perf_counter() - t_cmd  # a rebuild's second is not simulated
         now = time.perf_counter()
         wall, wall_last = now - wall_last, now
         t0 = live.plant.t
-        due = min(t0 + wall * live.k, t0 + MAX_CHUNK)
+        due = t0 + min(wall * live.k, chunk(live.cost))
         try:
             if world.fell(live.plant):
                 live.emit({"type": "error", "message": "the ball fell off the plate"})
@@ -51,8 +95,11 @@ def run(live) -> None:
             live._power()
             live.rt_sim += live.plant.t - t0
             live.rt_wall += wall
-            # the ceiling's parts (live._frame): advancing, per chunk, per frame
+            # the ceiling's parts (rates): advancing, per chunk, per frame
             live.rt_adv += t_adv - now
+            if live.plant.t > t0:
+                c = (t_adv - now) / (live.plant.t - t0)
+                live.cost = c if live.cost is None else live.cost + COST_EMA * (c - live.cost)
             live.rt_over += time.perf_counter() - t_adv
             live.rt_chunks += 1
             if now - last_frame >= FRAME:

@@ -31,7 +31,7 @@ def test_a_streamed_target_is_reached(live):
     live._apply({"type": "mode", "mode": "stream"})
     live._apply({"type": "stream", "pose": [10, 0, 5, 0, 3, 0]})
     f = _run(live, 0.6)
-    assert set(f) == {"type", "host", "sim"}
+    assert set(f) == {"type", "w", "host", "sim"}  # w: sent at (web/control/playout.js)
     assert np.allclose(f["host"]["setpoint"], [10, 0, 5, 0, 3, 0], atol=1e-3)
     assert np.abs(np.subtract(f["sim"]["world"], f["host"]["setpoint"])).max() < 0.05
     assert np.abs(np.subtract(f["host"]["pose"], f["sim"]["world"])).max() < 0.05  # encoders + FK

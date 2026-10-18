@@ -110,9 +110,16 @@ def park(m: mujoco.MjModel, d: mujoco.MjData, ball: Ball | None) -> None:
     d.qvel[j.dofadr[0]:j.dofadr[0] + 6] = 0
 
 
-def drag(m: mujoco.MjModel, d: mujoco.MjData, ball: Ball) -> None:
-    """Quadratic air drag on the ball's center, as an applied force."""
-    j = m.joint("ball")
-    v = d.qvel[j.dofadr[0]:j.dofadr[0] + 3]
-    k = 0.5 * AIR * ball.cd * math.pi * ball.radius ** 2
-    d.xfrc_applied[m.body("ball").id, :3] = -k * np.linalg.norm(v) * v
+class Drag:
+    """Quadratic air drag on the ball's center, as an applied force, plus `push`; the ids and the
+    coefficient looked up once (a name lookup per servo step cost more than the drag itself)."""
+
+    def __init__(self, m: mujoco.MjModel, ball: Ball):
+        self.dof, self.body = int(m.joint("ball").dofadr[0]), int(m.body("ball").id)
+        self.k = 0.5 * AIR * ball.cd * math.pi * ball.radius ** 2
+
+    def __call__(self, d: mujoco.MjData, push=None) -> None:
+        v = d.qvel[self.dof:self.dof + 3]
+        f = -self.k * math.sqrt(v @ v) * v
+        d.xfrc_applied[self.body, :3] = f if push is None else f + push
+

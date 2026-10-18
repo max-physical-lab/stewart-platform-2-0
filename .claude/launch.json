@@ -1,8 +1,32 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "twin", "runtimeExecutable": "uv",
-      "runtimeArgs": ["run", "--directory", "/Users/chenliangyu/project/stewart-platform-2-0", "python", "-m", "host.server"],
-      "port": 8710 }
+    {
+      "name": "twin",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": [
+        "run",
+        "--directory",
+        "/Users/chenliangyu/project/stewart-platform-2-0",
+        "python",
+        "-m",
+        "host.server"
+      ],
+      "port": 8710
+    },
+    {
+      "name": "twin-felix",
+      "url": "http://100.118.39.104:8730/control.html"
+    },
+    {
+      "name": "twin-felix-ref",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "/Users/chenliangyu/project/stewart-platform-2-0/tools/felix-serve.sh",
+        "HEAD",
+        "8731"
+      ],
+      "port": 8731
+    }
   ]
 }

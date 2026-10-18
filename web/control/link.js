@@ -7,21 +7,31 @@
 // own commands only, planned moves and refusals ({re: the command's type,
 // message}); errors are the session's or the world's (every page). A lost
 // connection is retried every RETRY_MS; commands sent while it is down are
-// dropped (reported as refused).
+// dropped (reported as refused). Frames are handed on at the host's pace
+// (playout.js: over WiFi they come in bursts), checked every animation
+// frame; in a hidden tab (no animation frames) as they come.
+import { makePlayout } from './playout.js';
+
 const RETRY_MS = 1000;
 
 export function makeLink({ onHello = () => {}, onFrame = () => {}, onPlan = () => {}, onRefused = () => {},
   onError = () => {}, onDown = () => {} } = {}) {
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
-  let ws = null, up = false;
+  let ws = null, up = false, ticking = false;
+  const play = makePlayout((f) => onFrame(f), () => performance.now() / 1000);
+  const tick = () => { play.tick(); ticking = play.held() > 0; if (ticking) requestAnimationFrame(tick); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) play.flush(); });
 
   function connect() {
     const s = ws = new WebSocket(url);
     s.onopen = () => { up = true; };
     s.onmessage = ({ data }) => {
       const m = JSON.parse(data);
-      if (m.type === 'frame') onFrame(m);
-      else if (m.type === 'hello') onHello(m);
+      if (m.type === 'frame') {
+        if (document.hidden) { onFrame(m); return; }
+        play.push(m);
+        if (!ticking) { ticking = true; requestAnimationFrame(tick); }
+      } else if (m.type === 'hello') { play.reset(); onHello(m); }
       else if (m.type === 'planned') onPlan(m);
       else if (m.type === 'refused') onRefused(m);
       else if (m.type === 'error') onError(m);

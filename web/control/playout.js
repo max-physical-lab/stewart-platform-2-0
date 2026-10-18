@@ -1,0 +1,47 @@
+// The control page's playout buffer: the host's frames drawn at the pace the
+// host sent them (FRAME apart), not the network's. Over WiFi to felix the
+// frames arrive in bursts (ping 19–245 ms: gaps up to 0.8 s, then a burst
+// 3 ms apart), so drawn on arrival the machine stutters. Each frame carries
+// w, the host's clock when it was sent; a frame is handed on at
+// w + base + delay of this page's clock, where base is the least lag
+// (arrival − w: the clocks' offset plus the fastest trip) of the last WINDOW s
+// and delay the Q quantile of the lags above it, at most MAX_DELAY (latency
+// past it costs more than the smoothness buys). Each moves at once the way
+// that keeps frames from being late (base down, delay up) and back at most
+// EASE s per s (a spike leaving the window would otherwise jump every frame
+// due at once: gaps of 2 frames). On this computer the lags barely spread,
+// so the delay is a few ms. Pure: the clock and the hand-on are injected
+// (tests/playout.test.mjs).
+export const WINDOW = 3; // s of arrivals the base and delay are read from
+export const Q = 0.99; // quantile of the lag spread the delay covers (1 % of frames may come late)
+export const MAX_DELAY = 0.25; // s
+export const EASE = 0.01; // s per s: how fast base rises and delay falls
+export const MAX_QUEUE = 120; // frames held at most (2 s): past it, all are handed on
+
+export function makePlayout(deliver, now) {
+  let q = [], lags = [], base = null, delay = 0, last = null;
+  function push(f) {
+    if (typeof f.w !== 'number') { deliver(f); return; } // a host without w: as it comes
+    const t = now(), ease = last === null ? 0 : EASE * (t - last);
+    last = t;
+    lags.push([t, t - f.w]);
+    while (lags[0][0] < t - WINDOW) lags.shift();
+    const ls = lags.map((l) => l[1]).sort((a, b) => a - b);
+    base = base === null ? ls[0] : Math.min(ls[0], base + ease);
+    const want = Math.min(MAX_DELAY, Math.max(0, ls[Math.floor(Q * (ls.length - 1))] - base));
+    delay = Math.max(want, delay - ease);
+    q.push(f);
+    if (q.length > MAX_QUEUE) flush();
+  }
+  function tick() { // hand on every frame now due, in order
+    const t = now();
+    while (q.length && q[0].w + base + delay <= t) deliver(q.shift());
+  }
+  function flush() { const was = q; q = []; for (const f of was) deliver(f); }
+  return {
+    push, tick, flush,
+    reset() { flush(); lags = []; base = last = null; delay = 0; }, // a new connection: a new host clock, maybe
+    held: () => q.length,
+    delay: () => delay,
+  };
+}

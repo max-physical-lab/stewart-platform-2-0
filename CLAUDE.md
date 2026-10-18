@@ -7,6 +7,7 @@
 - 第二代 Stewart 平台，**機構重新設計、從零開發**。現階段的產出：用 Shapr3D 匯出的 STEP 建立可動的數位分身（Python CAD pipeline + three.js viewer：agent 的唯讀頁與使用者的操作頁 + closed-form IK）。
 - **跟 1.0 沒有程式碼相依**。1.0 = `~/project/stewart-platform`（GitHub `MaxChen228/stewart-platform`：ESP32 韌體、Node server、sysid）。**預設不讀 1.0**：必要的硬體、協議知識、實機教訓都已經搬到 [`docs/hardware/`](docs/hardware/README.md)。只有在這裡查不到時才回 1.0 查，查到後把結論補進 2.0 文檔。
 - **不要照搬 1.0 的程式或常數**。1.0 是 6-RSS 直驅、曲柄 73 mm；2.0 有減速箱、腿部是 R-U-S、曲柄 68.8 mm。所有幾何一律從 CAD 量。
+- **馬達已定：MKS SERVO42D**（使用者 2026-10-18 定案，不採用 42ES；減速比 16 由 `cad/full_gearbox.step` 定）。模擬一律用 42D 的實測擬合模型。
 - MANIFEST：`stewart-platform-2-0`，state=dev，managed_on=main（oscar），category=hardware。
 
 ## 鐵律
@@ -49,7 +50,7 @@ npm run serve     # host/server.py：web/ + /ws（即時模擬機器，control �
 uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]   # 力學圖（學術格式）；輸入先備齊：npm run mech、npm run sim -- sway:rate=800,skew=1 fast:rate=800,skew=1；--compare 的每個 tag 要 npm run sim -- [--design 115,16,20] push:rate=800 pushTilt:rate=800（空 tag = 建好的分身）；缺檔會在畫圖前報錯
 ```
 
-- **預覽**：`preview_start` → `twin`（`.claude/launch.json`，port 8710，`host/server.py`：靜態 web/ 送 `Cache-Control: no-cache`，改完 JS 重新整理即生效；`/ws` 是即時模擬機器的主機；改了 `host/`、`balance/`、`space/` 的 Python 要重啟伺服器；資產重建後 `/api/` 自己換新網格與關節表）；使用者頁在 `/control.html`，錄製的模擬在 `/replay.html`（`uv run python -m host.record` 產生）。內建瀏覽器的截圖**常常落後一幀**：操作後等 ~1.5 s 再截；如果左下狀態列顯示的還是舊 pose，就再截一次。Viewer 平時沒有 rAF 迴圈，每次 API 呼叫完會自己 render；只有模擬播放（`twin.simulate`、`?sim=`）時跑 rAF，`twin.stopSim()` 停止。
+- **預覽**：`preview_start` → `twin`（`.claude/launch.json`，port 8710，`host/server.py`；**使用者的即時機器在 felix**：`sh tools/felix-deploy.sh [ref]`（預設 main）把 commit 部署到 felix 常駐主機（launchd `com.stewart2.twin`，`http://100.118.39.104:8730/control.html`，launch.json `twin-felix`）；**任何使用者感受得到的變更（web/、host/、balance/、space/）合進 main 後立刻部署**，使用者要即時感受。`twin-felix-ref` = `sh tools/felix-serve.sh [ref]`：任一 commit 臨時跑在 felix、經 ssh 通道開在本機 8731。兩者都是 felix 的模擬速度（oscar 被其他 session 佔滿時 RTF 只剩 0.1–0.6），只服務已 commit 的程式碼。伺服器啟動就建好即時 session，沒頁面時暫停。`twin` 的靜態 web/ 送 `Cache-Control: no-cache`，改完 JS 重新整理即生效；`/ws` 是即時模擬機器的主機；改了 `host/`、`balance/`、`space/` 的 Python 要重啟伺服器；資產重建後 `/api/` 自己換新網格與關節表）；使用者頁在 `/control.html`，錄製的模擬在 `/replay.html`（`uv run python -m host.record` 產生）。內建瀏覽器的截圖**常常落後一幀**：操作後等 ~1.5 s 再截；如果左下狀態列顯示的還是舊 pose，就再截一次。Viewer 平時沒有 rAF 迴圈，每次 API 呼叫完會自己 render；只有模擬播放（`twin.simulate`、`?sim=`）時跑 rAF，`twin.stopSim()` 停止。
 - **辨識零件**：`twin.colorize('legs/leg_0', 0.15)` 給每個零件不同色並回傳 legend，搭配 `twin.view(az, el, dist, [x,y,z])` 對準關節近拍。
 - **CAD 更新時**：使用者重新匯出到 `cad/simplified.step` → build → space（關節表、動作空間、MJCF 極限都依 CAD）。如果分類規則失敗（體積指紋或子組件名變了），先渲染確認新零件是什麼，再改 `twin/catalog.py` 的規則表，最後跑測試並截圖存檔。
 - 相機（或其他配件）更新時：使用者連同一個主 CAD body（目前是 center_ring）重新匯出到 `cad/camera.step`；對位檢查不過就是座標系不同，請使用者重匯，不要在程式裡補偏移。
@@ -88,7 +89,7 @@ uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]   # 力學圖（學
 
 ## 待使用者決定（只有這類才問）
 
-馬達型號（42D 或 42ES；減速比已由 `cad/full_gearbox.step` 定為 16）、控制器選型、CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（目前假設 ±25 mm、傾斜 ±15°、yaw ±20°，以零位為中心；要不要改以 home 為中心、連帶重選頂板）、是否把頂板新設計（`cad/out/moving_plate.step`）匯回 Shapr3D、相機板在 CAD 中沒有固定件（PCB 頂面距 center_ring 底 1.0 mm）、相機鏡頭 102° 是對角還是水平、相機板的安裝方向（決定 4:3 長邊朝哪個方向）、操作誤差 E（`web/motion/error.js` `ERR`：目前 1.5 mm、ρ 150，取模擬追蹤誤差；實機要加歸零殘差，量到再定）。其餘技術選型、實作細節，自己依最佳實踐決定，事後簡報。
+控制器選型、CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（目前假設 ±25 mm、傾斜 ±15°、yaw ±20°，以零位為中心；要不要改以 home 為中心、連帶重選頂板）、是否把頂板新設計（`cad/out/moving_plate.step`）匯回 Shapr3D、相機板在 CAD 中沒有固定件（PCB 頂面距 center_ring 底 1.0 mm）、相機鏡頭 102° 是對角還是水平、相機板的安裝方向（決定 4:3 長邊朝哪個方向）、操作誤差 E（`web/motion/error.js` `ERR`：目前 1.5 mm、ρ 150，取模擬追蹤誤差；實機要加歸零殘差，量到再定）。其餘技術選型、實作細節，自己依最佳實踐決定，事後簡報。
 
 ## 文檔地圖
 
