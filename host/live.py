@@ -89,7 +89,7 @@ class Live:
         self.thread.join(timeout=2)
         self.certifier.close()
         if self.safety is not None:
-            self.safety.gate.close()  # the wall's child process (host/gate.py)
+            self.safety.wall.close()  # the wall's child process (host/wallgate.py)
 
     def command(self, msg, page=None) -> None:
         """A command from `page` (its answers go to it alone)."""
@@ -251,7 +251,7 @@ class Live:
     def _commands(self) -> None:
         """Every queued command, in order; those needing the motion space wait for a way out
         being certified (host/certify.py). Their own time is not simulated (host/clock.py).
-        Then what the gate certified meanwhile (host/gate.py)."""
+        Then what the gate certified meanwhile (host/wallgate.py)."""
         certify.commands(self)
         commands.walked(self)
 

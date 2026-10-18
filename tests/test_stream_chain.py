@@ -1,4 +1,4 @@
-"""The stream's chain (host/safety.py, host/gate.py, host/commands.py): every
+"""The stream's chain (host/safety.py, host/wallgate.py, host/commands.py): every
 certified pose handed to the host in order, each walked from the last; a
 stream anchored where the host comes to rest, restarted after a refused start;
 a move under the stream holding its targets until its end; a platform past
@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from balance.plant import ASSETS
-from host.gate import Gate
+from host.wallgate import WallGate
 from host.live import Live
 from host.safety import BetweenWalls, Safety
 
@@ -33,7 +33,7 @@ def safety():
 
 
 def test_a_reply_of_an_earlier_stream_is_dropped():
-    g = Gate(background=False)  # inline: each reply waits in order for the next poll
+    g = WallGate(background=False)  # inline: each reply waits in order for the next poll
     g.start(HOME)
     g.stream(HOME + [0, 0, 0, -40, 0, 0])
     g.start(HOME)  # a new stream before the old reply is polled
@@ -43,7 +43,7 @@ def test_a_reply_of_an_earlier_stream_is_dropped():
 
 
 def test_a_wall_built_for_another_plant_refuses_every_start():
-    g = Gate(background=False, signature="00000000")
+    g = WallGate(background=False, signature="00000000")
     gen = g.start(HOME)
     (m,) = g.poll()
     assert m[:2] == ("error", "start") and "not the plant's" in m[2] and m[3] == gen
@@ -52,17 +52,17 @@ def test_a_wall_built_for_another_plant_refuses_every_start():
 def test_every_certified_pose_is_handed_on_in_order(safety):
     safety.start(HOME)
     a, b = HOME + [3, 0, 0, 0, 0, 0], HOME + [3, 2, 0, 0, 0, 0]
-    safety.gate.stream(a)
-    safety.gate.stream(b)  # both back before one poll: the host still gets a, then b
+    safety.wall.stream(a)
+    safety.wall.stream(b)  # both back before one poll: the host still gets a, then b
     assert np.allclose(safety.poll(), a) and np.allclose(safety.poll(), b) and safety.poll() is None
 
 
 def test_a_refused_start_ends_the_stream_an_old_ones_refusal_does_not(safety):
     safety.start(HOME)
-    safety.gate.inline.append(("error", "start", "an older stream's", safety.gate.gen - 1))
+    safety.wall.inline.append(("error", "start", "an older stream's", safety.wall.gen - 1))
     safety.poll()
     assert safety.anchored
-    safety.gate.inline.append(("error", "start", "this one's", safety.gate.gen))
+    safety.wall.inline.append(("error", "start", "this one's", safety.wall.gen))
     safety.poll()
     assert not safety.anchored and safety.replies[-1][2] == "this one's"
     with pytest.raises(ValueError, match="no start"):

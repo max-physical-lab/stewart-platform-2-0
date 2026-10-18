@@ -8,7 +8,7 @@ simulation has is kept apart, so the real machine drops it and nothing else:
   {type: stream, pose} (clamped to the motion space: host/safety.py),
   {type: move, target, speed} (refused if it leaves the space), {type: script, name},
   {type: stopScript} (only while a script runs), {type: ranges, pose, box?} (the
-  sliders' feasible intervals there, within box [lo, hi] (their tracks), space/project.py: answered later, host/gate.py). Modes: idle (hold), stream
+  sliders' feasible intervals there, within box [lo, hi] (their tracks), space/project.py: answered later, host/wallgate.py). Modes: idle (hold), stream
   and move (host/motion.py; switching between them keeps the motion going),
   script (host/scripts.py: a move home, then the trajectory), balance
   (host/modes.py with balance/control.py);

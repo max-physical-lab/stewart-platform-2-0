@@ -12,7 +12,7 @@ geometry is certified before execution and timing only chooses when:
   it passes the mesh test passes; the kinematic tables alone admitted the
   rod 2.7 mm into its motor block, docs/architecture.md); the host streams
   to where the walk stopped, and reports why (`limit`). The walks run off
-  the session's thread in the server (host/gate.py: 1–20 ms a target), so a
+  the session's thread in the server (host/wallgate.py: 1–20 ms a target), so a
   certified pose comes back a few ms after its target (poll), and every one
   is handed to the host in order, one a poll: the chain the walks certified
   is the host's, each walked from the last. A stream is anchored where the
@@ -53,7 +53,7 @@ import numpy as np
 from space.space import FAST
 from twin.space import Space
 
-from .gate import Gate
+from .wallgate import WallGate
 from .wayout import WAY_STEP, Exit
 
 
@@ -72,7 +72,7 @@ class Safety:
         self.limit: str | None = None  # why the last stream target was cut short
         self.anchored = False  # a stream started (start) and not ended since: its targets walk on
         self.chain: deque = deque()  # certified stream poses back from the gate, not yet handed on
-        self.gate = Gate(background, signature)  # the stream's walks and the slider ranges (host/gate.py)
+        self.wall = WallGate(background, signature)  # the stream's walks and the slider ranges (host/wallgate.py)
         self.replies: list = []  # the gate's other replies since the last poll (ranges, errors)
 
     def close(self) -> None:
@@ -80,7 +80,7 @@ class Safety:
         if self.owns:
             self.space.close()
         self.mover.close()
-        self.gate.close()
+        self.wall.close()
 
     def start(self, pose) -> None:
         """A stream starts where the host comes to rest (`pose`), which must be in
@@ -97,32 +97,32 @@ class Safety:
         stop = self.space.check(pose, meshes=FAST)
         if stop is not None:  # in the mesh test's space, short of its bounds' (they are lower bounds)
             raise BetweenWalls(f"the platform is past the fast wall ({stop['text']}): Move it inward first")
-        self.gate.start(pose)
+        self.wall.start(pose)
         self.cursor, self.anchored = np.asarray(pose, float).copy(), True
 
     def leave(self) -> None:
         """The stream is over (another mode, a new start): its poses still on the way are dropped."""
-        self.gate.leave()
+        self.wall.leave()
         self.anchored, self.limit = False, None
         self.chain.clear()
 
     def stream(self, target) -> np.ndarray | None:
-        """Walk toward `target` (host/gate.py): the next certified pose to hand on
+        """Walk toward `target` (host/wallgate.py): the next certified pose to hand on
         (the target if reachable, else where the walk stopped); None if none is back yet."""
         if not self.anchored:
             raise ValueError("the stream has no start: start it where the host rests")
-        self.gate.stream(target)
+        self.wall.stream(target)
         return self.poll()
 
     def poll(self) -> np.ndarray | None:
         """The oldest certified stream pose back and not handed on (cursor and limit
         with it), None if none; the gate's other replies go to `replies`. A refused
         start or a dead gate ends the stream (unanchored: the next target restarts it)."""
-        for msg in self.gate.poll():
+        for msg in self.wall.poll():
             if msg[0] == "streamed":
                 self.chain.append(msg)
                 continue
-            if msg[0] == "error" and (msg[1] == "gate" or msg[1] == "start" and msg[3:] in ((), (self.gate.gen,))):
+            if msg[0] == "error" and (msg[1] == "gate" or msg[1] == "start" and msg[3:] in ((), (self.wall.gen,))):
                 self.leave()  # this stream's start refused, or the gate gone
             self.replies.append(msg)
         if not self.chain:

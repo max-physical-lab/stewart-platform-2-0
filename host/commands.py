@@ -54,9 +54,9 @@ def apply(live, msg: dict, page=None) -> None:
             raise ValueError("Stop: no script is running")
         live.plant.wrench[:] = 0
         h.mode = Hold(h.setpoint)
-    elif kind == "ranges":  # the sliders' feasible intervals at a pose (host/gate.py): to this page, later
+    elif kind == "ranges":  # the sliders' feasible intervals at a pose (host/wallgate.py): to this page, later
         box = msg.get("box")  # [lo, hi]: the sliders' tracks, no walk past them
-        live.safety.gate.ranges(page, as_pose(msg["pose"]), None if box is None else [as_pose(box[0]), as_pose(box[1])])
+        live.safety.wall.ranges(page, as_pose(msg["pose"]), None if box is None else [as_pose(box[0]), as_pose(box[1])])
     elif kind == "power":
         if msg.get("action") == "enable" and h.lost:
             raise ValueError(f"not while the pose is unknown: {h.lost}")
@@ -75,7 +75,7 @@ def rest(live):
 
 
 def streamed(live, pose) -> None:
-    """A certified stream pose (None: not back yet, host/gate.py) to the host, while it streams."""
+    """A certified stream pose (None: not back yet, host/wallgate.py) to the host, while it streams."""
     if pose is not None and live.mode == "stream" and live.entering is None:
         live.motion.stream(pose)
 

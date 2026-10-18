@@ -118,7 +118,7 @@ def _safely(fn, what):
         return "error", what, f"{type(e).__name__}: {e}"
 
 
-class Gate:
+class WallGate:
     def __init__(self, background: bool, signature: str | None = None):
         self.background, self.signature, self.gen = background, signature, 0
         self.conn = self.proc = self.work = None

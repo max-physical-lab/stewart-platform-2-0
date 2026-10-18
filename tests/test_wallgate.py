@@ -1,4 +1,4 @@
-"""The wall's child process (host/gate.py): the stream's walks and the slider
+"""The wall's child process (host/wallgate.py): the stream's walks and the slider
 ranges answered off the session's thread; a dead child said and replaced
 (stale replies: tests/test_stream_chain.py)."""
 
@@ -8,7 +8,7 @@ import time
 import numpy as np
 import pytest
 
-from host.gate import Gate
+from host.wallgate import WallGate
 from space.scene import ASSETS
 
 HOME = json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"]
@@ -28,7 +28,7 @@ def _until(gate, kind, timeout=120):
 
 @pytest.fixture(scope="module")
 def gate():
-    g = Gate(background=True)
+    g = WallGate(background=True)
     yield g
     g.close()
     assert g.proc is None
