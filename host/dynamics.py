@@ -8,19 +8,25 @@ MuJoCo model (web/assets/stewart.xml, the drive inertia as the cranks'
 armature as balance/plant.py builds it; no ball): the tree's mass matrix
 and bias forces, reduced onto the cranks through the loop closures.
 
-The 18 connect rows (each rod tip on its plate socket) tie the 24 tree dofs
-to the 6 cranks: Jc·v = 0. With v = T·q̇, T = [I; −Jc_o⁻¹·Jc_a] (a: the
-cranks, o: the plate's free joint and the passive leg joints),
+The 36 weld rows (each leg's mount on its plate socket: position and
+rotation, twin/mjcf.py) tie the 42 tree dofs (the plate's free joint, six
+joints a leg) to the 6 cranks: Jc·v = 0. With v = T·q̇, T = [I; X] (a: the
+cranks, o: the plate's free joint and the passive leg joints) and X the
+exact solution of Jc_o·X = −Jc_a (Jc_o is square: LU; where it is singular,
+the gimbal's Rr ∥ R3, whose yoke-fork co-spin the cranks do not drive, the
+min-norm least squares by SVD),
     M = Tᵀ·M_tree·T,   g = Tᵀ·bias(q, 0),
-    h = Tᵀ·(bias(q, v) − bias(q, 0) + M_tree·Ṫq̇),   Ṫq̇ = [0; −Jc_o⁻¹·J̇c·v]
+    h = Tᵀ·(bias(q, v) − bias(q, 0) + M_tree·Ṫq̇),   Jc_o·(Ṫq̇)_o = −J̇c·v
 (J̇c·v from mj_jacDot). A configuration: the plate where the pose puts it,
 the cranks from the IK, the passive joints by Gauss–Newton on each loop
-from the last configuration (their branch carries over; the cranks' is
-the pose-0 branch by name, balance/kin.py). Jq = dq/dx (pose in
-SI: m, rad) from T's plate rows: the free joint's linear velocity is the
-pose's, its angular velocity (body frame) maps to the Euler rates through
-R and E (balance/kin.py euler_rates).
-tests/test_host_motion.py pins M, g, h to web/sim/dynamics.js.
+from the last configuration (their branch carries over; failing that, from
+home: a far jump may turn the gimbal over, which M, g, h do not see; the
+cranks' is the pose-0 branch by name, balance/kin.py). Jq = dq/dx
+(pose in SI: m, rad) from T's plate rows: the free joint's linear velocity
+is the pose's, its angular velocity (body frame) maps to the Euler rates
+through R and E (balance/kin.py euler_rates).
+tests/test_host_motion.py pins M, g, h to web/sim/dynamics.js (every body
+moved through the IK, the yokes' and forks' own turns included).
 """
 
 from __future__ import annotations
@@ -35,7 +41,19 @@ from balance.params import drive
 from balance.plant import ASSETS
 from balance.servo import load
 
-CLOSE_M = 1e-9  # loop closure, m (the floor is ~3e-13: the MJCF's 12 digits vs rig.json)
+CLOSE_M = 1e-9  # loop closure, m and rad (the floor is ~1e-12: the MJCF's 12 digits vs rig.json)
+ITERS = 20  # Gauss–Newton steps from one start
+RCOND = 1e-10  # Jc_o's singular values below this (relative) are its null space
+
+
+def _solve(A: np.ndarray, B: np.ndarray) -> np.ndarray:
+    """X with A·X = B: A is square (6 weld rows for 6 joints a leg); LU (near
+    the gimbal's singularity: the large co-spin rate the mechanism has), and
+    where it is exactly singular the min-norm least squares (SVD)."""
+    try:
+        return np.linalg.solve(A, B)
+    except np.linalg.LinAlgError:
+        return np.linalg.lstsq(A, B, rcond=RCOND)[0]
 
 
 class ReachBoundary(ValueError):
@@ -48,41 +66,49 @@ class Dynamics:
         self.servo, fixed = load()  # the fitted drive (its budget: host/plan.py)
         self.j0 = fixed["j0"]
         self.drive = drive(rig, self.j0)
-        names = [j["name"] for j in rig["legs"][0]["joints"][:3]]  # crank, then the passive pair
+        names = [j["name"] for j in rig["legs"][0]["joints"]]  # crank, then the passive joints
         for j in spec.joints:
             if j.name.rstrip("0123456789") == names[0]:
                 j.armature = self.drive["inertia"]
         self.m = spec.compile()
         self.m.opt.disableflags |= mujoco.mjtDisableBit.mjDSBL_CONTACT  # contacts disabled: the proxies'
-        #   pairs (twin/proxies.py) only cost its mj_forward (12.7 -> 24.1 µs) and their riders are not posed here
+        #   pairs (twin/proxies.py) would only cost its mj_forward
         self.d = mujoco.MjData(self.m)
         self.ik, self.n = CrankIK(rig), len(rig["legs"])
         m, n = self.m, self.n
         dof = lambda name: m.jnt_dofadr[m.joint(name).id]  # noqa: E731
         self.crank = np.array([dof(f"{names[0]}{i}") for i in range(n)])
-        self.passive = np.array([[dof(f"{names[k]}{i}") for k in (1, 2)] for i in range(n)])
-        self.passive_adr = np.array([[m.jnt_qposadr[m.joint(f"{names[k]}{i}").id] for k in (1, 2)]
-                                   for i in range(n)])
+        passive = range(1, len(names))
+        self.passive = np.array([[dof(f"{names[k]}{i}") for k in passive] for i in range(n)])
+        self.passive_adr = np.array([[m.jnt_qposadr[m.joint(f"{names[k]}{i}").id] for k in passive]
+                                     for i in range(n)])
         self.crank_adr = np.array([m.jnt_qposadr[m.joint(f"{names[0]}{i}").id] for i in range(n)])
         plate = m.joint("plate")
         self.plate_q, self.plate_v = plate.qposadr[0], plate.dofadr[0]
         self.other = np.array([i for i in range(m.nv) if i not in set(self.crank)])
         self.tips = [(m.site(f"tip{i}").id, m.site(f"up{i}").id) for i in range(n)]
         self.center = self.ik.center * 1e-3
+        self.home = m.qpos0[self.passive_adr].copy()  # qpos0, the layout: every loop closed at pose 0
 
     # ---- configuration ----
     def _loops(self) -> tuple[np.ndarray, np.ndarray]:
-        """(residual (3n,), Jc (3n, nv)) of the connect rows at the current qpos."""
+        """(residual (6n,), Jc (6n, nv)) of the weld rows at the current qpos:
+        per leg the mount site's offset from its socket, then its turn
+        R_mount·R_socketᵀ as 2·sin(φ/2)·axis (its quaternion's vector part,
+        w ≥ 0: zero only at φ = 0), whose rate at closure is ω_mount − ω_socket."""
         m, d = self.m, self.d
         mujoco.mj_kinematics(m, d)
         mujoco.mj_comPos(m, d)
-        r, J = np.zeros(3 * self.n), np.zeros((3 * self.n, m.nv))
-        ja, jb = np.zeros((3, m.nv)), np.zeros((3, m.nv))
+        r, J = np.zeros(6 * self.n), np.zeros((6 * self.n, m.nv))
+        pa, ra, pb, rb = (np.zeros((3, m.nv)) for _ in range(4))
+        quat = np.zeros(4)
         for i, (a, b) in enumerate(self.tips):
-            r[3 * i:3 * i + 3] = d.site_xpos[a] - d.site_xpos[b]
-            mujoco.mj_jacSite(m, d, ja, None, a)
-            mujoco.mj_jacSite(m, d, jb, None, b)
-            J[3 * i:3 * i + 3] = ja - jb
+            mujoco.mju_mat2Quat(quat, (d.site_xmat[a].reshape(3, 3) @ d.site_xmat[b].reshape(3, 3).T).ravel())
+            r[6 * i:6 * i + 3] = d.site_xpos[a] - d.site_xpos[b]
+            r[6 * i + 3:6 * i + 6] = np.copysign(2.0, quat[0]) * quat[1:]
+            mujoco.mj_jacSite(m, d, pa, ra, a)
+            mujoco.mj_jacSite(m, d, pb, rb, b)
+            J[6 * i:6 * i + 3], J[6 * i + 3:6 * i + 6] = pa - pb, ra - rb
         return r, J
 
     def place(self, pose) -> tuple[np.ndarray, np.ndarray]:
@@ -97,17 +123,34 @@ class Dynamics:
         quat = np.zeros(4)
         mujoco.mju_mat2Quat(quat, pose_rotation(*pose[3:]).ravel())
         d.qpos[self.plate_q:self.plate_q + 7] = [*(self.center + np.asarray(pose[:3]) * 1e-3), *quat]
-        for _ in range(20):
-            r, J = self._loops()
-            if np.abs(r).max() < CLOSE_M:
+        for start in (d.qpos[self.passive_adr].copy(), self.home):  # far from the last pose: from home
+            d.qpos[self.passive_adr] = start
+            J = self._close()
+            if J is not None:
+                p = d.qpos[self.passive_adr]
+                d.qpos[self.passive_adr] = np.arctan2(np.sin(p), np.cos(p))  # free joints: no turns piled up
                 return q, J
-            for i in range(self.n):  # each loop on its own two passive joints
-                rows = slice(3 * i, 3 * i + 3)
-                dq = np.linalg.lstsq(J[rows][:, self.passive[i]], -r[rows], rcond=None)[0]
-                d.qpos[self.passive_adr[i]] += dq
         d.qpos[:] = before
         self._loops()
         raise ReachBoundary(f"pose {list(pose)}: the loops did not close")
+
+    def _close(self) -> np.ndarray | None:
+        """Close every loop on its own passive joints from where they are (Jc
+        there), or None: all legs in one batched Gauss–Newton step (6 rows, 5
+        joints a leg; the pseudo-inverse where a leg's step is singular)."""
+        d = self.d
+        for _ in range(ITERS):
+            r, J = self._loops()
+            if np.abs(r).max() < CLOSE_M:
+                return J
+            A = J.reshape(self.n, 6, -1)[np.arange(self.n)[:, None], :, self.passive].transpose(0, 2, 1)
+            At, rr = A.transpose(0, 2, 1), r.reshape(self.n, 6, 1)
+            try:  # the normal equations (16 µs); a batched pinv is 89
+                step = np.linalg.solve(At @ A, At @ rr)
+            except np.linalg.LinAlgError:
+                step = np.linalg.pinv(A) @ rr
+            d.qpos[self.passive_adr] -= step[..., 0]
+        return None
 
     # ---- dynamics ----
     def model(self, pose, qd=None) -> dict:
@@ -118,8 +161,8 @@ class Dynamics:
         m, d = self.m, self.d
         T = np.zeros((m.nv, self.n))
         T[self.crank] = np.eye(self.n)
-        Jo_inv = np.linalg.inv(Jc[:, self.other])
-        T[self.other] = -Jo_inv @ Jc[:, self.crank]
+        Jo = Jc[:, self.other]
+        T[self.other] = _solve(Jo, -Jc[:, self.crank])
         P = T[self.plate_v:self.plate_v + 6]
         R = pose_rotation(*pose[3:])
         Jx = np.vstack([P[:3], np.linalg.solve(euler_rates(*pose[3:]), R @ P[3:])])
@@ -134,14 +177,14 @@ class Dynamics:
             v = T @ np.asarray(qd, float)
             d.qvel[:] = v
             mujoco.mj_forward(m, d)
-            jdv = np.zeros(3 * self.n)
-            ja, jb = np.zeros((3, m.nv)), np.zeros((3, m.nv))
+            jdv = np.zeros(6 * self.n)
+            pa, ra, pb, rb = (np.zeros((3, m.nv)) for _ in range(4))
             for i, (a, b) in enumerate(self.tips):
-                for site, J in ((a, ja), (b, jb)):
-                    mujoco.mj_jacDot(m, d, J, None, d.site_xpos[site], m.site_bodyid[site])
-                jdv[3 * i:3 * i + 3] = (ja - jb) @ v
+                for site, jp, jr in ((a, pa, ra), (b, pb, rb)):
+                    mujoco.mj_jacDot(m, d, jp, jr, d.site_xpos[site], m.site_bodyid[site])
+                jdv[6 * i:6 * i + 3], jdv[6 * i + 3:6 * i + 6] = (pa - pb) @ v, (ra - rb) @ v
             acc = np.zeros(m.nv)
-            acc[self.other] = -Jo_inv @ jdv
+            acc[self.other] = _solve(Jo, -jdv)
             out["h"] = T.T @ (d.qfrc_bias - g_tree + Mt @ acc)
             d.qvel[:] = 0
         return out

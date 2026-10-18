@@ -27,8 +27,9 @@ from .scenarios import NAMED, run
 
 def kind(a: str, b: str) -> str:
     """A declared pair's kind by its geoms: frame (one part off the legs: the
-    plate's pieces px_top_plate.N, the cover), same leg, cross leg (px_<part><leg>)."""
-    legs = [re.search(r"[a-z_](\d)$", g) for g in (a, b)]
+    plate's pieces px_top_plate.N, the cover), same leg, cross leg (px_<part><leg>,
+    a piece of one px_<part><leg>.N)."""
+    legs = [re.search(r"[a-z_](\d)$", re.sub(r"\.\d+$", "", g)) for g in (a, b)]
     if not all(legs):
         return "frame"
     return "same leg" if legs[0].group(1) == legs[1].group(1) else "cross leg"
