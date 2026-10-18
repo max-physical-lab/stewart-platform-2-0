@@ -13,7 +13,7 @@ import math
 import numpy as np
 
 from .ik import njit
-from .nbfall import NS, _dot, fall, fall3
+from .nbfall import KAPPA, NS, _dot, fall, fall3
 
 
 @njit()
@@ -150,7 +150,7 @@ def lowest(V, lo, hi, axis, R, t, rr):
     for j in range(lo, hi):
         for s in range(NS):
             x[s] = V[j, 0] * m[s, 0] + V[j, 1] * m[s, 1] + V[j, 2] * m[s, 2] + tau[s]
-        a, b = fall(x, g, h, rr)
+        a, b = fall(x, g, h, rr, KAPPA)
         here = min(here, x[0])
         low = min(low, x[0] - a - b)
     return here, low

@@ -7,10 +7,10 @@ ratio (space/error.py ratios):
   reach  each reach residual's change (space/reach.py; its sources')
   body   each body's bounding-box corners' travel (mm; crank … fork: the
          joints between the frame and it; the plate and the mounts rigid)
-A quantity whose sampled change exceeds its slope plus curvature's share
-and the geometric series past it needs the fitted form, rest's
-max(1, 2·KAPPA·r): the least KAPPA that covers it is (need − quad)/(2r·G),
-G the geometric series. Poses whose ball leaves the IK somewhere are
+A quantity's excess past its slope and curvature's share is covered by the
+geometric series past it, G, or else by the fitted form, rest's
+max(1, 2·KAPPA·r): KAPPA (joints, bodies) and KAPPA_REACH cover three times
+every sampled excess, (3·excess)/(2r·G). Poses whose ball leaves the IK somewhere are
 skipped (the slack stops them: reach). Sampled, not proven.
 
     uv run python -m space.calibrate [tasks.json] [--extra balance/carried.json] [--beyond 1.5] [--n 100]
@@ -138,13 +138,14 @@ def _job(label, pts, n, step, walk_out):
     return _w.path(label, pts, n, step, walk_out)
 
 
-def kappa_needed(lin, quad, r, need) -> np.ndarray:
-    """The least KAPPA covering each row (0: the geometric series does; inf:
-    nothing does, r = 0 with a sampled change past the curvature's share)."""
+def kappa_needed(lin, quad, r, need, times: float = 1.0) -> np.ndarray:
+    """The least KAPPA covering `times` each row's sampled excess past the
+    curvature's share (0: the geometric series does; inf: nothing does, r = 0
+    with an excess)."""
     G = (lin * r / 2 + quad) * r / np.where(r < 1, 1 - r, np.nan)
-    over = need - quad - G
+    x = times * (need - quad)
     with np.errstate(divide="ignore", invalid="ignore"):
-        k = np.where(over <= 0, 0.0, np.where(2 * r * G > 0, (need - quad) / (2 * r * G), math.inf))
+        k = np.where(x <= G, 0.0, np.where(2 * r * G > 0, x / (2 * r * G), math.inf))
     return np.where(r >= 1, 0.0, k)  # r ≥ 1: rest is inf, the pose stops singular
 
 
@@ -177,30 +178,17 @@ def main() -> None:
             for c in CLASSES:
                 got[c].append(np.column_stack([rows[c], np.full(len(rows[c]), n)]))
     print(f"{len(jobs)} paths, {poses} poses ({skipped} whose ball leaves the IK), {3 * a.n + 12} samples each, "
-          f"{time.perf_counter() - t0:.0f} s; KAPPA now {nbfall.KAPPA}")
-    worst = 0.0
+          f"{time.perf_counter() - t0:.0f} s")
     for c in CLASSES:
         R = np.concatenate(got[c])
-        k = kappa_needed(R[:, 0], R[:, 1], R[:, 2], R[:, 3])
-        fin = k[np.isfinite(k)]
-        bad = np.flatnonzero(~np.isfinite(k))
-        top = np.argsort(np.where(np.isfinite(k), k, -1))[::-1][:3]
-        G = (R[:, 0] * R[:, 2] / 2 + R[:, 1]) * R[:, 2] / np.where(R[:, 2] < 1, 1 - R[:, 2], np.nan)
-        x = R[:, 3] - R[:, 1]
-        with np.errstate(divide="ignore", invalid="ignore"):
-            use = np.where((G > 0) & (R[:, 2] < 1), x / G, 0.0)
-            k3 = np.where((3 * x > G) & (R[:, 2] < 1), 3 * x / (2 * R[:, 2] * G), 0.0)
-        print(f"{c:<6} the geometric series' share used: max {np.nanmax(use, initial=0):.3f}; "
-              f"KAPPA covering 3× every excess: {np.nanmax(k3, initial=0):.3f}")
-        print(f"{c:<6} {len(R)} rows past the curvature's share; KAPPA needed: max {fin.max(initial=0):.3f}, "
-              f"{(fin > 0).sum()} need the fitted form, {(k > nbfall.KAPPA).sum()} past KAPPA now; "
-              f"{len(bad)} uncovered (r 0, worst {(R[bad, 3] - R[bad, 1]).max(initial=0):.2e})")
-        for i in top:
+        now = nbfall.KAPPA_REACH if c == "reach" else nbfall.KAPPA
+        k1, k3 = (kappa_needed(R[:, 0], R[:, 1], R[:, 2], R[:, 3], m) for m in (1, 3))
+        print(f"{c:<6} {len(R)} rows past the curvature's share; KAPPA covering every excess {k1.max(initial=0):.3f}, "
+              f"3× every excess {k3.max(initial=0):.3f} (now {now}: {(k3 > now).sum()} past it)")
+        for i in np.argsort(k3)[::-1][:3]:
             lin, quad, r, need, leg, which, pose, job = R[i]
-            print(f"       {k[i]:.3f}: {jobs[int(job)][0][:48]} pose {int(pose)} L{int(leg)} #{int(which)} "
+            print(f"       {k3[i]:.3f}: {jobs[int(job)][0][:48]} pose {int(pose)} L{int(leg)} #{int(which)} "
                   f"lin {lin:.4g} quad {quad:.4g} r {r:.3f} need {need:.4g}")
-        worst = max(worst, fin.max(initial=0))
-    print(f"least KAPPA covering every sample: {worst:.3f} (3×: {3 * worst:.3f})")
 
 
 if __name__ == "__main__":

@@ -9,8 +9,9 @@ source's series shrinks (ratio: its leg's joints). The first-order bound
 the error: a point's arc leaves its tangent by r·φ²/2, between the axes;
 the second order alone, near a singularity (the crank and the rod in line,
 the gimbal's Rr and R3 in line), where a joint swings 10–40° within 1.5 mm:
-there the series barely shrinks (KAPPA: calibrated on 169k sampled joint
-swings, 4693 poses along the 39 tasks).
+there the series barely shrinks (KAPPA, KAPPA_REACH: calibrated by
+space/calibrate.py on the ball sampled along two spaces' certified paths
+and 1.5× past their ends, 8866 poses).
 """
 
 from __future__ import annotations
@@ -31,7 +32,8 @@ PA = np.array([a for a in range(6) for b in range(a + 1, 6)])  # the mixes' axes
 PB = np.array([b for a in range(6) for b in range(a + 1, 6)])
 MIX = np.array([2 ** -0.5 if (a < 3) == (b < 3) else 0.5 for a, b in zip(PA, PB)])  # on the ball's boundary
 NS = 13 + len(PA)
-KAPPA = 2.0  # past the quadratic (rest): 3× the least that covers every joint's swing sampled on the 39 tasks' balls
+KAPPA = 4.2  # past the quadratic (rest): covers 3× every sampled excess of a joint's swing, a body's corner (4.12, 4.03)
+KAPPA_REACH = 2.4  # the same for the reach residuals (2.34: smooth in their sources, no joint solved from them)
 FLOOR = 1e-9  # a curvature share below this is rounding (rad, mm)
 W = np.vstack([np.zeros(6), np.eye(6), -np.eye(6), np.zeros((len(PA), 6))])  # each state's place in the ball
 W[13 + np.arange(len(PA)), PA] = W[13 + np.arange(len(PA)), PB] = MIX  # (units of e and e/ρ)
@@ -66,18 +68,19 @@ def ratio(lin, quad):
 
 
 @njit(inline="always")
-def rest(lin, quad, r):
-    """All but the slope of a quantity's change over the ball whose source
-    (its leg's joints: space/error.py slack) shrinks by r per order: its
+def rest(lin, quad, r, kappa):
+    """All but the slope of a quantity's change over the ball whose sources
+    (the joints it is read through: space/error.py ratios) shrink by r per order: its
     curvature's share quad, then the terms past it — at least a geometric
     series from the third, (lin·r/2 + quad)·r/(1 − r) (the slope carried
     through the source's curvature, and the quantity's own), and the fitted
-    form 2·KAPPA·r times that where it is larger (r > 1/(2·KAPPA): the
-    joints' sampled third order outgrows the geometric one near a
-    singularity); r ≥ 1 (a singularity within the ball) -> inf."""
+    form 2·kappa·r times that where it is larger (r > 1/(2·kappa): the
+    sampled third order outgrows the geometric one near a singularity, the
+    crank's acos near its dead center); r ≥ 1 (a singularity within the
+    ball) -> inf."""
     if r >= 1:
         return math.inf
-    return quad + (lin * r / 2 + quad) * r / (1 - r) * max(1.0, 2 * KAPPA * r)
+    return quad + (lin * r / 2 + quad) * r / (1 - r) * max(1.0, 2 * kappa * r)
 
 
 @njit(inline="always")
@@ -109,11 +112,11 @@ def curve(x, g, h):
 
 
 @njit(inline="always")
-def fall(x, g, h, r):
+def fall(x, g, h, r, kappa):
     """curve, past second order at r -> (slope, rest): over the whole ball the
     quantity differs from x[0] by at most their sum."""
     lin, quad = curve(x, g, h)
-    return lin, rest(lin, quad, r)
+    return lin, rest(lin, quad, r, kappa)
 
 
 @njit()
@@ -121,7 +124,7 @@ def fall3(f, g, h, r):
     """fall for a 3-vector's values f (NS×3) -> (σ of its slopes over the
     translation half, over the rotation half, the rest); g, h scratch 6×3."""
     a, b, quad = curve3(f, g, h)
-    return a, b, rest(max(a, b), quad, r)
+    return a, b, rest(max(a, b), quad, r, KAPPA)
 
 
 @njit()
@@ -161,11 +164,11 @@ def curves(X, out):
 
 
 @njit()
-def falls(X, r, out):
+def falls(X, r, kappa, out):
     """fall's sum per column of X (NS×M) at ratios r (M) -> out M (filled)."""
     g, h, x = np.empty(6), np.empty(6), np.empty(NS)
     for j in range(X.shape[1]):
         for s in range(NS):
             x[s] = X[s, j]
-        a, b = fall(x, g, h, r[j])
+        a, b = fall(x, g, h, r[j], kappa)
         out[j] = a + b

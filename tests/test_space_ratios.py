@@ -1,13 +1,16 @@
 """Each quantity past second order by its own sources' ratio (space/error.py
 ratios): a joint near a singularity sizes what lies past second order only
 for what is read through it — the joints downstream of it, the bodies it
-carries, the reach residuals it enters — and the sampled ball agrees."""
+carries, the reach residuals computed from it (not those it is solved
+from: their series stays smooth where its own does not) — and the sampled
+ball agrees."""
 
 from __future__ import annotations
 
 import numpy as np
 
 from space import reach
+from space.nbfall import KAPPA_REACH
 from space.collide import Collider
 from space.drift import Drift
 from space.error import ERR, curves, fall, ratios, states
@@ -27,9 +30,8 @@ def test_a_ratio_reaches_only_what_is_read_through_its_joint():
     k = ratios(c, np.zeros((27, 6, 6)), ERR)
     assert np.allclose(k["joint"][0], [0.05] * 5 + [0.9])  # its own and those upstream
     assert np.allclose(k["joint"][1], [0.05] * 3 + [0.8] * 3) and np.allclose(k["joint"][2], [0.05] + [0.7] * 5)
-    assert (k["reach"][0] < 0.1).all()  # R3 enters no residual
-    assert (k["reach"][1, :2] < 0.1).all() and k["reach"][1, 2] == 0.8  # Rr: the gimbal's only
-    assert (k["reach"][2] == 0.7).all()  # Rc: the lower pair's, and the gimbal's read through it
+    assert (k["reach"][:2] < 0.1).all()  # R3, Rr: solved from the residuals, not read through them
+    assert (k["reach"][2, :2] < 0.1).all() and k["reach"][2, 2] == 0.7  # Rc: the gimbal's, read through it
     assert (k["body"][0, :5] < 0.1).all() and (k["body"][1, :3] < 0.1).all() and (k["body"][1, 3:5] == 0.8).all()
     assert (k["body"][:, 5] == RIGID).all()  # the mount: bolted to the plate
     assert k["body"][3, 0] >= 0.3 and k["body"][3, 4] >= 1.5  # at least the turn of the joints carrying it
@@ -50,9 +52,9 @@ def test_each_part_takes_its_bodys_ratio():
 
 def test_a_legs_reach_is_sized_by_its_residuals_sources_and_the_ball_agrees():
     """Toward the JS's −x extreme (ada3de0) leg 5's gimbal nears its lock (Rr,
-    R2, R3's ratios ≥ 0.47), which its reach residuals are not read through
-    but for Rr and R2 in the gimbal's: the lower ones get the lower pair's
-    ratio, and their sampled change over the ball stays within that fall."""
+    R2, R3's ratios ≥ 0.45), which none of its reach residuals is read
+    through: they get their upstream joints' ratios, and their sampled
+    change over the ball stays within that fall."""
     P = Platform(load_scene().rig)
     q = np.array([-114.857, -33.536, -21.25, 0, 0, 0])
     assert all(P.solve(u * q).ok for u in np.linspace(0, 1, 300)[1:])
@@ -60,7 +62,7 @@ def test_a_legs_reach_is_sized_by_its_residuals_sources_and_the_ball_agrees():
     d = wrap(np.stack([r.q for r in P.solve_many(X)]) - P.last_q())
     c = curves(np.zeros((6, 6)), d)
     k = ratios(c, d, ERR)
-    assert c[5, 3:, 2].min() > 0.45 and (k["reach"][5, :2] < c[5, :, 2].max() - 0.05).all()
+    assert c[5, 3:, 2].min() > 0.45 and (k["reach"][5] < c[5, :, 2].max() - 0.05).all()
     x0, xs = reach.residuals(P, P.last()[None])[0], reach.residuals(P, ball(P.last(), P.center, ERR, 200)[0])
-    bound = fall(x0, reach.residuals(P, X), k["reach"])
+    bound = fall(x0, reach.residuals(P, X), k["reach"], KAPPA_REACH)
     assert np.isfinite(xs).all() and (np.abs(xs - x0).max(0) <= bound).all()
