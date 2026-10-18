@@ -111,7 +111,7 @@ class Plant:
             self.bank = DriveBank(self.servo_p, td, abs0, clocks, n=self.n)
             self.drives = self.bank.views
         else:  # the Python reference
-            self.drives = [Drive(self.servo_p, td[i], abs0[i], clocks[i]) for i in range(self.n)]
+            self.bank, self.drives = None, [Drive(self.servo_p, td[i], abs0[i], clocks[i]) for i in range(self.n)]
         for dv in self.drives:
             dv.enabled = powered
         self.push = np.zeros(3)  # N (world) on the ball's center: a disturbance (a finger, wind)
@@ -174,11 +174,15 @@ class Plant:
         else:
             self.run(self.s + 1)
 
-    def run(self, s_stop: int = BIG, **limits) -> None:
+    def run(self, s_stop: int = BIG, **limits) -> float | None:
         """Steps up to s_stop, a limit (balance/stepper.py Stepper.run: the caller's next event)
-        or the end of a step a drive's Python callback ran in; none for a Python plant."""
-        if self._stepper is not None and (s := self._stepper.run(self.s, s_stop, **limits)) != self.s:
+        or the end of a step a drive's Python callback ran in (-> the firmware's wake); none for
+        a Python plant."""
+        if self._stepper is None:
+            return None
+        if (s := self._stepper.run(self.s, s_stop, **limits)) != self.s:
             self.s, self.synced = s, False
+        return self._stepper.wake
 
     def step_py(self) -> None:
         """Plant.step in Python: the reference balance/stepper.py is checked against (fast=False)."""

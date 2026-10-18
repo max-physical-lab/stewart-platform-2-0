@@ -24,7 +24,12 @@ import numba
 import numpy as np
 from numba import types
 
+from . import canbank as CB
+from . import drive, jitcache
 from . import kernel as K
+from .drive import RX_DEPTH
+
+jitcache.fresh(__file__, K.__file__, drive.__file__, CB.__file__)  # inlined here: their code and constants
 
 
 def _libmujoco() -> str:
@@ -45,15 +50,55 @@ _mj_applyFT = types.ExternalFunction("mj_applyFT", types.void(_ptr, _ptr, _ptr, 
 RATIO, J0, EFF, DRAG_K, DETENT, DETENTS, FRICTION, OMEGA_C, DT, Q0 = range(10)
 # H (ints): has a ball (drag), its dof, its body, the plate body, then a_adr, a_dof
 BALL, DOF, BODY, PLATE, ADR = range(5)
-# L (limits): run step s only if t_s < PRE, t_s <= END, t_{s+1} < POST, READY > t_{s+1} + 1e-12
-PRE, END, POST, READY = range(4)
+# L (limits): run step s only if t_s < PRE, t_s <= END, t_{s+1} < POST, READY > t_{s+1} + 1e-12 and
+# t_s < WAKE (the firmware's); F5s due off the buses are delivered here when nothing else of the
+# firmware's is (no reply AMIN + NO_REPLY late, no host silent since USB_T for USB_FAULT: NaN none),
+# its wake then W_EXACT (what its _rewake gives: host/firmware.py idle_until)
+PRE, END, POST, READY, WAKE, W_EXACT, AMIN, NO_REPLY, USB_T, USB_FAULT = range(10)
 # C (ints): s, s_stop, s_post (run step s only if s < s_stop, s + 1 < s_post), resume (drive, or -1), callback id
 S, S_STOP, S_POST, RESUME, CBID = range(5)
 
 
+@numba.njit(inline="always")
+def _rx(F, I, rxf, rxi, i, t, x, v, slew):
+    """An F5 arriving at clocked drive i at t (DriveBank.send)."""
+    if I[i, K.RX_LEN] >= RX_DEPTH:  # full: the newest is lost, unseen
+        I[i, K.DROPPED] += 1
+        return
+    I[i, K.N] += 1
+    k = (I[i, K.RX_HEAD] + I[i, K.RX_LEN]) % RX_DEPTH
+    rxf[i, k, 0], rxf[i, k, 1], rxf[i, k, 2], rxf[i, k, 3] = t, x, v, slew
+    rxi[i, k, 0], rxi[i, k, 1], rxi[i, k, 2] = I[i, K.N], K.F5, 0
+    I[i, K.RX_LEN] += 1
+    F[i, K.HEARD] = K._max(F[i, K.HEARD], t)
+
+
+@numba.njit(inline="always")
+def _deliver(bf, bk, bi, bs, F, I, rxf, rxi, L, t):
+    """The F5s due off the buses at t, bus by bus (G474 _events' Bus.step): False (the firmware's to
+    run) if anything else of its is due first."""
+    due = False
+    for b in range(bf.shape[0]):
+        due = due or (bi[b, CB.LEN] > 0 and bf[b, bi[b, CB.HEAD], 0] <= t)
+    if not due:
+        return True
+    if (not math.isnan(L[AMIN]) and t - L[AMIN] > L[NO_REPLY]) or (not math.isnan(L[USB_T]) and t - L[USB_T] > L[USB_FAULT]):
+        return False
+    for b in range(bf.shape[0]):
+        while bi[b, CB.LEN] and bf[b, bi[b, CB.HEAD], 0] <= t:
+            h = bi[b, CB.HEAD]
+            if bk[b, h, 0] != CB.F5:
+                return False
+            bi[b, CB.HEAD], bi[b, CB.LEN] = (h + 1) % CB.CAP, bi[b, CB.LEN] - 1
+            _rx(F, I, rxf, rxi, bk[b, h, 1], bf[b, h, 0], bf[b, h, 1], bf[b, h, 2], bf[b, h, 3])
+        bs[b, CB.NEXT] = bf[b, bi[b, CB.HEAD], 0] if bi[b, CB.LEN] else np.inf
+    L[WAKE] = L[W_EXACT]  # its _events ran (the buses only): rewoken
+    return True
+
+
 @numba.njit(nogil=True, cache=True)
 def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, G, H, push, wrench, F, I, rxf, rxi, qf, qi, P,
-          alpha, load, passive, L, C):
+          bf, bk, bi, bs, alpha, load, passive, L, C):
     """Plant steps from C[S] (C[S] advanced past each): -> steps done; C[RESUME] ≥ 0 when a
     callback (C[CBID]) of that drive is due within step C[S] (the caller runs it, then calls again)."""
     n, dt, done = F.shape[0], G[DT], 0
@@ -65,7 +110,7 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, G, H, push, wrench, F, I, rx
         if start < 0:  # a new step: within the limits?
             t1 = (s + 1) * dt
             if not (s < C[S_STOP] and s + 1 < C[S_POST] and t < L[PRE] and t <= L[END] and t1 < L[POST]
-                    and not L[READY] <= t1 + 1e-12):
+                    and not L[READY] <= t1 + 1e-12 and t < L[WAKE]) or not _deliver(bf, bk, bi, bs, F, I, rxf, rxi, L, t):
                 break
             for i in range(n):  # the shafts (motor side) now
                 q = qpos[H[ADR + i]] - G[Q0 + i]
@@ -127,20 +172,31 @@ class Stepper:
         self.H = np.array([bool(drag), drag.dof if drag else 0, drag.body if drag else 0, plant._plate,
                            *plant.a_adr, *plant.a_dof], np.int64)
         self.passive = np.zeros(n)
-        self.L, self.C = np.full(4, np.inf), np.array([0, 0, BIG, -1, 0], np.int64)
+        self.L, self.C = np.full(10, np.inf), np.array([0, 0, BIG, -1, 0], np.int64)
+        self.L[[AMIN, USB_T]] = np.nan
+        self.no_buses = (np.zeros((0, CB.CAP, 4)), np.zeros((0, CB.CAP, 3), np.int64), np.zeros((0, 2), np.int64),
+                         np.zeros((0, 3)))
 
     def run(self, s: int, s_stop: int, s_post: int = BIG, pre: float = np.inf, end: float = np.inf,
-            post: float = np.inf, ready: float = np.inf) -> int:
-        """Steps from s while within the limits (`steps`), up to the end of a step a callback ran
-        in: -> the step reached."""
+            post: float = np.inf, ready: float = np.inf, fw=None) -> int:
+        """Steps from s while within the limits (`steps`; `fw`: the firmware's, WAKE … USB_FAULT,
+        none: no firmware), up to the end of a step a callback ran in: -> the step reached
+        (`wake`: the firmware's as it left it)."""
         p, b, C, L = self.plant, self.bank, self.C, self.L
         C[S], C[S_STOP], C[S_POST] = s, s_stop, s_post
         L[PRE], L[END], L[POST], L[READY] = pre, end, post, ready
-        args = (*self.md, *self.views, self.G, self.H, p.push, p.wrench, b.F, b.I, b.rxf, b.rxi, b.qf, b.qi, b.P,
-                p.alpha, p.load, self.passive, L, C)
+        if fw is None:
+            L[WAKE:] = np.inf, np.inf, np.nan, np.inf, np.nan, np.inf
+        else:
+            L[WAKE:] = fw
+        w = getattr(b, "wires", None)
+        buses = self.no_buses if w is None or fw is None else (w.f, w.k, w.i, w.s)
         while True:
-            steps(*args)
+            steps(*self.md, *self.views, self.G, self.H, p.push, p.wrench, b.F, b.I, b.rxf, b.rxi, b.qf, b.qi, b.P,
+                  *buses, p.alpha, p.load, self.passive, L, C)
             i = int(C[RESUME])
             if i < 0:
+                self.wake = float(L[WAKE])
                 return int(C[S])
+            p.s, p.synced = int(C[S]), False  # the plant as the callback's step finds it
             b.cbs.pop(int(C[CBID]))(float(b.F[i, K.THETA]))

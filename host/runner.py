@@ -72,8 +72,10 @@ class Runner:
     def _idle(self, end: float) -> None:
         """The plant's own steps up to the first one something else is due on."""
         link, cam = self.link, self.sensor
-        t_fw, s_fw = self.machine.idle_until()
+        t_fw, s_fw, fw = self.machine.idle_until()
         pre = min(t_fw, self.next - 1e-12, self.events[0][0] if self.events else math.inf,
                   math.inf if link is None else link.wake)
         post, ready = (math.inf, math.inf) if cam is None else cam.idle_until()
-        self.machine.plant.run(s_post=s_fw, pre=pre, end=end, post=post, ready=ready)
+        wake = self.machine.plant.run(s_post=s_fw, pre=pre, end=end, post=post, ready=ready, fw=fw)
+        if fw is not None and wake is not None:
+            self.machine.idled(wake)
