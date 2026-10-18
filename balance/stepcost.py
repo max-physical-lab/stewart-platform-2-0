@@ -39,14 +39,18 @@ class Timed:
     """While active: every plant's model built with only the pairs `keep`
     (kind -> bool) accepts (and every contact off unless `contacts`), and
     mj_step timed, its contacts counted — on this thread only (a host's
-    plant stepping on another passes through untimed)."""
+    plant stepping on another passes through untimed). Its plants step in
+    Python (Plant(fast=False)): the kernel calls mj_step past the bindings."""
 
     def __init__(self, keep, contacts: bool = True):
         self.keep, self.contacts, self.s, self.n, self.ncon = keep, contacts, 0.0, 0, 0
 
     def __enter__(self):
         real, load, timed, me = mujoco.mj_step, mujoco.MjSpec.from_file, self, threading.get_ident()
-        self.real, self.load = real, load
+        self.real, self.load, self.init = real, load, (init := Plant.__init__)
+
+        def plain(plant, *a, **k):
+            init(plant, *a, **({**k, "fast": False} if threading.get_ident() == me else k))
 
         def from_file(path, *a, **k):
             spec = load(path, *a, **k)
@@ -67,11 +71,11 @@ class Timed:
             timed.n += 1
             timed.ncon += d.ncon
 
-        mujoco.mj_step, mujoco.MjSpec.from_file = step, from_file
+        mujoco.mj_step, mujoco.MjSpec.from_file, Plant.__init__ = step, from_file, plain
         return self
 
     def __exit__(self, *_):
-        mujoco.mj_step, mujoco.MjSpec.from_file = self.real, self.load
+        mujoco.mj_step, mujoco.MjSpec.from_file, Plant.__init__ = self.real, self.load, self.init
 
     def us(self) -> float:
         return 1e6 * self.s / self.n

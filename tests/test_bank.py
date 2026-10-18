@@ -70,7 +70,7 @@ def _run(clocks, seed, steps, rate):
     for i in range(n):
         ref[i].enabled = bank[i].enabled = i != 1
     log_r, log_b = [], []
-    shafts = np.zeros((n, 2))
+    shafts, seen = np.zeros((n, 2)), set()
     rng_r, rng_b = np.random.default_rng(seed), np.random.default_rng(seed)
     for s in range(steps):
         t = s * DT
@@ -86,23 +86,33 @@ def _run(clocks, seed, steps, rate):
             bad = [k for k in sr if not _same(sr[k], sb[k])]
             assert not bad, (s, i, {k: (sr[k], sb[k]) for k in bad})
         assert len(log_r) == len(log_b) and all(_same(x, y) for x, y in zip(log_r, log_b)), s
+        for i in range(n):
+            seen |= {k for k in ("tripped", "braking", "stopped", "refused", "dropped") if getattr(ref[i], k)}
+            seen |= {"deaf"} if ref[i].deaf[0] <= t < ref[i].deaf[1] else set()
+            seen |= {"queued"} if len(ref[i].queue) > 32 else set()
         jam = s % 4000 > 3000  # now and then a jammed shaft: stall trips
         shafts[:, 1] = 0.0 if jam else shafts[:, 1] + (np.array(a_r) - 20 * shafts[:, 1]) * DT
         shafts[:, 0] += shafts[:, 1] * DT
-    return log_r, ref
+    return log_r, seen
 
 
 @pytest.mark.parametrize("seed", [1, 2])
 def test_bank_matches_drive_clocked(seed):
     clocks = [(0.995e-3 * (1 + 0.004 * k), 0.3e-3 * k) for k in range(3)]
-    log, ref = _run(clocks, seed, 30000, 0.12)
-    kinds = {e[1] for e in log}
-    assert {"req", "stall", "silence"} <= kinds and any(dv.dropped for dv in ref)  # every path taken
-    assert any(dv.tripped or dv.reenable_at for dv in ref) or any(dv.refused for dv in ref)
+    log, seen = _run(clocks, seed, 30000, 0.12)
+    assert {"req", "stall", "silence"} <= {e[1] for e in log}  # every path taken
+    assert {"tripped", "braking", "stopped", "refused", "dropped", "deaf"} <= seen, seen
 
 
-def test_bank_matches_drive_lumped_and_mixed():
-    _run([None, None, (0.995e-3, 0.5e-3)], 3, 20000, 0.05)
+@pytest.mark.parametrize("seed", [3, 4])
+def test_bank_matches_drive_lumped_and_mixed(seed):
+    log, seen = _run([None, None, (0.995e-3, 0.5e-3)], seed, 20000, 0.05)
+    assert {"tripped", "braking", "deaf"} <= seen, seen
+
+
+def test_a_lumped_drive_keeps_any_number_of_commands_in_flight():
+    log, seen = _run([None], 5, 1500, 0.95)  # ~19 frames a step, 2.5 ms each in flight: past the first 32
+    assert "queued" in seen
 
 
 def _bank_drive(p, td=None, abs0=0.0, clock=None):

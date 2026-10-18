@@ -4,7 +4,10 @@ machine's configuration (clocked drives, host/perf.py SEED), holding pose 0,
 the ball parked (no contact, no camera sightline: a balancing run's shares
 differ). Absolute times swing with the computer's load (CPU time too: busy
 Macs move work to slower cores); the shares are what to compare. Each
-layer is timed alone, called as the plant or the runner calls it.
+layer is timed alone, called as the plant or the runner calls it. The
+plant step three ways: one kernel call per step (Plant.step), a run of
+steps in one call (Plant.run: what the runner hands it between events),
+and in Python (Plant(fast=False), the reference).
 """
 
 from __future__ import annotations
@@ -31,6 +34,13 @@ def _us(fn, n: int) -> float:
     return (time.process_time() - t0) / n * 1e6
 
 
+def _batched_us(p: Plant, n: int) -> float:
+    """A plant step of a run of n (balance/stepper.py: one call)."""
+    t0 = time.process_time()
+    p.run(p.s + n)
+    return (time.process_time() - t0) / n * 1e6
+
+
 def _tick_us(lumped: bool, ticks: int) -> float:
     clocks, tim = machine_clocks(np.random.default_rng(SEED))
     p = Plant("golf", clocks=None if lumped else clocks)
@@ -42,18 +52,19 @@ def _tick_us(lumped: bool, ticks: int) -> float:
 
 def main(n: int = 20000) -> dict:
     clocks, tim = machine_clocks(np.random.default_rng(SEED))
-    p = Plant("golf", clocks=clocks)
-    dv, m = p.drives[0], SimMachine(Plant("golf", clocks=clocks), tim=tim)
+    p, py = Plant("golf", clocks=clocks), Plant("golf", clocks=clocks, fast=False)
+    m = SimMachine(Plant("golf", clocks=clocks), tim=tim)
     # cam made before the plant loop: its first update takes that loop's n steps' exposures (one per
     # 83), so its n calls cost what n steps of camera cost (keep "camera" after "plant")
     st, host, cam = m.status(), Host(p.rig, 800.0), Sensor(p)
-    out = {"plant": _us(p.step, n), "mj_step": _us(lambda: mujoco.mj_step(p.m, p.d), n),
-           "drives": 6 * _us(lambda: dv.step(p.t, 0.0, 0.0), n),
+    th = np.zeros(p.n)
+    out = {"plant": _us(p.step, n), "batched": _batched_us(p, n), "python": _us(py.step, n),
+           "mj_step": _us(lambda: mujoco.mj_step(p.m, p.d), n), "drives": _us(lambda: p.bank.step(p.t, th, th), n),
            "drag": _us(lambda: p._drag(p.d, p.push), n), "camera": _us(cam.update, n),
            "machine": _us(m.step, n), "host_tick": _us(lambda: host.tick(m.t, st), n // 10),
            "tick": _tick_us(False, n // 12), "tick_lumped": _tick_us(True, n // 12)}
     step, tick = out["plant"], out["tick"]
-    print(f"plant step {step:.1f} µs: " + ", ".join(
+    print(f"plant step {step:.1f} µs ({out['batched']:.1f} batched, {out['python']:.1f} in Python): " + ", ".join(
         f"{k} {100 * out[k] / step:.0f} %" for k in ("mj_step", "drives", "drag", "camera")))
     print(f"firmware + CAN: machine step {100 * (out['machine'] / step - 1):+.0f} % on a plant step; "
           f"tick {tick:.0f} µs: plant steps {100 * 12.5 * step / tick:.0f} %, host IK {100 * out['host_tick'] / tick:.0f} %, "
