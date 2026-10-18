@@ -208,3 +208,6 @@
 | 200 | ![](200-move-collapsed-yaw49-enabled.jpg) | 使用者回報的狀態重現（felix，430bb70）：yaw 38.75° 放手後塌到 z −46.5、yaw 49.4（圖中自 home 量 z −76.5），Enable 後 on、停在那裡；Move／Home／Go 從這裡起算 |
 | 201 | ![](201-move-way-out-home-arrived.jpg) | 同一狀態 Go home：「planning…」約 8 s（way out 在 session 執行緒上認證，期間無 frame），之後 T 782 ms 到 home（arrived）；藍色是 Collision 熱圖的近距離面 |
 | 202 | ![](202-move-way-out-home-oscar.jpg) | oscar（sim 0.07×）同一流程也到 home，只是認證凍結更久；使用者看到的「Move 壞了」＝這段凍結（frames、Stop 都卡在它後面） |
+| 203 | ![](203-home-mismatch-stream-at-pose0.jpg) | 修正前：Balance → Stream，Target 滑桿（相對零位）讀 z 0.0、Pose 圖（相對 home）讀 z −30.0、Now 說 AT TARGET：頁面的初始目標仍是零位（main.js 的 `HOME`），一進 Stream 就送出，平台從 home 降 30 mm |
+| 204 | ![](204-one-home-stream-after-balance.jpg) | 修正後（7746be3，felix 伺服）：Balance → Move（拖到 z −15 未 Go）→ Balance → Stream：進 Stream 只送模式、不送目標，滑桿採用主機的 target 讀 0（= home），平台停在 z 30 不動 |
+| 205 | ![](205-one-home-move-drag-from-home.jpg) | 修正後：Move 中拖 z 到 −15（相對 home）：不送命令、滑桿不被拉回，ghost 低 15 mm、Pose 圖的目標虛線同步，Now 顯示 WAITING FOR GO |
