@@ -10,7 +10,9 @@
 - /ws: the live session (host/live.py), JSON both ways. It is built when
   the server starts (a cold build takes 5–20 s: the machine's falls, the
   motion space) and parks while no page is connected (a reload finds it
-  as it was; host/gate.py, ~0 CPU), or while the user paused it; every page sees the same machine (a session whose thread died
+  as it was; host/gate.py, ~0 CPU), or while the user paused it; parked or
+  stopped, it is written to disk and a restarted server goes on from it
+  (host/snapshot.py: same code and assets only, else a cold build); every page sees the same machine (a session whose thread died
   is replaced by the next page).
   In: the session's commands; out: hello (with `you`, this page's id), frame,
   error, and to the page that sent a command only, refused or planned
@@ -30,13 +32,13 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
-from functools import partial
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from aiohttp import WSCloseCode, WSMsgType, web
 
-from . import gzipped, qos
+from . import gzipped, qos, snapshot
 from .live import Live
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -56,7 +58,8 @@ async def no_cache(request: web.Request, handler):
 class Session:
     """The live session and the pages watching it (page -> (id, its transport))."""
 
-    def __init__(self):
+    def __init__(self, keep: Path | None = None):
+        self.keep = keep  # where the session is kept across restarts (host/snapshot.py), or nowhere
         self.live: Live | None = None
         self.pages: dict[web.WebSocketResponse, tuple[int, asyncio.Transport | None]] = {}
         self.lock = asyncio.Lock()
@@ -118,12 +121,34 @@ class Session:
         if self.live is not None and not self.live.thread.is_alive():  # died (fatal): start anew
             await loop.run_in_executor(None, self.live.stop)
             self.live = None
+            if self.keep is not None:
+                snapshot.discard(self.keep)  # what it was may be what killed it
         if self.live is None:
-            rig = json.loads((WEB / "assets" / "rig.json").read_text())
-            live = partial(Live, rig, self._emit(loop), background=True)  # ways out off its thread (host/certify.py)
-            self.live = await loop.run_in_executor(None, live)
+            self.live = await loop.run_in_executor(None, self._build, self._emit(loop))
             self.live.gate.watch(False)  # built unwatched: join opens it
             self.live.start()
+
+    def _build(self, emit) -> Live:
+        """The session: as it was kept (host/snapshot.py), else cold. Ways out off its thread (host/certify.py)."""
+        rig = json.loads((WEB / "assets" / "rig.json").read_text())
+        if self.keep is not None:
+            snapshot.signature()  # hashed now, at start (~0.5 s), not when the session first parks
+        h = snapshot.head(self.keep) if self.keep is not None else None
+        if h is not None:
+            try:
+                live = Live(rig, emit, ball=h["ball"], powered=h["on"], background=True)
+                snapshot.restore(live, self.keep)
+                live.keep = self.keep
+                if live.gate.paused:
+                    live.still = live._frame()  # what a page joining is shown
+                print(f"live session restored at t {live.plant.t:.3f} s (kept {time.time() - h['saved']:.0f} s ago)",
+                      flush=True)
+                return live
+            except Exception as e:  # noqa: BLE001 — not restorable: cold, as before
+                print(f"live snapshot not restored ({type(e).__name__}: {e}): cold boot", flush=True)
+        live = Live(rig, emit, background=True)
+        live.keep = self.keep
+        return live
 
     async def prewarm(self) -> None:
         """At server start: the session built before the first page asks for it."""
@@ -143,7 +168,10 @@ class Session:
         async with self.lock:  # after a prewarm still building
             if self.live is not None:
                 live, self.live = self.live, None
+                alive = live.thread.is_alive()
                 await asyncio.get_running_loop().run_in_executor(None, live.stop)
+                if self.keep is not None and alive and not live.thread.is_alive():  # stopped between chunks: kept
+                    await asyncio.get_running_loop().run_in_executor(None, snapshot.save, live, self.keep)
 
 
 SESSION = web.AppKey("session", Session)
@@ -209,11 +237,12 @@ async def _prewarm(app: web.Application) -> None:
     app[SESSION]._spawn(app[SESSION].prewarm())
 
 
-def make_app(prewarm: bool = False, bind: str | None = None) -> web.Application:
+def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None = None) -> web.Application:
     """prewarm: build the live session at startup (the server's; tests build it on their first page);
-    bind: the address it is served on, if not this computer's own (pages reaching it by it drive it too)."""
+    bind: the address it is served on, if not this computer's own (pages reaching it by it drive it too);
+    keep: where the session is kept across restarts (the server's: host/snapshot.py PATH; tests: none)."""
     app = web.Application(middlewares=[no_cache])
-    app[SESSION] = Session()
+    app[SESSION] = Session(keep)
     app[HOSTS] = frozenset(LOCAL | ({bind} if bind else set()))
     if prewarm:
         app.on_startup.append(_prewarm)
@@ -232,7 +261,8 @@ def main() -> None:
     host = sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1"  # felix's deploy binds its Tailscale address
     qos.interactive()  # the loop that sends the frames, ahead of batch work too
     print(f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html)", flush=True)
-    web.run_app(make_app(prewarm=True, bind=None if host in LOCAL else host), host=host, port=port, print=None)
+    web.run_app(make_app(prewarm=True, bind=None if host in LOCAL else host, keep=snapshot.PATH),
+                host=host, port=port, print=None)
 
 
 if __name__ == "__main__":

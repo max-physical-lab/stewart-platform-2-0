@@ -1976,6 +1976,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "aiohttp" },
     { name = "build123d" },
+    { name = "cloudpickle" },
     { name = "coal" },
     { name = "mujoco" },
     { name = "numba" },
@@ -1997,6 +1998,7 @@ dev = [
 requires-dist = [
     { name = "aiohttp", specifier = ">=3.14.5" },
     { name = "build123d", specifier = ">=0.13.0" },
+    { name = "cloudpickle", specifier = ">=3.1.2" },
     { name = "coal", specifier = ">=3.0.3" },
     { name = "mujoco", specifier = "==3.16.0" },
     { name = "numba", specifier = ">=0.68.0" },

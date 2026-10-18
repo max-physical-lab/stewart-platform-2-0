@@ -70,6 +70,7 @@ class Live:
         self.cost = None  # this computer's wall s per simulated s of advancing (host/clock.py chunk), kept
         self.gate = Gate()  # shut while no page watches (host/server.py) or the user paused: the thread parks
         self.still: dict | None = None  # the frame the session parked on, paused (host/clock.py): a page joining sees it
+        self.keep = None  # where it is kept across a server restart (host/snapshot.py; the server's), or not
         self.rng = np.random.default_rng(seed)
         self.motion: Motion | None = None
         self.safety: Safety | None = None  # the motion space (twin/space.py, in this process): built once

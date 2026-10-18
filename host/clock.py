@@ -10,13 +10,14 @@ _build, _set_mode, rt_*, cost, gate, still) on purpose, not through an interface
 while its gate is shut (no page: host/server.py; the user's Pause: host/gate.py)
 it parks: no simulated time, no frames, no wake-ups (~0 CPU). Paused, it first
 applies the commands sent before the Pause and sends one frame that says so
-(kept as `still`: a page joining while paused is shown it)."""
+(kept as `still`: a page joining while paused is shown it); parked, it is
+written to disk if the server keeps it (live.keep: host/snapshot.py)."""
 
 from __future__ import annotations
 
 import time
 
-from . import qos, world
+from . import qos, snapshot, world
 
 FRAME = 1 / 60  # s of wall time between frames
 TICK = 0.004  # s of wall time per chunk
@@ -132,8 +133,9 @@ def run(live) -> None:
 
 def park(live) -> None:
     """The gate shut: paused, the commands sent before the Pause are applied and a frame says it
-    is paused (`still`); then the thread waits without waking, until the gate opens or changes
-    (a Resume and a Pause again while it worked: it looks again, and says so again)."""
+    is paused (`still`); the session is written to disk if the server keeps it; then the thread
+    waits without waking, until the gate opens or changes (a Resume and a Pause again while it
+    worked: it looks again, and says so again)."""
     gate = live.gate
     while not gate.open and not live._stop.is_set():
         v = gate.version
@@ -141,5 +143,10 @@ def park(live) -> None:
             live._commands()
             live.still = live._frame()
             live.emit(live.still)
+        if live.keep is not None:  # kept as it stands: a server restart from here boots nothing (host/snapshot.py)
+            try:
+                snapshot.save(live, live.keep)
+            except Exception as e:  # noqa: BLE001 — not kept; the session goes on
+                print(f"live snapshot not written: {type(e).__name__}: {e}", flush=True)
         gate.wait(v)
     live.still = None
