@@ -45,6 +45,8 @@ def main(n: int = 20000) -> dict:
     clocks, tim = machine_clocks(np.random.default_rng(SEED))
     p = Plant("golf", clocks=clocks)
     dv, m = p.drives[0], SimMachine(Plant("golf", clocks=clocks), tim=tim)
+    # cam made before the plant loop: its first update takes that loop's n steps' exposures (one per
+    # 83), so its n calls cost what n steps of camera cost (keep "camera" after "plant")
     st, host, cam = m.status(), Host(p.rig, 800.0), Sensor(p)
     out = {"plant": _us(p.step, n), "mj_step": _us(lambda: mujoco.mj_step(p.m, p.d), n),
            "riders": _us(p._riders, n), "drives": 6 * _us(lambda: dv.step(p.t, 0.0, 0.0), n),
