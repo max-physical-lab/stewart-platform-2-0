@@ -22,8 +22,9 @@ Then it releases again with those pairs, until a pass adds none (a
 fixed point): declared are the pairs whose meshes meet in these collapses.
 A run is cut at its first state where two parts intersect whose proxies (or
 the pieces of one that cover them) the model did not pair: it let them pass,
-so what follows is not the machine's. R1 and R2 are the model's own stops (their
-ranges, twin/constrain.py); the collider judges them by its swept table.
+so what follows is not the machine's. The joints the model limits (their
+ranges, twin/constrain.py: R1, R2) are its own stops; the collider judges
+them by its swept table, and stops a run at any other joint past it.
 The collider places the parts where the plant has them (its plate pose and
 each leg's A, Rc, R1; the gimbal solved from them), on whichever crank branch.
 Refuses: parts that meet with no proxy covering one (add a rule in
@@ -61,7 +62,6 @@ from .plant import ASSETS, MM
 
 MEET = 0.5  # mm: parts this close meet (balance/collapse.PATH: a contact between two samples);
 # not the motion space's 1.5 mm clearance, which a collapse starting at its edge begins inside
-ENFORCED = ["R1", "R2"]  # joints the model limits itself (twin/constrain.py)
 GAP_MM = 1.0  # a leg's loop open wider than this: the model came apart, not a collapse (an impact
 # at collapse speed opens the soft weld by about v·τ: 0.5 m/s × 2 ms = 0.5 mm, closed again in ~50 ms)
 T_MAX = 3.0  # s for a collapse to come to rest
@@ -167,9 +167,15 @@ def _start() -> None:
     _walker = Walker()
 
 
+def enforced(m) -> list[str]:
+    """The joints (rig names) the model limits itself: those twin/constrain.py
+    gave a range (each joint's limit in joint_limits.json)."""
+    return sorted({m.joint(j).name[:-1] for j in range(m.njnt) if m.jnt_limited[j]})
+
+
 def _walk_one(job) -> list:
-    run, handled = job
-    return _walker.run(run, MEET, ENFORCED, handled)
+    run, handled, limited = job
+    return _walker.run(run, MEET, limited, handled)
 
 
 def walkers() -> ProcessPoolExecutor:
@@ -180,9 +186,9 @@ def walkers() -> ProcessPoolExecutor:
     return ProcessPoolExecutor(WORKERS, mp_context=get_context("spawn"), initializer=_start)
 
 
-def _walk(pool, runs: list, handled: list) -> list:
+def _walk(pool, runs: list, handled: list, limited: list) -> list:
     """The collider over every run."""
-    return list(pool.map(_walk_one, [(r, handled) for r in runs], chunksize=4))
+    return list(pool.map(_walk_one, [(r, handled, limited) for r in runs], chunksize=4))
 
 
 def survey(xml: str, log=print) -> tuple[set, list]:
@@ -203,13 +209,13 @@ def survey(xml: str, log=print) -> tuple[set, list]:
         for n in range(PASSES):
             tmp.write_text(declare(xml, pairs))
             m = mujoco.MjModel.from_xml_path(str(tmp))
-            d = mujoco.MjData(m)
+            d, limited = mujoco.MjData(m), enforced(m)
             with ProcessPoolExecutor(WORKERS, mp_context=get_context("spawn")) as ex:
                 falls = list(ex.map(_run, [(tmp, legs, at) for (_, _, legs), at in zip(jobs, ats)]))
             stems = {tuple(sorted(g.split(".")[0] for g in p)) for p in pairs}  # a piece's stem: its proxy
             handled = [[a, b] for a in ids for b in ids if a < b and covering(a) and covering(b)
                        and tuple(sorted((covering(a), covering(b)))) in stems]
-            walked = _walk(pool, [[{"pose": p, "q": q} for p, q in zip(f["poses"], f["lows"])] for f in falls], handled)
+            walked = _walk(pool, [[{"pose": p, "q": q} for p, q in zip(f["poses"], f["lows"])] for f in falls], handled, limited)
             new, missing = {}, {}  # pair -> why: the first collapse it met in
             for (name, _, _), f, run in zip(jobs, falls, walked):
                 if not f["rest"]:
@@ -219,7 +225,7 @@ def survey(xml: str, log=print) -> tuple[set, list]:
                     passed = False
                     for h in r["hits"]:
                         if h["kind"] == "joint":
-                            if h["joint"] not in ENFORCED:
+                            if h["joint"] not in limited:
                                 raise RuntimeError(f"{name}: {h['joint']}{h['leg']} past its table, {h['qDeg']:.1f}° ({h['a']} × {h['b']})")
                             continue
                         if body[h["a"]] == body[h["b"]]:

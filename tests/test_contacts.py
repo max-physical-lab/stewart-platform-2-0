@@ -19,7 +19,7 @@ from scipy.spatial import ConvexHull
 
 from balance import contacts
 from balance.collapse import fall, release
-from balance.contacts import ENFORCED, MEET, survey
+from balance.contacts import MEET, enforced, survey
 from balance.plant import Plant
 from space.trajectory import Walker, place
 from twin.home import forward, home_q
@@ -208,7 +208,7 @@ def released(mjcf_path, motion_space_json):
     out["yaw"] = release(mjcf_path, yaw, t_max=3.0)
     runs = [[{"pose": f.poses[-1], "q": f.lows[-1]}] for _, f in out.values()]
     walker = Walker()
-    return {k: (*v, walker.run(r, MEET, ENFORCED)[0]) for (k, v), r in zip(out.items(), runs)}
+    return {k: (*v, walker.run(r, MEET, enforced(plant.m))[0]) for (k, v), r in zip(out.items(), runs)}
 
 
 def _rests_on_its_stops(plant, f, seen):
@@ -218,7 +218,7 @@ def _rests_on_its_stops(plant, f, seen):
     assert not crossed, f"parts through each other at rest: {crossed}"
     for h in seen["hits"]:
         if h["kind"] == "joint":
-            assert h["joint"] in ENFORCED and abs(h["qDeg"] - h["limitDeg"]) < R1_SOFT_DEG, h
+            assert h["joint"] in enforced(m) and abs(h["qDeg"] - h["limitDeg"]) < R1_SOFT_DEG, h
     for c in range(d.ncon):
         con = d.contact[c]
         assert con.dist >= -SOFT_MM * MM, (m.geom(con.geom1).name, m.geom(con.geom2).name, con.dist / MM)
