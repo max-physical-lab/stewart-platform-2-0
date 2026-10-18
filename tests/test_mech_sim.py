@@ -2,14 +2,17 @@
 Live session) step for step, its torque statistics are every plant step's,
 and its file is what mech/plots.py reads."""
 
+import json
 import zlib
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from host.dynamics import Dynamics
 from host.simulate import Simulator
-from mech import sim
+from design.variant import current_design
+from mech import plots, sim
 from mech.machine import Run
 from mech.simsummary import summary
 
@@ -53,17 +56,22 @@ def test_j0_rescales_the_drive_not_its_torque_ceiling(rig_json):
 def test_options_and_tags():
     assert sim.parse("sway:rate=800,skew=1") == ("sway", {"rate": 800.0, "skew": 1.0}, "sway_rate800_skew1")
     assert sim.parse("push:J0=200")[2] == "push_J0200"
-    for bad in ("sway:fill=0.3", "sway:bogus=1", "sway:rate=x", "nope"):
+    for bad in ("sway:fill=0.3", "sway:bogus=1", "sway:rate=x", "nope", "sway:skew=1.5", "sway:skew=-1",
+                "sway:J0=0", "sway:acc=256", "sway:speed=0", "sway:rate=0"):
         with pytest.raises(SystemExit):
             sim.parse(bad)
 
 
 def test_the_file_is_what_plots_read(rig_json, motion_space_json):
     home = motion_space_json["home"]["pose"]
-    res = sim.simulate(rig_json, home, "hold", {"rate": 800, "skew": 1}, Dynamics(rig_json), Dynamics(rig_json))
+    res = sim.simulate(rig_json, home, "hold", {"rate": 800, "skew": 1}, Dynamics(rig_json))
     log = [r for r in res["log"] if r["t"] >= 0]
     assert res["log"][0]["t"] == pytest.approx(-sim.PRE, abs=2e-4) and log[-1]["t"] >= 0.3
     assert np.array(log[0]["torqueRange"]).shape == (6, 2) and res["home"] == home
     assert abs(res["saturation"] - 0.38) < 1e-12
     out = summary("hold", res)
     assert out["poseErrNormMax"][0] < 0.1 and out["driveLoadMax"] < 1
+    data = {"design": current_design(rig_json), **res}
+    plots._check_plate(Path("sim_hold.json"), data, json.loads(plots.PLATE.read_text()))
+    plots._check_home(Path("sim_hold.json"), data)
+    assert plots.model_of(data) == "mech.sim" and plots.model_of({"log": []}) == "web/sim"

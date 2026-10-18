@@ -3,7 +3,9 @@ on the MuJoCo plant, built as host/live.py builds a booted session (clocked
 drives, the G474 firmware, the PC's tick over the USB link, each drawn from
 one rng), without the session around it (no camera, no motion-space
 certification: neither changes what the machine does). tests/test_mech_sim.py
-pins a run to host/simulate.py's (the agent page's) at the same draws.
+pins a run to host/simulate.py's (the agent page's) at the same draws, bit for
+bit without a push (a push is applied at the plate's last synced position,
+which the camera and the 1 ms log sync at different steps: µm, negligible).
 
 RecordedPlant reads the motor torque at every plant step (DT): the torque
 statistics cannot come from the 1 ms log (they alias with the host rate).
@@ -16,6 +18,7 @@ from __future__ import annotations
 
 import time
 
+import mujoco
 import numpy as np
 
 from balance.params import drive
@@ -46,6 +49,8 @@ class RecordedPlant(Plant):
             self.servo_p.update(amax=fixed["tau_max"] / j0, pacc=fixed["p_acc_W"] / j0, pbrk=fixed["p_brk_W"] / j0)
             self.drive = drive(self.rig, j0)
             self.m.dof_armature[self.a_dof] = self.drive["inertia"]
+            mujoco.mj_setConst(self.m, self.d)  # the constraints' softness follows the new armature
+            self._forward()
         self.stats_from = np.inf
         self.lo, self.hi, self.ld = np.full(self.n, np.inf), np.full(self.n, -np.inf), np.zeros(self.n)
         self.peak = self.peak_load = self.rough = 0.0
