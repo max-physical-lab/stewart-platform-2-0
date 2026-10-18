@@ -126,3 +126,13 @@ def test_a_shallow_rest_comes_off_measured_a_deep_or_stalling_one_does_not():
     deep = Exit(1.5)  # deeper than SHALLOW once: SEPARATE as before, however it reads after
     assert not any(deep.feed(_rep(d)) for d in [-0.3, -0.2])
     assert "does not come off" in (deep.feed(_rep(-0.1)) or "")
+
+
+def test_a_route_reports_its_pieces_and_stops_when_cancelled(safety):
+    from host.escape import PIECES, route
+    heard = []
+    home, there = [0, 0, 30, 0, 0, 0], [5, 0, 30, 0, 0, 5]
+    assert np.allclose(route(safety.mover, home, there, lambda s, f: heard.append(f))[-1], there)
+    assert heard == [k / PIECES for k in range(PIECES)]  # the straight line, a quarter at a time
+    with pytest.raises(ValueError, match="cancelled"):
+        route(safety.mover, home, there, cancelled=lambda: True)

@@ -206,3 +206,5 @@
 | 200 | ![](200-move-collapsed-yaw49-enabled.jpg) | 使用者回報的狀態重現（felix，430bb70）：yaw 38.75° 放手後塌到 z −46.5、yaw 49.4（圖中自 home 量 z −76.5），Enable 後 on、停在那裡；Move／Home／Go 從這裡起算 |
 | 201 | ![](201-move-way-out-home-arrived.jpg) | 同一狀態 Go home：「planning…」約 8 s（way out 在 session 執行緒上認證，期間無 frame），之後 T 782 ms 到 home（arrived）；藍色是 Collision 熱圖的近距離面 |
 | 202 | ![](202-move-way-out-home-oscar.jpg) | oscar（sim 0.07×）同一流程也到 home，只是認證凍結更久；使用者看到的「Move 壞了」＝這段凍結（frames、Stop 都卡在它後面） |
+| 203 | ![](203-balance-way-in-planning.jpg) | 733f694（felix）：yaw 38.75° 放手塌到 z −46.5、yaw 49.4，Enable 後按 Balance：Now 顯示「planning way out… 0 %」，way out 在背景認證，frame 照常更新（rt 0.30）；routing 階段一段 segment 是一次 engine 呼叫，所以百分比停在 0（之後改成每段分 4 片回報） |
+| 204 | ![](204-balance-from-collapse-home.jpg) | 同一流程認證完成：Balance 進入，平台回到 home（z 29.98），沒有球所以顯示 no ball。之前所有 mode 從塌落姿態都會被拒（「rests outside the motion space」） |

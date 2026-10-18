@@ -133,7 +133,7 @@ class Safety:
                 tried.append(f"{'to the target' if aim is target else 'to home'}: {e}")
         else:
             raise ValueError("the platform rests outside the motion space and no way out leaves it: " + "; ".join(tried))
-        rest = route(m, c, target, progress, via=self.refuge)
+        rest = route(m, c, target, progress, via=self.refuge, cancelled=cancelled)
         return points + ([] if len(rest) == 1 else [c, *rest[:-1]]) + [np.asarray(target, float)]
 
     def _out(self, start, aim, cancelled, progress) -> tuple[list[np.ndarray], np.ndarray]:

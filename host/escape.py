@@ -155,9 +155,10 @@ def descend(mover, start, target, margin: float, cancelled, progress=lambda stag
 
 
 GROUPS = ((2,), (0, 1), (3, 4, 5))  # z, then the plane, then the angles: one group at a time
+PIECES = 4  # each segment walked in as many (its progress heard; the same walk: 1.28 vs 1.30 s on felix)
 
 
-def route(mover, a, b, progress=lambda stage, f: None, via=None) -> list[np.ndarray]:
+def route(mover, a, b, progress=lambda stage, f: None, via=None, cancelled=lambda: False) -> list[np.ndarray]:
     """Certified waypoints after `a` (in the space) to `b`: the straight line, else one coordinate
     group at a time (GROUPS, every order: the space is not convex, a collapse's way out came in
     beside L5's motor block and the line home from there grazed it), else through `via` (home:
@@ -165,17 +166,17 @@ def route(mover, a, b, progress=lambda stage, f: None, via=None) -> list[np.ndar
     walked on the meshes as any move. ValueError (the straight line's stop) if none is."""
     a, b = np.asarray(a, float), np.asarray(b, float)
     try:
-        return _route(mover, a, b, progress)
+        return _route(mover, a, b, progress, cancelled)
     except ValueError:
-        if via is None or np.allclose(via, a) or np.allclose(via, b):
+        if via is None or np.allclose(via, a) or np.allclose(via, b) or cancelled():
             raise
-        return [*_route(mover, a, via, progress), *_route(mover, via, b, progress)]
+        return [*_route(mover, a, via, progress, cancelled), *_route(mover, via, b, progress, cancelled)]
 
 
-def _route(mover, a, b, progress) -> list[np.ndarray]:
+def _route(mover, a, b, progress, cancelled) -> list[np.ndarray]:
     first, orders = None, [None, *itertools.permutations(GROUPS)]
     for i, order in enumerate(orders):
-        progress("in the space, to the target", i / len(orders))
+        stage = "in the space, to the target" + (f" (one axis group at a time: order {i} of {len(orders) - 1})" if i else "")
         if order is None:
             seq = [b]
         else:
@@ -188,11 +189,22 @@ def _route(mover, a, b, progress) -> list[np.ndarray]:
         mover.reset()
         if mover.check(a) is not None:
             raise ValueError("the way out's end left the motion space")
-        for w in seq:
-            walk = mover.segment(w, meshes=True)
-            if walk.stop is not None:
-                first = first or walk.stop["text"]
-                break
-        else:
+        if (stop := _walk(mover, a, seq, lambda f, s=stage: progress(s, f), cancelled)) is None:
             return seq
+        first = first or stop
     raise ValueError(f"the way out leaves the motion space again ({first}), by any order of its axes")
+
+
+def _walk(mover, a, seq, progress, cancelled) -> str | None:
+    """The polyline a → seq on the meshes, PIECES a segment; its first stop's text, or None."""
+    n, x = len(seq) * PIECES, a
+    for j, w in enumerate(seq):
+        for k in range(1, PIECES + 1):
+            if cancelled():
+                raise ValueError("the way out was cancelled while it was routed")
+            progress((j * PIECES + k - 1) / n)
+            walk = mover.segment(x + (w - x) * k / PIECES, meshes=True)
+            if walk.stop is not None:
+                return walk.stop["text"]
+        x = w
+    return None
