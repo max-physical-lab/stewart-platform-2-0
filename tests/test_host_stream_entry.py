@@ -19,7 +19,7 @@ def test_stream_from_a_collapse_goes_home_first_then_streams_the_latest_target(r
     s = Live(rig_json, lambda m: None, powered=True, seed=0)
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": YAW, "speed": 0.5})
-    _run(s, 1.5)
+    _run(s, s.motion.plan.T + 0.5)  # the move, then at rest
     s._apply({"type": "power", "action": "release"})
     _run(s, 2.5)
     s._apply({"type": "power", "action": "enable"})
@@ -42,7 +42,7 @@ def test_stream_refused_while_a_way_out_is_still_moving(rig_json):
     s = Live(rig_json, lambda m: None, powered=True, seed=0)
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": YAW, "speed": 0.5})
-    _run(s, 1.5)
+    _run(s, s.motion.plan.T + 0.5)  # the move, then at rest
     s._apply({"type": "power", "action": "release"})
     _run(s, 2.5)
     s._apply({"type": "power", "action": "enable"})
