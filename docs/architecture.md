@@ -40,17 +40,19 @@ web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生�
    kin/        math.js（無依賴）/ leg.js（6R POE + closed-form IK）/ platform.js（分支追蹤）/ placement.js（零件擺位）
    collide/    engine.js（零件級碰撞 + 間隙，three-mesh-bvh：check 完整報告）/ probe.js（第一個違規：布林、操作誤差下的證書）/ drift.js（操作誤差在網格上：小球界、凸包 slab、閉合）/ pairs.js（零件對的分類與相對自由度）/ mesh.js（碰撞網格：零件自身座標、切開斜長面）/ limits.js（關節極限 + 夥伴範圍）；只剩 design/ 用（頁面的碰撞問主機）
    motion/     kinematic.js（不靠網格的約束與停止原因，無依賴）/ error.js（操作誤差：球的 12 個極點、關節餘量，無依賴）/ space.js（動作空間：check、walk/segment、path、slice；碰撞器由呼叫端注入）/ cursor.js + ranges.js + tick.js（即時游標、耦合區間、分時）/ extent.js（極值：沿邊界滑動、必要時一邊後退的 pattern search）/ extreme.js（一個認證的極值，種子一律接著爬）/ reseed.js（用對稱像與隨機樹節點重新起跑，連被取代的結果都留著）/ explore.js（隨機樹：極值的種子與曲柄包絡的見證）/ symmetry.js（機器的 3 重對稱與 x 鏡像：位姿與曲柄角的像）
-   sim/        servo.js（SERVO42D 模型）/ massprops.js + params.js（質量性質）/ dynamics.js（閉鏈 M、g、科氏/離心 h）/ sim.js（馬達→平台；makeSim 逐步、simulate 批次：`npm run sim`、設計研究用；頁面不再用它）
+   sim/        servo.js（SERVO42D 模型）/ massprops.js + params.js（質量性質）/ dynamics.js（閉鏈 M、g、科氏/離心 h）/ sim.js（馬達→平台的剛體模型；只剩 `design/sim.mjs --design`、`design/fullmodel.mjs`、`balance/js_trace.mjs` 與 JS 測試用：`npm run sim`、`npm run mech` 已改走 mech/，待移除）
 design/（node CLI，用 web/ 的 kin/collide/motion/sim；頁面只用 kin 畫）
    scene.mjs 載入資產 · collide.mjs、limits.mjs、space.mjs + space_worker.mjs、reach.mjs、space_server.mjs：JS 版的碰撞報告、關節表、極值與 home、可達性、JSON lines 介面——npm 已改走 space/，留作對照（space/parity.py），隨 JS 移除
    variant.mjs 設計變體（頂板 r、β；曲柄延伸 e）· evaluate.mjs 約束地圖 + Jacobian · fullmodel.mjs 全模型指標（剛性、加速度、速度、重力、解析度）
    study.mjs 平行掃描（碰撞覆蓋 + 全模型；--home-only 快速找碰撞門檻）· threshold.mjs 每個 (e, r) 二分最小無碰撞 β
    select.mjs 合併 study、Q = J·s_min² 排序與 Pareto · plot_study.py 圖（學術格式）· cli.mjs 共用的範圍參數解析
-   mech.mjs 傳動力學 → out/mech.json · sim.mjs 模擬情境 → out/sim_<tag>.json
+   mech.mjs、sim.mjs：JS 版的傳動力學與模擬情境——npm 已改走 mech/（tests/test_mech_mech.py 比對 mech.json），sim.mjs 只剩 --design 用，隨 JS 移除
 space/（Python 動作空間：主機的安全閘、資產、設計檢查的唯一判定，見〈動作空間的 Python 實作〉）
    scene.py GLB 直讀 · ik.py + nbgeom.py numba 核心 · kin.py、platform.py IK 分支追蹤、零件擺位 · pairs.py、tritri.py、collide.py coal 精確網格碰撞 + 間隙 · depth.py 互穿深度（下界） · limits.py 關節表 · error.py、drift.py、probe.py 操作誤差下的證明 · kinematic.py、space.py walk/path/slice · extent.py、home.py、pipeline.py 極值與 home · symmetry.py 機器的 至多 6 個對稱、explore.py 隨機樹、reseed.py 從對稱像再爬 · trajectory.py 模擬軌跡過碰撞器（接觸對的放開測試） · oracle.py、parity.py 獨立驗證與對 JS 的閘 · jsjson.py JS 的數字與 JSON 格式（簽章、檔案逐位元相同）
 mech/（Python）
    servo_fit.py bench 數據 → 伺服模型擬合 → web/assets/servo.json · plots.py 力學圖（學術格式）
+   model.py 質量模型（params.js + massprops.js 的移植：GLB 網格體積積分 × 材料密度、齒輪箱反射慣量；balance/params.py 的驅動參數也出自它）· dynamics.py 閉鏈剛體動力學（dynamics.js 的移植：M、g、h、Jq、FK，對 JS 1e-9）
+   mech.py + bearings.py 傳動力學 → design/out/mech.json · machine.py + sim.py + simsummary.py 腳本跑在模擬機器上（host/ 的整台機器，逐 plant 步讀轉矩）→ design/out/sim_<tag>.json
 ```
 
 ## 真相源（SoT）

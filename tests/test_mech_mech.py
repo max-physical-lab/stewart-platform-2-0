@@ -1,0 +1,47 @@
+"""mech/mech.py against design/mech.mjs: the same mech.json numbers on the built twin."""
+
+import json
+import subprocess
+
+import numpy as np
+import pytest
+
+from mech.mech import mech_json
+from tests.conftest import ROOT, _built
+
+
+def _walk(a, b, path=""):
+    """Every (path, python value, js value) leaf pair; keys must match."""
+    if isinstance(b, dict):
+        assert isinstance(a, dict) and set(a) == set(b), (path, sorted(set(a) ^ set(b)))
+        for k in b:
+            yield from _walk(a[k], b[k], f"{path}.{k}")
+    elif isinstance(b, list):
+        assert len(a) == len(b), path
+        for i, (x, y) in enumerate(zip(a, b)):
+            yield from _walk(x, y, f"{path}[{i}]")
+    else:
+        yield path, a, b
+
+
+@pytest.fixture(scope="module")
+def both():
+    _built("joint_limits.json", "npm run limits")
+    out = subprocess.run(["node", str(ROOT / "design" / "mech.mjs"), "--stdout"], capture_output=True, text=True)
+    assert not out.returncode, out.stderr
+    return json.loads(json.dumps(mech_json())), json.loads(out.stdout)
+
+
+def test_mech_json_matches_js(both):
+    # measured: <= 1e-9 relative on every number (the FD dynamics' IK roundoff)
+    py, js = both
+    worst = 0.0
+    for path, a, b in _walk(py, js):
+        if isinstance(b, (int, float)) and not isinstance(b, bool) and isinstance(a, (int, float)):
+            rel = abs(a - b) / max(abs(b), 1e-300) if b else abs(a)
+            worst = max(worst, rel)
+            assert rel <= 1e-6, (path, a, b)
+        else:
+            assert a == b, (path, a, b)
+    print(f"worst relative difference {worst:.2e}")
+    assert py["samples"] == js["samples"] and np.isfinite(py["optimalRatio"])

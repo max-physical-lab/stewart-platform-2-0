@@ -1,6 +1,6 @@
 """Scripted runs on the simulated machine, summarized (was design/sim.mjs on web/sim).
 
-    uv run python -m mech.sim [--design r,beta[,e[,radius]]] [scenario[:key=value,…] …]   (default: all)
+    uv run python -m mech.sim [scenario[:key=value,…] …]   (default: all)
 
 Each scenario is the host's script (host/scripts.py) on the machine the pages
 drive (mech/machine.py: the MuJoCo plant, clocked SERVO42D drives, the G474
@@ -28,19 +28,19 @@ import math
 import sys
 import time
 import zlib
-from importlib.util import find_spec
 from pathlib import Path
 
 import numpy as np
 
 from balance.kin import CrankIK
+from design.variant import current_design
 from host.dynamics import Dynamics
 from host.plan import RPM_MAX
 from host.scripts import SCRIPTS
 from space.jsjson import number
 
 from .machine import Run
-from .simsummary import current_design, summary
+from .simsummary import summary
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS, OUT = ROOT / "web" / "assets", ROOT / "design" / "out"
@@ -48,6 +48,10 @@ KEYS = ("rate", "speed", "acc", "J0", "fill", "skew")
 LOG = 1e-3  # s, log period
 PRE = 0.3  # s logged before the script (the JS sim's settle at home)
 ABS0_SEED = 0  # the machine's magnets: host/simulate.py's Live(seed=0)
+DESIGN = ("--design: a plate design has no machine yet: the plant is stewart.xml, built from the CAD's B-rep "
+          "(twin/mjcf.py) and constrained by its own motion space (npm run space); design/variant.py moves the "
+          "kinematics and the meshes only. Until a variant gets its MJCF: node design/sim.mjs --design … "
+          "(web/sim's rigid model)")
 
 
 def parse(arg: str) -> tuple[str, dict, str]:
@@ -113,9 +117,7 @@ def simulate(rig: dict, home: list, name: str, opts: dict, planner: Dynamics, mo
 
 def main(argv: list[str]) -> None:
     if "--design" in argv:
-        if find_spec("design.variant") is None:
-            raise SystemExit("--design: not yet: needs design/variant.py (Python design variants)")
-        raise SystemExit("--design: design/variant.py exists, but mech/sim.py does not use it yet")
+        raise SystemExit(DESIGN)
     rig = json.loads((ASSETS / "rig.json").read_text())
     space = json.loads((ASSETS / "motion_space.json").read_text())
     if not space.get("home"):

@@ -11,7 +11,7 @@ from host.dynamics import Dynamics
 from host.simulate import Simulator
 from mech import sim
 from mech.machine import Run
-from mech.simsummary import current_design, summary
+from mech.simsummary import summary
 
 
 def test_a_run_is_the_agent_pages_run(rig_json, motion_space_json):
@@ -67,5 +67,3 @@ def test_the_file_is_what_plots_read(rig_json, motion_space_json):
     assert abs(res["saturation"] - 0.38) < 1e-12
     out = summary("hold", res)
     assert out["poseErrNormMax"][0] < 0.1 and out["driveLoadMax"] < 1
-    d = current_design(rig_json)
-    assert set(d) == {"r", "beta", "e", "radius"}
