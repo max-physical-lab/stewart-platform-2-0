@@ -9,6 +9,7 @@ design/out/method-cache/py-<fingerprint>.jsonl (the JS's were <fingerprint>.json
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 from pathlib import Path
@@ -21,11 +22,38 @@ ASSETS = ["web/assets/model.glb", "web/assets/catalog.json", "web/assets/rig.jso
           "web/assets/servo.json", "web/sim/materials.json", "uv.lock"]
 
 
+def imports(start: str = "design/method/worker.py") -> set[str]:
+    """This repo's modules `start` imports, transitively (at any depth of the
+    code: the worker imports where it uses), by reading their source."""
+    seen, todo = set(), [start]
+    while todo:
+        f = todo.pop()
+        if f in seen or not (ROOT / f).exists():
+            continue
+        seen.add(f)
+        tree, pkg = ast.parse((ROOT / f).read_text()), Path(f).parent
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                base = pkg
+                for _ in range(node.level - 1):
+                    base = base.parent
+                mod = ".".join([*(base.parts if node.level else ()), *(node.module or "").split(".")]).strip(".")
+                names = [mod] + [f"{mod}.{a.name}" for a in node.names]
+            elif isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            else:
+                continue
+            for m in names:
+                for cand in (m.replace(".", "/") + ".py", m.replace(".", "/") + "/__init__.py"):
+                    if (ROOT / cand).exists():
+                        todo.append(cand)
+    return seen
+
+
 def sources() -> list[str]:
     """Every file an evaluation result depends on: the assets and the Python
-    the workers import from this repo (tests/test_method_cache.py checks)."""
-    from .worker import MODULES  # noqa: PLC0415 — the worker names its own imports
-    return ASSETS + sorted(MODULES)
+    the workers import from this repo, but KEYS_ONLY."""
+    return ASSETS + sorted(imports() - set(KEYS_ONLY))
 
 
 def fingerprint(files=None) -> str:
@@ -63,7 +91,7 @@ class Cache:
 
     @staticmethod
     def _id(key) -> str:
-        return json.dumps(key, separators=(",", ":"))
+        return json.dumps(key, separators=(",", ":"), default=_plain)
 
     def size(self) -> int:
         return len(self._map)
@@ -74,5 +102,12 @@ class Cache:
     def set(self, key, v):
         k = self._id(key)
         self._map[k] = v
-        self._out.write(json.dumps({"k": k, "v": v}, separators=(",", ":")) + "\n")
+        self._out.write(json.dumps({"k": k, "v": v}, separators=(",", ":"), default=_plain) + "\n")
         self._out.flush()
+
+
+def _plain(o):
+    """numpy scalars and arrays as JSON values."""
+    if hasattr(o, "tolist"):
+        return o.tolist()
+    raise TypeError(f"not JSON: {type(o).__name__}")

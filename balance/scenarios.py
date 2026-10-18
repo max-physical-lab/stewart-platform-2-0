@@ -35,6 +35,8 @@ from pathlib import Path
 
 import numpy as np
 
+from space.scene import stamp
+
 from .control import Balancer, ControlSpec, pivot
 from .estimator import KFSpec
 from .loop import Trial, fit_lag
@@ -63,13 +65,15 @@ NAMED = {
     "level": {"kind": "level", "level": [1.5, -1.0]},
 }
 
-_LAG = {}
+_LAG = {}  # (ball, the build products' stamp) -> tau: a rebuilt stewart.xml is fitted anew
 
 
 def lag(ball: str) -> float:
-    if ball not in _LAG:
-        _LAG[ball] = fit_lag(lambda: Plant(ball))["tau"]
-    return _LAG[ball]
+    key = (ball, stamp())
+    if key not in _LAG:
+        _LAG.clear()  # an older build's lags are never asked again
+        _LAG[key] = fit_lag(lambda: Plant(ball))["tau"]
+    return _LAG[key]
 
 
 def run(case: dict, ball: str = "golf", camera: CameraSpec = CameraSpec(), kf: KFSpec = KFSpec(),

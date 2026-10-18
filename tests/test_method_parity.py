@@ -12,6 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from design.method.spec import design_key, lattice, load_spec, normalize, spec_hash
@@ -62,3 +63,19 @@ def test_spec_checks_and_keys():
             normalize({**method_worlds.SPEC1, **bad}, BUILT)
     assert design_key({"r": 117.5, "beta": 8.9, "e": 5, "baseline": True}) == "beta=8.900000/e=5.000000/r=117.500000"
     assert design_key({"e": -1e-7}) == "e=0.000000"
+
+
+def test_the_built_twins_parameters_are_the_js_bits():
+    """A study's spec prints the built values and its hash is of them: they
+    must be the JS's exactly (Math.hypot: space/jsjson.hypot)."""
+    from design.ops import built_params  # noqa: PLC0415
+    from space.jsjson import hypot  # noqa: PLC0415
+    rng = np.random.default_rng(3)
+    xs = [list(rng.normal(size=k) * 10.0 ** rng.integers(-3, 4)) for k in (2, 3, 6) for _ in range(200)]
+    js = ("import fs from 'node:fs'; import { builtParams } from './design/method/ops.mjs';"
+          "const xs = JSON.parse(fs.readFileSync(0));"
+          "console.log(JSON.stringify([xs.map((x) => Math.hypot(...x)), builtParams(JSON.parse(fs.readFileSync('web/assets/rig.json')))]));")
+    h, built = json.loads(subprocess.run(["node", "--input-type=module", "-e", js], cwd=ROOT, input=json.dumps(xs),
+                                         capture_output=True, text=True, check=True).stdout)
+    assert [hypot(*x) for x in xs] == h
+    assert built_params(json.loads((ROOT / "web" / "assets" / "rig.json").read_text())) == built

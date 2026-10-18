@@ -27,7 +27,7 @@ import coal
 import numpy as np
 
 from space.bvh import BVHs
-from space.jsjson import number
+from space.jsjson import hypot, number
 from space.scene import Mesh
 from space.tritri import TOUCH, segments
 
@@ -39,7 +39,7 @@ _DRIVE = re.compile(r"^legs/leg_(\d+)/drive/")
 
 
 def _len(a, b) -> float:
-    return float(np.linalg.norm(np.subtract(a, b)))
+    return hypot(*np.subtract(a, b))  # Math.hypot's bits: the spec prints it
 
 
 def built_params(rig: dict) -> dict:
