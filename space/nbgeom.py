@@ -216,6 +216,22 @@ def pads(R, t, c, r, rr):
 
 
 @njit()
+def pads_by(R, t, c, r, rr, order, start):
+    """pads, each body's turn found once: parts order[start[g]:start[g + 1]]
+    share a placement and a ratio."""
+    out = np.empty(len(r))
+    f, g, h, Rp, tp = np.empty((NS, 3)), np.empty((6, 3)), np.empty((6, 3)), np.empty((NS, 3, 3)), np.empty((NS, 3))
+    for b in range(len(start) - 1):
+        p0 = order[start[b]]
+        Rp[:], tp[:] = R[:, p0], t[:, p0]
+        sw = spin(Rp, f, g, h, rr[p0])
+        for j in range(start[b], start[b + 1]):
+            p = order[j]
+            out[p] = carry(Rp, tp, c[p], r[p], sw, f, g, h, rr[p])
+    return out
+
+
+@njit()
 def winding(p, V, F, out):
     """Winding numbers of points p (n×3) about the closed surface (V, F) -> out (n):
     1 inside, 0 outside (van Oosterom–Strackee solid angles)."""

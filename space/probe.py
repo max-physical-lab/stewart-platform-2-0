@@ -155,7 +155,12 @@ class Probe:
         fixed = self.bolted_hit(margin)
         if fixed:
             return fixed
-        D = self.drift.at(state, [C.placement.pose_state(r) for r in err["ball"]], err["ratio"]) if err else None
+        if err:
+            Rb, tb = C.placement.batch(err["ball"])
+            D = self.drift.placed(np.concatenate([state.R[None], Rb]), np.concatenate([state.t[None], tb]),
+                                  err["ratio"])
+        else:
+            D = None
         R, t = C.placed(state)
         tabled = (C.joint >= 0) | (C.partner & partners) if limits is not None else np.zeros(len(C.pairs), bool)
         if fast:  # the same broad phase compiled, its pair list kept (space/nbprobe.py)
