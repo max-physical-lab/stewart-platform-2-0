@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import argparse
 import re
-import threading
 import time
 
 import mujoco
@@ -27,8 +26,9 @@ from .scenarios import NAMED, run
 
 def kind(a: str, b: str) -> str:
     """A declared pair's kind by its geoms: frame (one part off the legs: the
-    plate's pieces px_top_plate.N, the cover), same leg, cross leg (px_<part><leg>)."""
-    legs = [re.search(r"[a-z_](\d)$", g) for g in (a, b)]
+    plate's pieces px_top_plate.N, the cover), same leg, cross leg (px_<part><leg>,
+    a piece of one px_<part><leg>.N)."""
+    legs = [re.search(r"[a-z_](\d)$", re.sub(r"\.\d+$", "", g)) for g in (a, b)]
     if not all(legs):
         return "frame"
     return "same leg" if legs[0].group(1) == legs[1].group(1) else "cross leg"
@@ -37,20 +37,17 @@ def kind(a: str, b: str) -> str:
 class Timed:
     """While active: every plant's model built with only the pairs `keep`
     (kind -> bool) accepts (and every contact off unless `contacts`), and
-    mj_step timed, its contacts counted — on this thread only (a host's
-    plant stepping on another passes through untimed)."""
+    mj_step timed, its contacts counted."""
 
     def __init__(self, keep, contacts: bool = True):
         self.keep, self.contacts, self.s, self.n, self.ncon = keep, contacts, 0.0, 0, 0
 
     def __enter__(self):
-        real, load, timed, me = mujoco.mj_step, mujoco.MjSpec.from_file, self, threading.get_ident()
+        real, load, timed = mujoco.mj_step, mujoco.MjSpec.from_file, self
         self.real, self.load = real, load
 
         def from_file(path, *a, **k):
             spec = load(path, *a, **k)
-            if threading.get_ident() != me:
-                return spec
             for p in [p for p in spec.pairs if not timed.keep(kind(p.geomname1, p.geomname2))]:
                 spec.delete(p)
             if not timed.contacts:
@@ -58,8 +55,6 @@ class Timed:
             return spec
 
         def step(m, d):
-            if threading.get_ident() != me:
-                return real(m, d)
             t0 = time.perf_counter()
             real(m, d)
             timed.s += time.perf_counter() - t0

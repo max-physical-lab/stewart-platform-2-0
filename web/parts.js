@@ -4,7 +4,8 @@
 // patterns: "legs/leg_0/rod", "legs/*/fork/**", "**/screw_?" ("a/**/b" also
 // matches "a/b"). Finishes carry an optional opacity ("clear" = see-through
 // CAD bodies). Groups keep identity transforms, so rig.js can place meshes in
-// world space.
+// world space. rig.js draws alike parts merged (batch.js): a part its batch
+// draws sits on layer BATCHED, so a Raycaster that picks parts enables it.
 
 const glob = (pattern) => new RegExp(`^${pattern
   .replace(/[.+^${}()|[\]\\]/g, '\\$&')

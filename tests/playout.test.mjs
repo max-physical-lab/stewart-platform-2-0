@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { MAX_DELAY, makePlayout } from '../web/control/playout.js';
+
+const FRAME = 1 / 60;
+
+// frames sent FRAME apart; arrival = send + offset + trip(i), never before the frame ahead (TCP keeps
+// order: a late frame holds up the ones behind it, which then come in a burst); the page ticks every ms
+function run(trip, n = 600) {
+  let t = 0, last = -Infinity;
+  const got = [], arrive = [];
+  for (let i = 0; i < n; i++) {
+    last = Math.max(last, 100 + i * FRAME + 5 + trip(i));
+    arrive.push([last, { w: 100 + i * FRAME, i }]);
+  }
+  const p = makePlayout((f) => got.push([t, f.i]), () => t);
+  let k = 0;
+  for (t = 105; t < 105 + n * FRAME + 1; t += 0.001) {
+    while (k < arrive.length && arrive[k][0] <= t) p.push(arrive[k++][1]);
+    p.tick();
+  }
+  return { got, p };
+}
+
+test('a steady link: frames handed on as they come, no delay', () => {
+  const { got, p } = run(() => 0.02);
+  assert.equal(got.length, 600);
+  assert.ok(p.delay() < 0.002); // the 1 ms the page sees arrivals at
+});
+
+test('a bursty link: handed on FRAME apart, in order, after the second it takes to learn the spread', () => {
+  // every 30th frame waits 150 ms more, the ones behind it pile up behind it: bursts
+  const { got, p } = run((i) => 0.02 + (i % 30 === 0 ? 0.15 : 0));
+  assert.deepEqual(got.map((g) => g[1]), [...Array(600).keys()]);
+  const gaps = got.slice(120).map((g, j) => g[0] - got[119 + j][0]); // past the first 2 s
+  assert.ok(Math.max(...gaps) < FRAME + 0.002, `max gap ${Math.max(...gaps)}`);
+  assert.ok(p.delay() > 0.1 && p.delay() <= MAX_DELAY);
+});
+
+test('frames without w (an older host) and a full queue are handed on at once', () => {
+  const got = [];
+  const p = makePlayout((f) => got.push(f), () => 0);
+  p.push({ i: 0 });
+  assert.equal(got.length, 1);
+  for (let i = 0; i < 200; i++) p.push({ w: -1e3 + i, i }); // far in the future of a frozen clock
+  assert.ok(p.held() <= 120 && got.length > 1);
+});

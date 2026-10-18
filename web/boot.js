@@ -1,13 +1,14 @@
-// Shared bootstrap for both pages: load model + catalog + rig (+ optional
-// joint limits, servo model and motion space) and assemble viewer, parts, kinematics,
-// collision and simulation. Adds no input handlers: index.html (the agent's
-// read-only page) and control.html (the user's interactive page) each wire
-// their own operation on top, and each tab owns its scene.
+// Shared bootstrap for the pages: load model + catalog + rig (+ the optional
+// motion space) and assemble viewer, parts, kinematics, collision inspection
+// and simulated runs (both asked of the host: inspect.js, simview.js). Adds
+// no input handlers: index.html (the agent's read-only page) and control.html
+// (the user's interactive page) each wire their own operation on top, and
+// each tab owns its scene.
 import { createViewer } from './viewer.js';
 import { organize } from './parts.js';
 import { attachRig } from './rig.js';
-import { attachCollision } from './collide/view.js';
-import { attachSim } from './sim/view.js';
+import { attachInspect } from './inspect.js';
+import { attachSim } from './simview.js';
 
 async function json(url) {
   const r = await fetch(url);
@@ -15,9 +16,7 @@ async function json(url) {
   return r.json();
 }
 
-// Joint ranges, the servo model and the motion space are optional: without
-// joint ranges adjacent bodies are mesh-checked (exact, slower); without the
-// servo model or the motion space's home there is no simulation.
+// The motion space is optional: without it the crank charts have no limits.
 async function optionalJson(url) {
   const r = await fetch(url);
   if (r.status === 404) return null;
@@ -30,26 +29,16 @@ async function optionalJson(url) {
 // coalesce: one render per animation frame (viewer.js; the interactive page).
 export async function boot(container, status, { coalesce = false } = {}) {
   const v = createViewer(container, { coalesce });
-  const [catalog, rig, limits, servo, space, meshes] = await Promise.all([
-    json('./assets/catalog.json'), json('./assets/rig.json'),
-    optionalJson('./assets/joint_limits.json'), optionalJson('./assets/servo.json'),
-    optionalJson('./assets/motion_space.json'), v.load('./assets/model.glb')]);
+  const [catalog, rig, space, meshes] = await Promise.all([
+    json('./assets/catalog.json'), json('./assets/rig.json'), optionalJson('./assets/motion_space.json'),
+    v.load('./assets/model.glb')]);
   const parts = organize(v, meshes, catalog);
   v.stage.adopt(parts.root); // shadows, reflections, pedestal fitted to the model
   const kin = attachRig(v, parts.byId, rig);
-  const collision = attachCollision(v, parts, rig, catalog, kin, limits);
-  const home = space?.home?.pose ?? null;
-  const sim = servo && rig.gearbox && home
-    ? attachSim(v, parts.byId, catalog, rig, kin, servo.params, home, status) : null;
-  const simulate = (scenario, opts) => {
-    if (!sim) {
-      const missing = [!servo && 'assets/servo.json (npm run servo)', !rig.gearbox && 'the gearbox build (npm run build)',
-        !home && 'motion_space.json\'s home (npm run space)'].filter(Boolean);
-      throw new Error(`simulation needs ${missing.join(', ')}`);
-    }
-    return sim.run(scenario, opts);
-  };
+  const collision = attachInspect(v, parts, kin);
+  const sim = attachSim(v, kin, status); // runs on the host (host/simulate.py)
+  const simulate = (scenario, opts) => sim.run(scenario, opts);
   // crankLimits: each crank's range in the motion space (deg per leg, motion_space.json crank), null without one
-  return { v, parts, kin, collision, sim, simulate, catalog, rig, home, servo: servo?.params ?? null,
+  return { v, parts, kin, collision, sim, simulate, catalog, rig,
     crankLimits: space?.crank ?? null };
 }

@@ -58,6 +58,10 @@ frame sim: the plate's true pose (what the page draws), the ball (world mm,
 
 from __future__ import annotations
 
+import subprocess
+import time
+from pathlib import Path
+
 import numpy as np
 
 from balance.ball import BALLS
@@ -71,8 +75,21 @@ from .scripts import SCRIPTS, ScriptRun
 ENVELOPE = {"r_mm": DROP["r"], "height_mm": list(DROP["height"]), "v_max_mm_s": DROP_V}
 
 
+def _build() -> str | None:
+    """The commit this host runs (tools/felix-deploy.sh checks a deploy took), None outside git."""
+    try:
+        out = subprocess.run(["git", "rev-parse", "HEAD"], cwd=Path(__file__).resolve().parent,
+                             capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.stdout.strip() or None
+
+
+BUILD = _build()
+
+
 def hello(live) -> dict:
-    return {"type": "hello", "rate": live.rate, "rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE,
+    return {"type": "hello", "build": BUILD, "rate": live.rate, "rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE,
             "ratio": live.motion.planner.drive["ratio"], "scripts": {n: s.label for n, s in SCRIPTS.items()},
             "mode": live.mode, "power": live.runner.machine.status().state,
             "home": live.plant.home.tolist(),
@@ -109,7 +126,7 @@ def frame(live) -> dict:
         f = mode.seen
         out["cam"] = None if f is None else {"t": f.t, "px": None if f.px is None else f.px.tolist()}
         out["tiltMax"] = live.spec.tilt_max
-    return {"type": "frame", "host": out,
+    return {"type": "frame", "w": time.perf_counter(), "host": out,  # w: sent at (s, the host's clock: web/control/playout.js)
             "sim": {"t": p.t, "world": p.pose().tolist(), "ball": ball, "kind": live.ball,
                     "radius": p.ball.radius * 1e3, "load": live.runner.machine.take_load().tolist(),
                     "k": live.k, "rt": live.rt, "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k}}

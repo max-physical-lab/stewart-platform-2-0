@@ -27,10 +27,24 @@ const SHADOW_MARGIN = 60; // mm around the model (the plate moves ~±40 mm)
 export function createStage(renderer, scene) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap; // reads shadow.radius (PCFSoft is a fixed kernel)
-  // the shadow pass costs ~40 % of a frame: drawn only when the model moved
-  // (moved()), not when only the camera did
+  // the shadow pass is a second draw of the model: drawn only when the model
+  // moved (moved()), not when only the camera did; version(): counts moves
+  // (what else depends on the model: control/eyeview.js); shadowStale(): the
+  // model moved since the map was last drawn
   renderer.shadowMap.autoUpdate = false;
-  const moved = () => { renderer.shadowMap.needsUpdate = true; };
+  let stale = true, version = 0, last = -Infinity;
+  const moved = () => { stale = true; version++; };
+  // Before a draw: refresh the shadow map if the model moved, at most once
+  // every `every` ms (0: at once). Returns the ms until a held-back refresh
+  // is due (the caller draws again then), else 0.
+  function shadows(now, every = 0) {
+    if (!stale) return 0;
+    if (now - last < every) return every - (now - last);
+    renderer.shadowMap.needsUpdate = true;
+    stale = false;
+    last = now;
+    return 0;
+  }
   // reflections: a prefiltered RoomEnvironment (a lost context takes it along)
   function environment() {
     const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment(renderer);
@@ -86,6 +100,21 @@ export function createStage(renderer, scene) {
     cam.updateProjectionMatrix();
   }
 
+  // Where the shadow camera's box meets the plane at height z (xy bounds), or null.
+  function footprint(z) {
+    const cam = key.shadow.camera, P = [];
+    const C = Array.from({ length: 8 }, (_, i) => new THREE.Vector3(i & 1 ? cam.right : cam.left,
+      i & 2 ? cam.top : cam.bottom, i & 4 ? -cam.far : -cam.near).applyMatrix4(cam.matrixWorld));
+    for (let i = 0; i < 8; i++) {
+      for (const b of [1, 2, 4]) {
+        if (i & b) continue; // each of the 12 edges once
+        const a = C[i], d = C[i | b], t = (z - a.z) / (d.z - a.z);
+        if (t >= 0 && t <= 1) P.push(new THREE.Vector2(a.x + t * (d.x - a.x), a.y + t * (d.y - a.y)));
+      }
+    }
+    return P.length ? new THREE.Box2().setFromPoints(P) : null;
+  }
+
   // Fit the floor, pedestal, key light and shadow frustum to a loaded model;
   // its meshes receive shadows and reflect the environment (whether a part
   // casts a shadow follows its opacity: parts.js).
@@ -99,11 +128,18 @@ export function createStage(renderer, scene) {
     const r = 0.5 * Math.hypot(size.x, size.y), c = box.getCenter(new THREE.Vector3());
     disc.scale.setScalar(r * 0.8);
     disc.position.set(c.x, c.y, box.min.z - 1.5); // just under the base, no z-fighting
-    floor.scale.setScalar(r * 12);
-    floor.position.set(c.x, c.y, box.min.z - 2);
     key.target.position.copy(c);
     key.position.copy(c).add(KEY_OFFSET);
     fitShadow(box);
+    // the floor only shows shadows: past the shadow camera's box it is clear
+    // (alpha 0), so it is cut to that box's footprint (same image, fewer pixels shaded)
+    const zf = box.min.z - 2, half = r * 6;
+    const area = new THREE.Box2(new THREE.Vector2(c.x - half, c.y - half), new THREE.Vector2(c.x + half, c.y + half));
+    const lit = footprint(zf);
+    if (lit) area.intersect(lit.expandByScalar(1));
+    const mid = area.getCenter(new THREE.Vector2()), span = area.getSize(new THREE.Vector2());
+    floor.scale.set(Math.max(span.x, 1e-3), Math.max(span.y, 1e-3), 1);
+    floor.position.set(mid.x, mid.y, zf);
     moved();
   }
 
@@ -121,5 +157,5 @@ export function createStage(renderer, scene) {
     new MutationObserver(again).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
 
-  return { adopt, sync, watchTheme, moved, key, ground };
+  return { adopt, sync, watchTheme, moved, shadows, version: () => version, shadowStale: () => stale, key, ground };
 }

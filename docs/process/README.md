@@ -203,10 +203,18 @@
 | 187 | ![](187-control-desk-move-cranks.jpg) | Move 模式：Target 視窗含速度與 Go（arrived、規劃 T），Collision 出現；Cranks 檢視六腿各一色、以各自方向畫，±極限色帶 −141° / 84.5° 來自 motion_space.json |
 | 188 | ![](188-control-desk-phone.jpg) | 手機 375×812：頂部列四行（無名稱與 Reset layout，? 說明仍在），模型留在上半，視窗在下半單欄捲動（不能拖），覆蓋視角方塊 |
 | 189 | ![](189-control-desk-dark-script.jpg) | 深色主題、Script 模式（Script 視窗取代 Target／Collision）；卡片、面板、系統列三種表面在深色下仍分得開 |
+| 190 | ![](190-perf-batching-pick-same.jpg) | 合批前（左，main 31d1162）與合批後（右）的 control 頁，同一個點選路徑：點到 `legs/leg_4/rod/end_plate_b` → Isolate（其餘零件 ghost 0.12）。被選零件發光、其餘半透明、卡片內容逐項相同；整頁逐像素比對只有頂部列的即時數字與 ghost 和實體重合處的 z-fighting 不同（兩邊都有，來自即時模擬的微小差異）。draw call 每幀 1332 → 220 |
+| 191 | ![](191-perf-batching-colorize-same.jpg) | agent 頁 `twin.colorize('legs/leg_0', 0.15)`：合批前（左）與後（右）逐像素最大差 5/255（0.002 % 像素 > 2）。上色或透明的零件所在的那一批改畫原零件，其餘批照舊合併；`twin.reset()` 後全部合回（restore 案例：0.0015 % 像素 > 8，散落在共面零件的邊上） |
 | 200 | ![](200-move-collapsed-yaw49-enabled.jpg) | 使用者回報的狀態重現（felix，430bb70）：yaw 38.75° 放手後塌到 z −46.5、yaw 49.4（圖中自 home 量 z −76.5），Enable 後 on、停在那裡；Move／Home／Go 從這裡起算 |
 | 201 | ![](201-move-way-out-home-arrived.jpg) | 同一狀態 Go home：「planning…」約 8 s（way out 在 session 執行緒上認證，期間無 frame），之後 T 782 ms 到 home（arrived）；藍色是 Collision 熱圖的近距離面 |
 | 202 | ![](202-move-way-out-home-oscar.jpg) | oscar（sim 0.07×）同一流程也到 home，只是認證凍結更久；使用者看到的「Move 壞了」＝這段凍結（frames、Stop 都卡在它後面） |
-| 203 | ![](203-balance-way-in-planning.jpg) | 733f694（felix）：yaw 38.75° 放手塌到 z −46.5、yaw 49.4，Enable 後按 Balance：Now 顯示「planning way out… 0 %」，way out 在背景認證，frame 照常更新（rt 0.30）；routing 階段一段 segment 是一次 engine 呼叫，所以百分比停在 0（之後改成每段分 4 片回報） |
-| 204 | ![](204-balance-from-collapse-home.jpg) | 同一流程認證完成：Balance 進入，平台回到 home（z 29.98），沒有球所以顯示 no ball。之前所有 mode 從塌落姿態都會被拒（「rests outside the motion space」） |
-| 205 | ![](205-move-way-out-planning-percent.jpg) | b3d0dc2，felix 上新 checkout（numba 快取是冷的）：同一個 yaw 49.4 塌落，Move → Home → Go。Move 卡片與 Now 顯示「planning way out… 3 % (the straight line)」，ghost 是目標。Go 0.2 s 後就進入佇列（修正前在 session 執行緒上要 9.4 s：numba 在第一次 `outside()` 裡編譯） |
-| 206 | ![](206-move-way-out-at-home.jpg) | 認證完成後抵達 home（at target，z 29.98），T 1383 ms。這次 felix 負載平均 28–40（同時跑四套測試），認證共 ~60 s，walk 進行中 frame 最長間隔 4.75 s（coal 查詢持有 GIL） |
+| 203 | ![](203-home-mismatch-stream-at-pose0.jpg) | 修正前：Balance → Stream，Target 滑桿（相對零位）讀 z 0.0、Pose 圖（相對 home）讀 z −30.0、Now 說 AT TARGET：頁面的初始目標仍是零位（main.js 的 `HOME`），一進 Stream 就送出，平台從 home 降 30 mm |
+| 204 | ![](204-one-home-stream-after-balance.jpg) | 修正後（7746be3，felix 伺服）：Balance → Move（拖到 z −15 未 Go）→ Balance → Stream：進 Stream 只送模式、不送目標，滑桿採用主機的 target 讀 0（= home），平台停在 z 30 不動 |
+| 205 | ![](205-one-home-move-drag-from-home.jpg) | 修正後：Move 中拖 z 到 −15（相對 home）：不送命令、滑桿不被拉回，ghost 低 15 mm、Pose 圖的目標虛線同步，Now 顯示 WAITING FOR GO |
+| 206 | ![](206-host-heat-map.jpg) | Collision 卡的熱圖改由主機算（`POST /api/heat`，`space/heat.py` numba）：z −50、yaw 45 的 9 碰撞、3 近距；63633 個熱面、18 個零件，主機 954 ms（冷，含建表面；熱 0.66 s，舊的逐點 coal 35.7 s），紅橘落在連桿 × 馬達座 |
+| 207 | ![](207-host-joint-inspect.jpg) | agent 頁 `await twin.inspectJoint(0, 'R1', -90)`：主機單獨轉一個關節，clamp_a × end_plate_a 相碰（紅），其餘淡化；−120° 已穿過、面不再相交，回報無碰撞（純網格判定，與 JS 版同義） |
+| 208 | ![](208-host-simulate-heave.jpg) | agent 頁 `?sim=heave`：模擬改由主機跑（`POST /api/simulate`，`host/simulate.py`：主機把腳本串給驅動器、MuJoCo plant），頁面只播放；結尾 z 49.98（home + 20），對主機設定點誤差 0.021 mm；冷啟（含建 session）45 s（負載 ~13），同一腳本再跑直接回快取 |
+| 209 | ![](209-balance-way-in-planning.jpg) | 733f694（felix）：yaw 38.75° 放手塌到 z −46.5、yaw 49.4，Enable 後按 Balance：Now 顯示「planning way out… 0 %」，way out 在背景認證，frame 照常更新（rt 0.30）；routing 階段一段 segment 是一次 engine 呼叫，所以百分比停在 0（之後改成每段分 4 片回報） |
+| 210 | ![](210-balance-from-collapse-home.jpg) | 同一流程認證完成：Balance 進入，平台回到 home（z 29.98），沒有球所以顯示 no ball。之前所有 mode 從塌落姿態都會被拒（「rests outside the motion space」） |
+| 211 | ![](211-move-way-out-planning-percent.jpg) | b3d0dc2，felix 上新 checkout（numba 快取是冷的）：同一個 yaw 49.4 塌落，Move → Home → Go。Move 卡片與 Now 顯示「planning way out… 3 % (the straight line)」，ghost 是目標。Go 0.2 s 後就進入佇列（修正前在 session 執行緒上要 9.4 s：numba 在第一次 `outside()` 裡編譯） |
+| 212 | ![](212-move-way-out-at-home.jpg) | 認證完成後抵達 home（at target，z 29.98），T 1383 ms。這次 felix 負載平均 28–40（同時跑四套測試），認證共 ~60 s，walk 進行中 frame 最長間隔 4.75 s（coal 查詢持有 GIL） |

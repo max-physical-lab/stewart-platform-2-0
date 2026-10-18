@@ -31,7 +31,7 @@ def test_a_streamed_target_is_reached(live):
     live._apply({"type": "mode", "mode": "stream"})
     live._apply({"type": "stream", "pose": [10, 0, 5, 0, 3, 0]})
     f = _run(live, 0.6)
-    assert set(f) == {"type", "host", "sim"}
+    assert set(f) == {"type", "w", "host", "sim"}  # w: sent at (web/control/playout.js)
     assert np.allclose(f["host"]["setpoint"], [10, 0, 5, 0, 3, 0], atol=1e-3)
     assert np.abs(np.subtract(f["sim"]["world"], f["host"]["setpoint"])).max() < 0.05
     assert np.abs(np.subtract(f["host"]["pose"], f["sim"]["world"])).max() < 0.05  # encoders + FK
@@ -241,7 +241,7 @@ def test_a_malformed_command_is_answered_and_the_session_goes_on(rig_json):
         s.stop()
     n = len(out)
     s.emit({"type": "frame"})
-    assert len(out) == n  # a stopped session says nothing more
+    assert len(out) == n and not s.thread.is_alive()  # a stopped session says nothing more, steps no more
 
 
 def test_only_this_computers_pages_reach_the_machine():

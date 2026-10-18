@@ -30,17 +30,23 @@ export function makeTrail(v) {
   const draw = () => { geo.setDrawRange(0, n); geo.attributes.position.needsUpdate = true; };
   return {
     // t: sim s; world: ball center mm | null (a gap: the path starts over)
+    // Redrawn only when the line changes: a ball at rest adds and drops points where it is.
     push(t, world) {
-      if (!world || (n && t < times[n - 1])) n = 0; // no ball, or a new run
+      const same = (i, p) => pos[3 * i] === p[0] && pos[3 * i + 1] === p[1] && pos[3 * i + 2] === p[2];
+      let changed = false;
+      if (!world || (n && t < times[n - 1])) { changed = n > 0; n = 0; } // no ball, or a new run
       if (world) {
         const k = Math.max(stale(times, n, t), n + 1 - MAX); // out of the window, or of room
+        for (let i = 0; i < k && !changed; i++) changed = !same(i, world);
+        changed ||= n === 0 || !same(n - 1, world);
         if (k) { times.copyWithin(0, k, n); pos.copyWithin(0, 3 * k, 3 * n); n -= k; }
         times[n] = t;
         pos.set(world, 3 * n++);
       }
       draw();
+      if (changed) v.render();
     },
-    clear() { n = 0; draw(); },
+    clear() { if (n) v.render(); n = 0; draw(); },
     show(on) { line.visible = on; },
   };
 }

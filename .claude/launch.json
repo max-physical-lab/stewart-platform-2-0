@@ -16,13 +16,17 @@
     },
     {
       "name": "twin-felix",
+      "url": "http://100.118.39.104:8730/control.html"
+    },
+    {
+      "name": "twin-felix-ref",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "/Users/chenliangyu/project/stewart-platform-2-0/tools/felix-serve.sh",
         "HEAD",
-        "8730"
+        "8731"
       ],
-      "port": 8730
+      "port": 8731
     }
   ]
 }

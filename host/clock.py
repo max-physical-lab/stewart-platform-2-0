@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import time
 
-from . import world
+from . import qos, world
 
 FRAME = 1 / 60  # s of wall time between frames
 TICK = 0.004  # s of wall time per chunk
@@ -46,21 +46,30 @@ def ceiling(sim: float, adv: float, over: float, chunks: int, emit: float) -> fl
 
 def rates(live) -> None:
     """At a frame: live.rt averaged over the frames since the last, and live.rt_max, the fastest
-    this computer runs (ceiling), from the chunks since the last frame; their counts restart."""
+    this computer runs (ceiling), from the chunks since the last frame; their counts restart.
+    Only a flat-out window (it ran under the timescale) can lower rt_max: one that kept up only
+    raises it. Kept up at a low timescale, the thread mostly sleeps and macOS runs it on the
+    efficiency cores, so its chunks cost up to 2× what flat out does (rt_max 0.11 at 1/16× where
+    flat out ran 0.34–0.59); extrapolated as if flat out, that held the page's SIM slider down."""
     if live.rt_wall > 0:
         live.rt += RT_EMA * (live.rt_sim / live.rt_wall - live.rt)
     if live.rt_sim > 0 and live.rt_chunks:
         x = ceiling(live.rt_sim, live.rt_adv, live.rt_over, live.rt_chunks, live.rt_emit)
-        if live.rt_wall > 0 and live.rt_sim / live.rt_wall < 0.95 * live.k:  # flat out: what it ran is a floor
-            x = max(x, live.rt_sim / live.rt_wall)
-        live.rt_max = x if live.rt_max is None else live.rt_max + RT_EMA * (x - live.rt_max)
+        ran = live.rt_sim / live.rt_wall if live.rt_wall > 0 else 0.0
+        x = max(x, ran)  # what it ran is a floor
+        flat = live.rt_wall > 0 and ran < 0.95 * live.k  # a timescale change restarts the window (live._sim)
+        if live.rt_max is None:  # the first window after a build, flat out or not: a low guess rises later
+            live.rt_max = x
+        elif flat or x > live.rt_max:  # flat out, or kept up and shows it runs faster
+            live.rt_max += RT_EMA * (x - live.rt_max)
     live.rt_sim = live.rt_wall = live.rt_adv = live.rt_over = 0.0
     live.rt_chunks = 0
 
 
 def run(live) -> None:
     """The session thread (host/live.py Live): commands, then a chunk of simulated
-    time, then maybe a frame, until stopped."""
+    time, then maybe a frame, until stopped. Ahead of batch work (host/qos.py)."""
+    qos.interactive()
     wall_last = last_frame = time.perf_counter()
     restarted = slept = False
     while not live._stop.is_set():
