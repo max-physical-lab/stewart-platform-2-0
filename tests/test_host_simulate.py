@@ -43,8 +43,8 @@ def test_the_route_lists_the_scripts_and_refuses_an_unknown_one():
 
 def test_a_run_does_not_depend_on_what_ran_before(sim):
     sim.run("heave")  # the kept session has run another script first
-    fresh = Simulator().run("hold")
-    assert [f["pose"] for f in sim.run("hold")["frames"]] == [f["pose"] for f in fresh["frames"]]
+    fresh = Simulator().run("tilt")
+    assert sim.run("tilt")["frames"] == fresh["frames"]  # every field: the drives' clocks and the USB show in q, qd
 
 
 def test_the_runs_go_stale_with_the_build_products(monkeypatch):

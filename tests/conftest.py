@@ -23,8 +23,9 @@ def _no_session_left_running():
     deadline = time.monotonic() + 5  # a server's shutdown may still be stopping it
     while (left := [t for t in threading.enumerate() if t.name == "live"]) and time.monotonic() < deadline:
         time.sleep(0.05)
-    for t in left:  # stopped here, or every later test fails with this one
-        t._args[0].stop()
+    for t in left:  # stopped here, or every later test fails with this one (Thread._args: private, gone once it ends)
+        if live := (getattr(t, "_args", None) or (None,))[0]:
+            live._stop.set()
     assert not left, f"{len(left)} live session thread(s) left running"
 
 

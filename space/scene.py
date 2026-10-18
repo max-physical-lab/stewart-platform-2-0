@@ -72,9 +72,10 @@ def load_glb(path: Path) -> dict:
 
 
 def stamp(assets: Path = ASSETS) -> tuple:
-    """The build products as they are now (each entry's name and mtime): it
-    changes with any rebuild (npm run build, space, servo replace whole files
-    and directories), so a reader built from them knows it is stale."""
+    """The build products as they are now (each entry's name and mtime): any
+    rebuild changes it, so a reader built from them knows it is stale (npm run
+    build swaps in a new meshes/ directory, constrain/envelope/contacts replace
+    files, limits/space/servo rewrite them in place: each a new mtime)."""
     if not assets.is_dir():
         return ()
     return tuple(sorted((e.name, e.stat().st_mtime_ns) for e in assets.iterdir()))

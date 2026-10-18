@@ -14,11 +14,13 @@ const status = document.getElementById('status');
 async function main() {
   const { v, parts, kin, collision, sim, simulate, catalog, rig } = await boot(document.body, status);
 
+  let asked = 0; // bumped by every setPose: an inspect() answer for an older pose does not write the status
   function setPose(pose) {
     if (!Array.isArray(pose) || pose.length !== 6 || !pose.every(Number.isFinite)) {
       throw new Error(`pose must be 6 finite numbers [x,y,z,roll,pitch,yaw], got ${pose}`);
     }
-    collision.forget(); // an inspection still out is of the pose before
+    collision.forget(); // an inspection still out is of the pose before: not drawn,
+    asked++; // nor written to the status
     const out = kin.setPose(pose);
     const fmt = (a) => a.map((x) => x.toFixed(1).padStart(6)).join('');
     status.textContent = `pose ${fmt(pose)}   ${out.ok ? 'ok' : `UNREACHABLE legs ${out.failed}`}\n`
@@ -26,10 +28,9 @@ async function main() {
     return out;
   }
 
-  let asked = 0; // the latest inspect(): an earlier one's answer does not write the status
   async function inspect(pose, opts) {
     setPose(pose);
-    const my = ++asked;
+    const my = asked;
     const [rep, info] = await Promise.all([collision.inspect(pose, opts), collision.hello()]);
     if (rep.ok && my === asked) {
       status.textContent += `\ncollisions ${rep.collisions.length}   min clearance `
@@ -50,7 +51,7 @@ async function main() {
   if (q.get('collide')) await inspect(pose).catch(failed); else setPose(pose);
   if (q.get('iso')) parts.isolate(q.get('iso'));
   if (q.get('view')) v.view(...q.get('view').split(',').map(Number));
-  if (q.get('sim')) simulate(q.get('sim'), { playback: +(q.get('playback') ?? 0.25), loop: true }).catch(failed);
+  if (q.get('sim')) simulate(q.get('sim'), { playback: +(q.get('playback') ?? 0.25), loop: true }).catch(() => {}); // simview.js shows why
   if (q.has('eye')) eye();
   window.twin.ready = true; // the URL's view is set up (a ?sim= run plays on: the host may still be computing it)
 }

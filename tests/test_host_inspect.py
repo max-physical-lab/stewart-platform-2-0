@@ -104,3 +104,18 @@ def test_a_failure_of_the_host_is_told_to_the_page(monkeypatch):
             r = await c.post("/api/report", json={"pose": [0] * 6})
             assert r.status == 500 and (await r.json())["error"] == "RuntimeError: the collider broke"
     asyncio.run(go())
+
+
+def test_the_stamp_changes_with_a_swapped_directory_and_a_rewritten_file(tmp_path):
+    import os  # noqa: PLC0415
+
+    from space.scene import stamp  # noqa: PLC0415
+
+    (tmp_path / "meshes").mkdir()
+    (tmp_path / "rig.json").write_text("{}")
+    s0 = stamp(tmp_path)
+    (tmp_path / "new").mkdir()
+    os.replace(tmp_path / "new", tmp_path / "meshes")  # npm run build: a staged directory swapped in
+    s1 = stamp(tmp_path)
+    os.utime(tmp_path / "rig.json", ns=(1, 1))  # rewritten in place (npm run space)
+    assert len({s0, s1, stamp(tmp_path)}) == 3 and stamp(tmp_path / "none") == ()

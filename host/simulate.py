@@ -34,6 +34,7 @@ from .scripts import SCRIPTS
 
 FPS = 60
 TAIL = 0.2  # s past the script's end: the platform settling
+HOME = 20  # s: the host's move home before a script, at most (past it the run is refused as stuck)
 SIMULATOR = web.AppKey("simulator", object)
 
 
@@ -59,6 +60,7 @@ class Simulator:
         if now == self._built and (kept := self._runs.get(name)):
             return kept  # not behind another script's run
         with self._lock:
+            now = stamp()  # anew: a run ahead of this one may have taken seconds
             if now != self._built:  # rebuilt: the old session and runs are of other assets
                 self._live, self._runs, self._built = None, {}, now
             if name not in self._runs:
@@ -72,7 +74,7 @@ class Simulator:
             self._live = Live(rig, lambda _msg: None, powered=True, seed=0)  # booted, on at pose 0
         live = self._live
         live.rng = np.random.default_rng(zlib.crc32(name.encode()))
-        live._build(live.ball, True)  # a new machine, its draws the script's
+        live._build(live.ball, True)  # a new machine, its draws the script's (a new Live's own build is redrawn)
         live._apply({"type": "mode", "mode": "script"})
         live._apply({"type": "script", "name": name})
         frames, T, t0p = [], SCRIPTS[name].duration, live.plant.t
@@ -90,6 +92,8 @@ class Simulator:
                                "load": _round(f["sim"]["load"], 4)})
             if s["elapsed"] >= T + TAIL:
                 break
+            if k > FPS * (HOME + T + TAIL):
+                raise RuntimeError(f"{name} did not finish in {HOME + T + TAIL:.1f} s of simulated time")
         return {"name": name, "label": SCRIPTS[name].label, "T": T, "fps": FPS,
                 "ratio": live.motion.planner.drive["ratio"], "frames": frames,
                 "ms": round(1e3 * (time.perf_counter() - t0))}

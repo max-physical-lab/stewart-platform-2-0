@@ -45,8 +45,7 @@ class Answers:
         if self._inspector is None or now != self._built:
             from space.heat import Heat  # noqa: PLC0415
             from space.report import Inspector  # noqa: PLC0415
-            load_scene.cache_clear()  # the scene is read anew too, not the process's cached one
-            self._inspector = Inspector()
+            self._inspector = Inspector(load_scene.__wrapped__())  # read anew: the process's cache may hold the old
             self._heat, self._built = Heat(self._inspector), now
         return self._inspector, self._heat
 
@@ -91,12 +90,17 @@ def handler(what: str, local, answer):
         if why := local(request):
             raise web.HTTPForbidden(text=f"/api/{what}: {why}")
         try:
-            body = {} if request.method == "GET" else await request.json()
+            try:
+                body = {} if request.method == "GET" else await request.json()
+            except json.JSONDecodeError as e:  # the body (an asset read half-written is the host's: 500)
+                raise Refused(f"not JSON: {e}") from None
             if not isinstance(body, dict):
                 raise Refused("want a JSON object")
             out = await asyncio.get_running_loop().run_in_executor(None, answer, request.app, body)
-        except (Refused, json.JSONDecodeError) as e:  # the page's question, not the host, is wrong
+        except Refused as e:  # the page's question, not the host, is wrong
             return web.json_response({"error": str(e)}, status=400)
+        except web.HTTPException:  # aiohttp's own answer (a body too large: 413)
+            raise
         except Exception as e:  # noqa: BLE001 — the host's: the page is told why, the log gets the trace
             traceback.print_exc()
             return web.json_response({"error": f"{type(e).__name__}: {e}"}, status=500)

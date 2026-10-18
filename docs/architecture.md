@@ -149,7 +149,7 @@ mech/（Python）
 agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所有操作由 agent 透過 `window.twin` 或 URL 參數完成。使用者自己操作用另一頁（下一節），回放另有一頁；各頁各自一份場景，互不干擾。
 
 - URL：`?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>&collide=1&sim=<情境>&playback=0.25&eye`
-- 模擬（主機跑，要 `npm run serve`）：`await twin.simulate('sway', {playback, loop})` 請主機在模擬機器上跑腳本（`POST /api/simulate`，`host/simulate.py`：主機經模擬 USB 把腳本串給驅動器、MuJoCo plant，與 control 頁 Script 模式同一條路），回傳 60 fps 的取樣後播放（`playback` = 播放倍速）；狀態列顯示真實姿態、對主機設定點的誤差、驅動器負載、馬達 RPM。腳本是 `host/scripts.py` 的（`GET /api/simulate` 列出），從主機回 home 後起算；同一腳本第二次直接回快取（第一次含建 session，數秒到數十秒）。`twin.simFrame(res, t)` 定格到某時刻（截圖用）；`twin.stopSim()`。
+- 模擬（主機跑，要 `npm run serve`）：`await twin.simulate('sway', {playback, loop})` 請主機在模擬機器上跑腳本（`POST /api/simulate`，`host/simulate.py`：主機經模擬 USB 把腳本串給驅動器、MuJoCo plant，與 control 頁 Script 模式同一條路），回傳 60 fps 的取樣後播放（`playback` = 播放倍速）；狀態列顯示真實姿態、對主機設定點的誤差、驅動器負載、馬達 RPM。腳本是 `host/scripts.py` 的（`GET /api/simulate` 列出），從主機回 home 後起算；同一腳本第二次直接回快取（資產重建後重算）（第一次含建 session，數秒到數十秒）。`twin.simFrame(res, t)` 定格到某時刻（截圖用）；`twin.stopSim()`。
 - `twin.eye()`：從相機看出去（`rig.camera`，針孔、4:3 letterbox，不畫折射）；`twin.view()` 回到一般視角。
 - `twin.setPose([x,y,z,roll,pitch,yaw])` → `{ok, crankDeg[6], failed[]}`。失敗時保持原狀。
 - `twin.view(az, el, dist, [tx,ty,tz])`：相機（az 從 +X 往 +Y 量，單位度；dist 單位 mm）。
