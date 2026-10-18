@@ -153,7 +153,7 @@ def load_push(tags: list[str], plate: dict) -> dict:
 
 def model_of(data: dict) -> str:
     """Which simulator wrote a sim file: mech.sim (the machine), mech.rigid (the rigid model)
-    or web/sim (design/sim.mjs, which records none)."""
+    or web/sim (the deleted design/sim.mjs, which recorded none: such a file is refused)."""
     return data.get("simulator") or (data.get("machine") or {}).get("model", "web/sim")
 
 
@@ -207,7 +207,7 @@ def main(argv: list[str]) -> None:
     plate = json.loads(PLATE.read_text())
     for p in sims:
         data = json.loads(p.read_text())
-        if model_of(data) != "mech.sim":  # design/sim.mjs writes the same name
+        if model_of(data) != "mech.sim":  # the deleted design/sim.mjs wrote the same name
             raise SystemExit(f"{p.name}: simulated by {model_of(data)}, not the machine: re-run `npm run sim` "
                              "(see the header of mech/plots.py)")
         _check_plate(p, data, plate)

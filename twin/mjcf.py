@@ -86,7 +86,7 @@ def layout(parts, rig: dict) -> dict:
 
 
 def inertial(body: dict, catalog: dict) -> dict:
-    """Mass props of a body from its solids, as web/sim/params.js weighs
+    """Mass props of a body from its solids, as mech/model.py weighs
     them: the gearbox output wheel and its inserts ride the crank and count.
     The rest of the drive (rotor, pulleys, belts) is not a body here: the
     plant reflects it onto the crank joint (balance/params.py)."""
