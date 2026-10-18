@@ -159,10 +159,8 @@ class Stepper:
     def __init__(self, plant, bank, shaft, gating: bool = True):
         m, d, n = plant.m, plant.d, plant.n
         self.gate = Gate(m, d) if gating and m.npair else None
-        self._gate = (True, *self.gate.arrays()) if self.gate else (False, *Gate.none())
         self.plant, self.bank = plant, bank
-        self.md = (m._address, d._address)
-        self.views = (d.qpos, d.qvel, d.ctrl, d.qfrc_applied, d.xfrc_applied, d.xpos)
+        self._bind()
         drag = plant._drag
         self.G = np.array([plant.drive["ratio"], plant.j0, plant.drive["efficiency"], drag.k if drag else 0.0, *shaft,
                            m.opt.timestep, *plant.q0], float)
@@ -174,6 +172,19 @@ class Stepper:
         self.no_buses = (np.zeros((0, CB.CAP, 4)), np.zeros((0, CB.CAP, 3), np.int64), np.zeros((0, 2), np.int64),
                          np.zeros((0, 3)))
 
+    def _bind(self) -> None:
+        """The kernel's handles on the plant's MjModel and MjData (addresses, views of their arrays):
+        made again where a snapshot restores the plant (host/snapshot.py: another MjData)."""
+        m, d = self.plant.m, self.plant.d
+        if self.gate:
+            self.gate.m, self.gate.d = m, d
+        self._gate = (True, *self.gate.arrays()) if self.gate else (False, *Gate.none())
+        self.md = (m._address, d._address)
+        self.views = (d.qpos, d.qvel, d.ctrl, d.qfrc_applied, d.xfrc_applied, d.xpos)
+
+    def __getstate__(self) -> dict:
+        return {**self.__dict__, "md": None, "views": None, "_gate": None}  # this process's pointers: _bind
+
     def open(self) -> None:
         """Every pair back to its own margin: before Python collides the model itself (mj_forward)."""
         if self.gate:
@@ -184,6 +195,8 @@ class Stepper:
         """Steps from s while within the limits (`steps`; `fw`: the firmware's, WAKE … USB_FAULT,
         none: no firmware), up to the end of a step a callback ran in: -> the step reached
         (`wake`: the firmware's as it left it)."""
+        if self.md is None:
+            self._bind()
         p, b, C, L = self.plant, self.bank, self.C, self.L
         C[S], C[S_STOP], C[S_POST] = s, s_stop, s_post
         L[PRE], L[END], L[POST], L[READY] = pre, end, post, ready
