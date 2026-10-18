@@ -136,7 +136,7 @@ FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton�
 
 | 層 | 內容 | 對參考 |
 |---|---|---|
-| 驅動器（`balance/kernel.py`、`bank.py`） | 六顆 Drive + 伺服改成陣列（`DriveBank`；`DriveView` 保留 Drive 的全部介面）；同樣的 IEEE 運算、同樣的順序（Python 的 min／max 語意照抄），參數照 `servo.py` 從 `servo.json` 讀，`Drive` 自己推出的延遲（clocked 的 dead、0x9D 的 lag）向一顆參考 `Drive` 取 | 逐位相同（`tests/test_bank.py`：每種幀的隨機 fuzz、bench 案例重跑） |
+| 驅動器（`balance/kernel.py`、`bank.py`） | 六顆 Drive + 伺服改成陣列（`DriveBank`；`DriveView` 保留 Drive 的全部介面）；同樣的 IEEE 運算、同樣的順序（Python 的 min／max 語意照抄），參數照 `servo.py` 從 `servo.json` 讀（`kernel.pack`：擬合值加 dq 上限的加速／煞車表，查表與 `servo.ceiling` 同一套運算；`tests/test_stepper.py` 驗 24 V 表與 bench 的 P/\|ω\| 兩條路），`Drive` 自己推出的延遲（clocked 的 dead、0x9D 的 lag）向一顆參考 `Drive` 取 | 逐位相同（`tests/test_bank.py`：每種幀的隨機 fuzz、bench 案例重跑） |
 | plant 步（`balance/stepper.py`） | 讀曲柄、驅動器、被動軸、阻力、`mj_applyFT`、`mj_step` 在同一個 nogil 函式（MuJoCo 的 C 函式經 llvmlite 載入同一份 libmujoco、numba `ExternalFunction` 直接呼叫）；非 F5 幀的 Python callback 由核心交回，同一步從那顆驅動器接續 | 逐位相同（`tests/test_stepper.py`） |
 | 批次（`host/runner.py` `_idle`） | 主機 tick、事件、USB、韌體、讀取時槽、相機都沒到期的步一次交給核心；每個門檻照原本那個檢查的比較式 | 即時 session 逐位相同（`tests/test_live_parity.py`：qpos、qvel、act、warmstart、驅動器、韌體、frame） |
 | CAN 上的 F5（`balance/canbank.py`） | 三條匯流排改成陣列，F5 幀是資料，韌體沒事時核心自己送達（照 `_events` 的比較式，送達後更新 wake）；其他幀仍是 callback | 同上 |
