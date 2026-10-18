@@ -236,3 +236,4 @@
 | 258 | ![](258-desktop-unchanged.jpg) | 桌面 1440×900：版面與改版前相同（無 ⋯、無 sheet；body.phone 只在 (max-width: 640px), (max-height: 520px) 生效） |
 | 259 | ![](259-machine-sim-sway-torque.png) | `npm run sim -- sway:rate=800,skew=1` 改走 `mech/sim.py`（主機腳本跑在模擬機器上：MuJoCo plant、時脈化驅動器、G474、USB；felix 1653823），每 1 ms 的轉矩包絡（逐 plant 步讀）：抖動到 ±0.3 N·m、峰值碰到 0.38 上限，JS 剛體模型同情境 0.140。拆解（mechanics.md §4 第 2 點）：驅動器 0.995 ms tick 對 1.25 ms F5 的拍頻 + USB 抖動；把兩者拿掉，plant 與 JS 的誤差同到 1 %、峰值轉矩 2 %（sway）／9 %（fast） |
 | 260 | ![](260-machine-sim-fast-torque.png) | 同上，fast（z 15 mm、roll 8°、3 Hz）：抖動整段頂到 ±0.38 N·m（驅動負載 1.0），姿態誤差最大 2.02 mm（JS 1.18） |
+| 261 | ![](261-felix-move-from-collapse-merged.jpg) | 816f47a（move-fix + 手機版面 + step-kernel 合併後部署 felix）：冷開機塌在 z −50.3，Enable → Move → Home → Go：arrived，T 545 ms，碰撞檢查 clearance > margin everywhere；頂欄 1.0×（max 2.4×，felix 同時跑測試套件） |
