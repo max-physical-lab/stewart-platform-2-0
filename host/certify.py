@@ -66,7 +66,7 @@ class Walks:
 
     def __init__(self, signature: str):
         from .safety import Safety  # in the worker only: its collider, its kernels compiled
-        self.safety = Safety(signature)
+        self.safety = Safety(signature, walks=True)
 
     def move(self, call, start, target) -> list:
         return self.safety.move(np.asarray(start, float), np.asarray(target, float), call.cancelled, call.progress)
