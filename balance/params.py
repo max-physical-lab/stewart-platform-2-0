@@ -4,7 +4,7 @@ The gearbox spins the rotor, pulleys and belts; seen from the crank they are
 one inertia, reflected through the stage losses (mech/model.py gearbox, the
 port of web/sim/params.js mechModel; tests pin the two equal):
     τ_crank = η·N·(τ_m − J·N·q̈)
-Densities and the stage efficiency come from web/sim/materials.json, the
+Densities and the stage efficiency come from twin/materials.json, the
 rotor inertia J0 from servo.json (the torque ceiling is J0·A_MAX).
 """
 

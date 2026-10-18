@@ -9,7 +9,7 @@ ring rides the body across the joint (CHILD). All are enclosed by their
 housings, so they do not collide (as the gearbox internals).
 
 Mass: the vendor model (outer, inner, cage incl. balls and shields) at the
-`bearing` density of web/sim/materials.json weighs the datasheet 12 g; the
+`bearing` density of twin/materials.json weighs the datasheet 12 g; the
 build refuses a model that does not (another file would need its own).
 """
 

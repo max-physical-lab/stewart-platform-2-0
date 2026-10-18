@@ -1,6 +1,0 @@
-{
-  "doc": "Materials of the moving parts, one source for both physics models: web/sim/params.js (JS sim) and twin/mass.py (MuJoCo). Densities in g/cm³, keyed by the catalog finish; nothing in the CAD says what a part is made of. ASSUMED until parts are weighed (docs/mechanics.md §6). matte = printed PLA at the parts' 50 % infill (walls and skins are denser: weigh a part to get the effective fill); rod = the rods and crank shafts taken as aluminium; belt = GT2 polyurethane/neoprene with glass cords; bearing = the 608ZZ vendor model (cad/608zz.step, 2175.5 mm³ with the balls, cage and shields as one solid) at the density that weighs the datasheet 12 g (twin/bearings.py checks it).",
-  "print": { "density": 1.24, "fill": 0.5 },
-  "density": { "metal": 7.85, "rod": 2.7, "clear": 1.19, "belt": 1.2, "bearing": 5.516 },
-  "stage_efficiency": 0.95
-}

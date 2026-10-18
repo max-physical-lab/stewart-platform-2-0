@@ -3,7 +3,7 @@
 // ASSUMED    = typical values, not yet measured on this hardware: every one
 //              has an experiment in docs/mechanics.md that replaces it.
 import { combine, meshProps } from './massprops.js';
-import materials from './materials.json' with { type: 'json' }; // shared with twin/mass.py
+import materials from '../../twin/materials.json' with { type: 'json' }; // twin/mass.py's
 
 const KG_M3 = 1000; // per g/cm³
 export const PRINT = { density: materials.print.density * KG_M3, fill: materials.print.fill };

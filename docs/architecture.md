@@ -18,7 +18,7 @@ cad/simplified.step ──(Shapr3D 匯出, AP242)   cad/camera.step（配件，�
    │  twin/camera.py       相機針孔位姿 + 規格 FOV + 經壓克力折射的視野（rig.json `camera`）
    │  twin/glb.py          OCCT BRepMesh + RWGltf_CafWriter → 一個 GLB，一個 node 對一個 part id
    │  twin/home.py         每腿 home 關節角（web/kin home 分支的移植，測試釘住兩邊相等）
-   │  twin/mass.py         OCCT 體積積分 × 材料密度（web/sim/materials.json，與 JS 模擬共用）→ 質量/質心/慣量（佔位值見 simulation.md）
+   │  twin/mass.py         OCCT 體積積分 × 材料密度（twin/materials.json，與 mech/model.py 共用）→ 質量/質心/慣量（佔位值見 simulation.md）
    │  twin/mjcf.py         MuJoCo 模型：每腿 6R 鏈 + 頂座 weld、home 佈局、STL 網格、eye 相機（docs/simulation.md）
    ▼  twin/build.py        全部算完才寫檔（失敗不會留下 id 不一致的資產）；MJCF 先在暫存目錄編譯並驗閉合
 web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生成物，gitignored，`npm run build`；`host/server.py` 伺服 web/（no-cache）與 /ws（即時模擬機器）、/runs/（錄製）、/api/（頁面的幾何問題：`host/inspect.py`）
@@ -76,7 +76,7 @@ mech/（Python）
 | 頂板成對方位 | `rig.json` 的 `platform.pairs`（由 CAD 頂板量出） | JS 不寫死；`variant.mjs` 讀它 |
 | 齒輪箱 | `cad/full_gearbox.step`（使用者的設計圖） | 齒數、比、軸、軸承都由它量；`rig.json` 的 `gearbox` 與 `legs[i].drive` |
 | 伺服模型 | `web/assets/servo.json`（`npm run servo`，資料來自 `bench/results/`） | 生成物；JS（`web/sim/servo.js`）和 Python（`mech/servo_fit.py`）同一組方程，測試比對到 1e-9 |
-| 密度、效率 | `web/sim/materials.json`（JS `params.js` 與 Python `twin/mass.py`、`balance/params.py` 都讀它） | **假設值**（列印件填充 0.5）；要換成量測值見 `docs/mechanics.md` §6 |
+| 密度、效率 | `twin/materials.json`（`twin/mass.py`、`mech/model.py`（連帶 `balance/params.py`）都讀它；JS `params.js` 移除前也讀） | **假設值**（列印件填充 0.5）；要換成量測值見 `docs/mechanics.md` §6 |
 | 轉子慣量 J0 | `web/assets/servo.json` 的 `fixed.j0` = `params.js` `ASSUMED.rotorInertia`（測試核對相等） | 實測值，範圍 80–165 g·cm² |
 | 關節極限 | `web/assets/joint_limits.json`（`npm run limits`） | 生成物。`table` 只依腿部 CAD（`legSignature`）；`partners`（A、R3 的夥伴範圍，在 `CLEAR` 間隙下掃）還依頂板（零件、home、中心）、頂座鎖合位置與每個參與碰撞零件的 id、名稱、體積、形心、包圍盒（`partnerSignature`）。不符就拒用；設計變體不傳 catalog，夥伴對回到網格 |
 | 動作空間的定義 | `web/motion/`（`CLEAR` = 1.5 mm 在 `kinematic.js`，`design/evaluate.mjs` 轉出；操作誤差 `ERR` {e 1.5 mm, ρ 150} 在 `error.js`，待使用者定） | 判定的定義；主機、資產與 CLI 用它的 Python 實作 `space/`（同常數，對 JS 有閘：`space/parity.py`），設計研究用 JS（頁面的碰撞與熱圖問主機） |

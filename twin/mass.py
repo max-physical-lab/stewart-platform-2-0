@@ -1,6 +1,6 @@
 """Mass properties: OCCT volume integrals per solid × a density by material.
 
-Materials come from the catalog finish via web/sim/materials.json, the
+Materials come from the catalog finish via twin/materials.json, the
 file the JS sim (web/sim/params.js) reads too: both physics models weigh the
 same machine. Only moving parts are weighed (the frame is the world); drive
 parts (motor, gearbox) have no density there and fail loudly. Every density is
@@ -19,7 +19,7 @@ import numpy as np
 from OCP.BRepGProp import BRepGProp
 from OCP.GProp import GProp_GProps
 
-MATERIALS = json.loads((Path(__file__).resolve().parent.parent / "web" / "sim" / "materials.json").read_text())
+MATERIALS = json.loads((Path(__file__).resolve().parent / "materials.json").read_text())
 DENSITY = {"matte": MATERIALS["print"]["density"] * MATERIALS["print"]["fill"],  # g/cm³ by finish
            **MATERIALS["density"]}
 G_CM3_TO_KG_MM3 = 1e-6

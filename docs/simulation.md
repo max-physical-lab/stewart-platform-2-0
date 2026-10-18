@@ -1,6 +1,6 @@
 # 物理模型（MuJoCo）
 
-`npm run build` 會一併產生 `web/assets/stewart.xml` 和 `web/assets/meshes/*.stl`，跟 `rig.json` 出自同一份 CAD。build 前會先在暫存目錄編譯模型，並確認 qpos0 時六個迴路都閉合（< 1e-6 mm），通過才寫檔。生成器是 `twin/mjcf.py`；每腿 home 時的關節角由 `twin/home.py` 算，質量由 `twin/mass.py` 算（密度與 JS 模擬共用 `web/sim/materials.json`）。球平衡用的 plant 在 `balance/`，見文末。
+`npm run build` 會一併產生 `web/assets/stewart.xml` 和 `web/assets/meshes/*.stl`，跟 `rig.json` 出自同一份 CAD。build 前會先在暫存目錄編譯模型，並確認 qpos0 時六個迴路都閉合（< 1e-6 mm），通過才寫檔。生成器是 `twin/mjcf.py`；每腿 home 時的關節角由 `twin/home.py` 算，質量由 `twin/mass.py` 算（密度與 JS 模擬共用 `twin/materials.json`）。球平衡用的 plant 在 `balance/`，見文末。
 
 ## 拓撲
 
@@ -46,7 +46,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 
 | 項目 | 現況 | 補齊條件 |
 |---|---|---|
-| 質量 | OCCT 體積 × `web/sim/materials.json` 的密度（JS 模擬讀同一份檔，`tests/test_balance_parts.py` 比對兩邊每個剛體 < 0.5 %）。列印件 = PLA 1.24 × 填充 0.5（零件的 infill；牆與上下層更密，實際等效密度偏高，要秤一個零件校正）；rod 與曲柄軸假設是鋁；608ZZ 軸承每顆 12 g（規格值）。目前結果：crank 42.2 g、crank_yoke 54.0 g、rod(+rod_yoke) 68.8 g、plate(+mounts+forks) 637.7 g，運動部件合計 1627.9 g（其中軸承 720 g） | 實秤零件後修改 `materials.json` |
+| 質量 | OCCT 體積 × `twin/materials.json` 的密度（剛體模型 `mech/model.py` 讀同一份檔，`tests/test_balance_parts.py` 比對兩邊每個剛體 < 0.5 %）。列印件 = PLA 1.24 × 填充 0.5（零件的 infill；牆與上下層更密，實際等效密度偏高，要秤一個零件校正）；rod 與曲柄軸假設是鋁；608ZZ 軸承每顆 12 g（規格值）。目前結果：crank 42.2 g、crank_yoke 54.0 g、rod(+rod_yoke) 68.8 g、plate(+mounts+forks) 637.7 g，運動部件合計 1627.9 g（其中軸承 720 g） | 實秤零件後修改 `materials.json` |
 | 不在 CAD 裡的東西 | 頂座螺栓、線材。608ZZ 軸承已由 build 裝入（`twin/bearings.py`：每腿 10 顆，[`process/128`](process/128-bearings-lower-joint.jpg)、[`129`](process/129-bearings-upper-joint.jpg)） | 秤重或查規格 |
 | 致動器 | `stewart.xml` 本身仍是曲柄端的理想位置伺服（kp 30、kv 0.5，供 `test_mjcf` 驗運動學）；`balance/plant.py` 載入時換成擬合的 SERVO42D（`balance/servo.py`，與 `web/sim/servo.js` 逐步相同）＋ 1:16 皮帶（gear = η·N） | 馬達型號定案（42D / 42ES）後重新擬合 |
 | 反射慣量 | plant 把轉子、皮帶輪、皮帶的 N²·J 當 crank 關節的 armature（`balance/params.py`，與 JS `driveInertia` 位元相同：3.10e-3 kg·m²） | J0 實測（`docs/mechanics.md` §6） |

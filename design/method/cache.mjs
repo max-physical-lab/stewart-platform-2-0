@@ -18,7 +18,7 @@ export const SOURCES = [
   'web/collide/probe.js', 'web/collide/drift.js', 'web/motion/error.js',
   'web/motion/kinematic.js', 'web/kin/leg.js', 'web/kin/math.js',
   'web/kin/placement.js', 'web/kin/platform.js', 'web/sim/dynamics.js', 'web/sim/linalg.js', 'web/sim/massprops.js',
-  'web/sim/params.js', 'web/sim/materials.json', 'design/evaluate.mjs', 'design/fullmodel.mjs', 'design/variant.mjs', 'design/scene.mjs',
+  'web/sim/params.js', 'twin/materials.json', 'design/evaluate.mjs', 'design/fullmodel.mjs', 'design/variant.mjs', 'design/scene.mjs',
   'design/method/worker.mjs', 'design/method/evaluator.mjs', 'design/method/ops.mjs', 'design/method/legops.mjs',
   'design/method/rays.mjs', 'design/method/sphere.mjs', 'design/method/pairs.mjs', 'package-lock.json',
 ];

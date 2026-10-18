@@ -14,7 +14,7 @@
 | 轉向 | 兩級皆開口帶 → 馬達、中間軸、曲柄**同向** | 拓撲 |
 | 輸出 | 與馬達同軸（軸 A）；輸出輪由 35×47 軸承（在底座）和 15×24 軸承支撐，**15×24 套在馬達輪的輪轂上** → 曲柄的懸臂負載有一部分經馬達輪傳到馬達軸（目視確認，[45](process/45-output-bearing-on-motor-pulley.jpg)） | 量測 + 目視 |
 | 底座 | 與簡化 CAD 的 `drive/motor_block` 同一個實體（主慣量差 < 0.3 %、配準殘差 0.017 mm）；**奇數腿是鏡像件**，齒輪箱整組鏡像安裝 | 量測 |
-| 轉動件慣量 | 馬達輪 7.1e-8、中間軸 5.7e-6、輸出輪 6.8e-6 kg·m²（PLA 50 % 填充，`web/sim/materials.json`，**假設**） | CAD 體積 × 假設密度 |
+| 轉動件慣量 | 馬達輪 7.1e-8、中間軸 5.7e-6、輸出輪 6.8e-6 kg·m²（PLA 50 % 填充，`twin/materials.json`，**假設**） | CAD 體積 × 假設密度 |
 
 twin 中六組齒輪箱完整安裝（`twin/drive.py`）；viewer 依曲柄角帶動馬達輪（16×）和中間軸（4×），實測轉角誤差 < 1e-12°（[42](process/42-gearbox-leg0-power-path.jpg)、[43](process/43-gearbox-leg1-mirrored-axial.jpg)）。
 

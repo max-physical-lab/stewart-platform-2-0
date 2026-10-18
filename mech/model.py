@@ -2,7 +2,7 @@
 
 Every moving body's {m kg, c mm, I kg·mm² about c} from the twin's meshes
 (model.glb, as the JS reads them: float32 vertices), each part weighed by its
-catalog finish (web/sim/materials.json, shared with twin/mass.py), and the
+catalog finish (twin/materials.json, shared with twin/mass.py), and the
 drive's rotating groups reflected onto the crank. Values marked ASSUMED are
 typical, not measured on this hardware (docs/mechanics.md §6 has the
 experiment that replaces each). tests/test_mech_dynamics.py pins this to the JS.

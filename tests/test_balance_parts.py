@@ -83,7 +83,7 @@ def test_drive_matches_js(rig_json, mech):
 
 
 def test_mjcf_masses_match_js(mjcf_path, mech):
-    # both weigh the same parts at web/sim/materials.json; the JS from meshes,
+    # both weigh the same parts at twin/materials.json; the JS from meshes,
     # MuJoCo from exact B-rep volumes; every leg body is a body of the MJCF
     m = mujoco.MjModel.from_xml_path(str(mjcf_path))
     names = mech["bodies"]
