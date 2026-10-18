@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from space.jsjson import number
+from space.jsjson import hypot, number
 from space.scene import Mesh
 
 from .frame import frame_follows
@@ -202,7 +202,7 @@ def base_layout(rig: dict) -> dict:
                 mate = j
         pair = float(np.arctan2(np.sin(A[i]) + np.sin(A[mate]), np.cos(A[i]) + np.cos(A[mate])))
         legs.append({"pair": pair, "side": float(np.sign(wrap(A[i] - pair))),
-                     "gamma": abs(wrap(A[i] - pair)) / DEG, "rho": float(np.hypot(x[0], x[1]))})
+                     "gamma": abs(wrap(A[i] - pair)) / DEG, "rho": hypot(x[0], x[1])})
     g0, r0 = legs[0]["gamma"], legs[0]["rho"]
     if any(abs(m["gamma"] - g0) > 1e-6 or abs(m["rho"] - r0) > 1e-6 for m in legs):
         raise ValueError("legs disagree on the base layout")
