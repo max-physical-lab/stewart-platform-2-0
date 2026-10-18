@@ -22,7 +22,7 @@ cad/simplified.step ──(Shapr3D 匯出, AP242)   cad/camera.step（配件，�
    │  twin/mjcf.py         MuJoCo 模型：每腿 6R 鏈 + 頂座 weld、home 佈局、STL 網格、eye 相機（docs/simulation.md）
    ▼  twin/build.py        全部算完才寫檔（失敗不會留下 id 不一致的資產）；MJCF 先在暫存目錄編譯並驗閉合
 web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生成物，gitignored，`npm run build`；`host/server.py` 伺服 web/（no-cache）與 /ws（即時模擬機器）、/runs/（錄製）、/api/（頁面的幾何問題：`host/inspect.py`）
-   │  npm run space：python -m space limits → joint_limits.json · python -m space space → motion_space.json · twin/constrain.py → stewart.xml 加上 range、ctrlrange · balance/envelope.py → motion_space.json 的 home.balance · balance/contacts.py → stewart.xml 加上接觸代理對（放開測試選出）
+   │  npm run space：python -m space limits → joint_limits.json · python -m space clearance → clearance.npz · python -m space space → motion_space.json · twin/constrain.py → stewart.xml 加上 range、ctrlrange · balance/envelope.py → motion_space.json 的 home.balance · balance/contacts.py → stewart.xml 加上接觸代理對（放開測試選出）
    │
    ▼  web/（three.js r160，importmap 走 CDN，沒有 bundler）
    boot.js     三頁共用：載入資產（model/catalog/rig + 選用的 motion_space，給曲柄圖的極限），組裝 viewer/parts/kin/inspect/sim
@@ -77,6 +77,7 @@ mech/（Python）
 | 密度、效率 | `web/sim/materials.json`（JS `params.js` 與 Python `twin/mass.py`、`balance/params.py` 都讀它） | **假設值**（列印件填充 0.5）；要換成量測值見 `docs/mechanics.md` §6 |
 | 轉子慣量 J0 | `web/assets/servo.json` 的 `fixed.j0` = `params.js` `ASSUMED.rotorInertia`（測試核對相等） | 實測值，範圍 80–165 g·cm² |
 | 關節極限 | `web/assets/joint_limits.json`（`npm run limits`） | 生成物。`table` 只依腿部 CAD（`legSignature`）；`partners`（A、R3 的夥伴範圍，在 `CLEAR` 間隙下掃）還依頂板（零件、home、中心）、頂座鎖合位置與每個參與碰撞零件的 id、名稱、體積、形心、包圍盒（`partnerSignature`）。不符就拒用；設計變體不傳 catalog，夥伴對回到網格 |
+| 二維間隙表 | `web/assets/clearance.npz`（`npm run clearance`，`npm run space` 的第二步） | 生成物。每個相對自由度 2 的零件對（3507 對）一棵兩關節角的四分樹，葉子 CLEAR／SHORT；簽章 = `partnerSignature` + 建表規則（`VERSION`、`DEPTH`、`OUTER`）+ margin，不符或沒有檔就不用（只少一種證明，不會較不安全）。見〈二維間隙表〉 |
 | 動作空間的定義 | `web/motion/`（`CLEAR` = 1.5 mm 在 `kinematic.js`，`design/evaluate.mjs` 轉出；操作誤差 `ERR` {e 1.5 mm, ρ 150} 在 `error.js`，待使用者定） | 判定的定義；主機、資產與 CLI 用它的 Python 實作 `space/`（同常數，對 JS 有閘：`space/parity.py`），設計研究用 JS（頁面的碰撞與熱圖問主機） |
 | 動作空間的極值 | `web/assets/motion_space.json`（`npm run space`） | 生成物：各軸極值（其他五軸自由；任何一題認證到的最遠姿態，記下是哪一題找到的）與那個姿態、擋住那一題的約束；每腿曲柄包絡（每題認證姿態與隨機樹節點上的曲柄角，再取機器對稱（CAD 有的才算，至多 6 個，記在 `symmetries`）的像的聯集，± 10°：等價腿因此同一個範圍；MJCF ctrlrange，伺服軟限位，不准比可行的命令窄，不是可行判定；`space/symmetry.py`、`space/reseed.py`）；`home`（停靠姿態、錐、面積、擋住最窄方向的約束、每個 z0 的錐）；`home.balance`（`balance/envelope.py`：每顆球繞自己的樞軸平衡時，在 home 認證到的傾斜上限，連同樞軸高度：消費端先比對樞軸再用上限；方向 `push` 是推球的方位角，不是 `home.worst.phi` 的 (roll, pitch) 方位角）；`spaceSignature`（整組 + 兩張表 + `CLEAR` + 操作誤差 e、ρ + 搜尋版本 `SEARCH`），過期由 `tests/space.test.mjs` 擋 |
 
@@ -120,8 +121,10 @@ mech/（Python）
 |---|---|---|
 | 0 | 頂座 ↔ 頂座（鎖在頂板上） | 鎖合位置算一次（`probe`）；`check` 照舊帶著報告 |
 | 1 | 相鄰剛體（關節表）；夥伴：曲柄 ↔ 任何靜止件（A）、叉 ↔ 頂板或任何頂座（R3） | 一維表（`joint_limits.json`）：只有一個關節能動它們，擺位只依那個角（`tests/space.test.mjs` 逐姿態核對） |
+| 2 | 同腿隔一個關節、crank_yoke ↔ 機架、rod_yoke ↔ 頂板與頂座、跨腿曲柄（經 S）、跨腿叉（經 P） | 二維間隙表（`clearance.npz`，FAST 證明的第一步；不過才走網格） |
 | ≥ 2 | 其餘 | 網格 `probe`：布林、遇到第一個就停、上次的肇事對先測；非同腿用 `closestPointToGeometry(min = max = margin)`，同腿用 `bvhcast`（共面或軸承區內的接觸不算） |
 
+- **二維間隙表（`space/clearance.py`、`space/cleartables.py`、`space/nbclear.py`）**：相對自由度 2 的零件對，k 在 i 座標下的擺位是 C0·Sa(σa·qa)·C1·Sb(σb·qb)·C2（兩個關節繞 CAD 軸的螺旋，夾在常數之間：從各自的錨（S：機架；P：頂板，頂座鎖上）讀出鏈、消掉共同因子；`tests/test_clearance.py` 在 13 個姿態對 3507 對逐一核對到 1e-12）。半寬 h（rad）的格子，k 的任一點相對 i 最多移動 h·Lb（轉 b：到 b 軸的距離）加 h·(La + h·Lb)（轉 a：轉過 b 之後到 a 軸的距離），網格距離對點的移動 1-Lipschitz，所以格子中心兩件相距 ≥ base + 損失（coal 布林查詢，security margin）就整格 CLEAR。四分樹蓋 [−π, π)² 的兩個角：可達盒（4000 個 IK 取樣 ±(100, 100, 100 mm, 45°, 45°, 60°) 的關節範圍，各外擴 5°）內細到 `DEPTH` 12（0.088°），盒外到 `OUTER` 5；損失 > 4 mm 的格子只用兩件的包圍球（coal 在大 margin 上一次 ~10 ms），中心與四角都短於 base 的格子停（猜測：留成 SHORT 只是回到網格）；四個同類葉子合併。查詢：關節在球上的擺動 dq（`space/error.py` slack，關節表同一個量）圍出的盒子碰到的每片葉子都 CLEAR 才放行，跨 ±π 縫或 NaN 不放行；表的 base 比查詢的大才用（margin 不同就不用）。它在 `nbprobe.first` 每對的最前面，所以網格測試（`probe._open`）也有：FAST 放行 ⇒ 網格放行照舊由構造成立，判定只依姿態（表是常數）。建表（oscar 2 workers、load 20–90）：3507 張、1,068,471 個節點、8.7 M 次布林查詢、17 min，檔 755 KB（壓縮）。效果（home，oscar 有負載，取 60 次最小）：一次 FAST 探針的 kernel 4.4 → 1.1 ms；剩下的是相對自由度 3、4 的對（同腿 motor_block × rod/end_plate，A、Rc、R1；跨腿 rod_yoke 夾板，兩腿的 R2、R3），三、四維表的邊界是曲面／體積，細到有用的解析度建不起來。
 - 成本（80 個隨機姿態，同一姿態交錯量測；兩次都在其他 session 的負載下）：`check`（帶關節表）中位數 45.3 → `probe` 12.8 ms（load 15–20，3.5×；p90 90.9 → 17.9 ms），105 → 21.6 ms（load 30–40，4.9×）。不帶關節表的 `check` 238 ms：相鄰剛體在軸承區內的接觸要逐三角面算完。`tests/space.test.mjs` 在 120 個姿態（含違規）核對 `probe` ≡ `check`，其中前 40 個再核對 `space.check` ≡ `evaluate.violation`。頁面的檢視不在這裡：由主機的 Python 碰撞器回答（`space/report.py`，見「頁面的幾何問題」）。
 - `walk`/`segment(P, to)`：先找運動學的根（2 mm / 1° 前進 + 二分；在 reach / branch 根往內退 0.01，讓 `dynamics.js` 的差分可解），再在它之內用網格驗證：每步讓每個移動零件的包圍球位移 ≤ `step` = margin / 2（|Δc| + ρ·θ；步長這麼短時擺位視為單調變化）。兩件每步最多靠近 margin，兩個取樣點都清出 margin 時，中間至少還有 margin / 2：要求間隙的零件對在取樣點之間**不會接觸**，但間隙可能短暫低於 margin（最低 margin / 2）。只要求不接觸的同腿零件，壁厚 < 2·step 才可能被跳過。第一個違規二分到 0.01 mm / 0.005°；步長縮到容差以下零件仍移動超過 `step` 時以 `singular` 停下。回傳 `{pose, u, stop}`，P 停在最後可行的姿態；generator 中途被丟棄時 P 回到起點。夥伴範圍掃描的角步長也依同一原則：轉動零件最遠點每步移動 ≤ margin。
 - `slice(P, axis, sign)`：沿一軸的連通可行區間，三個 pass：運動學 → 網格 4 mm 步 → 網格 `step`（認證）；generator，每個 pass 結束 yield 一次，網格 pass 中逐步 yield（分時用）。

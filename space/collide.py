@@ -47,7 +47,7 @@ def _bvh(V: np.ndarray, F: np.ndarray):
 
 class Collider:
     def __init__(self, scene: Scene, zone: dict = ZONE):
-        rig, self.rig, self.zone = scene.rig, scene.rig, zone
+        rig, self.rig, self.zone, self.catalog = scene.rig, scene.rig, zone, scene.catalog
         classify, place = classifier(rig), Placement(rig)
         self.placement = place
         self.parts = []
