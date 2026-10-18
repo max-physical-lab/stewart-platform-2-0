@@ -8,8 +8,10 @@ polyline from the level pose at o tilts toward φ (rotation about the pose's
 origin; (roll, pitch) = envelope.tilt(θ, φ − ψ): φ is the azimuth of
 gravity's pull in the plate frame, what the ball feels (the world normal's
 azimuth differs by 0.6° at 12°, 7.6° at 40°); yaw adds ψ to it) through the machine's motion space (twin/space.py: certified, the
-operational error included), reset and forgotten before each walk (its
-verdict near the boundary still moves ±0.2° with its chords: CLAUDE.md).
+operational error included; a verdict is the walk's own, never earlier
+walks': space/probe.py), reset before each walk (its verdict near the
+boundary moves ±0.2° with its chords). The directions spread over worker
+processes (coal holds the GIL), one Space each, sized by space/cores.py.
 The winner is walked again at STEP_FINE (`theta`; the search's own
 STEP walk is `theta_search`, ±0.2° apart by the chords); `converged` is
 False when MAX_WALKS stopped the ascent first (then θ is a lower bound, as
@@ -35,8 +37,8 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import queue
-from concurrent.futures import ThreadPoolExecutor
+import multiprocessing as mp
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -47,7 +49,7 @@ from balance.envelope import lean, tilt
 from balance.kin import pose_rotation
 from balance.plant import Plant
 from space.cores import count, workers
-from twin.space import Space, own_server
+from twin.space import Space, current_signature
 
 from .flight import G
 from .machine import assets, speed_cap
@@ -68,7 +70,6 @@ def pose_at(home, phi: float, o, theta: float) -> np.ndarray:
 def walk(space: Space, home, phi: float, o, step: float = STEP) -> tuple[float, dict | None]:
     """θ reached toward φ at offset o (0 if the level pose at o is not reachable) and the stop."""
     space.reset()
-    space.forget()
     w = space.segment(home)
     if w.stop:
         raise RuntimeError(f"home unreachable: {w.stop['text']}")
@@ -134,7 +135,6 @@ def authority(home, space: Space) -> dict:
     for axis, name in ((0, "x"), (1, "y"), (2, "z")):
         for sign in (-1, 1):
             space.reset()
-            space.forget()
             if space.segment(home).stop:
                 raise RuntimeError("home unreachable")
             stroke[f"{'-+'[sign > 0]}{name}"] = space.slice(axis, sign)["certify"]["value"] - home[axis]
@@ -156,6 +156,21 @@ def extras(home, phis, space: Space) -> dict:
             "balance_cap": {n: v["cap"] for n, v in assets()[1]["home"]["balance"]["balls"].items()}}
 
 
+_space: Space | None = None  # a worker process's own (balance/envelope.py)
+
+
+def _start(signature: str) -> None:
+    global _space
+    _space = Space()
+    if _space.signature != signature:
+        raise SystemExit(f"motion_space.json is of another motion space ({signature} vs {_space.signature})")
+
+
+def _ascend(job):
+    home, phi = job
+    return ascend(_space, home, phi)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dirs", type=int, default=24)
@@ -173,25 +188,13 @@ def main() -> None:
         (out / "tilt.json").write_text(json.dumps(res, indent=1))
         print(json.dumps({k: res[k] for k in ("authority", "rate_deg_s")}))
         return
-    servers = [own_server() for _ in range(a.workers)]
-    free: queue.SimpleQueue = queue.SimpleQueue()
-    for s in servers:
-        free.put(Space(s))
-
-    def job(phi):  # one walk per space at a time
-        space = free.get()
-        try:
-            return ascend(space, home, phi)
-        finally:
-            free.put(space)
-
-    try:
-        with ThreadPoolExecutor(a.workers) as ex:
-            rows = list(ex.map(job, phis))
-        res = {"home": home, "rows": rows, **extras(home, phis, free.get())}
-    finally:
-        for s in servers:
-            s.close()
+    signature = assets()[1]["signature"]
+    if current_signature() != signature:  # here, cheaply: in a worker it only breaks the pool
+        raise SystemExit(f"motion_space.json is of another motion space than the assets' "
+                         f"({signature} vs {current_signature()}): run `npm run space`")
+    with ProcessPoolExecutor(a.workers, mp.get_context("spawn"), initializer=_start, initargs=(signature,)) as ex:
+        rows = list(ex.map(_ascend, [(home, p) for p in phis]))
+    res = {"home": home, "rows": rows, **extras(home, phis, Space())}
     out.mkdir(parents=True, exist_ok=True)
     (out / "tilt.json").write_text(json.dumps(res, indent=1))
     for r in rows:
