@@ -39,7 +39,7 @@ from .traj import G_MM, Path, ramp_time
 
 ROOT = FPath(__file__).resolve().parent.parent
 LAG = 0.00386  # s: the plate behind its setpoint (fit_lag, module doc)
-A_MAX = 30000.0  # mm/s²: planned heave acceleration (stroke(): within V(z), 500 mm/s tracked to 0.24 mm)
+A_MAX = 30000.0  # mm/s²: planned heave acceleration (stroke(): within V(z), 500 mm/s tracked to 0.23 mm)
 Z_STOP = -20.0  # mm: below this the plate is on the R1 stop (stroke(800, 15000) ended at −20.4)
 SETTLE = 0.25  # s holding the start pose before anything moves
 

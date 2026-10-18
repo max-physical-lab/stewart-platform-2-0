@@ -5,8 +5,9 @@
   golf ball's Cd falls to ~0.25 at high Re, raising its v_t ~1.4×).
 - (a) one velocity-matched dock from rest: zero impact only while the ball
   reaches the dock no faster than the plate can go, V(z), after the plate
-  itself got there: h ≤ V²/2g − V²/2A (A the plate's accel). With the
-  plant's V = 0.80 m/s, A = 30 m/s²: the crossover height.
+  itself got there: h ≤ V²/2g − c·V²/A, the plate's ramp to V covering
+  c·V²/A (c = 0.75: the planners' quintic ramp, peak accel A; 0.5 is the
+  bang-bang bound). With the plant's V = 0.80 m/s, A = 30 m/s²: the crossover height.
 - Impact force: impulse J = m(1+e)·v_rel; peak ≈ (π/2)·J/τ for a
   half-sine contact of duration τ, Hertzian: τ = τ_ref·(v_ref/v)^(1/5)
   (ASSUMED: golf 0.45 ms at 40 m/s on a rigid face, ping-pong 1.0 ms at
@@ -17,6 +18,9 @@
   circular plate under a central load over radius r0 (Roark): σ = 3P/(2πt²)·
   ((1+ν)·ln(a/r0) + 1); PMMA flexural strength ~70–100 MPa (ASSUMED, impact
   lower): the force, and the drop height, that stresses it to σ_allow.
+  ASSUMED: a continuous edge (the plate sits on discrete seats: the real
+  center stress is higher) and quasi-static (the plate's first mode, ~6 ms,
+  is slower than τ: the dynamic factor < 1, conservative).
 - Seeing it: the image diameter d = f·2r/range; detection needs d ≥ MIN_PX
   (observe.MIN_PX, ASSUMED); a ball falling at r off the camera axis moves across the image
   at f·v·r/Z² (blur per exposure), straight above it only grows.
@@ -37,7 +41,7 @@ from balance.ball import BALLS, Ball
 
 from .flight import G, crossing, drag_c, fly
 from .machine import assets, heave_table
-from .observe import MIN_PX, Onboard, crb, throws
+from .observe import MIN_PX, Onboard, crb
 
 HEIGHTS = [0.01, 0.02, 0.04, 0.1, 0.3, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0]  # m above the plate top
 TAU = {"golf": (0.45e-3, 40.0), "pingpong": (1.0e-3, 8.0)}  # (s, at m/s): contact time on a rigid face (ASSUMED)
@@ -57,9 +61,9 @@ def impact_speed(heights, ball: Ball) -> np.ndarray:
     return -crossing(t, p, v, 0.0)["v"][:, 2]
 
 
-def dock_ceiling(V: float, A: float) -> float:
+def dock_ceiling(V: float, A: float, c: float = 0.75) -> float:
     """m: the highest drop above the plate's start a single dock from rest catches without impact."""
-    return V ** 2 / (2 * G) - V ** 2 / (2 * A)
+    return V ** 2 / (2 * G) - c * V ** 2 / A
 
 
 def peak_force(ball: Ball, v_rel) -> np.ndarray:
@@ -90,18 +94,26 @@ def seen(ball: Ball, cam: Onboard, heights, offset: float = 0.05) -> dict:
             "radial_px_change_per_exposure": (cam.f * 2 * ball.radius * v * EXPOSURE / (cam.top - cam.eye[2]) ** 2).tolist()}
 
 
-def table(ball_name: str, lead: float = 0.085) -> dict:
+def drops(heights, top: float) -> dict:
+    """observe.throws-shaped states of balls at rest h m above the plate top, on the camera's axis."""
+    h = np.asarray(heights, float)
+    n = len(h)
+    return {"D": np.zeros(n), "alpha": np.full(n, 90.0), "speed": np.zeros(n), "v0": np.zeros((n, 3)),
+            "p0": np.column_stack([np.zeros(n), np.zeros(n), top + h])}
+
+
+def table(ball_name: str, lead: float = 0.085, pose_z: float = 85.0) -> dict:
+    """pose_z: where the plate waits (the oracle's z0)."""
     b = BALLS[ball_name]
     rig, _ = assets()
-    cam = Onboard.from_rig(rig)
+    cam = Onboard.from_rig(rig, pose_z_mm=pose_z)
     _, V = heave_table()
     vmax, A = V.max() / 1e3, 30.0
     v = impact_speed(HEIGHTS, b)
     rows = []
     P_allow = allowed_force()
     for h, vi in zip(HEIGHTS, v):
-        t = throws([1e-4], [45.0], h, cam.top, b)  # ~ a drop from rest h m above the top
-        r = crb(t, cam, b, cam.top, lead, t_max=12.0)
+        r = crb(drops([h], cam.top), cam, b, cam.top, lead, t_max=12.0)
         P = float(peak_force(b, max(vi - vmax, 0.0))) if vi > vmax else 0.0  # touch 1 at the plate's top speed
         rows.append({"h_m": h, "v_imp": float(vi), "latency_travel_m": float(vi * 0.02),
                      "frames_used": int(r["frames_used"][0]), "sd_t_ms": float(r["sd_t_ms"][0]),

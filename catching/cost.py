@@ -76,10 +76,12 @@ def measure(n: int = 4096, reps: int = 200) -> dict:
 
     tf, bf, vf = free_fall(100.0, 0.0, ball)
     oracle.meet = counted
-    t0 = time.perf_counter()
-    oracle.replan(Path(85.0, 0.0).cruise(0.005), tf, 85.0 + bf, vf, ball, [])
-    replan_s = time.perf_counter() - t0
-    oracle.meet = meet
+    try:
+        t0 = time.perf_counter()
+        oracle.replan(Path(85.0, 0.0).cruise(0.005), tf, 85.0 + bf, vf, ball, [])
+        replan_s = time.perf_counter() - t0
+    finally:
+        oracle.meet = meet
 
     p = Plant("golf")
     p.place_ball((0, 0), 0.0)
