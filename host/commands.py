@@ -28,7 +28,7 @@ def apply(live, msg: dict, page=None) -> None:
             return
         if live.motion.plan is not None:  # a move still running under the stream: certified from where it is
             live.safety.start(h.setpoint)
-        live.motion.stream(live.safety.stream(as_pose(msg["pose"])))  # as far as the space lets it
+        streamed(live, live.safety.stream(as_pose(msg["pose"])))  # as far as the space lets it (maybe later)
         live.target_by = page
     elif kind == "move":
         if live.mode != "move":
@@ -60,6 +60,21 @@ def apply(live, msg: dict, page=None) -> None:
         live._sim(msg)
     else:
         raise ValueError(f"unknown command {kind!r}")
+
+
+def streamed(live, pose) -> None:
+    """A certified stream pose (None: not back yet, host/gate.py) to the host, while it streams."""
+    if pose is not None and live.mode == "stream" and live.entering is None:
+        live.motion.stream(pose)
+
+
+def walked(live) -> None:
+    """What the gate certified since the last chunk: the stream's pose; errors to the pages."""
+    streamed(live, live.safety.poll())
+    while live.safety.replies:
+        msg = live.safety.replies.pop(0)
+        if msg[0] == "error":
+            live.emit({"type": "error", "message": f"the wall ({msg[1]}): {msg[2]}"})
 
 
 def go(live, page, target, speed: float) -> None:

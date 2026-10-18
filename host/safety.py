@@ -7,9 +7,13 @@ a platform cursor per Space): every leg closes, every joint within its range
 no part collision. A query costs 2.3 ms (kinematic) to 36 ms (with the
 meshes): fine per operator command, far too slow per 800 Hz tick; so
 geometry is certified before execution and timing only chooses when:
-- stream: each target is walked from the last certified one (kinematic: the
-  joint ranges, which carry the swept part contacts as R1 limits); the host
-  streams to where the walk stopped, and reports why (`limit`). The stream
+- stream: each target is walked from the last certified one on the fast
+  mesh wall (space/project.py: the meshes by their bounds alone, every pose
+  it passes the mesh test passes; the kinematic tables alone admitted the
+  rod 2.7 mm into its motor block, docs/architecture.md); the host streams
+  to where the walk stopped, and reports why (`limit`). The walks run off
+  the session's thread in the server (host/gate.py: 1–20 ms a target), so a
+  certified pose comes back a few ms after its target (poll). The stream
   filter's path between two certified poses is not a straight line while
   it turns (ASSUMED within the space's margin, motion_space.json `margin`).
 - move: the straight line from the setpoint, with the meshes, at Go (and
@@ -40,13 +44,15 @@ import math
 
 import numpy as np
 
+from space.space import FAST
 from twin.space import Space
 
+from .gate import Gate
 from .wayout import WAY_STEP, Exit
 
 
 class Safety:
-    def __init__(self, signature: str | None = None, space: Space | None = None):
+    def __init__(self, signature: str | None = None, space: Space | None = None, background: bool = False):
         self.owns = space is None  # close() ends only the sessions Safety opened
         self.space = space or Space()
         if signature is not None and self.space.srv.signature != signature:
@@ -54,32 +60,51 @@ class Safety:
         self.mover = Space(self.space.srv)  # moves are certified on this one: the stream's platform stays put
         self.cursor = np.zeros(6)  # the last certified pose (the Space's platform is there)
         self.limit: str | None = None  # why the last stream target was cut short
+        self.gate = Gate(background)  # the stream's walks and the slider ranges (host/gate.py)
+        self.replies: list = []  # the gate's other replies since the last poll (ranges, errors)
 
     def close(self) -> None:
         """End the sessions Safety opened on the space server (a given `space` is its caller's)."""
         if self.owns:
             self.space.close()
         self.mover.close()
+        self.gate.close()
 
     def start(self, pose) -> None:
         """A stream starts at the host's setpoint, which must be in the space, the
-        meshes too (ValueError: outside it, a move takes the way out). Its walks are
-        kinematic: a collapsed platform can pass them with its legs touching."""
+        meshes too, and on the fast wall its walks keep to (ValueError: outside, a
+        move takes the way out; one fast check here, ~5 ms, once per stream)."""
         m = self.mover  # checked on the movers' platform: a refusal leaves the stream's where it was
         m.reset()
         stop = m.check(pose)
         if stop is not None:
             raise ValueError(f"the platform is outside the motion space ({stop['text']}): Move it back in first")
         self.space.reset()
-        if self.space.check(pose, meshes=False) is not None:  # passed the meshes on the mover: cannot fail
+        stop = self.space.check(pose, meshes=FAST)
+        if stop is not None:  # in the mesh test's space, short of its bounds' (they are lower bounds)
             self.cursor = np.zeros(6)  # where the reset left its platform
-            raise RuntimeError(f"the stream's platform refused {pose} that the mover's took")
+            raise ValueError(f"the platform is outside the fast wall ({stop['text']}): Move it back in first")
+        self.gate.start(pose)
         self.cursor, self.limit = np.asarray(pose, float).copy(), None
 
-    def stream(self, target) -> np.ndarray:
-        """The certified pose toward `target`: the target if reachable, else where the walk stopped."""
-        w = self.space.segment(target, meshes=False)
-        self.cursor, self.limit = w.pose, None if w.stop is None else w.stop["text"]
+    def stream(self, target) -> np.ndarray | None:
+        """Walk toward `target` (host/gate.py): the certified pose, the target if
+        reachable, else where the walk stopped; None until it comes back (the server)."""
+        self.gate.stream(target)
+        return self.poll()
+
+    def poll(self) -> np.ndarray | None:
+        """The latest certified stream pose that came back (cursor and limit with it),
+        None if none did; the gate's other replies go to `replies`."""
+        got = None
+        for msg in self.gate.poll():
+            if msg[0] == "streamed":
+                got = msg
+            else:
+                self.replies.append(msg)
+        if got is None:
+            return None
+        self.cursor, self.limit = np.array(got[2], float), got[3]
         return self.cursor.copy()
 
     def outside(self, start) -> bool:

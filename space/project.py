@@ -1,0 +1,107 @@
+"""The one wall (host/safety.py): every input is projected onto the motion
+space the fast mesh test certifies (space/probe.py fast: a pose it passes,
+the mesh test passes), walked from where the platform is, never jumping a
+wall.
+
+walk(sp, P, to): the straight line from P's pose to `to`, sampled so the
+error balls of consecutive samples overlap. A sample passes only if every
+pose of its ball is feasible with the design clearance (IK on the branch,
+every joint in its range, every pair at its base); a pose between two
+passing samples, at most COVER·e apart in the ball's own measure
+(|Δxyz| + ρ·Σ|Δangle|: the ball is the hull of translations ≤ e and turns
+≤ e/ρ about the rotation center, and a turn of Euler angles turns by at
+most the sum of their changes), lies in one of their balls, so it is
+feasible too: nothing between samples to miss, no kinematic march first.
+The first sample that fails is bisected to TOL.
+project(sp, P, to): walk's result, run through.
+ranges(sp, P): per pose axis, the connected interval [lo, hi] around P's
+pose with the other five fixed: the walks along the axis both ways.
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+COVER = 2 * (1 - 1e-9)  # consecutive samples at most this many e apart: their balls meet on the segment
+SPAN = np.array([200, 200, 200, 90, 90, 90], float)  # mm, deg: an axis walk's target, past every wall
+
+
+def ball_measure(d, rho: float) -> float:
+    """How far a pose step d moves the platform in the error ball's measure (mm)."""
+    d = np.asarray(d, float)
+    return float(np.linalg.norm(d[:3]) + rho * np.abs(d[3:]).sum() * math.pi / 180)
+
+
+def walk(sp, P, start, to, tol):
+    """A generator (yields u after each sample) -> {pose, u, stop}: the last
+    certified pose on the line from P's pose to `to` (space/space.py walk with
+    meshes=FAST; tol: the boundary's resolution per axis)."""
+    from .space import FAST
+    if sp.err is None:
+        raise ValueError("the fast wall walks the error ball's cover: a Space with err")
+    frm = P.last()
+    d = to - frm
+    at = lambda u: frm + u * d  # noqa: E731
+    moving = np.abs(d) > 1e-12
+    if not moving.any():
+        return {"pose": frm, "u": 1.0, "stop": None}
+    tol_u = float(np.min(tol[moving] / np.abs(d[moving])))
+    h = min(1.0, COVER * sp.err["e"] / ball_measure(d, sp.err["rho"]))
+    if not sp._known(P, FAST):
+        c = sp.check(P, frm, FAST)
+        if c["stop"]:
+            return {"pose": frm, "u": 0.0, "stop": c["stop"]}
+    u, s0 = 0.0, P.save()
+    while u < 1:
+        u1 = min(1.0, u + h)
+        c = sp.check(P, at(u1), FAST)
+        yield u1
+        if c["stop"]:
+            a, b, stop = u, u1, c["stop"]
+            while b - a > tol_u:
+                mid = (a + b) / 2
+                P.restore(s0)
+                c = sp.check(P, at(mid), FAST)
+                yield mid
+                if c["stop"]:
+                    b, stop = mid, c["stop"]
+                else:
+                    a, s0 = mid, P.save()
+            P.restore(s0)
+            sp._mark(P, FAST)
+            return {"pose": at(a), "u": a, "stop": stop}
+        u, s0 = u1, P.save()
+    return {"pose": at(1.0), "u": 1.0, "stop": None}
+
+
+def project(sp, P, to) -> dict:
+    """The farthest certified pose on the line from P's pose to `to` -> {pose,
+    u, stop} (P ends there): for the stream, scripts and an RL action's clamp."""
+    from .space import FAST, run
+    return run(sp.walk(P, np.asarray(to, float), meshes=FAST))
+
+
+def ranges(sp, P, pose):
+    """A generator (yields between samples) -> per axis the connected interval
+    around `pose` the fast wall certifies with the other five fixed: {pose,
+    lo, hi (6 each), why: {lo, hi} (each axis's stop, text)}, or {refused}
+    where `pose` itself is not on it. P is reset and ends at `pose`."""
+    from .kinematic import stop_text
+    from .space import FAST
+    P.reset()
+    c = sp.check(P, np.asarray(pose, float), FAST)
+    if c["stop"]:
+        return {"pose": list(map(float, pose)), "refused": stop_text(c["stop"])}
+    x, s0 = P.last(), P.save()
+    lo, hi, why = x.copy(), x.copy(), {"lo": [None] * 6, "hi": [None] * 6}
+    for k in range(6):
+        for sign, out, key in ((-1, lo, "lo"), (1, hi, "hi")):
+            to = x.copy()
+            to[k] += sign * SPAN[k]
+            r = yield from sp.walk(P, to, meshes=FAST)
+            P.restore(s0)
+            out[k] = r["pose"][k]
+            why[key][k] = stop_text(r["stop"]) if r["stop"] else None
+    return {"pose": x.tolist(), "lo": lo.tolist(), "hi": hi.tolist(), "why": why}

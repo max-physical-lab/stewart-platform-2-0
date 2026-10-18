@@ -8,6 +8,10 @@ ball's, so a degree weighs what it turns a part at ρ by):
   u_k  where the Stream walk stops        u_m  where the Move walk stops
   u_t  the truth: the mesh walk with the partner pairs on the meshes too
        (no partner tables), so u_t > u_k is space the kinematic wall loses
+  u_f  where the fast wall's walk stops (space/project.py: the Stream gate
+       since phase 2); its stop must pass the mesh test (fast_ok), and u_m − u_f
+       is what it gives up; move_ok: the Move gate (the mesh walk from home)
+       takes the fast stop as a target
 Samples: the Stream stop (the kinematic boundary) and SAMPLES points
 uniform on [0, u_k]; each past u_m is judged on the nominal meshes
 (Space.report: contact pairs and their depth, clearances under the margin)
@@ -101,6 +105,9 @@ def _ray(job):
     if truth.check(P, home.tolist(), meshes=False)["stop"]:
         raise RuntimeError("home refused (truth)")
     wt = run(truth.walk(P, to))
+    wf = _from_home(sp, to, meshes="fast")
+    fast_ok = sp.check(wf.pose, meshes=True) is None  # the platform is at wf.pose, on its branch
+    wmv = _from_home(sp, wf.pose, meshes=True)
     rng = np.random.default_rng(seed)
     us = [wk.u, *sorted(rng.uniform(0, wk.u, SAMPLES))]
     samples = []
@@ -111,7 +118,8 @@ def _ray(job):
             s.update(_judge(pose))
         samples.append(s)
     txt = lambda s: s and s["text"]  # noqa: E731
-    return {"k": k, "dir": d.tolist(), "u_k": wk.u, "u_m": wm.u, "u_t": float(wt["u"]),
+    return {"k": k, "dir": d.tolist(), "u_k": wk.u, "u_m": wm.u, "u_t": float(wt["u"]), "u_f": wf.u,
+            "fast_ok": fast_ok, "stop_f": txt(wf.stop), "move_ok": wmv.stop is None, "stop_mv": txt(wmv.stop),
             "stop_k": txt(wk.stop), "stop_m": txt(wm.stop),
             "stop_m_kind": wm.stop and wm.stop.get("kind"), "stop_t": wt["stop"] and wt["stop"].get("type"),
             "len": float(np.linalg.norm((to - home) * np.r_[1, 1, 1, RHO, RHO, RHO])),
@@ -138,6 +146,7 @@ def summary(rows) -> dict:
             kinds[kd] = kinds.get(kd, 0) + 1
     L = np.array([r["len"] for r in rows])
     uk, um, ut = (np.array([r[k] for r in rows]) for k in ("u_k", "u_m", "u_t"))
+    uf = np.array([r.get("u_f", np.nan) for r in rows])
     return {
         "rays": len(rows), "samples": len(samples),
         "admitted_mesh_refused": len(bad), "admitted_in_contact": len(contact),
@@ -150,6 +159,11 @@ def summary(rows) -> dict:
         "rays_lost": int((ut > uk + 1e-6).sum()), "lost_mm_max": float(((ut - uk) * L).max()),
         "rays_move_short_of_truth": int((ut > um + 1e-6).sum()),
         "move_vs_truth_mm_max": float(((ut - um) * L).max()),
+        "fast_refused_by_mesh": int(sum(not r["fast_ok"] for r in rows)),
+        "move_refuses_fast_stop": int(sum(not r["move_ok"] for r in rows)),
+        "rays_fast_past_mesh": int((uf > um + 1e-6).sum()),
+        "fast_short_of_mesh_mm": {"median": float(np.median((um - uf) * L)), "p90": float(np.percentile((um - uf) * L, 90)),
+                                  "max": float(((um - uf) * L).max()), "rays": int((um > uf + 1e-6).sum())},
         "stop_m_kinds": {k: int(sum(r["stop_m_kind"] == k for r in rows)) for k in {r["stop_m_kind"] for r in rows}},
     }
 

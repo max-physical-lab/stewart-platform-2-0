@@ -88,6 +88,8 @@ class Live:
         self._stop.set()
         self.thread.join(timeout=2)
         self.certifier.close()
+        if self.safety is not None:
+            self.safety.gate.close()  # the wall's child process (host/gate.py)
 
     def command(self, msg, page=None) -> None:
         """A command from `page` (its answers go to it alone)."""
@@ -128,7 +130,7 @@ class Live:
         runner = Runner(host, machine, sensor, link=link)  # the PC's tick and USB as on the real machine
         motion = self.motion or Motion(self.rig, RATE)  # its models take a second: kept
         if self.safety is None or self.safety.space.srv.signature != p.signature:  # npm run space since: anew
-            old, self.safety = self.safety, Safety(p.signature)  # refuses a plant built for another space
+            old, self.safety = self.safety, Safety(p.signature, background=self.certifier.background)  # refuses a plant built for another space
             if old is not None:  # only once the new one stands (a failure keeps the old session whole)
                 old.close()
         tau = self.lags[ball] = self.lags.get(ball) or lag(ball)  # fitted once per ball (~1 s)
@@ -242,8 +244,10 @@ class Live:
 
     def _commands(self) -> None:
         """Every queued command, in order; those needing the motion space wait for a way out
-        being certified (host/certify.py). Their own time is not simulated (host/clock.py)."""
+        being certified (host/certify.py). Their own time is not simulated (host/clock.py).
+        Then what the gate certified meanwhile (host/gate.py)."""
         certify.commands(self)
+        commands.walked(self)
 
     def _run_command(self, page, msg) -> None:
         commands.run(self, page, msg)
@@ -267,8 +271,9 @@ class Live:
                 self.mode, self.target_by, h.mode = "idle", None, Hold(h.setpoint)
                 self.emit({"type": "error", "message": f"stream: {e}"})
             else:
-                if self.held is not None:
-                    self.motion.stream(self.safety.stream(self.held))
+                pose = None if self.held is None else self.safety.stream(self.held)
+                if pose is not None:  # else it comes back through the gate (commands.walked)
+                    self.motion.stream(pose)
             self.entering = self.held = None
 
     def _frame(self) -> dict:
