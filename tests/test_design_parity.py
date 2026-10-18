@@ -2,7 +2,8 @@
 design/method/ops.mjs + legops.mjs), run by node on the same designs
 (tests/js_design.mjs): the same rig (1e-9), the same placed parts (every
 part's mesh: counts, sums, bounds, sample vertices) and the same collision
-verdicts at sample poses.
+verdicts at sample poses (the pairs; not the contact segment counts, which
+follow each side's triangulation: the JS splits long facets).
 
 Deliberate difference: variant.mjs extend() translates float32 meshes; here
 the moved parts get exact rest transforms, so placed vertices differ by up
@@ -18,6 +19,7 @@ import pytest
 
 from design.ops import Ops, materialize
 from design.variant import current_design, design_scene
+from space.bvh import BVHs
 from space.collide import CLEAR, Collider
 from space.limits import Limits
 from space.platform import Platform
@@ -25,6 +27,7 @@ from space.scene import load_scene
 from tests.conftest import ROOT, _built
 
 RIG, PLACED, RADIUS = 1e-9, 1e-4, 1e-4
+OPS = 3e-5  # mm: both sides on exact rest transforms, the JS's materialized float32
 NEAR = 0.02  # mm: a clearance this close to CLEAR may be reported by one side only
 POSES = [[0, 0, 0, 0, 0, 0], [20, 0, 0, 0, 0, 0], [0, -15, 10, 0, 0, 12], [0, 0, -20, 10, -6, 0], [0, 0, 0, 0, 14, 0]]
 
@@ -40,11 +43,11 @@ def _cases(b: dict) -> list:
         ("ops", {"r": 110, "beta": 9.6, "e": e0 + 5}, None),
         ("ops", {"rod": b["rod"] + 10}, POSES[:3]),
         ("ops", {"rod": b["rod"] - 10, "r": 120}, None),
-        ("ops", {"crank": b["crank"] + 5}, None),
+        ("ops", {"crank": b["crank"] + 5}, POSES[:3]),
         ("ops", {"rho": b["rho"] + 10}, POSES[:3]),
-        ("ops", {"gamma": 18.8}, None),
+        ("ops", {"gamma": 18.8}, POSES[:2]),
         ("ops", {"gamma": 18.7}, None),
-        ("ops", {"scale": 0.96, "crank": 71.4, "rod": 170}, None),
+        ("ops", {"scale": 0.96, "crank": 71.4, "rod": 170}, POSES[:2]),
         ("ops", {"crank": b["crank"] - 20}, None),
         ("ops", {"e": e0 - 1}, None),
     ]
@@ -112,14 +115,15 @@ def test_placed_parts_match(runs):
             s, m = j["parts"][e["id"]], meshes[e["id"]]
             what = f"{mode} {d} {e['name']}"
             assert e["name"] == s["name"] and len(m.V) == s["n"] and len(m.F) == s["facets"], what
-            assert np.abs(m.V.sum(0) - s["sum"]).max() <= PLACED * len(m.V), what
+            tol = PLACED if mode == "variant" else OPS
+            assert np.abs(m.V.mean(0) - np.array(s["sum"]) / s["n"]).max() <= tol, what
             for got, want in ((m.V.min(0), s["lo"]), (m.V.max(0), s["hi"]),
                               (m.V[[0, len(m.V) // 3, 2 * len(m.V) // 3, len(m.V) - 1]], s["at"])):
-                assert np.abs(got - np.array(want)).max() <= PLACED, what
+                assert np.abs(got - np.array(want)).max() <= tol, what
 
 
-def _verdicts(scene_, poses, table):
-    C, P = Collider(scene_), Platform(scene_.rig)
+def _verdicts(scene_, poses, table, cache):
+    C, P = Collider(scene_, cache=cache), Platform(scene_.rig)
     try:
         limits = Limits(table, scene_.rig)
     except ValueError:  # stretched legs: the meshes decide
@@ -138,11 +142,12 @@ def _verdicts(scene_, poses, table):
 
 def test_collision_verdicts_match(runs, joint_limits_json):
     _, _, cases, py, js = runs
-    checked, hits, near = 0, 0, 0
+    checked, hits, near, cache = 0, 0, 0, BVHs()  # one cache across the designs, as a study's worker
     for (mode, d, poses), p, j in zip(cases, py, js["cases"]):
         if not poses or "infeasible" in j:
             continue
-        for pose, a, b in zip(poses, _verdicts(p, poses, joint_limits_json), j["verdicts"]):
+        solved = checked
+        for pose, a, b in zip(poses, _verdicts(p, poses, joint_limits_json, cache), j["verdicts"]):
             what = f"{mode} {d} at {pose}"
             assert a["ok"] == b["ok"], what
             if not a["ok"]:
@@ -156,9 +161,10 @@ def test_collision_verdicts_match(runs, joint_limits_json):
                 if k in na and k in nb:
                     assert abs(na[k] - nb[k]) <= 1e-4, f"{what} {k}: {na[k]} vs {nb[k]}"
                 else:
-                    assert (na.get(k) or nb.get(k)) >= CLEAR - NEAR, f"{what} {k}: one side only"
+                    assert (na[k] if k in na else nb[k]) >= CLEAR - NEAR, f"{what} {k}: one side only"
             checked, hits, near = checked + 1, hits + len(a["collisions"]), near + len(na)
-    assert checked >= 15 and hits >= 3 and near >= 3, (checked, hits, near)  # the poses exercise both
+        assert checked > solved, f"{mode} {d}: no pose solved"
+    assert checked >= 20 and hits >= 3 and near >= 3, (checked, hits, near)  # the poses exercise both
 
 
 def test_built_design_reads_back():
@@ -166,3 +172,11 @@ def test_built_design_reads_back():
     d = current_design(scene.rig)
     s = design_scene(scene, d)
     assert abs(s.plate_radius - d["radius"]) < 1e-12 and s.rest == {}
+
+
+def test_the_motion_space_refuses_a_design_collider():
+    from types import SimpleNamespace
+
+    from space.probe import Probe
+    with pytest.raises(ValueError, match="rest transforms"):  # its bounds take a slot's transform as the mesh's
+        Probe(SimpleNamespace(_moved=True))

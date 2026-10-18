@@ -15,7 +15,7 @@ mount–mount pairs of different legs never change, so they are decided once.
 A design variant (design/) moves parts rigidly without copying meshes: the
 scene's rest transforms (mesh -> CAD) are composed into every placement,
 so a part's BVH, built once on its mesh, serves every variant that moves
-it (cache: mesh -> BVH, kept by the caller across colliders).
+it (cache: BVHs, kept by the caller across colliders).
 
 check(state)  every contact and every clearance under the margin: the
               report (inspection, heat maps)
@@ -29,6 +29,7 @@ from __future__ import annotations
 import coal
 import numpy as np
 
+from .bvh import BVHs, _bvh, _has_area
 from .depth import depth
 from .pairs import classifier, decider, pair_kind
 from .platform import Placement
@@ -42,19 +43,10 @@ ALL = 1 << 20  # contacts asked of coal: every intersecting triangle pair
 I3, Z3 = np.eye(3), np.zeros(3)
 
 
-def _bvh(V: np.ndarray, F: np.ndarray):
-    m = coal.BVHModelOBBRSS()
-    m.beginModel(len(F), len(V))
-    m.addVertices(V)
-    m.addTriangles(F)
-    m.endModel()
-    return m
-
-
 class Collider:
-    def __init__(self, scene: Scene, zone: dict = ZONE, cache: dict | None = None):
-        """cache: id(mesh) -> (mesh, BVH), shared by the colliders of design
-        variants (a BVH is 8 ms per part; 2.1 s of the twin's 3.3 s build)."""
+    def __init__(self, scene: Scene, zone: dict = ZONE, cache: BVHs | None = None):
+        """cache: BVHs shared by the colliders of design variants (a BVH is
+        8 ms per part: 2.1 s of the twin's 3.3 s build)."""
         rig, self.rig, self.zone = scene.rig, scene.rig, zone
         rest = scene.rest or {}
         classify, place = classifier(rig), Placement(rig)
@@ -66,13 +58,10 @@ class Collider:
             mesh = scene.meshes.get(e["id"])
             if mesh is None:
                 raise ValueError(f"no mesh for part {e['id']} ({e['name']})")
-            tri = mesh.V[mesh.F]
-            if not (np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1) > 0).any():
+            bvh, area = cache(mesh) if cache is not None else (None, _has_area(mesh))
+            if not area:
                 raise ValueError(f"part {e['id']} ({e['name']}): mesh has no facet with area")
-            hit = cache.get(id(mesh)) if cache is not None else None
-            bvh = hit[1] if hit and hit[0] is mesh else _bvh(mesh.V, mesh.F)
-            if cache is not None:
-                cache[id(mesh)] = (mesh, bvh)  # the mesh is held: its id stays its own
+            bvh = bvh or _bvh(mesh.V, mesh.F)
             Rr, tr = rest.get(e["id"], (I3, Z3))
             self.parts.append({"id": e["id"], "name": e["name"], "m": classify(e["id"], e["name"]),
                                "V": mesh.V, "F": mesh.F, "bvh": bvh, "slot": place.slot[e["id"]],
@@ -266,8 +255,8 @@ class Collider:
         i, k = self.pairs[n][:2]
         rel = (R[i].T @ R[k], R[i].T @ (t[k] - t[i]))
         hit = self._rigid.get((n, margin))
-        if hit is None or not (np.allclose(hit[1][0], rel[0], rtol=0, atol=1e-9)
-                               and np.allclose(hit[1][1], rel[1], rtol=0, atol=1e-9)):
+        if hit is None or not (np.abs(hit[1][0] - rel[0]).max() <= 1e-9  # allclose(atol 1e-9), 10× cheaper
+                               and np.abs(hit[1][1] - rel[1]).max() <= 1e-9):
             hit = (self.pair(n, R, t, state, tf, margin), rel, (R[i], t[i]))
             self._rigid[(n, margin)] = hit
         res, _, (R0, t0) = hit

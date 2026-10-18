@@ -11,6 +11,7 @@ import pytest
 from design.coverage import directions, evaluate, reclassify
 from design.coverage_parity import compare
 from design.variant import current_design, design_scene
+from space.bvh import BVHs
 from space.collide import Collider
 from space.limits import Limits
 from space.scene import ASSETS, load_scene
@@ -38,7 +39,7 @@ def studies(tmp_path_factory):
     path.unlink()
     (ROOT / "design" / "out" / f"{out}.jsonl").unlink()
     limits = Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig)
-    py, cache = [], {}
+    py, cache = [], BVHs()
     for d in [{**current_design(scene.rig), "baseline": True}, *designs]:
         s = design_scene(scene, d)
         py.append({"design": d, "plateRadius": s.plate_radius,
