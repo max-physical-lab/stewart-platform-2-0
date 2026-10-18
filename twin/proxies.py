@@ -68,7 +68,10 @@ class Rule(NamedTuple):
 # role -> Rule. The gimbal's yoke and fork are bodies of their own
 # (twin/mjcf.py), so their hulls turn with them: a shape fixed to the rod
 # around the yoke would have to be its solid of revolution about Rr, which
-# met the neighbouring yoke 4.8 mm early at home.
+# met the neighbouring yoke 4.8 mm early at home. Each half is a hull of its
+# own: one hull of both fills the space between them, where the next leg's
+# yoke passes (0.01 mm into it at a motion-space pose whose meshes are
+# 1.90 mm apart; one per half: 1.65 mm).
 RULES = {
     "motor_block": Rule(["drive/motor_block"], "hull"),
     "crank_hub": Rule(["crank/hub"], "hull"),  # meets a rod's end plate at the machine's roll −36° extreme
@@ -78,8 +81,10 @@ RULES = {
     "rod": Rule(["rod/rod"], "capsule", "Rr"),
     "end_plate_a": Rule(["rod/end_plate_a"], "hull"),
     "end_plate_b": Rule(["rod/end_plate_b"], "hull"),
-    "rod_yoke": Rule(["rod_yoke/clamp_a", "rod_yoke/clamp_b"], "hull"),
-    "fork": Rule(["fork/half_a", "fork/half_b"], "hull"),
+    "rod_yoke_a": Rule(["rod_yoke/clamp_a"], "hull"),
+    "rod_yoke_b": Rule(["rod_yoke/clamp_b"], "hull"),
+    "fork_a": Rule(["fork/half_a"], "hull"),
+    "fork_b": Rule(["fork/half_b"], "hull"),
     "mount_lower": Rule(["mount/plate_lower"], "hull"),  # the yoke's clamps reach its underside
 }
 # role -> Rule; a part matched by a `*` pattern gets a proxy of its own,
