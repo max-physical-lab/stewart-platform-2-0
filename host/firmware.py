@@ -188,8 +188,8 @@ class G474(Boot, Reads, Power):
             w = min(w, self.due[0][0])
         if self.state == "on":
             w = min(w, self.usb_t + USB_FAULT)
-        if not np.isnan(self.asked).all():
-            w = min(w, float(np.nanmin(self.asked)) + NO_REPLY)
+        if not math.isnan(a := self._amin()):
+            w = min(w, a + NO_REPLY)
         if self.state == "booting" and not self.boot_sent:
             w = p.t
         return w
@@ -214,9 +214,12 @@ class G474(Boot, Reads, Power):
         which delivers the F5s due when nothing else is (as _events would) and rewakes; idled(wake)."""
         if not self.banked:
             return min([self.wake, *(b.next for b in self.bus or ())]), self.slot_s, None
-        asked = self.asked[~np.isnan(self.asked)]
-        return math.inf, self.slot_s, (self.wake, self._next_wake(), float(asked.min()) if asked.size else math.nan,
-                                       NO_REPLY, self.usb_t if self.state == "on" else math.nan, USB_FAULT)
+        return math.inf, self.slot_s, (self.wake, self._next_wake(), self._amin(), NO_REPLY,
+                                       self.usb_t if self.state == "on" else math.nan, USB_FAULT)
+
+    def _amin(self) -> float:
+        """The oldest request still unanswered (nan: none); in Python (a call per batch of steps)."""
+        return min((a for a in self.asked.tolist() if a == a), default=math.nan)
 
     def idled(self, wake: float) -> None:
         """The kernel's steps are over: its wake (a delivery rewoke it)."""
