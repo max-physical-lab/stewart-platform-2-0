@@ -87,6 +87,16 @@
 .row { display: grid; grid-template-columns: 40px 1fr 58px; gap: 8px; align-items: center; margin: 3px 0; }
 .row label { color: var(--ink-muted); font-size: var(--text-ui-s); }
 input[type=range] { width: 100%; accent-color: var(--accent); }
+/* the Target sliders (control/band.js): the track painted with the host's walls, a round thumb */
+.row input[type=range].banded { -webkit-appearance: none; appearance: none; height: 16px; background: transparent; }
+.row input[type=range].banded::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--band-bg); }
+.row input[type=range].banded::-moz-range-track { height: 6px; border-radius: 3px; background: var(--band-bg); }
+.row input[type=range].banded::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; margin-top: -3.5px;
+  border-radius: 50%; background: var(--accent); border: 2px solid var(--card); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.3); }
+.row input[type=range].banded::-moz-range-thumb { width: 11px; height: 11px; border-radius: 50%; background: var(--accent);
+  border: 2px solid var(--card); }
+.row input[type=range].banded.stale::-webkit-slider-runnable-track { opacity: 0.45; }
+.row input[type=range].banded.stale::-moz-range-track { opacity: 0.45; }
 input[type=number], select { font: var(--text-data) var(--font-mono); color: var(--ink); background: var(--field);
   border: 1px solid var(--field-line); border-radius: 6px; padding: 3px 5px; width: 100%; box-sizing: border-box; }
 select { font: var(--text-ui-s) var(--font-ui); width: auto; }

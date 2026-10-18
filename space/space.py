@@ -17,6 +17,9 @@ between samples. Parts that only must not touch (one leg's own) would have
 to cross a wall thinner than 2·step. The first violation is bisected to TOL.
 slice(P, axis, sign): the connected feasible interval along one pose axis.
 Both are generators; one dropped before it finishes leaves P where it was.
+meshes: True (the mesh test), FAST (the meshes by their bounds alone,
+space/probe.py: a pose it passes the mesh test passes) or False (the
+kinematic side only).
 """
 
 from __future__ import annotations
@@ -32,6 +35,7 @@ from .kinematic import kinematic
 from .limits import fnv, partner_signature
 from .platform import Platform
 from .probe import Probe
+from .project import walk as fast_walk
 
 KIN = np.array([2, 2, 2, 1, 1, 1], float)  # mm, deg: kinematic march
 TOL = np.array([0.01, 0.01, 0.01, 0.005, 0.005, 0.005])  # mm, deg: boundary resolution
@@ -39,6 +43,7 @@ BACKOFF = np.full(6, 0.01)  # kept inside a reach / branch root
 SCAN = 4.0  # mm: a slice's first mesh pass (finds what stops it; a thinner violation can slip through)
 
 
+FAST = "fast"  # meshes=FAST: the bounds alone (space/probe.py)
 SEARCH = 6  # changes to what the search finds from the same inputs (bump it with any such change: CLAUDE.md)
 
 
@@ -82,17 +87,19 @@ class Space:
         d = np.einsum("pij,pj->pi", B[0] - A[0], self._c) + B[1] - A[1]
         return float((np.linalg.norm(d, axis=1) + self._r * rot_dist(B[0], A[0])).max())
 
-    def _mark(self, P):
-        self._cleared[P] = P.save()
+    def _mark(self, P, meshes):
+        self._cleared[P] = (P.save(), meshes)
 
-    def _known(self, P) -> bool:
+    def _known(self, P, meshes) -> bool:
+        """P's state cleared by this test or a stricter one (FAST passes imply the mesh test's)."""
         s = self._cleared.get(P)
         now = P.save()
-        return s is not None and np.array_equal(s[1], now[1]) and np.array_equal(s[0], now[0])
+        return (s is not None and (s[1] == FAST or meshes is True)
+                and np.array_equal(s[0][1], now[1]) and np.array_equal(s[0][0], now[0]))
 
-    def _probe(self, k):
+    def _probe(self, k, meshes=True):
         err = {"dq": k["dq"], "ball": k["ball"], "ratio": k["ratio"]} if k.get("dq") is not None else None
-        return self.prober.probe(k["st"], self.margin, self.limits, err)
+        return self.prober.probe(k["st"], self.margin, self.limits, err, fast=meshes == FAST)
 
     def check(self, P, pose, meshes: bool = True) -> dict:
         """P to `pose` if feasible -> {stop: None, st, r, dq, ball}; else {stop}
@@ -103,11 +110,11 @@ class Space:
             return {"stop": k["stop"]}
         k["st"] = self.collider.placement.pose_state(k["r"]) if self.collider is not None else None  # kinematic space: none
         if meshes and self.collider is not None:
-            v = self._probe(k)
+            v = self._probe(k, meshes)
             if v:
                 P.restore(saved)
                 return {"stop": v}
-            self._mark(P)
+            self._mark(P, meshes)
         return k
 
     def walk(self, P, to, step=None, meshes: bool = True):
@@ -116,7 +123,9 @@ class Space:
         there (None: reached). P ends at that pose; dropped early, P is back."""
         start, done = P.save(), False
         try:
-            out = yield from self._walk(P, start, np.asarray(to, float), self.step if step is None else step, meshes)
+            to = np.asarray(to, float)
+            out = yield from (fast_walk(self, P, start, to, TOL) if meshes == FAST else
+                              self._walk(P, start, to, self.step if step is None else step, meshes))
             done = True
             return out
         finally:
@@ -164,10 +173,10 @@ class Space:
             P.restore(s_lo if end > 0 else start)
             return {"pose": at(end), "u": end, "stop": kstop}
         P.restore(start)  # 2. the meshes below it
-        if self._known(P):
+        if self._known(P, meshes):
             first = {"stop": None, "st": self.collider.placement.pose_state(P.solve(frm))}
         else:
-            first = self.check(P, frm)
+            first = self.check(P, frm, meshes)
         if first["stop"]:
             return {"pose": frm, "u": 0.0, "stop": first["stop"]}
         u, st0, s0, h = 0.0, first["st"], P.save(), end
@@ -176,14 +185,14 @@ class Space:
             while b - a > tol_u:
                 mid = (a + b) / 2
                 P.restore(s_a)
-                c = self.check(P, at(mid))
+                c = self.check(P, at(mid), meshes)
                 yield mid
                 if c["stop"]:
                     b, stop = mid, c["stop"]
                 else:
                     a, s_a = mid, P.save()
             P.restore(s_a)
-            self._mark(P)
+            self._mark(P, meshes)
             return {"pose": at(a), "u": a, "stop": stop}
         while u < end:
             u1 = min(end, u + h)
@@ -197,16 +206,16 @@ class Space:
                 if u1 - u > tol_u:
                     h = (u1 - u) * max(0.1, 0.9 * dmax / m)
                     continue
-                self._mark(P)  # a step under TOL moves a part more than `step`: the edge of a singularity
+                self._mark(P, meshes)  # a step under TOL moves a part more than `step`: the edge of a singularity
                 return {"pose": at(u), "u": u, "stop": {"type": "singular", "moved": m}}
-            v = self._probe(k)
+            v = self._probe(k, meshes)
             yield u1
             if v:
                 P.restore(s0)
                 return (yield from bisect(u, u1, s0, v))
             h = (u1 - u) * min(2.0, 0.9 * dmax / max(m, 1e-9))
             u, st0, s0 = u1, k["st"], P.save()
-        self._mark(P)
+        self._mark(P, meshes)
         return {"pose": at(end), "u": end, "stop": kstop}
 
     def path(self, P, poses):

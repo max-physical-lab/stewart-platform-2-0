@@ -104,6 +104,10 @@
   --heat-warm: #ff9a1f;
   --heat-cool: #ffe14d;
   --heat-line: #ffffff;
+  /* the Target sliders' walls (control/band.js): reachable, near a wall, past it (hatched) */
+  --band-in: #cfe6d6;
+  --band-soft: #f3cf7a;
+  --band-hatch: #c9c9c4;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -118,6 +122,9 @@
     --ink-muted: #95969b;
     --field: #303135;
     --field-line: #45474c;
+    --band-in: #2f5a3e;
+    --band-soft: #8a6418;
+    --band-hatch: #5a5b60;
     --accent: #cf8a42;
     --accent-ink: #1d1e21;
     --ok-ink: #6cc995;
@@ -154,6 +161,9 @@
   --ink-muted: #95969b;
   --field: #303135;
   --field-line: #45474c;
+  --band-in: #2f5a3e;
+  --band-soft: #8a6418;
+  --band-hatch: #5a5b60;
   --accent: #cf8a42;
   --accent-ink: #1d1e21;
   --ok-ink: #6cc995;
