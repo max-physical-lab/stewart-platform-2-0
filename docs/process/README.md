@@ -211,3 +211,6 @@
 | 203 | ![](203-home-mismatch-stream-at-pose0.jpg) | 修正前：Balance → Stream，Target 滑桿（相對零位）讀 z 0.0、Pose 圖（相對 home）讀 z −30.0、Now 說 AT TARGET：頁面的初始目標仍是零位（main.js 的 `HOME`），一進 Stream 就送出，平台從 home 降 30 mm |
 | 204 | ![](204-one-home-stream-after-balance.jpg) | 修正後（7746be3，felix 伺服）：Balance → Move（拖到 z −15 未 Go）→ Balance → Stream：進 Stream 只送模式、不送目標，滑桿採用主機的 target 讀 0（= home），平台停在 z 30 不動 |
 | 205 | ![](205-one-home-move-drag-from-home.jpg) | 修正後：Move 中拖 z 到 −15（相對 home）：不送命令、滑桿不被拉回，ghost 低 15 mm、Pose 圖的目標虛線同步，Now 顯示 WAITING FOR GO |
+| 206 | ![](206-host-heat-map.jpg) | Collision 卡的熱圖改由主機算（`POST /api/heat`，`space/heat.py` numba）：z −50、yaw 45 的 9 碰撞、3 近距；63633 個熱面、18 個零件，主機 954 ms（冷，含建表面；熱 0.66 s，舊的逐點 coal 35.7 s），紅橘落在連桿 × 馬達座 |
+| 207 | ![](207-host-joint-inspect.jpg) | agent 頁 `await twin.inspectJoint(0, 'R1', -90)`：主機單獨轉一個關節，clamp_a × end_plate_a 相碰（紅），其餘淡化；−120° 已穿過、面不再相交，回報無碰撞（純網格判定，與 JS 版同義） |
+| 208 | ![](208-host-simulate-heave.jpg) | agent 頁 `?sim=heave`：模擬改由主機跑（`POST /api/simulate`，`host/simulate.py`：主機把腳本串給驅動器、MuJoCo plant），頁面只播放；結尾 z 49.98（home + 20），對主機設定點誤差 0.021 mm；冷啟（含建 session）45 s（負載 ~13），同一腳本再跑直接回快取 |
