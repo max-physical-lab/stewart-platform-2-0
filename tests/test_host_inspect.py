@@ -1,0 +1,76 @@
+"""The pages' geometry questions (host/inspect.py over space/report.py,
+space/heat.py): what the pages draw comes back from the host, and a wrong
+question is the page's fault (400), not the host's."""
+
+import asyncio
+import base64
+import json
+
+import numpy as np
+import pytest
+from aiohttp.test_utils import TestClient, TestServer
+
+from host.server import make_app
+from space.heat import FADE, Heat
+from space.report import Inspector
+
+CLASH = [0, 0, -50, 0, 0, 45]  # motor blocks × rods on the odd legs, clamps 0.46 mm apart (docs/process/190)
+
+
+@pytest.fixture(scope="module")
+def ins():
+    return Inspector()
+
+
+def test_a_report_names_its_findings_and_where_they_are(ins):
+    zero = ins.report([0] * 6)
+    assert zero["ok"] and zero["collisions"] == [] and zero["minClearance"] is None  # nothing within the margin
+    rep = ins.report(CLASH)
+    pairs = {(c["a"], c["b"]) for c in rep["collisions"]}
+    assert len(rep["collisions"]) == 9 and ("legs/leg_1/drive/motor_block", "legs/leg_1/rod/rod") in pairs
+    assert rep["minClearance"] == 0 and all(c["kind"] == "self" and len(c["at"]) == 3 for c in rep["collisions"])
+    assert [round(n["d"], 2) for n in rep["near"]] == [0.46] * 3
+    named = {x for c in rep["collisions"] + rep["near"] for x in (c["a"], c["b"])}
+    assert {ins.id_of[n] for n in named} == set(rep["place"])  # every part it names is placed, by catalog id
+    assert all(len(p["R"]) == 9 and len(p["t"]) == 3 for p in rep["place"].values())
+    json.dumps(rep, allow_nan=False)
+    far = ins.report([0, 0, 400, 0, 0, 0])
+    assert not far["ok"] and far["unreachable"]
+
+
+def test_a_joint_turned_alone_meets_what_its_table_stops_it_at(ins):
+    rep = ins.joint(0, "R1", -90)
+    assert {(c["a"], c["b"]) for c in rep["collisions"]} >= {("legs/leg_0/crank_yoke/clamp_a", "legs/leg_0/rod/end_plate_a")}
+    assert not ins.joint(0, "R1", 0)["collisions"]
+    assert len(rep["state"]) == len(ins.C.placement.slot)  # the page draws every part where it is
+    with pytest.raises(ValueError, match="unknown joint"):
+        ins.joint(0, "R9", 0)
+
+
+def test_the_heat_field_is_the_parts_signed_distances_near_what_they_meet(ins):
+    out = Heat(ins).field(CLASH)
+    h = out["heat"]
+    assert h["fade"] == FADE and h["facets"] > 10_000 and len(h["parts"]) == 18
+    for p in h["parts"]:
+        pos, d = (np.frombuffer(base64.b64decode(p[k]), np.float32) for k in ("pos", "d"))
+        assert len(pos) == 9 * len(d) // 3 and p["id"] in out["place"]  # 3 corners a facet, a distance each
+    d = np.concatenate([np.frombuffer(base64.b64decode(p["d"]), np.float32) for p in h["parts"]])
+    assert d.min() < 0 < d.max()  # inside a partner somewhere, clear somewhere
+
+
+def test_the_routes_answer_this_computers_pages_and_refuse_bad_questions():
+    async def go():
+        async with TestClient(TestServer(make_app())) as c:
+            hello = await (await c.get("/api/inspect")).json()
+            assert hello["margin"] == 1.5 and hello["limits"]
+            rep = await (await c.post("/api/report", json={"pose": [0] * 6})).json()
+            assert rep["ok"] and rep["minClearance"] is None
+            for what, body in (("report", {"pose": [0] * 5}), ("report", {"pose": "zero"}),
+                               ("joint", {"leg": 0, "joint": "R1"}), ("heat", [0] * 6)):
+                r = await c.post(f"/api/{what}", json=body)
+                assert r.status == 400 and "error" in await r.json()
+            r = await c.post("/api/report", data='{"pose": [NaN, 0, 0, 0, 0, 0]}')
+            assert r.status == 400
+            r = await c.post("/api/report", json={"pose": [0] * 6}, headers={"Origin": "http://evil.example"})
+            assert r.status == 403
+    asyncio.run(go())

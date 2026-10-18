@@ -1,0 +1,108 @@
+"""The collision heat field at a pose (was web/control/field.js and refine.js,
+in the browser): every part in a collision or a near miss of the report
+(space/report.py), its facets near what it meets refined to RES mm, and at
+each vertex the signed distance to the nearest partner (< 0 inside it). The
+page (web/control/heat.js) only colors and draws them.
+
+Facets come from the parts' meshes (the collider's, each in its own frame).
+Only those that can come within FADE of a partner are kept; refinement cuts
+the longest piece of all first under one BUDGET, so when it binds every part
+is left at the same resolution (space/nbrefine.py). The sign is the
+angle-weighted pseudo-normal's at the closest point (space/nbnear.py). A
+point in a partner's bearing zone (the joint the two bodies share: contact by
+design) has no distance to that partner. All of it in numba: ~0.1–1 s a pose
+(the per-point coal calls it replaced took 35 s on 9 collisions).
+"""
+
+from __future__ import annotations
+
+import base64
+import time
+
+import numpy as np
+
+from . import nbnear, nbrefine
+
+FADE = 4.0  # mm: farther (or deeper) is not drawn
+RES = 1.25  # mm: longest edge of a refined facet
+COARSE = 8.0  # mm: a facet longer than this is bounded from its centroid
+BUDGET = 80000  # facets in all
+FAR = nbrefine.FAR
+
+
+def _b64(a) -> str:
+    return base64.b64encode(np.ascontiguousarray(a, np.float32).tobytes()).decode()
+
+
+def geometry(jobs: list, surfaces: list) -> tuple:
+    """jobs [(partners [(surface index, R, t: the job's frame -> the
+    partner's, zone dict or None)], R, t: the job's frame -> world)],
+    surfaces [nbnear.surface] -> the kernels' G (space/nbrefine.py)."""
+    rows = [q for partners, _, _ in jobs for q in partners]
+    f = lambda x, *shape: np.ascontiguousarray(np.asarray(x, float).reshape(-1, *shape))  # noqa: E731
+    z = lambda k, none: [q[3][k] if q[3] else none for q in rows]  # noqa: E731
+    return (*nbnear.pack(surfaces), np.array([q[0] for q in rows], np.int64), f([q[1] for q in rows], 3, 3),
+            f([q[2] for q in rows], 3), np.array([q[3] is not None for q in rows], np.bool_),
+            f(z("center", [0.0] * 3), 3), f(z("dir", [0.0] * 3), 3), f(z("radial", 0.0)), f(z("axial", 0.0)),
+            np.cumsum([0] + [len(p) for p, _, _ in jobs]).astype(np.int64),
+            f([R for _, R, _ in jobs], 3, 3), f([t for _, _, t in jobs], 3))
+
+
+def facets(F: list, G: tuple, res: float = RES, budget: int = BUDGET) -> list:
+    """Each job's facets (n×3×3, its frame) -> its kept, refined facets."""
+    F0 = np.ascontiguousarray(np.concatenate([np.asarray(f, float).reshape(-1, 3, 3) for f in F]))
+    FJ = np.repeat(np.arange(len(F)), [len(f) for f in F]).astype(np.int64)
+    out, oj = nbrefine.refine(F0, FJ, G, res, budget, FADE, COARSE)
+    return [out[oj == j] for j in range(len(F))]
+
+
+def signed(X, j: int, G: tuple) -> np.ndarray:
+    """Signed distance at points X (job j's frame) to the nearest partner its zone does not hold."""
+    uniq, inv = np.unique(np.round(np.asarray(X, float), 4), axis=0, return_inverse=True)
+    return nbrefine.signed(np.ascontiguousarray(uniq), j, G)[inv.ravel()]
+
+
+def _rel(R, t, x: int, y: int) -> tuple:
+    """Part x's frame -> part y's."""
+    return R[y].T @ R[x], R[y].T @ (t[x] - t[y])
+
+
+class Heat:
+    def __init__(self, inspector):
+        self.ins, self.C = inspector, inspector.C
+        self.by_name = {p["name"]: n for n, p in enumerate(self.C.parts)}
+        self._surface = {}
+
+    def surface(self, n: int) -> tuple:
+        if n not in self._surface:
+            self._surface[n] = nbnear.surface(self.C.parts[n]["V"], self.C.parts[n]["F"])
+        return self._surface[n]
+
+    def field(self, pose) -> dict:
+        t0 = time.perf_counter()
+        st, rep = self.ins.check(pose)
+        if st is None:
+            return rep
+        out = self.ins.summary(st, rep)
+        R, t = self.C.placed(st)
+        partners = {}
+        for c in out["collisions"] + out["near"]:
+            for x, y in ((c["a"], c["b"]), (c["b"], c["a"])):
+                if x in self.by_name and y in self.by_name:
+                    partners.setdefault(self.by_name[x], []).append((self.by_name[y], c.get("zone")))
+        xs = list(partners)
+        ys = sorted({y for x in xs for y, _ in partners[x]})
+        slot = {y: i for i, y in enumerate(ys)}
+        parts, n = [], 0
+        if xs:
+            G = geometry([([(slot[y], *_rel(R, t, x, y), z) for y, z in partners[x]], R[x], t[x]) for x in xs],
+                         [self.surface(y) for y in ys])
+            kept = facets([self.C.parts[x]["V"][self.C.parts[x]["F"]] for x in xs], G)
+            for j, (x, f) in enumerate(zip(xs, kept)):
+                if len(f):
+                    pts = f.reshape(-1, 3)
+                    parts.append({"id": self.ins.id_of[self.C.parts[x]["name"]], "pos": _b64(pts),
+                                  "d": _b64(signed(pts, j, G))})
+                    n += len(f)
+        out["heat"] = {"parts": parts, "facets": n, "fade": FADE, "ms": round(1e3 * (time.perf_counter() - t0))}
+        return out

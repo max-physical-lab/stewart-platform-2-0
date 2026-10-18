@@ -203,3 +203,5 @@
 | 187 | ![](187-control-desk-move-cranks.jpg) | Move 模式：Target 視窗含速度與 Go（arrived、規劃 T），Collision 出現；Cranks 檢視六腿各一色、以各自方向畫，±極限色帶 −141° / 84.5° 來自 motion_space.json |
 | 188 | ![](188-control-desk-phone.jpg) | 手機 375×812：頂部列四行（無名稱與 Reset layout，? 說明仍在），模型留在上半，視窗在下半單欄捲動（不能拖），覆蓋視角方塊 |
 | 189 | ![](189-control-desk-dark-script.jpg) | 深色主題、Script 模式（Script 視窗取代 Target／Collision）；卡片、面板、系統列三種表面在深色下仍分得開 |
+| 190 | ![](190-host-heat-map.jpg) | Collision 卡的熱圖改由主機算（`POST /api/heat`，`space/heat.py` numba）：z −50、yaw 45 的 9 碰撞、3 近距；63633 個熱面、18 個零件，主機 954 ms（冷，含建表面；熱 0.66 s，舊的逐點 coal 35.7 s），紅橘落在連桿 × 馬達座 |
+| 191 | ![](191-host-joint-inspect.jpg) | agent 頁 `await twin.inspectJoint(0, 'R1', -90)`：主機單獨轉一個關節，clamp_a × end_plate_a 相碰（紅），其餘淡化；−120° 已穿過、面不再相交，回報無碰撞（純網格判定，與 JS 版同義） |

@@ -1,8 +1,8 @@
 // Agent page entry: expose window.twin for the operator. The page is
 // read-only by design: no input handlers; drive it via window.twin.* or URL
 // params (?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>&collide=1
-// &sim=<scenario>&playback=0.25&eye). twin.inspect(pose) runs the collision check
-// and highlights it; twin.simulate(scenario) runs the motor-to-platform
+// &sim=<scenario>&playback=0.25&eye). await twin.inspect(pose) has the host check
+// collisions there (inspect.js, space/ in Python) and highlights them; twin.simulate(scenario) runs the motor-to-platform
 // simulation (web/sim) and plays it back. The user's interactive page is
 // control.html (control/), a separate tab with its own scene. twin.eye()
 // (or &eye) looks through the camera under the cover; twin.view() leaves it.
@@ -24,13 +24,13 @@ async function main() {
     return out;
   }
 
-  function inspect(pose, opts) {
+  async function inspect(pose, opts) {
     setPose(pose);
-    const rep = collision.inspect(pose, opts);
+    const [rep, info] = await Promise.all([collision.inspect(pose, opts), collision.hello()]);
     if (rep.ok) {
       status.textContent += `\ncollisions ${rep.collisions.length}   min clearance `
         + `${rep.minClearance === Infinity ? '>margin' : `${rep.minClearance.toFixed(2)} mm`}`
-        + (collision.limits ? '' : `   (${collision.stale ? 'stale' : 'no'} joint_limits.json: joints mesh-checked; \`npm run limits\`)`);
+        + (info.limits ? '' : `   (${info.stale ? 'stale' : 'no'} joint_limits.json: joints mesh-checked; \`npm run limits\`)`);
     }
     return rep;
   }
@@ -42,7 +42,7 @@ async function main() {
 
   const q = new URLSearchParams(location.search);
   const pose = q.get('pose') ? q.get('pose').split(',').map(Number) : [0, 0, 0, 0, 0, 0];
-  if (q.get('collide')) inspect(pose); else setPose(pose);
+  if (q.get('collide')) await inspect(pose); else setPose(pose);
   if (q.get('iso')) parts.isolate(q.get('iso'));
   if (q.get('view')) v.view(...q.get('view').split(',').map(Number));
   if (q.get('sim')) simulate(q.get('sim'), { playback: +(q.get('playback') ?? 0.25), loop: true });

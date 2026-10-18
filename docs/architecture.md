@@ -21,13 +21,14 @@ cad/simplified.step ──(Shapr3D 匯出, AP242)   cad/camera.step（配件，�
    │  twin/mass.py         OCCT 體積積分 × 材料密度（web/sim/materials.json，與 JS 模擬共用）→ 質量/質心/慣量（佔位值見 simulation.md）
    │  twin/mjcf.py         MuJoCo 模型：RUS + connect、home 佈局、STL 網格、eye 相機（docs/simulation.md）
    ▼  twin/build.py        全部算完才寫檔（失敗不會留下 id 不一致的資產）；MJCF 先在暫存目錄編譯並驗閉合
-web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生成物，gitignored，`npm run build`；`host/server.py` 伺服 web/（no-cache）與 /ws（即時模擬機器）、/runs/（錄製）
+web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生成物，gitignored，`npm run build`；`host/server.py` 伺服 web/（no-cache）與 /ws（即時模擬機器）、/runs/（錄製）、/api/（頁面的幾何問題：`host/inspect.py`）
    │  npm run space：python -m space limits → joint_limits.json · python -m space space → motion_space.json · twin/constrain.py → stewart.xml 加上 range、ctrlrange · balance/envelope.py → motion_space.json 的 home.balance · balance/contacts.py → stewart.xml 加上接觸代理對（放開測試選出）
    │
    ▼  web/（three.js r160，importmap 走 CDN，沒有 bundler）
-   boot.js     三頁共用：載入資產（model/catalog/rig + 選用的 joint_limits/servo），組裝 viewer/parts/kin/collide/sim
+   boot.js     三頁共用：載入資產（model/catalog/rig + 選用的 servo），組裝 viewer/parts/kin/inspect/sim
+   inspect.js  碰撞檢視：問主機（`ask`：`/api/report`、`/api/joint`、`/api/heat`）、畫答案（碰撞紅、近距琥珀、交線）；瀏覽器裡不跑碰撞器
    main.js     agent 頁（index.html）入口：唯讀，暴露 window.twin、讀 URL 參數
-   control.html + control/   使用者頁：main.js（模式切換、接線）/ win/desk.js + win/geometry.js（視窗桌面：拖曳、Shift 吸附、尺寸級距、版面；幾何是純函式）/ bar.js（頂部系統列：名稱、SIM 倍速、MODE、VIEW、WINDOW、版面重設）/ timescale.js（倍速滑桿的 log 與上限，純函式）/ chart/timechart.js + chart/timeaxis.js（所有時間圖表共用：同一份歷史、時鐘與時間窗；比例、抽樣、端點標籤是純函式）/ panels/（Now、Pose · Cranks、Drives + Tracking、Camera）/ camera.js（OrbitControls、轉向與 home、置中）/ viewcube.js（右下角視角方塊：點面／邊／角轉到 26 個視角、拖曳環繞；純 DOM／CSS 3D）/ ghost.js（目標姿態的半透明機台）/ link.js（主機 `/ws` 的連線：命令出、hello/frame/planned/error 進、斷線重連）/ status.js（由主機 frame 推出的狀態句與狀態色，純函式）/ power.js / pose.js（Target 視窗）/ move.js（Target 的速度與 Go）/ scriptcard.js / catch/（投球機的瞄準板、Balance 的接球追蹤與 Ball 面板）/ sync.js（與主機對齊：送出未確認的模式、誰的滑桿是目標；純函式）/ inspect.js（Collision 卡、Show 控制項）+ heat.js / field.js / refine.js（碰撞熱圖：上色、距離場、細分）/ pick.js（點選零件）/ eyeview.js（相機畫面：同一個 WebGL context，`viewer.addPass` 先畫到 canvas 角落再 drawImage 複製出來；控制頁放進 Camera 視窗，回放頁由 eyecam.js 包成浮動視窗）/ readout.js（固定寬度的數字：值變了欄位不變寬）/ ui.js（DOM 元件）
+   control.html + control/   使用者頁：main.js（模式切換、接線）/ win/desk.js + win/geometry.js（視窗桌面：拖曳、Shift 吸附、尺寸級距、版面；幾何是純函式）/ bar.js（頂部系統列：名稱、SIM 倍速、MODE、VIEW、WINDOW、版面重設）/ timescale.js（倍速滑桿的 log 與上限，純函式）/ chart/timechart.js + chart/timeaxis.js（所有時間圖表共用：同一份歷史、時鐘與時間窗；比例、抽樣、端點標籤是純函式）/ panels/（Now、Pose · Cranks、Drives + Tracking、Camera）/ camera.js（OrbitControls、轉向與 home、置中）/ viewcube.js（右下角視角方塊：點面／邊／角轉到 26 個視角、拖曳環繞；純 DOM／CSS 3D）/ ghost.js（目標姿態的半透明機台）/ link.js（主機 `/ws` 的連線：命令出、hello/frame/planned/error 進、斷線重連）/ status.js（由主機 frame 推出的狀態句與狀態色，純函式）/ power.js / pose.js（Target 視窗）/ move.js（Target 的速度與 Go）/ scriptcard.js / catch/（投球機的瞄準板、Balance 的接球追蹤與 Ball 面板）/ sync.js（與主機對齊：送出未確認的模式、誰的滑桿是目標；純函式）/ inspect.js（Collision 卡、Show 控制項）+ heat.js（碰撞熱圖：主機的距離場上色）/ pick.js（點選零件）/ eyeview.js（相機畫面：同一個 WebGL context，`viewer.addPass` 先畫到 canvas 角落再 drawImage 複製出來；控制頁放進 Camera 視窗，回放頁由 eyecam.js 包成浮動視窗）/ readout.js（固定寬度的數字：值變了欄位不變寬）/ ui.js（DOM 元件）
    replay.html + replay/     回放頁：main.js（接線）/ player.js（錄製取樣之間內插、倍速）/ plot.js（球到目標的距離：真值 vs 主機估計，點擊跳轉）；錄製檔 `/runs/`（`host/record.py`）
    ball.js     球（世界座標 mm、四元數，帶條紋看得出滾動）與主機估計值的環；入相機畫面（`userData.inShot`）
    look/       外觀模組：tokens.css（顏色、字體、字級、圓角，兩種主題的唯一來源）/ components.css（只用 token 的元件）/ kinds.css（元件的三種用途與可移動：欄線、標記、表面）/ viewcube.css（視角方塊）/ stage.js（攝影棚：環境光、陰影、底盤；讀 --stage-* token）
@@ -91,7 +92,20 @@ mech/（Python）
 - **對 JS 的閘（`python -m space.parity`）**：簽章相同；每題的極值路徑讓 JS 從零位重走，JS 的界不同可能先停，從停點到路徑下一點每 2 mm/deg 由 oracle 判（`space/oracle.py`：真實誤差球的邊界，平移球面、轉動球面、混合各 200 加 12 極點，每點 IK 加完整精確檢查：每一對、關節表），每題的路徑頂點也一樣，終點各 600；各軸極值是下界，Python 至少要到 JS 的（差 0.05 內），否則 oracle 要駁倒 JS 的那個姿態（JS 只在 12 個極點上讀一階：極點之間離開可達範圍的腿、換手的最近特徵）；home 的 z0 一致或只是平手，每個 base 的錐與面積至少到 JS 的，否則 oracle 要駁倒 JS 在那裡的錐；JS 認證過的曲柄角都在 Python 的 ctrlrange 內，除非它有極值被駁倒（包絡的姿態來自極值，JS 沒記哪條腿的角來自哪個姿態）。SEARCH 6（二階加比值）之後 Python 的界比 JS 的嚴，極值這條不再成立：4b465f53 對 ada3de0 在 +z（差 1.0 mm）、−yaw（0.38°）、+yaw（1.2°）比 JS 近，oracle 在 JS 的那些終點取樣都乾淨（取樣不是證明，Python 的界在那裡保守）；−y 的差（0.84）由 oracle 駁倒（leg 1 在球裡離開 IK）。閘留作比對工具（關節表那條照舊），JS 的動作空間不再寫進 `web/assets/`。
 - **成本**（oscar，單執行緒）：完整報告 `check` 546 ms（JS 5.0 s）；主機串流一步（運動學 + 誤差球）中位數 1.27 ms（node server 2.3 ms）；含網格的 20 mm move 0.31 s；`reach 0,-60,0,0,0,0` 6.3 s（JS 10.1 s）；關節表 15 s（JS ~20 s）。
 
-## 動作空間（`web/motion/`，JS：頁面與設計研究）
+## 頁面的幾何問題（`host/inspect.py`，Python 回答）
+
+頁面不跑碰撞器：碰撞報告、單獨轉一個關節、熱圖都問主機（`web/inspect.js` 的 `ask`），由 `space/` 的同一個精確網格碰撞器與關節表回答，頁面只畫。只回答本機的請求；第一個問題才載入網格（~1 s）；全部經一把鎖排在 executor 執行緒上，不卡住 `/ws`。
+
+| 路由 | 回答 | 實作 |
+|---|---|---|
+| `GET /api/inspect` | `{margin, zone, limits, stale}`：主機的假設（間隙、軸承區、關節表在不在、過期原因） | `space/report.py` `Inspector.hello` |
+| `POST /api/report {pose}` | 自己的 IK（從零位）→ `{ok, minClearance（null = margin 外）, collisions, near（最近 12）, contacts, place}` 或 `{ok: false, unreachable}`；30–115 ms | `Inspector.report` |
+| `POST /api/joint {leg, joint, qDeg}` | 從 CAD 擺位單獨轉一個關節，只查它的兩個剛體（關節表掃的就是這個）；另附每個零件的擺位 `state` | `Inspector.joint` |
+| `POST /api/heat {pose}` | 報告 + `heat {parts:[{id, pos, d}]（base64 float32）, facets, fade, ms}` | `space/heat.py`（見使用者操作頁的熱圖） |
+
+欄位名與意義沿用 JS 的報告（`web/collide/view.js`，已刪）；`place` 是每個被點名零件的世界變換，熱圖的頂點在零件自己的座標。
+
+## 動作空間（`web/motion/`，JS：設計研究與 parity 對照）
 
 可行 = IK 在追蹤的分支上閉合（不跳分支）∧ 每個關節在掃出的範圍內 ∧ 每個夥伴範圍成立 ∧ 沒有軸承區外的接觸 ∧ 非同腿零件間隙 ≥ `CLEAR`。便宜的先判（IK、查表：µs），網格最後（ms）。平台物件 P（`kin/platform.js`，`save`/`restore` 快照）帶著 IK 分支，所以每個查詢都從 P 的姿態沿連續路徑走過去。
 
@@ -103,7 +117,7 @@ mech/（Python）
 | 1 | 相鄰剛體（關節表）；夥伴：曲柄 ↔ 任何靜止件（A）、叉 ↔ 頂板或任何頂座（R3） | 一維表（`joint_limits.json`）：只有一個關節能動它們，擺位只依那個角（`tests/space.test.mjs` 逐姿態核對） |
 | ≥ 2 | 其餘 | 網格 `probe`：布林、遇到第一個就停、上次的肇事對先測；非同腿用 `closestPointToGeometry(min = max = margin)`，同腿用 `bvhcast`（共面或軸承區內的接觸不算） |
 
-- 成本（80 個隨機姿態，同一姿態交錯量測；兩次都在其他 session 的負載下）：`check`（帶關節表）中位數 45.3 → `probe` 12.8 ms（load 15–20，3.5×；p90 90.9 → 17.9 ms），105 → 21.6 ms（load 30–40，4.9×）。不帶關節表的 `check` 238 ms：相鄰剛體在軸承區內的接觸要逐三角面算完。`tests/space.test.mjs` 在 120 個姿態（含違規）核對 `probe` ≡ `check`，其中前 40 個再核對 `space.check` ≡ `evaluate.violation`。檢視（`collide/view.js` 的 `report`、`inspect`）只用關節表，夥伴對照樣走網格，報告才有零件名與間隙。
+- 成本（80 個隨機姿態，同一姿態交錯量測；兩次都在其他 session 的負載下）：`check`（帶關節表）中位數 45.3 → `probe` 12.8 ms（load 15–20，3.5×；p90 90.9 → 17.9 ms），105 → 21.6 ms（load 30–40，4.9×）。不帶關節表的 `check` 238 ms：相鄰剛體在軸承區內的接觸要逐三角面算完。`tests/space.test.mjs` 在 120 個姿態（含違規）核對 `probe` ≡ `check`，其中前 40 個再核對 `space.check` ≡ `evaluate.violation`。頁面的檢視不在這裡：由主機的 Python 碰撞器回答（`space/report.py`，見「頁面的幾何問題」）。
 - `walk`/`segment(P, to)`：先找運動學的根（2 mm / 1° 前進 + 二分；在 reach / branch 根往內退 0.01，讓 `dynamics.js` 的差分可解），再在它之內用網格驗證：每步讓每個移動零件的包圍球位移 ≤ `step` = margin / 2（|Δc| + ρ·θ；步長這麼短時擺位視為單調變化）。兩件每步最多靠近 margin，兩個取樣點都清出 margin 時，中間至少還有 margin / 2：要求間隙的零件對在取樣點之間**不會接觸**，但間隙可能短暫低於 margin（最低 margin / 2）。只要求不接觸的同腿零件，壁厚 < 2·step 才可能被跳過。第一個違規二分到 0.01 mm / 0.005°；步長縮到容差以下零件仍移動超過 `step` 時以 `singular` 停下。回傳 `{pose, u, stop}`，P 停在最後可行的姿態；generator 中途被丟棄時 P 回到起點。夥伴範圍掃描的角步長也依同一原則：轉動零件最遠點每步移動 ≤ margin。
 - `slice(P, axis, sign)`：沿一軸的連通可行區間，三個 pass：運動學 → 網格 4 mm 步 → 網格 `step`（認證）；generator，每個 pass 結束 yield 一次，網格 pass 中逐步 yield（分時用）。
 - 停止原因 `stop`：`reach | branch {legs, within?}`、`joint {leg, joint, qDeg, limitDeg, slackDeg, a, b, partner?}`、`collision | clearance {kind, a, b, need?}`、`singular {moved}`；`stopText` 給一行文字。
@@ -136,7 +150,7 @@ agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所
 - `twin.eye()`：從相機看出去（`rig.camera`，針孔、4:3 letterbox，不畫折射）；`twin.view()` 回到一般視角。
 - `twin.setPose([x,y,z,roll,pitch,yaw])` → `{ok, crankDeg[6], failed[]}`。失敗時保持原狀。
 - `twin.view(az, el, dist, [tx,ty,tz])`：相機（az 從 +X 往 +Y 量，單位度；dist 單位 mm）。
-- 碰撞：`twin.inspect(pose, {margin, ghost})` → `{collisions:[{kind,a,b,count}|{kind:'joint',leg,joint,qDeg,limitDeg,a,b}], near, minClearance}`，碰撞零件紅、近距離琥珀、其餘半透明，並畫出交線；`twin.inspectJoint(leg, 'R2', 128)` 單獨轉一個關節看它撞到什麼；`twin.clearCollision()`。
+- 碰撞（主機回答，要 `npm run serve`）：`await twin.inspect(pose, {ghost})` → `{collisions:[{kind,a,b,count,at,bearing}|{kind:'joint',leg,joint,qDeg,limitDeg,a,b,at}], near, minClearance, contacts, place}`（間隙全在 margin 外時 `minClearance` 為 `Infinity`），碰撞零件紅、近距離琥珀、其餘半透明，並畫出交線；`await twin.inspectJoint(leg, 'R2', 128)` 從 CAD 擺位單獨轉一個關節看它撞到什麼（純網格：轉過頭穿透到面不再相交時回報無碰撞）；`twin.clearCollision()`。
 - 零件（pattern 是 glob：`*` 不跨 `/`、`**` 跨層、`?` 單一字元、`a/**/b` 也比對 `a/b`；pattern 會連同整棵子樹一起比對，所以 `legs/leg_0/rod` 就等於整個 rod 剛體。例如 `legs/*/fork`、`**/screw_*`）：`find`、`isolate(pattern, ghost)`、`colorize(pattern, ghost)`（回傳 legend）、`style(pattern, {color, opacity, visible, finish})`、`reset()`、`tree()`。
 - 也暴露 `catalog`、`rig`、`kin`、`scene`、`camera`、`target`。陰影圖只在模型動了才重畫：直接改 `twin.scene` 或零件（visible、opacity、castShadow、matrix）之後要呼叫 `twin.moved()` 再 `twin.render()`，否則截圖裡的陰影是舊的（API 呼叫自己會處理）。API 以 `web/parts.js` 與 `web/main.js` 的檔頭註解為準；組裝在 `web/boot.js`。
 
@@ -159,9 +173,9 @@ agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所
   - **Move**：滑桿只移 ghost；Go 先要求目標通過碰撞檢查，再送 `{type: move, target, speed}`（主機再以網格認證整條直線，離開運動空間就 refused，並說走得到哪裡），主機的 `host/plan.py` 從靜止的現行 setpoint 規劃直線 min-jerk 移動（`planned` 回報 T、T_min 與綁定的限制）。唯一參數「速度」= T_min / T，T_min 由轉速（1500 RPM）與轉矩（含 F5 階梯抖動，佔上限 0.8）求得。移動中再按 Go 會被拒絕；切到 Stream 不重設整形器，第一個串流目標以移動當下的速度接手（Stream ↔ Move 之間都不重設；所以剛從 Stream 切到 Move 時，Go 要等串流整形停穩，最多約 0.6 s，之前會回 refused）。
   - **Balance**：主機自己平衡（相機 → 濾波 → 平衡器，`host/modes.py`）；沒有操作平台的輸入。頁面跟著每次投球判斷 falling → bouncing → catching → settling → caught／lost（`catch/track.js`，門檻取自 hello：`balance.settle`、`sim.landed_mm`、`sim.dwell`，與 `balance/scenarios.py` 判定相同；主機本身不判定接球），Now 顯示這些字；右欄多一個 Ball 視窗（`catch/balldash.js`：真值與主機估計的離心距離曲線、傾角對上限（frame 的 `host.tiltMax`，換球後 hello 的 `balance.tiltMax` 已過時）、球在不在板上）；場景畫投球瞄準（`catch/aim.js`，無阻力拋體草圖）與球最後 1 s 的軌跡（`catch/trail.js`）；Camera 視窗疊上主機收到的偵測像素（標題列顯示那一幀多舊）（frame 的 `host.cam {t, px}`，沿真實鏡頭的射線畫，不受視窗 FOV 影響）。
 - 球（`catch/pitcher.js`，Pitcher 視窗，**每個模式都在**）：模擬世界的「手」——換球（新 plant，標題列）、瞄準投球（瞄準板是從上看的頂板（`rig.json` platform.radius）：拖球決定落點（限在驗證過的圓內）、拖它旁邊的把手決定側向速度與方向（箭頭）、旁邊的直滑桿決定高度；範圍 = hello `sim.drop`：`balance/scenarios.py` DROP（Monte Carlo 抽樣的範圍）的內切圓，|v| ≤ 141 mm/s；骰子在範圍內均勻抽一個瞄準，Drop 才投；主機 `host/world.py` 再驗一次，超出就 refused）、Place、Flick、Push、×（Remove，標題列）（`{type: sim, action}`，實機沒有，實機時停用）。球不是控制模式：它在任何模式都照物理滾（可在 Stream 手動傾斜頂板玩球），Balance 只是改由主機來平衡。
-- 碰撞（Stream/Move）：檢查的是目標姿態（`collide/view.js` `report`，自己的探針平台，不動模型）；放開滑桿後自動檢查，姿態一動就作廢舊結論。
-  - 熱圖（`heat.js`）：相撞與近距離的零件依與對方的帶號距離上色（內部深紅 → 接觸紅 → 1.5 mm 橙 → 4 mm 黃、淡出），只取 4 mm 內的面、細分到 1.25 mm 再逐頂點取樣（CAD 網格的面太大、有 0.5 × 99 mm 的長條，不能直接用原頂點）。細分在 `refine.js`：緊湊的面切成四片；扁平帽形（一條長邊、頂點在中點附近）從長邊中點二分成兩條錐形長條（四分會保持帽形，4^k 片）；錐形長條切成頂端的半尺寸副本＋一條 band（梯形），band 只沿長度對半切（2^k 片；純三角形會 3^k）。全部零件共用 8 萬面預算，最大的面先切，所以預算吃緊時每個零件停在同一解析度。距離場在 `field.js`：每個對方零件一棵 MeshBVH，符號取最近點的角度加權偽法向量（只看單一面的法向量，在銳邊與角落會判錯）。兩曲面交線畫白線。接觸面夾在兩零件之間，所以畫兩層：透視層（穿過零件、55 %）＋ 表面層。兩個相鄰剛體的接觸（關節極限違規，或沒有極限表時的網格碰撞）排除該關節的軸承區；剔除面時用不遮罩的距離，只有三頂點都在軸承區內（區域是凸的）才整面略過。顏色在 `--heat-*` token；圖例由同一份色階生成。Show 隱藏的零件，熱圖也隱藏（交線在任一零件顯示時顯示）。上色分片執行（每片 8 ms，MessageChannel 讓出主執行緒）：交線立刻顯示，熱圖細分完才一起顯示（有新東西才重畫）；姿態一動或重新檢查就中止。測試：`tests/heat.test.mjs`（長條面數、預算均勻、銳邊符號、軸承區剔除）。
-  - 清單每一項可點：相機轉到接觸點（接觸段的重心、關節中心或間隙中點：`collide/view.js` `report` 的 `at`）。
+- 碰撞（Stream/Move）：檢查的是目標姿態（主機的 `POST /api/report`：自己的 IK，不動模型，30–115 ms）；放開滑桿後自動檢查，姿態一動就作廢舊結論（還在路上的回答丟掉）。
+  - 熱圖（主機的 `POST /api/heat`，`space/heat.py`；頁面的 `heat.js` 只上色與畫）：相撞與近距離的零件依與對方的帶號距離上色（內部深紅 → 接觸紅 → 1.5 mm 橙 → 4 mm 黃、淡出），只取 4 mm 內的面、細分到 1.25 mm 再逐頂點取樣（CAD 網格的面太大、有 0.5 × 99 mm 的長條，不能直接用原頂點）。細分在 `space/nbrefine.py`：緊湊的面切成四片；扁平帽形（一條長邊、頂點在中點附近）從長邊中點二分成兩條錐形長條（四分會保持帽形，4^k 片）；錐形長條切成頂端的半尺寸副本＋一條 band（梯形），band 只沿長度對半切（2^k 片；純三角形會 3^k）。全部零件共用 8 萬面預算，最大的面先切，所以預算吃緊時每個零件停在同一解析度。距離在 `space/nbnear.py`：對方零件的球樹（`nbtree.build`）上找最近點，符號取最近特徵（面、邊、角）的角度加權偽法向量（Bærentzen & Aanæs；角與邊先依位置焊接，render 網格在折線處每面各一份頂點）；只看單一面的法向量，或拿 1e-3 mm 內的面去湊邊角（舊的逐點 coal 版），在銳邊會判錯（z −38 的 clamp_a 有 6–12 點內外顛倒，繞數驗證在外面）。剔除面時只問「三頂點都在 4 mm + 邊長內嗎」（布林、找到就停），最後才對去重頂點算精確距離。全在 numba：9 碰撞的姿態 63633 面 0.66 s（逐點 coal 35.7 s），輕的 0.19 s（2.8 s），面數與距離和舊版逐點相同（差 < 5e-7 mm）。兩曲面交線畫白線。接觸面夾在兩零件之間，所以畫兩層：透視層（穿過零件、55 %）＋ 表面層。兩個相鄰剛體的接觸（關節極限違規，或沒有極限表時的網格碰撞）排除該關節的軸承區；剔除面時用不遮罩的距離，只有三頂點都在軸承區內（區域是凸的）才整面略過。顏色在 `--heat-*` token；圖例由同一份色階生成（主機的淡出距離與圖例不同就報錯）。Show 隱藏的零件，熱圖也隱藏（交線在任一零件顯示時顯示）。姿態一動或重新檢查，還在路上的回答就丟掉。測試：`tests/test_space_heat.py`（長條面數、預算均勻、剔除、銳邊與角落符號、焊接、軸承區剔除）。
+  - 清單每一項可點：相機轉到接觸點（接觸段的重心、關節中心或間隙中點：報告的 `at`）。
 - 視角：OrbitControls（`change` 時 render，沒有 rAF 迴圈）；右下角視角方塊（`viewcube.js`，CAD 慣例；純 DOM／CSS 3D，不開第二個 WebGL context，只在 `change` 時重畫）：點面、邊或角轉到那個方向（320 ms 緩動、走短邊；減少動態時直接跳；目標點與距離不變，所以對準碰撞點後可以換方向看），拖曳環繞，⌂ 回起始視角並取消平移；Tab 聚焦後方向鍵在同樣 26 個視角間走（左右繞垂直軸 45°，正上／正下時 90°；上下換一圈；連按從轉向的終點接著走，按住不放則每轉完一次走一步），Home 回起始視角。方塊在邊長 √3 倍的方框內轉，任何視角都不超出（右欄底部停在方框上方）；只有面與 ⌂ 接受指標，四周點穿到場景；面的中間格最大（1:2:1，桌面 31 px、手機 25 px）。面對應舊預設：FRONT −Y（az −90）、RIGHT +X（舊 side）、TOP +Z（front 在下方，el 89.9）；正上／正下時保留最接近目前方位（90° 的倍數）的那一面：從上看它在畫面下方，從下看在上方。旁邊的 x/y/z 三軸標出世界座標。純函式（面的方向、矩陣、方向鍵的下一個視角）由 `tests/viewcube.test.mjs` 驗證。
 - 主題：頂部列的 Dark 切換深淺色；選到與系統相同時改回跟隨系統。全頁英文、JetBrains Mono；圖表（canvas）的軸用 Computer Modern（CMU Serif），兩者 CDN 釘版本。
 - 點零件（`pick.js`）：拖曳不算點擊、半透明／隱藏的零件點穿；卡片列出 catalog 名稱、id、體積，零件發光；Isolate 經由 Show 只留這個零件（Show all 還原）。
