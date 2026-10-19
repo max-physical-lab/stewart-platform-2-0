@@ -142,10 +142,10 @@ def sweep_limits(C, log=lambda leg, r: None, which=lambda leg, j: True) -> list:
             if not which(leg, j):
                 row.append(None)
                 continue
-            sub = C.subset(lambda A, B, kind, leg=leg, j=j: A["m"].leg == leg == B["m"].leg
+            sub = C.subset(lambda A, B, kind: A["m"].leg == leg == B["m"].leg
                            and sorted((A["m"].chain, B["m"].chain)) == [j, j + 1])
-            hit = lambda q, leg=leg, j=j, sub=sub: (C.check(swept_state(C.placement, rig, leg, j, q), subset=sub)["collisions"]  # noqa: E731
-                                                    or [None])[0]
+            hit = lambda q: (C.check(swept_state(C.placement, rig, leg, j, q), subset=sub)["collisions"]  # noqa: E731
+                             or [None])[0]
             if hit(0):
                 raise RuntimeError(f"leg {leg} joint {name} collides at its CAD angle")
             r = {"joint": name, "min": march(hit, 0.0, -1), "max": march(hit, 0.0, +1)}
@@ -171,10 +171,10 @@ def sweep_partners(C, platform, margin: float, log=lambda leg, r: None, which=la
             if j not in joints or not which(leg, j):
                 row.append(None)
                 continue
-            sub = C.subset(lambda A, B, kind, leg=leg, j=j: (lambda d: bool(d and not d[2] and d[0] == leg and d[1] == j))(
+            sub = C.subset(lambda A, B, kind: (lambda d: bool(d and not d[2] and d[0] == leg and d[1] == j))(
                 decider(A["m"], B["m"], rig)))
 
-            def hit(q, sub=sub, j=j, leg=leg):
+            def hit(q, sub=sub, j=j):
                 rep = C.check(partner_state(rig, zero, leg, j, q), margin=margin, subset=sub)
                 return (rep["collisions"] or rep["near"] or [None])[0]
             q0 = zero.leg_q[leg][j] / DEG

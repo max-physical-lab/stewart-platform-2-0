@@ -36,7 +36,7 @@ class Rec:
 
 def latency(s: Servo, codes=(0x30, 0x31, 0x32, 0x35, 0x39, 0x3A, 0xF1), n: int = 200):
     """無輪詢下逐一查詢：板上 K(送出) → F(回覆) = 請求-回覆往返（含馬達處理）。"""
-    s.br.capture()
+    cap = s.br.capture()
     for c in codes:
         for _ in range(n):
             s.br.query(s.id, s.frame(c), c, 0.02)

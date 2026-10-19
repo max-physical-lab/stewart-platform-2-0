@@ -16,7 +16,7 @@ def service(s: Servo, reps: int = 12):
     kinds = {"other_id": (4, other.frame(0x31)),
              "own_silent": (s.id, s.frame(0xF6, 0, 0, 240)),  # 靜止中的 F6 停止：無害、無回覆
              "own_reply": (s.id, s.frame(0x30))}
-    s.br.capture()
+    cap = s.br.capture()
     for kind, (cid, fr) in kinds.items():
         for k in (0, 1, 2, 4, 6):
             for _ in range(reps):
@@ -179,7 +179,7 @@ def autoreport_load(s: Servo, n: int = 150, burst: int = 6):
     """匯流排忙時自動回報會不會和查詢撞幀：每次先背靠背送 burst 幀給不存在的 ID 4（佔住匯流排），
     緊接 0x32 查詢。對照組：自動回報關閉。數 bus error 告警。"""
     other = Servo(s.br, 4).frame(0x31)
-    s.br.capture()
+    cap = s.br.capture()
     try:
         for per in (0, 1):
             s.send(0x01, 0x31, 0, per, label=f"al:{per}:set")

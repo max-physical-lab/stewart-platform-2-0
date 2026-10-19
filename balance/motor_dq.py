@@ -74,10 +74,7 @@ def torque(omega, vdc: float, kt: float, braking: bool = False, i_max: float = I
     return np.minimum(kt * q.max(axis=1), tau_cap)
 
 
-_VDC_GRID = np.arange(6.0, 48.01, 0.05)
-
-
-def implied_vdc(points: list[dict], tau_cap: float, kt: float, grid=_VDC_GRID) -> dict:
+def implied_vdc(points: list[dict], tau_cap: float, kt: float, grid=np.arange(6.0, 48.01, 0.05)) -> dict:
     """Vdc fitting the accelerating points (relative RMS), and the braking
     points it predicts. points: {kind up|down, rpm, tau} (servo_bench.speed_torque)."""
     up = [p for p in points if p["kind"] == "up"]

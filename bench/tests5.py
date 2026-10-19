@@ -120,7 +120,7 @@ def disabled_bus(s: Servo, listen: float = 5.0, poll: float = 15.0):
     """bus error 叢發（同 ID 撞幀，~17 個/次）只在失能/待重新致能時出現？
     各狀態：先完全靜默監聽（看馬達會不會主動發幀），再 1 kHz 輪詢。"""
     pf = s.frame(0x31)
-    s.br.capture()
+    cap = s.br.capture()
     for state in (1, 0):
         s.send(0xF3, state, label=f"db:F3:{state}")
         time.sleep(0.3)
