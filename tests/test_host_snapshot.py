@@ -51,22 +51,20 @@ def test_a_restored_session_goes_on_bit_for_bit(rig_json, tmp_path):
     assert a.rng.random() == b.rng.random()  # and what comes next
 
 
-def test_the_cameras_visual_meshes_are_not_written_but_the_restored_sessions_own(rig_json, tmp_path):
-    """balance/visual.py is a spec until the camera's first ray and a compiled model after it: neither pickles, and
-    both are a function of the plate's pose, so the restored session keeps the one it built."""
+def test_a_session_whose_camera_has_cast_a_ray_is_kept_and_goes_on_bit_for_bit(rig_json, tmp_path):
+    """balance/visual.py is a spec until the camera's first ray and a compiled model after it (neither is the plate's
+    state, both pickle through Visual.__getstate__): saved before and after the first ray, restored, it goes on."""
     path = tmp_path / "snap.pkl"
     a = Live(rig_json, lambda m: None, powered=True, seed=6)
-    snapshot.save(a, path)  # no ray yet: its spec
+    snapshot.save(a, path)  # no ray yet
     a._set_mode("balance")
     a.command({"type": "sim", "action": "drop"})
     a._commands()
     _on(a, 0.3)
     assert a.plant.visual.m is not None  # a ray was cast
-    snapshot.save(a, path)  # its compiled model
+    snapshot.save(a, path)
     b = Live(rig_json, lambda m: None, ball="golf", powered=True, seed=7)
-    own = b.plant.visual
     snapshot.restore(b, path)
-    assert b.plant.visual is own and b.runner.sensor.sight.visual is own
     for live in (a, b):
         _on(live, 0.3)
     assert np.array_equal(a.plant.d.qpos, b.plant.d.qpos)
