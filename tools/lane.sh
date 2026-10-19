@@ -34,14 +34,28 @@
 # their lane full. Its holds ($SP2_LANE_DIR/guard/<i> names the guard) are not
 # counted. It never waits on a lock: no cycle with the jobs or the old copies.
 #
+# The warm AWS box (tools/cloud-up.sh) takes the job instead when it is up: tools/lane-remote.sh
+# ships the caller's checkout (@work), runs the command in the caller's cwd under the box's own
+# lane (SP2_LANE_CPU: a slot a vCPU), streams the log, copies back what the job wrote. Here
+# instead: no box; SP2_LOCAL=1 (set it on an RTF / timing measurement: host.perf, timeline
+# scripts: another CPU would make the number meaningless); pytest -m pinned; any infrastructure
+# failure (one-line warning). The estimated day's spend caps new boxes (cloud-state.sh, $5).
+#
 #   sh tools/lane.sh 2 npm run space
 #   sh tools/lane.sh 1 uv run python diag.py
 #   sh tools/lane.sh -m 2 1 uv run python big.py   # a process known to hold 2 GB
 set -u
 usage() { echo "usage: sh tools/lane.sh [-m GB] <processes ≥ 1> <command …>  (a && b: sh -c 'a && b')" >&2; exit 2; }
 if [ -z "${SP2_LANE_SLOTS:-}" ]; then
-  SP2_LANE_SLOTS=$((2 * ($(sysctl -n hw.memsize) / 1073741824 - 6)))
-  [ "$SP2_LANE_SLOTS" -ge 2 ] || SP2_LANE_SLOTS=2
+  if [ -n "${SP2_LANE_CPU:-}" ]; then  # the AWS box's lane: a slot a vCPU
+    SP2_LANE_SLOTS=$(sysctl -n hw.ncpu)
+  else
+    SP2_LANE_SLOTS=$((2 * ($(sysctl -n hw.memsize) / 1073741824 - 6)))
+    [ "$SP2_LANE_SLOTS" -ge 2 ] || SP2_LANE_SLOTS=2
+    # Here (SP2_LOCAL, no box) the lane is small: at most 8 half-GB slots = 4 GB, so a pile of
+    # local jobs cannot starve the live twin (the heavy work goes to the AWS box).
+    [ "$SP2_LANE_SLOTS" -le 8 ] || SP2_LANE_SLOTS=8
+  fi
 fi
 N=$SP2_LANE_SLOTS
 dir=${SP2_LANE_DIR:-/tmp/sp2-lane-gb}
@@ -117,7 +131,19 @@ case $gb in '' | *[!0-9.]* | .*) usage ;; esac
 case ${1:-} in '' | *[!0-9]* | 0*) usage ;; esac
 p=$1; shift
 [ $# -gt 0 ] || usage
-n=$(awk -v p="$p" -v g="$gb" 'BEGIN { x = 2 * p * g; printf "%d", (x == int(x)) ? x : int(x) + 1 }')
+if [ -z "${SP2_LOCAL:-}" ] && [ -z "${SP2_ON_BOX:-}" ]; then  # the warm AWS box, when it is up (tools/lane-remote.sh)
+  fb=$(mktemp "${TMPDIR:-/tmp}/sp2-lane-fb.XXXXXX")
+  bash "$(dirname "$0")/lane-remote.sh" "$fb" "$p" "$@" &
+  rp=$!
+  trap 'kill $rp 2>/dev/null' INT TERM
+  wait $rp
+  r=$?
+  trap - INT TERM
+  reason=$(cat "$fb"); rm -f "$fb"
+  [ -n "$reason" ] || exit $r  # it ran there (or was killed): its status
+fi
+if [ -n "${SP2_LANE_CPU:-}" ]; then n=$p  # a slot a process
+else n=$(awk -v p="$p" -v g="$gb" 'BEGIN { x = 2 * p * g; printf "%d", (x == int(x)) ? x : int(x) + 1 }'); fi
 [ "$n" -ge 1 ] || usage
 [ "$n" -le "$N" ] || { echo "lane: $n slots ($p × $gb GB), the lane has $N" >&2; exit 2; }
 

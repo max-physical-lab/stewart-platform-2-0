@@ -79,10 +79,7 @@ main() {
 
   case $1 in
     @work)  # HEAD + the working tree, as a commit of a temporary index
-      export GIT_INDEX_FILE=$tmp/index
-      git read-tree HEAD && git add -A
-      ref=$(git commit-tree "$(git write-tree)" -p HEAD -m "work in progress")
-      unset GIT_INDEX_FILE; short=work-$(git rev-parse --short "$ref") ;;
+      cloud_work_ref ;;
     *) ref=$(git rev-parse --verify "$1^{commit}"); short=$(git rev-parse --short "$ref")
       if [ "$ref" != "$(git rev-parse HEAD)" ] || ! git diff --quiet HEAD 2>/dev/null; then
         echo "$tool: the assets (web/assets, cad/out) are this working tree's, built from other sources than $short's" >&2
@@ -101,7 +98,10 @@ main() {
   lane_id= lane_ip=
   [ $cold -eq 1 ] || cloud_find_lane
   if [ -z "$lane_id" ] && [ $up -eq 1 ]; then
-    bash "$here/cloud-up.sh" ${type:+-t "$type"} && cloud_find_lane
+    bash "$here/cloud-up.sh" ${type:+-t "$type"} || exit 1
+    cloud_find_lane
+    # --up asked for the warm lane: none after it is an error, not a cold box of its own
+    [ -n "$lane_id" ] || { echo "$tool: --up: cloud-up succeeded but no running instance is tagged sp2-role=lane (untagged box? tools/cloud-gc.sh)" >&2; exit 1; }
   fi
   if [ -n "$lane_id" ]; then
     box=ubuntu@$lane_ip where="warm lane $lane_id"

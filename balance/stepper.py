@@ -162,7 +162,7 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tste
         if k > 1:
             tstep[0] = dt
         if H[BALL]:
-            hit.after(hits, qpos, qvel, B, HB, dt, fb, grav[2])
+            hit.after(hits, qpos, qvel, B, HB, dt, fb, grav)
         C[S] = s + 1
         done += 1
         if C[RESUME] >= 0:  # this step ran a callback: back to the caller
