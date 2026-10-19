@@ -1,7 +1,7 @@
 """balance/plant.py's step in numba: the drives (balance/kernel.py over a
 balance/bank.py bank), the glue Plant.step does around them (crank reads,
 a disabled drive's passive torque, the load, ctrl, air drag, the platform
-wrench) and MuJoCo's mj_step, called by symbol on the plant's own
+wrench and the world's loads: balance/external.py) and MuJoCo's mj_step, called by symbol on the plant's own
 mjModel and mjData (the same C function the bindings call). Pure
 performance: Plant.step's operations in its order, bit for bit
 (tests/test_stepper.py against the Python plant step).
@@ -23,19 +23,18 @@ import numpy as np
 from numba import types
 
 from . import canbank as CB
-from . import drive, gate, jitcache
+from . import drive, external, gate, jitcache
 from . import kernel as K
 from .drive import RX_DEPTH
 from .gate import Gate
 from .mjlib import LIBMUJOCO
 
-jitcache.fresh(__file__, K.__file__, drive.__file__, CB.__file__, gate.__file__)  # compiled in: their code, constants
+jitcache.fresh(__file__, K.__file__, drive.__file__, CB.__file__, gate.__file__, external.__file__)  # compiled in: their code, constants
 
 
 llvm.load_library_permanently(LIBMUJOCO)  # its symbols by name: a cached kernel links to them again
 _ptr = types.uintp
 _mj_step = types.ExternalFunction("mj_step", types.void(_ptr, _ptr))
-_mj_applyFT = types.ExternalFunction("mj_applyFT", types.void(_ptr, _ptr, _ptr, _ptr, _ptr, types.intc, _ptr))
 
 # G (float constants)
 RATIO, J0, EFF, DRAG_K, DETENT, DETENTS, FRICTION, OMEGA_C, DT, Q0 = range(10)
@@ -88,7 +87,7 @@ def _deliver(bf, bk, bi, bs, F, I, rxf, rxi, L, t):
 
 
 @numba.njit(nogil=True, cache=True)
-def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, G, H, push, wrench, F, I, rxf, rxi, qf, qi, P,
+def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, grav, G, H, push, wrench, X, T, E, F, I, rxf, rxi, qf, qi, P,
           bf, bk, bi, bs, alpha, load, passive, L, C, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr,
           gj, gv, jt, ja, qprev, dist, acc, gstate, due, turn, shift, Dg, stats):
     """Plant steps from C[S] (C[S] advanced past each): -> steps done; C[RESUME] ≥ 0 when a
@@ -130,9 +129,11 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, G, H, push, wrench, F, I, rx
             c = -G[DRAG_K] * math.sqrt(v0 * v0 + v1 * v1 + v2 * v2)
             xfrc[b, 0], xfrc[b, 1], xfrc[b, 2] = c * v0 + push[0], c * v1 + push[1], c * v2 + push[2]
         qfrc[:] = 0.0
-        if wrench[0] != 0 or wrench[1] != 0 or wrench[2] != 0 or wrench[3] != 0 or wrench[4] != 0 or wrench[5] != 0:
-            _mj_applyFT(m, d, wrench.ctypes.data, wrench.ctypes.data + 24, xpos.ctypes.data + 24 * H[PLATE],
-                        H[PLATE], qfrc.ctypes.data)
+        if external.total(s, X, T, xmat[H[PLATE]], wrench, grav, E, dt):  # the world's loads (balance/external.py)
+            external.to_xfrc(xmat[H[PLATE]], E, xfrc[H[PLATE]])
+        else:
+            xfrc[H[PLATE], 0], xfrc[H[PLATE], 1], xfrc[H[PLATE], 2] = 0.0, 0.0, 0.0
+            xfrc[H[PLATE], 3], xfrc[H[PLATE], 4], xfrc[H[PLATE], 5] = 0.0, 0.0, 0.0
         if anyp:
             for i in range(n):
                 qfrc[H[ADR + n + i]] += passive[i] * G[RATIO] / G[EFF]
@@ -180,7 +181,7 @@ class Stepper:
             self.gate.m, self.gate.d = m, d
         self._gate = (True, *self.gate.arrays()) if self.gate else (False, *Gate.none())
         self.md = (m._address, d._address)
-        self.views = (d.qpos, d.qvel, d.ctrl, d.qfrc_applied, d.xfrc_applied, d.xpos)
+        self.views = (d.qpos, d.qvel, d.ctrl, d.qfrc_applied, d.xfrc_applied, d.xpos, d.xmat, m.opt.gravity)
 
     def __getstate__(self) -> dict:
         return {**self.__dict__, "md": None, "views": None, "_gate": None}  # this process's pointers: _bind
@@ -207,7 +208,8 @@ class Stepper:
         w = getattr(b, "wires", None)
         buses = self.no_buses if w is None or fw is None else (w.f, w.k, w.i, w.s)
         while True:
-            steps(*self.md, *self.views, self.G, self.H, p.push, p.wrench, b.F, b.I, b.rxf, b.rxi, b.qf, b.qi, b.P,
+            x = p.ext
+            steps(*self.md, *self.views, self.G, self.H, p.push, p.wrench, x.X, x.T, x.E, b.F, b.I, b.rxf, b.rxi, b.qf, b.qi, b.P,
                   *buses, p.alpha, p.load, self.passive, L, C, *self._gate)
             i = int(C[RESUME])
             if i < 0:

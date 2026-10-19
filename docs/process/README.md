@@ -253,3 +253,14 @@
 | 275 | ![](275-startup-local-cold-waiting-model-glb.jpg) | 本機預覽（oscar，新埠＝冷快取、冷 gzip、冷 session）：主機第一次請求 model.glb 要先 gzip（1–3 s 沒有第一個位元組），下載階段明說 `3/4 files · waiting for model.glb`，不是停在一個沒有總數的位元組；同時主機建 session 在 `falling onto the stops` |
 | 276 | ![](276-startup-stalled-amber-motion-space.jpg) | oscar 被其他 session 佔滿時主機冷建 77.9 s（`motion space (6/6)` 一步就 60 s 以上）：15 s 沒進度轉琥珀色 `live session: no progress for 17 s · building: motion space (6/6)`，總條停在已完成的比例、不往前猜；完成後照常進頁（console `startup (ms)`：code 1240、download 10683、parse 92、scene 317、host 77880、ui 375、frame 849） |
 | 277 | ![](277-startup-local-warm-reload.jpg) | 同一台主機重新整理（暖）：session 已建好，`live session · build f9503cb` 0.19 s 就完成，model 從瀏覽器快取串流（33.5 / 37.4 MB，0.39 s）；整段 code 508、download 462、parse 160、scene 251、host 195、ui 581、frame 98 ms，條單調前進後收起 |
+| 278 | ![](278-disturb-push-arrow.jpg) | 控制頁 Disturb 窗（Balance）：Hand push 20 N 沿 +x 作用在板中心，紅箭頭頭在板面、長度依主機回報的力；平台照樣 BALANCED，回應 peak 0.71 mm、驅動 65 % |
+| 279 | ![](279-disturb-slingshot-preview.jpg) | 彈弓：Aim 開著時在板上按下、往後拉，預覽箭頭從放開處指向按下點，提示「0.19 N·s」＝拉距對滑桿上限的線性比例；拉的時候視角不旋轉 |
+| 280 | ![](280-disturb-slingshot-tap.jpg) | 放開即送出 Hammer tap 0.19 N·s（at 68, 6 mm，方向取拉的反向）：回應 ✓、peak 0.45 mm、球沒動；敲擊的圓環只閃 450 ms，截圖時延下拍不到 |
+| 281 | ![](281-disturb-bug-weight-at-center.jpg) | Bug：0.4 kg 配重點在 (−22, −52) mm，畫面上卻畫在板中心、把球包在裡面——frame 的 `weight.xy` 是公尺、頁面當 mm 讀；改成主機一律送 mm |
+| 282 | ![](282-disturb-weight-fixed.jpg) | 修好：0.5 kg 鋼塊（r 21.6 mm、h = 2r）立在 (80, 0) mm。機台斷電後重新 Enable 在 z −50 撐住，回應判「left the space」——inSpace 改成含網格間隙的動作空間後正確（原本只查運動學，實體 plant 幾乎永遠過） |
+| 283 | ![](283-disturb-twist-arc.jpg) | Twist：繞 yaw 的 1.5 N·m、1 Hz 正弦力偶，畫成紫色弧與箭頭，方向跟著力矩當下的正負號翻轉；平衡不受影響（peak 0.58 mm） |
+| 284 | ![](284-disturb-table-shake.jpg) | Table shake 6 m/s²、3 Hz（以重力 g − a(t) 施加）：板下藍箭頭是底座加速度；平衡器追球、球擺 ±14 mm，驅動飽和 100 %，最後仍判 ✓ |
+| 285 | ![](285-disturb-card-charts.jpg) | 卡片最大尺寸：Wind 0.5 N rms 時，力（紅）與平台偏差（藍）的時間圖並列，下方是回應清單；這台 session 冷開機、斷電躺在 z −50，所以判 left the space |
+| 286 | ![](286-disturb-phone-sheet.jpg) | 手機（390×844）：Disturb 窗原本不在 bottom sheet 的 Control／Monitor 任一組（`phone.js` GROUPS 漏列），補進 Control；view 裡看得到 wind 箭頭 |
+| 287 | ![](287-disturb-unpowered-push.jpg) | felix 上冷開機、還沒上電的 session 推 20 N：機台沒出力，整個被推倒（x 120 mm、pitch 10°）——外力不看電源，世界照樣作用 |
+| 288 | ![](288-disturb-balance-center-seen-tap.jpg) | 修好相機遮擋後（配重空幾何改 group 3）：冷開機 → Enable → Balance → Place，球在板中心被相機看到（Camera 窗中心有球）、BALANCED；Tap 0.05 N·s 回應 ✓（peak 0.48 mm、驅動 42 %）。修之前空幾何在板中心擋住球，felix 上 5 個平衡／相機測試失敗 |

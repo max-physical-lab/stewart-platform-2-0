@@ -110,9 +110,21 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 | `snapshot.py` | 即時 session 跨伺服器重啟：停住（沒頁面、Pause）與伺服器關閉時，把 session 的一切（MuJoCo 狀態、驅動器韌體與匯流排上還在路上的命令（closure 用 cloudpickle 依值寫）、主機模式與運動、相機、亂數流、timescale、Pause）寫到 `design/out/live/snapshot.pkl`（~9 MB、~0.1 s），重啟時讀回。**逐位元相同**：還原後與沒停過的 session 各跑 1 s（含推力、落球、新目標），qpos、qvel、整個 frame、下一個亂數都相同（`tests/test_host_snapshot.py`）。不寫的是由程式與資產建出來的：MuJoCo 模型（依指紋對到新 session 的；球的接觸／重力旗標是執行中會改的，當狀態隨模型參照寫入）、運動空間、認證執行緒。MjData 寫積分狀態加所有固定大小陣列（一步會先讀舊的 xpos 才重算）。只給同一份程式與資產用（`signature`：host/ balance/ space/ twin/ 的 .py、uv.lock、植物的資產）：部署別的 commit、重建模型 → 照舊冷開機。串流的認證游標與截停原因也寫入，還原時在新運動空間重新認證該姿態（不從 pose 0 走）。停住期間只在狀態變了才重寫（page 進出不寫；Pause 中收下的 Stop／timescale 會寫）；恢復執行即刪檔（崩潰不會退回停住那刻）；fatal 死掉的 session 不留快照。安全：檔案 0600、只讀本人且非 group/other 可寫的檔、JSON 標頭帶 body 的 blake2b 與程式簽章，先驗再 unpickle；壞檔、他版、被改過 → 印出原因、刪檔、冷開機；還原失敗也冷開機並關掉半建的 session。頁面不跨重啟：`target_by`、等 way-out 的命令、認證中的 way-out、`held` 都丟掉 |
 | `scripts.py` | 腳本情境（原 `web/sim/scenarios.js`，錄下的取樣仍比對：`tests/test_space.py`；Script 模式：先 min-jerk 回主機的 home（`motion_space.json` 的 home，`Plant.home`；Run 時像 Move 一樣認證這段直線），再以回程的終點為中心跑軌跡（偏移量）；push 類的擾動是資料 `(wrench, t0, t1)`，腳本開始時就排定在 plant 時鐘上，停止腳本即取消；世界座標，不隨頂板轉） |
 | `world.py` | 模擬世界的手（實機上是人做的事，主機只看到效果）：球的 place／drop（可瞄準：落點、高度、側向速度，限 DROP 驗證過的範圍，超出或欄位不全就拒絕；不瞄準的落球也在範圍內）／flick／push／remove，以及腳本的推力排程 |
+| `disturb.py`、`kinds.py`、`profiles.py`、`response.py` | 世界的外力（實機上來自外面，主機只看到效果；下節）：`{type: sim, action: disturb, kind, …, seed?}`／`undisturb`。種類與欄位、上限在 `kinds.py`（拒絕是 `Refused`），時間形狀在 `profiles.py`，每個事件的回應在 `response.py`，frame 的 `sim.disturb` 給頁面畫 |
+| `trial.py`、`battery.py`、`frf.py` | 穩定性電池（`npm run battery`）：同一份即時 session 程式，偏差對同種子的無擾動參考；每種擾動在 Balance／Stream-hold／Move 的裕度、chirp 的頻率響應 |
 | `record.py` | 平衡情境錄成回放檔：`design/out/runs/<球>-<情境>.json`（真實姿態、設定點、球的世界位置與四元數、估計值、主機讀到的每一幀）+ `index.json` |
 
 FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton，之後沿用上次的 Jacobian（chord，每次一個 IK，~0.3 ms）。
+
+### 外部擾動（`balance/external.py`、`host/disturb.py`）
+
+世界對機器的外力，用來挑戰與驗證穩定性；不是主機的東西（`host/world.py` 的球之外的另一隻手）。
+
+- **施加**：plant 每步的外力在步進核心裡加總（`external.total`，Python 參考 `Plant.step_py` 逐位元一致）：4 個 profile 槽，每槽一張列表（F、M、a，每 K 步一列、零階保持），作用在頂板上固定的一點（頂板座標；F、M 取世界或頂板座標），和 `Plant.wrench` 合成一個對頂板原點的力螺旋，寫進頂板剛體的 `xfrc_applied`（力，與對質心的力矩；MuJoCo 的標準外力入口，MJX／RL 程式直接可用），不另呼叫 `mj_applyFT`。profile 表是自己的：MuJoCo／Playground 的隨機外力是每回合一個樣本，這裡要的是逐位元重播的時間序列（核心內、沒有逐步 Python，並有回應指標讀的計量器）。每步只多一個 4 槽的迴圈：felix（負載 ~30，雜訊 ±20 %）plant 步中位數 47 µs（加入前）／48（閒置）／43（三槽 + 配重都在作用），即時 session ≥ 1.3 模擬秒／CPU 秒。
+- **桌面搖晃**：底座以 a(t) 平移 ≡ 每個物體的重力 g − a(t)（等效原理），寫進 `m.opt.gravity`，結束時還原；不改拓撲，MJX 可用。
+- **配重**：頂板的子剛體 `load`（無關節、立在板面上），執行期改質量、質心、慣量與幾何（鋼圓柱 h = 2r），再在暫存 MjData 上 `mj_setConst` 重算 invweight0、M0、meaninertia；接觸只對球。沒放時幾何在 group 3（相機的射線略過；曾經在板中心遮住球，平衡器失球），放了回 group 0（真的會擋相機）。這些模型欄位都在快照的 MUTABLE 裡。
+- **種類**（`host/kinds.py`）：敲擊（衝量）、推、階躍負載、配重、正弦、chirp（對數掃頻）、風（帶限雜訊，種子決定）、繞軸力偶、桌面搖晃；每個時間形狀可套在力、力偶或底座上。上限高於機器失敗處（敲擊 20 N·s、力 300 N、力偶 30 N·m、底座 50 m/s²、配重 10 kg），讓電池的梯子找得到失敗。
+- **回應**（`host/response.py`）：峰值偏差（mm、°）、settle（從擾動結束到最後一次離開帶：0.1 mm／0.05° 或擾動前 1.5 倍的基線；Balance 看球回到目標 5 mm 內；放著不拿的配重看它停下的偏差附近）、驅動轉矩佔比與是否飽和、韌體故障（0x9D、0x3E）、球的去向、是否留在動作空間（真實姿態、關節與網格 margin，不含操作誤差球）。即時 session 在模擬時鐘上每 2 ms 取樣（`runner.at`），網格檢查每秒一次（每次 ~25 ms）。
 
 ### RL 迴圈：哪些層可以略過
 
@@ -138,7 +150,7 @@ FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton�
 | 層 | 內容 | 對參考 |
 |---|---|---|
 | 驅動器（`balance/kernel.py`、`bank.py`） | 六顆 Drive + 伺服改成陣列（`DriveBank`；`DriveView` 保留 Drive 的全部介面）；同樣的 IEEE 運算、同樣的順序（Python 的 min／max 語意照抄），參數照 `servo.py` 從 `servo.json` 讀（`kernel.pack`：擬合值加 dq 上限的加速／煞車表，查表與 `servo.ceiling` 同一套運算；`tests/test_stepper.py` 驗 24 V 表與 bench 的 P/\|ω\| 兩條路），`Drive` 自己推出的延遲（clocked 的 dead、0x9D 的 lag）向一顆參考 `Drive` 取 | 逐位相同（`tests/test_bank.py`：每種幀的隨機 fuzz、bench 案例重跑） |
-| plant 步（`balance/stepper.py`） | 讀曲柄、驅動器、被動軸、阻力、`mj_applyFT`、`mj_step` 在同一個 nogil 函式（MuJoCo 的 C 函式經 llvmlite 載入同一份 libmujoco、numba `ExternalFunction` 直接呼叫）；非 F5 幀的 Python callback 由核心交回，同一步從那顆驅動器接續 | 逐位相同（`tests/test_stepper.py`） |
+| plant 步（`balance/stepper.py`） | 讀曲柄、驅動器、被動軸、阻力、外力（`xfrc_applied`）、`mj_step` 在同一個 nogil 函式（MuJoCo 的 C 函式經 llvmlite 載入同一份 libmujoco、numba `ExternalFunction` 直接呼叫）；非 F5 幀的 Python callback 由核心交回，同一步從那顆驅動器接續 | 逐位相同（`tests/test_stepper.py`） |
 | 批次（`host/runner.py` `_idle`） | 主機 tick、事件、USB、韌體、讀取時槽、相機都沒到期的步一次交給核心；每個門檻照原本那個檢查的比較式 | 即時 session 逐位相同（`tests/test_live_parity.py`：qpos、qvel、act、warmstart、驅動器、韌體、frame） |
 | CAN 上的 F5（`balance/canbank.py`） | 三條匯流排改成陣列，F5 幀是資料，韌體沒事時核心自己送達（照 `_events` 的比較式，送達後更新 wake）；其他幀仍是 callback | 同上 |
 | 配對閘門（`balance/gate.py`） | 幾何體 g 從上次量測起最多移動 D_g = Σ\|Δq_j\|·R_jg（R_jg 與姿態無關：沿樹的偏移加 rbound），一對的距離最多少 D_g1 + D_g2；量到的距離（`mj_geomDistance`）減掉它仍 > margin + gap + 1e-5 m 時，margin 設成 −(rbound1 + rbound2)，MuJoCo 自己的包圍球過濾就在 narrowphase 前丟掉這對。Python 自己碰撞模型前（`Plant._forward`）全部打開 | 接觸相同，所以逐位相同（`tests/test_gate.py`：四種放開，最多 6 個代理對同時接觸；~97 % 的 pair-步被閘掉） |

@@ -18,7 +18,7 @@
 // Every page connected sees the same machine: a mode chosen on one is shown
 // on all. The page is a desk of windows (win/desk.js) under one top bar
 // (bar.js): controls (light cards: Power, Target, Script, Collision,
-// Pitcher), instruments (dark panels: Now, Pose · Cranks, Drives, Tracking,
+// Pitcher, Disturb), instruments (dark panels: Now, Pose · Cranks, Drives, Tracking,
 // Ball, Camera); every time chart reads one feed (chart/timechart.js).
 import { boot } from '../boot.js';
 import { makeBall } from '../ball.js';
@@ -26,6 +26,7 @@ import { makeBar } from './bar.js';
 import { frameIn, orbit } from './camera.js';
 import { makeCatch } from './catch/view.js';
 import { makeFeed } from './chart/timechart.js';
+import { makeDisturb } from './disturb/view.js';
 import { makeGhost } from './ghost.js';
 import { inspectPanel } from './inspect.js';
 import { makeLink } from './link.js';
@@ -48,9 +49,9 @@ import { phoneShell } from './win/phone.js';
 
 const MODES = ['idle', 'script', 'stream', 'move', 'balance']; // idle: no mode (the host holds; the machine may be off)
 const RPM = 60 / (2 * Math.PI);
-const PLAN = { left: ['power', 'target', 'script', 'collision', 'pitcher'], right: ['drives', 'tracking', 'ball', 'camera'],
+const PLAN = { left: ['power', 'target', 'script', 'collision', 'pitcher', 'disturb'], right: ['drives', 'tracking', 'ball', 'camera'],
   bottom: ['now', 'time'], fill: 'time',
-  sizes: { power: 'm', target: 'm', script: 'm', collision: 'm', pitcher: 'm', now: 'm', time: 'm', drives: 'm',
+  sizes: { power: 'm', target: 'm', script: 'm', collision: 'm', pitcher: 'm', disturb: 'm', now: 'm', time: 'm', drives: 'm',
     tracking: 'm', ball: 'm', camera: 's' } };
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); // mm
 const ang = (a, b) => Math.max(...[3, 4, 5].map((k) => Math.abs(a[k] - b[k]))); // deg: the largest axis off
@@ -147,6 +148,7 @@ function build(app, link, first) {
   const collision = desk.add({ id: 'collision', kind: 'card', title: 'Collision', sizes: ['m'], widths: { m: 268 },
     body: [...inspect.collide.querySelector('.fold > div').childNodes] }); // inspect.js's card, on the desk
   const catcher = makeCatch(app, { sim: link.sim, desk, feed });
+  const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls }); // the world's loads
   const timeline = timelinePanel(desk, feed, app.crankLimits);
   const tracking = trackingPanel(desk, feed);
   const drives = drivesPanel(desk, feed, { rpmMax: first.rpmMax, torqueShare: first.torqueShare });
@@ -206,6 +208,7 @@ function build(app, link, first) {
       pose.home(m.home, m.space);
       timeline.home(m.home);
       catcher.hello(m);
+      disturbs.hello(m);
       drives.configure(m);
       bar.configure(m.sim ?? null);
       pause.hello(m.sim ?? null);
@@ -235,6 +238,7 @@ function build(app, link, first) {
         if (was && !pause.paused() && mode === 'stream' && led) stream(pose.pose()); // resumed: the sliders' latest
       }
       catcher.frame(f);
+      disturbs.frame(f);
       const drawn = f.sim ? f.sim.world : host.pose;
       const joints = f.sim ? f.sim.joints : host.joints; // the host's: drawn as they are, no IK here (host/report.py)
       if (joints && (!shown || drawn.some((x, k) => Math.abs(x - shown.pose[k]) > 1e-6)
@@ -255,7 +259,7 @@ function build(app, link, first) {
       const goal = slider(mode) ? pose.pose() : host.target;
       const load = f.sim?.load ?? null, rpm = host.qd ? Math.max(...host.qd.map((w) => Math.abs(w) * h.ratio * RPM)) : null;
       const toGoal = dist(host.pose, goal), lag = dist(host.pose, host.setpoint), b = catcher.ball();
-      feed.push({ t: host.t, goal, pose: host.pose, q: host.q, qTarget: host.qTarget,
+      feed.push({ ...disturbs.sample(f), t: host.t, goal, pose: host.pose, q: host.q, qTarget: host.qTarget,
         loadMax: load ? 100 * Math.max(...load) : null, wMax: rpm == null ? null : (100 * rpm) / h.rpmMax,
         dist: toGoal, lag, ballR: b ? Math.hypot(...b.pos) : null, estR: host.est ? Math.hypot(...host.est.pos) : null });
       const toDeg = ang(host.pose, goal), lagDeg = ang(host.pose, host.setpoint);
@@ -274,7 +278,8 @@ function build(app, link, first) {
       // a drag sent as another page left Stream, or the first target after a refused Stream: moot (the mode's says why)
       if (r.re === 'stream' && (mode !== 'stream' || performance.now() - modeRefused < 1000)) return;
       if (r.re === 'mode') modeRefused = performance.now();
-      const card = { move, script, stopScript: script, sim: catcher, power }[r.re];
+      const card = r.re === 'sim' && ['disturb', 'undisturb'].includes(r.action) ? disturbs
+        : { move, script, stopScript: script, sim: catcher, power }[r.re];
       if (card) card.failed(r.message);
       else now.alert(`${r.re ?? 'command'}: ${r.message}`);
       if (r.re === 'mode') modeAsked.clear(); // follow the host's mode again
