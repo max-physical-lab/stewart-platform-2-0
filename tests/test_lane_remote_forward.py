@@ -99,15 +99,25 @@ def test_the_forward_ends_with_the_caller_not_after_it(tmp_path):
     assert b.fb.read_text() == ""
 
 
+def _until(cond, seconds=30):
+    end = time.monotonic() + seconds
+    while not cond():
+        assert time.monotonic() < end, "never happened"
+        time.sleep(0.05)
+
+
 @pytest.mark.parametrize(("launch_age", "lock", "waits"), [(3600, True, True), (30, False, True), (3600, False, False)])
 def test_a_box_that_is_booting_is_waited_for_not_bypassed(tmp_path, launch_age, lock, waits):
     """The instance exists but sshd does not answer yet: a boot holds boot.lock, or it is under 3 min old."""
     b = Box(tmp_path, alive=False)
     env = {"FAKE_BOOT": "1", "FAKE_LAUNCH": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() - launch_age))}
     holder = subprocess.Popen(["lockf", "-k", str(b.state / "boot.lock"), "sleep", "4"]) if lock else None
-    time.sleep(0.3)
+    _until(lambda: not lock or (b.state / "boot.lock").exists())  # the boot's lock is held before the caller looks
     p = b.popen("echo", **env)
-    time.sleep(2.5)
+    if waits:  # asked once (the probe: no answer), then again from wait_box, which said "waiting for it" first
+        _until(lambda: (b.fake / "log").exists() and (b.fake / "log").read_text().split().count("nproc") >= 2)
+    else:  # it gave up on the box: the verdict is written before the box could answer
+        _until(lambda: b.fb.exists() and b.fb.read_text().strip() != "")
     (b.fake / "ready").touch()
     _, err = p.communicate(timeout=60)
     if holder:

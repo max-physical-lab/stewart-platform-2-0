@@ -1,8 +1,13 @@
 """The stream filter's numba step (host/setpoint_kernel.py) against the numpy it replaced, bit for bit:
 the filter's x and v after every tick on real budgets (a sway, a jumping slider, a takeover past W that
 brakes, a held target settling to still, a clock going back, a long gap), and the two reductions it writes
-out by hand (numpy's BLAS: A·u and (y∘c)·Vᵀ) on random data of wide dynamic range. If the BLAS of a machine
-orders its sums differently, the primitives fail first, naming it."""
+out by hand (numpy's BLAS: A·u and (y∘c)·Vᵀ) on random data of wide dynamic range. Class (b), tests/floatcmp.py:
+the hand-written sums copy Accelerate's order, so where source.platform.mirrors_accelerate() everything is
+bit for bit; on another BLAS (OpenBLAS orders its sums differently) the primitives are within the forward-error
+bound n·eps·Σ|terms| and each filter tick within TRAJ of numpy's from the SAME state (_run hands numpy's filter
+the kernel's x and v before every tick: free-running, a one-ulp difference crosses a branch, the brake or a cap, and
+the two trajectories part by 1e-2 within 100 ticks, measured on the AWS box); a tick whose brake decision is
+an ulp's coin (`over` within 1e-9 of 1: the filter clamps v to the cap exactly) is not compared."""
 
 import copy
 
@@ -14,8 +19,11 @@ from host.dynamics import Dynamics
 from host.streambudget import Local, StreamBudget
 from host.scripts import SCRIPTS
 from host.setpoint import BRAKE_MIN, MAX_DT, REFRESH, SNAP, StreamFilter
+from source.platform import mirrors_accelerate
+from tests.floatcmp import EPS, same
 
 RATE = 800
+TRAJ = 1e-9  # relative, off Accelerate's order: 1e-9 of a state (mm, rad/s…) is ~7 orders above one ulp of sum-order noise
 
 
 def _cap(d, cap, s_max=1.0):
@@ -91,22 +99,43 @@ def _bits(a):
     return np.asarray(a, float).view(np.int64)
 
 
+def _traj(ref):
+    return TRAJ * (1 + np.abs(ref))
+
+
 def _same(ref, new):
-    assert np.array_equal(_bits(ref.x), _bits(new.x)) and np.array_equal(_bits(ref.v), _bits(new.v)), (ref.x, new.x, ref.v, new.v)
+    same(new.x, ref.x, _traj(ref.x), "x")
+    same(new.v, ref.v, _traj(ref.v), "v")
 
 
 def _run(ref, new, ticks, commands, times=None):
+    exact = mirrors_accelerate()
+    knife = 0  # off Accelerate's order: ticks whose brake decision is an ulp's coin (not compared)
     for j in range(ticks):
         t = j / RATE if times is None else times(j)
         if j in commands:
             ref.set(commands[j])
             new.set(commands[j])
+        if not exact:
+            ref.x, ref.v = new.x.copy(), new.v.copy()  # one tick from the same state, not two diverging runs
+        v0 = new.v.copy()
         x_ref, x_new = ref.at(t), new.at(t)
-        assert np.array_equal(_bits(x_ref), _bits(x_new)), (j, x_ref, x_new)
+        if exact:
+            same(x_new, x_ref, what=f"tick {j}")
+            _same(ref, new)
+            continue
+        # The filter clamps v to the speed cap exactly, so the next tick's `over` is 1 ± an ulp and whether it
+        # brakes is a coin the summation order flips (the two branches differ by tens of percent of a state):
+        # such a tick is not comparable; every other tick is, to TRAJ.
+        over = 1 / _fit(ref.local.J, v0, np.full(6, ref.budget.W), np.inf)
+        if abs(over - 1) < 1e-9:
+            knife += 1
+            continue
         _same(ref, new)
+        same(x_new, x_ref, _traj(x_ref), f"tick {j}")
+    assert knife <= max(3, ticks // 50), f"{knife} of {ticks} ticks sat on the brake threshold"
 
 
-@pytest.mark.pinned  # the hand-written sums follow this Mac's Accelerate BLAS order; Linux OpenBLAS sums differently
 def test_a_sway_then_a_held_target_settling_to_still_is_the_numpy_filters(budget):
     ref, new = _pair(budget)
     sway = SCRIPTS["sway"].trajectory
@@ -116,7 +145,6 @@ def test_a_sway_then_a_held_target_settling_to_still_is_the_numpy_filters(budget
     assert np.array_equal(new.x, new.target) and not new.v.any() and not new.moving()
 
 
-@pytest.mark.pinned  # the hand-written sums follow this Mac's Accelerate BLAS order; Linux OpenBLAS sums differently
 def test_a_slider_jumping_one_axis_at_a_time_is_the_numpy_filters(budget):
     ref, new = _pair(budget)
     cmd, commands = np.zeros(6), {}
@@ -127,7 +155,6 @@ def test_a_slider_jumping_one_axis_at_a_time_is_the_numpy_filters(budget):
     _run(ref, new, 8 * RATE, commands)
 
 
-@pytest.mark.pinned  # the hand-written sums follow this Mac's Accelerate BLAS order; Linux OpenBLAS sums differently
 def test_taken_over_past_the_ceiling_the_brake_is_the_numpy_filters(budget):
     ref, new = _pair(budget)
     vz = 2 * budget.W / np.abs(budget.at(np.array([0, 0, 5, 0, 0, 0.0])).J[:, 2]).max()
@@ -137,7 +164,6 @@ def test_taken_over_past_the_ceiling_the_brake_is_the_numpy_filters(budget):
     assert ref.braked > 20  # the branch ran
 
 
-@pytest.mark.pinned  # the hand-written sums follow this Mac's Accelerate BLAS order; Linux OpenBLAS sums differently
 def test_a_clock_going_back_a_long_gap_and_a_jittery_drag_are_the_numpy_filters(budget):
     ref, new = _pair(budget)
     rng = np.random.default_rng(3)
@@ -158,13 +184,21 @@ def test_a_tick_rebinds_x_and_v_and_never_writes_into_them(budget):
     assert np.array_equal(saved.x, x) and np.array_equal(saved.v, v) and new.moving()
 
 
+def _ratio(got, ref):
+    """cap/|J u| ratios: exact on Accelerate's order; elsewhere the |J u| sums differ by an ulp or so, and a
+    ratio by 1e-9 of itself (random data does not cancel a sum below ~1e-6 of its terms)."""
+    if np.isinf(ref):
+        assert got == ref
+    else:
+        same(got, ref, 1e-9 * abs(ref), "fit")
+
+
 def _random_local(rng):
     wide = lambda *shape: rng.normal(size=shape) * 10.0 ** rng.integers(-3, 4, size=shape)  # noqa: E731
     A, V, y = wide(6, 6), wide(6, 6), wide(600, 6)
     return Local(J=wide(6, 6), A=A, V=V, y=y, VA=V.T @ A, room=np.abs(wide(6)) + 1e-3)
 
 
-@pytest.mark.pinned  # the hand-written sums follow this Mac's Accelerate BLAS order; Linux OpenBLAS sums differently
 def test_the_hand_written_reductions_are_numpys_blas_on_random_data():
     rng = np.random.default_rng(7)
     pk, c, d = np.empty(6), np.empty(6), np.empty(6)
@@ -173,12 +207,13 @@ def test_the_hand_written_reductions_are_numpys_blas_on_random_data():
         P = kern.pack(L.J, L.A, L.VA, L.V, L.room)
         a = rng.normal(size=6) * 10.0 ** rng.integers(-3, 4, size=6)
         kern._peak(P, L.y, a, pk, c)
-        assert np.array_equal(_bits(pk), _bits(L.peak(a))), "peak: numpy's BLAS sums in another order here (host/setpoint_kernel.py)"
+        scale = np.maximum(np.abs(L.A) @ np.abs(a), ((np.abs(L.y) * (np.abs(L.VA) @ np.abs(a))) @ np.abs(L.V).T).max(axis=0))
+        same(pk, L.peak(a), 8 * EPS * scale, "peak")  # 6 terms a sum, two sums deep
         W = float(abs(rng.normal())) + 1e-3
         for s_max in (1.0, np.inf):
-            assert kern._fit(P, a, W, s_max, d) == _fit(L.J, a, np.full(6, W), s_max)
+            _ratio(kern._fit(P, a, W, s_max, d), _fit(L.J, a, np.full(6, W), s_max))
         cap = np.abs(rng.normal(size=6)) + 1e-3
-        assert kern._cap(np.abs(L.A @ a), cap, 1.0) == _cap(np.abs(L.A @ a), cap, 1.0)
+        assert kern._cap(np.abs(L.A @ a), cap, 1.0) == _cap(np.abs(L.A @ a), cap, 1.0)  # the same input: no sum of its own
 
 
 def test_at_rest_on_the_target_the_step_is_the_target_without_work():
