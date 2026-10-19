@@ -41,7 +41,7 @@ from OCP.TopLoc import TopLoc_Location
 from OCP.TopoDS import TopoDS
 
 from .nbcover import nearest
-from .tessellation import COLLIDE, SLACK_MAX, collision_stamp, content_key
+from .tessellation import CHORD, COLLIDE, SLACK_MAX, collision_stamp, content_key
 
 ANGLE = 0.35  # rad: the mesher's angular deflection (twin/glb.py's)
 FINE, FINE_ANGLE = 0.002, 0.1  # mm, rad: the tessellation whose nodes sample the true surface
@@ -131,46 +131,92 @@ def meshed(solid, tol: float = COLLIDE, angle: float = ANGLE):
 
 
 def collision_mesh(solid, tol: float = COLLIDE) -> tuple:
-    """A solid's collision mesh (V, F, S, R: face_slack; the deflection it was tessellated at),
+    """A solid's collision mesh (V, F, S, R: face_slack; the deflection it was tessellated at; the meshed copy),
     its slack measured against a FINE tessellation; a part past SLACK_MAX
     tessellated again at half the deflection (a B-spline face's true bulge
     outruns the requested value)."""
     fine = meshed(solid, FINE, FINE_ANGLE)
     while True:
-        V, F, S, R = face_slack(meshed(solid, tol), fine)
+        shape = meshed(solid, tol)
+        V, F, S, R = face_slack(shape, fine)
         if not len(S) or S.max() <= SLACK_MAX or tol / 2 < 2 * FINE:  # the samples stay finer than the mesh
-            return V, F, S, R, tol
+            return V, F, S, R, tol, shape
         tol /= 2
 
 
+def certificate(solid, shape) -> tuple:
+    """The part's certificate mesh (V, F at CHORD: the probe's fast hulls and
+    trees, space/drift.py) and eps: how far the collision mesh (shape, meshed)
+    lies from it, measured as face_slack measures the true surface (each
+    collision node's distance to the nearest certificate triangle of its face,
+    + GAP: a collision triangle's points lie no farther than its farthest
+    node), a face the coarse mesh left bare against the whole part."""
+    coarse = meshed(solid, CHORD, ANGLE)
+    Vs, Fs, bare, base, eps = [], [], [], 0, 0.0
+    for f, g in zip(_faces(shape), _faces(coarse), strict=True):
+        fine, got = _nodes(f), _nodes(g)
+        has = fine is not None and len(fine[1])
+        if got is None or not len(got[1]):
+            if has:
+                bare.append(fine[0])
+            continue
+        X, T = got[0], got[1]
+        if has:
+            eps = max(eps, float(covered(X, T, fine[0])[1].max()))
+        Vs.append(X)
+        Fs.append(T + base)
+        base += len(X)
+    if not Vs:
+        return np.zeros((0, 3)), np.zeros((0, 3), np.int64), 0.0
+    V, F = np.concatenate(Vs), np.concatenate(Fs)
+    for Y in bare:
+        eps = max(eps, float(covered(V, F, Y)[1].max()))
+    return V, F, eps * (1 + GAP)
+
+
 def collision_arrays(parts) -> dict:
-    """The parts' collision meshes, as collision.npz holds them (but the stamp and key):
-    ids, voff, foff (each part's spans), V (float64, CAD mm), F (int64, each part's
-    own vertices), S (mm per triangle), reversed (per triangle: on a reversed face,
-    space/scene.py turns it). Refuses a slack past SLACK_MAX."""
-    ids, Vs, Fs, Ss, Rs = [], [], [], [], []
+    """The colliding parts' collision meshes, as collision.npz holds them (but
+    the stamp and key): ids, voff, foff (each part's spans), V (float64, CAD
+    mm), F (int64, each part's own vertices), S (mm per triangle), reversed
+    (per triangle: on a reversed face, space/scene.py turns it); the
+    certificates' cvoff, cfoff, cV, cF and eps (per part). Refuses a slack
+    past SLACK_MAX."""
+    ids, Vs, Fs, Ss, Rs, cVs, cFs, eps = [], [], [], [], [], [], [], []
     for p in parts:
-        V, F, S, R, _ = collision_mesh(p.solid.wrapped)
+        V, F, S, R, _, shape = collision_mesh(p.solid.wrapped)
         if len(S) and S.max() > SLACK_MAX:
             raise ValueError(f"{p.id}: a collision triangle {S.max():.4f} mm off its surface, past SLACK_MAX "
                              f"{SLACK_MAX} (twin/tessellation.py): tessellate finer or raise it")
+        cV, cF, e = certificate(p.solid.wrapped, shape)
         ids.append(p.id)
         Vs.append(V)
         Fs.append(F)
         Ss.append(S)
         Rs.append(R)
-    return {"ids": np.array(ids), "voff": np.cumsum([0] + [len(v) for v in Vs]),
-            "foff": np.cumsum([0] + [len(f) for f in Fs]), "V": np.concatenate(Vs), "F": np.concatenate(Fs),
-            "S": np.concatenate(Ss), "reversed": np.concatenate(Rs)}
+        cVs.append(cV)
+        cFs.append(cF)
+        eps.append(e)
+    span = lambda xs: np.cumsum([0] + [len(x) for x in xs])  # noqa: E731
+    return {"ids": np.array(ids), "voff": span(Vs), "foff": span(Fs), "V": np.concatenate(Vs),
+            "F": np.concatenate(Fs), "S": np.concatenate(Ss), "reversed": np.concatenate(Rs),
+            "cvoff": span(cVs), "cfoff": span(cFs), "cV": np.concatenate(cVs), "cF": np.concatenate(cFs),
+            "eps": np.array(eps)}
+
+
+def colliding(parts, catalog: dict) -> list:
+    """The parts the space tests (catalog entries without collide: false; the others are enclosed)."""
+    return [p for p in parts if catalog["parts"][p.id].get("collide", True) is not False]
 
 
 def write_collision(parts, out, glb, key: str | None = None) -> dict:
-    """collision.npz: collision_arrays, its stamp (glb: the build's model.glb,
-    twin/tessellation.py collision_stamp) and key (content_key; twin/restamp.py
-    passes the one the tables were signed with) -> {triangles, zero (share of
-    slack-free triangles), max}."""
+    """collision.npz: collision_arrays of parts (the colliding ones: the space
+    tests no other), its stamp (glb: the build's model.glb, twin/tessellation.py
+    collision_stamp) and key (content_key; twin/restamp.py passes the one the
+    tables were signed with) -> {triangles, zero (share of slack-free
+    triangles), max, eps (the certificates' largest)}."""
     a = collision_arrays(parts)
     S = a["S"]
     np.savez_compressed(out, stamp=np.array(collision_stamp(glb)),
                         key=np.array(key or content_key(a)), **a)
-    return {"triangles": len(S), "zero": float(np.mean(S < 1e-6)), "max": float(S.max())}
+    return {"triangles": len(S), "zero": float(np.mean(S < 1e-6)), "max": float(S.max()),
+            "eps": float(a["eps"].max())}

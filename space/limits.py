@@ -64,8 +64,9 @@ def leg_signature(rig: dict) -> str:
 
 
 def slacked() -> list:
-    """[SLACK, collision.npz's key (space/scene.py mesh_key)] as signatures hash them; [] at 0 (the JS's)."""
-    return [collide.SLACK, mesh_key()] if collide.SLACK else []
+    """[SLACK, collision.npz's key (space/scene.py mesh_key), how a pair's slack is set (collide.SLACK_RULE)] as
+    signatures hash them; [] at 0 (the JS's)."""
+    return [collide.SLACK, mesh_key(), collide.SLACK_RULE] if collide.SLACK else []
 
 
 def partner_signature(rig: dict, catalog: dict) -> str:

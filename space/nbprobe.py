@@ -120,12 +120,14 @@ def _slab(H, off, i, k, v, steps, Rr, tr, rr, moves, b, w, y, m, ax):
 
 @njit()
 def first(order, I, K, base, R, t, rrp, pad, cw, rw, H, off, pc, pr, pn,
-          TP, Tlo, Thi, Tl, Tr, Tc, Trad, roots, nodes, steps,
+          TP, Tlo, Thi, Tl, Tr, Tc, Trad, roots, nodes, eps, steps,
           tab, tj, tbase, troot, tchild, sn, sa, sb, ss, q, dq):
     """Index into `order` (pair indices) of the first pair no certificate
     clears at its base (base[pair]), or -1. R, t: states×parts placements;
     rrp, pad: each part's ratio and carried whole sphere (space/drift.py at);
-    nodes: each part's tree's node count (Drift.nodes); tab … ss: the
+    nodes: each part's tree's node count (Drift.nodes); H, off and the trees
+    a part's certificate's, eps[part] how far its mesh lies from it (a
+    certificate's bound less eps[i] + eps[k]: one on the meshes); tab … ss: the
     clearance tables (space/cleartables.py Tables.args); q, dq: the joints at
     the pose and their swing over the ball (6×6 rad)."""
     Rr, tr = np.empty((NS, 3, 3)), np.empty((NS, 3))
@@ -151,18 +153,19 @@ def first(order, I, K, base, R, t, rrp, pad, cw, rw, H, off, pc, pr, pn,
         if math.sqrt(e0 * e0 + e1 * e1 + e2 * e2) - rw[i] - rw[k] - moves >= b:
             continue
         v[0], v[1], v[2] = e0, e1, e2
+        be = b + (eps[i] + eps[k])  # the certificates' base: their bound less the eps is the meshes'
         _start(H, off, i, k, Rr[0], tr[0], v, y, m)
-        ok, gap = _slab(H, off, i, k, v, steps, Rr, tr, rr, moves, b, w, y, m, ax)
+        ok, gap = _slab(H, off, i, k, v, steps, Rr, tr, rr, moves, be, w, y, m, ax)
         if not ok and gap > -math.inf:  # a tight pair: Gilbert converges further (it zig-zags between parallel faces)
-            ok, gap = _slab(H, off, i, k, v, REFINE, Rr, tr, rr, moves, b, w, y, m, ax)
+            ok, gap = _slab(H, off, i, k, v, REFINE, Rr, tr, rr, moves, be, w, y, m, ax)
         if ok:
             continue
         if gap > -math.inf:
             Ri, ti = inverse(Rr, tr)
             more = min(pad[i] + pad[k], within(pc, pr, pn, i, k, Rr, tr, b, rr), within(pc, pr, pn, k, i, Ri, ti, b, rr))
-            if gap >= b + more:
+            if gap >= be + more:
                 continue
-        if least(TP, Tlo, Thi, Tl, Tr, Tc, Trad, roots[k], roots[i], Rr, tr, b, True, rr, nodes[k], leaf) >= b:
+        if least(TP, Tlo, Thi, Tl, Tr, Tc, Trad, roots[k], roots[i], Rr, tr, be, True, rr, nodes[k], leaf) >= be:
             continue
         return j
     return -1

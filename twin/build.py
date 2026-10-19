@@ -35,7 +35,7 @@ from source import provenance
 
 from . import bearings, gearbox
 from .catalog import build_catalog
-from .deflection import write_collision
+from .deflection import colliding, write_collision
 from .drawing import PLATE_STEP, drawing, pdf, profile
 from .drive import group_inertia, install
 from .extension import extend, hub_radius
@@ -157,7 +157,7 @@ def main(argv: list[str]) -> None:
             (stage / "stewart.xml").write_text(xml)
             check(stage / "stewart.xml")
             write_glb(parts, stage / "model.glb")
-            coll = write_collision(parts, stage / "collision.npz", stage / "model.glb")  # what space/ decides on
+            coll = write_collision(colliding(parts, catalog), stage / "collision.npz", stage / "model.glb")  # space/'s
             (stage / "catalog.json").write_text(json.dumps(cat_json, ensure_ascii=False, indent=1))
             (stage / "rig.json").write_text(json.dumps(_plain(rig), indent=1))
             _swap_in(stage, ASSETS)
@@ -170,7 +170,8 @@ def main(argv: list[str]) -> None:
         for staged in plate_tmp.values():
             staged.unlink(missing_ok=True)
     (ASSETS / "inventory.json").unlink(missing_ok=True)  # superseded by catalog.json
-    print(f"collision meshes: {coll['triangles']} triangles, {coll['zero']:.0%} slack-free, slack ≤ {coll['max']:.4f} mm")
+    print(f"collision meshes: {coll['triangles']} triangles, {coll['zero']:.0%} slack-free, slack ≤ {coll['max']:.4f} mm, "
+          f"certificates within {coll['eps']:.4f} mm")
     inputs = [step, *ACCESSORIES.values(), PLATE_DESIGN, GEARBOX_STEP, CRANK_HUB_STEP, bearings.STEP, MATERIALS]
     provenance.record("build", "twin.build", "npm run build", ["twin/build.py"], inputs)  # balance/plant.py checks it
     print(f"{len(parts)} solids -> {ASSETS}, {time.time() - t0:.1f}s")

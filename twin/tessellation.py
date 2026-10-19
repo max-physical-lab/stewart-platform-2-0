@@ -21,12 +21,16 @@ def collision_stamp(glb) -> str:
     return f"{hashlib.sha256(glb.read_bytes()).hexdigest()[:16]}-{fingerprint(GENERATOR)}-{version('cadquery-ocp-novtk')}"
 
 
+KEYED = ("ids", "voff", "foff", "V", "F", "S", "cvoff", "cfoff", "cV", "cF", "eps")
+
+
 def content_key(a: dict) -> str:
     """What the space's tables are keyed to (space/scene.py mesh_key): the parts'
-    meshes and their slack (twin/deflection.py collision_arrays), not the winding
-    (no clearance depends on it) nor the stamp."""
+    meshes, their slack and their certificates (the fast wall stops on those:
+    twin/deflection.py collision_arrays), not the winding (no clearance depends
+    on it) nor the stamp."""
     import hashlib  # noqa: PLC0415
     h = hashlib.sha256()
-    for k in ("ids", "voff", "foff", "V", "F", "S"):
+    for k in KEYED:
         h.update(k.encode() + str(a[k].dtype).encode() + a[k].tobytes())
     return h.hexdigest()[:16]

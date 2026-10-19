@@ -111,6 +111,14 @@ class Drift:
         self.off = np.concatenate([[0], np.cumsum([len(h) for h in hulls])])
         self.T = nbtree.pack([nbtree.build(p["V"], p["F"]) for p in self.parts])
         self.nodes = np.diff(np.append(self.T[7], len(self.T[1])))  # each part's tree's node count
+        # the probe's first pass (space/nbprobe.py first) on each part's certificate, eps from its mesh: the hulls
+        # and trees of fewer triangles, any bound they give less eps[i] + eps[k] still one on the meshes
+        chulls = [hull_points(p["cert"][0]) for p in self.parts]
+        self.cH = np.ascontiguousarray(np.concatenate(chulls))
+        self.coff = np.concatenate([[0], np.cumsum([len(h) for h in chulls])])
+        self.cT = nbtree.pack([nbtree.build(p["cert"][0], p["cert"][1]) for p in self.parts])
+        self.cnodes = np.diff(np.append(self.cT[7], len(self.cT[1])))
+        self.eps = np.array([p["cert"][2] for p in self.parts], float)
         if (collider.slot >= 38).any():  # a drive group turns gain × A: its ratio would want gain × the crank's turn
             raise ValueError("Drift: drive groups (gearbox internals, collide: false) have no ratio")
         self.body = np.array([(-1, 0) if s < 2 else ((s - 2) // 6, (s - 2) % 6)
