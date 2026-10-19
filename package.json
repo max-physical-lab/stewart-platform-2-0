@@ -20,7 +20,8 @@
     "mech": "uv run python -m mech.mech",
     "sim": "uv run python -m mech.sim",
     "battery": "uv run python -m host.battery",
-    "lint": "sh tools/lint.sh"
+    "lint": "sh tools/lint.sh",
+    "lint:all": "sh tools/lint.sh --all"
   },
   "devDependencies": {
     "@types/three": "0.160.0",
