@@ -123,20 +123,30 @@ class Sightline:
 
     START_MM = 2.0  # past the stand-in's lens barrel rim
 
-    def __init__(self, m: mujoco.MjModel, cam: Camera):
-        self.m, self.cam = m, cam
+    def __init__(self, m: mujoco.MjModel, cam: Camera, visual=None):
+        """visual: the visual meshes' own model (balance/visual.py Visual), when m was built without them."""
+        self.m, self.cam, self.visual = m, cam, visual
         self.ball = m.geom("ball").id
         self.clear = m.geom_rgba[:, 3] < 1
-        self.gid = np.zeros(1, np.int32)
+        self.gid, self.vgid = np.zeros(1, np.int32), np.zeros(1, np.int32)
         self.groups = np.array([1, 1, 1, 0, 1, 1], np.uint8)  # not group 3: contact geoms (the plate's
         # collider, twin/proxies.py's proxies) stand in for parts the visual meshes already are
 
     def visible(self, d: mujoco.MjData, center_mm: np.ndarray) -> bool:
+        """d's kinematics current (balance/plant.py _sync). The nearest geom of both models, as one."""
         u = _unit(center_mm - self.cam.eye)
         p = (self.cam.eye + self.START_MM * u) * MM
+        vm, vd = self.visual.at(d) if self.visual else (None, None)
         while True:
             dist = mujoco.mj_ray(self.m, d, p, u, self.groups, 1, -1, self.gid)
             g = int(self.gid[0])
+            if vm is not None:
+                vdist = mujoco.mj_ray(vm, vd, p, u, self.groups, 1, -1, self.vgid)
+                if (v := int(self.vgid[0])) >= 0 and (g < 0 or vdist < dist):
+                    if not self.visual.clear[v]:
+                        return False
+                    p = p + (vdist + 1e-6) * u
+                    continue
             if g < 0 or g == self.ball:
                 return True  # nothing in the way (or the ball itself)
             if not self.clear[g]:

@@ -1,32 +1,45 @@
 """Skipping a declared contact pair's narrowphase while it provably cannot
 touch: pure performance, the same contacts and so the same bits (MuJoCo's
-narrowphase on the model's 162 pairs is ~40 % of mj_step, and nearly all of
+narrowphase on the model's declared pairs is ~40 % of mj_step, and nearly all of
 them are millimetres apart nearly all the time).
 
 The bound. A joint's motion moves any point of a geom by at most its angle
-× the point's distance to the joint's axis (a hinge, a ball, a free body's
-turn) or its own displacement (a free body's, a slide's). That distance is
-at most `reach` R_jg, fixed whatever the configuration: along the tree from
-the joint's anchor to the geom, each body's offset |body_pos|, twice each
-joint anchor's offset |jnt_pos| (a joint turns its body about the anchor:
-the body's origin moves by at most 2|jnt_pos|), then the geom's |geom_pos|
-and its bounding radius. So between two configurations no point of geom g
-moves farther than D_g = Σ_j |Δq_j|·R_jg (+ |Δx_j| for a free body), and
-a pair's distance falls by at most D_g1 + D_g2. A pair measured d apart
-(mj_geomDistance, on the geom poses MuJoCo last computed) is at least
-d − Σ(D_g1 + D_g2) apart at every later configuration the sum covers (Δq:
-qpos now less qpos at the last step: whatever moved it, the integrator or
-Python).
+× the point's distance to the joint's axis (a hinge; a ball's anchor, a free
+body's origin) or its own displacement (a free body's, a slide's). That
+distance is at most `reach` R_jg, the same at every configuration: the
+joints from j down the tree to g's body each turn about an anchor fixed in
+the frame the joint above leaves, so consecutive anchors stay a fixed
+distance apart, as do the last one and the geom's centre; R_jg is the first
+of those points' distance from j's axis (both fixed in the frame j turns),
+plus the links after it, plus the geom's bounding radius (taken once, at
+qpos0; a slide below a turning joint would stretch the links: refused).
+So between two configurations no point of geom g moves farther than
+D_g = Σ_j |Δq_j|·R_jg (+ |Δx_j| for a free body), and a pair's distance
+falls by at most D_g1 + D_g2. A pair measured d apart (mj_geomDistance, on
+the geom poses MuJoCo last computed) is at least d − Σ(D_g1 + D_g2) apart
+at every later configuration the sum covers (Δq: qpos now less qpos at the
+last step: whatever moved it, the integrator or Python).
 
 The gate. While that lower bound exceeds the pair's margin + gap + SLACK
 (the distance's tolerance), the pair's margin is set to −(rbound1 + rbound2):
 MuJoCo's own bounding-sphere filter, distance² > (rbound1 + rbound2 +
 margin)², then drops it before its narrowphase, as it drops pairs whose
-spheres are apart. Once the bound falls to the threshold it is measured
-again (or opened: its margin restored). A gated pair is one the narrowphase
-would find no contact for, so the contacts, and everything after, are the
-same (tests/test_gate.py: bit for bit against the ungated plant through
-falls with contacts).
+spheres are apart. Once the bound falls to the threshold it is renewed from
+the geoms' own motion: the sum adds up the path (a plate heaving back and
+forth spends its bound on every stroke, each hinge of a leg's chain on top),
+while a geom's points moved from the pose it was measured on (kept with the
+distance) to the one MuJoCo last computed by at most |Δcentre| +
+rbound·‖ΔR‖₂ (`_moved`: two poses subtracted, against a measurement's
+0.7–1.1 µs); that plus this step's D bounds the fall again. Only when that too reaches the
+threshold is the pair measured again (or opened: its margin restored). A
+measured pair is shut only if its bound stays above the threshold for LIFE
+more steps at this step's pace: while the plate moves fast a pair barely
+apart would otherwise be measured again every step or two (a measurement
+costs about what its narrowphase does), so it is left open for RECHECK
+steps instead. A gated pair is one the narrowphase would find no contact
+for, so the contacts, and everything after, are the same (tests/test_gate.py:
+bit for bit against the ungated plant through falls with contacts and
+through fast heaves).
 """
 
 from __future__ import annotations
@@ -52,29 +65,32 @@ _mj_geomDistance = types.ExternalFunction("mj_geomDistance",
 SLACK = 1e-5  # m: above the distance's own tolerance (GJK at ccd_tolerance 1e-6)
 DMAX = 1.0  # m: mj_geomDistance's cut (a pair farther apart reads as this)
 RECHECK = 20  # steps before an open pair (too close to gate) is measured again
+LIFE = 5  # steps at the current pace a pair must stay provably apart to be shut (else it opens for RECHECK)
 
 
-def reach(m: mujoco.MjModel, j: int, g: int) -> float:
-    """R_jg: the most any point of geom g can be from joint j's anchor (and so its axis)."""
-    b, bj = int(m.geom_bodyid[g]), int(m.jnt_bodyid[j])
-    def joints(c):
-        return 2 * sum(np.linalg.norm(m.jnt_pos[k]) for k in range(m.body_jntadr[c], m.body_jntadr[c] + m.body_jntnum[c])) if m.body_jntnum[c] else 0.0
-    r = joints(bj) + np.linalg.norm(m.geom_pos[g]) + m.geom_rbound[g]
-    while b != bj:
-        if b == 0:
-            raise ValueError(f"geom {g} is not below joint {j}")
-        r += np.linalg.norm(m.body_pos[b]) + joints(b)
-        b = int(m.body_parentid[b])
-    return float(r)
-
-
-def _chain(m: mujoco.MjModel, b: int) -> list[int]:
-    """The joints that move body b: its own and its ancestors'."""
-    out = []
+def _joints(m: mujoco.MjModel, b: int) -> list[int]:
+    """The joints that move body b, root first (a body's own in MuJoCo's order)."""
+    bodies = []
     while b > 0:
-        out += range(m.body_jntadr[b], m.body_jntadr[b] + m.body_jntnum[b]) if m.body_jntnum[b] else []
+        bodies.append(b)
         b = int(m.body_parentid[b])
-    return out
+    return [k for c in reversed(bodies) for k in range(m.body_jntadr[c], m.body_jntadr[c] + m.body_jntnum[c])]
+
+
+def reach(m: mujoco.MjModel, d: mujoco.MjData, j: int, g: int) -> float:
+    """R_jg: the most any point of geom g can be from joint j's axis (a hinge) or anchor (a ball, a free
+    body's origin), at any configuration (d: m's kinematics at any one)."""
+    js = _joints(m, int(m.geom_bodyid[g]))
+    if j not in js:
+        raise ValueError(f"geom {g} is not below joint {j}")
+    below = js[js.index(j) + 1:]
+    if m.jnt_type[j] != mujoco.mjtJoint.mjJNT_SLIDE and (m.jnt_type[below] == mujoco.mjtJoint.mjJNT_SLIDE).any():
+        raise ValueError(f"a slide between joint {j} and geom {g}: their distance is not fixed")
+    pts = [d.xanchor[k] for k in below] + [d.geom_xpos[g]]
+    v = pts[0] - d.xanchor[j]
+    if m.jnt_type[j] == mujoco.mjtJoint.mjJNT_HINGE:
+        v = v - v.dot(d.xaxis[j]) * d.xaxis[j]
+    return float(np.linalg.norm(v) + sum(np.linalg.norm(b - a) for a, b in zip(pts, pts[1:])) + m.geom_rbound[g])
 
 
 class Gate:
@@ -86,10 +102,12 @@ class Gate:
         g1, g2 = m.pair_geom1.astype(np.int64), m.pair_geom2.astype(np.int64)
         geoms = sorted(set(g1.tolist()) | set(g2.tolist()))
         slot = {g: k for k, g in enumerate(geoms)}
-        rows, cols, vals = [], [], []  # D_g = Σ R_jg · turn_j + Σ shift_j (vals = 0: a translation, coefficient 1)
+        rows, cols, vals = [], [], []  # D_g = Σ R_jg · turn_j + Σ shift_j (a slide's turn is 0, its shift Δq)
+        d0 = mujoco.MjData(m)
+        mujoco.mj_kinematics(m, d0)  # the reaches' configuration (any one: qpos0)
         for k, g in enumerate(geoms):
-            for j in _chain(m, int(m.geom_bodyid[g])):
-                rows.append(k), cols.append(j), vals.append(reach(m, j, g))
+            for j in _joints(m, int(m.geom_bodyid[g])):
+                rows.append(k), cols.append(j), vals.append(reach(m, d0, j, g))
         order = np.argsort(rows, kind="stable")
         self.gr = np.searchsorted(np.array(rows)[order], np.arange(len(geoms) + 1)).astype(np.int64)
         self.gj, self.gv = np.array(cols, np.int64)[order], np.array(vals)[order]
@@ -108,14 +126,17 @@ class Gate:
             raise ValueError("RK4 collides at its stages: configurations the step's Δq does not bound")
         self.jt, self.ja = m.jnt_type.astype(np.int64), m.jnt_qposadr.astype(np.int64)
         self.qprev = d.qpos.copy()
-        self.dist, self.acc = np.zeros(np_), np.zeros(np_)
+        self.dist, self.acc = np.zeros((np_, 25)), np.zeros(np_)  # dist: the distance, then the poses it was measured on
         self.gated, self.due = np.zeros(np_, np.int64), np.zeros(np_, np.int64)  # due: step an open pair is measured
         self.turn, self.shift, self.D = np.zeros(m.njnt), np.zeros(m.njnt), np.zeros(len(geoms))
-        self.stats = np.zeros(3, np.int64)  # steps, measurements, pair-steps gated
+        self.stats = np.zeros(4, np.int64)  # steps, measurements, pair-steps gated, bounds renewed from the poses
 
     def arrays(self) -> tuple:
-        m = self.m
-        return (m.pair_margin, self.margin0, self.thr, self.shut, self.p1, self.p2, self.pg, self.geom, self.gr,
+        """The kernel's arguments (`update`; geoms: their ids, then the views of m and d it reads their
+        poses and bounding radii from: made again where d is another, balance/stepper.py `_bind`)."""
+        m, d = self.m, self.d
+        geoms = (self.geom, d.geom_xpos, d.geom_xmat, m.geom_rbound)
+        return (m.pair_margin, self.margin0, self.thr, self.shut, self.p1, self.p2, self.pg, geoms, self.gr,
                 self.gj, self.gv, self.jt, self.ja, self.qprev, self.dist, self.acc, self.gated, self.due, self.turn,
                 self.shift, self.D, self.stats)
 
@@ -123,7 +144,9 @@ class Gate:
     def none() -> tuple:
         """arrays() of no pairs (a kernel without a gate still takes them)."""
         f, i = np.zeros(0), np.zeros(0, np.int64)
-        return f, f, f, f, i, i, np.zeros((0, 2), np.int64), i, np.zeros(1, np.int64), i, f, i, i, f, f, f, i, i, f, f, f, np.zeros(3, np.int64)
+        geoms = (i, np.zeros((0, 3)), np.zeros((0, 9)), f)
+        return (f, f, f, f, i, i, np.zeros((0, 2), np.int64), geoms, np.zeros(1, np.int64), i, f, i, i, f,
+                np.zeros((0, 25)), f, i, i, f, f, f, np.zeros(4, np.int64))
 
     def open_all(self) -> None:
         """Every pair back to its margin (a model to be read or changed from outside)."""
@@ -133,12 +156,30 @@ class Gate:
         self.qprev[:] = self.d.qpos  # the poses mj_forward is about to compute: the next measurement's
 
 
+@numba.njit(inline="always")
+def _moved(gx, gR, rb, g, dist, p, o):
+    """The farthest a point of geom g has moved from its pose in dist[p, o:o + 12] to its pose in gx,
+    gR: |Δx| + rbound·‖ΔR‖₂ (‖ΔR‖₂ = ‖ΔR‖_F/√2 for two rotations), its rounding up."""
+    c = 0.0
+    for i in range(3):
+        e = gx[g, i] - dist[p, o + i]
+        c += e * e
+    r = 0.0
+    for i in range(9):
+        e = gR[g, i] - dist[p, o + 3 + i]
+        r += e * e
+    return (math.sqrt(c) + rb[g] * math.sqrt(0.5 * r)) * (1 + 1e-9) + 1e-12
+
+
 @numba.njit(cache=True)
-def update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt, ja, qprev, dist, acc,
+def update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geoms, gr, gj, gv, jt, ja, qprev, dist, acc,
            gated, due, turn, shift, D, stats):
     """Before the collision at qpos (step s): each pair's lower bound brought up to date; a shut one
-    whose bound reached its threshold, or an open one due, measured on the geom poses MuJoCo last
-    computed, and shut (margin −(rbound1 + rbound2)) or opened (its own margin) by the new bound."""
+    whose bound reached its threshold renewed from its geoms' own motion since it was measured (their
+    poses then and the ones MuJoCo last computed, at qprev, plus this step's bound) or else measured, as
+    is an open one due, on the poses MuJoCo last computed, and shut (margin −(rbound1 + rbound2)) or
+    opened (its own margin) by the new bound."""
+    geom, gx, gR, rb = geoms
     for j in range(jt.shape[0]):
         a = ja[j]
         if jt[j] == 3 or jt[j] == 2:  # hinge, slide
@@ -170,16 +211,27 @@ def update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, 
     for p in range(margin.shape[0]):
         step = D[p1[p]] + D[p2[p]]
         acc[p] += step
+        g1, g2 = pg[p, 0], pg[p, 1]
         if gated[p]:
-            if dist[p] - acc[p] > thr[p]:
+            if dist[p, 0] - acc[p] > thr[p]:
                 stats[2] += 1
+                continue
+            a = _moved(gx, gR, rb, g1, dist, p, 1) + _moved(gx, gR, rb, g2, dist, p, 13) + step
+            if dist[p, 0] - a > thr[p]:  # the geoms' own motion: the bound path length lost (an oscillation)
+                acc[p] = a
+                stats[2] += 1
+                stats[3] += 1
                 continue
         elif s < due[p]:
             continue
-        dist[p] = _mj_geomDistance(m, d, pg[p, 0], pg[p, 1], DMAX, 0)
+        dist[p, 0] = _mj_geomDistance(m, d, g1, g2, DMAX, 0)
+        for i in range(3):
+            dist[p, 1 + i], dist[p, 13 + i] = gx[g1, i], gx[g2, i]
+        for i in range(9):
+            dist[p, 4 + i], dist[p, 16 + i] = gR[g1, i], gR[g2, i]
         acc[p] = step  # from the poses it was measured on (the last collision's, or newer) to qpos
         stats[1] += 1
-        if dist[p] - acc[p] > thr[p]:
+        if dist[p, 0] - acc[p] > thr[p] + LIFE * step:  # shut only for LIFE steps at this pace or more
             gated[p], margin[p] = 1, shut[p]
             stats[2] += 1
         else:
