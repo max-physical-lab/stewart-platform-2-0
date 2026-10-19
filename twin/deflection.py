@@ -60,7 +60,8 @@ def _uv(face) -> tuple:
 
 
 def _nodes(face) -> tuple:
-    """A meshed face's (X nodes in the shape's coordinates, T triangles 0-based), or None."""
+    """A meshed face's (X nodes in the shape's coordinates, T triangles 0-based, its
+    recorded deflection, its Location mirrors), or None."""
     loc = TopLoc_Location()
     tri = BRep_Tool.Triangulation_s(face, loc)
     if tri is None:
@@ -68,7 +69,7 @@ def _nodes(face) -> tuple:
     trsf = loc.Transformation()
     X = np.array([(p.X(), p.Y(), p.Z()) for p in (tri.Node(i).Transformed(trsf) for i in range(1, tri.NbNodes() + 1))])
     T = np.array([tri.Triangle(j).Get() for j in range(1, tri.NbTriangles() + 1)], np.int64) - 1
-    return X, T, tri.Deflection()
+    return X, T, tri.Deflection(), trsf.IsNegative()
 
 
 def covered(X, T, Y) -> tuple[np.ndarray, np.ndarray]:
@@ -97,7 +98,7 @@ def face_slack(shape, fine=None) -> tuple[np.ndarray, np.ndarray, np.ndarray, np
         got = _nodes(f)
         if got is None:
             continue
-        X, T, rec = got
+        X, T, rec, mirrored = got
         tol = BRep_Tool.Tolerance_s(f)
         s = np.full(len(T), tol if BRepAdaptor_Surface(f).GetType() == GeomAbs_Plane else rec + tol)
         y = _nodes(g) if g is not None else None
@@ -112,7 +113,7 @@ def face_slack(shape, fine=None) -> tuple[np.ndarray, np.ndarray, np.ndarray, np
         Vs.append(X)
         Fs.append(T + base)
         Ss.append(s)
-        Rs.append(np.full(len(T), f.Orientation() == TopAbs_REVERSED))
+        Rs.append(np.full(len(T), (f.Orientation() == TopAbs_REVERSED) != mirrored))  # as RWMesh_FaceIterator
         base += len(X)
     if finer is not None and next(finer, None) is not None:
         raise ValueError("deflection: the fine tessellation has other faces")
@@ -171,5 +172,5 @@ def write_collision(parts, out, glb, key: str | None = None) -> dict:
     a = collision_arrays(parts)
     S = a["S"]
     np.savez_compressed(out, stamp=np.array(collision_stamp(glb)),
-                        key=np.array(key or content_key(a["V"], a["F"], S)), **a)
+                        key=np.array(key or content_key(a)), **a)
     return {"triangles": len(S), "zero": float(np.mean(S < 1e-6)), "max": float(S.max())}

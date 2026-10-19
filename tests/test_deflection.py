@@ -19,6 +19,7 @@ PARTS = ["legs/leg_0/rod_yoke/clamp_b", "legs/leg_3/crank_yoke/clamp_a", "legs/l
          "frame/top_plate", "legs/leg_2/drive/motor_block",  # names: the space's binding pairs
          "frame/camera/board"]  # the largest slack (B-spline)
 CHECK, CHECK_ANGLE = 0.001, 0.05  # mm, rad: the sampling tessellation (not the build's FINE)
+VOLUME = 1e-3  # a part's mesh volume off its B-rep's, relative (the chords cut a little; an inward face: ~100 %)
 
 
 def point_triangle(p, A, B, C) -> np.ndarray:
@@ -109,7 +110,7 @@ def test_a_stale_collision_mesh_is_refused(tmp_path):
 
 
 def test_every_collision_mesh_faces_out_and_holds_its_solids_volume():
-    from space.scene import load_collision  # noqa: PLC0415 — the winding applied (twin/winding.py)
+    from space.scene import load_collision  # noqa: PLC0415 — the reversed faces turned
     meshes = load_collision(ASSETS / "collision.npz")
     vol = {e["id"]: e["volume"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
     worst = 0.0
@@ -120,3 +121,9 @@ def test_every_collision_mesh_faces_out_and_holds_its_solids_volume():
         v = float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum() / 6)
         worst = max(worst, abs(v - vol[pid]) / vol[pid])
     assert worst < VOLUME, f"a part's mesh volume {worst:.2%} off its solid's (a face inward?)"
+
+
+def test_the_stamp_hashes_the_meshing_code_it_imports():
+    from source.closure import imports  # noqa: PLC0415
+    from twin.tessellation import GENERATOR  # noqa: PLC0415
+    assert set(GENERATOR) == {f for f in imports(["twin/deflection.py"]) if not f.startswith("source/")}

@@ -99,6 +99,8 @@ def load_collision(path: Path) -> dict:
         if "stamp" not in z.files or str(z["stamp"]) != collision_stamp(path.parent / "model.glb"):
             raise ValueError(f"{path.name} is stale (another build of model.glb, or its generator changed): "
                              "npm run build, or (meshes unchanged) uv run python -m twin.restamp")
+        if "reversed" not in z.files:
+            raise ValueError(f"{path.name} has no winding (reversed): uv run python -m twin.restamp")
         V, F, S, R, voff, foff = z["V"], z["F"], z["S"], z["reversed"], z["voff"], z["foff"]
         ids = [str(i) for i in z["ids"]]
     F = F.copy()
@@ -117,6 +119,8 @@ def mesh_key(assets: Path = ASSETS) -> str:
 @lru_cache(maxsize=4)
 def _key(path: Path, mtime: int, size: int) -> str:
     with np.load(path) as z:
+        if "key" not in z.files:
+            raise ValueError(f"{path.name} has no key (built before keys were stored): uv run python -m twin.restamp")
         return str(z["key"])
 
 
