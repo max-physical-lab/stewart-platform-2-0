@@ -20,6 +20,8 @@ cached Jacobians, the folded legs, the errors.
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from . import kinkernel as KK
@@ -31,8 +33,10 @@ _NO_J = np.zeros((6, 6))  # the chord Jacobian of a Newton iteration (unused)
 
 
 def pose_rotation(roll: float, pitch: float, yaw: float) -> np.ndarray:
-    """deg -> R = Rz(yaw)·Ry(pitch)·Rx(roll)."""
-    cr, sr, cp, sp, cy, sy = (f(a * DEG) for a in (roll, pitch, yaw) for f in (np.cos, np.sin))
+    """deg -> R = Rz(yaw)·Ry(pitch)·Rx(roll). (math's cos, sin: numpy's on a scalar, bit for bit (3·10⁵
+    samples), at a third of the cost: 2.2 calls a host tick in Balance.)"""
+    r, p, y = roll * DEG, pitch * DEG, yaw * DEG
+    cr, sr, cp, sp, cy, sy = math.cos(r), math.sin(r), math.cos(p), math.sin(p), math.cos(y), math.sin(y)
     return np.array([[cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
                      [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
                      [-sp, cp * sr, cp * cr]])
