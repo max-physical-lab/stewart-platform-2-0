@@ -1,0 +1,79 @@
+// The control page's startup bar (control.html runs it first, ahead of the
+// page's own code, so it draws while that code downloads): startup.js's
+// stages in #loading — the total bar, the stage under way with its bytes or
+// steps, each stage's time, a failure in red, a stall in amber. Page code:
+// the files the browser has fetched so far, counted and summed (resource
+// timing; no total: the module graph is not known ahead). Drawn once per
+// animation frame, and every POLL_MS (a stall's clock runs while nothing
+// arrives); finish() logs each stage's time and takes the bar away.
+import { makeStartup, mb } from './startup.js';
+
+const POLL_MS = 500;
+export const startup = makeStartup();
+const root = document.getElementById('loading');
+const fill = root.querySelector('.ld-bar i'), line = root.querySelector('.ld-now'), list = root.querySelector('.ld-stages');
+const rows = new Map(startup.view().stages.map((s) => {
+  const li = document.createElement('li'), label = document.createElement('span');
+  const detail = document.createElement('span'), time = document.createElement('span');
+  label.textContent = s.label;
+  detail.className = 'ld-detail';
+  time.className = 'ld-time';
+  li.append(label, detail, time);
+  list.append(li);
+  return [s.id, { li, detail, time }];
+}));
+let queued = false;
+
+function pageCode() { // the page and every file fetched so far: what the page's code took
+  const got = performance.getEntriesByType('resource');
+  const bytes = got.reduce((a, e) => a + (e.decodedBodySize || 0), 0)
+    + (performance.getEntriesByType('navigation')[0]?.decodedBodySize ?? 0);
+  return `${got.length + 1} files · ${mb(bytes)} MB`;
+}
+const seen = new PerformanceObserver(() => { startup.note('code', pageCode()); draw(); });
+startup.begin('code', pageCode(), 0); // since the page was asked for
+seen.observe({ type: 'resource' });
+
+export function draw() {
+  if (!queued) { queued = true; requestAnimationFrame(render); }
+}
+const poll = setInterval(render, POLL_MS);
+
+function render() {
+  queued = false;
+  const v = startup.view();
+  fill.style.width = `${(100 * v.total).toFixed(1)}%`;
+  root.setAttribute('aria-valuenow', String(Math.round(100 * v.total)));
+  root.dataset.state = v.error ? 'failed' : v.stalled ? 'stalled' : 'loading';
+  const c = v.current;
+  line.textContent = v.error ? `${v.error.label} failed: ${v.error.message}`
+    : v.stalled ? `${c.label}: no progress for ${Math.round(v.stalled / 1000)} s · ${c.detail}`
+      : c ? `${c.label}${c.detail ? ` · ${c.detail}` : ''}` : '';
+  for (const s of v.stages) {
+    const r = rows.get(s.id);
+    r.li.dataset.state = s.state;
+    r.detail.textContent = s.detail;
+    r.time.textContent = s.ms === null ? '' : `${(s.ms / 1000).toFixed(2)} s`;
+  }
+  if (v.error) clearInterval(poll); // it stays: the page went no further
+}
+
+// the page's own code has run: its files are all in
+export function codeLoaded() {
+  seen.disconnect();
+  startup.end('code', pageCode());
+  draw();
+}
+
+export function fail(id, message) {
+  startup.fail(id, message);
+  render();
+}
+
+export function finish() {
+  clearInterval(poll);
+  seen.disconnect();
+  const v = startup.view();
+  console.info(`startup (ms): ${JSON.stringify(Object.fromEntries(v.stages.map((s) => [s.id, Math.round(s.ms ?? 0)])))}`);
+  root.remove();
+}

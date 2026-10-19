@@ -246,13 +246,17 @@
 | 268 | ![](268-hostik-ghost-preview-yaw25.jpg) | 控制頁 Move，yaw 滑桿以 16 ms 一步拖到 25°：ghost（Target 預覽）仍用頁面自己的 closed-form IK 即時跟手——同一拖曳問 felix 主機（WiFi）p50 26–43 ms、p90 71–139 ms、尖峰 1.3–3.9 s（`web/control/ghostlat.js`），超過 50 ms 門檻，所以這是瀏覽器裡唯一保留的 IK（`tests/test_ik_parity.py` 釘到 space/ik.py，1e-9 rad） |
 | 269 | ![](269-hostik-move-arrived-joints.jpg) | Go 之後 arrived（T 420 ms）：實體機台（MuJoCo 關節）與 ghost（頁面 IK）在 yaw 25° 重合，兩條路徑畫出同一台機器 |
 | 270 | ![](270-target-span-z-reach.jpg) | Stream、home 起把 z 欄輸入 61.98（滑桿右端 = motion_space.json extents 的 z max 91.99 − home 30）：Target 夾在牆內 58.61（絕對 z 88.61，含 2 mm 軟帶），機台到位、碰撞檢查無碰撞——滑桿端點是機器的最遠可達，不再是寫死的 ±40 |
-| 271 | ![](271-disturb-push-arrow.jpg) | 控制頁 Disturb 窗（Balance）：Hand push 20 N 沿 +x 作用在板中心，紅箭頭頭在板面、長度依主機回報的力；平台照樣 BALANCED，回應 peak 0.71 mm、驅動 65 % |
-| 272 | ![](272-disturb-slingshot-preview.jpg) | 彈弓：Aim 開著時在板上按下、往後拉，預覽箭頭從放開處指向按下點，提示「0.19 N·s」＝拉距對滑桿上限的線性比例；拉的時候視角不旋轉 |
-| 273 | ![](273-disturb-slingshot-tap.jpg) | 放開即送出 Hammer tap 0.19 N·s（at 68, 6 mm，方向取拉的反向）：回應 ✓、peak 0.45 mm、球沒動；敲擊的圓環只閃 450 ms，截圖時延下拍不到 |
-| 274 | ![](274-disturb-bug-weight-at-center.jpg) | Bug：0.4 kg 配重點在 (−22, −52) mm，畫面上卻畫在板中心、把球包在裡面——frame 的 `weight.xy` 是公尺、頁面當 mm 讀；改成主機一律送 mm |
-| 275 | ![](275-disturb-weight-fixed.jpg) | 修好：0.5 kg 鋼塊（r 21.6 mm、h = 2r）立在 (80, 0) mm。機台斷電後重新 Enable 在 z −50 撐住，回應判「left the space」——inSpace 改成含網格間隙的動作空間後正確（原本只查運動學，實體 plant 幾乎永遠過） |
-| 276 | ![](276-disturb-twist-arc.jpg) | Twist：繞 yaw 的 1.5 N·m、1 Hz 正弦力偶，畫成紫色弧與箭頭，方向跟著力矩當下的正負號翻轉；平衡不受影響（peak 0.58 mm） |
-| 277 | ![](277-disturb-table-shake.jpg) | Table shake 6 m/s²、3 Hz（以重力 g − a(t) 施加）：板下藍箭頭是底座加速度；平衡器追球、球擺 ±14 mm，驅動飽和 100 %，最後仍判 ✓ |
-| 278 | ![](278-disturb-card-charts.jpg) | 卡片最大尺寸：Wind 0.5 N rms 時，力（紅）與平台偏差（藍）的時間圖並列，下方是回應清單；這台 session 冷開機、斷電躺在 z −50，所以判 left the space |
-| 279 | ![](279-disturb-phone-sheet.jpg) | 手機（390×844）：Disturb 窗原本不在 bottom sheet 的 Control／Monitor 任一組（`phone.js` GROUPS 漏列），補進 Control；view 裡看得到 wind 箭頭 |
-| 280 | ![](280-disturb-unpowered-push.jpg) | felix 上冷開機、還沒上電的 session 推 20 N：機台沒出力，整個被推倒（x 120 mm、pitch 10°）——外力不看電源，世界照樣作用 |
+| 271 | ![](271-startup-before-loading.jpg) | 改前：felix 控制頁啟動時只有漸層背景與底部一行 `loading…`，看不出在等什麼（實測：頁面程式 0.3–2.2 s、model.glb gzip 15.8 MB／解壓 37.1 MB 1.6–4.7 s、主機冷建 session 3.0–4.6 s，部署後每次都有） |
+| 272 | ![](272-startup-cold-bytes-host-build.jpg) | 改後、冷載入（felix-serve 新埠＝無快取）：總條依實測時長加權；下載與主機建 session 同時進行（/ws 一開就連）——`model + rig 11.9 / 37.4 MB · 3/4 files`（解壓位元組對 X-Decoded-Length）與 `live session · building: falling onto the stops (3/6)`（主機 host/warming.py 逐步回報）並列 |
+| 273 | ![](273-startup-host-motion-space-loaded-felix.jpg) | felix 負載 23–37（其他 session 的整套測試＋mediaanalysisd 164 %）時：主機冷建卡在 `motion space (6/6)` 共 31–34 s，條直接說出是哪一步在慢，而不是停在 loading…；無進度 15 s 轉琥珀色、失敗轉紅並停在該階段 |
+| 274 | ![](274-one-mono-face-charts.jpg) | 啟動完成的控制頁；全站只剩 JetBrains Mono 一種字體（圖表軸 `0.05 mm`、`100 %` 也是），Computer Modern 的 CSS 與字型請求為 0（document.fonts 只有 JetBrains Mono 400/600） |
+| 275 | ![](275-disturb-push-arrow.jpg) | 控制頁 Disturb 窗（Balance）：Hand push 20 N 沿 +x 作用在板中心，紅箭頭頭在板面、長度依主機回報的力；平台照樣 BALANCED，回應 peak 0.71 mm、驅動 65 % |
+| 276 | ![](276-disturb-slingshot-preview.jpg) | 彈弓：Aim 開著時在板上按下、往後拉，預覽箭頭從放開處指向按下點，提示「0.19 N·s」＝拉距對滑桿上限的線性比例；拉的時候視角不旋轉 |
+| 277 | ![](277-disturb-slingshot-tap.jpg) | 放開即送出 Hammer tap 0.19 N·s（at 68, 6 mm，方向取拉的反向）：回應 ✓、peak 0.45 mm、球沒動；敲擊的圓環只閃 450 ms，截圖時延下拍不到 |
+| 278 | ![](278-disturb-bug-weight-at-center.jpg) | Bug：0.4 kg 配重點在 (−22, −52) mm，畫面上卻畫在板中心、把球包在裡面——frame 的 `weight.xy` 是公尺、頁面當 mm 讀；改成主機一律送 mm |
+| 279 | ![](279-disturb-weight-fixed.jpg) | 修好：0.5 kg 鋼塊（r 21.6 mm、h = 2r）立在 (80, 0) mm。機台斷電後重新 Enable 在 z −50 撐住，回應判「left the space」——inSpace 改成含網格間隙的動作空間後正確（原本只查運動學，實體 plant 幾乎永遠過） |
+| 280 | ![](280-disturb-twist-arc.jpg) | Twist：繞 yaw 的 1.5 N·m、1 Hz 正弦力偶，畫成紫色弧與箭頭，方向跟著力矩當下的正負號翻轉；平衡不受影響（peak 0.58 mm） |
+| 281 | ![](281-disturb-table-shake.jpg) | Table shake 6 m/s²、3 Hz（以重力 g − a(t) 施加）：板下藍箭頭是底座加速度；平衡器追球、球擺 ±14 mm，驅動飽和 100 %，最後仍判 ✓ |
+| 282 | ![](282-disturb-card-charts.jpg) | 卡片最大尺寸：Wind 0.5 N rms 時，力（紅）與平台偏差（藍）的時間圖並列，下方是回應清單；這台 session 冷開機、斷電躺在 z −50，所以判 left the space |
+| 283 | ![](283-disturb-phone-sheet.jpg) | 手機（390×844）：Disturb 窗原本不在 bottom sheet 的 Control／Monitor 任一組（`phone.js` GROUPS 漏列），補進 Control；view 裡看得到 wind 箭頭 |
+| 284 | ![](284-disturb-unpowered-push.jpg) | felix 上冷開機、還沒上電的 session 推 20 N：機台沒出力，整個被推倒（x 120 mm、pitch 10°）——外力不看電源，世界照樣作用 |

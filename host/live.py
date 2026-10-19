@@ -42,7 +42,7 @@ from .machine import SimMachine, calibrate, machine_clocks
 from .modes import Balance
 from .motion import Motion
 from .plan import RPM_MAX, plan_path
-from . import certify, clock, commands, report, world
+from . import certify, clock, commands, progress, report, world
 from .gate import Gate, admit
 from .runner import Runner
 from .usb import Link
@@ -133,6 +133,7 @@ class Live:
         built = stamp()  # before the plant reads stewart.xml: a build that lands meanwhile is the next one's
         same = built == self.built  # else a rebuilt machine: its fall, calibration and motion models anew
         landed, cal, motion = (self.landed, self.cal, self.motion) if same else ({}, None, None)
+        progress.step("plant")  # told to the pages waiting for the session (host/warming.py)
         if powered:
             p = Plant(ball, clocks=clocks, abs0=self.abs0)
             machine = SimMachine(p, speed=RPM_MAX, tim=tim)
@@ -142,6 +143,7 @@ class Live:
             if ball in landed:  # the same fall again: where it ended (deterministic)
                 p.restore(*landed[ball])
             else:
+                progress.step("falling onto the stops")
                 p.advance(LANDING)
                 landed = {**landed, ball: p.snapshot()}
             if at_zero is not None:  # the factory: this machine's first fall, read off its encoders, kept
@@ -151,8 +153,11 @@ class Live:
         sensor = Sensor(p)
         link = Link(np.random.default_rng(self.rng.integers(2**63)), (tim[0], p.t + tim[1]), machine.status())
         runner = Runner(host, machine, sensor, link=link)  # the PC's tick and USB as on the real machine
+        progress.step("motion models")
         motion = motion or Motion(p.rig, RATE)  # its models take a second: kept while the build is
+        progress.step("ball delay fit")
         tau = lag(ball)  # fitted once per ball and build (~1 s; balance/scenarios.py)
+        progress.step("motion space")
         if self.safety is None or self.safety.space.srv.signature != p.signature:  # npm run space since: anew
             old, self.safety = self.safety, Safety(p.signature, background=self.certifier.background)  # refuses a plant built for another space
             if old is not None:  # only once the new one stands (a failure keeps the old session whole)

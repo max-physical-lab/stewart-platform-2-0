@@ -6,7 +6,9 @@ Compressed on the first request in a worker thread (~1.3 s for model.glb)
 and kept in memory per file, keyed on its mtime and size: a rebuilt asset
 is recompressed on its next request, never served stale (a .gz on disk next
 to it could be). The ETag is the same key, so a reload that has the file
-revalidates to a 304 without sending it."""
+revalidates to a 304 without sending it. X-Decoded-Length is the file's own
+size: Content-Length counts the gzipped bytes, while a page reading the body
+(web/fetchbytes.js: its progress bar) is handed them decoded."""
 
 from __future__ import annotations
 
@@ -39,7 +41,7 @@ def handler(root: Path):
             return web.FileResponse(path)
         key = (st.st_mtime_ns, st.st_size)
         etag = f'"{key[0]:x}-{key[1]:x}-gz"'
-        headers = {"ETag": etag, "Vary": "Accept-Encoding"}
+        headers = {"ETag": etag, "Vary": "Accept-Encoding", "X-Decoded-Length": str(st.st_size)}
         if request.headers.get("If-None-Match") == etag:
             return web.Response(status=304, headers=headers)
         async with _locks.setdefault(path, asyncio.Lock()):  # one compression per file at a time

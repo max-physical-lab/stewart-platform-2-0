@@ -9,14 +9,16 @@
 // connection is retried every RETRY_MS; commands sent while it is down are
 // dropped (reported as refused). Frames are handed on at the host's pace
 // (playout.js: over WiFi they come in bursts), checked every animation
-// frame; in a hidden tab (no animation frames) as they come.
+// frame; in a hidden tab (no animation frames) as they come. While the host
+// builds its session (seconds after a restart) it says where the build is
+// (warming, host/warming.py: asked for with ?progress=1), before the hello.
 import { makePlayout } from './playout.js';
 
 const RETRY_MS = 1000;
 
 export function makeLink({ onHello = () => {}, onFrame = () => {}, onPlan = () => {}, onRanges = () => {},
-  onRefused = () => {}, onError = () => {}, onDown = () => {} } = {}) {
-  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+  onRefused = () => {}, onError = () => {}, onDown = () => {}, onOpen = () => {}, onWarming = () => {} } = {}) {
+  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?progress=1`;
   let ws = null, up = false, ticking = false;
   const play = makePlayout((f) => onFrame(f), () => performance.now() / 1000);
   const tick = () => { play.tick(); ticking = play.held() > 0; if (ticking) requestAnimationFrame(tick); };
@@ -24,7 +26,7 @@ export function makeLink({ onHello = () => {}, onFrame = () => {}, onPlan = () =
 
   function connect() {
     const s = ws = new WebSocket(url);
-    s.onopen = () => { up = true; };
+    s.onopen = () => { up = true; onOpen(); };
     s.onmessage = ({ data }) => {
       const m = JSON.parse(data);
       if (m.type === 'frame') {
@@ -32,6 +34,7 @@ export function makeLink({ onHello = () => {}, onFrame = () => {}, onPlan = () =
         play.push(m);
         if (!ticking) { ticking = true; requestAnimationFrame(tick); }
       } else if (m.type === 'hello') { play.reset(); onHello(m); }
+      else if (m.type === 'warming') onWarming(m);
       else if (m.type === 'planned') onPlan(m);
       else if (m.type === 'ranges') onRanges(m);
       else if (m.type === 'refused') onRefused(m);
