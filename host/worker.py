@@ -50,7 +50,7 @@ class Worker:
         self.ctx = mp.get_context("spawn")
         self.ids = itertools.count(1)
         self.lock = threading.Lock()  # sends, and the table of calls
-        self.calls: dict[int, tuple[Future, object]] = {}
+        self.calls: dict[int, tuple] = {}  # id -> (future, progress, the conn it went to)
         self.gate = self.ctx.Event()
         self.gate.set()
         self.proc = None
@@ -84,7 +84,7 @@ class Worker:
                 self._start()
             i = next(self.ids)
             f.id = i
-            self.calls[i] = (f, progress)
+            self.calls[i] = (f, progress, self.conn)  # the child it went to: failed with it
             try:
                 self.conn.send((i, name, args))
             except (OSError, EOFError) as e:
@@ -102,14 +102,13 @@ class Worker:
                 kind, i, value = conn.recv()
             except (EOFError, OSError):
                 break
-            if kind == "ready":
-                self.ready = True
-                continue
-            if kind == "start":
-                self.running = i
+            if kind in ("ready", "start"):
+                with self.lock:
+                    if conn is self.conn:  # an old child's, read after a new one started: not the new one's state
+                        self.ready, self.running = True, (i if kind == "start" else self.running)
                 continue
             with self.lock:
-                f, progress = self.calls.get(i, (None, None))
+                f, progress, _ = self.calls.get(i, (None, None, None))
                 if kind != "progress":
                     self.calls.pop(i, None)
                     if self.running == i:
@@ -123,12 +122,21 @@ class Worker:
                 f.set_result(value)
             else:
                 f.set_exception(ValueError(value) if kind == "refused" else RuntimeError(value))
-        with self.lock:  # the child is gone: what it had is failed (unless a new one serves them)
-            if conn is not self.conn:
-                return
-            pending, self.calls = self.calls, {}
-        for f, _ in pending.values():
+        with self.lock:  # the child is gone: what was sent to it is failed (a new one serves only its own)
+            gone = [i for i, c in self.calls.items() if c[2] is conn]
+            pending = [self.calls.pop(i)[0] for i in gone]
+            if conn is self.conn:
+                self.running = None
+        for f in pending:
             f.set_exception(RuntimeError("the worker stopped"))
+
+    def restart(self) -> None:
+        """End a child stuck in a call (its calls fail: "the worker stopped"); the next call starts a new one."""
+        with self.lock:
+            proc = self.proc
+        if proc is not None and proc.is_alive():
+            proc.terminate()
+            proc.join(5)
 
     def close(self) -> None:
         with self.lock:

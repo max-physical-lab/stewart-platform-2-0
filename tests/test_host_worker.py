@@ -86,3 +86,19 @@ def test_a_dead_child_fails_its_call_and_the_next_starts_another(worker):
         worker.call("die").result(10)
     worker.proc.join(5)
     assert worker.call("where").result(30) != pid
+
+
+def test_a_stuck_call_is_ended_by_restart_and_the_next_call_gets_a_new_child(worker):
+    pid = worker.call("where").result(30)
+    f = worker.call("spin", 600)  # never checks in time: stuck as far as the caller can tell
+    t0 = time.time()
+    while worker.running != f.id:
+        assert time.time() - t0 < 30
+        time.sleep(0.01)
+    assert worker.waiting(f) is None  # under way: no wait to name
+    worker.restart()
+    with pytest.raises(RuntimeError, match="stopped"):
+        f.result(10)
+    g = worker.call("where")
+    assert worker.waiting(g) in ("the worker is building (its collider, the space's kernels)", None)
+    assert g.result(30) != pid and worker.ready

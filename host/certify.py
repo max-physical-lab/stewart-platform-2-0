@@ -116,6 +116,8 @@ class Certifier:
     def _follow(self, open: bool) -> None:
         if self.worker is not None:
             (self.worker.gate.set if open else self.worker.gate.clear)()
+        if open and self.job is not None:  # parked meanwhile (the session polls nothing then): not counted
+            self.job.last = time.monotonic()
 
     @property
     def busy(self) -> bool:
@@ -153,6 +155,8 @@ class Certifier:
                 return
             self.cancel(f"it took over {LIMIT:.0f} s of wall time ({job.state().get('stage', 'starting')}): "
                         "the host is overloaded")  # the worker drops it at its next sample
+            if self.worker.running == job.future.id:  # its call under way: a child stuck in it is ended
+                self.worker.restart()
         self.job = None
         try:
             if job.why is not None:

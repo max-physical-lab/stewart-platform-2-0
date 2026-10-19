@@ -3,7 +3,6 @@ Live(background=True)): the host goes on ticking while it is walked, commands ne
 space wait for it in order, Stop acts at once and cancels it, and a machine that changed meanwhile
 refuses it. The worker is the process's, shared by these sessions; its gate holds each walk."""
 
-import threading
 import time
 
 import numpy as np
@@ -55,7 +54,10 @@ def _collapsed(rig_json, out: list):
     s._apply({"type": "power", "action": "enable"})
     _run(s, 0.3)
     s._apply({"type": "mode", "mode": "move"})
-    gate = s.certifier.worker.gate
+    gate, t0 = s.certifier.worker.gate, time.time()
+    while not s.certifier.worker.ready:  # built (else its stage is "building", not "paused")
+        assert time.time() - t0 < 120, "the worker never built"
+        time.sleep(0.05)
     gate.clear()
     out.clear()
     return s, gate
@@ -169,3 +171,20 @@ def test_a_walk_not_started_says_what_it_waits_for_and_a_cancelled_one_never_sta
         f.result(timeout=60)
     assert w.waiting(f) is None
     s.stop()
+
+
+def test_time_parked_by_a_pause_is_not_counted_against_the_limit(collapsed, monkeypatch):
+    import host.certify as certify
+    s, gate = collapsed(out := [])  # the worker's gate shut: the walk waits
+    monkeypatch.setattr(certify, "LIMIT", 2.0)
+    s.command({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=4)
+    s._commands()
+    assert s.certifier.busy
+    s.gate.pause(True)  # the user's Pause: the session polls nothing while it is parked
+    time.sleep(3.0)  # past the limit, parked
+    s.gate.pause(False)  # opens the worker's gate too (Certifier._follow)
+    s._commands()
+    assert s.certifier.busy and not [m for m in out if m["type"] == "refused"]  # the parked time not counted
+    monkeypatch.setattr(certify, "LIMIT", 60.0)
+    s.certifier.wait(s)
+    assert [m["to"] for m in out if m["type"] == "planned"] == [4]
