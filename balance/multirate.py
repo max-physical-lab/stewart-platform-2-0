@@ -68,6 +68,7 @@ NV = 6
 WMOV, WON, XNOW, XREF = 9, 10, 11, 17
 NW = 23
 DEFAULTS = {REST_V: 0.05, REST_S: 5e-3, REST_W: 0.34, REST_T: 3e-3, A_EVERY: 4e-3, DELTA: 1e-3}
+NAMES = {REST_V: "rest_v", REST_S: "rest_slip", REST_W: "rest_wh", REST_T: "rest_t", A_EVERY: "a_every", DELTA: "fd_delta"}
 
 
 def arrays(n: int, macro: int, gear: float) -> tuple:

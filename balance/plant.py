@@ -7,8 +7,7 @@ web/assets/stewart.xml (twin/mjcf.py) with, at load (MjSpec):
   crank joint as armature (balance/params.py). Joint damping is zeroed: the
   drive's losses are in the servo fit, joint friction is not modeled (as in
   the rigid model, mech/rigid.py: tests/test_balance_plant.py compares them).
-- the timestep set to the servo's DT (1e-4 s), so the drive runs as fitted; MuJoCo itself steps
-  `macro` DTs at once where nothing fast is near (balance/multirate.py; 1: every DT, MACRO the default);
+- the drives at the servo's DT (1e-4 s), as fitted; MuJoCo at `macro` DTs where nothing fast is near (multirate.py);
 - a ball (balance/ball.py) on the plate collider, with quadratic air drag;
 - the world's loads (xfrc_applied on the plate) and a weight's body on it (balance/external.py);
 - without the visual meshes (group 2, 97 % of the faces): the camera's sightline casts against a
@@ -67,7 +66,8 @@ from .whatif import set_j0
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 MM = 1e-3
-MACRO = int(os.environ.get("SP2_MACRO", "1"))  # DT steps per MuJoCo step by default (balance/multirate.py)
+MACRO_DEFAULT = 5  # DT steps per MuJoCo step (balance/multirate.py): host/delivery.py measures on it
+MACRO = int(os.environ.get("SP2_MACRO", MACRO_DEFAULT))  # the plants' default (SP2_MACRO=1: single-rate)
 
 
 def _constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
@@ -295,6 +295,6 @@ class Plant(BallWorld, Reads):
     def _forward(self) -> None:
         if self._stepper:
             self._stepper.open()  # its gated pairs are for the configurations it bounds (balance/gate.py)
-            self.mr.reset()  # Python set the state: a new macro
+            self.mr.reset()  # Python set the state (flushed first, by whoever set it: d at the clock)
         mujoco.mj_forward(self.m, self.d)
         self.synced = True

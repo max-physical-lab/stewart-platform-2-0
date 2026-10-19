@@ -115,6 +115,7 @@ class BallWorld:
         """Put the ball at (x, y) on the plate top (plate frame), `height_mm`
         above touching it, moving at v (world, mm/s), not spinning. Until
         then it is parked: no contact, no weight (balance/ball.py)."""
+        self.flush()  # pyright: ignore[reportAttributeAccessIssue]  # Plant's: d at the clock before it is set
         self._unpark()
         R, x = self.plate_frame()
         local = np.array([*xy_mm, self.plate_top + self.ball.radius / MM + height_mm]) * MM
@@ -126,6 +127,7 @@ class BallWorld:
     def release_ball(self, p_mm, v_mm_s, spin=(0.0, 0.0, 0.0)) -> None:
         """Let the ball go anywhere: its center at p (world mm), moving at v (mm/s), spinning at
         `spin` (rad/s, world: the ball's frame is the world's at release, so its free joint's)."""
+        self.flush()  # pyright: ignore[reportAttributeAccessIssue]  # Plant's: d at the clock before it is set
         self._unpark()
         j = self.m.joint("ball")
         self.d.qpos[j.qposadr[0]:j.qposadr[0] + 7] = [*(np.asarray(p_mm, float) * MM), 1, 0, 0, 0]
@@ -144,6 +146,7 @@ class BallWorld:
 
     def park_ball(self) -> None:
         """Take the ball out of the world again (balance/ball.py park)."""
+        self.flush()  # pyright: ignore[reportAttributeAccessIssue]  # Plant's: d at the clock before it is set
         park(self.m, self.d, self.ball)
         self._parts(False)
         self._forward()
@@ -155,6 +158,7 @@ class BallWorld:
 
     def kick(self, dv_mm_s) -> None:
         """Add dv (plate frame, mm/s; (2,) or (3,)) to the ball's velocity: a flick."""
+        self.flush()  # pyright: ignore[reportAttributeAccessIssue]  # Plant's: d at the clock before it is set
         R, _ = self.plate_frame()
         j = self.m.joint("ball")
         dv = np.zeros(3)
