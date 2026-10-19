@@ -2,6 +2,8 @@
 (the battery's numbers cannot move), and the live kinds the gestures use — a streamed hand, a held push, a kick
 and a push on the ball, the table's jolt — act, are capped and end."""
 
+from typing import Any
+
 import numpy as np
 import pytest
 
@@ -39,7 +41,7 @@ def test_lowering_refuses_what_has_no_meaning():
 
 @pytest.fixture(scope="module")
 def live(rig_json):
-    s = Live(rig_json, lambda m: None, powered=True, seed=5)
+    s: Any = Live(rig_json, lambda m: None, powered=True, seed=5)
     s.runner.advance(0.3)
     return s
 
