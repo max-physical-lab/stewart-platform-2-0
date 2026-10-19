@@ -70,12 +70,20 @@ class Visual:
     def __init__(self, spec: mujoco.MjSpec):
         self.spec, self.m, self.d = spec, None, None
 
-    def at(self, d: mujoco.MjData) -> tuple[mujoco.MjModel, mujoco.MjData]:
-        """(model, data) with every body where `d`'s qpos puts it (d's own kinematics: current)."""
+    def _compile(self) -> None:
         if self.m is None:
             self.m = self.spec.compile()
             self.d, self.spec = mujoco.MjData(self.m), None
             self.clear = self.m.geom_rgba[:, 3] < 1
+
+    def __getstate__(self) -> dict:
+        """A snapshot (host/snapshot.py) pickles the plant: an MjSpec does not pickle, its model does."""
+        self._compile()
+        return self.__dict__
+
+    def at(self, d: mujoco.MjData) -> tuple[mujoco.MjModel, mujoco.MjData]:
+        """(model, data) with every body where `d`'s qpos puts it (d's own kinematics: current)."""
+        self._compile()
         np.copyto(self.d.qpos, d.qpos)
         mujoco.mj_kinematics(self.m, self.d)
         return self.m, self.d

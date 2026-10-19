@@ -12,7 +12,7 @@ one tick phase, below), the others SERVICE (reply 0.55–1.4 ms, id3 §3).
 Clocked (`clock` = (period, phase): the live machine, frames off
 balance/can.py): t is when the frame's last bit arrives; the drive serves one
 frame per tick of its own clock (0.995 ms, §1 C1, FIFO, reads included:
-`request`), a command acting at its tick, an F5 starting `dead` = td −
+`request`, whose reply leaves REPLY_PROC after the tick), a command acting at its tick, an F5 starting `dead` = td −
 BENCH_SERVE after it: the bench sent every F5 0.25 ms after a 0x31 reply
 (raw timestamps), so it was served BENCH_SERVE after its send and td is that
 phase's delay; here the phase is the tick's (td − 0.09 … td + 0.90 ms from the send).
@@ -68,6 +68,7 @@ import heapq
 import math
 from collections import deque
 
+from .can import frame_time
 from .servo import Servo
 
 
@@ -77,7 +78,8 @@ SERVICE = 0.65e-3  # s, median reply: when a non-motion command acts (id3 §3)
 TICK = 0.995e-3  # s, the drive's command tick (servo42d-model §1)
 WRITE = 5.4e-3 - SERVICE  # s, a 0x9D write served → replied: its send → reply 5.4 ms (§1) less 0.65 (ASSUMED split)
 RX_DEPTH = 6  # frames waiting to be served (ASSUMED cap: K1 saw 6 served in order, deeper untested; manual: none)
-BENCH_SERVE = 0.334e-3  # s, bench F5 send → its tick: replies leave 0.41 ms after a tick (0.55 least round trip − 0.139 request wire; ASSUMED all processing), F5 sent 0.25 later
+REPLY_PROC = 0.55e-3 - frame_time(2) - frame_time(8)  # s (0.167), a read served → its reply on the wire: the least round trip (id3 §3) less both wires (ASSUMED: all of it after the tick)
+BENCH_SERVE = 0.334e-3  # s, bench F5 send → its tick: a 0x31 reply is in 0.41 ms after a tick (REPLY_PROC + its wire), the F5 sent 0.25 later
 BRAKE = 0.1  # s, F7 to a stop (id3 §2)
 STALL_SENT = 19.3e-3  # s, 0x9D trips this long after W counted from the send (21 trips, RMS 10 ms)
 AT_TARGET = 200 / 65535 * 2 * math.pi  # rad, the 0x95 band (default 200)
@@ -128,7 +130,11 @@ class Drive:
         (reads it then: read_pos, read_abs, read_err, tripped, enabled).
         Lumped: answered at once."""
         if self.clock:
-            self._send(t, 0.0, lambda th: fn(self.served))
+            def run(th):
+                done = self.served + REPLY_PROC
+                self.n += 1
+                heapq.heappush(self.queue, (done, self.n, False, lambda th: fn(done)))
+            self._send(t, 0.0, run)
         else:
             self.heard = max(self.heard, t + SERVICE)
             fn(t)

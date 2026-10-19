@@ -43,6 +43,7 @@ the ones it was certified from; then it is refused like any command.
 from __future__ import annotations
 
 import atexit
+import warnings
 from concurrent.futures import Future
 from dataclasses import dataclass, field
 
@@ -90,7 +91,10 @@ class Walks:
         from .safety import Safety  # in the worker only: its collider, its kernels compiled
         self.safety = Safety(signature, walks=True)
         self.probe = Space(self.safety.srv)  # `inside`'s platform: the walks' stay where they are
-        nominal(self.probe, self.safety.refuge)  # its queries compiled here, not in the first response's check
+        try:
+            nominal(self.probe, self.safety.refuge)  # its queries compiled here, not in the first response's check
+        except Exception as e:  # noqa: BLE001 — a warm-up only: the walks go on, `inside` compiles on its first call
+            warnings.warn(f"certify: inside() warm-up failed ({type(e).__name__}: {e})", stacklevel=2)
 
     def inside(self, call, pose) -> bool:
         """`pose` inside the motion space as it is (host/nominal.py): what a disturbance's response asks."""

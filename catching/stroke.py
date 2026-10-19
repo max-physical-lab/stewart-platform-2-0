@@ -13,7 +13,7 @@ host's setpoints lead the plan by LAG: the lead with the smallest stroke error
 there (500 mm/s: 3.86 ms 1.13 mm, 5.0 0.56, 5.5 0.31, 5.75 0.37, 6.0 0.49;
 800 mm/s at 5.5: 0.56); 3.86 ms (fit_lag, roll 3° at 4 Hz) was the plant's
 without the USB link and the G474's delivery. The plant does not model
-the drive's limit cycle above the host's cap (host/machine.py RPM_MAX), so strokes past its V(z) are flagged
+the drive's limit cycle above the host's cap (balance/servo.py RPM_MAX), so strokes past its V(z) are flagged
 (`over_cap`) and are not evidence; `on_stop`: the stroke reached the R1 stop.
 
     uv run python -m catching.stroke [-o design/out/catching]
@@ -31,7 +31,6 @@ import mujoco
 import numpy as np
 
 from balance.plant import Plant
-from host.fwboot import STALL_ERR
 from host.host import Host
 from host.machine import RPM_MAX, SimMachine, machine_clocks
 from host.runner import Runner
@@ -40,6 +39,12 @@ from host.usb import Link
 from .flight import crossing, fly
 from .machine import heave_cap
 from .traj import G_MM, Path, ramp_time
+
+# The catching gate's own follow-error bound (gates.py `over23_ms`): the bench's 0x9D
+# start value (23° motor, cleared unloaded with no false trip). The sim drives'
+# 0x9D sits at host/fwboot.py STALL_ERR (129°, from the 2500 RPM cap); the gate
+# keeps the tighter 23° so its baseline and meaning do not move with the trip.
+FOLLOW_ERR = math.radians(23)
 
 ROOT = FPath(__file__).resolve().parent.parent
 LAG = 0.0055  # s: the plate behind its setpoint on the live machine (module doc)
@@ -73,9 +78,8 @@ def go_to(p: Plant, host: Host, run: Runner, z: float, T: float = 0.5) -> None:
 class Log:
     """Per-step truth rows [t, plate z, the ball's gap, its world vz, the
     ball–plate normal force (N)] (mm, s); the drives' peak load, their largest
-    following error |0x39| (motor rad: the 0x9D stall watchdog trips past
-    23° for 202 ms), the longest any drive stayed past STALL_ERR (`over`, s)
-    and whether any tripped."""
+    following error |0x39| (motor rad), the longest any drive stayed past
+    FOLLOW_ERR (`over`, s) and whether any tripped."""
 
     def __init__(self, p: Plant):
         self.p = p
@@ -85,7 +89,7 @@ class Log:
         self.f6 = np.zeros(6)
         self.load: list = []  # per step: the highest drive load (1 = saturated)
         self.err = 0.0
-        self.over, self._since = 0.0, np.full(p.n, np.nan)  # s past STALL_ERR: longest, and since when now
+        self.over, self._since = 0.0, np.full(p.n, np.nan)  # s past FOLLOW_ERR: longest, and since when now
         self.tripped = False
 
     def force(self) -> float:
@@ -110,7 +114,7 @@ class Log:
         self.load.append(float(p.take_load().max()))
         errs = np.array([abs(dv.read_err()) for dv in p.drives])
         self.err = max(self.err, float(errs.max()))
-        past = errs > STALL_ERR
+        past = errs > FOLLOW_ERR
         self._since[~past] = np.nan
         self._since[past & np.isnan(self._since)] = p.t
         if past.any():

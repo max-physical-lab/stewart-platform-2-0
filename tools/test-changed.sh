@@ -11,12 +11,35 @@
 # cad/out) are recorded as tested: the next run selects the tests of any
 # rebuilt since.
 #
+# --remote: the heavy lane (felix is retired): the test files that are not marked
+# `pinned` (digests of this Mac's rounding) run on the AWS box (tools/cloud-run.sh
+# @work: HEAD + the working tree; the warm lane of tools/cloud-up.sh when it is up,
+# else a box of its own for this call) at the same time as the pinned ones and the
+# node tests here. Needs the AWS credentials; nothing is stamped as tested unless
+# both halves pass.
+#
 #   npm run test:changed                      # this branch against origin/main
+#   npm run test:changed -- --remote          # the unpinned files on the cloud box
 #   npm run test:changed -- HEAD^             # the last commit (a merge: what it brought)
 #   npm run test:changed -- HEAD web/assets/rig.json --depth 2
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit
+remote=0
+for a in "$@"; do shift; if [ "$a" = --remote ]; then remote=1; else set -- "$@" "$a"; fi; done
 files=$(uv run python -m source.affected --why "$@") || exit
+rfiles= rlog= rpid= rpy=0
+if [ $remote -eq 1 ]; then
+  pinned=; [ -z "$files" ] || pinned=$(grep -l 'mark\.pinned' $files 2>/dev/null || :)
+  for f in $files; do case " $pinned " in *" $f "*) ;; *) rfiles="$rfiles $f" ;; esac; done
+  files=$pinned
+  if [ -n "$rfiles" ]; then
+    rn=$(printf '%s\n' $rfiles | grep -c .); [ "$rn" -le 16 ] || rn=16
+    rlog=$(mktemp)
+    bash tools/cloud-run.sh --allow-tests -w "$rn" @work \
+      "uv run pytest -q -m 'not slow and not pinned' -n \$SP2_WORKERS --dist worksteal$rfiles" >"$rlog" 2>&1 &
+    rpid=$!
+  fi
+fi
 log=$(mktemp)
 node --test --test-concurrency=2 tests/*.test.mjs >"$log" 2>&1 &
 node=$!
@@ -36,6 +59,12 @@ nd=0
 wait $node || nd=$?
 [ $nd -eq 0 ] && grep -E '^ℹ (tests|fail) ' "$log" || cat "$log"
 rm -f "$log"
-echo "test:changed: $n pytest files in $(($(date +%s) - t0)) s (exit $py), node --test (exit $nd)" >&2
-[ $py -eq 0 ] && [ $nd -eq 0 ] || exit 1
+if [ -n "$rpid" ]; then
+  wait $rpid || rpy=$?
+  [ $rpy -eq 0 ] && tail -n 3 "$rlog" || cat "$rlog"
+  rm -f "$rlog"
+  [ $rpy -ne 5 ] || rpy=0
+fi
+echo "test:changed: $n pytest files in $(($(date +%s) - t0)) s (exit $py), node --test (exit $nd)${rfiles:+, $(printf '%s\n' $rfiles | grep -c .) unpinned on the cloud box (exit $rpy)}" >&2
+[ $py -eq 0 ] && [ $nd -eq 0 ] && [ $rpy -eq 0 ] || exit 1
 uv run python -m source.affected --stamp

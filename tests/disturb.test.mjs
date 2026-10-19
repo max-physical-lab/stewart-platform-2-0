@@ -51,4 +51,7 @@ test('the verdict says what the host measured', () => {
   assert.ok(verdict({ ...m, ball: 'none', settle: 0.25, fault: null, inSpace: true }).includes('settled 0.25 s'));
   assert.equal(verdict(null), '');
   assert.deepEqual([mark(m), mark({ ...m, survived: true }), mark({ done: false })], ['✗', '✓', '…']);
+  const unk = { ...m, survived: null, inSpace: null, fault: null, ball: 'none' }; // the space check never answered
+  assert.equal(mark(unk), '?');
+  assert.ok(verdict(unk).includes('space unknown'));
 });
