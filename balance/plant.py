@@ -176,9 +176,7 @@ class Plant(BallWorld):
     def ratio(self) -> float:
         return self.drive["ratio"]
 
-    def set_j0(self, j0: float) -> None:
-        """The rotor inertia (kg·m²) of every drive, a what-if (balance/whatif.py); for a plant as built."""
-        set_j0(self, j0)
+    set_j0 = set_j0  # the rotor inertia what-if (balance/whatif.py), for a plant as built
 
     def f5(self, targets, speed: float, acc: int) -> None:
         """One F5 frame to every drive now: motor angles (rad, from pose 0), speed (RPM), acc (0–255)."""
