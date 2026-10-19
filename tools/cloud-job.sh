@@ -9,7 +9,9 @@
 # Modes:
 #   prep <id> <ref> <hash>   worktree of <ref> in jobs/<id>, assets copied in, node_modules linked
 #   run  <id> <p> <cmd>      uv sync, then <cmd> in tools/lane.sh (p processes; the box's RAM sizes the lane)
-#   finish <id>              stop what still runs in jobs/<id>, remove it, keep the last 6 refs and 3 asset sets
+#   status <id>              EXIT <n> (the job ended with n) | RUNNING | NOTSTARTED
+#   back <id>                tar of what the job wrote (newer than its start mark)
+#   finish <id>            stop what still runs in jobs/<id>, remove it, keep the last 6 refs and 3 asset sets
 set -eu
 mode=$1 id=$2; shift 2
 export PATH=$HOME/shims:$HOME/.local/bin:/usr/local/bin:$PATH
@@ -30,6 +32,9 @@ prep)
   fi ;;
 run)
   p=$1 cmd=$2
+  # jobs/<id>.started: the command may have run (a dropped ssh is not a failed job); jobs/<id>.exit: its
+  # own exit status, written when it ends (`status`): the client tells ssh's 255 from the job's.
+  rm -f "jobs/$id.exit"; : > "jobs/$id.started"
   cd "jobs/$id"
   mem=$(awk '/MemTotal/ {print int($2/1048576)}' /proc/meminfo)
   echo "box: $(nproc) vCPU, ${mem} GB, $(uname -m); job $id, $p processes, numba cache $(du -sh ~/.cache/sp2-numba 2>/dev/null | cut -f1)"
@@ -38,17 +43,26 @@ run)
   # The lane is ~/lane.sh, the caller's tools/lane.sh as of the ship (an older checkout's lane
   # counts RAM): one slot per vCPU (SP2_LANE_CPU), so concurrent jobs fill the cores and no more.
   # SP2_ON_BOX: a lane.sh called by the job does not forward again.
-  exec env SP2_ON_BOX=1 SP2_LANE_CPU=1 sh ~/lane.sh "$p" sh -c "$cmd" ;;  # lockf, sysctl: ~/shims
-back)
+  r=0
+  env SP2_ON_BOX=1 SP2_LANE_CPU=1 sh ~/lane.sh "$p" sh -c "$cmd" || r=$?  # lockf, sysctl: ~/shims
+  echo "$r" > "$HOME/jobs/$id.exit"
+  exit "$r" ;;
+status)  # EXIT <n> | RUNNING | NOTSTARTED
+  if [ -f "jobs/$id.exit" ]; then echo "EXIT $(cat "jobs/$id.exit")"
+  elif [ -f "jobs/$id.started" ]; then echo RUNNING
+  else echo NOTSTARTED; fi ;;
+back)  # the mark itself goes first: the stream is never empty, and a missing job dir fails here
   cd "jobs/$id"
-  find . \( -path ./.venv -o -path ./node_modules -o -path ./.git -o -name __pycache__ -o -name .pytest_cache -o -name .ruff_cache \) -prune \
-    -o -type f -newer .sp2-mark ! -name .sp2-mark -print0 | tar --null -T - -cf - ;;
+  { printf './.sp2-mark\0'
+    find . \( -path ./.venv -o -path ./node_modules -o -path ./.git -o -name __pycache__ -o -name .pytest_cache -o -name .ruff_cache \) -prune \
+      -o -type f -newer .sp2-mark ! -name .sp2-mark -print0; } | tar --null -T - -cf - ;;
 finish)
   for d in /proc/[0-9]*; do  # whatever still has the job dir as its cwd (a dropped ssh does not stop its children)
     c=$(readlink "$d/cwd" 2>/dev/null || :)
     case $c in "$HOME/jobs/$id"|"$HOME/jobs/$id"/*) kill -9 "${d#/proc/}" 2>/dev/null || : ;; esac
   done
   git -C sp2.git worktree remove --force "$HOME/jobs/$id" 2>/dev/null || rm -rf "jobs/$id"
+  rm -f "jobs/$id.started" "jobs/$id.exit"
   git -C sp2.git worktree prune
   # Housekeeping never touches another caller's live job: a ref whose job dir exists stays, an asset set is
   # removed only when it is not one of the 3 newest AND untouched for an hour (a prep may be copying it).

@@ -90,27 +90,27 @@ main() {
     *"npm test"*|*"npm run test"*|*pytest*|*test:changed*|*test:felix*)
       [ $tests -eq 1 ] || { echo "$tool: refused: tests marked pinned compare against this Mac's digests (-m 'not pinned' leaves them out; npm run test:changed -- --remote). --allow-tests overrides." >&2; exit 2; } ;;
   esac
-  [ -f "$CLOUD_KEY_FILE" ] || { echo "$tool: no key $CLOUD_KEY_FILE" >&2; exit 1; }
+  [ -f "$CLOUD_KEY_FILE" ] || { echo "$tool: no key $CLOUD_KEY_FILE" >&2; exit 69; }
   back=$top/design/out/cloud/$short
 
-  cloud_open_door
+  cloud_open_door || exit 69
   t0=$(date +%s)
   lane_id= lane_ip=
-  [ $cold -eq 1 ] || cloud_find_lane
+  [ $cold -eq 1 ] || cloud_find_lane || { echo "$tool: AWS did not answer (describe-instances failed 3 times)" >&2; exit 69; }
   if [ -z "$lane_id" ] && [ $up -eq 1 ]; then
-    bash "$here/cloud-up.sh" ${type:+-t "$type"} || exit 1
-    cloud_find_lane
+    bash "$here/cloud-up.sh" ${type:+-t "$type"} || exit 69
+    cloud_find_lane || exit 69
     # --up asked for the warm lane: none after it is an error, not a cold box of its own
-    [ -n "$lane_id" ] || { echo "$tool: --up: cloud-up succeeded but no running instance is tagged sp2-role=lane (untagged box? tools/cloud-gc.sh)" >&2; exit 1; }
+    [ -n "$lane_id" ] || { echo "$tool: --up: cloud-up succeeded but no running instance is tagged sp2-role=lane (untagged box? tools/cloud-gc.sh)" >&2; exit 69; }
   fi
   if [ -n "$lane_id" ]; then
     box=ubuntu@$lane_ip where="warm lane $lane_id"
   else
-    cloud_start $mode "$type" oneshot "$max" 0 "$short" $fb || exit 1
+    cloud_start $mode "$type" oneshot "$max" 0 "$short" $fb || exit 69
     where="$mode $_t $iid"
   fi
   [ -n "$p" ] || p=$(( $(ssh_ "$box" nproc) / 2 ))
-  cloud_ship "$ref" "$short-$$"
+  cloud_ship "$ref" "$short-$$" || { echo "$tool: shipping to the box failed" >&2; exit 69; }
   status=0
   cloud_job "$p" "$cmd" || status=$?
   if [ $# -gt 0 ]; then

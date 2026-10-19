@@ -31,7 +31,7 @@ main() {
   iid= cidr= tmpref= jobid= box=
   trap cloud_cleanup EXIT
   if [ $dry -eq 1 ]; then cloud_dry $mode "$type" lane "$max" "$idle"; exit $?; fi
-  cloud_find_lane
+  cloud_find_lane || { echo "$tool: AWS did not answer (describe-instances failed 3 times)" >&2; exit 1; }
   if [ $down -eq 1 ]; then
     [ -n "$lane_id" ] || { echo "$tool: no lane up"; exit 0; }
     aws ec2 terminate-instances --instance-ids "$lane_id" >/dev/null && { ledger_close "$lane_id"; cloud_state_clear; echo "$tool: terminated $lane_id"; }

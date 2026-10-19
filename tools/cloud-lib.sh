@@ -24,10 +24,17 @@ cloud_active() {
     Name=instance-state-name,Values=pending,running,stopping,stopped,shutting-down \
     --query 'Reservations[].Instances[].InstanceId' --output text
 }
-# cloud_find_lane: sets $lane_id / $lane_ip to the running warm box (empty: none).
+# cloud_find_lane: sets $lane_id / $lane_ip to the running warm box (empty: none). 1 when AWS did not
+# answer (3 tries): "no box" is then unknown, not true (callers: not "there is none, boot one").
 cloud_find_lane() {
-  read -r lane_id lane_ip lane_t < <(aws ec2 describe-instances --filters Name=tag:sp2,Values=1 Name=tag:sp2-role,Values=lane \
-    Name=instance-state-name,Values=running --query 'Reservations[].Instances[].[InstanceId,PublicIpAddress,LaunchTime]' --output text | head -1) || :
+  local out i=0
+  lane_id= lane_ip= lane_t=
+  until out=$(aws ec2 describe-instances --filters Name=tag:sp2,Values=1 Name=tag:sp2-role,Values=lane \
+      Name=instance-state-name,Values=running --query 'Reservations[].Instances[].[InstanceId,PublicIpAddress,LaunchTime]' --output text); do
+    i=$((i + 1)); [ $i -lt 3 ] || return 1
+    sleep 2
+  done
+  read -r lane_id lane_ip lane_t <<< "$(printf '%s\n' "$out" | head -1)" || :
   lane_id=${lane_id:-} lane_ip=${lane_ip:-} lane_t=${lane_t:-}
 }
 

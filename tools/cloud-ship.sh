@@ -16,9 +16,13 @@ cloud_ship() {
   git update-ref "$tmpref" "$ref" || return 1
   names=$(cd "$top" && ls -d web/assets cad/out 2>/dev/null | tr '\n' ' ')  # none: a fresh worktree has no build products
   [ -z "$names" ] || ah=$(cd "$top" && find $names -type f -print0 | LC_ALL=C sort -z | xargs -0 stat -f '%N %z %m' | shasum -a 256 | cut -c1-16)
-  # shims and lane.sh are replaced only when they differ (a job running beside this one keeps its files), by rename
+  # shims and lane.sh are replaced only when they differ (a job running beside this one keeps its files), by
+  # rename: shims is a symlink to shims.d/<id>, swapped by one rename (mv -T), so PATH never sees it missing
+  # (a box from before this still has a real dir: moved aside once)
   reply=$(COPYFILE_DISABLE=1 tar --no-xattrs -C "$here" -cf - cloud-shims lane.sh | ssh_ "$box" "mkdir -p stage.$id && tar -C stage.$id -xf - \
-    && { diff -rq stage.$id/cloud-shims shims >/dev/null 2>&1 && rm -rf stage.$id/cloud-shims || { rm -rf shims; mv stage.$id/cloud-shims shims; }; } \
+    && { diff -rq stage.$id/cloud-shims shims >/dev/null 2>&1 && rm -rf stage.$id/cloud-shims || { mkdir -p shims.d && rm -rf shims.d/$id && mv stage.$id/cloud-shims shims.d/$id \
+      && { [ ! -d shims ] || [ -L shims ] || mv shims shims.legacy.$id; } && ln -sfn shims.d/$id shims.new.$id && mv -T shims.new.$id shims \
+      && { ls -dt shims.d/* | tail -n +4 | xargs rm -rf; true; }; }; } \
     && mkdir -p assets/none && mv -f stage.$id/lane.sh lane.sh && rm -rf stage.$id && { [ -d sp2.git ] || git init -q --bare sp2.git; } \
     && { if git -C sp2.git cat-file -e $ref^{commit} 2>/dev/null; then echo HAVE-CODE; else echo NEED-CODE; git -C sp2.git for-each-ref --format='%(objectname)' refs/heads; fi; \
          if [ -d assets/$ah ] || [ $ah = none ]; then echo HAVE-ASSETS; else echo NEED-ASSETS; fi; }") || return 1
@@ -70,9 +74,32 @@ cloud_work_ref() {
   short=work-$(git rev-parse --short "$ref")
 }
 
-# cloud_back_new <dir>: every file the job wrote (newer than its start mark; not the venv,
-# node_modules, caches) into <dir>, at the same relative paths: the job's checkout is a ship of
-# the caller's, so a path written there is a path of the caller's.
+# cloud_back_new <top> <since epoch> <ref> <short>: every file the job wrote (newer than its start
+# mark; not the venv, node_modules, caches) into <top>, at the same relative paths: the job's checkout
+# is a ship of the caller's, so a path written there is a path of the caller's. A file the caller
+# changed since the ship (<since>: its mtime, or its hash against <ref>'s) is not overwritten: the
+# job's copy goes to <top>/design/out/cloud/<short>/ with a warning. 1 when the stream failed or was
+# empty (it always carries the mark); it can be run again.
 cloud_back_new() {
-  ssh_ "$box" "sh -s -- back $jobid" < "$here/cloud-job.sh" | tar -C "$1" -xf -
+  local top=$1 since=$2 ref=$3 short=$4 tar=$tmp/back.tar stage=$tmp/back f l h changed
+  ssh_ "$box" "sh -s -- back $jobid" < "$here/cloud-job.sh" > "$tar" || return 1
+  [ -s "$tar" ] || return 1
+  rm -rf "$stage"; mkdir -p "$stage"
+  tar -C "$stage" -xf "$tar" || return 1
+  while IFS= read -r -d '' f; do
+    f=${f#./}
+    [ "$f" != .sp2-mark ] || continue
+    l=$top/$f
+    if [ -e "$l" ] || [ -L "$l" ]; then
+      ! cmp -s "$stage/$f" "$l" || continue
+      changed=0
+      [ "$(mtime_of "$l")" -lt "$since" ] || changed=1
+      if h=$(git -C "$top" rev-parse -q --verify "$ref:$f" 2>/dev/null) && [ "$h" != "$(git -C "$top" hash-object -- "$l" 2>/dev/null)" ]; then changed=1; fi
+      if [ $changed -eq 1 ]; then
+        l=$top/design/out/cloud/$short/$f
+        echo "$tool: $f changed here since the ship: the job's copy is $l" >&2
+      fi
+    fi
+    mkdir -p "$(dirname "$l")" && cp -p "$stage/$f" "$l" || return 1
+  done < <(cd "$stage" && find . -type f -print0)
 }
