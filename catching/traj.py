@@ -9,9 +9,13 @@ solve batches over N envs (an (N, 6) coefficient array) for the RL path.
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from dataclasses import dataclass
+from operator import attrgetter
 
 import numpy as np
+
+from . import nbpath
 
 G_MM = 9810.0
 
@@ -49,6 +53,10 @@ class Seg:
         return 2 * c[2] + tau * (6 * c[3] + tau * (12 * c[4] + tau * 20 * c[5]))
 
 
+_T1 = attrgetter("t1")
+_NONE, _NO_C = np.empty(0), np.empty((0, 6))
+
+
 class Path:
     """Piecewise quintic z(t): the first state before the first segment;
     after the last, constant velocity from the last state (acc reads 0:
@@ -80,24 +88,27 @@ class Path:
         if not self.segs or t <= self.segs[0].t0:
             first = self.segs[0] if self.segs else None
             return (first.at(first.t0, d) if first else self.state[0] if d == 0 else 0.0)
-        for s in self.segs:
-            if t <= s.t1:
-                return s.at(t, d)
+        i = bisect_left(self.segs, t, key=_T1)  # the first segment ending at or after t (t1 strictly increasing)
+        if i < len(self.segs):
+            return self.segs[i].at(t, d)
         z, v, a = self.state
         return z + v * (t - self.t) if d == 0 else v if d == 1 else 0.0
 
     def span(self, t0: float, dt: float = 1e-3) -> tuple[np.ndarray, np.ndarray]:
-        """(t, (3, T) z, v, acc) from t0 to the path's end, one vector op per segment."""
+        """(t, (3, T) z, v, acc) from t0 to the path's end (catching/nbpath.py)."""
         t = np.arange(t0, self.t + dt / 2, dt)
-        out, todo = np.empty((3, len(t))), np.ones(len(t), bool)
-        for s in self.segs:
-            m = todo & (t <= s.t1)
-            if m.any():
-                out[:, m] = [s.at(t[m], d) for d in range(3)]
-                todo &= ~m
-        z, v, _ = self.state
-        out[:, todo] = [z + v * (t[todo] - self.t), np.full(todo.sum(), v), np.zeros(todo.sum())]
-        return t, out
+        return t, nbpath.span(t, *self.packed(t0), *self.tail())
+
+    def packed(self, t0: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(t0s, t1s, (n, 6) coefficients) of the segments ending at or after t0 (the others cover none of it)."""
+        segs = self.segs[bisect_left(self.segs, t0, key=_T1):]
+        if not segs:
+            return _NONE, _NONE, _NO_C
+        return (np.array([s.t0 for s in segs]), np.array([s.t1 for s in segs]), np.array([s.c for s in segs]))
+
+    def tail(self) -> tuple[float, float, float]:
+        """After the last segment: cruising from (z, v) at t."""
+        return float(self.state[0]), float(self.state[1]), float(self.t)
 
     def sample(self, dt: float = 1e-4) -> tuple[np.ndarray, np.ndarray]:
         """(t, (3, T) z, v, acc) from the first segment to the last."""
