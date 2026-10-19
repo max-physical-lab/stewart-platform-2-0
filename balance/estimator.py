@@ -18,6 +18,7 @@ the controller reads is for this instant, not for the frame's.
 
 from __future__ import annotations
 
+import math
 from bisect import bisect_right
 from collections import deque
 from dataclasses import dataclass
@@ -25,7 +26,8 @@ from operator import itemgetter
 
 import numpy as np
 
-from .kin import pose_rotation
+from . import kfkernel
+from .kinkernel import DEG
 
 G_MM = 9810.0  # mm/s²
 HISTORY = 0.15  # s of ticks kept (> the camera latency)
@@ -42,9 +44,13 @@ class KFSpec:
 
 
 def ball_accel(pose, k: float) -> np.ndarray:
-    """Plate-frame (x, y) acceleration (mm/s²) of a ball rolling on a plate held at `pose`."""
-    g = pose_rotation(*pose[3:]).T @ np.array([0.0, 0, -G_MM])
-    return g[:2] / (1 + k)
+    """Plate-frame (x, y) acceleration (mm/s²) of a ball rolling on a plate held at `pose`: pose_rotation(…).T @
+    (0, 0, −g) in floats as numpy computes it (a C-ordered R's transpose by dgemv: an fma chain; tests/test_kfkernel.py)."""
+    r, p, y = pose[3] * DEG, pose[4] * DEG, pose[5] * DEG
+    cr, sr, cp, sp, cy, sy = math.cos(r), math.sin(r), math.cos(p), math.sin(p), math.cos(y), math.sin(y)
+    g0 = math.fma(-sp, -G_MM, math.fma(sy * cp, 0.0, cy * cp * 0.0))
+    g1 = math.fma(cp * sr, -G_MM, math.fma(sy * sp * sr + cy * cr, 0.0, (cy * sp * sr - sy * cr) * 0.0))
+    return np.array([g0 / (1 + k), g1 / (1 + k)])
 
 
 class BallKF:
@@ -72,6 +78,12 @@ class BallKF:
         return F, g, Q
 
     def _step(self, x, P, a, dt):
+        """x F^T + a g^T, F P F^T + Q (F, g, Q: `_fq`'s) in numba, numpy's bits (balance/kfkernel.py)."""
+        s = self.spec
+        return kfkernel.step(x, P, a, float(dt), s.accel ** 2, s.bias_walk ** 2, np.empty((2, 3)), np.empty((3, 3)))
+
+    def _step_py(self, x, P, a, dt):
+        """`_step` in numpy: the reference (tests/test_kfkernel.py)."""
         F, g, Q = self._fq(dt)
         return x @ F.T + np.outer(a, g), F @ P @ F.T + Q
 
