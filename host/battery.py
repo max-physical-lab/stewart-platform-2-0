@@ -30,6 +30,7 @@ import numpy as np
 from space.cores import count, workers
 
 from . import frf, trial as T
+from .kinds import Refused
 from .response import TIMEOUT_S
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -37,15 +38,15 @@ OUT = ROOT / "design" / "out" / "stability"
 STEP, BISECT, SEED = 2.0, 2, 1
 # name: (the disturb fields, the field raised, its first value, its limit, its unit)
 LADDERS = {
-    "tap, edge, down": ({"kind": "tap", "at": [110, 0], "dir": [0, 0, -1]}, "size", 0.05, 2.0, "N·s"),
-    "tap, side": ({"kind": "tap", "at": [0, 0], "dir": [1, 0, 0]}, "size", 0.05, 2.0, "N·s"),
-    "push, side (1 s)": ({"kind": "push", "at": [0, 0], "dir": [1, 0, 0], "hold": 1.0}, "size", 2.0, 60.0, "N"),
-    "step load, 110 mm (2 s)": ({"kind": "step", "at": [110, 0], "hold": 2.0}, "size", 2.0, 60.0, "N"),
-    "weight, 60 mm": ({"kind": "weight", "at": [60, 0]}, "mass", 0.05, 1.0, "kg"),
-    "weight, 110 mm": ({"kind": "weight", "at": [110, 0]}, "mass", 0.05, 1.0, "kg"),
-    "twist, yaw tap": ({"kind": "twist"}, "size", 0.01, 0.2, "N·m·s"),
-    "wind, side (6 s)": ({"kind": "wind", "T": 6.0}, "size", 0.5, 12.0, "N rms, mean 2×"),
-    "table shake, 3 Hz x (3 s)": ({"kind": "shake", "T": 3.0}, "size", 1.0, 30.0, "m/s²"),
+    "tap, edge, down": ({"kind": "tap", "at": [110, 0], "dir": [0, 0, -1]}, "size", 0.1, 20.0, "N·s"),
+    "tap, side": ({"kind": "tap", "at": [0, 0], "dir": [1, 0, 0]}, "size", 0.1, 20.0, "N·s"),
+    "push, side (1 s)": ({"kind": "push", "at": [0, 0], "dir": [1, 0, 0], "hold": 1.0}, "size", 5.0, 300.0, "N"),
+    "step load, 110 mm (2 s)": ({"kind": "step", "at": [110, 0], "hold": 2.0}, "size", 5.0, 300.0, "N"),
+    "weight, 60 mm": ({"kind": "weight", "at": [60, 0]}, "mass", 0.1, 10.0, "kg"),
+    "weight, 110 mm": ({"kind": "weight", "at": [110, 0]}, "mass", 0.1, 10.0, "kg"),
+    "twist, yaw tap": ({"kind": "twist"}, "size", 0.02, 2.0, "N·m·s"),
+    "wind, side (6 s)": ({"kind": "wind", "T": 6.0}, "size", 1.0, 60.0, "N rms, mean 2×"),
+    "table shake, 3 Hz x (3 s)": ({"kind": "shake", "T": 3.0}, "size", 1.0, 50.0, "m/s²"),
 }
 CHIRP_T = 20.0
 _refs: dict = {}
@@ -72,10 +73,10 @@ def ladder(job) -> dict:
     ref = _refs[(mode, HORIZON)]
     runs, ok, bad = [], None, None
 
-    def run(v):  # -> survived; None: refused (past the host's limit for it: the ladder ends there)
+    def run(v):  # -> survived; None: refused (past a limit, no room: the ladder ends there; a bad command raises)
         try:
             r = T.trial(mode, {**base, field: round(float(v), 6)}, SEED, ref)
-        except ValueError as e:
+        except Refused as e:
             runs.append({field: v, "refused": str(e)})
             return None
         runs.append({field: v, **r["metrics"], "sag": r["sag"]})
@@ -138,7 +139,7 @@ def main() -> None:
     with ProcessPoolExecutor(n) as ex:
         refs = dict(ex.map(_reference, keys))
     print(f"references: {len(refs)} in {time.perf_counter() - w0:.0f} s", flush=True)
-    jobs = [(nm, m, 3 if a.quick else 8, 0 if a.quick else BISECT) for m in modes for nm in names]
+    jobs = [(nm, m, 3 if a.quick else 10, 0 if a.quick else BISECT) for m in modes for nm in names]
     with ProcessPoolExecutor(n, initializer=_init, initargs=(refs,)) as ex:
         fl = [ex.submit(chirp, c) for c in chirps]
         out = []

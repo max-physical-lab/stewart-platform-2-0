@@ -22,8 +22,10 @@ def test_frf_reads_back_a_known_second_order_system():
     r = frf.response(tr, 7, 1, 0.5, 30)
     assert r["peak"]["f"] == pytest.approx(8, rel=0.08) and r["peak"]["static"] == pytest.approx(k, rel=0.05)
     assert r["peak"]["gain"] / r["peak"]["static"] == pytest.approx(1 / (2 * z), rel=0.25)
-    i = int(np.argmin(np.abs(np.array(r["f"]) - 8)))
-    assert r["phase"][i] == pytest.approx(-90, abs=20) and min(r["coherence"]) > 0.9
+    w = 2 * np.pi * np.array(r["f"])
+    true = np.degrees(np.angle(k * wn ** 2 / (wn ** 2 - w ** 2 + 2j * z * wn * w)))  # at each band's center
+    near = np.abs(np.array(r["f"]) - 8) < 4
+    assert np.array(r["phase"])[near] == pytest.approx(true[near], abs=20) and min(r["coherence"]) > 0.9
 
 
 def test_a_ladder_climbs_to_its_first_failure(monkeypatch):

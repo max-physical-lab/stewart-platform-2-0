@@ -13,7 +13,7 @@ While a response is open the session samples the machine every SAMPLE s of
 simulated time (host/runner.py `at`: on the plant's clock, so the metrics
 are the same at any timescale or wall speed): the true pose less the host's
 setpoint, the drives' peak torque share, the firmware's fault, the ball; the
-motion space is the nominal kinematic one (space/kinematic.py without the
+motion space is the nominal one (joints and the meshes' margin, without the
 operational error ball: where the machine is, not where a command may go).
 """
 
@@ -27,7 +27,7 @@ import numpy as np
 from balance.external import puck_radius
 from balance.scenarios import SETTLE_MM
 
-from .kinds import AXES, KINDS, LIMITS, MASS_MAX, check_peak, resolve
+from .kinds import AXES, KINDS, LIMITS, MASS_MAX, Refused, check_peak, resolve
 from .profiles import series
 from .response import Response, baseline
 
@@ -40,11 +40,19 @@ DRAWN = ("id", "kind", "label", "shape", "on", "size", "unit", "at", "dir", "axi
 
 
 def nominal(space, pose) -> bool:
-    """The pose inside the machine's nominal kinematic space (twin/space.py Space's engine)."""
+    """The pose inside the machine's motion space as it is, without the operational error ball
+    (twin/space.py Space's engine): it closes, every joint and partner range holds, and no two
+    parts come closer than the space's margin (the meshes)."""
     from space.kinematic import kinematic  # noqa: PLC0415 — the engine's process only
     sp = space.srv.space
     with space.srv.lock:
-        return kinematic(space._platform(), [float(x) for x in pose], sp.limits, sp.partners, None)["stop"] is None
+        P = space._platform()
+        P.reset()  # from zero: the branch the machine is on, not the last check's
+        k = kinematic(P, [float(x) for x in pose], sp.limits, sp.partners, None)
+        if k["stop"] is not None:
+            return False
+        rep = sp.collider.check(sp.collider.placement.pose_state(k["r"]), margin=sp.margin)
+        return not rep["collisions"] and not rep["near"]
 
 
 class Disturber:
@@ -91,13 +99,19 @@ class Disturber:
             b = p.ball_state()["pos"]
             clear = 1e3 * (p.ball.radius + puck_radius(ev["mass"])) + 2.0
             if math.hypot(b[0] - at[0], b[1] - at[1]) < clear:
-                raise ValueError(f"weight: the ball is within {clear:.0f} mm of there: set it down elsewhere")
-        p.ext.weight(p.m, ev["mass"], (at[0] * 1e-3, at[1] * 1e-3))  # raises before anything changed
+                raise Refused(f"weight: the ball is within {clear:.0f} mm of there: set it down elsewhere")
+        try:
+            p.ext.weight(p.m, ev["mass"], (at[0] * 1e-3, at[1] * 1e-3))  # raises before anything changed
+        except ValueError as e:
+            raise Refused(str(e)) from None
         for e in self.events:  # one weight: it replaces the last
             if e["kind"] == "weight" and e["off"] is None:
-                e["off"] = e["response"].t1 = p.t
-        if ev["mass"] > 0:
-            ev["puck"] = {k: (v * 1e3 if k in ("radius", "height") else v) for k, v in p.ext.puck.items()}
+                e["off"] = p.t
+                e["response"].end_at(p.t)
+        if ev["mass"] > 0:  # the frame's, in mm
+            pk = p.ext.puck
+            ev["puck"] = {"mass": pk["mass"], "xy": [1e3 * x for x in pk["xy"]], "radius": 1e3 * pk["radius"],
+                          "height": 1e3 * pk["height"]}
         p._forward()
 
     def stop(self, eid=None) -> None:
@@ -107,7 +121,8 @@ class Disturber:
             acting = e["off"] is None and (e["kind"] == "weight" or p.ext.active(e["slot"]))
             if (eid is None or e["id"] == eid) and acting:
                 hit = True
-                e["off"] = e["response"].t1 = p.t
+                e["off"] = p.t
+                e["response"].end_at(p.t)  # a weight's: open again, settling from its lift
                 if e["kind"] == "weight":
                     weight = True
                 else:
@@ -164,10 +179,20 @@ class Disturber:
         evs = []
         for e in list(self.events)[-KEEP:]:
             live = e["off"] is None and (e["kind"] == "weight" or p.ext.active(e["slot"]))
-            evs.append({**{k: e[k] for k in DRAWN if k in e}, "live": live, "metrics": e["response"].metrics()})
+            evs.append({**{k: e[k] for k in DRAWN if k in e}, "live": live, "now": _now(p, e) if live else None,
+                        "metrics": e["response"].metrics()})
         puck = next((e["puck"] for e in reversed(self.events) if e["kind"] == "weight" and e["off"] is None
                      and "puck" in e), None)
         return {"events": evs, "weight": puck, "applied": applied(m, dt)}
+
+
+def _now(p, e: dict) -> float | None:
+    """The event's load this step, signed along its own direction (dir, axis): N, N·m or m/s²."""
+    row = None if e["kind"] == "weight" else p.ext.row(e["slot"], p.s)
+    if row is None:
+        return None
+    col, v = {"force": (0, e.get("dir")), "torque": (3, e.get("axis")), "base": (6, e.get("dir"))}[e["on"]]
+    return round(float(np.dot(row[col:col + 3], v)), 5)
 
 
 def applied(m: dict, dt: float | None) -> dict:
@@ -177,17 +202,15 @@ def applied(m: dict, dt: float | None) -> dict:
             "nowTorque": f(m["torque"]), "base": f(m["base"]), "fPeak": round(m["fPeak"], 5), "mPeak": round(m["mPeak"], 5)}
 
 
-def of(live, make: bool = True) -> Disturber | None:
-    """The session's Disturber for its current plant (a rebuilt machine: a new one, the old dropped;
-    make False: none until a disturbance asks), with a motion space platform of its own in a server."""
+def of(live, space: bool = True) -> Disturber:
+    """The session's Disturber for its current plant (a rebuilt machine: a new one, the old dropped),
+    with (space) a motion space platform of its own in a server."""
     d = getattr(live, "disturber", None)
     if d is not None and d.plant is not live.plant:
         d = live.disturber = None
     if d is None:
-        if not make:
-            return None
         d = live.disturber = Disturber(live.plant)
-    if d.space is None and getattr(live, "safety", None) is not None:
+    if space and d.space is None and getattr(live, "safety", None) is not None:
         from twin.space import Space  # noqa: PLC0415 — the session's engine, built by Safety
         d.space = Space(live.safety.space.srv)
     return d
@@ -202,14 +225,14 @@ def command(live, msg: dict) -> None:
         d.start(msg, live.rng, band)
         d.arm(live)
     else:
-        of(live).stop(msg.get("id"))
+        d = of(live)
+        d.stop(msg.get("id"))
+        d.arm(live)  # a lifted weight's response is open again
 
 
 def observe(live, world) -> dict:
     """The frame's `disturb` (host/report.py; world: the frame's true pose), the baseline window fed."""
-    d = of(live, make=False)
-    if d is None:  # nothing asked yet: what a script's push applies, all the same
-        return {"events": [], "weight": None, "applied": applied(live.plant.ext.read(), None)}
+    d = of(live, space=False)  # from the first frame: the first event's baseline has its window
     d.note(live.plant.t, np.asarray(world) - live.host.setpoint)
     return d.frame()
 

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import numpy as np
 
-FREQS = (0.6, 1, 2, 5, 10, 20, 25)
+FREQS = (0.7, 1, 2, 5, 10, 20, 25)
 
 
 def _g(x, n=3) -> str:
@@ -27,7 +27,7 @@ def markdown(rep: dict) -> str:
         for r in rs:
             at = next((x for x in r["runs"] if x[r["field"]] == r["margin"]), {})
             sag = at.get("sag")
-            why = r["why"] or ("refused past the host's limit" if any("refused" in x for x in r["runs"]) else "survived to the limit")
+            why = r["why"] or next((f"next refused: {x['refused']}" for x in r["runs"] if "refused" in x), "survived to the top")
             lines.append(f"| {r['mode']} | {_g(r['margin'])} | {_g(r['fails'])} | {why} | "
                          f"{_g(at.get('peakMm'))} | {_g(at.get('peakDeg'))} | {_g(at.get('settle'))} | "
                          f"{_g(at.get('load'), 2)} | {_g(None if sag is None else float(np.linalg.norm(sag[:3])))} |")
@@ -43,6 +43,6 @@ def markdown(rep: dict) -> str:
             pk = r["peak"]
             lines.append(f"| {r['name']} | {pk['static']:.3g} {r['units']} | {pk['f']:.1f} | {pk['gain'] / pk['static']:.2f} | "
                          + " | ".join(cells) + " |")
-        lines += ["", "Static: the gain in the lowest band (≈ 0.6 Hz). Cells: gain relative to it ∠ phase. "
+        lines += ["", "Static: the gain in the lowest band (≈ 0.7 Hz). Cells: gain relative to it ∠ phase. "
                   "Coherence per band in report.json.", ""]
     return "\n".join(lines)

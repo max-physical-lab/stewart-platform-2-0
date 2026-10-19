@@ -16,7 +16,8 @@ axis), the settle time (s from the disturbance's end to its last exit from
 the band: max(BAND, 1.5 × the baseline before it); in Balance, `ball` =
 (target, mm): the ball's band around its target instead, as
 balance/scenarios.py settles; a load left on (a weight: t1 None) about the
-deviation it comes to rest at, `offset`, its static sag; None until settled), the
+deviation it comes to rest at, `offset`, its static sag; None until settled;
+lifted (end_at), settled again from the lift), the
 peak torque share and whether a drive saturated, the first fault, the
 ball's fate (none: no ball at the start, kept, fell) and its farthest
 distance from the plate center, and whether the pose stayed in the space.
@@ -51,6 +52,10 @@ class Response:
         self.out_t = t0  # the last sample outside the band
         self.rest = None  # an open-ended load: the deviation it rests at (the band is about it)
         self.last_check, self.t, self.done = -math.inf, t0, False
+
+    def end_at(self, t: float) -> None:
+        """The load comes off at t (an open-ended one: lifted): settled from there, open again."""
+        self.t1, self.done, self.out_t = t, False, max(self.out_t, t)
 
     @property
     def end(self) -> float:

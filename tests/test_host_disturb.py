@@ -66,6 +66,7 @@ def test_a_force_off_center_has_its_moment_and_a_torque_is_a_couple(live):
     live._apply({"type": "sim", "action": "disturb", "kind": "push", "size": 2.0, "rise": 0, "hold": 0.01,
                  "at": [100, 0], "dir": [0, 0, -1]})
     d = _frame(live, 0.005)
+    assert d["events"][-1]["now"] == pytest.approx(2.0)  # its own load now, along its dir
     R, _ = p.plate_frame()
     lever = R @ np.array([0.1, 0, p.plate_top * 1e-3])
     assert np.array(d["applied"]["torque"]) == pytest.approx(np.cross(lever, [0, 0, -2.0]), rel=1e-3, abs=1e-5)
@@ -73,6 +74,7 @@ def test_a_force_off_center_has_its_moment_and_a_torque_is_a_couple(live):
     live._apply({"type": "sim", "action": "disturb", "kind": "twist", "shape": "push", "size": 0.3, "rise": 0,
                  "hold": 0.01, "axis": "roll"})
     d = _frame(live, 0.005)
+    assert d["events"][-1]["now"] == pytest.approx(0.3)
     assert d["applied"]["force"] == pytest.approx([0, 0, 0], abs=1e-12)
     assert np.array(d["applied"]["torque"]) == pytest.approx(R @ [0.3, 0, 0], rel=1e-4, abs=1e-4)
 
@@ -80,20 +82,45 @@ def test_a_force_off_center_has_its_moment_and_a_torque_is_a_couple(live):
 def test_a_weight_is_carried_and_taken_off(live):
     p = live.plant
     z0 = p.pose()[2]
-    live._apply({"type": "sim", "action": "disturb", "kind": "weight", "mass": 0.3, "at": [0, 0]})
+    live._apply({"type": "sim", "action": "disturb", "kind": "weight", "mass": 0.3, "at": [40, -10]})
     d = _frame(live, 1.0)
-    assert d["weight"]["mass"] == 0.3 and d["weight"]["height"] > 0
+    assert d["weight"]["mass"] == 0.3 and d["weight"]["xy"] == pytest.approx([40, -10])  # mm, as drawn
+    assert d["weight"]["height"] == pytest.approx(2 * d["weight"]["radius"]) and d["events"][-1]["now"] is None
     assert p.m.body_mass[p.ext.body] == 0.3 and p.pose()[2] < z0  # it sags under 2.9 N
+    assert d["events"][-1]["metrics"]["survived"]  # settled about its sag
     live._apply({"type": "sim", "action": "undisturb"})
-    d = _frame(live, 1.0)
-    assert d["weight"] is None and p.m.body_mass[p.ext.body] == 0 and abs(p.pose()[2] - z0) < 0.01
+    d = _frame(live, 0.01)
+    assert d["weight"] is None and p.m.body_mass[p.ext.body] == 0
+    assert not d["events"][-1]["metrics"]["done"]  # lifted: open again, settling from the lift
+    for _ in range(40):
+        if (d := _frame(live, 0.1))["events"][-1]["metrics"]["done"]:
+            break
+    assert d["events"][-1]["metrics"]["survived"] and abs(p.pose()[2] - z0) < 0.01
+
+
+def test_the_motion_space_a_response_is_judged_in_has_the_meshes():
+    from twin.space import Space  # noqa: PLC0415
+    s = Space()
+    assert disturb.nominal(s, [0] * 6)
+    assert not disturb.nominal(s, [0, 0, -30, 0, 0, 0])  # a joint past its range
+    assert not disturb.nominal(s, [84.0, -7.5, 13.5, -12.4, -3.2, 4.8])  # it closes, every joint holds: parts too near
+    assert disturb.nominal(s, [0] * 6)  # each from zero, whatever was checked before
+
+
+def test_the_first_event_has_its_baseline_window(rig_json):
+    s = Live(rig_json, lambda m: None, powered=True, seed=5)
+    for _ in range(20):  # frames before any disturbance feed the window (host/report.py)
+        s.runner.advance(s.plant.t + 0.02)
+        s._power()
+        s._frame()
+    assert len(s.disturber.events) == 0 and len(s.disturber.recent) > 5
 
 
 def test_refused_disturbances_change_nothing(live):
     n = len(live.disturber.events)
-    for bad in ({"kind": "hammer"}, {"kind": "tap", "size": 5.0}, {"kind": "tap", "at": [200, 0]},
-                {"kind": "push", "dir": [0, 0, 0]}, {"kind": "weight", "mass": 3}, {"kind": "tap", "bogus": 1},
-                {"kind": "sine", "f": 1e4}, {"kind": "wind", "size": 20.0, "mean": 2.0},  # its peak past 60 N
+    for bad in ({"kind": "hammer"}, {"kind": "tap", "size": 25.0}, {"kind": "tap", "at": [200, 0]},
+                {"kind": "push", "dir": [0, 0, 0]}, {"kind": "weight", "mass": 11}, {"kind": "tap", "bogus": 1},
+                {"kind": "sine", "f": 1e4}, {"kind": "wind", "size": 80.0, "mean": 2.0},  # its peak past 300 N
                 {"kind": "tap", "size": True}, {"kind": "weight", "mass": True}, {"kind": "tap", "label": "x" * 999},
                 {"kind": "chirp", "T": 60, "f1": 60}):
         with pytest.raises(ValueError):
@@ -144,4 +171,5 @@ def test_undisturb_takes_every_load_off_and_a_rebuilt_machine_drops_the_old(live
     assert p.m.body_mass[p.ext.body] == 0 and not p.ext.X[:, 0].any()
     live._apply({"type": "sim", "action": "disturb", "kind": "weight", "mass": 0.2, "at": [50, 0]})
     live._apply({"type": "sim", "action": "reset"})
-    assert disturb.of(live, make=False) is None and live.disturber is None  # not kept (nor snapshotted) with the old plant
+    d = disturb.of(live, space=False)  # not kept (nor snapshotted) with the old plant
+    assert d.plant is live.plant and not d.events and live.plant.ext.puck is None

@@ -1,8 +1,9 @@
 // The world's loads in the 3D scene, as the host's frames say (sim.disturb:
 // host/disturb.py): an arrow at each acting force's point, its length by
-// the force applied (arrowLength: sqrt to the slider's top), its head on the
-// plate; an arc about each acting couple's axis; an arrow under the base
-// for the table's shaking; the weight standing on the plate; a ring that
+// the force it applies now (each event's own `now`; arrowLength: sqrt to the
+// slider's top), its head on the plate, turned with the load's sign; an
+// arc about each acting couple's axis; an arrow under the base for the
+// table's shaking; the weight standing on the plate; a ring that
 // flashes out from a tap's point; and the slingshot's pull while aiming
 // (preview). Plate-frame things move with the plate's true pose (sim.world).
 // No input handling (sling.js has it).
@@ -40,7 +41,8 @@ export function makeLoads(v, rig) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48), ringMat);
   ring.visible = false;
   root.add(ring);
-  let pose = [0, 0, 0, 0, 0, 0], top = 0, pulse = null, seen = 0, raf = 0;
+  let pose = [0, 0, 0, 0, 0, 0], top = 0, pulse = null, raf = 0, drawn = false;
+  let seen = null; // the events of the last frame ("id@t0": ids restart with a rebuilt machine); null: none yet
 
   const paint = () => {
     const red = token('--red') || '#e5484d';
@@ -83,7 +85,7 @@ export function makeLoads(v, rig) {
   }
 
   return {
-    hello(plateTop) { top = plateTop ?? 0; seen = 0; },
+    hello(plateTop) { top = plateTop ?? 0; seen = null; },
     onTop, // for sling.js: a plate point in the world
     plateNormal: () => new THREE.Vector3(0, 0, 1).applyEuler(euler()),
     // the frame: its sim.world (the plate's true pose) and sim.disturb
@@ -91,36 +93,35 @@ export function makeLoads(v, rig) {
       if (world) pose = world;
       for (const a of [...forces, base]) a.visible = false;
       arc.visible = puck.visible = false;
-      if (!d) { v.render(); return; }
-      const F = d.applied.force, now = Math.hypot(...d.applied.now), M = d.applied.torque;
+      const keys = new Set((d?.events ?? []).map((e) => `${e.id}@${e.t0}`));
       let i = 0;
-      for (const e of d.events) {
-        if (e.id > seen && e.shape === 'tap' && e.on === 'force') flash(onTop(e.at));
-        if (!e.live) continue;
+      for (const e of d?.events ?? []) {
+        if (seen && !seen.has(`${e.id}@${e.t0}`) && e.shape === 'tap' && e.on === 'force') flash(onTop(e.at)); // new since the last frame
+        if (!e.live || e.now == null) continue;
+        const sign = e.now < 0 ? -1 : 1, x = Math.abs(e.now); // its own load now, along its direction (host/disturb.py)
         if (e.on === 'force' && i < forces.length) {
-          const along = Math.abs(F[0] * e.dir[0] + F[1] * e.dir[1] + F[2] * e.dir[2]);
-          put(forces[i++], onTop(e.at), e.dir, arrowLength(Math.max(along, e.shape === 'tap' ? now : 0), TOPS.force));
+          put(forces[i++], onTop(e.at), e.dir.map((c) => sign * c), arrowLength(x, TOPS.force));
         } else if (e.on === 'base') {
-          const a = d.applied.base, an = Math.hypot(...a);
-          put(base, new THREE.Vector3(center[0], center[1], 0), an > 1e-9 ? a : e.dir, arrowLength(an, TOPS.base));
+          put(base, new THREE.Vector3(center[0], center[1], 0), e.dir.map((c) => sign * c), arrowLength(x, TOPS.base));
         } else if (e.on === 'torque') {
-          const ax = new THREE.Vector3(...e.axis).applyEuler(euler());
-          if (M[0] * ax.x + M[1] * ax.y + M[2] * ax.z < 0) ax.negate(); // turning the other way now (a sine)
+          const ax = new THREE.Vector3(...e.axis).applyEuler(euler()).multiplyScalar(sign); // a sine turns both ways
           arc.position.copy(onTop([0, 0]));
           arc.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), ax);
-          arc.scale.setScalar(0.6 + 0.4 * Math.min(1, Math.hypot(...M) / 0.2));
+          arc.scale.setScalar(0.6 + 0.4 * Math.min(1, x / 0.2));
           arc.visible = true;
         }
       }
-      seen = Math.max(seen, ...d.events.map((e) => e.id));
-      if (d.weight) {
+      seen = keys;
+      if (d?.weight) {
         const { xy, radius, height } = d.weight;
         puck.position.copy(onPlate([xy[0], xy[1], top + height / 2]));
         puck.quaternion.setFromEuler(euler()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
         puck.scale.set(radius, height, radius);
         puck.visible = true;
       }
-      v.render();
+      const any = root.children.some((c) => c.visible && c !== ring && c !== preview);
+      if (any || drawn) v.render(); // a frame with nothing to draw, after one with nothing: no render of its own
+      drawn = any;
     },
     // the slingshot's pull: from Q toward P (world), `len` mm; null hides it
     preview(P, dir, len) {

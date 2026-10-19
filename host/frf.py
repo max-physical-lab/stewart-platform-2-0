@@ -3,20 +3,22 @@ deviation's spectrum over the applied load's, averaged in log-spaced bands
 (H1 = ΣYU*/Σ|U|² per band, over the whole record: a log chirp has energy at
 every frequency it sweeps), gain and phase, and the band's coherence
 |ΣYU*|²/(Σ|U|²Σ|Y|²) (1: the response is the load's alone, linear). The
-bands start past the chirp's faded ends (×EDGE inside f0, f1) and are
-merged until each holds MIN_BINS: a single bin's coherence is 1 whatever
-the data. The load's samples are each the mean over the millisecond before
-the deviation's sample (host/trial.py): half a sample late, taken back as
-a phase of −ω·SAMPLE/2. `low` is the lowest band's gain (≈ the static
+bands start past the chirp's faded ends (inside f0, f1 by (f1/f0)^CHIRP_FADE,
+host/profiles.py: where a log sweep is when its fade ends) and are
+merged until each holds MIN_BINS (a short last one joins the band before):
+a single bin's coherence is 1 whatever the data. The load's samples are
+each the mean over the millisecond before the deviation's sample
+(host/trial.py): half a sample late, taken back as a phase of −ω·SAMPLE/2. `low` is the lowest band's gain (≈ the static
 compliance where the response is flat there)."""
 
 from __future__ import annotations
 
 import numpy as np
 
+from .profiles import CHIRP_FADE
 from .trial import SAMPLE
 
-EDGE, MIN_BINS = 1.15, 4
+MIN_BINS = 4
 
 # the chirps: (name, the disturb fields, input column, output column, units) — trace columns:
 # t, deviation (x y z mm, roll pitch yaw deg), force (3 N), torque (3 N·m)
@@ -35,16 +37,19 @@ def response(trace: np.ndarray, u_col: int, y_col: int, f0: float, f1: float, ba
     U, Y = np.fft.rfft(u - u.mean()), np.fft.rfft(y - y.mean())
     f = np.fft.rfftfreq(len(u), SAMPLE)
     Y = Y * np.exp(-1j * np.pi * f * SAMPLE)  # the load's half-sample lateness (above)
-    edges = np.geomspace(f0 * EDGE, f1 / EDGE, bands + 1)
-    out = {"f": [], "gain": [], "phase": [], "coherence": []}
-    lo = edges[0]
+    edge = (f1 / f0) ** CHIRP_FADE
+    edges = np.geomspace(f0 * edge, f1 / edge, bands + 1)
+    cuts, lo = [], edges[0]
     for hi in edges[1:]:
+        if ((f >= lo) & (f < hi)).sum() >= MIN_BINS:
+            cuts.append((lo, hi))
+            lo = hi  # else too few bins yet: merged with the next band
+    if cuts and lo < edges[-1]:
+        cuts[-1] = (cuts[-1][0], edges[-1])  # a short last one joins the band before it
+    out = {"f": [], "gain": [], "phase": [], "coherence": []}
+    for lo, hi in cuts:
         k = (f >= lo) & (f < hi)
-        if k.sum() < MIN_BINS and hi < edges[-1]:
-            continue  # too few bins yet: merged with the next band
-        lo, f_mid = hi, float(np.sqrt(f[k].min() * f[k].max())) if k.any() else None
-        if f_mid is None:
-            continue
+        f_mid = float(np.sqrt(f[k].min() * f[k].max()))
         yu, uu, yy = (Y[k] * U[k].conj()).sum(), (np.abs(U[k]) ** 2).sum(), (np.abs(Y[k]) ** 2).sum()
         out["f"].append(f_mid)
         out["gain"].append(float(abs(yu) / uu))

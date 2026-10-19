@@ -6,9 +6,9 @@
 
 // field: [key, label, unit, min, max, step] per time shape (host/profiles.py)
 export const FIELDS = {
-  tap: [['ms', 'duration', 'ms', 0.5, 20, 0.5]],
+  tap: [['ms', 'for', 'ms', 0.5, 20, 0.5]],
   push: [['rise', 'rise', 's', 0, 2, 0.05], ['hold', 'hold', 's', 0, 10, 0.1]],
-  sine: [['f', 'frequency', 'Hz', 0.2, 50, 0.1], ['T', 'for', 's', 0.5, 20, 0.5]],
+  sine: [['f', 'freq', 'Hz', 0.2, 50, 0.1], ['T', 'for', 's', 0.5, 20, 0.5]],
   chirp: [['f0', 'from', 'Hz', 0.2, 10, 0.1], ['f1', 'to', 'Hz', 1, 60, 1], ['T', 'over', 's', 2, 40, 1]],
   wind: [['mean', 'mean', '× rms', 0, 5, 0.1], ['lo', 'from', 'Hz', 0.1, 5, 0.1], ['hi', 'to', 'Hz', 1, 30, 0.5],
     ['T', 'for', 's', 1, 30, 1]],

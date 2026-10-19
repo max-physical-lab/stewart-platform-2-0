@@ -27,6 +27,7 @@ import numpy as np
 SHAPES = ("tap", "push", "sine", "chirp", "wind")
 MAX_ROWS = 60_000
 MAX_T = 60.0  # s: the longest a profile runs
+CHIRP_FADE = 0.05  # of T: a chirp's fades in and out
 
 
 def _k(T: float, dt: float, f_max: float = 0.0) -> int:
@@ -78,7 +79,7 @@ def series(shape: str, p: dict, dt: float) -> tuple[np.ndarray, int, float]:
         k = _k(T, dt, max(f0, f1))
         t = (np.arange(round(T / (k * dt))) + 0.5) * k * dt
         phase = 2 * np.pi * f0 * t if f0 == f1 else 2 * np.pi * f0 * T / math.log(f1 / f0) * np.expm1(t / T * math.log(f1 / f0))
-        return np.sin(phase) * _fade(t, T, 0.05 * T), k, len(t) * k * dt
+        return np.sin(phase) * _fade(t, T, CHIRP_FADE * T), k, len(t) * k * dt
     if shape == "wind":
         T, mean = _num(p, "T", 0.5, MAX_T), _num(p, "mean", -10, 10)
         lo, hi = _num(p, "lo", 0.01, nyq), _num(p, "hi", 0.02, nyq)

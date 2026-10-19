@@ -20,10 +20,12 @@ import numpy as np
 from .profiles import SHAPES
 
 ON = {"force": "N", "torque": "N·m", "base": "m/s²"}
-LIMITS = {"tap": {"force": 2.0, "torque": 0.2, "base": 1.0}, "push": {"force": 60.0, "torque": 6.0, "base": 30.0}}
+# past where the machine fails (the stall trip: Stream at home, 2026-10-19 on felix — a side tap 5 N·s, an
+# edge tap 20, a side push 200 N, a step load at 110 mm 200 N, a yaw tap 1 N·m·s), so a ladder finds its failure
+LIMITS = {"tap": {"force": 20.0, "torque": 2.0, "base": 2.0}, "push": {"force": 300.0, "torque": 30.0, "base": 50.0}}
 for _s in ("sine", "chirp", "wind"):
     LIMITS[_s] = LIMITS["push"]
-MASS_MAX = 1.0  # kg
+MASS_MAX = 10.0  # kg (4 kg at 60 mm: a third of the drives' torque)
 AXES = {"roll": [1, 0, 0], "pitch": [0, 1, 0], "yaw": [0, 0, 1]}
 KINDS = {
     "tap": {"label": "Hammer tap", "shape": "tap", "on": "force", "size": 0.05, "ms": 2.0, "at": [80, 0], "dir": [0, 0, -1]},
@@ -43,6 +45,11 @@ KINDS = {
 }
 FIELDS = {"shape", "on", "size", "ms", "rise", "hold", "f", "T", "f0", "f1", "mean", "lo", "hi", "at", "dir", "axis",
           "mass", "seed"}
+
+
+class Refused(ValueError):
+    """A disturbance the world will not apply as asked: past a limit, or no room for it (a bad
+    command — an unknown field, a malformed vector — is a plain ValueError)."""
 
 
 def _num(x) -> bool:
@@ -75,7 +82,7 @@ def resolve(msg: dict, rng: np.random.Generator, radius_mm: float) -> dict:
         ev["at"] = [float(x) for x in at]
     if kind == "weight":
         if not (_num(ev["mass"]) and 0 <= ev["mass"] <= MASS_MAX):
-            raise ValueError(f"weight: mass {ev['mass']!r} kg, want 0–{MASS_MAX:g}")
+            raise Refused(f"weight: mass {ev['mass']!r} kg, want 0–{MASS_MAX:g}")
         ev["mass"] = float(ev["mass"])
         return ev
     shape, on = ev.get("shape"), ev.get("on")
@@ -103,4 +110,4 @@ def check_peak(ev: dict, s: np.ndarray) -> None:
     peak = ev["size"] if ev["shape"] == "tap" else ev["size"] * float(np.abs(s).max())
     if peak > top:
         unit = ev["unit"]
-        raise ValueError(f"{ev['kind']}: its peak {peak:.3g} {unit} passes the limit {top:g} {unit}")
+        raise Refused(f"{ev['kind']}: its peak {peak:.3g} {unit} passes the limit {top:g} {unit}")

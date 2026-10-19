@@ -42,13 +42,14 @@ export function attachSling(v, loads, radius, card, controls) {
 
   // capture: before the orbit controls and the part picker see the press
   canvas.parentElement.addEventListener('pointerdown', (e) => {
-    if (e.target !== canvas || !card.aiming() || !e.isPrimary || e.button !== 0) { if (grab) end(); return; }
+    if (grab && e.isPrimary) end(); // a release that never came (let go over another window)
+    if (e.target !== canvas || !card.aiming() || !e.isPrimary || e.button !== 0) return;
     const k = card.kind(), hit = k && onPlate(e);
     if (!hit) return;
     e.stopPropagation();
     e.preventDefault();
     const cam = new THREE.Vector3().subVectors(v.camera.position, hit.P).setZ(0);
-    if (cam.lengthSq() < 1e-6) cam.set(1, 0, 0); // straight down: pull in x, z
+    if (cam.lengthSq() < 1e-6) cam.set(0, 1, 0); // straight down: pull in x, z
     grab = { id: e.pointerId, P: hit.P, xy: hit.xy, weight: k.mass !== undefined, top: k.top, unit: k.unit,
       plane: new THREE.Plane().setFromNormalAndCoplanarPoint(cam.normalize(), hit.P) };
     if (controls) controls.enabled = false;
@@ -68,7 +69,9 @@ export function attachSling(v, loads, radius, card, controls) {
   });
   canvas.addEventListener('pointercancel', end);
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') end(); });
-  window.addEventListener('pointerdown', (e) => { if (grab && !e.isPrimary) end(); }, true); // a second finger
+  window.addEventListener('pointerdown', (e) => { // a second finger: cancelled, and not the orbit's either
+    if (grab && !e.isPrimary) { end(); e.stopPropagation(); }
+  }, true);
 
   function aim(e) {
     const q = rayAt(e).intersectPlane(grab.plane, new THREE.Vector3());

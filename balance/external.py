@@ -151,6 +151,15 @@ class External:
     def active(self, handle: tuple[int, int]) -> bool:
         return self.gen[handle[0]] == handle[1] and bool(self.X[handle[0], ON])
 
+    def row(self, handle: tuple[int, int], s: int) -> np.ndarray | None:
+        """The row `handle` applies at step s (F, M, a), None if it does not act then."""
+        j = handle[0]
+        if not self.active(handle) or s < self.X[j, S0]:
+            return None
+        n = len(self.rows[j])
+        i = int((s - self.X[j, S0]) // self.X[j, K])
+        return self.rows[j][min(i, n - 1)] if i < n or self.X[j, HOLD] else None
+
     def _pack(self) -> None:
         """T: the live slots' rows end to end, their offsets in X (between steps only); a slot that
         ended in the step lets its rows go."""
