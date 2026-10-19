@@ -54,6 +54,20 @@ def _json(path: Path, part=None, drop=()):
     return read
 
 
+def _limits_as_js() -> dict:
+    """joint_limits.json as the JS read it: a partner signature that hashes the
+    meshes' slack (space/limits.py slacked) — current for this assembly — is
+    the slack-free one the JS wrote (its meshes had none); a stale one stays."""
+    from space import limits  # noqa: PLC0415
+    x, scene = json.loads((ASSETS / "joint_limits.json").read_text()), _loaded()
+    p = x.get("partners")
+    if p and limits.slacked() and p["signature"] == limits.partner_signature(scene.rig, scene.catalog):
+        with pytest.MonkeyPatch.context() as m:
+            m.setattr(limits, "slacked", lambda: [])
+            x["partners"] = {**p, "signature": limits.partner_signature(scene.rig, scene.catalog)}
+    return x
+
+
 _scene = None
 
 
@@ -74,7 +88,7 @@ INPUTS = {
     "meshes": lambda: _meshes(_loaded()),
     "catalog": lambda: _catalog(_loaded()),
     "rig": _json(ASSETS / "rig.json", drop=("camera", "note")),  # nothing the JS read (the camera is still open)
-    "joint_limits": _json(ASSETS / "joint_limits.json"),
+    "joint_limits": lambda: _doc(_limits_as_js()),
     "servo": _json(ASSETS / "servo.json", "params"),
     "servo_fixed": _json(ASSETS / "servo.json", "fixed"),  # the bench J0 and ceilings (a run's J0 override)
     "materials": lambda: _doc(_materials()),
@@ -105,3 +119,16 @@ def save(name: str, commit: str, data, *names: str, **extra) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"commit": commit, "key": key(*names, **extra), "data": data}, separators=(",", ":")) + "\n")
     return path
+
+
+def js_meshes():
+    """The JS decided clearances on the meshes at the margin itself: the meshes'
+    slack (space/collide.py SLACK) off for the decisions, the signatures kept
+    as the assets were built (space/limits.py slacked). A generator for a
+    module-scoped fixture (tests/conftest.py js_meshes)."""
+    from space import collide, limits  # noqa: PLC0415
+    built = limits.slacked()
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(collide, "SLACK", 0.0)
+        m.setattr(limits, "slacked", lambda: built)
+        yield

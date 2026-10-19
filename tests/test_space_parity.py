@@ -13,6 +13,8 @@ from space.platform import Placement, Platform
 from space.scene import ASSETS, load_scene
 from tests import jsfixture
 
+pytestmark = pytest.mark.usefixtures("js_meshes")  # decided at the JS's mesh margin (no slack)
+
 SCENE = ("meshes", "catalog", "rig")
 WALK = ["0,0,0,0,0,0", "0,0,30,0,0,0", "10,-20,25,5,-4,12", "0,-60,0,0,0,0", "0,0,0,0,0,-38",
         "0,0,0,0,0,170", "300,0,0,0,0,0", "0,0,30,12,0,0", "-15,8,-10,-6,9,-20", "0,-60,0,0,0,0"]

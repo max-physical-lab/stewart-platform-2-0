@@ -28,13 +28,14 @@ import weakref
 
 import numpy as np
 
+from . import limits as tables  # the module (Space takes a Limits named limits)
 from .collide import CLEAR
 from .jsjson import stringify
 from .kin import rot_dist
 from .kinematic import kinematic
 from .limits import fnv, partner_signature
-from .platform import Platform
 from .need import finish
+from .platform import Platform
 from .probe import Probe
 from .project import walk as fast_walk
 
@@ -50,10 +51,11 @@ SEARCH = 8  # changes to what the search finds from the same inputs (bump it wit
 
 def space_signature(rig, catalog, limits_file, margin: float = CLEAR, err=None) -> str:
     """What a motion space was computed for (motion_space.json): the assembly,
-    the joint and partner tables, the clearance, the operational error, and by
+    the joint and partner tables, the clearance and the meshes' slack on it, the
+    operational error, and by
     which search (SEARCH: an older search's file is refused)."""
     return fnv(stringify([partner_signature(rig, catalog), limits_file["table"], limits_file["partners"], margin, err,
-                          SEARCH]))
+                          *tables.slacked(), SEARCH]))
 
 
 def run(g):

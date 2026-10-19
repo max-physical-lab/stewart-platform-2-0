@@ -31,6 +31,8 @@ import threading
 import coal
 import numpy as np
 
+from twin.tessellation import CHORD
+
 from . import nbbroad
 from .bvh import BVHs, _bvh, _has_area
 from .depth import depth
@@ -41,6 +43,9 @@ from .scene import Scene
 from .tritri import segments
 
 CLEAR = 1.5  # mm: least clearance between parts that do not touch by design (deliberate gaps are 2 mm)
+SLACK = 2 * CHORD  # mm: each mesh lies within CHORD of its true surface, so a clearance on the meshes is
+# decided at margin + SLACK (check, probe): CLEAR holds between the true surfaces. Self pairs (same leg,
+# designed contact) ignore the margin: a pad there would read the mated faces as a hit.
 ZONE = {"radial": 14.0, "axial": 55.0}  # mm: 608 bearing seat r 11.05 + margin; yoke bearings 48 mm off center
 MAX_SEGS = 400  # contact segments kept per pair (all are counted, and centered)
 ALL = 1 << 20  # contacts asked of coal: every intersecting triangle pair
@@ -250,6 +255,7 @@ class Collider:
         joint alone moves by that joint's angle; subset (pair indices, from
         subset(only)) tests only those."""
         partners = bool(limits is not None and limits.partners and limits.margin == margin)
+        margin += SLACK  # on the meshes: the true surfaces keep margin (SLACK)
         R, t = self.placed(state)
         cand = self.candidates(R, t, margin, among=subset)
         tf = self._transforms(R, t, cand)

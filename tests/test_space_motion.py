@@ -19,6 +19,8 @@ from space.oracle import Oracle
 from space.scene import ASSETS, load_scene
 from space.space import TOL, Space, run
 from tests import jsfixture
+
+pytestmark = pytest.mark.usefixtures("js_meshes")  # decided at the JS's mesh margin (no slack)
 TARGETS = ["0,-60,0,0,0,0", "0,0,0,25,0,0", "0,0,60,0,0,0", "40,0,20,0,0,0", "0,0,30,0,0,-40", "0,0,0,0,0,170"]
 
 

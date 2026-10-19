@@ -34,9 +34,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from .collide import CLEAR
-from . import nbscreen
+from . import collide, nbscreen
 from .bvh import Transforms
+from .collide import CLEAR
 from .drift import GILBERT, Drift
 from .nbprobe import boxed, first
 from .need import Later, finish
@@ -146,6 +146,7 @@ class Probe:
             raise ValueError(f"probe margin {margin}: want > 0")
         C = self.C
         partners = bool(limits is not None and limits.partners and limits.margin == margin)
+        margin += collide.SLACK  # on the meshes: the true surfaces keep margin (space/collide.py SLACK)
         if limits is not None:
             found = limits.first(state.leg_q, partners=partners, slack=err["dq"] if err else None)
             if found:

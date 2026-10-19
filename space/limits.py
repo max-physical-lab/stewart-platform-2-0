@@ -26,6 +26,7 @@ import numpy as np
 
 from source.jitcache import fresh
 
+from . import collide
 from .ik import njit
 from .jsjson import fixed, stringify
 from .kin import DEG, ZERO, compose, screw
@@ -56,13 +57,20 @@ def leg_signature(rig: dict) -> str:
                            [g["bodies"][b] for b in rig["bodies"]]] for g in rig["legs"]]))
 
 
+def slacked() -> list:
+    """The meshes' clearance slack as a signature hashes it: [SLACK], or nothing at 0
+    (the JS's meshes had none: its frozen signatures, tests/jsfixture.py, still hold)."""
+    return [collide.SLACK] if collide.SLACK else []
+
+
 def partner_signature(rig: dict, catalog: dict) -> str:
-    """The partner sweep also depends on the plate, the mounts' bolted placement
-    and every collidable part (id, name, volume, centroid, bounding box)."""
+    """The partner sweep also depends on the plate, the mounts' bolted placement,
+    every collidable part (id, name, volume, centroid, bounding box) and the
+    meshes' clearance slack (space/collide.py SLACK)."""
     shapes = [[e["id"], e["name"], fixed(e["volume"], 3), _fixed(e["centroid"]), _fixed(np.ravel(e["bbox"]))]
               for e in catalog["parts"] if e.get("collide") is not False]
     p = rig["platform"]
-    return fnv(stringify([leg_signature(rig), p["ids"], _fixed(p["center"]),
+    return fnv(stringify([leg_signature(rig), p["ids"], _fixed(p["center"]), *slacked(),
                           _fixed([*np.ravel(p["home"]["R"]), *p["home"]["t"]]),
                           [_fixed([*np.ravel(g["mount"]["R"]), *g["mount"]["t"]]) for g in rig["legs"]], shapes]))
 

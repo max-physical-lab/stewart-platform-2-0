@@ -24,6 +24,14 @@ def pytest_configure(config) -> None:
         warm()
 
 
+@pytest.fixture(scope="module")
+def js_meshes():
+    """A JS-parity module's decisions at the JS's mesh margin (tests/jsfixture.py js_meshes):
+    `pytestmark = pytest.mark.usefixtures("js_meshes")`."""
+    from tests import jsfixture  # noqa: PLC0415
+    yield from jsfixture.js_meshes()
+
+
 @pytest.hookimpl(optionalhook=True)  # pytest-xdist's: absent without the dev group
 def pytest_xdist_auto_num_workers(config) -> int:
     """`-n auto` (npm test): the cores idle now (space/cores.py); one is no

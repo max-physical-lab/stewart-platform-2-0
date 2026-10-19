@@ -47,10 +47,11 @@ from OCP.TopExp import TopExp_Explorer
 from OCP.TopLoc import TopLoc_Location
 from OCP.TopoDS import TopoDS
 
-from .glb import CHORD, mesh
+from .glb import mesh
 from .home import compose, forward, home_q, inverse
 from .outer import outer
 from .slab import prisms
+from .tessellation import CHORD
 
 PAD = CHORD  # mm: how far the true surface may bulge past the tessellation's vertices
 TOL = CHORD  # mm: how far a grown hull's few planes may overstep it (twin/outer.py)

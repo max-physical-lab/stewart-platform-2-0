@@ -76,7 +76,7 @@ mech/（Python）
 | 密度、效率 | `twin/materials.json`（唯一讀取者 `twin/materials.py`，不載入 OCCT；`twin/mass.py`、`mech/model.py`（連帶 `balance/params.py`）都經它） | **假設值**（列印件填充 0.5）；要換成量測值見 `docs/mechanics.md` §6 |
 | 轉子慣量 J0 | `web/assets/servo.json` 的 `fixed.j0` = `mech/model.py` `ASSUMED.rotor_inertia`（測試核對相等） | 實測值，範圍 80–165 g·cm² |
 | 關節極限 | `web/assets/joint_limits.json`（`npm run limits`） | 生成物。`table` 只依腿部 CAD（`legSignature`）；`partners`（A、R3 的夥伴範圍，在 `CLEAR` 間隙下掃）還依頂板（零件、home、中心）、頂座鎖合位置與每個參與碰撞零件的 id、名稱、體積、形心、包圍盒（`partnerSignature`）。不符就拒用；設計變體不傳 catalog，夥伴對回到網格 |
-| 動作空間的定義 | `space/`（`CLEAR` = 1.5 mm 在 `collide.py`；操作誤差 `ERR` {e 1.5 mm, ρ 150} 在 `error.py`，待使用者定） | 主機、資產、CLI 與設計研究（`design/coverage.py`）都用它；頁面的碰撞與熱圖問主機 |
+| 動作空間的定義 | `space/`（`CLEAR` = 1.5 mm 在 `collide.py`，是真實曲面之間的間隙：網格的弦差 `CHORD` 0.1 mm（`twin/tessellation.py`）讓曲面最多凸出網格 0.1，所以跨件對在網格上以 `CLEAR + SLACK`（2·CHORD = 1.7 mm）判，同腿的 self 對不加（設計接觸，間隙不適用）；SLACK 進夥伴與動作空間的簽章，JS 對照測試以 `js_meshes` 拿掉它（JS 在網格上直接判 margin）；操作誤差 `ERR` {e 1.5 mm, ρ 150} 在 `error.py`，待使用者定） | 主機、資產、CLI 與設計研究（`design/coverage.py`）都用它；頁面的碰撞與熱圖問主機 |
 | 動作空間的極值 | `web/assets/motion_space.json`（`npm run space`） | 生成物：各軸極值（其他五軸自由；任何一題認證到的最遠姿態，記下是哪一題找到的）與那個姿態、擋住那一題的約束；每腿曲柄包絡（每題認證姿態與隨機樹節點上的曲柄角，再取機器對稱（CAD 有的才算，至多 6 個，記在 `symmetries`）的像的聯集，± 10°：等價腿因此同一個範圍；MJCF ctrlrange，伺服軟限位，不准比可行的命令窄，不是可行判定；`space/symmetry.py`、`space/reseed.py`）；`home`（停靠姿態、錐、面積、擋住最窄方向的約束、每個 z0 的錐）；`home.balance`（`balance/envelope.py`：每顆球繞自己的樞軸平衡時，在 home 認證到的傾斜上限，連同樞軸高度：消費端先比對樞軸再用上限；方向 `push` 是推球的方位角，不是 `home.worst.phi` 的 (roll, pitch) 方位角）；`spaceSignature`（整組 + 兩張表 + `CLEAR` + 操作誤差 e、ρ + 搜尋版本 `SEARCH`），過期由 `tests/test_space_assets.py` 擋 |
 
 ## 動作空間的 Python 實作（`space/`）
