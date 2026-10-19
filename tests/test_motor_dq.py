@@ -55,3 +55,20 @@ def test_the_machine_runs_the_dq_ceiling_at_24_v(servo):
     assert ceiling(q, 1.0, 0.0) == p["amax"] == ceiling(q, -1.0, 0.0)
     assert MACHINE_VDC == 24.0 and Plant(None).servo_p["vdc"] == 24.0  # the user's decision, 2026-10-19
     assert "dq" not in Plant(None, vdc=None).servo_p  # the bench's fitted ceiling (the recorded JS's)
+
+
+def test_a_fit_made_on_other_motor_constants_is_refused(tmp_path):
+    """servo.json records the datasheet its dq fit ran on (mech/servo_fit.py); R, L, poles and i_max set the
+    ceilings and the bench supply (so the rpm cap), and load() compared only the bench Kt."""
+    import json  # noqa: PLC0415
+
+    from balance.servo import SERVO_JSON  # noqa: PLC0415
+
+    js = json.loads(SERVO_JSON.read_text())
+    path = tmp_path / "servo.json"
+    path.write_text(json.dumps(js))
+    load(path)  # as fitted: fine
+    js["dq"]["datasheet"]["R"] += 0.1
+    path.write_text(json.dumps(js))
+    with pytest.raises(RuntimeError, match="other motor constants"):
+        load(path)

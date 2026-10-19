@@ -5,7 +5,10 @@ Every page may watch. The commands that move the machine or change the
 session for every page come from one page at a time, the lease's holder: a
 page's such command takes the lease when nobody holds it, or when its holder
 has sent nothing for LEASE s (a tab left open on another computer does not
-lock the machine out), and the lease is let go when its page leaves. Some
+lock the machine out), and the lease is let go when its page leaves. Only a
+command the session takes (host/gate.py admit: a known command, not refused for
+a pause; host/live.py command) takes or renews it: a page sending what the
+session refuses cannot hold control, nor lock another page out with it. Some
 commands are every page's, whoever holds it (FREE):
 - Stop and Release, a Pause, a script's Stop and the disturbances' Stop all:
   any page stops the machine, always; an E-stop is never refused for want of
@@ -43,17 +46,21 @@ class Lease:
         self.holder = None  # the page that has control, or nobody
         self.last = 0.0  # when its last command came
 
-    def admit(self, page, msg) -> str | None:
-        """Why `page`'s command is refused (another page has control), or None (the lease is its now)."""
+    def refuses(self, page, msg) -> str | None:
+        """Why `page`'s command is refused (another page has control), or None (it may go; `take` once taken)."""
         if _free(msg):
             return None
         now = self.clock()
         if self.holder is None or self.holder == page or now - self.last > LEASE:
-            self.holder, self.last = page, now
             return None
         return (f"another page (#{self.holder}) has control: its last command {now - self.last:.1f} s ago; "
                 f"it is yours {LEASE - (now - self.last):.1f} s after its last, or when it closes (Stop and Pause "
                 "are every page's)")
+
+    def take(self, page, msg) -> None:
+        """`page`'s command, let through by `refuses`, was taken by the session: the lease is its now."""
+        if not _free(msg):
+            self.holder, self.last = page, self.clock()
 
     def leave(self, page) -> None:
         if self.holder == page:

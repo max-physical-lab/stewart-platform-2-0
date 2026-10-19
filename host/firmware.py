@@ -40,7 +40,6 @@ import numpy as np
 from balance.can import buses
 from balance.canbank import BusBank
 from balance.drive import REENABLE
-from balance.f5slots import ALL
 from balance.servo import F5_RPM_MAX
 
 from .fwboot import STEPS, Boot

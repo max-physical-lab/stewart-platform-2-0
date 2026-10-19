@@ -11,7 +11,7 @@ import pytest
 
 from host import setpoint_kernel as kern
 from host.dynamics import Dynamics
-from host.plan import Local, StreamBudget
+from host.streambudget import Local, StreamBudget
 from host.scripts import SCRIPTS
 from host.setpoint import BRAKE_MIN, MAX_DT, REFRESH, SNAP, StreamFilter
 
@@ -106,6 +106,7 @@ def _run(ref, new, ticks, commands, times=None):
         _same(ref, new)
 
 
+@pytest.mark.pinned  # the hand-written sums follow this Mac's Accelerate BLAS order; Linux OpenBLAS sums differently
 def test_a_sway_then_a_held_target_settling_to_still_is_the_numpy_filters(budget):
     ref, new = _pair(budget)
     sway = SCRIPTS["sway"].trajectory
@@ -115,6 +116,7 @@ def test_a_sway_then_a_held_target_settling_to_still_is_the_numpy_filters(budget
     assert np.array_equal(new.x, new.target) and not new.v.any() and not new.moving()
 
 
+@pytest.mark.pinned  # the hand-written sums follow this Mac's Accelerate BLAS order; Linux OpenBLAS sums differently
 def test_a_slider_jumping_one_axis_at_a_time_is_the_numpy_filters(budget):
     ref, new = _pair(budget)
     cmd, commands = np.zeros(6), {}
@@ -125,6 +127,7 @@ def test_a_slider_jumping_one_axis_at_a_time_is_the_numpy_filters(budget):
     _run(ref, new, 8 * RATE, commands)
 
 
+@pytest.mark.pinned  # the hand-written sums follow this Mac's Accelerate BLAS order; Linux OpenBLAS sums differently
 def test_taken_over_past_the_ceiling_the_brake_is_the_numpy_filters(budget):
     ref, new = _pair(budget)
     vz = 2 * budget.W / np.abs(budget.at(np.array([0, 0, 5, 0, 0, 0.0])).J[:, 2]).max()
@@ -134,6 +137,7 @@ def test_taken_over_past_the_ceiling_the_brake_is_the_numpy_filters(budget):
     assert ref.braked > 20  # the branch ran
 
 
+@pytest.mark.pinned  # the hand-written sums follow this Mac's Accelerate BLAS order; Linux OpenBLAS sums differently
 def test_a_clock_going_back_a_long_gap_and_a_jittery_drag_are_the_numpy_filters(budget):
     ref, new = _pair(budget)
     rng = np.random.default_rng(3)
@@ -160,6 +164,7 @@ def _random_local(rng):
     return Local(J=wide(6, 6), A=A, V=V, y=y, VA=V.T @ A, room=np.abs(wide(6)) + 1e-3)
 
 
+@pytest.mark.pinned  # the hand-written sums follow this Mac's Accelerate BLAS order; Linux OpenBLAS sums differently
 def test_the_hand_written_reductions_are_numpys_blas_on_random_data():
     rng = np.random.default_rng(7)
     pk, c, d = np.empty(6), np.empty(6), np.empty(6)

@@ -46,9 +46,9 @@ def _keepalive(s: Servo, dur: float):
 
 def _silent_dist(s: Servo, silent: float = 1.0) -> float:
     """最後一次讀取 = 靜默起點；回傳靜默期間轉了幾圈。"""
-    p0 = s.pos()
+    p0 = s.require_pos()
     time.sleep(silent)
-    return (s.pos() - p0) / AXIS_PER_REV
+    return (s.require_pos() - p0) / AXIS_PER_REV
 
 
 def heartbeat2(s: Servo, ms: int = 300):
@@ -70,24 +70,24 @@ def heartbeat2(s: Servo, ms: int = 300):
         s.speed(100, 240)
         _keepalive(s, 0.5)
         poll4 = bytes([0x31, (4 + 0x31) & 0xFF])
-        p0 = s.pos()
+        p0 = s.require_pos()
         s.br.poll(4, poll4, 1000, 10_000_000)
         time.sleep(1.0)
         s.br.poll_stop(4, poll4)
-        d = (s.pos() - p0) / AXIS_PER_REV
+        d = (s.require_pos() - p0) / AXIS_PER_REV
         out.append(dict(case="other_id_traffic", rpm=100, dist_rev=d, run_ms=d / (100 / 60) * 1e3))
         s.safe_stop()
         # F5 長行程途中靜默 → 停在哪；之後恢復讀取（1 kHz 輪詢），會不會繼續走完
         s.zero()
         s.f5(5 * AXIS_PER_REV, 300, 240, label="hb2:F5")
         _keepalive(s, 0.4)
-        p_last = s.pos()
+        p_last = s.require_pos()
         time.sleep(1.0)
-        p_stop = s.pos()
+        p_stop = s.require_pos()
         with Rec(s) as r:
             time.sleep(1.5)
         out.append(dict(case="f5_resume", target_rev=5, last_read_rev=p_last / AXIS_PER_REV,
-                        stopped_rev=p_stop / AXIS_PER_REV, after_reads_rev=s.pos() / AXIS_PER_REV,
+                        stopped_rev=p_stop / AXIS_PER_REV, after_reads_rev=s.require_pos() / AXIS_PER_REV,
                         status=s.run_status()))
     finally:
         s.safe_stop()
@@ -120,7 +120,7 @@ def disabled_bus(s: Servo, listen: float = 5.0, poll: float = 15.0):
     """bus error 叢發（同 ID 撞幀，~17 個/次）只在失能/待重新致能時出現？
     各狀態：先完全靜默監聽（看馬達會不會主動發幀），再 1 kHz 輪詢。"""
     pf = s.frame(0x31)
-    cap = s.br.capture()
+    s.br.capture()  # the frames go to br.cap until end_capture
     for state in (1, 0):
         s.send(0xF3, state, label=f"db:F3:{state}")
         time.sleep(0.3)

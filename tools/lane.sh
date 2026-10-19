@@ -52,10 +52,14 @@ if [ -z "${SP2_LANE_SLOTS:-}" ]; then
   else
     SP2_LANE_SLOTS=$((2 * ($(sysctl -n hw.memsize) / 1073741824 - 6)))
     [ "$SP2_LANE_SLOTS" -ge 2 ] || SP2_LANE_SLOTS=2
-    # Here (SP2_LOCAL, no box) the lane is small: at most 8 half-GB slots = 4 GB, so a pile of
-    # local jobs cannot starve the live twin (the heavy work goes to the AWS box).
-    [ "$SP2_LANE_SLOTS" -le 8 ] || SP2_LANE_SLOTS=8
   fi
+fi
+# Here (SP2_LOCAL, no box) the lane is small: at most 8 half-GB slots = 4 GB, so a pile of local jobs
+# cannot starve the live twin (the heavy work goes to the AWS box). An exported SP2_LANE_SLOTS is
+# held to it too; SP2_LANE_CAP moves the cap (the lane's own tests).
+if [ -z "${SP2_LANE_CPU:-}" ]; then
+  cap=${SP2_LANE_CAP:-8}
+  [ "$SP2_LANE_SLOTS" -le "$cap" ] || SP2_LANE_SLOTS=$cap
 fi
 N=$SP2_LANE_SLOTS
 dir=${SP2_LANE_DIR:-/tmp/sp2-lane-gb}
@@ -135,7 +139,8 @@ if [ -z "${SP2_LOCAL:-}" ] && [ -z "${SP2_ON_BOX:-}" ]; then  # the warm AWS box
   fb=$(mktemp "${TMPDIR:-/tmp}/sp2-lane-fb.XXXXXX")
   bash "$(dirname "$0")/lane-remote.sh" "$fb" "$p" "$@" &
   rp=$!
-  trap 'kill $rp 2>/dev/null' INT TERM
+  # the forwarder stops and cleans up before this one goes (it must not fall back to run the job here)
+  trap 'kill $rp 2>/dev/null; wait $rp 2>/dev/null; rm -f "$fb"; exit 143' INT TERM
   wait $rp
   r=$?
   trap - INT TERM
@@ -144,8 +149,19 @@ if [ -z "${SP2_LOCAL:-}" ] && [ -z "${SP2_ON_BOX:-}" ]; then  # the warm AWS box
 fi
 if [ -n "${SP2_LANE_CPU:-}" ]; then n=$p  # a slot a process
 else n=$(awk -v p="$p" -v g="$gb" 'BEGIN { x = 2 * p * g; printf "%d", (x == int(x)) ? x : int(x) + 1 }'); fi
+# A job wider than the lane runs with the processes that fit (at least 1; one process larger than the
+# lane takes all of it), SP2_WORKERS the clamped count: the job's own parallelism follows it.
+if [ "$n" -gt "$N" ]; then
+  was=$p
+  if [ -n "${SP2_LANE_CPU:-}" ]; then p=$N; n=$N
+  else
+    p=$(awk -v n="$N" -v g="$gb" 'BEGIN { x = int(n / (2 * g)); print (x < 1) ? 1 : x }')
+    n=$(awk -v p="$p" -v g="$gb" 'BEGIN { x = 2 * p * g; printf "%d", (x == int(x)) ? x : int(x) + 1 }')
+    [ "$n" -le "$N" ] || n=$N
+  fi
+  echo "lane: $was processes × $gb GB do not fit the lane ($N slots): running with $p" >&2
+fi
 [ "$n" -ge 1 ] || usage
-[ "$n" -le "$N" ] || { echo "lane: $n slots ($p × $gb GB), the lane has $N" >&2; exit 2; }
 
 # The job as lockf runs it: its own exit status 75 (lockf's "held") becomes 1.
 set -- nice -n 10 env SP2_WORKERS="$p" sh -c '"$@"; r=$?; [ $r -ne 75 ] || r=1; exit $r' lane "$@"

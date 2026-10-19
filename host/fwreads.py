@@ -19,6 +19,18 @@ ROTATION = ("pos", "pos", "trip", "pos", "pos", "en")  # a drive's read slots in
 REPLY = {"pos": 8, "en": 3, "trip": 3}  # bytes of the answer: 0x31, 0x3A, 0x3E (manual 03, 09)
 
 
+def _read_pos(dv):
+    return dv.read_pos()
+
+
+def _read_en(dv):
+    return dv.enabled
+
+
+def _read_trip(dv):
+    return dv.tripped
+
+
 class Reads:
     def _theta(self) -> np.ndarray:
         """Each shaft now (motor rad from pose 0): what the encoders measure."""
@@ -44,10 +56,13 @@ class Reads:
             self._got_en(i, dv.enabled)
 
     def _ask(self, i: int, reg: str) -> bool:
-        got = {"pos": lambda v, t: self._got_pos(i, v, t), "en": lambda v, t: self._got_en(i, v),
-               "trip": lambda v, t: self._got_trip(i, v)}[reg]
-        read = {"pos": lambda dv: dv.read_pos(), "en": lambda dv: dv.enabled, "trip": lambda dv: dv.tripped}[reg]
-        return self._request(i, read, got, answer=REPLY[reg])
+        if reg == "pos":
+            return self._request(i, _read_pos, lambda v, t: self._got_pos(i, v, t), answer=REPLY[reg])
+        if reg == "en":
+            return self._request(i, _read_en, lambda v, t: self._got_en(i, v), answer=REPLY[reg])
+        if reg == "trip":
+            return self._request(i, _read_trip, lambda v, t: self._got_trip(i, v), answer=REPLY[reg])
+        raise KeyError(reg)
 
     def _got_pos(self, i: int, r: float, t: float) -> None:
         q = r / self.N + self.c[i]

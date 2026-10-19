@@ -44,7 +44,7 @@ def init():
     Limits(file, scene.rig)  # a stale file -> raises
     servo = json.loads((ASSETS / "servo.json").read_text())["params"]
     _W.update(scene=scene, built=file["table"], servo=servo, ops=Ops(scene), designs=OrderedDict(),
-              k=crank_stiffness(mech_model(scene.meshes, scene.catalog, scene.rig), servo))
+              k=crank_stiffness(mech_model(load_scene(meshes="render").meshes, scene.catalog, scene.rig), servo))
 
 
 def _get(design, table):

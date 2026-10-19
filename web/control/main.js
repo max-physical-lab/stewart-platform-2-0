@@ -12,7 +12,7 @@
 // target as it is (sync.js adopter) and sends none until a slider moves;
 // Balance and Script go home on the host. Modes are the host's:
 //   Script   a scripted trajectory (host/scripts.py), after a move home
-//   Stream   the sliders stream the target; the host shapes it to 800 Hz
+//   Stream   the sliders stream the target; the host shapes it to the F5 rate (hostwords f5Hz)
 //   Move     the sliders place the target; Go: the host plans a min-jerk move
 //   Balance  the host keeps a ball on the plate (camera → filter → balancer)
 // Every page connected sees the same machine: a mode chosen on one is shown
@@ -20,7 +20,7 @@
 // (bar.js): controls (light cards: Power, Target, Script, Collision,
 // Pitcher, Disturb), instruments (dark panels: Now, Pose · Cranks, Drives, Tracking,
 // Ball, Camera); every time chart reads one feed (chart/timechart.js).
-import { makeBall } from '../ball.js';
+import { makeBall } from '../shared/ball.js';
 import { makeBar } from './bar.js';
 import { frameIn, orbit } from './camera.js';
 import { makeCatch } from './catch/view.js';
@@ -29,11 +29,13 @@ import { makeDisturb } from './disturb/view.js';
 import { attachDrag } from './drag.js';
 import { settler } from './dragmath.js';
 import { makeGhost } from './ghost.js';
-import { ask } from '../inspect.js';
+import { ask } from '../shared/inspect.js';
 import { inspectPanel } from './inspect.js';
 import { fail } from './loader.js';
 import { movePanel } from './move.js';
 import { pauseControl } from './pause.js';
+import { reloadPrompt } from './rebuilt.js';
+import { makeRefusals } from './refusals.js';
 import { MODES, PLAN } from './plan.js';
 import { cameraPanel } from './panels/camera.js';
 import { drivesPanel, trackingPanel } from './panels/drives.js';
@@ -41,7 +43,7 @@ import { nowPanel } from './panels/now.js';
 import { timelinePanel } from './panels/timeline.js';
 import { attachPick } from './pick.js';
 import { posePanel } from './pose.js';
-import { setWords } from './hostwords.js';
+import { setWords, words } from './hostwords.js';
 import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
 import { start } from './start.js';
@@ -59,8 +61,6 @@ function build(app, link, first) {
   // mode: the page's; modeAsked: what it asked the host and the frames do not show yet; lead: whether its sliders are the host's target
   let mode = null, ball = null, plateTop = null, shown = null, h = first, powered = true;
   const modeAsked = pending(), lead = leader(), adopt = adopter(), wanted = paused(), built = machine();
-  let modeRefused = -Infinity; // when the host last refused a mode (its first stream target is refused after it)
-  let lateStream = null, lateTimer = 0; // a stream refusal, judged by the frame after it (or LATE_MS on)
 
   // ---- windows, in the order a phone stacks them ----
   const now = nowPanel(desk);
@@ -123,27 +123,6 @@ function build(app, link, first) {
     if (mode !== 'stream') return;
     if (pose.leads()) pose.retell(); else adopt.enter(mode);
   };
-  // a stream the host refused is moot when this page is no longer in Stream (another page left it: its frame
-  // says so, and follows the refusal) or a mode was just refused (the first target after it): judged on that frame
-  const LATE_MS = 300; // no frame comes (paused): judged anyway
-  const judge = () => {
-    clearTimeout(lateTimer);
-    const r = lateStream;
-    lateStream = null;
-    if (r && mode === 'stream' && performance.now() - modeRefused >= 1000) report(r);
-  };
-  function report(r) { // a refused command of this page: on its card by its type, else on the Now panel
-    if (r.re === 'mode') modeRefused = performance.now();
-    const card = r.re === 'sim' && ['disturb', 'undisturb'].includes(r.action) ? disturbs
-      : { move, script, stopScript: script, sim: catcher, power }[r.re];
-    if (card) card.failed(r.message, r.action);
-    else now.alert(`${r.re ?? 'command'}: ${r.message}`);
-    if (r.re === 'mode') modeAsked.clear(); // follow the host's mode again
-    if (r.re === 'sim') { // by its action (the host says which; else both: they may have been)
-      if (!r.action || r.action === 'timescale') bar.failedRate();
-      if (!r.action || r.action === 'pause') pause.failed();
-    }
-  }
   // m chosen here (send: tell the host) or on another page (shown only)
   function setMode(m, send = true) {
     if (send) modeAsked.ask(m);
@@ -175,13 +154,15 @@ function build(app, link, first) {
     modes: [['balance', 'Balance', 'the host keeps a ball on the plate', 'Auto'],
       ['catch', 'Catch', 'the host catches a dropped ball, then balances it', 'Auto'],
       ['script', 'Script', 'a scripted trajectory', 'Manual'], ['move', 'Move', 'set a target, then Go', 'Manual'],
-      ['stream', 'Stream', 'sliders streamed live (800 Hz)', 'Manual']],
+      ['stream', 'Stream', 'sliders streamed live', 'Manual']],
     onMode: setMode,
     onGhost: (on) => ghost.visible(on && powered),
     onRate: (k) => link.sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button,
   });
-  document.body.append(pause.badge);
+  const refusals = makeRefusals({ now, move, script, catcher, power, disturbs, modeAsked, bar, pause, mode: () => mode });
+  const reload = reloadPrompt();
+  document.body.append(pause.badge, reload.root);
   viewCube(app.v, camera); // bottom right
   desk.ready();
   let refit = () => {};
@@ -191,10 +172,12 @@ function build(app, link, first) {
   return {
     hello(m) { // every (re)connect: the session may be new, or another page's
       h = m;
+      reload.hello(m.build);
       setWords(m);
+      bar.retitle('stream', `manual: sliders streamed live (${words.f5Hz} Hz)`);
       lead.hello(m.you);
       built.forget();
-      lateStream = null;
+      refusals.forget();
       modeAsked.clear();
       now.alert(''); // a stopped session's alarm ends with the new one
       script.configure(m.scripts);
@@ -234,7 +217,7 @@ function build(app, link, first) {
         }
       }
       lock(!on);
-      if (lateStream) judge(); // the mode is this frame's now
+      refusals.frame();
       if (f.sim && built.see(f.sim)) rebuilt();
       catcher.frame(f);
       disturbs.frame(f);
@@ -277,12 +260,7 @@ function build(app, link, first) {
     ranges: (r) => pose.ranges(r), // this page's sliders' walls
     thrown: (t) => catcher.thrown(t), // any page's throw, with the host's arc
     preview: (t) => catcher.preview(t), // this page's aim
-    refused(r) { // one of this page's commands, by its type; a stream's is judged on the next frame (judge)
-      if (r.re !== 'stream') { report(r); return; }
-      lateStream = r;
-      clearTimeout(lateTimer);
-      lateTimer = setTimeout(judge, LATE_MS);
-    },
+    refused: (r) => refusals.refused(r), // one of this page's commands, by its type (refusals.js)
     error(e) { // the session's or the world's: every page
       now.alert(e.fatal ? `${e.message} — a new session on reconnect` : e.message, !!e.fatal);
       if (e.restarted) built.restarted(); // its first frame is the new machine's: rebuilt()

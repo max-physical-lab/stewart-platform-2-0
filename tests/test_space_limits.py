@@ -9,6 +9,7 @@ import subprocess
 import numpy as np
 import pytest
 
+from space import collide
 from space.collide import CLEAR, Collider
 from space.jsjson import fixed, pretty, stringify
 from space.limits import (
@@ -52,9 +53,19 @@ def _rows(got, want):
             _same(row["max"], w["max"])
 
 
+@pytest.fixture
+def built(monkeypatch):
+    """The collider joint_limits.json was swept with: the collision meshes at their slack
+    (for this test only: the module's others are the JS's)."""
+    from twin.tessellation import SLACK_MAX  # noqa: PLC0415
+    monkeypatch.setattr(collide, "SLACK", 2 * SLACK_MAX)
+    return Collider(load_scene(meshes="collision"))
+
+
 @pytest.mark.parametrize("leg", [0, 3])  # an even leg and an odd one (its drive mirrored)
-def test_a_leg_sweeps_to_the_ranges_in_joint_limits_json(setup, leg):
-    scene, C, data = setup
+def test_a_leg_sweeps_to_the_ranges_in_joint_limits_json(setup, built, leg):
+    scene, _, data = setup
+    C = built
     table = sweep_limits(C, which=lambda l, j: l == leg)
     _rows(table[leg], data["table"][leg])
     partners = sweep_partners(C, Platform(scene.rig), CLEAR, which=lambda l, j: l == leg)

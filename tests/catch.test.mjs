@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { arcPoints, makeAim } from '../web/control/catch/aim.js';
 import { clampDisc } from '../web/control/catch/pitcher.js';
 import { catchStatus } from '../web/control/catch/status.js';
-import { rotationOf } from '../web/kin/math.js';
+import { rotationOf } from '../web/shared/kin/math.js';
 import { dropHeight, makeTracker, onPlate } from '../web/control/catch/track.js';
 import { stale } from '../web/control/catch/trail.js';
 import { BY, ENVELOPES, PRESETS, RANGE, command, fromLog, randomShot, toLog } from '../web/control/catch/throwspec.js';

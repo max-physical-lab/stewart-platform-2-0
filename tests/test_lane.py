@@ -18,7 +18,8 @@ def env(tmp: Path, slots: int, gb: str | None = "0.5") -> dict:
     e = {k: v for k, v in os.environ.items() if not k.startswith("SP2_LANE")}
     e |= {"SP2_LOCAL": "1",  # these test the local lane, not the forward to the warm box
           "SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_OLD": str(tmp / "old"),
-          "SP2_LANE_LEGACY": str(tmp / "heavy.lock"), "SP2_LANE_SLOTS": str(slots)}
+          "SP2_LANE_LEGACY": str(tmp / "heavy.lock"), "SP2_LANE_SLOTS": str(slots),
+          "SP2_LANE_CAP": str(max(slots, 8))}  # the lane tests use lanes wider than the local cap
     return e | ({"SP2_LANE_GB": gb} if gb else {})
 
 
@@ -169,13 +170,29 @@ def test_memory_sets_the_slots(tmp_path):
     ram = int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True).stdout) // 2**30
     want = min(max(2 * (ram - 6), 2), 8)  # at most 8 (4 GB): the local lane cannot starve the twin
     e = {k: v for k, v in env(tmp_path, 0).items() if k != "SP2_LANE_SLOTS"}
-    r = subprocess.run(["sh", str(LANE), "99", "true"], env=e, capture_output=True, text=True)
-    assert r.returncode == 2 and f"the lane has {want}" in r.stderr
+    r = subprocess.run(["sh", str(LANE), "99", "sh", "-c", "echo $SP2_WORKERS"], env=e, capture_output=True, text=True)
+    assert r.returncode == 0 and f"lane: {want} of {want} slots" in r.stderr and r.stdout.strip() == str(want), r.stderr
 
 
-@pytest.mark.parametrize("args", [[], ["0", "true"], ["x", "true"], ["2"], ["3", "true"], ["-m"],
+def test_a_job_wider_than_the_lane_runs_with_the_processes_that_fit(tmp_path):
+    """Not an exit 2: p is clamped (SP2_WORKERS follows it), at least 1 and never more slots than the lane."""
+    for args, slots, workers, taken in ((["3"], 4, 2, 4), (["-m", "1", "9"], 8, 4, 8), (["-m", "5", "1"], 8, 1, 8)):
+        e = env(tmp_path, slots, "1" if args[0] == "3" else None)
+        r = subprocess.run(["sh", str(LANE), *args, "sh", "-c", "echo $SP2_WORKERS"], env=e, capture_output=True, text=True)
+        assert r.returncode == 0 and r.stdout.strip() == str(workers), (args, r.stderr)
+        assert f"lane: {taken} of {slots} slots" in r.stderr and "do not fit the lane" in r.stderr
+
+
+def test_an_exported_slot_count_cannot_lift_the_local_cap(tmp_path):
+    """SP2_LANE_SLOTS=40 is held to the 8-slot (4 GB) local lane unless SP2_LANE_CAP moves it."""
+    e = {k: v for k, v in env(tmp_path, 40, "0.5").items() if k != "SP2_LANE_CAP"}
+    r = subprocess.run(["sh", str(LANE), "40", "sh", "-c", "echo $SP2_WORKERS"], env=e, capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.strip() == "8" and "lane: 8 of 8 slots" in r.stderr, r.stderr
+
+
+@pytest.mark.parametrize("args", [[], ["0", "true"], ["x", "true"], ["2"], ["-m"],
                                   ["-m", "1"], ["-m", "x", "1", "true"], ["-m", "0", "1", "true"]])
 def test_usage(tmp_path, args):
-    """Bad arguments, and a job larger than the lane (3 × 1 GB = 6 slots of 2)."""
+    """Bad arguments."""
     r = subprocess.run(["sh", str(LANE), *args], env=env(tmp_path, 2, "1"), capture_output=True)
     assert r.returncode == 2, r.stderr

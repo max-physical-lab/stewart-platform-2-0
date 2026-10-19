@@ -8,7 +8,7 @@ is recompressed on its next request, never served stale (a .gz on disk next
 to it could be). The ETag is the same key, so a reload that has the file
 revalidates to a 304 without sending it. X-Decoded-Length is the file's own
 size: Content-Length counts the gzipped bytes, while a page reading the body
-(web/fetchbytes.js: its progress bar) is handed them decoded."""
+(web/shared/fetchbytes.js: its progress bar) is handed them decoded."""
 
 from __future__ import annotations
 

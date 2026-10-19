@@ -36,6 +36,8 @@ from operator import attrgetter
 
 import numpy as np
 
+from balance.sensor import CameraSpec
+
 from . import nbpath
 from .machine import heave_cap, heave_table, wait_z, z_range
 from .stroke import LAG, Log, Track, ball_fall, free_fall, go_to, rig
@@ -45,7 +47,7 @@ WINDOW = 0.03  # s of constant velocity around a predicted touch
 A_PLAN = 30000.0  # mm/s²: planned accel (catching/stroke.py: within the speed cap, 500 mm/s tracked to 0.31 mm)
 A_HOLD = 2 * G_MM  # mm/s² plate deceleration with the ball on it (contact force ≤ 3 mg)
 V_DOCK = 300.0  # mm/s: prefer docks where the ball falls no faster (little F5 jitter)
-LATENCY = 0.02  # s: camera latency before a perfect estimator knows a rebound
+LATENCY = CameraSpec().latency  # s: camera latency before a perfect estimator knows a rebound (balance/sensor.py)
 SEATED_MM = 0.5
 MAX_TOUCHES = 8
 U_GRID = np.linspace(1.0, 0.1, 10)  # touch speeds, fractions of the cap there

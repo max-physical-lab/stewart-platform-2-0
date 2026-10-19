@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from host.delivery import check_rate
 from host.dynamics import Dynamics
 from host.host import Follow, Host
 from host.machine import SimMachine, machine_clocks, wired
@@ -56,6 +57,7 @@ class Trial:
     base: tuple = (0.0,) * 6  # mm, deg: the pose it balances about
 
     def __post_init__(self):
+        check_rate(self.rate)  # the Host's budget rests on the delivery measured at one rate
         if not 1 / self.rate <= self.camera.latency < HISTORY:
             raise ValueError(f"camera latency {self.camera.latency} s: the filter needs "
                              f"one host tick ({1 / self.rate} s) <= latency < {HISTORY} s")

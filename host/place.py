@@ -1,6 +1,6 @@
 """Where the machine is at a pose, solved on the host: the pages run no IK
 (CLAUDE.md rule 6), they compose each leg's forward chain from the joint
-vector that comes back (web/kin/placement.js jointState).
+vector that comes back (web/shared/kin/placement.js jointState).
 
   POST /api/place {pose, from?}   {ok, joints, failed, why}
 
