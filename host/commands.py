@@ -14,7 +14,7 @@ from .host import Hold
 from .motion import as_pose
 from .plan import plan_path
 from .scripts import SCRIPTS, ScriptRun
-from . import disturb, world
+from . import disturb, returner, world
 
 
 def apply(live, msg: dict, page=None) -> None:
@@ -60,6 +60,8 @@ def apply(live, msg: dict, page=None) -> None:
     elif kind == "ranges":  # the sliders' feasible intervals at a pose (host/wallgate.py): to this page, later
         box = msg.get("box")  # [lo, hi]: the sliders' tracks, no walk past them
         live.safety.wall.ranges(page, as_pose(msg["pose"]), None if box is None else [as_pose(box[0]), as_pose(box[1])])
+    elif kind == "return":  # Return's target (host/returner.py): kept for the mode, at once if in force
+        aim(live, msg)
     elif kind == "power":
         if msg.get("action") == "enable" and h.lost:
             raise ValueError(f"not while the pose is unknown: {h.lost}")
@@ -70,6 +72,23 @@ def apply(live, msg: dict, page=None) -> None:
         sim(live, msg, page)
     else:
         raise ValueError(f"unknown command {kind!r}")
+
+
+AIM_RANGE = {"distance": (0.0, 5000.0), "azimuth": (-360.0, 360.0), "height": (-300.0, 3000.0)}
+
+
+def aim(live, msg: dict) -> None:
+    """{type: return, distance?, azimuth?, height?} (mm, deg, mm): Return's target."""
+    new = dict(returner.aim_of(live))
+    for k, (lo, hi) in AIM_RANGE.items():
+        if k in msg:
+            x = msg[k]
+            if not isinstance(x, (int, float)) or isinstance(x, bool) or not (math.isfinite(x) and lo <= x <= hi):
+                raise ValueError(f"return: {k} {x!r}: a number in [{lo:g}, {hi:g}]")
+            new[k] = float(x)
+    live.return_aim = new
+    if isinstance(m := live.host.mode, returner.Return):
+        m.set_target(returner.target_of(live.sensor.cam, float(live.plant.home[2]), *new.values()))
 
 
 def sim(live, msg: dict, page=None) -> None:
