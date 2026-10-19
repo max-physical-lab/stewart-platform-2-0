@@ -6,7 +6,7 @@
 // it as a periodic load — hold L and speed up for a sweep. All commands (host/primitive.py); the page runs no
 // control. Escape cancels. Nothing here when the machine is being moved by hand (Stream, Move: drag.js owns the plate)
 // or is not the simulated one.
-import { BEAT_MS, MOVE_PX, SEND_MS, endMsg, impulseOf, ring, streamMsg } from './gmodel.js';
+import { BEAT_MS, MOVE_PX, SEND_MS, charge, endMsg, impulseOf, ring, streamMsg } from './gmodel.js';
 import { analyse, WINDOW_MS } from './gloop.js';
 import { TARGETS, holdMsg, levelOf, loopMsg, sayHold, sayLevel, sayLoop, sayTap, startMsg, tapMsg, twistOf } from './gtarget.js';
 
@@ -16,7 +16,7 @@ const HOVER_MS = 50; // the hover's pick at most this often
 // v: viewer; loads: draw.js; hud: ghud.js; picker: gpick.js; controls: the orbit's;
 // ctx: {send(msg), enabled() -> bool, caps() -> {stream, hit} (by target cap key) | null}
 export function attachGesture(v, loads, hud, picker, controls, ctx) {
-  const canvas = v.renderer.domElement;
+  const canvas = v.renderer.domElement, ui = ctx.ui ?? (() => {}); // ui(state | null): the prototype UIs' feed (gui*.js)
   const tip = document.createElement('div');
   tip.className = 'gest-tip';
   tip.hidden = true;
@@ -25,6 +25,8 @@ export function attachGesture(v, loads, hud, picker, controls, ctx) {
   let press = null, lit = null, frame = 0, timer = 0, beat = 0, queued = null, lastSent = 0, lastHover = 0;
 
   function say(e, icon, text) {
+    if (press) ctx.live?.(text); // the panel's ≈ line follows the hand while it is down
+    if (ctx.tip === false) return;
     tip.children[0].textContent = icon;
     tip.children[1].textContent = text;
     tip.style.left = `${e.clientX + 16}px`;
@@ -32,7 +34,7 @@ export function attachGesture(v, loads, hud, picker, controls, ctx) {
     tip.hidden = false;
   }
   function unhover() {
-    if (lit) { lit = null; hud.hover(null); canvas.classList.remove('hands'); }
+    if (lit) { lit = null; hud.hover(null); canvas.classList.remove('hands'); ui(null); }
     if (!press) tip.hidden = true;
   }
   function flush() { // the newest vector, if one waits
@@ -57,6 +59,7 @@ export function attachGesture(v, loads, hud, picker, controls, ctx) {
     if (!press || press.pushing) return;
     const ms = performance.now() - press.t0, r = ring(ms), c = ctx.caps();
     hud.ring(press.hit.P, press.hit.n, r.sweep, r.full, press.key);
+    ui({ phase: 'charge', key: press.key, frac: charge(ms), full: r.full, x: press.at.clientX, y: press.at.clientY });
     if (c) { const J = impulseOf(ms, c.hit[press.T.cap]); say(press.at, press.T.icon, r.full ? `${sayTap(press.T, c.hit[press.T.cap])} (max)` : sayTap(press.T, J)); }
     if (!r.full) frame = requestAnimationFrame(charging); // at the cap nothing changes: the ring stays red
   }
@@ -67,6 +70,8 @@ export function attachGesture(v, loads, hud, picker, controls, ctx) {
     hud.arrow(null);
     hud.twist(0, null);
     hud.ripple(false);
+    ui(null);
+    ctx.live?.(null);
     tip.hidden = true;
     if (controls) controls.enabled = true;
   }
@@ -137,6 +142,7 @@ export function attachGesture(v, loads, hud, picker, controls, ctx) {
     if (p.loop) { // L is down: the level is not sent; the hand's frequency now is the sweep's end
       const now = wave && Math.abs(wave.f / p.loop.f - 1) > 0.3 ? `${p.loop.f.toFixed(1)} → ${wave.f.toFixed(1)}` : p.loop.f.toFixed(1);
       say(e, '〰', `⟳ ${now} Hz`);
+      ui({ phase: 'loop', key: p.key, f: p.loop.f, frac: 1, x: e.clientX, y: e.clientY });
       return;
     }
     if (p.T.kind === 'torque') hud.twist(p.theta0, L ? p.sweep : 0.01);
@@ -144,6 +150,7 @@ export function attachGesture(v, loads, hud, picker, controls, ctx) {
     else hud.arrow(null);
     if (p.key === 'table') hud.ripple(true, frac);
     stream(vec);
+    ui({ phase: 'drag', key: p.key, frac, level: L?.level, f: wave?.f, x: e.clientX, y: e.clientY });
     say(e, p.T.icon, wave ? `〰 ${wave.f.toFixed(1)} Hz · L` : L ? sayLevel(p.T, L.level) : 'drag to push');
   }
 
@@ -175,6 +182,7 @@ export function attachGesture(v, loads, hud, picker, controls, ctx) {
       if (!over) { unhover(); return; }
       if (lit !== over.key) { lit = over.key; hud.hover(over.key); canvas.classList.add('hands'); }
       say(e, TARGETS[over.key].icon, TARGETS[over.key].hint);
+      ui({ phase: 'hover', key: over.key, x: e.clientX, y: e.clientY });
       return;
     }
     if (e.pointerId !== press.id || !c) return;

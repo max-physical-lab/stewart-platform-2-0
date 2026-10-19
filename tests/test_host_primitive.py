@@ -79,7 +79,7 @@ def test_a_stream_follows_the_page_is_capped_and_ends_when_it_goes_quiet(live):
     live._apply({"type": "sim", "action": "stream", "id": e["id"], "vec": [1e4, 0, 0]})
     assert _last(_go(live, 0.02))["now"] == pytest.approx(STREAM["force"], abs=1e-3)  # a wild drag is held to the cap
     d = _go(live, TTL + 0.3)  # nobody feeds it
-    assert not _last(d)["live"] and "Drag" in _last(d)["say"]
+    assert not _last(d)["live"] and "Push" in _last(d)["say"]
     with pytest.raises(ValueError):
         live._apply({"type": "sim", "action": "stream", "id": e["id"], "vec": [1, 0, 0]})  # it ended
 

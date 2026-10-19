@@ -9,7 +9,7 @@ export const TWIST_RAD = Math.PI / 2; // the sweep about the plate's center for 
 
 export const TARGETS = {
   plate: { target: 'plate', kind: 'force', cap: 'force', color: '--accent', icon: '✋', hint: 'hit · push',
-    push: 'Drag', hit: 'Tap', unit: 'N', hitUnit: 'N·s' },
+    push: 'Push', hit: 'Tap', unit: 'N', hitUnit: 'N·s' },
   rim: { target: 'plate', kind: 'torque', cap: 'torque', color: '--pose-yaw', icon: '↻', hint: 'rim: twist',
     push: 'Turn', hit: 'Twist', unit: 'N·m', hitUnit: 'N·m·s' },
   ball: { target: 'ball', kind: 'force', cap: 'ball', color: '--pose-roll', icon: '💨', hint: 'ball: wind',

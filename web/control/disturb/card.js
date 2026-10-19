@@ -31,7 +31,7 @@ export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a
     { title: 'end every load and take the weight off' });
   const list = el('ol', { class: 'dist-events', 'data-min': 'm' });
   // the hands: two gestures on the plate (gesture.js), what a click and a drag do, the last one in the shared words
-  let hands = true, last = null; // hands: on; last: the newest event's cmd (copy as command)
+  let saidCb = null, handSays = false, hands = true, last = null; // hands: on; last: the newest event's cmd (copy as command)
   const handsBtn = el('button', { class: 'btn', 'aria-pressed': 'true', title: 'click: hit · drag: push — on the plate; off: the plate is for picking parts' }, '✋ Hands on');
   handsBtn.addEventListener('click', () => {
     hands = !hands;
@@ -108,6 +108,12 @@ export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a
   return {
     win: w,
     weightIcon,
+    // the prototype UIs (gui*.js): what the copy and stop buttons do, and the newest recipe's words as they change
+    copyLast: () => { if (last) navigator.clipboard?.writeText(copyText(last)); },
+    stopAll: () => { status.set(''); send({ type: 'sim', action: 'undisturb' }); },
+    onSaid: (f) => { saidCb = f; },
+    // the hand's own words while a gesture is down (gesture.js): shown in place of the last event's; null: the events' again
+    liveSay: (t) => { handSays = !!t; if (t) put(saidText, t); },
     // hello.sim.disturb: {kinds, limits, massMax}; null: a real machine (nothing to disturb with)
     configure(d, theFeed) {
       kinds = d?.kinds ?? {};
@@ -143,10 +149,11 @@ export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a
       const newest = d.events[d.events.length - 1];
       if (newest?.cmd && newest.say) {
         last = newest.cmd;
-        put(saidText, `≈ ${newest.say}${newest.live ? ' · acting' : ''}`);
+        if (!handSays) put(saidText, `≈ ${newest.say}${newest.live ? ' · acting' : ''}`);
         copy.disabled = false;
       }
       const live = d.events.filter((e) => e.live).length;
+      saidCb?.(newest?.say ? `≈ ${newest.say}` : '', live > 0);
       put(mini, live ? `${live} acting` : d.weight ? `${d.weight.mass} kg on` : '');
       const shown = d.events.slice(-4).reverse();
       while (list.children.length > shown.length) list.lastChild.remove();

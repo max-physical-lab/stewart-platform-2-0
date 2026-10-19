@@ -13,6 +13,9 @@ import { attachWeight } from './gweight.js';
 import { makeHud } from './ghud.js';
 import { makePicker } from './gpick.js';
 import { makePins } from './pins.js';
+import { mountA } from './guia.js';
+import { mountB } from './guib.js';
+import { mountC } from './guic.js';
 import { attachSling } from './sling.js';
 
 // send(msg): to the host; desk, feed: the page's; controls: the orbit's (paused while pulling);
@@ -29,8 +32,14 @@ export function makeDisturb(app, { send, desk, feed, controls, yields = () => fa
   const picker = makePicker(app.v, loads, radius, app.parts, here);
   const hud = makeHud(app.v, loads, radius, { parts: app.parts, ball: here, center: app.rig.platform.center });
   const ctx = { send, caps: () => caps, enabled: () => card.hands() && !card.aiming() && !yields() };
+  // ?ui=a|b|c: the three prototype UIs for the Disturb card (docs/process): a dock of animated icons, in-scene gauges, a grid of tiles
+  const variant = new URLSearchParams(location.search).get('ui');
+  const mount = { a: mountA, b: mountB, c: mountC }[variant ?? ''];
+  const weight = (el) => attachWeight(el, picker, radius, hud, ctx);
+  const proto = mount?.({ win: card.win, stage: app.v.renderer.domElement.parentElement, copy: card.copyLast, stop: card.stopAll, weight,
+    hover: (k) => hud.hover(k) });
+  if (proto) { ctx.ui = proto.state; ctx.tip = false; card.onSaid(proto.said); } else { weight(card.weightIcon); ctx.live = card.liveSay; }
   gesture = attachGesture(app.v, loads, hud, picker, controls, ctx);
-  attachWeight(card.weightIcon, picker, radius, hud, ctx);
   const pins = makePins(app.v, loads, send, controls);
   return {
     hello(m) {
