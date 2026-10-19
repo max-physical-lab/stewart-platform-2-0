@@ -30,6 +30,8 @@ from .motor_dq import kt_bench, torque
 
 RPM = 2 * math.pi / 60
 DQ_RPM, DQ_N = 6000.0, 601  # the dq ceiling's table: 0–6000 RPM, every 10 RPM
+F5_RPM_MAX = 3000  # the F5 speed field's range in vFOC (manual 05: uint16 0–3000; CLOSE 1500, OPEN 400)
+K8_RPM = 1500.0  # unloaded, the bench's supply: above it the speed loop limit-cycles ±20–25 % (id3 §5, K8)
 MACHINE_VDC = 24.0  # V: the machine's SERVO42D supply (user, 2026-10-19); the bench's, 12–14 V by inference (motor_dq)
 SERVO_JSON = Path(__file__).resolve().parent.parent / "web" / "assets" / "servo.json"
 
@@ -93,6 +95,23 @@ def at_j0(p: dict, fixed: dict, j0: float) -> dict:
     rebuilt at its supply) while its gains do not."""
     q = {**p, "amax": fixed["tau_max"] / j0, "pacc": fixed["p_acc_W"] / j0, "pbrk": fixed["p_brk_W"] / j0}
     return with_vdc(q, {**fixed, "j0": j0}, p["vdc"]) if "dq" in p else q
+
+
+def smooth_rpm(p: dict, fixed: dict) -> float:
+    """Motor RPM up to which the drive runs smooth at p's supply: K8's 1500 at the
+    bench's (12–14 V class; id3 §5 reads the limit cycle as voltage saturation:
+    2000 RPM ±20 % at 68 Hz, 3000 ±25 % at 28 Hz, its frequency falling with
+    speed, worse at lower current), scaled with the supply (the back-EMF is
+    ∝ ω, so the voltage margin runs out at ∝ Vdc). ASSUMED: measured unloaded
+    at one supply only; the bench test that settles it is servo42d-model.md L5
+    at 24 V under load. Not modeled above it: the plant follows the dq ceiling."""
+    return K8_RPM if "vdc" not in p else K8_RPM * p["vdc"] / fixed["bench_vdc"]
+
+
+def rpm_cap(p: dict, fixed: dict) -> float:
+    """The host's motor-speed cap (RPM): 5 % under smooth_rpm, on a 100 RPM grid,
+    within the F5 speed field."""
+    return float(min(F5_RPM_MAX, 100 * math.floor(0.95 * smooth_rpm(p, fixed) / 100)))
 
 
 def f5_slew(acc: int) -> float:

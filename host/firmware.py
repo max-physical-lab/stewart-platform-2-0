@@ -40,6 +40,7 @@ import numpy as np
 from balance.can import buses
 from balance.canbank import BusBank, F5Frame
 from balance.drive import REENABLE
+from balance.servo import F5_RPM_MAX
 
 from .fwboot import STEPS, Boot
 from .fwpower import Power
@@ -76,6 +77,8 @@ class G474(Boot, Reads, Power):
         factory measured) until its boot reads the drives; no position
         (NaN) before then.
         `tim` (period, phase) s: the F5 timer on the G474's own clock (clocked drives)."""
+        if not 0 < speed <= F5_RPM_MAX or not 0 <= acc <= 255 or acc != int(acc):
+            raise ValueError(f"F5 speed {speed} RPM (0–{F5_RPM_MAX}), acc {acc} (0–255): out of the frame's range")
         self.p, self.cal, self.speed, self.acc = plant, cal, speed, acc
         self.N, n = plant.ratio, plant.n
         self.c = np.zeros(n) if origin is None else np.array(origin, float)
