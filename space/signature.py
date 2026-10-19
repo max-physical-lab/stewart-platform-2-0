@@ -8,10 +8,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .collide import CLEAR
+from .collide import CLEAR, SLACK
 from .error import ERR
 from .scene import ASSETS
-from .space import space_signature
+from .space import SEARCH, space_signature
 
 INPUTS = ("rig.json", "catalog.json", "joint_limits.json")
 _cache: dict = {}
@@ -19,12 +19,14 @@ _cache: dict = {}
 
 def assets_signature(assets: Path = ASSETS) -> str:
     """space_signature of the space `assets` define (CLEAR, ERR and the search as this code has them).
-    Remembered per directory while its three files stay as they are."""
+    Remembered per directory while its three files stay as they are and the code constants it
+    hashes (CLEAR, SLACK, ERR, SEARCH) are the same: a long-lived process that edits them notices."""
     files = [Path(assets) / f for f in INPUTS]
     for f in files:
         if not f.exists():
             raise RuntimeError(f"no {f.parent.name}/{f.name}: run `npm run assets`")
-    stamp = tuple((s.st_mtime_ns, s.st_size) for s in (f.stat() for f in files))
+    code = (CLEAR, SLACK, tuple(sorted(ERR.items())), SEARCH)
+    stamp = (code, tuple((s.st_mtime_ns, s.st_size) for s in (f.stat() for f in files)))
     key = Path(assets).resolve()
     hit = _cache.get(key)
     if hit is None or hit[0] != stamp:
