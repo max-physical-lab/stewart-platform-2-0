@@ -89,7 +89,7 @@ class Walks:
 
         from .safety import Safety  # in the worker only: its collider, its kernels compiled
         self.safety = Safety(signature, walks=True)
-        self.probe = Space(self.safety.space.srv)  # `inside`'s platform: the walks' stay where they are
+        self.probe = Space(self.safety.srv)  # `inside`'s platform: the walks' stay where they are
         nominal(self.probe, self.safety.refuge)  # its queries compiled here, not in the first response's check
 
     def inside(self, call, pose) -> bool:
