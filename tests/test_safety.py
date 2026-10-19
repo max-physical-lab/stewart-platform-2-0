@@ -36,12 +36,12 @@ def test_a_move_out_of_the_space_is_refused_with_how_far_it_gets(safety):
 
 def test_a_plant_built_for_another_space_is_refused(safety):
     with pytest.raises(RuntimeError, match="npm run space"):
-        Safety(signature="00000000", space=safety.space)
+        Safety(signature="00000000", srv=safety.srv)
 
 
-def test_close_leaves_a_given_space_open(safety):
-    Safety(space=safety.space).close()  # its mover only
-    assert safety.space.segment([0, 0, 0, 1, 0, 0], meshes=False).pose is not None
+def test_close_leaves_the_engine_serving(safety):
+    Safety(srv=safety.srv).close()  # its mover and wall only
+    assert safety.mover.segment([0, 0, 0, 1, 0, 0], meshes=False).pose is not None
 
 
 def test_a_refused_move_leaves_the_stream_where_it_was(safety):

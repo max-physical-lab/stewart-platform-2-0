@@ -216,7 +216,7 @@ def of(live, space: bool = True) -> Disturber:
         d = live.disturber = Disturber(live.plant)
     if space and d.space is None and getattr(live, "safety", None) is not None:
         from twin.space import Space  # noqa: PLC0415 — the session's engine, built by Safety
-        d.space = Space(live.safety.space.srv)
+        d.space = Space(live.safety.srv)
     return d
 
 

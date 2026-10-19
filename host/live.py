@@ -158,7 +158,7 @@ class Live:
         progress.step("ball delay fit")
         tau = lag(ball)  # fitted once per ball and build (~1 s; balance/scenarios.py)
         progress.step("motion space")
-        if self.safety is None or self.safety.space.srv.signature != p.signature:  # npm run space since: anew
+        if self.safety is None or self.safety.srv.signature != p.signature:  # npm run space since: anew
             old, self.safety = self.safety, Safety(p.signature, background=self.certifier.background)  # refuses a plant built for another space
             if old is not None:  # only once the new one stands (a failure keeps the old session whole)
                 old.close()
