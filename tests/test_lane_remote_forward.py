@@ -174,7 +174,8 @@ def _big_assets(b):
     (b.repo / "web" / "assets" / "m.bin").write_bytes(os.urandom(2_000_000))  # more than the pipes hold
 
 
-def test_a_second_hash_differing_in_one_file_uploads_only_that_file(tmp_path):
+@pytest.mark.parametrize("zstd", ["1", "0"])  # zstd, and the gzip -1 fallback
+def test_a_second_hash_differing_in_one_file_uploads_only_that_file(tmp_path, zstd):
     """The box keeps files by sha256: a worktree whose assets differ by one file sends one file, and the box
     still ends up with both complete sets."""
     b = Box(tmp_path)
@@ -185,18 +186,20 @@ def test_a_second_hash_differing_in_one_file_uploads_only_that_file(tmp_path):
         (a / f"{n}.json").write_text(n * 500)
     (b.repo / "cad" / "out" / "plate.step").write_text("step" * 100)
     objects = b.fake / "boxhome" / "assets" / "objects"
-    code, _, err = b.run("echo", FAKE_ASSETS="1")
+    code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_SHIP_ZSTD=zstd)
+    assert reason == "", err
     assert code == 0 and b.count("upload") == 1 and len(list(objects.iterdir())) == 4, err
     (a / "two.json").write_text("changed" * 100)  # a new hash: the other three files are on the box already
-    code, _, err = b.run("echo", FAKE_ASSETS="1")
+    code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_SHIP_ZSTD=zstd)
+    assert reason == "", err
     assert code == 0 and b.count("upload") == 2 and len(list(objects.iterdir())) == 5, err
     sets = [p for p in (b.fake / "boxhome" / "assets").iterdir() if len(p.name) == 16]
     assert len(sets) == 2
     for s in sets:
         assert sorted(str(p.relative_to(s)) for p in s.rglob("*") if p.is_file()) == [
             "cad/out/plate.step", "web/assets/one.json", "web/assets/three.json", "web/assets/two.json"]
-    code, _, err = b.run("echo", FAKE_ASSETS="1")  # unchanged: nothing goes up
-    assert code == 0 and b.count("upload") == 2, err
+    code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_SHIP_ZSTD=zstd)  # unchanged: nothing goes up
+    assert (code, reason) == (0, "") and b.count("upload") == 2, err
 
 
 def test_an_upload_that_makes_no_progress_is_killed_and_the_forward_exits_69(tmp_path):

@@ -13,7 +13,7 @@ REMOTE = ROOT / "tools" / "lane-remote.sh"
 FAKE_SSH = r'''#!/bin/bash
 cmd="${@: -1}"; [ "$cmd" != --all ] || cmd=nproc  # `nproc --all`: the last word is --all
 echo "$cmd" >> "$FAKE_DIR/log"
-count() { n=$(( $(cat "$FAKE_DIR/n.$1" 2>/dev/null || echo 0) + 1 )); echo $n > "$FAKE_DIR/n.$1"; }
+count() { echo x >> "$FAKE_DIR/n.$1"; }  # appends are atomic; a read-modify-write lost counts when forwards ran at once
 case $cmd in
   nproc) if [ -e "$FAKE_DIR/ready" ] || [ -z "${FAKE_BOOT:-}" ]; then echo 8; else exit 255; fi ;;
   *HAVE-CODE*) cat > /dev/null; [ -z "${FAKE_SHIP_FAIL:-}" ] || { sleep "$FAKE_SHIP_FAIL"; touch "$FAKE_DIR/shipdone"; exit 1; }
@@ -25,7 +25,7 @@ case $cmd in
   *"-- run "*) cat > /dev/null; count run; eval "${FAKE_RUN_HOOK:-:}"; echo "job output"; exit "${FAKE_RUN_EXIT:-0}" ;;
   *"-- status "*) cat > /dev/null; s=$(head -1 "$FAKE_DIR/status"); [ "$(wc -l < "$FAKE_DIR/status")" -le 1 ] || sed -i.bak 1d "$FAKE_DIR/status"; echo "$s" ;;
   *"-- back "*) cat > /dev/null; count back
-    [ "$(cat "$FAKE_DIR/n.back")" -gt "${FAKE_BACK_FAIL:-0}" ] || exit 255
+    [ "$(wc -l < "$FAKE_DIR/n.back")" -gt "${FAKE_BACK_FAIL:-0}" ] || exit 255
     tar -C "$FAKE_DIR/back" -cf - . ;;
   *) cat > /dev/null ;;
 esac
@@ -86,7 +86,7 @@ class Box:
 
     def count(self, what: str) -> int:
         p = self.fake / f"n.{what}"
-        return int(p.read_text()) if p.exists() else 0
+        return len(p.read_text().splitlines()) if p.exists() else 0
 
     def put_back(self, name: str, text: str) -> None:
         (self.fake / "back" / name).write_text(text)
