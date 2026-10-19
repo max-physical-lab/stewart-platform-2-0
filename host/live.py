@@ -44,9 +44,9 @@ from .plan import plan_path
 from . import certify, clock, commands, progress, report
 from .gate import Gate, admit
 from .runner import Runner
+from .rate import RATE  # noqa: F401 — re-exported: Hz, the host's ticks (host/rate.py)
 from .safety import Safety
 
-RATE = 800.0  # Hz, host ticks
 MODES = ("idle", "stream", "move", "script", "balance", "catch")
 MAX_K = 4.0  # fastest timescale
 SPEC = ControlSpec()  # the balancer's

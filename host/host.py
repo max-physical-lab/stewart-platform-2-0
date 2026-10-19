@@ -38,6 +38,7 @@ from balance.kin import ZERO, CrankIK, pose_rotation
 
 from .clocksync import ClockSync
 from .machine import Status
+from .rate import RATE
 
 BELIEFS = ("command", "encoders")
 
@@ -85,7 +86,7 @@ class Follow:
 
 
 class Host:
-    def __init__(self, rig: dict, rate: float = 800.0, belief: str = "command", gate=None):
+    def __init__(self, rig: dict, rate: float = RATE, belief: str = "command", gate=None):
         if not rate > 0:
             raise ValueError(f"host rate {rate} Hz: need > 0")
         if belief not in BELIEFS:
