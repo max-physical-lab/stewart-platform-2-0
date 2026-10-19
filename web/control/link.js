@@ -4,8 +4,9 @@
 // world's actions ({type: sim, action}), and hands on what comes back:
 // hello (on every connect: this page's id `you`, rates, drive limits,
 // scripts, the session's mode), frames ({host, sim}), and for this page's
-// own commands only, planned moves, the sliders' ranges and refusals ({re:
-// the command's type, message}); errors are the session's or the world's (every page). A lost
+// own commands only, planned moves, the sliders' ranges, the pitcher's
+// previews and refusals ({re: the command's type, action (a sim's), message});
+// errors and throws are the session's or the world's (every page). A lost
 // connection is retried every RETRY_MS; commands sent while it is down are
 // dropped (reported as refused). Frames are handed on at the host's pace
 // (playout.js: over WiFi they come in bursts), checked every animation
@@ -15,7 +16,7 @@ import { makePlayout } from './playout.js';
 const RETRY_MS = 1000;
 
 export function makeLink({ onHello = () => {}, onFrame = () => {}, onPlan = () => {}, onRanges = () => {},
-  onRefused = () => {}, onError = () => {}, onDown = () => {} } = {}) {
+  onRefused = () => {}, onError = () => {}, onDown = () => {}, onThrow = () => {}, onPreview = () => {} } = {}) {
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
   let ws = null, up = false, ticking = false;
   const play = makePlayout((f) => onFrame(f), () => performance.now() / 1000);
@@ -36,6 +37,8 @@ export function makeLink({ onHello = () => {}, onFrame = () => {}, onPlan = () =
       else if (m.type === 'ranges') onRanges(m);
       else if (m.type === 'refused') onRefused(m);
       else if (m.type === 'error') onError(m);
+      else if (m.type === 'throw') onThrow(m.throw); // every page's: a throw let go, with the host's arc
+      else if (m.type === 'preview') onPreview(m.throw); // this page's aim, solved by the host
     };
     s.onclose = () => {
       if (s !== ws) return;

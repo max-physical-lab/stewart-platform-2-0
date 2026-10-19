@@ -46,7 +46,7 @@ hello {rate, rpmMax, torqueShare, ratio, scripts, mode, power (the state), home 
         throw (the last throw's, below, or null)}}
 throw (to every page, as a drop or throw lets go): {throw: {id, t (sim s), kind, p, v, spin (world mm, mm/s,
   rad/s), speed, verified (one of the drops Balance is verified for), aim {xy, miss} | null, arc [[t, x, y, z]…]
-  (the host's free-flight prediction until the table), landing {t, xy (plate mm), v, onPlate} | null}}
+  (the host's free-flight prediction until the table), landing {t, xy (plate mm), p (world mm), v, onPlate} | null}}
 frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.py),
   encoder crank angles (rad) and its rates from them (null while any is
   unknown: a machine still booting; so are the crank targets), their pose

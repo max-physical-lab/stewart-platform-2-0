@@ -182,7 +182,7 @@ def describe(plant, rel: Release, aim: dict | None) -> dict:
     landing = None
     if math.isfinite(c["t"][0]):
         xy = (R.T @ (c["p"][0] / MM - o))[:2]
-        landing = {"t": round(float(c["t"][0]), 4), "xy": np.round(xy, 1).tolist(),
+        landing = {"t": round(float(c["t"][0]), 4), "xy": np.round(xy, 1).tolist(), "p": np.round(c["p"][0] / MM, 1).tolist(),
                    "v": np.round(c["v"][0] / MM, 1).tolist(), "onPlate": bool(np.hypot(*xy) <= radius)}
     return {"p": np.round(rel.p, 2).tolist(), "v": np.round(rel.v, 2).tolist(), "spin": np.round(rel.spin, 3).tolist(),
             "speed": round(float(np.linalg.norm(rel.v)), 1), "verified": verified(plant, rel), "aim": aim,

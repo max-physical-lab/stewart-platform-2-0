@@ -1,19 +1,21 @@
-// The Pitcher window (a card on the desk, every mode): the simulated
-// world's hand on the ball — what a person does on the real machine: choose
-// the ball (a new plant), drop one, flick it, push it, set it down, take it
-// away. Sent to the live session as sim actions (host/live.py, link.js sim).
-// It never drives the platform. The drop is aimed on a pad, the plate seen
-// from above (rig.json platform.radius): drag the ball for where it is let go
-// (within the verified drops' circle), drag the handle off it for its
-// sideways speed and direction (the arrow), the slider beside for its
-// height; the die draws an aim uniformly over the envelope (hello.sim.drop:
-// the drops the Monte Carlo verified, balance/montecarlo.py DROP). A host
-// without an aimed drop gets a plain {action: 'drop'} (its own). Small: the
-// ball and the buttons; medium: the pad; large: and its numbers.
+// The Pitcher window (a card on the desk, every mode): the simulated world's
+// hand on the ball — what a person or a launcher does on the real machine:
+// choose the ball (a new plant), throw it from any height, distance and
+// direction, flick it, push it, set it down, take it away. Sent to the live
+// session as sim actions (host/live.py, link.js sim); it never drives the
+// platform, and nothing here flies a ball: the host solves the launch with
+// drag and answers a preview with its predicted arc (host/pitch.py), drawn
+// in the scene (aim.js) with the release speed, flight time and landing.
+// The pad is the plate from above: drag the ball for where it should land,
+// the hand on the rim for the side it comes from. A preset, or the die over
+// the chosen envelope, sets the whole throw. A throw beyond the drops
+// Balance is verified for is labelled so (hello.sim.drop), never refused.
+// Small: the presets and the buttons; medium: the pad and the throw's
+// sliders; large: spin and the numbers.
 import { button, el, note, select } from '../ui.js';
+import { BY, ENVELOPES, PRESETS, RANGE, command, fromLog, randomShot, toLog } from './throwspec.js';
 
-// A drop drawn uniformly over the envelope {r_mm, height_mm: [lo, hi],
-// v_max_mm_s} (rng() in [0, 1)).
+// A drop drawn uniformly over the envelope {r_mm, height_mm: [lo, hi], v_max_mm_s} (rng() in [0, 1)).
 export function randomDrop(env, rng = Math.random) {
   const { r_mm: R, height_mm: [lo, hi], v_max_mm_s: V } = env;
   const disc = (rmax) => {
@@ -32,7 +34,6 @@ export function clampDisc(xy, R, moved) {
   return out;
 }
 
-const trunc = (x) => Math.trunc(x * 10) / 10; // to 0.1 toward 0: a value inside a disc stays inside
 const SVG = 'http://www.w3.org/2000/svg';
 const svg = (tag, attrs = {}) => {
   const e = document.createElementNS(SVG, tag);
@@ -40,124 +41,150 @@ const svg = (tag, attrs = {}) => {
   return e;
 };
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+const fmt = (mm) => (mm >= 1000 ? `${(mm / 1000).toFixed(mm >= 10000 ? 1 : 2)} m` : `${Math.round(mm)} mm`);
+const PREVIEW_MS = 120; // a preview asked at most this often while a slider moves (the host solves it: ~10–300 ms)
 
-// sim(action, extra): a simulated-world action (link.js); plate: the plate's
-// radius (mm); onDrop(drop) when one is sent (the view follows it);
-// onAim(drop {kind, xy, height, v} | null) as the aim changes.
-export function pitcherCard(desk, sim, plate, { onDrop = () => {}, onAim = () => {} } = {}) {
-  const status = note();
-  const kind = select('', [], '', (k) => { status.set(''); sim('kind', { kind: k }); aim(); });
-  const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
+// A slider over a physical value, log or linear: {root, set(x), get()}; onInput(x) as it moves.
+function row(label, { lo, hi, log = true, zero = false, fix = 0, unit = '' }, onInput) {
+  const range = el('input', { type: 'range', min: 0, max: 1000, step: 1 });
+  const out = el('output', {}, '');
+  let cur = lo;
+  const pos = (x) => (log ? toLog(x, lo, hi, zero) : (x - lo) / (hi - lo)) * 1000;
+  const val = (p) => (log ? fromLog(p / 1000, lo, hi, zero) : lo + (hi - lo) * (p / 1000));
+  const show = () => put(out, unit === 'mm' ? fmt(cur) : `${cur.toFixed(fix)} ${unit}`);
+  range.addEventListener('input', () => { cur = +val(+range.value).toFixed(fix); show(); onInput(cur); });
+  return { root: el('label', { class: 'prow' }, el('span', {}, label), range, out),
+    set(x) { cur = x; range.value = pos(x); show(); }, get: () => cur };
+}
+
+// sim(action, extra): a simulated-world action (link.js); plate: the plate's radius (mm);
+// onPreview(throw | null): the host's predicted throw to draw (aim.js); onThrow() when one is sent.
+export function pitcherCard(desk, sim, plate, { onPreview = () => {}, onThrow = () => {} } = {}) {
+  const status = note(), mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
+  const kind = select('', [], '', (k) => { status.set(''); sim('kind', { kind: k }); ask(); });
   const remove = el('button', { class: 'x', title: 'take the ball away', onclick: () => { status.set(''); sim('remove'); } }, '×');
   const act = (label, action, title) => Object.assign(button(label, () => { status.set(''); sim(action); }), { title });
+  let shot = { ...PRESETS.drop1[1] }, envelope = null, world = null, timer = 0;
 
-  // ---- the pad: the plate from above, x right, y up (SVG y down) ----
-  const P = plate * 1.04, bR = plate * 0.09;
-  const pad = svg('svg', { viewBox: `${-P} ${-P} ${2 * P} ${2 * P}`, class: 'pad', role: 'img', 'aria-label': 'aim the drop' });
-  const env = svg('circle', { class: 'env', r: 0 }), envText = svg('text', { class: 'env-t', 'text-anchor': 'middle' }, );
-  envText.textContent = 'verified drops';
-  const arrow = svg('line', { class: 'arrow', 'marker-end': 'url(#pitch-head)' });
-  const handle = svg('circle', { class: 'handle', r: bR * 0.7 });
+  // ---- the pad: the plate from above, x right, y up (SVG y down); the hand on the rim ----
+  const P = plate * 1.3, bR = plate * 0.08;
+  const pad = svg('svg', { viewBox: `${-P} ${-P} ${2 * P} ${2 * P}`, class: 'pad', role: 'img', 'aria-label': 'aim the throw' });
+  const env = svg('circle', { class: 'env', r: 0 }), envText = svg('text', { class: 'env-t', 'text-anchor': 'middle' });
+  envText.textContent = 'Balance verified';
+  const way = svg('line', { class: 'way' }), hand = svg('circle', { class: 'handle', r: bR * 0.8 });
   const ball = svg('circle', { class: 'ball', r: bR });
-  const die = svg('g', { class: 'die' });
-  die.append(svg('rect', { x: P * 0.66, y: P * 0.66, width: P * 0.26, height: P * 0.26, rx: P * 0.05 }),
-    ...[0, 1, 2].map((i) => svg('circle', { cx: P * (0.72 + 0.07 * i), cy: P * (0.72 + 0.07 * i), r: P * 0.022 })));
-  die.append(Object.assign(svg('title'), { textContent: 'a random aim within the verified drops' }));
-  const defs = svg('defs'), head = svg('marker', { id: 'pitch-head', viewBox: '0 0 10 10', refX: 8, refY: 5,
-    markerWidth: 5, markerHeight: 5, orient: 'auto' });
-  head.append(svg('path', { d: 'M0 0L10 5L0 10z', class: 'arrowhead' }));
-  defs.append(head);
-  pad.append(defs, svg('circle', { class: 'plate', r: plate }), svg('line', { class: 'cross', x1: -plate, x2: plate }),
-    svg('line', { class: 'cross', y1: -plate, y2: plate }), env, envText, arrow, handle, ball, die);
-  const h = el('input', { type: 'range', class: 'vertical', min: 0, max: 1, step: 1, title: 'drop height, mm above the plate' });
-  const hOut = el('span', {}, '');
-  const xyOut = el('b', {}, '–'), vOut = el('b', {}, '–');
-  const readout = el('div', { class: 'readout', 'data-only': 'l' }, el('span', {}, 'x,y ', xyOut), el('span', {}, 'h ', el('b', {}, hOut)),
-    el('span', {}, 'v ', vOut, ' mm/s'));
-  const padRow = el('div', { class: 'padrow', 'data-min': 'm' }, pad, el('div', { class: 'vslider' }, el('span', {}, 'h'), h, el('span', {}, 'mm')));
+  pad.append(svg('circle', { class: 'rim', r: plate * 1.2 }), svg('circle', { class: 'plate', r: plate }),
+    svg('line', { class: 'cross', x1: -plate, x2: plate }), svg('line', { class: 'cross', y1: -plate, y2: plate }),
+    env, envText, way, hand, ball);
 
-  const w = desk.add({ id: 'pitcher', kind: 'card', title: 'Pitcher', sizes: ['s', 'm', 'l'], widths: { s: 240, m: 268, l: 330 },
+  const preset = select('', [['', 'preset…'], ...Object.entries(PRESETS).map(([k, [t]]) => [k, t])], '', (k) => {
+    if (!k) return;
+    set({ ...PRESETS[k][1], azimuth: shot.azimuth, aim: shot.aim });
+    preset.set('');
+  });
+  const pool = select('', Object.entries(ENVELOPES), 'drops20', () => {});
+  const die = Object.assign(button('🎲', () => roll()), { title: 'a random throw within the envelope' });
+  const height = row('height', { lo: 10, hi: 20000, unit: 'mm' }, (x) => set({ ...shot, height: x }));
+  const distance = row('distance', { lo: 100, hi: 20000, zero: true, unit: 'mm' }, (x) =>
+    set({ ...shot, distance: x, by: x && shot.by === 'rest' ? 'apex' : shot.by, value: x && shot.by === 'rest' ? shot.height + 1000 : shot.value }));
+  const by = select('', BY.map((b) => [b, b === 'rest' ? 'from rest' : b]), 'rest', (b) => set({ ...shot, by: b, value: start(b) }));
+  const rows = Object.fromEntries(Object.entries(RANGE).map(([b, r]) => [b, row('', r, (x) => set({ ...shot, value: x }))]));
+  const arc = select('', [['low', 'flat arc'], ['high', 'lob arc']], 'low', (a) => set({ ...shot, arc: a }));
+  const spin = row('spin', { lo: -100, hi: 100, log: false, unit: 'rev/s' }, (x) => set({ ...shot, spin: x }));
+  const launch = el('div', { class: 'launch' }, by.root, ...Object.values(rows).map((r) => r.root), arc.root);
+  const outs = Object.fromEntries(['speed', 'time', 'impact', 'where'].map((k) => [k, el('b', {}, '–')]));
+  const badge = el('span', { class: 'badge' }, '');
+  const readout = el('div', { class: 'readout four' }, el('span', {}, 'release ', outs.speed), el('span', {}, 'flight ', outs.time),
+    el('span', {}, 'impact ', outs.impact), el('span', {}, outs.where));
+  const w = desk.add({ id: 'pitcher', kind: 'card', title: 'Pitcher', sizes: ['s', 'm', 'l'], widths: { s: 250, m: 286, l: 340 },
     end: [mini, kind.root, remove],
-    body: [padRow, readout, el('div', { class: 'cells four' }, button('Drop', drop, true),
-      act('Flick', 'flick', 'kick the ball sideways (400 mm/s)'), act('Push', 'push', 'a steady push on the ball for 0.5 s'),
-      act('Place', 'place', 'set a ball down at the center')), status.root] });
+    body: [el('div', { class: 'cells pick' }, preset.root, pool.root, die),
+      el('div', { 'data-min': 'm' }, pad, height.root, distance.root, launch),
+      el('div', { 'data-only': 'l' }, spin.root), el('div', { class: 'line' }, badge), readout,
+      el('div', { class: 'cells four' }, button('Throw', go, true),
+        act('Flick', 'flick', 'kick the ball sideways (400 mm/s)'), act('Push', 'push', 'a steady push on the ball for 0.5 s'),
+        act('Place', 'place', 'set a ball down at the center')), status.root] });
 
-  let shot = null, envelope = null; // the aim {xy, height, v}; null: the host drops where it likes
-  const S = () => (0.45 * plate) / envelope.v_max_mm_s; // pad mm per mm/s of the arrow
+  function start(b) { // a by's first value for this shot
+    if (b === 'apex') return Math.round(shot.height + 1000);
+    if (b === 'speed') return 8;
+    if (b === 'elevation') return shot.height > 1000 ? -20 : 15;
+    return b === 'time' ? 0.8 : 0;
+  }
   function draw() {
-    if (!shot) return;
-    const [x, y] = shot.xy, moving = shot.v[0] || shot.v[1];
+    const [x, y] = shot.aim, a = (shot.azimuth * Math.PI) / 180, side = shot.by !== 'rest' && shot.distance > 0;
     ball.setAttribute('cx', x); ball.setAttribute('cy', -y);
-    const hx = x + shot.v[0] * S(), hy = -(y + shot.v[1] * S());
-    handle.setAttribute('cx', moving ? hx : x + 2.2 * bR); handle.setAttribute('cy', moving ? hy : -y);
-    for (const [k, v] of [['x1', x], ['y1', -y], ['x2', hx], ['y2', hy]]) arrow.setAttribute(k, v);
-    arrow.style.display = moving ? '' : 'none';
-    put(xyOut, `${shot.xy.map((c) => c.toFixed(0)).join(',')}`);
-    put(hOut, shot.height.toFixed(0));
-    put(vOut, Math.hypot(...shot.v).toFixed(0));
+    const hx = plate * 1.2 * Math.cos(a), hy = -plate * 1.2 * Math.sin(a);
+    hand.setAttribute('cx', hx); hand.setAttribute('cy', hy);
+    for (const [k, v] of [['x1', x], ['y1', -y], ['x2', hx], ['y2', hy]]) way.setAttribute(k, v);
+    hand.style.display = way.style.display = side ? '' : 'none';
+    height.set(shot.height); distance.set(shot.by === 'rest' ? 0 : shot.distance); spin.set(shot.spin);
+    by.set(shot.by); arc.set(shot.arc);
+    for (const [b, r] of Object.entries(rows)) { r.root.hidden = b !== shot.by || shot.value === 'terminal'; if (b === shot.by && shot.value !== 'terminal') r.set(shot.value); }
+    arc.root.hidden = shot.by !== 'speed';
   }
-  function aim() { draw(); onAim(shot && { kind: kind.get(), ...shot }); }
-  function drop() {
+  function set(s) { shot = s; draw(); ask(); }
+  function ask() { // the host's preview of this shot, at most every PREVIEW_MS
+    if (!world || timer) return;
+    timer = setTimeout(() => { timer = 0; sim('preview', command(shot)); }, PREVIEW_MS);
+  }
+  function roll() {
     status.set('');
-    if (shot) sim('drop', { xy: shot.xy, height: shot.height, v: shot.v });
-    else sim('drop');
-    onDrop({ kind: kind.get(), ...shot });
+    if (pool.get() === 'verified' && envelope) {
+      const d = randomDrop(envelope);
+      set({ ...shot, aim: d.xy.map(Math.round), height: Math.round(d.height), by: 'rest', distance: 0, spin: 0 });
+    } else set(randomShot(pool.get() === 'verified' ? 'drops1' : pool.get(), plate));
   }
-  function set(t) {
-    const { r_mm: R, height_mm: [lo, hi], v_max_mm_s: V } = envelope;
-    const xy = Math.hypot(...t.xy) > R ? t.xy.map((c) => (c * R) / Math.hypot(...t.xy)) : t.xy;
-    const vv = Math.hypot(...t.v) > V ? t.v.map((c) => (c * V) / Math.hypot(...t.v)) : t.v;
-    shot = { xy: xy.map(trunc), height: Math.min(hi, Math.max(lo, Math.round(t.height))), v: vv.map(trunc) };
-    h.value = shot.height;
-    aim();
-  }
+  function go() { status.set(''); sim('throw', command(shot)); onThrow(); }
 
-  // drag the ball (where) or the handle (how fast, which way); a pointer outrunning the pad keeps it
+  // drag the ball (where it lands) or the hand (the side it comes from); a pointer outrunning the pad keeps it
   let grab = null;
   const at = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(pad.getScreenCTM().inverse()); return [p.x, -p.y]; };
   ball.addEventListener('pointerdown', (e) => { grab = 'ball'; pad.setPointerCapture(e.pointerId); });
-  handle.addEventListener('pointerdown', (e) => { grab = 'v'; pad.setPointerCapture(e.pointerId); });
+  hand.addEventListener('pointerdown', (e) => { grab = 'hand'; pad.setPointerCapture(e.pointerId); });
   pad.addEventListener('pointermove', (e) => {
-    if (!grab || !shot) return;
+    if (!grab) return;
     const p = at(e);
-    if (grab === 'ball') set({ ...shot, xy: p });
-    else {
-      const v = [(p[0] - shot.xy[0]) / S(), (p[1] - shot.xy[1]) / S()];
-      set({ ...shot, v: Math.hypot(...v) < 0.06 * envelope.v_max_mm_s ? [0, 0] : v }); // near the ball: no speed
-    }
+    if (grab === 'ball') set({ ...shot, aim: clampDisc(p, plate * 1.2, 0).map(Math.round) });
+    else set({ ...shot, azimuth: Math.round((Math.atan2(p[1], p[0]) * 180) / Math.PI + 360) % 360 });
   });
   const release = () => { grab = null; };
   pad.addEventListener('pointerup', release);
   pad.addEventListener('pointercancel', release);
-  die.addEventListener('click', () => set(randomDrop(envelope)));
-  h.addEventListener('input', () => set({ ...shot, height: +h.value }));
 
   return {
     win: w,
-    // hello.sim: {balls, kind, drop?}; null on a real machine (the ball is put on by hand)
-    configure(world) {
-      shot = null;
+    // hello.sim: {balls, kind, drop (Balance's verified drops), throw?}; null on a real machine (the ball is put on by hand)
+    configure(sim_) {
+      world = sim_ ?? null;
       envelope = world?.drop ?? null;
       status.set('');
-      padRow.hidden = readout.hidden = !envelope;
       if (world) {
         kind.options(world.balls.map((b) => [b, b === 'pingpong' ? 'ping-pong' : b]), world.kind);
         kind.set(world.kind);
         put(mini, world.kind);
       } else status.set('a real machine: the ball is put on by hand', 'warn');
-      if (envelope) {
-        const { r_mm: R, height_mm: [lo, hi] } = envelope;
-        env.setAttribute('r', R);
-        envText.setAttribute('y', -R - P * 0.05);
-        h.min = lo; h.max = hi;
-        set({ xy: [Math.min(30, R / 2), Math.min(20, R / 3)], height: (lo + hi) / 2, v: [0, 0] });
-      } else if (world) status.set('this host drops the ball where it likes (no aimed drop)');
+      env.setAttribute('r', envelope?.r_mm ?? 0);
+      envText.setAttribute('y', -(envelope?.r_mm ?? 0) - P * 0.04);
       for (const b of w.root.querySelectorAll('button:not(.min):not(.max), select, input')) b.disabled = !world;
-      aim();
+      draw();
+      if (world) ask(); else onPreview(null);
     },
     frame(f) { // chosen on another page
       if (f.sim && kind.get() !== f.sim.kind) { kind.set(f.sim.kind); put(mini, f.sim.kind); }
     },
-    failed: (msg) => status.set(msg, 'bad'),
+    // the host's answer to this page's preview (host/pitch.py describe)
+    preview(t) {
+      status.set('');
+      put(outs.speed, `${(t.speed / 1000).toFixed(1)} m/s`);
+      const l = t.landing;
+      put(outs.time, l ? `${l.t.toFixed(2)} s` : '–');
+      put(outs.impact, l ? `${(Math.hypot(...l.v) / 1000).toFixed(1)} m/s` : '–');
+      put(outs.where, l ? (l.onPlate ? 'on the plate' : 'misses the plate') : 'never comes down');
+      put(badge, t.verified ? 'verified for Balance' : 'beyond Balance\'s verified drops');
+      badge.className = `badge ${t.verified ? 'good' : 'warn'}`;
+      onPreview(t);
+    },
+    failed: (msg, action) => { status.set(msg, 'bad'); if (action === 'preview') onPreview(null); }, // a refused preview: no arc
   };
 }

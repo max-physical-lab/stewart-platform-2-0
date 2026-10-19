@@ -245,3 +245,8 @@
 | 267 | ![](267-hostik-replay-joints.jpg) | 回放頁 golf-flick t 1.227 s（tilt 6.7°）：機台由錄製的 `joints`、ghost 由 `setpoint_joints`（主機沿整段 run 追蹤分支解、時間上 unwrap）內插畫出；新錄製檔 143 → 566 kB |
 | 268 | ![](268-hostik-ghost-preview-yaw25.jpg) | 控制頁 Move，yaw 滑桿以 16 ms 一步拖到 25°：ghost（Target 預覽）仍用頁面自己的 closed-form IK 即時跟手——同一拖曳問 felix 主機（WiFi）p50 26–43 ms、p90 71–139 ms、尖峰 1.3–3.9 s（`web/control/ghostlat.js`），超過 50 ms 門檻，所以這是瀏覽器裡唯一保留的 IK（`tests/test_ik_parity.py` 釘到 space/ik.py，1e-9 rad） |
 | 269 | ![](269-hostik-move-arrived-joints.jpg) | Go 之後 arrived（T 420 ms）：實體機台（MuJoCo 關節）與 ghost（頁面 IK）在 yaw 25° 重合，兩條路徑畫出同一台機器 |
+| 270 | ![](270-pitcher-drop-1m-preview.jpg) | 新投球器卡（機器關著）：預設「drop 1 m」，主機解出的預覽：放手 0 m/s、飛 0.45 s、撞擊 4.4 m/s、落在板上；標籤「beyond Balance's verified drops」（DROP 只是標籤，不再拒絕）；場景裡琥珀色環是主機算的落點 |
+| 271 | ![](271-pitcher-lob-preview.jpg) | 「lob」：手在 +x 3 m、1 m 高、頂點 3 m；主機帶阻力解出放手 6.7 m/s、飛 1.42 s、撞擊 7.8 m/s、落在板上；墊子上的虛線是手的方向（拖邊緣上的手改方位），場景裡的虛線是主機的預測弧 |
+| 272 | ![](272-pitcher-lob-in-flight.jpg) | Balance 中丟出 lob：球在 x 2491 mm、2.4 m 高的空中（Ball 面板），主機的估測卻以為球在板上 140 mm 處，平衡器傾到上限 11.9° 去追它——Balance 沒為空中的球設計（接球模式是另一個 session 的 Part B），世界照實發生 |
+| 273 | ![](273-pitcher-lob-bounced-off.jpg) | 同一球：撞上傾斜 11.9° 的頂板、彈到 x −1.9 m、1.9 m 高，頁面判 LOST；投球器不問主機接不接得住，彈開、失手都照物理發生 |
+| 274 | ![](274-pitcher-phone-sheet.jpg) | 手機（375 px）：投球器在底部抽屜裡，高度、距離（對數滑桿）、發射方式、主機的預覽讀數與 Throw 都在；墊子在上方（捲動） |

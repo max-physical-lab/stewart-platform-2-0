@@ -63,6 +63,8 @@ async function main() {
     onFrame: (f) => ui?.frame(f),
     onPlan: (p) => ui?.planned(p),
     onRanges: (r) => ui?.ranges(r),
+    onThrow: (t) => ui?.thrown(t),
+    onPreview: (t) => ui?.preview(t),
     onRefused: (r) => ui?.refused(r),
     onError: (e) => (ui ? ui.error(e) : (loading.textContent = `ERROR: ${e.message}`)),
     onDown: (m) => (ui ? ui.down(m) : loading.textContent.startsWith('ERROR') || (loading.textContent = m)),
@@ -226,15 +228,17 @@ function build(app, link, first) {
     },
     planned: (p) => move.planned(p), // this page's Go
     ranges: (r) => pose.ranges(r), // this page's sliders' walls
+    thrown: (t) => catcher.thrown(t), // any page's throw, with the host's arc
+    preview: (t) => catcher.preview(t), // this page's aim
     refused(r) { // one of this page's commands, by its type
       // a drag sent as another page left Stream, or the first target after a refused Stream: moot (the mode's says why)
       if (r.re === 'stream' && (mode !== 'stream' || performance.now() - modeRefused < 1000)) return;
       if (r.re === 'mode') modeRefused = performance.now();
       const card = { move, script, stopScript: script, sim: catcher, power }[r.re];
-      if (card) card.failed(r.message);
+      if (card) card.failed(r.message, r.action);
       else now.alert(`${r.re ?? 'command'}: ${r.message}`);
       if (r.re === 'mode') modeAsked.clear(); // follow the host's mode again
-      if (r.re === 'sim') { // by its action when the host says (else both: they may have been)
+      if (r.re === 'sim') { // by its action (the host says which; else both: they may have been)
         if (!r.action || r.action === 'timescale') bar.failedRate();
         if (!r.action || r.action === 'pause') pause.failed();
       }
