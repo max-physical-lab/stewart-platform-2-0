@@ -80,7 +80,7 @@ class Disturber:
             ev["T"], t1 = T, p.t + T
         self.n += 1
         ev.update(id=self.n, t0=p.t, t1=t1, off=None)
-        ev["response"] = Response(p.t, t1, baseline([d for _, d in self.recent]), p.placed,
+        ev["response"] = Response(p.t, t1, baseline([d for t, d in self.recent if t >= p.t - WINDOW]), p.placed,
                                   settle_ball if p.placed else None)
         self.events.append(ev)
         return ev
@@ -123,11 +123,15 @@ class Disturber:
     def open(self) -> bool:
         return any(not e["response"].done for e in self.events)
 
-    def sample(self, t: float, dev, load: float, fault, ball, pose=None) -> None:
-        """One sample of the machine for every open response (host/response.py)."""
-        self.recent.append((t, dev))
+    def note(self, t: float, dev) -> None:
+        """A deviation now: the window the next event's baseline is read from."""
+        self.recent.append((t, np.asarray(dev, float)))
         while self.recent and self.recent[0][0] < t - WINDOW:
             self.recent.popleft()
+
+    def sample(self, t: float, dev, load: float, fault, ball, pose=None) -> None:
+        """One sample of the machine for every open response (host/response.py)."""
+        self.note(t, dev)
         check = None if self.space is None else (lambda q: nominal(self.space, q))
         for e in self.events:
             r = e["response"]
@@ -194,17 +198,19 @@ def command(live, msg: dict) -> None:
     if msg["action"] == "disturb":  # in Balance it has settled when the ball has (balance/scenarios.py)
         band = (tuple(live.spec.target), SETTLE_MM) if live.mode == "balance" else None
         d = of(live)
+        d.note(live.plant.t, live.plant.pose() - live.host.setpoint)  # the baseline has now in it
         d.start(msg, live.rng, band)
         d.arm(live)
     else:
         of(live).stop(msg.get("id"))
 
 
-def observe(live) -> dict:
-    """The frame's `disturb` (host/report.py)."""
+def observe(live, world) -> dict:
+    """The frame's `disturb` (host/report.py; world: the frame's true pose), the baseline window fed."""
     d = of(live, make=False)
     if d is None:  # nothing asked yet: what a script's push applies, all the same
         return {"events": [], "weight": None, "applied": applied(live.plant.ext.read(), None)}
+    d.note(live.plant.t, np.asarray(world) - live.host.setpoint)
     return d.frame()
 
 

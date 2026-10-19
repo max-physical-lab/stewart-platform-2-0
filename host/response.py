@@ -15,7 +15,8 @@ Metrics: peak deviation (mm: the translation's norm, deg: the largest
 axis), the settle time (s from the disturbance's end to its last exit from
 the band: max(BAND, 1.5 × the baseline before it); in Balance, `ball` =
 (target, mm): the ball's band around its target instead, as
-balance/scenarios.py settles; None until settled), the
+balance/scenarios.py settles; a load left on (a weight: t1 None) about the
+deviation it comes to rest at, `offset`, its static sag; None until settled), the
 peak torque share and whether a drive saturated, the first fault, the
 ball's fate (none: no ball at the start, kept, fell) and its farthest
 distance from the plate center, and whether the pose stayed in the space.
@@ -48,6 +49,7 @@ class Response:
         self.load, self.fault, self.space, self.pending = 0.0, None, None, None  # space None: not checked
         self.ball, self.ball_max = ("kept" if ball else "none"), 0.0
         self.out_t = t0  # the last sample outside the band
+        self.rest = None  # an open-ended load: the deviation it rests at (the band is about it)
         self.last_check, self.t, self.done = -math.inf, t0, False
 
     @property
@@ -67,6 +69,12 @@ class Response:
         if self.settle_ball is not None:
             (cx, cy), band = self.settle_ball
             out = ball is None or math.hypot(ball[0] - cx, ball[1] - cy) > band
+        elif self.t1 is None:  # about where it comes to rest: the band around the last deviation that held
+            d = np.asarray(dev, float)
+            moved = self.rest is None or size(d - self.rest)
+            out = moved is True or moved[0] > self.band[0] or moved[1] > self.band[1]
+            if out:
+                self.rest = d
         else:
             out = mm > self.band[0] or deg > self.band[1]
         if out or t < self.end:
@@ -101,6 +109,7 @@ class Response:
         return {"peakMm": r(self.peak[0]), "peakDeg": r(self.peak[1]), "peakT": r(self.peak_t and self.peak_t - self.t0),
                 "settle": r(self.settle, 3), "load": r(self.load, 3), "saturated": self.load >= 0.999,
                 "fault": self.fault, "ball": self.ball, "ballMaxMm": r(self.ball_max, 2), "inSpace": self.space,
+                "offsetMm": None if self.rest is None else r(size(self.rest)[0]),
                 "done": self.done, "survived": self.survived() if self.done else None}
 
 

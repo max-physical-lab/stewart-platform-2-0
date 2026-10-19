@@ -115,9 +115,10 @@ def script(live, name: str, points) -> None:
 def run(live, page, msg) -> None:
     """One command; refused: answered to its page."""
     re = msg.get("type") if isinstance(msg, dict) else None
+    act = {"action": msg.get("action")} if re == "sim" else {}  # which sim card it was (the page routes by it)
     try:
         apply(live, msg, page)
     except (ValueError, KeyError, TypeError) as e:
-        live.emit({"type": "refused", "to": page, "re": re, "message": f"{e}"})
+        live.emit({"type": "refused", "to": page, "re": re, **act, "message": f"{e}"})
     except Exception as e:  # noqa: BLE001 — refused, reported; the session goes on
-        live.emit({"type": "refused", "to": page, "re": re, "message": f"failed: {type(e).__name__}: {e}"})
+        live.emit({"type": "refused", "to": page, "re": re, **act, "message": f"failed: {type(e).__name__}: {e}"})

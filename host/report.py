@@ -24,7 +24,7 @@ simulation has is kept apart, so the real machine drops it and nothing else:
   world's pushes, taps, loads and shaking on the machine: host/disturb.py). A
   script's push acts on the plant, at simulated times fixed when the script starts.
 Each command comes from a page (`command(msg, page)`); what answers it goes
-to that page only ({to: page, ...}): refused {re: its type, message},
+to that page only ({to: page, ...}): refused {re: its type, action (a sim one's), message},
 planned {T, Tmin, binding} and ranges {pose, lo, hi (6 each: per axis the
 connected interval around pose on the fast wall, the other five fixed), why
 {lo, hi} (each end's stop; null: free to the box), us} or {pose, refused} (pose is off the wall). Everything else goes to every page: hello and
@@ -187,9 +187,9 @@ def frame(live) -> dict:
         out["tiltMax"] = live.spec.tilt_max
     load = live.runner.machine.take_load()
     return {"type": "frame", "w": time.perf_counter(), "host": out,  # w: sent at (s, the host's clock: web/control/playout.js)
-            "sim": {"t": p.t, "world": p.pose().tolist(), "joints": joints.rounded(p.d.qpos[drawn(p).adr]),
+            "sim": {"t": p.t, "world": (world := p.pose()).tolist(), "joints": joints.rounded(p.d.qpos[drawn(p).adr]),
                     "ball": ball, "kind": live.ball,
-                    "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": disturb.observe(live),
+                    "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": disturb.observe(live, world),
                     "k": live.k, "rt": live.rt, "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k,
                     "paused": live.gate.paused}}
 

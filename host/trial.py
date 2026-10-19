@@ -91,7 +91,7 @@ def trial(mode: str, dist: dict, seed: int, ref: np.ndarray, trace: bool = False
     lift = t0 + WEIGHT_HOLD if ev["kind"] == "weight" else None
     if lift is not None:
         r.t1 = lift  # it ends when lifted: settled from there
-    rows, sag = [], None
+    rows, sag, t_last = [], None, p.t
     p.ext.read()
     for i in range(1, len(ref)):
         _run(s, t0 + i * SAMPLE - p.t)
@@ -104,8 +104,9 @@ def trial(mode: str, dist: dict, seed: int, ref: np.ndarray, trace: bool = False
         st = s.runner.machine.status()
         bxy = p.ball_state()["pos"][:2] if p.placed else None
         r.sample(p.t, dev, float(s.runner.machine.take_load().max()), st.fault, bxy, pose, check)
-        if trace:
-            rows.append([p.t - t0, *dev, *(m["impulse"] / SAMPLE), *(m["angular"] / SAMPLE)])
+        if trace:  # the load: its mean since the last sample (its own interval: a step either way of SAMPLE)
+            span, t_last = p.t - t_last, p.t
+            rows.append([p.t - t0, *dev, *(m["impulse"] / span), *(m["angular"] / span)])
         if r.done and lift is None:
             break
     s.stop()

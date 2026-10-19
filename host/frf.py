@@ -2,13 +2,21 @@
 deviation's spectrum over the applied load's, averaged in log-spaced bands
 (H1 = ΣYU*/Σ|U|² per band, over the whole record: a log chirp has energy at
 every frequency it sweeps), gain and phase, and the band's coherence
-|ΣYU*|²/(Σ|U|²Σ|Y|²) (1: the response is the load's alone, linear)."""
+|ΣYU*|²/(Σ|U|²Σ|Y|²) (1: the response is the load's alone, linear). The
+bands start past the chirp's faded ends (×EDGE inside f0, f1) and are
+merged until each holds MIN_BINS: a single bin's coherence is 1 whatever
+the data. The load's samples are each the mean over the millisecond before
+the deviation's sample (host/trial.py): half a sample late, taken back as
+a phase of −ω·SAMPLE/2. `low` is the lowest band's gain (≈ the static
+compliance where the response is flat there)."""
 
 from __future__ import annotations
 
 import numpy as np
 
 from .trial import SAMPLE
+
+EDGE, MIN_BINS = 1.15, 4
 
 # the chirps: (name, the disturb fields, input column, output column, units) — trace columns:
 # t, deviation (x y z mm, roll pitch yaw deg), force (3 N), torque (3 N·m)
@@ -26,21 +34,26 @@ def response(trace: np.ndarray, u_col: int, y_col: int, f0: float, f1: float, ba
     u, y = trace[:, u_col], trace[:, y_col]
     U, Y = np.fft.rfft(u - u.mean()), np.fft.rfft(y - y.mean())
     f = np.fft.rfftfreq(len(u), SAMPLE)
-    edges = np.geomspace(f0, f1, bands + 1)
+    Y = Y * np.exp(-1j * np.pi * f * SAMPLE)  # the load's half-sample lateness (above)
+    edges = np.geomspace(f0 * EDGE, f1 / EDGE, bands + 1)
     out = {"f": [], "gain": [], "phase": [], "coherence": []}
-    for lo, hi in zip(edges[:-1], edges[1:]):
+    lo = edges[0]
+    for hi in edges[1:]:
         k = (f >= lo) & (f < hi)
-        if not k.any():
+        if k.sum() < MIN_BINS and hi < edges[-1]:
+            continue  # too few bins yet: merged with the next band
+        lo, f_mid = hi, float(np.sqrt(f[k].min() * f[k].max())) if k.any() else None
+        if f_mid is None:
             continue
         yu, uu, yy = (Y[k] * U[k].conj()).sum(), (np.abs(U[k]) ** 2).sum(), (np.abs(Y[k]) ** 2).sum()
-        out["f"].append(float(np.sqrt(lo * hi)))
+        out["f"].append(f_mid)
         out["gain"].append(float(abs(yu) / uu))
         out["phase"].append(float(np.degrees(np.angle(yu / uu))))
         out["coherence"].append(float(abs(yu) ** 2 / (uu * yy)) if yy > 0 else 0.0)
     out["phase"] = np.degrees(np.unwrap(np.radians(out["phase"]))).tolist()
     g = np.array(out["gain"])
     i = int(g.argmax())
-    out["peak"] = {"f": out["f"][i], "gain": float(g[i]), "static": float(g[0])}
+    out["peak"] = {"f": out["f"][i], "gain": float(g[i]), "static": float(g[0]), "low": out["f"][0]}
     return out
 
 

@@ -72,12 +72,19 @@ def ladder(job) -> dict:
     ref = _refs[(mode, HORIZON)]
     runs, ok, bad = [], None, None
 
-    def run(v):
-        r = T.trial(mode, {**base, field: round(float(v), 6)}, SEED, ref)
+    def run(v):  # -> survived; None: refused (past the host's limit for it: the ladder ends there)
+        try:
+            r = T.trial(mode, {**base, field: round(float(v), 6)}, SEED, ref)
+        except ValueError as e:
+            runs.append({field: v, "refused": str(e)})
+            return None
         runs.append({field: v, **r["metrics"], "sag": r["sag"]})
         return r["metrics"]["survived"] is True
     for _ in range(rungs):
-        if run(x):
+        got = run(x)
+        if got is None:
+            break
+        if got:
             ok = x
         else:
             bad = x
@@ -87,7 +94,10 @@ def ladder(job) -> dict:
         x = min(top, x * STEP)
     for _ in range(bisect if ok is not None and bad is not None else 0):
         mid = float(np.sqrt(ok * bad))
-        if run(mid):
+        got = run(mid)
+        if got is None:
+            break
+        if got:
             ok = mid
         else:
             bad = mid
@@ -98,8 +108,8 @@ def ladder(job) -> dict:
 
 def _why(m: dict) -> str:
     return ("trip: " + m["fault"] if m["fault"] else "the ball fell" if m["ball"] == "fell"
-            else "left the motion space" if not m["inSpace"] else "did not settle" if not m["done"] or m["settle"] is None
-            else "?")
+            else "left the motion space" if m["inSpace"] is False
+            else "did not settle" if not m["done"] or m["settle"] is None else "?")
 
 
 def chirp(job) -> dict:
