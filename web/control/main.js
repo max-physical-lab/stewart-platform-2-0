@@ -164,7 +164,7 @@ function build(app, link, first) {
     onRate: (k) => link.sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button,
   });
-  const refusals = makeRefusals({ now, move, script, catcher, power, disturbs, modeAsked, bar, pause, mode: () => mode });
+  const refusals = makeRefusals({ now, move, script, catcher, returner, power, disturbs, modeAsked, bar, pause, mode: () => mode });
   const reload = reloadPrompt();
   document.body.append(pause.badge, reload.root);
   viewCube(app.v, camera); // bottom right

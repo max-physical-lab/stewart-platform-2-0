@@ -5,7 +5,7 @@
 // is no longer in Stream (another page left it: its frame says so) or a mode was
 // just refused (the first target after it): it is judged on the next frame, or
 // LATE_MS on when no frame comes (paused).
-export function makeRefusals({ now, move, script, catcher, power, disturbs, modeAsked, bar, pause, mode }) {
+export function makeRefusals({ now, move, script, catcher, returner, power, disturbs, modeAsked, bar, pause, mode }) {
   const LATE_MS = 300; // no frame comes (paused): judged anyway
   let modeRefused = -Infinity; // when the host last refused a mode (its first stream target is refused after it)
   let lateStream = null, lateTimer = 0; // a stream refusal, judged by the frame after it (or LATE_MS on)
@@ -18,7 +18,7 @@ export function makeRefusals({ now, move, script, catcher, power, disturbs, mode
   function report(r) { // a refused command of this page: on its card by its type, else on the Now panel
     if (r.re === 'mode') modeRefused = performance.now();
     const card = r.re === 'sim' && ['disturb', 'undisturb'].includes(r.action) ? disturbs
-      : { move, script, stopScript: script, sim: catcher, power }[r.re];
+      : { move, script, stopScript: script, sim: catcher, power, return: returner }[r.re];
     if (card) card.failed(r.message, r.action);
     else now.alert(`${r.re ?? 'command'}: ${r.message}`);
     if (r.re === 'mode') modeAsked.clear(); // follow the host's mode again

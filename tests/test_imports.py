@@ -22,7 +22,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py",)  # every module: source/affected.py selects this for any Python change
-PACKAGES = ("balance", "bench", "catching", "design", "host", "mech", "source", "space", "twin")
+PACKAGES = ("balance", "bench", "catching", "design", "host", "mech", "returning", "source", "space", "twin")
 NOT_PACKAGES = ("tests",)  # tracked .py files outside PACKAGES: pytest's own
 
 # module -> (text its ImportError must carry, why). Each entry is a debt: delete it when fixed.

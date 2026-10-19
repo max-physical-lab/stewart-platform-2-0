@@ -1,0 +1,35 @@
+#!/bin/sh
+# Source me (`. tools/plat.sh`, from a POSIX sh or bash): the machine facts the tools need, the same on
+# Darwin and Linux, so no script calls sysctl or stat -f by hand (their flags mean different things on each:
+# on Linux `stat -f` is the filesystem, `stat -c` the file).
+#   plat_os              darwin | linux
+#   plat_ncpu            logical CPUs
+#   plat_pcores          performance cores (Apple Silicon: hw.perflevel0; elsewhere: all CPUs)
+#   plat_membytes        physical RAM, bytes
+#   plat_memgb           physical RAM, whole GB (rounded down)
+#   plat_loadavg         the 1-minute load average
+#   plat_mtime <file>    modification time, epoch seconds (0: missing)
+# SP2_PLAT_OS=darwin|linux forces the branch. `nproc --all`: plain nproc obeys OMP_NUM_THREADS (=1 in the
+# test env) and reported a 1-CPU box.
+case ${SP2_PLAT_OS:-$(uname -s)} in
+  Darwin|darwin) _plat=darwin ;;
+  *) _plat=linux ;;
+esac
+plat_os() { echo "$_plat"; }
+plat_ncpu() {
+  if [ "$_plat" = darwin ]; then sysctl -n hw.ncpu; else nproc --all; fi
+}
+plat_pcores() {
+  if [ "$_plat" = darwin ]; then sysctl -n hw.perflevel0.logicalcpu 2>/dev/null || sysctl -n hw.ncpu; else nproc --all; fi
+}
+plat_membytes() {
+  if [ "$_plat" = darwin ]; then sysctl -n hw.memsize; else awk '/^MemTotal:/ { print $2 * 1024 }' /proc/meminfo; fi
+}
+plat_memgb() { echo $(($(plat_membytes) / 1073741824)); }
+plat_loadavg() {
+  if [ "$_plat" = darwin ]; then sysctl -n vm.loadavg | awk '{ print $2 }'; else awk '{ print $1 }' /proc/loadavg; fi
+}
+plat_mtime() {
+  [ -e "$1" ] || { echo 0; return; }
+  if [ "$_plat" = darwin ]; then stat -f %m "$1"; else stat -c %Y "$1"; fi
+}

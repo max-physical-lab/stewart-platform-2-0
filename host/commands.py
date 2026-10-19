@@ -79,7 +79,7 @@ AIM_RANGE = {"distance": (0.0, 5000.0), "azimuth": (-360.0, 360.0), "height": (-
 
 def aim(live, msg: dict) -> None:
     """{type: return, distance?, azimuth?, height?} (mm, deg, mm): Return's target."""
-    new = dict(returner.aim_of(live))
+    new = dict(live.return_aim)
     for k, (lo, hi) in AIM_RANGE.items():
         if k in msg:
             x = msg[k]
@@ -88,7 +88,8 @@ def aim(live, msg: dict) -> None:
             new[k] = float(x)
     live.return_aim = new
     if isinstance(m := live.host.mode, returner.Return):
-        m.set_target(returner.target_of(live.sensor.cam, float(live.plant.home[2]), *new.values()))
+        m.set_target(returner.target_of(live.sensor.cam, float(live.plant.home[2]), new["distance"], new["azimuth"],
+                                        new["height"]))
 
 
 def sim(live, msg: dict, page=None) -> None:

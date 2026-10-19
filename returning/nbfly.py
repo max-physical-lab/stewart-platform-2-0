@@ -14,8 +14,8 @@ import math
 
 import numpy as np
 
-from balance.ball import AIR, Ball
-from catching.flight import drag_c
+from balance.ball import Ball
+from catching.flight import drag_c, lift_c
 from source.jitcache import fresh
 from space.nbjit import njit
 
@@ -24,7 +24,7 @@ G = 9.81
 
 
 def coeffs(ball: Ball) -> tuple[float, float]:
-    return drag_c(ball), 0.5 * AIR * math.pi * ball.radius ** 3 / ball.mass
+    return drag_c(ball), lift_c(ball)
 
 
 @njit(inline="always")

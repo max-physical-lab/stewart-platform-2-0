@@ -3,6 +3,11 @@
 import json
 import os
 import struct
+
+# One BLAS summation order on every machine, set before numpy loads (a multithreaded BLAS sums in an order
+# that depends on the thread count). NUMBA_NUM_THREADS stays as it is: no kernel here is prange-parallel.
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+    os.environ[_v] = "1"
 import threading
 import time
 from pathlib import Path

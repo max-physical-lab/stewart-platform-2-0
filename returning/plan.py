@@ -118,7 +118,7 @@ class Planner:
         _, O = geometry(self.center, self.z_b, a, b, s_c, self.top)
         off = np.linalg.norm(Cb - self.r * n - O, axis=-1)
         tc = np.broadcast_to(t[k][:, None], u.shape)
-        use = {"strike": np.where((st["miss"] < 1e-6) & (st["vn"] > 0), 0.0, np.inf),
+        use = {"strike": np.where((st["miss"] < 1e-6) & (st["vn"] > 0) & (st["vn"] <= self.law.e_v[-1]), 0.0, np.inf),
                "edge": off / (self.radius - EDGE), "tilt": th / np.maximum(self.sheets.theta_max(ph), 1e-9)}
         v_arr = v1 - np.array([0.0, 0.0, 9.81]) * TFS[None, :, None]  # drag-free arrival: the screen's slope
         cheap = np.stack([use["strike"], use["edge"], use["tilt"]], -1)
