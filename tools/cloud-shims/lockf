@@ -1,0 +1,6 @@
+#!/bin/sh
+# lockf(1) as tools/lane.sh uses it (-k -s -t N <file> <cmd…>), on top of flock(1): a held lock is exit 75.
+while getopts kst: o; do case $o in t) t=$OPTARG ;; *) ;; esac; done
+shift $((OPTIND - 1))
+f=$1; shift
+case ${t:--1} in 0) exec flock -n -E 75 "$f" "$@" ;; -1) exec flock -E 75 "$f" "$@" ;; *) exec flock -w "$t" -E 75 "$f" "$@" ;; esac

@@ -84,10 +84,13 @@ class G474(Boot, Reads, Power, Send):
         self.p, self.cal, self.speed, self.acc = plant, cal, speed, acc
         self.N, n = plant.ratio, plant.n
         self.c = np.zeros(n) if origin is None else np.array(origin, float)
-        every = round(1 / (read_hz * plant.m.opt.timestep))  # plant steps between a drive's reads
-        self.slot = (np.arange(n) * every // n, every)  # drive i reads at s % every == slot_i
+        clocked = all(dv.clock for dv in plant.drives)
+        # between a drive's reads: F5 timer ticks over the buses (its TIM interrupt sends them, controller-g474.md
+        # §5: `_sends`), plant steps lumped
+        every = round(1 / (read_hz * (TICK if clocked else plant.m.opt.timestep)))
+        self.slot = (np.arange(n) * every // n, every)  # drive i reads at k % every == slot_i (k: the tick, the step)
         self.slots = sorted(set(self.slot[0].tolist()))
-        self.slot_s = self._next_slot(plant.s)  # the next plant step a read is due at
+        self.slot_s = SLOTS_OFF if clocked else self._next_slot(plant.s)  # lumped: the next plant step a read is due at
         self.t_read, self.q = np.full(n, np.nan), np.full(n, np.nan)  # each drive's last read: none before its boot
         self.qd = np.zeros(n)  # crank rad/s from the last two reads (a release waits for rest)
         self.usb_t = plant.t  # (f5_t: host/fwsend.py)
@@ -98,7 +101,6 @@ class G474(Boot, Reads, Power, Send):
         self.wake = -math.inf  # nothing to do on a step before this (the timer, a timed step, a timeout, …)
         self.quiet = np.full(n, -np.inf)  # lumped: no read before this (a 0x92 in flight)
         self.enabled, self.tripped = np.zeros(n, bool), np.zeros(n, bool)  # as last read (0x3A, 0x3E)
-        clocked = all(dv.clock for dv in plant.drives)
         bank = getattr(plant, "bank", None)  # drives as arrays: F5s on the wire as data its kernel delivers
         self.bus = (buses() if bank is None else BusBank(bank).views) if clocked else None
         self.banked = clocked and bank is not None
@@ -205,8 +207,7 @@ class G474(Boot, Reads, Power, Send):
             return min([self.wake, *(b.next for b in self.bus or ())]), self.slot_s, None
         mine, send = self._kernel()
         rest = self._next_wake(send)
-        s = SLOTS_OFF if self.KF[ALL] else self.slot_s  # every drive locked: its read slots read nothing
-        return math.inf, s, (self.wake if self.wake < mine else rest, rest, self._amin(), NO_REPLY,
+        return math.inf, self.slot_s, (self.wake if self.wake < mine else rest, rest, self._amin(), NO_REPLY,
                                        self.usb_t if self.state == "on" else math.nan, USB_FAULT,
                                        (self.DF, self.DI, self.BI, self.PL, self.KF, self.WR, self.LG))
 
@@ -250,9 +251,9 @@ class G474(Boot, Reads, Power, Send):
         self._rewake()
 
     def _slots(self) -> None:
-        """The reads due on this step (its drives' slots)."""
+        """The reads due on this F5 timer tick (lumped: plant step): its drives' slots."""
         p = self.p
-        due = p.s % self.slot[1] == self.slot[0]
+        due = (self.tim_k if self.bus else p.s) % self.slot[1] == self.slot[0]
         if self.boot_sent and len(self.booted) < p.n:  # a drive with no origin reads nothing worth reporting
             for i in np.flatnonzero(due & (p.t >= self.quiet)):
                 if i not in self.booted and self.state == "booting":  # its slot asks again one given up on

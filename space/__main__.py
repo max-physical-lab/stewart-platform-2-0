@@ -25,11 +25,15 @@ import sys
 import time
 from pathlib import Path
 
+from source import provenance
+
 from .collide import CLEAR, Collider
 from .jsjson import pretty
-from .limits import leg_signature, partner_signature, sweep_limits, sweep_partners
+from .limits import leg_signature, partner_signature, sweep_limits, sweep_partners, terms
 from .platform import Placement, Platform
 from .scene import load_scene
+
+DEFAULT_LIMITS = Path(__file__).resolve().parent.parent / "web" / "assets" / "joint_limits.json"
 
 
 def collide(args: list) -> None:
@@ -66,7 +70,7 @@ def _part(n: str) -> str:
 
 
 def limits(args: list) -> None:
-    out = Path(args[0]) if args else Path(__file__).resolve().parent.parent / "web" / "assets" / "joint_limits.json"
+    out = Path(args[0]) if args else DEFAULT_LIMITS
     scene = load_scene()
     C = Collider(scene)
     fmt = lambda e: f"{e['q']:.2f}° ({_part(e['a'])} × {_part(e['b'])})" if e else "free"  # noqa: E731
@@ -80,6 +84,8 @@ def limits(args: list) -> None:
     out.write_text(pretty({"signature": leg_signature(scene.rig), "table": table, "partners": {
         "signature": partner_signature(scene.rig, scene.catalog), "margin": CLEAR, "table": partners}}),
         encoding="utf-8")
+    if out == DEFAULT_LIMITS:  # the asset: who swept it, under which terms (source/provenance.py)
+        provenance.record(out.name, "space limits", "npm run limits", ["space/limits.py"], [], terms())
 
 
 def reach(args: list) -> None:

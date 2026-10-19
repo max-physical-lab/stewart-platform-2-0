@@ -33,6 +33,10 @@ DQ_RPM, DQ_N = 6000.0, 601  # the dq ceiling's table: 0–6000 RPM, every 10 RPM
 F5_RPM_MAX = 3000  # the F5 speed field's range in vFOC (manual 05: uint16 0–3000; CLOSE 1500, OPEN 400)
 K8_RPM = 1500.0  # unloaded, the bench's supply: above it the speed loop limit-cycles ±20–25 % (id3 §5, K8)
 MACHINE_VDC = 24.0  # V: the machine's SERVO42D supply (user, 2026-10-19); the bench's, 12–14 V by inference (motor_dq)
+# The machine's motor-speed cap (RPM), its one owner: rpm_cap at MACHINE_VDC (K8's onset scaled with
+# the supply, less 5 %; tests/test_rpm_cap.py keeps it equal): the live session's F5 speed field,
+# Dynamics.rpm_max's default (host/machine.py, host/plan.py), mech.json's and the design studies' speed limit
+RPM_MAX = 2500.0
 SERVO_JSON = Path(__file__).resolve().parent.parent / "web" / "assets" / "servo.json"
 
 

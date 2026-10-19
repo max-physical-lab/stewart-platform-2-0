@@ -75,7 +75,7 @@ def lag(ball: str) -> float:
     with _LAG_LOCK:  # one fit per (ball, build), whoever asks
         tau = _LAG.get((ball, built))
         if tau is None:
-            tau = _LAG[ball, built] = fit_lag(lambda: Plant(ball))["tau"]
+            tau = _LAG[ball, built] = fit_lag(ball)["tau"]
             for k in [k for k in _LAG if k[1] != built]:
                 del _LAG[k]  # an older build's: never asked again
     return tau

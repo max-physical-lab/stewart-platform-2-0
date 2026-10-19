@@ -23,11 +23,10 @@ import numpy as np
 from balance.plant import Plant
 from host.dynamics import Dynamics
 from host.host import Host
-from host.machine import SimMachine, machine_clocks
+from host.machine import machine_clocks, wired
 from host.plan import RPM_MAX, plan_move
 from host.runner import Runner
 from host.scripts import ScriptRun
-from host.usb import Link
 from host import world
 
 BALL = "golf"  # the session's (host/live.py): parked, out of the world
@@ -85,9 +84,8 @@ class Run:
                  acc: int = 0, j0: float | None = None, planner: Dynamics | None = None):
         clocks, tim = self.clocks, self.tim = machine_clocks(rng)
         p = self.plant = RecordedPlant(BALL, clocks=clocks, abs0=abs0, j0=j0)
-        machine = SimMachine(p, speed=speed, acc=acc, tim=tim)
+        machine, link = wired(p, tim, rng, speed=speed, acc=acc)
         self.host = Host(p.rig, rate)
-        link = Link(np.random.default_rng(rng.integers(2**63)), (tim[0], p.t + tim[1]), machine.status())
         self.runner = Runner(self.host, machine, link=link)
         home = plan_move(planner or Dynamics(rig), rate, self.host.setpoint, p.home, 0.5)
         self.script = self.host.mode = ScriptRun(name, home, self.runner.next)
