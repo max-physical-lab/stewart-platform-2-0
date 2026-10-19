@@ -66,7 +66,7 @@ _state: dict = {}
 def _init(refs: dict, ctl: str = "", kf: str = "") -> None:
     from . import live  # noqa: PLC0415
     live.SPEC = replace(live.SPEC, **overrides(ctl))  # the sessions below build their balancer from it
-    live.KF = replace(live.KF, **overrides(kf))
+    live.Live.kf = replace(live.KF, **overrides(kf))
     _state["refs"] = refs
 
 

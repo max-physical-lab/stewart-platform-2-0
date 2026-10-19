@@ -1,0 +1,140 @@
+"""Return's Monte Carlo benchmark on the simulated machine -> design/out/return/bench.json.
+
+Incoming (returning/reach.py INCOMING, the pitcher's throws) × targets (TARGETS: distance m × azimuth
+deg at the plate top's height) × machine samples, one returning/trial.py run each. Per sample (seeded):
+the machine's drive and G474 clocks and USB (catching/stroke.py live_machine: its seed), the camera's
+latency U(10, 40) ms and pixel noise U(0.2, 1.0) px (diameter noise ×5/3), the hidden level error
+U(±1.5°) per axis, the true ball's e ×U(0.95, 1.05) and μ ×U(0.5, 1.5) (the host plans with the nominal
+ball and the fitted law, as Catch's gates do).
+
+`--throws 2`: each sample throws twice on the same machine and ball (returning/trial.py); the host learns
+the ball's restitution from the first throw's contact (returning/restitution.py) -> bench2.json, the first
+throw's metrics in `before` (the pair isolates what κ buys: same truth, same seed).
+
+Reported per (ball, incoming, target distance): `summary` (a ball with no strike planned still bounces off
+the waiting plate: struck is not a hit); overall the frontier (target distance -> error, returning/plots.py)
+and what binds.
+
+    sh tools/lane.sh 16 uv run python -m returning.bench [-n 4] [--balls golf pingpong]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import multiprocessing as mp
+import time
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
+
+import numpy as np
+
+from balance.ball import BALLS
+from balance.sensor import CameraSpec
+from space.cores import workers
+
+from .reach import INCOMING, OUT, setup
+
+TARGETS = [(d, az) for d in (0.5, 1.0, 1.5, 2.0, 3.0) for az in (180.0, 135.0, 90.0)]
+TOL = 100.0  # mm: a hit
+
+
+def case_of(D: float, H: float, T: float | None) -> dict:
+    """The pitcher's command (host/pitch.py) for an INCOMING row: from D m out at azimuth 0, H m up."""
+    if T is None:
+        return {"aim": [0, 0], "height": H * 1e3}
+    return {"aim": [0, 0], "height": H * 1e3, "azimuth": 0.0, "distance": D * 1e3, "time": T}
+
+
+def job(args) -> dict:
+    from host.returner import target_of  # noqa: PLC0415 (in the worker: spawn)
+
+    from host.returner import SPEC  # noqa: PLC0415
+
+    from .trial import run  # noqa: PLC0415
+    name, inc, (d, az), seed, throws, learn = args
+    label, D, H, T = INCOMING[inc]
+    rng = np.random.default_rng([seed, inc, int(d * 10), int(az)])
+    nom = BALLS[name]
+    truth = replace(nom, restitution=float(nom.restitution * rng.uniform(0.95, 1.05)), mu=float(nom.mu * rng.uniform(0.5, 1.5)))
+    cam = CameraSpec(latency=float(rng.uniform(0.01, 0.04)), noise_px=(px := float(rng.uniform(0.2, 1.0))),
+                     noise_d_px=px * 5 / 3)
+    level = tuple(rng.uniform(-1.5, 1.5, 2))
+    c, z_b = setup()
+    target = target_of(c, z_b, d * 1e3, az)
+    t0 = time.time()
+    try:
+        m, _ = run(case_of(D, H, T), target, name, truth=truth, camera=cam, seed=seed, level=level, throws=throws,
+                   spec=replace(SPEC, learn=learn))
+    except Exception as e:  # noqa: BLE001 — a crash is a result of the benchmark
+        m = {"error": f"{type(e).__name__}: {e}"}
+    return {"ball": name, "incoming": label, "d": d, "az": az, "seed": seed, "latency": cam.latency, "px": px,
+            "e": truth.restitution, "mu": truth.mu, "wall_s": time.time() - t0, **m}
+
+
+def summary(rows: list[dict]) -> dict:
+    """Per (ball, incoming, target distance): planned (a strike was in force: the rest only bounced off the
+    waiting plate), hit (planned, one contact, down within TOL), the landing error of the planned ones
+    (p50, p90) against their own σ_L, what stopped the unplanned ones' plans (binding, per plan tried), the
+    drives' saturation (peak load 1) and largest following error."""
+    out = {}
+    for key in sorted({(r["ball"], r["incoming"], r["d"]) for r in rows}):
+        rs = [r for r in rows if (r["ball"], r["incoming"], r["d"]) == key]
+        pl = [r for r in rs if r.get("planned") and r.get("contacts") == 1 and r.get("err") is not None]
+        err = np.array([r["err"] for r in pl])
+        bind: dict = {}
+        for r in rs:
+            if not r.get("planned"):
+                for b, n in (r.get("binding") or {}).items():
+                    bind[b] = bind.get(b, 0) + n
+        out["|".join(map(str, key))] = {
+            "n": len(rs), "planned": float(np.mean([bool(r.get("planned")) for r in rs])),
+            "hit": float(np.mean([r in pl and r["err"] <= TOL for r in rs])),
+            "err_p50": float(np.median(err)) if err.size else None,
+            "err_p90": float(np.percentile(err, 90)) if err.size else None,
+            "sigma_L": float(np.median([r["sigma_L"] for r in pl])) if pl else None,
+            "binding_unplanned": bind, "load_sat": float(np.mean([(r.get("load_max") or 0) >= 0.999 for r in pl])) if pl else None,
+            "follow_err_deg_max": float(max((r.get("follow_err_deg") or 0) for r in rs)),
+            "errors": sum("error" in r for r in rs)}
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("-n", type=int, default=4, help="machine samples per (incoming, target)")
+    ap.add_argument("--balls", nargs="*", default=["golf", "pingpong"])
+    ap.add_argument("--incoming", nargs="*", type=int, default=list(range(len(INCOMING))))
+    ap.add_argument("--workers", type=int, default=None)
+    ap.add_argument("--throws", type=int, default=1)
+    ap.add_argument("--no-learn", action="store_true", help="the host keeps the law's κ (the pair's control)")
+    ap.add_argument("--tag", default="", help="suffix of the output's name (a run split over several lanes)")
+    ap.add_argument("--summary", action="store_true", help="re-summarize bench.json (no runs)")
+    a = ap.parse_args()
+    if a.summary:
+        b = json.loads((OUT / "bench.json").read_text())
+        b["summary"] = summary(b["rows"])
+        (OUT / "bench.json").write_text(json.dumps(b, default=float))
+        for k, v in b["summary"].items():
+            print(f"{k:32} planned {v['planned']:.2f} hit {v['hit']:.2f} err p50 {v['err_p50']} p90 {v['err_p90']} "
+                  f"σ_L {v['sigma_L']}")
+        return
+    out = OUT / (("bench" if a.throws == 1 else f"bench{a.throws}") + a.tag + ".json")
+    jobs = [(b, i, tg, s, a.throws, not a.no_learn) for b in a.balls for i in a.incoming for tg in TARGETS for s in range(a.n)]
+    t0 = time.time()
+    with ProcessPoolExecutor(a.workers or workers(), mp.get_context("spawn")) as ex:
+        rows = []
+        for r in ex.map(job, jobs, chunksize=1):
+            rows.append(r)
+            if len(rows) % 20 == 0:
+                print(f"{len(rows)}/{len(jobs)} ({time.time() - t0:.0f} s)", flush=True)
+    s = summary(rows)
+    OUT.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"tol": TOL, "throws": a.throws, "rows": rows, "summary": s}, default=float))
+    for k, v in s.items():
+        print(f"{k:32} planned {v['planned']:.2f} hit {v['hit']:.2f} err p50 {v['err_p50']} p90 {v['err_p90']} "
+              f"σ_L {v['sigma_L']} bind {v['binding_unplanned']}")
+    print(f"-> {out} ({len(rows)} runs, {time.time() - t0:.0f} s)")
+
+
+if __name__ == "__main__":
+    main()

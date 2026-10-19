@@ -1,5 +1,5 @@
 // Draw-call batching (web/batch.js) on a synthetic model organized like the
-// twin (web/parts.js): a styled part draws its batch's parts until restored,
+// twin (web/shared/parts.js): a styled part draws its batch's parts until restored,
 // and picking still names the part. The rigid sets (kin/placement.js) against
 // the placements they stand for need the built rig.json.
 import { test } from 'node:test';

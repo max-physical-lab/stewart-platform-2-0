@@ -19,6 +19,8 @@ if TYPE_CHECKING:
     from balance.plant import Plant
 
     from .firmware import Calibration
+    from balance.tickfit import TickBank
+
     from .fwplay import Playout, Tick
 
 
@@ -80,7 +82,17 @@ class FwBase:
         play: Playout
         shape: tuple | None  # the velocity-field shaping (gain, floor), None: off
         banked: bool  # the buses are the clocked bank's: the kernel may send for them
+        kreads: bool  # reads as data the kernel serves and answers (host/fwreads.py _kask)
         wake: float
+        # ---- the kernel's arrays (host/fwkernel.py) and the drives' tick fits (balance/tickfit.py) ----
+        DF: np.ndarray
+        DI: np.ndarray
+        BI: np.ndarray
+        KF: np.ndarray
+        WR: np.ndarray
+        LG: np.ndarray
+        bus_k: dict
+        tickbank: TickBank
 
         # ---- called across mixins (defined in G474 or a sibling) ----
         def _at(self, t: float, fn) -> None: ...
@@ -101,3 +113,5 @@ class FwBase:
         def _acquiring(self, b) -> float: ...
         def _streaming(self) -> bool: ...
         def _sent_by_kernel(self, b, t: float) -> bool: ...
+        def _logs(self, i: int, nbytes: int, fn) -> None: ...
+        def _span(self, k: int, a: float, e: float) -> None: ...

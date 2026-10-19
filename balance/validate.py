@@ -67,7 +67,7 @@ def rigid_trace(scenario: str, home, rate: float = RATE, log_every: float = 5e-3
         u = min(t / APPROACH, 1.0)
         return home * (u ** 3 * (10 - 15 * u + 6 * u * u))
 
-    s, servo = load_scene(), load()[0]
+    s, servo = load_scene(meshes="render"), load()[0]  # the rigid model's masses: the render meshes
     res = simulate(Platform(s.rig), mech_model(s.meshes, s.catalog, s.rig), servo, zero, run, start + sc.duration,
                    settle=settle, log_every=log_every, rate=rate)
     targets, step, nxt = [], 0, 0.0

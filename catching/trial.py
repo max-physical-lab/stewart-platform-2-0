@@ -39,23 +39,22 @@ from balance.control import Balancer, ControlSpec, pivot
 from balance.estimator import KFSpec
 from balance.plant import Plant
 from balance.scenarios import lag as fit_lag
-from balance.sensor import CameraSpec, Sensor
+from balance.sensor import CameraSpec
 from host.catch import Catch, CatchSpec
 from host.flight import FlightSpec
-from host.host import Host
 from host.modes import Balance
 from host.runner import Runner
 
 from .machine import assets
 from .oracle import SEATED_MM, SETTLED_HOP
 from .plan import warm
-from .stroke import Log, live_machine
+from .stroke import Log, sensed
 
 WARMUP = 0.3  # s at the wait pose before the release
 DURATION = 2.5  # s after it
 
 
-def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = CameraSpec(),
+def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
         spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
         level=(0.0, 0.0), duration: float = DURATION) -> tuple[dict, dict]:
     p, runner, catch, control = setup(ball, truth, camera, spec, flight, seed, level)
@@ -75,17 +74,14 @@ def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: Camer
                                                                        "t0": t0}
 
 
-def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = CameraSpec(),
+def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
           spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
           level=(0.0, 0.0)) -> tuple[Plant, Runner, Catch, ControlSpec]:
     """The plant (its ball `truth`), and its host in Catch mode on the plant's clock."""
     warm()  # the planner's kernels loaded before the trial, as the live host does (else its first plan's wall
     # time is numba's cache load, 25–35 ms: plan_ms_max)
     nominal = BALLS[ball]
-    p, sim, link = live_machine(truth or nominal, seed)
-    sim.level(*level)
-    host = Host(p.rig)
-    sensor = Sensor(p, camera, seed)
+    p, sim, host, sensor, link = sensed(truth or nominal, camera, seed, level)
     control = replace(ControlSpec(), tilt_max=min(ControlSpec().tilt_max, cap(p, ball)))
     home = np.asarray(p.home, float)
     bal = Balance(Balancer(nominal.k, pivot(p), control), nominal.k, nominal.radius * 1e3, sensor.cam, KFSpec(),

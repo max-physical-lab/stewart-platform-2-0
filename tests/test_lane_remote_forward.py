@@ -1,0 +1,167 @@
+"""tools/lane-remote.sh forwarding a job to the box: the job's status and exit, a dropped ssh, the copy back,
+the forward's own lifetime, and which pytest runs stay here or go to the box. Runs against lane_remote_box.py."""
+
+import os
+import subprocess
+import time
+
+import pytest
+from lane_remote_box import REMOTE, Box
+
+
+def test_a_forward_runs_on_the_box_and_copies_back(tmp_path):
+    b = Box(tmp_path)
+    b.put_back("out.txt", "from the box\n")
+    code, reason, err = b.run("echo", "hi")
+    assert (code, reason) == (0, ""), err
+    assert (b.repo / "out.txt").read_text() == "from the box\n"
+    assert b.count("run") == 1 and not (b.repo / ".sp2-mark").exists()
+
+
+def test_the_jobs_own_exit_status_comes_back(tmp_path):
+    b = Box(tmp_path)
+    code, reason, _ = b.run("echo", FAKE_RUN_EXIT="3")
+    assert (code, reason) == (3, "") and b.count("run") == 1
+
+
+def test_a_dropped_ssh_asks_the_box_how_the_job_ended(tmp_path):
+    """255 is ssh's or the job's own: the box's exit file says. A job that ended with 7 ended with 7."""
+    b = Box(tmp_path)
+    (b.fake / "status").write_text("EXIT 7\n")
+    code, reason, _ = b.run("echo", FAKE_RUN_EXIT="255")
+    assert (code, reason) == (7, "") and b.count("run") == 1
+
+
+def test_a_job_still_running_after_a_drop_is_waited_for_not_rerun(tmp_path):
+    b = Box(tmp_path)
+    (b.fake / "status").write_text("RUNNING\nRUNNING\nEXIT 0\n")
+    code, reason, _ = b.run("echo", FAKE_RUN_EXIT="255")
+    assert (code, reason) == (0, "") and b.count("run") == 1
+
+
+@pytest.mark.parametrize("status", ["NOTSTARTED", "UNREACHABLE"])
+def test_a_job_that_never_started_runs_here(tmp_path, status):
+    b = Box(tmp_path)
+    (b.fake / "status").write_text(f"{status}\n")
+    code, reason, _ = b.run("echo", FAKE_RUN_EXIT="255")
+    assert code == 0 and "ssh to the box failed" in reason
+
+
+def test_a_copy_back_is_tried_three_times(tmp_path):
+    b = Box(tmp_path)
+    b.put_back("out.txt", "x")
+    code, reason, err = b.run("echo", FAKE_BACK_FAIL="2")
+    assert (code, reason) == (0, "") and b.count("back") == 3 and (b.repo / "out.txt").exists(), err
+
+
+def test_a_copy_back_that_always_fails_fails_the_job_but_never_reruns_it_here(tmp_path):
+    b = Box(tmp_path)
+    code, reason, err = b.run("echo", FAKE_BACK_FAIL="9")
+    assert code == 1 and reason == "" and b.count("back") == 3 and b.count("run") == 1, err
+    assert "3 times" in err
+
+
+def test_copy_back_does_not_overwrite_what_changed_here_since_the_ship(tmp_path):
+    b = Box(tmp_path)
+    (b.repo / "mine.txt").write_text("mine\n")  # untracked, edited "after the ship": its mtime is ahead of it
+    os.utime(b.repo / "mine.txt", (time.time() + 100, time.time() + 100))
+    (b.repo / "old.txt").write_text("old\n")  # untouched since long before: the job's copy wins
+    os.utime(b.repo / "old.txt", (1_000_000_000, 1_000_000_000))
+    for n in ("mine.txt", "old.txt", "new.txt"):
+        b.put_back(n, "from the box\n")
+    code, _, err = b.run("echo")
+    assert code == 0, err
+    assert (b.repo / "mine.txt").read_text() == "mine\n" and "mine.txt changed here" in err
+    assert next((b.repo / "design/out/cloud").glob("work-*/mine.txt")).read_text() == "from the box\n"
+    assert (b.repo / "old.txt").read_text() == "from the box\n" and (b.repo / "new.txt").read_text() == "from the box\n"
+
+
+def test_copy_back_keeps_a_tracked_file_edited_here_during_the_job_whatever_its_mtime(tmp_path):
+    b = Box(tmp_path)
+    hook = f"echo edited > {b.repo}/a.txt; touch -t 200001010000 {b.repo}/a.txt"  # the user's edit, mtime put back
+    b.put_back("a.txt", "from the box\n")
+    code, _, err = b.run("echo", FAKE_RUN_HOOK=hook)
+    assert code == 0, err
+    assert (b.repo / "a.txt").read_text() == "edited\n" and "a.txt changed here" in err
+
+
+def test_the_forward_ends_with_the_caller_not_after_it(tmp_path):
+    """lane.sh killed while the box was shipping: the forwarder does not hand the job back to a dead caller."""
+    b = Box(tmp_path)
+    wrapper = subprocess.Popen(["bash", "-c", f"bash {REMOTE} {b.fb} 1 echo >/dev/null 2>&1 & sleep 1; kill -9 $$"],
+                               env=b.env | {"FAKE_SHIP_FAIL": "3"}, cwd=b.repo)
+    wrapper.wait(10)
+    until = time.monotonic() + 15
+    while not (b.fake / "shipdone").exists():
+        assert time.monotonic() < until, "the ship never ran"
+        time.sleep(0.1)
+    time.sleep(1.5)
+    assert b.fb.read_text() == ""
+
+
+def _until(cond, seconds=30):
+    end = time.monotonic() + seconds
+    while not cond():
+        assert time.monotonic() < end, "never happened"
+        time.sleep(0.05)
+
+
+@pytest.mark.parametrize(("launch_age", "lock", "waits"), [(3600, True, True), (30, False, True), (3600, False, False)])
+def test_a_box_that_is_booting_is_waited_for_not_bypassed(tmp_path, launch_age, lock, waits):
+    """The instance exists but sshd does not answer yet: a boot holds boot.lock, or it is under 3 min old."""
+    b = Box(tmp_path, alive=False)
+    env = {"FAKE_BOOT": "1", "FAKE_LAUNCH": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() - launch_age))}
+    holder = subprocess.Popen(["lockf", "-k", str(b.state / "boot.lock"), "sleep", "4"]) if lock else None
+    _until(lambda: not lock or (b.state / "boot.lock").exists())  # the boot's lock is held before the caller looks
+    p = b.popen("echo", **env)
+    if waits:  # asked once (the probe: no answer), then again from wait_box, which said "waiting for it" first
+        _until(lambda: (b.fake / "log").exists() and (b.fake / "log").read_text().split().count("nproc") >= 2)
+    else:  # it gave up on the box: the verdict is written before the box could answer
+        _until(lambda: b.fb.exists() and b.fb.read_text().strip() != "")
+    (b.fake / "ready").touch()
+    _, err = p.communicate(timeout=60)
+    if holder:
+        holder.wait()
+    if waits:
+        assert p.returncode == 0 and b.fb.read_text() == "" and "waiting for it" in err and b.count("run") == 1, err
+    else:
+        assert b.fb.read_text().strip() == "no AWS box" and b.count("run") == 0
+
+
+@pytest.mark.parametrize("cmd", [
+    ["uv", "run", "pytest", "tests/test_timing_fixture.py::test_one"],
+    ["uv", "run", "pytest", "-q", "tests/test_timing_fixture.py"],
+    ["npm", "test"], ["npm", "run", "test"],
+    ["uv", "run", "pytest", "-m", ""], ["uv", "run", "pytest", "tests"], ["uv", "run", "pytest", "-q", "-n", "2"],
+    ["uv", "run", "pytest", "-m", "not slow", "tests/"],
+])
+def test_a_pytest_that_may_run_timing_tests_stays_here(tmp_path, cmd):
+    b = Box(tmp_path)
+    b.with_tests()
+    code, reason, _ = b.run(*cmd)
+    assert code == 0 and reason, (code, reason)
+    assert b.count("run") == 0
+
+
+@pytest.mark.parametrize("cmd", [
+    ["uv", "run", "pytest", "-q", "tests/test_lane.py::test_usage"],
+    ["uv", "run", "pytest", "-m", "not timing"], ["uv", "run", "pytest", "-m", "not slow and not timing", "tests"],
+])
+def test_a_pytest_that_cannot_reach_timing_tests_goes_to_the_box(tmp_path, cmd):
+    b = Box(tmp_path)
+    b.with_tests()
+    code, reason, err = b.run(*cmd)
+    assert code == 0 and reason == "" and b.count("run") == 1, err
+
+
+def test_jobs_shipping_the_same_new_assets_upload_them_once(tmp_path):
+    """N forwards of one assets hash at once: one tar goes up, the others wait on the lock and then find HAVE-ASSETS."""
+    b = Box(tmp_path)
+    (b.repo / "web" / "assets").mkdir(parents=True)
+    (b.repo / "web" / "assets" / "m.bin").write_text("x" * 1000)
+    env = {"FAKE_ASSETS": "1", "FAKE_UPLOAD_SECS": "2"}
+    ps = [b.popen("echo", **env) for _ in range(3)]
+    errs = [p.communicate(timeout=60)[1] for p in ps]
+    assert [p.returncode for p in ps] == [0, 0, 0], errs
+    assert b.count("upload") == 1 and b.count("run") == 3, errs
+    assert sum("waiting for another job's upload of assets" in e for e in errs) == 2, errs

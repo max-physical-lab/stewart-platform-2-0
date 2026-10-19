@@ -33,57 +33,54 @@ the tick, an ordinary least-squares line (clock skew and phase).
 from __future__ import annotations
 
 import math
-from collections import deque
 
 import numpy as np
 
 from balance.drive import REPLY_PROC
-from balance.f5slots import CNT, OFF, T0
+from balance import usblink
+from balance.f5slots import CNT, OFF, SEEN, T0
+from balance.tickfit import LOCK_ERR, LOCK_N, LOST, SPAN, STALE, WINDOW, Tick, TickBank  # noqa: F401 (the Tick's: re-exported)
 
 RISE = 200e-6  # s per s the clock offset may rise (≥ 2 × the host's and the G474's crystals' drift)
 QUAD = 2.5e-3  # s past the newest frame extrapolated on the quadratic (two host ticks)
 HOLD = 25e-3  # s past the newest frame extrapolated at its velocity; held after
 REPLY_C = REPLY_PROC  # s from a drive's tick to its reply's first bit (the drive model's, 0.167; g474-delivery.md §4.6)
-WINDOW = 128  # samples in the least-squares fit (~1.3 s at 100 Hz)
-SPAN = 20  # ticks the samples must span before the period is fitted (the nominal till then)
-LOCK_N = 6  # samples in a row within LOCK_ERR to lock
-LOCK_ERR = 20e-6  # s
-LOST = 0.2  # of a period: a sample this far off the prediction starts the fit again (unlocked)
-STALE = 0.5  # s without a sample: unlocked (its reads stopped)
 
 
 class Playout:
     def __init__(self, pl: np.ndarray | None = None):
-        """`pl`: the frames written through (balance/f5slots.py PL: count, off, tags, crank rows)."""
-        self.f: deque = deque(maxlen=3)  # (tag host s, q crank rad)
-        self.off = math.nan  # s: G474 local − host time, least latency included
-        self.seen = -math.inf  # local s of the last frame
+        """`pl`: its frames, as the plant's kernel reads and writes them (balance/f5slots.py PL: count,
+        off, seen, tags, crank rows; the USB link's frames put there: balance/usblink.py); alone: its own."""
         self.pl = pl
+        if pl is not None:
+            pl[CNT], pl[OFF], pl[SEEN] = 0, math.nan, -math.inf
+
+    off = property(lambda s: math.nan if s.pl is None else float(s.pl[OFF]))  # s: G474 local − host time, least latency in it
+    seen = property(lambda s: -math.inf if s.pl is None else float(s.pl[SEEN]))  # local s of the last frame
+
+    @property
+    def f(self) -> list:
+        """The frames (up to three, oldest first): (tag host s, q crank rad)."""
+        pl = self.pl
+        if pl is None:
+            return []
+        n, r = (len(pl) - T0 - 3) // 3, T0 + 3
+        return [(float(pl[T0 + k]), pl[r + k * n:r + (k + 1) * n]) for k in range(int(pl[CNT]))]
 
     def reset(self) -> None:
         """Forget the frames (a target set by the firmware itself: hold, enable)."""
-        self.f.clear()
         if self.pl is not None:
             self.pl[CNT] = 0
 
     def put(self, local: float, tag: float, q) -> None:
-        d = local - tag
-        self.off = d if math.isnan(self.off) else min(self.off + RISE * (local - self.seen), d)
-        self.seen = local
-        if self.f and tag <= self.f[-1][0]:
-            if self.pl is not None:
-                self.pl[OFF] = self.off
-            return  # out of order (none on one pipe) or repeated
-        self.f.append((tag, np.array(q, float)))  # a copy: the host's array may change in place (the kernel reads PL)
-        if (pl := self.pl) is not None:
-            m, n, r = len(self.f), len(q), T0 + 3
-            pl[CNT], pl[OFF] = m, self.off
-            for k, (tg, qk) in enumerate(self.f):
-                pl[T0 + k] = tg
-                pl[r + k * n:r + (k + 1) * n] = qk
+        q = np.asarray(q, float)
+        if self.pl is None:
+            self.pl = np.zeros(T0 + 3 + 3 * len(q))
+            self.pl[OFF], self.pl[SEEN] = math.nan, -math.inf
+        usblink.put_play(self.pl, float(local), float(tag), q, RISE)
 
     def __bool__(self) -> bool:
-        return bool(self.f)
+        return self.pl is not None and bool(self.pl[CNT] > 0)
 
     def at(self, local: float) -> tuple[np.ndarray, np.ndarray]:
         """(q, q̇) at G474 time `local` (crank rad, rad/s)."""
@@ -101,7 +98,7 @@ class Playout:
         f = self.f
         t2, q2 = f[-1]
         if len(f) == 1:
-            return q2, np.zeros_like(q2)
+            return q2.copy(), np.zeros_like(q2)
         if len(f) == 2:
             t1, q1 = f[0]
             qd = (q2 - q1) / (t2 - t1)
@@ -111,68 +108,3 @@ class Playout:
         d01, d12 = (q1 - q0) / (t1 - t0), (q2 - q1) / (t2 - t1)
         c = (d12 - d01) / (t2 - t0)
         return q2 + d12 * (h - t2) + c * (h - t2) * (h - t1), d12 + c * (2 * h - t1 - t2)
-
-
-class Tick:
-    def __init__(self, period: float):
-        self.nominal = period
-        self.reset()
-
-    def reset(self) -> None:
-        self.phase, self.period = math.nan, self.nominal  # a tick's time (the anchor), the period
-        self.n: deque = deque(maxlen=WINDOW)  # samples: tick counts from the anchor
-        self.x: deque = deque(maxlen=WINDOW)  # their times less the anchor
-        self.good, self.locked, self.last = 0, False, -math.inf
-
-    def sample(self, tick: float) -> None:
-        """A tick seen (local s): the reply's first bit less REPLY_C."""
-        self.last = tick
-        if math.isnan(self.phase):
-            self.phase = tick
-            self.n.append(0)
-            self.x.append(0.0)
-            return
-        m = round((tick - self.phase) / self.period)
-        e = tick - self.time(m)
-        if abs(e) > LOST * self.period:  # a slip, or a wrong count: start again from here
-            self.reset()
-            self.sample(tick)
-            return
-        if m <= self.n[-1]:
-            return  # the same tick again (or an older one)
-        self.n.append(m)
-        self.x.append(tick - self.phase)
-        n, x = np.array(self.n, float), np.array(self.x)
-        if n[-1] - n[0] >= SPAN:  # least squares over the window: x = a + P·n
-            # closed form: the slope np.polyfit(n, x, 1) and scipy.stats.linregress give (to 1e-19 s),
-            # 8 µs vs 29.5 and 279 µs a call on 128 samples (oscar), once per read reply
-            nm, xm = n.mean(), x.mean()
-            self.period = float(((n - nm) * (x - xm)).sum() / ((n - nm) ** 2).sum())
-            a = xm - self.period * nm
-            self.phase += a
-            self.x = deque(x - a, maxlen=WINDOW)
-        self.good = self.good + 1 if abs(e) < LOCK_ERR else 0
-        self.locked = self.locked or self.good >= LOCK_N
-
-    def confirm(self, lo: float, hi: float) -> None:
-        """A reply that waited for the bus: its drive's tick lies in [lo, hi] (local s: the frame it
-        waited behind began at lo). The fit's tick there keeps it fresh; none: nothing learned."""
-        if self.locked and lo - LOCK_ERR <= self.time(self.index(lo - LOCK_ERR)) <= hi + LOCK_ERR:
-            self.last = hi
-
-    def known(self, tick: float, period: float, local: float) -> None:
-        """Locked on a tick known otherwise (a machine booted before: its boot learned it)."""
-        self.reset()
-        self.phase, self.period, self.locked, self.last = tick, period, True, local
-        self.n.append(0)
-        self.x.append(0.0)
-
-    def fresh(self, local: float) -> bool:
-        return self.locked and local - self.last < STALE
-
-    def index(self, local: float) -> int:
-        """The first tick at or after `local`, counted from the anchor."""
-        return math.ceil((local - self.phase) / self.period - 1e-9)
-
-    def time(self, k: int) -> float:
-        return self.phase + k * self.period

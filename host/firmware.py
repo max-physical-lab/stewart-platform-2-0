@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import heapq
 import math
+import os
 from dataclasses import dataclass
 
 import numpy as np
@@ -82,7 +83,6 @@ class G474(Boot, Reads, Power, Send):
             raise ValueError(f"F5 speed {speed} RPM (0–{F5_RPM_MAX}), acc {acc} (0–255): out of the frame's range")
         self.p, self.cal, self.speed, self.acc = plant, cal, speed, acc
         self.N, n = plant.ratio, plant.n
-        self.c = np.zeros(n) if origin is None else np.array(origin, float)
         clocked = all(dv.clock for dv in plant.drives)
         # between a drive's reads: F5 timer ticks over the buses (its TIM interrupt sends them, controller-g474.md
         # §5: `_sends`), plant steps lumped
@@ -90,36 +90,41 @@ class G474(Boot, Reads, Power, Send):
         self.slot = (np.arange(n) * every // n, every)  # drive i reads at k % every == slot_i (k: the tick, the step)
         self.slots = sorted(set(self.slot[0].tolist()))
         self.slot_s = SLOTS_OFF if clocked else self._next_slot(plant.s)  # lumped: the next plant step a read is due at
-        self.t_read, self.q = np.full(n, np.nan), np.full(n, np.nan)  # each drive's last read: none before its boot
-        self.qd = np.zeros(n)  # crank rad/s from the last two reads (a release waits for rest)
-        self.usb_t = plant.t  # (f5_t: host/fwsend.py)
         self.drives = ["on" if cal is None else "off"] * n
         self.state, self.fault = ("on" if cal is None else "booting"), None
         self.due: list = []  # heap of (t, k, fn): the firmware's own timed steps
         self.k = 0  # timed steps scheduled: their order among equal times
         self.wake = -math.inf  # nothing to do on a step before this (the timer, a timed step, a timeout, …)
-        self.quiet = np.full(n, -np.inf)  # lumped: no read before this (a 0x92 in flight)
-        self.enabled, self.tripped = np.zeros(n, bool), np.zeros(n, bool)  # as last read (0x3A, 0x3E)
         bank = getattr(plant, "bank", None)  # drives as arrays: F5s on the wire as data its kernel delivers
-        self.bus = (buses() if bank is None else BusBank(bank).views) if clocked else None
+        bb = BusBank(bank) if clocked and bank is not None else None
+        self.bus = (buses() if bb is None else bb.views) if clocked else None
         self.banked = clocked and bank is not None
         self.wire = {leg: b for b in self.bus for leg in b.legs} if clocked else {}
-        self._init_send(tim, delivery, shape, pattern, read_hz)
+        self._init_send(tim, delivery, shape, pattern, read_hz)  # (the kernel's arrays: the views below are theirs)
+        self.usb_t = plant.t  # (f5_t: host/fwsend.py)
+        self.quiet[:] = -np.inf  # no read before this (a 0x92 in flight)
+        self.FB[:] = False  # enabled, tripped as last read (0x3A, 0x3E), suspect: views (host/fwkernel.py)
+        self.c[:] = 0.0 if origin is None else origin  # each drive's origin (crank rad)
+        self.t_read[:], self.q[:] = np.nan, np.nan  # each drive's last read: none before its boot
+        self.qd[:] = 0.0  # crank rad/s from the last two reads (a release waits for rest)
+        self.kreads = self.banked and os.environ.get("SP2_KREADS", "1") != "0"  # reads as data (host/fwreads.py _kask)
+        if bb is not None:
+            bb.on_reply = self._replied
         self.target = np.zeros(n)  # motor F5 targets in force
         self.asked[:] = np.nan  # t a request went out, unanswered (C2; host/fwkernel.py's array)
-        self.epoch = np.zeros(n, int)  # 0x92s and 0x3Ds sent: a reply from before one is stale
-        self.asks = np.zeros(n, int)  # requests sent: a reply to one given up on is not the next one's
-        self.misses = np.zeros(n, int)  # unanswered requests in a row
+        self.epoch[:] = 0  # 0x92s and 0x3Ds sent: a reply from before one is stale
+        self.asks[:] = 0  # requests sent: a reply to one given up on is not the next one's
+        self.misses[:] = 0  # unanswered requests in a row
         self.trip_only = self.relapse = self.braked = False  # the fault: stall trips only; clearing failed; F7 sent
         self.clear_to = "stopped"  # where a clear ends: stopped (from a fault) or off
         self.booted, self.boot_sent = set(), False
         self.boot = np.zeros(n, int)  # each drive's boot step (host/fwboot.py STEPS)
         self.rewrites = np.zeros(n, int)  # its 0x9D writes given up on
-        self.rot = np.zeros(n, int)  # each drive's place in the read rotation (host/fwreads.py)
+        self.rot[:] = 0  # each drive's place in the read rotation (host/fwreads.py)
         self.want: list = [None] * n  # a register a check needs read next ("en", "trip")
-        self.suspect = np.zeros(n, bool)  # read 0x3A = 0 while on: 0x3E asked to tell a trip
+        # suspect: read 0x3A = 0 while on, 0x3E asked to tell a trip (FB's)
         self.since = np.zeros(n, int)  # requests sent when a check began: a 0x3A asked later shows it
-        self.k_en = np.zeros(n, int)  # the request the last 0x3A answered
+        self.k_en[:] = 0  # the request the last 0x3A answered
         if cal is None:  # booted before: configured, on, holding where it is (its reads go on from then)
             self.boot[:], self.booted = len(STEPS), set(range(n))
             self._learned()  # and each drive's tick (host/fwsend.py)
@@ -154,7 +159,7 @@ class G474(Boot, Reads, Power, Send):
     def _rewake(self) -> None:
         self.wake = self._next_wake()
 
-    def _next_wake(self, send: float | None = None) -> float:
+    def _next_wake(self, send: float | None = None, amin: float | None = None) -> float:
         """The first time anything of the firmware's own can be due (wire
         arrivals are the buses'): the timer or the heartbeat (`send`: the sends' own, given), a timed
         step, a request given up on, a silent host, the boot's start."""
@@ -167,7 +172,7 @@ class G474(Boot, Reads, Power, Send):
             w = min(w, self.due[0][0])
         if self.state == "on":
             w = min(w, self.usb_t + USB_FAULT)
-        if not math.isnan(a := self._amin()):
+        if not math.isnan(a := self._amin() if amin is None else amin):
             w = min(w, a + NO_REPLY)
         if self.state == "booting" and not self.boot_sent:
             w = p.t
@@ -205,10 +210,20 @@ class G474(Boot, Reads, Power, Send):
         if not self.banked:
             return min([self.wake, *(b.next for b in self.bus or ())]), self.slot_s, None
         mine, send = self._kernel()
-        rest = self._next_wake(send)
-        return math.inf, self.slot_s, (self.wake if self.wake < mine else rest, rest, self._amin(), NO_REPLY,
+        rest0, amin = self._next_wake(send, math.nan), self._amin()  # rest0: but for the oldest request's term
+        boot = self.state == "booting" and not self.boot_sent  # (_next_wake's last word: now)
+        rest = rest0 if boot or math.isnan(amin) else min(rest0, amin + NO_REPLY)  # = _next_wake(send, amin)
+        return math.inf, self.slot_s, (self.wake if self.wake < mine else rest, rest, amin, NO_REPLY,
                                        self.usb_t if self.state == "on" else math.nan, USB_FAULT,
-                                       (self.DF, self.DI, self.BI, self.PL, self.KF, self.WR, self.LG, *self.scratch))
+                                       self._slot_args(), rest0, float(boot))
+
+    def _slot_args(self) -> tuple:
+        """The slots' arrays for the kernel (made once; again when the frame log is replaced: fwkernel.py log)."""
+        sl = self.__dict__.get("_slotargs")
+        if sl is None or sl[6] is not self.LG:
+            sl = self._slotargs = (self.DF, self.DI, self.BI, self.PL, self.KF, self.WR, self.LG, *self.scratch,
+                                   *self.tickbank.arrays, self.FB)
+        return sl
 
     def _amin(self) -> float:
         """The oldest request still unanswered (nan: none); in Python (a call per batch of steps)."""

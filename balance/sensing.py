@@ -36,9 +36,10 @@ def wobble(amp_deg: float = 1.5):
 
 
 def check(ball: str = "golf", belief: str = "command", duration: float = 1.5, seed: int = 1,
-          camera: CameraSpec = CameraSpec()) -> dict:
+          camera: CameraSpec | None = None) -> dict:
     p = Plant(ball)
     p.place_ball((20, -10))
+    camera = CameraSpec() if camera is None else camera
     log = Trial(p, wobble(), camera=camera, seed=seed, belief=belief).run(duration)
     keep = log["t"] > SETTLE
     frames = [f for f in log["frames"] if f.t > SETTLE]

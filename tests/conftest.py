@@ -3,6 +3,11 @@
 import json
 import os
 import struct
+
+# One BLAS summation order on every machine, set before numpy loads (a multithreaded BLAS sums in an order
+# that depends on the thread count). NUMBA_NUM_THREADS stays as it is: no kernel here is prange-parallel.
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+    os.environ[_v] = "1"
 import threading
 import time
 from pathlib import Path
@@ -44,6 +49,17 @@ def js_meshes():
     `pytestmark = pytest.mark.usefixtures("js_meshes")`."""
     from tests import jsfixture  # noqa: PLC0415
     yield from jsfixture.js_meshes()
+
+
+@pytest.fixture(scope="module")
+def single_rate():
+    """Plants built with MuJoCo at every DT (balance/plant.py MACRO 1): a module comparing the kernel with
+    the Python plant (fast=False) bit for bit, or pinned to such a trajectory's digest
+    (`pytestmark = pytest.mark.usefixtures("single_rate")`); the multi-rate plant is tests/test_multirate.py's."""
+    from balance import plant  # noqa: PLC0415
+    with pytest.MonkeyPatch.context() as mp:  # module scope: before the module's own plant fixtures
+        mp.setattr(plant, "MACRO", 1)
+        yield
 
 
 @pytest.fixture
@@ -94,16 +110,28 @@ def pytest_xdist_auto_num_workers(config) -> int:
 
 
 @pytest.fixture(autouse=True)
-def _no_session_left_running():
+def _no_session_left_running(monkeypatch):
     """A live session (host/live.py) a test started is stopped by its end: one
     left running steps a plant under every later test (balance/stepcost.py
-    counts every thread's steps). Fails the test that left it."""
+    counts every thread's steps). Fails the test that left it. (The thread holds its Live
+    weakly, host/clock.py thread: the sessions are found by watching Live.__init__.)"""
+    import sys  # noqa: PLC0415
+    import weakref  # noqa: PLC0415
+
+    made: list = []
+    if (mod := sys.modules.get("host.live")) is not None:  # a test that never imports it needs no watch
+        init = mod.Live.__init__
+
+        def tracked(self, *a, **k):
+            made.append(weakref.ref(self))
+            init(self, *a, **k)
+        monkeypatch.setattr(mod.Live, "__init__", tracked)
     yield
     deadline = time.monotonic() + 5  # a server's shutdown may still be stopping it
     while (left := [t for t in threading.enumerate() if t.name == "live"]) and time.monotonic() < deadline:
         time.sleep(0.05)
-    for t in left:  # stopped here, or every later test fails with this one (Thread._args: private, gone once it ends)
-        if live := (getattr(t, "_args", None) or (None,))[0]:
+    for ref in made:  # stopped here, or every later test fails with this one
+        if (live := ref()) is not None and live.thread.is_alive():
             live._stop.set()
     assert not left, f"{len(left)} live session thread(s) left running"
 

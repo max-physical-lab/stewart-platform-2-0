@@ -112,6 +112,7 @@ def test_a_mode_picked_while_it_climbs_out_is_refused_not_walked_on_the_session_
         raise AssertionError("a way out walked on the session thread")
     s.safety._way_out = inline
     s.command({"type": "mode", "mode": "balance"}, page=3)
+    s._commands()  # refused in the pass that takes it: a Stop queued beside it drops it unread (host/inbox.py put)
     s.command({"type": "power", "action": "stop"}, page=3)
     s._commands()
     refused = [m for m in out if m["type"] == "refused"]

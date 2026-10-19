@@ -12,14 +12,14 @@
 # rebuilt since.
 #
 # --remote (the default; --local or SP2_LOCAL=1 opts out): the heavy lane (felix is retired): the test files that are not marked
-# `pinned` (digests of this Mac's rounding) run on the AWS box (tools/cloud-run.sh
+# `timing` (RTF or wall time, oscar only) run on the AWS box (tools/cloud-run.sh
 # @work: HEAD + the working tree; the warm lane of tools/cloud-up.sh when it is up,
-# else a box of its own for this call) at the same time as the pinned ones and the
+# else a box of its own for this call) at the same time as the timing ones and the
 # node tests here. Needs the AWS credentials; nothing is stamped as tested unless
 # both halves pass.
 #
 #   npm run test:changed                      # this branch against origin/main
-#   npm run test:changed -- --remote          # the unpinned files on the cloud box
+#   npm run test:changed -- --remote          # the non-timing files on the cloud box
 #   npm run test:changed -- HEAD^             # the last commit (a merge: what it brought)
 #   npm run test:changed -- HEAD web/assets/rig.json --depth 2
 set -u
@@ -27,19 +27,19 @@ cd "$(git rev-parse --show-toplevel)" || exit
 remote=0
 auto=1
 for a in "$@"; do shift; case $a in --remote) remote=1 ;; --local) auto=0; SP2_LOCAL=1; export SP2_LOCAL ;; *) set -- "$@" "$a" ;; esac; done
-# The cloud is available (key, day budget; tools/lane-remote.sh --available): the unpinned files go there (a box is booted when none is up); --local or SP2_LOCAL=1 keeps them here.
+# The cloud is available (key, day budget; tools/lane-remote.sh --available): the non-timing files go there (a box is booted when none is up); --local or SP2_LOCAL=1 keeps them here.
 [ $remote -eq 1 ] || [ $auto -eq 0 ] || [ -n "${SP2_LOCAL:-}" ] || ! bash tools/lane-remote.sh --available || remote=1
 files=$(uv run python -m source.affected --why "$@") || exit
 rfiles= rlog= rpid= rpy=0
 if [ $remote -eq 1 ]; then
-  pinned=; [ -z "$files" ] || pinned=$(grep -l 'mark\.pinned' $files 2>/dev/null || :)
-  for f in $files; do case " $pinned " in *" $f "*) ;; *) rfiles="$rfiles $f" ;; esac; done
-  files=$pinned
+  timing=; [ -z "$files" ] || timing=$(grep -l 'mark\.timing' $files 2>/dev/null || :)
+  for f in $files; do case " $timing " in *" $f "*) ;; *) rfiles="$rfiles $f" ;; esac; done
+  files=$timing
   if [ -n "$rfiles" ]; then
     rn=$(printf '%s\n' $rfiles | grep -c .); [ "$rn" -le 16 ] || rn=16
     rlog=$(mktemp)
     bash tools/cloud-run.sh --up --allow-tests -w "$rn" @work \
-      "uv run pytest -q -m 'not slow and not pinned' -n \$SP2_WORKERS --dist worksteal$rfiles" >"$rlog" 2>&1 &
+      "uv run pytest -q -m 'not slow and not timing' -n \$SP2_WORKERS --dist worksteal$rfiles" >"$rlog" 2>&1 &
     rpid=$!
   fi
 fi
@@ -51,7 +51,9 @@ t0=$(date +%s)
 py=0 w=1 lane=
 [ "$n" -le 3 ] || w=2
 # A file whose process loads a machine model (GBs) goes through the lane; the others (~100 MB) beside it.
-uv run python -m source.affected --heavy $files && lane="sh tools/lane.sh $w"
+# -m GB: the heaviest of the files' measured process-tree peaks (tools/test-gb.txt), else the lane's default.
+gb=$(for f in $files; do awk -v f="$f" '$1 == f { print $2 }' tools/test-gb.txt; done | sort -rn | head -n 1)
+uv run python -m source.affected --heavy $files && lane="sh tools/lane.sh ${gb:+-m $gb} $w"
 if [ "$n" -gt 3 ]; then
   $lane uv run pytest -q -n 2 --dist worksteal $files || py=$?
 elif [ "$n" -gt 0 ]; then
@@ -66,18 +68,18 @@ if [ -n "$rpid" ]; then
   wait $rpid || rpy=$?
   if [ $rpy -eq 69 ]; then  # tools/cloud-run.sh's "no box": no key, AWS down, boot, door or ship failed. The gate does not fail on that
     tail -n 3 "$rlog" >&2
-    echo "test:changed: the cloud box was not available; the unpinned files run here" >&2
+    echo "test:changed: the cloud box was not available; the non-timing files run here" >&2
     rm -f "$rlog"; rlog=$(mktemp); rpy=0
     rw=1; [ "$rn" -le 3 ] || rw=2
     rlane=; SP2_LOCAL=1 uv run python -m source.affected --heavy $rfiles && rlane="sh tools/lane.sh $rw"
     export SP2_LOCAL=1
-    if [ "$rn" -gt 3 ]; then $rlane uv run pytest -q -m 'not slow and not pinned' -n 2 --dist worksteal $rfiles >"$rlog" 2>&1 || rpy=$?
-    else $rlane uv run pytest -q -m 'not slow and not pinned' $rfiles >"$rlog" 2>&1 || rpy=$?; fi
+    if [ "$rn" -gt 3 ]; then $rlane uv run pytest -q -m 'not slow and not timing' -n 2 --dist worksteal $rfiles >"$rlog" 2>&1 || rpy=$?
+    else $rlane uv run pytest -q -m 'not slow and not timing' $rfiles >"$rlog" 2>&1 || rpy=$?; fi
   fi
   [ $rpy -eq 0 ] && tail -n 3 "$rlog" || cat "$rlog"
   rm -f "$rlog"
   [ $rpy -ne 5 ] || rpy=0
 fi
-echo "test:changed: $n pytest files in $(($(date +%s) - t0)) s (exit $py), node --test (exit $nd)${rfiles:+, $(printf '%s\n' $rfiles | grep -c .) unpinned on the cloud box (exit $rpy)}" >&2
+echo "test:changed: $n pytest files in $(($(date +%s) - t0)) s (exit $py), node --test (exit $nd)${rfiles:+, $(printf '%s\n' $rfiles | grep -c .) non-timing on the cloud box (exit $rpy)}" >&2
 [ $py -eq 0 ] && [ $nd -eq 0 ] && [ $rpy -eq 0 ] || exit 1
 uv run python -m source.affected --stamp

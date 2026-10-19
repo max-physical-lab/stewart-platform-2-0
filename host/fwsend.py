@@ -35,12 +35,13 @@ import math
 import numpy as np
 
 from balance.can import frame_time
+from balance import fwread
 from balance.canbank import F5Frame
 from balance.drive import REPLY_PROC, TICK as DRIVE_TICK
 from balance.servo import RPM
 
 from .fwkernel import Kernel
-from .fwplay import REPLY_C, Playout, Tick
+from .fwplay import REPLY_C, Playout, TickBank
 from .fwslots import AIM, F5_TX, Slots
 
 TICK = 1 / 800  # s, the F5 timer (G474 clock)
@@ -72,13 +73,15 @@ class Send(Slots, Kernel):
         self.tim_period, self.tim_next = tim[0], self.p.t + tim[1]
         self.f5_t = self.p.t
         self.play = Playout(self.PL)
-        self.ticks = [Tick(DRIVE_TICK * self.g) for _ in range(n)]  # each drive's, G474 clock
-        self.read_slot = np.full(n, math.inf)  # G474 s: the gap tick a read was asked for
+        self.fitv[:] = -1  # no fit copied yet (fwkernel.py _elig)
+        self.tickbank = TickBank(n, DRIVE_TICK * self.g)  # each drive's tick, G474 clock (balance/tickfit.py)
+        self.ticks = self.tickbank.views
+        self.read_slot[:] = math.inf  # G474 s: the gap tick a read was asked for
         self.acq_t = np.full(n, -math.inf)  # plant s of its last read in its partner's gap (acquiring)
         self.acq_hold = np.zeros(n, bool)  # its timer F5s held: a read in its partner's gap comes
         self.read_hz = read_hz
         self.held: dict = {b: [] for b in self.bus or ()}  # each bus's timer frames held for a reply (drives)
-        self.slips = np.zeros(n, int)  # gap reads served a tick or more past their gap
+        self.slips[:] = 0  # gap reads served a tick or more past their gap
         # skips: slot frames skipped (they would have come late)
 
     def _learned(self) -> None:
@@ -98,7 +101,7 @@ class Send(Slots, Kernel):
     @target.setter
     def target(self, x) -> None:
         """Targets set by the firmware itself (hold, enable, resume): the stream starts again."""
-        self._target = x
+        self._target[:] = x
         self.play.reset()
 
     def _local(self, t: float) -> float:
@@ -151,7 +154,7 @@ class Send(Slots, Kernel):
             if tag is None:
                 self.target = x
             else:
-                self._target = x
+                self._target[:] = x
                 if self.bus:
                     self.play.put(self._local(self.p.t), tag, q)
             if not self.bus:
@@ -162,22 +165,8 @@ class Send(Slots, Kernel):
         """A read's reply from drive i in at tr (plant s), n bytes: its first bit gives the drive's
         tick, unless it waited for the bus (it began where another frame ended: an interval).
         Not `current` (given up on, a newer request out): its tick only, not that request's slot."""
-        k = self.bus_k[i]
-        wires = self._spans(k)
-        start = lo = tr - frame_time(nbytes)
-        while (prev := next((a for a, e in wires if abs(e - lo) < 1e-9), None)) is not None:
-            lo = prev  # the bus busy back to there without a break
-        self._span(k, start, tr)
-        gap = self.read_slot[i] if current else math.inf
-        if current:
-            self.read_slot[i], self.reply_win[i] = math.inf, math.inf
-        tk, tick = self.ticks[i], self._local(start) - REPLY_C
-        if lo < start:  # it waited for the bus: its tick where that busy run began, or later
-            tk.confirm(self._local(lo) - REPLY_C, tick)
-            return
-        if tick - gap > 0.5 * tk.period:  # asked for a gap, served a tick or more after it
-            self.slips[i] += 1
-        tk.sample(tick)
+        fwread.tick_reply(i, float(tr), frame_time(nbytes), bool(current), self.DF, self.DI, self.BI, self.KF, self.WR,
+                          *self.tickbank.arrays)  # the kernel's own (balance/fwread.py: one implementation)
 
     def _expect_reply(self, i: int, tau: float) -> None:
         """Drive i's read for its gap at tau (G474 s) is out: its reply due on the wire from then."""

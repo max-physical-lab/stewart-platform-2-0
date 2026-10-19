@@ -9,10 +9,13 @@ import functools
 import json
 
 import numpy as np
+import pytest
 
 import host.live as live_mod
 from balance.plant import Plant
 from host.live import Live
+
+pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
 
 STEPS = [  # (command or None, seconds to run after it)
     (None, 0.05), ({"type": "power", "action": "enable"}, 0.3),

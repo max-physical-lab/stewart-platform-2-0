@@ -46,6 +46,13 @@ export function status(f, { mode, goal = null, target, settle }) {
       say: `streamed as written: ${words.f5Hz} Hz crank angles to the drives` };
     return { text: 'done', tone: 'fine', detail: d, say: `${s.name} ended; the host holds its last pose` };
   }
+  if (mode === 'return' && h.ret) {
+    const r = h.ret, n = r.struck ? ` (${r.struck} struck)` : '';
+    const say = { approaching: 'going home: then waiting level for a throw', waiting: 'level at home: throw a ball (Pitcher)',
+      watching: r.binding ? `no strike reaches the target: ${r.binding} binds` : 'estimating its flight',
+      planned: 'strike planned: tilt, then a stroke along the normal through the contact', struck: 'struck: braking, then home' }[r.phase];
+    return { text: `${r.phase}${n}`, tone: r.phase === 'planned' ? 'hot' : 'cool', detail: d, say: say ?? r.phase };
+  }
   if (mode === 'catch' && h.catch && h.catch.phase !== 'balancing') return { ...catching(h, f.sim), detail: d };
   if (mode === 'balance' || mode === 'catch') {
     const ball = f.sim ? f.sim.ball : undefined; // undefined: a real machine (no world to ask)
