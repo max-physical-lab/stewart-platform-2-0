@@ -14,7 +14,8 @@ def test_the_kernels_pixel_is_numpys(rig_json):
     cam, rng = Camera(rig_json), np.random.default_rng(7)
     got, ref = [], []
     for _ in range(3000):
-        R = pose_rotation(*rng.uniform(-15, 15, 2), rng.uniform(-20, 20))
+        roll, pitch = rng.uniform(-15, 15, 2)
+        R = pose_rotation(roll, pitch, rng.uniform(-20, 20))
         R = R if len(got) % 2 else np.asfortranarray(R)  # its column strided (the plant's) or not
         p = cam.center + np.array([*rng.uniform(-120, 120, 2), cam.plate_top + rng.uniform(5, 400)])
         got.append(cam.project(p, R))
