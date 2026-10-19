@@ -7,22 +7,14 @@
 // frame.sim: {t, world: [x, y, z mm, roll, pitch, yaw deg] the plate's true
 // pose, ball: {pos world mm, quat} | null, radius mm}.
 
-const DEG = Math.PI / 180;
-
-// The plate's rotation R = Rz(yaw)·Ry(pitch)·Rx(roll) (row-major 3×3).
-export function plateRotation([, , , roll, pitch, yaw]) {
-  const [cr, sr, cp, sp, cy, sy] = [roll, roll, pitch, pitch, yaw, yaw].map((a, i) => (i % 2 ? Math.sin : Math.cos)(a * DEG));
-  return [cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr,
-    sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr,
-    -sp, cp * sr, cp * cr];
-}
+import { rotationOf } from '../../kin/math.js';
 
 // The ball in the plate frame: pos [x, y] mm on the plate, gap mm from the
 // plate's top to the ball's bottom. world: ball center (mm); pose: the
 // plate's [mm, deg] about `center` (rig.platform.center); plateTop: mm from
 // the plate frame's origin to its top; r: the ball's radius.
 export function onPlate(world, pose, center, plateTop, r) {
-  const R = plateRotation(pose);
+  const R = rotationOf(pose);
   const d = [0, 1, 2].map((k) => world[k] - center[k] - pose[k]);
   const l = [0, 1, 2].map((j) => R[j] * d[0] + R[3 + j] * d[1] + R[6 + j] * d[2]); // Rᵀ·d
   return { pos: [l[0], l[1]], gap: l[2] - plateTop - r };
@@ -74,7 +66,7 @@ export function makeTracker({ settle_mm, landed_mm, dwell, plate_radius, target 
       sent ??= t;
       if (ball && (ball.gap > ARM || (last && !last.ball))) { t0 = t; return follow(t, ball); }
       if (t - sent > WAIT) clear('ready');
-      return phase === 'ready' ? {} : { t: 0 };
+      return /** @type {string} */ (phase) === 'ready' ? {} : { t: 0 }; // clear() may have set it
     }
     if (phase === 'lost' || phase === 'ready') {
       if (phase === 'lost' && ball && last && !last.ball) clear('ready');

@@ -56,13 +56,13 @@ def test_the_runner_over_the_link_delays_both_ways_and_without_it_is_as_before()
         run, got, made, ages = Runner(Host(p.rig, 800.0), m, link=link), [], {}, []
         tick, send = run.host.tick, m.send
 
-        def ticked(t, st):  # each frame the host makes, by when it made it; how old its reads were
+        def ticked(t, st, tick=tick, made=made, ages=ages, run=run):  # each frame the host makes, by when it made it; how old its reads were
             q = tick(t, st).copy()
             made[id(q)] = (t, q)
             ages.append(t - run.host.enc.t)
             return q
         run.host.tick = ticked
-        m.send = lambda q, tag=None: (got.append(p.t - made[id(q)][0]), send(q, tag))
+        m.send = lambda q, tag=None, got=got, p=p, made=made, send=send: (got.append(p.t - made[id(q)][0]), send(q, tag))
         run.advance(1.0)
         lag = np.array(got)
         out[linked] = lag, run.host.enc.t, np.array(ages)

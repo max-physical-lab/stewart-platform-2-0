@@ -16,12 +16,26 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "web" / "assets"
 
 
+def _uses_plant(args: list[str]) -> bool:
+    """Whether the run's test files import the plant (any directory or node id outside a file: yes)."""
+    from source.closure import imports, relative  # noqa: PLC0415
+
+    files = [Path(a.split("::")[0]) for a in args]
+    if not files or not all(f.suffix == ".py" and f.is_file() and f.resolve().is_relative_to(ROOT) for f in files):
+        return True
+    return "balance/plant.py" in imports([relative(f) for f in files])
+
+
 def pytest_configure(config) -> None:
-    """The numba kernels compiled once, here, before any xdist worker starts (each then reads the
-    cache): a cold compile inside a timed test (a server's first steps) is a minute on a loaded felix."""
+    """The plant's numba kernels compiled once, here, before any xdist worker starts (each then reads
+    the cache): a cold compile inside a timed test (a server's first steps) is a minute on a loaded
+    felix. Only when the run imports the plant and these sources were never warmed on this machine
+    (the cache is shared by every checkout, source/jitdir.py): warm() on a warm cache still built a
+    plant (13 s at load 40) on every pytest call."""
     if not hasattr(config, "workerinput"):  # the controller, or a run without workers
-        from balance.jitcache import warm
-        warm()
+        from balance.jitcache import ensure
+        if _uses_plant(config.args):
+            ensure()
 
 
 @pytest.fixture(scope="module")

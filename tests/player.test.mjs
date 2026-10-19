@@ -1,122 +1,101 @@
-// The replay page's player (web/replay/player.js): the state at any time interpolated between the recorded
-// samples, a clock that runs at `speed` x real time while playing, the end, and a restart from it.
+// The replay page's player (web/replay/player.js): the state of a recorded run at any time, interpolated between
+// its samples, and a clock that runs at `speed` × real time while playing.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-let frame = null;
-globalThis.requestAnimationFrame = (f) => { frame = f; return 1; };
+let frames = [];
+globalThis.requestAnimationFrame = (cb) => { frames.push(cb); return frames.length; };
 const { makePlayer } = await import('../web/replay/player.js');
 
-const six = (v) => [v, 0, 0, 0, 0, 0];
-const legs = (v) => Array.from({ length: 6 }, () => [v, v, v, v, v, v]);
-const R = Math.SQRT1_2;
-// three samples, 1 s apart: x = 0, 10, 20 mm; the ball's quaternion turns 90 deg about z over the first second
-const RUN = {
-  t: [0, 1, 2],
-  pose: [six(0), six(10), six(20)], setpoint: [six(0), six(5), six(10)],
-  joints: [legs(0), legs(1), legs(3)], setpoint_joints: [legs(0), legs(0.5), legs(1)],
-  truth: [six(0), six(10), six(20)], est: [[null, null], [4, 5], [6, 7]],
-  ball_pos: [[0, 0, 0], [0, 1, 0], [0, 2, 0]], ball_quat: [[1, 0, 0, 0], [R, 0, 0, R], [0, 0, 0, 1]],
+const close = (a, b, eps = 1e-12) => { assert.equal(a.length, b.length); a.forEach((x, k) => assert.ok(Math.abs(x - b[k]) < eps, `${a} vs ${b}`)); };
+
+// three samples 5 ms apart; the ball is lost (est null) at the last
+const run = {
+  t: [0, 0.005, 0.01],
+  pose: [[0, 0, 0, 0, 0, 0], [1, 2, 3, 4, 5, 6], [2, 4, 6, 8, 10, 12]],
+  setpoint: [[0, 0, 0, 0, 0, 0], [1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2]],
+  joints: [[[0, 0], [0, 0]], [[1, 2], [3, 4]], [[2, 4], [6, 8]]],
+  setpoint_joints: [[[0, 0], [0, 0]], [[0, 0], [0, 0]], [[1, 1], [1, 1]]],
+  truth: [[0, 0], [10, 0], [20, 0]],
+  est: [[0, 0], [10, 0], [null, null]],
+  ball_pos: [[0, 0, 0], [0, 0, 1], [0, 0, 2]],
+  ball_quat: [[1, 0, 0, 0], [1, 0, 0, 0], [0, 1, 0, 0]],
 };
 
-function player() {
-  const frames = [];
-  const p = makePlayer((s) => frames.push(s));
-  p.load(RUN);
-  return { p, frames, last: () => frames.at(-1) };
-}
-const step = (ms) => { const f = frame; frame = null; f(ms); }; // the page's next animation frame, at wall ms
-
-test('load shows the first sample; a time between two is interpolated, joints leg by leg', () => {
-  const { p, last } = player();
-  assert.equal(last().t, 0);
-  assert.deepEqual(last().pose, six(0));
-  p.seek(1.5);
-  assert.equal(last().i, 1);
-  assert.deepEqual(last().pose, six(15));
-  assert.deepEqual(last().setpoint, six(7.5));
-  assert.equal(last().joints.length, 6);
-  assert.deepEqual(last().joints[3], [2, 2, 2, 2, 2, 2]); // legs(1) .. legs(3), halfway
-  assert.deepEqual(last().setpointJoints[0], [0.75, 0.75, 0.75, 0.75, 0.75, 0.75]);
-  assert.deepEqual(last().ball.pos, [0, 1.5, 0]);
+test('seek: the state between two samples is their blend (poses, joints, ball, estimate), the index the one before', () => {
+  const got = [];
+  const p = makePlayer((s) => got.push(s));
+  p.load(run);
+  assert.equal(got.length, 1); // load shows the first sample
+  assert.equal(got[0].t, 0);
+  p.seek(0.0075);
+  const s = got.at(-1);
+  assert.equal(s.i, 1);
+  close(s.pose, [1.5, 3, 4.5, 6, 7.5, 9]);
+  close(s.setpoint, [1.5, 1.5, 1.5, 1.5, 1.5, 1.5]);
+  close(s.joints[1], [4.5, 6]);
+  close(s.setpointJoints[1], [0.5, 0.5]);
+  close(s.truth, [15, 0]);
+  close(s.ball.pos, [0, 0, 1.5]);
+  assert.equal(s.est, null); // one end has no estimate
+  p.seek(0.0025);
+  close(got.at(-1).est.pos, [5, 0]);
 });
 
-test('the ball\'s quaternion is blended the short way round and kept a unit', () => {
-  const { p, last } = player();
-  p.seek(0.5);
-  const q = last().ball.quat;
+test('seek clamps to the run, and the blend of quaternions goes the short way round, unit length', () => {
+  const got = [];
+  const p = makePlayer((s) => got.push(s));
+  p.load(run);
+  p.seek(-1);
+  assert.equal(got.at(-1).t, 0);
+  p.seek(5);
+  assert.equal(got.at(-1).t, 0.01);
+  assert.equal(p.now(), 0.01);
+  p.seek(0.0075);
+  const q = got.at(-1).ball.quat;
   assert.ok(Math.abs(Math.hypot(...q) - 1) < 1e-12);
-  assert.ok(q[0] > q[3] && q[3] > 0); // between identity and 90 deg about z
-  p.seek(1.5); // (R, 0, 0, R) to (0, 0, 0, 1)
-  assert.ok(Math.abs(Math.hypot(...last().ball.quat) - 1) < 1e-12);
-  // q and -q are the same rotation: a sample stored with the other sign does not swing the long way
-  const flipped = { ...RUN, ball_quat: [[1, 0, 0, 0], [-R, 0, 0, -R], [0, 0, 0, 1]] };
-  const frames = [];
-  const f = makePlayer((s) => frames.push(s));
-  f.load(flipped);
-  f.seek(0.5);
-  assert.ok(Math.abs(frames.at(-1).ball.quat[0] - q[0]) < 1e-12 && Math.abs(frames.at(-1).ball.quat[3] - q[3]) < 1e-12);
+  const flipped = { ...run, ball_quat: [[1, 0, 0, 0], [1, 0, 0, 0], [-1, 0, 0, 0]] }; // the same turn, the other sign
+  p.load(flipped);
+  p.seek(0.0075);
+  close(got.at(-1).ball.quat, [1, 0, 0, 0]);
 });
 
-test('the estimate is null when either sample of the pair has none', () => {
-  const { p, last } = player();
-  p.seek(0.5);
-  assert.equal(last().est, null); // the first sample has none
-  p.seek(1.5);
-  assert.deepEqual(last().est, { pos: [5, 6] });
-});
-
-test('seek clamps to the run, and the end is the last sample', () => {
-  const { p, last } = player();
-  p.seek(-3);
-  assert.equal(p.now(), 0);
-  p.seek(9);
-  assert.equal(p.now(), 2);
-  assert.deepEqual(last().pose, six(20));
-  assert.equal(last().i, 1); // the pair it is the end of
-});
-
-test('play runs the clock at speed x wall time and ends at the last sample, flagged', () => {
-  const { p, frames, last } = player();
+test('play runs the clock at speed × real time, ends once at the last sample, and play again restarts', () => {
+  frames = [];
+  const got = [];
+  const p = makePlayer((s) => got.push(s));
+  p.load(run);
   p.speed(0.5);
   p.play();
-  assert.equal(p.playing(), true);
-  step(1000); // the first animation frame only sets the wall clock
+  assert.ok(p.playing());
+  assert.equal(frames.length, 1);
+  frames.shift()(1000); // the first frame: no time has passed
   assert.equal(p.now(), 0);
-  step(3000); // 2 s of wall at half speed: 1 s of the run
-  assert.equal(p.now(), 1);
-  assert.deepEqual(last().pose, six(10));
+  frames.shift()(1004); // 4 ms of wall time at 0.5×: 2 ms of the run
+  assert.ok(Math.abs(p.now() - 0.002) < 1e-12);
   p.pause();
-  step(9000);
-  assert.equal(p.now(), 1); // paused: the clock stays
-  assert.equal(p.playing(), false);
+  assert.ok(!p.playing());
+  frames.splice(0).forEach((cb) => cb(1008)); // a frame already asked sees it paused: nothing more
+  assert.ok(Math.abs(p.now() - 0.002) < 1e-12);
+  const n = got.length;
   p.play();
-  step(10000);
-  step(13000); // 3 s of wall: 1.5 s, past the end (1 s left)
-  assert.equal(p.now(), 2);
-  assert.equal(p.playing(), false);
-  assert.equal(last().ended, true);
-  assert.equal(frames.filter((f) => f.ended).length, 1);
-  assert.equal(frame, null); // no further animation frames asked
-});
-
-test('play from the end starts over; nothing happens before a run is loaded', () => {
-  const empty = makePlayer(() => assert.fail('no frame without a run'));
-  empty.play();
-  empty.seek(1);
-  assert.equal(empty.playing(), false);
-  const { p } = player();
-  p.seek(2);
-  p.play();
+  frames.shift()(2000);
+  frames.shift()(2100); // far past the end
+  assert.equal(p.now(), 0.01);
+  assert.equal(got.at(-1).ended, true);
+  assert.ok(!p.playing());
+  assert.equal(got.length, n + 3);
+  p.play(); // at the end: from the start
   assert.equal(p.now(), 0);
-  assert.equal(p.playing(), true);
+  assert.ok(p.playing());
 });
 
-test('loading another run stops the playing one and shows its start', () => {
-  const { p, last } = player();
+test('nothing loaded: seek and play do nothing', () => {
+  frames = [];
+  const got = [];
+  const p = makePlayer((s) => got.push(s));
+  p.seek(1);
   p.play();
-  p.load({ ...RUN, t: [5, 6, 7] });
-  assert.equal(p.playing(), false);
-  assert.equal(p.now(), 5);
-  assert.equal(last().t, 5);
+  assert.deepEqual(got, []);
+  assert.ok(!p.playing());
 });

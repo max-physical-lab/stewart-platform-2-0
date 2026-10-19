@@ -18,6 +18,8 @@ import numpy as np
 
 from balance.can import frame_time
 
+from .fwbase import FwBase
+
 AIM = 0.75  # of a tick period: a slot frame aimed to arrive this far before its tick
 REPLY_GUARD = 0.11e-3  # s kept clear about a reply's window: REPLY_C known to ±0.1 ms (its boot calibration)
 LATE_GUARD = 30e-6  # s: a slot frame arrives at least this long before its tick (else it is skipped)
@@ -25,7 +27,7 @@ STAGGER = 2.5  # ticks: the two drives of a bus read this far apart at least
 F5_TX, ASK_TX = frame_time(8), frame_time(2)
 
 
-class Slots:
+class Slots(FwBase):
     def _wire(self, i: int) -> float:
         return F5_TX if self.slot_k[i] < self.pattern - 1 else ASK_TX
 
@@ -36,7 +38,11 @@ class Slots:
         the frames already waiting for it and one more (the other drive's, due meanwhile; else it
         goes: that reply's sample is lost). One that
         would arrive later than that (the bus busy) is skipped: served a tick late, every frame
-        after it would be too, until a gap; the hold before it runs a tick longer instead."""
+        after it would be too, until a gap; the hold before it runs a tick longer instead.
+        A bus the plant kernel may send for, with no gap read among its frames due: the kernel's
+        code (host/fwkernel.py; the same operations)."""
+        if self._sent_by_kernel(b, t):
+            return
         waiting = 0
         while True:
             due = [j for j in b.legs if self.send_at[j] <= t]

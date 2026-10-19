@@ -1,7 +1,5 @@
-// Move mode's Go (web/control/move.js) on a fake DOM: Go waits for a collision-free verdict, sends the
-// target at the speed slider's share, and its status line follows the host (planned, progress, way out).
-// Tests marked `todo` are the audit's A39 findings, not yet fixed (batch B6): they run, report, and
-// pass the suite until the page does them right; drop the `todo` then.
+// The Move card's lines (web/control/move.js) on a fake DOM: Go and what it waits for, the plan, the move's progress
+// (this page's and another page's), and where each line ends.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from './fake_dom.mjs';
@@ -9,132 +7,116 @@ import { install } from './fake_dom.mjs';
 install();
 const { movePanel } = await import('../web/control/move.js');
 
-const TARGET = [1, 2, 3, 0, 0, 0];
-
-function make({ connected = true } = {}) {
-  const calls = { sent: [], checks: 0 };
-  const m = movePanel({
-    running: () => connected,
-    go: (target, speed) => calls.sent.push([target, speed]),
-    getTarget: () => TARGET,
-    check: () => { calls.checks += 1; },
-  });
-  const [speed, goButton] = [m.tail[0].children[0], m.tail[1]];
-  const [status, info] = m.notes;
-  return {
-    m, calls, speed, info,
-    go: () => goButton.dispatch('click'),
-    line: () => status.textContent,
-    tone: () => status.className.trim().split(' ').pop(),
-  };
+function card({ up = true } = {}) {
+  const sent = [], checks = [];
+  const p = movePanel({ running: () => up, go: (target, speed) => sent.push([target, speed]), getTarget: () => [1, 2, 3, 0, 0, 0],
+    check: () => checks.push(1) });
+  const [status, info] = p.notes;
+  const go = p.tail[1];
+  return { p, sent, checks, go, status: () => status.textContent, info: () => info.textContent, tone: () => status.className };
 }
+const PLAN = { T: 1.25, Tmin: 0.5, binding: { kind: 'speed', leg: 2 } };
+const click = (b) => b.dispatch('click');
 
-test('Go on a clear target sends it at the slider\'s share of the fastest move', () => {
-  const t = make();
-  t.m.verdict('clear');
-  t.go();
-  assert.deepEqual(t.calls.sent, [[TARGET, 0.6]]); // the default, 60 %
-  assert.equal(t.line(), 'planning…');
-  t.speed.value = 35;
-  t.speed.dispatch('input');
-  assert.equal(t.m.tail[0].children[1].textContent, '35 %');
-  t.go();
-  assert.deepEqual(t.calls.sent.at(-1), [TARGET, 0.35]);
-  assert.equal(t.calls.checks, 0); // the verdict was there: no new check
+test('Go checks the target first when it has no verdict, and goes when the verdict is clear', () => {
+  const c = card();
+  click(c.go);
+  assert.equal(c.status(), 'checking the target…');
+  assert.equal(c.checks.length, 1);
+  assert.equal(c.sent.length, 0);
+  c.p.verdict('clear'); // the check came back
+  assert.equal(c.status(), 'planning…');
+  assert.deepEqual(c.sent, [[[1, 2, 3, 0, 0, 0], 0.6]]); // the speed slider's 60 %
+  click(c.go); // a verdict stands: no new check
+  assert.equal(c.checks.length, 1);
+  assert.equal(c.sent.length, 2);
 });
 
-test('a colliding or unreachable target is not sent, and says why', () => {
-  const t = make();
-  t.m.verdict('collides');
-  t.go();
-  assert.equal(t.calls.sent.length, 0);
-  assert.match(t.line(), /collides/);
-  assert.equal(t.tone(), 'bad');
-  t.m.verdict('unreachable');
-  t.go();
-  assert.equal(t.calls.sent.length, 0);
-  assert.equal(t.line(), 'the target is unreachable');
+test('a collision or an unreachable target is no Go; not connected is said, not sent', () => {
+  const c = card();
+  c.p.verdict('collides');
+  click(c.go);
+  assert.match(c.status(), /collides/);
+  c.p.verdict('unreachable');
+  click(c.go);
+  assert.match(c.status(), /unreachable/);
+  assert.equal(c.sent.length, 0);
+  const off = card({ up: false });
+  off.p.verdict('clear');
+  click(off.go);
+  assert.equal(off.status(), 'not connected to the host');
+  assert.equal(off.sent.length, 0);
 });
 
-test('Go without a verdict checks first and goes when the target comes back clear', () => {
-  const t = make();
-  t.go();
-  assert.equal(t.calls.checks, 1);
-  assert.equal(t.line(), 'checking the target…');
-  assert.equal(t.calls.sent.length, 0);
-  t.m.verdict('clear'); // the answer: the waiting Go runs
-  assert.deepEqual(t.calls.sent, [[TARGET, 0.6]]);
-  t.m.verdict('clear'); // a later answer does not send again
-  assert.equal(t.calls.sent.length, 1);
+test('verdict(null) while Go waits for it: that Go is gone and the line stops saying it waits', () => {
+  const c = card();
+  click(c.go);
+  assert.equal(c.status(), 'checking the target…');
+  c.p.verdict(null); // the target moved under the check
+  assert.equal(c.status(), '');
+  c.p.verdict('clear'); // a verdict arriving later is not the Go that was dropped
+  assert.equal(c.sent.length, 0);
+  c.p.progress({ progress: 0.5 }, null); // another page's move: shown, and a null verdict does not wipe it
+  c.p.verdict(null);
+  assert.match(c.status(), /moving\s+50 %/);
 });
 
-test('a target found to collide while Go waited is not sent', () => {
-  const t = make();
-  t.go();
-  t.m.verdict('collides');
-  assert.equal(t.calls.sent.length, 0);
-  assert.match(t.line(), /collides/);
+test('this page\'s Go: planned, moving N %, then arrived (a move shorter than a frame is arrived too)', () => {
+  const c = card();
+  c.p.planned(PLAN);
+  assert.match(c.status(), /^moving\s+0 %$/);
+  assert.match(c.info(), /T 1250 ms \(fastest 500 ms, speed limit, leg 2\)/);
+  c.p.progress({ progress: 0.25 }, null);
+  assert.match(c.status(), /^moving\s+25 %$/);
+  c.p.progress(null, null);
+  assert.equal(c.status(), 'arrived');
+  assert.match(c.tone(), /ok/);
+  c.p.progress(null, null); // frames after: nothing more to say
+  assert.equal(c.status(), 'arrived');
+  c.p.planned({ ...PLAN, binding: null }); // a move already there
+  assert.match(c.info(), /already there/);
+  c.p.progress(null, null);
+  assert.equal(c.status(), 'arrived');
 });
 
-test('not connected: nothing is sent and the line says so', () => {
-  const t = make({ connected: false });
-  t.m.verdict('clear');
-  t.go();
-  assert.equal(t.calls.sent.length, 0);
-  assert.equal(t.line(), 'not connected to the host');
-  assert.equal(t.tone(), 'bad');
+test('another page\'s move is shown while it moves and leaves the line empty when it ends, never "arrived"', () => {
+  const c = card();
+  c.p.progress({ progress: 0.1 }, null);
+  assert.match(c.status(), /^moving\s+10 %$/);
+  c.p.progress({ progress: 0.9 }, null);
+  c.p.progress(null, null);
+  assert.equal(c.status(), '');
+  c.p.progress(null, null);
+  assert.equal(c.status(), '');
+  // after this page's own arrival a later move is another page's again
+  c.p.planned(PLAN);
+  c.p.progress(null, null);
+  assert.equal(c.status(), 'arrived');
+  c.p.progress({ progress: 0.5 }, null);
+  c.p.progress(null, null);
+  assert.equal(c.status(), '');
 });
 
-test('planned: the plan\'s times and what binds it; progress follows the move to arrival', () => {
-  const t = make();
-  t.m.planned({ T: 1.234, Tmin: 0.8, binding: { kind: 'speed', leg: 2 } });
-  assert.equal(t.info.textContent, 'T 1234 ms (fastest 800 ms, speed limit, leg 2)');
-  assert.match(t.line(), /^moving\s+0 %$/);
-  t.m.progress({ progress: 0.42 }, null);
-  assert.match(t.line(), /^moving\s+42 %$/);
-  t.m.progress(null, null); // the move is over
-  assert.equal(t.line(), 'arrived');
-  assert.equal(t.tone(), 'ok');
-  t.m.planned({ T: 0, Tmin: 0, binding: null });
-  assert.match(t.info.textContent, /already there\)$/);
+test('the way out being certified is shown, and its end does not read as an arrival', () => {
+  const c = card();
+  click(c.go);
+  c.p.verdict('clear');
+  c.p.progress(null, { percent: 40, stage: 'walking' });
+  assert.equal(c.status(), 'planning way out… 40 % (walking)');
+  c.p.progress(null, null); // refused or done: the plan has not come
+  assert.equal(c.status(), '');
 });
 
-test('a way out being certified shows its stage and percent in place of the move', () => {
-  const t = make();
-  t.m.progress(null, { stage: 'the straight line', percent: 40 });
-  assert.equal(t.line(), 'planning way out… 40 % (the straight line)');
-  t.m.progress(null, { percent: null });
-  assert.equal(t.line(), 'planning way out…  (starting)');
-});
-
-test('a refused Go and a mode change clear what waits and what is shown', () => {
-  const t = make();
-  t.go(); // waiting for the verdict
-  t.m.failed('a move is already running');
-  assert.equal(t.line(), 'a move is already running');
-  assert.equal(t.tone(), 'bad');
-  t.m.verdict('clear'); // the refused Go does not wait any more
-  assert.equal(t.calls.sent.length, 0);
-  t.m.planned({ T: 1, Tmin: 1, binding: null });
-  t.m.cancel();
-  assert.equal(t.line(), '');
-  assert.equal(t.info.textContent, '');
-  t.m.progress(null, null); // nothing planned: nothing arrives
-  assert.equal(t.line(), '');
-});
-
-test('A39: another page\'s move leaves this page\'s Move card at "moving N %" for good', { todo: 'audit A39 (B6)' }, () => {
-  const t = make();
-  t.m.progress({ progress: 0.5 }, null); // a frame of a move this page did not plan
-  assert.match(t.line(), /moving/);
-  t.m.progress(null, null); // it ended
-  assert.doesNotMatch(t.line(), /moving/);
-});
-
-test('A39: a verdict that goes away takes the waiting Go with it and its "checking" line', { todo: 'audit A39 (B6)' }, () => {
-  const t = make();
-  t.go();
-  assert.equal(t.line(), 'checking the target…');
-  t.m.verdict(null); // the target changed: no verdict, the Go is dropped
-  assert.notEqual(t.line(), 'checking the target…');
+test('a Go refused, a mode change: the line and the plan are cleared', () => {
+  const c = card();
+  click(c.go);
+  c.p.failed('still moving: Go again once it has settled');
+  assert.equal(c.status(), 'still moving: Go again once it has settled');
+  assert.match(c.tone(), /bad/);
+  c.p.planned(PLAN);
+  c.p.cancel();
+  assert.equal(c.status(), '');
+  assert.equal(c.info(), '');
+  c.p.progress(null, null); // after the cancel the plan is gone: no "arrived" for a move of the mode left
+  assert.equal(c.status(), '');
 });

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { adopter } from '../web/control/sync.js';
+import { adopter, machine } from '../web/control/sync.js';
 
 const HOME = [0, 0, 30, 0, 0, 0]; // a rest pose off pose 0, as motion_space.json's
 const host = (mode, target, targetBy = null) => ({ mode, target, targetBy });
@@ -77,4 +77,20 @@ test('the plate drag streams every pointer pose itself, before follow(): no Stre
   const main = readFileSync(new URL('../web/control/main.js', import.meta.url), 'utf8');
   assert.doesNotMatch(main, /(follow|set)\([^)]*\)\.ok/, 'a Stream send gated on follow()/set() .ok');
   assert.match(main, /pose\.follow\(p, mode === 'stream' && stream\(p\)\)/); // onDrag: streamed, then followed
+});
+
+test('machine: a new one is another kind of ball or a clock gone back (or a restart said so), not a reconnect or a frame on', () => {
+  const m = machine();
+  const sim = (kind, t) => ({ kind, t });
+  assert.equal(m.see(sim('golf', 10)), false); // the first frame
+  assert.equal(m.see(sim('golf', 10.02)), false);
+  assert.equal(m.see(sim('golf', 10.02)), false); // a paused session repeats its still
+  assert.equal(m.see(sim('pingpong', 10.04)), true); // another ball: a new machine
+  assert.equal(m.see(sim('pingpong', 10.06)), false);
+  assert.equal(m.see(sim('pingpong', 0.02)), true); // a reset or a restart: time went back
+  m.restarted();
+  assert.equal(m.see(sim('pingpong', 0.04)), true); // announced: the next frame is the new machine's
+  assert.equal(m.see(sim('pingpong', 0.06)), false);
+  m.forget(); // a hello: a new session, or the same one again
+  assert.equal(m.see(sim('golf', 0.01)), false);
 });

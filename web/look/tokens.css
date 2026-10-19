@@ -11,7 +11,7 @@
   color-scheme: light;
   --font-mono: "JetBrains Mono", "PingFang TC", ui-monospace, "SF Mono", Menlo, monospace;
   --font-ui: var(--font-mono);
-  --text-ui: 12.5px;   /* body, buttons, pills */
+  --text-ui: 12.5px;   /* body, buttons, the bar's options */
   --text-ui-s: 11.5px; /* field labels, notes, hints */
   --text-title: 15px;  /* bold: the page title */
   --text-chart: 10px;  /* mono: chart axes */
@@ -45,8 +45,6 @@
   --warn-ink: #8a5a00;
   --soft: #e3eef8;              /* secondary action tint */
   --soft-ink: #2c5d8a;
-  --pill: #ffffff;
-  --pill-ink: #3a3b3e;
   --pill-on: #27282b;
   --pill-on-ink: #ffffff;
 
@@ -130,8 +128,6 @@
     --warn-ink: #f1b35b;
     --soft: #23384b;
     --soft-ink: #a9d1f3;
-    --pill: #303135;
-    --pill-ink: #d9d9d6;
     --pill-on: #f0f0ec;
     --pill-on-ink: #1d1e21;
     --stage-disc: #3b424b;
@@ -169,8 +165,6 @@
   --warn-ink: #f1b35b;
   --soft: #23384b;
   --soft-ink: #a9d1f3;
-  --pill: #303135;
-  --pill-ink: #d9d9d6;
   --pill-on: #f0f0ec;
   --pill-on-ink: #1d1e21;
   --stage-disc: #3b424b;

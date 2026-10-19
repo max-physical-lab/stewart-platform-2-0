@@ -21,6 +21,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+SELECTED_BY = ("*.py",)  # every module: source/affected.py selects this for any Python change
 PACKAGES = ("balance", "bench", "catching", "design", "host", "mech", "source", "space", "twin")
 NOT_PACKAGES = ("tests",)  # tracked .py files outside PACKAGES: pytest's own
 
