@@ -54,10 +54,11 @@ from .firmware import QUIET
 from .firmware import TICK as FW_TICK
 from .host import Follow, Host
 from .machine import DRIFT, READ_HZ, RPM_MAX, XTAL, SimMachine, machine_clocks, wired
+from .rate import RATE as HOST_RATE
 from .runner import Runner
 
 OUT = ASSETS / "delivery.json"
-RATE = 800  # the host's tick (host/live.py)
+RATE = round(HOST_RATE)  # the host's tick (host/rate.py), integral as delivery.json has always had it
 PHASES = 16
 SEEDS = (1, 2, 3)  # the drives' clock draws (machine_clocks); the live tests hold out 4
 SECONDS = 2.5

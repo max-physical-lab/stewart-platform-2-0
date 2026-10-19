@@ -4,6 +4,7 @@
 // Clear (stall trips). Which ones a state takes is the firmware's rule
 // (can(), host/fwpower.py); the host refuses the rest anyway.
 // While the machine is not on, no mode drives it: the mode pills wait.
+import { words } from './hostwords.js';
 import { button, el, note } from './ui.js';
 
 export const CAN = {
@@ -22,11 +23,11 @@ export function powerView(p) {
     case 'off': return tripped(p) ? { text: 'off', tone: 'hot', say: 'drives disabled; a leg is still tripped: Clear it, then Enable' }
       : { text: 'off', tone: 'cool', say: 'drives disabled: the platform rests where it fell. Enable holds it there, then pick a mode' };
     case 'enabling': return { text: 'enabling', tone: 'hot', say: 'each drive: zero here, enable, hold here' };
-    case 'on': return { text: 'on', tone: 'fine', say: 'the host drives it: 800 Hz crank angles' };
+    case 'on': return { text: 'on', tone: 'fine', say: `the host drives it: ${words.f5Hz} Hz crank angles` };
     case 'stopped': return { text: 'stopped', tone: 'hot',
       say: 'braked and holding (F7). Enable resumes from here; Release lets it down' };
     case 'clearing': return { text: 'clearing', tone: 'hot',
-      say: 'the tripped drive re-enables itself 1.4 s after 0x3D, then is zeroed where it stands (or disabled again, from off)' };
+      say: `the tripped drive re-enables itself ${words.clearWait.toFixed(1)} s after 0x3D, then is zeroed where it stands (or disabled again, from off)` };
     case 'fault': return { text: 'fault', tone: 'alarm',
       say: `${p.fault ?? 'fault'}; the other legs hold. Clear a stall trip, or Release (then Enable)` };
     default: return { text: p.state, tone: 'alarm', say: 'unknown state' };
@@ -76,7 +77,7 @@ export function powerCard(desk, send) {
       const clear = !!p && can('clear', p); // a tripped drive: the first button clears it
       enable.textContent = clear ? 'Clear' : 'Enable';
       enable.dataset.action = clear ? 'clear' : 'enable';
-      enable.title = clear ? 'clear a stall trip (0x3D): the drive re-enables in 1.4 s'
+      enable.title = clear ? `clear a stall trip (0x3D): the drive re-enables in ${words.clearWait.toFixed(1)} s`
         : 'zero each drive where it stands, enable it, hold there';
       enable.disabled = !p || !can(enable.dataset.action, p);
       enable.classList.toggle('primary', !enable.disabled);

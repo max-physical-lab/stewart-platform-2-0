@@ -167,7 +167,9 @@ def test_responses_are_sampled_on_the_simulated_clock(rig_json):
     assert out[0] == out[1] and out[0]["peakT"] < 0.012 and out[0]["inSpace"] is True
 
 
-def test_undisturb_takes_every_load_off_and_a_rebuilt_machine_drops_the_old(live):
+def test_undisturb_takes_every_load_off_and_a_rebuilt_machine_drops_the_old(rig_json):
+    live = Live(rig_json, lambda m: None, powered=True, seed=5)  # its own: its sim reset leaves the machine off the stable home the shared one's tests start from (audit A67)
+    live.runner.advance(0.3)
     p = live.plant
     live._apply({"type": "sim", "action": "disturb", "kind": "weight", "mass": 0.2, "at": [50, 0]})
     for _ in range(70):  # the weight's event pushed out of the list

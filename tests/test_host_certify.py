@@ -142,14 +142,16 @@ def test_inside_the_space_go_is_certified_at_once_in_the_background_too(rig_json
 def test_a_paused_session_parks_its_walk_in_the_worker(rig_json):
     s = Live(rig_json, lambda m: None, seed=0, background=True)
     g = s.certifier.worker.gate
-    assert g.is_set()
-    s.gate.pause(True)  # the user's Pause (host/gate.py): the worker holds at its walk's next sample
-    assert not g.is_set()
-    s.gate.pause(False)
-    assert g.is_set()
-    s.gate.watch(False)  # nobody watching: parked too
-    assert not g.is_set()
-    s.stop()  # a stopping session opens it for good: whatever waits sees it
+    try:
+        assert g.is_set()
+        s.gate.pause(True)  # the user's Pause (host/gate.py): the worker holds at its walk's next sample
+        assert not g.is_set()
+        s.gate.pause(False)
+        assert g.is_set()
+        s.gate.watch(False)  # nobody watching: parked too
+        assert not g.is_set()
+    finally:
+        s.stop()  # a stopping session opens it for good, even after a failed assert (the worker is the process's: later tests wait on it)
     assert g.is_set()
 
 
