@@ -61,7 +61,7 @@ def lower(msg: dict) -> dict:
         if on == "ball":
             raise ValueError("disturb: no periodic load on the ball")
         name = "chirp" if "f1" in ex else "sine"
-        out = {"kind": name}
+        out: dict = {"kind": name}
     else:
         name = RECIPE[prof]
         out = {"kind": name}
@@ -70,7 +70,7 @@ def lower(msg: dict) -> dict:
             ex = {k: v for k, v in ex.items() if k not in ("T", "rise")}
         elif prof == "hold" and on == "base":
             raise ValueError("disturb: the table's hold needs a duration T (it would travel without end)")
-    out["on"] = on if on != "ball" else "ball"
+    out["on"] = on
     if "size" in ex:
         out["size"] = ex["size"]
     for k in PASS:
