@@ -11,8 +11,8 @@ const RED = '#ff2d2d', AMBER = '#ffb020';
 export async function ask(what, body, { timeout, signal = timeout ? AbortSignal.timeout(timeout) : undefined } = {}) {
   const r = await fetch(`./api/${what}`, body === undefined ? { signal }
     : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
-  const out = await r.json().catch((e) => {
-    if (e.name === 'AbortError' || e.name === 'TimeoutError') throw e; // given up while the body came: no answer
+  const out = await r.json().catch((e) => { // an answer that cannot be read is none (never a refusal)
+    if (r.ok) throw e;
     return { error: `HTTP ${r.status} (is the page served by \`npm run serve\`?)` };
   });
   if (!r.ok) throw new Error(out.error ?? `HTTP ${r.status}`);

@@ -2,36 +2,22 @@
 // with the platform (plate, mounts, legs; not the frame or the gearbox
 // internals), one see-through material in the --stage-ghost token color, no
 // shadows. The real model shows where the simulated platform is; the ghost
-// shows where it is told to go. No IK here (CLAUDE.md rule 6): the legs are
-// always the host's joints, the forward chain composed (kin/placement.js).
+// shows where it is told to go. A pure renderer: what to show is decided
+// elsewhere, and there is no IK here (CLAUDE.md rule 6).
+//   show({plate, legs}): the plate and its bolted mounts at a pose
+//     (placement.js bolted: a function of the pose alone), the legs (crank …
+//     fork) on the host's joints, or none (null). The Target sliders' ghost
+//     (control/target.js decides what: the legs the host answered, or the
+//     last that closed while a sure pose is being asked, or none).
 //   place(pose, joints): the host's target with its joints (frames'
-//     host.targetJoints, a run's setpoint_joints): all of it at once.
-//   setPose(pose, sure): the Target sliders' pose while dragged. The plate and
-//     its bolted mounts at once (placement.js bolted: a function of the pose,
-//     drawn in the next frame); the legs (crank … fork) when the host answers
-//     (POST /api/place, host/place.py, walked from the last answer; paced by
-//     pace.js: ≤ 30 Hz, the latest wins, an answer older than one drawn
-//     dropped). Until then the legs stay at the last answer if the pose is
-//     sure (pose.js: inside the dragged slider's fresh wall, so the host
-//     will close it) or the host's own target (adopted): they trail the
-//     plate by one answer; else they hide: a plate without legs is a pose
-//     nobody has closed yet. A refused pose puts the plate back on the
-//     target (the newest pose sure or closed: pose.js keeps it there), and
-//     it stays there while later poses are unsure and unanswered (dragging
-//     on past the reach does not flicker it); an answer that closes, or a
-//     sure pose, moves it again. Resolves the host's
-//     answer for this pose ({ok, joints, failed, why}), null if a later pose
-//     or place() overtook it before it was answered.
+//     host.targetJoints, a run's setpoint_joints); the same again draws nothing.
 // One mesh per rigid body (the plate, each leg's crank … mount: 37 draw calls
 // instead of 145), since the parts of a body share one placement (checked
 // when the ghost is built).
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ask } from '../inspect.js';
 import { bolted, chain, jointState } from '../kin/placement.js';
-import { makePacer } from './pace.js';
 
 const OPACITY = 0.28;
-const TIMEOUT_MS = 5000; // a question (both its tries) the host has not answered by then is given up (the pacer goes on)
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 export function makeGhost(app) {
@@ -91,90 +77,22 @@ export function makeGhost(app) {
   }));
   const same = (a, b) => !!a && b.length === a.length && b.every((x, k) => x === a[k]);
 
-  // the slider poses: q = {n, pose, sure, trail, ok (the host's verdict, once answered), done(answer | null)}
-  let latest = null, n = 0;
-  let lastOk = null; // {pose, joints, n}: the newest answer that closes (the next question's `from`)
-  let kept = null; // {pose, n}: the newest pose sure or closed: the target (pose.js good) the ghost goes back to
-  let held = false; // the latest pose was refused: the ghost is back on kept until a pose is sure or closes
-  const newer = (q, than) => !than || q.n > than.n;
-  const settle = (q, a) => { q.ok ??= a ? a.ok : undefined; q.done(a); };
-  // held: the legs are the target's if it has closed, trail it while it is asked again, else hide
-  const legsShown = () => {
-    legs.visible = !latest || (held ? !newer(kept, lastOk) || kept.ok === undefined : (latest.ok ?? latest.trail));
-  };
-  // From the last answer (its branch); if that way fails, from pose 0 (as rig.js and the host's report).
-  async function question(q) {
-    const from = lastOk && { pose: lastOk.pose, joints: lastOk.joints }, signal = AbortSignal.timeout(TIMEOUT_MS); // one deadline
-    const first = await ask('place', from ? { pose: q.pose, from } : { pose: q.pose }, { signal });
-    if (first.ok || !from) return first;
-    const again = await ask('place', { pose: q.pose }, { signal });
-    return again.ok ? again : first;
-  }
-  // The latest pose refused or unanswered: the plate back on the target (kept), held there. A target
-  // taken as sure but never asked (the pacer replaced it) is asked once more for its legs (until then
-  // they trail, as a sure pose's do).
-  function back(q) {
-    if (kept === q) kept = lastOk; // a sure pose the host refused after all: pose.js goes back to the last closed
-    if (!kept) return;
-    held = true;
-    drawPlate(kept.pose);
-    if (newer(kept, lastOk) && !kept.again) {
-      kept.again = true;
-      latest = kept;
-      pacer.want(kept);
-    }
-  }
-  const pacer = makePacer(question, (a, q) => {
-    if (a.ok) {
-      lastOk = { pose: q.pose, joints: a.joints, n: q.n };
-      if (newer(q, kept)) kept = q;
-      drawLegs(a.joints);
-      if (held) drawPlate(q.pose); // a closed pose, whole
-      if (q === latest) held = false;
-    } else if (q === latest && !held) back(q); // refused: back on the target (pose.js keeps it)
-    settle(q, a);
-    legsShown();
+  function show({ plate, legs: joints }) {
+    placed = null;
+    drawPlate(plate);
+    if (joints) drawLegs(joints);
+    legs.visible = !!joints;
     v.render();
-  }, { onDrop: (q) => settle(q, null), onError: (e, q) => {
-    console.warn(`ghost: /api/place: ${e.message}`);
-    if (q !== latest) { settle(q, null); return; }
-    if (!held) back(q === kept ? null : q); // no answer is no refusal: a sure target stays
-    settle(q, { ok: false, failed: [], why: null, error: e.name === 'TimeoutError' ? 'no answer in time' : e.message });
-    legsShown();
-    v.render();
-  } });
-
-  // trail: the legs may trail the plate until the answer (a sure pose; or the host's own target, adopted)
-  function setPose(pose, sure = false, trail = sure) {
-    if (latest && same(latest.pose, pose) && (latest.sure || !sure)) return latest.answer; // the same pose again: nothing
-    let done;
-    const q = { n: ++n, pose: [...pose], sure, trail, answer: new Promise((r) => { done = r; }) };
-    q.done = done;
-    latest = q;
-    if (sure) kept = q;
-    if (trail) held = false;
-    if (!held) drawPlate(q.pose); // held: further poses past the reach do not flicker it, their answers move it
-    legsShown();
-    v.render();
-    pacer.want(q);
-    return q.answer;
   }
-
   // The host's target with its joints (6×6 rad; null: it does not close, the
   // ghost stays). Every frame of a still target sends the same: nothing redrawn.
+  let placed = null;
   function place(pose, joints) {
-    if (!joints || (!latest && same(lastOk?.pose, pose) && joints.every((q, i) => same(lastOk.joints[i], q)))) return;
-    pacer.drop(); // a slider answer still out is not drawn over it
-    latest = null;
-    held = false;
-    lastOk = { pose: [...pose], joints, n: ++n };
-    kept = lastOk;
-    drawPlate(pose);
-    drawLegs(joints);
-    legsShown();
-    v.render();
+    if (!joints || (placed && same(placed.pose, pose) && joints.every((q, i) => same(placed.joints[i], q)))) return;
+    show({ plate: pose, legs: joints });
+    placed = { pose: [...pose], joints };
   }
 
-  const show = (on) => { root.visible = on; v.render(); };
-  return { setPose, place, show, visible: () => root.visible };
+  const visible = (on) => { root.visible = on; v.render(); };
+  return { show, place, visible, shown: () => root.visible };
 }

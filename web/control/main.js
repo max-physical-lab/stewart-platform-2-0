@@ -27,6 +27,7 @@ import { frameIn, orbit } from './camera.js';
 import { makeCatch } from './catch/view.js';
 import { makeFeed } from './chart/timechart.js';
 import { makeGhost } from './ghost.js';
+import { ask } from '../inspect.js';
 import { inspectPanel } from './inspect.js';
 import { makeLink } from './link.js';
 import { movePanel } from './move.js';
@@ -90,7 +91,7 @@ function build(app, link, first) {
     getTarget: () => pose.pose(), check: () => inspect.check() });
   pose = posePanel(desk, {
     home: first.home, extent: first.space,
-    drive: (p, sure, trail) => ghost.setPose(p, sure, trail),
+    host: (body, signal) => ask('place', body, { signal }), show: (v) => ghost.show(v), // target.js decides, the ghost draws
     onPose: (p, { adopted }) => { inspect.onPose(); if (mode === 'stream' && !adopted) stream(p); },
     onSettle: () => { if (slider(mode)) inspect.onSettle(); }, // a decision that lands after the mode left: no check
     onAsk: (p, box) => { if (slider(mode) && link.up()) link.send({ type: 'ranges', pose: p, box }); }, // band.js
@@ -130,10 +131,12 @@ function build(app, link, first) {
     if (send) link.send({ type: 'mode', mode: m });
     if (slider(m)) {
       pose.hint(m === 'stream' ? 'streamed live' : 'then Go');
-      pose.redraw(); // the target (sure or closed already) on the ghost and the sliders
+      pose.redraw(); // the target on the ghost and the sliders, its walls asked
       adopt.enter(m); // the host's target, from its first frame in m: nothing sent
-      pose.ask(); // the sliders' walls at the target
-    } else adopt.drop();
+    } else {
+      pose.idle(); // the ghost is the host's target (frames): no slider question drawn over it
+      adopt.drop();
+    }
   }
 
   bar = makeBar({
@@ -141,7 +144,7 @@ function build(app, link, first) {
       ['script', 'Script', 'a scripted trajectory', 'Manual'], ['move', 'Move', 'set a target, then Go', 'Manual'],
       ['stream', 'Stream', 'sliders streamed live (800 Hz)', 'Manual']],
     onMode: setMode,
-    onGhost: (on) => ghost.show(on && powered),
+    onGhost: (on) => ghost.visible(on && powered),
     onRate: (k) => link.sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button,
   });
@@ -181,7 +184,7 @@ function build(app, link, first) {
       const host = f.host, m = modeAsked.see(host.certifying?.mode ?? host.mode);
       power.frame(host.power);
       const on = !host.power || host.power.state === 'on'; // off: no target to show, nothing to drive
-      if (on !== powered) { powered = on; ghost.show(on && bar.ghost()); }
+      if (on !== powered) { powered = on; ghost.visible(on && bar.ghost()); }
       bar.lock(!on);
       if (MODES.includes(m) && m !== mode) { bar.show(m); setMode(m, false); }
       if (f.sim) {

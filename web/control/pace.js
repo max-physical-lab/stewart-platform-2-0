@@ -7,8 +7,8 @@
 // bound) to its answer. Every question wanted ends in exactly one of
 // onAnswer, onError or onDrop (replaced before it was asked, dropped, or its
 // answer stale), so a caller waiting on one is always told. Used by the
-// control page's ghost (ghost.js: the legs while a Target slider is dragged)
-// and its latency study (ghostlat.js). Pure: the question, the clock and the
+// ghost's latency study (ghostlat.js: several questions in flight; the page
+// itself asks one at a time, control/target.js). Pure: the question, the clock and the
 // timer are injected (tests/pace.test.mjs).
 export const GAP_MS = 1000 / 30;
 export const MAX_OUT = 4;
