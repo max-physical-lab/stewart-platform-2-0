@@ -113,10 +113,20 @@ class Playout:
         return q2 + d12 * (h - t2) + c * (h - t2) * (h - t1), d12 + c * (2 * h - t1 - t2)
 
 
+FIT = frozenset(("phase", "period", "last", "locked"))  # Tick's fields host/fwkernel.py hands the kernel
+
+
 class Tick:
+    v = 0  # bumped by every write of the fit (phase, period, last, locked): host/fwkernel.py _elig's copy is current
+
     def __init__(self, period: float):
         self.nominal = period
         self.reset()
+
+    def __setattr__(self, k: str, x) -> None:
+        object.__setattr__(self, k, x)
+        if k in FIT:
+            object.__setattr__(self, "v", self.v + 1)
 
     def reset(self) -> None:
         self.phase, self.period = math.nan, self.nominal  # a tick's time (the anchor), the period

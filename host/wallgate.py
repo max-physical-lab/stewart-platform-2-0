@@ -265,4 +265,5 @@ class WallGate:
             self.proc.join(timeout=2)
             if self.proc.is_alive():
                 self.proc.terminate()
+                self.proc.join(timeout=5)  # reaped, not left "started" for the next active_children()
             self.proc = self.conn = None

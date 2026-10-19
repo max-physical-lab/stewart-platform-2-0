@@ -94,16 +94,28 @@ def pytest_xdist_auto_num_workers(config) -> int:
 
 
 @pytest.fixture(autouse=True)
-def _no_session_left_running():
+def _no_session_left_running(monkeypatch):
     """A live session (host/live.py) a test started is stopped by its end: one
     left running steps a plant under every later test (balance/stepcost.py
-    counts every thread's steps). Fails the test that left it."""
+    counts every thread's steps). Fails the test that left it. (The thread holds its Live
+    weakly, host/clock.py thread: the sessions are found by watching Live.__init__.)"""
+    import sys  # noqa: PLC0415
+    import weakref  # noqa: PLC0415
+
+    made: list = []
+    if (mod := sys.modules.get("host.live")) is not None:  # a test that never imports it needs no watch
+        init = mod.Live.__init__
+
+        def tracked(self, *a, **k):
+            made.append(weakref.ref(self))
+            init(self, *a, **k)
+        monkeypatch.setattr(mod.Live, "__init__", tracked)
     yield
     deadline = time.monotonic() + 5  # a server's shutdown may still be stopping it
     while (left := [t for t in threading.enumerate() if t.name == "live"]) and time.monotonic() < deadline:
         time.sleep(0.05)
-    for t in left:  # stopped here, or every later test fails with this one (Thread._args: private, gone once it ends)
-        if live := (getattr(t, "_args", None) or (None,))[0]:
+    for ref in made:  # stopped here, or every later test fails with this one
+        if (live := ref()) is not None and live.thread.is_alive():
             live._stop.set()
     assert not left, f"{len(left)} live session thread(s) left running"
 
