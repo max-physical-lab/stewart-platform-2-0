@@ -12,7 +12,7 @@ set -eu
 t0=$(date +%s)
 SUDO=${SUDO-sudo}
 $SUDO env DEBIAN_FRONTEND=noninteractive apt-get update -qq
-$SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends build-essential git curl ca-certificates xz-utils \
+$SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends build-essential git curl ca-certificates xz-utils zstd \
   libgl1 libglu1-mesa libegl1 libxrender1 libxext6 libx11-6 >/dev/null
 curl -fsSL "https://nodejs.org/dist/${NODE_VERSION:?}/node-${NODE_VERSION}-linux-arm64.tar.xz" \
   | $SUDO tar -xJ -C /usr/local --strip-components=1 --exclude='*.md' --exclude=LICENSE

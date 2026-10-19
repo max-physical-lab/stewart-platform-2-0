@@ -45,6 +45,15 @@
 #   sh tools/lane.sh 1 uv run python diag.py
 #   sh tools/lane.sh -m 2 1 uv run python big.py   # a process known to hold 2 GB
 set -u
+# A worktree's copy of this script is whatever its branch was cut with: 2026-10-20 sessions in old worktrees ran
+# their stale lane.sh (old forward, no upload lock) beside the fixed one. Hand over to the main checkout's copy
+# (and so its lane-remote.sh / cloud-ship.sh) when that differs from this one. The caller's $PWD, and with it the
+# checkout detection and the forwarded tree, stay the caller's. Not on the box (its lane.sh is shipped there);
+# SP2_LANE_MAIN is set by the hand-over itself (no loop) and by the lane's own tests, which run this very file.
+_main=$HOME/project/stewart-platform-2-0/tools/lane.sh
+if [ -z "${SP2_LANE_MAIN:-}" ] && [ -z "${SP2_ON_BOX:-}" ] && [ -f "$_main" ] && ! cmp -s "$_main" "$0"; then
+  SP2_LANE_MAIN=1 exec sh "$_main" "$@"
+fi
 . "$(dirname "$0")/plat.sh"  # ncpu, memgb: one spelling on Darwin and Linux (shipped beside lane.sh on the box)
 usage() { echo "usage: sh tools/lane.sh [-m GB] <processes ≥ 1> <command …>  (a && b: sh -c 'a && b')" >&2; exit 2; }
 if [ -z "${SP2_LANE_SLOTS:-}" ]; then

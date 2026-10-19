@@ -6,10 +6,11 @@
 #   man.<id>             the caller's manifest, "<sha256>  <path>" a line (path relative to the checkout)
 #   <ah>                 an asset set: hardlinks into objects/ at the manifest's paths
 # Verbs:
-#   need <id>        stdin: the manifest. Prints the shas objects/ lacks, one a line (no output: nothing to send).
-#   put <id> <ah>    stdin: a tar of files (their manifest paths). Verified by sha256, moved into objects/, then build.
+#   need <id>        stdin: the manifest. Prints "#zstd" when the box has zstd, then the shas objects/ lacks, one a line.
+#   put <id> <ah> <z>  stdin: a tar of files (their manifest paths), compressed by z = zstd | gzip | none. Verified by sha256, moved into objects/, then build.
 #   build <id> <ah>  assemble assets/<ah> from objects/ by the manifest (rename into place when whole).
 #   clean <id> <ah>  remove what an interrupted put left.
+#   prune <id>       a restarted box: keep the 3 newest asset sets, drop the objects no set links any more.
 # Hardlinks: a job's `cp -a assets/<ah>/. jobs/<id>/` copies content, so jobs never write into the store.
 cd "$HOME" || exit 1
 verb=$1 id=$2 ah=${3:-}
@@ -31,11 +32,12 @@ build() {
 case $verb in
   need)
     cat > "$man"
+    ! command -v zstd >/dev/null 2>&1 || echo "#zstd"
     while IFS= read -r line; do s=${line%% *}; [ -e "assets/objects/$s" ] || echo "$s"; done < "$man" | sort -u ;;
   put)
     up=assets/up.$id
     rm -rf "$up"; mkdir -p "$up"
-    tar -C "$up" -xf - || { rm -rf "$up"; exit 1; }
+    case ${4:-none} in zstd) zstd -dc ;; gzip) gzip -dc ;; *) cat ;; esac | tar -C "$up" -xf - || { rm -rf "$up"; exit 1; }
     while IFS= read -r line; do
       s=${line%% *} p=${line#*  }
       [ ! -e "assets/objects/$s" ] || continue
@@ -46,5 +48,8 @@ case $verb in
     rm -rf "$up"
     build ;;
   build) build ;;
+  prune)
+    ls -dt assets/????????????????  2>/dev/null | grep -E "^assets/[0-9a-f]{16}$" | tail -n +4 | xargs rm -rf
+    find assets/objects -type f -links 1 -delete 2>/dev/null; rm -rf assets/up.* assets/*.new.* ;;
   clean) rm -rf "assets/up.$id" "assets/$ah.new.$id" "$man" ;;
 esac

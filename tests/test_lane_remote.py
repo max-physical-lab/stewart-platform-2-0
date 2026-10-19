@@ -58,7 +58,7 @@ def test_a_small_ledger_passes(tmp_path):
     (state / "ledger").write_text(f"i-old {now - 600} {now - 60} {now}\n")
     r = subprocess.run(["bash", "-c", f'. "{ROOT}/tools/cloud-lib.sh"; cloud_budget_ok && cloud_spent'],
                        capture_output=True, text=True, env={**os.environ, "SP2_CLOUD_STATE": str(state)})
-    assert r.returncode == 0 and float(r.stdout) < 0.2
+    assert r.returncode == 0 and float(r.stdout) < 0.4  # 9 min of box + the flat $0.18 disk line
 
 
 def lib(tmp: Path, script: str) -> subprocess.CompletedProcess:

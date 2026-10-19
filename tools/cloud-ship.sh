@@ -85,9 +85,12 @@ store_() { ssh_ "$box" 9>&- "sh -c $(q "$(cat "$here/cloud-store.sh")") store $1
 # saturated uplink kept a tar trickling for 2.6 h and the box idle at full price) and says so on the
 # caller's stderr; the ship then fails and lane-remote exits 69 instead of waiting.
 _cloud_ship_assets() {
-  local ah=$1 id=$2 pidf=$tmp/ship-ssh.pid st total
+  local ah=$1 id=$2 pidf=$tmp/ship-ssh.pid st total z
   total=$(wc -l < "$tmp/manifest" | tr -d ' ')
   store_ need "$id" "$ah" < "$tmp/manifest" > "$tmp/missing" || return 1
+  # compression of the delta: zstd when both ends have it (the box says "#zstd"; SP2_SHIP_ZSTD=0 opts out), else gzip -1
+  z=gzip; { [ "$(head -1 "$tmp/missing")" = "#zstd" ] && command -v zstd >/dev/null 2>&1 && [ "${SP2_SHIP_ZSTD:-1}" = 1 ]; } && z=zstd
+  sed -i.bak '/^#/d' "$tmp/missing"; rm -f "$tmp/missing.bak"
   # one path a missing sha ("<sha>  <path>": the path starts at column 67)
   awk 'NR == FNR { m[$1] = 1; next } ($1 in m) && !s[$1]++ { print substr($0, 67) }' "$tmp/missing" "$tmp/manifest" > "$tmp/send"
   if [ ! -s "$tmp/send" ]; then
@@ -96,10 +99,10 @@ _cloud_ship_assets() {
   fi
   echo "$tool: build products $ah: $(wc -l < "$tmp/send" | tr -d ' ') of $total files are new to the box ($(cd "$top" && tr '\n' '\0' < "$tmp/send" | xargs -0 du -ch | tail -1 | cut -f1))" >&2
   # (bash 3.2 on Darwin has no $BASHPID: `sh -c 'echo $PPID'` is this pipeline subshell's pid, the one ssh_ runs under)
-  COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - -T "$tmp/send" | perl "$here/ship-watch.pl" "$ah" "$pidf" 2>&"${SHIP_MSG_FD:-2}" \
-    | { sh -c 'echo $PPID' > "$pidf"; store_ put "$id" "$ah"; }
+  COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - -T "$tmp/send" | { if [ $z = zstd ]; then zstd -q -3 -T0; else gzip -1; fi; } | perl "$here/ship-watch.pl" "$ah" "$pidf" 2>&"${SHIP_MSG_FD:-2}" \
+    | { sh -c 'echo $PPID' > "$pidf"; store_ put "$id" "$ah" $z; }
   st=("${PIPESTATUS[@]}")
-  [ "${st[*]}" = "0 0 0" ] && return 0
+  [ "${st[*]}" = "0 0 0 0" ] && return 0
   store_ clean "$id" "$ah" < /dev/null 2> /dev/null || :
   return 1
 }
