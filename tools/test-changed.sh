@@ -64,6 +64,16 @@ wait $node || nd=$?
 rm -f "$log"
 if [ -n "$rpid" ]; then
   wait $rpid || rpy=$?
+  if [ $rpy -eq 69 ]; then  # tools/cloud-run.sh's "no box": no key, AWS down, boot, door or ship failed. The gate does not fail on that
+    tail -n 3 "$rlog" >&2
+    echo "test:changed: the cloud box was not available; the unpinned files run here" >&2
+    rm -f "$rlog"; rlog=$(mktemp); rpy=0
+    rw=1; [ "$rn" -le 3 ] || rw=2
+    rlane=; SP2_LOCAL=1 uv run python -m source.affected --heavy $rfiles && rlane="sh tools/lane.sh $rw"
+    export SP2_LOCAL=1
+    if [ "$rn" -gt 3 ]; then $rlane uv run pytest -q -m 'not slow and not pinned' -n 2 --dist worksteal $rfiles >"$rlog" 2>&1 || rpy=$?
+    else $rlane uv run pytest -q -m 'not slow and not pinned' $rfiles >"$rlog" 2>&1 || rpy=$?; fi
+  fi
   [ $rpy -eq 0 ] && tail -n 3 "$rlog" || cat "$rlog"
   rm -f "$rlog"
   [ $rpy -ne 5 ] || rpy=0
