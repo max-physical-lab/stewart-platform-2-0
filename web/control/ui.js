@@ -31,10 +31,11 @@ export const buttons = (...bs) => el('div', { class: 'buttons' }, ...bs);
 // soft) | band(null): the wall the value stays inside (band.js: clamped while
 // dragging or typing, the track painted: hatched past it, amber near it);
 // stale(on): the band shown is for another target (dimmed until a new one).
+// span(min, max): the track's ends anew (the value clamped into them).
 export function slider({ label, unit, min, max, step, value = 0, onInput, onChange }) {
   const range = el('input', { type: 'range', min, max, step, value });
   const num = el('input', { type: 'number', min, max, step, value, title: unit });
-  let cur = +value, wall = null; // the value in effect; its band
+  let cur = +value, wall = null, soft = 0; // the value in effect; its band and soft zone
   const set = (x) => { cur = x; range.value = x; num.value = x; };
   const take = (x) => { // a value the user asked for, kept inside the wall
     const y = clamp(x, wall);
@@ -52,12 +53,20 @@ export function slider({ label, unit, min, max, step, value = 0, onInput, onChan
   num.addEventListener('change', () => { num.value = cur; onChange?.(cur); });
   const root = el('div', { class: 'row' }, el('label', { title: unit }, label), range, num);
   return { root, set, get: () => cur,
-    band(b, soft = 0) {
+    band(b, s = 0) {
       wall = b;
+      soft = s;
       range.classList.toggle('banded', !!b);
       range.classList.remove('stale');
       if (b) range.style.setProperty('--band-bg', background(b, min, max, soft));
       else range.style.removeProperty('--band-bg');
+    },
+    span(lo, hi) {
+      min = lo;
+      max = hi;
+      for (const e of [range, num]) { e.min = lo; e.max = hi; }
+      set(Math.min(hi, Math.max(lo, cur)));
+      if (wall) range.style.setProperty('--band-bg', background(wall, min, max, soft));
     },
     stale: (on) => range.classList.toggle('stale', on && !!wall) };
 }
