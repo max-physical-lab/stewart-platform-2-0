@@ -27,6 +27,8 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+addopts = "-m 'not slow'"  # the default tier; npm test (the whole suite) passes -m ''
+markers = ["slow: a test the durations profile puts far above the rest; only the whole suite runs it (npm test)"]
 
 [tool.uv]
 default-groups = ["dev", "bench"]

@@ -5,7 +5,9 @@ Bit for bit the numpy pass it replaced (tests/test_catching_nbmeet.py): the
 same operations in the same order, no fastmath (no FMA contraction, no
 reassociation); T**3..5 through libm pow (numpy's power for those exponents),
 np.interp's formula and branches (`interp`: fused multiply-add, as Apple clang
-compiles numpy's C; numpy's ufuncs are single operations, unfused). The early exit only skips work:
+compiles numpy's C for arm64; numpy's ufuncs are single operations, unfused).
+The FMA match is the arm64 (macOS) numpy wheel's: another build may not fuse
+(tests/test_catching_nbmeet.py says so at once). The early exit only skips work:
 a candidate that breaks one limit is not ok whatever the others read. The
 peak acceleration is that of the ok candidates (try_dock's order and report).
 """
@@ -105,30 +107,23 @@ def _ok(t_s, z0, v0, a0, T, T3, T4, T5, da, zk, vk, tk, v, t, zb, vb, dock, lead
     return True, pk
 
 
-@njit()
-def meet(t_s, z0, v0, a0, t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, vg,
-         t_min, t_max, a_plan, z_min, strike_t, g, first=False):
-    """-> (k (K,) candidate indices, ok (F, K), end v (F, K), peak |acc| (F, K), NaN where not ok).
-    dock: F = 1, ends at the ball's v and −g; else ends at −fr·V(z) and acc 0 after a cruise of `lead`.
-    ease_a: the dock's ease to rest (NaN: none). first: each row only up to its first ok candidate (the
-    later ones read False, their end v unset: try_touch takes each speed's earliest contact)."""
+@njit(inline="always")
+def _fill(t_s, z0, v0, a0, t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, vg, t_min, t_max, a_plan, z_min, strike_t,
+          g, first, k, ok, v1, peak, done):
+    """`meet` into buffers k (≥ K), ok, v1, peak (F, ≥ K), done (F,) -> K (their first K columns written)."""
     i0 = np.searchsorted(t, t_s + t_min + lead - 1e-9)  # t increases: the window [lo, hi] is a run of it
     i1 = np.searchsorted(t, t_s + t_max + lead + 1e-9, side="right")
-    K = 0
-    for i in range(i0, i1):
-        K += vb[i] <= 0
-    k = np.empty(K, np.int64)
     K = 0
     for i in range(i0, i1):
         if vb[i] <= 0:
             k[K] = i
             K += 1
-    F = 1 if dock else fr.shape[0]
-    ok = np.zeros((F, K), np.bool_)
-    v1 = np.empty((F, K))
-    peak = np.full((F, K), np.nan)
+    F = ok.shape[0]
+    ok[:, :K] = False
+    v1[:, :K] = np.nan
+    peak[:, :K] = np.nan
     da = (-g if dock else 0.0) - a0
-    done = np.zeros(F, np.bool_)
+    done[:] = False
     left = F
     for i in range(K):
         if left == 0:
@@ -154,18 +149,35 @@ def meet(t_s, z0, v0, a0, t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, vg,
                 if first:
                     done[f] = True
                     left -= 1
-    return k, ok, v1, peak
+    return K
+
+
+@njit()
+def meet(t_s, z0, v0, a0, t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, vg,
+         t_min, t_max, a_plan, z_min, strike_t, g, first=False):
+    """-> (k (K,) candidate indices, ok (F, K), end v (F, K), peak |acc| (F, K), NaN where not ok).
+    dock: F = 1, ends at the ball's v and −g; else ends at −fr·V(z) and acc 0 after a cruise of `lead`.
+    ease_a: the dock's ease to rest (NaN: none). first: each row only up to its first ok candidate (the
+    later ones read False and their end v NaN: try_touch takes each speed's earliest contact)."""
+    F, n = (1 if dock else fr.shape[0]), t.shape[0]
+    k, ok, v1, peak = np.empty(n, np.int64), np.empty((F, n), np.bool_), np.empty((F, n)), np.empty((F, n))
+    K = _fill(t_s, z0, v0, a0, t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, vg, t_min, t_max, a_plan, z_min,
+              strike_t, g, first, k, ok, v1, peak, np.empty(F, np.bool_))
+    return k[:K].copy(), ok[:, :K].copy(), v1[:, :K].copy(), peak[:, :K].copy()
 
 
 @njit()
 def scan(ts, zs, vs, accs, j0, t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, vg, t_min, t_max, a_plan, z_min,
          strike_t, g, first):
     """The first start j ≥ j0 (times ts, states zs, vs, accs) with an ok candidate -> (j, meet's k, ok, end v, peak);
-    j −1: none. Each start's check is `meet`'s (the planners' loops over starts, without a Python call per start)."""
+    j −1: none. Each start's check is `meet`'s (the planners' loops over starts, without a Python call per start),
+    into one set of buffers."""
+    F, n = (1 if dock else fr.shape[0]), t.shape[0]
+    k, ok, v1, peak = np.empty(n, np.int64), np.empty((F, n), np.bool_), np.empty((F, n)), np.empty((F, n))
+    done = np.empty(F, np.bool_)
     for j in range(j0, ts.shape[0]):
-        k, ok, v1, peak = meet(ts[j], zs[j], vs[j], accs[j], t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, vg,
-                               t_min, t_max, a_plan, z_min, strike_t, g, first)
-        if ok.any():
-            return j, k, ok, v1, peak
-    F = 1 if dock else fr.shape[0]
+        K = _fill(ts[j], zs[j], vs[j], accs[j], t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, vg, t_min, t_max,
+                  a_plan, z_min, strike_t, g, first, k, ok, v1, peak, done)
+        if ok[:, :K].any():
+            return j, k[:K].copy(), ok[:, :K].copy(), v1[:, :K].copy(), peak[:, :K].copy()
     return -1, np.empty(0, np.int64), np.zeros((F, 0), np.bool_), np.empty((F, 0)), np.empty((F, 0))
