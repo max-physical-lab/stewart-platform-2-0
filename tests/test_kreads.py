@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 
+from balance import f5slots as S
 from host.live import Live
 from tests.test_live_parity import STEPS
 
@@ -21,7 +22,7 @@ def _state(s) -> dict:
                     dv.heard, dv.dropped, dv.served, dv.n) for dv in p.drives]
     if fw.banked:
         fw._kernel()  # the kernel's copies of each fit (DF PHASE … LAST, DI FITV) as its next run takes them (_elig)
-    d["fw"] = (fw.state, tuple(fw.drives), fw.fault, fw.wake, fw.DF.tobytes(), fw.DI.tobytes(), fw.target.tobytes(),
+    d["fw"] = (fw.state, tuple(fw.drives), fw.fault, fw.wake, fw.DF.tobytes(), np.delete(fw.DI, S.KASK, axis=1).tobytes(), fw.target.tobytes(),
                fw.WR.tobytes(), fw.BI.tobytes())
     d["ticks"] = [a.tobytes() for a in fw.tickbank.arrays[:2]]
     d["s"], d["load"] = p.s, p.load.tobytes()

@@ -25,10 +25,12 @@ from balance.servo import RPM, f5_slew
 
 from . import fwslots as SL
 from .fwbase import FwBase
-from .fwplay import HOLD, QUAD, RISE, STALE
+from balance import fwread
+
+from .fwplay import HOLD, QUAD, REPLY_C, RISE, STALE
 
 VIEWS = ("slot_t", "send_at", "reply_win", "slot_k", "skips", "gaps", "read_at", "asked", "read_slot", "q", "qd",
-         "t_read", "c", "asks", "epoch", "misses", "slips", "fitv", "_target")
+         "t_read", "c", "asks", "epoch", "misses", "slips", "fitv", "_target", "rot", "quiet")
 
 
 class Kernel(FwBase):
@@ -50,6 +52,8 @@ class Kernel(FwBase):
         KF[S.REPLY_GUARD], KF[S.F5_TX], KF[S.ASK_TX], KF[S.LAG] = SL.REPLY_GUARD, SL.F5_TX, SL.ASK_TX, lag
         KF[S.QUAD], KF[S.HOLD], KF[S.RATIO], KF[S.READ_GAPS] = QUAD, HOLD, self.N, self.read_gaps
         KF[S.STAGGER], KF[S.TIM_PERIOD], KF[S.STALE], KF[S.RISE] = SL.STAGGER, period, STALE, RISE
+        KF[S.REPLY_C] = REPLY_C
+        self.DI[:, S.WANT] = -1
         self.LG = np.zeros((0, 5))
         self.scratch = (np.empty_like(self.DF), np.empty_like(self.DI), np.empty((nb, 3)))  # `ready`'s copies (bs: nb × 3)
         self._tstep = np.array([self.p.m.opt.timestep])  # the plant step (its sub-steps restore it)
@@ -65,6 +69,7 @@ class Kernel(FwBase):
         self.asks, self.epoch, self.misses, self.slips, self.fitv = (DI[:, j] for j in (S.ASKS, S.EPOCH, S.MISSES,
                                                                                          S.SLIPS, S.FITV))
         self._target = DF[:, S.TARGET]  # the F5 targets in force (host/fwsend.py target; the USB link's: balance/usblink.py)
+        self.rot, self.quiet = DI[:, S.ROT], DF[:, S.QUIET]  # the read rotation, no read before (host/firmware.py)
 
     def __getstate__(self) -> dict:
         return {k: v for k, v in self.__dict__.items() if k not in VIEWS}  # views pickle as copies: made again
@@ -151,8 +156,11 @@ class Kernel(FwBase):
              and not hold[l0] and not hold[l1] and not self.held[b])
         self.BI[k, S.ELIG] = e
         if e:
-            DF, seen = self.DF, self.fitv
+            DF, DI, seen = self.DF, self.DI, self.fitv
             for j in b.legs:
+                dv, w = self.p.drives[j], self.want[j]  # a gap's read as the kernel asks it (balance/f5ask.py)
+                DI[j, S.WANT] = -1 if w is None else fwread.REGS.index(w)
+                DI[j, S.KASK] = self.kreads and dv.clock is not None and "request" not in vars(dv)
                 tk = self.ticks[j]
                 if seen[j] != tk.v:  # its fit moved since copied (host/fwplay.py Tick.v; the kernel only reads them)
                     seen[j] = tk.v
