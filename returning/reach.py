@@ -59,11 +59,11 @@ def incoming(cam, z_b, ball, D, H, T) -> tuple[np.ndarray, np.ndarray, np.ndarra
     return t, p[:, 0] * 1e3, v[:, 0] * 1e3
 
 
-def one(pl: Planner, t, p, v, top_z: float, lead: float) -> tuple[dict | None, dict]:
+def one(pl: Planner, t, p, v, top_z: float, lead: float, wait=(0.0, 0.0, 0.0)) -> tuple[dict | None, dict]:
     k = int(np.argmax((p[:, 2] - pl.r <= top_z) & (v[:, 2] < 0)))
     t_arr = t[k]
     e = max(0, int(np.searchsorted(t, t_arr - lead)) - 1)
-    start = tuple(QPath(0.0, t[e]).cruise(t[e] + 1e-3) for _ in range(3))
+    start = tuple(QPath(w, t[e]).cruise(t[e] + 1e-3) for w in wait)
     st, info = pl.plan(t[e] + 1e-3, start, t[e], p[e], v[e])
     return (None if st is None else {"sigma": st.sigma_L, "theta": st.theta, "phi": st.phi, "u": st.u, "tf": st.tf,
                                       "use": st.use}), info
