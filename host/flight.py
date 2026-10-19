@@ -27,6 +27,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
+import math
+
 import numpy as np
 
 from balance.ball import Ball
@@ -60,6 +62,9 @@ class FlightSpec:
     lost: float = 0.25  # s without a sighting: forgotten
 
 
+_GRAVITY = np.array([0.0, 0, -G_MM])
+
+
 def _transition(q: float, h: float) -> tuple:
     """A substep h's state transition F and process noise blocks (white acceleration, PSD q)."""
     F = np.eye(6)
@@ -85,8 +90,8 @@ class Flight:
         self.bounces, self.landed, self.seen = 0, False, -np.inf
         self.resets += 1
 
-    def _acc(self, v):
-        return np.array([0.0, 0, -G_MM]) - self.c * np.linalg.norm(v) * v
+    def _acc(self, v):  # (|v| as np.linalg.norm takes it: sqrt(v·v), without its per-call dispatch)
+        return _GRAVITY - self.c * math.sqrt(v.dot(v)) * v
 
     def _propagate(self, x, P, t0, t1, bounces, landed, cov=True):
         """(x, P, bounces, landed) at t1 from t0: RK4 substeps, contacts with the surface."""

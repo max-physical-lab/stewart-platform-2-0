@@ -92,6 +92,7 @@ from __future__ import annotations
 
 import subprocess
 import time
+import warnings
 import weakref
 from pathlib import Path
 
@@ -140,7 +141,10 @@ def warm(rig: dict) -> None:
     """The target IK's kernels loaded (numba's cache: ~0.5 s the first time in a process: the
     platform and its walk), so the first frame does not wait on them: the server's, while it builds a session."""
     Platform(rig).solve([0, 0, 1, 0, 0, 0])
-    catch_plan.warm()  # Catch's planner (catching/nbmeet.py): its first plan would wait ~2 s after a deploy
+    try:  # Catch's planner (catching/nbmeet.py): its first plan would wait ~2 s after a deploy; only an
+        catch_plan.warm()  # optimisation, so a failure is told, not fatal to the build
+    except Exception as e:  # noqa: BLE001
+        warnings.warn(f"Catch's planner not warmed ({type(e).__name__}: {e}): its first plan compiles", stacklevel=2)
 
 
 def drawn(plant) -> Drawn:
