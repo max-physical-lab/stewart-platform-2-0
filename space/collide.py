@@ -248,14 +248,6 @@ class Collider:
         return np.array([n for n, (i, k, kind, _, _) in enumerate(self.pairs)
                          if only(self.parts[i], self.parts[k], kind)], int)
 
-    def radius(self, parts, point, axis) -> float:
-        """Farthest vertex of these parts from the line through point along axis (CAD, mm)."""
-        if not len(parts):
-            return 0.0
-        p, w = np.asarray(point, float), np.asarray(axis, float) / np.linalg.norm(axis)  # rig dirs are unit already
-        v = np.concatenate([self.cad(self.parts[n]) for n in parts]) - p
-        return float(np.linalg.norm(v - (v @ w)[:, None] * w, axis=1).max())
-
     def check(self, state, margin: float = CLEAR, limits=None, subset=None):
         """The full report at a placement state -> {collisions, near (closest
         first), min_clearance}. limits (space/limits.py) decides the pairs one

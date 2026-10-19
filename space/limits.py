@@ -29,7 +29,7 @@ from source.jitcache import fresh
 from . import collide
 from .ik import njit
 from .jsjson import fixed, stringify
-from .kin import DEG, ZERO, compose, screw
+from .kin import DEG, ZERO, compose, farthest, screw
 from .pairs import decider
 
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
@@ -183,7 +183,8 @@ def sweep_partners(C, platform, margin: float, log=lambda leg, r: None, which=la
                                    f"({collide.on_meshes(margin):g} on the meshes)")
             ids = set(rig["legs"][leg]["bodies"][rig["bodies"][partner_body(rig, j)]])
             J = rig["legs"][leg]["joints"][j]
-            radius = C.radius([n for n, p in enumerate(C.parts) if p["id"] in ids], J["point"], J["dir"])
+            radius = farthest(np.concatenate([np.zeros((0, 3))] + [C.cad(p) for p in C.parts if p["id"] in ids]),
+                              J["point"], J["dir"])  # the partners' farthest vertex from the joint's axis (CAD)
             step = 180 / math.ceil(180 / min(STEP, (margin / radius) / DEG))
             res = {"joint": name, "center": q0, "min": march(hit, q0, -1, step), "max": march(hit, q0, +1, step)}
             log(leg, res)
@@ -236,13 +237,15 @@ class Limits:
 
     def first(self, leg_q, partners: bool = True, slack=None):
         """violations()[0], or None: the scan compiled (_clear), the stop built by violations."""
-        return None if self._clear(leg_q, partners, slack) else next(iter(self.violations(leg_q, partners, slack)), None)
+        return None if self._clear(leg_q, partners, slack) else next(iter(self._scan(leg_q, partners, slack)), None)
 
     def violations(self, leg_q, partners: bool = True, slack=None) -> list:
         """Every joint past its range (or its partners'), each range shrunk by
         slack[leg][joint] rad (the operational error) -> [{kind: 'joint', …}]."""
-        if self._clear(leg_q, partners, slack):
-            return []  # the usual answer, without the loop below
+        return [] if self._clear(leg_q, partners, slack) else self._scan(leg_q, partners, slack)
+
+    def _scan(self, leg_q, partners, slack) -> list:
+        """violations' loop, joint by joint (_past)."""
         out = []
         for leg, q in enumerate(np.asarray(leg_q, float)):
             for j, x in enumerate(q):

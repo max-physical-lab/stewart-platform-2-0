@@ -157,3 +157,12 @@ class Legs:
         ik.solve_legs(*self._args(), Rt, tt, pv, br, q, ok, out, flip, res)
         return {"q": q.reshape(lead + (6, 6)), "ok": ok.reshape(lead + (6,)),
                 "branch": out.reshape(lead + (6,)), "flip": flip.reshape(lead + (6,)), "res": res.reshape(lead + (6, 3))}
+
+
+def farthest(points, point, axis) -> float:
+    """Farthest of points (n×3) from the line through point along axis (0 for none)."""
+    if not len(points):
+        return 0.0
+    p, w = np.asarray(point, float), np.asarray(axis, float) / np.linalg.norm(axis)
+    v = np.asarray(points, float) - p
+    return float(np.linalg.norm(v - (v @ w)[:, None] * w, axis=1).max())

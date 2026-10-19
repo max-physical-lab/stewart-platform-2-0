@@ -1,7 +1,7 @@
 """ranges' coarse-to-fine walk audited (uv run python -m space.climbaudit
 [--workers N] [--n N] [--poses N]): the samples climb (space/project.py)
 certified with balls larger than e — the error ball's bounds (space/error.py,
-space/nbfall.py: KAPPA) were fitted at e — each sampled by the oracle
+space/nbfall.py: FORM) were fitted at e — each sampled by the oracle
 (space/oracle.py) over its own ball, e·2^k. Poses: home, the disconnected
 slice's, and random ones the fast wall takes around home. Writes
 design/out/climbaudit.json: per level, the balls sampled and every failure.
