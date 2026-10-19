@@ -20,11 +20,16 @@ glides from the plate's height to its own (home) on a heave quintic at
 ≤ `glide` mm/s, its tilt capped at `glide_tilt` far below home, its own cap
 within GLIDE_NEAR, linear over GLIDE_RAMP between (a blind approach, Balance's own, let a ball that landed rolling
 reach the edge: 0.65 s for 33 mm).
+
+Again: once the ball is gone (no sighting for the flight's `lost` s with the
+plan at rest, or Balance forgot it and levelled the plate), the plate rises
+back to the wait pose (`rise` s) for the next one.
 """
 
 from __future__ import annotations
 
 import time
+from collections import deque
 from dataclasses import dataclass
 import numpy as np
 
@@ -38,6 +43,7 @@ from .flight import Flight, FlightSpec
 from .modes import Balance
 
 
+STATS = 20000  # wall times kept (a live session runs for hours): 25 s of ticks
 GLIDE_NEAR = 5.0  # mm below home from where Balance has its full tilt back
 GLIDE_RAMP = 20.0  # mm over which it gets it back
 
@@ -61,8 +67,10 @@ class CatchSpec:
 
 class Catch:
     def __init__(self, ball: Ball, cam: Camera, balance: Balance, spec: CatchSpec = CatchSpec(),
-                 flight_spec: FlightSpec = FlightSpec()):
-        self.ball, self.cam, self.balance, self.spec = ball, cam, balance, spec
+                 flight_spec: FlightSpec = FlightSpec(), approach=None):
+        """`approach` (plan, t0): a planned move to the base first (host/plan.py; the live
+        session's certified way home), from host time t0; the wait starts where it ends."""
+        self.ball, self.cam, self.balance, self.spec, self.approach = ball, cam, balance, spec, approach
         self.base = np.asarray(balance.base, float)
         self.z_off = cam.center[2] + cam.plate_top  # world z of the plate top at pose z 0, level
         self.r = ball.radius * 1e3
@@ -75,7 +83,9 @@ class Catch:
         self.seated: float | None = None  # since when the ball has sat on a plate at rest
         self.handed: float | None = None  # host time of the hand-off
         self.glide: Path | None = None  # the base's heave from there to home
-        self.stats = {"tick_s": [], "plan_s": [], "plans": 0, "failed": 0}
+        self.hand_offs: list[float] = []  # host times of every hand-off so far
+        self.seen = None  # the last frame that reached it (the pages' camera panel)
+        self.stats = {"tick_s": deque(maxlen=STATS), "plan_s": deque(maxlen=STATS), "plans": 0, "failed": 0}
 
     def _surface(self, t: float) -> tuple[float, float]:
         if self.path is None:
@@ -99,6 +109,18 @@ class Catch:
         pose[2] = z
         return pose
 
+    def state(self) -> dict:
+        """For the pages (host/report.py): the phase, the estimate (world mm, mm/s), the
+        planned events ahead {kind, t, v}, the plan's height now."""
+        if self.handed is not None:
+            return {"phase": "balancing", "handed": self.handed, "caught": len(self.hand_offs)}
+        est = self.flight.at(self.flight.t) if self.flight.x is not None else {"ok": False}
+        ahead = [{"kind": e["kind"], "t": e["t"], "v": abs(e.get("v_ball", 0.0))} for e in self.events]
+        phase = ("approaching" if self.approach is not None else "seated" if self.seated is not None
+                 else "planned" if ahead else "watching" if est["ok"] else "waiting")
+        return {"phase": phase, "caught": len(self.hand_offs), "events": ahead, "est": None if not est["ok"] else
+                {"t": est["t"], "pos": est["pos"].tolist(), "vel": est["vel"].tolist(), "landed": est["landed"]}}
+
     def pose(self, t: float, host) -> np.ndarray:
         if self.handed is not None:
             base = self._pose(self.glide.at(t + self.spec.lag))
@@ -108,7 +130,15 @@ class Catch:
             cap = self._glide_cap(base[2])
             if tilt > cap:  # below home: less tilt (continuous in z: a step in the cap is a step in the pose)
                 pose = base + (pose - base) * (cap / tilt)
+            if self.balance.est.x is None and np.abs(pose - base).max() < 1e-6:  # forgotten, plate level
+                self._rearm(t, base[2])
+                return self.pose(t, host)
             return pose
+        if self.approach is not None:  # going to the base first: nothing to catch yet
+            plan, ta = self.approach
+            if t - ta < plan.T:
+                return np.asarray(plan(t - ta), float)
+            self.approach = None
         t0 = time.perf_counter()
         if self.path is None:
             if np.abs(np.delete(host.setpoint - self.base, 2)).max() > 1e-6:
@@ -117,6 +147,9 @@ class Catch:
         if self.pending and t >= self.pending[0]:
             _, self.path, self.events = self.pending
             self.pending = None
+        f = self.flight
+        if f.x is not None and t - f.seen > f.spec.lost and self.pending is None and self._resting(t):
+            self._rearm(t, self.path.at(t))  # gone before it sat
         if self.flight.landed and self._resting(t) and self.pending is None:  # as of the last frame: no propagation per tick
             self.seated = t if self.seated is None else self.seated
             if t - self.seated >= self.spec.seat_s:
@@ -132,7 +165,8 @@ class Catch:
         if self.handed is not None:
             self.balance.frame(f, host)
             return
-        if f.px is None or self.path is None:
+        self.seen = f
+        if f.px is None or self.path is None:  # (approaching: no plan to read the plate from)
             return
         R, _ = host.belief(f.t)
         self.flight.frame(f, R)
@@ -176,6 +210,12 @@ class Catch:
         self.phase = phase
         self.pending = (t_in, new, events)
 
+    def _rearm(self, t: float, z: float) -> None:
+        self.flight.reset()
+        self.path = Path(z, t).to(t + self.spec.rise, (self.spec.z_wait, 0, 0))
+        self.pending, self.events, self.done, self.phase, self.seated = None, [], 0, None, None
+        self.handed = self.glide = None
+
     def _hand_off(self, t: float, host, est: dict) -> None:
         R, x = host.belief(t)
         p, v = R.T @ (est["pos"] - x), R.T @ est["vel"]
@@ -187,3 +227,4 @@ class Catch:
         z, z1 = self.path.at(t), self.base[2]
         self.glide = Path(z, t).to(t + max(1.875 * abs(z1 - z) / self.spec.glide, 0.05), (z1, 0, 0))
         self.handed = t
+        self.hand_offs.append(t)

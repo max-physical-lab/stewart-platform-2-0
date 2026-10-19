@@ -46,7 +46,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 PATH = ROOT / "design" / "out" / "live" / "snapshot.pkl"
-SOURCES = ("host", "balance", "space", "twin")
+SOURCES = ("host", "balance", "space", "twin", "catching")
 ASSETS = ("stewart.xml", "rig.json", "servo.json", "motion_space.json", "joint_limits.json", "meshes")
 # Live's own attributes that are not state: the restarted session's
 EXTERNAL = ("rig", "_out", "inbox", "safety", "certifier", "later", "_stop", "thread", "gate", "still", "keep", "fatal")

@@ -45,7 +45,7 @@ import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
 import { phoneShell } from './win/phone.js';
 
-const MODES = ['idle', 'script', 'stream', 'move', 'balance']; // idle: no mode (the host holds; the machine may be off)
+const MODES = ['idle', 'script', 'stream', 'move', 'balance', 'catch']; // idle: no mode (the host holds; the machine may be off)
 const RPM = 60 / (2 * Math.PI);
 const PLAN = { left: ['power', 'target', 'script', 'collision', 'pitcher'], right: ['drives', 'tracking', 'ball', 'camera'],
   bottom: ['now', 'time'], fill: 'time',
@@ -122,7 +122,7 @@ function build(app, link, first) {
     collision.show(slider(m));
     for (const n of [...move.tail, ...move.notes]) n.hidden = m !== 'move';
     script.win.show(m === 'script');
-    catcher.show(m === 'balance');
+    catcher.show(m === 'balance' || m === 'catch');
     now.reset('…');
     move.cancel();
     script.cancel();
@@ -138,6 +138,7 @@ function build(app, link, first) {
 
   bar = makeBar({
     modes: [['balance', 'Balance', 'the host keeps a ball on the plate', 'Auto'],
+      ['catch', 'Catch', 'the host catches a dropped ball, then balances it', 'Auto'],
       ['script', 'Script', 'a scripted trajectory', 'Manual'], ['move', 'Move', 'set a target, then Go', 'Manual'],
       ['stream', 'Stream', 'sliders streamed live (800 Hz)', 'Manual']],
     onMode: setMode,

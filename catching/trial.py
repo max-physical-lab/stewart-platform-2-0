@@ -56,19 +56,7 @@ DURATION = 2.5  # s after it
 def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = CameraSpec(),
         spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
         level=(0.0, 0.0), duration: float = DURATION) -> tuple[dict, dict]:
-    nominal = BALLS[ball]
-    p = Plant(truth or nominal)
-    machine = SimMachine(p)
-    machine.level(*level)
-    host = Host(p.rig)
-    sensor = Sensor(p, camera, seed)
-    control = replace(ControlSpec(), tilt_max=min(ControlSpec().tilt_max, cap(p, ball)))
-    home = np.asarray(p.home, float)
-    bal = Balance(Balancer(nominal.k, pivot(p), control), nominal.k, nominal.radius * 1e3, sensor.cam, KFSpec(),
-                  fit_lag(ball), base=home)
-    catch = Catch(nominal, sensor.cam, bal, spec, flight)
-    host.mode = catch
-    runner = Runner(host, machine, sensor)
+    p, runner, catch, control = setup(ball, truth, camera, spec, flight, seed, level)
     runner.advance(p.t + spec.rise + WARMUP)
     t0 = p.t
     p.place_ball(case["xy"], case["height"], case.get("v", (0.0, 0.0, 0.0)))
@@ -82,6 +70,25 @@ def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: Camer
         xy.append(p.ball_state()["pos"][:2] if p.placed else np.full(2, np.nan))
     return metrics(log, np.array(xy), catch, p, t0, control.target), {"log": log.array(), "xy": np.array(xy),
                                                                        "events": catch.events, "t0": t0}
+
+
+def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = CameraSpec(),
+          spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
+          level=(0.0, 0.0)) -> tuple[Plant, Runner, Catch, ControlSpec]:
+    """The plant (its ball `truth`), and its host in Catch mode on the plant's clock."""
+    nominal = BALLS[ball]
+    p = Plant(truth or nominal)
+    sim = SimMachine(p)
+    sim.level(*level)
+    host = Host(p.rig)
+    sensor = Sensor(p, camera, seed)
+    control = replace(ControlSpec(), tilt_max=min(ControlSpec().tilt_max, cap(p, ball)))
+    home = np.asarray(p.home, float)
+    bal = Balance(Balancer(nominal.k, pivot(p), control), nominal.k, nominal.radius * 1e3, sensor.cam, KFSpec(),
+                  fit_lag(ball), base=home)
+    catch = Catch(nominal, sensor.cam, bal, spec, flight)
+    host.mode = catch
+    return p, Runner(host, sim, sensor), catch, control
 
 
 def cap(p: Plant, ball: str) -> float:
@@ -100,6 +107,7 @@ def metrics(log: Log, xy: np.ndarray, catch: Catch, p: Plant, t0: float, target)
     t, gap, vz, f = L[:, 0], L[:, 2], L[:, 3], L[:, 4]
     edge = p.m.geom("plate").size[0] * 1e3
     lost = bool(not np.isfinite(gap[-1]) or gap[-1] < -5 or np.hypot(*xy[-1]) > edge)
+    handed = catch.hand_offs[0] if catch.hand_offs else None  # (a ball lost after it: Catch waits again)
     onset = np.flatnonzero((f[1:] > 0) & (f[:-1] == 0)) + 1
     out = {"lost": lost, "touches": sum(ev["kind"] == "touch" for ev in catch.events),
            "holds": sum(ev["kind"] == "hold" for ev in catch.events),
@@ -109,12 +117,12 @@ def metrics(log: Log, xy: np.ndarray, catch: Catch, p: Plant, t0: float, target)
            "tick_us_p99": 1e6 * float(np.percentile(catch.stats["tick_s"], 99)),
            "tick_us_max": 1e6 * max(catch.stats["tick_s"]),
            "follow_err_deg": float(np.degrees(log.err)), "over23_ms": 1e3 * log.over, "tripped": log.tripped,
-           "handed_at": None if catch.handed is None else catch.handed - t0}
+           "handed_at": None if handed is None else handed - t0}
     if not onset.size:
         return {**out, "lost": True, "landing": None}
     first = onset[0]
     v_rel1 = float(-vz[first - 1] + np.gradient(L[:, 1], t)[first - 1])
-    end = catch.handed if catch.handed is not None else t[-1]
+    end = handed if handed is not None else t[-1]
     flew = np.flatnonzero((gap > SETTLED_HOP) & (t <= end))  # the last flight the planner would plan
     after = onset[onset > (flew[-1] if flew.size else -1)]
     if not after.size:
@@ -133,7 +141,7 @@ def metrics(log: Log, xy: np.ndarray, catch: Catch, p: Plant, t0: float, target)
             "hop": float(gap[held].max()) if held.any() else None,
             "settle": (None if gap[-1] > SEATED_MM else
                        float(t[unseated[-1]] - t[first]) if unseated.size and unseated[-1] > first else 0.0),
-            "handoff": None if catch.handed is None else float(catch.handed - t[land]),
+            "handoff": None if handed is None else float(handed - t[land]),
             "first_v_rel": v_rel1, "first_impulse": p.ball.mass * (1 + e) * v_rel1 * 1e-3,
             "plan_acc_max": float(np.abs(acc).max()),
             "r_end": float(np.hypot(*(xy[-1] - np.asarray(target))))}

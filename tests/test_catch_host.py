@@ -100,3 +100,22 @@ def test_the_host_catches_a_drop_and_hands_it_to_balance():
     m, _ = run({"xy": [20.0, -10.0], "height": 30.0, "v": [50.0, 0, 0]}, "golf", seed=1)
     assert not m["lost"] and m["handoff"] is not None and m["handoff"] <= 0.3
     assert m["hop"] <= 3.0 and m["plan_acc_max"] <= 1.01 * A_PLAN and not m["tripped"]
+
+
+def test_once_the_ball_is_gone_the_plate_waits_for_the_next():
+    from catching.trial import setup
+    p, runner, catch, _ = setup("golf", seed=2)
+    runner.advance(p.t + 0.8)
+    for n in (1, 2):
+        p.place_ball([10.0, 0.0], 25.0)
+        t0 = p.t
+        while len(catch.hand_offs) < n and p.t < t0 + 2.0:
+            runner.step()
+        assert len(catch.hand_offs) == n
+        p.park_ball()  # taken away: Balance forgets it, levels the plate, Catch rises to wait again
+        t0 = p.t
+        while catch.handed is not None and p.t < t0 + 2.0:
+            runner.step()
+        runner.advance(p.t + catch.spec.rise + 0.1)
+        assert catch.state()["phase"] == "waiting" and catch.state()["caught"] == n
+        assert abs(runner.host.setpoint[2] - catch.spec.z_wait) < 1e-6
