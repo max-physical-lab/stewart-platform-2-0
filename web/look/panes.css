@@ -105,3 +105,18 @@
 .showpop .field { margin: 4px 0; }
 .showpop .check { margin: 6px 0 0; }
 .pair .deg { display: block; color: var(--panel-muted); font-variant-numeric: tabular-nums; }
+
+/* Disturb (disturb/card.js, sling.js): the presets, the responses, the slingshot's label */
+.dist-kinds { margin-bottom: 8px; }
+.dist-kinds button { padding: 3px 8px; }
+.dist-events { list-style: none; margin: 8px 0 0; padding: 0; font: var(--text-data) var(--font-mono); }
+.dist-events li { padding: 3px 0; border-top: 1px solid var(--card-line); }
+.dist-events li b { display: inline-block; width: 1.4em; }
+.dist-events li.ok b { color: var(--ok-ink); }
+.dist-events li.bad b { color: var(--bad-ink); }
+.dist-events li .muted { font-size: 0.92em; padding-left: 1.4em; }
+.dist-charts .chart { margin-top: 6px; }
+canvas.aiming { cursor: crosshair; touch-action: none; }
+.sling-tip { position: fixed; z-index: 50; pointer-events: none; padding: 2px 7px; border-radius: var(--radius-pill);
+  background: var(--panel); color: var(--panel-ink); font: var(--text-data) var(--font-mono); box-shadow: var(--float-shadow); }
+.btn[aria-pressed="true"] { background: var(--soft); border-color: var(--accent); color: var(--soft-ink); }
