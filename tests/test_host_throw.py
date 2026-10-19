@@ -92,3 +92,17 @@ def test_balance_catches_an_aimed_drop_and_reports_its_camera(live):
     assert np.abs(_run(live, 1.5)["host"]["setpoint"][3:5]).max() < 1e-6  # nothing to balance: level
     live._apply({"type": "mode", "mode": "stream"})
     assert "cam" not in _run(live, 0.0)["host"]  # only Balance has a camera to report
+
+
+def test_the_dice_drop_one_of_balances_verified_drops_with_its_sideways_speed(live):
+    from balance.scenarios import DROP, DROP_V
+    rolled = []
+    for _ in range(12):
+        live.out.clear()
+        live._apply({"type": "sim", "action": "drop", "roll": "verified"})
+        (t,) = [m for m in live.out if m["type"] == "throw"]
+        rolled.append(t["throw"])
+    assert all(r["verified"] for r in rolled)  # every one inside the square the Monte Carlo verified
+    speeds = [r["speed"] for r in rolled]
+    assert max(speeds) > 0.3 * DROP_V and max(speeds) <= DROP_V * np.sqrt(2) + 0.1  # sideways speed, not v = 0
+    assert len(set(speeds)) == len(speeds) and DROP["v"] == pytest.approx(DROP_V * np.sqrt(2))

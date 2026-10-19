@@ -61,7 +61,7 @@ export const RANGE = {
 };
 
 // Random throws over an envelope (rng() in [0, 1)); plate: the plate's radius mm.
-// verified: one of Balance's drops (hello.sim.drop; sent as a drop, see randomDrop).
+// verified: one of Balance's drops (hello.sim.drop): rolled and dropped by the host (pitcher.js roll).
 export const ENVELOPES = { drops1: 'drops ≤ 1 m', drops20: 'drops ≤ 20 m', throws: 'throws', verified: 'Balance\'s drops' };
 const logU = (rng, lo, hi) => lo * (hi / lo) ** rng();
 export function randomShot(kind, plate, rng = Math.random) {
