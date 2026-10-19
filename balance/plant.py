@@ -48,9 +48,9 @@ from source import provenance
 
 from .ball import BALLS, Ball, Drag, add_ball
 from .ballworld import BallWorld, add_world, place_table
+from .reads import Reads
 from . import hit
 from .control import pivot
-from .kin import pose_of
 from .params import DETENT, DETENTS, FRICTION, OMEGA_C, drive
 from .bank import DriveBank
 from .drive import Drive
@@ -82,7 +82,7 @@ def _constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
     return want, np.array(data["home"]["pose"], float), data["home"].get("balance")
 
 
-class Plant(BallWorld):
+class Plant(BallWorld, Reads):
     def __init__(self, ball: Ball | str | None = "golf", xml: Path = ASSETS / "stewart.xml", powered: bool = True,
                  abs0=None, clocks=None, fast=True, vdc=MACHINE_VDC, surveyed: bool = True):
         rig = json.loads((xml.parent / "rig.json").read_text())
@@ -247,7 +247,7 @@ class Plant(BallWorld):
         finally:
             self.m.opt.timestep = self._dt
         if dg:
-            hit.after(self.hits, d.qpos, d.qvel, B, HB, self._dt, fb, self.m.opt.gravity[2])
+            hit.after(self.hits, d.qpos, d.qvel, B, HB, self._dt, fb, self.m.opt.gravity)
         self.s += 1
         self.synced = False
 
@@ -277,23 +277,3 @@ class Plant(BallWorld):
             self._stepper.open()  # its gated pairs are for the configurations it bounds (balance/gate.py)
         mujoco.mj_forward(self.m, self.d)
         self.synced = True
-
-    def _sync(self) -> None:
-        """Body poses and velocities of the current qpos, qvel: after mj_step
-        MuJoCo still holds them from before the integration (one step old)."""
-        if not self.synced:
-            mujoco.mj_kinematics(self.m, self.d)
-            mujoco.mj_comPos(self.m, self.d)
-            mujoco.mj_comVel(self.m, self.d)
-            self.synced = True
-
-    def plate_frame(self) -> tuple[np.ndarray, np.ndarray]:
-        """(R, origin m) of the plate body; origin = the platform center."""
-        self._sync()
-        b = self.d.body("plate")
-        return b.xmat.reshape(3, 3).copy(), b.xpos.copy()
-
-    def pose(self) -> np.ndarray:
-        """Actual platform pose [mm, deg] relative to pose 0."""
-        R, x = self.plate_frame()
-        return pose_of(R, x / MM - self.center)

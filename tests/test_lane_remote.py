@@ -1,0 +1,68 @@
+"""tools/lane-remote.sh: what runs here instead of the AWS box, and the day's budget guard.
+No AWS call: SP2_CLOUD_STATE is a scratch dir with a fresh `alive` and a `lane` file (the box
+'answers' from the cache), so the policy runs before anything would be shipped."""
+
+import os
+import subprocess
+import time
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+REMOTE = ROOT / "tools" / "lane-remote.sh"
+
+
+def run(tmp: Path, *cmd: str, env_extra: dict | None = None) -> tuple[int, str, str]:
+    """lane-remote.sh <fallback file> 1 <cmd…>: (exit, fallback reason, stderr)."""
+    state = tmp / "state"
+    state.mkdir(exist_ok=True)
+    (state / "lane").write_text("i-test 192.0.2.1\n")
+    (state / "alive").touch()
+    fb = tmp / "fb"
+    fb.write_text("")
+    e = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {"SP2_CLOUD_STATE": str(state)}
+    e |= env_extra or {}
+    r = subprocess.run(["bash", str(REMOTE), str(fb), "1", *cmd], env=e, capture_output=True, text=True, cwd=ROOT)
+    return r.returncode, fb.read_text().strip(), r.stderr
+
+
+@pytest.mark.parametrize("cmd", [
+    ["uv", "run", "python", "-m", "host.perf"],
+    ["uv", "run", "python", "-m", "space.bench"],
+    ["uv", "run", "pytest", "-m", "pinned", "tests/x.py"],
+    ["uv", "run", "pytest", "-m", "slow and pinned"],
+    ["uv", "run", "python", "-m", "host.server", "8710"],
+])
+def test_timing_serving_and_pinned_commands_stay_here(tmp_path, cmd):
+    code, reason, _ = run(tmp_path, *cmd)
+    assert code == 0 and reason, (code, reason)
+
+
+def test_a_test_file_marked_pinned_stays_here(tmp_path):
+    pinned = next((f for f in sorted((ROOT / "tests").glob("test_*.py")) if "mark.pinned" in f.read_text()), None)
+    if pinned is None:
+        pytest.skip("no test file is marked pinned")
+    code, reason, _ = run(tmp_path, "uv", "run", "pytest", "-q", str(pinned.relative_to(ROOT)))
+    assert code == 0 and "pinned" in reason
+
+
+def test_the_day_budget_refuses_a_boot(tmp_path):
+    """Spend past the budget (a high rate stands for a long day) and cloud_budget_ok says no."""
+    state = tmp_path / "state"
+    state.mkdir()
+    now = int(time.time())
+    (state / "ledger").write_text(f"i-old {now - 300} 0 {now}\n")
+    r = subprocess.run(["bash", "-c", f'. "{ROOT}/tools/cloud-lib.sh"; cloud_budget_ok'], capture_output=True, text=True,
+                       env={**os.environ, "SP2_CLOUD_STATE": str(state), "CLOUD_RATE": "1000"})
+    assert r.returncode == 1 and "budget" in r.stderr
+
+
+def test_a_small_ledger_passes(tmp_path):
+    state = tmp_path / "state"
+    state.mkdir()
+    now = int(time.time())
+    (state / "ledger").write_text(f"i-old {now - 600} {now - 60} {now}\n")
+    r = subprocess.run(["bash", "-c", f'. "{ROOT}/tools/cloud-lib.sh"; cloud_budget_ok && cloud_spent'],
+                       capture_output=True, text=True, env={**os.environ, "SP2_CLOUD_STATE": str(state)})
+    assert r.returncode == 0 and float(r.stdout) < 0.2

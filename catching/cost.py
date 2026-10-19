@@ -28,7 +28,7 @@ from balance.plant import Plant
 
 from . import oracle
 from .flight import accel
-from .machine import heave_cap
+from .machine import heave_cap, wait_z
 from .stroke import free_fall
 from .traj import G_MM, Path, meet, poly, quintics
 
@@ -64,9 +64,10 @@ def measure(n: int = 4096, reps: int = 200) -> dict:
 
     t = np.arange(0, 0.4, 1e-4)
     zb, vb = 20.0 - 0.5 * G_MM * t ** 2, -G_MM * t
+    z0 = wait_z()
 
     def plan():
-        meet(0.0, (85.0, 0.0, 0.0), t, 85.0 + zb, vb, heave_cap, 30000.0)
+        meet(0.0, (z0, 0.0, 0.0), t, z0 + zb, vb, heave_cap, 30000.0)
 
     calls = [0]
 
@@ -78,7 +79,7 @@ def measure(n: int = 4096, reps: int = 200) -> dict:
     oracle.meet = counted
     try:
         t0 = time.perf_counter()
-        oracle.replan(Path(85.0, 0.0).cruise(0.005), tf, 85.0 + bf, vf, ball, [])
+        oracle.replan(Path(z0, 0.0).cruise(0.005), tf, z0 + bf, vf, ball, [])
         replan_s = time.perf_counter() - t0
     finally:
         oracle.meet = meet

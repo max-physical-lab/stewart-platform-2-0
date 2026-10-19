@@ -39,7 +39,7 @@ import numpy as np
 from balance.sensor import CameraSpec
 
 from . import nbpath
-from .machine import heave_cap, heave_table, z_range
+from .machine import heave_cap, heave_table, wait_z, z_range
 from .stroke import LAG, Log, Track, ball_fall, free_fall, go_to, rig
 from .traj import G_MM, Path, Seg, ease_time, meet, ramp_time
 
@@ -206,8 +206,9 @@ def replan(path: Path, t, zb, vb, ball, events: list, rest: Path | None = None, 
     raise ValueError(f"no feasible dock, touch or hold after {n} touches and holds")
 
 
-def catch(mode: str, v_imp: float, ball: str = "golf", z0: float = 85.0, lag: float = LAG,
+def catch(mode: str, v_imp: float, ball: str = "golf", z0: float | None = None, lag: float = LAG,
           tail: float = 0.6, trace: bool = False) -> dict:
+    z0 = wait_z() if z0 is None else z0
     p, host, run = rig(ball)
     go_to(p, host, run, z0)
     h = float(min(max(v_imp * 0.12, 30.0), v_imp ** 2 / (2 * G_MM)))  # dropped from rest if it is that low

@@ -78,6 +78,7 @@ def speed_cap(pose, direction, rpm: float = RPM) -> float:
     return crank_rate(rpm) / rate
 
 
+Z_WAIT = 85.0  # mm: the pose z a catch prefers to wait level at (wait_z: inside the plans' range)
 TRACK_MM = 0.4  # mm: a plan's tracking error on the live machine (catching/stroke.py: 500 mm/s tracked to 0.31 mm)
 
 
@@ -94,6 +95,13 @@ def z_range() -> tuple[float, float]:
     """(z min, z max) mm a plan may reach: the centre line's certified range less the tracking error."""
     h = heave()
     return h["min"] + TRACK_MM, h["max"] - TRACK_MM
+
+
+def wait_z() -> float:
+    """The pose z a catch waits at (host Catch, the oracle, the studies): Z_WAIT, or the nearest end of
+    z_range() when a rebuild moved it past (today [-18.23, 86.73]: 85, 1.73 mm under the ceiling)."""
+    lo, hi = z_range()
+    return min(max(Z_WAIT, lo), hi)
 
 
 @lru_cache(maxsize=4)
@@ -113,7 +121,7 @@ def heave_table(rpm: float = RPM) -> tuple[np.ndarray, np.ndarray]:
 
 
 def refresh() -> None:
-    """Read the assets anew (host/live.py, when a rebuild changed them): the caches above are per build."""
+    """Read the assets anew (fresh, when a rebuild changed them): the caches above are per build."""
     assets.cache_clear()
     ik.cache_clear()
     heave_table.cache_clear()
