@@ -8,7 +8,7 @@ const RED = '#ff2d2d', AMBER = '#ffb020';
 // A question to the host: GET with no body, else POST of JSON. Rejects with
 // the host's reason (a 400 is the question's fault: {error}), or once
 // `timeout` ms pass unanswered or `signal` aborts (none: it waits).
-export async function ask(what, body, { timeout, signal = timeout ? AbortSignal.timeout(timeout) : undefined } = {}) {
+export async function ask(what, body, { timeout = undefined, signal = timeout ? AbortSignal.timeout(timeout) : undefined } = {}) {
   const r = await fetch(`./api/${what}`, body === undefined ? { signal }
     : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
   const out = await r.json().catch((e) => { // an answer that cannot be read is none (never a refusal)

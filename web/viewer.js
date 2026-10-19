@@ -92,7 +92,7 @@ export function createViewer(container, { coalesce = false } = {}) {
       camera.up.set(0, 0, 1);
       resize();
     }
-    if (at) target.set(...at);
+    if (at) target.set(at[0], at[1], at[2]);
     const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(el);
     camera.position.set(
       target.x + dist * Math.cos(e) * Math.cos(a),
@@ -108,8 +108,8 @@ export function createViewer(container, { coalesce = false } = {}) {
   function eye({ position, dir, up, fov_v_deg: fov, resolution: [w, h] }) {
     lens = { aspect: w / h };
     Object.assign(camera, { fov, near: 0.5 });
-    camera.position.set(...position);
-    camera.up.set(...up);
+    camera.position.set(position[0], position[1], position[2]);
+    camera.up.set(up[0], up[1], up[2]);
     camera.lookAt(position[0] + dir[0], position[1] + dir[1], position[2] + dir[2]);
     resize();
   }
@@ -120,7 +120,7 @@ export function createViewer(container, { coalesce = false } = {}) {
     const loader = new GLTFLoader();
     const gltf = await (typeof src === 'string' ? loader.loadAsync(src) : loader.parseAsync(src, ''));
     const meshes = new Map();
-    gltf.scene.traverse((o) => { if (o.isMesh) meshes.set(o.name, o); });
+    gltf.scene.traverse((o) => { if (/** @type {any} */ (o).isMesh) meshes.set(o.name, o); });
     return meshes;
   }
 

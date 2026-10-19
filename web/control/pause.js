@@ -42,7 +42,7 @@ export function pauseControl(send) {
   button.addEventListener('click', () => ask(!(shown === 'paused' || shown === 'pausing')));
   resume.addEventListener('click', () => ask(false));
   document.addEventListener('keydown', (e) => { // Space while paused: Resume (not while typing in a field)
-    if (e.key === ' ' && shown === 'paused' && !e.target.closest?.('input, select, textarea, button')) { e.preventDefault(); ask(false); }
+    if (e.key === ' ' && shown === 'paused' && !(/** @type {Element} */ (e.target)).closest?.('input, select, textarea, button')) { e.preventDefault(); ask(false); }
   });
 
   function paint() {

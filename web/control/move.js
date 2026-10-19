@@ -11,6 +11,7 @@ import { button, el, note } from './ui.js';
 // running() -> the host is connected; go(target, speed) sends the move.
 export function movePanel({ running, go: send, getTarget, check }) {
   let verdict = null, pendingGo = false, plan = null;
+  let line = null; // what progress() last wrote on the status line: 'moving' | 'way out' (cleared when the move it showed ends)
   const status = note(1), info = note(1); // live lines: Go's progress (or why not), its plan
   const range = el('input', { type: 'range', min: 5, max: 100, step: 5, value: 60,
     title: 'speed: the share of the fastest move the drives allow' });
@@ -35,23 +36,33 @@ export function movePanel({ running, go: send, getTarget, check }) {
     // collision verdict on the current target (inspect.js onResult)
     verdict: (v) => {
       verdict = v;
-      if (v === null) pendingGo = false;
-      else if (pendingGo) go();
+      if (v === null) { // the target changed under a check: that Go is gone, and the line no longer says it waits
+        if (pendingGo) status.set('');
+        pendingGo = false;
+      } else if (pendingGo) go();
     },
+    // this page's Go answered (main.js hands it on in the frames' order: after the frames sent before it)
     planned: (p) => {
       plan = p;
       const b = p.binding ? `${p.binding.kind} limit, leg ${p.binding.leg}` : 'already there';
       info.set(`T ${(p.T * 1e3).toFixed(0)} ms (fastest ${(p.Tmin * 1e3).toFixed(0)} ms, ${b})`);
       status.set(`moving ${num(0, 0, 3)} %`); // a move shorter than a frame is never seen in progress
+      line = 'moving';
     },
-    // m: the move's progress; certifying: its way out of a rest outside the motion space, being certified
+    // m: the move's progress (any page's); certifying: its way out of a rest outside the motion space, being certified.
+    // A move ends 'arrived' only when this page planned it; another page's just leaves the line
     progress: (m, certifying) => {
-      if (certifying) status.set(`planning way out… ${wayOut(certifying)} (${certifying.stage ?? 'starting'})`);
-      else if (m) status.set(`moving ${num(100 * m.progress, 0, 3)} %`);
-      else if (plan && status.root.textContent.startsWith('moving')) status.set('arrived', 'ok');
+      if (certifying) { status.set(`planning way out… ${wayOut(certifying)} (${certifying.stage ?? 'starting'})`); line = 'way out'; }
+      else if (m) { status.set(`moving ${num(100 * m.progress, 0, 3)} %`); line = 'moving'; }
+      else if (line) {
+        const mine = plan !== null && line === 'moving';
+        status.set(mine ? 'arrived' : '', mine ? 'ok' : '');
+        line = null;
+        plan = null; // arrived: a later move is another page's
+      }
     },
-    failed: (msg) => { pendingGo = false; status.set(msg, 'bad'); }, // this page's Go, refused
+    failed: (msg) => { pendingGo = false; line = null; status.set(msg, 'bad'); }, // this page's Go, refused
     // a mode change: no Go waits, no move is shown
-    cancel: () => { pendingGo = false; plan = null; status.set(''); info.set(''); },
+    cancel: () => { pendingGo = false; plan = null; line = null; status.set(''); info.set(''); },
   };
 }

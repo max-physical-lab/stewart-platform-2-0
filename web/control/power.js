@@ -65,6 +65,7 @@ export function powerCard(desk, send) {
       const key = p ? `${p.state}|${p.drives.join()}|${p.fault}|${p.clearable}` : '';
       if (key === last) return;
       last = key;
+      status.set(''); // a refusal said why the state then would not take the command: the state moved on
       const v = p ? powerView(p) : { text: '–', tone: '', say: '' };
       word.textContent = v.text;
       word.className = `pword ${v.tone}`;

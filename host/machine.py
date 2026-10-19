@@ -126,6 +126,13 @@ class SimMachine:
     def step(self) -> None:
         self.fw.step()
 
+    def pre_step(self) -> None:
+        """`step` before its plant step (host/runner.py: the plant's run takes the step)."""
+        self.fw.pre_step()
+
+    def post_step(self) -> None:
+        self.fw.post_step()
+
     def idle_until(self) -> tuple:
         """host/firmware.py G474.idle_until; then idled(wake)."""
         return self.fw.idle_until()
