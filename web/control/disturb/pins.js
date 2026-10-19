@@ -42,9 +42,8 @@ export function makePins(v, loads, send, controls) {
           chips.set(k, c = { el, e, at: null });
         }
         c.at = loads.anchor(e, ball);
-        const text = `✕ ${e.say ?? e.label}`;
+        const text = `✕ ${(e.say ?? e.label).split(' @')[0]}`;
         if (c.el.textContent !== text) c.el.textContent = text;
-        c.el.title = 'end this load';
       }
       if (chips.size) place();
     },

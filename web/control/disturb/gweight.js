@@ -17,7 +17,7 @@ export function attachWeight(icon, picker, radius, hud, ctx) {
   function show(e) {
     const on = spot(e), kg = drag.kg;
     ghost.children[0].textContent = '⚖';
-    ghost.children[1].textContent = `${kg} kg · ${on ? 'drop to place · wheel: mass' : 'drop on the plate'}`;
+    ghost.children[1].textContent = `${kg} kg`;
     ghost.style.left = `${e.clientX + 16}px`;
     ghost.style.top = `${e.clientY + 16}px`;
     ghost.hidden = false;
@@ -31,7 +31,7 @@ export function attachWeight(icon, picker, radius, hud, ctx) {
   icon.addEventListener('pointerdown', (e) => {
     if (!e.isPrimary || e.button !== 0 || !ctx.enabled()) return;
     drag = { id: e.pointerId, kg: 0.2 };
-    icon.setPointerCapture?.(e.pointerId);
+    try { icon.setPointerCapture(e.pointerId); } catch { /* a pointer the browser does not hold (synthetic) */ }
     e.preventDefault();
     show(e);
   });

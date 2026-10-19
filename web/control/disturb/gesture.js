@@ -91,7 +91,7 @@ export function attachGesture(v, loads, hud, picker, controls, ctx) {
   // L: the wiggle looped — a sine at the frequency the hand has, or (L held and sped up) a chirp to the new one
   function loop() {
     const p = press, c = ctx.caps(), a = p && c && analyse(p.samples, c.stream[p.T.cap]);
-    if (!a) { if (p) say(p.at, '〰', 'wiggle first, then L'); return; }
+    if (!a) { if (p) say(p.at, '〰', '〰 first'); return; }
     stopStream();
     p.loop = a;
     hud.arrow(null);
@@ -135,8 +135,8 @@ export function attachGesture(v, loads, hud, picker, controls, ctx) {
     while (p.samples.length && t - p.samples[0].t > 1.5 * WINDOW_MS) p.samples.shift();
     const wave = analyse(p.samples, cap);
     if (p.loop) { // L is down: the level is not sent; the hand's frequency now is the sweep's end
-      const now = wave && Math.abs(wave.f / p.loop.f - 1) > 0.3 ? `${p.loop.f.toFixed(1)} → ${wave.f.toFixed(1)} Hz sweep` : `${p.loop.f.toFixed(1)} Hz`;
-      say(e, '〰', `⟳ ${now} · release L to start`);
+      const now = wave && Math.abs(wave.f / p.loop.f - 1) > 0.3 ? `${p.loop.f.toFixed(1)} → ${wave.f.toFixed(1)}` : p.loop.f.toFixed(1);
+      say(e, '〰', `⟳ ${now} Hz`);
       return;
     }
     if (p.T.kind === 'torque') hud.twist(p.theta0, L ? p.sweep : 0.01);
@@ -144,7 +144,7 @@ export function attachGesture(v, loads, hud, picker, controls, ctx) {
     else hud.arrow(null);
     if (p.key === 'table') hud.ripple(true, frac);
     stream(vec);
-    say(e, p.T.icon, wave ? `〰 ${wave.f.toFixed(1)} Hz · L: loop it` : L ? sayLevel(p.T, L.level) : 'drag to push');
+    say(e, p.T.icon, wave ? `〰 ${wave.f.toFixed(1)} Hz · L` : L ? sayLevel(p.T, L.level) : 'drag to push');
   }
 
   // capture: before the orbit controls, the part picker and the plate drag see the press

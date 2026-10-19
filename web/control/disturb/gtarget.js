@@ -8,7 +8,7 @@ import { PULL_MM, MIN_PULL } from './gmodel.js';
 export const TWIST_RAD = Math.PI / 2; // the sweep about the plate's center for the full torque
 
 export const TARGETS = {
-  plate: { target: 'plate', kind: 'force', cap: 'force', color: '--accent', icon: '✋', hint: 'click: hit · drag: push',
+  plate: { target: 'plate', kind: 'force', cap: 'force', color: '--accent', icon: '✋', hint: 'hit · push',
     push: 'Drag', hit: 'Tap', unit: 'N', hitUnit: 'N·s' },
   rim: { target: 'plate', kind: 'torque', cap: 'torque', color: '--pose-yaw', icon: '↻', hint: 'rim: twist',
     push: 'Turn', hit: 'Twist', unit: 'N·m', hitUnit: 'N·m·s' },
