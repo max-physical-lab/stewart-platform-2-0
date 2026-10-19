@@ -9,21 +9,50 @@ scp_() { scp -q -i "$CLOUD_KEY_FILE" -o StrictHostKeyChecking=no -o UserKnownHos
 # shims and lane.sh, says whether it has the commit and the build products; the missing ones
 # (a git bundle of only what the box lacks: the box's tips this checkout has are its
 # prerequisites; the build products as a tar, when their hash is new); the worktree (prep).
-# The hash is paths + sizes + mtimes of the build products (hashing 100 MB of content cost seconds a job).
+# The hash is the build products' content (0.6 s for 150 MB): a mtime key re-shipped all of it
+# (~5 min) for every worktree that copied the assets in with `cp -R`.
 cloud_ship() {
-  local ref=$1 id=$2 ex=() sha reply names ah=none
+  local ref=$1 id=$2 ah=none st=0 names
   tmpref=refs/sp2-cloud/$$
   git update-ref "$tmpref" "$ref" || return 1
   names=$(cd "$top" && ls -d web/assets cad/out 2>/dev/null | tr '\n' ' ')  # none: a fresh worktree has no build products
-  [ -z "$names" ] || ah=$(cd "$top" && find $names -type f -print0 | LC_ALL=C sort -z | xargs -0 stat -f '%N %z %m' | shasum -a 256 | cut -c1-16)
+  [ -z "$names" ] || ah=$(cd "$top" && find $names -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256 | cut -c1-16)
+  # One upload per hash per caller machine: N jobs forwarded at once with new build products would each
+  # send their own copy. The lock covers the HAVE/NEED check and the upload, so a waiter re-checks and
+  # finds HAVE-ASSETS. Per hash (other hashes go in parallel); no timeout (a parallel upload is the failure).
+  [ "$ah" = none ] || ship_lock "$ah"
+  _cloud_ship_stage "$ref" "$id" "$ah" "$names" || st=$?
+  [ "$ah" = none ] || ship_unlock
+  [ $st = 0 ] || return $st
+  jobid=$id
+  ssh_ "$box" "sh -s -- prep $id $(git rev-parse "$ref") $ah" < "$here/cloud-job.sh"
+}
+
+# ship_lock <ah>: an exclusive caller-side lock on $CLOUD_STATE/upload-<ah>.lock, held on fd 9 until
+# ship_unlock. flock(2) on the open file description via perl (lockf(1) is Darwin-only, flock(1)
+# Linux-only, and neither can wrap a shell function); it dies with the process, like lockf.
+ship_lock() {
+  local f=${CLOUD_STATE:-$HOME/.cache/sp2-cloud}/upload-$1.lock
+  mkdir -p "$(dirname "$f")"
+  exec 9>"$f"
+  perl -e 'open F, "<&=9"; use Fcntl ":flock"; exit(flock(F, LOCK_EX | LOCK_NB) ? 0 : 1)' && return 0
+  echo "cloud-ship: waiting for another job's upload of assets $1" >&"${SHIP_MSG_FD:-2}"
+  perl -e 'open F, "<&=9"; use Fcntl ":flock"; flock(F, LOCK_EX) or exit 1'
+}
+ship_unlock() { exec 9>&-; }
+
+# _cloud_ship_stage <ref> <id> <ah> <names>: the box gets the shims, the commit and (when new) the build products.
+_cloud_ship_stage() {
+  local ref=$1 id=$2 ah=$3 names=$4 ex=() sha reply
+  # (9>&- on each ssh_ below: a mux master it forks must not inherit the lock fd and outlive the unlock)
   # shims and lane.sh are replaced only when they differ (a job running beside this one keeps its files), by
   # rename: shims is a symlink to shims.d/<id>, swapped by one rename (mv -T), so PATH never sees it missing
   # (a box from before this still has a real dir: moved aside once)
-  reply=$(COPYFILE_DISABLE=1 tar --no-xattrs -C "$here" -cf - cloud-shims lane.sh | ssh_ "$box" "mkdir -p stage.$id && tar -C stage.$id -xf - \
+  reply=$(COPYFILE_DISABLE=1 tar --no-xattrs -C "$here" -cf - cloud-shims lane.sh plat.sh | ssh_ "$box" 9>&- "mkdir -p stage.$id && tar -C stage.$id -xf - \
     && { diff -rq stage.$id/cloud-shims shims >/dev/null 2>&1 && rm -rf stage.$id/cloud-shims || { mkdir -p shims.d && rm -rf shims.d/$id && mv stage.$id/cloud-shims shims.d/$id \
       && { [ ! -d shims ] || [ -L shims ] || mv shims shims.legacy.$id; } && ln -sfn shims.d/$id shims.new.$id && mv -T shims.new.$id shims \
       && { ls -dt shims.d/* | tail -n +4 | xargs rm -rf; true; }; }; } \
-    && mkdir -p assets/none && mv -f stage.$id/lane.sh lane.sh && rm -rf stage.$id && { [ -d sp2.git ] || git init -q --bare sp2.git; } \
+    && mkdir -p assets/none && mv -f stage.$id/plat.sh plat.sh && mv -f stage.$id/lane.sh lane.sh && rm -rf stage.$id && { [ -d sp2.git ] || git init -q --bare sp2.git; } \
     && { if git -C sp2.git cat-file -e $ref^{commit} 2>/dev/null; then echo HAVE-CODE; else echo NEED-CODE; git -C sp2.git for-each-ref --format='%(objectname)' refs/heads; fi; \
          if [ -d assets/$ah ] || [ $ah = none ]; then echo HAVE-ASSETS; else echo NEED-ASSETS; fi; }") || return 1
   case $reply in
@@ -33,16 +62,14 @@ cloud_ship() {
       done
       git bundle create "$tmp/code.bundle" "$tmpref" ${ex[@]+"${ex[@]}"} 2>/dev/null || return 1
       echo "$tool: bundle $(du -h "$tmp/code.bundle" | cut -f1) (${#ex[@]} tips the box has)" >&2
-      ssh_ "$box" "cat > code-$id.bundle && flock ~/git.lock git -C sp2.git fetch -q ~/code-$id.bundle $tmpref:refs/heads/in-$id \
+      ssh_ "$box" 9>&- "cat > code-$id.bundle && flock ~/git.lock git -C sp2.git fetch -q ~/code-$id.bundle $tmpref:refs/heads/in-$id \
         && git -C sp2.git update-ref -d refs/heads/in-$id; r=\$?; rm -f code-$id.bundle; exit \$r" < "$tmp/code.bundle" || return 1 ;;
   esac
   case $reply in
     *NEED-ASSETS*)
       echo "$tool: build products $ah: $(cd "$top" && du -shc $names | tail -1 | cut -f1)" >&2
-      COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - $names | ssh_ "$box" "rm -rf assets/$ah.new; mkdir -p assets/$ah.new && tar -C assets/$ah.new -xf - && mv assets/$ah.new assets/$ah" || return 1 ;;
+      COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - $names | ssh_ "$box" 9>&- "rm -rf assets/$ah.new.$id; mkdir -p assets/$ah.new.$id && tar -C assets/$ah.new.$id -xf - && { mv -T assets/$ah.new.$id assets/$ah 2>/dev/null || rm -rf assets/$ah.new.$id; }" || return 1 ;;  # own staging dir: jobs with the same content hash ship at once
   esac
-  jobid=$id
-  ssh_ "$box" "sh -s -- prep $id $(git rev-parse "$ref") $ah" < "$here/cloud-job.sh"
 }
 
 # cloud_job <p> <cmd>: the command in the job's checkout (tools/lane.sh, p processes); the exit status.

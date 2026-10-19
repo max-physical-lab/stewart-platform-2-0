@@ -14,6 +14,7 @@ def set_j0(plant, j0: float) -> None:
     """The rotor inertia (kg·m²) of every drive: the servo's cascade is in α units (its ceilings rescale, its
     gains do not: balance/servo.py at_j0), the torque J0·α the drive applies, and the armature at the crank
     follow, in the Python step and in the kernel (Stepper.G, read once at construction) alike."""
+    plant.flush()  # MuJoCo at the clock before the model changes (balance/macro.py)
     plant.j0 = j0
     plant.servo_p.update(at_j0(plant.servo_p, load()[1], j0))  # in place: the drives hold it
     if plant.bank is not None:

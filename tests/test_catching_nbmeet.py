@@ -1,4 +1,6 @@
-"""The compiled planner checks (catching/nbmeet.py, nbpath.py) against the numpy code they replaced, bit for bit."""
+"""The compiled planner checks (catching/nbmeet.py, nbpath.py) against the numpy code they replaced (class b, tests/floatcmp.py): bit for bit where np.interp's bits are the
+compiled one's (this Mac: arm64 numpy fuses interp's multiply-add, mirrors_accelerate()), elsewhere within a few ulp
+(NEAR relative: an unfused multiply-add differs by 1 ulp, and the candidates' end speeds are a short sum of such values)."""
 
 import numpy as np
 import pytest
@@ -9,6 +11,9 @@ from catching import plan as CP
 from catching.machine import heave_cap, heave_table, z_range
 from catching.oracle import A_HOLD, A_PLAN, U_GRID, WINDOW, within
 from catching.traj import G_MM, Path, quintics
+from tests.floatcmp import EPS, same
+
+NEAR = 1e-12
 
 
 def _meet_numpy(t_s, start, t, zb, vb, fracs=None, lead=0.0, ease_a=None):
@@ -65,7 +70,6 @@ def _flights(n, seed=0, slow=False):
         yield rng.uniform(-0.02, 0.15), start, t, zb, vb
 
 
-@pytest.mark.pinned  # np.interp's bits on this Mac (arm64 Apple-clang numpy fuses its multiply-add; Linux numpy does not)
 @pytest.mark.parametrize("kind", ["dock", "touch"])
 def test_meet_is_the_numpy_pass_bit_for_bit(kind):
     n_ok = 0
@@ -77,8 +81,12 @@ def test_meet_is_the_numpy_pass_bit_for_bit(kind):
         if ok0 is None:
             continue
         ok0 = np.atleast_2d(ok0)
-        assert np.array_equal(ok, ok0) and v1.tobytes() == np.ascontiguousarray(np.atleast_2d(v10)).tobytes()
-        assert np.atleast_2d(pk0)[ok0].tobytes() == pk[ok].tobytes() and np.isnan(pk[~ok]).all()
+        assert np.array_equal(ok, ok0)
+        v10 = np.ascontiguousarray(np.atleast_2d(v10))
+        same(v1, v10, NEAR * (1 + np.abs(v10)), "v1")
+        pk0 = np.atleast_2d(pk0)
+        same(pk[ok], pk0[ok0], NEAR * (1 + np.abs(pk0[ok0])), "pk")
+        assert np.isnan(pk[~ok]).all()
         n_ok += int(ok.sum())
         if kind == "touch":  # first: each speed up to its earliest ok contact
             _, okf, v1f, pkf = _compiled(t_s, start, t, zb, vb, first=True, **kw)
@@ -93,17 +101,18 @@ def test_meet_is_the_numpy_pass_bit_for_bit(kind):
     assert n_ok > 50  # the sample has feasible candidates, not only refusals
 
 
-@pytest.mark.pinned  # np.interp's bits on this Mac (arm64 Apple-clang numpy fuses its multiply-add; Linux numpy does not)
 def test_interp_is_numpys_at_every_branch():
     rng = np.random.default_rng(3)
     xp = np.arange(0.0, 2.0, 1e-3) + 0.37
     fp = rng.normal(size=xp.size).cumsum()
     x = np.concatenate([rng.uniform(xp[0] - 0.1, xp[-1] + 0.1, 5000), xp[::7], [xp[0], xp[-1], np.nan, np.inf, -np.inf]])
     got = np.array([nbmeet.interp(v, xp, fp, -7.0, 9.0) for v in x])
-    assert got.tobytes() == np.interp(x, xp, fp, left=-7.0, right=9.0).tobytes()
+    ref = np.interp(x, xp, fp, left=-7.0, right=9.0)
+    same(got, ref, 4 * EPS * (1 + np.abs(ref)), "interp")
     zg, vg = heave_table()
     z = rng.uniform(zg[0] - 5, zg[-1] + 5, 3000)
-    assert np.array([nbmeet.interp(v, zg, vg, 0.0, 0.0) for v in z]).tobytes() == heave_cap(z).tobytes()
+    ref = heave_cap(z)
+    same(np.array([nbmeet.interp(v, zg, vg, 0.0, 0.0) for v in z]), ref, 4 * EPS * (1 + np.abs(ref)), "heave_cap")
 
 
 def _span_numpy(path, t0, dt=1e-3):

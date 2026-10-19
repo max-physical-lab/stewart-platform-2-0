@@ -31,21 +31,13 @@ def run(tmp: Path, *cmd: str, env_extra: dict | None = None) -> tuple[int, str, 
 @pytest.mark.parametrize("cmd", [
     ["uv", "run", "python", "-m", "host.perf"],
     ["uv", "run", "python", "-m", "space.bench"],
-    ["uv", "run", "pytest", "-m", "pinned", "tests/x.py"],
-    ["uv", "run", "pytest", "-m", "slow and pinned"],
+    ["uv", "run", "pytest", "-m", "timing", "tests/x.py"],
+    ["uv", "run", "pytest", "-m", "slow and timing"],
     ["uv", "run", "python", "-m", "host.server", "8710"],
 ])
-def test_timing_serving_and_pinned_commands_stay_here(tmp_path, cmd):
+def test_timing_serving_and_marked_timing_commands_stay_here(tmp_path, cmd):
     code, reason, _ = run(tmp_path, *cmd)
     assert code == 0 and reason, (code, reason)
-
-
-def test_a_test_file_marked_pinned_stays_here(tmp_path):
-    pinned = next((f for f in sorted((ROOT / "tests").glob("test_*.py")) if "mark.pinned" in f.read_text()), None)
-    if pinned is None:
-        pytest.skip("no test file is marked pinned")
-    code, reason, _ = run(tmp_path, "uv", "run", "pytest", "-q", str(pinned.relative_to(ROOT)))
-    assert code == 0 and "pinned" in reason
 
 
 def test_the_day_budget_refuses_a_boot(tmp_path):

@@ -2,7 +2,7 @@
 
 A test file depends on every repo file it reaches, transitively, through
   - imports (any depth of the code, as source/closure.py reads them);
-  - string constants that name a repo file: a path ("web/kin/placement.js"),
+  - string constants that name a repo file: a path ("web/shared/kin/placement.js"),
     a file name (ROOT / "web" / "assets" / "rig.json" holds "rig.json"), or a
     dotted module ("-m", "design.select") — a subprocess, node, or a data file;
   - the ES imports of a JS file it names (node runs it: the same step);

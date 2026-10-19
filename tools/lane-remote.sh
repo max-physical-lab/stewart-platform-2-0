@@ -8,8 +8,8 @@
 #
 # Runs here, never forwarded: SP2_LOCAL=1 (an RTF / timing measurement sets it: the box is another
 # CPU), the commands that are timing or serve (host.perf, timeline, space.bench, host.server), pytest
-# that may run Mac-pinned tests (digests of this Mac's rounding): `-m pinned`, a named file (`::node ids`
-# stripped) with `mark.pinned`, a directory or no file at all unless the marker expression says `not pinned`,
+# that may run timing tests (RTF or wall time: only oscar measures them): `-m timing`, a named file (`::node ids`
+# stripped) with `mark.timing`, a directory or no file at all unless the marker expression says `not timing`,
 # `npm test` and its kin.
 #
 # Detection ($SP2_CLOUD_STATE, default ~/.cache/sp2-cloud; tools/cloud-state.sh): `lane` (cloud-up
@@ -66,7 +66,7 @@ discover() {  # no state: one AWS call finds a running warm box
 }
 reach() {  # ssh to the box, 3 s; its vCPU count to $CLOUD_STATE/vcpu
   read -r _ ip < "$CLOUD_STATE/lane" || return 1
-  CLOUD_MUX= CLOUD_CT=3 ssh_ "ubuntu@$ip" nproc > "$CLOUD_STATE/vcpu.new" 2>"$CLOUD_STATE/reach.err" && mv "$CLOUD_STATE/vcpu.new" "$CLOUD_STATE/vcpu"
+  CLOUD_MUX= CLOUD_CT=3 ssh_ "ubuntu@$ip" nproc --all > "$CLOUD_STATE/vcpu.new" 2>"$CLOUD_STATE/reach.err" && mv "$CLOUD_STATE/vcpu.new" "$CLOUD_STATE/vcpu"
 }
 probe() {  # 0: the box answers; 1: there is none; 2: there is one that does not answer (or AWS did not say)
   local tmp
@@ -127,24 +127,24 @@ to_local() {  # to_local <reason> <warn 0|1>
   exit 0
 }
 all="$*"
-may_pin() {  # 0 (and $why): the command may run tests marked pinned (this Mac's digests)
+may_pin() {  # 0 (and $why): the command may run tests marked timing (oscar only)
   local a skip=0 nfile=0 ndir=0
   case $all in *"npm test"*|*"npm run test"*|*test:changed*|*test:felix*) why="the test suite"; return 0 ;; esac
   case $all in *pytest*) ;; *) return 1 ;; esac
-  if printf '%s' "$all" | sed 's/not  *pinned//g' | grep -Eq "(^|[ '\"=(])pinned([ '\"):]|\$)"; then why="pinned tests"; return 0; fi
-  printf '%s' "$all" | grep -Eq 'not  *pinned' && skip=1
+  if printf '%s' "$all" | sed 's/not  *timing//g' | grep -Eq "(^|[ '\"=(])timing([ '\"):]|\$)"; then why="timing tests"; return 0; fi
+  printf '%s' "$all" | grep -Eq 'not  *timing' && skip=1
   set -f
   for a in $all; do
     a=${a//\'/}; a=${a//\"/}; a=${a%%::*}
     case $a in
       *.py) nfile=$((nfile + 1))
-        if [ -f "$a" ] && grep -Eq '^[[:space:]]*(@pytest\.mark\.pinned|pytestmark.*pinned)' "$a"; then set +f; why="pinned tests ($a)"; return 0; fi ;;
+        if [ -f "$a" ] && grep -Eq '^[[:space:]]*(@pytest\.mark\.timing|pytestmark.*timing)' "$a"; then set +f; why="timing tests ($a)"; return 0; fi ;;
       -*) ;;
       *) [ ! -d "$a" ] || ndir=$((ndir + 1)) ;;
     esac
   done
   set +f
-  if [ $skip -eq 0 ] && { [ $nfile -eq 0 ] || [ $ndir -gt 0 ]; }; then why="pytest on a directory or the whole suite (may include pinned tests)"; return 0; fi
+  if [ $skip -eq 0 ] && { [ $nfile -eq 0 ] || [ $ndir -gt 0 ]; }; then why="pytest on a directory or the whole suite (may include timing tests)"; return 0; fi
   return 1
 }
 # policy: what runs here
@@ -171,6 +171,7 @@ t0=$(date +%s)
 ship_t=$t0  # a file changed here from now on is not the job's to overwrite
 cloud_work_ref 2>/dev/null || to_local "could not snapshot the working tree" 1
 tmpref=refs/sp2-cloud/$$ jobid=lane-$short-$$  # known before the ship, which runs in a subshell
+exec 8>&2 && export SHIP_MSG_FD=8  # the ship's stderr is a log; its "waiting for another job's upload" line goes to the caller's
 if ! { bg cloud_ship "$ref" "$jobid" 2>"$tmp/ship.log" && bg ssh_ "$box" "[ -d jobs/$jobid ]"; }; then
   tail -3 "$tmp/ship.log" >&2
   to_local "shipping to the box failed" 1

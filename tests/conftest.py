@@ -3,6 +3,11 @@
 import json
 import os
 import struct
+
+# One BLAS summation order on every machine, set before numpy loads (a multithreaded BLAS sums in an order
+# that depends on the thread count). NUMBA_NUM_THREADS stays as it is: no kernel here is prange-parallel.
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+    os.environ[_v] = "1"
 import threading
 import time
 from pathlib import Path
@@ -44,6 +49,17 @@ def js_meshes():
     `pytestmark = pytest.mark.usefixtures("js_meshes")`."""
     from tests import jsfixture  # noqa: PLC0415
     yield from jsfixture.js_meshes()
+
+
+@pytest.fixture(scope="module")
+def single_rate():
+    """Plants built with MuJoCo at every DT (balance/plant.py MACRO 1): a module comparing the kernel with
+    the Python plant (fast=False) bit for bit, or pinned to such a trajectory's digest
+    (`pytestmark = pytest.mark.usefixtures("single_rate")`); the multi-rate plant is tests/test_multirate.py's."""
+    from balance import plant  # noqa: PLC0415
+    with pytest.MonkeyPatch.context() as mp:  # module scope: before the module's own plant fixtures
+        mp.setattr(plant, "MACRO", 1)
+        yield
 
 
 @pytest.fixture

@@ -1,4 +1,5 @@
-"""balance/kinkernel.py is balance/kin.py's numpy, bit for bit: the crank solve and the forward Newton
+"""balance/kinkernel.py is balance/kin.py's numpy, bit for bit where it mirrors Accelerate's sums (class b,
+tests/floatcmp.py; on another BLAS: within NEAR of it, structure and failure paths identical): the crank solve and the forward Newton
 (chord, Newton, folded) of the kernels against the numpy they replaced (kept here as `Numpy`), on
 poses and encoder reads inside and far outside the workspace; and the three numpy sums the kernel
 reproduces by hand, one by one (when one fails, numpy changed how it sums)."""
@@ -7,6 +8,10 @@ import numpy as np
 
 from balance import kin, kinkernel
 from balance.kin import ZERO, CrankIK, pose_rotation, _wrap
+from source.platform import mirrors_accelerate
+from tests.floatcmp import EPS, same
+
+NEAR = 1e-8  # off Accelerate's order: sum-order noise (1e-16 relative) through a Newton solve that stops at its tolerance
 
 
 class Numpy(CrankIK):
@@ -60,7 +65,11 @@ def _same(a, b):
     if a is None or b is None:
         return a is b
     a, b = np.asarray(a), np.asarray(b)
-    return a.dtype == b.dtype and a.shape == b.shape and np.array_equal(a, b, equal_nan=True)
+    if a.dtype != b.dtype or a.shape != b.shape:
+        return False
+    if mirrors_accelerate() or a.dtype.kind not in "f":
+        return np.array_equal(a, b, equal_nan=True)
+    return bool(np.allclose(a, b, rtol=NEAR, atol=NEAR, equal_nan=True))
 
 
 def _call(ik, name, *a):
@@ -125,7 +134,8 @@ def test_read_only_inputs_are_accepted_as_numpy_accepted_them(rig_json):
 
 
 def test_numpy_sums_the_way_the_kernel_reproduces(rig_json):
-    """R·c plain; upper·Rᵀ a fused multiply-add chain along k; einsum fma(a2, b2, a0·b0) + a1·b1."""
+    """R·c plain; upper·Rᵀ a fused multiply-add chain along k; einsum fma(a2, b2, a0·b0) + a1·b1: Accelerate's
+    orders, exact where mirrors_accelerate(); elsewhere the kernel's sums are within the forward-error bound."""
     import math
     rng = np.random.default_rng(2)
     fma = math.fma
@@ -134,7 +144,10 @@ def test_numpy_sums_the_way_the_kernel_reproduces(rig_json):
         Rc = [(R[i, 0] * c[0] + R[i, 1] * c[1]) + R[i, 2] * c[2] for i in range(3)]
         UR = [[fma(U[i, 2], R[j, 2], fma(U[i, 1], R[j, 1], U[i, 0] * R[j, 0])) for j in range(3)] for i in range(6)]
         es = [fma(U[i, 2], B[i, 2], U[i, 0] * B[i, 0]) + U[i, 1] * B[i, 1] for i in range(6)]
-        assert np.array_equal(R @ c, Rc) and np.array_equal(U @ R.T, UR) and np.array_equal(np.einsum("ij,ij->i", U, B), es)
+        A = np.abs
+        same(R @ c, Rc, 4 * EPS * (A(R) @ A(c)), "R @ c")  # forward error of a 3-term sum: <= 2 eps · Σ|terms|
+        same(U @ R.T, UR, 4 * EPS * (A(U) @ A(R).T), "U @ R.T")
+        same(np.einsum("ij,ij->i", U, B), es, 4 * EPS * np.einsum("ij,ij->i", A(U), A(B)), "einsum")
 
 
 def test_sin_and_cos_stay_two_libm_calls():

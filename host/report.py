@@ -106,12 +106,14 @@ from balance import joints
 from balance.ball import BALLS
 from balance.scenarios import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM
 from catching import plan as catch_plan
+from returning import plan as return_plan
 from space.platform import Platform
 
-from . import disturb
+from . import commands, disturb
 from .firmware import CLEAR_WAIT
 from .firmware import TICK as F5_TICK
 from .catch import Catch
+from .returner import Return
 from .modes import Balance
 from .plan import RPM_MAX, TORQUE_SHARE
 from .scripts import SCRIPTS, ScriptRun
@@ -152,6 +154,10 @@ def warm(rig: dict) -> None:
         catch_plan.warm()  # optimisation, so a failure is told, not fatal to the build
     except Exception as e:  # noqa: BLE001
         warnings.warn(f"Catch's planner not warmed ({type(e).__name__}: {e}): its first plan compiles", stacklevel=2)
+    try:  # Return's (returning/plan.py): its rate table (~10 s once per motion space) and kernels
+        return_plan.warm()
+    except Exception as e:  # noqa: BLE001
+        warnings.warn(f"Return's planner not warmed ({type(e).__name__}: {e})", stacklevel=2)
 
 
 def drawn(plant) -> Drawn:
@@ -181,6 +187,7 @@ def hello(live) -> dict:
             "f5Hz": round(1 / F5_TICK), "clearWait": CLEAR_WAIT,  # the page's words: the F5 timer; 0x3D to enabled again
             "home": live.plant.home.tolist(), "space": live.safety.extent, "crank": live.safety.crank,
             "balance": {"target": list(live.spec.target), "settle": SETTLE_MM, "tiltMax": live.spec.tilt_max},
+            "ret": {"aim": dict(live.return_aim), "range": {k: list(v) for k, v in commands.AIM_RANGE.items()}},
             "sim": {"balls": list(BALLS), "kind": live.ball, "plateTop": live.plant.plate_top, "k": live.k, "throw": live.throw,
                     "paused": live.gate.paused, "hand": {"flick": FLICK, "pushS": PUSH_S},
                     "kMax": live.max_k,
@@ -195,6 +202,7 @@ def frame(live) -> dict:
         j = p.m.joint("ball").qposadr[0]
         ball = {"pos": (p.d.qpos[j:j + 3] * 1e3).tolist(), "quat": p.d.qpos[j + 3:j + 7].tolist()}
     catch = mode.state(h.t) if isinstance(mode, Catch) else None
+    ret = mode.state(h.t) if isinstance(mode, Return) else None
     if isinstance(mode, Catch) and mode.handed is not None:
         mode = mode.balance  # Balance's own from the hand-off on
     if isinstance(mode, Balance) and (e := mode.est.state())["ok"]:
@@ -211,15 +219,16 @@ def frame(live) -> dict:
            "target": (live.held if live.held is not None  # a stream's target waiting for its way in: where it goes
                       else motion.target() if mode is motion else h.setpoint).tolist(),
            "targetBy": live.target_by if mode is motion else None,
-           "script": script, "est": est, "catch": catch,
+           "script": script, "est": est, "catch": catch, "ret": ret,
            "limit": live.safety.limit if mode is motion else None,
            "walking": live.mode == "stream" and live.safety.walking,
            "certifying": live.certifier.job.state() if live.certifier.busy else None}
     if mode is not motion:  # in Stream and Move the pages draw their sliders' target (host/place.py)
         out["targetJoints"] = drawn(p).target(out["target"])
-    if isinstance(mode, (Balance, Catch)):
+    if isinstance(mode, (Balance, Catch, Return)):
         f = mode.seen
         out["cam"] = None if f is None else {"t": f.t, "px": None if f.px is None else f.px.tolist()}
+    if isinstance(mode, (Balance, Catch)):
         out["tiltMax"] = mode.tilt_cap(live.spec.tilt_max) if isinstance(mode, Catch) else live.spec.tilt_max
     load = live.runner.machine.take_load()
     return {"type": "frame", "w": time.perf_counter(), "host": out,  # w: sent at (s, the host's clock: web/control/playout.js)

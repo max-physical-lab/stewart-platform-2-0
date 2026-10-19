@@ -25,17 +25,21 @@ from balance.servo import RPM, f5_slew
 
 from . import fwslots as SL
 from .fwbase import FwBase
-from .fwplay import HOLD, QUAD, STALE
+from balance import fwread
 
-VIEWS = ("slot_t", "send_at", "reply_win", "slot_k", "skips", "gaps", "read_at", "asked")
+from .fwplay import HOLD, QUAD, REPLY_C, RISE, STALE
+
+VIEWS = ("slot_t", "send_at", "reply_win", "slot_k", "skips", "gaps", "read_at", "asked", "read_slot", "q", "qd",
+         "t_read", "c", "asks", "epoch", "misses", "slips", "fitv", "_target", "rot", "quiet", "enabled",
+         "tripped", "suspect", "k_en")
 
 
 class Kernel(FwBase):
     def _init_kernel(self, wires: int, lag: float, period: float) -> None:
         n, nb = self.p.n, len(self.bus or ())
-        self.DF = np.full((n, S.LAST + 1), math.inf)
+        self.DF = np.full((n, S.NDF), math.inf)
         self.DF[:, S.READ_AT], self.DF[:, S.ASKED], self.DF[:, S.LAST] = -math.inf, math.nan, -math.inf
-        self.DI = np.zeros((n, S.GAPS + 1), np.int64)
+        self.DI = np.zeros((n, S.NDI), np.int64)
         self.BI = np.zeros((nb, S.W_LEN + 1), np.int64)
         for k, b in enumerate(self.bus or ()):
             self.BI[k, S.LEG0], self.BI[k, S.LEG1] = b.legs
@@ -43,14 +47,16 @@ class Kernel(FwBase):
         self.bus_k = {leg: k for k, b in enumerate(self.bus or ()) for leg in b.legs}
         self.WR = np.zeros((nb, wires, 2))
         self.PL = np.zeros(S.T0 + 3 + 3 * n)
-        self.KF = KF = np.zeros(S.TIM_K + 1)
+        self.KF = KF = np.zeros(S.NKF)
         # host/fwslots.py's constants as it reads them (its module's, now: a test may set them)
         KF[S.G], KF[S.PATTERN], KF[S.AIM], KF[S.LATE_GUARD] = self.g, self.pattern, SL.AIM, SL.LATE_GUARD
         KF[S.REPLY_GUARD], KF[S.F5_TX], KF[S.ASK_TX], KF[S.LAG] = SL.REPLY_GUARD, SL.F5_TX, SL.ASK_TX, lag
         KF[S.QUAD], KF[S.HOLD], KF[S.RATIO], KF[S.READ_GAPS] = QUAD, HOLD, self.N, self.read_gaps
-        KF[S.STAGGER], KF[S.TIM_PERIOD], KF[S.STALE] = SL.STAGGER, period, STALE
+        KF[S.STAGGER], KF[S.TIM_PERIOD], KF[S.STALE], KF[S.RISE] = SL.STAGGER, period, STALE, RISE
+        KF[S.REPLY_C] = REPLY_C
+        self.DI[:, S.WANT] = -1
         self.LG = np.zeros((0, 5))
-        self.fit_v = [-1] * n  # per drive: the Tick.v its DF fit columns were copied at (_elig)
+        self.FB = np.zeros((n, 3), bool)  # the flags as last read (balance/fwread.py flag)
         self.scratch = (np.empty_like(self.DF), np.empty_like(self.DI), np.empty((nb, 3)))  # `ready`'s copies (bs: nb × 3)
         self._tstep = np.array([self.p.m.opt.timestep])  # the plant step (its sub-steps restore it)
         self._views()
@@ -60,6 +66,13 @@ class Kernel(FwBase):
         self.slot_t, self.send_at, self.reply_win = DF[:, S.SLOT_T], DF[:, S.SEND_AT], DF[:, S.RW0:S.RW1 + 1]
         self.read_at, self.asked = DF[:, S.READ_AT], DF[:, S.ASKED]
         self.slot_k, self.skips, self.gaps = DI[:, S.SLOT_K], DI[:, S.SKIPS], DI[:, S.GAPS]
+        # the reads' (host/fwreads.py; the kernel answers them too: balance/fwread.py)
+        self.read_slot, self.q, self.qd, self.t_read, self.c = (DF[:, j] for j in (S.READ_SLOT, S.Q, S.QD, S.T_READ, S.C))
+        self.asks, self.epoch, self.misses, self.slips, self.fitv = (DI[:, j] for j in (S.ASKS, S.EPOCH, S.MISSES,
+                                                                                         S.SLIPS, S.FITV))
+        self._target = DF[:, S.TARGET]  # the F5 targets in force (host/fwsend.py target; the USB link's: balance/usblink.py)
+        self.rot, self.quiet, self.k_en = DI[:, S.ROT], DF[:, S.QUIET], DI[:, S.K_EN]  # (host/firmware.py)
+        self.enabled, self.tripped, self.suspect = (self.FB[:, j] for j in (S.F_EN, S.F_TRIP, S.F_SUSPECT))
 
     def __getstate__(self) -> dict:
         return {k: v for k, v in self.__dict__.items() if k not in VIEWS}  # views pickle as copies: made again
@@ -75,6 +88,15 @@ class Kernel(FwBase):
     @f5_t.setter
     def f5_t(self, t: float) -> None:
         self.KF[S.F5T] = t
+
+    @property
+    def usb_t(self) -> float:
+        """Plant s of the host's last frame in (the kernel's USB link writes it: balance/usblink.py)."""
+        return float(self.KF[S.USB_T])
+
+    @usb_t.setter
+    def usb_t(self, t: float) -> None:
+        self.KF[S.USB_T] = t
 
     @property
     def tim_k(self) -> int:
@@ -129,16 +151,22 @@ class Kernel(FwBase):
     def _streaming(self) -> bool:
         return self.delivery == "locked" and self.state == "on" and bool(self.play) and not self.shape
 
-    def _elig(self, k: int, b) -> bool:
-        """Bus b (k-th) is the kernel's (both drives locked and on, nothing held): its rows brought up to date."""
+    def _elig(self, k: int, b, st: list | None = None, hold: list | None = None) -> bool:
+        """Bus b (k-th) is the kernel's (both drives locked and on, nothing held): its rows brought up to date.
+        (st, hold: slot_t, acq_hold as lists, `_kernel`'s for all its buses: numpy's scalar reads cost.)"""
         l0, l1 = b.legs
-        drives, slot_t, hold = self.drives, self.slot_t, self.acq_hold
-        e = (drives[l0] == "on" and drives[l1] == "on" and slot_t[l0] < math.inf and slot_t[l1] < math.inf
-             and not hold[l0] and not hold[l1] and not self.held[b])
+        drives = self.drives
+        sl: list = self.slot_t.tolist() if st is None else st
+        hl: list = self.acq_hold.tolist() if hold is None else hold
+        e = (drives[l0] == "on" and drives[l1] == "on" and sl[l0] < math.inf and sl[l1] < math.inf
+             and not hl[l0] and not hl[l1] and not self.held[b])
         self.BI[k, S.ELIG] = e
         if e:
-            DF, seen = self.DF, self.fit_v
+            DF, DI, seen, kreads, pd = self.DF, self.DI, self.fitv, self.kreads, self.p.drives
             for j in b.legs:
+                dv, w = pd[j], self.want[j]  # a gap's read as the kernel asks it (balance/f5ask.py)
+                DI[j, S.WANT] = -1 if w is None else fwread.REGS.index(w)
+                DI[j, S.KASK] = kreads and dv.clock is not None and "request" not in vars(dv)
                 tk = self.ticks[j]
                 if seen[j] != tk.v:  # its fit moved since copied (host/fwplay.py Tick.v; the kernel only reads them)
                     seen[j] = tk.v
@@ -161,13 +189,14 @@ class Kernel(FwBase):
         if not KF[S.ON]:
             return math.inf, self._send_wake()
         mine, w, every = math.inf, math.inf, len(self.booted) == self.p.n
+        st, hold, sa = self.slot_t.tolist(), self.acq_hold.tolist(), send_at.tolist()
         for k, b in enumerate(self.bus):
             l0, l1 = b.legs
-            if self._elig(k, b):
-                mine = min(mine, float(send_at[l0]), float(send_at[l1]))
+            if self._elig(k, b, st, hold):
+                mine = min(mine, sa[l0], sa[l1])
             else:
                 every = False
-                w = min(w, float(send_at[l0]), float(send_at[l1]))
+                w = min(w, sa[l0], sa[l1])
                 if self.held[b] and (a := self._acquiring(b)) < math.inf:
                     w = min(w, a)
         if mine == math.inf:

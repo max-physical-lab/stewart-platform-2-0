@@ -99,15 +99,25 @@ def test_the_forward_ends_with_the_caller_not_after_it(tmp_path):
     assert b.fb.read_text() == ""
 
 
+def _until(cond, seconds=30):
+    end = time.monotonic() + seconds
+    while not cond():
+        assert time.monotonic() < end, "never happened"
+        time.sleep(0.05)
+
+
 @pytest.mark.parametrize(("launch_age", "lock", "waits"), [(3600, True, True), (30, False, True), (3600, False, False)])
 def test_a_box_that_is_booting_is_waited_for_not_bypassed(tmp_path, launch_age, lock, waits):
     """The instance exists but sshd does not answer yet: a boot holds boot.lock, or it is under 3 min old."""
     b = Box(tmp_path, alive=False)
     env = {"FAKE_BOOT": "1", "FAKE_LAUNCH": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() - launch_age))}
     holder = subprocess.Popen(["lockf", "-k", str(b.state / "boot.lock"), "sleep", "4"]) if lock else None
-    time.sleep(0.3)
+    _until(lambda: not lock or (b.state / "boot.lock").exists())  # the boot's lock is held before the caller looks
     p = b.popen("echo", **env)
-    time.sleep(2.5)
+    if waits:  # asked once (the probe: no answer), then again from wait_box, which said "waiting for it" first
+        _until(lambda: (b.fake / "log").exists() and (b.fake / "log").read_text().split().count("nproc") >= 2)
+    else:  # it gave up on the box: the verdict is written before the box could answer
+        _until(lambda: b.fb.exists() and b.fb.read_text().strip() != "")
     (b.fake / "ready").touch()
     _, err = p.communicate(timeout=60)
     if holder:
@@ -119,13 +129,13 @@ def test_a_box_that_is_booting_is_waited_for_not_bypassed(tmp_path, launch_age, 
 
 
 @pytest.mark.parametrize("cmd", [
-    ["uv", "run", "pytest", "tests/test_fwsend_pin.py::test_one"],
-    ["uv", "run", "pytest", "-q", "tests/test_catching_nbmeet.py"],
+    ["uv", "run", "pytest", "tests/test_timing_fixture.py::test_one"],
+    ["uv", "run", "pytest", "-q", "tests/test_timing_fixture.py"],
     ["npm", "test"], ["npm", "run", "test"],
     ["uv", "run", "pytest", "-m", ""], ["uv", "run", "pytest", "tests"], ["uv", "run", "pytest", "-q", "-n", "2"],
     ["uv", "run", "pytest", "-m", "not slow", "tests/"],
 ])
-def test_a_pytest_that_may_run_pinned_tests_stays_here(tmp_path, cmd):
+def test_a_pytest_that_may_run_timing_tests_stays_here(tmp_path, cmd):
     b = Box(tmp_path)
     b.with_tests()
     code, reason, _ = b.run(*cmd)
@@ -135,10 +145,23 @@ def test_a_pytest_that_may_run_pinned_tests_stays_here(tmp_path, cmd):
 
 @pytest.mark.parametrize("cmd", [
     ["uv", "run", "pytest", "-q", "tests/test_lane.py::test_usage"],
-    ["uv", "run", "pytest", "-m", "not pinned"], ["uv", "run", "pytest", "-m", "not slow and not pinned", "tests"],
+    ["uv", "run", "pytest", "-m", "not timing"], ["uv", "run", "pytest", "-m", "not slow and not timing", "tests"],
 ])
-def test_a_pytest_that_cannot_reach_pinned_tests_goes_to_the_box(tmp_path, cmd):
+def test_a_pytest_that_cannot_reach_timing_tests_goes_to_the_box(tmp_path, cmd):
     b = Box(tmp_path)
     b.with_tests()
     code, reason, err = b.run(*cmd)
     assert code == 0 and reason == "" and b.count("run") == 1, err
+
+
+def test_jobs_shipping_the_same_new_assets_upload_them_once(tmp_path):
+    """N forwards of one assets hash at once: one tar goes up, the others wait on the lock and then find HAVE-ASSETS."""
+    b = Box(tmp_path)
+    (b.repo / "web" / "assets").mkdir(parents=True)
+    (b.repo / "web" / "assets" / "m.bin").write_text("x" * 1000)
+    env = {"FAKE_ASSETS": "1", "FAKE_UPLOAD_SECS": "2"}
+    ps = [b.popen("echo", **env) for _ in range(3)]
+    errs = [p.communicate(timeout=60)[1] for p in ps]
+    assert [p.returncode for p in ps] == [0, 0, 0], errs
+    assert b.count("upload") == 1 and b.count("run") == 3, errs
+    assert sum("waiting for another job's upload of assets" in e for e in errs) == 2, errs

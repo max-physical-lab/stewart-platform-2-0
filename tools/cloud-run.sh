@@ -34,10 +34,10 @@
 #         --dry-run      validate the exact launch spec (`aws ec2 run-instances --dry-run`) and stop
 #
 # Not for: `npm test` / `test:changed` / pytest (refused unless --allow-tests:
-# the tests marked `pinned` compare against this Mac's digests, Linux rounding
-# differs; `npm run test:changed -- --remote` splits them for you), RTF or
+# the tests marked `timing` are RTF or wall-time measurements (only this Mac's clock counts;
+# `npm run test:changed` splits them for you), and RTF or
 # timing measurements (another CPU: on oscar). For: `npm run space|assets|
-# delivery`, `space.audit`, studies, batteries, unpinned tests, A/B of two
+# delivery`, `space.audit`, studies, batteries, non-timing tests, A/B of two
 # commits on the same box (diff the two outputs).
 #
 # A baked image: bootstrap is ~3–4 min (about $0.04 of spot) and a warm box
@@ -88,7 +88,7 @@ main() {
   shift 2
   case " $cmd " in
     *"npm test"*|*"npm run test"*|*pytest*|*test:changed*|*test:felix*)
-      [ $tests -eq 1 ] || { echo "$tool: refused: tests marked pinned compare against this Mac's digests (-m 'not pinned' leaves them out; npm run test:changed -- --remote). --allow-tests overrides." >&2; exit 2; } ;;
+      [ $tests -eq 1 ] || { echo "$tool: refused: tests marked timing measure this Mac's clock (-m 'not timing' leaves them out; npm run test:changed -- --remote). --allow-tests overrides." >&2; exit 2; } ;;
   esac
   [ -f "$CLOUD_KEY_FILE" ] || { echo "$tool: no key $CLOUD_KEY_FILE" >&2; exit 69; }
   back=$top/design/out/cloud/$short
@@ -109,7 +109,7 @@ main() {
     cloud_start $mode "$type" oneshot "$max" 0 "$short" $fb || exit 69
     where="$mode $_t $iid"
   fi
-  [ -n "$p" ] || p=$(( $(ssh_ "$box" nproc) / 2 ))
+  [ -n "$p" ] || p=$(( $(ssh_ "$box" nproc --all) / 2 ))
   cloud_ship "$ref" "$short-$$" || { echo "$tool: shipping to the box failed" >&2; exit 69; }
   status=0
   cloud_job "$p" "$cmd" || status=$?

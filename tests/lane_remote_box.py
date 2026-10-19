@@ -11,13 +11,14 @@ ROOT = Path(__file__).resolve().parent.parent
 REMOTE = ROOT / "tools" / "lane-remote.sh"
 
 FAKE_SSH = r'''#!/bin/bash
-cmd=${@: -1}
+cmd=${@: -1}; [ "$cmd" != --all ] || cmd=nproc  # `nproc --all`: the last word is --all
 echo "$cmd" >> "$FAKE_DIR/log"
 count() { n=$(( $(cat "$FAKE_DIR/n.$1" 2>/dev/null || echo 0) + 1 )); echo $n > "$FAKE_DIR/n.$1"; }
 case $cmd in
   nproc) if [ -e "$FAKE_DIR/ready" ] || [ -z "${FAKE_BOOT:-}" ]; then echo 8; else exit 255; fi ;;
   *HAVE-CODE*) cat > /dev/null; [ -z "${FAKE_SHIP_FAIL:-}" ] || { sleep "$FAKE_SHIP_FAIL"; touch "$FAKE_DIR/shipdone"; exit 1; }
-    echo HAVE-CODE; echo HAVE-ASSETS ;;
+    echo HAVE-CODE; if [ -n "${FAKE_ASSETS:-}" ] && [ ! -e "$FAKE_DIR/assets-there" ]; then echo NEED-ASSETS; else echo HAVE-ASSETS; fi ;;
+  *"mkdir -p assets/"*) cat > /dev/null; count upload; sleep "${FAKE_UPLOAD_SECS:-0}"; touch "$FAKE_DIR/assets-there" ;;
   *"-- run "*) cat > /dev/null; count run; eval "${FAKE_RUN_HOOK:-:}"; echo "job output"; exit "${FAKE_RUN_EXIT:-0}" ;;
   *"-- status "*) cat > /dev/null; s=$(head -1 "$FAKE_DIR/status"); [ "$(wc -l < "$FAKE_DIR/status")" -le 1 ] || sed -i.bak 1d "$FAKE_DIR/status"; echo "$s" ;;
   *"-- back "*) cat > /dev/null; count back
@@ -89,3 +90,4 @@ class Box:
 
     def with_tests(self) -> None:
         shutil.copytree(ROOT / "tests", self.repo / "tests", ignore=shutil.ignore_patterns("__pycache__", "*.mjs"))
+        (self.repo / "tests" / "test_timing_fixture.py").write_text("import pytest\n\npytestmark = pytest.mark.timing\n")  # an RTF test file: stays here

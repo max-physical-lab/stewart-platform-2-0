@@ -97,6 +97,7 @@ class Disturber:
             clear = 1e3 * (p.ball.radius + puck_radius(ev["mass"])) + 2.0
             if math.hypot(b[0] - at[0], b[1] - at[1]) < clear:
                 raise Refused(f"weight: the ball is within {clear:.0f} mm of there: set it down elsewhere")
+        p.flush()  # the model changes now: MuJoCo at the clock first (balance/macro.py)
         try:
             p.ext.weight(p.m, ev["mass"], (at[0] * 1e-3, at[1] * 1e-3))  # raises before anything changed
         except ValueError as e:
@@ -127,6 +128,7 @@ class Disturber:
         if eid is None:
             p.ext.stop()
         if weight:
+            p.flush()
             p.ext.weight(p.m, 0.0)
             p._forward()
         if eid is not None and not hit:

@@ -12,12 +12,14 @@ import pytest
 
 from balance.collapse import put
 from balance.contacts import CARRIED
-from balance.gate import Gate, _moved, reach
+from balance.gate import Gate, _joints, _moved, _moved_rel, _rel, reach
 from balance.kin import CrankIK
 from balance.params import DETENT, DETENTS, FRICTION, OMEGA_C
 from balance.plant import Plant
 from balance.stepper import Stepper
 from space.trajectory import place
+
+pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
 
 
 @pytest.mark.parametrize("dofs", [4, None])
@@ -43,7 +45,26 @@ def test_no_geom_moves_farther_than_its_bound(dofs):
             d.geom_xmat[g.geom].reshape(-1, 3, 3) - R0, ord=2, axis=(1, 2)) * m.geom_rbound[g.geom]
         g.qprev[:] = q0
         bound = _bound(g, d.qpos)
-        assert (moved <= bound + 1e-12).all(), (moved - bound).max()
+        whole = np.array([cut == 0 for _, cut in g.items])  # a geom's whole chain: its motion in the world
+        assert (moved[whole] <= bound[whole] + 1e-12).all(), (moved - bound)[whole].max()
+        # a geom's chain cut below the joints it shares with a pair's other geom: its points in the frame of
+        # the body the last shared joint moves (the pair's distance is the same in any frame)
+        for k in np.flatnonzero(~whole):
+            gid, cut = g.items[k]
+            body = int(m.jnt_bodyid[_joints(m, int(m.geom_bodyid[gid]))[cut - 1]])
+            pose = []
+            for x, R, q in ((x0[k], R0[k], q0), (d.geom_xpos[gid], d.geom_xmat[gid].reshape(3, 3), None)):
+                if q is not None:
+                    q1 = d.qpos.copy()
+                    d.qpos[:] = q
+                    mujoco.mj_kinematics(m, d)
+                xb, Rb = d.xpos[body].copy(), d.xmat[body].reshape(3, 3).copy()
+                if q is not None:
+                    d.qpos[:] = q1
+                    mujoco.mj_kinematics(m, d)
+                pose.append((Rb.T @ (x - xb), Rb.T @ R))
+            mv = np.linalg.norm(pose[1][0] - pose[0][0]) + np.linalg.norm(pose[1][1] - pose[0][1], 2) * m.geom_rbound[gid]
+            assert mv <= bound[k] + 1e-12, (gid, cut, mv, bound[k])
 
 
 def test_no_point_of_a_geom_moves_farther_than_its_poses_say():
@@ -68,6 +89,39 @@ def test_no_point_of_a_geom_moves_farther_than_its_poses_say():
             assert moved <= _moved(d.geom_xpos, d.geom_xmat, m.geom_rbound, gid, snap, 0, 1), (gid, moved)
 
 
+def test_no_point_moves_farther_in_its_pair_frame_than_the_poses_say():
+    """_moved_rel (a pair with joints above both: geom b's pose in geom a's frame) against points of b at
+    its bounding radius, in a's frame, across random configurations."""
+    p = Plant(None, fast=False)
+    m, d, g = p.m, p.d, Gate(p.m, p.d)
+    rng = np.random.default_rng(3)
+    u = rng.normal(size=(64, 3))
+    u /= np.linalg.norm(u, axis=1)[:, None]
+    pairs = np.flatnonzero(g.pg[:, 2])
+    assert len(pairs) == 12, len(pairs)  # each leg's rod yokes and its mount
+    snap = np.zeros((len(pairs), 25))
+    mujoco.mj_kinematics(m, d)
+
+    def frame(k):
+        a, b = (g.pg[k, 0], g.pg[k, 1]) if g.pg[k, 2] == 1 else (g.pg[k, 1], g.pg[k, 0])
+        return a, b, d.geom_xmat[a].reshape(3, 3), d.geom_xpos[a]
+
+    for _ in range(40):
+        pts0 = []
+        for i, k in enumerate(pairs):
+            a, b, Ra, xa = frame(k)
+            snap[i, 1:13] = [_rel(d.geom_xpos, d.geom_xmat, a, b, j) for j in range(12)]
+            Rb = d.geom_xmat[b].reshape(3, 3)
+            pts0.append((d.geom_xpos[b] + u * m.geom_rbound[b] @ Rb.T - xa) @ Ra)
+        mujoco.mj_integratePos(m, d.qpos, rng.uniform(-1, 1, m.nv), 1.0)
+        mujoco.mj_kinematics(m, d)
+        for i, k in enumerate(pairs):
+            a, b, Ra, xa = frame(k)
+            Rb = d.geom_xmat[b].reshape(3, 3)
+            moved = np.linalg.norm((d.geom_xpos[b] + u * m.geom_rbound[b] @ Rb.T - xa) @ Ra - pts0[i], axis=1).max()
+            assert moved <= _moved_rel(d.geom_xpos, d.geom_xmat, m.geom_rbound, a, b, snap, i), (k, moved)
+
+
 def test_the_reaches_are_the_same_at_every_configuration():
     """R_jg (anchor to anchor, then to the geom) read at random configurations is the one taken at qpos0."""
     p = Plant(None, fast=False)
@@ -88,7 +142,7 @@ def _bound(g, qpos):
     from balance.gate import update  # noqa: PLC0415
     f, i = np.zeros(0), np.zeros(0, np.int64)
     geoms = (g.geom, np.zeros((0, 3)), np.zeros((0, 9)), f)
-    update(0, 0, qpos, 0, f, f, f, f, i, i, np.zeros((0, 2), np.int64), geoms, g.gr, g.gj, g.gv, g.jt, g.ja,
+    update(0, 0, qpos, 0, f, f, f, f, i, i, np.zeros((0, 3), np.int64), geoms, g.gr, g.gj, g.gv, g.jt, g.ja,
            g.qprev, np.zeros((0, 25)), f, i, i, g.turn, g.shift, g.D, np.zeros(4, np.int64))
     return g.D.copy()
 

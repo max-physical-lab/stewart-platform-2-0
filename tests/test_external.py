@@ -13,6 +13,8 @@ import pytest
 from balance.external import NSLOT
 from balance.plant import Plant
 
+pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
+
 
 def _bits(a, b) -> bool:
     return np.array_equal(np.asarray(a).view(np.int64), np.asarray(b).view(np.int64))
