@@ -182,7 +182,7 @@ class Return(Learner):
         phase = ("off line" if self.held is not None else "approaching" if self.approach is not None else "planned" if ahead
                  else "struck" if self.strike is not None else "watching" if est["ok"] else "waiting")
         out = {"phase": phase, "struck": self.struck, "target": self.target.tolist(),
-               "binding": self.info.get("binding"),
+               "binding": self.info.get("binding"), "early": self.early, "onLaunch": self.phase == EARLY,
                "est": None if not est["ok"] else {"t": est["t"], "pos": np.asarray(est["pos"]).tolist(),
                                                      "vel": np.asarray(est["vel"]).tolist()}}
         if st is not None:
