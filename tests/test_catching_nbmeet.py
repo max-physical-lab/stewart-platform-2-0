@@ -65,6 +65,7 @@ def _flights(n, seed=0, slow=False):
         yield rng.uniform(-0.02, 0.15), start, t, zb, vb
 
 
+@pytest.mark.pinned  # np.interp's bits on this Mac (arm64 Apple-clang numpy fuses its multiply-add; Linux numpy does not)
 @pytest.mark.parametrize("kind", ["dock", "touch"])
 def test_meet_is_the_numpy_pass_bit_for_bit(kind):
     n_ok = 0
@@ -92,6 +93,7 @@ def test_meet_is_the_numpy_pass_bit_for_bit(kind):
     assert n_ok > 50  # the sample has feasible candidates, not only refusals
 
 
+@pytest.mark.pinned  # np.interp's bits on this Mac (arm64 Apple-clang numpy fuses its multiply-add; Linux numpy does not)
 def test_interp_is_numpys_at_every_branch():
     rng = np.random.default_rng(3)
     xp = np.arange(0.0, 2.0, 1e-3) + 0.37
