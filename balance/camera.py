@@ -91,10 +91,10 @@ class Camera:
         lam = (self.plate_top + height - nz @ (q - x)) / (nz @ d)
         return R.T @ (q + lam * d - x)
 
-    def diameter(self, p: np.ndarray, R: np.ndarray, radius: float) -> float:
-        """Apparent diameter (px, the outline's minor axis) of a ball of `radius` mm centered at p."""
-        px = self.project(p, R)
-        d = self.ray_of(px)
+    def diameter(self, p: np.ndarray, R: np.ndarray, radius: float, px: np.ndarray | None = None) -> float:
+        """Apparent diameter (px, the outline's minor axis) of a ball of `radius` mm centered at p.
+        `px`: the pixel `project(p, R)` already gave, if the caller has it (else projected here)."""
+        d = self.ray_of(self.project(p, R) if px is None else px)
         dist = np.linalg.norm(p - self.eye - self._shift(d, R))
         sa, c = min(radius / dist, 1.0), d @ self.dir
         return float(2 * self.f * sa / np.sqrt(c * c - sa * sa))
