@@ -1,24 +1,30 @@
-"""The G474's locked F5 slots inside the plant kernel (balance/stepper.py):
-host/fwslots.py `_dispatch` and `_slot`, and host/fwplay.py `Playout.at`,
-for the steps nothing else of the firmware's is due on, so a locked machine
-does not leave the kernel for each drive's tick (~6 a ms). The same
-operations in the same order as the Python (the same bits:
-tests/test_fwsend_pin.py); the Python keeps everything else (the timer,
-the gaps' reads, acquisition, faults) and any bus it marks not ELIG.
+"""The G474's locked slots inside the plant kernel (balance/stepper.py):
+host/fwslots.py `_dispatch` and `_slot` (an F5, a gap that does not read),
+host/fwplay.py `Playout.at`, and, with every drive locked, the F5 timer's
+tick (host/fwsend.py `_lock`: nothing to do while each fit is fresh), so a
+locked machine does not leave the kernel for each drive's tick (~6 a ms).
+The same operations in the same order as the Python (the same bits:
+tests/test_fwsend_pin.py); the Python keeps everything else (a gap's read,
+acquisition, faults) and any bus it marks not ELIG.
 
 The arrays are the firmware's own (host/fwkernel.py binds them):
-DF (n, 7) float: per drive its slot tick and send time, the window its gap
-read's reply is due in, its tick's phase and period, its origin;
-DI (n, 2) int: its place in the pattern, its skipped frames;
+DF (n, 10) float: per drive its slot tick and send time, the window its gap
+read's reply is due in, its tick's phase and period, its origin, its last
+gap read's tick, its request out (NaN none), its fit's last sample (-inf:
+not locked);
+DI (n, 3) int: its place in the pattern, its skipped frames, its gaps since a read;
 BI (nb, 6) int: per bus its two drives, ELIG (both locked and on, nothing
 held: the Python's _acquire and _unhold do nothing), its row in the bus
 bank, the head and length of WR, its last frames' (start, end) spans;
 PL: the playout (frame count, offset, three tags, three rows of crank angles);
-KF: the constants, F5T (the last F5's time), ON, NLOG (frames logged);
+KF: the constants, F5T (the last F5's time), ON, NLOG (frames logged), the
+timer's next tick, ALL (every drive locked: the timer and the read slots
+the kernel's);
 LG (rows, 5): the frame log, if one is kept (host/fwkernel.py log: drive, t, bytes, target, speed field).
 
-A step whose slot frames would bring a gap due on it (`ready` False: a read,
-the Python's) is left to the Python whole; any slot frame handled rewakes the
+`ready` runs a step's dispatch on copies first: a step with a gap read due
+(the Python's: its request frame, its bookkeeping) or a fit gone stale at
+the timer's tick is left to the Python whole. Anything handled rewakes the
 firmware (L[REWOKE]: its _events ran, host/firmware.py idled).
 """
 
@@ -31,18 +37,17 @@ import numpy as np
 
 from source.jitcache import fresh
 
+from .canbank import BITS, F5, FREE, HEAD, LEN, NEXT
+
 fresh(__file__)
 
-SLOT_T, SEND_AT, RW0, RW1, PHASE, PERIOD, ORIGIN = range(7)  # DF columns
-SLOT_K, SKIPS = range(2)  # DI columns
+SLOT_T, SEND_AT, RW0, RW1, PHASE, PERIOD, ORIGIN, READ_AT, ASKED, LAST = range(10)  # DF columns
+SLOT_K, SKIPS, GAPS = range(3)  # DI columns
 LEG0, LEG1, ELIG, BANK, W_HEAD, W_LEN = range(6)  # BI columns
 CNT, OFF, T0 = 0, 1, 2  # PL: count, offset, tags T0..T0+2, then the rows (3 × n)
-(G, PATTERN, AIM, LATE_GUARD, REPLY_GUARD, F5_TX, ASK_TX, LAG, QUAD, HOLD, RATIO, SPEED, SLEW, F5T,
- ON, NLOG, FIELD) = range(17)  # KF (SPEED: the bank's rad/s, FIELD: the frame's RPM)
-FREE, NEXT, BITS = 0, 1, 2  # balance/canbank.py bs columns
-HEAD, LEN = 0, 1  # its bi columns
-F5 = 1  # its frame kind
-WAKE, W_EXACT, REWOKE = 4, 5, 10  # balance/stepper.py L
+(G, PATTERN, AIM, LATE_GUARD, REPLY_GUARD, F5_TX, ASK_TX, LAG, QUAD, HOLD, RATIO, SPEED, SLEW, F5T, ON, NLOG, FIELD,
+ READ_GAPS, STAGGER, TIM_NEXT, TIM_PERIOD, STALE, ALL) = range(23)  # KF (SPEED: the bank's rad/s, FIELD: the frame's RPM)
+WAKE, W_EXACT, REWOKE = 4, 5, 10  # balance/stepper.py L (it checks them)
 
 
 @numba.njit(inline="always")
@@ -77,13 +82,28 @@ def _at(PL, KF, n, i, local):
 
 
 @numba.njit(inline="always")
-def _advance(DF, DI, KF, L, i):
-    """_slot's last lines: drive i's next slot, its place, its send time (a gap: the Python's)."""
-    DF[i, SLOT_T], k, DF[i, SEND_AT] = _next(DF, DI, KF, i, DF[i, SLOT_T], DI[i, SLOT_K])
+def _advance(DF, DI, KF, i):
+    """_slot's last lines: drive i's next slot tick, its place, its send time."""
+    P, pat = DF[i, PERIOD], int(KF[PATTERN])
+    DF[i, SLOT_T] = DF[i, PHASE] + math.ceil((DF[i, SLOT_T] + P / 2 - DF[i, PHASE]) / P - 1e-9) * P
+    k = (DI[i, SLOT_K] + 1) % pat
     DI[i, SLOT_K] = k
-    if k == int(KF[PATTERN]) - 1:
-        L[WAKE] = min(L[WAKE], DF[i, SEND_AT])
-        L[W_EXACT] = min(L[W_EXACT], DF[i, SEND_AT])
+    DF[i, SEND_AT] = (DF[i, SLOT_T] - KF[AIM] * P) / KF[G] - (KF[F5_TX] if k < pat - 1 else KF[ASK_TX])
+
+
+@numba.njit(inline="always")
+def _reads(DF, DI, KF, i, o, tau):
+    """_slot's gap test (its gaps counted): drive i reads at its gap at tau (its partner o:
+    _partner_read, _yields)."""
+    if DI[i, GAPS] < KF[READ_GAPS]:
+        return False
+    if abs(tau - DF[o, READ_AT]) < KF[STAGGER] * DF[i, PERIOD]:
+        return False
+    if math.isnan(DF[o, ASKED]) and DI[o, GAPS] + 1 >= KF[READ_GAPS] and DI[o, GAPS] + 1 > DI[i, GAPS]:
+        gap = DF[o, SLOT_T] + (int(KF[PATTERN]) - 1 - DI[o, SLOT_K]) * DF[o, PERIOD]
+        if abs(gap - tau) < KF[STAGGER] * DF[i, PERIOD]:
+            return False
+    return True
 
 
 @numba.njit(inline="always")
@@ -120,70 +140,105 @@ def _f5(DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs, t, bb, i):
     KF[NLOG] = n + 1
 
 
+@numba.njit
+def _bus(t, tstep, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs, bb, dry):
+    """Bus bb's slot frames due by t, earliest tick first (Slots._dispatch, its doc). `dry` (on
+    copies of DF, DI, bs): only the bus's timing, -> False at a gap read (the Python's)."""
+    l0, l1, waiting, pat = BI[bb, LEG0], BI[bb, LEG1], 0, int(KF[PATTERN])
+    while True:
+        j = -1
+        for jj in (l0, l1):
+            if DF[jj, SEND_AT] <= t and (j < 0 or DF[jj, SLOT_T] < DF[j, SLOT_T]):
+                j = jj
+        if j < 0:
+            return True
+        k = DI[j, SLOT_K]
+        wire = KF[F5_TX] if k < pat - 1 else KF[ASK_TX]
+        dead = DF[j, SLOT_T] / KF[G] - KF[LATE_GUARD]
+        go = max(t, bs[BI[bb, BANK], FREE])
+        if go + wire > dead:
+            DI[j, SKIPS] += 1
+            _advance(DF, DI, KF, j)
+            continue
+        quiet, after = False, -np.inf
+        for jj in (l0, l1):
+            if go + wire > DF[jj, RW0] - KF[REPLY_GUARD] and go < DF[jj, RW1] + KF[REPLY_GUARD]:
+                quiet, after = True, max(after, DF[jj, RW1])
+        if quiet:
+            after += KF[REPLY_GUARD]
+            if after + tstep[0] + (waiting + 2) * KF[F5_TX] <= dead:
+                DF[j, SEND_AT] = after
+                waiting += 1
+                continue
+        if k < pat - 1:
+            if dry:
+                bs[BI[bb, BANK], FREE] = max(t, bs[BI[bb, BANK], FREE]) + KF[F5_TX]
+            else:
+                _f5(DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs, t, bb, j)
+        else:
+            DI[j, GAPS] += 1
+            if _reads(DF, DI, KF, j, l1 if j == l0 else l0, DF[j, SLOT_T]):
+                if not dry:
+                    raise RuntimeError("a gap read in the plant kernel: its dry run let it through")
+                return False
+        _advance(DF, DI, KF, j)
+
+
 @numba.njit(inline="always")
-def _next(DF, DI, KF, i, tau, k):
-    """_advance's (slot tick, place, send time) after drive i's slot at (tau, k), unwritten."""
-    P, pat = DF[i, PERIOD], int(KF[PATTERN])
-    tau = DF[i, PHASE] + math.ceil((tau + P / 2 - DF[i, PHASE]) / P - 1e-9) * P
-    k = (k + 1) % pat
-    return tau, k, (tau - KF[AIM] * P) / KF[G] - (KF[F5_TX] if k < pat - 1 else KF[ASK_TX])
+def _due(t, DF, BI, KF):
+    """(the timer's tick due, a slot of an ELIG bus due) at t."""
+    slot = False
+    for bb in range(BI.shape[0]):
+        if BI[bb, ELIG] and (DF[BI[bb, LEG0], SEND_AT] <= t or DF[BI[bb, LEG1], SEND_AT] <= t):
+            slot = True
+    return KF[ALL] != 0.0 and t >= KF[TIM_NEXT], slot
 
 
 @numba.njit(nogil=True, cache=True)
-def ready(t, DF, DI, BI, KF):
-    """False if a slot due by t, sent or skipped, would bring its drive's gap due by t too (the gap's
-    read is the Python's: the step is left to it whole); a frame that waits for a reply goes later."""
+def ready(t, tstep, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs):
+    """True if what is due at t is all the kernel's (`dispatch`): no gap read among the slots due,
+    no fit stale at the timer's tick (_lock's unlock)."""
     if KF[ON] == 0.0:
         return True
-    pat = int(KF[PATTERN])
+    timer, slot = _due(t, DF, BI, KF)
+    if timer:
+        local = t * KF[G]
+        for i in range(DF.shape[0]):
+            if not local - DF[i, LAST] < KF[STALE]:
+                return False
+    if not slot:
+        return True
+    sDF, sDI, sbs = DF.copy(), DI.copy(), bs.copy()  # (only on the steps a slot is due: ~5 a host tick)
     for bb in range(BI.shape[0]):
-        if BI[bb, ELIG] == 0:
-            continue
-        for i in (BI[bb, LEG0], BI[bb, LEG1]):
-            tau, k, at = DF[i, SLOT_T], DI[i, SLOT_K], DF[i, SEND_AT]
-            while at <= t:
-                if k == pat - 1:
-                    return False
-                tau, k, at = _next(DF, DI, KF, i, tau, k)
+        if BI[bb, ELIG] and not _bus(t, tstep, sDF, sDI, BI, PL, KF, WR, LG, bf, bk, bi, sbs, bb, True):
+            return False
     return True
 
 
 @numba.njit(nogil=True, cache=True)
 def dispatch(t, tstep, L, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs):
-    """Each ELIG bus's slot frames due by t, as host/fwslots.py Slots._dispatch sends them (`ready`:
-    no gap among them); any due: the firmware rewoken, as its _events' _rewake does."""
+    """What `ready` passed at t: the timer's tick (with every drive locked and fresh _lock does
+    nothing), each ELIG bus's slot frames, as host/fwsend.py _sends sends them; any: the firmware
+    rewoken, as its _events' _rewake does."""
     if KF[ON] == 0.0:
         return
-    for bb in range(BI.shape[0]):
-        if BI[bb, ELIG] and (DF[BI[bb, LEG0], SEND_AT] <= t or DF[BI[bb, LEG1], SEND_AT] <= t):
-            L[WAKE], L[REWOKE] = L[W_EXACT], 1.0
-    for bb in range(BI.shape[0]):
-        if BI[bb, ELIG] == 0:
-            continue
-        l0, l1, waiting = BI[bb, LEG0], BI[bb, LEG1], 0
-        while True:
-            j = -1
-            for jj in (l0, l1):
-                if DF[jj, SEND_AT] <= t and (j < 0 or DF[jj, SLOT_T] < DF[j, SLOT_T]):
-                    j = jj
-            if j < 0:
-                break
-            wire = KF[F5_TX] if DI[j, SLOT_K] < int(KF[PATTERN]) - 1 else KF[ASK_TX]
-            dead = DF[j, SLOT_T] / KF[G] - KF[LATE_GUARD]
-            go = max(t, bs[BI[bb, BANK], FREE])
-            if go + wire > dead:
-                DI[j, SKIPS] += 1
-                _advance(DF, DI, KF, L, j)
-                continue
-            quiet, after = False, -np.inf
-            for jj in (l0, l1):
-                if go + wire > DF[jj, RW0] - KF[REPLY_GUARD] and go < DF[jj, RW1] + KF[REPLY_GUARD]:
-                    quiet, after = True, max(after, DF[jj, RW1])
-            if quiet:
-                after += KF[REPLY_GUARD]
-                if after + tstep[0] + (waiting + 2) * KF[F5_TX] <= dead:
-                    DF[j, SEND_AT] = after
-                    waiting += 1
-                    continue
-            _f5(DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs, t, bb, j)
-            _advance(DF, DI, KF, L, j)
+    timer, slot = _due(t, DF, BI, KF)
+    if timer:
+        KF[TIM_NEXT] += KF[TIM_PERIOD]
+    if timer or slot:
+        L[WAKE], L[REWOKE] = L[W_EXACT], 1.0
+    if slot:
+        for bb in range(BI.shape[0]):
+            if BI[bb, ELIG]:
+                _bus(t, tstep, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs, bb, False)
+
+
+@numba.njit(nogil=True, cache=True)
+def send_bus(t, tstep, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs, bb):
+    """Bus bb's slot frames due by t as `dispatch` sends them, for the Python's own steps (host/fwslots.py
+    _dispatch): -> False, nothing sent, if a gap read is among them."""
+    sDF, sDI, sbs = DF.copy(), DI.copy(), bs.copy()
+    if not _bus(t, tstep, sDF, sDI, BI, PL, KF, WR, LG, bf, bk, bi, sbs, bb, True):
+        return False
+    _bus(t, tstep, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs, bb, False)
+    return True

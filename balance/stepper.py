@@ -49,8 +49,10 @@ BALL, PLATE, ADR = range(3)
 # firmware's is (no reply AMIN + NO_REPLY late, no host silent since USB_T for USB_FAULT: NaN none),
 # its wake then W_EXACT (what its _rewake gives: host/firmware.py idle_until), and REWOKE set (1: idled)
 PRE, END, POST, READY, WAKE, W_EXACT, AMIN, NO_REPLY, USB_T, USB_FAULT, REWOKE = range(11)
-# C (ints): s, s_stop, s_post (run step s only if s < s_stop, s + 1 < s_post), resume (drive, or -1), callback id
-S, S_STOP, S_POST, RESUME, CBID = range(5)
+assert (f5slots.WAKE, f5slots.W_EXACT, f5slots.REWOKE) == (WAKE, W_EXACT, REWOKE)  # it writes them
+# C (ints): s, s_stop, s_post (run step s only if s < s_stop, s + 1 < s_post), resume (drive, or -1), callback id,
+# force (1: step s whatever the limits, its firmware run by the caller: Plant.step's step)
+S, S_STOP, S_POST, RESUME, CBID, FORCE = range(6)
 
 
 @numba.njit(inline="always")
@@ -105,11 +107,15 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tste
         start = C[RESUME]
         if start < 0:  # a new step: within the limits?
             t1 = (s + 1) * dt
-            if not (s < C[S_STOP] and s + 1 < C[S_POST] and t < L[PRE] and t <= L[END] and t1 < L[POST]
-                    and not L[READY] <= t1 + 1e-12 and t < L[WAKE]) or not f5slots.ready(t, DF, DI, BI, KF) \
+            if C[FORCE]:
+                C[FORCE] = 0
+            elif not (s < C[S_STOP] and s + 1 < C[S_POST] and t < L[PRE] and t <= L[END] and t1 < L[POST]
+                      and not L[READY] <= t1 + 1e-12 and t < L[WAKE]) \
+                    or not f5slots.ready(t, tstep, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs) \
                     or not _deliver(bf, bk, bi, bs, F, I, rxf, rxi, L, t):
                 break
-            f5slots.dispatch(t, tstep, L, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs)  # then the drives, as _events
+            else:
+                f5slots.dispatch(t, tstep, L, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs)  # then the drives, as _events
             for i in range(n):  # the shafts (motor side) now
                 q = qpos[H[ADR + i]] - G[Q0 + i]
                 F[i, K.THETA], F[i, K.OMEGA] = G[RATIO] * q, G[RATIO] * qvel[H[ADR + n + i]]
@@ -199,12 +205,15 @@ class Stepper:
         self.B, self.HB = plant.ball_consts()
         self.fb = np.zeros(9)  # the air's force (0:3), the ball's velocity before the step (3:6), a sub-step's air (6:9)
         self.passive = np.zeros(n)
-        self.L, self.C = np.full(11, np.inf), np.array([0, 0, BIG, -1, 0], np.int64)
+        self.L, self.C = np.full(11, np.inf), np.array([0, 0, BIG, -1, 0, 0], np.int64)
         self.L[[AMIN, USB_T]] = np.nan
         self.no_buses = (np.zeros((0, CB.CAP, 4)), np.zeros((0, CB.CAP, 3), np.int64), np.zeros((0, 2), np.int64),
                          np.zeros((0, 3)))
-        self.no_slots = (np.zeros((0, 7)), np.zeros((0, 2), np.int64), np.zeros((0, 6), np.int64), np.zeros(1),
-                         np.zeros(f5slots.FIELD + 1), np.zeros((0, 1, 2)), np.zeros((0, 5)))  # KF[ON] 0: none
+        self._entry: dict = {}  # steps' compiled overload per (no buses, no slots): numba's dispatcher
+        # resolves 73 arguments' types each call (12 vs 8 µs a call, oscar loaded; the same code)
+        self.no_slots = (np.zeros((0, f5slots.LAST + 1)), np.zeros((0, f5slots.GAPS + 1), np.int64),
+                         np.zeros((0, f5slots.W_LEN + 1), np.int64), np.zeros(1), np.zeros(f5slots.ALL + 1),
+                         np.zeros((0, 1, 2)), np.zeros((0, 5)))  # KF[ON] 0: none
 
     def _bind(self) -> None:
         """The kernel's handles on the plant's MjModel and MjData (addresses, views of their arrays):
@@ -218,7 +227,7 @@ class Stepper:
                       m.body_contype, timestep(m), m.opt.gravity)
 
     def __getstate__(self) -> dict:
-        return {**self.__dict__, "md": None, "views": None, "_gate": None}  # this process's pointers: _bind
+        return {**self.__dict__, "md": None, "views": None, "_gate": None, "_entry": {}}  # this process's: _bind
 
     def open(self) -> None:
         """Every pair back to its own margin: before Python collides the model itself (mj_forward)."""
@@ -226,14 +235,14 @@ class Stepper:
             self.gate.open_all()
 
     def run(self, s: int, s_stop: int, s_post: int = BIG, pre: float = np.inf, end: float = np.inf,
-            post: float = np.inf, ready: float = np.inf, fw=None) -> int:
+            post: float = np.inf, ready: float = np.inf, fw=None, force: bool = False) -> int:
         """Steps from s while within the limits (`steps`; `fw`: the firmware's, WAKE … USB_FAULT, and
         its slots' arrays or None (balance/f5slots.py); none: no firmware), up to the end of a step a
         callback ran in: -> the step reached (`wake`: the firmware's as it left it; None: as it was)."""
         if self.md is None:
             self._bind()
         p, b, C, L = self.plant, self.bank, self.C, self.L
-        C[S], C[S_STOP], C[S_POST] = s, s_stop, s_post
+        C[S], C[S_STOP], C[S_POST], C[FORCE] = s, s_stop, s_post, force
         L[PRE], L[END], L[POST], L[READY] = pre, end, post, ready
         if fw is None:
             L[WAKE:] = np.inf, np.inf, np.nan, np.inf, np.nan, np.inf, 0.0
@@ -244,9 +253,13 @@ class Stepper:
         slots = self.no_slots if fw is None or fw[6] is None else fw[6]
         while True:
             x = p.ext
-            steps(*self.md, *self.views, self.G, self.H, self.B, self.HB, *p._px, p.hits, self.fb, p.push, p.wrench,
-                  x.X, x.T, x.E, b.F, b.I, b.rxf, b.rxi, b.qf, b.qi, b.P,
-                  *buses, *slots, p.alpha, p.load, self.passive, L, C, *self._gate)
+            args = (*self.md, *self.views, self.G, self.H, self.B, self.HB, *p._px, p.hits, self.fb, p.push, p.wrench,
+                    x.X, x.T, x.E, b.F, b.I, b.rxf, b.rxi, b.qf, b.qi, b.P,
+                    *buses, *slots, p.alpha, p.load, self.passive, L, C, *self._gate)
+            key = (buses is self.no_buses, slots is self.no_slots)
+            if (entry := self._entry.get(key)) is None:
+                entry = self._entry[key] = steps.compile(tuple(numba.typeof(a) for a in args))
+            entry(*args)
             i = int(C[RESUME])
             if i < 0:
                 self.wake = float(L[WAKE]) if L[REWOKE] else None

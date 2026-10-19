@@ -37,6 +37,8 @@ from collections import deque
 
 import numpy as np
 
+from balance.f5slots import CNT, OFF, T0
+
 RISE = 200e-6  # s per s the clock offset may rise (≥ 2 × the host's and the G474's crystals' drift)
 QUAD = 2.5e-3  # s past the newest frame extrapolated on the quadratic (two host ticks)
 HOLD = 25e-3  # s past the newest frame extrapolated at its velocity; held after
@@ -61,7 +63,7 @@ class Playout:
         """Forget the frames (a target set by the firmware itself: hold, enable)."""
         self.f.clear()
         if self.pl is not None:
-            self.pl[0] = 0
+            self.pl[CNT] = 0
 
     def put(self, local: float, tag: float, q) -> None:
         d = local - tag
@@ -69,15 +71,15 @@ class Playout:
         self.seen = local
         if self.f and tag <= self.f[-1][0]:
             if self.pl is not None:
-                self.pl[1] = self.off
+                self.pl[OFF] = self.off
             return  # out of order (none on one pipe) or repeated
         self.f.append((tag, np.asarray(q, float)))
         if (pl := self.pl) is not None:
-            m, n = len(self.f), len(q)
-            pl[0], pl[1] = m, self.off
+            m, n, r = len(self.f), len(q), T0 + 3
+            pl[CNT], pl[OFF] = m, self.off
             for k, (tg, qk) in enumerate(self.f):
-                pl[2 + k] = tg
-                pl[5 + k * n:5 + (k + 1) * n] = qk
+                pl[T0 + k] = tg
+                pl[r + k * n:r + (k + 1) * n] = qk
 
     def __bool__(self) -> bool:
         return bool(self.f)

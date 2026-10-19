@@ -5,15 +5,18 @@ the plant's final state, hashed, on the live machine's configuration (clocked
 drives over the buses, USB link, a 1 Hz yaw sweep), with two drives' fits
 thrown off mid-run (a reply half a tick off: re-acquired). The numba plant (the live
 session's, banked buses: its kernel sends the routine slot frames, balance/f5slots.py) and the
-Python one (host/delivery.py's); the frames from the firmware's log (host/fwkernel.py). A speed-up
-of the delivery must not change a bit; a change of what it sends re-pins
-DIGEST (and reruns host.delivery: web/assets/delivery.json)."""
+Python one (host/delivery.py's); the frames from the firmware's log (host/fwkernel.py). Two
+machines: the live one, and a busy one (a read every gap, pattern 10: drives yielding their
+reads, staggered; the frames aimed at 0.35 of a tick: skipped, held for replies) whose
+branches the live one seldom takes. A speed-up of the delivery must not change a bit; a
+change of what it sends re-pins DIGESTS (and reruns host.delivery: web/assets/delivery.json)."""
 
 import hashlib
 
 import numpy as np
 import pytest
 
+from host import fwslots
 from balance.plant import Plant
 from host.delivery import RATE, quiet_usb
 from host.host import Follow, Host
@@ -21,14 +24,19 @@ from host.machine import SimMachine, machine_clocks
 from host.runner import Runner
 from host.usb import Link
 
-DIGEST = "dbbfbdf048e294a715ba6c80921ccbfc3f086832ab7b0c4a698b99c39cb94e26"  # sha256 of the trace (both plants: same bits)
+DIGESTS = {  # sha256 of the trace (both plants: same bits)
+    "live": "dbbfbdf048e294a715ba6c80921ccbfc3f086832ab7b0c4a698b99c39cb94e26",
+    "busy": "7832675a031644852e8e9840cfdc051ee19293abf36ed25d2f6ab1dbac16cd08",
+}
+MACHINES = {"live": {}, "busy": {"pattern": 10}}
+AIMS = {"live": fwslots.AIM, "busy": 0.35}
 
 
-def trace(fast: bool, seed: int = 4) -> str:
+def trace(fast: bool, machine: str = "live", seed: int = 4) -> str:
     rng = np.random.default_rng(seed)
     clocks, tim = machine_clocks(rng)
     p = Plant("golf", clocks=clocks, fast=fast)
-    m = SimMachine(p, tim=tim)
+    m = SimMachine(p, tim=tim, **MACHINES[machine])
     host = Host(p.rig, RATE)
     link = Link(np.random.default_rng(rng.integers(2**63)), (tim[0], p.t + tim[1]), m.status())
     run = Runner(host, m, link=link)
@@ -48,6 +56,8 @@ def trace(fast: bool, seed: int = 4) -> str:
     return h.hexdigest()
 
 
+@pytest.mark.parametrize("machine", ["live", "busy"])
 @pytest.mark.parametrize("fast", [True, False])
-def test_the_locked_delivery_sends_exactly_what_it_sent(fast):
-    assert trace(fast) == DIGEST
+def test_the_locked_delivery_sends_exactly_what_it_sent(fast, machine, monkeypatch):
+    monkeypatch.setattr(fwslots, "AIM", AIMS[machine])
+    assert trace(fast, machine) == DIGESTS[machine]

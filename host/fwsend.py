@@ -62,19 +62,18 @@ class Send(Slots, Kernel):
         n = self.p.n
         self.delivery, self.shape, self.pattern = delivery, shape, pattern
         self.read_gaps = max(1, round(1 / (read_hz * pattern * DRIVE_TICK)))  # gaps per read
-        self.tim_period, self.tim_next = tim[0], self.p.t + tim[1]
         self.g = TICK / tim[0]  # G474 s per plant s (its crystal)
         # the kernel's arrays (host/fwkernel.py), viewed as: slot_t G474 s, a locked drive's next slot
         # tick (inf: on the timer); slot_k its place in the pattern; send_at plant s its frame goes out;
-        # reply_win plant s, when a gap read's reply is due on the wire; skips (below); each bus's last
-        # WIRES frames (start, end): _span
-        self._init_kernel(WIRES, LAG)
+        # reply_win plant s, when a gap read's reply is due on the wire; gaps since its last read;
+        # read_at G474 s, the gap tick of its last gap read; skips (below); asked (host/firmware.py);
+        # each bus's last WIRES frames (start, end): _span; the F5 timer's next tick (tim_next)
+        self._init_kernel(WIRES, LAG, tim[0])
+        self.tim_period, self.tim_next = tim[0], self.p.t + tim[1]
         self.f5_t = self.p.t
         self.play = Playout(self.PL)
         self.ticks = [Tick(DRIVE_TICK * self.g) for _ in range(n)]  # each drive's, G474 clock
-        self.gaps = np.zeros(n, int)  # gaps since its last read
         self.read_slot = np.full(n, math.inf)  # G474 s: the gap tick a read was asked for
-        self.read_at = np.full(n, -math.inf)  # G474 s: the gap tick of its last gap read
         self.acq_t = np.full(n, -math.inf)  # plant s of its last read in its partner's gap (acquiring)
         self.acq_hold = np.zeros(n, bool)  # its timer F5s held: a read in its partner's gap comes
         self.read_hz = read_hz

@@ -40,6 +40,7 @@ import numpy as np
 from balance.can import buses
 from balance.canbank import BusBank
 from balance.drive import REENABLE
+from balance.f5slots import ALL
 from balance.servo import F5_RPM_MAX
 
 from .fwboot import STEPS, Boot
@@ -53,6 +54,7 @@ QUIET = 2e-3  # s after a 0x92 before the drive is read again (its read coordina
 MISSES = 3  # unanswered requests in a row that fault (§6)
 QUIET_GIVE_UP = 3e-3  # s a drive is left alone after a request given up on (C2)
 CLEAR_WAIT = REENABLE + 0.08  # s after 0x3D before the drive is enabled again (§6: wait ~1.4 s)
+SLOTS_OFF = 2 ** 62  # a plant step never reached (balance/stepper.py BIG)
 STATES = ("booting", "off", "enabling", "on", "stopped", "fault", "clearing")
 
 
@@ -103,7 +105,7 @@ class G474(Boot, Reads, Power, Send):
         self.wire = {leg: b for b in self.bus for leg in b.legs} if clocked else {}
         self._init_send(tim, delivery, shape, pattern, read_hz)
         self.target = np.zeros(n)  # motor F5 targets in force
-        self.asked = np.full(n, np.nan)  # t a request went out, unanswered (C2)
+        self.asked[:] = np.nan  # t a request went out, unanswered (C2; host/fwkernel.py's array)
         self.epoch = np.zeros(n, int)  # 0x92s and 0x3Ds sent: a reply from before one is stale
         self.asks = np.zeros(n, int)  # requests sent: a reply to one given up on is not the next one's
         self.misses = np.zeros(n, int)  # unanswered requests in a row
@@ -173,11 +175,19 @@ class G474(Boot, Reads, Power, Send):
     # ---- one plant step ----
     def step(self) -> None:
         """One plant step; the firmware's work only on the steps something is due."""
-        p = self.p
-        t = p.t
+        self.pre_step()
+        self.p.step()
+        self.post_step()
+
+    def pre_step(self) -> None:
+        """`step` before its plant step: what is due (host/runner.py runs the plant step itself)."""
+        t = self.p.t
         if t >= self.wake or any(t >= b.next for b in self.bus or ()):
             self._events(t)
-        p.step()
+
+    def post_step(self) -> None:
+        """`step` after its plant step: the reads due on the step reached."""
+        p = self.p
         if p.s >= self.slot_s:
             self.slot_s = self._next_slot(p.s)
             self._slots()
@@ -195,7 +205,8 @@ class G474(Boot, Reads, Power, Send):
             return min([self.wake, *(b.next for b in self.bus or ())]), self.slot_s, None
         mine, send = self._kernel()
         rest = self._next_wake(send)
-        return math.inf, self.slot_s, (self.wake if self.wake < mine else rest, rest, self._amin(), NO_REPLY,
+        s = SLOTS_OFF if self.KF[ALL] else self.slot_s  # every drive locked: its read slots read nothing
+        return math.inf, s, (self.wake if self.wake < mine else rest, rest, self._amin(), NO_REPLY,
                                        self.usb_t if self.state == "on" else math.nan, USB_FAULT,
                                        (self.DF, self.DI, self.BI, self.PL, self.KF, self.WR, self.LG))
 
@@ -205,17 +216,19 @@ class G474(Boot, Reads, Power, Send):
 
     def idled(self, wake: float) -> None:
         """The kernel's steps are over, its _events run (a delivery, a slot frame): the wake its
-        _rewake gives, the kernel's slots' sends with it."""
-        self.wake = min(wake, float(self.send_at.min()))
+        _rewake gives, the kernel's sends with it."""
+        self.wake = min(wake, self._send_wake())
 
     def _events(self, t: float) -> None:
         p = self.p
         for b in self.bus or ():
-            b.step(t)
+            if t >= b.next:  # (a bus with nothing in by t: its step delivers nothing)
+                b.step(t)
         if self.state == "booting" and not self.boot_sent:
             self._boot()
-        late = np.flatnonzero(t - self.asked > NO_REPLY)
-        if late.size:  # given up on (C2): left alone a moment, asked again; MISSES in a row fault
+        late = [i for i, a in enumerate(self.asked.tolist()) if t - a > NO_REPLY]  # (floats: 6 of them)
+        if late:  # given up on (C2): left alone a moment, asked again; MISSES in a row fault
+            late = np.array(late)
             self.asked[late] = np.nan
             self.read_slot[late] = math.inf  # (its reply, if it comes yet, samples the tick only)
             self.reply_win[late] = math.inf
