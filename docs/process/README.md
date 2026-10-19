@@ -311,8 +311,11 @@
 | 353 | ![](353-gesture-hover-plate.jpg) | Disturb 的手勢：游標移到板上，板亮起（琥珀色邊與淡色盤）並在游標旁提示「click: hit · drag: push」；左側 Disturb 卡只剩兩行圖例、「≈」行與 copy as command |
 | 354 | ![](354-gesture-push-balance.jpg) | Balance 中按住板拖曳＝手推（Drag 26 N）：箭頭隨力變長變粗，游標旁標「≈ Drag 26 N」，驅動負載與追蹤誤差立刻反應；松手即結束 |
 | 355 | ![](355-gesture-hit-charge.jpg) | 按住不動＝鎚擊蓄力：板上的環隨按住時間填滿（滿了轉紅），標籤「≈ Tap 2.12 N·s」，放開才送出（上限 2.5 N·s，電池驗證的邊緣下擊 2.69 以下） |
-| 356 | ![](356-gesture-ball-wind.jpg) | 拖曳球＝風（Nudge 0.301 N）：球亮黃色、黃箭頭隨拖曳變長，游標旁標「≈ Nudge」，右欄顯示「≈ Nudge … · acting」。 |
-| 357 | ![](357-gesture-rim-twist.jpg) | 沿板緣繞一圈＝扭轉（Turn 3 N·m）：緣帶亮青色、青色彎箭頭隨掃過的角度變長；Alt＋拖曳在板上任何位置同效。 |
-| 358 | ![](358-gesture-hold-pin.jpg) | 放開時按 Shift＝力留著（Wrench 3 N·m）：板上的彎箭頭不消失，箭頭處出現「✕ Wrench 3 N·m」，點 ✕ 結束；L 把擺動循環成 Sine，按住 L 加速成 Chirp（同樣有 ✕）。 |
-| 359 | ![](359-gesture-table-slide.jpg) | 拖曳機台底座＝桌面滑動（Slide 8 m/s²，上限）：機台亮藍、藍箭頭、地板水波紋隨力度擴散；單擊底座＝Jolt。 |
-| 360 | ![](360-gesture-weight-drop.jpg) | 從面板拖 ⚖ 圖示到板上放開（滾輪調質量）：圓柱砝碼立在放開處，右欄「≈ Weight 0.26 kg @ (2, −57)」。 |
+| 356 | ![](356-rethrow-first-caught.jpg) | 重投修正的驗證（Catch、Pitcher golf）：第一顆接住、交給 Balance，球停在板上（Ball「on the plate」、NOW「CAUGHT」） |
+| 357 | ![](357-rethrow-touch-planned.jpg) | 球還在板上就再按 Throw：新球升到 163 mm 時 Catch 已重新武裝，NOW「TOUCH PLANNED」（修正前此時仍是 Balance，第一次接觸不緩衝，以 2410 mm/s 撞上、把球彈高；修正後 1623 mm/s，空板 1639） |
+| 358 | ![](358-rethrow-caught-again.jpg) | 第二顆照常緩衝、接住並交回 Balance（NOW「CAUGHT」、球在板上），與空板投擲相同 |
+| 359 | ![](359-gesture-ball-wind.jpg) | 拖曳球＝風（Nudge 0.301 N）：球亮黃色、黃箭頭隨拖曳變長，游標旁標「≈ Nudge」，右欄顯示「≈ Nudge … · acting」。 |
+| 360 | ![](360-gesture-rim-twist.jpg) | 沿板緣繞一圈＝扭轉（Turn 3 N·m）：緣帶亮青色、青色彎箭頭隨掃過的角度變長；Alt＋拖曳在板上任何位置同效。 |
+| 361 | ![](361-gesture-hold-pin.jpg) | 放開時按 Shift＝力留著（Wrench 3 N·m）：板上的彎箭頭不消失，箭頭處出現「✕ Wrench 3 N·m」，點 ✕ 結束；L 把擺動循環成 Sine，按住 L 加速成 Chirp（同樣有 ✕）。 |
+| 362 | ![](362-gesture-table-slide.jpg) | 拖曳機台底座＝桌面滑動（Slide 8 m/s²，上限）：機台亮藍、藍箭頭、地板水波紋隨力度擴散；單擊底座＝Jolt。 |
+| 363 | ![](363-gesture-weight-drop.jpg) | 從面板拖 ⚖ 圖示到板上放開（滾輪調質量）：圓柱砝碼立在放開處，右欄「≈ Weight 0.26 kg @ (2, −57)」。 |

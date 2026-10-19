@@ -45,7 +45,7 @@ from .f5cols import (  # noqa: F401 (the columns' module is this one to every us
     F_SUSPECT, ROT_REGS, LEG0, LEG1,
     ELIG, BANK, W_HEAD, W_LEN, CNT, OFF, SEEN, T0, G, PATTERN, AIM, LATE_GUARD, REPLY_GUARD, F5_TX, ASK_TX, LAG,
     QUAD, HOLD, RATIO, SPEED, SLEW, F5T, ON, NLOG, FIELD, READ_GAPS, STAGGER, TIM_NEXT, TIM_PERIOD, STALE, ALL,
-    TIM_K, USB_T, RISE, REPLY_C, NKF, WAKE, W_EXACT, REWOKE,
+    TIM_K, USB_T, RISE, REPLY_C, NKF, WAKE, W_EXACT, REWOKE, F5RES, F5Q, F5SHAPE, ABS_AXIS,
 )
 from .f5ask import _ask, _wire_span
 
@@ -110,12 +110,27 @@ def _reads(DF, DI, KF, i, o, tau):
 
 
 @numba.njit(inline="always")
+def quant(DF, KF, i, x):
+    """F5 target x (motor rad) as the frame carries it: whole absAxis counts (KF F5Q per rad; 0: as is), the
+    nearest, or with KF F5SHAPE the rounding's residual carried into drive i's next frame (first-order noise
+    shaping: the targets' running sum keeps within half a count of the trajectory's)."""
+    q = KF[F5Q]
+    if q == 0.0:
+        return x
+    v = x * q + (DF[i, F5RES] if KF[F5SHAPE] != 0.0 else 0.0)
+    n = math.floor(v + 0.5)
+    if KF[F5SHAPE] != 0.0:
+        DF[i, F5RES] = v - n
+    return n / q
+
+
+@numba.njit(inline="always")
 def _f5(DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs, t, bb, i):
     """_slot's F5 (its hold to the next F5's tick), as _stream, _f5, _tx and BusView.send do it."""
     tau, P, k = DF[i, SLOT_T], DF[i, PERIOD], DI[i, SLOT_K]
     nxt = tau + P * (1 if k + 1 < int(KF[PATTERN]) - 1 else 2)
     mid = (tau + nxt) / 2
-    x = KF[RATIO] * (_at(PL, KF, DF.shape[0], i, mid - KF[LAG]) - DF[i, ORIGIN])
+    x = quant(DF, KF, i, KF[RATIO] * (_at(PL, KF, DF.shape[0], i, mid - KF[LAG]) - DF[i, ORIGIN]))
     b = BI[bb, BANK]
     start = max(t, bs[b, FREE])
     free = start + KF[F5_TX]
