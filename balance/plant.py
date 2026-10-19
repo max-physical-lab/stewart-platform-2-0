@@ -59,7 +59,6 @@ from .external import External, add_load, to_xfrc, total
 from .fresh import check_fresh
 from .servo import MACHINE_VDC, ceiling, load, with_vdc
 from .macro import Macro
-from .multirate import FLUSH as MR_FLUSH
 from .stepper import BIG, Stepper
 from .visual import Visual, split, world_lowest
 from .whatif import set_j0
@@ -201,8 +200,7 @@ class Plant(BallWorld, Reads):
 
     def flush(self) -> None:
         """MuJoCo stepped over a coarse macro's pending steps now: d is the clock's state."""
-        if self._stepper is not None and self.mr.pending():
-            self.mr.MI[MR_FLUSH] = 1
+        if self._stepper is not None and self.mr.arm_flush():
             self._stepper.run(self.s, self.s)
             self.synced = False
 

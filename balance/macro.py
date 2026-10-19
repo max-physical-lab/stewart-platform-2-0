@@ -34,6 +34,12 @@ class Macro:
         """DT steps MuJoCo's state is behind the plant's clock."""
         return int(self.MI[MR.J]) if self.MI[MR.COARSE] else 0
 
+    def arm_flush(self) -> bool:
+        """A macro pending: the kernel's next call closes it (balance/stepper.py `steps`)."""
+        if self.pending():
+            self.MI[MR.FLUSH] = 1
+        return bool(self.MI[MR.FLUSH])
+
     def lag(self) -> float:
         return self.pending() * self.dt
 
