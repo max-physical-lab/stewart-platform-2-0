@@ -14,8 +14,10 @@ felix-test.sh queues them) would see that one's eight workers still there.
 The cap is SP2_WORKERS, else 2: oscar, the laptop, runs the sessions and is
 CPU-bound. felix's scripts split its cores into lanes: tools/felix-test.sh sets
 it to ncpu/2 (the suite), tools/felix-slot.sh (tools/felix-run.sh) to ncpu/4
-per run slot, two slots; the other half of the cores is the live twin's and
-the sessions'. tools/oscar-heavy.sh sets 4 for one heavy job at a time here.
+per run slot, two slots: together they fill the machine. The caps are ceilings,
+not reservations (workers() still takes only the idle cores), and no half is set
+aside for the live twin: it keeps its priority through the lanes' nice 10.
+tools/oscar-heavy.sh sets 4 for one heavy job at a time here.
 
     uv run python -m space.cores    # prints the count (package.json: node --test)
 """

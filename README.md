@@ -11,9 +11,9 @@
 
 ```bash
 uv sync                # Python 3.13 環境（build123d / OCP / numpy）
-npm run assets         # 全部生成物，依序 build（STEP → model.glb/catalog/rig/stewart.xml/meshes，~1 min）→ servo（伺服擬合，space 的 envelope、contacts 建 Plant 時要讀 servo.json）→ space（關節與夥伴範圍、動作空間極值與 home、MJCF 極限、平衡器在 home 的傾斜上限、接觸對）→ delivery（F5 送達抖動）；felix 的 run 槽只有 ncpu/4 個 worker（2026-10-19 起 lane 拆分），約為 6 workers 時（~60 min，space ~56 min）的 2–3 倍，未重測；背景跑
+npm run assets         # 全部生成物，依序 build（STEP → model.glb/catalog/rig/stewart.xml/meshes，~1 min）→ servo（伺服擬合，space 的 envelope、contacts 建 Plant 時要讀 servo.json）→ space（關節與夥伴範圍、動作空間極值與 home、MJCF 極限、平衡器在 home 的傾斜上限、接觸對）→ delivery（F5 送達抖動）；felix 的 run 槽只有 ncpu/4 個 worker（2026-10-19 起 lane 拆分），約為 6 workers 時（~60 min，space ~56 min；delivery ~3 min）的 2–3 倍，未重測（delivery 也用 workers()）；背景跑
 npm test               # pytest（含整份 STEP 的整合測試）+ node --test（頁面的 JS：運動學、控制頁）
-npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作頁）、/（agent 的唯讀頁）
+npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作頁）、/replay.html（回放頁）、/（agent 的唯讀頁）
 ```
 
 三個頁面，操作分開，各自一份場景：

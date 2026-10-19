@@ -8,28 +8,52 @@
 # with its own venv (uv sync --locked), next to a copy of this checkout's
 # build products (web/assets, cad/out: HEAD's, so deploy HEAD); the service
 # is loaded if it is not (or its plist changed), else restarted, and this
-# waits until /ws says hello from that very commit (hello.build); the
-# products on felix must hash like the ones sent. Every change worth feeling
-# on the live machine is merged to main and deployed with this.
+# waits until /ws says hello from that very commit (hello.build). Every change
+# worth feeling on the live machine is merged to main and deployed with this.
 # One deploy at a time (lockf here, and on felix around checkout, unpack and
-# restart: one ssh). The products are unpacked to a staging directory and
-# swapped in, so a file the new build no longer makes does not linger.
-# Exit 2 (nothing touched) when ref is not HEAD or the tree is dirty: the
-# products are the working tree's, so they would not belong to ref.
-# --allow-mismatch deploys anyway.
+# restart: one ssh). Only the products are staged: unpacked beside the
+# worktree, hashed (every file's content, by path: that they arrived intact —
+# not where they were built), and swapped in only if the hash is the one sent,
+# so a file the new build no longer makes does not linger and a bad copy never
+# reaches the service. The checkout and the venv change in place (git checkout,
+# uv sync) while the old service still runs, up to the restart.
+# Exit 2 (nothing touched, before it waits for any lock) when ref is not HEAD
+# or something the products and the server are made of is uncommitted
+# (`paths` below; docs and tests do not count): the products are the working
+# tree's, so they would not belong to ref. --allow-mismatch deploys anyway.
 set -eu
 (set -o pipefail) 2>/dev/null && set -o pipefail  # a failed tar is a failure
 main() {
   self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
-  allow=0
-  if [ "${1:-}" = --allow-mismatch ]; then allow=1; shift; fi
+  usage="usage: sh tools/felix-deploy.sh [--allow-mismatch] [ref]"
+  allow=0 want_ref=
+  for a in "$@"; do
+    case $a in
+      --allow-mismatch) allow=1 ;;
+      -*) echo "$usage" >&2; exit 2 ;;
+      *) [ -z "$want_ref" ] || { echo "$usage" >&2; exit 2; }; want_ref=$a ;;
+    esac
+  done
   cd "$(dirname "$self")/.."
+  ref=$(git rev-parse --verify "${want_ref:-main}^{commit}")
+  paths='host balance space twin mech web cad pyproject.toml uv.lock package.json tools/felix'
+  bad=
+  [ "$ref" = "$(git rev-parse HEAD)" ] || bad="$ref is not HEAD: the build products are HEAD's"
+  git diff --quiet HEAD -- $paths || bad="${bad:+$bad; }uncommitted changes under $paths"
+  if [ -n "$bad" ]; then
+    if [ "$allow" -eq 1 ]; then
+      [ -n "${SP2_DEPLOY_LOCKED:-}" ] || echo "felix-deploy: $bad (--allow-mismatch)" >&2  # once, not again behind the lock
+    else
+      echo "felix-deploy: $bad; nothing deployed (--allow-mismatch to go on)" >&2
+      exit 2
+    fi
+  fi
+  [ -d web/assets ] && [ -d cad/out ] || { echo "felix-deploy: no web/assets or cad/out here (npm run assets)" >&2; exit 2; }
   if [ -z "${SP2_DEPLOY_LOCKED:-}" ]; then
     export SP2_DEPLOY_LOCKED=1
-    if [ "$allow" -eq 1 ]; then exec lockf -k -t 1800 /tmp/sp2-deploy.lock sh "$self" --allow-mismatch "$@"; fi
-    exec lockf -k -t 1800 /tmp/sp2-deploy.lock sh "$self" "$@"
+    set -- "$ref"; [ "$allow" -eq 0 ] || set -- --allow-mismatch "$ref"
+    exec lockf -k -t 1800 /tmp/sp2-deploy.lock sh "$self" "$@"  # the checks above run again once the lock is ours
   fi
-  ref=$(git rev-parse --verify "${1:-main}^{commit}")
   felix=chenliangyu@100.118.39.104
   repo=project/stewart-platform-2-0
   live=deploy/sp2-live
@@ -37,23 +61,11 @@ main() {
   addr=100.118.39.104:8730
   ssh_() { ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=30 -o ServerAliveCountMax=6 "$felix" "$@"; }
   q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }  # one shell word, quotes and all
-  bad=
-  [ "$ref" = "$(git rev-parse HEAD)" ] || bad="$ref is not HEAD: the build products are HEAD's"
-  git diff --quiet HEAD -- || bad="uncommitted changes are not deployed"
-  if [ -n "$bad" ]; then
-    if [ "$allow" -eq 1 ]; then
-      echo "felix-deploy: $bad (--allow-mismatch)" >&2
-    else
-      echo "felix-deploy: $bad; nothing deployed (--allow-mismatch to go on)" >&2
-      exit 2
-    fi
-  fi
-  [ -d web/assets ] && [ -d cad/out ] || { echo "felix-deploy: no web/assets or cad/out here (npm run assets)" >&2; exit 2; }
   # The products' identity: every file's content hash, by path (mtimes differ across the copy).
   stamp='find web/assets cad/out -type f | LC_ALL=C sort | xargs shasum | shasum | cut -c1-40'
   want=$(sh -c "$stamp")
 
-  # Checkout, unpack (stdin: the tar), swap, restart: one ssh, under felix's own lock.
+  # Checkout, unpack (stdin: the tar), verify, swap, restart: one ssh, under felix's own lock.
   remote="set -e; export PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH; cd ~/$repo
     GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=10' git fetch -q --prune oscar '+refs/heads/*:refs/deploy/*' </dev/null
     [ -d ~/$live ] || { mkdir -p ~/deploy; git worktree add -q --detach ~/$live $ref; }
@@ -61,7 +73,11 @@ main() {
     stage=\$HOME/deploy/.sp2-stage; rm -rf \$stage; mkdir -p \$stage
     tar -C \$stage -xf -
     for d in web/assets cad/out; do
-      [ -d \$stage/\$d ] || { echo \"felix-deploy: the tar has no \$d\" >&2; exit 1; }
+      [ -d \$stage/\$d ] || { echo \"felix-deploy: the tar has no \$d\" >&2; rm -rf \$stage; exit 1; }
+    done
+    have=\$(cd \$stage && $stamp)
+    [ \"\$have\" = $want ] || { echo \"felix-deploy: the products on felix hash \$have, sent $want; nothing swapped\" >&2; rm -rf \$stage; exit 1; }
+    for d in web/assets cad/out; do
       mkdir -p ~/$live/\$(dirname \$d); rm -rf ~/$live/\$d.old
       [ ! -e ~/$live/\$d ] || mv ~/$live/\$d ~/$live/\$d.old
       mv \$stage/\$d ~/$live/\$d; rm -rf ~/$live/\$d.old
@@ -74,10 +90,8 @@ main() {
       launchctl bootout \$d/$label 2>/dev/null || true
       i=0; while launchctl print \$d/$label >/dev/null 2>&1 && [ \$i -lt 30 ]; do sleep 1; i=\$((i + 1)); done
       cp \$new \$p && launchctl bootstrap \$d \$p
-    fi
-    cd ~/$live && $stamp"
-  have=$(tar -cf - web/assets cad/out | ssh_ "lockf -k -t 900 /tmp/sp2-deploy.lock sh -c $(q "$remote")")
-  [ "$have" = "$want" ] || { echo "felix-deploy: the products on felix hash $have, sent $want" >&2; exit 1; }
+    fi"
+  tar -cf - web/assets cad/out | ssh_ "lockf -k -t 900 /tmp/sp2-deploy.lock sh -c $(q "$remote")"
 
   ssh_ "cd ~/$live && exec ~/.local/bin/uv run --locked python - $addr $ref" <<'PY'
 import asyncio, json, sys, time
@@ -103,6 +117,7 @@ while True:
     time.sleep(2)
 PY
   echo "felix-deploy: $(git rev-parse --short "$ref") live at http://$addr/control.html (products $want)"
+  exit 0  # the shell never reads on past main in a file that may have been rewritten meanwhile
 }
 main "$@"
 exit
