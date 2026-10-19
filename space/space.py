@@ -46,7 +46,7 @@ SCAN = 4.0  # mm: a slice's first mesh pass (finds what stops it; a thinner viol
 
 
 FAST = "fast"  # meshes=FAST: the bounds alone (space/probe.py)
-SEARCH = 8  # changes to what the search finds from the same inputs (bump it with any such change: CLAUDE.md)
+SEARCH = 9  # changes to what the search finds from the same inputs (bump it with any such change: CLAUDE.md)
 
 
 def space_signature(rig, catalog, limits_file, margin: float = CLEAR, err=None) -> str:
