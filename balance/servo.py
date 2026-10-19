@@ -26,7 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .motor_dq import kt_bench, torque
+from .motor_dq import datasheet, kt_bench, torque
 
 RPM = 2 * math.pi / 60
 DQ_RPM, DQ_N = 6000.0, 601  # the dq ceiling's table: 0–6000 RPM, every 10 RPM
@@ -45,6 +45,9 @@ def load(path: Path = SERVO_JSON) -> tuple[dict, dict]:
         return js["params"], fixed  # with_vdc refuses it
     if dq.get("kt") != kt_bench(fixed):
         raise RuntimeError(f"{path.name}: its dq fit is not on the bench's Kt (stale): run `npm run servo`")
+    if dq.get("datasheet") != datasheet():  # R, L, poles, i_max set the ceilings (and bench_vdc, the rpm cap)
+        raise RuntimeError(f"{path.name}: its dq fit is on other motor constants than balance/motor_dq.py "
+                           f"({dq.get('datasheet')} vs {datasheet()}): run `npm run servo`")
     return js["params"], {**fixed, "bench_vdc": dq["vdc"]}
 
 

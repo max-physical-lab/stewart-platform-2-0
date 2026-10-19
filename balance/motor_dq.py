@@ -45,6 +45,12 @@ I_MAX = 3.0  # A, the bench's (and the machine's) current setting
 ID_GRID = 801  # field-weakening search over i_d ∈ [−I, 0]
 
 
+def datasheet() -> dict:
+    """The motor constants the dq model runs on, as mech/servo_fit.py records them in servo.json
+    (dq.datasheet) and balance/servo.py load() checks them against: a fit made on other ones is stale."""
+    return {"R": R, "L": L, "kt": KT_DATASHEET, "poles": POLES, "i_max": I_MAX, "j_rotor": J_ROTOR}
+
+
 def kt_bench(fixed: dict) -> float:
     """N·m/A from the bench's low-speed torque at BENCH_MA (every load agrees to 0.6 %)."""
     tau = [v for k, v in fixed["evidence"]["tau_by_point"].items() if k.endswith(f" {BENCH_MA} mA")]
