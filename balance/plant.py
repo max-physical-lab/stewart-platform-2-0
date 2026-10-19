@@ -9,7 +9,7 @@ web/assets/stewart.xml (twin/mjcf.py) with, at load (MjSpec):
   the rigid model, mech/rigid.py: tests/test_balance_plant.py compares them).
 - the timestep set to the servo's DT (1e-4 s), so the drive runs as fitted;
 - a ball (balance/ball.py) on the plate collider, with quadratic air drag;
-- the world's loads and a weight's body on the plate (balance/external.py).
+- the world's loads (xfrc_applied on the plate) and a weight's body on it (balance/external.py).
 Each step is one plain mj_step: nothing in the model is re-posed from Python.
 
 No host here: the drives (balance/drive.py: a SERVO42D each, with its
@@ -46,7 +46,7 @@ from .kin import pose_of
 from .params import DETENT, DETENTS, FRICTION, OMEGA_C, drive
 from .bank import DriveBank
 from .drive import Drive
-from .external import W, External, add_load, total
+from .external import External, add_load, to_xfrc, total
 from .servo import MACHINE_VDC, ceiling, load, with_vdc
 from .stepper import BIG, Stepper
 
@@ -196,10 +196,9 @@ class Plant:
         d.ctrl[:] = self.j0 * self.alpha
         if self._drag:
             self._drag(d, self.push)
-        d.qfrc_applied[:], x = 0, self.ext
+        d.qfrc_applied[:], d.xfrc_applied[self._plate], x = 0, 0.0, self.ext
         if total(self.s, x.X, x.T, d.xmat[self._plate], self.wrench, self.m.opt.gravity, x.E, self._dt):
-            mujoco.mj_applyFT(self.m, d, x.E[W:W + 3], x.E[W + 3:W + 6], d.xpos[self._plate], self._plate,
-                              d.qfrc_applied)
+            to_xfrc(d.xmat[self._plate], x.E, d.xfrc_applied[self._plate])
         if passive is not None:
             d.qfrc_applied[self.a_dof] += passive * N / self.drive["efficiency"]
         mujoco.mj_step(self.m, d)

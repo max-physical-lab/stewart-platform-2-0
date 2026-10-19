@@ -7,8 +7,14 @@ to the plant each step besides the ball's drag and push.
   its origin, the platform center), F and M in the world's frame or the
   plate's (they turn with it). A row is F (N), M (N·m) and a (m/s²: the
   base's acceleration). Summed with Plant.wrench into one wrench about the
-  plate's origin (one mj_applyFT, as the wrench alone was). A slot past its
-  last row ends (ON 0), or holds its last row (HOLD) until stopped.
+  plate's origin, then handed to MuJoCo as it expects an external load:
+  `xfrc_applied` on the plate body (force, and torque about its center of
+  mass: `to_xfrc`), the hook MJX and RL code use — no `mj_applyFT` binding.
+  A slot past its last row ends (ON 0), or holds its last row (HOLD) until
+  stopped. The profile table itself is ours, not a MuJoCo or Playground
+  facility: a randomised-force hook there is one sample per episode, and
+  these are time series replayed bit for bit inside the numba step (no
+  per-step Python), with the meter the response metrics read.
 - The base's acceleration (the table shaking): in the base's frame, a base
   translating at a(t) is gravity g − a(t) on every body, exactly (the
   equivalence principle; a parked ball's gravity compensation follows it).
@@ -40,8 +46,8 @@ ON, S0, K, NROW, OFF, HOLD, FRAME, PX, PY, PZ, BASE = range(11)
 XN = 11
 # E: g0 (3), the base moving, the scratch wrench (6: F, M), meter: ∫F dt (3), ∫M dt (3), peak |F|, peak |M|,
 # steps metered, latest F, M, a (9), anything applied last step
-G0, MOVING, W, J, H, FPK, MPK, NM, NOW, LIVE = 0, 3, 4, 10, 13, 16, 17, 18, 19, 28
-EN = 29
+G0, MOVING, W, J, H, FPK, MPK, NM, NOW, LIVE, IPOS = 0, 3, 4, 10, 13, 16, 17, 18, 19, 28, 29
+EN = 32  # IPOS (3): the plate body's center of mass in its frame
 STEEL = 7850.0  # kg/m³: a weight's puck
 HIDDEN = 3  # the geom group the camera's rays skip (balance/camera.py: the contact geoms')
 
@@ -94,6 +100,17 @@ def total(s, X, T, R, wrench, grav, E, dt):
     return on
 
 
+@numba.njit(inline="always")
+def to_xfrc(R, E, out):
+    """The step's wrench (E[W:W+6], about the plate's origin) as `xfrc_applied` for the plate body:
+    the force, and the torque about its center of mass c = origin + R·ipos: M + (origin − c) × F."""
+    fx, fy, fz = E[W], E[W + 1], E[W + 2]
+    q0, q1, q2 = E[IPOS], E[IPOS + 1], E[IPOS + 2]
+    d0, d1, d2 = -(R[0] * q0 + R[1] * q1 + R[2] * q2), -(R[3] * q0 + R[4] * q1 + R[5] * q2), -(R[6] * q0 + R[7] * q1 + R[8] * q2)
+    out[0], out[1], out[2] = fx, fy, fz
+    out[3], out[4], out[5] = E[W + 3] + d1 * fz - d2 * fy, E[W + 4] + d2 * fx - d0 * fz, E[W + 5] + d0 * fy - d1 * fx
+
+
 def add_load(spec: mujoco.MjSpec) -> None:
     """The weight's body on the plate: massless, out of contact, until External.weight sets it."""
     body = spec.body("plate").add_body(name="load")
@@ -115,6 +132,7 @@ class External:
         self.dt, self.top = dt, plate_top_m
         self.X, self.T, self.E = np.zeros((NSLOT, XN)), np.zeros((1, 9)), np.zeros(EN)
         self.E[G0:G0 + 3] = m.opt.gravity
+        self.E[IPOS:IPOS + 3] = m.body_ipos[m.body("plate").id]
         self.rows: list = [None] * NSLOT  # each slot's rows (T is them end to end)
         self.body, self.geom = m.body("load").id, m.geom("load").id
         self.radius = float(m.geom("plate").size[0])  # m: the plate top a weight stands on

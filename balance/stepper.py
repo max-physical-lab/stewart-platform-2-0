@@ -35,7 +35,6 @@ jitcache.fresh(__file__, K.__file__, drive.__file__, CB.__file__, gate.__file__,
 llvm.load_library_permanently(LIBMUJOCO)  # its symbols by name: a cached kernel links to them again
 _ptr = types.uintp
 _mj_step = types.ExternalFunction("mj_step", types.void(_ptr, _ptr))
-_mj_applyFT = types.ExternalFunction("mj_applyFT", types.void(_ptr, _ptr, _ptr, _ptr, _ptr, types.intc, _ptr))
 
 # G (float constants)
 RATIO, J0, EFF, DRAG_K, DETENT, DETENTS, FRICTION, OMEGA_C, DT, Q0 = range(10)
@@ -131,8 +130,10 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, grav, G, H, push, wren
             xfrc[b, 0], xfrc[b, 1], xfrc[b, 2] = c * v0 + push[0], c * v1 + push[1], c * v2 + push[2]
         qfrc[:] = 0.0
         if external.total(s, X, T, xmat[H[PLATE]], wrench, grav, E, dt):  # the world's loads (balance/external.py)
-            _mj_applyFT(m, d, E.ctypes.data + 8 * external.W, E.ctypes.data + 8 * (external.W + 3),
-                        xpos.ctypes.data + 24 * H[PLATE], H[PLATE], qfrc.ctypes.data)
+            external.to_xfrc(xmat[H[PLATE]], E, xfrc[H[PLATE]])
+        else:
+            xfrc[H[PLATE], 0], xfrc[H[PLATE], 1], xfrc[H[PLATE], 2] = 0.0, 0.0, 0.0
+            xfrc[H[PLATE], 3], xfrc[H[PLATE], 4], xfrc[H[PLATE], 5] = 0.0, 0.0, 0.0
         if anyp:
             for i in range(n):
                 qfrc[H[ADR + n + i]] += passive[i] * G[RATIO] / G[EFF]

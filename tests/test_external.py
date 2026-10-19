@@ -45,14 +45,18 @@ def test_a_profile_gives_its_rows_impulse_and_moment(plant):
 
 
 def test_a_point_force_is_the_force_applied_there(plant):
-    """The qfrc the step applies = mj_applyFT of F at the world point (MuJoCo's own lever)."""
+    """The xfrc_applied the step sets on the plate (force, torque about its center of mass: what
+    mj_xfrcAccumulate turns into a generalized force, as mj_applyFT at xipos) is mj_applyFT of F at
+    the world point: the same generalized force, by the standard hook."""
     p, x = plant, plant.ext
     F, r = np.array([1.5, 2.0, -4.0]), np.array([0.06, 0.03, 0.043])
     j = x.start(p.s, _rows(F=F, n=1), 1, r, hold=True)
     p.run(p.s + 1)
     d = copy.copy(p.d)  # the kinematics the next step applies it on (the last mj_step's: as the wrench's)
     p.run(p.s + 1)
-    got = p.d.qfrc_applied.copy()
+    xf = p.d.xfrc_applied[p._plate].copy()  # what the step applied, on the kinematics it applied it on
+    got = np.zeros(p.m.nv)
+    mujoco.mj_applyFT(p.m, d, xf[:3], xf[3:], d.xipos[p._plate], p._plate, got)
     R, o = d.xmat[p._plate].reshape(3, 3), d.xpos[p._plate]
     want = np.zeros(p.m.nv)
     mujoco.mj_applyFT(p.m, d, F, np.zeros(3), o + R @ r, p._plate, want)
@@ -120,7 +124,7 @@ def test_the_kernel_is_the_python_step_with_every_load():
         for _ in range(n):
             ref.step()
         fast.run(fast.s + n)
-        for name in ("qpos", "qvel", "qfrc_applied"):
+        for name in ("qpos", "qvel", "qfrc_applied", "xfrc_applied"):
             assert _bits(getattr(ref.d, name), getattr(fast.d, name)), (ref.s, name)
         assert _bits(ref.ext.E, fast.ext.E) and _bits(ref.m.opt.gravity, fast.m.opt.gravity), ref.s
 
