@@ -111,7 +111,7 @@ def test_a_plant_builds_before_its_caps_are_certified(tmp_path):
     p = Plant("golf", xml=tmp_path / "stewart.xml")
     assert pivot(p)[2] > 0
     with pytest.raises(RuntimeError, match="no home.balance"):
-        p.tilt_cap
+        _ = p.tilt_cap
 
 
 def _assets(tmp_path, contacts=None, signature=None):

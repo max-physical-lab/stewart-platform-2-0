@@ -123,7 +123,7 @@ def test_the_coriolis_vector_is_the_lagrangian_form(twin):
         qd = dyn.model(pose)["Jq"] @ (RATE * SI)
         h = dyn.model(pose, qd)["h"]
 
-        def M(dq):
+        def M(dq, dyn=dyn, q=q, pose=pose):
             return dyn.model(dyn.fk(q + dq, pose))["M"]
 
         Mdq = (M(qd * d) - M(-qd * d)) / (2 * d) @ qd
