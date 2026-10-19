@@ -12,7 +12,7 @@ import pytest
 from balance.ball import BALLS
 from balance.camera import Camera
 from catching import plan
-from catching.machine import z_range
+from catching.machine import Z_WAIT, z_range
 from catching.oracle import A_PLAN, within
 from catching.stroke import free_fall
 from catching.traj import Path
@@ -34,7 +34,7 @@ def test_the_closed_form_flight_is_the_rk4(ball, z0, v0):
 @pytest.mark.parametrize("ball", ["golf", "pingpong"])
 @pytest.mark.parametrize("h", [20.0, 100.0, 1000.0])
 def test_a_replan_is_fast_and_within_every_limit(ball, h):
-    b, z0 = BALLS[ball], 85.0
+    b, z0 = BALLS[ball], Z_WAIT
     t, zb, vb = plan.flight(z0 + h, 0.0, b, 0.0)
     path = Path(z0, 0.0).cruise(0.03)
     events: list = []
@@ -48,7 +48,7 @@ def test_a_replan_is_fast_and_within_every_limit(ball, h):
 
 
 def test_a_low_drop_is_docked_with_no_impact():
-    b, z0 = BALLS["golf"], 85.0
+    b, z0 = BALLS["golf"], Z_WAIT
     t, zb, vb = plan.flight(z0 + 10.0, 0.0, b, 0.0)
     path = Path(z0, 0.0)
     events: list = []
@@ -63,10 +63,10 @@ def test_a_hold_is_planned_from_a_cut_at_rest():
     """A cut's end state is its polynomial's (~1e-13 at rest): still rest enough to hold from, never a
     start before the cut (catching/oracle.py starts, STILL)."""
     from catching.oracle import path_until, starts, try_hold as oracle_hold
-    rise = Path(37.2, 0.0).to(0.5, (85.0, 0, 0))
+    rise = Path(37.2, 0.0).to(0.5, (Z_WAIT, 0, 0))
     cut = path_until(rise, 0.8)
     assert cut.state[1] != 0.0 and all(p0.t >= cut.t for p0 in starts(cut, 2.0, rise))
-    t, zb, vb = plan.flight(85.0 + 200.0, 0.0, BALLS["golf"], 0.8)
+    t, zb, vb = plan.flight(Z_WAIT + 200.0, 0.0, BALLS["golf"], 0.8)
     for hold in (plan.try_hold, oracle_hold):
         assert hold(copy.deepcopy(cut), t, zb, rise) is not None
 
@@ -87,7 +87,7 @@ def _frames(cam, ball, p0, v0, ts, R, rng, sigma=(0.3, 0.5)):
 def test_the_flight_estimate_converges_on_a_free_flight():
     rig = json.loads((ASSETS / "rig.json").read_text())
     cam, ball, R = Camera(rig), BALLS["golf"], np.eye(3)
-    top = cam.center[2] + cam.plate_top + 85.0
+    top = cam.center[2] + cam.plate_top + Z_WAIT
     f = Flight(cam, ball, lambda t: (top - 500.0, 0.0), FlightSpec(px=0.3, d_px=0.5))
     p0, v0 = np.array([20.0, -10, top + 300]), np.array([100.0, 0, -500])
     frames = _frames(cam, ball, p0, v0, np.arange(0, 0.12, 1 / 120), R, np.random.default_rng(0))
@@ -102,7 +102,7 @@ def test_the_flight_estimate_converges_on_a_free_flight():
 def test_the_estimate_bounces_off_the_plate_and_lands():
     rig = json.loads((ASSETS / "rig.json").read_text())
     cam, ball = Camera(rig), BALLS["golf"]
-    top = cam.center[2] + cam.plate_top + 85.0
+    top = cam.center[2] + cam.plate_top + Z_WAIT
     f = Flight(cam, ball, lambda t: (top, 0.0))
     f.x, f.P, f.t, f.n = np.array([0, 0, top + ball.radius * 1e3 + 20.0, 0, 0, 0]), np.eye(6), 0.0, 3
     est = f.at(0.1)  # down 20 mm (63.9 ms, 626 mm/s), up at e·626 (back at 166 ms)

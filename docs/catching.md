@@ -70,7 +70,7 @@
 | 上限處的轉矩餘量（24 V dq 模型 ÷ home 重力折到馬達端 0.0112 N·m） | 1500 RPM：0.177 N·m（15.8×）；2500：0.106（9.5×）；3000：0.089（7.9×） | `balance/motor_dq.py` |
 | 規劃加速度 A_PLAN | 30 m/s²：V(z) 內 500 mm/s 衝程追蹤誤差 0.23 mm | `stroke.json`（超過 V(z) 的列標 `over_cap`，不算證據） |
 | 驅動飽和（cruise 中 load ≥ 0.999 的比例） | 300 mm/s：4.5 %；500：37 %（650 以上超過 V(z)，不算） | F5 acc=0、800 Hz 串流 → 速度參考每 tick 跳一階 |
-| z 範圍 | 中心線（x = y = 0、水平）在動作空間內含操作誤差 1.5 mm 的區間 [−18.63, 87.13]（下：L0 R1 極限；上：L0×L1 rod_yoke 間隙；`npm run space` 的 `catching/heave.py` 寫進 `motion_space.json` home.heave）；規劃用它再各內縮追隨誤差 0.4 mm：[−18.23, 86.73]，`_meet`／`within` 上下界都檢查（舊：手抄 Z_MIN −15、上界取 6-D extents 的 z 投影 91.9 —— 那點帶 yaw −5.7°，計畫曾升到 89.99，A56） | `machine.z_range`、`machine.heave` |
+| z 範圍 | 中心線（x = y = 0、水平）在動作空間內含操作誤差 1.5 mm 的區間 [−18.63, 87.13]（下：L0 R1 極限；上：L0×L1 rod_yoke 間隙；`npm run space` 的 `catching/heave.py` 寫進 `motion_space.json` home.heave）；規劃用它再各內縮追隨誤差 0.4 mm：[−18.23, 86.73]，`_meet`／`within` 上下界都檢查（舊：手抄 Z_MIN −15、上界取 6-D extents 的 z 投影 91.9 —— 那點帶 yaw −5.7°，計畫曾升到 89.99，A56）；等球高度 85 只有一個擁有者 `machine.Z_WAIT`（主機 CatchSpec、oracle、各研究都 import 它；Catch 建立時檢查它在區間內） | `machine.z_range`、`machine.heave`、`machine.Z_WAIT` |
 | 傾斜速率（home，繞 pose 原點） | pitch 416 °/s、roll 392 °/s；繞球心 415–440 °/s | `speed_cap` |
 | 水平速度上限（home，最差方向） | 1065 mm/s；認證衝程（含誤差球）x -44/+45、y -35/+81、z -49/+59 mm | `tilt.json` authority |
 

@@ -36,7 +36,7 @@ import numpy as np
 
 from balance.ball import Ball
 from balance.camera import Camera
-from catching.machine import fresh, z_range
+from catching.machine import Z_WAIT, fresh, z_range
 from catching.oracle import SETTLED_HOP, STILL
 from catching.plan import flight, path_until, replan
 from catching.stroke import LAG
@@ -57,7 +57,7 @@ GLIDE_RAMP = 20.0  # mm over which it gets it back
 
 @dataclass(frozen=True)
 class CatchSpec:
-    z_wait: float = 85.0  # pose z (mm) the plate waits at: catching/oracle.py's z0
+    z_wait: float = Z_WAIT  # pose z (mm) the plate waits at
     rise: float = 0.5  # s from the pose it starts at to the wait pose
     n_min: int = 3  # frames of a flight before it is planned
     sigma_vz: float = 80.0  # mm/s

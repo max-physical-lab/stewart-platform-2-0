@@ -37,7 +37,7 @@ from operator import attrgetter
 import numpy as np
 
 from . import nbpath
-from .machine import heave_cap, heave_table, z_range
+from .machine import Z_WAIT, heave_cap, heave_table, z_range
 from .stroke import LAG, Log, Track, ball_fall, free_fall, go_to, rig
 from .traj import G_MM, Path, Seg, ease_time, meet, ramp_time
 
@@ -204,7 +204,7 @@ def replan(path: Path, t, zb, vb, ball, events: list, rest: Path | None = None, 
     raise ValueError(f"no feasible dock, touch or hold after {n} touches and holds")
 
 
-def catch(mode: str, v_imp: float, ball: str = "golf", z0: float = 85.0, lag: float = LAG,
+def catch(mode: str, v_imp: float, ball: str = "golf", z0: float = Z_WAIT, lag: float = LAG,
           tail: float = 0.6, trace: bool = False) -> dict:
     p, host, run = rig(ball)
     go_to(p, host, run, z0)

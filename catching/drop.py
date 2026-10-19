@@ -41,7 +41,7 @@ import numpy as np
 from balance.ball import BALLS, Ball
 
 from .flight import G, crossing, drag_c, fly
-from .machine import assets, heave_table
+from .machine import Z_WAIT, assets, heave_table
 from .observe import MIN_PX, Onboard, crb
 
 HEIGHTS = [0.01, 0.02, 0.04, 0.1, 0.3, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0]  # m above the plate top
@@ -103,7 +103,7 @@ def drops(heights, top: float) -> dict:
             "p0": np.column_stack([np.zeros(n), np.zeros(n), top + h])}
 
 
-def table(ball_name: str, lead: float = 0.085, pose_z: float = 85.0) -> dict:
+def table(ball_name: str, lead: float = 0.085, pose_z: float = Z_WAIT) -> dict:
     """pose_z: where the plate waits (the oracle's z0)."""
     b = BALLS[ball_name]
     rig, _ = assets()
