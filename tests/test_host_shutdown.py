@@ -93,6 +93,7 @@ def test_the_server_going_closes_every_page_and_a_silent_one_is_not_waited_on(mo
         s.pages = {Page(): (1, None), Page(silent=True): (2, None)}
         s.warming.pages.add(Page())  # waiting for its hello
         t = time.perf_counter()
+        app.freeze()
         await app.shutdown()  # on_shutdown
         assert time.perf_counter() - t < 0.5 and s.down
     asyncio.run(go())

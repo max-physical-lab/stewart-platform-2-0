@@ -235,7 +235,7 @@ def test_only_this_computers_pages_reach_the_machine():
             ws = await c.ws_connect("/ws", headers={"Origin": f"http://{here}"})  # the page itself
             assert json.loads((await ws.receive(timeout=30)).data)["type"] == "hello"
             for bad, why in (('{"type": "stream", "pose": [NaN, 0, 0, 0, 0, 0]}', "not a number"),
-                             ("[" * 5_000 + "]" * 5_000, "not JSON"),  # past the parser's depth (RecursionError)
+                             ("[" * 20_000 + "]" * 20_000, "not JSON"),  # past the parser's depth (RecursionError)
                              ('{"type": ["power"], "action": "stop"}', "string type")):  # once a TypeError
                 await ws.send_str(bad)
                 while (m := json.loads((await ws.receive(timeout=10)).data))["type"] != "refused":
