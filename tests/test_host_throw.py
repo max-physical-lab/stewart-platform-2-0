@@ -8,7 +8,6 @@ its verified drops and reports its camera."""
 import numpy as np
 import pytest
 
-from host import world
 from host.commands import run
 from host.live import Live
 from tests.session import drive
@@ -32,13 +31,13 @@ def test_a_throw_is_told_to_every_page_and_a_preview_to_its_own(live):
     assert not t["throw"]["verified"] and t["throw"]["id"] == live.throw["id"] and t["throw"]["kind"] == live.ball
     assert live.hello()["sim"]["throw"] == t["throw"] and drive(live, 0.01)["sim"]["throw"] == t["throw"]["id"]
     live._apply({"type": "sim", "action": "throw", "p": [3000, 0, 400], "v": [0, 0, 0]})  # misses: falls to the table
-    fell = []
-    for _ in range(120):  # 0.4 m above the plate top, the table ~0.27 m below it: ~0.37 s; looked at as the session does
+    fell = None
+    for _ in range(120):  # 0.4 m above the plate top, the table ~0.27 m below it: ~0.37 s; drive looks every chunk (world.fell)
         drive(live, 0.005)
-        if world.fell(live.plant):
-            fell.append(live.plant.t)
+        if not live.plant.placed:  # the ball reached the table and was taken out of the world
+            fell = live.plant.t
             break
-    assert fell and 0.3 < fell[0] - live.throw["t"] < 0.4 and not live.plant.placed
+    assert fell is not None and 0.3 < fell - live.throw["t"] < 0.4
 
 
 @pytest.mark.parametrize("aim", [{"xy": [0, 0], "height": 25}, {"xy": [0, 0], "height": "25", "v": [0, 0]},
