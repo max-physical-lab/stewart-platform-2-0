@@ -20,6 +20,13 @@ export function onPlate(world, pose, center, plateTop, r) {
   return { pos: [l[0], l[1]], gap: l[2] - plateTop - r };
 }
 
+// A throw's release height the way the host gives it (host/pitch.py verified: the
+// ball's bottom above the plate's top, in the plate frame, as the plate stands now),
+// from the pose of the last frame; null before any frame has shown the plate.
+export function dropHeight(p, pose, center, plateTop, r) {
+  return pose ? Math.max(0, onPlate(p, pose, center, plateTop, r).gap) : null;
+}
+
 const ARM = 5; // mm: a drop starts ≥ 10 mm up; the ball before it rests or hops lower
 const WAIT = 1; // s of frames without the dropped ball: the drop never came (link down, refused)
 const BOUNCE = 15; // mm: a fall turning to a rise below this is a bounce (≥ one frame of fall at impact)
