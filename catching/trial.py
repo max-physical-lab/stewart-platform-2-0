@@ -43,6 +43,7 @@ from balance.sensor import CameraSpec
 from host.catch import Catch, CatchSpec
 from host.flight import FlightSpec
 from host.modes import Balance
+from host.machine import RPM_MAX
 from host.runner import Runner
 
 from .machine import assets
@@ -51,6 +52,7 @@ from .plan import warm
 from .stroke import Log, sensed
 
 WARMUP = 0.3  # s at the wait pose before the release
+SAT_MS, OVER_MS = 20.0, 100.0  # a drive saturated this long, past 23° this long: a limit broken (catching/gates.py)
 REST_R, REST_V, REST_GAP, REST_AVG = 5.0, 50.0, 2.0, 0.05  # at rest (quality): mm from the target, mm/s on the
 # plate over REST_AVG s, mm above it (Balance holds the ball in a limit cycle of 1–2 mm, 1–25 mm/s)
 DURATION = 2.5  # s after it
@@ -72,13 +74,17 @@ def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: Camer
     catch.stats["tick_s"].clear()  # from the release on
     log = Log(p)
     xy, extra = [], []  # the ball's plate-frame xy; [the plate's tilt (deg), the ball's speed on it (mm/s)]
+    sent = []  # (host t, crank angles sent) per host tick
     while p.t < t0 + duration:
         runner.step()
         log.take()
+        if not sent or runner.host.t > sent[-1][0]:
+            sent.append((runner.host.t, runner.host.q.copy()))
         b = p.ball_state() if p.placed else None
         xy.append(b["pos"][:2] if b is not None else np.full(2, np.nan))
         extra.append((float(np.hypot(*p.pose()[3:5])), float(np.linalg.norm(b["vel"])) if b is not None else np.nan))
-    m = metrics(log, np.array(xy), catch, p, t0, control.target)
+    m = {**metrics(log, np.array(xy), catch, p, t0, control.target), **limits(log, sent, p)}
+    m["lost"] = m["lost"] or bool(m["violated"])  # a catch past the drives' limits is not one
     return {**m, **quality(log, np.array(xy), np.array(extra), p, t0, control.target)}, {"log": log.array(), "xy": np.array(xy),
                                                            "events": catch.events, "past": list(catch.past), "t0": t0}
 
@@ -99,6 +105,24 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | No
     catch = kind(nominal, sensor.cam, bal, spec, flight)
     host.mode = catch
     return p, Runner(host, sim, sensor, link=link()), catch, control
+
+
+def limits(log: Log, sent: list, p: Plant) -> dict:
+    """The drives' limits from the release on: rpm_max (the motor speed the host's crank angles ask: their
+    rate × the gearbox, against the F5 cap RPM_MAX), load_max (1 = torque ceiling), follow_err_deg and
+    over23_ms (metrics); violated: which of them broke (the speed cap, saturation for SAT_MS, 0x9D's
+    23° for longer than OVER_MS, a trip)."""
+    t = np.array([s for s, _ in sent])
+    q = np.array([x for _, x in sent])
+    ratio = p.rig["gearbox"]["ratio"]
+    rpm = (np.abs(np.diff(q, axis=0)) / np.diff(t)[:, None]).max() * ratio * 60 / (2 * np.pi) if t.size > 1 else 0.0
+    load = np.array(log.load)
+    dt = float(np.median(np.diff(log.array()[:, 0])))
+    sat = float(np.convolve(load >= 0.999, np.ones(max(int(SAT_MS * 1e-3 / dt), 1)), "valid").max(initial=0))
+    out = {"rpm_max": float(rpm), "load_max": float(load.max(initial=0.0))}
+    why = [w for w, bad in (("speed", rpm > 1.001 * RPM_MAX), ("saturated", sat >= max(int(SAT_MS * 1e-3 / dt), 1)),
+                            ("follow", 1e3 * log.over > OVER_MS), ("tripped", log.tripped)) if bad]
+    return {**out, "violated": why}
 
 
 def quality(log: Log, xy: np.ndarray, extra: np.ndarray, p: Plant, t0: float, target) -> dict:

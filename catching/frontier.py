@@ -7,8 +7,9 @@ host alone sees the ball), each a draw of what the host does not choose:
 the machine (drive and G474 clocks, USB: the seed), the camera (latency
 10–40 ms, noise 0.2–1.0 px), the hidden level error (±1.5° each), the ball's
 e ±0.05, μ ±50 %, Cd ±20 % (as catching/gates.py). A point's numbers: the
-share caught, and over the caught: time to rest, peak plate tilt, peak
-impulse on the ball (catching/trial.py quality), touches, landing speed.
+share caught (a trial past the drives' limits is lost: catching/trial.py limits), and over the caught:
+time to rest, peak plate tilt, peak impulse on the ball (catching/trial.py quality), touches, landing
+speed; over all, the limits broken and the peak motor speed and following error.
 
 `--variant` swaps what the host is (catching/variants.py: today's planner,
 the improved ones, and the ablations that relax one limit each to find what
@@ -90,7 +91,9 @@ def summary(trials: list[dict]) -> list[dict]:
     for (ball, h, r, phi), ts in sorted(points.items()):
         ok = [t for t in ts if not t["lost"]]
         row = {"ball": ball, "h": h, "r": r, "phi": phi, "n": len(ts), "caught": len(ok),
-               "errors": sum("error" in t for t in ts)}
+               "errors": sum("error" in t for t in ts), "violated": sum(bool(t.get("violated")) for t in ts),
+               "rpm_max": max((t.get("rpm_max", 0.0) for t in ts), default=0.0),
+               "follow_max": max((t.get("follow_err_deg", 0.0) for t in ts), default=0.0)}
         for key in ("rest", "tilt_max", "impulse_max", "touches", "land_v_rel", "hop", "follow_err_deg"):
             vals = [t.get(key) for t in ok]
             got = [float(x) for x in vals if x is not None]
