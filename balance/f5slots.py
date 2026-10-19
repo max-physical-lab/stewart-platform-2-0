@@ -18,8 +18,8 @@ held: the Python's _acquire and _unhold do nothing), its row in the bus
 bank, the head and length of WR, its last frames' (start, end) spans;
 PL: the playout (frame count, offset, three tags, three rows of crank angles);
 KF: the constants, F5T (the last F5's time), ON, NLOG (frames logged), the
-timer's next tick, ALL (every drive locked: the timer and the read slots
-the kernel's);
+timer's next tick and its count, ALL (every drive locked: the timer, whose
+read slots then read nothing, the kernel's);
 LG (rows, 5): the frame log, if one is kept (host/fwkernel.py log: drive, t, bytes, target, speed field).
 
 `ready` runs a step's dispatch on copies first: a step with a gap read due
@@ -46,7 +46,7 @@ SLOT_K, SKIPS, GAPS = range(3)  # DI columns
 LEG0, LEG1, ELIG, BANK, W_HEAD, W_LEN = range(6)  # BI columns
 CNT, OFF, T0 = 0, 1, 2  # PL: count, offset, tags T0..T0+2, then the rows (3 × n)
 (G, PATTERN, AIM, LATE_GUARD, REPLY_GUARD, F5_TX, ASK_TX, LAG, QUAD, HOLD, RATIO, SPEED, SLEW, F5T, ON, NLOG, FIELD,
- READ_GAPS, STAGGER, TIM_NEXT, TIM_PERIOD, STALE, ALL) = range(23)  # KF (SPEED: the bank's rad/s, FIELD: the frame's RPM)
+ READ_GAPS, STAGGER, TIM_NEXT, TIM_PERIOD, STALE, ALL, TIM_K) = range(24)  # KF (SPEED: the bank's rad/s, FIELD: the frame's RPM)
 WAKE, W_EXACT, REWOKE = 4, 5, 10  # balance/stepper.py L (it checks them)
 
 
@@ -223,8 +223,9 @@ def dispatch(t, tstep, L, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs):
     if KF[ON] == 0.0:
         return
     timer, slot = _due(t, DF, BI, KF)
-    if timer:
+    if timer:  # (its reads: none, every drive locked)
         KF[TIM_NEXT] += KF[TIM_PERIOD]
+        KF[TIM_K] += 1
     if timer or slot:
         L[WAKE], L[REWOKE] = L[W_EXACT], 1.0
     if slot:
