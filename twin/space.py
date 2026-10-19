@@ -151,7 +151,7 @@ class Space:
 
     def report(self, pose) -> dict:
         """The nominal geometry at `pose`, feasible or not (no error ball):
-        {'pairs': [{a, b, d mm}] closer than the margin (d ≤ 0: in contact, −d
+        {'pairs': [{a, b, d mm}] closer than the margin on the meshes (space/collide.py on_meshes; d ≤ 0: in contact, −d
         how deep: space/depth.py — a lower bound, monotone only while shallow:
         a thin part's peaks at half its thickness and then falls, faces crossing
         with no vertex inside read 0; never ratchet it without a bound, as

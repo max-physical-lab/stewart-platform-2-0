@@ -146,7 +146,7 @@ class Probe:
             raise ValueError(f"probe margin {margin}: want > 0")
         C = self.C
         partners = bool(limits is not None and limits.partners and limits.margin == margin)
-        margin += collide.SLACK  # on the meshes: the true surfaces keep margin (space/collide.py SLACK)
+        margin = collide.on_meshes(margin)  # the true surfaces keep margin
         if limits is not None:
             found = limits.first(state.leg_q, partners=partners, slack=err["dq"] if err else None)
             if found:

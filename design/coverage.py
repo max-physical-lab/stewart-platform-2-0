@@ -30,7 +30,7 @@ import numpy as np
 
 from design.method.poses import HALF
 from design.method.rayconst import S_MAX, STEP
-from space.collide import CLEAR
+from space.collide import CLEAR, on_meshes
 from space.jsjson import hypot
 from space.platform import Platform
 
@@ -99,7 +99,7 @@ def violation(P: Platform, C, limits, pose, clear: float = CLEAR):
                 "legs": [i for i, ok in enumerate(r.legs_ok) if not ok]}
     rep = C.check(C.placement.pose_state(r), clear, limits)
     first = lambda xs: sorted(xs, key=lambda x: cls(x) != "design")[0] if xs else None  # noqa: E731 (stable)
-    c, n = first(rep["collisions"]), first([x for x in rep["near"] if x["d"] < clear])
+    c, n = first(rep["collisions"]), first([x for x in rep["near"] if x["d"] < on_meshes(clear)])  # mesh distances
     if c and (cls(c) == "design" or not n or cls(n) != "design"):
         if c["kind"] == "joint":
             return {"type": "joint", "cls": "range", "leg": c["leg"], "joint": c["joint"], "a": c["a"], "b": c["b"]}
