@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from balance import fwread
+from balance.canbank import BusView
 from balance.plant import Plant
 from host import report
 from host.firmware import Calibration
@@ -218,7 +219,8 @@ def test_over_three_can_buses_it_boots_drives_and_loads_each_bus_46_percent():
     host.mode = Follow(lambda s: start * max(0.0, 1 - s / 1.5), 1.5)
     t0, used, flags = p.t, [b.bits for b in fw.bus], [0] * len(fw.bus)
     fw.log(100_000)  # every frame the G474 sends, the kernel's gap reads too (host/fwkernel.py log)
-    bank = fw.bus[0].bank
+    assert isinstance(view := fw.bus[0], BusView)  # (the buses as the bank: balance/canbank.py BusBank)
+    bank = view.bank
 
     def replied(i, tr, v, k, ep, reg, real=bank.on_reply):  # a flag's answer (0x3A, 0x3E) is delivered in Python
         flags[fw.bus_k[i]] += reg != fwread.POS
