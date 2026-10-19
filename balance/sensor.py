@@ -48,7 +48,7 @@ class Sensor:
         """`phase`: s after now of the first exposure."""
         self.plant, self.spec = plant, spec
         self.cam = Camera(plant.rig)
-        self.sight = Sightline(plant.m, self.cam)
+        self.sight = Sightline(plant.m, self.cam, plant.visual)
         self.rng = np.random.default_rng(seed)
         self.rng_d = np.random.default_rng([seed, 1])  # the diameter's own: the pixels' stream as before it
         self.next = plant.t + phase  # first exposure, s
