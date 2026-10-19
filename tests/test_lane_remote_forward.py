@@ -8,6 +8,8 @@ import time
 import pytest
 from lane_remote_box import REMOTE, Box
 
+LANE = REMOTE.parent / "lane.sh"
+
 
 def test_a_forward_runs_on_the_box_and_copies_back(tmp_path):
     b = Box(tmp_path)
@@ -152,3 +154,115 @@ def test_a_pytest_that_cannot_reach_timing_tests_goes_to_the_box(tmp_path, cmd):
     b.with_tests()
     code, reason, err = b.run(*cmd)
     assert code == 0 and reason == "" and b.count("run") == 1, err
+
+
+def test_jobs_shipping_the_same_new_assets_upload_them_once(tmp_path):
+    """N forwards of one assets hash at once: one tar goes up, the others wait on the lock and then find HAVE-ASSETS."""
+    b = Box(tmp_path)
+    (b.repo / "web" / "assets").mkdir(parents=True)
+    (b.repo / "web" / "assets" / "m.bin").write_text("x" * 1000)
+    env = {"FAKE_ASSETS": "1", "FAKE_UPLOAD_SECS": "2"}
+    ps = [b.popen("echo", **env) for _ in range(3)]
+    errs = [p.communicate(timeout=60)[1] for p in ps]
+    assert [p.returncode for p in ps] == [0, 0, 0], errs
+    assert b.count("upload") == 1 and b.count("run") == 3, errs
+    assert sum("waiting for another job's upload of assets" in e for e in errs) == 2, errs
+
+
+def _fake_main(tmp_path, body):
+    """A HOME whose main checkout's tools/lane.sh is `body` plus a copy of the real plat.sh."""
+    tools = tmp_path / "mainhome" / "project" / "stewart-platform-2-0" / "tools"
+    tools.mkdir(parents=True)
+    (tools / "lane.sh").write_text(body)
+    return tmp_path / "mainhome", tools
+
+
+def test_a_stale_lane_sh_hands_over_to_the_main_checkouts_once(tmp_path):
+    """A worktree's lane.sh that differs from the main checkout's runs the main one, in the caller's cwd,
+    with SP2_LANE_MAIN set so the main one does not hand over again."""
+    home, _ = _fake_main(tmp_path, '#!/bin/sh\necho "main $SP2_LANE_MAIN $PWD $*"\n')
+    cwd = tmp_path / "caller"
+    cwd.mkdir()
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {"HOME": str(home)}
+    r = subprocess.run(["sh", str(LANE), "2", "echo", "x"], env=env, cwd=cwd, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0 and r.stdout.strip() == f"main 1 {cwd.resolve()} 2 echo x", (r.stdout, r.stderr)
+
+
+@pytest.mark.parametrize("opt_out", ["SP2_LANE_MAIN", "SP2_ON_BOX"])
+def test_the_hand_over_is_skipped_when_opted_out(tmp_path, opt_out):
+    home, _ = _fake_main(tmp_path, '#!/bin/sh\necho main\n')
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {
+        "HOME": str(home), opt_out: "1", "SP2_LOCAL": "1", "SP2_LANE_DIR": str(tmp_path / "lane"),
+        "SP2_LANE_OLD": str(tmp_path / "old"), "SP2_LANE_LEGACY": str(tmp_path / "h"), "SP2_LANE_SLOTS": "4", "SP2_LANE_GB": "0.5"}
+    r = subprocess.run(["sh", str(LANE), "1", "echo", "ran-here"], env=env, cwd=tmp_path, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0 and "ran-here" in r.stdout and "main" not in r.stdout.split(), (r.stdout, r.stderr)
+
+
+def test_an_identical_main_copy_does_not_hand_over(tmp_path):
+    """The main checkout's own lane.sh (same bytes) runs itself: no exec, no loop."""
+    home, tools = _fake_main(tmp_path, LANE.read_text())
+    (tools / "plat.sh").write_text((LANE.parent / "plat.sh").read_text())
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {
+        "HOME": str(home), "SP2_LOCAL": "1", "SP2_LANE_DIR": str(tmp_path / "lane"), "SP2_LANE_OLD": str(tmp_path / "old"),
+        "SP2_LANE_LEGACY": str(tmp_path / "h"), "SP2_LANE_SLOTS": "4", "SP2_LANE_GB": "0.5"}
+    r = subprocess.run(["sh", str(LANE), "1", "sh", "-c", "echo main=${SP2_LANE_MAIN:-unset}"], env=env, cwd=tmp_path,
+                       capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0 and "main=unset" in r.stdout, (r.stdout, r.stderr)
+
+
+def _big_assets(b):
+    (b.repo / "web" / "assets").mkdir(parents=True)
+    (b.repo / "web" / "assets" / "m.bin").write_bytes(os.urandom(2_000_000))  # more than the pipes hold
+
+
+@pytest.mark.parametrize("zstd", ["1", "0"])  # zstd, and the gzip -1 fallback
+def test_a_second_hash_differing_in_one_file_uploads_only_that_file(tmp_path, zstd):
+    """The box keeps files by sha256: a worktree whose assets differ by one file sends one file, and the box
+    still ends up with both complete sets."""
+    b = Box(tmp_path)
+    a = b.repo / "web" / "assets"
+    a.mkdir(parents=True)
+    (b.repo / "cad" / "out").mkdir(parents=True)
+    for n in ("one", "two", "three"):
+        (a / f"{n}.json").write_text(n * 500)
+    (b.repo / "cad" / "out" / "plate.step").write_text("step" * 100)
+    objects = b.fake / "boxhome" / "assets" / "objects"
+    code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_SHIP_ZSTD=zstd)
+    assert reason == "", err
+    assert code == 0 and b.count("upload") == 1 and len(list(objects.iterdir())) == 4, err
+    (a / "two.json").write_text("changed" * 100)  # a new hash: the other three files are on the box already
+    code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_SHIP_ZSTD=zstd)
+    assert reason == "", err
+    assert code == 0 and b.count("upload") == 2 and len(list(objects.iterdir())) == 5, err
+    sets = [p for p in (b.fake / "boxhome" / "assets").iterdir() if len(p.name) == 16]
+    assert len(sets) == 2
+    for s in sets:
+        assert sorted(str(p.relative_to(s)) for p in s.rglob("*") if p.is_file()) == [
+            "cad/out/plate.step", "web/assets/one.json", "web/assets/three.json", "web/assets/two.json"]
+    code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_SHIP_ZSTD=zstd)  # unchanged: nothing goes up
+    assert (code, reason) == (0, "") and b.count("upload") == 2, err
+
+
+def test_an_upload_that_makes_no_progress_is_killed_and_the_forward_exits_69(tmp_path):
+    """The box takes no bytes (a saturated uplink): after the stall threshold the upload is killed, the ship
+    fails with the reason, and lane.sh turns that into 69 rather than running the job on oscar."""
+    b = Box(tmp_path)
+    _big_assets(b)
+    env = {"FAKE_ASSETS": "1", "FAKE_UPLOAD_SECS": "120", "SP2_SHIP_STALL_SECS": "3"}
+    t0 = time.monotonic()
+    code, reason, err = b.run("echo", **env)
+    assert time.monotonic() - t0 < 40, err
+    assert "shipping to the box failed" in reason and b.count("run") == 0, (code, reason, err)
+    assert "cloud-ship: upload of assets" in err and "stalled" in err and "uplink is saturated" in err, err
+    assert not (b.fake / "assets-there").exists()
+    lane = subprocess.run(["sh", str(LANE), "1", "echo", "hi"], env=b.env | env | {"SP2_LANE_MAIN": "1"}, cwd=b.repo,
+                          capture_output=True, text=True, timeout=60)
+    assert lane.returncode == 69 and "stalled" in lane.stderr, lane.stderr
+
+
+def test_a_slow_upload_is_killed_after_the_slow_window(tmp_path):
+    b = Box(tmp_path)
+    _big_assets(b)
+    code, reason, err = b.run("echo", FAKE_ASSETS="1", FAKE_UPLOAD_SECS="120", SP2_SHIP_STALL_SECS="1000",
+                              SP2_SHIP_SLOW_SECS="4", SP2_SHIP_MIN_BPS="10000000")
+    assert "stalled (under 10.0 MB/s" in err and "shipping to the box failed" in reason, (code, reason, err)

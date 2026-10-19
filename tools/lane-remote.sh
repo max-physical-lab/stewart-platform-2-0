@@ -171,6 +171,7 @@ t0=$(date +%s)
 ship_t=$t0  # a file changed here from now on is not the job's to overwrite
 cloud_work_ref 2>/dev/null || to_local "could not snapshot the working tree" 1
 tmpref=refs/sp2-cloud/$$ jobid=lane-$short-$$  # known before the ship, which runs in a subshell
+exec 8>&2 && export SHIP_MSG_FD=8  # the ship's stderr is a log; its "waiting for another job's upload" line goes to the caller's
 if ! { bg cloud_ship "$ref" "$jobid" 2>"$tmp/ship.log" && bg ssh_ "$box" "[ -d jobs/$jobid ]"; }; then
   tail -3 "$tmp/ship.log" >&2
   to_local "shipping to the box failed" 1

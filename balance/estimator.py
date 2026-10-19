@@ -18,6 +18,7 @@ the controller reads is for this instant, not for the frame's.
 
 from __future__ import annotations
 
+import math
 from bisect import bisect_right
 from collections import deque
 from dataclasses import dataclass
@@ -25,7 +26,8 @@ from operator import itemgetter
 
 import numpy as np
 
-from .kin import pose_rotation
+from . import kfkernel
+from .kinkernel import DEG
 
 G_MM = 9810.0  # mm/s²
 HISTORY = 0.15  # s of ticks kept (> the camera latency)
@@ -42,9 +44,13 @@ class KFSpec:
 
 
 def ball_accel(pose, k: float) -> np.ndarray:
-    """Plate-frame (x, y) acceleration (mm/s²) of a ball rolling on a plate held at `pose`."""
-    g = pose_rotation(*pose[3:]).T @ np.array([0.0, 0, -G_MM])
-    return g[:2] / (1 + k)
+    """Plate-frame (x, y) acceleration (mm/s²) of a ball rolling on a plate held at `pose`: pose_rotation(…).T @
+    (0, 0, −g) in floats as numpy computes it (a C-ordered R's transpose by dgemv: an fma chain; tests/test_kfkernel.py)."""
+    r, p, y = pose[3] * DEG, pose[4] * DEG, pose[5] * DEG
+    cr, sr, cp, sp, cy, sy = math.cos(r), math.sin(r), math.cos(p), math.sin(p), math.cos(y), math.sin(y)
+    g0 = math.fma(-sp, -G_MM, math.fma(sy * cp, 0.0, cy * cp * 0.0))
+    g1 = math.fma(cp * sr, -G_MM, math.fma(sy * sp * sr + cy * cr, 0.0, (cy * sp * sr - sy * cr) * 0.0))
+    return np.array([g0 / (1 + k), g1 / (1 + k)])
 
 
 class BallKF:
@@ -72,6 +78,12 @@ class BallKF:
         return F, g, Q
 
     def _step(self, x, P, a, dt):
+        """x F^T + a g^T, F P F^T + Q (F, g, Q: `_fq`'s) in numba, numpy's bits (balance/kfkernel.py)."""
+        s = self.spec
+        return kfkernel.step(x, P, a, float(dt), s.accel ** 2, s.bias_walk ** 2, np.empty((2, 3)), np.empty((3, 3)))
+
+    def _step_py(self, x, P, a, dt):
+        """`_step` in numpy: the reference (tests/test_kfkernel.py)."""
         F, g, Q = self._fq(dt)
         return x @ F.T + np.outer(a, g), F @ P @ F.T + Q
 
@@ -110,17 +122,17 @@ class BallKF:
             K = P[:, 0] / (P[0, 0] + s.meas_mm ** 2)
             x = x + np.outer(xy - x[:, 0], K)
             P = P - np.outer(K, P[0, :])
-        # keep the corrected state as its own entry, then replay to now
+        # keep the corrected state as its own entry, then replay to now (balance/kfkernel.py replay: `_step` after
+        # `_step` into one array; the entries hold its rows)
         later = hist[i + 1:] if i is not None else hist
-        new = (hist[:i + 1] if i is not None else []) + [(t_meas, x.copy(), P.copy(), a)]
-        seq = [(t_meas, a)] + [(h[0], h[3]) for h in later]
-        ends = [h[0] for h in later] + [self.t]
-        for j, ((tj, aj), t_end) in enumerate(zip(seq, ends)):
-            if j:
-                new.append((tj, x.copy(), P.copy(), aj))
-            if t_end > tj:
-                x, P = self._step(x, P, aj, t_end - tj)
-        self.x, self.P, self.hist = x, P, deque(new)
+        ts, aa = [t_meas, *(h[0] for h in later)], [a, *(h[3] for h in later)]
+        m = len(ts)
+        X, PP = np.empty((m + 1, 2, 3)), np.empty((m + 1, 3, 3))
+        X[0], PP[0] = x, P
+        kfkernel.replay(np.array([*ts, self.t]), np.array(aa), s.accel ** 2, s.bias_walk ** 2, X, PP)
+        new = hist[:i + 1] if i is not None else []
+        new.extend(zip(ts, X[:m], PP[:m], aa))
+        self.x, self.P, self.hist = X[m], PP[m], deque(new)
 
     def state(self) -> dict:
         """Now: position, velocity (mm, mm/s; (2,)), bias (mm/s²), 1σ position."""

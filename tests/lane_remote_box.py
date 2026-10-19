@@ -11,17 +11,21 @@ ROOT = Path(__file__).resolve().parent.parent
 REMOTE = ROOT / "tools" / "lane-remote.sh"
 
 FAKE_SSH = r'''#!/bin/bash
-cmd=${@: -1}; [ "$cmd" != --all ] || cmd=nproc  # `nproc --all`: the last word is --all
+cmd="${@: -1}"; [ "$cmd" != --all ] || cmd=nproc  # `nproc --all`: the last word is --all
 echo "$cmd" >> "$FAKE_DIR/log"
-count() { n=$(( $(cat "$FAKE_DIR/n.$1" 2>/dev/null || echo 0) + 1 )); echo $n > "$FAKE_DIR/n.$1"; }
+count() { echo x >> "$FAKE_DIR/n.$1"; }  # appends are atomic; a read-modify-write lost counts when forwards ran at once
 case $cmd in
   nproc) if [ -e "$FAKE_DIR/ready" ] || [ -z "${FAKE_BOOT:-}" ]; then echo 8; else exit 255; fi ;;
   *HAVE-CODE*) cat > /dev/null; [ -z "${FAKE_SHIP_FAIL:-}" ] || { sleep "$FAKE_SHIP_FAIL"; touch "$FAKE_DIR/shipdone"; exit 1; }
-    echo HAVE-CODE; echo HAVE-ASSETS ;;
+    echo HAVE-CODE; if [ -n "${FAKE_ASSETS:-}" ] && [ ! -d "$FAKE_DIR/boxhome/assets/$(echo "$cmd" | sed -n "s,.*\[ -d assets/\([0-9a-f]*\) \].*,\1,p" | head -1)" ]; then echo NEED-ASSETS; else echo HAVE-ASSETS; fi ;;
+  "sh -c '#cloud-store"*) export HOME=$FAKE_DIR/boxhome; mkdir -p "$HOME"  # the real store script, run in a scratch HOME
+    case $cmd in *" store put "*) count upload  # a box that takes no bytes for a while; a TERM (the stall watchdog's kill) takes the sleep with it, as a real ssh's death would
+      sleep "${FAKE_UPLOAD_SECS:-0}" >/dev/null 2>&1 </dev/null & trap 'kill $!; exit 143' TERM; wait $! ;; esac
+    eval "$cmd" ;;
   *"-- run "*) cat > /dev/null; count run; eval "${FAKE_RUN_HOOK:-:}"; echo "job output"; exit "${FAKE_RUN_EXIT:-0}" ;;
   *"-- status "*) cat > /dev/null; s=$(head -1 "$FAKE_DIR/status"); [ "$(wc -l < "$FAKE_DIR/status")" -le 1 ] || sed -i.bak 1d "$FAKE_DIR/status"; echo "$s" ;;
   *"-- back "*) cat > /dev/null; count back
-    [ "$(cat "$FAKE_DIR/n.back")" -gt "${FAKE_BACK_FAIL:-0}" ] || exit 255
+    [ "$(wc -l < "$FAKE_DIR/n.back")" -gt "${FAKE_BACK_FAIL:-0}" ] || exit 255
     tar -C "$FAKE_DIR/back" -cf - . ;;
   *) cat > /dev/null ;;
 esac
@@ -82,7 +86,7 @@ class Box:
 
     def count(self, what: str) -> int:
         p = self.fake / f"n.{what}"
-        return int(p.read_text()) if p.exists() else 0
+        return len(p.read_text().splitlines()) if p.exists() else 0
 
     def put_back(self, name: str, text: str) -> None:
         (self.fake / "back" / name).write_text(text)
