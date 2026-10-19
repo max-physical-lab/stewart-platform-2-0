@@ -132,3 +132,34 @@ def test_a_stream_without_an_id_is_the_newest_and_end_ends_it(live):
     live._apply({"type": "sim", "action": "stream", "end": True})  # nothing live: quietly nothing
     with pytest.raises(ValueError):
         live._apply({"type": "sim", "action": "stream", "vec": [1, 0, 0]})  # a level for nothing: refused
+
+
+def _msg(**kw):
+    return {"type": "sim", "action": "disturb", **kw}
+
+
+def test_the_hands_other_targets_act_and_end(live):
+    """What gesture.js sends for the rim (a twist stream), the table (a slide, a shake loop), a held torque, a loop
+    on the plate and a dropped weight: each is accepted, acts as its words say, and `undisturb` takes it off."""
+    live._apply({"type": "sim", "action": "undisturb"})
+    _go(live, 0.05)
+    live._apply(_msg(target="plate", kind="torque", profile="stream", dir="yaw"))
+    live._apply({"type": "sim", "action": "stream", "vec": [0, 0, -1.5]})
+    e = _last(_go(live, 0.01))
+    assert e["on"] == "torque" and e["say"].startswith("Turn") and e["axis"] == pytest.approx([0, 0, -1])
+    live._apply({"type": "sim", "action": "stream", "end": True})
+    live._apply(_msg(target="base", kind="accel", profile="stream", dir=[1, 0, 0]))
+    live._apply({"type": "sim", "action": "stream", "vec": [4, 0, 0]})
+    assert _last(_go(live, 0.01))["say"].startswith("Slide")
+    live._apply({"type": "sim", "action": "stream", "end": True})
+    live._apply(_msg(target="plate", kind="torque", profile="hold", size=2.0, dir=[0, 0, -1]))
+    assert _last(_go(live, 0.01))["say"].startswith("Wrench")
+    live._apply(_msg(target="base", kind="accel", profile="periodic", size=3.0, f=1.0, f1=4.0, T=20, dir=[0.6, 0.8, 0]))
+    assert _last(_go(live, 0.01))["say"].startswith("Shake chirp")
+    live._apply(_msg(target="plate", kind="force", profile="periodic", size=2.0, f=1.8, T=20, point=[10, 5], dir=[1, 0, 0]))
+    assert _last(_go(live, 0.01))["say"] == "Sine 2 N 1.8 Hz @ (10, 5)"
+    live._apply(_msg(target="plate", kind="mass", size=0.2, point=[-60, 50]))
+    assert _go(live, 0.01)["weight"] is not None
+    live._apply({"type": "sim", "action": "undisturb"})
+    d = _go(live, 0.05)
+    assert not [e for e in d["events"] if e["live"]] and d["weight"] is None

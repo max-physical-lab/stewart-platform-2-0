@@ -1,42 +1,53 @@
 // The world's disturbances on the control page (host/disturb.py): the
 // Disturb card (card.js), the loads drawn in the scene (draw.js), the hand
-// gestures on the plate (gesture.js: click to hit, drag to push) and the
-// slingshot (sling.js: Advanced). Fed by the page (no transport here):
+// gestures on the plate, its rim, the ball and the table (gesture.js; gpick.js,
+// gtarget.js), the weight icon (gweight.js), the ✕ of a load that stays (pins.js),
+// the first-use card (gintro.js) and the slingshot (sling.js: Advanced). Fed by the page (no transport here):
 // hello(m) on every connect, frame(f) on every frame; sample(f): the fields
 // it adds to the charts' feed (dF N, dM N·m: the load applied over the
 // frame; dDev mm: the true pose's distance from the host's setpoint).
 import { disturbCard } from './card.js';
 import { makeLoads } from './draw.js';
 import { attachGesture } from './gesture.js';
+import { attachWeight } from './gweight.js';
 import { makeHud } from './ghud.js';
+import { makeIntro } from './gintro.js';
+import { makePicker } from './gpick.js';
+import { makePins } from './pins.js';
 import { attachSling } from './sling.js';
 
 // send(msg): to the host; desk, feed: the page's; controls: the orbit's (paused while pulling);
 // yields(): the plate is being moved by hand (Stream, Move: drag.js owns the press), the gestures stand aside
 export function makeDisturb(app, { send, desk, feed, controls, yields = () => false }) {
   const loads = makeLoads(app.v, app.rig);
-  let sling = null, gesture = null, caps = null; // caps: hello.sim.disturb.gesture, as {push, hit}
+  let sling = null, gesture = null, caps = null, ball = null; // caps: hello.sim.disturb.gesture {stream, hit}; ball: the frame's {pos, radius}
   const card = disturbCard(desk, send, {
     onAim: (on) => { app.v.renderer.domElement.classList.toggle('aiming', on); if (!on) sling?.cancel(); },
-    onHands: (on) => { if (!on) { gesture?.cancel(); gesture?.unhover(); } },
+    onHands: (on) => { if (!on) { gesture?.cancel(); gesture?.unhover(); intro.hide(); } else if (caps) intro.show(); },
   });
+  const stage = app.v.renderer.domElement.parentElement, intro = makeIntro(stage);
   sling = attachSling(app.v, loads, app.rig.platform.radius, card, controls);
-  const hud = makeHud(app.v, loads, app.rig.platform.radius);
-  gesture = attachGesture(app.v, loads, hud, app.rig.platform.radius, controls, {
-    send, caps: () => caps,
-    enabled: () => card.hands() && !card.aiming() && !yields(),
-  });
+  const radius = app.rig.platform.radius, here = () => ball;
+  const picker = makePicker(app.v, loads, radius, app.parts, here);
+  const hud = makeHud(app.v, loads, radius, { parts: app.parts, ball: here, center: app.rig.platform.center });
+  const ctx = { send, caps: () => caps, enabled: () => card.hands() && !card.aiming() && !yields() };
+  gesture = attachGesture(app.v, loads, hud, picker, controls, ctx);
+  attachWeight(card.weightIcon, picker, radius, hud, ctx);
+  const pins = makePins(app.v, loads, send, controls);
   return {
     hello(m) {
       loads.hello(m.sim?.plateTop);
       card.configure(m.sim?.disturb ?? null, feed);
-      const g = m.sim?.disturb?.gesture;
-      caps = g ? { push: g.stream.force, hit: g.hit.force } : null;
+      picker.forget();
+      caps = m.sim?.disturb?.gesture ?? null;
+      if (caps && card.hands()) intro.show();
     },
     frame(f) {
       const d = f.sim?.disturb ?? null;
-      loads.frame(f.sim?.world ?? null, d);
+      ball = f.sim?.ball ? { pos: f.sim.ball.pos, radius: f.sim.radius } : null;
+      loads.frame(f.sim?.world ?? null, d, ball);
       card.frame(d);
+      pins.frame(d, ball);
     },
     sample(f) {
       const d = f.sim?.disturb, s = f.sim?.world, h = f.host;

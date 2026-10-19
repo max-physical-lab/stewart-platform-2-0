@@ -42,8 +42,12 @@ export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a
   });
   handsBtn.classList.add('on');
   const row = (icon, head, text) => el('li', {}, el('span', { class: 'ic' }, icon), el('span', {}, el('b', {}, head), ` ${text}`));
+  const weightIcon = el('span', { class: 'ic gest-weight', title: 'drag onto the plate to set a weight down · wheel: its mass', tabindex: '0' }, '⚖');
   const legend = el('ul', { class: 'gest-legend' }, row('🔨', 'Click', 'the plate: a hit — hold to charge it'),
-    row('✋', 'Drag', 'on the plate: a push, for as long as you hold'));
+    row('✋', 'Drag', 'the plate: a push, while you hold · Shift on release: keep it'),
+    row('〰', 'Wiggle', 'while dragging: a shake · L: loop it, hold L and speed up: sweep'),
+    row('↻', 'Rim / Alt+drag', 'a twist'), row('💨', 'Drag the ball', 'wind'), row('▦', 'Table', 'click: jolt · drag: shake'),
+    el('li', {}, weightIcon, el('span', {}, el('b', {}, 'Weight'), ' drag onto the plate · wheel: mass')));
   const saidText = el('span', { class: 'said-text' }, 'nothing applied yet');
   const copy = el('button', { class: 'btn', title: 'copy the last load as a command (for scripts and agents)', disabled: '' }, 'copy as command');
   copy.addEventListener('click', () => { if (last) navigator.clipboard?.writeText(copyText(last)); });
@@ -108,6 +112,7 @@ export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a
 
   return {
     win: w,
+    weightIcon,
     // hello.sim.disturb: {kinds, limits, massMax}; null: a real machine (nothing to disturb with)
     configure(d, theFeed) {
       kinds = d?.kinds ?? {};
