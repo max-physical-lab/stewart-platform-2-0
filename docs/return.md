@@ -15,8 +15,11 @@
 | 閉迴路（即時機器、主機自己看球） | 6/6 擊中一次；落點誤差 13–64 mm，規劃器自己預測 σ_L 43–72 mm；規劃 ≤ 22 ms、tick p99 39 µs、沒跳 0x9D | `returning/trial.py`，process 342–343 |
 | Monte Carlo（540 次，plant + 主機自己看球 + 機器／相機／球隨機） | 規劃出打擊的 144 次：落點誤差 **高爾夫 p50 81、p90 164 mm（62 % ≤ 100 mm）；乒乓 p50 75、p90 119 mm（76 %）**；0.5 m 落下打 0.5 m：100 % 命中（p50 32／40 mm）；誤差 ≈ 1.4 × 規劃器自己的 σ_L | `returning/bench.py`，圖 346、§5 |
 | 誰綁（閉迴路） | 沒規劃出打擊的 396 次：**相機視野**（低於 ~50° 來的球 —— 2 m／3 m 拋、平拋 —— 板下相機看到時打擊帶已過：binding reach 10795 次）；精度的底是**球的 e**（真 e ±5 % 與沿射向誤差相關 0.70–0.72） | §5 |
+| 線上估 e（同一顆球連丟兩次） | 第二擲用第一擲接觸學到的 κ：**高爾夫 p50 81 → 73、p90 163 → 141 mm（≤ 100 mm 64 → 74 %）；乒乓 75 → 62、119 → 112 mm（75 → 84 %）**；不學的對照第二擲不變；沿射向誤差與真 e 的相關 0.72 → 0.32 | `returning/restitution.py`，§5.2 |
+| 只彈開的 2/3 | 取樣：396 次裡 287 次在可達集外（牆 230、速度 51、加速度 6），106 次相機太晚；75 種等待姿態最好也只多 0.8 % 格（788 → 794），不改等待姿態 | `returning/wait.py`，§5.1 |
+| 選項：依發射先驗提早承諾 | 發球機級先驗（1 %／0.5°）：可達集 580 → 684 格（+18 %），2 m 拋 0 → 35–51 格；人手（3 %／2°）只 +3 %；3 m 拋、平拋仍要外部相機 | `returning/prior.py`，§6.1 |
 | 牆（離線稽核） | 26/26 次實際打擊：計畫路徑、打擊面檢查、**板子真實位姿軌跡**每 1 ms 在 fast wall 上走完全部認證 | `returning/audit.py`，§3.1 |
-| RTF（oscar，負載 3，其他 sim 在跑） | **Return 2.29×**（546 µs/tick；Balance 2.62×、477 µs/tick）：只比 Balance 多 69 µs/tick。原先 1.39×：第一次看到空中的球時才在 session thread 上編譯 `balance/visual.py` 的視線模型（~0.3 s），改成進 Return 時編譯（終態 digest 不變）；Catch 有同一個停頓（1.28×） | `host/perfmodes.py return` |
+| RTF（oscar，負載 3，其他 sim 在跑） | **Return 4.56×**（274 µs/tick，κ 學習開著；main 的 USB pump 進 kernel 之後，2026-10-20）；之前 2.29×（546 µs/tick；Balance 2.62×、477 µs/tick）：只比 Balance 多 69 µs/tick。原先 1.39×：第一次看到空中的球時才在 session thread 上編譯 `balance/visual.py` 的視線模型（~0.3 s），改成進 Return 時編譯（終態 digest 不變）；Catch 有同一個停頓（1.28×） | `host/perfmodes.py return` |
 
 **落點誤差預算**（σ_L 的組成，高爾夫、v_in (−2, 0, −4.5) m/s、tf 0.5 s）：來球速度估測 σ 50 mm/s → **34 mm**、e 的 2.5 % → 23 mm、λ ±0.05 → 13 mm、傾角追隨 0.15° → 12 mm、法向速度 20 mm/s → 10 mm、接觸位置／時間 2 mm → 3 mm；合 46 mm。**瓶頸是估測，不是機器**：σ_L ∝ 飛行時間 tf，所以規劃器偏好短 tf（快、平的出球），直到速度或牆綁住。
 
@@ -135,11 +138,23 @@ home 水平等球（從中心線外進入時不 raise：保持 setpoint，階段
 
 ## 6. 下一步
 
-- 打不到：低角度來球的視野（§5 最大項）→ 外部立體相機（catching.md §5）。
+- 打不到：低角度來球的視野（§5 最大項）→ 依發射先驗提早承諾（§6.1：發球機級 +18 %，2 m 拋找回一半）或外部立體相機（catching.md §5，硬體決定）。等待姿態沒用（§5.1）。
 - 打不準：球的 e 已線上估（§5.2，p50 −8～−13 mm）；剩下是估測（34/46 mm）→ 外部相機。
 - 往回打給投手（方位 0）需要 > θ_max 的傾角：板加切向速度（s 以外再加板面內平移，帶走切向動量 —— 撞擊時的切向衝量受 λ·μ 限制）是唯一的機構內選項。
 - 衝程牆在大傾角只剩幾 mm：繞接觸點而非 pose 原點傾斜（多一維打擊面）。
 - RTF：Return 與 Catch 都在 1.3–1.4×（Balance 2.6×）；共同成本是看球的相機與估測器，`balance/visual.py` 第一次遮擋檢查的一次性編譯（0.3 s）落在第一擲。
+
+### 6.1 選項：依投手的發射先驗提早承諾（`returning/prior.py`，不加相機）
+
+板下相機對低角度來球：主機的估測過閘（4 幀、σ_vz ≤ 80 mm/s）+ 延遲 20 ms + 規劃 15 ms 之後，離球到板的時間（中位，2 球）——落下 0.16 s、lob 1 m 0.30–0.32、toss 1.5 m 0.14–0.15、**2 m 拋 0.06、平拋 −0.00、3 m 拋 0.02–0.04 s**；可達集（§0）要 0.06–0.13 s。**選項**：主機知道投手的指令（Pitcher 卡、發球機），在球到前 0.3 s 就照指令自己的飛行（先驗的平均）從 home 規劃並開始動；相機的估測一好，從這個計畫當下的狀態對真飛行重規劃（refine）；來不及或規劃不出，就照先驗的打擊盲打（真球碰計畫的板：巡航段內與板面的接觸、離中心 ≤ R − EDGE、撞擊律、飛到目標高度，誤差再與計畫自己的 σ_L 合成：保守）。每格（2 球 × 6 來球 × 216 目標）抽 8 次發射，只算真的落在板上的（投手自己的失誤不算 Return 的）；一格「在集合內」= ≥ 80 % 打到（規劃出、或盲打落點 ≤ 100 mm）：
+
+| 發射先驗（速度／方向／位置 σ） | 只靠相機 | 先驗 + refine／盲打 | 只在相機會晚時才承諾（either） |
+|---|---|---|---|
+| 發球機 1 %／0.5°／5 mm | 580 格 | 676 | **684（+18 %）** |
+| 人手 3 %／2°／20 mm | 572 | 578 | 590（+3 %） |
+| （上界：完美估測、提前 0.2 s，reach.json） | | | 786 |
+
+逐來球（發球機先驗，高爾夫／乒乓）：2 m 拋 0 → 35／51 格（完美估測 47／54）、平拋 0 → 1／4（16／10）、3 m 拋 0 → 0／3（32／46）；打到的比例 2 m 拋 0.01 → 0.19／0.23。MC 裡「在可達集內但相機太晚」的 106 次有 52 次被救回（§5.1）。精度：refine 出來的 σ_L 中位 63 mm（相機的 50）；盲打（發球機）60 % ≤ 100 mm、中位 93 mm，人手 19 %、158 mm。lob／toss 先承諾反而少幾格（從移動中的狀態重規劃比從靜止難），所以策略是「指令預測的相機提前量 < ~0.1 s 才承諾」（either 欄）。**結論：發射可重複（發球機級，±1 % 速度、±0.5°）時，提早承諾找回 2 m 拋的一半可達集、整體 +18 %；人手的散佈太大，只 +3 %。3 m 拋與平拋仍要外部相機（使用者的硬體決定）。** 還沒做進主機：要的話是 `host/returner.py` 收 Pitcher 的指令當先驗、在指令的 t_arr − 0.3 s 規劃，其餘沿用。
 
 ## 7. 佔位值
 
@@ -155,6 +170,7 @@ sh tools/lane.sh 16 uv run python -m returning.bench -n 3  # Monte Carlo → ben
 sh tools/lane.sh 16 uv run python -m returning.bench -n 3 --throws 2 [--no-learn]   # 線上 e：連丟兩次 → bench2.json（§5.2）
 sh tools/lane.sh 8 uv run python -m returning.audit        # 實際打擊每 1 ms 走 fast wall → audit.json
 sh tools/lane.sh 12 uv run python -m returning.wait        # 等待姿態掃描 → wait.json（AWS 12 workers ~5 min）
+sh tools/lane.sh 4 uv run python -m returning.prior -n 8   # 發射先驗提早承諾 → prior.json（~90 s，只用規劃器）
 uv run python -m returning.plots                           # 圖 344–346
 sh tools/rtf.sh uv run python -m host.perfmodes return     # RTF
 uv run pytest tests/test_return_core.py tests/test_return_host.py
