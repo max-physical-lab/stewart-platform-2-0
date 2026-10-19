@@ -27,6 +27,7 @@ import argparse
 import json
 import multiprocessing as mp
 import time
+from dataclasses import replace
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -60,9 +61,12 @@ def throws(cam, z_b, ball, D, H, T, prior, n, rng) -> list[tuple]:
     return out
 
 
+CAMERA = {"fps": 120.0, "latency": 0.02}  # the camera's schedule (`--fps`, `--latency`: a study of other ones)
+
+
 def ready(cam, ball, t, p, rng, spec) -> float | None:
-    """returning/early.py ready, at the plate's top at home."""
-    return early_ready(cam, ball, t, p, spec, cam.center[2] + 30 + cam.plate_top, rng)
+    """returning/early.py ready, at the plate's top at home, on CAMERA's schedule."""
+    return early_ready(cam, ball, t, p, spec, cam.center[2] + 30 + cam.plate_top, rng, **CAMERA)
 
 
 def plan_at(pl, t, p, v, t_in, start=None):
@@ -107,11 +111,13 @@ def blind(pl, st, t, p, v, target) -> float | None:
 
 def job(args) -> dict:
     from catching.oracle import path_until  # noqa: PLC0415
-    from host.returner import SPEC  # noqa: PLC0415
+    from host.returner import SPEC  # noqa: PLC0415 (replaced by `gates` below)
 
     from .plan import Planner  # noqa: PLC0415
     from .strike import law  # noqa: PLC0415
-    name, inc, prior, n = args
+    name, inc, prior, n, camera, gates = args
+    CAMERA.update(camera)
+    SPEC = replace(SPEC, **gates)
     ball = BALLS[name]
     cam, z_b = setup()
     top = cam.center + [0, 0, z_b + cam.plate_top]
@@ -172,9 +178,16 @@ def main() -> None:
     ap.add_argument("--balls", nargs="*", default=["golf", "pingpong"])
     ap.add_argument("--priors", nargs="*", default=["launcher", "hand"])
     ap.add_argument("-n", type=int, default=8, help="throws drawn per incoming")
+    ap.add_argument("--fps", type=float, default=120.0)
+    ap.add_argument("--latency", type=float, default=0.02, help="s from exposure to the host")
+    ap.add_argument("--n-min", type=int, default=None, help="frames before a plan (ReturnSpec.n_min)")
+    ap.add_argument("--sigma-vz", type=float, default=None, help="mm/s gate (ReturnSpec.sigma_vz)")
+    ap.add_argument("--tag", default="", help="prior<tag>.json")
     a = ap.parse_args()
     t0 = time.time()
-    jobs = [(b, i, pr, a.n) for b in a.balls for i in range(len(INCOMING)) for pr in a.priors]
+    cam = {"fps": a.fps, "latency": a.latency}
+    gates = {k: v for k, v in (("n_min", a.n_min), ("sigma_vz", a.sigma_vz)) if v is not None}
+    jobs = [(b, i, pr, a.n, cam, gates) for b in a.balls for i in range(len(INCOMING)) for pr in a.priors]
     with ProcessPoolExecutor(min(workers(), len(jobs)), mp.get_context("spawn")) as ex:
         rows = list(ex.map(job, jobs))
     tot = {}
@@ -194,9 +207,9 @@ def main() -> None:
               f"{r['mean']['camera']:.2f} -> {r['mean']['prior']:.2f}", flush=True)
     print(tot)
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "prior.json").write_text(json.dumps({"priors": PRIORS, "lead_prior": LEAD_PRIOR, "hit": HIT, "tol": TOL,
+    (OUT / f"prior{a.tag}.json").write_text(json.dumps({"camera": cam, "gates": gates, "priors": PRIORS, "lead_prior": LEAD_PRIOR, "hit": HIT, "tol": TOL,
                                                 "rows": rows, "total": tot}, default=float))
-    print(f"-> {OUT / 'prior.json'} ({time.time() - t0:.0f} s)")
+    print(f"-> {OUT / f'prior{a.tag}.json'} ({time.time() - t0:.0f} s)")
 
 
 if __name__ == "__main__":
