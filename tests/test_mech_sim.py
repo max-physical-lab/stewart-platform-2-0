@@ -63,6 +63,18 @@ def test_options_and_tags():
             sim.parse(bad)
 
 
+def test_a_rate_the_delivery_was_not_measured_at_is_refused_before_any_run():
+    """host/plan.py budgets the chatter from the delivery measured at 800 Hz only: every Run and every Trial
+    would die in plan_move / Host at any other rate; the rigid model takes any."""
+    with pytest.raises(SystemExit, match="800 Hz only"):
+        sim.parse("sway:rate=400")
+    assert sim.parse("sway:rate=400", rigid=True)[1] == {"rate": 400.0}
+    from balance.loop import Trial  # noqa: PLC0415
+
+    with pytest.raises(ValueError, match="800 Hz only"):
+        Trial(None, None, rate=400.0)
+
+
 def test_the_file_is_what_plots_read(rig_json, motion_space_json):
     home = motion_space_json["home"]["pose"]
     res = sim.simulate(rig_json, home, "hold", {"rate": 800, "skew": 1}, Dynamics(rig_json))

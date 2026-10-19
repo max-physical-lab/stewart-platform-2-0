@@ -279,3 +279,14 @@ def test_a_settled_stream_filter_is_still_and_refreshes_no_budget(rig_json):
         f.at(t)
         t += 1 / RATE
     assert not calls and np.array_equal(f.x, f.target) and not f.v.any()
+
+
+def test_the_budget_is_the_machines_ceiling_never_the_benches(dyn):
+    """host/plan.py _power had a branch for a servo without the dq tables that used the bench supply P; a
+    Dynamics never gives one, and a caller that did would plan on a ceiling the machine does not have."""
+    from host.plan import _power  # noqa: PLC0415
+
+    servo, _ = load()
+    with pytest.raises(ValueError, match="no dq ceiling"):
+        _power(servo, 100.0)
+    assert _power(dyn.servo, 2500 * 2 * np.pi / 60) > 0

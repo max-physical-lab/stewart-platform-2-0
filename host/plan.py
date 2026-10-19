@@ -39,8 +39,7 @@ import numpy as np
 from balance.servo import RPM
 
 from .dynamics import SI, Dynamics, ReachBoundary
-from .delivery import RATE as DELIVERY_RATE
-from .delivery import spread
+from .delivery import check_rate, spread
 from .machine import ACC, RPM_MAX  # noqa: F401 (RPM_MAX re-exported:) the default cap (the host's parameter: Dynamics.rpm_max)
 
 # Share of the fitted acceleration ceiling a plan may use; the rest is the
@@ -77,10 +76,8 @@ def delivery_spread(rate: float) -> float:
     drive's tick, the CAN buses), measured on the model (host/delivery.py ->
     web/assets/delivery.json; refused if missing or stale); USB's rare
     hiccups are not in it: a drive saturates for a tick or two then."""
-    s = spread()
-    if rate != DELIVERY_RATE:
-        raise ValueError(f"delivery_spread: measured at {DELIVERY_RATE} Hz, not {rate}")
-    return s
+    check_rate(rate)
+    return spread()
 
 
 def budget(dyn: Dynamics, rate: float) -> Budget:
@@ -94,12 +91,13 @@ def budget(dyn: Dynamics, rate: float) -> Budget:
 
 
 def _power(servo: dict, w_max: float) -> float:
-    """rad²/s³: the drive's voltage-limited ceiling as P/ω. The fitted P (the
-    bench's supply); at the machine's (balance/servo.py with_vdc: the dq
-    motor) the largest P with P/ω under the dq ceiling from where it leaves
-    A_MAX up to w_max (motor rad/s); below there A_MAX binds anyway."""
+    """rad²/s³: the drive's voltage-limited ceiling as P/ω, at the machine's
+    supply (balance/servo.py with_vdc: the dq motor): the largest P with P/ω
+    under the dq ceiling from where it leaves A_MAX up to w_max (motor rad/s);
+    below there A_MAX binds anyway. A servo without the dq tables (the bench P)
+    is refused: Dynamics always has them, and the bench supply is not the machine."""
     if "dq" not in servo:
-        return servo["pacc"]
+        raise ValueError("_power: the servo has no dq ceiling (balance/servo.py with_vdc)")
     dw, acc, _ = servo["dq"]
     alpha = np.array(acc)
     w = dw * np.arange(len(alpha))
