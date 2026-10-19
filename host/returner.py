@@ -27,6 +27,7 @@ import numpy as np
 
 from balance.ball import BALLS, Ball
 from balance.camera import Camera
+from catching.machine import fresh
 from catching.oracle import WINDOW, path_until
 from catching.stroke import LAG
 from catching.traj import Path
@@ -59,14 +60,9 @@ SPEC = ReturnSpec()
 AIM = {"distance": 1000.0, "azimuth": 180.0, "height": 0.0}  # mm, deg, mm: the live session's target at start
 
 
-def aim_of(live) -> dict:
-    """The live session's Return target {distance, azimuth, height} (host/commands.py aim sets it)."""
-    return getattr(live, "return_aim", AIM)
-
-
 def of(live, approach) -> "Return":
     """The live session's Return (host/live.py): its ball and camera, home first (`approach`), the target set."""
-    a = aim_of(live)
+    a = live.return_aim
     if live.plant.visual is not None:  # the camera's sightline model (balance/visual.py), compiled now: on the
         live.plant.visual.at(live.plant.d)  # first airborne sighting it stalled the session ~0.3 s (perfmodes profile)
     target = target_of(live.sensor.cam, float(live.plant.home[2]), a["distance"], a["azimuth"], a["height"])
@@ -94,6 +90,7 @@ class Return:
     def __init__(self, ball: Ball, cam: Camera, target, spec: ReturnSpec = SPEC,
                  flight_spec: FlightSpec = FlightSpec(), approach=None, base=None):
         self.ball, self.cam, self.spec, self.approach = ball, cam, spec, approach
+        fresh()  # the assets as they are now (a rebuild since: new sheets, rates; catching/machine.py)
         self.planner = Planner(ball, law(ball), target, cam.center, cam.plate_top, RADIUS)
         self.z_b = self.planner.z_b
         if base is not None and np.abs(np.asarray(base, float) - sheet_pose_ab(self.z_b, 0, 0, 0)).max() > 1e-6:
@@ -107,6 +104,7 @@ class Return:
         self.struck = 0
         self.past: deque = deque(maxlen=HISTORY)  # every strike executed (Strike)
         self.seen = None
+        self.held: np.ndarray | None = None  # the setpoint held: Return started off the centre line (state: "off line")
         self.last = -np.inf  # host time of the last plan tried
         self.info: dict = {}
         self.stats = {"tick_s": deque(maxlen=STATS), "plan_s": deque(maxlen=STATS), "plans": 0, "failed": 0,
@@ -133,10 +131,13 @@ class Return:
                 return np.asarray(plan(t - ta), float)
             self.approach = None
         t0 = time.perf_counter()
+        if self.held is not None:
+            return self.held
         if self.paths is None:
             sp = np.asarray(host.setpoint, float)
-            if np.abs(np.delete(sp - sheet_pose_ab(self.z_b, 0, 0, 0), 2)).max() > 1e-6:
-                raise ValueError(f"Return starts level on the centre line: setpoint {sp}")
+            if np.abs(np.delete(sp - sheet_pose_ab(self.z_b, 0, 0, 0), 2)).max() > 1e-6:  # not on the centre line:
+                self.held = sp.copy()  # no sheet path starts there; hold it (never raise on the tick path)
+                return self.held
             self.paths = self._rest(t, sp[2] - self.z_b)
         if self.pending and t >= self.pending[0]:
             _, self.paths, self.strike = self.pending
@@ -162,7 +163,7 @@ class Return:
         est = self.flight.at(self.flight.t) if self.flight.x is not None else {"ok": False}
         st = self.strike if self.strike is not None else (self.past[-1] if self.past else None)
         ahead = self.strike is not None and self.strike.t_c > t
-        phase = ("approaching" if self.approach is not None else "planned" if ahead
+        phase = ("off line" if self.held is not None else "approaching" if self.approach is not None else "planned" if ahead
                  else "struck" if self.strike is not None else "watching" if est["ok"] else "waiting")
         out = {"phase": phase, "struck": self.struck, "target": self.target.tolist(),
                "binding": self.info.get("binding"),

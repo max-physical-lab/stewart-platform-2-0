@@ -30,10 +30,12 @@ from pathlib import Path
 
 import numpy as np
 
-from balance.envelope import _all, tilt
+from balance.envelope import _all
 from space.cores import workers
 from space.space import FAST
 from twin.space import Space, current_signature
+
+from .limits import SHEET, sheet_pose
 
 ASSET = Path(__file__).resolve().parent.parent / "web" / "assets" / "motion_space.json"
 AZIMUTHS = 24  # 15° apart
@@ -44,10 +46,7 @@ FAR = 200.0  # mm along ±s: past both ends
 
 
 def pose(z_b: float, theta: float, phi: float, s: float) -> np.ndarray:
-    roll, pitch = tilt(theta, phi)
-    th, ph = math.radians(theta), math.radians(phi)
-    n = np.array([math.sin(th) * math.cos(ph), math.sin(th) * math.sin(ph), math.cos(th)])
-    return np.array([s * n[0], s * n[1], z_b + s * n[2], roll, pitch, 0.0])
+    return sheet_pose(z_b, theta, phi, s)
 
 
 def _tilt_to(space: Space, home, z_b, phi, to) -> tuple[float, dict | None]:
@@ -113,7 +112,7 @@ def walk(home, ex) -> dict:
                     "theta": [float(th) for th, _ in rows], "s_lo": [round(r["lo"], 3) for _, r in rows],
                     "s_hi": [round(r["hi"], 3) for _, r in rows],
                     "stops": [[r["lo_stop"], r["hi_stop"]] for _, r in rows]})
-    return {"wall": FAST, "z_b": z_b, "theta_step": THETA_STEP, "azimuths": out}
+    return {"wall": FAST, "z_b": z_b, "theta_step": THETA_STEP, "azimuths": out}  # + signature, version (main)
 
 
 def main() -> None:
@@ -131,7 +130,7 @@ def main() -> None:
     data = json.loads(ASSET.read_text())
     if (data["signature"], data["home"]["pose"]) != (signature, home):
         raise SystemExit(f"{ASSET.name} changed while the sheets were walked: run `npm run space`")
-    data["home"]["strike"] = strike
+    data["home"]["strike"] = {"signature": signature, "version": SHEET, **strike}
     fd, tmp = tempfile.mkstemp(dir=ASSET.parent, suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:

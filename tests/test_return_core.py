@@ -93,3 +93,33 @@ def test_plan_a_throw():
     out = strike(st.v_in * 1e-3, np.zeros(3), normal(np.radians(st.theta), np.radians(st.phi)),
                  np.array(st.u * 1e-3), law(ball), ball)
     assert np.abs(out["v"] * 1e3 - st.v_out).max() < 1e-3
+
+
+def test_pose_maps_agree():
+    """The sheets' pose map is written for the tick (host/returner.py _pose, scalars), the planner (limits.py
+    sheet_pose_ab) and the walk (sheet.py via sheet_pose); Balance's tilt map (balance/envelope.py tilt) is the
+    same (roll, pitch)."""
+    from balance.envelope import tilt
+    from host.returner import _pose
+    from returning.limits import sheet_pose, sheet_pose_ab
+
+    rng = np.random.default_rng(2)
+    for a, b, s in rng.uniform(-25, 25, (300, 3)):
+        assert np.abs(_pose(30.0, a, b, s) - sheet_pose_ab(30.0, a, b, s)).max() < 1e-12
+    for th in (0.0, 5.0, 20.0, 35.0):
+        for ph in range(0, 360, 30):
+            assert np.abs(sheet_pose(0.0, th, ph, 0.0)[3:5] - np.array(tilt(th, ph))).max() < 1e-9
+
+
+SHEET_SOURCE = "bd6f3ec7908ce6c0"  # sha256[:16] of returning/sheet.py at SHEET 1
+
+
+def test_sheet_version_follows_its_code():
+    """returning/sheet.py changed: bump limits.SHEET (home.strike must be walked anew) and update the hash, or
+    confirm the walk is unchanged and update the hash alone."""
+    import hashlib
+
+    from returning.limits import SHEET
+
+    got = hashlib.sha256((ROOT / "returning" / "sheet.py").read_bytes()).hexdigest()[:16]
+    assert (SHEET, got) == (1, SHEET_SOURCE), (SHEET, got)

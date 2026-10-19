@@ -28,7 +28,7 @@ from dataclasses import replace
 import numpy as np
 
 from balance.ball import BALLS
-from balance.control import Balancer, ControlSpec, pivot
+from balance.control import ControlSpec
 from balance.plant import Plant
 from balance.scenarios import lag
 from balance.sensor import Sensor
@@ -36,11 +36,9 @@ from space.scene import stamp
 
 from .host import Hold, Host
 from .machine import calibrate, machine_clocks, wired
-from .catch import Catch
-from .modes import Balance
 from .motion import Motion
 from .plan import plan_path
-from . import certify, clock, commands, progress, report, returner
+from . import automodes, certify, clock, commands, progress, report, returner
 from .gate import Gate, admit
 from .inbox import Inbox, refusal
 from .runner import Runner
@@ -75,6 +73,7 @@ class Live:
         self.built = None  # the build products (space/scene.py stamp) the kept models below are of
         self.landed = {}  # per ball: the state an unpowered machine falls to
         self.throws = 0  # throws and drops let go so far: the next one's id
+        self.return_aim = dict(returner.AIM)  # Return's target {distance, azimuth, height} (host/commands.py aim)
         self.abs0 = self.rng.uniform(0, 2 * np.pi, 6)  # the machine's: each drive's magnet at pose 0 (0x35)
         self.cal = None  # its factory calibration: measured on its first cold build, kept (host/machine.py calibrate)
         self.certifier = certify.Certifier(background, self.gate)
@@ -222,7 +221,7 @@ class Live:
                 self._certified(page, "mode", {"mode": mode}, p.home, lambda pts: self._enter(mode, pts, way_in=True),
                                 enter=True)
                 return
-        if mode in ("balance", "catch", "return"):  # about home: the way there certified like a move
+        if mode in automodes.MODES:  # about home: the way there certified like a move
             self._certified(page, "mode", {"mode": mode}, p.home, lambda pts: self._enter(mode, pts))
             return
         self._enter(mode)
@@ -236,12 +235,8 @@ class Live:
         entry = plan_path(self.motion.planner, RATE, home, 0.5) if way_in else None  # before any change
         if mode in ("stream", "move"):
             new = self.motion
-        elif mode in ("balance", "catch", "return"):  # catch: home, up to wait; Balance behind it once it sits
-            there = plan_path(self.motion.planner, RATE, home, 0.5), self.runner.next
-            new = Balance(Balancer(p.ball.k, pivot(p), self.spec), p.ball.k, p.ball.radius * 1e3, self.sensor.cam,
-                          lag=self.lag, log=False, base=p.home, approach=there if mode == "balance" else None)
-            new = (returner.of(self, there) if mode == "return"  # strikes: no Balance behind it (host/returner.py)
-                   else Catch(BALLS[self.ball], self.sensor.cam, new, approach=there) if mode == "catch" else new)
+        elif mode in automodes.MODES:  # home first, then the mode (host/automodes.py)
+            new = automodes.build(self, mode, home)
         else:
             new = Hold(h.setpoint)
         if mode != "stream":
