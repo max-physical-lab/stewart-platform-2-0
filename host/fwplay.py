@@ -37,6 +37,8 @@ from collections import deque
 
 import numpy as np
 
+from balance.f5slots import CNT, OFF, T0
+
 RISE = 200e-6  # s per s the clock offset may rise (≥ 2 × the host's and the G474's crystals' drift)
 QUAD = 2.5e-3  # s past the newest frame extrapolated on the quadratic (two host ticks)
 HOLD = 25e-3  # s past the newest frame extrapolated at its velocity; held after
@@ -50,22 +52,34 @@ STALE = 0.5  # s without a sample: unlocked (its reads stopped)
 
 
 class Playout:
-    def __init__(self):
+    def __init__(self, pl: np.ndarray | None = None):
+        """`pl`: the frames written through (balance/f5slots.py PL: count, off, tags, crank rows)."""
         self.f: deque = deque(maxlen=3)  # (tag host s, q crank rad)
         self.off = math.nan  # s: G474 local − host time, least latency included
         self.seen = -math.inf  # local s of the last frame
+        self.pl = pl
 
     def reset(self) -> None:
         """Forget the frames (a target set by the firmware itself: hold, enable)."""
         self.f.clear()
+        if self.pl is not None:
+            self.pl[CNT] = 0
 
     def put(self, local: float, tag: float, q) -> None:
         d = local - tag
         self.off = d if math.isnan(self.off) else min(self.off + RISE * (local - self.seen), d)
         self.seen = local
         if self.f and tag <= self.f[-1][0]:
+            if self.pl is not None:
+                self.pl[OFF] = self.off
             return  # out of order (none on one pipe) or repeated
         self.f.append((tag, np.asarray(q, float)))
+        if (pl := self.pl) is not None:
+            m, n, r = len(self.f), len(q), T0 + 3
+            pl[CNT], pl[OFF] = m, self.off
+            for k, (tg, qk) in enumerate(self.f):
+                pl[T0 + k] = tg
+                pl[r + k * n:r + (k + 1) * n] = qk
 
     def __bool__(self) -> bool:
         return bool(self.f)
