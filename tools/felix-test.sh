@@ -19,7 +19,7 @@ repo=project/stewart-platform-2-0
 id=$ref-$$
 run=/tmp/sp2-test-$id
 lock=/tmp/sp2-test.lock
-wait=3600  # s in the queue before giving up (exit 75): a hung suite does not hold every later one
+wait=10800  # s in the queue before giving up (exit 75): a hung suite does not hold every later one; 3600 timed out behind 5 queued ~30 min suites
 ssh_() { ssh -o BatchMode=yes -o ConnectTimeout=10 "$@"; }
 [ "$ref" = "$(git rev-parse HEAD)" ] || echo "felix-test: $ref is not HEAD: the build products are HEAD's" >&2
 git diff --quiet HEAD -- || echo "felix-test: uncommitted changes are not tested" >&2
