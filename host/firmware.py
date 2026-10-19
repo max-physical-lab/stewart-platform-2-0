@@ -106,7 +106,7 @@ class G474(Boot, Reads, Power, Send):
         self.c[:] = 0.0 if origin is None else origin  # each drive's origin (crank rad)
         self.t_read[:], self.q[:] = np.nan, np.nan  # each drive's last read: none before its boot
         self.qd[:] = 0.0  # crank rad/s from the last two reads (a release waits for rest)
-        self.kreads = self.banked and os.environ.get("SP2_KREADS", "0") != "0"  # reads as data (host/fwreads.py _kask)
+        self.kreads = self.banked and os.environ.get("SP2_KREADS", "1") != "0"  # reads as data (host/fwreads.py _kask)
         if self.banked:
             self.bus[0].bank.on_reply = self._replied
         self.target = np.zeros(n)  # motor F5 targets in force
