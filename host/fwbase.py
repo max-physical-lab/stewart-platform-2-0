@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from balance.plant import Plant
 
     from .firmware import Calibration
-    from .fwplay import Tick
+    from .fwplay import Playout, Tick
 
 
 class FwBase:
@@ -76,6 +76,11 @@ class FwBase:
         skips: np.ndarray
         acq_t: np.ndarray
         acq_hold: np.ndarray
+        held: dict  # each bus's timer frames held for a reply (host/fwsend.py)
+        play: Playout
+        shape: tuple | None  # the velocity-field shaping (gain, floor), None: off
+        banked: bool  # the buses are the clocked bank's: the kernel may send for them
+        wake: float
 
         # ---- called across mixins (defined in G474 or a sibling) ----
         def _at(self, t: float, fn) -> None: ...
@@ -92,3 +97,7 @@ class FwBase:
         def _stream(self, i: int, mid: float) -> None: ...
         def _reply(self, i: int, tr: float, nbytes: int, current: bool = True) -> None: ...
         def _expect_reply(self, i: int, tau: float) -> None: ...
+        def _send_wake(self) -> float: ...
+        def _acquiring(self, b) -> float: ...
+        def _streaming(self) -> bool: ...
+        def _sent_by_kernel(self, b, t: float) -> bool: ...
