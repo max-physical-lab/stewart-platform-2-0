@@ -25,8 +25,11 @@ lost frame: ASSUMED 1e-3 a frame) are left out: they pile frames up and the
 drives saturate for a tick or two. A run whose drives reach their ceiling
 is refused (a clipped α would read low). Every timing term is ASSUMED or
 from one bench drive; real frame arrivals are unmeasured (servo42d-model
-K1/K7). `timing()` holds every term the measurement reads; a change to any
-makes the stored one stale."""
+K1/K7). `timing()` holds every term the measurement reads — the model's
+constants, the servo fit, and the files the plant is built from (stewart.xml,
+rig.json, servo.json, twin/materials.json: their hashes) — a change to any
+makes the stored one stale; the code that measured it is recorded in
+web/assets/provenance.json (source/provenance.py)."""
 
 from __future__ import annotations
 
@@ -41,10 +44,12 @@ import numpy as np
 from balance import can, drive
 from balance.drive import TICK as DRIVE_TICK
 from balance.plant import ASSETS, Plant
-from balance.servo import load
+from balance.servo import MACHINE_VDC, load
+from source import provenance
 from space.cores import workers
+from twin import materials
 
-from . import fwplay, fwsend, fwslots, usb
+from . import fwplay, fwreads, fwsend, fwslots, usb
 from .firmware import QUIET
 from .firmware import TICK as FW_TICK
 from .host import Follow, Host
@@ -59,6 +64,7 @@ SECONDS = 2.5
 SKIP = 0.5  # s: the start (the host's first move from rest)
 F5_RPM = RPM_MAX  # the F5 speed field, as the live session's (host/machine.py)
 WINDOW = 200  # plant steps (20 ms)
+FILES = (ASSETS / "stewart.xml", ASSETS / "rig.json", ASSETS / "servo.json", materials.PATH)  # the plant's
 
 
 def timing(**fw) -> dict:
@@ -73,8 +79,9 @@ def timing(**fw) -> dict:
             "quiet": QUIET, "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT, "read_hz": READ_HZ,
             "can": [can.RATE, can.STUFF, [list(x) for x in can.PAIRS]],
             "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE],
+            "reads": [list(fwreads.ROTATION), fwreads.REPLY, fwreads.NO_REPLY],
             "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],
-            "servo": {k: p[k] for k in sorted(p)}}
+            "servo": {k: p[k] for k in sorted(p)}, "vdc": MACHINE_VDC, "files": provenance.digests(FILES)}
 
 
 @contextmanager
@@ -158,6 +165,9 @@ def main() -> None:
         ap.error("--workers: at least 1")
     js = measure(a.workers or workers())
     a.out.write_text(json.dumps(js, indent=1))
+    if a.out == OUT:  # the asset: who measured it
+        provenance.record("delivery.json", "host.delivery", "npm run delivery", ["host/delivery.py"], FILES,
+                          js["timing"])
     print(json.dumps(js, indent=1))
 
 
