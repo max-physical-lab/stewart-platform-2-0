@@ -7,7 +7,7 @@
 #                          (a box that stops and starts again gets a line a start: only running time bills)
 CLOUD_STATE=${SP2_CLOUD_STATE:-$HOME/.cache/sp2-cloud}
 CLOUD_RATE=${CLOUD_RATE:-0.673}      # $/h: spot c8g.8xlarge ~0.66 + EBS and IPv4 ~0.013
-CLOUD_DAY_BUDGET=${CLOUD_DAY_BUDGET:-5}
+CLOUD_DAY_BUDGET=${CLOUD_DAY_BUDGET:-10}  # $ a day (user, 10-20: 5 → 10, every cent at full load)
 CLOUD_EBS_DAY=${CLOUD_EBS_DAY:-0.18}  # $/day: the stopped warm box's disk (~58 GB x $0.096/GB-month), a flat line
 mkdir -p "$CLOUD_STATE" 2>/dev/null || :
 

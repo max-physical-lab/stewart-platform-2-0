@@ -314,3 +314,8 @@
 | 356 | ![](356-rethrow-first-caught.jpg) | 重投修正的驗證（Catch、Pitcher golf）：第一顆接住、交給 Balance，球停在板上（Ball「on the plate」、NOW「CAUGHT」） |
 | 357 | ![](357-rethrow-touch-planned.jpg) | 球還在板上就再按 Throw：新球升到 163 mm 時 Catch 已重新武裝，NOW「TOUCH PLANNED」（修正前此時仍是 Balance，第一次接觸不緩衝，以 2410 mm/s 撞上、把球彈高；修正後 1623 mm/s，空板 1639） |
 | 358 | ![](358-rethrow-caught-again.jpg) | 第二顆照常緩衝、接住並交回 Balance（NOW「CAUGHT」、球在板上），與空板投擲相同 |
+| 359 | ![](359-gesture-ball-wind.jpg) | 拖曳球＝風（Nudge 0.301 N）：球亮黃色、黃箭頭隨拖曳變長，游標旁標「≈ Nudge」，右欄顯示「≈ Nudge … · acting」。 |
+| 360 | ![](360-gesture-rim-twist.jpg) | 沿板緣繞一圈＝扭轉（Turn 3 N·m）：緣帶亮青色、青色彎箭頭隨掃過的角度變長；Alt＋拖曳在板上任何位置同效。 |
+| 361 | ![](361-gesture-hold-pin.jpg) | 放開時按 Shift＝力留著（Wrench 3 N·m）：板上的彎箭頭不消失，箭頭處出現「✕ Wrench 3 N·m」，點 ✕ 結束；L 把擺動循環成 Sine，按住 L 加速成 Chirp（同樣有 ✕）。 |
+| 362 | ![](362-gesture-table-slide.jpg) | 拖曳機台底座＝桌面滑動（Slide 8 m/s²，上限）：機台亮藍、藍箭頭、地板水波紋隨力度擴散；單擊底座＝Jolt。 |
+| 363 | ![](363-gesture-weight-drop.jpg) | 從面板拖 ⚖ 圖示到板上放開（滾輪調質量）：圓柱砝碼立在放開處，右欄「≈ Weight 0.26 kg @ (2, −57)」。 |
