@@ -1,8 +1,9 @@
 """balance/gate.py: the bound holds (no geom moves farther than D_g between two configurations), and
 a plant whose pairs are gated is the ungated one bit for bit, through falls onto its own parts (the
-pairs in contact) and onto its stops."""
+pairs in contact) and onto its stops, and through fast heaves (pairs shut and opened at pace)."""
 
 import json
+import math
 
 import mujoco
 import numpy as np
@@ -10,12 +11,18 @@ import pytest
 
 from balance.collapse import put
 from balance.contacts import CARRIED
-from balance.gate import Gate
+from balance.gate import Gate, reach
+from balance.kin import CrankIK
+from balance.params import DETENT, DETENTS, FRICTION, OMEGA_C
 from balance.plant import Plant
+from balance.stepper import Stepper
 from space.trajectory import place
 
 
-def test_no_geom_moves_farther_than_its_bound():
+@pytest.mark.parametrize("dofs", [4, None])
+def test_no_geom_moves_farther_than_its_bound(dofs):
+    """Random walks (4 dofs at a time, or all of them by up to a radian): every geom of a pair moves by
+    at most its D_g."""
     p = Plant(None, fast=False)
     m, d, g = p.m, p.d, Gate(p.m, p.d)
     rng = np.random.default_rng(0)
@@ -24,7 +31,10 @@ def test_no_geom_moves_farther_than_its_bound():
         q0 = d.qpos.copy()
         x0, R0 = d.geom_xpos[g.geom].copy(), d.geom_xmat[g.geom].reshape(-1, 3, 3).copy()
         dq = np.zeros(m.nv)
-        dq[rng.choice(m.nv, 4, replace=False)] = rng.normal(0, 0.3, 4)
+        if dofs:
+            dq[rng.choice(m.nv, dofs, replace=False)] = rng.normal(0, 0.3, dofs)
+        else:
+            dq[:] = rng.uniform(-1, 1, m.nv)
         mujoco.mj_integratePos(m, d.qpos, dq, 1.0)
         mujoco.mj_kinematics(m, d)
         # a point of geom g at radius ≤ rbound moves by ≤ |Δx| + ‖ΔR‖₂·rbound
@@ -33,6 +43,21 @@ def test_no_geom_moves_farther_than_its_bound():
         g.qprev[:] = q0
         bound = _bound(g, d.qpos)
         assert (moved <= bound + 1e-12).all(), (moved - bound).max()
+
+
+def test_the_reaches_are_the_same_at_every_configuration():
+    """R_jg (anchor to anchor, then to the geom) read at random configurations is the one taken at qpos0."""
+    p = Plant(None, fast=False)
+    m, g = p.m, Gate(p.m, p.d)
+    d = mujoco.MjData(m)
+    rng = np.random.default_rng(1)
+    k = np.repeat(np.arange(len(g.geom)), np.diff(g.gr))
+    for _ in range(20):
+        mujoco.mj_integratePos(m, d.qpos, rng.uniform(-3, 3, m.nv), 1.0)
+        mujoco.mj_kinematics(m, d)
+        r = np.array([reach(m, d, int(j), int(g.geom[i])) for i, j in zip(k, g.gj)])
+        assert np.allclose(r, g.gv, rtol=0, atol=1e-12), np.abs(r - g.gv).max()
+    assert g.gv.max() < 0.3, g.gv.max()  # the machine's size, not the tree's offsets summed (up to 2.8 m)
 
 
 def _bound(g, qpos):
@@ -76,3 +101,23 @@ def test_a_gated_plant_is_the_ungated_one(how):
     print(how, "pair contacts at most", touched, "gated at most", max(gated), "of", fast.m.npair, "stats", st)
     assert (touched > 0) == (how != "zero") and max(gated) > 0.8 * fast.m.npair, (touched, max(gated))
     assert st[2] / (st[0] * fast.m.npair) > 0.5, st
+
+
+def test_a_gated_plant_is_the_ungated_one_through_heaves():
+    """Powered, heaving ±30 mm at 4 Hz (pairs measured, shut and opened at pace): the gated plant is
+    the ungated one bit for bit."""
+    gated, ref = Plant("golf"), Plant("golf")
+    ref._stepper = Stepper(ref, ref.bank, (DETENT, DETENTS, FRICTION, OMEGA_C), gating=False)
+    ik = CrankIK(gated.rig)
+    for p in (gated, ref):
+        p.step()
+    while gated.s < 5000:
+        q = ik.solve([0, 0, 30 * math.sin(2 * math.pi * 4 * gated.t), 0, 0, 0])
+        for p in (gated, ref):
+            p.f5(p.ratio * q, 3000.0, 0)
+            p.run(p.s + 12)
+    assert np.array_equal(ref.d.qpos.view(np.int64), gated.d.qpos.view(np.int64))
+    assert np.array_equal(ref.d.qvel.view(np.int64), gated.d.qvel.view(np.int64))
+    st = gated._stepper.gate.stats
+    print("stats", st, "shut share", st[2] / (st[0] * gated.m.npair))
+    assert st[1] > 2 * gated.m.npair and st[2] / (st[0] * gated.m.npair) > 0.5, st  # measured while moving, mostly shut
