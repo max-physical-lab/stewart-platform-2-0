@@ -3,11 +3,12 @@
 The plans and their limits are catching/oracle.py's (`within`: z ≥ Z_MIN,
 |v| ≤ V(z), |a| ≤ A_PLAN on everything appended; the same starts, quintics,
 cruise WINDOW and brakes); its replan costs 1.4–6.8 s (300–1500 meet calls,
-nearly all in the touch's look-ahead), this one milliseconds:
+nearly all in the touch's look-ahead), this one about a millisecond:
 - the flight is closed form (`vertical`: 1-D quadratic drag, tan up, tanh
   down) on a 1 ms grid, not a 1e-4 s RK4;
-- one batched solve (`_meet`, Horner) per start covers every candidate
-  contact and every touch speed (U_GRID) at once;
+- one compiled scan (catching/nbmeet.py) over the starts covers every
+  candidate contact and every touch speed (U_GRID), each candidate's
+  quintic sampled until its first broken limit;
 - the touch's look-ahead (can the rebound be docked?) is the same fast dock
   search on the predicted rebound, its rest starts LOOK_STEP apart (the
   oracle's: HOLD_STEP). It only picks u; the next flight is planned in full
@@ -28,22 +29,26 @@ import math
 import numpy as np
 
 from .flight import drag_c
-from .machine import heave_cap
+from . import nbmeet
+from .machine import heave_table
 from .oracle import (A_HOLD, A_PLAN, HOLD_STEP, LATENCY, MAX_TOUCHES, STILL, U_GRID, V_DOCK, WINDOW, Z_MIN,
-                     ease, path_until, starts, within)
+                     ease, path_until, resting, starts, within)
 from .stroke import LAG
-from .traj import G_MM, Path, quintics, ramp_time
+from .traj import G_MM, Path, ramp_time
 
 # In-house, not CasADi/acados MPC or scipy.optimize: the decision is a contact sequence (dock > touch > hold,
-# docs/catching.md §3 point 3), each candidate a closed-form quintic checked in one batched numpy pass; an NLP per
-# candidate contact time and touch speed (~10³ of them per replan) would cost what the oracle's search did
-# (1.4–9 s per replan) against the 10 ms the host has; this one: 2–60 ms (felix).
+# docs/catching.md §3 point 3), each candidate a closed-form quintic checked in one compiled pass; an NLP per
+# candidate contact time and touch speed (~10⁴ of them per replan) would cost what the oracle's search did
+# (1.4–9 s per replan) against the 10 ms the host has; this one: 0.6 ms mean, 1.3 ms max on a 1 m drop, 1.5 ms on a
+# lob's 1 s rebound (oscar; the numpy pass it replaced: 22/50 ms and 161 ms, bit for bit the same plans).
 DT = 1e-3  # s: the flight's grid, the candidate contacts'
 SAMPLES = 24  # per candidate quintic (meet: 40)
 T_MIN, T_MAX = 0.02, 0.3  # s: a segment's duration (meet's)
+FLIGHT_CHUNK = 512  # flight's samples per try (its 2 s grid is 2000)
 LOOK_STEP = 0.04  # s between the look-ahead's rest starts
 STRIKE_T = 0.03  # s: the arrival error a rising plate allows for (≈ 3σ: σ_vz ~50 mm/s over a 0.2 s flight, ~10 mm,
 # at ~1 m/s); planned tangent, a dock rising into a ball hopping 3–5 mm above struck it 61 mm up (gates, 2500 RPM)
+_LIN, _LIN9, _NO = np.linspace(0, 1, SAMPLES), np.linspace(0, 1, 9), np.empty(0)
 
 
 def vertical(z0: float, v0: float, ball, t: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -75,76 +80,57 @@ def _down(z0, v0, c, vt, t):
 def flight(z0: float, v0: float, ball, t0: float, floor: float = Z_MIN - 30, t_max: float = 2.0):
     """(t, ball bottom zb, vb) on the DT grid from t0 until the ball is below `floor` (mm, pose-z terms)."""
     t = np.arange(0.0, t_max, DT)
-    z, v = vertical(z0, v0, ball, t)
-    end = np.flatnonzero((z < floor) & (v < 0))
+    for m in range(FLIGHT_CHUNK, len(t) + FLIGHT_CHUNK, FLIGHT_CHUNK):  # elementwise: a prefix is the same
+        z, v = vertical(z0, v0, ball, t[:m])  # numbers (numpy's SIMD tanh too), and flights are 0.15–1 s
+        end = np.flatnonzero((z < floor) & (v < 0))
+        if end.size:
+            break
     n = end[0] + 1 if end.size else len(t)
     return t[:n] + t0, z[:n], v[:n]
 
 
-def _horner(c: np.ndarray, tau: np.ndarray):
-    """z, v, a of (..., 6) coefficients at tau (..., S)."""
-    c = c[..., None, :]
-    z = c[..., 5]
-    for j in (4, 3, 2, 1, 0):
-        z = z * tau + c[..., j]
-    v = (((5 * c[..., 5] * tau + 4 * c[..., 4]) * tau + 3 * c[..., 3]) * tau + 2 * c[..., 2]) * tau + c[..., 1]
-    a = ((20 * c[..., 5] * tau + 12 * c[..., 4]) * tau + 6 * c[..., 3]) * tau + 2 * c[..., 2]
-    return z, v, a
+def _starts(path: Path, t_last: float, rest: Path | None, step: float = HOLD_STEP):
+    """oracle.starts with the rest's holds `step` apart -> (the explicit starts, the rest held, its hold times)."""
+    r, times = resting(path, t_last, rest)
+    first = [path]
+    if r is not None and r is not path:
+        first.append(r)
+    elif r is not None and step != HOLD_STEP:  # at rest: the oracle's first hold, then thinned from it
+        if not times.size:
+            return first, None, times
+        first.append(copy.deepcopy(r).cruise(times[0]))
+    if r is not None and step != HOLD_STEP:
+        r = first[-1]
+        times = np.arange(r.t + step, t_last, step)
+    return first, r, (times if r is not None else times[:0])
 
 
-def _meet(t_s: float, start: tuple, t, zb, vb, fracs=None, lead: float = 0.0, ease_a: float | None = None):
-    """traj.meet batched: dock (fracs None) -> (candidate index k (K,), ok (K,), end v, peak acc);
-    touch -> ok (F, K) for every speed fraction in `fracs`, end v (F, K)."""
-    k = np.flatnonzero((t >= t_s + T_MIN + lead - 1e-9) & (t <= t_s + T_MAX + lead + 1e-9) & (vb <= 0))
-    if not k.size:
-        return k, None, None, None
-    dock = fracs is None
-    F = 1 if dock else len(fracs)
-    zk, vk, tk = zb[k], vb[k], t[k]
-    v1 = np.broadcast_to(vk, (F, k.size)) if dock else -np.asarray(fracs)[:, None] * heave_cap(zk)[None, :]
-    a1 = np.full((F, k.size), -G_MM if dock else 0.0)
-    z1 = zk[None, :] - v1 * lead
-    T = np.broadcast_to(tk - lead - t_s, (F, k.size))
-    c = quintics(T, start, (z1, v1, a1))
-    tau = T[..., None] * np.linspace(0, 1, SAMPLES)
-    z, v, acc = _horner(c, tau)
-    zt, vt = np.interp(t_s + tau, t, zb), np.interp(t_s + tau, t, vb)
-    below = (zt - z >= np.where(v > 0, (v - vt) * STRIKE_T, 0.0) - 1e-6).all(-1)
-    peak = np.abs(acc).max(-1)
-    ok = (below & (np.abs(v) <= heave_cap(z)).all(-1) & (peak <= A_PLAN) & (z.min(-1) >= Z_MIN)
-          & (z1 >= Z_MIN) & (np.abs(v1) <= heave_cap(z1)))
-    if dock and ease_a is not None:
-        ok &= z1 - np.abs(v1) * (1.875 * np.abs(v1) / ease_a + 0.02) / 2 >= Z_MIN
-    if not dock:  # the cruise into the contact
-        s2 = np.linspace(0, 1, 9) * lead
-        zc = z1[..., None] + v1[..., None] * s2
-        ok &= ((zk >= Z_MIN) & (np.abs(v1) <= heave_cap(zk)) & (vk < v1)
-               & (np.interp(tk[:, None] - lead + s2, t, zb)[None] - zc >= -1e-6).all(-1))
-    return k, (ok[0] if dock else ok), (v1[0] if dock else v1), (peak[0] if dock else peak)
-
-
-def _starts(path: Path, t_last: float, rest: Path | None, step: float):
-    """oracle.starts with the rest starts `step` apart."""
-    it = starts(path, t_last, rest)
-    yield next(it)  # the path's end state
-    if step == HOLD_STEP:
-        yield from it
-        return
-    for p0 in it:  # at rest, then held to each later time: the oracle's grid, thinned
-        yield p0
-        r = p0
-        break
-    else:
-        return
-    for t0 in np.arange(r.t + step, t_last, step):
-        yield copy.deepcopy(r).cruise(t0)
+def _found(path: Path, t, zb, vb, rest: Path | None, step: float = HOLD_STEP, fracs=None, lead: float = 0.0):
+    """Each start (in order) with an ok candidate (catching/nbmeet.py: traj.meet batched over every candidate
+    contact, and touch speed `fracs`, at once) -> (start path, candidate index k (K,), ok, end v, peak acc
+    (NaN where not ok)); a dock's (K,), a touch's (F, K) up to each speed's first ok (its earliest contact)."""
+    first, r, times = _starts(path, t[-1], rest, step)
+    n, dock = len(first), fracs is None
+    ts, zs, vs, accs = (np.array([p.t for p in first], float), *(np.array([p.state[d] for p in first], float) for d in range(3)))
+    if r is not None:  # each hold's start state (Path.cruise's, elementwise): no path built for one without a candidate
+        z, v, _ = r.state
+        ts, zs = np.concatenate([ts, times]), np.concatenate([zs, z + v * (times - r.t)])
+        vs, accs = np.concatenate([vs, np.full(times.size, float(v))]), np.concatenate([accs, np.zeros(times.size)])
+    fr = _NO if dock else np.asarray(fracs, float)
+    j = 0
+    while True:
+        j, k, ok, v1, peak = nbmeet.scan(ts, zs, vs, accs, j, t, zb, vb, fr, dock, float(lead), A_HOLD if dock else np.nan,
+                                         _LIN, _LIN9 * lead, *heave_table(), T_MIN, T_MAX, A_PLAN, Z_MIN, STRIKE_T, G_MM,
+                                         not dock)
+        if j < 0:
+            return
+        p0 = first[j] if j < n else copy.deepcopy(r).cruise(times[j - n])
+        yield (p0, k, ok[0], v1[0], peak[0]) if dock else (p0, k, ok, v1, peak)
+        j += 1
 
 
 def try_dock(path: Path, t, zb, vb, rest: Path | None = None, step: float = HOLD_STEP) -> dict | None:
-    for p0 in _starts(path, t[-1], rest, step):
-        k, ok, v1, peak = _meet(p0.t, p0.state, t, zb, vb, ease_a=A_HOLD)
-        if ok is None or not ok.any():
-            continue
+    for p0, k, ok, v1, peak in _found(path, t, zb, vb, rest, step):
         slow = ok & (-vb[k] <= V_DOCK)
         order = np.flatnonzero(slow)[np.argsort(peak[slow])] if slow.any() else np.flatnonzero(ok)[np.argsort(-vb[k][ok])]
         for i in order[:3]:  # the rule's pick; the next two if the ease breaks a limit
@@ -166,10 +152,7 @@ def try_touch(path: Path, t, zb, vb, ball, rest: Path | None = None, lag: float 
     departure + LATENCY + lag; a docking touch's plan goes on into it (r["dock"]:
     replan records it as a predicted dock), so the plate moves for the rebound
     before a frame of it is in; the rebound's own plan only refines it.""" 
-    for p0 in starts(path, t[-1], rest):
-        k, ok, v1, _ = _meet(p0.t, p0.state, t, zb, vb, fracs=U_GRID, lead=WINDOW / 2)
-        if ok is None or not ok.any():
-            continue
+    for p0, k, ok, v1, _ in _found(path, t, zb, vb, rest, fracs=U_GRID, lead=WINDOW / 2):
         best = None
         for f in range(len(U_GRID)):
             hit = np.flatnonzero(ok[f])
@@ -236,6 +219,15 @@ def replan(path: Path, t, zb, vb, ball, events: list, rest: Path | None = None, 
                 events.append({"kind": "dock", "t_plan": t_plan, "predicted": True, **dock})
             return
     raise ValueError(f"no feasible dock, touch or hold after {n} touches and holds")
+
+
+def warm() -> None:
+    """The kernels compiled or loaded from numba's cache, V(z)'s table built: off the session thread, so the
+    first catch does not wait on them (compiling after a code change: ~2 s)."""
+    from balance.ball import BALLS
+    t, zb, vb = flight(80.0, 0.0, BALLS["golf"], 0.0)
+    replan(Path(30.0, 0.0).cruise(0.01), t, zb, vb, BALLS["golf"], [])
+    Path(30.0, 0.0).cruise(0.01).span(0.0)
 
 
 __all__ = ["vertical", "flight", "try_dock", "try_touch", "try_hold", "replan",

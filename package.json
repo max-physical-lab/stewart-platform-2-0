@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "uv run python -m twin.build",
-    "assets": "npm run build && npm run space && npm run servo && npm run delivery",
+    "assets": "npm run build && npm run servo && npm run space && npm run delivery",
     "servo": "uv run python -m mech.servo_fit",
     "delivery": "uv run python -m host.delivery",
     "test": "uv run pytest -q -n auto --dist worksteal && node --test --test-concurrency=$(uv run python -m space.cores) tests/*.test.mjs",
