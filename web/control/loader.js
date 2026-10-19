@@ -11,7 +11,7 @@ import { makeStartup, mb } from './startup.js';
 const POLL_MS = 500;
 export const startup = makeStartup();
 const root = document.getElementById('loading');
-const fill = root.querySelector('.ld-bar i'), line = root.querySelector('.ld-now'), list = root.querySelector('.ld-stages');
+const fill = /** @type {HTMLElement} */ (root.querySelector('.ld-bar i')), line = root.querySelector('.ld-now'), list = root.querySelector('.ld-stages');
 const rows = new Map(startup.view().stages.map((s) => {
   const li = document.createElement('li'), label = document.createElement('span');
   const detail = document.createElement('span'), time = document.createElement('span');
@@ -25,9 +25,9 @@ const rows = new Map(startup.view().stages.map((s) => {
 let queued = false;
 
 function pageCode() { // the page and every file fetched so far: what the page's code took
-  const got = performance.getEntriesByType('resource');
+  const got = /** @type {PerformanceResourceTiming[]} */ (performance.getEntriesByType('resource'));
   const bytes = got.reduce((a, e) => a + (e.decodedBodySize || 0), 0)
-    + (performance.getEntriesByType('navigation')[0]?.decodedBodySize ?? 0);
+    + (/** @type {PerformanceNavigationTiming[]} */ (performance.getEntriesByType('navigation'))[0]?.decodedBodySize ?? 0);
   return `${got.length + 1} files · ${mb(bytes)} MB`;
 }
 const seen = new PerformanceObserver(() => { startup.note('code', pageCode()); draw(); });

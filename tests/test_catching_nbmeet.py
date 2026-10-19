@@ -141,7 +141,7 @@ def test_span_and_within_are_the_numpy_ones():
 
 
 def test_path_reads_are_the_linear_scans():
-    for p, t0 in _paths(100, seed=5):
+    for p, _t0 in _paths(100, seed=5):
         for t in np.concatenate([np.linspace(p.segs[0].t0 - 0.1, p.t + 0.1, 50), [s.t1 for s in p.segs], [s.t0 for s in p.segs]]):
             for d in range(3):
                 seg = next((s for s in p.segs if t <= s.t1), None)

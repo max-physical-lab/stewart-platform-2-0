@@ -19,9 +19,13 @@
     "study": "uv run python -m design.study",
     "mech": "uv run python -m mech.mech",
     "sim": "uv run python -m mech.sim",
-    "battery": "uv run python -m host.battery"
+    "battery": "uv run python -m host.battery",
+    "lint": "sh tools/lint.sh",
+    "lint:all": "sh tools/lint.sh --all"
   },
   "devDependencies": {
-    "three": "0.160.0"
+    "@types/three": "0.160.0",
+    "three": "0.160.0",
+    "typescript": "5.6.3"
   }
 }
