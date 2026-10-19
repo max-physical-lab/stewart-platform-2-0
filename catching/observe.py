@@ -32,7 +32,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from balance.ball import Ball
-from balance.sensor import CameraSpec
+from balance.sensor import CAMERA_FPS, CameraSpec
 
 from .flight import aim, crossing, fly
 from .machine import home_z
@@ -55,7 +55,7 @@ class Onboard:
     w: int
     h: int
     top: float  # m: plate top z at the pose the catch starts from
-    fps: float = 120.0
+    fps: float = CAMERA_FPS  # rig.json camera.fps (balance/sensor.py)
     sigma_px: float = SIGMA_PX
     sigma_d: float = SIGMA_D
     min_px: float = MIN_PX
@@ -67,6 +67,7 @@ class Onboard:
         cam = rig["camera"]
         f = cam["resolution"][1] / 2 / np.tan(np.radians(cam["fov_v_deg"]) / 2)
         top = (cam["acrylic"]["slabs_home_z"][1][1] + pose_z_mm) * 1e-3
+        kw.setdefault("fps", float(cam["fps"]))
         return Onboard(np.asarray(cam["position"]) * 1e-3, np.asarray(cam["right"], float),
                        np.asarray(cam["up"], float), np.asarray(cam["dir"], float), f, *cam["resolution"], top, **kw)
 
