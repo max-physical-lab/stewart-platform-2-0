@@ -79,7 +79,12 @@ def test_meet_is_the_numpy_pass_bit_for_bit(kind):
         assert np.atleast_2d(pk0)[ok0].tobytes() == pk[ok].tobytes() and np.isnan(pk[~ok]).all()
         n_ok += int(ok.sum())
         if kind == "touch":  # first: each speed up to its earliest ok contact
-            _, okf, _, _ = _compiled(t_s, start, t, zb, vb, first=True, **kw)
+            _, okf, v1f, pkf = _compiled(t_s, start, t, zb, vb, first=True, **kw)
+            assert np.isnan(pkf[~okf]).all()  # what first skipped reads NaN (end v too, past each row's hit)
+            for f in range(len(U_GRID)):
+                hit = np.flatnonzero(okf[f])
+                if hit.size:
+                    assert np.isnan(v1f[f, hit[0] + 1:]).all() and not np.isnan(v1f[f, :hit[0] + 1]).any()
             for f in range(len(U_GRID)):
                 hit = np.flatnonzero(ok0[f])
                 assert np.flatnonzero(okf[f]).tolist() == hit[:1].tolist()
@@ -148,3 +153,25 @@ def test_path_reads_are_the_linear_scans():
                     z, v, _ = p.state
                     want = z + v * (t - p.t) if d == 0 else v if d == 1 else 0.0
                 assert p.at(t, d) == want
+
+
+def test_scan_is_meet_at_the_first_start_with_an_ok_candidate():
+    for kind in ("dock", "touch"):
+        for t_s, start, t, zb, vb in _flights(40, seed={"dock": 3, "touch": 4}[kind], slow=kind == "dock"):
+            dock = kind == "dock"
+            fr = np.empty(0) if dock else np.asarray(U_GRID, float)
+            lead = 0.0 if dock else WINDOW / 2
+            n = 6
+            ts = t_s + 0.02 * np.arange(n)
+            zs, vs, accs = (np.full(n, float(x)) for x in start)
+            args = (t, zb, vb, fr, dock, lead, A_HOLD if dock else np.nan, CP._LIN, CP._LIN9 * lead, *heave_table(),
+                    CP.T_MIN, CP.T_MAX, A_PLAN, Z_MIN, CP.STRIKE_T, G_MM, not dock)
+            for j0 in (0, 2):
+                want = next(((j, r) for j in range(j0, n) for r in [nbmeet.meet(ts[j], zs[j], vs[j], accs[j], *args)]
+                             if r[1].any()), None)
+                j, k, ok, v1, pk = nbmeet.scan(ts, zs, vs, accs, j0, *args)
+                if want is None:
+                    assert j == -1 and not k.size
+                    continue
+                assert j == want[0] and np.array_equal(k, want[1][0]) and np.array_equal(ok, want[1][1])
+                assert v1.tobytes() == want[1][2].tobytes() and pk.tobytes() == want[1][3].tobytes()

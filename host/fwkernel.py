@@ -1,0 +1,175 @@
+"""The locked delivery's state as the arrays the plant kernel sends its slot
+frames from (balance/f5slots.py): a mixin of host/fwsend.py Send. The
+Python (host/fwslots.py) reads and writes the same arrays through views
+(`slot_t`, `send_at`, `reply_win`, `slot_k`, `skips`, `gaps`, `read_at`,
+`asked`; `tim_next`, `f5_t`), each bus's last frames are a ring (`_span`,
+`_spans`), the playout writes its frames through (host/fwplay.py Playout),
+and `_kernel` hands the kernel the buses whose two drives are locked and on
+with nothing held (each the Python's own slots then: _acquire and _unhold do
+nothing), and with all of them the timer, before each batch of plant steps.
+
+Measured (oscar, the live machine, locked): a locked drive's slot each
+~1 ms took the plant out of its kernel and back (~8 µs) and through the
+firmware's Python (~25 µs), 5.5 times a host tick: 583 µs a tick against
+the timer's 348.
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from balance import f5slots as S
+from balance.servo import RPM, f5_slew
+
+from . import fwslots as SL
+from .fwplay import HOLD, QUAD, STALE
+
+VIEWS = ("slot_t", "send_at", "reply_win", "slot_k", "skips", "gaps", "read_at", "asked")
+
+
+class Kernel:
+    def _init_kernel(self, wires: int, lag: float, period: float) -> None:
+        n, nb = self.p.n, len(self.bus or ())
+        self.DF = np.full((n, S.LAST + 1), math.inf)
+        self.DF[:, S.READ_AT], self.DF[:, S.ASKED], self.DF[:, S.LAST] = -math.inf, math.nan, -math.inf
+        self.DI = np.zeros((n, S.GAPS + 1), np.int64)
+        self.BI = np.zeros((nb, S.W_LEN + 1), np.int64)
+        for k, b in enumerate(self.bus or ()):
+            self.BI[k, S.LEG0], self.BI[k, S.LEG1] = b.legs
+            self.BI[k, S.BANK] = getattr(b, "b", k)
+        self.bus_k = {leg: k for k, b in enumerate(self.bus or ()) for leg in b.legs}
+        self.WR = np.zeros((nb, wires, 2))
+        self.PL = np.zeros(S.T0 + 3 + 3 * n)
+        self.KF = KF = np.zeros(S.ALL + 1)
+        # host/fwslots.py's constants as it reads them (its module's, now: a test may set them)
+        KF[S.G], KF[S.PATTERN], KF[S.AIM], KF[S.LATE_GUARD] = self.g, self.pattern, SL.AIM, SL.LATE_GUARD
+        KF[S.REPLY_GUARD], KF[S.F5_TX], KF[S.ASK_TX], KF[S.LAG] = SL.REPLY_GUARD, SL.F5_TX, SL.ASK_TX, lag
+        KF[S.QUAD], KF[S.HOLD], KF[S.RATIO], KF[S.READ_GAPS] = QUAD, HOLD, self.N, self.read_gaps
+        KF[S.STAGGER], KF[S.TIM_PERIOD], KF[S.STALE] = SL.STAGGER, period, STALE
+        self.LG = np.zeros((0, 5))
+        self._tstep = np.array([self.p.m.opt.timestep])  # the plant step (its sub-steps restore it)
+        self._views()
+
+    def _views(self) -> None:
+        DF, DI = self.DF, self.DI
+        self.slot_t, self.send_at, self.reply_win = DF[:, S.SLOT_T], DF[:, S.SEND_AT], DF[:, S.RW0:S.RW1 + 1]
+        self.read_at, self.asked = DF[:, S.READ_AT], DF[:, S.ASKED]
+        self.slot_k, self.skips, self.gaps = DI[:, S.SLOT_K], DI[:, S.SKIPS], DI[:, S.GAPS]
+
+    def __getstate__(self) -> dict:
+        return {k: v for k, v in self.__dict__.items() if k not in VIEWS}  # views pickle as copies: made again
+
+    def __setstate__(self, state: dict) -> None:
+        self.__dict__.update(state)
+        self._views()
+
+    @property
+    def f5_t(self) -> float:
+        return float(self.KF[S.F5T])
+
+    @f5_t.setter
+    def f5_t(self, t: float) -> None:
+        self.KF[S.F5T] = t
+
+    @property
+    def tim_next(self) -> float:
+        return float(self.KF[S.TIM_NEXT])
+
+    @tim_next.setter
+    def tim_next(self, t: float) -> None:
+        self.KF[S.TIM_NEXT] = t
+
+    # ---- each bus's last frames: (start, end), the oldest dropped ----
+    def _span(self, k: int, a: float, e: float) -> None:
+        BI, W = self.BI, self.WR
+        h, m, w = int(BI[k, S.W_HEAD]), int(BI[k, S.W_LEN]), W.shape[1]
+        if m == w:
+            h, m = (h + 1) % w, m - 1
+            BI[k, S.W_HEAD] = h
+        W[k, (h + m) % w] = a, e
+        BI[k, S.W_LEN] = m + 1
+
+    def _spans(self, k: int) -> list:
+        h, m, w = int(self.BI[k, S.W_HEAD]), int(self.BI[k, S.W_LEN]), self.WR.shape[1]
+        return self.WR[k, (h + np.arange(m)) % w].tolist()
+
+    # ---- the frame log (tests/test_fwsend_pin.py) ----
+    def log(self, rows: int) -> None:
+        """Keep every frame sent from now: (drive, plant s, bytes, F5 target, F5 speed field: NaN else)."""
+        self.LG, self.KF[S.NLOG] = np.full((rows, 5), np.nan), 0
+
+    def logged(self) -> np.ndarray:
+        if (n := int(self.KF[S.NLOG])) > len(self.LG):
+            raise RuntimeError(f"{n} frames sent, {len(self.LG)} kept: log more rows")
+        return self.LG[:n]
+
+    def _logs(self, i: int, nbytes: int, fn) -> None:
+        n = int(self.KF[S.NLOG])
+        if n < len(self.LG):
+            self.LG[n, :3] = i, self.p.t, nbytes
+            if (x := getattr(fn, "x", None)) is not None:
+                self.LG[n, 3:] = x, fn.speed
+        self.KF[S.NLOG] = n + 1
+
+    # ---- the kernel's buses ----
+    def _streaming(self) -> bool:
+        return self.delivery == "locked" and self.state == "on" and bool(self.play) and not self.shape
+
+    def _elig(self, k: int, b) -> bool:
+        """Bus b (k-th) is the kernel's (both drives locked and on, nothing held): its rows brought up to date."""
+        l0, l1 = b.legs
+        drives, slot_t, hold = self.drives, self.slot_t, self.acq_hold
+        e = (drives[l0] == "on" and drives[l1] == "on" and slot_t[l0] < math.inf and slot_t[l1] < math.inf
+             and not hold[l0] and not hold[l1] and not self.held[b])
+        self.BI[k, S.ELIG] = e
+        if e:
+            DF = self.DF
+            for j in b.legs:
+                tk = self.ticks[j]
+                DF[j, S.PHASE], DF[j, S.PERIOD], DF[j, S.ORIGIN] = tk.phase, tk.period, self.c[j]
+                DF[j, S.LAST] = tk.last if tk.locked else -math.inf
+        return e
+
+    def _consts(self) -> None:
+        KF = self.KF
+        KF[S.SPEED], KF[S.FIELD] = self.speed * RPM, self.speed
+        KF[S.SLEW] = f5_slew(self.acc) * self.p.bank.slew_scale
+
+    def _kernel(self) -> tuple[float, float]:
+        """Mark the buses the kernel sends the slot frames of (`_elig`; all of them: the timer too,
+        ALL): -> (the first of the kernel's sends, the first send due otherwise: `_send_wake`
+        without them)."""
+        KF, send_at = self.KF, self.send_at
+        KF[S.ON], KF[S.ALL] = self._streaming(), 0
+        if not KF[S.ON]:
+            return math.inf, self._send_wake()
+        mine, w, every = math.inf, math.inf, len(self.booted) == self.p.n
+        for k, b in enumerate(self.bus):
+            l0, l1 = b.legs
+            if self._elig(k, b):
+                mine = min(mine, float(send_at[l0]), float(send_at[l1]))
+            else:
+                every = False
+                w = min(w, float(send_at[l0]), float(send_at[l1]))
+                if self.held[b] and (a := self._acquiring(b)) < math.inf:
+                    w = min(w, a)
+        if mine == math.inf:
+            KF[S.ON] = 0
+            return math.inf, self._send_wake()
+        self._consts()
+        if every:
+            KF[S.ALL] = 1
+            return min(mine, self.tim_next), w
+        return mine, min(w, self.tim_next)
+
+    def _sent_by_kernel(self, b, t: float) -> bool:
+        """Bus b's slot frames due by t (an _events step's) sent by the kernel's own dispatch
+        (balance/f5slots.py send_bus) if b is its now and none of them is a gap's read: -> sent."""
+        if not self.banked or not self._streaming() or not self._elig(k := self.bus_k[b.legs[0]], b):
+            return False
+        self._consts()
+        w = self.p.bank.wires
+        return S.send_bus(t, self._tstep, self.DF, self.DI, self.BI, self.PL, self.KF, self.WR, self.LG,
+                          w.f, w.k, w.i, w.s, k)
