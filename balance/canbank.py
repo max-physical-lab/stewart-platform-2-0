@@ -13,6 +13,7 @@ with Bus's interface.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
 import numpy as np
 
@@ -25,6 +26,10 @@ CB, F5, ASK, REPLY = 0, 1, 2, 3  # kinds (CB, F5: balance/kernel.py's; ASK, REPL
 HEAD, LEN = 0, 1  # bi columns
 FREE, NEXT, BITS = 0, 1, 2  # bs columns
 
+
+
+def _unbound(*_) -> None:
+    raise RuntimeError("a REPLY delivered with no firmware bound (host/firmware.py sets on_reply)")
 
 class F5Frame:
     """An F5 to drive `dv` (leg `i`): target (motor rad), speed (RPM), acc."""
@@ -51,7 +56,7 @@ class BusBank:
         self.bus_of = np.full(len(drives), -1, np.int64)  # each drive's bus
         for b, legs in enumerate(pairs):
             self.bus_of[list(legs)] = b
-        self.on_reply = None  # the firmware's handler of a REPLY delivered here (host/fwreads.py _replied)
+        self.on_reply: Callable[..., None] = _unbound  # the firmware's handler of a REPLY delivered here (host/fwreads.py _replied)
         drives.wires = self  # the plant's kernel delivers its F5s
 
 

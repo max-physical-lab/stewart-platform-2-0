@@ -25,10 +25,10 @@ from balance.servo import RPM, f5_slew
 
 from . import fwslots as SL
 from .fwbase import FwBase
-from .fwplay import HOLD, QUAD, STALE
+from .fwplay import HOLD, QUAD, RISE, STALE
 
 VIEWS = ("slot_t", "send_at", "reply_win", "slot_k", "skips", "gaps", "read_at", "asked", "read_slot", "q", "qd",
-         "t_read", "c", "asks", "epoch", "misses", "slips", "fitv")
+         "t_read", "c", "asks", "epoch", "misses", "slips", "fitv", "_target")
 
 
 class Kernel(FwBase):
@@ -44,12 +44,12 @@ class Kernel(FwBase):
         self.bus_k = {leg: k for k, b in enumerate(self.bus or ()) for leg in b.legs}
         self.WR = np.zeros((nb, wires, 2))
         self.PL = np.zeros(S.T0 + 3 + 3 * n)
-        self.KF = KF = np.zeros(S.TIM_K + 1)
+        self.KF = KF = np.zeros(S.NKF)
         # host/fwslots.py's constants as it reads them (its module's, now: a test may set them)
         KF[S.G], KF[S.PATTERN], KF[S.AIM], KF[S.LATE_GUARD] = self.g, self.pattern, SL.AIM, SL.LATE_GUARD
         KF[S.REPLY_GUARD], KF[S.F5_TX], KF[S.ASK_TX], KF[S.LAG] = SL.REPLY_GUARD, SL.F5_TX, SL.ASK_TX, lag
         KF[S.QUAD], KF[S.HOLD], KF[S.RATIO], KF[S.READ_GAPS] = QUAD, HOLD, self.N, self.read_gaps
-        KF[S.STAGGER], KF[S.TIM_PERIOD], KF[S.STALE] = SL.STAGGER, period, STALE
+        KF[S.STAGGER], KF[S.TIM_PERIOD], KF[S.STALE], KF[S.RISE] = SL.STAGGER, period, STALE, RISE
         self.LG = np.zeros((0, 5))
         self.scratch = (np.empty_like(self.DF), np.empty_like(self.DI), np.empty((nb, 3)))  # `ready`'s copies (bs: nb × 3)
         self._tstep = np.array([self.p.m.opt.timestep])  # the plant step (its sub-steps restore it)
@@ -64,6 +64,7 @@ class Kernel(FwBase):
         self.read_slot, self.q, self.qd, self.t_read, self.c = (DF[:, j] for j in (S.READ_SLOT, S.Q, S.QD, S.T_READ, S.C))
         self.asks, self.epoch, self.misses, self.slips, self.fitv = (DI[:, j] for j in (S.ASKS, S.EPOCH, S.MISSES,
                                                                                          S.SLIPS, S.FITV))
+        self._target = DF[:, S.TARGET]  # the F5 targets in force (host/fwsend.py target; the USB link's: balance/usblink.py)
 
     def __getstate__(self) -> dict:
         return {k: v for k, v in self.__dict__.items() if k not in VIEWS}  # views pickle as copies: made again
@@ -79,6 +80,15 @@ class Kernel(FwBase):
     @f5_t.setter
     def f5_t(self, t: float) -> None:
         self.KF[S.F5T] = t
+
+    @property
+    def usb_t(self) -> float:
+        """Plant s of the host's last frame in (the kernel's USB link writes it: balance/usblink.py)."""
+        return float(self.KF[S.USB_T])
+
+    @usb_t.setter
+    def usb_t(self, t: float) -> None:
+        self.KF[S.USB_T] = t
 
     @property
     def tim_k(self) -> int:

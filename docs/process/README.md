@@ -295,3 +295,10 @@
 | 317 | ![](317-catch-touch-planned.jpg) | dock 沒接穩（估測誤差）、球又起跳 9.9 mm：重規劃成 TOUCH，板子下到 home − 25 |
 | 318 | ![](318-catch-handed-glide-cap.jpg) | 交接給 Balance（Now 改成 Balance 的 CATCHING）：基準在 home 下 31.6 mm，傾角上限 3°（glide cap，Ball 面板 3.0°／11.9°）|
 | 319 | ![](319-catch-home-settling.jpg) | 基準滑回 home（z +0.1），SETTLING，球在板上、傾角 0.8°；之後拿走球，平台會回到等待高度接下一顆（`test_host_catch_live`）|
+| 340 | ![](340-return-waiting.jpg) | Return 模式（第三種玩法）：控制頁多了 Return 卡（目標距離 1000 mm、方位 180°、高度 0），平台在 home 水平等球（waiting for a ball）|
+| 341 | ![](341-return-lob-refused-reach.jpg) | Pitcher 預設 lob（撞擊 7.8 m/s、飛 1.42 s）：規劃器找不到打擊（binding reach：板子打擊帶內沒有可用的接觸點），平台不動 |
+| 342 | ![](342-return-struck-live.jpg) | 1.85 m 外、0.8 s 的拋球（撞擊 4.9 m/s）：即時機器打中（Now：WAITING (1 STRUCK)）；Drives 負載打擊瞬間衝到 100 %，Pose 的 z 下行衝程 |
+| 343 | ![](343-return-strike-readout.jpg) | 同一擊的 Return 卡：傾角 0.2° @ −48°、法向速度 −558 mm/s（往下吸能）、飛行 0.50 s、預測落點誤差 σ_L 52 mm |
+| 344 | ![](344-return-reach-map.png) | Return 可達集（`returning.reach`，完美估測、提前 0.2 s）：6 種來球 × 目標（距離 0.25–4 m × 方位，投手在 0°）；藍 = 預測落點誤差 σ_L，灰字 = 擋住的限制。往前打（方位 ~180°）最遠 2.5–3 m，往回打給投手幾乎只有落下與 lob 可行（傾角 T）；多數不可達格是衝程牆 W |
+| 345 | ![](345-return-lead.png) | 擊中 1 m 外（方位 180）需要的已知飛行提前量：lob／toss 0.06 s 即可，落下與 3 m 拋 0.13 s（加速度綁），高爾夫平拋 2 m 不可行（牆） |
+| 346 | ![](346-return-frontier.png) | Return Monte Carlo（540 次，有計畫的 144 次）：落點誤差 p50／p90 對目標距離。0.5 m 時 32–71 mm，2 m 高爾夫 p50 164 mm；實際誤差約規劃器自己 σ_L 的 1.4 倍（σ_L 沒含夠球的 e 差異：沿射向誤差與真 e 相關 0.7）|

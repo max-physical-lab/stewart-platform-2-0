@@ -58,6 +58,8 @@ uv run python -m balance.montecarlo -n 200   # 背景跑（felix 5 worker 時約
 npm run battery   # `python -m host.battery`（雲端：`bash tools/cloud-run.sh HEAD 'npm run battery' design/out/stability`，結果回 `design/out/cloud/<短 ref>/`）：穩定性電池——每種外部擾動（host/kinds.py：敲擊、推、階躍負載、配重、正弦、chirp、風、扭、桌面搖晃）在 Balance／Stream-hold／Move 的裕度（梯子加倍到第一次失敗再二分）+ chirp 的頻率響應 → report.{json,md}、bode.png；--quick 冒煙
 uv run python -m balance.fidelity   # ~1 min：高速撞擊的保真度（剛性面與頂板上的 e、接觸時間、深度對解析解與 Hertz；腿、連桿、底座被撞到）→ design/out/balance/impact.json
 uv run python -m host.record [golf/flick …]   # 背景跑（每個 ~3 s）：平衡情境錄成回放檔 → design/out/runs/（/replay.html 播放）
+uv run python -m returning.reach   # ~15 s（只有規劃器，不載 plant）：Return 的可達集（來球 × 目標極座標格）→ design/out/return/reach.json；`returning.plots` 畫圖
+sh tools/lane.sh 16 uv run python -m returning.bench -n 3   # Return 的 Monte Carlo（plant 上，來球 × 目標 × 機器抽樣）→ bench.json；`returning.fit`（撞擊律→returning/law.json）、`returning.sheet`（認證打擊面→motion_space.json home.strike，`npm run space` 的一步）見 docs/return.md
 npm run serve     # host/server.py：web/ + /ws（即時模擬機器，control 頁用）+ /api/（頁面的碰撞報告、單關節、熱圖、agent 頁的模擬：host/inspect.py、host/simulate.py）+ /runs/（錄製）
 uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]   # 力學圖（學術格式）；輸入先備齊：npm run mech、npm run sim -- sway:rate=800,skew=1 fast:rate=800,skew=1；--compare 的每個 tag 要 `npm run sim -- --rigid [--design 115,16,20] push:rate=800 pushTilt:rate=800`（空 tag = 建好的分身；設計變體還沒有模擬機器，比較時全部用剛體模型，讀 `_rigid` 檔，別的模擬器會被拒）；缺檔會在畫圖前報錯
 ```
@@ -114,6 +116,7 @@ CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（目前假�
 | [`docs/mechanism.md`](docs/mechanism.md) | 關節拓撲、幾何、慣例（pose、腿序、軸向號）、IK、已知特性 |
 | [`docs/mechanics.md`](docs/mechanics.md) | 齒輪箱、SERVO42D 模型、平台力學與模擬、最佳化結論、待做實驗 |
 | [`docs/simulation.md`](docs/simulation.md) | MuJoCo 模型：拓撲、慣例、驗證數據、**佔位值清單**（質量、致動器）；球平衡 plant（`balance/`） |
+| [`docs/return.md`](docs/return.md) | Return 模式（打擊回擊）：撞擊律實測、認證打擊面、規劃器、可達集、Monte Carlo |
 | [`docs/hardware/README.md`](docs/hardware/README.md) | 2.0 硬體清單、待定項、手冊索引 |
 | [`docs/hardware/g474-delivery.md`](docs/hardware/g474-delivery.md) | G474 的 F5 送達韌體規格：時間標籤軌跡、tick 鎖相、時槽、派送、失效處理、待 bench 項 |
 | [`docs/hardware/camera.md`](docs/hardware/camera.md) | 相機規格、CAD 替身、壓克力折射造成的視野與誤差 |

@@ -27,12 +27,12 @@ from numba import types
 from source.jitcache import fresh
 
 from . import canbank as CB
-from . import external, f5slots, fwread, gate, hit
+from . import external, f5slots, fwread, gate, hit, usblink
 from . import kernel as K
 from .gate import Gate
 from .mjlib import LIBMUJOCO
 
-fresh(__file__)  # compiled in: kernel's, drive's, gate's, hit's, external's, f5slots' code and constants (source/jitcache.py)
+fresh(__file__)  # compiled in: kernel's, drive's, gate's, hit's, external's, f5slots', usblink's code and constants (source/jitcache.py)
 
 
 llvm.load_library_permanently(LIBMUJOCO)  # its symbols by name: a cached kernel links to them again
@@ -61,7 +61,7 @@ S, S_STOP, S_POST, RESUME, CBID, FORCE = range(6)
 @numba.njit(nogil=True, cache=True)
 def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tstep, grav, G, H, B, HB, PXG, PXB, hits, fb, push,
           wrench, X, T, E, F, I, rxf, rxi, qf, qi, P,
-          bf, bk, bi, bs, DF, DI, BI, PL, KF, WR, LG, SDF, SDI, SBS, TF, TI, TN, TX, TB, alpha, load, passive, L, C, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr,
+          bf, bk, bi, bs, DF, DI, BI, PL, KF, WR, LG, SDF, SDI, SBS, TF, TI, TN, TX, TB, LK, U, DR, UR, RI, alpha, load, passive, L, C, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr,
           gj, gv, jt, ja, qprev, dist, acc, gstate, due, turn, shift, Dg, stats):
     """Plant steps from C[S] (C[S] advanced past each): -> steps done; C[RESUME] ≥ 0 when a
     callback (C[CBID]) of that drive is due within step C[S] (the caller runs it, then calls again)."""
@@ -77,6 +77,7 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tste
                 C[FORCE] = 0
             elif not (s < C[S_STOP] and s + 1 < C[S_POST] and t < L[PRE] and t <= L[END] and t1 < L[POST]
                       and not L[READY] <= t1 + 1e-12 and t < L[WAKE]) \
+                    or not usblink.pump(t, LK, U, DR, UR, RI, DF, KF, PL, L, USB_T) \
                     or not fwread.deliver(bf, bk, bi, bs, F, I, rxf, rxi, L, t, DF, DI, BI, KF, WR, TF, TI, TN, TX, TB) \
                     or not f5slots.ready(t, tstep, DF, DI, BI, PL, KF, WR, LG, SDF, SDI, SBS, bf, bk, bi, bs):
                 break  # (frames delivered stay so: the firmware's _events goes on from them, its buses first)
@@ -182,10 +183,12 @@ class Stepper:
         # every argument's type on each call (12 vs 8 µs a call, oscar loaded; the same code)
         self._entry = self._held = None
         self.no_slots = (np.zeros((0, f5slots.NDF)), np.zeros((0, f5slots.NDI), np.int64),
-                         np.zeros((0, f5slots.W_LEN + 1), np.int64), np.zeros(1), np.zeros(f5slots.TIM_K + 1),
+                         np.zeros((0, f5slots.W_LEN + 1), np.int64), np.zeros(1), np.zeros(f5slots.NKF),
                          np.zeros((0, 1, 2)), np.zeros((0, 5)), np.zeros((0, f5slots.NDF)),
                          np.zeros((0, f5slots.NDI), np.int64), np.zeros((0, 3)),  # KF[ON] 0: none
                          np.zeros((0, 4)), np.zeros((0, 4), np.int64), np.zeros((0, 1)), np.zeros((0, 1)), np.zeros((2, 1)))
+        self.no_link = (np.zeros(usblink.NLK), np.zeros(4), np.zeros((1, 2)), np.zeros((1, usblink.UR_T)),
+                        np.zeros((2, 2), np.int64))  # LK[ON] 0: Python pumps the link (host/usbring.py)
 
     def _bind(self) -> None:
         """The kernel's handles on the plant's MjModel and MjData (addresses, views of their arrays):
@@ -218,9 +221,10 @@ class Stepper:
             self.gate.open_all()
 
     def run(self, s: int, s_stop: int, s_post: int = BIG, pre: float = np.inf, end: float = np.inf,
-            post: float = np.inf, ready: float = np.inf, fw=None, force: bool = False) -> int:
+            post: float = np.inf, ready: float = np.inf, fw=None, force: bool = False, link=None) -> int:
         """Steps from s while within the limits (`steps`; `fw`: the firmware's, WAKE … USB_FAULT, and
-        its slots' arrays or None (balance/f5slots.py); none: no firmware), up to the end of a step a
+        its slots' arrays or None (balance/f5slots.py); none: no firmware; `link`: the USB link's arrays
+        the kernel pumps, balance/usblink.py), up to the end of a step a
         callback ran in: -> the step reached (`wake`: the firmware's as it left it; None: as it was)."""
         if self.md is None:
             self._bind()
@@ -234,11 +238,12 @@ class Stepper:
         w = getattr(b, "wires", None)
         buses = self.no_buses if w is None or fw is None else (w.f, w.k, w.i, w.s)
         slots = self.no_slots if fw is None or fw[6] is None else fw[6]
+        link = self.no_link if link is None or fw is None or fw[6] is None else link
         while True:
             x = p.ext
             args = (*self.md, *self.views, self.G, self.H, self.B, self.HB, *p._px, p.hits, self.fb, p.push, p.wrench,
                     x.X, x.T, x.E, b.F, b.I, b.rxf, b.rxi, b.qf, b.qi, b.P,
-                    *buses, *slots, p.alpha, p.load, self.passive, L, C, *self._gate)
+                    *buses, *slots, *link, p.alpha, p.load, self.passive, L, C, *self._gate)
             self._call(args)
             i = int(C[RESUME])
             if i < 0:
