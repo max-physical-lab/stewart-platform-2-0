@@ -90,7 +90,7 @@ function build(app, link, first) {
   const move = movePanel({ running: link.up, go: (target, speed) => { lead.sent(); adopt.sent(); link.send({ type: 'move', target, speed }); },
     getTarget: () => pose.pose(), check: () => inspect.check() });
   pose = posePanel(desk, {
-    home: first.home,
+    home: first.home, extent: first.space,
     drive: (p) => ghost.setPose(p),
     onPose: (p, { adopted }) => { inspect.onPose(); if (mode === 'stream' && !adopted) stream(p); },
     onSettle: () => inspect.onSettle(),
@@ -161,7 +161,7 @@ function build(app, link, first) {
       modeAsked.clear();
       now.alert(''); // a stopped session's alarm ends with the new one
       script.configure(m.scripts);
-      pose.home(m.home);
+      pose.home(m.home, m.space);
       timeline.home(m.home);
       catcher.hello(m);
       disturbs.hello(m);

@@ -245,6 +245,7 @@
 | 267 | ![](267-hostik-replay-joints.jpg) | 回放頁 golf-flick t 1.227 s（tilt 6.7°）：機台由錄製的 `joints`、ghost 由 `setpoint_joints`（主機沿整段 run 追蹤分支解、時間上 unwrap）內插畫出；新錄製檔 143 → 566 kB |
 | 268 | ![](268-hostik-ghost-preview-yaw25.jpg) | 控制頁 Move，yaw 滑桿以 16 ms 一步拖到 25°：ghost（Target 預覽）仍用頁面自己的 closed-form IK 即時跟手——同一拖曳問 felix 主機（WiFi）p50 26–43 ms、p90 71–139 ms、尖峰 1.3–3.9 s（`web/control/ghostlat.js`），超過 50 ms 門檻，所以這是瀏覽器裡唯一保留的 IK（`tests/test_ik_parity.py` 釘到 space/ik.py，1e-9 rad） |
 | 269 | ![](269-hostik-move-arrived-joints.jpg) | Go 之後 arrived（T 420 ms）：實體機台（MuJoCo 關節）與 ghost（頁面 IK）在 yaw 25° 重合，兩條路徑畫出同一台機器 |
+| 270 | ![](270-target-span-z-reach.jpg) | Stream、home 起把 z 欄輸入 61.98（滑桿右端 = motion_space.json extents 的 z max 91.99 − home 30）：Target 夾在牆內 58.61（絕對 z 88.61，含 2 mm 軟帶），機台到位、碰撞檢查無碰撞——滑桿端點是機器的最遠可達，不再是寫死的 ±40 |
 | 271 | ![](271-disturb-push-arrow.jpg) | 控制頁 Disturb 窗（Balance）：Hand push 20 N 沿 +x 作用在板中心，紅箭頭頭在板面、長度依主機回報的力；平台照樣 BALANCED，回應 peak 0.71 mm、驅動 65 % |
 | 272 | ![](272-disturb-slingshot-preview.jpg) | 彈弓：Aim 開著時在板上按下、往後拉，預覽箭頭從放開處指向按下點，提示「0.19 N·s」＝拉距對滑桿上限的線性比例；拉的時候視角不旋轉 |
 | 273 | ![](273-disturb-slingshot-tap.jpg) | 放開即送出 Hammer tap 0.19 N·s（at 68, 6 mm，方向取拉的反向）：回應 ✓、peak 0.45 mm、球沒動；敲擊的圓環只閃 450 ms，截圖時延下拍不到 |

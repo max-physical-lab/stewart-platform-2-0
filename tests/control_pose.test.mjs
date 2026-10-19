@@ -8,12 +8,14 @@ import { install } from './fake_dom.mjs';
 install();
 const { posePanel } = await import('../web/control/pose.js');
 const HOME = [0, 0, 30, 0, 0, 0]; // motion_space.json's rest pose, off pose 0
+const EXTENT = [[-125.008, -120.002, -50.75, -44.91, -39.184, -57.526],  // its extents (hello.space)
+  [123.716, 134.924, 91.986, 33.535, 40.14, 56.122]];
 
 function panel() {
   const calls = { pose: [], settle: [], drive: [] };
   const desk = { add: ({ body, end }) => { const root = document.createElement('section'); root.append(...end, ...body); return { root }; } };
   const p = posePanel(desk, {
-    home: HOME,
+    home: HOME, extent: EXTENT,
     drive: (x) => { calls.drive.push([...x]); return { ok: true }; },
     onPose: (x, how) => calls.pose.push([[...x], how.adopted]),
     onSettle: (x) => calls.settle.push([...x]),
@@ -59,4 +61,13 @@ test('a new home keeps the target where it is and reads it from the new home', (
   p.home([0, 0, 20, 0, 0, 0]);
   assert.deepEqual(p.pose(), HOME);
   assert.deepEqual(boxes.map((b) => +b.value), [0, 0, 10, 0, 0, 0]);
+});
+
+test('each track spans the machine\'s reach from home (hello.space), not a constant; a new reach respans it', () => {
+  const { p, ranges } = panel();
+  const end = (r, k) => +(r[k] ?? r.attrs[k]);
+  assert.deepEqual(ranges.map((r) => [end(r, 'min'), end(r, 'max')]),
+    [[-125, 123.71], [-120, 134.92], [-80.75, 61.98], [-44.91, 33.53], [-39.18, 40.14], [-57.52, 56.12]]); // inward to 0.01
+  p.home(HOME, [EXTENT[0], EXTENT[1].map((x, k) => (k === 2 ? 70 : x))]);
+  assert.equal(end(ranges[2], 'max'), 40);
 });
