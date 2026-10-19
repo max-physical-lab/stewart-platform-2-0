@@ -78,13 +78,17 @@ export function posePanel(desk, { home: start, extent: reach0, drive, onPose = (
     if (o.settle || o.ask) ask();
   }
   function answered(p, m, r, adopted) {
+    if (r.error) { // no answer (timeout, network): nothing decided; a sure target stays
+      if (m >= at) reach.set(`the host did not answer: ${r.error} · the target stays at the last reachable pose`, 'bad');
+      return;
+    }
     if (r.ok) {
       if (m > closed.n) closed = { pose: p, n: m };
       if (m > at) take(p, m, adopted);
       return;
     }
     if (m < at) return; // a newer target is in effect
-    reach.set(`unreachable: ${r.why ?? `leg ${r.failed.join(', ')}`} · the target stays at the last reachable pose`, 'bad');
+    reach.set(`unreachable: ${r.why ?? `leg ${(r.failed ?? []).join(', ')}`} · the target stays at the last reachable pose`, 'bad');
     if (m !== at) return;
     const back = closed.pose, k = ++n; // the host refused a target taken as sure: back to the last it closed
     good = back;
@@ -118,6 +122,15 @@ export function posePanel(desk, { home: start, extent: reach0, drive, onPose = (
     apply();
     owe('settle');
   }
+  // the target drawn anew (main.js: a slider mode entered): the sliders on it; a pose still awaiting its
+  // answer no longer counts (its late answer is older than this), what it owed is paid at the target
+  function redraw() {
+    place(good);
+    const p = [...good], m = ++n;
+    at = m;
+    if (open) { open = 0; pay(); }
+    drive(p, true).then((r) => r && answered(p, m, r, false));
+  }
   // the host's target (sync.js adopter): shown, drawn, not the user's to send
   function adopt(p) {
     if (p.every((x, k) => Math.abs(x - pose[k]) < 1e-9)) return;
@@ -148,7 +161,7 @@ export function posePanel(desk, { home: start, extent: reach0, drive, onPose = (
     end: [mini, hint],
     body: [vals, el('div', { class: 'axes', 'data-min': 'm' }, ...sliders.map((s) => s.root)), reach.root,
       el('div', { class: 'cells lastrow' }, button('Home', () => set(home)), ...tail), ...after] });
-  return { root: w.root, window: w, set, adopt, ask, ranges, pose: () => [...good], hint: (text) => put(hint, text),
+  return { root: w.root, window: w, set, adopt, ask, ranges, redraw, pose: () => [...good], hint: (text) => put(hint, text),
     home(h, reach = extent) { // the same target, read from the new home (and the machine's reach)
       walls = null; // every (re)connect: the session, or its motion space, may be new: sure again once its walls come
       if (h.every((x, k) => x === home[k]) && reach.every((v, i) => v.every((x, k) => x === extent[i][k]))) return;

@@ -130,7 +130,7 @@ function build(app, link, first) {
     if (send) link.send({ type: 'mode', mode: m });
     if (slider(m)) {
       pose.hint(m === 'stream' ? 'streamed live' : 'then Go');
-      ghost.setPose(pose.pose(), true); // the target: sure or closed already
+      pose.redraw(); // the target (sure or closed already) on the ghost and the sliders
       adopt.enter(m); // the host's target, from its first frame in m: nothing sent
       pose.ask(); // the sliders' walls at the target
     } else adopt.drop();

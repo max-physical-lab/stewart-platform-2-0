@@ -31,7 +31,7 @@ import { bolted, chain, jointState } from '../kin/placement.js';
 import { makePacer } from './pace.js';
 
 const OPACITY = 0.28;
-const TIMEOUT_MS = 5000; // a question the host has not answered by then is given up (the pacer goes on)
+const TIMEOUT_MS = 5000; // a question (both its tries) the host has not answered by then is given up (the pacer goes on)
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 export function makeGhost(app) {
@@ -98,15 +98,31 @@ export function makeGhost(app) {
   let held = false; // the latest pose was refused: the ghost is back on kept until a pose is sure or closes
   const newer = (q, than) => !than || q.n > than.n;
   const settle = (q, a) => { q.ok ??= a ? a.ok : undefined; q.done(a); };
-  const legsShown = () => { legs.visible = !latest || held || (latest.ok ?? latest.trail); };
+  // held: the legs are the target's if it has closed, trail it while it is asked again, else hide
+  const legsShown = () => {
+    legs.visible = !latest || (held ? !newer(kept, lastOk) || kept.ok === undefined : (latest.ok ?? latest.trail));
+  };
   // From the last answer (its branch); if that way fails, from pose 0 (as rig.js and the host's report).
-  const place1 = (body) => ask('place', body, { timeout: TIMEOUT_MS });
   async function question(q) {
-    const from = lastOk && { pose: lastOk.pose, joints: lastOk.joints };
-    const first = await place1(from ? { pose: q.pose, from } : { pose: q.pose });
+    const from = lastOk && { pose: lastOk.pose, joints: lastOk.joints }, signal = AbortSignal.timeout(TIMEOUT_MS); // one deadline
+    const first = await ask('place', from ? { pose: q.pose, from } : { pose: q.pose }, { signal });
     if (first.ok || !from) return first;
-    const again = await place1({ pose: q.pose });
+    const again = await ask('place', { pose: q.pose }, { signal });
     return again.ok ? again : first;
+  }
+  // The latest pose refused or unanswered: the plate back on the target (kept), held there. A target
+  // taken as sure but never asked (the pacer replaced it) is asked once more for its legs (until then
+  // they trail, as a sure pose's do).
+  function back(q) {
+    if (kept === q) kept = lastOk; // a sure pose the host refused after all: pose.js goes back to the last closed
+    if (!kept) return;
+    held = true;
+    drawPlate(kept.pose);
+    if (newer(kept, lastOk) && !kept.again) {
+      kept.again = true;
+      latest = kept;
+      pacer.want(kept);
+    }
   }
   const pacer = makePacer(question, (a, q) => {
     if (a.ok) {
@@ -115,14 +131,18 @@ export function makeGhost(app) {
       drawLegs(a.joints);
       if (held) drawPlate(q.pose); // a closed pose, whole
       if (q === latest) held = false;
-    } else if (q === latest && !held && kept) { // refused: back on the target (pose.js keeps it), legs the last that closed
-      held = true;
-      drawPlate(kept.pose);
-    }
+    } else if (q === latest && !held) back(q); // refused: back on the target (pose.js keeps it)
     settle(q, a);
     legsShown();
     v.render();
-  }, { onDrop: (q) => settle(q, null), onError: (e, q) => { settle(q, null); console.warn(`ghost: /api/place: ${e.message}`); } });
+  }, { onDrop: (q) => settle(q, null), onError: (e, q) => {
+    console.warn(`ghost: /api/place: ${e.message}`);
+    if (q !== latest) { settle(q, null); return; }
+    if (!held) back(q === kept ? null : q); // no answer is no refusal: a sure target stays
+    settle(q, { ok: false, failed: [], why: null, error: e.name === 'TimeoutError' ? 'no answer in time' : e.message });
+    legsShown();
+    v.render();
+  } });
 
   // trail: the legs may trail the plate until the answer (a sure pose; or the host's own target, adopted)
   function setPose(pose, sure = false, trail = sure) {

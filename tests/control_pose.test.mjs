@@ -141,3 +141,23 @@ test('a slider released before its answer settles, and asks for walls, at the ta
   assert.deepEqual(calls.settle.at(-1), [0, 6, 30, 0, 0, 0]);
   assert.deepEqual(calls.ask.at(-1), [0, 6, 30, 0, 0, 0]);
 });
+
+test('entering a slider mode redraws the target: a pose still awaiting its answer no longer counts', async () => {
+  let answer;
+  const { p, ranges, boxes, calls } = panel((x, sure) => (sure ? { ok: true } : new Promise((r) => { answer = r; })));
+  drag(ranges, 1, 6); // unsure (no walls): waits
+  p.redraw();
+  assert.deepEqual(calls.drive.at(-1), [HOME, true]);
+  assert.equal(+boxes[1].value, 0); // the sliders back on the target
+  answer({ ok: true }); // its late answer: older than the redraw
+  await tick();
+  assert.deepEqual(p.pose(), HOME);
+});
+
+test('no answer from the host: said, and nothing decided', async () => {
+  const { p, ranges } = panel(() => ({ ok: false, failed: [], why: null, error: 'no answer in time' }));
+  drag(ranges, 0, 3);
+  await tick();
+  assert.deepEqual(p.pose(), HOME);
+  assert.match(p.root.textContent, /the host did not answer: no answer in time/);
+});

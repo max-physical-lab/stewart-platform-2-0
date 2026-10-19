@@ -1,7 +1,7 @@
 // The Target ghost (web/control/ghost.js) on a synthetic rig, the host's
 // /api/place faked: the plate is drawn at once from the pose, the legs from
 // the host's joints; a sure pose's legs trail, an unsure one's hide; a
-// refusal puts the plate back on the target and holds it there.
+// refusal (or no answer) puts the plate back on the target and holds it there.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
@@ -23,8 +23,8 @@ const rig = {
 // the host: each question waits until the test answers it
 function host() {
   const asked = [];
-  globalThis.fetch = (url, opts) => new Promise((resolve) => {
-    asked.push({ body: JSON.parse(opts.body), answer: (a) => resolve({ ok: true, json: async () => a }) });
+  globalThis.fetch = (url, opts) => new Promise((resolve, reject) => {
+    asked.push({ body: JSON.parse(opts.body), answer: (a) => resolve({ ok: true, json: async () => a }), fail: reject });
   });
   return asked;
 }
@@ -105,4 +105,60 @@ test("the host's target (place) overtakes a slider question: its answer resolves
   asked[0].answer({ ok: true, joints: J(0.3) });
   assert.equal(await a, null);
   assert.deepEqual(at(), [3, 0, 0]);
+});
+
+// the next open question for pose x: answered (a) or failed (an Error)
+async function reply(asked, x, a) {
+  const open = () => asked.find((q) => !q.done && q.body.pose[0] === x);
+  await until(open);
+  const q = open();
+  q.done = true;
+  if (a instanceof Error) q.fail(a); else q.answer(a);
+  await tick();
+}
+const NO = { ok: false, joints: J(0), failed: [1], why: 'leg 1 out of reach on the way' };
+const timeout = () => Object.assign(new Error('signal timed out'), { name: 'TimeoutError' });
+
+test('a sure pose the host refuses after all: back on the last that closed, plate and legs together', async () => {
+  const asked = host(), { g, legs, at, crank0 } = ghost();
+  g.setPose(P(5), true);
+  await reply(asked, 5, { ok: true, joints: J(0.2) });
+  await tick(40);
+  const a = g.setPose(P(8), true);
+  await reply(asked, 8, NO);
+  await reply(asked, 8, NO); // from pose 0
+  assert.equal((await a).ok, false);
+  assert.deepEqual(at(), [5, 0, 0]);
+  assert.ok(legs.visible);
+  assert.deepEqual(crank0().map((x) => +x.toFixed(9)), crankAt(0.2).map((x) => +x.toFixed(9)));
+});
+
+test('a sure target the pacer replaced, then a refusal: the plate on it, its legs asked for', async () => {
+  const asked = host(), { g, legs, at, crank0 } = ghost();
+  g.setPose(P(5), true);
+  await reply(asked, 5, { ok: true, joints: J(0.2) });
+  g.setPose(P(7), true); // within the gap: waits ...
+  g.setPose(P(40), false); // ... and is replaced before it is asked
+  await reply(asked, 40, NO);
+  await reply(asked, 40, NO);
+  assert.deepEqual(at(), [7, 0, 0]); // the target (pose.js good)
+  assert.ok(legs.visible); // trailing while P7 is asked
+  await reply(asked, 7, { ok: true, joints: J(0.4) });
+  assert.deepEqual(at(), [7, 0, 0]);
+  assert.deepEqual(crank0().map((x) => +x.toFixed(9)), crankAt(0.4).map((x) => +x.toFixed(9)));
+  assert.ok(legs.visible);
+});
+
+test('no answer in time for an unsure pose: shown as one (back on the target, the reason resolved)', async () => {
+  const asked = host(), { g, legs, at } = ghost();
+  g.setPose(P(5), true);
+  await reply(asked, 5, { ok: true, joints: J(0.2) });
+  await tick(40);
+  const a = g.setPose(P(30), false);
+  await reply(asked, 30, timeout());
+  const r = await a;
+  assert.equal(r.ok, false);
+  assert.equal(r.error, 'no answer in time');
+  assert.deepEqual(at(), [5, 0, 0]);
+  assert.ok(legs.visible);
 });
