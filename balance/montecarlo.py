@@ -10,7 +10,7 @@ Each trial draws (uniform unless noted; balance/scenarios.py runs it):
 - the hidden level error: roll and pitch each within ±LEVEL deg.
 A trial succeeds when the ball stays on the plate and settles (scenarios.py).
 
-    uv run python -m balance.montecarlo [-n 200] [--seed 0] [-j N] [-o design/out/balance]
+    uv run python -m balance.montecarlo [-n 200] [--seed 0] [-j N] [--ctl k=v,…] [--kf k=v,…] [-o design/out/balance]
 """
 
 from __future__ import annotations
@@ -18,17 +18,21 @@ from __future__ import annotations
 import argparse
 import json
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 
 from space.cores import count, workers
 
+from .control import ControlSpec, overrides
+from .estimator import KFSpec
 from .scenarios import ROOT, drop_case, run
 from .sensor import CameraSpec
 
 LEVEL = 1.5  # deg
 KINDS = ("offset", "flick", "push", "drop")
+_laws: dict = {"control": ControlSpec(), "kf": KFSpec()}  # the workers' balancer, set by _init
 
 
 def draw(rng: np.random.Generator) -> tuple[dict, str, CameraSpec]:
@@ -54,9 +58,14 @@ def _f(x) -> str:
     return "  —  " if x is None else f"{x:.2f}"
 
 
+def _init(ctl: str, kf: str) -> None:
+    _laws["control"] = replace(ControlSpec(), **overrides(ctl))
+    _laws["kf"] = replace(KFSpec(), **overrides(kf))
+
+
 def trial(args) -> dict:
     i, case, ball, cam = args
-    m, _ = run(case, ball, camera=cam, seed=i)
+    m, _ = run(case, ball, camera=cam, kf=_laws["kf"], control=_laws["control"], seed=i)
     return {"i": i, "case": case, "ball": ball, "latency": cam.latency, "noise_px": cam.noise_px, **m}
 
 
@@ -65,12 +74,14 @@ def main() -> None:
     ap.add_argument("-n", type=int, default=200)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("-j", type=count, default=None, help="worker processes")
+    ap.add_argument("--ctl", default="", help="ControlSpec overrides, k=v,k=v")
+    ap.add_argument("--kf", default="", help="KFSpec overrides, k=v,k=v")
     ap.add_argument("-o", "--out", type=Path, default=ROOT / "design" / "out" / "balance")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(args.seed)
     jobs = [(i, *draw(rng)) for i in range(args.n)]
-    with ProcessPoolExecutor(args.j or workers()) as ex:  # space/cores.py
+    with ProcessPoolExecutor(args.j or workers(), initializer=_init, initargs=(args.ctl, args.kf)) as ex:  # space/cores.py
         trials = list(ex.map(trial, jobs))
     ok = [t for t in trials if not t["lost"] and t["settle"] is not None]
     summary = {}
@@ -83,7 +94,7 @@ def main() -> None:
         s = summary[kind]
         print(f"{kind:7} {s['ok']:3}/{s['n']:3} settle  lost {s['lost']}  "
               f"median {_f(s['settle_median'])} s  p90 {_f(s['settle_p90'])} s")
-    res = {"n": args.n, "seed": args.seed, "summary": summary, "trials": trials}
+    res = {"n": args.n, "seed": args.seed, "ctl": args.ctl, "kf": args.kf, "summary": summary, "trials": trials}
     (args.out / "montecarlo.json").write_text(json.dumps(res))
     from .plots import montecarlo_figure
     montecarlo_figure(res, args.out)

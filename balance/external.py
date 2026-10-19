@@ -158,6 +158,17 @@ class External:
         self._pack()
         return j, self.gen[j]
 
+    def set_row(self, handle: tuple[int, int], row) -> None:
+        """The last row of a held profile replaced now (a live load: the page's hand), between steps."""
+        j = handle[0]
+        if not self.active(handle):
+            raise ValueError("set_row: that profile no longer acts")
+        r = np.asarray(row, float).reshape(9)
+        if not np.isfinite(r).all():
+            raise ValueError("set_row: a finite row")
+        self.rows[j][-1] = r
+        self.T[int(self.X[j, OFF]) + len(self.rows[j]) - 1] = r
+
     def stop(self, handle: tuple[int, int] | None = None) -> None:
         """The profile of `handle` ends now, if it still acts (None: every one)."""
         for i in range(NSLOT) if handle is None else [handle[0]]:

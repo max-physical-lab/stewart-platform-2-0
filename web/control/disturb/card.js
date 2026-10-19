@@ -11,12 +11,13 @@ import { timeChart } from '../chart/timechart.js';
 import { num } from '../readout.js';
 import { button, el, note, select, slider } from '../ui.js';
 import { DEFAULTS, FIELDS, SHAPES, command, mark, resized, sizeRange, verdict } from './model.js';
+import { copyText } from './gmodel.js';
 
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const vec = (v, d = 0) => (v ? v.map((x) => x.toFixed(d)).join(', ') : '–');
 
 // send(msg): to the host (link.js); onKind(name, preset, edits) as the choice changes; onAim(on): the slingshot armed
-export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a) => {} } = {}) {
+export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a) => {}, onHands = (..._a) => {} } = {}) {
   const status = note();
   let kinds = {}, kind = null, edits = {}, aiming = false, sizer = null; // sizer: the size slider
   const chips = el('span', { class: 'seg dist-kinds' });
@@ -29,6 +30,24 @@ export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a
   const stop = Object.assign(button('Stop all', () => { status.set(''); send({ type: 'sim', action: 'undisturb' }); }),
     { title: 'end every load and take the weight off' });
   const list = el('ol', { class: 'dist-events', 'data-min': 'm' });
+  // the hands: two gestures on the plate (gesture.js), what a click and a drag do, the last one in the shared words
+  let hands = true, last = null; // hands: on; last: the newest event's cmd (copy as command)
+  const handsBtn = el('button', { class: 'btn', 'aria-pressed': 'true', title: 'click: hit · drag: push — on the plate; off: the plate is for picking parts' }, '✋ Hands on');
+  handsBtn.addEventListener('click', () => {
+    hands = !hands;
+    handsBtn.setAttribute('aria-pressed', String(hands));
+    handsBtn.classList.toggle('on', hands);
+    handsBtn.textContent = hands ? '✋ Hands on' : '✋ Hands off';
+    onHands(hands);
+  });
+  handsBtn.classList.add('on');
+  const row = (icon, head, text) => el('li', {}, el('span', { class: 'ic' }, icon), el('span', {}, el('b', {}, head), ` ${text}`));
+  const legend = el('ul', { class: 'gest-legend' }, row('🔨', 'Click', 'the plate: a hit — hold to charge it'),
+    row('✋', 'Drag', 'on the plate: a push, for as long as you hold'));
+  const saidText = el('span', { class: 'said-text' }, 'nothing applied yet');
+  const copy = el('button', { class: 'btn', title: 'copy the last load as a command (for scripts and agents)', disabled: '' }, 'copy as command');
+  copy.addEventListener('click', () => { if (last) navigator.clipboard?.writeText(copyText(last)); });
+  const said = el('div', { class: 'gest-said' }, saidText, copy);
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   const chart = (unit, series) => { const c = el('canvas'); timeChart(c, feed, { unit, range: { floor: 0.5 }, ticks: (lo, hi) => [0, hi], series });
     return el('div', { class: 'chart', style: 'height: 64px' }, c); };
@@ -82,7 +101,9 @@ export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a
 
   const w = desk.add({ id: 'disturb', kind: 'card', title: 'Disturb', sizes: ['s', 'm', 'l'], widths: { s: 250, m: 300, l: 330 },
     end: [mini],
-    body: [chips, sizeBox, fieldsBox, where, el('div', { class: 'cells three' }, aim, apply, stop), status.root, list,
+    body: [el('div', { class: 'cells two' }, handsBtn, stop), legend, said,
+      el('details', { class: 'dist-adv', 'data-min': 'm' }, el('summary', {}, 'Advanced ▸ recipes (battery, scripts)'), chips, sizeBox,
+        fieldsBox, where, el('div', { class: 'cells two' }, aim, apply)), status.root, list,
       el('div', { 'data-min': 'l', class: 'dist-charts' })] });
 
   return {
@@ -119,6 +140,12 @@ export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a
     },
     frame(d) { // the frame's sim.disturb
       if (!d) return;
+      const newest = d.events[d.events.length - 1];
+      if (newest?.cmd && newest.say) {
+        last = newest.cmd;
+        put(saidText, `≈ ${newest.say}${newest.live ? ' · acting' : ''}`);
+        copy.disabled = false;
+      }
       const live = d.events.filter((e) => e.live).length;
       put(mini, live ? `${live} acting` : d.weight ? `${d.weight.mass} kg on` : '');
       const shown = d.events.slice(-4).reverse();
@@ -132,6 +159,7 @@ export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a
       });
     },
     aiming: () => aiming,
+    hands: () => hands,
     failed: (msg) => status.set(msg, 'bad'),
   };
 }

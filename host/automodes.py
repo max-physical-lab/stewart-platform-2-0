@@ -23,6 +23,6 @@ def build(live, mode: str, home: list):
     there = plan_path(live.motion.planner, RATE, home, 0.5), live.runner.next
     if mode == "return":
         return returner.of(live, there)
-    bal = Balance(Balancer(p.ball.k, pivot(p), live.spec), p.ball.k, p.ball.radius * 1e3, live.sensor.cam, lag=live.lag,
+    bal = Balance(Balancer(p.ball.k, pivot(p), live.spec), p.ball.k, p.ball.radius * 1e3, live.sensor.cam, kf=live.kf, lag=live.lag,
                   log=False, base=p.home, approach=there if mode == "balance" else None)
     return Catch(BALLS[live.ball], live.sensor.cam, bal, approach=there) if mode == "catch" else bal

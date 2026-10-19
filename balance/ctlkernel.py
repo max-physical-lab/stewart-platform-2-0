@@ -1,0 +1,95 @@
+"""balance/control.py Balancer's step with an estimate, in numba: the integral, the LQR, `_guard`, the
+limits, the tilt and the pose (`tilt_for`, the pivot's translation), with numpy's own rounding on this Mac
+(tests/test_ctlkernel.py; elsewhere within a few ulp). Measured (10⁵ draws each): a 2-vector `@` is
+a0·b0 + a1·b1; (−K) @ z, (4,) by (4, 2), numpy's dgemv: an fma chain in k's order; R @ c (3 × 3 by 3) row by
+row, (p0 + p1) + p2. np.hypot, arcsin, sin, cos: libm's, as here (sin and cos of one angle kept apart: LLVM
+would fuse them into Darwin's __sincos_stret, whose sin is 1 ulp off on 0.35 % of angles). Python's max(0, x)
+and min(1, x) keep their first argument on ties."""
+
+from __future__ import annotations
+
+import math
+
+import numba
+
+from source.jitcache import fresh
+
+from .kinkernel import fma
+
+fresh(__file__)
+
+G_MM = 9810.0  # balance/estimator.py's (the step's g: the same constant)
+DEG = math.pi / 180
+
+
+@numba.njit(inline="always")
+def _clip(v0, v1, cap):
+    n = math.hypot(v0, v1)
+    return (v0, v1) if n <= cap else (v0 * cap / n, v1 * cap / n)
+
+
+@numba.njit(cache=True)
+def step(K, r, pos, vel, bias, a, ie, w0, dt, k, a_cap, w_cap, i_band, i_speed, guard, allow, lift, s_min, tilt_max,
+         c, a_out, ie_out, w_out, pose):
+    """Balancer.__call__ with an estimate: the state (a, ie, w) on by dt into the *_out, the pose into pose (6,)."""
+    e0, e1 = pos[0] - r[0], pos[1] - r[1]
+    i0, i1 = ie[0], ie[1]
+    capped = math.hypot(a[0], a[1]) >= a_cap * 0.999
+    if math.hypot(e0, e1) < i_band and math.hypot(vel[0], vel[1]) < i_speed and not capped:
+        i0, i1 = i0 + e0 * dt, i1 + e1 * dt
+    z0, z1 = a[0] + bias[0], a[1] + bias[1]
+    k0, k1, k2, k3 = -K[0], -K[1], -K[2], -K[3]
+    wx = fma(k3, z0, fma(k2, vel[0], fma(k1, e0, k0 * i0)))
+    wy = fma(k3, z1, fma(k2, vel[1], fma(k1, e1, k0 * i1)))
+    if guard > 0:  # Balancer._guard
+        n = math.hypot(e0, e1)
+        if not n < 1e-9:
+            u0, u1 = e0 / n, e1 / n
+            vc = -vel[0] * u0 + -vel[1] * u1
+            if not vc <= 0:
+                b = guard * a_cap
+                x = b - (z0 * u0 + z1 * u1)
+                t_r = (x if x > 0.0 else 0.0) / w_cap
+                short = vc * vc / (2 * b) + vc * t_r / 2 - (n + allow)
+                y = short / 5.0
+                m = w_cap * (y if y < 1.0 else 1.0) - (wx * u0 + wy * u1)
+                m = m if m > 0.0 else 0.0
+                wx, wy = wx + m * u0, wy + m * u1
+    h = math.hypot(pos[0], pos[1])
+    theta_dd = lift * G_MM / (h if h > s_min else s_min)
+    dw = G_MM / (1 + k) * theta_dd
+    wx, wy = _clip(wx, wy, w_cap)
+    n = math.hypot(a[0], a[1])
+    if n > 0:  # brake before the tilt cap
+        u0, u1 = a[0] / n, a[1] / n
+        room = a_cap - n
+        excess = (wx * u0 + wy * u1) - math.sqrt(2 * dw * (room if room > 0.0 else 0.0))
+        if excess > 0:
+            wx, wy = wx - excess * u0, wy - excess * u1
+    d0, d1 = _clip(wx - w0[0], wy - w0[1], dw * dt)
+    w_out[0], w_out[1] = w0[0] + d0, w0[1] + d1
+    a_out[0], a_out[1] = _clip(a[0] + w_out[0] * dt, a[1] + w_out[1] * dt, a_cap)
+    ie_out[0], ie_out[1] = i0, i1
+    tilt_pose(a_out[0], a_out[1], k, tilt_max, c, pose)
+
+
+@numba.njit(cache=True)
+def tilt_pose(ax, ay, k, tilt_max, c, pose):
+    """control.tilt_for, then Balancer's pose: (c − pose_rotation(roll, pitch, 0) @ c, roll, pitch, 0)."""
+    n0, n1 = ax * (1 + k) / G_MM, ay * (1 + k) / G_MM
+    cap = math.sin(tilt_max * DEG)
+    if math.hypot(n0, n1) > cap:
+        hn = math.hypot(n0, n1)
+        n0, n1 = n0 * cap / hn, n1 * cap / hn
+    p = math.asin(n0)
+    roll, pitch = math.asin(-n1 / math.cos(p)) / DEG, p / DEG
+    rr, pp = roll * DEG, pitch * DEG  # balance/kin.py pose_rotation (yaw 0: cos 1, sin 0)
+    sr, cr, sp, cp = math.sin(rr), math.cos(rr + 0.0), math.sin(pp), math.cos(pp + 0.0)
+    cy, sy = 1.0, 0.0
+    R00, R01, R02 = cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr
+    R10, R11, R12 = sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr
+    R20, R21, R22 = -sp, cp * sr, cp * cr
+    pose[0] = c[0] - (R00 * c[0] + R01 * c[1] + R02 * c[2])
+    pose[1] = c[1] - (R10 * c[0] + R11 * c[1] + R12 * c[2])
+    pose[2] = c[2] - (R20 * c[0] + R21 * c[1] + R22 * c[2])
+    pose[3], pose[4], pose[5] = roll, pitch, 0.0

@@ -16,6 +16,7 @@ LANE = ROOT / "tools" / "lane.sh"
 
 def env(tmp: Path, slots: int, gb: str | None = "0.5") -> dict:
     e = {k: v for k, v in os.environ.items() if not k.startswith("SP2_LANE")}
+    e["SP2_LANE_MAIN"] = "1"  # run THIS lane.sh, not the main checkout's copy it would hand over to
     e |= {"SP2_LOCAL": "1",  # these test the local lane, not the forward to the warm box
           "SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_OLD": str(tmp / "old"),
           "SP2_LANE_LEGACY": str(tmp / "heavy.lock"), "SP2_LANE_SLOTS": str(slots),

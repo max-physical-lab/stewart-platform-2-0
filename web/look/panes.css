@@ -125,4 +125,16 @@
 canvas.aiming { cursor: crosshair; touch-action: none; }
 .sling-tip { position: fixed; z-index: 50; pointer-events: none; padding: 2px 7px; border-radius: var(--radius-pill);
   background: var(--panel); color: var(--panel-ink); font: var(--text-data) var(--font-mono); box-shadow: var(--float-shadow); }
+.gest-tip { position: fixed; z-index: 50; pointer-events: none; padding: 3px 9px 3px 6px; border-radius: var(--radius-pill);
+  background: var(--panel); color: var(--panel-ink); font: var(--text-data) var(--font-mono); box-shadow: var(--float-shadow);
+  display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+.gest-tip .ic { font-size: 1.2em; line-height: 1; }
+canvas.hands { cursor: grab; }
+.gest-legend { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; gap: 4px; font: var(--text-data) var(--font-sans); }
+.gest-legend li { display: flex; gap: 8px; align-items: baseline; }
+.gest-legend .ic { width: 1.5em; text-align: center; }
+.gest-said { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 6px 0; font: var(--text-data) var(--font-mono); }
+.gest-said .btn { padding: 2px 8px; }
+.dist-adv { margin-top: 8px; }
+.dist-adv summary { cursor: pointer; color: var(--muted-ink, inherit); }
 .btn[aria-pressed="true"] { background: var(--soft); border-color: var(--accent); color: var(--soft-ink); }
