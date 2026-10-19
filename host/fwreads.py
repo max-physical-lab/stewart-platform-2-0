@@ -113,7 +113,7 @@ class Reads:
 
         def answered(tr, v):
             if write is None:  # a read's reply leaves on a tick: the drive's clock (host/fwsend.py)
-                self._reply(i, tr, answer)
+                self._reply(i, tr, answer, k == self.asks[i])
             if k != self.asks[i]:  # given up on: a newer request is out (or none)
                 return
             self.asked[i], self.misses[i] = np.nan, 0

@@ -48,8 +48,8 @@ def test_a_drives_tick_is_fitted_from_its_replies_and_a_slip_starts_it_again():
     assert not tk.locked
 
 
-def _live(seed: int, delivery: str = "locked", seconds: float = 1.5, lose=None):
-    """The booted live machine on a 1 Hz yaw sweep; `lose` (t, legs): those drives' ticks forgotten then."""
+def _live(seed: int, delivery: str = "locked", seconds: float = 1.5, then=None):
+    """The booted live machine on a 1 Hz yaw sweep; `then` (t, fn(machine)): done at t."""
     rng = np.random.default_rng(seed)
     clocks, tim = machine_clocks(rng)
     p = Plant(None, clocks=clocks, fast=False)
@@ -73,10 +73,9 @@ def _live(seed: int, delivery: str = "locked", seconds: float = 1.5, lose=None):
         r.append([dv.servo.r for dv in p.drives])
     p.step = recorded
     with quiet_usb():
-        if lose:
-            run.advance(lose[0])
-            for i in lose[1]:
-                m.fw.ticks[i].reset()
+        if then:
+            run.advance(then[0])
+            then[1](m)
         run.advance(seconds)
     return p, m.fw, np.array(r), arrived
 
@@ -121,9 +120,30 @@ def test_the_timer_design_holds_three_ticks_now_and_then():
 def test_a_drive_that_lost_its_tick_while_streaming_finds_it_again_in_its_partners_gaps():
     # its reads go where its partner, locked, leaves the bus quiet; its own timer F5s wait for the
     # reply: locked again within ~0.1 s, and every partner's frame on time meanwhile
-    p, fw, r, _ = _live(4, seconds=0.75, lose=(0.5, (1, 4)))
+    p, fw, r, _ = _live(4, seconds=0.75, then=(0.5, lambda m: [m.fw.ticks[i].reset() for i in (1, 4)]))
     assert fw.locked().all() and fw.skips.sum() == 0
     k = int(0.65 / p.servo_p["dt"])
     for i in range(p.n):
         steps = np.flatnonzero(np.diff(r[k:, i]) != 0)
         assert np.diff(steps).max() * p.servo_p["dt"] < 2.15 * DRIVE_TICK
+
+
+def test_after_an_e_stop_no_slot_f5_follows_its_f7():
+    p, fw, _, arrived = _live(4, seconds=0.6, then=(0.5, lambda m: m.power("stop")))
+    assert fw.braked and not fw.locked().any()
+    late = [max(s) - 0.5 for s in arrived]  # the frames on the wire at the stop (two a bus, FIFO before the F7) at most
+    assert max(late) < 2 * fwsend.F5_TX + 2 * p.servo_p["dt"], late
+
+
+def test_a_skipped_frame_before_its_gap_lets_the_partners_held_timer_f5s_go():
+    p, fw, _, _ = _live(4, seconds=0.4)
+    i, j = fw.bus[0].legs
+    fw.slot_t[j], fw.acq_hold[j], fw.slot_k[i] = math.inf, True, fw.pattern - 2  # j waits for a read in i's gap
+    fw._slot(i, skip=True)  # the bus too busy for i's last F5: no quiet gap after it
+    assert not fw.acq_hold[j] and fw._acquiring(fw.bus[0]) < math.inf
+
+
+def test_the_pattern_needs_a_tick_ahead_of_its_gap():
+    clocks, tim = machine_clocks(np.random.default_rng(1))
+    with pytest.raises(ValueError, match="pattern 2"):
+        SimMachine(Plant(None, clocks=clocks), tim=tim, pattern=2)

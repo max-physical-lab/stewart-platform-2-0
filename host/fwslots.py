@@ -64,8 +64,9 @@ class Slots:
         """Drive i's slot: its F5 (the hold to the next F5's tick), or the gap's read; none if skipped."""
         tk, tau, k = self.ticks[i], self.slot_t[i], self.slot_k[i]
         P = tk.period
-        if skip:
-            pass
+        if skip or self.drives[i] != "on":  # (a drive tripped: off the slots on the timer's next tick)
+            if k == self.pattern - 2:
+                self._unhold(i)  # no quiet gap after it: its partner's read waits
         elif k < self.pattern - 1:
             nxt = tau + P * (1 if k + 1 < self.pattern - 1 else 2)
             self._stream(i, (tau + nxt) / 2)
@@ -78,7 +79,7 @@ class Slots:
             if self.gaps[i] >= self.read_gaps and not self._partner_read(i, tau):
                 self.gaps[i] = 0
                 self.read_at[i] = tau
-                asks = self.asks[i]
+                asks, self.read_slot[i] = self.asks[i], math.inf
                 self._read(np.arange(self.p.n) == i)
                 if self.asks[i] > asks:  # asked (none while one is out, C2)
                     self._expect_reply(i, tau)
@@ -98,14 +99,21 @@ class Slots:
                 continue
             due = np.isnan(self.asked[j]) and self.p.t - self.acq_t[j] >= 0.9 / self.read_hz \
                 and self.p.t >= self.quiet[j] and not (self.gaps[i] + 1 >= self.read_gaps
-                                                       and not self._partner_read(i, gap or self.slot_t[i] + self.ticks[i].period))
+                                                       and not self._partner_read(i, self.slot_t[i] + self.ticks[i].period if gap is None else gap))
             if gap is None:
                 self.acq_hold[j] = due
             elif self.acq_hold[j]:
                 self.acq_hold[j] = False
                 if due:
-                    self.acq_t[j], self.read_at[j] = self.p.t, gap
+                    self.acq_t[j], self.read_at[j], self.read_slot[j] = self.p.t, gap, math.inf
                     self._read(np.arange(self.p.n) == j)
+
+    def _unhold(self, i: int) -> None:
+        """Drive i's gap will not be quiet (its frame skipped, it off its tick): its partner's
+        timer F5s, held for a read in that gap, go again."""
+        for j in self.wire[i].legs:
+            if j != i:
+                self.acq_hold[j] = False
 
     def acquiring_by_partner(self) -> np.ndarray:
         """Each drive whose reads its locked partner's gaps carry (while sending), not the read slots."""
@@ -114,7 +122,7 @@ class Slots:
             return out
         for b in self.bus:
             for j in b.legs:
-                out[j] = not math.isfinite(self.slot_t[j]) and any(math.isfinite(self.slot_t[i]) for i in b.legs if i != j)
+                out[j] = self.drives[j] == "on" and not math.isfinite(self.slot_t[j]) and any(math.isfinite(self.slot_t[i]) for i in b.legs if i != j)
         return out
 
     def _partner_read(self, i: int, tau: float) -> bool:

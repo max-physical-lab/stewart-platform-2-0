@@ -57,8 +57,8 @@ class Send(Slots):
     def _init_send(self, tim: tuple, delivery: str, shape, pattern: int, read_hz: float) -> None:
         if delivery not in DELIVERIES:
             raise ValueError(f"delivery {delivery!r}: one of {DELIVERIES}")
-        if pattern < 2:
-            raise ValueError(f"pattern {pattern}: at least 2 ticks (an F5 and the gap)")
+        if pattern < 3:
+            raise ValueError(f"pattern {pattern}: at least 3 ticks (two F5s, the first a tick ahead of the gap's quiet, and the gap)")
         n = self.p.n
         self.delivery, self.shape, self.pattern = delivery, shape, pattern
         self.read_gaps = max(1, round(1 / (read_hz * pattern * DRIVE_TICK)))  # gaps per read
@@ -157,15 +157,18 @@ class Send(Slots):
                 self._f5_all()
 
     # ---- the replies: each drive's tick ----
-    def _reply(self, i: int, tr: float, nbytes: int) -> None:
+    def _reply(self, i: int, tr: float, nbytes: int, current: bool = True) -> None:
         """A read's reply from drive i in at tr (plant s), n bytes: its first bit gives the drive's
-        tick, unless it waited for the bus (it began where another frame ended: an interval)."""
+        tick, unless it waited for the bus (it began where another frame ended: an interval).
+        Not `current` (given up on, a newer request out): its tick only, not that request's slot."""
         wires = self.wires[id(self.wire[i])]
         start = lo = tr - frame_time(nbytes)
         while (prev := next((a for a, e in wires if abs(e - lo) < 1e-9), None)) is not None:
             lo = prev  # the bus busy back to there without a break
         wires.append((start, tr))
-        gap, self.read_slot[i], self.reply_win[i] = self.read_slot[i], math.inf, math.inf
+        gap = self.read_slot[i] if current else math.inf
+        if current:
+            self.read_slot[i], self.reply_win[i] = math.inf, math.inf
         tk, tick = self.ticks[i], self._local(start) - REPLY_C
         if lo < start:  # it waited for the bus: its tick where that busy run began, or later
             tk.confirm(self._local(lo) - REPLY_C, tick)
@@ -206,6 +209,7 @@ class Send(Slots):
         sending = self.state == "on" or self.state == "fault" and not self.braked
         if not sending:  # an E-stop's F7 stands at once: no slot frame after it
             self.slot_t[:] = self.send_at[:] = math.inf
+            self.acq_hold[:] = False
         if t >= self.tim_next:
             self.tim_next += self.tim_period
             if sending:
@@ -227,6 +231,8 @@ class Send(Slots):
         for i in range(self.p.n):
             tk = self.ticks[i]
             if self.drives[i] != "on" or self.delivery != "locked" or not tk.fresh(local):
+                if math.isfinite(self.slot_t[i]):
+                    self._unhold(i)
                 self.slot_t[i] = self.send_at[i] = math.inf
             elif not math.isfinite(self.slot_t[i]):
                 self.slot_t[i] = tk.time(tk.index(local + (AIM * tk.period + F5_TX + DRIVE_TICK) * self.g))
