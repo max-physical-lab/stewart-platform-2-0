@@ -35,13 +35,13 @@ from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
 from OCP.BRepMesh import BRepMesh_IncrementalMesh
 from OCP.BRepTools import BRepTools
 from OCP.GeomAbs import GeomAbs_Plane
-from OCP.TopAbs import TopAbs_FACE
+from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED
 from OCP.TopExp import TopExp_Explorer
 from OCP.TopLoc import TopLoc_Location
 from OCP.TopoDS import TopoDS
 
 from .nbcover import nearest
-from .tessellation import COLLIDE, SLACK_MAX, collision_stamp
+from .tessellation import COLLIDE, SLACK_MAX, collision_stamp, content_key
 
 ANGLE = 0.35  # rad: the mesher's angular deflection (twin/glb.py's)
 FINE, FINE_ANGLE = 0.002, 0.1  # mm, rad: the tessellation whose nodes sample the true surface
@@ -81,12 +81,13 @@ def covered(X, T, Y) -> tuple[np.ndarray, np.ndarray]:
     return tri, dist
 
 
-def face_slack(shape, fine=None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def face_slack(shape, fine=None) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """A meshed shape's triangles -> (V n×3 in the shape's coordinates, F m×3,
-    S m slacks, mm), face by face (a face's nodes are its own: none shared).
+    S m slacks, mm, R m: on a reversed face, its nodes in the surface's order,
+    inward), face by face (a face's nodes are its own: none shared).
     fine: the same shape tessellated at FINE (its nodes lie on the true
     surface); None: OCCT's recorded deflections only (no measurement)."""
-    Vs, Fs, Ss, base = [], [], [], 0
+    Vs, Fs, Ss, Rs, base = [], [], [], [], 0
     finer = _faces(fine) if fine is not None else None
     for f in _faces(shape):
         g = next(finer) if finer is not None else None
@@ -111,12 +112,13 @@ def face_slack(shape, fine=None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         Vs.append(X)
         Fs.append(T + base)
         Ss.append(s)
+        Rs.append(np.full(len(T), f.Orientation() == TopAbs_REVERSED))
         base += len(X)
     if finer is not None and next(finer, None) is not None:
         raise ValueError("deflection: the fine tessellation has other faces")
     if not Vs:
-        return np.zeros((0, 3)), np.zeros((0, 3), np.int64), np.zeros(0)
-    return np.concatenate(Vs), np.concatenate(Fs), np.concatenate(Ss)
+        return np.zeros((0, 3)), np.zeros((0, 3), np.int64), np.zeros(0), np.zeros(0, bool)
+    return np.concatenate(Vs), np.concatenate(Fs), np.concatenate(Ss), np.concatenate(Rs)
 
 
 def meshed(solid, tol: float = COLLIDE, angle: float = ANGLE):
@@ -127,27 +129,27 @@ def meshed(solid, tol: float = COLLIDE, angle: float = ANGLE):
     return c
 
 
-def collision_mesh(solid, tol: float = COLLIDE) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
-    """A solid's collision mesh (V, F, S, the deflection it was tessellated at),
+def collision_mesh(solid, tol: float = COLLIDE) -> tuple:
+    """A solid's collision mesh (V, F, S, R: face_slack; the deflection it was tessellated at),
     its slack measured against a FINE tessellation; a part past SLACK_MAX
     tessellated again at half the deflection (a B-spline face's true bulge
     outruns the requested value)."""
     fine = meshed(solid, FINE, FINE_ANGLE)
     while True:
-        V, F, S = face_slack(meshed(solid, tol), fine)
+        V, F, S, R = face_slack(meshed(solid, tol), fine)
         if not len(S) or S.max() <= SLACK_MAX or tol / 2 < 2 * FINE:  # the samples stay finer than the mesh
-            return V, F, S, tol
+            return V, F, S, R, tol
         tol /= 2
 
 
-def write_collision(parts, out, glb) -> dict:
-    """collision.npz: stamp (glb: the build's model.glb, space/scene.py
-    twin/tessellation.py collision_stamp), ids, voff, foff (each part's spans), V (float64, CAD mm),
-    F (int64, each part's own vertices), S (mm per triangle) -> {triangles,
-    zero (share of slack-free triangles), max}. Refuses a slack past SLACK_MAX."""
-    ids, Vs, Fs, Ss = [], [], [], []
+def collision_arrays(parts) -> dict:
+    """The parts' collision meshes, as collision.npz holds them (but the stamp and key):
+    ids, voff, foff (each part's spans), V (float64, CAD mm), F (int64, each part's
+    own vertices), S (mm per triangle), reversed (per triangle: on a reversed face,
+    space/scene.py turns it). Refuses a slack past SLACK_MAX."""
+    ids, Vs, Fs, Ss, Rs = [], [], [], [], []
     for p in parts:
-        V, F, S, _ = collision_mesh(p.solid.wrapped)
+        V, F, S, R, _ = collision_mesh(p.solid.wrapped)
         if len(S) and S.max() > SLACK_MAX:
             raise ValueError(f"{p.id}: a collision triangle {S.max():.4f} mm off its surface, past SLACK_MAX "
                              f"{SLACK_MAX} (twin/tessellation.py): tessellate finer or raise it")
@@ -155,8 +157,19 @@ def write_collision(parts, out, glb) -> dict:
         Vs.append(V)
         Fs.append(F)
         Ss.append(S)
-    S = np.concatenate(Ss)
-    np.savez_compressed(out, stamp=np.array(collision_stamp(glb)), ids=np.array(ids), voff=np.cumsum([0] + [len(v) for v in Vs]),
-                        foff=np.cumsum([0] + [len(f) for f in Fs]), V=np.concatenate(Vs),
-                        F=np.concatenate(Fs), S=S)
+        Rs.append(R)
+    return {"ids": np.array(ids), "voff": np.cumsum([0] + [len(v) for v in Vs]),
+            "foff": np.cumsum([0] + [len(f) for f in Fs]), "V": np.concatenate(Vs), "F": np.concatenate(Fs),
+            "S": np.concatenate(Ss), "reversed": np.concatenate(Rs)}
+
+
+def write_collision(parts, out, glb, key: str | None = None) -> dict:
+    """collision.npz: collision_arrays, its stamp (glb: the build's model.glb,
+    twin/tessellation.py collision_stamp) and key (content_key; twin/restamp.py
+    passes the one the tables were signed with) -> {triangles, zero (share of
+    slack-free triangles), max}."""
+    a = collision_arrays(parts)
+    S = a["S"]
+    np.savez_compressed(out, stamp=np.array(collision_stamp(glb)),
+                        key=np.array(key or content_key(a["V"], a["F"], S)), **a)
     return {"triangles": len(S), "zero": float(np.mean(S < 1e-6)), "max": float(S.max())}

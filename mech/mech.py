@@ -100,10 +100,11 @@ def samples(rig: dict, dyn: Dynamics, P: Platform, poses) -> tuple[list, int]:
 
 def mech_json(scene=None) -> dict:
     """mech.json's content (numbers as computed: write it with space/jsjson.py, not json.dumps)."""
+    masses = (scene or load_scene(meshes="render")).meshes  # the built twin's from the render meshes (main's traces)
     scene = scene or load_scene()
     rig = scene.rig
     servo = json.loads((ASSETS / "servo.json").read_text())["params"]
-    mech = mech_model(scene.meshes, scene.catalog, rig)
+    mech = mech_model(masses, scene.catalog, rig)
     P = Platform(rig)
     dyn = Dynamics(P, mech)
     tau_motor = mech.rotor_inertia * servo["amax"]  # the drive's torque ceiling as fitted

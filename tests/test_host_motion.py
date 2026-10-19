@@ -43,7 +43,7 @@ def test_dynamics_match_the_rigid_model(dyn):
     # on the plate: no spin) was 12 % off in h at yaw −30°
     cases = [[[0] * 6, None], [TO.tolist(), [1, -2, 0.5, 3, -1, 2]], [[0, 0, 20, 0, 0, 0], [2] * 6],
              [[10, 5, 0, -10, 12, -30], [-2, 1, 0, 2, 1, -1]]]
-    s = load_scene()
+    s = load_scene(meshes="render")
     mech = mech_model(s.meshes, s.catalog, s.rig)
     for pose, qd in cases:
         P = Platform(s.rig)

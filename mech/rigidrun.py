@@ -72,7 +72,7 @@ def design_of(arg: str, rig: dict) -> tuple[dict, str]:
 
 def scene_of(design: dict | None, scene=None):
     """(meshes, catalog, rig) of the built twin or of a design variant (rest moves applied)."""
-    scene = scene or load_scene()
+    scene = scene or load_scene(meshes="render")  # the rigid model's masses: the render meshes (main's traces)
     if design is None:
         return scene.meshes, scene.catalog, scene.rig
     d = design_scene(scene, design)
@@ -104,7 +104,7 @@ def run(meshes: dict, catalog: dict, rig: dict, home: list, name: str, opts: dic
 def main(argv: list[str], parse, out) -> None:
     """argv without --rigid; parse: mech/sim.py's option parser; out: the output directory."""
     argv = list(argv)
-    scene = load_scene()
+    scene = load_scene(meshes="render")  # the rigid model's masses (scene_of)
     design, label = None, ""
     if "--design" in argv:
         at = argv.index("--design")

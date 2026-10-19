@@ -7,7 +7,8 @@ SLACK_MAX = 0.04  # mm: the most a collision triangle may lie from the true surf
 # (twin/deflection.py: B-spline faces exceed the requested deflection; a part past it is tessellated finer,
 # the build refuses one still past it): the clearance margin's slack (space/collide.py SLACK)
 
-GENERATOR = "twin/deflection.py"  # what collision.npz is made by: it and every repo module it imports
+GENERATOR = ["twin/deflection.py", "twin/nbcover.py", "twin/tessellation.py"]  # the code that decides the
+# meshes (source/'s caching and import plumbing does not: a change there leaves them as they are)
 
 
 def collision_stamp(glb) -> str:
@@ -16,6 +17,15 @@ def collision_stamp(glb) -> str:
     import hashlib  # noqa: PLC0415
     from importlib.metadata import version  # noqa: PLC0415
 
-    from source.closure import fingerprint, imports  # noqa: PLC0415
-    code = fingerprint(sorted(imports([GENERATOR])))
-    return f"{hashlib.sha256(glb.read_bytes()).hexdigest()[:16]}-{code}-{version('cadquery-ocp-novtk')}"
+    from source.closure import fingerprint  # noqa: PLC0415
+    return f"{hashlib.sha256(glb.read_bytes()).hexdigest()[:16]}-{fingerprint(GENERATOR)}-{version('cadquery-ocp-novtk')}"
+
+
+def content_key(V, F, S) -> str:
+    """What the space's tables are keyed to (space/scene.py mesh_key): the meshes
+    and their slack, not the winding (no clearance depends on it) nor the stamp."""
+    import hashlib  # noqa: PLC0415
+    h = hashlib.sha256()
+    for a in (V, F, S):
+        h.update(a.tobytes())
+    return h.hexdigest()[:16]

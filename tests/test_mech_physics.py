@@ -20,7 +20,7 @@ RATE = np.array([60, 0, 80, 30, -20, 40.0])  # mm/s, deg/s: a platform velocity 
 @pytest.fixture(scope="module")
 def twin():
     _built("model.glb")
-    s = load_scene()
+    s = load_scene(meshes="render")
     return s.rig, mech_model(s.meshes, s.catalog, s.rig)
 
 

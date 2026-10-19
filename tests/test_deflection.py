@@ -68,7 +68,7 @@ def test_every_true_point_lies_within_its_triangles_slack(solids):
     assert len(solids) >= 5, sorted(solids)
     worst = -np.inf
     for solid in solids.values():
-        V, F, S, tol = collision_mesh(solid)
+        V, F, S, _, tol = collision_mesh(solid)
         assert S.max() <= SLACK_MAX
         at = 0
         for f, g in zip(_faces(meshed(solid, tol)), _faces(meshed(solid, CHECK, CHECK_ANGLE)), strict=True):
@@ -106,3 +106,17 @@ def test_a_stale_collision_mesh_is_refused(tmp_path):
         load_collision(tmp_path / "collision.npz")
     with pytest.raises(FileNotFoundError, match="npm run build"):
         load_collision(tmp_path / "none" / "collision.npz")
+
+
+def test_every_collision_mesh_faces_out_and_holds_its_solids_volume():
+    from space.scene import load_collision  # noqa: PLC0415 — the winding applied (twin/winding.py)
+    meshes = load_collision(ASSETS / "collision.npz")
+    vol = {e["id"]: e["volume"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
+    worst = 0.0
+    for pid, m in meshes.items():
+        if not len(m.F) or vol[pid] < 1.0:
+            continue
+        a, b, c = (m.V[m.F[:, i]] for i in range(3))
+        v = float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum() / 6)
+        worst = max(worst, abs(v - vol[pid]) / vol[pid])
+    assert worst < VOLUME, f"a part's mesh volume {worst:.2%} off its solid's (a face inward?)"

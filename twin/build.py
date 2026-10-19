@@ -86,9 +86,8 @@ def _swap_in(stage: Path, dest: Path) -> None:
         os.replace(src, target)
 
 
-def main(argv: list[str]) -> None:
-    step = Path(argv[0]) if argv else DEFAULT_STEP
-    t0 = time.time()
+def assemble(step: Path = DEFAULT_STEP) -> tuple:
+    """The built twin's parts from the CAD -> (parts, catalog, design, pairs, gear, e, hub)."""
     parts = load_model(step)
     design = load_design(PLATE_DESIGN)
     cad_catalog = build_catalog(parts)
@@ -119,6 +118,13 @@ def main(argv: list[str]) -> None:
             raise ValueError("a crank extension needs the gearbox (cad/full_gearbox.step)")
         parts = extend(parts, catalog, e, gear["output_hub_r"], hub)
     parts = bearings.install(parts, catalog)  # before the rig: bodies collect them by name
+    return parts, catalog, design, pairs, gear, e, hub
+
+
+def main(argv: list[str]) -> None:
+    step = Path(argv[0]) if argv else DEFAULT_STEP
+    t0 = time.time()
+    parts, catalog, design, pairs, gear, e, hub = assemble(step)
     rig = build_rig(parts, catalog)
     plate = next(p for p in parts if catalog["parts"][p.id]["name"] == "platform/moving_plate")
     plate_profile = profile(plate.solid)  # also refuses a plate a cutting drawing cannot describe
