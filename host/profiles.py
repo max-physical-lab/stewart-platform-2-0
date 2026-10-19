@@ -12,9 +12,9 @@ acceleration. Each is deterministic in its parameters (and its seed).
 - chirp: a logarithmic sweep f0 → f1 over `T` s, phase continuous, ends
   faded over 5 %: the magnitude is the amplitude (the chirp of the battery:
   the frequency response, host/battery.py).
-- wind: band-limited noise of rms 1 (exactly, over the record), flat PSD in
+- wind: band-limited noise of rms 1 (exactly, before its fades), flat PSD in
   [lo, hi] Hz (1/(hi − lo) per Hz: the magnitude² times it is the level),
-  random phases from `seed`, plus `mean` (× the rms, faded in over 0.3 s):
+  random phases from `seed`, plus `mean` (× the rms), both faded in and out:
   the magnitude is the gusts' rms.
 """
 
@@ -34,7 +34,7 @@ def _k(T: float, dt: float, f_max: float = 0.0) -> int:
     for k in (10, 5, 2, 1):
         if (f_max == 0 or 1 / (f_max * k * dt) >= 40) and T / (k * dt) <= MAX_ROWS:
             return k
-    return 1
+    raise ValueError(f"{T:g} s up to {f_max:g} Hz: more than {MAX_ROWS} rows (shorter, or slower)")
 
 
 def _fade(t: np.ndarray, T: float, w: float) -> np.ndarray:
@@ -54,9 +54,9 @@ def _num(p: dict, k: str, lo: float, hi: float) -> float:
 
 def series(shape: str, p: dict, dt: float) -> tuple[np.ndarray, int, float]:
     """(s per row, steps per row K, duration s) of `shape` with parameters p."""
-    nyq = 1 / (8 * dt)  # Hz: the fastest a row-sampled sine is drawn well (K = 1: 40 rows a cycle at 250 Hz)
+    nyq = 1 / (40 * dt)  # Hz: the fastest sine with 40 rows a cycle at K = 1 (250 Hz at the plant's 1e-4 s)
     if shape == "tap":
-        n = round(_num(p, "ms", 0.2, 50) * 1e-3 / dt)
+        n = max(1, round(_num(p, "ms", 0.2, 50) * 1e-3 / dt))
         s = np.sin(np.pi * (np.arange(n) + 0.5) / n)
         return s / (s.sum() * dt), 1, n * dt
     if shape == "push":
@@ -96,5 +96,5 @@ def series(shape: str, p: dict, dt: float) -> tuple[np.ndarray, int, float]:
         spec[band] = np.exp(2j * np.pi * rng.random(band.sum()))
         noise = np.fft.irfft(spec, n)
         noise /= np.sqrt(np.mean(noise ** 2))
-        return mean * _fade(t, 2 * T, 0.3) + noise * _fade(t, T, min(0.3, T / 10)), k, n * k * dt
+        return (mean + noise) * _fade(t, T, min(0.3, T / 10)), k, n * k * dt
     raise ValueError(f"shape {shape!r}: one of {SHAPES}")

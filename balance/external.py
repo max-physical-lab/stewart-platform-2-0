@@ -102,6 +102,11 @@ def add_load(spec: mujoco.MjSpec) -> None:
                   mass=0, rgba=[0.55, 0.57, 0.6, 1])
 
 
+def puck_radius(mass: float) -> float:
+    """m: a steel puck as tall as wide (h = 2r) of `mass` kg."""
+    return (mass / (STEEL * 2 * math.pi)) ** (1 / 3)
+
+
 class External:
     """A plant's external loads (the arrays its step reads) and the weight on its plate."""
 
@@ -185,7 +190,7 @@ class External:
             m.geom_contype[g] = m.geom_conaffinity[g] = m.body_contype[b] = m.body_conaffinity[b] = 0
             self.puck = None
         else:
-            r = radius or (mass / (STEEL * 2 * math.pi)) ** (1 / 3)  # h = 2r
+            r = radius or puck_radius(mass)
             h = mass / (STEEL * math.pi * r * r)
             c = np.array([*xy, self.top + h / 2])
             m.body_mass[b], m.body_ipos[b] = mass, c

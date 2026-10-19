@@ -7,9 +7,9 @@ host's setpoint, the battery's the pose less the reference run's), the
 drives' peak torque share since the last sample (|α|/ceiling, 1 =
 saturated: balance/plant.py take_load), the firmware's fault (0x9D stall
 trips, 0x3E tripped legs: host/fwpower.py), the ball (plate frame mm, or
-None off the plate) and whether the true pose is in the motion space (None:
-not checked at this sample: it is checked at each new peak, at most every
-CHECK_S).
+None off the plate), and the true pose with `check(pose) -> in the motion
+space`: the pose of the largest deviation so far is checked, at most every
+CHECK_S and before the response is done (so the peak itself is).
 
 Metrics: peak deviation (mm: the translation's norm, deg: the largest
 axis), the settle time (s from the disturbance's end to its last exit from
@@ -45,7 +45,7 @@ class Response:
         self.t0, self.t1, self.settle_ball = t0, t1, settle_ball
         self.band = tuple(max(b, 1.5 * x) for b, x in zip(BAND, baseline))
         self.peak, self.peak_t = [0.0, 0.0], None
-        self.load, self.fault, self.space = 0.0, None, True
+        self.load, self.fault, self.space, self.pending = 0.0, None, None, None  # space None: not checked
         self.ball, self.ball_max = ("kept" if ball else "none"), 0.0
         self.out_t = t0  # the last sample outside the band
         self.last_check, self.t, self.done = -math.inf, t0, False
@@ -54,18 +54,15 @@ class Response:
     def end(self) -> float:
         return self.t0 if self.t1 is None else self.t1
 
-    def wants_check(self, t: float, dev) -> bool:
-        """Whether the sample at t should say if the pose is in the space (a new peak, throttled)."""
-        mm, deg = size(dev)
-        return (mm > self.peak[0] or deg > self.peak[1]) and t - self.last_check >= CHECK_S
-
-    def sample(self, t: float, dev, load: float = 0.0, fault=None, ball=None, in_space=None) -> None:
+    def sample(self, t: float, dev, load: float = 0.0, fault=None, ball=None, pose=None, check=None) -> None:
         if self.done:
             return
         self.t = t
         mm, deg = size(dev)
         if mm > self.peak[0] or deg > self.peak[1]:
             self.peak_t = t
+            if pose is not None:
+                self.pending = np.array(pose, float)
         self.peak = [max(self.peak[0], mm), max(self.peak[1], deg)]
         if self.settle_ball is not None:
             (cx, cy), band = self.settle_ball
@@ -77,16 +74,16 @@ class Response:
         self.load = max(self.load, load)
         if fault and self.fault is None:
             self.fault = fault
-        if in_space is not None:
-            self.last_check = t
-            self.space = self.space and bool(in_space)
         if self.ball == "kept":
             if ball is None:
                 self.ball = "fell"
             else:
                 self.ball_max = max(self.ball_max, math.hypot(ball[0], ball[1]))
-        if t - max(self.out_t, self.end) >= HOLD_S or t - self.end >= TIMEOUT_S:
-            self.done = True
+        done = t - max(self.out_t, self.end) >= HOLD_S or t - self.end >= TIMEOUT_S
+        if check is not None and self.pending is not None and (done or t - self.last_check >= CHECK_S):
+            self.space = self.space is not False and bool(check(self.pending))
+            self.pending, self.last_check = None, t
+        self.done = done
 
     @property
     def settle(self) -> float | None:
@@ -96,8 +93,8 @@ class Response:
         return max(0.0, self.out_t - self.end)
 
     def survived(self) -> bool:
-        """No fault, the ball kept (if there was one), in the space, settled."""
-        return self.fault is None and self.ball != "fell" and self.space and self.settle is not None
+        """No fault, the ball kept (if there was one), not out of the space, settled."""
+        return self.fault is None and self.ball != "fell" and self.space is not False and self.settle is not None
 
     def metrics(self) -> dict:
         r = lambda x, n=4: None if x is None else round(float(x), n)  # noqa: E731

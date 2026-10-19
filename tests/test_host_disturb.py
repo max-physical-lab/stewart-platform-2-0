@@ -9,7 +9,8 @@ import numpy as np
 import pytest
 
 from host import profiles
-from host.disturb import KINDS
+from host import disturb
+from host.kinds import KINDS
 from host.live import Live
 
 DT = 1e-4
@@ -92,7 +93,9 @@ def test_refused_disturbances_change_nothing(live):
     n = len(live.disturber.events)
     for bad in ({"kind": "hammer"}, {"kind": "tap", "size": 5.0}, {"kind": "tap", "at": [200, 0]},
                 {"kind": "push", "dir": [0, 0, 0]}, {"kind": "weight", "mass": 3}, {"kind": "tap", "bogus": 1},
-                {"kind": "sine", "f": 1e4}):
+                {"kind": "sine", "f": 1e4}, {"kind": "wind", "size": 20.0, "mean": 2.0},  # its peak past 60 N
+                {"kind": "tap", "size": True}, {"kind": "weight", "mass": True}, {"kind": "tap", "label": "x" * 999},
+                {"kind": "chirp", "T": 60, "f1": 60}):
         with pytest.raises(ValueError):
             live._apply({"type": "sim", "action": "disturb", **bad})
     assert len(live.disturber.events) == n
@@ -111,6 +114,34 @@ def test_every_kind_runs_and_a_seed_reproduces(rig_json):
         f = s._frame()
         f.pop("w")
         runs.append(json.dumps(f, sort_keys=True, default=str))
-        assert len(f["sim"]["disturb"]["events"]) == len(KINDS)
+        assert len(s.disturber.events) == len(KINDS) and len(f["sim"]["disturb"]["events"]) == disturb.KEEP
         assert next(e for e in f["sim"]["disturb"]["events"] if e["kind"] == "wind")["seed"] >= 0
     assert runs[0] == runs[1]
+
+
+def test_responses_are_sampled_on_the_simulated_clock(rig_json):
+    """The same tap answered the same whatever the frames' cadence (2 ms samples, not ~60 Hz frames)."""
+    out = []
+    for frames in (0.004, 0.05):
+        s = Live(rig_json, lambda m: None, powered=True, seed=5)
+        s.runner.advance(0.3)
+        s._apply({"type": "sim", "action": "disturb", "kind": "tap", "size": 0.1})
+        while not s.disturber.events[-1]["response"].done:
+            s.runner.advance(s.plant.t + frames)
+            s._frame()
+        out.append(s.disturber.events[-1]["response"].metrics())
+    assert out[0] == out[1] and out[0]["peakT"] < 0.012 and out[0]["inSpace"] is True
+
+
+def test_undisturb_takes_every_load_off_and_a_rebuilt_machine_drops_the_old(live):
+    p = live.plant
+    live._apply({"type": "sim", "action": "disturb", "kind": "weight", "mass": 0.2, "at": [50, 0]})
+    for _ in range(70):  # the weight's event pushed out of the list
+        live._apply({"type": "sim", "action": "disturb", "kind": "tap", "size": 0.001})
+        live.runner.advance(p.t + 0.003)
+    live._apply({"type": "sim", "action": "disturb", "kind": "push", "hold": 5.0})
+    live._apply({"type": "sim", "action": "undisturb"})
+    assert p.m.body_mass[p.ext.body] == 0 and not p.ext.X[:, 0].any()
+    live._apply({"type": "sim", "action": "disturb", "kind": "weight", "mass": 0.2, "at": [50, 0]})
+    live._apply({"type": "sim", "action": "reset"})
+    assert disturb.of(live, make=False) is None and live.disturber is None  # not kept (nor snapshotted) with the old plant

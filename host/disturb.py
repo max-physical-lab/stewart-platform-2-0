@@ -2,22 +2,19 @@
 shakes it from outside to test its stability. Not the host's: on the real
 machine these come from outside and the host only sees their effect; the
 plant applies them (balance/external.py), the pages draw them from frames.
-
-A disturbance is a time shape (host/profiles.py: tap, push, sine, chirp,
-wind) × what it acts on: `force` (N, at a point on the plate top `at` [x, y]
-mm in the plate's frame, along `dir`, world), `torque` (N·m, a pure couple
-about `axis`: roll | pitch | yaw or a vector, the plate's frame) or `base`
-(m/s², the table's acceleration along `dir`, world: balance/external.py's
-gravity); `size` is the shape's magnitude (a tap's: the impulse, N·s, N·m·s,
-m/s). Or a `weight`: a steel puck of `mass` kg standing on the plate at `at`
-(a real body: its weight, moment arm and inertia; in contact with the ball).
-KINDS are the presets the pages offer; a command may override any field.
+The kinds and their fields: host/kinds.py.
 
     {type: sim, action: disturb, kind, ...fields, seed?}   -> an event, its response tracked
-    {type: sim, action: undisturb, id?}                    -> one (none: all, and the weight) ends now
+    {type: sim, action: undisturb, id?}                    -> one (none: every one, and the weight) ends now
 
 Each is deterministic in its fields and `seed` (the wind's; else drawn from
 the world's stream and written in the event): a recorded event replays.
+While a response is open the session samples the machine every SAMPLE s of
+simulated time (host/runner.py `at`: on the plant's clock, so the metrics
+are the same at any timescale or wall speed): the true pose less the host's
+setpoint, the drives' peak torque share, the firmware's fault, the ball; the
+motion space is the nominal kinematic one (space/kinematic.py without the
+operational error ball: where the machine is, not where a command may go).
 """
 
 from __future__ import annotations
@@ -27,90 +24,27 @@ from collections import deque
 
 import numpy as np
 
+from balance.external import puck_radius
 from balance.scenarios import SETTLE_MM
 
-from .profiles import SHAPES, series
+from .kinds import AXES, KINDS, LIMITS, MASS_MAX, check_peak, resolve
+from .profiles import series
 from .response import Response, baseline
 
-ON = {"force": "N", "torque": "N·m", "base": "m/s²"}
-# the largest magnitude a command may ask (a wild drag must not throw the plant into the next room)
-LIMITS = {"tap": {"force": 2.0, "torque": 0.2, "base": 1.0}, "push": {"force": 60.0, "torque": 6.0, "base": 30.0}}
-for _s in ("sine", "chirp", "wind"):
-    LIMITS[_s] = LIMITS["push"]
-MASS_MAX = 1.0  # kg
-AXES = {"roll": [1, 0, 0], "pitch": [0, 1, 0], "yaw": [0, 0, 1]}
-KINDS = {
-    "tap": {"label": "Hammer tap", "shape": "tap", "on": "force", "size": 0.05, "ms": 2.0, "at": [80, 0], "dir": [0, 0, -1]},
-    "push": {"label": "Hand push", "shape": "push", "on": "force", "size": 4.0, "rise": 0.15, "hold": 1.5, "at": [0, 0],
-             "dir": [1, 0, 0]},
-    "step": {"label": "Step load", "shape": "push", "on": "force", "size": 3.0, "rise": 0.0, "hold": 3.0, "at": [80, 0],
-             "dir": [0, 0, -1]},
-    "weight": {"label": "Weight", "mass": 0.1, "at": [80, 0]},
-    "sine": {"label": "Sinusoid", "shape": "sine", "on": "force", "size": 1.0, "f": 4.0, "T": 4.0, "at": [0, 0],
-             "dir": [0, 0, -1]},
-    "chirp": {"label": "Chirp 0.5–30 Hz", "shape": "chirp", "on": "force", "size": 1.0, "f0": 0.5, "f1": 30.0, "T": 20.0,
-              "at": [0, 0], "dir": [0, 0, -1]},
-    "wind": {"label": "Wind", "shape": "wind", "on": "force", "size": 0.5, "mean": 2.0, "lo": 0.2, "hi": 6.0, "T": 10.0,
-             "at": [0, 0], "dir": [1, 0, 0]},
-    "twist": {"label": "Twist", "shape": "tap", "on": "torque", "size": 0.01, "ms": 5.0, "axis": "yaw"},
-    "shake": {"label": "Table shake", "shape": "sine", "on": "base", "size": 2.0, "f": 3.0, "T": 4.0, "dir": [1, 0, 0]},
-}
-FIELDS = {"label", "shape", "on", "size", "ms", "rise", "hold", "f", "T", "f0", "f1", "mean", "lo", "hi", "at", "dir",
-          "axis", "mass", "seed"}
 ACTIONS = ("disturb", "undisturb")
-KEEP = 12  # events the frames list (the newest)
+KEEP = 8  # events the frames list (the newest)
 WINDOW = 0.3  # s of deviation before an event: its baseline
+SAMPLE = 2e-3  # s between the live session's samples of an open response
+DRAWN = ("id", "kind", "label", "shape", "on", "size", "unit", "at", "dir", "axis", "mass", "puck", "f", "f0", "f1",
+         "T", "seed", "t0", "t1", "off")  # what a frame says of an event
 
 
-def _unit(v, what: str) -> np.ndarray:
-    v = np.asarray(v, float)
-    n = np.linalg.norm(v) if v.shape == (3,) and np.isfinite(v).all() else 0.0
-    if n < 1e-9:
-        raise ValueError(f"{what}: want a nonzero [x, y, z]")
-    return v / n
-
-
-def resolve(msg: dict, rng: np.random.Generator, radius_mm: float) -> dict:
-    """The event's full fields: the preset under the command's, checked (raises: refused)."""
-    kind = msg.get("kind")
-    if kind not in KINDS:
-        raise ValueError(f"disturb: kind {kind!r}: one of {list(KINDS)}")
-    extra = {k: v for k, v in msg.items() if k not in ("type", "action", "kind")}
-    if bad := set(extra) - FIELDS:
-        raise ValueError(f"disturb: unknown fields {sorted(bad)}")
-    ev = {**KINDS[kind], **extra, "kind": kind}
-    if "seed" in ev and not (isinstance(ev["seed"], int) and 0 <= ev["seed"] < 2 ** 63):
-        raise ValueError(f"seed {ev['seed']!r}: want an integer ≥ 0")
-    at = ev.get("at")
-    if at is not None:
-        if not (isinstance(at, list) and len(at) == 2 and all(isinstance(x, (int, float)) for x in at)
-                and math.hypot(*at) <= radius_mm):
-            raise ValueError(f"at {at!r}: want [x, y] mm on the plate (within {radius_mm:.0f} mm)")
-        ev["at"] = [float(x) for x in at]
-    if kind == "weight":
-        m = ev["mass"]
-        if not (isinstance(m, (int, float)) and 0 <= m <= MASS_MAX):
-            raise ValueError(f"weight: mass {m!r} kg, want 0–{MASS_MAX:g}")
-        ev["mass"] = float(m)
-        return ev
-    shape, on = ev.get("shape"), ev.get("on")
-    if shape not in SHAPES or on not in ON:
-        raise ValueError(f"disturb: shape {shape!r} on {on!r}: one of {SHAPES} on one of {list(ON)}")
-    size, top = ev.get("size"), LIMITS[shape][on]
-    if not (isinstance(size, (int, float)) and math.isfinite(size) and 0 < size <= top):
-        raise ValueError(f"{kind}: size {size!r}, want 0 < size ≤ {top:g} ({ON[on]}{'·s' if shape == 'tap' else ''})")
-    if on == "torque":
-        ax = ev.get("axis", "yaw")
-        ev["axis"] = _unit(AXES[ax] if isinstance(ax, str) and ax in AXES else ax, "axis").tolist()
-        ev.pop("at", None), ev.pop("dir", None)
-    else:
-        ev["dir"] = _unit(ev.get("dir"), "dir").tolist()
-        if on == "base":
-            ev.pop("at", None)
-    if shape == "wind" and "seed" not in ev:
-        ev["seed"] = int(rng.integers(2 ** 31))
-    ev["unit"] = ON[on] + ("·s" if shape == "tap" else "")
-    return ev
+def nominal(space, pose) -> bool:
+    """The pose inside the machine's nominal kinematic space (twin/space.py Space's engine)."""
+    from space.kinematic import kinematic  # noqa: PLC0415 — the engine's process only
+    sp = space.srv.space
+    with space.srv.lock:
+        return kinematic(space._platform(), [float(x) for x in pose], sp.limits, sp.partners, None)["stop"] is None
 
 
 class Disturber:
@@ -119,7 +53,7 @@ class Disturber:
     def __init__(self, plant, space=None):
         self.plant, self.space = plant, space  # space: a twin/space.py Space of its own (None: not checked)
         self.events: deque = deque(maxlen=64)
-        self.n, self.t_read = 0, plant.t
+        self.n, self.t_read, self.armed = 0, plant.t, False
         self.recent: deque = deque()  # (t, deviation) over WINDOW: the next event's baseline
         self.radius = float(plant.m.geom("plate").size[0] * 1e3)
 
@@ -127,15 +61,15 @@ class Disturber:
         return {**self.__dict__, "space": None}  # the restarted process's own (host/snapshot.py)
 
     def start(self, msg: dict, rng: np.random.Generator, settle_ball=None) -> dict:
-        """An event now (settle_ball: Balance's ball band, host/response.py)."""
+        """An event now (settle_ball: Balance's ball band, host/response.py); raises: refused, nothing changed."""
         p = self.plant
         ev = resolve(msg, rng, self.radius)
-        ball = p.placed
         if ev["kind"] == "weight":
             self._weight(ev)
             t1 = None
         else:
             s, k, T = series(ev["shape"], ev, p._dt)
+            check_peak(ev, s)
             vec = np.array(ev["axis"] if ev["on"] == "torque" else ev["dir"])
             rows = np.zeros((len(s), 9))
             col = {"force": 0, "torque": 3, "base": 6}[ev["on"]]
@@ -145,8 +79,9 @@ class Disturber:
                                      "plate" if ev["on"] == "torque" else "world", base=ev["on"] == "base")
             ev["T"], t1 = T, p.t + T
         self.n += 1
-        ev.update(id=self.n, t0=p.t, t1=t1)
-        ev["response"] = Response(p.t, t1, baseline([d for _, d in self.recent]), ball, settle_ball if ball else None)
+        ev.update(id=self.n, t0=p.t, t1=t1, off=None)
+        ev["response"] = Response(p.t, t1, baseline([d for _, d in self.recent]), p.placed,
+                                  settle_ball if p.placed else None)
         self.events.append(ev)
         return ev
 
@@ -154,72 +89,97 @@ class Disturber:
         p, at = self.plant, ev["at"]
         if p.placed and ev["mass"] > 0:  # not set down on the ball
             b = p.ball_state()["pos"]
-            if math.hypot(b[0] - at[0], b[1] - at[1]) < 1e3 * (p.ball.radius + 0.02):
-                raise ValueError("weight: the ball is there: set it down elsewhere")
+            clear = 1e3 * (p.ball.radius + puck_radius(ev["mass"])) + 2.0
+            if math.hypot(b[0] - at[0], b[1] - at[1]) < clear:
+                raise ValueError(f"weight: the ball is within {clear:.0f} mm of there: set it down elsewhere")
+        p.ext.weight(p.m, ev["mass"], (at[0] * 1e-3, at[1] * 1e-3))  # raises before anything changed
         for e in self.events:  # one weight: it replaces the last
-            if e["kind"] == "weight" and e.get("off") is None:
-                e["off"] = p.t
-        p.ext.weight(p.m, ev["mass"], (at[0] * 1e-3, at[1] * 1e-3))
+            if e["kind"] == "weight" and e["off"] is None:
+                e["off"] = e["response"].t1 = p.t
         if ev["mass"] > 0:
             ev["puck"] = {k: (v * 1e3 if k in ("radius", "height") else v) for k, v in p.ext.puck.items()}
         p._forward()
 
     def stop(self, eid=None) -> None:
-        """Event eid ends now (None: every one, and the weight comes off)."""
-        p, hit = self.plant, False
+        """Event eid ends now (None: every profile, and the weight comes off, listed or not)."""
+        p, hit, weight = self.plant, False, eid is None
         for e in self.events:
-            acting = e.get("off") is None and (e["kind"] == "weight" or p.ext.active(e["slot"]))
+            acting = e["off"] is None and (e["kind"] == "weight" or p.ext.active(e["slot"]))
             if (eid is None or e["id"] == eid) and acting:
                 hit = True
-                e["off"] = p.t
+                e["off"] = e["response"].t1 = p.t
                 if e["kind"] == "weight":
-                    p.ext.weight(p.m, 0.0)
-                    p._forward()
+                    weight = True
                 else:
                     p.ext.stop(e["slot"])
-                e["response"].t1 = p.t
+        if eid is None:
+            p.ext.stop()
+        if weight:
+            p.ext.weight(p.m, 0.0)
+            p._forward()
         if eid is not None and not hit:
             raise ValueError(f"undisturb: no event {eid!r} acting")
 
-    def sample(self, t: float, dev, load: float, fault, ball) -> None:
-        """One sample of the machine for every response not done (host/response.py)."""
+    def open(self) -> bool:
+        return any(not e["response"].done for e in self.events)
+
+    def sample(self, t: float, dev, load: float, fault, ball, pose=None) -> None:
+        """One sample of the machine for every open response (host/response.py)."""
         self.recent.append((t, dev))
         while self.recent and self.recent[0][0] < t - WINDOW:
             self.recent.popleft()
+        check = None if self.space is None else (lambda q: nominal(self.space, q))
         for e in self.events:
             r = e["response"]
-            if r.done or t < r.t0:
-                continue
-            ok = None
-            if self.space is not None and r.wants_check(t, dev):
-                ok = self.space.check(self.plant.pose(), meshes=False) is None
-            r.sample(t, dev, load, fault, ball, ok)
+            if not r.done and t >= r.t0:
+                r.sample(t, dev, load, fault, ball, pose, check)
+
+    def arm(self, live) -> None:
+        """The session samples every SAMPLE s while a response is open (its runner's events)."""
+        if not self.armed:
+            self.armed = True
+            live.runner.at(self.plant.t + SAMPLE, lambda p, live=live: self._tick(live))
+
+    def _tick(self, live) -> None:
+        p = self.plant
+        if live.plant is not p:  # rebuilt meanwhile
+            return
+        st = live.runner.machine.status()
+        pose = p.pose()
+        self.sample(p.t, pose - live.host.setpoint, float(p.load.max()), st.fault,
+                    p.ball_state()["pos"][:2] if p.placed else None, pose)
+        self.armed = False
+        if self.open():
+            self.arm(live)
 
     def frame(self) -> dict:
         """What the pages draw: the events (newest KEEP), the weight, what was applied since the last frame."""
-        p = self.plant
-        m = p.ext.read()
+        p, m = self.plant, self.plant.ext.read()
         dt = max(p.t - self.t_read, p._dt)
         self.t_read = p.t
         evs = []
         for e in list(self.events)[-KEEP:]:
-            live = e.get("off") is None and (e["kind"] == "weight" or p.ext.active(e["slot"]))
-            out = {k: v for k, v in e.items() if k not in ("response", "slot")}
-            evs.append({**out, "live": live, "metrics": e["response"].metrics()})
-        puck = next((e["puck"] for e in reversed(self.events) if e["kind"] == "weight" and e.get("off") is None
+            live = e["off"] is None and (e["kind"] == "weight" or p.ext.active(e["slot"]))
+            evs.append({**{k: e[k] for k in DRAWN if k in e}, "live": live, "metrics": e["response"].metrics()})
+        puck = next((e["puck"] for e in reversed(self.events) if e["kind"] == "weight" and e["off"] is None
                      and "puck" in e), None)
-        f = lambda v: [round(float(x), 5) for x in v]  # noqa: E731
-        return {"events": evs, "weight": puck,
-                "applied": {"dt": dt, "force": f(m["impulse"] / dt), "torque": f(m["angular"] / dt), "now": f(m["force"]),
-                            "nowTorque": f(m["torque"]), "base": f(m["base"]), "fPeak": round(m["fPeak"], 5),
-                            "mPeak": round(m["mPeak"], 5)}}
+        return {"events": evs, "weight": puck, "applied": applied(m, dt)}
+
+
+def applied(m: dict, dt: float | None) -> dict:
+    f = lambda v: [round(float(x), 5) for x in v]  # noqa: E731
+    mean = (lambda v: f(v / dt)) if dt else (lambda v: f(v * 0))
+    return {"dt": dt, "force": mean(m["impulse"]), "torque": mean(m["angular"]), "now": f(m["force"]),
+            "nowTorque": f(m["torque"]), "base": f(m["base"]), "fPeak": round(m["fPeak"], 5), "mPeak": round(m["mPeak"], 5)}
 
 
 def of(live, make: bool = True) -> Disturber | None:
-    """The session's Disturber for its current plant (a rebuilt machine: a new one; make False: none
-    until a disturbance asks), with a motion space platform of its own (twin/space.py) in a server."""
+    """The session's Disturber for its current plant (a rebuilt machine: a new one, the old dropped;
+    make False: none until a disturbance asks), with a motion space platform of its own in a server."""
     d = getattr(live, "disturber", None)
-    if d is None or d.plant is not live.plant:
+    if d is not None and d.plant is not live.plant:
+        d = live.disturber = None
+    if d is None:
         if not make:
             return None
         d = live.disturber = Disturber(live.plant)
@@ -233,23 +193,20 @@ def command(live, msg: dict) -> None:
     """A page's disturb or undisturb (host/commands.py)."""
     if msg["action"] == "disturb":  # in Balance it has settled when the ball has (balance/scenarios.py)
         band = (tuple(live.spec.target), SETTLE_MM) if live.mode == "balance" else None
-        of(live).start(msg, live.rng, band)
+        d = of(live)
+        d.start(msg, live.rng, band)
+        d.arm(live)
     else:
         of(live).stop(msg.get("id"))
 
 
-def observe(live, load) -> dict:
-    """The frame's `disturb` (host/report.py), the responses sampled: the true pose less the host's setpoint."""
+def observe(live) -> dict:
+    """The frame's `disturb` (host/report.py)."""
     d = of(live, make=False)
-    p = live.plant
     if d is None:  # nothing asked yet: what a script's push applies, all the same
-        m = p.ext.read()
-        return {"events": [], "weight": None, "applied": {"dt": None, "force": m["force"].tolist(), "now": m["force"].tolist()}}
-    st = live.runner.machine.status()
-    ball = p.ball_state()["pos"][:2] if p.placed else None
-    d.sample(p.t, p.pose() - live.host.setpoint, float(max(load)), st.fault, ball)
+        return {"events": [], "weight": None, "applied": applied(live.plant.ext.read(), None)}
     return d.frame()
 
 
 def hello() -> dict:
-    return {"kinds": KINDS, "limits": LIMITS, "massMax": MASS_MAX, "axes": list(AXES)}
+    return {"kinds": KINDS, "limits": LIMITS, "massMax": MASS_MAX, "axes": list(AXES), "sample": SAMPLE}
