@@ -70,14 +70,15 @@ class Send(Slots):
         self.slot_k = np.zeros(n, int)  # its place in the pattern
         self.send_at = np.full(n, math.inf)  # plant s its frame goes out
         self.gaps = np.zeros(n, int)  # gaps since its last read
-        self.wires: dict = {id(b): deque(maxlen=WIRES) for b in self.bus or ()}  # each bus's last frames (start, end)
+        self.wires: dict = {b: deque(maxlen=WIRES) for b in self.bus or ()}  # each bus's last frames (start, end)
+        # (keyed by the bus itself, not its id(): a snapshot restores new objects, host/snapshot.py)
         self.read_slot = np.full(n, math.inf)  # G474 s: the gap tick a read was asked for
         self.reply_win = np.full((n, 2), math.inf)  # plant s: when a gap read's reply is due on the wire
         self.read_at = np.full(n, -math.inf)  # G474 s: the gap tick of its last gap read
         self.acq_t = np.full(n, -math.inf)  # plant s of its last read in its partner's gap (acquiring)
         self.acq_hold = np.zeros(n, bool)  # its timer F5s held: a read in its partner's gap comes
         self.read_hz = read_hz
-        self.held: dict = {id(b): [] for b in self.bus or ()}  # each bus's timer frames held for a reply (drives)
+        self.held: dict = {b: [] for b in self.bus or ()}  # each bus's timer frames held for a reply (drives)
         self.slips = np.zeros(n, int)  # gap reads served a tick or more past their gap
         self.skips = np.zeros(n, int)  # slot frames skipped (they would have come late)
 
@@ -110,7 +111,7 @@ class Send(Slots):
         if self.bus:
             b = self.wire[i]
             end = b.send(self.p.t, nbytes, fn)
-            self.wires[id(b)].append((end - frame_time(nbytes), end))
+            self.wires[b].append((end - frame_time(nbytes), end))
         else:
             fn(self.p.t)
 
@@ -161,7 +162,7 @@ class Send(Slots):
         """A read's reply from drive i in at tr (plant s), n bytes: its first bit gives the drive's
         tick, unless it waited for the bus (it began where another frame ended: an interval).
         Not `current` (given up on, a newer request out): its tick only, not that request's slot."""
-        wires = self.wires[id(self.wire[i])]
+        wires = self.wires[self.wire[i]]
         start = lo = tr - frame_time(nbytes)
         while (prev := next((a for a, e in wires if abs(e - lo) < 1e-9), None)) is not None:
             lo = prev  # the bus busy back to there without a break
@@ -188,7 +189,7 @@ class Send(Slots):
         """Plant s: the first send due (the timer, a locked drive's slot, timer frames held)."""
         w = min(self.tim_next, float(self.send_at.min()))
         for b in self.bus:
-            if self.held[id(b)] and (a := self._acquiring(b)) < math.inf:
+            if self.held[b] and (a := self._acquiring(b)) < math.inf:
                 w = min(w, a)
         return w
 
@@ -215,9 +216,9 @@ class Send(Slots):
             if sending:
                 self._lock(t)
         for b in self.bus:
-            held = self.held[id(b)]
+            held = self.held[b]
             if held and (not sending or t >= self._acquiring(b)):
-                self.held[id(b)] = []
+                self.held[b] = []
                 for i in held if sending else ():
                     if self.drives[i] == "on" and not math.isfinite(self.slot_t[i]):
                         self._stream(i, self._local(t) + (F5_TX + DRIVE_TICK / 2) * self.g + HOLD_TIMER)
@@ -241,7 +242,7 @@ class Send(Slots):
             if not math.isfinite(self.slot_t[i]) and self.drives[i] == "on":
                 b = self.wire[i]
                 if t < self._acquiring(b):  # a reply that gives a tick is due: after it
-                    if i not in self.held[id(b)]:
-                        self.held[id(b)].append(i)
+                    if i not in self.held[b]:
+                        self.held[b].append(i)
                 else:
                     self._stream(i, local + (F5_TX + DRIVE_TICK / 2) * self.g + HOLD_TIMER)
