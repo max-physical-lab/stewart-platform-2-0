@@ -211,7 +211,7 @@ def frame(live) -> dict:
     return {"type": "frame", "w": time.perf_counter(), "host": out,  # w: sent at (s, the host's clock: web/control/playout.js)
             "sim": {"t": p.t, "world": (world := p.pose()).tolist(), "joints": joints.rounded(p.d.qpos[drawn(p).adr]),
                     "ball": ball, "kind": live.ball, "throw": live.throw and live.throw["id"],
-                    "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": disturb.observe(live, world),
+                    "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": disturb.observe(live, world, load),
                     "k": live.k, "rt": live.rt, "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k,
                     "paused": live.gate.paused}}
 
