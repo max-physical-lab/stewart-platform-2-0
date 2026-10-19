@@ -130,9 +130,8 @@ canvas.aiming { cursor: crosshair; touch-action: none; }
   display: flex; gap: 6px; align-items: center; white-space: nowrap; }
 .gest-tip .ic { font-size: 1.2em; line-height: 1; }
 canvas.hands { cursor: grab; }
-.gest-legend { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; gap: 4px; font: var(--text-data) var(--font-sans); }
-.gest-legend li { display: flex; gap: 8px; align-items: baseline; }
-.gest-legend .ic { width: 1.5em; text-align: center; }
+.gest-legend { display: flex; justify-content: space-around; margin: 8px 0 4px; font-size: 1.3em; }
+.gest-legend .ic { padding: 2px 6px; }
 .gest-weight { cursor: grab; touch-action: none; user-select: none; border-radius: var(--radius-pill); }
 .gest-weight:hover, .gest-weight:focus-visible { background: var(--soft); outline: none; }
 .gest-pins { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
@@ -140,12 +139,6 @@ canvas.hands { cursor: grab; }
   border-radius: var(--radius-pill); border: 1px solid var(--red); background: var(--panel); color: var(--panel-ink);
   font: var(--text-data) var(--font-mono); box-shadow: var(--float-shadow); white-space: nowrap; }
 .gest-pin:hover, .gest-pin:focus-visible { background: var(--red); color: var(--bg, #fff); outline: none; }
-.gest-intro { position: absolute; left: 50%; top: 76px; transform: translateX(-50%); z-index: 40; max-width: min(460px, calc(100% - 32px));
-  padding: 12px 14px; border-radius: var(--radius-card, 10px); background: var(--panel); color: var(--panel-ink);
-  box-shadow: var(--float-shadow); font: var(--text-data) var(--font-sans); }
-.gest-intro-h { font-weight: 600; margin-bottom: 6px; }
-.gest-intro ul { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; }
-.gest-intro .ic { display: inline-block; width: 1.8em; text-align: center; }
 .gest-said { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 6px 0; font: var(--text-data) var(--font-mono); }
 .gest-said .btn { padding: 2px 8px; }
 .dist-adv { margin-top: 8px; }
