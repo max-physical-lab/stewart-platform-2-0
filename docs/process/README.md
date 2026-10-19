@@ -311,3 +311,6 @@
 | 353 | ![](353-gesture-hover-plate.jpg) | Disturb 的手勢：游標移到板上，板亮起（琥珀色邊與淡色盤）並在游標旁提示「click: hit · drag: push」；左側 Disturb 卡只剩兩行圖例、「≈」行與 copy as command |
 | 354 | ![](354-gesture-push-balance.jpg) | Balance 中按住板拖曳＝手推（Drag 26 N）：箭頭隨力變長變粗，游標旁標「≈ Drag 26 N」，驅動負載與追蹤誤差立刻反應；松手即結束 |
 | 355 | ![](355-gesture-hit-charge.jpg) | 按住不動＝鎚擊蓄力：板上的環隨按住時間填滿（滿了轉紅），標籤「≈ Tap 2.12 N·s」，放開才送出（上限 2.5 N·s，電池驗證的邊緣下擊 2.69 以下） |
+| 356 | ![](356-rethrow-first-caught.jpg) | 重投修正的驗證（Catch、Pitcher golf）：第一顆接住、交給 Balance，球停在板上（Ball「on the plate」、NOW「CAUGHT」） |
+| 357 | ![](357-rethrow-touch-planned.jpg) | 球還在板上就再按 Throw：新球升到 163 mm 時 Catch 已重新武裝，NOW「TOUCH PLANNED」（修正前此時仍是 Balance，第一次接觸不緩衝，以 2410 mm/s 撞上、把球彈高；修正後 1623 mm/s，空板 1639） |
+| 358 | ![](358-rethrow-caught-again.jpg) | 第二顆照常緩衝、接住並交回 Balance（NOW「CAUGHT」、球在板上），與空板投擲相同 |
