@@ -50,22 +50,34 @@ STALE = 0.5  # s without a sample: unlocked (its reads stopped)
 
 
 class Playout:
-    def __init__(self):
+    def __init__(self, pl: np.ndarray | None = None):
+        """`pl`: the frames written through (balance/f5slots.py PL: count, off, tags, crank rows)."""
         self.f: deque = deque(maxlen=3)  # (tag host s, q crank rad)
         self.off = math.nan  # s: G474 local − host time, least latency included
         self.seen = -math.inf  # local s of the last frame
+        self.pl = pl
 
     def reset(self) -> None:
         """Forget the frames (a target set by the firmware itself: hold, enable)."""
         self.f.clear()
+        if self.pl is not None:
+            self.pl[0] = 0
 
     def put(self, local: float, tag: float, q) -> None:
         d = local - tag
         self.off = d if math.isnan(self.off) else min(self.off + RISE * (local - self.seen), d)
         self.seen = local
         if self.f and tag <= self.f[-1][0]:
+            if self.pl is not None:
+                self.pl[1] = self.off
             return  # out of order (none on one pipe) or repeated
         self.f.append((tag, np.asarray(q, float)))
+        if (pl := self.pl) is not None:
+            m, n = len(self.f), len(q)
+            pl[0], pl[1] = m, self.off
+            for k, (tg, qk) in enumerate(self.f):
+                pl[2 + k] = tg
+                pl[5 + k * n:5 + (k + 1) * n] = qk
 
     def __bool__(self) -> bool:
         return bool(self.f)

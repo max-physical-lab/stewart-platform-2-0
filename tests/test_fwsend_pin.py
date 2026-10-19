@@ -4,7 +4,8 @@ time, bytes; an F5's target and speed field), each drive's fitted tick, and
 the plant's final state, hashed, on the live machine's configuration (clocked
 drives over the buses, USB link, a 1 Hz yaw sweep), with two drives' fits
 thrown off mid-run (a reply half a tick off: re-acquired). The numba plant (the live
-session's, banked buses) and the Python one (host/delivery.py's). A speed-up
+session's, banked buses: its kernel sends the routine slot frames, balance/f5slots.py) and the
+Python one (host/delivery.py's); the frames from the firmware's log (host/fwkernel.py). A speed-up
 of the delivery must not change a bit; a change of what it sends re-pins
 DIGEST (and reruns host.delivery: web/assets/delivery.json)."""
 
@@ -13,7 +14,6 @@ import hashlib
 import numpy as np
 import pytest
 
-from balance.canbank import F5Frame
 from balance.plant import Plant
 from host.delivery import RATE, quiet_usb
 from host.host import Follow, Host
@@ -33,13 +33,8 @@ def trace(fast: bool, seed: int = 4) -> str:
     link = Link(np.random.default_rng(rng.integers(2**63)), (tim[0], p.t + tim[1]), m.status())
     run = Runner(host, m, link=link)
     host.mode = Follow(lambda t: [0, 0, 0, 0, 0, 10 * (1 - np.cos(2 * np.pi * t))])
-    fw, out, tx = m.fw, [], m.fw._tx
-
-    def logged(i, nbytes, fn):
-        f5 = (fn.x, fn.speed) if isinstance(fn, F5Frame) else (np.nan, np.nan)
-        out.append((i, p.t, nbytes, *f5))
-        tx(i, nbytes, fn)
-    fw._tx = logged
+    fw = m.fw
+    fw.log(20000)
     with quiet_usb():
         run.advance(0.8)
         for i in (1, 4):  # a reply half a tick off its fit: the fit starts again there (Tick.sample LOST)
@@ -47,7 +42,7 @@ def trace(fast: bool, seed: int = 4) -> str:
             tk.sample(tk.time(tk.index(m.fw._local(p.t))) + 0.5 * tk.period)
         run.advance(1.3)
     ticks = [(tk.phase, tk.period, tk.locked) for tk in fw.ticks]
-    h = hashlib.sha256(np.array(out, float).tobytes())
+    h = hashlib.sha256(fw.logged().tobytes())
     h.update(np.array(ticks, float).tobytes())
     h.update(np.concatenate([p.d.qpos, p.d.qvel]).tobytes())
     return h.hexdigest()

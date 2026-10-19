@@ -88,7 +88,7 @@ class G474(Boot, Reads, Power, Send):
         self.slot_s = self._next_slot(plant.s)  # the next plant step a read is due at
         self.t_read, self.q = np.full(n, np.nan), np.full(n, np.nan)  # each drive's last read: none before its boot
         self.qd = np.zeros(n)  # crank rad/s from the last two reads (a release waits for rest)
-        self.usb_t = self.f5_t = plant.t
+        self.usb_t = plant.t  # (f5_t: host/fwsend.py)
         self.drives = ["on" if cal is None else "off"] * n
         self.state, self.fault = ("on" if cal is None else "booting"), None
         self.due: list = []  # heap of (t, k, fn): the firmware's own timed steps
@@ -151,13 +151,13 @@ class G474(Boot, Reads, Power, Send):
     def _rewake(self) -> None:
         self.wake = self._next_wake()
 
-    def _next_wake(self) -> float:
+    def _next_wake(self, send: float | None = None) -> float:
         """The first time anything of the firmware's own can be due (wire
-        arrivals are the buses'): the timer or the heartbeat, a timed step,
-        a request given up on, a silent host, the boot's start."""
+        arrivals are the buses'): the timer or the heartbeat (`send`: the sends' own, given), a timed
+        step, a request given up on, a silent host, the boot's start."""
         p, w = self.p, math.inf
         if self.bus:
-            w = self._send_wake()
+            w = self._send_wake() if send is None else send
         elif self.state == "on" or self.state == "fault" and not self.braked:
             w = self.f5_t + TICK - 1e-9
         if self.due:
@@ -186,20 +186,27 @@ class G474(Boot, Reads, Power, Send):
     def idle_until(self) -> tuple[float, int, tuple | None]:
         """(t, s, fw): `step` does nothing but the plant step on a step before t (its wake, a frame
         due off a bus) that ends before step s (the next read slot). Banked buses (fw: the plant
-        kernel's firmware limits, balance/stepper.py): t leaves the wake and the buses to the kernel,
-        which delivers the F5s due when nothing else is (as _events would) and rewakes; idled(wake)."""
+        kernel's firmware limits, balance/stepper.py, and the slots' arrays): t leaves the wake and
+        the buses to the kernel, which delivers the F5s due when nothing else is (as _events would),
+        sends the slot frames of the buses `_kernel` marks (balance/f5slots.py) and rewakes;
+        idled(wake). The wake is never past a slot's send time (each rewake's _send_wake): one
+        that is the kernel's slots' is theirs, the kernel's wake the rest."""
         if not self.banked:
             return min([self.wake, *(b.next for b in self.bus or ())]), self.slot_s, None
-        return math.inf, self.slot_s, (self.wake, self._next_wake(), self._amin(), NO_REPLY,
-                                       self.usb_t if self.state == "on" else math.nan, USB_FAULT)
+        mine, send = self._kernel()
+        rest = self._next_wake(send)
+        return math.inf, self.slot_s, (self.wake if self.wake < mine else rest, rest, self._amin(), NO_REPLY,
+                                       self.usb_t if self.state == "on" else math.nan, USB_FAULT,
+                                       (self.DF, self.DI, self.BI, self.PL, self.KF, self.WR, self.LG))
 
     def _amin(self) -> float:
         """The oldest request still unanswered (nan: none); in Python (a call per batch of steps)."""
         return min((a for a in self.asked.tolist() if a == a), default=math.nan)
 
     def idled(self, wake: float) -> None:
-        """The kernel's steps are over: its wake (a delivery rewoke it)."""
-        self.wake = wake
+        """The kernel's steps are over, its _events run (a delivery, a slot frame): the wake its
+        _rewake gives, the kernel's slots' sends with it."""
+        self.wake = min(wake, float(self.send_at.min()))
 
     def _events(self, t: float) -> None:
         p = self.p

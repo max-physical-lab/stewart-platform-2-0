@@ -31,7 +31,6 @@ Lumped drives (no buses): every host frame at once, as before.
 from __future__ import annotations
 
 import math
-from collections import deque
 
 import numpy as np
 
@@ -40,6 +39,7 @@ from balance.canbank import F5Frame
 from balance.drive import TICK as DRIVE_TICK
 from balance.servo import RPM
 
+from .fwkernel import Kernel
 from .fwplay import REPLY_C, Playout, Tick
 from .fwslots import AIM, F5_TX, Slots
 
@@ -53,7 +53,7 @@ WIRES = 12  # frames of a bus remembered (their spans: how long a reply waited)
 HOLD_TIMER = TICK / 2  # s: a timer frame's hold, halved (its middle after the serve)
 
 
-class Send(Slots):
+class Send(Slots, Kernel):
     def _init_send(self, tim: tuple, delivery: str, shape, pattern: int, read_hz: float) -> None:
         if delivery not in DELIVERIES:
             raise ValueError(f"delivery {delivery!r}: one of {DELIVERIES}")
@@ -64,23 +64,23 @@ class Send(Slots):
         self.read_gaps = max(1, round(1 / (read_hz * pattern * DRIVE_TICK)))  # gaps per read
         self.tim_period, self.tim_next = tim[0], self.p.t + tim[1]
         self.g = TICK / tim[0]  # G474 s per plant s (its crystal)
-        self.play = Playout()
+        # the kernel's arrays (host/fwkernel.py), viewed as: slot_t G474 s, a locked drive's next slot
+        # tick (inf: on the timer); slot_k its place in the pattern; send_at plant s its frame goes out;
+        # reply_win plant s, when a gap read's reply is due on the wire; skips (below); each bus's last
+        # WIRES frames (start, end): _span
+        self._init_kernel(WIRES, LAG)
+        self.f5_t = self.p.t
+        self.play = Playout(self.PL)
         self.ticks = [Tick(DRIVE_TICK * self.g) for _ in range(n)]  # each drive's, G474 clock
-        self.slot_t = np.full(n, math.inf)  # G474 s: a locked drive's next slot tick (inf: on the timer)
-        self.slot_k = np.zeros(n, int)  # its place in the pattern
-        self.send_at = np.full(n, math.inf)  # plant s its frame goes out
         self.gaps = np.zeros(n, int)  # gaps since its last read
-        self.wires: dict = {b: deque(maxlen=WIRES) for b in self.bus or ()}  # each bus's last frames (start, end)
-        # (keyed by the bus itself, not its id(): a snapshot restores new objects, host/snapshot.py)
         self.read_slot = np.full(n, math.inf)  # G474 s: the gap tick a read was asked for
-        self.reply_win = np.full((n, 2), math.inf)  # plant s: when a gap read's reply is due on the wire
         self.read_at = np.full(n, -math.inf)  # G474 s: the gap tick of its last gap read
         self.acq_t = np.full(n, -math.inf)  # plant s of its last read in its partner's gap (acquiring)
         self.acq_hold = np.zeros(n, bool)  # its timer F5s held: a read in its partner's gap comes
         self.read_hz = read_hz
         self.held: dict = {b: [] for b in self.bus or ()}  # each bus's timer frames held for a reply (drives)
         self.slips = np.zeros(n, int)  # gap reads served a tick or more past their gap
-        self.skips = np.zeros(n, int)  # slot frames skipped (they would have come late)
+        # skips: slot frames skipped (they would have come late)
 
     def _learned(self) -> None:
         """A machine booted before: each drive's tick as its replies showed it then (off by
@@ -108,10 +108,11 @@ class Send(Slots):
     # ---- frames ----
     def _tx(self, i: int, nbytes: int, fn) -> None:
         """A frame to drive i: fn(t it arrives) — over its bus, or at once."""
+        if len(self.LG):
+            self._logs(i, nbytes, fn)
         if self.bus:
-            b = self.wire[i]
-            end = b.send(self.p.t, nbytes, fn)
-            self.wires[b].append((end - frame_time(nbytes), end))
+            end = self.wire[i].send(self.p.t, nbytes, fn)
+            self._span(self.bus_k[i], end - frame_time(nbytes), end)
         else:
             fn(self.p.t)
 
@@ -162,11 +163,12 @@ class Send(Slots):
         """A read's reply from drive i in at tr (plant s), n bytes: its first bit gives the drive's
         tick, unless it waited for the bus (it began where another frame ended: an interval).
         Not `current` (given up on, a newer request out): its tick only, not that request's slot."""
-        wires = self.wires[self.wire[i]]
+        k = self.bus_k[i]
+        wires = self._spans(k)
         start = lo = tr - frame_time(nbytes)
         while (prev := next((a for a, e in wires if abs(e - lo) < 1e-9), None)) is not None:
             lo = prev  # the bus busy back to there without a break
-        wires.append((start, tr))
+        self._span(k, start, tr)
         gap = self.read_slot[i] if current else math.inf
         if current:
             self.read_slot[i], self.reply_win[i] = math.inf, math.inf
