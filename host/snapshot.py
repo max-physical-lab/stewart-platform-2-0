@@ -54,7 +54,8 @@ SMALL = 200_000  # model arrays up to this many elements are fingerprinted by va
 # model arrays the session changes as it runs (balance/ball.py park, unpark: the ball's weight and
 # contact; balance/gate.py: the pairs it shuts): state, written with the model's reference; any other
 # change makes the fingerprint miss (cold)
-MUTABLE = ("geom_contype", "geom_conaffinity", "body_contype", "body_conaffinity", "body_gravcomp", "pair_margin")
+MUTABLE = ("geom_contype", "geom_conaffinity", "body_contype", "body_conaffinity", "body_gravcomp", "pair_margin",
+           "geom_solref")
 _sig: str | None = None
 
 

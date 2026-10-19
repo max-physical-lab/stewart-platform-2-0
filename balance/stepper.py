@@ -23,13 +23,13 @@ import numpy as np
 from numba import types
 
 from . import canbank as CB
-from . import drive, gate, jitcache
+from . import drive, gate, hit, jitcache
 from . import kernel as K
 from .drive import RX_DEPTH
 from .gate import Gate
 from .mjlib import LIBMUJOCO
 
-jitcache.fresh(__file__, K.__file__, drive.__file__, CB.__file__, gate.__file__)  # compiled in: their code, constants
+jitcache.fresh(__file__, K.__file__, drive.__file__, CB.__file__, gate.__file__, hit.__file__)  # compiled in: their code, constants
 
 
 llvm.load_library_permanently(LIBMUJOCO)  # its symbols by name: a cached kernel links to them again
@@ -41,6 +41,10 @@ _mj_applyFT = types.ExternalFunction("mj_applyFT", types.void(_ptr, _ptr, _ptr, 
 RATIO, J0, EFF, DRAG_K, DETENT, DETENTS, FRICTION, OMEGA_C, DT, Q0 = range(10)
 # H (ints): has a ball (drag), its dof, its body, the plate body, then a_adr, a_dof
 BALL, DOF, BODY, PLATE, ADR = range(5)
+# B (the ball's floats): air's k_d, k_m, mass, gravity z, CONTACT_W, ζ, τ, τ's v, the machine's box (R, z_lo, z_hi, table)
+KD, KM, MASS, GZ, W0, ZETA, TAU, TAU_V, BOX = range(9)
+# HB (the ball's ints): its qpos address, its geom
+QADR, GEOM = range(2)
 # L (limits): run step s only if t_s < PRE, t_s <= END, t_{s+1} < POST, READY > t_{s+1} + 1e-12 and
 # t_s < WAKE (the firmware's); F5s due off the buses are delivered here when nothing else of the
 # firmware's is (no reply AMIN + NO_REPLY late, no host silent since USB_T for USB_FAULT: NaN none),
@@ -88,7 +92,7 @@ def _deliver(bf, bk, bi, bs, F, I, rxf, rxi, L, t):
 
 
 @numba.njit(nogil=True, cache=True)
-def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, G, H, push, wrench, F, I, rxf, rxi, qf, qi, P,
+def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, solref, tstep, G, H, B, HB, hits, fb, push, wrench, F, I, rxf, rxi, qf, qi, P,
           bf, bk, bi, bs, alpha, load, passive, L, C, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr,
           gj, gv, jt, ja, qprev, dist, acc, gstate, due, turn, shift, Dg, stats):
     """Plant steps from C[S] (C[S] advanced past each): -> steps done; C[RESUME] ≥ 0 when a
@@ -124,11 +128,15 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, G, H, push, wrench, F, I, rx
                               - G[FRICTION] * math.tanh(om / G[OMEGA_C]))
         for i in range(n):
             ctrl[i] = G[J0] * alpha[i]
-        if H[BALL]:
-            o, b = H[DOF], H[BODY]
-            v0, v1, v2 = qvel[o], qvel[o + 1], qvel[o + 2]
-            c = -G[DRAG_K] * math.sqrt(v0 * v0 + v1 * v1 + v2 * v2)
-            xfrc[b, 0], xfrc[b, 1], xfrc[b, 2] = c * v0 + push[0], c * v1 + push[1], c * v2 + push[2]
+        k = 1
+        if H[BALL]:  # balance/hit.py: the contact spring for this approach, sub-steps near the machine, the air
+            o, b, a = H[DOF], H[BODY], HB[QADR]
+            hit.latch(hits, qvel, o, solref, HB[GEOM], B[W0], B[ZETA], B[TAU], B[TAU_V])
+            if hit.near(qpos, qvel, o, a, G[DT], B[BOX:]):
+                k = hit.subs(hits[0], G[DT])
+            fb[3], fb[4], fb[5] = qvel[o], qvel[o + 1], qvel[o + 2]
+            hit.air(qpos, qvel, o, a, B[KD], B[KM], push, fb)
+            xfrc[b, 0], xfrc[b, 1], xfrc[b, 2] = fb[0], fb[1], fb[2]
         qfrc[:] = 0.0
         if wrench[0] != 0 or wrench[1] != 0 or wrench[2] != 0 or wrench[3] != 0 or wrench[4] != 0 or wrench[5] != 0:
             _mj_applyFT(m, d, wrench.ctypes.data, wrench.ctypes.data + 24, xpos.ctypes.data + 24 * H[PLATE],
@@ -136,10 +144,20 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, G, H, push, wrench, F, I, rx
         if anyp:
             for i in range(n):
                 qfrc[H[ADR + n + i]] += passive[i] * G[RATIO] / G[EFF]
-        if gated:  # the declared pairs that cannot touch at this qpos skip the narrowphase (balance/gate.py)
-            gate.update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt, ja, qprev,
-                        dist, acc, gstate, due, turn, shift, Dg, stats)
-        _mj_step(m, d)
+        if k > 1:
+            tstep[0] = G[DT] / k
+        for j in range(k):
+            if j:  # the drives' torque held, the air anew
+                hit.air(qpos, qvel, H[DOF], HB[QADR], B[KD], B[KM], push, fb[6:])
+                xfrc[H[BODY], 0], xfrc[H[BODY], 1], xfrc[H[BODY], 2] = fb[6], fb[7], fb[8]
+            if gated:  # the declared pairs that cannot touch at this qpos skip the narrowphase (balance/gate.py)
+                gate.update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt, ja, qprev,
+                            dist, acc, gstate, due, turn, shift, Dg, stats)
+            _mj_step(m, d)
+        if k > 1:
+            tstep[0] = G[DT]
+        if H[BALL]:
+            hits[1] = 1.0 if hit.touched(fb[3:6], qvel, H[DOF], fb, B[MASS], B[GZ], G[DT]) else 0.0
         C[S] = s + 1
         done += 1
         if C[RESUME] >= 0:  # this step ran a callback: back to the caller
@@ -149,6 +167,20 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, G, H, push, wrench, F, I, rx
 
 
 BIG = 2 ** 62
+
+
+def timestep(m: mujoco.MjModel) -> np.ndarray:
+    """A (1,) float64 view of m.opt.timestep in the model's own memory (the kernel's sub-steps set it),
+    found by a sentinel written to it."""
+    import ctypes  # noqa: PLC0415
+
+    dt, mark = m.opt.timestep, 0.123456789012345e-3
+    m.opt.timestep = mark
+    at = bytes((ctypes.c_char * 4096).from_address(m._address)).find(np.float64(mark).tobytes())
+    m.opt.timestep = dt
+    if at < 0 or at % 8:
+        raise RuntimeError("m.opt.timestep not found in the model's memory")
+    return np.ctypeslib.as_array((ctypes.c_double * 1).from_address(m._address + at))
 
 
 class Stepper:
@@ -166,6 +198,8 @@ class Stepper:
                            m.opt.timestep, *plant.q0], float)
         self.H = np.array([bool(drag), drag.dof if drag else 0, drag.body if drag else 0, plant._plate,
                            *plant.a_adr, *plant.a_dof], np.int64)
+        self.B, self.HB = plant.ball_consts()
+        self.fb = np.zeros(9)  # the air's force (0:3), the ball's velocity before the step (3:6), a sub-step's air (6:9)
         self.passive = np.zeros(n)
         self.L, self.C = np.full(10, np.inf), np.array([0, 0, BIG, -1, 0], np.int64)
         self.L[[AMIN, USB_T]] = np.nan
@@ -180,7 +214,7 @@ class Stepper:
             self.gate.m, self.gate.d = m, d
         self._gate = (True, *self.gate.arrays()) if self.gate else (False, *Gate.none())
         self.md = (m._address, d._address)
-        self.views = (d.qpos, d.qvel, d.ctrl, d.qfrc_applied, d.xfrc_applied, d.xpos)
+        self.views = (d.qpos, d.qvel, d.ctrl, d.qfrc_applied, d.xfrc_applied, d.xpos, m.geom_solref, timestep(m))
 
     def __getstate__(self) -> dict:
         return {**self.__dict__, "md": None, "views": None, "_gate": None}  # this process's pointers: _bind
@@ -207,7 +241,7 @@ class Stepper:
         w = getattr(b, "wires", None)
         buses = self.no_buses if w is None or fw is None else (w.f, w.k, w.i, w.s)
         while True:
-            steps(*self.md, *self.views, self.G, self.H, p.push, p.wrench, b.F, b.I, b.rxf, b.rxi, b.qf, b.qi, b.P,
+            steps(*self.md, *self.views, self.G, self.H, self.B, self.HB, p.hits, self.fb, p.push, p.wrench, b.F, b.I, b.rxf, b.rxi, b.qf, b.qi, b.P,
                   *buses, p.alpha, p.load, self.passive, L, C, *self._gate)
             i = int(C[RESUME])
             if i < 0:

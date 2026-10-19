@@ -40,7 +40,8 @@ import mujoco
 import numpy as np
 
 from .ball import BALLS, Ball, Drag, add_ball
-from .ballworld import BallWorld, lowest
+from .ballworld import BallWorld, add_world, place_table
+from .hit import latch, near, subs, touched
 from .control import pivot
 from .kin import pose_of
 from .params import DETENT, DETENTS, FRICTION, OMEGA_C, drive
@@ -93,7 +94,9 @@ class Plant(BallWorld):
         self.ball = BALLS[ball] if isinstance(ball, str) else ball
         if self.ball:
             add_ball(spec, self.ball)
+            add_world(spec)  # the parts and the table it can hit
         self.m = spec.compile()
+        self.table = place_table(self.m)  # before any MjData: it computes the world's geoms once
         self.d, self.n = mujoco.MjData(self.m), self.m.nu
         self._dt, self._plate = self.m.opt.timestep, self.m.body("plate").id
         self._drag = Drag(self.m, self.ball) if self.ball else None
@@ -103,7 +106,7 @@ class Plant(BallWorld):
         self.rig, self.center = rig, np.asarray(rig["platform"]["center"], float)
         plate = self.m.geom("plate")
         self.plate_top = (plate.pos[2] + plate.size[1]) / MM  # mm above the plate body origin
-        self.table = lowest(self.m)  # m (world z): the table the machine stands on
+        self._ball_world()  # the table, the ball's contact state and constants (balance/ballworld.py)
         self._envelope = envelope  # home.balance | None: checked when tilt_cap is read
         td = [None] * self.n if td is None else td
         abs0 = np.zeros(self.n) if abs0 is None else abs0
@@ -194,15 +197,29 @@ class Plant(BallWorld):
                 passive = np.zeros(self.n) if passive is None else passive
                 passive[i] = -DETENT * math.sin(DETENTS * (th + dv.abs0)) - FRICTION * math.tanh(om / OMEGA_C)
         d.ctrl[:] = self.j0 * self.alpha
-        if self._drag:
-            self._drag(d, self.push)
+        k, dg = 1, self._drag  # balance/hit.py, as the kernel: the contact spring, sub-steps, the air
+        if dg:
+            B, HB = self._ball_b
+            latch(self.hits, d.qvel, dg.dof, self.m.geom_solref, HB[1], *B[4:8])
+            if near(d.qpos, d.qvel, dg.dof, dg.adr, self._dt, B[8:]):
+                k = subs(self.hits[0], self._dt)
+            vb, f = d.qvel[dg.dof:dg.dof + 3].copy(), dg(d, self.push).copy()
         d.qfrc_applied[:] = 0
         if self.wrench.any():
             mujoco.mj_applyFT(self.m, d, self.wrench[:3], self.wrench[3:], d.xpos[self._plate], self._plate,
                               d.qfrc_applied)
         if passive is not None:
             d.qfrc_applied[self.a_dof] += passive * N / self.drive["efficiency"]
-        mujoco.mj_step(self.m, d)
+        if k > 1:
+            self.m.opt.timestep = self._dt / k
+        for j in range(k):
+            if j:
+                dg(d, self.push)
+            mujoco.mj_step(self.m, d)
+        if k > 1:
+            self.m.opt.timestep = self._dt
+        if dg:
+            self.hits[1] = 1.0 if touched(vb, d.qvel, dg.dof, f, B[2], B[3], self._dt) else 0.0
         self.s += 1
         self.synced = False
 
