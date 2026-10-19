@@ -1,6 +1,6 @@
 // What the camera under the cover (rig.json `camera`, twin/camera.py) sees,
 // redrawn whenever the model moves: the picture of the user's pages' camera
-// windows (the replay page's floating one, eyecam.js; the control page's
+// windows (the replay page's floating one, replay/eyecam.js; the control page's
 // Camera panel, panels/camera.js). A pinhole at the spec FOV on the 4:3
 // sensor; the acrylic's refraction is not rendered (rig.json
 // camera.home_plate_top has its effect). Only the machine itself is in the

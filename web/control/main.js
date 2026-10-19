@@ -20,7 +20,7 @@
 // (bar.js): controls (light cards: Power, Target, Script, Collision,
 // Pitcher, Disturb), instruments (dark panels: Now, Pose · Cranks, Drives, Tracking,
 // Ball, Camera); every time chart reads one feed (chart/timechart.js).
-import { makeBall } from '../ball.js';
+import { makeBall } from '../shared/ball.js';
 import { makeBar } from './bar.js';
 import { frameIn, orbit } from './camera.js';
 import { makeCatch } from './catch/view.js';
@@ -29,11 +29,12 @@ import { makeDisturb } from './disturb/view.js';
 import { attachDrag } from './drag.js';
 import { settler } from './dragmath.js';
 import { makeGhost } from './ghost.js';
-import { ask } from '../inspect.js';
+import { ask } from '../shared/inspect.js';
 import { inspectPanel } from './inspect.js';
 import { fail } from './loader.js';
 import { movePanel } from './move.js';
 import { pauseControl } from './pause.js';
+import { reloadPrompt } from './rebuilt.js';
 import { MODES, PLAN } from './plan.js';
 import { cameraPanel } from './panels/camera.js';
 import { drivesPanel, trackingPanel } from './panels/drives.js';
@@ -181,7 +182,8 @@ function build(app, link, first) {
     onRate: (k) => link.sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button,
   });
-  document.body.append(pause.badge);
+  const reload = reloadPrompt();
+  document.body.append(pause.badge, reload.root);
   viewCube(app.v, camera); // bottom right
   desk.ready();
   let refit = () => {};
@@ -191,6 +193,7 @@ function build(app, link, first) {
   return {
     hello(m) { // every (re)connect: the session may be new, or another page's
       h = m;
+      reload.hello(m.build);
       setWords(m);
       bar.retitle('stream', `manual: sliders streamed live (${words.f5Hz} Hz)`);
       lead.hello(m.you);

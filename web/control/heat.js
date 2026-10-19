@@ -9,7 +9,7 @@
 // parts at the target pose, i.e. on the ghost; nothing of the model or the
 // ghost is changed. A part hidden on the model (the Show card) hides its heat
 // too (sync).
-import { ask } from '../inspect.js';
+import { ask } from '../shared/inspect.js';
 
 const FADE = 4; // mm: the heat fades out at this clearance (and as deep inside)
 /** @type {[number, string][]} */

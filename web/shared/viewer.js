@@ -17,7 +17,7 @@
 // passes added so far (batch.js sync: what every view draws).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createStage } from './look/stage.js';
+import { createStage } from '../look/stage.js';
 
 // the interactive page (coalesce) redraws shadows at most every SHADOW_MS while the
 // model moves: every other frame at 60 Hz (the shadow trails the model by at

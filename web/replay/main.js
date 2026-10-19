@@ -6,10 +6,10 @@
 // saw. The machine and the ghost are drawn from the joints the run recorded
 // (host/record.py: no IK in the page).
 // ?run=<name> opens that run.
-import { boot } from '../boot.js';
-import { makeBall } from '../ball.js';
+import { boot } from '../shared/boot.js';
+import { makeBall } from '../shared/ball.js';
 import { centerBetweenDocks, orbit } from '../control/camera.js';
-import { eyeCam } from '../control/eyecam.js';
+import { eyeCam } from './eyecam.js';
 import { makeGhost } from '../control/ghost.js';
 import { num } from '../control/readout.js';
 import { button, buttons, card, checkbox, el, note, select, slider } from '../control/ui.js';
