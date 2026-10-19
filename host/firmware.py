@@ -46,7 +46,7 @@ from balance.servo import F5_RPM_MAX
 from .fwboot import STEPS, Boot
 from .fwpower import Power
 from .fwreads import NO_REPLY, Reads
-from .fwsend import PATTERN, TICK, Send
+from .fwsend import PATTERN, QUANT, TICK, Send
 USB_FAULT = 0.25  # s without a host frame while on
 REST = 0.02  # rad/s of crank: at rest, for a release
 SETTLE = 0.05  # s after an F3 before its effect is checked
@@ -71,7 +71,7 @@ class G474(Boot, Reads, Power, Send):
     REST, SETTLE, CLEAR_WAIT = REST, SETTLE, CLEAR_WAIT
 
     def __init__(self, plant, cal: Calibration | None, speed: float, acc: int, read_hz: float, origin=None,
-                 tim=(TICK, 0.0), delivery: str = "locked", shape=None, pattern: int = PATTERN, quant=None):
+                 tim=(TICK, 0.0), delivery: str = "locked", shape=None, pattern: int = PATTERN, quant=QUANT):
         """`cal` None: the drives are already on, zeroed at pose 0, their origin
         `origin` (crank rad; the encoder zero error's negative): a booted machine.
         Else a cold one: it knows nothing of the plant but `cal` (what the
