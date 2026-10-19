@@ -13,6 +13,8 @@ import numba
 
 from source.jitcache import fresh
 
+from .kinkernel import fma
+
 fresh(__file__)
 
 
@@ -64,18 +66,70 @@ def project(p, eye, cover_n, cover_t, plate_n, plate_t, idx, idx2, iters, dirv, 
     return out
 
 
-@numba.njit(cache=True)
-def diameter(p, eye, cover_n, cover_t, plate_n, plate_t, idx, idx2, dirv, right, up, w2, h2, f, px0, px1, radius, strided):
-    """Camera.diameter: the ray of pixel (px0, px1) (`ray_of`), the distance past the shifted eye, the
-    outline's minor axis (px)."""
+@numba.njit(inline="always")
+def _ray(px0, px1, dirv, right, up, w2, h2, f):
+    """Camera.ray_of: the unit ray of pixel (px0, px1)."""
     a, b = px0 - w2, px1 - h2
     v0, v1, v2 = (dirv[0] + (a * right[0] - b * up[0]) / f, dirv[1] + (a * right[1] - b * up[1]) / f,
                   dirv[2] + (a * right[2] - b * up[2]) / f)
     m = math.sqrt(_dot(v0, v1, v2, v0, v1, v2))
-    d0, d1, d2 = v0 / m, v1 / m, v2 / m
+    return v0 / m, v1 / m, v2 / m
+
+
+@numba.njit(inline="always")
+def _shifted(d0, d1, d2, eye, cover_n, cover_t, plate_n, plate_t, idx, idx2, strided):
+    """eye + Camera._shift(d, R): a point on the ray past both slabs."""
+    a0, a1, a2 = _slab(d0, d1, d2, cover_n[0], cover_n[1], cover_n[2], cover_t, idx, idx2, False)
+    b0, b1, b2 = _slab(d0, d1, d2, plate_n[0], plate_n[1], plate_n[2], plate_t, idx, idx2, strided)
+    return eye[0] + (a0 + b0), eye[1] + (a1 + b1), eye[2] + (a2 + b2)
+
+
+@numba.njit(inline="always")
+def _rt(R, i, w0, w1, w2, c):
+    """(R.T @ w)[i]: numpy's dgemv on a C-ordered R (R.T transposed: an fma chain), a plain row sum on an
+    F-ordered one (measured, 4000 rotations each)."""
+    if c:
+        return fma(R[2, i], w2, fma(R[1, i], w1, R[0, i] * w0))
+    return R[0, i] * w0 + R[1, i] * w1 + R[2, i] * w2
+
+
+@numba.njit(cache=True)
+def diameter(p, eye, cover_n, cover_t, plate_n, plate_t, idx, idx2, dirv, right, up, w2, h2, f, px0, px1, radius, strided):
+    """Camera.diameter: the ray of pixel (px0, px1) (`ray_of`), the distance past the shifted eye, the
+    outline's minor axis (px)."""
+    d0, d1, d2 = _ray(px0, px1, dirv, right, up, w2, h2, f)
     a0, a1, a2 = _slab(d0, d1, d2, cover_n[0], cover_n[1], cover_n[2], cover_t, idx, idx2, False)
     b0, b1, b2 = _slab(d0, d1, d2, plate_n[0], plate_n[1], plate_n[2], plate_t, idx, idx2, strided)
     q0, q1, q2 = p[0] - eye[0] - (a0 + b0), p[1] - eye[1] - (a1 + b1), p[2] - eye[2] - (a2 + b2)
     dist = math.sqrt(_dot(q0, q1, q2, q0, q1, q2))
     sa, c = min(radius / dist, 1.0), _dot(d0, d1, d2, dirv[0], dirv[1], dirv[2])
     return 2 * f * sa / math.sqrt(c * c - sa * sa)
+
+
+@numba.njit(cache=True)
+def point(eye, cover_n, cover_t, plate_n, plate_t, idx, idx2, dirv, right, up, w2, h2, f, px0, px1, diam, radius,
+          strided, out):
+    """Camera.point: the ball's center (world mm) from its pixel and apparent diameter."""
+    d0, d1, d2 = _ray(px0, px1, dirv, right, up, w2, h2, f)
+    q0, q1, q2 = _shifted(d0, d1, d2, eye, cover_n, cover_t, plate_n, plate_t, idx, idx2, strided)
+    k, c = diam / (2 * f), _dot(d0, d1, d2, dirv[0], dirv[1], dirv[2])
+    dist = radius * math.sqrt(1 + k * k) / (k * c)  # Camera.distance
+    out[0], out[1], out[2] = q0 + dist * d0, q1 + dist * d1, q2 + dist * d2
+    return out
+
+
+@numba.njit(cache=True)
+def backproject(R, x, height, eye, cover_n, cover_t, plate_t, idx, idx2, dirv, right, up, w2, h2, f, px0, px1,
+                plate_top, c, out):
+    """Camera.backproject: where pixel (px0, px1)'s ray meets the plane `height` above the plate top (plate
+    frame, mm); `c`: R is C-ordered (its normal column strided, R.T @ by dgemv)."""
+    d0, d1, d2 = _ray(px0, px1, dirv, right, up, w2, h2, f)
+    plate_n = R[:, 2]
+    q0, q1, q2 = _shifted(d0, d1, d2, eye, cover_n, cover_t, plate_n, plate_t, idx, idx2, c)
+    n0, n1, n2 = R[0, 2], R[1, 2], R[2, 2]
+    e0, e1, e2 = q0 - x[0], q1 - x[1], q2 - x[2]
+    num = plate_top + height - (_dot_s(n0, n1, n2, e0, e1, e2) if c else _dot(n0, n1, n2, e0, e1, e2))
+    lam = num / (_dot_s(n0, n1, n2, d0, d1, d2) if c else _dot(n0, n1, n2, d0, d1, d2))
+    w0, w1, w2_ = (q0 + lam * d0) - x[0], (q1 + lam * d1) - x[1], (q2 + lam * d2) - x[2]
+    out[0], out[1], out[2] = _rt(R, 0, w0, w1, w2_, c), _rt(R, 1, w0, w1, w2_, c), _rt(R, 2, w0, w1, w2_, c)
+    return out
