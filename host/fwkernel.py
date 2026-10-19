@@ -30,7 +30,8 @@ from balance import fwread
 from .fwplay import HOLD, QUAD, REPLY_C, RISE, STALE
 
 VIEWS = ("slot_t", "send_at", "reply_win", "slot_k", "skips", "gaps", "read_at", "asked", "read_slot", "q", "qd",
-         "t_read", "c", "asks", "epoch", "misses", "slips", "fitv", "_target", "rot", "quiet")
+         "t_read", "c", "asks", "epoch", "misses", "slips", "fitv", "_target", "rot", "quiet", "enabled",
+         "tripped", "suspect", "k_en")
 
 
 class Kernel(FwBase):
@@ -55,6 +56,7 @@ class Kernel(FwBase):
         KF[S.REPLY_C] = REPLY_C
         self.DI[:, S.WANT] = -1
         self.LG = np.zeros((0, 5))
+        self.FB = np.zeros((n, 3), bool)  # the flags as last read (balance/fwread.py flag)
         self.scratch = (np.empty_like(self.DF), np.empty_like(self.DI), np.empty((nb, 3)))  # `ready`'s copies (bs: nb × 3)
         self._tstep = np.array([self.p.m.opt.timestep])  # the plant step (its sub-steps restore it)
         self._views()
@@ -69,7 +71,8 @@ class Kernel(FwBase):
         self.asks, self.epoch, self.misses, self.slips, self.fitv = (DI[:, j] for j in (S.ASKS, S.EPOCH, S.MISSES,
                                                                                          S.SLIPS, S.FITV))
         self._target = DF[:, S.TARGET]  # the F5 targets in force (host/fwsend.py target; the USB link's: balance/usblink.py)
-        self.rot, self.quiet = DI[:, S.ROT], DF[:, S.QUIET]  # the read rotation, no read before (host/firmware.py)
+        self.rot, self.quiet, self.k_en = DI[:, S.ROT], DF[:, S.QUIET], DI[:, S.K_EN]  # (host/firmware.py)
+        self.enabled, self.tripped, self.suspect = (self.FB[:, j] for j in (S.F_EN, S.F_TRIP, S.F_SUSPECT))
 
     def __getstate__(self) -> dict:
         return {k: v for k, v in self.__dict__.items() if k not in VIEWS}  # views pickle as copies: made again
