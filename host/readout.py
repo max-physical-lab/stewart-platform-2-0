@@ -21,9 +21,10 @@ class Readout:
     def read(self) -> tuple[np.ndarray, np.ndarray | None]:
         """(pose [mm, deg], the ball's xy in the plate frame [mm] — None: no ball on the plate) now."""
         p = self.plant
-        b = p.view().body("plate")
+        rd = p.view()
+        b = rd.body("plate")
         R, x = b.xmat.reshape(3, 3), b.xpos
         pose = pose_of(R, x / MM - p.center)
         if not p.placed or self.ball is None:
             return pose, None
-        return pose, (R.T @ (p.d.qpos[self.ball:self.ball + 3] - x) / MM)[:2]
+        return pose, (R.T @ (rd.qpos[self.ball:self.ball + 3] - x) / MM)[:2]
