@@ -7,31 +7,23 @@
 // a side throw followed in the air beyond the edge; the trail's window.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { arcPoints } from '../web/control/catch/aim.js';
+import * as THREE from 'three';
+import { arcPoints, makeAim } from '../web/control/catch/aim.js';
 import { clampDisc, randomDrop } from '../web/control/catch/pitcher.js';
 import { catchStatus } from '../web/control/catch/status.js';
-import { makeTracker, onPlate, plateRotation } from '../web/control/catch/track.js';
+import { rotationOf } from '../web/kin/math.js';
+import { makeTracker, onPlate } from '../web/control/catch/track.js';
 import { stale } from '../web/control/catch/trail.js';
 import { BY, ENVELOPES, PRESETS, RANGE, command, fromLog, randomShot, toLog } from '../web/control/catch/throwspec.js';
 
 const DEG = Math.PI / 180;
 const C = [0, 0, 148.568], TOP = 43, R = 21.35;
 const close = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol, `${a} vs ${b}`);
-const mul = (A, B) => [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => A[3 * i] * B[j] + A[3 * i + 1] * B[3 + j] + A[3 * i + 2] * B[6 + j]));
-const rx = (a) => [1, 0, 0, 0, Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a)];
-const ry = (a) => [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)];
-const rz = (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1];
 // a plate-frame point (x, y, height above the top of the ball's bottom) in the world at `pose`
 const world = (pose, [x, y, h]) => {
-  const M = plateRotation(pose), l = [x, y, TOP + R + h];
+  const M = rotationOf(pose), l = [x, y, TOP + R + h];
   return [0, 1, 2].map((i) => C[i] + pose[i] + M[3 * i] * l[0] + M[3 * i + 1] * l[1] + M[3 * i + 2] * l[2]);
 };
-
-test('plateRotation is Rz(yaw)·Ry(pitch)·Rx(roll)', () => {
-  const [r, p, y] = [7, -11, 23];
-  const want = mul(rz(y * DEG), mul(ry(p * DEG), rx(r * DEG)));
-  plateRotation([0, 0, 0, r, p, y]).forEach((v, k) => close(v, want[k], 1e-12));
-});
 
 test('onPlate: at home, rolled by hand, and anywhere back to where it was put', () => {
   const home = onPlate([10, -20, C[2] + TOP + R + 5], [0, 0, 0, 0, 0, 0], C, TOP, R);
@@ -153,6 +145,25 @@ test('clampDisc: inside unchanged; the moved axis gives way', () => {
 test('arcPoints: the host rows [t, x, y, z] as the line points, flat', () => {
   assert.deepEqual([...arcPoints([[0, 1, 2, 3], [0.01, 4, 5, 6]])], [1, 2, 3, 4, 5, 6]);
   assert.equal(arcPoints(Array.from({ length: 3000 }, (_, i) => [i, 0, 0, 0])).length, 3 * 2048);
+});
+
+test("aim: the host's world points are drawn as they are, so Balance about home (z 30) puts the ring on the plate", () => {
+  const was = [globalThis.getComputedStyle, globalThis.document];
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  globalThis.document = { documentElement: {} };
+  try {
+    const scene = new THREE.Scene();
+    const aim = makeAim({ v: { THREE, scene, stage: { watchTheme() {} }, render() {} } });
+    const r = 10, top = 30 + 43; // the plate's top at home z 30 with the plant's plateTop 43 (mm, world)
+    const landing = { t: 0.4, xy: [12, -3], p: [12, -3, top + r], onPlate: true };
+    aim.show({ p: [0, 0, 300], arc: [[0, 0, 0, 300], [0.4, 12, -3, top + r]], landing }, r);
+    const [ball, ring] = scene.getObjectByName('catch-aim').children;
+    assert.deepEqual(ball.position.toArray(), [0, 0, 300]);
+    close(ring.position.z, top + 0.4); // the ball's bottom there + 0.4: not 30 mm low, inside the plate
+    assert.deepEqual(ring.position.toArray().slice(0, 2), [12, -3]);
+  } finally {
+    [globalThis.getComputedStyle, globalThis.document] = was;
+  }
 });
 
 test('command: the aimed form host/pitch.py takes, one launch setter, backspin lifting', () => {

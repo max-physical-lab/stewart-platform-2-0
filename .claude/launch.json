@@ -3,15 +3,8 @@
   "configurations": [
     {
       "name": "twin",
-      "runtimeExecutable": "uv",
-      "runtimeArgs": [
-        "run",
-        "--directory",
-        "/Users/chenliangyu/project/stewart-platform-2-0",
-        "python",
-        "-m",
-        "host.server"
-      ],
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "exec uv run python -m host.server ${PORT:-8710}"],
       "port": 8710
     },
     {
@@ -21,11 +14,7 @@
     {
       "name": "twin-felix-ref",
       "runtimeExecutable": "sh",
-      "runtimeArgs": [
-        "/Users/chenliangyu/project/stewart-platform-2-0/tools/felix-serve.sh",
-        "HEAD",
-        "8731"
-      ],
+      "runtimeArgs": ["-c", "exec sh tools/felix-serve.sh HEAD ${PORT:-8731}"],
       "port": 8731
     }
   ]

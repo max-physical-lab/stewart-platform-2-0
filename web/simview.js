@@ -39,11 +39,10 @@ export function attachSim(viewer, kin, status) {
     pending = null;
   }
 
-  // onFrame(frame, res) after each shown frame.
-  function play(res, { playback = 0.25, loop = false, onFrame = null } = {}) {
+  function play(res, { playback = 0.25, loop = false } = {}) {
     stop();
     const F = res.frames, T = F[F.length - 1].t - F[0].t;
-    if (!(T > 0)) { show(F[0], res); onFrame?.(F[0], res); viewer.flush(); return Promise.resolve(); } // one frame
+    if (!(T > 0)) { show(F[0], res); viewer.flush(); return Promise.resolve(); } // one frame
     const at = (t) => F[Math.min(F.length - 1, Math.round(t * res.fps))];
     return new Promise((done) => {
       pending = done;
@@ -52,12 +51,11 @@ export function attachSim(viewer, kin, status) {
         let t = ((performance.now() - start) / 1000) * playback;
         if (t > T) {
           if (pending === done) { pending = null; done(); }
-          if (!loop) { show(F[F.length - 1], res); onFrame?.(F[F.length - 1], res); viewer.flush(); return; }
+          if (!loop) { show(F[F.length - 1], res); viewer.flush(); return; }
           t %= T;
         }
         const f = at(t);
         show(f, res);
-        onFrame?.(f, res);
         viewer.flush(); // in this frame (a coalesced render would wait for the next)
         raf = requestAnimationFrame(frame);
       };
@@ -83,5 +81,5 @@ export function attachSim(viewer, kin, status) {
     return f;
   }
 
-  return { run, play, frame, stop };
+  return { run, frame, stop };
 }

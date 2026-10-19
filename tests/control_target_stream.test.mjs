@@ -96,6 +96,31 @@ test('paused: not sent, not told; a resume (retell) sends the target', async () 
   assert.deepEqual(w.streams, [P(20), P(20)]);
 });
 
+test('leads: the mode entered and the host\'s own target do not lead; the user\'s input does, until the host has it', async () => {
+  const w = await streaming();
+  assert.equal(w.T.leads(), false); // entered: nothing to tell
+  w.T.input(P(20), { sure: true });
+  assert.equal(w.T.leads(), true); // told at once (streams) — and still the newest input the host does not have in hostN
+  w.T.input(P(30), { adopted: true }); // the host's own target
+  assert.equal(w.T.leads(), false);
+  w.T.streaming(false);
+  w.T.input(P(40), { sure: true });
+  assert.equal(w.T.leads(), false); // not in Stream
+});
+
+test('a rebuilt machine (retell): a leading page tells its target again, one that does not leads nothing', async () => {
+  const w = await streaming();
+  w.T.input(P(20), { sure: true });
+  assert.deepEqual(w.streams, [P(20)]);
+  assert.ok(w.T.leads());
+  w.T.retell(); // the host's machine is new: the target it was told is gone
+  assert.deepEqual(w.streams, [P(20), P(20)]);
+  w.T.input(P(30), { adopted: true });
+  assert.equal(w.T.leads(), false);
+  w.T.retell();
+  assert.deepEqual(w.streams, [P(20), P(20)]); // the host's own target is what the sliders took: nothing to tell
+});
+
 test("the mode entered on the host's target: a sure input refused goes back to it as the host's, streamed", async () => {
   const w = await streaming();
   w.T.input(P(10), { adopted: true });

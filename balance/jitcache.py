@@ -1,16 +1,71 @@
 """`warm()`: every plant kernel compiled (or read from the cache) now, not at a
-first plant step somewhere later. The cache's freshness is source/jitcache.py's."""
+first plant step somewhere later. The cache's freshness is source/jitcache.py's;
+`ensure()` warms only when warm() never ran on these sources on this machine
+(the cache is shared by every checkout: source/jitdir.py), one process at a time."""
 
 from __future__ import annotations
+
+import fcntl
+import json
+import sys
+from pathlib import Path
+
+
+def _key() -> str:
+    """Every source the plant imports, hashed (a kernel's own key covers a subset), and the Python."""
+    from source.closure import fingerprint, imports  # noqa: PLC0415 — stdlib only: no numba for a check
+
+    return f"py{sys.version_info[0]}{sys.version_info[1]}-{fingerprint(sorted(imports(['balance/plant.py'])))}"
+
+
+def _stamp() -> Path:
+    from source.jitdir import stamp  # noqa: PLC0415
+
+    return stamp("plant", _key())
+
+
+def compiled() -> bool:
+    """warm() ran on these sources and every kernel directory it filled is still there (gc)."""
+    s = _stamp()
+    try:
+        dirs = json.loads(s.read_text())
+    except (OSError, ValueError):
+        return False
+    if not all(any(Path(d).glob("*.nbi")) for d in dirs):
+        return False
+    s.touch()  # in use: gc keeps it as long as the kernels
+    return True
 
 
 def warm() -> None:
     """A plant's kernels compiled into the cache: a fresh checkout's first step otherwise pays
-    numba's compile (~8 s on a quiet laptop, a minute on a loaded felix) wherever it falls."""
+    numba's compile (~8 s on a quiet laptop, a minute on a loaded felix) wherever it falls.
+    Stamped (with the kernel directories) only if no source moved while it ran."""
     import numpy as np  # noqa: PLC0415 — numpy and the plant only for this
 
+    from source import jitcache  # noqa: PLC0415
+    from source.closure import imports, relative  # noqa: PLC0415
+    from source.jitdir import kernels  # noqa: PLC0415
+
+    s = _stamp()
     from .plant import Plant  # noqa: PLC0415 — the plant's modules import this one
     p = Plant("golf")
     p.f5(np.zeros(p.n), 3000, 0)  # a lumped command: the bank's queue
     p.step()  # balance/stepper.py steps, with the gate's update and the drives
     p.bank.step(p.t, np.zeros(p.n), np.zeros(p.n))  # the drives alone (a callback's resume)
+    closure = imports(["balance/plant.py"])
+    keys = {f: k for f, k in jitcache._KEYS.items() if relative(f) in closure}
+    if None in keys.values() or _stamp() != s:  # private kernels, or the sources moved meanwhile
+        return
+    s.parent.mkdir(parents=True, exist_ok=True)
+    s.write_text(json.dumps(sorted(str(kernels(relative(f), k)) for f, k in keys.items())))
+
+
+def ensure() -> None:
+    """warm() unless compiled(): under a lock, so N processes starting cold compile once."""
+    s = _stamp()
+    s.parent.mkdir(parents=True, exist_ok=True)
+    with open(s.parent / "plant.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not compiled():
+            warm()
