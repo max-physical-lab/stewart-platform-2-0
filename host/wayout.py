@@ -55,8 +55,11 @@ def deficits(report: dict, margin: float) -> dict:
     """What keeps a pose out of the space at nominal geometry: {('pair', a, b): mm short
     of the margin (more than the margin: that much into each other), ('joint', leg,
     joint): deg past the range}."""
-    m = rims(report, margin)  # the report's distances are the meshes'
-    out = {k: m[k] - p["d"] for p in report["pairs"] if p["d"] < m[k := ("pair", p["a"], p["b"])]}
+    out = {}
+    for p in report["pairs"]:  # the report's distances are the meshes'
+        m = on_meshes(margin, p.get("slack"))
+        if p["d"] < m:
+            out[("pair", p["a"], p["b"])] = m - p["d"]
     out.update({("joint", j["leg"], j["joint"]): j["past"] for j in report["joints"]})
     return out
 

@@ -108,9 +108,12 @@ def load_collision(path: Path) -> dict:
         ids = [str(i) for i in z["ids"]]
     F = F.copy()
     F[R] = F[R][:, [0, 2, 1]]
-    return {pid: Mesh(V[voff[n]:voff[n + 1]], F[foff[n]:foff[n + 1]], S[foff[n]:foff[n + 1]],
-                      (cV[cvoff[n]:cvoff[n + 1]], cF[cfoff[n]:cfoff[n + 1]], float(eps[n])))
-            for n, pid in enumerate(ids)}
+    out = {}
+    for n, pid in enumerate(ids):
+        v, f, s = V[voff[n]:voff[n + 1]], F[foff[n]:foff[n + 1]], S[foff[n]:foff[n + 1]]
+        c = (cV[cvoff[n]:cvoff[n + 1]], cF[cfoff[n]:cfoff[n + 1]])
+        out[pid] = Mesh(v, f, s, (*c, float(eps[n])) if len(c[1]) else (v, f, 0.0))  # no certificate: itself
+    return out
 
 
 def mesh_key(assets: Path = ASSETS) -> str:
@@ -135,9 +138,15 @@ def read_scene(assets: Path = ASSETS, meshes: str | None = None) -> Scene:
     if meshes not in ("collision", "render"):
         raise ValueError(f"meshes: collision or render, not {meshes!r}")
     parts = load_glb(assets / "model.glb")  # the parts collision.npz does not hold (collide: false) are the page's
+    catalog = read("catalog.json")
     if meshes == "collision":
-        parts.update(load_collision(assets / "collision.npz"))
-    return Scene(parts, read("catalog.json"), read("rig.json"))
+        held = load_collision(assets / "collision.npz")
+        missing = {e["id"] for e in catalog["parts"] if e.get("collide", True) is not False} - set(held)
+        if missing:  # the page's meshes are coarser than SLACK_MAX: never decide a colliding part on them
+            raise ValueError(f"collision.npz lacks {len(missing)} colliding parts ({sorted(missing)[:3]}…): "
+                             "npm run build")
+        parts.update(held)
+    return Scene(parts, catalog, read("rig.json"))
 
 
 def load_scene(assets: Path = ASSETS, meshes: str | None = None) -> Scene:

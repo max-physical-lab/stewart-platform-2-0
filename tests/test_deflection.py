@@ -127,3 +127,20 @@ def test_the_stamp_hashes_the_meshing_code_it_imports():
     from source.closure import imports  # noqa: PLC0415
     from twin.tessellation import GENERATOR  # noqa: PLC0415
     assert set(GENERATOR) == {f for f in imports(["twin/deflection.py"]) if not f.startswith("source/")}
+
+
+def test_every_collision_point_lies_within_its_certificates_eps():
+    """space/drift.py's fast certificates run on each part's coarse mesh: a pass there must be a pass on
+    the collision mesh, so every collision point lies within eps (as space/scene.py loads it) of it —
+    sampled here inside the triangles, not at the nodes the build measured."""
+    from space.scene import load_collision  # noqa: PLC0415
+    from twin.deflection import covered  # noqa: PLC0415
+    rng, worst = np.random.default_rng(7), -np.inf
+    for m in load_collision(ASSETS / "collision.npz").values():
+        cV, cF, eps = m.cert
+        T = m.V[m.F[rng.integers(0, len(m.F), min(len(m.F), 4000))]]
+        u = rng.random((len(T), 2))
+        u = np.where(u.sum(1, keepdims=True) > 1, 1 - u, u)  # uniform on each triangle
+        Y = T[:, 0] + u[:, :1] * (T[:, 1] - T[:, 0]) + u[:, 1:] * (T[:, 2] - T[:, 0])
+        worst = max(worst, float((covered(cV, cF, np.concatenate([Y, (T[:, 0] + T[:, 1]) / 2]))[1] - eps).max()))
+    assert worst <= 0, f"a collision point {worst:.5f} mm past its certificate's eps"

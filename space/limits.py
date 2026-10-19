@@ -40,7 +40,7 @@ STEP, TOL = 2.0, 0.05  # deg: coarse march, then bisection to TOL
 
 
 def terms() -> dict:  # what a sweep reads beyond the geometry its signatures hash (source/provenance.py)
-    return {"zone": dict(collide.ZONE), "slack": collide.SLACK, "clear": collide.CLEAR, "step": STEP, "tol": TOL}
+    return {"zone": dict(collide.ZONE), "slack": collide.SLACK, "rule": collide.SLACK_RULE, "clear": collide.CLEAR, "step": STEP, "tol": TOL}
 
 
 def fnv(s: str) -> str:
@@ -64,8 +64,7 @@ def leg_signature(rig: dict) -> str:
 
 
 def slacked() -> list:
-    """[SLACK, collision.npz's key (space/scene.py mesh_key), how a pair's slack is set (collide.SLACK_RULE)] as
-    signatures hash them; [] at 0 (the JS's)."""
+    """[SLACK, collision.npz's key (scene.mesh_key), collide.SLACK_RULE] as signatures hash them; [] at 0 (JS's)."""
     return [collide.SLACK, mesh_key(), collide.SLACK_RULE] if collide.SLACK else []
 
 
@@ -186,7 +185,7 @@ def sweep_partners(C, platform, margin: float, log=lambda leg, r: None, which=la
             q0 = zero.leg_q[leg][j] / DEG
             if hit(q0):
                 raise RuntimeError(f"leg {leg} {name} partners are closer than {margin} mm at zero "
-                                   f"({collide.on_meshes(margin):g} on the meshes)")
+                                   f"(+ each pair's slack on the meshes, ≤ {collide.SLACK:g})")
             ids = set(rig["legs"][leg]["bodies"][rig["bodies"][partner_body(rig, j)]])
             J = rig["legs"][leg]["joints"][j]
             radius = farthest(np.concatenate([np.zeros((0, 3))] + [C.cad(p) for p in C.parts if p["id"] in ids]),

@@ -131,47 +131,34 @@ def meshed(solid, tol: float = COLLIDE, angle: float = ANGLE):
 
 
 def collision_mesh(solid, tol: float = COLLIDE) -> tuple:
-    """A solid's collision mesh (V, F, S, R: face_slack; the deflection it was tessellated at; the meshed copy),
-    its slack measured against a FINE tessellation; a part past SLACK_MAX
-    tessellated again at half the deflection (a B-spline face's true bulge
-    outruns the requested value)."""
+    """A solid's collision mesh (V, F, S, R: face_slack; the deflection it was tessellated at; the FINE
+    tessellation its slack was measured against); a part past SLACK_MAX tessellated again at half the
+    deflection (a B-spline face's true bulge outruns the requested value)."""
     fine = meshed(solid, FINE, FINE_ANGLE)
     while True:
-        shape = meshed(solid, tol)
-        V, F, S, R = face_slack(shape, fine)
+        V, F, S, R = face_slack(meshed(solid, tol), fine)
         if not len(S) or S.max() <= SLACK_MAX or tol / 2 < 2 * FINE:  # the samples stay finer than the mesh
-            return V, F, S, R, tol, shape
+            return V, F, S, R, tol, fine
         tol /= 2
 
 
-def certificate(solid, shape) -> tuple:
-    """The part's certificate mesh (V, F at CHORD: the probe's fast hulls and
-    trees, space/drift.py) and eps: how far the collision mesh (shape, meshed)
-    lies from it, measured as face_slack measures the true surface (each
-    collision node's distance to the nearest certificate triangle of its face,
-    + GAP: a collision triangle's points lie no farther than its farthest
-    node), a face the coarse mesh left bare against the whole part."""
+def certificate(solid, fine, dev: float) -> tuple:
+    """The part's certificate mesh (V, F at CHORD: the probe's fast hulls and trees, space/drift.py) and
+    eps: how far any point of the collision mesh lies from it — dev (how far the collision mesh lies from
+    the true surface: its largest slack, which is at least each curved face's recorded chord deviation)
+    plus the certificate's own slack, measured as the collision mesh's is (face_slack against the FINE
+    tessellation; a face the coarse mesh leaves bare, its true points against the whole part)."""
     coarse = meshed(solid, CHORD, ANGLE)
-    Vs, Fs, bare, base, eps = [], [], [], 0, 0.0
-    for f, g in zip(_faces(shape), _faces(coarse), strict=True):
-        fine, got = _nodes(f), _nodes(g)
-        has = fine is not None and len(fine[1])
-        if got is None or not len(got[1]):
-            if has:
-                bare.append(fine[0])
-            continue
-        X, T = got[0], got[1]
-        if has:
-            eps = max(eps, float(covered(X, T, fine[0])[1].max()))
-        Vs.append(X)
-        Fs.append(T + base)
-        base += len(X)
-    if not Vs:
-        return np.zeros((0, 3)), np.zeros((0, 3), np.int64), 0.0
-    V, F = np.concatenate(Vs), np.concatenate(Fs)
-    for Y in bare:
-        eps = max(eps, float(covered(V, F, Y)[1].max()))
-    return V, F, eps * (1 + GAP)
+    V, F, S, _ = face_slack(coarse, fine)
+    if not len(F):
+        return V, F, 0.0
+    worst = float(S.max())
+    for f, g in zip(_faces(coarse), _faces(fine), strict=True):  # face_slack checked the pairing
+        y = _nodes(g)
+        if y is not None and len(y[1]) and ((got := _nodes(f)) is None or not len(got[1])):
+            worst = max(worst, float(covered(V, F, y[0])[1].max()) * (1 + GAP) + 2 * max(FINE, y[2])
+                        + BRep_Tool.Tolerance_s(f))
+    return V, F, worst + dev
 
 
 def collision_arrays(parts) -> dict:
@@ -183,11 +170,11 @@ def collision_arrays(parts) -> dict:
     past SLACK_MAX."""
     ids, Vs, Fs, Ss, Rs, cVs, cFs, eps = [], [], [], [], [], [], [], []
     for p in parts:
-        V, F, S, R, _, shape = collision_mesh(p.solid.wrapped)
+        V, F, S, R, _, fine = collision_mesh(p.solid.wrapped)
         if len(S) and S.max() > SLACK_MAX:
             raise ValueError(f"{p.id}: a collision triangle {S.max():.4f} mm off its surface, past SLACK_MAX "
                              f"{SLACK_MAX} (twin/tessellation.py): tessellate finer or raise it")
-        cV, cF, e = certificate(p.solid.wrapped, shape)
+        cV, cF, e = certificate(p.solid.wrapped, fine, float(S.max(initial=0.0)))
         ids.append(p.id)
         Vs.append(V)
         Fs.append(F)

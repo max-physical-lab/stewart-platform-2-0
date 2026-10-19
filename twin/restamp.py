@@ -34,7 +34,9 @@ def restamp(parts, path: Path) -> str:
     with np.load(path) as z:
         old = {k: z[k] for k in z.files}
     for k in SAME + (("reversed",) if "reversed" in old else ()):
-        if k not in old or not np.array_equal(old[k], new[k]):
+        if k not in old:
+            raise ValueError(f"restamp: {path.name} predates {k} (the certificates): npm run build")
+        if not np.array_equal(old[k], new[k]):
             raise ValueError(f"restamp: {k} differs from {path.name}'s: the meshes changed, npm run build")
     key = str(old["key"]) if "key" in old else hashlib.sha256(path.read_bytes()).hexdigest()[:16]
     tmp = path.with_name(path.stem + ".restamp.npz")
