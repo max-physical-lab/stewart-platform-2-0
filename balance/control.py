@@ -54,6 +54,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.linalg import solve_continuous_are
 
+from . import ctlkernel
 from .estimator import G_MM
 from .kin import pose_rotation
 
@@ -156,6 +157,20 @@ class Balancer:
         return w + max(0.0, self.w_cap * min(1.0, short / 5.0) - w @ u) * u
 
     def __call__(self, t: float, est: dict) -> np.ndarray:
+        """With an estimate: balance/ctlkernel.py step, `_call_py`'s operations in numba (tests/test_ctlkernel.py)."""
+        if not est["ok"]:
+            return self._call_py(t, est)
+        dt = 0.0 if self.t is None else t - self.t
+        self.t = t
+        s, a, ie, w, pose = self.spec, np.empty(2), np.empty(2), np.empty(2), np.empty(6)
+        ctlkernel.step(self.K, self.r, est["pos"], est["vel"], est["bias"], self.a, self.ie, self.w, float(dt), float(self.k),
+                       float(self.a_cap), float(self.w_cap), float(s.i_band), float(s.i_speed), float(s.guard),
+                       float(s.allow), float(s.lift), float(s.s_min), float(s.tilt_max), self.c, a, ie, w, pose)
+        self.a, self.ie, self.w = a, ie, w
+        return pose
+
+    def _call_py(self, t: float, est: dict) -> np.ndarray:
+        """`__call__` in numpy: the reference, and the step without an estimate."""
         dt = 0.0 if self.t is None else t - self.t
         self.t = t
         if est["ok"]:
