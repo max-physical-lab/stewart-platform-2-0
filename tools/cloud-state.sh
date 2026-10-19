@@ -3,10 +3,12 @@
 #   $CLOUD_STATE/lane      "<iid> <ip>": the warm box this machine knows (cloud-up writes it; else discovery)
 #   $CLOUD_STATE/alive     touched at each successful liveness check (mtime = last seen up; the 30 s cache)
 #   $CLOUD_STATE/down      touched when the box was not there (negative cache, 30 s)
-#   $CLOUD_STATE/ledger    "<iid> <start epoch> <end epoch|0> <last seen alive epoch>", one box a line
+#   $CLOUD_STATE/ledger    "<iid> <start epoch> <end epoch|0> <last seen alive epoch>", one RUNNING interval a line
+#                          (a box that stops and starts again gets a line a start: only running time bills)
 CLOUD_STATE=${SP2_CLOUD_STATE:-$HOME/.cache/sp2-cloud}
 CLOUD_RATE=${CLOUD_RATE:-0.673}      # $/h: spot c8g.8xlarge ~0.66 + EBS and IPv4 ~0.013
-CLOUD_DAY_BUDGET=${CLOUD_DAY_BUDGET:-5}
+CLOUD_DAY_BUDGET=${CLOUD_DAY_BUDGET:-10}  # $ a day (user, 10-20: 5 → 10, every cent at full load)
+CLOUD_EBS_DAY=${CLOUD_EBS_DAY:-0.18}  # $/day: the stopped warm box's disk (~58 GB x $0.096/GB-month), a flat line
 mkdir -p "$CLOUD_STATE" 2>/dev/null || :
 
 . "$(dirname "${BASH_SOURCE[0]}")/plat.sh"
@@ -21,7 +23,7 @@ ledger_edit() {  # ledger_edit <iid> <seen|close> [end epoch]
     > "$5.$$" && mv "$5.$$" "$5"' sh "$1" "$(date +%s)" "${3:-0}" "$2" "$CLOUD_STATE/ledger"
 }
 ledger_open() {  # ledger_open <iid> [start epoch]: a box began costing money
-  lockf -k -t 10 "$CLOUD_STATE/ledger.lock" sh -c 'grep -q "^$1 " "$4" 2>/dev/null || echo "$1 $2 0 $3" >> "$4"' \
+  lockf -k -t 10 "$CLOUD_STATE/ledger.lock" sh -c 'awk -v i="$1" '"'"'$1 == i && $3 == 0 { f = 1 } END { exit !f }'"'"' "$4" 2>/dev/null || echo "$1 $2 0 $3" >> "$4"' \
     sh "$1" "${2:-$(date +%s)}" "$(date +%s)" "$CLOUD_STATE/ledger"
 }
 ledger_seen() { ledger_edit "$1" seen; }
@@ -31,8 +33,8 @@ ledger_close() { ledger_edit "$1" close "${2:-0}"; }  # now, or the epoch it was
 cloud_spent() {
   local mid; mid=$(perl -MPOSIX -e '@t = localtime; print mktime(0, 0, 0, @t[3, 4, 5])')
   [ -f "$CLOUD_STATE/ledger" ] || { echo 0.00; return; }
-  awk -v m="$mid" -v n="$(date +%s)" -v r="$CLOUD_RATE" \
-    '{ s = ($2 > m) ? $2 : m; e = ($3 > 0) ? $3 : n; if (e > s) t += e - s } END { printf "%.2f", t / 3600 * r }' "$CLOUD_STATE/ledger"
+  awk -v m="$mid" -v n="$(date +%s)" -v r="$CLOUD_RATE" -v d="$CLOUD_EBS_DAY" \
+    '{ s = ($2 > m) ? $2 : m; e = ($3 > 0) ? $3 : n; if (e > s) t += e - s; k = 1 } END { printf "%.2f", t / 3600 * r + k * d }' "$CLOUD_STATE/ledger"
 }
 # cloud_budget_ok: refuse (return 1) to start a box once today's estimate has reached the budget.
 cloud_budget_ok() {

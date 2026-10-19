@@ -54,9 +54,12 @@ DESIGNS = {
     "C locked 4/5": {"delivery": "locked"},
     "C' locked 9/10": {"delivery": "locked", "pattern": 10},
     "D locked 4/5 + speed cap": {"delivery": "locked", "shape": (1.0, 20)},
+    "C round": {"delivery": "locked", "quant": "round"},  # the targets in whole absAxis counts (B9)
+    "C shaped": {"delivery": "locked", "quant": "shape"},  # ... the rounding's residual carried to the next frame
 }
-SCENARIOS = ("sweep", "sway", "fast", "move", "drag")
+SCENARIOS = ("sweep", "sway", "fast", "move", "drag", "creep", "hold")
 FROM, TO = np.zeros(6), np.array([15, -10, 12, 8, -5, 10.0])  # tests/test_host_motion.py's full-speed move
+HELD = np.array([3.0, -2, 1, 1.5, -0.7, 2])  # the hold's pose
 DRAG = ((0.05, [20, 0, 0, 0, 0, 0]), (0.6, [-20, 0, 0, 0, 0, 0]))  # (host s, slider pose)
 HF = 50.0  # Hz
 LEAD = 0.3  # s held at pose 0 before a scenario starts (the drives locked: host/fwsend.py)
@@ -76,6 +79,13 @@ def _setup(scenario: str, rig: dict, host: Host, runner: Runner, p: Plant) -> tu
         at(LEAD, ScriptRun(scenario, home, t0))
         start = t0 + home.T
         return start + 0.1, start + SCRIPTS[scenario].duration
+    if scenario == "creep":  # slow: the motors under 1 rad/s, a count or two per frame (where whole counts tell)
+        at(LEAD, lambda: Follow(lambda t: [0, 0, 2 * (1 - np.cos(np.pi / 2 * t)), 0, 0, 0]))
+        return LEAD + 0.5, LEAD + 3.0
+    if scenario == "hold":  # a pose off 0 reached, then held: the F5s repeat one target (not a whole count)
+        m = plan.plan_move(Dynamics(rig), RATE, FROM, HELD, 1)
+        at(LEAD, lambda: Follow(m, m.T))
+        return LEAD + m.T + 0.2, LEAD + m.T + 1.2
     if scenario == "move":
         m = plan.plan_move(Dynamics(rig), RATE, FROM, TO, 1)
         at(LEAD, lambda: Follow(m, m.T))
@@ -161,6 +171,16 @@ def allowed(spread: float, rig: dict) -> dict:
     return {"W": float(W * 60 / (2 * np.pi)), "T": float(T)}
 
 
+def by_scenario(js: dict, cols=("ripple_rms", "hf_rms", "hf_line", "track_rms")) -> str:
+    """The common runs per scenario × design: each metric's mean over the seeds."""
+    rows = ["| scenario | design | " + " | ".join(cols) + " |", "|" + "---|" * (len(cols) + 2)]
+    for sc in js["scenarios"]:
+        for d in js["designs"]:
+            rs = [r for r in js["runs"] if r["design"] == d and r["scenario"] == sc and r["plan"] == "common"]
+            rows.append(f"| {sc} | {d} | " + " | ".join(f"{np.mean([r[c] for r in rs]):.3g}" for c in cols) + " |")
+    return "\n".join(rows)
+
+
 def table(js: dict, which: str = "common") -> str:
     """Per design over its runs (`which` plan): the mean of each metric (the peaks and the load: the max)."""
     cols = ("ripple_rms", "ripple_peak", "hf_rms", "jerk_rms", "track_rms", "track_fit", "delay", "load")
@@ -182,9 +202,11 @@ def main() -> None:
     ap.add_argument("-j", "--workers", type=int, default=None, help="default: space/cores.py")
     ap.add_argument("--seeds", default="1,2,3")
     ap.add_argument("--designs", default=",".join(DESIGNS), help="comma-separated keys of DESIGNS")
+    ap.add_argument("--scenarios", default=",".join(SCENARIOS), help="comma-separated SCENARIOS")
+    ap.add_argument("--name", default="compare", help="-> design/out/delivery/<name>.{json,md}")
     a = ap.parse_args()
     n = a.workers or workers()
-    seeds, designs = [int(s) for s in a.seeds.split(",")], a.designs.split(",")
+    seeds, designs, scenarios = [int(s) for s in a.seeds.split(",")], a.designs.split(","), tuple(a.scenarios.split(","))
     rig = json.loads((Path(plan.__file__).resolve().parent.parent / "web" / "assets" / "rig.json").read_text())
     budget = {}
     for d in designs:
@@ -192,20 +214,21 @@ def main() -> None:
         budget[d] = {"spread": js["spread"], "peak": js["peak"], **allowed(js["spread"], rig)}
         print(d, budget[d], flush=True)
     common = budget[designs[0]]["spread"]
-    tasks = [(d, s, k, common) for d in designs for s in SCENARIOS for k in seeds]
-    tasks += [(d, s, k, budget[d]["spread"]) for d in designs for s in ("move", "drag") for k in seeds]
+    tasks = [(d, s, k, common) for d in designs for s in scenarios for k in seeds]
+    tasks += [(d, s, k, budget[d]["spread"]) for d in designs for s in ("move", "drag") if s in scenarios for k in seeds]
     with ProcessPoolExecutor(n) as ex:
         runs = list(ex.map(_task, tasks))
-    k = len(designs) * len(SCENARIOS) * len(seeds)  # the common runs come first
+    k = len(designs) * len(scenarios) * len(seeds)  # the common runs come first
     for j, r in enumerate(runs):
         r["plan"] = "common" if j < k else "own"
     out = {"designs": {d: {k: list(v) if isinstance(v, tuple) else v for k, v in DESIGNS[d].items()} for d in designs},
-           "scenarios": SCENARIOS, "seeds": seeds, "plan_spread": common, "runs": runs, "budget": budget,
+           "scenarios": scenarios, "seeds": seeds, "plan_spread": common, "runs": runs, "budget": budget,
            "source": "host/delivery_study.py"}
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "compare.json").write_text(json.dumps(out, indent=1))
-    text = f"common motion (planned at {common * 1e3:.2f} ms)\n\n{table(out)}\n\nown budget (move, drag)\n\n{table(out, 'own')}\n"
-    (OUT / "compare.md").write_text(text)
+    (OUT / f"{a.name}.json").write_text(json.dumps(out, indent=1))
+    text = (f"common motion (planned at {common * 1e3:.2f} ms)\n\n{table(out)}\n\nown budget (move, drag)\n\n{table(out, 'own')}\n"
+            f"\nby scenario (common)\n\n{by_scenario(out)}\n")
+    (OUT / f"{a.name}.md").write_text(text)
     print(text)
 
 

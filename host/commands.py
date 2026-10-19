@@ -10,6 +10,8 @@ from __future__ import annotations
 import copy
 import math
 
+import numpy as np
+
 from .host import Hold
 from .motion import as_pose
 from .plan import plan_path
@@ -108,6 +110,8 @@ def sim(live, msg: dict, page=None) -> None:
         on = act == "kind" and live.host.power == "on"
         rebuild(live, msg["kind"] if act == "kind" else live.ball, on, live.mode if on else "idle")
     elif (info := world.ball(p, live.runner, live.rng, act, msg)) is not None:
+        if (expect := getattr(live.host.mode, "expect", None)) is not None:  # Return: the launch, before it is seen
+            info["early"] = expect(np.asarray(info["p"], float), np.asarray(info["v"], float), live.host.t)
         live.throws += 1
         live.throw = {"id": live.throws, "t": p.t, "kind": live.ball, **info}
         live.emit({"type": "throw", "throw": live.throw})

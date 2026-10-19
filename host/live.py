@@ -29,6 +29,7 @@ import numpy as np
 
 from balance.ball import BALLS
 from balance.control import ControlSpec
+from balance.estimator import KFSpec
 from balance.plant import Plant
 from balance.scenarios import lag
 from balance.sensor import Sensor
@@ -48,11 +49,13 @@ from .safety import Safety
 MODES = ("idle", "stream", "move", "script", "balance", "catch", "return")
 MAX_K = 4.0  # fastest timescale
 SPEC = ControlSpec()  # the balancer's
+KF = KFSpec()  # its filter's
 LANDING = 1.5  # s an unpowered machine is left to fall onto its stops before it boots
 
 
 class Live:
     rate, spec, max_k = RATE, SPEC, MAX_K
+    kf = KF  # the Balance filter's
 
     def __init__(self, rig: dict, emit, ball: str = "golf", powered: bool = False, seed=None,
                  background: bool = False):

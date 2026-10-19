@@ -10,8 +10,10 @@
 import { el, note, slider } from '../ui.js';
 
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const PHASES = { approaching: 'going home', waiting: 'waiting for a ball', watching: 'watching the ball',
-  planned: 'strike planned', struck: 'struck' };
+const PHASES = { approaching: 'going home', waiting: 'waiting for a ball: throw one (Pitcher)',
+  watching: 'watching the ball', planned: 'strike planned', struck: 'struck',
+  resting: 'a ball is resting on the plate: throw it (Pitcher) to play',
+  'off line': 'off line: cannot reach home (Enable, or another mode)' };
 
 function marker(v) {
   const { THREE } = v;
@@ -79,7 +81,9 @@ export function returnCard(desk, send, v) {
       put(outs.u, s ? `${Math.round(s.u)} mm/s` : '–');
       put(outs.tf, s ? `${s.tf.toFixed(2)} s` : '–');
       put(outs.sigma, s ? `${Math.round(s.sigmaL)} mm` : '–');
-      const why = r.binding && r.phase === 'watching' ? ` — last plan stopped by ${r.binding}` : '';
+      const lead = r.early?.lead == null ? 'never in time' : `${Math.round(r.early.lead * 1e3)} ms ahead`;
+      const why = r.binding && r.phase === 'watching' ? ` — last plan stopped by ${r.binding}`
+        : r.onLaunch && r.phase === 'planned' ? ` on the launch (the camera: ${lead})` : '';
       status.set(`${PHASES[r.phase] ?? r.phase}${why}`, r.binding && r.phase === 'watching' ? 'warn' : '');
     },
   };

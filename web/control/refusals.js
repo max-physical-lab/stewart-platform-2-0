@@ -17,7 +17,7 @@ export function makeRefusals({ now, move, script, catcher, returner, power, dist
   };
   function report(r) { // a refused command of this page: on its card by its type, else on the Now panel
     if (r.re === 'mode') modeRefused = performance.now();
-    const card = r.re === 'sim' && ['disturb', 'undisturb'].includes(r.action) ? disturbs
+    const card = r.re === 'sim' && ['disturb', 'undisturb', 'stream'].includes(r.action) ? disturbs
       : { move, script, stopScript: script, sim: catcher, power, return: returner }[r.re];
     if (card) card.failed(r.message, r.action);
     else now.alert(`${r.re ?? 'command'}: ${r.message}`);
