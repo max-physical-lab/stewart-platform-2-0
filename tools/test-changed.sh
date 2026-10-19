@@ -11,7 +11,7 @@
 # cad/out) are recorded as tested: the next run selects the tests of any
 # rebuilt since.
 #
-# --remote: the heavy lane (felix is retired): the test files that are not marked
+# --remote (the default; --local or SP2_LOCAL=1 opts out): the heavy lane (felix is retired): the test files that are not marked
 # `pinned` (digests of this Mac's rounding) run on the AWS box (tools/cloud-run.sh
 # @work: HEAD + the working tree; the warm lane of tools/cloud-up.sh when it is up,
 # else a box of its own for this call) at the same time as the pinned ones and the
@@ -25,7 +25,10 @@
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit
 remote=0
-for a in "$@"; do shift; if [ "$a" = --remote ]; then remote=1; else set -- "$@" "$a"; fi; done
+auto=1
+for a in "$@"; do shift; case $a in --remote) remote=1 ;; --local) auto=0; SP2_LOCAL=1; export SP2_LOCAL ;; *) set -- "$@" "$a" ;; esac; done
+# The cloud is available (key, day budget; tools/lane-remote.sh --available): the unpinned files go there (a box is booted when none is up); --local or SP2_LOCAL=1 keeps them here.
+[ $remote -eq 1 ] || [ $auto -eq 0 ] || [ -n "${SP2_LOCAL:-}" ] || ! bash tools/lane-remote.sh --available || remote=1
 files=$(uv run python -m source.affected --why "$@") || exit
 rfiles= rlog= rpid= rpy=0
 if [ $remote -eq 1 ]; then
@@ -35,7 +38,7 @@ if [ $remote -eq 1 ]; then
   if [ -n "$rfiles" ]; then
     rn=$(printf '%s\n' $rfiles | grep -c .); [ "$rn" -le 16 ] || rn=16
     rlog=$(mktemp)
-    bash tools/cloud-run.sh --allow-tests -w "$rn" @work \
+    bash tools/cloud-run.sh --up --allow-tests -w "$rn" @work \
       "uv run pytest -q -m 'not slow and not pinned' -n \$SP2_WORKERS --dist worksteal$rfiles" >"$rlog" 2>&1 &
     rpid=$!
   fi

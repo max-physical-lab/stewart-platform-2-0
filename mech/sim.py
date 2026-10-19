@@ -7,7 +7,7 @@ Each scenario is the host's script (host/scripts.py) on the machine the pages
 drive (mech/machine.py: the MuJoCo plant, clocked SERVO42D drives, the G474
 firmware, the PC's tick over USB), booted and on at pose 0: the host's move
 home (motion_space.json's), then the script as offsets from it. Keys:
-  rate   the host's tick (Hz; default 800, host/live.py); the firmware's F5 timer stays 800 Hz
+  rate   the host's tick (Hz; default host/rate.py); the firmware's F5 timer stays 800 Hz
   speed  the firmware's F5 speed field (RPM; default host/plan.py RPM_MAX), acc its acc (0–255; default 0)
   J0     the rotor inertia (g·cm²): the plant's alone, its torque and power ceilings stay in N·m, W
   skew   the seed of the machine's draws: each drive's clock (period ±0.5 %, phase: the
@@ -37,6 +37,7 @@ from balance.kin import CrankIK
 from design.variant import current_design
 from host.dynamics import Dynamics
 from host.plan import RPM_MAX
+from host.rate import RATE
 from host.scripts import SCRIPTS
 from space.jsjson import number
 
@@ -91,7 +92,7 @@ def parse(arg: str, rigid: bool = False) -> tuple[str, dict, str]:
 def simulate(rig: dict, home: list, name: str, opts: dict, model: Dynamics) -> dict:
     """One scenario on a new machine (its planner too: the move home does not depend on
     the runs before it) -> the sim file's content (+ cost)."""
-    rate = opts.get("rate", 800.0)
+    rate = opts.get("rate", RATE)
     seed = int(opts["skew"]) if "skew" in opts else zlib.crc32(name.encode())
     abs0 = np.random.default_rng(ABS0_SEED).uniform(0, 2 * np.pi, 6)
     j0 = opts["J0"] * 1e-7 if "J0" in opts else None

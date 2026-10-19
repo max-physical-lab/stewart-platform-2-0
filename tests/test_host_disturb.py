@@ -167,7 +167,9 @@ def test_responses_are_sampled_on_the_simulated_clock(rig_json):
     assert out[0] == out[1] and out[0]["peakT"] < 0.012 and out[0]["inSpace"] is True
 
 
-def test_undisturb_takes_every_load_off_and_a_rebuilt_machine_drops_the_old(live):
+def test_undisturb_takes_every_load_off_and_a_rebuilt_machine_drops_the_old(rig_json):
+    live = Live(rig_json, lambda m: None, powered=True, seed=5)  # its own: its sim reset leaves the machine off the stable home the shared one's tests start from (audit A67)
+    live.runner.advance(0.3)
     p = live.plant
     live._apply({"type": "sim", "action": "disturb", "kind": "weight", "mass": 0.2, "at": [50, 0]})
     for _ in range(70):  # the weight's event pushed out of the list
@@ -263,3 +265,24 @@ def test_the_sampler_reads_the_plant_without_touching_it(live):
     assert np.array_equal(pose, p.pose())  # the plant's own read (it syncs)
     if p.placed:
         assert np.array_equal(ball, p.ball_state()["pos"][:2])
+
+
+def test_reading_the_plant_does_not_move_it(rig_json):
+    """Page frames, the sampler, anyone's pose()/ball_state(): the trajectory under a plate-frame load is bit-equal
+    however often the plant is read (balance/reads.py: reads compute on a scratch MjData; before, a read refreshed
+    d.xmat that the next step's load rotated by: ~1e-11 apart)."""
+    out, stop = [], None
+    for chunk in (None, 0.0005):
+        s = Live(rig_json, lambda m: None, powered=True, seed=5)
+        s.runner.advance(0.2)
+        s._apply({"type": "sim", "action": "disturb", "kind": "push"})
+        if chunk is None:
+            s.runner.advance(s.plant.t + 0.4)
+            stop = s.plant.t  # where the clean run ended: the other ends on the same step
+        else:
+            while s.plant.t < stop - s.plant._dt:
+                s.runner.advance(min(s.plant.t + chunk, stop - s.plant._dt / 2))
+                s.plant.pose()
+                s.plant.ball_state()
+        out.append((s.plant.d.qpos.copy(), s.plant.d.qvel.copy(), s.plant.s))
+    assert out[0][2] == out[1][2] and np.array_equal(out[0][0], out[1][0]) and np.array_equal(out[0][1], out[1][1])

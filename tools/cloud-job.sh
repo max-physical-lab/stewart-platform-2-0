@@ -14,6 +14,7 @@ set -eu
 mode=$1 id=$2; shift 2
 export PATH=$HOME/shims:$HOME/.local/bin:/usr/local/bin:$PATH
 cd ~
+case $mode in prep|finish) exec 9>>~/git.lock; flock 9 ;; esac  # jobs share one bare repo: one at a time in it
 case $mode in
 prep)
   ref=$1 hash=$2
@@ -32,9 +33,16 @@ run)
   cd "jobs/$id"
   mem=$(awk '/MemTotal/ {print int($2/1048576)}' /proc/meminfo)
   echo "box: $(nproc) vCPU, ${mem} GB, $(uname -m); job $id, $p processes, numba cache $(du -sh ~/.cache/sp2-numba 2>/dev/null | cut -f1)"
-  uv sync --frozen
-  if [ -f tools/lane.sh ]; then exec sh tools/lane.sh "$p" sh -c "$cmd"; fi  # lockf, sysctl: ~/shims
-  SP2_WORKERS=$p exec nice -n 10 sh -c "$cmd" ;;
+  uv sync --frozen -q
+  touch .sp2-mark; sleep 1  # what the job writes is newer than this (`back`)
+  # The lane is ~/lane.sh, the caller's tools/lane.sh as of the ship (an older checkout's lane
+  # counts RAM): one slot per vCPU (SP2_LANE_CPU), so concurrent jobs fill the cores and no more.
+  # SP2_ON_BOX: a lane.sh called by the job does not forward again.
+  exec env SP2_ON_BOX=1 SP2_LANE_CPU=1 sh ~/lane.sh "$p" sh -c "$cmd" ;;  # lockf, sysctl: ~/shims
+back)
+  cd "jobs/$id"
+  find . \( -path ./.venv -o -path ./node_modules -o -path ./.git -o -name __pycache__ -o -name .pytest_cache -o -name .ruff_cache \) -prune \
+    -o -type f -newer .sp2-mark ! -name .sp2-mark -print0 | tar --null -T - -cf - ;;
 finish)
   for d in /proc/[0-9]*; do  # whatever still has the job dir as its cwd (a dropped ssh does not stop its children)
     c=$(readlink "$d/cwd" 2>/dev/null || :)
@@ -42,6 +50,9 @@ finish)
   done
   git -C sp2.git worktree remove --force "$HOME/jobs/$id" 2>/dev/null || rm -rf "jobs/$id"
   git -C sp2.git worktree prune
-  git -C sp2.git for-each-ref --sort=-committerdate --format='%(refname)' refs/heads/j-\* | tail -n +7 | xargs -r -n1 git -C sp2.git update-ref -d
-  ls -dt assets/*/ 2>/dev/null | tail -n +4 | xargs -r rm -rf ;;
+  # Housekeeping never touches another caller's live job: a ref whose job dir exists stays, an asset set is
+  # removed only when it is not one of the 3 newest AND untouched for an hour (a prep may be copying it).
+  git -C sp2.git for-each-ref --sort=-committerdate --format='%(refname)' refs/heads/j-\* | tail -n +7 \
+    | while read -r r; do [ -d "jobs/${r#refs/heads/j-}" ] || git -C sp2.git update-ref -d "$r"; done
+  ls -dt assets/*/ 2>/dev/null | tail -n +4 | while read -r d; do [ -n "$(find "$d" -maxdepth 0 -mmin +60)" ] && rm -rf "$d"; done ;;
 esac

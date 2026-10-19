@@ -10,7 +10,7 @@
 import { timeChart } from '../chart/timechart.js';
 import { num } from '../readout.js';
 import { button, el, note, select, slider } from '../ui.js';
-import { DEFAULTS, FIELDS, SHAPES, command, mark, sizeRange, verdict } from './model.js';
+import { DEFAULTS, FIELDS, SHAPES, command, mark, resized, sizeRange, verdict } from './model.js';
 
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const vec = (v, d = 0) => (v ? v.map((x) => x.toFixed(d)).join(', ') : '–');
@@ -58,8 +58,8 @@ export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a
       const keep = { at: edits.at, dir: edits.dir };
       edits = { shape: x, ...Object.fromEntries(Object.entries(keep).filter(([, v]) => v !== undefined)) };
       for (const [key] of FIELDS[x] ?? []) edits[key] ??= kinds[kind][key] ?? DEFAULTS[key];
-      const r2 = sizeRange({ ...kinds[kind], ...edits }), was = kinds[kind].size;
-      if (!(was >= r2.min && was <= r2.max)) edits.size = +(r2.max / 10).toPrecision(2); // another unit: a tenth of its top
+      const size = resized(kinds[kind], { ...kinds[kind], ...edits });
+      if (size !== undefined) edits.size = size; // another unit: a tenth of its top
       render();
     });
     sizeBox.replaceChildren(s.root);

@@ -96,6 +96,7 @@ class Safety:
         self.replies: list = []  # the gate's other replies since the last poll (ranges, errors)
         space = json.loads((ASSETS / "motion_space.json").read_text())
         self.refuge = np.array(space["home"]["pose"], float)
+        self.crank = space.get("crank")  # each crank's range in deg (hello.crank: the timeline's bands), from the same file as the extent
         self.extent = [[e["min"] for e in space["extents"]], [e["max"] for e in space["extents"]]]  # per axis, certified
         self._warm(walks)
 

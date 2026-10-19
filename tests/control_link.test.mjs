@@ -112,3 +112,30 @@ test('a line lost hands on the frames it had sent before it reports it; a handle
     document.hidden = true;
   }
 });
+
+test('the host\'s messages reach their handlers (hidden tab: as they come); send is refused while down, JSON while up', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  try {
+    const got = [], sent = [];
+    const push = (k) => (m) => got.push([k, m.type ?? m]);
+    const link = makeLink({ onHello: push('hello'), onFrame: push('frame'), onPlan: push('plan'), onRanges: push('ranges'),
+      onRefused: (m) => got.push(['refused', m.message ?? m.type]), onError: push('error'), onWarming: push('warming'),
+      onThrow: (t) => got.push(['throw', t]), onPreview: (t) => got.push(['preview', t]), now: () => t });
+    const a = sockets.at(-1);
+    link.sim('pause', { on: true });
+    assert.match(got.at(-1)[1], /not connected to the host/); // down: not sent
+    a.open();
+    a.send = (s) => sent.push(JSON.parse(s));
+    link.sim('pause', { on: true });
+    link.send({ type: 'mode', mode: 'idle' });
+    assert.deepEqual(sent, [{ type: 'sim', action: 'pause', on: true }, { type: 'mode', mode: 'idle' }]);
+    for (const m of [{ type: 'warming' }, { type: 'hello' }, { type: 'frame', sim: {} }, { type: 'planned' }, { type: 'ranges' },
+      { type: 'refused' }, { type: 'error' }, { type: 'throw', throw: 1 }, { type: 'preview', throw: 2 }]) a.say(m);
+    assert.deepEqual(got.slice(1).map(([k]) => k), ['warming', 'hello', 'frame', 'plan', 'ranges', 'refused', 'error', 'throw', 'preview']);
+    assert.deepEqual(got.at(-2), ['throw', 1]); // the throw's payload, not the envelope
+    assert.deepEqual(got.at(-1), ['preview', 2]);
+    assert.ok(link.up());
+  } finally {
+    mock.timers.reset();
+  }
+});
