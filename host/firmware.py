@@ -209,7 +209,7 @@ class G474(Boot, Reads, Power, Send):
         rest = self._next_wake(send)
         return math.inf, self.slot_s, (self.wake if self.wake < mine else rest, rest, self._amin(), NO_REPLY,
                                        self.usb_t if self.state == "on" else math.nan, USB_FAULT,
-                                       (self.DF, self.DI, self.BI, self.PL, self.KF, self.WR, self.LG))
+                                       (self.DF, self.DI, self.BI, self.PL, self.KF, self.WR, self.LG, *self.scratch))
 
     def _amin(self) -> float:
         """The oldest request still unanswered (nan: none); in Python (a call per batch of steps)."""

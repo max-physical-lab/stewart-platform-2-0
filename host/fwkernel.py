@@ -50,6 +50,7 @@ class Kernel(FwBase):
         KF[S.QUAD], KF[S.HOLD], KF[S.RATIO], KF[S.READ_GAPS] = QUAD, HOLD, self.N, self.read_gaps
         KF[S.STAGGER], KF[S.TIM_PERIOD], KF[S.STALE] = SL.STAGGER, period, STALE
         self.LG = np.zeros((0, 5))
+        self.scratch = (np.empty_like(self.DF), np.empty_like(self.DI), np.empty((nb, 3)))  # `ready`'s copies (bs: nb × 3)
         self._tstep = np.array([self.p.m.opt.timestep])  # the plant step (its sub-steps restore it)
         self._views()
 
@@ -182,4 +183,4 @@ class Kernel(FwBase):
         self._consts()
         w = self.p.bank.wires
         return S.send_bus(t, self._tstep, self.DF, self.DI, self.BI, self.PL, self.KF, self.WR, self.LG,
-                          w.f, w.k, w.i, w.s, k)
+                          *self.scratch, w.f, w.k, w.i, w.s, k)

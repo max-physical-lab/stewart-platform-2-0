@@ -80,7 +80,7 @@ class Runner:
     def advance(self, t_end: float) -> None:
         """Step until the clock passes t_end (s)."""
         end = t_end + 1e-12
-        if not self.machine.plant.fast:
+        if not self.machine.plant.batches:
             while self.t <= end:
                 self.step()
             return

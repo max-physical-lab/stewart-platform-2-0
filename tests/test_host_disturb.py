@@ -247,3 +247,19 @@ def test_the_worker_answers_the_space_checks_and_the_session_thread_runs_no_mesh
         s.runner.advance(s.plant.t + 0.05)
         s._frame()
     assert r.metrics()["inSpace"] is True and r.survived() is True
+
+
+def test_the_sampler_reads_the_plant_without_touching_it(live):
+    """host/readout.py: the same numbers as a synced plant, bit for bit, and no write into d.xmat/xpos (a read at
+    another step would change what the next step's plate-frame load rotates by: the trajectory)."""
+    from host.readout import Readout
+    p = live.plant
+    live.runner.advance(p.t + 0.05)
+    assert not p.synced  # a step leaves the body poses one step old
+    rd = Readout(p)
+    xmat, xpos = p.d.xmat.copy(), p.d.xpos.copy()
+    pose, ball = rd.read()
+    assert not p.synced and np.array_equal(p.d.xmat, xmat) and np.array_equal(p.d.xpos, xpos)
+    assert np.array_equal(pose, p.pose())  # the plant's own read (it syncs)
+    if p.placed:
+        assert np.array_equal(ball, p.ball_state()["pos"][:2])

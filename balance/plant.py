@@ -189,8 +189,9 @@ class Plant(BallWorld):
         return out
 
     @property
-    def fast(self) -> bool:
-        """Stepped by the kernel (balance/stepper.py), not in Python."""
+    def batches(self) -> bool:
+        """The runner may hand it runs of steps (`run`: the kernel's, balance/stepper.py), not one
+        `step` at a time (a Python plant; a subclass that reads every step: mech/machine.py)."""
         return self._stepper is not None
 
     def step(self) -> None:
