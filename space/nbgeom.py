@@ -59,7 +59,7 @@ def spin(R, f, g, h, rr):
         A, B = R[s], R[0]
 
         def m(a, b):  # (A·Bᵀ)[a, b]
-            return A[a, 0] * B[b, 0] + A[a, 1] * B[b, 1] + A[a, 2] * B[b, 2]
+            return A[a, 0] * B[b, 0] + A[a, 1] * B[b, 1] + A[a, 2] * B[b, 2]  # noqa: B023 (m is called within this iteration)
         v0, v1, v2 = m(2, 1) - m(1, 2), m(0, 2) - m(2, 0), m(1, 0) - m(0, 1)
         sn = math.sqrt(v0 * v0 + v1 * v1 + v2 * v2) / 2
         k = math.atan2(sn, (m(0, 0) + m(1, 1) + m(2, 2) - 1) / 2) / (2 * sn) if sn > 1e-12 else 0.5

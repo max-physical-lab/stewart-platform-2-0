@@ -14,9 +14,10 @@ import { attachSim } from './simview.js';
 import { fetchBytes, makeTally, parseJson } from './fetchbytes.js';
 
 // [url, optional]: without the motion space the crank charts have no limits
+/** @type {[string, boolean?][]} */
 const FILES = [['./assets/catalog.json'], ['./assets/rig.json'], ['./assets/motion_space.json', true],
   ['./assets/model.glb']];
-const SILENT = { begin() {}, bytes() {}, end() {} };
+const SILENT = { begin(..._a) {}, bytes(..._a) {}, end(..._a) {} };
 
 // container: where the canvas goes; status: element the simulation playback
 // writes its readout into (null: none, the page shows playback itself);

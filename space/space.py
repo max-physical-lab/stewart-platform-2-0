@@ -25,6 +25,7 @@ kinematic side only).
 from __future__ import annotations
 
 import weakref
+from typing import Literal
 
 import numpy as np
 
@@ -45,7 +46,8 @@ BACKOFF = np.full(6, 0.01)  # kept inside a reach / branch root
 SCAN = 4.0  # mm: a slice's first mesh pass (finds what stops it; a thinner violation can slip through)
 
 
-FAST = "fast"  # meshes=FAST: the bounds alone (space/probe.py)
+FAST: Literal["fast"] = "fast"  # meshes=FAST: the bounds alone (space/probe.py)
+type Meshes = bool | Literal["fast"]  # True: the mesh test; False: the kinematic side only; FAST
 SEARCH = 9  # changes to what the search finds from the same inputs (bump it with any such change: CLAUDE.md)
 
 
@@ -90,28 +92,28 @@ class Space:
         d = np.einsum("pij,pj->pi", B[0] - A[0], self._c) + B[1] - A[1]
         return float((np.linalg.norm(d, axis=1) + self._r * rot_dist(B[0], A[0])).max())
 
-    def _mark(self, P, meshes):
+    def _mark(self, P, meshes: Meshes):
         self._cleared[P] = (P.save(), meshes)
 
-    def _known(self, P, meshes) -> bool:
+    def _known(self, P, meshes: Meshes) -> bool:
         """P's state cleared by this test or a stricter one (FAST passes imply the mesh test's)."""
         s = self._cleared.get(P)
         now = P.save()
         return (s is not None and (s[1] == FAST or meshes is True)
                 and np.array_equal(s[0][1], now[1]) and np.array_equal(s[0][0], now[0]))
 
-    def _probe(self, k, meshes=True):
+    def _probe(self, k, meshes: Meshes = True):
         err = {n: k[n] for n in ("dq", "ball", "ratio", "rigid")} if k.get("dq") is not None else None
         return self.prober.probe(k["st"], self.margin, self.limits, err, later=True, fast=meshes == FAST)
 
-    def check(self, P, pose, meshes: bool = True) -> dict:
+    def check(self, P, pose, meshes: Meshes = True) -> dict:
         """P to `pose` if feasible -> {stop: None, st, r, dq, ball}; else {stop}
         and P stays. meshes False: the kinematic side only."""
         out = self._check(P, pose, meshes)
         finish(out["stop"])
         return out
 
-    def _check(self, P, pose, meshes: bool = True) -> dict:  # a stop's need left to finish (space/probe.py)
+    def _check(self, P, pose, meshes: Meshes = True) -> dict:  # a stop's need left to finish (space/probe.py)
         saved = P.save()
         k = kinematic(P, pose, self.limits, self.partners, self.err)
         if k["stop"]:
@@ -125,7 +127,7 @@ class Space:
             self._mark(P, meshes)
         return k
 
-    def walk(self, P, to, step=None, meshes: bool = True):
+    def walk(self, P, to, step=None, meshes: Meshes = True):
         """A generator (yields u after each mesh probe) -> {pose, u, stop}: the
         last feasible pose on the line from P's pose to `to` and what stops it
         there (None: reached). P ends at that pose; dropped early, P is back."""
@@ -141,7 +143,7 @@ class Space:
             if not done:
                 P.restore(start)
 
-    def _walk(self, P, start, to, dmax, meshes):
+    def _walk(self, P, start, to, dmax, meshes: Meshes):
         if to.shape != (6,) or not np.isfinite(to).all():
             raise ValueError(f"walk to {to.tolist()}: want 6 finite coordinates")
         frm = P.last()
@@ -227,7 +229,7 @@ class Space:
         self._mark(P, meshes)
         return {"pose": at(end), "u": end, "stop": kstop}
 
-    def path(self, P, poses, meshes: bool = True):
+    def path(self, P, poses, meshes: Meshes = True):
         """The polyline from P's pose through `poses`, walked segment by
         segment (a generator; meshes as walk's) -> {pose, index, u, stop}: the
         last feasible pose, on segment `index` at u of its way. P ends at that pose."""
@@ -280,8 +282,8 @@ class Space:
         finally:
             P.restore(s0)
 
-    def segment(self, P, to, step=None, meshes: bool = True) -> dict:
+    def segment(self, P, to, step=None, meshes: Meshes = True) -> dict:
         return run(self.walk(P, to, step, meshes))
 
-    def certify(self, P, poses, meshes: bool = True) -> dict:
+    def certify(self, P, poses, meshes: Meshes = True) -> dict:
         return run(self.path(P, poses, meshes))

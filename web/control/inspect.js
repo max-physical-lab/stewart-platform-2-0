@@ -25,7 +25,7 @@ const nearText = (n) => `${n.d.toFixed(2)} mm · ${pairText(n.a, n.b)}`;
 
 // getPose() -> the target; onResult(verdict) with 'clear' | 'collides' | 'unreachable' | null (stale);
 // focus(point) turns the camera to a finding; onShow() follows a change of what is shown.
-export function inspectPanel(app, getPose, { onResult = () => {}, focus = () => {}, onShow = () => {} } = {}) {
+export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (..._a) => {}, onShow = (..._a) => {} } = {}) {
   const { collision, parts, rig } = app;
   const heat = makeHeat(app);
   const item = (text, at) => el('li', { title: `${text} · look at it`, onclick: () => focus(at) }, text);

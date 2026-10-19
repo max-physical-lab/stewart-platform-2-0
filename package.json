@@ -21,6 +21,8 @@
     "battery": "uv run python -m host.battery"
   },
   "devDependencies": {
-    "three": "0.160.0"
+    "@types/three": "0.160.0",
+    "three": "0.160.0",
+    "typescript": "5.6.3"
   }
 }

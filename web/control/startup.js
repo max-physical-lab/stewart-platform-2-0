@@ -17,6 +17,7 @@ export const STALL_MS = 15000;
 // page's code 0.45 s (cold CDN 2.2 s), the files 2.8 s (15.8 MB gzipped, the first request
 // compresses ~1 s), the host's cold build 3.0 s (after a deploy or restart; a reload finds it built:
 // 0.04 s); the rest as measured
+/** @type {[string, string, number][]} */
 export const STAGES = [
   ['code', 'page code', 450],
   ['download', 'model + rig', 2800],
