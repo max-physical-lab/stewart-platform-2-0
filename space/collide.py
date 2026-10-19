@@ -34,6 +34,7 @@ import numpy as np
 from . import nbbroad
 from .bvh import BVHs, _bvh, _has_area
 from .depth import depth
+from .kin import bearing
 from .pairs import classifier, decider, pair_kind
 from .platform import Placement
 from .scene import Scene
@@ -91,8 +92,8 @@ class Collider:
         lo, hi = np.array([p["V"].min(0) for p in P]), np.array([p["V"].max(0) for p in P])
         self.corners = np.stack([np.stack([np.where([a, b, c], hi[n], lo[n]) for a in (0, 1) for b in (0, 1)
                                            for c in (0, 1)]) for n in range(len(P))])  # parts×8×3
-        self.joints = [[(np.array(j["point"], float), np.array(j["dir"], float) / np.linalg.norm(j["dir"]))
-                        for j in g["joints"]] for g in rig["legs"]]
+        self.joints = [[(bearing(g, n), np.array(j["dir"], float) / np.linalg.norm(j["dir"]))
+                        for n, j in enumerate(g["joints"])] for g in rig["legs"]]  # each bearing zone's center, axis
         for p in P:  # joints whose zone holds the whole part: it can only touch the far side in there
             m = p["m"]
             p["zone_of"] = {j for j in (m.chain - 1, m.chain) if self._inside(self.cad(p), m.leg, j)}

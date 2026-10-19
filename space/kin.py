@@ -86,6 +86,19 @@ def _dot(a, b):
     return np.einsum("...i,...i->...", a, b)
 
 
+def bearing(leg: dict, j: int) -> np.ndarray:
+    """Joint j's bearing center on its axis (rig leg, CAD): the joint's point,
+    but A's is the pivot (lower projected onto A's axis, as Legs.pivot): A's
+    point is its axis's foot nearest the origin (twin/features.py), ~163 mm
+    from the hub."""
+    J = leg["joints"][j]
+    p = np.asarray(J["point"], float)
+    if j:
+        return p
+    w = np.asarray(J["dir"], float) / np.linalg.norm(J["dir"])
+    return p + w * float(np.dot(np.asarray(leg["lower"], float) - p, w))
+
+
 class Legs:
     """The six legs, solved together (arrays over legs, last axis per joint)."""
 

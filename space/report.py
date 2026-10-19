@@ -27,6 +27,7 @@ import json
 import numpy as np
 
 from .collide import CLEAR, ZONE, Collider
+from .kin import bearing
 from .limits import Limits, swept_state
 from .platform import Platform
 from .scene import ASSETS, Scene, load_scene
@@ -84,7 +85,7 @@ class Inspector:
     def _joint_at(self, st, leg: int, name: str):
         j = self.rig["chain"].index(name)
         R, t = st.leg_T(leg, j)
-        return R @ np.asarray(self.rig["legs"][leg]["joints"][j]["point"], float) + t
+        return R @ bearing(self.rig["legs"][leg], j) + t
 
     def _state(self, st) -> dict:
         """Every part's transform (catalog id -> {R, t}): a state the page draws as it is."""
@@ -123,5 +124,5 @@ class Inspector:
         J = self.rig["legs"][leg]["joints"][j]
         R, t = st.leg_T(leg, j)
         w = R @ np.asarray(J["dir"], float)
-        return {"leg": leg, "joint": j, "center": _f(R @ np.asarray(J["point"], float) + t),
+        return {"leg": leg, "joint": j, "center": _f(R @ bearing(self.rig["legs"][leg], j) + t),
                 "dir": _f(w / np.linalg.norm(w), 6), **{k: float(v) for k, v in ZONE.items()}}
