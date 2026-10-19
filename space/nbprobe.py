@@ -18,10 +18,14 @@ import math
 
 import numpy as np
 
+from source.jitcache import fresh
+
 from .ik import njit
 from .nbfall import NS
 from .nbgeom import _mv, _mtv, carry, inverse, lowest, spin, support, within
 from .nbtree import least
+
+fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 REFINE = 400  # Gilbert steps more for a pair its first ones leave short
 

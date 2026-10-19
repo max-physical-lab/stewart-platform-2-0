@@ -24,10 +24,14 @@ import struct
 
 import numpy as np
 
+from source.jitcache import fresh
+
 from .ik import njit
 from .jsjson import fixed, stringify
 from .kin import DEG, ZERO, compose, screw
 from .pairs import decider
+
+fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 STEP, TOL = 2.0, 0.05  # deg: coarse march, then bisection to TOL
 

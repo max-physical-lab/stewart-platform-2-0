@@ -11,8 +11,12 @@ from __future__ import annotations
 
 import numpy as np
 
+from source.jitcache import fresh
+
 from .ik import _wrap, njit, solve_legs
 from .ikpose import targets
+
+fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 
 def scratch(max_depth: int) -> tuple:

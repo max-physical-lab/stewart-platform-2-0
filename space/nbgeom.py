@@ -1,10 +1,9 @@
 """Compiled kernels of the error-ball certificates (space/drift.py): per pair
-they run in microseconds where numpy's per-call overhead costs ~100 µs.
-Scalar arithmetic throughout (numba's `@` on 3-vectors calls BLAS and
-allocates: ten times slower). States are the NS placements of
-space/nbfall.py. Hulls are flat (points N×3 with offsets per part); pieces
-are padded (parts×pieces×3 centers, radii, counts).
-"""
+they run in microseconds where numpy's per-call overhead costs ~100 µs. Scalar
+arithmetic throughout (numba's `@` on 3-vectors calls BLAS and allocates: ten
+times slower). States are the NS placements of space/nbfall.py. Hulls are flat
+(points N×3 with offsets per part); pieces padded (parts×pieces×3 centers, radii,
+counts)."""
 
 from __future__ import annotations
 
@@ -12,9 +11,12 @@ import math
 
 import numpy as np
 
+from source.jitcache import fresh
+
 from .ik import njit
 from .nbfall import NS, _dot, fall, fall3, fall_cap
 
+fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 PRUNE = 24  # points: from this many, lowest() caps their fall first and skips the high ones
 
 

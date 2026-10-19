@@ -30,8 +30,12 @@ import math
 
 import numpy as np
 
+from source.jitcache import fresh
+
 from .ik import njit
 from .nbnear import nearest, within
+
+fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 FLAT = 0.25  # height / longest edge below which a facet is a sliver, not compact
 FAR = 1e9  # mm: no partner within reach (JSON has no infinity)

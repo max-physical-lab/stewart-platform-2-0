@@ -17,19 +17,20 @@ from __future__ import annotations
 import math
 
 import llvmlite.binding as llvm
-import mujoco
 import numba
 import numpy as np
 from numba import types
 
+from source.jitcache import fresh
+
 from . import canbank as CB
-from . import drive, gate, jitcache
+from . import gate
 from . import kernel as K
 from .drive import RX_DEPTH
 from .gate import Gate
 from .mjlib import LIBMUJOCO
 
-jitcache.fresh(__file__, K.__file__, drive.__file__, CB.__file__, gate.__file__)  # compiled in: their code, constants
+fresh(__file__)  # compiled in: kernel's, drive's, gate's code and constants (source/jitcache.py)
 
 
 llvm.load_library_permanently(LIBMUJOCO)  # its symbols by name: a cached kernel links to them again

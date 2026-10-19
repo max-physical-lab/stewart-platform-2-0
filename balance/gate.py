@@ -39,7 +39,8 @@ import numba
 import numpy as np
 from numba import types
 
-from .jitcache import fresh
+from source.jitcache import fresh
+
 from .mjlib import LIBMUJOCO
 
 fresh(__file__)

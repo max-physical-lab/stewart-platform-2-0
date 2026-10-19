@@ -19,7 +19,11 @@ import math
 
 import numpy as np
 
+from source.jitcache import fresh
+
 from .ik import njit
+
+fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 
 @njit(inline="always")

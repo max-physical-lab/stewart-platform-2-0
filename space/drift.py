@@ -31,10 +31,14 @@ import re
 import numpy as np
 from scipy.spatial import ConvexHull, QhullError
 
+from source.jitcache import fresh
+
 from . import nbgeom as nb
 from . import nbtree
 from .ik import njit
 from .nbfall import NS
+
+fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 LEG = re.compile(r"legs/leg_(\d)/")  # a part its leg's joints carry
 DEPTH = 4  # pieces: triangles split at their centroids' median, 4 levels down

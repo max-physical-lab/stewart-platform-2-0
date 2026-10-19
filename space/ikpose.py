@@ -8,7 +8,11 @@ import math
 
 import numpy as np
 
+from source.jitcache import fresh
+
 from .ik import _mm, _mv, _rot, _wrap, njit
+
+fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 
 @njit()

@@ -17,8 +17,12 @@ import math
 
 import numpy as np
 
+from source.jitcache import fresh
+
 from . import ik, ikpose
 from .ik import G2_TOL, _add, _cross, _dot, _mtm, _mtv, _mv, _rot, _sc, _sub, _wrap, forward, njit
+
+fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 
 @njit()

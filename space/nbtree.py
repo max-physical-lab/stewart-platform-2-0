@@ -19,10 +19,14 @@ import math
 
 import numpy as np
 
+from source.jitcache import fresh
+
 from .ik import njit
 from .nbfall import NS, _dot
 from .nbgeom import _mtv, _mv, carry, lowest_w, spin, work
 from .nbtri import tri_tri
+
+fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 LEAF = 1  # triangles per leaf
 SLAB = 256  # points per node at most for the hulls' tests (larger: spheres only); 64: passes 25 % slower, 1024: 30 %

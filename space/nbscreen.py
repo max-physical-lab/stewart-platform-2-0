@@ -17,9 +17,13 @@ import math
 
 import numpy as np
 
+from source.jitcache import fresh
+
 from .ik import njit
 from .nbfall import NS, _dot
 from .nbgeom import _mtv, separate, slab_w, support, within_w, work
+
+fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 
 @njit()

@@ -13,6 +13,9 @@ import math
 
 import numpy as np
 from numba import njit as _njit
+from source.jitcache import fresh
+
+fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 
 def njit(**kw):
