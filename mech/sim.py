@@ -7,7 +7,8 @@ Each scenario is the host's script (host/scripts.py) on the machine the pages
 drive (mech/machine.py: the MuJoCo plant, clocked SERVO42D drives, the G474
 firmware, the PC's tick over USB), booted and on at pose 0: the host's move
 home (motion_space.json's), then the script as offsets from it. Keys:
-  rate   the host's tick (Hz; default host/rate.py); the firmware's F5 timer stays 800 Hz
+  rate   the host's tick (Hz; default host/rate.py; the machine takes only the rate its delivery was measured
+         at, host/delivery.py; --rigid takes any); the firmware's F5 timer stays 800 Hz
   speed  the firmware's F5 speed field (RPM; default host/plan.py RPM_MAX), acc its acc (0–255; default 0)
   J0     the rotor inertia (g·cm²): the plant's alone, its torque and power ceilings stay in N·m, W
   skew   the seed of the machine's draws: each drive's clock (period ±0.5 %, phase: the
@@ -35,6 +36,7 @@ import numpy as np
 
 from balance.kin import CrankIK
 from design.variant import current_design
+from host.delivery import check_rate
 from host.dynamics import Dynamics
 from host.plan import RPM_MAX
 from host.rate import RATE
@@ -81,6 +83,11 @@ def parse(arg: str, rigid: bool = False) -> tuple[str, dict, str]:
     for k, ok, want in CHECKS:
         if k in opts and not ok(opts[k]):
             raise SystemExit(f"{arg}: {k} {number(opts[k])}: want {want}")
+    if "rate" in opts and not rigid:
+        try:
+            check_rate(opts["rate"])  # every Run plans its move home on the delivery measured at one rate
+        except ValueError as e:
+            raise SystemExit(f"{arg}: {e}") from None
     if "fill" in opts and not 0 < opts["fill"] <= 1:
         raise SystemExit(f"{arg}: fill {number(opts['fill'])}: want 0 < fill <= 1")
     if "fill" in opts and not rigid:

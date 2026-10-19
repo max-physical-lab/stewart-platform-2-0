@@ -157,6 +157,14 @@ def spread(path: Path = OUT) -> float:
     return js["spread"]
 
 
+def check_rate(rate: float) -> None:
+    """The host's tick must be the one the delivery was measured at: its chatter budget (host/plan.py) rests on
+    it, so any other rate has no machine (the rigid model, mech.sim --rigid, takes any)."""
+    if rate != RATE:
+        raise ValueError(f"host rate {rate} Hz: the delivery was measured at {RATE} Hz only "
+                         f"(web/assets/delivery.json): rerun `uv run python -m host.delivery` at the new rate first")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("-j", "--workers", type=int, default=None, help="default: space/cores.py")

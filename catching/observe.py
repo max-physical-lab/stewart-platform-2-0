@@ -32,15 +32,16 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from balance.ball import Ball
-from balance.sensor import CAMERA_FPS
+from balance.sensor import CAMERA_FPS, CameraSpec
 
 from .flight import aim, crossing, fly
+from .machine import home_z
 
 APERTURE = 0.120  # m: plate-top radius the camera sees through without occlusion
 SIGMA_PX, SIGMA_D = 0.3, 0.5  # px: centroid (balance/sensor.py, ASSUMED), outline diameter (ASSUMED)
 MIN_PX = 6.0  # px: the smallest image diameter a detector finds against the room (ASSUMED): ~4 m up
 PRIOR_CD = 0.2  # relative σ of the drag coefficient before any frame (launch state: vague, 1 m, 10 m/s)
-LATENCY = 0.02  # s, exposure -> host (balance/sensor.py, ASSUMED)
+LATENCY = CameraSpec().latency  # s, exposure -> host (balance/sensor.py, ASSUMED)
 DT = 1e-3
 
 
@@ -60,7 +61,9 @@ class Onboard:
     min_px: float = MIN_PX
 
     @staticmethod
-    def from_rig(rig: dict, pose_z_mm: float = 30.0, **kw) -> "Onboard":
+    def from_rig(rig: dict, pose_z_mm: float | None = None, **kw) -> "Onboard":
+        """pose_z_mm: where the plate waits (default home's)."""
+        pose_z_mm = home_z() if pose_z_mm is None else pose_z_mm
         cam = rig["camera"]
         f = cam["resolution"][1] / 2 / np.tan(np.radians(cam["fov_v_deg"]) / 2)
         top = (cam["acrylic"]["slabs_home_z"][1][1] + pose_z_mm) * 1e-3
