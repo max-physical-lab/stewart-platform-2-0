@@ -20,7 +20,8 @@ PL: the playout (frame count, offset, three tags, three rows of crank angles);
 KF: the constants, F5T (the last F5's time), ON, NLOG (frames logged), the
 timer's next tick and its count, ALL (every drive locked: the timer, whose
 read slots then read nothing, the kernel's);
-LG (rows, 5): the frame log, if one is kept (host/fwkernel.py log: drive, t, bytes, target, speed field).
+LG (rows, 5): the frame log, if one is kept (host/fwkernel.py log: drive, t, bytes, target, speed field);
+SDF, SDI, SBS: scratch the shapes of DF, DI and the bank's bs (`ready`'s dry run).
 
 `ready` runs a step's dispatch on copies first: a step with a gap read due
 (the Python's: its request frame, its bookkeeping) or a fit gone stale at
@@ -195,7 +196,7 @@ def _due(t, DF, BI, KF):
 
 
 @numba.njit(nogil=True, cache=True)
-def ready(t, tstep, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs):
+def ready(t, tstep, DF, DI, BI, PL, KF, WR, LG, SDF, SDI, SBS, bf, bk, bi, bs):
     """True if what is due at t is all the kernel's (`dispatch`): no gap read among the slots due,
     no fit stale at the timer's tick (_lock's unlock)."""
     if KF[ON] == 0.0:
@@ -208,9 +209,9 @@ def ready(t, tstep, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs):
                 return False
     if not slot:
         return True
-    sDF, sDI, sbs = DF.copy(), DI.copy(), bs.copy()  # (only on the steps a slot is due: ~5 a host tick)
+    SDF[:, :], SDI[:, :], SBS[:, :] = DF, DI, bs  # the dry run's copies (preallocated: host/fwkernel.py)
     for bb in range(BI.shape[0]):
-        if BI[bb, ELIG] and not _bus(t, tstep, sDF, sDI, BI, PL, KF, WR, LG, bf, bk, bi, sbs, bb, True):
+        if BI[bb, ELIG] and not _bus(t, tstep, SDF, SDI, BI, PL, KF, WR, LG, bf, bk, bi, SBS, bb, True):
             return False
     return True
 
@@ -235,11 +236,11 @@ def dispatch(t, tstep, L, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs):
 
 
 @numba.njit(nogil=True, cache=True)
-def send_bus(t, tstep, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs, bb):
+def send_bus(t, tstep, DF, DI, BI, PL, KF, WR, LG, SDF, SDI, SBS, bf, bk, bi, bs, bb):
     """Bus bb's slot frames due by t as `dispatch` sends them, for the Python's own steps (host/fwslots.py
     _dispatch): -> False, nothing sent, if a gap read is among them."""
-    sDF, sDI, sbs = DF.copy(), DI.copy(), bs.copy()
-    if not _bus(t, tstep, sDF, sDI, BI, PL, KF, WR, LG, bf, bk, bi, sbs, bb, True):
+    SDF[:, :], SDI[:, :], SBS[:, :] = DF, DI, bs
+    if not _bus(t, tstep, SDF, SDI, BI, PL, KF, WR, LG, bf, bk, bi, SBS, bb, True):
         return False
     _bus(t, tstep, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs, bb, False)
     return True
