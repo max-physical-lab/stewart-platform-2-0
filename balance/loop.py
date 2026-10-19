@@ -9,10 +9,14 @@ roll and pitch) mis-levels pose 0: an encoder zero error the host cannot see.
 there first as the live machine does (host/plan.py plan_move at half speed,
 the camera and filter running), done at `t_base`.
 
-fit_lag: the platform's tilt lag on the plant (the phase of the pose against
-a streamed sine about the pose origin, as a first-order lag; the balancer
-tilts about the pivot, with a translation the legs add): the host's expected
-pose for the filter's input (host/modes.py Balance.lag).
+fit_lag: the platform's tilt lag on the live machine (host/live.py's: drawn
+from a fixed seed as a session draws its own, booted, the F5 speed at the
+host's cap, the host's 800 Hz ticks over USB, host/machine.py wired; the
+phase of the pose against a streamed sine about the pose origin, as a
+first-order lag; the balancer tilts about the pivot, with a translation the
+legs add): the host's expected pose for the filter's input (host/modes.py
+Balance.lag). The Trial below runs the lumped machine (every frame on its
+own step) on the same τ.
 """
 
 from __future__ import annotations
@@ -24,9 +28,10 @@ import numpy as np
 
 from host.dynamics import Dynamics
 from host.host import Follow, Host
-from host.machine import SimMachine
+from host.machine import SimMachine, machine_clocks, wired
 from host.modes import Balance, Policy
 from host.plan import plan_move
+from host.rate import RATE
 from host.runner import Runner
 
 from . import joints
@@ -45,7 +50,7 @@ class Trial:
     lag: float = 0.0  # s, setpoint -> pose the estimator assumes
     seed: int = 0
     events: list = field(default_factory=list)  # [(t, fn(plant))]: disturbances
-    rate: float = 800.0  # Hz, host ticks
+    rate: float = RATE  # Hz, host ticks
     belief: str = "command"  # the host's plate pose for reading frames (host/host.py)
     level: tuple = (0.0, 0.0)  # deg, hidden mis-level of pose 0
     base: tuple = (0.0,) * 6  # mm, deg: the pose it balances about
@@ -103,13 +108,22 @@ def _planner(rig: dict) -> Dynamics:
     return _PLANNERS[key]
 
 
-def fit_lag(make_plant, f: float = 4.0, amp: float = 3.0, settle: float = 0.5, cycles: int = 4) -> dict:
-    """Roll sine at f Hz streamed by the host to a fresh plant; the pose's
-    phase -> τ = tan(−φ)/(2πf)."""
-    p = make_plant()
-    host = Host(p.rig)
+LAG_SEED = 0  # the machine fit_lag draws (as Live(seed=LAG_SEED) would its own)
+
+
+def fit_lag(ball, f: float = 4.0, amp: float = 3.0, settle: float = 0.5, cycles: int = 4,
+            seed: int = LAG_SEED, rate: float = RATE) -> dict:
+    """Roll sine at f Hz streamed by the host (rate Hz ticks) to a fresh live
+    machine with `ball` (drawn from `seed` in host/live.py's order: magnets,
+    clocks, USB); the pose's phase -> τ = tan(−φ)/(2πf)."""
+    rng = np.random.default_rng(seed)
+    abs0 = rng.uniform(0, 2 * np.pi, 6)  # Live.__init__'s, then _build's
+    clocks, tim = machine_clocks(rng)
+    p = Plant(ball, clocks=clocks, abs0=abs0)
+    machine, link = wired(p, tim, rng)
+    host = Host(p.rig, rate)
     host.mode = Follow(lambda t: [0, 0, 0, amp * np.sin(2 * np.pi * f * t), 0, 0])
-    run = Runner(host, SimMachine(p))
+    run = Runner(host, machine, link=link)
     t_end = settle + cycles / f
     ts, ys = [], []
     while p.t < t_end:

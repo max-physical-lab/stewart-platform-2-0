@@ -9,10 +9,11 @@ The kinds and their fields: host/kinds.py.
 
 Each is deterministic in its fields and `seed` (the wind's; else drawn from
 the world's stream and written in the event): a recorded event replays.
-While a response is open the session samples the machine on every other host
-tick, SAMPLE s of simulated time (host/runner.py `on_tick`: a Python entry the
-tick makes anyway, on the plant's clock, so the metrics are the same at any
-timescale or wall speed): the true pose less the host's setpoint, the drives'
+While a response is open the session samples the machine on the host tick that
+first reaches each multiple of SAMPLE s of simulated time (host/runner.py `on_tick`,
+before the tick sets its setpoint, as the event it replaced did: a Python entry the
+tick makes anyway, on the plant's clock, so the metrics are the same at any timescale
+or wall speed, and a function of the time alone, not of when the response opened): the true pose less the host's setpoint, the drives'
 peak torque share, the firmware's fault, the ball; the motion space is the
 nominal one (host/nominal.py: joints and the meshes' margin, without the
 operational error ball: where the machine is, not where a command may go),
@@ -30,15 +31,17 @@ import numpy as np
 from balance.external import puck_radius
 from balance.scenarios import SETTLE_MM
 
-from .nominal import nominal  # noqa: F401 — also host/trial.py's
 from .kinds import AXES, KINDS, LIMITS, MASS_MAX, Refused, check_peak, resolve
+from .nominal import nominal  # noqa: F401 — also host/trial.py's
 from .profiles import series
+from .rate import RATE
+from .readout import Readout
 from .response import Response, baseline
 
 ACTIONS = ("disturb", "undisturb")
 KEEP = 8  # events the frames list (the newest)
 WINDOW = 0.3  # s of deviation before an event: its baseline
-SAMPLE = 2.5e-3  # s between the live session's samples of an open response: every other tick of the 800 Hz host
+SAMPLE = 2.5e-3  # s between the live session's samples of an open response (a host slower than 400 Hz: every tick)
 DRAWN = ("id", "kind", "label", "shape", "on", "size", "unit", "at", "dir", "axis", "mass", "puck", "f", "f0", "f1",
          "T", "seed", "t0", "t1", "off")  # what a frame says of an event
 
@@ -50,14 +53,15 @@ class Disturber:
         self.plant, self.space = plant, space  # space: a twin/space.py Space of its own (None: not checked)
         self.events: deque = deque(maxlen=64)
         self.n, self.t_read = 0, plant.t
-        self.hook, self.ticks, self.every = None, 0, 1  # the sampler on the runner (not state), its tick count and period
+        self.rd = None  # the sampler's read of the plate and the ball (host/readout.py; not state)
+        self.hook, self.grid = None, -1  # the sampler on the runner (not state), the SAMPLE multiple it last sampled in
         self.carry = 0.0  # peak load a frame took since the last sample (the plant resets it then)
         self.certifier = None  # the session's (host/certify.py): where the space is asked (not state)
         self.recent: deque = deque()  # (t, deviation) over WINDOW: the next event's baseline
         self.radius = float(plant.m.geom("plate").size[0] * 1e3)
 
     def __getstate__(self) -> dict:
-        return {**self.__dict__, "space": None, "hook": None, "certifier": None}  # the restarted process's own (host/snapshot.py)
+        return {**self.__dict__, "space": None, "hook": None, "certifier": None, "rd": None}  # the restarted process's own (host/snapshot.py)
 
     def start(self, msg: dict, rng: np.random.Generator, settle_ball=None) -> dict:
         """An event now (settle_ball: Balance's ball band, host/response.py); raises: refused, nothing changed."""
@@ -157,8 +161,6 @@ class Disturber:
         """The session samples every SAMPLE s while a response is open (its runner's tick hooks)."""
         self.certifier = live.certifier
         if self.hook is None or self.hook not in live.runner.on_tick:
-            self.every = max(1, round(SAMPLE * live.host.rate))
-            self.ticks = 0
             self.hook = lambda p, live=live: self._tick(p, live)
             live.runner.on_tick.append(self.hook)
 
@@ -166,13 +168,16 @@ class Disturber:
         """On a host tick (False: no response is open, the hook ends)."""
         if live.plant is not p or not self.open():  # rebuilt meanwhile, or all done
             return False
-        self.ticks += 1
-        if self.ticks % self.every:
+        grid = int(p.t / SAMPLE + 1e-9)
+        if grid == self.grid:
             return None
-        pose = p.pose()  # once: the deviation and the peak's pose
+        self.grid = grid
+        if self.rd is None or self.rd.plant is not p:
+            self.rd = Readout(p)
+        pose, ball = self.rd.read()  # once: the deviation and the peak's pose, the plant untouched
         load, self.carry = max(self.carry, float(p.load.max())), 0.0
         self.sample(p.t, pose - live.host.setpoint, load, live.runner.machine.status().fault,
-                    p.ball_state()["pos"][:2] if p.placed else None, pose)
+                    ball, pose)
         return None
 
     def frame(self) -> dict:
@@ -217,7 +222,7 @@ def of(live, space: bool = True) -> Disturber:
     if (space and d.space is None and getattr(live, "safety", None) is not None
             and getattr(live.certifier, "worker", None) is None):  # a worker answers the checks
         from twin.space import Space  # noqa: PLC0415 — the session's engine, built by Safety
-        d.space = Space(live.safety.space.srv)
+        d.space = Space(live.safety.srv)
     return d
 
 
@@ -228,7 +233,6 @@ def command(live, msg: dict) -> None:
         d = of(live)
         d.note(live.plant.t, live.plant.pose() - live.host.setpoint)  # the baseline has now in it
         d.start(msg, live.rng, band)
-        d.carry = 0.0
         d.arm(live)
     else:
         d = of(live)
@@ -241,11 +245,12 @@ def observe(live, world, load) -> dict:
     took, which the plant forgets: carried to the next sample), the baseline window fed."""
     d = of(live, space=False)  # from the first frame: the first event's baseline has its window
     d.note(live.plant.t, np.asarray(world) - live.host.setpoint)
-    d.carry = max(d.carry, float(np.max(load)))
+    d.carry = max(d.carry, float(np.max(load))) if d.open() else 0.0  # only for responses to be sampled
     if d.open():  # restored from a snapshot: its sampler is on the new runner again
         d.arm(live)
     return d.frame()
 
 
-def hello() -> dict:
-    return {"kinds": KINDS, "limits": LIMITS, "massMax": MASS_MAX, "axes": list(AXES), "sample": SAMPLE}
+def hello(rate: float = RATE) -> dict:
+    """`rate`: the host's tick (Hz): the samples are no closer than its ticks."""
+    return {"kinds": KINDS, "limits": LIMITS, "massMax": MASS_MAX, "axes": list(AXES), "sample": max(SAMPLE, 1 / rate)}

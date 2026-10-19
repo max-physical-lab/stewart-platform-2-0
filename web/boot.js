@@ -13,10 +13,7 @@ import { attachInspect } from './inspect.js';
 import { attachSim } from './simview.js';
 import { fetchBytes, makeTally, parseJson } from './fetchbytes.js';
 
-// [url, optional]: without the motion space the crank charts have no limits
-/** @type {[string, boolean?][]} */
-const FILES = [['./assets/catalog.json'], ['./assets/rig.json'], ['./assets/motion_space.json', true],
-  ['./assets/model.glb']];
+const FILES = [['./assets/catalog.json'], ['./assets/rig.json'], ['./assets/model.glb']];
 const SILENT = { begin(..._a) {}, bytes(..._a) {}, end(..._a) {} };
 
 // container: where the canvas goes; status: element the simulation playback
@@ -28,12 +25,12 @@ export async function boot(container, status, { coalesce = false, progress = SIL
   const tally = makeTally(FILES.map(([url]) => url.split('/').pop()), (loaded, total, done, waiting) =>
     progress.bytes('download', loaded, total,
       `${done}/${FILES.length} files${waiting.length ? ` · waiting for ${waiting.join(', ')}` : ''}`));
-  const [cat, rigBytes, spaceBytes, glb] = await Promise.all(FILES.map(([url, optional], i) =>
-    fetchBytes(url, tally.part(i), { optional }).then((b) => { tally.end(i); return b; })));
+  const [cat, rigBytes, glb] = await Promise.all(FILES.map(([url], i) =>
+    fetchBytes(url, tally.part(i)).then((b) => { tally.end(i); return b; })));
   progress.end('download');
   progress.begin('parse');
   const meshes = await v.load(glb.buffer);
-  const [catalog, rig, space] = [cat, rigBytes, spaceBytes].map(parseJson);
+  const [catalog, rig] = [cat, rigBytes].map(parseJson);
   progress.end('parse', `${meshes.size} meshes`);
   progress.begin('scene');
   const parts = organize(v, meshes, catalog);
@@ -43,7 +40,5 @@ export async function boot(container, status, { coalesce = false, progress = SIL
   const sim = attachSim(v, kin, status); // runs on the host (host/simulate.py)
   const simulate = (scenario, opts) => sim.run(scenario, opts);
   progress.end('scene');
-  // crankLimits: each crank's range in the motion space (deg per leg, motion_space.json crank), null without one
-  return { v, parts, kin, collision, sim, simulate, catalog, rig,
-    crankLimits: space?.crank ?? null };
+  return { v, parts, kin, collision, sim, simulate, catalog, rig };
 }

@@ -75,8 +75,6 @@ def apply(live, msg: dict, page=None) -> None:
 def sim(live, msg: dict, page=None) -> None:
     """A simulated-world action (host/report.py): the world's hand (host/world.py), the timescale,
     a new ball or a power-cycled machine."""
-    from .live import SESSION  # noqa: PLC0415 — live imports this module
-
     p, act = live.plant, msg["action"]
     if act == "preview":  # a throw's predicted flight, to the asking page; nothing changes
         live.emit({"type": "preview", "to": page, "throw": world.preview(p, msg)})
@@ -86,21 +84,60 @@ def sim(live, msg: dict, page=None) -> None:
             raise ValueError(f"timescale {msg['k']!r}: want 0 < k ≤ {live.max_k}")
         live.k = live.rt = k  # rt: until frames say otherwise, keeping up
         live.rt_sim = live.rt_wall = live.rt_adv = live.rt_over = live.rt_chunks = 0  # a window at one k
-    elif act in ("reset", "kind"):  # all or nothing: the old machine back if its mode fails on the new one
-        m = live.motion
-        saved = {k: getattr(live, k) for k in SESSION}, m.plan, copy.copy(m.filter)  # reset() rebinds its arrays
-        try:
-            on = act == "kind" and live.host.power == "on"  # a new ball, the machine as it was; reset: power-cycled
-            live._build(msg["kind"] if act == "kind" else live.ball, on)
-            live._set_mode(saved[0]["mode"] if on else "idle")
-        except Exception:
-            live.__dict__.update(saved[0])
-            m.plan, m.filter = saved[1], saved[2]
-            raise
+    elif act in ("reset", "kind"):  # a new ball, the machine as it was; reset: power-cycled
+        on = act == "kind" and live.host.power == "on"
+        rebuild(live, msg["kind"] if act == "kind" else live.ball, on, live.mode if on else "idle")
     elif (info := world.ball(p, live.runner, live.rng, act, msg)) is not None:
         live.throws += 1
         live.throw = {"id": live.throws, "t": p.t, "kind": live.ball, **info}
         live.emit({"type": "throw", "throw": live.throw})
+
+
+def rebuild(live, ball: str, powered: bool, mode: str) -> None:
+    """A new machine (Live._machine) in `mode`; all or nothing: if the mode fails on it, the old
+    machine is the session's again, whole (all _build sets, the motion models' plan and filter, the
+    random stream, the motion space's Safety and the certifier's worker on it)."""
+    drawn, m = live.rng.bit_generator.state, live.motion
+    new = live._machine(ball, powered)
+    was = {k: getattr(live, k) for k in new}, m.plan, copy.copy(m.filter)  # reset() rebinds its arrays
+    old = live._commit(new)
+    try:
+        live._set_mode(mode)
+    except Exception:
+        if old is not None:  # a new motion space's Safety: dropped, the old one back
+            live.safety.close()
+        live.__dict__.update(was[0])
+        m.plan, m.filter = was[1], was[2]
+        live.rng.bit_generator.state = drawn
+        live.certifier.prepare(live.plant.signature)
+        raise
+    if old is not None:
+        old.close()
+
+
+def power(live) -> None:
+    """The mode follows the machine's power: none while it is not on, and after it comes on the
+    host holds where it stands (host/host.py); a stream's way into the space, arrived: its start."""
+    h = live.host
+    if h.resynced != live.resynced or (h.power != "on" and live.mode != "idle"):
+        live.resynced = h.resynced
+        live.certifier.cancel("the machine's power")  # it holds no more where the way out starts
+        if live.mode != "idle":
+            live.plant.wrench[:] = 0
+            live.mode, live.target_by, live.entering, live.held = "idle", None, None, None
+            if h.power != "on":
+                h.mode = Hold(h.setpoint)
+    if live.entering is not None and live.motion.plan is None:  # a stream's way in has arrived
+        try:
+            live.safety.start(h.setpoint)
+        except (ValueError, RuntimeError) as e:  # refused where it arrived: hold there, no rebuild
+            live.mode, live.target_by, h.mode = "idle", None, Hold(h.setpoint)
+            live.emit({"type": "error", "message": f"stream: {e}"})
+        else:
+            pose = None if live.held is None else live.safety.stream(live.held)
+            if pose is not None:  # else it comes back through the gate (walked)
+                live.motion.stream(pose)
+        live.entering = live.held = None
 
 
 def rest(live):

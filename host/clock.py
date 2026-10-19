@@ -3,8 +3,9 @@ advances the simulated clock by that time × the timescale, at most
 MAX_CHUNK at once and at most what advances in half a FRAME of wall (a
 computer slower than the timescale still sends frames FRAME apart, not one
 per 50 ms chunk: 5 Hz at rt 0.28); frames every FRAME; a failing step or
-frame rebuilds the machine as it was, and failing again within RETRY s of
-simulated time stops the session (fatal). It is Live's own thread, split out
+frame (or the commands' pass) rebuilds the machine as it was, and failing
+again within RETRY s of simulated time after that restart stops the session
+(fatal). It is Live's own thread, split out
 for length: it uses Live's private state (_stop, _commands, _power, _frame,
 _build, _set_mode, rt_*, cost, gate, still) on purpose, not through an interface;
 while its gate is shut (no page: host/server.py; the user's Pause: host/gate.py)
@@ -74,7 +75,7 @@ def run(live) -> None:
     time, then maybe a frame, until stopped. Ahead of batch work (host/qos.py)."""
     qos.interactive()
     wall_last = last_frame = time.perf_counter()
-    restarted = False
+    restarted = None  # the simulated time the last restart began at, until it has survived RETRY s
     while not live._stop.is_set():
         if not live.gate.open:
             try:
@@ -84,14 +85,14 @@ def run(live) -> None:
                 return
             wall_last = last_frame = time.perf_counter()  # the wall it was parked is not simulated
             continue
-        t_cmd = time.perf_counter()
-        live._commands()
-        wall_last += time.perf_counter() - t_cmd  # a rebuild's second is not simulated
-        now = time.perf_counter()
-        wall, wall_last = now - wall_last, now
-        t0 = live.plant.t
-        due = t0 + min(wall * live.k, chunk(live.cost))
         try:
+            t_cmd = time.perf_counter()
+            live._commands()  # each command's failure is its page's; one of the pass itself is the session's
+            wall_last += time.perf_counter() - t_cmd  # a rebuild's second is not simulated
+            now = time.perf_counter()
+            wall, wall_last = now - wall_last, now
+            t0 = live.plant.t
+            due = t0 + min(wall * live.k, chunk(live.cost))
             if world.fell(live.plant) and live.mode == "balance":  # a throw that misses is the world's own
                 live.emit({"type": "error", "message": "the ball fell off the machine"})
             live.runner.advance(due)
@@ -111,22 +112,27 @@ def run(live) -> None:
                 t_f = time.perf_counter()
                 live.emit(live._frame())
                 live.rt_emit = time.perf_counter() - t_f
-        except Exception as e:  # noqa: BLE001 — any failure of the simulation or its report
-            if restarted and live.plant.t < RETRY:
-                fatal(live, f"simulation stopped (failed twice): {e}")
+        except Exception as e:  # noqa: BLE001 — any failure of the simulation, its report or the commands' pass
+            if restarted is not None and live.plant.t - restarted < RETRY:  # since the restart, not since t 0:
+                fatal(live, f"simulation stopped (failed twice): {e}")  # a cold machine starts at t ≥ LANDING
                 return
             mode, on = live.mode, live.host.power == "on"
             try:
                 live._build(live.ball, on)
-                live._set_mode(mode if on else "idle")
             except Exception as e2:  # noqa: BLE001 — cannot even start again
                 fatal(live, f"simulation stopped (restart failed): {e2}")
                 return
-            live.emit({"type": "error", "message": f"simulation failed, restarted: {e}", "restarted": True})
+            said = f"simulation failed, restarted: {e}"
+            try:
+                live._set_mode(mode if on else "idle")
+            except Exception as e2:  # noqa: BLE001 — all or nothing: the machine is whole, idle; the mode is the operator's to ask again
+                said += f" ({mode} not resumed: {e2})"
+            live.emit({"type": "error", "message": said, "restarted": True})
             wall_last = time.perf_counter()  # the rebuild's own time is not simulated
-            restarted = True
+            restarted = live.plant.t
             continue
-        restarted = restarted and live.plant.t < RETRY
+        if restarted is not None and live.plant.t - restarted >= RETRY:
+            restarted = None
         time.sleep(max(0.0, TICK - (time.perf_counter() - now)))
 
 

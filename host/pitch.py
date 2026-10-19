@@ -18,7 +18,7 @@ A command gives the release either way:
 - a drop {xy, height, v [vx, vy]} (plate mm, mm/s sideways): from rest at
   that height, as Balance's drops are given (balance/scenarios.py DROP).
 `verified`: the release is one of the drops Balance's Monte Carlo verified
-(DROP: from rest within r of the center, height, sideways speed): a label
+(DROP: from rest within r of the center, height, each sideways speed component within ±DROP_V): a label
 for the page, never a refusal. The aim is where the flight comes down
 through the aim's height: on a tilted plate a shallow throw from its high
 side may touch it a little earlier (the plant's contact says where). `describe` adds the free-flight arc the
@@ -164,7 +164,7 @@ def verified(plant, rel: Release) -> bool:
     local = R.T @ (rel.p - o)  # where, in the plate's frame; how it moves, in the world's (as place_ball's)
     h = local[2] - top - r
     lo, hi = DROP["height"]
-    return bool(np.hypot(*local[:2]) <= DROP["r"] and lo <= h <= hi and np.hypot(*rel.v[:2]) <= DROP_V
+    return bool(np.hypot(*local[:2]) <= DROP["r"] and lo <= h <= hi and np.abs(rel.v[:2]).max() <= DROP_V
                 and abs(rel.v[2]) < 1e-6 and not rel.spin.any())
 
 

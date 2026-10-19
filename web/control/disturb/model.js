@@ -28,6 +28,13 @@ export function sizeRange(k) {
     min: top / 100, max: top, step: top / 100 };
 }
 
+// The size to reset to when the card's time shape moved preset `was` to `now`'s unit or range (a tenth of its top), else undefined.
+// A unit change counts even when the number happens to fit (wind's 0.5 N rms is not a 0.5 N·s tap).
+export function resized(was, now) {
+  const a = sizeRange(was), b = sizeRange(now);
+  return a.unit !== b.unit || !(was.size >= b.min && was.size <= b.max) ? +(b.max / 10).toPrecision(2) : undefined;
+}
+
 // The command for preset `name` (its host defaults `k`) as edited (`edits`: fields set on the card).
 export function command(name, k, edits) {
   const msg = { type: 'sim', action: 'disturb', kind: name };
@@ -56,7 +63,8 @@ export function verdict(m) {
   if (m.ball !== 'none') bits.push(m.ball === 'fell' ? 'ball fell' : `ball ≤ ${m.ballMaxMm?.toFixed(0)} mm`);
   if (m.fault) bits.push(`trip: ${m.fault}`);
   if (m.inSpace === false) bits.push('left the space');
+  else if (m.done && m.survived === null) bits.push('space unknown');
   return bits.join(' · ');
 }
 
-export const mark = (m) => (!m?.done ? '…' : m.survived ? '✓' : '✗');
+export const mark = (m) => (!m?.done ? '…' : m.survived === null ? '?' : m.survived ? '✓' : '✗');

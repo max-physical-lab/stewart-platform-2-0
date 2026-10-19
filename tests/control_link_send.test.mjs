@@ -1,0 +1,68 @@
+// The control page's line to the host (web/control/link.js), the two directions the silence/redial tests
+// (control_link.test.mjs) leave: every message of the host reaches its handler (a throw and a preview hand on
+// the throw itself), and what the page sends goes out on a line that is up, is refused to the sender when not.
+import assert from 'node:assert/strict';
+import test, { mock } from 'node:test';
+
+const sockets = [];
+class FakeSocket {
+  constructor() { this.readyState = 0; this.sent = []; sockets.push(this); }
+  open() { this.readyState = 1; this.onopen?.(); }
+  say(m) { this.onmessage?.({ data: JSON.stringify(m) }); }
+  close() { this.readyState = 2; }
+  send(m) { this.sent.push(JSON.parse(m)); }
+}
+globalThis.WebSocket = FakeSocket;
+globalThis.location = { protocol: 'http:', host: 'twin' };
+globalThis.document = { hidden: true, addEventListener() {} }; // hidden: no playout, every message as it comes
+globalThis.requestAnimationFrame = () => 0;
+const { makeLink } = await import('../web/control/link.js');
+
+// a dialled line whose handlers log [name, message] into got; its watchdog interval on mock timers
+function dial() {
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const got = [];
+  const on = (name) => (m) => got.push([name, m]);
+  const link = makeLink({ onHello: on('hello'), onFrame: on('frame'), onPlan: on('plan'), onRanges: on('ranges'),
+    onRefused: on('refused'), onError: on('error'), onDown: on('down'), onOpen: on('open'), onWarming: on('warming'),
+    onThrow: on('throw'), onPreview: on('preview') });
+  return { link, sock: sockets.at(-1), got };
+}
+
+test('each message of the host reaches its handler; a throw and a preview hand on the throw itself', () => {
+  try {
+    const { sock, got } = dial();
+    sock.open();
+    for (const m of [{ type: 'hello', you: 3 }, { type: 'warming', percent: 10 }, { type: 'frame', host: {}, sim: {} },
+      { type: 'planned', T: 1 }, { type: 'ranges' }, { type: 'refused', re: 'move', message: 'no' },
+      { type: 'error', message: 'e' }, { type: 'throw', throw: { id: 1 } }, { type: 'preview', throw: { id: 2 } }]) sock.say(m);
+    assert.deepEqual(got.map((g) => g[0]),
+      ['open', 'hello', 'warming', 'frame', 'plan', 'ranges', 'refused', 'error', 'throw', 'preview']);
+    assert.deepEqual(got.at(-2)[1], { id: 1 });
+    assert.deepEqual(got.at(-1)[1], { id: 2 });
+    assert.deepEqual(got.find((g) => g[0] === 'plan')[1], { type: 'planned', T: 1 });
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('send goes out on a line that is up; down, it is refused to the page that sent it, not queued', () => {
+  try {
+    const { link, sock, got } = dial();
+    assert.equal(link.up(), false);
+    link.send({ type: 'mode', mode: 'move' }); // dialled, not open yet
+    assert.deepEqual(got, [['refused', { re: 'mode', message: 'not connected to the host: not sent' }]]);
+    sock.open();
+    assert.equal(link.up(), true);
+    link.send({ type: 'mode', mode: 'move' });
+    link.sim('disturb', { kind: 'tap' });
+    assert.deepEqual(sock.sent, [{ type: 'mode', mode: 'move' }, { type: 'sim', action: 'disturb', kind: 'tap' }]);
+    sock.onclose(); // the host went away
+    assert.equal(link.up(), false);
+    link.send({ type: 'stream', pose: [0, 0, 0, 0, 0, 0] });
+    assert.equal(sock.sent.length, 2);
+    assert.deepEqual(got.at(-1), ['refused', { re: 'stream', message: 'not connected to the host: not sent' }]);
+  } finally {
+    mock.timers.reset();
+  }
+});

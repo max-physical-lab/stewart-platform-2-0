@@ -21,7 +21,24 @@ import math
 
 import numpy as np
 
-STALL_ERR, STALL_TIME = math.radians(23), 0.202  # 0x9D (servo42d-model §6)
+from balance.servo import RPM, RPM_MAX
+
+STALL_MARGIN = 3  # 0x9D's error over the steady lag at the cap (servo42d-model L6: ≥ 3×)
+
+
+def stall_err(kp: float, tick: float, rpm: float = RPM_MAX) -> float:
+    """0x9D's error (rad, motor shaft): STALL_MARGIN × the steady lag running at
+    the cap `rpm` with F5 acc = 0 — the speed loop's ω/KP behind the reference,
+    plus the F5 staircase's half step ω·tick/2 — up to a whole degree."""
+    w = rpm * RPM
+    return math.radians(math.ceil(math.degrees(STALL_MARGIN * w * (1 / kp + tick / 2))))
+
+
+# 0x9D (servo42d-model §6): stall_err at the servo.json fit's KP and the G474's
+# 800 Hz F5 timer, 129° (3 × 42.7°; tests/test_rpm_cap.py keeps it equal) — the
+# bench's start value 23° tripped past ~1350 RPM sustained, inside the 2500 cap.
+# BENCH: verify under load at 24 V (servo42d-model L6: the normal max lag, × 3).
+STALL_ERR, STALL_TIME = math.radians(129), 0.202
 SILENCE = 0.3026  # s, 0x98 (§6 step 2)
 STEPS = ("stall?", "stall", "silence", "origin")  # a drive's boot steps, in order; past the last: booted
 REWRITES = 3  # 0x9D writes given up on before the boot fails (as MISSES, host/firmware.py)

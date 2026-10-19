@@ -37,12 +37,13 @@ from collections import deque
 
 import numpy as np
 
+from balance.drive import REPLY_PROC
 from balance.f5slots import CNT, OFF, T0
 
 RISE = 200e-6  # s per s the clock offset may rise (≥ 2 × the host's and the G474's crystals' drift)
 QUAD = 2.5e-3  # s past the newest frame extrapolated on the quadratic (two host ticks)
 HOLD = 25e-3  # s past the newest frame extrapolated at its velocity; held after
-REPLY_C = 0.0  # s from a drive's tick to its reply's first bit (the drive model's; g474-delivery.md §4.6)
+REPLY_C = REPLY_PROC  # s from a drive's tick to its reply's first bit (the drive model's, 0.167; g474-delivery.md §4.6)
 WINDOW = 128  # samples in the least-squares fit (~1.3 s at 100 Hz)
 SPAN = 20  # ticks the samples must span before the period is fitted (the nominal till then)
 LOCK_N = 6  # samples in a row within LOCK_ERR to lock
@@ -73,7 +74,7 @@ class Playout:
             if self.pl is not None:
                 self.pl[OFF] = self.off
             return  # out of order (none on one pipe) or repeated
-        self.f.append((tag, np.asarray(q, float)))
+        self.f.append((tag, np.array(q, float)))  # a copy: the host's array may change in place (the kernel reads PL)
         if (pl := self.pl) is not None:
             m, n, r = len(self.f), len(q), T0 + 3
             pl[CNT], pl[OFF] = m, self.off

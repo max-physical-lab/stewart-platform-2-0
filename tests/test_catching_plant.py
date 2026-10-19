@@ -4,6 +4,7 @@ import math
 
 import pytest
 
+from catching.machine import z_range
 from catching.oracle import catch
 from catching.stroke import stroke
 from catching.traj import G_MM
@@ -26,7 +27,7 @@ def test_the_oracle_docks_a_100_mm_drop():
     assert r["docked"] and r["touches"] >= 1
     # the open-loop dock lands at ~90 mm/s (held plate: 1.4 m/s); the drives' jitter around −g at ~0.7 m/s
     # then bounces it 2–3 mm (held plate: 61 mm)
-    assert r["land_v_rel"] < 150 and r["hop_mm"] < 4.0 and r["z_min"] >= -15.0
+    assert r["land_v_rel"] < 150 and r["hop_mm"] < 4.0 and r["z_min"] >= z_range()[0] - 0.4  # (its tracking)
     assert r["settle"] is not None and r["settle"] < 0.5
     assert r["touch_v_rel"][0] < r["v_imp"]  # the plate went down into touch 1
 

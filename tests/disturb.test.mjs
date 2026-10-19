@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { PULL, arrowLength, command, mark, pull, sizeRange, verdict } from '../web/control/disturb/model.js';
+import { PULL, arrowLength, command, mark, pull, resized, sizeRange, verdict } from '../web/control/disturb/model.js';
 
 test('the size slider: a tap is an impulse, a weight a mass, the others their unit', () => {
   const tap = sizeRange({ shape: 'tap', on: 'force' });
@@ -51,4 +51,13 @@ test('the verdict says what the host measured', () => {
   assert.ok(verdict({ ...m, ball: 'none', settle: 0.25, fault: null, inSpace: true }).includes('settled 0.25 s'));
   assert.equal(verdict(null), '');
   assert.deepEqual([mark(m), mark({ ...m, survived: true }), mark({ done: false })], ['✗', '✓', '…']);
+  const unk = { ...m, survived: null, inSpace: null, fault: null, ball: 'none' }; // the space check never answered
+  assert.equal(mark(unk), '?');
+  assert.ok(verdict(unk).includes('space unknown'));
+});
+
+test('wind to tap resets the size though 0.5 N rms fits a tap range', () => {
+  const wind = { shape: 'wind', on: 'force', size: 0.5 };
+  assert.equal(resized(wind, { ...wind, shape: 'tap' }), 0.05);
+  assert.equal(resized(wind, { ...wind, shape: 'sine' }), undefined);
 });

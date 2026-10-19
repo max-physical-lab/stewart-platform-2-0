@@ -1,0 +1,39 @@
+"""The host's map from the G474's clock to its own (audit A30a;
+docs/hardware/controller-g474.md §5: the G474 stamps its encoder reads with
+its own TIM time, not the PC's). Each status carries the G474's time when
+it went out (`now`) and the G474's own least offset of the host's frames
+(`off`: host/fwplay.py Playout's, G474 time − host tag, the downlink's least
+latency in it). The host keeps the uplink's, a leaky minimum of its arrival
+− `now` that rises RISE s per s as the G474's does (the crystals drift
+either way). The clock offset θ (G474 time = host time + θ) is then NTP's
+(RFC 5905 §8): (off_down − off_up) / 2, exact when the two least latencies
+are equal (ASSUMED: one USB pipe each way, alike). Before the G474 has an
+offset (no host frame in yet; lumped drives: none ever) θ = −off_up, the
+uplink's least latency in it (lumped, at once: 0, the stamps as they are).
+"""
+
+from __future__ import annotations
+
+import math
+
+from .fwplay import RISE
+
+
+class ClockSync:
+    def __init__(self):
+        self.up = math.nan  # s: the least arrival − now, leaking up
+        self.seen = self.now = -math.inf  # host s of the last status taken, its `now`
+        self.theta = 0.0  # s: G474 time − host time
+
+    def status(self, t: float, st) -> None:
+        """A status in by host time t (a new one: its `now` not seen before)."""
+        if math.isnan(st.now) or st.now == self.now:
+            return
+        d = t - st.now
+        self.up = d if math.isnan(self.up) else min(self.up + RISE * (t - self.seen), d)
+        self.seen, self.now = t, st.now
+        self.theta = -self.up if math.isnan(st.off) else (st.off - self.up) / 2
+
+    def local(self, t: float) -> float:
+        """The G474's time at host time t."""
+        return t + self.theta

@@ -54,6 +54,12 @@ class Sensor:
         self.next = plant.t + phase  # first exposure, s
         self.queue: deque[Frame] = deque()
 
+    @classmethod
+    def drawn(cls, plant: Plant, rng, spec: CameraSpec = CameraSpec()) -> Sensor:
+        """The camera free-running on its own clock, as on the machine: its noise seed and
+        its first exposure (within a frame of now) drawn from `rng` (the session's, host/live.py)."""
+        return cls(plant, spec, int(rng.integers(2**63)), float(rng.uniform(0, 1 / spec.fps)))
+
     def _expose(self, t: float) -> Frame:
         p = self.plant
         s = p.ball_state()

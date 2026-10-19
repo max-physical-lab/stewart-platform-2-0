@@ -9,7 +9,7 @@ import math
 import numpy as np
 import pytest
 
-from balance.drive import TICK as DRIVE_TICK
+from balance.drive import REPLY_PROC, TICK as DRIVE_TICK
 from balance.plant import Plant
 from host import fwsend
 from host.delivery import F5_RPM, RATE, quiet_usb
@@ -100,7 +100,7 @@ def test_a_mistaken_reply_offset_only_delays_every_drive_alike(monkeypatch, c):
     # the G474 believes its drives reply c later than they do (the real offset is calibrated
     # at boot: g474-delivery.md §4): every tick it reckons is off by c, the frames still land
     # in their tick's window (AIM), no hold runs three ticks
-    monkeypatch.setattr(fwsend, "REPLY_C", c)
+    monkeypatch.setattr(fwsend, "REPLY_C", REPLY_PROC + c)  # (the drives' own: REPLY_PROC)
     p, fw, r, _ = _live(4, seconds=1.0)
     assert fw.locked().all() and fw.skips.sum() == 0
     k = int(0.3 / p.servo_p["dt"])

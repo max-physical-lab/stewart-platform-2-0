@@ -1,6 +1,7 @@
 """The host's server: the pages, the live session and the recorded runs.
 
     uv run python -m host.server [port] [addr]   # default 8710 on 127.0.0.1; felix's deploy: its Tailscale IP
+    SP2_ALLOW=100.79.106.79 …                    # who else may reach it (host/access.py; loopback always)
 
 - web/ as static files (index.html: the agent's page; control.html: the
   operator's; replay.html: recorded runs), with `Cache-Control: no-cache`:
@@ -17,41 +18,49 @@
   In: the session's commands; out: warming (the build's steps, to a page
   waiting for its hello that asked, /ws?progress=1: host/warming.py), hello (with `you`, this page's id), frame,
   error, and to the page that sent a command only, refused or planned
-  (host/live.py routes them with `to`). Only this
-  computer's pages are served (Host and Origin checked: a web page
-  elsewhere must not drive the machine), and, bound to an address (felix's
-  deploy: its Tailscale IP), pages that reach it by that literal address (a
-  DNS-rebound page names a host, never the bare IP); a page whose connection is backed
+  (host/live.py routes them with `to`). One page drives at a time (host/lease.py:
+  the lease's holder; Stop, Release and Pause are every page's), a message is
+  at most MAX_MSG, and a page's stream targets waiting are coalesced, Stop and
+  Release ahead of them (host/inbox.py); a page whose connection is backed
   up skips frames; a fatal error closes every page's socket, and the pages
-  reconnect to a new session;
+  reconnect to a new session; the server going (a restart, a deploy) closes
+  them too (GOING_AWAY), so the session is kept on disk within the shutdown's
+  SHUTDOWN s (host/snapshot.py), not killed with it;
 - /api/: the pages' geometry questions (host/inspect.py: the collision
   report, a joint turned alone, the heat field), answered by space/; the
   joints at a pose (host/place.py: the pages run no IK, they draw from
   joints); the agent page's simulated runs (host/simulate.py: a script on the plant);
 - /runs/: the recorded runs (host/record.py writes design/out/runs/<name>.json
   and their list, index.json).
+Every request, these and the pages' files, is let in by host/access.py first:
+this computer's, a name it is reached by (not a DNS-rebound one), an Origin
+of its own, and a peer on loopback or on the allow-list (SP2_ALLOW).
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from aiohttp import WSCloseCode, WSMsgType, web
 
 from . import gzipped, inspect, place, qos, simulate, snapshot
+from .access import ALLOW, LOCAL, Allow, guard
+from .inbox import refusal
+from .lease import Lease
 from .live import Live
 from .warming import Warming
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 RUNS = ROOT / "design" / "out" / "runs"
-LOCAL = {"127.0.0.1", "localhost", "::1"}  # names this computer's pages reach the server by
 HEARTBEAT = 10.0  # s between pings to a page; one unanswered for half that drops it (gone silently: WiFi, sleep)
 BACKLOG = 6144  # bytes queued to a page past which it skips frames: ~7 deflated Balance frames (docs/architecture.md)
+MAX_MSG = 64 * 1024  # bytes a page's message may be (its largest, a stream target or a throw: < 1 kB)
+SHUTDOWN = 5.0  # s the pages' handlers get to end once the server goes (launchd's ExitTimeOut is longer: tools/felix)
 
 
 @web.middleware
@@ -72,6 +81,7 @@ class Session:
         self.ids = 0
         self.tasks: set[asyncio.Task] = set()  # sends in flight (a task nobody holds may be collected)
         self.down = False  # the server is shutting down: no session starts any more
+        self.lease = Lease()  # the page that drives the machine (host/lease.py)
         # the pages waiting for their hello, told the build's steps
         self.warming = Warming(lambda ws, text: self._spawn(self._send(ws, text)))
 
@@ -160,9 +170,21 @@ class Session:
 
     async def leave(self, ws: web.WebSocketResponse) -> None:
         async with self.lock:
-            self.pages.pop(ws, None)
+            me, _ = self.pages.pop(ws, (None, None))
+            self.lease.leave(me)
             if not self.pages and self.live is not None:
                 self.live.gate.watch(False)  # kept, parked: the next page (a reload) finds it as it was
+
+    async def going(self) -> None:
+        """The server is going: no session starts any more, and every page's socket is closed
+        (GOING_AWAY: it reconnects to the restarted server), so its handler ends now and the
+        cleanup keeps the session within SHUTDOWN (it waited on open pages for 60 s, past
+        launchd's kill: every restart was a cold boot)."""
+        self.down = True
+        closing = [asyncio.ensure_future(ws.close(code=WSCloseCode.GOING_AWAY, message=b"the server is restarting"))
+                   for ws in [*self.pages, *self.warming.pages]]
+        if closing:  # a page gone silent never answers its close: not waited on past half of SHUTDOWN
+            await asyncio.wait(closing, timeout=SHUTDOWN / 2)
 
     async def shutdown(self) -> None:
         """The server's cleanup: the session stops, and none starts after it."""
@@ -188,34 +210,15 @@ async def _stopped(live: Live) -> None:
 
 
 SESSION = web.AppKey("session", Session)
-HOSTS = web.AppKey("hosts", frozenset)
 
 
 def _not_a_number(name: str):
     raise ValueError(f"{name} is not a number")
 
 
-def _local(request: web.Request) -> str | None:
-    """Why a /ws request is refused, or None: only this computer's own pages
-    drive the machine (Host checked too: a DNS-rebound name with this
-    server's address and port is not one of them)."""
-    try:
-        host = urlsplit(f"//{request.host}").hostname
-    except ValueError:
-        return f"host {request.host!r} is not a host name"
-    if host not in request.app[HOSTS]:
-        return f"host {request.host} is not this computer"
-    origin = request.headers.get("Origin")  # browsers always send it; local tools may not
-    if origin is not None and urlsplit(origin).netloc != request.host:
-        return f"origin {origin} is not this server's"
-    return None
-
-
 async def socket(request: web.Request) -> web.WebSocketResponse:
-    session = request.app[SESSION]
-    if why := _local(request):
-        raise web.HTTPForbidden(text=f"/ws: {why}")
-    ws = web.WebSocketResponse(heartbeat=HEARTBEAT)  # a pong is read even while join builds (aiohttp ≥ 3.10)
+    session = request.app[SESSION]  # who may connect: host/access.py, before this
+    ws = web.WebSocketResponse(heartbeat=HEARTBEAT, max_msg_size=MAX_MSG)  # a pong is read even while join builds
     await ws.prepare(request)
     try:
         try:
@@ -230,11 +233,14 @@ async def socket(request: web.Request) -> web.WebSocketResponse:
                 continue
             try:
                 cmd = json.loads(msg.data, parse_constant=_not_a_number)
-            except ValueError as e:  # JSONDecodeError too
+            except (ValueError, RecursionError) as e:  # JSONDecodeError too; nested past the parser's depth
                 await ws.send_str(json.dumps({"type": "refused", "re": None, "message": f"not JSON: {e}"}))
                 continue
             if session.live is None or not session.live.thread.is_alive():
                 await ws.send_str(json.dumps({"type": "error", "message": "the session stopped: reconnecting"}))
+                continue
+            if why := session.lease.admit(me, cmd):  # another page drives the machine
+                await ws.send_str(json.dumps(refusal(cmd, why)))
                 continue
             session.live.command(cmd, me)
     finally:
@@ -250,20 +256,23 @@ async def _prewarm(app: web.Application) -> None:
     app[SESSION]._spawn(app[SESSION].prewarm())
 
 
-def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None = None) -> web.Application:
+def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None = None,
+             allow: str | None = None) -> web.Application:
     """prewarm: build the live session at startup (the server's; tests build it on their first page);
     bind: the address it is served on, if not this computer's own (pages reaching it by it drive it too);
-    keep: where the session is kept across restarts (the server's: host/snapshot.py PATH; tests: none)."""
-    app = web.Application(middlewares=[no_cache])
+    keep: where the session is kept across restarts (the server's: host/snapshot.py PATH; tests: none);
+    allow: who else may reach it (host/access.py; default SP2_ALLOW; loopback always)."""
+    app = web.Application(middlewares=[guard, no_cache])
     app[SESSION] = Session(keep)
-    app[HOSTS] = frozenset(LOCAL | ({bind} if bind else set()))
+    app[ALLOW] = Allow.parse(os.environ.get("SP2_ALLOW") if allow is None else allow, bind)
     if prewarm:
         app.on_startup.append(_prewarm)
+    app.on_shutdown.append(lambda a: a[SESSION].going())
     app.on_cleanup.append(lambda a: a[SESSION].shutdown())
     app.router.add_get("/ws", socket)
-    inspect.add_routes(app, _local)  # /api/: the pages' geometry questions (host/inspect.py)
-    place.add_routes(app, _local)  # /api/place: the joints at a pose (host/place.py: the pages run no IK)
-    simulate.add_routes(app, _local)  # /api/simulate: the agent page's runs (host/simulate.py)
+    inspect.add_routes(app)  # /api/: the pages' geometry questions (host/inspect.py)
+    place.add_routes(app)  # /api/place: the joints at a pose (host/place.py: the pages run no IK)
+    simulate.add_routes(app)  # /api/simulate: the agent page's runs (host/simulate.py)
     RUNS.mkdir(parents=True, exist_ok=True)
     app.router.add_static("/runs/", RUNS)
     app.router.add_get("/", index)
@@ -278,7 +287,7 @@ def main() -> None:
     qos.interactive()  # the loop that sends the frames, ahead of batch work too
     print(f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html)", flush=True)
     web.run_app(make_app(prewarm=True, bind=None if host in LOCAL else host, keep=snapshot.PATH),
-                host=host, port=port, print=None)
+                host=host, port=port, print=None, shutdown_timeout=SHUTDOWN)
 
 
 if __name__ == "__main__":

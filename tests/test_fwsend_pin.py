@@ -7,7 +7,8 @@ thrown off mid-run (a reply half a tick off: re-acquired). The numba plant (the 
 session's, banked buses: its kernel sends the routine slot frames, balance/f5slots.py) and the
 Python one (host/delivery.py's); the frames from the firmware's log (host/fwkernel.py). Two
 machines: the live one, and a busy one (a read every gap, pattern 10: drives yielding their
-reads, staggered; the frames aimed at 0.35 of a tick: skipped, held for replies) whose
+reads, staggered; fwslots' slot frames aimed at 0.35 of a tick (a lock's first slot still from
+fwsend's own AIM, 0.75): skipped, held for replies) whose
 branches the live one seldom takes. A speed-up of the delivery must not change a bit; a
 change of what it sends re-pins DIGESTS (and reruns host.delivery: web/assets/delivery.json)."""
 
@@ -24,9 +25,11 @@ from host.machine import SimMachine, machine_clocks
 from host.runner import Runner
 from host.usb import Link
 
-DIGESTS = {  # sha256 of the trace (both plants: same bits)
-    "live": "dbbfbdf048e294a715ba6c80921ccbfc3f086832ab7b0c4a698b99c39cb94e26",
-    "busy": "7832675a031644852e8e9840cfdc051ee19293abf36ed25d2f6ab1dbac16cd08",
+pytestmark = pytest.mark.pinned  # digests of this Mac's rounding: tools/cloud-run.sh leaves it out (-m 'not pinned')
+
+DIGESTS = {  # sha256 of the trace (both plants: same bits); re-pinned for A30 (TIM reads, REPLY_PROC, G474-clock stamps)
+    "live": "d917627f6d3d584520bfbf6f426db0491ae50eae9ec575773ff1689e99e5666d",
+    "busy": "7704d87936b7cb2c7d4f430ed9dae36b01cc10feb910c94059966cf977e2a651",
 }
 MACHINES = {"live": {}, "busy": {"pattern": 10}}
 AIMS = {"live": fwslots.AIM, "busy": 0.35}

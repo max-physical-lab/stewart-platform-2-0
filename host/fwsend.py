@@ -36,7 +36,7 @@ import numpy as np
 
 from balance.can import frame_time
 from balance.canbank import F5Frame
-from balance.drive import TICK as DRIVE_TICK
+from balance.drive import REPLY_PROC, TICK as DRIVE_TICK
 from balance.servo import RPM
 
 from .fwkernel import Kernel
@@ -48,7 +48,7 @@ DELIVERIES = ("timer", "playout", "locked")
 PATTERN = 5  # drive ticks per pattern (default): F5 on all but the last
 LAG = 2.5e-3  # s from the host time of a target to the middle of the hold it acts in (G474 clock)
 ASK_TX = frame_time(2)
-ACQUIRE = ASK_TX + DRIVE_TICK * 1.01 + F5_TX + 50e-6  # s from a request to its reply's end at the latest
+ACQUIRE = ASK_TX + DRIVE_TICK * 1.01 + REPLY_C + F5_TX + 50e-6  # s from a request to its reply's end at the latest
 WIRES = 12  # frames of a bus remembered (their spans: how long a reply waited)
 HOLD_TIMER = TICK / 2  # s: a timer frame's hold, halved (its middle after the serve)
 
@@ -89,7 +89,7 @@ class Send(Slots, Kernel):
             if self.bus and dv.clock:
                 period, phase = dv.clock
                 tick = phase + math.ceil((t - phase) / period) * period
-                self.ticks[i].known(self._local(tick) - REPLY_C, period * self.g, self._local(t))
+                self.ticks[i].known(self._local(tick + REPLY_PROC) - REPLY_C, period * self.g, self._local(t))
 
     @property
     def target(self) -> np.ndarray:
@@ -214,8 +214,10 @@ class Send(Slots, Kernel):
             self.acq_hold[:] = False
         if t >= self.tim_next:
             self.tim_next += self.tim_period
+            self.tim_k += 1
             if sending:
                 self._lock(t)
+            self._slots()  # the reads its tick sends (host/firmware.py)
         for b in self.bus:
             held = self.held[b]
             if held and (not sending or t >= self._acquiring(b)):
@@ -237,7 +239,7 @@ class Send(Slots, Kernel):
                     self._unhold(i)
                 self.slot_t[i] = self.send_at[i] = math.inf
             elif not math.isfinite(self.slot_t[i]):
-                self.slot_t[i] = tk.time(tk.index(local + (AIM * tk.period + F5_TX + DRIVE_TICK) * self.g))
+                self.slot_t[i] = tk.time(tk.index(local + AIM * tk.period + (F5_TX + DRIVE_TICK) * self.g))  # tk.period: G474 s
                 self.slot_k[i] = 0
                 self.send_at[i] = self._send_time(i)
             if not math.isfinite(self.slot_t[i]) and self.drives[i] == "on":

@@ -1,11 +1,14 @@
 """The host: the one controller, for the simulated machine and the real one.
 
 Every tick (`rate` Hz) the active mode picks a pose setpoint; the host
-checks it (every leg must close, and `gate(from, to)`, the safety check of
-the step from the last setpoint, must pass: otherwise it keeps the last
-accepted setpoint and flags `unreachable` or `blocked`), turns it into
-crank angles (balance/kin.py CrankIK, each leg on its pose-0 branch) and
-returns them for the machine (host/machine.py). It keeps the last HISTORY s of its setpoints and of the
+checks only that every leg closes (otherwise it keeps the last reachable
+setpoint and flags `unreachable`), turns it into crank angles
+(balance/kin.py CrankIK, each leg on its pose-0 branch) and returns them
+for the machine (host/machine.py). Geometric safety is not checked per
+tick (a mesh query is 36 ms): a pose is certified before it is commanded,
+a stream's targets on the wall (host/wallgate.py), a Go, a Script's way
+home and a way out (host/safety.py, host/certify.py), and Balance keeps
+its tilt under the cap certified at home (balance/control.py). It keeps the last HISTORY s of its setpoints and of the
 encoder reads, so a late camera frame can be read against the plate pose of
 its exposure (`belief`):
 - "command": the setpoint in force then (the platform lags it ~4 ms, and an
@@ -36,7 +39,9 @@ import numpy as np
 from balance.estimator import HISTORY
 from balance.kin import ZERO, CrankIK, pose_rotation
 
+from .clocksync import ClockSync
 from .machine import Status
+from .rate import RATE
 
 BELIEFS = ("command", "encoders")
 
@@ -84,7 +89,7 @@ class Follow:
 
 
 class Host:
-    def __init__(self, rig: dict, rate: float = 800.0, belief: str = "command", gate=None):
+    def __init__(self, rig: dict, rate: float = RATE, belief: str = "command"):
         if not rate > 0:
             raise ValueError(f"host rate {rate} Hz: need > 0")
         if belief not in BELIEFS:
@@ -94,8 +99,7 @@ class Host:
         self.q = self.ik.solve(ZERO, np.zeros(self.ik.n))
         self._solved: tuple[bytes, np.ndarray, np.ndarray] | None = None  # (pose, its crank angles, ok): the last IK with every leg closed
         self.setpoint = ZERO.copy()
-        self.unreachable = self.blocked = False
-        self.gate = gate  # (from pose, to pose) -> bool: the step is safe; None: no check
+        self.unreachable = False
         self.mode = Hold()
         self.enc: Reading | None = None
         self.t = 0.0  # host time of the last tick
@@ -106,23 +110,26 @@ class Host:
         self.lost: str | None = None  # why the encoders' crank angles have no pose (FK); None: they have one
         self.folded: list[int] | None = None  # the legs on their other branch: a pose, but not one to drive from
         self.resynced = 0
+        self.sync = ClockSync()  # the G474's clock (its reads' stamps) → the host's
 
     def tick(self, t: float, status: Status) -> np.ndarray:
         """One host tick at time t: the crank angles to send."""
         z = np.zeros_like(status.q)
-        self.enc = (self.enc or Reading(status.t, status.q, z)).update(status)
+        self.sync.status(t, status)
+        self.enc = (self.enc or Reading(status.t, status.q, z)).update(status)  # (G474 time)
         self.reads.append((t, self.enc))
         self.t = t
         was, self.power = self.power, status.state
         if self.power != "on" or was != "on" or self.lost:  # not driving, just on, or lost: the truth, held
-            pose, why = self._solve(self.enc.at(t))
+            now = self.enc.at(self.sync.local(t))
+            pose, why = self._solve(now)
             if why:  # no pose to drive from: the cranks held where they were when it was lost
                 if self.lost is None or not np.isfinite(self.q).all():  # (lost while booting: none were known)
-                    self.q = self.enc.at(t)
+                    self.q = now
                 self.lost = why
                 return self._keep(t)
-            self.lost, self.q, self.setpoint = None, self.enc.at(t), pose
-            self.unreachable = self.blocked = False
+            self.lost, self.q, self.setpoint = None, now, pose
+            self.unreachable = False
             if self.power == "on":  # on again, or found again: hold there
                 self.mode = Hold(self.setpoint)
                 self.resynced += 1
@@ -130,8 +137,7 @@ class Host:
         pose = np.asarray(self.mode.pose(t, self), float)
         q, ok = self._reach(pose)
         self.unreachable = not ok.all()
-        self.blocked = not self.unreachable and self.gate is not None and not self.gate(self.setpoint, pose)
-        if not (self.unreachable or self.blocked):
+        if not self.unreachable:
             self.q, self.setpoint = q, pose.copy()
         return self._keep(t)
 
@@ -162,7 +168,7 @@ class Host:
         if self.belief_kind == "command":  # the tick at t itself is not in force yet
             return _last(self.ticks, t - 1e-12, ZERO)
         st = _last(self.reads, t + 1e-12, None)
-        return self.fk(None if st is None else st.at(t))  # lost: the last pose there was
+        return self.fk(None if st is None else st.at(self.sync.local(t)))  # lost: the last pose there was
 
     def belief(self, t: float) -> tuple[np.ndarray, np.ndarray]:
         """(R, plate origin mm) at time t: pose_at as the camera needs it."""
@@ -207,7 +213,7 @@ class Host:
 
     def measured(self) -> np.ndarray:
         """The pose the encoders say now (at the last tick)."""
-        return self.fk(None if self.enc is None else self.enc.at(self.t))
+        return self.fk(None if self.enc is None else self.enc.at(self.sync.local(self.t)))
 
 
 def _last(hist: deque, t: float, empty):

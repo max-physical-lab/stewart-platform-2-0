@@ -68,10 +68,10 @@ def interp(x, xp, fp, left, right):
 
 @njit(inline="always")
 def _ok(t_s, z0, v0, a0, T, T3, T4, T5, da, zk, vk, tk, v, t, zb, vb, dock, lead, ease_a, lin, s2, zg, vg, a_plan,
-        z_min, strike_t):
+        z_min, z_max, strike_t):
     """One candidate (end at zk − v·lead with v; touch: then a cruise of `lead` into the contact) -> (ok, peak |acc|)."""
     z1 = zk - v * lead
-    if not (z1 >= z_min and abs(v) <= interp(z1, zg, vg, 0.0, 0.0)):
+    if not (z_min <= z1 <= z_max and abs(v) <= interp(z1, zg, vg, 0.0, 0.0)):
         return False, 0.0
     if dock and ease_a == ease_a and not (z1 - abs(v) * (1.875 * abs(v) / ease_a + 0.02) / 2 >= z_min):
         return False, 0.0
@@ -91,7 +91,7 @@ def _ok(t_s, z0, v0, a0, T, T3, T4, T5, da, zk, vk, tk, v, t, zb, vb, dock, lead
         z = ((((c5 * tau + c4) * tau + c3) * tau + c2) * tau + v0) * tau + z0
         vv = ((((5 * c5 * tau + 4 * c4) * tau + 3 * c3) * tau + 2 * c2) * tau + v0)
         aa = abs(((20 * c5 * tau + 12 * c4) * tau + 6 * c3) * tau + 2 * c2)
-        if not (abs(vv) <= interp(z, zg, vg, 0.0, 0.0) and aa <= a_plan and z >= z_min):
+        if not (abs(vv) <= interp(z, zg, vg, 0.0, 0.0) and aa <= a_plan and z_min <= z <= z_max):
             return False, 0.0
         x = t_s + tau
         zt = interp(x, t, zb, zb[0], zb[zb.shape[0] - 1])
@@ -108,8 +108,8 @@ def _ok(t_s, z0, v0, a0, T, T3, T4, T5, da, zk, vk, tk, v, t, zb, vb, dock, lead
 
 
 @njit(inline="always")
-def _fill(t_s, z0, v0, a0, t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, vg, t_min, t_max, a_plan, z_min, strike_t,
-          g, first, k, ok, v1, peak, done):
+def _fill(t_s, z0, v0, a0, t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, vg, t_min, t_max, a_plan, z_min, z_max,
+          strike_t, g, first, k, ok, v1, peak, done):
     """`meet` into buffers k (≥ K), ok, v1, peak (F, ≥ K), done (F,) -> K (their first K columns written)."""
     i0 = np.searchsorted(t, t_s + t_min + lead - 1e-9)  # t increases: the window [lo, hi] is a run of it
     i1 = np.searchsorted(t, t_s + t_max + lead + 1e-9, side="right")
@@ -141,7 +141,7 @@ def _fill(t_s, z0, v0, a0, t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, vg, t
             v1[f, i] = v
             if not (shared and have):
                 good, pk = _ok(t_s, z0, v0, a0, T, T3, T4, T5, da, zk, vk, tk, v, t, zb, vb, dock, lead, ease_a, lin,
-                               s2, zg, vg, a_plan, z_min, strike_t)
+                               s2, zg, vg, a_plan, z_min, z_max, strike_t)
                 have = True
             if good:
                 ok[f, i] = True
@@ -154,20 +154,20 @@ def _fill(t_s, z0, v0, a0, t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, vg, t
 
 @njit()
 def meet(t_s, z0, v0, a0, t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, vg,
-         t_min, t_max, a_plan, z_min, strike_t, g, first=False):
+         t_min, t_max, a_plan, z_min, z_max, strike_t, g, first=False):
     """-> (k (K,) candidate indices, ok (F, K), end v (F, K), peak |acc| (F, K), NaN where not ok).
     dock: F = 1, ends at the ball's v and −g; else ends at −fr·V(z) and acc 0 after a cruise of `lead`.
     ease_a: the dock's ease to rest (NaN: none). first: each row only up to its first ok candidate (the
     later ones read False and their end v NaN: try_touch takes each speed's earliest contact)."""
     F, n = (1 if dock else fr.shape[0]), t.shape[0]
     k, ok, v1, peak = np.empty(n, np.int64), np.empty((F, n), np.bool_), np.empty((F, n)), np.empty((F, n))
-    K = _fill(t_s, z0, v0, a0, t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, vg, t_min, t_max, a_plan, z_min,
+    K = _fill(t_s, z0, v0, a0, t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, vg, t_min, t_max, a_plan, z_min, z_max,
               strike_t, g, first, k, ok, v1, peak, np.empty(F, np.bool_))
     return k[:K].copy(), ok[:, :K].copy(), v1[:, :K].copy(), peak[:, :K].copy()
 
 
 @njit()
-def scan(ts, zs, vs, accs, j0, t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, vg, t_min, t_max, a_plan, z_min,
+def scan(ts, zs, vs, accs, j0, t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, vg, t_min, t_max, a_plan, z_min, z_max,
          strike_t, g, first):
     """The first start j ≥ j0 (times ts, states zs, vs, accs) with an ok candidate -> (j, meet's k, ok, end v, peak);
     j −1: none. Each start's check is `meet`'s (the planners' loops over starts, without a Python call per start),
@@ -177,7 +177,7 @@ def scan(ts, zs, vs, accs, j0, t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, v
     done = np.empty(F, np.bool_)
     for j in range(j0, ts.shape[0]):
         K = _fill(ts[j], zs[j], vs[j], accs[j], t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, vg, t_min, t_max,
-                  a_plan, z_min, strike_t, g, first, k, ok, v1, peak, done)
+                  a_plan, z_min, z_max, strike_t, g, first, k, ok, v1, peak, done)
         if ok[:, :K].any():
             return j, k[:K].copy(), ok[:, :K].copy(), v1[:, :K].copy(), peak[:, :K].copy()
     return -1, np.empty(0, np.int64), np.zeros((F, 0), np.bool_), np.empty((F, 0)), np.empty((F, 0))
