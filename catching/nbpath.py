@@ -44,8 +44,8 @@ def span(t, s0, s1, C, z, v, t_end):
 
 
 @njit()
-def within(t, s0, s1, C, z, v, t_end, z_min, zg, vg, a_max):
-    """span's samples all keep z ≥ z_min, |v| ≤ 1.01·V(z) + 1, |a| ≤ a_max (oracle.within)."""
+def within(t, s0, s1, C, z, v, t_end, z_min, z_max, zg, vg, a_max):
+    """span's samples all keep z_min ≤ z ≤ z_max, |v| ≤ 1.01·V(z) + 1, |a| ≤ a_max (oracle.within)."""
     i = 0
     for j in range(s0.shape[0] + 1):
         while i < t.shape[0] and (j == s0.shape[0] or t[i] <= s1[j]):
@@ -54,7 +54,7 @@ def within(t, s0, s1, C, z, v, t_end, z_min, zg, vg, a_max):
                 zz, vv, aa = _at(C[j], tau, 0), _at(C[j], tau, 1), _at(C[j], tau, 2)
             else:
                 zz, vv, aa = z + v * (t[i] - t_end), v, 0.0
-            if not (zz >= z_min and abs(vv) <= 1.01 * interp(zz, zg, vg, 0.0, 0.0) + 1 and abs(aa) <= a_max):
+            if not (z_min <= zz <= z_max and abs(vv) <= 1.01 * interp(zz, zg, vg, 0.0, 0.0) + 1 and abs(aa) <= a_max):
                 return False
             i += 1
     return True

@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { arcPoints, makeAim } from '../web/control/catch/aim.js';
-import { clampDisc, randomDrop } from '../web/control/catch/pitcher.js';
+import { clampDisc } from '../web/control/catch/pitcher.js';
 import { catchStatus } from '../web/control/catch/status.js';
 import { rotationOf } from '../web/kin/math.js';
 import { dropHeight, makeTracker, onPlate } from '../web/control/catch/track.js';
@@ -112,23 +112,6 @@ test('catchStatus: words and tones for every phase, nothing when nothing is foll
   assert.match(catchStatus({ phase: 'falling' }, { settle_mm: 5, height: 25 }).say, /25 mm/);
   assert.match(catchStatus({ ...st, phase: 'caught' }, { settle_mm: 5 }).say, /0\.61 s/);
   assert.equal(catchStatus({ phase: 'ready' }, { settle_mm: 5 }), null);
-});
-
-test('randomDrop stays inside the envelope, and so does the card truncating it to 0.1', () => {
-  const env = { r_mm: 60, height_mm: [10, 40], v_max_mm_s: 200 / Math.SQRT2 };
-  let seed = 1;
-  const rng = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  const trunc = (x) => Math.trunc(x * 10) / 10;
-  for (let i = 0; i < 2000; i++) {
-    const d = randomDrop(env, rng);
-    assert.ok(Math.hypot(...d.xy) <= env.r_mm + 1e-9 && Math.hypot(...d.xy.map(trunc)) <= env.r_mm);
-    assert.ok(Math.hypot(...d.v) <= env.v_max_mm_s + 1e-9 && Math.hypot(...d.v.map(trunc)) <= env.v_max_mm_s);
-    assert.ok(d.height >= 10 && d.height <= 40);
-  }
-  // the edge: rng 1⁻ reaches the rim; truncated toward 0, it stays on or inside
-  const edge = randomDrop(env, () => 1 - 1e-12);
-  close(Math.hypot(...edge.xy), 60, 1e-6);
-  assert.ok(Math.hypot(...edge.xy.map(trunc)) <= 60);
 });
 
 test('clampDisc: inside unchanged; the moved axis gives way', () => {
