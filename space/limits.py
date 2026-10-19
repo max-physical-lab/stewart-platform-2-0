@@ -64,9 +64,7 @@ def leg_signature(rig: dict) -> str:
 
 
 def slacked() -> list:
-    """The meshes' clearance basis as a signature hashes it: [SLACK, the collision
-    meshes' key] (space/scene.py mesh_key), or nothing at 0 (the JS's meshes had
-    none: its frozen signatures, tests/jsfixture.py, still hold)."""
+    """[SLACK, collision.npz's key (space/scene.py mesh_key)] as signatures hash them; [] at 0 (the JS's)."""
     return [collide.SLACK, mesh_key()] if collide.SLACK else []
 
 
