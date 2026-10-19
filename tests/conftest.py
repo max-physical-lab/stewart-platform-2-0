@@ -55,18 +55,57 @@ def pytest_xdist_auto_num_workers(config) -> int:
 
 
 @pytest.fixture(autouse=True)
-def _no_session_left_running():
-    """A live session (host/live.py) a test started is stopped by its end: one
-    left running steps a plant under every later test (balance/stepcost.py
-    counts every thread's steps). Fails the test that left it."""
+def _no_session_left_running(monkeypatch):
+    """A live session (host/live.py) a test started is stopped by its end, its wall child process
+    (host/wallgate.py) with it: a session left running steps a plant under every later test
+    (balance/stepcost.py counts every thread's steps), a `wall` left holds ~0.4 GB. Fails the test
+    that left one (stopping it first, so the later tests are spared); any child process left fails too."""
+    import multiprocessing  # noqa: PLC0415
+    import sys  # noqa: PLC0415
+    import weakref  # noqa: PLC0415
+
+    made: list = []
+    if (mod := sys.modules.get("host.live")) is not None:  # a test that never imports it needs no watch
+        init = mod.Live.__init__
+
+        def tracked(self, *a, **k):
+            made.append(weakref.ref(self))
+            init(self, *a, **k)
+        monkeypatch.setattr(mod.Live, "__init__", tracked)
     yield
     deadline = time.monotonic() + 5  # a server's shutdown may still be stopping it
-    while (left := [t for t in threading.enumerate() if t.name == "live"]) and time.monotonic() < deadline:
+    while any(t.name == "live" for t in threading.enumerate()) and time.monotonic() < deadline:
         time.sleep(0.05)
-    for t in left:  # stopped here, or every later test fails with this one (Thread._args: private, gone once it ends)
-        if live := (getattr(t, "_args", None) or (None,))[0]:
-            live._stop.set()
+    left = [t for t in threading.enumerate() if t.name == "live"]
+    for ref in made:  # stopped here, or every later test fails with this one
+        if (live := ref()) is not None and (live.thread.is_alive() or (
+                live.safety is not None and live.safety.wall.proc is not None)):
+            live.stop()
+    kids = [p for p in multiprocessing.active_children() if not p.name.startswith("worker ")]  # host/worker.py's is shared on purpose
+    for p in kids:
+        p.terminate()
+        p.join(5)
     assert not left, f"{len(left)} live session thread(s) left running"
+    assert not kids, f"child process(es) left running: {sorted({p.name for p in kids})}: stop() the Live (use the `live` fixture)"
+
+
+@pytest.fixture
+def make_live(rig_json):
+    """`make_live(emit, **kw)`: a Live (host/live.py) on the built rig, stopped at the test's end,
+    whatever it did (its wall child process and session thread with it): a test that builds one
+    with `background=True` takes it from here, never `Live(...)` bare."""
+    from host.live import Live  # noqa: PLC0415
+
+    made: list = []
+
+    def make(emit=lambda m: None, **kw):
+        made.append(live := Live(rig_json, emit, **kw))
+        return live
+    try:
+        yield make
+    finally:
+        for live in reversed(made):
+            live.stop()
 
 
 def _built(name: str, by: str = "npm run build") -> Path:

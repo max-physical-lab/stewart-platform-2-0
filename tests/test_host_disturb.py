@@ -231,9 +231,9 @@ def test_a_response_in_flight_snapshots_and_asks_again_when_restored():
     assert not b.checking and list(b.pending) == [1.0, 0, 0, 0, 0, 0] and b.last_check == -np.inf
 
 
-def test_the_worker_answers_the_space_checks_and_the_session_thread_runs_no_mesh_query(rig_json, tmp_path):
+def test_the_worker_answers_the_space_checks_and_the_session_thread_runs_no_mesh_query(make_live, tmp_path):
     from host import snapshot
-    s = Live(rig_json, lambda m: None, powered=True, seed=3, background=True)
+    s = make_live(powered=True, seed=3, background=True)
     s.certifier.worker.call("inside", [0.0] * 6).result(timeout=300)  # the worker built: its answers are not late
     s.runner.advance(0.3)
     s._apply({"type": "sim", "action": "disturb", "kind": "tap", "size": 0.1})

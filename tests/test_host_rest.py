@@ -66,9 +66,9 @@ def test_a_fallen_rest_is_outside_and_stream_takes_the_way_into_the_space(rig_js
     assert "refused" not in _ranges(s, s.host.setpoint, out)
 
 
-def test_a_way_out_past_its_wall_time_is_refused_and_stream_is_not_left_frozen(rig_json, monkeypatch):
+def test_a_way_out_past_its_wall_time_is_refused_and_stream_is_not_left_frozen(make_live, monkeypatch):
     import host.certify as certify
-    s = Live(rig_json, (out := []).append, powered=True, seed=0, background=True)
+    s = make_live((out := []).append, powered=True, seed=0, background=True)
     rest = _fallen(s)
     w = s.certifier.worker
     w.gate.clear()  # the walk makes no progress (felix starved it): the session runs on
@@ -99,14 +99,13 @@ def test_a_way_out_past_its_wall_time_is_refused_and_stream_is_not_left_frozen(r
     t0 = time.time()
     while np.abs(np.array(_run(s, 0.2)["sim"]["world"]) - (HOME + [0, 0, 3, 0, 0, 0])).max() > 0.1:
         assert time.time() - t0 < 60, "the stream never arrived"
-    s.stop()
 
 
-def test_a_mode_picked_while_it_climbs_out_is_refused_not_walked_on_the_session_thread(rig_json):
+def test_a_mode_picked_while_it_climbs_out_is_refused_not_walked_on_the_session_thread(make_live):
     """A way out under way (a Go's, walked in the worker and committed): its setpoint moves outside
     the space. Balance then planned a second way out inline, on the session thread: seconds of no
     frames, Stop behind it, no limit. It is refused at once, and a Stop in the same pass acts."""
-    s = Live(rig_json, (out := []).append, powered=True, seed=0, background=True)
+    s = make_live((out := []).append, powered=True, seed=0, background=True)
     _fallen(s)
     s.command({"type": "move", "target": HOME.tolist(), "speed": 0.3}, page=3)
     s._commands()

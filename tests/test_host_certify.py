@@ -31,12 +31,12 @@ def _streamed(s: Live, timeout: float = 60.0) -> None:
 
 
 @pytest.fixture
-def collapsed(rig_json):
+def collapsed(make_live):
     """(make(out) -> (session, gate)): enabled where it fell onto its parts; ways out wait for the gate."""
     made = []
 
     def make(out):
-        s, gate = _collapsed(rig_json, out)
+        s, gate = _collapsed(make_live, out)
         made.append(gate)
         return s, gate
     yield make
@@ -44,8 +44,8 @@ def collapsed(rig_json):
         gate.set()
 
 
-def _collapsed(rig_json, out: list):
-    s = Live(rig_json, out.append, powered=True, seed=0, background=True)
+def _collapsed(make_live, out: list):
+    s = make_live(out.append, powered=True, seed=0, background=True)
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": YAW, "speed": 0.5})  # from inside the space: certified at once
     _run(s, s.motion.plan.T + 0.5)  # the move, then at rest
@@ -150,15 +150,15 @@ def test_a_machine_that_changed_meanwhile_refuses_the_way_out(collapsed):
     assert s.motion.plan is None
 
 
-def test_inside_the_space_go_is_certified_at_once_in_the_background_too(rig_json):
-    s = Live(rig_json, (out := []).append, powered=True, seed=0, background=True)
+def test_inside_the_space_go_is_certified_at_once_in_the_background_too(make_live):
+    s = make_live((out := []).append, powered=True, seed=0, background=True)
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=2)
     assert not s.certifier.busy and [m["to"] for m in out if m["type"] == "planned"] == [2]
 
 
-def test_a_paused_session_parks_its_walk_in_the_worker(rig_json):
-    s = Live(rig_json, lambda m: None, seed=0, background=True)
+def test_a_paused_session_parks_its_walk_in_the_worker(make_live):
+    s = make_live(seed=0, background=True)
     g = s.certifier.worker.gate
     assert g.is_set()
     s.gate.pause(True)  # the user's Pause (host/gate.py): the worker holds at its walk's next sample
@@ -171,10 +171,10 @@ def test_a_paused_session_parks_its_walk_in_the_worker(rig_json):
     assert g.is_set()
 
 
-def test_a_walk_not_started_says_what_it_waits_for_and_a_cancelled_one_never_starts(rig_json):
+def test_a_walk_not_started_says_what_it_waits_for_and_a_cancelled_one_never_starts(make_live):
     """Not "starting" for minutes: the worker's build, a pause or the call before it (host/worker.py
     waiting); a call cancelled while it waited is skipped, not walked."""
-    s = Live(rig_json, lambda m: None, seed=0, background=True)
+    s = make_live(seed=0, background=True)
     w = s.certifier.worker
     t0 = time.time()
     while not w.ready:
@@ -190,7 +190,6 @@ def test_a_walk_not_started_says_what_it_waits_for_and_a_cancelled_one_never_sta
     with pytest.raises(ValueError, match="cancelled before it started"):
         f.result(timeout=60)
     assert w.waiting(f) is None
-    s.stop()
 
 
 @pytest.mark.parametrize("park", ["pause", "watch"])
