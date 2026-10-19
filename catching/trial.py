@@ -108,7 +108,7 @@ def metrics(log: Log, xy: np.ndarray, catch: Catch, p: Plant, t0: float, target)
            "plan_ms_max": 1e3 * max(catch.stats["plan_s"], default=0.0),
            "tick_us_p99": 1e6 * float(np.percentile(catch.stats["tick_s"], 99)),
            "tick_us_max": 1e6 * max(catch.stats["tick_s"]),
-           "follow_err_deg": float(np.degrees(log.err)), "tripped": log.tripped,
+           "follow_err_deg": float(np.degrees(log.err)), "over23_ms": 1e3 * log.over, "tripped": log.tripped,
            "handed_at": None if catch.handed is None else catch.handed - t0}
     if not onset.size:
         return {**out, "lost": True, "landing": None}

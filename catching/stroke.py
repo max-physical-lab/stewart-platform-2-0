@@ -29,6 +29,7 @@ import mujoco
 import numpy as np
 
 from balance.plant import Plant
+from host.fwboot import STALL_ERR
 from host.host import Host
 from host.machine import SimMachine
 from host.runner import Runner
@@ -60,7 +61,8 @@ class Log:
     """Per-step truth rows [t, plate z, the ball's gap, its world vz, the
     ball–plate normal force (N)] (mm, s); the drives' peak load, their largest
     following error |0x39| (motor rad: the 0x9D stall watchdog trips past
-    23° for 202 ms) and whether any tripped."""
+    23° for 202 ms), the longest any drive stayed past STALL_ERR (`over`, s)
+    and whether any tripped."""
 
     def __init__(self, p: Plant):
         self.p = p
@@ -70,6 +72,7 @@ class Log:
         self.f6 = np.zeros(6)
         self.load: list = []  # per step: the highest drive load (1 = saturated)
         self.err = 0.0
+        self.over, self._since = 0.0, np.full(p.n, np.nan)  # s past STALL_ERR: longest, and since when now
         self.tripped = False
 
     def force(self) -> float:
@@ -92,7 +95,13 @@ class Log:
             row += [np.nan, np.nan, 0.0]
         self.rows.append(row)
         self.load.append(float(p.take_load().max()))
-        self.err = max(self.err, max(abs(dv.read_err()) for dv in p.drives))
+        errs = np.array([abs(dv.read_err()) for dv in p.drives])
+        self.err = max(self.err, float(errs.max()))
+        past = errs > STALL_ERR
+        self._since[~past] = np.nan
+        self._since[past & np.isnan(self._since)] = p.t
+        if past.any():
+            self.over = max(self.over, float(p.t - np.nanmin(self._since)))
         self.tripped |= any(dv.tripped for dv in p.drives)
 
     def array(self) -> np.ndarray:

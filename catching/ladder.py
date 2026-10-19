@@ -21,7 +21,7 @@ from .oracle import catch
 
 LADDER = (0.01, 0.02, 0.04, 0.07, 0.1, 0.2, 0.3, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0, 5.0, 10.0, 20.0)  # m drops
 SHOW = ("ball", "mode", "h_m", "v_imp", "touches", "holds", "hop_mm", "land_v_rel", "first_peak_N", "settle",
-        "follow_err_deg", "tripped", "error")
+        "follow_err_deg", "over23_ms", "tripped", "error")
 
 
 def v_of(h: float, ball: str) -> float:

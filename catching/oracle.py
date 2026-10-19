@@ -275,7 +275,7 @@ def metrics(log: Log, events: list, mode: str, v_imp: float, p, path: Path) -> d
             "hop_mm": float(gap[held].max()) if held.any() else None,
             "peak_N_after": float(f[held].max()) if held.any() else None,
             "plan_acc_max": float(np.abs(acc).max()), "load_max": float(load.max()),
-            "follow_err_deg": float(np.degrees(log.err)), "tripped": log.tripped,
+            "follow_err_deg": float(np.degrees(log.err)), "over23_ms": 1e3 * log.over, "tripped": log.tripped,
             "settle": (None if gap[-1] > SEATED_MM else
                        float(t[unseated[-1]] - t1) if unseated.size and unseated[-1] > contact[0] else 0.0), **landing,
             "z_min": float(zs.min()), "z_max": float(zs.max()), "weight_N": p.ball.mass * 9.81}

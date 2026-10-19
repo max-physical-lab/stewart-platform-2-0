@@ -41,9 +41,10 @@ STAGES = {0: {"height": DROP["height"]}, 1: {"height": (100.0, 100.0)}}
 GATES = {
     0: [("lost", 0, "掉落"), ("hop", 3.0, "hop mm"), ("land_v_rel", 120.0, "落定閉合 mm/s"),
         ("plan_acc_max", 1.01 * 30000.0, "平台加速度 mm/s²"), ("handoff", 0.3, "交接 s"),
-        ("tick_us_p99", 200.0, "Catch tick p99 µs"), ("plan_ms_max", PLAN_MS, "規劃 wall ms")],
+        ("tick_us_p99", 200.0, "Catch tick p99 µs"), ("plan_ms_max", PLAN_MS, "規劃 wall ms"),
+        ("over23_ms", 100.0, "追隨誤差 > 23° ms")],
     1: [("lost", 1, "掉落"), ("hop", 3.0, "hop mm"), ("touches", 2, "touch"), ("settle", 0.5, "settle s"),
-        ("plan_ms_max", PLAN_MS, "規劃 wall ms")],
+        ("plan_ms_max", PLAN_MS, "規劃 wall ms"), ("over23_ms", 100.0, "追隨誤差 > 23° ms")],
 }
 
 
