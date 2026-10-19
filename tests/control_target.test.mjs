@@ -2,18 +2,19 @@
 // over seeded random orders of events — inputs (sure, unsure, adopted),
 // answers (closes, refused, no answer in time, network error), time passing,
 // the mode leaving and re-entering the sliders, reconnects (walls lost, the
-// host's reach may change: its answers are forgotten) —
+// host's reach may change: its answers are forgotten, the mode set again) —
 // with the invariants checked after every event (fixed cases:
 // control_target_cases.test.mjs):
 //   (a) legs shown are a closed pose's: the plate's own, or (while a question
-//       is in flight or due) the last that closed; never stale with nothing asked;
+//       is in flight or due) those of the newest answer that closed on a pose
+//       the target passed through (a sure input, the target, one that took it);
 //   (b) at quiescence the plate is the target, legs shown iff the target closed;
 //   (c) at quiescence nothing shown is unanswered, and the note is the latest
 //       input's verdict ("did not answer" iff it got none);
 //   (d) at most one question to the host in flight;
 //   (e) the target changes only on a sure input (to it) or an answer that
 //       closes (to that pose), a refusal of it sending it back to the last
-//       that closed.
+//       that closed; at quiescence it is never a refused pose (once any closed).
 //   (f) no flicker past the reach, read from what is drawn and what the host
 //       said (not target.js's own state): between two answers that close an
 //       input (not the target's own; or a sure input, an input back on the
@@ -25,7 +26,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { noteOf } from '../web/control/target.js';
-import { closes, flush, key, legsOf, reach, reply, rng, world } from './control_target_world.mjs';
+import { J, closes, flush, key, legsOf, reach, reply, rng, world } from './control_target_world.mjs';
 
 // (f) over the drawn plate and note: f = {plate, note, input, out, bad} carried between events
 function flicker(w, ev, before, s, f) {
@@ -38,8 +39,7 @@ function flicker(w, ev, before, s, f) {
   if (['redraw', 'idle', 'reconnect'].includes(ev.kind)) { f.out = 0; f.bad = false; return; }
   if (!s.active) return;
   const closing = ev.kind === 'answer' && ev.how === 'host' && closes(ev.pose);
-  if (ev.kind === 'answer' && !closing) f.bad = true; // a refusal or no answer (or a first try's)
-  if ((closing && key(ev.pose) !== key(before.good)) || (ev.kind === 'input' && ev.sure)) f.bad = false;
+  if (ev.kind === 'input' && ev.sure) f.bad = false;
   if ((closing && key(ev.pose) !== key(before.good))
     || (ev.kind === 'input' && (ev.sure || ev.adopted || key(ev.pose) === key(before.good)))) { f.out = 0; return; }
   if (ev.kind === 'input' && !ev.adopted && !f.bad) {
@@ -57,6 +57,14 @@ function flicker(w, ev, before, s, f) {
   }
 }
 
+// an answer landed (a, by the model host or a failure): what (a) and (f) expect from it
+function heard(w, f, a, how, before) {
+  const s = w.T.state(), pose = a.body.pose, closing = how === 'host' && closes(pose);
+  if (closing && (a.tag?.sure || key(pose) === key(before.good) || key(pose) === key(s.good))) f.okPose = [...pose];
+  if (!closing) f.bad = true; // a refusal or no answer (or a first try's)
+  else if (key(pose) !== key(before.good)) f.bad = false;
+}
+
 function check(w, ev, before, f) {
   const s = w.T.state(), open = w.open();
   assert.ok(open.length <= 1, `(d) ${open.length} in flight after ${ev}`);
@@ -65,8 +73,9 @@ function check(w, ev, before, f) {
   if (s.active && shown?.legs) {
     const legs = legsOf(shown.legs);
     assert.ok(closes(shown.legs[0].map((x) => x * 100)), `(a) legs of a pose that does not close after ${ev}`);
-    assert.ok(legs === `${shown.plate[0]},${shown.plate[1]}` || open.length || w.due(),
-      `(a) legs ${legs} under plate ${shown.plate} with nothing asked after ${ev}`);
+    const own = legs === `${shown.plate[0]},${shown.plate[1]}`;
+    assert.ok(own || open.length || w.due(), `(a) legs ${legs} under plate ${shown.plate} with nothing asked after ${ev}`);
+    assert.ok(own || (f.okPose && legs === legsOf(J(f.okPose))), `(a) trailing legs ${legs}, not the newest the target passed (${f.okPose}) on ${JSON.stringify(ev)}`);
   }
   assert.ok(s.at >= before.at, `(e) the target went back to an older input (${before.at} -> ${s.at}) on ${JSON.stringify(ev)}`);
   if (key(s.good) !== key(before.good)) { // (e)
@@ -79,12 +88,13 @@ function check(w, ev, before, f) {
   }
 }
 
-async function quiesce(w, R) { // answer as the model host until nothing is asked or due
+async function quiesce(w, f) { // answer as the model host until nothing is asked or due
   for (let i = 0; i < 200 && (w.open().length || w.due()); i++) {
-    const [a] = w.open();
+    const [a] = w.open(), before = w.T.state();
     if (a) reply(a);
     else w.advance(40);
     await flush();
+    if (a) heard(w, f, a, 'host', before);
   }
   const s = w.T.state(), { shown } = w;
   assert.ok(!w.open().length && !w.due(), 'never quiet');
@@ -96,15 +106,18 @@ async function quiesce(w, R) { // answer as the model host until nothing is aske
   if (s.vP.ok) assert.equal(key(shown.plate), key(s.P.pose), '(b) a closed latest input is the plate');
   assert.equal(w.note, noteOf(s.vP, key(s.good) !== key(s.P.pose)), '(c) the note is the latest input\'s verdict');
   assert.equal(/did not answer/.test(w.note), !!s.vP.noAnswer, '(c) "did not answer" iff none came');
+  if (f.okPose) assert.ok(closes(s.good) || s.vGood?.noAnswer, `(e) at rest on ${s.good}, a refused pose`);
 }
 
 async function run(seed, steps) {
   const R = rng(seed), w = world(), pick = (xs) => xs[Math.floor(R() * xs.length)];
   let mode = true, walls = false;
   reach(50);
-  w.T.redraw();
+  const f = { plate: null, note: '', input: null, out: 0, bad: false, okPose: null };
+  const redraw = () => { w.tag(w.T.target(), { sure: true }); w.T.redraw(); f.okPose = null; }; // all forgotten
+  redraw();
   await flush();
-  const f = { plate: key(w.shown.plate), note: w.note, input: null, out: 0, bad: false };
+  f.plate = key(w.shown.plate);
   for (let i = 0; i < steps; i++) {
     const before = w.T.state(), r = R();
     let ev;
@@ -112,6 +125,7 @@ async function run(seed, steps) {
       const pose = R() < 0.1 ? before.P.pose : [pick([0, 10, 20, 30, 40, 60, 70]), pick([0, 5, 10]), 0, 0, 0, 0];
       const adopted = R() < 0.1, sure = !adopted && walls && (closes(pose) || R() < 0.05);
       ev = { kind: 'input', pose, sure, adopted };
+      if (key(pose) !== key(before.P.pose) || (sure && !before.P.sure)) w.tag(pose, ev); // not ignored
       w.T.input(pose, { sure, adopted });
     } else if (r < 0.65 && w.open().length) {
       const q = R();
@@ -119,6 +133,8 @@ async function run(seed, steps) {
       ev = { kind: 'answer', how: q < 0.08 ? 'timeout' : q < 0.12 ? 'network' : q < 0.15 ? 'wrong' : 'host',
         pose: open.body.pose, from: !!open.body.from }; // a retry from pose 0 has no `from`
       reply(open, ev.how);
+      await flush();
+      heard(w, f, open, ev.how, before);
     } else if (r < 0.85) {
       ev = { kind: 'tick' };
       w.advance(R() * 50);
@@ -129,25 +145,26 @@ async function run(seed, steps) {
       ev = { kind: 'reconnect' };
       walls = false;
       reach(pick([35, 50]));
-      if (mode) w.T.redraw(); // main.js: hello sets the mode again (redraw); idle: the next mode entered does
+      w.T.forget(); // pose.home
+      f.okPose = null;
+      if (mode) redraw(); // main.js: hello sets the mode again; idle: the next mode entered does
     } else if (r < 0.94) {
       ev = { kind: mode ? 'idle' : 'redraw' };
       mode = !mode;
-      if (mode) w.T.redraw(); else w.T.idle();
+      if (mode) redraw(); else w.T.idle();
     } else {
       ev = { kind: 'quiesce' };
-      await quiesce(w, R);
+      await quiesce(w, f);
       f.plate = w.shown ? key(w.shown.plate) : null;
       f.note = w.note;
       f.out = 0; // answers closed (or not) in there: a new window
-      f.bad = true; // whatever they were, unseen here
       continue;
     }
     await flush();
     check(w, ev, before, f);
   }
-  if (!mode) { w.T.redraw(); await flush(); }
-  await quiesce(w, R);
+  if (!mode) { redraw(); await flush(); }
+  await quiesce(w, f);
 }
 
 test('invariants (a)–(f) over 3000 random event orders', async () => {

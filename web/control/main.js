@@ -92,7 +92,7 @@ function build(app, link, first) {
   pose = posePanel(desk, {
     home: first.home, extent: first.space,
     host: (body, signal) => ask('place', body, { signal }), show: (v) => ghost.show(v), // target.js decides, the ghost draws
-    onPose: (p, { adopted }) => { inspect.onPose(); if (mode === 'stream' && !adopted) stream(p); },
+    onPose: (p, { adopted, sent }) => { inspect.onPose(); if (mode === 'stream' && !adopted && !sent) stream(p); },
     onSettle: () => { if (slider(mode)) inspect.onSettle(); }, // a decision that lands after the mode left: no check
     onAsk: (p, box) => { if (slider(mode) && link.up()) link.send({ type: 'ranges', pose: p, box }); }, // band.js
     tail: move.tail, after: move.notes,

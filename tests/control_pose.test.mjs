@@ -26,7 +26,7 @@ function panel(host = () => ({ ok: true, joints: J })) {
     home: HOME, extent: EXTENT, timing: { now: () => (t += 100) },
     host: (body) => { calls.asked.push(body); return Promise.resolve(host(body.pose, body)); },
     show: (v) => calls.shown.push(v),
-    onPose: (x, how) => calls.pose.push([[...x], how.adopted]),
+    onPose: (x, how) => calls.pose.push([[...x], how.adopted, how.sent]),
     onSettle: (x) => calls.settle.push([...x]),
     onAsk: (x) => calls.ask.push([...x]),
   });
@@ -51,7 +51,7 @@ test('a slider moves the target from home; Home puts it back', async () => {
   ranges[2].dispatch('input');
   await tick(); // no walls yet: the host's answer decides
   assert.deepEqual(p.pose(), [0, 0, 40, 0, 0, 0]); // absolute: home + 10
-  assert.deepEqual(calls.pose.at(-1), [[0, 0, 40, 0, 0, 0], false]); // the user's: Stream sends it
+  assert.deepEqual(calls.pose.at(-1), [[0, 0, 40, 0, 0, 0], false, false]); // the user's: Stream sends it
   home.dispatch('click');
   await tick();
   assert.deepEqual(p.pose(), HOME);
@@ -85,6 +85,26 @@ test('each track spans the machine\'s reach from home (hello.space), not a const
     [[-125, 123.71], [-120, 134.92], [-80.75, 61.98], [-44.91, 33.53], [-39.18, 40.14], [-57.52, 56.12]]); // inward to 0.01
   p.home(HOME, [EXTENT[0], EXTENT[1].map((x, k) => (k === 2 ? 70 : x))]);
   assert.equal(end(ranges[2], 'max'), 40);
+});
+
+test("a refused target: the host's own rest is outside the space (its way out), the user's is past the wall", async () => {
+  const { p, ranges } = panel();
+  await tick();
+  const rest = [-0.0021, 0.0155, -30.5726, -0.0021, 0.0023, 32.1367]; // where Enable held a fallen platform (felix)
+  const why = 'L1 R1 limit 25.7° − 1.5° error';
+  p.adopt(rest);
+  await tick(); // the host closes it: the target, the host's
+  assert.deepEqual(p.pose(), rest);
+  p.ask();
+  p.ranges({ pose: rest, refused: why });
+  assert.match(p.root.textContent, /outside the motion space: the platform rests here \(L1 R1 limit/);
+  assert.doesNotMatch(p.root.textContent, /past the wall/);
+  ranges[5].value = '33';
+  ranges[5].dispatch('input'); // no walls: the host's answer decides
+  ranges[5].dispatch('change');
+  await tick(); // closed: the user's target now, settled and asked anew
+  p.ranges({ pose: p.pose(), refused: why });
+  assert.match(p.root.textContent, /past the wall: L1 R1 limit/);
 });
 
 // the walls at the home target: z in [-20, 60] (absolute), every axis free a little
@@ -157,10 +177,16 @@ test('a reconnect (hello: home, then the mode set again) forgets the host\'s ans
   assert.match(p.root.textContent, /did not answer: Failed to fetch · its legs are not drawn/);
   const n = calls.asked.length;
   down = false;
-  p.home(HOME); // hello: the host back …
+  const asks = calls.ask.length;
+  p.home([0, 0, 20, 0, 0, 0]); // hello: the host back (a new home) …
+  await tick();
+  assert.equal(calls.asked.length, n); // nothing asked yet: the redraw does
+  assert.equal(calls.ask.length, asks); // nor its walls
+  p.home(HOME);
   p.redraw(); // … and main.js sets the mode again
   await tick();
   assert.equal(calls.asked.length, n + 1); // asked anew, once
+  assert.equal(calls.ask.length, asks + 1); // its walls, once
   assert.deepEqual(p.pose(), [3, 0, 30, 0, 0, 0]);
   assert.ok(calls.shown.at(-1).legs);
   assert.doesNotMatch(p.root.textContent, /did not answer/);
@@ -205,4 +231,34 @@ test('no answer from the host: said, and nothing decided', async () => {
   await tick();
   assert.deepEqual(p.pose(), HOME);
   assert.match(p.root.textContent, /the host did not answer: none in 5 s/);
+});
+
+test('a dragged plate (follow): its standing at once, and its target changes marked sent (the drag streams itself)', async () => {
+  let answer;
+  const { p, calls } = panel((x) => (x[0] > 5 ? new Promise((r) => { answer = r; }) : { ok: true, joints: J }));
+  await tick();
+  p.ask();
+  p.ranges(WALLS);
+  assert.deepEqual(p.follow([3, 0, 30, 0, 0, 0]), { ok: true, pending: false }); // inside x's fresh wall: sure
+  assert.deepEqual(calls.pose.at(-1), [[3, 0, 30, 0, 0, 0], false, true]);
+  assert.deepEqual(p.follow([8, 0, 31, 0, 0, 0]), { ok: false, pending: true }); // two axes off: the host decides
+  await tick();
+  answer({ ok: true, joints: J });
+  await tick();
+  assert.deepEqual(calls.pose.at(-1), [[8, 0, 31, 0, 0, 0], false, true]); // taken later: still not streamed again
+  assert.deepEqual(p.set([0, 2, 31, 0, 0, 0]), { ok: false, pending: true }); // set: the user's, streamed on taking
+  await tick();
+  assert.deepEqual(calls.pose.at(-1), [[0, 2, 31, 0, 0, 0], false, false]);
+});
+
+test('a reconnect alone (home) already forgets: the next question walks from pose 0, not an old answer', async () => {
+  const { p, ranges, calls } = panel();
+  await tick(); // home closed: the next question would walk from it
+  drag(ranges, 1, 2);
+  await tick();
+  assert.ok(calls.asked.at(-1).from); // walked from home's answer
+  p.home(HOME);
+  drag(ranges, 1, 4);
+  await tick();
+  assert.equal(calls.asked.at(-1).from, undefined); // that session's answers are gone
 });

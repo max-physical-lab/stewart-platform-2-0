@@ -43,6 +43,7 @@ export function posePanel(desk, { home: start, extent: reach0, host, show = () =
   const ends = (k) => [Math.ceil((extent[0][k] - home[k]) * 100) / 100, Math.floor((extent[1][k] - home[k]) * 100) / 100];
   const pose = [...home]; // the sliders' pose (absolute)
   let good = [...pose]; // the target (target.js decides it)
+  let hosts = false; // the target is the host's (adopted: where it holds, maybe a rest Enable kept), not the user's
   let owed = { settle: false, ask: false }; // what waits for the latest pose's verdict (the target it settles on)
   let walls = null; // the last ranges reply taken: {pose (the target asked), lo, hi} (wall.js)
   const reach = note(1);
@@ -50,13 +51,20 @@ export function posePanel(desk, { home: start, extent: reach0, host, show = () =
   const vals = el('div', { class: 'vals', 'data-only': 's' });
   const shown = AXES.map((a, k) => { const v = el('b', {}, '0.0'); vals.append(el('span', {}, el('em', {}, dot(k), a[0]), v)); return v; });
   const target = makeTarget({ start: pose, place: host, onShow: show, ...timing,
-    onTarget: (g, { adopted, back }) => { good = g; onPose([...good], { adopted }); readout(); if (back) owe('settle'); },
+    onTarget: (g, { adopted, sent, back }) => {
+      good = g;
+      hosts = adopted;
+      onPose([...good], { adopted, sent });
+      readout();
+      if (back) owe('settle');
+    },
     onNote: (text) => reach.set(text, text ? 'bad' : undefined), onDecided: () => pay() });
 
-  // the sliders' pose to target.js: sure inside the dragged slider's fresh wall; adopted: the host's own target
-  function apply(adopted = false) {
+  // the sliders' pose to target.js: sure inside the dragged slider's fresh wall; adopted: the host's own target;
+  // sent: the caller sent it to the host itself -> {ok: the target now, pending: the host's answer decides}
+  function apply(adopted = false, sent = false) {
     const p = [...pose];
-    target.input(p, { sure: !adopted && inWall(walls, p), adopted });
+    return target.input(p, { sure: !adopted && inWall(walls, p), adopted, sent });
   }
   // onSettle and the walls (ask) at the target once it is decided: now, or when the latest pose's answer comes
   function owe(what) { owed[what] = true; if (target.decided()) pay(); }
@@ -72,9 +80,9 @@ export function posePanel(desk, { home: start, extent: reach0, host, show = () =
     put(mini, off ? `${off} ax${off > 1 ? 'es' : 'is'} off home` : 'home');
   }
 
-  let asked = null, adopting = 0; // the target the bands were last asked for; an adopted one's pending ask
+  let asked = null, askedHosts = false, adopting = 0; // the target the bands were last asked for (and whose); an adopted one's pending ask
   const track = (i) => AXES.map((a, k) => home[k] + ends(k)[i]);
-  const ask = () => { clearTimeout(adopting); asked = [...good]; onAsk([...good], [track(0), track(1)]); };
+  const ask = () => { clearTimeout(adopting); asked = [...good]; askedHosts = hosts; onAsk([...good], [track(0), track(1)]); };
   const sliders = AXES.map(([name, unit], k) => {
     const s = slider({ label: name, unit, min: ends(k)[0], max: ends(k)[1], step: unit === 'mm' ? 0.5 : 0.25,
       onInput: (x) => { pose[k] = home[k] + x; apply(); sliders.forEach((o, j) => o.stale(j !== k)); },
@@ -87,9 +95,13 @@ export function posePanel(desk, { home: start, extent: reach0, host, show = () =
   const place = (p) => p.forEach((x, k) => { pose[k] = x; sliders[k].set(Math.round((x - home[k]) * 100) / 100 || 0); });
   function set(p) {
     place(p);
-    apply();
+    const r = apply();
     owe('settle');
+    return r;
   }
+  // a plate dragged in the view: the target as the pointer moves, no walls asked until set(); the drag sends the
+  // pointer's pose itself in Stream (sent: the target's changes from it are not streamed again, nor out of order)
+  const follow = (p) => { place(p); return apply(false, true); };
   // main.js: a slider mode entered: the sliders on the target, shown and asked anew, its walls asked;
   // left: nothing asked or shown (the host's target is the ghost)
   function redraw() {
@@ -115,7 +127,8 @@ export function posePanel(desk, { home: start, extent: reach0, host, show = () =
     walls = r.refused ? null : { pose: asked, lo: r.lo, hi: r.hi };
     if (r.refused) {
       sliders.forEach((s) => s.band(null));
-      reach.set(`past the wall: ${r.refused} · the host stops short of this target`, 'bad');
+      reach.set(askedHosts ? `outside the motion space: the platform rests here (${r.refused}) · Go or Stream takes the way out`
+        : `past the wall: ${r.refused} · the host stops short of this target`, 'bad');
       return;
     }
     const end = (x, why, k, past) => (why[k] ? x[k] - home[k] : past); // from home, as the slider; no stop: no wall
@@ -128,15 +141,15 @@ export function posePanel(desk, { home: start, extent: reach0, host, show = () =
     end: [mini, hint],
     body: [vals, el('div', { class: 'axes', 'data-min': 'm' }, ...sliders.map((s) => s.root)), reach.root,
       el('div', { class: 'cells lastrow' }, button('Home', () => set(home)), ...tail), ...after] });
-  return { root: w.root, window: w, set, adopt, ask, ranges, redraw, idle: () => target.idle(), pose: () => [...good], hint: (text) => put(hint, text),
+  return { root: w.root, window: w, set, follow, adopt, ask, ranges, redraw, idle: () => target.idle(), pose: () => [...good], hint: (text) => put(hint, text),
     home(h, reach = extent) { // the same target, read from the new home (and the machine's reach)
       walls = null; // every (re)connect: the session, or its motion space, may be new: sure again once its walls come
+      target.forget(); // and its answers (asked anew when main.js sets the mode again: redraw)
       if (h.every((x, k) => x === home[k]) && reach.every((v, i) => v.every((x, k) => x === extent[i][k]))) return;
       home = [...h];
       extent = reach.map((v) => [...v]);
       sliders.forEach((s, k) => s.span(...ends(k)));
       place(pose);
-      readout();
-      ask(); // the bands are drawn from home: asked again
+      readout(); // the bands (drawn from home) are asked again by the redraw that follows every hello
     } };
 }

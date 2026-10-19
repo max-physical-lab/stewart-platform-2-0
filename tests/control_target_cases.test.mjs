@@ -41,7 +41,9 @@ test('a question replaced before it is asked is asked once the shown pose needs 
   await flush();
   w.advance(40);
   await flush();
-  reply(w.open()[0]); // 60: refused (from pose 0: home's answer came after the target passed it, no `from`)
+  reply(w.open()[0]); // 60: refused from home (the target passed through it) …
+  await flush();
+  reply(w.open()[0]); // … and from pose 0
   await flush();
   assert.deepEqual(w.shown.plate, [10, 0, 0, 0, 0, 0]); // the target, sure, never asked: asked now
   w.advance(40);
@@ -100,7 +102,7 @@ test("a target refused while the input is the host's own goes back unsent (adopt
   await flush();
   reply(w.open()[0], 'wrong'); // … and from pose 0: back to home
   await flush();
-  assert.deepEqual(w.targets.at(-1), { g: [0, 0, 0, 0, 0, 0], how: { adopted: true, back: true } });
+  assert.deepEqual(w.targets.at(-1), { g: [0, 0, 0, 0, 0, 0], how: { adopted: true, sent: false, back: true } });
 });
 
 test('a late refusal of an overtaken input does not move the plate off the newer one', async () => {
@@ -120,4 +122,50 @@ test('a late refusal of an overtaken input does not move the plate off the newer
   await flush();
   assert.deepEqual(w.shown.plate, [40, 0, 0, 0, 0, 0]); // still the newer input
   assert.equal(w.note, ''); // [60]'s verdict is not the latest input's
+});
+
+test('a sure drag: the legs trail by one answer, the next question walks from it (never frozen at the start)', async () => {
+  const w = world();
+  w.T.redraw();
+  await flush();
+  reply(w.open()[0]); // home closes
+  await flush();
+  w.advance(40);
+  w.T.input([1, 0, 0, 0, 0, 0], { sure: true });
+  await flush();
+  reply(w.open()[0]);
+  await flush();
+  for (let x = 2; x <= 16; x += 2) { // each pose asked, then overtaken by the next before its answer
+    w.advance(40);
+    w.T.input([x, 0, 0, 0, 0, 0], { sure: true }); // asked at once (the gap has passed)
+    await flush();
+    assert.equal(legsOf(w.shown.legs), `${x - 1},0`); // the last answer's, under plate x
+    assert.equal(w.open()[0].body.from.pose[0], x - 1 > 0 ? x - 1 : 0); // walked from the pose the target passed
+    w.T.input([x + 1, 0, 0, 0, 0, 0], { sure: true });
+    reply(w.open()[0]); // x closes: overtaken, but the target was there
+    await flush();
+    assert.equal(legsOf(w.shown.legs), `${x},0`);
+    w.advance(40);
+    await flush();
+    reply(w.open()[0]); // x + 1
+    await flush();
+  }
+  assert.equal(legsOf(w.shown.legs), '17,0');
+});
+
+test("a sure input while the mode's first question flies: its refusal goes back to home, not left on it", async () => {
+  const w = world();
+  w.T.redraw(); // home asked
+  await flush();
+  w.T.input([60, 0, 0, 0, 0, 0], { sure: true }); // stale walls: taken at once
+  reply(w.open()[0]); // home closes: the target passed through it
+  await flush();
+  w.advance(40);
+  await flush();
+  reply(w.open()[0]); // [60] refused from home …
+  await flush();
+  reply(w.open()[0]); // … and from pose 0
+  await flush();
+  assert.deepEqual(w.T.target(), [0, 0, 0, 0, 0, 0]);
+  assert.equal(legsOf(w.shown.legs), '0,0');
 });

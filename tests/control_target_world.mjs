@@ -7,7 +7,8 @@ let LIMIT = 50; // the model host's reach along x (a reconnect may change it)
 export const reach = (x) => { LIMIT = x; };
 export const closes = (p) => p[0] < LIMIT;
 export const J = (p) => [[p[0] / 100, p[1] / 100, 0, 0, 0, 0]]; // a pose's joints in the model (one leg is enough)
-export const legsOf = (legs) => (legs ? `${legs[0][0] * 100},${legs[0][1] * 100}` : null);
+const cm = (x) => Math.round(x * 1e8) / 1e6; // a joint back to its pose coordinate (no float noise)
+export const legsOf = (legs) => (legs ? `${cm(legs[0][0])},${cm(legs[0][1])}` : null);
 export const timeout = () => Object.assign(new Error('signal timed out'), { name: 'TimeoutError' });
 
 export function rng(seed) { // mulberry32
@@ -24,9 +25,10 @@ export const flush = () => new Promise((r) => setImmediate(r));
 export function world() {
   let t = 0;
   const timers = [], asks = [], targets = [];
-  const w = { shown: null, note: '', shows: 0, targets, asks };
+  const w = { shown: null, note: '', shows: 0, targets, asks, tags: new Map() };
+  w.tag = (pose, t) => w.tags.set(key(pose), t); // what the sliders' pose was when it came (sure…): asks carry it
   const place = (body, signal) => new Promise((resolve, reject) => {
-    const a = { body, done: false };
+    const a = { body, done: false, tag: w.tags.get(key(body.pose)) ?? null };
     a.answer = (x) => { if (!a.done) { a.done = true; resolve(x); } };
     a.fail = (e) => { if (!a.done) { a.done = true; reject(e); } };
     signal.addEventListener('abort', () => a.fail(signal.reason));
