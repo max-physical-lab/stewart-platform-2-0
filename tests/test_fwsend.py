@@ -51,7 +51,10 @@ def test_a_drives_tick_is_fitted_from_its_replies_and_a_slip_starts_it_again():
 
 
 def _live(seed: int, delivery: str = "locked", seconds: float = 1.5, then=None, **fw):
-    """The booted live machine on a 1 Hz yaw sweep; `then` (t, fn(machine)): done at t."""
+    """The booted live machine on a 1 Hz yaw sweep; `then` (t, fn(machine)): done at t. A hold is read
+    off the reference's value changing, and a whole-count target (QUANT) stays one count for ticks on the
+    sweep's slow stretches: the timing is tested on the trajectory unrounded (the rounding: test_f5quant.py)."""
+    fw.setdefault("quant", None)
     rng = np.random.default_rng(seed)
     clocks, tim = machine_clocks(rng)
     p = Plant(None, clocks=clocks, fast=False)
