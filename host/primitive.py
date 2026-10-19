@@ -27,10 +27,10 @@ HIT = {"force": 2.5, "torque": 0.8, "base": 0.5, "ball": 0.025}  # N·s, N·m·s
 TTL = 1.0  # s of simulated time: a stream the page stopped feeding ends
 RECIPE = {"impulse": "tap", "hold": "press", "stream": "drag", "noise": "wind"}
 NAME = {  # (shape, on): the word for it
-    ("tap", "force"): "Tap", ("tap", "torque"): "Twist", ("tap", "base"): "Jolt", ("tap", "ball"): "Kick",
-    ("push", "force"): "Push", ("push", "torque"): "Held twist", ("push", "base"): "Surge",
-    ("hold", "force"): "Press", ("hold", "torque"): "Wrench", ("hold", "ball"): "Blow",
-    ("stream", "force"): "Drag", ("stream", "torque"): "Turn", ("stream", "base"): "Slide", ("stream", "ball"): "Nudge",
+    ("tap", "force"): "Tap", ("tap", "torque"): "Twist", ("tap", "base"): "Tap", ("tap", "ball"): "Tap",
+    ("push", "force"): "Push", ("push", "torque"): "Twist", ("push", "base"): "Shake",
+    ("hold", "force"): "Push", ("hold", "torque"): "Twist", ("hold", "ball"): "Wind",
+    ("stream", "force"): "Push", ("stream", "torque"): "Twist", ("stream", "base"): "Shake", ("stream", "ball"): "Wind",
     ("sine", "force"): "Sine", ("sine", "torque"): "Torque sine", ("sine", "base"): "Shake",
     ("chirp", "force"): "Chirp", ("chirp", "torque"): "Torque chirp", ("chirp", "base"): "Shake chirp",
     ("wind", "force"): "Wind", ("wind", "torque"): "Torque noise",

@@ -37,7 +37,7 @@ test('the commands are the host primitive, rounded for the wire', () => {
 });
 
 test('the words: the same ones the host says (host/primitive.py phrase)', () => {
-  assert.equal(sayPush(3.2), '≈ Drag 3.2 N');
+  assert.equal(sayPush(3.2), '≈ Push 3.2 N');
   assert.equal(sayHit(0.04), '≈ Tap 0.04 N·s');
   assert.equal(JSON.parse(copyText({ kind: 'tap', size: 0.04 })).action, 'disturb');
 });
@@ -76,9 +76,9 @@ test('levels: a slide follows the horizontal drag to the cap, a twist the angle 
   assert.equal(twistOf(0.01, 3), null);
 });
 
-test('the words match the host: Drag, Slide, Nudge, Turn; Tap, Jolt, Kick, Twist; Sine, Shake, Chirp', () => {
-  assert.equal(sayLevel(TARGETS.table, 4), '≈ Slide 4 m/s²');
-  assert.equal(sayTap(TARGETS.table, 0.25), '≈ Jolt 0.25 m/s');
+test('the words match the host: the recipe names: Push, Twist, Wind, Shake, Tap, Sine, Chirp', () => {
+  assert.equal(sayLevel(TARGETS.table, 4), '≈ Shake 4 m/s²');
+  assert.equal(sayTap(TARGETS.table, 0.25), '≈ Tap 0.25 m/s');
   assert.equal(sayLoop(TARGETS.plate, 'plate', { f: 1.83, amp: 2.07 }), '≈ Sine 2.07 N 1.8 Hz');
   assert.equal(sayLoop(TARGETS.table, 'table', { f: 1, f1: 4, amp: 3 }), '≈ Shake chirp 3 m/s² 1–4 Hz');
 });
