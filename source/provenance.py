@@ -1,0 +1,171 @@
+"""Where each generated asset came from: web/assets/provenance.json, one entry
+per product, written by its producer as it writes the product —
+
+    {"producer", "rerun", "commit" (git describe --dirty), "roots",
+     "code" (the hash of the producer's import closure, source/closure.py),
+     "inputs" {repo path: content hash}, "terms" {the constants it depends on}}
+
+Readers `check` a product before use: inputs or terms that differ from now
+refuse it (stale for certain). A code difference does not: the closures run
+to 20–40 files, and an output-neutral edit there must not throw away an hour
+of motion space — an intended change of output bumps a term instead (as
+space/space.py SEARCH does). `uv run python -m source.provenance` lists every
+product's state, code drift included. A product without an entry (made
+before provenance, 2026-10-19) is taken as it is; its next run records one.
+The products themselves are not touched: their bits stay the producers'.
+
+    build              twin/build.py: the STEPs, cad/plate_design.json, twin/materials.json;
+                       balance/plant.py Plant refuses it stale (masses built from other materials)
+    joint_limits.json  space/__main__.py limits: terms space/limits.py terms (ZONE, SLACK, CLEAR,
+                       STEP, TOL); Limits refuses it swept under others (the geometry: its signatures)
+    delivery.json      host/delivery.py: its timing() (files and constants), checked by spread()
+"""
+
+from __future__ import annotations
+
+import fcntl
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from functools import cache
+from pathlib import Path
+
+from . import closure
+
+ROOT = closure.ROOT
+PATH = ROOT / "web" / "assets" / "provenance.json"
+
+
+@cache
+def _sha(path: str, mtime_ns: int, size: int) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()[:16]
+
+
+def sha(path: Path) -> str | None:
+    """A file's content hash (16 hex; None: missing), kept while its mtime and size hold."""
+    try:
+        st = Path(path).stat()
+    except FileNotFoundError:
+        return None
+    return _sha(str(Path(path).resolve()), st.st_mtime_ns, st.st_size)
+
+
+def _name(path) -> str:
+    """Repo-relative where it can be (a worktree's copy reads as the same input; so does
+    web/assets linked to another checkout's: the name is the path's, not the link's target)."""
+    p = Path(os.path.normpath(Path(path).absolute()))
+    return p.relative_to(ROOT).as_posix() if p.is_relative_to(ROOT) else str(p.resolve())
+
+
+def _path(f) -> Path:
+    """A file as given, or a recorded repo-relative name, under this checkout."""
+    p = Path(f)
+    return p if p.is_absolute() else ROOT / p
+
+
+def digests(files) -> dict:
+    """{repo-relative name: content hash} of each file (a path, or a name as recorded)."""
+    return {_name(_path(f)): sha(_path(f)) for f in files}
+
+
+def code(roots) -> str:
+    """The hash of the repo files `roots` (repo-relative) import, transitively."""
+    return closure.fingerprint(sorted(closure.imports(list(roots))))
+
+
+def commit() -> str | None:
+    try:
+        out = subprocess.run(["git", "-C", str(ROOT), "describe", "--always", "--dirty", "--abbrev=12"],
+                             capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.stdout.strip() or None
+
+
+def _plain(x):
+    return json.loads(json.dumps(x))
+
+
+def _at(path) -> Path:
+    return PATH if path is None else Path(path)  # the module's PATH as it is now (tests move it)
+
+
+def read(path: Path | None = None) -> dict:
+    try:
+        return json.loads(_at(path).read_text())
+    except FileNotFoundError:
+        return {}
+
+
+def record(product: str, producer: str, rerun: str, roots, inputs, terms=None, path: Path | None = None) -> dict:
+    """Record `product` as made now by `producer` (`rerun`: the command that
+    remakes it) from `inputs` (files) under `terms`; written under a lock, by
+    rename (producers in parallel each keep their own entry)."""
+    entry = {"producer": producer, "rerun": rerun, "commit": commit(), "roots": sorted(roots), "code": code(roots),
+             "inputs": digests(inputs), "terms": _plain(terms or {})}
+    path = _at(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path.with_name(f".{path.stem}.lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        doc = read(path)
+        doc[product] = entry
+        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".provenance-")
+        with os.fdopen(fd, "w") as f:
+            f.write(json.dumps(doc, indent=1, sort_keys=True) + "\n")
+        os.replace(tmp, path)
+    return entry
+
+
+def stale(product: str, inputs=None, terms=None, path: Path | None = None) -> list[str]:
+    """What differs from `product`'s record now: input files, then terms (by
+    key); nothing for a product without one. `inputs` None: the recorded ones."""
+    entry = read(path).get(product)
+    if entry is None:
+        return []
+    now = digests(entry["inputs"] if inputs is None else inputs)
+    was = entry["inputs"]
+    out = [f for f in sorted(set(now) | set(was)) if now.get(f) != was.get(f)]
+    if terms is not None:
+        t, w = _plain(terms), entry["terms"]
+        out += [f"term {k}" for k in sorted(set(t) | set(w)) if t.get(k) != w.get(k)]
+    return out
+
+
+def check(product: str, inputs=None, terms=None, path: Path | None = None) -> None:
+    """Refuse a stale `product` (RuntimeError: what changed, the command that remakes it)."""
+    if changed := stale(product, inputs, terms, path):
+        entry = read(path)[product]
+        raise RuntimeError(f"{_at(path).parent.name}/{product} is stale ({', '.join(changed)} changed since "
+                           f"{entry['commit']} made it): run `{entry['rerun']}`")
+
+
+TERMS = {  # product -> "module:function" giving its terms now (the listing's; readers pass their own)
+    "joint_limits.json": "space.limits:terms",
+    "delivery.json": "host.delivery:timing",
+}
+
+
+def report(path: Path | None = None) -> list[str]:
+    out = []
+    for product, entry in sorted(read(path).items()):
+        terms = None
+        if product in TERMS:
+            mod, fn = TERMS[product].split(":")
+            terms = getattr(__import__(mod, fromlist=[fn]), fn)()
+        changed = stale(product, None, terms, path)
+        drift = code(entry["roots"]) != entry["code"]
+        state = "stale: " + ", ".join(changed) if changed else "fresh"
+        out.append(f"{product:18s} {state}{'; code changed since' if drift else ''} {entry['commit']} "
+                   f"({entry['producer']}; `{entry['rerun']}`)")
+    return out
+
+
+if __name__ == "__main__":
+    print("\n".join(report(Path(sys.argv[1]) if len(sys.argv) > 1 else None)) or "no provenance recorded")
