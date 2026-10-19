@@ -40,7 +40,7 @@ cloud_ship() {
   case $reply in
     *NEED-ASSETS*)
       echo "$tool: build products $ah: $(cd "$top" && du -shc $names | tail -1 | cut -f1)" >&2
-      COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - $names | ssh_ "$box" "rm -rf assets/$ah.new; mkdir -p assets/$ah.new && tar -C assets/$ah.new -xf - && mv assets/$ah.new assets/$ah" || return 1 ;;
+      COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - $names | ssh_ "$box" "rm -rf assets/$ah.new.$id; mkdir -p assets/$ah.new.$id && tar -C assets/$ah.new.$id -xf - && { mv -T assets/$ah.new.$id assets/$ah 2>/dev/null || rm -rf assets/$ah.new.$id; }" || return 1 ;;  # own staging dir: jobs with the same content hash ship at once
   esac
   jobid=$id
   ssh_ "$box" "sh -s -- prep $id $(git rev-parse "$ref") $ah" < "$here/cloud-job.sh"
