@@ -14,7 +14,7 @@ pinned here."""
 from source.closure import fingerprint, imports
 from space.space import SEARCH
 
-PIN = (10, "30159cc6f6bcbf2a")  # (SEARCH, the closure's hash) when SEARCH was last decided
+PIN = (10, "b8ea6e1f2d9fb2ba")  # (SEARCH, the closure's hash) when SEARCH was last decided; re-pinned with SEARCH unchanged for source/platform.py + the provenance "platform" field (output-neutral: motion_space.json is untouched)
 
 
 def test_search_is_decided_with_the_code_it_versions():
