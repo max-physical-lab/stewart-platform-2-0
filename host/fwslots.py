@@ -121,7 +121,8 @@ class Slots:
             return out
         for b in self.bus:
             for j in b.legs:
-                out[j] = self.drives[j] == "on" and not math.isfinite(self.slot_t[j]) and any(math.isfinite(self.slot_t[i]) for i in b.legs if i != j)
+                partner = any(math.isfinite(self.slot_t[i]) for i in b.legs if i != j)
+                out[j] = self.drives[j] == "on" and not math.isfinite(self.slot_t[j]) and partner
         return out
 
     def _partner_read(self, i: int, tau: float) -> bool:
@@ -134,8 +135,8 @@ class Slots:
         STAGGER ticks of i's at tau: i lets it read first (with a read every gap, `read_gaps` 1,
         the first to its gap would take every one)."""
         for j in self.wire[i].legs:
-            if j != i and math.isfinite(self.slot_t[j]) and self.gaps[j] + 1 >= self.read_gaps \
-                    and self.gaps[j] + 1 > self.gaps[i]:
+            if j != i and math.isfinite(self.slot_t[j]) and self.drives[j] == "on" and np.isnan(self.asked[j]) \
+                    and self.gaps[j] + 1 >= self.read_gaps and self.gaps[j] + 1 > self.gaps[i]:  # (one that will read)
                 gap = self.slot_t[j] + (self.pattern - 1 - self.slot_k[j]) * self.ticks[j].period
                 if abs(gap - tau) < STAGGER * self.ticks[i].period:
                     return True
