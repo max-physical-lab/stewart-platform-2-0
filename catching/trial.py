@@ -52,33 +52,38 @@ from .plan import warm
 from .stroke import Log, live_machine
 
 WARMUP = 0.3  # s at the wait pose before the release
+REST_R, REST_V = 5.0, 50.0  # mm from the target, mm/s on the plate: at rest (quality; Balance holds the
+# ball in a limit cycle of 1–2 mm, ~10–40 mm/s)
 DURATION = 2.5  # s after it
 
 
 def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = CameraSpec(),
         spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
-        level=(0.0, 0.0), duration: float = DURATION) -> tuple[dict, dict]:
-    p, runner, catch, control = setup(ball, truth, camera, spec, flight, seed, level)
+        level=(0.0, 0.0), duration: float = DURATION, catch: type = Catch) -> tuple[dict, dict]:
+    p, runner, catch, control = setup(ball, truth, camera, spec, flight, seed, level, catch)
     runner.advance(p.t + spec.rise + WARMUP)
     t0 = p.t
     p.place_ball(case["xy"], case["height"], case.get("v", (0.0, 0.0, 0.0)))
     p.take_load()
     catch.stats["tick_s"].clear()  # from the release on
     log = Log(p)
-    xy = []
+    xy, extra = [], []  # the ball's plate-frame xy; [the plate's tilt (deg), the ball's speed on it (mm/s)]
     while p.t < t0 + duration:
         runner.step()
         log.take()
-        xy.append(p.ball_state()["pos"][:2] if p.placed else np.full(2, np.nan))
-    return metrics(log, np.array(xy), catch, p, t0, control.target), {"log": log.array(), "xy": np.array(xy),
-                                                                       "events": catch.events, "past": list(catch.past),
-                                                                       "t0": t0}
+        b = p.ball_state() if p.placed else None
+        xy.append(b["pos"][:2] if b is not None else np.full(2, np.nan))
+        extra.append((float(np.hypot(*p.pose()[3:5])), float(np.linalg.norm(b["vel"])) if b is not None else np.nan))
+    m = metrics(log, np.array(xy), catch, p, t0, control.target)
+    return {**m, **quality(log, np.array(xy), np.array(extra), p, t0, control.target)}, {"log": log.array(), "xy": np.array(xy),
+                                                           "events": catch.events, "past": list(catch.past), "t0": t0}
 
 
 def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = CameraSpec(),
           spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
-          level=(0.0, 0.0)) -> tuple[Plant, Runner, Catch, ControlSpec]:
-    """The plant (its ball `truth`), and its host in Catch mode on the plant's clock."""
+          level=(0.0, 0.0), kind: type = Catch) -> tuple[Plant, Runner, Catch, ControlSpec]:
+    """The plant (its ball `truth`), and its host in Catch mode (`kind`: Catch or a variant's) on the plant's
+    clock."""
     warm()  # the planner's kernels loaded before the trial, as the live host does (else its first plan's wall
     # time is numba's cache load, 25–35 ms: plan_ms_max)
     nominal = BALLS[ball]
@@ -90,9 +95,26 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = Ca
     home = np.asarray(p.home, float)
     bal = Balance(Balancer(nominal.k, pivot(p), control), nominal.k, nominal.radius * 1e3, sensor.cam, KFSpec(),
                   fit_lag(ball), base=home)
-    catch = Catch(nominal, sensor.cam, bal, spec, flight)
+    catch = kind(nominal, sensor.cam, bal, spec, flight)
     host.mode = catch
     return p, Runner(host, sim, sensor, link=link()), catch, control
+
+
+def quality(log: Log, xy: np.ndarray, extra: np.ndarray, p: Plant, t0: float, target) -> dict:
+    """The catch's quality from the release on: tilt_max (deg, the plate's), rest (s: from the release until
+    the ball sits (gap < SEATED_MM) within REST_R of the balancer's target, moving < REST_V, for the rest
+    of the run; None: never), impulse_max (N·s: m(1+e)·v_rel at each contact's onset, the largest)."""
+    L = log.array()
+    t, gap, vz, f = L[:, 0], L[:, 2], L[:, 3], L[:, 4]
+    v_plate = np.gradient(L[:, 1], t)
+    onset = np.flatnonzero((f[1:] > 0) & (f[:-1] == 0)) + 1
+    v_rel = v_plate[onset - 1] - vz[onset - 1]
+    near = np.hypot(*(xy - np.asarray(target)).T) < REST_R
+    still = (gap < SEATED_MM) & near & (extra[:, 1] < REST_V)
+    moving = np.flatnonzero(~still)
+    rest = None if not still[-1] else float(t[moving[-1] + 1] - t0) if moving.size else 0.0
+    return {"tilt_max": float(np.nanmax(extra[:, 0])), "rest": rest,
+            "impulse_max": float(p.ball.mass * (1 + p.ball.restitution) * v_rel.max() * 1e-3) if onset.size else None}
 
 
 def cap(p: Plant, ball: str) -> float:

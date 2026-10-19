@@ -1,0 +1,80 @@
+"""What the host is in a frontier run (catching/frontier.py): today's planner, the improved ones,
+and the ablations that relax one limit each (to find what binds the frontier).
+
+A variant is built in each trial's process (a factory): an ablation patches the planner's limits
+there (every trial of a run is the same variant, so the patch holds for the process's life). An
+ablation relaxes what the host plans with, not the machine: the plant's drives, walls and camera
+stay as they are, so a gain shows the limit binds the planner (speed: V(z) at the host's full F5
+cap instead of SPEED_SHARE of it; acc: A_PLAN doubled; walls: the plans' z range opened to the
+6-D extents' z; camera: latency 1 ms, noise 0.05 px, which is the sensor itself).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from functools import partial
+from typing import Callable
+
+from balance.sensor import CameraSpec
+from host.catch import Catch, CatchSpec
+from host.flight import FlightSpec
+
+
+@dataclass(frozen=True)
+class Variant:
+    spec: CatchSpec = field(default_factory=CatchSpec)
+    flight: FlightSpec = field(default_factory=FlightSpec)
+    camera: Callable[[CameraSpec], CameraSpec] = lambda c: c  # the drawn camera -> the trial's
+    catch: type = Catch  # the host's Catch mode
+
+
+def today() -> Variant:
+    return Variant()
+
+
+def intercept() -> Variant:
+    from .intercept import InterceptCatch
+    return Variant(catch=InterceptCatch)
+
+
+def speed() -> Variant:
+    from host.machine import RPM_MAX
+
+    from . import oracle, plan
+    from .machine import heave_table
+    full = partial(heave_table, RPM_MAX)
+    oracle.heave_table = plan.heave_table = full
+    return Variant()
+
+
+def acc() -> Variant:
+    from . import oracle, plan
+    oracle.A_PLAN = plan.A_PLAN = 60000.0  # twice catching/oracle.py's (set, not scaled: once per trial)
+    return Variant()
+
+
+def walls() -> Variant:
+    from . import oracle, plan
+    from .machine import extent
+    lo, hi = extent("z")
+    oracle.z_range = plan.z_range = lambda: (lo, hi)
+    return Variant()
+
+
+def camera() -> Variant:
+    return Variant(camera=lambda c: CameraSpec(fps=c.fps, latency=1e-3, noise_px=0.05, noise_d_px=0.05))
+
+
+def waiting(z: float, slide: bool) -> Callable[[], Variant]:
+    """Today's planner waiting at pose z (the lateral reach and V(z) grow below 85: catching/lateral.py),
+    with the intercept or without."""
+    def make() -> Variant:
+        v = intercept() if slide else today()
+        return Variant(spec=CatchSpec(z_wait=z), catch=v.catch)
+    return make
+
+
+VARIANTS: dict[str, Callable[[], Variant]] = {"today": today, "intercept": intercept, "speed": speed,
+                                               "acc": acc, "walls": walls, "camera": camera,
+                                               **{f"wait{z}": waiting(float(z), False) for z in (25, 40, 60)},
+                                               **{f"intercept{z}": waiting(float(z), True) for z in (25, 40, 60)}}

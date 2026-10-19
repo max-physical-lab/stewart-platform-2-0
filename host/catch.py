@@ -108,22 +108,28 @@ class Catch:
             return -np.inf, 0.0
         return self.z_off + self.path.at(t), self.path.at(t, 1)
 
-    def _glide_cap(self, z: float) -> float:
-        """deg: Balance's tilt cap with its base at z: `glide_tilt` GLIDE_RAMP mm and more below
-        GLIDE_NEAR under home, its own cap from GLIDE_NEAR up, linear between."""
+    def _glide_cap(self, base) -> float:
+        """deg: Balance's tilt cap with its base at `base` (pose): `glide_tilt` GLIDE_RAMP mm and more
+        below GLIDE_NEAR under home (or as far sideways: catching/intercept.py), its own cap from GLIDE_NEAR
+        on, linear between."""
         full = getattr(getattr(self.balance.policy, "spec", None), "tilt_max", np.inf)
-        f = np.clip(1 - (self.base[2] - z - GLIDE_NEAR) / GLIDE_RAMP, 0.0, 1.0)
+        off = max(self.base[2] - base[2], float(np.hypot(*(np.asarray(base[:2]) - self.base[:2]))))
+        f = np.clip(1 - (off - GLIDE_NEAR) / GLIDE_RAMP, 0.0, 1.0)
         return float(self.spec.glide_tilt + f * (full - self.spec.glide_tilt))
 
     def tilt_cap(self, full: float) -> float:
         """deg: the tilt limit in force (the pages' Ball panel): `full` until the hand-off, then the glide's
         cap at the base's z now (pose: glide_tilt below home, back to full near it)."""
-        return full if self.handed is None else min(full, self._glide_cap(float(self.balance.base[2])))
+        return full if self.handed is None else min(full, self._glide_cap(self.balance.base))
 
     def _resting(self, t: float) -> bool:
         """The plan is still at t and ends still (the dock's ease ends in a cruise at rest)."""
         return (max(map(abs, self.path.state[1:])) < STILL and abs(self.path.at(t, 1)) < 1e-6
                 and abs(self.path.at(t, 2)) < 1e-6)
+
+    def _glided(self, t: float) -> np.ndarray:
+        """The base (pose) on the glide home at t."""
+        return self._pose(self.glide.at(t))
 
     def _pose(self, z: float) -> np.ndarray:
         pose = self.base.copy()
@@ -148,11 +154,11 @@ class Catch:
 
     def pose(self, t: float, host) -> np.ndarray:
         if self.handed is not None:
-            base = self._pose(self.glide.at(t + self.spec.lag))
+            base = self._glided(t + self.spec.lag)
             self.balance.base = base
             pose = self.balance.pose(t, host)
             tilt = float(np.hypot(*(pose[3:5] - base[3:5])))
-            cap = self._glide_cap(base[2])
+            cap = self._glide_cap(base)
             if tilt > cap:  # below home: less tilt (continuous in z: a step in the cap is a step in the pose)
                 pose = base + (pose - base) * (cap / tilt)
             if (self.balance.est.x is None and np.abs(pose - base).max() < 1e-6  # forgotten, plate level,
