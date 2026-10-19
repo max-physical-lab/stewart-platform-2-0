@@ -110,6 +110,7 @@ def test_the_estimate_bounces_off_the_plate_and_lands():
     assert f.at(0.1)["landed"]
 
 
+@pytest.mark.slow  # 18 s in the merge gate (test:changed 6f5f464, load ~12); the whole suite runs it
 def test_the_host_catches_a_drop_and_hands_it_to_balance():
     from catching.trial import run
     m, _ = run({"xy": [20.0, -10.0], "height": 30.0, "v": [50.0, 0, 0]}, "golf", seed=1)

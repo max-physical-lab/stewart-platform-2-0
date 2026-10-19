@@ -85,6 +85,50 @@ def test_the_old_lanes_count_while_held(tmp_path, lock, weight):
     assert old.wait(10) == 0 and two.wait(10) == 0
 
 
+def free(lock: Path) -> bool:
+    """Not held: free on one of two probes 0.2 s apart (the guard's own probe holds it for a few ms)."""
+    probe = lambda: subprocess.run(["lockf", "-k", "-s", "-t", "0", str(lock), "true"]).returncode == 0  # noqa: E731
+    return probe() or (time.sleep(0.2) or probe())
+
+
+def wait_for(cond, timeout: float, what: str) -> None:
+    end = time.monotonic() + timeout
+    while not cond():
+        assert time.monotonic() < end, what
+        time.sleep(0.2)
+
+
+def test_the_guard_fills_the_old_lane_while_this_one_has_no_room(tmp_path):
+    """8 slots, a 4-slot job: no room for an old job (6), so the guard holds the old lane's slot files (the
+    old copies find their lane full); a 2-slot job still starts (the guard's holds do not count); the lane
+    empty, the guard lets go and leaves."""
+    go, old = tmp_path / "go", tmp_path / "old"
+    old.mkdir()
+    job = lane(tmp_path, 8, 4, f"touch {tmp_path}/a; while [ ! -e {go} ]; do sleep 0.05; done")
+    until(tmp_path / "a")
+    marks = tmp_path / "lane" / "guard"
+    wait_for(lambda: all((marks / str(o)).exists() for o in range(10)), 10, "the guard left an old slot free")
+    assert not any(free(old / f"{o}.lock") for o in range(10))
+    assert lane(tmp_path, 8, 2, "true").wait(10) == 0
+    go.touch()
+    assert job.wait(10) == 0
+    wait_for(lambda: free(old / "0.lock") and free(tmp_path / "lane" / "guard.lock"), 15, "the guard stayed")
+
+
+def test_the_guard_leaves_the_old_lane_room_this_one_has(tmp_path):
+    go, old = tmp_path / "go", tmp_path / "old"
+    old.mkdir()
+    job = lane(tmp_path, 20, 4, f"touch {tmp_path}/a; while [ ! -e {go} ]; do sleep 0.05; done")
+    until(tmp_path / "a")
+    wait_for(lambda: not free(tmp_path / "lane" / "guard.lock"), 10, "no guard")
+    end = time.monotonic() + 3
+    while time.monotonic() < end:  # 16 spare: room for an old job beside it
+        assert free(old / "0.lock") and not list((tmp_path / "lane" / "guard").iterdir())
+        time.sleep(0.2)
+    go.touch()
+    assert job.wait(10) == 0
+
+
 @pytest.mark.parametrize(("args", "slots", "label"), [
     (["-m", "1.5", "1"], 3, "1 × 1.5 GB"), (["-m", "0.75", "1"], 2, "1 × 0.75 GB"),  # rounded up
     (["-m", "2", "3"], 12, "3 × 2 GB")])

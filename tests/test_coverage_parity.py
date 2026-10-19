@@ -7,6 +7,7 @@ model over the task poses and the reached ones (1e-8 relative)."""
 
 import pytest
 
+from balance.servo import RPM_MAX
 from design import study
 from design.coverage import reclassify
 from design.coverage_parity import compare
@@ -21,6 +22,7 @@ DIRS, REFINE = 3, 2
 # an extended design's masses: the JS translates float32 meshes, Python moves them exactly
 # (design/variant.py), so its mass properties differ at ~1e-8 (accT 1.4e-8 measured)
 REL_E = 1e-6
+JS_RPM = 1500  # the frozen JS's motor-speed cap: the speed limits are linear in it (design/fullmodel.py)
 
 
 def designs_of(e0):
@@ -62,7 +64,7 @@ def _close(a, b, at, rel):
     if isinstance(a, dict):
         assert a.keys() == b.keys(), at
         for k in a:
-            _close(a[k], b[k], f"{at}.{k}", rel)
+            _close(a[k], b[k] * RPM_MAX / JS_RPM if k in ("velT", "velR") else b[k], f"{at}.{k}", rel)
     elif isinstance(a, (int, float)) and not isinstance(a, bool):
         assert abs(a - b) <= rel * max(abs(b), 1e-12), f"{at}: {a} vs {b}"
     else:

@@ -2,14 +2,13 @@
 the host (host/host.py) driving it as on the real machine: power-up on the
 stops, enable, release, E-stop, a stall trip and its clear, a silent host."""
 
-import math
-
 import numpy as np
 import pytest
 
 from balance.plant import Plant
 from host import report
 from host.firmware import Calibration
+from host.fwboot import STALL_ERR, STALL_TIME
 from host.host import Follow, Host
 from host.machine import SimMachine
 from host.runner import Runner
@@ -185,7 +184,7 @@ def test_the_boot_reads_0x9d_back_writes_it_only_if_it_differs_then_0x98_and_0x3
         p, land = _clocked()
         if written:  # booted before: 0x9D already in the drives' flash
             for dv in p.drives:
-                dv.stall_err, dv.stall_time = math.radians(23), 0.202
+                dv.stall_err, dv.stall_time = STALL_ERR, STALL_TIME
         t0 = p.t
         run = Runner(Host(p.rig, 800.0), SimMachine(p, cal=Calibration(ABS0, land)))
         seen = _wiretap(run.machine.fw)

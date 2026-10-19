@@ -34,14 +34,17 @@ def _plane_hits(holes, p0, n) -> np.ndarray:
     return np.array([f + ((p0 - f) @ n) / (d @ n) * d for f, d in holes])
 
 
-def _holes(parts: list[Part], normal: np.ndarray) -> list:
-    """Unique small through-holes parallel to `normal` over several parts."""
+def _holes(parts: list[Part], normal: np.ndarray, radii: list | None = None) -> list:
+    """Unique small through-holes parallel to `normal` over several parts; each
+    one's radii (mm, features.cylinder_axes's) appended to `radii` if given."""
     out = []
     for p in parts:
         for g in cylinder_axes(p.solid):
             if max(g["radii"]) <= BOLT_HOLE_MAX_R and abs(g["dir"] @ normal) > 0.9999:
                 if all(np.linalg.norm(np.cross(g["foot"] - f, normal)) > 0.05 for f, _ in out):
                     out.append((g["foot"], g["dir"]))
+                    if radii is not None:
+                        radii.append(g["radii"])
     return out
 
 
@@ -83,6 +86,16 @@ def plate_holes(plate: Part) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     up = np.array([0.0, 0.0, 1.0])
     under = _face(plate, -up, outermost=True)
     return _plane_hits(_holes([plate], up), under, up), under, up
+
+
+def hole_radius(plate: Part) -> float:
+    """The plate's bolt-hole radius (mm, as the CAD has it): refused unless
+    every hole is one plain bore of the same radius."""
+    radii: list = []
+    _holes([plate], np.array([0.0, 0.0, 1.0]), radii)
+    if not radii or any(r != radii[0] or len(r) != 1 for r in radii):
+        raise ValueError(f"plate bolt holes: one radius for all wanted, the CAD has {sorted(map(tuple, radii))}")
+    return radii[0][0]
 
 
 def _sides(t: np.ndarray) -> np.ndarray:

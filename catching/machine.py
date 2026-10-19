@@ -1,7 +1,7 @@
 """The machine's catching limits from the model (rig.json, servo.json, motion_space.json).
 
 - Heave speed cap V(z): every crank at SPEED_SHARE of the host's motor-speed cap
-  (host/machine.py RPM_MAX, 2500 RPM, the F5 speed field: K8's limit-cycle onset
+  (balance/servo.py RPM_MAX, 2500 RPM, the F5 speed field: K8's limit-cycle onset
   scaled to the 24 V supply, less 5 %; balance/servo.py rpm_cap) through the 16:1 gearbox, divided by the steepest leg's |dq/dz| (IK
   Jacobian, balance/kin.py), over motion_space.json's z extent (the R1
   floor at the center, z ≈ −20.3, is the planners' own Z_MIN).

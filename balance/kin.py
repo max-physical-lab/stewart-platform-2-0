@@ -11,15 +11,23 @@ pins it to space/platform.py.
 
 `forward` inverts it (crank angles -> pose: what the host reads from the
 encoders), by Newton on the IK with a finite-difference Jacobian.
+
+The crank solve and the Newton iterations run as compiled kernels
+(balance/kinkernel.py), bit for bit what the numpy of this file's history
+computed (tests/test_kin_kernel.py); this file keeps the bookkeeping: the
+cached Jacobians, the folded legs, the errors.
 """
 
 from __future__ import annotations
 
 import numpy as np
 
-DEG = np.pi / 180
+from . import kinkernel as KK
+from .kinkernel import DEG, FD_STEP
+
 ZERO = np.zeros(6)  # pose 0 (零位): the coordinate origin, not the rest pose (motion_space.json home)
-FK_STEP = [1e-3] * 6  # pose units (mm, deg): the Jacobian's central difference
+FK_STEP = [FD_STEP] * 6  # pose units (mm, deg): the Jacobian's central difference
+_NO_J = np.zeros((6, 6))  # the chord Jacobian of a Newton iteration (unused)
 
 
 def pose_rotation(roll: float, pitch: float, yaw: float) -> np.ndarray:
@@ -70,6 +78,7 @@ class CrankIK:
         self.e2 = np.cross(self.w, self.e1)
         self.c, self.rod, self.upper = np.array(c), np.array(rod), np.array(upper)
         self.n = len(c)
+        self._K = np.ascontiguousarray(np.column_stack([self.upper, self.pivot, self.e1, self.e2, self.c, self.rod]))
         self._fk_J = None  # the last Newton Jacobian (forward)
         self._fold = None  # (branch, Jacobian) of the last folded FK: the next one's chord
         # pose 0: the branch nearest the CAD crank angle (q = 0), as web/kin
@@ -77,22 +86,16 @@ class CrankIK:
 
     def _candidates(self, pose) -> tuple[np.ndarray, np.ndarray]:
         """((2, legs) crank angles [base − d, base + d], ok per leg)."""
-        R = pose_rotation(*pose[3:])
-        t = self.center - R @ self.center + np.asarray(pose[:3], float)
-        u = self.upper @ R.T + t - self.pivot  # mount i at Tp·M_i: its upper center
-        a, b = np.einsum("ij,ij->i", u, self.e1), np.einsum("ij,ij->i", u, self.e2)
-        h = np.hypot(a, b)
-        k = (np.einsum("ij,ij->i", u, u) + self.c ** 2 - self.rod ** 2) / (2 * self.c)
-        ok = np.abs(k) <= h
-        base, d = np.arctan2(b, a), np.arccos(np.clip(k / h, -1, 1))
-        return _wrap(np.stack([base - d, base + d])), ok
+        return KK.candidates(np.ascontiguousarray(pose, float), self.center, self._K)
 
     def reach(self, pose, prev=None, branch=None) -> tuple[np.ndarray, np.ndarray]:
         """(crank angles, ok per leg); a leg that cannot close keeps prev (NaN without).
         branch: each leg's (0 | 1), None: its pose-0 one."""
-        cands, ok = self._candidates(pose)
         keep = np.full(self.n, np.nan) if prev is None else np.asarray(prev, float)
-        return np.where(ok, cands[self.branch if branch is None else branch, np.arange(self.n)], keep), ok
+        return KK.reach(np.ascontiguousarray(pose, float), self.center, self._K, self._sel(branch), np.ascontiguousarray(keep))
+
+    def _sel(self, branch) -> np.ndarray:
+        return self.branch if branch is None else np.ascontiguousarray(branch, np.int64)
 
     def solve(self, pose, prev=None, branch=None) -> np.ndarray:
         """pose -> crank angles; raises ValueError where a leg cannot close."""
@@ -167,21 +170,13 @@ class CrankIK:
 
     def _newton(self, q, guess, tol: float, iters: int, J, branch=None) -> np.ndarray | None:
         """Chord iterations on J, or Newton (J None); None if it stalls or leaves the workspace."""
-        x, last = np.array(guess, float), np.inf
-        for _ in range(iters):
-            try:
-                err = _wrap(q - self.solve(x, q, branch))  # an encoder past ±π: the same crank angle
-            except ValueError:
-                return None  # an iterate left the workspace
-            e = np.abs(err).max()
-            if e < tol:
-                return x
-            if J is not None and e > 0.5 * last:
-                return None
-            last = e
-            if J is None:
-                Jx = self.jacobian(x, q, branch)
-                if branch is None:
-                    self._fk_J = Jx
-            x = x + np.linalg.solve(J if J is not None else Jx, err)
-        return None
+        chord = J is not None
+        status, x, Jx, done, fail = KK.newton(
+            np.ascontiguousarray(q, float), np.ascontiguousarray(guess, float), tol, iters,
+            np.ascontiguousarray(J, float) if chord else _NO_J, chord, self._sel(branch), self.center, self._K)
+        if done and branch is None:  # the last Jacobian Newton computed, even if it then failed
+            self._fk_J = Jx
+        if status == 2:  # a Jacobian pose out of reach: solve raises as it always has
+            self.solve(fail, q, branch)
+            raise AssertionError(f"balance/kinkernel.py: pose {list(fail)} out of reach, balance/kin.py solve closes it")
+        return x if status == 0 else None
