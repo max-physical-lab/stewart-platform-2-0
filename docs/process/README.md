@@ -251,3 +251,4 @@
 | 273 | ![](273-pitcher-lob-in-flight.jpg) | Balance 中丟出 lob：球在 x 2491 mm、2.4 m 高的空中（Ball 面板），主機的估測卻以為球在板上 140 mm 處，平衡器傾到上限 11.9° 去追它——Balance 沒為空中的球設計（接球模式是另一個 session 的 Part B），世界照實發生 |
 | 274 | ![](274-pitcher-lob-bounced-off.jpg) | 同一球：撞上傾斜 11.9° 的頂板、彈到 x −1.9 m、1.9 m 高，頁面判 LOST；投球器不問主機接不接得住，彈開、失手都照物理發生 |
 | 275 | ![](275-pitcher-phone-sheet.jpg) | 手機（375 px）：投球器在底部抽屜裡，高度、距離（對數滑桿）、發射方式、主機的預覽讀數與 Throw 都在；墊子在上方（捲動） |
+| 276 | ![](276-pitcher-throws-vs-prediction.png) | 通電、零位的 plant 上三投（高爾夫；側視，沿投球方向）：主機預測的自由飛行（虛線，`host/pitch.py` describe：阻力、自轉）對 MuJoCo plant（實線）。lob（手在 3 m 外、1 m 高、頂點 3 m）：碰板前最大偏差 0.75 mm、頂點 3.21 m（頂面 0.19 m + 3 m），第一個碰到的是 plate，以 e≈0.8 彈起 1.9 m、再落到桌面；平飛 15 m/s 從 1.5 m 外打 0 號腿（rod 高度）：先撞上 `px_crank_yoke_b0`（同腿在 rod 前面），被斜面彈上 3.6 m、往回飛 12 m，1.83 s 落桌停放；瞄準離中心 450 mm（緣外 310 mm）：預測 onPlate false（0.96 s 穿過頂面高度），plant 不碰任何零件，1.00 s 碰桌即停放（`hits[2]`）。→ 投球器的預測與 plant 是同一個飛行模型；碰撞、彈開、落空都照物理，主機不擋（Plant + pitch.release／describe，逐 plant 步讀接觸） |
