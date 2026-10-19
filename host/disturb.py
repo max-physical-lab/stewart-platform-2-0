@@ -6,6 +6,8 @@ The kinds and their fields: host/kinds.py.
 
     {type: sim, action: disturb, kind, ...fields, seed?}   -> an event, its response tracked
     {type: sim, action: undisturb, id?}                    -> one (none: every one, and the weight) ends now
+    {type: sim, action: disturb, target, kind, profile, ...}   -> the same event as one primitive (host/primitive.py)
+    {type: sim, action: stream, id, vec}                   -> a streamed event's level now (the page's hand)
 
 Each is deterministic in its fields and `seed` (the wind's; else drawn from
 the world's stream and written in the event): a recorded event replays.
@@ -33,17 +35,19 @@ from balance.scenarios import SETTLE_MM
 
 from .kinds import AXES, KINDS, LIMITS, MASS_MAX, Refused, check_peak, resolve
 from .nominal import nominal  # noqa: F401 — also host/trial.py's
-from .profiles import series
+from . import dstream
+from .primitive import HIT, STREAM, TTL, is_primitive, lower, phrase
+from .profiles import OPEN, series
 from .rate import RATE
 from .readout import Readout
 from .response import Response, baseline
 
-ACTIONS = ("disturb", "undisturb")
+ACTIONS = ("disturb", "undisturb", "stream")
 KEEP = 8  # events the frames list (the newest)
 WINDOW = 0.3  # s of deviation before an event: its baseline
 SAMPLE = 2.5e-3  # s between the live session's samples of an open response (a host slower than 400 Hz: every tick)
 DRAWN = ("id", "kind", "label", "shape", "on", "size", "unit", "at", "dir", "axis", "mass", "puck", "f", "f0", "f1",
-         "T", "seed", "t0", "t1", "off")  # what a frame says of an event
+         "T", "seed", "t0", "t1", "off", "open", "say", "cmd", "last")  # what a frame says of an event
 
 
 class Disturber:
@@ -66,10 +70,14 @@ class Disturber:
     def start(self, msg: dict, rng: np.random.Generator, settle_ball=None) -> dict:
         """An event now (settle_ball: Balance's ball band, host/response.py); raises: refused, nothing changed."""
         p = self.plant
-        ev = resolve(msg, rng, self.radius)
+        cmd = {k: v for k, v in msg.items() if k not in ("type", "action")}
+        ev = resolve(lower(msg) if is_primitive(msg) else msg, rng, self.radius)
+        ev["cmd"] = cmd
         if ev["kind"] == "weight":
             self._weight(ev)
             t1 = None
+        elif ev["on"] == "ball":
+            t1 = self._ball(ev)
         else:
             s, k, T = series(ev["shape"], ev, p._dt)
             check_peak(ev, s)
@@ -81,14 +89,23 @@ class Disturber:
             if all(p.ext.X[:, 0]):
                 raise Refused(f"{len(p.ext.X)} disturbances already act: stop one first")
             ev["slot"] = p.ext.start(p.s, rows, k, (at[0] * 1e-3, at[1] * 1e-3, p.plate_top * 1e-3),
-                                     "plate" if ev["on"] == "torque" else "world", base=ev["on"] == "base")
-            ev["T"], t1 = T, p.t + T
+                                     "plate" if ev["on"] == "torque" else "world", base=ev["on"] == "base",
+                                     hold=ev["shape"] in OPEN)
+            ev["T"], t1 = T, None if ev["shape"] in OPEN else p.t + T
+        ev["say"] = phrase(ev)
+        ev["pulse"] = p.t
         self.n += 1
         ev.update(id=self.n, t0=p.t, t1=t1, off=None)
         ev["response"] = Response(p.t, t1, baseline([d for t, d in self.recent if t >= p.t - WINDOW]), p.placed,
                                   settle_ball if p.placed else None)
         self.events.append(ev)
         return ev
+
+    def _ball(self, ev: dict) -> float | None:
+        return dstream.ball(self, ev)
+
+    def stream(self, eid: int, vec) -> None:
+        dstream.stream(self, eid, vec)
 
     def _weight(self, ev: dict) -> None:
         p, at = self.plant, ev["at"]
@@ -116,17 +133,20 @@ class Disturber:
         """Event eid ends now (None: every profile, and the weight comes off, listed or not)."""
         p, hit, weight = self.plant, False, eid is None
         for e in self.events:
-            acting = e["off"] is None and (e["kind"] == "weight" or p.ext.active(e["slot"]))
+            acting = e["off"] is None and self._acting(e)
             if (eid is None or e["id"] == eid) and acting:
                 hit = True
                 e["off"] = p.t
                 e["response"].end_at(p.t)  # a weight's: open again, settling from its lift
                 if e["kind"] == "weight":
                     weight = True
+                elif e["on"] == "ball":
+                    p.push[:] = 0.0
                 else:
                     p.ext.stop(e["slot"])
         if eid is None:
             p.ext.stop()
+            p.push[:] = 0.0
         if weight:
             p.flush()
             p.ext.weight(p.m, 0.0)
@@ -134,8 +154,19 @@ class Disturber:
         if eid is not None and not hit:
             raise ValueError(f"undisturb: no event {eid!r} acting")
 
+    def _acting(self, e: dict) -> bool:
+        if e["kind"] == "weight":
+            return True
+        if e["on"] == "ball":
+            return bool(e.get("hold_force"))
+        return self.plant.ext.active(e["slot"])
+
     def open(self) -> bool:
         return any(not e["response"].done for e in self.events)
+
+    def loads(self) -> bool:
+        """A stream or a force on the ball acts: the session ticks until it ends (a stream the page dropped ends by TTL)."""
+        return any(e["off"] is None and (e.get("shape") == "stream" or e.get("hold_force")) for e in self.events)
 
     def note(self, t: float, dev) -> None:
         """A deviation now: the window the next event's baseline is read from."""
@@ -168,12 +199,15 @@ class Disturber:
 
     def _tick(self, p, live):
         """On a host tick (False: no response is open, the hook ends)."""
-        if live.plant is not p or not self.open():  # rebuilt meanwhile, or all done
+        if live.plant is not p or not (self.open() or self.loads()):  # rebuilt meanwhile, or all done
             return False
+        dstream.expire(self, p)
         grid = int(p.t / SAMPLE + 1e-9)
         if grid == self.grid:
             return None
         self.grid = grid
+        if not self.open():
+            return None
         if self.rd is None or self.rd.plant is not p:
             self.rd = Readout(p)
         pose, ball = self.rd.read()  # once: the deviation and the peak's pose, the plant untouched
@@ -189,7 +223,7 @@ class Disturber:
         self.t_read = p.t
         evs = []
         for e in list(self.events)[-KEEP:]:
-            live = e["off"] is None and (e["kind"] == "weight" or p.ext.active(e["slot"]))
+            live = e["off"] is None and self._acting(e)
             evs.append({**{k: e[k] for k in DRAWN if k in e}, "live": live, "now": _now(p, e) if live else None,
                         "metrics": e["response"].metrics()})
         puck = next((e["puck"] for e in reversed(self.events) if e["kind"] == "weight" and e["off"] is None
@@ -199,6 +233,8 @@ class Disturber:
 
 def _now(p, e: dict) -> float | None:
     """The event's load this step, signed along its own direction (dir, axis): N, N·m or m/s²."""
+    if e.get("on") == "ball":
+        return round(float(e["last"]), 5) if e.get("hold_force") else None
     row = None if e["kind"] == "weight" else p.ext.row(e["slot"], p.s - 1)  # the step just applied (s: the next)
     if row is None:
         return None
@@ -230,7 +266,9 @@ def of(live, space: bool = True) -> Disturber:
 
 def command(live, msg: dict) -> None:
     """A page's disturb or undisturb (host/commands.py)."""
-    if msg["action"] == "disturb":  # in Balance it has settled when the ball has (balance/scenarios.py)
+    if msg["action"] == "stream":
+        of(live).stream(msg.get("id"), msg.get("vec"))
+    elif msg["action"] == "disturb":  # in Balance it has settled when the ball has (balance/scenarios.py)
         band = (tuple(live.spec.target), SETTLE_MM) if live.mode == "balance" else None
         d = of(live)
         d.note(live.plant.t, live.plant.pose() - live.host.setpoint)  # the baseline has now in it
@@ -248,11 +286,12 @@ def observe(live, world, load) -> dict:
     d = of(live, space=False)  # from the first frame: the first event's baseline has its window
     d.note(live.plant.t, np.asarray(world) - live.host.setpoint)
     d.carry = max(d.carry, float(np.max(load))) if d.open() else 0.0  # only for responses to be sampled
-    if d.open():  # restored from a snapshot: its sampler is on the new runner again
+    if d.open() or d.loads():  # restored from a snapshot: its sampler is on the new runner again
         d.arm(live)
     return d.frame()
 
 
 def hello(rate: float = RATE) -> dict:
     """`rate`: the host's tick (Hz): the samples are no closer than its ticks."""
-    return {"kinds": KINDS, "limits": LIMITS, "massMax": MASS_MAX, "axes": list(AXES), "sample": max(SAMPLE, 1 / rate)}
+    return {"kinds": KINDS, "limits": LIMITS, "massMax": MASS_MAX, "axes": list(AXES), "sample": max(SAMPLE, 1 / rate),
+            "gesture": {"stream": STREAM, "hit": HIT, "ttl": TTL}}

@@ -12,6 +12,8 @@ acceleration. Each is deterministic in its parameters (and its seed).
 - chirp: a logarithmic sweep f0 → f1 over `T` s, phase continuous, ends
   faded over 5 %: the magnitude is the amplitude (the chirp of the battery:
   the frequency response, host/battery.py).
+- hold: a smoothstep rise over `rise` s, then the level until stopped (a hand that stays pressed).
+- stream: one row, the level the page sends while it is held (host/disturb.py `stream`); starts at 0.
 - wind: band-limited noise of rms 1 (exactly, before its fades), flat PSD in
   [lo, hi] Hz (1/(hi − lo) per Hz: the magnitude² times it is the level),
   random phases from `seed`, plus `mean` (× the rms), both faded in and out:
@@ -24,7 +26,8 @@ import math
 
 import numpy as np
 
-SHAPES = ("tap", "push", "sine", "chirp", "wind")
+SHAPES = ("tap", "push", "sine", "chirp", "wind", "hold", "stream")
+OPEN = ("hold", "stream")  # no end of their own: held until stopped
 MAX_ROWS = 60_000
 MAX_T = 60.0  # s: the longest a profile runs
 CHIRP_FADE = 0.05  # of T: a chirp's fades in and out
@@ -69,6 +72,13 @@ def series(shape: str, p: dict, dt: float) -> tuple[np.ndarray, int, float]:
         t = (np.arange(max(1, round(T / (k * dt)))) + 0.5) * k * dt
         u = np.clip(np.minimum(t, T - t) / rise, 0, 1) if rise > 0 else np.ones_like(t)
         return u * u * (3 - 2 * u), k, len(t) * k * dt
+    if shape == "hold":
+        rise = _num(p, "rise", 0.0, 5)
+        n = max(1, round(rise / dt)) if rise > 0 else 1
+        u = np.clip((np.arange(n) + 1.0) / n, 0, 1)
+        return u * u * (3 - 2 * u), 1, n * dt  # the last row (1) is held
+    if shape == "stream":
+        return np.zeros(1), 1, dt
     if shape == "sine":
         f, T = _num(p, "f", 0.05, nyq), _num(p, "T", 0.05, MAX_T)
         k = _k(T, dt, f)
