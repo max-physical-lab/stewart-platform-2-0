@@ -1,14 +1,13 @@
 """A plant's drives as arrays: balance/drive.py's model, stepped by numba
 (balance/kernel.py). Pure performance: the same frames, the same state
 changes in the same order, the same bits (tests/test_bank.py: step by step
-against the Python Drive, the reference). An F5 is data the kernel acts on;
-every other frame (rare: power, zero, clear, settings, reads) is a Python
-closure here, as in Drive, run when the kernel reaches its turn.
+against the Python Drive, the reference). An F5 and a read (balance/fwread.py)
+are data the kernel acts on; every other frame (rare: power, zero, clear,
+settings) a Python closure here, as in Drive, run when the kernel reaches it.
 
-`DriveBank(p, td, abs0, clocks)` holds n drives; `bank[i]` (`views`) is
-drive i with Drive's interface (frames, reads, the state the firmware and
-the tests look at), what Plant.drives hands out. `step(t, theta, omega)`
-steps them all: α_cmd each (0: no torque), as [Drive.step(...) for each].
+`DriveBank(p, td, abs0, clocks)` holds n drives; `bank[i]` (`views`) is drive i with
+Drive's interface (what Plant.drives hands out). `step(t, theta, omega)` steps them
+all: α_cmd each (0: no torque), as [Drive.step(...) for each].
 """
 
 from __future__ import annotations
@@ -17,6 +16,7 @@ import math
 
 import numpy as np
 
+from . import fwread
 from . import kernel as K
 from .drive import BRAKE, DEAF, REENABLE, REPLY_PROC, RX_DEPTH, SERVICE, WRITE, Drive
 from .kernel import (ABS0, BRAKING, BUSY, CB, CLOCKED, DEAD, DEAF0, DEAF1, DELTA, DROPPED, ENABLED, F5, FROZEN,
@@ -69,7 +69,17 @@ class DriveBank:
         """The kernel from drive i on, each callback run as its turn comes."""
         F, I, out = self.F, self.I, self.out
         while (i := K.drives(F, I, self.rxf, self.rxi, self.qf, self.qi, self.P, t, i, self.alpha, out)) < self.n:
-            self.cbs.pop(int(out[1]))(float(F[i, THETA]))
+            self.callback(i, int(out[1]))
+
+    def callback(self, i: int, cb: int) -> None:
+        """The kernel stopped at drive i for: a closure (cb ≥ 0), ROOM (grown, as push), REPLY_DUE (fwread.ready)."""
+        if cb == K.ROOM:
+            self._room(i)
+        elif cb == K.REPLY_DUE:
+            w = self.wires
+            fwread.ready(self.F, self.I, self.qf, self.qi, i, int(w.bus_of[i]), w.f, w.k, w.i, w.s)
+        else:
+            self.cbs.pop(cb)(float(self.F[i, THETA]))
 
     # ---- frames in (Drive._send) ----
     def send(self, i: int, t: float, delay: float, fn=None, f5=None) -> None:

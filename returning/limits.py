@@ -16,17 +16,21 @@
 from __future__ import annotations
 
 import math
+import os
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 
-from balance.envelope import tilt
 from catching.machine import TRACK_MM, assets, crank_rate, ik
 
 from . import nbrate
 
 CACHE = Path.home() / ".cache" / "sp2-return"
+SHEET = 1  # the sheets' code version (returning/sheet.py: its walk, constants and pose map): written into home.strike
+# and checked here. Bump it whenever something would walk different sheets from the same assets (the SEARCH
+# rule of CLAUDE.md: the signature only hashes the inputs); tests/test_return_core.py pins it to sheet.py's source.
+RATES = 1  # the rate table's code version (_build, its grid): part of its cache key
 TRACK_DEG = 0.2  # deg: a strike's tilt tracking error kept off the sheet's θ_max (the planner's own margin)
 PHI_STEP, TH_STEP, S_STEP = 5.0, 1.5, 4.0  # the rate grid
 TH_MAX, S_LO, S_HI = 42.0, -64.0, 72.0
@@ -60,9 +64,12 @@ class Sheets:
     def __init__(self, ms: dict | None = None):
         ms = assets()[1] if ms is None else ms
         st = ms["home"].get("strike")
+        run = "run `sh tools/lane.sh 8 uv run python -m returning.sheet` (npm run space's step)"
         if st is None:
-            raise RuntimeError("motion_space.json has no home.strike (Return's sheets): run "
-                               "`sh tools/lane.sh 8 uv run python -m returning.sheet` (npm run space's step)")
+            raise RuntimeError(f"motion_space.json has no home.strike (Return's sheets): {run}")
+        if st.get("signature") != ms["signature"] or st.get("version") != SHEET:
+            raise RuntimeError(f"motion_space.json home.strike was walked on another motion space or sheet code "
+                               f"(signature {st.get('signature')}, version {st.get('version')} vs {SHEET}): {run}")
         self.z_b = st["z_b"]
         az = st["azimuths"]
         self.phis = np.array([a["phi"] for a in az])
@@ -117,17 +124,17 @@ def _build(z_b: float) -> dict:
 
 
 class Rates:
-    def __init__(self, z_b: float):
-        sig = assets()[1]["signature"]
-        f = CACHE / f"{sig}-{z_b:g}.npz"
+    def __init__(self, z_b: float, sig: str):
+        grid = "-".join(f"{x:g}" for x in (PHI_STEP, TH_STEP, S_STEP, TH_MAX, S_LO, S_HI))
+        f = CACHE / f"{sig}-{z_b:g}-{grid}-v{RATES}.npz"
         if f.exists():
             g = dict(np.load(f))
         else:
             g = _build(z_b)
             CACHE.mkdir(parents=True, exist_ok=True)
-            tmp = f.with_suffix(".tmp.npz")
+            tmp = f.with_name(f"{f.stem}.{os.getpid()}.tmp.npz")  # parallel workers build it at once: each its own
             np.savez(tmp, **g)
-            tmp.replace(f)
+            os.replace(tmp, f)  # the last one wins; every one is the same table
         self.phis, self.ths, self.ss, self.D = g["phis"], g["ths"], g["ss"], g["D"]
         self.rate = crank_rate()
         grids = (self.phis, self.ths, self.ss)
@@ -140,13 +147,18 @@ class Rates:
         """Largest crank rate / the cap of sheet motions (ȧ, ḃ deg/s, ṡ mm/s) at (a, b, s); NaN off the grid
         or where the IK does not close (returning/nbrate.py)."""
         a, b, s, da, db, ds = np.broadcast_arrays(*(np.asarray(x, float) for x in (a, b, s, da, db, ds)))
-        flat = [np.ascontiguousarray(x).reshape(-1) for x in (a, b, s, da, db, ds)]
-        return nbrate.use(self.D, self.g0, self.gd, self.gn, *flat, self.rate).reshape(a.shape)
+        fa, fb, fs, fda, fdb, fds = (np.ascontiguousarray(x).reshape(-1) for x in (a, b, s, da, db, ds))
+        return nbrate.use(self.D, self.g0, self.gd, self.gn, fa, fb, fs, fda, fdb, fds, self.rate).reshape(a.shape)
 
 
 @lru_cache(maxsize=2)
+def _rates(z_b: float, sig: str) -> Rates:
+    return Rates(z_b, sig)
+
+
 def rates(z_b: float) -> Rates:
-    return Rates(z_b)
+    """The rate table of the motion space as catching/machine.py reads it now (a rebuild: a new one)."""
+    return _rates(z_b, assets()[1]["signature"])
 
 
 def geometry(center, z_b, a, b, s, top) -> tuple[np.ndarray, np.ndarray]:
@@ -154,13 +166,3 @@ def geometry(center, z_b, a, b, s, top) -> tuple[np.ndarray, np.ndarray]:
     at pose 0, `top` the plate top above the plate frame origin (mm)."""
     n = tilt_n(a, b)
     return n, np.asarray(center, float) + sheet_pose_ab(z_b, a, b, s)[..., :3] + top * n
-
-
-def check_tilt_map() -> float:
-    """deg: largest gap between sheet_pose's (roll, pitch) and balance/envelope.py tilt's (they must agree)."""
-    worst = 0.0
-    for th in (5.0, 20.0, 35.0):
-        for ph in range(0, 360, 30):
-            a = sheet_pose(0.0, th, ph, 0.0)[3:5]
-            worst = max(worst, float(np.abs(a - np.array(tilt(th, ph))).max()))
-    return worst

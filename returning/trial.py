@@ -23,10 +23,9 @@ import numpy as np
 
 from balance.ball import BALLS, Ball
 from balance.plant import Plant
-from balance.sensor import CameraSpec, Sensor
-from catching.stroke import Log, live_machine
+from balance.sensor import CameraSpec
+from catching.stroke import Log, sensed
 from host.flight import FlightSpec
-from host.host import Host
 from host.pitch import release
 from host.returner import SPEC, Return, ReturnSpec
 from host.runner import Runner
@@ -40,17 +39,16 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = Ca
           spec: ReturnSpec = SPEC, flight: FlightSpec = FlightSpec(), seed: int = 0, level=(0.0, 0.0),
           target=None) -> tuple[Plant, Runner, Return]:
     nominal = BALLS[ball]
-    p, sim, link = live_machine(truth or nominal, seed)
-    sim.level(*level)
-    host = Host(p.rig)
-    sensor = Sensor(p, camera, seed)
+    p, sim, host, sensor, link = sensed(truth or nominal, camera, seed, level)
     ret = Return(nominal, sensor.cam, target, spec, flight)
     host.mode = ret
     return p, Runner(host, sim, sensor, link=link()), ret
 
 
 def run(case: dict, target, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = CameraSpec(),
-        spec: ReturnSpec = SPEC, seed: int = 0, level=(0.0, 0.0), duration: float = DURATION) -> tuple[dict, dict]:
+        spec: ReturnSpec = SPEC, seed: int = 0, level=(0.0, 0.0), duration: float = DURATION,
+        poses: bool = False) -> tuple[dict, dict]:
+    """`poses`: the plate's true pose every 1 ms in the log too ("poses", returning/audit.py walks them)."""
     target = np.asarray(target, float)
     p, runner, ret = setup(ball, truth, camera, spec, FlightSpec(), seed, level, target)
     runner.advance(p.t + spec.rise + WARMUP)
@@ -60,17 +58,20 @@ def run(case: dict, target, ball: str = "golf", truth: Ball | None = None, camer
     p.take_load()
     ret.stats["tick_s"].clear()
     log = Log(p)
-    pos, ts = [], []
+    pos, ts, plate = [], [], []
     while p.t < t0 + duration:
         runner.step()
         log.take()
+        if poses and len(ts) % 10 == 0:
+            plate.append(p.pose())
         w = p.ball_state()["world"]
         pos.append(w)
         ts.append(p.t)
         if w[2] < p.table / MM + p.ball.radius / MM + 1 or (len(log.rows) > 50 and w[2] < target[2] - 400):
             break
     return metrics(np.array(ts), np.array(pos), log, ret, target, t0), {"t": np.array(ts), "pos": np.array(pos),
-                                                                       "log": log.array()}
+                                                                       "log": log.array(), "poses": np.array(plate),
+                                                                       "strike": ret.past[-1] if ret.past else ret.strike}
 
 
 def metrics(t, pos, log: Log, ret: Return, target, t0) -> dict:

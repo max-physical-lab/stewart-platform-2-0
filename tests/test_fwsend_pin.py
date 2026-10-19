@@ -10,7 +10,7 @@ machines: the live one, and a busy one (a read every gap, pattern 10: drives yie
 reads, staggered; fwslots' slot frames aimed at 0.35 of a tick (a lock's first slot still from
 fwsend's own AIM, 0.75): skipped, held for replies) whose
 branches the live one seldom takes. A speed-up of the delivery must not change a bit; a
-change of what it sends re-pins DIGESTS (and reruns host.delivery: web/assets/delivery.json)."""
+change of what it sends re-records the goldens (and reruns host.delivery: web/assets/delivery.json)."""
 
 import hashlib
 
@@ -25,12 +25,11 @@ from host.machine import SimMachine, machine_clocks
 from host.runner import Runner
 from host.usb import Link
 
-pytestmark = [pytest.mark.pinned, pytest.mark.usefixtures("single_rate")]  # digests of this Mac's rounding: tools/cloud-run.sh leaves it out (-m 'not pinned')
+# class (c): the digest of the trace is this platform's golden (tests/goldens/<key>/, tests/goldens.py: a platform
+# without one fails, "record with --force-regen"); the numba plant and the Python one agree in-process (class b).
+# Re-pin for a change of what the delivery sends: --force-regen on each platform (and rerun host.delivery).
+pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
 
-DIGESTS = {  # sha256 of the trace (both plants: same bits); re-pinned for A30 (TIM reads, REPLY_PROC, G474-clock stamps)
-    "live": "d917627f6d3d584520bfbf6f426db0491ae50eae9ec575773ff1689e99e5666d",
-    "busy": "7704d87936b7cb2c7d4f430ed9dae36b01cc10feb910c94059966cf977e2a651",
-}
 MACHINES = {"live": {}, "busy": {"pattern": 10}}
 AIMS = {"live": fwslots.AIM, "busy": 0.35}
 
@@ -61,6 +60,6 @@ def trace(fast: bool, machine: str = "live", seed: int = 4) -> str:
 
 @pytest.mark.parametrize("machine", ["live", "busy"])
 @pytest.mark.parametrize("fast", [True, False])
-def test_the_locked_delivery_sends_exactly_what_it_sent(fast, machine, monkeypatch):
+def test_the_locked_delivery_sends_exactly_what_it_sent(fast, machine, monkeypatch, golden):
     monkeypatch.setattr(fwslots, "AIM", AIMS[machine])
-    assert trace(fast, machine) == DIGESTS[machine]
+    golden(machine, trace(fast, machine))  # both plants: the same bits, so the same golden

@@ -19,7 +19,9 @@ closed form (n ∥ v' − v), then Newton on the frictional residual, batched.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -35,7 +37,8 @@ TOL = 1e-7  # m/s
 @dataclass(frozen=True)
 class Law:
     """The contact's restitution against the normal approach speed (e_v m/s, e_val: np.interp
-    between, held past the ends), the tangential fraction λ of the stick impulse and μ."""
+    between, held past the ends: the planner refuses strikes faster than e_v[-1], returning/plan.py), the
+    tangential fraction λ of the stick impulse and μ."""
     e_v: tuple = (0.0,)
     e_val: tuple = (0.8,)
     lam: float = 1.0
@@ -51,12 +54,33 @@ def nominal(ball: Ball) -> Law:
     return Law((0.0,), (ball.restitution,), 1.0, ball.mu, "nominal")
 
 
+ROOT = Path(__file__).resolve().parent.parent
+PLANT = ("web/assets/stewart.xml", "twin/materials.json", "balance/ball.py", "balance/hit.py")  # what the law is of
+
+
+def plant_hash() -> str | None:
+    """sha256 (16 hex) of the files the plant's contact comes from (None: a checkout without the build)."""
+    h = hashlib.sha256()
+    for f in PLANT:
+        p = ROOT / f
+        if not p.exists():
+            return None
+        h.update(p.read_bytes())
+    return h.hexdigest()[:16]
+
+
 def law(ball: Ball, path: Path = LAW) -> Law:
-    """The plant's measured law for this ball (returning/fit.py), else the nominal rigid-body one."""
+    """The plant's measured law for this ball (returning/fit.py). Missing: the nominal rigid-body law, said (it is
+    0.4–0.6 m/s off in oblique strikes: docs/return.md §2.1); measured on another plant than this one: said."""
     try:
         rec = json.loads(path.read_text())[ball.name]
     except (FileNotFoundError, KeyError):
+        warnings.warn(f"{path.name} has no law for {ball.name}: the nominal rigid-body law (run returning.fit)",
+                      stacklevel=2)
         return nominal(ball)
+    if (now := plant_hash()) is not None and rec.get("plant") != now:
+        warnings.warn(f"{path.name}'s {ball.name} law was measured on another plant ({rec.get('plant')} vs {now}): "
+                      "run `sh tools/lane.sh 1 uv run python -m returning.fit`", stacklevel=2)
     return Law(tuple(rec["e_v"]), tuple(rec["e_val"]), rec["lam"], rec["mu"], "fit", rec.get("fit", {}))
 
 

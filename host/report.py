@@ -109,7 +109,7 @@ from catching import plan as catch_plan
 from returning import plan as return_plan
 from space.platform import Platform
 
-from . import commands, disturb, returner
+from . import commands, disturb
 from .firmware import CLEAR_WAIT
 from .firmware import TICK as F5_TICK
 from .catch import Catch
@@ -187,7 +187,7 @@ def hello(live) -> dict:
             "f5Hz": round(1 / F5_TICK), "clearWait": CLEAR_WAIT,  # the page's words: the F5 timer; 0x3D to enabled again
             "home": live.plant.home.tolist(), "space": live.safety.extent, "crank": live.safety.crank,
             "balance": {"target": list(live.spec.target), "settle": SETTLE_MM, "tiltMax": live.spec.tilt_max},
-            "ret": {"aim": dict(returner.aim_of(live)), "range": {k: list(v) for k, v in commands.AIM_RANGE.items()}},
+            "ret": {"aim": dict(live.return_aim), "range": {k: list(v) for k, v in commands.AIM_RANGE.items()}},
             "sim": {"balls": list(BALLS), "kind": live.ball, "plateTop": live.plant.plate_top, "k": live.k, "throw": live.throw,
                     "paused": live.gate.paused, "hand": {"flick": FLICK, "pushS": PUSH_S},
                     "kMax": live.max_k,

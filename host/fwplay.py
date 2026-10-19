@@ -39,17 +39,12 @@ import numpy as np
 
 from balance.drive import REPLY_PROC
 from balance.f5slots import CNT, OFF, T0
+from balance.tickfit import LOCK_ERR, LOCK_N, LOST, SPAN, STALE, WINDOW, Tick, TickBank  # noqa: F401 (the Tick's: re-exported)
 
 RISE = 200e-6  # s per s the clock offset may rise (≥ 2 × the host's and the G474's crystals' drift)
 QUAD = 2.5e-3  # s past the newest frame extrapolated on the quadratic (two host ticks)
 HOLD = 25e-3  # s past the newest frame extrapolated at its velocity; held after
 REPLY_C = REPLY_PROC  # s from a drive's tick to its reply's first bit (the drive model's, 0.167; g474-delivery.md §4.6)
-WINDOW = 128  # samples in the least-squares fit (~1.3 s at 100 Hz)
-SPAN = 20  # ticks the samples must span before the period is fitted (the nominal till then)
-LOCK_N = 6  # samples in a row within LOCK_ERR to lock
-LOCK_ERR = 20e-6  # s
-LOST = 0.2  # of a period: a sample this far off the prediction starts the fit again (unlocked)
-STALE = 0.5  # s without a sample: unlocked (its reads stopped)
 
 
 class Playout:
@@ -111,78 +106,3 @@ class Playout:
         d01, d12 = (q1 - q0) / (t1 - t0), (q2 - q1) / (t2 - t1)
         c = (d12 - d01) / (t2 - t0)
         return q2 + d12 * (h - t2) + c * (h - t2) * (h - t1), d12 + c * (2 * h - t1 - t2)
-
-
-FIT = frozenset(("phase", "period", "last", "locked"))  # Tick's fields host/fwkernel.py hands the kernel
-
-
-class Tick:
-    v = 0  # bumped by every write of the fit (phase, period, last, locked): host/fwkernel.py _elig's copy is current
-
-    def __init__(self, period: float):
-        self.nominal = period
-        self.reset()
-
-    def __setattr__(self, k: str, x) -> None:
-        object.__setattr__(self, k, x)
-        if k in FIT:
-            object.__setattr__(self, "v", self.v + 1)
-
-    def reset(self) -> None:
-        self.phase, self.period = math.nan, self.nominal  # a tick's time (the anchor), the period
-        self.n: deque = deque(maxlen=WINDOW)  # samples: tick counts from the anchor
-        self.x: deque = deque(maxlen=WINDOW)  # their times less the anchor
-        self.good, self.locked, self.last = 0, False, -math.inf
-
-    def sample(self, tick: float) -> None:
-        """A tick seen (local s): the reply's first bit less REPLY_C."""
-        self.last = tick
-        if math.isnan(self.phase):
-            self.phase = tick
-            self.n.append(0)
-            self.x.append(0.0)
-            return
-        m = round((tick - self.phase) / self.period)
-        e = tick - self.time(m)
-        if abs(e) > LOST * self.period:  # a slip, or a wrong count: start again from here
-            self.reset()
-            self.sample(tick)
-            return
-        if m <= self.n[-1]:
-            return  # the same tick again (or an older one)
-        self.n.append(m)
-        self.x.append(tick - self.phase)
-        n, x = np.array(self.n, float), np.array(self.x)
-        if n[-1] - n[0] >= SPAN:  # least squares over the window: x = a + P·n
-            # closed form: the slope np.polyfit(n, x, 1) and scipy.stats.linregress give (to 1e-19 s),
-            # 8 µs vs 29.5 and 279 µs a call on 128 samples (oscar), once per read reply
-            nm, xm = n.mean(), x.mean()
-            self.period = float(((n - nm) * (x - xm)).sum() / ((n - nm) ** 2).sum())
-            a = xm - self.period * nm
-            self.phase += a
-            self.x = deque(x - a, maxlen=WINDOW)
-        self.good = self.good + 1 if abs(e) < LOCK_ERR else 0
-        self.locked = self.locked or self.good >= LOCK_N
-
-    def confirm(self, lo: float, hi: float) -> None:
-        """A reply that waited for the bus: its drive's tick lies in [lo, hi] (local s: the frame it
-        waited behind began at lo). The fit's tick there keeps it fresh; none: nothing learned."""
-        if self.locked and lo - LOCK_ERR <= self.time(self.index(lo - LOCK_ERR)) <= hi + LOCK_ERR:
-            self.last = hi
-
-    def known(self, tick: float, period: float, local: float) -> None:
-        """Locked on a tick known otherwise (a machine booted before: its boot learned it)."""
-        self.reset()
-        self.phase, self.period, self.locked, self.last = tick, period, True, local
-        self.n.append(0)
-        self.x.append(0.0)
-
-    def fresh(self, local: float) -> bool:
-        return self.locked and local - self.last < STALE
-
-    def index(self, local: float) -> int:
-        """The first tick at or after `local`, counted from the anchor."""
-        return math.ceil((local - self.phase) / self.period - 1e-9)
-
-    def time(self, k: int) -> float:
-        return self.phase + k * self.period

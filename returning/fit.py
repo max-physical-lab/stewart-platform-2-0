@@ -26,9 +26,9 @@ import numpy as np
 from balance.ball import BALLS
 from balance.plant import Plant
 
-from .strike import LAW, Law, nominal, strike
+from .strike import LAW, Law, nominal, plant_hash, strike
 
-VN = [0.5, 1.0, 2.0, 3.0, 4.0, 6.0]  # m/s toward the plate
+VN = [0.5, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 10.0]  # m/s toward the plate (the planner refuses strikes past the last)
 VT = [0.0, 0.3, 1.0, 2.0, 3.0]  # m/s along it
 SPIN = [0.0, 100.0, -100.0]  # rad/s about the axis that rolls the ball along +VT (+: topspin)
 MM = 1e-3
@@ -98,7 +98,7 @@ def fit(name: str, rows: list[dict]) -> dict:
                 "v_max": float(np.linalg.norm(out["v"] - v1, axis=1).max()),
                 "spin_rms": float(np.sqrt(((out["w"] - w1) ** 2).sum(1).mean()))}
 
-    return {"e_v": e_v, "e_val": e_val, "lam": fitted.lam, "mu": fitted.mu,
+    return {"plant": plant_hash(), "e_v": e_v, "e_val": e_val, "lam": fitted.lam, "mu": fitted.mu,
             "fit": {"n": len(rows), "jt_rms": float(np.sqrt(sse[i, j] / len(rows))), "law": resid(fitted),
                     "nominal": resid(nominal(ball)), "slid": int(strike(v0, w0, n, np.zeros(len(rows)), fitted,
                                                                           ball)["slid"].sum())}}
