@@ -36,3 +36,24 @@ def test_the_pages_forward_chain_is_the_hosts(rig_json):
         for pid, slot in place.slot.items():
             R, t = np.reshape(page[pid]["R"], (3, 3)), np.array(page[pid]["t"])
             assert np.abs(R - s.R[slot]).max() < 1e-12 and np.abs(t - s.t[slot]).max() < 1e-9, (pose, pid)
+
+
+def test_the_ghosts_plate_and_mounts_from_the_pose_are_where_the_hosts_ik_puts_them(rig_json):
+    """The slider ghost draws the plate and its mounts from the pose alone
+    (placement.js bolted), the legs when the host answers: at the host's IK
+    solution the mounts on their chains are where the bolted ones are."""
+    P = Platform(rig_json)
+    out = subprocess.run(["node", str(ROOT / "tests" / "fk_place.mjs"), str(_built("rig.json")),
+                         json.dumps(CASES), "bolted"], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    for pose, page in zip(CASES, json.loads(out.stdout), strict=True):
+        P.reset()
+        r = P.solve(pose)
+        assert r.ok
+        (Rp, tp), (Rm, tm), (Rb, tb) = r.plate, r.mounts, r.bodies
+        assert np.abs(np.reshape(page["plate"]["R"], (3, 3)) - Rp).max() < 1e-12
+        assert np.abs(np.array(page["plate"]["t"]) - tp).max() < 1e-9
+        for i, m in enumerate(page["mounts"]):
+            R, t = np.reshape(m["R"], (3, 3)), np.array(m["t"])
+            assert np.abs(R - Rm[i]).max() < 1e-12 and np.abs(t - tm[i]).max() < 1e-9, (pose, i)
+            assert np.abs(R - Rb[i, 5]).max() < 1e-9 and np.abs(t - tb[i, 5]).max() < 1e-6, (pose, i)  # the chain closes

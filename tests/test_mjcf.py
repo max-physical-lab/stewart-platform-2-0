@@ -1,6 +1,6 @@
-"""MuJoCo model (web/assets/stewart.xml) against web/kin, the viewer's IK.
+"""MuJoCo model (web/assets/stewart.xml) against space/platform.py's IK.
 
-Everything is compared with transforms computed by node, independently of
+Everything is compared with transforms the platform computes, independently of
 twin/mjcf.py's layout: body frames, mesh placement, and the closed loops
 when the crank servos are driven to the IK's crank angles.
 """
@@ -33,8 +33,8 @@ def model(mjcf_path):
 
 
 @pytest.fixture(scope="module")
-def ik(web_ik):
-    out = web_ik(POSES)["solved"]
+def ik(platform_ik):
+    out = platform_ik(POSES)["solved"]
     assert all(s["ok"] for s in out)
     return out
 
@@ -84,10 +84,10 @@ def weld_gap(d, i) -> tuple[float, float]:
 def test_home_layout_matches_web_kin(model, rig_json, ik):
     d = mujoco.MjData(model)
     mujoco.mj_forward(model, d)
-    # web/kin's own home solution carries ~1e-11 rad of noise (×150 mm arms)
+    # the platform's own home solution carries ~1e-11 rad of noise (×150 mm arms)
     pos, ang = legs_err(d, rig_json, ik[0])
     assert pos < 1e-7 and ang < 1e-9
-    for i, g in enumerate(rig_json["legs"]):  # joint ref: qpos reads web/kin's q
+    for i, g in enumerate(rig_json["legs"]):  # joint ref: qpos reads the platform's q
         for k, j in enumerate(g["joints"]):
             assert abs(d.joint(f"{j['name']}{i}").qpos[0] - ik[0]["q"][i][k]) < 1e-9
         gap, turn = weld_gap(d, i)
@@ -107,7 +107,7 @@ def _stl(path) -> np.ndarray:
 
 def test_every_mesh_where_web_kin_puts_it(model, rig_json, ik, mjcf_path):
     """Home: each geom's vertices (MuJoCo) = its CAD vertices moved by the
-    web/kin transform of its source body (STL vertices are float32)."""
+    platform transform of its source body (STL vertices are float32)."""
     d = mujoco.MjData(model)
     mujoco.mj_forward(model, d)
     kin = {b: k for k, b in enumerate(rig_json["bodies"])}
@@ -136,8 +136,8 @@ def test_every_mesh_where_web_kin_puts_it(model, rig_json, ik, mjcf_path):
 
 @pytest.mark.parametrize("n", range(len(POSES)))
 def test_ik_cranks_close_the_platform_gravity_off(model, rig_json, ik, n):
-    """Servos at web/kin's crank angles, no gravity: the plate settles on
-    web/kin's pose (every upper center within 1e-3 mm of Tp·upper)."""
+    """Servos at the platform's crank angles, no gravity: the plate settles on
+    the platform's pose (every upper center within 1e-3 mm of Tp·upper)."""
     sol = ik[n]
     d = settle(model, sol["crankDeg"], gravity=False)
     tp = T(sol["Tp"])

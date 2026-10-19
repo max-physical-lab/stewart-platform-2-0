@@ -1,6 +1,7 @@
 """The legs' closed-form IK and forward chain as compiled scalar kernels
-(numba): web/kin/leg.js line by line, so a solve costs microseconds, not
-numpy's per-call overhead (~150 small array operations: ~0.9 ms).
+(numba): the former web/kin/leg.js line by line (deleted with the
+browser's IK), so a solve costs microseconds, not numpy's per-call
+overhead (~150 small array operations: ~0.9 ms).
 
 Arrays per leg (space/kin.Legs builds them): P, W 6×3 joint points and unit
 axes (A Rc R1 Rr R2 R3), lower, upper, d0 (rod direction at zero), pivot,

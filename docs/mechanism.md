@@ -40,7 +40,7 @@ frame ─A(馬達,主動)→ crank ─Rc→ crank_yoke ─R1→ rod ─Rr→ rod
 
 ## 慣例（程式依賴這些定義，改動必須同步改程式與測試）
 
-- 單位 mm；Z 朝上；世界座標 = STEP 座標；關節角相對 CAD 匯出姿態（q=0）；**零位 = 頂板水平且曲柄角為 0**（rig.json `platform.home`）：Pose 的原點、IK 分支的參考。**home = 停靠姿態**（`motion_space.json` 的 `home`，見〈Home〉）：腳本、模擬與主機繞著它動。2026-10-17 以前的程式與文件說的 home 是零位（`kin/platform.js` 的 `reset`、關節表與夥伴表的置中、MJCF 的 qpos0、設計研究的任務盒、`host`／`balance` 的 `HOME`，現名 `ZERO`），提到 `motion_space.json` 的才是停靠姿態。
+- 單位 mm；Z 朝上；世界座標 = STEP 座標；關節角相對 CAD 匯出姿態（q=0）；**零位 = 頂板水平且曲柄角為 0**（rig.json `platform.home`）：Pose 的原點、IK 分支的參考。**home = 停靠姿態**（`motion_space.json` 的 `home`，見〈Home〉）：腳本、模擬與主機繞著它動。2026-10-17 以前的程式與文件說的 home 是零位（`Platform.reset`、關節表與夥伴表的置中、MJCF 的 qpos0、設計研究的任務盒、`host`／`balance` 的 `HOME`，現名 `ZERO`），提到 `motion_space.json` 的才是停靠姿態。
 - **Pose** = `[x, y, z, roll, pitch, yaw]`（mm / deg），相對零位，繞平台中心旋轉，`R = Rz(yaw)·Ry(pitch)·Rx(roll)`。
 - **腿編號**：依 pivot 方位角，從 +X 起逆時針排 `leg_0..leg_5`。CAD 裡沒有任何資訊說明哪顆 CAN 位址驅動哪條腿（`motor_id: null`）。
 - **軸向號**（決定各關節角的正負號）：A 從減速箱指向 hub（朝外）；Rc 從 pivot 指向 lower；R1、R2 跟 A 同向；Rr 從 lower 指向 upper；R3 跟 Rr 同向；正角度依右手定則。
@@ -48,12 +48,12 @@ frame ─A(馬達,主動)→ crank ─Rc→ crank_yoke ─R1→ rod ─Rr→ rod
 
 ## 逆運動學（closed-form，沒有迭代）
 
-解在主機：`space/ik.py`（numba 核心）、`space/platform.py`（分支追蹤），`web/kin/` 的 `leg.js`、`platform.js` 是同一套的 JS 原版（下文的名稱），只剩控制頁 ghost 的滑桿預覽在用（`tests/test_ik_parity.py` 釘到 1e-9 rad；其餘頁面不跑 IK，依主機給的關節向量組 FK：`web/kin/placement.js` `jointState`，見 architecture.md〈頁面不跑 IK〉）。
+解只在主機：`space/ik.py`（numba 核心）、`space/platform.py`（分支追蹤；性質測試 `tests/test_space_platform.py`）。下文的名稱（`solveQ`、`branch`、`flip`）出自它們的 JS 原版 `web/kin/leg.js`、`platform.js`，2026-10-19 隨瀏覽器的最後一個 IK 刪除（見 git 歷史）；頁面不跑 IK，依主機給的關節向量組 FK（`web/kin/placement.js` `jointState`），控制頁 ghost 的頂板與頂座由姿態直接擺（`bolted`），見 architecture.md〈頁面不跑 IK〉。
 
 1. A：`|T(upper) − L(θ)| = rod_len`，L 繞 A 旋轉 → `a·cosθ + b·sinθ = k`，有兩個解。
 2. Rc、R1：讓連桿方向對準 upper（Paden–Kahan 子問題 2）。
 3. Rr、R2：把 R3 軸方向映射到平台要求的方向（PK2）；R3 用 PK1 解出。
-4. 每個子問題都有兩個分支。曲柄的兩支（base ∓ d）只在這腿伸到盡頭（d = 0）才相會，所以**依名稱保持零位的那支**（`leg.js solveQ` 的 `branch`；`platform.js` 追蹤，`save`/`restore` 一起帶）：靠近分支點時「最接近上一次 q」的那支可能是另一支，粗步長就會無聲換支（曾讓一次極值搜尋停在曲柄 −180°，細步重走同一路徑是 −38°）。另一支比較近時記為 `flip`，跟「任何關節跳超過 20°」一樣把這步 pose 二分細分，細到底仍如此就算分支失敗。萬向節兩個子問題取最接近上一次 q 的那支（兩解差 π，只在 gimbal lock 相會）。
+4. 每個子問題都有兩個分支。曲柄的兩支（base ∓ d）只在這腿伸到盡頭（d = 0）才相會，所以**依名稱保持零位的那支**（腿解的 `branch`；`Platform` 追蹤，`save`/`restore` 一起帶）：靠近分支點時「最接近上一次 q」的那支可能是另一支，粗步長就會無聲換支（曾讓一次極值搜尋停在曲柄 −180°，細步重走同一路徑是 −38°）。另一支比較近時記為 `flip`，跟「任何關節跳超過 20°」一樣把這步 pose 二分細分，細到底仍如此就算分支失敗。萬向節兩個子問題取最接近上一次 q 的那支（兩解差 π，只在 gimbal lock 相會）。
 5. 閉合驗證：mount 必須與 `Tp·M_i` 重合（M_i = 頂座從 CAD 擺位到鎖上頂板的變換；位置 1e-6 mm、旋轉 1e-5 rad）。任何一步失敗就整個回滾（transactional），並回報哪幾腿失敗。
 
 ## 頂座與頂板的約束（`twin/mating.py`）

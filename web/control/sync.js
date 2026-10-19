@@ -5,6 +5,12 @@
 // carry it — frames sent before the host took the command still carry the
 // old one — or until `ms` pass (the host refused it; the refusal says why).
 // see(frame's value) -> the value to show.
+// Whether a change of the Target is streamed by onPose (main.js): in Stream, the user's — not the host's own
+// target (adopted), nor one the caller sent itself (sent: the plate drag (drag.js):
+// in Stream the drag streams every pointer pose itself, unconditionally; a late answer must not stream an
+// older pose after a newer one). Pure (tests/control_sync.test.mjs).
+export const streamed = (mode, { adopted = false, sent = false } = {}) => mode === 'stream' && !adopted && !sent;
+
 export function pending(ms = 2000, now = () => performance.now()) {
   let want = null, t = 0;
   return {

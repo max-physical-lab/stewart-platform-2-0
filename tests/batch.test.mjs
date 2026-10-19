@@ -8,8 +8,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { organize } from '../web/parts.js';
 import { BATCHED, batchModel } from '../web/batch.js';
-import { poseState, rigidSets } from '../web/kin/placement.js';
-import { makePlatform } from '../web/kin/platform.js';
+import { jointState, rigidSets } from '../web/kin/placement.js';
 
 const FINISHES = { matte: { roughness: 0.7, metalness: 0 }, metal: { roughness: 0.35, metalness: 0.85 },
   clear: { roughness: 0.1, metalness: 0, opacity: 0.3 } };
@@ -124,11 +123,12 @@ test('picking hits the part, not its batch', () => {
 test('rigid sets: every set is placed with one transform (built rig)', (t) => {
   let rig;
   try { rig = JSON.parse(readFileSync(new URL('../web/assets/rig.json', import.meta.url))); } catch { t.skip('no build'); return; }
-  const sets = rigidSets(rig), P = makePlatform(rig);
+  const sets = rigidSets(rig);
   const ids = sets.flatMap((s) => s.ids);
   assert.equal(new Set(ids).size, ids.length, 'a part in two sets');
-  for (const pose of [[0, 0, 0, 0, 0, 0], [5, -4, 6, 3, -2, 4]]) {
-    const { place } = poseState(rig, P.solve(pose));
+  const joints = (s) => rig.legs.map((g, i) => g.joints.map((j, k) => 0.1 * Math.sin(s + 6 * i + k))); // any: the host's
+  for (const [pose, q] of [[[0, 0, 0, 0, 0, 0], joints(0)], [[5, -4, 6, 3, -2, 4], joints(1)]]) {
+    const { place } = jointState(rig, pose, q);
     assert.equal(place.size, ids.length);
     for (const { key, ids: s } of sets) for (const id of s) assert.equal(place.get(id), place.get(s[0]), `${key}: ${id}`);
   }
