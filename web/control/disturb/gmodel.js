@@ -38,7 +38,7 @@ export const HINTS = {
 };
 
 // the words for a gesture in progress (the host's `say` follows once it exists: host/primitive.py phrase)
-export const sayPush = (force) => `≈ Drag ${force} N`;
+export const sayPush = (force) => `≈ Push ${force} N`;
 export const sayHit = (J) => `≈ Tap ${J} N·s`;
 
 // a command as the user pastes it: the event's cmd under the sim disturb envelope
