@@ -18,27 +18,21 @@ from __future__ import annotations
 import math
 import operator
 
-import llvmlite.binding as llvm
 import mujoco
 import numba
 import numpy as np
-from numba import types
 
 from source.jitcache import fresh
 
 from . import canbank as CB
-from . import external, f5slots, gate, hit
+from . import external, f5slots
 from . import kernel as K
+from . import multirate as MR
 from .drive import RX_DEPTH
 from .gate import Gate
-from .mjlib import LIBMUJOCO
+from .macro import Macro
 
-fresh(__file__)  # compiled in: kernel's, drive's, gate's, hit's, external's, f5slots' code and constants (source/jitcache.py)
-
-
-llvm.load_library_permanently(LIBMUJOCO)  # its symbols by name: a cached kernel links to them again
-_ptr = types.uintp
-_mj_step = types.ExternalFunction("mj_step", types.void(_ptr, _ptr))
+fresh(__file__)  # compiled in: kernel's, drive's, external's, f5slots', multirate's (gate's, hit's) code and constants
 
 # G (float constants)
 RATIO, J0, EFF, DETENT, DETENTS, FRICTION, OMEGA_C, DT, Q0 = range(9)
@@ -93,18 +87,30 @@ def _deliver(bf, bk, bi, bs, F, I, rxf, rxi, L, t):
     return True
 
 
+
+
 @numba.njit(nogil=True, cache=True)
 def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tstep, grav, G, H, B, HB, PXG, PXB, hits, fb, push,
           wrench, X, T, E, F, I, rxf, rxi, qf, qi, P,
           bf, bk, bi, bs, DF, DI, BI, PL, KF, WR, LG, SDF, SDI, SBS, alpha, load, passive, L, C, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr,
-          gj, gv, jt, ja, qprev, dist, acc, gstate, due, turn, shift, Dg, stats):
+          gj, gv, jt, ja, qprev, dist, acc, gstate, due, turn, shift, Dg, stats, qacc, MI, MF, MV, MA, MW):
     """Plant steps from C[S] (C[S] advanced past each): -> steps done; C[RESUME] ≥ 0 when a
-    callback (C[CBID]) of that drive is due within step C[S] (the caller runs it, then calls again)."""
+    callback (C[CBID]) of that drive is due within step C[S] (the caller runs it, then calls again).
+    MI…MW: balance/multirate.py (MI[ON] 0: MuJoCo every step, as ever)."""
     n, dt, done = F.shape[0], G[DT], 0
     out = np.empty(2, np.int64)
+    adr, dof = H[ADR:ADR + n], H[ADR + n:ADR + 2 * n]
     while True:
         s = C[S]
         t = s * dt
+        if MI[MR.FLUSH]:  # Python's (Plant.flush): the macro's MuJoCo step now, over the steps it has
+            MI[MR.FLUSH] = 0
+            if MI[MR.J] and MI[MR.COARSE] and C[RESUME] < 0:
+                span = MR.close(MI, MV, MW, ctrl, qfrc, xfrc[H[PLATE]], E, xmat[H[PLATE]], grav, dof, dt)
+                MR.physics(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tstep, grav, dt, H[BALL], G[RATIO], B, HB,
+                         PXG, PXB, hits, fb, push, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt, ja, qprev, dist,
+                         acc, gstate, due, turn, shift, Dg, stats, qacc, MI, MF, MV, MA, MW, xfrc[H[PLATE]], adr, dof, s, span, True)
+            break
         start = C[RESUME]
         if start < 0:  # a new step: within the limits?
             t1 = (s + 1) * dt
@@ -117,9 +123,17 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tste
                 break
             else:
                 f5slots.dispatch(t, tstep, L, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs)  # then the drives, as _events
-            for i in range(n):  # the shafts (motor side) now
-                q = qpos[H[ADR + i]] - G[Q0 + i]
-                F[i, K.THETA], F[i, K.OMEGA] = G[RATIO] * q, G[RATIO] * qvel[H[ADR + n + i]]
+            if MI[MR.J] == 0:  # MuJoCo's state is now's
+                for i in range(n):  # the shafts (motor side) now
+                    q = qpos[H[ADR + i]] - G[Q0 + i]
+                    F[i, K.THETA], F[i, K.OMEGA] = G[RATIO] * q, G[RATIO] * qvel[H[ADR + n + i]]
+                if MI[MR.ON]:  # a macro starts: coarse only with A known and the ball where it may
+                    co, re = MI[MR.AOK] != 0, False
+                    if co and H[BALL]:
+                        co, re = MR.ball_coarse(hits, qpos, qvel, xpos, xmat, B, HB, MI[MR.K] * dt, t, MF)
+                    MR.begin(MI, MV, qpos, qvel, adr, dof, co, re)
+            else:  # within a coarse macro: the predicted shafts
+                MR.shafts(F, MV, G[RATIO], G[Q0:Q0 + n], K.THETA, K.OMEGA)
             start = 0
         i = K.drives(F, I, rxf, rxi, qf, qi, P, t, start, alpha, out)
         if i < n:
@@ -135,35 +149,28 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tste
                 anyp = True
                 passive[i] = (-G[DETENT] * math.sin(G[DETENTS] * (F[i, K.THETA] + F[i, K.ABS0]))
                               - G[FRICTION] * math.tanh(om / G[OMEGA_C]))
-        for i in range(n):
-            ctrl[i] = G[J0] * alpha[i]
-        k = 1
-        if H[BALL]:  # balance/hit.py: the contact spring for this approach, sub-steps near the machine, the air
-            k = hit.before(hits, qpos, qvel, xpos, xmat, solref, gct, bct, B, HB, PXG, PXB, dt, push, fb)
-            xfrc[HB[hit.BODY], 0], xfrc[HB[hit.BODY], 1], xfrc[HB[hit.BODY], 2] = fb[0], fb[1], fb[2]
-        qfrc[:] = 0.0
-        if external.total(s, X, T, xmat[H[PLATE]], wrench, grav, E, dt):  # the world's loads (balance/external.py)
-            external.to_xfrc(xmat[H[PLATE]], E, xfrc[H[PLATE]])
+        if MI[MR.COARSE]:  # the world's loads metered every step, MuJoCo at the macro's end on its means
+            MR.load(MW, E, external.total(s, X, T, xmat[H[PLATE]], wrench, grav, E, dt), grav, xmat[H[PLATE]])
+            if MR.tick(MI, MF, MV, MA, MW, alpha, passive, G[J0], G[RATIO], G[EFF], dt):
+                span = MR.close(MI, MV, MW, ctrl, qfrc, xfrc[H[PLATE]], E, xmat[H[PLATE]], grav, dof, dt)
+                MR.physics(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tstep, grav, dt, H[BALL], G[RATIO], B, HB,
+                         PXG, PXB, hits, fb, push, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt, ja, qprev, dist,
+                         acc, gstate, due, turn, shift, Dg, stats, qacc, MI, MF, MV, MA, MW, xfrc[H[PLATE]], adr, dof, s, span, True)
         else:
-            xfrc[H[PLATE], 0], xfrc[H[PLATE], 1], xfrc[H[PLATE], 2] = 0.0, 0.0, 0.0
-            xfrc[H[PLATE], 3], xfrc[H[PLATE], 4], xfrc[H[PLATE], 5] = 0.0, 0.0, 0.0
-        if anyp:
             for i in range(n):
-                qfrc[H[ADR + n + i]] += passive[i] * G[RATIO] / G[EFF]
-        if k > 1:
-            tstep[0] = dt / k
-        for j in range(k):
-            if j:  # the drives' torque held, the air anew
-                hit.sub_air(hits, qpos, qvel, B, HB, push, fb[6:])
-                xfrc[HB[hit.BODY], 0], xfrc[HB[hit.BODY], 1], xfrc[HB[hit.BODY], 2] = fb[6], fb[7], fb[8]
-            if gated:  # the declared pairs that cannot touch at this qpos skip the narrowphase (balance/gate.py)
-                gate.update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt, ja, qprev,
-                            dist, acc, gstate, due, turn, shift, Dg, stats)
-            _mj_step(m, d)
-        if k > 1:
-            tstep[0] = dt
-        if H[BALL]:
-            hit.after(hits, qpos, qvel, B, HB, dt, fb, grav)
+                ctrl[i] = G[J0] * alpha[i]
+            qfrc[:] = 0.0
+            if external.total(s, X, T, xmat[H[PLATE]], wrench, grav, E, dt):  # the world's loads (balance/external.py)
+                external.to_xfrc(xmat[H[PLATE]], E, xfrc[H[PLATE]])
+            else:
+                xfrc[H[PLATE], 0], xfrc[H[PLATE], 1], xfrc[H[PLATE], 2] = 0.0, 0.0, 0.0
+                xfrc[H[PLATE], 3], xfrc[H[PLATE], 4], xfrc[H[PLATE], 5] = 0.0, 0.0, 0.0
+            if anyp:
+                for i in range(n):
+                    qfrc[H[ADR + n + i]] += passive[i] * G[RATIO] / G[EFF]
+            MR.physics(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tstep, grav, dt, H[BALL], G[RATIO], B, HB,
+                     PXG, PXB, hits, fb, push, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt, ja, qprev, dist,
+                     acc, gstate, due, turn, shift, Dg, stats, qacc, MI, MF, MV, MA, MW, xfrc[H[PLATE]], adr, dof, s, dt, False)
         C[S] = s + 1
         done += 1
         if C[RESUME] >= 0:  # this step ran a callback: back to the caller
@@ -194,7 +201,7 @@ class Stepper:
     the drive bank `bank` whose views are its drives) and its passive-shaft
     constants `shaft` = (DETENT, DETENTS, FRICTION, OMEGA_C)."""
 
-    def __init__(self, plant, bank, shaft, gating: bool = True):
+    def __init__(self, plant, bank, shaft, gating: bool = True, macro: int = 1):
         m, d, n = plant.m, plant.d, plant.n
         self.gate = Gate(m, d) if gating and m.npair else None
         self.plant, self.bank = plant, bank
@@ -206,6 +213,7 @@ class Stepper:
         self.B, self.HB = plant.ball_consts()
         self.fb = np.zeros(9)  # the air's force (0:3), the ball's velocity before the step (3:6), a sub-step's air (6:9)
         self.passive = np.zeros(n)
+        self.mr = Macro(n, macro, float(m.actuator_gear[0, 0]), m.opt.timestep)  # balance/macro.py
         self.L, self.C = np.full(11, np.inf), np.array([0, 0, BIG, -1, 0, 0], np.int64)
         self.L[[AMIN, USB_T]] = np.nan
         self.no_buses = (np.zeros((0, CB.CAP, 4)), np.zeros((0, CB.CAP, 3), np.int64), np.zeros((0, 2), np.int64),
@@ -228,9 +236,10 @@ class Stepper:
         self.md = (m._address, d._address)
         self.views = (d.qpos, d.qvel, d.ctrl, d.qfrc_applied, d.xfrc_applied, d.xpos, d.xmat, m.geom_solref, m.geom_contype,
                       m.body_contype, timestep(m), m.opt.gravity)
+        self._qacc = d.qacc
 
     def __getstate__(self) -> dict:
-        return {**self.__dict__, "md": None, "views": None, "_gate": None, "_entry": None,
+        return {**self.__dict__, "md": None, "views": None, "_qacc": None, "_gate": None, "_entry": None,
                 "_held": None}  # this process's: _bind, _call
 
     def _call(self, args: tuple) -> None:
@@ -269,7 +278,7 @@ class Stepper:
             x = p.ext
             args = (*self.md, *self.views, self.G, self.H, self.B, self.HB, *p._px, p.hits, self.fb, p.push, p.wrench,
                     x.X, x.T, x.E, b.F, b.I, b.rxf, b.rxi, b.qf, b.qi, b.P,
-                    *buses, *slots, p.alpha, p.load, self.passive, L, C, *self._gate)
+                    *buses, *slots, p.alpha, p.load, self.passive, L, C, *self._gate, self._qacc, *self.mr.arrays)
             self._call(args)
             i = int(C[RESUME])
             if i < 0:

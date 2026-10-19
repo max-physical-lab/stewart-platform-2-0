@@ -7,7 +7,8 @@ web/assets/stewart.xml (twin/mjcf.py) with, at load (MjSpec):
   crank joint as armature (balance/params.py). Joint damping is zeroed: the
   drive's losses are in the servo fit, joint friction is not modeled (as in
   the rigid model, mech/rigid.py: tests/test_balance_plant.py compares them).
-- the timestep set to the servo's DT (1e-4 s), so the drive runs as fitted;
+- the timestep set to the servo's DT (1e-4 s), so the drive runs as fitted; MuJoCo itself steps
+  `macro` DTs at once where nothing fast is near (balance/multirate.py; 1: every DT, MACRO the default);
 - a ball (balance/ball.py) on the plate collider, with quadratic air drag;
 - the world's loads (xfrc_applied on the plate) and a weight's body on it (balance/external.py);
 - without the visual meshes (group 2, 97 % of the faces): the camera's sightline casts against a
@@ -38,6 +39,7 @@ from __future__ import annotations
 import gc
 import json
 import math
+import os
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -57,12 +59,15 @@ from .drive import Drive
 from .external import External, add_load, to_xfrc, total
 from .fresh import check_fresh
 from .servo import MACHINE_VDC, ceiling, load, with_vdc
+from .macro import Macro
+from .multirate import FLUSH as MR_FLUSH
 from .stepper import BIG, Stepper
 from .visual import Visual, split, world_lowest
 from .whatif import set_j0
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 MM = 1e-3
+MACRO = int(os.environ.get("SP2_MACRO", "1"))  # DT steps per MuJoCo step by default (balance/multirate.py)
 
 
 def _constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
@@ -84,7 +89,7 @@ def _constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
 
 class Plant(BallWorld, Reads):
     def __init__(self, ball: Ball | str | None = "golf", xml: Path = ASSETS / "stewart.xml", powered: bool = True,
-                 abs0=None, clocks=None, fast=True, vdc=MACHINE_VDC, surveyed: bool = True):
+                 abs0=None, clocks=None, fast=True, vdc=MACHINE_VDC, surveyed: bool = True, macro: int | None = None):
         rig = json.loads((xml.parent / "rig.json").read_text())
         self.signature, self.home, envelope = _constrained(xml)  # home: mm, deg, about pose 0
         provenance.check("build", path=xml.parent / "provenance.json")  # its STEPs or materials changed since: refused
@@ -143,7 +148,9 @@ class Plant(BallWorld, Reads):
         self.push = np.zeros(3)  # N (world) on the ball's center: a disturbance (a finger, wind)
         self.wrench = np.zeros(6)  # N, N·m (world) on the platform about its center: a script's push
         self.s, self.alpha, self.load = 0, np.zeros(self.n), np.zeros(self.n)  # load: peak |α|/ceiling since take_load()
-        self._stepper = Stepper(self, self.bank, (DETENT, DETENTS, FRICTION, OMEGA_C)) if fast else None  # read once
+        self._stepper = Stepper(self, self.bank, (DETENT, DETENTS, FRICTION, OMEGA_C),  # read once
+                                macro=MACRO if macro is None else macro) if fast else None  # step_py: every DT
+        self.mr = self._stepper.mr if self._stepper else Macro(self.n, 1, 0.0, dt)  # balance/macro.py
         self._forward()
 
     @property
@@ -184,8 +191,20 @@ class Plant(BallWorld, Reads):
             dv.f5(self.t, float(x), speed, acc)
 
     def cranks(self) -> tuple[np.ndarray, np.ndarray]:
-        """Crank angles (rad, MJCF A qpos) and rates (rad/s): the encoders' truth."""
+        """Crank angles (rad, MJCF A qpos), rates (rad/s): the encoders' truth (in a macro: its prediction)."""
+        if self.mr.pending():
+            return self.mr.cranks()
         return self.d.qpos[self.a_adr].copy(), self.d.qvel[self.a_dof].copy()
+
+    def _lag(self) -> float:  # s d is behind the clock: a coarse macro's pending steps (Reads.view)
+        return self.mr.lag()
+
+    def flush(self) -> None:
+        """MuJoCo stepped over a coarse macro's pending steps now: d is the clock's state."""
+        if self._stepper is not None and self.mr.pending():
+            self.mr.MI[MR_FLUSH] = 1
+            self._stepper.run(self.s, self.s)
+            self.synced = False
 
     def take_load(self) -> np.ndarray:
         """Peak |α_cmd| of each drive's ceiling (1 = saturated) since the last call."""
@@ -253,7 +272,8 @@ class Plant(BallWorld, Reads):
 
     def snapshot(self) -> tuple:
         """(time, qpos, qvel, each drive's shaft, the ball's contact state): enough to restore an
-        unpowered machine (its ball parked or not as it was: the caller's)."""
+        unpowered machine (its ball parked or not as it was: the caller's). A pending macro first."""
+        self.flush()
         shafts = [(dv.theta, dv.omega) for dv in self.drives]
         return self.s, self.d.qpos.copy(), self.d.qvel.copy(), shafts, self.contact()
 
@@ -275,5 +295,6 @@ class Plant(BallWorld, Reads):
     def _forward(self) -> None:
         if self._stepper:
             self._stepper.open()  # its gated pairs are for the configurations it bounds (balance/gate.py)
+            self.mr.reset()  # Python set the state: a new macro
         mujoco.mj_forward(self.m, self.d)
         self.synced = True

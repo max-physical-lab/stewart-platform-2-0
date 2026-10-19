@@ -1,0 +1,265 @@
+"""The plant multi-rate: the drives at their fitted DT (1e-4 s), MuJoCo at a macro step of K·DT.
+
+Why: the plant's timestep is DT only because the SERVO42D model (balance/servo.py) was fitted
+there; MuJoCo's rigid bodies, the weld (solref 1 ms = 2 steps of 5e-4: twin/mjcf.py, built for
+stewart.xml's own 5e-4) and the machine's contact pairs (2 ms) are resolved at 5e-4 as well.
+mj_step is ~90 % of the kernel's step (docs/simulation.md), so the macro step divides it.
+
+The coupling (co-simulation with an interface Jacobian: Kübler & Schiehlen 2000; Arnold 2007,
+Schweizer et al. 2015; multirate partitioning after Gear & Wells 1984). A naive ZOH coupling would
+hold the shaft state a macro long under the drive's 10 kHz cascade (kp 450, kv 389 /s: ω_n·H 0.2
+at 5e-4), a delay that eats the loop's phase margin. Instead the drives keep their own fast
+subsystem: within a macro each crank advances on a local linear model of the whole machine,
+    q̈ = b + A·(τ − τ̄),   τ = gear·J0·α + (N/η)·passive   (crank generalized forces)
+where A = ∂q̈_crank/∂τ_crank (6×6) is MuJoCo's own constrained response (armature, platform, weld,
+contacts), refreshed by finite differences (mj_forwardSkip from the velocity stage, ~4 µs a column)
+every A_EVERY s, and b, τ̄ the last physics step's crank accelerations and forces. The drives read
+the predicted shafts at every DT (semi-implicit Euler, MuJoCo's own integrator here); at the macro's
+end MuJoCo steps K·DT with the macro's mean torque (each crank's impulse exact) and its state
+replaces the prediction (the corrector; `stats` keeps the gap). The world's loads are averaged over
+the macro the same way, metered every DT as before.
+
+Event-based refinement. A macro runs coarse only when nothing fast is near: the ball far from
+anything (two macros' travel, balance/hit.py `near`), over the plate's inside and not at it, or
+resting on it (at it, its normal speed relative to the plate under REST_V: a bounce from there is
+under 0.13 mm high, its restitution immaterial); else one
+DT (the fine plant, bit for bit the single-rate step, balance/hit.py's sub-steps included). A
+resting contact needs no PER_CONTACT steps of an impact, only ω·h ≤ REST_W (0.34: 3 mj_steps a 5e-4 macro;
+at 0.5 the rolling ball slips 2.6 % of its speed on a rocking plate, at 1.0 6 %, single-rate 0.18 %).
+
+Layout: MI (ints), MF (floats), MV (rows × n: the predicted crank q, q̇, the bias b, τ̄, the
+macro's sums of ctrl and of the passive force), MA (A, n × n), MW (the world's wrench, 6, gravity, 3,
+summed). Kernel callers: balance/stepper.py (`steps`).
+"""
+
+from __future__ import annotations
+
+import math
+
+import llvmlite.binding as llvm
+import numba
+import numpy as np
+from numba import types
+
+from source.jitcache import fresh
+
+from . import external, gate, hit
+from .mjlib import LIBMUJOCO
+
+fresh(__file__)
+
+llvm.load_library_permanently(LIBMUJOCO)
+_mj_step = types.ExternalFunction("mj_step", types.void(types.uintp, types.uintp))
+_fwd = types.ExternalFunction("mj_forwardSkip", types.void(types.uintp, types.uintp, types.intc, types.intc))
+STAGE_VEL = 2  # mjSTAGE_VEL: positions and velocities as they are, the acceleration anew
+
+# MI: on, K, fine steps done in this macro, coarse (this macro), resting (this macro), A valid, flush
+# (Python's: close the macro now), counts: coarse macros, fine steps, A refreshes, mj_steps
+ON, K, J, COARSE, RESTING, AOK, FLUSH, NCOARSE, NFINE, NFD, NMJ = range(11)
+NI = 11
+# MF: A's last refresh (t), constants (REST_V m/s, REST_W, REST_T s, A_EVERY s, DELTA N·m, gear), the gap
+# at the macro's end: max |Δθ| (motor rad), Σ Δθ², max |Δω|, count; since when the ball is quiet at the plate (NaN)
+TA, REST_V, REST_W, REST_T, A_EVERY, DELTA, GEAR, DQMAX, DQSS, DWMAX, NGAP, QUIET = range(12)
+NF = 12
+QP, VP, BIAS, TREF, SCTRL, SPASS = range(6)  # MV rows
+NV = 6
+# MW: wrench sums (0:6), gravity sums (6:9), any step moving the base, any wrench, the plate's xfrc this DT
+# (XNOW, 6) and at the last physics step (XREF, 6)
+WMOV, WON, XNOW, XREF = 9, 10, 11, 17
+NW = 23
+DEFAULTS = {REST_V: 0.05, REST_W: 0.34, REST_T: 3e-3, A_EVERY: 4e-3, DELTA: 1e-3}
+
+
+def arrays(n: int, macro: int, gear: float) -> tuple:
+    """(MI, MF, MV, MA, MW) of a plant with n drives, `macro` DT steps per MuJoCo step (1: off)."""
+    if macro < 1:
+        raise ValueError(f"multirate: macro {macro} < 1")
+    MI, MF = np.zeros(NI, np.int64), np.zeros(NF)
+    MI[ON], MI[K] = macro > 1, macro
+    for k, v in DEFAULTS.items():
+        MF[k] = v
+    MF[GEAR], MF[TA], MF[QUIET] = gear, -np.inf, np.nan
+    return MI, MF, np.zeros((NV, n)), np.zeros((n, n + 6)), np.zeros(NW)  # MA: A, then ∂q̈/∂(plate xfrc)
+
+
+@numba.njit(cache=True)
+def ball_coarse(hits, qpos, qvel, xpos, xmat, B, HB, span, t, MF):
+    """-> (may the next `span` from t run coarse, is it because the ball rests): far from all it can touch,
+    over the plate's inside and not at it, or resting on it: at it, its normal speed relative to the plate
+    under REST_V for REST_T (an impact's passes through 0 for a fraction of its contact time; the ball
+    hopping clear of the plate starts the clock again) (balance/hit.py's zones at this span)."""
+    o, a, q = HB[hit.DOF], HB[hit.QADR], HB[hit.PDOF]
+    quiet = MF[QUIET]
+    MF[QUIET] = np.nan
+    if not hit.near(qpos, qvel, o, a, span, B[hit.BOX:hit.BOX + 4]):
+        return True, False
+    x, y, z = hit.local(qpos, xpos, xmat, a, HB[hit.PLATE])
+    speed = math.sqrt(qvel[o] ** 2 + qvel[o + 1] ** 2 + qvel[o + 2] ** 2)
+    pad = 2.0 * span * (speed + math.sqrt(qvel[q] ** 2 + qvel[q + 1] ** 2 + qvel[q + 2] ** 2)
+                        + B[hit.RP] * math.sqrt(qvel[q + 3] ** 2 + qvel[q + 4] ** 2 + qvel[q + 5] ** 2))
+    if not (z > B[hit.TOP] and math.sqrt(x * x + y * y) < B[hit.RIN] - pad):
+        return False, False  # by the rim, a part, the table: the fine plant
+    if z - B[hit.TOP] - 0.5 * (B[hit.RP] - B[hit.RIN]) > pad:
+        return True, False
+    if hit.approach(qpos, qvel, xmat, B, HB, x, y, z, speed, span) >= MF[REST_V]:
+        return False, False
+    MF[QUIET] = t if math.isnan(quiet) else quiet
+    rest = t - MF[QUIET] >= MF[REST_T]
+    return rest, rest
+
+
+@numba.njit(cache=True)
+def begin(MI, MV, qpos, qvel, adr, dof, coarse, resting):
+    """A macro starts here (MuJoCo's state is now's): coarse or one DT."""
+    MI[COARSE], MI[RESTING] = coarse, resting
+    if coarse:
+        for i in range(adr.shape[0]):
+            MV[QP, i], MV[VP, i] = qpos[adr[i]], qvel[dof[i]]
+            MV[SCTRL, i], MV[SPASS, i] = 0.0, 0.0
+
+
+@numba.njit(cache=True)
+def shafts(F, MV, ratio, q0, theta, omega):
+    """The drives' shafts (F[:, theta], F[:, omega], motor side) at the predicted crank state."""
+    for i in range(F.shape[0]):
+        F[i, theta], F[i, omega] = ratio * (MV[QP, i] - q0[i]), ratio * MV[VP, i]
+
+
+@numba.njit(cache=True)
+def load(MW, E, on, grav, R):
+    """One DT's world loads into the macro's sums (external.total just wrote them; R: the plate's
+    xmat), and as the plate's xfrc this DT (the predictor's)."""
+    if on:
+        for c in range(6):
+            MW[c] += E[external.W + c]
+        MW[WON] = 1.0
+        external.to_xfrc(R, E, MW[XNOW:XNOW + 6])
+    else:
+        MW[XNOW:XNOW + 6] = 0.0
+    if E[external.MOVING] != 0.0:
+        MW[WMOV] = 1.0
+    for c in range(3):
+        MW[6 + c] += grav[c]
+
+
+@numba.njit(cache=True)
+def tick(MI, MF, MV, MA, MW, alpha, passive, j0, ratio, eff, dt):
+    """One DT of the drives' torques: summed, and the predicted cranks advanced on them and on the
+    plate's load this DT (a tap within the macro) -> the macro is complete."""
+    n, g = MV.shape[1], MF[GEAR]
+    for i in range(n):
+        MV[SCTRL, i] += j0 * alpha[i]
+        MV[SPASS, i] += passive[i] * ratio / eff
+    for i in range(n):
+        a = MV[BIAS, i]
+        for k in range(n):
+            a += MA[i, k] * (g * (j0 * alpha[k]) + passive[k] * ratio / eff - MV[TREF, k])
+        for c in range(6):
+            a += MA[i, n + c] * (MW[XNOW + c] - MW[XREF + c])
+        MV[VP, i] += a * dt
+        MV[QP, i] += MV[VP, i] * dt
+    MI[J] += 1
+    return MI[J] >= MI[K]
+
+
+@numba.njit(cache=True)
+def close(MI, MV, MW, ctrl, qfrc, xfrc_plate, E, R, grav, dof, dt):
+    """The macro's mean torque, passive force, world wrench (and the base's gravity) for MuJoCo
+    -> its span (s): J·DT."""
+    j = MI[J]
+    for i in range(dof.shape[0]):
+        ctrl[i] = MV[SCTRL, i] / j
+    qfrc[:] = 0.0
+    for i in range(dof.shape[0]):
+        qfrc[dof[i]] += MV[SPASS, i] / j
+    if MW[WON] != 0.0:
+        for c in range(6):
+            E[external.W + c] = MW[c] / j
+        external.to_xfrc(R, E, xfrc_plate)
+    else:
+        for c in range(6):
+            xfrc_plate[c] = 0.0
+    if MW[WMOV] != 0.0:
+        for c in range(3):
+            grav[c] = MW[6 + c] / j
+    MW[:XNOW] = 0.0
+    return j * dt
+
+
+@numba.njit(cache=True)
+def rest_k(w, span, MF):
+    """mj_steps for a resting contact of spring w over span: stable (ω·h ≤ REST_W), not an impact's."""
+    return max(1, int(math.ceil(w * span / MF[REST_W] - 1e-9)))
+
+
+@numba.njit(cache=True)
+def after(m, d, MI, MF, MV, MA, MW, qacc, qpos, qvel, ctrl, qfrc, xplate, dof, adr, ratio, t):
+    """After MuJoCo's step of `span`: the gap to the prediction (a coarse macro), the bias and τ̄ for
+    the next one, A refreshed when due (MuJoCo's acceleration stage again with
+    each crank's force nudged: m, d as the kernel's mj_step takes them)."""
+    n, g = dof.shape[0], MF[GEAR]
+    if MI[COARSE]:
+        MI[NCOARSE] += 1
+        for i in range(n):
+            e, w = ratio * abs(qpos[adr[i]] - MV[QP, i]), ratio * abs(qvel[dof[i]] - MV[VP, i])
+            MF[DQMAX], MF[DWMAX] = max(MF[DQMAX], e), max(MF[DWMAX], w)
+            MF[DQSS] += e * e
+        MF[NGAP] += n
+    else:
+        MI[NFINE] += 1
+    MI[J], MI[COARSE] = 0, 0
+    for i in range(n):
+        MV[BIAS, i], MV[TREF, i] = qacc[dof[i]], g * ctrl[i] + qfrc[dof[i]]
+    for c in range(6):
+        MW[XREF + c] = xplate[c]
+    if MI[AOK] and t - MF[TA] < MF[A_EVERY]:
+        return
+    delta = MF[DELTA]
+    for k in range(n):
+        keep = qfrc[dof[k]]
+        qfrc[dof[k]] = keep + delta
+        _fwd(m, d, STAGE_VEL, 1)
+        for i in range(n):
+            MA[i, k] = (qacc[dof[i]] - MV[BIAS, i]) / delta
+        qfrc[dof[k]] = keep
+    for c in range(6):  # the plate's load: force (N), torque (N·m) at its center of mass
+        keep = xplate[c]
+        xplate[c] = keep + delta
+        _fwd(m, d, STAGE_VEL, 1)
+        for i in range(n):
+            MA[i, n + c] = (qacc[dof[i]] - MV[BIAS, i]) / delta
+        xplate[c] = keep
+    _fwd(m, d, STAGE_VEL, 1)  # d's acceleration stage as the step left it
+    MI[AOK], MI[NFD], MF[TA] = 1, MI[NFD] + 1, t
+
+
+@numba.njit(cache=True)
+def physics(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tstep, grav, dt, ball, ratio, B, HB, PXG, PXB,
+             hits, fb, push, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt, ja, qprev, dist, acc, gstate, due,
+             turn, shift, Dg, stats, qacc, MI, MF, MV, MA, MW, xplate, adr, dof, s, span, coarse):
+    """MuJoCo over `span` (one step, or a coarse macro's) on the torques, forces and loads set: the ball's
+    spring, sub-steps and air (balance/hit.py), the gate, mj_step; then the multi-rate bookkeeping. dt: the
+    plant's DT (tstep's value between steps), ball: it has one, ratio: the gear's N."""
+    k = 1
+    if ball:  # balance/hit.py: the contact spring for this approach, sub-steps near the machine, the air
+        k = hit.before(hits, qpos, qvel, xpos, xmat, solref, gct, bct, B, HB, PXG, PXB, span, push, fb)
+        xfrc[HB[hit.BODY], 0], xfrc[HB[hit.BODY], 1], xfrc[HB[hit.BODY], 2] = fb[0], fb[1], fb[2]
+        if coarse and MI[RESTING] and k > 1:  # a resting contact: stable, not an impact's resolution
+            k = rest_k(hits[0], span, MF)
+    if k > 1 or coarse:
+        tstep[0] = span / k
+    for j in range(k):
+        if j:  # the drives' torque held, the air anew
+            hit.sub_air(hits, qpos, qvel, B, HB, push, fb[6:])
+            xfrc[HB[hit.BODY], 0], xfrc[HB[hit.BODY], 1], xfrc[HB[hit.BODY], 2] = fb[6], fb[7], fb[8]
+        if gated:  # the declared pairs that cannot touch at this qpos skip the narrowphase (balance/gate.py)
+            gate.update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt, ja, qprev,
+                        dist, acc, gstate, due, turn, shift, Dg, stats)
+        _mj_step(m, d)
+    if k > 1 or coarse:
+        tstep[0] = dt
+    if ball:
+        hit.after(hits, qpos, qvel, B, HB, span, fb, grav)
+    if MI[ON]:
+        MI[NMJ] += k
+        after(m, d, MI, MF, MV, MA, MW, qacc, qpos, qvel, ctrl, qfrc, xplate, dof, adr, ratio, s * dt)
