@@ -23,7 +23,7 @@ def _cached_module(tree) -> bool:
     for node in ast.walk(tree):
         if isinstance(node, ast.keyword) and node.arg == "cache" and getattr(node.value, "value", None) is True:
             return True
-    return any(isinstance(n, ast.ImportFrom) and n.module == "ik" and any(a.name == "njit" for a in n.names)
+    return any(isinstance(n, ast.ImportFrom) and n.module in ("ik", "space.ik") and any(a.name == "njit" for a in n.names)
                for n in tree.body)  # space/'s njit: cache=True (space/ik.py)
 
 

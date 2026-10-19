@@ -13,7 +13,8 @@ stamp is not the caller's, so a process still running old code stores its
 kernels under its old key and a fresh one never loads them (no files deleted
 here: numba's own index swap). Only what is recompiled changes: results are
 the same bit for bit. numba's locator list is private API: tests/test_jitcache.py
-pins its behavior (numba 0.68, uv.lock)."""
+pins its behavior (numba 0.68, uv.lock). It comes first, so NUMBA_CACHE_DIR does not
+move these modules' caches; NUMBA_CACHE_LOCATOR_CLASSES would bypass it."""
 
 from __future__ import annotations
 
@@ -56,7 +57,11 @@ class ClosureLocator(caching.InTreeCacheLocator):
     def from_function(cls, py_func, py_file):
         if str(Path(py_file).resolve()) not in _KEYS:
             return None
-        return super().from_function(py_func, py_file)
+        self = super().from_function(py_func, py_file)
+        if self is None:  # numba's other locators stamp the file alone: the stale kernels again, silently
+            raise RuntimeError(f"{py_file}: its __pycache__ is not writable, and its kernels' cache must be keyed "
+                               "to their imports (source/jitcache.py)")
+        return self
 
     def get_source_stamp(self):
         return super().get_source_stamp(), _KEYS[str(Path(self._py_file).resolve())]
