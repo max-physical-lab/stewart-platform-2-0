@@ -33,5 +33,5 @@ def test_the_budget_carries_the_live_timings_measured_chatter(rig_json):
     peak = worst["max"]
     assert budget(dyn, RATE).chatter == pytest.approx(N * peak * s["kv"] * s["kp"] / js["kvkp"], rel=1e-12)
     two = s["kv"] * s["kp"] * DRIVE_TICK  # a two-tick hold, centred: 174 per motor rad/s
-    assert two < peak < 1.25 * two  # measured 1.13× (the plant's 0.1 ms steps, the loop's own response)
+    assert two < peak < 1.25 * two  # measured 1.14× (the plant's 0.1 ms steps, the loop's own response)
     assert np.isfinite(js["spread"]) and js["spread"] > 0

@@ -129,10 +129,12 @@ def _live(rig: dict, seed: int = 4) -> tuple[Plant, Host, Runner]:
 
 def test_a_full_speed_move_runs_on_the_machine_without_saturating(dyn, rig_json, quiet):
     # with the even-step chatter T was 0.163 s and five drives saturated (load 1.0).
-    # The plan is chatter-bound: at its binding instant the trajectory needs 3 %
-    # of the ceiling, the budgeted chatter 77 % (the worst of 48 held sweeps).
-    # Measured 0.603 on this held-out clock draw (0.486 on the draw the worst
-    # phase came from: a min-jerk move holds its peak speed only briefly)
+    # The plan is chatter-bound (on the timer's budget, at its binding instant the
+    # trajectory needed 3 % of the ceiling, the budgeted chatter 77 %: the worst of
+    # 48 held sweeps).
+    # Measured 0.70 on this held-out clock draw, T 0.156 s (the G474 locked to
+    # each drive's tick, host/fwsend.py; on the timer's budget T was 0.400 s
+    # and the load 0.603: a min-jerk move holds its peak speed only briefly)
     p = plan_move(dyn, RATE, FROM, TO, 1)
     plant, host, run = _live(rig_json)
     host.mode = Follow(p, p.T)
@@ -237,7 +239,7 @@ def test_a_fast_slider_stream_far_from_home_stays_inside_the_drive_ceiling(rig_j
     run.advance(t1 + 0.25 * len(jumps))
     while motion.filter.moving() and plant.t < t1 + 0.25 * len(jumps) + 3:  # the last jump, to rest
         run.advance(plant.t + 0.05)
-    assert 0.3 < plant.take_load().max() < TORQUE_SHARE  # measured 0.34 (held-out clock draw, the worst G474 phase)
+    assert 0.3 < plant.take_load().max() < TORQUE_SHARE  # measured 0.72 (held-out clock draw; 0.34 on the timer's budget, W 3.3× lower)
     assert np.abs(host.setpoint - cmd).max() < 0.05
 
 

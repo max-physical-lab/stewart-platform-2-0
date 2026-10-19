@@ -33,6 +33,7 @@
 
 - [`servo42d-model.md`](servo42d-model.md)：**SERVO42D 實測行為模型**（2.0 bench 三輪研究的整合：通訊、指令語意、控制迴路、狀態量、座標、保護、手冊勘誤、對 2.0 的含義、下一輪負載實驗）。手冊與實測衝突時以它為準。
 - [`controller-g474.md`](controller-g474.md)：STM32G474 × 3 條 CAN 主控的設計約束（FDCAN 官方限制、每條匯流排的預算、排程、開機與故障流程、接線檢查）。
+- [`g474-delivery.md`](g474-delivery.md)：G474 的 F5 送達韌體規格（主機時間標籤與軌跡重建、每顆驅動器的 tick 估計、5 tick 送 4 的時槽、匯流排派送、擷取、失效處理、設計比較、待 bench 量的假設）。
 - [`lessons-from-1.0.md`](lessons-from-1.0.md)：**1.0 實機教訓精華**（CAN 同 ID 相剋、vFOC 純 P、編碼器、傾倒、安全紀律）。碰任何硬體之前必讀。
 - [`servo-can-hub.md`](servo-can-hub.md)：SERVO42D ↔ 42ES 雙產品線總覽（相容矩陣、碼重映射；2.0 只用 42D，42ES 部分僅供參考）。
 - [`servo42d/00-index.md`](servo42d/00-index.md)：SERVO42D/57D CAN 手冊（V1.0.9 整理版），可依指令碼查表。
