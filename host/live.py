@@ -21,7 +21,6 @@ The protocol (commands, replies, hello, frames) is host/report.py's.
 
 from __future__ import annotations
 
-import queue
 import threading
 from collections import deque
 from dataclasses import replace
@@ -43,6 +42,7 @@ from .motion import Motion
 from .plan import RPM_MAX, plan_path
 from . import certify, clock, commands, progress, report
 from .gate import Gate, admit
+from .inbox import Inbox, refusal
 from .runner import Runner
 from .usb import Link
 from .safety import Safety
@@ -62,7 +62,7 @@ class Live:
         """`seed`: the machine (its magnets, clocks), its USB link and the world's hand, drawn from it;
         `background`: ways out certified off the session thread (host/certify.py)."""
         self.rig, self._out, self.ball = rig, emit, ball  # rig: the server's read (host/snapshot.py's); the machine plans on its plant's own
-        self.inbox: queue.Queue = queue.Queue()
+        self.inbox = Inbox()  # the pages' commands: Stop and Release ahead, a page's stream target coalesced
         self.k = 1.0
         self.cost = None  # this computer's wall s per simulated s of advancing (host/clock.py chunk), kept
         self.gate = Gate()  # shut while no page watches (host/server.py) or the user paused: the thread parks
@@ -107,8 +107,10 @@ class Live:
         """A command from `page` (its answers go to it alone): Pause and Resume act at once, and
         while paused only some are taken (host/gate.py admit)."""
         if admit(self, msg, page):
-            self.inbox.put((page, msg))
-            if self.gate.paused:
+            dropped = self.inbox.put(page, msg)  # a flood's, what a Stop made moot: said (host/inbox.py)
+            for p, m, why in dropped:
+                self._out(refusal(m, why, p))
+            if self.gate.paused and all(m is not msg for _, m, _ in dropped):
                 self.taken += 1  # what is kept is no longer it (host/snapshot.py keep)
                 self.gate.poke()  # the parked thread applies it now, and keeps it (host/clock.py park)
 

@@ -237,6 +237,18 @@ agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所
 - 主題：頂部列的 Dark 切換深淺色；選到與系統相同時改回跟隨系統。全頁英文、只用一種字體 JetBrains Mono（圖表 canvas 的軸也是），CDN 釘版本。
 - 點零件（`pick.js`）：拖曳不算點擊、半透明／隱藏的零件點穿；卡片列出 catalog 名稱、id、體積，零件發光；Isolate 經由 Show 只留這個零件（Show all 還原）。
 
+## 主機的存取
+
+`host/server.py` 的每個請求（頁面檔案、`/api/`、`/runs/`、`/ws`）先過 `host/access.py` 的 middleware：Host 必須是這台的名字（`127.0.0.1`、`localhost`、`::1`、綁定的位址、或 allow-list 列的主機名；DNS rebinding 的頁面帶的是自己的名字）；有 Origin 時必須是本站或 allow-list 列的主機名（擋跨站 WebSocket 劫持）；連線來源 **loopback 一律放行**（本機預覽 `127.0.0.1:8710`、`tools/felix-serve.sh` 的 ssh 通道），綁定位址本身也放行（felix 從自己的 Tailscale IP 連：部署的 hello 檢查），其他位址只有 allow-list 列的才放行，其餘 403 並說原因。allow-list 是設定：環境變數 `SP2_ALLOW`（空白或逗號分隔：IP、CIDR、Tailscale 登入 `MaxChen228@github`、主機名），未設 = 只有本機。felix 的 launchd plist（`tools/felix/com.stewart2.twin.plist`）目前 `SP2_ALLOW=100.79.106.79`（oscar）；新裝置（手機）把它的 Tailscale IP 加進去再部署。
+
+營運步驟（接實機前做）：改走 `tailscale serve`，不再讓服務直接綁 tailnet 位址。plist 的 ProgramArguments 去掉 `100.118.39.104`（綁 127.0.0.1:8730），felix 上 `tailscale serve --bg --https=443 http://127.0.0.1:8730`，`SP2_ALLOW="felix.tail8c391d.ts.net MaxChen228@github"`，頁面改為 `https://felix.tail8c391d.ts.net/control.html`，`tools/felix-deploy.sh` 的 hello 檢查改連 `127.0.0.1:8730`。tailscaled 轉發時設 `Tailscale-User-Login`（覆蓋客戶端自帶的）與 `X-Forwarded-For`；從 loopback 進來、帶轉發標頭的請求只依這兩者比對 allow-list（tagged 節點沒有 login，要列它的 IP）。
+
+一次一頁開機器（`host/lease.py`）：會動機器或改變整個 session 的命令，只收持有者的；沒人持有、持有者 5 s 沒送命令、或它關掉時，下一個送命令的頁面拿到。Stop、Release、Pause、script 的 Stop、擾動的 Stop all 每頁都能送（E-stop 永不因 lease 被拒）；`ranges`、投球 `preview` 只回答自己，也不需要 lease。被拒的頁面收到 refused，說誰持有、多久前。
+
+命令的佇列（`host/inbox.py`）：訊息上限 64 KiB（`MAX_MSG`）；Stop／Release 插到佇列最前面（下一個 chunk 之間，~4 ms），之前排著的駕駛命令（mode、stream、move、script、power）作廢並告知其頁面（排在 Stop 前的 Enable 不能在 Stop 後生效）；同一頁的 stream 目標與 ranges 只留最新的；最多 256 個命令等待，超過就丟並告知（主機落後）。
+
+停機（重啟、部署）：`on_shutdown` 以 GOING_AWAY 關掉每頁的 socket（頁面自動重連），`shutdown_timeout` 5 s，接著 cleanup 寫快照；plist 的 `ExitTimeOut` 60 s（launchd 預設 20 s 就 SIGKILL，以前頁面開著時每次重啟都冷開機）。
+
 ## 生成物與工具
 
 - `npm run build`（= `uv run python -m twin.build`）：約 70 s，**一律放背景跑**。
