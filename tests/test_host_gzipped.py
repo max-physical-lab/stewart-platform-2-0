@@ -26,6 +26,7 @@ def test_large_assets_gzipped_cached_revalidated_and_never_stale(tmp_path):
             r = await c.get("/assets/model.glb", headers=gz, auto_decompress=False)
             assert r.headers["Content-Encoding"] == "gzip" and r.headers["Content-Type"] == "model/gltf-binary"
             assert gzip.decompress(await r.read()) == big.read_bytes()
+            assert r.headers["X-Decoded-Length"] == str(big.stat().st_size)  # the bytes a page reads
             etag = r.headers["ETag"]
             r = await c.get("/assets/model.glb", headers=gz | {"If-None-Match": etag})
             assert r.status == 304
