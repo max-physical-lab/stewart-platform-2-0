@@ -38,19 +38,20 @@
 # ships the caller's checkout (@work), runs the command in the caller's cwd under the box's own
 # lane (SP2_LANE_CPU: a slot a vCPU), streams the log, copies back what the job wrote. Here
 # instead: no box; SP2_LOCAL=1 (set it on an RTF / timing measurement: host.perf, timeline
-# scripts: another CPU would make the number meaningless); pytest -m pinned; any infrastructure
+# scripts: another CPU would make the number meaningless); pytest -m timing; any infrastructure
 # failure (one-line warning). The estimated day's spend caps new boxes (cloud-state.sh, $5).
 #
 #   sh tools/lane.sh 2 npm run space
 #   sh tools/lane.sh 1 uv run python diag.py
 #   sh tools/lane.sh -m 2 1 uv run python big.py   # a process known to hold 2 GB
 set -u
+. "$(dirname "$0")/plat.sh"  # ncpu, memgb: one spelling on Darwin and Linux (shipped beside lane.sh on the box)
 usage() { echo "usage: sh tools/lane.sh [-m GB] <processes ≥ 1> <command …>  (a && b: sh -c 'a && b')" >&2; exit 2; }
 if [ -z "${SP2_LANE_SLOTS:-}" ]; then
   if [ -n "${SP2_LANE_CPU:-}" ]; then  # the AWS box's lane: a slot a vCPU
-    SP2_LANE_SLOTS=$(sysctl -n hw.ncpu)
+    SP2_LANE_SLOTS=$(plat_ncpu)
   else
-    SP2_LANE_SLOTS=$((2 * ($(sysctl -n hw.memsize) / 1073741824 - 6)))
+    SP2_LANE_SLOTS=$((2 * ($(plat_memgb) - 6)))
     [ "$SP2_LANE_SLOTS" -ge 2 ] || SP2_LANE_SLOTS=2
   fi
 fi
