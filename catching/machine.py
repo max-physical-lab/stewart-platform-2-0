@@ -36,6 +36,12 @@ def assets() -> tuple[dict, dict]:
     return (json.loads((ASSETS / "rig.json").read_text()), json.loads((ASSETS / "motion_space.json").read_text()))
 
 
+def home_z() -> float:
+    """mm: home's pose z (motion_space.json home.pose): where the balancer holds the plate and the
+    caps below are read by default."""
+    return float(assets()[1]["home"]["pose"][2])
+
+
 def crank_rate(rpm: float = RPM) -> float:
     rig, _ = assets()
     return rpm * 2 * math.pi / 60 / rig["gearbox"]["ratio"]  # rad/s at the crank
@@ -80,9 +86,10 @@ def heave_cap(z, rpm: float = RPM) -> np.ndarray:
     return np.interp(z, zg, v, left=0.0, right=0.0)
 
 
-def normal_cap(tilt_deg: float, z: float = 30.0, rpm: float = RPM) -> float:
+def normal_cap(tilt_deg: float, z: float | None = None, rpm: float = RPM) -> float:
     """Speed (mm/s) along the plate normal of a plate pitched by tilt about y
-    at (0, 0, z); 0 where the IK does not close."""
+    at (0, 0, z) (default home's); 0 where the IK does not close."""
+    z = home_z() if z is None else z
     th = math.radians(tilt_deg)
     try:
         return speed_cap([0, 0, z, 0, tilt_deg, 0], [math.sin(th), 0, math.cos(th), 0, 0, 0], rpm)
@@ -90,8 +97,9 @@ def normal_cap(tilt_deg: float, z: float = 30.0, rpm: float = RPM) -> float:
         return 0.0
 
 
-def tangential_cap(z: float = 30.0, rpm: float = RPM) -> float:
-    """Sideways (x) plate speed cap, mm/s, level at (0, 0, z)."""
+def tangential_cap(z: float | None = None, rpm: float = RPM) -> float:
+    """Sideways (x) plate speed cap, mm/s, level at (0, 0, z) (default home's)."""
+    z = home_z() if z is None else z
     return speed_cap([0, 0, z, 0, 0, 0], [1, 0, 0, 0, 0, 0], rpm)
 
 

@@ -30,7 +30,7 @@ from balance.ball import BALLS
 
 from .drop import allowed_force, drops, peak_force
 from .impact import mirror_capability, roll_out
-from .machine import assets, normal_cap, speed_cap, tilt_cone
+from .machine import assets, home_z, normal_cap, speed_cap, tilt_cone
 from .observe import Onboard, Stereo, crb, throws
 
 DS = [0.0, 0.3, 0.5, 1.0, 1.5, 2.0, 3.0]  # m
@@ -84,7 +84,7 @@ def classify(ball: str, cam_name: str, oracle: list, tilt_max: float) -> list[di
     mir = mirror_capability(vh, vz, b.restitution, b.mu, b.k, tilt_max, tilt_table())
     rolls = vh <= v_roll
     theta = np.where(rolls, 0.0, mir["theta_deg"])
-    omega = speed_cap([0, 0, 30, 0, 0, 0], [0, 0, 0, 0, 1, 0])  # deg/s
+    omega = speed_cap([0, 0, home_z(), 0, 0, 0], [0, 0, 0, 0, 1, 0])  # deg/s
     lead = LEAD_STROKE + 2 * theta / omega
     spec = CAMERAS[cam_name]
     cam = Stereo() if spec is None else Onboard.from_rig(rig, pose_z_mm=Z0, **spec)

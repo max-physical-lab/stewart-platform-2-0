@@ -193,3 +193,28 @@ def test_the_dock_ceiling_counts_the_planners_ramp():
     c = -z[-1] * A / V ** 2  # its distance in units of V²/A
     assert c == pytest.approx(0.75, rel=1e-3)
     assert dock_ceiling(V / 1e3, A / 1e3, c) == pytest.approx((V ** 2 / (2 * G_MM) + z[-1]) / 1e3, rel=1e-6)
+
+
+def test_the_catching_numbers_that_were_written_twice_are_read_from_their_owners():
+    """A34: home's z is motion_space.json's, the camera latency balance/sensor.py CameraSpec's (the values were 30 and 0.02
+    in five files); the defaults follow the assets."""
+    from balance.sensor import CameraSpec  # noqa: PLC0415
+    from catching import observe, oracle  # noqa: PLC0415
+    from catching.machine import home_z  # noqa: PLC0415
+
+    assert home_z() == tilt_cone()["home"][2]
+    assert oracle.LATENCY == observe.LATENCY == CameraSpec().latency
+    assert normal_cap(10.0) == normal_cap(10.0, home_z())
+
+
+def test_every_catching_module_imports():
+    """A4: catching/tilt.py imported modules and called methods that were gone, and nothing imported it."""
+    import importlib  # noqa: PLC0415
+    import pkgutil  # noqa: PLC0415
+
+    import catching  # noqa: PLC0415
+
+    names = [m.name for m in pkgutil.iter_modules(catching.__path__)]
+    assert "tilt" in names
+    for name in names:
+        importlib.import_module(f"catching.{name}")
