@@ -13,11 +13,12 @@ from tests import session
 from tests.session import drive
 
 
-def _streamed(s: Live, timeout: float = 60.0) -> None:
-    """Until the wall's child (host/wallgate.py) has answered the stream and the session handed it
-    on: the live loop polls it every chunk in wall time; driven by hand, simulated time does not wait."""
-    t0, target = time.time(), s.motion.target().copy()
-    while np.array_equal(s.motion.target(), target):
+def _streamed(s: Live, pose, timeout: float = 60.0) -> None:
+    """Until the wall's child (host/wallgate.py) has answered the stream and the session handed `pose` on:
+    the live loop polls it every chunk in wall time; driven by hand, simulated time does not wait. Waits
+    for the pose itself, not for a change: the answer may already be in by the time the caller looks."""
+    t0 = time.time()
+    while not np.allclose(s.motion.target(), pose):
         assert time.time() - t0 < timeout, "the wall never answered"
         time.sleep(0.02)
         s._commands()
@@ -101,7 +102,7 @@ def test_a_new_mode_drops_the_way_out_at_once_and_runs_in_the_same_pass(fallen):
     assert s.mode == "stream" and s.entering is not None and np.allclose(s.held, s.plant.home + [4, 0, 0, 0, 0, 0])
     assert f["host"]["target"] == s.held.tolist() and f["host"]["targetBy"] == 5  # where it will drive
     drive(s, 3.0)  # into the space (the hand-over to the stream at the chunk's end: _power)
-    _streamed(s)
+    _streamed(s, s.plant.home + [4, 0, 0, 0, 0, 0])
     f = drive(s, 3.0)
     assert np.abs(np.array(f["sim"]["world"]) - (s.plant.home + [4, 0, 0, 0, 0, 0])).max() < 0.1
 

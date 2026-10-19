@@ -162,6 +162,11 @@ if [ "$n" -gt "$N" ]; then
   echo "lane: $was processes × $gb GB do not fit the lane ($N slots): running with $p" >&2
 fi
 [ "$n" -ge 1 ] || usage
+if [ -n "${SP2_LOCAL:-}" ]; then  # a niced job sits on the efficiency cores: 2× the µs/step
+  case "$*" in *host.perf* | *perfmodes* | *perfsplit* | *timeline*)
+    echo "lane: hint: this looks like a timing measurement; use 'sh tools/rtf.sh <cmd>' (exclusive, not niced, waits for a quiet machine)" >&2 ;;
+  esac
+fi
 
 # The job as lockf runs it: its own exit status 75 (lockf's "held") becomes 1.
 set -- nice -n 10 env SP2_WORKERS="$p" sh -c '"$@"; r=$?; [ $r -ne 75 ] || r=1; exit $r' lane "$@"

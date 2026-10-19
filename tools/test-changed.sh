@@ -51,7 +51,9 @@ t0=$(date +%s)
 py=0 w=1 lane=
 [ "$n" -le 3 ] || w=2
 # A file whose process loads a machine model (GBs) goes through the lane; the others (~100 MB) beside it.
-uv run python -m source.affected --heavy $files && lane="sh tools/lane.sh $w"
+# -m GB: the heaviest of the files' measured process-tree peaks (tools/test-gb.txt), else the lane's default.
+gb=$(for f in $files; do awk -v f="$f" '$1 == f { print $2 }' tools/test-gb.txt; done | sort -rn | head -n 1)
+uv run python -m source.affected --heavy $files && lane="sh tools/lane.sh ${gb:+-m $gb} $w"
 if [ "$n" -gt 3 ]; then
   $lane uv run pytest -q -n 2 --dist worksteal $files || py=$?
 elif [ "$n" -gt 0 ]; then
