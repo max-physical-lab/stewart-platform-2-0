@@ -13,8 +13,8 @@ from pypdf import PdfReader
 
 from twin.catalog import build_catalog
 from twin.drawing import MARGIN, PLATE_STEP, ROTATE_DEG, drawing, MIN_WEB, pdf, profile, write
-from twin.plate import HOLE_R
-from twin.step_parts import load_parts
+from twin.mating import hole_radius
+from twin.step_parts import Part, load_parts
 
 ROOT = Path(__file__).resolve().parent.parent
 HAND_MADE = ROOT / "tests" / "fixtures" / "cad_plate_220mm.pdf"  # the user's drawing of the CAD plate
@@ -143,10 +143,25 @@ def test_pdf_is_true_to_scale(tmp_path):
     assert len(drawn) == len(want)
 
 
-def test_reproduces_the_hand_made_drawing_of_the_cad_plate(tmp_path):
+@pytest.fixture(scope="module")
+def cad():
+    """The CAD's moving plate (~10 s: loads the CAD)."""
     parts = load_parts(ROOT / "cad" / "simplified.step")
     names = build_catalog(parts)["parts"]
-    cad = next(p for p in parts if names[p.id]["name"] == "platform/moving_plate")
+    return next(p for p in parts if names[p.id]["name"] == "platform/moving_plate")
+
+
+def test_the_hole_radius_is_the_cads_one():
+    """A designed plate's holes are cut at the CAD plate's radius (twin/plate.py), refused unless all agree."""
+    at = lambda holes: Part((0,), ("plate",), plate(holes), None)  # noqa: E731
+    assert hole_radius(at([[10.0, 20.0, 1.7], [0.0, -40.0, 1.7]])) == 1.7
+    for odd in ([[10.0, 20.0, 1.8], [0.0, -40.0, 1.6]], [[10.0, 20.0, 3.0]]):  # two radii; none ≤ 2 mm
+        with pytest.raises(ValueError, match="one radius"):
+            hole_radius(at(odd))
+
+
+def test_reproduces_the_hand_made_drawing_of_the_cad_plate(tmp_path, cad):
+    assert hole_radius(cad) == 1.8  # M3 clearance
     f = tmp_path / "cad.pdf"
     write(cad.solid, f)
     (_, mine), (_, theirs) = read(f), read(HAND_MADE)
@@ -156,7 +171,7 @@ def test_reproduces_the_hand_made_drawing_of_the_cad_plate(tmp_path):
         assert np.linalg.norm(m["c"] - g["c"]) < 1e-3 and abs(m["r"] - g["r"]) < 1e-3
 
 
-def test_the_built_drawing_is_the_design():
+def test_the_built_drawing_is_the_design(cad):
     """What goes to the cutter: holes first, the design's disk last; every
     hole at the built rig's bolting position (turned into the drawing frame),
     six triangles with centroids at r on the pair axes ± β."""
@@ -168,7 +183,7 @@ def test_the_built_drawing_is_the_design():
     assert side == pytest.approx(2 * (design["radius"] + MARGIN), abs=1e-3)
     *holes, outline = got
     assert outline["r"] == pytest.approx(design["radius"], abs=1e-4) and np.linalg.norm(outline["c"]) < 1e-4
-    assert len(holes) == 18 and all(h["r"] == pytest.approx(HOLE_R, abs=1e-4) for h in holes)
+    assert len(holes) == 18 and all(h["r"] == pytest.approx(hole_radius(cad), abs=1e-4) for h in holes)
     a = np.radians(ROTATE_DEG)
     rot = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
     pairs = [p + ROTATE_DEG for p in rig["platform"]["pairs"]]
