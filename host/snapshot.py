@@ -171,6 +171,8 @@ def _externals(live) -> dict:
     # by identity: a None, a bool (still, keep, fatal) is every None's, every bool's: not an object of its own
     out = {name: v for name in EXTERNAL if not isinstance(v := getattr(live, name), (type(None), bool, Path))}
     out["live"] = live  # closures in flight may hold the session itself
+    if (visual := getattr(live.plant, "visual", None)) is not None:  # the camera's visual meshes (balance/visual.py):
+        out["visual"] = visual  # built from the assets, a spec or a compiled model (neither pickles) posed from qpos
     return out
 
 
