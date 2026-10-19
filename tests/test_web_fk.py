@@ -1,5 +1,5 @@
 """The pages draw a pose from the joint vector the host sends (CLAUDE.md
-rule 6: no IK in the browser): web/kin/placement.js jointState, run by node,
+rule 6: no IK in the browser): web/shared/kin/placement.js jointState, run by node,
 puts every part where space/platform.py Placement puts it from the same
 joints (the plate at the pose, each leg body on its forward chain, the
 gearbox pulleys at their gains)."""
