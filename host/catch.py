@@ -43,7 +43,8 @@ class CatchSpec:
     rise: float = 0.5  # s from the pose it starts at to the wait pose
     n_min: int = 3  # frames of a flight before it is planned
     sigma_vz: float = 80.0  # mm/s
-    commit: float = 0.04  # s: no replan once the next planned contact is closer
+    commit: float = 0.02  # s: no replan once the next planned contact is closer (meet's shortest segment)
+    n_refine: int = 2  # frames of a flight before it refines a dock predicted for it (a touch's)
     plan_delay: float = 0.01  # s from a frame's arrival to its plan in force
     seat_s: float = 0.05  # s on a plate at rest before the hand-off
     lag: float = 0.00386  # s: setpoint ahead of the plan (catching/stroke.py LAG)
@@ -73,6 +74,11 @@ class Catch:
             return -np.inf, 0.0
         return self.z_off + self.path.at(t), self.path.at(t, 1)
 
+    def _resting(self, t: float) -> bool:
+        """The plan is still at t and ends still (the dock's ease ends in a cruise at rest)."""
+        return (self.path.state[1:] == (0.0, 0.0) and abs(self.path.at(t, 1)) < 1e-6
+                and abs(self.path.at(t, 2)) < 1e-6)
+
     def _pose(self, z: float) -> np.ndarray:
         pose = self.base.copy()
         pose[2] = z
@@ -90,8 +96,7 @@ class Catch:
         if self.pending and t >= self.pending[0]:
             _, self.path, self.events = self.pending
             self.pending = None
-        resting = t >= self.path.t and self.path.state[1:] == (0.0, 0.0)
-        if self.flight.landed and resting and self.pending is None:  # as of the last frame: no propagation per tick
+        if self.flight.landed and self._resting(t) and self.pending is None:  # as of the last frame: no propagation per tick
             self.seated = t if self.seated is None else self.seated
             if t - self.seated >= self.spec.seat_s:
                 self._hand_off(t, host, self.flight.at(t))
@@ -114,19 +119,21 @@ class Catch:
 
     def _plan(self, now: float) -> None:
         s, est = self.spec, self.flight.at(now)
-        if (not est["ok"] or est["landed"] or est["n"] < s.n_min or est["sigma_vz"] > s.sigma_vz
+        ahead = self.events[-1] if self.events and self.events[-1]["t"] > now else None
+        n_min = s.n_refine if ahead and ahead.get("predicted") else s.n_min
+        if (not est["ok"] or est["landed"] or est["n"] < n_min or est["sigma_vz"] > s.sigma_vz
                 or est["bounces"] != self.flight.bounces):  # a bounce since the last frame: not seen yet
             return
         zb, vz = est["pos"][2] - self.r - self.z_off, est["vel"][2]
         z, vp, _ = (self.path.at(now, d) for d in range(3))
-        if (now >= self.path.t and self.path.state[1:] == (0.0, 0.0)
-                and zb - z + max(vz - vp, 0.0) ** 2 / (2 * 9810.0) < SETTLED_HOP):
+        if self._resting(now) and zb - z + max(vz - vp, 0.0) ** 2 / (2 * 9810.0) < SETTLED_HOP:
             return  # a hop too small to plan (catching/oracle.py SETTLED_HOP): the plate waits it out
-        phase = est["bounces"]
-        if phase == self.phase:  # this flight is planned: refine it while its contact is far enough
-            nxt = self.events[-1]["t"] if self.events else -np.inf
-            if nxt - now < s.commit + s.plan_delay:
+        phase = (self.flight.resets, est["bounces"])  # a ball forgotten and seen again is a new flight
+        if phase == self.phase or (ahead and ahead.get("predicted")):  # planned: refine while far enough
+            if ahead is None or ahead["t"] - now < s.commit + s.plan_delay:
                 return
+            if phase != self.phase:  # the touch's predicted dock: this flight's first plan refines it
+                self.done = len(self.events) - 1
         else:
             self.done = len(self.events)
         t_in = now + s.plan_delay
@@ -142,6 +149,8 @@ class Catch:
             return
         finally:
             self.stats["plan_s"].append(time.perf_counter() - t0)
+        if ahead and ahead["kind"] == "dock" and events[-1]["kind"] != "dock":
+            return  # a dock in force beats a touch or hold planned too late to dock: keep it
         self.stats["plans"] += 1
         self.phase = phase
         self.pending = (t_in, new, events)

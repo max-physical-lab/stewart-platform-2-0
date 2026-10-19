@@ -15,7 +15,9 @@ Contacts: the plate's top surface (`surface(t)` -> (z mm, vz mm/s), world:
 what the host commanded, as the plate follows it) is checked every
 substep; where the ball's bottom crosses it moving down relative to it, the
 filter bounces it at the host's restitution (`spec.e`, else the ball's
-nominal), velocity variance grown by (σ_e·v_rel)². A bounce slower than
+nominal), velocity variance grown by (σ_e·v_rel)² + bounce_v², height
+variance by bounce_z² (a bounce predicted from an estimate a few mm off may
+be early or not happen: trusted, it planned a dock into a falling ball). A bounce slower than
 `seat` mm/s leaves the ball on the plate (`landed`): it rides the surface
 from then on, its height no longer free. `bounces` counts them.
 """
@@ -47,6 +49,8 @@ class FlightSpec:
     v0: float = 3000.0  # mm/s: velocity σ at the first sighting
     e: float | None = None  # restitution the host assumes (None: the ball's nominal)
     e_sigma: float = 0.06
+    bounce_v: float = 80.0  # mm/s and mm of σ a predicted bounce adds besides e's: one predicted
+    bounce_z: float = 2.0  # from a height a few mm off may not have happened (or happened earlier)
     seat: float = 60.0  # mm/s: a rebound slower than this stays on the plate
     lost: float = 0.25  # s without a sighting: forgotten
 
@@ -57,6 +61,7 @@ class Flight:
         self.r = ball.radius * 1e3
         self.c = drag_c(ball) * 1e-3  # 1/mm
         self.e = ball.restitution if spec.e is None else spec.e
+        self.resets = -1
         self.reset()
 
     def reset(self) -> None:
@@ -65,6 +70,7 @@ class Flight:
         self.t = -np.inf
         self.n = 0  # frames since the last bounce (or the first sighting)
         self.bounces, self.landed, self.seen = 0, False, -np.inf
+        self.resets += 1
 
     def _acc(self, v):
         return np.array([0.0, 0, -G_MM]) - self.c * np.linalg.norm(v) * v
@@ -103,8 +109,11 @@ class Flight:
                     landed, v[2] = True, vs
                 else:
                     v[2] = vs + self.e * rel
-                    if cov:
-                        P[5, 5] += (self.spec.e_sigma * rel) ** 2
+                    if cov:  # vz' = (1+e)·vs − e·vz; then e, and whether (and when) it bounced at all
+                        P[5, :] *= -self.e
+                        P[:, 5] *= -self.e
+                        P[5, 5] += (self.spec.e_sigma * rel) ** 2 + self.spec.bounce_v ** 2
+                        P[2, 2] += self.spec.bounce_z ** 2
                 bounces += 1
             x = np.concatenate([p, v])
         return x, P, bounces, landed

@@ -152,7 +152,9 @@ def try_touch(path: Path, t, zb, vb, ball, rest: Path | None = None, lag: float 
     plate as it brakes and can be docked, else the fastest that clears, else
     the fastest feasible, at the earliest start that has one; each at its
     earliest contact. The look-ahead's dock starts where replan will cut:
-    departure + LATENCY + lag."""
+    departure + LATENCY + lag; a docking touch's plan goes on into it (r["dock"]:
+    replan records it as a predicted dock), so the plate moves for the rebound
+    before a frame of it is in; the rebound's own plan only refines it.""" 
     for p0 in starts(path, t[-1], rest):
         k, ok, v1, _ = _meet(p0.t, p0.state, t, zb, vb, fracs=U_GRID, lead=WINDOW / 2)
         if ok is None or not ok.any():
@@ -173,18 +175,21 @@ def try_touch(path: Path, t, zb, vb, ball, rest: Path | None = None, lag: float 
             if not within(cand, p0.t):
                 continue
             vball, zc = float(-vb[k[i]]), float(zb[k[i]])
-            up = ball.restitution * (vball + u) - u  # the predicted rebound
+            up = ball.restitution * (vball - u) - u  # the predicted rebound (world, up): oracle's
             tt, bb, vv = flight(zc, up, ball, tc)
             t_cut = tc + 0.002 + LATENCY + lag
             probe = path_until(cand, t_cut)
             ts, (zs, _, _) = cand.span(tc + 0.002)
             ts, zs = ts[ts <= max(t_cut, cand.t)], zs[ts <= max(t_cut, cand.t)]
             clear = bool((np.interp(ts, tt, bb, right=-np.inf) > zs).all())  # no second contact as it brakes
-            docks = clear and try_dock(probe, tt, bb, vv, cand, LOOK_STEP) is not None
+            dock = try_dock(probe, tt, bb, vv, cand, LOOK_STEP) if clear else None
+            docks = dock is not None
             r = {"t": tc, "t_end": tc - WINDOW / 2, "z": zc, "v": -u, "a": 0.0, "v_ball": -vball,
                  "u": u, "v_rel": vball - u, "v1": up, "dockable": docks, "clear": clear}
+            if docks:  # the plan goes on into that dock: in force before the rebound is even seen
+                r["dock"] = dock
             if best is None or docks or (clear and not best[1]["clear"]):
-                best = cand, r
+                best = (probe if docks else cand), r
             if docks:
                 break
         if best:
@@ -214,7 +219,10 @@ def replan(path: Path, t, zb, vb, ball, events: list, rest: Path | None = None, 
                        ("hold", lambda: try_hold(path, t, zb, rest))):
         r = plan() if kind == "dock" or n < MAX_TOUCHES else None
         if r:
+            dock = r.pop("dock", None)
             events.append({"kind": kind, "t_plan": t_plan, **r})
+            if dock:
+                events.append({"kind": "dock", "t_plan": t_plan, "predicted": True, **dock})
             return
     raise ValueError(f"no feasible dock, touch or hold after {n} touches and holds")
 

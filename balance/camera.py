@@ -19,9 +19,10 @@ The ball's image is taken at its center's projection: a vision pipeline that
 fits the ball's outline recovers it (the outline's own center is off by up
 to ~1 mm at the field edge; not modeled). The outline's minor axis gives the
 ball's distance (`diameter`, `distance`): a sphere of angular radius α seen
-θ off the axis spans 2f·tan α / cos θ across the radial direction (the
-radial axis is a further 1/cos θ longer); the slabs shift the ray, not its
-direction, so α is taken from the shifted eye.
+θ off the axis images to an ellipse whose minor axis is
+2f·sin α / √(cos²θ − sin²α) (across the radial direction; on the axis
+2f·tan α); the slabs shift the ray, not its direction, so α is taken from the
+shifted eye.
 """
 
 from __future__ import annotations
@@ -95,11 +96,13 @@ class Camera:
         px = self.project(p, R)
         d = self.ray_of(px)
         dist = np.linalg.norm(p - self.eye - self._shift(d, R))
-        return float(2 * self.f * np.tan(np.arcsin(min(radius / dist, 1.0))) / (d @ self.dir))
+        sa, c = min(radius / dist, 1.0), d @ self.dir
+        return float(2 * self.f * sa / np.sqrt(c * c - sa * sa))
 
     def distance(self, px: np.ndarray, diam: float, radius: float) -> float:
         """The ball's distance (mm) past the shifted eye from its pixel and apparent diameter (inverse of `diameter`)."""
-        return float(radius / np.sin(np.arctan(diam * (self.ray_of(px) @ self.dir) / (2 * self.f))))
+        k, c = diam / (2 * self.f), self.ray_of(px) @ self.dir
+        return float(radius * np.sqrt(1 + k * k) / (k * c))  # sin α = k·cos θ / √(1 + k²)
 
     def point(self, px: np.ndarray, diam: float, radius: float, R: np.ndarray) -> np.ndarray:
         """The ball's center (world mm) from its pixel and apparent diameter, plate rotation R."""

@@ -13,13 +13,14 @@ Metrics (from the release on; mm, s):
 - lost: off the plate (or below it) at the end;
 - touches, holds: the planned events executed; plans, failed (no feasible plan), replan wall
   time (max, ms) and the Catch tick's (p99, max µs; the host's budget is 0.2 ms);
-- landing: the last contact onset before the hand-off (the one the ball
-  stayed from), its closing speed land_v_rel (mm/s) and peak force (N);
+- landing: the first contact after the last flight the planner would plan
+  (above SETTLED_HOP, before the hand-off), its closing speed land_v_rel
+  (mm/s) and peak force (N); docked: it came within −20…+30 ms of a planned dock;
 - hop: the largest gap after landing + 5 ms; settle: first contact until
   the gap stays < SEATED_MM (None: never); handoff: landing until Balance;
 - plan_acc_max (mm/s²: the executed heave plan's), follow_err_deg (the
   drives' largest following error), tripped (0x9D), first_impulse (N·s:
-  m(1+e)·v_rel of the first contact, from the force), r_end (mm from the
+  m(1+e)·v_rel of the first contact, the true e), r_end (mm from the
   balancer's target at the end).
 
     run({"xy": [20, 0], "height": 100, "v": [0, 0, 0]}, "golf") -> (metrics, log)
@@ -45,7 +46,7 @@ from host.modes import Balance
 from host.runner import Runner
 
 from .machine import assets
-from .oracle import SEATED_MM
+from .oracle import SEATED_MM, SETTLED_HOP
 from .stroke import Log
 
 WARMUP = 0.3  # s at the wait pose before the release
@@ -72,6 +73,7 @@ def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: Camer
     t0 = p.t
     p.place_ball(case["xy"], case["height"], case.get("v", (0.0, 0.0, 0.0)))
     p.take_load()
+    catch.stats["tick_s"].clear()  # from the release on
     log = Log(p)
     xy = []
     while p.t < t0 + duration:
@@ -101,7 +103,7 @@ def metrics(log: Log, xy: np.ndarray, catch: Catch, p: Plant, t0: float, target)
     onset = np.flatnonzero((f[1:] > 0) & (f[:-1] == 0)) + 1
     out = {"lost": lost, "touches": sum(ev["kind"] == "touch" for ev in catch.events),
            "holds": sum(ev["kind"] == "hold" for ev in catch.events),
-           "docked": any(ev["kind"] == "dock" for ev in catch.events),
+
            "plans": catch.stats["plans"], "failed": catch.stats["failed"],
            "plan_ms_max": 1e3 * max(catch.stats["plan_s"], default=0.0),
            "tick_us_p99": 1e6 * float(np.percentile(catch.stats["tick_s"], 99)),
@@ -113,15 +115,20 @@ def metrics(log: Log, xy: np.ndarray, catch: Catch, p: Plant, t0: float, target)
     first = onset[0]
     v_rel1 = float(-vz[first - 1] + np.gradient(L[:, 1], t)[first - 1])
     end = catch.handed if catch.handed is not None else t[-1]
-    land = onset[t[onset] <= end][-1]
+    flew = np.flatnonzero((gap > SETTLED_HOP) & (t <= end))  # the last flight the planner would plan
+    after = onset[onset > (flew[-1] if flew.size else -1)]
+    if not after.size:
+        return {**out, "landing": None}
+    land = after[0]
     v_plate = np.gradient(L[:, 1], t)
     held = t >= t[land] + 0.005
     unseated = np.flatnonzero(gap > SEATED_MM)
     path = catch.path
     ts = np.arange(path.segs[0].t0, path.t, 1e-3)
     acc = np.array([path.at(x, 2) for x in ts]) if len(ts) else np.zeros(1)
-    e = catch.ball.restitution
-    return {**out, "landing": float(t[land] - t0), "land_v_rel": float(v_plate[land - 1] - vz[land - 1]),
+    e = p.ball.restitution  # the true one
+    dock = [ev["t"] for ev in catch.events if ev["kind"] == "dock"]
+    return {**out, "landing": float(t[land] - t0), "docked": any(-0.02 <= t[land] - d <= 0.03 for d in dock), "land_v_rel": float(v_plate[land - 1] - vz[land - 1]),
             "land_peak_N": float(f[(t >= t[land]) & (t < t[land] + 0.01)].max()),
             "hop": float(gap[held].max()) if held.any() else None,
             "settle": (None if gap[-1] > SEATED_MM else

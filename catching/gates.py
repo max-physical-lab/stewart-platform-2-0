@@ -31,15 +31,19 @@ from balance.scenarios import DROP
 from balance.sensor import CameraSpec
 from space.cores import count, workers
 
+from host.catch import CatchSpec
+
 from .trial import run
 
+PLAN_MS = 1e3 * CatchSpec().plan_delay  # the trials take every plan to be in force this long after its frame
 STAGES = {0: {"height": DROP["height"]}, 1: {"height": (100.0, 100.0)}}
 # (metric, bound, what): every trial within the bound; "lost" bounds the count
 GATES = {
     0: [("lost", 0, "掉落"), ("hop", 3.0, "hop mm"), ("land_v_rel", 120.0, "落定閉合 mm/s"),
         ("plan_acc_max", 1.01 * 30000.0, "平台加速度 mm/s²"), ("handoff", 0.3, "交接 s"),
-        ("tick_us_p99", 200.0, "Catch tick p99 µs")],
-    1: [("lost", 1, "掉落"), ("hop", 3.0, "hop mm"), ("touches", 2, "touch"), ("settle", 0.5, "settle s")],
+        ("tick_us_p99", 200.0, "Catch tick p99 µs"), ("plan_ms_max", PLAN_MS, "規劃 wall ms")],
+    1: [("lost", 1, "掉落"), ("hop", 3.0, "hop mm"), ("touches", 2, "touch"), ("settle", 0.5, "settle s"),
+        ("plan_ms_max", PLAN_MS, "規劃 wall ms")],
 }
 
 
