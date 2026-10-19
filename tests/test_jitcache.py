@@ -23,8 +23,8 @@ def _cached_module(tree) -> bool:
     for node in ast.walk(tree):
         if isinstance(node, ast.keyword) and node.arg == "cache" and getattr(node.value, "value", None) is True:
             return True
-    return any(isinstance(n, ast.ImportFrom) and n.module in ("ik", "space.ik") and any(a.name == "njit" for a in n.names)
-               for n in tree.body)  # space/'s njit: cache=True (space/ik.py)
+    return any(isinstance(n, ast.ImportFrom) and n.module in ("ik", "space.ik", "nbjit", "space.nbjit") and any(a.name == "njit" for a in n.names)
+               for n in tree.body)  # space/'s njit: cache=True (space/nbjit.py, re-exported by space/ik.py)
 
 
 def test_every_cached_kernel_module_calls_fresh_before_its_first_kernel():

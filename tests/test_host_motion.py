@@ -129,10 +129,12 @@ def _live(rig: dict, seed: int = 4) -> tuple[Plant, Host, Runner]:
 
 def test_a_full_speed_move_runs_on_the_machine_without_saturating(dyn, rig_json, quiet):
     # with the even-step chatter T was 0.163 s and five drives saturated (load 1.0).
-    # The plan is chatter-bound: at its binding instant the trajectory needs 3 %
-    # of the ceiling, the budgeted chatter 77 % (the worst of 48 held sweeps).
-    # Measured 0.603 on this held-out clock draw (0.486 on the draw the worst
-    # phase came from: a min-jerk move holds its peak speed only briefly)
+    # The plan is chatter-bound (on the timer's budget, at its binding instant the
+    # trajectory needed 3 % of the ceiling, the budgeted chatter 77 %: the worst of
+    # 48 held sweeps).
+    # Measured 0.70 on this held-out clock draw, T 0.156 s (the G474 locked to
+    # each drive's tick, host/fwsend.py; on the timer's budget T was 0.400 s
+    # and the load 0.603: a min-jerk move holds its peak speed only briefly)
     p = plan_move(dyn, RATE, FROM, TO, 1)
     plant, host, run = _live(rig_json)
     host.mode = Follow(p, p.T)
@@ -237,7 +239,7 @@ def test_a_fast_slider_stream_far_from_home_stays_inside_the_drive_ceiling(rig_j
     run.advance(t1 + 0.25 * len(jumps))
     while motion.filter.moving() and plant.t < t1 + 0.25 * len(jumps) + 3:  # the last jump, to rest
         run.advance(plant.t + 0.05)
-    assert 0.3 < plant.take_load().max() < TORQUE_SHARE  # measured 0.34 (held-out clock draw, the worst G474 phase)
+    assert 0.3 < plant.take_load().max() < TORQUE_SHARE  # measured 0.72 (held-out clock draw; 0.34 on the timer's budget, W 3.3× lower)
     assert np.abs(host.setpoint - cmd).max() < 0.05
 
 
@@ -259,3 +261,21 @@ def test_motion_hands_over_takes_over_and_refuses_a_move_while_moving(rig_json):
     plan = motion.move(host.setpoint, FROM, 1, run.next)
     run.advance(run.t + plan.T + 0.05)  # the move ends: the filter holds its end
     assert motion.plan is None and np.abs(host.setpoint - FROM).max() < 1e-9
+
+
+def test_a_settled_stream_filter_is_still_and_refreshes_no_budget(rig_json):
+    """Floating point stalled it ULPs short of its target (v ~1e-13): never "still", so the budget
+    was refreshed every REFRESH at rest (~125/s of host time after every stream)."""
+    b = StreamBudget(Dynamics(rig_json), RATE)
+    f = StreamFilter(b)
+    f.set([3, -2, 4, 1, 0, 2])
+    t = 0.0
+    while t < 3.0:
+        f.at(t)
+        t += 1 / RATE
+    calls, at = [], b.at
+    b.at = lambda pose: calls.append(1) or at(pose)
+    for _ in range(10 * RATE):
+        f.at(t)
+        t += 1 / RATE
+    assert not calls and np.array_equal(f.x, f.target) and not f.v.any()

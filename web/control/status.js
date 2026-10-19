@@ -4,7 +4,7 @@
 // simulated world's only where the real machine has nothing to say (rt).
 //
 // status(frame, {mode, goal, target, settle}) -> {text, say, detail, tone}
-//   mode: the page's mode (idle | script | stream | move | balance); goal: the
+//   mode: the page's mode (idle | script | stream | move | balance | catch); goal: the
 //   operator's target pose (stream, move); target: where the balancer keeps
 //   the ball (plate frame mm) and settle (mm: this close is balanced), both
 //   hello.balance.
@@ -47,7 +47,8 @@ export function status(f, { mode, goal = null, target, settle }) {
       say: 'streamed as written: 800 Hz crank angles to the drives' };
     return { text: 'done', tone: 'fine', detail: d, say: `${s.name} ended; the host holds its last pose` };
   }
-  if (mode === 'balance') {
+  if (mode === 'catch' && h.catch && h.catch.phase !== 'balancing') return { ...catching(h, f.sim), detail: d };
+  if (mode === 'balance' || mode === 'catch') {
     const ball = f.sim ? f.sim.ball : undefined; // undefined: a real machine (no world to ask)
     if (!h.est) return ball === null
       ? { text: 'no ball', tone: 'cool', detail: d, say: 'Place or Drop one (the simulated world’s hand)' }
@@ -68,6 +69,27 @@ export function status(f, { mode, goal = null, target, settle }) {
     say: 'the ghost shows the target; Go plans the smoothest move at the set speed' };
   return { text: 'tracking', tone: 'cool', detail: d,
     say: 'the host shapes the slider target into 800 Hz crank angles the drives can follow' };
+}
+
+// Catch before its hand-off (host/catch.py state): what the host plans. `own`:
+// the page's drop follower (catch/view.js) keeps out of it.
+const PLANS = { dock: 'meets the ball moving with it, then eases it to rest',
+  touch: 'meets it moving up: takes speed off the bounce', hold: 'drops away under it, then holds' };
+function catching(h, sim) {
+  const c = h.catch, n = c.caught ? ` (${c.caught} caught)` : '';
+  const v = c.est ? Math.hypot(...c.est.vel).toFixed(0) : null;
+  const next = c.events.find((e) => e.t > h.t) ?? c.events[c.events.length - 1];
+  switch (c.phase) {
+    case 'approaching': return { own: true, text: 'going home', tone: 'hot', say: `then up to the wait height${n}` };
+    case 'watching': return { own: true, text: 'watching', tone: 'hot',
+      say: `ball at ${v} mm/s: estimating its flight before it plans${n}` };
+    case 'planned': return { own: true, text: `${next.kind} planned`, tone: 'hot',
+      say: `${next.kind} in ${Math.max(0, 1e3 * (next.t - h.t)).toFixed(0)} ms at ${next.v.toFixed(0)} mm/s: `
+        + `${PLANS[next.kind] ?? ''}${n}` };
+    case 'seated': return { own: true, text: 'seated', tone: 'fine', say: `on the plate at rest: Balance takes it${n}` };
+    default: return { own: true, text: 'waiting', tone: 'cool', say: (sim && sim.ball === null
+      ? 'level at the wait height: Drop a ball (the Pitcher)' : 'level at the wait height, watching for a ball') + n };
+  }
 }
 
 // The timeline under the pose strip: a move's or a script's progress, else null.

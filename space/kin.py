@@ -1,5 +1,5 @@
 """Platform kinematics: pose -> every leg's joint vector and body transforms
-(the port of web/kin: math.js, leg.js, platform.js), vectorized over the six
+(the port of the former JS web/kin: math.js, leg.js, platform.js), vectorized over the six
 legs (and over a batch of poses where they start from one state).
 
 Pose = [x, y, z mm, roll, pitch, yaw deg] relative to zero (level plate,

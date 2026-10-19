@@ -4,17 +4,16 @@ at the first hit; under the operational error, space/drift.py's certificates.
 
 Same pairs and rules as check(), so the verdict is check()'s; the type is a
 label only: 'collision' for a contact, 'clearance' for a pair closer than
-the margin. With err ({dq, ball, ratio}: space/error.py slack's) the joint ranges
+the margin. With err ({dq, ball, ratio, rigid}: space/error.py slack's) the joint ranges
 shrink by dq, and a mesh pair must keep its clearance over the error ball,
 cheapest certificate first: its last distance less its motion since, its
 slab along the last axis, the pieces' bound, the slab along the convex hulls'
-own axis (space/nbscreen.py); then the meshes'
+own axis (space/nbscreen.py); then the fast wall's (below); then the meshes'
 distance with a slab along the closest points; where that fails, the
 triangle trees decide (space/nbtree.py; {need} in the stop: the distance it
-would take here); the fast wall's (below) come before the meshes.
-Every certificate is a lower bound on the pair's distance
+would take here). Every certificate is a lower bound on the pair's distance
 anywhere in the ball (space/nbfall.py: to second order, and past it by the
-ratio of the legs that carry the pair).
+ratio of the joints that carry the pair).
 
 A verdict, and the stop it reports (the first failing pair in pair order),
 is a function of the state and the error alone: the memory (distances, axes,
@@ -23,11 +22,14 @@ implies a fresh certificate that passes.
 
 fast (with err only): the bounds alone, no exact distance and no memory —
 the pieces' bound, the slab along the hulls' axis, then the trees (nbtree
-least; space/nbprobe.py). Its Gilbert runs longer (REFINE) than the screen's,
-so it can clear a pair the screen cannot (phase 2 on felix: 23 of 300 ray
-stops); the mesh test tries it on every pair the screen leaves, from the
-same broad phase (nbprobe.boxed), so a pose the fast test passes the mesh
-test passes by construction (the one wall's inner side: host/safety.py).
+least; space/nbprobe.py); before them all, a pair's two-joint clearance
+table (space/clearance.py: every cell its joints can reach over the ball
+clears its base). Its Gilbert runs longer (REFINE) than the screen's, so it
+can clear a pair the screen cannot (phase 2 on felix: 23 of 300 ray stops);
+the mesh test tries it on every pair the screen leaves, from the same broad
+phase (nbprobe.boxed), so a pose the fast test passes the mesh test passes
+by construction (the one wall's inner side: host/safety.py). It reads
+nothing remembered, so its verdict is the pose's by construction.
 """
 
 from __future__ import annotations
@@ -37,6 +39,7 @@ import numpy as np
 from . import collide, nbscreen
 from .bvh import Transforms
 from .collide import CLEAR
+from .cleartables import Tables
 from .drift import GILBERT, Drift
 from .nbprobe import boxed, first
 from .need import Later, finish
@@ -65,6 +68,7 @@ class Probe:
         self._out = np.empty(n, np.int64)  # the error ball's broad phase (both tests)
         self.c_whole, self.r_whole = self.drift.c_whole, self.drift.r_whole
         self._w = nbscreen.scratch()
+        self.tables = Tables.load(C)  # the two-joint clearance tables (space/clearance.py), a fast certificate
 
     def hit(self, n, R, t, state, tf, base):
         """Pair n's boolean narrow phase -> 'collision', 'clearance' (closer
@@ -130,7 +134,7 @@ class Probe:
               fast: bool = False):
         """The first violation at a pose state (the mounts bolted to the plate),
         or None: a joint past its table ({kind: 'joint', …}), else {type, kind,
-        a, b[, need]}. err: {dq, ball, ratio} (space/error.py slack: the IK at the
+        a, b[, need]}. err: {dq, ball, ratio, rigid} (space/error.py slack: the IK at the
         ball's states; their placement states are built only once the tables and
         the bolted mounts pass). later: a stop's need is left to finish()."""
         found = self._probe(state, margin, limits, err, fast)
@@ -154,7 +158,7 @@ class Probe:
         fixed = self.bolted_hit(margin)
         if fixed:
             return fixed
-        D = self.drift.at_ball(state, *C.placement.ball_states(err["ball"]), err["ratio"]) if err else None
+        D = self.drift.at_ball(state, *C.placement.ball_states(err["ball"]), err["ratio"], err["rigid"]) if err else None
         R, t = C.placed(state)
         among = self._among((limits is not None, partners))
         if D is not None:  # one broad phase for both tests (space/nbprobe.py), so the mesh test's pairs are the fast one's
@@ -164,7 +168,7 @@ class Probe:
                       among, self._out)
             cand = self._out[:n].copy()
             if fast:
-                return self._bounded(cand, margin, D)
+                return self._bounded(cand, margin, D, state.leg_q, err["dq"])
         else:
             cand = C.candidates(R, t, margin, among=among)
         tf = Transforms(R, t)
@@ -174,7 +178,7 @@ class Probe:
             nbscreen.far(order, C.I, C.K, R, t, self.c_whole, self.r_whole, self.seen_d, self.seen_R, self.seen_t, far)
             base = np.where(C.is_self[order], 0.0, margin)  # joint >= 0 pairs: tabled (err needs limits), not among
             keep = far < base + D.pad[C.I[order]] + D.pad[C.K[order]]
-            return self._screened(order[keep], base[keep], far[keep], R, t, state, tf, D, margin)
+            return self._screened(order[keep], base[keep], far[keep], R, t, state, tf, D, margin, err["dq"])
         if self.culprit in order:  # the pair that hit last first (a bisection keeps hitting it) ...
             found = self._test(self.culprit, R, t, state, tf, margin)
             if found:  # ... but the stop reported is the first in pair order, whatever came before
@@ -201,19 +205,20 @@ class Probe:
             self._meshed[key] = np.flatnonzero(~C.mount & ~tabled).astype(np.int64)
         return self._meshed[key]
 
-    def _first(self, order, margin, D) -> int:
+    def _first(self, order, margin, D, q, dq) -> int:
         """Index into order of the first pair no fast certificate clears at its base, or -1."""
         C = self.C
         if margin not in self._base:
             self._base[margin] = np.where(C.is_self, 0.0, margin)
         return first(np.ascontiguousarray(order, np.int64), C.I, C.K, self._base[margin], D.R, D.t, D.rr, D.pad,
-                     D.c_whole, D.r_whole, D.H, D.off, D.pc, D.pr, D.pn, *D.T, D.nodes, GILBERT)
+                     D.c_whole, D.r_whole, D.H, D.off, D.pc, D.pr, D.pn, *D.T, D.nodes, GILBERT, *self.tables.args,
+                     np.ascontiguousarray(q, float), np.ascontiguousarray(dq, float))
 
-    def _bounded(self, order, margin, D):
+    def _bounded(self, order, margin, D, q, dq):
         """The pairs by the bounds alone (fast, space/nbprobe.py): the first whose
         distance over the ball no lower bound puts at its base or more, or None."""
         C = self.C
-        j = self._first(order, margin, D)
+        j = self._first(order, margin, D, q, dq)
         base = self._base[margin]
         if j < 0:
             return None
@@ -221,7 +226,7 @@ class Probe:
         return {"type": "bound", "kind": kind, "a": C.names[i], "b": C.names[k],  # no certificate, not a contact
                 "need": float(base[order[j]])}
 
-    def _screened(self, order, base, far, R, t, state, tf, D, margin):
+    def _screened(self, order, base, far, R, t, state, tf, D, margin, dq):
         """probe's pair loop under the error ball: the culprit first, then pair
         order; the cheap certificates compiled (space/nbscreen.py), then the fast
         wall's (nbprobe.first) on what they leave, the meshes here.
@@ -233,21 +238,21 @@ class Probe:
         at = np.flatnonzero(order == self.culprit)
         if len(at):
             c = at[0]
-            found = self._scan(order[c:c + 1], base[c:c + 1], far[c:c + 1], R, t, state, tf, D, margin)
+            found = self._scan(order[c:c + 1], base[c:c + 1], far[c:c + 1], R, t, state, tf, D, margin, dq)
             if found:
-                earlier = self._scan(order[:c], base[:c], far[:c], R, t, state, tf, D, margin)
+                earlier = self._scan(order[:c], base[:c], far[:c], R, t, state, tf, D, margin, dq)
                 if earlier:
                     self.culprit = earlier[0]
                     return earlier[1]
                 return found[1]
             order, base, far = np.delete(order, c), np.delete(base, c), np.delete(far, c)
-        found = self._scan(order, base, far, R, t, state, tf, D, margin)
+        found = self._scan(order, base, far, R, t, state, tf, D, margin, dq)
         if found:
             self.culprit = found[0]
             return found[1]
         return None
 
-    def _scan(self, order, base, far, R, t, state, tf, D, margin):
+    def _scan(self, order, base, far, R, t, state, tf, D, margin, dq):
         """The first of these pairs that fails -> (pair, stop), or None."""
         order = np.ascontiguousarray(order, np.int64)
         more, at, C = np.empty(len(order)), 0, self.C
@@ -259,7 +264,7 @@ class Probe:
             n = int(order[at])
             # the fast wall's certificates before coal: they clear ~95 % of what the screen leaves (0.35 ms a
             # pair against coal's 0.7, and coal's near-parallel faces 12–100 ms); what they clear is clear
-            fresh = self._first(order[at:at + 1], margin, D) == 0
+            fresh = self._first(order[at:at + 1], margin, D, state.leg_q, dq) == 0
             found = self._mesh(n, R, t, state, tf, D, float(base[at]), float(more[at])) if fresh else None
             if found:
                 return n, found

@@ -14,7 +14,8 @@
   stopped, it is written to disk and a restarted server goes on from it
   (host/snapshot.py: same code and assets only, else a cold build); every page sees the same machine (a session whose thread died
   is replaced by the next page).
-  In: the session's commands; out: hello (with `you`, this page's id), frame,
+  In: the session's commands; out: warming (the build's steps, to a page
+  waiting for its hello that asked, /ws?progress=1: host/warming.py), hello (with `you`, this page's id), frame,
   error, and to the page that sent a command only, refused or planned
   (host/live.py routes them with `to`). Only this
   computer's pages are served (Host and Origin checked: a web page
@@ -36,19 +37,20 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
-import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from aiohttp import WSCloseCode, WSMsgType, web
 
-from . import gzipped, inspect, place, qos, report, simulate, snapshot
+from . import gzipped, inspect, place, qos, simulate, snapshot
 from .live import Live
+from .warming import Warming
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 RUNS = ROOT / "design" / "out" / "runs"
 LOCAL = {"127.0.0.1", "localhost", "::1"}  # names this computer's pages reach the server by
+HEARTBEAT = 10.0  # s between pings to a page; one unanswered for half that drops it (gone silently: WiFi, sleep)
 BACKLOG = 6144  # bytes queued to a page past which it skips frames: ~7 deflated Balance frames (docs/architecture.md)
 
 
@@ -70,6 +72,8 @@ class Session:
         self.ids = 0
         self.tasks: set[asyncio.Task] = set()  # sends in flight (a task nobody holds may be collected)
         self.down = False  # the server is shutting down: no session starts any more
+        # the pages waiting for their hello, told the build's steps
+        self.warming = Warming(lambda ws, text: self._spawn(self._send(ws, text)))
 
     def _emit(self, loop: asyncio.AbstractEventLoop):
         def emit(msg: dict) -> None:  # from the session thread
@@ -107,14 +111,20 @@ class Session:
             except ConnectionError:
                 pass  # the page left: its handler cleans up
 
-    async def join(self, ws: web.WebSocketResponse, transport: asyncio.Transport | None) -> int:
-        async with self.lock:
-            await self._ready()
-            self.live.gate.watch(True)
-            self.ids += 1
-            me = self.ids
-            self.pages[ws] = (me, transport)
-            still = self.live.still if self.live.gate.paused else None  # the machine as it stands (no frames until Resume)
+    async def join(self, ws: web.WebSocketResponse, transport: asyncio.Transport | None, told: bool = False) -> int:
+        """told: the page is told the build's steps while it waits (host/warming.py)."""
+        if told:
+            self.warming.wait(ws)
+        try:
+            async with self.lock:
+                await self._ready()
+                self.live.gate.watch(True)
+                self.ids += 1
+                me = self.ids
+                self.pages[ws] = (me, transport)
+                still = self.live.still if self.live.gate.paused else None  # the machine as it stands (no frames until Resume)
+        finally:
+            self.warming.joined(ws)
         await ws.send_str(json.dumps({**self.live.hello(), "you": me}))
         if still is not None:
             await ws.send_str(json.dumps(still))
@@ -131,37 +141,14 @@ class Session:
         if self.down:
             raise RuntimeError("the server is shutting down")
         if self.live is None:
-            live = await loop.run_in_executor(None, self._build, self._emit(loop))  # seconds: the server may go meanwhile
+            live = await loop.run_in_executor(  # seconds (host/warming.py): the server may go meanwhile
+                None, self.warming.build, self.keep, self._emit(loop), loop)
             if self.down:  # shut down while it was built: never started
                 await _stopped(live)  # its certifier (no thread yet)
                 raise RuntimeError("the server is shutting down")
             self.live = live
             self.live.gate.watch(False)  # built unwatched: join opens it
             self.live.start()
-
-    def _build(self, emit) -> Live:
-        """The session: as it was kept (host/snapshot.py), else cold. Ways out off its thread (host/certify.py)."""
-        rig = json.loads((WEB / "assets" / "rig.json").read_text())
-        report.warm(rig)  # the frames' IK kernels load here, off the session thread
-        live, h = None, snapshot.head(self.keep) if self.keep is not None else None
-        if h is not None:
-            try:
-                live = Live(rig, emit, ball=h["ball"], powered=h["on"], background=True)
-                snapshot.restore(live, self.keep)
-                live.keep = self.keep
-                if live.gate.paused:
-                    live.still = live._frame()  # what a page joining is shown
-                print(f"live session restored at t {live.plant.t:.3f} s (kept {time.time() - h['saved']:.0f} s ago)",
-                      flush=True)
-                return live
-            except Exception as e:  # noqa: BLE001 — not restorable: cold, as before
-                print(f"live snapshot not restored ({type(e).__name__}: {e}): cold boot", flush=True)
-                snapshot.discard(self.keep)
-                if live is not None:
-                    live.stop()  # its motion space's sessions (no thread yet)
-        live = Live(rig, emit, background=True)
-        live.keep = self.keep
-        return live
 
     async def prewarm(self) -> None:
         """At server start: the session built before the first page asks for it."""
@@ -228,11 +215,11 @@ async def socket(request: web.Request) -> web.WebSocketResponse:
     session = request.app[SESSION]
     if why := _local(request):
         raise web.HTTPForbidden(text=f"/ws: {why}")
-    ws = web.WebSocketResponse()  # no heartbeat: pongs go unread while join builds a session (seconds)
+    ws = web.WebSocketResponse(heartbeat=HEARTBEAT)  # a pong is read even while join builds (aiohttp ≥ 3.10)
     await ws.prepare(request)
     try:
         try:
-            me = await session.join(ws, request.transport)
+            me = await session.join(ws, request.transport, told=request.query.get("progress") == "1")
         except Exception as e:  # noqa: BLE001 — the page is told why there is no session
             if not ws.closed:  # a page gone meanwhile hears nothing
                 await ws.send_str(json.dumps({"type": "error", "message": f"no live session: {e}", "fatal": True}))

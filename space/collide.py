@@ -76,7 +76,7 @@ class Collider:
     def __init__(self, scene: Scene, zone: dict = ZONE, cache: BVHs | None = None):
         """cache: BVHs shared by the colliders of design variants (a BVH is
         8 ms per part: 2.1 s of the twin's 3.3 s build)."""
-        rig, self.rig, self.zone = scene.rig, scene.rig, zone
+        rig, self.rig, self.zone, self.catalog = scene.rig, scene.rig, zone, scene.catalog
         rest = scene.rest or {}
         classify, place = classifier(rig), Placement(rig)
         self.placement = place

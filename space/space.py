@@ -101,7 +101,7 @@ class Space:
                 and np.array_equal(s[0][1], now[1]) and np.array_equal(s[0][0], now[0]))
 
     def _probe(self, k, meshes=True):
-        err = {"dq": k["dq"], "ball": k["ball"], "ratio": k["ratio"]} if k.get("dq") is not None else None
+        err = {n: k[n] for n in ("dq", "ball", "ratio", "rigid")} if k.get("dq") is not None else None
         return self.prober.probe(k["st"], self.margin, self.limits, err, later=True, fast=meshes == FAST)
 
     def check(self, P, pose, meshes: bool = True) -> dict:
@@ -227,16 +227,16 @@ class Space:
         self._mark(P, meshes)
         return {"pose": at(end), "u": end, "stop": kstop}
 
-    def path(self, P, poses):
+    def path(self, P, poses, meshes: bool = True):
         """The polyline from P's pose through `poses`, walked segment by
-        segment (a generator) -> {pose, index, u, stop}: the last feasible pose,
-        on segment `index` at u of its way. P ends at that pose."""
+        segment (a generator; meshes as walk's) -> {pose, index, u, stop}: the
+        last feasible pose, on segment `index` at u of its way. P ends at that pose."""
         poses = np.asarray(poses, float)
         if not len(poses):
             raise ValueError("path: no poses")
         last, index = {"pose": P.last(), "u": 0.0, "stop": None}, 0
         while index < len(poses):
-            last = yield from self.walk(P, poses[index])
+            last = yield from self.walk(P, poses[index], meshes=meshes)
             if last["stop"]:
                 break
             index += 1
@@ -283,5 +283,5 @@ class Space:
     def segment(self, P, to, step=None, meshes: bool = True) -> dict:
         return run(self.walk(P, to, step, meshes))
 
-    def certify(self, P, poses) -> dict:
-        return run(self.path(P, poses))
+    def certify(self, P, poses, meshes: bool = True) -> dict:
+        return run(self.path(P, poses, meshes))

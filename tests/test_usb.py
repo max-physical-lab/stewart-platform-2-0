@@ -62,7 +62,7 @@ def test_the_runner_over_the_link_delays_both_ways_and_without_it_is_as_before()
             ages.append(t - run.host.enc.t)
             return q
         run.host.tick = ticked
-        m.send = lambda q: (got.append(p.t - made[id(q)][0]), send(q))
+        m.send = lambda q, tag=None: (got.append(p.t - made[id(q)][0]), send(q, tag))
         run.advance(1.0)
         lag = np.array(got)
         out[linked] = lag, run.host.enc.t, np.array(ages)

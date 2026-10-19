@@ -46,15 +46,20 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 PATH = ROOT / "design" / "out" / "live" / "snapshot.pkl"
-SOURCES = ("host", "balance", "space", "twin")
+SOURCES = ("host", "balance", "space", "twin", "catching")
 ASSETS = ("stewart.xml", "rig.json", "servo.json", "motion_space.json", "joint_limits.json", "meshes")
 # Live's own attributes that are not state: the restarted session's
 EXTERNAL = ("rig", "_out", "inbox", "safety", "certifier", "later", "_stop", "thread", "gate", "still", "keep", "fatal")
 SMALL = 200_000  # model arrays up to this many elements are fingerprinted by value (meshes: by the assets' hash)
 # model arrays the session changes as it runs (balance/ball.py park, unpark: the ball's weight and
-# contact; balance/gate.py: the pairs it shuts): state, written with the model's reference; any other
-# change makes the fingerprint miss (cold)
-MUTABLE = ("geom_contype", "geom_conaffinity", "body_contype", "body_conaffinity", "body_gravcomp", "pair_margin")
+# contact; balance/gate.py: the pairs it shuts; balance/external.py: the weight's body and what
+# mj_setConst derives from it, the base's acceleration as gravity; balance/hit.py: the ball's contact spring): state,
+# written with the model's reference; any other change makes the fingerprint miss (cold)
+MUTABLE = ("geom_contype", "geom_conaffinity", "body_contype", "body_conaffinity", "body_gravcomp", "pair_margin",
+           "body_mass", "body_ipos", "body_inertia", "body_subtreemass", "geom_pos", "geom_size", "geom_rbound",
+           "geom_aabb", "geom_group", "body_sameframe", "geom_sameframe", "body_invweight0", "dof_invweight0", "dof_M0",
+           "cam_poscom0", "light_poscom0", "opt.gravity", "stat.meaninertia", "stat.meanmass", "stat.meansize",
+           "geom_solref")
 _sig: str | None = None
 
 
@@ -84,8 +89,23 @@ def fingerprint(m: mujoco.MjModel) -> str:
             h.update(f"{name}{a.shape}{a.dtype}".encode())
             if a.size <= SMALL and name not in MUTABLE:
                 h.update(np.ascontiguousarray(a).tobytes())
-    h.update(repr([(k, getattr(m.opt, k)) for k in dir(m.opt) if not k.startswith("_")]).encode())
+    h.update(repr([(k, getattr(m.opt, k)) for k in dir(m.opt) if not k.startswith("_") and f"opt.{k}" not in MUTABLE]
+                  ).encode())
     return h.hexdigest()
+
+
+def _get(m: mujoco.MjModel, name: str):
+    """A MUTABLE field's value (a copy): a model array, an option's, a statistic's."""
+    part, _, key = name.rpartition(".")
+    return np.array(getattr(getattr(m, part) if part else m, key))
+
+
+def _put(m: mujoco.MjModel, name: str, v) -> None:
+    part, _, key = name.rpartition(".")
+    if part == "stat":
+        setattr(m.stat, key, float(v))
+    else:
+        getattr(getattr(m, part) if part else m, key)[...] = v
 
 
 def _arrays(d: mujoco.MjData) -> dict:
@@ -118,7 +138,7 @@ class _Writer(cloudpickle.Pickler):
             if id(obj) not in self.models:
                 self.models[id(obj)] = fingerprint(obj)
             fp = self.models[id(obj)]
-            return ("model", fp, {k: getattr(obj, k).copy() for k in MUTABLE})
+            return ("model", fp, {k: _get(obj, k) for k in MUTABLE})
         return None
 
     def reducer_override(self, obj):
@@ -142,7 +162,7 @@ class _Reader(pickle.Unpickler):
                 raise ValueError("a model of the snapshot is not this session's (another build?)")
             m = self.models[fp]
             for k, v in mutable.items():
-                getattr(m, k)[...] = v
+                _put(m, k, v)
             return m
         return self.external[pid]
 

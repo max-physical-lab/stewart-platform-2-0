@@ -30,15 +30,16 @@ export const buttons = (...bs) => el('div', { class: 'buttons' }, ...bs);
 // emptied or invalid box falls back to the value in effect. band({lo, hi},
 // soft) | band(null): the wall the value stays inside (band.js: clamped while
 // dragging or typing, the track painted: hatched past it, amber near it);
-// stale(on): the band shown is for another target (dimmed until a new one).
+// stale(on): the band shown is for another target (dimmed until a new one, and
+// not clamped to: the walk stops at the wall instead).
 // span(min, max): the track's ends anew (the value clamped into them).
 export function slider({ label, unit, min, max, step, value = 0, onInput, onChange }) {
   const range = el('input', { type: 'range', min, max, step, value });
   const num = el('input', { type: 'number', min, max, step, value, title: unit });
-  let cur = +value, wall = null, soft = 0; // the value in effect; its band and soft zone
+  let cur = +value, wall = null, soft = 0, old = false; // the value in effect; its band, soft zone, stale
   const set = (x) => { cur = x; range.value = x; num.value = x; };
   const take = (x) => { // a value the user asked for, kept inside the wall
-    const y = clamp(x, wall);
+    const y = clamp(x, old ? null : wall);
     if (y !== x) { range.value = y; num.value = y; }
     cur = y;
     onInput(cur);
@@ -56,6 +57,7 @@ export function slider({ label, unit, min, max, step, value = 0, onInput, onChan
     band(b, s = 0) {
       wall = b;
       soft = s;
+      old = false;
       range.classList.toggle('banded', !!b);
       range.classList.remove('stale');
       if (b) range.style.setProperty('--band-bg', background(b, min, max, soft));
@@ -68,7 +70,7 @@ export function slider({ label, unit, min, max, step, value = 0, onInput, onChan
       set(Math.min(hi, Math.max(lo, cur)));
       if (wall) range.style.setProperty('--band-bg', background(wall, min, max, soft));
     },
-    stale: (on) => range.classList.toggle('stale', on && !!wall) };
+    stale(on) { old = on; range.classList.toggle('stale', on && !!wall); } };
 }
 
 export function select(label, options, value, onchange) {

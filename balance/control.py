@@ -117,12 +117,16 @@ class Balancer:
         self.K = gains(spec)
         self.r = np.asarray(spec.target, float)
         self.c = np.asarray(pivot_mm, float)
-        self.a = np.zeros(2)  # mm/s², the acceleration the streamed tilt gives
-        self.ie = np.zeros(2)  # mm·s, ∫(p − r)
         self.a_cap = G_MM / (1 + k) * np.sin(spec.tilt_max * DEG)
         self.w_cap = G_MM / (1 + k) * spec.slew * DEG  # at small tilts
+        self.reset()
+
+    def reset(self, t: float | None = None) -> None:
+        """Level, at rest, nothing integrated, its clock at t (None: from its next call)."""
+        self.a = np.zeros(2)  # mm/s², the acceleration the streamed tilt gives
+        self.ie = np.zeros(2)  # mm·s, ∫(p − r)
         self.w = np.zeros(2)  # mm/s³, the rate a changes at (∝ θ̇)
-        self.t = None
+        self.t = t
 
     def __call__(self, t: float, est: dict) -> np.ndarray:
         dt = 0.0 if self.t is None else t - self.t

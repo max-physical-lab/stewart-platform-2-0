@@ -117,3 +117,16 @@ def test_the_host_reads_frames_with_its_belief_of_the_plate():
     # well under the filter's 0.5 mm
     a, b = check("golf", "command", duration=1.0), check("golf", "encoders", duration=1.0)
     assert max(a["frame_rms"]) < 0.12 and max(b["frame_rms"]) < 0.12
+
+
+def test_a_weight_and_where_it_stood_hide_nothing_else():
+    p = Plant("golf")
+    s = Sensor(p)
+    p.place_ball((60, 0))
+    p.ext.weight(p.m, 0.5, (0.0, 0.0))  # at the center: not between the camera and the ball at 60 mm
+    p._forward()
+    assert s.sight.visible(p.d, p.ball_state()["world"])
+    p.ext.weight(p.m, 0.0)  # lifted: its geometry stays where it stood, out of the rays (group 3)
+    p.place_ball((0, 0))
+    p._forward()
+    assert s.sight.visible(p.d, p.ball_state()["world"])

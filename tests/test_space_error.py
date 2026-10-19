@@ -58,7 +58,7 @@ def at_base(tw, base):
     assert m.segment(P, base, meshes=False)["stop"] is None, base
     s = slack(P, ERR)
     st = C.placement.pose_state(P.solve(P.last()))
-    return P, st, s["ball"], tw["drift"].at(st, [C.placement.pose_state(r) for r in s["ball"]], s["ratio"])
+    return P, st, s["ball"], tw["drift"].at(st, [C.placement.pose_state(r) for r in s["ball"]], s["ratio"], s["rigid"])
 
 
 @pytest.fixture(scope="module")

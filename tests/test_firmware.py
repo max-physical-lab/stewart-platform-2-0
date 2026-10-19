@@ -216,11 +216,12 @@ def test_over_three_can_buses_it_boots_drives_and_loads_each_bus_46_percent():
     t0, used, seen = p.t, [b.bits for b in fw.bus], _wiretap(fw)
     run.advance(p.t + 2.0)
     load = [(b.bits - u) / (p.t - t0) for b, u in zip(fw.bus, used)]
-    assert np.allclose(load, 0.46, atol=0.02)  # F5 800 Hz + reads 100 Hz, two drives (controller-g474.md §3)
+    assert np.allclose(load, 0.46, atol=0.02)  # F5 4 of 5 ticks (804 Hz) + reads 100 Hz, two drives (§3)
     for log in seen:  # each read its own frame: a 2-byte request, answered by 0x31 (8 bytes) or a flag (3)
         rate = {n: sum(1 for _, k in log if k == n) / (p.t - t0) for n in (2, 3)}
         assert rate[2] == pytest.approx(200, rel=0.03) and rate[3] == pytest.approx(200 / 3, rel=0.05)
     assert not any(dv.dropped for dv in p.drives)  # 900 frames/s against a tick of 1005: no backlog, no loss (C1)
+    assert fw.locked().all() and fw.skips.sum() == 0  # each drive on its own tick, learned while off (host/fwsend.py)
     assert np.abs(p.pose()).max() < 0.05 and np.isnan(fw.asked).sum() >= 4  # home; requests answered
     z = p.pose()[2]
     run.machine.power("release")

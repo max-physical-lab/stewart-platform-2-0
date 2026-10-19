@@ -48,6 +48,9 @@ def _cap(d: np.ndarray, cap, s_max: float = 1.0) -> float:
         return float(min(s_max, np.min(np.where(d > 0, cap / d, np.inf))))
 
 
+SNAP = 1e-4  # mm, deg: closer than this and slower than moving(): at the target
+
+
 class StreamFilter:
     def __init__(self, budget: StreamBudget, start=None, omega: float = OMEGA):
         self.budget, self.omega = budget, omega
@@ -93,6 +96,8 @@ class StreamFilter:
             v = self.v + _cap(self.local.peak(a), room) * a * dt
         self.v = v
         self.x = self.x + self.v * dt
+        if not self.moving() and np.abs(self.target - self.x).max() < SNAP:  # arrived: exactly, so still
+            self.x, self.v = self.target.copy(), np.zeros(6)  # (it stalled ULPs short, the budget refreshed 125/s)
         return self.x.copy()
 
     def set(self, pose) -> None:

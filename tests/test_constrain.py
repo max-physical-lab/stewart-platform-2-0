@@ -1,7 +1,7 @@
 """The MuJoCo model carries the motion space's limits (twin/constrain.py, run
 by `npm run space`): the swept joint ranges, the crank envelope as each
 servo's ctrlrange and the signature of the motion space they come from;
-and in the simulation the R1 stop holds where web/kin's IK would pass it.
+and in the simulation the R1 stop holds where the platform's IK would pass it.
 """
 
 import math
@@ -67,18 +67,18 @@ def test_servo_ctrlrange_is_the_crank_envelope(model, motion_space_json):
         assert c["min"] < 0 < c["max"]  # home inside
 
 
-def test_feasible_poses_touch_no_limit(model, web_ik):
-    sols = web_ik([[0, 0, -18, 0, 0, 0], [0, 0, 0, 15, 0, 0], [0, 0, 0, -9, 0, 0], [12, -8, 10, 6, -5, 15]])["solved"]
+def test_feasible_poses_touch_no_limit(model, platform_ik):
+    sols = platform_ik([[0, 0, -18, 0, 0, 0], [0, 0, 0, 15, 0, 0], [0, 0, 0, -9, 0, 0], [12, -8, 10, 6, -5, 15]])["solved"]
     for sol in sols:
         assert sol["ok"]
         d = settle(model, sol["crankDeg"])
         assert not limited(model, d), sol["pose"]
 
 
-def test_r1_stop_holds_past_the_limit(model, web_ik, joint_limits_json):
+def test_r1_stop_holds_past_the_limit(model, platform_ik, joint_limits_json):
     """roll 20° closes kinematically but takes legs 3 and 4 past R1 (25.66°):
     driven there, the joints stop at their range."""
-    [sol] = web_ik([[0, 0, 0, 20, 0, 0]])["solved"]
+    [sol] = platform_ik([[0, 0, 0, 20, 0, 0]])["solved"]
     assert sol["ok"]
     past = {f"R1{leg}" for leg, q in enumerate(sol["q"])
             if (row := joint_limits_json["table"][leg][2])

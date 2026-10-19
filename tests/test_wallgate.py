@@ -60,3 +60,50 @@ def test_ranges_hold_the_pose_and_stop_at_the_wall(gate):
     lo, hi = np.array(r["lo"]), np.array(r["hi"])
     assert (lo < np.array(HOME)).all() and (np.array(HOME) < hi).all()
     assert r["why"]["lo"][3] and r["us"] > 0  # roll stops at something named
+
+
+class _Pipe:
+    """The parent's end of a child that never reads (building its engine, or deep in a walk)."""
+
+    def __init__(self):
+        self.written, self.replies = [], []
+
+    def send(self, msg):
+        self.written.append(msg)
+
+    def poll(self):
+        return bool(self.replies)
+
+    def recv(self):
+        return self.replies.pop(0)
+
+
+class _Alive:
+    def is_alive(self):
+        return True
+
+
+def test_a_slider_never_blocks_on_a_child_that_does_not_read():
+    """One message in the pipe at most (its buffer filled in ~1.6 s at 60 Hz and the session's
+    send blocked): the rest wait in the outbox, only the latest target and ranges request kept."""
+    g = WallGate(background=False)
+    g.background, g.proc, g.conn = True, _Alive(), (pipe := _Pipe())
+    g.start(HOME)
+    slow = 0.0
+    for k in range(1000):
+        t0 = time.perf_counter()
+        g.stream([k, 0, 32, 0, 0, 0])
+        g.ranges("a", [k, 0, 32, 0, 0, 0])
+        slow = max(slow, time.perf_counter() - t0)
+    assert slow < 1e-3 and [m[0] for m in pipe.written] == ["start"]
+    assert [m[0] for m in g.outbox] == ["stream", "ranges"] and g.outbox[0][2] == [999, 0, 32, 0, 0, 0]
+    pipe.replies.append(("read",))  # the child read the start: the latest target goes next, then the ranges
+    assert g.poll() == [] and pipe.written[-1][:3] == ("stream", g.gen, [999, 0, 32, 0, 0, 0])
+    assert pipe.written[-1][3] == g.sent and g.walking
+    pipe.replies.append(("read",))
+    g.poll()
+    assert pipe.written[-1][:2] == ("ranges", "a") and pipe.written[-1][2][0] == 999 and not g.outbox
+    g.start(HOME)  # a new stream while one message is in the pipe: queued, a target before it dropped
+    g.stream([1, 0, 32, 0, 0, 0])
+    g.start(HOME)
+    assert [m[0] for m in g.outbox] == ["start"] and len(pipe.written) == 3

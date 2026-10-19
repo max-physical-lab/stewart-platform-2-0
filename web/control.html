@@ -13,9 +13,7 @@
 <link rel="stylesheet" href="./look/topbar.css">
 <link rel="stylesheet" href="./look/panes.css">
 <link rel="stylesheet" href="./look/phone.css">
-<style>
-  #loading { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); font: var(--text-data) var(--font-mono); }
-</style>
+<link rel="stylesheet" href="./look/loading.css">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -24,7 +22,13 @@
 </script>
 </head>
 <body>
-<div id="loading">loading…</div>
+<div id="loading" role="progressbar" aria-label="loading the control page" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <h1>Stewart Control · loading</h1>
+  <div class="ld-bar"><i></i></div>
+  <div class="ld-now">page code</div>
+  <ol class="ld-stages"></ol>
+</div>
+<script type="module" src="./control/loader.js"></script><!-- first: it draws while the page's code downloads -->
 <script type="module" src="./control/main.js"></script>
 </body>
 </html>

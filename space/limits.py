@@ -225,19 +225,24 @@ class Limits:
             return row["max"]
         return None
 
-    def first(self, leg_q, partners: bool = True, slack=None):
-        """violations()[0], or None: the scan compiled (_any), the stop built by violations."""
+    def _clear(self, leg_q, partners, slack) -> bool:
+        """Nothing for violations to find, by the compiled scan (_any)? False off
+        the tables' shape or at a non-finite joint: violations' loop then decides."""
         q = np.ascontiguousarray(leg_q, float)
         sl = np.ascontiguousarray(slack, float) if slack is not None else q
         if q.shape != self._rows.shape[1:3] or sl.shape != q.shape or not np.isfinite(q).all():
-            return next(iter(self.violations(leg_q, partners, slack)), None)  # off the tables' shape: as it was
-        if not _any(q, sl, slack is not None, self._rows, bool(partners and self.extra)):
-            return None
-        return self.violations(leg_q, partners, slack)[0]
+            return False
+        return not _any(q, sl, slack is not None, self._rows, bool(partners and self.extra))
+
+    def first(self, leg_q, partners: bool = True, slack=None):
+        """violations()[0], or None: the scan compiled (_clear), the stop built by violations."""
+        return None if self._clear(leg_q, partners, slack) else next(iter(self.violations(leg_q, partners, slack)), None)
 
     def violations(self, leg_q, partners: bool = True, slack=None) -> list:
         """Every joint past its range (or its partners'), each range shrunk by
         slack[leg][joint] rad (the operational error) -> [{kind: 'joint', …}]."""
+        if self._clear(leg_q, partners, slack):
+            return []  # the usual answer, without the loop below
         out = []
         for leg, q in enumerate(np.asarray(leg_q, float)):
             for j, x in enumerate(q):

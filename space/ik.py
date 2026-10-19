@@ -1,6 +1,7 @@
 """The legs' closed-form IK and forward chain as compiled scalar kernels
-(numba): web/kin/leg.js line by line, so a solve costs microseconds, not
-numpy's per-call overhead (~150 small array operations: ~0.9 ms).
+(numba): the former web/kin/leg.js line by line (deleted with the
+browser's IK), so a solve costs microseconds, not numpy's per-call
+overhead (~150 small array operations: ~0.9 ms).
 
 Arrays per leg (space/kin.Legs builds them): P, W 6×3 joint points and unit
 axes (A Rc R1 Rr R2 R3), lower, upper, d0 (rod direction at zero), pivot,
@@ -12,16 +13,11 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from numba import njit as _njit
 from source.jitcache import fresh
 
+from .nbjit import njit  # noqa: F401 — the kernels' modules import it from here
+
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
-
-
-def njit(**kw):
-    """Compiled once, cached; float division as numpy (inf/nan, as JS), not raising; without
-    the GIL (only these kernels: coal's queries hold it, so parallel walks take processes)."""
-    return _njit(cache=True, error_model="numpy", nogil=True, **kw)
 
 POS_TOL, ROT_TOL, G2_TOL = 1e-6, 1e-5, 1e-9  # mm, rad: closure (PK2 near a lock leaves ~3e-6 rad); PK2's g2 ≥ −G2_TOL
 
@@ -201,7 +197,7 @@ def solve_leg(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, 
     a, b = _dot(u, e1), _dot(u, e2)
     h = math.hypot(a, b)
     k = (_dot(u, u) + c * c - rod * rod) / (2 * c)
-    res[0] = h - abs(k)
+    res[0] = (h * h - k * k) / (2 * h) if h > 0 else -math.inf  # space/reach.py's: h − |k| where it is 0, no kink
     if not abs(k) <= h:
         return False, 0, False
     base, d = math.atan2(b, a), math.acos(k / h)
