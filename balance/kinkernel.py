@@ -25,6 +25,7 @@ If numpy or its BLAS changes how it sums, tests/test_kin_kernel.py turns red.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
 import numpy as np
 from llvmlite import ir
@@ -46,13 +47,16 @@ def njit(*sig):
 
 
 @intrinsic
-def _fma(typingctx, a, b, c):
-    """a·b + c rounded once (llvm.fma: the fmadd BLAS's dgemm and numpy's einsum issue)."""
+def _fma_intrinsic(typingctx, a, b, c):
     def codegen(context, builder, signature, args):
         f64 = ir.DoubleType()
-        fma = builder.module.declare_intrinsic("llvm.fma", [f64], ir.FunctionType(f64, [f64, f64, f64]))
-        return builder.call(fma, args)
+        llvm_fma = builder.module.declare_intrinsic("llvm.fma", [f64], ir.FunctionType(f64, [f64, f64, f64]))
+        return builder.call(llvm_fma, args)
     return types.float64(types.float64, types.float64, types.float64), codegen
+
+
+# a·b + c rounded once (llvm.fma: the fmadd BLAS's dgemm and numpy's einsum issue); numba drops the typingctx argument
+fma: Callable[[float, float, float], float] = _fma_intrinsic  # pyright: ignore[reportAssignmentType]
 
 
 # inputs are read-only types: a read-only array (catching/traj.py's, a frozen constant) is accepted as numpy accepted it
@@ -90,14 +94,14 @@ def _core(pose, center, K, cand, ok):
     for i in range(K.shape[0]):
         k = K[i]
         w0, w1, w2 = k[0], k[1], k[2]
-        u0 = ((_fma(w2, r02, _fma(w1, r01, w0 * r00)) + t0) - k[3])  # mount i at Tp·M_i: its upper center
-        u1 = ((_fma(w2, r12, _fma(w1, r11, w0 * r10)) + t1) - k[4])
-        u2 = ((_fma(w2, r22, _fma(w1, r21, w0 * r20)) + t2) - k[5])
-        a = _fma(u2, k[8], u0 * k[6]) + u1 * k[7]
-        b = _fma(u2, k[11], u0 * k[9]) + u1 * k[10]
+        u0 = ((fma(w2, r02, fma(w1, r01, w0 * r00)) + t0) - k[3])  # mount i at Tp·M_i: its upper center
+        u1 = ((fma(w2, r12, fma(w1, r11, w0 * r10)) + t1) - k[4])
+        u2 = ((fma(w2, r22, fma(w1, r21, w0 * r20)) + t2) - k[5])
+        a = fma(u2, k[8], u0 * k[6]) + u1 * k[7]
+        b = fma(u2, k[11], u0 * k[9]) + u1 * k[10]
         h = math.hypot(a, b)
         c, rod = k[12], k[13]
-        kk = ((_fma(u2, u2, u0 * u0) + u1 * u1 + c * c) - rod * rod) / (2 * c)
+        kk = ((fma(u2, u2, u0 * u0) + u1 * u1 + c * c) - rod * rod) / (2 * c)
         ok[i] = abs(kk) <= h
         v = kk / h
         v = -1.0 if v < -1.0 else (1.0 if v > 1.0 else v)  # np.clip (nan stays nan)

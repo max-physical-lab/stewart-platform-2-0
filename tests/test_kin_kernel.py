@@ -4,7 +4,6 @@ poses and encoder reads inside and far outside the workspace; and the three nump
 reproduces by hand, one by one (when one fails, numpy changed how it sums)."""
 
 import numpy as np
-import pytest
 
 from balance import kin, kinkernel
 from balance.kin import ZERO, CrankIK, pose_rotation, _wrap
@@ -120,6 +119,7 @@ def test_read_only_inputs_are_accepted_as_numpy_accepted_them(rig_json):
         a.flags.writeable = False
     assert _same(new.reach(frozen[0], frozen[1]), ref.reach(pose, q))
     assert _same(new.forward(frozen[1], frozen[2]), ref.forward(q, ZERO))
+    assert new._fk_J is not None
     new._fk_J.flags.writeable = False
     assert _same(new.forward(frozen[1], frozen[2]), ref.forward(q, ZERO))  # the chord on a frozen Jacobian
 
