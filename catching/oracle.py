@@ -50,6 +50,7 @@ MAX_TOUCHES = 8
 U_GRID = np.linspace(1.0, 0.1, 10)  # touch speeds, fractions of the cap there
 PICK = "fast"  # touch choice: the fastest u whose rebound docks; "slow": the one whose dock is slowest
 HOLD_STEP = 0.02  # s between the start times tried from rest
+STILL = 1e-9  # mm/s, mm/s²: at rest
 SETTLED_HOP = 2.5  # mm above a plate at rest when the flight is known: it lands within ~23 ms < LAG +
 # meet's t_min (24 ms): nothing to plan (a plate still moving down can chase it: not settled)
 
@@ -73,10 +74,11 @@ def starts(path: Path, t_last: float, rest: Path | None = None):
     skipped if that breaks a limit), holding still until each later time up to t_last."""
     yield path
     z, v, a = path.state
-    if v == 0 and a == 0:
+    if abs(v) < STILL and abs(a) < STILL:  # (a cut's state is its polynomial's: ~1e-13 at rest, not 0)
         rest = path
     else:
-        if rest is None:
+        if rest is None or rest.t <= path.t:  # one that ended before the cut is not ahead of it (taken, the
+            # plan started in the past: the host's setpoint jumped 2.6 mm in a tick)
             rest = copy.deepcopy(path)
             Tb = max(ramp_time(v, A_PLAN), 0.02)
             rest.to(rest.t + Tb, (z + v * Tb / 2, 0, 0))

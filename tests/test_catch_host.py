@@ -14,6 +14,7 @@ from catching import plan
 from catching.oracle import A_PLAN, Z_MIN, within
 from catching.stroke import free_fall
 from catching.traj import Path
+from host.catch import HAND_HOP
 from host.flight import Flight, FlightSpec
 
 ASSETS = __import__("pathlib").Path(__file__).resolve().parent.parent / "web" / "assets"
@@ -99,7 +100,7 @@ def test_the_host_catches_a_drop_and_hands_it_to_balance():
     from catching.trial import run
     m, _ = run({"xy": [20.0, -10.0], "height": 30.0, "v": [50.0, 0, 0]}, "golf", seed=1)
     assert not m["lost"] and m["handoff"] is not None and m["handoff"] <= 0.3
-    assert m["hop"] <= 3.0 and m["plan_acc_max"] <= 1.01 * A_PLAN and not m["tripped"]
+    assert m["hop"] < HAND_HOP and m["plan_acc_max"] <= 1.01 * A_PLAN and not m["tripped"] and m["jumps"] == 0
 
 
 def test_once_the_ball_is_gone_the_plate_waits_for_the_next():
@@ -109,13 +110,39 @@ def test_once_the_ball_is_gone_the_plate_waits_for_the_next():
     for n in (1, 2):
         p.place_ball([10.0, 0.0], 25.0)
         t0 = p.t
-        while len(catch.hand_offs) < n and p.t < t0 + 2.0:
+        tilt, step = runner.host.setpoint[3:5].copy(), 0.0
+        while (len(catch.hand_offs) < n or p.t < catch.hand_offs[-1] + 0.05) and p.t < t0 + 2.0:
             runner.step()
-        assert len(catch.hand_offs) == n
+            step, tilt = max(step, np.abs(runner.host.setpoint[3:5] - tilt).max()), runner.host.setpoint[3:5].copy()
+        assert len(catch.hand_offs) == n and step < 0.5  # deg per tick: Balance starts level, its clock now
         p.park_ball()  # taken away: Balance forgets it, levels the plate, Catch rises to wait again
         t0 = p.t
         while catch.handed is not None and p.t < t0 + 2.0:
             runner.step()
         runner.advance(p.t + catch.spec.rise + 0.1)
-        assert catch.state()["phase"] == "waiting" and catch.state()["caught"] == n
+        assert catch.state(p.t)["phase"] == "waiting" and catch.state(p.t)["caught"] == n
         assert abs(runner.host.setpoint[2] - catch.spec.z_wait) < 1e-6
+
+
+def test_replans_faster_than_they_take_effect_keep_the_setpoint_continuous():
+    """Frames 8.3 ms apart, plans in force 10 ms after theirs: a plan cut from a pending one takes
+    over when that one would have (gates stage 0 #7: the setpoint jumped 7 mm in a tick, 43 in 20 ms)."""
+    from dataclasses import replace
+    from balance.sensor import CameraSpec
+    from catching.machine import heave_cap
+    from catching.trial import WARMUP, setup
+    b = BALLS["pingpong"]
+    truth = replace(b, restitution=b.restitution + 0.048, mu=b.mu * 1.457, cd=b.cd * 0.86)
+    cam = CameraSpec(latency=0.0392, noise_px=0.94, noise_d_px=0.94)
+    p, runner, catch, _ = setup("pingpong", truth, cam, seed=7, level=(1.17, 0.967))
+    runner.advance(p.t + catch.spec.rise + WARMUP)
+    p.place_ball([38.44, 33.86], 39.04, [-137.3, 102.9, 0.0])
+    t0, z, steps, tilt = p.t, [], [], 0.0
+    while p.t < t0 + 1.0:
+        runner.step()
+        if not z or runner.host.setpoint[2] != z[-1]:
+            z.append(runner.host.setpoint[2])
+        tilt = max(tilt, np.abs(runner.host.setpoint[3:5]).max())
+    steps = np.abs(np.diff(z))
+    assert steps.max() <= 1.05 * float(heave_cap(np.array(z)).max()) / runner.host.rate + 0.05
+    assert catch.stats["plans"] > 5

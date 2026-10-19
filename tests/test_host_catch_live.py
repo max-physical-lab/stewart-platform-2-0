@@ -19,6 +19,9 @@ def _run(live: Live, seconds: float) -> dict:
 
 
 def test_catch_waits_catches_a_drop_hands_it_to_balance_and_waits_again(live):
+    live._apply({"type": "mode", "mode": "stream"})
+    live._apply({"type": "stream", "pose": [20, -10, 5, 0, 2, 0]})
+    _run(live, 0.6)  # off center, tilted: the way home ends ~1e-5 short of it
     live._apply({"type": "mode", "mode": "catch"})
     assert _run(live, 0.0)["host"]["catch"]["phase"] == "approaching"
     f = _run(live, 1.5)  # home, then up to the wait pose

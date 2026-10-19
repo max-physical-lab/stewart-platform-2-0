@@ -9,7 +9,9 @@ Each trial (catching/trial.py: the host alone sees the ball) draws, uniform:
 - the hidden level error, roll and pitch each within ±1.5°.
 
 Stages: 0 the DROP heights (10–40 mm), 1 a 0.1 m drop. A gate is a bound on
-every trial (or on the count of losses); `gates.json` keeps every trial.
+every trial (or on a count: losses, and trials that raised, which no stage
+allows); the machine's and the host's own (SAFETY) hold on lost trials too,
+the catch's only on the caught. `gates.json` keeps every trial.
 
     uv run python -m catching.gates [--stage 0 1] [-n 200] [--seed 0] [-j N] [-o design/out/catching]
 """
@@ -36,14 +38,17 @@ from host.catch import CatchSpec
 from .trial import run
 
 PLAN_MS = 1e3 * CatchSpec().plan_delay  # the trials take every plan to be in force this long after its frame
+SAFETY = {"plan_acc_max", "tick_us_p99", "plan_ms_max", "over23_ms", "jumps"}  # judged on every trial that ran
 STAGES = {0: {"height": DROP["height"]}, 1: {"height": (100.0, 100.0)}}
 # (metric, bound, what): every trial within the bound; "lost" bounds the count
 GATES = {
-    0: [("lost", 0, "掉落"), ("hop", 3.0, "hop mm"), ("land_v_rel", 120.0, "落定閉合 mm/s"),
+    0: [("errors", 0, "例外"), ("jumps", 0, "不連續計畫"), ("lost", 0, "掉落"), ("hop", 3.0, "hop mm"),
+        ("land_v_rel", 120.0, "落定閉合 mm/s"),
         ("plan_acc_max", 1.01 * 30000.0, "平台加速度 mm/s²"), ("handoff", 0.3, "交接 s"),
         ("tick_us_p99", 200.0, "Catch tick p99 µs"), ("plan_ms_max", PLAN_MS, "規劃 wall ms"),
         ("over23_ms", 100.0, "追隨誤差 > 23° ms")],
-    1: [("lost", 1, "掉落"), ("hop", 3.0, "hop mm"), ("touches", 2, "touch"), ("settle", 0.5, "settle s"),
+    1: [("errors", 0, "例外"), ("jumps", 0, "不連續計畫"), ("lost", 1, "掉落"), ("hop", 3.0, "hop mm"),
+        ("touches", 2, "touch"), ("settle", 0.5, "settle s"),
         ("plan_ms_max", PLAN_MS, "規劃 wall ms"), ("over23_ms", 100.0, "追隨誤差 > 23° ms")],
 }
 
@@ -69,18 +74,18 @@ def trial(job) -> dict:
         m, _ = run({"xy": c["xy"], "height": c["height"], "v": c["v"]}, c["ball"], truth, cam, seed=i,
                    level=tuple(c["level"]))
     except (ValueError, RuntimeError) as e:  # a failed trial is a failed gate, not a dead run
-        m = {"lost": True, "error": str(e)}
+        m = {"lost": True, "error": f"{type(e).__name__}: {e}"}
     return {"i": i, **c, **m}
 
 
 def judge(stage: int, trials: list[dict]) -> list[dict]:
     out = []
     for key, bound, what in GATES[stage]:
-        if key == "lost":
-            n = sum(bool(t["lost"]) for t in trials)
+        if key in ("lost", "errors"):
+            n = sum(bool(t["lost"] if key == "lost" else "error" in t) for t in trials)
             out.append({"gate": what, "key": key, "bound": bound, "value": n, "pass": n <= bound})
             continue
-        vals = [t.get(key) for t in trials if not t["lost"]]
+        vals = [t.get(key) for t in trials if "error" not in t and (key in SAFETY or not t["lost"])]
         missing = sum(v is None for v in vals)  # never settled, never handed off
         worst = max((v for v in vals if v is not None), default=None)
         p95 = float(np.percentile([v for v in vals if v is not None], 95)) if vals and missing < len(vals) else None
@@ -91,8 +96,8 @@ def judge(stage: int, trials: list[dict]) -> list[dict]:
 
 
 def show(g: dict) -> str:
-    if g["key"] == "lost":
-        return f"lost {g['value']}  {'PASS' if g['pass'] else 'FAIL'}"
+    if g["key"] in ("lost", "errors"):
+        return f"{g['key']} {g['value']}  {'PASS' if g['pass'] else 'FAIL'}"
     worst = "—" if g["value"] is None else f"{g['value']:.3f}"
     p95 = "—" if g["p95"] is None else f"{g['p95']:.3f}"
     return f"worst {worst}  p95 {p95}  {'PASS' if g['pass'] else 'FAIL'} ({g['fails']} fail)"

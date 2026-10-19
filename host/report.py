@@ -166,7 +166,7 @@ def frame(live) -> dict:
     if p.placed:
         j = p.m.joint("ball").qposadr[0]
         ball = {"pos": (p.d.qpos[j:j + 3] * 1e3).tolist(), "quat": p.d.qpos[j + 3:j + 7].tolist()}
-    catch = mode.state() if isinstance(mode, Catch) else None
+    catch = mode.state(h.t) if isinstance(mode, Catch) else None
     if isinstance(mode, Catch) and mode.handed is not None:
         mode = mode.balance  # Balance's own from the hand-off on
     if isinstance(mode, Balance) and (e := mode.est.state())["ok"]:

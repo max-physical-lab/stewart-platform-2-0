@@ -12,6 +12,10 @@ nearly all in the touch's look-ahead), this one milliseconds:
   search on the predicted rebound, its rest starts LOOK_STEP apart (the
   oracle's: HOLD_STEP). It only picks u; the next flight is planned in full
   once it is seen.
+- a rising plate keeps clear of the ball by what their closing speed covers
+  in STRIKE_T (the estimate's timing error): a ball that comes early meets a
+  plate at rest or going down, never one coming up at it (the oracle, sure of
+  the ball, plans tangent).
 
     replan(path, t, zb, vb, ball, events, rest=None, lag=LAG) -> None   (oracle.replan's contract)
 """
@@ -34,6 +38,8 @@ DT = 1e-3  # s: the flight's grid, the candidate contacts'
 SAMPLES = 24  # per candidate quintic (meet: 40)
 T_MIN, T_MAX = 0.02, 0.3  # s: a segment's duration (meet's)
 LOOK_STEP = 0.04  # s between the look-ahead's rest starts
+STRIKE_T = 0.03  # s: the arrival error a rising plate allows for (≈ 3σ: σ_vz ~50 mm/s over a 0.2 s flight, ~10 mm,
+# at ~1 m/s); planned tangent, a dock rising into a ball hopping 3–5 mm above struck it 61 mm up (gates, 2500 RPM)
 
 
 def vertical(z0: float, v0: float, ball, t: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -98,7 +104,8 @@ def _meet(t_s: float, start: tuple, t, zb, vb, fracs=None, lead: float = 0.0, ea
     c = quintics(T, start, (z1, v1, a1))
     tau = T[..., None] * np.linspace(0, 1, SAMPLES)
     z, v, acc = _horner(c, tau)
-    below = (np.interp(t_s + tau, t, zb) - z >= -1e-6).all(-1)
+    zt, vt = np.interp(t_s + tau, t, zb), np.interp(t_s + tau, t, vb)
+    below = (zt - z >= np.where(v > 0, (v - vt) * STRIKE_T, 0.0) - 1e-6).all(-1)
     peak = np.abs(acc).max(-1)
     ok = (below & (np.abs(v) <= heave_cap(z)).all(-1) & (peak <= A_PLAN) & (z.min(-1) >= Z_MIN)
           & (z1 >= Z_MIN) & (np.abs(v1) <= heave_cap(z1)))

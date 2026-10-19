@@ -14,7 +14,8 @@ Metrics (from the release on; mm, s):
 - touches, holds: the planned events executed; plans, failed (no feasible plan), replan wall
   time (max, ms) and the Catch tick's (p99, max µs; the host's budget is 0.2 ms);
 - landing: the first contact after the last flight the planner would plan
-  (above SETTLED_HOP, before the hand-off), its closing speed land_v_rel
+  (above SETTLED_HOP, before the hand-off; hops below Catch's HAND_HOP
+  that follow it die out under Balance and count in `hop`), its closing speed land_v_rel
   (mm/s) and peak force (N); docked: it came within −20…+30 ms of a planned dock;
 - hop: the largest gap after landing + 5 ms; settle: first contact until
   the gap stays < SEATED_MM (None: never); handoff: landing until Balance;
@@ -69,7 +70,8 @@ def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: Camer
         log.take()
         xy.append(p.ball_state()["pos"][:2] if p.placed else np.full(2, np.nan))
     return metrics(log, np.array(xy), catch, p, t0, control.target), {"log": log.array(), "xy": np.array(xy),
-                                                                       "events": catch.events, "t0": t0}
+                                                                       "events": catch.events, "past": list(catch.past),
+                                                                       "t0": t0}
 
 
 def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = CameraSpec(),
@@ -108,11 +110,12 @@ def metrics(log: Log, xy: np.ndarray, catch: Catch, p: Plant, t0: float, target)
     edge = p.m.geom("plate").size[0] * 1e3
     lost = bool(not np.isfinite(gap[-1]) or gap[-1] < -5 or np.hypot(*xy[-1]) > edge)
     handed = catch.hand_offs[0] if catch.hand_offs else None  # (a ball lost after it: Catch waits again)
+    events = [ev for _, evs in catch.past for ev in evs] + catch.events  # every catch's, re-arms included
     onset = np.flatnonzero((f[1:] > 0) & (f[:-1] == 0)) + 1
-    out = {"lost": lost, "touches": sum(ev["kind"] == "touch" for ev in catch.events),
-           "holds": sum(ev["kind"] == "hold" for ev in catch.events),
+    out = {"lost": lost, "touches": sum(ev["kind"] == "touch" for ev in events),
+           "holds": sum(ev["kind"] == "hold" for ev in events),
 
-           "plans": catch.stats["plans"], "failed": catch.stats["failed"],
+           "plans": catch.stats["plans"], "failed": catch.stats["failed"], "jumps": catch.stats["jumps"],
            "plan_ms_max": 1e3 * max(catch.stats["plan_s"], default=0.0),
            "tick_us_p99": 1e6 * float(np.percentile(catch.stats["tick_s"], 99)),
            "tick_us_max": 1e6 * max(catch.stats["tick_s"]),
@@ -131,11 +134,10 @@ def metrics(log: Log, xy: np.ndarray, catch: Catch, p: Plant, t0: float, target)
     v_plate = np.gradient(L[:, 1], t)
     held = t >= t[land] + 0.005
     unseated = np.flatnonzero(gap > SEATED_MM)
-    path = catch.path
-    ts = np.arange(path.segs[0].t0, path.t, 1e-3)
-    acc = np.array([path.at(x, 2) for x in ts]) if len(ts) else np.zeros(1)
+    acc = np.concatenate([np.zeros(1)] + [[path.at(x, 2) for x in np.arange(path.segs[0].t0, path.t, 1e-3)]
+                                          for path in [pa for pa, _ in catch.past] + [catch.path]])
     e = p.ball.restitution  # the true one
-    dock = [ev["t"] for ev in catch.events if ev["kind"] == "dock"]
+    dock = [ev["t"] for ev in events if ev["kind"] == "dock"]
     return {**out, "landing": float(t[land] - t0), "docked": any(-0.02 <= t[land] - d <= 0.03 for d in dock), "land_v_rel": float(v_plate[land - 1] - vz[land - 1]),
             "land_peak_N": float(f[(t >= t[land]) & (t < t[land] + 0.01)].max()),
             "hop": float(gap[held].max()) if held.any() else None,
