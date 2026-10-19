@@ -72,10 +72,9 @@ class ControlSpec:
     lift: float = 0.5  # × g: the plate under a ball s mm out falls at s·θ̈; past g the ball
     #   hops off (0.7–1.2 mm at the cap and at reversals), so θ̈ ≤ lift·g/max(s, s_min)
     s_min: float = 10.0  # mm
-    i_band: float = 40.0  # mm: the integral runs only this close to the target ...
-    i_speed: float = 60.0  # mm/s: ... and only while the ball is slower than this: a steady load holds the ball still,
-    #   a transient does not (band 40 alone doubled the constant-load limit but slowed the 60 mm settle 0.70 → 0.87 s;
-    #   with the speed gate neither: host/limits.py, docs/balance-limits.md)
+    i_band: float = 10.0  # mm: the integral runs only this close to the target ...
+    i_speed: float = 1e9  # mm/s: ... and only while the ball is slower than this (off). band 40 + speed 60 lifts the
+    #   constant-load limit 0.48 → 1.13 m/s² but slows the Monte Carlo's pushes (median 0.94 → 1.21 s): docs/balance-limits.md
     tilt_max: float = 12.0  # deg, cap on the tilt
     target: tuple[float, float] = (0.0, 0.0)  # mm, where the ball should rest
     guard: float = 0.8  # × a_cap: the braking _guard plans a stop with (0: off)
