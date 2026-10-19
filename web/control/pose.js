@@ -29,7 +29,7 @@ const dot = (k) => el('i', { class: 'dot', style: `background: var(--pose-${AXES
 
 // home: the host's rest pose (hello.home), where the target starts; extent: [lo, hi] (hello.space),
 // the tracks' ends (absolute; shown from home, rounded inward to 0.01);
-// drive(pose, sure) -> Promise({ok, failed, why} | null: overtaken) draws the target, the host's answer;
+// drive(pose, sure, trail) -> Promise({ok, failed, why} | null: overtaken) draws the target, the host's answer;
 // onPose(pose, {adopted}) while it changes (reachable only; adopted: taken from the host, not the user's),
 // onSettle(pose) once a slider settles; onAsk(pose, box): the host's ranges are wanted there, within
 // box [lo, hi] (the tracks: no walk past them; answered by ranges(reply));
@@ -61,8 +61,10 @@ export function posePanel(desk, { home: start, extent: reach0, drive, onPose = (
   function apply(adopted = false) {
     const p = [...pose], m = ++n, sure = !adopted && inWall(walls, p);
     if (sure) take(p, m, adopted);
+    const was = open;
     open = sure ? 0 : m;
-    drive(p, sure).then((r) => {
+    if (was && !open) pay(); // what an earlier pose's answer owed: the target is decided now
+    drive(p, sure, sure || adopted).then((r) => { // the host's own target: its legs may trail
       if (r) answered(p, m, r, adopted);
       if (open === m) { open = 0; pay(); }
     });
@@ -148,6 +150,7 @@ export function posePanel(desk, { home: start, extent: reach0, drive, onPose = (
       el('div', { class: 'cells lastrow' }, button('Home', () => set(home)), ...tail), ...after] });
   return { root: w.root, window: w, set, adopt, ask, ranges, pose: () => [...good], hint: (text) => put(hint, text),
     home(h, reach = extent) { // the same target, read from the new home (and the machine's reach)
+      walls = null; // every (re)connect: the session, or its motion space, may be new: sure again once its walls come
       if (h.every((x, k) => x === home[k]) && reach.every((v, i) => v.every((x, k) => x === extent[i][k]))) return;
       home = [...h];
       extent = reach.map((v) => [...v]);

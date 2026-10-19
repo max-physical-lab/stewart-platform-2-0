@@ -13,12 +13,13 @@
 //     pace.js: ≤ 30 Hz, the latest wins, an answer older than one drawn
 //     dropped). Until then the legs stay at the last answer if the pose is
 //     sure (pose.js: inside the dragged slider's fresh wall, so the host
-//     will close it: they trail the plate by one answer), else they hide: a
-//     plate without legs is a pose nobody has closed yet. A refused pose
-//     puts the ghost back, whole, on the last answer that closed (where the
-//     target stays: pose.js), and it stays there while later poses are
-//     unsure and unanswered (dragging on past the reach does not flicker
-//     it); an answer that closes, or a sure pose, moves it again. Resolves the host's
+//     will close it) or the host's own target (adopted): they trail the
+//     plate by one answer; else they hide: a plate without legs is a pose
+//     nobody has closed yet. A refused pose puts the plate back on the
+//     target (the newest pose sure or closed: pose.js keeps it there), and
+//     it stays there while later poses are unsure and unanswered (dragging
+//     on past the reach does not flicker it); an answer that closes, or a
+//     sure pose, moves it again. Resolves the host's
 //     answer for this pose ({ok, joints, failed, why}), null if a later pose
 //     or place() overtook it before it was answered.
 // One mesh per rigid body (the plate, each leg's crank … mount: 37 draw calls
@@ -30,6 +31,7 @@ import { bolted, chain, jointState } from '../kin/placement.js';
 import { makePacer } from './pace.js';
 
 const OPACITY = 0.28;
+const TIMEOUT_MS = 5000; // a question the host has not answered by then is given up (the pacer goes on)
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 export function makeGhost(app) {
@@ -89,41 +91,48 @@ export function makeGhost(app) {
   }));
   const same = (a, b) => !!a && b.length === a.length && b.every((x, k) => x === a[k]);
 
-  // the slider poses: q = {pose, sure, ok (the host's verdict, once answered), done(answer | null)}
-  let latest = null, lastOk = null; // lastOk: {pose, joints} the newest answer that closes (the next question's `from`)
-  let held = false; // the latest pose was refused: the ghost is lastOk, whole, until a pose is sure or closes
+  // the slider poses: q = {n, pose, sure, trail, ok (the host's verdict, once answered), done(answer | null)}
+  let latest = null, n = 0;
+  let lastOk = null; // {pose, joints, n}: the newest answer that closes (the next question's `from`)
+  let kept = null; // {pose, n}: the newest pose sure or closed: the target (pose.js good) the ghost goes back to
+  let held = false; // the latest pose was refused: the ghost is back on kept until a pose is sure or closes
+  const newer = (q, than) => !than || q.n > than.n;
   const settle = (q, a) => { q.ok ??= a ? a.ok : undefined; q.done(a); };
-  const legsShown = () => { legs.visible = !latest || held || (latest.ok ?? latest.sure); };
-  const back = () => { if (lastOk) { drawPlate(lastOk.pose); drawLegs(lastOk.joints); } };
+  const legsShown = () => { legs.visible = !latest || held || (latest.ok ?? latest.trail); };
   // From the last answer (its branch); if that way fails, from pose 0 (as rig.js and the host's report).
+  const place1 = (body) => ask('place', body, { timeout: TIMEOUT_MS });
   async function question(q) {
-    const from = lastOk, first = await ask('place', from ? { pose: q.pose, from } : { pose: q.pose });
+    const from = lastOk && { pose: lastOk.pose, joints: lastOk.joints };
+    const first = await place1(from ? { pose: q.pose, from } : { pose: q.pose });
     if (first.ok || !from) return first;
-    const again = await ask('place', { pose: q.pose });
+    const again = await place1({ pose: q.pose });
     return again.ok ? again : first;
   }
   const pacer = makePacer(question, (a, q) => {
     if (a.ok) {
-      lastOk = { pose: q.pose, joints: a.joints };
+      lastOk = { pose: q.pose, joints: a.joints, n: q.n };
+      if (newer(q, kept)) kept = q;
       drawLegs(a.joints);
       if (held) drawPlate(q.pose); // a closed pose, whole
       if (q === latest) held = false;
-    } else if (q === latest && !held) { // refused: back to the last that closed (the target stays there: pose.js)
+    } else if (q === latest && !held && kept) { // refused: back on the target (pose.js keeps it), legs the last that closed
       held = true;
-      back();
+      drawPlate(kept.pose);
     }
     settle(q, a);
     legsShown();
     v.render();
   }, { onDrop: (q) => settle(q, null), onError: (e, q) => { settle(q, null); console.warn(`ghost: /api/place: ${e.message}`); } });
 
-  function setPose(pose, sure = false) {
-    if (latest && same(latest.pose, pose)) return latest.answer; // the same pose again changes nothing
+  // trail: the legs may trail the plate until the answer (a sure pose; or the host's own target, adopted)
+  function setPose(pose, sure = false, trail = sure) {
+    if (latest && same(latest.pose, pose) && (latest.sure || !sure)) return latest.answer; // the same pose again: nothing
     let done;
-    const q = { pose: [...pose], sure, answer: new Promise((r) => { done = r; }) };
+    const q = { n: ++n, pose: [...pose], sure, trail, answer: new Promise((r) => { done = r; }) };
     q.done = done;
     latest = q;
-    if (sure) held = false;
+    if (sure) kept = q;
+    if (trail) held = false;
     if (!held) drawPlate(q.pose); // held: further poses past the reach do not flicker it, their answers move it
     legsShown();
     v.render();
@@ -138,7 +147,8 @@ export function makeGhost(app) {
     pacer.drop(); // a slider answer still out is not drawn over it
     latest = null;
     held = false;
-    lastOk = { pose: [...pose], joints };
+    lastOk = { pose: [...pose], joints, n: ++n };
+    kept = lastOk;
     drawPlate(pose);
     drawLegs(joints);
     legsShown();

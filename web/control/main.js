@@ -90,9 +90,9 @@ function build(app, link, first) {
     getTarget: () => pose.pose(), check: () => inspect.check() });
   pose = posePanel(desk, {
     home: first.home, extent: first.space,
-    drive: (p, sure) => ghost.setPose(p, sure),
+    drive: (p, sure, trail) => ghost.setPose(p, sure, trail),
     onPose: (p, { adopted }) => { inspect.onPose(); if (mode === 'stream' && !adopted) stream(p); },
-    onSettle: () => inspect.onSettle(),
+    onSettle: () => { if (slider(mode)) inspect.onSettle(); }, // a decision that lands after the mode left: no check
     onAsk: (p, box) => { if (slider(mode) && link.up()) link.send({ type: 'ranges', pose: p, box }); }, // band.js
     tail: move.tail, after: move.notes,
   });
@@ -130,7 +130,7 @@ function build(app, link, first) {
     if (send) link.send({ type: 'mode', mode: m });
     if (slider(m)) {
       pose.hint(m === 'stream' ? 'streamed live' : 'then Go');
-      ghost.setPose(pose.pose());
+      ghost.setPose(pose.pose(), true); // the target: sure or closed already
       adopt.enter(m); // the host's target, from its first frame in m: nothing sent
       pose.ask(); // the sliders' walls at the target
     } else adopt.drop();

@@ -6,9 +6,11 @@
 // (translations ≤ e, turns ≤ e/ρ) is feasible (the IK closes on the branch,
 // every joint in range, every pair at its clearance), and consecutive
 // samples' balls overlap on the segment. So a pose that differs from that
-// target along k alone, within [lo, hi], is feasible, and so is the straight
-// walk to it from any other such pose (a drag's last answer: host/place.py
-// `from`). Any other pose (two axes off the target the walls are for: a
+// target along k alone, within [lo, hi], is feasible on the home branch (the
+// host's /api/place closes it: walked from the drag's last answer, host/place.py
+// `from`, or, if that way jumps, from pose 0); a refusal anyway (an
+// implementation that disagrees) is still the host's word: pose.js reverts.
+// Any other pose (two axes off the target the walls are for: a
 // second slider moved before its new walls came, an adopted or Home target;
 // or no walls: none asked yet, refused) is not covered, and the host's
 // /api/place answer decides (pose.js). TOL ≪ e (1.5 mm, ρ 150: 0.57°): the
