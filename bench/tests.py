@@ -234,7 +234,7 @@ def frame_offset(s: Servo):
 
     snap("start")
     s.speed(200, 240, "F6"); time.sleep(0.7); s.speed_stop(240); snap("after F6 spin+stop")
-    p = s.pos(); s.f5(p, 300, 240, "F5 to current 0x31"); snap("after F5 to current 0x31")
+    p = s.require_pos(); s.f5(p, 300, 240, "F5 to current 0x31"); snap("after F5 to current 0x31")
     s.zero(); snap("after 0x92")
     s.f5(0, 300, 240, "F5 0"); snap("after F5 0")
     s.f5(round(90 * DEG), 300, 240, "F5 +90"); snap("after F5 +90deg")

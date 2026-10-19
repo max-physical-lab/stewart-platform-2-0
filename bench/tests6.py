@@ -158,7 +158,7 @@ def reach_stuck(s: Servo, thresholds=(200, 65535)):
             s.send(0x8C, 1, 1, label="rs:8C:on")
             for thr in thresholds:
                 _set_95(s, thr)
-                p0 = s.pos()
+                p0 = s.require_pos()
                 _f5(s.br, s.id, p0 + AXIS_PER_REV // 4, 300, 240, f"rs:{thr}:F5")
                 end = time.time() + 1.0
                 while time.time() < end:
@@ -230,10 +230,10 @@ def rebase(s: Servo, lag_s: float = 0.5, rpm: int = 60):
                 time.sleep(0.2)
             e_clr = s.err()
             s.set_current(RUN_MA)
-            p1 = s.pos()
+            p1 = s.require_pos()
             _f5(s.br, s.id, p1, 300, 240, f"rb:{how}:F5_to_p1")
             time.sleep(1.0)
-            p2 = s.pos()
+            p2 = s.require_pos()
             out.setdefault(how, []).append(dict(err39_lag=e_lag, err39_cleared=e_clr, p1=p1, p2=p2,
                                                 moved_deg=(p2 - p1) / AXIS_PER_REV * 360))
     return r.cap, {"results": out, "lag_s": lag_s, "rpm": rpm}
