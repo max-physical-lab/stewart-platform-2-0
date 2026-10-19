@@ -3,11 +3,12 @@
 The plans and their limits are catching/oracle.py's (`within`: z ≥ Z_MIN,
 |v| ≤ V(z), |a| ≤ A_PLAN on everything appended; the same starts, quintics,
 cruise WINDOW and brakes); its replan costs 1.4–6.8 s (300–1500 meet calls,
-nearly all in the touch's look-ahead), this one milliseconds:
+nearly all in the touch's look-ahead), this one about a millisecond:
 - the flight is closed form (`vertical`: 1-D quadratic drag, tan up, tanh
   down) on a 1 ms grid, not a 1e-4 s RK4;
-- one batched solve (`_meet`, Horner) per start covers every candidate
-  contact and every touch speed (U_GRID) at once;
+- one compiled scan (catching/nbmeet.py) over the starts covers every
+  candidate contact and every touch speed (U_GRID), each candidate's
+  quintic sampled until its first broken limit;
 - the touch's look-ahead (can the rebound be docked?) is the same fast dock
   search on the predicted rebound, its rest starts LOOK_STEP apart (the
   oracle's: HOLD_STEP). It only picks u; the next flight is planned in full
@@ -36,9 +37,10 @@ from .stroke import LAG
 from .traj import G_MM, Path, ramp_time
 
 # In-house, not CasADi/acados MPC or scipy.optimize: the decision is a contact sequence (dock > touch > hold,
-# docs/catching.md §3 point 3), each candidate a closed-form quintic checked in one batched numpy pass; an NLP per
-# candidate contact time and touch speed (~10³ of them per replan) would cost what the oracle's search did
-# (1.4–9 s per replan) against the 10 ms the host has; this one: 2–60 ms (felix).
+# docs/catching.md §3 point 3), each candidate a closed-form quintic checked in one compiled pass; an NLP per
+# candidate contact time and touch speed (~10⁴ of them per replan) would cost what the oracle's search did
+# (1.4–9 s per replan) against the 10 ms the host has; this one: 0.6 ms mean, 1.3 ms max on a 1 m drop, 1.5 ms on a
+# lob's 1 s rebound (oscar; the numpy pass it replaced: 22/50 ms and 161 ms, bit for bit the same plans).
 DT = 1e-3  # s: the flight's grid, the candidate contacts'
 SAMPLES = 24  # per candidate quintic (meet: 40)
 T_MIN, T_MAX = 0.02, 0.3  # s: a segment's duration (meet's)
