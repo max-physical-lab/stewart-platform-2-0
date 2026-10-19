@@ -17,8 +17,9 @@ than its `seat`, which a dock is) and the plan is at rest, for `seat_s` s,
 the Balance mode (host/modes.py) takes over at once, its filter seeded with
 the ball's position and velocity on the plate: it balances about a base that
 glides from the plate's height to its own (home) on a heave quintic at
-≤ `glide` mm/s, level (a blind approach, Balance's own, let a ball that
-landed rolling reach the edge: 0.65 s for 33 mm).
+≤ `glide` mm/s, its tilt capped at `glide_tilt` far below home, its own cap
+within GLIDE_NEAR, linear over GLIDE_RAMP between (a blind approach, Balance's own, let a ball that landed rolling
+reach the edge: 0.65 s for 33 mm).
 """
 
 from __future__ import annotations
@@ -37,6 +38,10 @@ from .flight import Flight, FlightSpec
 from .modes import Balance
 
 
+GLIDE_NEAR = 5.0  # mm below home from where Balance has its full tilt back
+GLIDE_RAMP = 20.0  # mm over which it gets it back
+
+
 @dataclass(frozen=True)
 class CatchSpec:
     z_wait: float = 85.0  # pose z (mm) the plate waits at: catching/oracle.py's z0
@@ -49,6 +54,9 @@ class CatchSpec:
     seat_s: float = 0.05  # s on a plate at rest before the hand-off
     lag: float = 0.00386  # s: setpoint ahead of the plan (catching/stroke.py LAG)
     glide: float = 150.0  # mm/s (peak) of the base's way home after the hand-off
+    glide_tilt: float = 3.0  # deg: Balance's tilt (and its pivot's translation) on the way, while
+    # more than GLIDE_NEAR below home: its cap is certified at home only; tilting 12° at z −7 drove the
+    # drives 128° (motor) off their reference near the R1 floor
 
 
 class Catch:
@@ -74,6 +82,13 @@ class Catch:
             return -np.inf, 0.0
         return self.z_off + self.path.at(t), self.path.at(t, 1)
 
+    def _glide_cap(self, z: float) -> float:
+        """deg: Balance's tilt cap with its base at z: `glide_tilt` GLIDE_RAMP mm and more below
+        GLIDE_NEAR under home, its own cap from GLIDE_NEAR up, linear between."""
+        full = getattr(getattr(self.balance.policy, "spec", None), "tilt_max", np.inf)
+        f = np.clip(1 - (self.base[2] - z - GLIDE_NEAR) / GLIDE_RAMP, 0.0, 1.0)
+        return float(self.spec.glide_tilt + f * (full - self.spec.glide_tilt))
+
     def _resting(self, t: float) -> bool:
         """The plan is still at t and ends still (the dock's ease ends in a cruise at rest)."""
         return (self.path.state[1:] == (0.0, 0.0) and abs(self.path.at(t, 1)) < 1e-6
@@ -86,8 +101,14 @@ class Catch:
 
     def pose(self, t: float, host) -> np.ndarray:
         if self.handed is not None:
-            self.balance.base = self._pose(self.glide.at(t + self.spec.lag))
-            return self.balance.pose(t, host)
+            base = self._pose(self.glide.at(t + self.spec.lag))
+            self.balance.base = base
+            pose = self.balance.pose(t, host)
+            tilt = float(np.hypot(*(pose[3:5] - base[3:5])))
+            cap = self._glide_cap(base[2])
+            if tilt > cap:  # below home: less tilt (continuous in z: a step in the cap is a step in the pose)
+                pose = base + (pose - base) * (cap / tilt)
+            return pose
         t0 = time.perf_counter()
         if self.path is None:
             if np.abs(np.delete(host.setpoint - self.base, 2)).max() > 1e-6:
