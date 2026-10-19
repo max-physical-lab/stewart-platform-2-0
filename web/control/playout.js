@@ -10,8 +10,10 @@
 // that keeps frames from being late (base down, delay up) and back at most
 // EASE s per s (a spike leaving the window would otherwise jump every frame
 // due at once: gaps of 2 frames). On this computer the lags barely spread,
-// so the delay is a few ms. Pure: the clock and the hand-on are injected
-// (tests/playout.test.mjs).
+// so the delay is a few ms. A message that is not a frame (a refusal, a plan,
+// the walls) is queued in its place by after(fn): it runs once every frame the
+// host sent before it has been handed on, never ahead of them. Pure: the clock
+// and the hand-on are injected (tests/playout.test.mjs).
 export const WINDOW = 3; // s of arrivals the base and delay are read from
 export const Q = 0.99; // quantile of the lag spread the delay covers (1 % of frames may come late)
 export const MAX_DELAY = 0.25; // s
@@ -19,7 +21,8 @@ export const EASE = 0.01; // s per s: how fast base rises and delay falls
 export const MAX_QUEUE = 120; // frames held at most (2 s): past it, all are handed on
 
 export function makePlayout(deliver, now) {
-  let q = [], lags = [], base = null, delay = 0, last = null;
+  let q = [], lags = [], base = null, delay = 0, last = null; // q: frames, and after()'s {run} among them
+  const hand = (x) => (x.run ? x.run() : deliver(x));
   function push(f) {
     if (typeof f.w !== 'number') { deliver(f); return; } // a host without w: as it comes
     const t = now(), ease = last === null ? 0 : EASE * (t - last);
@@ -33,13 +36,15 @@ export function makePlayout(deliver, now) {
     q.push(f);
     if (q.length > MAX_QUEUE) flush();
   }
-  function tick() { // hand on every frame now due, in order
+  function tick() { // hand on every frame now due, in order (and the messages queued behind them)
     const t = now();
-    while (q.length && q[0].w + base + delay <= t) deliver(q.shift());
+    while (q.length && (q[0].run || q[0].w + base + delay <= t)) hand(q.shift());
   }
-  function flush() { const was = q; q = []; for (const f of was) deliver(f); }
+  function flush() { const was = q; q = []; for (const x of was) hand(x); }
+  // fn once the frames pushed so far are handed on: now, if none is held
+  function after(fn) { if (q.length) q.push({ run: fn }); else fn(); }
   return {
-    push, tick, flush,
+    push, tick, flush, after,
     reset() { flush(); lags = []; base = last = null; delay = 0; }, // a new connection: a new host clock, maybe
     held: () => q.length,
     delay: () => delay,

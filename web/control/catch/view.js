@@ -40,7 +40,7 @@ export function makeCatch(app, { sim, desk, feed }) {
 
   return {
     card,
-    ball: () => seen, // the last frame's ball on the plate {pos, gap, speed} | null
+    ball: () => seen, // the last frame's ball on the plate {pos, gap, speed, air} | null
     // hello: {sim: {balls, kind, plateTop, drop?, landed_mm?, dwell?, throw?} | absent, balance: {target, settle?, tiltMax?}}
     hello(m) {
       world = m.sim ?? null;
@@ -71,7 +71,7 @@ export function makeCatch(app, { sim, desk, feed }) {
       const ball = s.ball && onPlate(s.ball.pos, s.world, center, world.plateTop, s.radius);
       const was = state.phase;
       state = tracker.feed(s.t, ball);
-      seen = ball && { ...ball, speed: state.speed };
+      seen = ball && { ...ball, speed: state.speed, air: ball.gap > judge.landed_mm };
       if (FLYING.has(was) !== FLYING.has(state.phase)) sketch();
       if (!on) return;
       trail.push(s.t, s.ball?.pos ?? null);

@@ -164,9 +164,10 @@ export function makeTarget({ start, place, onTarget = () => {}, onStream = () =>
   }
   function forget() { drop(); vP = vGood = lastOk = lastV = null; recent = []; }
 
+  const leads = () => streams && at > hostN;
   // Stream: the target, once, while the page leads (its input newer than the host's newest) and it is not told
   function tell() {
-    if (streams && at > hostN && !(told && same(good, told)) && onStream([...good])) told = [...good];
+    if (leads() && !(told && same(good, told)) && onStream([...good])) told = [...good];
   }
   function update() {
     pump(); // first: a question now in flight lets a sure pose's legs trail
@@ -208,6 +209,7 @@ export function makeTarget({ start, place, onTarget = () => {}, onStream = () =>
     },
     idle() { active = false; drop(); }, // the mode left the sliders: no question, nothing shown
     streaming(on) { streams = on; tell(); }, // Stream mode or not
+    leads, // Stream and the user's input newer than any the host has (tell() streams it when it can)
     retell() { told = null; tell(); }, // where the host heads is unknown again (a resume, a restart): told anew
     forget, // the host (re)connected: every verdict forgotten (asked anew on the next redraw or input)
     decided,

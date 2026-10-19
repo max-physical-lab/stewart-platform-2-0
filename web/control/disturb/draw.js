@@ -7,7 +7,7 @@
 // flashes out from a tap's point; and the slingshot's pull while aiming
 // (preview). Plate-frame things move with the plate's true pose (sim.world).
 // No input handling (sling.js has it).
-import { DEG } from '../../kin/math.js';
+import { plateEuler, plateToWorld } from '../../kin/plate.js';
 import { arrowLength } from './model.js';
 
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -54,10 +54,8 @@ export function makeLoads(v, rig) {
   paint();
   v.stage.watchTheme(() => { paint(); v.render(); });
 
-  const euler = () => new THREE.Euler(pose[3] * DEG, pose[4] * DEG, pose[5] * DEG, 'ZYX');
-  // a plate-frame point (mm, z from the plate frame's origin) in the world
-  const onPlate = (p) => new THREE.Vector3(...p).applyEuler(euler())
-    .add(new THREE.Vector3(center[0] + pose[0], center[1] + pose[1], center[2] + pose[2]));
+  const euler = () => plateEuler(THREE, pose);
+  const onPlate = (p) => plateToWorld(THREE, center, pose, p); // a plate-frame point (mm) in the world
   const onTop = (xy) => onPlate([xy[0], xy[1], top]);
   function put(a, at, dir, len, pull = false) { // the head at `at` along dir (pull: the tail there, away from it)
     const d = new THREE.Vector3(...dir).normalize();

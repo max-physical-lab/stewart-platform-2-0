@@ -25,7 +25,6 @@ export const mv3 = (R, v) => [
   R[0] * v[0] + R[1] * v[1] + R[2] * v[2],
   R[3] * v[0] + R[4] * v[1] + R[5] * v[2],
   R[6] * v[0] + R[7] * v[1] + R[8] * v[2]];
-export const tr3 = (R) => [R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]];
 
 // Rotation by angle q (rad) about unit axis w (Rodrigues).
 export function rot(w, q) {
@@ -34,14 +33,6 @@ export function rot(w, q) {
     c + x * x * v, x * y * v - z * s, x * z * v + y * s,
     y * x * v + z * s, c + y * y * v, y * z * v - x * s,
     z * x * v - y * s, z * y * v + x * s, c + z * z * v];
-}
-
-// Angle (rad) between rotations A and B, from the trace of A·Bᵀ.
-// atan2 form keeps full precision near 0 (acos of the trace does not).
-export function rotDist(A, B) {
-  const M = mul3(A, tr3(B));
-  const s = Math.hypot(M[7] - M[5], M[2] - M[6], M[3] - M[1]) / 2;
-  return Math.atan2(s, (M[0] + M[4] + M[8] - 1) / 2);
 }
 
 export const T_ID = { R: I3, t: [0, 0, 0] };
@@ -54,16 +45,20 @@ export function screw(p, w, q) {
   return { R, t: sub(p, mv3(R, p)) };
 }
 
-// Platform pose [x,y,z (mm), roll,pitch,yaw (deg)] relative to home,
-// rotating about `center`: R = Rz(yaw)·Ry(pitch)·Rx(roll).
-export function poseT(pose, center) {
-  const [x, y, z, r, p, yw] = pose;
-  const R = mul3(rot([0, 0, 1], yw * DEG), mul3(rot([0, 1, 0], p * DEG), rot([1, 0, 0], r * DEG)));
-  return { R, t: add(sub(center, mv3(R, center)), [x, y, z]) };
+// The turn of a platform pose [x,y,z (mm), roll,pitch,yaw (deg)]: R = Rz(yaw)·Ry(pitch)·Rx(roll),
+// row-major 3×3 — the one place the pages spell it as numbers (a three.js object takes
+// kin/plate.js plateEuler, the same turn).
+export function rotationOf([, , , roll, pitch, yaw]) {
+  const [cr, sr] = [Math.cos(roll * DEG), Math.sin(roll * DEG)];
+  const [cp, sp] = [Math.cos(pitch * DEG), Math.sin(pitch * DEG)];
+  const [cy, sy] = [Math.cos(yaw * DEG), Math.sin(yaw * DEG)];
+  return [cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr,
+    sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr,
+    -sp, cp * sr, cp * cr];
 }
 
-// Inverse of poseT's rotation: [roll, pitch, yaw] (deg) of R = Rz·Ry·Rx.
-export function eulerOf(R) {
-  const p = -Math.asin(Math.max(-1, Math.min(1, R[6])));
-  return [Math.atan2(R[7], R[8]), p, Math.atan2(R[3], R[0])].map((a) => a / DEG);
+// Platform pose [x,y,z (mm), roll,pitch,yaw (deg)] relative to home, rotating about `center`.
+export function poseT(pose, center) {
+  const R = rotationOf(pose);
+  return { R, t: add(sub(center, mv3(R, center)), [pose[0], pose[1], pose[2]]) };
 }
