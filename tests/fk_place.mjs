@@ -4,7 +4,7 @@
 //   node tests/fk_place.mjs rig.json '[pose, …]' bolted
 //     -> [{plate, mounts}, …], the plate and its bolted mounts from the pose alone (placement.js bolted).
 import { readFileSync } from 'node:fs';
-import { bolted, jointState } from '../web/kin/placement.js';
+import { bolted, jointState } from '../web/shared/kin/placement.js';
 
 const rig = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const cases = JSON.parse(process.argv[3]);

@@ -7,7 +7,7 @@
 // flashes out from a tap's point; and the slingshot's pull while aiming
 // (preview). Plate-frame things move with the plate's true pose (sim.world).
 // No input handling (sling.js has it).
-import { plateEuler, plateToWorld } from '../../kin/plate.js';
+import { plateEuler, plateToWorld } from '../../shared/kin/plate.js';
 import { arrowLength } from './model.js';
 
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();

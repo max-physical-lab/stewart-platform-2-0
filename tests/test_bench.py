@@ -80,3 +80,13 @@ def test_service_table_pairs_query_latency_and_counts_replies():
     t = service_table(d)
     assert abs(t[("own_silent", 2)]["lat_ms"][0] - 2.9) < 1e-9 and t[("own_silent", 2)]["replies30"] == [0]
     assert t[("own_reply", 1)]["replies30"] == [1] and abs(t[("own_reply", 1)]["lat_ms"][0] - 1.6) < 1e-9
+
+
+def test_require_pos_raises_on_a_dropped_reply_instead_of_handing_back_none():
+    # pos() is None after 3 unanswered 0x31 queries; the run's arithmetic on it must stop with a name
+    import pytest
+
+    s = Servo(_NullBridge(), 3)
+    assert s.pos() is None
+    with pytest.raises(ConnectionError, match="servo 3"):
+        s.require_pos()

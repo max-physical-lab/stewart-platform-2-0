@@ -4,6 +4,7 @@ missing field (`?? null`), so a rename here would otherwise pass every test and 
 
 import json
 import math
+import re
 import subprocess
 from pathlib import Path
 
@@ -51,6 +52,19 @@ def test_frame_has_the_sections_the_page_reads(session):
     assert frame["type"] == "frame"
     for p in ["host", "host.power", "sim", "sim.paused", "sim.disturb"]:
         at(frame, p)
+
+
+def test_the_pages_word_defaults_are_the_hosts():
+    """web/control/hostwords.js holds the numbers a page says before hello: each default must be the host's value
+    (hello sends the host's, so a page only differs before the first hello, and then it should not be a copy)."""
+    from host import firmware
+    from host.world import FLICK, PUSH_S
+
+    src = (ROOT / "web/control/hostwords.js").read_text()
+    default = {k: float(v) for k, v in re.findall(r"(\w+):\s*([\d.]+)", re.search(r"words = \{([^}]*)\}", src).group(1))}
+    assert default["f5Hz"] == round(1 / firmware.TICK)  # hello's f5Hz: the F5 timer (host/fwsend.py TICK)
+    assert math.isclose(default["clearWait"], firmware.CLEAR_WAIT, rel_tol=1e-9)  # 0x3D to enabled again
+    assert default["flick"] == FLICK and default["pushS"] == PUSH_S  # host/world.py
 
 
 def test_the_pages_enumerations_are_the_hosts():

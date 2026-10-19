@@ -59,13 +59,14 @@ def hertz(ball, v: float) -> float:
 
 
 def _crossings(t, gap, vz):
-    """(t_on, t_off, v_in, v_out, depth) of the first contact in a trace (gap m, vz m/s per step)."""
+    """(t_on, t_off, v_in, v_out, depth) of the first contact in a trace (gap m, vz m/s per step);
+    RuntimeError if the ball never touched, or the trace ended in contact."""
     on = int(np.argmax(gap < 0))
     if gap[on] >= 0:
-        return None
+        raise RuntimeError(f"the ball never touched in {len(gap)} steps (least gap {gap.min() / MM:.2f} mm)")
     off = on + int(np.argmax(gap[on:] >= 0))
     if gap[off] < 0:
-        return None
+        raise RuntimeError(f"the contact that began at step {on} had not ended by the trace's {len(gap)} steps")
 
     def at(i):  # linear between steps i-1, i where gap crosses 0
         w = gap[i - 1] / (gap[i - 1] - gap[i])

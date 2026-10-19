@@ -7,7 +7,7 @@
 // Fed by the page's link (no transport here): hello(m) on every connect,
 // frame(f) on every frame, preview(t) (this page's) and thrown(t) (every
 // page's) with the host's throw. The ball itself and the host's estimate
-// ring are web/ball.js's (the page draws them in every mode).
+// ring are web/shared/ball.js's (the page draws them in every mode).
 import { makeAim } from './aim.js';
 import { makeBallDash } from './balldash.js';
 import { pitcherCard } from './pitcher.js';

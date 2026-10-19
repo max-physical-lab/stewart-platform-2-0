@@ -44,7 +44,7 @@ from . import certify, clock, commands, progress, report
 from .gate import Gate, admit
 from .inbox import Inbox, refusal
 from .runner import Runner
-from .rate import RATE  # noqa: F401 — re-exported: Hz, the host's ticks (host/rate.py)
+from .rate import RATE  # Hz, the host's ticks (host/rate.py)
 from .safety import Safety
 
 MODES = ("idle", "stream", "move", "script", "balance", "catch")
@@ -80,7 +80,7 @@ class Live:
         self.certifier = certify.Certifier(background, self.gate)
         self.later: deque = deque()  # commands waiting for a way out being certified (host/certify.py)
         self._stop = threading.Event()
-        self.thread = threading.Thread(target=clock.run, args=(self,), name="live", daemon=True)
+        self.thread = clock.thread(self)  # holds it weakly: a Thread with `self` in its args is a cycle only gc breaks
         self._build(ball, powered)  # here, not on the thread: hello() needs it
 
     # ---- the pages' side ----
@@ -102,16 +102,17 @@ class Live:
         if self.safety is not None:
             self.safety.wall.close()  # the wall's child process (host/wallgate.py)
 
-    def command(self, msg, page=None) -> None:
-        """A command from `page` (its answers go to it alone): Pause and Resume act at once, and
-        while paused only some are taken (host/gate.py admit)."""
-        if admit(self, msg, page):
+    def command(self, msg, page=None) -> bool:
+        """A command from `page` (its answers go to it alone): Pause and Resume act at once, and while paused
+        only some are taken (host/gate.py admit). Whether taken (queued or acted): the lease's (host/lease.py)."""
+        if (verdict := admit(self, msg, page)) is True:
             dropped = self.inbox.put(page, msg)  # a flood's, what a Stop made moot: said (host/inbox.py)
             for p, m, why in dropped:
                 self._out(refusal(m, why, p))
             if self.gate.paused and all(m is not msg for _, m, _ in dropped):
                 self.taken += 1  # what is kept is no longer it (host/snapshot.py keep)
                 self.gate.poke()  # the parked thread applies it now, and keeps it (host/clock.py park)
+        return bool(verdict)
 
     def emit(self, msg: dict) -> None:
         if not self._stop.is_set():  # a stopped session says nothing more

@@ -262,6 +262,9 @@ def test_an_answer_goes_to_the_page_that_asked_only():
             assert m["to"] == ha["you"] and m["re"] == "teleport"
             for _ in range(20):  # b sees frames, never a's refusal
                 assert json.loads((await b.receive(timeout=10)).data)["type"] == "frame"
+            await a.send_str(json.dumps({"type": "mode", "mode": "move"}))  # taken (the teleport, refused, took nothing)
+            while json.loads((await a.receive(timeout=10)).data)["type"] != "refused":  # the machine is off: handled
+                pass
             await b.send_str(json.dumps({"type": "mode", "mode": "move"}))  # a drives (its last command): b may not
             while (m := json.loads((await b.receive(timeout=10)).data))["type"] != "refused":
                 pass

@@ -13,11 +13,12 @@ from tests import session
 from tests.session import drive
 
 
-def _streamed(s: Live, timeout: float = 60.0) -> None:
-    """Until the wall's child (host/wallgate.py) has answered the stream and the session handed it
-    on: the live loop polls it every chunk in wall time; driven by hand, simulated time does not wait."""
-    t0, target = time.time(), s.motion.target().copy()
-    while np.array_equal(s.motion.target(), target):
+def _streamed(s: Live, pose, timeout: float = 60.0) -> None:
+    """Until the wall's child (host/wallgate.py) has answered the stream and the session handed `pose` on:
+    the live loop polls it every chunk in wall time; driven by hand, simulated time does not wait. Waits
+    for the pose itself, not for a change: the answer may already be in by the time the caller looks."""
+    t0 = time.time()
+    while not np.allclose(s.motion.target(), pose):
         assert time.time() - t0 < timeout, "the wall never answered"
         time.sleep(0.02)
         s._commands()
@@ -101,7 +102,7 @@ def test_a_new_mode_drops_the_way_out_at_once_and_runs_in_the_same_pass(fallen):
     assert s.mode == "stream" and s.entering is not None and np.allclose(s.held, s.plant.home + [4, 0, 0, 0, 0, 0])
     assert f["host"]["target"] == s.held.tolist() and f["host"]["targetBy"] == 5  # where it will drive
     drive(s, 3.0)  # into the space (the hand-over to the stream at the chunk's end: _power)
-    _streamed(s)
+    _streamed(s, s.plant.home + [4, 0, 0, 0, 0, 0])
     f = drive(s, 3.0)
     assert np.abs(np.array(f["sim"]["world"]) - (s.plant.home + [4, 0, 0, 0, 0, 0])).max() < 0.1
 
@@ -193,3 +194,22 @@ def test_time_parked_is_not_counted_against_the_limit(fallen, monkeypatch, park)
     monkeypatch.setattr(certify, "LIMIT", 60.0)
     s.certifier.wait(s)
     assert [m["to"] for m in out if m["type"] == "planned"] == [4]
+
+
+def test_a_stop_drops_what_waited_for_the_way_out(fallen):
+    """A target deferred behind a pending way out (live.later) does not act before or after a Stop
+    (review of b4): it is dropped and its page told, as those still in the inbox are."""
+    s, gate = fallen(out := [])
+    s.command({"type": "mode", "mode": "stream"}, page=5)
+    s._commands()
+    s.command({"type": "stream", "pose": (s.plant.home + [4, 0, 0, 0, 0, 0]).tolist()}, page=5)
+    s._commands()
+    assert [m["type"] for _, m in s.later] == ["stream"]
+    s.command({"type": "power", "action": "stop"}, page=6)
+    s._commands()
+    assert not s.later and s.held is None
+    refused = [(m["re"], m.get("to"), m["message"]) for m in out if m["type"] == "refused"]
+    assert ("stream", 5, "dropped: a Stop came after it") in refused
+    assert s.runner.machine.status().state == "stopped"
+    gate.set()
+    s.certifier.wait(s)

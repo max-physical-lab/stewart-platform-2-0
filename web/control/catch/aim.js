@@ -3,7 +3,7 @@
 // contacts) as a line in the target / command color --amber, and a ring
 // where it comes down through the plate's top. Before a throw it is the
 // pitcher's preview (dashed); in flight the throw let go (solid), so the
-// real ball (web/ball.js) can be seen against what was predicted. Nothing
+// real ball (web/shared/ball.js) can be seen against what was predicted. Nothing
 // here computes a flight: the points are the host's (world mm).
 const MAX = 2048; // arc points (the host sends ≤ 1200: 12 s at 10 ms)
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();

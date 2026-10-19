@@ -25,7 +25,7 @@ disabled drive gives no torque: the cranks are back-driven by the load
 against the motor's detent and friction (balance/params.py `DETENT`, `FRICTION`:
 placeholders, docs/simulation.md). `clocks` (period, phase per drive): the drives take
 frames off the CAN buses, one per tick (balance/drive.py clocked; the live
-machine); else each command after its lumped delay `td`.
+machine); else each command after its lumped delay (the fitted `td`).
 The model must be constrained for the current motion space (twin/constrain.py:
 its R1 ranges and signature; else refused). The crank ctrlrange it carries
 is an angle: the motors drop it. What a command may ask is the host's to
@@ -55,9 +55,11 @@ from .params import DETENT, DETENTS, FRICTION, OMEGA_C, drive
 from .bank import DriveBank
 from .drive import Drive
 from .external import External, add_load, to_xfrc, total
+from .fresh import check_fresh
 from .servo import MACHINE_VDC, ceiling, load, with_vdc
 from .stepper import BIG, Stepper
 from .visual import Visual, split, world_lowest
+from .whatif import set_j0
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 MM = 1e-3
@@ -81,11 +83,12 @@ def _constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
 
 
 class Plant(BallWorld, Reads):
-    def __init__(self, ball: Ball | str | None = "golf", td=None, xml: Path = ASSETS / "stewart.xml",
-                 rig: dict | None = None, powered: bool = True, abs0=None, clocks=None, fast=True, vdc=MACHINE_VDC):
-        rig = rig or json.loads((xml.parent / "rig.json").read_text())
+    def __init__(self, ball: Ball | str | None = "golf", xml: Path = ASSETS / "stewart.xml", powered: bool = True,
+                 abs0=None, clocks=None, fast=True, vdc=MACHINE_VDC, surveyed: bool = True):
+        rig = json.loads((xml.parent / "rig.json").read_text())
         self.signature, self.home, envelope = _constrained(xml)  # home: mm, deg, about pose 0
         provenance.check("build", path=xml.parent / "provenance.json")  # its STEPs or materials changed since: refused
+        check_fresh(xml, self.signature, surveyed)  # the assets and contact pairs it was built for (balance/fresh.py)
         p, fixed = load()  # vdc: the dq motor's ceiling at this supply; None: the bench's fitted P/|ω|
         self.servo_p = p if vdc is None else with_vdc(p, fixed, vdc)
         self.drive = drive(rig, fixed["j0"])
@@ -128,14 +131,13 @@ class Plant(BallWorld, Reads):
         self.ext = External(self.m, dt, self.plate_top * MM)  # the world's loads, the weight (balance/external.py)
         self._ball_world()  # the table, the ball's contact state and constants (balance/ballworld.py)
         self._envelope = envelope  # home.balance | None: checked when tilt_cap is read
-        td = [None] * self.n if td is None else td
         abs0 = np.zeros(self.n) if abs0 is None else abs0
         clocks = [None] * self.n if clocks is None else clocks  # (period, phase) each: clocked drives (CAN)
         if fast:  # the drives as arrays, the step in numba (balance/stepper.py: the same bits)
-            self.bank = DriveBank(self.servo_p, td, abs0, clocks, n=self.n)
+            self.bank = DriveBank(self.servo_p, None, abs0, clocks, n=self.n)
             self.drives = self.bank.views
         else:  # the Python reference
-            self.bank, self.drives = None, [Drive(self.servo_p, td[i], abs0[i], clocks[i]) for i in range(self.n)]
+            self.bank, self.drives = None, [Drive(self.servo_p, None, abs0[i], clocks[i]) for i in range(self.n)]
         for dv in self.drives:
             dv.enabled = powered
         self.push = np.zeros(3)  # N (world) on the ball's center: a disturbance (a finger, wind)
@@ -173,6 +175,8 @@ class Plant(BallWorld, Reads):
     @property
     def ratio(self) -> float:
         return self.drive["ratio"]
+
+    set_j0 = set_j0  # the rotor inertia what-if (balance/whatif.py), for a plant as built
 
     def f5(self, targets, speed: float, acc: int) -> None:
         """One F5 frame to every drive now: motor angles (rad, from pose 0), speed (RPM), acc (0–255)."""

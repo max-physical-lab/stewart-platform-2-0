@@ -37,6 +37,7 @@ from space.kinematic import stop_text
 from space.limits import Limits
 from space.scene import ASSETS, load_scene
 from space.scene import clear as clear_scenes
+from space.signature import assets_signature
 from space.space import Space as _Space
 from space.space import space_signature
 
@@ -55,9 +56,8 @@ def _stamp() -> tuple:
 
 
 def current_signature() -> str:
-    """The signature of the space the assets define now (no collider built)."""
-    scene = load_scene()
-    return space_signature(scene.rig, scene.catalog, json.loads((ASSETS / "joint_limits.json").read_text()), CLEAR, ERR)
+    """The signature of the space the assets define now (their JSON alone: space/signature.py)."""
+    return assets_signature(ASSETS)
 
 
 class Engine:
@@ -77,9 +77,6 @@ class Engine:
         self.signature = space_signature(scene.rig, scene.catalog, file, CLEAR, ERR)
         self.margin, self.err = CLEAR, dict(ERR)
         self.lock = threading.Lock()
-
-    def close(self) -> None:
-        """Nothing to stop: the engine lives in this process."""
 
 
 _engine: Engine | None = None

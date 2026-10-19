@@ -21,7 +21,10 @@ MM = 1e-3
 class Reads:
     """Plant's reads (it has m, d, synced, center)."""
 
-    _rd: mujoco.MjData | None = None
+    _rd: mujoco.MjData | None = None  # the scratch copy: this process's, not the snapshot's (rebuilt lazily)
+
+    def __getstate__(self) -> dict:
+        return {k: v for k, v in self.__dict__.items() if k != "_rd"}  # host/snapshot.py pickles the plant
 
     def view(self) -> mujoco.MjData:
         """An MjData whose body poses and velocities are those of the current qpos, qvel: `d` itself right

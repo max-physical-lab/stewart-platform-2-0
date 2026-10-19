@@ -51,7 +51,9 @@ t0=$(date +%s)
 py=0 w=1 lane=
 [ "$n" -le 3 ] || w=2
 # A file whose process loads a machine model (GBs) goes through the lane; the others (~100 MB) beside it.
-uv run python -m source.affected --heavy $files && lane="sh tools/lane.sh $w"
+# -m GB: the heaviest of the files' measured process-tree peaks (tools/test-gb.txt), else the lane's default.
+gb=$(for f in $files; do awk -v f="$f" '$1 == f { print $2 }' tools/test-gb.txt; done | sort -rn | head -n 1)
+uv run python -m source.affected --heavy $files && lane="sh tools/lane.sh ${gb:+-m $gb} $w"
 if [ "$n" -gt 3 ]; then
   $lane uv run pytest -q -n 2 --dist worksteal $files || py=$?
 elif [ "$n" -gt 0 ]; then
@@ -64,6 +66,16 @@ wait $node || nd=$?
 rm -f "$log"
 if [ -n "$rpid" ]; then
   wait $rpid || rpy=$?
+  if [ $rpy -eq 69 ]; then  # tools/cloud-run.sh's "no box": no key, AWS down, boot, door or ship failed. The gate does not fail on that
+    tail -n 3 "$rlog" >&2
+    echo "test:changed: the cloud box was not available; the unpinned files run here" >&2
+    rm -f "$rlog"; rlog=$(mktemp); rpy=0
+    rw=1; [ "$rn" -le 3 ] || rw=2
+    rlane=; SP2_LOCAL=1 uv run python -m source.affected --heavy $rfiles && rlane="sh tools/lane.sh $rw"
+    export SP2_LOCAL=1
+    if [ "$rn" -gt 3 ]; then $rlane uv run pytest -q -m 'not slow and not pinned' -n 2 --dist worksteal $rfiles >"$rlog" 2>&1 || rpy=$?
+    else $rlane uv run pytest -q -m 'not slow and not pinned' $rfiles >"$rlog" 2>&1 || rpy=$?; fi
+  fi
   [ $rpy -eq 0 ] && tail -n 3 "$rlog" || cat "$rlog"
   rm -f "$rlog"
   [ $rpy -ne 5 ] || rpy=0

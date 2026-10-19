@@ -68,11 +68,12 @@ SUB_MAX = 8
 ACC_FREE = 2.0  # m/s²: off gravity and the applied force by more: a contact
 PARTS = 2  # contype bit of the machine's parts and the table (balance/ballworld.py): the ball's conaffinity takes it
 REACH = 0.12  # m: the machine's parts move this far from where the model is compiled (z +92 mm at the space's top)
-# B (floats): air's k_d, k_m, mass, gravity z, CONTACT_W, ζ, τ, τ's v, the box (R, z_lo, z_hi, the table: m), the plate's
+# B (floats): air's k_d, k_m, mass, CONTACT_W, ζ, τ, τ's v, the box (R, z_lo, z_hi, the table: m), the plate's
 # radius + the ball's, the plate's top above its body (m), the plate's radius less the ball's; HB (ints): the ball's
 # dof, qpos address, geom, body, the plate's body, the plate's dof; PXG: the parts' geoms; PXB: (body, its contype
 # with the parts in, without) of each body they are on
-KD, KM, MASS, GZ, W0, ZETA, TAU, TAU_V, BOX, RP, TOP, RIN = 0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 13, 14
+KD, KM, MASS, W0, ZETA, TAU, TAU_V, BOX, RP, TOP, RIN = 0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13
+# gravity is not in B: touched and after take its vector (grav)
 DOF, QADR, GEOM, BODY, PLATE, PDOF = range(6)
 
 

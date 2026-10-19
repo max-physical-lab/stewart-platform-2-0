@@ -6,7 +6,7 @@
 // (the acrylic plate, the cover) at its own opacity is a part like any
 // other. Escape or a click on empty space closes. sync(): Show changed (the
 // button follows).
-import { BATCHED } from '../batch.js';
+import { BATCHED } from '../shared/batch.js';
 import { button, el } from './ui.js';
 
 const DRAG = 5; // px: pointer travel that makes a press a drag

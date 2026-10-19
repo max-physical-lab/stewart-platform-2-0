@@ -262,7 +262,7 @@ def test_the_sampler_reads_the_plant_without_touching_it(live):
     xmat, xpos = p.d.xmat.copy(), p.d.xpos.copy()
     pose, ball = rd.read()
     assert not p.synced and np.array_equal(p.d.xmat, xmat) and np.array_equal(p.d.xpos, xpos)
-    assert np.array_equal(pose, p.pose())  # the plant's own read (it syncs)
+    assert np.array_equal(pose, p.pose())  # the plant's own read (balance/reads.py: a scratch copy, the same numbers)
     if p.placed:
         assert np.array_equal(ball, p.ball_state()["pos"][:2])
 

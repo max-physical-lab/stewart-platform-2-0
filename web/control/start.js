@@ -1,6 +1,6 @@
 // The control page's startup (loader.js draws each stage): main.js hands in `build`, which
 // makes the panels once the host's hello and the model are in.
-import { boot } from '../boot.js';
+import { boot } from '../shared/boot.js';
 import { makeLink } from './link.js';
 import { codeLoaded, draw, finish, startup } from './loader.js';
 

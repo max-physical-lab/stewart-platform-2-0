@@ -12,14 +12,16 @@ mkdir -p "$CLOUD_STATE" 2>/dev/null || :
 mtime_of() { stat -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || echo 0; }
 mtime_age() { [ -e "$1" ] || { echo 999999; return; }; echo $(( $(date +%s) - $(mtime_of "$1") )); }
 
-ledger_edit() {  # ledger_edit <iid> <awk assignments on an open line>
+# The ledger is read-modify-written under lockf: every forwarded job beats a heartbeat into it.
+ledger_edit() {  # ledger_edit <iid> <seen|close> [end epoch]
   [ -f "$CLOUD_STATE/ledger" ] || return 0
-  awk -v i="$1" -v n="$(date +%s)" -v e="${3:-0}" -v what="$2" \
-    '$1 == i && $3 == 0 { if (what == "seen") $4 = n; else $3 = (e > 0 ? e : n) } { print }' "$CLOUD_STATE/ledger" \
-    > "$CLOUD_STATE/ledger.$$" && mv "$CLOUD_STATE/ledger.$$" "$CLOUD_STATE/ledger"
+  lockf -k -t 10 "$CLOUD_STATE/ledger.lock" sh -c 'awk -v i="$1" -v n="$2" -v e="$3" -v what="$4" \
+    '"'"'$1 == i && $3 == 0 { if (what == "seen") $4 = n; else $3 = (e > 0 ? e : n) } { print }'"'"' "$5" \
+    > "$5.$$" && mv "$5.$$" "$5"' sh "$1" "$(date +%s)" "${3:-0}" "$2" "$CLOUD_STATE/ledger"
 }
 ledger_open() {  # ledger_open <iid> [start epoch]: a box began costing money
-  grep -q "^$1 " "$CLOUD_STATE/ledger" 2>/dev/null || echo "$1 ${2:-$(date +%s)} 0 $(date +%s)" >> "$CLOUD_STATE/ledger"
+  lockf -k -t 10 "$CLOUD_STATE/ledger.lock" sh -c 'grep -q "^$1 " "$4" 2>/dev/null || echo "$1 $2 0 $3" >> "$4"' \
+    sh "$1" "${2:-$(date +%s)}" "$(date +%s)" "$CLOUD_STATE/ledger"
 }
 ledger_seen() { ledger_edit "$1" seen; }
 ledger_close() { ledger_edit "$1" close "${2:-0}"; }  # now, or the epoch it was last seen alive
@@ -48,9 +50,16 @@ iso_epoch() {  # 2026-10-19T08:12:34.000Z / …+00:00 (UTC) → epoch
   local t=${1%%[.+Z]*}
   date -u -j -f %Y-%m-%dT%H:%M:%S "$t" +%s 2>/dev/null || date -u -d "$t" +%s 2>/dev/null || date +%s
 }
-# cloud_state_clear: the box is gone; its ledger line ends when it was last seen up.
+# cloud_state_clear: the box is gone. Its ledger line ends at the last time seen up plus the idle
+# stop (the box ran that long after its last ssh session; at most now). `alive` is touched at a
+# job's start and end and every minute between (tools/lane-remote.sh), so that is the last session's end.
 cloud_state_clear() {
-  local i; i=$(cut -d' ' -f1 "$CLOUD_STATE/lane" 2>/dev/null) || :
-  [ -z "$i" ] || ledger_close "$i" "$(mtime_of "$CLOUD_STATE/alive")"
+  local i seen end now; i=$(cut -d' ' -f1 "$CLOUD_STATE/lane" 2>/dev/null) || :
+  if [ -n "$i" ]; then
+    seen=$(awk -v i="$i" '$1 == i && $3 == 0 { print $4 }' "$CLOUD_STATE/ledger" 2>/dev/null | head -1)
+    seen=${seen:-0}; end=$(mtime_of "$CLOUD_STATE/alive"); [ "$end" -ge "$seen" ] || end=$seen
+    now=$(date +%s); end=$((end + ${CLOUD_IDLE_MIN:-5} * 60)); [ "$end" -le "$now" ] || end=$now
+    ledger_close "$i" "$end"
+  fi
   rm -f "$CLOUD_STATE/lane" "$CLOUD_STATE/alive"
 }
