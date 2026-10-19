@@ -239,10 +239,11 @@ async def socket(request: web.Request) -> web.WebSocketResponse:
             if session.live is None or not session.live.thread.is_alive():
                 await ws.send_str(json.dumps({"type": "error", "message": "the session stopped: reconnecting"}))
                 continue
-            if why := session.lease.admit(me, cmd):  # another page drives the machine
+            if why := session.lease.refuses(me, cmd):  # another page drives the machine
                 await ws.send_str(json.dumps(refusal(cmd, why)))
                 continue
-            session.live.command(cmd, me)
+            if session.live.command(cmd, me):  # taken: only then is the lease this page's (host/lease.py)
+                session.lease.take(me, cmd)
     finally:
         await session.leave(ws)
     return ws

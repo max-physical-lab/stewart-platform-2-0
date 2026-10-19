@@ -191,3 +191,22 @@ def test_time_parked_is_not_counted_against_the_limit(fallen, monkeypatch, park)
     monkeypatch.setattr(certify, "LIMIT", 60.0)
     s.certifier.wait(s)
     assert [m["to"] for m in out if m["type"] == "planned"] == [4]
+
+
+def test_a_stop_drops_what_waited_for_the_way_out(fallen):
+    """A target deferred behind a pending way out (live.later) does not act before or after a Stop
+    (review of b4): it is dropped and its page told, as those still in the inbox are."""
+    s, gate = fallen(out := [])
+    s.command({"type": "mode", "mode": "stream"}, page=5)
+    s._commands()
+    s.command({"type": "stream", "pose": (s.plant.home + [4, 0, 0, 0, 0, 0]).tolist()}, page=5)
+    s._commands()
+    assert [m["type"] for _, m in s.later] == ["stream"]
+    s.command({"type": "power", "action": "stop"}, page=6)
+    s._commands()
+    assert not s.later and s.held is None
+    refused = [(m["re"], m.get("to"), m["message"]) for m in out if m["type"] == "refused"]
+    assert ("stream", 5, "dropped: a Stop came after it") in refused
+    assert s.runner.machine.status().state == "stopped"
+    gate.set()
+    s.certifier.wait(s)
