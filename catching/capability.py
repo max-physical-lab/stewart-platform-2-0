@@ -30,7 +30,7 @@ from balance.ball import BALLS
 
 from .drop import allowed_force, drops, peak_force
 from .impact import mirror_capability, roll_out
-from .machine import Z_WAIT, assets, normal_cap, speed_cap, tilt_cone
+from .machine import assets, normal_cap, speed_cap, tilt_cone, wait_z
 from .observe import Onboard, Stereo, crb, throws
 
 DS = [0.0, 0.3, 0.5, 1.0, 1.5, 2.0, 3.0]  # m
@@ -68,7 +68,8 @@ def tilt_table():
 def classify(ball: str, cam_name: str, oracle: list, tilt_max: float) -> list[dict]:
     rig, _ = assets()
     b = BALLS[ball]
-    on = Onboard.from_rig(rig, pose_z_mm=Z_WAIT)
+    z0 = wait_z()
+    on = Onboard.from_rig(rig, pose_z_mm=z0)
     D, A = np.meshgrid([d for d in DS if d > 0], ALPHAS, indexing="ij")
     th = throws(D, A, H, on.top, b)
     reach = np.isfinite(th["speed"])
@@ -86,7 +87,7 @@ def classify(ball: str, cam_name: str, oracle: list, tilt_max: float) -> list[di
     omega = speed_cap([0, 0, 30, 0, 0, 0], [0, 0, 0, 0, 1, 0])  # deg/s
     lead = LEAD_STROKE + 2 * theta / omega
     spec = CAMERAS[cam_name]
-    cam = Stereo() if spec is None else Onboard.from_rig(rig, pose_z_mm=Z_WAIT, **spec)
+    cam = Stereo() if spec is None else Onboard.from_rig(rig, pose_z_mm=z0, **spec)
     r = crb(th, cam, b, on.top, lead)
     vz_ok = vz_max(oracle, ball)
     out = []

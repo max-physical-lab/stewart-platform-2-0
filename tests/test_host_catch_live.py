@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from host.catch import CatchSpec
+from catching.machine import wait_z
 from host.live import Live
 from tests.session import drive
 
@@ -11,6 +11,27 @@ from tests.session import drive
 @pytest.fixture(scope="module")
 def live(rig_json):
     return Live(rig_json, [].append, powered=True, seed=0)  # booted, on at pose 0
+
+
+@pytest.mark.parametrize("why", [RuntimeError("motion_space.json has no home.heave"), (0.0, 50.0)])
+def test_a_catch_that_cannot_be_built_is_refused_to_its_page_and_changes_nothing(live, monkeypatch, why):
+    """Catch() raises (an old motion_space.json without home.heave; a wait outside the plans' range):
+    the mode command is answered with the reason, the session and its mode go on (host/commands.py run)."""
+    import host.catch
+
+    def z_range():
+        if isinstance(why, Exception):
+            raise why
+        return why
+    monkeypatch.setattr(host.catch, "z_range", z_range)
+    monkeypatch.setattr(host.catch, "wait_z", lambda: 85.0)
+    said: list = []
+    monkeypatch.setattr(live, "emit", said.append)
+    mode, policy = live.mode, live.host.mode
+    live._run_command("p", {"type": "mode", "mode": "catch"})
+    assert [m["type"] for m in said] == ["refused"] and said[0]["to"] == "p" and said[0]["re"] == "mode"
+    assert ("home.heave" if isinstance(why, Exception) else "outside the plans' range") in said[0]["message"]
+    assert live.mode == mode and live.host.mode is policy
 
 
 def test_catch_waits_catches_a_drop_hands_it_to_balance_and_waits_again(live):
@@ -21,7 +42,7 @@ def test_catch_waits_catches_a_drop_hands_it_to_balance_and_waits_again(live):
     assert drive(live, 0.0)["host"]["catch"]["phase"] == "approaching"
     f = drive(live, 1.5)  # home, then up to the wait pose
     wait = np.array(live.plant.home, float)
-    wait[2] = CatchSpec().z_wait
+    wait[2] = wait_z()
     assert f["host"]["catch"]["phase"] == "waiting" and np.allclose(f["host"]["setpoint"], wait, atol=1e-6)
     assert f["host"]["cam"] is not None and f["host"]["est"] is None  # the camera reads; nothing on the plate
     live._apply({"type": "sim", "action": "drop", "xy": [30, -20], "height": 30, "v": [50, 0]})

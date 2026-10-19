@@ -31,12 +31,12 @@ from __future__ import annotations
 
 import time
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import numpy as np
 
 from balance.ball import Ball
 from balance.camera import Camera
-from catching.machine import Z_WAIT, fresh, z_range
+from catching.machine import fresh, wait_z, z_range
 from catching.oracle import SETTLED_HOP, STILL
 from catching.plan import flight, path_until, replan
 from catching.stroke import LAG
@@ -57,7 +57,7 @@ GLIDE_RAMP = 20.0  # mm over which it gets it back
 
 @dataclass(frozen=True)
 class CatchSpec:
-    z_wait: float = Z_WAIT  # pose z (mm) the plate waits at
+    z_wait: float | None = None  # pose z (mm) the plate waits at (None: catching/machine.py wait_z)
     rise: float = 0.5  # s from the pose it starts at to the wait pose
     n_min: int = 3  # frames of a flight before it is planned
     sigma_vz: float = 80.0  # mm/s
@@ -77,8 +77,9 @@ class Catch:
                  flight_spec: FlightSpec = FlightSpec(), approach=None):
         """`approach` (plan, t0): a planned move to the base first (host/plan.py; the live
         session's certified way home), from host time t0; the wait starts where it ends."""
-        self.ball, self.cam, self.balance, self.spec, self.approach = ball, cam, balance, spec, approach
         fresh()  # the planner's tables of the assets as they are now (catching/machine.py)
+        spec = replace(spec, z_wait=wait_z()) if spec.z_wait is None else spec
+        self.ball, self.cam, self.balance, self.spec, self.approach = ball, cam, balance, spec, approach
         lo, hi = z_range()
         if not lo <= spec.z_wait <= hi:
             raise ValueError(f"Catch waits at z {spec.z_wait}: outside the plans' range [{lo:.2f}, {hi:.2f}] mm "
