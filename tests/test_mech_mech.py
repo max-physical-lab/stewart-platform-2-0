@@ -13,6 +13,8 @@ from tests.conftest import _built
 
 JS_RPM = 1500  # the frozen JS's motor-speed cap (mech.json now: balance/servo.py RPM_MAX)
 
+pytestmark = pytest.mark.usefixtures("js_meshes")  # the JS's meshes and margin (its masses, its coverage)
+
 
 def _walk(a, b, path=""):
     """Every (path, python value, js value) leaf pair; keys must match."""

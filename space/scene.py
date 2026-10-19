@@ -1,9 +1,9 @@
-"""The built twin (web/assets) for the motion space: every part's mesh in CAD
-coordinates (model.glb, read directly: one node per part named by its id, no
-node transforms), catalog.json and rig.json.
-
-Meshes keep the float32 vertices the GLB stores (as three.js reads them),
-in float64 for the arithmetic.
+"""The built twin (web/assets) for the motion space: every part's collision
+mesh in CAD coordinates with each triangle's slack (collision.npz,
+twin/deflection.py: finer than the page's, float64 from OCCT), catalog.json
+and rig.json. MESHES = "render" reads the page's meshes instead (model.glb:
+one node per part named by its id, no node transforms; float32 as three.js
+reads them, no slack recorded): what the JS decided on (tests/jsfixture.py).
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ _SIZE = {"SCALAR": 1, "VEC3": 3}
 class Mesh:
     V: np.ndarray  # n×3 float64 (mm, CAD)
     F: np.ndarray  # m×3 int64 vertex indices
+    S: np.ndarray | None = None  # m: how far each triangle may lie from the true surface (mm); None: unrecorded
 
 
 @dataclass(frozen=True)
@@ -82,7 +83,65 @@ def stamp(assets: Path = ASSETS) -> tuple:
     return tuple(sorted((e.name, e.stat().st_mtime_ns) for e in assets.iterdir()))
 
 
-@lru_cache(maxsize=2)
-def load_scene(assets: Path = ASSETS) -> Scene:
+MESHES = "collision"  # or "render" (the page's, the JS's: the mass model's too, tests/jsfixture.py)
+
+
+def load_collision(path: Path) -> dict:
+    """part id -> Mesh with its slacks, every triangle facing out of its part (the
+    reversed faces' turned), from collision.npz (twin/deflection.py write_collision);
+    refused if another build or another generator made it (twin/tessellation.py collision_stamp)."""
+    from twin.tessellation import collision_stamp  # noqa: PLC0415
+    try:
+        z = np.load(path)
+    except FileNotFoundError:
+        raise FileNotFoundError(f"no {path.name} in {path.parent}: npm run build") from None
+    with z:
+        if "stamp" not in z.files or str(z["stamp"]) != collision_stamp(path.parent / "model.glb"):
+            raise ValueError(f"{path.name} is stale (another build of model.glb, or its generator changed): "
+                             "npm run build, or (meshes unchanged) uv run python -m twin.restamp")
+        if "reversed" not in z.files:
+            raise ValueError(f"{path.name} has no winding (reversed): uv run python -m twin.restamp")
+        V, F, S, R, voff, foff = z["V"], z["F"], z["S"], z["reversed"], z["voff"], z["foff"]
+        ids = [str(i) for i in z["ids"]]
+    F = F.copy()
+    F[R] = F[R][:, [0, 2, 1]]
+    return {pid: Mesh(V[voff[n]:voff[n + 1]], F[foff[n]:foff[n + 1]], S[foff[n]:foff[n + 1]])
+            for n, pid in enumerate(ids)}
+
+
+def mesh_key(assets: Path = ASSETS) -> str:
+    """The meshes the space decides on, as a signature hashes them (space/limits.py
+    slacked): collision.npz's key (twin/tessellation.py content_key)."""
+    st = (assets / "collision.npz").stat()
+    return _key(assets / "collision.npz", st.st_mtime_ns, st.st_size)
+
+
+@lru_cache(maxsize=4)
+def _key(path: Path, mtime: int, size: int) -> str:
+    with np.load(path) as z:
+        if "key" not in z.files:
+            raise ValueError(f"{path.name} has no key (built before keys were stored): uv run python -m twin.restamp")
+        return str(z["key"])
+
+
+def read_scene(assets: Path = ASSETS, meshes: str | None = None) -> Scene:
+    """The scene read anew (meshes: MESHES by default)."""
     read = lambda f: json.loads((assets / f).read_text())  # noqa: E731
-    return Scene(load_glb(assets / "model.glb"), read("catalog.json"), read("rig.json"))
+    meshes = meshes or MESHES
+    if meshes not in ("collision", "render"):
+        raise ValueError(f"meshes: collision or render, not {meshes!r}")
+    parts = load_collision(assets / "collision.npz") if meshes == "collision" else load_glb(assets / "model.glb")
+    return Scene(parts, read("catalog.json"), read("rig.json"))
+
+
+def load_scene(assets: Path = ASSETS, meshes: str | None = None) -> Scene:
+    """read_scene, kept per (assets, meshes) until clear()."""
+    return _load(assets, meshes or MESHES)
+
+
+_load = lru_cache(maxsize=2)(read_scene)
+
+
+def clear() -> None:
+    """Forget the loaded scenes (a reader of rebuilt assets: twin/space.py)."""
+    _load.cache_clear()

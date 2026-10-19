@@ -36,7 +36,7 @@ def js(rec) -> dict:
 
 @pytest.fixture(scope="module")
 def mech():
-    s = load_scene()
+    s = load_scene(meshes="render")
     return mech_model(s.meshes, s.catalog, s.rig, ASSUMED.with_(j0=JS_J0))  # the inputs the JS was recorded on
 
 
@@ -58,7 +58,7 @@ def test_mass_model_matches_js(js, mech):
 
 def test_assumptions_carry_into_the_model(rec):
     j = rec["assumed"]
-    s = load_scene()
+    s = load_scene(meshes="render")
     m = mech_model(s.meshes, s.catalog, s.rig, ASSUMED.with_(j0=ASSUMED_CASE["J0"] * 1e-7, fill=ASSUMED_CASE["fill"]))
     assert _rel(m.drive_inertia, j["driveInertia"]) < 1e-14 and _rel(m.legs[0][0].m, j["legs"][0][0]["m"]) < 1e-12
 
@@ -66,7 +66,7 @@ def test_assumptions_carry_into_the_model(rec):
 def test_dynamics_match_js(js, mech):
     # measured on the built twin: M, g, Jq, Jx ≤ 2.5e-11, h ≤ 2.6e-9 relative (IK roundoff
     # through the 1e-3 central differences; h's second difference is the noisiest)
-    rig = load_scene().rig
+    rig = load_scene(meshes="render").rig
     for (pose, qd), j in zip(CASES, js["cases"]):
         P = Platform(rig)
         P.solve(pose)
@@ -86,7 +86,7 @@ def test_dynamics_match_js(js, mech):
 
 def test_a_pose_at_the_reach_edge_is_a_reach_boundary(mech):
     _built("model.glb")
-    dyn = Dynamics(Platform(load_scene().rig), mech)
+    dyn = Dynamics(Platform(load_scene(meshes="render").rig), mech)
     lo, hi = 0.0, 400.0  # the edge of reach straight up: the pose closes, a neighbor does not
     while hi - lo > 1e-4:
         mid = (lo + hi) / 2
@@ -98,7 +98,7 @@ def test_a_pose_at_the_reach_edge_is_a_reach_boundary(mech):
 
 
 def test_fk_falls_back_to_newton_when_the_chord_fails(mech):
-    dyn = Dynamics(Platform(load_scene().rig), mech)
+    dyn = Dynamics(Platform(load_scene(meshes="render").rig), mech)
     pose = np.array([15, -10, 12, 8, -5, 10.0])
     J = dyn.model(pose)["Jq"]
     assert np.abs(dyn.fk(dyn.crank_q(pose), pose + 0.3, 0.2 * J) - pose).max() < 1e-8

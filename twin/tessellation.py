@@ -1,4 +1,32 @@
-"""The meshes' tessellation tolerance, apart from the OCCT code that uses it
-(twin/glb.py): space/ reads it without importing OCP."""
+"""The meshes' tessellation tolerances, apart from the OCCT code that uses
+them (twin/glb.py, twin/deflection.py): space/ reads them without importing OCP."""
 
-CHORD = 0.1  # mm: the tessellation's absolute chord error (relative=False): the true surface lies within it of the mesh
+CHORD = 0.1  # mm: the render meshes' (model.glb, the MJCF's) requested chord error (relative=False)
+COLLIDE = 0.01  # mm: the collision meshes' (collision.npz, space/) requested chord error
+SLACK_MAX = 0.04  # mm: the most a collision triangle may lie from the true surface it stands for, measured
+# (twin/deflection.py: B-spline faces exceed the requested deflection; a part past it is tessellated finer,
+# the build refuses one still past it): the clearance margin's slack (space/collide.py SLACK)
+
+GENERATOR = ["twin/deflection.py", "twin/nbcover.py", "twin/tessellation.py"]  # the code that decides the
+# meshes (source/'s caching and import plumbing does not: a change there leaves them as they are)
+
+
+def collision_stamp(glb) -> str:
+    """What a current collision.npz carries: its build's model.glb, the code that
+    made it and OCCT's version (the mesher), without importing OCP."""
+    import hashlib  # noqa: PLC0415
+    from importlib.metadata import version  # noqa: PLC0415
+
+    from source.closure import fingerprint  # noqa: PLC0415
+    return f"{hashlib.sha256(glb.read_bytes()).hexdigest()[:16]}-{fingerprint(GENERATOR)}-{version('cadquery-ocp-novtk')}"
+
+
+def content_key(a: dict) -> str:
+    """What the space's tables are keyed to (space/scene.py mesh_key): the parts'
+    meshes and their slack (twin/deflection.py collision_arrays), not the winding
+    (no clearance depends on it) nor the stamp."""
+    import hashlib  # noqa: PLC0415
+    h = hashlib.sha256()
+    for k in ("ids", "voff", "foff", "V", "F", "S"):
+        h.update(k.encode() + str(a[k].dtype).encode() + a[k].tobytes())
+    return h.hexdigest()[:16]

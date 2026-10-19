@@ -53,7 +53,7 @@ def test_the_cache_fingerprint_covers_what_the_workers_import(monkeypatch, tmp_p
     from design.method.cache import KEYS_ONLY, fingerprint, sources  # noqa: PLC0415
     s = set(sources())
     assert {"design/coverage.py", "design/ops.py", "design/fullmodel.py", "space/collide.py", "space/ik.py",
-            "mech/model.py", "design/method/rays.py", "web/assets/model.glb",  # imported in functions too
+            "mech/model.py", "design/method/rays.py", "web/assets/model.glb", "web/assets/collision.npz",  # imported in functions too
             "design/method/evaluator.py", "design/method/evalrays.py", "design/method/certbound.py"} <= s  # what it caches
     assert not s & set(KEYS_ONLY) and all(not f.startswith("tests/") for f in s)
     (tmp_path / "a.py").write_text("x = 1")

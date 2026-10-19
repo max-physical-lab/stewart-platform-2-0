@@ -32,6 +32,7 @@ from .ik import njit
 from .jsjson import fixed, stringify
 from .kin import DEG, ZERO, compose, farthest, screw
 from .pairs import decider
+from .scene import mesh_key
 
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
@@ -63,9 +64,8 @@ def leg_signature(rig: dict) -> str:
 
 
 def slacked() -> list:
-    """The meshes' clearance slack as a signature hashes it: [SLACK], or nothing at 0
-    (the JS's meshes had none: its frozen signatures, tests/jsfixture.py, still hold)."""
-    return [collide.SLACK] if collide.SLACK else []
+    """[SLACK, collision.npz's key (space/scene.py mesh_key)] as signatures hash them; [] at 0 (the JS's)."""
+    return [collide.SLACK, mesh_key()] if collide.SLACK else []
 
 
 def partner_signature(rig: dict, catalog: dict) -> str:

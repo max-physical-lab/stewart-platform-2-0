@@ -18,7 +18,7 @@ MISSING = object()  # get(key, MISSING): told apart from a cached null
 
 ROOT = Path(__file__).resolve().parents[2]
 KEYS_ONLY = ["design/method/spec.py"]  # shapes cache keys, no cached value
-ASSETS = ["web/assets/model.glb", "web/assets/catalog.json", "web/assets/rig.json", "web/assets/joint_limits.json",
+ASSETS = ["web/assets/model.glb", "web/assets/collision.npz", "web/assets/catalog.json", "web/assets/rig.json", "web/assets/joint_limits.json",
           "web/assets/servo.json", "twin/materials.json", "uv.lock"]
 
 
