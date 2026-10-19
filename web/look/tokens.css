@@ -3,20 +3,18 @@
    Theme: follows the system unless <html data-theme="light|dark"> pins it.
    Three surfaces, one per kind of component (look/kinds.css): light "cards"
    (controls), dark "panels" (instruments), frosted "sys" (the page itself).
-   Type: the page is JetBrains Mono throughout; the charts (canvas) are set in
-   Computer Modern (CMU Serif). Both pinned on the CDN, SIL OFL. */
-@import url("https://cdn.jsdelivr.net/npm/computer-modern@0.1.2/cmu-serif.css");
+   Type: one face, JetBrains Mono, throughout — the charts (canvas) too.
+   Pinned on the CDN, SIL OFL. */
 @import url("https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.5/400.css");
 @import url("https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.5/600.css");
 :root {
   color-scheme: light;
   --font-mono: "JetBrains Mono", "PingFang TC", ui-monospace, "SF Mono", Menlo, monospace;
   --font-ui: var(--font-mono);
-  --font-chart: "CMU Serif", Georgia, serif;
   --text-ui: 12.5px;   /* body, buttons, pills */
   --text-ui-s: 11.5px; /* field labels, notes, hints */
   --text-title: 15px;  /* bold: the page title */
-  --text-chart: 11.5px; /* CM: chart axes (its x-height is small) */
+  --text-chart: 10px;  /* mono: chart axes */
   --text-label: 10px;  /* mono caps: card and panel titles */
   --text-data: 11px;   /* mono: numbers, panels, tables */
   --text-dense: 10px;  /* mono: wide readouts in a card */
