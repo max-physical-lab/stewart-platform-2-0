@@ -8,7 +8,7 @@ ball's certified tilt cap, the fitted lag), all on the plant's clock
 (host/runner.py), built as the live session builds it (host/live.py: drawn
 drive and G474 clocks, the F5 speed field at the host cap, USB). The machine rises to the wait pose, WARMUP s later the ball
 is let go at `xy` (plate frame mm from the center), `height` mm above the
-plate top, moving at `v` (mm/s, world).
+plate top, moving at `v` (mm/s, world); with `hold`, it is held there in view for that long first.
 
 Metrics (from the release on; mm, s):
 - lost: off the plate (or below it) at the end;
@@ -52,18 +52,23 @@ from .plan import warm
 from .stroke import Log, live_machine
 
 WARMUP = 0.3  # s at the wait pose before the release
-REST_R, REST_V = 5.0, 50.0  # mm from the target, mm/s on the plate: at rest (quality; Balance holds the
-# ball in a limit cycle of 1–2 mm, ~10–40 mm/s)
+REST_R, REST_V, REST_GAP, REST_AVG = 5.0, 50.0, 2.0, 0.05  # at rest (quality): mm from the target, mm/s on the
+# plate over REST_AVG s, mm above it (Balance holds the ball in a limit cycle of 1–2 mm, 1–25 mm/s)
 DURATION = 2.5  # s after it
 
 
 def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = CameraSpec(),
         spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
-        level=(0.0, 0.0), duration: float = DURATION, catch: type = Catch) -> tuple[dict, dict]:
+        level=(0.0, 0.0), duration: float = DURATION, catch: type = Catch, hold: float = 0.0) -> tuple[dict, dict]:
     p, runner, catch, control = setup(ball, truth, camera, spec, flight, seed, level, catch)
     runner.advance(p.t + spec.rise + WARMUP)
-    t0 = p.t
     p.place_ball(case["xy"], case["height"], case.get("v", (0.0, 0.0, 0.0)))
+    if hold > 0:  # held still where it starts (a hand, a holder), in the camera's view, then let go
+        at, until = p.ball_state()["world"].copy(), p.t + hold
+        while p.t < until:
+            runner.step()
+            p.release_ball(at, case.get("v", (0.0, 0.0, 0.0)))
+    t0 = p.t
     p.take_load()
     catch.stats["tick_s"].clear()  # from the release on
     log = Log(p)
@@ -102,15 +107,17 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = Ca
 
 def quality(log: Log, xy: np.ndarray, extra: np.ndarray, p: Plant, t0: float, target) -> dict:
     """The catch's quality from the release on: tilt_max (deg, the plate's), rest (s: from the release until
-    the ball sits (gap < SEATED_MM) within REST_R of the balancer's target, moving < REST_V, for the rest
-    of the run; None: never), impulse_max (N·s: m(1+e)·v_rel at each contact's onset, the largest)."""
+    the ball is on the plate (gap < REST_GAP) within REST_R of the balancer's target, moving < REST_V over
+    REST_AVG, for the rest of the run; None: never), impulse_max (N·s: m(1+e)·v_rel at each contact's onset, the largest)."""
     L = log.array()
     t, gap, vz, f = L[:, 0], L[:, 2], L[:, 3], L[:, 4]
     v_plate = np.gradient(L[:, 1], t)
     onset = np.flatnonzero((f[1:] > 0) & (f[:-1] == 0)) + 1
     v_rel = v_plate[onset - 1] - vz[onset - 1]
     near = np.hypot(*(xy - np.asarray(target)).T) < REST_R
-    still = (gap < SEATED_MM) & near & (extra[:, 1] < REST_V)
+    k = max(int(round(REST_AVG / np.median(np.diff(t)))), 1)  # the speed over REST_AVG: one step's is the drives' chatter
+    v = np.convolve(np.nan_to_num(extra[:, 1], nan=np.inf), np.ones(k) / k, mode="same")
+    still = (gap < REST_GAP) & near & (v < REST_V)
     moving = np.flatnonzero(~still)
     rest = None if not still[-1] else float(t[moving[-1] + 1] - t0) if moving.size else 0.0
     return {"tilt_max": float(np.nanmax(extra[:, 0])), "rest": rest,

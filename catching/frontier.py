@@ -66,7 +66,7 @@ def jobs(balls, hs, rs, phis, n: int, seed: int) -> list[dict]:
 
 
 def trial(job) -> dict:
-    variant, c = job
+    variant, c = job  # (c["hold"]: s the ball is held in view before it is let go)
     v = VARIANTS[variant]()
     b = BALLS[c["ball"]]
     truth = replace(b, restitution=b.restitution + c["de"], mu=b.mu * c["mu"], cd=b.cd * c["cd"])
@@ -75,7 +75,7 @@ def trial(job) -> dict:
     case = {"xy": [c["r"] * math.cos(a), c["r"] * math.sin(a)], "height": c["h"], "v": [0.0, 0.0, 0.0]}
     try:
         m, _ = run(case, c["ball"], truth, cam, spec=v.spec, flight=v.flight, seed=c["seed"],
-                   level=tuple(c["level"]), duration=DURATION, catch=v.catch)
+                   level=tuple(c["level"]), duration=DURATION, catch=v.catch, hold=c.get("hold", 0.0))
     except (ValueError, RuntimeError) as e:  # a failed trial is a lost ball, not a dead run
         m = {"lost": True, "error": f"{type(e).__name__}: {e}"}
     return {**c, **m}
@@ -109,20 +109,22 @@ def main() -> None:
     ap.add_argument("-n", type=int, default=8)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--variant", default="today", choices=sorted(VARIANTS))
+    ap.add_argument("--hold", type=float, default=0.0, help="s the ball is held in view where it starts first")
     ap.add_argument("-j", type=count, default=None, help="worker processes (default: space/cores.py)")
     ap.add_argument("-o", "--out", type=Path, default=Path("design/out/catching"))
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     todo = jobs(a.ball, a.h, a.r, a.phi, a.n, a.seed)
     with ProcessPoolExecutor(a.j or workers()) as ex:
-        trials = list(ex.map(trial, [(a.variant, c) for c in todo], chunksize=1))
+        trials = list(ex.map(trial, [(a.variant, {**c, "hold": a.hold}) for c in todo], chunksize=1))
     rows = summary(trials)
     for row in rows:
         rest = row["rest"]["med"] if row["rest"] else float("nan")
         print(f"{row['ball']:8} h {row['h']:6.0f} r {row['r']:5.0f} φ {row['phi']:3.0f}: "
               f"{row['caught']}/{row['n']} rest {rest:.2f} s", flush=True)
-    path = a.out / f"frontier-{a.variant}.json"
-    path.write_text(json.dumps({"variant": a.variant, "seed": a.seed, "points": rows, "trials": trials}, indent=1))
+    path = a.out / f"frontier-{a.variant}{f'-hold{a.hold:g}' if a.hold else ''}.json"
+    path.write_text(json.dumps({"variant": a.variant, "seed": a.seed, "hold": a.hold, "points": rows,
+                                "trials": trials}, indent=1))
     print(f"-> {path}")
 
 

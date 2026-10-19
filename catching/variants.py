@@ -65,16 +65,18 @@ def camera() -> Variant:
     return Variant(camera=lambda c: CameraSpec(fps=c.fps, latency=1e-3, noise_px=0.05, noise_d_px=0.05))
 
 
-def waiting(z: float, slide: bool) -> Callable[[], Variant]:
-    """Today's planner waiting at pose z (the lateral reach and V(z) grow below 85: catching/lateral.py),
-    with the intercept or without."""
+def waiting(z: float, kind: str) -> Callable[[], Variant]:
+    """Today's planner waiting at pose z (the lateral reach and V(z) grow below 85: catching/lateral.py):
+    as it is ("wait"), with the intercept slide, or with the slide and the steering tilt."""
     def make() -> Variant:
-        v = intercept() if slide else today()
-        return Variant(spec=CatchSpec(z_wait=z), catch=v.catch)
+        if kind == "steer":
+            from .steer import SteerCatch
+            return Variant(spec=CatchSpec(z_wait=z), catch=SteerCatch)
+        return Variant(spec=CatchSpec(z_wait=z), catch=(intercept() if kind == "intercept" else today()).catch)
     return make
 
 
 VARIANTS: dict[str, Callable[[], Variant]] = {"today": today, "intercept": intercept, "speed": speed,
                                                "acc": acc, "walls": walls, "camera": camera,
-                                               **{f"wait{z}": waiting(float(z), False) for z in (25, 40, 60)},
-                                               **{f"intercept{z}": waiting(float(z), True) for z in (25, 40, 60)}}
+                                               **{f"{k}{z}": waiting(float(z), k) for z in (10, 25, 40, 60)
+                                                  for k in ("wait", "intercept", "steer")}}

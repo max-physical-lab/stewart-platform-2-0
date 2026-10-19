@@ -4,7 +4,7 @@ Shared with any mode that meets a ball at a point (Catch; Return): `contact_xy` 
 ball's flight crosses a height, `reach` is how far the level plate may slide there (the certified
 rays of motion_space.json home.lateral, catching/lateral.py), `slide` plans the sideways quintics
 (pose x, y) that arrive there at rest before the contact, within the reach at every height the
-heave plan passes and within the sideways caps (A_LAT, V_SHARE of the drives' speed sideways).
+heave plan passes and within A_LAT sideways and, with the heave, CRANK_SHARE of the cranks' rate cap.
 
 InterceptCatch is Catch (host/catch.py) with the slide: replanned with each heave plan while the
 first contact is far enough, held from it on; at the hand-off the base is where the plate is
@@ -21,14 +21,21 @@ import numpy as np
 
 from host.catch import Catch
 
-from .machine import assets, speed_cap
+from . import oracle, plan
+from host.machine import RPM_MAX
+
+from .machine import SPEED_SHARE, assets, crank_rate, ik, z_range
 from .oracle import path_until
+from .plan import flight
 from .traj import Path
 
 A_LAT = 15000.0  # mm/s²: sideways planned acceleration (the heave plans 30 000 along z at the same time)
-V_SHARE = 0.5  # of the drives' sideways speed cap at the pose (the rest is the heave's)
+CRANK_SHARE = SPEED_SHARE  # of the host's crank-rate cap for the heave and the slide together (the planners' share)
+JAC_EVERY = 5  # samples (DT) between the crank-rate checks
 MARGIN = 3.0  # mm inside the certified rays: the polygon between them is interpolated (module doc)
 GUARD = 0.03  # s: the slide ends this long before the first contact (an estimate's 3σ of t)
+HELD_N = 6  # frames (50 ms) that show a held ball: sideways within HELD_MM, not falling faster than HELD_VZ
+HELD_MM, HELD_VZ = 1.5, 250.0  # (a let-go ball falls 490 mm/s after 50 ms; depth noise ~5 mm at 0.5 m)
 DT = 2e-3  # s between the samples a slide is checked at
 
 
@@ -54,6 +61,25 @@ def reach(z, az) -> np.ndarray:
     return np.where((z >= zs[0]) & (z <= zs[-1]), np.maximum(out - MARGIN, 0.0), 0.0)
 
 
+def band(z0: float, *reqs: tuple[float, float]) -> tuple[float, float] | None:
+    """The z interval around z0 (1 mm steps, within z_range) where every (d, az) in `reqs` is within
+    reach: the plate may stand d mm out toward az anywhere in it. None: not even at z0."""
+    lo, hi = z_range()
+    zs = np.arange(math.ceil(lo), math.floor(hi) + 1.0)
+    ok = np.ones(zs.size, bool)
+    for d, az in reqs:
+        ok &= reach(zs, az) >= d
+    i = int(np.clip(np.searchsorted(zs, z0), 0, zs.size - 1))
+    if not ok[i]:
+        return None
+    a, b = i, i
+    while a > 0 and ok[a - 1]:
+        a -= 1
+    while b < zs.size - 1 and ok[b + 1]:
+        b += 1
+    return float(zs[a]), float(zs[b])
+
+
 def contact_xy(est: dict, t_c: float) -> np.ndarray:
     """The ball's world x, y (mm) at time t_c on its estimated flight (drag over the fall is a small
     share of the sideways speed: a straight line)."""
@@ -63,20 +89,26 @@ def contact_xy(est: dict, t_c: float) -> np.ndarray:
 def _ok(xs: Path, ys: Path, t0: float, t1: float, z: Path) -> bool:
     t, x = xs.span(t0, DT)
     _, y = ys.span(t0, DT)
-    tz, zz = z.span(t0, DT) if z.t > t0 else (np.array([t0]), np.array([[z.at(t0)]]))
-    zt = np.interp(t, tz, zz[0])  # (a heave plan ends at rest: its last z after)
+    tz, zz = z.span(t0, DT) if z.t > t0 else (np.array([t0]), np.zeros((3, 1)) + [[z.at(t0)], [0], [0]])
+    zt, vz = np.interp(t, tz, zz[0]), np.interp(t, tz, zz[1], right=0.0)  # (a heave plan ends at rest)
     r, az = np.hypot(x[0], y[0]), np.degrees(np.arctan2(y[0], x[0]))
     if (r > reach(zt, az) + 1e-9).any() or (np.hypot(x[2], y[2]) > 1.01 * A_LAT).any():
         return False
-    v = np.hypot(x[1], y[1])
-    k = int(np.argmax(v))
-    if v[k] < 1e-6:
+    moving = np.hypot(x[1], y[1]) > 1e-6
+    k = np.flatnonzero(moving)[::JAC_EVERY]
+    if not k.size:
         return True
-    try:
-        cap = speed_cap([x[0][k], y[0][k], zt[k], 0, 0, 0], [x[1][k] / v[k], y[1][k] / v[k], 0, 0, 0, 0])
-    except ValueError:
-        return False
-    return v[k] <= V_SHARE * cap
+    cap = CRANK_SHARE * crank_rate(RPM_MAX)  # the heave's and the slide's together (the drives' catch-up kept)
+    J, kin = ik(), np.zeros(6)
+    for i in np.unique(np.append(k, np.argmax(np.hypot(x[1], y[1])))):
+        try:
+            Ji = J.jacobian(np.array([x[0][i], y[0][i], zt[i], 0, 0, 0]))
+        except ValueError:
+            return False
+        kin[:3] = x[1][i], y[1][i], vz[i]
+        if np.abs(Ji @ kin).max() > cap:
+            return False
+    return True
 
 
 def slide(xs: Path, ys: Path, t_in: float, goal, t_end: float, z: Path) -> tuple[Path, Path, float]:
@@ -111,7 +143,10 @@ class InterceptCatch(Catch):
         super().__init__(*a, **k)
         self.home_xy = np.asarray(self.cam.center[:2], float)  # world x, y of the plate center at pose x, y 0
         self.xs = self.ys = None
+        self.glide_xy = None  # (x path, y path) of the base home after the hand-off
         self.slid = None  # (t in force, x path, y path) waiting for its heave plan
+        self.recent: list = []  # (t, world point) of the last HELD_N sightings
+        self.aimed = None  # world x, y of a held ball the plate went under
         self.share: list[float] = []  # each slide's share of the way to the predicted contact
 
     def _xy(self, t: float) -> tuple[float, float]:
@@ -126,11 +161,43 @@ class InterceptCatch(Catch):
         pose = super().pose(t, host)
         if self.handed is None and self.approach is None:
             pose[0], pose[1] = self._xy(t + self.spec.lag)
+        elif self.handed is not None and self.glide_xy is not None:  # carried home: gravity along the plate's
+            # acceleration keeps the ball where it sits (catching/authority.py: else it shifts −L/(1+k))
+            s = t + self.spec.lag
+            a = np.array([self.glide_xy[0].at(s, 2), self.glide_xy[1].at(s, 2)]) / 9810.0
+            pose[4] += math.degrees(math.asin(np.clip(a[0], -0.2, 0.2)))
+            pose[3] -= math.degrees(math.asin(np.clip(a[1], -0.2, 0.2)))
         return pose
 
     def _plan(self, now: float) -> None:
-        before = self.pending
-        super()._plan(now)
+        """Catch's heave replan inside the z band where the plate may stand both where it is and over the
+        ball's contact (as far toward it as some band around the plate's z allows), then the slide."""
+        before, s = self.pending, self.spec
+        cut = now + s.plan_delay + s.lag
+        heave = self.pending[1] if self.pending else self.path
+        xs, ys = (self.slid[1], self.slid[2]) if self.slid else (self.xs, self.ys)
+        x0, y0 = (xs.at(cut), ys.at(cut)) if xs is not None else (float(self.base[0]), float(self.base[1]))
+        z0, est = heave.at(cut), self.flight.at(now) if self.flight.x is not None else {"ok": False}
+        if not est["ok"]:
+            return super()._plan(now)
+        t, b, _ = flight(est["pos"][2] - self.r - self.z_off, est["vel"][2], self.ball, now)
+        below = np.flatnonzero(b <= z0)
+        goal = contact_xy(est, t[below[0]] if below.size else t[-1]) - self.home_xy
+        az = math.degrees(math.atan2(goal[1], goal[0]))
+        here = (math.hypot(x0, y0), math.degrees(math.atan2(y0, x0)))
+        d = min(math.hypot(*goal), float(reach(z0, az)))
+        zb = None
+        while d >= 0 and (zb := band(z0, here, (d, az))) is None:
+            d -= 5.0
+        if zb is None:  # not even where it is (a rebuilt table): Catch's own range
+            return super()._plan(now)
+        self.goal = goal * (d / max(math.hypot(*goal), 1e-9))
+        keep = oracle.z_range, plan.z_range
+        oracle.z_range = plan.z_range = lambda: zb  # the heave plan stays where the slide is possible
+        try:
+            super()._plan(now)
+        finally:
+            oracle.z_range, plan.z_range = keep
         if self.pending is None or self.pending is before:  # nothing new planned
             return
         t_in, path, events = self.pending
@@ -142,9 +209,40 @@ class InterceptCatch(Catch):
             self.xs = Path(float(self.base[0]), cut - 1e-3).cruise(cut)
             self.ys = Path(float(self.base[1]), cut - 1e-3).cruise(cut)
         xs, ys = (self.slid[1], self.slid[2]) if self.slid else (self.xs, self.ys)
-        goal = contact_xy(self.flight.at(now), first["t"]) - self.home_xy
-        nx, ny, share = slide(xs, ys, cut, goal, first["t"] - GUARD, path)
+        nx, ny, share = slide(xs, ys, cut, self.goal, first["t"] - GUARD, path)
         self.slid, self.share = (t_in, nx, ny), self.share + [share]
+
+    def frame(self, f, host) -> None:
+        """A held ball (still in view: a hand, a holder) is not a flight: the plate slides under it at
+        the wait height (within the reach there) and the flight starts when it is let go."""
+        if self.handed is None and self.approach is None and self.path is not None and f.px is not None \
+                and f.d_px and f.d_px > 0:
+            R, _ = host.belief(f.t)
+            self.recent = (self.recent + [(f.t, self.cam.point(f.px, f.d_px, self.r, R))])[-HELD_N:]
+            if len(self.recent) == HELD_N:
+                ts, ps = np.array([s for s, _ in self.recent]), np.array([q for _, q in self.recent])
+                spread = np.hypot(*(ps[:, :2] - ps[:, :2].mean(0)).T).max()
+                vz = np.polyfit(ts - ts[0], ps[:, 2], 1)[0]
+                if spread < HELD_MM and vz > -HELD_VZ and self.pending is None and self._resting(host.t):
+                    self.flight.reset()
+                    self._aim(max(f.ready, host.t), ps[:, :2].mean(0))
+                    return
+        super().frame(f, host)
+
+    def _aim(self, now: float, xy) -> None:
+        """Under the held ball: the slide toward it at the wait height, within the band there."""
+        if self.aimed is not None and np.hypot(*(self.aimed - xy)) < 2.0:
+            return
+        cut = now + self.spec.lag
+        z0, goal = self.path.at(cut), np.asarray(xy, float) - self.home_xy
+        az = math.degrees(math.atan2(goal[1], goal[0]))
+        d = min(math.hypot(*goal), float(reach(z0, az)))
+        if self.xs is None:
+            self.xs = Path(float(self.base[0]), cut - 1e-3).cruise(cut)
+            self.ys = Path(float(self.base[1]), cut - 1e-3).cruise(cut)
+        far = max(math.hypot(*goal), 1e-9)
+        nx, ny, _ = slide(self.xs, self.ys, cut, goal * (d / far), cut + 1.0, Path(z0, cut).cruise(cut + 1.0))
+        self.xs, self.ys, self.aimed = nx, ny, np.asarray(xy, float)
 
     def _hand_off(self, t: float, host, est: dict) -> None:
         """The glide home from where the plate is: sideways and up at once, over the longer of the two
@@ -171,3 +269,5 @@ class InterceptCatch(Catch):
         self.xs = Path(x, t).to(t1, (float(self.base[0]), 0, 0))
         self.ys = Path(y, t).to(t1, (float(self.base[1]), 0, 0))
         self.slid = None
+        self.glide_xy = None
+        self.recent, self.aimed = [], None

@@ -55,7 +55,11 @@ def main() -> None:
             rows.append({"t": round(p.t - t0, 4), "pose": np.round(p.pose(), 2).tolist(),
                          "ball": None if bs is None else np.round(bs["pos"], 2).tolist(),
                          "v": None if bs is None else round(float(np.linalg.norm(bs["vel"])), 1),
-                         "phase": catch.state(p.t)["phase"]})
+                         "phase": catch.state(p.t)["phase"],
+                         "why": {"low": bool(catch.low), "pending": catch.pending is not None,
+                                 "resting": None if catch.path is None or catch.handed else bool(catch._resting(p.t)),
+                                 "est": None if catch.flight.x is None else np.round(catch.flight.x, 1).tolist(),
+                                 "landed": bool(catch.flight.landed), "seated": catch.seated, "handed": catch.handed, "events": [(e["kind"], round(e["t"] - t0, 3)) for e in catch.events]}})
     a.out.mkdir(parents=True, exist_ok=True)
     path = a.out / f"trace-{a.variant}-{a.ball}-h{a.h:g}-r{a.r:g}-{a.i}.json"
     path.write_text(json.dumps({"case": c, "rows": rows}, indent=0))
