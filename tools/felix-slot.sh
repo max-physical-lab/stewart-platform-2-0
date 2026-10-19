@@ -1,13 +1,13 @@
 #!/bin/sh
 # sh felix-slot.sh '<command>': run on felix in one of SLOTS run slots
-# (tools/felix-run.sh ships it there). Each slot gets 1/SLOTS of the cores
+# (tools/felix-run.sh ships it there). Each slot gets 1/(2·SLOTS) of the cores
 # (SP2_WORKERS, space/cores.py); with every slot busy it waits for one to free.
 # Without this each run took every core: eight side by side drove the load to
 # 50-76 on 8 cores, the suites (their own lane, tools/felix-test.sh) timed out
 # in the queue and timing-sensitive tests failed.
 set -u
 SLOTS=2
-SP2_WORKERS=$(( $(sysctl -n hw.ncpu) / SLOTS ))
+SP2_WORKERS=$(( $(sysctl -n hw.ncpu) / (2 * SLOTS) ))  # the other half: the suite lane (tools/felix-test.sh)
 export SP2_WORKERS
 said=
 while :; do

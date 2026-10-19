@@ -6,7 +6,7 @@
 # products (web/assets, cad/out: this working tree's) are set up as
 # tools/felix-test.sh sets them up, and removed afterwards.
 # Niced (10): the user's live twin (tools/felix-deploy.sh) comes first on felix.
-# Queued (tools/felix-slot.sh): two run slots, each on half the cores (SP2_WORKERS,
+# Queued (tools/felix-slot.sh): two run slots, each on a quarter of the cores (SP2_WORKERS,
 # space/cores.py); a third run waits for a free one.
 set -eu
 (set -o pipefail) 2>/dev/null && set -o pipefail  # a failed tar is a failure
