@@ -69,9 +69,9 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 |---|---|
 | 驅動 | `balance/drive.py`：每顆一個虛擬 SERVO42D（`docs/hardware/servo42d-model.md` 與 protection bench 的實測行為）＝擬合的 vFOC 串級（`balance/servo.py`，DT 1e-4 s；MuJoCo 步長設成同一個 DT）＋驅動器自己的邏輯：F5 經各自的延遲 td（lumped：擬合值 0.82 ms，bench 的 tick 相位），其他指令在服務時（0.65 ms）生效，依序；F5（跳脫中丟棄；F3 失能時也丟，假設）、F3 使能／失能（運轉中失能被拒；跳脫中使能無效；使能在現位、清掉的落後平移指令座標 Δ）、F7 約 0.1 s 煞停後保持（比它早送、還在延遲中的 F5 作廢：幀依到達順序生效，假設）、0x92 歸零（Δ = −0x39）、0x3D（解除跳脫旗標，1.32 s 後在現位自動使能、Δ 平移凍結的 0x39；+215–315 ms 失聰但照收）；監視器 0x9D（\|0x39\| 超過門檻持續 W → 失能、軸放鬆、0x39 凍結、**鎖存到 0x3D**）與 0x98（本顆沒有任何幀 → 現位硬停、保持使能、丟棄目標），各自一幀設定、都會回覆（`set_stall`、`set_silence`）：0x9D 寫進 flash，送出到回覆 5.4 ms（實測；模型裡是服務後 4.75 ms 回覆、加上一般回覆的 0.65 ms，這個拆法是 ASSUMED），期間不服務任何幀（照收、排隊，prot §5）；0x00 讀回（`stall_config`）；新驅動器出廠值是關（ASSUMED：每個 plant 的驅動器都是全新的，所以每次冷開機都要寫）；讀數 0x31／0x35（單圈絕對角，不受 0x92 與 Δ 影響）／0x39（= 實際 − 參考，目標領先時為負）。0x9D 在 W 之後再晚 `stall_lag` 跳脫（21 次跳脫擬合：從送出起 19.3 ms、RMS 10 ms，減掉擬合的 F5 td → 18.5 ms）。未建模（檔頭列出）：重新使能的 1.5–4° 抖動、讀數量化、0x98 比設定晚的約 2 ms、acc > 0 的超速追趕（K3）。兩種時序：lumped（驗證過的模型：F5 延遲 td、其他 SERVICE）；clocked（即時機器：幀從 `balance/can.py` 的匯流排到達後排隊，每顆自己的 0.995 ms tick 服務一幀（C1，讀取也算），F5 在送出後 td − 0.09 … td + 0.90 ms 生效（依 tick 相位，K7；同匯流排第二顆再晚 0.24 ms），0x3D 後失聰窗內不服務）。→ 馬達轉矩 J0·α → crank 關節（gear η·N）；轉子等的反射慣量是 armature。失能時沒有轉矩，曲柄由負載反驅（加上佔位的定位力矩與摩擦）。`Plant(powered=False)`：驅動器開機時失能（實機上電的狀態） |
 | CAN | `balance/can.py` + 時鐘化的 drive（`clock`）：三條 FDCAN + VP230（500 kbps，每條一對腿：0–1、2–3、4–5），幀長 (47 + 8n) bit × 1.1（F5 0.244 ms、讀取請求 0.139 ms；每個讀取、設定各自一幀，位元組數照手冊：請求 2、0x31／0x35 回覆 8、0x3A／0x3E 回覆 3、0x00 讀 3 → 7、0x9D 7 → 3、0x98 6 → 3），同一條依序送（FIFO），三條並行；回覆走同一條線。每顆馬達自己的時鐘：每 0.995 ms tick（±0.5 % 時脈偏差、相位隨機，ASSUMED 分佈）只服務一個本 ID 幀（C1，讀取也算），F5 在服務 tick 後 dead = td − `BENCH_SERVE`（0.334 ms）才起步，所以送出到起步 td − 0.09 … td + 0.90 ms（依 tick 相位）。擬合的 td（0.82 ms）是 bench 那一個相位的值：bench 的 F5 都在 0x31 回覆後約 250 µs 送出、下一個回覆晚 1.75 ms（`raw/*steps*`、`track` 的時間戳；每個 F5 吃掉一個 tick），回覆在 tick 後 0.41 ms 離開（最短往返 0.55 − 請求 0.139 ms，全算處理時間是 ASSUMED）→ bench 的 F5 在送出後 0.334 ms 被服務；0x3D 後的失聰窗內不服務；等待服務的幀放在每顆的 RX FIFO（深 6：bench 依序服務過 6 幀深、更深沒測，上限 ASSUMED；滿了就丟最新到的那幀（ASSUMED：SERVO42D 用什麼 MCU、佇列怎麼丟，文件都沒寫；比照 bxCAN／FDCAN 非覆寫模式），線上照樣 ACK，驅動器看不到、也不算 0x98 的心跳（ASSUMED），`dropped` 計數；測試：10 個請求連發只服務前 6 個；800 Hz F5 + 100 Hz 讀取串流 2 s 一幀都沒丟）。即時 session 用時鐘化的 drive（`firmware.py` 走匯流排、讀取一問一答、最多一個未回請求）；其餘（validate、scenarios、montecarlo、JS 對照）保留集總延遲 td，結果逐位元不變。實測（測試）：串流時每條匯流排負載 0.46（旗標回覆 3 位元組，比 0.47 的預算略低；`controller-g474.md` §3），每條每秒 200 個讀取請求、其中 1/3 回旗標 |
-| 球 | `balance/ball.py`：乒乓球（40 mm、2.7 g、薄殼 k≈0.66、e 0.87）、高爾夫球（42.67 mm、45.9 g、k 0.4、e 0.80）。滑動 μ 0.4、滾動 2e-5 m、扭轉 1e-4 m、空氣阻力 Cd 0.47：除尺寸、質量外都是**佔位**，量測方法寫在模組檔頭 |
-| 接觸 | 橢圓摩擦錐、condim 6；法向是固定 2000 rad/s 的線性彈簧阻尼（solref 直接式 −k, −b），阻尼比由 e 決定 |
-| API | `f5(馬達角, speed, acc)`、`cranks()`（編碼器真值）、`take_load()`、`step()`/`advance(t)`、`pose()`、`place_ball(xy, height, v)`、`ball_state()`（頂板座標：位置、相對頂板的速度與自轉）；mm、deg、s、rad/s。放球前球是「停放」的（無重量、無接觸），不會掉到頂板上。`mj_step` 後 MuJoCo 的剛體位姿還是積分前的，plant 讀狀態前先補算（`_sync`） |
+| 球 | `balance/ball.py`：乒乓球（40 mm、2.7 g、薄殼 k≈0.66、e 0.87）、高爾夫球（42.67 mm、45.9 g、k 0.4、e 0.80）。滑動 μ 0.4、滾動 2e-5 m、扭轉 1e-4 m、空氣阻力 Cd 0.47 與自轉的 Magnus 升力（同 `catching/flight.py`）、剛性面上的 Hertz 接觸時間（乒乓 1.0 ms @ 8 m/s、高爾夫 0.45 ms @ 40 m/s，∝ v^−1/5）：除尺寸、質量外都是**佔位**，量測方法寫在模組檔頭 |
+| 接觸 | 橢圓摩擦錐、condim 6；法向是線性彈簧阻尼（solref 直接式 −k, −b），阻尼比由 e 決定；1 m/s 以下固定 2000 rad/s（Balance 的落下逐位不變），2 m/s 以上剛度依接近速度鎖成 Hertz 接觸時間（下節）。球碰得到頂板圓柱、每個零件的接觸代理（`px_*`，contype 2：代理之間仍只有宣告的配對）與桌面（平面，在機器最低點：`Plant.table`）；代理與桌面只在球靠近機器、又不在頂板內側上方時才進碰撞（`balance/hit.py` `before`：那裡只碰得到頂板；常駐的話 37 個 body 進 broadphase，每步多 ~10 µs） |
+| API | `f5(馬達角, speed, acc)`、`cranks()`（編碼器真值）、`take_load()`、`step()`/`advance(t)`、`pose()`、`place_ball(xy, height, v)`、`release_ball(p, v, spin)`（世界座標任意處放手：投球器）、`penetration()`、`ball_state()`（頂板座標：位置、相對頂板的速度與自轉）；mm、deg、s、rad/s。放球前球是「停放」的（無重量、無接觸），不會掉到頂板上。`mj_step` 後 MuJoCo 的剛體位姿還是積分前的，plant 讀狀態前先補算（`_sync`） |
 
 速度：各層的成本與 RL 可略過哪些，見下方「RL 迴圈：哪些層可以略過」。
 
@@ -84,7 +84,46 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 | 30 mm 落下的反彈 e | 乒乓球 0.878（設 0.87）、高爾夫球 0.783（設 0.80，頂板退讓）（[`132`](process/132-ball-bounce.png)） |
 | 球靜置在水平頂板 1 s | 漂移 < 1e-4 mm |
 
-已知限制：plant 沒有馬達以外的延遲；球只和頂板圓柱接觸（滾出邊緣就掉下去，不會碰到頂座）。
+已知限制：plant 沒有馬達以外的延遲；零件的接觸代理是長大 PAD 的凸包片（`twin/outer.py`），球撞到的是它不是網格；頂板是 6 mm 剛性圓柱（壓克力的彎曲與破裂見 `catching/drop.py`）。
+
+### 高速撞擊（`balance/hit.py`；`uv run python -m balance.fidelity` → `design/out/balance/impact.json`）
+
+投球器放手後的球可以是 Balance 落下（≤ 0.9 m/s）的幾十倍快：20 m 落下乒乓 8.6 m/s、高爾夫 18.2 m/s，終端速度乒乓 8.6、高爾夫 33.4 m/s。固定 2000 rad/s 的接觸彈簧與速度無關，33 m/s 的高爾夫球會壓進頂板 ~16 mm；真實的球是 Hertz 接觸，越快越短（τ ∝ v^−1/5）。做法：
+
+- **剛度依接近速度鎖定**：每個沒接觸的步依接近速度選彈簧（1 m/s 以下 2000 rad/s，逐位不變；2 m/s 以上取 Hertz 的 τ(v)，之間幾何內插；阻尼比不變，所以 e 不變），接觸中沿用開始時的那一個。接近速度取法向：頂板內側上方是相對頂板（含它的 ω × r）沿頂板法向，桌面上兩步內是 |v_z|，其他（腿、連桿、緣下）取全速（擦過也加硬：保守）。
+- **子步**：接觸時間不到 15 步就把 plant 步切成 k ≤ 8 個 mj_step（驅動器轉矩不變、空氣力每子步重算），只在球接近機器或桌面兩步行程內、在頂板內側上方時只在離頂面兩步內。
+- **零件**：每個零件的接觸代理與桌面都碰得到；不可能碰到時（遠離機器、在頂板內側上方、停放）移出碰撞（常駐的話每步多 ~10 µs）。
+- **自轉**：沒接觸時加 Magnus 升力（同 `catching/flight.py`）；接觸中不加。
+
+剛性面（桌面）上，設定值 e 乒乓 0.87、高爾夫 0.80（彈簧解析值 0.873、0.808）：
+
+| 球 | v_in m/s | e | 接觸時間 ms（Hertz） | 壓入 mm（彈簧解析） |
+|---|---|---|---|---|
+| 乒乓 | 0.91 | 0.879 | 1.563（彈簧 1.572） | 0.43（0.43） |
+| 乒乓 | 3.08 | 0.874 | 1.206（1.210） | 1.10（1.11） |
+| 乒乓 | 8.93 | 0.878 | 0.972（0.978） | 2.60（2.60） |
+| 高爾夫 | 0.92 | 0.805 | 1.561（彈簧 1.575） | 0.41（0.41） |
+| 高爾夫 | 4.98 | 0.809 | 0.676（0.683） | 0.97（0.97） |
+| 高爾夫 | 17.66 | 0.802 | 0.523（0.530） | 2.66（2.67） |
+| 高爾夫 | 32.34 | 0.804 | 0.463（0.470） | 4.30（4.33） |
+
+通電、停在零位的頂板上 e 相同（乒乓 0.867–0.878、高爾夫 0.789–0.818），沒有一次穿透（球始終在頂面上方）；高爾夫 32 m/s 把頂板撞低 1.54 mm，驅動器飽和（load 1.0，17.7 m/s 起 ≥ 0.97）。零件：高爾夫 15 m/s 撞 rod 壓入 2.11 mm、以 7.7 m/s 彈開（連桿會動，吃掉動量），撞 rod_yoke 6.0 m/s，撞底座 `px_top_plate` e 0.80（12.0／15）；瞄準馬達座的球先擦到 crank_hub。測試：`tests/test_hit.py`（e、Hertz 時間、壓入、不穿透、零件、Magnus 對 `fly`、零件進出、桌面反彈、kernel 對 Python 逐位）。
+
+成本（felix，`thread_time`、user-interactive QoS，兩輪取各自的值；撞擊窗 = 60 ms 含撞擊前後）：
+
+| µs／plant 步 | 改前（e261e05：只碰頂板、固定彈簧） | 現在（5a4fe41） |
+|---|---|---|
+| 停放 | 高爾夫 34.1、乒乓 32.5 | 33.2–34.2、34.2–35.6 |
+| 靜置在頂板上 | 47.4、49.2 | 49.2–49.4、48.8–50.0 |
+| 遠處飛行 | 32.7、31.6 | 37.1–37.9、32.9–33.1 |
+| 撞擊窗 3 m/s | 39.3、34.1 | 37.2–39.4、34.9–39.5 |
+| 撞擊窗 9 m/s | 45.3、40.5 | 44.2–47.0、39.9–42.3 |
+| 撞擊窗 18 m/s | 42.7、42.3 | 50.5–50.6、42.8–46.0 |
+| `host.perf`：plant／tick／即時 session | 42.8 µs、607 µs、1.63 sim s／CPU s | 40.7–41.7 µs、622–624 µs、1.62–1.63 |
+
+中間版（012d8d3 起，零件常駐碰撞、整個機器包圍盒內都子步）曾是靜置 105 µs、撞擊窗 9 m/s 126–263 µs、即時 1.06：零件移出與子步只在接觸時，回到改前的成本。
+
+已知限制：Hertz 的 τ_ref 是 ASSUMED（`catching/drop.py`）；頂板與零件被當成剛性面算 τ（頂板是壓克力，實際會更長）；子步之間驅動器轉矩不變（≤ 0.1 ms）。
 
 ### 主機（`host/`）
 
@@ -103,12 +142,12 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 | `usb.py` | PC ↔ G474 的 USB 連線與 PC 的 tick（即時 session 預設開、可給 `Live(seed=…)` 重現；驗證類的 lumped 執行不用，結果不變）：兩個方向各一條依序的管線（bulk 端點），一幀在送出後 0.125 ms + U(0, 1 ms) 到（USB FS 等自己的 1 ms 幀），不會超車；每幀 1e-3 機率晚 1–5 ms（PC 沒輪到寫：後面的幀一起等）、1e-4 機率遺失；G474 每個 F5 計時器 tick 回報一次讀數（主機用已到達的最新一份）；PC 的 tick 偏離時程 σ 30 µs，1e-3 機率晚 0.3–2 ms。**數字全部 ASSUMED**（PC、作業系統、G474 的 USB 堆疊都還沒定）。亂數成塊預抽，沒有東西到期的步不做事。PC tick 落在 plant 的 0.1 ms 步格上（σ 30 µs 實際上量化成整步）；晚超過一個週期的 tick，下一個在下一步補上（不跳 tick）。G474 的 mode／power 檢查與 frame 的電源狀態仍直接讀機器（沒經過 link，差 ~1–4 ms）。測試：順序、延遲下限、晚到與遺失比例、tick 抖動、管線同種子同結果、上行每 tick 一份回報、主機讀數的年齡上限；沒有 link 時走原本的程式路徑 |
 | `live.py` | 即時 session：主機 + 模擬機器（clocked 驅動器：每顆時脈 ±0.5 %、相位隨機，F5 延遲 td − 0.09 … td + 0.90 ms 依相位；G474 計時器 ±50 ppm）+ PC 的 tick 與 USB 連線（`usb.py`，抖動、延遲、偶爾晚到或遺失）+ 相機，在執行緒裡跟牆鐘跑（每 ~4 ms 一塊、最多 50 ms 模擬時間，也最多半個畫面週期的牆鐘能推進的量（`clock.py` `chunk`：慢機上一塊 50 ms 模擬要 180 ms 牆鐘，畫面曾只剩 5 Hz）；跟不上就放慢，rt < 1，不跳步）。一個 session 一台機器：各顆磁鐵角 abs0 只抽一次，出廠校準在第一次冷建構時量一次（落下前零位的 0x35、第一次落到 R1 擋塊（1.5 s）讀到的曲柄角），之後每次冷開機（重置、換球）都用這份，不讀當下的真值；機器冷開機（`firmware.py`）後關著、躺著（ASSUMED：校準本身沒有誤差；誤差要另給 `calibrate(zero=…)`）；Enable 之後才有模式，機器離開 on 就回 idle。訊息分兩類：主機命令（power、mode、stream、move、script、stopScript：實機一樣有）與 `sim` 動作（`world.py`：放球、落球、彈、推、拿走；換球、時間倍率、重置：實機上是手做的事或不存在）。命令來自某一頁，回覆（`refused {re, message}`、`planned`）只給那一頁；hello、frame（內容在 `report.py`）、`error`（session 或世界的事）給每一頁。Stream ↔ Move 不重設整形；壞命令只回 refused、什麼都不改（模式切換與重建都是全有或全無）；步進或組幀失敗就照原樣重建（on 則在零位、保留模式；否則冷開機），重建也失敗或 RETRY 內再失敗即 fatal。實測 rt 1.01（Stream 58 幀/s，Balance 含球與相機 39 幀/s） |
 | `safety.py` | 幾何安全：操作者送的目標先在運動空間（`twin/space.py` → `space/`，同一個行程內）認證才執行。串流一步 5–9 ms（FAST 牆：網格只用下界，它放行的網格測試必放行；子行程 `host/wallgate.py`，結果每塊輪詢；以前只看運動學 1.27 ms，串流停點 12 % 名目互穿：`docs/architecture.md`〈一道牆〉），含網格的 20 mm move 0.31 s，每 tick 查不起，所以在執行前認證：串流目標從上一個認證點走直線（進 Stream 時從主機的 setpoint 起算，含 move 中途切入；setpoint 必須在空間內（含網格）；不在時（剛 Enable、塌在零件上）先走下面的脫困回 home（同 Balance 進場，`host/live.py`），途中送來的串流目標只留最新一個，進到空間後才從 home 串流過去；Move 的脫困還在走時切 Stream 會被拒（Script 回 home、Balance 進場途中切換則從當下停住的 setpoint 規劃，同其他模式切換））（運動學：關節範圍，R1 範圍已含掃出的零件接觸），到不了就停在走得到的地方並回報原因；Move 在 Go 時以網格認證整條直線，離開就拒絕（判定只看這條線本身，與之前查過什麼無關：`space/probe.py`）；起點在空間外（冷機躺在 R1 擋塊上、放開後塌在零件上）時是「脫困」：目標要在空間內；從起點沿直線每 0.15 mm／0.15° 取樣名目幾何（`Space.report`，無誤差球），起點貼著的零件對（≤ 0.01 mm；實機上 FK 誤差還可能顯示略為互穿）最遲在起點之後第 2 個樣本離開（零件最多移 ~1 mm；或還在離開：每個樣本至少淺 0.01 mm、從未深於 0.25 mm、最多 40 個樣本，因為模擬機器陷進所靠的零件 0.18 mm、R1 0.49°），這之前也不能比它到目前最淺的時候更深（report 的 d 有號：互穿時 −d 是深度，`space/depth.py`，進棘輪，一壓就拒絕；但它是下界、只在淺時單調，所以 2 個樣本的上界留著）、之後不能再碰，其他零件對一碰（≤ 0.001 mm）就拒絕；不能有新的間隙不足或關節越界（margin 邊緣 0.01 mm／0.002° 內的雜訊除外，之後就不能再長）、每一項都不能比它到目前最好的值差超過 0.01 mm／0.002°（量測雜訊；棘輪，不會一步步累積；新出現的那一項沒有這份容差），直到某個樣本連誤差球都在空間內，其後整段照一般 move 認證（`host/wayout.py`；取樣之間 ASSUMED：零件每段最多移 ~0.5 mm；誤差帶內只保證名目幾何變好）。每個樣本 ~0.18 s（`report` 要求每對的最近點），所以脫困要幾秒到十幾秒；即時伺服器在背景認證（`host/certify.py`：在常駐子行程裡走（`host/worker.py`：自有 collider、kernel 先編好，default QoS，低於即時執行緒；以前在執行緒上，coal 查詢持有 GIL，plant 只剩約 40 % 速度）；主機照常 tick、畫面照送（`certifying` 帶階段與百分比）、機器停在原地，Stop／Release 立即生效），測試與錄製則就地認證；實機主機也不能在 tick 上這樣做；直線把它壓得更緊時（felix 部署的塌落：直線回 home 讓 L1 crank_yoke 一直壓著 rod），先沿缺口的梯度離開所靠的零件（`host/escape.py`：每 4 個樣本解一次 LP，同一條規則判每個樣本），朝目標離不開就朝 home；進入空間後再繞到目標（直線、一次一組軸、或經 home，網格上逐段認證），路點逐一停駐走完（`host/plan.py` `plan_path`）；實測冷機 → home 1.5 s、yaw 塌落 → home 7.5 s、部署的塌落 → home 14–19 s（7 個路點），冷機 → (z −19, yaw 25) 朝目標會壓回 L1 的 R1 擋塊，改朝 home 離開再經 home 過去（以前被拒）。以前起點會被吸到「從零位直線走得到的最近點」再認證，真正走的那段（塌落時前 8 %，L0 × L1 rod_yoke 間隙 < 1.8 mm）沒驗；腳本由 tests/test_space_assets.py 認證（host/scripts.py 釘成同一份），開頭回 home 的直線在 Run 時像 Move 一樣認證，Balance 進場回 home 的直線亦同（move 在自己的一個平台上認證，被拒時串流的游標與 limit 不動）；平衡器繞樞軸傾斜的包絡依球認證過（`motion_space.json` 的 `home.balance`，`docs/mechanism.md`），Balance 的傾角上限 = min(規格 12°, 該球的上限)（`Plant.tilt_cap`，樞軸對不上就拒絕）。plant 的 MJCF 必須是同一個運動空間（signature）。串流整形在兩個認證點之間不是直線（ASSUMED 在 margin 內）；這層之下的網是驅動器的 0x9D：曲柄被送進擋塊會失速跳脫（實測：roll 30° 的 move 讓 L4 落後 5.3 rad 馬達角，202 ms 後跳脫） |
-| `report.py` | 頁面與 session 的協議（命令、回覆、hello、frame）。主機告訴頁面的：hello（`balance.{target, settle, tiltMax}`、`sim.{k, drop, landed_mm, dwell}`：投球範圍 = `balance/scenarios.py` DROP 抽過的方形內切圓（r ≤ 60 mm、高 10–40 mm、|v| ≤ 141 mm/s），接球判定門檻同檔；`you` 由 `server.py` 補上）與 frame：`host`（實機主機會回報的：編碼器 FK、setpoint、目標 `target` 與設定它的頁 `targetBy`、估計值、電源 `power {state, drives, fault}`、串流被運動空間截住的原因 `limit`、Balance 時相機最後一幀 `cam {t, px}` 與傾角上限 `tiltMax`（換球後以它為準）)與 `sim`（真實頂板姿態、球、驅動負載、`k`、rt） |
+| `report.py` | 頁面與 session 的協議（命令、回覆、hello、frame）。主機告訴頁面的：hello（`balance.{target, settle, tiltMax}`、`sim.{k, drop, landed_mm, dwell, throw}`：`drop` = `balance/scenarios.py` DROP 抽過的方形內切圓（r ≤ 60 mm、高 10–40 mm、|v| ≤ 141 mm/s），只是投球的標籤，接球判定門檻同檔；`throw`：最後一投；`you` 由 `server.py` 補上）與 frame：`host`（實機主機會回報的：編碼器 FK、setpoint、目標 `target` 與設定它的頁 `targetBy`、估計值、電源 `power {state, drives, fault}`、串流被運動空間截住的原因 `limit`、Balance 時相機最後一幀 `cam {t, px}` 與傾角上限 `tiltMax`（換球後以它為準）)與 `sim`（真實頂板姿態、球、驅動負載、`k`、rt） |
 | `server.py` | aiohttp：靜態 web/（no-cache）、`/ws` 即時 session（伺服器啟動就建好（`make_app(prewarm=True)`；冷建構在 oscar 低電量模式 ~18 s：兩次 1.5 s 落下、運動空間的網格）；沒有頁面連著、或使用者按了 Pause 時停住（`gate.py`），重新整理或新頁面接回同一台機器，不再重建；停住或關機時寫進 `design/out/live/snapshot.pkl`，重啟後從那一刻接著跑（`snapshot.py`）；所有頁面看同一台機器，各有 id）、`/runs/` 錄製。`/ws` 只服務本機頁面：Host 必須是 127.0.0.1／localhost／::1 且 Origin 要相符（擋 DNS rebinding）；命令裡的 NaN 拒收；寫給某頁的佇列超過 4 KB 就跳過該頁的幀；fatal 時關掉所有連線，頁面自動重連到新 session |
 | `gate.py` | 即時 session 跑不跑：沒頁面看（`watched`）或使用者的 Pause（`{type: sim, action: pause, on}`，所有頁面看到 `sim.paused`）任一成立就停。session 執行緒在 Condition 上等（不醒：實測暫停中有頁面連著，主機 30 s 0.00 s CPU，頁面 3 s 0 次 rAF），背景的 way-out 認證在下一個取樣點等；狀態原封不動，Resume 立刻從同一刻接著跑。暫停時只收 timescale、Stop、Release、停 script（Resume 時、模擬時間前套用），其餘拒絕；停住前送出一幀說明已暫停（`still`，頁面加入時補送、不會被 backlog 丟掉）。每次改變記版本：停住前做事期間又 Resume＋Pause，會再看一次 |
 | `snapshot.py` | 即時 session 跨伺服器重啟：停住（沒頁面、Pause）與伺服器關閉時，把 session 的一切（MuJoCo 狀態、驅動器韌體與匯流排上還在路上的命令（closure 用 cloudpickle 依值寫）、主機模式與運動、相機、亂數流、timescale、Pause）寫到 `design/out/live/snapshot.pkl`（~9 MB、~0.1 s），重啟時讀回。**逐位元相同**：還原後與沒停過的 session 各跑 1 s（含推力、落球、新目標），qpos、qvel、整個 frame、下一個亂數都相同（`tests/test_host_snapshot.py`）。不寫的是由程式與資產建出來的：MuJoCo 模型（依指紋對到新 session 的；球的接觸／重力旗標是執行中會改的，當狀態隨模型參照寫入）、運動空間、認證執行緒。MjData 寫積分狀態加所有固定大小陣列（一步會先讀舊的 xpos 才重算）。只給同一份程式與資產用（`signature`：host/ balance/ space/ twin/ 的 .py、uv.lock、植物的資產）：部署別的 commit、重建模型 → 照舊冷開機。串流的認證游標與截停原因也寫入，還原時在新運動空間重新認證該姿態（不從 pose 0 走）。停住期間只在狀態變了才重寫（page 進出不寫；Pause 中收下的 Stop／timescale 會寫）；恢復執行即刪檔（崩潰不會退回停住那刻）；fatal 死掉的 session 不留快照。安全：檔案 0600、只讀本人且非 group/other 可寫的檔、JSON 標頭帶 body 的 blake2b 與程式簽章，先驗再 unpickle；壞檔、他版、被改過 → 印出原因、刪檔、冷開機；還原失敗也冷開機並關掉半建的 session。頁面不跨重啟：`target_by`、等 way-out 的命令、認證中的 way-out、`held` 都丟掉 |
 | `scripts.py` | 腳本情境（原 `web/sim/scenarios.js`，錄下的取樣仍比對：`tests/test_space.py`；Script 模式：先 min-jerk 回主機的 home（`motion_space.json` 的 home，`Plant.home`；Run 時像 Move 一樣認證這段直線），再以回程的終點為中心跑軌跡（偏移量）；push 類的擾動是資料 `(wrench, t0, t1)`，腳本開始時就排定在 plant 時鐘上，停止腳本即取消；世界座標，不隨頂板轉） |
-| `world.py` | 模擬世界的手（實機上是人做的事，主機只看到效果）：球的 place／drop（可瞄準：落點、高度、側向速度，限 DROP 驗證過的範圍，超出或欄位不全就拒絕；不瞄準的落球也在範圍內）／flick／push／remove，以及腳本的推力排程 |
+| `world.py`、`pitch.py`、`launch.py` | 模擬世界的手（實機上是人做的事，主機只看到效果）：球的 place／drop／throw／flick／push／remove，以及腳本的推力排程。投球是一次放手（世界座標的球心、速度、自轉），直接給或瞄準：落點、高度、方位、距離，加上速度（平飛／lob）、仰角、飛行時間、頂點其一，`launch.py` 用 `catching/flight.py` 的模型（阻力、Magnus）批次 Newton 解出（每次迭代一次 `fly`；速度夾在 80 m/s、殘差停滯或非有限即停，回傳實際飛過最好的那一投）。不問主機接不接得住：只拒絕非物理的輸入（非有限、> 80 m/s、> 30 m 高／遠、桌面下、在零件裡 > 1 mm、解不出）。DROP 只當標籤（`verified`）。投出時廣播 `{type: throw}`（含主機預測的自由飛行弧與落點），`preview` 只回給問的頁。球的底部到過桌面 5 mm 內就算離開機器（自上次看起的最低點 `hits[2]`，kernel 每步記：在兩塊 chunk 之間從桌面彈起的球也看得到；停放；Balance 時報 error） |
 | `record.py` | 平衡情境錄成回放檔：`design/out/runs/<球>-<情境>.json`（真實姿態、設定點、球的世界位置與四元數、估計值、主機讀到的每一幀）+ `index.json` |
 
 FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton，之後沿用上次的 Jacobian（chord，每次一個 IK，~0.3 ms）。

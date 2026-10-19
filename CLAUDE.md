@@ -47,6 +47,7 @@ uv run python -m balance.validate   # 背景跑（~30 s）：球平衡 plant（M
 uv run python -m balance.sensing    # ~5 s：相機（壓克力折射、遮擋、延遲）+ Kalman 濾波器開迴路對真值 → design/out/balance/sensing.{json,png}
 uv run python -m balance.scenarios  # 背景跑（~1 min）：平衡器對五種擾動（偏置、彈指、推、落下、水平誤差）× 兩種球 → design/out/balance/scenarios.json、balance-scenarios.png
 uv run python -m balance.montecarlo -n 200   # 背景跑（felix 5 worker 約 7 min）：隨機擾動 × 延遲 × 雜訊 × 水平誤差 → montecarlo.json、balance-montecarlo.png
+uv run python -m balance.fidelity   # ~1 min：高速撞擊的保真度（剛性面與頂板上的 e、接觸時間、深度對解析解與 Hertz；腿、連桿、底座被撞到）→ design/out/balance/impact.json
 uv run python -m host.record [golf/flick …]   # 背景跑（每個 ~3 s）：平衡情境錄成回放檔 → design/out/runs/（/replay.html 播放）
 npm run serve     # host/server.py：web/ + /ws（即時模擬機器，control 頁用）+ /api/（頁面的碰撞報告、單關節、熱圖、agent 頁的模擬：host/inspect.py、host/simulate.py）+ /runs/（錄製）
 uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]   # 力學圖（學術格式）；輸入先備齊：npm run mech、npm run sim -- sway:rate=800,skew=1 fast:rate=800,skew=1；--compare 的每個 tag 要 `npm run sim -- --rigid [--design 115,16,20] push:rate=800 pushTilt:rate=800`（空 tag = 建好的分身；設計變體還沒有模擬機器，比較時全部用剛體模型，讀 `_rigid` 檔，別的模擬器會被拒）；缺檔會在畫圖前報錯
