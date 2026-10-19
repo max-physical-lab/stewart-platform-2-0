@@ -176,7 +176,7 @@ def hello(live) -> dict:
             "sim": {"balls": list(BALLS), "kind": live.ball, "plateTop": live.plant.plate_top, "k": live.k, "throw": live.throw,
                     "paused": live.gate.paused,
                     "kMax": live.max_k,
-                    "drop": ENVELOPE, "landed_mm": LANDED_MM, "dwell": DWELL, "disturb": disturb.hello()}}
+                    "drop": ENVELOPE, "landed_mm": LANDED_MM, "dwell": DWELL, "disturb": disturb.hello(live.rate)}}
 
 
 def frame(live) -> dict:

@@ -56,7 +56,8 @@ export function verdict(m) {
   if (m.ball !== 'none') bits.push(m.ball === 'fell' ? 'ball fell' : `ball ≤ ${m.ballMaxMm?.toFixed(0)} mm`);
   if (m.fault) bits.push(`trip: ${m.fault}`);
   if (m.inSpace === false) bits.push('left the space');
+  else if (m.done && m.survived === null) bits.push('space unknown');
   return bits.join(' · ');
 }
 
-export const mark = (m) => (!m?.done ? '…' : m.survived ? '✓' : '✗');
+export const mark = (m) => (!m?.done ? '…' : m.survived === null ? '?' : m.survived ? '✓' : '✗');

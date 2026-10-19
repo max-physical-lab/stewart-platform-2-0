@@ -30,7 +30,10 @@ dev = [
 [tool.pytest.ini_options]
 pythonpath = ["."]
 addopts = "-m 'not slow'"  # the default tier; npm test (the whole suite) passes -m ''
-markers = ["slow: a test the durations profile puts far above the rest; only the whole suite runs it (npm test)"]
+markers = [
+    "slow: a test the durations profile puts far above the rest; only the whole suite runs it (npm test)",
+    "pinned: compares against a digest or number recorded on this Mac (numpy/MuJoCo rounding differs on Linux): stays off the cloud box (tools/cloud-run.sh, test:changed --remote)",
+]
 
 [tool.uv]
 default-groups = ["dev", "bench"]

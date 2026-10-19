@@ -29,6 +29,7 @@ the real machine has no read for: diagnostics beside the interface, not in it.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -53,12 +54,14 @@ ACC = 0  # F5 acc: the reference jumps to each target (the host shapes the motio
 
 @dataclass(frozen=True)
 class Status:
-    t: np.ndarray  # s, when each drive's encoder was read
+    t: np.ndarray  # s, when each drive's encoder was read: G474 time (its TIM's; host/clocksync.py maps it)
     q: np.ndarray  # crank angles, rad (what the encoders say)
     state: str = "on"  # the firmware's (host/firmware.py STATES)
     drives: tuple = ()  # each drive's: on, off, tripped, clearing
     fault: str | None = None
     clearable: bool = False  # a clear would take (stall trips only, or legs left tripped while off)
+    now: float = math.nan  # G474 s when it went out
+    off: float = math.nan  # G474 s − host tag: its least offset of the host's frames (host/fwplay.py; NaN: none yet)
 
 
 class Machine(Protocol):
@@ -118,7 +121,8 @@ class SimMachine:
         fw = self.fw
         tripped = "tripped" in fw.drives
         clearable = tripped and (fw.state == "off" or fw.state == "fault" and fw.trip_only)
-        return Status(fw.t_read.copy(), fw.q.copy(), fw.state, tuple(fw.drives), fw.fault, clearable)
+        return Status(fw._local(fw.t_read), fw.q.copy(), fw.state, tuple(fw.drives), fw.fault, clearable,
+                      fw._local(self.plant.t), fw.play.off)
 
     def take_load(self) -> np.ndarray:
         """Sim diagnostics: each drive's peak load since the last call (balance/plant.py)."""

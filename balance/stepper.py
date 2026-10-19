@@ -212,7 +212,7 @@ class Stepper:
         self._entry: dict = {}  # steps' compiled overload per (no buses, no slots): numba's dispatcher
         # resolves 73 arguments' types each call (12 vs 8 µs a call, oscar loaded; the same code)
         self.no_slots = (np.zeros((0, f5slots.LAST + 1)), np.zeros((0, f5slots.GAPS + 1), np.int64),
-                         np.zeros((0, f5slots.W_LEN + 1), np.int64), np.zeros(1), np.zeros(f5slots.ALL + 1),
+                         np.zeros((0, f5slots.W_LEN + 1), np.int64), np.zeros(1), np.zeros(f5slots.TIM_K + 1),
                          np.zeros((0, 1, 2)), np.zeros((0, 5)))  # KF[ON] 0: none
 
     def _bind(self) -> None:
