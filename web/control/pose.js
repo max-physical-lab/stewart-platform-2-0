@@ -16,26 +16,25 @@ import { SOFT, current } from './band.js';
 import { num } from './readout.js';
 import { button, el, note, slider } from './ui.js';
 
-// Slider spans about home (UI ranges, not geometry): wider than the assumed
-// task space (±25 mm, tilt ±15°, yaw ±20° about home) so the reach boundary
-// can be explored.
-const AXES = [
-  ['x', 'mm', 50], ['y', 'mm', 50], ['z', 'mm', 40],
-  ['roll', '°', 30], ['pitch', '°', 30], ['yaw', '°', 40],
-];
+// The axes; each slider's track spans the machine's reach along it: the motion
+// space's certified extremes (hello.space, motion_space.json extents), from home.
+const AXES = [['x', 'mm'], ['y', 'mm'], ['z', 'mm'], ['roll', '°'], ['pitch', '°'], ['yaw', '°']];
 const ADOPT_MS = 250; // an adopted target asks for its walls once it has rested this long
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const dot = (k) => el('i', { class: 'dot', style: `background: var(--pose-${AXES[k][0]}-ink)` });
 
-// home: the host's rest pose (hello.home), where the target starts;
+// home: the host's rest pose (hello.home), where the target starts; extent: [lo, hi] (hello.space),
+// the tracks' ends (absolute; shown from home, rounded inward to 0.01);
 // drive(pose) -> {ok, crankDeg, failed} puts the target somewhere;
 // onPose(pose, {adopted}) while it changes (reachable only; adopted: taken from the host, not the user's),
 // onSettle(pose) once a slider settles; onAsk(pose, box): the host's ranges are wanted there, within
 // box [lo, hi] (the tracks: no walk past them; answered by ranges(reply));
 // tail: nodes after Home on the last row (Move's speed and Go), after: under it (its lines).
-export function posePanel(desk, { home: start, drive, onPose = () => {}, onSettle = () => {}, onAsk = () => {},
-  tail = [], after = [] }) {
+export function posePanel(desk, { home: start, extent: reach0, drive, onPose = () => {}, onSettle = () => {},
+  onAsk = () => {}, tail = [], after = [] }) {
   let home = [...start]; // the host's rest pose
+  let extent = reach0.map((v) => [...v]); // the machine's reach per axis [lo, hi], absolute
+  const ends = (k) => [Math.ceil((extent[0][k] - home[k]) * 100) / 100, Math.floor((extent[1][k] - home[k]) * 100) / 100];
   const pose = [...home];
   let good = [...pose]; // the last reachable target
   const reach = note(1);
@@ -62,10 +61,10 @@ export function posePanel(desk, { home: start, drive, onPose = () => {}, onSettl
   }
 
   let asked = null, adopting = 0; // the target the bands were last asked for; an adopted one's pending ask
-  const track = (sign) => AXES.map(([, , span], k) => home[k] + sign * span);
-  const ask = () => { clearTimeout(adopting); asked = [...good]; onAsk([...good], [track(-1), track(1)]); };
-  const sliders = AXES.map(([name, unit, span], k) => {
-    const s = slider({ label: name, unit, min: -span, max: span, step: unit === 'mm' ? 0.5 : 0.25,
+  const track = (i) => AXES.map((a, k) => home[k] + ends(k)[i]);
+  const ask = () => { clearTimeout(adopting); asked = [...good]; onAsk([...good], [track(0), track(1)]); };
+  const sliders = AXES.map(([name, unit], k) => {
+    const s = slider({ label: name, unit, min: ends(k)[0], max: ends(k)[1], step: unit === 'mm' ? 0.5 : 0.25,
       onInput: (x) => { pose[k] = home[k] + x; apply(); sliders.forEach((o, j) => o.stale(j !== k)); },
       onChange: () => { onSettle([...good]); ask(); } });
     s.root.querySelector('label').prepend(dot(k));
@@ -111,9 +110,11 @@ export function posePanel(desk, { home: start, drive, onPose = () => {}, onSettl
     body: [vals, el('div', { class: 'axes', 'data-min': 'm' }, ...sliders.map((s) => s.root)), reach.root,
       el('div', { class: 'cells lastrow' }, button('Home', () => set(home)), ...tail), ...after] });
   return { root: w.root, window: w, set, adopt, ask, ranges, pose: () => [...good], hint: (text) => put(hint, text),
-    home(h) { // the same target, read from the new home
-      if (h.every((x, k) => x === home[k])) return;
+    home(h, reach = extent) { // the same target, read from the new home (and the machine's reach)
+      if (h.every((x, k) => x === home[k]) && reach.every((v, i) => v.every((x, k) => x === extent[i][k]))) return;
       home = [...h];
+      extent = reach.map((v) => [...v]);
+      sliders.forEach((s, k) => s.span(...ends(k)));
       place(pose);
       readout();
       ask(); // the bands are drawn from home: asked again
