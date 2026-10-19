@@ -239,7 +239,7 @@ class Send(Slots, Kernel):
                     self._unhold(i)
                 self.slot_t[i] = self.send_at[i] = math.inf
             elif not math.isfinite(self.slot_t[i]):
-                self.slot_t[i] = tk.time(tk.index(local + (AIM * tk.period + F5_TX + DRIVE_TICK) * self.g))
+                self.slot_t[i] = tk.time(tk.index(local + AIM * tk.period + (F5_TX + DRIVE_TICK) * self.g))  # tk.period: G474 s
                 self.slot_k[i] = 0
                 self.send_at[i] = self._send_time(i)
             if not math.isfinite(self.slot_t[i]) and self.drives[i] == "on":
