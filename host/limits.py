@@ -29,6 +29,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -74,9 +75,9 @@ def _unit(deg: float) -> np.ndarray:
     return np.array([np.cos(np.radians(deg)), np.sin(np.radians(deg))])
 
 
-def session(seed: int, level=(0.0, 0.0)) -> Live:
+def session(seed: int, level=(0.0, 0.0)) -> Any:  # a Live; pyright cannot follow its attributes
     """Balance at home with the ball placed at the center, run to T.T_D."""
-    s = Live(T._rig(), lambda m: None, powered=True, seed=seed)
+    s: Any = Live(T._rig(), lambda m: None, powered=True, seed=seed)
     if any(level):
         s.runner.machine.level(*level)
     s._apply({"type": "mode", "mode": "balance"})
@@ -143,7 +144,7 @@ def ladder_job(job) -> dict:
         a = DIRS[direction]
         runs = []
 
-        def run(v):
+        def run_ball(v):
             r = ball_trial(case, round(float(v), 4), a, seed)
             runs.append(r)
             return r["survived"]
@@ -152,7 +153,7 @@ def ladder_job(job) -> dict:
         ref = _state["refs"][seed]
         runs = []
 
-        def run(v):
+        def run_plate(v):
             d = {**base, field: round(float(v), 6)}
             if along:
                 d["dir"] = [*_unit(DIRS[direction]), 0.0]
@@ -163,7 +164,7 @@ def ladder_job(job) -> dict:
                 return None
             runs.append({field: v, **r["metrics"]})
             return r["metrics"]["survived"] is True
-    ok, bad = B.climb(run, x, top, rungs, bisect)
+    ok, bad = B.climb(run_ball if name in BALL else run_plate, x, top, rungs, bisect)
     return {"name": name, "dir": direction, "seed": seed, "unit": unit, "margin": ok, "fails": bad, "runs": runs}
 
 
@@ -181,7 +182,7 @@ def _reference(seed: int):
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--ctl", default="", help="ControlSpec fields, e.g. a=3000,slew=250 (balance/control.py)")
     ap.add_argument("--kf", default="", help="KFSpec fields, e.g. accel=2000 (balance/estimator.py)")
     ap.add_argument("--seeds", type=int, default=3)

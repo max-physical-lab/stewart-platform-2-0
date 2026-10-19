@@ -33,7 +33,7 @@ def markdown(rep: dict) -> str:
                   f"(worst {_g(max(r['steady_rms_mm'] for r in rs))})",
                   "- 60 mm offset settles (to 5 mm, s; median / worst): "
                   f"{_g(np.median([x for r in rs for x in r['offset_settle'] if x is not None]))} / "
-                  f"{_g(max([x for r in rs for x in r['offset_settle'] if x is not None] or [None]))}", "",
+                  f"{_g(max((x for r in rs for x in r['offset_settle'] if x is not None), default=None))}", "",
                   "| f Hz | " + " | ".join(str(f) for f in rs[0]["S"]) + " |", "|---|" + "---|" * len(rs[0]["S"]),
                   "| S (median) | " + " | ".join(_g(np.median([r["S"][f] for r in rs]), 2) for f in rs[0]["S"]) + " |"]
     return "\n".join(lines) + "\n"
