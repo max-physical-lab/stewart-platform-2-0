@@ -1,0 +1,95 @@
+"""Return's pure pieces (no plant): the strike map and its inverse, the compiled flights, the planner on a throw."""
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from balance.ball import BALLS
+from catching.flight import fly
+from catching.impact import mirror
+from returning import nbfly
+from returning.strike import aim, law, nominal, normal, strike
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+@pytest.mark.parametrize("name", ["golf", "pingpong"])
+def test_aim_inverts_strike(name):
+    ball = BALLS[name]
+    rng = np.random.default_rng(0)
+    v = np.c_[rng.uniform(-1, 1, (200, 2)), -rng.uniform(1, 4, 200)]
+    w = rng.normal(0, 30, (200, 3))
+    v1 = np.c_[rng.uniform(-1.5, 1.5, (200, 2)), rng.uniform(1, 4, 200)]
+    for lw in (nominal(ball), law(ball)):
+        a = aim(v, w, v1, lw, ball)
+        ok = a["miss"] < 1e-6
+        assert ok.mean() > 0.97
+        out = strike(v[ok], w[ok], normal(a["theta"][ok], a["phi"][ok]), a["u"][ok], lw, ball)
+        assert np.abs(out["v"] - v1[ok]).max() < 1e-6
+
+
+def test_strike_is_the_mirror_in_its_plane():
+    """λ 1 (rigid): catching/impact.py's planar frictional touch, in 3-D."""
+    ball = BALLS["golf"]
+    lw = nominal(ball)
+    vh, vz, th, un = 0.6, 2.0, np.radians(12.0), 0.3
+    ox, oz, spin, jn, _ = mirror(vh, vz, th, un, lw.e_val[0], lw.mu, ball.k)
+    # mirror's normal (−sinθ, cosθ) in x–z: tilted toward −x
+    out = strike(np.array([vh, 0.0, -vz]), np.zeros(3), normal(th, np.pi), np.array(-un), lw, ball)  # mirror's plate moves along −n
+    assert out["v"][0] == pytest.approx(float(ox), abs=1e-12)
+    assert out["v"][2] == pytest.approx(float(oz), abs=1e-12)
+    assert out["jn"] == pytest.approx(float(jn), abs=1e-12)
+
+
+def test_law_fits_the_plant_better_than_nominal():
+    rec = json.loads((ROOT / "returning" / "law.json").read_text())
+    for name, r in rec.items():
+        assert r["fit"]["law"]["v_rms"] < 0.1 * r["fit"]["nominal"]["v_rms"], name
+
+
+@pytest.mark.parametrize("name", ["golf", "pingpong"])
+def test_nbfly_is_catching_flight(name):
+    ball = BALLS[name]
+    rng = np.random.default_rng(1)
+    p, v, w = rng.normal(0, 0.1, (4, 3)), rng.normal(0, 3, (4, 3)), rng.normal(0, 80, (4, 3))
+    cd, cl = nbfly.coeffs(ball)
+    t, P, V = fly(p, v, ball, dt=1e-3, t_max=0.6, spin=w)
+    got = nbfly.at(p, v, w, cd, cl, 1e-3, np.full(4, 0.6))
+    assert np.abs(got[:, :3] - P[-1]).max() < 1e-9
+    C = rng.normal(0, 0.05, (6, 3))
+    T = np.array([1.0, 0.3, 0.0])
+    vl, miss = nbfly.launch(C, T, np.linspace(0.3, 1.0, 6), ball, w[:1].repeat(6, 0))
+    assert miss.max() < 1e-3
+
+
+def test_plan_a_throw():
+    pytest.importorskip("mujoco")
+    from balance.camera import Camera
+    from catching.traj import Path as QPath
+    from host import launch
+    from returning.limits import Sheets
+    from returning.plan import Planner
+
+    try:
+        Sheets()
+    except RuntimeError as e:
+        pytest.skip(str(e))
+    rig = json.loads((ROOT / "web" / "assets" / "rig.json").read_text())
+    cam = Camera(rig)
+    ball = BALLS["golf"]
+    top = cam.center + [0, 0, 30.0 + cam.plate_top]
+    aim_at = top + [0, 0, ball.radius * 1e3 + 40]
+    H = aim_at + [1500, 0, 600]
+    v0, _ = launch.solve(H * 1e-3, aim_at * 1e-3, "time", 0.6, ball)
+    pl = Planner(ball, law(ball), top + [-1000, 300, 0], cam.center, cam.plate_top, 140.0)
+    t, p, v = fly(H * 1e-3, v0, ball, dt=1e-3, t_max=0.21)
+    start = tuple(QPath(0.0, 0.0).cruise(0.01) for _ in range(3))
+    st, info = pl.plan(0.21, start, 0.2, p[200, 0] * 1e3, v[200, 0] * 1e3)
+    assert st is not None, info
+    assert max(st.use.values()) <= 1.0
+    # the chosen strike, forward: v' as planned
+    out = strike(st.v_in * 1e-3, np.zeros(3), normal(np.radians(st.theta), np.radians(st.phi)),
+                 np.array(st.u * 1e-3), law(ball), ball)
+    assert np.abs(out["v"] * 1e3 - st.v_out).max() < 1e-3
