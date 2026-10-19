@@ -44,10 +44,10 @@ export function posePanel(desk, { home: start, extent: reach0, drive, onPose = (
   const shown = AXES.map((a, k) => { const v = el('b', {}, '0.0'); vals.append(el('span', {}, el('em', {}, dot(k), a[0]), v)); return v; });
 
   function apply(adopted = false) {
-    hosts = adopted;
     const out = drive(pose);
     if (out.ok) {
       good = [...pose];
+      hosts = adopted;
       reach.set('');
       onPose([...good], { adopted });
     } else {
@@ -62,9 +62,9 @@ export function posePanel(desk, { home: start, extent: reach0, drive, onPose = (
     put(mini, off ? `${off} ax${off > 1 ? 'es' : 'is'} off home` : 'home');
   }
 
-  let asked = null, adopting = 0; // the target the bands were last asked for; an adopted one's pending ask
+  let asked = null, askedHosts = false, adopting = 0; // the target the bands were last asked for (and whose); an adopted one's pending ask
   const track = (i) => AXES.map((a, k) => home[k] + ends(k)[i]);
-  const ask = () => { clearTimeout(adopting); asked = [...good]; onAsk([...good], [track(0), track(1)]); };
+  const ask = () => { clearTimeout(adopting); asked = [...good]; askedHosts = hosts; onAsk([...good], [track(0), track(1)]); };
   const sliders = AXES.map(([name, unit], k) => {
     const s = slider({ label: name, unit, min: ends(k)[0], max: ends(k)[1], step: unit === 'mm' ? 0.5 : 0.25,
       onInput: (x) => { pose[k] = home[k] + x; apply(); sliders.forEach((o, j) => o.stale(j !== k)); },
@@ -98,7 +98,7 @@ export function posePanel(desk, { home: start, extent: reach0, drive, onPose = (
     if (!asked || !current(r, asked)) return;
     if (r.refused) {
       sliders.forEach((s) => s.band(null));
-      reach.set(hosts ? `outside the motion space: the platform rests here (${r.refused}) · Go or Stream takes the way out`
+      reach.set(askedHosts ? `outside the motion space: the platform rests here (${r.refused}) · Go or Stream takes the way out`
         : `past the wall: ${r.refused} · the host stops short of this target`, 'bad');
       return;
     }
@@ -112,7 +112,9 @@ export function posePanel(desk, { home: start, extent: reach0, drive, onPose = (
     end: [mini, hint],
     body: [vals, el('div', { class: 'axes', 'data-min': 'm' }, ...sliders.map((s) => s.root)), reach.root,
       el('div', { class: 'cells lastrow' }, button('Home', () => set(home)), ...tail), ...after] });
-  return { root: w.root, window: w, set, adopt, ask, ranges, pose: () => [...good], hint: (text) => put(hint, text),
+  // a plate dragged in the view (drag.js): the user's target as the pointer moves, no walls asked until set()
+  const follow = (p) => { place(p); return apply(); };
+  return { root: w.root, window: w, set, follow, adopt, ask, ranges, pose: () => [...good], hint: (text) => put(hint, text),
     home(h, reach = extent) { // the same target, read from the new home (and the machine's reach)
       if (h.every((x, k) => x === home[k]) && reach.every((v, i) => v.every((x, k) => x === extent[i][k]))) return;
       home = [...h];

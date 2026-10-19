@@ -11,7 +11,9 @@ To the child: ("start", gen, pose) the stream's platform at pose (already
 certified by the session: host/safety.py start); ("stream", gen, target)
 (walked from where the last walk ended: the session hands the host every
 streamed pose in order, so the chain is the host's);
-("ranges", key, pose, box); ("close",). From it: ("streamed", gen, pose, limit),
+("ranges", key, pose, box); ("close",). From it: ("streamed", gen, pose, limit)
+(a target the wall stops short of slides along it, space/project.py slide:
+one per corner, each walked from the last),
 ("ranges", key, reply), ("error", what, message[, gen: a start's]). Only the latest stream
 target is walked (a newer one replaces one waiting), before anything else;
 ranges requests are walked sample by sample between them, one per key (a
@@ -55,10 +57,16 @@ class Work:
         self.gen = gen
 
     def stream(self, gen, target):
+        """-> [("streamed", gen, pose, limit)]: the corners of the slide toward `target`."""
         if gen != self.gen:
             return None  # an earlier stream's target (a start since), or a refused one's
-        w = self.stream_space.segment(target, meshes=FAST)
-        return "streamed", gen, w.pose, None if w.stop is None else w.stop["text"]
+        from space.error import ERR
+        from space.project import slide
+
+        def segment(aim):
+            w = self.stream_space.segment(aim, meshes=FAST)
+            return w.pose, None if w.stop is None else w.stop["text"]
+        return [("streamed", gen, pose.tolist(), limit) for pose, limit in slide(segment, target, ERR["rho"])]
 
     def ranges(self, key, pose, box=None):
         """A generator (yields between samples) -> ("ranges", key, reply)."""
@@ -86,9 +94,7 @@ def _serve(conn, signature=None) -> None:
                 return
             if msg[0] == "start":
                 stream = None
-                out = _safely(lambda m=msg: work.start(*m[1:]), "start")
-                if out:
-                    conn.send(out)
+                _out(conn.send, _safely(lambda m=msg: work.start(*m[1:]), "start"))
             elif msg[0] == "stream":
                 stream = msg[1:]
             elif msg[0] == "ranges":
@@ -96,8 +102,7 @@ def _serve(conn, signature=None) -> None:
                 jobs[msg[1]] = work.ranges(*msg[1:])
         if stream is not None:
             out, stream = _safely(lambda s=stream: work.stream(*s), "stream"), None
-            if out:
-                conn.send(out)
+            _out(conn.send, out)
             continue
         if jobs:
             key = next(iter(jobs))
@@ -109,6 +114,12 @@ def _serve(conn, signature=None) -> None:
             except Exception as e:  # noqa: BLE001 — answered, the child goes on
                 conn.send(("error", f"ranges {key}", f"{type(e).__name__}: {e}"))
                 del jobs[key]
+
+
+def _out(send, out) -> None:
+    """A reply, several (a slide's corners) or none."""
+    for msg in out if isinstance(out, list) else [out] if out else []:
+        send(msg)
 
 
 def _safely(fn, what):
@@ -148,8 +159,7 @@ class WallGate:
                 out = _safely(lambda: run(self.work.ranges(*msg[1:])), f"ranges {msg[1]}")
             else:
                 out = _safely(lambda: getattr(self.work, msg[0])(*msg[1:]), msg[0])
-            if out:
-                self.inline.append(out)
+            _out(self.inline.append, out)
             return
         if self.proc is None:
             if msg[0] != "start":

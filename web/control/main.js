@@ -26,6 +26,8 @@ import { makeBar } from './bar.js';
 import { frameIn, orbit } from './camera.js';
 import { makeCatch } from './catch/view.js';
 import { makeFeed } from './chart/timechart.js';
+import { attachDrag } from './drag.js';
+import { settler } from './dragmath.js';
 import { makeGhost } from './ghost.js';
 import { inspectPanel } from './inspect.js';
 import { makeLink } from './link.js';
@@ -108,6 +110,10 @@ function build(app, link, first) {
   const drives = drivesPanel(desk, feed, { rpmMax: first.rpmMax, torqueShare: first.torqueShare });
   const eye = cameraPanel(desk, app);
   pick = attachPick(app, { show: inspect.show, shown: inspect.shown });
+  const dropped = settler(); // Stream: after a drop, the target becomes where the host's walk along the wall ended
+  attachDrag(app, camera, { active: () => slider(mode) && powered && link.up(), pose: () => pose.pose(),
+    onDrag: (p) => { dropped.cancel(); pose.follow(p); },
+    onDrop: (p) => { pose.set(p); if (mode === 'stream') dropped.arm(); } });
 
   const pause = pauseControl((on) => link.sim('pause', { on })); // the session's: every page shows it
   const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
@@ -203,6 +209,8 @@ function build(app, link, first) {
       const mine = led = slider(mode) && (lead.leads(host.targetBy) || (mode === 'move' && host.targetBy == null));
       const took = slider(mode) && on ? adopt.see(host, mine) : null;
       if (took) pose.adopt(took);
+      const settled = mode === 'stream' && on ? dropped.see(host.target) : null;
+      if (settled && settled.some((x, k) => Math.abs(x - pose.pose()[k]) > 1e-6)) pose.adopt(settled);
       if (!slider(mode)) ghost.place(host.target, host.targetJoints); // in Stream and Move the sliders are the target (adopted when the host's)
       if (ball && f.sim) {
         ball.set(f.sim.ball, f.sim.kind, f.sim.radius);
