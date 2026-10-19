@@ -94,3 +94,14 @@ def test_the_resting_ball_and_a_drop():
     p.advance(1.8)  # its bounces die out (e 0.78 from 0.77 m/s: ~0.6 s)
     s2 = p.mr.stats()
     assert s2["fine"] - s1["fine"] > 20 and abs(p.ball_state()["pos"][2]) < 0.05
+
+
+def test_a_base_shake_ending_within_a_macro_leaves_g_as_it_was():
+    p = _drive(Plant(None, macro=5), 1000)
+    g = p.m.opt.gravity.copy()
+    rows = np.zeros((7, 9))
+    rows[:, 6] = 2.0  # m/s² of the base along x, 7 steps: it stops within a coarse macro
+    p.ext.start(p.s, rows, 1, base=True)
+    _drive(p, 1200)
+    p.flush()
+    assert p.mr.stats()["coarse"] > 0 and _bits(p.m.opt.gravity, g)

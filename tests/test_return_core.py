@@ -123,3 +123,27 @@ def test_sheet_version_follows_its_code():
 
     got = hashlib.sha256((ROOT / "returning" / "sheet.py").read_bytes()).hexdigest()[:16]
     assert (SHEET, got) == (1, SHEET_SOURCE), (SHEET, got)
+
+
+@pytest.mark.parametrize("kappa,u", [(0.95, 0.0), (1.04, 800.0)])
+def test_restitution_reads_a_contact(kappa, u):
+    """returning/restitution.py: the frames of a contact (camera-like noise, 120 fps) give κ within 3σ."""
+    from returning.restitution import Restitution
+    from returning.strike import law as law_of
+    ball = BALLS["golf"]
+    lw = law_of(ball)
+    n = np.array([np.sin(0.1), 0.0, np.cos(0.1)])
+    v_in = np.array([400.0, 100.0, -3000.0])
+    rel = (v_in - u * n) @ n
+    v_out = v_in - (1 + kappa * float(lw.e(-rel * 1e-3))) * rel * n
+    rng = np.random.default_rng(1)
+    t = np.arange(-0.1, 0.1, 1 / 120) + 0.003
+    g = np.array([0.0, 0.0, -9810.0])
+    z = np.where(t[:, None] < 0, v_in * t[:, None], v_out * t[:, None]) + 0.5 * g * t[:, None] ** 2
+    R = np.tile(np.diag([0.3, 0.3, 3.0]) ** 2, (len(t), 1, 1))
+    z = z + rng.normal(0, 1, z.shape) * np.sqrt(np.diagonal(R, 0, 1, 2))
+    k = Restitution(lw, sd=1.0)
+    m = k.observe(t, z, R, 0.004, lambda _t: (n, u))
+    assert m is not None and abs(m["t"]) < 3e-3
+    assert abs(m["kappa"] - kappa) < 3 * m["sd"] and m["sd"] < 0.02
+    assert abs(k.law().e(2.0) / lw.e(2.0) - k.mean) < 1e-12
