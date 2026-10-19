@@ -39,7 +39,8 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-from .ball import BALLS, Ball, Drag, add_ball, park, unpark
+from .ball import BALLS, Ball, Drag, add_ball
+from .ballworld import BallWorld, lowest
 from .control import pivot
 from .kin import pose_of
 from .params import DETENT, DETENTS, FRICTION, OMEGA_C, drive
@@ -50,8 +51,6 @@ from .stepper import BIG, Stepper
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 MM = 1e-3
-
-
 
 
 def _constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
@@ -71,7 +70,7 @@ def _constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
     return want, np.array(data["home"]["pose"], float), data["home"].get("balance")
 
 
-class Plant:
+class Plant(BallWorld):
     def __init__(self, ball: Ball | str | None = "golf", td=None, xml: Path = ASSETS / "stewart.xml",
                  rig: dict | None = None, powered: bool = True, abs0=None, clocks=None, fast=True, vdc=MACHINE_VDC):
         rig = rig or json.loads((xml.parent / "rig.json").read_text())
@@ -104,6 +103,7 @@ class Plant:
         self.rig, self.center = rig, np.asarray(rig["platform"]["center"], float)
         plate = self.m.geom("plate")
         self.plate_top = (plate.pos[2] + plate.size[1]) / MM  # mm above the plate body origin
+        self.table = lowest(self.m)  # m (world z): the table the machine stands on
         self._envelope = envelope  # home.balance | None: checked when tilt_cap is read
         td = [None] * self.n if td is None else td
         abs0 = np.zeros(self.n) if abs0 is None else abs0
@@ -248,53 +248,3 @@ class Plant:
         """Actual platform pose [mm, deg] relative to pose 0."""
         R, x = self.plate_frame()
         return pose_of(R, x / MM - self.center)
-
-    def place_ball(self, xy_mm=(0.0, 0.0), height_mm: float = 0.0, v_mm_s=(0.0, 0.0, 0.0)) -> None:
-        """Put the ball at (x, y) on the plate top (plate frame), `height_mm`
-        above touching it, moving at v (world, mm/s), not spinning. Until
-        then it is parked: no contact, no weight (balance/ball.py)."""
-        unpark(self.m, self.ball)
-        R, x = self.plate_frame()
-        local = np.array([*xy_mm, self.plate_top + self.ball.radius / MM + height_mm]) * MM
-        j = self.m.joint("ball")
-        self.d.qpos[j.qposadr[0]:j.qposadr[0] + 7] = [*(R @ local + x), 1, 0, 0, 0]
-        self.d.qvel[j.dofadr[0]:j.dofadr[0] + 6] = [*(np.asarray(v_mm_s, float) * MM), 0, 0, 0]
-        self._forward()
-
-    def park_ball(self) -> None:
-        """Take the ball out of the world again (balance/ball.py park)."""
-        park(self.m, self.d, self.ball)
-        self._forward()
-
-    @property
-    def placed(self) -> bool:
-        """The ball is in play (place_ball), not parked."""
-        return bool(self.ball) and self.m.geom_contype[self.m.geom("ball").id] != 0
-
-    def kick(self, dv_mm_s) -> None:
-        """Add dv (plate frame, mm/s; (2,) or (3,)) to the ball's velocity: a flick."""
-        R, _ = self.plate_frame()
-        j = self.m.joint("ball")
-        dv = np.zeros(3)
-        dv[:len(dv_mm_s)] = dv_mm_s
-        self.d.qvel[j.dofadr[0]:j.dofadr[0] + 3] += R @ dv * MM
-
-    def ball_state(self) -> dict:
-        """Ball on the plate, in the plate frame: position (mm; z = gap from the
-        top surface to the ball's bottom), velocity (mm/s) and spin (rad/s),
-        both relative to the plate; plus world position and velocity."""
-        R, x = self.plate_frame()
-        j = self.m.joint("ball")
-        p = self.d.qpos[j.qposadr[0]:j.qposadr[0] + 3]
-        v = self.d.qvel[j.dofadr[0]:j.dofadr[0] + 3]
-        local = R.T @ (p - x) / MM
-        local[2] -= self.plate_top + self.ball.radius / MM
-        # the plate's motion at its frame origin xpos (XBODY; BODY is at the center of mass)
-        vp = np.zeros(6)
-        mujoco.mj_objectVelocity(self.m, self.d, mujoco.mjtObj.mjOBJ_XBODY,
-                                 self.m.body("plate").id, vp, 0)
-        w_plate, v_plate = vp[:3], vp[3:] + np.cross(vp[:3], p - x)
-        # a free joint's angular velocity is in the ball's own (rotating) frame
-        w_ball = self.d.body("ball").xmat.reshape(3, 3) @ self.d.qvel[j.dofadr[0] + 3:j.dofadr[0] + 6]
-        return {"pos": local, "vel": R.T @ (v - v_plate) / MM, "spin": R.T @ (w_ball - w_plate),
-                "world": p / MM, "world_vel": v / MM}

@@ -62,7 +62,7 @@ def apply(live, msg: dict, page=None) -> None:
             raise ValueError(f"not while the pose is unknown: {h.lost}")
         live.runner.machine.power(msg["action"])
     elif kind == "sim":
-        live._sim(msg)
+        live._sim(msg, page)
     else:
         raise ValueError(f"unknown command {kind!r}")
 

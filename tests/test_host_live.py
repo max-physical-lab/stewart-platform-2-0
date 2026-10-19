@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
+from host import world
 from host.live import Live
 from host.record import record, write_index
 from host.server import make_app
@@ -105,11 +106,10 @@ def test_balance_catches_an_aimed_drop_and_reports_its_camera(live):
     assert f["host"]["t"] - cam["t"] < 0.05 and len(cam["px"]) == 2  # seen, a frame ago
     b = live.plant.ball_state()["pos"]
     assert np.hypot(*b[:2]) < 5 and abs(b[2]) < 0.5  # on the plate, near the center
-    for aim in ({"xy": [50, 40], "height": 25, "v": [0, 0]}, {"xy": [0, 0], "height": 60, "v": [0, 0]},
-                {"xy": [0, 0], "height": 25, "v": [150, 0]}, {"xy": [0, 0], "height": 25},
+    for aim in ({"xy": [0, 0], "height": 25},
                 {"xy": [0, 0], "height": "25", "v": [0, 0]}, {"xy": [0, float("nan")], "height": 25, "v": [0, 0]},
                 {"xy": [0, 0, 0], "height": 25, "v": [0, 0]}, {"xy": [0, 0], "height": True, "v": [0, 0]}):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError):  # not a drop; one beyond Balance's verified drops goes (test_a_throw...)
             live._apply({"type": "sim", "action": "drop", **aim})
     live._apply({"type": "sim", "action": "remove"})
     assert _run(live, 0.01)["sim"]["ball"] is None
@@ -119,6 +119,26 @@ def test_balance_catches_an_aimed_drop_and_reports_its_camera(live):
     assert np.abs(_run(live, 1.5)["host"]["setpoint"][3:5]).max() < 1e-6  # nothing to balance: level
     live._apply({"type": "mode", "mode": "stream"})
     assert "cam" not in _run(live, 0.0)["host"]  # only Balance has a camera to report
+
+
+def test_a_throw_is_told_to_every_page_and_a_preview_to_its_own(live):
+    live.out.clear()
+    live._apply({"type": "sim", "action": "preview", "aim": [0, 0], "height": 800, "distance": 1500, "elevation": 10},
+                page=3)
+    (pre,) = live.out
+    assert pre["type"] == "preview" and pre["to"] == 3 and pre["throw"]["landing"]["onPlate"] and "id" not in pre["throw"]
+    live._apply({"type": "sim", "action": "drop", "xy": [50, 40], "height": 60, "v": [150, 0]})  # beyond DROP: thrown
+    (t,) = [m for m in live.out if m["type"] == "throw"]
+    assert not t["throw"]["verified"] and t["throw"]["id"] == live.throw["id"] and t["throw"]["kind"] == live.ball
+    assert live.hello()["sim"]["throw"] == t["throw"] and _run(live, 0.01)["sim"]["throw"] == t["throw"]["id"]
+    live._apply({"type": "sim", "action": "throw", "p": [3000, 0, 400], "v": [0, 0, 0]})  # misses: falls to the table
+    fell = []
+    for _ in range(12):  # 0.4 m above the plate top, the table ~0.27 m below it: ~0.4 s
+        _run(live, 0.05)
+        if world.fell(live.plant):
+            fell.append(live.plant.t)
+            break
+    assert fell and 0.3 < fell[0] - live.throw["t"] < 0.5 and not live.plant.placed
 
 
 def test_a_cold_machine_lies_off_until_enabled_and_falls_back_when_released(rig_json):

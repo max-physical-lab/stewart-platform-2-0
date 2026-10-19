@@ -54,7 +54,7 @@ MAX_K = 4.0  # fastest timescale
 SPEC = ControlSpec()  # the balancer's
 # what _build replaces
 SESSION = ("ball", "plant", "host", "sensor", "runner", "lag", "mode", "target_by", "rt", "rt_sim", "rt_wall",
-           "rt_max", "rt_adv", "rt_over", "rt_chunks", "rt_emit", "resynced", "spec", "entering", "held")
+           "rt_max", "rt_adv", "rt_over", "rt_chunks", "rt_emit", "resynced", "spec", "entering", "held", "throw")
 LANDING = 1.5  # s an unpowered machine is left to fall onto its stops before it boots
 
 
@@ -79,6 +79,7 @@ class Live:
         self.safety: Safety | None = None  # the motion space (twin/space.py, in this process): built once
         self.built = None  # the build products (space/scene.py stamp) the kept models below are of
         self.landed = {}  # per ball: the state an unpowered machine falls to
+        self.throws = 0  # throws and drops let go so far: the next one's id
         self.abs0 = self.rng.uniform(0, 2 * np.pi, 6)  # the machine's: each drive's magnet at pose 0 (0x35)
         self.cal = None  # its factory calibration: measured on its first cold build, kept (host/machine.py calibrate)
         self.certifier = certify.Certifier(background, self.gate)
@@ -166,6 +167,7 @@ class Live:
         motion.filter.reset(np.zeros(6))
         self.mode, self.target_by, self.resynced = "idle", None, 0
         self.entering = self.held = None  # a stream's way into the space, and its waiting target
+        self.throw = None  # the last throw or drop (host/pitch.py describe, with its id): this plant's
         self.rt, self.rt_sim, self.rt_wall = self.k, 0.0, 0.0
         self.rt_max = None  # not measured yet
         self.rt_adv = self.rt_over = self.rt_emit = 0.0
@@ -245,8 +247,11 @@ class Live:
             return
         then(self.safety.move(start, target))  # inside the space, or moving (a balance, a script): from this instant
 
-    def _sim(self, msg: dict) -> None:
+    def _sim(self, msg: dict, page=None) -> None:
         p, act = self.plant, msg["action"]
+        if act == "preview":  # a throw's predicted flight, to the asking page; nothing changes
+            self.emit({"type": "preview", "to": page, "throw": world.preview(p, msg)})
+            return
         if act == "timescale":
             k = float(msg["k"])
             if not (math.isfinite(k) and 0 < k <= MAX_K):
@@ -266,7 +271,10 @@ class Live:
                 m.plan, m.filter = saved[1], saved[2]
                 raise
             return
-        world.ball(p, self.runner, self.rng, act, msg)
+        if (info := world.ball(p, self.runner, self.rng, act, msg)) is not None:
+            self.throws += 1
+            self.throw = {"id": self.throws, "t": p.t, "kind": self.ball, **info}
+            self.emit({"type": "throw", "throw": self.throw})
 
     def _apply(self, msg: dict, page=None) -> None:
         """One command from `page` (raises: refused, nothing changed): host/commands.py."""

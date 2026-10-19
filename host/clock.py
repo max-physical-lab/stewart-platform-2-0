@@ -93,7 +93,7 @@ def run(live) -> None:
         due = t0 + min(wall * live.k, chunk(live.cost))
         try:
             if world.fell(live.plant):
-                live.emit({"type": "error", "message": "the ball fell off the plate"})
+                live.emit({"type": "error", "message": "the ball fell off the machine to the table"})
             live.runner.advance(due)
             t_adv = time.perf_counter()
             live._power()
