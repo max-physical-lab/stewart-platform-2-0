@@ -39,6 +39,7 @@ class Kernel(FwBase):
         n, nb = self.p.n, len(self.bus or ())
         self.DF = np.full((n, S.NDF), math.inf)
         self.DF[:, S.READ_AT], self.DF[:, S.ASKED], self.DF[:, S.LAST] = -math.inf, math.nan, -math.inf
+        self.DF[:, S.F5RES] = 0.0  # no rounding residual yet (balance/f5slots.py quant)
         self.DI = np.zeros((n, S.NDI), np.int64)
         self.BI = np.zeros((nb, S.W_LEN + 1), np.int64)
         for k, b in enumerate(self.bus or ()):
