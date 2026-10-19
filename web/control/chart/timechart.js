@@ -44,7 +44,7 @@ export function makeFeed(span = 6) {
 
 // A chart on `canvas` (sized by its box: CSS) fed by `feed`.
 export function timeChart(canvas, feed, spec) {
-  let w = 0, h = 0, scale = scaler(spec.range), t1 = null;
+  let w = 0, h = 0, scale = scaler(spec.range), range = spec.range, t1 = null;
   new ResizeObserver(([e]) => { ({ width: w, height: h } = e.contentRect); feed.redraw(); }).observe(canvas);
 
   function draw(token) {
@@ -57,7 +57,8 @@ export function timeChart(canvas, feed, spec) {
     const buf = feed.hist.buf, span = feed.span();
     const x0 = GUT, x1 = w - LBL;
     const now = buf.length ? buf[buf.length - 1].t : 0;
-    if (t1 !== null && now < t1) scale = scaler(spec.range); // a new run: the scale starts afresh
+    // a new run, or a range the spec changed (spec.range is read each draw): the scale starts afresh
+    if ((t1 !== null && now < t1) || spec.range !== range) scale = scaler(range = spec.range);
     t1 = now;
     const i0 = buf.length ? first(buf, now, span) : 0;
     const k = stride(buf.length - i0, x1 - x0);

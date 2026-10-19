@@ -31,6 +31,7 @@ from host.host import Follow, Host
 from host.machine import SimMachine, machine_clocks, wired
 from host.modes import Balance, Policy
 from host.plan import plan_move
+from host.rate import RATE
 from host.runner import Runner
 
 from . import joints
@@ -49,7 +50,7 @@ class Trial:
     lag: float = 0.0  # s, setpoint -> pose the estimator assumes
     seed: int = 0
     events: list = field(default_factory=list)  # [(t, fn(plant))]: disturbances
-    rate: float = 800.0  # Hz, host ticks
+    rate: float = RATE  # Hz, host ticks
     belief: str = "command"  # the host's plate pose for reading frames (host/host.py)
     level: tuple = (0.0, 0.0)  # deg, hidden mis-level of pose 0
     base: tuple = (0.0,) * 6  # mm, deg: the pose it balances about
@@ -111,7 +112,7 @@ LAG_SEED = 0  # the machine fit_lag draws (as Live(seed=LAG_SEED) would its own)
 
 
 def fit_lag(ball, f: float = 4.0, amp: float = 3.0, settle: float = 0.5, cycles: int = 4,
-            seed: int = LAG_SEED, rate: float = 800.0) -> dict:
+            seed: int = LAG_SEED, rate: float = RATE) -> dict:
     """Roll sine at f Hz streamed by the host (rate Hz ticks) to a fresh live
     machine with `ball` (drawn from `seed` in host/live.py's order: magnets,
     clocks, USB); the pose's phase -> τ = tan(−φ)/(2πf)."""

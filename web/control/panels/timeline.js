@@ -20,11 +20,12 @@ const NOTE = { pose: 'from home · mm, °', cranks: '° · odd legs mirrored · 
 const chart = () => { const c = el('canvas'); return { canvas: c, box: el('div', { class: 'chart' }, c) }; };
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
-// feed: the charts' (samples {t, goal, pose, q, qTarget}); limits: [{min, max}]
-// deg per leg | null (no motion space: no bands, an automatic scale).
-export function timelinePanel(desk, feed, limits) {
+// feed: the charts' (samples {t, goal, pose, q, qTarget}). The crank limits come with hello (limits(): [{min, max}] deg
+// per leg | null: no bands, an automatic scale), so they are the session's, not a file fetched at boot.
+export function timelinePanel(desk, feed) {
   let home = [0, 0, 0, 0, 0, 0], view = 'pose';
-  const sense = limits ? crankSense(limits) : { sign: [1, 1, 1, 1, 1, 1] };
+  let sense = { sign: [1, 1, 1, 1, 1, 1] };
+  const cs = { range: { sym: 30 }, ticks: undefined, bands: [] }; // the crank chart's axis, from the limits
   const rel = (p, k) => (p ? p[k] - home[k] : null);
   const own = (q, i) => (q ? sense.sign[i] * q[i] * DEG : null);
   const series = (ks, get, color) => ks.flatMap((k) => [
@@ -35,11 +36,8 @@ export function timelinePanel(desk, feed, limits) {
   const trans = chart(), rot = chart(), crank = chart();
   timeChart(trans.canvas, feed, { unit: 'mm', range: { sym: 5 }, series: series([0, 1, 2], pose, axis) });
   timeChart(rot.canvas, feed, { unit: '°', range: { sym: 5 }, series: series([3, 4, 5], pose, axis) });
-  const pad = limits ? 0.12 * (sense.hi - sense.lo) : 0;
   timeChart(crank.canvas, feed, {
-    unit: '°', range: limits ? [sense.lo - pad, sense.hi + pad] : { sym: 30 },
-    ticks: limits ? [sense.lo, 0, sense.hi] : undefined,
-    bands: limits ? [[sense.lo - pad, sense.lo], [sense.hi, sense.hi + pad]] : [],
+    unit: '°', get range() { return cs.range; }, get ticks() { return cs.ticks; }, get bands() { return cs.bands; },
     series: [0, 1, 2, 3, 4, 5].flatMap((i) => [
       { get: (b) => own(b.qTarget, i), color: `--leg${i}`, dash: true },
       { get: (b) => own(b.q, i), color: `--leg${i}`, label: (b) => `L${i} ${num(own(b.q, i), 0)}` }]),
@@ -83,6 +81,14 @@ export function timelinePanel(desk, feed, limits) {
 
   return {
     home: (h) => { home = [...h]; },
+    limits(limits) {
+      sense = limits ? crankSense(limits) : { sign: [1, 1, 1, 1, 1, 1] };
+      const pad = limits ? 0.12 * (sense.hi - sense.lo) : 0;
+      cs.range = limits ? [sense.lo - pad, sense.hi + pad] : { sym: 30 };
+      cs.ticks = limits ? [sense.lo, 0, sense.hi] : undefined;
+      cs.bands = limits ? [[sense.lo - pad, sense.lo], [sense.hi, sense.hi + pad]] : [];
+      feed.redraw();
+    },
     // every frame: the S size's values and the collapsed title's lag
     update(b, lag) {
       cells.forEach((c, k) => put(c.v, view === 'pose' ? num(rel(b.pose, k), 1) : num(own(b.q, k), 1)));
