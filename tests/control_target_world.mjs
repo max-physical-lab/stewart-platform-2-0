@@ -25,7 +25,8 @@ export const flush = () => new Promise((r) => setImmediate(r));
 export function world() {
   let t = 0;
   const timers = [], asks = [], targets = [];
-  const w = { shown: null, note: '', shows: 0, targets, asks, tags: new Map() };
+  const w = { shown: null, note: '', shows: 0, targets, asks, tags: new Map(), streams: [], paused: false };
+  w.target = () => [...(targets.at(-1)?.g ?? [0, 0, 0, 0, 0, 0])]; // the target as onTarget told it
   w.tag = (pose, t) => w.tags.set(key(pose), t); // what the sliders' pose was when it came (sure…): asks carry it
   // each ask tagged with its question (a retry from pose 0 is its first try's: right after it was refused)
   const place = (body, signal) => new Promise((resolve, reject) => {
@@ -42,7 +43,9 @@ export function world() {
   w.T = makeTarget({ start: [0, 0, 0, 0, 0, 0], place, now: () => t,
     later: (f, ms) => { const h = { at: t + ms, f }; timers.push(h); return h; },
     deadline: () => new AbortController().signal, // timeouts are events here
-    onTarget: (g, how) => targets.push({ g, how }), onShow: (v) => { w.shown = v; w.shows++; }, onNote: (s) => { w.note = s; } });
+    onTarget: (g, how) => targets.push({ g, how }),
+    onStream: (p) => { if (w.paused) return false; w.streams.push([...p]); return true; }, // Stream's sends
+    onShow: (v) => { w.shown = v; w.shows++; }, onNote: (s) => { w.note = s; } });
   w.open = () => asks.filter((a) => !a.done);
   w.advance = (ms) => {
     t += ms;

@@ -1,6 +1,6 @@
 """Host, simulated machine and camera on one clock (the MuJoCo plant's).
 
-Each plant step: due disturbances, then the host's tick if due (its crank
+Each plant step: due events, then the host's tick if due (its crank
 angles go to the machine on this step: F5 at the first step at or after each
 tick), the step, and the frames that reached the host. The real machine runs
 the same host against the wall clock; here the plant's clock is the only one.
@@ -28,6 +28,7 @@ class Runner:
         self.next = machine.t  # the next host tick, s
         self.scheduled = machine.t  # with a link: the tick the PC's timer is set for
         self.events: list = []  # [(t, fn(plant))], by time: disturbances
+        self.on_tick: list = []  # fn(plant) after each host tick, on its step (False: it ends): host/disturb.py samples here
         for t, fn in events:
             self.at(t, fn)
 
@@ -61,6 +62,10 @@ class Runner:
                 self.next = link.tick(self.scheduled, p.t)
                 link.down.put(p.t, (self.host.tick(p.t, link.read(p.t)), p.t))
                 link.wake = min(link.wake, link.down.next)
+            if self.on_tick:  # a Python entry the tick makes anyway: nothing extra wakes the plant's own loop
+                keep = [fn for fn in self.on_tick if fn(p) is not False]
+                if len(keep) != len(self.on_tick):
+                    self.on_tick = keep
         if link is not None and p.t >= link.wake:
             link.pump(p.t, m)
         m.pre_step()

@@ -23,6 +23,11 @@
 //       if it is about that pose; while no answer since such a reset was
 //       anything but closing, an unsure input is drawn at once (it follows);
 //       and an input that leaves the plate on the target keeps its note.
+//   (g) Stream's sends reconcile with the world: each send is the pose of a
+//       user input newer than the newest the host had (an adopted or sent
+//       input, a mode entered) — nothing older is ever streamed; and at
+//       quiescence, when the target is such a user input's pose, the host is
+//       heading to it (the last streamed, adopted or sent pose).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { noteOf } from '../web/control/target.js';
@@ -59,14 +64,14 @@ function flicker(w, ev, before, s, f) {
 
 // an answer landed (a, by the model host or a failure): what (a) and (f) expect from it
 function heard(w, f, a, how, before) {
-  const s = w.T.state(), pose = a.body.pose, closing = how === 'host' && closes(pose);
+  const s = { good: w.target() }, pose = a.body.pose, closing = how === 'host' && closes(pose);
   if (closing && (a.tag?.sure || a.tag?.target || key(pose) === key(before.good) || key(pose) === key(s.good))) f.okPose = [...pose];
   if (!closing) f.bad = true; // a refusal or no answer (or a first try's)
   else if (key(pose) !== key(before.good)) f.bad = false;
 }
 
 function check(w, ev, before, f) {
-  const s = w.T.state(), open = w.open();
+  const s = { ...w.T.state(), good: w.target() }, open = w.open(); // the target as onTarget told it
   assert.ok(open.length <= 1, `(d) ${open.length} in flight after ${ev}`);
   const { shown } = w;
   flicker(w, ev, before, s, f);
@@ -88,13 +93,31 @@ function check(w, ev, before, f) {
   }
 }
 
+// (g): the sends since `from`, each a user input's newer than the host's newest; the host heads there.
+// The page leads (f.lead) once the target becomes a user input's pose after the mark (told by onTarget:
+// an input that only passed through the target's pose, superseded before it was decided, is no lead),
+// or once it streams;
+// a revert keeps the lead of the target it refused: the host was sent that pose and must be sent back.
+function sends(w, f, from, t0) {
+  for (const { g, how } of w.targets.slice(t0)) {
+    if (!how.back) f.lead = !how.adopted && f.users.some((u) => u.i > f.mark && u.k === key(g));
+    else if (f.lead) f.users.push({ k: key(g), i: f.i });
+  }
+  for (const p of w.streams.slice(from)) {
+    assert.ok(f.users.some((u) => u.i > f.mark && u.k === key(p)), `(g) streamed ${p}, not a user's input after the host's newest`);
+    f.heading = key(p);
+    f.lead = true; // a send is the page leading (a user's input taken on the target's own pose tells no onTarget)
+  }
+}
+
 async function quiesce(w, f) { // answer as the model host until nothing is asked or due
   for (let i = 0; i < 200 && (w.open().length || w.due()); i++) {
-    const [a] = w.open(), before = w.T.state();
+    const [a] = w.open(), before = { ...w.T.state(), good: w.target() }, sent0 = w.streams.length, t0 = w.targets.length;
     if (a) reply(a);
     else w.advance(40);
     await flush();
     if (a) heard(w, f, a, 'host', before);
+    sends(w, f, sent0, t0);
   }
   const s = w.T.state(), { shown } = w;
   assert.ok(!w.open().length && !w.due(), 'never quiet');
@@ -107,26 +130,48 @@ async function quiesce(w, f) { // answer as the model host until nothing is aske
   assert.equal(w.note, noteOf(s.vP, key(s.good) !== key(s.P.pose)), '(c) the note is the latest input\'s verdict');
   assert.equal(/did not answer/.test(w.note), !!s.vP.noAnswer, '(c) "did not answer" iff none came');
   if (f.okPose) assert.ok(closes(s.good) || s.vGood?.noAnswer, `(e) at rest on ${s.good}, a refused pose`);
+  if (f.lead) assert.equal(f.heading, key(s.good), '(g) the user leads, but the host was not sent the target');
 }
 
 async function run(seed, steps) {
   const R = rng(seed), w = world(), pick = (xs) => xs[Math.floor(R() * xs.length)];
   let mode = true, walls = false;
   reach(50);
-  const f = { plate: null, note: '', input: null, out: 0, bad: false, okPose: null };
-  const redraw = () => { w.tag(w.T.target(), { sure: true }); w.T.redraw(); f.okPose = null; }; // all forgotten
+  // (g)'s world: the user's inputs {k, i}, the newest the host had (mark: event index), where it heads
+  const f = { plate: null, note: '', input: null, out: 0, bad: false, okPose: null, users: [], mark: -1, heading: null, i: -1,
+    lead: false };
+  let i = -1;
+  const redraw = () => { // all forgotten; the sliders' pose is the target, as whose it is; Stream: nothing sent
+    w.tag(w.T.target(), { sure: true });
+    w.T.redraw();
+    w.T.streaming(true);
+    f.mark = i;
+    f.lead = false;
+    f.okPose = null;
+  };
   redraw();
   await flush();
   f.plate = key(w.shown.plate);
-  for (let i = 0; i < steps; i++) {
-    const before = w.T.state(), r = R();
+  for (i = 0; i < steps; i++) {
+    const before = { ...w.T.state(), good: w.target() }, r = R(), sent0 = w.streams.length, t0 = w.targets.length;
+    f.i = i;
     let ev;
     if ((mode || R() < 0.1) && r < 0.35) { // an input while idle: a target set elsewhere
       const pose = R() < 0.1 ? before.P.pose : [pick([0, 10, 20, 30, 40, 60, 70]), pick([0, 5, 10]), 0, 0, 0, 0];
-      const adopted = R() < 0.1, sure = !adopted && walls && (closes(pose) || R() < 0.05);
-      ev = { kind: 'input', pose, sure, adopted };
-      if (key(pose) !== key(before.P.pose) || (sure && !before.P.sure)) w.tag(pose, ev); // not ignored
-      w.T.input(pose, { sure, adopted });
+      // stale walls make a sure pose the host refuses (a revert) often: 1 in 3 off the reach
+      const adopted = R() < 0.1, sure = !adopted && walls && (closes(pose) || R() < 0.35);
+      const sent = !adopted && R() < 0.1; // a dragged plate's (the drag streamed it itself)
+      ev = { kind: 'input', pose, sure, adopted, sent };
+      if (key(pose) !== key(before.P.pose) || (sure && !before.P.sure)) { // not ignored
+        w.tag(pose, ev);
+        if (adopted || sent) { f.mark = i; f.lead = false; f.heading = key(pose); } else f.users.push({ k: key(pose), i });
+      }
+      const fresh = key(pose) !== key(before.P.pose) || (sure && !before.P.sure); // else target.js ignores it
+      w.T.input(pose, { sure, adopted, sent });
+      // a user's input taken at once on the target's own pose (sure, or back on a target an answer closed) leads,
+      // though it tells no onTarget and sends nothing (the host already heads there): a revert after it is sent
+      if (fresh && !adopted && !sent && key(pose) === key(w.target())
+        && (sure || (f.okPose && key(f.okPose) === key(pose)))) f.lead = true;
     } else if (r < 0.65 && w.open().length) {
       const q = R();
       const [open] = w.open();
@@ -151,9 +196,11 @@ async function run(seed, steps) {
     } else if (r < 0.94) {
       ev = { kind: mode ? 'idle' : 'redraw' };
       mode = !mode;
-      if (mode) redraw(); else w.T.idle();
+      if (mode) redraw();
+      else { w.T.idle(); w.T.streaming(false); }
     } else {
       ev = { kind: 'quiesce' };
+      if (!mode) continue; // (g) at rest is Stream's
       await quiesce(w, f);
       f.plate = w.shown ? key(w.shown.plate) : null;
       f.note = w.note;
@@ -162,12 +209,13 @@ async function run(seed, steps) {
     }
     await flush();
     check(w, ev, before, f);
+    sends(w, f, sent0, t0);
   }
   if (!mode) { redraw(); await flush(); }
   await quiesce(w, f);
 }
 
-test('invariants (a)–(f) over 3000 random event orders', async () => {
+test('invariants (a)–(g) over 3000 random event orders', async () => {
   for (let seed = 1; seed <= 3000; seed++) {
     try { await run(seed, 60); } catch (e) { e.message = `seed ${seed}: ${e.message}`; throw e; }
   }

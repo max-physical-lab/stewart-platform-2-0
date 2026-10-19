@@ -88,7 +88,7 @@ test('back on the target that closed: its legs at once, nothing asked; the next 
   assert.deepEqual(w.shown.plate, [5, 0, 0, 0, 0, 0]);
 });
 
-test("a target refused while the input is the host's own goes back unsent, as whose that pose was", async () => {
+test("a target refused while the input is the host's own goes back, as whose that pose was", async () => {
   const w = world();
   w.T.redraw();
   await flush();
@@ -102,8 +102,8 @@ test("a target refused while the input is the host's own goes back unsent, as wh
   await flush();
   reply(w.open()[0], 'wrong'); // … and from pose 0: back to home
   await flush();
-  // home was the user's (the mode's redraw): hosts off; not streamed: the input is the host's own
-  assert.deepEqual(w.targets.at(-1), { g: [0, 0, 0, 0, 0, 0], how: { adopted: false, sent: true, back: true } });
+  // home was the user's (the mode's redraw): hosts off (streaming: control_target_stream.test.mjs)
+  assert.deepEqual(w.targets.at(-1), { g: [0, 0, 0, 0, 0, 0], how: { adopted: false, back: true } });
 });
 
 test('a late refusal of an overtaken input does not move the plate off the newer one', async () => {
@@ -189,7 +189,7 @@ test('after a revert the same input again is not the target: its standing says s
   assert.deepEqual(w.T.input([60, 0, 0, 0, 0, 0]), { ok: false, pending: false });
 });
 
-test("a revert to the host's own pose is the host's (hosts), not the user's", async () => {
+test("a revert to the host's own pose: owned by the host (hosts)", async () => {
   const w = world();
   w.T.redraw();
   await flush();
@@ -207,5 +207,30 @@ test("a revert to the host's own pose is the host's (hosts), not the user's", as
   await flush();
   reply(w.open()[0]); // … and from pose 0
   await flush();
-  assert.deepEqual(w.targets.at(-1), { g: [10, 0, 0, 0, 0, 0], how: { adopted: true, sent: false, back: true } });
+  // owned as it was (streaming: control_target_stream.test.mjs)
+  assert.deepEqual(w.targets.at(-1), { g: [10, 0, 0, 0, 0, 0], how: { adopted: true, back: true } });
+});
+
+test("a pose the user took over from the host's question is the user's when the target goes back to it", async () => {
+  const w = world();
+  w.T.redraw();
+  await flush();
+  reply(w.open()[0]); // home
+  await flush();
+  w.advance(40);
+  w.T.input([10, 0, 0, 0, 0, 0], { adopted: true }); // the host's own, asked
+  await flush();
+  w.T.input([10, 0, 0, 0, 0, 0], { sure: true }); // the user's, same pose: the target at once
+  reply(w.open()[0]); // the host's question closes: the newest input's on [10] (the user's), owned as the target is
+  await flush();
+  assert.equal(w.open().length, 0); // the user's [10] is answered by it: not asked again
+  assert.equal(w.T.state().vP.ok, true);
+  w.advance(40);
+  w.T.input([60, 0, 0, 0, 0, 0], { sure: true }); // stale walls
+  await flush();
+  reply(w.open()[0]); // refused from [10] …
+  await flush();
+  reply(w.open()[0]); // … and from pose 0
+  await flush();
+  assert.deepEqual(w.targets.at(-1), { g: [10, 0, 0, 0, 0, 0], how: { adopted: false, back: true } });
 });
