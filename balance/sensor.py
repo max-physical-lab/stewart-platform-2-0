@@ -15,6 +15,7 @@ Units: mm, s, plate frame (balance/plant.py ball_state's `pos`).
 
 from __future__ import annotations
 
+import json
 import math
 from collections import deque
 from dataclasses import dataclass
@@ -22,12 +23,15 @@ from dataclasses import dataclass
 import numpy as np
 
 from .camera import Camera, Sightline
-from .plant import Plant
+from .plant import ASSETS, Plant
+
+# rig.json camera.fps (twin/camera.py SPEC): the one owner of the frame rate (audit A58)
+CAMERA_FPS = float(json.loads((ASSETS / "rig.json").read_text())["camera"]["fps"])
 
 
 @dataclass(frozen=True)
 class CameraSpec:
-    fps: float = 120.0  # DECXIN-2633V2 at 1280×960
+    fps: float = CAMERA_FPS  # DECXIN-2633V2 at 1280×960
     latency: float = 0.020  # s, exposure -> result at the host (ASSUMED)
     noise_px: float = 0.3  # ball-center noise, px rms per axis (ASSUMED: a fitted outline)
     noise_d_px: float = 0.5  # apparent-diameter noise, px rms (ASSUMED: catching/observe.py)
