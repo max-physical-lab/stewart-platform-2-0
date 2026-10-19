@@ -17,7 +17,8 @@ count() { echo x >> "$FAKE_DIR/n.$1"; }  # appends are atomic; a read-modify-wri
 case $cmd in
   nproc) if [ -e "$FAKE_DIR/ready" ] || [ -z "${FAKE_BOOT:-}" ]; then echo 8; else exit 255; fi ;;
   *HAVE-CODE*) cat > /dev/null; [ -z "${FAKE_SHIP_FAIL:-}" ] || { sleep "$FAKE_SHIP_FAIL"; touch "$FAKE_DIR/shipdone"; exit 1; }
-    echo HAVE-CODE; if [ -n "${FAKE_ASSETS:-}" ] && [ ! -d "$FAKE_DIR/boxhome/assets/$(echo "$cmd" | sed -n "s,.*\[ -d assets/\([0-9a-f]*\) \].*,\1,p" | head -1)" ]; then echo NEED-ASSETS; else echo HAVE-ASSETS; fi ;;
+    if [ -n "${FAKE_NEED_CODE:-}" ]; then echo NEED-CODE; echo 0000000000000000000000000000000000000000; else echo HAVE-CODE; fi
+    if [ -n "${FAKE_ASSETS:-}" ] && [ ! -d "$FAKE_DIR/boxhome/assets/$(echo "$cmd" | sed -n "s,.*\[ -d assets/\([0-9a-f]*\) \].*,\1,p" | head -1)" ]; then echo NEED-ASSETS; else echo HAVE-ASSETS; fi ;;
   *"sh store.sh "*) export HOME=$FAKE_DIR/boxhome; mkdir -p "$HOME"; cd "$HOME" && cp "$STORE_SH" store.sh  # the S3 path: the real store.sh the stage step leaves in ~
     eval "$cmd" ;;
   "sh -c '#cloud-store"*) export HOME=$FAKE_DIR/boxhome; mkdir -p "$HOME"  # the real store script, run in a scratch HOME
@@ -25,6 +26,11 @@ case $cmd in
       sleep "${FAKE_UPLOAD_SECS:-0}" >/dev/null 2>&1 </dev/null & trap 'kill $!; exit 143' TERM; wait $! ;; esac
     eval "$cmd" ;;
   *"-- run "*) cat > /dev/null; count run; eval "${FAKE_RUN_HOOK:-:}"; echo "job output"; exit "${FAKE_RUN_EXIT:-0}" ;;
+  *"job.sh gitfetch "*) count gitfetch; echo "$cmd" >> "$FAKE_DIR/gitfetch.log"; [ -z "${FAKE_GITFETCH_FAIL:-}" ] || exit 1 ;;
+  *"job.sh patchget "*) count patchget ;;
+  "cat > patch-"*) count patch; cat > "$FAKE_DIR/patch" ;;
+  "cat > code-"*) count bundle; cat > /dev/null ;;
+  *"-- prep "*) cat > /dev/null; echo "$cmd" >> "$FAKE_DIR/prep.log" ;;
   *"job.sh submit "*)  # the detached protocol: SUBMITTED at once; the box "runs" the job and publishes it to the fake S3
     [ -z "${FAKE_SUBMIT_FAIL:-}" ] || exit 255
     count run; eval "${FAKE_RUN_HOOK:-:}"; echo "job output" > "$FAKE_DIR/joblog"

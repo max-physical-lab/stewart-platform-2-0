@@ -182,7 +182,7 @@ if ! { bg cloud_ship "$ref" "$jobid" 2>"$tmp/ship.log" && bg ssh_ "$box" "[ -d j
 fi
 t1=$(date +%s)
 [ -z "${SP2_LANE_TRACE:-}" ] || cat "$tmp/ship.log" >&2
-[ -n "${SP2_LANE_TRACE:-}" ] || { grep -E 'build products|S3' "$tmp/ship.log" >&2 || :; }  # what the ship moved, in one or two lines
+[ -n "${SP2_LANE_TRACE:-}" ] || { grep -E 'build products|S3|GitHub|patch|bundle' "$tmp/ship.log" >&2 || :; }  # what the ship moved, in one or two lines
 
 vcpu=$(cat "$CLOUD_STATE/vcpu" 2>/dev/null || echo 0)
 [ "$vcpu" -eq 0 ] || [ "$p" -le "$vcpu" ] || { echo "lane: $p processes asked, the box has $vcpu vCPUs: using $vcpu" >&2; p=$vcpu; }

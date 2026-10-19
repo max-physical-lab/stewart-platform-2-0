@@ -19,7 +19,8 @@ aws s3api put-public-access-block --bucket "$b" --public-access-block-configurat
   BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
 aws s3api put-bucket-lifecycle-configuration --bucket "$b" --lifecycle-configuration '{"Rules":[
  {"ID":"abort-incomplete-multipart","Status":"Enabled","Filter":{"Prefix":""},"AbortIncompleteMultipartUpload":{"DaysAfterInitiation":1}},
- {"ID":"jobs-expire","Status":"Enabled","Filter":{"Prefix":"jobs/"},"Expiration":{"Days":14}}]}' >/dev/null
+ {"ID":"jobs-expire","Status":"Enabled","Filter":{"Prefix":"jobs/"},"Expiration":{"Days":14}},
+ {"ID":"patches-expire","Status":"Enabled","Filter":{"Prefix":"patches/"},"Expiration":{"Days":14}}]}' >/dev/null
 echo "bucket $b: public access blocked, lifecycle set (multipart abort 1 d, jobs/ 14 d)"
 
 trust='{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"ec2.amazonaws.com"},"Action":"sts:AssumeRole"}]}'

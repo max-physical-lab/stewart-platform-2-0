@@ -16,9 +16,10 @@ scp_() { scp -q -i "$CLOUD_KEY_FILE" -o StrictHostKeyChecking=no -o UserKnownHos
 # The hash is the build products' content (0.6 s for 150 MB): a mtime key re-shipped all of it
 # (~5 min) for every worktree that copied the assets in with `cp -R`.
 cloud_ship() {
-  local ref=$1 id=$2 ah=none st=0 names
+  local ref=$1 id=$2 ah=none st=0 names base= prep_ref prep_patch= gh_url=
   tmpref=refs/sp2-cloud/$$
   git update-ref "$tmpref" "$ref" || return 1
+  _ship_base "$ref"  # sets $base ($ref, or its parent, as GitHub has it), $gh_url and $tmp/patch (the rest as a diff)
   # $tmp/manifest: "<sha256>  <path>" a file; $ah is the hash of it (cloud-s3.sh), or none: a fresh worktree has no build products
   cloud_manifest "$top" "$tmp/manifest" || return 1
   # One upload per hash per caller machine: N jobs forwarded at once with new build products would each
@@ -29,7 +30,30 @@ cloud_ship() {
   [ "$ah" = none ] || ship_unlock
   [ $st = 0 ] || return $st
   jobid=$id
-  ssh_ "$box" "sh -s -- prep $id $(git rev-parse "$ref") $ah" < "$here/cloud-job.sh"
+  ssh_ "$box" "sh -s -- prep $id $prep_ref $ah $prep_patch" < "$here/cloud-job.sh"
+}
+
+# _ship_base <ref>: the code that need not come from this machine. Sets $base to <ref> if GitHub has it (a
+# remote-tracking ref contains it: every commit is pushed, rule 8), else to its parent if GitHub has that (the
+# work-in-progress commit of an uncommitted tree is HEAD plus changes), else empty; $gh_url (the ssh URL of
+# origin) and $tmp/patch (`git diff --binary base ref`: the uncommitted changes, KB). SP2_SHIP_LEGACY=1: always empty.
+_ship_base() {
+  local c url
+  : > "$tmp/patch"
+  [ "${SP2_SHIP_LEGACY:-0}" != 1 ] || return 0
+  url=$(git -C "$top" config --get remote.origin.url 2>/dev/null) || return 0
+  case $url in
+    https://github.com/*) gh_url=git@github.com:${url#https://github.com/} ;;
+    git@github.com:*) gh_url=$url ;;
+    *) return 0 ;;
+  esac
+  for c in "$1" "$1^"; do
+    if [ -n "$(git -C "$top" for-each-ref --contains "$c" --count=1 --format=x refs/remotes 2>/dev/null)" ]; then
+      base=$(git -C "$top" rev-parse "$c^{commit}") || base=
+      break
+    fi
+  done
+  [ -z "$base" ] || git -C "$top" diff --binary "$base" "$1" > "$tmp/patch" || base=
 }
 
 # ship_lock <ah>: an exclusive caller-side lock on $CLOUD_STATE/upload-<ah>.lock, held on fd 9 until
@@ -57,21 +81,40 @@ _cloud_ship_stage() {
       && { [ ! -d shims ] || [ -L shims ] || mv shims shims.legacy.$id; } && ln -sfn shims.d/$id shims.new.$id && mv -T shims.new.$id shims \
       && { ls -dt shims.d/* | tail -n +4 | xargs rm -rf; true; }; }; } \
     && mkdir -p assets/none && mv -f stage.$id/plat.sh plat.sh && mv -f stage.$id/cloud-store.sh store.sh && mv -f stage.$id/cloud-job.sh job.sh && mv -f stage.$id/lane.sh lane.sh && { cmp -s stage.$id/cloud-idle.sh /usr/local/bin/sp2-idle.sh || { sudo -n install -m 755 stage.$id/cloud-idle.sh /usr/local/bin/sp2-idle.sh && sudo -n systemctl restart sp2-idle; } 2>/dev/null; true; } && rm -rf stage.$id && { [ -d sp2.git ] || git init -q --bare sp2.git; } \
-    && { if git -C sp2.git cat-file -e $ref^{commit} 2>/dev/null; then echo HAVE-CODE; else echo NEED-CODE; git -C sp2.git for-each-ref --format='%(objectname)' refs/heads; fi; \
+    && { if git -C sp2.git cat-file -e ${base:-$ref}^{commit} 2>/dev/null; then echo HAVE-CODE; else echo NEED-CODE; git -C sp2.git for-each-ref --format='%(objectname)' refs/heads; fi; \
          if [ -d assets/$ah ] || [ $ah = none ]; then echo HAVE-ASSETS; else echo NEED-ASSETS; fi; command -v aws >/dev/null 2>&1 || echo NO-AWS; }") || return 1
-  case $reply in
-    *NEED-CODE*)
-      for sha in $(printf '%s\n' "$reply" | grep -E '^[0-9a-f]{40}$'); do
-        git cat-file -e "$sha^{commit}" 2>/dev/null && ex+=("^$sha")
-      done
-      git bundle create "$tmp/code.bundle" "$tmpref" ${ex[@]+"${ex[@]}"} 2>/dev/null || return 1
-      echo "$tool: bundle $(du -h "$tmp/code.bundle" | cut -f1) (${#ex[@]} tips the box has)" >&2
-      ssh_ "$box" 9>&- "cat > code-$id.bundle && flock ~/git.lock git -C sp2.git fetch -q ~/code-$id.bundle $tmpref:refs/heads/in-$id \
-        && git -C sp2.git update-ref -d refs/heads/in-$id; r=\$?; rm -f code-$id.bundle; exit \$r" < "$tmp/code.bundle" || return 1 ;;
-  esac
-  case $reply in  # the box reads and writes the artifact bucket (build products, job logs and results): it needs the CLI
+  case $reply in  # the box reads and writes the artifact bucket (build products, job logs and results, the deploy key): it needs the CLI
     *NO-AWS*) [ "${SP2_SHIP_LEGACY:-0}" = 1 ] || ssh_ "$box" 9>&- "sh -s" < "$here/cloud-box-aws.sh" >&2 || echo "$tool: could not install the aws CLI on the box" >&2 ;;
   esac
+  prep_ref=${base:-$ref}
+  case $reply in
+    *NEED-CODE*)
+      # GitHub has the commit (or its parent): the box fetches it there with a read-only deploy key, nothing of it
+      # crosses this machine's uplink. Otherwise (not pushed, GitHub or the key failing) a git bundle of what the box lacks.
+      if [ -n "$base" ] && ssh_ "$box" 9>&- "SP2_BUCKET=$CLOUD_BUCKET AWS_DEFAULT_REGION=$CLOUD_REGION sh job.sh gitfetch $id $base $gh_url" >&2; then
+        echo "$tool: the box fetched ${base:0:9} from GitHub" >&2
+      else
+        [ -z "$base" ] || echo "$tool: the box could not fetch from GitHub; sending a git bundle" >&2
+        prep_ref=$ref
+        for sha in $(printf '%s\n' "$reply" | grep -E '^[0-9a-f]{40}$'); do
+          git cat-file -e "$sha^{commit}" 2>/dev/null && ex+=("^$sha")
+        done
+        git bundle create "$tmp/code.bundle" "$tmpref" ${ex[@]+"${ex[@]}"} 2>/dev/null || return 1
+        echo "$tool: bundle $(du -h "$tmp/code.bundle" | cut -f1) (${#ex[@]} tips the box has)" >&2
+        ssh_ "$box" 9>&- "cat > code-$id.bundle && flock ~/git.lock git -C sp2.git fetch -q ~/code-$id.bundle $tmpref:refs/heads/in-$id \
+          && git -C sp2.git update-ref -d refs/heads/in-$id; r=\$?; rm -f code-$id.bundle; exit \$r" < "$tmp/code.bundle" || return 1
+      fi ;;
+  esac
+  if [ "$prep_ref" = "$base" ] && [ -s "$tmp/patch" ]; then  # the uncommitted changes: a patch of KB (a big one goes via S3)
+    prep_patch=patch-$id.diff
+    if [ "$(plat_size "$tmp/patch")" -le "${SP2_PATCH_MAX:-262144}" ]; then
+      ssh_ "$box" 9>&- "cat > $prep_patch" < "$tmp/patch" || return 1
+    else
+      s3_aws s3 cp --only-show-errors "$tmp/patch" "$S3/patches/$id.diff" \
+        && ssh_ "$box" 9>&- "SP2_BUCKET=$CLOUD_BUCKET AWS_DEFAULT_REGION=$CLOUD_REGION sh job.sh patchget $id patches/$id.diff" || return 1
+    fi
+    echo "$tool: uncommitted changes as a patch ($(plat_size "$tmp/patch") bytes) on ${base:0:9}" >&2
+  fi
   case $reply in
     *NEED-ASSETS*)
       echo "$tool: build products $ah: $(cd "$top" && du -shc $names | tail -1 | cut -f1)" >&2

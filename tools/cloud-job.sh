@@ -13,7 +13,9 @@
 # s3://$SP2_BUCKET/jobs/<id>/ whether or not anybody is connected. The caller follows with `poll` over short ssh
 # calls, falling back to the S3 copies when the link is down. No ssh connection holds the job.
 # Modes:
-#   prep <id> <ref> <hash>   worktree of <ref> in jobs/<id>, assets copied in, node_modules linked
+#   gitfetch <id> <sha> <url>  fetch commit <sha> from GitHub with the read-only deploy key (SSM /sp2/deploy-key)
+#   patchget <id> <s3 key>   a big patch from S3 to ~/patch-<id>.diff (a small one comes down the ssh as that file)
+#   prep <id> <ref> <hash> [patch file]  worktree of <ref> in jobs/<id> (the patch, a `git diff --binary`, applied: the caller's uncommitted changes), assets copied in, node_modules linked
 #   submit <id> <p> <cmd> [path …]  start the job (p processes in the lane); result paths: those paths of the checkout,
 #                            none: every file the job wrote (newer than its start mark). Prints SUBMITTED.
 #   poll <id> <offset>       stdout: the log from byte <offset>; stderr: "@@STATUS RUNNING|EXIT <n>|NOTSTARTED" (read first,
@@ -27,7 +29,7 @@ mode=$1 id=$2; shift 2
 export PATH=$HOME/shims:$HOME/.local/bin:/usr/local/bin:$PATH
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1  # one BLAS summation order on every box (tests/conftest.py sets the same)
 cd ~
-case $mode in prep|finish) exec 9>>~/git.lock; flock 9 ;; esac  # jobs share one bare repo: one at a time in it
+case $mode in prep|finish|gitfetch) exec 9>>~/git.lock; flock 9 ;; esac  # jobs share one bare repo: one at a time in it
 
 newer() {  # NUL-separated paths of what the job wrote (not the venv, node_modules, caches), relative to jobs/<id>
   find . \( -path ./.venv -o -path ./node_modules -o -path ./.git -o -name __pycache__ -o -name .pytest_cache -o -name .ruff_cache \) -prune \
@@ -64,10 +66,27 @@ publish() {  # the results to s3://…/jobs/<id>/out/, then status.json (its exi
 }
 
 case $mode in
+gitfetch)  # the commit from GitHub, not from the caller's uplink; 1: not possible (the caller sends a bundle)
+  sha=$1 url=$2
+  key=$HOME/.ssh/sp2-deploy
+  mkdir -p ~/.ssh; chmod 700 ~/.ssh
+  [ -s "$key" ] || { aws ssm get-parameter --name /sp2/deploy-key --with-decryption --query Parameter.Value --output text > "$key.new" \
+    && chmod 600 "$key.new" && mv "$key.new" "$key"; }
+  # github.com's ed25519 host key (the fingerprint is the one https://api.github.com/meta publishes)
+  echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > ~/.ssh/sp2-known-hosts
+  [ -d sp2.git ] || git init -q --bare sp2.git
+  GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/sp2-known-hosts" \
+    git -C sp2.git fetch -q "$url" "$sha:refs/heads/in-$id"
+  git -C sp2.git update-ref -d "refs/heads/in-$id"
+  git -C sp2.git cat-file -e "$sha^{commit}"
+  ;;
+patchget)  # a big patch comes from S3, not down the ssh pipe
+  aws s3 cp --only-show-errors "s3://${SP2_BUCKET:?}/$1" "$HOME/patch-$id.diff" ;;
 prep)
-  ref=$1 hash=$2
+  ref=$1 hash=$2 patch=${3:-}
   git -C sp2.git update-ref "refs/heads/j-$id" "$ref"
   git -C sp2.git worktree add -q --detach "$HOME/jobs/$id" "$ref"
+  if [ -n "$patch" ]; then git -C "jobs/$id" apply --binary --whitespace=nowarn "$HOME/$patch" && rm -f "$HOME/$patch"; fi
   cp -a "assets/$hash/." "jobs/$id/"
   cd "jobs/$id"
   if [ -f package-lock.json ]; then
