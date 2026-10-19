@@ -13,22 +13,23 @@ test('no answer from the host: said, and nothing decided', async () => {
   assert.match(p.root.textContent, /the host did not answer: none in 5 s/);
 });
 
-test('a dragged plate (follow): its standing at once, and its target changes marked sent (the drag streams itself)', async () => {
+test('a dragged plate (follow): its standing at once; Stream sends none of its poses (the drag does), set() leads', async () => {
   let answer;
   const { p, calls } = panel((x) => (x[0] > 5 ? new Promise((r) => { answer = r; }) : { ok: true, joints: J }));
   await tick();
+  p.streaming(true); // Stream: entering it sends nothing
   p.ask();
   p.ranges(WALLS);
   assert.deepEqual(p.follow([3, 0, 30, 0, 0, 0]), { ok: true, pending: false }); // inside x's fresh wall: sure
-  assert.deepEqual(calls.pose.at(-1), [[3, 0, 30, 0, 0, 0], false, true]);
   assert.deepEqual(p.follow([8, 0, 31, 0, 0, 0]), { ok: false, pending: true }); // two axes off: the host decides
   await tick();
   answer({ ok: true, joints: J });
   await tick();
-  assert.deepEqual(calls.pose.at(-1), [[8, 0, 31, 0, 0, 0], false, true]); // taken later: still not streamed again
+  assert.deepEqual(p.pose(), [8, 0, 31, 0, 0, 0]);
+  assert.equal(calls.stream.length, 0); // the drag streamed them itself
   assert.deepEqual(p.set([0, 2, 31, 0, 0, 0]), { ok: false, pending: true }); // set: the user's, streamed on taking
   await tick();
-  assert.deepEqual(calls.pose.at(-1), [[0, 2, 31, 0, 0, 0], false, false]);
+  assert.deepEqual(calls.stream, [[0, 2, 31, 0, 0, 0]]);
 });
 
 test('a reconnect alone (home) already forgets: the next question walks from pose 0, not an old answer', async () => {
@@ -66,4 +67,23 @@ test('a pose the host refused: neither the target nor pending when it comes agai
   assert.deepEqual(p.follow([8, 0, 31, 0, 0, 0]), { ok: false, pending: false });
   assert.deepEqual(p.set([8, 0, 31, 0, 0, 0]), { ok: false, pending: false });
   assert.deepEqual(p.pose(), HOME);
+});
+
+test("a sure target refused after a host's own: back to it, streamed again (the host was sent the refused one)", async () => {
+  const { p, ranges, calls } = panel((x) => (x[0] > 5 ? { ok: false, failed: [1], why: null } : { ok: true, joints: J }));
+  await tick();
+  p.streaming(true);
+  p.ask();
+  p.ranges(WALLS);
+  p.adopt([2, 0, 30, 0, 0, 0]); // the host's own target
+  await tick(); // closes: the target, the host's
+  assert.equal(calls.stream.length, 0); // the host's own: not sent
+  drag(ranges, 0, 8); // sure (stale walls): the user's, streamed at once
+  assert.deepEqual(calls.stream.at(-1), [8, 0, 30, 0, 0, 0]);
+  await tick();
+  await tick(); // refused from [2] and from pose 0: back to [2]
+  assert.deepEqual(p.pose(), [2, 0, 30, 0, 0, 0]);
+  assert.deepEqual(calls.stream.at(-1), [2, 0, 30, 0, 0, 0]); // streamed: the host is going to [8]
+  assert.deepEqual(calls.pose.at(-1), [[2, 0, 30, 0, 0, 0], true]); // the host's pose again (hosts)
+  assert.deepEqual(p.follow([8, 0, 30, 0, 0, 0]), { ok: false, pending: false }); // that input again: not the target
 });

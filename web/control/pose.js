@@ -34,11 +34,13 @@ const dot = (k) => el('i', { class: 'dot', style: `background: var(--pose-${AXES
 // the tracks' ends (absolute; shown from home, rounded inward to 0.01);
 // host(body, signal) -> Promise(the host's /api/place answer); show({plate, legs}) draws the ghost
 // (target.js: what to show); timing: {now, later} (tests);
-// onPose(pose, {adopted}) while it changes (reachable only; adopted: taken from the host, not the user's),
+// onPose(pose, {adopted}) while it changes (reachable only; adopted: the host's own, not the user's);
+// stream(pose) -> sent: Stream's send (target.js decides when: streaming(on), retell()),
 // onSettle(pose) once a slider settles; onAsk(pose, box): the host's ranges are wanted there, within
 // box [lo, hi] (the tracks: no walk past them; answered by ranges(reply));
 // tail: nodes after Home on the last row (Move's speed and Go), after: under it (its lines).
 export function posePanel(desk, { home: start, extent: reach0, host, show = () => {}, timing = {}, onPose = () => {},
+  stream = () => false,
   onSettle = () => {}, onAsk = () => {}, tail = [], after = [] }) {
   let home = [...start]; // the host's rest pose
   let extent = reach0.map((v) => [...v]); // the machine's reach per axis [lo, hi], absolute
@@ -52,18 +54,18 @@ export function posePanel(desk, { home: start, extent: reach0, host, show = () =
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   const vals = el('div', { class: 'vals', 'data-only': 's' });
   const shown = AXES.map((a, k) => { const v = el('b', {}, '0.0'); vals.append(el('span', {}, el('em', {}, dot(k), a[0]), v)); return v; });
-  const target = makeTarget({ start: pose, place: host, onShow: show, ...timing,
-    onTarget: (g, { adopted, sent, back }) => {
+  const target = makeTarget({ start: pose, place: host, onShow: show, onStream: stream, ...timing,
+    onTarget: (g, { adopted, back }) => {
       good = g;
-      hosts = adopted;
-      onPose([...good], { adopted, sent });
+      hosts = adopted; // whose the target is (a revert: whose the pose it went back to was)
+      onPose([...good], { adopted });
       readout();
       if (back) owe('settle');
     },
     onNote: (text) => reach.set(text, text ? 'bad' : undefined), onDecided: () => pay() });
 
   // the sliders' pose to target.js: sure inside the dragged slider's fresh wall; adopted: the host's own target;
-  // sent: the caller sent it to the host itself -> {ok: the target now, pending: the host's answer decides}
+  // sent: the caller streamed it to the host itself -> {ok: the target now, pending: the host's answer decides}
   function apply(adopted = false, sent = false) {
     const p = [...pose];
     return target.input(p, { sure: !adopted && inWall(walls, p), adopted, sent });
@@ -103,10 +105,10 @@ export function posePanel(desk, { home: start, extent: reach0, host, show = () =
     owe('settle');
     return r;
   }
-  // a plate dragged in the view (drag.js): the target as the pointer moves, no walls asked until set(); in Stream
-  // the drag streams every pointer pose itself, unconditionally (sent: onPose never streams the target's changes
-  // from it — sync.js streamed)
-  const follow = (p) => { place(p); return apply(false, true); };
+  // a plate dragged in the view (drag.js): the target as the pointer moves, no walls asked until set(); sent: the
+  // drag streamed it itself (the host has it; the page leads again from the user's next input) — false while
+  // paused: the page leads, so a resume tells it (retell)
+  const follow = (p, sent = true) => { place(p); return apply(false, sent); };
   // main.js: a slider mode entered: the sliders on the target, shown and asked anew, its walls asked;
   // left: nothing asked or shown (the host's target is the ghost)
   function redraw() {
@@ -147,7 +149,7 @@ export function posePanel(desk, { home: start, extent: reach0, host, show = () =
     end: [mini, hint],
     body: [vals, el('div', { class: 'axes', 'data-min': 'm' }, ...sliders.map((s) => s.root)), reach.root,
       el('div', { class: 'cells lastrow' }, button('Home', () => set(home)), ...tail), ...after] });
-  return { root: w.root, window: w, set, follow, adopt, ask, ranges, redraw, idle: () => target.idle(), pose: () => [...good], hint: (text) => put(hint, text),
+  return { root: w.root, window: w, set, follow, adopt, streaming: (on) => target.streaming(on), retell: () => target.retell(), ask, ranges, redraw, idle: () => target.idle(), pose: () => [...good], hint: (text) => put(hint, text),
     home(h, reach = extent) { // the same target, read from the new home (and the machine's reach)
       walls = null; // every (re)connect: the session, or its motion space, may be new: sure again once its walls come
       target.forget(); // and its answers (asked anew when main.js sets the mode again: redraw)

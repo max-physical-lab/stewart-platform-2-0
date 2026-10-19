@@ -44,7 +44,7 @@ import { posePanel } from './pose.js';
 import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
 import { start } from './start.js';
-import { adopter, leader, paused, pending, streamed } from './sync.js';
+import { adopter, leader, paused, pending } from './sync.js';
 import { progress, status } from './status.js';
 import { ang, dist, RPM } from './units.js';
 import { viewCube } from './viewcube.js';
@@ -69,7 +69,8 @@ function build(app, link, first) {
   pose = posePanel(desk, {
     home: first.home, extent: first.space,
     host: (body, signal) => ask('place', body, { signal }), show: (v) => ghost.show(v), // target.js decides, the ghost draws
-    onPose: (p, how) => { inspect.onPose(); if (streamed(mode, how)) stream(p); }, // sync.js: a drag's are its own
+    onPose: () => inspect.onPose(),
+    stream: (p) => stream(p), // target.js decides when (Stream, the page leading); false: not sent (paused)
     onSettle: () => { if (slider(mode)) inspect.onSettle(); }, // a decision that lands after the mode left: no check
     onAsk: (p, box) => { // band.js; paused: asked on Resume
       if (slider(mode) && link.up()) { if (pause.paused()) wanted.mark(); else link.send({ type: 'ranges', pose: p, box }); }
@@ -91,16 +92,26 @@ function build(app, link, first) {
   pick = attachPick(app, { show: inspect.show, shown: inspect.shown });
   const dropped = settler(); // Stream: after a drop, the target becomes where the host's walk along the wall ended
   attachDrag(app, camera, { active: () => slider(mode) && powered && link.up(), pose: () => pose.pose(),
-    // the drag streams every pointer pose itself (follow's target changes are `sent`: onPose does not stream them);
-    // whether the host closes it is target.js's to tell, the walk along the wall the host's
-    onDrag: (p) => { pose.follow(p); if (mode === 'stream') stream(p); },
+    // the drag streams every pointer pose itself, then follow(p, sent): sent, the host has it (target.js streams it
+    // no more); not sent (paused), the page leads and a resume tells it; the walk along the wall is the host's
+    onDrag: (p) => { pose.follow(p, mode === 'stream' && stream(p)); },
     // the drop: in Stream the host's walk decides where it ends (dropped: adopted, its walls asked then); in Move the target, settled
-    onDrop: (p) => { if (mode === 'stream') { pose.follow(p); stream(p); dropped.arm(); } else pose.set(p); } });
+    onDrop: (p) => {
+      if (mode !== 'stream') { pose.set(p); return; }
+      const sent = stream(p);
+      pose.follow(p, sent);
+      if (sent) dropped.arm();
+    } });
 
   const pause = pauseControl((on) => link.sim('pause', { on })); // the session's: every page shows it
   const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
   // paused: nothing runs to take a target (the host would refuse it); the latest goes on Resume (frame)
-  const stream = (p) => { if (pause.paused()) { wanted.mark(); return; } dropped.cancel(); lead.sent(); adopt.sent(); link.send({ type: 'stream', pose: p }); };
+  // -> sent (paused: not; the page still leads, so a resume tells the target: pose.retell)
+  const stream = (p) => {
+    if (pause.paused()) return false;
+    dropped.cancel(); lead.sent(); adopt.sent(); link.send({ type: 'stream', pose: p });
+    return true;
+  };
   // m chosen here (send: tell the host) or on another page (shown only)
   function setMode(m, send = true) {
     if (send) modeAsked.ask(m);
@@ -119,9 +130,11 @@ function build(app, link, first) {
     if (slider(m)) {
       pose.hint(m === 'stream' ? 'streamed live' : 'then Go');
       pose.redraw(); // the target on the ghost and the sliders, its walls asked
+      pose.streaming(m === 'stream');
       adopt.enter(m); // the host's target, from its first frame in m: nothing sent
     } else {
       pose.idle(); // the ghost is the host's target (frames): no slider question drawn over it
+      pose.streaming(false);
       adopt.drop();
     }
   }
@@ -180,10 +193,9 @@ function build(app, link, first) {
         const was = pause.paused();
         bar.frame(f.sim.k, f.sim.rtMax ?? null);
         pause.frame(f.sim);
-        if (was && !pause.paused()) { // resumed: the sliders' latest, and their walls if asked meanwhile
-          const want = wanted.take();
-          if (mode === 'stream' && (led || want)) stream(pose.pose());
-          if (want) pose.ask();
+        if (was && !pause.paused()) { // resumed: the target again (target.js tells it if the page leads), the walls asked meanwhile
+          if (mode === 'stream') pose.retell();
+          if (wanted.take()) pose.ask();
         }
       }
       catcher.frame(f);
@@ -244,7 +256,7 @@ function build(app, link, first) {
     error(e) { // the session's or the world's: every page
       now.alert(e.fatal ? `${e.message} — a new session on reconnect` : e.message, !!e.fatal);
       // a restarted machine is on at pose 0, the mode kept: the leading page's sliders still say where to go
-      if (e.restarted && mode === 'stream' && led) stream(pose.pose());
+      if (e.restarted && mode === 'stream' && led) pose.retell();
     },
     down: (m) => { now.reset('offline'); if (!now.sticky()) now.alert(m); },
   };

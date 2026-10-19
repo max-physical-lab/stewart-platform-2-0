@@ -14,14 +14,15 @@ export const J = [[0, 0, 0, 0, 0, 0]];
 // host(pose, body) -> the host's /api/place answer, or a Promise of it (default: it closes);
 // the clock moves 100 ms a reading: every question is past the gap. The mode is entered (redraw).
 export function panel(host = () => ({ ok: true, joints: J })) {
-  const calls = { pose: [], settle: [], asked: [], ask: [], shown: [] };
+  const calls = { pose: [], settle: [], asked: [], ask: [], shown: [], stream: [] };
   let t = 0;
   const desk = { add: ({ body, end }) => { const root = document.createElement('section'); root.append(...end, ...body); return { root }; } };
   const p = posePanel(desk, {
     home: HOME, extent: EXTENT, timing: { now: () => (t += 100) },
     host: (body) => { calls.asked.push(body); return Promise.resolve(host(body.pose, body)); },
     show: (v) => calls.shown.push(v),
-    onPose: (x, how) => calls.pose.push([[...x], how.adopted, how.sent]),
+    onPose: (x, how) => calls.pose.push([[...x], how.adopted]),
+    stream: (x) => { calls.stream.push([...x]); return true; },
     onSettle: (x) => calls.settle.push([...x]),
     onAsk: (x) => calls.ask.push([...x]),
   });
