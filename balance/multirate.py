@@ -57,17 +57,17 @@ STAGE_VEL = 2  # mjSTAGE_VEL: positions and velocities as they are, the accelera
 # (Python's: close the macro now), counts: coarse macros, fine steps, A refreshes, mj_steps
 ON, K, J, COARSE, RESTING, AOK, FLUSH, NCOARSE, NFINE, NFD, NMJ = range(11)
 NI = 11
-# MF: A's last refresh (t), constants (REST_V m/s, REST_W, REST_T s, A_EVERY s, DELTA N·m, gear), the gap
+# MF: A's last refresh (t), constants (REST_V m/s, REST_W, REST_T s, REST_S m/s (slip), A_EVERY s, DELTA N·m, gear), the gap
 # at the macro's end: max |Δθ| (motor rad), Σ Δθ², max |Δω|, count; since when the ball is quiet at the plate (NaN)
-TA, REST_V, REST_W, REST_T, A_EVERY, DELTA, GEAR, DQMAX, DQSS, DWMAX, NGAP, QUIET = range(12)
-NF = 12
+TA, REST_V, REST_W, REST_T, A_EVERY, DELTA, GEAR, DQMAX, DQSS, DWMAX, NGAP, QUIET, REST_S = range(13)
+NF = 13
 QP, VP, BIAS, TREF, SCTRL, SPASS = range(6)  # MV rows
 NV = 6
 # MW: wrench sums (0:6), gravity sums (6:9), any step moving the base, any wrench, the plate's xfrc this DT
 # (XNOW, 6) and at the last physics step (XREF, 6)
 WMOV, WON, XNOW, XREF = 9, 10, 11, 17
 NW = 23
-DEFAULTS = {REST_V: 0.05, REST_W: 0.34, REST_T: 3e-3, A_EVERY: 4e-3, DELTA: 1e-3}
+DEFAULTS = {REST_V: 0.05, REST_S: 5e-3, REST_W: 0.34, REST_T: 3e-3, A_EVERY: 4e-3, DELTA: 1e-3}
 
 
 def arrays(n: int, macro: int, gear: float) -> tuple:
@@ -101,11 +101,36 @@ def ball_coarse(hits, qpos, qvel, xpos, xmat, B, HB, span, t, MF):
         return False, False  # by the rim, a part, the table: the fine plant
     if z - B[hit.TOP] - 0.5 * (B[hit.RP] - B[hit.RIN]) > pad:
         return True, False
-    if hit.approach(qpos, qvel, xmat, B, HB, x, y, z, speed, span) >= MF[REST_V]:
+    if hit.approach(qpos, qvel, xmat, B, HB, x, y, z, speed, span) >= MF[REST_V] \
+            or slip(qpos, qvel, xpos, xmat, B, HB) >= MF[REST_S]:
         return False, False
     MF[QUIET] = t if math.isnan(quiet) else quiet
     rest = t - MF[QUIET] >= MF[REST_T]
     return rest, rest
+
+
+@numba.njit(cache=True)
+def slip(qpos, qvel, xpos, xmat, B, HB):
+    """m/s: the ball's contact point sliding on the plate (≈ 0 rolling; a jolt of the plate faster than
+    friction can carry the ball, a tap: the contact's resolution matters again). World frame; the plate's
+    and the ball's orientations as MuJoCo last computed them."""
+    o, a, q, p, bb = HB[hit.DOF], HB[hit.QADR], HB[hit.PDOF], HB[hit.PLATE], HB[hit.BODY]
+    r = 0.5 * (B[hit.RP] - B[hit.RIN])  # the ball's radius
+    n0, n1, n2 = xmat[p, 2], xmat[p, 5], xmat[p, 8]  # the plate's normal
+    w0, w1, w2 = qvel[q + 3], qvel[q + 4], qvel[q + 5]  # the plate's ω (local) -> world
+    pw0 = xmat[p, 0] * w0 + xmat[p, 1] * w1 + xmat[p, 2] * w2
+    pw1 = xmat[p, 3] * w0 + xmat[p, 4] * w1 + xmat[p, 5] * w2
+    pw2 = xmat[p, 6] * w0 + xmat[p, 7] * w1 + xmat[p, 8] * w2
+    w0, w1, w2 = qvel[o + 3], qvel[o + 4], qvel[o + 5]  # the ball's ω (local) -> world
+    bw0 = xmat[bb, 0] * w0 + xmat[bb, 1] * w1 + xmat[bb, 2] * w2
+    bw1 = xmat[bb, 3] * w0 + xmat[bb, 4] * w1 + xmat[bb, 5] * w2
+    bw2 = xmat[bb, 6] * w0 + xmat[bb, 7] * w1 + xmat[bb, 8] * w2
+    c0, c1, c2 = qpos[a] - r * n0 - xpos[p, 0], qpos[a + 1] - r * n1 - xpos[p, 1], qpos[a + 2] - r * n2 - xpos[p, 2]
+    v0 = qvel[o] + r * (bw2 * n1 - bw1 * n2) - qvel[q] - (pw1 * c2 - pw2 * c1)  # ω_b × (−r n) − ω_p × c
+    v1 = qvel[o + 1] + r * (bw0 * n2 - bw2 * n0) - qvel[q + 1] - (pw2 * c0 - pw0 * c2)
+    v2 = qvel[o + 2] + r * (bw1 * n0 - bw0 * n1) - qvel[q + 2] - (pw0 * c1 - pw1 * c0)
+    vn = v0 * n0 + v1 * n1 + v2 * n2
+    return math.sqrt((v0 - vn * n0) ** 2 + (v1 - vn * n1) ** 2 + (v2 - vn * n2) ** 2)
 
 
 @numba.njit(cache=True)

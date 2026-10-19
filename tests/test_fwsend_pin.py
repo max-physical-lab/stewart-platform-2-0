@@ -25,7 +25,7 @@ from host.machine import SimMachine, machine_clocks
 from host.runner import Runner
 from host.usb import Link
 
-pytestmark = pytest.mark.pinned  # digests of this Mac's rounding: tools/cloud-run.sh leaves it out (-m 'not pinned')
+pytestmark = [pytest.mark.pinned, pytest.mark.usefixtures("single_rate")]  # digests of this Mac's rounding: tools/cloud-run.sh leaves it out (-m 'not pinned')
 
 DIGESTS = {  # sha256 of the trace (both plants: same bits); re-pinned for A30 (TIM reads, REPLY_PROC, G474-clock stamps)
     "live": "d917627f6d3d584520bfbf6f426db0491ae50eae9ec575773ff1689e99e5666d",

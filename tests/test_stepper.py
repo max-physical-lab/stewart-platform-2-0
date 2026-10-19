@@ -10,6 +10,8 @@ import pytest
 from balance import plant as P
 from balance.plant import Plant
 
+pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
+
 
 def _pair(clocks, vdc=P.MACHINE_VDC):
     ref, fast = Plant("golf", clocks=clocks, fast=False, vdc=vdc), Plant("golf", clocks=clocks, vdc=vdc)

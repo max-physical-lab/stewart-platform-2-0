@@ -46,6 +46,15 @@ def js_meshes():
     yield from jsfixture.js_meshes()
 
 
+@pytest.fixture(autouse=False)
+def single_rate(monkeypatch):
+    """Plants built with MuJoCo at every DT (balance/plant.py MACRO 1): a module comparing the kernel with
+    the Python plant (fast=False) bit for bit, or pinned to such a trajectory's digest
+    (`pytestmark = pytest.mark.usefixtures("single_rate")`); the multi-rate plant is tests/test_multirate.py's."""
+    from balance import plant  # noqa: PLC0415
+    monkeypatch.setattr(plant, "MACRO", 1)
+
+
 @pytest.fixture
 def frozen_servo():
     """(params, fixed) of the servo the JS ran on, read by the code under test for this test only
