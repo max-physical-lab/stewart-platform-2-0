@@ -6,34 +6,23 @@
 // it as a periodic load — hold L and speed up for a sweep. All commands (host/primitive.py); the page runs no
 // control. Escape cancels. Nothing here when the machine is being moved by hand (Stream, Move: drag.js owns the plate)
 // or is not the simulated one.
-import { BEAT_MS, MOVE_PX, SEND_MS, endMsg, impulseOf, ring, streamMsg } from './gmodel.js';
+import { BEAT_MS, MOVE_PX, SEND_MS, charge, endMsg, impulseOf, ring, streamMsg } from './gmodel.js';
 import { analyse, WINDOW_MS } from './gloop.js';
-import { TARGETS, holdMsg, levelOf, loopMsg, sayHold, sayLevel, sayLoop, sayTap, startMsg, tapMsg, twistOf } from './gtarget.js';
+import { TARGETS, holdMsg, levelOf, loopMsg, startMsg, tapMsg, twistOf } from './gtarget.js';
 
 const TAU = 2 * Math.PI;
 const HOVER_MS = 50; // the hover's pick at most this often
 
 // v: viewer; loads: draw.js; hud: ghud.js; picker: gpick.js; controls: the orbit's;
-// ctx: {send(msg), enabled() -> bool, caps() -> {stream, hit} (by target cap key) | null}
+// ctx: {send(msg), enabled() -> bool, caps() -> {stream, hit} (by target cap key) | null,
+// ui(state | null): what the dock shows (guia.js): {phase: hover | charge | drag | loop, key, frac, level?, f?}}
 export function attachGesture(v, loads, hud, picker, controls, ctx) {
-  const canvas = v.renderer.domElement;
-  const tip = document.createElement('div');
-  tip.className = 'gest-tip';
-  tip.hidden = true;
-  tip.append(Object.assign(document.createElement('span'), { className: 'ic' }), document.createElement('span'));
-  document.body.append(tip);
+  const canvas = v.renderer.domElement, ui = ctx.ui ?? (() => {});
   let press = null, lit = null, frame = 0, timer = 0, beat = 0, queued = null, lastSent = 0, lastHover = 0;
 
-  function say(e, icon, text) {
-    tip.children[0].textContent = icon;
-    tip.children[1].textContent = text;
-    tip.style.left = `${e.clientX + 16}px`;
-    tip.style.top = `${e.clientY + 16}px`;
-    tip.hidden = false;
-  }
   function unhover() {
     if (lit) { lit = null; hud.hover(null); canvas.classList.remove('hands'); }
-    if (!press) tip.hidden = true;
+    if (!press) ui(null);
   }
   function flush() { // the newest vector, if one waits
     timer = 0;
@@ -55,9 +44,9 @@ export function attachGesture(v, loads, hud, picker, controls, ctx) {
   function charging() { // the hit's ring, one animation frame at a time while the button is down on the spot
     frame = 0;
     if (!press || press.pushing) return;
-    const ms = performance.now() - press.t0, r = ring(ms), c = ctx.caps();
+    const ms = performance.now() - press.t0, r = ring(ms);
     hud.ring(press.hit.P, press.hit.n, r.sweep, r.full, press.key);
-    if (c) { const J = impulseOf(ms, c.hit[press.T.cap]); say(press.at, press.T.icon, r.full ? `${sayTap(press.T, c.hit[press.T.cap])} (max)` : sayTap(press.T, J)); }
+    ui({ phase: 'charge', key: press.key, frac: charge(ms), full: r.full });
     if (!r.full) frame = requestAnimationFrame(charging); // at the cap nothing changes: the ring stays red
   }
   function clear() { // nothing of a press is drawn
@@ -67,7 +56,7 @@ export function attachGesture(v, loads, hud, picker, controls, ctx) {
     hud.arrow(null);
     hud.twist(0, null);
     hud.ripple(false);
-    tip.hidden = true;
+    ui(null);
     if (controls) controls.enabled = true;
   }
   function endPress(send) {
@@ -91,7 +80,7 @@ export function attachGesture(v, loads, hud, picker, controls, ctx) {
   // L: the wiggle looped — a sine at the frequency the hand has, or (L held and sped up) a chirp to the new one
   function loop() {
     const p = press, c = ctx.caps(), a = p && c && analyse(p.samples, c.stream[p.T.cap]);
-    if (!a) { if (p) say(p.at, '〰', '〰 first'); return; }
+    if (!a) return;
     stopStream();
     p.loop = a;
     hud.arrow(null);
@@ -135,8 +124,7 @@ export function attachGesture(v, loads, hud, picker, controls, ctx) {
     while (p.samples.length && t - p.samples[0].t > 1.5 * WINDOW_MS) p.samples.shift();
     const wave = analyse(p.samples, cap);
     if (p.loop) { // L is down: the level is not sent; the hand's frequency now is the sweep's end
-      const now = wave && Math.abs(wave.f / p.loop.f - 1) > 0.3 ? `${p.loop.f.toFixed(1)} → ${wave.f.toFixed(1)}` : p.loop.f.toFixed(1);
-      say(e, '〰', `⟳ ${now} Hz`);
+      ui({ phase: 'loop', key: p.key, f: p.loop.f, f1: wave && Math.abs(wave.f / p.loop.f - 1) > 0.3 ? wave.f : undefined, frac: 1 });
       return;
     }
     if (p.T.kind === 'torque') hud.twist(p.theta0, L ? p.sweep : 0.01);
@@ -144,7 +132,7 @@ export function attachGesture(v, loads, hud, picker, controls, ctx) {
     else hud.arrow(null);
     if (p.key === 'table') hud.ripple(true, frac);
     stream(vec);
-    say(e, p.T.icon, wave ? `〰 ${wave.f.toFixed(1)} Hz · L` : L ? sayLevel(p.T, L.level) : 'drag to push');
+    ui({ phase: 'drag', key: p.key, frac, level: L?.level, f: wave?.f });
   }
 
   // capture: before the orbit controls, the part picker and the plate drag see the press
@@ -169,12 +157,11 @@ export function attachGesture(v, loads, hud, picker, controls, ctx) {
     if (!press) {
       if (e.target !== canvas || !ctx.enabled() || !c) { unhover(); return; }
       const now = performance.now();
-      if (now - lastHover < HOVER_MS) { tip.style.left = `${e.clientX + 16}px`; tip.style.top = `${e.clientY + 16}px`; return; }
+      if (now - lastHover < HOVER_MS) return;
       lastHover = now;
       const over = picker.pick(e);
       if (!over) { unhover(); return; }
       if (lit !== over.key) { lit = over.key; hud.hover(over.key); canvas.classList.add('hands'); }
-      say(e, TARGETS[over.key].icon, TARGETS[over.key].hint);
       return;
     }
     if (e.pointerId !== press.id || !c) return;
@@ -205,5 +192,5 @@ export function attachGesture(v, loads, hud, picker, controls, ctx) {
     if (press && !e.isPrimary) { if (!(press.pushing && hold())) endPress(false); e.stopPropagation(); }
   }, true);
 
-  return { cancel: () => endPress(false), unhover, phrase: { hold: sayHold, loop: sayLoop } };
+  return { cancel: () => endPress(false), unhover };
 }

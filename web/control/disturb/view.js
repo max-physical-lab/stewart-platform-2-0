@@ -13,16 +13,17 @@ import { attachWeight } from './gweight.js';
 import { makeHud } from './ghud.js';
 import { makePicker } from './gpick.js';
 import { makePins } from './pins.js';
+import { mountDock } from './guia.js';
 import { attachSling } from './sling.js';
 
 // send(msg): to the host; desk, feed: the page's; controls: the orbit's (paused while pulling);
 // yields(): the plate is being moved by hand (Stream, Move: drag.js owns the press), the gestures stand aside
 export function makeDisturb(app, { send, desk, feed, controls, yields = () => false }) {
   const loads = makeLoads(app.v, app.rig);
-  let sling = null, gesture = null, caps = null, ball = null; // caps: hello.sim.disturb.gesture {stream, hit}; ball: the frame's {pos, radius}
+  let sling = null, gesture = null, dock = null, caps = null, ball = null; // caps: hello.sim.disturb.gesture {stream, hit}; ball: the frame's {pos, radius}
   const card = disturbCard(desk, send, {
     onAim: (on) => { app.v.renderer.domElement.classList.toggle('aiming', on); if (!on) sling?.cancel(); },
-    onHands: (on) => { if (!on) { gesture?.cancel(); gesture?.unhover() ; } },
+    onHands: (on) => { if (!on) { gesture?.cancel(); gesture?.unhover(); } dock?.hands(on); },
   });
   sling = attachSling(app.v, loads, app.rig.platform.radius, card, controls);
   const radius = app.rig.platform.radius, here = () => ball;
@@ -30,7 +31,9 @@ export function makeDisturb(app, { send, desk, feed, controls, yields = () => fa
   const hud = makeHud(app.v, loads, radius, { parts: app.parts, ball: here, center: app.rig.platform.center });
   const ctx = { send, caps: () => caps, enabled: () => card.hands() && !card.aiming() && !yields() };
   gesture = attachGesture(app.v, loads, hud, picker, controls, ctx);
-  attachWeight(card.weightIcon, picker, radius, hud, ctx);
+  dock = mountDock({ win: card.win, copy: card.copyLast, stop: card.stopAll, hands: card.toggleHands, hover: (k) => hud.hover(k),
+    weight: (el) => attachWeight(el, picker, radius, hud, ctx) });
+  ctx.ui = dock.state;
   const pins = makePins(app.v, loads, send, controls);
   return {
     hello(m) {

@@ -32,7 +32,7 @@ export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a
   const list = el('ol', { class: 'dist-events', 'data-min': 'm' });
   // the hands: two gestures on the plate (gesture.js), what a click and a drag do, the last one in the shared words
   let hands = true, last = null; // hands: on; last: the newest event's cmd (copy as command)
-  const handsBtn = el('button', { class: 'btn', 'aria-pressed': 'true', title: 'click: hit · drag: push — on the plate; off: the plate is for picking parts' }, '✋ Hands on');
+  const handsBtn = el('button', { class: 'btn', 'aria-pressed': 'true' }, '✋ Hands on');
   handsBtn.addEventListener('click', () => {
     hands = !hands;
     handsBtn.setAttribute('aria-pressed', String(hands));
@@ -41,8 +41,6 @@ export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a
     onHands(hands);
   });
   handsBtn.classList.add('on');
-  const weightIcon = el('span', { class: 'ic gest-weight' }, '⚖');
-  const legend = el('div', { class: 'gest-legend' }, ...['✋', '〰', '↻', '💨', '▦'].map((i) => el('span', { class: 'ic' }, i)), weightIcon);
   const saidText = el('span', { class: 'said-text' }, 'nothing applied yet');
   const copy = el('button', { class: 'btn', title: 'copy the last load as a command (for scripts and agents)', disabled: '' }, 'copy as command');
   copy.addEventListener('click', () => { if (last) navigator.clipboard?.writeText(copyText(last)); });
@@ -100,14 +98,17 @@ export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a
 
   const w = desk.add({ id: 'disturb', kind: 'card', title: 'Disturb', sizes: ['s', 'm', 'l'], widths: { s: 250, m: 300, l: 330 },
     end: [mini],
-    body: [el('div', { class: 'cells two' }, handsBtn, stop), legend, said,
+    body: [el('div', { class: 'cells two' }, handsBtn, stop), said,
       el('details', { class: 'dist-adv', 'data-min': 'm' }, el('summary', {}, 'Advanced ▸ recipes (battery, scripts)'), chips, sizeBox,
         fieldsBox, where, el('div', { class: 'cells two' }, aim, apply)), status.root, list,
       el('div', { 'data-min': 'l', class: 'dist-charts' })] });
 
   return {
     win: w,
-    weightIcon,
+    // the dock (guia.js): copy the last load as a command, end every load, hands on/off
+    copyLast: () => { if (last) navigator.clipboard?.writeText(copyText(last)); },
+    stopAll: () => { status.set(''); send({ type: 'sim', action: 'undisturb' }); },
+    toggleHands: () => handsBtn.click(),
     // hello.sim.disturb: {kinds, limits, massMax}; null: a real machine (nothing to disturb with)
     configure(d, theFeed) {
       kinds = d?.kinds ?? {};
