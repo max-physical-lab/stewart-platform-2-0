@@ -56,8 +56,9 @@ def test_the_batched_ball_is_solve_many_and_pose_state_bit_for_bit(tw, pose):
         assert np.array_equal(R[n], st.R) and np.array_equal(t[n], st.t), n
     st = C.placement.pose_state(P.solve(P.last()))
     D0, D1 = Drift(C), Drift(C)
-    D0.at(st, [C.placement.pose_state(r) for r in many], np.linspace(0.05, 0.3, 6))
-    D1.at_ball(st, R, t, np.linspace(0.05, 0.3, 6))
+    ratio = np.linspace(0.05, 0.3, 36).reshape(6, 6)  # per body (space/error.py ratios), the plate's 0.01
+    D0.at(st, [C.placement.pose_state(r) for r in many], ratio, 0.01)
+    D1.at_ball(st, R, t, ratio, 0.01)
     assert np.array_equal(D0.R, D1.R) and np.array_equal(D0.t, D1.t) and np.array_equal(D0.pad, D1.pad)
     slot = C.slot  # the gather's copy is the numpy expression it replaced
     assert np.array_equal(D1.R, np.concatenate([st.R[slot][None], R[:, slot]])) \
@@ -101,7 +102,7 @@ def test_the_screen_s_gap_is_the_slab_s_first_value(tw):
     P = _at(tw, POSES[1])
     st = C.placement.pose_state(P.solve(P.last()))
     ball = P.solve_ball(states(P.last(), P.center, ERR))
-    D.at_ball(st, *C.placement.ball_states(ball), np.full(6, 0.2))
+    D.at_ball(st, *C.placement.ball_states(ball), np.full((6, 6), 0.2), 0.01)
     for n in rng.choice(len(C.pairs), 200, replace=False):
         i, k = C.I[n], C.K[n]
         R, t = D.rel(i, k)

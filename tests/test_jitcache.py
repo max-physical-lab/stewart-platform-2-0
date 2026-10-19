@@ -36,12 +36,14 @@ def test_every_cached_kernel_module_calls_fresh_before_its_first_kernel():
         tree = ast.parse((ROOT / f).read_text())
         if not _cached_module(tree):
             continue
+        defs = [i for i, n in enumerate(tree.body) if isinstance(n, ast.FunctionDef) and n.decorator_list]
+        if not defs:  # no kernel of its own (space/nbjit.py: the decorator)
+            continue
         calls = [i for i, n in enumerate(tree.body) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Call)
                  and getattr(n.value.func, "id", None) == "fresh"
                  and [getattr(a, "id", None) for a in n.value.args] == ["__file__"]]
-        defs = [i for i, n in enumerate(tree.body) if isinstance(n, ast.FunctionDef) and n.decorator_list]
         assert calls, f"{f}: cached kernels without a module-level fresh(__file__)"
-        assert not defs or calls[0] < defs[0], f"{f}: fresh(__file__) after its first decorated def"
+        assert calls[0] < defs[0], f"{f}: fresh(__file__) after its first decorated def"
         checked += 1
     assert checked >= 18
 
