@@ -1,6 +1,6 @@
 # 接球：從遠處拋來的球，平台以最平順的方式接住
 
-> Part A（研究、可行性、計畫）。程式在 `catching/`，數據由程式產生（`design/out/catching/`），圖在 `docs/process/`。**所有數字都是在現行模型上量的**（MuJoCo plant + 主機 + 虛擬 G474／SERVO42D／CAN，`balance/plant.py`、`host/`）；標「佔位」的參數會直接改變結論，見 §6。
+> Part A（研究、可行性、計畫）與 Part B（主機上的接球：`host/flight.py`、`host/catch.py`，§3.2）。程式在 `catching/`，數據由程式產生（`design/out/catching/`），圖在 `docs/process/`。**所有數字都是在現行模型上量的**（MuJoCo plant + 主機 + 虛擬 G474／SERVO42D／CAN，`balance/plant.py`、`host/`）；標「佔位」的參數會直接改變結論，見 §6。
 
 ## 0. 結論
 
@@ -8,10 +8,10 @@
 
 | 軸 | 現在（今天的平衡器） | 模型上可達（oracle：完美估測 + 20 ms 延遲） | 誰先綁 |
 |---|---|---|---|
-| 零撞擊單次 dock | — | 落高 ≤ **16.5 mm**（V 0.797 m/s、A 30 m/s²） | heave 速度上限 V(z) |
-| 垂直落下（touch + dock） | 平板不動：40 mm 落下彈 24.7–30.3 mm | 乒乓：16/16 階接住（0.01–20 m，8.6 m/s），touch ≤ 5、settle ≤ 2.7 s；高爾夫：16/16 階接住（0.01–20 m，18.2 m/s），touch ≤ 6、settle ≤ 6.1 s | 乒乓：終端速度 8.65 m/s 之內都不綁（首觸 Hertz 峰值 ≤ 62 N）；高爾夫：**壓克力在 1–1.5 m**（Hertz 估計 877 N = 70 MPa，佔位；梯子上更高的都是模型接觸剛性下的「接住」） |
-| 落定後的跳 | — | hop 0.97–2.94 mm、落定閉合速度 55–106 mm/s | 驅動抖動（F5 每 tick 速度階躍，0.4–0.7 m/s 飽和）；dock ≲ 500 mm/s 時 ~1 mm |
-| 驅動 | — | 追隨誤差峰值 15.0–25.1°，0x9D（> 23° 持續 202 ms）沒跳過 | 超過 23° 的是最低落高（0.01、0.04 m：23.2–24.1°）與高爾夫 20 m（25.1°），只差持續時間 |
+| 零撞擊單次 dock | — | 落高 ≤ **16.5 mm**（1500 RPM：V 0.797 m/s、A 30 m/s²）；Part B 規劃用 0.8 × 主機上限 2500 = 2000 RPM：**29.4 mm** | heave 速度上限 V(z) |
+| 垂直落下（touch + dock） | 平板不動：40 mm 落下彈 24.7–30.3 mm | 乒乓：16/16 階接住（0.01–20 m，8.6 m/s），touch ≤ 5、settle ≤ 2.7 s；高爾夫：16/16 階接住（0.01–20 m，18.2 m/s），touch ≤ 6、settle ≤ 6.1 s（舊 plant；新 plant 1500 RPM：32/32，touch 乒乓 ≤ 5／高爾夫 ≤ 7、settle ≤ 6.7 s） | 乒乓：終端速度 8.65 m/s 之內都不綁（首觸 Hertz 峰值 ≤ 62 N）；高爾夫：**壓克力在 1–1.5 m**（Hertz 估計 877 N = 70 MPa，佔位；梯子上更高的都是模型接觸剛性下的「接住」） |
+| 落定後的跳 | — | 新 plant（1500 RPM 梯子，32/32 階接住）：hop 0.18–0.75 mm、閉合 13–42 mm/s；舊 plant（下方 §2.2 表）0.97–2.94 mm | 驅動串流抖動（與 SERVO42D chatter 同機制，G474 命令平滑 session 處理） |
+| 驅動 | — | 新 plant：追隨誤差峰值 18.7–26.5°，0x9D（> 23° 持續 202 ms）沒跳過（舊 plant 15.0–25.1°） | 超過 23° 只差持續時間：門檻改量 `over23_ms` |
 | 切向（滾出） | — | 板上 10 cm 內停下：高爾夫 v_h ≤ 0.73、乒乓 ≤ 0.77 m/s；更快要傾斜 touch | 平衡上限傾角 |
 | 傾角 | 12°（繞球心） | **x、y、z、yaw 自由：各方向 33.4–40.0°** | crank_yoke × 馬達座（13/24 方向） |
 | 平移 | — | 1065 mm/s、衝程 ±35–81 mm；**帶走的動量 = 0**（只換空間） | 角動量守恆（接觸點無力矩） |
@@ -64,9 +64,9 @@
 
 | 量 | 值 | 來源 |
 |---|---|---|
-| heave 速度上限 V(z)（中心、水平；馬達上限經 16:1、最陡那條腿的 \|dq/dz\|） | **1500 RPM**（本文的規劃器，`catching/machine.py` RPM_K8）：最大 797 mm/s @ z 35；z 85（oracle 等球處）472；z 0：675；z −15：544。**2500 RPM**（主機新上限，24 V，2026-10-19）：z 0／35／85 = 1126／1329／787 mm/s；3000 RPM（F5 欄位上限）：1351／1595／945 | IK Jacobian；極限環（K8）起點在 bench 電源是 1500 RPM，24 V 依電壓放大到 ~2657（**假設**，待 servo42d-model L5），**plant 沒建極限環**，所以一律限在 V(z) |
-| 零撞擊單次 dock 的落高 h ≤ V²/2g − 0.75·V²/A（A 30 m/s²，V 取最大） | 1500 RPM：16.5 mm；**2500 RPM：45.9 mm**；3000：66.1 mm | §2.2 (a) |
-| 一次 touch 歸零反彈的衝擊速度 v ≤ (1+e)/e·V（e 0.8） | 1500 RPM：1.79 m/s（z 35）／1.06（z 85）；**2500 RPM：2.99／1.77 m/s**；3000：3.59／2.13 | §2.2 (b) |
+| heave 速度上限 V(z)（中心、水平；馬達上限經 16:1、最陡那條腿的 \|dq/dz\|） | **1500 RPM**（Part A 的規劃器）：最大 797 mm/s @ z 35；z 85（oracle 等球處）472；z 0：675；z −15：544。**2500 RPM**（主機上限 = 即時機器的 F5 速度欄位，24 V）：z 0／35／85 = 1126／1329／787 mm/s；**2000 RPM**（Part B 規劃 = 欄位的 0.8，`catching/machine.py` SPEED_SHARE：剩下的給驅動追趕，否則 dock 時六顆 100 % 負載，process 273）：901／1063／630；3000 RPM（F5 欄位上限）：1351／1595／945 | IK Jacobian；極限環（K8）起點在 bench 電源是 1500 RPM，24 V 依電壓放大到 ~2657（**假設**，待 servo42d-model L5），**plant 沒建極限環**，所以一律限在 V(z) |
+| 零撞擊單次 dock 的落高 h ≤ V²/2g − 0.75·V²/A（A 30 m/s²，V 取最大） | 1500 RPM：16.5 mm；**2000 RPM：29.4 mm**；2500：45.9 mm；3000：66.1 mm | §2.2 (a) |
+| 一次 touch 歸零反彈的衝擊速度 v ≤ (1+e)/e·V（e 0.8） | 1500 RPM：1.79 m/s（z 35）／1.06（z 85）；**2000 RPM：2.39／1.42 m/s**；2500：2.99／1.77 m/s；3000：3.59／2.13 | §2.2 (b) |
 | 上限處的轉矩餘量（24 V dq 模型 ÷ home 重力折到馬達端 0.0112 N·m） | 1500 RPM：0.177 N·m（15.8×）；2500：0.106（9.5×）；3000：0.089（7.9×） | `balance/motor_dq.py` |
 | 規劃加速度 A_PLAN | 30 m/s²：V(z) 內 500 mm/s 衝程追蹤誤差 0.23 mm | `stroke.json`（超過 V(z) 的列標 `over_cap`，不算證據） |
 | 驅動飽和（cruise 中 load ≥ 0.999 的比例） | 300 mm/s：4.5 %；500：37 %（650 以上超過 V(z)，不算） | F5 acc=0、800 Hz 串流 → 速度參考每 tick 跳一階 |
@@ -87,10 +87,10 @@
 **三種接法比較**：
 
 - (a) **一次速度匹配（dock）**：板子從靜止在球到之前追上球的高度、速度、加速度（−g），零撞擊。上限是球到 dock 時不能比 V 快：h ≤ V²/2g − 0.75·V²/A（quintic 斜坡；bang-bang 是 0.5）= **16.5 mm**（V 0.797 m/s、A 30 m/s²；bang-bang 上界 21.8 mm）。今天的 DROP（10–40 mm）就已經跨過這條線。
-- (b) **受控彈跳（touch）再 dock**：每次 touch 是反向（耗能）的 1-D 鏡像律——板子以 u ≤ V(z) 往下穿過接觸，球的相對速度 v+u、反彈 e(v+u)−u；反彈比不動板少 (1+e)·u，u = e/(1+e)·v 時反彈為零；u ≤ V，所以一次就讓反彈歸零只到 v ≤ (1+e)/e·V（e 0.8：2.25·V），更高就要多次 touch。
+- (b) **受控彈跳（touch）再 dock**：每次 touch 是反向（耗能）的 1-D 鏡像律——板子以 u ≤ V(z) 往下穿過接觸（v、u 都取向下為正），球的相對速度 v−u、反彈 e(v−u)−u；反彈比不動板少 (1+e)·u，u = e/(1+e)·v 時反彈為零；u ≤ V，所以一次就讓反彈歸零只到 v ≤ (1+e)/e·V（e 0.8：2.25·V），更高就要多次 touch。
 - (c) **混合**（= `oracle.py`）：每段飛行重新規劃：能 dock 就 dock，否則 touch（u 取「反彈後仍能 dock」的最快者，one-step lookahead），都不行就停下讓它彈一次（hold）。
 
-**plant 上的 oracle 梯子**（完美估測、相機延遲 20 ms；`design/out/catching/oracle.json`；每格「乒乓 / 高爾夫」；首觸峰值是 plant 的，接觸剛性佔位）：
+**plant 上的 oracle 梯子**（Part A 的舊 plant、1500 RPM；新 plant 摘要見 §0，2000 RPM（Part B 的規劃上限）逐階表待 felix 重跑。完美估測、相機延遲 20 ms；`design/out/catching/oracle.json`；每格「乒乓 / 高爾夫」；首觸峰值是 plant 的，接觸剛性佔位）：
 
 | 落高 (m) | v_imp (m/s) | 不動板 hop (mm) | touch(+hold) | hop (mm) | 落定閉合 (mm/s) | 首觸峰值 (N) | settle (s) | 追隨誤差 (°) |
 |---|---|---|---|---|---|---|---|---|
@@ -190,10 +190,10 @@
 
 | 層 | 做什麼 | 現成程式／Part B 位置 |
 |---|---|---|
-| 飛行估測 | 每軸含阻力的 EKF/UKF。量測 = 板下相機的質心 (u, v) + 影像球徑 d（給深度）；狀態 p、v、阻力尺度 s；延遲幀倒回曝光時刻（同 `balance/estimator.py`）。放手前（手上、發射器裡）就開始估：低落高的 commit 時刻在放手之前（§2.4） | `catching/flight.py`（模型）、`observe.py`（CRB = 估測器的下界）；Part B：`host/` 新估測器 |
-| 事件規劃 | 每段飛行一次：dock（零撞擊）> touch（V(z) 允許的最快 u 往下帶走能量，one-step lookahead）> hold（停下讓它彈）；傾斜 touch 用 2-D 鏡像律消水平速度。全是閉式 quintic + 批次可行性檢查（`within`：z ≥ Z_MIN、\|v\| ≤ V(z)、\|a\| ≤ A_PLAN） | `catching/traj.py` `meet()`、`oracle.py`；Part B：`host/modes.py` 旁新增 Catch 模式 |
+| 飛行估測 | 每軸含阻力的 EKF/UKF。量測 = 板下相機的質心 (u, v) + 影像球徑 d（給深度）；狀態 p、v、阻力尺度 s；延遲幀倒回曝光時刻（同 `balance/estimator.py`）。放手前（手上、發射器裡）就開始估：低落高的 commit 時刻在放手之前（§2.4） | `catching/flight.py`（模型）、`observe.py`（CRB = 估測器的下界）；Part B：`host/flight.py`（§3.2） |
+| 事件規劃 | 每段飛行一次：dock（零撞擊）> touch（V(z) 允許的最快 u 往下帶走能量，one-step lookahead）> hold（停下讓它彈）；傾斜 touch 用 2-D 鏡像律消水平速度。全是閉式 quintic + 批次可行性檢查（`within`：z ≥ Z_MIN、\|v\| ≤ V(z)、\|a\| ≤ A_PLAN） | `catching/traj.py` `meet()`、`oracle.py`；Part B：`catching/plan.py`（快速版）＋ `host/catch.py` Catch 模式 |
 | 接觸律 | dock：位置、速度、加速度（−g）同時匹配，之後 ≤ 2g 減速到靜止。**不是阻抗控制**：F5 位置模式、沒有力感測，柔順只能在軌跡層做（dock = 預先規劃的導納）。dock 速度壓低（≲ 500 mm/s；`V_DOCK` 300 是偏好值）是目前最有效的平順化手段（§2.2 殘差） | `oracle.ease`、`PICK` |
-| 交接 | 球坐穩（間隙 < 0.5 mm 持續 50 ms）→ 以估測器的位置／速度初始化 Balance，平台從當下姿態 min-jerk 回 home | Part B |
+| 交接 | 球坐穩（估測器：反彈 < 60 mm/s 即留在板上，且計畫靜止 50 ms）→ 以估測器的位置／速度初始化 Balance，基準姿態 quintic 滑回 home | `host/catch.py`（§3.2） |
 | 殘差 RL | 動作 = 事件層參數的修正（touch 的 u、傾角、dock 時刻，每段飛行 1 次決策）或 800 Hz 姿態殘差；觀測 = 估測器狀態 + 平台狀態；隨機化 e、μ、Cd、延遲 10–40 ms、像素雜訊、J0、水平誤差 | Part B 之後 |
 
 論證（附數字）：
@@ -232,6 +232,14 @@
 3. **要不要繞球心**：繞原點會讓球被 c·α 踢一下（c 73 mm；2° 在 0.1 s 內變完，峰值 5.77·c·Δθ/T² = 1.47 m/s² ≈ 8.6° 等效傾角），繞球心就沒有這一下，代價是 (I−R)c 的平移吃掉衝程（home 時 18° → 12°）。**建議保留繞球心**（平衡頻寬下踢球是真的擾動），但上限要改成「繞球心 + 排程位移」重新走一次動作空間（Part B：同 `balance/envelope.py` 的表，多一個位移維度）。
 4. **MPC／RL 的約束集**：認證檢查每個姿態要 ms 到 s（node 伺服器），不能放進 RL 的每一步；用預先算好的表（θ_cap(φ)、o(φ, θ)、V(z)、V_n(θ)）當盒約束或動作壓縮，在 numpy 裡批次算。事件規劃器的 quintic 已經是這種做法。
 
+### 3.2 Part B：主機上的接球（`host/flight.py`、`catching/plan.py`、`host/catch.py`）
+
+- **估測器**（世界座標 KF，狀態 p、v）：每幀 = 像素射線（穿過兩層壓克力，用主機對板姿態的 belief）＋ 視徑給的距離（`balance/camera.py` `distance`：精確短軸 2f·sinα/√(cos²θ−sin²α)）→ 3-D 點，共變異數橫向 D·σpx/f、沿射線 D·σd/d；RK4（1 ms）含二次阻力；反彈面 = 主機自己的計畫（平台跟 setpoint），vz' = (1+e)vs − e·vz，P 乘 −e 再加 (σe·v_rel)² + 80²（預測的反彈可能沒發生）；e·v_rel < 60 mm/s 即「落定」，幀看到球在面上 > max(3σ, 1.5 mm) 就解除。
+- **規劃**：`catching/plan.py` 把 oracle 的搜尋換成閉式垂直飛行（tan/tanh）＋ 每個速度格點一次批次 Horner 的 `meet`，touch 對預測反彈 e(v−u)−u 做精確 lookahead dock 並把它串進計畫；一次 replan 2–60 ms（oracle 1.4–9 s）。**上升中的板子要讓開球**：與球的間隙 ≥ (v − v_b)·STRIKE_T（30 ms，估測的到達時間誤差 ≈ 3σ）——oracle 確知球，規劃成相切；主機照抄時，dock 先往上再下來，撞上只離板 3–5 mm 跳著的球（打飛 61 mm）或提早 20–45 ms 到的球（2500 RPM gates 3/10 掉落的主因）。
+- **Catch 模式**：在 z 85 水平等；一段飛行 ≥ 3 幀且 σ_vz ≤ 80 mm/s 就規劃，下一個接觸 > 20 ms 前每幀重規劃；新計畫在幀到達後 10 ms 生效（規劃預算，`stats` 記每次 wall time），舊計畫切在那裡 + lag；幀每 8.3 ms 一張，所以從尚未生效的計畫切出的新計畫要在**那張**生效的時刻接手（只在自己的時刻接手時 setpoint 一 tick 跳 7 mm、20 ms 跳 43 mm，驅動追隨誤差 622°）。切點兩側不連續的計畫一律不送（`stats.jumps`，gates 門檻 0）。touch 預測的 dock 優先保留。主機 tick p99 2–30 µs。
+- **交接**：球在板上，或只剩低於 HAND_HOP 10 mm 的跳（高出板面 + (v − v_板)²/2g，以最後一幀算）且計畫靜止 50 ms → Balance。更低的跳不到 ~90 ms，規劃趕不上（3 幀 25 ms + 延遲 ≤ 40 + 10 + commit 20）：等它自己停時沒人管側向，乒乓以 170 mm/s 滾出板外。**交接後**：基準姿態以 ≤ 150 mm/s 滑回 home；離 home 5 mm 以下時傾角上限 3°、5–25 mm 間線性回到平衡器的上限（2500 RPM 下平衡器在 z −7 傾 12° 讓驅動追隨誤差達 128°；門檻式上限是階躍更糟，200°）。球不見了（未見 0.25 s 且計畫靜止，或 Balance 忘了它並把板放平）→ 回到等待高度接下一顆。
+- **即時**：控制頁的 Catch 模式（`host/live.py`；frame 的 `host.catch`：階段、已接數、未來事件、估測），交接前頁面顯示主機的計畫，之後是 Balance 的。
+
 ## 4. 分階段路線圖與過關指標
 
 每一階都在 Part B 的真 plant 上跑（MuJoCo + 主機安全閘 + 時鐘化驅動器 + 相機延遲與雜訊，控制只在 `host/`），用 `host/world.py` 的投球器和真的估測器（不是 oracle）。每階 Monte Carlo 200 次：擾動抽樣同 `balance/montecarlo.py`（延遲 10–40 ms、雜訊 0.2–1.0 px、水平誤差 ±1.5°），另加 e ±0.05、μ ±50 %、Cd ±20 %。「oracle 今天」是完美估測在 plant 上的值（§2.2，乒乓 / 高爾夫）；過關門檻比它寬（真估測器更差），平順目標（hop ≤ 1 mm）要先做 §2.2 殘差那兩件事（dock 降速、驅動串流），所以分開列。
@@ -249,7 +257,9 @@
 | 8 | 吊球：1–1.5 m 外、仰角 60–70°（板下相機看得到），要傾斜 touch | 未量 | 同 3；首觸後水平速度 ≤ 0.3 m/s；掉落 ≤ 5/200 | — |
 | 9 | 平拋、3 m 外 | 需要外部相機（§5） | 同 8 | — |
 
-每階另記：首觸衝量（N·s，比峰值力穩健）、平台加速度峰值、驅動負載與追隨誤差、每步 µs（估測器、規劃器、主機 tick）。
+每階另記：首觸衝量（N·s，比峰值力穩健）、平台加速度峰值、驅動負載與追隨誤差、每步 µs（估測器、規劃器、主機 tick）。gates 另加：例外 0、不連續計畫 0（`stats.jumps`）；機器與主機的指標（加速度、tick、規劃 wall、> 23° 時間）掉落的試驗也算。
+
+**Part B 現況（`catching.gates`，本機 oscar 樣本 n = 10／階，非 200；2000 RPM 規劃、試驗與即時機器同時脈／F5 欄位 2500／USB）**：例外 0、不連續 0；掉落 階 0 1/10、階 1 0/10（修正前 3+3：計畫在未生效的 pending 上被取代 → setpoint 一 tick 跳 7 mm；上升的板子撞進球；低跳沒人管）；交接 ≤ 0.11 s、加速度 ≤ 30 m/s²、> 23° ≤ 14 ms：**過**。**沒過**：落定閉合 250–371 mm/s（門檻 120；dock 的準度受感測限制：最後一次修正 σ_vz ~50 mm/s + 延遲 10–40 ms）；hop 8–15.6 mm（乒乓：低於 HAND_HOP 交給 Balance 後，平衡器在球還在空中時傾斜，ω·r 把跳打大——下一步：交接後估測器繼續跑、球騰空時限制傾斜速率）；階 1 touch ≤ 3、settle ≤ 1.9 s；規劃 wall 20–101 ms、tick p99 ≤ 282 µs 是 oscar 滿載（load 20–30）的值（felix 上規劃 2–60 ms）。**平順目標（hop ≤ 1 mm）另待 G474 命令平滑**（dock 後的跳與 SERVO42D chatter 同機制，那個 session 在處理）。n = 200 與 2500→2000 RPM 的梯子重跑在 felix（§7）。
 
 ## 5. 待使用者決定（硬體，未建）
 
@@ -258,7 +268,7 @@
 | 外部相機 | 板下相機看不到仰角 < 50°、1 m 外來的球（§2.5）；側面一對 120 fps、基線 0.3 m、1.5 m 外：2 m 外 30° 平拋 σ_t < 1 ms、σ_xy < 5 mm（`tests/test_catching_observe.py`） | 只做落下／吊球不需要；要平拋必須加。兩台 global shutter 120 fps，與 G474／主機同步觸發 |
 | 頂板（高爾夫 > 1–1.5 m） | 6 mm PMMA 在高爾夫 1.5 m 落下的 oracle 首觸（v_rel 4.76 m/s）達 897 N > 877 N（70 MPa，Hertz 估計，佔位） | 要更高就換 10 mm PC 或加阻尼層；乒乓不需要 |
 | 頂板表面阻尼（透明 PU／矽膠片） | 一次 touch 讓反彈歸零（u = e/(1+e)·v ≤ V）的最大撞擊速度 (1+e)/e·V：e 0.8 → 2.25·V；e 0.3 → 4.3·V；e 0.1 → 11·V；但相機要看穿它 | 先在 plant 把 e 降到 0.3 跑一次 MC 定量，再決定 |
-| 驅動的串流方式 | dock 後的 1–3 mm 跳來自 F5 acc=0 每 tick 的速度階躍讓驅動在 0.4–0.7 m/s 飽和；dock ≲ 500 mm/s 時 ~1 mm | 先在韌體模型試 acc > 0 或更高串流率（VM fidelity 那條線），實機驗證後再定 |
+| 驅動的串流方式 | dock 後的跳來自 F5 每 tick 的速度階躍（與 SERVO42D chatter 同機制） | G474 命令平滑 session 處理（main）；接球這支不另修 |
 | 球的 e、μ 實測 | 所有 touch 數依賴 e（佔位 0.80／0.87）、mirror touch 依賴 μ（佔位 0.4） | 落球錄影量 e、斜板滑行量 μ |
 | 相機曝光時間 | 離軸 5 cm、1 ms 曝光：乒乓終端 4.4 px、高爾夫 20 m 12.7 px 模糊；球徑（深度）量測變差 | 照明夠亮讓曝光 ≤ 0.3 ms |
 
@@ -268,18 +278,20 @@
 - Hertz 接觸時間（golf 0.45 ms@40 m/s、乒乓 1.0 ms@8 m/s）、PMMA 強度 70 MPa、連續簡支邊（實際是離散支座 → 中心應力更高）。
 - 阻力 Cd 0.47、Magnus C_L = S：乒乓球兩者都在文獻量測範圍外；高爾夫 Cd 可能低到 0.25（終端速度 ×1.4）。
 - 相機：σ 0.3 px（質心）、0.5 px（球徑）、偵測門檻 6 px、延遲 20 ms、曝光 1 ms、無眩光；板下仰望室內燈光的偵測率未知。
-- 驅動：極限環不在伺服模型裡 → V(z) 取上限（本文的數字是 1500 RPM；主機的新上限 2500 RPM 是 K8 依 24 V 放大的**假設**，待 servo42d-model L5）。驅動在 V(z) 附近的 F5 串流本來就飽和（§2.1：500 mm/s 37 % 幀飽和）：均勻送達時抖動在 2110 RPM 吃滿 0.8 的上限，即時時序下 ~350 RPM。
-- oracle 是完美估測（反彈在離板 20 ms 後確知）：Part B 的估測器只會更差。
+- 驅動：極限環不在伺服模型裡 → V(z) 取上限（§2 的數字是 1500 RPM；Part B 與 `catching/machine.py` 用主機上限 2500 RPM 的 0.8 是 K8 依 24 V 放大的**假設**，待 servo42d-model L5）。驅動在 V(z) 附近的 F5 串流本來就飽和（§2.1：500 mm/s 37 % 幀飽和）：均勻送達時抖動在 2110 RPM 吃滿 0.8 的上限，即時時序下 ~350 RPM。
+- oracle 是完美估測（反彈在離板 20 ms 後確知）；Part B 的估測器在最後一次修正時 σ_vz ~50 mm/s，加上 10–40 ms 延遲，是落定閉合速度的主因。動板的實際 e ≈ 名目 × 0.92（反彈比預測慢 30–60 mm/s）未建模。
 
 ## 7. 重現
 
 ```bash
 uv run python -m catching.stroke       # 下行衝程（~1 min）→ design/out/catching/stroke.json
 uv run python -m catching.drop         # 任意高度的撞擊、力、相機（~2 min）→ drop.json
-uv run python -m catching.ladder       # 背景跑、放 felix（單程序 ~70 min；本文數據是兩顆球分兩個程序跑 sweep(balls=…) 再合併）：梯子 0.01–20 m + 4 條軌跡 → oracle.json、oracle_traces.json
+uv run python -m catching.ladder       # 背景跑、放 felix（`-j N` 每階一個程序，預設 `space/cores.py`；單程序 ~70 min）：梯子 0.01–20 m + 4 條軌跡 → oracle.json、oracle_traces.json
 uv run python -m catching.authority    # 平移權限（~30 s）→ authority.json
 uv run python -m catching.tilt         # 背景跑（felix 6 worker ~1 h；並行數見 `space/cores.py`）：6-DOF 真實傾角 → tilt.json
 uv run python -m catching.capability   # 能力地圖 → capability.json（--tilt 30 → capability-tilt30.json）
 uv run python -m catching.plots design/out/catching -o docs/process --prefix 182
 uv run python -m catching.cost         # 每步成本
+uv run python -m catching.gates [--stage 0 1] [-n 200] [-j N]   # 背景跑、放 felix：§4 Monte Carlo 門檻（主機自己看球）→ gates.json
+uv run pytest tests/test_catch_host.py tests/test_host_catch_live.py   # 估測器、規劃器、一次接球、即時 Catch 模式
 ```
