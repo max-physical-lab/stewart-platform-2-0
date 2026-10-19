@@ -19,7 +19,7 @@
 5. **過程影像全部保存**：每張有意義的截圖，依序編號複製到 `docs/process/NN-描述.jpg`，並在 `docs/process/README.md` 表格加一行（看到什麼、得出什麼）。截圖原檔在 session 的 tool-results 目錄（`mcp-Claude_Browser-blob-*.jpg`）。
 6. **三個頁面，操作分開**：agent 頁（`web/index.html` + `main.js`）保持唯讀，**不准加按鈕、滑桿、OrbitControls 或事件處理器**，所有操作由 agent 透過 `window.twin` 或 URL 參數完成。使用者的互動頁是 `web/control.html`（`web/control/`，操作主機與模擬機器），回放頁是 `web/replay.html`（`web/replay/`，播放錄製的模擬），UI 只加在這兩頁；agent 不透過它們做事。各頁共用 `boot.js` 與底層模組，各自一份場景；`viewer.js`、`parts.js`、`ball.js` 等共用模組不加輸入處理。**控制只在主機（`host/`）**：頁面只送命令、畫主機回報的東西，不在瀏覽器裡跑控制。**頁面也不跑 IK**：機台依主機給的關節向量組 FK 畫（frame 的 `sim.joints`、`host.targetJoints`，`POST /api/place`，模擬與錄製檔的 `joints`），沒有例外：控制頁 ghost 拖滑桿時頂板由姿態直接擺（不需要 IK），腿等主機答（`web/control/target.js`，見 `docs/architecture.md`〈頁面不跑 IK〉）。
 7. **STEP 與生成物都不准手改**：`cad/simplified.step`、`cad/crank_hub.step`、`cad/full_gearbox.step` 只能由使用者從 Shapr3D 重新匯出（`cad/608zz.step` 是使用者給的供應商軸承模型）；`web/assets/` 是 build 產物（gitignored）。幾何數字只能從 `rig.json` 取得，JS 裡不准寫死。
-8. **分階段 commit + review，每次 commit 立刻 push**：每個階段都要能獨立 commit，而且可編譯、可測試；commit（含合併）後馬上 `git push`（main 與各 session 分支皆然：新 worktree 從 origin/main 切出，沒 push 就會在舊版上開發）。commit 前 `npm test` 必須全綠；做下一階段的同時在背景派 agent review 上一階段。規範見 `phased` skill。
+8. **分階段 commit，每次 commit 立刻 push；驗證以 LLM 審查為主，機器只跑最小必要項目**：每個階段都要能獨立 commit、可編譯；commit（含合併）後馬上 `git push`（main 與各 session 分支皆然：新 worktree 從 origin/main 切出，沒 push 就會在舊版上開發）。這是研究專案，不是產品：合併不等全套測試，也不等 review。合併前只跑 `node --test`（~4 s）與改動模組對應的 pytest 檔（≤ 2 workers）；宣稱行為不變的改寫（效能、重構）另比軌跡雜湊。合併後在背景派 agent review 該 diff（`phased` skill），事後發現的問題開新任務往前修，不回滾、不阻塞。全套 `npm test` 只在里程碑跑（資產重生、一波合併之後），最多一天一次，紅了就開修正任務。
 9. **數據說話**：結論要附上量測值或渲染圖；不確定就說不確定（例如減速比、CAN 位址）。
 
 ## 日常流程

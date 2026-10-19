@@ -130,3 +130,12 @@ def test_a_weight_and_where_it_stood_hide_nothing_else():
     p.place_ball((0, 0))
     p._forward()
     assert s.sight.visible(p.d, p.ball_state()["world"])
+
+
+def test_diameter_given_its_pixel_is_the_diameter_projected_anew(cam):
+    # the sensor hands over the pixel it just projected (balance/sensor.py): no second projection, same bits
+    for R, x in ((np.eye(3), cam.center), (pose_rotation(10, -6, 15), cam.center + [5, -8, 12])):
+        for q in ([60, -40, 21.3], [-110, 70, 20.0], [0, 0, 25.0], [0, 0, 80.0]):
+            c = R @ (np.array(q, float) + [0, 0, cam.plate_top]) + x
+            px = cam.project(c, R)
+            assert cam.diameter(c, R, 21.3, px) == cam.diameter(c, R, 21.3)
