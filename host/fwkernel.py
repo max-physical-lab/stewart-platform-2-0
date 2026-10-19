@@ -27,15 +27,16 @@ from . import fwslots as SL
 from .fwbase import FwBase
 from .fwplay import HOLD, QUAD, STALE
 
-VIEWS = ("slot_t", "send_at", "reply_win", "slot_k", "skips", "gaps", "read_at", "asked")
+VIEWS = ("slot_t", "send_at", "reply_win", "slot_k", "skips", "gaps", "read_at", "asked", "read_slot", "q", "qd",
+         "t_read", "c", "asks", "epoch", "misses", "slips", "fitv")
 
 
 class Kernel(FwBase):
     def _init_kernel(self, wires: int, lag: float, period: float) -> None:
         n, nb = self.p.n, len(self.bus or ())
-        self.DF = np.full((n, S.LAST + 1), math.inf)
+        self.DF = np.full((n, S.NDF), math.inf)
         self.DF[:, S.READ_AT], self.DF[:, S.ASKED], self.DF[:, S.LAST] = -math.inf, math.nan, -math.inf
-        self.DI = np.zeros((n, S.GAPS + 1), np.int64)
+        self.DI = np.zeros((n, S.NDI), np.int64)
         self.BI = np.zeros((nb, S.W_LEN + 1), np.int64)
         for k, b in enumerate(self.bus or ()):
             self.BI[k, S.LEG0], self.BI[k, S.LEG1] = b.legs
@@ -50,7 +51,6 @@ class Kernel(FwBase):
         KF[S.QUAD], KF[S.HOLD], KF[S.RATIO], KF[S.READ_GAPS] = QUAD, HOLD, self.N, self.read_gaps
         KF[S.STAGGER], KF[S.TIM_PERIOD], KF[S.STALE] = SL.STAGGER, period, STALE
         self.LG = np.zeros((0, 5))
-        self.fit_v = [-1] * n  # per drive: the Tick.v its DF fit columns were copied at (_elig)
         self.scratch = (np.empty_like(self.DF), np.empty_like(self.DI), np.empty((nb, 3)))  # `ready`'s copies (bs: nb × 3)
         self._tstep = np.array([self.p.m.opt.timestep])  # the plant step (its sub-steps restore it)
         self._views()
@@ -60,6 +60,10 @@ class Kernel(FwBase):
         self.slot_t, self.send_at, self.reply_win = DF[:, S.SLOT_T], DF[:, S.SEND_AT], DF[:, S.RW0:S.RW1 + 1]
         self.read_at, self.asked = DF[:, S.READ_AT], DF[:, S.ASKED]
         self.slot_k, self.skips, self.gaps = DI[:, S.SLOT_K], DI[:, S.SKIPS], DI[:, S.GAPS]
+        # the reads' (host/fwreads.py; the kernel answers them too: balance/fwread.py)
+        self.read_slot, self.q, self.qd, self.t_read, self.c = (DF[:, j] for j in (S.READ_SLOT, S.Q, S.QD, S.T_READ, S.C))
+        self.asks, self.epoch, self.misses, self.slips, self.fitv = (DI[:, j] for j in (S.ASKS, S.EPOCH, S.MISSES,
+                                                                                         S.SLIPS, S.FITV))
 
     def __getstate__(self) -> dict:
         return {k: v for k, v in self.__dict__.items() if k not in VIEWS}  # views pickle as copies: made again
@@ -137,7 +141,7 @@ class Kernel(FwBase):
              and not hold[l0] and not hold[l1] and not self.held[b])
         self.BI[k, S.ELIG] = e
         if e:
-            DF, seen = self.DF, self.fit_v
+            DF, seen = self.DF, self.fitv
             for j in b.legs:
                 tk = self.ticks[j]
                 if seen[j] != tk.v:  # its fit moved since copied (host/fwplay.py Tick.v; the kernel only reads them)
