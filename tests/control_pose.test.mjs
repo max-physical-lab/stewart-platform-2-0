@@ -262,3 +262,28 @@ test('a reconnect alone (home) already forgets: the next question walks from pos
   await tick();
   assert.equal(calls.asked.at(-1).from, undefined); // that session's answers are gone
 });
+
+test('the walls reply is read as whose the target was when they were asked (askedHosts), not whose it is now', async () => {
+  const { p, ranges } = panel();
+  await tick();
+  const rest = [-0.0021, 0.0155, -30.5726, -0.0021, 0.0023, 32.1367];
+  p.adopt(rest);
+  await tick(); // the host's
+  p.ask(); // asked as the host's
+  ranges[5].value = '33';
+  ranges[5].dispatch('input'); // the user's now (closes), no new ask yet
+  await tick();
+  p.ranges({ pose: rest, refused: 'L1 R1 limit' }); // the reply to the ask above
+  assert.match(p.root.textContent, /outside the motion space: the platform rests here/);
+});
+
+test('a pose the host refused: neither the target nor pending when it comes again (follow or set)', async () => {
+  const { p } = panel((x) => (x[0] > 5 ? { ok: false, failed: [1], why: null } : { ok: true, joints: J }));
+  await tick();
+  assert.deepEqual(p.follow([8, 0, 31, 0, 0, 0]), { ok: false, pending: true });
+  await tick();
+  await tick(); // refused (from home, then from pose 0)
+  assert.deepEqual(p.follow([8, 0, 31, 0, 0, 0]), { ok: false, pending: false });
+  assert.deepEqual(p.set([8, 0, 31, 0, 0, 0]), { ok: false, pending: false });
+  assert.deepEqual(p.pose(), HOME);
+});

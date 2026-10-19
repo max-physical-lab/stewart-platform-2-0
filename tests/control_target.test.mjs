@@ -60,7 +60,7 @@ function flicker(w, ev, before, s, f) {
 // an answer landed (a, by the model host or a failure): what (a) and (f) expect from it
 function heard(w, f, a, how, before) {
   const s = w.T.state(), pose = a.body.pose, closing = how === 'host' && closes(pose);
-  if (closing && (a.tag?.sure || key(pose) === key(before.good) || key(pose) === key(s.good))) f.okPose = [...pose];
+  if (closing && (a.tag?.sure || a.tag?.target || key(pose) === key(before.good) || key(pose) === key(s.good))) f.okPose = [...pose];
   if (!closing) f.bad = true; // a refusal or no answer (or a first try's)
   else if (key(pose) !== key(before.good)) f.bad = false;
 }
@@ -79,7 +79,7 @@ function check(w, ev, before, f) {
   }
   assert.ok(s.at >= before.at, `(e) the target went back to an older input (${before.at} -> ${s.at}) on ${JSON.stringify(ev)}`);
   if (key(s.good) !== key(before.good)) { // (e)
-    const g = s.good, last = key(before.lastOk?.pose ?? []), refusal = ev.how === 'wrong'
+    const g = s.good, last = key(f.okPose ?? []), refusal = ev.how === 'wrong'
       || (ev.how === 'host' && !closes(ev.pose)) || ((ev.how === 'timeout' || ev.how === 'network') && !ev.from);
     const ok = (ev.kind === 'input' && ev.sure && key(g) === key(ev.pose))
       || (ev.kind === 'answer' && ev.how === 'host' && closes(ev.pose) && key(g) === key(ev.pose))

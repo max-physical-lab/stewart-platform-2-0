@@ -40,7 +40,7 @@ import { attachPick } from './pick.js';
 import { posePanel } from './pose.js';
 import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
-import { adopter, leader, pending } from './sync.js';
+import { adopter, leader, pending, streamed } from './sync.js';
 import { progress, status } from './status.js';
 import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
@@ -92,7 +92,7 @@ function build(app, link, first) {
   pose = posePanel(desk, {
     home: first.home, extent: first.space,
     host: (body, signal) => ask('place', body, { signal }), show: (v) => ghost.show(v), // target.js decides, the ghost draws
-    onPose: (p, { adopted, sent }) => { inspect.onPose(); if (mode === 'stream' && !adopted && !sent) stream(p); },
+    onPose: (p, how) => { inspect.onPose(); if (streamed(mode, how)) stream(p); }, // sync.js: a drag's are its own
     onSettle: () => { if (slider(mode)) inspect.onSettle(); }, // a decision that lands after the mode left: no check
     onAsk: (p, box) => { if (slider(mode) && link.up()) link.send({ type: 'ranges', pose: p, box }); }, // band.js
     tail: move.tail, after: move.notes,

@@ -99,8 +99,9 @@ export function posePanel(desk, { home: start, extent: reach0, host, show = () =
     owe('settle');
     return r;
   }
-  // a plate dragged in the view: the target as the pointer moves, no walls asked until set(); the drag sends the
-  // pointer's pose itself in Stream (sent: the target's changes from it are not streamed again, nor out of order)
+  // a plate dragged in the view (the contract for relaxed-williams' drag, phase 5; nothing calls it yet): the
+  // target as the pointer moves, no walls asked until set(); in Stream the drag streams every pointer pose itself,
+  // unconditionally (sent: onPose never streams the target's changes from it — sync.js streamed)
   const follow = (p) => { place(p); return apply(false, true); };
   // main.js: a slider mode entered: the sliders on the target, shown and asked anew, its walls asked;
   // left: nothing asked or shown (the host's target is the ghost)

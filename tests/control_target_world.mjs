@@ -27,9 +27,14 @@ export function world() {
   const timers = [], asks = [], targets = [];
   const w = { shown: null, note: '', shows: 0, targets, asks, tags: new Map() };
   w.tag = (pose, t) => w.tags.set(key(pose), t); // what the sliders' pose was when it came (sure…): asks carry it
+  // each ask tagged with its question (a retry from pose 0 is its first try's: right after it was refused)
   const place = (body, signal) => new Promise((resolve, reject) => {
-    const a = { body, done: false, tag: w.tags.get(key(body.pose)) ?? null };
-    a.answer = (x) => { if (!a.done) { a.done = true; resolve(x); } };
+    if (signal.aborted) { reject(signal.reason); return; } // as fetch: a dropped question's retry fails at once
+    const prev = asks.at(-1);
+    const retry = prev?.got && !prev.got.ok && prev.body.from && !body.from && key(prev.body.pose) === key(body.pose);
+    const tag = key(body.pose) === key(w.T.target()) ? { target: true } : w.tags.get(key(body.pose)) ?? null;
+    const a = { body, done: false, got: null, tag: retry ? prev.tag : tag };
+    a.answer = (x) => { if (!a.done) { a.done = true; a.got = x; resolve(x); } };
     a.fail = (e) => { if (!a.done) { a.done = true; reject(e); } };
     signal.addEventListener('abort', () => a.fail(signal.reason));
     asks.push(a);

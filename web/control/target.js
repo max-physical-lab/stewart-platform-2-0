@@ -73,8 +73,9 @@ export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {
   deadline = () => AbortSignal.timeout(TIMEOUT_MS) }) {
   let n = 0;
   let good = [...start], at = 0, vGood = null; // the target, its input's number, its verdict
+  let goodAdopted = false; // whose the target is: the host's own (adopted) or the user's
   let P = { pose: [...start], n: 0, sure: true, adopted: false, sent: false, held: null }, vP = null; // the latest input
-  let lastOk = null; // {pose, joints}
+  let lastOk = null; // {pose, joints, adopted (whose that pose was)}
   let lastV = null; // {n, v}: the verdict on the most recent input answered (or sure, or back on the closed target)
   let active = false, flying = null, sentAt = -Infinity, timer = null;
   let shown = null, note = '';
@@ -88,7 +89,7 @@ export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {
   // the pose shown with no verdict: P, or the target shown in its place
   function need() {
     if (!vP) return P;
-    if (!vP.ok && !vGood) return { pose: good, n: at, adopted: false, target: true };
+    if (!vP.ok && !vGood) return { pose: good, n: at, adopted: goodAdopted, target: true };
     return null;
   }
   const decided = () => at === P.n || vP !== null;
@@ -97,18 +98,20 @@ export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {
     const moved = !same(pose, good);
     good = [...pose];
     at = m;
+    goodAdopted = !!how.adopted;
     vGood = v ?? (moved ? null : vGood); // the same pose again keeps its verdict
     if (moved) onTarget([...good], { adopted: !!how.adopted, sent: !!how.sent, back: !!how.back });
   }
 
   function answered(q, r) {
     if (!lastV || q.n >= lastV.n) lastV = { n: q.n, v: r };
-    if (r.ok && (q.n >= at || q.sure || q.target || same(q.pose, good))) lastOk = { pose: q.pose, joints: r.joints }; // the target was (or is about to be) there
+    if (r.ok && (q.n >= at || q.sure || q.target || same(q.pose, good))) lastOk = { pose: q.pose, joints: r.joints, adopted: !!q.adopted }; // the target was (or is about to be) there
     if (q.n === P.n) vP = r;
     if (r.ok && q.n > at) take(q.pose, q.n, r, q);
     else if (q.n === at) {
-      // back to the last closed (not the user's to send while the input is the host's own, or sent already)
-      if (r.refused && lastOk) take(lastOk.pose, at, { ok: true, joints: lastOk.joints }, { ...P, back: true });
+      // back to the last closed, whose it was; not streamed while the input is the host's own or the drag's
+      const how = { adopted: lastOk?.adopted, sent: P.sent || P.adopted, back: true };
+      if (r.refused && lastOk) take(lastOk.pose, at, { ok: true, joints: lastOk.joints }, how);
       else vGood = r;
     }
   }
@@ -151,7 +154,7 @@ export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {
     if (decided()) onDecided();
   }
 
-  const standing = () => ({ ok: at === P.n, pending: at !== P.n && vP === null });
+  const standing = () => ({ ok: at === P.n && same(good, P.pose), pending: at !== P.n && vP === null });
   return {
     // the sliders' pose: sure (wall.js), adopted (the host's own target), sent (the caller sent it to the
     // host itself: a dragged plate in Stream). -> {ok: it is the target now, pending: the host's answer decides}
