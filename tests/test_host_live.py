@@ -71,12 +71,14 @@ def test_go_plans_a_move_and_reports_it_to_the_page_that_asked(live):
     while live.motion.filter.moving():
         _run(live, 0.1)
     live.out.clear()
-    live._apply({"type": "move", "target": [0, 0, 0, 0, 0, 0], "speed": 1}, page=3)
+    # somewhere else than it is (the module's session: wherever the tests before left it, pose 0 when first)
+    to = [0, 0, 0, 8, 0, 0] if np.allclose(live.host.setpoint, 0, atol=1e-6) else [0, 0, 0, 0, 0, 0]
+    live._apply({"type": "move", "target": to, "speed": 1}, page=3)
     planned = [m for m in live.out if m["type"] == "planned"]
     assert planned and planned[0]["T"] > 0 and planned[0]["to"] == 3
     assert _run(live, 0.01)["host"]["move"]["progress"] > 0
     f = _run(live, planned[0]["T"] + 0.1)
-    assert f["host"]["move"] is None and np.allclose(f["host"]["setpoint"], 0, atol=1e-9)
+    assert f["host"]["move"] is None and np.allclose(f["host"]["setpoint"], to, atol=1e-9)
 
 
 def test_a_script_goes_home_first_then_runs(live):
