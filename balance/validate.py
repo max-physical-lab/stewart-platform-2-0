@@ -28,6 +28,7 @@ import numpy as np
 
 from host.host import Follow, Hold, Host
 from host.machine import SimMachine
+from host.rate import RATE
 from host.runner import Runner
 from host.scripts import SCRIPTS
 from mech.model import mech_model
@@ -48,7 +49,7 @@ G = 9.81
 APPROACH, HOLD = 0.5, 0.5  # s: the rigid run's min-jerk line from zero to home, then the hold there
 
 
-def rigid_trace(scenario: str, home, rate: float = 800, log_every: float = 5e-3) -> dict:
+def rigid_trace(scenario: str, home, rate: float = RATE, log_every: float = 5e-3) -> dict:
     """The rigid model's run of a host script about home (was balance/js_trace.mjs):
     at rest at zero, where the plant boots, it settles 0.3 s, moves to home along a
     min-jerk line in APPROACH s, holds HOLD s, then runs the script as offsets from
@@ -80,7 +81,7 @@ def rigid_trace(scenario: str, home, rate: float = 800, log_every: float = 5e-3)
             "home": home.tolist(), "settle": settle, "start": start}
 
 
-def _streamed(ball=None, rate: float = 800) -> tuple[Plant, Host, Runner]:
+def _streamed(ball=None, rate: float = RATE) -> tuple[Plant, Host, Runner]:
     """A plant (the bench's fitted ceiling, as the recorded rigid model's), and the host that streams its setpoints to it."""
     p = Plant(ball, vdc=None)
     host = Host(p.rig, rate)
@@ -119,7 +120,7 @@ def replay(trace: dict, p: Plant, host: Host, run: Runner) -> tuple[np.ndarray, 
     return np.array(poses), limited
 
 
-def cross_check(scenario: str, rate: float = 800) -> dict:
+def cross_check(scenario: str, rate: float = RATE) -> dict:
     """The plant and the rigid model on the same commands: from rest at zero to
     home, then the scenario about it. Its window (t from the scenario's
     start; poses as offsets from home) with the largest |MuJoCo − rigid| and

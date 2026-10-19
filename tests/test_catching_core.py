@@ -87,8 +87,10 @@ def test_touch_cruises_in_and_respects_the_floor():
     k = int(round(r["t"] / 1e-4))
     assert r["z"] - 800.0 * 0.015 == pytest.approx(zb[k], abs=1e-6)  # the cruise ends at the ball
     floor = zb[k] + 1.0
-    late = meet(0.0, (0.0, 0.0, 0.0), t, zb, vb, cap, 30000.0, end_frac=1.0, lead=0.015, z_min=floor)
+    late = meet(0.0, (0.0, 0.0, 0.0), t, zb, vb, cap, 30000.0, end_frac=1.0, lead=0.015, z_lim=(floor, np.inf))
     assert late is None or late["t"] < r["t"]  # no contact below the floor
+    low = meet(0.0, (0.0, 0.0, 0.0), t, zb, vb, cap, 30000.0, end_frac=1.0, lead=0.015, z_lim=(-np.inf, r["z"] - 1.0))
+    assert low is None or low["z"] <= r["z"] - 1.0  # nor a cruise starting above the ceiling
 
 
 def test_dock_is_refused_above_the_speed_cap():
@@ -159,10 +161,12 @@ def test_stroke_and_cone_come_from_the_motion_space(motion_space_json):
 
 
 def test_within_checks_every_planned_limit():
-    from catching.oracle import A_PLAN, Z_MIN, within
+    from catching.machine import z_range
+    from catching.oracle import A_PLAN, within
     ok = Path(30.0, 0.0).to(0.1, (10.0, 0.0, 0.0))
     assert within(ok, 0.0)
-    assert not within(Path(30.0, 0.0).to(0.1, (Z_MIN - 1, 0.0, 0.0)), 0.0)  # below the floor
+    assert not within(Path(30.0, 0.0).to(0.1, (z_range()[0] - 1, 0.0, 0.0)), 0.0)  # below the floor
+    assert not within(Path(30.0, 0.0).to(0.2, (z_range()[1] + 1, 0.0, 0.0)), 0.0)  # above the ceiling
     assert not within(Path(30.0, 0.0).cruise(0.01).to(0.2, (-400.0, -2000.0, 0.0)), 0.0)  # past V(z) and A_PLAN
     fast = Path(30.0, 0.0).to(0.01, (25.0, 0.0, 0.0))  # 5 mm in 10 ms: ~5.8·10⁴ mm/s² peak
     assert np.abs(fast.span(0.0)[1][2]).max() > A_PLAN and not within(fast, 0.0)

@@ -8,6 +8,7 @@
 //   operator's target pose (stream, move); target: where the balancer keeps
 //   the ball (plate frame mm) and settle (mm: this close is balanced), both
 //   hello.balance.
+import { words } from './hostwords.js';
 import { powerView } from './power.js';
 
 export const SETTLED = 0.05; // mm and deg: closer counts as there (the servos' P droop is ~0.02 mm)
@@ -37,14 +38,12 @@ export function status(f, { mode, goal = null, target, settle }) {
   if (mode === 'idle') return { text: 'holding', tone: 'cool', detail: d, say: 'on, holding where it stands: pick a mode' };
   if (h.unreachable) return { text: 'holding', tone: 'alarm', detail: d,
     say: 'a leg cannot reach the commanded pose: the host keeps sending the last reachable one' };
-  if (h.blocked) return { text: 'holding', tone: 'alarm', detail: d,
-    say: 'the next step would collide or pass a joint limit: the host keeps the last safe pose' };
   if (mode === 'script') {
     const s = h.script;
     if (!s) return { text: 'ready', tone: 'cool', detail: d, say: 'pick a script, Run: the host goes home first' };
     if (s.elapsed < 0) return { text: 'going home', tone: 'hot', detail: d, say: `then ${s.name}` };
     if (s.elapsed < s.T) return { text: `running ${s.name}`, tone: 'hot', detail: d,
-      say: 'streamed as written: 800 Hz crank angles to the drives' };
+      say: `streamed as written: ${words.f5Hz} Hz crank angles to the drives` };
     return { text: 'done', tone: 'fine', detail: d, say: `${s.name} ended; the host holds its last pose` };
   }
   if (mode === 'catch' && h.catch && h.catch.phase !== 'balancing') return { ...catching(h, f.sim), detail: d };
@@ -68,7 +67,7 @@ export function status(f, { mode, goal = null, target, settle }) {
   if (mode === 'move') return { text: 'waiting for Go', tone: 'cool', detail: d,
     say: 'the ghost shows the target; Go plans the smoothest move at the set speed' };
   return { text: 'tracking', tone: 'cool', detail: d,
-    say: 'the host shapes the slider target into 800 Hz crank angles the drives can follow' };
+    say: `the host shapes the slider target into ${words.f5Hz} Hz crank angles the drives can follow` };
 }
 
 // Catch before its hand-off (host/catch.py state): what the host plans. `own`:

@@ -6,6 +6,7 @@ import time
 
 import numpy as np
 import pytest
+from aiohttp import WSCloseCode, WSMsgType
 from aiohttp.test_utils import TestClient, TestServer
 
 from host.live import Live
@@ -228,11 +229,17 @@ def test_only_this_computers_pages_reach_the_machine():
                 assert (await c.get("/ws", headers={**hs, **headers})).status == 403
             ws = await c.ws_connect("/ws", headers={"Origin": f"http://{here}"})  # the page itself
             assert json.loads((await ws.receive(timeout=30)).data)["type"] == "hello"
-            await ws.send_str('{"type": "stream", "pose": [NaN, 0, 0, 0, 0, 0]}')
-            while (m := json.loads((await ws.receive(timeout=10)).data))["type"] != "refused":
+            for bad, why in (('{"type": "stream", "pose": [NaN, 0, 0, 0, 0, 0]}', "not a number"),
+                             ("[" * 20_000 + "]" * 20_000, "not JSON"),  # past the parser's depth (RecursionError)
+                             ('{"type": ["power"], "action": "stop"}', "string type")):  # once a TypeError
+                await ws.send_str(bad)
+                while (m := json.loads((await ws.receive(timeout=10)).data))["type"] != "refused":
+                    pass
+                assert why in m["message"]  # refused; the page's connection goes on
+            await ws.send_str(json.dumps({"type": "stream", "pose": [0] * 6, "pad": "x" * 70_000}))
+            while (m := await ws.receive(timeout=10)).type == WSMsgType.TEXT:
                 pass
-            assert "not a number" in m["message"]
-            await ws.close()
+            assert m.type == WSMsgType.CLOSE and m.data == WSCloseCode.MESSAGE_TOO_BIG  # past MAX_MSG
     asyncio.run(go())
 
 
@@ -255,6 +262,10 @@ def test_an_answer_goes_to_the_page_that_asked_only():
             assert m["to"] == ha["you"] and m["re"] == "teleport"
             for _ in range(20):  # b sees frames, never a's refusal
                 assert json.loads((await b.receive(timeout=10)).data)["type"] == "frame"
+            await b.send_str(json.dumps({"type": "mode", "mode": "move"}))  # a drives (its last command): b may not
+            while (m := json.loads((await b.receive(timeout=10)).data))["type"] != "refused":
+                pass
+            assert m["re"] == "mode" and f"#{ha['you']}" in m["message"] and "has control" in m["message"]
             await a.close()
             await b.close()
     asyncio.run(go())
@@ -262,11 +273,13 @@ def test_an_answer_goes_to_the_page_that_asked_only():
 
 def test_a_new_ball_whose_mode_fails_keeps_the_old_machine(live, monkeypatch):
     live._apply({"type": "mode", "mode": "balance"})
-    plant, ball = live.plant, live.ball
+    kept = ("plant", "ball", "host", "runner", "sensor", "lag", "safety", "spec", "mode", "landed", "throw")
+    was, drawn, mode = {k: getattr(live, k) for k in kept}, live.rng.bit_generator.state, live.host.mode
 
     def broken(*a, **k):
         raise RuntimeError("no balancer")
     monkeypatch.setattr("host.live.Balancer", broken)
     with pytest.raises(RuntimeError):
-        live._apply({"type": "sim", "action": "kind", "kind": "pingpong" if ball == "golf" else "golf"})
-    assert live.plant is plant and live.ball == ball and live.mode == "balance"
+        live._apply({"type": "sim", "action": "kind", "kind": "pingpong" if live.ball == "golf" else "golf"})
+    assert all(getattr(live, k) is v for k, v in was.items()), [k for k, v in was.items() if getattr(live, k) is not v]
+    assert live.host.mode is mode and live.rng.bit_generator.state == drawn  # the random stream as if never drawn (A17)

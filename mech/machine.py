@@ -29,6 +29,7 @@ from host.dynamics import Dynamics
 from host.host import Host
 from host.machine import machine_clocks, wired
 from host.plan import RPM_MAX, plan_move
+from host.rate import RATE
 from host.runner import Runner
 from host.scripts import ScriptRun
 from host import world
@@ -94,7 +95,7 @@ class Run:
     in host/live.py's order. rate: the host's (PC) tick, Hz; speed, acc: the firmware's F5
     fields (host/machine.py); j0: RecordedPlant."""
 
-    def __init__(self, rig: dict, name: str, rng, abs0, rate: float = 800.0, speed: float = RPM_MAX,
+    def __init__(self, rig: dict, name: str, rng, abs0, rate: float = RATE, speed: float = RPM_MAX,
                  acc: int = 0, j0: float | None = None, planner: Dynamics | None = None):
         clocks, tim = self.clocks, self.tim = machine_clocks(rng)
         p = self.plant = RecordedPlant(BALL, clocks=clocks, abs0=abs0, j0=j0)

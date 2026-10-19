@@ -3,7 +3,10 @@ and anything else a RuntimeError, a call cancelled by its id only, a call held a
 samples, a dead child replaced."""
 
 import os
+import subprocess
+import sys
 import time
+from pathlib import Path
 
 import pytest
 
@@ -40,6 +43,14 @@ class Echo:  # the child's state: built there, from this module
 
     def where(self, call):
         return self.pid
+
+
+class Flaky(Echo):  # its first build fails (the assets mid-rewrite, say), the next one stands
+    def __init__(self, marker: str):
+        if os.path.exists(marker):
+            os.remove(marker)
+            raise RuntimeError("the assets are being rewritten")
+        super().__init__(0)
 
 
 @pytest.fixture(scope="module")
@@ -131,6 +142,45 @@ def test_restart_hands_the_calls_queued_behind_the_stuck_one_to_the_new_child(wo
     with pytest.raises(RuntimeError, match="stopped"):
         f.result(10)
     assert g.result(30) == worker.call("add", 0).result(30) + 1 and h.result(30) != pid
+
+
+def test_a_failed_build_answers_one_call_and_the_next_builds_anew(tmp_path):
+    marker = tmp_path / "rewriting"
+    marker.touch()
+    w = Worker("test_host_worker:Flaky", str(marker))
+    try:
+        with pytest.raises(RuntimeError, match="(?s)did not start.*being rewritten"):
+            w.call("where").result(60)
+        assert w.call("add", 2).result(60) == 2  # not failed for good: a new child, built
+    finally:
+        w.close()
+
+
+def test_a_child_held_at_its_gate_ends_when_its_parent_is_gone():
+    """The server killed while a way out is parked (paused): no EOF reaches a child that is not
+    reading its pipe, so the gate's poll looks for its parent, and an orphan ends itself."""
+    parent = subprocess.run([sys.executable, "-c", f"""
+import os, sys, time
+sys.path.insert(0, {str(Path(__file__).parent)!r})
+from host.worker import Worker
+w = Worker("test_host_worker:Echo", 10)
+w.call("where").result(60)  # built
+w.gate.clear()
+w.call("add", 1)  # held at the gate
+time.sleep(0.3)
+print(w.proc.pid, flush=True)
+os._exit(0)  # killed: no cleanup, no close
+"""], capture_output=True, text=True, timeout=120, cwd=Path(__file__).parent.parent)
+    pid = int(parent.stdout.split()[-1])
+    deadline = time.time() + 10
+    while time.time() < deadline:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.05)
+    os.kill(pid, 9)
+    raise AssertionError("the orphaned child is still running")
 
 
 def test_the_gate_never_waits_on_a_dead_child(worker):

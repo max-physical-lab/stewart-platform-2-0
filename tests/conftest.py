@@ -33,7 +33,7 @@ def pytest_configure(config) -> None:
     (the cache is shared by every checkout, source/jitdir.py): warm() on a warm cache still built a
     plant (13 s at load 40) on every pytest call."""
     if not hasattr(config, "workerinput"):  # the controller, or a run without workers
-        from balance.jitcache import ensure
+        from balance.warm import ensure
         if _uses_plant(config.args):
             ensure()
 

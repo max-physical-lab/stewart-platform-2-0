@@ -34,6 +34,7 @@ from balance.scenarios import SETTLE_MM
 from .kinds import AXES, KINDS, LIMITS, MASS_MAX, Refused, check_peak, resolve
 from .nominal import nominal  # noqa: F401 — also host/trial.py's
 from .profiles import series
+from .rate import RATE
 from .readout import Readout
 from .response import Response, baseline
 
@@ -221,7 +222,7 @@ def of(live, space: bool = True) -> Disturber:
     if (space and d.space is None and getattr(live, "safety", None) is not None
             and getattr(live.certifier, "worker", None) is None):  # a worker answers the checks
         from twin.space import Space  # noqa: PLC0415 — the session's engine, built by Safety
-        d.space = Space(live.safety.space.srv)
+        d.space = Space(live.safety.srv)
     return d
 
 
@@ -250,6 +251,6 @@ def observe(live, world, load) -> dict:
     return d.frame()
 
 
-def hello(rate: float = 800.0) -> dict:
+def hello(rate: float = RATE) -> dict:
     """`rate`: the host's tick (Hz): the samples are no closer than its ticks."""
     return {"kinds": KINDS, "limits": LIMITS, "massMax": MASS_MAX, "axes": list(AXES), "sample": max(SAMPLE, 1 / rate)}
