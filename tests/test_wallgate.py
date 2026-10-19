@@ -47,10 +47,20 @@ def test_a_dead_child_is_said_and_a_new_one_starts_with_the_next_stream(gate):
     msgs = gate.poll()
     assert [m[:2] for m in msgs] == [("error", "gate")] and gate.proc is None
     gate.stream([0, 0, 32, 0, 0, 0])  # no start since: dropped, no child spawned for it
-    assert gate.proc is None and gate.poll() == []
+    assert gate.proc is None and gate.poll() == [] and not gate.walking  # answered: no walk comes back
     gate.start(HOME)
     gate.stream([0, 0, 32, 0, 0, 0])
     assert np.allclose(_until(gate, "streamed")[2], [0, 0, 32, 0, 0, 0])
+
+
+def test_a_ranges_request_after_a_dead_child_starts_a_new_one(gate):
+    """Not dropped unanswered: a slider would keep its old walls' clamp for good."""
+    gate.proc.kill()
+    gate.proc.join(timeout=5)
+    assert [m[:2] for m in gate.poll()] == [("error", "gate")]
+    gate.ranges("b", HOME)
+    assert gate.proc is not None
+    assert _until(gate, "ranges", timeout=300)[1] == "b"
 
 
 def test_ranges_hold_the_pose_and_stop_at_the_wall(gate):
@@ -89,13 +99,14 @@ def test_a_slider_never_blocks_on_a_child_that_does_not_read():
     g = WallGate(background=False)
     g.background, g.proc, g.conn = True, _Alive(), (pipe := _Pipe())
     g.start(HOME)
-    slow = 0.0
+    times = []
     for k in range(1000):
         t0 = time.perf_counter()
         g.stream([k, 0, 32, 0, 0, 0])
         g.ranges("a", [k, 0, 32, 0, 0, 0])
-        slow = max(slow, time.perf_counter() - t0)
-    assert slow < 1e-3 and [m[0] for m in pipe.written] == ["start"]
+        times.append(time.perf_counter() - t0)
+    # p99, not the max: one preempted call on a loaded machine is the scheduler's (audit A69: max failed 3–14 %)
+    assert sorted(times)[989] < 1e-3 and [m[0] for m in pipe.written] == ["start"]
     assert [m[0] for m in g.outbox] == ["stream", "ranges"] and g.outbox[0][2] == [999, 0, 32, 0, 0, 0]
     pipe.replies.append(("read",))  # the child read the start: the latest target goes next, then the ranges
     assert g.poll() == [] and pipe.written[-1][:3] == ("stream", g.gen, [999, 0, 32, 0, 0, 0])

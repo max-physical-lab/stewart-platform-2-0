@@ -29,6 +29,7 @@ from host.dynamics import Dynamics
 from host.host import Host
 from host.machine import machine_clocks, wired
 from host.plan import RPM_MAX, plan_move
+from host.rate import RATE
 from host.runner import Runner
 from host.scripts import ScriptRun
 from host import world
@@ -39,7 +40,9 @@ BALL = "golf"  # the session's (host/live.py): parked, out of the world
 class RecordedPlant(Plant):
     """The plant, its motor torques J0·α read at every step: per leg the envelope and the
     peak load since `take_envelope`, and from `stats_from` (s) on the peak |τ_m|, the peak
-    load (|α_cmd|/ceiling(ω), 1 = saturated) and the RMS of dτ_m/dt."""
+    load (|α_cmd|/ceiling(ω), 1 = saturated) and the RMS of dτ_m/dt. It reads them in `step`,
+    so the runner steps it one step at a time (no runs: host/runner.py advance)."""
+    batches = False
 
     def __init__(self, *args, j0: float | None = None, **kw):
         super().__init__(*args, **kw)
@@ -92,7 +95,7 @@ class Run:
     in host/live.py's order. rate: the host's (PC) tick, Hz; speed, acc: the firmware's F5
     fields (host/machine.py); j0: RecordedPlant."""
 
-    def __init__(self, rig: dict, name: str, rng, abs0, rate: float = 800.0, speed: float = RPM_MAX,
+    def __init__(self, rig: dict, name: str, rng, abs0, rate: float = RATE, speed: float = RPM_MAX,
                  acc: int = 0, j0: float | None = None, planner: Dynamics | None = None):
         clocks, tim = self.clocks, self.tim = machine_clocks(rng)
         p = self.plant = RecordedPlant(BALL, clocks=clocks, abs0=abs0, j0=j0)

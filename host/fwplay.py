@@ -74,7 +74,7 @@ class Playout:
             if self.pl is not None:
                 self.pl[OFF] = self.off
             return  # out of order (none on one pipe) or repeated
-        self.f.append((tag, np.asarray(q, float)))
+        self.f.append((tag, np.array(q, float)))  # a copy: the host's array may change in place (the kernel reads PL)
         if (pl := self.pl) is not None:
             m, n, r = len(self.f), len(q), T0 + 3
             pl[CNT], pl[OFF] = m, self.off

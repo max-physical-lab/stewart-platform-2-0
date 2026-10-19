@@ -34,6 +34,8 @@ from balance.scenarios import SETTLE_MM
 from .kinds import AXES, KINDS, LIMITS, MASS_MAX, Refused, check_peak, resolve
 from .nominal import nominal  # noqa: F401 — also host/trial.py's
 from .profiles import series
+from .rate import RATE
+from .readout import Readout
 from .response import Response, baseline
 
 ACTIONS = ("disturb", "undisturb")
@@ -51,6 +53,7 @@ class Disturber:
         self.plant, self.space = plant, space  # space: a twin/space.py Space of its own (None: not checked)
         self.events: deque = deque(maxlen=64)
         self.n, self.t_read = 0, plant.t
+        self.rd = None  # the sampler's read of the plate and the ball (host/readout.py; not state)
         self.hook, self.grid = None, -1  # the sampler on the runner (not state), the SAMPLE multiple it last sampled in
         self.carry = 0.0  # peak load a frame took since the last sample (the plant resets it then)
         self.certifier = None  # the session's (host/certify.py): where the space is asked (not state)
@@ -58,7 +61,7 @@ class Disturber:
         self.radius = float(plant.m.geom("plate").size[0] * 1e3)
 
     def __getstate__(self) -> dict:
-        return {**self.__dict__, "space": None, "hook": None, "certifier": None}  # the restarted process's own (host/snapshot.py)
+        return {**self.__dict__, "space": None, "hook": None, "certifier": None, "rd": None}  # the restarted process's own (host/snapshot.py)
 
     def start(self, msg: dict, rng: np.random.Generator, settle_ball=None) -> dict:
         """An event now (settle_ball: Balance's ball band, host/response.py); raises: refused, nothing changed."""
@@ -169,10 +172,12 @@ class Disturber:
         if grid == self.grid:
             return None
         self.grid = grid
-        pose = p.pose()  # once: the deviation and the peak's pose
+        if self.rd is None or self.rd.plant is not p:
+            self.rd = Readout(p)
+        pose, ball = self.rd.read()  # once: the deviation and the peak's pose, the plant untouched
         load, self.carry = max(self.carry, float(p.load.max())), 0.0
         self.sample(p.t, pose - live.host.setpoint, load, live.runner.machine.status().fault,
-                    p.ball_state()["pos"][:2] if p.placed else None, pose)
+                    ball, pose)
         return None
 
     def frame(self) -> dict:
@@ -217,7 +222,7 @@ def of(live, space: bool = True) -> Disturber:
     if (space and d.space is None and getattr(live, "safety", None) is not None
             and getattr(live.certifier, "worker", None) is None):  # a worker answers the checks
         from twin.space import Space  # noqa: PLC0415 — the session's engine, built by Safety
-        d.space = Space(live.safety.space.srv)
+        d.space = Space(live.safety.srv)
     return d
 
 
@@ -246,6 +251,6 @@ def observe(live, world, load) -> dict:
     return d.frame()
 
 
-def hello(rate: float = 800.0) -> dict:
+def hello(rate: float = RATE) -> dict:
     """`rate`: the host's tick (Hz): the samples are no closer than its ticks."""
     return {"kinds": KINDS, "limits": LIMITS, "massMax": MASS_MAX, "axes": list(AXES), "sample": max(SAMPLE, 1 / rate)}

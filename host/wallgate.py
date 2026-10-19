@@ -30,7 +30,8 @@ page), a newer request of that key replacing its one under way. `gen` tells a re
 start since, or a refused one) from the current one's. The child is spawned
 with the gate (its engine warm before the first Stream) on the plant's
 signature (a mismatch refuses every start); if it dies, the next poll says
-so ("error", "gate", …) and the next start spawns it anew.
+so ("error", "gate", …) and the next start or ranges request spawns it anew
+(a stream target with no start since is dropped, answered: no walk comes).
 """
 
 from __future__ import annotations
@@ -182,9 +183,10 @@ class WallGate:
             _out(self.inline.append, out)
             return
         if self.proc is None:
-            if msg[0] != "start":
-                return  # a dead child's stream had no start since: dropped (the session restarts it)
-            self._spawn()
+            if msg[0] == "stream":  # a dead child's stream had no start since: dropped (the session restarts it)
+                self.answered = self.sent
+                return
+            self._spawn()  # a start, or a page's ranges: a new child (the sliders' walls never go stale)
         if msg[0] == "start":  # a new stream: the old one's targets and start are moot
             self.outbox = [m for m in self.outbox if m[0] not in ("start", "stream")]
         elif msg[0] == "stream":  # only the latest target is walked anyway

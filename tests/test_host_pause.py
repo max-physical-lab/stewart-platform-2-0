@@ -84,9 +84,7 @@ def test_pause_parks_the_thread_keeps_the_state_and_resume_continues(rig_json):
         frames = [m for m in out if m["type"] == "frame"]
         assert frames[-1]["sim"]["paused"] and frames[-1] is live.still  # the last frame says so
         t, q, n = live.plant.t, live.plant.d.qpos.copy(), len(out)
-        cpu = time.process_time()
-        time.sleep(0.5)
-        assert time.process_time() - cpu < 0.05  # parked: no work (the build's threads idle too)
+        time.sleep(0.5)  # parked: nothing advances (process CPU time is not evidence: any leaked thread counts, audit A69)
         assert live.plant.t == t and np.array_equal(live.plant.d.qpos, q) and len(out) == n
         assert live.hello()["sim"]["paused"]
 

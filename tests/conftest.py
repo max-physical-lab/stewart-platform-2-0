@@ -1,6 +1,7 @@
 """Fixtures for tests that need the built assets (`npm run build`) or node."""
 
 import json
+import os
 import struct
 import threading
 import time
@@ -32,7 +33,7 @@ def pytest_configure(config) -> None:
     (the cache is shared by every checkout, source/jitdir.py): warm() on a warm cache still built a
     plant (13 s at load 40) on every pytest call."""
     if not hasattr(config, "workerinput"):  # the controller, or a run without workers
-        from balance.jitcache import ensure
+        from balance.warm import ensure
         if _uses_plant(config.args):
             ensure()
 
@@ -43,6 +44,44 @@ def js_meshes():
     `pytestmark = pytest.mark.usefixtures("js_meshes")`."""
     from tests import jsfixture  # noqa: PLC0415
     yield from jsfixture.js_meshes()
+
+
+@pytest.fixture
+def frozen_servo():
+    """(params, fixed) of the servo the JS ran on, read by the code under test for this test only
+    (tests/jsfixture.py frozen_servo): a JS-parity test lists it, a refit of servo.json leaves it alone."""
+    from tests import jsfixture  # noqa: PLC0415
+    with jsfixture.frozen_servo() as servo:
+        yield servo
+
+
+STALE = "STALE-SKIP"
+
+
+def skip_stale(why: str) -> None:
+    """Skip a check whose inputs moved on from what it was written against (a JS-parity fixture after a CAD
+    change, motion_space.json after a geometry change), loudly: the run's summary lists it and SP2_STRICT_SKIPS=1
+    (tools/felix-test.sh) fails the run. A plain skip is one count among the dots; this one is never missed."""
+    pytest.skip(f"{STALE}: {why}")
+
+
+def _stale(reporter) -> list:
+    return [r for r in reporter.stats.get("skipped", []) if STALE in str(r.longrepr)]
+
+
+def pytest_terminal_summary(terminalreporter) -> None:
+    if lost := _stale(terminalreporter):
+        terminalreporter.section("checks NOT RUN (skipped on stale inputs)", sep="!", red=True, bold=True)
+        for r in lost:
+            terminalreporter.write_line(f"{r.nodeid}: {str(r.longrepr[-1]).split(STALE + ': ', 1)[-1]}", red=True)
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_sessionfinish(session, exitstatus) -> None:
+    """SP2_STRICT_SKIPS=1: a run with a stale-skipped check fails (the controller's verdict, not a worker's)."""
+    if os.environ.get("SP2_STRICT_SKIPS") and not hasattr(session.config, "workerinput") and exitstatus == 0:
+        if _stale(session.config.pluginmanager.get_plugin("terminalreporter")):
+            session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
 @pytest.hookimpl(optionalhook=True)  # pytest-xdist's: absent without the dev group
@@ -56,11 +95,10 @@ def pytest_xdist_auto_num_workers(config) -> int:
 
 @pytest.fixture(autouse=True)
 def _no_session_left_running(monkeypatch):
-    """A live session (host/live.py) a test started is stopped by its end, its wall child process
-    (host/wallgate.py) with it: a session left running steps a plant under every later test
-    (balance/stepcost.py counts every thread's steps), a `wall` left holds ~0.4 GB. Fails the test
-    that left one (stopping it first, so the later tests are spared); any child process left fails too."""
-    import multiprocessing  # noqa: PLC0415
+    """A live session (host/live.py) a test started is stopped by its end: one
+    left running steps a plant under every later test (balance/stepcost.py
+    counts every thread's steps). Fails the test that left it. (The thread holds its Live
+    weakly, host/clock.py thread: the sessions are found by watching Live.__init__.)"""
     import sys  # noqa: PLC0415
     import weakref  # noqa: PLC0415
 
@@ -74,38 +112,71 @@ def _no_session_left_running(monkeypatch):
         monkeypatch.setattr(mod.Live, "__init__", tracked)
     yield
     deadline = time.monotonic() + 5  # a server's shutdown may still be stopping it
-    while any(t.name == "live" for t in threading.enumerate()) and time.monotonic() < deadline:
+    while (left := [t for t in threading.enumerate() if t.name == "live"]) and time.monotonic() < deadline:
         time.sleep(0.05)
-    left = [t for t in threading.enumerate() if t.name == "live"]
     for ref in made:  # stopped here, or every later test fails with this one
-        if (live := ref()) is not None and (live.thread.is_alive() or (
-                live.safety is not None and live.safety.wall.proc is not None)):
-            live.stop()
-    kids = [p for p in multiprocessing.active_children() if not p.name.startswith("worker ")]  # host/worker.py's is shared on purpose
-    for p in kids:
-        p.terminate()
-        p.join(5)
+        if (live := ref()) is not None and live.thread.is_alive():
+            live._stop.set()
     assert not left, f"{len(left)} live session thread(s) left running"
-    assert not kids, f"child process(es) left running: {sorted({p.name for p in kids})}: stop() the Live (use the `live` fixture)"
+
+
+def _walls() -> list:
+    """The wall's child processes (host/wallgate.py: a background session's, one per Safety) still alive."""
+    import multiprocessing  # noqa: PLC0415
+    return [p for p in multiprocessing.active_children() if p.name == "wall"]
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _no_wall_left_running():
+    """A background session or WallGate a module made is stopped by the module's end (Live.stop(), WallGate.close()):
+    a child left behind idles on a core until the run ends. Ended here, and fails the module that left it."""
+    yield
+    deadline = time.monotonic() + 5  # a close may still be reaping it
+    while (left := _walls()) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    for p in left:
+        p.terminate()
+    assert not left, f"{len(left)} 'wall' process(es) left running: stop the sessions (the `stopping` fixture)"
 
 
 @pytest.fixture
-def make_live(rig_json):
-    """`make_live(emit, **kw)`: a Live (host/live.py) on the built rig, stopped at the test's end,
-    whatever it did (its wall child process and session thread with it): a test that builds one
-    with `background=True` takes it from here, never `Live(...)` bare."""
-    from host.live import Live  # noqa: PLC0415
+def stopping():
+    """stopping(live) -> live, stopped at the test's end, passing or not: its thread, the wall's child, the walk."""
+    made = []
+    yield lambda live: made.append(live) or live
+    for live in made:
+        live.stop()
 
-    made: list = []
 
-    def make(emit=lambda m: None, **kw):
-        made.append(live := Live(rig_json, emit, **kw))
+@pytest.fixture(scope="session")
+def collapse_file(rig_json, tmp_path_factory) -> Path:
+    """The machine let go at YAW and enabled where it fell (tests/session.py collapse), built once per run and
+    written (host/snapshot.py): the 4-8 s of simulated time every test starting there used to spend."""
+    from tests import session  # noqa: PLC0415
+    path = tmp_path_factory.mktemp("collapse") / "collapsed.pkl"
+    session.collapse(rig_json, path)
+    return path
+
+
+@pytest.fixture
+def collapsed(rig_json, collapse_file):
+    """collapsed(out=None, **Live kwargs) -> a session on from the collapse, bit for bit; stopped at the test's end."""
+    from tests import session  # noqa: PLC0415
+    made = []
+
+    def make(out=None, **kw):
+        made.append(live := session.restored(rig_json, collapse_file, out, **kw))
         return live
-    try:
-        yield make
-    finally:
-        for live in reversed(made):
-            live.stop()
+    yield make
+    for live in made:
+        live.stop()
+
+
+@pytest.fixture(scope="session")
+def golf_offset_run() -> dict:
+    """host.record.record('golf', 'offset'): ~3 s of simulation, read by several modules (never changed by them)."""
+    from host.record import record  # noqa: PLC0415
+    return record("golf", "offset")
 
 
 def _built(name: str, by: str = "npm run build") -> Path:

@@ -6,12 +6,16 @@
 # $box + $jobid (a job on a box that goes on), $cidr, $tmp, $tmpref.
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$here/cloud.env"
+. "$here/cloud-state.sh"
 
 export AWS_PAGER="" AWS_DEFAULT_REGION=$CLOUD_REGION
 q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }  # one shell word, quotes and all
 ssh_() {  # a throwaway host: its key changes every run, so it is not remembered
-  ssh -i "$CLOUD_KEY_FILE" -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=30 -o ServerAliveCountMax=6 \
-    -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR "$@"
+  ssh -i "$CLOUD_KEY_FILE" -o BatchMode=yes -o ConnectTimeout=${CLOUD_CT:-10} -o ServerAliveInterval=30 -o ServerAliveCountMax=6 \
+    -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR $(mux_opts) "$@"
+}
+mux_opts() {  # CLOUD_MUX=1 (tools/lane-remote.sh): one ssh connection shared by a forwarded job's calls
+  [ -z "${CLOUD_MUX:-}" ] || echo "-o ControlMaster=auto -o ControlPath=$CLOUD_STATE/cm-%C -o ControlPersist=45"
 }
 
 # Instances of this project that still cost money (any state but terminated).
@@ -22,9 +26,9 @@ cloud_active() {
 }
 # cloud_find_lane: sets $lane_id / $lane_ip to the running warm box (empty: none).
 cloud_find_lane() {
-  read -r lane_id lane_ip < <(aws ec2 describe-instances --filters Name=tag:sp2,Values=1 Name=tag:sp2-role,Values=lane \
-    Name=instance-state-name,Values=running --query 'Reservations[].Instances[].[InstanceId,PublicIpAddress]' --output text | head -1) || :
-  lane_id=${lane_id:-} lane_ip=${lane_ip:-}
+  read -r lane_id lane_ip lane_t < <(aws ec2 describe-instances --filters Name=tag:sp2,Values=1 Name=tag:sp2-role,Values=lane \
+    Name=instance-state-name,Values=running --query 'Reservations[].Instances[].[InstanceId,PublicIpAddress,LaunchTime]' --output text | head -1) || :
+  lane_id=${lane_id:-} lane_ip=${lane_ip:-} lane_t=${lane_t:-}
 }
 
 # cloud_open_door: SSH from this caller's /32 only. Sets $cidr. With no box up, the rules of
@@ -67,7 +71,8 @@ cloud_launch() {
     spec+=("ResourceType=spot-instances-request,Tags=[$tags]")
     market=(--instance-market-options 'MarketType=spot,SpotOptions={SpotInstanceType=one-time,InstanceInterruptionBehavior=terminate}')
   fi
-  local tspec=(); for s in "${spec[@]}"; do tspec+=(--tag-specifications "$s"); done
+  # one --tag-specifications with every spec after it: a repeated flag keeps only the LAST (the spot request), leaving the instance untagged
+  local tspec=(--tag-specifications "${spec[@]}")
   aws ec2 run-instances "$@" --image-id "${CLOUD_AMI_CACHE:-$CLOUD_AMI}" --instance-type "$t" --key-name "$CLOUD_KEY_NAME" \
     --security-group-ids "$CLOUD_SG" --count 1 --instance-initiated-shutdown-behavior terminate \
     --metadata-options HttpTokens=required,HttpPutResponseHopLimit=1 \
@@ -84,6 +89,7 @@ cloud_dry() {
 # cloud_start <spot|od> <type> <role> <max> <idle> <label> <fallback 0|1>: launch, wait, boot. Sets $iid, $box, $mode.
 cloud_start() {
   mode=$1 _t=$2
+  cloud_budget_ok || return 1
   cloud_userdata "$tmp/user-data" "$4" "$5"
   if ! iid=$(cloud_launch "$mode" "$_t" "$3" "$tmp/user-data" "$6" 2>"$tmp/launch.err"); then
     if [ "$mode" = spot ] && [ "$7" = 1 ]; then
@@ -92,6 +98,7 @@ cloud_start() {
       iid=$(cloud_launch od "$_t" "$3" "$tmp/user-data" "$6") || { iid=; return 1; }
     else cat "$tmp/launch.err" >&2; iid=; return 1; fi
   fi
+  ledger_open "$iid"
   echo "$tool: $mode $_t $iid, hard cap $4 min, idle $5 min" >&2
   aws ec2 wait instance-running --instance-ids "$iid"
   ip=$(aws ec2 describe-instances --instance-ids "$iid" --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
@@ -108,7 +115,7 @@ cloud_cleanup() {
   trap '' INT TERM
   if [ -n "${iid:-}" ]; then
     aws ec2 terminate-instances --instance-ids "$iid" >/dev/null \
-      && echo "$tool: terminated $iid" >&2 \
+      && ledger_close "$iid" && echo "$tool: terminated $iid" >&2 \
       || echo "$tool: TERMINATING $iid FAILED: run tools/cloud-gc.sh now" >&2
   elif [ -n "${jobid:-}" ] && [ -n "${box:-}" ]; then
     ssh_ "$box" "sh -s -- finish $jobid" < "$here/cloud-job.sh" 2>/dev/null \

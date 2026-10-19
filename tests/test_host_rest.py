@@ -16,15 +16,9 @@ import numpy as np
 
 from balance.plant import ASSETS
 from host.live import Live
+from tests.session import drive
 
 HOME = np.array(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
-
-
-def _run(s: Live, seconds: float) -> dict:
-    s.runner.advance(s.plant.t + seconds)
-    s._commands()
-    s._power()
-    return s._frame()
 
 
 def _ranges(s: Live, pose, out: list) -> dict:
@@ -41,11 +35,11 @@ def _fallen(s: Live) -> np.ndarray:
     """Released from yaw 15, enabled where it lies: the rest (host setpoint)."""
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": (HOME + [0, 0, 0, 0, 0, 15]).tolist(), "speed": 1}, page=3)
-    _run(s, s.motion.plan.T + 0.5)
+    drive(s, s.motion.plan.T + 0.5)
     s._apply({"type": "power", "action": "release"})
-    _run(s, 3.0)
+    drive(s, 3.0)
     s._apply({"type": "power", "action": "enable"})
-    f = _run(s, 0.5)
+    f = drive(s, 0.5)
     rest = np.array(f["host"]["setpoint"])
     assert rest[2] - HOME[2] < -50 and rest[5] > 25  # fallen and yawed, as on felix (z −60.6, yaw 32.1)
     assert np.array_equal(f["host"]["target"], f["host"]["setpoint"])  # held where it lies: the host's target
@@ -60,29 +54,29 @@ def test_a_fallen_rest_is_outside_and_stream_takes_the_way_into_the_space(rig_js
     s._apply({"type": "mode", "mode": "stream"}, page=3)  # the way into the space (inline here), then the stream
     assert s.entering is not None
     entry = s.entering.copy()
-    _run(s, s.motion.plan.T + 1.0)
+    drive(s, s.motion.plan.T + 1.0)
     assert s.entering is None and s.safety.anchored
-    assert np.abs(np.array(_run(s, 0.5)["sim"]["world"]) - entry).max() < 0.1
+    assert np.abs(np.array(drive(s, 0.5)["sim"]["world"]) - entry).max() < 0.1
     assert "refused" not in _ranges(s, s.host.setpoint, out)
 
 
-def test_a_way_out_past_its_wall_time_is_refused_and_stream_is_not_left_frozen(make_live, monkeypatch):
+def test_a_way_out_past_its_wall_time_is_refused_and_stream_is_not_left_frozen(rig_json, monkeypatch, stopping):
     import host.certify as certify
-    s = make_live((out := []).append, powered=True, seed=0, background=True)
+    s = stopping(Live(rig_json, (out := []).append, powered=True, seed=0, background=True))
     rest = _fallen(s)
     w = s.certifier.worker
     w.gate.clear()  # the walk makes no progress (felix starved it): the session runs on
     try:
         s.command({"type": "mode", "mode": "stream"}, page=3)
-        _run(s, 0.0)
+        drive(s, 0.0)
         assert s.certifier.busy
         for dz in range(30):  # a slider at 60 Hz meanwhile: one target waits, the latest
             s.command({"type": "stream", "pose": (HOME + [0, 0, dz / 10, 0, 0, 0]).tolist()}, page=3)
-        _run(s, 0.0)
+        drive(s, 0.0)
         assert [m["type"] for _, m in s.later] == ["stream"] and s.later[0][1]["pose"][2] == HOME[2] + 2.9
         monkeypatch.setattr(certify, "LIMIT", 0.0)  # its wall time is up
         time.sleep(0.05)
-        _run(s, 0.02)
+        drive(s, 0.02)
     finally:
         w.gate.set()
     refused = [m for m in out if m["type"] == "refused"]
@@ -94,24 +88,24 @@ def test_a_way_out_past_its_wall_time_is_refused_and_stream_is_not_left_frozen(m
     t0 = time.time()
     while s.mode != "stream" or s.entering is not None or s.certifier.busy:
         assert time.time() - t0 < 120, f"no way in: {out[-3:]}"
-        _run(s, 0.1)
+        drive(s, 0.1)
     s.command({"type": "stream", "pose": (HOME + [0, 0, 3, 0, 0, 0]).tolist()}, page=3)
     t0 = time.time()
-    while np.abs(np.array(_run(s, 0.2)["sim"]["world"]) - (HOME + [0, 0, 3, 0, 0, 0])).max() > 0.1:
+    while np.abs(np.array(drive(s, 0.2)["sim"]["world"]) - (HOME + [0, 0, 3, 0, 0, 0])).max() > 0.1:
         assert time.time() - t0 < 60, "the stream never arrived"
 
 
-def test_a_mode_picked_while_it_climbs_out_is_refused_not_walked_on_the_session_thread(make_live):
+def test_a_mode_picked_while_it_climbs_out_is_refused_not_walked_on_the_session_thread(rig_json, stopping):
     """A way out under way (a Go's, walked in the worker and committed): its setpoint moves outside
     the space. Balance then planned a second way out inline, on the session thread: seconds of no
     frames, Stop behind it, no limit. It is refused at once, and a Stop in the same pass acts."""
-    s = make_live((out := []).append, powered=True, seed=0, background=True)
+    s = stopping(Live(rig_json, (out := []).append, powered=True, seed=0, background=True))
     _fallen(s)
     s.command({"type": "move", "target": HOME.tolist(), "speed": 0.3}, page=3)
     s._commands()
     s.certifier.wait(s)
     assert s.motion.plan is not None
-    _run(s, 0.05)
+    drive(s, 0.05)
     assert s.safety.outside(s.host.setpoint) and not s._still()
 
     def inline(*a, **k):

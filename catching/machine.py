@@ -3,8 +3,9 @@
 - Heave speed cap V(z): every crank at SPEED_SHARE of the host's motor-speed cap
   (balance/servo.py RPM_MAX, 2500 RPM, the F5 speed field: K8's limit-cycle onset
   scaled to the 24 V supply, less 5 %; balance/servo.py rpm_cap) through the 16:1 gearbox, divided by the steepest leg's |dq/dz| (IK
-  Jacobian, balance/kin.py), over motion_space.json's z extent (the R1
-  floor at the center, z ≈ −20.3, is the planners' own Z_MIN).
+  Jacobian, balance/kin.py), over the centre line's z range (motion_space.json
+  home.heave, catching/heave.py: the R1 floor and the ceiling with the error;
+  z_range: the planners' bounds, less the tracking error).
 - Normal speed: the same cap for a translation along a tilted plate's normal.
 - Tilt cone at home and the stroke from motion_space.json.
 Units: mm, deg, s.
@@ -21,6 +22,7 @@ import numpy as np
 
 from balance.kin import CrankIK
 from host.machine import RPM_MAX
+from space.scene import stamp
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 SPEED_SHARE = 0.8  # of the F5 speed field (the host's cap) a plan may use; the rest is the drives' catch-up
@@ -31,9 +33,20 @@ Z_STEP = 2.5  # mm: heave table spacing
 AXES = ("x", "y", "z", "roll", "pitch", "yaw")  # motion_space.json extents, by index
 
 
+_BUILT: list = [None]  # the build products' stamp (space/scene.py) the caches below were read at
+
+
 @lru_cache(maxsize=1)
 def assets() -> tuple[dict, dict]:
+    _BUILT[0] = stamp(ASSETS)
     return (json.loads((ASSETS / "rig.json").read_text()), json.loads((ASSETS / "motion_space.json").read_text()))
+
+
+def fresh() -> None:
+    """Read the assets anew if a rebuild changed them since (~30 µs: once per Catch, not per plan; the
+    caches here would otherwise keep the old rig and motion space for the process's life)."""
+    if _BUILT[0] is not None and stamp(ASSETS) != _BUILT[0]:
+        refresh()
 
 
 def crank_rate(rpm: float = RPM) -> float:
@@ -59,12 +72,30 @@ def speed_cap(pose, direction, rpm: float = RPM) -> float:
     return crank_rate(rpm) / rate
 
 
+TRACK_MM = 0.4  # mm: a plan's tracking error on the live machine (catching/stroke.py: 500 mm/s tracked to 0.31 mm)
+
+
+def heave() -> dict:
+    """motion_space.json home.heave: the centre line's z range with the operating error (catching/heave.py)."""
+    h = assets()[1]["home"].get("heave")
+    if h is None:
+        raise RuntimeError("motion_space.json has no home.heave (Catch's z range): run `uv run python -m catching.heave` "
+                           "(npm run space's step)")
+    return h
+
+
+def z_range() -> tuple[float, float]:
+    """(z min, z max) mm a plan may reach: the centre line's certified range less the tracking error."""
+    h = heave()
+    return h["min"] + TRACK_MM, h["max"] - TRACK_MM
+
+
 @lru_cache(maxsize=4)
 def heave_table(rpm: float = RPM) -> tuple[np.ndarray, np.ndarray]:
-    """(z grid, V(z) mm/s) at the center, level, over the motion space's z
-    extent (0 where the IK does not close)."""
-    lo, hi = extent("z")
-    zg = np.arange(np.ceil(lo / Z_STEP) * Z_STEP, hi, Z_STEP)
+    """(z grid, V(z) mm/s) at the center, level, over the centre line's z range (home.heave; 0 where the IK
+    does not close, and past the grid)."""
+    h = heave()  # its grid covers the range and a step past each end (the bound itself is z_range's)
+    zg = np.arange(np.floor(h["min"] / Z_STEP) * Z_STEP, h["max"] + Z_STEP, Z_STEP)
 
     def cap(z):
         try:
@@ -73,6 +104,13 @@ def heave_table(rpm: float = RPM) -> tuple[np.ndarray, np.ndarray]:
             return 0.0
 
     return zg, np.array([cap(z) for z in zg])
+
+
+def refresh() -> None:
+    """Read the assets anew (host/live.py, when a rebuild changed them): the caches above are per build."""
+    assets.cache_clear()
+    ik.cache_clear()
+    heave_table.cache_clear()
 
 
 def heave_cap(z, rpm: float = RPM) -> np.ndarray:
