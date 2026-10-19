@@ -92,19 +92,26 @@ class Drift:
             raise ValueError("Drift: drive groups (gearbox internals, collide: false) have no ratio")
         self.body = np.array([(-1, 0) if s < 2 else ((s - 2) // 6, (s - 2) % 6)
                               for s in collider.slot])  # (leg, body crank … mount), or (−1, ·): the frame, the plate
+        slot = np.asarray(collider.slot)  # parts of one slot share a placement and a ratio
+        self._order = np.argsort(slot, kind="stable")
+        self._start = np.flatnonzero(np.r_[True, np.diff(slot[self._order]) != 0, True])
 
     def at(self, st, ball_states, ratio, rigid):
         """The ball around state st (ball_states: the placements at its other
         states, space/nbfall.py; ratio: each body's 6×6, rigid: the plate's,
         space/error.py slack) -> self, ready for pad/bound/slab/separate/least."""
-        self.states = [st, *ball_states]
+        states = [st, *ball_states]
+        return self.placed(np.stack([s.R for s in states]), np.stack([s.t for s in states]), ratio, rigid)
+
+    def placed(self, R, t, ratio, rigid):
+        """at's, from every slot's transform at the NS states (R NS×slots×3×3, t NS×slots×3)."""
         leg, k = self.body[:, 0], self.body[:, 1]
         self.rr = np.where(leg >= 0, np.asarray(ratio, float)[np.maximum(leg, 0), k], float(rigid))
         slot = self.C.slot
-        self.R = np.ascontiguousarray(np.stack([s.R[slot] for s in self.states]))  # NS×parts×3×3
-        self.t = np.ascontiguousarray(np.stack([s.t[slot] for s in self.states]))
+        self.R = np.ascontiguousarray(R[:, slot])  # NS×parts×3×3
+        self.t = np.ascontiguousarray(t[:, slot])
         self._rels = {}
-        self.pad = nb.pads(self.R, self.t, self.c_whole, self.r_whole, self.rr)
+        self.pad = nb.pads_by(self.R, self.t, self.c_whole, self.r_whole, self.rr, self._order, self._start)
         return self
 
     def _rr(self, i, k) -> float:

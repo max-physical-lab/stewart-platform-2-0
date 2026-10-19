@@ -23,7 +23,9 @@ was asked before (a remembered axis's own closure; the culprit's stop).
 
 fast (with err only): the bounds alone, no exact distance and no memory —
 the pieces' bound, the slab along the hulls' axis, then the triangle trees
-decide (space/nbtree.py least). Its Gilbert runs longer (REFINE) than the
+decide (space/nbtree.py least); before them all, a pair's two-joint
+clearance table (space/clearance.py: every cell its joints can reach over
+the ball clears its base). Its Gilbert runs longer (REFINE) than the
 mesh test's own, so its slab can clear a pair the mesh test's axis cannot
 (phase 2 on felix: 23 of 300 ray stops); the mesh test therefore tries the
 fast certificates first, per pair, and a pose the fast test passes the mesh
@@ -36,6 +38,7 @@ from __future__ import annotations
 import numpy as np
 
 from .collide import CLEAR
+from .cleartables import Tables
 from .drift import GILBERT, Drift
 from .nbprobe import boxed, first
 
@@ -57,6 +60,7 @@ class Probe:
         self._meshed, self._base = {}, {}  # the pairs the meshes decide (per tables' use), bases per margin
         self._out = np.empty(n, np.int64)  # fast: the broad phase's pairs
         self.c_whole, self.r_whole = self.drift.c_whole, self.drift.r_whole
+        self.tables = Tables.load(C)  # the two-joint clearance tables (space/clearance.py), a fast certificate
 
     def hit(self, n, R, t, state, tf, base):
         """Pair n's boolean narrow phase -> 'collision', 'clearance' (closer
@@ -153,14 +157,18 @@ class Probe:
         fixed = self.bolted_hit(margin)
         if fixed:
             return fixed
-        D = self.drift.at(state, [C.placement.pose_state(r) for r in err["ball"]], err["ratio"], err["rigid"]) \
-            if err else None
+        if err:
+            Rb, tb = C.placement.batch(err["ball"])
+            D = self.drift.placed(np.concatenate([state.R[None], Rb]), np.concatenate([state.t[None], tb]),
+                                  err["ratio"], err["rigid"])
+        else:
+            D = None
         R, t = C.placed(state)
         among = self._among((limits is not None, partners))
         if fast:  # the same broad phase compiled, its pair list kept (space/nbprobe.py)
             n = boxed(np.ascontiguousarray(R), np.ascontiguousarray(t), C.corners, margin / 2 + D.pad, C.I, C.K,
                       among, self._out)
-            return self._bounded(self._out[:n], margin, D)
+            return self._bounded(self._out[:n], margin, D, state.leg_q, err["dq"])
         cand = C.candidates(R, t, margin, pad=D.pad if D else None, among=among)
         order = cand  # pair order: the stop reported
         tf = C._transforms(R, t, cand)
@@ -169,7 +177,7 @@ class Probe:
             base = np.where(C.is_self[order], 0.0, margin)  # joint >= 0 pairs: tabled, so not among them
             keep = far < base + D.pad[C.I[order]] + D.pad[C.K[order]]
             order, far = order[keep], far[keep]
-            keep = self._open(order, margin, D)  # the fast certificates first: what they clear is clear
+            keep = self._open(order, margin, D, state.leg_q, err["dq"])  # the fast certificates first: they decide
             order, far = order[keep], far[keep]
         else:
             far = np.full(len(order), -np.inf)
@@ -200,30 +208,31 @@ class Probe:
             self._meshed[key] = np.flatnonzero(~C.mount & ~tabled).astype(np.int64)
         return self._meshed[key]
 
-    def _first(self, order, margin, D) -> int:
+    def _first(self, order, margin, D, q, dq) -> int:
         """Index into order of the first pair no fast certificate clears at its base, or -1."""
         C = self.C
         if margin not in self._base:
             self._base[margin] = np.where(C.is_self, 0.0, margin)
         return first(np.ascontiguousarray(order, np.int64), C.I, C.K, self._base[margin], D.R, D.t, D.rr, D.pad,
-                     D.c_whole, D.r_whole, D.H, D.off, D.pc, D.pr, D.pn, *D.T, GILBERT)
+                     D.c_whole, D.r_whole, D.H, D.off, D.pc, D.pr, D.pn, *D.T, GILBERT, *self.tables.args,
+                     np.ascontiguousarray(q, float), np.ascontiguousarray(dq, float))
 
-    def _open(self, order, margin, D) -> np.ndarray:
+    def _open(self, order, margin, D, q, dq) -> np.ndarray:
         """Which pairs of order the fast certificates leave open (a mask, order kept)."""
         keep, s = np.zeros(len(order), bool), 0
         while s < len(order):
-            j = self._first(order[s:], margin, D)
+            j = self._first(order[s:], margin, D, q, dq)
             if j < 0:
                 break
             keep[s + j] = True
             s += j + 1
         return keep
 
-    def _bounded(self, order, margin, D):
+    def _bounded(self, order, margin, D, q, dq):
         """The pairs by the bounds alone (fast, space/nbprobe.py): the first whose
         distance over the ball no lower bound puts at its base or more, or None."""
         C = self.C
-        j = self._first(order, margin, D)
+        j = self._first(order, margin, D, q, dq)
         base = self._base[margin]
         if j < 0:
             return None

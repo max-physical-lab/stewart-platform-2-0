@@ -184,6 +184,28 @@ class Placement:
         t = np.concatenate([r.bodies[1][:, :5], r.mounts[1][:, None]], 1)
         return self.state(r.plate, (R, t), r.q)
 
+    def batch(self, reports) -> tuple:
+        """Every slot's transform at each of the solved reports at once (pose_state's,
+        stacked) -> (R n×slots×3×3, t n×slots×3)."""
+        p = reports[0]._p
+        n, q = len(reports), np.stack([r.q for r in reports])
+        Tp = np.stack([r.Tp[0] for r in reports]), np.stack([r.Tp[1] for r in reports])
+        R, t = np.empty((n, self.n, 3, 3)), np.empty((n, self.n, 3))
+        R[:, 0], t[:, 0] = I3, 0
+        R[:, 1], t[:, 1] = compose(Tp, p.home)
+        B = p.legs.forward(q)
+        R[:, 2:38].reshape(n, 6, 6, 3, 3)[:, :, :5] = B[0][:, :, :5]
+        t[:, 2:38].reshape(n, 6, 6, 3)[:, :, :5] = B[1][:, :, :5]
+        M = compose((Tp[0][:, None], Tp[1][:, None]), p.mounts)
+        R[:, 2:38].reshape(n, 6, 6, 3, 3)[:, :, 5], t[:, 2:38].reshape(n, 6, 6, 3)[:, :, 5] = M
+        if self.drive:
+            m = len(self.drive)
+            DR, Dt = np.empty((n * m, 3, 3)), np.empty((n * m, 3))
+            nbgeom.screws(np.tile(self._dp, (n, 1)), np.tile(self._dw, (n, 1)),
+                          (self._gain * q[:, self._dleg, 0]).ravel(), DR, Dt)
+            R[:, 38:], t[:, 38:] = DR.reshape(n, m, 3, 3), Dt.reshape(n, m, 3)
+        return R, t
+
     def cad_state(self) -> State:
         return self.state((I3, np.zeros(3)), (np.broadcast_to(I3, (6, 6, 3, 3)), np.zeros((6, 6, 3))),
                           np.zeros((6, 6)))

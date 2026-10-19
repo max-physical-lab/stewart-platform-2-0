@@ -30,6 +30,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from space.cleartables import require
 from space.collide import CLEAR, Collider
 from space.error import ERR
 from space.kinematic import stop_text
@@ -38,7 +39,7 @@ from space.scene import ASSETS, load_scene
 from space.space import Space as _Space
 from space.space import space_signature
 
-INPUTS = ("model.glb", "catalog.json", "rig.json", "joint_limits.json")  # what the engine is built from
+INPUTS = ("model.glb", "catalog.json", "rig.json", "joint_limits.json", "clearance.npz")  # what the engine is built from
 
 
 class SpaceError(RuntimeError):
@@ -68,6 +69,7 @@ class Engine:
         file = json.loads((ASSETS / "joint_limits.json").read_text())
         try:
             limits = Limits(file, scene.rig, scene.catalog)
+            require(scene, CLEAR)
         except ValueError as e:  # stale tables
             raise SpaceError(str(e)) from None
         self.space = _Space(scene.rig, Collider(scene), limits, err=ERR)

@@ -196,6 +196,19 @@ class Limits:
             self.extra = data["partners"]["table"]
         self.partners = self.extra is not None
         self.margin = data["partners"]["margin"] if self.partners else None
+        self._spans = [self._span(self.table)] + ([self._span(self.extra)] if self.partners else [])
+
+    @staticmethod
+    def _span(table):
+        """center, min, max (deg; ±inf: free) per leg and joint, as _past reads them."""
+        out = np.zeros((3, 6, 6))
+        out[1], out[2] = -np.inf, np.inf
+        for leg, row in enumerate(table):
+            for j, r in enumerate(row):
+                if r:
+                    out[:, leg, j] = r.get("center") or 0, r["min"]["q"] if r["min"] else -np.inf, \
+                        r["max"]["q"] if r["max"] else np.inf
+        return out
 
     @staticmethod
     def _past(row, x, s):
@@ -210,9 +223,20 @@ class Limits:
             return row["max"]
         return None
 
+    @staticmethod
+    def _any(span, x, s) -> bool:
+        """Any joint within s of or past its span's end (_past, all at once)?
+        A NaN says yes: the loop below then reads it as _past does."""
+        c, lo, hi = span
+        d = c + np.fmod(np.fmod(x - c + 180, 360) + 360, 360) - 180
+        return not ((d >= lo + s) & (d <= hi - s)).all()
+
     def violations(self, leg_q, partners: bool = True, slack=None) -> list:
         """Every joint past its range (or its partners'), each range shrunk by
         slack[leg][joint] rad (the operational error) -> [{kind: 'joint', …}]."""
+        x, s = np.asarray(leg_q, float) / DEG, 0.0 if slack is None else np.asarray(slack, float) / DEG
+        if not any(self._any(sp, x, s) for sp in self._spans[:2 if partners else 1]):
+            return []  # the usual answer, without the loop below
         out = []
         for leg, q in enumerate(np.asarray(leg_q, float)):
             for j, x in enumerate(q):

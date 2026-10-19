@@ -5,6 +5,8 @@
     limits [out.json]        sweep every joint's geometric range and the partners
                              of A and R3 at the clearance -> web/assets/joint_limits.json
                              (was design/limits.mjs)
+    clearance [--workers N]  the two-joint clearance tables of every relative-DOF-2
+                             pair -> web/assets/clearance.npz (space/cleartables.py)
     space [--workers N] [out.json]   the extremes and home -> web/assets/motion_space.json
                              (was design/space.mjs)
     reach <pose> [--kinematic] [--no-err]   walk from zero (pose 0) straight to the
@@ -121,7 +123,7 @@ if __name__ == "__main__":
         limits(rest)
     elif cmd == "reach":
         reach(rest)
-    elif cmd == "space":
+    elif cmd in ("space", "clearance"):
         from .cores import workers
         from .pipeline import motion_space
         n = None
@@ -131,8 +133,13 @@ if __name__ == "__main__":
                 sys.exit("--workers: a positive integer")
             n = int(rest[at + 1])
             del rest[at:at + 2]
-        if len(rest) > 1 or any(a.startswith("-") for a in rest):
+        if len(rest) > (1 if cmd == "space" else 0) or any(a.startswith("-") for a in rest):
             sys.exit(__doc__)
-        motion_space(n or workers(), *(Path(a) for a in rest))
+        if cmd == "clearance":
+            from .cleartables import build
+            r = build(n or workers(), CLEAR)
+            print(f"{r['tables']} tables, {r['nodes']} nodes, {r['queries']} queries in {r['seconds']:.0f} s")
+        else:
+            motion_space(n or workers(), *(Path(a) for a in rest))
     else:
         sys.exit(__doc__)
