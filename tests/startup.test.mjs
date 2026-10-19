@@ -92,13 +92,14 @@ test('a gzipped file counts its decoded bytes against X-Decoded-Length; else Con
 
 test('several downloads as one: no total until every size is known', () => {
   const told = [];
-  const t = makeTally(2, (...a) => told.push(a));
+  const t = makeTally(['rig.json', 'model.glb'], (...a) => told.push(a));
   t.part(0)(0, 100);
   t.part(0)(50, 100);
   t.part(1)(0, 300);
   t.part(1)(30, 300);
   t.end(0);
-  assert.deepEqual(told, [[0, null, 0], [50, null, 0], [50, 400, 0], [80, 400, 0], [80, 400, 1]]);
+  assert.deepEqual(told, [[0, null, 0, ['model.glb']], [50, null, 0, ['model.glb']], [50, 400, 0, []], [80, 400, 0, []],
+    [80, 400, 1, []]]);
 });
 
 test('the line asks for the build steps and hands them on before the hello', async () => {

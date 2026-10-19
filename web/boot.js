@@ -24,8 +24,9 @@ const SILENT = { begin() {}, bytes() {}, end() {} };
 export async function boot(container, status, { coalesce = false, progress = SILENT } = {}) {
   const v = createViewer(container, { coalesce });
   progress.begin('download');
-  const tally = makeTally(FILES.length, (loaded, total, done) =>
-    progress.bytes('download', loaded, total, `${done}/${FILES.length} files`));
+  const tally = makeTally(FILES.map(([url]) => url.split('/').pop()), (loaded, total, done, waiting) =>
+    progress.bytes('download', loaded, total,
+      `${done}/${FILES.length} files${waiting.length ? ` · waiting for ${waiting.join(', ')}` : ''}`));
   const [cat, rigBytes, spaceBytes, glb] = await Promise.all(FILES.map(([url, optional], i) =>
     fetchBytes(url, tally.part(i), { optional }).then((b) => { tally.end(i); return b; })));
   progress.end('download');

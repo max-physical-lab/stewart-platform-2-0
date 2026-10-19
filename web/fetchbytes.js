@@ -42,13 +42,17 @@ export async function fetchBytes(url, onBytes = () => {}, { optional = false, ge
 
 export const parseJson = (bytes) => (bytes === null ? null : JSON.parse(new TextDecoder().decode(bytes)));
 
-// Several downloads as one: report(loaded, total, done) over all of them;
-// total stays null until every file's size is known (a sum of the known ones
-// would shrink the fraction as each next one becomes known).
-export function makeTally(n, report) {
+// Several downloads as one: report(loaded, total, done, waiting) over all of
+// them; total stays null until every file's size is known (a sum of the known
+// ones would shrink the fraction as each next one becomes known); waiting: the
+// names of the files not answered yet (the host gzips model.glb on its first
+// request after a restart: 1–3 s before its first byte).
+export function makeTally(names, report) {
+  const n = names.length;
   const loaded = new Array(n).fill(0), total = new Array(n).fill(undefined), ended = new Array(n).fill(false);
   const sum = (a) => a.reduce((s, x) => s + x, 0);
-  const tell = () => report(sum(loaded), total.every((t) => t != null) ? sum(total) : null, ended.filter(Boolean).length);
+  const tell = () => report(sum(loaded), total.every((t) => t != null) ? sum(total) : null, ended.filter(Boolean).length,
+    names.filter((_, i) => total[i] === undefined));
   return {
     part: (i) => (l, t) => { loaded[i] = l; total[i] = t; tell(); },
     end: (i) => { ended[i] = true; tell(); },
