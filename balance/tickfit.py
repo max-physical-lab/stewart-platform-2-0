@@ -39,6 +39,8 @@ GOOD, LOCKED, LEN, V = range(4)  # TI columns
 @numba.njit(inline="always")
 def _sum(a, n):
     """numpy add.reduce of a[:n] (n ≤ 128: its pairwise_sum without the halving)."""
+    if n > 128:
+        raise ValueError("_sum: n > 128 (numpy halves it: not written here)")
     if n < 8:
         res = 0.0
         for i in range(n):

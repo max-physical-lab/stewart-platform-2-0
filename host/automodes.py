@@ -18,6 +18,8 @@ MODES = ("balance", "catch", "return")
 
 def build(live, mode: str, home: list):
     p = live.plant
+    if p.visual is not None:  # the camera's sightline model (balance/visual.py), compiled now: on a ball's first airborne
+        p.visual.at(p.d)  # sighting it stalled the session 0.3–0.6 s (perfmodes profile: Catch, Return; a flick in Balance)
     there = plan_path(live.motion.planner, RATE, home, 0.5), live.runner.next
     if mode == "return":
         return returner.of(live, there)

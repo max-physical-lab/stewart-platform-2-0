@@ -46,7 +46,7 @@ run)
   # hold their slots through serial phases (a build, a merge step), so 1× left the box at load 7 of 32.
   # SP2_ON_BOX: a lane.sh called by the job does not forward again.
   r=0
-  env SP2_ON_BOX=1 SP2_LANE_CPU=1 SP2_LANE_SLOTS="${SP2_LANE_SLOTS:-$((2 * $(nproc)))}" sh ~/lane.sh "$p" sh -c "$cmd" || r=$?  # lockf, sysctl: ~/shims
+  env SP2_ON_BOX=1 SP2_LANE_CPU=1 SP2_LANE_SLOTS="${SP2_LANE_SLOTS:-$((2 * $(nproc --all)))}" sh ~/lane.sh "$p" sh -c "$cmd" || r=$?  # lockf, sysctl: ~/shims
   echo "$r" > "$HOME/jobs/$id.exit"
   exit "$r" ;;
 status)  # EXIT <n> | RUNNING | NOTSTARTED
