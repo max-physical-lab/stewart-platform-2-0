@@ -61,7 +61,7 @@ while :; do
     pick=$(echo $free | cut -d ' ' -f "1-$n")
     echo "lane: slots $pick of $N after $(($(date +%s) - t0)) s" >&2
     # Each slot one lockf around the next (no wait: a slot taken since the scan is 75, scan again).
-    (for s in $pick; do set -- lockf -k -t 0 "$dir/$s.lock" "$@"; done; exec "$@")
+    (for s in $pick; do set -- lockf -k -s -t 0 "$dir/$s.lock" "$@"; done; exec "$@")
     r=$?
     [ $r -eq 75 ] || exit $r
   elif [ -z "$said" ]; then
