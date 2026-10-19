@@ -139,3 +139,13 @@ def test_diameter_given_its_pixel_is_the_diameter_projected_anew(cam):
             c = R @ (np.array(q, float) + [0, 0, cam.plate_top]) + x
             px = cam.project(c, R)
             assert cam.diameter(c, R, 21.3, px) == cam.diameter(c, R, 21.3)
+
+
+def test_camera_fps_has_one_owner(rig_json):
+    """rig.json's camera.fps (twin/camera.py SPEC) is what the sensor's exposure period and the catch's onboard
+    camera run at: a changed SPEC fails here instead of leaving both at 120 (audit A58)."""
+    from catching.observe import Onboard
+
+    fps = rig_json["camera"]["fps"]
+    assert CameraSpec().fps == fps
+    assert Onboard.from_rig(rig_json).fps == fps

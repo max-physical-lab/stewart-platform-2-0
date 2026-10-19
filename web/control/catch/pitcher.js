@@ -13,6 +13,7 @@
 // Balance is verified for is labelled so (hello.sim.drop), never refused.
 // Small: the presets and the buttons; medium: the pad and the throw's
 // sliders; large: spin and the numbers.
+import { words } from '../hostwords.js';
 import { button, el, note, select } from '../ui.js';
 import { BY, ENVELOPES, PRESETS, RANGE, command, fromLog, randomShot, toLog } from './throwspec.js';
 
@@ -55,6 +56,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   const kind = select('', [], '', (k) => { status.set(''); sim('kind', { kind: k }); ask(); });
   const remove = el('button', { class: 'x', title: 'take the ball away', onclick: () => { status.set(''); sim('remove'); } }, '×');
   const act = (label, action, title) => Object.assign(button(label, () => { status.set(''); sim(action); }), { title });
+  const flickBtn = act('Flick', 'flick', ''), pushBtn = act('Push', 'push', ''); // titles from the host's hand (configure)
   let shot = { ...PRESETS.drop1[1] }, envelope = null, world = null, timer = 0;
 
   // ---- the pad: the plate from above, x right, y up (SVG y down); the hand on the rim ----
@@ -93,7 +95,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
       el('div', { 'data-min': 'm' }, pad, height.root, distance.root, launch),
       el('div', { 'data-only': 'l' }, spin.root), el('div', { class: 'line' }, badge), readout,
       el('div', { class: 'cells four' }, button('Throw', go, true),
-        act('Flick', 'flick', 'kick the ball sideways (400 mm/s)'), act('Push', 'push', 'a steady push on the ball for 0.5 s'),
+        flickBtn, pushBtn,
         act('Place', 'place', 'set a ball down at the center')), status.root] });
 
   function start(b) { // a by's first value for this shot
@@ -147,6 +149,8 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     // hello.sim: {balls, kind, drop (Balance's verified drops), throw?}; null on a real machine (the ball is put on by hand)
     configure(sim_) {
       world = sim_ ?? null;
+      flickBtn.title = `kick the ball sideways (${world?.hand?.flick ?? words.flick} mm/s)`;
+      pushBtn.title = `a steady push on the ball for ${world?.hand?.pushS ?? words.pushS} s`;
       envelope = world?.drop ?? null;
       status.set('');
       if (world) {

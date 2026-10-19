@@ -1,5 +1,5 @@
 """`warm()`: every plant kernel compiled (or read from the cache) now, not at a
-first plant step somewhere later. The cache's freshness is source/jitcache.py's;
+first plant step somewhere later (not the cache itself: its freshness is source/jitcache.py's);
 `ensure()` warms only when warm() never ran on these sources on this machine
 (the cache is shared by every checkout: source/jitdir.py), one process at a time."""
 
@@ -48,7 +48,7 @@ def warm() -> None:
     from source.jitdir import kernels  # noqa: PLC0415
 
     s = _stamp()
-    from .plant import Plant  # noqa: PLC0415 — the plant's modules import this one
+    from .plant import Plant  # noqa: PLC0415 — numba and the plant only when warming
     p = Plant("golf")
     p.f5(np.zeros(p.n), 3000, 0)  # a lumped command: the bank's queue
     p.step()  # balance/stepper.py steps, with the gate's update and the drives

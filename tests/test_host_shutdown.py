@@ -42,9 +42,11 @@ def test_a_stop_survives_its_waiter_being_cancelled():
 
 def test_a_session_built_while_the_server_goes_is_never_started(monkeypatch):
     built = []
+    entered = threading.Event()
 
     class Live:  # seconds to build, as the real one
         def __init__(self, *_a, **_k):
+            entered.set()
             time.sleep(0.3)
             self.started = self.stopped = False
             built.append(self)
@@ -60,7 +62,7 @@ def test_a_session_built_while_the_server_goes_is_never_started(monkeypatch):
     async def go():
         s = Session()
         joining = asyncio.ensure_future(s.join(None, None))  # a page: its session being built
-        await asyncio.sleep(0.1)
+        await asyncio.get_running_loop().run_in_executor(None, entered.wait, 10)  # the build is under way (not a sleep's bet)
         await s.shutdown()  # the server goes meanwhile (waits for the lock the build holds)
         with pytest.raises(RuntimeError, match="shutting down"):
             await joining
