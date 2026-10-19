@@ -45,7 +45,7 @@ def recorded() -> dict:
 @pytest.mark.parametrize("case", range(len(CASES)))
 def test_rigid_model_matches_the_recorded_js(recorded, case):
     c = recorded[case]
-    scene = load_scene()
+    scene = load_scene(meshes="render")
     design = None if c["design"] is None else design_of(c["design"], scene.rig)[0]
     meshes, catalog, rig = scene_of(design, scene)
     name, opts, _ = sim.parse(c["arg"], rigid=True)
@@ -87,7 +87,7 @@ def test_leg_delays_are_the_js_generator_over_the_tick_phase():
 
 @pytest.fixture(scope="module")
 def built():
-    s = load_scene()
+    s = load_scene(meshes="render")
     return s.rig, mech_model(s.meshes, s.catalog, s.rig), load()[0]
 
 

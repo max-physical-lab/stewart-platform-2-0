@@ -36,6 +36,7 @@ from space.error import ERR
 from space.kinematic import stop_text
 from space.limits import Limits
 from space.scene import ASSETS, load_scene
+from space.scene import clear as clear_scenes
 from space.space import Space as _Space
 from space.space import space_signature
 
@@ -64,7 +65,7 @@ class Engine:
 
     def __init__(self):
         self.stamp = _stamp()
-        load_scene.cache_clear()
+        clear_scenes()
         scene = load_scene()
         file = json.loads((ASSETS / "joint_limits.json").read_text())
         try:

@@ -27,7 +27,7 @@ POSES = [[0, 0, 0, 0, 0, 0], [0, 0, 25, 0, 0, 0], [0, 0, -25, 0, 0, 0],
 @pytest.fixture(scope="module")
 def mech():
     _built("model.glb")
-    s = load_scene()
+    s = load_scene(meshes="render")
     return mech_model(s.meshes, s.catalog, s.rig)
 
 

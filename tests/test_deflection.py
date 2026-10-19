@@ -1,0 +1,108 @@
+"""twin/deflection.py: every true surface point lies within some collision
+triangle's slack (the bound space/collide.py SLACK rests on), sampled by
+another, finer tessellation's nodes (on the true surface, not the samples
+the build measured the slack at) of the parts whose clearances bound the
+motion space, and the largest slack's; twin/nbcover.py's nearest triangle
+is numpy's."""
+
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pytest
+
+from space.scene import ASSETS
+from twin.tessellation import SLACK_MAX
+
+PARTS = ["legs/leg_0/rod_yoke/clamp_b", "legs/leg_3/crank_yoke/clamp_a", "legs/leg_3/rod/end_plate_a",
+         "frame/top_plate", "legs/leg_2/drive/motor_block",  # names: the space's binding pairs
+         "frame/camera/board"]  # the largest slack (B-spline)
+CHECK, CHECK_ANGLE = 0.001, 0.05  # mm, rad: the sampling tessellation (not the build's FINE)
+
+
+def point_triangle(p, A, B, C) -> np.ndarray:
+    """Distance from points p (…×3) to triangles (A, B, C broadcast with p's leading axes), in numpy."""
+    ab, ac, ap = B - A, C - A, p - A
+    d1, d2 = (ab * ap).sum(-1), (ac * ap).sum(-1)
+    bp, cp = p - B, p - C
+    d3, d4, d5, d6 = (ab * bp).sum(-1), (ac * bp).sum(-1), (ab * cp).sum(-1), (ac * cp).sum(-1)
+    va, vb, vc = d3 * d6 - d5 * d4, d5 * d2 - d1 * d6, d1 * d4 - d3 * d2
+    den = np.where(va + vb + vc == 0, 1.0, va + vb + vc)
+    q = A + (vb / den)[..., None] * ab + (vc / den)[..., None] * ac
+    with np.errstate(divide="ignore", invalid="ignore"):
+        e1 = np.clip(d1 / np.where(d1 == d3, 1, d1 - d3), 0, 1)
+        e2 = np.clip(d2 / np.where(d2 == d6, 1, d2 - d6), 0, 1)
+        e3 = np.clip((d4 - d3) / np.where((d4 - d3) + (d5 - d6) == 0, 1, (d4 - d3) + (d5 - d6)), 0, 1)
+    edge = np.minimum.reduce([np.linalg.norm(p - (A + e1[..., None] * ab), axis=-1),
+                              np.linalg.norm(p - (A + e2[..., None] * ac), axis=-1),
+                              np.linalg.norm(p - (B + e3[..., None] * (C - B)), axis=-1)])
+    inside = (va >= 0) & (vb >= 0) & (vc >= 0) & (va + vb + vc > 0)  # a degenerate triangle: its edges
+    return np.where(inside, np.minimum(np.linalg.norm(p - q, axis=-1), edge), edge)
+
+
+def test_the_kernels_nearest_triangle_is_numpys():
+    from twin.deflection import covered  # noqa: PLC0415
+    rng = np.random.default_rng(3)
+    X = rng.normal(size=(60, 3))
+    T = rng.integers(0, 60, size=(80, 3))
+    X[10] = (X[11] + X[12]) / 2  # degenerate ones: collinear, a repeated vertex, a point; and a sliver
+    X[13] = X[14] + (X[15] - X[14]) * 0.3 + 1e-9 * np.cross(X[15] - X[14], [0, 0, 1])
+    T[:5] = [10, 11, 12], [3, 4, 3], [5, 5, 5], [13, 14, 15], [6, 7, 8]
+    Y = rng.normal(size=(300, 3)) * 1.5
+    tri, d = covered(X, T, Y)
+    ref = point_triangle(Y[:, None], X[T][:, 0], X[T][:, 1], X[T][:, 2])
+    assert np.allclose(d, ref.min(1), atol=1e-12) and np.allclose(ref[np.arange(len(Y)), tri], d, atol=1e-12)
+
+
+@pytest.fixture(scope="module")
+def solids():
+    from twin.model import load_model  # noqa: PLC0415 — OCP and the STEP only here
+    names = {e["name"]: e["id"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
+    by_id = {p.id: p for p in load_model()}
+    return {n: by_id[names[n]].solid.wrapped for n in PARTS if names.get(n) in by_id}
+
+
+def test_every_true_point_lies_within_its_triangles_slack(solids):
+    from twin.deflection import _faces, _nodes, collision_mesh, meshed  # noqa: PLC0415
+    assert len(solids) >= 5, sorted(solids)
+    worst = -np.inf
+    for solid in solids.values():
+        V, F, S, tol = collision_mesh(solid)
+        assert S.max() <= SLACK_MAX
+        at = 0
+        for f, g in zip(_faces(meshed(solid, tol)), _faces(meshed(solid, CHECK, CHECK_ANGLE)), strict=True):
+            got, fine = _nodes(f), _nodes(g)
+            if got is None:  # no triangles (the build skips it too)
+                continue
+            n = len(got[1])
+            T, s = V[F[at:at + n]], S[at:at + n]
+            at += n
+            if fine is None or not n:
+                continue
+            Y = fine[0]  # another tessellation's nodes: on the true surface, not the build's samples
+            for chunk in np.array_split(Y, max(1, len(Y) // 200)):
+                over = (point_triangle(chunk[:, None], T[:, 0], T[:, 1], T[:, 2]) - s).min(1)
+                worst = max(worst, float(over.max()))
+    assert worst <= 0, f"a true point {worst:.5f} mm past its nearest triangle's slack"
+
+
+def test_the_collision_meshes_load_whole_and_within_slack_max():
+    from space.scene import load_collision  # noqa: PLC0415
+    meshes = load_collision(ASSETS / "collision.npz")
+    ids = {e["id"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
+    assert set(meshes) <= ids and len(meshes) > 500
+    for m in meshes.values():
+        assert len(m.S) == len(m.F) and (not len(m.F) or (m.F.min() >= 0 and m.F.max() < len(m.V)))
+        assert not len(m.S) or 0 <= m.S.min() <= m.S.max() <= SLACK_MAX
+
+
+def test_a_stale_collision_mesh_is_refused(tmp_path):
+    from space.scene import load_collision  # noqa: PLC0415
+    (tmp_path / "model.glb").write_bytes(b"another build")
+    np.savez(tmp_path / "collision.npz", stamp=np.array("old"), ids=np.array(["a"]), voff=np.array([0, 0]),
+             foff=np.array([0, 0]), V=np.zeros((0, 3)), F=np.zeros((0, 3), np.int64), S=np.zeros(0))
+    with pytest.raises(ValueError, match="stale"):
+        load_collision(tmp_path / "collision.npz")
+    with pytest.raises(FileNotFoundError, match="npm run build"):
+        load_collision(tmp_path / "none" / "collision.npz")

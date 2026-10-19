@@ -23,7 +23,7 @@ def js():
 
 
 def test_the_stiffness_and_the_full_model_are_the_js(js):
-    s = load_scene()
+    s = load_scene(meshes="render")
     servo = json.loads((ROOT / "web" / "assets" / "servo.json").read_text())["params"]
     k = crank_stiffness(mech_model(s.meshes, s.catalog, s.rig), servo)
     assert k == pytest.approx(js["k"], rel=1e-12)
