@@ -151,19 +151,22 @@ class Kernel(FwBase):
     def _streaming(self) -> bool:
         return self.delivery == "locked" and self.state == "on" and bool(self.play) and not self.shape
 
-    def _elig(self, k: int, b) -> bool:
-        """Bus b (k-th) is the kernel's (both drives locked and on, nothing held): its rows brought up to date."""
+    def _elig(self, k: int, b, st: list | None = None, hold: list | None = None) -> bool:
+        """Bus b (k-th) is the kernel's (both drives locked and on, nothing held): its rows brought up to date.
+        (st, hold: slot_t, acq_hold as lists, `_kernel`'s for all its buses: numpy's scalar reads cost.)"""
         l0, l1 = b.legs
-        drives, slot_t, hold = self.drives, self.slot_t, self.acq_hold
-        e = (drives[l0] == "on" and drives[l1] == "on" and slot_t[l0] < math.inf and slot_t[l1] < math.inf
-             and not hold[l0] and not hold[l1] and not self.held[b])
+        drives = self.drives
+        sl: list = self.slot_t.tolist() if st is None else st
+        hl: list = self.acq_hold.tolist() if hold is None else hold
+        e = (drives[l0] == "on" and drives[l1] == "on" and sl[l0] < math.inf and sl[l1] < math.inf
+             and not hl[l0] and not hl[l1] and not self.held[b])
         self.BI[k, S.ELIG] = e
         if e:
-            DF, DI, seen = self.DF, self.DI, self.fitv
+            DF, DI, seen, kreads, pd = self.DF, self.DI, self.fitv, self.kreads, self.p.drives
             for j in b.legs:
-                dv, w = self.p.drives[j], self.want[j]  # a gap's read as the kernel asks it (balance/f5ask.py)
+                dv, w = pd[j], self.want[j]  # a gap's read as the kernel asks it (balance/f5ask.py)
                 DI[j, S.WANT] = -1 if w is None else fwread.REGS.index(w)
-                DI[j, S.KASK] = self.kreads and dv.clock is not None and "request" not in vars(dv)
+                DI[j, S.KASK] = kreads and dv.clock is not None and "request" not in vars(dv)
                 tk = self.ticks[j]
                 if seen[j] != tk.v:  # its fit moved since copied (host/fwplay.py Tick.v; the kernel only reads them)
                     seen[j] = tk.v
@@ -186,13 +189,14 @@ class Kernel(FwBase):
         if not KF[S.ON]:
             return math.inf, self._send_wake()
         mine, w, every = math.inf, math.inf, len(self.booted) == self.p.n
+        st, hold, sa = self.slot_t.tolist(), self.acq_hold.tolist(), send_at.tolist()
         for k, b in enumerate(self.bus):
             l0, l1 = b.legs
-            if self._elig(k, b):
-                mine = min(mine, float(send_at[l0]), float(send_at[l1]))
+            if self._elig(k, b, st, hold):
+                mine = min(mine, sa[l0], sa[l1])
             else:
                 every = False
-                w = min(w, float(send_at[l0]), float(send_at[l1]))
+                w = min(w, sa[l0], sa[l1])
                 if self.held[b] and (a := self._acquiring(b)) < math.inf:
                     w = min(w, a)
         if mine == math.inf:
