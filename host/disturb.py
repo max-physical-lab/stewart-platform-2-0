@@ -77,6 +77,7 @@ class Disturber:
             self._weight(ev)
             t1 = None
         elif ev["on"] == "ball":
+            check_peak(ev, series(ev["shape"], ev, p._dt)[0])
             t1 = self._ball(ev)
         else:
             s, k, T = series(ev["shape"], ev, p._dt)
