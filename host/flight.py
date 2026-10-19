@@ -167,6 +167,10 @@ class Flight:
             else:
                 self.x[2] = zs
 
+    def measure(self, px, d_px, R) -> tuple[np.ndarray, np.ndarray]:
+        """A frame's 3-D point (world mm) and its covariance, as the filter takes it (plate rotation R)."""
+        return self._measure(px, d_px, R)
+
     def _measure(self, px, d_px, R) -> tuple[np.ndarray, np.ndarray]:
         cam, s = self.cam, self.spec
         point = cam.point(px, d_px, self.r, R)
