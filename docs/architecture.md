@@ -72,7 +72,7 @@ mech/（Python）
 | 曲柄 hub | `cad/crank_hub.step`（使用者的 Shapr3D 匯出，一個腿的 `主體 125`） | e 做在零件裡（齒輪箱側凸台加長）；build 量每腿的 e 並與設計比對，不符就失敗；`rig.json` 的 `crank_hub` |
 | 頂板成對方位 | `rig.json` 的 `platform.pairs`（由 CAD 頂板量出） | 不寫死；`design/variant.py` 讀它 |
 | 齒輪箱 | `cad/full_gearbox.step`（使用者的設計圖） | 齒數、比、軸、軸承都由它量；`rig.json` 的 `gearbox` 與 `legs[i].drive` |
-| 伺服模型 | `web/assets/servo.json`（`npm run servo`，資料來自 `bench/results/`） | 生成物；`balance/servo.py` 和 `mech/servo_fit.py` 同一組方程，測試比對到 1e-9（原 JS `web/sim/servo.js` 的軌跡凍結比對） |
+| 伺服模型 | `web/assets/servo.json`（`npm run servo`，資料來自 `bench/results/`） | 生成物；`balance/servo.py` 和 `mech/servo_fit.py` 同一組方程，測試比對到 1e-9（原 JS `web/sim/servo.js` 的軌跡凍結比對）；JS 參考是在重擬合（9299a60）前的伺服上錄的，所以 JS 對照測試（servo 軌跡、mech、rigid、fullmodel、coverage）讀凍結的 `tests/fixtures/js/servo_frozen.json`（`tests/jsfixture.py` `frozen_servo`），不讀現行 `servo.json`；凍結對照被 skip 時（輸入變了、JS 已刪無法重錄）執行結尾會點名（`tests/conftest.py` `skip_stale`），`SP2_STRICT_SKIPS=1`（felix-test）判失敗 |
 | 密度、效率 | `twin/materials.json`（唯一讀取者 `twin/materials.py`，不載入 OCCT；`twin/mass.py`、`mech/model.py`（連帶 `balance/params.py`）都經它） | **假設值**（列印件填充 0.5）；要換成量測值見 `docs/mechanics.md` §6 |
 | 轉子慣量 J0 | `web/assets/servo.json` 的 `fixed.j0` = `mech/model.py` `ASSUMED.rotor_inertia`（測試核對相等） | 實測值，範圍 80–165 g·cm² |
 | 關節極限 | `web/assets/joint_limits.json`（`npm run limits`） | 生成物。`table` 只依腿部 CAD（`legSignature`）；`partners`（A、R3 的夥伴範圍，在 `CLEAR` 間隙下掃）還依頂板（零件、home、中心）、頂座鎖合位置與每個參與碰撞零件的 id、名稱、體積、形心、包圍盒（`partnerSignature`）。不符就拒用；設計變體不傳 catalog，夥伴對回到網格 |
@@ -242,4 +242,5 @@ agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所
 
 - `npm run build`（= `uv run python -m twin.build`）：約 70 s，**一律放背景跑**。
 - `npm test`：pytest（含載入整份 STEP 的整合測試，約 25 s；MJCF 測試需要先 build）+ `node --test tests/*.test.mjs`（頁面的 JS：kin、control、合批、視角方塊…；kin 測試需要先 build 出 `rig.json`）。JS 的動作空間、碰撞與設計研究已刪，它們對 parity 測試案例的回答凍結在 `tests/fixtures/js/`（`tests/jsfixture.py`）。
+  - 驅動 live session 的測試共用 `tests/session.py` 的 `drive(live, s)`（一次推 `clock.TICK` 一個 chunk，順序同 `host/clock.py` 的 `run`，`tests/test_harness.py` 釘住）；YAW 墜落後的機器由 conftest 的 `collapsed(out)` 從一次建好的快照還原（逐位元相同）；背景 session 用 `stopping(live)`（結尾停掉，模組結束時還有 `wall` 子行程就失敗）；`golf_offset_run` 共用一次錄製。控制頁／回放頁的 JS 測試用 `tests/fake_dom.mjs`；標 `todo` 的是審查（A39）已知、尚未修的頁面行為，修好後拿掉 `todo`。
 - 預覽：`.claude/launch.json` 的 `twin`（port 8710，`host/server.py`：靜態伺服 `web/`，送 `Cache-Control: no-cache`：沒有它，瀏覽器會沿用啟發式快取的舊 ES module；`/ws` 即時模擬機器與它的主機；`/runs/` 錄製的模擬）；手動跑則用 `npm run serve`。agent 頁 `/`，使用者頁 `/control.html`，回放頁 `/replay.html`。
