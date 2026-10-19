@@ -15,8 +15,8 @@ streamed by the host to the simulated machine (catching/stroke.py). Modes:
   LATENCY s after the ball leaves (a perfect estimator behind the camera's
   latency); the plan from there is cut onto the path's state at that time.
 
-Every appended plan is checked from its start on (`within`: z ≥ Z_MIN,
-|v| ≤ V(z), |a| ≤ A_PLAN), cruises and brakes included. A replan starts on
+Every appended plan is checked from its start on (`within`: z within
+catching/machine.py z_range, |v| ≤ V(z), |a| ≤ A_PLAN), cruises and brakes included. A replan starts on
 the old plan cut where the host has streamed it (t + lag); its way to rest
 is the old plan's own remainder (already checked).
 
@@ -37,7 +37,7 @@ from operator import attrgetter
 import numpy as np
 
 from . import nbpath
-from .machine import heave_cap, heave_table
+from .machine import heave_cap, heave_table, z_range
 from .stroke import LAG, Log, Track, ball_fall, free_fall, go_to, rig
 from .traj import G_MM, Path, Seg, ease_time, meet, ramp_time
 
@@ -46,8 +46,6 @@ A_PLAN = 30000.0  # mm/s²: planned accel (catching/stroke.py: within the speed 
 A_HOLD = 2 * G_MM  # mm/s² plate deceleration with the ball on it (contact force ≤ 3 mg)
 V_DOCK = 300.0  # mm/s: prefer docks where the ball falls no faster (little F5 jitter)
 LATENCY = 0.02  # s: camera latency before a perfect estimator knows a rebound
-Z_MIN = -15.0  # mm: lowest planned pose z: the R1 stop at the center is z −20.4 (stroke(800, 15000) rode
-# it), less the error ball (1.5), tracking (≤ 0.4) and margin
 SEATED_MM = 0.5
 MAX_TOUCHES = 8
 U_GRID = np.linspace(1.0, 0.1, 10)  # touch speeds, fractions of the cap there
@@ -65,9 +63,9 @@ def ease(path: Path, v: float) -> None:
 
 
 def within(path: Path, t0: float) -> bool:
-    """From t0 on the path keeps z ≥ Z_MIN, |v| ≤ V(z), |a| ≤ A_PLAN (1 % slack: 1 ms samples)."""
+    """From t0 on the path keeps z within z_range, |v| ≤ V(z), |a| ≤ A_PLAN (1 % slack: 1 ms samples)."""
     t = np.arange(t0, path.t + 1e-3 / 2, 1e-3)  # span's samples, checked as they are made (catching/nbpath.py)
-    return bool(nbpath.within(t, *path.packed(t0), *path.tail(), Z_MIN, *heave_table(), 1.01 * A_PLAN))
+    return bool(nbpath.within(t, *path.packed(t0), *path.tail(), *z_range(), *heave_table(), 1.01 * A_PLAN))
 
 
 def starts(path: Path, t_last: float, rest: Path | None = None):
@@ -102,7 +100,7 @@ def resting(path: Path, t_last: float, rest: Path | None = None) -> tuple[Path |
 
 def dock_from(p0: Path, t, zb, vb) -> tuple[Path, dict] | None:
     """The dock (and ease) appended to a copy of p0, if one is feasible and within every limit."""
-    r = meet(p0.t, p0.state, t, zb, vb, heave_cap, A_PLAN, v_dock=V_DOCK, z_min=Z_MIN, ease=A_HOLD)
+    r = meet(p0.t, p0.state, t, zb, vb, heave_cap, A_PLAN, v_dock=V_DOCK, z_lim=z_range(), ease=A_HOLD)
     if r is None:
         return None
     cand = copy.deepcopy(p0)
@@ -141,7 +139,8 @@ def try_touch(path: Path, t, zb, vb, e: float, ball, rest: Path | None = None, l
     for p0 in starts(path, t[-1], rest):
         best = None
         for f in U_GRID:
-            r = meet(p0.t, p0.state, t, zb, vb, heave_cap, A_PLAN, end_frac=f, lead=WINDOW / 2, z_min=Z_MIN)
+            r = meet(p0.t, p0.state, t, zb, vb, heave_cap, A_PLAN, end_frac=f, lead=WINDOW / 2,
+                     z_lim=z_range())
             if r is None:
                 continue
             u = -r["v"]
