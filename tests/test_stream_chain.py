@@ -73,23 +73,23 @@ def test_a_refused_start_ends_the_stream_an_old_ones_refusal_does_not(safety):
     assert np.allclose(safety.stream(UP), UP)
 
 
-RAY = HOME + 200 * rays(24, 11)[13]  # a pose just past its fast stop the mesh test passes (motion space 4803cc6e)
-
-
 def _between(safety):
     """A pose just past the fast wall the mesh test still passes (pointwise: its
-    walk certifies balls, so it stops short of it too; the walls part by ≤ 0.02 mm)."""
-    safety.space.reset()
-    safety.space.check(HOME, meshes="fast")
-    fast = np.asarray(safety.space.segment(RAY, meshes="fast").pose)
-    d = (RAY - HOME) / np.linalg.norm(RAY - HOME)
-    for step in (0.002, 0.005, 0.01, 0.02, 0.05, 0.1):
-        p = fast + step * d
-        safety.mover.reset()
+    walk certifies balls, so it stops short of it too; the walls part by ≤ 0.02 mm).
+    Found on the first of space.wall's rays whose fast stop has one (the assets decide which)."""
+    for ray in rays(24, 11):
+        target = HOME + 200 * ray
         safety.space.reset()
-        if safety.mover.check(p) is None and safety.space.check(p, meshes="fast") is not None:
-            return p
-    raise AssertionError("no pose between the walls on RAY: the assets changed, pick another ray (space.wall rays)")
+        safety.space.check(HOME, meshes="fast")
+        fast = np.asarray(safety.space.segment(target, meshes="fast").pose)
+        d = (target - HOME) / np.linalg.norm(target - HOME)
+        for step in (0.002, 0.005, 0.01, 0.02, 0.05, 0.1):
+            p = fast + step * d
+            safety.mover.reset()
+            safety.space.reset()
+            if safety.mover.check(p) is None and safety.space.check(p, meshes="fast") is not None:
+                return p
+    raise AssertionError("no pose between the walls on any of rays(24, 11): the walls agree everywhere, or the assets are off")
 
 
 def _ranges(safety, pose) -> dict:

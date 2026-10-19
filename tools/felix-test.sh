@@ -14,6 +14,8 @@
 # Half the cores: the other half is the two run slots (tools/felix-slot.sh), so
 # the suite, both runs and the live twin together fit felix (at full width they
 # froze it twice, 2026-10-19).
+# SP2_STRICT_SKIPS=1: a check skipped on stale inputs (tests/conftest.py skip_stale: a JS-parity
+# fixture after a CAD change, motion_space.json after a geometry change) fails the run.
 set -eu
 ref=$(git rev-parse --verify "${1:-HEAD}^{commit}")
 top=$(git rev-parse --show-toplevel)
@@ -44,7 +46,7 @@ probe=0; ssh_ "$felix" "lockf -ks -t 0 $lock true" || probe=$?
 [ "$probe" -ne 75 ] || echo "felix-test: queued behind another suite (at most $wait s)" >&2  # 75: EX_TEMPFAIL, held
 # In the background and waited for: a TERM to this script runs the cleanup now,
 # not once the suite (or its hour in the queue) ends — sh defers traps behind a foreground child.
-ssh_ "$felix" "cd $run && exec nice -n 10 lockf -k -t $wait $lock env SP2_WORKERS=\$(( \$(sysctl -n hw.ncpu) / 2 )) \
+ssh_ "$felix" "cd $run && exec nice -n 10 lockf -k -t $wait $lock env SP2_WORKERS=\$(( \$(sysctl -n hw.ncpu) / 2 )) SP2_STRICT_SKIPS=1 \
   PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH npm --prefix $run test" </dev/null &  # $run: cleanup's pkill finds a waiting one
 wait $! || status=$?
 echo "felix: npm test at $(git rev-parse --short "$ref"): exit $status"
