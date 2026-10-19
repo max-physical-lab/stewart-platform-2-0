@@ -6,7 +6,7 @@ minimum-jerk profile u(τ) = 10τ³ − 15τ⁴ + 6τ⁵ (the smoothest rest-to-
 profile: zero velocity and acceleration at both ends, minimal ∫jerk²).
 Its duration is the shortest T keeping every motor, sampled along the path,
 within
-  speed:  ω = N·|q̇| ≤ RPM_MAX                                (∝ 1/T)
+  speed:  ω = N·|q̇| ≤ rpm_max                                (∝ 1/T)
   torque: |M q̈ + h + g|/(η·N·J0) + chatter(ω) ≤ TORQUE_SHARE·min(A_MAX, P_ACC/ω)
 in motor acceleration units (balance/servo.py ceiling: the voltage limit P/ω
 at speed, the accelerating P everywhere; at the machine's 24 V the dq motor's
@@ -39,11 +39,8 @@ from balance.servo import RPM
 from .dynamics import SI, Dynamics, ReachBoundary
 from .delivery import RATE as DELIVERY_RATE
 from .delivery import spread
-from .machine import ACC
+from .machine import ACC, RPM_MAX  # noqa: F401 (RPM_MAX re-exported:) the default cap (the host's parameter: Dynamics.rpm_max)
 
-# Smooth-motion ceiling of the SERVO42D speed loop: limit cycles above it
-# (docs/hardware/servo42d-model.md K8).
-RPM_MAX = 1500
 # Share of the fitted acceleration ceiling a plan may use; the rest is the
 # servo's feedback headroom (delays, leg-to-leg skew, model error).
 TORQUE_SHARE = 0.8
@@ -90,8 +87,8 @@ def budget(dyn: Dynamics, rate: float) -> Budget:
     N, eta, j0, servo = dyn.drive["ratio"], dyn.drive["efficiency"], dyn.j0, dyn.servo
     chatter = servo["kv"] * servo["kp"] * N * (1 / rate + delivery_spread(rate)) / 2
     return Budget(per_torque=1 / (eta * N * j0), chatter=chatter,
-                  a_max=TORQUE_SHARE * servo["amax"], p_max=TORQUE_SHARE * _power(servo, RPM_MAX * RPM),
-                  ratio=N, w_max=RPM_MAX * RPM / N)
+                  a_max=TORQUE_SHARE * servo["amax"], p_max=TORQUE_SHARE * _power(servo, dyn.rpm_max * RPM),
+                  ratio=N, w_max=dyn.rpm_max * RPM / N)
 
 
 def _power(servo: dict, w_max: float) -> float:
