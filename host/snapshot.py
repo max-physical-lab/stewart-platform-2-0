@@ -57,7 +57,7 @@ SMALL = 200_000  # model arrays up to this many elements are fingerprinted by va
 # reference; any other change makes the fingerprint miss (cold)
 MUTABLE = ("geom_contype", "geom_conaffinity", "body_contype", "body_conaffinity", "body_gravcomp", "pair_margin",
            "body_mass", "body_ipos", "body_inertia", "body_subtreemass", "geom_pos", "geom_size", "geom_rbound",
-           "geom_aabb", "body_sameframe", "geom_sameframe", "body_invweight0", "dof_invweight0", "dof_M0",
+           "geom_aabb", "geom_group", "body_sameframe", "geom_sameframe", "body_invweight0", "dof_invweight0", "dof_M0",
            "cam_poscom0", "light_poscom0", "opt.gravity", "stat.meaninertia", "stat.meanmass", "stat.meansize")
 _sig: str | None = None
 

@@ -43,6 +43,7 @@ XN = 11
 G0, MOVING, W, J, H, FPK, MPK, NM, NOW, LIVE = 0, 3, 4, 10, 13, 16, 17, 18, 19, 28
 EN = 29
 STEEL = 7850.0  # kg/m³: a weight's puck
+HIDDEN = 3  # the geom group the camera's rays skip (balance/camera.py: the contact geoms')
 
 
 @numba.njit(inline="always")
@@ -99,7 +100,7 @@ def add_load(spec: mujoco.MjSpec) -> None:
     body.explicitinertial = True
     body.mass, body.inertia, body.ipos, body.iquat = 0.0, [0, 0, 0], [0, 0, 0], [1, 0, 0, 0]
     body.add_geom(name="load", type=mujoco.mjtGeom.mjGEOM_CYLINDER, size=[1e-3, 1e-3, 0], contype=0, conaffinity=0,
-                  mass=0, rgba=[0.55, 0.57, 0.6, 1])
+                  mass=0, rgba=[0.55, 0.57, 0.6, 1], group=HIDDEN)
 
 
 def puck_radius(mass: float) -> float:
@@ -197,6 +198,7 @@ class External:
         if mass == 0:
             m.body_mass[b], m.body_inertia[b], m.body_ipos[b] = 0, 0, 0
             m.geom_contype[g] = m.geom_conaffinity[g] = m.body_contype[b] = m.body_conaffinity[b] = 0
+            m.geom_group[g] = HIDDEN  # no puck: nothing for the camera's rays to hit either
             self.puck = None
         else:
             r = radius or puck_radius(mass)
@@ -208,6 +210,7 @@ class External:
             m.geom_rbound[g] = math.hypot(r, h / 2)
             m.geom_aabb[g] = [0, 0, 0, r, r, h / 2]
             m.geom_contype[g] = m.geom_conaffinity[g] = m.body_contype[b] = m.body_conaffinity[b] = 1
+            m.geom_group[g] = 0  # seen: a puck can hide the ball from the camera (balance/camera.py)
             self.puck = {"mass": mass, "xy": xy.tolist(), "radius": r, "height": h}
         mujoco.mj_setConst(m, mujoco.MjData(m))
         self.mass = mass
