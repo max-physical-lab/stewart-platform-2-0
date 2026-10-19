@@ -20,10 +20,8 @@ from pathlib import Path
 import numpy as np
 from build123d import Align, Cylinder, Pos
 
-from .mating import plate_holes
+from .mating import hole_radius, plate_holes
 from .step_parts import Part
-
-HOLE_R = 1.8  # mm, as in the CAD plate (M3 clearance)
 
 
 def _wrap(a: float) -> float:
@@ -60,8 +58,10 @@ def relayout(tri: np.ndarray, r: float, beta: float, pairs: list[float]) -> np.n
 
 def design_plate(plate: Part, design: dict, bolted: list[np.ndarray]) -> Part:
     """The CAD plate re-laid out per `design` {r, beta, radius} (mm, deg);
-    `bolted` = each mount's hole triangle (rig legs[i].plate_holes) on the CAD plate."""
+    `bolted` = each mount's hole triangle (rig legs[i].plate_holes) on the CAD plate;
+    its holes are the CAD plate's (twin/mating.py hole_radius: M3 clearance, 1.8)."""
     pairs = pair_centers(bolted)
+    hole_r = hole_radius(plate)
     holes, under, _ = plate_holes(plate)
     used = np.concatenate(bolted)
     match = [int(np.argmin(np.linalg.norm(holes - u, axis=1))) for u in used]
@@ -75,7 +75,7 @@ def design_plate(plate: Part, design: dict, bolted: list[np.ndarray]) -> Part:
     for tri in bolted:
         for p in relayout(tri, design["r"], design["beta"], pairs):
             disk -= Pos(p[0], p[1], bb.min.Z) * Cylinder(
-                HOLE_R, thick, align=(Align.CENTER, Align.CENTER, Align.MIN))
+                hole_r, thick, align=(Align.CENTER, Align.CENTER, Align.MIN))
     if abs(under[2] - bb.min.Z) > 1e-6:
         raise ValueError("plate underside is not its lowest face")
     solids = disk.solids()

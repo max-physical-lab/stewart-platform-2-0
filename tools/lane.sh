@@ -136,8 +136,10 @@ while :; do
     echo "lane: $n of $N slots ($p × $gb GB) after $(($(date +%s) - t0)) s" >&2
     rm -f "$me"  # running: no longer in the way of the queue
     guard_up
-    # Each slot one lockf around the next (no wait: a slot taken since the scan is 75, scan again).
-    (for s in $pick; do set -- lockf -k -s -t 0 "$dir/$s.lock" "$@"; done; exec "$@")
+    # Each slot one lockf around the next, the highest first (one order for every job: no cycle). Up to
+    # 1 s for each: a waiter's or the guard's probe holds a slot for a few ms (with -t 0 it failed 2 of
+    # 3 admissions in a busy lane); a slot taken since the scan is 75: scan again.
+    (for s in $pick; do set -- lockf -k -s -t 1 "$dir/$s.lock" "$@"; done; exec "$@")
     r=$?
     [ $r -eq 75 ] || exit $r
   elif [ -z "$said" ]; then

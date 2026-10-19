@@ -36,15 +36,14 @@ from balance.sensor import Sensor
 from space.scene import stamp
 
 from .host import Hold, Host
-from .machine import SimMachine, calibrate, machine_clocks
+from .machine import calibrate, machine_clocks, wired
 from .catch import Catch
 from .modes import Balance
 from .motion import Motion
-from .plan import RPM_MAX, plan_path
+from .plan import plan_path
 from . import certify, clock, commands, progress, report
 from .gate import Gate, admit
 from .runner import Runner
-from .usb import Link
 from .safety import Safety
 
 RATE = 800.0  # Hz, host ticks
@@ -136,7 +135,7 @@ class Live:
         progress.step("plant")  # told to the pages waiting for the session (host/warming.py)
         if powered:
             p = Plant(ball, clocks=clocks, abs0=self.abs0)
-            machine = SimMachine(p, speed=RPM_MAX, tim=tim)
+            fw = {}
         else:  # the factory calibration knows the landing pose (controller-g474.md §6 step 3)
             p = Plant(ball, clocks=clocks, powered=False, abs0=self.abs0)
             at_zero = calibrate(p, np.zeros(p.n)) if cal is None else None  # the factory's 0x35 at pose 0
@@ -148,15 +147,15 @@ class Live:
                 landed = {**landed, ball: p.snapshot()}
             if at_zero is not None:  # the factory: this machine's first fall, read off its encoders, kept
                 cal = replace(at_zero, land=p.cranks()[0] - p.q0)
-            machine = SimMachine(p, speed=RPM_MAX, cal=cal, tim=tim)
+            fw = {"cal": cal}
+        machine, link = wired(p, tim, self.rng, **fw)  # the PC's tick and USB as on the real machine
         host = Host(p.rig, RATE)
-        sensor = Sensor(p)
-        link = Link(np.random.default_rng(self.rng.integers(2**63)), (tim[0], p.t + tim[1]), machine.status())
-        runner = Runner(host, machine, sensor, link=link)  # the PC's tick and USB as on the real machine
+        sensor = Sensor.drawn(p, self.rng)  # its own clock and noise, drawn as the machine's are
+        runner = Runner(host, machine, sensor, link=link)
         progress.step("motion models")
         motion = motion or Motion(p.rig, RATE)  # its models take a second: kept while the build is
         progress.step("ball delay fit")
-        tau = lag(ball)  # fitted once per ball and build (~1 s; balance/scenarios.py)
+        tau = lag(ball)  # fitted once per ball and build on this machine (~5 s CPU; balance/scenarios.py)
         progress.step("motion space")
         if self.safety is None or self.safety.space.srv.signature != p.signature:  # npm run space since: anew
             old, self.safety = self.safety, Safety(p.signature, background=self.certifier.background)  # refuses a plant built for another space

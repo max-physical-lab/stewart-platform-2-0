@@ -44,6 +44,8 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
+from source import provenance
+
 from .ball import BALLS, Ball, Drag, add_ball
 from .ballworld import BallWorld, add_world, place_table
 from . import hit
@@ -83,6 +85,7 @@ class Plant(BallWorld):
                  rig: dict | None = None, powered: bool = True, abs0=None, clocks=None, fast=True, vdc=MACHINE_VDC):
         rig = rig or json.loads((xml.parent / "rig.json").read_text())
         self.signature, self.home, envelope = _constrained(xml)  # home: mm, deg, about pose 0
+        provenance.check("build", path=xml.parent / "provenance.json")  # its STEPs or materials changed since: refused
         p, fixed = load()  # vdc: the dq motor's ceiling at this supply; None: the bench's fitted P/|ω|
         self.servo_p = p if vdc is None else with_vdc(p, fixed, vdc)
         self.drive = drive(rig, fixed["j0"])

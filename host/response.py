@@ -13,7 +13,8 @@ space`: the pose of the largest deviation so far is checked, at most every
 CHECK_S and before the response is done (so the peak itself is). `check`
 answers a bool, or a Future (the live session's: asked of its certify worker
 (host/certify.py), answered meanwhile): the response is done once settled and
-every question is answered (CHECK_WAIT s at most: then `inSpace` stays as far as it was told).
+every question is answered; one not answered in CHECK_WAIT_S of wall time (or failed) leaves `inSpace`
+as far as it was told and `survived` None: unknown is not survived.
 
 Metrics: peak deviation (mm: the translation's norm, deg: the largest
 axis), the settle time (s from the disturbance's end to its last exit from
@@ -31,12 +32,13 @@ distance from the plate center, and whether the pose stayed in the space.
 from __future__ import annotations
 
 import math
+import time
 
 import numpy as np
 
 BAND = (0.1, 0.05)  # mm, deg
 HOLD_S, TIMEOUT_S, CHECK_S = 0.5, 6.0, 1.0  # CHECK_S: a check costs ~25 ms (the live session's: on its certify worker)
-CHECK_WAIT = 3.0  # s a settled response waits for a check's answer (the worker busy with a way out) before it is done
+CHECK_WAIT_S = 60.0  # WALL s a response waits for a check's answer (the worker building, or busy with a way out) before it is done, its space unknown
 
 
 def size(dev) -> tuple[float, float]:
@@ -53,11 +55,18 @@ class Response:
         self.band = tuple(max(b, 1.5 * x) for b, x in zip(BAND, baseline))
         self.peak, self.peak_t = [0.0, 0.0], None
         self.load, self.fault, self.space, self.pending = 0.0, None, None, None  # space None: not checked
-        self.checking: list = []  # [(Future, t asked)]: checks the certify worker has not answered
+        self.checking: list = []  # [(Future, wall time asked, pose)]: checks the certify worker has not answered
+        self.unknown = False  # a check was never answered (timed out, failed): the space is not known
         self.ball, self.ball_max = ("kept" if ball else "none"), 0.0
         self.out_t = t0  # the last sample outside the band
         self.rest = None  # an open-ended load: the deviation it rests at (the band is about it)
         self.last_check, self.t, self.done = -math.inf, t0, False
+
+    def __getstate__(self) -> dict:
+        """A snapshot (host/snapshot.py) cannot hold a Future: the checks in flight are asked again once restored."""
+        asked = [pose for _, _, pose in self.checking]
+        pending = asked[0] if asked else self.pending
+        return {**self.__dict__, "checking": [], "pending": pending, "last_check": -math.inf}
 
     def end_at(self, t: float) -> None:
         """The load comes off at t (an open-ended one: lifted): settled from there, open again."""
@@ -103,16 +112,20 @@ class Response:
                 self.ball = "fell"
             else:
                 self.ball_max = max(self.ball_max, math.hypot(ball[0], ball[1]))
-        for f, asked in list(self.checking):
-            if f.done() or t - asked >= CHECK_WAIT:
-                self.checking.remove((f, asked))
+        for item in list(self.checking):
+            f, asked, _ = item
+            late = time.monotonic() - asked >= CHECK_WAIT_S
+            if f.done() or late:
+                self.checking.remove(item)
                 if f.done() and f.exception() is None:
                     self.space = self.space is not False and bool(f.result())
+                else:
+                    self.unknown = True
         settled = t - max(self.out_t, self.end) >= HOLD_S or t - self.end >= TIMEOUT_S
         if check is not None and self.pending is not None and (settled or t - self.last_check >= CHECK_S):
             got = check(self.pending)
             if hasattr(got, "done"):  # a Future
-                self.checking.append((got, t))
+                self.checking.append((got, time.monotonic(), self.pending))
             else:
                 self.space = self.space is not False and bool(got)
             self.pending, self.last_check = None, t
@@ -125,9 +138,12 @@ class Response:
             return None
         return max(0.0, self.out_t - self.end)
 
-    def survived(self) -> bool:
-        """No fault, the ball kept (if there was one), not out of the space, settled."""
-        return self.fault is None and self.ball != "fell" and self.space is not False and self.settle is not None
+    def survived(self) -> bool | None:
+        """No fault, the ball kept (if there was one), not out of the space, settled; None: that holds, but
+        a check of the space was never answered (unknown)."""
+        if self.fault is not None or self.ball == "fell" or self.space is False or self.settle is None:
+            return False
+        return None if self.unknown else True
 
     def metrics(self) -> dict:
         r = lambda x, n=4: None if x is None else round(float(x), n)  # noqa: E731
