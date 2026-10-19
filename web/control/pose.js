@@ -149,7 +149,7 @@ export function posePanel(desk, { home: start, extent: reach0, host, show = () =
     end: [mini, hint],
     body: [vals, el('div', { class: 'axes', 'data-min': 'm' }, ...sliders.map((s) => s.root)), reach.root,
       el('div', { class: 'cells lastrow' }, button('Home', () => set(home)), ...tail), ...after] });
-  return { root: w.root, window: w, set, follow, adopt, streaming: (on) => target.streaming(on), retell: () => target.retell(), ask, ranges, redraw, idle: () => target.idle(), pose: () => [...good], hint: (text) => put(hint, text),
+  return { root: w.root, window: w, set, follow, adopt, streaming: (on) => target.streaming(on), retell: () => target.retell(), leads: () => target.leads(), ask, ranges, redraw, idle: () => target.idle(), pose: () => [...good], hint: (text) => put(hint, text),
     home(h, reach = extent) { // the same target, read from the new home (and the machine's reach)
       walls = null; // every (re)connect: the session, or its motion space, may be new: sure again once its walls come
       target.forget(); // and its answers (asked anew when main.js sets the mode again: redraw)

@@ -84,7 +84,7 @@ export function select(label, options, value, onchange) {
       s.replaceChildren(...list.map(([v, text]) => el('option', { value: v }, text)));
       s.value = list.some(([v]) => String(v) === keep) ? keep : fallback;
     },
-    set: (v) => { s.value = v; } };
+    set: (v) => { s.value = v; }, lock: (on) => { s.disabled = on; } };
 }
 
 export function checkbox(label, checked, onchange) {

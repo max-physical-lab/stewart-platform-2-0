@@ -173,6 +173,8 @@ export function pitcherCard(desk, sim, plate, { onPreview = () => {}, onThrow = 
     frame(f) { // chosen on another page
       if (f.sim && kind.get() !== f.sim.kind) { kind.set(f.sim.kind); put(mini, f.sim.kind); }
     },
+    // paused (or the machine off): the host refuses a new ball, and no frame would put the old one back in the select
+    lock: (on) => kind.lock(on || !world),
     // the host's answer to this page's preview (host/pitch.py describe)
     preview(t) {
       status.set('');

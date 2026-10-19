@@ -1,0 +1,58 @@
+// The Script and Power cards' lines on a fake DOM (web/control/scriptcard.js, power.js): what a frame leaves of a
+// run that is not this page's, and how long a refusal's words last.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { install } from './fake_dom.mjs';
+
+install();
+const { scriptCard } = await import('../web/control/scriptcard.js');
+const { powerCard } = await import('../web/control/power.js');
+
+const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
+const button = (root, label) => root.querySelectorAll('button').find((b) => b.textContent === label);
+const frame = (script) => ({ host: { script } });
+const running = (name, elapsed, T = 5) => ({ name, elapsed, T });
+
+test('Run while another page\'s script is still going: that script is not this one starting, and the loop stays', () => {
+  const sent = [];
+  const c = scriptCard(desk, (m) => sent.push(m));
+  c.configure({ sway: 'sways', fast: 'fast' });
+  c.win.root.querySelectorAll('input').find((i) => i.attrs.type === 'checkbox').checked = true; // loop
+  button(c.win.root, 'Run').dispatch('click');
+  assert.deepEqual(sent, [{ type: 'script', name: 'sway' }]);
+  c.frame(frame(running('fast', 1))); // the other page's, until the host takes this one over
+  c.frame(frame(running('fast', 1.02)));
+  c.frame(frame(running('sway', 0.2))); // this one is running
+  c.frame(frame(running('sway', 5.2))); // ended, the rest elapsed: looped
+  assert.equal(sent.length, 1);
+  c.frame(frame(running('sway', 5.6)));
+  assert.deepEqual(sent.at(-1), { type: 'script', name: 'sway' });
+  assert.equal(sent.length, 2);
+});
+
+test('a script run by another page is not looped by this one', () => {
+  const sent = [];
+  const c = scriptCard(desk, (m) => sent.push(m));
+  c.configure({ sway: 'sways' });
+  c.win.root.querySelectorAll('input').find((i) => i.attrs.type === 'checkbox').checked = true;
+  c.frame(frame(running('sway', 1)));
+  c.frame(frame(running('sway', 6)));
+  assert.equal(sent.length, 0);
+});
+
+const POWER = (state, extra = {}) => ({ state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null, clearable: false, ...extra });
+const said = (root) => root.querySelectorAll('p').find((p) => p.className.startsWith('note'));
+
+test('the Power card\'s refusal stays while the state stays, and goes when the state moves on', () => {
+  const sent = [];
+  const c = powerCard(desk, (m) => sent.push(m));
+  c.frame(POWER('stopped'));
+  c.failed('not while the pose is unknown: no encoder reads yet');
+  assert.match(said(c.root).textContent, /not while the pose is unknown/);
+  c.frame(POWER('stopped')); // the same state again
+  assert.match(said(c.root).textContent, /not while the pose is unknown/);
+  c.frame(POWER('enabling'));
+  assert.equal(said(c.root).textContent, '');
+  button(c.root, 'Stop').dispatch('click');
+  assert.deepEqual(sent, [{ type: 'power', action: 'stop' }]);
+});

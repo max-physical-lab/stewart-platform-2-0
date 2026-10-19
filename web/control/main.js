@@ -44,7 +44,7 @@ import { posePanel } from './pose.js';
 import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
 import { start } from './start.js';
-import { adopter, leader, paused, pending } from './sync.js';
+import { adopter, leader, machine, paused, pending } from './sync.js';
 import { progress, status } from './status.js';
 import { ang, dist, RPM } from './units.js';
 import { viewCube } from './viewcube.js';
@@ -56,9 +56,10 @@ function build(app, link, first) {
   let bar = null;
   const desk = makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean) });
   // mode: the page's; modeAsked: what it asked the host and the frames do not show yet; lead: whether its sliders are the host's target
-  let mode = null, ball = null, plateTop = null, shown = null, h = first, led = false, powered = true;
-  const modeAsked = pending(), lead = leader(), adopt = adopter(), wanted = paused();
+  let mode = null, ball = null, plateTop = null, shown = null, h = first, powered = true;
+  const modeAsked = pending(), lead = leader(), adopt = adopter(), wanted = paused(), built = machine();
   let modeRefused = -Infinity; // when the host last refused a mode (its first stream target is refused after it)
+  let lateStream = null, lateTimer = 0; // a stream refusal, judged by the frame after it (or LATE_MS on)
 
   // ---- windows, in the order a phone stacks them ----
   const now = nowPanel(desk);
@@ -104,6 +105,9 @@ function build(app, link, first) {
     } });
 
   const pause = pauseControl((on) => link.sim('pause', { on })); // the session's: every page shows it
+  // paused, the host takes no mode and no other ball (it says: Resume first) and no frame comes to put the page back
+  // in the one it had: the controls wait; a machine that is not on takes no mode either
+  const lock = (off) => { bar.lock(off || pause.paused()); catcher.card.lock(pause.paused()); };
   const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
   // paused: nothing runs to take a target (the host would refuse it); the latest goes on Resume (frame)
   // -> sent (paused: not; the page still leads, so a resume tells the target: pose.retell)
@@ -112,6 +116,33 @@ function build(app, link, first) {
     dropped.cancel(); lead.sent(); adopt.sent(); link.send({ type: 'stream', pose: p });
     return true;
   };
+  // the host's machine was built anew (another ball on any page, a reset, a restart after a failure): it is at pose 0
+  // with nobody's target. In Stream a page that leads tells its target again; one that does not takes the host's
+  const rebuilt = () => {
+    if (mode !== 'stream') return;
+    if (pose.leads()) pose.retell(); else adopt.enter(mode);
+  };
+  // a stream the host refused is moot when this page is no longer in Stream (another page left it: its frame
+  // says so, and follows the refusal) or a mode was just refused (the first target after it): judged on that frame
+  const LATE_MS = 300; // no frame comes (paused): judged anyway
+  const judge = () => {
+    clearTimeout(lateTimer);
+    const r = lateStream;
+    lateStream = null;
+    if (r && mode === 'stream' && performance.now() - modeRefused >= 1000) report(r);
+  };
+  function report(r) { // a refused command of this page: on its card by its type, else on the Now panel
+    if (r.re === 'mode') modeRefused = performance.now();
+    const card = r.re === 'sim' && ['disturb', 'undisturb'].includes(r.action) ? disturbs
+      : { move, script, stopScript: script, sim: catcher, power }[r.re];
+    if (card) card.failed(r.message, r.action);
+    else now.alert(`${r.re ?? 'command'}: ${r.message}`);
+    if (r.re === 'mode') modeAsked.clear(); // follow the host's mode again
+    if (r.re === 'sim') { // by its action (the host says which; else both: they may have been)
+      if (!r.action || r.action === 'timescale') bar.failedRate();
+      if (!r.action || r.action === 'pause') pause.failed();
+    }
+  }
   // m chosen here (send: tell the host) or on another page (shown only)
   function setMode(m, send = true) {
     if (send) modeAsked.ask(m);
@@ -160,6 +191,8 @@ function build(app, link, first) {
     hello(m) { // every (re)connect: the session may be new, or another page's
       h = m;
       lead.hello(m.you);
+      built.forget();
+      lateStream = null;
       modeAsked.clear();
       now.alert(''); // a stopped session's alarm ends with the new one
       script.configure(m.scripts);
@@ -170,7 +203,7 @@ function build(app, link, first) {
       drives.configure(m);
       bar.configure(m.sim ?? null);
       pause.hello(m.sim ?? null);
-      bar.lock(!!m.power && m.power !== 'on'); // before the first frame says so
+      lock(!!m.power && m.power !== 'on'); // before the first frame says so
       if ((m.sim?.plateTop ?? null) !== plateTop) { // a new plant, or a real machine (no simulated ball)
         ball?.dispose();
         plateTop = m.sim?.plateTop ?? null;
@@ -187,7 +220,6 @@ function build(app, link, first) {
       power.frame(host.power);
       const on = !host.power || host.power.state === 'on'; // off: no target to show, nothing to drive
       if (on !== powered) { powered = on; ghost.visible(on && bar.ghost()); }
-      bar.lock(!on);
       if (MODES.includes(m) && m !== mode) { bar.show(m); setMode(m, false); }
       if (f.sim) {
         const was = pause.paused();
@@ -198,6 +230,9 @@ function build(app, link, first) {
           if (wanted.take()) pose.ask();
         }
       }
+      lock(!on);
+      if (lateStream) judge(); // the mode is this frame's now
+      if (f.sim && built.see(f.sim)) rebuilt();
       catcher.frame(f);
       disturbs.frame(f);
       const drawn = f.sim ? f.sim.world : host.pose;
@@ -209,7 +244,7 @@ function build(app, link, first) {
       }
       // this page's sliders are the target (in Move also before any page's Go: the host's own is
       // only where it holds, and "at target" there said a collapsed machine had arrived); else the host's
-      const mine = led = slider(mode) && (lead.leads(host.targetBy) || (mode === 'move' && host.targetBy == null));
+      const mine = slider(mode) && (lead.leads(host.targetBy) || (mode === 'move' && host.targetBy == null));
       const took = slider(mode) && on ? adopt.see(host, mine) : null;
       if (took) pose.adopt(took);
       const settled = mode === 'stream' && on ? dropped.see(host.walking ? null : host.target) : null;
@@ -239,24 +274,15 @@ function build(app, link, first) {
     ranges: (r) => pose.ranges(r), // this page's sliders' walls
     thrown: (t) => catcher.thrown(t), // any page's throw, with the host's arc
     preview: (t) => catcher.preview(t), // this page's aim
-    refused(r) { // one of this page's commands, by its type
-      // a drag sent as another page left Stream, or the first target after a refused Stream: moot (the mode's says why)
-      if (r.re === 'stream' && (mode !== 'stream' || performance.now() - modeRefused < 1000)) return;
-      if (r.re === 'mode') modeRefused = performance.now();
-      const card = r.re === 'sim' && ['disturb', 'undisturb'].includes(r.action) ? disturbs
-        : { move, script, stopScript: script, sim: catcher, power }[r.re];
-      if (card) card.failed(r.message, r.action);
-      else now.alert(`${r.re ?? 'command'}: ${r.message}`);
-      if (r.re === 'mode') modeAsked.clear(); // follow the host's mode again
-      if (r.re === 'sim') { // by its action (the host says which; else both: they may have been)
-        if (!r.action || r.action === 'timescale') bar.failedRate();
-        if (!r.action || r.action === 'pause') pause.failed();
-      }
+    refused(r) { // one of this page's commands, by its type; a stream's is judged on the next frame (judge)
+      if (r.re !== 'stream') { report(r); return; }
+      lateStream = r;
+      clearTimeout(lateTimer);
+      lateTimer = setTimeout(judge, LATE_MS);
     },
     error(e) { // the session's or the world's: every page
       now.alert(e.fatal ? `${e.message} — a new session on reconnect` : e.message, !!e.fatal);
-      // a restarted machine is on at pose 0, the mode kept: the leading page's sliders still say where to go
-      if (e.restarted && mode === 'stream' && led) pose.retell();
+      if (e.restarted) built.restarted(); // its first frame is the new machine's: rebuilt()
     },
     down: (m) => { now.reset('offline'); if (!now.sticky()) now.alert(m); },
   };
