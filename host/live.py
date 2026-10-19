@@ -21,7 +21,6 @@ The protocol (commands, replies, hello, frames) is host/report.py's.
 
 from __future__ import annotations
 
-import queue
 import threading
 from collections import deque
 from dataclasses import replace
@@ -43,6 +42,7 @@ from .motion import Motion
 from .plan import plan_path
 from . import certify, clock, commands, progress, report
 from .gate import Gate, admit
+from .inbox import Inbox, refusal
 from .runner import Runner
 from .rate import RATE  # noqa: F401 — re-exported: Hz, the host's ticks (host/rate.py)
 from .safety import Safety
@@ -50,9 +50,6 @@ from .safety import Safety
 MODES = ("idle", "stream", "move", "script", "balance", "catch")
 MAX_K = 4.0  # fastest timescale
 SPEC = ControlSpec()  # the balancer's
-# what _build replaces
-SESSION = ("ball", "plant", "host", "sensor", "runner", "lag", "mode", "target_by", "rt", "rt_sim", "rt_wall",
-           "rt_max", "rt_adv", "rt_over", "rt_chunks", "rt_emit", "resynced", "spec", "entering", "held", "throw")
 LANDING = 1.5  # s an unpowered machine is left to fall onto its stops before it boots
 
 
@@ -64,7 +61,7 @@ class Live:
         """`seed`: the machine (its magnets, clocks), its USB link and the world's hand, drawn from it;
         `background`: ways out certified off the session thread (host/certify.py)."""
         self.rig, self._out, self.ball = rig, emit, ball  # rig: the server's read (host/snapshot.py's); the machine plans on its plant's own
-        self.inbox: queue.Queue = queue.Queue()
+        self.inbox = Inbox()  # the pages' commands: Stop and Release ahead, a page's stream target coalesced
         self.k = 1.0
         self.cost = None  # this computer's wall s per simulated s of advancing (host/clock.py chunk), kept
         self.gate = Gate()  # shut while no page watches (host/server.py) or the user paused: the thread parks
@@ -109,8 +106,10 @@ class Live:
         """A command from `page` (its answers go to it alone): Pause and Resume act at once, and
         while paused only some are taken (host/gate.py admit)."""
         if admit(self, msg, page):
-            self.inbox.put((page, msg))
-            if self.gate.paused:
+            dropped = self.inbox.put(page, msg)  # a flood's, what a Stop made moot: said (host/inbox.py)
+            for p, m, why in dropped:
+                self._out(refusal(m, why, p))
+            if self.gate.paused and all(m is not msg for _, m, _ in dropped):
                 self.taken += 1  # what is kept is no longer it (host/snapshot.py keep)
                 self.gate.poke()  # the parked thread applies it now, and keeps it (host/clock.py park)
 
@@ -121,13 +120,30 @@ class Live:
     def hello(self) -> dict:
         return report.hello(self)
 
+    def advance_to(self, t: float) -> None:
+        """Simulated time to `t` and the mode following the power, as the session loop does a chunk (host/clock.py)."""
+        self.runner.advance(t)
+        self._power()
+
     # ---- the session thread ----
     def _build(self, ball: str, powered: bool) -> None:
-        """A new machine with `ball`, idle; all or nothing (a failure keeps the old one). Powered:
+        """A new machine with `ball`, idle; all or nothing (host/commands.py rebuild: a mode too). Powered:
         booted, on at pose 0; else just powered up: off, lying on its stops where it fell."""
+        if (old := self._commit(self._machine(ball, powered))) is not None:
+            old.close()
+
+    def _machine(self, ball: str, powered: bool) -> dict:
+        """What _build sets, set on nothing yet (the random stream drawn in its order; put back on a failure)."""
         if ball not in BALLS:
             raise ValueError(f"ball {ball!r}: one of {list(BALLS)}")
-        self.certifier.cancel("the machine was rebuilt")  # a restart (host/clock.py): its way out is moot
+        drawn = self.rng.bit_generator.state
+        try:
+            return self._assemble(ball, powered)
+        except BaseException:
+            self.rng.bit_generator.state = drawn
+            raise
+
+    def _assemble(self, ball: str, powered: bool) -> dict:
         clocks, tim = machine_clocks(self.rng)  # each drive's and the G474's own
         built = stamp()  # before the plant reads stewart.xml: a build that lands meanwhile is the next one's
         same = built == self.built  # else a rebuilt machine: its fall, calibration and motion models anew
@@ -157,24 +173,26 @@ class Live:
         progress.step("ball delay fit")
         tau = lag(ball)  # fitted once per ball and build on this machine (~5 s CPU; balance/scenarios.py)
         progress.step("motion space")
-        if self.safety is None or self.safety.space.srv.signature != p.signature:  # npm run space since: anew
-            old, self.safety = self.safety, Safety(p.signature, background=self.certifier.background)  # refuses a plant built for another space
-            if old is not None:  # only once the new one stands (a failure keeps the old session whole)
-                old.close()
-        self.certifier.prepare(p.signature)  # its worker builds meanwhile (host/certify.py)
-        self.ball, self.plant, self.host, self.sensor, self.runner, self.motion, self.lag = (
-            ball, p, host, sensor, runner, motion, tau)
-        self.built, self.landed, self.cal = built, landed, cal
-        self.spec = replace(SPEC, tilt_max=min(SPEC.tilt_max, p.tilt_cap))  # the cap certified at home
-        motion.plan = None
-        motion.filter.reset(np.zeros(6))
-        self.mode, self.target_by, self.resynced = "idle", None, 0
-        self.entering = self.held = None  # a stream's way into the space, and its waiting target
-        self.throw = None  # the last throw or drop (host/pitch.py describe, with its id): this plant's
-        self.rt, self.rt_sim, self.rt_wall = self.k, 0.0, 0.0
-        self.rt_max = None  # not measured yet
-        self.rt_adv = self.rt_over = self.rt_emit = 0.0
-        self.rt_chunks = 0
+        safety = self.safety
+        if safety is None or safety.srv.signature != p.signature:  # npm run space since: anew
+            safety = Safety(p.signature, background=self.certifier.background)  # refuses a plant built for another space
+        # spec: the balancer's tilt under the cap certified at home; entering, held: a stream's way into the space
+        # and its waiting target; throw: this plant's last throw or drop (host/pitch.py describe); rt_max: not yet
+        return dict(ball=ball, plant=p, host=host, sensor=sensor, runner=runner, motion=motion, lag=tau, safety=safety,
+                    built=built, landed=landed, cal=cal, spec=replace(SPEC, tilt_max=min(SPEC.tilt_max, p.tilt_cap)),
+                    mode="idle", target_by=None, resynced=0, entering=None, held=None, throw=None,
+                    rt=self.k, rt_sim=0.0, rt_wall=0.0, rt_max=None, rt_adv=0.0, rt_over=0.0, rt_emit=0.0, rt_chunks=0)
+
+    def _commit(self, new: dict) -> Safety | None:
+        """The machine `new` (_machine) the session's, idle: a way out pending is moot; the
+        Safety of a motion space it replaced is returned, open (closed once nothing goes back to it)."""
+        self.certifier.cancel("the machine was rebuilt")  # a restart (host/clock.py), a new ball
+        old = self.safety
+        self.__dict__.update(new)
+        self.motion.plan = None
+        self.motion.filter.reset(np.zeros(6))
+        self.certifier.prepare(self.plant.signature)  # its worker builds meanwhile (host/certify.py)
+        return old if old is not None and old is not self.safety else None
 
     def _set_mode(self, mode: str, page=None) -> None:
         """The host in `mode`; all or nothing (built before anything changes). Balance goes home
@@ -272,28 +290,8 @@ class Live:
         commands.run(self, page, msg)
 
     def _power(self) -> None:
-        """The mode follows the machine's power: none while it is not on, and
-        after it comes on the host holds where it stands (host/host.py)."""
-        h = self.host
-        if h.resynced != self.resynced or (h.power != "on" and self.mode != "idle"):
-            self.resynced = h.resynced
-            self.certifier.cancel("the machine's power")  # it holds no more where the way out starts
-            if self.mode != "idle":
-                self.plant.wrench[:] = 0
-                self.mode, self.target_by, self.entering, self.held = "idle", None, None, None
-                if h.power != "on":
-                    h.mode = Hold(h.setpoint)
-        if self.entering is not None and self.motion.plan is None:  # a stream's way in has arrived
-            try:
-                self.safety.start(h.setpoint)
-            except (ValueError, RuntimeError) as e:  # refused where it arrived: hold there, no rebuild
-                self.mode, self.target_by, h.mode = "idle", None, Hold(h.setpoint)
-                self.emit({"type": "error", "message": f"stream: {e}"})
-            else:
-                pose = None if self.held is None else self.safety.stream(self.held)
-                if pose is not None:  # else it comes back through the gate (commands.walked)
-                    self.motion.stream(pose)
-            self.entering = self.held = None
+        """The mode follows the machine's power; a stream's way in, arrived (host/commands.py power)."""
+        commands.power(self)
 
     def _frame(self) -> dict:
         """The frame now (host/report.py), rt and rt_max updated (host/clock.py rates)."""

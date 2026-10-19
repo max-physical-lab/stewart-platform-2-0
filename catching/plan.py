@@ -1,6 +1,6 @@
 """The event planner fast enough for the host: dock > touch > hold, per flight.
 
-The plans and their limits are catching/oracle.py's (`within`: z ≥ Z_MIN,
+The plans and their limits are catching/oracle.py's (`within`: z in z_range,
 |v| ≤ V(z), |a| ≤ A_PLAN on everything appended; the same starts, quintics,
 cruise WINDOW and brakes); its replan costs 1.4–6.8 s (300–1500 meet calls,
 nearly all in the touch's look-ahead), this one about a millisecond:
@@ -30,8 +30,8 @@ import numpy as np
 
 from .flight import drag_c
 from . import nbmeet
-from .machine import heave_table
-from .oracle import (A_HOLD, A_PLAN, HOLD_STEP, LATENCY, MAX_TOUCHES, STILL, U_GRID, V_DOCK, WINDOW, Z_MIN,
+from .machine import heave_table, z_range
+from .oracle import (A_HOLD, A_PLAN, HOLD_STEP, LATENCY, MAX_TOUCHES, STILL, U_GRID, V_DOCK, WINDOW,
                      ease, path_until, resting, starts, within)
 from .stroke import LAG
 from .traj import G_MM, Path, ramp_time
@@ -77,8 +77,10 @@ def _down(z0, v0, c, vt, t):
     return z0 - np.log(np.cosh(ps) / math.cosh(psi0)) / c, -vt * np.tanh(ps)
 
 
-def flight(z0: float, v0: float, ball, t0: float, floor: float = Z_MIN - 30, t_max: float = 2.0):
-    """(t, ball bottom zb, vb) on the DT grid from t0 until the ball is below `floor` (mm, pose-z terms)."""
+def flight(z0: float, v0: float, ball, t0: float, floor: float | None = None, t_max: float = 2.0):
+    """(t, ball bottom zb, vb) on the DT grid from t0 until the ball is below `floor` (mm, pose-z terms; None:
+    30 below the plans' lowest z)."""
+    floor = z_range()[0] - 30 if floor is None else floor
     t = np.arange(0.0, t_max, DT)
     z = v = end = t[:0]  # (t_max ≤ 0: no grid, empty)
     for m in range(FLIGHT_CHUNK, len(t) + FLIGHT_CHUNK, FLIGHT_CHUNK):  # elementwise: a prefix is the same
@@ -121,7 +123,7 @@ def _found(path: Path, t, zb, vb, rest: Path | None, step: float = HOLD_STEP, fr
     j = 0
     while True:
         j, k, ok, v1, peak = nbmeet.scan(ts, zs, vs, accs, j, t, zb, vb, fr, dock, float(lead), A_HOLD if dock else np.nan,
-                                         _LIN, _LIN9 * lead, *heave_table(), T_MIN, T_MAX, A_PLAN, Z_MIN, STRIKE_T, G_MM,
+                                         _LIN, _LIN9 * lead, *heave_table(), T_MIN, T_MAX, A_PLAN, *z_range(), STRIKE_T, G_MM,
                                          not dock)
         if j < 0:
             return

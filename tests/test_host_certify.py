@@ -9,15 +9,8 @@ import numpy as np
 import pytest
 
 from host.live import Live
-
-YAW = [0, 0, 0, 0, 0, 38.75]  # released there, it collapses onto its parts (tests/test_host_release.py)
-
-
-def _run(s: Live, seconds: float) -> dict:
-    s.runner.advance(s.plant.t + seconds)
-    s._commands()  # as the session loop does before each chunk: a way out that is in is committed
-    s._power()
-    return s._frame()
+from tests import session
+from tests.session import drive
 
 
 def _streamed(s: Live, timeout: float = 60.0) -> None:
@@ -31,12 +24,20 @@ def _streamed(s: Live, timeout: float = 60.0) -> None:
 
 
 @pytest.fixture
-def collapsed(rig_json):
-    """(make(out) -> (session, gate)): enabled where it fell onto its parts; ways out wait for the gate."""
+def fallen(rig_json, collapse_file, stopping):
+    """(make(out) -> (session, gate)): enabled where it fell onto its parts (tests/conftest.py), in Move, its
+    worker built; ways out wait for the gate."""
     made = []
 
     def make(out):
-        s, gate = _collapsed(rig_json, out)
+        s = stopping(session.restored(rig_json, collapse_file, out, background=True))
+        s._apply({"type": "mode", "mode": "move"})
+        gate, t0 = s.certifier.worker.gate, time.time()
+        while not s.certifier.worker.ready:  # built (else its stage is "building", not "paused")
+            assert time.time() - t0 < 120, "the worker never built"
+            time.sleep(0.05)
+        gate.clear()
+        out.clear()
         made.append(gate)
         return s, gate
     yield make
@@ -44,51 +45,32 @@ def collapsed(rig_json):
         gate.set()
 
 
-def _collapsed(rig_json, out: list):
-    s = Live(rig_json, out.append, powered=True, seed=0, background=True)
-    s._apply({"type": "mode", "mode": "move"})
-    s._apply({"type": "move", "target": YAW, "speed": 0.5})  # from inside the space: certified at once
-    _run(s, s.motion.plan.T + 0.5)  # the move, then at rest
-    s._apply({"type": "power", "action": "release"})
-    _run(s, 2.5)
-    s._apply({"type": "power", "action": "enable"})
-    _run(s, 0.3)
-    s._apply({"type": "mode", "mode": "move"})
-    gate, t0 = s.certifier.worker.gate, time.time()
-    while not s.certifier.worker.ready:  # built (else its stage is "building", not "paused")
-        assert time.time() - t0 < 120, "the worker never built"
-        time.sleep(0.05)
-    gate.clear()
-    out.clear()
-    return s, gate
-
-
-def test_the_host_ticks_while_a_way_out_is_certified_then_the_move_runs_home(collapsed):
-    s, gate = collapsed(out := [])
+def test_the_host_ticks_while_a_way_out_is_certified_then_the_move_runs_home(fallen):
+    s, gate = fallen(out := [])
     rest, t0 = s.host.setpoint.copy(), s.plant.t
     s.command({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=4)
-    f = _run(s, 0.2)
+    f = drive(s, 0.2)
     assert s.certifier.busy and f["host"]["certifying"] == {"move": s.plant.home.tolist(), "mode": "move", "stage": "paused"}  # not started
     assert s.plant.t > t0 + 0.19 and f["host"]["t"] > t0 + 0.19  # simulated, and the host ticked
     assert np.array_equal(s.host.setpoint, rest) and f["host"]["mode"] == "move" and f["host"]["move"] is None
     gate.set()
     stages = set()
     while s.certifier.busy:  # the walk's seconds, its progress in the frames
-        stages.add((_run(s, 0.05)["host"]["certifying"] or {}).get("stage"))
+        stages.add((drive(s, 0.05)["host"]["certifying"] or {}).get("stage"))
     assert "the straight line" in stages
     planned = [m for m in out if m["type"] == "planned"]
     assert planned and planned[0]["to"] == 4 and s.target_by == 4
-    f = _run(s, planned[0]["T"] + 0.3)
+    f = drive(s, planned[0]["T"] + 0.3)
     assert f["host"]["certifying"] is None
     assert np.abs(np.array(f["sim"]["world"]) - s.plant.home).max() < 0.05
 
 
-def test_stop_acts_at_once_and_cancels_the_way_out(collapsed):
-    s, gate = collapsed(out := [])
+def test_stop_acts_at_once_and_cancels_the_way_out(fallen):
+    s, gate = fallen(out := [])
     s.command({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=4)
-    _run(s, 0.05)
+    drive(s, 0.05)
     s.command({"type": "power", "action": "stop"}, page=4)
-    _run(s, 0.05)
+    drive(s, 0.05)
     assert s.runner.machine.status().state == "stopped"  # not behind the way out
     gate.set()
     s.certifier.wait(s)
@@ -97,13 +79,13 @@ def test_stop_acts_at_once_and_cancels_the_way_out(collapsed):
     assert s.motion.plan is None and not s.certifier.busy
 
 
-def test_a_new_mode_drops_the_way_out_at_once_and_runs_in_the_same_pass(collapsed):
+def test_a_new_mode_drops_the_way_out_at_once_and_runs_in_the_same_pass(fallen):
     """The Go's walk is left to stop at its next sample (held here at the gate): the job is
     dropped now, refused to every page, and the mode runs behind it; it no longer sat "busy" at
     the cancelled walk's frozen percent while the page fell back to Move (both modes at 8 %)."""
-    s, gate = collapsed(out := [])
+    s, gate = fallen(out := [])
     s.command({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=4)
-    f = _run(s, 0.05)
+    f = drive(s, 0.05)
     assert f["host"]["certifying"]["mode"] == "move"  # a Go's says its mode (the page shows Move, not the old one)
     s.command({"type": "mode", "mode": "stream"}, page=5)
     s.command({"type": "stream", "pose": (s.plant.home + [4, 0, 0, 0, 0, 0]).tolist()}, page=5)
@@ -111,21 +93,21 @@ def test_a_new_mode_drops_the_way_out_at_once_and_runs_in_the_same_pass(collapse
     refused = [m for m in out if m["type"] == "refused"]
     assert [(m["re"], m["message"], "to" in m) for m in refused] == [("move", "cancelled: mode stream", False)]
     assert s.certifier.job.about == {"mode": "stream"} and [m["type"] for _, m in s.later] == ["stream"]
-    f = _run(s, 0.0)
+    f = drive(s, 0.0)
     assert f["host"]["certifying"]["mode"] == "stream"
     gate.set()  # the old walk stops at its next sample, the way in walks after it
     s.certifier.wait(s)
-    f = _run(s, 0.0)  # the target that waited for it, held until the way in is in
+    f = drive(s, 0.0)  # the target that waited for it, held until the way in is in
     assert s.mode == "stream" and s.entering is not None and np.allclose(s.held, s.plant.home + [4, 0, 0, 0, 0, 0])
     assert f["host"]["target"] == s.held.tolist() and f["host"]["targetBy"] == 5  # where it will drive
-    _run(s, 3.0)  # into the space (the hand-over to the stream at the chunk's end: _power)
+    drive(s, 3.0)  # into the space (the hand-over to the stream at the chunk's end: _power)
     _streamed(s)
-    f = _run(s, 3.0)
+    f = drive(s, 3.0)
     assert np.abs(np.array(f["sim"]["world"]) - (s.plant.home + [4, 0, 0, 0, 0, 0])).max() < 0.1
 
 
-def test_the_same_mode_again_does_not_cancel_its_way_in(collapsed):
-    s, gate = collapsed(out := [])
+def test_the_same_mode_again_does_not_cancel_its_way_in(fallen):
+    s, gate = fallen(out := [])
     s.command({"type": "mode", "mode": "stream"}, page=5)
     s._commands()
     job = s.certifier.job
@@ -138,10 +120,10 @@ def test_the_same_mode_again_does_not_cancel_its_way_in(collapsed):
     assert s.mode == "stream" and s.entering is not None and not [m for m in out if m["type"] == "refused"]
 
 
-def test_a_machine_that_changed_meanwhile_refuses_the_way_out(collapsed):
-    s, gate = collapsed(out := [])
+def test_a_machine_that_changed_meanwhile_refuses_the_way_out(fallen):
+    s, gate = fallen(out := [])
     s.command({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=4)
-    _run(s, 0.05)
+    drive(s, 0.05)
     s.host.setpoint = s.host.setpoint + [0, 0, 0.1, 0, 0, 0]  # as if something else had moved it
     gate.set()
     s.certifier.wait(s)
@@ -150,8 +132,8 @@ def test_a_machine_that_changed_meanwhile_refuses_the_way_out(collapsed):
     assert s.motion.plan is None
 
 
-def test_inside_the_space_go_is_certified_at_once_in_the_background_too(rig_json):
-    s = Live(rig_json, (out := []).append, powered=True, seed=0, background=True)
+def test_inside_the_space_go_is_certified_at_once_in_the_background_too(rig_json, stopping):
+    s = stopping(Live(rig_json, (out := []).append, powered=True, seed=0, background=True))
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=2)
     assert not s.certifier.busy and [m["to"] for m in out if m["type"] == "planned"] == [2]
@@ -173,10 +155,10 @@ def test_a_paused_session_parks_its_walk_in_the_worker(rig_json):
     assert g.is_set()
 
 
-def test_a_walk_not_started_says_what_it_waits_for_and_a_cancelled_one_never_starts(rig_json):
+def test_a_walk_not_started_says_what_it_waits_for_and_a_cancelled_one_never_starts(rig_json, stopping):
     """Not "starting" for minutes: the worker's build, a pause or the call before it (host/worker.py
     waiting); a call cancelled while it waited is skipped, not walked."""
-    s = Live(rig_json, lambda m: None, seed=0, background=True)
+    s = stopping(Live(rig_json, lambda m: None, seed=0, background=True))
     w = s.certifier.worker
     t0 = time.time()
     while not w.ready:
@@ -192,13 +174,12 @@ def test_a_walk_not_started_says_what_it_waits_for_and_a_cancelled_one_never_sta
     with pytest.raises(ValueError, match="cancelled before it started"):
         f.result(timeout=60)
     assert w.waiting(f) is None
-    s.stop()
 
 
 @pytest.mark.parametrize("park", ["pause", "watch"])
-def test_time_parked_is_not_counted_against_the_limit(collapsed, monkeypatch, park):
+def test_time_parked_is_not_counted_against_the_limit(fallen, monkeypatch, park):
     import host.certify as certify
-    s, gate = collapsed(out := [])  # the worker's gate shut: the walk waits
+    s, gate = fallen(out := [])  # the worker's gate shut: the walk waits
     monkeypatch.setattr(certify, "LIMIT", 2.0)
     s.command({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=4)
     s._commands()

@@ -12,7 +12,8 @@ import pytest
 from balance.ball import BALLS
 from balance.camera import Camera
 from catching import plan
-from catching.oracle import A_PLAN, Z_MIN, within
+from catching.machine import z_range
+from catching.oracle import A_PLAN, within
 from catching.stroke import free_fall
 from catching.traj import Path
 from host.catch import HAND_HOP
@@ -43,7 +44,7 @@ def test_a_replan_is_fast_and_within_every_limit(ball, h):
     assert time.perf_counter() - t0 < 0.5  # oracle.replan: 1.4–6.8 s (this: ~1 ms quiet)
     assert events[-1]["kind"] in ("dock", "touch") and within(path, 0.03)
     _, (z, _, a) = path.span(0.0)
-    assert z.min() >= Z_MIN and np.abs(a).max() <= 1.01 * A_PLAN
+    assert z_range()[0] <= z.min() and z.max() <= z_range()[1] and np.abs(a).max() <= 1.01 * A_PLAN
 
 
 def test_a_low_drop_is_docked_with_no_impact():
@@ -184,3 +185,19 @@ def test_balance_reads_no_ball_in_the_air_onto_the_plate():
         assert bal.est.x is None and bal.seen.px is not None and bal.seen.xy is None
     bal.frame(sight(0.05, (40.0, 10.0), 0.0), host)  # on the plate: read there
     assert np.allclose(bal.seen.xy, [40.0, 10.0], atol=0.5) and bal.est.x is not None
+
+
+def test_the_frames_tilt_cap_is_the_glides_after_the_hand_off():
+    from types import SimpleNamespace
+
+    from host.catch import GLIDE_NEAR, GLIDE_RAMP, Catch, CatchSpec
+    c = Catch.__new__(Catch)
+    c.spec, c.base, c.handed = CatchSpec(), np.array([0, 0, 30.0, 0, 0, 0]), None
+    pol = SimpleNamespace(spec=SimpleNamespace(tilt_max=12.0))
+    c.balance = SimpleNamespace(base=np.array([0, 0, 0.0, 0, 0, 0]), policy=pol)
+    assert c.tilt_cap(12.0) == 12.0  # before the hand-off: the balancer's own
+    c.handed = 1.0
+    for below, want in ((30.0, c.spec.glide_tilt), (GLIDE_NEAR, 12.0), (GLIDE_NEAR + GLIDE_RAMP / 2, 7.5)):
+        c.balance.base[2] = c.base[2] - below
+        assert c.tilt_cap(12.0) == pytest.approx(want)
+    assert c.tilt_cap(5.0) == 5.0  # never above the frame's own cap

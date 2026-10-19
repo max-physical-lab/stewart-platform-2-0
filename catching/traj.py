@@ -154,11 +154,11 @@ def poly(c: np.ndarray, tau: np.ndarray, d: int = 0) -> np.ndarray:
 
 
 def meet(t_s: float, start: tuple, t: np.ndarray, zb: np.ndarray, vb: np.ndarray, vcap, a_max: float,
-         end_frac: float | None = None, lead: float = 0.0, v_dock: float = np.inf, z_min: float = -np.inf,
+         end_frac: float | None = None, lead: float = 0.0, v_dock: float = np.inf, z_lim: tuple = (-np.inf, np.inf),
          ease: float | None = None, t_min: float = 0.02, t_max: float = 0.3, samples: int = 40) -> dict | None:
     """A quintic from `start` (z, v, a) at t_s to the ball in free flight
-    (bottom zb, velocity vb on times t, falling), staying below it and above
-    z_min, |v| ≤ vcap(z), |a| ≤ a_max. One batched solve over candidate
+    (bottom zb, velocity vb on times t, falling), staying below it and within
+    z_lim = (z_min, z_max), |v| ≤ vcap(z), |a| ≤ a_max. One batched solve over candidate
     contact times (every ms; no loop).
     - dock (end_frac None, no lead): reach the ball's height, velocity and acceleration
       (−g) at the contact: no impact. Of the feasible contacts where the
@@ -174,6 +174,7 @@ def meet(t_s: float, start: tuple, t: np.ndarray, zb: np.ndarray, vb: np.ndarray
     dock = end_frac is None
     if dock and lead:
         raise ValueError("a dock has no lead cruise")
+    z_min, z_max = z_lim
     k = np.flatnonzero((t >= t_s + t_min + lead) & (t <= t_s + t_max + lead) & (vb <= 0))
     k = k[np.unique(np.round(t[k] * 1e3), return_index=True)[1]]
     if not k.size:
@@ -187,7 +188,7 @@ def meet(t_s: float, start: tuple, t: np.ndarray, zb: np.ndarray, vb: np.ndarray
     z, v, acc = poly(c, tau, 0), poly(c, tau, 1), poly(c, tau, 2)
     below = (np.interp(t_s + tau, t, zb) - z >= -1e-6).all(1)
     ok = (below & (np.abs(v) <= vcap(z)).all(1) & (np.abs(acc).max(1) <= a_max) & (z.min(1) >= z_min)
-          & (z1 >= z_min) & (np.abs(v1) <= vcap(z1)))
+          & (z.max(1) <= z_max) & (z1 >= z_min) & (z1 <= z_max) & (np.abs(v1) <= vcap(z1)))
     if dock and ease is not None:
         ok &= z1 - np.abs(v1) * ease_time(v1, ease) / 2 >= z_min
     if not dock:  # the cruise into the contact

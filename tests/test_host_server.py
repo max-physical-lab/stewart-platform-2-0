@@ -59,18 +59,15 @@ def test_a_page_joining_while_the_session_builds_gets_it_and_a_dead_one_is_repla
     asyncio.run(go())
 
 
-def test_pages_by_the_bound_address_drive_it_other_names_do_not():
-    from aiohttp.test_utils import make_mocked_request
-
-    from host.server import _local
-
-    def why(app, host, origin=None):
-        headers = {"Host": host} | ({"Origin": origin} if origin else {})
-        return _local(make_mocked_request("GET", "/ws", headers=headers, app=app))
-    ip = "100.118.39.104"
-    own, bound = make_app(), make_app(bind=ip)
-    assert why(own, "127.0.0.1:8710") is None and why(bound, "localhost:8730") is None
-    assert why(own, f"{ip}:8730") is not None  # not bound there: not this computer's page
-    assert why(bound, f"{ip}:8730", f"http://{ip}:8730") is None
-    assert why(bound, f"{ip}:8730", "http://evil.example") is not None  # another site's page
-    assert why(bound, "rebound.example:8730") is not None  # a DNS-rebound name
+def test_every_request_is_guarded_the_pages_files_and_runs_too():
+    """host/access.py guards the whole app (the static files and /runs/ skipped the check once):
+    no session is built for it."""
+    async def go():
+        async with TestClient(TestServer(make_app())) as c:
+            for path in ("/control.html", "/runs/index.json", "/api/inspect", "/ws"):
+                r = await c.get(path, headers={"Host": f"rebound.example:{c.port}"})
+                assert r.status == 403 and "not this computer" in await r.text()
+                r = await c.get(path, headers={"Origin": "http://evil.example"})
+                assert r.status == 403 and "origin" in await r.text()
+            assert (await c.get("/control.html")).status == 200
+    asyncio.run(go())

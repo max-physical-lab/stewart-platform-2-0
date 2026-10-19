@@ -69,3 +69,34 @@ def test_a_session_built_while_the_server_goes_is_never_started(monkeypatch):
         assert s.live is None
     asyncio.run(go())
     assert len(built) == 1 and not built[0].started and built[0].stopped  # let go, never run
+
+
+def test_the_server_going_closes_every_page_and_a_silent_one_is_not_waited_on(monkeypatch):
+    """host/server.py going (on_shutdown): GOING_AWAY to every page, so its handler ends and the
+    cleanup keeps the session within SHUTDOWN (open pages once held the shutdown past launchd's kill)."""
+    from aiohttp import WSCloseCode
+
+    from host import server
+    monkeypatch.setattr(server, "SHUTDOWN", 0.4)
+    closed = []
+
+    class Page:
+        def __init__(self, silent=False):
+            self.silent = silent
+
+        async def close(self, code, message):
+            closed.append(code)
+            if self.silent:  # a page gone without a word: its close is never answered
+                await asyncio.sleep(60)
+
+    async def go():
+        app = server.make_app()
+        s = app[server.SESSION]
+        s.pages = {Page(): (1, None), Page(silent=True): (2, None)}
+        s.warming.pages.add(Page())  # waiting for its hello
+        t = time.perf_counter()
+        app.freeze()
+        await app.shutdown()  # on_shutdown
+        assert time.perf_counter() - t < 0.5 and s.down
+    asyncio.run(go())
+    assert closed == [WSCloseCode.GOING_AWAY] * 3

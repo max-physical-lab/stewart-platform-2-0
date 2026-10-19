@@ -32,7 +32,8 @@ def _walk(a, b, path=""):
 def both():
     _built("joint_limits.json", "npm run limits")
     js = jsfixture.load("mech", "meshes", "catalog", "rig", "servo", "materials", "joint_limits")
-    return json.loads(stringify(mech_json(rpm=JS_RPM))), js
+    with jsfixture.frozen_servo():  # the servo the JS ran on
+        return json.loads(stringify(mech_json(rpm=JS_RPM))), js
 
 
 def test_mech_json_matches_js(both):

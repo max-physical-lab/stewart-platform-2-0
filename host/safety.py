@@ -67,7 +67,7 @@ import numpy as np
 
 from space.scene import ASSETS
 from space.space import FAST
-from twin.space import Space
+from twin.space import Engine, Space, server
 
 from .escape import descend, route
 from .wallgate import WallGate
@@ -78,15 +78,16 @@ _WARM: set = set()  # what this process has compiled of the space's queries (Saf
 
 
 class Safety:
-    def __init__(self, signature: str | None = None, space: Space | None = None, walks: bool = False,
+    def __init__(self, signature: str | None = None, srv: Engine | None = None, walks: bool = False,
                  background: bool = False):
-        """`walks`: this one walks ways out (the certify worker's: host/certify.py), warmed for
-        them; `background`: the stream's walks and slider ranges in their own process (the server's)."""
-        self.owns = space is None  # close() ends only the sessions Safety opened
-        self.space = space or Space()
-        if signature is not None and self.space.srv.signature != signature:
-            raise RuntimeError(f"motion space {self.space.srv.signature} is not the plant's {signature}: npm run space")
-        self.mover = Space(self.space.srv)  # moves are certified on this one: the stream's platform stays put
+        """`srv`: the engine (twin/space.py; default this process's); `walks`: this one walks ways out
+        (the certify worker's: host/certify.py), warmed for them; `background`: the stream's walks and
+        slider ranges in their own process (the server's). The stream's platform is the wall's
+        (host/wallgate.py), not one here."""
+        self.srv = srv or server()
+        if signature is not None and self.srv.signature != signature:
+            raise RuntimeError(f"motion space {self.srv.signature} is not the plant's {signature}: npm run space")
+        self.mover = Space(self.srv)  # moves are certified on this one
         self.cursor = np.zeros(6)  # the last certified stream pose handed on
         self.limit: str | None = None  # why the last stream target was cut short
         self.anchored = False  # a stream started (start) and not ended since: its targets walk on
@@ -125,9 +126,7 @@ class Safety:
         m.reset()
 
     def close(self) -> None:
-        """End the sessions Safety opened on the space server (a given `space` is its caller's)."""
-        if self.owns:
-            self.space.close()
+        """End its platform and the wall's process (the engine is the process's: it stays)."""
         self.mover.close()
         self.wall.close()
 

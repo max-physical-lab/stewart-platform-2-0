@@ -38,8 +38,6 @@ export function status(f, { mode, goal = null, target, settle }) {
   if (mode === 'idle') return { text: 'holding', tone: 'cool', detail: d, say: 'on, holding where it stands: pick a mode' };
   if (h.unreachable) return { text: 'holding', tone: 'alarm', detail: d,
     say: 'a leg cannot reach the commanded pose: the host keeps sending the last reachable one' };
-  if (h.blocked) return { text: 'holding', tone: 'alarm', detail: d,
-    say: 'the next step would collide or pass a joint limit: the host keeps the last safe pose' };
   if (mode === 'script') {
     const s = h.script;
     if (!s) return { text: 'ready', tone: 'cool', detail: d, say: 'pick a script, Run: the host goes home first' };

@@ -47,10 +47,20 @@ def test_a_dead_child_is_said_and_a_new_one_starts_with_the_next_stream(gate):
     msgs = gate.poll()
     assert [m[:2] for m in msgs] == [("error", "gate")] and gate.proc is None
     gate.stream([0, 0, 32, 0, 0, 0])  # no start since: dropped, no child spawned for it
-    assert gate.proc is None and gate.poll() == []
+    assert gate.proc is None and gate.poll() == [] and not gate.walking  # answered: no walk comes back
     gate.start(HOME)
     gate.stream([0, 0, 32, 0, 0, 0])
     assert np.allclose(_until(gate, "streamed")[2], [0, 0, 32, 0, 0, 0])
+
+
+def test_a_ranges_request_after_a_dead_child_starts_a_new_one(gate):
+    """Not dropped unanswered: a slider would keep its old walls' clamp for good."""
+    gate.proc.kill()
+    gate.proc.join(timeout=5)
+    assert [m[:2] for m in gate.poll()] == [("error", "gate")]
+    gate.ranges("b", HOME)
+    assert gate.proc is not None
+    assert _until(gate, "ranges", timeout=300)[1] == "b"
 
 
 def test_ranges_hold_the_pose_and_stop_at_the_wall(gate):
