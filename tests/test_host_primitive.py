@@ -115,3 +115,18 @@ def test_gestures_are_held_to_their_caps(live):
         with pytest.raises(ValueError):
             live._apply({"type": "sim", "action": "disturb", **bad})
     assert len(disturb.of(live, space=False).events) == n
+
+
+def test_a_stream_without_an_id_is_the_newest_and_end_ends_it(live):
+    """The page does not know the event's id (it learns it a frame later): `stream` without one is the newest live
+    stream, `end` ends it, and an end after it ended by itself is not an error."""
+    _go(live, 0.05)
+    live._apply({"type": "sim", "action": "disturb", "target": "plate", "kind": "force", "profile": "stream", "point": [0, 0]})
+    live._apply({"type": "sim", "action": "stream", "vec": [0, 2.0, 0]})
+    e = _last(_go(live, 0.02))
+    assert e["live"] and e["now"] == pytest.approx(2.0, abs=1e-3)
+    live._apply({"type": "sim", "action": "stream", "end": True})
+    assert not _last(_go(live, 0.02))["live"]
+    live._apply({"type": "sim", "action": "stream", "end": True})  # nothing live: quietly nothing
+    with pytest.raises(ValueError):
+        live._apply({"type": "sim", "action": "stream", "vec": [1, 0, 0]})  # a level for nothing: refused

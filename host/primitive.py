@@ -24,7 +24,7 @@ PROFILES = ("impulse", "hold", "stream", "periodic", "noise")
 OF = {("plate", "force"): "force", ("plate", "torque"): "torque", ("base", "accel"): "base", ("ball", "force"): "ball"}
 STREAM = {"force": 60.0, "torque": 3.0, "base": 8.0, "ball": 0.5}  # N, N·m, m/s², N: a held or streamed level's cap
 HIT = {"force": 2.5, "torque": 0.8, "base": 0.5, "ball": 0.025}  # N·s, N·m·s, m/s, N·s: an impulse's cap
-TTL = 0.6  # s of simulated time: a stream the page stopped feeding ends
+TTL = 1.0  # s of simulated time: a stream the page stopped feeding ends
 RECIPE = {"impulse": "tap", "hold": "press", "stream": "drag", "noise": "wind"}
 NAME = {  # (shape, on): the word for it
     ("tap", "force"): "Tap", ("tap", "torque"): "Twist", ("tap", "base"): "Jolt", ("tap", "ball"): "Kick",

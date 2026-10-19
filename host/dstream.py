@@ -32,13 +32,20 @@ def ball(self, ev: dict) -> float | None:
     ev["T"] = ev.get("hold") if ev["shape"] == "push" else None
     return None if ev["T"] is None else p.t + ev["T"]
 
-def stream(self, eid, vec) -> None:
-    """The level of streamed event `eid` now: `vec` [x, y, z] in the event's unit, held to STREAM; refused if it
-    is not a live stream."""
+def stream(self, eid, vec, end=False) -> None:
+    """The level of streamed event `eid` (None: the newest live stream) now: `vec` [x, y, z] in the event's unit,
+    held to STREAM; refused if it is not a live stream. `end`: it ends then (a stream that ended by itself, TTL, is
+    not an error to end)."""
     p = self.plant
-    e = next((e for e in self.events if e["id"] == eid), None)
+    live = [e for e in self.events if e["off"] is None and e.get("shape") == "stream"]
+    e = next((e for e in self.events if e["id"] == eid), None) if eid is not None else (live[-1] if live else None)
     if e is None or e["off"] is not None or e["shape"] != "stream":
+        if end:
+            return
         raise ValueError(f"stream: no live stream event {eid!r}")
+    if end and vec is None:
+        self.stop(e["id"])
+        return
     ok = isinstance(vec, (list, tuple)) and len(vec) == 3 and all(isinstance(x, (int, float)) and math.isfinite(x) for x in vec)
     if not ok:
         raise ValueError(f"stream: vec {vec!r}: want [x, y, z]")
@@ -58,6 +65,8 @@ def stream(self, eid, vec) -> None:
         e["dir" if e["on"] != "torque" else "axis"] = u
     e["size"], e["last"], e["pulse"] = n, n, p.t
     e["say"] = phrase(e)
+    if end:
+        self.stop(e["id"])
 
 def expire(self, p) -> None:
     """Streams the page stopped feeding, and bounded ball forces whose time is up, end."""

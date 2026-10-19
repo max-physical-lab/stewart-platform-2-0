@@ -104,8 +104,8 @@ class Disturber:
     def _ball(self, ev: dict) -> float | None:
         return dstream.ball(self, ev)
 
-    def stream(self, eid, vec) -> None:
-        dstream.stream(self, eid, vec)
+    def stream(self, eid, vec, end=False) -> None:
+        dstream.stream(self, eid, vec, end)
 
     def _weight(self, ev: dict) -> None:
         p, at = self.plant, ev["at"]
@@ -267,7 +267,7 @@ def of(live, space: bool = True) -> Disturber:
 def command(live, msg: dict) -> None:
     """A page's disturb or undisturb (host/commands.py)."""
     if msg["action"] == "stream":
-        of(live).stream(msg.get("id"), msg.get("vec"))
+        of(live).stream(msg.get("id"), msg.get("vec"), msg.get("end") is True)
     elif msg["action"] == "disturb":  # in Balance it has settled when the ball has (balance/scenarios.py)
         band = (tuple(live.spec.target), SETTLE_MM) if live.mode == "balance" else None
         d = of(live)
