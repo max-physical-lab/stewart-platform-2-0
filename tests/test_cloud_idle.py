@@ -3,7 +3,6 @@ shutdown command that touches a file. Time is shrunk: a tick is 1 s and a "minut
 
 import subprocess
 import threading
-import time
 from pathlib import Path
 
 import pytest
