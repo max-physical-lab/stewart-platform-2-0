@@ -75,7 +75,7 @@ _cloud_ship_stage() {
 }
 
 # store_ <verb> <id> <ah>: a verb of tools/cloud-store.sh on the box (the script is the command, so stdin is the verb's data).
-store_() { ssh_ "$box" 9>&- "sh -c $(q "$(cat "$here/cloud-store.sh")") store $1 $2 $3"; }
+store_() { ssh_ "$box" 9>&- "sh -c $(q "$(cat "$here/cloud-store.sh")") store $1 $2 $3 ${4:-}"; }  # $4: put's compression (dropped before: the box read zstd as none)
 
 # _cloud_ship_assets <ah> <id>: the build products, content-addressed. The box keeps every file once by its
 # sha256 (~/assets/objects, tools/cloud-store.sh); the caller sends the manifest ($tmp/manifest), the box
