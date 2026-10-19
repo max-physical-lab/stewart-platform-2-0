@@ -11,7 +11,9 @@ from balance.kin import ZERO, CrankIK, pose_rotation, _wrap
 from source.platform import mirrors_accelerate
 from tests.floatcmp import EPS, same
 
-NEAR = 1e-8  # off Accelerate's order: sum-order noise (1e-16 relative) through a Newton solve that stops at its tolerance
+# off Accelerate's order: sum-order noise (1e-16 relative) through a Newton solve that stops at its tolerance;
+# the box measured a largest gap of 6.82e-10 (linux-aarch64-openblas, 2026-10-20, all 7 tests): ~7x headroom
+NEAR = 5e-9
 
 
 class Numpy(CrankIK):
