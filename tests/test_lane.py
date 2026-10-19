@@ -59,9 +59,9 @@ def test_the_jobs_exit_status(tmp_path, code, want):
 
 
 def test_memory_sets_the_slots(tmp_path):
-    """(RAM − 5 GB) / 2.5 GB, within 1 … the cores (16 GB oscar: 4)."""
+    """(RAM − 6 GB) / 3 GB, within 1 … the cores (16 GB oscar: 3)."""
     sysctl = lambda k: int(subprocess.run(["sysctl", "-n", k], capture_output=True, text=True).stdout)  # noqa: E731
-    want = min(max((sysctl("hw.memsize") // 2**30 - 5) * 2 // 5, 1), sysctl("hw.ncpu"))
+    want = min(max((sysctl("hw.memsize") // 2**30 - 6) // 3, 1), sysctl("hw.ncpu"))
     env = {k: v for k, v in os.environ.items() if k != "SP2_LANE_SLOTS"} | {"SP2_LANE_DIR": str(tmp_path)}
     r = subprocess.run(["sh", str(LANE), "99", "true"], env=env, capture_output=True, text=True)
     assert r.returncode == 2 and f"the lane has {want}" in r.stderr

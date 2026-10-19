@@ -1,9 +1,11 @@
 """numba's cache keyed to a module's whole import closure (source/jitcache.py):
 an edit to a module a kernel inlines is compiled anew, even with the owner
 file unchanged (11e5002 changed only nbfall and nbgeom, and the trees kept
-the old code), and an unchanged tree still loads from the cache."""
+the old code), and an unchanged tree still loads from the cache; another
+checkout with the same sources loads it too (source/jitdir.py)."""
 
 import ast
+import os
 import subprocess
 import sys
 import textwrap
@@ -61,18 +63,21 @@ RUN = textwrap.dedent("""
 """)
 
 
-def _run(tmp):
-    out = subprocess.run([sys.executable, "-c", RUN, str(tmp)], cwd=ROOT, capture_output=True, text=True)
+def _run(tree, cache=None):
+    """own.f() in a process whose repo is `tree`, its kernels cached in `cache` (default: the tree's own)."""
+    env = {**os.environ, "SP2_NUMBA_CACHE": str(cache or tree / "numba")}  # never the machine's shared cache
+    out = subprocess.run([sys.executable, "-c", RUN, str(tree)], cwd=ROOT, capture_output=True, text=True, env=env)
     assert out.returncode == 0, out.stderr
     value, hits = out.stdout.split()
     return int(value), int(hits)
 
 
-def test_an_inlined_dependency_two_deep_is_compiled_anew(tmp_path):
-    pkg = tmp_path / "pkg"
-    pkg.mkdir()
+def _tree(root, k: int) -> None:
+    """pkg/own.py's kernel returns J = 10·K, K two imports deep (pkg/deep.py)."""
+    pkg = root / "pkg"
+    pkg.mkdir(parents=True)
     (pkg / "__init__.py").write_text("")
-    (pkg / "deep.py").write_text("K = 1\n")
+    (pkg / "deep.py").write_text(f"K = {k}\n")
     (pkg / "dep.py").write_text("from .deep import K\nJ = K * 10\n")
     (pkg / "own.py").write_text(textwrap.dedent("""
         from numba import njit
@@ -84,8 +89,35 @@ def test_an_inlined_dependency_two_deep_is_compiled_anew(tmp_path):
         def f():
             return J
     """))
+
+
+def test_an_inlined_dependency_two_deep_is_compiled_anew(tmp_path):
+    _tree(tmp_path, 1)
     assert _run(tmp_path) == (10, 0)  # compiled, stored
     assert _run(tmp_path) == (10, 1)  # unchanged tree: from the cache
-    (pkg / "deep.py").write_text("K = 2\n")  # the owner and its direct import untouched
+    (tmp_path / "pkg" / "deep.py").write_text("K = 2\n")  # the owner and its direct import untouched
     assert _run(tmp_path) == (20, 0)  # compiled anew: the old kernel's stamp is not this tree's
     assert _run(tmp_path) == (20, 1)
+
+
+def test_checkouts_with_the_same_sources_share_kernels(tmp_path):
+    """One directory per (module, closure key), every checkout's (source/jitdir.py)."""
+    a, b, cache = tmp_path / "a", tmp_path / "b", tmp_path / "numba"
+    _tree(a, 1)
+    _tree(b, 1)
+    assert _run(a, cache) == (10, 0)
+    assert _run(b, cache) == (10, 1)  # another checkout, the same sources: a's kernel
+    (b / "pkg" / "deep.py").write_text("K = 2\n")
+    assert _run(b, cache) == (20, 0)
+    assert _run(a, cache) == (10, 1)  # a's entry stays: b had no shared index to overwrite
+    assert len(list(cache.glob("*/pkg/own.py/*"))) == 2
+
+
+def test_a_shared_index_is_saved_under_its_lock():
+    """numba saves the index, then the data: two processes adding signatures to one shared
+    index at once could leave it naming the other's data. The locator and the lock are in place."""
+    from numba.core import caching  # noqa: PLC0415
+
+    from source import jitcache  # noqa: PLC0415
+    assert caching.CacheImpl._locator_classes[0] is jitcache.ClosureLocator
+    assert caching.IndexDataCacheFile.save is jitcache._locked_save
