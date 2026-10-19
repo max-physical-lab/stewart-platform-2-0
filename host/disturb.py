@@ -104,7 +104,7 @@ class Disturber:
     def _ball(self, ev: dict) -> float | None:
         return dstream.ball(self, ev)
 
-    def stream(self, eid: int, vec) -> None:
+    def stream(self, eid, vec) -> None:
         dstream.stream(self, eid, vec)
 
     def _weight(self, ev: dict) -> None:

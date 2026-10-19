@@ -32,7 +32,7 @@ def ball(self, ev: dict) -> float | None:
     ev["T"] = ev.get("hold") if ev["shape"] == "push" else None
     return None if ev["T"] is None else p.t + ev["T"]
 
-def stream(self, eid: int, vec) -> None:
+def stream(self, eid, vec) -> None:
     """The level of streamed event `eid` now: `vec` [x, y, z] in the event's unit, held to STREAM; refused if it
     is not a live stream."""
     p = self.plant

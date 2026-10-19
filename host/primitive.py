@@ -52,7 +52,7 @@ def lower(msg: dict) -> dict:
         if target != "plate":
             raise ValueError("disturb: a mass stands on the plate")
         return {"kind": "weight", "mass": ex.get("size", 0.1), **({"at": ex["point"]} if "point" in ex else {})}
-    on = OF.get((target, kind))
+    on = OF.get((str(target), str(kind)))
     if on is None:
         raise ValueError(f"disturb: target {target!r} × kind {kind!r}: one of {sorted(OF)} or a plate mass")
     if prof not in PROFILES:
