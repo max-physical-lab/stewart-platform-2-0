@@ -47,11 +47,6 @@ SLACK = 2 * CHORD  # mm: each mesh lies within CHORD of its true surface, so a c
 # decided at margin + SLACK (check, probe): CLEAR holds between the true surfaces. Self pairs (same leg,
 # designed contact) ignore the margin: a pad there would read the mated faces as a hit.
 
-
-def on_meshes(margin: float) -> float:
-    """A clearance between the true surfaces as the meshes must keep it (SLACK read now: tests/jsfixture.py
-    js_meshes); every comparison of a mesh distance with a margin goes through this."""
-    return margin + SLACK
 ZONE = {"radial": 14.0, "axial": 55.0}  # mm: 608 bearing seat r 11.05 + margin; yoke bearings 48 mm off center
 MAX_SEGS = 400  # contact segments kept per pair (all are counted, and centered)
 ALL = 1 << 20  # contacts asked of coal: every intersecting triangle pair
@@ -59,6 +54,12 @@ _NONE = np.zeros((0, 3))
 _NONE.flags.writeable = False
 _TLS = threading.local()  # coal's requests and results, reused per thread (a fresh pair costs ~1 µs a query)
 I3, Z3 = np.eye(3), np.zeros(3)
+
+
+def on_meshes(margin: float) -> float:
+    """A clearance between the true surfaces as the meshes must keep it (SLACK read now: tests/jsfixture.py
+    js_meshes); every comparison of a mesh distance with a margin goes through this."""
+    return margin + SLACK
 
 
 def _queries():

@@ -179,7 +179,8 @@ def sweep_partners(C, platform, margin: float, log=lambda leg, r: None, which=la
                 return (rep["collisions"] or rep["near"] or [None])[0]
             q0 = zero.leg_q[leg][j] / DEG
             if hit(q0):
-                raise RuntimeError(f"leg {leg} {name} partners are closer than {margin} mm at zero")
+                raise RuntimeError(f"leg {leg} {name} partners are closer than {margin} mm at zero "
+                                   f"({collide.on_meshes(margin):g} on the meshes)")
             ids = set(rig["legs"][leg]["bodies"][rig["bodies"][partner_body(rig, j)]])
             J = rig["legs"][leg]["joints"][j]
             radius = C.radius([n for n, p in enumerate(C.parts) if p["id"] in ids], J["point"], J["dir"])

@@ -14,7 +14,7 @@ pinned here."""
 from source.closure import fingerprint, imports
 from space.space import SEARCH
 
-PIN = (8, "cd4a180d1b2af4f9")  # (SEARCH, the closure's hash) when SEARCH was last decided
+PIN = (8, "17cc8d562cb61f7c")  # (SEARCH, the closure's hash) when SEARCH was last decided
 
 
 def test_search_is_decided_with_the_code_it_versions():
