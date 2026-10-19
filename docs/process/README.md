@@ -246,3 +246,7 @@
 | 268 | ![](268-hostik-ghost-preview-yaw25.jpg) | 控制頁 Move，yaw 滑桿以 16 ms 一步拖到 25°：ghost（Target 預覽）仍用頁面自己的 closed-form IK 即時跟手——同一拖曳問 felix 主機（WiFi）p50 26–43 ms、p90 71–139 ms、尖峰 1.3–3.9 s（`web/control/ghostlat.js`），超過 50 ms 門檻，所以這是瀏覽器裡唯一保留的 IK（`tests/test_ik_parity.py` 釘到 space/ik.py，1e-9 rad） |
 | 269 | ![](269-hostik-move-arrived-joints.jpg) | Go 之後 arrived（T 420 ms）：實體機台（MuJoCo 關節）與 ghost（頁面 IK）在 yaw 25° 重合，兩條路徑畫出同一台機器 |
 | 270 | ![](270-target-span-z-reach.jpg) | Stream、home 起把 z 欄輸入 61.98（滑桿右端 = motion_space.json extents 的 z max 91.99 − home 30）：Target 夾在牆內 58.61（絕對 z 88.61，含 2 mm 軟帶），機台到位、碰撞檢查無碰撞——滑桿端點是機器的最遠可達，不再是寫死的 ±40 |
+| 271 | ![](271-startup-before-loading.jpg) | 改前：felix 控制頁啟動時只有漸層背景與底部一行 `loading…`，看不出在等什麼（實測：頁面程式 0.3–2.2 s、model.glb gzip 15.8 MB／解壓 37.1 MB 1.6–4.7 s、主機冷建 session 3.0–4.6 s，部署後每次都有） |
+| 272 | ![](272-startup-cold-bytes-host-build.jpg) | 改後、冷載入（felix-serve 新埠＝無快取）：總條依實測時長加權；下載與主機建 session 同時進行（/ws 一開就連）——`model + rig 11.9 / 37.4 MB · 3/4 files`（解壓位元組對 X-Decoded-Length）與 `live session · building: falling onto the stops (3/6)`（主機 host/warming.py 逐步回報）並列 |
+| 273 | ![](273-startup-host-motion-space-loaded-felix.jpg) | felix 負載 23–37（其他 session 的整套測試＋mediaanalysisd 164 %）時：主機冷建卡在 `motion space (6/6)` 共 31–34 s，條直接說出是哪一步在慢，而不是停在 loading…；無進度 15 s 轉琥珀色、失敗轉紅並停在該階段 |
+| 274 | ![](274-one-mono-face-charts.jpg) | 啟動完成的控制頁；全站只剩 JetBrains Mono 一種字體（圖表軸 `0.05 mm`、`100 %` 也是），Computer Modern 的 CSS 與字型請求為 0（document.fonts 只有 JetBrains Mono 400/600） |
