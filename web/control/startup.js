@@ -15,10 +15,10 @@ export const STALL_MS = 15000;
 export const STAGES = [
   ['code', 'page code', 400],
   ['download', 'model + rig', 1700],
-  ['parse', 'parsing the model', 100],
-  ['scene', 'building the scene', 300],
+  ['parse', 'parse model', 100],
+  ['scene', 'build scene', 300],
   ['host', 'live session', 300],
-  ['ui', 'building the panels', 200],
+  ['ui', 'build panels', 200],
   ['frame', 'first frame', 300],
 ];
 

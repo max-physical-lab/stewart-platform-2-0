@@ -74,6 +74,6 @@ export function finish() {
   clearInterval(poll);
   seen.disconnect();
   const v = startup.view();
-  console.info('startup (ms):', Object.fromEntries(v.stages.map((s) => [s.id, Math.round(s.ms ?? 0)])));
+  console.info(`startup (ms): ${JSON.stringify(Object.fromEntries(v.stages.map((s) => [s.id, Math.round(s.ms ?? 0)])))}`);
   root.remove();
 }

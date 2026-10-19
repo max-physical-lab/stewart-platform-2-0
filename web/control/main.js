@@ -60,7 +60,7 @@ const ang = (a, b) => Math.max(...[3, 4, 5].map((k) => Math.abs(a[k] - b[k]))); 
 // panels are built on its hello, and the page is up once the first frame is drawn.
 async function main() {
   codeLoaded();
-  let hello = null, ui = null, early = [], drawn = false;
+  let hello = null, ui = null, early = [], drawn = false, held = null; // held: the latest frame before the panels
   const tell = (f) => (...a) => { f(...a); draw(); };
   startup.begin('host', 'connecting');
   const link = makeLink({
@@ -68,14 +68,15 @@ async function main() {
     onWarming: tell((m) => startup.steps('host', m.step, m.of, `building: ${m.name}`)),
     onHello: (h) => {
       hello = h;
+      held = null; // the session's frames are the ones after its hello
       startup.end('host', h.build ? `build ${h.build.slice(0, 7)}` : '');
       if (ui) ui.hello(h); else early.forEach((f) => f());
     },
-    onFrame: (f) => { if (!ui) return; ui.frame(f); if (!drawn) { drawn = true; firstFrame(app.v); } },
+    onFrame: (f) => { if (ui) shown(f); else held = f; }, // a paused session sends one (its still) and no more
     onPlan: (p) => ui?.planned(p),
     onRanges: (r) => ui?.ranges(r),
     onRefused: (r) => ui?.refused(r),
-    onError: (e) => (ui ? ui.error(e) : fail('host', e.message)),
+    onError: (e) => (ui ? ui.error(e) : e.fatal ? fail('host', e.message) : (startup.wait('host', e.message), draw())),
     onDown: (m) => (ui ? ui.down(m) : (startup.wait('host', m), draw())),
   });
   const app = await boot(document.body, null, { coalesce: true, progress: { // the windows are the readout
@@ -87,6 +88,13 @@ async function main() {
   startup.end('ui');
   startup.begin('frame', 'waiting for the host');
   draw();
+  if (held) shown(held);
+  held = null;
+
+  function shown(f) {
+    ui.frame(f);
+    if (!drawn) { drawn = true; firstFrame(app.v); }
+  }
 }
 
 // the first frame is up once the browser has painted it (its shaders compiled in that draw)
