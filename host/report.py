@@ -100,6 +100,7 @@ import numpy as np
 from balance import joints
 from balance.ball import BALLS
 from balance.scenarios import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM
+from catching import plan as catch_plan
 from space.platform import Platform
 
 from . import disturb
@@ -139,6 +140,7 @@ def warm(rig: dict) -> None:
     """The target IK's kernels loaded (numba's cache: ~0.5 s the first time in a process: the
     platform and its walk), so the first frame does not wait on them: the server's, while it builds a session."""
     Platform(rig).solve([0, 0, 1, 0, 0, 0])
+    catch_plan.warm()  # Catch's planner (catching/nbmeet.py): its first plan would wait ~2 s after a deploy
 
 
 def drawn(plant) -> Drawn:
@@ -211,7 +213,7 @@ def frame(live) -> dict:
     return {"type": "frame", "w": time.perf_counter(), "host": out,  # w: sent at (s, the host's clock: web/control/playout.js)
             "sim": {"t": p.t, "world": (world := p.pose()).tolist(), "joints": joints.rounded(p.d.qpos[drawn(p).adr]),
                     "ball": ball, "kind": live.ball, "throw": live.throw and live.throw["id"],
-                    "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": disturb.observe(live, world),
+                    "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": disturb.observe(live, world, load),
                     "k": live.k, "rt": live.rt, "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k,
                     "paused": live.gate.paused}}
 

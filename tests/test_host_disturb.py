@@ -154,7 +154,7 @@ def test_every_kind_runs_and_a_seed_reproduces(rig_json):
 
 
 def test_responses_are_sampled_on_the_simulated_clock(rig_json):
-    """The same tap answered the same whatever the frames' cadence (2 ms samples, not ~60 Hz frames)."""
+    """The same tap answered the same whatever the frames' cadence (2.5 ms samples, not ~60 Hz frames)."""
     out = []
     for frames in (0.004, 0.05):
         s = Live(rig_json, lambda m: None, powered=True, seed=5)
@@ -180,3 +180,32 @@ def test_undisturb_takes_every_load_off_and_a_rebuilt_machine_drops_the_old(live
     live._apply({"type": "sim", "action": "reset"})
     d = disturb.of(live, space=False)  # not kept (nor snapshotted) with the old plant
     assert d.plant is live.plant and not d.events and live.plant.ext.puck is None
+
+
+def test_a_response_waits_for_the_workers_answer_not_past_CHECK_WAIT():
+    """A check may answer later (a Future: the certify worker): done once settled and answered, or after CHECK_WAIT."""
+    from concurrent.futures import Future
+
+    from host.response import CHECK_WAIT, Response
+    for answer, ok in ((False, False), (True, True), (None, None)):
+        r, f, dev = Response(0.0, 0.01), Future(), [0.0] * 6
+        for k in range(1, 6000):
+            t = k * 1e-3
+            r.sample(t, [1.0, 0, 0, 0, 0, 0] if t < 0.02 else dev, 0.1, None, None, [1.0, 0, 0, 0, 0, 0], lambda q: f)
+            if r.pending is None and r.checking and answer is not None and not f.done():
+                f.set_result(answer)  # the worker answers a sample after it was asked
+            if r.done:
+                break
+        assert r.done and r.space is ok and not r.checking
+        assert t < (CHECK_WAIT + 0.01 if answer is None else 0.6)  # answered: done once settled; not: after the wait
+
+
+def test_the_worker_answers_the_space_checks_and_the_session_thread_runs_no_mesh_query(rig_json):
+    s = Live(rig_json, lambda m: None, powered=True, seed=3, background=True)
+    s.runner.advance(0.3)
+    s._apply({"type": "sim", "action": "disturb", "kind": "tap", "size": 0.1})
+    assert s.disturber.space is None  # the worker's: no Space of its own on the session thread
+    while not s.disturber.events[-1]["response"].done:
+        s.runner.advance(s.plant.t + 0.05)
+        s._frame()
+    assert s.disturber.events[-1]["response"].metrics()["inSpace"] is True

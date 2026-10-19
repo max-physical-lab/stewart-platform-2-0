@@ -1,0 +1,131 @@
+"""CLAUDE.md's iron rules 2 and 6 as tests: they had no check, and files went over.
+
+2. Every .py/.js/.mjs file is at most 300 lines.
+6. The agent page (web/index.html, web/main.js) takes no input, nor do the
+   modules it shares with the other pages; no page runs IK (web/kin/platform.js,
+   the slider preview's JS IK, is gone: the pages draw the host's joint vectors).
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MAX_LINES = 300
+
+# file -> its lines now. Debt, not a licence: split them (pure moves) and delete the entry.
+# Exact: the test fails when a file grew, shrank (set the number) or is back under the limit (drop it).
+OVER = {
+    "host/live.py": 302,  # shrinks when A17 lands (audit batch B4)
+    "host/plan.py": 312,  # Local / catch_up / StreamBudget move to host/streambudget.py (audit, last batch)
+}
+
+
+def tracked(*suffixes: str) -> list[str]:
+    out = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    return [f for f in out.splitlines() if f.endswith(suffixes) and (ROOT / f).is_file()]
+
+
+def lines(path: str) -> int:
+    return len((ROOT / path).read_bytes().splitlines())  # bytes: only \n and \r end a line (not form feeds, not U+2028)
+
+
+def test_files_are_at_most_300_lines() -> None:
+    suffixes = (".py", ".js", ".mjs")
+    files = tracked(*suffixes)
+    assert {s for f in files for s in suffixes if f.endswith(s)} == set(suffixes), "git ls-files found no file of some kind"
+    over = {f: n for f in files if (n := lines(f)) > MAX_LINES}
+    new = {f: n for f, n in over.items() if f not in OVER}
+    assert not new, f"over {MAX_LINES} lines (split the module): {new}"
+    fixed = sorted(set(OVER) - set(over))
+    assert not fixed, f"back under {MAX_LINES} (or gone): drop from OVER: {fixed}"
+    moved = {f: (OVER[f], n) for f, n in over.items() if n != OVER[f]}
+    assert not moved, f"allow-listed files changed size (was, now): set OVER, or split them: {moved}"
+
+
+# Agent page: every operation goes through window.twin or the URL, so it has no input at all.
+AGENT_PAGE = ("web/index.html", "web/main.js")
+MARKUP = ("OrbitControls", "<button", "<input", "<select", "<textarea")
+INPUT_EVENT = r"(?:click|dblclick|contextmenu|wheel|input|(?:pointer|mouse|touch|key|drag)\w*)"
+LISTENER = re.compile(rf"""addEventListener\(\s*['"]{INPUT_EVENT}['"]""")
+HANDLER = re.compile(rf"""(?:\.|\s)on{INPUT_EVENT}\s*=""")  # el.onclick = f, <b onclick="…">
+
+
+def takes_input(text: str, *, any_listener: bool) -> list[str]:
+    """What in the text takes input. any_listener: any addEventListener counts (the agent page has no use
+    for one); else only one for an input event (a shared module listens for resize, webglcontextrestored)."""
+    found = [w for w in MARKUP if w in text]
+    if "addEventListener" in text and (any_listener or LISTENER.search(text)):
+        found.append("addEventListener")
+    if HANDLER.search(text):
+        found.append("on<event>=")
+    return found
+
+
+def test_input_detector_sees_input() -> None:
+    """The detector itself, so the two tests below cannot pass by finding nothing."""
+    assert takes_input("new OrbitControls(camera, el)", any_listener=False) == ["OrbitControls"]
+    assert takes_input('<input type="range">', any_listener=False) == ["<input"]
+    assert takes_input('el.addEventListener("pointerdown", f)', any_listener=False) == ["addEventListener"]
+    assert takes_input("el.addEventListener( 'wheel', f)", any_listener=False) == ["addEventListener"]
+    assert takes_input("el.onclick = f", any_listener=False) == ["on<event>="]
+    assert takes_input('<div onkeydown="f()">', any_listener=False) == ["on<event>="]
+    assert takes_input("window.addEventListener('resize', f)", any_listener=True) == ["addEventListener"]
+    assert takes_input("window.addEventListener('resize', f)", any_listener=False) == []
+    assert takes_input("pointer-events: none; status.textContent = a", any_listener=True) == []
+
+
+def test_agent_page_has_no_input() -> None:
+    """web/index.html and web/main.js: no OrbitControls, button, input, listener, handler."""
+    assert set(AGENT_PAGE) <= set(tracked(".html", ".js")), "the agent page moved: update AGENT_PAGE"
+    for f in AGENT_PAGE:
+        found = takes_input((ROOT / f).read_text(), any_listener=True)
+        assert not found, f"{f} takes input ({found}): the agent page stays read-only, UI goes to control/replay"
+
+
+def test_shared_web_modules_take_no_input() -> None:
+    """The modules every page shares (viewer.js, parts.js, ball.js, boot.js, kin/, look/…) add no input
+    handling; the control and replay pages do, in their own directories."""
+    shared = [f for f in tracked(".js") if f.startswith("web/") and not f.startswith(("web/control/", "web/replay/"))]
+    assert {"web/boot.js", "web/viewer.js", "web/parts.js", "web/ball.js", "web/kin/placement.js"} <= set(shared)
+    for f in shared:
+        found = takes_input((ROOT / f).read_text(), any_listener=False)
+        assert not found, f"{f} is shared with the agent page and takes input ({found}): put it in control/ or replay/"
+
+
+# kin/platform.js was the JS IK (deleted by f4a4b87: no IK in the browser); it must stay gone. A module specifier: `from '…'`, `import '…'`, `import('…')`, <script src="…">.
+IMPORT = re.compile(r"""(?:\bfrom\s+|\bimport\s*\(?\s*|\bsrc\s*=\s*)['"]([^'"]+)['"]""")
+PLATFORM = ROOT / "web/kin/platform.js"
+
+
+def imported(importer: str, spec: str) -> Path | None:
+    """The file a specifier of the importer names (relative, or absolute from web/, which the server serves
+    at its root); None for a bare name (three) or a URL."""
+    if spec.startswith("/"):
+        return (ROOT / "web" / spec.lstrip("/")).resolve()
+    if spec.startswith("."):
+        return ((ROOT / importer).parent / spec).resolve()
+    return None
+
+
+def test_import_detector_sees_imports() -> None:
+    text = "import a from './a.js';\nimport {\n  b,\n} from \"../b.js\"; import './c.js';\nexport * from './d.js';\n"
+    text += "const e = await import('./e.js'); <script type=\"module\" src=\"/f.js\"></script>; import * as T from 'three';"
+    assert IMPORT.findall(text) == ["./a.js", "../b.js", "./c.js", "./d.js", "./e.js", "/f.js", "three"]
+    assert imported("web/control/x.js", "../kin/platform.js") == PLATFORM
+    assert imported("web/x.js", "/kin/platform.js") == PLATFORM
+    assert imported("web/x.js", "three") is None
+    assert imported("web/x.js", "https://cdn.example/three.js") is None
+
+
+def test_no_page_runs_ik() -> None:
+    """The JS IK is gone: kin/platform.js does not exist and no page names it. Pages draw the host's joint
+    vectors (sim.joints, host.targetJoints, POST /api/place); a ghost's plate is placed from the pose."""
+    assert not PLATFORM.exists(), "kin/platform.js is back: pages do not run IK (host/place.py answers)"
+    users = set()
+    for f in tracked(".js", ".mjs", ".html"):
+        if f.startswith("web/") and any(imported(f, spec) == PLATFORM for spec in IMPORT.findall((ROOT / f).read_text())):
+            users.add(f)
+    assert not users, f"{sorted(users)} import kin/platform.js: pages do not run IK"

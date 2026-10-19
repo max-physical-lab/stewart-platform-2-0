@@ -9,12 +9,15 @@ The kinds and their fields: host/kinds.py.
 
 Each is deterministic in its fields and `seed` (the wind's; else drawn from
 the world's stream and written in the event): a recorded event replays.
-While a response is open the session samples the machine every SAMPLE s of
-simulated time (host/runner.py `at`: on the plant's clock, so the metrics
-are the same at any timescale or wall speed): the true pose less the host's
-setpoint, the drives' peak torque share, the firmware's fault, the ball; the
-motion space is the nominal one (joints and the meshes' margin, without the
-operational error ball: where the machine is, not where a command may go).
+While a response is open the session samples the machine on every other host
+tick, SAMPLE s of simulated time (host/runner.py `on_tick`: a Python entry the
+tick makes anyway, on the plant's clock, so the metrics are the same at any
+timescale or wall speed): the true pose less the host's setpoint, the drives'
+peak torque share, the firmware's fault, the ball; the motion space is the
+nominal one (host/nominal.py: joints and the meshes' margin, without the
+operational error ball: where the machine is, not where a command may go),
+asked of the certify worker (host/certify.py `inside`) so the session thread
+never runs a mesh query (the first alone is 219 ms, the rest 12 ms each).
 """
 
 from __future__ import annotations
@@ -27,6 +30,7 @@ import numpy as np
 from balance.external import puck_radius
 from balance.scenarios import SETTLE_MM
 
+from .nominal import nominal  # noqa: F401 — also host/trial.py's
 from .kinds import AXES, KINDS, LIMITS, MASS_MAX, Refused, check_peak, resolve
 from .profiles import series
 from .response import Response, baseline
@@ -34,25 +38,9 @@ from .response import Response, baseline
 ACTIONS = ("disturb", "undisturb")
 KEEP = 8  # events the frames list (the newest)
 WINDOW = 0.3  # s of deviation before an event: its baseline
-SAMPLE = 2e-3  # s between the live session's samples of an open response
+SAMPLE = 2.5e-3  # s between the live session's samples of an open response: every other tick of the 800 Hz host
 DRAWN = ("id", "kind", "label", "shape", "on", "size", "unit", "at", "dir", "axis", "mass", "puck", "f", "f0", "f1",
          "T", "seed", "t0", "t1", "off")  # what a frame says of an event
-
-
-def nominal(space, pose) -> bool:
-    """The pose inside the machine's motion space as it is, without the operational error ball
-    (twin/space.py Space's engine): it closes, every joint and partner range holds, and no two
-    parts come closer than the space's margin (the meshes)."""
-    from space.kinematic import kinematic  # noqa: PLC0415 — the engine's process only
-    sp = space.srv.space
-    with space.srv.lock:
-        P = space._platform()
-        P.reset()  # from zero: the branch the machine is on, not the last check's
-        k = kinematic(P, [float(x) for x in pose], sp.limits, sp.partners, None)
-        if k["stop"] is not None:
-            return False
-        rep = sp.collider.check(sp.collider.placement.pose_state(k["r"]), margin=sp.margin)
-        return not rep["collisions"] and not rep["near"]
 
 
 class Disturber:
@@ -61,12 +49,15 @@ class Disturber:
     def __init__(self, plant, space=None):
         self.plant, self.space = plant, space  # space: a twin/space.py Space of its own (None: not checked)
         self.events: deque = deque(maxlen=64)
-        self.n, self.t_read, self.armed = 0, plant.t, False
+        self.n, self.t_read = 0, plant.t
+        self.hook, self.ticks, self.every = None, 0, 1  # the sampler on the runner (not state), its tick count and period
+        self.carry = 0.0  # peak load a frame took since the last sample (the plant resets it then)
+        self.certifier = None  # the session's (host/certify.py): where the space is asked (not state)
         self.recent: deque = deque()  # (t, deviation) over WINDOW: the next event's baseline
         self.radius = float(plant.m.geom("plate").size[0] * 1e3)
 
     def __getstate__(self) -> dict:
-        return {**self.__dict__, "space": None}  # the restarted process's own (host/snapshot.py)
+        return {**self.__dict__, "space": None, "hook": None, "certifier": None}  # the restarted process's own (host/snapshot.py)
 
     def start(self, msg: dict, rng: np.random.Generator, settle_ball=None) -> dict:
         """An event now (settle_ball: Balance's ball band, host/response.py); raises: refused, nothing changed."""
@@ -146,34 +137,43 @@ class Disturber:
         while self.recent and self.recent[0][0] < t - WINDOW:
             self.recent.popleft()
 
+    def _check(self):
+        """What a response asks of the space: the certify worker's `inside` (a Future), else the session's own Space."""
+        w = getattr(self.certifier, "worker", None)
+        if w is not None:
+            return lambda q: w.call("inside", [float(x) for x in q])
+        return None if self.space is None else (lambda q: nominal(self.space, q))
+
     def sample(self, t: float, dev, load: float, fault, ball, pose=None) -> None:
         """One sample of the machine for every open response (host/response.py)."""
         self.note(t, dev)
-        check = None if self.space is None else (lambda q: nominal(self.space, q))
+        check = self._check()
         for e in self.events:
             r = e["response"]
             if not r.done and t >= r.t0:
                 r.sample(t, dev, load, fault, ball, pose, check)
 
     def arm(self, live) -> None:
-        """The session samples every SAMPLE s while a response is open (its runner's events)."""
-        if not self.armed:
-            self.armed = True
-            live.runner.at(self.plant.t + SAMPLE, lambda p, live=live: self._tick(live))
+        """The session samples every SAMPLE s while a response is open (its runner's tick hooks)."""
+        self.certifier = live.certifier
+        if self.hook is None or self.hook not in live.runner.on_tick:
+            self.every = max(1, round(SAMPLE * live.host.rate))
+            self.ticks = 0
+            self.hook = lambda p, live=live: self._tick(p, live)
+            live.runner.on_tick.append(self.hook)
 
-    def _tick(self, live) -> None:
-        p = self.plant
-        if live.plant is not p:  # rebuilt meanwhile
-            return
-        if self.space is None:
-            of(live)  # restored from a snapshot (the Space is not kept): checked again
-        st = live.runner.machine.status()
-        pose = p.pose()
-        self.sample(p.t, pose - live.host.setpoint, float(p.load.max()), st.fault,
+    def _tick(self, p, live):
+        """On a host tick (False: no response is open, the hook ends)."""
+        if live.plant is not p or not self.open():  # rebuilt meanwhile, or all done
+            return False
+        self.ticks += 1
+        if self.ticks % self.every:
+            return None
+        pose = p.pose()  # once: the deviation and the peak's pose
+        load, self.carry = max(self.carry, float(p.load.max())), 0.0
+        self.sample(p.t, pose - live.host.setpoint, load, live.runner.machine.status().fault,
                     p.ball_state()["pos"][:2] if p.placed else None, pose)
-        self.armed = False
-        if self.open():
-            self.arm(live)
+        return None
 
     def frame(self) -> dict:
         """What the pages draw: the events (newest KEEP), the weight, what was applied since the last frame."""
@@ -214,7 +214,8 @@ def of(live, space: bool = True) -> Disturber:
         d = live.disturber = None
     if d is None:
         d = live.disturber = Disturber(live.plant)
-    if space and d.space is None and getattr(live, "safety", None) is not None:
+    if (space and d.space is None and getattr(live, "safety", None) is not None
+            and getattr(live.certifier, "worker", None) is None):  # a worker answers the checks
         from twin.space import Space  # noqa: PLC0415 — the session's engine, built by Safety
         d.space = Space(live.safety.srv)
     return d
@@ -227,6 +228,7 @@ def command(live, msg: dict) -> None:
         d = of(live)
         d.note(live.plant.t, live.plant.pose() - live.host.setpoint)  # the baseline has now in it
         d.start(msg, live.rng, band)
+        d.carry = 0.0
         d.arm(live)
     else:
         d = of(live)
@@ -234,10 +236,14 @@ def command(live, msg: dict) -> None:
         d.arm(live)  # a lifted weight's response is open again
 
 
-def observe(live, world) -> dict:
-    """The frame's `disturb` (host/report.py; world: the frame's true pose), the baseline window fed."""
+def observe(live, world, load) -> dict:
+    """The frame's `disturb` (host/report.py; world: the frame's true pose, load: the drives' peak the frame
+    took, which the plant forgets: carried to the next sample), the baseline window fed."""
     d = of(live, space=False)  # from the first frame: the first event's baseline has its window
     d.note(live.plant.t, np.asarray(world) - live.host.setpoint)
+    d.carry = max(d.carry, float(np.max(load)))
+    if d.open():  # restored from a snapshot: its sampler is on the new runner again
+        d.arm(live)
     return d.frame()
 
 

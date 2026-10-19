@@ -84,8 +84,18 @@ class Walks:
     """The worker's state (host/worker.py): its own Safety for the space `signature`."""
 
     def __init__(self, signature: str):
+        from twin.space import Space  # noqa: PLC0415 — in the worker only
+        from .nominal import nominal  # noqa: PLC0415
+
         from .safety import Safety  # in the worker only: its collider, its kernels compiled
         self.safety = Safety(signature, walks=True)
+        self.probe = Space(self.safety.space.srv)  # `inside`'s platform: the walks' stay where they are
+        nominal(self.probe, self.safety.refuge)  # its queries compiled here, not in the first response's check
+
+    def inside(self, call, pose) -> bool:
+        """`pose` inside the motion space as it is (host/nominal.py): what a disturbance's response asks."""
+        from .nominal import nominal  # noqa: PLC0415
+        return nominal(self.probe, pose)
 
     def move(self, call, start, target, enter: bool = False) -> list:
         return self.safety.move(np.asarray(start, float), np.asarray(target, float), call.cancelled, call.progress,
