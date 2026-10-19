@@ -103,8 +103,17 @@ class Camera:
 
     def diameter(self, p: np.ndarray, R: np.ndarray, radius: float, px: np.ndarray | None = None) -> float:
         """Apparent diameter (px, the outline's minor axis) of a ball of `radius` mm centered at p.
-        `px`: the pixel `project(p, R)` already gave, if the caller has it (else projected here)."""
-        d = self.ray_of(self.project(p, R) if px is None else px)
+        `px`: the pixel `project(p, R)` already gave, if the caller has it (else projected here). In numba
+        (balance/camkernel.py diameter: `diameter_py`'s operations)."""
+        px = self.project(p, R) if px is None else px
+        nz = R[:, 2]
+        return camkernel.diameter(np.asarray(p, float), self.eye, self.cover_n, self.cover_t, nz, self.plate_t, self.n,
+                                  self.n ** 2, self.dir, self.right, self.up, self.w / 2, self.h / 2, self.f,
+                                  float(px[0]), float(px[1]), float(radius), not nz.flags.c_contiguous)
+
+    def diameter_py(self, p: np.ndarray, R: np.ndarray, radius: float, px: np.ndarray) -> float:
+        """`diameter` in numpy: the reference (tests/test_camkernel.py)."""
+        d = self.ray_of(px)
         dist = np.linalg.norm(p - self.eye - self._shift(d, R))
         sa, c = min(radius / dist, 1.0), d @ self.dir
         return float(2 * self.f * sa / np.sqrt(c * c - sa * sa))
