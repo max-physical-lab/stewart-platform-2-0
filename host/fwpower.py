@@ -36,13 +36,15 @@ from __future__ import annotations
 
 import numpy as np
 
+from .fwbase import FwBase
+
 RELEASE_AFTER = 0.01  # s from the F5 here to the F3 0 (the reference there, the lag gone)
 RECHECK = 0.01  # s: a check whose 0x3A is not in yet looks again (a read slot later)
 CHECK_FOR = 0.5  # s a clear's check waits for its 0x3A at most (past MISSES × NO_REPLY: a silent leg's)
 CLEAR_QUIET = 0.32  # s after 0x3D before the leg is read again (§6: no requests within 300 ms; DEAF ends 0.315)
 
 
-class Power:
+class Power(FwBase):
     def _fail(self, why: str, trip: bool = False, hold_target: bool = False) -> None:
         """Into fault (`trip`: a stall trip, which clear can undo); during a
         fault or clearing the cause is added (clearing then ends in fault)."""

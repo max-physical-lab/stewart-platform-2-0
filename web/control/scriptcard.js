@@ -44,7 +44,7 @@ export function scriptCard(desk, send) {
       const s = f.host.script;
       const m = s ? `${s.name} ${s.elapsed < 0 ? 'going home' : s.elapsed < s.T ? 'running' : 'done'}` : pick.get();
       if (mini.textContent !== m) mini.textContent = m;
-      if (state === 'sent') { if (s && s.elapsed < s.T) state = 'running'; return; }
+      if (state === 'sent') { if (s?.name === mine && s.elapsed < s.T) state = 'running'; return; } // another script still running is not ours starting
       if (!s) { state = 'idle'; return; }
       if (s.name !== mine) { state = 'idle'; return; } // another page's run
       if (state === 'running' && loop.get() && s.elapsed >= s.T + LOOP_REST) {

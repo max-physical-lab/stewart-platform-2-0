@@ -32,7 +32,7 @@ export function orbit(v) {
   controls.addEventListener('start', stop); // a hand on the view wins
   // Turn to (az, el) deg, the short way round; dist and at (mm) default to
   // where they are. now: at once (a drag on the cube).
-  function look(az, el, { dist, at, now: atOnce = false } = {}) {
+  function look(az, el, { dist = undefined, at = undefined, now: atOnce = false } = {}) {
     stop();
     const a = { ...now(), at: v.target.clone() };
     const b = { az: a.az + shortest(a.az, az), el, dist: dist ?? a.dist, at: at ? v.target.clone().set(...at) : a.at };

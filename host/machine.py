@@ -39,18 +39,16 @@ from balance.kin import CrankIK
 from balance.plant import Plant
 
 from balance.drive import TICK as DRIVE_TICK
-from balance.servo import F5_RPM_MAX
+from balance.servo import F5_RPM_MAX, RPM_MAX
 
 from .firmware import TICK as FW_TICK
 from .firmware import G474, Calibration
 from .fwboot import SILENCE, STALL_ERR, STALL_TIME
+from .usb import Link
 
 READ_HZ = 100.0  # read slots per drive (controller-g474.md §3): 0x31 in 2/3 of them
 SPEED_RPM = F5_RPM_MAX  # F5 speed field default: above every speed the host plans for
-# The host's default motor-speed cap (RPM): balance/servo.py rpm_cap at the machine's 24 V
-# (K8's onset scaled with the supply, less 5 %; tests/test_rpm_cap.py keeps it equal):
-# the live session's F5 speed field and Dynamics.rpm_max's default
-RPM_MAX = 2500.0
+# RPM_MAX (balance/servo.py): the host's default motor-speed cap (wired's F5 speed), re-exported for host/
 ACC = 0  # F5 acc: the reference jumps to each target (the host shapes the motion)
 
 
@@ -170,3 +168,13 @@ def machine_clocks(rng, n: int = 6) -> tuple[list, tuple]:
     its bus on its own tick, balance/drive.py) and the G474's F5 timer's."""
     drives = [(DRIVE_TICK * (1 + rng.uniform(-DRIFT, DRIFT)), rng.uniform(0, DRIVE_TICK)) for _ in range(n)]
     return drives, (FW_TICK * (1 + rng.uniform(-XTAL, XTAL)), rng.uniform(0, FW_TICK))
+
+
+def wired(plant: Plant, tim, rng, **fw) -> tuple[SimMachine, Link]:
+    """The live machine around `plant` (its drives on clocks from machine_clocks):
+    the G474 on its F5 timer `tim`, the F5 speed at the host's cap (`fw`:
+    SimMachine's other arguments, or another speed), and its USB link to the PC
+    (host/usb.py), drawn from `rng` — the one wiring of host/live.py, mech.sim's
+    runs, host/delivery.py and the balance lag's fit (balance/loop.py fit_lag)."""
+    machine = SimMachine(plant, **{"speed": RPM_MAX, **fw}, tim=tim)
+    return machine, Link(np.random.default_rng(rng.integers(2**63)), (tim[0], plant.t + tim[1]), machine.status())

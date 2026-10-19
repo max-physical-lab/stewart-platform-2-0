@@ -34,7 +34,7 @@ class Motion:
         self.rate = rate
         self.planner = Dynamics(rig)
         self.filter = StreamFilter(StreamBudget(Dynamics(rig), rate), start)
-        self.plan: Plan | None = None
+        self.plan: Plan | Path | None = None
         self.t0 = 0.0  # host time the plan started
         self.t = 0.0  # host time of the last tick
         self.last = np.array(start, float)  # the last setpoint given

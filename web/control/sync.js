@@ -67,6 +67,26 @@ export function adopter() {
   };
 }
 
+// machine(): a machine built anew under the page (another ball, a reset) against the same one running on:
+// see(frame.sim) -> true on the first frame of a new one — its kind differs from the last frame's, or its
+// clock went back (catch/view.js tells a new plant the same way), or restarted() said so (a restart after a
+// failure is announced: error.restarted). The host does not announce the others; the new machine is at pose 0
+// with nobody's target, whatever this page told the old one.
+export function machine() {
+  let kind = null, t = -Infinity, announced = false;
+  return {
+    see(sim) {
+      const fresh = announced || (kind !== null && (sim.kind !== kind || sim.t < t));
+      kind = sim.kind;
+      t = sim.t;
+      announced = false;
+      return fresh;
+    },
+    restarted() { announced = true; },
+    forget() { kind = null; t = -Infinity; announced = false; }, // a new session's hello: its first frame is not "a new machine"
+  };
+}
+
 // paused(): a ranges ask made while the session was paused (the host refuses
 // it then): mark() on one, take() at Resume -> whether to ask the walls (once).
 // The target itself is told on Resume by target.js (retell) when the page leads.

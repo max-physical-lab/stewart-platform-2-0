@@ -24,12 +24,13 @@ from balance import f5slots as S
 from balance.servo import RPM, f5_slew
 
 from . import fwslots as SL
+from .fwbase import FwBase
 from .fwplay import HOLD, QUAD, STALE
 
 VIEWS = ("slot_t", "send_at", "reply_win", "slot_k", "skips", "gaps", "read_at", "asked")
 
 
-class Kernel:
+class Kernel(FwBase):
     def _init_kernel(self, wires: int, lag: float, period: float) -> None:
         n, nb = self.p.n, len(self.bus or ())
         self.DF = np.full((n, S.LAST + 1), math.inf)

@@ -9,7 +9,10 @@ web/assets/stewart.xml (twin/mjcf.py) with, at load (MjSpec):
   the rigid model, mech/rigid.py: tests/test_balance_plant.py compares them).
 - the timestep set to the servo's DT (1e-4 s), so the drive runs as fitted;
 - a ball (balance/ball.py) on the plate collider, with quadratic air drag;
-- the world's loads (xfrc_applied on the plate) and a weight's body on it (balance/external.py).
+- the world's loads (xfrc_applied on the plate) and a weight's body on it (balance/external.py);
+- without the visual meshes (group 2, 97 % of the faces): the camera's sightline casts against a
+  model of their own, built on its first ray (`visual`), the table's height comes from the full
+  model's world body (balance/visual.py); MuJoCo's asset cache off.
 Each step is one plain mj_step: nothing in the model is re-posed from Python.
 
 No host here: the drives (balance/drive.py: a SERVO42D each, with its
@@ -32,6 +35,7 @@ Units: the API speaks mm, deg (poses) and s; MuJoCo runs in m, rad.
 
 from __future__ import annotations
 
+import gc
 import json
 import math
 import xml.etree.ElementTree as ET
@@ -39,6 +43,8 @@ from pathlib import Path
 
 import mujoco
 import numpy as np
+
+from source import provenance
 
 from .ball import BALLS, Ball, Drag, add_ball
 from .ballworld import BallWorld, add_world, place_table
@@ -51,6 +57,7 @@ from .drive import Drive
 from .external import External, add_load, to_xfrc, total
 from .servo import MACHINE_VDC, ceiling, load, with_vdc
 from .stepper import BIG, Stepper
+from .visual import Visual, split, world_lowest
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 MM = 1e-3
@@ -78,10 +85,13 @@ class Plant(BallWorld):
                  rig: dict | None = None, powered: bool = True, abs0=None, clocks=None, fast=True, vdc=MACHINE_VDC):
         rig = rig or json.loads((xml.parent / "rig.json").read_text())
         self.signature, self.home, envelope = _constrained(xml)  # home: mm, deg, about pose 0
+        provenance.check("build", path=xml.parent / "provenance.json")  # its STEPs or materials changed since: refused
         p, fixed = load()  # vdc: the dq motor's ceiling at this supply; None: the bench's fitted P/|ω|
         self.servo_p = p if vdc is None else with_vdc(p, fixed, vdc)
         self.drive = drive(rig, fixed["j0"])
         self.j0, dt = fixed["j0"], self.servo_p["dt"]
+        mujoco.mj_setCacheCapacity(mujoco.mj_getCache(), 0)  # MuJoCo's process-wide copy of every decoded
+        #   mesh, for a recompile: 478 MB of stewart.xml's, in every sim process, kept for ~nothing
         spec = mujoco.MjSpec.from_file(str(xml))
         spec.option.timestep = dt
         spec.option.cone = mujoco.mjtCone.mjCONE_ELLIPTIC  # rolling contact: no pyramid bias
@@ -98,8 +108,13 @@ class Plant(BallWorld):
             add_ball(spec, self.ball)
             add_world(spec)  # the parts and the table it can hit
         add_load(spec)
+        vis = split(spec)  # the CAD's shapes: the camera's alone, a model of their own (balance/visual.py)
+        self.visual = Visual(vis) if vis is not None else None
         self.m = spec.compile()
-        self.table = place_table(self.m)  # before any MjData: it computes the world's geoms once
+        del spec, vis
+        gc.collect()  # the spec's compiled meshes sit in a cycle: hundreds of MB until a collection
+        # before any MjData: it computes the world's geoms once; without the visual meshes, from the full model's
+        self.table = place_table(self.m, world_lowest(xml) if self.visual else None)
         self.d, self.n = mujoco.MjData(self.m), self.m.nu
         self._dt, self._plate = self.m.opt.timestep, self.m.body("plate").id
         self._drag = Drag(self.m, self.ball) if self.ball else None

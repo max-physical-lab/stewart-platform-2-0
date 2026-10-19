@@ -57,6 +57,16 @@ def _solve(A: np.ndarray, B: np.ndarray) -> np.ndarray:
         return np.linalg.lstsq(A, B, rcond=RCOND)[0]
 
 
+def _bodies_only(spec: mujoco.MjSpec) -> None:
+    """The spec without its meshes, their geoms and the contact pairs: M, g, h read bodies, joints,
+    sites and the welds (inertias explicit: inertiafromgeom false; contacts disabled; no fluid), so
+    they come out bit for bit the same (tests/test_host_motion.py). The meshes were 237 MB of a
+    model the host builds twice (host/motion.py: the planner, the stream budget), plus their compile."""
+    for el in [*spec.pairs, *spec.excludes, *(g for g in spec.geoms if g.type == mujoco.mjtGeom.mjGEOM_MESH),
+               *spec.meshes]:
+        spec.delete(el)
+
+
 class ReachBoundary(ValueError):
     """The pose, or a finite-difference neighbor, has a leg that cannot close."""
 
@@ -77,6 +87,7 @@ class Dynamics:
         for j in spec.joints:
             if j.name.rstrip("0123456789") == names[0]:
                 j.armature = self.drive["inertia"]
+        _bodies_only(spec)
         self.m = spec.compile()
         self.m.opt.disableflags |= mujoco.mjtDisableBit.mjDSBL_CONTACT  # contacts disabled: the proxies'
         #   pairs (twin/proxies.py) would only cost its mj_forward

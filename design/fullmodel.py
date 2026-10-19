@@ -12,6 +12,7 @@ import math
 
 import numpy as np
 
+from balance.servo import RPM_MAX
 from mech.dynamics import H, SI, Dynamics, ReachBoundary
 from mech.model import mech_model
 from space.kin import DEG, compose, pose_T
@@ -19,10 +20,9 @@ from space.platform import Platform
 
 from .method.poses import HALF, reach_poses, task_poses
 
-MOTOR_RPM = 1500
 COUNTS = 16384  # encoder counts per motor turn
 WORSE = {"gravity": max, "resT": max, "resR": max, "inertia": max}  # others: min is worst
-__all__ = ["HALF", "MOTOR_RPM", "reach_poses", "task_poses", "crank_stiffness", "stiffness_each", "stiffness", "full_model"]
+__all__ = ["HALF", "reach_poses", "task_poses", "crank_stiffness", "stiffness_each", "stiffness", "full_model"]
 
 
 def max_eig(A) -> float:
@@ -104,9 +104,10 @@ def _at_pose(dyn: Dynamics, pose, k, tau_lim, w_lim, dq, D) -> dict:
             "natural": math.sqrt(k / max_eig(M)) / (2 * math.pi), "inertia": max_eig(M - D * np.eye(len(M))) / D}
 
 
-def full_model(meshes: dict, catalog: dict, rig: dict, servo: dict, poses=None) -> dict | None:
+def full_model(meshes: dict, catalog: dict, rig: dict, servo: dict, poses=None, rpm: float = RPM_MAX) -> dict | None:
     """Worst case over the poses a design reaches; meshes and catalog match rig
-    (variant plate included); servo: servo.json params."""
+    (variant plate included); servo: servo.json params; rpm: the motor-speed cap
+    (balance/servo.py RPM_MAX; the frozen JS's was 1500)."""
     if poses is None:
         from .coverage import directions  # noqa: PLC0415
         poses = task_poses(directions())
@@ -115,7 +116,7 @@ def full_model(meshes: dict, catalog: dict, rig: dict, servo: dict, poses=None) 
     dyn, N = Dynamics(P, mech), mech.ratio
     tau_motor = mech.rotor_inertia * servo["amax"]  # the measured low-speed torque ceiling
     k = crank_stiffness(mech, servo)
-    tau_lim, w_lim = mech.efficiency * N * tau_motor, MOTOR_RPM * 2 * math.pi / 60 / N
+    tau_lim, w_lim = mech.efficiency * N * tau_motor, rpm * 2 * math.pi / 60 / N
     rows, home = [], None
     for pose in poses:
         P.reset()

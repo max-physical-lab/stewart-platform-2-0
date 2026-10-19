@@ -20,13 +20,47 @@ bench = [
     "pyserial>=3.5",
 ]
 dev = [
+    "basedpyright==1.31.0",
     "pypdf>=5.0",
     "pytest>=9.1.1",
     "pytest-xdist>=3.8.0",
+    "ruff==0.17.1",
 ]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+addopts = "-m 'not slow'"  # the default tier; npm test (the whole suite) passes -m ''
+markers = ["slow: a test the durations profile puts far above the rest; only the whole suite runs it (npm test)"]
 
 [tool.uv]
 default-groups = ["dev", "bench"]
+
+[tool.ruff]
+target-version = "py313"
+extend-exclude = [".claude", "firmware", "web", "node_modules"]
+
+[tool.ruff.lint]
+select = ["E9", "F", "B"]
+ignore = ["B905"]  # zip 缺 strict：約 126 處假設等長，另開 strict 任務逐一收
+
+[tool.ruff.lint.flake8-bugbear]
+# frozen dataclass 規格當預設引數是不可變值，B008 誤報
+extend-immutable-calls = [
+    "balance.control.ControlSpec",
+    "balance.estimator.KFSpec",
+    "balance.sensor.CameraSpec",
+    "host.catch.CatchSpec",
+    "host.flight.FlightSpec",
+    "ControlSpec",
+    "KFSpec",
+    "CameraSpec",
+    "CatchSpec",
+    "FlightSpec",
+]
+
+[tool.basedpyright]
+typeCheckingMode = "basic"
+pythonVersion = "3.13"
+venvPath = "."
+venv = ".venv"
+exclude = ["**/node_modules", "**/__pycache__", "**/.*", "web", "firmware", "cad", "docs", "design/out"]
