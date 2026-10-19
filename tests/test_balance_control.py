@@ -75,7 +75,7 @@ def test_turning_about_the_pivot_does_not_throw_the_ball():
 
 
 def test_the_fitted_lag_is_a_few_milliseconds():
-    lag = fit_lag(lambda: Plant("golf"))
+    lag = fit_lag("golf")  # the live machine's (host/machine.py wired)
     assert lag["gain"] == pytest.approx(1.0, abs=0.02) and 0.002 < lag["tau"] < 0.008
 
 
@@ -105,7 +105,7 @@ def test_the_fitted_lag_follows_the_build_products(monkeypatch):
 
     fits, built = [], ["a"]
     monkeypatch.setattr(sc, "_LAG", {})
-    monkeypatch.setattr(sc, "fit_lag", lambda make: fits.append(built[0]) or {"tau": len(fits)})
+    monkeypatch.setattr(sc, "fit_lag", lambda ball: fits.append(built[0]) or {"tau": len(fits)})
     monkeypatch.setattr(sc, "stamp", lambda: tuple(built))
     assert sc.lag("golf") == sc.lag("golf") == 1 and fits == ["a"]  # fitted once a build
     assert sc.lag("pingpong") == 2 and sc.lag("golf") == 1 and fits == ["a", "a"]  # each ball kept

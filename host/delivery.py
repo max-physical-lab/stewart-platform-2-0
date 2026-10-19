@@ -48,7 +48,7 @@ from . import fwplay, fwsend, fwslots, usb
 from .firmware import QUIET
 from .firmware import TICK as FW_TICK
 from .host import Follow, Host
-from .machine import DRIFT, READ_HZ, RPM_MAX, XTAL, SimMachine, machine_clocks
+from .machine import DRIFT, READ_HZ, RPM_MAX, XTAL, SimMachine, machine_clocks, wired
 from .runner import Runner
 
 OUT = ASSETS / "delivery.json"
@@ -98,9 +98,8 @@ def ripple(phase: float | None, seed: int = 1, live: bool = True, **fw) -> np.nd
     if phase is not None:
         tim = (tim[0], phase * FW_TICK)
     p = Plant(None, clocks=clocks if live else None, fast=False)  # the Python step: every step recorded (same bits)
-    m = SimMachine(p, speed=F5_RPM, tim=tim, **fw) if live else SimMachine(p, speed=F5_RPM)
+    m, link = wired(p, tim, rng, speed=F5_RPM, **fw) if live else (SimMachine(p, speed=F5_RPM), None)
     host = Host(p.rig, RATE)
-    link = usb.Link(np.random.default_rng(rng.integers(2**63)), (tim[0], p.t + tim[1]), m.status()) if live else None
     run = Runner(host, m, link=link)
     host.mode = Follow(lambda t: [0, 0, 0, 0, 0, 10 * (1 - np.cos(2 * np.pi * t))])
     a, w, step = [], [], p.step

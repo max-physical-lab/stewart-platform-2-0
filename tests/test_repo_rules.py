@@ -19,7 +19,7 @@ SELECTED_BY = ("*.py", "*.js", "*.mjs", "web/*")  # the whole repo: source/affec
 # file -> its lines now. Debt, not a licence: split them (pure moves) and delete the entry.
 # Exact: the test fails when a file grew, shrank (set the number) or is back under the limit (drop it).
 OVER = {
-    "host/live.py": 302,  # shrinks when A17 lands (audit batch B4)
+    "host/live.py": 301,  # shrinks when A17 lands (audit batch B4)
     "host/plan.py": 312,  # Local / catch_up / StreamBudget move to host/streambudget.py (audit, last batch)
 }
 
