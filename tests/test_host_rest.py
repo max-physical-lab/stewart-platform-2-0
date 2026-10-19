@@ -2,8 +2,8 @@
 platform fell with its drives off (Release from yaw 15 lands at z −60.6,
 yaw 32.3 from home) and Enable holds it where it lies (host/host.py), so the
 host's target is that rest. It is outside the wall every command keeps to:
-the sliders' ranges refuse it and Stream takes the way out to home, which
-ends in a stream anchored there. No Go reached it (tests/test_stream_chain.py:
+the sliders' ranges refuse it and Stream takes the way out into the space,
+which ends in a stream anchored there. No Go reached it (tests/test_stream_chain.py:
 one wall for a Go, a stream and the ranges). On felix the way out crawled at
 the utility QoS class (Stream at "planning way out… 8 %" for minutes): it is
 bounded in wall time (host/certify.py LIMIT), refused past it, and the
@@ -53,15 +53,16 @@ def _fallen(s: Live) -> np.ndarray:
     return rest
 
 
-def test_a_fallen_rest_is_outside_and_stream_takes_the_way_out_home(rig_json):
+def test_a_fallen_rest_is_outside_and_stream_takes_the_way_into_the_space(rig_json):
     s = Live(rig_json, (out := []).append, powered=True, seed=0)
     rest = _fallen(s)
     assert s.safety.outside(rest) and "refused" in _ranges(s, rest, out)  # the bands: outside, truthfully
-    s._apply({"type": "mode", "mode": "stream"}, page=3)  # the way out home (inline here), then the stream
+    s._apply({"type": "mode", "mode": "stream"}, page=3)  # the way into the space (inline here), then the stream
     assert s.entering is not None
+    entry = s.entering.copy()
     _run(s, s.motion.plan.T + 1.0)
     assert s.entering is None and s.safety.anchored
-    assert np.abs(np.array(_run(s, 0.5)["sim"]["world"]) - HOME).max() < 0.1
+    assert np.abs(np.array(_run(s, 0.5)["sim"]["world"]) - entry).max() < 0.1
     assert "refused" not in _ranges(s, s.host.setpoint, out)
 
 
@@ -99,3 +100,27 @@ def test_a_way_out_past_its_wall_time_is_refused_and_stream_is_not_left_frozen(r
     while np.abs(np.array(_run(s, 0.2)["sim"]["world"]) - (HOME + [0, 0, 3, 0, 0, 0])).max() > 0.1:
         assert time.time() - t0 < 60, "the stream never arrived"
     s.stop()
+
+
+def test_a_mode_picked_while_it_climbs_out_is_refused_not_walked_on_the_session_thread(rig_json):
+    """A way out under way (a Go's, walked in the worker and committed): its setpoint moves outside
+    the space. Balance then planned a second way out inline, on the session thread: seconds of no
+    frames, Stop behind it, no limit. It is refused at once, and a Stop in the same pass acts."""
+    s = Live(rig_json, (out := []).append, powered=True, seed=0, background=True)
+    _fallen(s)
+    s.command({"type": "move", "target": HOME.tolist(), "speed": 0.3}, page=3)
+    s._commands()
+    s.certifier.wait(s)
+    assert s.motion.plan is not None
+    _run(s, 0.05)
+    assert s.safety.outside(s.host.setpoint) and not s._still()
+
+    def inline(*a, **k):
+        raise AssertionError("a way out walked on the session thread")
+    s.safety._way_out = inline
+    s.command({"type": "mode", "mode": "balance"}, page=3)
+    s.command({"type": "power", "action": "stop"}, page=3)
+    s._commands()
+    refused = [m for m in out if m["type"] == "refused"]
+    assert [m["re"] for m in refused] == ["mode"] and "still on the way into the motion space" in refused[0]["message"]
+    assert s.mode == "move" and s.runner.machine.status().state == "stopped" and not s.certifier.busy

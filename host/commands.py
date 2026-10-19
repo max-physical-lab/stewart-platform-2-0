@@ -44,7 +44,7 @@ def apply(live, msg: dict, page=None) -> None:
         target = as_pose(msg["target"])
         if live.motion.plan is not None or live.motion.filter.moving():
             raise ValueError("still moving: Go again once it has settled")
-        live._certified(page, "move", {"move": target.tolist()}, target, lambda pts: go(live, page, pts, speed))
+        live._certified(page, "move", {"move": target.tolist(), "mode": "move"}, target, lambda pts: go(live, page, pts, speed))
     elif kind == "script":
         if live.mode != "script":
             raise ValueError("Run: switch to Script first")
@@ -75,15 +75,15 @@ def apply(live, msg: dict, page=None) -> None:
 def sim(live, msg: dict, page=None) -> None:
     """A simulated-world action (host/report.py): the world's hand (host/world.py), the timescale,
     a new ball or a power-cycled machine."""
-    from .live import MAX_K, SESSION  # noqa: PLC0415 — live imports this module
+    from .live import SESSION  # noqa: PLC0415 — live imports this module
 
     p, act = live.plant, msg["action"]
     if act == "preview":  # a throw's predicted flight, to the asking page; nothing changes
         live.emit({"type": "preview", "to": page, "throw": world.preview(p, msg)})
     elif act == "timescale":
         k = float(msg["k"])
-        if not (math.isfinite(k) and 0 < k <= MAX_K):
-            raise ValueError(f"timescale {msg['k']!r}: want 0 < k ≤ {MAX_K}")
+        if not (math.isfinite(k) and 0 < k <= live.max_k):
+            raise ValueError(f"timescale {msg['k']!r}: want 0 < k ≤ {live.max_k}")
         live.k = live.rt = k  # rt: until frames say otherwise, keeping up
         live.rt_sim = live.rt_wall = live.rt_adv = live.rt_over = live.rt_chunks = 0  # a window at one k
     elif act in ("reset", "kind"):  # all or nothing: the old machine back if its mode fails on the new one

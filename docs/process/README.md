@@ -275,3 +275,15 @@
 | 297 | ![](297-space-8f4908f6-crank-envelope.jpg) | 控制頁接上 8f4908f6（每項自己來源的比值 + 帳篷，SEARCH 7）的動作空間：Cranks 面板的極限帶是 +95.2／−150（4b465f53 是 +95.1／−152.0），hello 的 `balance.tiltMax` 11.88°（golf；舊 11.89）、home (0, 0, 30)：主機讀的是新空間 |
 | 298 | ![](298-proxy-rod-yoke-mount-pitch-min.jpg) | SEARCH 7 空間的 pitch 最小點（29.0, −38.1, 28.0, 6.0, −40.1, 19.2），L2 的 `rod_yoke` 夾板 a（紅）、b（藍）與 `mount/plate_lower`（綠）：頂座的凸緣伸進兩片夾板圍出的 U 內角；網格相距 0.469／0.345 mm，夾板的凸包卻只距 0.015／0.004 mm（凸包填滿內角），代理再長大 PAD 後互穿 0.2 mm |
 | 299 | ![](299-proxy-rod-yoke-mount-pitch-min-side.jpg) | 同一姿態另一側：每片夾板是 L 形（底座 + 帶軸承孔的臂），內角正是凸緣經過處——代理要分片，不是縮動作空間 |
+| 300 | ![](300-noik-drag-plate-first.jpg) | 瀏覽器不再跑 IK（`web/control/target.js`）：Move、z 25 的牆已回，yaw 拖到 25°（只差牆的目標一軸、在 yaw 的新鮮區間內 → 確定可達）。頂板與頂座在同一幀轉到 25°（`placement.js` `bolted`：只由姿態擺），腿還是上一個答案的（落後一個答案）；`/api/place` 人為延遲 4 s 讓這一刻看得見 |
+| 301 | ![](301-noik-legs-answer.jpg) | 4 s 後主機的答案到：腿換成 yaw 25° 自己的關節，接上頂板；讀值 yaw 25.0——確定的姿態在輸入時就成了目標，不等答案。沒有人為延遲時（measured on oscar, server local）：頂板同一幀，腿的答案 p50 7.4、p90 17.6 ms；felix 經 WiFi 未量測 |
+| 302 | ![](302-noik-unsure-legs-hidden.jpg) | 接著拖 x 到 20（第二軸離開牆的目標，新牆還沒回 → 不確定）：頂板立即跟到 x 20，腿不畫（不拿別的姿態的腿充數），讀值仍 x 0.0：目標等主機答 |
+| 303 | ![](303-noik-unsure-closed.jpg) | 答案閉合：腿出現、目標（讀值）變成 x 20.0 |
+| 304 | ![](304-noik-unreachable.jpg) | 沒有牆（目標在停靠姿態，牆被拒）：x 110、roll 15 閉合，roll 30 被拒，再拖到 33（拖過可達邊界）：ghost 停在目標（讀值 x 110、roll 15.1）帶著它的腿，不在輸入與目標之間閃（輸入當下最近的判定不是 ok，不確定的輸入就不搬頂板、提示不閃，直到某個輸入閉合）；提示 unreachable: leg 1 out of reach on the way · the target stays at the last reachable pose |
+| 305 | ![](305-fallen-rest-outside-not-past-wall.jpg) | oscar 預覽重現 felix 回報：Move 到 yaw 15 → Release（塌到 z −60、yaw 32.9，從 home）→ Enable → Move。Target 窗接手主機停住的靜止點，現在說「outside the motion space: the platform rests here (L1 R1 limit 25.7° − 1.4° error …) · Go or Stream takes the way out」，不再是「past the wall」：沒有 Go 開到這裡，是掉下來後 Enable 停住的 |
+| 306 | ![](306-stream-way-out-then-target.jpg) | 同一個靜止點切 Stream：脫困回 home（RT 0.27 下幾秒內走完，沒卡在 starting），途中送的目標（z −3、yaw 32.14）保留到進空間後串流過去，AT TARGET z −3.0、yaw 32.1 |
+| 307 | ![](307-plate-drag-slides-along-wall.jpg) | Phase 5：Stream 裡在 3D 視圖拖頂板（`web/control/drag.js`），指標的姿態 (318, −22) 腿到不了（Target 窗說 unreachable、留在最後可達處），仍串流給主機；主機沿牆滑（`space/project.py` `slide`），機器往 x 走到牆（AT THE LIMIT） |
+| 308 | ![](308-plate-drop-target-snaps-to-host.jpg) | 放開後等 `host.walking` 變 false、目標停穩，Target 窗接手主機走到的那一點（x 88.3、y −12.9）：拖過牆放開，目標落在機器停的地方，滑桿與機器一致 |
+| 309 | ![](309-watchdog-before-hello-loop.jpg) | 新的 `/ws` 看門狗（`web/control/link.js`，4 s 沒訊息就重撥）一開始在連線打開就計時：oscar 上伺服器建 session 要好幾秒才送 hello，頁面不斷 the host went away — reconnecting…，永遠連不上。改成收到 hello 才開始計時（建 session 與暫停時不算），`tests/control_link.test.mjs` 加 30 s 建置靜默 |
+| 310 | ![](310-stream-enters-at-first-point-in.jpg) | 冷機（躺在 R1 擋塊）Enable 後切 Stream：只走到運動空間內的第一點（z −48.5，從 home），AT TARGET，不再整條路回 home（stall 報告 #4：Stream 只需要在空間內） |
+| 311 | ![](311-drag-on-target-contract-adopted.jpg) | 合入 no-browser-ik（頁面不跑 IK）後，Stream 裡把頂板往 +x 拖到 (80.6, −18.8)：拖曳每個指標姿態都 `follow` 並自己串流，主機在這個低處沿牆走到 x 0.3（AT THE LIMIT），放開後 Target 窗接手主機停的那一點（x 0.3、y −0.2） |

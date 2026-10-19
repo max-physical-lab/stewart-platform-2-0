@@ -40,7 +40,7 @@ from .machine import SimMachine, calibrate, machine_clocks
 from .modes import Balance
 from .motion import Motion
 from .plan import RPM_MAX, plan_path
-from . import certify, clock, commands, progress, report, world
+from . import certify, clock, commands, progress, report
 from .gate import Gate, admit
 from .runner import Runner
 from .usb import Link
@@ -177,8 +177,9 @@ class Live:
         self.rt_chunks = 0
 
     def _set_mode(self, mode: str, page=None) -> None:
-        """The host in `mode`; all or nothing (built before anything changes). Stream from
-        outside the space and Balance go home first: certified like a move (_certified)."""
+        """The host in `mode`; all or nothing (built before anything changes). Balance goes home
+        first, Stream from outside the space only into it (the first point in it on its way out:
+        a sag past a stream's limit moves ~nothing): certified like a move (_certified)."""
         if mode not in MODES:
             raise ValueError(f"mode {mode!r}: one of {MODES}")
         h, p = self.host, self.plant
@@ -187,6 +188,8 @@ class Live:
             raise ValueError(f"not while the pose is unknown: {h.lost}")
         if mode != "idle" and state != "on":
             raise ValueError(f"the machine is {state}: Enable it first")
+        if mode == self.mode and self.entering is not None:  # already on its way in: its held target kept
+            return
         if mode == "stream" and h.mode is self.motion and self.motion.plan is not None:  # a move under way
             self._enter(mode)  # it carries on; the stream starts at its end (_power)
             self.entering = self.motion.plan.end
@@ -197,7 +200,8 @@ class Live:
             except ValueError:  # motion's plan and filter advance only while it is the host's mode
                 if h.mode is self.motion and (self.motion.plan is not None or self.motion.filter.moving()):
                     raise ValueError("still moving outside the motion space: Stream once it has settled") from None
-                self._certified(page, "mode", {"mode": mode}, p.home, lambda pts: self._enter(mode, pts, way_in=True))
+                self._certified(page, "mode", {"mode": mode}, p.home, lambda pts: self._enter(mode, pts, way_in=True),
+                                enter=True)
                 return
         if mode == "balance":  # it balances about home: the way there certified like a move
             self._certified(page, "mode", {"mode": mode}, p.home, lambda pts: self._enter(mode, pts))
@@ -206,8 +210,8 @@ class Live:
 
     def _enter(self, mode: str, points=None, way_in: bool = False) -> None:
         """The host in `mode`, its way there certified (`points`: home's, a way out's
-        waypoints between); `way_in`: a stream from outside the space, the way out to
-        home first (its targets held until it is in: _power)."""
+        waypoints between); `way_in`: a stream from outside the space, the way into it
+        first (`points` end there; its targets held until it is in: _power)."""
         h, p = self.host, self.plant
         home = [h.setpoint, *(points[1:] if points is not None else [p.home])]
         entry = plan_path(self.motion.planner, RATE, home, 0.5) if way_in else None  # before any change
@@ -238,15 +242,19 @@ class Live:
         m = self.host.mode
         return isinstance(m, Hold) or m is self.motion and self.motion.plan is None and not self.motion.filter.moving()
 
-    def _certified(self, page, re: str, about: dict, target, then) -> None:
+    def _certified(self, page, re: str, about: dict, target, then, enter: bool = False) -> None:
         """The straight move from the host's setpoint to `target` certified (host/safety.py),
-        then `then(waypoints)`. With a background certifier, a way out (the host resting outside
-        the space, holding still) is walked in the worker process, `then` once it is in (host/certify.py)."""
+        then `then(waypoints)` (`enter`: from outside, only into the space). With a background
+        certifier a way out (the host resting outside the space) is walked in the worker process,
+        `then` once it is in (host/certify.py); never on this thread (seconds with no frames, Stop
+        behind it): from a setpoint still moving outside (a way out under way) it is refused until in."""
         start = self.host.setpoint.copy()
-        if self.certifier.background and self._still() and self.safety.outside(start):
-            self.certifier.run(self, page, re, about, start, target, then)  # a way out: on the worker
+        if self.certifier.background and self.safety.outside(start):
+            if not self._still():
+                raise ValueError("still on the way into the motion space: try again once it is in")
+            self.certifier.run(self, re, about, start, target, then, enter)  # a way out: on the worker
             return
-        then(self.safety.move(start, target))  # inside the space, or moving (a balance, a script): from this instant
+        then(self.safety.move(start, target, enter=enter))  # inside the space, or inline (tests, recordings)
 
     def _apply(self, msg: dict, page=None) -> None:
         """One command from `page` (raises: refused, nothing changed): host/commands.py."""

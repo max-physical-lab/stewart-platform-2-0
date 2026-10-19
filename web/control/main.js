@@ -20,17 +20,18 @@
 // (bar.js): controls (light cards: Power, Target, Script, Collision,
 // Pitcher, Disturb), instruments (dark panels: Now, Pose · Cranks, Drives, Tracking,
 // Ball, Camera); every time chart reads one feed (chart/timechart.js).
-import { boot } from '../boot.js';
 import { makeBall } from '../ball.js';
 import { makeBar } from './bar.js';
 import { frameIn, orbit } from './camera.js';
 import { makeCatch } from './catch/view.js';
 import { makeFeed } from './chart/timechart.js';
 import { makeDisturb } from './disturb/view.js';
+import { attachDrag } from './drag.js';
+import { settler } from './dragmath.js';
 import { makeGhost } from './ghost.js';
+import { ask } from '../inspect.js';
 import { inspectPanel } from './inspect.js';
-import { makeLink } from './link.js';
-import { codeLoaded, draw, fail, finish, startup } from './loader.js';
+import { fail } from './loader.js';
 import { movePanel } from './move.js';
 import { pauseControl } from './pause.js';
 import { MODES, PLAN } from './plan.js';
@@ -42,76 +43,13 @@ import { attachPick } from './pick.js';
 import { posePanel } from './pose.js';
 import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
-import { adopter, leader, pending } from './sync.js';
+import { start } from './start.js';
+import { adopter, leader, paused, pending, streamed } from './sync.js';
 import { progress, status } from './status.js';
 import { ang, dist, RPM } from './units.js';
 import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
 import { phoneShell } from './win/phone.js';
-
-// Startup (loader.js draws each stage as it goes): the host's line opens at
-// once, so its session builds while the model downloads (boot.js); the
-// panels are built on its hello, and the page is up once the first frame is drawn.
-async function main() {
-  codeLoaded();
-  // held: the latest frame before the panels; alarms: the session's errors before them (shown by them)
-  let hello = null, ui = null, early = [], drawn = false, held = null;
-  const alarms = [];
-  const tell = (f) => (...a) => { f(...a); draw(); };
-  startup.begin('host', 'connecting');
-  const link = makeLink({
-    onOpen: tell(() => startup.wait('host', 'waiting for the session')),
-    onWarming: tell((m) => startup.steps('host', m.step, m.of, `building: ${m.name}`)),
-    onHello: (h) => {
-      hello = h;
-      held = null; // the session's frames are the ones after its hello
-      alarms.length = 0; // an earlier session's
-      startup.end('host', h.build ? `build ${h.build.slice(0, 7)}` : '');
-      if (ui) ui.hello(h); else early.forEach((f) => f());
-    },
-    onFrame: (f) => { if (ui) shown(f); else held = f; }, // a paused session sends one (its still) and no more
-    onPlan: (p) => ui?.planned(p),
-    onRanges: (r) => ui?.ranges(r),
-    onThrow: (t) => ui?.thrown(t),
-    onPreview: (t) => ui?.preview(t),
-    onRefused: (r) => ui?.refused(r),
-    onError: (e) => { // a fatal one closes the line: a new session on reconnect
-      if (ui) ui.error(e);
-      else if (e.fatal) lost(`${e.message} — reconnecting`); else alarms.push(e);
-    },
-    onDown: (m) => (ui ? ui.down(m) : lost(m)),
-  });
-  function lost(why) { // the line dropped before the panels: they wait for the next session's hello
-    hello = held = null;
-    startup.reopen('host', why);
-    draw();
-  }
-  const app = await boot(document.body, null, { coalesce: true, progress: { // the windows are the readout
-    begin: tell(startup.begin), bytes: tell(startup.bytes), end: tell(startup.end) } });
-  if (!hello) await new Promise((r) => early.push(r)); // the drive limits and scripts come with it
-  startup.begin('ui');
-  ui = build(app, link, hello);
-  ui.hello(hello);
-  startup.end('ui');
-  startup.begin('frame', 'waiting for the host');
-  draw();
-  if (held) shown(held);
-  held = null;
-  alarms.splice(0).forEach((e) => ui.error(e));
-
-  function shown(f) {
-    ui.frame(f);
-    if (!drawn) { drawn = true; firstFrame(app.v); }
-  }
-}
-
-// the first frame is up once it is drawn: now, not in the next animation frame (its shaders
-// compile in this draw; the bar goes in the same paint the frame comes up in)
-function firstFrame(v) {
-  v.flush();
-  startup.end('frame');
-  finish();
-}
 
 function build(app, link, first) {
   const ghost = makeGhost(app), feed = makeFeed();
@@ -119,7 +57,7 @@ function build(app, link, first) {
   const desk = makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean) });
   // mode: the page's; modeAsked: what it asked the host and the frames do not show yet; lead: whether its sliders are the host's target
   let mode = null, ball = null, plateTop = null, shown = null, h = first, led = false, powered = true;
-  const modeAsked = pending(), lead = leader(), adopt = adopter();
+  const modeAsked = pending(), lead = leader(), adopt = adopter(), wanted = paused();
   let modeRefused = -Infinity; // when the host last refused a mode (its first stream target is refused after it)
 
   // ---- windows, in the order a phone stacks them ----
@@ -130,10 +68,12 @@ function build(app, link, first) {
     getTarget: () => pose.pose(), check: () => inspect.check() });
   pose = posePanel(desk, {
     home: first.home, extent: first.space,
-    drive: (p) => ghost.setPose(p),
-    onPose: (p, { adopted }) => { inspect.onPose(); if (mode === 'stream' && !adopted) stream(p); },
-    onSettle: () => inspect.onSettle(),
-    onAsk: (p, box) => { if (slider(mode) && link.up()) link.send({ type: 'ranges', pose: p, box }); }, // band.js
+    host: (body, signal) => ask('place', body, { signal }), show: (v) => ghost.show(v), // target.js decides, the ghost draws
+    onPose: (p, how) => { inspect.onPose(); if (streamed(mode, how)) stream(p); }, // sync.js: a drag's are its own
+    onSettle: () => { if (slider(mode)) inspect.onSettle(); }, // a decision that lands after the mode left: no check
+    onAsk: (p, box) => { // band.js; paused: asked on Resume
+      if (slider(mode) && link.up()) { if (pause.paused()) wanted.mark(); else link.send({ type: 'ranges', pose: p, box }); }
+    },
     tail: move.tail, after: move.notes,
   });
   const camera = orbit(app.v);
@@ -149,11 +89,18 @@ function build(app, link, first) {
   const drives = drivesPanel(desk, feed, { rpmMax: first.rpmMax, torqueShare: first.torqueShare });
   const eye = cameraPanel(desk, app);
   pick = attachPick(app, { show: inspect.show, shown: inspect.shown });
+  const dropped = settler(); // Stream: after a drop, the target becomes where the host's walk along the wall ended
+  attachDrag(app, camera, { active: () => slider(mode) && powered && link.up(), pose: () => pose.pose(),
+    // the drag streams every pointer pose itself (follow's target changes are `sent`: onPose does not stream them);
+    // whether the host closes it is target.js's to tell, the walk along the wall the host's
+    onDrag: (p) => { pose.follow(p); if (mode === 'stream') stream(p); },
+    // the drop: in Stream the host's walk decides where it ends (dropped: adopted, its walls asked then); in Move the target, settled
+    onDrop: (p) => { if (mode === 'stream') { pose.follow(p); stream(p); dropped.arm(); } else pose.set(p); } });
 
   const pause = pauseControl((on) => link.sim('pause', { on })); // the session's: every page shows it
   const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
   // paused: nothing runs to take a target (the host would refuse it); the latest goes on Resume (frame)
-  const stream = (p) => { if (pause.paused()) return; lead.sent(); adopt.sent(); link.send({ type: 'stream', pose: p }); };
+  const stream = (p) => { if (pause.paused()) { wanted.mark(); return; } dropped.cancel(); lead.sent(); adopt.sent(); link.send({ type: 'stream', pose: p }); };
   // m chosen here (send: tell the host) or on another page (shown only)
   function setMode(m, send = true) {
     if (send) modeAsked.ask(m);
@@ -171,10 +118,12 @@ function build(app, link, first) {
     if (send) link.send({ type: 'mode', mode: m });
     if (slider(m)) {
       pose.hint(m === 'stream' ? 'streamed live' : 'then Go');
-      ghost.setPose(pose.pose());
+      pose.redraw(); // the target on the ghost and the sliders, its walls asked
       adopt.enter(m); // the host's target, from its first frame in m: nothing sent
-      pose.ask(); // the sliders' walls at the target
-    } else adopt.drop();
+    } else {
+      pose.idle(); // the ghost is the host's target (frames): no slider question drawn over it
+      adopt.drop();
+    }
   }
 
   bar = makeBar({
@@ -182,7 +131,7 @@ function build(app, link, first) {
       ['script', 'Script', 'a scripted trajectory', 'Manual'], ['move', 'Move', 'set a target, then Go', 'Manual'],
       ['stream', 'Stream', 'sliders streamed live (800 Hz)', 'Manual']],
     onMode: setMode,
-    onGhost: (on) => ghost.show(on && powered),
+    onGhost: (on) => ghost.visible(on && powered),
     onRate: (k) => link.sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button,
   });
@@ -223,14 +172,18 @@ function build(app, link, first) {
       const host = f.host, m = modeAsked.see(host.certifying?.mode ?? host.mode);
       power.frame(host.power);
       const on = !host.power || host.power.state === 'on'; // off: no target to show, nothing to drive
-      if (on !== powered) { powered = on; ghost.show(on && bar.ghost()); }
+      if (on !== powered) { powered = on; ghost.visible(on && bar.ghost()); }
       bar.lock(!on);
       if (MODES.includes(m) && m !== mode) { bar.show(m); setMode(m, false); }
       if (f.sim) {
         const was = pause.paused();
         bar.frame(f.sim.k, f.sim.rtMax ?? null);
         pause.frame(f.sim);
-        if (was && !pause.paused() && mode === 'stream' && led) stream(pose.pose()); // resumed: the sliders' latest
+        if (was && !pause.paused()) { // resumed: the sliders' latest, and their walls if asked meanwhile
+          const want = wanted.take();
+          if (mode === 'stream' && (led || want)) stream(pose.pose());
+          if (want) pose.ask();
+        }
       }
       catcher.frame(f);
       disturbs.frame(f);
@@ -246,6 +199,8 @@ function build(app, link, first) {
       const mine = led = slider(mode) && (lead.leads(host.targetBy) || (mode === 'move' && host.targetBy == null));
       const took = slider(mode) && on ? adopt.see(host, mine) : null;
       if (took) pose.adopt(took);
+      const settled = mode === 'stream' && on ? dropped.see(host.walking ? null : host.target) : null;
+      if (settled && settled.some((x, k) => Math.abs(x - pose.pose()[k]) > 1e-6)) pose.adopt(settled);
       if (!slider(mode)) ghost.place(host.target, host.targetJoints); // in Stream and Move the sliders are the target (adopted when the host's)
       if (ball && f.sim) {
         ball.set(f.sim.ball, f.sim.kind, f.sim.radius);
@@ -294,7 +249,7 @@ function build(app, link, first) {
   };
 }
 
-main().catch((e) => {
+start(build).catch((e) => {
   fail(null, e.message); // the stage under way
   throw e;
 });

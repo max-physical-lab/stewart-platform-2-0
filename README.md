@@ -27,7 +27,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 |---|---|
 | STEP → 218 個零件（主體 212 + 相機 6），全部有階層名、CAD 色、表面處理 | `frame/`、`legs/leg_0..5/…`、`platform/`；規則不命中就 build 失敗 |
 | 從幾何量出關節 | 每腿 6 軸（A 主動 + 5 被動），軸線交會誤差 < 0.01 mm；曲柄 68.80 mm、連桿 165.02 mm |
-| closed-form IK + 分支追蹤 | 六腿閉合驗證：位置 1e-6 mm、旋轉 1e-5 rad；連續性測試 |
+| closed-form IK + 分支追蹤（只在主機：`space/ik.py`、`space/platform.py`；頁面不跑 IK，依主機的關節向量畫） | 六腿閉合驗證：位置 1e-6 mm、旋轉 1e-5 rad；連續性測試（`tests/test_space_platform.py`） |
 | 頂座鎖上頂板（螺栓孔約束） | 殘差 0 mm；R3 垂直 |
 | 零件級碰撞偵測 + 關節極限 + 視覺檢查（主機的 Python 碰撞器回答，頁面只畫；熱圖 numba，0.2–1.3 s） | `await twin.inspect(pose)`、`npm run collide`、`npm run limits` |
 | 動作空間：一份可行定義（IK、關節與夥伴範圍、零件碰撞、1.5 mm 間隙；機器的：操作誤差球 e 1.5 mm 內每個姿態都要可行），所有消費端共用 | `space/`（Python：coal 精確網格、numba IK，判定與查詢歷史無關；主機的安全閘經 `twin/space.py`）；`npm run reach -- <pose>`；各軸極值與曲柄包絡 `motion_space.json`，MJCF 的 R1 range 與 ctrlrange；頁面的碰撞檢視與熱圖問主機（`host/inspect.py`）；設計研究（`design/`）也用它；見 [`docs/architecture.md`](docs/architecture.md#動作空間的-python-實作space) |

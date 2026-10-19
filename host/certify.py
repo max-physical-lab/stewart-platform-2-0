@@ -21,7 +21,8 @@ plant at 0.23 of real time) a utility walk crawled: the user's Stream sat at
 "planning way out… 8 %" for minutes. Someone always waits on a way out while
 the machine only holds still, so the walk takes the default class, and LIMIT
 bounds it in wall time: past it, it is refused as overloaded (the command
-answered, the deferred ones go on), not left pending. Inline (tests,
+answered, the deferred ones go on), not left pending. A refusal goes to every
+page: the mode (or the Go) it was for is every page's. Inline (tests,
 recordings) the walk runs where it is asked, as before: deterministic, its
 wall time not simulated.
 
@@ -29,7 +30,11 @@ One way out at a time. While it is certified (`busy`) the commands that need
 the motion space (DEFERRED) wait, in order, and are applied after it; the
 others (power: Stop and Release act at once; the world's ball, the timescale)
 are applied as they come. A mode command, a script, Stop or Release cancel
-it (the walk stops at its next sample; its last query runs out). When it is
+it: dropped at once (refused, the commands behind it applied in the same
+pass), its walk left to stop at its next sample (its last query runs out; a
+new walk queues behind it, the frames say so, and one stuck past GRACE has
+its child restarted: host/worker.py). A mode command for the mode already
+being certified is not a new intent: it waits behind it. When it is
 in, `commit` runs on the session thread, unless the machine changed meanwhile
 (`guard`): rebuilt, power lost or cycled, the host's mode or setpoint not
 the ones it was certified from; then it is refused like any command.
@@ -51,13 +56,13 @@ from .worker import DEFAULT, Worker
 DEFERRED = {"move", "script", "mode", "stream"}
 CANCELS = {"mode", "script", "stopScript"}  # a new intent: the way out pending is moot (and Stop, Release)
 LIMIT = 60.0  # s of wall time a way out may walk while the session runs (felix unloaded: 4–19 s)
+GRACE = 5.0  # s an expired walk gets to stop at its next sample before its worker is restarted
 
 
 @dataclass
 class Job:
     future: Future
     commit: object  # (waypoints) -> None, on the session thread once the way out is in
-    page: object
     re: str
     about: dict  # what the frames say is being certified (host/report.py `certifying`)
     guard: tuple
@@ -82,8 +87,9 @@ class Walks:
         from .safety import Safety  # in the worker only: its collider, its kernels compiled
         self.safety = Safety(signature, walks=True)
 
-    def move(self, call, start, target) -> list:
-        return self.safety.move(np.asarray(start, float), np.asarray(target, float), call.cancelled, call.progress)
+    def move(self, call, start, target, enter: bool = False) -> list:
+        return self.safety.move(np.asarray(start, float), np.asarray(target, float), call.cancelled, call.progress,
+                                enter)
 
 
 _workers: dict[str, Worker] = {}  # per motion space: the process's sessions share it (a rebuild keeps it)
@@ -110,12 +116,16 @@ class Certifier:
         self.background, self.gate = background, gate
         self.worker: Worker | None = None
         self.job: Job | None = None
+        self.expired: list = []  # (future, restart after): walks cancelled, not stopped yet
+        self.dropped: list = []  # cancelled jobs, their refusals not said yet (poll)
         if gate is not None:  # the session parked (host/gate.py): its walk parks at its next sample
             gate.listeners.append(self._follow)
 
     def _follow(self, open: bool) -> None:
         if self.worker is not None:
             (self.worker.gate.set if open else self.worker.gate.clear)()
+        if open and self.job is not None:  # parked meanwhile (the session polls nothing then): not counted
+            self.job.last = time.monotonic()
 
     @property
     def busy(self) -> bool:
@@ -127,55 +137,69 @@ class Certifier:
             self.worker = worker(signature)
             self._follow(self.gate is None or self.gate.open)
 
-    def run(self, live, page, re: str, about: dict, start, target, commit) -> None:
-        """The way from `start` to `target` walked on the worker; commit(waypoints) when it is in."""
-        job = Job(None, commit, page, re, about, guard(live), worker=self.worker)
-        job.future = self.worker.call("move", np.asarray(start, float), np.asarray(target, float),
+    def run(self, live, re: str, about: dict, start, target, commit, enter: bool = False) -> None:
+        """The way from `start` to `target` walked on the worker (`enter`: only into the space,
+        host/safety.py move); commit(waypoints) when it is in."""
+        job = Job(None, commit, re, about, guard(live), worker=self.worker)
+        job.future = self.worker.call("move", np.asarray(start, float), np.asarray(target, float), enter,
                                       progress=job.progress)
         self.job = job
 
     def cancel(self, why: str) -> None:
-        if self.job is not None and self.job.why is None:
-            self.job.why = why
-            self.worker.cancel(self.job.future)
+        """The pending way out dropped now (refused at the next poll); its walk stops at its next
+        sample, else its child is restarted past GRACE (poll)."""
+        job, self.job = self.job, None
+        if job is None:
+            return
+        job.why = why
+        self.worker.cancel(job.future)
+        self.dropped.append(job)
+        if not job.future.done():
+            self.expired.append((job.future, time.monotonic() + GRACE))
 
     def poll(self, live) -> None:
         """On the session thread: a way out that is in is committed (or refused: to its page)."""
-        job = self.job
-        if job is None:
-            return
-        now = time.monotonic()
-        if self.gate is None or self.gate.open:
-            job.spent += now - job.last
-        job.last = now
-        if not job.future.done():
-            if job.spent <= LIMIT:
-                return
-            self.cancel(f"it took over {LIMIT:.0f} s of wall time ({job.state().get('stage', 'starting')}): "
-                        "the host is overloaded")  # the worker drops it at its next sample
-        self.job = None
-        try:
-            if job.why is not None:
-                raise ValueError(f"cancelled: {job.why}")
-            points = job.future.result()
-            changed = _changed(job.guard, guard(live))
-            if changed:
-                raise ValueError(f"the machine changed while the way out was certified ({changed}): try again")
-            job.commit(points)
-        except (ValueError, KeyError, TypeError) as e:
-            live.emit({"type": "refused", "to": job.page, "re": job.re, "message": f"{e}"})
-        except Exception as e:  # noqa: BLE001 — refused, reported; the session goes on
-            live.emit({"type": "refused", "to": job.page, "re": job.re,
-                       "message": f"failed: {type(e).__name__}: {e}"})
+        job, now = self.job, time.monotonic()
+        self.expired = [(f, until) for f, until in self.expired if not f.done()]  # one not started is skipped
+        for f, until in self.expired:
+            if now > until and self.worker.running == f.id:  # stuck in one query: its child ended
+                self.worker.restart()  # (the calls behind it go to the new one)
+        if job is not None:
+            if self.gate is None or self.gate.open:
+                job.spent += now - job.last
+            job.last = now
+            if job.future.done():
+                self.job = None
+                try:
+                    points = job.future.result()
+                    changed = _changed(job.guard, guard(live))
+                    if changed:
+                        raise ValueError(f"the machine changed while the way out was certified ({changed}): try again")
+                    job.commit(points)
+                except (ValueError, KeyError, TypeError) as e:
+                    _refuse(live, job, f"{e}")
+                except Exception as e:  # noqa: BLE001 — refused, reported; the session goes on
+                    _refuse(live, job, f"failed: {type(e).__name__}: {e}")
+            elif job.spent > LIMIT:  # dropped: the worker stops it at its next sample (else GRACE)
+                self.cancel(f"it took over {LIMIT:.0f} s of wall time ({job.state().get('stage', 'starting')}): "
+                            "the host is overloaded")
+        for job in self.dropped:
+            _refuse(live, job, f"cancelled: {job.why}")
+        self.dropped.clear()
 
     def wait(self, live) -> None:
         """Until the pending way out is in and committed (tests)."""
         if self.job is not None:
             self.job.future.exception()
-            self.poll(live)
+        self.poll(live)
 
     def close(self) -> None:
         self.cancel("the session stopped")  # the worker stays: the next session's (closed at exit)
+
+
+def _refuse(live, job: Job, message: str) -> None:
+    """To every page: the mode or Go it was for is every page's."""
+    live.emit({"type": "refused", "re": job.re, "message": message})
 
 
 def guard(live) -> tuple:
@@ -197,16 +221,24 @@ def commands(live) -> None:
     (live.later keeps them); answers to their pages (host/live.py _apply)."""
     c = live.certifier
     c.poll(live)
-    while live.later and not c.busy:
-        live._run_command(*live.later.popleft())
+    _flush(live)
     while not live.inbox.empty():
         page, msg = live.inbox.get()
         kind = msg.get("type") if isinstance(msg, dict) else None
-        if kind in CANCELS or kind == "power" and msg.get("action") in ("stop", "release"):
+        same = kind == "mode" and c.busy and c.job.about.get("mode") == msg.get("mode")  # not a new intent
+        if not same and (kind in CANCELS or kind == "power" and msg.get("action") in ("stop", "release")):
             c.cancel(f"{kind} {msg.get('mode') or msg.get('action') or ''}".strip())
+            c.poll(live)  # its refusal first, then what waited behind it, then this command
+            _flush(live)
         if (c.busy or live.later) and (kind in DEFERRED or kind == "sim" and msg.get("action") in ("reset", "kind")):
             if kind == "stream" and live.later and live.later[-1][1].get("type") == "stream":
                 live.later.pop()  # a slider at 60 Hz behind a way out: only its latest target matters
             live.later.append((page, msg))
             continue
         live._run_command(page, msg)
+
+
+def _flush(live) -> None:
+    """The commands that waited for the way out, in order, until one starts another."""
+    while live.later and not live.certifier.busy:
+        live._run_command(*live.later.popleft())
