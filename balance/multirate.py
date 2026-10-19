@@ -205,9 +205,10 @@ def close(MI, MV, MW, ctrl, qfrc, xfrc_plate, E, R, grav, dof, dt):
     else:
         for c in range(6):
             xfrc_plate[c] = 0.0
-    if MW[WMOV] != 0.0:
-        for c in range(3):
+    if MW[WMOV] != 0.0:  # the base moved within the macro: its mean for MuJoCo, and external.total writes
+        for c in range(3):  # g anew next DT (the base's now, or g itself once it stopped: a mean never stays)
             grav[c] = MW[6 + c] / j
+        E[external.MOVING] = 1.0
     MW[:XNOW] = 0.0
     return j * dt
 

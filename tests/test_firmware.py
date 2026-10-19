@@ -6,11 +6,11 @@ import numpy as np
 import pytest
 
 from balance import fwread
-from balance.canbank import BusView
 from balance.plant import Plant
 from host import report
 from host.firmware import Calibration
 from host.fwboot import STALL_ERR, STALL_TIME
+from host.fwreads import ROTATION
 from host.host import Follow, Host
 from host.machine import SimMachine
 from host.runner import Runner
@@ -217,21 +217,17 @@ def test_over_three_can_buses_it_boots_drives_and_loads_each_bus_46_percent():
     assert run.machine.status().state == "on"
     start = host.setpoint.copy()
     host.mode = Follow(lambda s: start * max(0.0, 1 - s / 1.5), 1.5)
-    t0, used, flags = p.t, [b.bits for b in fw.bus], [0] * len(fw.bus)
+    t0, used, rot0 = p.t, [b.bits for b in fw.bus], fw.rot.copy()
     fw.log(100_000)  # every frame the G474 sends, the kernel's gap reads too (host/fwkernel.py log)
-    assert isinstance(view := fw.bus[0], BusView)  # (the buses as the bank: balance/canbank.py BusBank)
-    bank = view.bank
-
-    def replied(i, tr, v, k, ep, reg, real=bank.on_reply):  # a flag's answer (0x3A, 0x3E) is delivered in Python
-        flags[fw.bus_k[i]] += reg != fwread.POS
-        real(i, tr, v, k, ep, reg)
-    bank.on_reply = replied
     run.advance(p.t + 2.0)
     load = [(b.bits - u) / (p.t - t0) for b, u in zip(fw.bus, used)]
     assert np.allclose(load, 0.46, atol=0.02)  # F5 4 of 5 ticks (804 Hz) + reads 100 Hz, two drives (§3)
     asked = [0] * len(fw.bus)
     for i, _, n, *_ in fw.logged():
         asked[fw.bus_k[int(i)]] += n == 2
+    flags = [0] * len(fw.bus)  # the registers asked, by the rotation (no check waits: none out of turn)
+    for i in range(p.n):
+        flags[fw.bus_k[i]] += sum(ROTATION[r % len(ROTATION)] != "pos" for r in range(rot0[i], fw.rot[i]))
     for k in range(len(fw.bus)):  # each read its own frame: a 2-byte request, answered by 0x31 (8 bytes) or a flag (3)
         assert asked[k] / (p.t - t0) == pytest.approx(200, rel=0.03) and flags[k] / (p.t - t0) == pytest.approx(200 / 3, rel=0.05)
     assert not any(dv.dropped for dv in p.drives)  # 900 frames/s against a tick of 1005: no backlog, no loss (C1)
