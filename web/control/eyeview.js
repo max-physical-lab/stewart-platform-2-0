@@ -21,7 +21,7 @@ const token = (name) => getComputedStyle(document.documentElement).getPropertyVa
 // -> {canvas, fov (the FOV row: label, slider, value, spec), setFov(deg),
 //     show(on) (drawn only while shown), fit() (after its box changed), mark(px)}
 // onFov(deg): the FOV chosen (to remember it).
-export function eyeView(app, { onFov = () => {} } = {}) {
+export function eyeView(app, { onFov = (..._a) => {} } = {}) {
   const { v, rig, parts } = app, { THREE, renderer, scene } = v;
   const cam = rig.camera;
   const [rw, rh] = cam.resolution;

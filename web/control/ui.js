@@ -33,7 +33,7 @@ export const buttons = (...bs) => el('div', { class: 'buttons' }, ...bs);
 // stale(on): the band shown is for another target (dimmed until a new one, and
 // not clamped to: the walk stops at the wall instead).
 // span(min, max): the track's ends anew (the value clamped into them).
-export function slider({ label, unit, min, max, step, value = 0, onInput, onChange }) {
+export function slider({ label, unit, min, max, step, value = 0, onInput, onChange = undefined }) {
   const range = el('input', { type: 'range', min, max, step, value });
   const num = el('input', { type: 'number', min, max, step, value, title: unit });
   let cur = +value, wall = null, soft = 0, old = false; // the value in effect; its band, soft zone, stale

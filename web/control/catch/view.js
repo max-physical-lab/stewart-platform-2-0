@@ -45,7 +45,7 @@ export function makeCatch(app, { sim, desk, feed }) {
     hello(m) {
       world = m.sim ?? null;
       tiltMax = m.balance?.tiltMax ?? null;
-      judge = Object.fromEntries(Object.entries(JUDGE).map(([k, x]) => [k, world?.[k] ?? x]));
+      judge = /** @type {typeof JUDGE} */ (Object.fromEntries(Object.entries(JUDGE).map(([k, x]) => [k, world?.[k] ?? x])));
       judge.settle_mm = m.balance?.settle ?? judge.settle_mm;
       tracker = makeTracker({ ...judge, plate_radius: app.rig.platform.radius, target: m.balance?.target ?? [0, 0] });
       card.configure(world);

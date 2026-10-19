@@ -187,7 +187,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
   // none), sizes (after c) and widths {size: px}; head: nodes after the name,
   // end: nodes at the title's right (mark them data-c to keep them collapsed);
   // body: the content; sized(size): its own layout per size (a chart's height).
-  function add({ id, kind, title = null, nameWhenOpen = true, sizes, widths, head = [], end = [], body = [], sized }) {
+  function add({ id, kind, title = null, nameWhenOpen = true, sizes, widths, head = [], end = [], body = [], sized = undefined }) {
     const min = el('button', { class: 'min', title: 'smaller', 'aria-label': 'smaller' }, '−');
     const max = el('button', { class: 'max', title: 'larger', 'aria-label': 'larger' }, '+');
     const name = title == null ? null : el('span', { class: 'name', ...(nameWhenOpen ? {} : { 'data-c': 'only' }) }, title);

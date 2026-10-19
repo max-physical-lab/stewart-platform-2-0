@@ -15,7 +15,7 @@ export const MAX_OUT = 4;
 
 // ask(q) -> Promise(answer); onAnswer(answer, q, lagMs); onError(e, q); onDrop(q)
 export function makePacer(ask, onAnswer, { now = () => performance.now(), later = setTimeout,
-  onError = () => {}, onDrop = () => {} } = {}) {
+  onError = (..._a) => {}, onDrop = (..._a) => {} } = {}) {
   let want = null, wantAt = 0, sentAt = -Infinity, timer = null, out = 0, seq = 0, shown = 0;
 
   function pump() {

@@ -25,9 +25,9 @@ import { makePlayout } from './playout.js';
 const RETRY_MS = 1000;
 const SILENT_MS = 4000; // frames come at ~60 Hz while the session runs; a rebuild holds them ~1–2 s
 
-export function makeLink({ onHello = () => {}, onFrame = () => {}, onPlan = () => {}, onRanges = () => {},
-  onRefused = () => {}, onError = () => {}, onDown = () => {}, onOpen = () => {}, onWarming = () => {},
-  onThrow = () => {}, onPreview = () => {}, now = () => performance.now() } = {}) {
+export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onPlan = (..._a) => {}, onRanges = (..._a) => {},
+  onRefused = (..._a) => {}, onError = (..._a) => {}, onDown = (..._a) => {}, onOpen = (..._a) => {}, onWarming = (..._a) => {},
+  onThrow = (..._a) => {}, onPreview = (..._a) => {}, now = () => performance.now() } = {}) {
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?progress=1`;
   // heard: the last message; still: no frames due; ever: a line has been up (a failed redial is not "no host")
   let ws = null, up = false, ever = false, ticking = false, heard = 0, still = true;

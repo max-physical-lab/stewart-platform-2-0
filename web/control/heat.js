@@ -12,6 +12,7 @@
 import { ask } from '../inspect.js';
 
 const FADE = 4; // mm: the heat fades out at this clearance (and as deep inside)
+/** @type {[number, string][]} */
 const STOPS = [[-1, '--heat-in'], [0, '--heat-hot'], [1.5, '--heat-warm'], [FADE, '--heat-cool']]; // [signed mm, token]
 const ALPHA = 0.95;
 const XRAY = 0.55; // opacity of the heat seen through the parts
@@ -57,7 +58,8 @@ export function makeHeat(app) {
       c.getRGB(rgb, THREE.SRGBColorSpace);
       css.push(`rgba(${[rgb.r, rgb.g, rgb.b].map((x) => Math.round(255 * x))},${a.toFixed(3)}) ${at(d).toFixed(1)}%`);
     }
-    const ticks = [['inside', 0], ...Array.from({ length: FADE + 1 }, (_, d) => [d === FADE ? `${d} mm` : `${d}`, at(d)])];
+    /** @type {[string, number][]} */
+    const ticks = [['inside', 0], ...Array.from({ length: FADE + 1 }, (_, d) => /** @type {[string, number]} */ ([d === FADE ? `${d} mm` : `${d}`, at(d)]))];
     return { gradient: `linear-gradient(90deg, ${css.join(', ')})`, ticks };
   }
 

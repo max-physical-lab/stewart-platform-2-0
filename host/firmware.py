@@ -220,7 +220,6 @@ class G474(Boot, Reads, Power, Send):
         self.wake = min(wake, self._send_wake())
 
     def _events(self, t: float) -> None:
-        p = self.p
         for b in self.bus or ():
             if t >= b.next:  # (a bus with nothing in by t: its step delivers nothing)
                 b.step(t)

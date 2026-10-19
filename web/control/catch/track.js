@@ -66,7 +66,7 @@ export function makeTracker({ settle_mm, landed_mm, dwell, plate_radius, target 
       sent ??= t;
       if (ball && (ball.gap > ARM || (last && !last.ball))) { t0 = t; return follow(t, ball); }
       if (t - sent > WAIT) clear('ready');
-      return phase === 'ready' ? {} : { t: 0 };
+      return /** @type {string} */ (phase) === 'ready' ? {} : { t: 0 }; // clear() may have set it
     }
     if (phase === 'lost' || phase === 'ready') {
       if (phase === 'lost' && ball && last && !last.ball) clear('ready');

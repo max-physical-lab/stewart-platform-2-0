@@ -39,9 +39,9 @@ const dot = (k) => el('i', { class: 'dot', style: `background: var(--pose-${AXES
 // onSettle(pose) once a slider settles; onAsk(pose, box): the host's ranges are wanted there, within
 // box [lo, hi] (the tracks: no walk past them; answered by ranges(reply));
 // tail: nodes after Home on the last row (Move's speed and Go), after: under it (its lines).
-export function posePanel(desk, { home: start, extent: reach0, host, show = () => {}, timing = {}, onPose = () => {},
+export function posePanel(desk, { home: start, extent: reach0, host, show = (..._a) => {}, timing = {}, onPose = (..._a) => {},
   stream = () => false,
-  onSettle = () => {}, onAsk = () => {}, tail = [], after = [] }) {
+  onSettle = (..._a) => {}, onAsk = (..._a) => {}, tail = [], after = [] }) {
   let home = [...start]; // the host's rest pose
   let extent = reach0.map((v) => [...v]); // the machine's reach per axis [lo, hi], absolute
   const ends = (k) => [Math.ceil((extent[0][k] - home[k]) * 100) / 100, Math.floor((extent[1][k] - home[k]) * 100) / 100];
