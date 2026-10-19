@@ -13,7 +13,7 @@ host's setpoints lead the plan by LAG: the lead with the smallest stroke error
 there (500 mm/s: 3.86 ms 1.13 mm, 5.0 0.56, 5.5 0.31, 5.75 0.37, 6.0 0.49;
 800 mm/s at 5.5: 0.56); 3.86 ms (fit_lag, roll 3° at 4 Hz) was the plant's
 without the USB link and the G474's delivery. The plant does not model
-the drive's limit cycle above the host's cap (host/machine.py RPM_MAX), so strokes past its V(z) are flagged
+the drive's limit cycle above the host's cap (balance/servo.py RPM_MAX), so strokes past its V(z) are flagged
 (`over_cap`) and are not evidence; `on_stop`: the stroke reached the R1 stop.
 
     uv run python -m catching.stroke [-o design/out/catching]

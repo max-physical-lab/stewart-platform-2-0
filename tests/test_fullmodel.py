@@ -32,7 +32,7 @@ def test_the_stiffness_and_the_full_model_are_the_js(js):
     for a, b in zip(each, js["each"]):
         if a:
             assert a["stiffT"] == pytest.approx(b["stiffT"], rel=1e-9) and a["stiffR"] == pytest.approx(b["stiffR"], rel=1e-9)
-    full = full_model(s.meshes, s.catalog, s.rig, servo, POSES[:4])
+    full = full_model(s.meshes, s.catalog, s.rig, servo, POSES[:4], rpm=1500)  # the frozen JS's cap
     for key, v in js["full"].items():
         if key != "home":
             assert np.isclose(full[key], v, rtol=1e-8), (key, full[key], v)
