@@ -1,17 +1,21 @@
-"""Where the repo's numba kernels are cached: one directory per (numba version,
+"""Where the repo's numba kernels are cached: one directory per (toolchain,
 module, closure key) under ROOT_DIR, shared by every checkout on this machine
-(worktrees too). A key is a hash of the module's whole import closure as it is
-on disk (source/jitcache.py key), so the same sources load what any checkout
+(worktrees too). A key is a hash of the sources the module's import closure
+runs (source/jitcache.py key), so the same sources load what any checkout
 compiled, and different ones never share a directory (no index to thrash).
-Stdlib only: tests/conftest.py asks whether the plant's kernels are compiled
-without importing numba (balance/jitcache.py compiled).
+The toolchain: numba, llvmlite, numpy, Python, and every NUMBA_* setting
+(BOUNDSCHECK, OPT, DEBUGINFO… change the code numba generates; a checked
+build must not load an unchecked kernel). Stdlib only: tests/conftest.py asks
+whether the plant's kernels are compiled without importing numba.
 
-SP2_NUMBA_CACHE moves it (default ~/.cache/sp2-numba). Old versions are not
-removed here: `python -m source.jitdir gc [days]` drops the directories not
-used for that many days (default 14)."""
+SP2_NUMBA_CACHE moves it (default ~/.cache/sp2-numba). A load touches its
+index (source/jitcache.py), so `python -m source.jitdir gc [days]` drops what
+no process loaded for that many days (default 14), never anything younger
+than a minute (a directory mid-save)."""
 
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import sys
@@ -20,33 +24,45 @@ from importlib.metadata import version
 from pathlib import Path
 
 ROOT_DIR = Path(os.environ.get("SP2_NUMBA_CACHE") or Path.home() / ".cache" / "sp2-numba")
-NUMBA = version("numba")
+QUIET = ("NUMBA_CACHE_DIR", "NUMBA_DEBUG_CACHE", "NUMBA_NUM_THREADS")  # settings that do not change the code
+
+
+def toolchain() -> str:
+    """The versions and settings a kernel's machine code depends on, as a directory name."""
+    env = sorted((k, v) for k, v in os.environ.items() if k.startswith("NUMBA_") and k not in QUIET)
+    yaml = Path(".numba_config.yaml")  # numba reads it from the working directory too
+    h = hashlib.sha256(repr((env, yaml.read_bytes() if yaml.is_file() else b"")).encode()).hexdigest()[:8]
+    v = sys.version_info
+    return f"numba{version('numba')}-llvmlite{version('llvmlite')}-numpy{version('numpy')}-py{v[0]}{v[1]}-{h}"
+
+
+TOOLCHAIN = toolchain()
 
 
 def kernels(rel: str, key: str) -> Path:
     """The cache directory of the kernels module `rel` (repo-relative) at closure key `key`."""
-    return ROOT_DIR / NUMBA / rel / key[:20]
+    return ROOT_DIR / TOOLCHAIN / rel / key[:20]
 
 
 def stamp(name: str, key: str) -> Path:
     """A marker that something keyed `key` was compiled (balance/jitcache.py's warm)."""
-    return ROOT_DIR / NUMBA / "stamps" / f"{name}-{key[:20]}"
+    return ROOT_DIR / TOOLCHAIN / "stamps" / f"{name}-{key[:20]}"
 
 
 def gc(days: float = 14) -> int:
-    """Drop the key directories and stamps not touched in `days` (numba rewrites an index on every
-    new compile only, so the age is the newest file's). Returns how many went."""
-    cut, gone = time.time() - days * 86400, 0
-    used = lambda p: max(p.stat().st_atime, p.stat().st_mtime)  # noqa: E731
+    """Drop the key directories and stamps no process used in `days`. Returns how many went."""
+    now = time.time()
+    cut, young = now - days * 86400, now - 60
+    newest = lambda d: max([d.stat().st_mtime, *(f.stat().st_mtime for f in d.iterdir())])  # noqa: E731
+    gone = 0
     for s in list(ROOT_DIR.glob("*/stamps/*")):
-        if used(s) < cut:
+        if s.stat().st_mtime < cut:
             s.unlink()
             gone += 1
     leaves = [d for d in ROOT_DIR.glob("*/**/*") if d.is_dir() and d.name != "stamps"
               and not any(c.is_dir() for c in d.iterdir())]  # a module's key directories
     for d in leaves:
-        files = list(d.iterdir())
-        if not files or max(used(f) for f in files) < cut:
+        if newest(d) < min(cut, young):
             shutil.rmtree(d)
             gone += 1
     return gone
