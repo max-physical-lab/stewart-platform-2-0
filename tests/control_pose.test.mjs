@@ -145,18 +145,22 @@ test('a sure target the host refuses after all goes back to the last it closed, 
   assert.match(p.root.textContent, /unreachable: leg 1/);
 });
 
-test('a reconnect forgets the host\'s answers: no answer before it is asked again', async () => {
+test('a reconnect (hello: home, then the mode set again) forgets the host\'s answers', async () => {
   let down = true;
   const { p, ranges, calls } = panel((x) => (x[0] && down ? Promise.reject(new TypeError('Failed to fetch')) : { ok: true, joints: J }));
   await tick();
-  drag(ranges, 0, 3);
+  p.ask();
+  p.ranges(WALLS);
+  drag(ranges, 0, 3); // sure: the target at once; its legs get no answer
   await tick();
-  assert.match(p.root.textContent, /did not answer: Failed to fetch/);
+  assert.deepEqual(p.pose(), [3, 0, 30, 0, 0, 0]);
+  assert.match(p.root.textContent, /did not answer: Failed to fetch · its legs are not drawn/);
   const n = calls.asked.length;
   down = false;
-  p.home(HOME); // hello: the host back
+  p.home(HOME); // hello: the host back …
+  p.redraw(); // … and main.js sets the mode again
   await tick();
-  assert.equal(calls.asked.length, n + 1); // asked anew
+  assert.equal(calls.asked.length, n + 1); // asked anew, once
   assert.deepEqual(p.pose(), [3, 0, 30, 0, 0, 0]);
   assert.ok(calls.shown.at(-1).legs);
   assert.doesNotMatch(p.root.textContent, /did not answer/);

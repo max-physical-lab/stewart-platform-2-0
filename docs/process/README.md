@@ -250,4 +250,4 @@
 | 272 | ![](272-noik-legs-answer.jpg) | 4 s 後主機的答案到：腿換成 yaw 25° 自己的關節，接上頂板；讀值 yaw 25.0——確定的姿態在輸入時就成了目標，不等答案。沒有人為延遲時（measured on oscar, server local）：頂板同一幀，腿的答案 p50 7.4、p90 17.6 ms；felix 經 WiFi 未量測 |
 | 273 | ![](273-noik-unsure-legs-hidden.jpg) | 接著拖 x 到 20（第二軸離開牆的目標，新牆還沒回 → 不確定）：頂板立即跟到 x 20，腿不畫（不拿別的姿態的腿充數），讀值仍 x 0.0：目標等主機答 |
 | 274 | ![](274-noik-unsure-closed.jpg) | 答案閉合：腿出現、目標（讀值）變成 x 20.0 |
-| 275 | ![](275-noik-unreachable.jpg) | 沒有牆（目標在停靠姿態，牆被拒）：x 110、roll 15 閉合，roll 30 被拒，再拖到 33（拖過可達邊界）：ghost 停在目標（讀值 x 110、roll 15.1）帶著它的腿，不在輸入與目標之間閃（lastV：最近的判定不是 ok，不確定的輸入就不搬頂板，直到某個輸入閉合）；提示 unreachable: leg 1 out of reach on the way · the target stays at the last reachable pose |
+| 275 | ![](275-noik-unreachable.jpg) | 沒有牆（目標在停靠姿態，牆被拒）：x 110、roll 15 閉合，roll 30 被拒，再拖到 33（拖過可達邊界）：ghost 停在目標（讀值 x 110、roll 15.1）帶著它的腿，不在輸入與目標之間閃（輸入當下最近的判定不是 ok，不確定的輸入就不搬頂板、提示不閃，直到某個輸入閉合）；提示 unreachable: leg 1 out of reach on the way · the target stays at the last reachable pose |

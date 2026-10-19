@@ -1,0 +1,123 @@
+// The Target's decisions (web/control/target.js) in fixed cases the random
+// orders (control_target.test.mjs) reach rarely: no answer on a sure pose, a
+// replaced question, question()'s tries, back on the closed target, a revert
+// while the input is the host's own, a late refusal of an overtaken input.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { question } from '../web/control/target.js';
+import { J, flush, legsOf, reply, timeout, world } from './control_target_world.mjs';
+
+test('a sure pose that gets no answer leaves no legs up and says so; the next input is asked', async () => {
+  const w = world();
+  w.T.redraw();
+  await flush();
+  reply(w.open()[0]); // home closes
+  await flush();
+  w.advance(40);
+  w.T.input([20, 0, 0, 0, 0, 0], { sure: true });
+  await flush();
+  w.advance(40);
+  await flush();
+  reply(w.open()[0], 'timeout');
+  await flush();
+  assert.equal(w.shown.legs, null);
+  assert.match(w.note, /did not answer: none in 5 s/);
+  w.T.input([21, 0, 0, 0, 0, 0], { sure: true });
+  w.advance(40);
+  await flush();
+  reply(w.open()[0]);
+  await flush();
+  assert.equal(legsOf(w.shown.legs), '21,0');
+  assert.equal(w.note, '');
+});
+
+test('a question replaced before it is asked is asked once the shown pose needs it', async () => {
+  const w = world();
+  w.T.redraw();
+  await flush();
+  w.T.input([10, 0, 0, 0, 0, 0], { sure: true }); // home still in flight: waits
+  w.T.input([60, 0, 0, 0, 0, 0]); // replaces it, unsure
+  reply(w.open()[0]); // home
+  await flush();
+  w.advance(40);
+  await flush();
+  reply(w.open()[0]); // 60: refused (from pose 0: home's answer came after the target passed it, no `from`)
+  await flush();
+  assert.deepEqual(w.shown.plate, [10, 0, 0, 0, 0, 0]); // the target, sure, never asked: asked now
+  w.advance(40);
+  await flush();
+  assert.equal(w.open()[0].body.pose[0], 10);
+  reply(w.open()[0]);
+  await flush();
+  assert.equal(legsOf(w.shown.legs), '10,0');
+});
+
+test('question(): no answer is never a refusal; a refusal stays one when the try from pose 0 gets none', async () => {
+  const from = { pose: [1, 0, 0, 0, 0, 0], joints: J([1, 0]) };
+  const seq = (...xs) => { let i = 0; return () => { const x = xs[i++]; return x instanceof Error ? Promise.reject(x) : Promise.resolve(x); }; };
+  const NO = { ok: false, failed: [2], why: 'w' };
+  assert.deepEqual(await question(seq(timeout()), [5], from), { noAnswer: true, error: 'none in 5 s' });
+  assert.deepEqual(await question(seq(NO, timeout()), [5], from), { refused: true, failed: [2], why: 'w' });
+  assert.deepEqual(await question(seq(NO, { ok: true, joints: 'q' }), [5], from), { ok: true, joints: 'q' });
+  assert.deepEqual(await question(seq(NO), [5], null), { refused: true, failed: [2], why: 'w' });
+});
+
+test('back on the target that closed: its legs at once, nothing asked; the next in-reach input is not held', async () => {
+  const w = world();
+  w.T.redraw();
+  await flush();
+  reply(w.open()[0]); // home closes
+  await flush();
+  w.advance(40);
+  w.T.input([60, 0, 0, 0, 0, 0]); // past the reach
+  await flush();
+  reply(w.open()[0]); // refused from home
+  await flush();
+  reply(w.open()[0]); // and from pose 0
+  await flush();
+  assert.match(w.note, /unreachable/);
+  w.advance(40);
+  w.T.input([0, 0, 0, 0, 0, 0]); // back on the target
+  await flush();
+  assert.equal(w.open().length, 0); // its verdict is known
+  assert.equal(legsOf(w.shown.legs), '0,0');
+  assert.equal(w.note, '');
+  w.T.input([5, 0, 0, 0, 0, 0]); // unsure, in reach: followed at once
+  assert.deepEqual(w.shown.plate, [5, 0, 0, 0, 0, 0]);
+});
+
+test("a target refused while the input is the host's own goes back unsent (adopted)", async () => {
+  const w = world();
+  w.T.redraw();
+  await flush();
+  reply(w.open()[0]); // home closes
+  await flush();
+  w.advance(40);
+  w.T.input([60, 0, 0, 0, 0, 0], { sure: true }); // sure (stale walls): the target at once
+  await flush();
+  w.T.input([10, 0, 0, 0, 0, 0], { adopted: true }); // the host's own target, while [60] is asked
+  reply(w.open()[0], 'wrong'); // [60] refused from home …
+  await flush();
+  reply(w.open()[0], 'wrong'); // … and from pose 0: back to home
+  await flush();
+  assert.deepEqual(w.targets.at(-1), { g: [0, 0, 0, 0, 0, 0], how: { adopted: true, back: true } });
+});
+
+test('a late refusal of an overtaken input does not move the plate off the newer one', async () => {
+  const w = world();
+  w.T.redraw();
+  await flush();
+  reply(w.open()[0]);
+  await flush();
+  w.advance(40);
+  w.T.input([60, 0, 0, 0, 0, 0]);
+  await flush(); // [60] in flight
+  w.T.input([40, 0, 0, 0, 0, 0]); // drawn at once (nothing refused yet)
+  assert.deepEqual(w.shown.plate, [40, 0, 0, 0, 0, 0]);
+  reply(w.open()[0]); // [60] refused from home
+  await flush();
+  reply(w.open()[0]); // and from pose 0
+  await flush();
+  assert.deepEqual(w.shown.plate, [40, 0, 0, 0, 0, 0]); // still the newer input
+  assert.equal(w.note, ''); // [60]'s verdict is not the latest input's
+});
