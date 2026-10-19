@@ -66,7 +66,7 @@ def test_the_host_ticks_while_a_way_out_is_certified_then_the_move_runs_home(col
     rest, t0 = s.host.setpoint.copy(), s.plant.t
     s.command({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=4)
     f = _run(s, 0.2)
-    assert s.certifier.busy and f["host"]["certifying"] == {"move": s.plant.home.tolist()}  # no stage yet
+    assert s.certifier.busy and f["host"]["certifying"] == {"move": s.plant.home.tolist(), "stage": "paused"}  # not started
     assert s.plant.t > t0 + 0.19 and f["host"]["t"] > t0 + 0.19  # simulated, and the host ticked
     assert np.array_equal(s.host.setpoint, rest) and f["host"]["mode"] == "move" and f["host"]["move"] is None
     gate.set()
@@ -147,3 +147,25 @@ def test_a_paused_session_parks_its_walk_in_the_worker(rig_json):
     assert not g.is_set()
     s.stop()  # a stopping session opens it for good: whatever waits sees it
     assert g.is_set()
+
+
+def test_a_walk_not_started_says_what_it_waits_for_and_a_cancelled_one_never_starts(rig_json):
+    """Not "starting" for minutes: the worker's build, a pause or the call before it (host/worker.py
+    waiting); a call cancelled while it waited is skipped, not walked."""
+    s = Live(rig_json, lambda m: None, seed=0, background=True)
+    w = s.certifier.worker
+    t0 = time.time()
+    while not w.ready:
+        assert time.time() - t0 < 120, "the worker never built"
+        time.sleep(0.05)
+    w.gate.clear()
+    try:
+        f = w.call("move", s.plant.home, s.plant.home)
+        assert w.waiting(f) == "paused"
+        w.cancel(f)
+    finally:
+        w.gate.set()
+    with pytest.raises(ValueError, match="cancelled before it started"):
+        f.result(timeout=60)
+    assert w.waiting(f) is None
+    s.stop()

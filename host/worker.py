@@ -25,7 +25,11 @@ thread, `progress` must be quick). A child that died fails its pending calls
 and the next call starts a new one (its build costs seconds again). `gate`
 (an Event, set: open) holds the child before each call and, closed mid-call,
 at the call's next `cancelled()`: a paused session's walk costs no CPU until
-it is opened (tests hold calls with it too).
+it is opened (tests hold calls with it too). Until a call starts, `waiting(f)`
+says what it waits for: the child's build (at the default QoS class: a cold
+deploy compiles the space's kernels, at utility on a loaded felix that took
+minutes; its calls run at `qos`), a pause, or the call before it (a cancelled
+one stops at its next sample; a call cancelled before it starts is skipped).
 """
 
 from __future__ import annotations
@@ -52,9 +56,20 @@ class Worker:
         self.proc = None
         self._start()
 
+    def waiting(self, f: Future) -> str | None:
+        """Why call `f` has not started (None: it has, or is done)."""
+        if f.done() or self.running == f.id:
+            return None
+        if not self.ready:
+            return "the worker is building (its collider, the space's kernels)"
+        if not self.gate.is_set():
+            return "paused"
+        return "after the call before it" if self.running is not None else "queued"
+
     def _start(self) -> None:
         self.conn, child = self.ctx.Pipe()
         self.cancelled = self.ctx.Value("q", 0)  # the id of the call cancelled last
+        self.ready, self.running = False, None  # the child built; the call it runs (its id)
         self.proc = self.ctx.Process(target=_serve, args=(child, self.factory, self.args, self.cancelled, self.gate, self.qos),
                                      name=f"worker {self.factory}", daemon=True)
         self.proc.start()
@@ -87,10 +102,18 @@ class Worker:
                 kind, i, value = conn.recv()
             except (EOFError, OSError):
                 break
+            if kind == "ready":
+                self.ready = True
+                continue
+            if kind == "start":
+                self.running = i
+                continue
             with self.lock:
                 f, progress = self.calls.get(i, (None, None))
                 if kind != "progress":
                     self.calls.pop(i, None)
+                    if self.running == i:
+                        self.running = None
             if f is None:
                 continue
             if kind == "progress":
@@ -150,18 +173,23 @@ def _qos(cls: int) -> None:
 
 
 def _serve(conn, factory: str, args, cancelled, gate, qos: int) -> None:
-    _qos(qos)
     module, name = factory.split(":")
     try:
-        state = getattr(importlib.import_module(module), name)(*args)
+        state = getattr(importlib.import_module(module), name)(*args)  # at the default class: someone may wait
     except Exception:  # noqa: BLE001 — every call is told why there is no worker
         why = traceback.format_exc(limit=3)
         while (msg := _recv(conn)) is not None:
             conn.send(("failed", msg[0], f"the worker did not start: {why}"))
         return
+    _qos(qos)
+    conn.send(("ready", 0, None))
     while (msg := _recv(conn)) is not None:
         i, method, a = msg
         gate.wait()
+        if cancelled.value >= i:  # cancelled while it waited: not started at all
+            conn.send(("refused", i, "cancelled before it started"))
+            continue
+        conn.send(("start", i, None))
         call = _Call(conn, i, cancelled, gate)
         try:
             conn.send(("ok", i, getattr(state, method)(call, *a)))

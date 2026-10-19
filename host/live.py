@@ -46,7 +46,7 @@ from . import certify, clock, commands, report, world
 from .gate import Gate, admit
 from .runner import Runner
 from .usb import Link
-from .safety import BetweenWalls, Safety
+from .safety import Safety
 
 RATE = 800.0  # Hz, host ticks
 MODES = ("idle", "stream", "move", "script", "balance")
@@ -189,8 +189,6 @@ class Live:
         if mode == "stream":
             try:
                 self.safety.start(commands.rest(self))  # where the host comes to rest (a stream's filter: its target)
-            except BetweenWalls:  # in the space, past the fast wall: a move inward, not a way out home
-                raise
             except ValueError:  # motion's plan and filter advance only while it is the host's mode
                 if h.mode is self.motion and (self.motion.plan is not None or self.motion.filter.moving()):
                     raise ValueError("still moving outside the motion space: Stream once it has settled") from None
