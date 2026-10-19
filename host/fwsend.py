@@ -40,7 +40,7 @@ from balance.drive import REPLY_PROC, TICK as DRIVE_TICK
 from balance.servo import RPM
 
 from .fwkernel import Kernel
-from .fwplay import REPLY_C, Playout, Tick
+from .fwplay import REPLY_C, Playout, TickBank
 from .fwslots import AIM, F5_TX, Slots
 
 TICK = 1 / 800  # s, the F5 timer (G474 clock)
@@ -72,7 +72,8 @@ class Send(Slots, Kernel):
         self.tim_period, self.tim_next = tim[0], self.p.t + tim[1]
         self.f5_t = self.p.t
         self.play = Playout(self.PL)
-        self.ticks = [Tick(DRIVE_TICK * self.g) for _ in range(n)]  # each drive's, G474 clock
+        self.tickbank = TickBank(n, DRIVE_TICK * self.g)  # each drive's tick, G474 clock (balance/tickfit.py)
+        self.ticks = self.tickbank.views
         self.read_slot = np.full(n, math.inf)  # G474 s: the gap tick a read was asked for
         self.acq_t = np.full(n, -math.inf)  # plant s of its last read in its partner's gap (acquiring)
         self.acq_hold = np.zeros(n, bool)  # its timer F5s held: a read in its partner's gap comes
