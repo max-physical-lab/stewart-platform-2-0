@@ -4,7 +4,7 @@
 class Node {
   constructor(tag) {
     Object.assign(this, { tagName: tag.toUpperCase(), children: [], attrs: {}, listeners: {}, className: '', value: '',
-      title: '', hidden: false, _text: '' });
+      title: '', hidden: false, _text: '', dataset: {} });
     this.style = { setProperty(k, v) { this[k] = v; }, removeProperty(k) { delete this[k]; } }; // custom properties too
   }
   setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'value') this.value = String(v); if (k === 'hidden') this.hidden = true; }

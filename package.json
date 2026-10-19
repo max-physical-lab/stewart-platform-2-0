@@ -7,8 +7,9 @@
     "assets": "npm run build && npm run servo && npm run space && npm run delivery",
     "servo": "uv run python -m mech.servo_fit",
     "delivery": "uv run python -m host.delivery",
-    "test": "uv run pytest -q -n auto --dist worksteal && node --test --test-concurrency=$(uv run python -m space.cores) tests/*.test.mjs",
+    "test": "uv run pytest -q -m '' -n auto --dist worksteal && node --test --test-concurrency=$(uv run python -m space.cores) tests/*.test.mjs",
     "test:felix": "sh tools/felix-test.sh",
+    "test:changed": "sh tools/test-changed.sh",
     "serve": "uv run python -m host.server",
     "limits": "uv run python -m space limits",
     "clearance": "uv run python -m space clearance",
@@ -18,9 +19,13 @@
     "study": "uv run python -m design.study",
     "mech": "uv run python -m mech.mech",
     "sim": "uv run python -m mech.sim",
-    "battery": "uv run python -m host.battery"
+    "battery": "uv run python -m host.battery",
+    "lint": "sh tools/lint.sh",
+    "lint:all": "sh tools/lint.sh --all"
   },
   "devDependencies": {
-    "three": "0.160.0"
+    "@types/three": "0.160.0",
+    "three": "0.160.0",
+    "typescript": "5.6.3"
   }
 }

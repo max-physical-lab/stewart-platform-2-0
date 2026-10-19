@@ -64,7 +64,3 @@ export function bolted(rig, pose) {
   const Tp = poseT(pose, rig.platform.center);
   return { plate: compose(Tp, T(rig.platform.home)), mounts: rig.legs.map((g) => compose(Tp, T(g.mount))) };
 }
-
-// The CAD file as-is: every part where it was modeled (mounts unbolted).
-export const cadState = (rig) => state(rig, T_ID, rig.legs.map(() => rig.bodies.map(() => T_ID)),
-  rig.legs.map(() => rig.chain.map(() => 0)));

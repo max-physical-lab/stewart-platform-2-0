@@ -46,7 +46,7 @@ def labeled(d, prefix):
     """依 label 前綴取出指令，附上「到下一個指令為止」的時間窗。"""
     cmds = d["cmds"]
     out = []
-    for i, (t, h, lbl) in enumerate(cmds):
+    for i, (t, _h, lbl) in enumerate(cmds):
         if lbl.startswith(prefix):
             t_next = cmds[i + 1][0] if i + 1 < len(cmds) else d["t"][-1] + 1e-3
             out.append((t, t_next, lbl.split(":")))
@@ -58,7 +58,7 @@ def m_latency(d):
     sends = d["sends"]
     frames = d["frames"]
     res, j = {}, 0
-    for t, h, lbl in sends:
+    for t, h, _lbl in sends:
         h = h.upper()  # 送出幀是小寫 hex、收到的是大寫
         code = h[:2] if h[:2] != "00" else h[2:4]
         while j < len(frames) and frames[j][0] < t:
@@ -134,7 +134,7 @@ def m_steps(d):
 
 def m_repeat(d):
     by = {}
-    for t1, t2, f in labeled(d, "rep:go:"):
+    for _t1, t2, f in labeled(d, "rep:go:"):
         tt, pp = window(d, t2 - 0.12, t2 - 0.02)
         if len(pp):
             by.setdefault(f[2], {}).setdefault(f[3], []).append(pp.mean() - float(f[-1]))
@@ -153,7 +153,7 @@ def m_repeat(d):
 
 def m_speed(d, hold_tail: float = 0.4):
     rows = []
-    for t1, t2, f in labeled(d, "spd:"):
+    for _t1, t2, f in labeled(d, "spd:"):
         cmd = int(f[1])
         tt, pp = window(d, t2 - hold_tail, t2)
         if len(tt) < 20:
@@ -230,7 +230,7 @@ def sine_fit(t, y, f):
 def m_track(d):
     rows = []
     groups = {}
-    for t, h, lbl in d["cmds"]:
+    for t, _h, lbl in d["cmds"]:
         f = lbl.split(":")
         if f[0] == "trk" and f[3] != "end":
             groups.setdefault((float(f[1]), float(f[2])), []).append((t, float(f[4])))

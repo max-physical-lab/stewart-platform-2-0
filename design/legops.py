@@ -130,7 +130,7 @@ def stretch(s0, body: str, delta: float):
             s.meshes[pid] = Mesh(f32(m.V + np.where((x > cut)[:, None], dl, 0.0)), m.F)
 
         def state(b):
-            st = [status.get(pid, "fixed") for pid in g["bodies"][b]]
+            st = [status.get(pid, "fixed") for pid in g["bodies"][b]]  # noqa: B023 (called within this iteration)
             if not st:
                 return "fixed"
             return st[0] if all(y == st[0] for y in st) and st[0] != "stretched" else "mixed"

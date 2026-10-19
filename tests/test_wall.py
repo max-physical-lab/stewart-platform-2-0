@@ -53,7 +53,7 @@ def test_the_fast_walk_stops_at_or_before_the_mesh_wall_never_in_contact(space, 
 
 def test_poses_around_the_fast_wall_it_passes_the_meshes_pass(space, stops):
     rng = np.random.default_rng(3)
-    for to, f, _ in stops:
+    for _to, f, _ in stops:
         for _ in range(6):  # the boundary's neighbourhood, both sides
             x = f.pose + rng.normal(0, 1, 6) * np.r_[0.6, 0.6, 0.6, 0.6 / RHO, 0.6 / RHO, 0.6 / RHO]
             w = _walk(space, x, FAST)
@@ -63,7 +63,7 @@ def test_poses_around_the_fast_wall_it_passes_the_meshes_pass(space, stops):
 
 def test_a_fast_verdict_is_the_poses_alone(space, stops):
     fresh = Space()  # same engine, a platform that walked nowhere
-    for to, f, _ in stops:
+    for _to, f, _ in stops:
         for u in (0.999, 1.0, 1.001):
             x = HOME + u * (f.pose - HOME)
             a = _walk(space, x, FAST).stop is None

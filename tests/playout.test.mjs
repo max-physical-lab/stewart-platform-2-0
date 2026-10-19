@@ -45,3 +45,28 @@ test('frames without w (an older host) and a full queue are handed on at once', 
   for (let i = 0; i < 200; i++) p.push({ w: -1e3 + i, i }); // far in the future of a frozen clock
   assert.ok(p.held() <= 120 && got.length > 1);
 });
+
+test('after(fn): at once when nothing is held, else behind the frames pushed before it and ahead of the ones after', () => {
+  let t = 0;
+  const got = [];
+  const p = makePlayout((f) => got.push(f.i), () => t);
+  p.after(() => got.push('none held'));
+  assert.deepEqual(got, ['none held']);
+  got.length = 0;
+  for (let i = 0; i < 100; i++) p.push({ w: i / 60, i }); // a burst: the last ones are due only after the delay
+  p.tick();
+  const shown = got.length;
+  assert.ok(shown > 0 && shown < 100, `${shown} shown`);
+  p.after(() => got.push('refused'));
+  p.push({ w: 100 / 60, i: 100 });
+  p.tick();
+  assert.ok(!got.includes('refused'), 'not before the frame held ahead of it');
+  t = 10; // later: everything is due
+  p.tick();
+  assert.deepEqual(got.slice(shown), [...Array(100 - shown).keys()].map((k) => shown + k).concat(['refused', 100]));
+  p.after(() => got.push('flushed'));
+  p.push({ w: 1e3, i: 101 }); // held again
+  p.after(() => got.push('late'));
+  p.flush();
+  assert.deepEqual(got.slice(-3), ['flushed', 101, 'late']);
+});

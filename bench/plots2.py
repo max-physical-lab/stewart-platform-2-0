@@ -42,7 +42,7 @@ def f_speed_trace(docs, out):
         return
     fig, ax = fig_ax()
     for v, c in zip((1500, 2000, 3000), viridis(3)):
-        for t1, t2, f in labeled(d, "spd:"):
+        for _t1, t2, f in labeled(d, "spd:"):
             if int(f[1]) == v:
                 tt, pp = window(d, t2 - 0.2, t2)
                 n = np.diff(pp) / np.diff(tt) / CPR * 60
@@ -152,7 +152,7 @@ def f_latency(docs, out):
         return
     fr = d["frames"]
     data, j = {}, 0
-    for t, h, lbl in d["sends"]:
+    for t, h, _lbl in d["sends"]:
         h = h.upper()
         code = h[:2] if h[:2] != "00" else h[2:4]
         while j < len(fr) and fr[j][0] < t:
