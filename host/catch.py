@@ -36,6 +36,7 @@ import numpy as np
 
 from balance.ball import Ball
 from balance.camera import Camera
+from catching.machine import fresh, z_range
 from catching.oracle import SETTLED_HOP, STILL
 from catching.plan import flight, path_until, replan
 from catching.stroke import LAG
@@ -77,6 +78,11 @@ class Catch:
         """`approach` (plan, t0): a planned move to the base first (host/plan.py; the live
         session's certified way home), from host time t0; the wait starts where it ends."""
         self.ball, self.cam, self.balance, self.spec, self.approach = ball, cam, balance, spec, approach
+        fresh()  # the planner's tables of the assets as they are now (catching/machine.py)
+        lo, hi = z_range()
+        if not lo <= spec.z_wait <= hi:
+            raise ValueError(f"Catch waits at z {spec.z_wait}: outside the plans' range [{lo:.2f}, {hi:.2f}] mm "
+                             f"(motion_space.json home.heave)")
         self.base = np.asarray(balance.base, float)
         self.z_off = cam.center[2] + cam.plate_top  # world z of the plate top at pose z 0, level
         self.r = ball.radius * 1e3
@@ -107,6 +113,11 @@ class Catch:
         full = getattr(getattr(self.balance.policy, "spec", None), "tilt_max", np.inf)
         f = np.clip(1 - (self.base[2] - z - GLIDE_NEAR) / GLIDE_RAMP, 0.0, 1.0)
         return float(self.spec.glide_tilt + f * (full - self.spec.glide_tilt))
+
+    def tilt_cap(self, full: float) -> float:
+        """deg: the tilt limit in force (the pages' Ball panel): `full` until the hand-off, then the glide's
+        cap at the base's z now (pose: glide_tilt below home, back to full near it)."""
+        return full if self.handed is None else min(full, self._glide_cap(float(self.balance.base[2])))
 
     def _resting(self, t: float) -> bool:
         """The plan is still at t and ends still (the dock's ease ends in a cruise at rest)."""

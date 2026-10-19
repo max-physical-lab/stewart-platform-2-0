@@ -70,7 +70,7 @@
 | 上限處的轉矩餘量（24 V dq 模型 ÷ home 重力折到馬達端 0.0112 N·m） | 1500 RPM：0.177 N·m（15.8×）；2500：0.106（9.5×）；3000：0.089（7.9×） | `balance/motor_dq.py` |
 | 規劃加速度 A_PLAN | 30 m/s²：V(z) 內 500 mm/s 衝程追蹤誤差 0.23 mm | `stroke.json`（超過 V(z) 的列標 `over_cap`，不算證據） |
 | 驅動飽和（cruise 中 load ≥ 0.999 的比例） | 300 mm/s：4.5 %；500：37 %（650 以上超過 V(z)，不算） | F5 acc=0、800 Hz 串流 → 速度參考每 tick 跳一階 |
-| 最低 z | R1 擋在 z −20.3（放開測試 −20.32，見 process 178）；規劃用 Z_MIN −15 | `oracle.Z_MIN` |
+| z 範圍 | 中心線（x = y = 0、水平）在動作空間內含操作誤差 1.5 mm 的區間 [−18.63, 87.13]（下：L0 R1 極限；上：L0×L1 rod_yoke 間隙；`npm run space` 的 `catching/heave.py` 寫進 `motion_space.json` home.heave）；規劃用它再各內縮追隨誤差 0.4 mm：[−18.23, 86.73]，`_meet`／`within` 上下界都檢查（舊：手抄 Z_MIN −15、上界取 6-D extents 的 z 投影 91.9 —— 那點帶 yaw −5.7°，計畫曾升到 89.99，A56） | `machine.z_range`、`machine.heave` |
 | 傾斜速率（home，繞 pose 原點） | pitch 416 °/s、roll 392 °/s；繞球心 415–440 °/s | `speed_cap` |
 | 水平速度上限（home，最差方向） | 1065 mm/s；認證衝程（含誤差球）x -44/+45、y -35/+81、z -49/+59 mm | `tilt.json` authority |
 
@@ -191,7 +191,7 @@
 | 層 | 做什麼 | 現成程式／Part B 位置 |
 |---|---|---|
 | 飛行估測 | 每軸含阻力的 EKF/UKF。量測 = 板下相機的質心 (u, v) + 影像球徑 d（給深度）；狀態 p、v、阻力尺度 s；延遲幀倒回曝光時刻（同 `balance/estimator.py`）。放手前（手上、發射器裡）就開始估：低落高的 commit 時刻在放手之前（§2.4） | `catching/flight.py`（模型）、`observe.py`（CRB = 估測器的下界）；Part B：`host/flight.py`（§3.2） |
-| 事件規劃 | 每段飛行一次：dock（零撞擊）> touch（V(z) 允許的最快 u 往下帶走能量，one-step lookahead）> hold（停下讓它彈）；傾斜 touch 用 2-D 鏡像律消水平速度。全是閉式 quintic + 批次可行性檢查（`within`：z ≥ Z_MIN、\|v\| ≤ V(z)、\|a\| ≤ A_PLAN） | `catching/traj.py` `meet()`、`oracle.py`；Part B：`catching/plan.py`（快速版）＋ `host/catch.py` Catch 模式 |
+| 事件規劃 | 每段飛行一次：dock（零撞擊）> touch（V(z) 允許的最快 u 往下帶走能量，one-step lookahead）> hold（停下讓它彈）；傾斜 touch 用 2-D 鏡像律消水平速度。全是閉式 quintic + 批次可行性檢查（`within`：z 在 `machine.z_range`、\|v\| ≤ V(z)、\|a\| ≤ A_PLAN） | `catching/traj.py` `meet()`、`oracle.py`；Part B：`catching/plan.py`（快速版）＋ `host/catch.py` Catch 模式 |
 | 接觸律 | dock：位置、速度、加速度（−g）同時匹配，之後 ≤ 2g 減速到靜止。**不是阻抗控制**：F5 位置模式、沒有力感測，柔順只能在軌跡層做（dock = 預先規劃的導納）。dock 速度壓低（≲ 500 mm/s；`V_DOCK` 300 是偏好值）是目前最有效的平順化手段（§2.2 殘差） | `oracle.ease`、`PICK` |
 | 交接 | 球坐穩（估測器：反彈 < 60 mm/s 即留在板上，且計畫靜止 50 ms）→ 以估測器的位置／速度初始化 Balance，基準姿態 quintic 滑回 home | `host/catch.py`（§3.2） |
 | 殘差 RL | 動作 = 事件層參數的修正（touch 的 u、傾角、dock 時刻，每段飛行 1 次決策）或 800 Hz 姿態殘差；觀測 = 估測器狀態 + 平台狀態；隨機化 e、μ、Cd、延遲 10–40 ms、像素雜訊、J0、水平誤差 | Part B 之後 |
