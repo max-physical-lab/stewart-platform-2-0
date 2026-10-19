@@ -55,7 +55,7 @@ WARMUP = 0.3  # s at the wait pose before the release
 DURATION = 2.5  # s after it
 
 
-def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = CameraSpec(),
+def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
         spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
         level=(0.0, 0.0), duration: float = DURATION) -> tuple[dict, dict]:
     p, runner, catch, control = setup(ball, truth, camera, spec, flight, seed, level)
@@ -75,7 +75,7 @@ def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: Camer
                                                                        "t0": t0}
 
 
-def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = CameraSpec(),
+def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
           spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
           level=(0.0, 0.0)) -> tuple[Plant, Runner, Catch, ControlSpec]:
     """The plant (its ball `truth`), and its host in Catch mode on the plant's clock."""

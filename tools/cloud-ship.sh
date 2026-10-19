@@ -9,13 +9,14 @@ scp_() { scp -q -i "$CLOUD_KEY_FILE" -o StrictHostKeyChecking=no -o UserKnownHos
 # shims and lane.sh, says whether it has the commit and the build products; the missing ones
 # (a git bundle of only what the box lacks: the box's tips this checkout has are its
 # prerequisites; the build products as a tar, when their hash is new); the worktree (prep).
-# The hash is paths + sizes + mtimes of the build products (hashing 100 MB of content cost seconds a job).
+# The hash is the build products' content (0.6 s for 150 MB): a mtime key re-shipped all of it
+# (~5 min) for every worktree that copied the assets in with `cp -R`.
 cloud_ship() {
   local ref=$1 id=$2 ex=() sha reply names ah=none
   tmpref=refs/sp2-cloud/$$
   git update-ref "$tmpref" "$ref" || return 1
   names=$(cd "$top" && ls -d web/assets cad/out 2>/dev/null | tr '\n' ' ')  # none: a fresh worktree has no build products
-  [ -z "$names" ] || ah=$(cd "$top" && find $names -type f -print0 | LC_ALL=C sort -z | xargs -0 stat -f '%N %z %m' | shasum -a 256 | cut -c1-16)
+  [ -z "$names" ] || ah=$(cd "$top" && find $names -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256 | cut -c1-16)
   # shims and lane.sh are replaced only when they differ (a job running beside this one keeps its files), by
   # rename: shims is a symlink to shims.d/<id>, swapped by one rename (mv -T), so PATH never sees it missing
   # (a box from before this still has a real dir: moved aside once)
@@ -39,7 +40,7 @@ cloud_ship() {
   case $reply in
     *NEED-ASSETS*)
       echo "$tool: build products $ah: $(cd "$top" && du -shc $names | tail -1 | cut -f1)" >&2
-      COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - $names | ssh_ "$box" "rm -rf assets/$ah.new; mkdir -p assets/$ah.new && tar -C assets/$ah.new -xf - && mv assets/$ah.new assets/$ah" || return 1 ;;
+      COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - $names | ssh_ "$box" "rm -rf assets/$ah.new.$id; mkdir -p assets/$ah.new.$id && tar -C assets/$ah.new.$id -xf - && { mv -T assets/$ah.new.$id assets/$ah 2>/dev/null || rm -rf assets/$ah.new.$id; }" || return 1 ;;  # own staging dir: jobs with the same content hash ship at once
   esac
   jobid=$id
   ssh_ "$box" "sh -s -- prep $id $(git rev-parse "$ref") $ah" < "$here/cloud-job.sh"

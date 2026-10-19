@@ -20,6 +20,18 @@ the geom poses MuJoCo last computed) is at least d − Σ(D_g1 + D_g2) apart
 at every later configuration the sum covers (Δq: qpos now less qpos at the
 last step: whatever moved it, the integrator or Python).
 
+A pair's own frame. A joint above both geoms (a leg's crank, yoke and rod
+joints for its rod yoke and its mount) moves the two together, rigidly: it
+cannot change their distance. In the frame of the deepest body the two
+chains share, the pair's poses are functions of the joints below it alone,
+and the argument above holds there with the chains cut at that body: a pair
+falls by at most the sum over the joints the two do not share (`items`: a
+geom with its chain cut, one per cut a pair needs). Its renewal from the
+poses reads the one geom's pose in the other's frame, R1ᵀ(x2 − x1), R1ᵀR2
+(`_moved_rel`), for the same reason. The twelve rod yoke / mount pairs, 3.8 mm
+apart, were otherwise open whenever the cranks swung (a ball's impact, a
+heave): their bound carried the crank's turn twice.
+
 The gate. While that lower bound exceeds the pair's margin + gap + SLACK
 (the distance's tolerance), the pair's margin is set to −(rbound1 + rbound2):
 MuJoCo's own bounding-sphere filter, distance² > (rbound1 + rbound2 +
@@ -100,21 +112,34 @@ class Gate:
         self.m, self.d = m, d
         np_ = m.npair
         g1, g2 = m.pair_geom1.astype(np.int64), m.pair_geom2.astype(np.int64)
-        geoms = sorted(set(g1.tolist()) | set(g2.tolist()))
-        slot = {g: k for k, g in enumerate(geoms)}
-        rows, cols, vals = [], [], []  # D_g = Σ R_jg · turn_j + Σ shift_j (a slide's turn is 0, its shift Δq)
+        chain = {g: _joints(m, int(m.geom_bodyid[g])) for g in set(g1.tolist()) | set(g2.tolist())}
+        self.items = [(g, 0) for g in sorted(chain)]  # (geom, cut): its chain below its first `cut` joints
+        slot = {it: k for k, it in enumerate(self.items)}  # the whole chains first, one per geom, in geom order
+
+        def item(g: int, cut: int) -> int:
+            if (g, cut) not in slot:
+                slot[g, cut] = len(self.items)
+                self.items.append((g, cut))
+            return slot[g, cut]
+        p1, p2, frame = [], [], []
+        for a, b in zip(g1.tolist(), g2.tolist()):
+            cut = next((i for i, (x, y) in enumerate(zip(chain[a], chain[b])) if x != y),
+                       min(len(chain[a]), len(chain[b])))  # the joints above both: the shared prefix
+            p1.append(item(a, cut)), p2.append(item(b, cut))
+            # 0: world poses; 1: geom 2's pose in geom 1's frame; 2: the other way (the smaller bounding radius turns)
+            frame.append(0 if cut == 0 else 1 if m.geom_rbound[b] <= m.geom_rbound[a] else 2)
+        rows, cols, vals = [], [], []  # D_k = Σ R_jg · turn_j + Σ shift_j (a slide's turn is 0, its shift Δq)
         d0 = mujoco.MjData(m)
         mujoco.mj_kinematics(m, d0)  # the reaches' configuration (any one: qpos0)
-        for k, g in enumerate(geoms):
-            for j in _joints(m, int(m.geom_bodyid[g])):
+        for k, (g, cut) in enumerate(self.items):
+            for j in chain[g][cut:]:
                 rows.append(k), cols.append(j), vals.append(reach(m, d0, j, g))
         order = np.argsort(rows, kind="stable")
-        self.gr = np.searchsorted(np.array(rows)[order], np.arange(len(geoms) + 1)).astype(np.int64)
+        self.gr = np.searchsorted(np.array(rows)[order], np.arange(len(self.items) + 1)).astype(np.int64)
         self.gj, self.gv = np.array(cols, np.int64)[order], np.array(vals)[order]
-        self.geom = np.array(geoms, np.int64)
-        self.p1 = np.array([slot[g] for g in g1.tolist()], np.int64)
-        self.p2 = np.array([slot[g] for g in g2.tolist()], np.int64)
-        self.pg = np.stack([g1, g2], 1)
+        self.geom = np.array([g for g, _ in self.items], np.int64)
+        self.p1, self.p2 = np.array(p1, np.int64), np.array(p2, np.int64)
+        self.pg = np.stack([g1, g2, np.array(frame, np.int64)], 1)
         self.margin0 = m.pair_margin.copy()
         self.thr = m.pair_margin + m.pair_gap + SLACK
         self.shut = -(m.geom_rbound[g1] + m.geom_rbound[g2])  # the sphere filter's bound 0: dropped
@@ -128,7 +153,7 @@ class Gate:
         self.qprev = d.qpos.copy()
         self.dist, self.acc = np.zeros((np_, 25)), np.zeros(np_)  # dist: the distance, then the poses it was measured on
         self.gated, self.due = np.zeros(np_, np.int64), np.zeros(np_, np.int64)  # due: step an open pair is measured
-        self.turn, self.shift, self.D = np.zeros(m.njnt), np.zeros(m.njnt), np.zeros(len(geoms))
+        self.turn, self.shift, self.D = np.zeros(m.njnt), np.zeros(m.njnt), np.zeros(len(self.items))
         self.stats = np.zeros(4, np.int64)  # steps, measurements, pair-steps gated, bounds renewed from the poses
 
     def arrays(self) -> tuple:
@@ -145,7 +170,7 @@ class Gate:
         """arrays() of no pairs (a kernel without a gate still takes them)."""
         f, i = np.zeros(0), np.zeros(0, np.int64)
         geoms = (i, np.zeros((0, 3)), np.zeros((0, 9)), f)
-        return (f, f, f, f, i, i, np.zeros((0, 2), np.int64), geoms, np.zeros(1, np.int64), i, f, i, i, f,
+        return (f, f, f, f, i, i, np.zeros((0, 3), np.int64), geoms, np.zeros(1, np.int64), i, f, i, i, f,
                 np.zeros((0, 25)), f, i, i, f, f, f, np.zeros(4, np.int64))
 
     def open_all(self) -> None:
@@ -169,6 +194,32 @@ def _moved(gx, gR, rb, g, dist, p, o):
         e = gR[g, i] - dist[p, o + 3 + i]
         r += e * e
     return (math.sqrt(c) + rb[g] * math.sqrt(0.5 * r)) * (1 + 1e-9) + 1e-12
+
+
+@numba.njit(inline="always")
+def _rel(gx, gR, a, b, i):
+    """Entry i of geom b's pose in geom a's frame: i < 3 its centre R_aᵀ(x_b − x_a), else R_aᵀR_b's
+    entry i − 3 (row-major; xmat rows: R[k, i] = gR[3k + i])."""
+    if i < 3:
+        return (gR[a, i] * (gx[b, 0] - gx[a, 0]) + gR[a, 3 + i] * (gx[b, 1] - gx[a, 1])
+                + gR[a, 6 + i] * (gx[b, 2] - gx[a, 2]))
+    r, c = (i - 3) // 3, (i - 3) % 3
+    return gR[a, r] * gR[b, c] + gR[a, 3 + r] * gR[b, 3 + c] + gR[a, 6 + r] * gR[b, 6 + c]
+
+
+@numba.njit(inline="always")
+def _moved_rel(gx, gR, rb, a, b, dist, p):
+    """The farthest a point of geom b has moved in geom a's frame (a fixed in it: their distance falls by
+    at most this) from the relative pose in dist[p, 1:13] to the one in gx, gR: `_moved` of that pose."""
+    c = 0.0
+    r = 0.0
+    for i in range(12):
+        e = _rel(gx, gR, a, b, i) - dist[p, 1 + i]
+        if i < 3:
+            c += e * e
+        else:
+            r += e * e
+    return (math.sqrt(c) + rb[b] * math.sqrt(0.5 * r)) * (1 + 1e-9) + 1e-12
 
 
 @numba.njit(cache=True)
@@ -211,12 +262,16 @@ def update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geoms, gr, gj,
     for p in range(margin.shape[0]):
         step = D[p1[p]] + D[p2[p]]
         acc[p] += step
-        g1, g2 = pg[p, 0], pg[p, 1]
+        g1, g2, f = pg[p, 0], pg[p, 1], pg[p, 2]
+        ga, gb = (g1, g2) if f == 1 else (g2, g1)  # a pair's own frame: geom gb's pose in geom ga's
         if gated[p]:
             if dist[p, 0] - acc[p] > thr[p]:
                 stats[2] += 1
                 continue
-            a = _moved(gx, gR, rb, g1, dist, p, 1) + _moved(gx, gR, rb, g2, dist, p, 13) + step
+            if f:
+                a = _moved_rel(gx, gR, rb, ga, gb, dist, p) + step
+            else:
+                a = _moved(gx, gR, rb, g1, dist, p, 1) + _moved(gx, gR, rb, g2, dist, p, 13) + step
             if dist[p, 0] - a > thr[p]:  # the geoms' own motion: the bound path length lost (an oscillation)
                 acc[p] = a
                 stats[2] += 1
@@ -225,10 +280,14 @@ def update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geoms, gr, gj,
         elif s < due[p]:
             continue
         dist[p, 0] = _mj_geomDistance(m, d, g1, g2, DMAX, 0)
-        for i in range(3):
-            dist[p, 1 + i], dist[p, 13 + i] = gx[g1, i], gx[g2, i]
-        for i in range(9):
-            dist[p, 4 + i], dist[p, 16 + i] = gR[g1, i], gR[g2, i]
+        if f:
+            for i in range(12):
+                dist[p, 1 + i] = _rel(gx, gR, ga, gb, i)
+        else:
+            for i in range(3):
+                dist[p, 1 + i], dist[p, 13 + i] = gx[g1, i], gx[g2, i]
+            for i in range(9):
+                dist[p, 4 + i], dist[p, 16 + i] = gR[g1, i], gR[g2, i]
         acc[p] = step  # from the poses it was measured on (the last collision's, or newer) to qpos
         stats[1] += 1
         if dist[p, 0] - acc[p] > thr[p] + LIFE * step:  # shut only for LIFE steps at this pace or more

@@ -1,7 +1,7 @@
 """Pose <-> crank angles in Python for the host: the platform's crank solve (space/platform.py), and FK.
 
 Pose = [x, y, z mm, roll, pitch, yaw deg] relative to pose 0 (零位), rotating about
-the platform center: R = Rz(yaw)·Ry(pitch)·Rx(roll) (web/kin/math.js poseT).
+the platform center: R = Rz(yaw)·Ry(pitch)·Rx(roll) (web/shared/kin/math.js poseT).
 Only the crank angle is needed to drive a leg; it is space/ik.py's crank
 solve (the RUS distance equation, two branches; each leg keeps the branch it
 has at pose 0, by name, as space/platform.py does). Angles are the

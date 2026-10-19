@@ -27,12 +27,12 @@ Only frames exposed by the commit time − LATENCY count.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
 from balance.ball import Ball
-from balance.sensor import CAMERA_FPS, CameraSpec
+from balance.sensor import CameraSpec, camera_fps
 
 from .flight import aim, crossing, fly
 from .machine import home_z
@@ -41,7 +41,7 @@ APERTURE = 0.120  # m: plate-top radius the camera sees through without occlusio
 SIGMA_PX, SIGMA_D = 0.3, 0.5  # px: centroid (balance/sensor.py, ASSUMED), outline diameter (ASSUMED)
 MIN_PX = 6.0  # px: the smallest image diameter a detector finds against the room (ASSUMED): ~4 m up
 PRIOR_CD = 0.2  # relative σ of the drag coefficient before any frame (launch state: vague, 1 m, 10 m/s)
-LATENCY = CameraSpec().latency  # s, exposure -> host (balance/sensor.py, ASSUMED)
+LATENCY = CameraSpec.latency  # s, exposure -> host (balance/sensor.py, ASSUMED)
 DT = 1e-3
 
 
@@ -55,7 +55,7 @@ class Onboard:
     w: int
     h: int
     top: float  # m: plate top z at the pose the catch starts from
-    fps: float = CAMERA_FPS  # rig.json camera.fps (balance/sensor.py)
+    fps: float = field(default_factory=camera_fps)  # rig.json camera.fps (balance/sensor.py)
     sigma_px: float = SIGMA_PX
     sigma_d: float = SIGMA_D
     min_px: float = MIN_PX

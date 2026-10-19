@@ -13,7 +13,7 @@
     "serve": "uv run python -m host.server",
     "limits": "uv run python -m space limits",
     "clearance": "uv run python -m space clearance",
-    "space": "npm run limits && npm run clearance && uv run python -m space space && uv run python -m twin.constrain && uv run python -m balance.envelope && uv run python -m catching.heave && uv run python -m balance.contacts",
+    "space": "npm run limits && npm run clearance && uv run python -m space space && uv run python -m twin.constrain && uv run python -m balance.envelope && uv run python -m catching.heave && uv run python -m returning.sheet && uv run python -m balance.contacts",
     "reach": "uv run python -m space reach",
     "collide": "uv run python -m space collide",
     "study": "uv run python -m design.study",
