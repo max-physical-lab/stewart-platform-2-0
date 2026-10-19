@@ -97,11 +97,12 @@ class BallWorld:
     def set_contact(self, c: tuple) -> None:
         """Back to a `contact` state: hits, the ball's solref and the parts in or out as it says."""
         hits, solref = c
+        on = bool(hits[3])  # read first: `hits` may be self.hits
         self.hits[:] = hits
         if solref is not None:
             self.m.geom_solref[self.m.geom("ball").id] = solref
-        self.hits[3] = 1.0 - hits[3]  # written whatever the arrays hold now (hit.parts writes on a change)
-        self._parts(bool(hits[3]))
+        self.hits[3] = 0.0 if on else 1.0  # written whatever the arrays hold now (hit.parts writes on a change)
+        self._parts(on)
 
     def _unpark(self) -> None:
         """The ball in play (balance/ball.py unpark), the parts with it; a new approach (its spring

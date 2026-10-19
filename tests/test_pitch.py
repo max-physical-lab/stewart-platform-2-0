@@ -119,10 +119,13 @@ def test_a_throw_lets_go_and_a_release_inside_the_plate_is_refused(plant):
     b = plant.ball_state()
     assert np.allclose(b["world"], [1000, 0, 800]) and np.allclose(b["world_vel"], [-2000, 0, 1000])
     assert np.allclose(b["spin"], [0, 10, 0], atol=1e-6) and info["speed"] == pytest.approx(math.hypot(2000, 1000), abs=0.1)
+    plant.run(plant.s + 20)  # in flight far out: the parts out of the world (balance/hit.py)
+    was, contact = plant.ball_state()["world"], plant.contact()
     inside = pitch.touching(plant, (0, 0)) - [0, 0, 10]
     with pytest.raises(ValueError, match="inside the machine"):
         world.ball(plant, None, rng, "throw", {"p": inside.tolist(), "v": [0, 0, 0]})
-    assert np.allclose(plant.ball_state()["world"], [1000, 0, 800])  # as it was
+    assert np.allclose(plant.ball_state()["world"], was)  # as it was, its contact state too
+    assert (plant.hits == contact[0]).all() and contact[0][3] == 0 and not plant.m.geom_contype[plant._px[0]].any()
     plant.park_ball()
     with pytest.raises(ValueError, match="inside the machine"):
         world.ball(plant, None, rng, "throw", {"p": inside.tolist(), "v": [0, 0, 0]})
@@ -135,16 +138,19 @@ def test_a_throw_lets_go_and_a_release_inside_the_plate_is_refused(plant):
 @pytest.mark.parametrize("name,mode,value,H,kw", [
     ("golf", "elevation", 89.9, [30, 0, 1.0], {}), ("pingpong", "speed", 8.0, [3, 0, 1.2], {"spin": np.array([0, 0, 1000.0])}),
     ("pingpong", "time", 10.0, [0.0, 0.0, 30.0], {})])
-def test_an_unreachable_aim_is_refused_quickly(name, mode, value, H, kw):
-    """The solver does not wander off (a launch past v_max, flights that overflow): refused in well under a second."""
-    import time
-    t0 = time.perf_counter()
+def test_an_unreachable_aim_is_refused_quickly(name, mode, value, H, kw, monkeypatch):
+    """The solver does not wander off (a launch past v_max, flights that overflow): at most ITERS
+    batched flights, none longer than its t_max (counted, not timed: wall time swings with load)."""
+    flown = []
+    real = launch._flights
+    monkeypatch.setattr(launch, "_flights", lambda *a: flown.append(r := real(*a)) or r)
     try:
         v, miss = launch.solve(np.array(H, float), np.array([0.0, 0.0, 0.2]), mode, value, BALLS[name], **kw)
         assert np.linalg.norm(v) <= 80 + 1e-9 and miss < launch.TOL
     except ValueError as e:
         assert "no launch" in str(e) or "out of reach" in str(e)
-    assert time.perf_counter() - t0 < 1.5
+    t_max = (value if mode == "time" else 30.0) + launch.DT
+    assert len(flown) <= launch.ITERS and all(f[0].shape[-1] <= t_max / launch.DT + 2 for f in flown)
 
 
 def test_the_miss_returned_is_the_flown_one_near_the_longest_reach():
