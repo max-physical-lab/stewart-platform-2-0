@@ -19,11 +19,11 @@ cloud_ship() {
   # shims and lane.sh are replaced only when they differ (a job running beside this one keeps its files), by
   # rename: shims is a symlink to shims.d/<id>, swapped by one rename (mv -T), so PATH never sees it missing
   # (a box from before this still has a real dir: moved aside once)
-  reply=$(COPYFILE_DISABLE=1 tar --no-xattrs -C "$here" -cf - cloud-shims lane.sh | ssh_ "$box" "mkdir -p stage.$id && tar -C stage.$id -xf - \
+  reply=$(COPYFILE_DISABLE=1 tar --no-xattrs -C "$here" -cf - cloud-shims lane.sh plat.sh | ssh_ "$box" "mkdir -p stage.$id && tar -C stage.$id -xf - \
     && { diff -rq stage.$id/cloud-shims shims >/dev/null 2>&1 && rm -rf stage.$id/cloud-shims || { mkdir -p shims.d && rm -rf shims.d/$id && mv stage.$id/cloud-shims shims.d/$id \
       && { [ ! -d shims ] || [ -L shims ] || mv shims shims.legacy.$id; } && ln -sfn shims.d/$id shims.new.$id && mv -T shims.new.$id shims \
       && { ls -dt shims.d/* | tail -n +4 | xargs rm -rf; true; }; }; } \
-    && mkdir -p assets/none && mv -f stage.$id/lane.sh lane.sh && rm -rf stage.$id && { [ -d sp2.git ] || git init -q --bare sp2.git; } \
+    && mkdir -p assets/none && mv -f stage.$id/plat.sh plat.sh && mv -f stage.$id/lane.sh lane.sh && rm -rf stage.$id && { [ -d sp2.git ] || git init -q --bare sp2.git; } \
     && { if git -C sp2.git cat-file -e $ref^{commit} 2>/dev/null; then echo HAVE-CODE; else echo NEED-CODE; git -C sp2.git for-each-ref --format='%(objectname)' refs/heads; fi; \
          if [ -d assets/$ah ] || [ $ah = none ]; then echo HAVE-ASSETS; else echo NEED-ASSETS; fi; }") || return 1
   case $reply in

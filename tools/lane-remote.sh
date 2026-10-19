@@ -66,7 +66,7 @@ discover() {  # no state: one AWS call finds a running warm box
 }
 reach() {  # ssh to the box, 3 s; its vCPU count to $CLOUD_STATE/vcpu
   read -r _ ip < "$CLOUD_STATE/lane" || return 1
-  CLOUD_MUX= CLOUD_CT=3 ssh_ "ubuntu@$ip" nproc > "$CLOUD_STATE/vcpu.new" 2>"$CLOUD_STATE/reach.err" && mv "$CLOUD_STATE/vcpu.new" "$CLOUD_STATE/vcpu"
+  CLOUD_MUX= CLOUD_CT=3 ssh_ "ubuntu@$ip" nproc --all > "$CLOUD_STATE/vcpu.new" 2>"$CLOUD_STATE/reach.err" && mv "$CLOUD_STATE/vcpu.new" "$CLOUD_STATE/vcpu"
 }
 probe() {  # 0: the box answers; 1: there is none; 2: there is one that does not answer (or AWS did not say)
   local tmp

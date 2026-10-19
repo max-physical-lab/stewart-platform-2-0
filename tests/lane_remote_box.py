@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 REMOTE = ROOT / "tools" / "lane-remote.sh"
 
 FAKE_SSH = r'''#!/bin/bash
-cmd=${@: -1}
+cmd=${@: -1}; [ "$cmd" != --all ] || cmd=nproc  # `nproc --all`: the last word is --all
 echo "$cmd" >> "$FAKE_DIR/log"
 count() { n=$(( $(cat "$FAKE_DIR/n.$1" 2>/dev/null || echo 0) + 1 )); echo $n > "$FAKE_DIR/n.$1"; }
 case $cmd in

@@ -38,7 +38,7 @@ run)
   rm -f "jobs/$id.exit"; : > "jobs/$id.started"
   cd "jobs/$id"
   mem=$(awk '/MemTotal/ {print int($2/1048576)}' /proc/meminfo)
-  echo "box: $(nproc) vCPU, ${mem} GB, $(uname -m); job $id, $p processes, numba cache $(du -sh ~/.cache/sp2-numba 2>/dev/null | cut -f1)"
+  echo "box: $(nproc --all) vCPU, ${mem} GB, $(uname -m); job $id, $p processes, numba cache $(du -sh ~/.cache/sp2-numba 2>/dev/null | cut -f1)"
   uv sync --frozen -q
   touch .sp2-mark; sleep 1  # what the job writes is newer than this (`back`)
   # The lane is ~/lane.sh, the caller's tools/lane.sh as of the ship (an older checkout's lane

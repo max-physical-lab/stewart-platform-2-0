@@ -109,7 +109,7 @@ main() {
     cloud_start $mode "$type" oneshot "$max" 0 "$short" $fb || exit 69
     where="$mode $_t $iid"
   fi
-  [ -n "$p" ] || p=$(( $(ssh_ "$box" nproc) / 2 ))
+  [ -n "$p" ] || p=$(( $(ssh_ "$box" nproc --all) / 2 ))
   cloud_ship "$ref" "$short-$$" || { echo "$tool: shipping to the box failed" >&2; exit 69; }
   status=0
   cloud_job "$p" "$cmd" || status=$?

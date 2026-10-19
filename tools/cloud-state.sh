@@ -9,7 +9,8 @@ CLOUD_RATE=${CLOUD_RATE:-0.673}      # $/h: spot c8g.8xlarge ~0.66 + EBS and IPv
 CLOUD_DAY_BUDGET=${CLOUD_DAY_BUDGET:-5}
 mkdir -p "$CLOUD_STATE" 2>/dev/null || :
 
-mtime_of() { stat -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || echo 0; }
+. "$(dirname "${BASH_SOURCE[0]}")/plat.sh"
+mtime_of() { plat_mtime "$1"; }  # BSD stat -f is a filesystem report on Linux: plat.sh knows which is which
 mtime_age() { [ -e "$1" ] || { echo 999999; return; }; echo $(( $(date +%s) - $(mtime_of "$1") )); }
 
 # The ledger is read-modify-written under lockf: every forwarded job beats a heartbeat into it.
