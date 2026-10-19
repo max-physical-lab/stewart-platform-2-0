@@ -146,6 +146,13 @@ if [ -z "${SP2_LOCAL:-}" ] && [ -z "${SP2_ON_BOX:-}" ]; then  # the warm AWS box
   trap - INT TERM
   reason=$(cat "$fb"); rm -f "$fb"
   [ -n "$reason" ] || exit $r  # it ran there (or was killed): its status
+  # oscar runs the agents and the live twin, not the work (user, 10-20): a job the box could not take
+  # fails here instead of piling onto oscar; SP2_ALLOW_LOCAL=1 lets it run locally (in the capped lane)
+  case $reason in *timing*|*pinned*|*golden*|*"test suite"*|*"pytest on a directory"*|*"not a git checkout"*) SP2_ALLOW_LOCAL=1 ;; esac  # local by design
+  if [ -z "${SP2_ALLOW_LOCAL:-}" ]; then
+    echo "lane: the cloud could not take it ($reason); not running it on oscar (SP2_ALLOW_LOCAL=1 to)" >&2
+    exit 69
+  fi
 fi
 if [ -n "${SP2_LANE_CPU:-}" ]; then n=$p  # a slot a process
 else n=$(awk -v p="$p" -v g="$gb" 'BEGIN { x = 2 * p * g; printf "%d", (x == int(x)) ? x : int(x) + 1 }'); fi

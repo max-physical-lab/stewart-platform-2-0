@@ -40,14 +40,14 @@ from .catch import Catch
 from .modes import Balance
 from .motion import Motion
 from .plan import plan_path
-from . import certify, clock, commands, progress, report
+from . import certify, clock, commands, progress, report, returner
 from .gate import Gate, admit
 from .inbox import Inbox, refusal
 from .runner import Runner
 from .rate import RATE  # Hz, the host's ticks (host/rate.py)
 from .safety import Safety
 
-MODES = ("idle", "stream", "move", "script", "balance", "catch")
+MODES = ("idle", "stream", "move", "script", "balance", "catch", "return")
 MAX_K = 4.0  # fastest timescale
 SPEC = ControlSpec()  # the balancer's
 LANDING = 1.5  # s an unpowered machine is left to fall onto its stops before it boots
@@ -222,7 +222,7 @@ class Live:
                 self._certified(page, "mode", {"mode": mode}, p.home, lambda pts: self._enter(mode, pts, way_in=True),
                                 enter=True)
                 return
-        if mode in ("balance", "catch"):  # about home: the way there certified like a move
+        if mode in ("balance", "catch", "return"):  # about home: the way there certified like a move
             self._certified(page, "mode", {"mode": mode}, p.home, lambda pts: self._enter(mode, pts))
             return
         self._enter(mode)
@@ -236,12 +236,12 @@ class Live:
         entry = plan_path(self.motion.planner, RATE, home, 0.5) if way_in else None  # before any change
         if mode in ("stream", "move"):
             new = self.motion
-        elif mode in ("balance", "catch"):  # catch: home, up to wait; Balance behind it once the ball sits
-            policy = Balancer(p.ball.k, pivot(p), self.spec)
+        elif mode in ("balance", "catch", "return"):  # catch: home, up to wait; Balance behind it once it sits
             there = plan_path(self.motion.planner, RATE, home, 0.5), self.runner.next
-            new = Balance(policy, p.ball.k, p.ball.radius * 1e3, self.sensor.cam, lag=self.lag, log=False,
-                          base=p.home, approach=there if mode == "balance" else None)
-            new = Catch(BALLS[self.ball], self.sensor.cam, new, approach=there) if mode == "catch" else new
+            new = Balance(Balancer(p.ball.k, pivot(p), self.spec), p.ball.k, p.ball.radius * 1e3, self.sensor.cam,
+                          lag=self.lag, log=False, base=p.home, approach=there if mode == "balance" else None)
+            new = (returner.of(self, there) if mode == "return"  # strikes: no Balance behind it (host/returner.py)
+                   else Catch(BALLS[self.ball], self.sensor.cam, new, approach=there) if mode == "catch" else new)
         else:
             new = Hold(h.setpoint)
         if mode != "stream":

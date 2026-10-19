@@ -31,7 +31,7 @@ from .perf import SEED
 
 CHUNK = 0.025  # simulated s per chunk (host/clock.py chunk at 3×: half a frame of wall)
 FRAME_EVERY = 2  # chunks per frame (1/60 s of wall at 3×)
-WARM = {"balance": 1.5, "catch": 1.5, "stream": 0.5, "script": 0.3, "disturb": 1.5, "hold": 0.3}
+WARM = {"balance": 1.5, "catch": 1.5, "return": 1.5, "stream": 0.5, "script": 0.3, "disturb": 1.5, "hold": 0.3}
 
 
 def _stream_pose(t: float) -> list:
@@ -53,6 +53,9 @@ def _start(live: Live, mode: str) -> None:
     """What the timed window begins with."""
     if mode == "catch":
         live._apply({"type": "sim", "action": "drop", "xy": [30, -20], "height": 30, "v": [50, 0]})
+    elif mode == "return":  # a throw from 1.85 m out, 0.8 s, struck back 1 m (host/returner.py; docs/process 342)
+        live._apply({"type": "sim", "action": "throw", "aim": [0, 0], "height": 300, "azimuth": 0, "distance": 1850,
+                     "time": 0.8})
     elif mode == "script":
         live._apply({"type": "script", "name": "sway"})
     elif mode == "disturb":
@@ -137,7 +140,7 @@ COMPONENTS = (  # (name, path fragments of the functions it holds), first match
     ("runner", ("host/runner.py", "host/machine.py")),
     ("observer (camera, filter)", ("balance/sensor.py", "balance/camera.py", "balance/estimator.py", "balance/reads.py",
                                    "host/readout.py")),
-    ("planner/policy", ("host/plan.py", "host/motion.py", "host/setpoint", "host/modes.py", "host/catch.py",
+    ("planner/policy", ("host/plan.py", "host/motion.py", "host/setpoint", "host/modes.py", "host/catch.py", "host/returner.py", "returning/",
                         "balance/control.py", "host/scripts.py", "host/host.py", "host/flight.py", "host/pitch.py")),
     ("safety/space", ("host/safety.py", "host/wallgate.py", "space/", "host/disturb.py", "host/response.py")),
     ("session (frames, commands)", ("host/report.py", "host/live.py", "host/commands.py", "host/clock.py",
