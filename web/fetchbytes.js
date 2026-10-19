@@ -16,7 +16,7 @@ export function decodedTotal(headers) {
 
 // url's body as bytes (Uint8Array), onBytes(loaded, total) as they come;
 // optional: a 404 is null (total 0), not an error.
-export async function fetchBytes(url, onBytes = () => {}, { optional = false, get = fetch } = {}) {
+export async function fetchBytes(url, onBytes = (..._a) => {}, { optional = false, get = fetch } = {}) {
   const r = await get(url);
   if (optional && r.status === 404) { onBytes(0, 0); return null; }
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}${optional ? '' : ' (run `npm run build`?)'}`);

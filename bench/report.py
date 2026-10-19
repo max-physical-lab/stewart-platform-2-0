@@ -73,7 +73,7 @@ def tables(summary) -> str:
                 continue
             rows = [x for x in r["result"] if x["phase"] == "go"]
             for size in sorted({x["nominal_deg"] for x in rows}):
-                g = lambda k: med(rows, k, nominal_deg=size)
+                g = lambda k: med(rows, k, nominal_deg=size)  # noqa: B023 (called within this iteration)
                 out.append(f"| {b} | {t} | {size:g} | {fmt(g('dead_ms'))} | {fmt(g('rise_ms'))} | {fmt(g('overshoot_pct'))} | "
                            f"{fmt(g('settle_0p5deg_ms'))} | {fmt(g('settle_0p1deg_ms'))} | {fmt(g('final_err_deg'), 3)} | {fmt(g('peak_rpm'), 0)} |")
     out += ["", "## 正弦追蹤（F5 串流 250 Hz）", "",

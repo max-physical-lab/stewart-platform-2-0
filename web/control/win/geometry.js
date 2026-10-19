@@ -22,7 +22,7 @@ export const TOP = 56; // px: the top bar's band (the default layout starts unde
 // One axis: the window at v, len long, in [lo, hi], beside the others ({a, b}:
 // their extent on this axis; along(o): near enough on the other axis).
 // -> {v: where it goes, at: where the guide is} | null (nothing within SNAP)
-export function snapAxis(v, len, lo, hi, others, along = () => true) {
+export function snapAxis(v, len, lo, hi, others, along = (..._a) => true) {
   const c = [{ v: lo + M, at: lo + M }, { v: hi - M - len, at: hi - M }];
   for (const o of others) {
     if (!along(o)) continue;

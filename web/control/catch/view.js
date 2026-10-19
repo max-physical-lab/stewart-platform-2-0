@@ -40,12 +40,12 @@ export function makeCatch(app, { sim, desk, feed }) {
 
   return {
     card,
-    ball: () => seen, // the last frame's ball on the plate {pos, gap, speed} | null
+    ball: () => seen, // the last frame's ball on the plate {pos, gap, speed, air} | null
     // hello: {sim: {balls, kind, plateTop, drop?, landed_mm?, dwell?, throw?} | absent, balance: {target, settle?, tiltMax?}}
     hello(m) {
       world = m.sim ?? null;
       tiltMax = m.balance?.tiltMax ?? null;
-      judge = Object.fromEntries(Object.entries(JUDGE).map(([k, x]) => [k, world?.[k] ?? x]));
+      judge = /** @type {typeof JUDGE} */ (Object.fromEntries(Object.entries(JUDGE).map(([k, x]) => [k, world?.[k] ?? x])));
       judge.settle_mm = m.balance?.settle ?? judge.settle_mm;
       tracker = makeTracker({ ...judge, plate_radius: app.rig.platform.radius, target: m.balance?.target ?? [0, 0] });
       card.configure(world);
@@ -71,7 +71,7 @@ export function makeCatch(app, { sim, desk, feed }) {
       const ball = s.ball && onPlate(s.ball.pos, s.world, center, world.plateTop, s.radius);
       const was = state.phase;
       state = tracker.feed(s.t, ball);
-      seen = ball && { ...ball, speed: state.speed };
+      seen = ball && { ...ball, speed: state.speed, air: ball.gap > judge.landed_mm };
       if (FLYING.has(was) !== FLYING.has(state.phase)) sketch();
       if (!on) return;
       trail.push(s.t, s.ball?.pos ?? null);
