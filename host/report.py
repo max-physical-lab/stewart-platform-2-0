@@ -42,7 +42,7 @@ times a second. `host` is what the real host can
 report; `sim` (and hello.sim) only a simulation has, and the real machine
 leaves out.
 
-hello {rate, rpmMax, torqueShare, ratio, scripts, mode, power (the state), home (the rest pose),
+hello {rate, f5Hz (the F5 timer), clearWait (s, 0x3D to enabled), sim.hand {flick mm/s, pushS s}, rpmMax, torqueShare, ratio, scripts, mode, power (the state), home (the rest pose),
   space: [lo, hi] (6 each: per pose axis the motion space's certified extremes, motion_space.json extents),
   balance: {target, settle, tiltMax (min(spec, the ball's certified cap at home))},
   sim: {balls, kind, plateTop, k, paused, kMax (the fastest timescale it takes), drop: {r_mm, height_mm, v_max_mm_s}
@@ -105,10 +105,13 @@ from catching import plan as catch_plan
 from space.platform import Platform
 
 from . import disturb
+from .firmware import CLEAR_WAIT
+from .firmware import TICK as F5_TICK
 from .catch import Catch
 from .modes import Balance
 from .plan import RPM_MAX, TORQUE_SHARE
 from .scripts import SCRIPTS, ScriptRun
+from .world import FLICK, PUSH_S
 
 # the drops the Monte Carlo verified (balance/scenarios.py DROP): the pitcher's bounds
 ENVELOPE = {"r_mm": DROP["r"], "height_mm": list(DROP["height"]), "v_max_mm_s": DROP_V}
@@ -171,10 +174,11 @@ def hello(live) -> dict:
     return {"type": "hello", "build": BUILD, "rate": live.rate, "rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE,
             "ratio": live.motion.planner.drive["ratio"], "scripts": {n: s.label for n, s in SCRIPTS.items()},
             "mode": live.mode, "power": live.runner.machine.status().state,
+            "f5Hz": round(1 / F5_TICK), "clearWait": CLEAR_WAIT,  # the page's words: the F5 timer; 0x3D to enabled again
             "home": live.plant.home.tolist(), "space": live.safety.extent,
             "balance": {"target": list(live.spec.target), "settle": SETTLE_MM, "tiltMax": live.spec.tilt_max},
             "sim": {"balls": list(BALLS), "kind": live.ball, "plateTop": live.plant.plate_top, "k": live.k, "throw": live.throw,
-                    "paused": live.gate.paused,
+                    "paused": live.gate.paused, "hand": {"flick": FLICK, "pushS": PUSH_S},
                     "kMax": live.max_k,
                     "drop": ENVELOPE, "landed_mm": LANDED_MM, "dwell": DWELL, "disturb": disturb.hello(live.rate)}}
 

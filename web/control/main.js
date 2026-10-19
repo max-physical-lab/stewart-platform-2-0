@@ -41,6 +41,7 @@ import { nowPanel } from './panels/now.js';
 import { timelinePanel } from './panels/timeline.js';
 import { attachPick } from './pick.js';
 import { posePanel } from './pose.js';
+import { setWords } from './hostwords.js';
 import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
 import { start } from './start.js';
@@ -190,6 +191,7 @@ function build(app, link, first) {
   return {
     hello(m) { // every (re)connect: the session may be new, or another page's
       h = m;
+      setWords(m);
       lead.hello(m.you);
       built.forget();
       lateStream = null;
