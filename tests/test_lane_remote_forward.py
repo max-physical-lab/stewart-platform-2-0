@@ -8,6 +8,8 @@ import time
 import pytest
 from lane_remote_box import REMOTE, Box
 
+LANE = REMOTE.parent / "lane.sh"
+
 
 def test_a_forward_runs_on_the_box_and_copies_back(tmp_path):
     b = Box(tmp_path)
@@ -165,3 +167,58 @@ def test_jobs_shipping_the_same_new_assets_upload_them_once(tmp_path):
     assert [p.returncode for p in ps] == [0, 0, 0], errs
     assert b.count("upload") == 1 and b.count("run") == 3, errs
     assert sum("waiting for another job's upload of assets" in e for e in errs) == 2, errs
+
+
+def _big_assets(b):
+    (b.repo / "web" / "assets").mkdir(parents=True)
+    (b.repo / "web" / "assets" / "m.bin").write_bytes(os.urandom(2_000_000))  # more than the pipes hold
+
+
+def test_a_second_hash_differing_in_one_file_uploads_only_that_file(tmp_path):
+    """The box keeps files by sha256: a worktree whose assets differ by one file sends one file, and the box
+    still ends up with both complete sets."""
+    b = Box(tmp_path)
+    a = b.repo / "web" / "assets"
+    a.mkdir(parents=True)
+    (b.repo / "cad" / "out").mkdir(parents=True)
+    for n in ("one", "two", "three"):
+        (a / f"{n}.json").write_text(n * 500)
+    (b.repo / "cad" / "out" / "plate.step").write_text("step" * 100)
+    objects = b.fake / "boxhome" / "assets" / "objects"
+    code, _, err = b.run("echo", FAKE_ASSETS="1")
+    assert code == 0 and b.count("upload") == 1 and len(list(objects.iterdir())) == 4, err
+    (a / "two.json").write_text("changed" * 100)  # a new hash: the other three files are on the box already
+    code, _, err = b.run("echo", FAKE_ASSETS="1")
+    assert code == 0 and b.count("upload") == 2 and len(list(objects.iterdir())) == 5, err
+    sets = [p for p in (b.fake / "boxhome" / "assets").iterdir() if len(p.name) == 16]
+    assert len(sets) == 2
+    for s in sets:
+        assert sorted(str(p.relative_to(s)) for p in s.rglob("*") if p.is_file()) == [
+            "cad/out/plate.step", "web/assets/one.json", "web/assets/three.json", "web/assets/two.json"]
+    code, _, err = b.run("echo", FAKE_ASSETS="1")  # unchanged: nothing goes up
+    assert code == 0 and b.count("upload") == 2, err
+
+
+def test_an_upload_that_makes_no_progress_is_killed_and_the_forward_exits_69(tmp_path):
+    """The box takes no bytes (a saturated uplink): after the stall threshold the upload is killed, the ship
+    fails with the reason, and lane.sh turns that into 69 rather than running the job on oscar."""
+    b = Box(tmp_path)
+    _big_assets(b)
+    env = {"FAKE_ASSETS": "1", "FAKE_UPLOAD_SECS": "120", "SP2_SHIP_STALL_SECS": "3"}
+    t0 = time.monotonic()
+    code, reason, err = b.run("echo", **env)
+    assert time.monotonic() - t0 < 40, err
+    assert "shipping to the box failed" in reason and b.count("run") == 0, (code, reason, err)
+    assert "cloud-ship: upload of assets" in err and "stalled" in err and "uplink is saturated" in err, err
+    assert not (b.fake / "assets-there").exists()
+    lane = subprocess.run(["sh", str(LANE), "1", "echo", "hi"], env=b.env | env | {"SP2_LANE_MAIN": "1"}, cwd=b.repo,
+                          capture_output=True, text=True, timeout=60)
+    assert lane.returncode == 69 and "stalled" in lane.stderr, lane.stderr
+
+
+def test_a_slow_upload_is_killed_after_the_slow_window(tmp_path):
+    b = Box(tmp_path)
+    _big_assets(b)
+    code, reason, err = b.run("echo", FAKE_ASSETS="1", FAKE_UPLOAD_SECS="120", SP2_SHIP_STALL_SECS="1000",
+                              SP2_SHIP_SLOW_SECS="4", SP2_SHIP_MIN_BPS="10000000")
+    assert "stalled (under 10.0 MB/s" in err and "shipping to the box failed" in reason, (code, reason, err)
