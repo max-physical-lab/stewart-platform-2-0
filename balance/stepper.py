@@ -81,8 +81,9 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tste
                     or not fwread.deliver(bf, bk, bi, bs, F, I, rxf, rxi, L, t, DF, DI, BI, KF, WR, TF, TI, TN, TX, TB) \
                     or not f5slots.ready(t, tstep, DF, DI, BI, PL, KF, WR, LG, SDF, SDI, SBS, bf, bk, bi, bs):
                 break  # (frames delivered stay so: the firmware's _events goes on from them, its buses first)
-            else:
-                f5slots.dispatch(t, tstep, L, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs)  # then the drives, as _events
+            elif f5slots.dispatch(t, tstep, L, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs):  # then the drives, as _events
+                fwread.oldest(L, DF)  # (a gap's read asked: its term in the wake)
+                L[WAKE] = L[W_EXACT]
             for i in range(n):  # the shafts (motor side) now
                 q = qpos[H[ADR + i]] - G[Q0 + i]
                 F[i, K.THETA], F[i, K.OMEGA] = G[RATIO] * q, G[RATIO] * qvel[H[ADR + n + i]]

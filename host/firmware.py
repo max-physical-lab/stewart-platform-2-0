@@ -95,7 +95,6 @@ class G474(Boot, Reads, Power, Send):
         self.due: list = []  # heap of (t, k, fn): the firmware's own timed steps
         self.k = 0  # timed steps scheduled: their order among equal times
         self.wake = -math.inf  # nothing to do on a step before this (the timer, a timed step, a timeout, …)
-        self.quiet = np.full(n, -np.inf)  # lumped: no read before this (a 0x92 in flight)
         self.enabled, self.tripped = np.zeros(n, bool), np.zeros(n, bool)  # as last read (0x3A, 0x3E)
         bank = getattr(plant, "bank", None)  # drives as arrays: F5s on the wire as data its kernel delivers
         bb = BusBank(bank) if clocked and bank is not None else None
@@ -104,6 +103,7 @@ class G474(Boot, Reads, Power, Send):
         self.wire = {leg: b for b in self.bus for leg in b.legs} if clocked else {}
         self._init_send(tim, delivery, shape, pattern, read_hz)  # (the kernel's arrays: the views below are theirs)
         self.usb_t = plant.t  # (f5_t: host/fwsend.py)
+        self.quiet[:] = -np.inf  # no read before this (a 0x92 in flight)
         self.c[:] = 0.0 if origin is None else origin  # each drive's origin (crank rad)
         self.t_read[:], self.q[:] = np.nan, np.nan  # each drive's last read: none before its boot
         self.qd[:] = 0.0  # crank rad/s from the last two reads (a release waits for rest)
@@ -120,7 +120,7 @@ class G474(Boot, Reads, Power, Send):
         self.booted, self.boot_sent = set(), False
         self.boot = np.zeros(n, int)  # each drive's boot step (host/fwboot.py STEPS)
         self.rewrites = np.zeros(n, int)  # its 0x9D writes given up on
-        self.rot = np.zeros(n, int)  # each drive's place in the read rotation (host/fwreads.py)
+        self.rot[:] = 0  # each drive's place in the read rotation (host/fwreads.py)
         self.want: list = [None] * n  # a register a check needs read next ("en", "trip")
         self.suspect = np.zeros(n, bool)  # read 0x3A = 0 while on: 0x3E asked to tell a trip
         self.since = np.zeros(n, int)  # requests sent when a check began: a 0x3A asked later shows it

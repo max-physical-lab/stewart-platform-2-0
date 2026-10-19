@@ -30,7 +30,7 @@ def _state(s) -> dict:
     d = {k: getattr(p.d, k).tobytes() for k in ("qpos", "qvel", "act", "qacc_warmstart")}
     d["drives"] = [(dv.enabled, dv.tripped, dv.theta, dv.omega, dv.zero_at, dv.delta, dv.servo.r, dv.servo.target,
                     dv.heard, dv.dropped, dv.served, dv.n) for dv in p.drives]
-    d["fw"] = (fw.state, tuple(fw.drives), fw.fault, np.array([fw.wake]).tobytes(), fw.DF.tobytes(), fw.DI.tobytes(),
+    d["fw"] = (fw.state, tuple(fw.drives), fw.fault, np.array([fw.wake]).tobytes(), fw.DF.tobytes(), np.delete(fw.DI, S.KASK, axis=1).tobytes(),
                fw.KF.tobytes(), fw.WR.tobytes(), fw.BI.tobytes(), fw.PL.tobytes())
     d["ticks"] = [a.tobytes() for a in fw.tickbank.arrays[:4]]
     d["s"], d["load"] = p.s, p.load.tobytes()

@@ -17,10 +17,14 @@ import numpy as np
 from balance import fwread
 from balance.can import frame_time
 from balance.canbank import ASK
+from balance.f5cols import ROT_REGS
+
+from .fwbase import FwBase
 
 NO_REPLY = 0.15  # s a request may go unanswered (C2)
 ROTATION = ("pos", "pos", "trip", "pos", "pos", "en")  # a drive's read slots in turn (ASSUMED pattern: §3 sets none)
 REPLY = {"pos": 8, "en": 3, "trip": 3}  # bytes of the answer: 0x31, 0x3A, 0x3E (manual 03, 09)
+assert tuple(fwread.REGS.index(r) for r in ROTATION) == ROT_REGS  # the kernel's gap reads (balance/f5ask.py)
 
 
 def _read_pos(dv):
@@ -35,7 +39,7 @@ def _read_trip(dv):
     return dv.tripped
 
 
-class Reads:
+class Reads(FwBase):
     def _theta(self) -> np.ndarray:
         """Each shaft now (motor rad from pose 0): what the encoders measure."""
         p = self.p
