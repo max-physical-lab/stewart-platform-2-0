@@ -21,17 +21,11 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGES = ("balance", "bench", "catching", "design", "host", "mech", "space", "twin")
+PACKAGES = ("balance", "bench", "catching", "design", "host", "mech", "source", "space", "twin")
 NOT_PACKAGES = ("tests",)  # tracked .py files outside PACKAGES: pytest's own
 
 # module -> (text its ImportError must carry, why). Each entry is a debt: delete it when fixed.
-KNOWN_BROKEN = {
-    "catching.tilt": (
-        "own_server",
-        "imports the deleted twin.space.own_server and calls the deleted Space.forget(); "
-        "ports to a ProcessPoolExecutor in audit batch B2 (A4)",
-    ),
-}
+KNOWN_BROKEN: dict[str, tuple[str, str]] = {}
 
 
 def _walk_failed(name: str) -> None:

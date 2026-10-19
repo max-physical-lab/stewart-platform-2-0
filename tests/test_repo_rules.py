@@ -2,9 +2,8 @@
 
 2. Every .py/.js/.mjs file is at most 300 lines.
 6. The agent page (web/index.html, web/main.js) takes no input, nor do the
-   modules it shares with the other pages; of the web/ files only
-   control/ghost.js uses kin/platform.js (the slider preview's IK, pinned to
-   space/ik.py by tests/test_ik_parity.py): pages do not run IK.
+   modules it shares with the other pages; no page runs IK (web/kin/platform.js,
+   the slider preview's JS IK, is gone: the pages draw the host's joint vectors).
 """
 
 from __future__ import annotations
@@ -19,9 +18,8 @@ MAX_LINES = 300
 # file -> its lines now. Debt, not a licence: split them (pure moves) and delete the entry.
 # Exact: the test fails when a file grew, shrank (set the number) or is back under the limit (drop it).
 OVER = {
-    "host/live.py": 312,  # shrinks when A17 lands (audit batch B4)
-    "host/plan.py": 310,  # Local / catch_up / StreamBudget move to host/streambudget.py (audit, last batch)
-    "tests/test_host_live.py": 303,
+    "host/live.py": 302,  # shrinks when A17 lands (audit batch B4)
+    "host/plan.py": 312,  # Local / catch_up / StreamBudget move to host/streambudget.py (audit, last batch)
 }
 
 
@@ -91,13 +89,13 @@ def test_shared_web_modules_take_no_input() -> None:
     """The modules every page shares (viewer.js, parts.js, ball.js, boot.js, kin/, look/…) add no input
     handling; the control and replay pages do, in their own directories."""
     shared = [f for f in tracked(".js") if f.startswith("web/") and not f.startswith(("web/control/", "web/replay/"))]
-    assert {"web/boot.js", "web/viewer.js", "web/parts.js", "web/ball.js", "web/kin/platform.js"} <= set(shared)
+    assert {"web/boot.js", "web/viewer.js", "web/parts.js", "web/ball.js", "web/kin/placement.js"} <= set(shared)
     for f in shared:
         found = takes_input((ROOT / f).read_text(), any_listener=False)
         assert not found, f"{f} is shared with the agent page and takes input ({found}): put it in control/ or replay/"
 
 
-# kin/platform.js is the JS IK. A module specifier: `from '…'`, `import '…'`, `import('…')`, <script src="…">.
+# kin/platform.js was the JS IK (deleted by f4a4b87: no IK in the browser); it must stay gone. A module specifier: `from '…'`, `import '…'`, `import('…')`, <script src="…">.
 IMPORT = re.compile(r"""(?:\bfrom\s+|\bimport\s*\(?\s*|\bsrc\s*=\s*)['"]([^'"]+)['"]""")
 PLATFORM = ROOT / "web/kin/platform.js"
 
@@ -122,13 +120,12 @@ def test_import_detector_sees_imports() -> None:
     assert imported("web/x.js", "https://cdn.example/three.js") is None
 
 
-def test_only_the_ghost_uses_the_js_ik() -> None:
-    """kin/platform.js is imported by web/control/ghost.js alone. Everything else draws the host's joint
-    vectors (sim.joints, host.targetJoints, POST /api/place); the other kin/ modules do not reach it."""
-    assert PLATFORM.is_file(), "kin/platform.js moved: update PLATFORM"
+def test_no_page_runs_ik() -> None:
+    """The JS IK is gone: kin/platform.js does not exist and no page names it. Pages draw the host's joint
+    vectors (sim.joints, host.targetJoints, POST /api/place); a ghost's plate is placed from the pose."""
+    assert not PLATFORM.exists(), "kin/platform.js is back: pages do not run IK (host/place.py answers)"
     users = set()
     for f in tracked(".js", ".mjs", ".html"):
-        if f.startswith("web/") and (ROOT / f).resolve() != PLATFORM:
-            if any(imported(f, spec) == PLATFORM for spec in IMPORT.findall((ROOT / f).read_text())):
-                users.add(f)
-    assert users == {"web/control/ghost.js"}, f"kin/platform.js is imported by {sorted(users)}: pages do not run IK"
+        if f.startswith("web/") and any(imported(f, spec) == PLATFORM for spec in IMPORT.findall((ROOT / f).read_text())):
+            users.add(f)
+    assert not users, f"{sorted(users)} import kin/platform.js: pages do not run IK"
