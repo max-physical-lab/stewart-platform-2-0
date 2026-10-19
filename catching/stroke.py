@@ -11,7 +11,7 @@ drive load (1 = torque ceiling incl. the voltage limit) per phase.
 The host's setpoints lead the plan by LAG (balance/loop.py fit_lag on this
 plant: roll 3° at 4 Hz, no ball, gain 1.002, phase −5.54° -> 3.85 ms; 3.86
 used: the strokes' own lag measures 3.9–4.0 ms). The plant does not model
-the drive's limit cycle above 1500 RPM, so strokes past V(z) are flagged
+the drive's limit cycle above the host's cap (catching/machine.py RPM), so strokes past V(z) are flagged
 (`over_cap`) and are not evidence; `on_stop`: the stroke reached the R1 stop.
 
     uv run python -m catching.stroke [-o design/out/catching]

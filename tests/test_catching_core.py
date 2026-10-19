@@ -10,7 +10,7 @@ from balance.ball import BALLS
 from balance.kin import CrankIK
 from catching import impact
 from catching.flight import G, aim, crossing, fly
-from catching.machine import RPM_K8, crank_rate, heave_cap, heave_table, normal_cap, tilt_cone
+from catching.machine import RPM, crank_rate, heave_cap, heave_table, normal_cap, tilt_cone
 from catching.traj import G_MM, Path, meet, poly, quintic, quintics
 
 GOLF = BALLS["golf"]
@@ -144,9 +144,9 @@ def test_mirror_capability_kills_the_horizontal():
 def test_heave_cap_is_the_crank_rate_over_the_steepest_leg(rig_json):
     z = 30.0
     J = CrankIK(rig_json).jacobian(np.array([0, 0, z, 0, 0, 0.0]))
-    assert heave_cap(z) == pytest.approx(crank_rate(RPM_K8) / np.abs(J[:, 2]).max(), rel=1e-3)
+    assert heave_cap(z) == pytest.approx(crank_rate(RPM) / np.abs(J[:, 2]).max(), rel=1e-3)
     zg, v = heave_table()
-    assert 20 < zg[v.argmax()] < 50 and v.max() > 750  # fastest mid-stroke, ~0.8 m/s at 1500 RPM
+    assert 20 < zg[v.argmax()] < 50 and v.max() > 1250  # fastest mid-stroke, 1.33 m/s at 2500 RPM
     assert normal_cap(0.0) == pytest.approx(heave_cap(30.0), rel=1e-3) and normal_cap(30.0) < normal_cap(0.0)
 
 

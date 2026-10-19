@@ -18,7 +18,7 @@ False when MAX_WALKS stopped the ascent first (then θ is a lower bound, as
 it is where an offset sits on BOUNDS). What stopped it is the binding
 constraint (`kind`: a clearance pair's class, a joint limit, reach).
 
-Tilt rate: the crank rate cap (catching/machine.py speed_cap, 1500 RPM)
+Tilt rate: the crank rate cap (catching/machine.py speed_cap: the host's RPM_MAX)
 for the rotation at home, about the pose's origin and about each ball's pivot.
 
 Translation authority (`authority`): plate-frame accel of a rolling ball is

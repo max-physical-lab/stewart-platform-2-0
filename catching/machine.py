@@ -1,8 +1,8 @@
 """The machine's catching limits from the model (rig.json, servo.json, motion_space.json).
 
-- Heave speed cap V(z): every crank at the K8 motor speed (1500 RPM: above
-  it the drive's speed loop limit-cycles ±20–25 %, docs/hardware/servo42d-model.md)
-  through the 16:1 gearbox, divided by the steepest leg's |dq/dz| (IK
+- Heave speed cap V(z): every crank at the host's motor-speed cap (host/machine.py
+  RPM_MAX, 2500 RPM: K8's limit-cycle onset scaled to the 24 V supply, less 5 %;
+  balance/servo.py rpm_cap) through the 16:1 gearbox, divided by the steepest leg's |dq/dz| (IK
   Jacobian, balance/kin.py), over motion_space.json's z extent (the R1
   floor at the center, z ≈ −20.3, is the planners' own Z_MIN).
 - Normal speed: the same cap for a translation along a tilted plate's normal.
@@ -20,9 +20,10 @@ from pathlib import Path
 import numpy as np
 
 from balance.kin import CrankIK
+from host.machine import RPM_MAX
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
-RPM_K8 = 1500.0  # motor RPM: smooth-speed ceiling (K8)
+RPM = RPM_MAX  # motor RPM the planners stay under: the host's cap
 Z_STEP = 2.5  # mm: heave table spacing
 AXES = ("x", "y", "z", "roll", "pitch", "yaw")  # motion_space.json extents, by index
 
@@ -32,7 +33,7 @@ def assets() -> tuple[dict, dict]:
     return (json.loads((ASSETS / "rig.json").read_text()), json.loads((ASSETS / "motion_space.json").read_text()))
 
 
-def crank_rate(rpm: float = RPM_K8) -> float:
+def crank_rate(rpm: float = RPM) -> float:
     rig, _ = assets()
     return rpm * 2 * math.pi / 60 / rig["gearbox"]["ratio"]  # rad/s at the crank
 
@@ -47,7 +48,7 @@ def extent(axis: str) -> tuple[float, float]:
     return e["min"], e["max"]
 
 
-def speed_cap(pose, direction, rpm: float = RPM_K8) -> float:
+def speed_cap(pose, direction, rpm: float = RPM) -> float:
     """Largest plate speed (mm/s) along a unit 6-vector `direction` (mm, deg
     per unit) at `pose`: every crank within its rate."""
     J = ik().jacobian(np.asarray(pose, float))  # rad per pose unit
@@ -56,7 +57,7 @@ def speed_cap(pose, direction, rpm: float = RPM_K8) -> float:
 
 
 @lru_cache(maxsize=4)
-def heave_table(rpm: float = RPM_K8) -> tuple[np.ndarray, np.ndarray]:
+def heave_table(rpm: float = RPM) -> tuple[np.ndarray, np.ndarray]:
     """(z grid, V(z) mm/s) at the center, level, over the motion space's z
     extent (0 where the IK does not close)."""
     lo, hi = extent("z")
@@ -71,12 +72,12 @@ def heave_table(rpm: float = RPM_K8) -> tuple[np.ndarray, np.ndarray]:
     return zg, np.array([cap(z) for z in zg])
 
 
-def heave_cap(z, rpm: float = RPM_K8) -> np.ndarray:
+def heave_cap(z, rpm: float = RPM) -> np.ndarray:
     zg, v = heave_table(rpm)
     return np.interp(z, zg, v, left=0.0, right=0.0)
 
 
-def normal_cap(tilt_deg: float, z: float = 30.0, rpm: float = RPM_K8) -> float:
+def normal_cap(tilt_deg: float, z: float = 30.0, rpm: float = RPM) -> float:
     """Speed (mm/s) along the plate normal of a plate pitched by tilt about y
     at (0, 0, z); 0 where the IK does not close."""
     th = math.radians(tilt_deg)
@@ -86,7 +87,7 @@ def normal_cap(tilt_deg: float, z: float = 30.0, rpm: float = RPM_K8) -> float:
         return 0.0
 
 
-def tangential_cap(z: float = 30.0, rpm: float = RPM_K8) -> float:
+def tangential_cap(z: float = 30.0, rpm: float = RPM) -> float:
     """Sideways (x) plate speed cap, mm/s, level at (0, 0, z)."""
     return speed_cap([0, 0, z, 0, 0, 0], [1, 0, 0, 0, 0, 0], rpm)
 
