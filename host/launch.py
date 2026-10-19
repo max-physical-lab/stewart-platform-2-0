@@ -17,6 +17,12 @@ The miss is the residual at the end; a launch whose miss stays above
 TOL (out of reach at that speed, an apex under the hand) is refused. The
 drag-free solution starts each Newton, so a ball without drag lands on the
 first iteration.
+
+Why not scipy.optimize.root (2026-10-19, on this flight model, golf, 4 cases: speed
+9 and 25 m/s, time 1 and 2.5 s): hybr takes 3–4× longer (35 / 55 / 134 / 392 ms against
+9 / 24 / 26 / 129 ms) because it flies one trial per call: the finite-difference columns
+here fly together in one batched `fly`; and it has no refusal (a stalled residual, a launch
+past v_max, a flight that never comes down) — a preview is asked for at up to 8 Hz.
 """
 
 from __future__ import annotations

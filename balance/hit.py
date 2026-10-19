@@ -4,7 +4,11 @@ Shared by the kernel (balance/stepper.py) and the Python plant step (one
 code: the same bits).
 
 - Air: F = −k_d·|v|·v + k_m·(ω × v) + push, k_d = ½ρ·Cd·A, k_m = ½ρ·π·r³
-  (catching/flight.py's lift C_L = r|ω|/|v|, so plant and planner agree);
+  (kept, not MuJoCo's own fluid model (fluidshape ellipsoid, 2026-10-19 measured: a ping-pong
+  ball, 0.3 s of flight with spin: its Cd and Magnus coefficients fitted to this law still end
+  7.8 mm off — its Cd is half this one's at best fit and its lift scales differently — while this
+  one is within 0.5 mm of the catching planner's catching/flight.py, tests/test_hit.py; the planner
+  and the plant must be one law, and the plant's is the planner's)  (catching/flight.py's lift C_L = r|ω|/|v|, so plant and planner agree);
   ω in the world from the free joint's local angular velocity and the
   ball's quaternion now (not xmat: one step old, 0.1 rad at 1000 rad/s).
 - Contact time. The ball's contact is a linear spring-damper (balance/
