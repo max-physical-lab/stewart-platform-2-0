@@ -22,7 +22,7 @@ cad/simplified.step ──(Shapr3D 匯出, AP242)   cad/camera.step（配件，�
    │  twin/mjcf.py         MuJoCo 模型：每腿 6R 鏈 + 頂座 weld、home 佈局、STL 網格、eye 相機（docs/simulation.md）
    ▼  twin/build.py        全部算完才寫檔（失敗不會留下 id 不一致的資產）；MJCF 先在暫存目錄編譯並驗閉合
 web/assets/{model.glb, collision.npz, catalog.json, rig.json, stewart.xml, meshes/}   ← 生成物，gitignored，`npm run build`；`host/server.py` 伺服 web/（no-cache）與 /ws（即時模擬機器）、/runs/（錄製）、/api/（頁面的幾何問題：`host/inspect.py`；姿態的關節向量：`host/place.py`）
-   │  npm run space：python -m space limits → joint_limits.json · python -m space clearance → clearance.npz · python -m space space → motion_space.json · twin/constrain.py → stewart.xml 加上 range、ctrlrange · balance/envelope.py → motion_space.json 的 home.balance · balance/contacts.py → stewart.xml 加上接觸代理對（放開測試選出）
+   │  npm run space：python -m space limits → joint_limits.json · python -m space clearance → clearance.npz · python -m space space → motion_space.json · twin/constrain.py → stewart.xml 加上 range、ctrlrange · balance/envelope.py → motion_space.json 的 home.balance · catching/heave.py → motion_space.json 的 home.heave · balance/contacts.py → stewart.xml 加上接觸代理對（放開測試選出）
    │
    ▼  web/（three.js r160，importmap 走 CDN，沒有 bundler）
    shared/boot.js     三頁共用：載入資產（model/catalog/rig；曲柄極限不由 boot 讀，來自 hello.crank），組裝 viewer/parts/kin/inspect/sim
@@ -208,7 +208,7 @@ agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所
 - `twin.view(az, el, dist, [tx,ty,tz])`：相機（az 從 +X 往 +Y 量，單位度；dist 單位 mm）。
 - 碰撞（主機回答，要 `npm run serve`）：`await twin.inspect(pose, {ghost})` → `{collisions:[{kind,a,b,count,at,bearing}|{kind:'joint',leg,joint,qDeg,limitDeg,a,b,at}], near, minClearance, contacts, place}`（間隙全在 margin 外時 `minClearance` 為 `Infinity`），碰撞零件紅、近距離琥珀、其餘半透明，並畫出交線；`await twin.inspectJoint(leg, 'R2', 128)` 從 CAD 擺位單獨轉一個關節看它撞到什麼（純網格：轉過頭穿透到面不再相交時回報無碰撞）；`twin.clearCollision()`。
 - 零件（pattern 是 glob：`*` 不跨 `/`、`**` 跨層、`?` 單一字元、`a/**/b` 也比對 `a/b`；pattern 會連同整棵子樹一起比對，所以 `legs/leg_0/rod` 就等於整個 rod 剛體。例如 `legs/*/fork`、`**/screw_*`）：`find`、`isolate(pattern, ghost)`、`colorize(pattern, ghost)`（回傳 legend）、`style(pattern, {color, opacity, visible, finish})`、`reset()`、`tree()`。
-- 也暴露 `catalog`、`rig`、`kin`、`scene`、`camera`、`target`。陰影圖只在模型動了才重畫：直接改 `twin.scene` 或零件（visible、opacity、castShadow、matrix）之後要呼叫 `twin.moved()` 再 `twin.render()`，否則截圖裡的陰影是舊的（API 呼叫自己會處理）。API 以 `web/parts.js` 與 `web/main.js` 的檔頭註解為準；組裝在 `web/boot.js`。
+- 也暴露 `catalog`、`rig`、`kin`、`scene`、`camera`、`target`。陰影圖只在模型動了才重畫：直接改 `twin.scene` 或零件（visible、opacity、castShadow、matrix）之後要呼叫 `twin.moved()` 再 `twin.render()`，否則截圖裡的陰影是舊的（API 呼叫自己會處理）。API 以 `web/shared/parts.js` 與 `web/main.js` 的檔頭註解為準；組裝在 `web/shared/boot.js`。
 
 ## 使用者操作頁（control.html）
 
