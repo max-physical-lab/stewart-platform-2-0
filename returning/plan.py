@@ -7,7 +7,7 @@ host streams). A strike is
           (from rest it may hold first: the duration is a choice, DURATIONS);
   cruise  W s at u along n, tilt held (no ω × r at the contact): the ball meets it anywhere inside;
   brake   u -> 0 at A_PLAN (ramp_time), then hold BRAKE_HOLD;
-  back    to the wait pose in BACK s.
+  back    to the wait pose (`wait`: (a, b, s), home's (0, 0, 0) by default) in BACK s.
 Candidates: contacts every DT_C along the incoming flight (returning/nbfly.py, nominal ball, no spin)
 × flight times TFS × durations; returning/solve.py gives each one's plate and its σ_L. Checked on
 samples of every phase (vectorized): on the sheets (`inside`), every crank within its rate (`Rates`),
@@ -79,10 +79,10 @@ def _q(T, start, end, n):
 
 
 class Planner:
-    def __init__(self, ball: Ball, law: Law, target, center, top: float, radius: float, s_wait: float = 0.0,
-                 sig: Sigmas = SIGMAS):
+    def __init__(self, ball: Ball, law: Law, target, center, top: float, radius: float,
+                 wait: tuple[float, float, float] = (0.0, 0.0, 0.0), sig: Sigmas = SIGMAS):
         self.ball, self.law, self.T, self.sig = ball, law, np.asarray(target, float), sig
-        self.center, self.top, self.radius, self.s_wait = np.asarray(center, float), top, radius, s_wait
+        self.center, self.top, self.radius, self.wait = np.asarray(center, float), top, radius, tuple(map(float, wait))
         self.sheets = Sheets()
         self.z_b = self.sheets.z_b
         self.rates = rates(self.z_b)
@@ -161,9 +161,10 @@ class Planner:
         s_end = sc + uf * WINDOW + uf * Tb / 2
         # the cruise's and brake's ends, the way back: on the sheet, within the rates
         ab = np.stack([ex(a), ex(b)], -1)
-        _, Ra, Rav, _ = _q(np.full(Tf.shape, BACK), (ex(a), 0.0, 0.0), (0.0, 0.0, 0.0), S_BACK)
-        _, Rb, Rbv, _ = _q(np.full(Tf.shape, BACK), (ex(b), 0.0, 0.0), (0.0, 0.0, 0.0), S_BACK)
-        _, Rs, Rsv, _ = _q(np.full(Tf.shape, BACK), (s_end, 0.0, 0.0), (self.s_wait, 0.0, 0.0), S_BACK)
+        wa, wb, ws = self.wait
+        _, Ra, Rav, _ = _q(np.full(Tf.shape, BACK), (ex(a), 0.0, 0.0), (wa, 0.0, 0.0), S_BACK)
+        _, Rb, Rbv, _ = _q(np.full(Tf.shape, BACK), (ex(b), 0.0, 0.0), (wb, 0.0, 0.0), S_BACK)
+        _, Rs, Rsv, _ = _q(np.full(Tf.shape, BACK), (s_end, 0.0, 0.0), (ws, 0.0, 0.0), S_BACK)
         pts_a = np.concatenate([A, ab[:, :1].repeat(3, 1), Ra], 1)
         pts_b = np.concatenate([B, ab[:, 1:].repeat(3, 1), Rb], 1)
         pts_s = np.concatenate([S, np.stack([sc, sc + uf * WINDOW, s_end], 1), Rs], 1)
@@ -233,7 +234,7 @@ class Planner:
         Tb = ramp_time(u, A_PLAN)
         ps.to(ps.t + Tb, (ps.state[0] + u * Tb / 2, 0, 0)).cruise(ps.t + BRAKE_HOLD)
         t_back = ps.t
-        for p, z in ((pa, 0.0), (pb, 0.0), (ps, self.s_wait)):
+        for p, z in zip((pa, pb, ps), self.wait, strict=True):
             if p.t < t_back:
                 p.cruise(t_back)
             p.to(t_back + BACK, (z, 0, 0))

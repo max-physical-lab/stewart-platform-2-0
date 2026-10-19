@@ -105,6 +105,19 @@ home 水平等球（從中心線外進入時不 raise：保持 setpoint，階段
 - **精度的底：球的 e**：沿射向的誤差與真 e 的相關 0.72（高爾夫）、0.70（乒乓），延遲、像素雜訊、μ < 0.2。e ±5 % 的球對球差異 → 1 m 目標 ~±60 mm。Sigmas 假設 2.5 %（σ），抽樣 U(±5 %) 的 σ 是 2.9 %：σ_L 偏低的一部分。
 - 速度（rate）、加速度（accel）、衝程牆（wall）綁住遠目標與大傾角（可達集圖 344）；扭矩實際頂到上限但沒失步。
 
+### 5.1 只彈開的 396 次：取樣，不是等待姿態（`returning/wait.py`）
+
+逐次對照可達集（`reach.json`：完美估測、提前 0.2 s、從 home 出發）：
+
+| 沒規劃的 396 次 | 次數 | 說明 |
+|---|---|---|
+| 可達集外：衝程牆（W） | 230 | 這個來球 × 目標要的傾角落在 θ_max 附近，法向衝程只剩幾 mm |
+| 可達集外：曲柄速度（V）／加速度（A） | 51／6 | 落下球打遠、大傾角快打 |
+| 可達集外，但換個等待姿態可達 | 3 | 見下 |
+| 可達集內：相機看到太晚 | 106 | 52 次用投手先驗可救回（§6.1） |
+
+**等待姿態掃描**：每格（2 球 × 6 來球 × 216 目標 = 2592）從 75 個等待姿態出發並回到它（傾角 θ_w 0／4／8／12° × 8 方位、法向 s_w −20／0／+20 mm，都在打擊面上）：home 788 格；**每格挑最好的等待姿態（先知道球怎麼來：上界）794 格（+0.8 %）**；每個目標固定一個（控制頁可設定）也是 794。75 個姿態裡沒有一個比 home 多（per-wait 739–788）：傾斜等待省下的準備段，換來的是回程與另一側的打擊多走一段。等待姿態只影響準備段與回程（rate、accel、wall 的回程），打擊本身（strike、edge、tilt、衝程牆在接觸點）與它無關，而不可達的格絕大多數綁在後者。**結論：2/3 只彈開是取樣（6 種來球 × 15 目標裡多數超出機器的打擊面），不是等待姿態選錯；不改等待姿態。**
+
 ## 6. 下一步
 
 - 打不到：低角度來球的視野（§5 最大項）→ 外部立體相機（catching.md §5）。
@@ -125,6 +138,7 @@ sh tools/lane.sh 16 uv run python -m returning.sheet       # 認證打擊面 →
 uv run python -m returning.reach                           # 可達集 → design/out/return/reach.json（~15 s）
 sh tools/lane.sh 16 uv run python -m returning.bench -n 3  # Monte Carlo → bench.json（--summary：只重算摘要）
 sh tools/lane.sh 8 uv run python -m returning.audit        # 實際打擊每 1 ms 走 fast wall → audit.json
+sh tools/lane.sh 12 uv run python -m returning.wait        # 等待姿態掃描 → wait.json（AWS 12 workers ~5 min）
 uv run python -m returning.plots                           # 圖 344–346
 sh tools/rtf.sh uv run python -m host.perfmodes return     # RTF
 uv run pytest tests/test_return_core.py tests/test_return_host.py
