@@ -267,11 +267,13 @@ def test_an_answer_goes_to_the_page_that_asked_only():
 
 def test_a_new_ball_whose_mode_fails_keeps_the_old_machine(live, monkeypatch):
     live._apply({"type": "mode", "mode": "balance"})
-    plant, ball = live.plant, live.ball
+    kept = ("plant", "ball", "host", "runner", "sensor", "lag", "safety", "spec", "mode", "landed", "throw")
+    was, drawn, mode = {k: getattr(live, k) for k in kept}, live.rng.bit_generator.state, live.host.mode
 
     def broken(*a, **k):
         raise RuntimeError("no balancer")
     monkeypatch.setattr("host.live.Balancer", broken)
     with pytest.raises(RuntimeError):
-        live._apply({"type": "sim", "action": "kind", "kind": "pingpong" if ball == "golf" else "golf"})
-    assert live.plant is plant and live.ball == ball and live.mode == "balance"
+        live._apply({"type": "sim", "action": "kind", "kind": "pingpong" if live.ball == "golf" else "golf"})
+    assert all(getattr(live, k) is v for k, v in was.items()), [k for k, v in was.items() if getattr(live, k) is not v]
+    assert live.host.mode is mode and live.rng.bit_generator.state == drawn  # the random stream as if never drawn (A17)
