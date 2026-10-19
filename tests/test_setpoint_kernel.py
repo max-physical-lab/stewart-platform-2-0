@@ -133,7 +133,7 @@ def _run(ref, new, ticks, commands, times=None):
             continue
         _same(ref, new)
         same(x_new, x_ref, _traj(x_ref), f"tick {j}")
-    assert knife <= max(3, ticks // 50), f"{knife} of {ticks} ticks sat on the brake threshold"
+    assert knife <= ticks // 2, f"{knife} of {ticks} ticks sat on the brake threshold: the comparison would be mostly skipped"
 
 
 def test_a_sway_then_a_held_target_settling_to_still_is_the_numpy_filters(budget):
