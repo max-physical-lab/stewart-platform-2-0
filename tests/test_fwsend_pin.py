@@ -26,9 +26,9 @@ from host.usb import Link
 
 pytestmark = pytest.mark.pinned  # digests of this Mac's rounding: tools/cloud-run.sh leaves it out (-m 'not pinned')
 
-DIGESTS = {  # sha256 of the trace (both plants: same bits)
-    "live": "dbbfbdf048e294a715ba6c80921ccbfc3f086832ab7b0c4a698b99c39cb94e26",
-    "busy": "7832675a031644852e8e9840cfdc051ee19293abf36ed25d2f6ab1dbac16cd08",
+DIGESTS = {  # sha256 of the trace (both plants: same bits); re-pinned for A30 (TIM reads, REPLY_PROC, G474-clock stamps)
+    "live": "d917627f6d3d584520bfbf6f426db0491ae50eae9ec575773ff1689e99e5666d",
+    "busy": "7704d87936b7cb2c7d4f430ed9dae36b01cc10feb910c94059966cf977e2a651",
 }
 MACHINES = {"live": {}, "busy": {"pattern": 10}}
 AIMS = {"live": fwslots.AIM, "busy": 0.35}
