@@ -258,9 +258,9 @@ def restore(live, path: Path = PATH) -> None:
     state = _Reader(io.BytesIO(body), _externals(live), models).load()
     cursor, limit = state.pop("@safety")
     live.__dict__.update(state)
-    sf = live.safety  # the stream's platform back where it stood: its next walk starts there, not at pose 0
-    sf.space.reset()
-    if sf.space.check(cursor, meshes=False) is not None:  # it was certified there: never
+    sf = live.safety  # the stream's last certified pose and why it stopped (its platform is the wall's: anew)
+    sf.mover.reset()
+    if sf.mover.check(cursor, meshes=False) is not None:  # it was certified there: never
         raise ValueError(f"the stream's certified pose {cursor} is not in this motion space")
     sf.cursor, sf.limit = cursor, limit
     # the pages that set these are gone: whose target it was, commands waiting for a way out, a

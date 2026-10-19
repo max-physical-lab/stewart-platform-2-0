@@ -221,7 +221,7 @@ def of(live, space: bool = True) -> Disturber:
     if (space and d.space is None and getattr(live, "safety", None) is not None
             and getattr(live.certifier, "worker", None) is None):  # a worker answers the checks
         from twin.space import Space  # noqa: PLC0415 — the session's engine, built by Safety
-        d.space = Space(live.safety.space.srv)
+        d.space = Space(live.safety.srv)
     return d
 
 

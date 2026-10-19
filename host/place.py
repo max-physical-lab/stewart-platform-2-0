@@ -92,6 +92,6 @@ def _from(x) -> tuple[np.ndarray, np.ndarray] | None:
     return np.array(pose, float), np.array([[_number(v, "from.joints") for v in r] for r in q], float)
 
 
-def add_routes(app: web.Application, local) -> None:
+def add_routes(app: web.Application) -> None:
     app[PLACER] = Placer()
-    app.router.add_post("/api/place", handler("place", local, lambda a, body: a[PLACER].place(body)))
+    app.router.add_post("/api/place", handler("place", lambda a, body: a[PLACER].place(body)))

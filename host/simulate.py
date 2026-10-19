@@ -80,8 +80,7 @@ class Simulator:
         live._apply({"type": "script", "name": name})
         frames, T, t0p = [], SCRIPTS[name].duration, live.plant.t
         for k in itertools.count(1):  # at absolute times: no step's rounding adds up
-            live.runner.advance(t0p + k / FPS)
-            live._power()  # as the session loop does after each chunk
+            live.advance_to(t0p + k / FPS)  # as the session loop does a chunk
             f = live._frame()
             h, s = f["host"], f["host"]["script"]
             if h["lost"] or h["mode"] != "script":
@@ -101,8 +100,7 @@ class Simulator:
                 "ms": round(1e3 * (time.perf_counter() - t0))}
 
 
-def add_routes(app: web.Application, local) -> None:
+def add_routes(app: web.Application) -> None:
     app[SIMULATOR] = Simulator()
-    app.router.add_get("/api/simulate", handler("simulate", local, lambda a, _body: a[SIMULATOR].scripts()))
-    app.router.add_post("/api/simulate", handler("simulate", local,
-                                                 lambda a, body: a[SIMULATOR].run(body.get("scenario"))))
+    app.router.add_get("/api/simulate", handler("simulate", lambda a, _body: a[SIMULATOR].scripts()))
+    app.router.add_post("/api/simulate", handler("simulate", lambda a, body: a[SIMULATOR].run(body.get("scenario"))))

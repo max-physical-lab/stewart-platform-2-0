@@ -1,11 +1,14 @@
 """The host: the one controller, for the simulated machine and the real one.
 
 Every tick (`rate` Hz) the active mode picks a pose setpoint; the host
-checks it (every leg must close, and `gate(from, to)`, the safety check of
-the step from the last setpoint, must pass: otherwise it keeps the last
-accepted setpoint and flags `unreachable` or `blocked`), turns it into
-crank angles (balance/kin.py CrankIK, each leg on its pose-0 branch) and
-returns them for the machine (host/machine.py). It keeps the last HISTORY s of its setpoints and of the
+checks only that every leg closes (otherwise it keeps the last reachable
+setpoint and flags `unreachable`), turns it into crank angles
+(balance/kin.py CrankIK, each leg on its pose-0 branch) and returns them
+for the machine (host/machine.py). Geometric safety is not checked per
+tick (a mesh query is 36 ms): a pose is certified before it is commanded,
+a stream's targets on the wall (host/wallgate.py), a Go, a Script's way
+home and a way out (host/safety.py, host/certify.py), and Balance keeps
+its tilt under the cap certified at home (balance/control.py). It keeps the last HISTORY s of its setpoints and of the
 encoder reads, so a late camera frame can be read against the plate pose of
 its exposure (`belief`):
 - "command": the setpoint in force then (the platform lags it ~4 ms, and an
@@ -85,7 +88,7 @@ class Follow:
 
 
 class Host:
-    def __init__(self, rig: dict, rate: float = 800.0, belief: str = "command", gate=None):
+    def __init__(self, rig: dict, rate: float = 800.0, belief: str = "command"):
         if not rate > 0:
             raise ValueError(f"host rate {rate} Hz: need > 0")
         if belief not in BELIEFS:
@@ -94,8 +97,7 @@ class Host:
         self.center = self.ik.center
         self.q = self.ik.solve(ZERO, np.zeros(self.ik.n))
         self.setpoint = ZERO.copy()
-        self.unreachable = self.blocked = False
-        self.gate = gate  # (from pose, to pose) -> bool: the step is safe; None: no check
+        self.unreachable = False
         self.mode = Hold()
         self.enc: Reading | None = None
         self.t = 0.0  # host time of the last tick
@@ -125,7 +127,7 @@ class Host:
                 self.lost = why
                 return self._keep(t)
             self.lost, self.q, self.setpoint = None, now, pose
-            self.unreachable = self.blocked = False
+            self.unreachable = False
             if self.power == "on":  # on again, or found again: hold there
                 self.mode = Hold(self.setpoint)
                 self.resynced += 1
@@ -133,8 +135,7 @@ class Host:
         pose = np.asarray(self.mode.pose(t, self), float)
         q, ok = self.ik.reach(pose, self.q)
         self.unreachable = not ok.all()
-        self.blocked = not self.unreachable and self.gate is not None and not self.gate(self.setpoint, pose)
-        if not (self.unreachable or self.blocked):
+        if not self.unreachable:
             self.q, self.setpoint = q, pose.copy()
         return self._keep(t)
 
