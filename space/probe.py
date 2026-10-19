@@ -11,7 +11,7 @@ slab along the last axis, the pieces' bound, the slab along the convex hulls'
 own axis (space/nbscreen.py); then the meshes'
 distance with a slab along the closest points; where that fails, the
 triangle trees decide (space/nbtree.py; {need} in the stop: the distance it
-would take here), and a pair they stop on gets the fast wall's (below).
+would take here); the fast wall's (below) come before the meshes.
 Every certificate is a lower bound on the pair's distance
 anywhere in the ball (space/nbfall.py: to second order, and past it by the
 ratio of the legs that carry the pair).
@@ -25,7 +25,7 @@ fast (with err only): the bounds alone, no exact distance and no memory —
 the pieces' bound, the slab along the hulls' axis, then the trees (nbtree
 least; space/nbprobe.py). Its Gilbert runs longer (REFINE) than the screen's,
 so it can clear a pair the screen cannot (phase 2 on felix: 23 of 300 ray
-stops); the mesh test tries it on every pair it would stop on, from the
+stops); the mesh test tries it on every pair the screen leaves, from the
 same broad phase (nbprobe.boxed), so a pose the fast test passes the mesh
 test passes by construction (the one wall's inner side: host/safety.py).
 """
@@ -62,7 +62,7 @@ class Probe:
         self.culprit = -1  # the pair that hit last: tried first (a bisection keeps hitting it)
         self._bolted = {}
         self._meshed, self._base = {}, {}  # the pairs the meshes decide (per tables' use), bases per margin
-        self._out = np.empty(n, np.int64)  # fast: the broad phase's pairs
+        self._out = np.empty(n, np.int64)  # the error ball's broad phase (both tests)
         self.c_whole, self.r_whole = self.drift.c_whole, self.drift.r_whole
         self._w = nbscreen.scratch()
 
@@ -158,7 +158,7 @@ class Probe:
         among = self._among((limits is not None, partners))
         if D is not None:  # one broad phase for both tests (space/nbprobe.py), so the mesh test's pairs are the fast one's
             if not np.isfinite(D.pad).all():  # boxes grown by NaN overlap nothing: they would pass every pair
-                raise ValueError("probe: the error ball's pads are not finite (a NaN pose or ratio)")
+                raise RuntimeError("probe: the error ball's pads are not finite (a NaN pose or ratio)")  # not a refusal
             n = boxed(np.ascontiguousarray(R), np.ascontiguousarray(t), C.corners, margin / 2 + D.pad, C.I, C.K,
                       among, self._out)
             cand = self._out[:n].copy()
@@ -222,10 +222,8 @@ class Probe:
 
     def _screened(self, order, base, far, R, t, state, tf, D, margin):
         """probe's pair loop under the error ball: the culprit first, then pair
-        order; the cheap certificates compiled (space/nbscreen.py), the meshes here,
-        and a pair the meshes stop on is cleared still if the fast wall's
-        certificates clear it (nbprobe.first: run on stops only, the verdict is
-        the same as running it first on every pair).
+        order; the cheap certificates compiled (space/nbscreen.py), then the fast
+        wall's (nbprobe.first) on what they leave, the meshes here.
         The memory only skips work: each shortcut implies the fresh test
         d ≥ base + more (bound ≤ the pads; far and any slab gap ≤ d), so a
         verdict is a function of the pose and the error alone, never of what
@@ -258,9 +256,10 @@ class Probe:
             if at == len(order):
                 return None
             n = int(order[at])
-            found = self._mesh(n, R, t, state, tf, D, float(base[at]), float(more[at]))
-            if found and self._first(order[at:at + 1], margin, D) < 0:  # the fast wall clears it: so must the meshes
-                found = None
+            # the fast wall's certificates before coal: they clear ~95 % of what the screen leaves (0.35 ms a
+            # pair against coal's 0.7, and coal's near-parallel faces 12–100 ms); what they clear is clear
+            fresh = self._first(order[at:at + 1], margin, D) == 0
+            found = self._mesh(n, R, t, state, tf, D, float(base[at]), float(more[at])) if fresh else None
             if found:
                 return n, found
             at += 1
