@@ -45,3 +45,20 @@ class BVHs:
 
     def __len__(self) -> int:
         return len(self._d)
+
+
+class Transforms:
+    """Every part's coal transform (R, t: parts×…), made when first asked
+    (the same Transform3s(R[n], t[n]) as Collider._transforms): a probe
+    under the error ball asks for a few of the ~100 its candidates name."""
+
+    __slots__ = ("R", "t", "tf")
+
+    def __init__(self, R, t):
+        self.R, self.t, self.tf = R, t, [None] * len(R)
+
+    def __getitem__(self, n):
+        x = self.tf[n]
+        if x is None:
+            x = self.tf[n] = coal.Transform3s(self.R[n], self.t[n])
+        return x

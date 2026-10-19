@@ -93,11 +93,11 @@ def test_the_inspector_is_built_anew_from_new_build_products(monkeypatch):
 
 
 def test_a_failure_of_the_host_is_told_to_the_page(monkeypatch):
-    from host.inspect import Answers  # noqa: PLC0415
+    from host.inspect import Remote  # noqa: PLC0415
 
     def boom(self, what, body):
         raise RuntimeError("the collider broke")
-    monkeypatch.setattr(Answers, "ask", boom)
+    monkeypatch.setattr(Remote, "ask", boom)
 
     async def go():
         async with TestClient(TestServer(make_app())) as c:
@@ -119,3 +119,21 @@ def test_the_stamp_changes_with_a_swapped_directory_and_a_rewritten_file(tmp_pat
     s1 = stamp(tmp_path)
     os.utime(tmp_path / "rig.json", ns=(1, 1))  # rewritten in place (npm run space)
     assert len({s0, s1, stamp(tmp_path)}) == 3 and stamp(tmp_path / "none") == ()
+
+
+def test_questions_are_answered_in_a_process_of_their_own():
+    """coal holds the GIL through a query: on a thread of the server every slider release's
+    collision check slowed the live session's thread (30–115 ms, ~1 s the first)."""
+    import os  # noqa: PLC0415
+
+    from host.inspect import INSPECTOR  # noqa: PLC0415
+
+    async def go():
+        async with TestClient(TestServer(make_app())) as c:
+            r = await c.post("/api/report", json={"pose": [0, 0, 0]})
+            assert r.status == 400 and "pose" in (await r.json())["error"]  # refused there, the page's
+            r = await c.post("/api/report", json={"pose": CLASH})
+            assert r.status == 200 and len((await r.json())["collisions"]) == 9
+            w = c.app[INSPECTOR].worker
+            assert w.proc.pid != os.getpid() and w.proc.is_alive()
+    asyncio.run(go())

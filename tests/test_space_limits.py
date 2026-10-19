@@ -11,10 +11,18 @@ import pytest
 
 from space.collide import CLEAR, Collider
 from space.jsjson import fixed, pretty, stringify
-from space.limits import Limits, leg_signature, partner_signature, sweep_limits, sweep_partners
+from space.limits import (
+    Limits,
+    leg_signature,
+    partner_signature,
+    sweep_limits,
+    sweep_partners,
+)
 from space.platform import Platform
 from space.scene import ASSETS, load_scene
 from tests import jsfixture
+
+pytestmark = pytest.mark.usefixtures("js_meshes")  # decided at the JS's mesh margin (no slack)
 
 
 @pytest.fixture(scope="module")

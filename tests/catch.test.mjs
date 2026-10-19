@@ -2,15 +2,17 @@
 // by hand; a drop followed through its phases (stale frames before the drop
 // reaches the host, a drop that never comes, landing, a bounce between
 // frames, settling, caught, lost, a new ball after); the words; the
-// pitcher's envelope (random drops inside it, the disc clamp); the aim's
-// fall; the trail's window.
+// pitcher's envelope (random drops inside it, the disc clamp), its throw
+// commands, presets and random throws; the host's arc as the aim draws it;
+// a side throw followed in the air beyond the edge; the trail's window.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fall } from '../web/control/catch/aim.js';
+import { arcPoints } from '../web/control/catch/aim.js';
 import { clampDisc, randomDrop } from '../web/control/catch/pitcher.js';
 import { catchStatus } from '../web/control/catch/status.js';
 import { makeTracker, onPlate, plateRotation } from '../web/control/catch/track.js';
 import { stale } from '../web/control/catch/trail.js';
+import { BY, ENVELOPES, PRESETS, RANGE, command, fromLog, randomShot, toLog } from '../web/control/catch/throwspec.js';
 
 const DEG = Math.PI / 180;
 const C = [0, 0, 148.568], TOP = 43, R = 21.35;
@@ -148,13 +150,57 @@ test('clampDisc: inside unchanged; the moved axis gives way', () => {
   close(neg[1], -Math.sqrt(3600 - 100));
 });
 
-test('fall: free fall from the release height, carried sideways by v', () => {
-  const f = fall({ xy: [10, -5], height: 20, v: [100, 50] }, 21.35);
-  close(f.t, Math.sqrt(40 / 9810));
-  assert.deepEqual(f.release, [10, -5, 41.35]);
-  close(f.land[0], 10 + 100 * f.t);
-  close(f.land[1], -5 + 50 * f.t);
-  close(f.land[2], 21.35);
+test('arcPoints: the host rows [t, x, y, z] as the line points, flat', () => {
+  assert.deepEqual([...arcPoints([[0, 1, 2, 3], [0.01, 4, 5, 6]])], [1, 2, 3, 4, 5, 6]);
+  assert.equal(arcPoints(Array.from({ length: 3000 }, (_, i) => [i, 0, 0, 0])).length, 3 * 2048);
+});
+
+test('command: the aimed form host/pitch.py takes, one launch setter, backspin lifting', () => {
+  const base = { aim: [10, -5], height: 1500, distance: 3000, azimuth: 90, arc: 'low', spin: 0 };
+  assert.deepEqual(command({ ...base, by: 'rest', value: 0 }), { aim: [10, -5], height: 1500, azimuth: 90, distance: 0 });
+  assert.deepEqual(command({ ...base, by: 'speed', value: 9 }), { aim: [10, -5], height: 1500, azimuth: 90, distance: 3000, speed: 9000, arc: 'low' });
+  assert.equal(command({ ...base, by: 'speed', value: 'terminal' }).speed, 'terminal');
+  for (const [by, k] of [['elevation', 'elevation'], ['time', 'time'], ['apex', 'apex']]) {
+    const c = command({ ...base, by, value: 7 });
+    assert.equal(c[k], 7);
+    assert.equal(['speed', 'elevation', 'time', 'apex'].filter((m) => m in c).length, 1);
+  }
+  // from +y (azimuth 90) toward the aim: its way is −y; backspin is about h × z = (−1, 0, 0)·… : ω × v lifts
+  const w = command({ ...base, by: 'speed', value: 9, spin: 10 }).spin, v = [0, -1, 0];
+  const lift = w[0] * v[1] - w[1] * v[0];
+  assert.ok(lift > 0 && Math.abs(Math.hypot(...w) - 2 * Math.PI * 10) < 1e-9);
+});
+
+test('presets and random throws are complete shots; the log sliders invert', () => {
+  for (const [, [label, s]] of Object.entries(PRESETS)) {
+    assert.ok(label && BY.includes(s.by) && s.height > 0, label);
+    if (s.by !== 'rest') assert.ok(s.value === 'terminal' || (s.value >= RANGE[s.by].lo && s.value <= RANGE[s.by].hi), label);
+  }
+  let x = 0.3;
+  const rng = () => (x = (x * 9301 + 49297) % 233280 / 233280);
+  for (const kind of Object.keys(ENVELOPES).filter((k) => k !== 'verified')) {
+    for (let i = 0; i < 50; i++) {
+      const s = randomShot(kind, 140, rng);
+      assert.ok(Math.hypot(...s.aim) <= 0.6 * 140 + 1 && s.height >= 10 && s.height <= 20000, kind);
+      if (kind === 'throws') assert.ok(s.distance >= 1000 && s.by === 'apex' && s.value > s.height);
+      if (kind === 'drops1') assert.ok(s.height <= 1000 && s.by === 'rest');
+    }
+  }
+  for (const v of [10, 123, 20000]) close(fromLog(toLog(v, 10, 20000), 10, 20000), v, 1e-9 * v);
+  assert.equal(fromLog(toLog(0, 100, 20000, true), 100, 20000, true), 0);
+  close(fromLog(toLog(500, 100, 20000, true), 100, 20000, true), 500, 1e-6);
+});
+
+test('tracker: a throw from the side is falling while it is in the air beyond the edge', () => {
+  const tr = makeTracker(JUDGE);
+  tr.thrown();
+  assert.equal(tr.feed(0, { pos: [900, 0], gap: 400 }).phase, 'falling');
+  assert.equal(tr.feed(0.1, { pos: [400, 0], gap: 200 }).phase, 'falling');
+  assert.equal(tr.feed(0.2, { pos: [20, 0], gap: 0 }).phase, 'catching');
+  const miss = makeTracker(JUDGE);
+  miss.thrown();
+  miss.feed(0, { pos: [900, 0], gap: 400 });
+  assert.equal(miss.feed(0.3, { pos: [300, 0], gap: -30 }).phase, 'lost'); // under the top beyond the edge: missed
 });
 
 test('trail keeps the last second', () => {

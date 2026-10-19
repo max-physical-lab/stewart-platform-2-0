@@ -48,11 +48,11 @@ class Runner:
         if p.t >= self.next - 1e-12:
             if link is None:
                 self.next += 1 / self.host.rate
-                m.send(self.host.tick(p.t, m.status()))
+                m.send(self.host.tick(p.t, m.status()), p.t)
             else:
                 self.scheduled += 1 / self.host.rate
                 self.next = link.tick(self.scheduled, p.t)
-                link.down.put(p.t, self.host.tick(p.t, link.read(p.t)))
+                link.down.put(p.t, (self.host.tick(p.t, link.read(p.t)), p.t))
                 link.wake = min(link.wake, link.down.next)
         if link is not None and p.t >= link.wake:
             link.pump(p.t, m)

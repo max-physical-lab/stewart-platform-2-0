@@ -3,8 +3,9 @@ ball (space/drift.py tree): each part's triangles in a binary tree of
 spheres (split at the median of their centroids), the two trees walked
 together with k carried in i's frame (the NS states of space/nbfall.py). A pair of nodes is
 clear when their spheres stay base apart however far k's sphere is carried
-(nbgeom carry), or when a slab along their hulls' own axis (Gilbert, here)
-does, vertex by vertex (nbgeom lowest); otherwise the larger node splits.
+(nbgeom carry), when the hulls' gap along a step of Gilbert's search (here)
+less that carry does, or when a slab along the axis it ends at does, vertex
+by vertex (nbgeom lowest); otherwise the larger node splits.
 Two leaves (one triangle each) that neither clears give their bound: the
 least such bound is the pair's, a lower bound on its distance anywhere in
 the ball to second order (each point's own motion bounded: space/nbfall.py
@@ -18,13 +19,17 @@ import math
 
 import numpy as np
 
+from source.jitcache import fresh
+
 from .ik import njit
 from .nbfall import NS, _dot
-from .nbgeom import _mtv, _mv, carry, lowest, spin
+from .nbgeom import _mtv, _mv, carry, lowest_w, spin, work
 from .nbtri import tri_tri
 
+fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
+
 LEAF = 1  # triangles per leaf
-SLAB = 64  # points per node at most for the slab test (larger nodes: spheres only)
+SLAB = 256  # points per node at most for the hulls' tests (larger: spheres only); 64: passes 25 % slower, 1024: 30 %
 STEPS = 40  # Gilbert steps
 
 
@@ -110,9 +115,11 @@ def _far(P, lo, hi, n0, n1, n2):
 
 
 @njit()
-def axis(P, alo, ahi, blo, bhi, R, t):
+def axis(P, alo, ahi, blo, bhi, R, t, base, ca):
     """Direction from points b's hull (i's, held) to points a's (k's, at R, t)
-    by Gilbert's algorithm -> (unit axis in i's frame, found)."""
+    by Gilbert's algorithm -> (unit axis in i's frame, found, low): the first
+    step whose gap along its direction (v·w/|v|, from the support points it
+    takes anyway) less ca reaches base stops there, low that (else −inf)."""
     v, w, x, m = np.empty(3), np.empty(3), np.empty(3), np.empty(3)
     _mv(R, P[alo], x)
     for c in range(3):
@@ -125,67 +132,146 @@ def axis(P, alo, ahi, blo, bhi, R, t):
         for c in range(3):
             w[c] = x[c] + t[c] - P[jb, c]
         vv = _dot(v, v)
+        low = _dot(v, w) / math.sqrt(vv) - ca
+        if low >= base:
+            return v, False, low
         if vv - _dot(v, w) <= 1e-9 * vv:
             break
         d0, d1, d2 = w[0] - v[0], w[1] - v[1], w[2] - v[2]
         u = max(0.0, min(1.0, -(v[0] * d0 + v[1] * d1 + v[2] * d2) / (d0 * d0 + d1 * d1 + d2 * d2)))
         v[0], v[1], v[2] = v[0] + u * d0, v[1] + u * d1, v[2] + u * d2
         if _dot(v, v) < 1e-18:
-            return v, False
+            return v, False, -math.inf
     n = math.sqrt(_dot(v, v))
     if n < 1e-9:
-        return v, False
-    return v / n, True
+        return v, False, -math.inf
+    return v / n, True, -math.inf
 
 
 @njit()
-def least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early, rr):
-    """Trees ka (k's root, carried by R, t: k in i's frame, NS states) and ib
-    (i's root, held) -> a lower bound on their distance over the
-    ball, inf where every node pair clears base (early: the first leaf pair
-    short of base returns its bound; rr: the states' ratio, space/nbfall.py)."""
+def _judge(P, lo, hi, left, c, r, a, b, R, t, base, rr, ca, x, A, nn, w):
+    """Node pair (a of k, b of i)'s bound over the ball (ca: a's carry) ->
+    low; low ≥ base clears it. Spheres first, then a slab along the two
+    triangles' closest points (leaves) or the nodes' hulls' axis (Gilbert):
+    while Gilbert's search goes, the gap here along its direction less a's
+    carry (how far any point of a's sphere moves over the ball, as the
+    spheres' bound reads it) is a bound on the pair's distance over the
+    ball, and clears it once ≥ base; else, at the search's end, the slab
+    along its axis, vertex by vertex (nbgeom lowest: tighter, ~1 µs)."""
+    _mv(R[0], c[a], x)
+    e0, e1, e2 = x[0] + t[0, 0] - c[b, 0], x[1] + t[0, 1] - c[b, 1], x[2] + t[0, 2] - c[b, 2]
+    low = math.sqrt(e0 * e0 + e1 * e1 + e2 * e2) - r[a] - r[b] - ca
+    if low >= base:
+        return low
+    if left[a] < 0 and left[b] < 0 and hi[a] - lo[a] == 3 and hi[b] - lo[b] == 3:  # two triangles
+        for j in range(3):
+            _mv(R[0], P[lo[a] + j], x)
+            for q in range(3):
+                A[j, q] = x[q] + t[0, q]
+        n, ok = nn, tri_tri(A, P[lo[b]: hi[b]], nn)
+    elif hi[a] - lo[a] <= SLAB and hi[b] - lo[b] <= SLAB:  # a gap that clears a's carry is a bound already
+        n, ok, quick = axis(P, lo[a], hi[a], lo[b], hi[b], R[0], t[0], base, ca)
+        if quick >= base:
+            return max(low, quick)
+    else:
+        n, ok = nn, False
+    if ok:
+        _, top_b = _far(P, lo[b], hi[b], n[0], n[1], n[2])
+        low = max(low, lowest_w(P, lo[a], hi[a], n, R, t, rr, w)[1] - top_b)
+    return low
+
+
+@njit(inline="always")
+def _splits_a(left, r, a, b):
+    """Which node of a pair least splits: a (True) or b."""
+    return left[b] < 0 or (left[a] >= 0 and r[a] >= r[b])
+
+
+@njit()
+def least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early, rr, nk, leaf):
+    """_least from no bound yet (see there)."""
+    return _least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early, rr, nk, leaf, math.inf)
+
+
+@njit()
+def need(P, lo, hi, left, right, c, r, ka, ib, R, t, base, rr, nk):
+    """least(early=False) with its branch and bound started from the first
+    short leaf's own bound (the early walk's; a probe's need: space/probe.py
+    Later). It prunes other pairs than least(early=False) does, so either may
+    come out lower; both are lower bounds, short of base iff early is."""
+    leaf = np.empty(2, np.int64)
+    first = _least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, True, rr, nk, leaf, math.inf)
+    return _least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, False, rr, nk, leaf, first)
+
+
+@njit()
+def _least(P, lo, hi, left, right, c, r, ka, ib, R, t, base, early, rr, nk, leaf, best):
+    """Trees ka (k's root, carried by R, t: k in i's frame, NS states; nk its
+    node count) and ib (i's root, held) -> a lower bound on their distance
+    over the ball, inf where every node pair clears base (early: the first
+    leaf pair short of base returns its bound, and leaf its two nodes; rr:
+    the states' ratio, space/nbfall.py). A node of k's carry is the same for
+    every node of i it meets: computed once. Past the first short leaf, a
+    node pair is cleared at the least so far (branch and bound): its bound
+    holds for every triangle under it, so what it holds is no less than that
+    least, and the least found stays a lower bound on the distance (no less
+    than the least over every leaf pair's own bound). best: the least so far
+    to start from, inf or a leaf pair's own bound under base (need)."""
     f, g, h, x = np.empty((NS, 3)), np.empty((6, 3)), np.empty((6, 3)), np.empty(3)
-    A, nn = np.empty((3, 3)), np.empty(3)
+    A, nn, w, memo = np.empty((3, 3)), np.empty(3), work(), np.full(nk, math.nan)
     sw = spin(R, f, g, h, rr)
     stack = np.empty((256, 2), np.int64)
-    stack[0, 0], stack[0, 1], top, best = ka, ib, 1, math.inf
+    stack[0, 0], stack[0, 1], top = ka, ib, 1
     while top:
         top -= 1
         a, b = stack[top, 0], stack[top, 1]
-        _mv(R[0], c[a], x)
-        e0, e1, e2 = x[0] + t[0, 0] - c[b, 0], x[1] + t[0, 1] - c[b, 1], x[2] + t[0, 2] - c[b, 2]
-        low = math.sqrt(e0 * e0 + e1 * e1 + e2 * e2) - r[a] - r[b] - carry(R, t, c[a], r[a], sw, f, g, h, rr)
-        if low >= base:
+        ca = memo[a - ka]
+        if math.isnan(ca):
+            ca = memo[a - ka] = carry(R, t, c[a], r[a], sw, f, g, h, rr)
+        lim = min(base, best)  # a node pair whose bound reaches the least so far holds nothing under it
+        low = _judge(P, lo, hi, left, c, r, a, b, R, t, lim, rr, ca, x, A, nn, w)
+        if math.isnan(low):  # unreachable below ratio 1 (carry finite); never a clearance, never the least
+            low = -math.inf
+        if low >= lim:
             continue
-        leaves = left[a] < 0 and left[b] < 0
-        if leaves and hi[a] - lo[a] == 3 and hi[b] - lo[b] == 3:  # two triangles: their own closest points
-            for j in range(3):
-                _mv(R[0], P[lo[a] + j], x)
-                for q in range(3):
-                    A[j, q] = x[q] + t[0, q]
-            n, ok = nn, tri_tri(A, P[lo[b]: hi[b]], nn)
-        elif hi[a] - lo[a] <= SLAB and hi[b] - lo[b] <= SLAB:
-            n, ok = axis(P, lo[a], hi[a], lo[b], hi[b], R[0], t[0])
-        else:
-            n, ok = nn, False
-        if ok:
-            _, top_b = _far(P, lo[b], hi[b], n[0], n[1], n[2])
-            low = max(low, lowest(P, lo[a], hi[a], n, R, t, rr)[1] - top_b)
-            if low >= base:
-                continue
-        if leaves:
-            if best == best and not low >= best:  # NaN too, and kept: no bound, so no pass
-                best = low
+        if left[a] < 0 and left[b] < 0:
+            best = low
             if early:
+                leaf[0], leaf[1] = a, b
                 return best
             continue
         if top + 2 > len(stack):
             grown = np.empty((2 * len(stack), 2), np.int64)
             grown[:top] = stack[:top]
             stack = grown
-        if left[b] < 0 or (left[a] >= 0 and r[a] >= r[b]):
+        if _splits_a(left, r, a, b):
             stack[top, 0], stack[top, 1], stack[top + 1, 0], stack[top + 1, 1] = left[a], b, right[a], b
         else:
             stack[top, 0], stack[top, 1], stack[top + 1, 0], stack[top + 1, 1] = a, left[b], a, right[b]
         top += 2
     return best
+
+
+@njit()
+def witness(P, lo, hi, left, right, c, r, ka, ib, R, t, base, rr, la, lb):
+    """Whether least(early) would find a short leaf pair, by one it found
+    before: leaves la (of k) and lb (of i) with every node pair on their
+    way down from the roots (least's splits) short of base, and the pair
+    itself — least would reach it and stop there or sooner. Only a witness:
+    False says nothing (walk the trees)."""
+    if la < 0:
+        return False
+    f, g, h, x = np.empty((NS, 3)), np.empty((6, 3)), np.empty((6, 3)), np.empty(3)
+    A, nn, w = np.empty((3, 3)), np.empty(3), work()
+    sw = spin(R, f, g, h, rr)
+    a, b = ka, ib
+    while True:
+        ca = carry(R, t, c[a], r[a], sw, f, g, h, rr)
+        if _judge(P, lo, hi, left, c, r, a, b, R, t, base, rr, ca, x, A, nn, w) >= base:
+            return False
+        if left[a] < 0 and left[b] < 0:
+            return a == la and b == lb
+        if _splits_a(left, r, a, b):
+            a = left[a] if lo[left[a]] <= lo[la] < hi[left[a]] else right[a]
+        else:
+            b = left[b] if lo[left[b]] <= lo[lb] < hi[left[b]] else right[b]

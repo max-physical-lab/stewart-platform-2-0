@@ -46,6 +46,9 @@ from scipy.optimize import least_squares
 from balance import motor_dq as DQ
 from bench import metrics as M
 from mech import servo_bench as SB
+from source.jitcache import fresh
+
+fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "bench" / "results" / "2026-10-17-servo42d-id3"

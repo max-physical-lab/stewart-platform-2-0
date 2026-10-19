@@ -31,6 +31,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .collide import on_meshes
 from .error import ERR
 from .limits import Limits
 from .scene import ASSETS, load_scene
@@ -86,7 +87,7 @@ def _judge(pose):
     assert w.stop is None or np.allclose(w.pose, pose, atol=1e-6), (w.stop, pose)
     stop = sp.check(pose, meshes=True)
     rep = sp.report(pose)
-    m = sp.margin
+    m = on_meshes(sp.margin)  # the report's distances are the meshes'
     pairs = [{"a": p["a"], "b": p["b"], "d": round(p["d"], 4), "kind": _kind(p["a"], p["b"])}
              for p in rep.get("pairs", []) if p["d"] < m]
     return {"pose": [round(x, 4) for x in pose], "ball": stop and stop["text"],

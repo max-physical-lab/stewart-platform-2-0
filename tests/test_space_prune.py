@@ -8,7 +8,7 @@ import math
 import numpy as np
 from numba import njit
 
-from space.nbfall import NS, W, fall, fall_cap
+from space.nbfall import FORM, NS, W, fall, fall_cap
 from space.nbgeom import PRUNE, _mtv, lowest
 
 
@@ -22,7 +22,7 @@ def _every_point(V, lo, hi, axis, R, t, rr):  # nbgeom.lowest before the skip (4
     for j in range(lo, hi):
         for s in range(NS):
             x[s] = V[j, 0] * m[s, 0] + V[j, 1] * m[s, 1] + V[j, 2] * m[s, 2] + tau[s]
-        a, b = fall(x, g, h, rr)
+        a, b = fall(x, g, h, rr, FORM)
         here = min(here, x[0])
         low = min(low, x[0] - a - b)
     return here, low
@@ -70,7 +70,7 @@ def test_the_skip_changes_nothing_and_the_cap_caps():
             c, rad = (box[0] + box[1]) / 2, np.linalg.norm(box[1] - box[0]) / 2
             cap = fall_cap(m, tau, c, rad, rr, np.empty(NS), np.empty(27), np.empty(27), np.empty(5), np.empty(5))
             g, h = np.empty(6), np.empty(6)
-            falls = [sum(fall(V[j] @ m.T + tau, g, h, rr)) for j in range(lo, hi)]
+            falls = [sum(fall(V[j] @ m.T + tau, g, h, rr, FORM)) for j in range(lo, hi)]
             assert max(falls) <= cap * (1 + 1e-12), (n, max(falls), cap)
             skipped += sum(V[j] @ m[0] + tau[0] - cap >= want[1] for j in range(lo, hi))
     assert skipped > 1000  # the skip is exercised

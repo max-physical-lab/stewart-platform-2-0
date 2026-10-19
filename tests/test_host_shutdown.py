@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from host import server
+from host import warming
 from host.server import Session
 
 
@@ -55,7 +55,7 @@ def test_a_session_built_while_the_server_goes_is_never_started(monkeypatch):
         def stop(self):
             self.stopped = True
 
-    monkeypatch.setattr(server, "Live", Live)
+    monkeypatch.setattr(warming, "Live", Live)  # the session is built there (host/warming.py build)
 
     async def go():
         s = Session()

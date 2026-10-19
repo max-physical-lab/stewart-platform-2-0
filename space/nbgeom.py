@@ -1,10 +1,9 @@
 """Compiled kernels of the error-ball certificates (space/drift.py): per pair
-they run in microseconds where numpy's per-call overhead costs ~100 µs.
-Scalar arithmetic throughout (numba's `@` on 3-vectors calls BLAS and
-allocates: ten times slower). States are the NS placements of
-space/nbfall.py. Hulls are flat (points N×3 with offsets per part); pieces
-are padded (parts×pieces×3 centers, radii, counts).
-"""
+they run in microseconds where numpy's per-call overhead costs ~100 µs. Scalar
+arithmetic throughout (numba's `@` on 3-vectors calls BLAS and allocates: ten
+times slower). States are the NS placements of space/nbfall.py. Hulls are flat
+(points N×3 with offsets per part); pieces padded (parts×pieces×3 centers, radii,
+counts)."""
 
 from __future__ import annotations
 
@@ -12,9 +11,12 @@ import math
 
 import numpy as np
 
-from .ik import njit
-from .nbfall import NS, _dot, fall, fall3, fall_cap
+from source.jitcache import fresh
 
+from .ik import njit
+from .nbfall import FORM, NS, _dot, fall, fall3, fall_cap
+
+fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 PRUNE = 24  # points: from this many, lowest() caps their fall first and skips the high ones
 
 
@@ -111,7 +113,12 @@ def inverse(R, t):
 def within(pc, pr, pn, i, k, R, t, base, rr):
     """k held in i's frame (R, t: k in i per state): the largest carry of a
     piece of k whose sphere comes within base + its carry of one of i's."""
-    f, g, h, x = np.empty((NS, 3)), np.empty((6, 3)), np.empty((6, 3)), np.empty(3)
+    return within_w(pc, pr, pn, i, k, R, t, base, rr, work())
+
+
+@njit()
+def within_w(pc, pr, pn, i, k, R, t, base, rr, w):
+    f, g, h, x = w[11:]
     sw = spin(R, f, g, h, rr)
     most = 0.0
     for a in range(pn[k]):
@@ -138,7 +145,20 @@ def support(H, lo, hi, n0, n1, n2):
 
 
 @njit()
+def work():
+    """Scratch for lowest_w and within_w: allocating it per call costs ~50 ns an array."""
+    return (np.empty((NS, 3)), np.empty(NS), np.empty(NS), np.empty(6), np.empty(6), np.empty((2, 3)), np.empty(3),
+            np.empty(27), np.empty(27), np.empty(5), np.empty(5), np.empty((NS, 3)), np.empty((6, 3)),
+            np.empty((6, 3)), np.empty(3))
+
+
+@njit()
 def lowest(V, lo, hi, axis, R, t, rr):
+    return lowest_w(V, lo, hi, axis, R, t, rr, work())
+
+
+@njit()
+def lowest_w(V, lo, hi, axis, R, t, rr, w):
     """Points V[lo:hi] (k's, in its frame) carried by k's placements in i's
     frame (R, t: the NS states; rr their ratio) -> (their least height along `axis` here,
     its lower bound over the ball to second order). Each point's height
@@ -149,7 +169,7 @@ def lowest(V, lo, hi, axis, R, t, rr):
     least, the lowest point taken first: the same two values, a 28-state
     fall for a few points instead of all (a hull's are spread over tens of
     mm along the axis; the falls are a few)."""
-    m, tau, x, g, h = np.empty((NS, 3)), np.empty(NS), np.empty(NS), np.empty(6), np.empty(6)
+    m, tau, x, g, h, b0, b1, v0, v1, n0, n1 = w[:11]
     for s in range(NS):
         _mtv(R[s], axis, m[s])
         tau[s] = _dot(axis, t[s])
@@ -158,7 +178,6 @@ def lowest(V, lo, hi, axis, R, t, rr):
         return here, low
     cap, first = math.inf, lo  # no point skipped
     if hi - lo >= PRUNE:  # a cap on every point's fall: a point whose height less it cannot lower `low` is skipped
-        b0, b1 = np.empty((2, 3)), np.empty(3)
         for q in range(3):
             b0[0, q], b0[1, q] = math.inf, -math.inf
         for j in range(lo, hi):
@@ -170,7 +189,7 @@ def lowest(V, lo, hi, axis, R, t, rr):
         for q in range(3):
             b1[q] = (b0[0, q] + b0[1, q]) / 2
         rad = math.sqrt((b0[1, 0] - b0[0, 0]) ** 2 + (b0[1, 1] - b0[0, 1]) ** 2 + (b0[1, 2] - b0[0, 2]) ** 2) / 2
-        cap = fall_cap(m, tau, b1, rad * (1 + 1e-9), rr, x, np.empty(27), np.empty(27), np.empty(5), np.empty(5))
+        cap = fall_cap(m, tau, b1, rad * (1 + 1e-9), rr, x, v0, v1, n0, n1)
     for k in range(lo - 1 if cap < math.inf else lo, hi):  # the lowest point first: its bound sets `low`
         j = first if k < lo else k
         x0 = V[j, 0] * m[0, 0] + V[j, 1] * m[0, 1] + V[j, 2] * m[0, 2] + tau[0]
@@ -179,7 +198,7 @@ def lowest(V, lo, hi, axis, R, t, rr):
             continue
         for s in range(NS):
             x[s] = V[j, 0] * m[s, 0] + V[j, 1] * m[s, 1] + V[j, 2] * m[s, 2] + tau[s]
-        a, b = fall(x, g, h, rr)
+        a, b = fall(x, g, h, rr, FORM)
         low = min(low, x[0] - a - b)
     return here, low
 
@@ -188,8 +207,13 @@ def lowest(V, lo, hi, axis, R, t, rr):
 def slab(H, off, i, k, axis, R, t, rr):
     """Gap of parts i and k along `axis` (fixed in i's frame; i's hull held,
     k's carried) -> (gap here, its lower bound over the ball)."""
+    return slab_w(H, off, i, k, axis, R, t, rr, work())
+
+
+@njit()
+def slab_w(H, off, i, k, axis, R, t, rr, w):
     hi = support(H, off[i], off[i + 1], axis[0], axis[1], axis[2])
-    here, low = lowest(H, off[k], off[k + 1], axis, R, t, rr)
+    here, low = lowest_w(H, off[k], off[k + 1], axis, R, t, rr, w)
     return here - hi, low - hi
 
 
@@ -233,13 +257,27 @@ def separate(H, off, i, k, R, t, steps):
 
 
 @njit()
-def pads(R, t, c, r, rr):
-    """Each part's whole sphere carried over the ball (R, t: states×parts×…; rr each one's ratio)."""
+def pads(R, t, c, r, rr, grp):
+    """Each part's whole sphere carried over the ball (R, t: states×parts×…; rr each one's ratio;
+    grp: parts of one body and ratio share a group, so their turns' fall (spin) is computed once).
+    A body the same at every state (the frame) carries its parts by exactly 0 below ratio 1: every
+    difference in fall3 is then 0, and so are rest(0, 0, r) and the spin (R·Rᵀ's antisymmetric part
+    sums the same products in the same order)."""
     out = np.empty(len(r))
     f, g, h, Rp, tp = np.empty((NS, 3)), np.empty((6, 3)), np.empty((6, 3)), np.empty((NS, 3, 3)), np.empty((NS, 3))
+    G = grp.max() + 1
+    sw, done, still = np.empty((G, 3)), np.zeros(G, np.bool_), np.zeros(G, np.bool_)
     for p in range(len(r)):
+        q = grp[p]
+        if done[q] and still[q] and rr[p] < 1:  # carried nowhere (the frame): its carry is exactly 0
+            out[p] = 0.0
+            continue
         Rp[:], tp[:] = R[:, p], t[:, p]
-        out[p] = carry(Rp, tp, c[p], r[p], spin(Rp, f, g, h, rr[p]), f, g, h, rr[p])
+        if not done[q]:
+            sw[q, 0], sw[q, 1], sw[q, 2] = spin(Rp, f, g, h, rr[p])
+            still[q] = (Rp == Rp[0]).all() and (tp == tp[0]).all()
+            done[q] = True
+        out[p] = carry(Rp, tp, c[p], r[p], sw[q], f, g, h, rr[p])
     return out
 
 

@@ -6,7 +6,9 @@ distance anywhere in the error ball (space/drift.py):
   centers): its gap here less how far k's whole sphere is carried, its own
   lower bound over the ball (vertex by vertex), its gap less the pieces'
   closure;
-  the triangle trees (space/nbtree.py least), which decide.
+  the triangle trees (space/nbtree.py least), which decide;
+before them all, a pair with a two-joint clearance table (space/clearance.py)
+whose cells over the joints' swing all clear its base.
 The first pair none clears is the stop. One call per probe: the per-call
 overhead of the kernels it chains (~2 µs each, 216 pairs × 3 calls a probe)
 was most of the Python loop's cost.
@@ -18,10 +20,15 @@ import math
 
 import numpy as np
 
+from source.jitcache import fresh
+
 from .ik import njit
+from .nbclear import clear
 from .nbfall import NS
 from .nbgeom import _mv, _mtv, carry, inverse, lowest, spin, support, within
 from .nbtree import least
+
+fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 REFINE = 400  # Gilbert steps more for a pair its first ones leave short
 
@@ -113,16 +120,26 @@ def _slab(H, off, i, k, v, steps, Rr, tr, rr, moves, b, w, y, m, ax):
 
 @njit()
 def first(order, I, K, base, R, t, rrp, pad, cw, rw, H, off, pc, pr, pn,
-          TP, Tlo, Thi, Tl, Tr, Tc, Trad, roots, steps):
+          TP, Tlo, Thi, Tl, Tr, Tc, Trad, roots, nodes, steps,
+          tab, tj, tbase, troot, tchild, sn, sa, sb, ss, q, dq):
     """Index into `order` (pair indices) of the first pair no certificate
     clears at its base (base[pair]), or -1. R, t: states×parts placements;
-    rrp, pad: each part's ratio and carried whole sphere (space/drift.py at)."""
+    rrp, pad: each part's ratio and carried whole sphere (space/drift.py at);
+    nodes: each part's tree's node count (Drift.nodes); tab … ss: the
+    clearance tables (space/cleartables.py Tables.args); q, dq: the joints at
+    the pose and their swing over the ball (6×6 rad)."""
     Rr, tr = np.empty((NS, 3, 3)), np.empty((NS, 3))
     f, g, h, x, d = np.empty((NS, 3)), np.empty((6, 3)), np.empty((6, 3)), np.empty(3), np.empty(3)
     v, w, y, m, ax = np.empty(3), np.empty(3), np.empty(3), np.empty(3), np.empty(3)
+    leaf = np.empty(2, np.int64)  # least's stop (unused here)
     for j in range(len(order)):
         n = order[j]
         i, k, b = I[n], K[n], base[n]
+        tn = tab[n]
+        if tn >= 0 and b <= tbase[tn]:
+            la, ja, lb, jb = tj[tn, 0], tj[tn, 1], tj[tn, 2], tj[tn, 3]
+            if clear(troot[tn], tchild, q[la, ja], q[lb, jb], dq[la, ja], dq[lb, jb], sn, sa, sb, ss):
+                continue
         rr = max(rrp[i], rrp[k])
         _rel(R, t, i, k, Rr, tr, d)
         sw = spin(Rr, f, g, h, rr)
@@ -145,7 +162,7 @@ def first(order, I, K, base, R, t, rrp, pad, cw, rw, H, off, pc, pr, pn,
             more = min(pad[i] + pad[k], within(pc, pr, pn, i, k, Rr, tr, b, rr), within(pc, pr, pn, k, i, Ri, ti, b, rr))
             if gap >= b + more:
                 continue
-        if least(TP, Tlo, Thi, Tl, Tr, Tc, Trad, roots[k], roots[i], Rr, tr, b, True, rr) >= b:
+        if least(TP, Tlo, Thi, Tl, Tr, Tc, Trad, roots[k], roots[i], Rr, tr, b, True, rr, nodes[k], leaf) >= b:
             continue
         return j
     return -1

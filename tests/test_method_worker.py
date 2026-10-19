@@ -49,7 +49,7 @@ def test_a_stretched_design_needs_its_limits_and_a_failure_is_an_answer(built):
 
 
 def test_the_cache_fingerprint_covers_what_the_workers_import(monkeypatch, tmp_path):
-    from design.method import cache  # noqa: PLC0415
+    from source import closure  # noqa: PLC0415
     from design.method.cache import KEYS_ONLY, fingerprint, sources  # noqa: PLC0415
     s = set(sources())
     assert {"design/coverage.py", "design/ops.py", "design/fullmodel.py", "space/collide.py", "space/ik.py",
@@ -57,7 +57,7 @@ def test_the_cache_fingerprint_covers_what_the_workers_import(monkeypatch, tmp_p
             "design/method/evaluator.py", "design/method/evalrays.py", "design/method/certbound.py"} <= s  # what it caches
     assert not s & set(KEYS_ONLY) and all(not f.startswith("tests/") for f in s)
     (tmp_path / "a.py").write_text("x = 1")
-    monkeypatch.setattr(cache, "ROOT", tmp_path)
+    monkeypatch.setattr(closure, "ROOT", tmp_path)  # the fingerprint reads files there (source/closure.py)
     before = fingerprint(["a.py"])
     (tmp_path / "a.py").write_text("x = 2")
     assert fingerprint(["a.py"]) != before  # an edited source: a fresh cache file

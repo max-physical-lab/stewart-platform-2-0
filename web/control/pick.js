@@ -78,6 +78,9 @@ export function attachPick(app, { show, shown }) {
     down = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;
   });
   canvas.addEventListener('pointercancel', () => { down = null; });
+  canvas.addEventListener('pointermove', (e) => { // travelled once: a drag, even if it comes back
+    if (down && e.pointerId === down.id && Math.hypot(e.clientX - down.x, e.clientY - down.y) > DRAG) down = null;
+  });
   canvas.addEventListener('pointerup', (e) => {
     const d = down;
     down = null; // a press ends here: a release after a press elsewhere is no click

@@ -30,6 +30,7 @@ class CameraSpec:
     fps: float = 120.0  # DECXIN-2633V2 at 1280×960
     latency: float = 0.020  # s, exposure -> result at the host (ASSUMED)
     noise_px: float = 0.3  # ball-center noise, px rms per axis (ASSUMED: a fitted outline)
+    noise_d_px: float = 0.5  # apparent-diameter noise, px rms (ASSUMED: catching/observe.py)
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,7 @@ class Frame:
     px: np.ndarray | None  # the ball center's pixel (None: not seen)
     truth: np.ndarray  # where the ball really was (plate frame, mm): for logs, not for the host
     xy: np.ndarray | None = None  # the host's reading of px: ball center, plate frame, mm
+    d_px: float | None = None  # the ball's apparent diameter, px (its distance: balance/camera.py)
 
 
 class Sensor:
@@ -48,6 +50,7 @@ class Sensor:
         self.cam = Camera(plant.rig)
         self.sight = Sightline(plant.m, self.cam)
         self.rng = np.random.default_rng(seed)
+        self.rng_d = np.random.default_rng([seed, 1])  # the diameter's own: the pixels' stream as before it
         self.next = plant.t + phase  # first exposure, s
         self.queue: deque[Frame] = deque()
 
@@ -60,7 +63,8 @@ class Sensor:
         ready = t + self.spec.latency
         if not (p.placed and self.cam.in_image(px) and self.sight.visible(p.d, center)):
             return Frame(t, ready, None, s["pos"][:2].copy())
-        return Frame(t, ready, px + self.rng.normal(0, self.spec.noise_px, 2), s["pos"][:2].copy())
+        d_px = self.cam.diameter(center, R, p.ball.radius * 1e3, px) + self.rng_d.normal(0, self.spec.noise_d_px)
+        return Frame(t, ready, px + self.rng.normal(0, self.spec.noise_px, 2), s["pos"][:2].copy(), d_px=d_px)
 
     def idle_until(self) -> tuple[float, float]:
         """(t, ready): update has nothing to do on a step that ends before t and before

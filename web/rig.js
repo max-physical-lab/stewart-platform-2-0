@@ -1,8 +1,7 @@
 // Bind rig.json bodies to meshes and draw them where the host says: a pose
 // with its joint vector (frames, recorded runs), or a pose the host solves
-// for (setPose: POST /api/place, host/place.py). No IK here (CLAUDE.md rule
-// 6; the one left in the browser is the control page's slider preview,
-// control/ghost.js): the forward chain is composed from the joints
+// for (setPose: POST /api/place, host/place.py). No IK in the browser
+// (CLAUDE.md rule 6): the forward chain is composed from the joints
 // (kin/placement.js jointState).
 import { jointState, rigidSets } from './kin/placement.js';
 import { batchModel } from './batch.js';

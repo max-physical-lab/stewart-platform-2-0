@@ -29,7 +29,7 @@ export function runPlot({ height = 150, settleMm = 5, onSeek = () => {} } = {}) 
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const t = run.t, T1 = t[t.length - 1], top = nice(Math.max(settleMm * 2, ...run.truth.map(dist)));
     const x = (s) => L + (s / T1) * (w - L - R), y = (v) => T + (1 - v / top) * (h - T - B);
-    g.font = `${tok('--text-chart')} ${tok('--font-chart')}`;
+    g.font = `${tok('--text-chart')} ${tok('--font-mono')}`;
     g.fillStyle = tok('--panel-muted');
     g.fillText(`${top} mm`, 0, T - 3);
     g.fillText('0', L - 10, h - B);

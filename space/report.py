@@ -26,7 +26,9 @@ import json
 
 import numpy as np
 
+from . import collide
 from .collide import CLEAR, ZONE, Collider
+from .kin import bearing
 from .limits import Limits, swept_state
 from .platform import Platform
 from .scene import ASSETS, Scene, load_scene
@@ -54,7 +56,8 @@ class Inspector:
             self.limits, self.stale = None, str(e)
 
     def hello(self) -> dict:
-        return {"margin": CLEAR, "zone": dict(ZONE), "limits": self.limits is not None, "stale": self.stale}
+        return {"margin": CLEAR, "slack": collide.SLACK, "zone": dict(ZONE), "limits": self.limits is not None,
+                "stale": self.stale}  # near/minClearance are mesh distances: under margin + slack
 
     def check(self, pose, margin: float = CLEAR):
         """(placement state, the collider's report) at pose on its own IK, or (None, {ok: False, unreachable})."""
@@ -84,7 +87,7 @@ class Inspector:
     def _joint_at(self, st, leg: int, name: str):
         j = self.rig["chain"].index(name)
         R, t = st.leg_T(leg, j)
-        return R @ np.asarray(self.rig["legs"][leg]["joints"][j]["point"], float) + t
+        return R @ bearing(self.rig["legs"][leg], j) + t
 
     def _state(self, st) -> dict:
         """Every part's transform (catalog id -> {R, t}): a state the page draws as it is."""
@@ -123,5 +126,5 @@ class Inspector:
         J = self.rig["legs"][leg]["joints"][j]
         R, t = st.leg_T(leg, j)
         w = R @ np.asarray(J["dir"], float)
-        return {"leg": leg, "joint": j, "center": _f(R @ np.asarray(J["point"], float) + t),
+        return {"leg": leg, "joint": j, "center": _f(R @ bearing(self.rig["legs"][leg], j) + t),
                 "dir": _f(w / np.linalg.norm(w), 6), **{k: float(v) for k, v in ZONE.items()}}

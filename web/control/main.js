@@ -18,19 +18,23 @@
 // Every page connected sees the same machine: a mode chosen on one is shown
 // on all. The page is a desk of windows (win/desk.js) under one top bar
 // (bar.js): controls (light cards: Power, Target, Script, Collision,
-// Pitcher), instruments (dark panels: Now, Pose · Cranks, Drives, Tracking,
+// Pitcher, Disturb), instruments (dark panels: Now, Pose · Cranks, Drives, Tracking,
 // Ball, Camera); every time chart reads one feed (chart/timechart.js).
-import { boot } from '../boot.js';
 import { makeBall } from '../ball.js';
 import { makeBar } from './bar.js';
 import { frameIn, orbit } from './camera.js';
 import { makeCatch } from './catch/view.js';
 import { makeFeed } from './chart/timechart.js';
+import { makeDisturb } from './disturb/view.js';
+import { attachDrag } from './drag.js';
+import { settler } from './dragmath.js';
 import { makeGhost } from './ghost.js';
+import { ask } from '../inspect.js';
 import { inspectPanel } from './inspect.js';
-import { makeLink } from './link.js';
+import { fail } from './loader.js';
 import { movePanel } from './move.js';
 import { pauseControl } from './pause.js';
+import { MODES, PLAN } from './plan.js';
 import { cameraPanel } from './panels/camera.js';
 import { drivesPanel, trackingPanel } from './panels/drives.js';
 import { nowPanel } from './panels/now.js';
@@ -39,39 +43,13 @@ import { attachPick } from './pick.js';
 import { posePanel } from './pose.js';
 import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
-import { adopter, leader, pending } from './sync.js';
+import { start } from './start.js';
+import { adopter, leader, paused, pending } from './sync.js';
 import { progress, status } from './status.js';
+import { ang, dist, RPM } from './units.js';
 import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
 import { phoneShell } from './win/phone.js';
-
-const MODES = ['idle', 'script', 'stream', 'move', 'balance']; // idle: no mode (the host holds; the machine may be off)
-const RPM = 60 / (2 * Math.PI);
-const PLAN = { left: ['power', 'target', 'script', 'collision', 'pitcher'], right: ['drives', 'tracking', 'ball', 'camera'],
-  bottom: ['now', 'time'], fill: 'time',
-  sizes: { power: 'm', target: 'm', script: 'm', collision: 'm', pitcher: 'm', now: 'm', time: 'm', drives: 'm',
-    tracking: 'm', ball: 'm', camera: 's' } };
-const loading = document.getElementById('loading');
-const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); // mm
-const ang = (a, b) => Math.max(...[3, 4, 5].map((k) => Math.abs(a[k] - b[k]))); // deg: the largest axis off
-
-async function main() {
-  const app = await boot(document.body, null, { coalesce: true }); // the windows are the readout
-  let hello = null, ui = null, early = [];
-  const link = makeLink({
-    onHello: (h) => { hello = h; if (ui) ui.hello(h); else early.forEach((f) => f()); },
-    onFrame: (f) => ui?.frame(f),
-    onPlan: (p) => ui?.planned(p),
-    onRanges: (r) => ui?.ranges(r),
-    onRefused: (r) => ui?.refused(r),
-    onError: (e) => (ui ? ui.error(e) : (loading.textContent = `ERROR: ${e.message}`)),
-    onDown: (m) => (ui ? ui.down(m) : loading.textContent.startsWith('ERROR') || (loading.textContent = m)),
-  });
-  if (!hello) await new Promise((r) => early.push(r)); // the drive limits and scripts come with it
-  loading.remove();
-  ui = build(app, link, hello);
-  ui.hello(hello);
-}
 
 function build(app, link, first) {
   const ghost = makeGhost(app), feed = makeFeed();
@@ -79,7 +57,7 @@ function build(app, link, first) {
   const desk = makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean) });
   // mode: the page's; modeAsked: what it asked the host and the frames do not show yet; lead: whether its sliders are the host's target
   let mode = null, ball = null, plateTop = null, shown = null, h = first, led = false, powered = true;
-  const modeAsked = pending(), lead = leader(), adopt = adopter();
+  const modeAsked = pending(), lead = leader(), adopt = adopter(), wanted = paused();
   let modeRefused = -Infinity; // when the host last refused a mode (its first stream target is refused after it)
 
   // ---- windows, in the order a phone stacks them ----
@@ -90,10 +68,13 @@ function build(app, link, first) {
     getTarget: () => pose.pose(), check: () => inspect.check() });
   pose = posePanel(desk, {
     home: first.home, extent: first.space,
-    drive: (p) => ghost.setPose(p),
-    onPose: (p, { adopted }) => { inspect.onPose(); if (mode === 'stream' && !adopted) stream(p); },
-    onSettle: () => inspect.onSettle(),
-    onAsk: (p, box) => { if (slider(mode) && link.up()) link.send({ type: 'ranges', pose: p, box }); }, // band.js
+    host: (body, signal) => ask('place', body, { signal }), show: (v) => ghost.show(v), // target.js decides, the ghost draws
+    onPose: () => inspect.onPose(),
+    stream: (p) => stream(p), // target.js decides when (Stream, the page leading); false: not sent (paused)
+    onSettle: () => { if (slider(mode)) inspect.onSettle(); }, // a decision that lands after the mode left: no check
+    onAsk: (p, box) => { // band.js; paused: asked on Resume
+      if (slider(mode) && link.up()) { if (pause.paused()) wanted.mark(); else link.send({ type: 'ranges', pose: p, box }); }
+    },
     tail: move.tail, after: move.notes,
   });
   const camera = orbit(app.v);
@@ -103,16 +84,34 @@ function build(app, link, first) {
   const collision = desk.add({ id: 'collision', kind: 'card', title: 'Collision', sizes: ['m'], widths: { m: 268 },
     body: [...inspect.collide.querySelector('.fold > div').childNodes] }); // inspect.js's card, on the desk
   const catcher = makeCatch(app, { sim: link.sim, desk, feed });
+  const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls }); // the world's loads
   const timeline = timelinePanel(desk, feed, app.crankLimits);
   const tracking = trackingPanel(desk, feed);
   const drives = drivesPanel(desk, feed, { rpmMax: first.rpmMax, torqueShare: first.torqueShare });
   const eye = cameraPanel(desk, app);
   pick = attachPick(app, { show: inspect.show, shown: inspect.shown });
+  const dropped = settler(); // Stream: after a drop, the target becomes where the host's walk along the wall ended
+  attachDrag(app, camera, { active: () => slider(mode) && powered && link.up(), pose: () => pose.pose(),
+    // the drag streams every pointer pose itself, then follow(p, sent): sent, the host has it (target.js streams it
+    // no more); not sent (paused), the page leads and a resume tells it; the walk along the wall is the host's
+    onDrag: (p) => { pose.follow(p, mode === 'stream' && stream(p)); },
+    // the drop: in Stream the host's walk decides where it ends (dropped: adopted, its walls asked then); in Move the target, settled
+    onDrop: (p) => {
+      if (mode !== 'stream') { pose.set(p); return; }
+      const sent = stream(p);
+      pose.follow(p, sent);
+      if (sent) dropped.arm();
+    } });
 
   const pause = pauseControl((on) => link.sim('pause', { on })); // the session's: every page shows it
   const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
   // paused: nothing runs to take a target (the host would refuse it); the latest goes on Resume (frame)
-  const stream = (p) => { if (pause.paused()) return; lead.sent(); adopt.sent(); link.send({ type: 'stream', pose: p }); };
+  // -> sent (paused: not; the page still leads, so a resume tells the target: pose.retell)
+  const stream = (p) => {
+    if (pause.paused()) return false;
+    dropped.cancel(); lead.sent(); adopt.sent(); link.send({ type: 'stream', pose: p });
+    return true;
+  };
   // m chosen here (send: tell the host) or on another page (shown only)
   function setMode(m, send = true) {
     if (send) modeAsked.ask(m);
@@ -122,7 +121,7 @@ function build(app, link, first) {
     collision.show(slider(m));
     for (const n of [...move.tail, ...move.notes]) n.hidden = m !== 'move';
     script.win.show(m === 'script');
-    catcher.show(m === 'balance');
+    catcher.show(m === 'balance' || m === 'catch');
     now.reset('…');
     move.cancel();
     script.cancel();
@@ -130,18 +129,23 @@ function build(app, link, first) {
     if (send) link.send({ type: 'mode', mode: m });
     if (slider(m)) {
       pose.hint(m === 'stream' ? 'streamed live' : 'then Go');
-      ghost.setPose(pose.pose());
+      pose.redraw(); // the target on the ghost and the sliders, its walls asked
+      pose.streaming(m === 'stream');
       adopt.enter(m); // the host's target, from its first frame in m: nothing sent
-      pose.ask(); // the sliders' walls at the target
-    } else adopt.drop();
+    } else {
+      pose.idle(); // the ghost is the host's target (frames): no slider question drawn over it
+      pose.streaming(false);
+      adopt.drop();
+    }
   }
 
   bar = makeBar({
     modes: [['balance', 'Balance', 'the host keeps a ball on the plate', 'Auto'],
+      ['catch', 'Catch', 'the host catches a dropped ball, then balances it', 'Auto'],
       ['script', 'Script', 'a scripted trajectory', 'Manual'], ['move', 'Move', 'set a target, then Go', 'Manual'],
       ['stream', 'Stream', 'sliders streamed live (800 Hz)', 'Manual']],
     onMode: setMode,
-    onGhost: (on) => ghost.show(on && powered),
+    onGhost: (on) => ghost.visible(on && powered),
     onRate: (k) => link.sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button,
   });
@@ -162,6 +166,7 @@ function build(app, link, first) {
       pose.home(m.home, m.space);
       timeline.home(m.home);
       catcher.hello(m);
+      disturbs.hello(m);
       drives.configure(m);
       bar.configure(m.sim ?? null);
       pause.hello(m.sim ?? null);
@@ -181,16 +186,20 @@ function build(app, link, first) {
       const host = f.host, m = modeAsked.see(host.certifying?.mode ?? host.mode);
       power.frame(host.power);
       const on = !host.power || host.power.state === 'on'; // off: no target to show, nothing to drive
-      if (on !== powered) { powered = on; ghost.show(on && bar.ghost()); }
+      if (on !== powered) { powered = on; ghost.visible(on && bar.ghost()); }
       bar.lock(!on);
       if (MODES.includes(m) && m !== mode) { bar.show(m); setMode(m, false); }
       if (f.sim) {
         const was = pause.paused();
         bar.frame(f.sim.k, f.sim.rtMax ?? null);
         pause.frame(f.sim);
-        if (was && !pause.paused() && mode === 'stream' && led) stream(pose.pose()); // resumed: the sliders' latest
+        if (was && !pause.paused()) { // resumed: the target again (target.js tells it if the page leads), the walls asked meanwhile
+          if (mode === 'stream') pose.retell();
+          if (wanted.take()) pose.ask();
+        }
       }
       catcher.frame(f);
+      disturbs.frame(f);
       const drawn = f.sim ? f.sim.world : host.pose;
       const joints = f.sim ? f.sim.joints : host.joints; // the host's: drawn as they are, no IK here (host/report.py)
       if (joints && (!shown || drawn.some((x, k) => Math.abs(x - shown.pose[k]) > 1e-6)
@@ -203,6 +212,8 @@ function build(app, link, first) {
       const mine = led = slider(mode) && (lead.leads(host.targetBy) || (mode === 'move' && host.targetBy == null));
       const took = slider(mode) && on ? adopt.see(host, mine) : null;
       if (took) pose.adopt(took);
+      const settled = mode === 'stream' && on ? dropped.see(host.walking ? null : host.target) : null;
+      if (settled && settled.some((x, k) => Math.abs(x - pose.pose()[k]) > 1e-6)) pose.adopt(settled);
       if (!slider(mode)) ghost.place(host.target, host.targetJoints); // in Stream and Move the sliders are the target (adopted when the host's)
       if (ball && f.sim) {
         ball.set(f.sim.ball, f.sim.kind, f.sim.radius);
@@ -211,7 +222,7 @@ function build(app, link, first) {
       const goal = slider(mode) ? pose.pose() : host.target;
       const load = f.sim?.load ?? null, rpm = host.qd ? Math.max(...host.qd.map((w) => Math.abs(w) * h.ratio * RPM)) : null;
       const toGoal = dist(host.pose, goal), lag = dist(host.pose, host.setpoint), b = catcher.ball();
-      feed.push({ t: host.t, goal, pose: host.pose, q: host.q, qTarget: host.qTarget,
+      feed.push({ ...disturbs.sample(f), t: host.t, goal, pose: host.pose, q: host.q, qTarget: host.qTarget,
         loadMax: load ? 100 * Math.max(...load) : null, wMax: rpm == null ? null : (100 * rpm) / h.rpmMax,
         dist: toGoal, lag, ballR: b ? Math.hypot(...b.pos) : null, estR: host.est ? Math.hypot(...host.est.pos) : null });
       const toDeg = ang(host.pose, goal), lagDeg = ang(host.pose, host.setpoint);
@@ -226,15 +237,18 @@ function build(app, link, first) {
     },
     planned: (p) => move.planned(p), // this page's Go
     ranges: (r) => pose.ranges(r), // this page's sliders' walls
+    thrown: (t) => catcher.thrown(t), // any page's throw, with the host's arc
+    preview: (t) => catcher.preview(t), // this page's aim
     refused(r) { // one of this page's commands, by its type
       // a drag sent as another page left Stream, or the first target after a refused Stream: moot (the mode's says why)
       if (r.re === 'stream' && (mode !== 'stream' || performance.now() - modeRefused < 1000)) return;
       if (r.re === 'mode') modeRefused = performance.now();
-      const card = { move, script, stopScript: script, sim: catcher, power }[r.re];
-      if (card) card.failed(r.message);
+      const card = r.re === 'sim' && ['disturb', 'undisturb'].includes(r.action) ? disturbs
+        : { move, script, stopScript: script, sim: catcher, power }[r.re];
+      if (card) card.failed(r.message, r.action);
       else now.alert(`${r.re ?? 'command'}: ${r.message}`);
       if (r.re === 'mode') modeAsked.clear(); // follow the host's mode again
-      if (r.re === 'sim') { // by its action when the host says (else both: they may have been)
+      if (r.re === 'sim') { // by its action (the host says which; else both: they may have been)
         if (!r.action || r.action === 'timescale') bar.failedRate();
         if (!r.action || r.action === 'pause') pause.failed();
       }
@@ -242,13 +256,13 @@ function build(app, link, first) {
     error(e) { // the session's or the world's: every page
       now.alert(e.fatal ? `${e.message} — a new session on reconnect` : e.message, !!e.fatal);
       // a restarted machine is on at pose 0, the mode kept: the leading page's sliders still say where to go
-      if (e.restarted && mode === 'stream' && led) stream(pose.pose());
+      if (e.restarted && mode === 'stream' && led) pose.retell();
     },
     down: (m) => { now.reset('offline'); if (!now.sticky()) now.alert(m); },
   };
 }
 
-main().catch((e) => {
-  loading.textContent = `ERROR: ${e.message}`;
+start(build).catch((e) => {
+  fail(null, e.message); // the stage under way
   throw e;
 });

@@ -35,6 +35,8 @@ from __future__ import annotations
 
 import re
 
+from space.collide import on_meshes
+
 WAY_STEP = (0.15, 0.15)  # mm, deg: the most any coordinate moves between two samples
 CLOSING = (0.01, 0.002)  # mm of clearance, deg of joint: more than this is closing in (the meshes' noise)
 TOUCH = 1e-3  # mm: a pair this close touches
@@ -53,7 +55,8 @@ def deficits(report: dict, margin: float) -> dict:
     """What keeps a pose out of the space at nominal geometry: {('pair', a, b): mm short
     of the margin (more than the margin: that much into each other), ('joint', leg,
     joint): deg past the range}."""
-    out = {("pair", p["a"], p["b"]): margin - p["d"] for p in report["pairs"] if p["d"] < margin}
+    m = on_meshes(margin)  # the report's distances are the meshes'
+    out = {("pair", p["a"], p["b"]): m - p["d"] for p in report["pairs"] if p["d"] < m}
     out.update({("joint", j["leg"], j["joint"]): j["past"] for j in report["joints"]})
     return out
 
@@ -69,8 +72,9 @@ def closing(best: dict, now: dict, margin: float | None = None) -> str | None:
             if v > tol:  # not a pair jittering at the margin's edge
                 return f"{what} closes in"
         elif v > best[k] + tol:
-            if k[0] == "pair" and margin is not None and v > margin:
-                return f"{what} reads deeper ({v - margin:.3f} mm in, at most {max(0.0, best[k] + tol - margin):.3f}: a lower bound)"
+            if k[0] == "pair" and margin is not None and v > on_meshes(margin):
+                m = on_meshes(margin)
+                return f"{what} reads deeper ({v - m:.3f} mm in, at most {max(0.0, best[k] + tol - m):.3f}: a lower bound)"
             unit = "mm short" if k[0] == "pair" else "deg past"
             return f"{what} closes in ({v:.3f} {unit}, at most {best[k] + tol:.3f})"
     return None

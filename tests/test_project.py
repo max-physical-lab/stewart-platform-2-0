@@ -72,15 +72,15 @@ def test_project_is_the_stream_walk(raw, home_ranges):
     assert r["stop"] and abs(r["pose"][3] - home_ranges["hi"][3]) < 0.02
 
 
-DISCONNECTED = np.array([-14.374, 24.0, 32.029, -8.661, -0.418, -9.306])  # roll+: a wall at 15.56°, free again by 23.56°
+DISCONNECTED = np.array([-14.374, 24.0, 32.029, -8.661, -0.418, -9.306])  # roll+: a wall at 14.28°, free again 24.3–25.05°
 
 
 def test_a_disconnected_slice_gives_only_the_poses_component(raw):
     sp, P = raw
     r = run(ranges(sp, P, DISCONNECTED))
-    assert 15 < r["hi"][3] < 16, r["hi"][3]
+    assert 14 < r["hi"][3] < 15, r["hi"][3]  # 15.56° before the meshes' slack (space/collide.py SLACK)
     beyond = DISCONNECTED.copy()
-    beyond[3] = 23.56
+    beyond[3] = 24.55
     Q = sp.platform()
     assert sp.check(Q, beyond, FAST)["stop"] is None  # on the wall's far side, the slice is feasible again
     assert r["why"]["hi"][3]  # but the interval stops at the wall between

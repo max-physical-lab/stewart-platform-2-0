@@ -1,6 +1,7 @@
 """The legs' closed-form IK and forward chain as compiled scalar kernels
-(numba): web/kin/leg.js line by line, so a solve costs microseconds, not
-numpy's per-call overhead (~150 small array operations: ~0.9 ms).
+(numba): the former web/kin/leg.js line by line (deleted with the
+browser's IK), so a solve costs microseconds, not numpy's per-call
+overhead (~150 small array operations: ~0.9 ms).
 
 Arrays per leg (space/kin.Legs builds them): P, W 6×3 joint points and unit
 axes (A Rc R1 Rr R2 R3), lower, upper, d0 (rod direction at zero), pivot,
@@ -12,13 +13,11 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from numba import njit as _njit
+from source.jitcache import fresh
 
+from .nbjit import njit  # noqa: F401 — the kernels' modules import it from here
 
-def njit(**kw):
-    """Compiled once, cached; float division as numpy (inf/nan, as JS), not raising; without
-    the GIL (only these kernels: coal's queries hold it, so parallel walks take processes)."""
-    return _njit(cache=True, error_model="numpy", nogil=True, **kw)
+fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 POS_TOL, ROT_TOL, G2_TOL = 1e-6, 1e-5, 1e-9  # mm, rad: closure (PK2 near a lock leaves ~3e-6 rad); PK2's g2 ≥ −G2_TOL
 
@@ -121,7 +120,8 @@ def _pk1(w, u, v):
 @njit()
 def _pk2_nearest(w1, w2, p, q, prev0, prev1):
     """(a, b) with Rot(w1,a)·Rot(w2,b)·p = q nearest (prev0, prev1), the
-    first on a tie -> (a, b, ok)."""
+    first on a tie -> (a, b, ok, g2: the subproblem's discriminant, ok iff
+    g2 ≥ −G2_TOL; space/reach.py reads it)."""
     c = _dot(w1, w2)
     den = c * c - 1
     alpha = (c * _dot(w2, p) - _dot(w1, q)) / den
@@ -129,7 +129,7 @@ def _pk2_nearest(w1, w2, p, q, prev0, prev1):
     n = _cross(w1, w2)
     g2 = (_dot(p, p) - alpha * alpha - beta * beta - 2 * alpha * beta * c) / _dot(n, n)
     if not g2 >= -G2_TOL:  # also NaN
-        return 0.0, 0.0, False
+        return 0.0, 0.0, False, g2
     g = math.sqrt(max(0.0, g2))
     best, ba, bb = math.inf, 0.0, 0.0
     for s in (g, -g):
@@ -138,7 +138,7 @@ def _pk2_nearest(w1, w2, p, q, prev0, prev1):
         d = _wrap(a - prev0) ** 2 + _wrap(b - prev1) ** 2
         if d < best:
             best, ba, bb = d, a, b
-    return ba, bb, best < math.inf
+    return ba, bb, best < math.inf, g2
 
 
 @njit()
@@ -154,21 +154,22 @@ def _rot_dist(A, B):
 @njit()
 def gimbal(P, W, ref, a, rc, r1, Rt, prev, q, work):
     """The upper gimbal [Rr, R2, R3] taking the rod, set by the lower joints
-    (a, rc, r1), to the mount at Rt, nearest prev -> q filled (all six), ok.
-    Exact only where the lower joints close the loop (solve_leg)."""
+    (a, rc, r1), to the mount at Rt, nearest prev -> q filled (all six), (ok,
+    its PK2's discriminant). Exact only where the lower joints close the loop
+    (solve_leg)."""
     S, G, A, B, M, R, t, _ = work
     q[:] = 0.0
     q[0], q[1], q[2] = a, rc, r1
     forward(P, W, q, R, t)
     _mtm(R[2], Rt, G)  # Rot(Rr)·Rot(R2)·Rot(R3) must equal G
-    u0, u1, ok = _pk2_nearest(W[3], W[4], W[5], _mv(G, W[5]), prev[3], prev[4])
+    u0, u1, ok, g2 = _pk2_nearest(W[3], W[4], W[5], _mv(G, W[5]), prev[3], prev[4])
     if not ok:
-        return False
+        return False, g2
     _rot(W[3], u0, A)
     _rot(W[4], u1, B)
     _mtm(_mm(A, B, M), G, S)  # H = (A·B)ᵀ·G, in S
     q[3], q[4], q[5] = u0, u1, _pk1(W[5], ref, _mv(S, ref))
-    return True
+    return True, g2
 
 
 @njit()
@@ -176,22 +177,27 @@ def gimbals(P, W, ref, low, Rt, prev, q, ok):
     """Every leg's gimbal: low 6×3, Rt 6×3×3, prev 6×6 -> q 6×6, ok 6 (filled)."""
     work = _work()
     for i in range(6):
-        ok[i] = gimbal(P[i], W[i], ref[i], low[i, 0], low[i, 1], low[i, 2], Rt[i], prev[i], q[i], work)
+        ok[i] = gimbal(P[i], W[i], ref[i], low[i, 0], low[i, 1], low[i, 2], Rt[i], prev[i], q[i], work)[0]
 
 
 @njit()
-def solve_leg(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, branch, q, work):
+def solve_leg(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, branch, q, work, res):
     """Joint vector putting the mount body at (Rt, tt) from prev, on crank
     branch `branch` (±1; 0: the nearest) -> q filled (prev where it fails),
     returns (ok, branch taken ±1, flip: the other branch was nearer).
-    work: scratch (_work())."""
+    work: scratch (_work()). res (3, filled): space/reach.py's residuals on
+    the branch taken — the crank's reach (h² − k²)/2h, the lower pair's and the
+    gimbal's discriminants + G2_TOL; −inf past the first that fails (reach's
+    own bits on branch ±1 and a finite prev)."""
     S, G, A, B, M, R, t, qq = work
     q[:] = prev
+    res[0], res[1], res[2] = -math.inf, -math.inf, -math.inf
     ut = _add(_mv(Rt, upper), tt)
     u = _sub(ut, pivot)
     a, b = _dot(u, e1), _dot(u, e2)
     h = math.hypot(a, b)
     k = (_dot(u, u) + c * c - rod * rod) / (2 * c)
+    res[0] = (h * h - k * k) / (2 * h) if h > 0 else -math.inf  # space/reach.py's: h − |k| where it is 0, no kink
     if not abs(k) <= h:
         return False, 0, False
     base, d = math.atan2(b, a), math.acos(k / h)
@@ -205,10 +211,13 @@ def solve_leg(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, 
     lw = _add(_mv(S, lower), _sub(P[0], _mv(S, P[0])))  # the crank's lower joint
     aim = _sub(ut, lw)
     aim = _sc(1 / math.sqrt(_dot(aim, aim)), aim)
-    l0, l1, ok = _pk2_nearest(W[1], W[2], d0, _mtv(S, aim), prev[1], prev[2])
+    l0, l1, ok, g2 = _pk2_nearest(W[1], W[2], d0, _mtv(S, aim), prev[1], prev[2])
+    res[1] = g2 + G2_TOL
     if not ok:
         return False, 0, False
-    if not gimbal(P, W, ref, th, l0, l1, Rt, prev, qq, work):
+    ok, g2 = gimbal(P, W, ref, th, l0, l1, Rt, prev, qq, work)
+    res[2] = g2 + G2_TOL
+    if not ok:
         return False, 0, False
     forward(P, W, qq, R, t)
     pe = _sub(_add(_mv(R[5], upper), t[5]), ut)
@@ -225,15 +234,15 @@ def _work():
 
 
 @njit()
-def solve_legs(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, branch, q, ok, br, flip):
+def solve_legs(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, branch, q, ok, br, flip, res):
     """Every leg of every pose: Rt B×6×3×3, tt B×6×3, prev B×6×6, branch 6
-    -> q B×6×6, ok, br, flip B×6 (filled)."""
+    -> q B×6×6, ok, br, flip B×6, res B×6×3 (filled)."""
     work = _work()
     for n in range(Rt.shape[0]):
         for i in range(6):
             ok[n, i], br[n, i], flip[n, i] = solve_leg(
                 P[i], W[i], lower[i], upper[i], d0[i], rod[i], pivot[i], c[i], e1[i], e2[i], ref[i],
-                Rt[n, i], tt[n, i], prev[n, i], branch[i], q[n, i], work)
+                Rt[n, i], tt[n, i], prev[n, i], branch[i], q[n, i], work, res[n, i])
 
 
 @njit()
@@ -242,59 +251,3 @@ def forward_legs(P, W, q, R, t):
     for n in range(q.shape[0]):
         for i in range(6):
             forward(P[i], W[i], q[n, i], R[n, i], t[n, i])
-
-
-@njit()
-def pose_T(pose, center, R, t):
-    """Poses B×6 (mm, deg) about `center` -> R B×3×3, t B×3 (filled):
-    R = Rz(yaw)·Ry(pitch)·Rx(roll), t = center − R·center + xyz."""
-    X, Y, Z = np.empty((3, 3)), np.empty((3, 3)), np.empty((3, 3))
-    ex, ey, ez = np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0])
-    d = math.pi / 180
-    for n in range(pose.shape[0]):
-        _rot(ez, pose[n, 5] * d, Z)
-        _rot(ey, pose[n, 4] * d, Y)
-        _rot(ex, pose[n, 3] * d, X)
-        _mm(Z, _mm(Y, X, np.empty((3, 3))), R[n])
-        m = _mv(R[n], center)
-        for j in range(3):
-            t[n, j] = center[j] - m[j] + pose[n, j]
-
-
-@njit()
-def targets(pose, center, MR, Mt, Rp, tp, Rt, tt):
-    """The plate's pose transform (Rp B×3×3, tp B×3) and each mount's target
-    Tp·M_i (Rt B×6×3×3, tt B×6×3), filled."""
-    pose_T(pose, center, Rp, tp)
-    for n in range(pose.shape[0]):
-        for i in range(6):
-            _mm(Rp[n], MR[i], Rt[n, i])
-            m = _mv(Rp[n], Mt[i])
-            for j in range(3):
-                tt[n, i, j] = m[j] + tp[n, j]
-
-
-@njit()
-def extremes(pose, center, e, rho, out):
-    """The twelve extremes of the error ball around `pose` (space/error.py) -> out 12×6
-    (filled): ±e along x y z, then the turns ±e/ρ about the world axes through
-    the rotation center (euler angles kept within 180° of the pose's)."""
-    R, t, S, M = np.empty((1, 3, 3)), np.empty((1, 3)), np.empty((3, 3)), np.empty((3, 3))
-    pose_T(pose.reshape(1, 6), center, R, t)
-    ax, d = np.zeros(3), math.pi / 180
-    for n, s in enumerate((1.0, -1.0)):
-        for k in range(3):
-            o = out[6 * n + k]
-            o[:] = pose
-            o[k] += s * e
-        for k in range(3):
-            ax[:] = 0.0
-            ax[k] = 1.0
-            _rot(ax, s * e / rho, S)
-            _mm(S, R[0], M)
-            a = (math.atan2(M[2, 1], M[2, 2]) / d, -math.asin(min(1.0, max(-1.0, M[2, 0]))) / d,
-                 math.atan2(M[1, 0], M[0, 0]) / d)
-            o = out[6 * n + 3 + k]
-            o[:3] = pose[:3]
-            for j in range(3):
-                o[3 + j] = pose[3 + j] + _wrap((a[j] - pose[3 + j]) * d) / d

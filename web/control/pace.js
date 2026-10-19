@@ -4,14 +4,18 @@
 // than one already handed on, or than a drop(), is dropped. Each answer
 // handed on carries its lag: ms from when its question was wanted (the
 // latest slider input it answers; inputs it replaced waited longer: a lower
-// bound) to its answer. Pure: the question, the clock and the
+// bound) to its answer. Every question wanted ends in exactly one of
+// onAnswer, onError or onDrop (replaced before it was asked, dropped, or its
+// answer stale), so a caller waiting on one is always told. Used by the
+// ghost's latency study (ghostlat.js: several questions in flight; the page
+// itself asks one at a time, control/target.js). Pure: the question, the clock and the
 // timer are injected (tests/pace.test.mjs).
 export const GAP_MS = 1000 / 30;
 export const MAX_OUT = 4;
 
-// ask(q) -> Promise(answer); onAnswer(answer, q, lagMs); onError(e, q)
+// ask(q) -> Promise(answer); onAnswer(answer, q, lagMs); onError(e, q); onDrop(q)
 export function makePacer(ask, onAnswer, { now = () => performance.now(), later = setTimeout,
-  onError = () => {} } = {}) {
+  onError = () => {}, onDrop = () => {} } = {}) {
   let want = null, wantAt = 0, sentAt = -Infinity, timer = null, out = 0, seq = 0, shown = 0;
 
   function pump() {
@@ -23,16 +27,17 @@ export function makePacer(ask, onAnswer, { now = () => performance.now(), later 
     sentAt = now();
     out++;
     ask(q).then((a) => {
-      if (my <= shown) return;
+      if (my <= shown) { onDrop(q); return; }
       shown = my;
       try { onAnswer(a, q, now() - at); } catch (e) { onError(e, q); } // onAnswer threw: told; the pump goes on
-    }, (e) => { if (my > shown) onError(e, q); })
+    }, (e) => { if (my > shown) onError(e, q); else onDrop(q); })
       .finally(() => { out--; pump(); });
   }
 
+  const replace = (q) => { const old = want; want = q; if (old !== null) onDrop(old); };
   return {
-    want(q) { want = q; wantAt = now(); pump(); },
-    drop() { want = null; shown = seq; }, // nothing asked so far is handed on
+    want(q) { replace(q); wantAt = now(); pump(); },
+    drop() { replace(null); shown = seq; }, // nothing asked so far is handed on
     busy: () => out > 0 || want !== null,
   };
 }

@@ -98,8 +98,8 @@ class Link:
 
     def pump(self, t: float, machine) -> None:
         """At t: the PC's frames that are in go to the machine; its report, if due, onto the wire."""
-        for q in self.down.take(t):
-            machine.send(q)
+        for q, tag in self.down.take(t):
+            machine.send(q, tag)
         if t >= self.report_t:
             self.report_t += self.period
             self.up.put(t, machine.status())

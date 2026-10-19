@@ -8,7 +8,7 @@
   itself got there: h ≤ V²/2g − c·V²/A, the plate's ramp to V covering
   c·V²/A (c = 0.75: a quintic smoothstep ramp, peak accel A, as the
   planners' ramps; the dock itself ends at −g, so approximate; 0.5 is the
-  bang-bang bound). With the plant's V = 0.80 m/s, A = 30 m/s²: the crossover height.
+  bang-bang bound). With V the planners' cap (catching/machine.py), A = 30 m/s²: the crossover height.
 - Impact force: impulse J = m(1+e)·v_rel; peak ≈ (π/2)·J/τ for a
   half-sine contact of duration τ, Hertzian: τ = τ_ref·(v_ref/v)^(1/5)
   (ASSUMED: golf 0.45 ms at 40 m/s on a rigid face, ping-pong 1.0 ms at
@@ -45,7 +45,7 @@ from .machine import assets, heave_table
 from .observe import MIN_PX, Onboard, crb
 
 HEIGHTS = [0.01, 0.02, 0.04, 0.1, 0.3, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0]  # m above the plate top
-TAU = {"golf": (0.45e-3, 40.0), "pingpong": (1.0e-3, 8.0)}  # (s, at m/s): contact time on a rigid face (ASSUMED)
+TAU = {b.name: (b.tau, b.tau_v) for b in BALLS.values()}  # (s, at m/s): contact time on a rigid face (ASSUMED: balance/ball.py)
 PMMA = {"t": 6e-3, "a": 0.117, "r0": 3e-3, "nu": 0.37, "sigma": 70e6}  # m, Pa (ASSUMED strength)
 EXPOSURE = 1e-3  # s (ASSUMED; the camera's exposure is not specified)
 

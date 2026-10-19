@@ -66,7 +66,7 @@ class Gate:
 
 # taken while paused (applied at once by the parked thread: no simulated time passes): the timescale,
 # Stop, Release, a script's Stop; the rest is refused (nothing moves to act on it)
-TAKEN = {("sim", "timescale"), ("power", "stop"), ("power", "release"), ("stopScript", None)}
+TAKEN = {("sim", "timescale"), ("sim", "preview"), ("power", "stop"), ("power", "release"), ("stopScript", None)}
 
 
 def admit(live, msg, page) -> bool:

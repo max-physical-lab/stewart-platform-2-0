@@ -1,5 +1,5 @@
 """Platform kinematics: pose -> every leg's joint vector and body transforms
-(the port of web/kin: math.js, leg.js, platform.js), vectorized over the six
+(the port of the former JS web/kin: math.js, leg.js, platform.js), vectorized over the six
 legs (and over a batch of poses where they start from one state).
 
 Pose = [x, y, z mm, roll, pitch, yaw deg] relative to zero (level plate,
@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from . import ik
+from . import ik, ikpose
 
 DEG = np.pi / 180
 ZERO = np.zeros(6)
@@ -72,7 +72,7 @@ def pose_T(pose, center):
     pose = np.asarray(pose, float)
     flat = np.ascontiguousarray(pose.reshape(-1, 6))
     R, t = np.empty((len(flat), 3, 3)), np.empty((len(flat), 3))
-    ik.pose_T(flat, np.asarray(center, float), R, t)
+    ikpose.pose_T(flat, np.asarray(center, float), R, t)
     return R.reshape(pose.shape[:-1] + (3, 3)), t.reshape(pose.shape[:-1] + (3,))
 
 
@@ -84,6 +84,19 @@ def euler_of(R):
 
 def _dot(a, b):
     return np.einsum("...i,...i->...", a, b)
+
+
+def bearing(leg: dict, j: int) -> np.ndarray:
+    """Joint j's bearing center on its axis (rig leg, CAD): the joint's point,
+    but A's is the pivot (lower projected onto A's axis, as Legs.pivot): A's
+    point is its axis's foot nearest the origin (twin/features.py), ~163 mm
+    from the hub."""
+    J = leg["joints"][j]
+    p = np.asarray(J["point"], float)
+    if j:
+        return p
+    w = np.asarray(J["dir"], float) / np.linalg.norm(J["dir"])
+    return p + w * float(np.dot(np.asarray(leg["lower"], float) - p, w))
 
 
 class Legs:
@@ -131,7 +144,8 @@ class Legs:
     def solve(self, Tt, prev, branch):
         """Mount bodies at Tt (R …×6×3×3, t …×6×3) from joint vectors prev
         (…×6×6) on the crank branches `branch` (6, ±1; None: the nearest)
-        -> dict of arrays: q, ok, branch, flip (fresh q; where not ok, q is prev)."""
+        -> dict of arrays: q, ok, branch, flip (fresh q; where not ok, q is prev),
+        res …×6×3: each leg's reach residuals on its branch (space/reach.py's)."""
         lead = Tt[1].shape[:-2]
         B = int(np.prod(lead))
         Rt = np.ascontiguousarray(np.broadcast_to(Tt[0], lead + (6, 3, 3)).reshape(B, 6, 3, 3))
@@ -139,7 +153,16 @@ class Legs:
         pv = np.ascontiguousarray(np.broadcast_to(prev, lead + (6, 6)).reshape(B, 6, 6), float)
         br = np.zeros(6, np.int64) if branch is None else np.asarray(branch, np.int64)
         q, ok = np.empty((B, 6, 6)), np.empty((B, 6), np.bool_)
-        out, flip = np.empty((B, 6), np.int64), np.empty((B, 6), np.bool_)
-        ik.solve_legs(*self._args(), Rt, tt, pv, br, q, ok, out, flip)
+        out, flip, res = np.empty((B, 6), np.int64), np.empty((B, 6), np.bool_), np.empty((B, 6, 3))
+        ik.solve_legs(*self._args(), Rt, tt, pv, br, q, ok, out, flip, res)
         return {"q": q.reshape(lead + (6, 6)), "ok": ok.reshape(lead + (6,)),
-                "branch": out.reshape(lead + (6,)), "flip": flip.reshape(lead + (6,))}
+                "branch": out.reshape(lead + (6,)), "flip": flip.reshape(lead + (6,)), "res": res.reshape(lead + (6, 3))}
+
+
+def farthest(points, point, axis) -> float:
+    """Farthest of points (n×3) from the line through point along axis (0 for none)."""
+    if not len(points):
+        return 0.0
+    p, w = np.asarray(point, float), np.asarray(axis, float) / np.linalg.norm(axis)
+    v = np.asarray(points, float) - p
+    return float(np.linalg.norm(v - (v @ w)[:, None] * w, axis=1).max())

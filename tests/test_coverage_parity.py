@@ -15,6 +15,8 @@ from space.scene import load_scene
 from tests import jsfixture
 from tests.conftest import _built
 
+pytestmark = pytest.mark.usefixtures("js_meshes")  # decided at the JS's mesh margin (no slack)
+
 DIRS, REFINE = 3, 2
 # an extended design's masses: the JS translates float32 meshes, Python moves them exactly
 # (design/variant.py), so its mass properties differ at ~1e-8 (accT 1.4e-8 measured)

@@ -31,15 +31,22 @@ import threading
 import coal
 import numpy as np
 
+from twin.tessellation import CHORD
+
 from . import nbbroad
 from .bvh import BVHs, _bvh, _has_area
 from .depth import depth
+from .kin import bearing
 from .pairs import classifier, decider, pair_kind
 from .platform import Placement
 from .scene import Scene
 from .tritri import segments
 
 CLEAR = 1.5  # mm: least clearance between parts that do not touch by design (deliberate gaps are 2 mm)
+SLACK = 2 * CHORD  # mm: each mesh lies within CHORD of its true surface, so a clearance on the meshes is
+# decided at margin + SLACK (check, probe): CLEAR holds between the true surfaces. Self pairs (same leg,
+# designed contact) ignore the margin: a pad there would read the mated faces as a hit.
+
 ZONE = {"radial": 14.0, "axial": 55.0}  # mm: 608 bearing seat r 11.05 + margin; yoke bearings 48 mm off center
 MAX_SEGS = 400  # contact segments kept per pair (all are counted, and centered)
 ALL = 1 << 20  # contacts asked of coal: every intersecting triangle pair
@@ -47,6 +54,12 @@ _NONE = np.zeros((0, 3))
 _NONE.flags.writeable = False
 _TLS = threading.local()  # coal's requests and results, reused per thread (a fresh pair costs ~1 µs a query)
 I3, Z3 = np.eye(3), np.zeros(3)
+
+
+def on_meshes(margin: float) -> float:
+    """A clearance between the true surfaces as the meshes must keep it (SLACK read now: tests/jsfixture.py
+    js_meshes); every comparison of a mesh distance with a margin goes through this."""
+    return margin + SLACK
 
 
 def _queries():
@@ -63,7 +76,7 @@ class Collider:
     def __init__(self, scene: Scene, zone: dict = ZONE, cache: BVHs | None = None):
         """cache: BVHs shared by the colliders of design variants (a BVH is
         8 ms per part: 2.1 s of the twin's 3.3 s build)."""
-        rig, self.rig, self.zone = scene.rig, scene.rig, zone
+        rig, self.rig, self.zone, self.catalog = scene.rig, scene.rig, zone, scene.catalog
         rest = scene.rest or {}
         classify, place = classifier(rig), Placement(rig)
         self.placement = place
@@ -91,8 +104,8 @@ class Collider:
         lo, hi = np.array([p["V"].min(0) for p in P]), np.array([p["V"].max(0) for p in P])
         self.corners = np.stack([np.stack([np.where([a, b, c], hi[n], lo[n]) for a in (0, 1) for b in (0, 1)
                                            for c in (0, 1)]) for n in range(len(P))])  # parts×8×3
-        self.joints = [[(np.array(j["point"], float), np.array(j["dir"], float) / np.linalg.norm(j["dir"]))
-                        for j in g["joints"]] for g in rig["legs"]]
+        self.joints = [[(bearing(g, n), np.array(j["dir"], float) / np.linalg.norm(j["dir"]))
+                        for n, j in enumerate(g["joints"])] for g in rig["legs"]]  # each bearing zone's center, axis
         for p in P:  # joints whose zone holds the whole part: it can only touch the far side in there
             m = p["m"]
             p["zone_of"] = {j for j in (m.chain - 1, m.chain) if self._inside(self.cad(p), m.leg, j)}
@@ -235,20 +248,13 @@ class Collider:
         return np.array([n for n, (i, k, kind, _, _) in enumerate(self.pairs)
                          if only(self.parts[i], self.parts[k], kind)], int)
 
-    def radius(self, parts, point, axis) -> float:
-        """Farthest vertex of these parts from the line through point along axis (CAD, mm)."""
-        if not len(parts):
-            return 0.0
-        p, w = np.asarray(point, float), np.asarray(axis, float) / np.linalg.norm(axis)  # rig dirs are unit already
-        v = np.concatenate([self.cad(self.parts[n]) for n in parts]) - p
-        return float(np.linalg.norm(v - (v @ w)[:, None] * w, axis=1).max())
-
     def check(self, state, margin: float = CLEAR, limits=None, subset=None):
         """The full report at a placement state -> {collisions, near (closest
         first), min_clearance}. limits (space/limits.py) decides the pairs one
         joint alone moves by that joint's angle; subset (pair indices, from
         subset(only)) tests only those."""
         partners = bool(limits is not None and limits.partners and limits.margin == margin)
+        margin = on_meshes(margin)  # the true surfaces keep margin
         R, t = self.placed(state)
         cand = self.candidates(R, t, margin, among=subset)
         tf = self._transforms(R, t, cand)

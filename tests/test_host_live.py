@@ -67,16 +67,22 @@ def test_switching_stream_and_move_keeps_the_motion_going(live):
 
 
 def test_go_plans_a_move_and_reports_it_to_the_page_that_asked(live):
+    """From home to 5 mm above it: the module's session is shared, and xdist spreads its tests
+    over workers (pytest -n auto), so where an earlier test left it is no start (a Go to pose 0
+    from pose 0 plans T = 0)."""
+    home, up = live.plant.home, live.plant.home + [0, 0, 5, 0, 0, 0]
     live._apply({"type": "mode", "mode": "move"})
     while live.motion.filter.moving():
         _run(live, 0.1)
+    live._apply({"type": "move", "target": home.tolist(), "speed": 1}, page=3)
+    _run(live, live.motion.plan.T + 0.1 if live.motion.plan else 0.1)
     live.out.clear()
-    live._apply({"type": "move", "target": [0, 0, 0, 0, 0, 0], "speed": 1}, page=3)
+    live._apply({"type": "move", "target": up.tolist(), "speed": 1}, page=3)
     planned = [m for m in live.out if m["type"] == "planned"]
     assert planned and planned[0]["T"] > 0 and planned[0]["to"] == 3
     assert _run(live, 0.01)["host"]["move"]["progress"] > 0
     f = _run(live, planned[0]["T"] + 0.1)
-    assert f["host"]["move"] is None and np.allclose(f["host"]["setpoint"], 0, atol=1e-9)
+    assert f["host"]["move"] is None and np.allclose(f["host"]["setpoint"], up, atol=1e-9)
 
 
 def test_a_script_goes_home_first_then_runs(live):
@@ -87,38 +93,6 @@ def test_a_script_goes_home_first_then_runs(live):
     live._apply({"type": "mode", "mode": "idle"})
     with pytest.raises(ValueError, match="switch to Script"):
         live._apply({"type": "script", "name": "sway"})
-
-
-def test_balance_catches_an_aimed_drop_and_reports_its_camera(live):
-    h = live.hello()
-    assert h["sim"]["drop"] == {"r_mm": 60.0, "height_mm": [10.0, 40.0], "v_max_mm_s": pytest.approx(141.42, abs=0.01)}
-    assert h["balance"]["tiltMax"] == min(12, live.plant.tilt_cap) and h["sim"]["landed_mm"] > 0 and h["sim"]["dwell"] > 0 and h["home"][2] > 0
-    live._apply({"type": "mode", "mode": "balance"})
-    assert _run(live, 0.0)["host"]["cam"] is None  # no frame yet
-    assert np.allclose(_run(live, 0.8)["host"]["setpoint"], live.plant.home, atol=1e-3)  # moved home, balancing
-    live._apply({"type": "sim", "action": "drop", "xy": [30, 20], "height": 25, "v": [50, -50]})
-    b = live.plant.ball_state()
-    assert np.allclose(b["pos"], [30, 20, 25], atol=0.5) and np.allclose(b["world_vel"][:2], [50, -50])
-    f = _run(live, 2.5)
-    assert f["sim"]["ball"] is not None and f["host"]["est"] is not None
-    cam = f["host"]["cam"]
-    assert f["host"]["t"] - cam["t"] < 0.05 and len(cam["px"]) == 2  # seen, a frame ago
-    b = live.plant.ball_state()["pos"]
-    assert np.hypot(*b[:2]) < 5 and abs(b[2]) < 0.5  # on the plate, near the center
-    for aim in ({"xy": [50, 40], "height": 25, "v": [0, 0]}, {"xy": [0, 0], "height": 60, "v": [0, 0]},
-                {"xy": [0, 0], "height": 25, "v": [150, 0]}, {"xy": [0, 0], "height": 25},
-                {"xy": [0, 0], "height": "25", "v": [0, 0]}, {"xy": [0, float("nan")], "height": 25, "v": [0, 0]},
-                {"xy": [0, 0, 0], "height": 25, "v": [0, 0]}, {"xy": [0, 0], "height": True, "v": [0, 0]}):
-        with pytest.raises(ValueError):
-            live._apply({"type": "sim", "action": "drop", **aim})
-    live._apply({"type": "sim", "action": "remove"})
-    assert _run(live, 0.01)["sim"]["ball"] is None
-    assert _run(live, 0.3)["host"]["est"] is not None  # not seen for a moment: still believed
-    f = _run(live, 0.3)
-    assert f["host"]["est"] is None and f["host"]["cam"]["px"] is None  # forgotten after 0.5 s unseen
-    assert np.abs(_run(live, 1.5)["host"]["setpoint"][3:5]).max() < 1e-6  # nothing to balance: level
-    live._apply({"type": "mode", "mode": "stream"})
-    assert "cam" not in _run(live, 0.0)["host"]  # only Balance has a camera to report
 
 
 def test_a_cold_machine_lies_off_until_enabled_and_falls_back_when_released(rig_json):

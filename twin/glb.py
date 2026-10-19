@@ -11,17 +11,20 @@ from __future__ import annotations
 from pathlib import Path
 
 from OCP.BRepMesh import BRepMesh_IncrementalMesh
+from OCP.collections import (
+    IndexedDataMap_TCollection_AsciiString_TCollection_AsciiString as StrMap,
+)
 from OCP.Message import Message_ProgressRange
 from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
 from OCP.RWGltf import RWGltf_CafWriter
 from OCP.RWMesh import RWMesh_NameFormat_Instance
 from OCP.TCollection import TCollection_AsciiString, TCollection_ExtendedString
-from OCP.collections import IndexedDataMap_TCollection_AsciiString_TCollection_AsciiString as StrMap
 from OCP.TDataStd import TDataStd_Name
 from OCP.TDocStd import TDocStd_Document
 from OCP.XCAFDoc import XCAFDoc_ColorGen, XCAFDoc_DocumentTool
 
 from .step_parts import Part
+from .tessellation import CHORD
 
 GREY = (0.7, 0.7, 0.72)
 
@@ -42,7 +45,6 @@ def _doc(parts: list[Part]) -> TDocStd_Document:
     return doc
 
 
-CHORD = 0.1  # mm: the tessellation's absolute chord error (relative=False)
 
 
 def mesh(parts: list[Part], tol: float = CHORD, ang: float = 0.35) -> None:

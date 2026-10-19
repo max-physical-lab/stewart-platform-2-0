@@ -5,6 +5,7 @@
 // carry it — frames sent before the host took the command still carry the
 // old one — or until `ms` pass (the host refused it; the refusal says why).
 // see(frame's value) -> the value to show.
+
 export function pending(ms = 2000, now = () => performance.now()) {
   let want = null, t = 0;
   return {
@@ -64,4 +65,12 @@ export function adopter() {
       return changed && host.targetBy != null ? host.target : null;
     },
   };
+}
+
+// paused(): a ranges ask made while the session was paused (the host refuses
+// it then): mark() on one, take() at Resume -> whether to ask the walls (once).
+// The target itself is told on Resume by target.js (retell) when the page leads.
+export function paused() {
+  let dirty = false;
+  return { mark() { dirty = true; }, take() { const d = dirty; dirty = false; return d; } };
 }

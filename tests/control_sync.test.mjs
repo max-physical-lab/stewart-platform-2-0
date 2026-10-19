@@ -1,6 +1,7 @@
 // The control page agreeing with the host (web/control/sync.js): the sliders'
 // target adopted from the host, so a mode change moves nothing by itself.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { adopter } from '../web/control/sync.js';
 
@@ -58,4 +59,22 @@ test('a mode refused or left before its first frame adopts nothing', () => {
   a.enter('move');
   a.drop();
   assert.equal(a.see(host('move', HOME), false), null);
+});
+
+test('a ranges ask made while paused is asked on Resume, once', async () => {
+  const { paused } = await import('../web/control/sync.js');
+  const p = paused();
+  assert.equal(p.take(), false); // nothing asked meanwhile: nothing to ask again
+  p.mark();
+  p.mark();
+  assert.equal(p.take(), true);
+  assert.equal(p.take(), false);
+});
+
+test('the plate drag streams every pointer pose itself, before follow(): no Stream send gated on follow()/set() standing', () => {
+  // follow(p, sent) marks the drag's own sends: target.js streams them no more, so a drag that streams only when
+  // follow(p) is ok would stop streaming sure poses. The contract: stream(p) first, its `sent` passed to follow.
+  const main = readFileSync(new URL('../web/control/main.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(main, /(follow|set)\([^)]*\)\.ok/, 'a Stream send gated on follow()/set() .ok');
+  assert.match(main, /pose\.follow\(p, mode === 'stream' && stream\(p\)\)/); // onDrag: streamed, then followed
 });

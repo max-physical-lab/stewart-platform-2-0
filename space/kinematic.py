@@ -32,10 +32,10 @@ def kinematic(P, pose, limits, partners: bool = True, err=None) -> dict:
     s = slack(P, err) if err else {"dq": None}
     j = None
     if "stop" not in s and limits is not None:
-        found = limits.violations(r.q, partners=partners, slack=s["dq"])
-        j = found[0] if found else None
+        j = limits.first(r.q, partners=partners, slack=s["dq"])
     if "stop" not in s and not j:
-        return {"r": r, "stop": None, "dq": s["dq"], "ball": s.get("ball"), "ratio": s.get("ratio")}
+        return {"r": r, "stop": None, "dq": s["dq"], "ball": s.get("ball"), "ratio": s.get("ratio"),
+                "rigid": s.get("rigid")}
     P.restore(saved)
     return {"r": r, "stop": s.get("stop") or {**j, "type": "joint"}}
 

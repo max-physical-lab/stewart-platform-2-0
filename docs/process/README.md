@@ -246,3 +246,52 @@
 | 268 | ![](268-hostik-ghost-preview-yaw25.jpg) | 控制頁 Move，yaw 滑桿以 16 ms 一步拖到 25°：ghost（Target 預覽）仍用頁面自己的 closed-form IK 即時跟手——同一拖曳問 felix 主機（WiFi）p50 26–43 ms、p90 71–139 ms、尖峰 1.3–3.9 s（`web/control/ghostlat.js`），超過 50 ms 門檻，所以這是瀏覽器裡唯一保留的 IK（`tests/test_ik_parity.py` 釘到 space/ik.py，1e-9 rad） |
 | 269 | ![](269-hostik-move-arrived-joints.jpg) | Go 之後 arrived（T 420 ms）：實體機台（MuJoCo 關節）與 ghost（頁面 IK）在 yaw 25° 重合，兩條路徑畫出同一台機器 |
 | 270 | ![](270-target-span-z-reach.jpg) | Stream、home 起把 z 欄輸入 61.98（滑桿右端 = motion_space.json extents 的 z max 91.99 − home 30）：Target 夾在牆內 58.61（絕對 z 88.61，含 2 mm 軟帶），機台到位、碰撞檢查無碰撞——滑桿端點是機器的最遠可達，不再是寫死的 ±40 |
+| 271 | ![](271-startup-before-loading.jpg) | 改前：felix 控制頁啟動時只有漸層背景與底部一行 `loading…`，看不出在等什麼（實測：頁面程式 0.3–2.2 s、model.glb gzip 15.8 MB／解壓 37.1 MB 1.6–4.7 s、主機冷建 session 3.0–4.6 s，部署後每次都有） |
+| 272 | ![](272-startup-cold-bytes-host-build.jpg) | 改後、冷載入（felix-serve 新埠＝無快取）：總條依實測時長加權；下載與主機建 session 同時進行（/ws 一開就連）——`model + rig 11.9 / 37.4 MB · 3/4 files`（解壓位元組對 X-Decoded-Length）與 `live session · building: falling onto the stops (3/6)`（主機 host/warming.py 逐步回報）並列 |
+| 273 | ![](273-startup-host-motion-space-loaded-felix.jpg) | felix 負載 23–37（其他 session 的整套測試＋mediaanalysisd 164 %）時：主機冷建卡在 `motion space (6/6)` 共 31–34 s，條直接說出是哪一步在慢，而不是停在 loading…；無進度 15 s 轉琥珀色、失敗轉紅並停在該階段 |
+| 274 | ![](274-one-mono-face-charts.jpg) | 啟動完成的控制頁；全站只剩 JetBrains Mono 一種字體（圖表軸 `0.05 mm`、`100 %` 也是），Computer Modern 的 CSS 與字型請求為 0（document.fonts 只有 JetBrains Mono 400/600） |
+| 275 | ![](275-startup-local-cold-waiting-model-glb.jpg) | 本機預覽（oscar，新埠＝冷快取、冷 gzip、冷 session）：主機第一次請求 model.glb 要先 gzip（1–3 s 沒有第一個位元組），下載階段明說 `3/4 files · waiting for model.glb`，不是停在一個沒有總數的位元組；同時主機建 session 在 `falling onto the stops` |
+| 276 | ![](276-startup-stalled-amber-motion-space.jpg) | oscar 被其他 session 佔滿時主機冷建 77.9 s（`motion space (6/6)` 一步就 60 s 以上）：15 s 沒進度轉琥珀色 `live session: no progress for 17 s · building: motion space (6/6)`，總條停在已完成的比例、不往前猜；完成後照常進頁（console `startup (ms)`：code 1240、download 10683、parse 92、scene 317、host 77880、ui 375、frame 849） |
+| 277 | ![](277-startup-local-warm-reload.jpg) | 同一台主機重新整理（暖）：session 已建好，`live session · build f9503cb` 0.19 s 就完成，model 從瀏覽器快取串流（33.5 / 37.4 MB，0.39 s）；整段 code 508、download 462、parse 160、scene 251、host 195、ui 581、frame 98 ms，條單調前進後收起 |
+| 278 | ![](278-disturb-push-arrow.jpg) | 控制頁 Disturb 窗（Balance）：Hand push 20 N 沿 +x 作用在板中心，紅箭頭頭在板面、長度依主機回報的力；平台照樣 BALANCED，回應 peak 0.71 mm、驅動 65 % |
+| 279 | ![](279-disturb-slingshot-preview.jpg) | 彈弓：Aim 開著時在板上按下、往後拉，預覽箭頭從放開處指向按下點，提示「0.19 N·s」＝拉距對滑桿上限的線性比例；拉的時候視角不旋轉 |
+| 280 | ![](280-disturb-slingshot-tap.jpg) | 放開即送出 Hammer tap 0.19 N·s（at 68, 6 mm，方向取拉的反向）：回應 ✓、peak 0.45 mm、球沒動；敲擊的圓環只閃 450 ms，截圖時延下拍不到 |
+| 281 | ![](281-disturb-bug-weight-at-center.jpg) | Bug：0.4 kg 配重點在 (−22, −52) mm，畫面上卻畫在板中心、把球包在裡面——frame 的 `weight.xy` 是公尺、頁面當 mm 讀；改成主機一律送 mm |
+| 282 | ![](282-disturb-weight-fixed.jpg) | 修好：0.5 kg 鋼塊（r 21.6 mm、h = 2r）立在 (80, 0) mm。機台斷電後重新 Enable 在 z −50 撐住，回應判「left the space」——inSpace 改成含網格間隙的動作空間後正確（原本只查運動學，實體 plant 幾乎永遠過） |
+| 283 | ![](283-disturb-twist-arc.jpg) | Twist：繞 yaw 的 1.5 N·m、1 Hz 正弦力偶，畫成紫色弧與箭頭，方向跟著力矩當下的正負號翻轉；平衡不受影響（peak 0.58 mm） |
+| 284 | ![](284-disturb-table-shake.jpg) | Table shake 6 m/s²、3 Hz（以重力 g − a(t) 施加）：板下藍箭頭是底座加速度；平衡器追球、球擺 ±14 mm，驅動飽和 100 %，最後仍判 ✓ |
+| 285 | ![](285-disturb-card-charts.jpg) | 卡片最大尺寸：Wind 0.5 N rms 時，力（紅）與平台偏差（藍）的時間圖並列，下方是回應清單；這台 session 冷開機、斷電躺在 z −50，所以判 left the space |
+| 286 | ![](286-disturb-phone-sheet.jpg) | 手機（390×844）：Disturb 窗原本不在 bottom sheet 的 Control／Monitor 任一組（`phone.js` GROUPS 漏列），補進 Control；view 裡看得到 wind 箭頭 |
+| 287 | ![](287-disturb-unpowered-push.jpg) | felix 上冷開機、還沒上電的 session 推 20 N：機台沒出力，整個被推倒（x 120 mm、pitch 10°）——外力不看電源，世界照樣作用 |
+| 288 | ![](288-disturb-balance-center-seen-tap.jpg) | 修好相機遮擋後（配重空幾何改 group 3）：冷開機 → Enable → Balance → Place，球在板中心被相機看到（Camera 窗中心有球）、BALANCED；Tap 0.05 N·s 回應 ✓（peak 0.48 mm、驅動 42 %）。修之前空幾何在板中心擋住球，felix 上 5 個平衡／相機測試失敗 |
+| 289 | ![](289-pitcher-drop-1m-preview.jpg) | 新投球器卡（機器關著）：預設「drop 1 m」，主機解出的預覽：放手 0 m/s、飛 0.45 s、撞擊 4.4 m/s、落在板上；標籤「beyond Balance's verified drops」（DROP 只是標籤，不再拒絕）；場景裡琥珀色環是主機算的落點 |
+| 290 | ![](290-pitcher-lob-preview.jpg) | 「lob」：手在 +x 3 m、1 m 高、頂點 3 m；主機帶阻力解出放手 6.7 m/s、飛 1.42 s、撞擊 7.8 m/s、落在板上；墊子上的虛線是手的方向（拖邊緣上的手改方位），場景裡的虛線是主機的預測弧 |
+| 291 | ![](291-pitcher-lob-in-flight.jpg) | Balance 中丟出 lob：球在 x 2491 mm、2.4 m 高的空中（Ball 面板），主機的估測卻以為球在板上 140 mm 處，平衡器傾到上限 11.9° 去追它——Balance 沒為空中的球設計（接球模式是另一個 session 的 Part B），世界照實發生 |
+| 292 | ![](292-pitcher-lob-bounced-off.jpg) | 同一球：撞上傾斜 11.9° 的頂板、彈到 x −1.9 m、1.9 m 高，頁面判 LOST；投球器不問主機接不接得住，彈開、失手都照物理發生 |
+| 293 | ![](293-pitcher-phone-sheet.jpg) | 手機（375 px）：投球器在底部抽屜裡，高度、距離（對數滑桿）、發射方式、主機的預覽讀數與 Throw 都在；墊子在上方（捲動） |
+| 294 | ![](294-pitcher-throws-vs-prediction.png) | 通電、零位的 plant 上三投（高爾夫；側視，沿投球方向）：主機預測的自由飛行（虛線，`host/pitch.py` describe：阻力、自轉）對 MuJoCo plant（實線）。lob（手在 3 m 外、1 m 高、頂點 3 m）：碰板前最大偏差 0.75 mm、頂點 3.21 m（頂面 0.19 m + 3 m），第一個碰到的是 plate，以 e≈0.8 彈起 1.9 m、再落到桌面；平飛 15 m/s 從 1.5 m 外打 0 號腿（rod 高度）：先撞上 `px_crank_yoke_b0`（同腿在 rod 前面），被斜面彈上 3.6 m、往回飛 12 m，1.83 s 落桌停放；瞄準離中心 450 mm（緣外 310 mm）：預測 onPlate false（0.96 s 穿過頂面高度），plant 不碰任何零件，1.00 s 碰桌即停放（`hits[2]`）。→ 投球器的預測與 plant 是同一個飛行模型；碰撞、彈開、落空都照物理，主機不擋（Plant + pitch.release／describe，逐 plant 步讀接觸） |
+| 295 | ![](295-delivery-locked-sway-live.jpg) | 控制頁（本機 oscar、RTF 0.36×）：G474 改成每顆驅動器鎖自己的 tick 送 F5（`host/fwsend.py`，5 tick 送 4、目標取主機軌跡在保持中點的值）後，冷開機 → Enable → 走出擋塊 → sway 循環：六顆負載 3 %、追蹤 to target 0.03 mm、lag 峰 ~1 mm，伺服器沒有錯誤——即時 session（USB 帶時間標籤、snapshot、Way out）在新送達下照常運作；平順度數字見 `docs/hardware/g474-delivery.md` §6 |
+| 296 | ![](296-delivery-snapshot-restored-sway.jpg) | 同一 session 在 t 38.94 s 按 Pause（寫快照）→ 重啟伺服器 → log「live session restored at t 38.942 s」→ Resume → Run sway：照常串流（負載 5–30 %、lag 峰 ~0.8 mm），沒有錯誤。修之前（6f76102）送達的每匯流排狀態以 `id(bus)` 當 key，快照還原出新物件，第一個送出就 KeyError（`tests/test_host_snapshot.py` 抓到）；現在以匯流排物件本身當 key（e651675） |
+| 297 | ![](297-space-8f4908f6-crank-envelope.jpg) | 控制頁接上 8f4908f6（每項自己來源的比值 + 帳篷，SEARCH 7）的動作空間：Cranks 面板的極限帶是 +95.2／−150（4b465f53 是 +95.1／−152.0），hello 的 `balance.tiltMax` 11.88°（golf；舊 11.89）、home (0, 0, 30)：主機讀的是新空間 |
+| 298 | ![](298-proxy-rod-yoke-mount-pitch-min.jpg) | SEARCH 7 空間的 pitch 最小點（29.0, −38.1, 28.0, 6.0, −40.1, 19.2），L2 的 `rod_yoke` 夾板 a（紅）、b（藍）與 `mount/plate_lower`（綠）：頂座的凸緣伸進兩片夾板圍出的 U 內角；網格相距 0.469／0.345 mm，夾板的凸包卻只距 0.015／0.004 mm（凸包填滿內角），代理再長大 PAD 後互穿 0.2 mm |
+| 299 | ![](299-proxy-rod-yoke-mount-pitch-min-side.jpg) | 同一姿態另一側：每片夾板是 L 形（底座 + 帶軸承孔的臂），內角正是凸緣經過處——代理要分片，不是縮動作空間 |
+| 300 | ![](300-noik-drag-plate-first.jpg) | 瀏覽器不再跑 IK（`web/control/target.js`）：Move、z 25 的牆已回，yaw 拖到 25°（只差牆的目標一軸、在 yaw 的新鮮區間內 → 確定可達）。頂板與頂座在同一幀轉到 25°（`placement.js` `bolted`：只由姿態擺），腿還是上一個答案的（落後一個答案）；`/api/place` 人為延遲 4 s 讓這一刻看得見 |
+| 301 | ![](301-noik-legs-answer.jpg) | 4 s 後主機的答案到：腿換成 yaw 25° 自己的關節，接上頂板；讀值 yaw 25.0——確定的姿態在輸入時就成了目標，不等答案。沒有人為延遲時（measured on oscar, server local）：頂板同一幀，腿的答案 p50 7.4、p90 17.6 ms；felix 經 WiFi 未量測 |
+| 302 | ![](302-noik-unsure-legs-hidden.jpg) | 接著拖 x 到 20（第二軸離開牆的目標，新牆還沒回 → 不確定）：頂板立即跟到 x 20，腿不畫（不拿別的姿態的腿充數），讀值仍 x 0.0：目標等主機答 |
+| 303 | ![](303-noik-unsure-closed.jpg) | 答案閉合：腿出現、目標（讀值）變成 x 20.0 |
+| 304 | ![](304-noik-unreachable.jpg) | 沒有牆（目標在停靠姿態，牆被拒）：x 110、roll 15 閉合，roll 30 被拒，再拖到 33（拖過可達邊界）：ghost 停在目標（讀值 x 110、roll 15.1）帶著它的腿，不在輸入與目標之間閃（輸入當下最近的判定不是 ok，不確定的輸入就不搬頂板、提示不閃，直到某個輸入閉合）；提示 unreachable: leg 1 out of reach on the way · the target stays at the last reachable pose |
+| 305 | ![](305-fallen-rest-outside-not-past-wall.jpg) | oscar 預覽重現 felix 回報：Move 到 yaw 15 → Release（塌到 z −60、yaw 32.9，從 home）→ Enable → Move。Target 窗接手主機停住的靜止點，現在說「outside the motion space: the platform rests here (L1 R1 limit 25.7° − 1.4° error …) · Go or Stream takes the way out」，不再是「past the wall」：沒有 Go 開到這裡，是掉下來後 Enable 停住的 |
+| 306 | ![](306-stream-way-out-then-target.jpg) | 同一個靜止點切 Stream：脫困回 home（RT 0.27 下幾秒內走完，沒卡在 starting），途中送的目標（z −3、yaw 32.14）保留到進空間後串流過去，AT TARGET z −3.0、yaw 32.1 |
+| 307 | ![](307-plate-drag-slides-along-wall.jpg) | Phase 5：Stream 裡在 3D 視圖拖頂板（`web/control/drag.js`），指標的姿態 (318, −22) 腿到不了（Target 窗說 unreachable、留在最後可達處），仍串流給主機；主機沿牆滑（`space/project.py` `slide`），機器往 x 走到牆（AT THE LIMIT） |
+| 308 | ![](308-plate-drop-target-snaps-to-host.jpg) | 放開後等 `host.walking` 變 false、目標停穩，Target 窗接手主機走到的那一點（x 88.3、y −12.9）：拖過牆放開，目標落在機器停的地方，滑桿與機器一致 |
+| 309 | ![](309-watchdog-before-hello-loop.jpg) | 新的 `/ws` 看門狗（`web/control/link.js`，4 s 沒訊息就重撥）一開始在連線打開就計時：oscar 上伺服器建 session 要好幾秒才送 hello，頁面不斷 the host went away — reconnecting…，永遠連不上。改成收到 hello 才開始計時（建 session 與暫停時不算），`tests/control_link.test.mjs` 加 30 s 建置靜默 |
+| 310 | ![](310-stream-enters-at-first-point-in.jpg) | 冷機（躺在 R1 擋塊）Enable 後切 Stream：只走到運動空間內的第一點（z −48.5，從 home），AT TARGET，不再整條路回 home（stall 報告 #4：Stream 只需要在空間內） |
+| 311 | ![](311-drag-on-target-contract-adopted.jpg) | 合入 no-browser-ik（頁面不跑 IK）後，Stream 裡把頂板往 +x 拖到 (80.6, −18.8)：拖曳每個指標姿態都 `follow` 並自己串流，主機在這個低處沿牆走到 x 0.3（AT THE LIMIT），放開後 Target 窗接手主機停的那一點（x 0.3、y −0.2） |
+| 312 | ![](312-catch-mode-waiting.jpg) | 控制頁 Catch 模式（本機預覽）：認證的路回 home，再升到等待高度 z 85（home + 55），Now 顯示 WAITING；相機面板是板下看到的空板 |
+| 313 | ![](313-catch-mode-watching.jpg) | Pitcher Drop（高爾夫）、時間 1/8：估測器看到球（WATCHING，Ball 面板 7 mm in the air），還沒滿 3 幀與 σ_vz ≤ 80 mm/s，尚未規劃 |
+| 314 | ![](314-catch-dock-at-f5-cap-saturates.jpg) | DOCK PLANNED，但規劃速度上限 = F5 速度欄位（2500 RPM）：六顆驅動 100 % 負載、追隨 4.65 mm、平台歪 x −2 mm／roll 0.7° → 規劃只用欄位的 0.8（`catching/machine.py` SPEED_SHARE），試驗改用即時機器的時脈、F5 欄位與 USB |
+| 315 | ![](315-catch-hold-planned.jpg) | 改成 0.8 之後重來：先 HOLD PLANNED（板子停住讓球彈一次）|
+| 316 | ![](316-catch-dock-at-0.8-cap.jpg) | 同一球的 DOCK：負載 28–68 %、追隨 0.43 mm（對照 314 的 100 %、4.65 mm）|
+| 317 | ![](317-catch-touch-planned.jpg) | dock 沒接穩（估測誤差）、球又起跳 9.9 mm：重規劃成 TOUCH，板子下到 home − 25 |
+| 318 | ![](318-catch-handed-glide-cap.jpg) | 交接給 Balance（Now 改成 Balance 的 CATCHING）：基準在 home 下 31.6 mm，傾角上限 3°（glide cap，Ball 面板 3.0°／11.9°）|
+| 319 | ![](319-catch-home-settling.jpg) | 基準滑回 home（z +0.1），SETTLING，球在板上、傾角 0.8°；之後拿走球，平台會回到等待高度接下一顆（`test_host_catch_live`）|

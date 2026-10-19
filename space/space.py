@@ -28,11 +28,13 @@ import weakref
 
 import numpy as np
 
+from . import limits as tables  # the module (Space takes a Limits named limits)
 from .collide import CLEAR
 from .jsjson import stringify
 from .kin import rot_dist
 from .kinematic import kinematic
 from .limits import fnv, partner_signature
+from .need import finish
 from .platform import Platform
 from .probe import Probe
 from .project import walk as fast_walk
@@ -44,15 +46,16 @@ SCAN = 4.0  # mm: a slice's first mesh pass (finds what stops it; a thinner viol
 
 
 FAST = "fast"  # meshes=FAST: the bounds alone (space/probe.py)
-SEARCH = 6  # changes to what the search finds from the same inputs (bump it with any such change: CLAUDE.md)
+SEARCH = 9  # changes to what the search finds from the same inputs (bump it with any such change: CLAUDE.md)
 
 
 def space_signature(rig, catalog, limits_file, margin: float = CLEAR, err=None) -> str:
     """What a motion space was computed for (motion_space.json): the assembly,
-    the joint and partner tables, the clearance, the operational error, and by
+    the joint and partner tables, the clearance and the meshes' slack on it, the
+    operational error, and by
     which search (SEARCH: an older search's file is refused)."""
     return fnv(stringify([partner_signature(rig, catalog), limits_file["table"], limits_file["partners"], margin, err,
-                          SEARCH]))
+                          *tables.slacked(), SEARCH]))
 
 
 def run(g):
@@ -76,7 +79,7 @@ class Space:
             moving = np.array([p["m"].group != "static" for p in collider.parts])
             self._slot = collider.slot[moving]
             self._c, self._r = self.prober.c_whole[moving], self.prober.r_whole[moving]
-        self._cleared = weakref.WeakKeyDictionary()  # P -> its last state the meshes cleared
+        self._cleared = weakref.WeakKeyDictionary()  # P -> (its last state cleared, by which test: True or FAST)
 
     def platform(self) -> Platform:
         return Platform(self.rig)
@@ -98,12 +101,17 @@ class Space:
                 and np.array_equal(s[0][1], now[1]) and np.array_equal(s[0][0], now[0]))
 
     def _probe(self, k, meshes=True):
-        err = {"dq": k["dq"], "ball": k["ball"], "ratio": k["ratio"]} if k.get("dq") is not None else None
-        return self.prober.probe(k["st"], self.margin, self.limits, err, fast=meshes == FAST)
+        err = {n: k[n] for n in ("dq", "ball", "ratio", "rigid")} if k.get("dq") is not None else None
+        return self.prober.probe(k["st"], self.margin, self.limits, err, later=True, fast=meshes == FAST)
 
     def check(self, P, pose, meshes: bool = True) -> dict:
         """P to `pose` if feasible -> {stop: None, st, r, dq, ball}; else {stop}
         and P stays. meshes False: the kinematic side only."""
+        out = self._check(P, pose, meshes)
+        finish(out["stop"])
+        return out
+
+    def _check(self, P, pose, meshes: bool = True) -> dict:  # a stop's need left to finish (space/probe.py)
         saved = P.save()
         k = kinematic(P, pose, self.limits, self.partners, self.err)
         if k["stop"]:
@@ -126,6 +134,7 @@ class Space:
             to = np.asarray(to, float)
             out = yield from (fast_walk(self, P, start, to, TOL) if meshes == FAST else
                               self._walk(P, start, to, self.step if step is None else step, meshes))
+            finish(out["stop"])
             done = True
             return out
         finally:
@@ -145,7 +154,7 @@ class Space:
         lo, hi, kstop, s_lo = 0.0, None, None, start  # 1. the kinematic root
         u = min(1.0, per(KIN))
         while True:
-            c = self.check(P, at(u), meshes=False)
+            c = self._check(P, at(u), meshes=False)
             if c["stop"]:
                 hi, kstop = u, c["stop"]
                 break
@@ -157,7 +166,7 @@ class Space:
             while hi - lo > tol_u:
                 mid = (lo + hi) / 2
                 P.restore(s_lo)
-                c = self.check(P, at(mid), meshes=False)
+                c = self._check(P, at(mid), meshes=False)
                 if c["stop"]:
                     hi, kstop = mid, c["stop"]
                 else:
@@ -165,7 +174,7 @@ class Space:
             if kstop["type"] in ("reach", "branch"):
                 back = max(0.0, lo - per(BACKOFF))
                 P.restore(s_lo)  # a short step back from the last solved state
-                if back > 0 and self.check(P, at(back), meshes=False)["stop"]:
+                if back > 0 and self._check(P, at(back), meshes=False)["stop"]:
                     raise RuntimeError(f"walk: {at(back).tolist()} does not solve a backoff away from {at(lo).tolist()}")
                 lo, s_lo = back, P.save()
         end = lo
@@ -176,7 +185,7 @@ class Space:
         if self._known(P, meshes):
             first = {"stop": None, "st": self.collider.placement.pose_state(P.solve(frm))}
         else:
-            first = self.check(P, frm, meshes)
+            first = self._check(P, frm, meshes)
         if first["stop"]:
             return {"pose": frm, "u": 0.0, "stop": first["stop"]}
         u, st0, s0, h = 0.0, first["st"], P.save(), end
@@ -185,7 +194,7 @@ class Space:
             while b - a > tol_u:
                 mid = (a + b) / 2
                 P.restore(s_a)
-                c = self.check(P, at(mid), meshes)
+                c = self._check(P, at(mid), meshes)
                 yield mid
                 if c["stop"]:
                     b, stop = mid, c["stop"]
@@ -196,7 +205,7 @@ class Space:
             return {"pose": at(a), "u": a, "stop": stop}
         while u < end:
             u1 = min(end, u + h)
-            k = self.check(P, at(u1), meshes=False)
+            k = self._check(P, at(u1), meshes=False)
             if k["stop"]:  # between kinematic samples
                 P.restore(s0)
                 return (yield from bisect(u, u1, s0, k["stop"]))
@@ -218,16 +227,16 @@ class Space:
         self._mark(P, meshes)
         return {"pose": at(end), "u": end, "stop": kstop}
 
-    def path(self, P, poses):
+    def path(self, P, poses, meshes: bool = True):
         """The polyline from P's pose through `poses`, walked segment by
-        segment (a generator) -> {pose, index, u, stop}: the last feasible pose,
-        on segment `index` at u of its way. P ends at that pose."""
+        segment (a generator; meshes as walk's) -> {pose, index, u, stop}: the
+        last feasible pose, on segment `index` at u of its way. P ends at that pose."""
         poses = np.asarray(poses, float)
         if not len(poses):
             raise ValueError("path: no poses")
         last, index = {"pose": P.last(), "u": 0.0, "stop": None}, 0
         while index < len(poses):
-            last = yield from self.walk(P, poses[index])
+            last = yield from self.walk(P, poses[index], meshes=meshes)
             if last["stop"]:
                 break
             index += 1
@@ -274,5 +283,5 @@ class Space:
     def segment(self, P, to, step=None, meshes: bool = True) -> dict:
         return run(self.walk(P, to, step, meshes))
 
-    def certify(self, P, poses) -> dict:
-        return run(self.path(P, poses))
+    def certify(self, P, poses, meshes: bool = True) -> dict:
+        return run(self.path(P, poses, meshes))

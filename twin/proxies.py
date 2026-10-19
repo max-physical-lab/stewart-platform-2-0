@@ -26,10 +26,13 @@ RULES) or in the frame (FRAME):
   with the joint: the rod).
 - slab: a non-convex extrusion (a plate, an L-bent wall) as convex prisms
   (twin/slab.py), each grown as a hull, one geom each, `<name>.<k>`.
-A hull may be split into slabs along its long axis (Rule.split), each
+A hull may be split into slabs along its long axis (Rule.split, twin/cuts.py), each
 grown on its own, `<name>.<k>`: MuJoCo tests a declared pair's bounding
 spheres before its shapes, and a large part's sphere holds its neighbours
 at every pose; balance/contacts.py then pairs only the pieces that meet.
+A hull with a joint (Rule.axis) is cut at its steps instead: every plane of
+its own faces normal to that joint's axis (twin/cuts.py `steps`), where a stepped
+part's hull would fill the corner a neighbour passes through.
 
 Units: mm in the fits, m in the MJCF.
 """
@@ -47,10 +50,12 @@ from OCP.TopExp import TopExp_Explorer
 from OCP.TopLoc import TopLoc_Location
 from OCP.TopoDS import TopoDS
 
-from .glb import CHORD, mesh
+from .glb import mesh
 from .home import compose, forward, home_q, inverse
+from .cuts import split, steps
 from .outer import outer
 from .slab import prisms
+from .tessellation import CHORD
 
 PAD = CHORD  # mm: how far the true surface may bulge past the tessellation's vertices
 TOL = CHORD  # mm: how far a grown hull's few planes may overstep it (twin/outer.py)
@@ -60,9 +65,9 @@ MM = 1e-3
 class Rule(NamedTuple):
     parts: list  # part names (within a leg for RULES)
     shape: str  # hull, capsule or slab
-    axis: str | None = None  # a capsule's joint
+    axis: str | None = None  # a capsule's joint; a hull's: cut at its steps normal to it (twin/cuts.py)
     tol: float = TOL  # mm, a hull's (twin/outer.py)
-    split: int = 1  # a hull as this many pieces, slabs along its long axis (`_split`)
+    split: int = 1  # a hull as this many pieces, slabs along its long axis (twin/cuts.py)
 
 
 # role -> Rule. The gimbal's yoke and fork are bodies of their own
@@ -81,8 +86,11 @@ RULES = {
     "rod": Rule(["rod/rod"], "capsule", "Rr"),
     "end_plate_a": Rule(["rod/end_plate_a"], "hull"),
     "end_plate_b": Rule(["rod/end_plate_b"], "hull"),
-    "rod_yoke_a": Rule(["rod_yoke/clamp_a"], "hull"),
-    "rod_yoke_b": Rule(["rod_yoke/clamp_b"], "hull"),
+    # each half an L along the rod: a wide base, a narrower prong; one hull
+    # filled the step, where its own mount's flange passes (0.004 mm off the
+    # hull at the SEARCH 7 space's pitch extreme, the meshes 0.345 mm apart)
+    "rod_yoke_a": Rule(["rod_yoke/clamp_a"], "hull", "Rr"),
+    "rod_yoke_b": Rule(["rod_yoke/clamp_b"], "hull", "Rr"),
     "fork_a": Rule(["fork/half_a"], "hull"),
     "fork_b": Rule(["fork/half_b"], "hull"),
     "mount_lower": Rule(["mount/plate_lower"], "hull"),  # the yoke's clamps reach its underside
@@ -155,27 +163,6 @@ def fit_capsule(points: np.ndarray, p, w) -> tuple[np.ndarray, np.ndarray, float
     return p + t0 * w, p + t1 * w, float(radius)
 
 
-def _split(pts: np.ndarray, faces: np.ndarray, k: int) -> list[np.ndarray]:
-    """A closed mesh as k point sets, slabs of equal length along its long
-    (principal) axis, each slab's hull containing the part within it: its
-    vertices there and where its edges cross the slab's planes."""
-    c = pts.mean(axis=0)
-    ax = np.linalg.svd(pts - c, full_matrices=False)[2][0]
-    t = pts @ ax
-    cuts = np.linspace(t.min(), t.max(), k + 1)
-    e = np.unique(np.sort(np.vstack([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]]), axis=1), axis=0)
-    ta, tb = t[e[:, 0]], t[e[:, 1]]
-    out = []
-    for lo, hi in zip(cuts[:-1], cuts[1:]):
-        cross = []
-        for h in (lo, hi):
-            m = (np.minimum(ta, tb) < h) & (np.maximum(ta, tb) > h)
-            s = ((h - ta[m]) / (tb[m] - ta[m]))[:, None]
-            cross.append(pts[e[m, 0]] + s * (pts[e[m, 1]] - pts[e[m, 0]]))
-        out.append(np.vstack([pts[(t >= lo) & (t <= hi)], *cross]))
-    return out
-
-
 def _axis(g: dict, joint: str, frame) -> tuple[np.ndarray, np.ndarray, int]:
     """(point mm, unit direction, index) of a leg's joint axis at pose 0, in
     an MJCF body's frame (CAD -> world at pose 0); the axis rides kin body k."""
@@ -209,8 +196,13 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
         pts = np.vstack([V @ where[pid][2][0].T + where[pid][2][1] for pid, (V, _) in zip(ids, meshes)])
         faces = np.vstack([F + sum(len(V) for V, _ in meshes[:k]) for k, (_, F) in enumerate(meshes)])
         px = {"body": body, "parts": ids, "type": "capsule" if rule.shape == "capsule" else "hull"}
-        if rule.shape == "slab" or rule.split > 1:
-            cut = prisms(pts, faces) if rule.shape == "slab" else _split(pts, faces, rule.split)
+        if rule.shape == "slab" or rule.split > 1 or (rule.shape == "hull" and rule.axis):
+            if rule.shape == "slab":
+                cut = prisms(pts, faces)
+            elif rule.split > 1:
+                cut = split(pts, faces, rule.split)
+            else:
+                cut = steps(pts, faces, _axis(g, rule.axis, bodies[body]["frame"])[1])
             out |= {f"{nm}.{k}": {**px, "verts": outer(piece, PAD, rule.tol)} for k, piece in enumerate(cut)}
             continue
         if rule.shape == "hull":

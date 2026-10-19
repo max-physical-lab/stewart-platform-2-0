@@ -28,6 +28,8 @@ import math
 import numpy as np
 from scipy.optimize import linprog
 
+from space.space import FAST
+
 from .wayout import WAY_STEP, Exit, deficits, part
 
 H = (0.05, 0.5)  # mm, deg: the central difference's half step; the wider one for a pair that reads flat
@@ -126,7 +128,7 @@ def descend(mover, start, target, margin: float, cancelled, progress=lambda stag
             raise ValueError(f"the way out leaves the legs' reach (leg {rep['reach']}) after {n} samples")
         if why := rule.feed(rep):
             raise ValueError(f"the way out found does not leave what it rests on: {why} after {n} samples")
-        return rule.clear and m.check(y) is None  # in the space, the error ball too
+        return rule.clear and m.check(y, FAST) is None  # in the space (the fast wall's: safety.outside), the error ball too
 
     while rule.held or rep["joints"]:  # off what it rests on first
         if n >= MAX_SAMPLES:

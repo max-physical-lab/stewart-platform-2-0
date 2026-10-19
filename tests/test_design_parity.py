@@ -26,6 +26,8 @@ from space.scene import load_scene
 from tests import jsfixture
 from tests.conftest import _built
 
+pytestmark = pytest.mark.usefixtures("js_meshes")  # decided at the JS's mesh margin (no slack)
+
 RIG, PLACED, RADIUS = 1e-9, 1e-4, 1e-4
 OPS = 3e-5  # mm: both sides on exact rest transforms, the JS's materialized float32
 NEAR = 0.02  # mm: a clearance this close to CLEAR may be reported by one side only

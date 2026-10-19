@@ -26,10 +26,11 @@ import math
 import numba
 import numpy as np
 
-from . import drive, jitcache
+from source.jitcache import fresh
+
 from .drive import AT_REST, AT_TARGET, RX_DEPTH
 
-jitcache.fresh(__file__, drive.__file__)  # its constants are compiled in
+fresh(__file__)  # drive's constants are compiled in: keyed to them too (source/jitcache.py)
 
 # F columns
 (TD, PERIOD, NEXT_TICK, DEAD, SERVED, BUSY, ABS0, ZERO_AT, DELTA, STALL_ERR, STALL_TIME, SILENCE, OVER_SINCE,

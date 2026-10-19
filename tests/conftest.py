@@ -2,7 +2,6 @@
 
 import json
 import struct
-import subprocess
 import threading
 import time
 from pathlib import Path
@@ -22,6 +21,14 @@ def pytest_configure(config) -> None:
     if not hasattr(config, "workerinput"):  # the controller, or a run without workers
         from balance.jitcache import warm
         warm()
+
+
+@pytest.fixture(scope="module")
+def js_meshes():
+    """A JS-parity module's decisions at the JS's mesh margin (tests/jsfixture.py js_meshes):
+    `pytestmark = pytest.mark.usefixtures("js_meshes")`."""
+    from tests import jsfixture  # noqa: PLC0415
+    yield from jsfixture.js_meshes()
 
 
 @pytest.hookimpl(optionalhook=True)  # pytest-xdist's: absent without the dev group
@@ -81,15 +88,26 @@ def mjcf_path() -> Path:
 
 
 @pytest.fixture(scope="session")
-def web_ik():
-    """web/kin IK (the viewer's solver) via node: poses -> {homeQ, solved}."""
+def platform_ik(rig_json):
+    """The host's IK (space/platform.py, the only one: no IK in the browser),
+    as the tests read it: poses -> {homeQ, solved: [{pose, ok, legs,
+    crankDeg, Tp, plate, q, bodies}]}, each pose from pose 0 (as a user
+    commands it); transforms {R: row-major 9, t} mm, bodies[leg][k] the chain
+    body k (crank … mount) on its forward chain."""
+    from space.platform import Platform  # noqa: PLC0415
+    P = Platform(rig_json)
+    T = lambda R, t: {"R": np.asarray(R).reshape(9).tolist(), "t": np.asarray(t).tolist()}  # noqa: E731
+
     def run(poses: list) -> dict:
-        out = subprocess.run(["node", str(ROOT / "tests" / "ik_poses.mjs"),
-                              str(_built("rig.json")), json.dumps(poses)],
-                             capture_output=True, text=True)
-        if out.returncode:
-            raise RuntimeError(f"tests/ik_poses.mjs failed:\n{out.stderr}")
-        return json.loads(out.stdout)
+        solved = []
+        for pose in poses:
+            P.reset()
+            r = P.solve(pose)
+            R, t = r.bodies
+            solved.append({"pose": list(pose), "ok": bool(r.ok), "legs": r.legs_ok.tolist(),
+                           "crankDeg": r.crank_deg.tolist(), "Tp": T(*r.Tp), "plate": T(*r.plate), "q": r.q.tolist(),
+                           "bodies": [[T(R[i, k], t[i, k]) for k in range(6)] for i in range(6)]})
+        return {"homeQ": P.home_q.tolist(), "solved": solved}
     return run
 
 

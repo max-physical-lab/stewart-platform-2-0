@@ -1,7 +1,8 @@
 """Every mode from a rest outside the motion space (host/safety.py way out,
 host/escape.py, host/plan.py plan_path): the machine let go at a large yaw
-collapses onto its parts; enabled there, Move, Stream, Balance and Script each
-take a certified way out home and get there. And the way out of felix's
+collapses onto its parts; enabled there, Move, Balance and Script each take a
+certified way out home and get there, Stream one into the space (it needs
+only to be in: its first point in, no route). And the way out of felix's
 deploy collapse, where the straight line home presses L1's R1 stop harder."""
 
 import numpy as np
@@ -37,7 +38,7 @@ def collapsed(rig_json):
 
 
 @pytest.mark.parametrize("mode", ["move", "stream", "balance", "script"])
-def test_every_mode_takes_its_way_out_home(collapsed, mode):
+def test_every_mode_takes_its_way_out(collapsed, mode):
     s, out = collapsed
     if mode == "move":
         s._apply({"type": "mode", "mode": "move"})
@@ -48,9 +49,12 @@ def test_every_mode_takes_its_way_out_home(collapsed, mode):
     else:
         s._apply({"type": "mode", "mode": mode})
     assert s.mode == mode and not [m for m in out if m["type"] in ("refused", "error")]
-    f = _run(s, 4.0)  # home (a script: home, then it starts: 2.9 s in, at the measured delivery chatter)
+    end = s.entering.copy() if mode == "stream" else np.array(HOME)
+    f = _run(s, 4.0)  # there (a script: home, then it starts: 2.9 s in, at the measured delivery chatter)
+    if mode == "stream":
+        assert not s.safety.outside(end) and s.safety.anchored and np.abs(end - HOME).max() > 1  # in, not home
     if mode != "script":
-        assert np.abs(np.array(f["sim"]["world"]) - HOME).max() < 0.2, f["sim"]["world"]
+        assert np.abs(np.array(f["sim"]["world"]) - end).max() < 0.2, f["sim"]["world"]
     else:
         assert f["host"]["script"]["elapsed"] > 0  # home first, then the trajectory
     assert not [m for m in out if m["type"] in ("refused", "error")]

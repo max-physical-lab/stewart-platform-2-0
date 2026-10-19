@@ -9,10 +9,10 @@ design/out/method-cache/py-<fingerprint>.jsonl (the JS's were <fingerprint>.json
 
 from __future__ import annotations
 
-import ast
-import hashlib
 import json
 from pathlib import Path
+
+from source import closure
 
 MISSING = object()  # get(key, MISSING): told apart from a cached null
 
@@ -26,31 +26,8 @@ ROOTS = ("design/method/worker.py", "design/method/evaluator.py")  # the workers
 
 
 def imports(roots=ROOTS) -> set[str]:
-    """This repo's modules `roots` import (and themselves), transitively (at any depth of the
-    code: the worker imports where it uses), by reading their source."""
-    seen, todo = set(), list(roots)
-    while todo:
-        f = todo.pop()
-        if f in seen or not (ROOT / f).exists():
-            continue
-        seen.add(f)
-        tree, pkg = ast.parse((ROOT / f).read_text()), Path(f).parent
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom):
-                base = pkg
-                for _ in range(node.level - 1):
-                    base = base.parent
-                mod = ".".join([*(base.parts if node.level else ()), *(node.module or "").split(".")]).strip(".")
-                names = [mod] + [f"{mod}.{a.name}" for a in node.names]
-            elif isinstance(node, ast.Import):
-                names = [a.name for a in node.names]
-            else:
-                continue
-            for m in names:
-                for cand in (m.replace(".", "/") + ".py", m.replace(".", "/") + "/__init__.py"):
-                    if (ROOT / cand).exists():
-                        todo.append(cand)
-    return seen
+    """This repo's modules `roots` import (and themselves), transitively (source/closure.py)."""
+    return closure.imports(roots)
 
 
 def sources() -> list[str]:
@@ -60,14 +37,7 @@ def sources() -> list[str]:
 
 
 def fingerprint(files=None) -> str:
-    h = hashlib.sha256()
-    for f in files or sources():
-        p = ROOT / f
-        if not p.exists():
-            raise FileNotFoundError(f"{f}: missing (run `npm run assets`?)")
-        h.update(f.encode())
-        h.update(p.read_bytes())
-    return h.hexdigest()[:16]
+    return closure.fingerprint(files or sources())
 
 
 class Cache:

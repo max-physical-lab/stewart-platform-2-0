@@ -40,6 +40,21 @@ test('balance: no ball, looking, balancing, balanced; a real machine has no worl
   assert.equal(b({ est: { pos: [1, 1], vel: [0, 0] } }), 'balanced');
 });
 
+test('catch: the host plan in its own words until the hand-off, then Balance', () => {
+  const c = (phase, more = {}, sim) => status(frame({ t: 1, catch: { phase, caught: 0, events: [], est: null, ...more } }, sim),
+    { mode: 'catch', target: [0, 0], settle: 5 });
+  assert.equal(c('approaching').text, 'going home');
+  assert.match(c('waiting').say, /Drop a ball/);
+  assert.match(c('waiting', {}, { rt: 1, ball: { pos: [0, 0, 0] } }).say, /watching for a ball/);
+  assert.match(c('watching', { est: { vel: [0, 0, -300] } }).say, /300 mm\/s/);
+  const plan = c('planned', { caught: 2, events: [{ kind: 'touch', t: 0.9, v: 500 }, { kind: 'dock', t: 1.05, v: 380 }] });
+  assert.equal(plan.text, 'dock planned');
+  assert.match(plan.say, /in 50 ms at 380 mm\/s.*\(2 caught\)/);
+  assert.equal(plan.own, true); // the drop follower keeps out of it
+  assert.equal(c('seated').tone, 'fine');
+  assert.equal(c('balancing', { est: undefined }).text, 'no ball'); // Balance's words from the hand-off on
+});
+
 test('the detail says how fast the simulation runs, or nothing simulated', () => {
   assert.match(status(frame({}, { rt: 0.8, behind: true, ball: null }), { mode: 'stream' }).detail, /×0\.80 \(this computer is behind\)/);
   assert.equal(status(frame({}, null), { mode: 'stream' }).detail, 'host stream');

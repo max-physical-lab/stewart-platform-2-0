@@ -2,8 +2,9 @@
 conditions a leg's solve needs, as residuals that are ≥ 0 where it solves
 and smooth in the pose (necessary for a solve, not sufficient: the closure
 tolerances near a gimbal lock and the walk's step limits are not bounded) —
-the crank's reach h − |k| (mm: the upper joint's
-circle meets the crank's), then the discriminants of the lower pair (Rc, R1)
+the crank's reach (h² − k²)/2h (mm: the upper joint's
+circle meets the crank's; h − |k| to first order where it is 0, without
+the kink of |k| where k changes sign, which no series bounds), then the discriminants of the lower pair (Rc, R1)
 and of the gimbal (Rr, R2) subproblems (dimensionless, + the solver's
 tolerance). space/error.py bounds their fall over the error ball as any
 other quantity's (space/nbfall.py): a leg whose residual can reach 0
@@ -17,8 +18,12 @@ import math
 
 import numpy as np
 
-from . import ik
+from source.jitcache import fresh
+
+from . import ik, ikpose
 from .ik import G2_TOL, _add, _cross, _dot, _mtm, _mtv, _mv, _rot, _sc, _sub, _wrap, forward, njit
+
+fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 
 @njit()
@@ -41,7 +46,7 @@ def leg(P, W, lower, upper, d0, rod, pivot, c, e1, e2, Rt, tt, prev, branch, out
     a, b = _dot(u, e1), _dot(u, e2)
     h = math.hypot(a, b)
     k = (_dot(u, u) + c * c - rod * rod) / (2 * c)
-    out[0] = h - abs(k)
+    out[0] = (h * h - k * k) / (2 * h) if h > 0 else -math.inf  # h − |k| where it is 0, smooth where k changes sign
     if not out[0] >= 0:
         return
     d = math.acos(k / h)
@@ -53,7 +58,7 @@ def leg(P, W, lower, upper, d0, rod, pivot, c, e1, e2, Rt, tt, prev, branch, out
     out[1] = _g2(W[1], W[2], d0, aim)
     if not out[1] >= 0:
         return
-    l0, l1, _ = ik._pk2_nearest(W[1], W[2], d0, aim, prev[1], prev[2])
+    l0, l1, _, _ = ik._pk2_nearest(W[1], W[2], d0, aim, prev[1], prev[2])
     q = np.zeros(6)
     q[0], q[1], q[2] = th, l0, l1
     forward(P, W, q, R, t)
@@ -77,7 +82,7 @@ def residuals(P, poses) -> np.ndarray:
     flat = np.ascontiguousarray(np.asarray(poses, float).reshape(-1, 6))
     B, L = len(flat), P.legs
     Rp, tp, Rt, tt = np.empty((B, 3, 3)), np.empty((B, 3)), np.empty((B, 6, 3, 3)), np.empty((B, 6, 3))
-    ik.targets(flat, P.center, *P.mounts, Rp, tp, Rt, tt)
+    ikpose.targets(flat, P.center, *P.mounts, Rp, tp, Rt, tt)
     out = np.empty((B, 6, 3))
     legs(L.P, L.W, L.lower, L.upper, L.d0, L.rod, L.pivot, L.c, L.e1, L.e2, Rt, tt,
          np.ascontiguousarray(P.qs, float), np.asarray(P.branches, np.int64), out)

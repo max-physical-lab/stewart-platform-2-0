@@ -17,7 +17,7 @@ from space.kin import compose
 from space.limits import Limits, swept_state
 from space.platform import Platform
 from space.scene import ASSETS, load_scene
-from space.space import Space, run, space_signature
+from space.space import FAST, Space, run, space_signature
 
 I3 = np.eye(3)
 BY = re.compile(r"^[+-](x|y|z|roll|pitch|yaw|crank [0-5])$")
@@ -84,14 +84,16 @@ def _routes(script) -> list:
 
 def test_every_host_script_stays_in_the_machines_motion_space_about_home(machine, current):
     """host/scripts.py streams them ungated as offsets from motion_space.json's
-    home, where its move home ends; MuJoCo's R1 range is the last stop."""
+    home, where its move home ends; MuJoCo's R1 range is the last stop. On the fast wall, the one
+    every commanded pose keeps to (host/safety.py): a script between the walls planned a way out
+    inline when another was picked."""
     base = np.array(current["home"]["pose"], float)
     for name, script in SCRIPTS.items():
         for targets in _routes(script):
             P = machine.platform()
-            assert machine.segment(P, base)["stop"] is None, f"zero → home {base}"
+            assert machine.segment(P, base, meshes=FAST)["stop"] is None, f"zero → home {base}"
             for off in targets:
-                r = machine.segment(P, base + off)
+                r = machine.segment(P, base + off, meshes=FAST)
                 assert r["stop"] is None, f"{name} → {np.round(base + off, 2)}: {r['stop']}"
 
 

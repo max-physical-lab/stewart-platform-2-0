@@ -1,8 +1,8 @@
 // Where every part is: part id -> {R,t} from its CAD placement, plus each
 // leg's chain-body transforms (crank … mount), drawn from a joint vector
 // the host solved (frames, /api/place, recorded runs: host/report.py,
-// host/place.py): the pages compose the forward chain (no IK; poseState is
-// for the one IK left, the control page's slider preview: control/ghost.js).
+// host/place.py): the pages compose the forward chain (no IK in the browser,
+// CLAUDE.md rule 6), and the plate with its bolted mounts from the pose alone.
 // Gearbox pulleys (rig.legs[i].drive) turn about their own axes at gain ×
 // the crank angle.
 import { compose, poseT, screw, T_ID, unit } from './math.js';
@@ -55,9 +55,15 @@ export function rigidSets(rig) {
   return [...sets].map(([key, ids]) => ({ key, ids }));
 }
 
-// At a pose solved by makePlatform().solve (r.ok must be true).
-export const poseState = (rig, r) => state(rig, r.plate,
-  r.legs.map((l, i) => [...l.bodies.slice(0, 5), r.mounts[i]]), r.legs.map((l) => l.q));
+// The plate and its mounts at `pose`, no joints needed: the plate is
+// poseT(pose)·home and mount i, bolted to it, poseT(pose)·M_i (rig.json
+// legs[i].mount: from its CAD placement to pose 0), as space/platform.py
+// Placement puts them at a solved pose (the control page's slider ghost draws
+// these at once, the legs when the host answers: control/ghost.js).
+export function bolted(rig, pose) {
+  const Tp = poseT(pose, rig.platform.center);
+  return { plate: compose(Tp, T(rig.platform.home)), mounts: rig.legs.map((g) => compose(Tp, T(g.mount))) };
+}
 
 // The CAD file as-is: every part where it was modeled (mounts unbolted).
 export const cadState = (rig) => state(rig, T_ID, rig.legs.map(() => rig.bodies.map(() => T_ID)),

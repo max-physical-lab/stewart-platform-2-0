@@ -17,8 +17,12 @@ import math
 
 import numpy as np
 
+from source.jitcache import fresh
+
 from . import nbtree
 from .ik import njit
+
+fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 WELD = 1e-5  # mm: corners this close are one
 

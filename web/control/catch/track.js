@@ -47,7 +47,8 @@ const BOUNCE = 15; // mm: a fall turning to a rise below this is a bounce (≥ o
 // - caught: on the plate and within settle_mm since settledAt, for dwell s;
 //   the follow ends (ready) when the ball leaves that spot;
 // - lost: the ball gone (the host parks a fallen ball) or off the plate's
-//   edge; a ball back after none is ready again.
+//   edge once landed or below its top (beyond the edge in the air: a throw
+//   from the side still coming in); a ball back after none is ready again.
 export function makeTracker({ settle_mm, landed_mm, dwell, plate_radius, target = [0, 0] }) {
   let phase = 'ready', t0 = null, sent = null, landedAt = null, settledAt = null;
   let last = null, g1 = null, g2 = null; // the last frame {t, ball}; its gap and the one before (null: no ball)
@@ -59,7 +60,7 @@ export function makeTracker({ settle_mm, landed_mm, dwell, plate_radius, target 
     if (landedAt === null && (ball.gap <= landed_mm || turned)) landedAt = s;
     const on = ball.gap <= landed_mm, close = r <= settle_mm;
     settledAt = on && close ? settledAt ?? s : null;
-    if (Math.hypot(...ball.pos) > plate_radius) phase = 'lost';
+    if (Math.hypot(...ball.pos) > plate_radius && (landedAt !== null || ball.gap < 0)) phase = 'lost'; // in the air beyond the edge: a throw coming in
     else if (phase === 'caught' && settledAt === null) clear('ready');
     else if (landedAt === null) phase = 'falling';
     else if (settledAt !== null && s - settledAt >= dwell) phase = 'caught';

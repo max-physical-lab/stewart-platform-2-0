@@ -30,6 +30,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from space.cleartables import require
 from space.collide import CLEAR, Collider
 from space.error import ERR
 from space.kinematic import stop_text
@@ -38,7 +39,7 @@ from space.scene import ASSETS, load_scene
 from space.space import Space as _Space
 from space.space import space_signature
 
-INPUTS = ("model.glb", "catalog.json", "rig.json", "joint_limits.json")  # what the engine is built from
+INPUTS = ("model.glb", "catalog.json", "rig.json", "joint_limits.json", "clearance.npz")  # what the engine is built from
 
 
 class SpaceError(RuntimeError):
@@ -68,6 +69,7 @@ class Engine:
         file = json.loads((ASSETS / "joint_limits.json").read_text())
         try:
             limits = Limits(file, scene.rig, scene.catalog)
+            require(scene, CLEAR)
         except ValueError as e:  # stale tables
             raise SpaceError(str(e)) from None
         self.space = _Space(scene.rig, Collider(scene), limits, err=ERR)
@@ -151,7 +153,7 @@ class Space:
 
     def report(self, pose) -> dict:
         """The nominal geometry at `pose`, feasible or not (no error ball):
-        {'pairs': [{a, b, d mm}] closer than the margin (d ≤ 0: in contact, −d
+        {'pairs': [{a, b, d mm}] closer than the margin on the meshes (space/collide.py on_meshes; d ≤ 0: in contact, −d
         how deep: space/depth.py — a lower bound, monotone only while shallow:
         a thin part's peaks at half its thickness and then falls, faces crossing
         with no vertex inside read 0; never ratchet it without a bound, as
@@ -180,16 +182,16 @@ class Space:
             r = self.srv.space.segment(P, to, meshes=meshes)
         return Walk(np.array(r["pose"], float), float(r["u"]), _stop(r["stop"]))
 
-    def certify_path(self, poses) -> PathWalk:
+    def certify_path(self, poses, meshes: bool = True) -> PathWalk:
         """Walk the polyline through `poses` (n × 6) from the current pose,
-        segment by segment, to the first violation; the platform ends at the
-        last feasible pose, on its IK branch."""
+        segment by segment, to the first violation (meshes: as segment's); the
+        platform ends at the last feasible pose, on its IK branch."""
         rows = np.atleast_2d(np.asarray(poses, float))
         if not len(rows):
             raise ValueError("certify_path: no poses")
         rows, P = [_pose(p) for p in rows], self._platform()
         with self.srv.lock:
-            r = self.srv.space.certify(P, rows)
+            r = self.srv.space.certify(P, rows, meshes)
         return PathWalk(np.array(r["pose"], float), int(r["index"]), float(r["u"]), _stop(r["stop"]))
 
     def slice(self, axis: int, sign: int) -> dict:

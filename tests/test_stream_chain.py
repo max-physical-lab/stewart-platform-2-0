@@ -1,8 +1,8 @@
 """The stream's chain (host/safety.py, host/wallgate.py, host/commands.py): every
 certified pose handed to the host in order, each walked from the last; a
 stream anchored where the host comes to rest, restarted after a refused start;
-a move under the stream holding its targets until its end; a platform past
-the fast wall refused Stream rather than taken home."""
+a move under the stream holding its targets until its end; one wall for a
+Go, a stream and the sliders' ranges."""
 
 import json
 
@@ -12,7 +12,8 @@ import pytest
 from balance.plant import ASSETS
 from host.wallgate import WallGate
 from host.live import Live
-from host.safety import BetweenWalls, Safety
+from host.safety import Safety
+from space.wall import rays
 
 HOME = np.array(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
 UP = HOME + [0, 0, 10, 0, 0, 0]
@@ -72,8 +73,7 @@ def test_a_refused_start_ends_the_stream_an_old_ones_refusal_does_not(safety):
     assert np.allclose(safety.stream(UP), UP)
 
 
-STOP = np.array([1.037, 41.251, 67.155, -5.913, -3.453, -6.111])  # a ray's fast stop (space.wall rays(12, 11)[0])
-RAY = HOME + 1.2 * (STOP - HOME)  # past it
+RAY = HOME + 200 * rays(24, 11)[13]  # a pose just past its fast stop the mesh test passes (motion space 4803cc6e)
 
 
 def _between(safety):
@@ -83,34 +83,40 @@ def _between(safety):
     safety.space.check(HOME, meshes="fast")
     fast = np.asarray(safety.space.segment(RAY, meshes="fast").pose)
     d = (RAY - HOME) / np.linalg.norm(RAY - HOME)
-    for step in (0.002, 0.005, 0.01, 0.02, 0.05):
+    for step in (0.002, 0.005, 0.01, 0.02, 0.05, 0.1):
         p = fast + step * d
         safety.mover.reset()
         safety.space.reset()
         if safety.mover.check(p) is None and safety.space.check(p, meshes="fast") is not None:
             return p
-    pytest.skip("no pose between the walls on this ray")
+    raise AssertionError("no pose between the walls on RAY: the assets changed, pick another ray (space.wall rays)")
 
 
-def test_past_the_fast_wall_a_stream_does_not_start(safety):
-    with pytest.raises(BetweenWalls, match="Move it inward"):
-        safety.start(_between(safety))
+def _ranges(safety, pose) -> dict:
+    safety.wall.ranges("t", pose, None)
+    for _ in range(100):
+        safety.poll()
+        got = [m for m in safety.replies if m[0] == "ranges"]
+        if got:
+            return got[-1][2]
+    raise AssertionError("no ranges reply")
 
 
-def test_past_the_fast_wall_stream_is_refused_not_taken_home(rig_json, monkeypatch):
-    s = Live(rig_json, lambda m: None, powered=True, seed=0)  # the session's half, the refusal stood in
-    s._apply({"type": "mode", "mode": "balance"})
-    _run(s, 1.5)  # home
-    s._apply({"type": "mode", "mode": "move"})
-    at = s.host.setpoint.copy()
-
-    def refuse(pose):
-        raise BetweenWalls("past the fast wall")
-    monkeypatch.setattr(s.safety, "start", refuse)
-    with pytest.raises(BetweenWalls):
-        s._apply({"type": "mode", "mode": "stream"})
-    assert s.mode == "move" and s.entering is None and not s.certifier.busy  # no way out home planned
-    assert np.array_equal(_run(s, 0.5)["host"]["setpoint"], at)
+def test_one_wall_past_the_fast_wall_go_stream_and_ranges_all_refuse(safety):
+    """One rule decides every commanded pose: just past the fast wall (the mesh test still passes)
+    a Go is refused, a stream does not start (a rest there takes the way out) and the sliders'
+    ranges refuse it, so a pose the host drives to is never reported past the wall after."""
+    p = _between(safety)
+    with pytest.raises(ValueError, match="leaves the motion space"):
+        safety.move(HOME, p)
+    with pytest.raises(ValueError, match="outside the motion space"):
+        safety.start(p)
+    assert safety.outside(p) and "refused" in _ranges(safety, p)
+    there = (HOME + p) / 2  # and inside: the Go's end is where the stream starts and the bands hold
+    assert len(safety.move(HOME, there)) == 2
+    safety.start(there)
+    r = _ranges(safety, there)
+    assert "refused" not in r and np.allclose(r["pose"], there)
 
 
 def test_a_move_under_the_stream_holds_its_targets_until_it_ends(rig_json):

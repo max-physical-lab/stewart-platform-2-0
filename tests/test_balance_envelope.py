@@ -40,6 +40,8 @@ def recorded():
     finally:
         s.close()
     assert "balance" in data["home"], "motion_space.json has no home.balance: run `npm run space`"
+    assert data["home"]["balance"].get("wall") == "fast", \
+        "home.balance was certified on the meshes, not the fast wall: run `uv run python -m balance.envelope`"
     return data["home"]["pose"], data["home"]["balance"]
 
 

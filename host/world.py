@@ -1,59 +1,69 @@
 """The simulated world's hand (host/live.py `sim` actions): what a person
-does on the real machine's side — the ball put down, dropped, flicked,
-pushed, taken away — and a script's push on the platform. None of it is the
-host's: on the real machine these happen, the host only sees their effect.
+does on the real machine's side — the ball put down, dropped, thrown from
+anywhere (host/pitch.py), flicked, pushed, taken away — and a script's push
+on the platform. None of it is the host's: on the real machine these
+happen, the host only sees their effect. Nothing here asks whether the host
+can handle it: a throw may miss, hit a leg or overload the plate.
 """
 
 from __future__ import annotations
 
-import math
-
 import numpy as np
 
-from balance.scenarios import DROP, DROP_V
+from . import pitch
 
-BALL_ACTIONS = ("place", "drop", "flick", "push", "remove")
+BALL_ACTIONS = ("place", "drop", "throw", "flick", "push", "remove")
 PLAIN = (40.0, 30.0, 120.0)  # an unaimed drop: within mm of the center, mm high, mm/s rolling inward (within DROP)
 FLICK = 400.0  # mm/s sideways
-LOST_MM = 100.0  # a ball this far below the plate top has fallen off
 PUSH, PUSH_S = 0.6, 0.5  # m/s² of rolling (600 mm/s²) for 0.5 s, horizontal, fixed in the world
+INSIDE_MM = 1.0  # a release this deep in a part (or the plate) is refused: no hand puts a ball there
+TABLE_M = 0.005  # m: a ball whose bottom came this close to the table has left the machine (nothing of the machine
+# holds a ball this low; its lowest since the last look, balance/hit.py hits[2]: a bounce between chunks is seen)
 
 
-def aimed(msg: dict) -> tuple | None:
-    """A drop's aim (xy plate mm, height mm, v mm/s sideways) from a command,
-    within the drops the Monte Carlo verified (DROP); None: not aimed."""
-    keys = ("xy", "height", "v")
-    if not any(k in msg for k in keys):
-        return None
-    shapes = {"xy": 2, "height": None, "v": 2}
-
-    def num(x):
-        return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
-    for k, n in shapes.items():
-        x = msg.get(k)
-        if not (num(x) if n is None else isinstance(x, list) and len(x) == n and all(map(num, x))):
-            raise ValueError("an aimed drop: xy [x, y] mm, height mm, v [vx, vy] mm/s, all three as numbers")
-    xy, h, v = np.array(msg["xy"], float), float(msg["height"]), np.array(msg["v"], float)
-    lo, hi = DROP["height"]
-    if math.hypot(*xy) > DROP["r"] or not lo <= h <= hi or math.hypot(*v) > DROP_V:
-        raise ValueError(f"drop: outside the verified drops (within {DROP['r']:g} mm, {lo:g}–{hi:g} mm high, "
-                         f"≤ {DROP_V:.0f} mm/s)")
-    return xy, h, [*v, 0.0]
+def _let_go(plant, rel: pitch.Release) -> None:
+    """The ball released as `rel`; refused, the ball as it was, where that is inside the machine."""
+    j = plant.m.joint("ball")
+    qa, va = j.qposadr[0], j.dofadr[0]
+    was = plant.placed, plant.d.qpos[qa:qa + 7].copy(), plant.d.qvel[va:va + 6].copy(), plant.contact()
+    plant.release_ball(rel.p, rel.v, rel.spin)
+    depth, part = plant.penetration()
+    if depth > INSIDE_MM:
+        if was[0]:
+            plant.d.qpos[qa:qa + 7], plant.d.qvel[va:va + 6] = was[1], was[2]
+            plant.set_contact(was[3])
+            plant._forward()
+        else:
+            plant.park_ball()
+        raise ValueError(f"throw: released inside the machine ({part}, {depth:.0f} mm deep)")
 
 
-def ball(plant, runner, rng: np.random.Generator, act: str, msg: dict | None = None) -> None:
-    """One ball action, in a random direction where it has one; a drop where
-    `msg` aims it (`aimed`)."""
+def preview(plant, msg: dict) -> dict:
+    """A throw's release and predicted flight (host/pitch.py describe); nothing is thrown."""
+    return pitch.describe(plant, *pitch.release(plant, msg))
+
+
+def ball(plant, runner, rng: np.random.Generator, act: str, msg: dict | None = None) -> dict | None:
+    """One ball action, in a random direction where it has one; a drop where `msg` aims it, a
+    throw as it gives it (host/pitch.py). -> what a drop or throw let go (pitch.describe), else None."""
+    msg = msg or {}
     a = rng.uniform(0, 2 * np.pi)
     u = np.array([np.cos(a), np.sin(a)])
-    aim = aimed(msg or {}) if act == "drop" else None
-    if act == "place":
-        plant.place_ball((0, 0))
-    elif act == "drop" and aim:
-        plant.place_ball(*aim)
+    if act == "throw" or act == "drop" and any(k in msg for k in ("xy", "height", "v")):
+        rel, aim = pitch.release(plant, msg)
     elif act == "drop":
         r, h, v = PLAIN
-        plant.place_ball(u * rng.uniform(0, r), h, [*(-u * v), 0])
+        R, o, top, _, rb = pitch.plate(plant)  # h above the plate along its normal, as place_ball (Balance's drops)
+        rel, aim = pitch.Release(R @ np.array([*(u * rng.uniform(0, r)), top + rb + h]) + o,
+                                 np.array([*(-u * v), 0.0]), np.zeros(3)), None
+    else:
+        rel = None
+    if rel is not None:
+        info = pitch.describe(plant, rel, aim)  # before it goes: its arc is over the plate as it stands
+        _let_go(plant, rel)
+        return info
+    if act == "place":
+        plant.place_ball((0, 0))
     elif act in ("flick", "push") and not plant.placed:
         raise ValueError(f"{act}: no ball on the plate (place or drop one first)")
     elif act == "flick":
@@ -67,6 +77,7 @@ def ball(plant, runner, rng: np.random.Generator, act: str, msg: dict | None = N
         plant.park_ball()
     else:
         raise ValueError(f"ball action {act!r}: one of {BALL_ACTIONS}")
+    return None
 
 
 def script_push(runner, run, running) -> None:
@@ -79,8 +90,12 @@ def script_push(runner, run, running) -> None:
 
 
 def fell(plant) -> bool:
-    """A ball off the plate is taken out of the world (parked): True then."""
-    if plant.placed and plant.ball_state()["pos"][2] < -LOST_MM:
+    """A ball that reached the table since the last look has left the machine: taken out of the world
+    (parked), True then."""
+    if not plant.placed:
+        return False
+    low, plant.hits[2] = plant.hits[2], np.inf
+    if low < plant.table + plant.ball.radius + TABLE_M:
         plant.park_ball()
         return True
     return False

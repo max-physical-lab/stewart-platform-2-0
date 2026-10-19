@@ -24,9 +24,15 @@ import struct
 
 import numpy as np
 
+from source.jitcache import fresh
+
+from . import collide
+from .ik import njit
 from .jsjson import fixed, stringify
-from .kin import DEG, ZERO, compose, screw
+from .kin import DEG, ZERO, compose, farthest, screw
 from .pairs import decider
+
+fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 STEP, TOL = 2.0, 0.05  # deg: coarse march, then bisection to TOL
 
@@ -51,13 +57,20 @@ def leg_signature(rig: dict) -> str:
                            [g["bodies"][b] for b in rig["bodies"]]] for g in rig["legs"]]))
 
 
+def slacked() -> list:
+    """The meshes' clearance slack as a signature hashes it: [SLACK], or nothing at 0
+    (the JS's meshes had none: its frozen signatures, tests/jsfixture.py, still hold)."""
+    return [collide.SLACK] if collide.SLACK else []
+
+
 def partner_signature(rig: dict, catalog: dict) -> str:
-    """The partner sweep also depends on the plate, the mounts' bolted placement
-    and every collidable part (id, name, volume, centroid, bounding box)."""
+    """The partner sweep also depends on the plate, the mounts' bolted placement,
+    every collidable part (id, name, volume, centroid, bounding box) and the
+    meshes' clearance slack (space/collide.py SLACK)."""
     shapes = [[e["id"], e["name"], fixed(e["volume"], 3), _fixed(e["centroid"]), _fixed(np.ravel(e["bbox"]))]
               for e in catalog["parts"] if e.get("collide") is not False]
     p = rig["platform"]
-    return fnv(stringify([leg_signature(rig), p["ids"], _fixed(p["center"]),
+    return fnv(stringify([leg_signature(rig), p["ids"], _fixed(p["center"]), *slacked(),
                           _fixed([*np.ravel(p["home"]["R"]), *p["home"]["t"]]),
                           [_fixed([*np.ravel(g["mount"]["R"]), *g["mount"]["t"]]) for g in rig["legs"]], shapes]))
 
@@ -166,10 +179,12 @@ def sweep_partners(C, platform, margin: float, log=lambda leg, r: None, which=la
                 return (rep["collisions"] or rep["near"] or [None])[0]
             q0 = zero.leg_q[leg][j] / DEG
             if hit(q0):
-                raise RuntimeError(f"leg {leg} {name} partners are closer than {margin} mm at zero")
+                raise RuntimeError(f"leg {leg} {name} partners are closer than {margin} mm at zero "
+                                   f"({collide.on_meshes(margin):g} on the meshes)")
             ids = set(rig["legs"][leg]["bodies"][rig["bodies"][partner_body(rig, j)]])
             J = rig["legs"][leg]["joints"][j]
-            radius = C.radius([n for n, p in enumerate(C.parts) if p["id"] in ids], J["point"], J["dir"])
+            radius = farthest(np.concatenate([np.zeros((0, 3))] + [C.cad(p) for p in C.parts if p["id"] in ids]),
+                              J["point"], J["dir"])  # the partners' farthest vertex from the joint's axis (CAD)
             step = 180 / math.ceil(180 / min(STEP, (margin / radius) / DEG))
             res = {"joint": name, "center": q0, "min": march(hit, q0, -1, step), "max": march(hit, q0, +1, step)}
             log(leg, res)
@@ -196,6 +211,7 @@ class Limits:
             self.extra = data["partners"]["table"]
         self.partners = self.extra is not None
         self.margin = data["partners"]["margin"] if self.partners else None
+        self._rows = _pack(self.table, self.extra)
 
     @staticmethod
     def _past(row, x, s):
@@ -210,9 +226,26 @@ class Limits:
             return row["max"]
         return None
 
+    def _clear(self, leg_q, partners, slack) -> bool:
+        """Nothing for violations to find, by the compiled scan (_any)? False off
+        the tables' shape or at a non-finite joint: violations' loop then decides."""
+        q = np.ascontiguousarray(leg_q, float)
+        sl = np.ascontiguousarray(slack, float) if slack is not None else q
+        if q.shape != self._rows.shape[1:3] or sl.shape != q.shape or not np.isfinite(q).all():
+            return False
+        return not _any(q, sl, slack is not None, self._rows, bool(partners and self.extra))
+
+    def first(self, leg_q, partners: bool = True, slack=None):
+        """violations()[0], or None: the scan compiled (_clear), the stop built by violations."""
+        return None if self._clear(leg_q, partners, slack) else next(iter(self._scan(leg_q, partners, slack)), None)
+
     def violations(self, leg_q, partners: bool = True, slack=None) -> list:
         """Every joint past its range (or its partners'), each range shrunk by
         slack[leg][joint] rad (the operational error) -> [{kind: 'joint', …}]."""
+        return [] if self._clear(leg_q, partners, slack) else self._scan(leg_q, partners, slack)
+
+    def _scan(self, leg_q, partners, slack) -> list:
+        """violations' loop, joint by joint (_past)."""
         out = []
         for leg, q in enumerate(np.asarray(leg_q, float)):
             for j, x in enumerate(q):
@@ -227,3 +260,35 @@ class Limits:
                     out.append({"kind": "joint", "partner": True, "leg": leg, "joint": row["joint"], "qDeg": d,
                                 "limitDeg": far["q"], "slackDeg": s, "a": far["a"], "b": far["b"]})
         return out
+
+
+def _pack(table, extra) -> np.ndarray:
+    """The tables as arrays for _any: (table, partners) × leg × joint × [row, center, has min, min, has max, max]."""
+    out = np.zeros((2, len(table), max(map(len, table)), 6))
+    for kind, tab in enumerate((table, extra)):
+        for leg, rows in enumerate(tab or []):
+            for j, row in enumerate(rows):
+                if row:
+                    out[kind, leg, j, :2] = 1, row.get("center") or 0
+                    if row["min"]:
+                        out[kind, leg, j, 2:4] = 1, row["min"]["q"]
+                    if row["max"]:
+                        out[kind, leg, j, 4:] = 1, row["max"]["q"]
+    return out
+
+
+@njit()
+def _any(q, slack, slacked, rows, partners) -> bool:
+    """Whether Limits.violations finds anything (its _past, the same arithmetic)."""
+    for leg in range(q.shape[0]):
+        for j in range(q.shape[1]):
+            x = q[leg, j] / DEG
+            s = slack[leg, j] / DEG if slacked else 0.0
+            for kind in range(2 if partners else 1):
+                r = rows[kind, leg, j]
+                if r[0] == 0:
+                    continue
+                d = r[1] + np.fmod(np.fmod(x - r[1] + 180, 360) + 360, 360) - 180  # fmod is exact: math.fmod's
+                if (r[2] != 0 and d < r[3] + s) or (r[4] != 0 and d > r[5] - s):
+                    return True
+    return False

@@ -5,11 +5,12 @@ With F5 acc = 0 every frame steps a drive's reference, and the cascade
 answers its distance from where the shaft follows: α_cmd = KV·(KP·(r − θ) − θ̇).
 Frames applied evenly, one a host tick, make a band of ω/rate: the even-step
 ripple KV·KP·ω/(2·rate) (lumped drives reproduce it). On the machine the
-frames go through USB (host/usb.py), the G474's own F5 timer (it sends the
-latest frame it has: one can be overwritten, the next held two ticks,
-host/firmware.py), the CAN buses (balance/can.py) and each drive's own tick
-(reads take ticks too, balance/drive.py): the reference's staleness wanders,
-and so does α. No closed form holds that (a hand composition of the terms
+frames go through USB (host/usb.py), the G474's delivery (host/fwsend.py:
+locked to each drive's tick, the reference holds one tick or, at the
+pattern's gap, two; the old timer design, one frame overwritten, the next
+held two ticks and the timer beating with the ticks, is `delivery="timer"`),
+the CAN buses (balance/can.py) and each drive's own tick (reads take ticks
+too, balance/drive.py). No closed form holds every term (a hand composition
 both double-counted and missed some), so it is measured: the live machine
 (clocked drives, G474, USB) runs a 1 Hz yaw sweep (~330 RPM peak) for
 SECONDS at each of PHASES G474 timer phases over a host period (the
@@ -43,7 +44,7 @@ from balance.plant import ASSETS, Plant
 from balance.servo import load
 from space.cores import workers
 
-from . import usb
+from . import fwplay, fwsend, fwslots, usb
 from .firmware import QUIET
 from .firmware import TICK as FW_TICK
 from .host import Follow, Host
@@ -60,10 +61,15 @@ F5_RPM = RPM_MAX  # the F5 speed field, as the live session's (host/machine.py)
 WINDOW = 200  # plant steps (20 ms)
 
 
-def timing() -> dict:
-    """The model terms the measurement depends on: a change makes it stale."""
+def timing(**fw) -> dict:
+    """The model terms the measurement depends on (`fw`: the delivery, host/fwsend.py;
+    none: the G474's own): a change makes it stale."""
     p, _ = load()
-    return {"rate": RATE, "latency": list(usb.LATENCY), "tick_jitter": usb.TICK_JITTER, "fw_tick": FW_TICK,
+    send = {"fw": {k: fw[k] for k in sorted(fw)}, "play": [fwplay.RISE, fwplay.QUAD, fwplay.HOLD],
+            "tick": [fwplay.REPLY_C, fwplay.WINDOW, fwplay.SPAN, fwplay.LOCK_N, fwplay.LOCK_ERR, fwplay.LOST,
+                     fwplay.STALE],
+            "send": [fwsend.PATTERN, fwsend.LAG, fwslots.AIM, fwslots.REPLY_GUARD, fwslots.LATE_GUARD, fwslots.STAGGER]}
+    return {"rate": RATE, "delivery": send, "latency": list(usb.LATENCY), "tick_jitter": usb.TICK_JITTER, "fw_tick": FW_TICK,
             "quiet": QUIET, "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT, "read_hz": READ_HZ,
             "can": [can.RATE, can.STUFF, [list(x) for x in can.PAIRS]],
             "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE],
@@ -82,16 +88,17 @@ def quiet_usb():
         usb.LATE, usb.TICK_LATE, usb.DROP = saved
 
 
-def ripple(phase: float | None, seed: int = 1, live: bool = True) -> np.ndarray:
+def ripple(phase: float | None, seed: int = 1, live: bool = True, **fw) -> np.ndarray:
     """|α_cmd − its WINDOW mean| per motor rad/s where the motors run above half
     their peak: the live machine with its G474 timer at `phase` (of a tick;
-    None: as drawn), or lumped drives (live=False: every frame on its own step)."""
+    None: as drawn), its delivery `fw` (host/fwsend.py; none: the G474's own),
+    or lumped drives (live=False: every frame on its own step)."""
     rng = np.random.default_rng(seed)
     clocks, tim = machine_clocks(rng)
     if phase is not None:
         tim = (tim[0], phase * FW_TICK)
     p = Plant(None, clocks=clocks if live else None, fast=False)  # the Python step: every step recorded (same bits)
-    m = SimMachine(p, speed=F5_RPM, tim=tim) if live else SimMachine(p, speed=F5_RPM)
+    m = SimMachine(p, speed=F5_RPM, tim=tim, **fw) if live else SimMachine(p, speed=F5_RPM)
     host = Host(p.rig, RATE)
     link = usb.Link(np.random.default_rng(rng.integers(2**63)), (tim[0], p.t + tim[1]), m.status()) if live else None
     run = Runner(host, m, link=link)
@@ -115,21 +122,22 @@ def ripple(phase: float | None, seed: int = 1, live: bool = True) -> np.ndarray:
     return rip[fast] / w[fast]
 
 
-def _run(task: tuple[int, int]) -> dict:
-    seed, k = task
+def _run(task: tuple) -> dict:
+    seed, k, *fw = task
     with quiet_usb():
-        r = ripple(k / PHASES, seed)
+        r = ripple(k / PHASES, seed, **(fw[0] if fw else {}))
     return {"seed": seed, "phase": k / PHASES, "max": float(r.max()), "p999": float(np.quantile(r, 0.999))}
 
 
-def measure(n: int = 1) -> dict:
+def measure(n: int = 1, **fw) -> dict:
+    """Over SEEDS × PHASES, the delivery `fw` (host/fwsend.py; none: the G474's own)."""
     p, _ = load()
     kvkp = p["kv"] * p["kp"]
     with ProcessPoolExecutor(n) as ex:
-        per = list(ex.map(_run, [(s, k) for s in SEEDS for k in range(PHASES)]))
+        per = list(ex.map(_run, [(s, k, fw) for s in SEEDS for k in range(PHASES)]))
     peak = max(x["max"] for x in per)
     return {"spread": 2 * peak / kvkp - 1 / RATE, "peak": peak, "kvkp": kvkp, "even": kvkp / (2 * RATE),
-            "runs": per, "timing": timing(), "source": "host/delivery.py"}
+            "runs": per, "timing": timing(**fw), "source": "host/delivery.py"}
 
 
 def spread(path: Path = OUT) -> float:
