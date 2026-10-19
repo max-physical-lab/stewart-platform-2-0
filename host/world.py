@@ -27,6 +27,7 @@ def _let_go(plant, rel: pitch.Release) -> None:
     """The ball released as `rel`; refused, the ball as it was, where that is inside the machine."""
     j = plant.m.joint("ball")
     qa, va = j.qposadr[0], j.dofadr[0]
+    plant.flush()  # d at the clock (balance/macro.py): what is kept is now's
     was = plant.placed, plant.d.qpos[qa:qa + 7].copy(), plant.d.qvel[va:va + 6].copy(), plant.contact()
     plant.release_ball(rel.p, rel.v, rel.spin)
     depth, part = plant.penetration()
