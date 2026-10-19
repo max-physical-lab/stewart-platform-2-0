@@ -54,11 +54,10 @@ from .bank import DriveBank
 from .drive import Drive
 from .external import External, add_load, to_xfrc, total
 from .fresh import check_fresh
-from .kernel import pack
-from .servo import MACHINE_VDC, at_j0, ceiling, load, with_vdc
-from . import stepper as stp
+from .servo import MACHINE_VDC, ceiling, load, with_vdc
 from .stepper import BIG, Stepper
 from .visual import Visual, split, world_lowest
+from .whatif import set_j0
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 MM = 1e-3
@@ -175,20 +174,8 @@ class Plant(BallWorld):
         return self.drive["ratio"]
 
     def set_j0(self, j0: float) -> None:
-        """The rotor inertia (kg·m²) of every drive, a what-if the real machine's host does not know
-        of: the servo's cascade is in α units (its ceilings rescale, its gains do not: balance/servo.py
-        at_j0), the torque J0·α the drive applies, and the armature at the crank follow, in the Python
-        step and in the kernel (Stepper.G) alike. For a plant at rest at pose 0, as built."""
-        self.j0 = j0
-        self.servo_p.update(at_j0(self.servo_p, load()[1], j0))  # in place: the drives hold it
-        if self.bank is not None:
-            self.bank.P = pack(self.servo_p)
-        self.drive = drive(self.rig, j0)
-        self.m.dof_armature[self.a_dof] = self.drive["inertia"]
-        mujoco.mj_setConst(self.m, mujoco.MjData(self.m))  # the constraints' softness follows the new armature
-        if self._stepper is not None:  # its constants were read at construction
-            self._stepper.G[[stp.RATIO, stp.J0, stp.EFF]] = self.drive["ratio"], j0, self.drive["efficiency"]
-        self._forward()
+        """The rotor inertia (kg·m²) of every drive, a what-if (balance/whatif.py); for a plant as built."""
+        set_j0(self, j0)
 
     def f5(self, targets, speed: float, acc: int) -> None:
         """One F5 frame to every drive now: motor angles (rad, from pose 0), speed (RPM), acc (0–255)."""
