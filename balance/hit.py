@@ -68,11 +68,12 @@ SUB_MAX = 8
 ACC_FREE = 2.0  # m/s²: off gravity and the applied force by more: a contact
 PARTS = 2  # contype bit of the machine's parts and the table (balance/ballworld.py): the ball's conaffinity takes it
 REACH = 0.12  # m: the machine's parts move this far from where the model is compiled (z +92 mm at the space's top)
-# B (floats): air's k_d, k_m, mass, gravity z, CONTACT_W, ζ, τ, τ's v, the box (R, z_lo, z_hi, the table: m), the plate's
+# B (floats): air's k_d, k_m, mass, CONTACT_W, ζ, τ, τ's v, the box (R, z_lo, z_hi, the table: m), the plate's
 # radius + the ball's, the plate's top above its body (m), the plate's radius less the ball's; HB (ints): the ball's
 # dof, qpos address, geom, body, the plate's body, the plate's dof; PXG: the parts' geoms; PXB: (body, its contype
 # with the parts in, without) of each body they are on
-KD, KM, MASS, GZ, W0, ZETA, TAU, TAU_V, BOX, RP, TOP, RIN = 0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 13, 14
+KD, KM, MASS, W0, ZETA, TAU, TAU_V, BOX, RP, TOP, RIN = 0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13
+# gravity is not in B: touched and after take its vector (grav)
 DOF, QADR, GEOM, BODY, PLATE, PDOF = range(6)
 
 
@@ -123,11 +124,12 @@ def air(qpos, qvel, o, a, kd, km, push, out):
 
 
 @numba.njit(cache=True)
-def touched(v_before, qvel, o, f, mass, gz, dt):
-    """The step from v_before changed the ball's velocity by more than gravity (gz) and f (N) can."""
-    e0 = qvel[o] - v_before[0] - f[0] / mass * dt
-    e1 = qvel[o + 1] - v_before[1] - f[1] / mass * dt
-    e2 = qvel[o + 2] - v_before[2] - (f[2] / mass + gz) * dt
+def touched(v_before, qvel, o, f, mass, g, dt):
+    """The step from v_before changed the ball's velocity by more than gravity (g, all three axes: a base
+    pushed sideways tilts it, balance/external.py) and f (N) can."""
+    e0 = qvel[o] - v_before[0] - (f[0] / mass + g[0]) * dt
+    e1 = qvel[o + 1] - v_before[1] - (f[1] / mass + g[1]) * dt
+    e2 = qvel[o + 2] - v_before[2] - (f[2] / mass + g[2]) * dt
     return math.sqrt(e0 * e0 + e1 * e1 + e2 * e2) > ACC_FREE * dt
 
 
@@ -199,10 +201,10 @@ def sub_air(hits, qpos, qvel, B, HB, push, out):
 
 
 @numba.njit(cache=True)
-def after(hits, qpos, qvel, B, HB, dt, fb, gz):
-    """After a plant step: touched (gz: gravity's z now: the base's shaking moves it, balance/external.py),
+def after(hits, qpos, qvel, B, HB, dt, fb, grav):
+    """After a plant step: touched (grav: gravity now, the vector: the base's shaking moves it, balance/external.py),
     the lowest z."""
-    hits[1] = 1.0 if touched(fb[3:6], qvel, HB[DOF], fb, B[MASS], gz, dt) else 0.0
+    hits[1] = 1.0 if touched(fb[3:6], qvel, HB[DOF], fb, B[MASS], grav, dt) else 0.0
     hits[2] = min(hits[2], qpos[HB[QADR] + 2])
 
 

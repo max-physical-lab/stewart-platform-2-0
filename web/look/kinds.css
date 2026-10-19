@@ -9,7 +9,7 @@
    The surface says it, and so do a rail on the left edge and a mark before
    the title in the kind's color (look/tokens.css --kind-*). Whether it moves
    is a second, separate axis: a .floating window (dragged by its title,
-   control/eyecam.js) lifts higher and has a grip; docked ones have neither. */
+   replay/eyecam.js) lifts higher and has a grip; docked ones have neither. */
 .card { --kind: var(--kind-control); --lift: var(--card-shadow); }
 .panel { --kind: var(--kind-observe); --lift: var(--panel-shadow); }
 .sys { --kind: var(--kind-system); --lift: var(--card-shadow); }

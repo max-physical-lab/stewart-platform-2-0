@@ -67,19 +67,24 @@ class Gate:
 # taken while paused (applied at once by the parked thread: no simulated time passes): the timescale,
 # Stop, Release, a script's Stop; the rest is refused (nothing moves to act on it)
 TAKEN = {("sim", "timescale"), ("sim", "preview"), ("power", "stop"), ("power", "release"), ("stopScript", None)}
+KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "power", "sim"}  # host/commands.py run's
+ACTED = "acted"  # admit's verdict for a Pause or Resume: done here, nothing queued
 
 
-def admit(live, msg, page) -> bool:
-    """Whether a page's command goes to the session's inbox. Pause and Resume act here, at once
+def admit(live, msg, page) -> bool | str:
+    """Whether a page's command goes to the session's inbox (True), or ACTED: Pause and Resume act here, at once
     (the session thread may be parked); while paused only TAKEN goes (the caller pokes the gate), the rest is refused.
-    A command is a JSON object with a string `type` (and `action`, if any): anything else is refused here,
-    before any set or comparison on the session thread takes it apart."""
+    A command is a JSON object with a string `type` of KINDS (and `action`, if any): anything else is refused here,
+    before any set or comparison on the session thread takes it apart (and before it takes the lease: host/lease.py)."""
     kind = msg.get("type") if isinstance(msg, dict) else None
     act = msg.get("action") if isinstance(msg, dict) else None
     if not isinstance(kind, str) or not isinstance(act, (str, type(None))):
         what = type(msg).__name__ if not isinstance(msg, dict) else "an object without a string type and action"
         live._out({"type": "refused", "to": page, "re": None,
                    "message": f"a command is a JSON object with a string type (and action), not {what}"})
+        return False
+    if kind not in KINDS:
+        live._out({"type": "refused", "to": page, "re": kind, "message": f"unknown command {kind!r}"})
         return False
     gate = live.gate
     if kind == "sim" and act == "pause":
@@ -89,6 +94,7 @@ def admit(live, msg, page) -> bool:
             if not msg["on"]:
                 live.still = None  # a page joining from now on is not shown the paused frame
             gate.pause(msg["on"])
+            return ACTED
         return False
     if gate.paused and (kind, act if kind in ("sim", "power") else None) not in TAKEN:
         live._out({"type": "refused", "to": page, "re": kind, **({"action": act} if kind == "sim" else {}),

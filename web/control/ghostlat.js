@@ -10,7 +10,7 @@
 // {p50, p90, max} ms from the input to its answer (pace.js: from the latest
 // input it answers, a lower bound; drawing adds the next animation frame),
 // rtt: one question at a time, the same stats}.
-import { ask } from '../inspect.js';
+import { ask } from '../shared/inspect.js';
 import { makePacer } from './pace.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

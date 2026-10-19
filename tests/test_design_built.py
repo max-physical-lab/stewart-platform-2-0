@@ -111,7 +111,7 @@ def test_the_built_parameters_rebuild_the_built_twin(scene, ops):
             _near(j["point"], g0["joints"][k]["point"], 1e-9, f"leg {i} joint {k}")
             _near(j["dir"], g0["joints"][k]["dir"], 1e-12, f"leg {i} axis {k}")
         _near(g["mount"]["t"], g0["mount"]["t"], 1e-6, f"leg {i} mount")
-    assert abs(d.plate_radius - plate_for(scene, scene.rig)[1]) <= 1e-9
+    assert abs(d.plate_radius - plate_for(scene, scene.rig)[1]) <= 1e-8  # two float64 sums over the collision mesh's vertices
 
 
 def test_plate_and_extension_operators_match_design_scene(scene, ops):

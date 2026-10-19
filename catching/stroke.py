@@ -37,7 +37,7 @@ from host.runner import Runner
 from host.usb import Link
 
 from .flight import crossing, fly
-from .machine import heave_cap
+from .machine import heave_cap, wait_z
 from .traj import G_MM, Path, ramp_time
 
 # The catching gate's own follow-error bound (gates.py `over23_ms`): the bench's 0x9D
@@ -180,7 +180,7 @@ def ball_fall(p: Plant, height: float, v_imp: float) -> tuple[float, float]:
             break
         vz += err
     else:
-        warnings.warn(f"ball_fall: launch speed off by {err:.2f} mm/s at the plate")
+        warnings.warn(f"ball_fall: launch speed off by {err:.2f} mm/s at the plate", stacklevel=2)
     p.place_ball((0, 0), height, (0, 0, vz))
     return p.t + float(c["t"][0]), vz
 
@@ -196,7 +196,7 @@ def main() -> None:
     ap.add_argument("-o", "--out", default="design/out/catching")
     out = FPath(ap.parse_args().out)
     out.mkdir(parents=True, exist_ok=True)
-    rows = [stroke(u, a, z0=85.0) for u in (300, 500, 650, 800) for a in (15000.0, 30000.0, 60000.0)]
+    rows = [stroke(u, a, z0=wait_z()) for u in (300, 500, 650, 800) for a in (15000.0, 30000.0, 60000.0)]
     (out / "stroke.json").write_text(json.dumps(rows, indent=1))
     for r in rows:
         print(r["u"], r["a"], round(r["v_cruise_mean"]), round(r["track_mm"], 2), r["load"]["cruise"],

@@ -139,5 +139,6 @@ export function makeBar({ modes, onMode, onGhost, onRate, feed, onReset, show, p
       show_(2 ** want);
     },
     failedRate: () => { asked = null; },
+    retitle: (id, title) => { pills.get(id).title = title; }, // a mode's words once the host says them (hello)
   };
 }

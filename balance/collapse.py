@@ -104,7 +104,7 @@ def fall(plant: Plant, t_max: float = 2.0) -> Fall:
 def release(xml: Path, at: dict, legs=range(6), t_max: float = 2.0) -> tuple[Plant, Fall]:
     """A plant (no ball) at rest at a placement (space/trajectory.place), `legs` released
     there: the other drives enabled where they stand (they hold)."""
-    plant = Plant(ball=None, xml=xml, powered=False)
+    plant = Plant(ball=None, xml=xml, powered=False, surveyed=False)  # the survey itself: the model has no pairs yet
     put(plant, at)
     for i in sorted(set(range(plant.n)) - set(legs)):
         plant.drives[i].f3(plant.t, True)

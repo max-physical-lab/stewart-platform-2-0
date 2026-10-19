@@ -133,7 +133,7 @@ class Sightline:
         # collider, twin/proxies.py's proxies) stand in for parts the visual meshes already are
 
     def visible(self, d: mujoco.MjData, center_mm: np.ndarray) -> bool:
-        """d's kinematics current (balance/plant.py _sync). The nearest geom of both models, as one."""
+        """d's kinematics current (balance/plant.py `view`). The nearest geom of both models, as one."""
         u = _unit(center_mm - self.cam.eye)
         p = (self.cam.eye + self.START_MM * u) * MM
         vm, vd = self.visual.at(d) if self.visual else (None, None)

@@ -30,7 +30,7 @@ def test_a_report_names_its_findings_and_where_they_are(ins):
     pairs = {(c["a"], c["b"]) for c in rep["collisions"]}
     assert len(rep["collisions"]) == 9 and ("legs/leg_1/drive/motor_block", "legs/leg_1/rod/rod") in pairs
     assert rep["minClearance"] == 0 and all(c["kind"] == "self" and len(c["at"]) == 3 for c in rep["collisions"])
-    assert [round(n["d"], 2) for n in rep["near"]] == [0.46] * 3
+    assert [round(n["d"], 2) for n in rep["near"]] == [0.44] * 3  # 0.46 on the render meshes (inscribed: wider)
     named = {x for c in rep["collisions"] + rep["near"] for x in (c["a"], c["b"])}
     assert {ins.id_of[n] for n in named} == set(rep["place"])  # every part it names is placed, by catalog id
     assert all(len(p["R"]) == 9 and len(p["t"]) == 3 for p in rep["place"].values())

@@ -23,26 +23,26 @@ from pathlib import Path as FPath
 
 import numpy as np
 
+from .machine import home_z
 from .stroke import LAG, go_to, rig
 from .traj import Path
 
-Z = 30.0  # mm: home's pose z
 T = 0.2  # s: the stroke
 
 
 class Lateral:
-    """Host mode: a planned x path at height Z, `lag` s ahead."""
+    """Host mode: a planned x path at home's height, `lag` s ahead."""
 
     def __init__(self, path: Path, lag: float = LAG):
         self.path, self.lag = path, lag
 
     def pose(self, t: float, host) -> np.ndarray:
-        return np.array([self.path.at(t + self.lag), 0, Z, 0, 0, 0])
+        return np.array([self.path.at(t + self.lag), 0, home_z(), 0, 0, 0])
 
 
 def run(ball: str, L: float) -> dict:
     p, host, rn = rig(ball)
-    go_to(p, host, rn, Z)
+    go_to(p, host, rn, home_z())
     p.place_ball((-60.0, 0.0), 0.0, (150.0, 0.0, 0.0))
     t0 = p.t + 0.35
     host.mode = Lateral(Path(0.0, p.t).cruise(t0).to(t0 + T, (L, 0, 0)).cruise(t0 + T + 0.3))

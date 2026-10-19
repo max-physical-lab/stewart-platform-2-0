@@ -60,19 +60,27 @@ def test_one_page_drives_any_page_stops():
     now = [0.0]
     lease = Lease(clock=lambda: now[0])
     go = {"type": "mode", "mode": "move"}
-    assert lease.admit(1, go) is None and lease.holder == 1
-    assert "#1" in lease.admit(2, {"type": "stream", "pose": [0] * 6})  # another page's: refused, says whose
+
+    def admit(page, msg):  # host/server.py: refuses, then take once the session took it
+        why = lease.refuses(page, msg)
+        if why is None:
+            lease.take(page, msg)
+        return why
+
+    assert lease.refuses(1, go) is None and lease.holder is None  # not taken by the session: takes nothing
+    assert admit(1, go) is None and lease.holder == 1
+    assert "#1" in admit(2, {"type": "stream", "pose": [0] * 6})  # another page's: refused, says whose
     for free in ({"type": "power", "action": "stop"}, {"type": "power", "action": "release"}, {"type": "stopScript"},
                  {"type": "sim", "action": "pause", "on": True}, {"type": "sim", "action": "undisturb"},
                  {"type": "ranges", "pose": [0] * 6}, {"type": "sim", "action": "preview"}):
-        assert lease.admit(2, free) is None and lease.holder == 1  # every page's, and they take nothing
-    assert lease.admit(2, {"type": "sim", "action": "pause", "on": False}) is not None  # a Resume moves it
-    assert lease.admit(2, {"type": "power", "action": "enable"}) is not None
+        assert admit(2, free) is None and lease.holder == 1  # every page's, and they take nothing
+    assert admit(2, {"type": "sim", "action": "pause", "on": False}) is not None  # a Resume moves it
+    assert admit(2, {"type": "power", "action": "enable"}) is not None
     now[0] = LEASE + 0.1  # the holder silent past LEASE: the next page's
-    assert lease.admit(2, go) is None and lease.holder == 2
+    assert admit(2, go) is None and lease.holder == 2
     lease.leave(2)  # its page closed
-    assert lease.holder is None and lease.admit(3, go) is None
-    assert lease.admit(4, [1]) is None and lease.admit(4, {"type": ["x"]}) is None  # not commands: the session refuses them
+    assert lease.holder is None and admit(3, go) is None
+    assert admit(4, [1]) is None and admit(4, {"type": ["x"]}) is None  # not commands: the session refuses them
 
 
 def test_a_stop_jumps_the_queue_and_makes_the_driving_before_it_moot():

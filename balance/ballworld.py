@@ -54,14 +54,14 @@ def place_table(m: mujoco.MjModel, z: float | None = None) -> float:
 
 
 class BallWorld:
-    """Plant's ball methods (it has m, d, ball, plate_top, plate_frame, _forward)."""
+    """Plant's ball methods (it has m, d, ball, synced, plate_top, plate_frame, view, _forward)."""
 
     def _ball_world(self) -> None:
         """After compile (`table` placed): the ball's contact state `hits` (balance/hit.py: its spring
         ω, touched last step, its lowest z since host/world.py fell read it), its constants for
         balance/hit.py (`_ball_b`) and the parts it alone can hit (`_parts`: off while it is parked)."""
         self.hits = np.array([CONTACT_W, 0.0, np.inf, 1.0])  # compiled with the parts in (add_world)
-        self._ball_b = np.zeros(15), np.zeros(6, np.int64)
+        self._ball_b = np.zeros(14), np.zeros(6, np.int64)
         m = self.m
         px = np.flatnonzero(m.geom_contype & PARTS)  # the proxies and the table (add_world)
         bodies = np.unique(m.geom_bodyid[px])
@@ -74,7 +74,7 @@ class BallWorld:
         b, g, plate = self.ball, m.geom("ball").id, m.body("plate").id
         box = hit.bound(m, g, b.radius, self.table)
         rp = float(m.geom("plate").size[0])  # the plate's cylinder (twin/mjcf.py), centered on its body
-        self._ball_b = (np.array([self._drag.k, self._drag.km, b.mass, m.opt.gravity[2], CONTACT_W,
+        self._ball_b = (np.array([self._drag.k, self._drag.km, b.mass, CONTACT_W,
                                   damping_ratio(b.restitution), b.tau, b.tau_v, *box, rp + b.radius,
                                   self.plate_top * MM, rp - b.radius]),
                         np.array([m.joint("ball").dofadr[0], m.joint("ball").qposadr[0], g, m.body("ball").id, plate,
@@ -160,6 +160,7 @@ class BallWorld:
         dv = np.zeros(3)
         dv[:len(dv_mm_s)] = dv_mm_s
         self.d.qvel[j.dofadr[0]:j.dofadr[0] + 3] += R @ dv * MM
+        self.synced = False  # d's velocities are now stale for view() (step_py's rule)
 
     def ball_state(self) -> dict:
         """Ball on the plate, in the plate frame: position (mm; z = gap from the
@@ -173,10 +174,11 @@ class BallWorld:
         local[2] -= self.plate_top + self.ball.radius / MM
         # the plate's motion at its frame origin xpos (XBODY; BODY is at the center of mass)
         vp = np.zeros(6)
-        mujoco.mj_objectVelocity(self.m, self.d, mujoco.mjtObj.mjOBJ_XBODY,
+        rd = self.view()  # the poses and velocities of this state, the plant's own arrays untouched (balance/reads.py)
+        mujoco.mj_objectVelocity(self.m, rd, mujoco.mjtObj.mjOBJ_XBODY,
                                  self.m.body("plate").id, vp, 0)
         w_plate, v_plate = vp[:3], vp[3:] + np.cross(vp[:3], p - x)
         # a free joint's angular velocity is in the ball's own (rotating) frame
-        w_ball = self.d.body("ball").xmat.reshape(3, 3) @ self.d.qvel[j.dofadr[0] + 3:j.dofadr[0] + 6]
+        w_ball = rd.body("ball").xmat.reshape(3, 3) @ self.d.qvel[j.dofadr[0] + 3:j.dofadr[0] + 6]
         return {"pos": local, "vel": R.T @ (v - v_plate) / MM, "spin": R.T @ (w_ball - w_plate),
                 "world": p / MM, "world_vel": v / MM}

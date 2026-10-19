@@ -47,12 +47,12 @@ class Answers:
         self._lock = threading.Lock()
 
     def _get(self):
-        from space.scene import load_scene, stamp  # noqa: PLC0415 — the meshes load on the first question
+        from space.scene import read_scene, stamp  # noqa: PLC0415 — the meshes load on the first question
         now = stamp()
         if self._inspector is None or now != self._built:
             from space.heat import Heat  # noqa: PLC0415
             from space.report import Inspector  # noqa: PLC0415
-            self._inspector = Inspector(load_scene.__wrapped__())  # read anew: the process's cache may hold the old
+            self._inspector = Inspector(read_scene())  # read anew: the process's cache may hold the old
             self._heat, self._built = Heat(self._inspector), now
         return self._inspector, self._heat
 

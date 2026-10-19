@@ -17,7 +17,7 @@ recorded (the Python step), over each scenario's window:
 - load: the drives' peak load (1 = saturated).
 First each design's chatter budget, measured as host/delivery.py measures
 the G474's own (`measure`), and what it allows: the stream speed W (crank
-RPM, host/plan.py StreamBudget) and the full-speed test move's T (s). The
+RPM, host/streambudget.py StreamBudget) and the full-speed test move's T (s). The
 comparison runs every design on the same motion, planned (homing, the
 move, the drag's stream) at the first design's budget (the timer's: what
 the machine did before); then each design runs the move and the drag
@@ -45,6 +45,7 @@ from .machine import SimMachine, machine_clocks
 from .motion import Motion
 from .runner import Runner
 from .scripts import SCRIPTS, ScriptRun
+from .streambudget import StreamBudget
 
 OUT = Path(__file__).resolve().parent.parent / "design" / "out" / "delivery"
 DESIGNS = {
@@ -155,7 +156,7 @@ def _task(a):
 def allowed(spread: float, rig: dict) -> dict:
     """W (crank RPM) and the test move's T (s) a measured chatter spread allows."""
     with mock.patch.object(plan, "delivery_spread", lambda rate: spread):
-        W = plan.StreamBudget(Dynamics(rig), RATE).W
+        W = StreamBudget(Dynamics(rig), RATE).W
         T = plan.plan_move(Dynamics(rig), RATE, FROM, TO, 1).T
     return {"W": float(W * 60 / (2 * np.pi)), "T": float(T)}
 

@@ -76,3 +76,8 @@
 .topbar .pause .ico { width: 8px; height: 9px; box-sizing: border-box; border: solid currentColor; border-width: 0 3px; }
 .topbar .pause:is([data-s="paused"], [data-s="resuming"]) .ico { border-width: 4.5px 0 4.5px 8px;
   border-color: transparent transparent transparent currentColor; }
+/* Host rebuilt (control/rebuilt.js): below the paused badge, a warning with Reload */
+.rebuilt-badge { top: 108px; z-index: 36; }
+.rebuilt-badge b { color: var(--warn-ink); }
+.rebuilt-badge b::before { display: none; }
+body.phone .rebuilt-badge { top: 104px; }

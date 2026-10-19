@@ -16,7 +16,8 @@ from host.dynamics import Dynamics
 from host.host import Follow, Host
 from host.machine import ACC, SimMachine, machine_clocks
 from host.motion import Motion
-from host.plan import RPM_MAX, TORQUE_SHARE, StreamBudget, budget, catch_up, min_jerk, plan_move
+from host.plan import RPM_MAX, TORQUE_SHARE, budget, min_jerk, plan_move
+from host.streambudget import StreamBudget, catch_up
 from host.runner import Runner
 from host.setpoint import StreamFilter
 from host.usb import Link
@@ -43,7 +44,7 @@ def test_dynamics_match_the_rigid_model(dyn):
     # on the plate: no spin) was 12 % off in h at yaw −30°
     cases = [[[0] * 6, None], [TO.tolist(), [1, -2, 0.5, 3, -1, 2]], [[0, 0, 20, 0, 0, 0], [2] * 6],
              [[10, 5, 0, -10, 12, -30], [-2, 1, 0, 2, 1, -1]]]
-    s = load_scene()
+    s = load_scene(meshes="render")
     mech = mech_model(s.meshes, s.catalog, s.rig)
     for pose, qd in cases:
         P = Platform(s.rig)
@@ -279,3 +280,14 @@ def test_a_settled_stream_filter_is_still_and_refreshes_no_budget(rig_json):
         f.at(t)
         t += 1 / RATE
     assert not calls and np.array_equal(f.x, f.target) and not f.v.any()
+
+
+def test_the_budget_is_the_machines_ceiling_never_the_benches(dyn):
+    """host/plan.py _power had a branch for a servo without the dq tables that used the bench supply P; a
+    Dynamics never gives one, and a caller that did would plan on a ceiling the machine does not have."""
+    from host.plan import _power  # noqa: PLC0415
+
+    servo, _ = load()
+    with pytest.raises(ValueError, match="no dq ceiling"):
+        _power(servo, 100.0)
+    assert _power(dyn.servo, 2500 * 2 * np.pi / 60) > 0

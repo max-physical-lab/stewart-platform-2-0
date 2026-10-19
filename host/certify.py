@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import atexit
 import warnings
+from collections import deque
 from concurrent.futures import Future
 from dataclasses import dataclass, field
 
@@ -51,6 +52,7 @@ import numpy as np
 
 import time
 
+from .inbox import DRIVES, refusal
 from .worker import DEFAULT, Worker
 
 # what needs the motion space (host/live.py _apply): waits while a way out is certified
@@ -240,6 +242,8 @@ def commands(live) -> None:
         page, msg = live.inbox.get()
         kind = msg.get("type") if isinstance(msg, dict) else None
         same = kind == "mode" and c.busy and c.job.about.get("mode") == msg.get("mode")  # not a new intent
+        if kind == "power" and msg.get("action") in ("stop", "release"):
+            _moot(live, msg["action"])  # what waited for the way out must not act before it either
         if not same and (kind in CANCELS or kind == "power" and msg.get("action") in ("stop", "release")):
             c.cancel(f"{kind} {msg.get('mode') or msg.get('action') or ''}".strip())
             c.poll(live)  # its refusal first, then what waited behind it, then this command
@@ -250,6 +254,18 @@ def commands(live) -> None:
             live.later.append((page, msg))
             continue
         live._run_command(page, msg)
+
+
+def _moot(live, act: str) -> None:
+    """A Stop or Release: the driving commands waiting in live.later are dropped and their pages
+    told, as those still in the inbox were (host/inbox.py put); the world's keep their turn."""
+    keep = deque()
+    for page, msg in live.later:
+        if msg.get("type") in DRIVES:
+            live._out(refusal(msg, f"dropped: a {act.title()} came after it", page))
+        else:
+            keep.append((page, msg))
+    live.later = keep
 
 
 def _flush(live) -> None:
