@@ -108,18 +108,23 @@ def _meet(t_s: float, start: tuple, t, zb, vb, fracs=None, lead: float = 0.0, ea
     c = quintics(T, start, (z1, v1, a1))
     tau = T[..., None] * np.linspace(0, 1, SAMPLES)
     z, v, acc = _horner(c, tau)
-    zt, vt = np.interp(t_s + tau, t, zb), np.interp(t_s + tau, t, vb)
-    below = (zt - z >= np.where(v > 0, (v - vt) * STRIKE_T, 0.0) - 1e-6).all(-1)
     peak = np.abs(acc).max(-1)
-    ok = (below & (np.abs(v) <= heave_cap(z)).all(-1) & (peak <= A_PLAN) & (z.min(-1) >= Z_MIN)
+    ok = ((np.abs(v) <= heave_cap(z)).all(-1) & (peak <= A_PLAN) & (z.min(-1) >= Z_MIN)
           & (z1 >= Z_MIN) & (np.abs(v1) <= heave_cap(z1)))
     if dock and ease_a is not None:
         ok &= z1 - np.abs(v1) * (1.875 * np.abs(v1) / ease_a + 0.02) / 2 >= Z_MIN
-    if not dock:  # the cruise into the contact
-        s2 = np.linspace(0, 1, 9) * lead
-        zc = z1[..., None] + v1[..., None] * s2
-        ok &= ((zk >= Z_MIN) & (np.abs(v1) <= heave_cap(zk)) & (vk < v1)
-               & (np.interp(tk[:, None] - lead + s2, t, zb)[None] - zc >= -1e-6).all(-1))
+    if not dock:
+        ok &= (zk >= Z_MIN) & (np.abs(v1) <= heave_cap(zk)) & (vk < v1)
+    idx = np.nonzero(ok)
+    if idx[0].size:  # the ball's clearance only where every other limit holds (the same values, fewer rows)
+        x, vv = t_s + tau[idx], v[idx]
+        zt, vt = np.interp(x, t, zb), np.interp(x, t, vb)
+        below = (zt - z[idx] >= np.where(vv > 0, (vv - vt) * STRIKE_T, 0.0) - 1e-6).all(-1)
+        if not dock:  # the cruise into the contact
+            s2 = np.linspace(0, 1, 9) * lead
+            zc = z1[idx][..., None] + v1[idx][..., None] * s2
+            below &= (np.interp(tk[idx[1]][:, None] - lead + s2, t, zb) - zc >= -1e-6).all(-1)
+        ok[idx] = below
     return k, (ok[0] if dock else ok), (v1[0] if dock else v1), (peak[0] if dock else peak)
 
 

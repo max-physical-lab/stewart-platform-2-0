@@ -59,6 +59,13 @@ class Path:
         self.state = (z0, 0.0, 0.0)
         self.t = t0
 
+    def __deepcopy__(self, memo) -> "Path":
+        """A new segment list over the same Seg objects (nothing mutates one: `to` appends, path_until builds
+        new ones); the planners copy a path per candidate start, and the 2–65 segment copies were 6–9 % of a replan."""
+        out = Path.__new__(Path)
+        out.segs, out.state, out.t = list(self.segs), self.state, self.t
+        return out
+
     def to(self, t1: float, b: tuple) -> "Path":
         self.segs.append(Seg(self.t, t1, quintic(self.t, t1, self.state, b)))
         self.state, self.t = tuple(map(float, b)), t1
