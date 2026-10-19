@@ -14,7 +14,7 @@ false) the joints it started from, `failed` the legs that failed on the way
 
 Branch tracking without state on the host: `from` is the page's last
 answer, {pose, joints}, and the walk starts there (Platform.restore), so a
-sequence of calls is continuous as web/kin's platform.js was in the page;
+sequence of calls is continuous (the control page's slider ghost asks so: web/control/ghost.js);
 without `from` it starts at pose 0 on the home branch. The host keeps no
 per-page state (nothing to expire, any number of pages or tabs, a server
 restart loses nothing), and a bad `from` cannot make a wrong answer: the

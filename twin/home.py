@@ -3,8 +3,8 @@
 Home is defined by the crank at its CAD angle (A = 0, rig.home_heave), but
 the bolted mounts leave every passive joint off its CAD angle (the upper
 gimbal by ~45°). The MJCF bodies are laid out at home, so their frames need
-this q. Mirrors the home attempt of web/kin (leg.js solveQ from q = 0, same
-Paden–Kahan subproblems and nearest-branch rule); tests pin the two equal.
+this q. Mirrors the home attempt of space/platform.py (the leg solve from q = 0,
+same Paden–Kahan subproblems and nearest-branch rule); tests pin the two equal.
 
 Transforms are (R, t) with x' = R x + t, mm, home world = STEP coordinates.
 """
@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import numpy as np
 
-CLOSE_MM = 1e-6  # mount closure, as web/kin POS_TOL_MM
-CLOSE_RAD = 1e-5  # as web/kin ROT_TOL_RAD
+CLOSE_MM = 1e-6  # mount closure, as space/ik.py's
+CLOSE_RAD = 1e-5  # as space/ik.py's
 
 
 def rot(w, a: float) -> np.ndarray:

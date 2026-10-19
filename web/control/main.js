@@ -90,7 +90,7 @@ function build(app, link, first) {
     getTarget: () => pose.pose(), check: () => inspect.check() });
   pose = posePanel(desk, {
     home: first.home, extent: first.space,
-    drive: (p) => ghost.setPose(p),
+    drive: (p, sure) => ghost.setPose(p, sure),
     onPose: (p, { adopted }) => { inspect.onPose(); if (mode === 'stream' && !adopted) stream(p); },
     onSettle: () => inspect.onSettle(),
     onAsk: (p, box) => { if (slider(mode) && link.up()) link.send({ type: 'ranges', pose: p, box }); }, // band.js

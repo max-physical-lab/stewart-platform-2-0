@@ -1,6 +1,6 @@
 """The plant's parts against the models they port: servo, crank IK, drive, masses.
 
-The servo against web/sim/servo.js (frozen: tests/jsfixture.py), the crank IK against web/kin run by node (tests/ik_poses.mjs),
+The servo against web/sim/servo.js (frozen: tests/jsfixture.py), the crank IK against space/platform.py's,
 the drive and the masses against the rigid model's mass model (mech/model.py,
 itself pinned to web/sim's: tests/test_mech_dynamics.py).
 """
@@ -49,9 +49,9 @@ def test_servo_port_matches_js_step_by_step():
     assert np.abs(np.array(py) - js).max() <= 1e-9 * np.abs(js).max()
 
 
-def test_crank_ik_matches_web_kin(rig_json, web_ik):
+def test_crank_ik_matches_the_platforms(rig_json, platform_ik):
     ik = CrankIK(rig_json)
-    for sol in web_ik(POSES)["solved"]:
+    for sol in platform_ik(POSES)["solved"]:
         assert sol["ok"]
         q = ik.solve(sol["pose"])
         assert np.abs(q - np.radians(sol["crankDeg"])).max() < 1e-9, sol["pose"]

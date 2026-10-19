@@ -2,27 +2,41 @@
 // with the platform (plate, mounts, legs; not the frame or the gearbox
 // internals), one see-through material in the --stage-ghost token color, no
 // shadows. The real model shows where the simulated platform is; the ghost
-// shows where it is told to go: the host's target drawn from the joints the
-// host sends (place: frames' host.targetJoints, a run's setpoint_joints), and
-// while the user drags the Target sliders a preview by its own closed-form IK
-// (setPose: web/kin, pinned to the host's space/ik.py by tests/test_ik_parity.py),
-// the one IK left in the browser. Asked of the host instead (web/control/
-// ghostlat.js, felix over WiFi), a drag's ghost lagged p50 26–43 ms, p90 71–139 ms,
-// spikes to 1.3–3.9 s: past the 50 ms a dragged preview may lag
-// (docs/architecture.md). One mesh per rigid body (the plate,
-// each leg's crank … mount: 37 draw calls instead of 145), since the parts of
-// a body share one placement (placement.js; checked when the ghost is built).
+// shows where it is told to go. No IK here (CLAUDE.md rule 6): the legs are
+// always the host's joints, the forward chain composed (kin/placement.js).
+//   place(pose, joints): the host's target with its joints (frames'
+//     host.targetJoints, a run's setpoint_joints): all of it at once.
+//   setPose(pose, sure): the Target sliders' pose while dragged. The plate and
+//     its bolted mounts at once (placement.js bolted: a function of the pose,
+//     drawn in the next frame); the legs (crank … fork) when the host answers
+//     (POST /api/place, host/place.py, walked from the last answer; paced by
+//     pace.js: ≤ 30 Hz, the latest wins, an answer older than one drawn
+//     dropped). Until then the legs stay at the last answer if the pose is
+//     sure (pose.js: inside the dragged slider's fresh wall, so the host
+//     will close it: they trail the plate by one answer), else they hide: a
+//     plate without legs is a pose nobody has closed yet. A refused pose
+//     puts the ghost back, whole, on the last answer that closed (where the
+//     target stays: pose.js), and it stays there while later poses are
+//     unsure and unanswered (dragging on past the reach does not flicker
+//     it); an answer that closes, or a sure pose, moves it again. Resolves the host's
+//     answer for this pose ({ok, joints, failed, why}), null if a later pose
+//     or place() overtook it before it was answered.
+// One mesh per rigid body (the plate, each leg's crank … mount: 37 draw calls
+// instead of 145), since the parts of a body share one placement (checked
+// when the ghost is built).
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makePlatform } from '../kin/platform.js';
-import { jointState, poseState } from '../kin/placement.js';
+import { ask } from '../inspect.js';
+import { bolted, chain, jointState } from '../kin/placement.js';
+import { makePacer } from './pace.js';
 
 const OPACITY = 0.28;
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 export function makeGhost(app) {
   const { v, rig, parts } = app, { THREE } = v;
-  const bodies = [rig.platform.ids, ...rig.legs.flatMap((g) => rig.bodies.map((b) => g.bodies[b]))];
-  let plat = null; // the slider preview's IK, built when first asked (the replay page only places)
+  const MOUNT = rig.bodies.length - 1; // the last chain body, bolted to the plate
+  if (rig.bodies[MOUNT] !== 'mount') throw new Error(`ghost: the chain's last body is ${rig.bodies[MOUNT]}, not the mount`);
+  const bodies = [{ ids: rig.platform.ids }, ...rig.legs.flatMap((g, i) => rig.bodies.map((b, k) => ({ ids: g.bodies[b], i, k })))];
   // the parts' geometry (CAD coordinates) merged: position, normal, index
   const merged = (ids) => {
     const g = mergeGeometries(ids.map((id) => {
@@ -37,62 +51,97 @@ export function makeGhost(app) {
   };
   // a body drawn as one mesh must move as one: every part on its first part's placement
   const { place: home } = jointState(rig, new Array(6).fill(0), rig.legs.map(() => new Array(6).fill(0)));
-  for (const ids of bodies) {
+  for (const { ids } of bodies) {
     const odd = ids.find((id) => home.get(id) !== home.get(ids[0]));
     if (odd !== undefined) throw new Error(`ghost: part ${odd} does not move with part ${ids[0]}`);
   }
   const material = new THREE.MeshStandardMaterial({ color: token('--stage-ghost') || '#9ccdf2',
     transparent: true, opacity: OPACITY, depthWrite: false, roughness: 0.4, metalness: 0 });
-  const root = new THREE.Group();
+  const root = new THREE.Group(), legs = new THREE.Group(); // legs: crank … fork, the host's joints
   root.name = 'ghost';
-  const meshes = bodies.map((ids) => {
-    const m = new THREE.Mesh(merged(ids), material);
+  legs.name = 'ghost-legs';
+  root.add(legs);
+  let plate = null;
+  const mounts = [], links = []; // links[i][k]: leg i's chain body k < MOUNT
+  for (const b of bodies) {
+    const m = new THREE.Mesh(merged(b.ids), material);
     m.matrixAutoUpdate = false;
     m.renderOrder = 2; // after the opaque model
-    m.userData.first = ids[0]; // its placement is the body's
-    root.add(m);
-    return m;
-  });
+    if (b.i === undefined) plate = m;
+    else if (b.k === MOUNT) mounts[b.i] = m;
+    else (links[b.i] ??= [])[b.k] = m;
+    (b.i === undefined || b.k === MOUNT ? root : legs).add(m);
+  }
   v.scene.add(root);
   v.stage.watchTheme(() => { material.color.set(token('--stage-ghost') || '#9ccdf2'); v.render(); });
 
-  function draw({ place }) {
-    for (const m of meshes) {
-      const { R, t } = place.get(m.userData.first);
-      m.matrix.set(R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1);
-      m.matrixWorldNeedsUpdate = true;
-    }
+  const put = (m, { R, t }) => {
+    m.matrix.set(R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1);
+    m.matrixWorldNeedsUpdate = true;
+  };
+  function drawPlate(pose) {
+    const b = bolted(rig, pose);
+    put(plate, b.plate);
+    b.mounts.forEach((T, i) => put(mounts[i], T));
   }
-  const same = (a, b) => a && b.length === a.length && b.every((x, k) => x === a[k]);
+  const drawLegs = (joints) => rig.legs.forEach((g, i) => chain(g, joints[i]).forEach((T, k) => {
+    if (k < MOUNT) put(links[i][k], T);
+  }));
+  const same = (a, b) => !!a && b.length === a.length && b.every((x, k) => x === a[k]);
 
-  // The slider preview: the ghost at a pose by its own IK; returns the IK
-  // result (unchanged if unreachable). The same pose again changes nothing.
-  let last = null, out = null, held = null; // held: the joints place() last drew
-  function setPose(pose) {
-    if (held === null && same(last, pose)) return out;
-    last = [...pose];
-    held = null;
-    plat ??= makePlatform(rig);
-    let r = plat.solve(pose);
-    if (!r.ok) { // the way from the last preview may be what fails (place() drew the host's since): from pose 0
-      const kept = plat.save();
-      plat.reset();
-      const again = plat.solve(pose);
-      if (again.ok) r = again; else plat.restore(kept); // none: as it was, the first answer's why
+  // the slider poses: q = {pose, sure, ok (the host's verdict, once answered), done(answer | null)}
+  let latest = null, lastOk = null; // lastOk: {pose, joints} the newest answer that closes (the next question's `from`)
+  let held = false; // the latest pose was refused: the ghost is lastOk, whole, until a pose is sure or closes
+  const settle = (q, a) => { q.ok ??= a ? a.ok : undefined; q.done(a); };
+  const legsShown = () => { legs.visible = !latest || held || (latest.ok ?? latest.sure); };
+  const back = () => { if (lastOk) { drawPlate(lastOk.pose); drawLegs(lastOk.joints); } };
+  // From the last answer (its branch); if that way fails, from pose 0 (as rig.js and the host's report).
+  async function question(q) {
+    const from = lastOk, first = await ask('place', from ? { pose: q.pose, from } : { pose: q.pose });
+    if (first.ok || !from) return first;
+    const again = await ask('place', { pose: q.pose });
+    return again.ok ? again : first;
+  }
+  const pacer = makePacer(question, (a, q) => {
+    if (a.ok) {
+      lastOk = { pose: q.pose, joints: a.joints };
+      drawLegs(a.joints);
+      if (held) drawPlate(q.pose); // a closed pose, whole
+      if (q === latest) held = false;
+    } else if (q === latest && !held) { // refused: back to the last that closed (the target stays there: pose.js)
+      held = true;
+      back();
     }
-    if (r.ok) draw(poseState(rig, r));
+    settle(q, a);
+    legsShown();
     v.render();
-    out = { ok: r.ok, crankDeg: r.crankDeg, failed: r.legs.flatMap((l, i) => (l.ok ? [] : [i])) };
-    return out;
+  }, { onDrop: (q) => settle(q, null), onError: (e, q) => { settle(q, null); console.warn(`ghost: /api/place: ${e.message}`); } });
+
+  function setPose(pose, sure = false) {
+    if (latest && same(latest.pose, pose)) return latest.answer; // the same pose again changes nothing
+    let done;
+    const q = { pose: [...pose], sure, answer: new Promise((r) => { done = r; }) };
+    q.done = done;
+    latest = q;
+    if (sure) held = false;
+    if (!held) drawPlate(q.pose); // held: further poses past the reach do not flicker it, their answers move it
+    legsShown();
+    v.render();
+    pacer.want(q);
+    return q.answer;
   }
 
   // The host's target with its joints (6×6 rad; null: it does not close, the
   // ghost stays). Every frame of a still target sends the same: nothing redrawn.
   function place(pose, joints) {
-    if (!joints || (held && same(last, pose) && joints.every((q, i) => same(held[i], q)))) return;
-    last = [...pose];
-    held = joints;
-    draw(jointState(rig, pose, joints));
+    if (!joints || (!latest && same(lastOk?.pose, pose) && joints.every((q, i) => same(lastOk.joints[i], q)))) return;
+    pacer.drop(); // a slider answer still out is not drawn over it
+    latest = null;
+    held = false;
+    lastOk = { pose: [...pose], joints };
+    drawPlate(pose);
+    drawLegs(joints);
+    legsShown();
     v.render();
   }
 
