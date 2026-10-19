@@ -1,6 +1,7 @@
-"""balance/gate.py: the bound holds (no geom moves farther than D_g between two configurations), and
-a plant whose pairs are gated is the ungated one bit for bit, through falls onto its own parts (the
-pairs in contact) and onto its stops, and through fast heaves (pairs shut and opened at pace)."""
+"""balance/gate.py: the bounds hold (no geom moves farther than D_g between two configurations, no
+point of a geom farther than `_moved` reads off its poses), and a plant whose pairs are gated is the
+ungated one bit for bit, through falls onto its own parts (the pairs in contact) and onto its stops,
+and through fast heaves (pairs shut, renewed from their poses and opened at pace)."""
 
 import json
 import math
@@ -11,7 +12,7 @@ import pytest
 
 from balance.collapse import put
 from balance.contacts import CARRIED
-from balance.gate import Gate, reach
+from balance.gate import Gate, _moved, reach
 from balance.kin import CrankIK
 from balance.params import DETENT, DETENTS, FRICTION, OMEGA_C
 from balance.plant import Plant
@@ -45,6 +46,28 @@ def test_no_geom_moves_farther_than_its_bound(dofs):
         assert (moved <= bound + 1e-12).all(), (moved - bound).max()
 
 
+def test_no_point_of_a_geom_moves_farther_than_its_poses_say():
+    """_moved (a shut pair's bound renewed from its geoms' poses) against points of each geom at its
+    bounding radius, across random configurations (up to a radian per dof)."""
+    p = Plant(None, fast=False)
+    m, d, g = p.m, p.d, Gate(p.m, p.d)
+    rng = np.random.default_rng(2)
+    u = rng.normal(size=(64, 3))
+    u /= np.linalg.norm(u, axis=1)[:, None]
+    snap = np.zeros((1, 25))
+    for _ in range(40):
+        snap[0, 1:4], snap[0, 4:13] = 0.0, 0.0
+        x0, R0 = d.geom_xpos[g.geom].copy(), d.geom_xmat[g.geom].reshape(-1, 3, 3).copy()
+        mujoco.mj_integratePos(m, d.qpos, rng.uniform(-1, 1, m.nv), 1.0)
+        mujoco.mj_kinematics(m, d)
+        for k, gid in enumerate(g.geom):
+            snap[0, 1:4], snap[0, 4:13] = x0[k], R0[k].ravel()
+            pts = u * m.geom_rbound[gid]
+            moved = np.linalg.norm(d.geom_xpos[gid] + pts @ d.geom_xmat[gid].reshape(3, 3).T
+                                   - (x0[k] + pts @ R0[k].T), axis=1).max()
+            assert moved <= _moved(d.geom_xpos, d.geom_xmat, m.geom_rbound, gid, snap, 0, 1), (gid, moved)
+
+
 def test_the_reaches_are_the_same_at_every_configuration():
     """R_jg (anchor to anchor, then to the geom) read at random configurations is the one taken at qpos0."""
     p = Plant(None, fast=False)
@@ -64,8 +87,9 @@ def _bound(g, qpos):
     """D_g from the kernel's own update (a pair-less call: only the motion part)."""
     from balance.gate import update  # noqa: PLC0415
     f, i = np.zeros(0), np.zeros(0, np.int64)
-    update(0, 0, qpos, 0, f, f, f, f, i, i, np.zeros((0, 2), np.int64), g.geom, g.gr, g.gj, g.gv, g.jt, g.ja,
-           g.qprev, f, f, i, i, g.turn, g.shift, g.D, np.zeros(3, np.int64))
+    geoms = (g.geom, np.zeros((0, 3)), np.zeros((0, 9)), f)
+    update(0, 0, qpos, 0, f, f, f, f, i, i, np.zeros((0, 2), np.int64), geoms, g.gr, g.gj, g.gv, g.jt, g.ja,
+           g.qprev, np.zeros((0, 25)), f, i, i, g.turn, g.shift, g.D, np.zeros(4, np.int64))
     return g.D.copy()
 
 
@@ -121,3 +145,4 @@ def test_a_gated_plant_is_the_ungated_one_through_heaves():
     st = gated._stepper.gate.stats
     print("stats", st, "shut share", st[2] / (st[0] * gated.m.npair))
     assert st[1] > 2 * gated.m.npair and st[2] / (st[0] * gated.m.npair) > 0.5, st  # measured while moving, mostly shut
+    assert st[3] > st[1], st  # renewed from the poses more often than measured
