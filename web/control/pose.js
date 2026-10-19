@@ -9,9 +9,11 @@
 // unreachable pose leaves the target at the last reachable one. Each slider
 // keeps inside its wall (band.js): the host's ranges at the target, asked
 // (onAsk) whenever the target settles — a slider released, Home, a target set
-// elsewhere — and by main.js on connect and mode change; while one slider
-// moves, the others' bands are for the old target (dimmed until the new ones
-// come). What the target does to the machine is the mode's business (main.js).
+// elsewhere — and by main.js on connect and mode change. A slider's band holds
+// only while the other five axes are where it was computed (its interval is
+// along its axis with them fixed): otherwise it is stale, dimmed and not
+// clamped to (the host's walk stops at the wall) until the new ones come.
+// What the target does to the machine is the mode's business (main.js).
 import { SOFT, current } from './band.js';
 import { num } from './readout.js';
 import { button, el, note, slider } from './ui.js';
@@ -63,18 +65,21 @@ export function posePanel(desk, { home: start, extent: reach0, drive, onPose = (
   }
 
   let asked = null, askedHosts = false, adopting = 0; // the target the bands were last asked for (and whose); an adopted one's pending ask
+  let banded = null; // the pose the bands shown were computed at
+  // each slider's band, stale unless the other five axes are where it was computed
+  const mark = () => sliders.forEach((s, j) => s.stale(!banded || pose.some((x, i) => i !== j && Math.abs(x - banded[i]) > 1e-9)));
   const track = (i) => AXES.map((a, k) => home[k] + ends(k)[i]);
   const ask = () => { clearTimeout(adopting); asked = [...good]; askedHosts = hosts; onAsk([...good], [track(0), track(1)]); };
   const sliders = AXES.map(([name, unit], k) => {
     const s = slider({ label: name, unit, min: ends(k)[0], max: ends(k)[1], step: unit === 'mm' ? 0.5 : 0.25,
-      onInput: (x) => { pose[k] = home[k] + x; apply(); sliders.forEach((o, j) => o.stale(j !== k)); },
+      onInput: (x) => { pose[k] = home[k] + x; apply(); mark(); },
       onChange: () => { onSettle([...good]); ask(); } });
     s.root.querySelector('label').prepend(dot(k));
     return s;
   });
 
   // the sliders show the target from home to 0.01 (an adopted pose carries float noise); pose keeps it exact
-  const place = (p) => p.forEach((x, k) => { pose[k] = x; sliders[k].set(Math.round((x - home[k]) * 100) / 100 || 0); });
+  const place = (p) => { p.forEach((x, k) => { pose[k] = x; sliders[k].set(Math.round((x - home[k]) * 100) / 100 || 0); }); mark(); };
   function set(p) {
     place(p);
     const out = apply();
@@ -105,6 +110,8 @@ export function posePanel(desk, { home: start, extent: reach0, drive, onPose = (
     const end = (x, why, k, past) => (why[k] ? x[k] - home[k] : past); // from home, as the slider; no stop: no wall
     sliders.forEach((s, k) => s.band({ lo: end(r.lo, r.why.lo, k, -Infinity), hi: end(r.hi, r.why.hi, k, Infinity) },
       SOFT[AXES[k][1]]));
+    banded = [...asked];
+    mark(); // a slider moved since it was asked: the others' bands are already old
   }
 
   const hint = el('span', { class: 'end-hint', 'data-min': 'm' }, '');

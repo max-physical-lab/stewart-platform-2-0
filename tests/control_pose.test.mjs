@@ -87,3 +87,24 @@ test("a refused target: the host's own rest is outside the space (its way out), 
   p.ranges({ pose: p.pose(), refused: why });
   assert.match(p.root.textContent, /past the wall: L1 R1 limit/);
 });
+
+test("a slider's band holds only while the other five axes are where it was computed", () => {
+  const { p, ranges } = panel();
+  const reply = (pose) => ({ pose, lo: pose.map((x) => x - 5), hi: pose.map((x) => x + 5),
+    why: { lo: Array(6).fill('wall'), hi: Array(6).fill('wall') } });
+  p.ask();
+  p.ranges(reply(HOME));
+  ranges[0].value = '8';
+  ranges[0].dispatch('input');
+  assert.equal(p.pose()[0], 5); // its own band: clamped, no round trip
+  ranges[2].value = '3'; // z moves (not released: its walls not asked yet)
+  ranges[2].dispatch('input');
+  ranges[0].value = '8';
+  ranges[0].dispatch('input');
+  assert.equal(p.pose()[0], 8); // x's band was for z = 0: stale, not clamped (the host's walk stops at the wall)
+  ranges[0].dispatch('change'); // asked at the new target
+  p.ranges(reply(p.pose()));
+  ranges[0].value = '20';
+  ranges[0].dispatch('input');
+  assert.equal(p.pose()[0], 13); // the new band: clamped again
+});

@@ -65,3 +65,12 @@ export function adopter() {
     },
   };
 }
+
+// paused(): what this page wanted while the session was paused (the host
+// refuses a target and a ranges ask then): mark() on such an input, take() at
+// Resume -> whether to send the sliders' target and ask their walls (once).
+// A drag made while paused was dropped on Resume when this page did not lead.
+export function paused() {
+  let dirty = false;
+  return { mark() { dirty = true; }, take() { const d = dirty; dirty = false; return d; } };
+}

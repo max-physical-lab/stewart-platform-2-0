@@ -45,14 +45,15 @@ frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.
   unknown: a machine still booting; so are the crank targets), their pose
   by FK (`lost`: why it cannot drive from them, with `folded`: the legs past their
   toggle when that is why (a pose, on their other branch); the host then holds the cranks and
-  Enable is refused), its setpoint and crank targets, the target and whose it is, a
+  Enable is refused), its setpoint and crank targets, the target (where it will drive: a stream's held one while its
+  way into the space runs) and whose it is, a
   move's or script's progress, why the stream stops short (`limit`: the
   motion space, host/safety.py) and whether its latest target is still being
   walked (`walking`: its corners not all handed on; a page waits for it), its estimate of the ball (plate frame mm,
   mm/s) and in Balance `cam` {t exposure, px | null}: the camera's last
   frame that reached it (null before the first), and `tiltMax` (deg: the
   balancer's cap, per ball: hello's is the ball's at connect), and what a way out
-  being certified off the session thread is for (`certifying`: {move: target} |
+  being certified off the session thread is for (`certifying`: {move: target, mode: move} |
   {mode} | {script}, with the walk's `stage` and its `percent` once it reports
   one, null: none; host/certify.py); outside Stream and Move, `targetJoints`:
   the target's joint vector (6×6 rad [leg][A, Rc, R1, Rr, R2, R3], solved on
@@ -172,7 +173,8 @@ def frame(live) -> dict:
            "q": None if enc is None else _known(enc.q), "qd": None if enc is None else _known(enc.qd),
            "unreachable": h.unreachable, "blocked": h.blocked, "lost": h.lost, "folded": h.folded,
            "move": motion.progress() if mode is motion else None,
-           "target": (motion.target() if mode is motion else h.setpoint).tolist(),
+           "target": (live.held if live.held is not None  # a stream's target waiting for its way in: where it goes
+                      else motion.target() if mode is motion else h.setpoint).tolist(),
            "targetBy": live.target_by if mode is motion else None,
            "script": script, "est": est,
            "limit": live.safety.limit if mode is motion else None,

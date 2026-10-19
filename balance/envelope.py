@@ -12,7 +12,10 @@ Per ball, DIRECTIONS azimuths `push` (the direction the tilt pushes the ball,
 plate frame: n = sin θ·(cos push, sin push) = (sin pitch, −sin roll·cos
 pitch); not home.js's (roll, pitch) azimuth) are each walked from home
 through the machine's motion space (twin/space.py on space/: certified, with
-the operational error; one Space per worker process) along the balancer's own poses for
+the operational error, on the fast wall: the one every commanded pose keeps
+to, host/safety.py; a cap certified on the meshes alone set Balance's poses
+between the walls, where a way out was then planned inline; one Space per
+worker process) along the balancer's own poses for
 θ = 0…REACH in STEP increments: a polyline, whose chords leave the arc by
 < 0.001 mm. Then every REFINE degrees within one coarse step of the
 narrowest direction; cap = the least θ reached, floored to 0.01°. Then every
@@ -26,7 +29,7 @@ home's cone is, not proven.
 
     uv run python -m balance.envelope [--workers N]   (the last step of `npm run space`)
 
-writes home.balance = {directions, refine, step, balls: {name: {pivot (mm
+writes home.balance = {wall: "fast", directions, refine, step, balls: {name: {pivot (mm
 above the pose's origin), cap (deg), push (deg, where the cap binds), tilt
 ([roll, pitch] deg at the cap there), stop, walk: {to, at} (the binding
 walk: toward push to θ = to, it stopped at θ = at; cap = at floored)}}} into the motion_space.json it
@@ -49,6 +52,7 @@ from pathlib import Path
 import numpy as np
 
 from space.cores import workers
+from space.space import FAST
 from twin.space import Space, current_signature
 
 from .ball import BALLS
@@ -92,7 +96,7 @@ def reach(space: Space, home, c, push: float, to: float = REACH) -> tuple[float,
     if w.stop:
         raise RuntimeError(f"home {list(home)} unreachable: {w.stop['text']}")
     thetas = np.append(np.arange(STEP, to, STEP), to)
-    pw = space.certify_path([balance_pose(home, c, t, push) for t in thetas])
+    pw = space.certify_path([balance_pose(home, c, t, push) for t in thetas], meshes=FAST)
     return (to, None) if pw.stop is None else (lean(pw.pose), pw.stop)
 
 
@@ -193,7 +197,7 @@ def main() -> None:
     data = json.loads(ASSET.read_text())  # again: written meanwhile?
     if _space_of(data) != (signature, home):
         raise SystemExit(f"{ASSET.name} changed while the caps were walked: run `npm run space`")
-    data["home"]["balance"] = {"directions": DIRECTIONS, "refine": REFINE, "step": STEP, "balls": balls}
+    data["home"]["balance"] = {"wall": FAST, "directions": DIRECTIONS, "refine": REFINE, "step": STEP, "balls": balls}
     fd, tmp = tempfile.mkstemp(dir=ASSET.parent, suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:

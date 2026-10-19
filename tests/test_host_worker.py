@@ -102,3 +102,36 @@ def test_a_stuck_call_is_ended_by_restart_and_the_next_call_gets_a_new_child(wor
     g = worker.call("where")
     assert worker.waiting(g) in ("the worker is building (its collider, the space's kernels)", None)
     assert g.result(30) != pid and worker.ready
+
+
+def test_restart_hands_the_calls_queued_behind_the_stuck_one_to_the_new_child(worker):
+    pid = worker.call("where").result(30)
+    f = worker.call("spin", 600)
+    g, h = worker.call("add", 1), worker.call("where")  # queued behind it: not failed with it
+    t0 = time.time()
+    while worker.running != f.id:
+        assert time.time() - t0 < 30
+        time.sleep(0.01)
+    worker.restart()
+    with pytest.raises(RuntimeError, match="stopped"):
+        f.result(10)
+    assert g.result(30) == worker.call("add", 0).result(30) + 1 and h.result(30) != pid
+
+
+def test_the_gate_never_waits_on_a_dead_child(worker):
+    """mp.Event.set() waits for every parked waiter to wake: a child killed while parked hung the
+    server's event loop in it. The gate is a flag the child polls: setting it waits on nothing."""
+    worker.gate.clear()
+    try:
+        f = worker.call("spin", 0.05)
+        time.sleep(0.2)  # parked at the gate
+        worker.proc.kill()
+        worker.proc.join(5)
+        t0 = time.perf_counter()
+        worker.gate.set()
+        assert time.perf_counter() - t0 < 0.1
+    finally:
+        worker.gate.set()
+    with pytest.raises(RuntimeError, match="stopped"):
+        f.result(10)
+    assert worker.call("add", 2).result(30) is not None  # the next call respawns it

@@ -9,8 +9,11 @@ pages render), so the browser runs no collider.
   POST /api/heat    {pose}   space/heat.py: the parts' signed distances near what they meet
 
 One Inspector (its collider's meshes, ~1 s to build) serves every page, its
-questions one at a time on a worker thread: the event loop (the live session's
-frames) never waits on a query; it is built anew when the assets it read
+questions one at a time in a worker process (host/worker.py, started at the
+first question): coal holds the GIL through every query (30–115 ms a report,
+~1 s the first), and on a thread of the server it slowed the live session's
+thread on every slider release (the Collision card checks each by default);
+the event loop never waits on a query either. It is built anew when the assets it read
 change (space/scene.py stamp: npm run build, limits, space while serving).
 Only this computer's pages are answered (host/server.py _local). A malformed
 question is refused (400 {error}); anything else that fails is the host's
@@ -32,6 +35,10 @@ INSPECTOR = web.AppKey("inspector", object)
 
 class Refused(ValueError):
     """The page's question is malformed: 400, not the host's failure."""
+
+
+class Failed(RuntimeError):
+    """The host's failure, said in the worker (its traceback in the server's log): 500."""
 
 
 class Answers:
@@ -70,6 +77,45 @@ class Answers:
             raise Refused(f"no question {what}")
 
 
+class Served:
+    """The worker's state: the Answers, in their own process."""
+
+    def __init__(self):
+        self.answers = Answers()
+
+    def ask(self, call, what: str, body: dict) -> dict:
+        try:
+            return {"ok": self.answers.ask(what, body)}
+        except Refused as e:
+            return {"refused": str(e)}
+        except Exception as e:  # noqa: BLE001 — the host's: said to the page, traced in the log
+            traceback.print_exc()
+            return {"failed": f"{type(e).__name__}: {e}"}
+
+
+class Remote:
+    """The server's side: questions to the Answers' worker (started at the first one)."""
+
+    def __init__(self):
+        self.worker, self._lock = None, threading.Lock()
+
+    def ask(self, what: str, body: dict):
+        from .worker import Worker  # noqa: PLC0415
+        with self._lock:
+            if self.worker is None:
+                self.worker = Worker("host.inspect:Served")
+        out = self.worker.call("ask", what, body).result()
+        if "refused" in out:
+            raise Refused(out["refused"])
+        if "failed" in out:
+            raise Failed(out["failed"])
+        return out["ok"]
+
+    def close(self) -> None:
+        if self.worker is not None:
+            self.worker.close()
+
+
 def _number(x, name: str) -> float:
     if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x):
         raise Refused(f"{name} {x!r} is not a finite number")
@@ -103,13 +149,19 @@ def handler(what: str, local, answer):
             raise
         except Exception as e:  # noqa: BLE001 — the host's: the page is told why, the log gets the trace
             traceback.print_exc()
-            return web.json_response({"error": f"{type(e).__name__}: {e}"}, status=500)
+            return web.json_response({"error": str(e) if isinstance(e, Failed) else f"{type(e).__name__}: {e}"},
+                                     status=500)
         return web.Response(text=json.dumps(out, allow_nan=False), content_type="application/json")
     return handle
 
 
+async def _close(app: web.Application) -> None:
+    await asyncio.get_running_loop().run_in_executor(None, app[INSPECTOR].close)
+
+
 def add_routes(app: web.Application, local) -> None:
-    app[INSPECTOR] = Answers()
+    app[INSPECTOR] = Remote()
+    app.on_cleanup.append(_close)
     ask = lambda what: lambda a, body: a[INSPECTOR].ask(what, body)  # noqa: E731
     app.router.add_get("/api/inspect", handler("inspect", local, ask("inspect")))
     for what in ("report", "joint", "heat"):

@@ -68,7 +68,7 @@ def test_the_host_ticks_while_a_way_out_is_certified_then_the_move_runs_home(col
     rest, t0 = s.host.setpoint.copy(), s.plant.t
     s.command({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=4)
     f = _run(s, 0.2)
-    assert s.certifier.busy and f["host"]["certifying"] == {"move": s.plant.home.tolist(), "stage": "paused"}  # not started
+    assert s.certifier.busy and f["host"]["certifying"] == {"move": s.plant.home.tolist(), "mode": "move", "stage": "paused"}  # not started
     assert s.plant.t > t0 + 0.19 and f["host"]["t"] > t0 + 0.19  # simulated, and the host ticked
     assert np.array_equal(s.host.setpoint, rest) and f["host"]["mode"] == "move" and f["host"]["move"] is None
     gate.set()
@@ -97,25 +97,45 @@ def test_stop_acts_at_once_and_cancels_the_way_out(collapsed):
     assert s.motion.plan is None and not s.certifier.busy
 
 
-def test_commands_needing_the_space_wait_in_order_and_a_new_mode_cancels(collapsed):
+def test_a_new_mode_drops_the_way_out_at_once_and_runs_in_the_same_pass(collapsed):
+    """The Go's walk is left to stop at its next sample (held here at the gate): the job is
+    dropped now, refused to every page, and the mode runs behind it; it no longer sat "busy" at
+    the cancelled walk's frozen percent while the page fell back to Move (both modes at 8 %)."""
     s, gate = collapsed(out := [])
     s.command({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=4)
-    _run(s, 0.05)
-    s.command({"type": "mode", "mode": "stream"}, page=5)  # cancels the Go; waits for the walker
+    f = _run(s, 0.05)
+    assert f["host"]["certifying"]["mode"] == "move"  # a Go's says its mode (the page shows Move, not the old one)
+    s.command({"type": "mode", "mode": "stream"}, page=5)
     s.command({"type": "stream", "pose": (s.plant.home + [4, 0, 0, 0, 0, 0]).tolist()}, page=5)
-    _run(s, 0.05)
-    assert [m["type"] for _, m in s.later] == ["mode", "stream"] and s.mode == "move"
-    gate.set()
-    s.certifier.wait(s)  # the Go: cancelled
-    _run(s, 0.0)  # the waiting mode: Stream from outside the space, its way in certified (again off the thread)
+    s._commands()
+    refused = [m for m in out if m["type"] == "refused"]
+    assert [(m["re"], m["message"], "to" in m) for m in refused] == [("move", "cancelled: mode stream", False)]
+    assert s.certifier.job.about == {"mode": "stream"} and [m["type"] for _, m in s.later] == ["stream"]
+    f = _run(s, 0.0)
+    assert f["host"]["certifying"]["mode"] == "stream"
+    gate.set()  # the old walk stops at its next sample, the way in walks after it
     s.certifier.wait(s)
-    _run(s, 0.0)  # and the target that waited for it, held until the way in is in
-    assert [m["message"][:9] for m in out if m["type"] == "refused"] == ["cancelled"]
+    f = _run(s, 0.0)  # the target that waited for it, held until the way in is in
     assert s.mode == "stream" and s.entering is not None and np.allclose(s.held, s.plant.home + [4, 0, 0, 0, 0, 0])
-    _run(s, 3.0)  # home (the hand-over to the stream at the chunk's end: _power)
+    assert f["host"]["target"] == s.held.tolist() and f["host"]["targetBy"] == 5  # where it will drive
+    _run(s, 3.0)  # into the space (the hand-over to the stream at the chunk's end: _power)
     _streamed(s)
-    f = _run(s, 1.5)
+    f = _run(s, 3.0)
     assert np.abs(np.array(f["sim"]["world"]) - (s.plant.home + [4, 0, 0, 0, 0, 0])).max() < 0.1
+
+
+def test_the_same_mode_again_does_not_cancel_its_way_in(collapsed):
+    s, gate = collapsed(out := [])
+    s.command({"type": "mode", "mode": "stream"}, page=5)
+    s._commands()
+    job = s.certifier.job
+    s.command({"type": "mode", "mode": "stream"}, page=6)  # another page, the same mode
+    s._commands()
+    assert s.certifier.job is job and not [m for m in out if m["type"] == "refused"]
+    gate.set()
+    s.certifier.wait(s)
+    s._commands()
+    assert s.mode == "stream" and s.entering is not None and not [m for m in out if m["type"] == "refused"]
 
 
 def test_a_machine_that_changed_meanwhile_refuses_the_way_out(collapsed):
@@ -173,16 +193,18 @@ def test_a_walk_not_started_says_what_it_waits_for_and_a_cancelled_one_never_sta
     s.stop()
 
 
-def test_time_parked_by_a_pause_is_not_counted_against_the_limit(collapsed, monkeypatch):
+@pytest.mark.parametrize("park", ["pause", "watch"])
+def test_time_parked_is_not_counted_against_the_limit(collapsed, monkeypatch, park):
     import host.certify as certify
     s, gate = collapsed(out := [])  # the worker's gate shut: the walk waits
     monkeypatch.setattr(certify, "LIMIT", 2.0)
     s.command({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=4)
     s._commands()
     assert s.certifier.busy
-    s.gate.pause(True)  # the user's Pause: the session polls nothing while it is parked
+    shut = s.gate.pause if park == "pause" else lambda v: s.gate.watch(not v)  # the user's Pause, or no page
+    shut(True)  # the session polls nothing while it is parked
     time.sleep(3.0)  # past the limit, parked
-    s.gate.pause(False)  # opens the worker's gate too (Certifier._follow)
+    shut(False)  # opens the worker's gate too (Certifier._follow)
     s._commands()
     assert s.certifier.busy and not [m for m in out if m["type"] == "refused"]  # the parked time not counted
     monkeypatch.setattr(certify, "LIMIT", 60.0)

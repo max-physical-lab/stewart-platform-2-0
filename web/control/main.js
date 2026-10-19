@@ -41,7 +41,7 @@ import { attachPick } from './pick.js';
 import { posePanel } from './pose.js';
 import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
-import { adopter, leader, pending } from './sync.js';
+import { adopter, leader, paused, pending } from './sync.js';
 import { progress, status } from './status.js';
 import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
@@ -81,7 +81,7 @@ function build(app, link, first) {
   const desk = makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean) });
   // mode: the page's; modeAsked: what it asked the host and the frames do not show yet; lead: whether its sliders are the host's target
   let mode = null, ball = null, plateTop = null, shown = null, h = first, led = false, powered = true;
-  const modeAsked = pending(), lead = leader(), adopt = adopter();
+  const modeAsked = pending(), lead = leader(), adopt = adopter(), wanted = paused();
   let modeRefused = -Infinity; // when the host last refused a mode (its first stream target is refused after it)
 
   // ---- windows, in the order a phone stacks them ----
@@ -95,7 +95,9 @@ function build(app, link, first) {
     drive: (p) => ghost.setPose(p),
     onPose: (p, { adopted }) => { inspect.onPose(); if (mode === 'stream' && !adopted) stream(p); },
     onSettle: () => inspect.onSettle(),
-    onAsk: (p, box) => { if (slider(mode) && link.up()) link.send({ type: 'ranges', pose: p, box }); }, // band.js
+    onAsk: (p, box) => { // band.js; paused: asked on Resume
+      if (slider(mode) && link.up()) { if (pause.paused()) wanted.mark(); else link.send({ type: 'ranges', pose: p, box }); }
+    },
     tail: move.tail, after: move.notes,
   });
   const camera = orbit(app.v);
@@ -119,7 +121,7 @@ function build(app, link, first) {
   const pause = pauseControl((on) => link.sim('pause', { on })); // the session's: every page shows it
   const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
   // paused: nothing runs to take a target (the host would refuse it); the latest goes on Resume (frame)
-  const stream = (p) => { if (pause.paused()) return; dropped.cancel(); lead.sent(); adopt.sent(); link.send({ type: 'stream', pose: p }); };
+  const stream = (p) => { if (pause.paused()) { wanted.mark(); return; } dropped.cancel(); lead.sent(); adopt.sent(); link.send({ type: 'stream', pose: p }); };
   // m chosen here (send: tell the host) or on another page (shown only)
   function setMode(m, send = true) {
     if (send) modeAsked.ask(m);
@@ -195,7 +197,11 @@ function build(app, link, first) {
         const was = pause.paused();
         bar.frame(f.sim.k, f.sim.rtMax ?? null);
         pause.frame(f.sim);
-        if (was && !pause.paused() && mode === 'stream' && led) stream(pose.pose()); // resumed: the sliders' latest
+        if (was && !pause.paused()) { // resumed: the sliders' latest, and their walls if asked meanwhile
+          const want = wanted.take();
+          if (mode === 'stream' && (led || want)) stream(pose.pose());
+          if (want) pose.ask();
+        }
       }
       catcher.frame(f);
       const drawn = f.sim ? f.sim.world : host.pose;

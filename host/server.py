@@ -49,6 +49,7 @@ ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 RUNS = ROOT / "design" / "out" / "runs"
 LOCAL = {"127.0.0.1", "localhost", "::1"}  # names this computer's pages reach the server by
+HEARTBEAT = 10.0  # s between pings to a page; one unanswered for half that drops it (gone silently: WiFi, sleep)
 BACKLOG = 6144  # bytes queued to a page past which it skips frames: ~7 deflated Balance frames (docs/architecture.md)
 
 
@@ -228,7 +229,7 @@ async def socket(request: web.Request) -> web.WebSocketResponse:
     session = request.app[SESSION]
     if why := _local(request):
         raise web.HTTPForbidden(text=f"/ws: {why}")
-    ws = web.WebSocketResponse()  # no heartbeat: pongs go unread while join builds a session (seconds)
+    ws = web.WebSocketResponse(heartbeat=HEARTBEAT)  # a pong is read even while join builds (aiohttp ≥ 3.10)
     await ws.prepare(request)
     try:
         try:

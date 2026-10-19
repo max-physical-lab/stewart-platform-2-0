@@ -59,3 +59,13 @@ test('a mode refused or left before its first frame adopts nothing', () => {
   a.drop();
   assert.equal(a.see(host('move', HOME), false), null);
 });
+
+test('a drag made while paused is sent on Resume, once, led or not', async () => {
+  const { paused } = await import('../web/control/sync.js');
+  const p = paused();
+  assert.equal(p.take(), false); // nothing wanted: Resume sends only what a leading page had
+  p.mark();
+  p.mark();
+  assert.equal(p.take(), true);
+  assert.equal(p.take(), false);
+});

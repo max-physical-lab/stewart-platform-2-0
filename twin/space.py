@@ -180,16 +180,16 @@ class Space:
             r = self.srv.space.segment(P, to, meshes=meshes)
         return Walk(np.array(r["pose"], float), float(r["u"]), _stop(r["stop"]))
 
-    def certify_path(self, poses) -> PathWalk:
+    def certify_path(self, poses, meshes: bool = True) -> PathWalk:
         """Walk the polyline through `poses` (n × 6) from the current pose,
-        segment by segment, to the first violation; the platform ends at the
-        last feasible pose, on its IK branch."""
+        segment by segment, to the first violation (meshes: as segment's); the
+        platform ends at the last feasible pose, on its IK branch."""
         rows = np.atleast_2d(np.asarray(poses, float))
         if not len(rows):
             raise ValueError("certify_path: no poses")
         rows, P = [_pose(p) for p in rows], self._platform()
         with self.srv.lock:
-            r = self.srv.space.certify(P, rows)
+            r = self.srv.space.certify(P, rows, meshes)
         return PathWalk(np.array(r["pose"], float), int(r["index"]), float(r["u"]), _stop(r["stop"]))
 
     def slice(self, axis: int, sign: int) -> dict:

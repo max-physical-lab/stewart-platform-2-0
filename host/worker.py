@@ -23,9 +23,12 @@ The child calls `getattr(state, name)(call, *args)`; `call.cancelled()` and
 `call.progress(stage, fraction)` reach the caller (progress on the reader
 thread, `progress` must be quick). A child that died fails its pending calls
 and the next call starts a new one (its build costs seconds again). `gate`
-(an Event, set: open) holds the child before each call and, closed mid-call,
+(a Flag, set: open) holds the child before each call and, closed mid-call,
 at the call's next `cancelled()`: a paused session's walk costs no CPU until
-it is opened (tests hold calls with it too). Until a call starts, `waiting(f)`
+it is opened (tests hold calls with it too). It is a shared value the child
+polls, not an mp.Event: Event.set() waits for every parked child to wake,
+with no timeout, and the server sets it on its event loop (a child killed
+while parked hung the loop for good). Until a call starts, `waiting(f)`
 says what it waits for: the child's build (at the default QoS class: a cold
 deploy compiles the space's kernels, at utility on a loaded felix that took
 minutes; its calls run at `qos`), a pause, or the call before it (a cancelled
@@ -38,10 +41,32 @@ import importlib
 import itertools
 import multiprocessing as mp
 import threading
+import time
 import traceback
 from concurrent.futures import Future
 
 DEFAULT, UTILITY, BACKGROUND = 0x15, 0x11, 0x09  # QOS_CLASS_* (sys/qos.h), below the live threads' 0x21
+POLL = 0.02  # s between a held child's looks at its gate
+
+
+class Flag:
+    """An Event the parent never waits on: set/clear write a shared byte, the child polls it."""
+
+    def __init__(self, ctx):
+        self.v = ctx.RawValue("b", 1)
+
+    def set(self) -> None:
+        self.v.value = 1
+
+    def clear(self) -> None:
+        self.v.value = 0
+
+    def is_set(self) -> bool:
+        return bool(self.v.value)
+
+    def wait(self) -> None:
+        while not self.v.value:
+            time.sleep(POLL)
 
 
 class Worker:
@@ -51,8 +76,8 @@ class Worker:
         self.ids = itertools.count(1)
         self.lock = threading.Lock()  # sends, and the table of calls
         self.calls: dict[int, tuple] = {}  # id -> (future, progress, the conn it went to)
-        self.gate = self.ctx.Event()
-        self.gate.set()
+        self.sent: dict[int, tuple] = {}  # id -> (name, args): resent to a restarted child
+        self.gate = Flag(self.ctx)
         self.proc = None
         self._start()
 
@@ -85,10 +110,11 @@ class Worker:
             i = next(self.ids)
             f.id = i
             self.calls[i] = (f, progress, self.conn)  # the child it went to: failed with it
+            self.sent[i] = (name, args)
             try:
                 self.conn.send((i, name, args))
             except (OSError, EOFError) as e:
-                self.calls.pop(i)
+                self.calls.pop(i), self.sent.pop(i)
                 f.set_exception(RuntimeError(f"the worker is gone: {e}"))
         return f
 
@@ -111,6 +137,7 @@ class Worker:
                 f, progress, _ = self.calls.get(i, (None, None, None))
                 if kind != "progress":
                     self.calls.pop(i, None)
+                    self.sent.pop(i, None)
                     if self.running == i:
                         self.running = None
             if f is None:
@@ -125,18 +152,28 @@ class Worker:
         with self.lock:  # the child is gone: what was sent to it is failed (a new one serves only its own)
             gone = [i for i, c in self.calls.items() if c[2] is conn]
             pending = [self.calls.pop(i)[0] for i in gone]
+            for i in gone:
+                self.sent.pop(i, None)
             if conn is self.conn:
                 self.running = None
         for f in pending:
             f.set_exception(RuntimeError("the worker stopped"))
 
     def restart(self) -> None:
-        """End a child stuck in a call (its calls fail: "the worker stopped"); the next call starts a new one."""
+        """End a child stuck in a call (that call fails: "the worker stopped"); the calls queued
+        behind it go to a new child, in order."""
         with self.lock:
-            proc = self.proc
-        if proc is not None and proc.is_alive():
-            proc.terminate()
-            proc.join(5)
+            proc, stuck = self.proc, self.running
+            if proc is not None and proc.is_alive():
+                proc.terminate()
+                proc.join(5)
+            self._start()
+            for i in sorted(self.calls):
+                f, progress, _ = self.calls[i]
+                if i == stuck or f.done():
+                    continue
+                self.calls[i] = (f, progress, self.conn)
+                self.conn.send((i, *self.sent[i]))
 
     def close(self) -> None:
         with self.lock:

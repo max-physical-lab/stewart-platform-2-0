@@ -7,6 +7,9 @@ from live.py for length: it uses Live's private state on purpose."""
 
 from __future__ import annotations
 
+import copy
+import math
+
 from .host import Hold
 from .motion import as_pose
 from .plan import plan_path
@@ -41,7 +44,7 @@ def apply(live, msg: dict, page=None) -> None:
         target = as_pose(msg["target"])
         if live.motion.plan is not None or live.motion.filter.moving():
             raise ValueError("still moving: Go again once it has settled")
-        live._certified(page, "move", {"move": target.tolist()}, target, lambda pts: go(live, page, pts, speed))
+        live._certified(page, "move", {"move": target.tolist(), "mode": "move"}, target, lambda pts: go(live, page, pts, speed))
     elif kind == "script":
         if live.mode != "script":
             raise ValueError("Run: switch to Script first")
@@ -108,6 +111,32 @@ def script(live, name: str, points) -> None:
     run = h.mode = ScriptRun(name, home, live.runner.next)
     if run.script.push:
         world.script_push(live.runner, run, lambda: live.host.mode is run)
+
+
+def sim(live, msg: dict) -> None:
+    """The simulation's commands: timescale, a new machine (reset, kind), the world's ball."""
+    p, act = live.plant, msg["action"]
+    if act == "timescale":
+        k = float(msg["k"])
+        if not (math.isfinite(k) and 0 < k <= live.max_k):
+            raise ValueError(f"timescale {msg['k']!r}: want 0 < k ≤ {live.max_k}")
+        live.k = live.rt = k  # rt: until frames say otherwise, keeping up
+        live.rt_sim = live.rt_wall = live.rt_adv = live.rt_over = live.rt_chunks = 0  # a window at one k
+        return
+    if act in ("reset", "kind"):  # all or nothing: the old machine back if its mode fails on the new one
+        from .live import SESSION  # what _build replaces
+        m = live.motion
+        saved = {k: getattr(live, k) for k in SESSION}, m.plan, copy.copy(m.filter)  # reset() rebinds its arrays
+        try:
+            on = act == "kind" and live.host.power == "on"  # a new ball, the machine as it was; reset: power-cycled
+            live._build(msg["kind"] if act == "kind" else live.ball, on)
+            live._set_mode(saved[0]["mode"] if on else "idle")
+        except Exception:
+            live.__dict__.update(saved[0])
+            m.plan, m.filter = saved[1], saved[2]
+            raise
+        return
+    world.ball(p, live.runner, live.rng, act, msg)
 
 
 def run(live, page, msg) -> None:

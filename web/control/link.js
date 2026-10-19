@@ -7,27 +7,33 @@
 // own commands only, planned moves, the sliders' ranges and refusals ({re:
 // the command's type, message}); errors are the session's or the world's (every page). A lost
 // connection is retried every RETRY_MS; commands sent while it is down are
-// dropped (reported as refused). Frames are handed on at the host's pace
+// dropped (reported as refused). A line that dies without closing (WiFi gone,
+// a laptop asleep) says nothing: past SILENT_MS without a message while the
+// session runs it is dropped and redialled (paused, no frames come: the
+// server's WebSocket heartbeat finds a dead page its side, host/server.py). Frames are handed on at the host's pace
 // (playout.js: over WiFi they come in bursts), checked every animation
 // frame; in a hidden tab (no animation frames) as they come.
 import { makePlayout } from './playout.js';
 
 const RETRY_MS = 1000;
+const SILENT_MS = 4000; // frames come at ~60 Hz while the session runs; a rebuild holds them ~1–2 s
 
 export function makeLink({ onHello = () => {}, onFrame = () => {}, onPlan = () => {}, onRanges = () => {},
-  onRefused = () => {}, onError = () => {}, onDown = () => {} } = {}) {
+  onRefused = () => {}, onError = () => {}, onDown = () => {}, now = () => performance.now() } = {}) {
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
-  let ws = null, up = false, ticking = false;
+  let ws = null, up = false, ticking = false, heard = 0, still = false; // heard: the last message; still: paused
   const play = makePlayout((f) => onFrame(f), () => performance.now() / 1000);
   const tick = () => { play.tick(); ticking = play.held() > 0; if (ticking) requestAnimationFrame(tick); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) play.flush(); });
 
   function connect() {
     const s = ws = new WebSocket(url);
-    s.onopen = () => { up = true; };
+    s.onopen = () => { up = true; heard = now(); still = false; };
     s.onmessage = ({ data }) => {
       const m = JSON.parse(data);
+      heard = now();
       if (m.type === 'frame') {
+        still = !!m.sim?.paused;
         if (document.hidden) { onFrame(m); return; }
         play.push(m);
         if (!ticking) { ticking = true; requestAnimationFrame(tick); }
@@ -37,14 +43,18 @@ export function makeLink({ onHello = () => {}, onFrame = () => {}, onPlan = () =
       else if (m.type === 'refused') onRefused(m);
       else if (m.type === 'error') onError(m);
     };
-    s.onclose = () => {
-      if (s !== ws) return;
-      const was = up;
-      up = false;
-      onDown(was ? 'the host went away — reconnecting…' : 'no host at this address — is `npm run serve` running?');
-      setTimeout(connect, RETRY_MS);
-    };
+    s.onclose = () => { if (s === ws) lost(); };
   }
+  function lost() { // this line is over (closed, or silent): another is dialled
+    const was = up, s = ws;
+    ws = null;
+    up = false;
+    s.onclose = null;
+    if (s.readyState < 2) s.close(); // a silent one: its close may never complete, it is not waited for
+    onDown(was ? 'the host went away — reconnecting…' : 'no host at this address — is `npm run serve` running?');
+    setTimeout(connect, RETRY_MS);
+  }
+  setInterval(() => { if (up && !still && now() - heard > SILENT_MS) lost(); }, 1000);
   connect();
 
   function send(msg) {

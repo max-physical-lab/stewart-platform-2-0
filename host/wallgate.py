@@ -3,7 +3,13 @@ walks and the pages' slider ranges on the fast mesh wall (space/project.py)
 cost 1–20 ms a stream target and up to seconds a ranges request, so in the
 live server (`background`) a child process does them, its own engine and
 platforms, at an ordinary priority below the session's (host/qos.py); the
-session sends and polls, never waits. Inline (tests, recordings) the same
+session sends and polls, never waits. The child reads the pipe only between
+walks (and not while it builds its engine), so a slider at 60 Hz filled the
+pipe's buffer in ~1.6 s and the session's send blocked (no frames, Stop
+behind it): the child answers every message it reads ("read",), and the
+gate writes the next only then (one message in the pipe at most), keeping
+the rest in its outbox: the latest stream target, the latest ranges request
+per page, a start (the targets of the stream before it dropped). Inline (tests, recordings) the same
 work runs where it is asked and its replies are there at the next poll:
 deterministic.
 
@@ -98,6 +104,7 @@ def _serve(conn, signature=None) -> None:
     while True:
         while conn.poll(0 if jobs or stream is not None else None):
             msg = conn.recv()
+            conn.send(("read",))  # the gate's credit: it writes the next message now
             if msg[0] == "close":
                 return
             if msg[0] == "start":
@@ -142,11 +149,14 @@ class WallGate:
         self.background, self.signature, self.gen = background, signature, 0
         self.sent = self.answered = 0  # the stream targets' seq: the last sent, the last answered (this gen)
         self.conn = self.proc = self.work = None
+        self.outbox: list = []  # messages not written yet (background): one in the pipe at most
+        self.credit = True  # the child has read the last message written
         self.inline: deque = deque()
         if background:
             self._spawn()  # its engine and JIT warm before the first Stream
 
     def _spawn(self) -> None:
+        self.outbox, self.credit = [], True
         self.conn, child = mp.get_context("spawn").Pipe()
         self.proc = mp.get_context("spawn").Process(target=_serve, args=(child, self.signature), name="wall",
                                                     daemon=True)
@@ -157,6 +167,7 @@ class WallGate:
         if self.proc is not None and self.proc.is_alive():
             self.proc.terminate()
         self.conn = self.proc = None
+        self.outbox, self.credit = [], True
         self.inline.append(("error", "gate", f"the wall's process ended ({type(e).__name__}): a new one at the next start"))
 
     def _send(self, msg) -> None:
@@ -174,8 +185,22 @@ class WallGate:
             if msg[0] != "start":
                 return  # a dead child's stream had no start since: dropped (the session restarts it)
             self._spawn()
+        if msg[0] == "start":  # a new stream: the old one's targets and start are moot
+            self.outbox = [m for m in self.outbox if m[0] not in ("start", "stream")]
+        elif msg[0] == "stream":  # only the latest target is walked anyway
+            self.outbox = [m for m in self.outbox if m[0] != "stream"]
+        elif msg[0] == "ranges":  # a newer request of that page replaces the one waiting
+            self.outbox = [m for m in self.outbox if m[:2] != ("ranges", msg[1])]
+        self.outbox.append(msg)
+        self._flush()
+
+    def _flush(self) -> None:
+        """The next message written, if the child has read the last."""
+        if not (self.credit and self.outbox and self.conn is not None):
+            return
         try:
-            self.conn.send(msg)
+            self.conn.send(self.outbox.pop(0))
+            self.credit = False
         except (OSError, EOFError) as e:
             self._dead(e)
 
@@ -217,12 +242,16 @@ class WallGate:
             self.answered = self.sent  # no walk comes back from a dead child
         mine = []
         for m in out:
+            if m == ("read",):
+                self.credit = True
+                continue
             walk = m[0] == "streamed" or m[:2] == ("error", "stream") and len(m) > 4
             if walk and m[1 if m[0] == "streamed" else 3] != self.gen:
                 continue  # an earlier stream's
             if walk:
                 self.answered = max(self.answered, m[-1] or 0)
             mine.append(m)
+        self._flush()
         return mine
 
     def close(self) -> None:

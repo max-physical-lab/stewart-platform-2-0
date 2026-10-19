@@ -259,3 +259,21 @@ def test_motion_hands_over_takes_over_and_refuses_a_move_while_moving(rig_json):
     plan = motion.move(host.setpoint, FROM, 1, run.next)
     run.advance(run.t + plan.T + 0.05)  # the move ends: the filter holds its end
     assert motion.plan is None and np.abs(host.setpoint - FROM).max() < 1e-9
+
+
+def test_a_settled_stream_filter_is_still_and_refreshes_no_budget(rig_json):
+    """Floating point stalled it ULPs short of its target (v ~1e-13): never "still", so the budget
+    was refreshed every REFRESH at rest (~125/s of host time after every stream)."""
+    b = StreamBudget(Dynamics(rig_json), RATE)
+    f = StreamFilter(b)
+    f.set([3, -2, 4, 1, 0, 2])
+    t = 0.0
+    while t < 3.0:
+        f.at(t)
+        t += 1 / RATE
+    calls, at = [], b.at
+    b.at = lambda pose: calls.append(1) or at(pose)
+    for _ in range(10 * RATE):
+        f.at(t)
+        t += 1 / RATE
+    assert not calls and np.array_equal(f.x, f.target) and not f.v.any()
