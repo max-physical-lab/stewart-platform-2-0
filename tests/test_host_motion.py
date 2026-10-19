@@ -16,7 +16,8 @@ from host.dynamics import Dynamics
 from host.host import Follow, Host
 from host.machine import ACC, SimMachine, machine_clocks
 from host.motion import Motion
-from host.plan import RPM_MAX, TORQUE_SHARE, StreamBudget, budget, catch_up, min_jerk, plan_move
+from host.plan import RPM_MAX, TORQUE_SHARE, budget, min_jerk, plan_move
+from host.streambudget import StreamBudget, catch_up
 from host.runner import Runner
 from host.setpoint import StreamFilter
 from host.usb import Link

@@ -131,16 +131,19 @@ class Catch:
         return pose
 
     def state(self, t: float) -> dict:
-        """For the pages (host/report.py) at host time t: the phase, the estimate (world mm,
-        mm/s), the planned events still ahead {kind, t, v}."""
+        """For the pages (host/report.py) at host time t: the phase, the pose z it waits at (zWait:
+        the spec's, or wait_z's in force), the estimate (world mm, mm/s), the planned events still
+        ahead {kind, t, v}."""
         if self.handed is not None:
-            return {"phase": "balancing", "handed": self.handed, "caught": len(self.hand_offs)}
+            return {"phase": "balancing", "handed": self.handed, "caught": len(self.hand_offs),
+                    "zWait": self.spec.z_wait}
         est = self.flight.at(self.flight.t) if self.flight.x is not None else {"ok": False}
         ahead = [{"kind": e["kind"], "t": e["t"], "v": abs(e.get("v_ball", 0.0))} for e in self.events
                  if e["t"] > t]
         phase = ("approaching" if self.approach is not None else "seated" if self.seated is not None
                  else "planned" if ahead else "watching" if est["ok"] else "waiting")
-        return {"phase": phase, "caught": len(self.hand_offs), "events": ahead, "est": None if not est["ok"] else
+        return {"phase": phase, "caught": len(self.hand_offs), "zWait": self.spec.z_wait, "events": ahead,
+                "est": None if not est["ok"] else
                 {"t": est["t"], "pos": est["pos"].tolist(), "vel": est["vel"].tolist(), "landed": est["landed"]}}
 
     def pose(self, t: float, host) -> np.ndarray:

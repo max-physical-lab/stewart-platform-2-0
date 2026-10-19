@@ -76,10 +76,11 @@ const PLANS = { dock: 'meets the ball moving with it, then eases it to rest',
   touch: 'meets it moving up: takes speed off the bounce', hold: 'drops away under it, then holds' };
 function catching(h, sim) {
   const c = h.catch, n = c.caught ? ` (${c.caught} caught)` : '';
+  const at = c.zWait == null ? 'the wait height' : `the wait height (z ${c.zWait.toFixed(1)} mm)`;
   const v = c.est ? Math.hypot(...c.est.vel).toFixed(0) : null;
   const next = c.events.find((e) => e.t > h.t) ?? c.events[c.events.length - 1];
   switch (c.phase) {
-    case 'approaching': return { own: true, text: 'going home', tone: 'hot', say: `then up to the wait height${n}` };
+    case 'approaching': return { own: true, text: 'going home', tone: 'hot', say: `then up to ${at}${n}` };
     case 'watching': return { own: true, text: 'watching', tone: 'hot',
       say: `ball at ${v} mm/s: estimating its flight before it plans${n}` };
     case 'planned': return { own: true, text: `${next.kind} planned`, tone: 'hot',
@@ -87,7 +88,7 @@ function catching(h, sim) {
         + `${PLANS[next.kind] ?? ''}${n}` };
     case 'seated': return { own: true, text: 'seated', tone: 'fine', say: `on the plate at rest: Balance takes it${n}` };
     default: return { own: true, text: 'waiting', tone: 'cool', say: (sim && sim.ball === null
-      ? 'level at the wait height: Drop a ball (the Pitcher)' : 'level at the wait height, watching for a ball') + n };
+      ? `level at ${at}: Drop a ball (the Pitcher)` : `level at ${at}, watching for a ball`) + n };
   }
 }
 

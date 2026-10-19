@@ -17,7 +17,8 @@ import numpy as np
 from balance.kin import ZERO
 
 from .dynamics import Dynamics
-from .plan import Path, Plan, StreamBudget, plan_path
+from .plan import Path, Plan, plan_path
+from .streambudget import StreamBudget
 from .setpoint import StreamFilter
 
 

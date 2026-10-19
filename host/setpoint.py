@@ -4,7 +4,7 @@ its own tick (800 Hz) before IK. Per axis a critically damped second-order
 filter pulls toward the target,
     a = ωn²(r − x) − 2ωn·v,
 and the step is held to what the drives can follow, in joint space on the
-actual motion (host/plan.py StreamBudget, at the setpoint's own pose,
+actual motion (host/streambudget.py StreamBudget, at the setpoint's own pose,
 refreshed every REFRESH s while it moves): the whole acceleration vector is
 scaled so no leg's motor acceleration exceeds its room, at the peak of the
 drives' answer to a step to it (Local.peak: the servo's catch-up overshoots
@@ -32,7 +32,7 @@ from __future__ import annotations
 import numpy as np
 
 from . import setpoint_kernel as kern
-from .plan import Local, StreamBudget
+from .streambudget import Local, StreamBudget
 from .setpoint_kernel import BRAKE_MIN, MOVING, SNAP  # noqa: F401 (BRAKE_MIN, SNAP re-exported: the filter's constants)
 
 OMEGA = 25.0  # rad/s: ~0.19 s to settle on a released slider
