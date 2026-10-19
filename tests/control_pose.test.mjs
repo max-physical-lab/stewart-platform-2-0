@@ -71,3 +71,19 @@ test('each track spans the machine\'s reach from home (hello.space), not a const
   p.home(HOME, [EXTENT[0], EXTENT[1].map((x, k) => (k === 2 ? 70 : x))]);
   assert.equal(end(ranges[2], 'max'), 40);
 });
+
+test("a refused target: the host's own rest is outside the space (its way out), the user's is past the wall", () => {
+  const { p, ranges } = panel();
+  const rest = [-0.0021, 0.0155, -30.5726, -0.0021, 0.0023, 32.1367]; // where Enable held a fallen platform (felix)
+  const why = 'L1 R1 limit 25.7° − 1.5° error';
+  p.adopt(rest);
+  p.ask();
+  p.ranges({ pose: rest, refused: why });
+  assert.match(p.root.textContent, /outside the motion space: the platform rests here \(L1 R1 limit/);
+  assert.doesNotMatch(p.root.textContent, /past the wall/);
+  ranges[5].value = '33';
+  ranges[5].dispatch('input');
+  ranges[5].dispatch('change'); // the user's target now: asked anew
+  p.ranges({ pose: p.pose(), refused: why });
+  assert.match(p.root.textContent, /past the wall: L1 R1 limit/);
+});

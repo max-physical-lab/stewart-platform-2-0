@@ -21,10 +21,13 @@ geometry is certified before execution and timing only chooses when:
   its targets until it ends (host/commands.py). The stream filter's path
   between two certified poses is not a straight line while it turns
   (ASSUMED within the space's margin, motion_space.json `margin`).
-- move: the straight line from the setpoint, with the meshes, at Go (and
-  the way home a Script run or Balance plans first); a move that stops
-  short is refused, with how far it gets. Moves walk a platform of their
-  own: a refusal leaves the stream's chain and limit as they were.
+- move: the straight line from the setpoint on the same fast wall, at Go
+  (and the way home a Script run or Balance plans first); a move that stops
+  short is refused, with how far it gets. One wall decides every commanded
+  pose (a stream's walk, a Go, the sliders' ranges): on the mesh test a Go
+  reached poses the sliders' bands then called past the wall (fast pass ⇒
+  mesh pass, not back). Moves walk a platform of their own: a refusal leaves
+  the stream's chain and limit as they were.
 - a way out: a platform resting outside the space (a cold machine on its R1
   stops, a released one collapsed onto its parts) can only move by leaving
   what it rests on (host/wayout.py): the line to the target (in the space) is
@@ -40,6 +43,8 @@ geometry is certified before execution and timing only chooses when:
   deploy's collapse), so the live session walks it off its thread while the
   host holds (host/certify.py; `outside` tells it is one; `cancelled` stops it
   between samples, `progress` hears each stage).
+  Outside is outside the fast wall: a rest Enable holds where the platform
+  fell (host/host.py) is outside it or not, whatever the mesh test says.
   A stream does not start outside the space: entering Stream there takes the
   way out to home first (host/live.py), its targets waiting until it is in.
 Scripts are certified once (host/scripts.py walked through the machine's
@@ -66,10 +71,6 @@ from .wayout import WAY_STEP, Exit
 
 
 _WARM: set = set()  # what this process has compiled of the space's queries (Safety._warm)
-
-
-class BetweenWalls(ValueError):
-    """In the mesh test's space but short of the fast wall's: a move inward first (the way out is for outside)."""
 
 
 class Safety:
@@ -103,9 +104,10 @@ class Safety:
         m, low = self.mover, self.refuge - [0, 0, 50, 0, 0, 0]  # below the space: a rest on the stops
         if "moves" not in _WARM:
             for at in (self.refuge, low):
-                m.reset()
-                m.check(at)
-            for meshes in (True, False, FAST):  # FAST: a stream's start (the walks are the wall's process)
+                for meshes in (True, FAST):  # FAST: in or outside (start, outside), the mesh test: a way out's end
+                    m.reset()
+                    m.check(at, meshes)
+            for meshes in (True, False, FAST):  # FAST: a Go, True: a way out's route
                 m.reset()
                 m.check(self.refuge)
                 m.segment(self.refuge + [1, 0, 0, 0, 0, 1], meshes=meshes)
@@ -125,20 +127,15 @@ class Safety:
         self.wall.close()
 
     def start(self, pose) -> None:
-        """A stream starts where the host comes to rest (`pose`), which must be in
-        the space, the meshes too (ValueError: outside, a move takes the way out),
-        and on the fast wall its walks keep to (BetweenWalls: a move inward first;
+        """A stream starts where the host comes to rest (`pose`), which must be inside
+        the wall its walks keep to (ValueError: outside, a move takes the way out;
         one fast check here, ~5 ms, once per stream)."""
         self.leave()
         m = self.mover  # checked on the movers' platform: a refusal leaves the stream's where it was
         m.reset()
-        stop = m.check(pose)
+        stop = m.check(pose, FAST)
         if stop is not None:
             raise ValueError(f"the platform is outside the motion space ({stop['text']}): Move it back in first")
-        self.space.reset()
-        stop = self.space.check(pose, meshes=FAST)
-        if stop is not None:  # in the mesh test's space, short of its bounds' (they are lower bounds)
-            raise BetweenWalls(f"the platform is past the fast wall ({stop['text']}): Move it inward first")
         self.wall.start(pose)
         self.cursor, self.anchored = np.asarray(pose, float).copy(), True
 
@@ -176,7 +173,7 @@ class Safety:
     def outside(self, start) -> bool:
         """Resting outside the space: a move from `start` is a way out (seconds: host/certify.py)."""
         self.mover.reset()
-        return self.mover.check(start) is not None
+        return self.mover.check(start, FAST) is not None
 
     def move(self, start, target, cancelled=lambda: False, progress=None) -> list[np.ndarray]:
         """The certified waypoints [start, …, target] of a move (ValueError: refused): in the
@@ -184,11 +181,11 @@ class Safety:
         between samples; `progress(stage, fraction)` hears how far each stage is)."""
         m = self.mover
         m.reset()  # its verdict is the pose's alone, whatever was asked before (twin/space.py)
-        if m.check(start) is not None:  # resting outside the space: on its stops, or collapsed onto its parts
+        if m.check(start, FAST) is not None:  # resting outside the space: on its stops, collapsed onto its parts
             points = self._way_out(start, target, cancelled, progress or (lambda stage, f: None))
             self.limit = None
             return points
-        w = m.segment(target, meshes=True)
+        w = m.segment(target, meshes=FAST)
         if w.stop is not None:
             end = ", ".join(f"{x:.1f}" for x in w.pose)
             raise ValueError(f"the move leaves the motion space at {100 * w.u:.0f} % ({w.stop['text']}); "
@@ -201,7 +198,7 @@ class Safety:
         the straight line, else down the deficits first (host/escape.py); from where it is in
         the space, routed to the target."""
         m = self.mover
-        stop = m.check(target)
+        stop = m.check(target, FAST)
         if stop is not None:
             raise ValueError(f"the target is outside the motion space ({stop['text']})")
         tried = []

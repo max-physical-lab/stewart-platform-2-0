@@ -67,18 +67,22 @@ def test_switching_stream_and_move_keeps_the_motion_going(live):
 
 
 def test_go_plans_a_move_and_reports_it_to_the_page_that_asked(live):
+    """From home to 5 mm above it: the module's session is shared, and xdist spreads its tests
+    over workers (pytest -n auto), so where an earlier test left it is no start (a Go to pose 0
+    from pose 0 plans T = 0)."""
+    home, up = live.plant.home, live.plant.home + [0, 0, 5, 0, 0, 0]
     live._apply({"type": "mode", "mode": "move"})
     while live.motion.filter.moving():
         _run(live, 0.1)
+    live._apply({"type": "move", "target": home.tolist(), "speed": 1}, page=3)
+    _run(live, live.motion.plan.T + 0.1 if live.motion.plan else 0.1)
     live.out.clear()
-    # somewhere else than it is (the module's session: wherever the tests before left it, pose 0 when first)
-    to = [0, 0, 0, 8, 0, 0] if np.allclose(live.host.setpoint, 0, atol=1e-6) else [0, 0, 0, 0, 0, 0]
-    live._apply({"type": "move", "target": to, "speed": 1}, page=3)
+    live._apply({"type": "move", "target": up.tolist(), "speed": 1}, page=3)
     planned = [m for m in live.out if m["type"] == "planned"]
     assert planned and planned[0]["T"] > 0 and planned[0]["to"] == 3
     assert _run(live, 0.01)["host"]["move"]["progress"] > 0
     f = _run(live, planned[0]["T"] + 0.1)
-    assert f["host"]["move"] is None and np.allclose(f["host"]["setpoint"], to, atol=1e-9)
+    assert f["host"]["move"] is None and np.allclose(f["host"]["setpoint"], up, atol=1e-9)
 
 
 def test_a_script_goes_home_first_then_runs(live):
