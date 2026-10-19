@@ -30,3 +30,4 @@
 .gui-a:not(.open) .body > :not(.gui) { display: none !important; }
 .gui-a-dock { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 8px 0 4px; }
 .gui-a.open .gui-a-dock { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+.win.gui-a:not(.open) .name { display: none; }

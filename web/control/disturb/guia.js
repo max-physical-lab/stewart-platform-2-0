@@ -4,7 +4,7 @@
 // hands on/off (off: the plate is for picking parts), and "more" — the recipes, the responses and the charts.
 import { GESTURES, SURFACE, activeOf, icon } from './gicons.js';
 
-const fmt = (s) => (s.f ? `${s.f.toFixed(1)}Hz` : s.phase === 'charge' ? `${Math.round(100 * s.frac)}%` : s.level === undefined ? '' : `${+s.level.toPrecision(2)}`);
+const fmt = (s) => (s.f1 ? `${s.f.toFixed(1)}→${s.f1.toFixed(1)}Hz` : s.f ? `${s.f.toFixed(1)}Hz` : s.phase === 'charge' ? `${Math.round(100 * s.frac)}%` : s.level === undefined ? '' : `${+s.level.toPrecision(2)}`);
 
 // ctx: {win, hover(surface | null), copy(), stop(), hands(), weight(el)}; state(s): gesture.js's `ui`; hands(on): the card's toggle
 export function mountDock(ctx) {

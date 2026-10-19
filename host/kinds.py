@@ -27,7 +27,7 @@ for _s in ("sine", "chirp", "wind"):
     LIMITS[_s] = LIMITS["push"]
 # the gestures' own (host/primitive.py STREAM, HIT): under the battery's verified margins; the ball takes no sines
 LIMITS["tap"]["ball"], LIMITS["push"]["ball"] = 0.03, 0.5
-LIMITS["hold"] = LIMITS["stream"] = {"force": 60.0, "torque": 3.0, "base": 8.0, "ball": 0.5}
+LIMITS["hold"] = LIMITS["stream"] = {"force": 60.0, "torque": 3.0, "base": 8.0, "ball": 0.05}
 MASS_MAX = 10.0  # kg (4 kg at 60 mm: a third of the drives' torque)
 AXES = {"roll": [1, 0, 0], "pitch": [0, 1, 0], "yaw": [0, 0, 1]}
 KINDS = {

@@ -17,7 +17,7 @@ const HOVER_MS = 50; // the hover's pick at most this often
 // ctx: {send(msg), enabled() -> bool, caps() -> {stream, hit} (by target cap key) | null,
 // ui(state | null): what the dock shows (guia.js): {phase: hover | charge | drag | loop, key, frac, level?, f?}}
 export function attachGesture(v, loads, hud, picker, controls, ctx) {
-  const canvas = v.renderer.domElement, ui = ctx.ui ?? (() => {});
+  const canvas = v.renderer.domElement, ui = (s) => ctx.ui?.(s);
   let press = null, lit = null, frame = 0, timer = 0, beat = 0, queued = null, lastSent = 0, lastHover = 0;
 
   function unhover() {
