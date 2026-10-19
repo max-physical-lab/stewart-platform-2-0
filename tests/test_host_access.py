@@ -1,0 +1,114 @@
+"""Who reaches the host and who drives it (host/access.py, host/lease.py), and the commands'
+queue a flood cannot hold a Stop behind (host/inbox.py). No session: these are the server's."""
+
+from types import SimpleNamespace
+from unittest import mock
+
+from aiohttp.test_utils import make_mocked_request
+
+from host.access import Allow
+from host.gate import Gate, admit
+from host.inbox import CAP, Inbox, refusal
+from host.lease import LEASE, Lease
+
+IP = "100.118.39.104"  # felix's tailnet address
+OSCAR = "100.79.106.79"
+
+
+def _why(allow: Allow, host: str, peer: str, **headers) -> str | None:
+    transport = mock.Mock()
+    transport.get_extra_info.side_effect = lambda k, d=None: (peer, 50000) if k == "peername" else d
+    hs = {"Host": host, **{k.replace("_", "-"): v for k, v in headers.items()}}
+    return allow.why(make_mocked_request("GET", "/ws", headers=hs, transport=transport))
+
+
+def test_this_computer_always_the_tailnet_only_as_listed():
+    own, bound = Allow.parse(None), Allow.parse(OSCAR, IP)
+    assert _why(own, "127.0.0.1:8710", "127.0.0.1") is None  # the local preview
+    assert _why(own, "localhost:8731", "::1") is None  # felix-serve's ssh tunnel
+    assert _why(bound, "localhost:8730", "127.0.0.1") is None
+    assert _why(own, f"{IP}:8730", OSCAR) is not None  # not bound there: not this computer's name
+    assert _why(bound, f"{IP}:8730", IP, Origin=f"http://{IP}:8730") is None  # felix by its own address (the deploy's check)
+    assert _why(bound, f"{IP}:8730", OSCAR, Origin=f"http://{IP}:8730") is None  # listed
+    assert _why(bound, f"{IP}:8730", f"::ffff:{OSCAR}") is None  # the same, mapped into IPv6
+    assert "allow-list" in _why(bound, f"{IP}:8730", "100.100.1.2")  # another tailnet machine: not by being on it
+    assert "allow-list" in _why(Allow.parse(None, IP), f"{IP}:8730", OSCAR)  # unset: this computer only
+    assert _why(Allow.parse("100.64.0.0/10", IP), f"{IP}:8730", "100.100.1.2") is None  # a CIDR lists a range
+
+
+def test_names_and_origins_of_other_sites_are_refused():
+    bound = Allow.parse(OSCAR, IP)
+    assert "origin" in _why(bound, f"{IP}:8730", OSCAR, Origin="http://evil.example")  # another site's page
+    assert "origin" in _why(bound, f"{IP}:8730", OSCAR, Origin="null")  # a sandboxed or file page
+    assert "not this computer" in _why(bound, "rebound.example:8730", OSCAR)  # a DNS-rebound name
+    assert "not a host name" in _why(bound, "[bad:8730", OSCAR)
+
+
+def test_behind_tailscale_serve_the_login_or_the_forwarded_client_decides():
+    name = "felix.tail8c391d.ts.net"
+    a = Allow.parse(f"{name} MaxChen228@github {OSCAR}")
+    page = dict(Origin=f"https://{name}")
+    assert _why(a, name, "127.0.0.1", Tailscale_User_Login="MaxChen228@github", X_Forwarded_For="100.1.2.3", **page) is None
+    assert _why(a, name, "127.0.0.1", X_Forwarded_For=OSCAR, **page) is None  # a tagged node: by its address
+    assert "someone@github" in _why(a, name, "127.0.0.1", Tailscale_User_Login="someone@github",
+                                    X_Forwarded_For="100.1.2.3", **page)
+    assert _why(a, "127.0.0.1:8730", "127.0.0.1", X_Forwarded_For="100.1.2.3") is not None  # forwarded: not let in as local
+    assert _why(a, "127.0.0.1:8730", "127.0.0.1") is None  # this computer's own
+
+
+def test_one_page_drives_any_page_stops():
+    now = [0.0]
+    lease = Lease(clock=lambda: now[0])
+    go = {"type": "mode", "mode": "move"}
+    assert lease.admit(1, go) is None and lease.holder == 1
+    assert "#1" in lease.admit(2, {"type": "stream", "pose": [0] * 6})  # another page's: refused, says whose
+    for free in ({"type": "power", "action": "stop"}, {"type": "power", "action": "release"}, {"type": "stopScript"},
+                 {"type": "sim", "action": "pause", "on": True}, {"type": "sim", "action": "undisturb"},
+                 {"type": "ranges", "pose": [0] * 6}, {"type": "sim", "action": "preview"}):
+        assert lease.admit(2, free) is None and lease.holder == 1  # every page's, and they take nothing
+    assert lease.admit(2, {"type": "sim", "action": "pause", "on": False}) is not None  # a Resume moves it
+    assert lease.admit(2, {"type": "power", "action": "enable"}) is not None
+    now[0] = LEASE + 0.1  # the holder silent past LEASE: the next page's
+    assert lease.admit(2, go) is None and lease.holder == 2
+    lease.leave(2)  # its page closed
+    assert lease.holder is None and lease.admit(3, go) is None
+    assert lease.admit(4, [1]) is None and lease.admit(4, {"type": ["x"]}) is None  # not commands: the session refuses them
+
+
+def test_a_stop_jumps_the_queue_and_makes_the_driving_before_it_moot():
+    box = Inbox()
+    assert box.put(1, {"type": "power", "action": "enable"}) == []
+    assert box.put(1, {"type": "sim", "action": "timescale", "k": 2}) == []
+    assert box.put(2, {"type": "ranges", "pose": [0] * 6}) == []
+    assert box.put(1, {"type": "mode", "mode": "move"}) == []
+    dropped = box.put(3, {"type": "power", "action": "stop"})
+    assert [(p, m["type"]) for p, m, _ in dropped] == [(1, "power"), (1, "mode")]  # Enable after Stop: never
+    assert all("Stop came after" in why for *_, why in dropped)
+    got = [box.get()[1] for _ in range(box.qsize())]
+    assert [m["type"] for m in got] == ["power", "sim", "ranges"] and got[0]["action"] == "stop"  # the rest in turn
+    assert box.empty()
+
+
+def test_a_pages_stream_targets_coalesce_and_a_flood_is_bounded():
+    box = Inbox()
+    for x in range(100):  # a slider behind a busy thread: one target, its latest
+        box.put(1, {"type": "stream", "pose": [x, 0, 0, 0, 0, 0]})
+    box.put(2, {"type": "stream", "pose": [7, 0, 0, 0, 0, 0]})  # another page's own
+    assert box.qsize() == 2 and box.get()[1]["pose"][0] == 99
+    for x in range(CAP - 1):
+        assert box.put(1, {"type": "sim", "action": "drop", "n": x}) == []
+    (p, m, why), = box.put(1, {"type": "sim", "action": "drop", "n": "last"})  # full: dropped, said
+    assert p == 1 and m["n"] == "last" and "behind" in why and box.qsize() == CAP
+    moot = box.put(1, {"type": "power", "action": "stop"})  # never dropped: first, page 2's target moot
+    assert [(p, m["type"]) for p, m, _ in moot] == [(2, "stream")] and box.get()[1]["action"] == "stop"
+    assert refusal(m, why, 1) == {"type": "refused", "to": 1, "re": "sim", "action": "drop", "message": why}
+
+
+def test_a_message_that_is_not_a_command_is_refused_not_taken_apart():
+    out = []
+    live = SimpleNamespace(gate=Gate(), _out=out.append)
+    for msg in ([1, 2], {"type": ["power"]}, {"type": "power", "action": {"stop": 1}}, {"action": "stop"}, "stop"):
+        assert not admit(live, msg, 7)  # a list type once raised TypeError on the loop, dropping the page
+        assert out[-1]["type"] == "refused" and out[-1]["to"] == 7 and out[-1]["re"] is None
+    live.gate.pause(True)
+    assert not admit(live, {"type": ["mode"]}, 7) and out[-1]["re"] is None  # paused too (it compared a list)

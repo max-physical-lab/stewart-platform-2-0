@@ -29,7 +29,10 @@ simulation has is kept apart, so the real machine drops it and nothing else:
   (power-cycled: cold), disturb {kind, ...fields} and undisturb {id?} (the
   world's pushes, taps, loads and shaking on the machine: host/disturb.py). A
   script's push acts on the plant, at simulated times fixed when the script starts.
-Each command comes from a page (`command(msg, page)`); what answers it goes
+Each command comes from a page (`command(msg, page)`): one page drives at a
+time, Stop, Release and Pause are every page's (host/lease.py), and a Stop
+or Release goes ahead of what waits, the driving before it dropped
+(host/inbox.py); what answers it goes
 to that page only ({to: page, ...}): refused {re: its type, action (a sim one's), message},
 planned {T, Tmin, binding} and ranges {pose, lo, hi (6 each: per axis the
 connected interval around pose on the fast wall, the other five fixed), why
@@ -199,7 +202,7 @@ def frame(live) -> dict:
                                                   "clearable": st.clearable}, "pose": h.measured().tolist(),
            "setpoint": h.setpoint.tolist(), "qTarget": _known(h.q),
            "q": None if enc is None else _known(enc.q), "qd": None if enc is None else _known(enc.qd),
-           "unreachable": h.unreachable, "blocked": h.blocked, "lost": h.lost, "folded": h.folded,
+           "unreachable": h.unreachable, "lost": h.lost, "folded": h.folded,
            "move": motion.progress() if mode is motion else None,
            "target": (live.held if live.held is not None  # a stream's target waiting for its way in: where it goes
                       else motion.target() if mode is motion else h.setpoint).tolist(),

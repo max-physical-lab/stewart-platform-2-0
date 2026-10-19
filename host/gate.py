@@ -71,9 +71,16 @@ TAKEN = {("sim", "timescale"), ("sim", "preview"), ("power", "stop"), ("power", 
 
 def admit(live, msg, page) -> bool:
     """Whether a page's command goes to the session's inbox. Pause and Resume act here, at once
-    (the session thread may be parked); while paused only TAKEN goes (the caller pokes the gate), the rest is refused."""
+    (the session thread may be parked); while paused only TAKEN goes (the caller pokes the gate), the rest is refused.
+    A command is a JSON object with a string `type` (and `action`, if any): anything else is refused here,
+    before any set or comparison on the session thread takes it apart."""
     kind = msg.get("type") if isinstance(msg, dict) else None
     act = msg.get("action") if isinstance(msg, dict) else None
+    if not isinstance(kind, str) or not isinstance(act, (str, type(None))):
+        what = type(msg).__name__ if not isinstance(msg, dict) else "an object without a string type and action"
+        live._out({"type": "refused", "to": page, "re": None,
+                   "message": f"a command is a JSON object with a string type (and action), not {what}"})
+        return False
     gate = live.gate
     if kind == "sim" and act == "pause":
         if not isinstance(msg.get("on"), bool):

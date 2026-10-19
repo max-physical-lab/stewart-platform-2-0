@@ -15,7 +15,7 @@ first question): coal holds the GIL through every query (30–115 ms a report,
 thread on every slider release (the Collision card checks each by default);
 the event loop never waits on a query either. It is built anew when the assets it read
 change (space/scene.py stamp: npm run build, limits, space while serving).
-Only this computer's pages are answered (host/server.py _local). A malformed
+Who may ask is the server's (host/access.py: every request). A malformed
 question is refused (400 {error}); anything else that fails is the host's
 (500 {error}, its traceback in the server's log).
 """
@@ -129,12 +129,10 @@ def _pose(body: dict) -> list:
     return [_number(x, "pose") for x in pose]
 
 
-def handler(what: str, local, answer):
+def handler(what: str, answer):
     """/api/<what>: answer(app, body) on a worker thread, as JSON; a refused
     question (not JSON, not an object, Refused) is the page's: 400 {error}."""
     async def handle(request: web.Request) -> web.Response:
-        if why := local(request):
-            raise web.HTTPForbidden(text=f"/api/{what}: {why}")
         try:
             try:
                 body = {} if request.method == "GET" else await request.json()
@@ -159,10 +157,10 @@ async def _close(app: web.Application) -> None:
     await asyncio.get_running_loop().run_in_executor(None, app[INSPECTOR].close)
 
 
-def add_routes(app: web.Application, local) -> None:
+def add_routes(app: web.Application) -> None:
     app[INSPECTOR] = Remote()
     app.on_cleanup.append(_close)
     ask = lambda what: lambda a, body: a[INSPECTOR].ask(what, body)  # noqa: E731
-    app.router.add_get("/api/inspect", handler("inspect", local, ask("inspect")))
+    app.router.add_get("/api/inspect", handler("inspect", ask("inspect")))
     for what in ("report", "joint", "heat"):
-        app.router.add_post(f"/api/{what}", handler(what, local, ask(what)))
+        app.router.add_post(f"/api/{what}", handler(what, ask(what)))

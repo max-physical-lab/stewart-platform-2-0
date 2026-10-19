@@ -39,7 +39,9 @@ BALL = "golf"  # the session's (host/live.py): parked, out of the world
 class RecordedPlant(Plant):
     """The plant, its motor torques J0·α read at every step: per leg the envelope and the
     peak load since `take_envelope`, and from `stats_from` (s) on the peak |τ_m|, the peak
-    load (|α_cmd|/ceiling(ω), 1 = saturated) and the RMS of dτ_m/dt."""
+    load (|α_cmd|/ceiling(ω), 1 = saturated) and the RMS of dτ_m/dt. It reads them in `step`,
+    so the runner steps it one step at a time (no runs: host/runner.py advance)."""
+    batches = False
 
     def __init__(self, *args, j0: float | None = None, **kw):
         super().__init__(*args, **kw)

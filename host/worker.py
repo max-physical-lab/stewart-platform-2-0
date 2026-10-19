@@ -22,13 +22,18 @@ the caller's to choose: host/certify.py measured it.
 The child calls `getattr(state, name)(call, *args)`; `call.cancelled()` and
 `call.progress(stage, fraction)` reach the caller (progress on the reader
 thread, `progress` must be quick). A child that died fails its pending calls
-and the next call starts a new one (its build costs seconds again). `gate`
+and the next call starts a new one (its build costs seconds again); one whose
+build failed answers the first call with why and ends, so the next call
+builds anew (a build that failed once, the assets mid-rewrite say, is not
+every later call's failure until the server restarts). `gate`
 (a Flag, set: open) holds the child before each call and, closed mid-call,
 at the call's next `cancelled()`: a paused session's walk costs no CPU until
 it is opened (tests hold calls with it too). It is a shared value the child
 polls, not an mp.Event: Event.set() waits for every parked child to wake,
 with no timeout, and the server sets it on its event loop (a child killed
-while parked hung the loop for good). Until a call starts, `waiting(f)`
+while parked hung the loop for good); a child held by it whose parent is gone
+(the server killed: no EOF reaches a child that is not reading) ends itself.
+Until a call starts, `waiting(f)`
 says what it waits for: the child's build (at the default QoS class: a cold
 deploy compiles the space's kernels, at utility on a loaded felix that took
 minutes; its calls run at `qos`), a pause, or the call before it (a cancelled
@@ -40,6 +45,7 @@ from __future__ import annotations
 import importlib
 import itertools
 import multiprocessing as mp
+import os
 import threading
 import time
 import traceback
@@ -54,6 +60,7 @@ class Flag:
 
     def __init__(self, ctx):
         self.v = ctx.RawValue("b", 1)
+        self.parent = os.getpid()  # the child's parent: gone, a held child ends (wait)
 
     def set(self) -> None:
         self.v.value = 1
@@ -65,7 +72,10 @@ class Flag:
         return bool(self.v.value)
 
     def wait(self) -> None:
+        """In the child: until set; if its parent is gone meanwhile (re-parented), the child ends."""
         while not self.v.value:
+            if os.getppid() != self.parent:
+                raise SystemExit("the worker's parent is gone")
             time.sleep(POLL)
 
 
@@ -95,6 +105,7 @@ class Worker:
         self.conn, child = self.ctx.Pipe()
         self.cancelled = self.ctx.Value("q", 0)  # the id of the call cancelled last
         self.ready, self.running = False, None  # the child built; the call it runs (its id)
+        self.ended = False  # the child said it ends (its build failed): the next call starts another
         self.proc = self.ctx.Process(target=_serve, args=(child, self.factory, self.args, self.cancelled, self.gate, self.qos),
                                      name=f"worker {self.factory}", daemon=True)
         self.proc.start()
@@ -105,7 +116,7 @@ class Worker:
     def call(self, name: str, *args, progress=None) -> Future:
         f: Future = Future()
         with self.lock:
-            if not self.proc.is_alive():
+            if self.ended or not self.proc.is_alive():
                 self._start()
             i = next(self.ids)
             f.id = i
@@ -135,6 +146,8 @@ class Worker:
                 continue
             with self.lock:
                 f, progress, _ = self.calls.get(i, (None, None, None))
+                if kind == "ended" and conn is self.conn:
+                    self.ended = True
                 if kind != "progress":
                     self.calls.pop(i, None)
                     self.sent.pop(i, None)
@@ -221,10 +234,10 @@ def _serve(conn, factory: str, args, cancelled, gate, qos: int) -> None:
     module, name = factory.split(":")
     try:
         state = getattr(importlib.import_module(module), name)(*args)  # at the default class: someone may wait
-    except Exception:  # noqa: BLE001 — every call is told why there is no worker
+    except Exception:  # noqa: BLE001 — the first call is told why there is no worker; the next starts anew
         why = traceback.format_exc(limit=3)
-        while (msg := _recv(conn)) is not None:
-            conn.send(("failed", msg[0], f"the worker did not start: {why}"))
+        if (msg := _recv(conn)) is not None:
+            conn.send(("ended", msg[0], f"the worker did not start: {why}"))
         return
     _qos(qos)
     conn.send(("ready", 0, None))

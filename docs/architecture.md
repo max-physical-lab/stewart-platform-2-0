@@ -72,7 +72,7 @@ mech/（Python）
 | 曲柄 hub | `cad/crank_hub.step`（使用者的 Shapr3D 匯出，一個腿的 `主體 125`） | e 做在零件裡（齒輪箱側凸台加長）；build 量每腿的 e 並與設計比對，不符就失敗；`rig.json` 的 `crank_hub` |
 | 頂板成對方位 | `rig.json` 的 `platform.pairs`（由 CAD 頂板量出） | 不寫死；`design/variant.py` 讀它 |
 | 齒輪箱 | `cad/full_gearbox.step`（使用者的設計圖） | 齒數、比、軸、軸承都由它量；`rig.json` 的 `gearbox` 與 `legs[i].drive` |
-| 伺服模型 | `web/assets/servo.json`（`npm run servo`，資料來自 `bench/results/`） | 生成物；`balance/servo.py` 和 `mech/servo_fit.py` 同一組方程，測試比對到 1e-9（原 JS `web/sim/servo.js` 的軌跡凍結比對） |
+| 伺服模型 | `web/assets/servo.json`（`npm run servo`，資料來自 `bench/results/`） | 生成物；`balance/servo.py` 和 `mech/servo_fit.py` 同一組方程，測試比對到 1e-9（原 JS `web/sim/servo.js` 的軌跡凍結比對）；JS 參考是在重擬合（9299a60）前的伺服上錄的，所以 JS 對照測試（servo 軌跡、mech、rigid、fullmodel、coverage）讀凍結的 `tests/fixtures/js/servo_frozen.json`（`tests/jsfixture.py` `frozen_servo`），不讀現行 `servo.json`；凍結對照被 skip 時（輸入變了、JS 已刪無法重錄）執行結尾會點名（`tests/conftest.py` `skip_stale`），`SP2_STRICT_SKIPS=1`（felix-test）判失敗 |
 | 密度、效率 | `twin/materials.json`（唯一讀取者 `twin/materials.py`，不載入 OCCT；`twin/mass.py`、`mech/model.py`（連帶 `balance/params.py`）都經它） | **假設值**（列印件填充 0.5）；要換成量測值見 `docs/mechanics.md` §6 |
 | 轉子慣量 J0 | `web/assets/servo.json` 的 `fixed.j0` = `mech/model.py` `ASSUMED.rotor_inertia`（測試核對相等） | 實測值，範圍 80–165 g·cm² |
 | 關節極限 | `web/assets/joint_limits.json`（`npm run limits`） | 生成物。`table` 只依腿部 CAD（`legSignature`）；`partners`（A、R3 的夥伴範圍，在 `CLEAR` 間隙下掃）還依頂板（零件、home、中心）、頂座鎖合位置與每個參與碰撞零件的 id、名稱、體積、形心、包圍盒（`partnerSignature`）。不符就拒用；設計變體不傳 catalog，夥伴對回到網格 |
@@ -238,8 +238,21 @@ agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所
 - 主題：頂部列的 Dark 切換深淺色；選到與系統相同時改回跟隨系統。全頁英文、只用一種字體 JetBrains Mono（圖表 canvas 的軸也是），CDN 釘版本。
 - 點零件（`pick.js`）：拖曳不算點擊、半透明／隱藏的零件點穿；卡片列出 catalog 名稱、id、體積，零件發光；Isolate 經由 Show 只留這個零件（Show all 還原）。
 
+## 主機的存取
+
+`host/server.py` 的每個請求（頁面檔案、`/api/`、`/runs/`、`/ws`）先過 `host/access.py` 的 middleware：Host 必須是這台的名字（`127.0.0.1`、`localhost`、`::1`、綁定的位址、或 allow-list 列的主機名；DNS rebinding 的頁面帶的是自己的名字）；有 Origin 時必須是本站或 allow-list 列的主機名（擋跨站 WebSocket 劫持）；連線來源 **loopback 一律放行**（本機預覽 `127.0.0.1:8710`、`tools/felix-serve.sh` 的 ssh 通道），綁定位址本身也放行（felix 從自己的 Tailscale IP 連：部署的 hello 檢查），其他位址只有 allow-list 列的才放行，其餘 403 並說原因。allow-list 是設定：環境變數 `SP2_ALLOW`（空白或逗號分隔：IP、CIDR、Tailscale 登入 `MaxChen228@github`、主機名），未設 = 只有本機。即時機器現在是 oscar 本機的 `twin`（綁 127.0.0.1：只有本機）；已退役的 felix plist（`tools/felix/com.stewart2.twin.plist`）列 oscar `100.79.106.79`。要從別的裝置（手機）連，綁 tailnet 位址並把它的 Tailscale IP 加進 `SP2_ALLOW`，或走下面的 `tailscale serve`。
+
+營運步驟（接實機前、要從別台連時做）：走 `tailscale serve`，不讓服務直接綁 tailnet 位址。服務綁 127.0.0.1（例：8730），主機上 `tailscale serve --bg --https=443 http://127.0.0.1:8730`，`SP2_ALLOW="<主機>.tail8c391d.ts.net MaxChen228@github"`，頁面為 `https://<主機>.tail8c391d.ts.net/control.html`（felix 的部署腳本若再啟用：plist 去掉 `100.118.39.104`、hello 檢查改連 `127.0.0.1:8730`）。tailscaled 轉發時設 `Tailscale-User-Login`（覆蓋客戶端自帶的）與 `X-Forwarded-For`；從 loopback 進來、帶轉發標頭的請求只依這兩者比對 allow-list（tagged 節點沒有 login，要列它的 IP）。
+
+一次一頁開機器（`host/lease.py`）：會動機器或改變整個 session 的命令，只收持有者的；沒人持有、持有者 5 s 沒送命令、或它關掉時，下一個送命令的頁面拿到。Stop、Release、Pause、script 的 Stop、擾動的 Stop all 每頁都能送（E-stop 永不因 lease 被拒）；`ranges`、投球 `preview` 只回答自己，也不需要 lease。被拒的頁面收到 refused，說誰持有、多久前。
+
+命令的佇列（`host/inbox.py`）：訊息上限 64 KiB（`MAX_MSG`）；Stop／Release 插到佇列最前面（下一個 chunk 之間，~4 ms），之前排著的駕駛命令（mode、stream、move、script、power）作廢並告知其頁面（排在 Stop 前的 Enable 不能在 Stop 後生效）；同一頁的 stream 目標與 ranges 只留最新的；最多 256 個命令等待，超過就丟並告知（主機落後）。
+
+停機（重啟、部署）：`on_shutdown` 以 GOING_AWAY 關掉每頁的 socket（頁面自動重連），`shutdown_timeout` 5 s，接著 cleanup 寫快照；plist 的 `ExitTimeOut` 60 s（launchd 預設 20 s 就 SIGKILL，以前頁面開著時每次重啟都冷開機）。
+
 ## 生成物與工具
 
 - `npm run build`（= `uv run python -m twin.build`）：約 70 s，**一律放背景跑**。
 - `npm test`：pytest（含載入整份 STEP 的整合測試，約 25 s；MJCF 測試需要先 build）+ `node --test tests/*.test.mjs`（頁面的 JS：kin、control、合批、視角方塊…；kin 測試需要先 build 出 `rig.json`）。JS 的動作空間、碰撞與設計研究已刪，它們對 parity 測試案例的回答凍結在 `tests/fixtures/js/`（`tests/jsfixture.py`）。
+  - 驅動 live session 的測試共用 `tests/session.py` 的 `drive(live, s)`（一次推 `clock.TICK` 一個 chunk，順序同 `host/clock.py` 的 `run`，`tests/test_harness.py` 釘住）；YAW 墜落後的機器由 conftest 的 `collapsed(out)` 從一次建好的快照還原（逐位元相同）；背景 session 用 `stopping(live)`（結尾停掉，模組結束時還有 `wall` 子行程就失敗）；`golf_offset_run` 共用一次錄製。控制頁／回放頁的 JS 測試用 `tests/fake_dom.mjs`；標 `todo` 的是審查（A39）已知、尚未修的頁面行為，修好後拿掉 `todo`。
 - 預覽：`.claude/launch.json` 的 `twin`（port 8710，`host/server.py`：靜態伺服 `web/`，送 `Cache-Control: no-cache`：沒有它，瀏覽器會沿用啟發式快取的舊 ES module；`/ws` 即時模擬機器與它的主機；`/runs/` 錄製的模擬）；手動跑則用 `npm run serve`。agent 頁 `/`，使用者頁 `/control.html`，回放頁 `/replay.html`。
