@@ -3,7 +3,7 @@
 # spot, c8g.8xlarge) and bootstraps it (tools/cloud-boot.sh), or finds the one
 # already up and says so. tools/cloud-run.sh sends its jobs there while it is up.
 # It terminates itself after --idle-min minutes with no ssh session open (default
-# 20: tools/cloud-idle.sh) and, whatever happens, after --max-min (default 240).
+# 5: tools/cloud-idle.sh) and, whatever happens, after --max-min (default 240).
 # `bash tools/cloud-up.sh --down` terminates it now. Prints the instance id and ip.
 #
 # Flags:  -t TYPE   instance type (default c8g.8xlarge)     --on-demand / --fallback  as in cloud-run.sh
@@ -12,7 +12,7 @@ set -eu
 main() {
   tool=cloud-up
   . "$(dirname "$0")/cloud-lib.sh"
-  type= od=0 fb=0 max=240 idle=20 down=0 dry=0
+  type= od=0 fb=0 max=240 idle=5 down=0 dry=0
   while [ $# -gt 0 ]; do case $1 in
     -t) type=${2:?}; shift 2 ;;
     --on-demand) od=1; shift ;;
@@ -34,13 +34,14 @@ main() {
   cloud_find_lane
   if [ $down -eq 1 ]; then
     [ -n "$lane_id" ] || { echo "$tool: no lane up"; exit 0; }
-    aws ec2 terminate-instances --instance-ids "$lane_id" >/dev/null && echo "$tool: terminated $lane_id"
+    aws ec2 terminate-instances --instance-ids "$lane_id" >/dev/null && { ledger_close "$lane_id"; cloud_state_clear; echo "$tool: terminated $lane_id"; }
     exit 0
   fi
-  if [ -n "$lane_id" ]; then echo "$tool: lane already up: $lane_id $lane_ip"; exit 0; fi
+  if [ -n "$lane_id" ]; then cloud_state_set "$lane_id" "$lane_ip" "$(iso_epoch "$lane_t")"; echo "$tool: lane already up: $lane_id $lane_ip"; exit 0; fi
   [ -f "$CLOUD_KEY_FILE" ] || { echo "$tool: no key $CLOUD_KEY_FILE" >&2; exit 1; }
   cloud_open_door
   cloud_start $mode "$type" lane "$max" "$idle" lane $fb || exit 1  # a failure terminates it (the trap)
+  cloud_state_set "$iid" "${box#*@}"  # tools/lane.sh finds the box here
   echo "$tool: lane up: $iid $box"
   iid=  # it stays
 }

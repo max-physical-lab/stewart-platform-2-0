@@ -16,7 +16,8 @@ LANE = ROOT / "tools" / "lane.sh"
 
 def env(tmp: Path, slots: int, gb: str | None = "0.5") -> dict:
     e = {k: v for k, v in os.environ.items() if not k.startswith("SP2_LANE")}
-    e |= {"SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_OLD": str(tmp / "old"),
+    e |= {"SP2_LOCAL": "1",  # these test the local lane, not the forward to the warm box
+          "SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_OLD": str(tmp / "old"),
           "SP2_LANE_LEGACY": str(tmp / "heavy.lock"), "SP2_LANE_SLOTS": str(slots)}
     return e | ({"SP2_LANE_GB": gb} if gb else {})
 
@@ -164,9 +165,9 @@ def test_the_jobs_exit_status(tmp_path, code, want):
 
 
 def test_memory_sets_the_slots(tmp_path):
-    """2·(RAM − 6 GB) half-GB slots, at least 2 (16 GB oscar: 20)."""
+    """2·(RAM − 6 GB) half-GB slots, at least 2, at most 8."""
     ram = int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True).stdout) // 2**30
-    want = max(2 * (ram - 6), 2)
+    want = min(max(2 * (ram - 6), 2), 8)  # at most 8 (4 GB): the local lane cannot starve the twin
     e = {k: v for k, v in env(tmp_path, 0).items() if k != "SP2_LANE_SLOTS"}
     r = subprocess.run(["sh", str(LANE), "99", "true"], env=e, capture_output=True, text=True)
     assert r.returncode == 2 and f"the lane has {want}" in r.stderr
