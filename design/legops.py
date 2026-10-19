@@ -127,7 +127,7 @@ def stretch(s0, body: str, delta: float):
             status[pid] = "stretched"
             Q, m = s.rest.get(pid, ID), s.meshes[pid]
             dl = Q[0].T @ d
-            s.meshes[pid] = Mesh(f32(m.V + np.where((x > cut)[:, None], dl, 0.0)), m.F)
+            s.meshes[pid] = Mesh(f32(m.V + np.where((x > cut)[:, None], dl, 0.0)), m.F, m.S)  # a stretch: its slack kept
 
         def state(b):
             st = [status.get(pid, "fixed") for pid in g["bodies"][b]]  # noqa: B023 (called within this iteration)

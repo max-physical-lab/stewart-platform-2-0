@@ -1,5 +1,6 @@
 """The signature of the motion space the built assets define now (space/space.py space_signature), from
-their JSON alone (rig.json, catalog.json, joint_limits.json: ~10 ms, no mesh loaded), so that whoever
+their JSON and collision.npz's stored key (rig.json, catalog.json, joint_limits.json; the key through
+space/limits.py slacked: ~10 ms, no mesh loaded), so that whoever
 runs on a motion_space.json can tell it from the assets it was computed for: twin/constrain.py before it
 writes it into the model, balance/plant.py before it runs on it, the cap certifiers before they start."""
 
@@ -13,7 +14,7 @@ from .error import ERR
 from .scene import ASSETS
 from .space import space_signature
 
-INPUTS = ("rig.json", "catalog.json", "joint_limits.json")
+INPUTS = ("rig.json", "catalog.json", "joint_limits.json", "collision.npz")  # the last: its key (mesh_key)
 _cache: dict = {}
 
 
@@ -28,6 +29,6 @@ def assets_signature(assets: Path = ASSETS) -> str:
     key = Path(assets).resolve()
     hit = _cache.get(key)
     if hit is None or hit[0] != stamp:
-        rig, catalog, limits = (json.loads(f.read_text()) for f in files)
+        rig, catalog, limits = (json.loads(f.read_text()) for f in files[:3])
         hit = _cache[key] = (stamp, space_signature(rig, catalog, limits, CLEAR, dict(ERR)))
     return hit[1]

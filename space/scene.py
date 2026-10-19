@@ -36,6 +36,7 @@ class Scene:
     catalog: dict
     rig: dict
     rest: dict | None = None  # part id -> (R 3×3, t 3): a rigid move of its mesh into CAD (design variants)
+    render: bool = False  # the page's meshes (chords up to 0.112 mm, no slack recorded): decided only at SLACK 0
 
 
 def _accessor(gltf: dict, binary: memoryview, k: int) -> np.ndarray:
@@ -146,7 +147,7 @@ def read_scene(assets: Path = ASSETS, meshes: str | None = None) -> Scene:
             raise ValueError(f"collision.npz lacks {len(missing)} colliding parts ({sorted(missing)[:3]}…): "
                              "npm run build")
         parts.update(held)
-    return Scene(parts, catalog, read("rig.json"))
+    return Scene(parts, catalog, read("rig.json"), render=meshes == "render")
 
 
 def load_scene(assets: Path = ASSETS, meshes: str | None = None) -> Scene:
@@ -154,7 +155,7 @@ def load_scene(assets: Path = ASSETS, meshes: str | None = None) -> Scene:
     return _load(assets, meshes or MESHES)
 
 
-_load = lru_cache(maxsize=2)(read_scene)
+_load = lru_cache(maxsize=4)(read_scene)  # collision and render, per assets
 
 
 def clear() -> None:
