@@ -4,13 +4,15 @@ its twelve extremes (±e along x y z, ±e/ρ about them; + then −), then the
 fifteen two-axis mixes (axes PA, PB at MIX each, on the ball's boundary) —
 gives its slopes and its whole curvature, so its change over the ball is
 bounded to second order (curve), and past it (rest) by how fast its
-source's series shrinks (ratio: its leg's joints). The first-order bound
+sources' series shrink (ratio: the joints it is read through, space/error.py
+ratios). The first-order bound
 (slopes from the extremes alone) missed where joints swing degrees within
 the error: a point's arc leaves its tangent by r·φ²/2, between the axes;
 the second order alone, near a singularity (the crank and the rod in line,
 the gimbal's Rr and R3 in line), where a joint swings 10–40° within 1.5 mm:
-there the series barely shrinks (KAPPA: calibrated on 169k sampled joint
-swings, 4693 poses along the 39 tasks).
+there the series barely shrinks (FORM, FORM_REACH: calibrated by
+space/calibrate.py on the ball sampled along two spaces' certified paths
+and 1.5× past their ends, 8866 poses).
 """
 
 from __future__ import annotations
@@ -31,7 +33,8 @@ PA = np.array([a for a in range(6) for b in range(a + 1, 6)])  # the mixes' axes
 PB = np.array([b for a in range(6) for b in range(a + 1, 6)])
 MIX = np.array([2 ** -0.5 if (a < 3) == (b < 3) else 0.5 for a, b in zip(PA, PB)])  # on the ball's boundary
 NS = 13 + len(PA)
-KAPPA = 2.0  # past the quadratic (rest): 3× the least that covers every joint's swing sampled on the 39 tasks' balls
+FORM = (4.2, 7.2)  # rest's (kappa, lam): 3× every sampled excess of a joint's swing, a body's corner, a pair's (4.19, 7.17)
+FORM_REACH = (2.4, 5.8)  # the same for the reach residuals (2.34, 5.77; smooth in their sources: no joint solved from them)
 FLOOR = 1e-9  # a curvature share below this is rounding (rad, mm)
 W = np.vstack([np.zeros(6), np.eye(6), -np.eye(6), np.zeros((len(PA), 6))])  # each state's place in the ball
 W[13 + np.arange(len(PA)), PA] = W[13 + np.arange(len(PA)), PB] = MIX  # (units of e and e/ρ)
@@ -66,18 +69,22 @@ def ratio(lin, quad):
 
 
 @njit(inline="always")
-def rest(lin, quad, r):
-    """All but the slope of a quantity's change over the ball whose source
-    (its leg's joints: space/error.py slack) shrinks by r per order: its
-    curvature's share quad, then the terms past it — at least a geometric
-    series from the third, (lin·r/2 + quad)·r/(1 − r) (the slope carried
-    through the source's curvature, and the quantity's own), and the fitted
-    form 2·KAPPA·r times that where it is larger (r > 1/(2·KAPPA): the
-    joints' sampled third order outgrows the geometric one near a
-    singularity); r ≥ 1 (a singularity within the ball) -> inf."""
+def rest(lin, quad, r, form):
+    """All but the slope of a quantity's change over the ball whose sources
+    (the joints it is read through: space/error.py ratios) shrink by r per
+    order: its curvature's share quad, then the terms past it — at least a
+    geometric series from the third, G = (lin·r/2 + quad)·r/(1 − r) (the
+    slope carried through the sources' curvature, and the quantity's own),
+    times the fitted tent min(2·kappa·r, lam·(1 − r)) where it is larger
+    (form = (kappa, lam)). The sampled excess past G peaks near r = 1/2: a
+    √-type source (the crank's acos near its dead center, a PK2 near its
+    discriminant's root) shrinks at twice its estimate, so its root enters
+    the ball (the IK leaves it) as r reaches 1/2; past it only sources whose
+    estimate holds, which G alone covers with room (at r 0.8 a sample uses
+    13% of it). r ≥ 1 (a singularity within the ball) -> inf."""
     if r >= 1:
         return math.inf
-    return quad + (lin * r / 2 + quad) * r / (1 - r) * max(1.0, 2 * KAPPA * r)
+    return quad + (lin * r / 2 + quad) * r / (1 - r) * max(1.0, min(2 * form[0] * r, form[1] * (1 - r)))
 
 
 @njit(inline="always")
@@ -109,17 +116,25 @@ def curve(x, g, h):
 
 
 @njit(inline="always")
-def fall(x, g, h, r):
+def fall(x, g, h, r, form):
     """curve, past second order at r -> (slope, rest): over the whole ball the
     quantity differs from x[0] by at most their sum."""
     lin, quad = curve(x, g, h)
-    return lin, rest(lin, quad, r)
+    return lin, rest(lin, quad, r, form)
 
 
 @njit()
 def fall3(f, g, h, r):
     """fall for a 3-vector's values f (NS×3) -> (σ of its slopes over the
     translation half, over the rotation half, the rest); g, h scratch 6×3."""
+    a, b, quad = curve3(f, g, h)
+    return a, b, rest(max(a, b), quad, r, FORM)
+
+
+@njit()
+def curve3(f, g, h):
+    """curve for a 3-vector's values f (NS×3) -> (σ of its slopes over the
+    translation half, over the rotation half, its curvature's share)."""
     huu, hvv, huv = 0.0, 0.0, 0.0
     for a in range(6):
         for k in range(3):
@@ -138,8 +153,7 @@ def fall3(f, g, h, r):
                 hvv += 2 * c * c
             else:
                 huv += c * c
-    a, b = sigma(g, 0), sigma(g, 3)
-    return a, b, rest(max(a, b), math.sqrt(max(huu, hvv, huv)) / 2, r)
+    return sigma(g, 0), sigma(g, 3), math.sqrt(max(huu, hvv, huv)) / 2
 
 
 @njit()
@@ -154,13 +168,13 @@ def curves(X, out):
 
 
 @njit()
-def falls(X, r, out):
+def falls(X, r, form, out):
     """fall's sum per column of X (NS×M) at ratios r (M) -> out M (filled)."""
     g, h, x = np.empty(6), np.empty(6), np.empty(NS)
     for j in range(X.shape[1]):
         for s in range(NS):
             x[s] = X[s, j]
-        a, b = fall(x, g, h, r[j])
+        a, b = fall(x, g, h, r[j], form)
         out[j] = a + b
 
 
@@ -204,7 +218,7 @@ def fall_cap(m, tau, c, rad, r, x, v0, v1, n0, n1):
     for q in range(5):
         n0[q] = math.sqrt(n0[q]) + math.sqrt(n1[q]) * rad
     lin = max(n0[0], n0[1])
-    cap = lin + rest(lin, max(n0[2], n0[3], n0[4]) / 2, r)
+    cap = lin + rest(lin, max(n0[2], n0[3], n0[4]) / 2, r, FORM)
     if not cap < math.inf:
         return cap
     # Past rounding: a computed fall errs by some ulps of the heights (|x| ≤ X over the box), which
@@ -212,5 +226,5 @@ def fall_cap(m, tau, c, rad, r, x, v0, v1, n0, n1):
     X = 0.0
     for s in range(NS):
         X = max(X, abs(c[0] * m[s, 0] + c[1] * m[s, 1] + c[2] * m[s, 2] + tau[s]))
-    F = 2 + (1 + r) * r / (1 - r) * max(1.0, 2 * KAPPA * r)
+    F = 2 + (1 + r) * r / (1 - r) * max(1.0, 2 * FORM[0] * r)  # ≥ the tent
     return cap * (1 + 1e-9) + 1e-9 + 1024 * 2.220446049250313e-16 * (X + rad) * F

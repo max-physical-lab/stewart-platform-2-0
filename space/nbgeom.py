@@ -13,7 +13,7 @@ import math
 import numpy as np
 
 from .ik import njit
-from .nbfall import NS, _dot, fall, fall3, fall_cap
+from .nbfall import FORM, NS, _dot, fall, fall3, fall_cap
 
 PRUNE = 24  # points: from this many, lowest() caps their fall first and skips the high ones
 
@@ -179,7 +179,7 @@ def lowest(V, lo, hi, axis, R, t, rr):
             continue
         for s in range(NS):
             x[s] = V[j, 0] * m[s, 0] + V[j, 1] * m[s, 1] + V[j, 2] * m[s, 2] + tau[s]
-        a, b = fall(x, g, h, rr)
+        a, b = fall(x, g, h, rr, FORM)
         low = min(low, x[0] - a - b)
     return here, low
 

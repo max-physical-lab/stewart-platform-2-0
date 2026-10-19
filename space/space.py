@@ -44,7 +44,7 @@ SCAN = 4.0  # mm: a slice's first mesh pass (finds what stops it; a thinner viol
 
 
 FAST = "fast"  # meshes=FAST: the bounds alone (space/probe.py)
-SEARCH = 6  # changes to what the search finds from the same inputs (bump it with any such change: CLAUDE.md)
+SEARCH = 7  # changes to what the search finds from the same inputs (bump it with any such change: CLAUDE.md)
 
 
 def space_signature(rig, catalog, limits_file, margin: float = CLEAR, err=None) -> str:
@@ -98,7 +98,7 @@ class Space:
                 and np.array_equal(s[0][1], now[1]) and np.array_equal(s[0][0], now[0]))
 
     def _probe(self, k, meshes=True):
-        err = {"dq": k["dq"], "ball": k["ball"], "ratio": k["ratio"]} if k.get("dq") is not None else None
+        err = {n: k[n] for n in ("dq", "ball", "ratio", "rigid")} if k.get("dq") is not None else None
         return self.prober.probe(k["st"], self.margin, self.limits, err, fast=meshes == FAST)
 
     def check(self, P, pose, meshes: bool = True) -> dict:
