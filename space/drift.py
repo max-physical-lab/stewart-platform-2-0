@@ -198,7 +198,15 @@ class Drift:
 
     def least_later(self, i, k, base: float):
         """The trees' bound over all their leaf pairs (nbtree.need) for this ball, computed when called
-        (the placements kept): only a stop that is reported needs it."""
+        (the placements kept): only a stop that is reported needs it. On the certificates' trees (a
+        collision mesh lies within eps of its certificate: their bound less both eps bounds the meshes',
+        ~25× cheaper than the collision trees at 0.01 mm), the collision trees where those find none."""
         R, t = (a.copy() for a in self.rel(i, k))
-        T, ka, ib, rr, nk = self.T, self.T[7][k], self.T[7][i], self._rr(i, k), int(self.nodes[k])
-        return lambda: nbtree.need(*T[:7], ka, ib, R, t, float(base), rr, nk)
+        rr, e = self._rr(i, k), float(self.eps[i] + self.eps[k])
+
+        def low():
+            c = nbtree.need(*self.cT[:7], self.cT[7][k], self.cT[7][i], R, t, float(base) + e, rr, int(self.cnodes[k]))
+            if np.isfinite(c):
+                return c - e
+            return nbtree.need(*self.T[:7], self.T[7][k], self.T[7][i], R, t, float(base), rr, int(self.nodes[k]))
+        return low
