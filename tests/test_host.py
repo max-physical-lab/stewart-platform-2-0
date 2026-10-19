@@ -72,3 +72,25 @@ def test_rates_come_from_each_drives_own_reads():
     r = r.update(Status(np.array([0.01, 0.005]), np.array([0.1, -0.05])))
     assert r.qd == pytest.approx([10.0, -10.0])  # drive 0 kept its rate; drive 1 from its own interval
     assert r.at(0.02) == pytest.approx([0.2, -0.2])
+
+
+def test_a_held_pose_is_solved_once_and_every_change_is_solved_again(rig_json, monkeypatch):
+    host = Host(rig_json)
+    m = SimMachine(Plant(None))
+    calls = []
+    reach = host.ik.reach
+    monkeypatch.setattr(host.ik, "reach", lambda pose, prev=None, branch=None: calls.append(pose.copy()) or reach(pose, prev, branch))
+    host.mode = Hold([0, 0, 10, 0, 0, 0])
+    qs = [host.tick(k * 1e-3, m.status()) for k in range(4)]
+    assert len(calls) == 1 and all(np.array_equal(q, qs[0]) for q in qs)
+    assert len({id(q) for q in qs}) == 4  # each tick's angles are its own array: a caller may keep them
+    assert np.array_equal(qs[0], CrankIK(rig_json).solve(np.array([0, 0, 10, 0, 0, 0.0]), np.zeros(6)))
+    host.mode = Hold([0, 0, 11, 0, 0, 0])
+    q = host.tick(5e-3, m.status())
+    assert len(calls) == 2 and not np.array_equal(q, qs[0])
+    host.mode = Hold([0, 0, 200, 0, 0, 0])  # out of reach: refused every tick, never cached
+    for k in range(3):
+        assert np.array_equal(host.tick(6e-3 + k * 1e-3, m.status()), q) and host.unreachable
+    assert len(calls) == 5
+    host.mode = Hold([0, 0, 11, 0, 0, 0])  # back to the held pose: solved again (the unreachable try dropped the cache)
+    assert np.array_equal(host.tick(1e-2, m.status()), q) and not host.unreachable and len(calls) == 6

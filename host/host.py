@@ -92,6 +92,7 @@ class Host:
         self.ik, self.rate, self.belief_kind = CrankIK(rig), rate, belief
         self.center = self.ik.center
         self.q = self.ik.solve(ZERO, np.zeros(self.ik.n))
+        self._solved: tuple[bytes, np.ndarray, np.ndarray] | None = None  # (pose, its crank angles, ok): the last IK with every leg closed
         self.setpoint = ZERO.copy()
         self.unreachable = self.blocked = False
         self.gate = gate  # (from pose, to pose) -> bool: the step is safe; None: no check
@@ -127,12 +128,22 @@ class Host:
                 self.resynced += 1
             return self._keep(t)
         pose = np.asarray(self.mode.pose(t, self), float)
-        q, ok = self.ik.reach(pose, self.q)
+        q, ok = self._reach(pose)
         self.unreachable = not ok.all()
         self.blocked = not self.unreachable and self.gate is not None and not self.gate(self.setpoint, pose)
         if not (self.unreachable or self.blocked):
             self.q, self.setpoint = q, pose.copy()
         return self._keep(t)
+
+    def _reach(self, pose: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """ik.reach(pose, self.q), a held pose solved once: with every leg closed the angles are the pose's alone
+        (the last angles are only a stuck leg's fallback), so the last such solve answers the same bits again."""
+        key = pose.tobytes()
+        if self._solved is not None and self._solved[0] == key:
+            return self._solved[1].copy(), self._solved[2]
+        q, ok = self.ik.reach(pose, self.q)
+        self._solved = (key, q.copy(), ok) if ok.all() else None
+        return q, ok
 
     def _keep(self, t: float) -> np.ndarray:
         self.ticks.append((t, self.setpoint))
