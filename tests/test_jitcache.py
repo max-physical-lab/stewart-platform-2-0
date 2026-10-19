@@ -1,8 +1,16 @@
 """numba's cache keyed to a module's whole import closure (source/jitcache.py):
-a change to a module a kernel inlines drops the cached kernels (11e5002 changed
-only nbfall and nbgeom, and the trees kept the old code)."""
+an edit to a module a kernel inlines is compiled anew, even with the owner
+file unchanged (11e5002 changed only nbfall and nbgeom, and the trees kept
+the old code), and an unchanged tree still loads from the cache."""
 
-from source import closure, jitcache
+import ast
+import subprocess
+import sys
+import textwrap
+
+from source import closure
+
+ROOT = closure.ROOT
 
 
 def test_trees_closure_reaches_what_they_inline():
@@ -11,33 +19,71 @@ def test_trees_closure_reaches_what_they_inline():
     assert {"space/nbtree.py", "space/nbgeom.py"} <= closure.imports(["space/nbprobe.py"])
 
 
-def test_every_cached_kernel_module_is_fresh_keyed():
-    """Every module whose kernels numba caches calls fresh(__file__)."""
-    root = closure.ROOT
-    for pkg in ("space", "balance"):
-        for f in sorted((root / pkg).glob("*.py")):
-            s = f.read_text()
-            if "cache=True" in s or "from .ik import njit" in s or "@njit" in s:
-                assert "fresh(__file__)" in s, f"{f.relative_to(root)}: compiled kernels without fresh(__file__)"
+def _cached_module(tree) -> bool:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.keyword) and node.arg == "cache" and getattr(node.value, "value", None) is True:
+            return True
+    return any(isinstance(n, ast.ImportFrom) and n.module == "ik" and any(a.name == "njit" for a in n.names)
+               for n in tree.body)  # space/'s njit: cache=True (space/ik.py)
 
 
-def test_a_dependency_change_drops_the_owner_cache(tmp_path, monkeypatch):
+def test_every_cached_kernel_module_calls_fresh_before_its_first_kernel():
+    files = subprocess.run(["git", "ls-files", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+    checked = 0
+    for f in files:
+        if f.startswith(("tests/", "source/")):
+            continue
+        tree = ast.parse((ROOT / f).read_text())
+        if not _cached_module(tree):
+            continue
+        calls = [i for i, n in enumerate(tree.body) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Call)
+                 and getattr(n.value.func, "id", None) == "fresh"
+                 and [getattr(a, "id", None) for a in n.value.args] == ["__file__"]]
+        defs = [i for i, n in enumerate(tree.body) if isinstance(n, ast.FunctionDef) and n.decorator_list]
+        assert calls, f"{f}: cached kernels without a module-level fresh(__file__)"
+        assert not defs or calls[0] < defs[0], f"{f}: fresh(__file__) after its first decorated def"
+        checked += 1
+    assert checked >= 18
+
+
+RUN = textwrap.dedent("""
+    import sys
+    from pathlib import Path
+    from source import closure
+    closure.ROOT = Path(sys.argv[1])  # the scratch tree is the repo here
+    from source import jitcache
+    jitcache.ROOT = closure.ROOT
+    sys.path.insert(0, sys.argv[1])
+    from pkg import own
+    print(own.f(), own.f.stats.cache_hits.get(own.f.signatures[0], 0) if own.f.signatures else 0)
+""")
+
+
+def _run(tmp):
+    out = subprocess.run([sys.executable, "-c", RUN, str(tmp)], cwd=ROOT, capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    value, hits = out.stdout.split()
+    return int(value), int(hits)
+
+
+def test_an_inlined_dependency_two_deep_is_compiled_anew(tmp_path):
     pkg = tmp_path / "pkg"
-    (pkg / "__pycache__").mkdir(parents=True)
+    pkg.mkdir()
     (pkg / "__init__.py").write_text("")
-    (pkg / "dep.py").write_text("K = 1\n")
-    (pkg / "own.py").write_text("from .dep import K\n")
-    monkeypatch.setattr(closure, "ROOT", tmp_path)
-    monkeypatch.setattr(jitcache, "ROOT", tmp_path)
-    closure._direct.cache_clear()
-    cached = pkg / "__pycache__" / "own.f-1.py313.nbi"
-    try:
-        jitcache.fresh(str(pkg / "own.py"))
-        cached.write_text("x")
-        jitcache.fresh(str(pkg / "own.py"))
-        assert cached.exists(), "unchanged sources: the cache kept"
-        (pkg / "dep.py").write_text("K = 2\n")
-        jitcache.fresh(str(pkg / "own.py"))
-        assert not cached.exists(), "a dependency changed: the owner's cache dropped"
-    finally:
-        closure._direct.cache_clear()
+    (pkg / "deep.py").write_text("K = 1\n")
+    (pkg / "dep.py").write_text("from .deep import K\nJ = K * 10\n")
+    (pkg / "own.py").write_text(textwrap.dedent("""
+        from numba import njit
+        from source.jitcache import fresh
+        from .dep import J
+        fresh(__file__)
+
+        @njit(cache=True)
+        def f():
+            return J
+    """))
+    assert _run(tmp_path) == (10, 0)  # compiled, stored
+    assert _run(tmp_path) == (10, 1)  # unchanged tree: from the cache
+    (pkg / "deep.py").write_text("K = 2\n")  # the owner and its direct import untouched
+    assert _run(tmp_path) == (20, 0)  # compiled anew: the old kernel's stamp is not this tree's
+    assert _run(tmp_path) == (20, 1)
