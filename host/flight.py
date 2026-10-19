@@ -60,6 +60,13 @@ class FlightSpec:
     lost: float = 0.25  # s without a sighting: forgotten
 
 
+def _transition(q: float, h: float) -> tuple:
+    """A substep h's state transition F and process noise blocks (white acceleration, PSD q)."""
+    F = np.eye(6)
+    F[:3, 3:] = h * np.eye(3)
+    return F, q * h ** 3 / 3 * np.eye(3), q * h ** 2 / 2 * np.eye(3), q * h * np.eye(3)
+
+
 class Flight:
     def __init__(self, cam: Camera, ball: Ball, surface: Surface, spec: FlightSpec = FlightSpec()):
         self.cam, self.ball, self.surface, self.spec = cam, ball, surface, spec
@@ -67,6 +74,7 @@ class Flight:
         self.c = drag_c(ball) * 1e-3  # 1/mm
         self.e = ball.restitution if spec.e is None else spec.e
         self.resets = -1
+        self._sub = _transition(spec.accel ** 2, SUB)  # a full substep's (built per substep: 20 % of a frame)
         self.reset()
 
     def reset(self) -> None:
@@ -93,13 +101,12 @@ class Flight:
             p = p + h * v + h * h / 6 * (k1 + k2 + k3)
             v = v + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
             if cov:
-                F = np.eye(6)
-                F[:3, 3:] = h * np.eye(3)
+                F, Qpp, Qpv, Qvv = self._sub if h == SUB else _transition(q, h)
                 P = F @ P @ F.T
-                P[:3, :3] += q * h ** 3 / 3 * np.eye(3)
-                P[:3, 3:] += q * h ** 2 / 2 * np.eye(3)
-                P[3:, :3] += q * h ** 2 / 2 * np.eye(3)
-                P[3:, 3:] += q * h * np.eye(3)
+                P[:3, :3] += Qpp
+                P[:3, 3:] += Qpv
+                P[3:, :3] += Qpv
+                P[3:, 3:] += Qvv
             t0 += h
             zs, vs = self.surface(t0)
             if landed:  # on the plate: its height and vertical speed are the surface's
