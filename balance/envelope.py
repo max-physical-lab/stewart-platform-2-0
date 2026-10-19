@@ -182,7 +182,7 @@ def main() -> None:
     signature, home = _space_of(data)
     pivots = {}
     for name in BALLS:
-        c = pivot(Plant(name))
+        c = pivot(Plant(name, surveyed=False))  # before balance/contacts.py (the step after this one) surveys the model
         if c[0] or c[1]:
             raise ValueError(f"{name}: pivot {c} off the plate's axis")  # home.balance records its height only
         pivots[name] = c

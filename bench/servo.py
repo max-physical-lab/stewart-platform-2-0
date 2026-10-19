@@ -58,6 +58,14 @@ class Servo:
         r = self.query(0x31)
         return signed(r[1:7]) if r and len(r) == 8 else None
 
+    def require_pos(self) -> int:
+        """0x31, or ConnectionError when every try went unanswered: for arithmetic on it (a dropped
+        reply must stop the run with a name, not a TypeError in the middle of it)."""
+        p = self.pos()
+        if p is None:
+            raise ConnectionError(f"servo {self.id}: no reply to 0x31 in 3 tries")
+        return p
+
     def raw35(self) -> int | None:
         r = self.query(0x35)
         return signed(r[1:7]) if r and len(r) == 8 else None

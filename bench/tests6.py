@@ -16,7 +16,7 @@ def service(s: Servo, reps: int = 12):
     kinds = {"other_id": (4, other.frame(0x31)),
              "own_silent": (s.id, s.frame(0xF6, 0, 0, 240)),  # 靜止中的 F6 停止：無害、無回覆
              "own_reply": (s.id, s.frame(0x30))}
-    cap = s.br.capture()
+    s.br.capture()  # the frames go to br.cap until end_capture
     for kind, (cid, fr) in kinds.items():
         for k in (0, 1, 2, 4, 6):
             for _ in range(reps):
@@ -158,7 +158,7 @@ def reach_stuck(s: Servo, thresholds=(200, 65535)):
             s.send(0x8C, 1, 1, label="rs:8C:on")
             for thr in thresholds:
                 _set_95(s, thr)
-                p0 = s.pos()
+                p0 = s.require_pos()
                 _f5(s.br, s.id, p0 + AXIS_PER_REV // 4, 300, 240, f"rs:{thr}:F5")
                 end = time.time() + 1.0
                 while time.time() < end:
@@ -179,7 +179,7 @@ def autoreport_load(s: Servo, n: int = 150, burst: int = 6):
     """匯流排忙時自動回報會不會和查詢撞幀：每次先背靠背送 burst 幀給不存在的 ID 4（佔住匯流排），
     緊接 0x32 查詢。對照組：自動回報關閉。數 bus error 告警。"""
     other = Servo(s.br, 4).frame(0x31)
-    cap = s.br.capture()
+    s.br.capture()  # the frames go to br.cap until end_capture
     try:
         for per in (0, 1):
             s.send(0x01, 0x31, 0, per, label=f"al:{per}:set")
@@ -230,10 +230,10 @@ def rebase(s: Servo, lag_s: float = 0.5, rpm: int = 60):
                 time.sleep(0.2)
             e_clr = s.err()
             s.set_current(RUN_MA)
-            p1 = s.pos()
+            p1 = s.require_pos()
             _f5(s.br, s.id, p1, 300, 240, f"rb:{how}:F5_to_p1")
             time.sleep(1.0)
-            p2 = s.pos()
+            p2 = s.require_pos()
             out.setdefault(how, []).append(dict(err39_lag=e_lag, err39_cleared=e_clr, p1=p1, p2=p2,
                                                 moved_deg=(p2 - p1) / AXIS_PER_REV * 360))
     return r.cap, {"results": out, "lag_s": lag_s, "rpm": rpm}

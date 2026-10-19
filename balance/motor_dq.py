@@ -45,6 +45,12 @@ I_MAX = 3.0  # A, the bench's (and the machine's) current setting
 ID_GRID = 801  # field-weakening search over i_d ∈ [−I, 0]
 
 
+def datasheet() -> dict:
+    """The motor constants the dq model runs on, as mech/servo_fit.py records them in servo.json
+    (dq.datasheet) and balance/servo.py load() checks them against: a fit made on other ones is stale."""
+    return {"R": R, "L": L, "kt": KT_DATASHEET, "poles": POLES, "i_max": I_MAX, "j_rotor": J_ROTOR}
+
+
 def kt_bench(fixed: dict) -> float:
     """N·m/A from the bench's low-speed torque at BENCH_MA (every load agrees to 0.6 %)."""
     tau = [v for k, v in fixed["evidence"]["tau_by_point"].items() if k.endswith(f" {BENCH_MA} mA")]
@@ -74,7 +80,10 @@ def torque(omega, vdc: float, kt: float, braking: bool = False, i_max: float = I
     return np.minimum(kt * q.max(axis=1), tau_cap)
 
 
-def implied_vdc(points: list[dict], tau_cap: float, kt: float, grid=np.arange(6.0, 48.01, 0.05)) -> dict:
+VDC_GRID = np.arange(6.0, 48.01, 0.05)
+
+
+def implied_vdc(points: list[dict], tau_cap: float, kt: float, grid=VDC_GRID) -> dict:
     """Vdc fitting the accelerating points (relative RMS), and the braking
     points it predicts. points: {kind up|down, rpm, tau} (servo_bench.speed_torque)."""
     up = [p for p in points if p["kind"] == "up"]
