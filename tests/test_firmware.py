@@ -5,6 +5,7 @@ stops, enable, release, E-stop, a stall trip and its clear, a silent host."""
 import numpy as np
 import pytest
 
+from balance import fwread
 from balance.plant import Plant
 from host import report
 from host.firmware import Calibration
@@ -171,10 +172,13 @@ def _clocked():
 
 
 def _wiretap(fw):
-    """Every frame each bus carries: (t queued, data bytes)."""
+    """Every frame each bus carries: (t queued, data bytes). A read as data (balance/fwread.py: its reply
+    queued by the plant's kernel) logs its request and the answer its register gets."""
     seen = [[] for _ in fw.bus]
     for b, log in zip(fw.bus, seen):
         b.send = lambda t, n, fn, send=b.send, log=log: (log.append((t, n)), send(t, n, fn))[1]
+        b.send_kind = lambda t, n, kind, leg, k, p1, p2, sk=b.send_kind, log=log: (
+            log.extend([(t, n), (t, fwread.ANSWER[int(p2)])]), sk(t, n, kind, leg, k, p1, p2))[1]
     return seen
 
 

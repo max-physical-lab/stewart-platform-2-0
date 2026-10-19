@@ -1,0 +1,104 @@
+"""One return on the simulated machine: the host (host/returner.py) alone sees the ball.
+
+As catching/trial.py: a fresh plant whose ball is `truth` (the host plans with the nominal one and the
+fitted law, returning/law.json), the hidden level error, the camera (latency, noise), the host at 800 Hz
+in Return mode, all on the plant's clock, built as the live session builds it (catching/stroke.py
+live_machine: drawn drive and G474 clocks, the F5 speed field at the host cap, USB). The machine rises
+to the wait pose, WARMUP s later the pitcher (host/pitch.py: the live Pitcher's own solver) throws.
+
+Metrics (mm, s; from the release on):
+- struck: the plate touched the ball (contacts: how many separate contacts), planned: a strike was in force;
+- landing: where it came down through the target's height after its last contact with the plate
+  (truth, interpolated between plant steps), err (horizontal, from the target), sigma_L (the plan's own
+  prediction), err_xy;
+- plans, failed, jumps, binding (the planner's limit for a failed plan), plan_ms_max, tick_us_p99;
+- follow_err_deg (largest drive following error, motor), over23_ms, tripped, load_max (1 = ceiling).
+
+    run({"aim": [0, 0], "height": 600, "azimuth": 0, "distance": 1500, "apex": 900}, target, "golf")
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from balance.ball import BALLS, Ball
+from balance.plant import Plant
+from balance.sensor import CameraSpec
+from catching.stroke import Log, sensed
+from host.flight import FlightSpec
+from host.pitch import release
+from host.returner import SPEC, Return, ReturnSpec
+from host.runner import Runner
+
+WARMUP = 0.2  # s at the wait pose before the throw
+DURATION = 3.0  # s after it at most
+MM = 1e-3
+
+
+def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = CameraSpec(),
+          spec: ReturnSpec = SPEC, flight: FlightSpec = FlightSpec(), seed: int = 0, level=(0.0, 0.0),
+          target=None) -> tuple[Plant, Runner, Return]:
+    nominal = BALLS[ball]
+    p, sim, host, sensor, link = sensed(truth or nominal, camera, seed, level)
+    ret = Return(nominal, sensor.cam, target, spec, flight)
+    host.mode = ret
+    return p, Runner(host, sim, sensor, link=link()), ret
+
+
+def run(case: dict, target, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = CameraSpec(),
+        spec: ReturnSpec = SPEC, seed: int = 0, level=(0.0, 0.0), duration: float = DURATION,
+        poses: bool = False) -> tuple[dict, dict]:
+    """`poses`: the plate's true pose every 1 ms in the log too ("poses", returning/audit.py walks them)."""
+    target = np.asarray(target, float)
+    p, runner, ret = setup(ball, truth, camera, spec, FlightSpec(), seed, level, target)
+    runner.advance(p.t + spec.rise + WARMUP)
+    rel, _ = release(p, case)
+    t0 = p.t
+    p.release_ball(rel.p, rel.v, rel.spin)
+    p.take_load()
+    ret.stats["tick_s"].clear()
+    log = Log(p)
+    pos, ts, plate = [], [], []
+    while p.t < t0 + duration:
+        runner.step()
+        log.take()
+        if poses and len(ts) % 10 == 0:
+            plate.append(p.pose())
+        w = p.ball_state()["world"]
+        pos.append(w)
+        ts.append(p.t)
+        if w[2] < p.table / MM + p.ball.radius / MM + 1 or (len(log.rows) > 50 and w[2] < target[2] - 400):
+            break
+    return metrics(np.array(ts), np.array(pos), log, ret, target, t0), {"t": np.array(ts), "pos": np.array(pos),
+                                                                       "log": log.array(), "poses": np.array(plate),
+                                                                       "strike": ret.past[-1] if ret.past else ret.strike}
+
+
+def metrics(t, pos, log: Log, ret: Return, target, t0) -> dict:
+    L = log.array()
+    f = L[:, 4]
+    on = np.flatnonzero((f[1:] > 0) & (f[:-1] == 0)) + 1
+    st = ret.past[-1] if ret.past else ret.strike
+    load = np.array(log.load)
+    out = {"struck": bool(on.size), "contacts": int(on.size), "planned": st is not None,
+           "plans": ret.stats["plans"], "failed": ret.stats["failed"], "jumps": ret.stats["jumps"],
+           "binding": dict(ret.stats["binding"]),
+           "plan_ms_max": 1e3 * max(ret.stats["plan_s"], default=0.0),
+           "tick_us_p99": 1e6 * float(np.percentile(ret.stats["tick_s"], 99)) if ret.stats["tick_s"] else None,
+           "follow_err_deg": float(np.degrees(log.err)), "over23_ms": 1e3 * log.over, "tripped": log.tripped,
+           "load_max": float(load.max()) if load.size else None, "landing": None, "err": None}
+    if st is not None:
+        out.update({"sigma_L": st.sigma_L, "theta": st.theta, "phi": st.phi, "u": st.u, "tf": st.tf, "t_c": st.t_c - t0,
+                    "use": st.use})
+    if not on.size:
+        return out
+    last = np.flatnonzero(f > 0)[-1]
+    z = pos[:, 2]
+    k = np.flatnonzero((z[1:] < target[2]) & (z[:-1] >= target[2]) & (np.arange(1, len(z)) > last))
+    if k.size:
+        i = k[0] + 1
+        w = (z[i - 1] - target[2]) / (z[i - 1] - z[i])
+        land = pos[i - 1] + w * (pos[i] - pos[i - 1])
+        out.update({"landing": land.tolist(), "t_land": float(t[i - 1] + w * (t[i] - t[i - 1]) - t0),
+                    "err_xy": (land[:2] - target[:2]).tolist(), "err": float(np.hypot(*(land[:2] - target[:2])))})
+    return out

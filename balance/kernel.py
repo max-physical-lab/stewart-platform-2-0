@@ -28,7 +28,7 @@ import numpy as np
 
 from source.jitcache import fresh
 
-from .drive import AT_REST, AT_TARGET, RX_DEPTH
+from .drive import AT_REST, AT_TARGET, REPLY_PROC, RX_DEPTH
 
 fresh(__file__)  # drive's constants are compiled in: keyed to them too (source/jitcache.py)
 
@@ -46,7 +46,8 @@ KP, FF, KV, AMAX, PACC, PBRK, DT, DW, NDQ = range(9)
 NP = 9
 SERVO_KEYS = ("kp", "ff", "kv", "amax", "pacc", "pbrk", "dt")
 QCAP = 32  # in-flight commands per drive at first (a few in use: an F5's dead time, a 0x9D reply; grown by bank.py)
-CB, F5 = 0, 1  # frame kinds
+CB, F5, READ, READY = 0, 1, 2, 3  # frame kinds (READ: a read request, READY: its reply leaving: balance/fwread.py)
+ROOM, REPLY_DUE = -1, -2  # `out[1]` for the caller: grow the in-flight list; send drive i's reply (fwread.ready)
 INF = math.inf
 
 
@@ -155,6 +156,21 @@ def _qpop(I, qf, qi, i):
     I[i, Q_LEN] = m
 
 
+@numba.njit(cache=True)
+def request(F, I, rxf, rxi, i, t, k, ep, reg):
+    """A read request (the k-th of the firmware's to clocked drive i, its epoch ep, register reg) arriving
+    at t: DriveView.request's frame, into the RX FIFO as data (READ) instead of a callback."""
+    if I[i, RX_LEN] >= RX_DEPTH:  # full: the newest is lost, unseen
+        I[i, DROPPED] += 1
+        return
+    I[i, N] += 1
+    j = (I[i, RX_HEAD] + I[i, RX_LEN]) % RX_DEPTH
+    rxf[i, j, 0], rxf[i, j, 1], rxf[i, j, 2], rxf[i, j, 3] = t, ep, reg, 0.0
+    rxi[i, j, 0], rxi[i, j, 1], rxi[i, j, 2] = I[i, N], READ, k
+    I[i, RX_LEN] += 1
+    F[i, HEARD] = _max(F[i, HEARD], t)
+
+
 @numba.njit(inline="always")
 def _f5_act(F, I, i, x, v, slew):
     """An F5 acting (Drive.f5's run)."""
@@ -172,6 +188,9 @@ def drive(F, I, rxf, rxi, qf, qi, P, i, t, alpha, out):
     theta, omega = F[i, THETA], F[i, OMEGA]
     if I[i, CLOCKED]:
         while F[i, NEXT_TICK] <= t:  # one frame per tick (C1)
+            if I[i, RX_LEN] and rxi[i, I[i, RX_HEAD], 1] == READ and I[i, Q_LEN] == qf.shape[1]:
+                out[0], out[1] = i, ROOM  # (bank.py grows it, as its push would: then on from here)
+                return False
             tk = F[i, NEXT_TICK]
             F[i, NEXT_TICK] += F[i, PERIOD]
             h = I[i, RX_HEAD]
@@ -180,6 +199,10 @@ def drive(F, I, rxf, rxi, qf, qi, P, i, t, alpha, out):
                 I[i, RX_LEN] -= 1
                 if rxi[i, h, 1] == F5:
                     qpush(I, qf, qi, i, tk + F[i, DEAD], rxi[i, h, 0], F5, 0, rxf[i, h, 1], rxf[i, h, 2], rxf[i, h, 3])
+                elif rxi[i, h, 1] == READ:  # DriveView.request's run: served now, its reply REPLY_PROC on
+                    F[i, SERVED] = tk
+                    I[i, N] += 1
+                    qpush(I, qf, qi, i, tk + REPLY_PROC, I[i, N], READY, rxi[i, h, 2], rxf[i, h, 1], rxf[i, h, 2], 0.0)
                 else:
                     F[i, SERVED] = tk
                     out[0], out[1] = i, rxi[i, h, 2]
@@ -189,6 +212,9 @@ def drive(F, I, rxf, rxi, qf, qi, P, i, t, alpha, out):
         if F[i, DEAF0] <= due < F[i, DEAF1] and t < F[i, DEAF1]:
             break  # deaf: served once it hears again, in order
         kind, cb, x, v, s = qi[i, 0, 1], qi[i, 0, 2], qf[i, 0, 1], qf[i, 0, 2], qf[i, 0, 3]
+        if kind == READY:  # its reply goes on the bus: the caller's (fwread.ready pops it)
+            out[0], out[1] = i, REPLY_DUE
+            return False
         _qpop(I, qf, qi, i)
         if kind == F5:
             _f5_act(F, I, i, x, v, s)

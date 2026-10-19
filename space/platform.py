@@ -1,6 +1,6 @@
 """The platform with its IK branch (the only IK: the pages draw from its
 joints, CLAUDE.md rule 6) and where every part is at a solved pose
-(web/kin/placement.js composes the same from the joints).
+(web/shared/kin/placement.js composes the same from the joints).
 
 Platform.solve(pose) walks from the last solved pose: a step that would turn
 any joint more than MAX_JOINT_STEP, or pass a crank close to its branch

@@ -28,13 +28,18 @@ def drag_c(ball: Ball) -> float:
     return 0.5 * AIR * ball.cd * math.pi * ball.radius ** 2 / ball.mass
 
 
+def lift_c(ball: Ball) -> float:
+    """c_l (1/m): Magnus acceleration = c_l·(ω × v), ½ρ·π·r³/m (C_L = r|ω|/|v| folded in)."""
+    return 0.5 * AIR * math.pi * ball.radius ** 3 / ball.mass
+
+
 def accel(v: np.ndarray, ball: Ball, spin: np.ndarray | None = None) -> np.ndarray:
     """(N, 3) acceleration of balls moving at v (N, 3); spin (N, 3) rad/s or None."""
     speed = np.linalg.norm(v, axis=-1, keepdims=True)
     a = GRAV - drag_c(ball) * speed * v
     if spin is not None:
         # F = ½ρA·C_L·|v|²·(ω̂×v̂), C_L = r|ω|/|v|  ->  ½ρA·r/m · (ω × v)
-        a = a + 0.5 * AIR * math.pi * ball.radius ** 3 / ball.mass * np.cross(spin, v)
+        a = a + lift_c(ball) * np.cross(spin, v)
     return a
 
 

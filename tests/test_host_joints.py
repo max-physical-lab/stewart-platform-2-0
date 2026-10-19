@@ -1,7 +1,7 @@
 """The pages run no IK (CLAUDE.md rule 6): the host sends the joint vector of
 what they draw — the live frames' machine (MuJoCo's qpos) and target,
 /api/place's answers (host/place.py), the recorded runs — and the pages
-compose the forward chain from it (web/kin/placement.js jointState)."""
+compose the forward chain from it (web/shared/kin/placement.js jointState)."""
 
 import asyncio
 

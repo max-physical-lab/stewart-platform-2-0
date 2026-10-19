@@ -46,7 +46,7 @@ from .sensor import CameraSpec, Sensor
 class Trial:
     plant: Plant
     policy: Policy
-    camera: CameraSpec = CameraSpec()
+    camera: CameraSpec = field(default_factory=CameraSpec)
     kf: KFSpec = KFSpec()
     lag: float = 0.0  # s, setpoint -> pose the estimator assumes
     seed: int = 0

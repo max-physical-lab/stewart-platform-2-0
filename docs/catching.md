@@ -287,12 +287,12 @@
 ```bash
 uv run python -m catching.stroke       # 下行衝程（~1 min）→ design/out/catching/stroke.json
 uv run python -m catching.drop         # 任意高度的撞擊、力、相機（~2 min）→ drop.json
-uv run python -m catching.ladder       # 背景跑、放 felix（`-j N` 每階一個程序，預設 `space/cores.py`；單程序 ~70 min）：梯子 0.01–20 m + 4 條軌跡 → oracle.json、oracle_traces.json
+uv run python -m catching.ladder       # 背景跑、走雲端（`bash tools/cloud-run.sh HEAD '…'`；felix 已退役）（`-j N` 每階一個程序，預設 `space/cores.py`；單程序 ~70 min）：梯子 0.01–20 m + 4 條軌跡 → oracle.json、oracle_traces.json
 uv run python -m catching.authority    # 平移權限（~30 s）→ authority.json
-uv run python -m catching.tilt         # 背景跑（felix 6 worker ~1 h；並行數見 `space/cores.py`）：6-DOF 真實傾角 → tilt.json
+uv run python -m catching.tilt         # 背景跑、走雲端（felix 6 worker ~1 h 的舊量測；並行數見 `space/cores.py`）：6-DOF 真實傾角 → tilt.json
 uv run python -m catching.capability   # 能力地圖 → capability.json（--tilt 30 → capability-tilt30.json）
 uv run python -m catching.plots design/out/catching -o docs/process --prefix 182
 uv run python -m catching.cost         # 每步成本
-uv run python -m catching.gates [--stage 0 1] [-n 200] [-j N]   # 背景跑、放 felix：§4 Monte Carlo 門檻（主機自己看球）→ gates.json
+uv run python -m catching.gates [--stage 0 1] [-n 200] [-j N]   # 背景跑、走雲端：§4 Monte Carlo 門檻（主機自己看球）→ gates.json
 uv run pytest tests/test_catch_host.py tests/test_host_catch_live.py   # 估測器、規劃器、一次接球、即時 Catch 模式
 ```

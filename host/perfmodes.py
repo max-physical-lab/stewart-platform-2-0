@@ -1,13 +1,16 @@
 """The live session's speed in each mode (the user's target: 2–3× real time in
-every one): `SP2_LOCAL=1 uv run python -m host.perfmodes [mode …] [--seconds s]
-[--profile]`. Each mode from a fresh powered session (host/perf.py SEED),
+every one): `SP2_LOCAL=1 sh tools/rtf.sh uv run python -m host.perfmodes [mode …]
+[--seconds s] [--profile] [--inline]`. Each mode from a fresh powered session (host/perf.py SEED),
 driven as the session thread drives it flat out (host/clock.py run: the
 commands, a chunk of CHUNK simulated s, a frame every FRAME_EVERY chunks:
 the chunk a 3× session takes, a frame each 1/60 s of its wall), warmed up
 into the mode, then timed. rt = simulated s per CPU s of this process
 (time.process_time: the session's own work; the wall gate's child process
-left out). The state at the end is hashed (plant, drives, firmware): a
-rewrite claimed to change nothing must leave every digest as it was.
+left out). As the server builds it (`background`: the stream's walks and the ways out in their
+own processes, off this one's clock), so the numbers are the twin's; their answers then come when
+they come, so the end state is hashed (plant, drives, firmware) for --inline runs (walked here,
+deterministic): a rewrite claimed to change nothing must leave every --inline digest as it was.
+Streams: a page's slider target each frame (stream: 60 Hz of wall at 3×) or each chunk (stream60).
 --profile: each mode under cProfile, its time by component (COMPONENTS: the
 plant kernel's one call holds the drives, the pair gate and the locked F5
 slots; host/perfsplit.py splits those).
@@ -31,7 +34,8 @@ from .perf import SEED
 
 CHUNK = 0.025  # simulated s per chunk (host/clock.py chunk at 3×: half a frame of wall)
 FRAME_EVERY = 2  # chunks per frame (1/60 s of wall at 3×)
-WARM = {"balance": 1.5, "catch": 1.5, "stream": 0.5, "script": 0.3, "disturb": 1.5, "hold": 0.3}
+WARM = {"balance": 1.5, "catch": 1.5, "return": 1.5, "stream": 0.5, "stream60": 0.5, "script": 0.3, "disturb": 1.5,
+        "hold": 0.3}
 
 
 def _stream_pose(t: float) -> list:
@@ -45,6 +49,8 @@ def _enter(live: Live, mode: str) -> None:
         live._apply({"type": "mode", "mode": "balance"})
     elif mode == "hold":
         live._apply({"type": "mode", "mode": "move"})
+    elif mode == "stream60":
+        live._apply({"type": "mode", "mode": "stream"})
     else:
         live._apply({"type": "mode", "mode": mode})
 
@@ -53,6 +59,9 @@ def _start(live: Live, mode: str) -> None:
     """What the timed window begins with."""
     if mode == "catch":
         live._apply({"type": "sim", "action": "drop", "xy": [30, -20], "height": 30, "v": [50, 0]})
+    elif mode == "return":  # a throw from 1.85 m out, 0.8 s, struck back 1 m (host/returner.py; docs/process 342)
+        live._apply({"type": "sim", "action": "throw", "aim": [0, 0], "height": 300, "azimuth": 0, "distance": 1850,
+                     "time": 0.8})
     elif mode == "script":
         live._apply({"type": "script", "name": "sway"})
     elif mode == "disturb":
@@ -62,7 +71,7 @@ def _start(live: Live, mode: str) -> None:
 def _drive(live: Live, mode: str, seconds: float, frames: list) -> None:
     end, n = live.plant.t + seconds, 0
     while live.plant.t < end - 1e-9:
-        if mode == "stream" and n % FRAME_EVERY == 0:  # a page's slider: a target each of its frames (60 Hz)
+        if mode.startswith("stream") and n % (1 if mode == "stream60" else FRAME_EVERY) == 0:  # a page's slider
             live._apply({"type": "stream", "pose": _stream_pose(live.plant.t)})
         live._commands()
         live.runner.advance(min(live.plant.t + CHUNK, end))
@@ -104,13 +113,13 @@ class _KernelClock:
         Stepper._call = self._call
 
 
-def measure(rig: dict, mode: str, seconds: float, prof: cProfile.Profile | None = None) -> dict:
-    live = Live(rig, lambda m: None, powered=True, seed=SEED)
+def measure(rig: dict, mode: str, seconds: float, prof: cProfile.Profile | None = None, inline: bool = False) -> dict:
+    live = Live(rig, lambda m: None, powered=True, seed=SEED, background=not inline)
     kc = _KernelClock()
     try:
         frames: list = []
         _enter(live, mode)
-        _drive(live, "stream" if mode == "stream" else mode, WARM[mode], frames)
+        _drive(live, mode, WARM[mode], frames)
         _start(live, mode)
         frames.clear()
         kc.s = kc.n = 0
@@ -138,7 +147,7 @@ COMPONENTS = (  # (name, path fragments of the functions it holds), first match
     ("observer (camera, filter)", ("balance/sensor.py", "balance/camera.py", "balance/estimator.py", "balance/reads.py",
                                    "host/readout.py")),
     ("planner/policy", ("host/plan.py", "host/motion.py", "host/setpoint", "host/modes.py", "host/catch.py",
-                        "balance/control.py", "host/scripts.py", "host/host.py", "host/flight.py", "host/pitch.py")),
+                        "host/returner.py", "returning/", "balance/control.py", "host/scripts.py", "host/host.py", "host/flight.py", "host/pitch.py")),
     ("safety/space", ("host/safety.py", "host/wallgate.py", "space/", "host/disturb.py", "host/response.py")),
     ("session (frames, commands)", ("host/report.py", "host/live.py", "host/commands.py", "host/clock.py",
                                     "host/inbox.py", "host/certify.py", "json")),
@@ -185,7 +194,7 @@ def top(prof: cProfile.Profile, n: int = 25) -> list:
 
 
 def main(argv: list) -> list:
-    seconds, profile = 3.0, "--profile" in argv
+    seconds, profile, inline = 3.0, "--profile" in argv, "--inline" in argv
     if "--seconds" in argv:
         seconds = float(argv[argv.index("--seconds") + 1])
     modes = [a for a in argv if a in WARM] or list(WARM)
@@ -193,7 +202,7 @@ def main(argv: list) -> list:
     out = []
     for mode in modes:
         prof = cProfile.Profile() if profile else None
-        r = measure(rig, mode, seconds, prof)
+        r = measure(rig, mode, seconds, prof, inline)
         print(f"{mode:8s} rt {r['rt']:.2f} (wall {r['rt_wall']:.2f}) · {r['us_tick']:.0f} µs/tick: kernel "
               f"{r['kernel_us_tick']:.0f} ({r['calls_tick']:.1f} calls), Python {r['us_tick'] - r['kernel_us_tick']:.0f} · "
               f"digest {r['digest']} · {r['frames']} frames · host {r['host']}", flush=True)

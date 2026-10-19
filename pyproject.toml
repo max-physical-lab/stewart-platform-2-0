@@ -29,10 +29,11 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
-addopts = "-m 'not slow'"  # the default tier; npm test (the whole suite) passes -m ''
+addopts = "-p tests.goldens -m 'not slow'"  # the default tier; npm test (the whole suite) passes -m ''
 markers = [
     "slow: a test the durations profile puts far above the rest; only the whole suite runs it (npm test)",
-    "pinned: compares against a digest or number recorded on this Mac (numpy/MuJoCo rounding differs on Linux): stays off the cloud box (tools/cloud-run.sh, test:changed --remote)",
+    "golden: compares against a digest or number recorded per platform (tests/goldens/<source.platform.key()>/, tests/goldens.py): a platform without a golden fails with 'record it', never skips; runs on the cloud box",
+    "timing: RTF or wall-time measurement: only oscar's clock counts (tools/rtf.sh); stays off the cloud box (tools/lane-remote.sh, test:changed)",
 ]
 
 [tool.uv]

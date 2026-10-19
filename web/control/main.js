@@ -24,6 +24,7 @@ import { makeBall } from '../shared/ball.js';
 import { makeBar } from './bar.js';
 import { frameIn, orbit } from './camera.js';
 import { makeCatch } from './catch/view.js';
+import { returnCard } from './ret/card.js';
 import { makeFeed } from './chart/timechart.js';
 import { makeDisturb } from './disturb/view.js';
 import { attachDrag } from './drag.js';
@@ -86,6 +87,7 @@ function build(app, link, first) {
   const collision = desk.add({ id: 'collision', kind: 'card', title: 'Collision', sizes: ['m'], widths: { m: 268 },
     body: inspect.collide }); // inspect.js's card body, on the desk
   const catcher = makeCatch(app, { sim: link.sim, desk, feed });
+  const returner = returnCard(desk, link.send, app.v); // Return's target and strike (host/returner.py)
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls }); // the world's loads
   const timeline = timelinePanel(desk, feed);
   const tracking = trackingPanel(desk, feed);
@@ -133,6 +135,7 @@ function build(app, link, first) {
     for (const n of [...move.tail, ...move.notes]) n.hidden = m !== 'move';
     script.win.show(m === 'script');
     catcher.show(m === 'balance' || m === 'catch');
+    returner.show(m === 'return');
     now.reset('…');
     move.cancel();
     script.cancel();
@@ -153,6 +156,7 @@ function build(app, link, first) {
   bar = makeBar({
     modes: [['balance', 'Balance', 'the host keeps a ball on the plate', 'Auto'],
       ['catch', 'Catch', 'the host catches a dropped ball, then balances it', 'Auto'],
+      ['return', 'Return', 'the host strikes a thrown ball back to a target', 'Auto'],
       ['script', 'Script', 'a scripted trajectory', 'Manual'], ['move', 'Move', 'set a target, then Go', 'Manual'],
       ['stream', 'Stream', 'sliders streamed live', 'Manual']],
     onMode: setMode,
@@ -160,7 +164,7 @@ function build(app, link, first) {
     onRate: (k) => link.sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button,
   });
-  const refusals = makeRefusals({ now, move, script, catcher, power, disturbs, modeAsked, bar, pause, mode: () => mode });
+  const refusals = makeRefusals({ now, move, script, catcher, returner, power, disturbs, modeAsked, bar, pause, mode: () => mode });
   const reload = reloadPrompt();
   document.body.append(pause.badge, reload.root);
   viewCube(app.v, camera); // bottom right
@@ -185,6 +189,7 @@ function build(app, link, first) {
       timeline.home(m.home);
       timeline.limits(m.crank ?? null);
       catcher.hello(m);
+      returner.hello(m);
       disturbs.hello(m);
       drives.configure(m);
       bar.configure(m.sim ?? null);
@@ -220,6 +225,7 @@ function build(app, link, first) {
       refusals.frame();
       if (f.sim && built.see(f.sim)) rebuilt();
       catcher.frame(f);
+      returner.frame(f);
       disturbs.frame(f);
       const drawn = f.sim ? f.sim.world : host.pose;
       const joints = f.sim ? f.sim.joints : host.joints; // the host's: drawn as they are, no IK here (host/report.py)

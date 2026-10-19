@@ -63,6 +63,16 @@ def live_machine(ball, seed: int = 0):
     return p, sim, lambda: Link(np.random.default_rng([seed, 3]), (tim[0], p.t + tim[1]), sim.status())
 
 
+def sensed(truth, camera=None, seed: int = 0, level=(0.0, 0.0)):
+    """A trial's machine (live_machine), its hidden level error, its host and the camera on it:
+    (plant, machine, host, sensor, link()) — catching/trial.py's and returning/trial.py's start."""
+    from balance.sensor import Sensor  # noqa: PLC0415 (the camera: only the trials need it)
+
+    p, sim, link = live_machine(truth, seed)
+    sim.level(*level)
+    return p, sim, Host(p.rig), Sensor(p, camera, seed), link
+
+
 def rig(ball: str | None = "golf", seed: int = 0) -> tuple[Plant, Host, Runner]:
     p, sim, link = live_machine(ball, seed)
     host = Host(p.rig)
