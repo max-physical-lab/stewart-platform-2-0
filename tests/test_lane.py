@@ -40,6 +40,26 @@ def test_a_narrow_job_runs_beside_a_wide_one_and_a_wide_one_waits(tmp_path):
     assert "waiting for 2 of 3 slots" in other.stderr.read()
 
 
+def test_a_wide_waiter_is_not_starved_by_narrow_ones(tmp_path):
+    """Queued first, a 2-slot job gets the slots as they free; a 1-slot job queued later does not
+    take the one slot that frees first."""
+    go1, go2 = tmp_path / "go1", tmp_path / "go2"
+    held = [lane(tmp_path, 3, 2, f"touch {tmp_path}/a; while [ ! -e {go1} ]; do sleep 0.05; done"),
+            lane(tmp_path, 3, 1, f"touch {tmp_path}/b; while [ ! -e {go2} ]; do sleep 0.05; done")]
+    until(tmp_path / "a")
+    until(tmp_path / "b")
+    wide = lane(tmp_path, 3, 2, f"date +%s.%N > {tmp_path}/w; sleep 1")
+    time.sleep(1.5)  # queued first
+    narrow = lane(tmp_path, 3, 1, f"touch {tmp_path}/x")
+    time.sleep(1)
+    go2.touch()  # one slot free: the wide job's, not yet enough for it
+    time.sleep(3)
+    assert not (tmp_path / "x").exists(), "the narrow job took the slot the older wide job waits for"
+    go1.touch()
+    assert all(p.wait(15) == 0 for p in [*held, wide, narrow])
+    assert (tmp_path / "x").exists() and not list((tmp_path / "lane" / "queue").iterdir())
+
+
 def test_the_old_lock_counts_as_four_slots(tmp_path):
     go = tmp_path / "go"
     old = subprocess.Popen(["lockf", "-k", str(tmp_path / "heavy.lock"), "sh", "-c",
