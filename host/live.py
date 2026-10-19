@@ -44,7 +44,7 @@ from . import certify, clock, commands, progress, report
 from .gate import Gate, admit
 from .inbox import Inbox, refusal
 from .runner import Runner
-from .rate import RATE  # noqa: F401 — re-exported: Hz, the host's ticks (host/rate.py)
+from .rate import RATE  # Hz, the host's ticks (host/rate.py)
 from .safety import Safety
 
 MODES = ("idle", "stream", "move", "script", "balance", "catch")
