@@ -46,6 +46,17 @@ def test_torque_statistics_are_every_steps(rig_json):
     assert st["torqueRateRms"] == pytest.approx(np.sqrt(((np.diff(taus, axis=0) / p._dt) ** 2).mean()), rel=1e-12)
 
 
+
+def test_a_scripts_run_by_advance_reads_every_step(rig_json):
+    # the runner's runs of steps (the kernel's) would bypass step(): a recorded plant is stepped one at a time
+    run = Run(rig_json, "hold", np.random.default_rng(1), np.zeros(6))
+    p = run.plant
+    p.stats_from, s0, first = 0.0, p.s, p.prev is None
+    run.runner.advance(p.t + 0.05)
+    st = p.stats()
+    assert st["peakTorque"] > 0 and st["torqueRateRms"] > 0 and p.wall > 0
+    assert p.rough_n == (p.s - s0 - first) * p.n  # a rate on every step (but a first)
+
 def test_j0_rescales_the_drive_not_its_torque_ceiling(rig_json):
     a = Run(rig_json, "hold", np.random.default_rng(1), np.zeros(6)).plant
     b = Run(rig_json, "hold", np.random.default_rng(1), np.zeros(6), j0=2 * a.j0).plant
