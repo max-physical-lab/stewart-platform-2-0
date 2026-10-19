@@ -4,7 +4,8 @@ a disabled drive's passive torque, the load, ctrl, air drag, the platform
 wrench and the world's loads: balance/external.py) and MuJoCo's mj_step, called by symbol on the plant's own
 mjModel and mjData (the same C function the bindings call). Pure
 performance: Plant.step's operations in its order, bit for bit
-(tests/test_stepper.py against the Python plant step).
+(tests/test_stepper.py against the Python plant step) at macro 1; at the default 5 MuJoCo steps
+every 5 DTs where nothing fast is near (balance/multirate.py: a deliberate model change, validated).
 
 `run` steps until a limit (the caller's: the next thing outside the plant
 that is due) or a drive's Python callback (a frame other than an F5): the
