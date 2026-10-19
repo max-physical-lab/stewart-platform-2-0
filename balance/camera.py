@@ -94,7 +94,16 @@ class Camera:
 
     def backproject(self, px: np.ndarray, R: np.ndarray, x: np.ndarray, height: float) -> np.ndarray:
         """Where the ray of pixel px meets the plane `height` mm above the plate
-        top, in the plate frame (mm; z = plate_top + height). Plate pose R, x (origin, mm)."""
+        top, in the plate frame (mm; z = plate_top + height). Plate pose R, x (origin, mm). In numba
+        (balance/camkernel.py backproject: `backproject_py`'s operations) for a C- or F-ordered R."""
+        if not (c := R.flags.c_contiguous) and not R.flags.f_contiguous:
+            return self.backproject_py(px, R, x, height)
+        return camkernel.backproject(R, np.asarray(x, float), float(height), self.eye, self.cover_n, self.cover_t,
+                                     self.plate_t, self.n, self.n ** 2, self.dir, self.right, self.up, self.w / 2,
+                                     self.h / 2, self.f, float(px[0]), float(px[1]), self.plate_top, c, np.empty(3))
+
+    def backproject_py(self, px: np.ndarray, R: np.ndarray, x: np.ndarray, height: float) -> np.ndarray:
+        """`backproject` in numpy: the reference (tests/test_camkernel.py)."""
         d = self.ray_of(px)
         q = self.eye + self._shift(d, R)  # a point on the ray past both slabs
         nz = R[:, 2]
@@ -124,7 +133,15 @@ class Camera:
         return float(radius * np.sqrt(1 + k * k) / (k * c))  # sin α = k·cos θ / √(1 + k²)
 
     def point(self, px: np.ndarray, diam: float, radius: float, R: np.ndarray) -> np.ndarray:
-        """The ball's center (world mm) from its pixel and apparent diameter, plate rotation R."""
+        """The ball's center (world mm) from its pixel and apparent diameter, plate rotation R (balance/camkernel.py
+        point: `point_py`'s operations)."""
+        nz = R[:, 2]
+        return camkernel.point(self.eye, self.cover_n, self.cover_t, nz, self.plate_t, self.n, self.n ** 2, self.dir,
+                               self.right, self.up, self.w / 2, self.h / 2, self.f, float(px[0]), float(px[1]),
+                               float(diam), float(radius), not nz.flags.c_contiguous, np.empty(3))
+
+    def point_py(self, px: np.ndarray, diam: float, radius: float, R: np.ndarray) -> np.ndarray:
+        """`point` in numpy: the reference (tests/test_camkernel.py)."""
         d = self.ray_of(px)
         return self.eye + self._shift(d, R) + self.distance(px, diam, radius) * d
 
