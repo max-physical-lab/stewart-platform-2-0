@@ -246,3 +246,8 @@
 | 268 | ![](268-hostik-ghost-preview-yaw25.jpg) | 控制頁 Move，yaw 滑桿以 16 ms 一步拖到 25°：ghost（Target 預覽）仍用頁面自己的 closed-form IK 即時跟手——同一拖曳問 felix 主機（WiFi）p50 26–43 ms、p90 71–139 ms、尖峰 1.3–3.9 s（`web/control/ghostlat.js`），超過 50 ms 門檻，所以這是瀏覽器裡唯一保留的 IK（`tests/test_ik_parity.py` 釘到 space/ik.py，1e-9 rad） |
 | 269 | ![](269-hostik-move-arrived-joints.jpg) | Go 之後 arrived（T 420 ms）：實體機台（MuJoCo 關節）與 ghost（頁面 IK）在 yaw 25° 重合，兩條路徑畫出同一台機器 |
 | 270 | ![](270-target-span-z-reach.jpg) | Stream、home 起把 z 欄輸入 61.98（滑桿右端 = motion_space.json extents 的 z max 91.99 − home 30）：Target 夾在牆內 58.61（絕對 z 88.61，含 2 mm 軟帶），機台到位、碰撞檢查無碰撞——滑桿端點是機器的最遠可達，不再是寫死的 ±40 |
+| 271 | ![](271-noik-drag-plate-first.jpg) | 瀏覽器不再跑 IK（`web/control/target.js`）：Move、z 25 的牆已回，yaw 拖到 25°（只差牆的目標一軸、在 yaw 的新鮮區間內 → 確定可達）。頂板與頂座在同一幀轉到 25°（`placement.js` `bolted`：只由姿態擺），腿還是上一個答案的（落後一個答案）；`/api/place` 人為延遲 4 s 讓這一刻看得見 |
+| 272 | ![](272-noik-legs-answer.jpg) | 4 s 後主機的答案到：腿換成 yaw 25° 自己的關節，接上頂板；讀值 yaw 25.0——確定的姿態在輸入時就成了目標，不等答案。沒有人為延遲時（measured on oscar, server local）：頂板同一幀，腿的答案 p50 7.4、p90 17.6 ms；felix 經 WiFi 未量測 |
+| 273 | ![](273-noik-unsure-legs-hidden.jpg) | 接著拖 x 到 20（第二軸離開牆的目標，新牆還沒回 → 不確定）：頂板立即跟到 x 20，腿不畫（不拿別的姿態的腿充數），讀值仍 x 0.0：目標等主機答 |
+| 274 | ![](274-noik-unsure-closed.jpg) | 答案閉合：腿出現、目標（讀值）變成 x 20.0 |
+| 275 | ![](275-noik-unreachable.jpg) | 沒有牆（目標在停靠姿態，牆被拒）：x 110、roll 15 閉合，roll 30 被拒，再拖到 33（拖過可達邊界）：ghost 停在目標（讀值 x 110、roll 15.1）帶著它的腿，不在輸入與目標之間閃（lastV：最近的判定不是 ok，不確定的輸入就不搬頂板，直到某個輸入閉合）；提示 unreachable: leg 1 out of reach on the way · the target stays at the last reachable pose |
