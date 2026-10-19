@@ -1,10 +1,13 @@
 """Padding against the certificates (space/pad.py, space/probe.py): what the
 motion space loses and what a check costs.
     uv run python -m space.padstudy [--workers N] [--modes cert,pair,…] [out.json]
+    uv run python -m space.padstudy --audit [--workers N] [study.json]
 Per mode (cert: the certificates; world, pair, pieces: space/pad.py levels;
 design: no error) and from pose 0 and home, each axis's certified slice
 both ways (space/space.py slice, its last pass), the wall time of each, and
-the time of single checks at the slices' interior samples. Heavy: on felix
+the time of single checks at the slices' interior samples. --audit: each
+padded slice put to the oracle (space/oracle.py: the real ball sampled, the
+exact check), from zero (through home for home's). Heavy: on felix
 (tools/felix-run.sh). -> design/out/pad/study.json
 """
 
@@ -72,16 +75,43 @@ def _run(args):
     return task(*args)
 
 
+def audit_one(r: dict) -> dict:
+    from .oracle import Oracle
+    if "oracle" not in _S:
+        _S["oracle"] = Oracle()
+    end = np.array(FROM[r["from"]], float)
+    end[r["axis"]] = r["value"]
+    path = [np.zeros(6)] + ([np.array(FROM["home"], float)] if r["from"] == "home" else []) + [end]
+    why, worst, m = _S["oracle"].path(path, skip=len(path) - 2)
+    return {**r, "oracle": why, "worst": worst, "samples": m}
+
+
+def audit(path: Path, workers: int) -> None:
+    rows = [r for r in json.loads(path.read_text()) if r["mode"] in ("world", "pair", "pieces") and r["value"] is not None]
+    out = []
+    with ProcessPoolExecutor(workers) as ex:
+        for r in ex.map(audit_one, rows):
+            out.append(r)
+            print(f"{r['mode']:<7} {r['from']:<5} {'xyzRPY'[r['axis']]}{'+' if r['sign'] > 0 else '-'} "
+                  f"least {r['worst']:.3f} mm  {r['samples']} samples  {r['oracle'] or 'clean'}", flush=True)
+    path.with_name("audit.json").write_text(json.dumps(out, indent=1))
+    print(f"{sum(r['oracle'] is not None for r in out)} of {len(out)} padded claims fail the oracle")
+
+
 def main(argv: list) -> None:
-    workers, modes, out = 2, MODES, OUT
+    workers, modes, out, check = 2, MODES, OUT, False
     while argv:
         a = argv.pop(0)
-        if a == "--workers":
+        if a == "--audit":
+            check = True
+        elif a == "--workers":
             workers = int(argv.pop(0))
         elif a == "--modes":
             modes = argv.pop(0).split(",")
         else:
             out = Path(a)
+    if check:
+        return audit(out, workers)
     jobs = [(m, f, ax, s) for m in modes for f in FROM for ax in range(6) for s in (-1, 1)]
     jobs.sort(key=lambda j: j[0] != "cert")  # the slowest first
     res = []

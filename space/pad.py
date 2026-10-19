@@ -39,7 +39,7 @@ def _rel_carry(R, t, i, k, c, r, rr):
 
 
 @njit()
-def pair_pads(order, I, K, R, t, rrp, pad, cw, rw, level, base, pc, pr, pn, out):
+def pair_pads(order, I, K, R, t, rrp, pad, cw, rw, level, base, pc, pr, pn, out):  # noqa: E741
     """Per pair of order, how far it can close in over the ball (mm) at level
     0 world, 1 pair, 2 pieces -> out (filled)."""
     for j in range(len(order)):
