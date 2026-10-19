@@ -41,7 +41,7 @@ import numpy as np
 from balance.ball import BALLS, Ball
 
 from .flight import G, crossing, drag_c, fly
-from .machine import assets, heave_table
+from .machine import assets, heave_table, wait_z
 from .observe import MIN_PX, Onboard, crb
 
 HEIGHTS = [0.01, 0.02, 0.04, 0.1, 0.3, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0]  # m above the plate top
@@ -103,11 +103,11 @@ def drops(heights, top: float) -> dict:
             "p0": np.column_stack([np.zeros(n), np.zeros(n), top + h])}
 
 
-def table(ball_name: str, lead: float = 0.085, pose_z: float = 85.0) -> dict:
-    """pose_z: where the plate waits (the oracle's z0)."""
+def table(ball_name: str, lead: float = 0.085, pose_z: float | None = None) -> dict:
+    """pose_z: where the plate waits (None: machine.wait_z, the oracle's z0)."""
     b = BALLS[ball_name]
     rig, _ = assets()
-    cam = Onboard.from_rig(rig, pose_z_mm=pose_z)
+    cam = Onboard.from_rig(rig, pose_z_mm=wait_z() if pose_z is None else pose_z)
     _, V = heave_table()
     vmax, A = V.max() / 1e3, 30.0
     v = impact_speed(HEIGHTS, b)

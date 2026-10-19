@@ -54,7 +54,7 @@ def place_table(m: mujoco.MjModel, z: float | None = None) -> float:
 
 
 class BallWorld:
-    """Plant's ball methods (it has m, d, ball, plate_top, plate_frame, _forward)."""
+    """Plant's ball methods (it has m, d, ball, plate_top, plate_frame, view, _forward)."""
 
     def _ball_world(self) -> None:
         """After compile (`table` placed): the ball's contact state `hits` (balance/hit.py: its spring
@@ -173,10 +173,11 @@ class BallWorld:
         local[2] -= self.plate_top + self.ball.radius / MM
         # the plate's motion at its frame origin xpos (XBODY; BODY is at the center of mass)
         vp = np.zeros(6)
-        mujoco.mj_objectVelocity(self.m, self.d, mujoco.mjtObj.mjOBJ_XBODY,
+        rd = self.view()  # the poses and velocities of this state, the plant's own arrays untouched (balance/reads.py)
+        mujoco.mj_objectVelocity(self.m, rd, mujoco.mjtObj.mjOBJ_XBODY,
                                  self.m.body("plate").id, vp, 0)
         w_plate, v_plate = vp[:3], vp[3:] + np.cross(vp[:3], p - x)
         # a free joint's angular velocity is in the ball's own (rotating) frame
-        w_ball = self.d.body("ball").xmat.reshape(3, 3) @ self.d.qvel[j.dofadr[0] + 3:j.dofadr[0] + 6]
+        w_ball = rd.body("ball").xmat.reshape(3, 3) @ self.d.qvel[j.dofadr[0] + 3:j.dofadr[0] + 6]
         return {"pos": local, "vel": R.T @ (v - v_plate) / MM, "spin": R.T @ (w_ball - w_plate),
                 "world": p / MM, "world_vel": v / MM}
