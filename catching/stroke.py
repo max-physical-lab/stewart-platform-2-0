@@ -8,10 +8,12 @@ gate: these runs bound what a perfect estimator could do.
 `stroke`: how fast the plate really goes down against the command, and the
 drive load (1 = torque ceiling incl. the voltage limit) per phase.
 
-The host's setpoints lead the plan by LAG (balance/loop.py fit_lag on this
-plant: roll 3° at 4 Hz, no ball, gain 1.002, phase −5.54° -> 3.85 ms; 3.86
-used: the strokes' own lag measures 3.9–4.0 ms). The plant does not model
-the drive's limit cycle above the host's cap (catching/machine.py RPM), so strokes past V(z) are flagged
+The machine is built as the live session builds it (`live_machine`). The
+host's setpoints lead the plan by LAG: the lead with the smallest stroke error
+there (500 mm/s: 3.86 ms 1.13 mm, 5.0 0.56, 5.5 0.31, 5.75 0.37, 6.0 0.49;
+800 mm/s at 5.5: 0.56); 3.86 ms (fit_lag, roll 3° at 4 Hz) was the plant's
+without the USB link and the G474's delivery. The plant does not model
+the drive's limit cycle above the host's cap (host/machine.py RPM_MAX), so strokes past its V(z) are flagged
 (`over_cap`) and are not evidence; `on_stop`: the stroke reached the R1 stop.
 
     uv run python -m catching.stroke [-o design/out/catching]
@@ -31,24 +33,35 @@ import numpy as np
 from balance.plant import Plant
 from host.fwboot import STALL_ERR
 from host.host import Host
-from host.machine import SimMachine
+from host.machine import RPM_MAX, SimMachine, machine_clocks
 from host.runner import Runner
+from host.usb import Link
 
 from .flight import crossing, fly
 from .machine import heave_cap
 from .traj import G_MM, Path, ramp_time
 
 ROOT = FPath(__file__).resolve().parent.parent
-LAG = 0.00386  # s: the plate behind its setpoint (fit_lag, module doc)
-A_MAX = 30000.0  # mm/s²: planned heave acceleration (stroke(): within V(z), 500 mm/s tracked to 0.23 mm)
+LAG = 0.0055  # s: the plate behind its setpoint on the live machine (module doc)
+A_MAX = 30000.0  # mm/s²: planned heave acceleration (stroke(): within V(z), 500 mm/s tracked to 0.31 mm)
 Z_STOP = -20.0  # mm: below this the plate is on the R1 stop (stroke(800, 15000) ended at −20.4)
 SETTLE = 0.25  # s holding the start pose before anything moves
 
 
-def rig(ball: str | None = "golf") -> tuple[Plant, Host, Runner]:
-    p = Plant(ball)
+def live_machine(ball, seed: int = 0):
+    """(plant, machine, link()) built as the live session builds them (host/live.py _build): drawn drive
+    and G474 clocks, the F5 speed field at the host cap; link() the PC's tick and USB (call it once the
+    machine is set: its first status)."""
+    clocks, tim = machine_clocks(np.random.default_rng([seed, 2]))
+    p = Plant(ball, clocks=clocks)
+    sim = SimMachine(p, speed=RPM_MAX, tim=tim)
+    return p, sim, lambda: Link(np.random.default_rng([seed, 3]), (tim[0], p.t + tim[1]), sim.status())
+
+
+def rig(ball: str | None = "golf", seed: int = 0) -> tuple[Plant, Host, Runner]:
+    p, sim, link = live_machine(ball, seed)
     host = Host(p.rig)
-    return p, host, Runner(host, SimMachine(p))
+    return p, host, Runner(host, sim, link=link())
 
 
 def go_to(p: Plant, host: Host, run: Runner, z: float, T: float = 0.5) -> None:
@@ -128,7 +141,7 @@ def stroke(u: float, a: float = A_MAX, z0: float = 60.0, cruise: float = 0.04, l
     zc = path.state[0]
     path.to(path.t + Ta, (zc - u * Ta / 2, 0, 0))
     _, (zs, vs, _) = path.span(t0)
-    over_cap = bool((np.abs(vs) > 1.01 * heave_cap(zs) + 1).any())
+    over_cap = bool((np.abs(vs) > 1.01 * heave_cap(zs, RPM_MAX) + 1).any())
     host.mode = Track(path, lag)
     p.take_load()
     log = Log(p)

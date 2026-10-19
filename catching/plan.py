@@ -34,6 +34,10 @@ from .oracle import (A_HOLD, A_PLAN, HOLD_STEP, LATENCY, MAX_TOUCHES, STILL, U_G
 from .stroke import LAG
 from .traj import G_MM, Path, quintics, ramp_time
 
+# In-house, not CasADi/acados MPC or scipy.optimize: the decision is a contact sequence (dock > touch > hold,
+# docs/catching.md §3 point 3), each candidate a closed-form quintic checked in one batched numpy pass; an NLP per
+# candidate contact time and touch speed (~10³ of them per replan) would cost what the oracle's search did
+# (1.4–9 s per replan) against the 10 ms the host has; this one: 2–60 ms (felix).
 DT = 1e-3  # s: the flight's grid, the candidate contacts'
 SAMPLES = 24  # per candidate quintic (meet: 40)
 T_MIN, T_MAX = 0.02, 0.3  # s: a segment's duration (meet's)

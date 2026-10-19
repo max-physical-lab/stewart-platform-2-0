@@ -43,14 +43,12 @@ from balance.sensor import CameraSpec, Sensor
 from host.catch import Catch, CatchSpec
 from host.flight import FlightSpec
 from host.host import Host
-from host.machine import RPM_MAX, SimMachine, machine_clocks
 from host.modes import Balance
 from host.runner import Runner
-from host.usb import Link
 
 from .machine import assets
 from .oracle import SEATED_MM, SETTLED_HOP
-from .stroke import Log
+from .stroke import Log, live_machine
 
 WARMUP = 0.3  # s at the wait pose before the release
 DURATION = 2.5  # s after it
@@ -81,9 +79,7 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = Ca
           level=(0.0, 0.0)) -> tuple[Plant, Runner, Catch, ControlSpec]:
     """The plant (its ball `truth`), and its host in Catch mode on the plant's clock."""
     nominal = BALLS[ball]
-    clocks, tim = machine_clocks(np.random.default_rng([seed, 2]))  # each drive's and the G474's, drawn
-    p = Plant(truth or nominal, clocks=clocks)
-    sim = SimMachine(p, speed=RPM_MAX, tim=tim)  # the live machine's (host/live.py): F5 speed at the host cap
+    p, sim, link = live_machine(truth or nominal, seed)
     sim.level(*level)
     host = Host(p.rig)
     sensor = Sensor(p, camera, seed)
@@ -93,8 +89,7 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = Ca
                   fit_lag(ball), base=home)
     catch = Catch(nominal, sensor.cam, bal, spec, flight)
     host.mode = catch
-    link = Link(np.random.default_rng([seed, 3]), (tim[0], p.t + tim[1]), sim.status())  # the PC's tick and USB
-    return p, Runner(host, sim, sensor, link=link), catch, control
+    return p, Runner(host, sim, sensor, link=link()), catch, control
 
 
 def cap(p: Plant, ball: str) -> float:

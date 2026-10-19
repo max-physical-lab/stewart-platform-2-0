@@ -38,6 +38,7 @@ from balance.ball import Ball
 from balance.camera import Camera
 from catching.oracle import SETTLED_HOP, STILL
 from catching.plan import flight, path_until, replan
+from catching.stroke import LAG
 from catching.traj import Path
 
 from .flight import Flight, FlightSpec
@@ -63,7 +64,7 @@ class CatchSpec:
     n_refine: int = 2  # frames of a flight before it refines a dock predicted for it (a touch's)
     plan_delay: float = 0.01  # s from a frame's arrival to its plan in force
     seat_s: float = 0.05  # s on a plate at rest before the hand-off
-    lag: float = 0.00386  # s: setpoint ahead of the plan (catching/stroke.py LAG)
+    lag: float = LAG  # s: setpoint ahead of the plan (catching/stroke.py)
     glide: float = 150.0  # mm/s (peak) of the base's way home after the hand-off
     glide_tilt: float = 3.0  # deg: Balance's tilt (and its pivot's translation) on the way, while
     # more than GLIDE_NEAR below home: its cap is certified at home only; tilting 12° at z −7 drove the

@@ -39,7 +39,7 @@ from .stroke import LAG, Log, Track, ball_fall, free_fall, go_to, rig
 from .traj import G_MM, Path, Seg, ease_time, meet, ramp_time
 
 WINDOW = 0.03  # s of constant velocity around a predicted touch
-A_PLAN = 30000.0  # mm/s²: planned accel (catching/stroke.py: within the speed cap, 500 mm/s tracked to 0.23 mm)
+A_PLAN = 30000.0  # mm/s²: planned accel (catching/stroke.py: within the speed cap, 500 mm/s tracked to 0.31 mm)
 A_HOLD = 2 * G_MM  # mm/s² plate deceleration with the ball on it (contact force ≤ 3 mg)
 V_DOCK = 300.0  # mm/s: prefer docks where the ball falls no faster (little F5 jitter)
 LATENCY = 0.02  # s: camera latency before a perfect estimator knows a rebound

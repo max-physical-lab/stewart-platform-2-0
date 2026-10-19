@@ -33,6 +33,11 @@ from balance.ball import Ball
 from balance.camera import Camera
 from catching.flight import drag_c
 
+# In-house, not filterpy/pykalman (or balance/estimator.py's BallKF): the step is hybrid — a bounce off the
+# host's own moving plan inside a propagation step, with its Jacobian (−e on vz) and the e/arrival variance —
+# which no KF library models; the update itself is the textbook linear KF (H = [I 0]). Measured (oscar):
+# 0.9 ms per frame, 3.8 ms to predict 50 ms ahead (Python RK4, 1 ms substeps): within the 10 ms plan budget,
+# the place to go to numba if the host needs it.
 G_MM = 9810.0
 SUB = 1e-3  # s: the propagation's step (a contact is found to within it)
 UNSEAT = 1.5  # mm: a landed ball seen this far (and 3σ) above the surface is hopping again

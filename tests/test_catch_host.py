@@ -159,3 +159,26 @@ def test_replans_faster_than_they_take_effect_keep_the_setpoint_continuous():
     steps = np.abs(np.diff(z))
     assert steps.max() <= 1.05 * float(heave_cap(np.array(z)).max()) / runner.host.rate + 0.05
     assert catch.stats["plans"] > 5
+
+
+def test_balance_reads_no_ball_in_the_air_onto_the_plate():
+    """A throw still up in the air is not a ball on the plate (Pitcher's phantom: read onto the plate,
+    140 mm out, the balancer tilted to its cap): its sighting is kept, not read."""
+    from types import SimpleNamespace
+    from balance.sensor import Frame
+    from host.modes import AIR_MM, Balance
+    rig = json.loads((ASSETS / "rig.json").read_text())
+    cam, r = Camera(rig), BALLS["golf"].radius * 1e3
+    R, x = np.eye(3), cam.center + np.array([0.0, 0, 30])
+    host = SimpleNamespace(setpoint=np.array([0.0, 0, 30, 0, 0, 0]), belief=lambda t: (R, x))
+    bal = Balance(lambda t, est: np.zeros(6), BALLS["golf"].k, r, cam, base=host.setpoint)
+
+    def sight(t, xy, h):
+        p = x + np.array([*xy, cam.plate_top + r + h])
+        return Frame(t, t, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, r))
+
+    for i, h in enumerate((2000.0, 300.0, 3 * AIR_MM / 2)):
+        bal.frame(sight(0.01 * i, (140.0, 0.0), h), host)
+        assert bal.est.x is None and bal.seen.px is not None and bal.seen.xy is None
+    bal.frame(sight(0.05, (40.0, 10.0), 0.0), host)  # on the plate: read there
+    assert np.allclose(bal.seen.xy, [40.0, 10.0], atol=0.5) and bal.est.x is not None
