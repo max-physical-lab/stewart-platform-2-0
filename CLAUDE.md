@@ -113,6 +113,7 @@ CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（目前假�
 | [`docs/mechanism.md`](docs/mechanism.md) | 關節拓撲、幾何、慣例（pose、腿序、軸向號）、IK、已知特性 |
 | [`docs/mechanics.md`](docs/mechanics.md) | 齒輪箱、SERVO42D 模型、平台力學與模擬、最佳化結論、待做實驗 |
 | [`docs/simulation.md`](docs/simulation.md) | MuJoCo 模型：拓撲、慣例、驗證數據、**佔位值清單**（質量、致動器）；球平衡 plant（`balance/`） |
+| [`docs/balance-limits.md`](docs/balance-limits.md) | Balance 的極限：指標與量法（`host/limits.py`）、基準、積分閘門與煞車守衛、試過沒進的（MPC、aug、bias_walk） |
 | [`docs/hardware/README.md`](docs/hardware/README.md) | 2.0 硬體清單、待定項、手冊索引 |
 | [`docs/hardware/g474-delivery.md`](docs/hardware/g474-delivery.md) | G474 的 F5 送達韌體規格：時間標籤軌跡、tick 鎖相、時槽、派送、失效處理、待 bench 項 |
 | [`docs/hardware/camera.md`](docs/hardware/camera.md) | 相機規格、CAD 替身、壓克力折射造成的視野與誤差 |

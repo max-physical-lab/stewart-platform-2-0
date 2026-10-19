@@ -29,6 +29,7 @@ import numpy as np
 
 from balance.ball import BALLS
 from balance.control import Balancer, ControlSpec, pivot
+from balance.estimator import KFSpec
 from balance.plant import Plant
 from balance.scenarios import lag
 from balance.sensor import Sensor
@@ -50,6 +51,7 @@ from .safety import Safety
 MODES = ("idle", "stream", "move", "script", "balance", "catch")
 MAX_K = 4.0  # fastest timescale
 SPEC = ControlSpec()  # the balancer's
+KF = KFSpec()  # its filter's
 LANDING = 1.5  # s an unpowered machine is left to fall onto its stops before it boots
 
 
@@ -239,7 +241,7 @@ class Live:
         elif mode in ("balance", "catch"):  # catch: home, up to wait; Balance behind it once the ball sits
             policy = Balancer(p.ball.k, pivot(p), self.spec)
             there = plan_path(self.motion.planner, RATE, home, 0.5), self.runner.next
-            new = Balance(policy, p.ball.k, p.ball.radius * 1e3, self.sensor.cam, lag=self.lag, log=False,
+            new = Balance(policy, p.ball.k, p.ball.radius * 1e3, self.sensor.cam, kf=KF, lag=self.lag, log=False,
                           base=p.home, approach=there if mode == "balance" else None)
             new = Catch(BALLS[self.ball], self.sensor.cam, new, approach=there) if mode == "catch" else new
         else:

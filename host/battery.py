@@ -66,21 +66,10 @@ def _reference(key) -> tuple:
     return key, T.reference(mode, SEED, horizon)
 
 
-def ladder(job) -> dict:
-    """One ladder in one mode: every rung's metrics, the margin, the first failure."""
-    name, mode, rungs, bisect = job
-    base, field, x, top, unit = LADDERS[name]
-    ref = _refs[(mode, HORIZON)]
-    runs, ok, bad = [], None, None
-
-    def run(v):  # -> survived; None: refused (past a limit, no room: the ladder ends there; a bad command raises)
-        try:
-            r = T.trial(mode, {**base, field: round(float(v), 6)}, SEED, ref)
-        except Refused as e:
-            runs.append({field: v, "refused": str(e)})
-            return None
-        runs.append({field: v, **r["metrics"], "sag": r["sag"]})
-        return r["metrics"]["survived"] is True
+def climb(run, x: float, top: float, rungs: int, bisect: int) -> tuple:
+    """The ladder: run(v) -> survived (None: refused, the ladder ends there) from x, ×STEP up to top for
+    `rungs` rungs, then `bisect` bisections between the last pass and the first fail -> (last pass, first fail)."""
+    ok = bad = None
     for _ in range(rungs):
         got = run(x)
         if got is None:
@@ -102,6 +91,25 @@ def ladder(job) -> dict:
             ok = mid
         else:
             bad = mid
+    return ok, bad
+
+
+def ladder(job) -> dict:
+    """One ladder in one mode: every rung's metrics, the margin, the first failure."""
+    name, mode, rungs, bisect = job
+    base, field, x, top, unit = LADDERS[name]
+    ref = _refs[(mode, HORIZON)]
+    runs = []
+
+    def run(v):  # -> survived; None: refused (past a limit, no room: the ladder ends there; a bad command raises)
+        try:
+            r = T.trial(mode, {**base, field: round(float(v), 6)}, SEED, ref)
+        except Refused as e:
+            runs.append({field: v, "refused": str(e)})
+            return None
+        runs.append({field: v, **r["metrics"], "sag": r["sag"]})
+        return r["metrics"]["survived"] is True
+    ok, bad = climb(run, x, top, rungs, bisect)
     fail = next((r for r in runs if r[field] == bad), None)
     return {"name": name, "mode": mode, "field": field, "unit": unit, "margin": ok, "fails": bad,
             "why": None if fail is None else _why(fail), "runs": runs}
