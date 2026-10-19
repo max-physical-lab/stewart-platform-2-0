@@ -124,7 +124,7 @@ def test_the_first_event_has_its_baseline_window(rig_json):
 
 
 def test_refused_disturbances_change_nothing(live):
-    n = len(live.disturber.events)
+    n = len(disturb.of(live, space=False).events)
     for bad in ({"kind": "hammer"}, {"kind": "tap", "size": 25.0}, {"kind": "tap", "at": [200, 0]},
                 {"kind": "push", "dir": [0, 0, 0]}, {"kind": "weight", "mass": 11}, {"kind": "tap", "bogus": 1},
                 {"kind": "sine", "f": 1e4}, {"kind": "wind", "size": 80.0, "mean": 2.0},  # its peak past 300 N
@@ -132,7 +132,7 @@ def test_refused_disturbances_change_nothing(live):
                 {"kind": "chirp", "T": 60, "f1": 60}):
         with pytest.raises(ValueError):
             live._apply({"type": "sim", "action": "disturb", **bad})
-    assert len(live.disturber.events) == n
+    assert len(disturb.of(live, space=False).events) == n
 
 
 def test_every_kind_runs_and_a_seed_reproduces(rig_json):
