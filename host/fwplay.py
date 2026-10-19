@@ -22,6 +22,12 @@ least-squares fit over the last WINDOW samples holds the tick's phase and
 period (the nominal till they span SPAN ticks); `locked` once LOCK_N
 samples in a row fit within LOCK_ERR; one off by LOST of a period starts it
 again; fresh while a sample came within STALE.
+
+Standard methods, written out because they are the firmware's arithmetic
+(C on the G474, no scipy there): the playout is a receiver's jitter buffer
+with a fixed playout delay (fwsend.py LAG) and 3-point Newton/Lagrange
+interpolation; the offset, a minimum-delay filter (as NTP's clock filter);
+the tick, an ordinary least-squares line (clock skew and phase).
 """
 
 from __future__ import annotations
@@ -123,6 +129,8 @@ class Tick:
         self.x.append(tick - self.phase)
         n, x = np.array(self.n, float), np.array(self.x)
         if n[-1] - n[0] >= SPAN:  # least squares over the window: x = a + P·n
+            # closed form: the slope np.polyfit(n, x, 1) and scipy.stats.linregress give (to 1e-19 s),
+            # 8 µs vs 29.5 and 279 µs a call on 128 samples (oscar), once per read reply
             nm, xm = n.mean(), x.mean()
             self.period = float(((n - nm) * (x - xm)).sum() / ((n - nm) ** 2).sum())
             a = xm - self.period * nm

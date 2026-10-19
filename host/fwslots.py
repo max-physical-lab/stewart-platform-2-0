@@ -5,7 +5,9 @@ F5, pattern − 1 the gap), sent at `send_at` (plant s): AIM of a period
 before the tick, less its wire time. Per bus the frames due go earliest tick
 first (`_dispatch`); a gap read's reply has its window kept clear; the two
 drives of a bus read STAGGER apart; a drive not locked yet reads in its
-locked partner's gap (`_acquire`).
+locked partner's gap (`_acquire`). The dispatch is earliest-deadline-first
+(Liu & Layland 1973), non-preemptive as a CAN controller is, with a frame
+that would miss its deadline dropped (firm deadlines) rather than sent late.
 """
 
 from __future__ import annotations
