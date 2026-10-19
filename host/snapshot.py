@@ -46,8 +46,12 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 PATH = ROOT / "design" / "out" / "live" / "snapshot.pkl"
-SOURCES = ("host", "balance", "space", "twin", "catching")
-ASSETS = ("stewart.xml", "rig.json", "servo.json", "motion_space.json", "joint_limits.json", "meshes")
+SOURCES = ("host", "balance", "space", "twin", "catching", "mech", "source")  # every package host/server.py imports
+# what the session reads when it is built (host/delivery.py: Motion's chatter budget; twin/materials.json: the drives
+# inertia, the masses; the engine: catalog, clearance tables): data files of the code or the plant assets
+ASSETS = ("stewart.xml", "rig.json", "servo.json", "motion_space.json", "joint_limits.json", "meshes", "delivery.json",
+          "catalog.json", "clearance.npz")
+DATA = ("twin/materials.json",)
 # Live's own attributes that are not state: the restarted session's
 EXTERNAL = ("rig", "_out", "inbox", "safety", "certifier", "later", "_stop", "thread", "gate", "still", "keep", "fatal")
 SMALL = 200_000  # model arrays up to this many elements are fingerprinted by value (meshes: by the assets' hash)
@@ -69,7 +73,7 @@ def signature() -> str:
     if _sig is None:
         h = hashlib.blake2b(digest_size=16)
         h.update(sys.version.encode())
-        files = [p for d in SOURCES for p in sorted((ROOT / d).rglob("*.py"))] + [ROOT / "uv.lock"]
+        files = [p for d in SOURCES for p in sorted((ROOT / d).rglob("*.py"))] + [ROOT / f for f in DATA] + [ROOT / "uv.lock"]
         for a in ASSETS:
             p = ROOT / "web" / "assets" / a
             files += sorted(q for q in p.rglob("*") if q.is_file()) if p.is_dir() else [p]

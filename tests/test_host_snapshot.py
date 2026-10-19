@@ -172,3 +172,28 @@ def test_a_restarted_server_comes_back_to_the_paused_machine(tmp_path):
     assert hello["power"] == "on" and hello["sim"]["paused"]  # no cold boot: on, as it was left
     assert still["sim"]["paused"] and still["sim"]["t"] == t == live.plant.t
 
+
+
+CLOSURE = """
+import sys, json, host.server
+from pathlib import Path
+root = Path.cwd().resolve()
+mods = {m.split(".")[0] for m, v in sys.modules.items()
+        if getattr(v, "__file__", None) and Path(v.__file__).resolve().is_relative_to(root) and ".venv" not in v.__file__}
+print(json.dumps(sorted(mods)))
+"""
+
+
+def test_the_signature_reads_every_package_the_server_imports_and_the_data_it_builds_from():
+    """Code or data the restored session was built from but the signature does not read lets a deploy of
+    another commit bring back a session with the old one's state (A15 f: Motion kept a stale chatter budget)."""
+    import subprocess  # noqa: PLC0415
+    import sys  # noqa: PLC0415
+
+    from host.delivery import OUT  # noqa: PLC0415
+    from twin.materials import PATH  # noqa: PLC0415
+
+    out = subprocess.run([sys.executable, "-c", CLOSURE], cwd=snapshot.ROOT, capture_output=True, text=True, check=True)
+    packages = json.loads(out.stdout.splitlines()[-1])
+    assert packages and set(packages) <= set(snapshot.SOURCES), set(packages) - set(snapshot.SOURCES)
+    assert OUT.name in snapshot.ASSETS and str(PATH.relative_to(snapshot.ROOT)) in snapshot.DATA
