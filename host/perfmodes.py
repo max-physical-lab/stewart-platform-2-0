@@ -45,8 +45,9 @@ def _stream_pose(t: float) -> list:
 
 
 def _enter(live: Live, mode: str) -> None:
-    if mode == "disturb":
-        live._apply({"type": "mode", "mode": "balance"})
+    if mode in ("balance", "disturb"):  # with a ball on the plate (the session starts with it parked off the machine:
+        live._apply({"type": "mode", "mode": "balance"})  # its contact is most of what Balance costs the kernel)
+        live._apply({"type": "sim", "action": "place"})
     elif mode == "hold":
         live._apply({"type": "mode", "mode": "move"})
     elif mode == "stream60":

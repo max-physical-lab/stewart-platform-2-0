@@ -101,7 +101,7 @@ class Send(Slots, Kernel):
     @target.setter
     def target(self, x) -> None:
         """Targets set by the firmware itself (hold, enable, resume): the stream starts again."""
-        self._target = x
+        self._target[:] = x
         self.play.reset()
 
     def _local(self, t: float) -> float:
@@ -154,7 +154,7 @@ class Send(Slots, Kernel):
             if tag is None:
                 self.target = x
             else:
-                self._target = x
+                self._target[:] = x
                 if self.bus:
                     self.play.put(self._local(self.p.t), tag, q)
             if not self.bus:

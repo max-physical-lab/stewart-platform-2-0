@@ -188,8 +188,10 @@ class Plant(BallWorld, Reads):
         return self.d.qpos[self.a_adr].copy(), self.d.qvel[self.a_dof].copy()
 
     def take_load(self) -> np.ndarray:
-        """Peak |α_cmd| of each drive's ceiling (1 = saturated) since the last call."""
-        out, self.load = self.load, np.zeros(self.n)
+        """Peak |α_cmd| of each drive's ceiling (1 = saturated) since the last call (zeroed in place: the
+        kernel's argument stays the same array, balance/stepper.py _call)."""
+        out = self.load.copy()
+        self.load[:] = 0.0
         return out
 
     @property

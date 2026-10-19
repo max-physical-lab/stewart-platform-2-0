@@ -6,7 +6,6 @@ elsewhere within a few ulp (another libm, another numpy build)."""
 from __future__ import annotations
 
 import math
-import sys
 from collections import deque
 
 import numpy as np
@@ -14,8 +13,9 @@ import pytest
 
 from balance import tickfit as T
 from balance.tickfit import Tick
+from source.platform import mirrors_accelerate
 
-ULP = 0 if sys.platform == "darwin" else 4
+ULP = 0 if mirrors_accelerate() else 4  # (tests/floatcmp.py: exact on the Mac numpy whose sums it follows)
 
 
 class Ref:
@@ -113,3 +113,9 @@ def test_the_sum_is_numpys_add_reduce():
             assert _ulps(sumk(a, n), a.sum()) <= ULP
     for z in (np.array([-0.0]), np.full(9, -0.0)):  # numpy's identity +0.0
         assert math.copysign(1, sumk(z, len(z))) == math.copysign(1, z.sum())
+
+
+def test_the_window_is_one_pairwise_block():
+    assert T.WINDOW <= 128  # _sum writes out numpy's pairwise sum below its halving only
+    with pytest.raises(ValueError):
+        T._sum(np.zeros(129), 129)
