@@ -7,7 +7,8 @@
 // a side throw followed in the air beyond the edge; the trail's window.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { arcPoints } from '../web/control/catch/aim.js';
+import * as THREE from 'three';
+import { arcPoints, makeAim } from '../web/control/catch/aim.js';
 import { clampDisc, randomDrop } from '../web/control/catch/pitcher.js';
 import { catchStatus } from '../web/control/catch/status.js';
 import { rotationOf } from '../web/kin/math.js';
@@ -144,6 +145,25 @@ test('clampDisc: inside unchanged; the moved axis gives way', () => {
 test('arcPoints: the host rows [t, x, y, z] as the line points, flat', () => {
   assert.deepEqual([...arcPoints([[0, 1, 2, 3], [0.01, 4, 5, 6]])], [1, 2, 3, 4, 5, 6]);
   assert.equal(arcPoints(Array.from({ length: 3000 }, (_, i) => [i, 0, 0, 0])).length, 3 * 2048);
+});
+
+test("aim: the host's world points are drawn as they are, so Balance about home (z 30) puts the ring on the plate", () => {
+  const was = [globalThis.getComputedStyle, globalThis.document];
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  globalThis.document = { documentElement: {} };
+  try {
+    const scene = new THREE.Scene();
+    const aim = makeAim({ v: { THREE, scene, stage: { watchTheme() {} }, render() {} } });
+    const r = 10, top = 30 + 43; // the plate's top at home z 30 with the plant's plateTop 43 (mm, world)
+    const landing = { t: 0.4, xy: [12, -3], p: [12, -3, top + r], onPlate: true };
+    aim.show({ p: [0, 0, 300], arc: [[0, 0, 0, 300], [0.4, 12, -3, top + r]], landing }, r);
+    const [ball, ring] = scene.getObjectByName('catch-aim').children;
+    assert.deepEqual(ball.position.toArray(), [0, 0, 300]);
+    close(ring.position.z, top + 0.4); // the ball's bottom there + 0.4: not 30 mm low, inside the plate
+    assert.deepEqual(ring.position.toArray().slice(0, 2), [12, -3]);
+  } finally {
+    [globalThis.getComputedStyle, globalThis.document] = was;
+  }
 });
 
 test('command: the aimed form host/pitch.py takes, one launch setter, backspin lifting', () => {
