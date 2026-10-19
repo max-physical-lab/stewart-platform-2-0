@@ -9,6 +9,8 @@
 #   plat_memgb           physical RAM, whole GB (rounded down)
 #   plat_loadavg         the 1-minute load average
 #   plat_mtime <file>    modification time, epoch seconds (0: missing)
+#   plat_size <file>     size in bytes (0: missing)
+#   plat_sha256 [file …] sha256sum or shasum -a 256 (whichever exists): "<sha256>  <file>" lines
 # SP2_PLAT_OS=darwin|linux forces the branch. `nproc --all`: plain nproc obeys OMP_NUM_THREADS (=1 in the
 # test env) and reported a 1-CPU box.
 case ${SP2_PLAT_OS:-$(uname -s)} in
@@ -32,4 +34,11 @@ plat_loadavg() {
 plat_mtime() {
   [ -e "$1" ] || { echo 0; return; }
   if [ "$_plat" = darwin ]; then stat -f %m "$1"; else stat -c %Y "$1"; fi
+}
+plat_size() {
+  [ -e "$1" ] || { echo 0; return; }
+  if [ "$_plat" = darwin ]; then stat -f %z "$1"; else stat -c %s "$1"; fi
+}
+plat_sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi
 }

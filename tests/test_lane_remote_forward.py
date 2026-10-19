@@ -161,7 +161,7 @@ def test_jobs_shipping_the_same_new_assets_upload_them_once(tmp_path):
     b = Box(tmp_path)
     (b.repo / "web" / "assets").mkdir(parents=True)
     (b.repo / "web" / "assets" / "m.bin").write_text("x" * 1000)
-    env = {"FAKE_ASSETS": "1", "FAKE_UPLOAD_SECS": "2"}
+    env = {"FAKE_ASSETS": "1", "FAKE_UPLOAD_SECS": "2", "SP2_SHIP_LEGACY": "1"}
     ps = [b.popen("echo", **env) for _ in range(3)]
     errs = [p.communicate(timeout=60)[1] for p in ps]
     assert [p.returncode for p in ps] == [0, 0, 0], errs
@@ -227,11 +227,11 @@ def test_a_second_hash_differing_in_one_file_uploads_only_that_file(tmp_path, zs
         (a / f"{n}.json").write_text(n * 500)
     (b.repo / "cad" / "out" / "plate.step").write_text("step" * 100)
     objects = b.fake / "boxhome" / "assets" / "objects"
-    code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_SHIP_ZSTD=zstd)
+    code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_SHIP_ZSTD=zstd, SP2_SHIP_LEGACY="1")
     assert reason == "", err
     assert code == 0 and b.count("upload") == 1 and len(list(objects.iterdir())) == 4, err
     (a / "two.json").write_text("changed" * 100)  # a new hash: the other three files are on the box already
-    code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_SHIP_ZSTD=zstd)
+    code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_SHIP_ZSTD=zstd, SP2_SHIP_LEGACY="1")
     assert reason == "", err
     assert code == 0 and b.count("upload") == 2 and len(list(objects.iterdir())) == 5, err
     sets = [p for p in (b.fake / "boxhome" / "assets").iterdir() if len(p.name) == 16]
@@ -239,7 +239,7 @@ def test_a_second_hash_differing_in_one_file_uploads_only_that_file(tmp_path, zs
     for s in sets:
         assert sorted(str(p.relative_to(s)) for p in s.rglob("*") if p.is_file()) == [
             "cad/out/plate.step", "web/assets/one.json", "web/assets/three.json", "web/assets/two.json"]
-    code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_SHIP_ZSTD=zstd)  # unchanged: nothing goes up
+    code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_SHIP_ZSTD=zstd, SP2_SHIP_LEGACY="1")  # unchanged: nothing goes up
     assert (code, reason) == (0, "") and b.count("upload") == 2, err
 
 
@@ -248,7 +248,7 @@ def test_an_upload_that_makes_no_progress_is_killed_and_the_forward_exits_69(tmp
     fails with the reason, and lane.sh turns that into 69 rather than running the job on oscar."""
     b = Box(tmp_path)
     _big_assets(b)
-    env = {"FAKE_ASSETS": "1", "FAKE_UPLOAD_SECS": "120", "SP2_SHIP_STALL_SECS": "3"}
+    env = {"FAKE_ASSETS": "1", "FAKE_UPLOAD_SECS": "120", "SP2_SHIP_STALL_SECS": "3", "SP2_SHIP_LEGACY": "1"}
     t0 = time.monotonic()
     code, reason, err = b.run("echo", **env)
     assert time.monotonic() - t0 < 40, err
@@ -263,6 +263,6 @@ def test_an_upload_that_makes_no_progress_is_killed_and_the_forward_exits_69(tmp
 def test_a_slow_upload_is_killed_after_the_slow_window(tmp_path):
     b = Box(tmp_path)
     _big_assets(b)
-    code, reason, err = b.run("echo", FAKE_ASSETS="1", FAKE_UPLOAD_SECS="120", SP2_SHIP_STALL_SECS="1000",
+    code, reason, err = b.run("echo", FAKE_ASSETS="1", FAKE_UPLOAD_SECS="120", SP2_SHIP_STALL_SECS="1000", SP2_SHIP_LEGACY="1",
                               SP2_SHIP_SLOW_SECS="4", SP2_SHIP_MIN_BPS="10000000")
     assert "stalled (under 10.0 MB/s" in err and "shipping to the box failed" in reason, (code, reason, err)

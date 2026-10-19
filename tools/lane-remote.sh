@@ -178,13 +178,14 @@ if ! { bg cloud_ship "$ref" "$jobid" 2>"$tmp/ship.log" && bg ssh_ "$box" "[ -d j
 fi
 t1=$(date +%s)
 [ -z "${SP2_LANE_TRACE:-}" ] || cat "$tmp/ship.log" >&2
+[ -n "${SP2_LANE_TRACE:-}" ] || { grep -E 'build products|S3' "$tmp/ship.log" >&2 || :; }  # what the ship moved, in one or two lines
 
 vcpu=$(cat "$CLOUD_STATE/vcpu" 2>/dev/null || echo 0)
 [ "$vcpu" -eq 0 ] || [ "$p" -le "$vcpu" ] || { echo "lane: $p processes asked, the box has $vcpu vCPUs: using $vcpu" >&2; p=$vcpu; }
 cmd=
 for a in "$@"; do cmd="$cmd $(q "$a")"; done
 envs=
-for n in $(compgen -e | grep '^SP2_' | grep -Ev '^SP2_(LANE|LOCAL|ON_BOX|WORKERS|CLOUD)'); do envs="$envs $n=$(q "${!n}")"; done
+for n in $(compgen -e | grep '^SP2_' | grep -Ev '^SP2_(LANE|LOCAL|ON_BOX|WORKERS|CLOUD|SHIP|S3)'); do envs="$envs $n=$(q "${!n}")"; done
 [ -z "$envs" ] || cmd="env$envs$cmd"
 [ -z "$rel" ] || cmd="cd $(q "$rel") && $cmd"
 echo "lane: forwarding to $box ($p of ${vcpu:-?} vCPUs; shipped in $((t1 - t0)) s)" >&2

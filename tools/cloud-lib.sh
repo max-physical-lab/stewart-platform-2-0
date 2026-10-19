@@ -77,8 +77,24 @@ cloud_resume() {
     sleep "${SP2_CLOUD_SSH_POLL:-5}"
   done
   ssh_ "$box" "sh -c $(q "$(cat "$here/cloud-store.sh")") store prune resume" < /dev/null || :  # keep the last 3 asset sets
+  cloud_attach_profile "$stopped_id" || :  # (a box from before the S3 store has none)
   iid=$stopped_id
   echo "$tool: restarted $iid $box (the stopped box kept its disk: assets, venvs, caches)" >&2
+}
+
+# cloud_attach_profile <ip|iid>: the box reads and writes the artifact bucket as the instance profile $CLOUD_PROFILE
+# (tools/cloud-infra.sh); a box launched before it existed has none. Attached to a running instance, no reboot.
+cloud_attach_profile() {
+  local f=Name=ip-address id=$1 cur
+  case $1 in i-*) f=Name=instance-id ;; esac
+  id=$(aws ec2 describe-instances --filters "$f,Values=$1" Name=tag:sp2,Values=1 --query 'Reservations[].Instances[].InstanceId' --output text | head -1) || return 1
+  [ -n "$id" ] || return 1
+  cur=$(aws ec2 describe-iam-instance-profile-associations --filters Name=instance-id,Values="$id" Name=state,Values=associated,associating \
+    --query 'IamInstanceProfileAssociations[0].IamInstanceProfile.Arn' --output text) || return 1
+  case $cur in *"/$CLOUD_PROFILE") return 0 ;; esac
+  aws ec2 associate-iam-instance-profile --instance-id "$id" --iam-instance-profile "Name=$CLOUD_PROFILE" >/dev/null || return 1
+  echo "${tool:-cloud}: attached instance profile $CLOUD_PROFILE to $id (credentials appear within ~30 s)" >&2
+  sleep "${SP2_CLOUD_PROFILE_WAIT:-20}"
 }
 
 # cloud_open_door: SSH from this caller's /32 only. Sets $cidr. With no box up, the rules of
@@ -138,6 +154,7 @@ cloud_launch() {
   local tspec=(--tag-specifications "${spec[@]}")
   aws ec2 run-instances "$@" --image-id "${CLOUD_AMI_CACHE:-$CLOUD_AMI}" --instance-type "$t" --key-name "$CLOUD_KEY_NAME" \
     --security-group-ids "$CLOUD_SG" --count 1 --instance-initiated-shutdown-behavior "$behavior" \
+    --iam-instance-profile "Name=$CLOUD_PROFILE" \
     --metadata-options HttpTokens=required,HttpPutResponseHopLimit=1 \
     --block-device-mappings "DeviceName=/dev/sda1,Ebs={VolumeSize=$CLOUD_DISK_GB,VolumeType=gp3,DeleteOnTermination=true}" \
     --user-data "file://$ud" ${market[@]+"${market[@]}"} "${tspec[@]}" --query 'Instances[0].InstanceId' --output text

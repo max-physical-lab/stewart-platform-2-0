@@ -1,6 +1,10 @@
 # Sourced by tools/cloud-run.sh after cloud-lib.sh: put a commit and this working
 # tree's build products on the box, incrementally, the way a warm box keeps
 # them (tools/cloud-job.sh lists what lives there). Needs $box, $top, $tmp.
+# The build products go through S3 (tools/cloud-s3.sh, cloud-store.sh `s3get`): this machine uploads to the bucket
+# only what is missing there, the box downloads inside the region. The tar over ssh (_cloud_ship_assets) is the
+# fallback when S3 fails (and SP2_SHIP_LEGACY=1 forces it).
+. "$(dirname "${BASH_SOURCE[0]}")/cloud-s3.sh"
 # scp_: the same door as ssh_.
 scp_() { scp -q -i "$CLOUD_KEY_FILE" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR $(mux_opts) "$@"; }
 
@@ -15,10 +19,8 @@ cloud_ship() {
   local ref=$1 id=$2 ah=none st=0 names
   tmpref=refs/sp2-cloud/$$
   git update-ref "$tmpref" "$ref" || return 1
-  names=$(cd "$top" && ls -d web/assets cad/out 2>/dev/null | tr '\n' ' ')  # none: a fresh worktree has no build products
-  : > "$tmp/manifest"  # "<sha256>  <path>" a file: the hash below is of it, and cloud-store.sh on the box reads it
-  [ -z "$names" ] || { (cd "$top" && find $names -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256) > "$tmp/manifest" \
-    && ah=$(shasum -a 256 < "$tmp/manifest" | cut -c1-16); }
+  # $tmp/manifest: "<sha256>  <path>" a file; $ah is the hash of it (cloud-s3.sh), or none: a fresh worktree has no build products
+  cloud_manifest "$top" "$tmp/manifest" || return 1
   # One upload per hash per caller machine: N jobs forwarded at once with new build products would each
   # send their own copy. The lock covers the HAVE/NEED check and the upload, so a waiter re-checks and
   # finds HAVE-ASSETS. Per hash (other hashes go in parallel); no timeout (a parallel upload is the failure).
@@ -50,13 +52,13 @@ _cloud_ship_stage() {
   # shims and lane.sh are replaced only when they differ (a job running beside this one keeps its files), by
   # rename: shims is a symlink to shims.d/<id>, swapped by one rename (mv -T), so PATH never sees it missing
   # (a box from before this still has a real dir: moved aside once)
-  reply=$(COPYFILE_DISABLE=1 tar --no-xattrs -C "$here" -cf - cloud-shims lane.sh plat.sh | ssh_ "$box" 9>&- "mkdir -p stage.$id && tar -C stage.$id -xf - \
+  reply=$(COPYFILE_DISABLE=1 tar --no-xattrs -C "$here" -cf - cloud-shims lane.sh plat.sh cloud-store.sh | ssh_ "$box" 9>&- "mkdir -p stage.$id && tar -C stage.$id -xf - \
     && { diff -rq stage.$id/cloud-shims shims >/dev/null 2>&1 && rm -rf stage.$id/cloud-shims || { mkdir -p shims.d && rm -rf shims.d/$id && mv stage.$id/cloud-shims shims.d/$id \
       && { [ ! -d shims ] || [ -L shims ] || mv shims shims.legacy.$id; } && ln -sfn shims.d/$id shims.new.$id && mv -T shims.new.$id shims \
       && { ls -dt shims.d/* | tail -n +4 | xargs rm -rf; true; }; }; } \
-    && mkdir -p assets/none && mv -f stage.$id/plat.sh plat.sh && mv -f stage.$id/lane.sh lane.sh && rm -rf stage.$id && { [ -d sp2.git ] || git init -q --bare sp2.git; } \
+    && mkdir -p assets/none && mv -f stage.$id/plat.sh plat.sh && mv -f stage.$id/cloud-store.sh store.sh && mv -f stage.$id/lane.sh lane.sh && rm -rf stage.$id && { [ -d sp2.git ] || git init -q --bare sp2.git; } \
     && { if git -C sp2.git cat-file -e $ref^{commit} 2>/dev/null; then echo HAVE-CODE; else echo NEED-CODE; git -C sp2.git for-each-ref --format='%(objectname)' refs/heads; fi; \
-         if [ -d assets/$ah ] || [ $ah = none ]; then echo HAVE-ASSETS; else echo NEED-ASSETS; fi; }") || return 1
+         if [ -d assets/$ah ] || [ $ah = none ]; then echo HAVE-ASSETS; else echo NEED-ASSETS; command -v aws >/dev/null 2>&1 || echo NO-AWS; fi; }") || return 1
   case $reply in
     *NEED-CODE*)
       for sha in $(printf '%s\n' "$reply" | grep -E '^[0-9a-f]{40}$'); do
@@ -70,8 +72,26 @@ _cloud_ship_stage() {
   case $reply in
     *NEED-ASSETS*)
       echo "$tool: build products $ah: $(cd "$top" && du -shc $names | tail -1 | cut -f1)" >&2
+      if [ "${SP2_SHIP_LEGACY:-0}" != 1 ]; then
+        case $reply in *NO-AWS*) ssh_ "$box" 9>&- "sh -s" < "$here/cloud-box-aws.sh" >&2 || echo "$tool: could not install the aws CLI on the box" >&2 ;; esac
+        _cloud_ship_assets_s3 "$ah" "$id" && return 0
+        echo "$tool: S3 path failed; sending the build products over ssh" >&2
+      fi
       _cloud_ship_assets "$ah" "$id" || return 1 ;;
   esac
+}
+
+# _cloud_ship_assets_s3 <ah> <id>: this machine puts what S3 lacks into the bucket (no job pipe involved), the box
+# fetches the set from the bucket and links it together. A box that cannot read the bucket (no instance profile:
+# a box from before the S3 store) gets the profile attached and one more try.
+_cloud_ship_assets_s3() {
+  local ah=$1 id=$2 try
+  s3_publish "$ah" "$top" "$tmp/manifest" || return 1
+  for try in 1 2; do
+    ssh_ "$box" 9>&- "SP2_BUCKET=$CLOUD_BUCKET AWS_DEFAULT_REGION=$CLOUD_REGION sh store.sh s3get $id $ah" < "$tmp/manifest" && return 0
+    [ $try = 2 ] || cloud_attach_profile "${box#*@}" || return 1
+  done
+  return 1
 }
 
 # store_ <verb> <id> <ah>: a verb of tools/cloud-store.sh on the box (the script is the command, so stdin is the verb's data).

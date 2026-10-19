@@ -44,7 +44,8 @@ main() {
     fi
     exit 0
   fi
-  if [ -n "$lane_id" ]; then cloud_state_set "$lane_id" "$lane_ip" "$(iso_epoch "$lane_t")"; echo "$tool: lane already up: $lane_id $lane_ip"; exit 0; fi
+  if [ -n "$lane_id" ]; then cloud_attach_profile "$lane_id" || echo "$tool: could not attach $CLOUD_PROFILE to $lane_id (build products will go over ssh)" >&2
+    cloud_state_set "$lane_id" "$lane_ip" "$(iso_epoch "$lane_t")"; echo "$tool: lane already up: $lane_id $lane_ip"; exit 0; fi
   [ -f "$CLOUD_KEY_FILE" ] || { echo "$tool: no key $CLOUD_KEY_FILE" >&2; exit 1; }
   cloud_open_door
   if cloud_resume; then
