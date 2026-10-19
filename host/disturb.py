@@ -27,6 +27,8 @@ from collections import deque
 
 import numpy as np
 
+from balance.scenarios import SETTLE_MM
+
 from .profiles import SHAPES, series
 from .response import Response, baseline
 
@@ -124,7 +126,8 @@ class Disturber:
     def __getstate__(self) -> dict:
         return {**self.__dict__, "space": None}  # the restarted process's own (host/snapshot.py)
 
-    def start(self, msg: dict, rng: np.random.Generator) -> dict:
+    def start(self, msg: dict, rng: np.random.Generator, settle_ball=None) -> dict:
+        """An event now (settle_ball: Balance's ball band, host/response.py)."""
         p = self.plant
         ev = resolve(msg, rng, self.radius)
         ball = p.placed
@@ -143,7 +146,7 @@ class Disturber:
             ev["T"], t1 = T, p.t + T
         self.n += 1
         ev.update(id=self.n, t0=p.t, t1=t1)
-        ev["response"] = Response(p.t, t1, baseline([d for _, d in self.recent]), ball)
+        ev["response"] = Response(p.t, t1, baseline([d for _, d in self.recent]), ball, settle_ball if ball else None)
         self.events.append(ev)
         return ev
 
@@ -165,7 +168,8 @@ class Disturber:
         """Event eid ends now (None: every one, and the weight comes off)."""
         p, hit = self.plant, False
         for e in self.events:
-            if (eid is None or e["id"] == eid) and e.get("off") is None and (e["t1"] is None or e["t1"] > p.t):
+            acting = e.get("off") is None and (e["kind"] == "weight" or p.ext.active(e["slot"]))
+            if (eid is None or e["id"] == eid) and acting:
                 hit = True
                 e["off"] = p.t
                 if e["kind"] == "weight":
@@ -199,7 +203,7 @@ class Disturber:
         self.t_read = p.t
         evs = []
         for e in list(self.events)[-KEEP:]:
-            live = e.get("off") is None and (e["t1"] is None or p.t < e["t1"])
+            live = e.get("off") is None and (e["kind"] == "weight" or p.ext.active(e["slot"]))
             out = {k: v for k, v in e.items() if k not in ("response", "slot")}
             evs.append({**out, "live": live, "metrics": e["response"].metrics()})
         puck = next((e["puck"] for e in reversed(self.events) if e["kind"] == "weight" and e.get("off") is None
@@ -227,8 +231,9 @@ def of(live, make: bool = True) -> Disturber | None:
 
 def command(live, msg: dict) -> None:
     """A page's disturb or undisturb (host/commands.py)."""
-    if msg["action"] == "disturb":
-        of(live).start(msg, live.rng)
+    if msg["action"] == "disturb":  # in Balance it has settled when the ball has (balance/scenarios.py)
+        band = (tuple(live.spec.target), SETTLE_MM) if live.mode == "balance" else None
+        of(live).start(msg, live.rng, band)
     else:
         of(live).stop(msg.get("id"))
 

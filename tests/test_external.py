@@ -114,7 +114,7 @@ def test_the_kernel_is_the_python_step_with_every_load():
                     p.ext.start(p.s + 2, rows, k, r, frame, hold, base)
         if ref.s == 700:
             for p in (ref, fast):
-                p.ext.stop(1)
+                p.ext.stop((1, p.ext.gen[1]))
                 p.wrench[:] = [0, 1.0, 0, 0, 0, 0.01]
         n = int(rng.integers(1, 9))
         for _ in range(n):
@@ -123,3 +123,55 @@ def test_the_kernel_is_the_python_step_with_every_load():
         for name in ("qpos", "qvel", "qfrc_applied"):
             assert _bits(getattr(ref.d, name), getattr(fast.d, name)), (ref.s, name)
         assert _bits(ref.ext.E, fast.ext.E) and _bits(ref.m.opt.gravity, fast.m.opt.gravity), ref.s
+
+
+def test_bad_profiles_are_refused_and_a_stale_handle_stops_nothing(plant):
+    p, x = plant, plant.ext
+    for bad in (dict(rows=_rows(n=0), k=1), dict(rows=_rows(n=2), k=1.5), dict(rows=_rows(n=2) * np.nan, k=1),
+                dict(rows=_rows(n=2), k=1, point_m=(np.nan, 0, 0)), dict(rows=_rows(n=2), k=1, frame="moon")):
+        with pytest.raises(ValueError):
+            x.start(p.s, **bad)
+    h = x.start(p.s, _rows(F=(1, 0, 0), n=2), 1)
+    p.run(p.s + 5)
+    h2 = x.start(p.s, _rows(F=(1, 0, 0), n=1), 1, hold=True)  # the same slot again
+    assert h2[0] == h[0] and h2 != h
+    x.stop(h)  # the old one's: ended already
+    assert x.active(h2)
+    x.stop(h2)
+    with pytest.raises(ValueError):
+        x.weight(p.m, 0.1, (0.2, 0.0))  # off the plate
+
+
+def test_a_weight_is_the_compiled_body_and_comes_off_to_the_compiled_model():
+    """Set at run time = compiled in (mj_setConst's constants too); taken off = never there."""
+    p, ref = Plant(None), Plant(None)
+    keep = {k: getattr(ref.m, k).copy() for k in dir(ref.m) if isinstance(getattr(ref.m, k, None), np.ndarray)}
+    p.ext.weight(p.m, 0.2, (0.07, -0.04))
+    assert p.m.stat.meaninertia != ref.m.stat.meaninertia  # recomputed with the weight
+    p.ext.weight(p.m, 0.0)
+    for k, v in keep.items():
+        a = getattr(p.m, k)
+        if k not in ("geom_pos", "geom_size", "geom_aabb", "geom_rbound", "geom_sameframe"):  # the parked geom: shaped, no contact
+            assert np.allclose(a, v, rtol=1e-12, atol=1e-12), k
+    assert p.m.stat.meaninertia == pytest.approx(ref.m.stat.meaninertia, rel=1e-12)
+
+
+def test_a_snapshot_keeps_the_weight_and_the_shaking_base(rig_json, tmp_path):
+    from host import report, snapshot  # noqa: PLC0415
+    from host.live import Live  # noqa: PLC0415
+    path = tmp_path / "snap.pkl"
+    a = Live(rig_json, lambda m: None, powered=True, seed=3)
+    a.runner.advance(0.2)
+    a._apply({"type": "sim", "action": "disturb", "kind": "weight", "mass": 0.25, "at": [60, 20]})
+    a._apply({"type": "sim", "action": "disturb", "kind": "shake", "size": 3.0, "T": 1.0})
+    a.runner.advance(a.plant.t + 0.3)
+    assert not np.array_equal(a.plant.m.opt.gravity, [0, 0, -9.81])  # the base mid-shake
+    snapshot.save(a, path)
+    b = Live(rig_json, lambda m: None, powered=True, seed=77)
+    snapshot.restore(b, path)
+    for s in (a, b):
+        s.runner.advance(s.plant.t + 1.0)
+    fa, fb = report.frame(a), report.frame(b)
+    fa.pop("w"), fb.pop("w")
+    assert np.array_equal(a.plant.d.qpos, b.plant.d.qpos) and fa == fb
+    assert np.array_equal(b.plant.m.opt.gravity, [0, 0, -9.81]) and b.plant.m.body_mass[b.plant.ext.body] == 0.25

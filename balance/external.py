@@ -111,38 +111,40 @@ class External:
         self.E[G0:G0 + 3] = m.opt.gravity
         self.rows: list = [None] * NSLOT  # each slot's rows (T is them end to end)
         self.body, self.geom = m.body("load").id, m.geom("load").id
-        m.body_sameframe[self.body] = m.geom_sameframe[self.geom] = 0  # compiled at the plate's origin: moved by weight
-        self.chain = [self.body]  # the load and every body it hangs from: their subtree masses
-        while self.chain[-1] != 0:
-            self.chain.append(int(m.body_parentid[self.chain[-1]]))
+        self.radius = float(m.geom("plate").size[0])  # m: the plate top a weight stands on
+        self.gen = [0] * NSLOT  # each slot's profiles so far: a stale handle stops nothing
         self.mass = 0.0
         self.puck: dict | None = None
 
     # ---- profiles ----
     def start(self, s0: int, rows: np.ndarray, k: int, point_m=(0, 0, 0), frame: str = "world", hold=False,
-              base=False) -> int:
-        """A profile from step s0 (rows n×9: F, M, a), one row per k steps: -> its slot."""
-        rows = np.asarray(rows, float).reshape(-1, 9)
-        if not len(rows) or k < 1 or frame not in ("world", "plate") or not np.isfinite(rows).all():
-            raise ValueError("a profile: rows of F, M, a (finite), k ≥ 1, frame world|plate")
+              base=False) -> tuple[int, int]:
+        """A profile from step s0 (rows n×9: F, M, a), one row per k steps: -> its handle (slot, generation)."""
+        rows, point = np.asarray(rows, float).reshape(-1, 9), np.asarray(point_m, float)
+        if (not len(rows) or not isinstance(k, int) or k < 1 or frame not in ("world", "plate")
+                or not np.isfinite(rows).all() or point.shape != (3,) or not np.isfinite(point).all()):
+            raise ValueError("a profile: rows of F, M, a (finite), an integer k ≥ 1, a finite point, frame world|plate")
         free = [j for j in range(NSLOT) if self.X[j, ON] == 0]
         if not free:
             raise ValueError(f"{NSLOT} disturbances already act: stop one first")
         j = free[0]
         self.rows[j] = rows
-        self.X[j] = [1, s0, k, len(rows), 0, bool(hold), frame == "plate", *point_m, bool(base)]
+        self.X[j] = [1, s0, k, len(rows), 0, bool(hold), frame == "plate", *point, bool(base)]
+        self.gen[j] += 1
         self._pack()
-        return j
+        return j, self.gen[j]
 
-    def stop(self, j: int | None = None) -> None:
-        """Slot j ends now (None: every slot)."""
-        for i in range(NSLOT) if j is None else [j]:
+    def stop(self, handle: tuple[int, int] | None = None) -> None:
+        """The profile of `handle` ends now, if it still acts (None: every one)."""
+        for i in range(NSLOT) if handle is None else [handle[0]]:
+            if handle is not None and self.gen[i] != handle[1]:
+                continue  # it ended, and its slot runs another since
             self.X[i, ON] = 0
             self.rows[i] = None
         self._pack()
 
-    def active(self, j: int) -> bool:
-        return bool(self.X[j, ON])
+    def active(self, handle: tuple[int, int]) -> bool:
+        return self.gen[handle[0]] == handle[1] and bool(self.X[handle[0], ON])
 
     def _pack(self) -> None:
         """T: the live slots' rows end to end, their offsets in X (between steps only); a slot that
@@ -170,11 +172,14 @@ class External:
     # ---- the weight ----
     def weight(self, m: mujoco.MjModel, mass: float, xy_m=(0.0, 0.0), radius: float | None = None) -> None:
         """A steel puck of `mass` kg (radius m: else as tall as wide) standing on the plate top at xy
-        (plate frame, m): rigidly on it, in contact with the ball. mass 0: taken off."""
-        if not (math.isfinite(mass) and mass >= 0):
-            raise ValueError(f"weight {mass!r} kg: want ≥ 0")
+        (plate frame, m): rigidly on it, in contact with the ball. mass 0: taken off. The model's
+        constants of its masses (subtree masses, the constraints' inverse weights, mean inertia: what
+        the solver scales by) recomputed as the compiler would (mj_setConst, on scratch data)."""
+        xy = np.asarray(xy_m, float)
+        if (not (math.isfinite(mass) and mass >= 0) or xy.shape != (2,) or not np.isfinite(xy).all()
+                or math.hypot(*xy) > self.radius or (radius is not None and not (0 < radius < self.radius))):
+            raise ValueError(f"weight {mass!r} kg at {xy_m!r} m (radius {radius!r}): want ≥ 0 kg on the plate")
         b, g = self.body, self.geom
-        dm = mass - float(m.body_mass[b])
         if mass == 0:
             m.body_mass[b], m.body_inertia[b], m.body_ipos[b] = 0, 0, 0
             m.geom_contype[g] = m.geom_conaffinity[g] = m.body_contype[b] = m.body_conaffinity[b] = 0
@@ -182,14 +187,13 @@ class External:
         else:
             r = radius or (mass / (STEEL * 2 * math.pi)) ** (1 / 3)  # h = 2r
             h = mass / (STEEL * math.pi * r * r)
-            c = np.array([*xy_m, self.top + h / 2])
+            c = np.array([*xy, self.top + h / 2])
             m.body_mass[b], m.body_ipos[b] = mass, c
             m.body_inertia[b] = [mass * (3 * r * r + h * h) / 12] * 2 + [mass * r * r / 2]
             m.geom_pos[g], m.geom_size[g, :2] = c, [r, h / 2]
             m.geom_rbound[g] = math.hypot(r, h / 2)
             m.geom_aabb[g] = [0, 0, 0, r, r, h / 2]
             m.geom_contype[g] = m.geom_conaffinity[g] = m.body_contype[b] = m.body_conaffinity[b] = 1
-            self.puck = {"mass": mass, "xy": [float(v) for v in xy_m], "radius": r, "height": h}
-        for c in self.chain:
-            m.body_subtreemass[c] += dm
+            self.puck = {"mass": mass, "xy": xy.tolist(), "radius": r, "height": h}
+        mujoco.mj_setConst(m, mujoco.MjData(m))
         self.mass = mass

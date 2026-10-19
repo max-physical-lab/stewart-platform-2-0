@@ -13,7 +13,9 @@ CHECK_S).
 
 Metrics: peak deviation (mm: the translation's norm, deg: the largest
 axis), the settle time (s from the disturbance's end to its last exit from
-the band: max(BAND, 1.5 × the baseline before it); None until settled), the
+the band: max(BAND, 1.5 × the baseline before it); in Balance, `ball` =
+(target, mm): the ball's band around its target instead, as
+balance/scenarios.py settles; None until settled), the
 peak torque share and whether a drive saturated, the first fault, the
 ball's fate (none: no ball at the start, kept, fell) and its farthest
 distance from the plate center, and whether the pose stayed in the space.
@@ -36,10 +38,11 @@ def size(dev) -> tuple[float, float]:
 
 
 class Response:
-    def __init__(self, t0: float, t1: float | None, baseline=(0.0, 0.0), ball: bool = False):
+    def __init__(self, t0: float, t1: float | None, baseline=(0.0, 0.0), ball: bool = False, settle_ball=None):
         """t0, t1: the disturbance's start and end (None: until removed, a weight: settled from t0);
-        baseline: the deviation's peak (mm, deg) just before it; ball: one on the plate at t0."""
-        self.t0, self.t1 = t0, t1
+        baseline: the deviation's peak (mm, deg) just before it; ball: one on the plate at t0;
+        settle_ball: (target xy mm, band mm): settled is the ball's (Balance)."""
+        self.t0, self.t1, self.settle_ball = t0, t1, settle_ball
         self.band = tuple(max(b, 1.5 * x) for b, x in zip(BAND, baseline))
         self.peak, self.peak_t = [0.0, 0.0], None
         self.load, self.fault, self.space = 0.0, None, True
@@ -64,7 +67,12 @@ class Response:
         if mm > self.peak[0] or deg > self.peak[1]:
             self.peak_t = t
         self.peak = [max(self.peak[0], mm), max(self.peak[1], deg)]
-        if mm > self.band[0] or deg > self.band[1] or t < self.end:
+        if self.settle_ball is not None:
+            (cx, cy), band = self.settle_ball
+            out = ball is None or math.hypot(ball[0] - cx, ball[1] - cy) > band
+        else:
+            out = mm > self.band[0] or deg > self.band[1]
+        if out or t < self.end:
             self.out_t = t
         self.load = max(self.load, load)
         if fault and self.fault is None:
