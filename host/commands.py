@@ -7,6 +7,9 @@ from live.py for length: it uses Live's private state on purpose."""
 
 from __future__ import annotations
 
+import copy
+import math
+
 from .host import Hold
 from .motion import as_pose
 from .plan import plan_path
@@ -62,9 +65,40 @@ def apply(live, msg: dict, page=None) -> None:
             raise ValueError(f"not while the pose is unknown: {h.lost}")
         live.runner.machine.power(msg["action"])
     elif kind == "sim":
-        live._sim(msg, page)
+        sim(live, msg, page)
     else:
         raise ValueError(f"unknown command {kind!r}")
+
+
+def sim(live, msg: dict, page=None) -> None:
+    """A simulated-world action (host/report.py): the world's hand (host/world.py), the timescale,
+    a new ball or a power-cycled machine."""
+    from .live import MAX_K, SESSION  # noqa: PLC0415 — live imports this module
+
+    p, act = live.plant, msg["action"]
+    if act == "preview":  # a throw's predicted flight, to the asking page; nothing changes
+        live.emit({"type": "preview", "to": page, "throw": world.preview(p, msg)})
+    elif act == "timescale":
+        k = float(msg["k"])
+        if not (math.isfinite(k) and 0 < k <= MAX_K):
+            raise ValueError(f"timescale {msg['k']!r}: want 0 < k ≤ {MAX_K}")
+        live.k = live.rt = k  # rt: until frames say otherwise, keeping up
+        live.rt_sim = live.rt_wall = live.rt_adv = live.rt_over = live.rt_chunks = 0  # a window at one k
+    elif act in ("reset", "kind"):  # all or nothing: the old machine back if its mode fails on the new one
+        m = live.motion
+        saved = {k: getattr(live, k) for k in SESSION}, m.plan, copy.copy(m.filter)  # reset() rebinds its arrays
+        try:
+            on = act == "kind" and live.host.power == "on"  # a new ball, the machine as it was; reset: power-cycled
+            live._build(msg["kind"] if act == "kind" else live.ball, on)
+            live._set_mode(saved[0]["mode"] if on else "idle")
+        except Exception:
+            live.__dict__.update(saved[0])
+            m.plan, m.filter = saved[1], saved[2]
+            raise
+    elif (info := world.ball(p, live.runner, live.rng, act, msg)) is not None:
+        live.throws += 1
+        live.throw = {"id": live.throws, "t": p.t, "kind": live.ball, **info}
+        live.emit({"type": "throw", "throw": live.throw})
 
 
 def rest(live):
@@ -113,9 +147,10 @@ def script(live, name: str, points) -> None:
 def run(live, page, msg) -> None:
     """One command; refused: answered to its page."""
     re = msg.get("type") if isinstance(msg, dict) else None
+    act = {"action": msg.get("action")} if re == "sim" else {}  # which world action (a preview, a throw …)
     try:
         apply(live, msg, page)
     except (ValueError, KeyError, TypeError) as e:
-        live.emit({"type": "refused", "to": page, "re": re, "message": f"{e}"})
+        live.emit({"type": "refused", "to": page, "re": re, **act, "message": f"{e}"})
     except Exception as e:  # noqa: BLE001 — refused, reported; the session goes on
-        live.emit({"type": "refused", "to": page, "re": re, "message": f"failed: {type(e).__name__}: {e}"})
+        live.emit({"type": "refused", "to": page, "re": re, **act, "message": f"failed: {type(e).__name__}: {e}"})

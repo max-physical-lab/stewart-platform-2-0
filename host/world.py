@@ -17,7 +17,8 @@ PLAIN = (40.0, 30.0, 120.0)  # an unaimed drop: within mm of the center, mm high
 FLICK = 400.0  # mm/s sideways
 PUSH, PUSH_S = 0.6, 0.5  # m/s² of rolling (600 mm/s²) for 0.5 s, horizontal, fixed in the world
 INSIDE_MM = 1.0  # a release this deep in a part (or the plate) is refused: no hand puts a ball there
-TABLE_M = 1e-3  # a ball whose bottom is this close to the table (m) is on it: off the machine
+TABLE_M = 0.025  # m: a ball whose bottom is this close to the table has left the machine (it bounces there: a
+# band, not a touch, so the session's chunks of a few ms see it; nothing of the machine holds a ball this low)
 
 
 def _let_go(plant, rel: pitch.Release) -> None:
@@ -51,7 +52,8 @@ def ball(plant, runner, rng: np.random.Generator, act: str, msg: dict | None = N
         rel, aim = pitch.release(plant, msg)
     elif act == "drop":
         r, h, v = PLAIN
-        rel, aim = pitch.Release(pitch.touching(plant, u * rng.uniform(0, r)) + [0, 0, h],
+        R, o, top, _, rb = pitch.plate(plant)  # h above the plate along its normal, as place_ball (Balance's drops)
+        rel, aim = pitch.Release(R @ np.array([*(u * rng.uniform(0, r)), top + rb + h]) + o,
                                  np.array([*(-u * v), 0.0]), np.zeros(3)), None
     else:
         rel = None

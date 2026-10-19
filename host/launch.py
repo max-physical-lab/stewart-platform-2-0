@@ -48,9 +48,10 @@ def _read(t, p, v, H, T, head, side, mode, t_aim):
         w = (t_aim - t[k - 1]) / (t[k] - t[k - 1])
         q = p[k - 1] + w * (p[k] - p[k - 1])
         return (q[:, :2] - H[:2]) @ head, (q[:, :2] - H[:2]) @ side, q[:, 2]
-    c = crossing(t, p, v, T[2])
-    q = np.nan_to_num(c["p"], nan=-1e3)  # never down through it: far short
-    return (q[:, :2] - H[:2]) @ head, (q[:, :2] - H[:2]) @ side, p[:, :, 2].max(0)
+    q = crossing(t, p, v, T[2])["p"]
+    never = np.isnan(q[:, 0])  # never down through it (in the flight's time): far short
+    along, lat = (q[:, :2] - H[:2]) @ head, (q[:, :2] - H[:2]) @ side
+    return np.where(never, -1e3, along), np.where(never, 0.0, lat), p[:, :, 2].max(0)
 
 
 def _guess(mode, value, d, dz, high):
@@ -79,9 +80,10 @@ def _guess(mode, value, d, dz, high):
 
 
 def solve(H, T, mode: str, value: float, ball: Ball, spin=None, azimuth: float = 0.0,
-          high: bool = False) -> tuple[np.ndarray, float]:
+          high: bool = False, v_max: float = 80.0) -> tuple[np.ndarray, float]:
     """(v0 (3,) m/s, miss m) of the launch from the hand H (3,) to the aim T (3,), both m;
-    `azimuth` (rad) sets the plane when H is above T. Raises ValueError where no launch does."""
+    `azimuth` (rad) sets the plane when H is above T; no faster than v_max. Raises ValueError where
+    no launch does. The launch returned is the best one flown (its miss measured, not predicted)."""
     if mode not in MODES:
         raise ValueError(f"throw: the launch is set by one of {MODES}")
     H, T = np.asarray(H, float), np.asarray(T, float)
@@ -122,17 +124,34 @@ def solve(H, T, mode: str, value: float, ball: Ball, spin=None, azimuth: float =
             r.append(z - (H[2] + dz_apex))
         return np.array(r + ([lat] if spun else []))
 
-    u = np.concatenate([u0, [0.0]]) if spun else u0
+    def cap(u):  # no faster than v_max: a launch speed the solver may not wander past
+        s = float(np.linalg.norm(unpack(u)))
+        if s <= v_max or mode == "speed":
+            return u
+        u = u.copy()
+        if mode == "elevation":
+            u[0] = math.copysign(v_max, u[0])
+        else:
+            u[:2] *= v_max / s
+        return u
+
+    u = cap(np.concatenate([u0, [0.0]]) if spun else u0)
     t_max = (value if mode == "time" else 30.0) + DT
     t_aim = value if mode == "time" else None  # (a time of 0 is refused by the caller)
-    miss = math.inf
+    best, miss, stall = u, math.inf, 0
     for _ in range(ITERS):
         eps = np.maximum(1e-6, 1e-5 * np.abs(u))
         us = np.vstack([u, u + np.diag(eps)])
         t, p, v = _flights(H, us, unpack, spin, ball, t_max, None if t_aim else T[2] - 0.01)
         a, l, z = _read(t, p, v, H, T, head, side, mode, t_aim)
         R = np.array([residual(a[i], l[i], z[i]) for i in range(len(us))])
-        miss = float(np.linalg.norm(R[0]))
+        if not np.isfinite(R).all():
+            break
+        m = float(np.linalg.norm(R[0]))
+        if m < miss:
+            best, miss, stall = u, m, 0
+        elif (stall := stall + 1) >= 4:  # not closing in: out of reach (the turn of the range at most)
+            break
         if miss < TOL / 4:
             break
         J = (R[1:] - R[0]).T / eps
@@ -141,7 +160,8 @@ def solve(H, T, mode: str, value: float, ball: Ball, spin=None, azimuth: float =
         except np.linalg.LinAlgError:
             break
         lim = 0.5 * (np.abs(u) + 1.0)  # a damped step: Newton far from the root overshoots the branch
-        u = u + np.clip(step, -lim, lim)
+        u = cap(u + np.clip(step, -lim, lim))
     if not miss < TOL:
-        raise ValueError(f"throw: no launch reaches the aim ({mode} {value:g}; misses by {miss * 1e3:.0f} mm)")
-    return unpack(u), miss
+        why = f"misses by {miss * 1e3:.0f} mm" if math.isfinite(miss) else "no flight comes down there"
+        raise ValueError(f"throw: no launch reaches the aim ({mode} {value:g}; {why})")
+    return unpack(best), miss

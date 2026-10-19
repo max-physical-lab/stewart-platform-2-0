@@ -130,3 +130,28 @@ def test_a_throw_lets_go_and_a_release_inside_the_plate_is_refused(plant):
     before = plant.d.qpos.copy()
     world.preview(plant, {"aim": [0, 0], "height": 5000})
     assert not plant.placed and (plant.d.qpos == before).all()
+
+
+@pytest.mark.parametrize("name,mode,value,H,kw", [
+    ("golf", "elevation", 89.9, [30, 0, 1.0], {}), ("pingpong", "speed", 8.0, [3, 0, 1.2], {"spin": np.array([0, 0, 1000.0])}),
+    ("pingpong", "time", 10.0, [0.0, 0.0, 30.0], {})])
+def test_an_unreachable_aim_is_refused_quickly(name, mode, value, H, kw):
+    """The solver does not wander off (a launch past v_max, flights that overflow): refused in well under a second."""
+    import time
+    t0 = time.perf_counter()
+    try:
+        v, miss = launch.solve(np.array(H, float), np.array([0.0, 0.0, 0.2]), mode, value, BALLS[name], **kw)
+        assert np.linalg.norm(v) <= 80 + 1e-9 and miss < launch.TOL
+    except ValueError as e:
+        assert "no launch" in str(e) or "out of reach" in str(e)
+    assert time.perf_counter() - t0 < 1.5
+
+
+def test_the_miss_returned_is_the_flown_one_near_the_longest_reach():
+    H, T, ball = np.array([5.0, 0, 1.0]), np.array([0.0, 0, 0.2]), BALLS["golf"]
+    for s in (6.6, 6.7, 7.0):
+        try:
+            v, miss = launch.solve(H, T, "speed", s, ball)
+        except ValueError:
+            continue
+        assert _lands(H, v, T, ball) < miss + 3e-4  # the flown miss (1 ms steps), not one predicted past it

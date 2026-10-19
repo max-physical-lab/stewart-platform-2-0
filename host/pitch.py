@@ -19,7 +19,9 @@ A command gives the release either way:
   that height, as Balance's drops are given (balance/scenarios.py DROP).
 `verified`: the release is one of the drops Balance's Monte Carlo verified
 (DROP: from rest within r of the center, height, sideways speed): a label
-for the page, never a refusal. `describe` adds the free-flight arc the
+for the page, never a refusal. The aim is where the flight comes down
+through the aim's height: on a tilted plate a shallow throw from its high
+side may touch it a little earlier (the plant's contact says where). `describe` adds the free-flight arc the
 pages draw (the host's prediction: no contacts, no physics in the page).
 """
 
@@ -42,6 +44,7 @@ REACH = 30e3  # mm: the hand's horizontal distance from the machine's axis
 SPIN_MAX = 1000.0  # rad/s: a ping-pong loop's spin is ~150 rev/s
 TIME_MAX = 10.0  # s to the aim
 AIM_OFF = 500.0  # mm: an aim beyond the plate's edge by at most this much
+SLACK = 1000.0  # mm: a release's own bounds past the aimed form's (an aim off the axis, on a tilted plate)
 ARC_DT, ARC_EVERY, ARC_T = 2e-3, 5, 12.0  # s: the arc's RK4 step, every 5th row drawn (10 ms), its longest flight
 MM = 1e-3
 
@@ -95,7 +98,8 @@ def _bounded(plant, rel: Release) -> Release:
     R, o, top, _, r = plate(plant)
     if np.linalg.norm(rel.v) > SPEED_MAX:
         raise ValueError(f"throw: {np.linalg.norm(rel.v) / 1e3:.1f} m/s, above {SPEED_MAX / 1e3:g} m/s")
-    if rel.p[2] > touching(plant, (0, 0))[2] + HEIGHT_MAX or np.hypot(*(rel.p[:2] - o[:2])) > REACH:
+    # the aimed form's own bounds (height, distance) hold above any aim: these, a little wider
+    if rel.p[2] > touching(plant, (0, 0))[2] + HEIGHT_MAX + SLACK or np.hypot(*(rel.p[:2] - o[:2])) > REACH + SLACK:
         raise ValueError(f"throw: released more than {HEIGHT_MAX / 1e3:g} m up or {REACH / 1e3:g} m away")
     if rel.p[2] < plant.table / MM + r:
         raise ValueError("throw: released under the table the machine stands on")
@@ -150,18 +154,18 @@ def _aimed(plant, msg) -> tuple[Release, dict]:
     if arc not in ("low", "high"):
         raise ValueError(f"throw: arc {arc!r}: low or high")
     v, miss = launch.solve(H * MM, T * MM, mode, value, plant.ball, spin=spin if spin.any() else None,
-                           azimuth=az, high=arc == "high")
+                           azimuth=az, high=arc == "high", v_max=SPEED_MAX * MM)
     return _bounded(plant, Release(H, v / MM, spin)), {"xy": xy.tolist(), "miss": miss / MM}
 
 
 def verified(plant, rel: Release) -> bool:
     """The release is one of the drops Balance's Monte Carlo verified (balance/scenarios.py DROP)."""
     R, o, top, _, r = plate(plant)
-    local, v = R.T @ (rel.p - o), R.T @ rel.v
+    local = R.T @ (rel.p - o)  # where, in the plate's frame; how it moves, in the world's (as place_ball's)
     h = local[2] - top - r
     lo, hi = DROP["height"]
-    return bool(np.hypot(*local[:2]) <= DROP["r"] and lo <= h <= hi and np.hypot(*v[:2]) <= DROP_V
-                and abs(v[2]) < 1e-6 and not rel.spin.any())
+    return bool(np.hypot(*local[:2]) <= DROP["r"] and lo <= h <= hi and np.hypot(*rel.v[:2]) <= DROP_V
+                and abs(rel.v[2]) < 1e-6 and not rel.spin.any())
 
 
 def describe(plant, rel: Release, aim: dict | None) -> dict:

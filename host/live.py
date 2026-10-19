@@ -21,8 +21,6 @@ The protocol (commands, replies, hello, frames) is host/report.py's.
 
 from __future__ import annotations
 
-import copy
-import math
 import queue
 import threading
 from collections import deque
@@ -246,35 +244,6 @@ class Live:
             self.certifier.run(self, page, re, about, start, target, then)  # a way out: on the worker
             return
         then(self.safety.move(start, target))  # inside the space, or moving (a balance, a script): from this instant
-
-    def _sim(self, msg: dict, page=None) -> None:
-        p, act = self.plant, msg["action"]
-        if act == "preview":  # a throw's predicted flight, to the asking page; nothing changes
-            self.emit({"type": "preview", "to": page, "throw": world.preview(p, msg)})
-            return
-        if act == "timescale":
-            k = float(msg["k"])
-            if not (math.isfinite(k) and 0 < k <= MAX_K):
-                raise ValueError(f"timescale {msg['k']!r}: want 0 < k ≤ {MAX_K}")
-            self.k = self.rt = k  # rt: until frames say otherwise, keeping up
-            self.rt_sim = self.rt_wall = self.rt_adv = self.rt_over = self.rt_chunks = 0  # a window at one k
-            return
-        if act in ("reset", "kind"):  # all or nothing: the old machine back if its mode fails on the new one
-            m = self.motion
-            saved = {k: getattr(self, k) for k in SESSION}, m.plan, copy.copy(m.filter)  # reset() rebinds its arrays
-            try:
-                on = act == "kind" and self.host.power == "on"  # a new ball, the machine as it was; reset: power-cycled
-                self._build(msg["kind"] if act == "kind" else self.ball, on)
-                self._set_mode(saved[0]["mode"] if on else "idle")
-            except Exception:
-                self.__dict__.update(saved[0])
-                m.plan, m.filter = saved[1], saved[2]
-                raise
-            return
-        if (info := world.ball(p, self.runner, self.rng, act, msg)) is not None:
-            self.throws += 1
-            self.throw = {"id": self.throws, "t": p.t, "kind": self.ball, **info}
-            self.emit({"type": "throw", "throw": self.throw})
 
     def _apply(self, msg: dict, page=None) -> None:
         """One command from `page` (raises: refused, nothing changed): host/commands.py."""
