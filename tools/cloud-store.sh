@@ -10,6 +10,7 @@
 #   put <id> <ah> <z>  stdin: a tar of files (their manifest paths), compressed by z = zstd | gzip | none. Verified by sha256, moved into objects/, then build.
 #   build <id> <ah>  assemble assets/<ah> from objects/ by the manifest (rename into place when whole).
 #   clean <id> <ah>  remove what an interrupted put left.
+#   prune <id>       a restarted box: keep the 3 newest asset sets, drop the objects no set links any more.
 # Hardlinks: a job's `cp -a assets/<ah>/. jobs/<id>/` copies content, so jobs never write into the store.
 cd "$HOME" || exit 1
 verb=$1 id=$2 ah=${3:-}
@@ -47,5 +48,8 @@ case $verb in
     rm -rf "$up"
     build ;;
   build) build ;;
+  prune)
+    ls -dt assets/????????????????  2>/dev/null | grep -E "^assets/[0-9a-f]{16}$" | tail -n +4 | xargs rm -rf
+    find assets/objects -type f -links 1 -delete 2>/dev/null; rm -rf assets/up.* assets/*.new.* ;;
   clean) rm -rf "assets/up.$id" "assets/$ah.new.$id" "$man" ;;
 esac

@@ -1,6 +1,6 @@
 #!/bin/sh
-# On the warm box (tools/cloud-up.sh puts it in user-data, started under systemd-run as root): shut down
-# (which terminates the box today; tools/cloud-lib.sh) once it has been idle for the minutes in
+# On the warm box (tools/cloud-up.sh puts it in user-data, run by the sp2-idle systemd unit as root): shut
+# down (which stops a lane box, keeping its disk; tools/cloud-lib.sh) once it has been idle for the minutes in
 # /etc/sp2-idle-min. Checked every 30 s; the box counts as IDLE when
 #   no ssh session is open, OR
 #   (CPU idle >= 97 % since the last check AND no process runs under ~/jobs AND network rx < 2 MB/min).

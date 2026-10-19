@@ -24,6 +24,11 @@ cloud_active() {
     Name=instance-state-name,Values=pending,running,stopping,stopped,shutting-down \
     --query 'Reservations[].Instances[].InstanceId' --output text
 }
+# Instances that hold the SSH door open: a stopped warm box does not.
+cloud_running() {
+  aws ec2 describe-instances --filters Name=tag:sp2,Values=1 Name=instance-state-name,Values=pending,running \
+    --query 'Reservations[].Instances[].InstanceId' --output text
+}
 # cloud_find_lane: sets $lane_id / $lane_ip to the running warm box (empty: none). 1 when AWS did not
 # answer (3 tries): "no box" is then unknown, not true (callers: not "there is none, boot one").
 cloud_find_lane() {
@@ -38,12 +43,50 @@ cloud_find_lane() {
   lane_id=${lane_id:-} lane_ip=${lane_ip:-} lane_t=${lane_t:-}
 }
 
+# cloud_find_stopped: sets $stopped_id to the warm box that is stopped (a stopping one is waited for), empty: none.
+cloud_find_stopped() {
+  local out
+  stopped_id=
+  out=$(aws ec2 describe-instances --filters Name=tag:sp2,Values=1 Name=tag:sp2-role,Values=lane \
+    Name=instance-state-name,Values=stopped,stopping --query 'Reservations[].Instances[].[LaunchTime,InstanceId,State.Name]' --output text) || return 1
+  out=$(printf '%s\n' "$out" | sort | tail -1)
+  [ -n "$out" ] || return 0
+  stopped_id=$(printf '%s' "$out" | cut -f2)
+  case $out in *stopping) aws ec2 wait instance-stopped --instance-ids "$stopped_id" || { stopped_id=; return 1; } ;; esac
+}
+# cloud_resume: start the stopped warm box instead of launching a new one: its disk still holds ~/assets,
+# the venvs, sp2.git, the numba cache and uv, so there is no bootstrap and (nearly) no upload. Sets $iid
+# $box on success; 1 (none stopped, no capacity, the budget, ssh never came): the caller launches as before.
+cloud_resume() {
+  local ip i
+  cloud_find_stopped && [ -n "$stopped_id" ] || return 1
+  cloud_budget_ok || return 1
+  if ! aws ec2 start-instances --instance-ids "$stopped_id" >/dev/null 2>"$tmp/launch.err"; then
+    echo "$tool: could not start $stopped_id ($(tail -1 "$tmp/launch.err")); launching a new box" >&2; return 1
+  fi
+  ledger_open "$stopped_id"
+  aws ec2 wait instance-running --instance-ids "$stopped_id" || return 1
+  ip=$(aws ec2 describe-instances --instance-ids "$stopped_id" --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
+  box=ubuntu@$ip  # a new public IP every start; ssh keeps no host keys here
+  for i in $(seq 60); do
+    ssh_ "$box" true 2>/dev/null && break
+    if [ "$i" -ge 60 ]; then
+      echo "$tool: ssh to the restarted $ip never came up; stopping it" >&2
+      aws ec2 stop-instances --instance-ids "$stopped_id" >/dev/null; ledger_close "$stopped_id"; return 1
+    fi
+    sleep "${SP2_CLOUD_SSH_POLL:-5}"
+  done
+  ssh_ "$box" "sh -c $(q "$(cat "$here/cloud-store.sh")") store prune resume" < /dev/null || :  # keep the last 3 asset sets
+  iid=$stopped_id
+  echo "$tool: restarted $iid $box (the stopped box kept its disk: assets, venvs, caches)" >&2
+}
+
 # cloud_open_door: SSH from this caller's /32 only. Sets $cidr. With no box up, the rules of
 # earlier callers (a home IP that moved, a lane that idled out) go first.
 cloud_open_door() {
   _ip=$(curl -fsS --max-time 10 https://checkip.amazonaws.com | tr -d '[:space:]') || return 1
   cidr=$_ip/32
-  if [ -z "$(cloud_active | tr -d '[:space:]')" ]; then
+  if [ -z "$(cloud_running | tr -d '[:space:]')" ]; then
     for c in $(aws ec2 describe-security-groups --group-ids "$CLOUD_SG" \
         --query 'SecurityGroups[0].IpPermissions[?FromPort==`22`].IpRanges[].CidrIp' --output text); do
       aws ec2 revoke-security-group-ingress --group-id "$CLOUD_SG" --protocol tcp --port 22 --cidr "$c" >/dev/null
@@ -55,17 +98,26 @@ cloud_open_door() {
 # cloud_close_door: take the /32 away unless a box is still up (the lane shares the rule).
 cloud_close_door() {
   [ -n "${cidr:-}" ] || return 0
-  [ -z "$(cloud_active | tr -d '[:space:]')" ] || return 0
+  [ -z "$(cloud_running | tr -d '[:space:]')" ] || return 0
   aws ec2 revoke-security-group-ingress --group-id "$CLOUD_SG" --protocol tcp --port 22 --cidr "$cidr" >/dev/null
 }
 
-# cloud_userdata <file> <max-min> <idle-min>: the box's own shutdown clock (hard cap), and with
-# idle-min > 0 the idle watchdog (tools/cloud-idle.sh).
+# cloud_userdata <file> <max-min> <idle-min>: the box's own clocks as systemd units, so they survive a stop
+# and start (user-data runs once per instance; `systemd-run` units and a pending `shutdown +N` do not):
+# sp2-cap = `shutdown -h +MAX` at every boot (the hard cap counts from each start), and with idle-min > 0
+# sp2-idle = the idle watchdog (tools/cloud-idle.sh). A shutdown STOPS a lane box (its disk, with ~/assets,
+# the venvs and caches, stays) and terminates a oneshot one: --instance-initiated-shutdown-behavior.
 cloud_userdata() {
-  printf '#!/bin/sh\nshutdown -h +%s\n' "$2" > "$1"
-  [ "$3" -gt 0 ] || return 0
-  { echo "echo $3 > /etc/sp2-idle-min"; echo "cat > /usr/local/bin/sp2-idle.sh <<'SP2_EOF'"; cat "$here/cloud-idle.sh"
-    echo SP2_EOF; echo "systemd-run --unit sp2-idle sh /usr/local/bin/sp2-idle.sh"; } >> "$1"
+  {
+    printf '#!/bin/sh\necho %s > /etc/sp2-max-min\necho %s > /etc/sp2-idle-min\n' "$2" "$3"
+    printf "cat > /etc/systemd/system/sp2-cap.service <<'SP2_EOF'\n[Unit]\nDescription=sp2 hard cap\n[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/bin/sh -c 'shutdown -h +\$(cat /etc/sp2-max-min)'\n[Install]\nWantedBy=multi-user.target\nSP2_EOF\n"
+    echo 'systemctl daemon-reload; systemctl enable --now sp2-cap.service'
+    if [ "$3" -gt 0 ]; then
+      echo "cat > /usr/local/bin/sp2-idle.sh <<'SP2_EOF'"; cat "$here/cloud-idle.sh"; echo SP2_EOF
+      printf "cat > /etc/systemd/system/sp2-idle.service <<'SP2_EOF'\n[Unit]\nDescription=sp2 idle watchdog\n[Service]\nExecStart=/bin/sh /usr/local/bin/sp2-idle.sh\n[Install]\nWantedBy=multi-user.target\nSP2_EOF\n"
+      echo 'systemctl daemon-reload; systemctl enable --now sp2-idle.service'
+    fi
+  } > "$1"
 }
 
 # cloud_launch <spot|od> <type> <role: lane|oneshot> <user-data file> <label> [--dry-run]: the
@@ -74,14 +126,18 @@ cloud_launch() {
   local m=$1 t=$2 role=$3 ud=$4 label=$5; shift 5
   local tags="{Key=sp2,Value=1},{Key=sp2-role,Value=$role},{Key=Name,Value=sp2-cloud-$label}"
   local spec=("ResourceType=instance,Tags=[$tags]" "ResourceType=volume,Tags=[$tags]") market=()
+  local behavior=terminate stype=one-time
+  # A lane box STOPS (idle, hard cap, a spot interruption) and keeps its disk; a stopped spot instance needs a
+  # persistent request (one-time cannot be stopped). A oneshot box is terminated.
+  [ "$role" != lane ] || { behavior=stop; stype=persistent; }
   if [ "$m" = spot ]; then
     spec+=("ResourceType=spot-instances-request,Tags=[$tags]")
-    market=(--instance-market-options 'MarketType=spot,SpotOptions={SpotInstanceType=one-time,InstanceInterruptionBehavior=terminate}')
+    market=(--instance-market-options "MarketType=spot,SpotOptions={SpotInstanceType=$stype,InstanceInterruptionBehavior=$behavior}")
   fi
   # one --tag-specifications with every spec after it: a repeated flag keeps only the LAST (the spot request), leaving the instance untagged
   local tspec=(--tag-specifications "${spec[@]}")
   aws ec2 run-instances "$@" --image-id "${CLOUD_AMI_CACHE:-$CLOUD_AMI}" --instance-type "$t" --key-name "$CLOUD_KEY_NAME" \
-    --security-group-ids "$CLOUD_SG" --count 1 --instance-initiated-shutdown-behavior terminate \
+    --security-group-ids "$CLOUD_SG" --count 1 --instance-initiated-shutdown-behavior "$behavior" \
     --metadata-options HttpTokens=required,HttpPutResponseHopLimit=1 \
     --block-device-mappings "DeviceName=/dev/sda1,Ebs={VolumeSize=$CLOUD_DISK_GB,VolumeType=gp3,DeleteOnTermination=true}" \
     --user-data "file://$ud" ${market[@]+"${market[@]}"} "${tspec[@]}" --query 'Instances[0].InstanceId' --output text
