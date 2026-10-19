@@ -34,6 +34,8 @@ from .kin import rot_dist
 from .kinematic import kinematic
 from .limits import fnv, partner_signature
 from .platform import Platform
+from .pad import LEVELS
+from .pad import probe as padded
 from .probe import Probe
 from .project import walk as fast_walk
 
@@ -65,10 +67,13 @@ def run(g):
 
 
 class Space:
-    def __init__(self, rig, collider=None, limits=None, margin: float = CLEAR, step=None, err=None):
+    def __init__(self, rig, collider=None, limits=None, margin: float = CLEAR, step=None, err=None, pad=None):
         if err and limits is None:
             raise ValueError("Space: the operational error needs the joint tables (limits)")
         self.rig, self.collider, self.limits, self.margin, self.err = rig, collider, limits, margin, err
+        if pad is not None and (pad not in LEVELS or not err):
+            raise ValueError(f"Space: pad {pad!r}: want one of {LEVELS}, with the operational error")
+        self.pad = pad  # the meshes by padding (space/pad.py), every mesh mode; None: the certificates
         self.step = margin / 2 if step is None else step
         self.partners = bool(limits is not None and limits.partners and limits.margin == margin)
         self.prober = Probe.of(collider) if collider is not None else None
@@ -99,6 +104,8 @@ class Space:
 
     def _probe(self, k, meshes=True):
         err = {"dq": k["dq"], "ball": k["ball"], "ratio": k["ratio"]} if k.get("dq") is not None else None
+        if self.pad:
+            return padded(self.prober, k["st"], self.margin, self.limits, err, self.pad)
         return self.prober.probe(k["st"], self.margin, self.limits, err, fast=meshes == FAST)
 
     def check(self, P, pose, meshes: bool = True) -> dict:
