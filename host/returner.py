@@ -63,8 +63,6 @@ AIM = {"distance": 1000.0, "azimuth": 180.0, "height": 0.0}  # mm, deg, mm: the 
 def of(live, approach) -> "Return":
     """The live session's Return (host/live.py): its ball and camera, home first (`approach`), the target set."""
     a = live.return_aim
-    if live.plant.visual is not None:  # the camera's sightline model (balance/visual.py), compiled now: on the
-        live.plant.visual.at(live.plant.d)  # first airborne sighting it stalled the session ~0.3 s (perfmodes profile)
     target = target_of(live.sensor.cam, float(live.plant.home[2]), a["distance"], a["azimuth"], a["height"])
     return Return(BALLS[live.ball], live.sensor.cam, target, approach=approach, base=live.plant.home)
 

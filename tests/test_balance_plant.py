@@ -60,14 +60,16 @@ def test_ball_state_follows_a_moving_plate():
     host.mode = Follow(lambda t: [0, 0, 0, 8 * np.sin(2 * np.pi * 3 * t), 0, 0])
     run = Runner(host, SimMachine(p))
     p.place_ball((40, 25))
-    dt, rows = p.m.opt.timestep, []
+    rows, ts = [], []
     while p.t < 0.4:
         run.step()
-        if p.t > 0.25:  # in full swing
+        if p.t > 0.25 and not p._lag():  # in full swing; MuJoCo's own states (within a macro reads are carried)
             rows.append(p.ball_state())
+            ts.append(p.t)
     pos = np.array([r["pos"] for r in rows])
     vel = np.array([r["vel"] for r in rows])
-    fd = (pos[2:] - pos[:-2]) / (2 * dt)  # relative velocity = d/dt of the plate-frame position
+    t = np.array(ts)
+    fd = (pos[2:] - pos[:-2]) / (t[2:] - t[:-2])[:, None]  # relative velocity = d/dt of the plate-frame position
     assert np.abs(vel).max() > 50  # it is moving on the plate
     assert np.abs(fd - vel[1:-1]).max() < 0.01 * np.abs(vel).max()  # contact compliance jitters µm
     # rolling without slip: v = ω × (0, 0, r) relative to the plate

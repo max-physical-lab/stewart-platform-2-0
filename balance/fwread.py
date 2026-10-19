@@ -135,7 +135,10 @@ def amin(DF):
 
 @numba.njit(inline="always")
 def bank_index(BI, i):
-    return BI[bus_of(BI, i), BANK]
+    k = bus_of(BI, i)
+    if k < 0:
+        raise RuntimeError("a drive on no bus of the firmware's")
+    return BI[k, BANK]
 
 
 # ---- the firmware's bus deliveries in the plant's kernel (balance/stepper.py) ----
@@ -165,9 +168,16 @@ def _answer(i, tr, v, k, ep, L, DF, DI, BI, KF, WR, TF, TI, TN, TX, buf):
         DI[i, FITV] = TI[i, T.V]
         DF[i, PHASE], DF[i, PERIOD] = TF[i, T.PHASE], TF[i, T.PERIOD]
         DF[i, LAST] = TF[i, T.LAST] if TI[i, T.LOCKED] else -np.inf
+    oldest(L, DF)
+
+
+@numba.njit(inline="always")
+def oldest(L, DF):
+    """The oldest request out (a reply took one, a gap's read asked one: balance/f5ask.py) and _next_wake's
+    term for it in the wake its _rewake gives (a booting firmware's wake is now anyway)."""
     a = amin(DF)
     L[AMIN] = a
-    if not L[BOOTW]:  # _next_wake's term for it (a booting firmware's wake is now anyway)
+    if not L[BOOTW]:
         L[W_EXACT] = L[REST0] if a != a else _min(L[REST0], a + L[NO_REPLY])
 
 
@@ -191,8 +201,10 @@ def deliver(bf, bk, bi, bs, F, I, rxf, rxi, L, t, DF, DI, BI, KF, WR, TF, TI, TN
             if kind == REPLY:
                 kb = bus_of(BI, leg)
                 if not (KF[ON] and kb >= 0 and BI[kb, ELIG] and bf[b, h, 3] == POS):
+                    bs[b, NEXT] = bf[b, h, 0]  # (the frames before it delivered: the Python's from this one)
                     return False
             elif kind != F5 and kind != ASK:
+                bs[b, NEXT] = bf[b, h, 0]
                 return False
             bi[b, HEAD], bi[b, LEN] = (h + 1) % bf.shape[1], bi[b, LEN] - 1
             if kind == F5:

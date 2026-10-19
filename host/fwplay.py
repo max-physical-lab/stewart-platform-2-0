@@ -33,12 +33,12 @@ the tick, an ordinary least-squares line (clock skew and phase).
 from __future__ import annotations
 
 import math
-from collections import deque
 
 import numpy as np
 
 from balance.drive import REPLY_PROC
-from balance.f5slots import CNT, OFF, T0
+from balance import usblink
+from balance.f5slots import CNT, OFF, SEEN, T0
 from balance.tickfit import LOCK_ERR, LOCK_N, LOST, SPAN, STALE, WINDOW, Tick, TickBank  # noqa: F401 (the Tick's: re-exported)
 
 RISE = 200e-6  # s per s the clock offset may rise (≥ 2 × the host's and the G474's crystals' drift)
@@ -49,36 +49,38 @@ REPLY_C = REPLY_PROC  # s from a drive's tick to its reply's first bit (the driv
 
 class Playout:
     def __init__(self, pl: np.ndarray | None = None):
-        """`pl`: the frames written through (balance/f5slots.py PL: count, off, tags, crank rows)."""
-        self.f: deque = deque(maxlen=3)  # (tag host s, q crank rad)
-        self.off = math.nan  # s: G474 local − host time, least latency included
-        self.seen = -math.inf  # local s of the last frame
+        """`pl`: its frames, as the plant's kernel reads and writes them (balance/f5slots.py PL: count,
+        off, seen, tags, crank rows; the USB link's frames put there: balance/usblink.py); alone: its own."""
         self.pl = pl
+        if pl is not None:
+            pl[CNT], pl[OFF], pl[SEEN] = 0, math.nan, -math.inf
+
+    off = property(lambda s: math.nan if s.pl is None else float(s.pl[OFF]))  # s: G474 local − host time, least latency in it
+    seen = property(lambda s: -math.inf if s.pl is None else float(s.pl[SEEN]))  # local s of the last frame
+
+    @property
+    def f(self) -> list:
+        """The frames (up to three, oldest first): (tag host s, q crank rad)."""
+        pl = self.pl
+        if pl is None:
+            return []
+        n, r = (len(pl) - T0 - 3) // 3, T0 + 3
+        return [(float(pl[T0 + k]), pl[r + k * n:r + (k + 1) * n]) for k in range(int(pl[CNT]))]
 
     def reset(self) -> None:
         """Forget the frames (a target set by the firmware itself: hold, enable)."""
-        self.f.clear()
         if self.pl is not None:
             self.pl[CNT] = 0
 
     def put(self, local: float, tag: float, q) -> None:
-        d = local - tag
-        self.off = d if math.isnan(self.off) else min(self.off + RISE * (local - self.seen), d)
-        self.seen = local
-        if self.f and tag <= self.f[-1][0]:
-            if self.pl is not None:
-                self.pl[OFF] = self.off
-            return  # out of order (none on one pipe) or repeated
-        self.f.append((tag, np.array(q, float)))  # a copy: the host's array may change in place (the kernel reads PL)
-        if (pl := self.pl) is not None:
-            m, n, r = len(self.f), len(q), T0 + 3
-            pl[CNT], pl[OFF] = m, self.off
-            for k, (tg, qk) in enumerate(self.f):
-                pl[T0 + k] = tg
-                pl[r + k * n:r + (k + 1) * n] = qk
+        q = np.asarray(q, float)
+        if self.pl is None:
+            self.pl = np.zeros(T0 + 3 + 3 * len(q))
+            self.pl[OFF], self.pl[SEEN] = math.nan, -math.inf
+        usblink.put_play(self.pl, float(local), float(tag), q, RISE)
 
     def __bool__(self) -> bool:
-        return bool(self.f)
+        return self.pl is not None and bool(self.pl[CNT] > 0)
 
     def at(self, local: float) -> tuple[np.ndarray, np.ndarray]:
         """(q, q̇) at G474 time `local` (crank rad, rad/s)."""
@@ -96,7 +98,7 @@ class Playout:
         f = self.f
         t2, q2 = f[-1]
         if len(f) == 1:
-            return q2, np.zeros_like(q2)
+            return q2.copy(), np.zeros_like(q2)
         if len(f) == 2:
             t1, q1 = f[0]
             qd = (q2 - q1) / (t2 - t1)
