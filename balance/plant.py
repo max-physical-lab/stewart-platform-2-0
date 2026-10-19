@@ -225,11 +225,10 @@ class Plant(BallWorld):
         self.synced = False
 
     def snapshot(self) -> tuple:
-        """(time, qpos, qvel, each drive's shaft, the ball's contact: hits, its solref): enough to
-        restore an unpowered machine (its ball parked or not as it was: the caller's)."""
-        g = self.m.geom("ball").id if self.ball else None
-        return (self.s, self.d.qpos.copy(), self.d.qvel.copy(), [(dv.theta, dv.omega) for dv in self.drives],
-                (self.hits.copy(), None if g is None else self.m.geom_solref[g].copy()))
+        """(time, qpos, qvel, each drive's shaft, the ball's contact state): enough to restore an
+        unpowered machine (its ball parked or not as it was: the caller's)."""
+        shafts = [(dv.theta, dv.omega) for dv in self.drives]
+        return self.s, self.d.qpos.copy(), self.d.qvel.copy(), shafts, self.contact()
 
     def restore(self, s: int, qpos, qvel, shafts, contact=None) -> None:
         """Back to a snapshot (of a plant like this one, its drives disabled)."""
@@ -237,9 +236,7 @@ class Plant(BallWorld):
         for dv, (th, om) in zip(self.drives, shafts):
             dv.theta, dv.omega = th, om
         if contact is not None:
-            self.hits[:] = contact[0]
-            if contact[1] is not None:
-                self.m.geom_solref[self.m.geom("ball").id] = contact[1]
+            self.set_contact(contact)
         self._forward()
 
     def advance(self, t_end: float) -> None:

@@ -14,10 +14,12 @@ code: the same bits).
   33 m/s golf ball would sink 16 mm into the plate at CONTACT_W, not ~5.
   `omega`: the spring that lasts τ(v) at the approach speed v (latched
   while the ball touches nothing: a contact keeps the spring it began
-  with). The approach is along the normal where it is known before the
-  contact: over the plate, the speed off the plate's along z (a ball
-  rolling or grazing it is slow); near the table, |v_z|; elsewhere (a
-  leg, a rod) the whole speed, so a grazing hit there is stiffened. Up to V_SOFT it stays CONTACT_W (Balance's drops, ≤ 0.9 m/s, are
+  with, the one of the last free step). The approach is along the normal
+  where it is known before the contact: over the plate (in its frame),
+  relative to the plate's own motion there along its normal (a ball
+  rolling or grazing it is slow); within two steps of the table, |v_z|;
+  elsewhere (a leg, a rod, under the rim) the whole speed, so a grazing
+  hit there is stiffened. Up to V_SOFT it stays CONTACT_W (Balance's drops, ≤ 0.9 m/s, are
   verified with it: unchanged, bit for bit), from V_HARD it is Hertz's,
   geometric between; never softer than CONTACT_W. Restitution is the
   damping ratio's (balance/ball.py), unchanged.
@@ -25,7 +27,8 @@ code: the same bits).
   the servo's 0.1 ms: 15.7); a shorter one splits the plant step into
   `subs` mj_steps (the drives' torque held, the air recomputed each): only
   while the ball is `near` the machine or the table (within two steps'
-  travel), so a long fall costs nothing extra.
+  travel), and over the plate's inside only within two steps' closing
+  travel of its top, so a fall costs nothing extra until the contact.
 - `touched`: the step changed the ball's velocity by more than gravity and
   the applied force can (ACC_FREE): it touched something. A ball touching
   something feels no Magnus lift (a free-flight model: a ball resting or
@@ -34,8 +37,8 @@ code: the same bits).
   (contype PARTS, balance/ballworld.py); collidable, their 37 bodies cost
   MuJoCo's broadphase ~10 µs a step (~11 %) wherever the ball is. They are
   in the world only while the ball is `near` the machine and not over the
-  plate's inside (`over`: within its radius less the ball's and two steps'
-  travel, its center above the top; nothing of the machine is above the
+  plate's inside (`before`: within its radius less the ball's and two
+  steps' closing travel, its center above the top; nothing of the machine is above the
   plate's top there: tests/test_hit.py), where only the plate can be hit.
 - `before` and `after` a plant step, on the state `hits` = [the spring's
   ω, touched in the last step, the ball's lowest z since `fell` read it
@@ -125,15 +128,11 @@ def touched(v_before, qvel, o, f, mass, gz, dt):
 
 
 @numba.njit(cache=True)
-def over(qpos, qvel, xpos, xmat, B, HB, dt):
-    """The ball over the plate's inside (the module's head), in the plate's frame as last computed."""
-    o, a, p = HB[DOF], HB[QADR], HB[PLATE]
+def local(qpos, xpos, xmat, a, p):
+    """The ball's center (qpos at a) in body p's frame as last computed (Rᵀ·d; xmat row-major), m."""
     d0, d1, d2 = qpos[a] - xpos[p, 0], qpos[a + 1] - xpos[p, 1], qpos[a + 2] - xpos[p, 2]
-    x = xmat[p, 0] * d0 + xmat[p, 3] * d1 + xmat[p, 6] * d2  # Rᵀ·d (xmat row-major)
-    y = xmat[p, 1] * d0 + xmat[p, 4] * d1 + xmat[p, 7] * d2
-    z = xmat[p, 2] * d0 + xmat[p, 5] * d1 + xmat[p, 8] * d2
-    pad = 2.0 * math.sqrt(qvel[o] ** 2 + qvel[o + 1] ** 2 + qvel[o + 2] ** 2) * dt
-    return z > B[TOP] and math.sqrt(x * x + y * y) < B[RIN] - pad
+    return (xmat[p, 0] * d0 + xmat[p, 3] * d1 + xmat[p, 6] * d2, xmat[p, 1] * d0 + xmat[p, 4] * d1 + xmat[p, 7] * d2,
+            xmat[p, 2] * d0 + xmat[p, 5] * d1 + xmat[p, 8] * d2)
 
 
 @numba.njit(cache=True)
@@ -149,15 +148,19 @@ def parts(hits, on, gct, bct, PXG, PXB):
 
 
 @numba.njit(cache=True)
-def approach(qpos, qvel, xpos, B, HB):
-    """m/s: how fast the ball comes at what it will touch (the module's head)."""
-    o, a, p = HB[DOF], HB[QADR], HB[PLATE]
-    dx, dy = qpos[a] - xpos[p, 0], qpos[a + 1] - xpos[p, 1]
-    if math.sqrt(dx * dx + dy * dy) < B[RP] and qpos[a + 2] > xpos[p, 2]:  # over the plate (its tilt ≤ 15°: ignored)
-        return abs(qvel[o + 2] - qvel[HB[PDOF] + 2])
-    if qpos[a + 2] < B[BOX + 3] + 0.05:  # by the table
+def approach(qpos, qvel, xmat, B, HB, x, y, z, speed, dt):
+    """m/s: how fast the ball comes at what it will touch (the module's head; x, y, z: its center in
+    the plate's frame, speed: |v|): over the plate (within its radius, above its top), along the
+    plate's normal relative to the plate there (its ω × r with it); within two steps of the table,
+    |v_z|; elsewhere the whole speed."""
+    o, p, q = HB[DOF], HB[PLATE], HB[PDOF]
+    if z > B[TOP] and math.sqrt(x * x + y * y) < 0.5 * (B[RP] + B[RIN]):
+        vn = ((qvel[o] - qvel[q]) * xmat[p, 2] + (qvel[o + 1] - qvel[q + 1]) * xmat[p, 5]
+              + (qvel[o + 2] - qvel[q + 2]) * xmat[p, 8])
+        return abs(vn - (qvel[q + 3] * y - qvel[q + 4] * x))  # the plate's ω (local) × r, along its z
+    if qpos[HB[QADR] + 2] < B[BOX + 3] + 2.0 * speed * dt:
         return abs(qvel[o + 2])
-    return math.sqrt(qvel[o] ** 2 + qvel[o + 1] ** 2 + qvel[o + 2] ** 2)
+    return speed
 
 
 @numba.njit(cache=True)
@@ -165,15 +168,21 @@ def before(hits, qpos, qvel, xpos, xmat, solref, gct, bct, B, HB, PXG, PXB, dt, 
     """Before a plant step: the spring latched (while the last step touched nothing; the ball geom's
     solref written only when it changes), the parts in or out, the air in fb[0:3], the velocity in
     fb[3:6]. -> mj_steps."""
-    o, a, g = HB[DOF], HB[QADR], HB[GEOM]
+    o, a, g, q = HB[DOF], HB[QADR], HB[GEOM], HB[PDOF]
+    x, y, z = local(qpos, xpos, xmat, a, HB[PLATE])
+    speed = math.sqrt(qvel[o] ** 2 + qvel[o + 1] ** 2 + qvel[o + 2] ** 2)
     if hits[1] == 0.0:
-        w = omega(approach(qpos, qvel, xpos, B, HB), B[W0], B[ZETA], B[TAU], B[TAU_V])
+        w = omega(approach(qpos, qvel, xmat, B, HB, x, y, z, speed, dt), B[W0], B[ZETA], B[TAU], B[TAU_V])
         if w != hits[0]:
             hits[0] = w
             solref[g, 0], solref[g, 1] = -w * w, -2.0 * B[ZETA] * w
     close = near(qpos, qvel, o, a, dt, B[BOX:BOX + 4])
-    parts(hits, close and not over(qpos, qvel, xpos, xmat, B, HB, dt), gct, bct, PXG, PXB)
-    k = subs(hits[0], dt) if close else 1
+    pad = 2.0 * dt * (speed + math.sqrt(qvel[q] ** 2 + qvel[q + 1] ** 2 + qvel[q + 2] ** 2)
+                      + B[RP] * math.sqrt(qvel[q + 3] ** 2 + qvel[q + 4] ** 2 + qvel[q + 5] ** 2))  # two steps' closing
+    inside = z > B[TOP] and math.sqrt(x * x + y * y) < B[RIN] - pad  # over the plate's inside: only the plate
+    parts(hits, close and not inside, gct, bct, PXG, PXB)
+    gap = z - B[TOP] - 0.5 * (B[RP] - B[RIN])  # the ball's bottom above the plate's top
+    k = subs(hits[0], dt) if close and not (inside and gap > pad) else 1  # over the plate: only at it
     fb[3], fb[4], fb[5] = qvel[o], qvel[o + 1], qvel[o + 2]
     air(qpos, qvel, o, a, B[KD], B[KM] if hits[1] == 0.0 else 0.0, push, fb)
     return k

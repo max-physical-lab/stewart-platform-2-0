@@ -25,12 +25,13 @@ def _let_go(plant, rel: pitch.Release) -> None:
     """The ball released as `rel`; refused, the ball as it was, where that is inside the machine."""
     j = plant.m.joint("ball")
     qa, va = j.qposadr[0], j.dofadr[0]
-    was = plant.placed, plant.d.qpos[qa:qa + 7].copy(), plant.d.qvel[va:va + 6].copy()
+    was = plant.placed, plant.d.qpos[qa:qa + 7].copy(), plant.d.qvel[va:va + 6].copy(), plant.contact()
     plant.release_ball(rel.p, rel.v, rel.spin)
     depth, part = plant.penetration()
     if depth > INSIDE_MM:
         if was[0]:
             plant.d.qpos[qa:qa + 7], plant.d.qvel[va:va + 6] = was[1], was[2]
+            plant.set_contact(was[3])
             plant._forward()
         else:
             plant.park_ball()

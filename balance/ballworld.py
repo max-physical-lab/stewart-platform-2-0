@@ -89,6 +89,20 @@ class BallWorld:
     def ball_consts(self) -> tuple[np.ndarray, np.ndarray]:
         return self._ball_b
 
+    def contact(self) -> tuple:
+        """The ball's contact state (balance/hit.py hits, its solref): for `set_contact`."""
+        g = self.m.geom("ball").id if self.ball else None
+        return self.hits.copy(), None if g is None else self.m.geom_solref[g].copy()
+
+    def set_contact(self, c: tuple) -> None:
+        """Back to a `contact` state: hits, the ball's solref and the parts in or out as it says."""
+        hits, solref = c
+        self.hits[:] = hits
+        if solref is not None:
+            self.m.geom_solref[self.m.geom("ball").id] = solref
+        self.hits[3] = 1.0 - hits[3]  # written whatever the arrays hold now (hit.parts writes on a change)
+        self._parts(bool(hits[3]))
+
     def _unpark(self) -> None:
         """The ball in play (balance/ball.py unpark), the parts with it; a new approach (its spring
         from its speed), its lowest z anew."""

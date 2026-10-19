@@ -72,19 +72,23 @@ def test_the_plant_flies_a_spinning_ball_as_the_flight_model_does():
 
 @pytest.mark.parametrize("powered", [True, False])
 def test_nothing_of_the_machine_is_above_the_plate_inside(powered):
-    """hit.over's premise: over the plate's inside and above its top, only the plate can be hit
-    (at pose 0, and fallen onto the stops)."""
+    """hit.before's premise: over the plate's inside and above its top, only the plate can be hit
+    (at pose 0, and fallen onto the stops; meshes by their vertices, other geoms by their boxes)."""
     p = Plant("golf", powered=powered)
     p.advance(0.0 if powered else 1.0)
     m, d = p.m, p.d
     mujoco.mj_forward(m, d)
     R, x = p.plate_frame()
     hi = -np.inf
+    corners = np.array(np.meshgrid([-1, 1], [-1, 1], [-1, 1])).reshape(3, -1).T
     for g in range(m.ngeom):
-        if m.geom_type[g] != mujoco.mjtGeom.mjGEOM_MESH:
+        if m.geom(g).name in ("plate", "ball", "table"):
             continue
-        k = m.geom_dataid[g]
-        v = m.mesh_vert[m.mesh_vertadr[k]:m.mesh_vertadr[k] + m.mesh_vertnum[k]]
+        if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH:
+            k = m.geom_dataid[g]
+            v = m.mesh_vert[m.mesh_vertadr[k]:m.mesh_vertadr[k] + m.mesh_vertnum[k]]
+        else:
+            v = m.geom_aabb[g, :3] + corners * m.geom_aabb[g, 3:]
         loc = (v @ d.geom_xmat[g].reshape(3, 3).T + d.geom_xpos[g] - x) @ R
         inside = np.hypot(loc[:, 0], loc[:, 1]) < m.geom("plate").size[0]
         if inside.any():
@@ -107,6 +111,42 @@ def test_the_parts_are_in_the_world_only_where_the_ball_can_reach_them():
     p.release_ball([150.0, 0, top + 5], [0, 0, 0])  # over the rim
     p.run(p.s + 10)
     assert p.hits[3] == 1 and ct() == 2
+
+
+def test_the_approach_is_along_the_normal_of_what_it_comes_at():
+    p = Plant("golf")
+    B, HB = p.ball_consts()
+    q, v, xm = p.d.qpos.copy(), np.zeros(p.m.nv), p.d.xmat.copy()
+    a, o, pl, top = HB[hit.QADR], HB[hit.DOF], HB[hit.PLATE], B[hit.TOP]
+    c, s_ = np.cos(np.radians(15)), np.sin(np.radians(15))
+    xm[pl] = [1, 0, 0, 0, c, -s_, 0, s_, c]  # the plate tilted 15° about x
+    q[a:a + 3] = p.d.xpos[pl] + xm[pl].reshape(3, 3) @ [0, 0, top + 0.03]
+    v[o + 1] = 30.0  # skimming across it at 30 m/s
+    x, y, z = hit.local(q, p.d.xpos, xm, a, pl)
+    assert hit.approach(q, v, xm, B, HB, x, y, z, 30.0, 1e-4) == pytest.approx(30 * s_)
+    v[HB[hit.PDOF] + 3] = 2.0  # the plate turning at 2 rad/s about its x: at y it comes at the ball
+    q[a:a + 3] = p.d.xpos[pl] + xm[pl].reshape(3, 3) @ [0, 0.1, top + 0.03]
+    x, y, z = hit.local(q, p.d.xpos, xm, a, pl)
+    # v·n = −30 sin 15°; the plate there moves along its normal at ω·y, at the ball
+    assert hit.approach(q, v, xm, B, HB, x, y, z, 30.0, 1e-4) == pytest.approx(abs(-30 * s_ - 2.0 * y))
+    q[a:a + 3] = [0.3, 0, -0.03]  # level with the motor blocks, near the table but not at it
+    x, y, z = hit.local(q, p.d.xpos, xm, a, pl)
+    v[:] = 0
+    v[o] = 15.0
+    assert hit.approach(q, v, xm, B, HB, x, y, z, 15.0, 1e-4) == 15.0
+
+
+def test_a_restored_contact_state_rewrites_the_parts():
+    p = Plant("golf")
+    top = p.plate_frame()[1][2] * 1e3 + p.plate_top + p.ball.radius * 1e3
+    p.release_ball([150.0, 0, top + 5], [0, 0, 0])  # over the rim: the parts in
+    p.run(p.s + 10)
+    snap = p.snapshot()
+    p.place_ball((0, 0))
+    p.run(p.s + 100)  # resting inside: out
+    assert p.hits[3] == 0
+    p.restore(*snap)
+    assert p.hits[3] == 1 and p.m.geom_contype[p._px[0]].min() == 2
 
 
 def test_a_bounce_off_the_table_between_looks_is_seen():
