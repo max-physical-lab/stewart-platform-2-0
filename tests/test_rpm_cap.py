@@ -9,6 +9,8 @@ from balance.motor_dq import kt_bench, torque
 from balance.plant import Plant
 from balance.servo import F5_RPM_MAX, K8_RPM, MACHINE_VDC, RPM, load, rpm_cap, smooth_rpm, with_vdc
 from host.dynamics import Dynamics
+from host.firmware import TICK as FW_TICK
+from host.fwboot import STALL_ERR, STALL_MARGIN, stall_err
 from host.machine import RPM_MAX, SimMachine
 from host.plan import budget
 
@@ -38,3 +40,13 @@ def test_the_firmware_refuses_an_f5_field_out_of_range():
         with pytest.raises(ValueError, match="out of the frame's range"):
             SimMachine(p, **bad)
     assert np.isfinite(RPM_MAX)
+
+
+def test_the_stall_trip_is_derived_from_the_cap():
+    """0x9D (host/fwboot.py STALL_ERR) at ≥ 3× the steady lag running at the cap
+    (acc = 0: ω/KP behind the reference, plus half an F5 step at 800 Hz): what
+    the drive holds is what stall_err derives from the fit, a whole degree."""
+    p, _ = load()
+    lag = RPM_MAX * RPM * (1 / p["kp"] + FW_TICK / 2)
+    assert STALL_ERR == stall_err(p["kp"], FW_TICK) >= STALL_MARGIN * lag > STALL_ERR - np.radians(1)
+    assert np.degrees(STALL_ERR) == pytest.approx(129)  # 3 × 42.7°
