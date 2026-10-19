@@ -11,7 +11,7 @@
 cloud_submit() {
   local p=$1 cmd=$2 paths= f out; shift 2
   for f in "$@"; do paths="$paths $(q "$f")"; done
-  out=$(ssh_ "$box" "SP2_BUCKET=$CLOUD_BUCKET AWS_DEFAULT_REGION=$CLOUD_REGION sh job.sh submit $jobid $p $(q "$cmd")$paths") || return 1
+  out=$(ssh_ "$box" "SP2_BUCKET=$CLOUD_BUCKET AWS_DEFAULT_REGION=$CLOUD_REGION ${pub_as:+SP2_PUBLISH_AS=$pub_as SP2_PUBLISH_SHA=$pub_sha }sh job.sh submit $jobid $p $(q "$cmd")$paths") || return 1
   [ "$out" = SUBMITTED ]
 }
 
@@ -93,7 +93,9 @@ cloud_job() {
 # cloud_fetch_out <dir>: the job's results (S3 jobs/<id>/out/) into <dir>; 1 when they are not there (no
 # status.json: the box could not publish) or the download failed (it resumes: run again)
 cloud_fetch_out() {
-  s3_aws s3api head-object --bucket "$CLOUD_BUCKET" --key "jobs/$jobid/status.json" >/dev/null 2>&1 || return 1
+  s3_aws s3 cp --only-show-errors "$S3/jobs/$jobid/status.json" "$tmp/job-status.json" >/dev/null 2>&1 || return 1
+  # the build products the job wrote were published as a set (not part of out/): their hash, for tools/cloud-pull.sh
+  sed -n 's/.*"assets":"\([0-9a-f]*\)".*/\1/p' "$tmp/job-status.json" > "$tmp/out_assets"
   mkdir -p "$1"
   s3_aws s3 sync --only-show-errors --no-progress "$S3/jobs/$jobid/out/" "$1/"
 }

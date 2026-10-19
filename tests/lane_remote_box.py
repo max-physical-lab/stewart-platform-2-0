@@ -38,7 +38,7 @@ case $cmd in
     if [ -z "${FAKE_NO_PUBLISH:-}" ]; then
       id=$(echo "$cmd" | sed -n 's/.*job.sh submit \([^ ]*\) .*/\1/p'); o=$FAKE_DIR/s3/jobs/$id; mkdir -p "$o/out"
       cp "$FAKE_DIR/joblog" "$o/log"; tar -C "$FAKE_DIR/back" --exclude=./.sp2-mark -cf - . | tar -C "$o/out" -xf -
-      echo "{\"id\":\"$id\",\"exit\":${FAKE_RUN_EXIT:-0}}" > "$o/status.json"
+      echo "{\"id\":\"$id\",\"exit\":${FAKE_RUN_EXIT:-0}${FAKE_STATUS_ASSETS:+,\"assets\":\"$FAKE_STATUS_ASSETS\"}}" > "$o/status.json"
     fi
     echo SUBMITTED ;;
   *"job.sh poll "*)

@@ -84,10 +84,10 @@ s3_head() { ! s3_aws s3api head-object --bucket "$CLOUD_BUCKET" --key "objects/$
 # assets are main's plus one file otherwise pays them every time). Delete the file if the bucket was recreated.
 KNOWN=$CLOUD_STATE/s3-known
 
-# s3_objects <top> <manifest>: afterwards every object the manifest names is in S3; only what S3 lacks goes up.
+# s3_objects <ah> <top> <manifest>: afterwards every object the manifest names is in S3; only what S3 lacks goes up.
 # 1 when it could not be done (the caller falls back to the tar over ssh). Needs $tool, $tmp. Says what was sent.
 s3_objects() {
-  local top=$1 man=$2 par=${SP2_S3_PAR:-6} sent=$tmp/s3.sent nu n bytes st=0
+  local ah=$1 top=$2 man=$3 par=${SP2_S3_PAR:-6} sent=$tmp/s3.sent nu n bytes st=0
   command -v aws >/dev/null 2>&1 && command -v zstd >/dev/null 2>&1 || { echo "$tool: S3 path needs aws and zstd on this machine" >&2; return 1; }
   if grep -q '["\\]' "$man"; then echo "$tool: a build-product path has a quote or backslash" >&2; return 1; fi
   [ -s "$KNOWN" ] || echo "m:init" > "$KNOWN"  # (awk's NR == FNR trick reads an EMPTY first file as the second one)
@@ -95,6 +95,12 @@ s3_objects() {
   nu=$(wc -l < "$tmp/s3.unknown" | tr -d ' ')
   : > "$sent"
   if [ "$nu" -eq 0 ]; then echo "$tool: build products: all objects are in S3 (sent 0 bytes)" >&2; return 0; fi
+  # a manifest in S3 names objects that are all there (written after them): one head instead of a listing, and this
+  # machine knows the lot (a worktree whose assets are main's, a pull)
+  if [ "$nu" -gt 12 ] && s3_aws s3api head-object --bucket "$CLOUD_BUCKET" --key "manifests/$ah.json" >/dev/null 2>&1; then
+    { cut -c1-64 "$man"; echo "m:$ah"; } >> "$KNOWN"
+    echo "$tool: build products $ah: the set is in S3 already (sent 0 bytes)" >&2; return 0
+  fi
   echo init > "$tmp/s3.have"
   if [ "$nu" -gt 12 ]; then s3_have >> "$tmp/s3.have" || { echo "$tool: could not list s3://$CLOUD_BUCKET" >&2; return 1; }
   else cut -f1 "$tmp/s3.unknown" | xargs -P 8 -n 1 bash "$here/cloud-s3.sh" head >> "$tmp/s3.have"; fi
@@ -123,7 +129,7 @@ s3_manifest_put() {
 }
 
 # s3_publish <ah> <top> <manifest>: objects, then the manifest (tools/cloud-seed.sh)
-s3_publish() { s3_objects "$2" "$3" && s3_manifest_put "$1" "$2" "$3"; }
+s3_publish() { s3_objects "$1" "$2" "$3" && s3_manifest_put "$1" "$2" "$3"; }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then  # run directly: the parallel workers (and nothing else)
   case ${1:-} in

@@ -231,5 +231,10 @@ if [ $ok -eq 0 ]; then  # the job ran: not again here
   echo "lane: copying the results back failed 3 times; the job ran on the box (exit $st) and its files are not here" >&2
   [ "$st" -ne 0 ] || st=1
 fi
+if [ $ok -eq 1 ] && [ -s "$tmp/out_assets" ]; then  # the job wrote build products: they are in S3 as a set; pull them (the downlink), not as part of the results
+  pull=(bash "$here/cloud-pull.sh" "$(cat "$tmp/out_assets")" --to "$top" --since "$ship_t" --alt "design/out/cloud/$short")
+  if [ "${SP2_PULL_WAIT:-0}" = 1 ]; then "${pull[@]}" >&2 || echo "lane: pulling the build products failed (tools/cloud-pull.sh $(cat "$tmp/out_assets") to retry)" >&2
+  else "${pull[@]}" --bg >&2; fi  # in the background: SP2_PULL_WAIT=1 waits for it
+fi
 echo "lane: remote exit $st (ship $((t1 - t0)) s, job $((t2 - t1)) s, copy back $(($(date +%s) - t2)) s)" >&2
 exit $st

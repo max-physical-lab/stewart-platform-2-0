@@ -31,8 +31,8 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1  # one 
 cd ~
 case $mode in prep|finish|gitfetch) exec 9>>~/git.lock; flock 9 ;; esac  # jobs share one bare repo: one at a time in it
 
-newer() {  # NUL-separated paths of what the job wrote (not the venv, node_modules, caches), relative to jobs/<id>
-  find . \( -path ./.venv -o -path ./node_modules -o -path ./.git -o -name __pycache__ -o -name .pytest_cache -o -name .ruff_cache \) -prune \
+newer() {  # NUL-separated paths of what the job wrote (not the venv, node_modules, caches), relative to jobs/<id>; $xprune: more to leave out
+  find . \( -path ./.venv -o -path ./node_modules -o -path ./.git -o -name __pycache__ -o -name .pytest_cache -o -name .ruff_cache ${xprune:-} \) -prune \
     -o -type f -newer .sp2-mark ! -name .sp2-mark -print0
 }
 body() {  # uv sync, then the command in tools/lane.sh (p processes; the box's RAM sizes the lane)
@@ -50,18 +50,24 @@ body() {  # uv sync, then the command in tools/lane.sh (p processes; the box's R
 s3up() {  # s3up <file> <key under jobs/<id>/>: best effort (the results are also fetchable over ssh)
   aws s3 cp --only-show-errors "$1" "s3://$SP2_BUCKET/jobs/$id/$2" >/dev/null 2>&1
 }
+products() {  # the job's web/assets + cad/out, when it wrote some (not just read them): published as a manifest + objects
+  [ -n "${SP2_BUCKET:-}" ] && [ -f "$HOME/tools/cloud-publish.sh" ] && command -v aws >/dev/null 2>&1 || return 0
+  as=; [ "$1" != 0 ] || [ -z "${SP2_PUBLISH_AS:-}" ] || as="--as $SP2_PUBLISH_AS"  # only a job that succeeded moves the pointer
+  SP2_S3_PAR=16 bash "$HOME/tools/cloud-publish.sh" "$HOME/jobs/$id" --if-changed "$(cat "jobs/$id.ah" 2>/dev/null || echo none)" \
+    --job "$id" --sha "${SP2_PUBLISH_SHA:-}" $as 2>> "jobs/$id.log"
+}
 publish() {  # the results to s3://…/jobs/<id>/out/, then status.json (its existence = the results are complete)
   [ -n "${SP2_BUCKET:-}" ] && command -v aws >/dev/null 2>&1 || return 0
   rm -rf "jobs/$id.out"; mkdir -p "jobs/$id.out"
   if [ -s "jobs/$id.paths" ]; then
     (cd "jobs/$id" && while IFS= read -r f; do [ ! -e "$f" ] || cp -al --parents "$f" "../$id.out/"; done < "../$id.paths")
-  elif [ -f "jobs/$id/.sp2-mark" ]; then
-    (cd "jobs/$id" && newer | xargs -0 -r cp -al --parents -t "../$id.out/")
+  elif [ -f "jobs/$id/.sp2-mark" ]; then  # (published build products are pulled on demand: tools/cloud-pull.sh, not part of the results)
+    (cd "jobs/$id" && xprune=${4:+"-o -path ./web/assets -o -path ./cad/out"}; newer | xargs -0 -r cp -al --parents -t "../$id.out/")
   fi
   aws s3 sync --only-show-errors --no-progress "jobs/$id.out/" "s3://$SP2_BUCKET/jobs/$id/out/" >/dev/null 2>&1 || return 0
   rm -rf "jobs/$id.out"
   s3up "jobs/$id.log" log
-  printf '{"id":"%s","exit":%s,"start":%s,"end":%s,"wall":%s}\n' "$id" "$1" "$2" "$3" "$(($3 - $2))" > "jobs/$id.status.json"
+  printf '{"id":"%s","exit":%s,"start":%s,"end":%s,"wall":%s%s}\n' "$id" "$1" "$2" "$3" "$(($3 - $2))" "${4:+,\"assets\":\"$4\"}" > "jobs/$id.status.json"
   s3up "jobs/$id.status.json" status.json
 }
 
@@ -87,7 +93,7 @@ prep)
   git -C sp2.git update-ref "refs/heads/j-$id" "$ref"
   git -C sp2.git worktree add -q --detach "$HOME/jobs/$id" "$ref"
   if [ -n "$patch" ]; then git -C "jobs/$id" apply --binary --whitespace=nowarn "$HOME/$patch" && rm -f "$HOME/$patch"; fi
-  cp -a "assets/$hash/." "jobs/$id/"
+  cp -a "assets/$hash/." "jobs/$id/"; echo "$hash" > "jobs/$id.ah"
   cd "jobs/$id"
   if [ -f package-lock.json ]; then
     h=$(sha256sum package-lock.json | cut -c1-16)
@@ -101,7 +107,7 @@ submit)
   rm -f "jobs/$id.exit" "jobs/$id.status.json"; : > "jobs/$id.started"; : > "jobs/$id.log"
   printf '%s' "$cmd" > "jobs/$id.cmd"
   : > "jobs/$id.paths"; for f in "$@"; do printf '%s\n' "$f" >> "jobs/$id.paths"; done
-  printf 'SP2_BUCKET=%s\nAWS_DEFAULT_REGION=%s\n' "${SP2_BUCKET:-}" "${AWS_DEFAULT_REGION:-ap-northeast-1}" > "jobs/$id.env"
+  printf 'SP2_BUCKET=%s\nAWS_DEFAULT_REGION=%s\nSP2_PUBLISH_AS=%s\nSP2_PUBLISH_SHA=%s\n' "${SP2_BUCKET:-}" "${AWS_DEFAULT_REGION:-ap-northeast-1}" "${SP2_PUBLISH_AS:-}" "${SP2_PUBLISH_SHA:-}" > "jobs/$id.env"
   if [ -z "${SP2_NO_SYSTEMD:-}" ] && command -v systemd-run >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
     sudo systemd-run -q --unit "sp2-job-$id" --collect --uid "$(id -u)" --gid "$(id -g)" --working-directory "$HOME" \
       -p "StandardOutput=append:$HOME/jobs/$id.log" -p "StandardError=append:$HOME/jobs/$id.log" --setenv "HOME=$HOME" \
@@ -119,7 +125,8 @@ drun)  # the detached body (the unit's command)
   ( while sleep "${SP2_LOG_SYNC:-30}"; do s3up "jobs/$id.log" log; done ) & syncer=$!
   r=0; ( body "$p" "$cmd" ) || r=$?
   kill $syncer 2>/dev/null || :
-  publish "$r" "$t0" "$(date +%s)" || :
+  ah_pub=$(products "$r") || ah_pub=
+  publish "$r" "$t0" "$(date +%s)" "$ah_pub" || :
   echo "$r" > "jobs/$id.exit.tmp" && mv "jobs/$id.exit.tmp" "jobs/$id.exit"  # last: a caller that sees it can fetch the results
   exit "$r" ;;
 run)  # attached (SP2_SHIP_LEGACY=1): the old protocol, output on this ssh
@@ -150,14 +157,14 @@ finish)
     case $c in "$HOME/jobs/$id"|"$HOME/jobs/$id"/*) kill -9 "${d#/proc/}" 2>/dev/null || : ;; esac
   done
   git -C sp2.git worktree remove --force "$HOME/jobs/$id" 2>/dev/null || rm -rf "jobs/$id"
-  rm -rf "jobs/$id.started" "jobs/$id.exit" "jobs/$id.cmd" "jobs/$id.paths" "jobs/$id.env" "jobs/$id.pid" "jobs/$id.out" "jobs/$id.status.json"
+  rm -rf "jobs/$id.started" "jobs/$id.exit" "jobs/$id.cmd" "jobs/$id.paths" "jobs/$id.env" "jobs/$id.pid" "jobs/$id.out" "jobs/$id.status.json" "jobs/$id.ah"
   find jobs -maxdepth 1 -name '*.log' -mtime +2 -delete 2>/dev/null || :  # (the log of a job just finished stays: the caller may still read it)
   # a finished job whose caller never came back to finish it (it lost the link for good, or died): its results are in S3
   for e in jobs/*.exit; do
     [ -f "$e" ] && [ -n "$(find "$e" -mmin +360)" ] || continue
     j=${e#jobs/}; j=${j%.exit}
     git -C sp2.git worktree remove --force "$HOME/jobs/$j" 2>/dev/null || rm -rf "jobs/$j"
-    rm -rf "jobs/$j.started" "jobs/$j.exit" "jobs/$j.cmd" "jobs/$j.paths" "jobs/$j.env" "jobs/$j.pid" "jobs/$j.out" "jobs/$j.status.json"
+    rm -rf "jobs/$j.started" "jobs/$j.exit" "jobs/$j.cmd" "jobs/$j.paths" "jobs/$j.env" "jobs/$j.pid" "jobs/$j.out" "jobs/$j.status.json" "jobs/$j.ah"
   done
   git -C sp2.git worktree prune
   # Housekeeping never touches another caller's live job: a ref whose job dir exists stays, an asset set is

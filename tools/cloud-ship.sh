@@ -39,7 +39,7 @@ cloud_ship() {
 # origin) and $tmp/patch (`git diff --binary base ref`: the uncommitted changes, KB). SP2_SHIP_LEGACY=1: always empty.
 _ship_base() {
   local c url
-  : > "$tmp/patch"
+  : > "$tmp/patch"; pub_as= pub_sha=  # (globals: tools/cloud-follow.sh passes them with the submit)
   [ "${SP2_SHIP_LEGACY:-0}" != 1 ] || return 0
   url=$(git -C "$top" config --get remote.origin.url 2>/dev/null) || return 0
   case $url in
@@ -54,6 +54,8 @@ _ship_base() {
     fi
   done
   [ -z "$base" ] || git -C "$top" diff --binary "$base" "$1" > "$tmp/patch" || base=
+  # a build of main's own commit, with nothing uncommitted: its products are what `cloud-pull.sh main` serves
+  if [ -n "$base" ] && [ ! -s "$tmp/patch" ] && [ "$base" = "$(git -C "$top" rev-parse -q --verify refs/remotes/origin/main 2>/dev/null)" ]; then pub_as=main pub_sha=$base; fi
 }
 
 # ship_lock <ah>: an exclusive caller-side lock on $CLOUD_STATE/upload-<ah>.lock, held on fd 9 until
@@ -76,11 +78,11 @@ _cloud_ship_stage() {
   # shims and lane.sh are replaced only when they differ (a job running beside this one keeps its files), by
   # rename: shims is a symlink to shims.d/<id>, swapped by one rename (mv -T), so PATH never sees it missing
   # (a box from before this still has a real dir: moved aside once)
-  reply=$(COPYFILE_DISABLE=1 tar --no-xattrs -C "$here" -cf - cloud-shims lane.sh plat.sh cloud-store.sh cloud-job.sh cloud-idle.sh | ssh_ "$box" 9>&- "mkdir -p stage.$id && tar -C stage.$id -xf - \
+  reply=$(COPYFILE_DISABLE=1 tar --no-xattrs -C "$here" -cf - cloud-shims lane.sh plat.sh cloud-store.sh cloud-job.sh cloud-idle.sh cloud-s3.sh cloud-publish.sh cloud-state.sh cloud.env | ssh_ "$box" 9>&- "mkdir -p stage.$id && tar -C stage.$id -xf - \
     && { diff -rq stage.$id/cloud-shims shims >/dev/null 2>&1 && rm -rf stage.$id/cloud-shims || { mkdir -p shims.d && rm -rf shims.d/$id && mv stage.$id/cloud-shims shims.d/$id \
       && { [ ! -d shims ] || [ -L shims ] || mv shims shims.legacy.$id; } && ln -sfn shims.d/$id shims.new.$id && mv -T shims.new.$id shims \
       && { ls -dt shims.d/* | tail -n +4 | xargs rm -rf; true; }; }; } \
-    && mkdir -p assets/none && mv -f stage.$id/plat.sh plat.sh && mv -f stage.$id/cloud-store.sh store.sh && mv -f stage.$id/cloud-job.sh job.sh && mv -f stage.$id/lane.sh lane.sh && { cmp -s stage.$id/cloud-idle.sh /usr/local/bin/sp2-idle.sh || { sudo -n install -m 755 stage.$id/cloud-idle.sh /usr/local/bin/sp2-idle.sh && sudo -n systemctl restart sp2-idle; } 2>/dev/null; true; } && rm -rf stage.$id && { [ -d sp2.git ] || git init -q --bare sp2.git; } \
+    && mkdir -p assets/none && mv -f stage.$id/plat.sh plat.sh && mkdir -p tools && cp plat.sh tools/plat.sh && for f in cloud-s3.sh cloud-publish.sh cloud-state.sh cloud.env; do mv -f stage.$id/\$f tools/\$f; done && mv -f stage.$id/cloud-store.sh store.sh && mv -f stage.$id/cloud-job.sh job.sh && mv -f stage.$id/lane.sh lane.sh && { cmp -s stage.$id/cloud-idle.sh /usr/local/bin/sp2-idle.sh || { sudo -n install -m 755 stage.$id/cloud-idle.sh /usr/local/bin/sp2-idle.sh && sudo -n systemctl restart sp2-idle; } 2>/dev/null; true; } && rm -rf stage.$id && { [ -d sp2.git ] || git init -q --bare sp2.git; } \
     && { if git -C sp2.git cat-file -e ${base:-$ref}^{commit} 2>/dev/null; then echo HAVE-CODE; else echo NEED-CODE; git -C sp2.git for-each-ref --format='%(objectname)' refs/heads; fi; \
          if [ -d assets/$ah ] || [ $ah = none ]; then echo HAVE-ASSETS; else echo NEED-ASSETS; fi; command -v aws >/dev/null 2>&1 || echo NO-AWS; }") || return 1
   case $reply in  # the box reads and writes the artifact bucket (build products, job logs and results, the deploy key): it needs the CLI
@@ -131,7 +133,7 @@ _cloud_ship_stage() {
 # a box from before the S3 store) gets the profile attached and one more try.
 _cloud_ship_assets_s3() {
   local ah=$1 id=$2 try st=1 mp
-  s3_objects "$top" "$tmp/manifest" || return 1
+  s3_objects "$ah" "$top" "$tmp/manifest" || return 1
   s3_manifest_put "$ah" "$top" "$tmp/manifest" 9>&- & mp=$!  # (the box does not need it: it gets the manifest from here)
   for try in 1 2; do
     if ssh_ "$box" 9>&- "SP2_BUCKET=$CLOUD_BUCKET AWS_DEFAULT_REGION=$CLOUD_REGION sh store.sh s3get $id $ah" < "$tmp/manifest"; then st=0; break; fi
