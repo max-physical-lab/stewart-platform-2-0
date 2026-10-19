@@ -1,0 +1,102 @@
+"""The host's catch: the closed-form flight, the fast planner, the flight estimator, one catch."""
+
+from __future__ import annotations
+
+import json
+import time
+
+import numpy as np
+import pytest
+
+from balance.ball import BALLS
+from balance.camera import Camera
+from catching import plan
+from catching.oracle import A_PLAN, Z_MIN, within
+from catching.stroke import free_fall
+from catching.traj import Path
+from host.flight import Flight, FlightSpec
+
+ASSETS = __import__("pathlib").Path(__file__).resolve().parent.parent / "web" / "assets"
+
+
+@pytest.mark.parametrize("ball", ["golf", "pingpong"])
+@pytest.mark.parametrize("z0,v0", [(100.0, 0.0), (30.0, -1500.0), (10.0, 2500.0)])
+def test_the_closed_form_flight_is_the_rk4(ball, z0, v0):
+    b = BALLS[ball]
+    t, z, v = free_fall(z0, v0, b, t_max=0.6)
+    zc, vc = plan.vertical(z0, v0, b, t)
+    assert np.abs(zc - z).max() < 1e-3 and np.abs(vc - v).max() < 1e-2
+
+
+@pytest.mark.parametrize("ball", ["golf", "pingpong"])
+@pytest.mark.parametrize("h", [20.0, 100.0, 1000.0])
+def test_a_replan_is_fast_and_within_every_limit(ball, h):
+    b, z0 = BALLS[ball], 85.0
+    t, zb, vb = plan.flight(z0 + h, 0.0, b, 0.0)
+    path = Path(z0, 0.0).cruise(0.03)
+    events: list = []
+    t0 = time.perf_counter()
+    plan.replan(path, t, zb, vb, b, events)
+    assert time.perf_counter() - t0 < 0.5  # oracle.replan: 1.4–6.8 s (this: 2–60 ms quiet)
+    assert events[-1]["kind"] in ("dock", "touch") and within(path, 0.03)
+    _, (z, _, a) = path.span(0.0)
+    assert z.min() >= Z_MIN and np.abs(a).max() <= 1.01 * A_PLAN
+
+
+def test_a_low_drop_is_docked_with_no_impact():
+    b, z0 = BALLS["golf"], 85.0
+    t, zb, vb = plan.flight(z0 + 10.0, 0.0, b, 0.0)
+    path = Path(z0, 0.0)
+    events: list = []
+    plan.replan(path, t, zb, vb, b, events)
+    ev = events[-1]
+    assert ev["kind"] == "dock"
+    assert path.at(ev["t"]) == pytest.approx(np.interp(ev["t"], t, zb), abs=1e-6)
+    assert path.at(ev["t"], 1) == pytest.approx(np.interp(ev["t"], t, vb), abs=1e-3)
+
+
+def _frames(cam, ball, p0, v0, ts, R, rng, sigma=(0.3, 0.5)):
+    """Synthetic frames of a free flight (catching/flight.py's model) through the camera."""
+    from catching.flight import fly
+    t, ps, _ = fly(np.asarray(p0) * 1e-3, np.asarray(v0) * 1e-3, ball, dt=1e-4, t_max=ts[-1] + 1e-3)
+    out = []
+    for tk in ts:
+        p = ps[int(round(tk / 1e-4)), 0] * 1e3
+        px = cam.project(p, R) + rng.normal(0, sigma[0], 2)
+        d = cam.diameter(p, R, ball.radius * 1e3) + rng.normal(0, sigma[1])
+        out.append((type("F", (), {"t": tk, "px": px, "d_px": d})(), p))
+    return out
+
+
+def test_the_flight_estimate_converges_on_a_free_flight():
+    rig = json.loads((ASSETS / "rig.json").read_text())
+    cam, ball, R = Camera(rig), BALLS["golf"], np.eye(3)
+    top = cam.center[2] + cam.plate_top + 85.0
+    f = Flight(cam, ball, lambda t: (top - 500.0, 0.0), FlightSpec(px=0.3, d_px=0.5))
+    p0, v0 = np.array([20.0, -10, top + 300]), np.array([100.0, 0, -500])
+    frames = _frames(cam, ball, p0, v0, np.arange(0, 0.12, 1 / 120), R, np.random.default_rng(0))
+    for fr, _ in frames:
+        f.frame(fr, R)
+    est, truth = f.at(frames[-1][0].t), frames[-1][1]
+    err = est["pos"] - truth
+    assert abs(err[2]) < 3 * est["sigma_z"] + 0.5 and np.abs(err[:2]).max() < 2.0
+    assert est["sigma_vz"] < 80.0 and not est["bounces"]
+
+
+def test_the_estimate_bounces_off_the_plate_and_lands():
+    rig = json.loads((ASSETS / "rig.json").read_text())
+    cam, ball = Camera(rig), BALLS["golf"]
+    top = cam.center[2] + cam.plate_top + 85.0
+    f = Flight(cam, ball, lambda t: (top, 0.0))
+    f.x, f.P, f.t, f.n = np.array([0, 0, top + ball.radius * 1e3 + 20.0, 0, 0, 0]), np.eye(6), 0.0, 3
+    est = f.at(0.1)  # down 20 mm (63.9 ms, 626 mm/s), up at e·626 (back at 166 ms)
+    assert est["bounces"] == 1 and est["vel"][2] > 0
+    f.x[2] = top + ball.radius * 1e3 + 0.02  # a 0.02 mm drop: slower than `seat`
+    assert f.at(0.1)["landed"]
+
+
+def test_the_host_catches_a_drop_and_hands_it_to_balance():
+    from catching.trial import run
+    m, _ = run({"xy": [20.0, -10.0], "height": 30.0, "v": [50.0, 0, 0]}, "golf", seed=1)
+    assert not m["lost"] and m["handoff"] is not None and m["handoff"] <= 0.3
+    assert m["hop"] <= 3.0 and m["plan_acc_max"] <= 1.01 * A_PLAN and not m["tripped"]

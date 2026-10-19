@@ -1,0 +1,160 @@
+"""The ball in flight above the plate, from late frames: a 3-D Kalman filter.
+
+State [p mm, v mm/s] in the world (rig frame), propagated under gravity
+and quadratic drag (catching/flight.py's model, the host's nominal ball;
+RK4 in SUB s steps) with white acceleration noise for what that misses
+(drag scale, spin). A frame (balance/sensor.py) is a 3-D point: the pixel's
+ray, past both acrylic slabs at the host's belief of the plate's tilt, and
+the distance from the ball's apparent diameter (balance/camera.py point);
+its covariance is the pixel noise across the ray and D·σ_d/d along it.
+
+Frames come in exposure order, each `latency` late: the filter lives at the
+last exposure and `at(t)` predicts from there (nothing is replayed).
+
+Contacts: the plate's top surface (`surface(t)` -> (z mm, vz mm/s), world:
+what the host commanded, as the plate follows it) is checked every
+substep; where the ball's bottom crosses it moving down relative to it, the
+filter bounces it at the host's restitution (`spec.e`, else the ball's
+nominal), velocity variance grown by (σ_e·v_rel)². A bounce slower than
+`seat` mm/s leaves the ball on the plate (`landed`): it rides the surface
+from then on, its height no longer free. `bounces` counts them.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable
+
+import numpy as np
+
+from balance.ball import Ball
+from balance.camera import Camera
+from catching.flight import drag_c
+
+G_MM = 9810.0
+SUB = 1e-3  # s: the propagation's step (a contact is found to within it)
+UNSEAT = 1.5  # mm: a landed ball seen this far (and 3σ) above the surface is hopping again
+HOP_V = 300.0  # mm/s: its vertical speed's σ then
+
+Surface = Callable[[float], tuple[float, float]]
+
+
+@dataclass(frozen=True)
+class FlightSpec:
+    px: float = 0.6  # pixel noise the host assumes, px rms per axis
+    d_px: float = 0.6  # apparent-diameter noise, px rms
+    accel: float = 200.0  # mm/s^1.5 (√PSD) of unmodeled acceleration: ping-pong drag at 1.4 m/s is 260 mm/s²
+    v0: float = 3000.0  # mm/s: velocity σ at the first sighting
+    e: float | None = None  # restitution the host assumes (None: the ball's nominal)
+    e_sigma: float = 0.06
+    seat: float = 60.0  # mm/s: a rebound slower than this stays on the plate
+    lost: float = 0.25  # s without a sighting: forgotten
+
+
+class Flight:
+    def __init__(self, cam: Camera, ball: Ball, surface: Surface, spec: FlightSpec = FlightSpec()):
+        self.cam, self.ball, self.surface, self.spec = cam, ball, surface, spec
+        self.r = ball.radius * 1e3
+        self.c = drag_c(ball) * 1e-3  # 1/mm
+        self.e = ball.restitution if spec.e is None else spec.e
+        self.reset()
+
+    def reset(self) -> None:
+        self.x: np.ndarray | None = None  # [p, v] at self.t
+        self.P = np.zeros((6, 6))
+        self.t = -np.inf
+        self.n = 0  # frames since the last bounce (or the first sighting)
+        self.bounces, self.landed, self.seen = 0, False, -np.inf
+
+    def _acc(self, v):
+        return np.array([0.0, 0, -G_MM]) - self.c * np.linalg.norm(v) * v
+
+    def _propagate(self, x, P, t0, t1, bounces, landed, cov=True):
+        """(x, P, bounces, landed) at t1 from t0: RK4 substeps, contacts with the surface."""
+        q = self.spec.accel ** 2
+        while t0 < t1 - 1e-12:
+            h = min(SUB, t1 - t0)
+            p, v = x[:3], x[3:]
+            k1 = self._acc(v)
+            k2 = self._acc(v + h / 2 * k1)
+            k3 = self._acc(v + h / 2 * k2)
+            k4 = self._acc(v + h * k3)
+            p = p + h * v + h * h / 6 * (k1 + k2 + k3)
+            v = v + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+            if cov:
+                F = np.eye(6)
+                F[:3, 3:] = h * np.eye(3)
+                P = F @ P @ F.T
+                P[:3, :3] += q * h ** 3 / 3 * np.eye(3)
+                P[:3, 3:] += q * h ** 2 / 2 * np.eye(3)
+                P[3:, :3] += q * h ** 2 / 2 * np.eye(3)
+                P[3:, 3:] += q * h * np.eye(3)
+            t0 += h
+            zs, vs = self.surface(t0)
+            if landed:  # on the plate: its height and vertical speed are the surface's
+                p[2], v[2] = zs + self.r, vs
+                if cov:
+                    P[2, :], P[:, 2], P[5, :], P[:, 5] = 0, 0, 0, 0
+                    P[2, 2], P[5, 5] = 0.25, 100.0
+            elif p[2] - self.r <= zs and v[2] < vs:  # a contact, moving into the plate
+                rel = vs - v[2]  # > 0: closing speed
+                p[2] = zs + self.r
+                if self.e * rel < self.spec.seat:
+                    landed, v[2] = True, vs
+                else:
+                    v[2] = vs + self.e * rel
+                    if cov:
+                        P[5, 5] += (self.spec.e_sigma * rel) ** 2
+                bounces += 1
+            x = np.concatenate([p, v])
+        return x, P, bounces, landed
+
+    def frame(self, f, R: np.ndarray) -> None:
+        """A frame (balance/sensor.py Frame) exposed with the plate's rotation R (the host's belief)."""
+        if f.px is None or f.d_px is None or not f.d_px > 0:
+            return
+        if self.x is not None and f.t - self.seen > self.spec.lost:
+            self.reset()  # forgotten: start over at this sighting
+        z, Rm = self._measure(f.px, f.d_px, R)
+        self.seen = f.t
+        if self.x is None:
+            self.x = np.concatenate([z, np.zeros(3)])
+            self.P = np.zeros((6, 6))
+            self.P[:3, :3], self.P[3:, 3:] = Rm, self.spec.v0 ** 2 * np.eye(3)
+            self.t, self.n = f.t, 1
+            return
+        b0 = self.bounces
+        if f.t > self.t:
+            self.x, self.P, self.bounces, self.landed = self._propagate(self.x, self.P, self.t, f.t, self.bounces,
+                                                                        self.landed)
+            self.t = f.t
+        self.n = 1 if self.bounces != b0 else self.n + 1
+        S = self.P[:3, :3] + Rm
+        K = self.P[:, :3] @ np.linalg.inv(S)
+        self.x = self.x + K @ (z - self.x[:3])
+        self.P = (np.eye(6) - K @ np.eye(6)[:3]) @ self.P
+        if self.landed:  # the surface holds it, unless the frame sees it clearly above (a hop)
+            zs = self.surface(self.t)[0] + self.r
+            if z[2] - zs > max(3 * np.sqrt(Rm[2, 2]), UNSEAT):
+                self.landed, self.n = False, 1
+                self.P[2, 2], self.P[5, 5] = Rm[2, 2], HOP_V ** 2
+            else:
+                self.x[2] = zs
+
+    def _measure(self, px, d_px, R) -> tuple[np.ndarray, np.ndarray]:
+        cam, s = self.cam, self.spec
+        point = cam.point(px, d_px, self.r, R)
+        d = cam.ray_of(px)
+        D = cam.distance(px, d_px, self.r)
+        lat = D * s.px / cam.f
+        along = D * s.d_px / d_px
+        return point, lat ** 2 * (np.eye(3) - np.outer(d, d)) + along ** 2 * np.outer(d, d)
+
+    def at(self, t: float) -> dict:
+        """The estimate predicted to t (no frame needed): pos, vel (world mm, mm/s),
+        σ of z and vz, landed, bounces (counting those predicted on the way), frames n."""
+        if self.x is None:
+            return {"ok": False}
+        x, P, b, landed = self._propagate(self.x, self.P, self.t, max(t, self.t), self.bounces, self.landed)
+        return {"ok": True, "t": t, "pos": x[:3], "vel": x[3:], "sigma_z": float(np.sqrt(P[2, 2])),
+                "sigma_vz": float(np.sqrt(P[5, 5])), "landed": landed, "bounces": b, "n": self.n, "seen": self.seen}

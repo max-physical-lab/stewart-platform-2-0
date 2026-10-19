@@ -1,0 +1,132 @@
+"""One catch on the simulated machine: the host (host/catch.py) alone sees the ball.
+
+A fresh plant whose ball is `truth` (the host plans with the nominal one,
+balance/ball.py BALLS: a randomized e, μ, Cd is a model error it does not
+know), the hidden level error, the camera (latency, noise), the host at 800 Hz
+in Catch mode with Balance behind it (balance/scenarios.py's balancer: the
+ball's certified tilt cap, the fitted lag), all on the plant's clock
+(host/runner.py). The machine rises to the wait pose, WARMUP s later the ball
+is let go at `xy` (plate frame mm from the center), `height` mm above the
+plate top, moving at `v` (mm/s, world).
+
+Metrics (from the release on; mm, s):
+- lost: off the plate (or below it) at the end;
+- touches, holds: the planned events executed; plans, failed (no feasible plan), replan wall
+  time (max, ms) and the Catch tick's (p99, max µs; the host's budget is 0.2 ms);
+- landing: the last contact onset before the hand-off (the one the ball
+  stayed from), its closing speed land_v_rel (mm/s) and peak force (N);
+- hop: the largest gap after landing + 5 ms; settle: first contact until
+  the gap stays < SEATED_MM (None: never); handoff: landing until Balance;
+- plan_acc_max (mm/s²: the executed heave plan's), follow_err_deg (the
+  drives' largest following error), tripped (0x9D), first_impulse (N·s:
+  m(1+e)·v_rel of the first contact, from the force), r_end (mm from the
+  balancer's target at the end).
+
+    run({"xy": [20, 0], "height": 100, "v": [0, 0, 0]}, "golf") -> (metrics, log)
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+import numpy as np
+
+from balance.ball import BALLS, Ball
+from balance.control import Balancer, ControlSpec, pivot
+from balance.estimator import KFSpec
+from balance.plant import Plant
+from balance.scenarios import lag as fit_lag
+from balance.sensor import CameraSpec, Sensor
+from host.catch import Catch, CatchSpec
+from host.flight import FlightSpec
+from host.host import Host
+from host.machine import SimMachine
+from host.modes import Balance
+from host.runner import Runner
+
+from .machine import assets
+from .oracle import SEATED_MM
+from .stroke import Log
+
+WARMUP = 0.3  # s at the wait pose before the release
+DURATION = 2.5  # s after it
+
+
+def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = CameraSpec(),
+        spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
+        level=(0.0, 0.0), duration: float = DURATION) -> tuple[dict, dict]:
+    nominal = BALLS[ball]
+    p = Plant(truth or nominal)
+    machine = SimMachine(p)
+    machine.level(*level)
+    host = Host(p.rig)
+    sensor = Sensor(p, camera, seed)
+    control = replace(ControlSpec(), tilt_max=min(ControlSpec().tilt_max, cap(p, ball)))
+    home = np.asarray(p.home, float)
+    bal = Balance(Balancer(nominal.k, pivot(p), control), nominal.k, nominal.radius * 1e3, sensor.cam, KFSpec(),
+                  fit_lag(ball), base=home)
+    catch = Catch(nominal, sensor.cam, bal, spec, flight)
+    host.mode = catch
+    runner = Runner(host, machine, sensor)
+    runner.advance(p.t + spec.rise + WARMUP)
+    t0 = p.t
+    p.place_ball(case["xy"], case["height"], case.get("v", (0.0, 0.0, 0.0)))
+    p.take_load()
+    log = Log(p)
+    xy = []
+    while p.t < t0 + duration:
+        runner.step()
+        log.take()
+        xy.append(p.ball_state()["pos"][:2] if p.placed else np.full(2, np.nan))
+    return metrics(log, np.array(xy), catch, p, t0, control.target), {"log": log.array(), "xy": np.array(xy),
+                                                                       "events": catch.events, "t0": t0}
+
+
+def cap(p: Plant, ball: str) -> float:
+    """The certified tilt cap the host balances this ball with: the nominal ball's
+    (a randomized e, μ, Cd leaves the pivot, (1+k)·r, and so the certificate as it was)."""
+    if p.tilt_cap is not None:
+        return p.tilt_cap
+    rec = assets()[1]["home"]["balance"]["balls"][ball]
+    if abs(rec["pivot"] - pivot(p)[2]) > 1e-6:
+        raise RuntimeError(f"{ball}: the plant's pivot is not the certified one: run `npm run space`")
+    return float(rec["cap"])
+
+
+def metrics(log: Log, xy: np.ndarray, catch: Catch, p: Plant, t0: float, target) -> dict:
+    L = log.array()
+    t, gap, vz, f = L[:, 0], L[:, 2], L[:, 3], L[:, 4]
+    edge = p.m.geom("plate").size[0] * 1e3
+    lost = bool(not np.isfinite(gap[-1]) or gap[-1] < -5 or np.hypot(*xy[-1]) > edge)
+    onset = np.flatnonzero((f[1:] > 0) & (f[:-1] == 0)) + 1
+    out = {"lost": lost, "touches": sum(ev["kind"] == "touch" for ev in catch.events),
+           "holds": sum(ev["kind"] == "hold" for ev in catch.events),
+           "docked": any(ev["kind"] == "dock" for ev in catch.events),
+           "plans": catch.stats["plans"], "failed": catch.stats["failed"],
+           "plan_ms_max": 1e3 * max(catch.stats["plan_s"], default=0.0),
+           "tick_us_p99": 1e6 * float(np.percentile(catch.stats["tick_s"], 99)),
+           "tick_us_max": 1e6 * max(catch.stats["tick_s"]),
+           "follow_err_deg": float(np.degrees(log.err)), "tripped": log.tripped,
+           "handed_at": None if catch.handed is None else catch.handed - t0}
+    if not onset.size:
+        return {**out, "lost": True, "landing": None}
+    first = onset[0]
+    v_rel1 = float(-vz[first - 1] + np.gradient(L[:, 1], t)[first - 1])
+    end = catch.handed if catch.handed is not None else t[-1]
+    land = onset[t[onset] <= end][-1]
+    v_plate = np.gradient(L[:, 1], t)
+    held = t >= t[land] + 0.005
+    unseated = np.flatnonzero(gap > SEATED_MM)
+    path = catch.path
+    ts = np.arange(path.segs[0].t0, path.t, 1e-3)
+    acc = np.array([path.at(x, 2) for x in ts]) if len(ts) else np.zeros(1)
+    e = catch.ball.restitution
+    return {**out, "landing": float(t[land] - t0), "land_v_rel": float(v_plate[land - 1] - vz[land - 1]),
+            "land_peak_N": float(f[(t >= t[land]) & (t < t[land] + 0.01)].max()),
+            "hop": float(gap[held].max()) if held.any() else None,
+            "settle": (None if gap[-1] > SEATED_MM else
+                       float(t[unseated[-1]] - t[first]) if unseated.size and unseated[-1] > first else 0.0),
+            "handoff": None if catch.handed is None else float(catch.handed - t[land]),
+            "first_v_rel": v_rel1, "first_impulse": p.ball.mass * (1 + e) * v_rel1 * 1e-3,
+            "plan_acc_max": float(np.abs(acc).max()),
+            "r_end": float(np.hypot(*(xy[-1] - np.asarray(target))))}

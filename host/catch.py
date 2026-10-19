@@ -1,0 +1,159 @@
+"""Catch: the host catches a ball coming down onto the plate, then balances it.
+
+The plate waits level at `z_wait` (pose z; the base pose's x, y and yaw: home)
+with room below for touches and docks. Frames feed the flight estimator
+(host/flight.py), the plate's top surface being the host's own plan (the
+platform follows its setpoint, which leads the plan by `lag`). Once a flight
+is known well enough (`n_min` frames since its last bounce, σ_vz ≤
+`sigma_vz`) it is planned (catching/plan.py: dock > touch > hold, the
+oracle's rules and limits) from the plan as it will stand when the new one
+takes over: `plan_delay` s after the frame arrived (the planner's budget;
+each replan's wall time is kept in `stats` against it), the old plan cut
+there + lag. Later frames of the same flight replan it while its next contact
+is more than `commit` s away (a better estimate, a better dock).
+
+Hand-off: once the estimate says the ball is on the plate (a bounce slower
+than its `seat`, which a dock is) and the plan is at rest, for `seat_s` s,
+the Balance mode (host/modes.py) takes over at once, its filter seeded with
+the ball's position and velocity on the plate: it balances about a base that
+glides from the plate's height to its own (home) on a heave quintic at
+≤ `glide` mm/s, level (a blind approach, Balance's own, let a ball that
+landed rolling reach the edge: 0.65 s for 33 mm).
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+import numpy as np
+
+from balance.ball import Ball
+from balance.camera import Camera
+from catching.oracle import SETTLED_HOP
+from catching.plan import flight, path_until, replan
+from catching.traj import Path
+
+from .flight import Flight, FlightSpec
+from .modes import Balance
+
+
+@dataclass(frozen=True)
+class CatchSpec:
+    z_wait: float = 85.0  # pose z (mm) the plate waits at: catching/oracle.py's z0
+    rise: float = 0.5  # s from the pose it starts at to the wait pose
+    n_min: int = 3  # frames of a flight before it is planned
+    sigma_vz: float = 80.0  # mm/s
+    commit: float = 0.04  # s: no replan once the next planned contact is closer
+    plan_delay: float = 0.01  # s from a frame's arrival to its plan in force
+    seat_s: float = 0.05  # s on a plate at rest before the hand-off
+    lag: float = 0.00386  # s: setpoint ahead of the plan (catching/stroke.py LAG)
+    glide: float = 150.0  # mm/s (peak) of the base's way home after the hand-off
+
+
+class Catch:
+    def __init__(self, ball: Ball, cam: Camera, balance: Balance, spec: CatchSpec = CatchSpec(),
+                 flight_spec: FlightSpec = FlightSpec()):
+        self.ball, self.cam, self.balance, self.spec = ball, cam, balance, spec
+        self.base = np.asarray(balance.base, float)
+        self.z_off = cam.center[2] + cam.plate_top  # world z of the plate top at pose z 0, level
+        self.r = ball.radius * 1e3
+        self.flight = Flight(cam, ball, self._surface, flight_spec)
+        self.path: Path | None = None
+        self.pending: tuple | None = None  # (t in force, path, events)
+        self.events: list = []  # every planned event in force (a replan of a flight replaces its own)
+        self.done = 0  # events of flights already past
+        self.phase = None  # the flight (estimator's bounce count) the plan in force is for
+        self.seated: float | None = None  # since when the ball has sat on a plate at rest
+        self.handed: float | None = None  # host time of the hand-off
+        self.glide: Path | None = None  # the base's heave from there to home
+        self.stats = {"tick_s": [], "plan_s": [], "plans": 0, "failed": 0}
+
+    def _surface(self, t: float) -> tuple[float, float]:
+        if self.path is None:
+            return -np.inf, 0.0
+        return self.z_off + self.path.at(t), self.path.at(t, 1)
+
+    def _pose(self, z: float) -> np.ndarray:
+        pose = self.base.copy()
+        pose[2] = z
+        return pose
+
+    def pose(self, t: float, host) -> np.ndarray:
+        if self.handed is not None:
+            self.balance.base = self._pose(self.glide.at(t + self.spec.lag))
+            return self.balance.pose(t, host)
+        t0 = time.perf_counter()
+        if self.path is None:
+            if np.abs(np.delete(host.setpoint - self.base, 2)).max() > 1e-6:
+                raise ValueError(f"Catch starts level at the base's x, y, yaw: setpoint {host.setpoint}")
+            self.path = Path(float(host.setpoint[2]), t).to(t + self.spec.rise, (self.spec.z_wait, 0, 0))
+        if self.pending and t >= self.pending[0]:
+            _, self.path, self.events = self.pending
+            self.pending = None
+        resting = t >= self.path.t and self.path.state[1:] == (0.0, 0.0)
+        if self.flight.landed and resting and self.pending is None:  # as of the last frame: no propagation per tick
+            self.seated = t if self.seated is None else self.seated
+            if t - self.seated >= self.spec.seat_s:
+                self._hand_off(t, host, self.flight.at(t))
+                return self.pose(t, host)  # Balance, about the glide's base
+        else:
+            self.seated = None
+        pose = self._pose(self.path.at(t + self.spec.lag))
+        self.stats["tick_s"].append(time.perf_counter() - t0)
+        return pose
+
+    def frame(self, f, host) -> None:
+        if self.handed is not None:
+            self.balance.frame(f, host)
+            return
+        if f.px is None or self.path is None:
+            return
+        R, _ = host.belief(f.t)
+        self.flight.frame(f, R)
+        self._plan(max(f.ready, host.t))
+
+    def _plan(self, now: float) -> None:
+        s, est = self.spec, self.flight.at(now)
+        if (not est["ok"] or est["landed"] or est["n"] < s.n_min or est["sigma_vz"] > s.sigma_vz
+                or est["bounces"] != self.flight.bounces):  # a bounce since the last frame: not seen yet
+            return
+        zb, vz = est["pos"][2] - self.r - self.z_off, est["vel"][2]
+        z, vp, _ = (self.path.at(now, d) for d in range(3))
+        if (now >= self.path.t and self.path.state[1:] == (0.0, 0.0)
+                and zb - z + max(vz - vp, 0.0) ** 2 / (2 * 9810.0) < SETTLED_HOP):
+            return  # a hop too small to plan (catching/oracle.py SETTLED_HOP): the plate waits it out
+        phase = est["bounces"]
+        if phase == self.phase:  # this flight is planned: refine it while its contact is far enough
+            nxt = self.events[-1]["t"] if self.events else -np.inf
+            if nxt - now < s.commit + s.plan_delay:
+                return
+        else:
+            self.done = len(self.events)
+        t_in = now + s.plan_delay
+        base = self.pending[1] if self.pending else self.path
+        new = path_until(base, t_in + s.lag)
+        t, b, v = flight(zb, vz, self.ball, now)
+        events = self.events[:self.done]
+        t0 = time.perf_counter()
+        try:
+            replan(new, t, b, v, self.ball, events, rest=base, lag=s.lag)
+        except ValueError:
+            self.stats["failed"] += 1
+            return
+        finally:
+            self.stats["plan_s"].append(time.perf_counter() - t0)
+        self.stats["plans"] += 1
+        self.phase = phase
+        self.pending = (t_in, new, events)
+
+    def _hand_off(self, t: float, host, est: dict) -> None:
+        R, x = host.belief(t)
+        p, v = R.T @ (est["pos"] - x), R.T @ est["vel"]
+        kf = self.balance.est
+        kf.x = np.column_stack([p[:2], v[:2], np.zeros(2)])
+        kf.P = np.diag([1.0, 50.0 ** 2, kf.spec.b0 ** 2])
+        kf.t, kf.seen = t, est["seen"]
+        self.balance.expected, self.balance.last = host.setpoint.copy(), t
+        z, z1 = self.path.at(t), self.base[2]
+        self.glide = Path(z, t).to(t + max(1.875 * abs(z1 - z) / self.spec.glide, 0.05), (z1, 0, 0))
+        self.handed = t
