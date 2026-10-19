@@ -154,7 +154,7 @@ class G474(Boot, Reads, Power, Send):
     def _rewake(self) -> None:
         self.wake = self._next_wake()
 
-    def _next_wake(self, send: float | None = None) -> float:
+    def _next_wake(self, send: float | None = None, amin: float | None = None) -> float:
         """The first time anything of the firmware's own can be due (wire
         arrivals are the buses'): the timer or the heartbeat (`send`: the sends' own, given), a timed
         step, a request given up on, a silent host, the boot's start."""
@@ -167,7 +167,7 @@ class G474(Boot, Reads, Power, Send):
             w = min(w, self.due[0][0])
         if self.state == "on":
             w = min(w, self.usb_t + USB_FAULT)
-        if not math.isnan(a := self._amin()):
+        if not math.isnan(a := self._amin() if amin is None else amin):
             w = min(w, a + NO_REPLY)
         if self.state == "booting" and not self.boot_sent:
             w = p.t
@@ -205,8 +205,8 @@ class G474(Boot, Reads, Power, Send):
         if not self.banked:
             return min([self.wake, *(b.next for b in self.bus or ())]), self.slot_s, None
         mine, send = self._kernel()
-        rest = self._next_wake(send)
-        return math.inf, self.slot_s, (self.wake if self.wake < mine else rest, rest, self._amin(), NO_REPLY,
+        rest = self._next_wake(send, amin := self._amin())
+        return math.inf, self.slot_s, (self.wake if self.wake < mine else rest, rest, amin, NO_REPLY,
                                        self.usb_t if self.state == "on" else math.nan, USB_FAULT,
                                        (self.DF, self.DI, self.BI, self.PL, self.KF, self.WR, self.LG, *self.scratch))
 

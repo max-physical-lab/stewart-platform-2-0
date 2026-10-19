@@ -50,6 +50,7 @@ class Kernel(FwBase):
         KF[S.QUAD], KF[S.HOLD], KF[S.RATIO], KF[S.READ_GAPS] = QUAD, HOLD, self.N, self.read_gaps
         KF[S.STAGGER], KF[S.TIM_PERIOD], KF[S.STALE] = SL.STAGGER, period, STALE
         self.LG = np.zeros((0, 5))
+        self.fit_v = [-1] * n  # per drive: the Tick.v its DF fit columns were copied at (_elig)
         self.scratch = (np.empty_like(self.DF), np.empty_like(self.DI), np.empty((nb, 3)))  # `ready`'s copies (bs: nb × 3)
         self._tstep = np.array([self.p.m.opt.timestep])  # the plant step (its sub-steps restore it)
         self._views()
@@ -136,11 +137,14 @@ class Kernel(FwBase):
              and not hold[l0] and not hold[l1] and not self.held[b])
         self.BI[k, S.ELIG] = e
         if e:
-            DF = self.DF
+            DF, seen = self.DF, self.fit_v
             for j in b.legs:
                 tk = self.ticks[j]
-                DF[j, S.PHASE], DF[j, S.PERIOD], DF[j, S.ORIGIN] = tk.phase, tk.period, self.c[j]
-                DF[j, S.LAST] = tk.last if tk.locked else -math.inf
+                if seen[j] != tk.v:  # its fit moved since copied (host/fwplay.py Tick.v; the kernel only reads them)
+                    seen[j] = tk.v
+                    DF[j, S.PHASE], DF[j, S.PERIOD] = tk.phase, tk.period
+                    DF[j, S.LAST] = tk.last if tk.locked else -math.inf
+                DF[j, S.ORIGIN] = self.c[j]
         return e
 
     def _consts(self) -> None:
