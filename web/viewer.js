@@ -114,9 +114,11 @@ export function createViewer(container, { coalesce = false } = {}) {
     resize();
   }
 
-  // Load a GLB; returns Map(node name -> Mesh). Node names are part ids.
-  async function load(url) {
-    const gltf = await new GLTFLoader().loadAsync(url);
+  // Load a GLB (its url, or its bytes: an ArrayBuffer, boot.js counts them as
+  // they download); returns Map(node name -> Mesh). Node names are part ids.
+  async function load(src) {
+    const loader = new GLTFLoader();
+    const gltf = await (typeof src === 'string' ? loader.loadAsync(src) : loader.parseAsync(src, ''));
     const meshes = new Map();
     gltf.scene.traverse((o) => { if (o.isMesh) meshes.set(o.name, o); });
     return meshes;

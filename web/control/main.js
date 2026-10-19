@@ -29,6 +29,7 @@ import { makeFeed } from './chart/timechart.js';
 import { makeGhost } from './ghost.js';
 import { inspectPanel } from './inspect.js';
 import { makeLink } from './link.js';
+import { codeLoaded, draw, fail, finish, startup } from './loader.js';
 import { movePanel } from './move.js';
 import { pauseControl } from './pause.js';
 import { cameraPanel } from './panels/camera.js';
@@ -51,26 +52,69 @@ const PLAN = { left: ['power', 'target', 'script', 'collision', 'pitcher'], righ
   bottom: ['now', 'time'], fill: 'time',
   sizes: { power: 'm', target: 'm', script: 'm', collision: 'm', pitcher: 'm', now: 'm', time: 'm', drives: 'm',
     tracking: 'm', ball: 'm', camera: 's' } };
-const loading = document.getElementById('loading');
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); // mm
 const ang = (a, b) => Math.max(...[3, 4, 5].map((k) => Math.abs(a[k] - b[k]))); // deg: the largest axis off
 
+// Startup (loader.js draws each stage as it goes): the host's line opens at
+// once, so its session builds while the model downloads (boot.js); the
+// panels are built on its hello, and the page is up once the first frame is drawn.
 async function main() {
-  const app = await boot(document.body, null, { coalesce: true }); // the windows are the readout
-  let hello = null, ui = null, early = [];
+  codeLoaded();
+  // held: the latest frame before the panels; alarms: the session's errors before them (shown by them)
+  let hello = null, ui = null, early = [], drawn = false, held = null;
+  const alarms = [];
+  const tell = (f) => (...a) => { f(...a); draw(); };
+  startup.begin('host', 'connecting');
   const link = makeLink({
-    onHello: (h) => { hello = h; if (ui) ui.hello(h); else early.forEach((f) => f()); },
-    onFrame: (f) => ui?.frame(f),
+    onOpen: tell(() => startup.wait('host', 'waiting for the session')),
+    onWarming: tell((m) => startup.steps('host', m.step, m.of, `building: ${m.name}`)),
+    onHello: (h) => {
+      hello = h;
+      held = null; // the session's frames are the ones after its hello
+      alarms.length = 0; // an earlier session's
+      startup.end('host', h.build ? `build ${h.build.slice(0, 7)}` : '');
+      if (ui) ui.hello(h); else early.forEach((f) => f());
+    },
+    onFrame: (f) => { if (ui) shown(f); else held = f; }, // a paused session sends one (its still) and no more
     onPlan: (p) => ui?.planned(p),
     onRanges: (r) => ui?.ranges(r),
     onRefused: (r) => ui?.refused(r),
-    onError: (e) => (ui ? ui.error(e) : (loading.textContent = `ERROR: ${e.message}`)),
-    onDown: (m) => (ui ? ui.down(m) : loading.textContent.startsWith('ERROR') || (loading.textContent = m)),
+    onError: (e) => { // a fatal one closes the line: a new session on reconnect
+      if (ui) ui.error(e);
+      else if (e.fatal) lost(`${e.message} — reconnecting`); else alarms.push(e);
+    },
+    onDown: (m) => (ui ? ui.down(m) : lost(m)),
   });
+  function lost(why) { // the line dropped before the panels: they wait for the next session's hello
+    hello = held = null;
+    startup.reopen('host', why);
+    draw();
+  }
+  const app = await boot(document.body, null, { coalesce: true, progress: { // the windows are the readout
+    begin: tell(startup.begin), bytes: tell(startup.bytes), end: tell(startup.end) } });
   if (!hello) await new Promise((r) => early.push(r)); // the drive limits and scripts come with it
-  loading.remove();
+  startup.begin('ui');
   ui = build(app, link, hello);
   ui.hello(hello);
+  startup.end('ui');
+  startup.begin('frame', 'waiting for the host');
+  draw();
+  if (held) shown(held);
+  held = null;
+  alarms.splice(0).forEach((e) => ui.error(e));
+
+  function shown(f) {
+    ui.frame(f);
+    if (!drawn) { drawn = true; firstFrame(app.v); }
+  }
+}
+
+// the first frame is up once it is drawn: now, not in the next animation frame (its shaders
+// compile in this draw; the bar goes in the same paint the frame comes up in)
+function firstFrame(v) {
+  v.flush();
+  startup.end('frame');
+  finish();
 }
 
 function build(app, link, first) {
@@ -249,6 +293,6 @@ function build(app, link, first) {
 }
 
 main().catch((e) => {
-  loading.textContent = `ERROR: ${e.message}`;
+  fail(null, e.message); // the stage under way
   throw e;
 });

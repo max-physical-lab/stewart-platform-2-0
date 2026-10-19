@@ -66,7 +66,7 @@ export function timeChart(canvas, feed, spec) {
     const y = (v) => PAD + (h - 2 * PAD) * (1 - (v - lo) / (hi - lo));
     const X = (t) => x1 - ((now - t) / span) * (x1 - x0);
 
-    g.font = `${token('--text-chart')} ${token('--font-chart')}`;
+    g.font = `${token('--text-chart')} ${token('--font-mono')}`;
     g.textBaseline = 'middle';
     for (const [a, b] of spec.bands ?? []) { // limits: a red wash past them
       g.fillStyle = token('--red');
