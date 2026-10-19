@@ -37,12 +37,14 @@ export function posePanel(desk, { home: start, extent: reach0, drive, onPose = (
   const ends = (k) => [Math.ceil((extent[0][k] - home[k]) * 100) / 100, Math.floor((extent[1][k] - home[k]) * 100) / 100];
   const pose = [...home];
   let good = [...pose]; // the last reachable target
+  let hosts = false; // the target is the host's (adopted: where it holds, maybe a rest Enable kept), not the user's
   const reach = note(1);
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   const vals = el('div', { class: 'vals', 'data-only': 's' });
   const shown = AXES.map((a, k) => { const v = el('b', {}, '0.0'); vals.append(el('span', {}, el('em', {}, dot(k), a[0]), v)); return v; });
 
   function apply(adopted = false) {
+    hosts = adopted;
     const out = drive(pose);
     if (out.ok) {
       good = [...pose];
@@ -96,7 +98,8 @@ export function posePanel(desk, { home: start, extent: reach0, drive, onPose = (
     if (!asked || !current(r, asked)) return;
     if (r.refused) {
       sliders.forEach((s) => s.band(null));
-      reach.set(`past the wall: ${r.refused} · the host stops short of this target`, 'bad');
+      reach.set(hosts ? `outside the motion space: the platform rests here (${r.refused}) · Go or Stream takes the way out`
+        : `past the wall: ${r.refused} · the host stops short of this target`, 'bad');
       return;
     }
     const end = (x, why, k, past) => (why[k] ? x[k] - home[k] : past); // from home, as the slider; no stop: no wall

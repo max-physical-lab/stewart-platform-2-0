@@ -11,12 +11,19 @@ on ticking (the machine holds where it rests: its setpoint does not move
 until the way out is in) and frames go on. The walk runs in a worker process
 (`Walks`, its own Safety and collider; one per motion space, shared by every
 session of this process and started when the first is built: the server's
-prewarm), at the utility QoS class. On a thread of the server it held the
+prewarm), at the default QoS class. On a thread of the server it held the
 GIL through each coal query: the plant, saturated (oscar, k=1), ran at 0.68
 and 0.69 of its idle speed while a way out was walked. In the worker: 0.79–0.90
 at the default class, 0.85–0.86 at background (efficiency cores only, the walk
-8.4 vs 6 s), 0.89–1.00 at utility (3 samples each at most, oscar at load 8). Inline (tests, recordings) the walk
-runs where it is asked, as before: deterministic, its wall time not simulated.
+8.4 vs 6 s), 0.89–1.00 at utility (3 samples each at most, oscar at load 8).
+Utility was chosen for that, but on an overloaded felix (load 30–50, the
+plant at 0.23 of real time) a utility walk crawled: the user's Stream sat at
+"planning way out… 8 %" for minutes. Someone always waits on a way out while
+the machine only holds still, so the walk takes the default class, and LIMIT
+bounds it in wall time: past it, it is refused as overloaded (the command
+answered, the deferred ones go on), not left pending. Inline (tests,
+recordings) the walk runs where it is asked, as before: deterministic, its
+wall time not simulated.
 
 One way out at a time. While it is certified (`busy`) the commands that need
 the motion space (DEFERRED) wait, in order, and are applied after it; the
@@ -36,11 +43,14 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .worker import UTILITY, Worker
+import time
+
+from .worker import DEFAULT, Worker
 
 # what needs the motion space (host/live.py _apply): waits while a way out is certified
 DEFERRED = {"move", "script", "mode", "stream"}
 CANCELS = {"mode", "script", "stopScript"}  # a new intent: the way out pending is moot (and Stop, Release)
+LIMIT = 60.0  # s of wall time a way out may walk while the session runs (felix unloaded: 4–19 s)
 
 
 @dataclass
@@ -53,12 +63,16 @@ class Job:
     guard: tuple
     why: str | None = None  # cancelled: why
     at: dict = field(default_factory=dict)  # the walk's progress {stage, percent} (the reader writes it whole)
+    worker: object = None  # until the walk starts, what it waits for (host/worker.py waiting)
+    spent: float = 0.0  # wall s it has walked while the session ran (a paused one parks: not counted)
+    last: float = field(default_factory=time.monotonic)
 
     def progress(self, stage: str, fraction: float) -> None:
         self.at = {"stage": stage, "percent": round(100 * min(max(fraction, 0.0), 1.0))}
 
     def state(self) -> dict:
-        return {**self.about, **self.at}
+        waits = self.worker.waiting(self.future) if self.worker is not None and not self.at else None
+        return {**self.about, **({"stage": waits} if waits else self.at)}
 
 
 class Walks:
@@ -80,7 +94,7 @@ def worker(signature: str) -> Worker:
         for old in _workers.values():  # npm run space since: the old space's is moot
             old.close()
         _workers.clear()
-        _workers[signature] = Worker("host.certify:Walks", signature, qos=UTILITY)
+        _workers[signature] = Worker("host.certify:Walks", signature, qos=DEFAULT)
     return _workers[signature]
 
 
@@ -115,7 +129,7 @@ class Certifier:
 
     def run(self, live, page, re: str, about: dict, start, target, commit) -> None:
         """The way from `start` to `target` walked on the worker; commit(waypoints) when it is in."""
-        job = Job(None, commit, page, re, about, guard(live))
+        job = Job(None, commit, page, re, about, guard(live), worker=self.worker)
         job.future = self.worker.call("move", np.asarray(start, float), np.asarray(target, float),
                                       progress=job.progress)
         self.job = job
@@ -128,8 +142,17 @@ class Certifier:
     def poll(self, live) -> None:
         """On the session thread: a way out that is in is committed (or refused: to its page)."""
         job = self.job
-        if job is None or not job.future.done():
+        if job is None:
             return
+        now = time.monotonic()
+        if self.gate is None or self.gate.open:
+            job.spent += now - job.last
+        job.last = now
+        if not job.future.done():
+            if job.spent <= LIMIT:
+                return
+            self.cancel(f"it took over {LIMIT:.0f} s of wall time ({job.state().get('stage', 'starting')}): "
+                        "the host is overloaded")  # the worker drops it at its next sample
         self.job = None
         try:
             if job.why is not None:
@@ -182,6 +205,8 @@ def commands(live) -> None:
         if kind in CANCELS or kind == "power" and msg.get("action") in ("stop", "release"):
             c.cancel(f"{kind} {msg.get('mode') or msg.get('action') or ''}".strip())
         if (c.busy or live.later) and (kind in DEFERRED or kind == "sim" and msg.get("action") in ("reset", "kind")):
+            if kind == "stream" and live.later and live.later[-1][1].get("type") == "stream":
+                live.later.pop()  # a slider at 60 Hz behind a way out: only its latest target matters
             live.later.append((page, msg))
             continue
         live._run_command(page, msg)
