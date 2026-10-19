@@ -43,7 +43,7 @@ class Kernel(FwBase):
         self.bus_k = {leg: k for k, b in enumerate(self.bus or ()) for leg in b.legs}
         self.WR = np.zeros((nb, wires, 2))
         self.PL = np.zeros(S.T0 + 3 + 3 * n)
-        self.KF = KF = np.zeros(S.ALL + 1)
+        self.KF = KF = np.zeros(S.TIM_K + 1)
         # host/fwslots.py's constants as it reads them (its module's, now: a test may set them)
         KF[S.G], KF[S.PATTERN], KF[S.AIM], KF[S.LATE_GUARD] = self.g, self.pattern, SL.AIM, SL.LATE_GUARD
         KF[S.REPLY_GUARD], KF[S.F5_TX], KF[S.ASK_TX], KF[S.LAG] = SL.REPLY_GUARD, SL.F5_TX, SL.ASK_TX, lag
@@ -73,6 +73,15 @@ class Kernel(FwBase):
     @f5_t.setter
     def f5_t(self, t: float) -> None:
         self.KF[S.F5T] = t
+
+    @property
+    def tim_k(self) -> int:
+        """F5 timer ticks so far (the read slots count them)."""
+        return int(self.KF[S.TIM_K])
+
+    @tim_k.setter
+    def tim_k(self, k: int) -> None:
+        self.KF[S.TIM_K] = k
 
     @property
     def tim_next(self) -> float:
