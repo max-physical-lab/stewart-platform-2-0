@@ -154,7 +154,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 | `trial.py`、`battery.py`、`frf.py` | 穩定性電池（`npm run battery`）：同一份即時 session 程式，偏差對同種子的無擾動參考；每種擾動在 Balance／Stream-hold／Move 的裕度、chirp 的頻率響應 |
 | `record.py` | 平衡情境錄成回放檔：`design/out/runs/<球>-<情境>.json`（真實姿態、設定點、球的世界位置與四元數、估計值、主機讀到的每一幀）+ `index.json` |
 
-FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton，之後沿用上次的 Jacobian（chord，每次一個 IK，~0.3 ms）。
+FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton，之後沿用上次的 Jacobian（chord，每次一個 IK）。曲柄解與 Newton 迭代是 numba 核心（`balance/kinkernel.py`，逐位元等於原 numpy：`tests/test_kin_kernel.py`）：一次 FK ~0.26 ms → ~14 µs，`reach`（每 tick 一次）20 → 1.4 µs。
 
 ### 外部擾動（`balance/external.py`、`host/disturb.py`）
 
