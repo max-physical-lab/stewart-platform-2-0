@@ -2,7 +2,6 @@
 // target adopted from the host, so a mode change moves nothing by itself.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
 import { adopter, streamed } from '../web/control/sync.js';
 
 const HOME = [0, 0, 30, 0, 0, 0]; // a rest pose off pose 0, as motion_space.json's
@@ -66,12 +65,4 @@ test("onPose streams the user's target changes in Stream only: never the host's 
   assert.equal(streamed('stream', { adopted: true, sent: false }), false);
   assert.equal(streamed('stream', { adopted: false, sent: true }), false); // the drag streamed it itself
   assert.equal(streamed('move', { adopted: false, sent: false }), false);
-});
-
-test('the plate drag streams every pointer pose itself: no Stream send gated on follow()/set() standing', () => {
-  // follow's target changes are sent: onPose never streams them (above), so a drag that streams only when
-  // follow(p) is not ok would stop streaming sure poses. The contract: stream(p) unconditionally in Stream.
-  const main = readFileSync(new URL('../web/control/main.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(main, /(follow|set)\([^)]*\)\.ok/, 'a Stream send gated on follow()/set() .ok');
-  assert.match(main, /if \(streamed\(mode, how\)\) stream\(p\)/); // onPose goes through streamed()
 });

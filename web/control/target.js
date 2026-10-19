@@ -105,14 +105,18 @@ export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {
 
   function answered(q, r) {
     if (!lastV || q.n >= lastV.n) lastV = { n: q.n, v: r };
-    if (r.ok && (q.n >= at || q.sure || q.target || same(q.pose, good))) lastOk = { pose: q.pose, joints: r.joints, adopted: !!q.adopted }; // the target was (or is about to be) there
     if (q.n === P.n) vP = r;
     if (r.ok && q.n > at) take(q.pose, q.n, r, q);
     else if (q.n === at) {
-      // back to the last closed, whose it was; not streamed while the input is the host's own or the drag's
-      const how = { adopted: lastOk?.adopted, sent: P.sent || P.adopted, back: true };
+      // back to the last closed, owned as it was (hosts); streamed (onTarget sent: false) only if the refused
+      // target was this page's to stream: the user's, not the drag's, while the input is not the host's own
+      const how = { adopted: lastOk?.adopted, sent: goodAdopted || P.sent || P.adopted, back: true };
       if (r.refused && lastOk) take(lastOk.pose, at, { ok: true, joints: lastOk.joints }, how);
       else vGood = r;
+    }
+    // after the target's move: the target was (or is) there; owned as the target is when it is that pose
+    if (r.ok && (q.n >= at || q.sure || q.target || same(q.pose, good))) {
+      lastOk = { pose: q.pose, joints: r.joints, adopted: same(q.pose, good) ? goodAdopted : !!q.adopted };
     }
   }
 
@@ -173,7 +177,7 @@ export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {
     redraw() {
       active = true;
       forget();
-      P = { pose: [...good], n: ++n, sure: true, adopted: false, sent: false, held: null };
+      P = { pose: [...good], n: ++n, sure: true, adopted: goodAdopted, sent: false, held: null }; // whose it is
       at = P.n;
       shown = null;
       update();

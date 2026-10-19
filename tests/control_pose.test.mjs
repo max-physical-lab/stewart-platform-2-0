@@ -5,37 +5,7 @@
 // once inside the dragged slider's fresh wall (wall.js).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
-
-install();
-const { posePanel } = await import('../web/control/pose.js');
-const HOME = [0, 0, 30, 0, 0, 0]; // motion_space.json's rest pose, off pose 0
-const EXTENT = [[-125.008, -120.002, -50.75, -44.91, -39.184, -57.526],  // its extents (hello.space)
-  [123.716, 134.924, 91.986, 33.535, 40.14, 56.122]];
-
-const tick = () => new Promise((r) => setImmediate(r)); // the host's answers (resolved promises) land
-const J = [[0, 0, 0, 0, 0, 0]];
-
-// host(pose, body) -> the host's /api/place answer, or a Promise of it (default: it closes);
-// the clock moves 100 ms a reading: every question is past the gap. The mode is entered (redraw).
-function panel(host = () => ({ ok: true, joints: J })) {
-  const calls = { pose: [], settle: [], asked: [], ask: [], shown: [] };
-  let t = 0;
-  const desk = { add: ({ body, end }) => { const root = document.createElement('section'); root.append(...end, ...body); return { root }; } };
-  const p = posePanel(desk, {
-    home: HOME, extent: EXTENT, timing: { now: () => (t += 100) },
-    host: (body) => { calls.asked.push(body); return Promise.resolve(host(body.pose, body)); },
-    show: (v) => calls.shown.push(v),
-    onPose: (x, how) => calls.pose.push([[...x], how.adopted, how.sent]),
-    onSettle: (x) => calls.settle.push([...x]),
-    onAsk: (x) => calls.ask.push([...x]),
-  });
-  p.redraw();
-  const boxes = p.root.querySelectorAll('input').filter((i) => i.attrs.type === 'number'); // x y z roll pitch yaw
-  const ranges = p.root.querySelectorAll('input').filter((i) => i.attrs.type === 'range');
-  const home = p.root.querySelectorAll('button').find((b) => b.textContent === 'Home');
-  return { p, calls, boxes, ranges, home };
-}
+import { EXTENT, HOME, J, WALLS, drag, panel, tick } from './control_pose_world.mjs';
 
 test('the target starts at the host home, and the sliders read 0 there (not pose 0)', () => {
   const { p, boxes, calls } = panel();
@@ -106,11 +76,6 @@ test("a refused target: the host's own rest is outside the space (its way out), 
   p.ranges({ pose: p.pose(), refused: why });
   assert.match(p.root.textContent, /past the wall: L1 R1 limit/);
 });
-
-// the walls at the home target: z in [-20, 60] (absolute), every axis free a little
-const WALLS = { pose: HOME, lo: [-10, -10, -20, -5, -5, -5], hi: [10, 10, 60, 5, 5, 5],
-  why: { lo: ['x', 'y', 'z', 'r', 'p', 'w'], hi: ['x', 'y', 'z', 'r', 'p', 'w'] } };
-const drag = (ranges, k, x) => { ranges[k].value = String(x); ranges[k].dispatch('input'); };
 
 test('inside the dragged slider\'s fresh wall the target moves at once; the host checks it after', async () => {
   let answer;
@@ -231,59 +196,4 @@ test('no answer from the host: said, and nothing decided', async () => {
   await tick();
   assert.deepEqual(p.pose(), HOME);
   assert.match(p.root.textContent, /the host did not answer: none in 5 s/);
-});
-
-test('a dragged plate (follow): its standing at once, and its target changes marked sent (the drag streams itself)', async () => {
-  let answer;
-  const { p, calls } = panel((x) => (x[0] > 5 ? new Promise((r) => { answer = r; }) : { ok: true, joints: J }));
-  await tick();
-  p.ask();
-  p.ranges(WALLS);
-  assert.deepEqual(p.follow([3, 0, 30, 0, 0, 0]), { ok: true, pending: false }); // inside x's fresh wall: sure
-  assert.deepEqual(calls.pose.at(-1), [[3, 0, 30, 0, 0, 0], false, true]);
-  assert.deepEqual(p.follow([8, 0, 31, 0, 0, 0]), { ok: false, pending: true }); // two axes off: the host decides
-  await tick();
-  answer({ ok: true, joints: J });
-  await tick();
-  assert.deepEqual(calls.pose.at(-1), [[8, 0, 31, 0, 0, 0], false, true]); // taken later: still not streamed again
-  assert.deepEqual(p.set([0, 2, 31, 0, 0, 0]), { ok: false, pending: true }); // set: the user's, streamed on taking
-  await tick();
-  assert.deepEqual(calls.pose.at(-1), [[0, 2, 31, 0, 0, 0], false, false]);
-});
-
-test('a reconnect alone (home) already forgets: the next question walks from pose 0, not an old answer', async () => {
-  const { p, ranges, calls } = panel();
-  await tick(); // home closed: the next question would walk from it
-  drag(ranges, 1, 2);
-  await tick();
-  assert.ok(calls.asked.at(-1).from); // walked from home's answer
-  p.home(HOME);
-  drag(ranges, 1, 4);
-  await tick();
-  assert.equal(calls.asked.at(-1).from, undefined); // that session's answers are gone
-});
-
-test('the walls reply is read as whose the target was when they were asked (askedHosts), not whose it is now', async () => {
-  const { p, ranges } = panel();
-  await tick();
-  const rest = [-0.0021, 0.0155, -30.5726, -0.0021, 0.0023, 32.1367];
-  p.adopt(rest);
-  await tick(); // the host's
-  p.ask(); // asked as the host's
-  ranges[5].value = '33';
-  ranges[5].dispatch('input'); // the user's now (closes), no new ask yet
-  await tick();
-  p.ranges({ pose: rest, refused: 'L1 R1 limit' }); // the reply to the ask above
-  assert.match(p.root.textContent, /outside the motion space: the platform rests here/);
-});
-
-test('a pose the host refused: neither the target nor pending when it comes again (follow or set)', async () => {
-  const { p } = panel((x) => (x[0] > 5 ? { ok: false, failed: [1], why: null } : { ok: true, joints: J }));
-  await tick();
-  assert.deepEqual(p.follow([8, 0, 31, 0, 0, 0]), { ok: false, pending: true });
-  await tick();
-  await tick(); // refused (from home, then from pose 0)
-  assert.deepEqual(p.follow([8, 0, 31, 0, 0, 0]), { ok: false, pending: false });
-  assert.deepEqual(p.set([8, 0, 31, 0, 0, 0]), { ok: false, pending: false });
-  assert.deepEqual(p.pose(), HOME);
 });

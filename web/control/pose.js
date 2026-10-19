@@ -53,8 +53,8 @@ export function posePanel(desk, { home: start, extent: reach0, host, show = () =
   const target = makeTarget({ start: pose, place: host, onShow: show, ...timing,
     onTarget: (g, { adopted, sent, back }) => {
       good = g;
-      hosts = adopted;
-      onPose([...good], { adopted, sent });
+      hosts = adopted; // whose the target is (a revert: whose the pose it went back to was)
+      onPose([...good], { adopted: adopted && !back, sent }); // a revert streams by `sent` (target.js), not its owner
       readout();
       if (back) owe('settle');
     },

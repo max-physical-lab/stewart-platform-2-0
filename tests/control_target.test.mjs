@@ -59,14 +59,14 @@ function flicker(w, ev, before, s, f) {
 
 // an answer landed (a, by the model host or a failure): what (a) and (f) expect from it
 function heard(w, f, a, how, before) {
-  const s = w.T.state(), pose = a.body.pose, closing = how === 'host' && closes(pose);
+  const s = { good: w.target() }, pose = a.body.pose, closing = how === 'host' && closes(pose);
   if (closing && (a.tag?.sure || a.tag?.target || key(pose) === key(before.good) || key(pose) === key(s.good))) f.okPose = [...pose];
   if (!closing) f.bad = true; // a refusal or no answer (or a first try's)
   else if (key(pose) !== key(before.good)) f.bad = false;
 }
 
 function check(w, ev, before, f) {
-  const s = w.T.state(), open = w.open();
+  const s = { ...w.T.state(), good: w.target() }, open = w.open(); // the target as onTarget told it
   assert.ok(open.length <= 1, `(d) ${open.length} in flight after ${ev}`);
   const { shown } = w;
   flicker(w, ev, before, s, f);
@@ -90,7 +90,7 @@ function check(w, ev, before, f) {
 
 async function quiesce(w, f) { // answer as the model host until nothing is asked or due
   for (let i = 0; i < 200 && (w.open().length || w.due()); i++) {
-    const [a] = w.open(), before = w.T.state();
+    const [a] = w.open(), before = { ...w.T.state(), good: w.target() };
     if (a) reply(a);
     else w.advance(40);
     await flush();
@@ -119,7 +119,7 @@ async function run(seed, steps) {
   await flush();
   f.plate = key(w.shown.plate);
   for (let i = 0; i < steps; i++) {
-    const before = w.T.state(), r = R();
+    const before = { ...w.T.state(), good: w.target() }, r = R();
     let ev;
     if ((mode || R() < 0.1) && r < 0.35) { // an input while idle: a target set elsewhere
       const pose = R() < 0.1 ? before.P.pose : [pick([0, 10, 20, 30, 40, 60, 70]), pick([0, 5, 10]), 0, 0, 0, 0];

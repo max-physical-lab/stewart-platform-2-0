@@ -26,6 +26,7 @@ export function world() {
   let t = 0;
   const timers = [], asks = [], targets = [];
   const w = { shown: null, note: '', shows: 0, targets, asks, tags: new Map() };
+  w.target = () => [...(targets.at(-1)?.g ?? [0, 0, 0, 0, 0, 0])]; // the target as onTarget told it
   w.tag = (pose, t) => w.tags.set(key(pose), t); // what the sliders' pose was when it came (sure…): asks carry it
   // each ask tagged with its question (a retry from pose 0 is its first try's: right after it was refused)
   const place = (body, signal) => new Promise((resolve, reject) => {
