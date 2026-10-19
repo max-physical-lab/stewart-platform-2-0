@@ -127,8 +127,8 @@ def reply(i, tr, v, k, ep, DF, DI, BI, KF, WR, TF, TI, TN, TX, buf):
 def flag_mine(i, v, k, ep, reg, DI, FB):
     """A flag's reply (0x3A, 0x3E) the kernel may take: one Python's _got_en or _got_trip would only
     record (enabled, not tripped; no check waiting for that register; not a 0x3A = 0 being told apart)."""
-    if k != DI[i, ASKS] or ep != DI[i, EPOCH]:
-        return True  # given up on, or asked before a 0x92 or 0x3D: its tick, nothing read
+    if k != DI[i, ASKS] or ep != DI[i, EPOCH]:  # given up on, or asked before a 0x92 or 0x3D: its tick, nothing
+        return True  # read, whatever its value (host/fwreads.py _replied looks at v only past both: tests/test_kflag.py)
     if reg == EN:
         return v != 0.0 and DI[i, WANT] != EN
     return v == 0.0 and DI[i, WANT] != TRIP and not FB[i, F_SUSPECT]
