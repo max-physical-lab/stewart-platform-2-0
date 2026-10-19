@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import math
+import warnings
 from functools import lru_cache
 from pathlib import Path
 
@@ -93,9 +94,20 @@ def z_range() -> tuple[float, float]:
 
 def wait_z() -> float:
     """The pose z a catch waits at (host Catch, the oracle, the studies): Z_WAIT, or the nearest end of
-    z_range() when a rebuild moved it past (today [-18.23, 86.73]: 85, 1.73 mm under the ceiling)."""
+    z_range() when a rebuild moved it past (today [-18.23, 86.73]: 85, 1.73 mm under the ceiling), said
+    once per range. The assets as they are now (fresh: a long-lived process after a rebuild); every entry
+    point reads it once at its start (Catch(), oracle.catch, the studies), so its tables are the new ones."""
+    fresh()
     lo, hi = z_range()
-    return min(max(Z_WAIT, lo), hi)
+    z = min(max(Z_WAIT, lo), hi)
+    if z != Z_WAIT and (lo, hi) not in _CLAMPED:
+        _CLAMPED.add((lo, hi))
+        warnings.warn(f"wait_z: Z_WAIT {Z_WAIT} is outside the plans' range [{lo:.2f}, {hi:.2f}] mm "
+                      f"(motion_space.json home.heave): a catch waits at {z:.2f}", stacklevel=2)
+    return z
+
+
+_CLAMPED: set = set()  # the ranges wait_z has said it clamped in
 
 
 @lru_cache(maxsize=4)

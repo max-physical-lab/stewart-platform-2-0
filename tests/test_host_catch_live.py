@@ -1,5 +1,7 @@
 """Catch mode in the live session (host/live.py, host/catch.py): home, up to wait, a drop caught and balanced."""
 
+from functools import lru_cache, partial
+
 import numpy as np
 import pytest
 
@@ -13,24 +15,28 @@ def live(rig_json):
     return Live(rig_json, [].append, powered=True, seed=0)  # booted, on at pose 0
 
 
-@pytest.mark.parametrize("why", [RuntimeError("motion_space.json has no home.heave"), (0.0, 50.0)])
+@pytest.mark.parametrize("why", ["no home.heave", "z_wait 999"])
 def test_a_catch_that_cannot_be_built_is_refused_to_its_page_and_changes_nothing(live, monkeypatch, why):
-    """Catch() raises (an old motion_space.json without home.heave; a wait outside the plans' range):
-    the mode command is answered with the reason, the session and its mode go on (host/commands.py run)."""
-    import host.catch
+    """Catch() raises (an old motion_space.json without home.heave; a CatchSpec waiting outside the
+    plans' range): the mode command is answered with the reason, the session and its mode go on
+    (host/commands.py run)."""
+    import catching.machine
+    import host.live
+    from host.catch import Catch, CatchSpec
 
-    def z_range():
-        if isinstance(why, Exception):
-            raise why
-        return why
-    monkeypatch.setattr(host.catch, "z_range", z_range)
-    monkeypatch.setattr(host.catch, "wait_z", lambda: 85.0)
+    if why == "no home.heave":
+        rig, space = catching.machine.assets()
+        old = {**space, "home": {k: v for k, v in space["home"].items() if k != "heave"}}
+        monkeypatch.setattr(catching.machine, "assets", lru_cache(lambda: (rig, old)))
+    else:
+        monkeypatch.setattr(host.live, "Catch", partial(Catch, spec=CatchSpec(z_wait=999.0)))
     said: list = []
     monkeypatch.setattr(live, "emit", said.append)
     mode, policy = live.mode, live.host.mode
     live._run_command("p", {"type": "mode", "mode": "catch"})
     assert [m["type"] for m in said] == ["refused"] and said[0]["to"] == "p" and said[0]["re"] == "mode"
-    assert ("home.heave" if isinstance(why, Exception) else "outside the plans' range") in said[0]["message"]
+    assert ("no home.heave" if why == "no home.heave" else "waits at z 999.0: outside the plans' range") \
+        in said[0]["message"]
     assert live.mode == mode and live.host.mode is policy
 
 
@@ -50,7 +56,7 @@ def test_catch_waits_catches_a_drop_hands_it_to_balance_and_waits_again(live):
     assert "planned" in phases
     f = drive(live, 2.5)
     assert f["host"]["catch"] == {"phase": "balancing", "handed": pytest.approx(f["host"]["catch"]["handed"]),
-                                  "caught": 1}
+                                  "caught": 1, "zWait": wait_z()}
     assert f["host"]["est"] is not None and np.allclose(f["host"]["setpoint"][:3], live.plant.home[:3], atol=0.5)
     assert np.hypot(*live.plant.ball_state()["pos"][:2]) < 5  # balanced near the center
     live._apply({"type": "sim", "action": "remove"})
