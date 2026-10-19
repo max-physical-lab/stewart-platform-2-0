@@ -12,7 +12,7 @@
 // target as it is (sync.js adopter) and sends none until a slider moves;
 // Balance and Script go home on the host. Modes are the host's:
 //   Script   a scripted trajectory (host/scripts.py), after a move home
-//   Stream   the sliders stream the target; the host shapes it to 800 Hz
+//   Stream   the sliders stream the target; the host shapes it to the F5 rate (hostwords f5Hz)
 //   Move     the sliders place the target; Go: the host plans a min-jerk move
 //   Balance  the host keeps a ball on the plate (camera → filter → balancer)
 // Every page connected sees the same machine: a mode chosen on one is shown
@@ -41,7 +41,7 @@ import { nowPanel } from './panels/now.js';
 import { timelinePanel } from './panels/timeline.js';
 import { attachPick } from './pick.js';
 import { posePanel } from './pose.js';
-import { setWords } from './hostwords.js';
+import { setWords, words } from './hostwords.js';
 import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
 import { start } from './start.js';
@@ -175,7 +175,7 @@ function build(app, link, first) {
     modes: [['balance', 'Balance', 'the host keeps a ball on the plate', 'Auto'],
       ['catch', 'Catch', 'the host catches a dropped ball, then balances it', 'Auto'],
       ['script', 'Script', 'a scripted trajectory', 'Manual'], ['move', 'Move', 'set a target, then Go', 'Manual'],
-      ['stream', 'Stream', 'sliders streamed live (800 Hz)', 'Manual']],
+      ['stream', 'Stream', 'sliders streamed live', 'Manual']],
     onMode: setMode,
     onGhost: (on) => ghost.visible(on && powered),
     onRate: (k) => link.sim('timescale', { k }), // the session's: every page shows it (frames)
@@ -192,6 +192,7 @@ function build(app, link, first) {
     hello(m) { // every (re)connect: the session may be new, or another page's
       h = m;
       setWords(m);
+      bar.retitle('stream', `manual: sliders streamed live (${words.f5Hz} Hz)`);
       lead.hello(m.you);
       built.forget();
       lateStream = null;

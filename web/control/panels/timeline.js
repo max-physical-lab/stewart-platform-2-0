@@ -25,6 +25,7 @@ const put = (node, text) => { if (node.textContent !== text) node.textContent = 
 export function timelinePanel(desk, feed) {
   let home = [0, 0, 0, 0, 0, 0], view = 'pose';
   let sense = { sign: [1, 1, 1, 1, 1, 1] };
+  /** @type {{ range: number[] | { sym: number }, ticks: number[] | undefined, bands: number[][] }} */
   const cs = { range: { sym: 30 }, ticks: undefined, bands: [] }; // the crank chart's axis, from the limits
   const rel = (p, k) => (p ? p[k] - home[k] : null);
   const own = (q, i) => (q ? sense.sign[i] * q[i] * DEG : null);

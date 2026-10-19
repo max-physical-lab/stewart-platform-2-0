@@ -25,7 +25,7 @@ web/assets/{model.glb, catalog.json, rig.json, stewart.xml, meshes/}   ← 生�
    │  npm run space：python -m space limits → joint_limits.json · python -m space clearance → clearance.npz · python -m space space → motion_space.json · twin/constrain.py → stewart.xml 加上 range、ctrlrange · balance/envelope.py → motion_space.json 的 home.balance · balance/contacts.py → stewart.xml 加上接觸代理對（放開測試選出）
    │
    ▼  web/（three.js r160，importmap 走 CDN，沒有 bundler）
-   boot.js     三頁共用：載入資產（model/catalog/rig + 選用的 motion_space，給曲柄圖的極限），組裝 viewer/parts/kin/inspect/sim
+   boot.js     三頁共用：載入資產（model/catalog/rig；曲柄極限不由 boot 讀，來自 hello.crank），組裝 viewer/parts/kin/inspect/sim
    simview.js  agent 頁的模擬：問主機（`/api/simulate`：`host/simulate.py` 在模擬機器上跑腳本）、播放
    inspect.js  碰撞檢視：問主機（`ask`：`/api/report`、`/api/joint`、`/api/heat`）、畫答案（碰撞紅、近距琥珀、交線）；瀏覽器裡不跑碰撞器
    main.js     agent 頁（index.html）入口：唯讀，暴露 window.twin、讀 URL 參數
@@ -220,7 +220,7 @@ agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所
 - 時間圖表（`chart/timechart.js`）：Pose、Cranks、Drives 的負載、Tracking、Ball 全部用同一個模組，共用一份歷史（每個主機 frame 一筆，依機器時間 t，保留 60 s）、同一個時鐘與時間窗，所以同一時刻在每張圖的 x 相同；頂部 WINDOW 滑桿連續（無刻度）、log 尺度 1–60 s。每張圖只宣告畫什麼（序列、y 範圍：固定／從 0 自動／對稱自動、刻度、極限色帶）；目標虛線、實際實線；自動比例 1-2-5 階，變大立即、變小要連續 1 s 用不到；約每個像素一點抽樣；右側是各實線的當下值，彼此推開不重疊。
 - 倍速（頂部 SIM）：模擬時間 ÷ 真實時間，一個 log2 滑桿（1/64× 到主機的 `hello.sim.kMax`，整段都拉得到），放開時送 `{type: sim, action: timescale, k}`；超過這台電腦跑得到的上限（frame 的 `sim.rtMax`）的軌道畫斜線、旁邊顯示 max，**只是標示、不擋滑桿**：要求超過上限時主機全速跑、frame 的 `behind` 說它落後。（曾經滑桿停在 rtMax：低倍速時 rtMax 量得偏低，滑桿就被壓住拉不回來——1/16× 時 0.11–0.17，同一分鐘全速實跑 0.34–0.59。）rtMax 由主機估（推進每模擬秒的成本、每塊的固定開銷與 frame 的成本，外推到全速、最大塊時的速度，`host/clock.py` `ceiling`；實際跑到的速率是下限）。**只有全速的窗（跑得比倍速慢）能把它調低**，跟得上的窗只能調高：低倍速時執行緒大多在睡，macOS 把它排到效率核，每塊成本可到全速時的 2 倍，外推會偏低（`clock.rates`）。靠近 2 的冪時吸到整數倍；雙擊回 1×。
 - Now（`panels/now.js`）：一個字＋一圈。顏色依狀態類別（`status.js` `stateOf`）：前往目標琥珀、到了／保持綠、煞住或等待藍、沒驅動灰、故障紅，字、圈、收合摘要同色；圈是移動或腳本的進度；大尺寸才顯示主機的說明句、模擬速度與時鐘；警示（錯誤、被拒的命令）每個尺寸都顯示 8 s。
-- Pose · Cranks（`panels/timeline.js`）：一個面板、標題裡切換。Pose 是相對 home（hello.home）的六軸，每軸一色（`--pose-*`），對稱自動比例；Cranks 是六腿曲柄角（frame `host.q` 實際、`host.qTarget` 指令），每腿一色（`--leg*`），奇數腿的極限是偶數腿的鏡像，所以以各自的方向畫（`crankSense`），一對極限色帶就適用全部；極限來自 `motion_space.json` 的 `crank`（`boot.js` 的 `crankLimits`），JS 不寫死。尺寸 s 只列當下值，h 是 m 的一半寬，m 全寬，l 更高。
+- Pose · Cranks（`panels/timeline.js`）：一個面板、標題裡切換。Pose 是相對 home（hello.home）的六軸，每軸一色（`--pose-*`），對稱自動比例；Cranks 是六腿曲柄角（frame `host.q` 實際、`host.qTarget` 指令），每腿一色（`--leg*`），奇數腿的極限是偶數腿的鏡像，所以以各自的方向畫（`crankSense`），一對極限色帶就適用全部；極限來自 `hello.crank`（主機的 `safety.crank`，即 `motion_space.json` 的 `crank`；頁面經 `timeline.limits()` 取得），JS 不寫死。尺寸 s 只列當下值，h 是 m 的一半寬，m 全寬，l 更高。
 - 穩定的讀數：隨 frame 或滑桿變的欄位，大小一律固定，數字跳動時版面不動。`readout.js` 的 `num(v, d, w)` 固定小數位與寬度（`-0` 印成 0、沒有值時同寬的 –）；表格 `table-layout: fixed`；儀表的值欄固定；只在值變了才寫 DOM；圖表大小由 ResizeObserver 給，不在每個 frame 讀版面。
 - 電源（`power.js`，Power 視窗，左欄最上、每個模式都在；每個尺寸都有 Stop，收合時標題留狀態與每腿的點）：機器冷開機（關著、躺在擋塊上），Enable（就地致能、保持；有腿跳脫且可清除時這顆變成 Clear）→ 主機以量到的姿態 Hold（mode idle，沒有模式亮），再選模式；Release（靜止時才收：失能，平台落回擋塊）、Stop（E-stop：F7 煞住保持，Enable 從原地續行）、Clear（0x9D 跳脫後）。按鈕依韌體狀態啟用（`CAN` 表，`host/firmware.py` 的規則），每腿一個狀態標（on／off／tripped／clearing），故障訊息照 frame `host.power.fault`。機器不是 on 時模式選項全部停用，Now 顯示電源狀態。
 - 四種模式（頂部列的 MODE，都是主機的模式；Auto = Balance ┆ Manual = Script、Move、Stream）。**只有一個 home**（hello.home = `motion_space.json` 的 home）；Target 滑桿與 Pose 圖都讀相對它的值（0 = home），協議裡的姿態仍相對零位。**換模式本身不動機器**：Balance、Script 由主機先認證並規劃回 home；切到 Stream／Move 時頁面不送目標，滑桿採用主機在該模式第一個 frame 的 `host.target`（原地保持；或 Stream 從運動空間外進入時，那條路的終點：進入空間的第一點；路上已有使用者的目標時是那個目標：frame 的 `target` 是主機將要去的地方），之後別頁設的目標也採用（`sync.js` `adopter`）：
