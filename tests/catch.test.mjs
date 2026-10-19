@@ -12,7 +12,7 @@ import { arcPoints, makeAim } from '../web/control/catch/aim.js';
 import { clampDisc, randomDrop } from '../web/control/catch/pitcher.js';
 import { catchStatus } from '../web/control/catch/status.js';
 import { rotationOf } from '../web/kin/math.js';
-import { makeTracker, onPlate } from '../web/control/catch/track.js';
+import { dropHeight, makeTracker, onPlate } from '../web/control/catch/track.js';
 import { stale } from '../web/control/catch/trail.js';
 import { BY, ENVELOPES, PRESETS, RANGE, command, fromLog, randomShot, toLog } from '../web/control/catch/throwspec.js';
 
@@ -253,6 +253,16 @@ test('tracker: a bounce between frames at impact speed lands it; caught, then mo
   run(tr, [[0.2, { pos: [1, 0], gap: 0 }], [0.75, { pos: [1, 0], gap: 0 }]]);
   assert.equal(tr.feed(0.8, { pos: [1, 0], gap: 0 }).phase, 'caught');
   assert.equal(tr.feed(1.0, { pos: [20, 0], gap: 0 }).phase, 'ready'); // flicked away: no longer this drop's
+});
+
+test("dropHeight: the host's release height from the plate as it stands, not from pose 0 (Balance runs about home z 30)", () => {
+  for (const pose of [[0, 0, 30, 0, 0, 0], [0, 0, 30, 10, -6, 0], [3, -4, 6, 8, -6, 15]]) {
+    const h = dropHeight(world(pose, [15, -25, 1000]), pose, C, TOP, R);
+    close(h, 1000, 1e-6); // 'dropped from 1000 mm' for a 1000 mm drop; the old formula read 1030 at z 30
+  }
+  close(dropHeight(world([0, 0, 30, 0, 0, 0], [0, 0, 1000]), [0, 0, 0, 0, 0, 0], C, TOP, R), 1030, 1e-6); // the stale pose it replaced
+  assert.equal(dropHeight([0, 0, 300], null, C, TOP, R), null); // no frame has shown the plate yet: no number rather than a wrong one
+  assert.equal(dropHeight(world([0, 0, 30, 0, 0, 0], [0, 0, -5]), [0, 0, 30, 0, 0, 0], C, TOP, R), 0); // under the plate's top: 0, not negative
 });
 
 test('every catch module loads (the DOM ones too: no DOM is touched at import)', async () => {
