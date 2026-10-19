@@ -179,3 +179,27 @@ def test_a_snapshot_keeps_the_weight_and_the_shaking_base(rig_json, tmp_path):
     fa.pop("w"), fb.pop("w")
     assert np.array_equal(a.plant.d.qpos, b.plant.d.qpos) and fa == fb
     assert np.array_equal(b.plant.m.opt.gravity, [0, 0, -9.81]) and b.plant.m.body_mass[b.plant.ext.body] == 0.25
+
+
+def test_a_ball_in_flight_is_not_touching_under_a_sideways_base_push():
+    """hit.touched subtracts gravity as it now is, all three axes: with a base pushed 5 m/s² along x the ball's
+    free flight changes its velocity by exactly that, not by 'a contact' (the Hertz spring never re-locked, Magnus
+    switched off: 100 % of a flight counted as touching, penetration 2.43 vs 1.02 mm)."""
+    ref, fast = Plant("golf", fast=False), Plant("golf")
+    for p in (ref, fast):
+        p.place_ball((0.0, 0.0), height_mm=400.0)
+        p.ext.start(p.s + 2, _rows(a=(5.0, 0.0, 0.0), n=2), 1, (0.0, 0.0, 0.043), "world", True, True)
+    seen = []
+    for i in range(1500):  # 0.15 s: the ball falls ~110 mm of its 400
+        ref.step() if i < 150 else None
+        fast.run(fast.s + 1)
+        seen.append(fast.hits[1])
+        if i < 150:
+            assert ref.hits[1] == 0.0, i
+    assert fast.m.opt.gravity[0] == -5.0 and not any(seen)
+    # the predicate itself: a velocity change of exactly gravity's (all axes) is no contact; gravity's z alone calls it one
+    from balance import hit
+    g, dt, f = np.array([-5.0, 0.0, -9.81]), 1e-4, np.zeros(6)
+    qvel = np.concatenate([[0.0] * 3, g * dt])  # the ball's dofs at o = 3, v_before = f[3:6] = 0
+    assert not hit.touched(np.zeros(3), qvel[3:], 0, f, 0.0459, g, dt)
+    assert hit.touched(np.zeros(3), qvel[3:], 0, f, 0.0459, np.array([0.0, 0.0, -9.81]), dt)
