@@ -11,6 +11,9 @@
 # Niced (10): the user's live twin (tools/felix-deploy.sh) comes first on felix.
 # Queued (lockf): one suite at a time, each on every idle core (space/cores.py:
 # pytest -n, node --test-concurrency), not seven side by side on a core apiece.
+# Half the cores: the other half is the two run slots (tools/felix-slot.sh), so
+# the suite, both runs and the live twin together fit felix (at full width they
+# froze it twice, 2026-10-19).
 set -eu
 ref=$(git rev-parse --verify "${1:-HEAD}^{commit}")
 top=$(git rev-parse --show-toplevel)
@@ -41,7 +44,7 @@ probe=0; ssh_ "$felix" "lockf -ks -t 0 $lock true" || probe=$?
 [ "$probe" -ne 75 ] || echo "felix-test: queued behind another suite (at most $wait s)" >&2  # 75: EX_TEMPFAIL, held
 # In the background and waited for: a TERM to this script runs the cleanup now,
 # not once the suite (or its hour in the queue) ends — sh defers traps behind a foreground child.
-ssh_ "$felix" "cd $run && exec nice -n 10 lockf -k -t $wait $lock env SP2_WORKERS=\$(sysctl -n hw.ncpu) \
+ssh_ "$felix" "cd $run && exec nice -n 10 lockf -k -t $wait $lock env SP2_WORKERS=\$(( \$(sysctl -n hw.ncpu) / 2 )) \
   PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH npm --prefix $run test" </dev/null &  # $run: cleanup's pkill finds a waiting one
 wait $! || status=$?
 echo "felix: npm test at $(git rev-parse --short "$ref"): exit $status"
