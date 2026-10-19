@@ -39,7 +39,6 @@ from pathlib import Path
 
 import mujoco
 import numpy as np
-from space.signature import assets_signature
 
 from .ball import BALLS, Ball, Drag, add_ball
 from .ballworld import BallWorld, add_world, place_table
@@ -50,6 +49,7 @@ from .params import DETENT, DETENTS, FRICTION, OMEGA_C, drive
 from .bank import DriveBank
 from .drive import Drive
 from .external import External, add_load, to_xfrc, total
+from .fresh import check_fresh
 from .kernel import pack
 from .servo import MACHINE_VDC, at_j0, ceiling, load, with_vdc
 from . import stepper as stp
@@ -59,14 +59,11 @@ ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 MM = 1e-3
 
 
-def _constrained(xml: Path, surveyed: bool = True) -> tuple[str, np.ndarray, dict | None]:
+def _constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
     """(The motion space `xml` was constrained for (twin/constrain.py), its
     home pose: the rest pose with the widest tilt cone, the balancer's
     certified tilt caps there: home.balance); refuses a model without one or
-    one older than motion_space.json beside it, a motion_space.json older than the
-    assets beside it (space/signature.py), and (`surveyed`) contact pairs (balance/contacts.py,
-    the last step of `npm run space`) of another space: a released platform falls through
-    itself without them. The survey and the certifier before it run unsurveyed."""
+    one older than motion_space.json beside it."""
     texts = {t.get("name"): t.get("data") for t in ET.parse(xml).iter("text")}
     space = xml.parent / "motion_space.json"
     if not space.exists():
@@ -76,12 +73,6 @@ def _constrained(xml: Path, surveyed: bool = True) -> tuple[str, np.ndarray, dic
     if texts.get("motion_space") != want:
         raise RuntimeError(f"{xml.name} is not constrained by {xml.parent.name}/motion_space.json "
                            f"({texts.get('motion_space')} vs {want}): run `npm run space`")
-    if (now := assets_signature(xml.parent)) != want:
-        raise RuntimeError(f"{space.parent.name}/{space.name} is not the motion space the assets beside it define now "
-                           f"({want} vs {now}): run `npm run space`")
-    if surveyed and texts.get("contacts") != want:
-        raise RuntimeError(f"the contact pairs of {xml.name} were not surveyed for {space.parent.name}/{space.name} "
-                           f"({texts.get('contacts')} vs {want}): run `npm run space`")
     return want, np.array(data["home"]["pose"], float), data["home"].get("balance")
 
 
@@ -89,7 +80,8 @@ class Plant(BallWorld):
     def __init__(self, ball: Ball | str | None = "golf", xml: Path = ASSETS / "stewart.xml", powered: bool = True,
                  abs0=None, clocks=None, fast=True, vdc=MACHINE_VDC, surveyed: bool = True):
         rig = json.loads((xml.parent / "rig.json").read_text())
-        self.signature, self.home, envelope = _constrained(xml, surveyed)  # home: mm, deg, about pose 0
+        self.signature, self.home, envelope = _constrained(xml)  # home: mm, deg, about pose 0
+        check_fresh(xml, self.signature, surveyed)  # the assets and contact pairs it was built for (balance/fresh.py)
         p, fixed = load()  # vdc: the dq motor's ceiling at this supply; None: the bench's fitted P/|ω|
         self.servo_p = p if vdc is None else with_vdc(p, fixed, vdc)
         self.drive = drive(rig, fixed["j0"])
