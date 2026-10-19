@@ -2,7 +2,8 @@
 them (twin/glb.py, twin/deflection.py): space/ reads them without importing OCP."""
 
 CHORD = 0.1  # mm: the render meshes' (model.glb, the MJCF's) requested chord error (relative=False)
-COLLIDE = 0.01  # mm: the collision meshes' (collision.npz, space/) requested chord error
+COLLIDE = 0.08  # mm: the collision meshes' (collision.npz, space/) first requested chord error: each part is
+# tessellated again at half of it until its measured slack is within SLACK_MAX (per part: twin/deflection.py)
 SLACK_MAX = 0.04  # mm: the most a collision triangle may lie from the true surface it stands for, measured
 # (twin/deflection.py: B-spline faces exceed the requested deflection; a part past it is tessellated finer,
 # the build refuses one still past it): the clearance margin's slack (space/collide.py SLACK)

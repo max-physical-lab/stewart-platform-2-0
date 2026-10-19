@@ -1,5 +1,6 @@
-"""The collision meshes (web/assets/collision.npz): every part tessellated at
-COLLIDE (twin/tessellation.py), with how far each triangle may be from the
+"""The collision meshes (web/assets/collision.npz): every colliding part
+tessellated at the coarsest of COLLIDE, COLLIDE/2, … (twin/tessellation.py)
+whose measured slack is within SLACK_MAX, with how far each triangle may be from the
 true surface it stands for (its slack). A part's true distance to another
 is at least the least, over triangle pairs, of their distance less both
 triangles' slack, so a clearance kept on the meshes at margin + their
@@ -11,8 +12,8 @@ lie on the true surface, its boundary nodes on the true edges, so a chord's
 bulge past it is sampled too), each fine node assigned to the collision
 triangle nearest to it (covered), a triangle's slack the farthest of its
 nodes (+ GAP and the fine mesh's own deflection, for the true points
-between the samples), a part past SLACK_MAX tessellated finer — on a
-curved face at
+between the samples), a part past SLACK_MAX tessellated at half the
+deflection, down to 4·FINE — on a curved face at
 least the deflection OCCT's mesher recorded for it (Poly_Triangulation::
 Deflection, measured at its own sample points: B-spline faces exceed the
 requested value, and on a small cylinder at the angular limit it misses a
@@ -22,8 +23,8 @@ tests/test_deflection.py checks the covering with another tessellation's
 nodes.
 
 The render meshes (model.glb, CHORD) are for the page; the space decides on
-these (finer: ~2.6 M triangles at 0.01 mm against 1.3 M, slack ≤ SLACK_MAX
-against the render meshes' 0.112 on B-spline faces).
+these (slack ≤ SLACK_MAX against the render meshes' 0.112 on B-spline faces;
+a pair is decided at its two parts' slack, space/collide.py pslack).
 """
 
 from __future__ import annotations
