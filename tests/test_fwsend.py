@@ -48,12 +48,12 @@ def test_a_drives_tick_is_fitted_from_its_replies_and_a_slip_starts_it_again():
     assert not tk.locked
 
 
-def _live(seed: int, delivery: str = "locked", seconds: float = 1.5, then=None):
+def _live(seed: int, delivery: str = "locked", seconds: float = 1.5, then=None, **fw):
     """The booted live machine on a 1 Hz yaw sweep; `then` (t, fn(machine)): done at t."""
     rng = np.random.default_rng(seed)
     clocks, tim = machine_clocks(rng)
     p = Plant(None, clocks=clocks, fast=False)
-    m = SimMachine(p, speed=F5_RPM, tim=tim, delivery=delivery)
+    m = SimMachine(p, speed=F5_RPM, tim=tim, delivery=delivery, **fw)
     host = Host(p.rig, RATE)
     link = Link(np.random.default_rng(rng.integers(2**63)), (tim[0], p.t + tim[1]), m.status())
     run = Runner(host, m, link=link)
@@ -147,3 +147,15 @@ def test_the_pattern_needs_a_tick_ahead_of_its_gap():
     clocks, tim = machine_clocks(np.random.default_rng(1))
     with pytest.raises(ValueError, match="pattern 2"):
         SimMachine(Plant(None, clocks=clocks), tim=tim, pattern=2)
+
+
+@pytest.mark.parametrize("seed", [4, 5])
+def test_with_a_read_every_gap_both_drives_of_a_bus_keep_their_ticks(seed):
+    # pattern 10, a read every gap: the first to its gap took every one and its partner's tick
+    # went stale (_yields: the one waiting longer goes first)
+    p, fw, r, _ = _live(seed, seconds=1.5, pattern=10)
+    assert fw.read_gaps == 1 and fw.locked().all() and fw.skips.sum() == 0
+    k = int(0.5 / p.servo_p["dt"])
+    for i in range(p.n):
+        steps = np.flatnonzero(np.diff(r[k:, i]) != 0)
+        assert np.diff(steps).max() * p.servo_p["dt"] < 2.15 * DRIVE_TICK

@@ -1,5 +1,5 @@
 """The locked delivery's slots (host/fwsend.py "locked"; docs/hardware/g474-delivery.md
-§2): a mixin of host/fwsend.py Send. Per drive the next slot is its tick
+§4): a mixin of host/fwsend.py Send. Per drive the next slot is its tick
 `slot_t` (G474 s) and its place in the pattern `slot_k` (0 … pattern − 2 an
 F5, pattern − 1 the gap), sent at `send_at` (plant s): AIM of a period
 before the tick, less its wire time. Per bus the frames due go earliest tick
@@ -76,7 +76,7 @@ class Slots:
                 self._acquire(i, nxt - P)
         else:
             self.gaps[i] += 1
-            if self.gaps[i] >= self.read_gaps and not self._partner_read(i, tau):
+            if self.gaps[i] >= self.read_gaps and not self._partner_read(i, tau) and not self._yields(i, tau):
                 self.gaps[i] = 0
                 self.read_at[i] = tau
                 asks, self.read_slot[i] = self.asks[i], math.inf
@@ -98,8 +98,7 @@ class Slots:
             if j == i or math.isfinite(self.slot_t[j]) or self.drives[j] != "on":
                 continue
             due = np.isnan(self.asked[j]) and self.p.t - self.acq_t[j] >= 0.9 / self.read_hz \
-                and self.p.t >= self.quiet[j] and not (self.gaps[i] + 1 >= self.read_gaps
-                                                       and not self._partner_read(i, self.slot_t[i] + self.ticks[i].period if gap is None else gap))
+                and self.p.t >= self.quiet[j]  # (it goes first: i's own read waits a gap)
             if gap is None:
                 self.acq_hold[j] = due
             elif self.acq_hold[j]:
@@ -129,6 +128,18 @@ class Slots:
         """The other drive on i's bus reads within STAGGER ticks of tau (its reply and the F5s after
         both would not fit before their ticks): i reads at its next gap instead."""
         return any(abs(tau - self.read_at[j]) < STAGGER * self.ticks[i].period for j in self.wire[i].legs if j != i)
+
+    def _yields(self, i: int, tau: float) -> bool:
+        """The other drive on i's bus, locked and waiting longer for its read, has its gap within
+        STAGGER ticks of i's at tau: i lets it read first (with a read every gap, `read_gaps` 1,
+        the first to its gap would take every one)."""
+        for j in self.wire[i].legs:
+            if j != i and math.isfinite(self.slot_t[j]) and self.gaps[j] + 1 >= self.read_gaps \
+                    and self.gaps[j] + 1 > self.gaps[i]:
+                gap = self.slot_t[j] + (self.pattern - 1 - self.slot_k[j]) * self.ticks[j].period
+                if abs(gap - tau) < STAGGER * self.ticks[i].period:
+                    return True
+        return False
 
     def locked(self) -> np.ndarray:
         """Each drive on its own tick now."""

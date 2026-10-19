@@ -15,7 +15,7 @@ that went silent: USB_FAULT faults later, host/firmware.py).
 Tick: one drive's tick, from the replies to its reads. A reply leaves its
 drive REPLY_C after the tick that served the request (the drive model's:
 balance/drive.py replies on its tick; the real one's is calibrated at boot,
-g474-delivery.md §4) and takes its wire time; one that waited for the bus
+g474-delivery.md §4.6) and takes its wire time; one that waited for the bus
 (it began where another frame ended) gives an interval only, which keeps a
 lock fresh if the fit's tick lies in it (`confirm`). A
 least-squares fit over the last WINDOW samples holds the tick's phase and
@@ -34,7 +34,7 @@ import numpy as np
 RISE = 200e-6  # s per s the clock offset may rise (≥ 2 × the host's and the G474's crystals' drift)
 QUAD = 2.5e-3  # s past the newest frame extrapolated on the quadratic (two host ticks)
 HOLD = 25e-3  # s past the newest frame extrapolated at its velocity; held after
-REPLY_C = 0.0  # s from a drive's tick to its reply's first bit (the drive model's; g474-delivery.md §4)
+REPLY_C = 0.0  # s from a drive's tick to its reply's first bit (the drive model's; g474-delivery.md §4.6)
 WINDOW = 128  # samples in the least-squares fit (~1.3 s at 100 Hz)
 SPAN = 20  # ticks the samples must span before the period is fitted (the nominal till then)
 LOCK_N = 6  # samples in a row within LOCK_ERR to lock

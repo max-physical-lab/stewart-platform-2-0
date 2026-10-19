@@ -207,6 +207,8 @@ class G474(Boot, Reads, Power, Send):
         late = np.flatnonzero(t - self.asked > NO_REPLY)
         if late.size:  # given up on (C2): left alone a moment, asked again; MISSES in a row fault
             self.asked[late] = np.nan
+            self.read_slot[late] = math.inf  # (its reply, if it comes yet, samples the tick only)
+            self.reply_win[late] = math.inf
             self.quiet[late] = np.maximum(self.quiet[late], t + QUIET_GIVE_UP)
             self.asks[late] += 1
             self.misses[late] += 1

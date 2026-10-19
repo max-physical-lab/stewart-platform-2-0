@@ -58,7 +58,7 @@ STM32G474 ──┼ FDCAN2 ─ VP230* ─┬─ ID3 (leg_2) [120Ω]   ← 210°
 
 | 排程（每顆） | 每顆幀/s | 匯流排負載 | 判定 |
 |---|---|---|---|
-| **F5 鎖每顆的 tick，5 tick 送 4 + 讀取 100 Hz（採用，[g474-delivery](g474-delivery.md)）** | 904 | 46% | C1 留 10%：每 5 tick 空一個 |
+| **F5 鎖每顆的 tick，5 tick 送 4 + 讀取 100 Hz（採用，[g474-delivery](g474-delivery.md)）** | 904 | 46% | tick 上限的 90%（同 C1 的餘量）：每 10 tick 有一個空著 |
 | F5 800 Hz 計時器 + 讀取 100 Hz（舊） | 900 | 47% | C1 剛好，但計時器對 tick 拍頻：參考停 0–3 tick（spread 6.29 ms） |
 | F5 500 Hz + 讀取 400 Hz | 900 | 41% | 讀取多，但控制率低 |
 | F5 1000 Hz + 不讀 | 1000 | 49% | ✗ 吃滿 tick，連狀態都讀不到 |
@@ -81,7 +81,7 @@ STM32G474 ──┼ FDCAN2 ─ VP230* ─┬─ ID3 (leg_2) [120Ω]   ← 210°
 | 位元時序 | 時鐘取自 **HSE**（晶振）。tq = 10 MHz、20 tq：Seg1 15、Seg2 4、**SJW 4** → 取樣點 80% | 與 bench 的 ESP32 `TWAI_TIMING_CONFIG_500KBITS` 相同（已驗證）。容差 ≈ 0.78%，而馬達時脈已偏 +0.35% → **不可用 HSI**（±1%） |
 | 濾波 | 標準 ID 精確比對：只收這條匯流排的兩個 ID → FIFO0；其他拒收 | 回覆以 ID 對應馬達 |
 | RX | FIFO0 新訊息中斷，在 ISR 內立刻取出（只有 3 格） | 依 C2，每條最多同時 2 個回覆在路上，不會溢位；ISR 被長時間擋住就會溢位 |
-| TX | **FIFO 模式**（`FDCAN_TX_FIFO_OPERATION`），硬體 FIFO 每條同時最多 1 幀；順序與時刻由派送 ISR 決定（截止時間優先、回覆窗淨空、會遲到就跳過：[g474-delivery](g474-delivery.md) §4.3）；TX event FIFO 開（每幀實際起止） | Queue 模式會依 ID 重排；硬體排隊會讓幀晚到別的 tick |
+| TX | **FIFO 模式**（`FDCAN_TX_FIFO_OPERATION`），硬體 FIFO 每條同時最多 1 幀；順序與時刻由派送 ISR 決定（截止時間優先、回覆窗淨空、會遲到就跳過：[g474-delivery](g474-delivery.md) §4.3）；TX 完成中斷讀 TIM2 記每幀結束、TX event FIFO 記 SOF（g474-delivery §3、§4.2） | Queue 模式會依 ID 重排；硬體排隊會讓幀晚到別的 tick |
 | 自動重傳 | 開（預設） | 撞幀只來自同 ID，已由 C2 消除；另外加看門狗：一幀卡在 TX 超過 20 ms 就取消（`TXBCR`）並記錄 |
 | 錯誤 | 每 1 ms 讀 `ECR`（TEC/REC）、`PSR`（LEC/EP/BO）進遙測，欄位命名 `tec`/`rec` | lesson A5 |
 | Bus-off | 清 INIT 自動恢復，計數；恢復後該匯流排靜默 50 ms；10 s 內 ≥3 次 → 全系統 fault | lesson A2 L2；**42D 自己 bus-off 只能斷電**（A3） |
@@ -95,7 +95,7 @@ USB 收到（PC 每 tick 一幀，800 Hz）：6 個曲柄角 + 主機時間標�
 派送 ISR（TIM2 比較，每顆自己的 tick）：5 tick 中 4 個送 F5（acc=0，目標 = 軌跡在該幀保持中點 − LAG，
   乘該腿符號；目標沒變也照送：同時是 0x98 的心跳），第 5 個是空檔、隔一次放讀取（100 Hz，同匯流排兩顆錯開 2.5 tick）
   未鎖定的驅動器：800 Hz 計時器送軌跡（g474-delivery §4、§4.4）
-RX ISR：依 ID 解碼 → SOF 時間戳（FDCAN 外部時間戳）→ 該顆 tick 估計（§3）→ 該顆未回請求 −1
+RX ISR：依 ID 解碼 → SOF 時間戳（FDCAN 外部時間戳）→ 該顆 tick 估計（g474-delivery §3）→ 該顆未回請求 −1
 USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的時間戳；速率由主機用每顆自己的兩次讀數與時間戳估（A7；不另讀 0x32，省匯流排預算；host/machine.py `Status`）
 ```
 
