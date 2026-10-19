@@ -147,8 +147,8 @@ class Rates:
         """Largest crank rate / the cap of sheet motions (ȧ, ḃ deg/s, ṡ mm/s) at (a, b, s); NaN off the grid
         or where the IK does not close (returning/nbrate.py)."""
         a, b, s, da, db, ds = np.broadcast_arrays(*(np.asarray(x, float) for x in (a, b, s, da, db, ds)))
-        flat = [np.ascontiguousarray(x).reshape(-1) for x in (a, b, s, da, db, ds)]
-        return nbrate.use(self.D, self.g0, self.gd, self.gn, *flat, self.rate).reshape(a.shape)
+        fa, fb, fs, fda, fdb, fds = (np.ascontiguousarray(x).reshape(-1) for x in (a, b, s, da, db, ds))
+        return nbrate.use(self.D, self.g0, self.gd, self.gn, fa, fb, fs, fda, fdb, fds, self.rate).reshape(a.shape)
 
 
 @lru_cache(maxsize=2)
