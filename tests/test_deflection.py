@@ -19,7 +19,7 @@ PARTS = ["legs/leg_0/rod_yoke/clamp_b", "legs/leg_3/crank_yoke/clamp_a", "legs/l
          "frame/top_plate", "legs/leg_2/drive/motor_block",  # names: the space's binding pairs
          "frame/camera/board"]  # the largest slack (B-spline)
 CHECK, CHECK_ANGLE = 0.001, 0.05  # mm, rad: the sampling tessellation (not the build's FINE)
-VOLUME = 1e-3  # a part's mesh volume off its B-rep's, relative (the chords cut a little; an inward face: ~100 %)
+VOLUME = 1e-2  # a part's mesh volume off its B-rep's, relative: the chords cut ≤ 0.45 % (threaded screws), median 0.06 %; a face inward: its whole share
 
 
 def point_triangle(p, A, B, C) -> np.ndarray:
