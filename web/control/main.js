@@ -87,7 +87,7 @@ function build(app, link, first) {
     body: inspect.collide }); // inspect.js's card body, on the desk
   const catcher = makeCatch(app, { sim: link.sim, desk, feed });
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls }); // the world's loads
-  const timeline = timelinePanel(desk, feed, app.crankLimits);
+  const timeline = timelinePanel(desk, feed);
   const tracking = trackingPanel(desk, feed);
   const drives = drivesPanel(desk, feed, { rpmMax: first.rpmMax, torqueShare: first.torqueShare });
   const eye = cameraPanel(desk, app);
@@ -200,6 +200,7 @@ function build(app, link, first) {
       script.configure(m.scripts);
       pose.home(m.home, m.space);
       timeline.home(m.home);
+      timeline.limits(m.crank ?? null);
       catcher.hello(m);
       disturbs.hello(m);
       drives.configure(m);

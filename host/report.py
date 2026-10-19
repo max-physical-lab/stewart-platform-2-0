@@ -43,7 +43,7 @@ report; `sim` (and hello.sim) only a simulation has, and the real machine
 leaves out.
 
 hello {rate, f5Hz (the F5 timer), clearWait (s, 0x3D to enabled), sim.hand {flick mm/s, pushS s}, rpmMax, torqueShare, ratio, scripts, mode, power (the state), home (the rest pose),
-  space: [lo, hi] (6 each: per pose axis the motion space's certified extremes, motion_space.json extents),
+  crank ([{min, max}] deg per leg, motion_space.json: the timeline's bands), space: [lo, hi] (6 each: per pose axis the motion space's certified extremes, motion_space.json extents),
   balance: {target, settle, tiltMax (min(spec, the ball's certified cap at home))},
   sim: {balls, kind, plateTop, k, paused, kMax (the fastest timescale it takes), drop: {r_mm, height_mm, v_max_mm_s}
         (the drops Balance is verified for: the pitcher's label, not a bound), landed_mm, dwell,
@@ -175,7 +175,7 @@ def hello(live) -> dict:
             "ratio": live.motion.planner.drive["ratio"], "scripts": {n: s.label for n, s in SCRIPTS.items()},
             "mode": live.mode, "power": live.runner.machine.status().state,
             "f5Hz": round(1 / F5_TICK), "clearWait": CLEAR_WAIT,  # the page's words: the F5 timer; 0x3D to enabled again
-            "home": live.plant.home.tolist(), "space": live.safety.extent,
+            "home": live.plant.home.tolist(), "space": live.safety.extent, "crank": live.safety.crank,
             "balance": {"target": list(live.spec.target), "settle": SETTLE_MM, "tiltMax": live.spec.tilt_max},
             "sim": {"balls": list(BALLS), "kind": live.ball, "plateTop": live.plant.plate_top, "k": live.k, "throw": live.throw,
                     "paused": live.gate.paused, "hand": {"flick": FLICK, "pushS": PUSH_S},
