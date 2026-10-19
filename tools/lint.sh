@@ -1,17 +1,24 @@
 #!/bin/sh
-# npm run lint: the merge gate (CLAUDE.md rule 8). Static checks only: none of them imports the sim
-# stack, so they run outside the lane (basedpyright peaks ~1.6 GB for ~20 s; the memory gate stops it
-# if the machine is short).
+# npm run lint [-- --all]: the merge gate (CLAUDE.md rule 8). Static checks only: none of them imports
+# the sim stack, so they run outside the lane (basedpyright peaks ~1.6 GB; the memory gate stops it if
+# the machine is short).
 #
-#   ruff check .            zero hits (pyproject.toml [tool.ruff]: E9, F, B; no `ruff format`)
-#   tsc -p tsconfig.json    zero errors (checkJs on web/, @types/three 0.160 for the CDN's three)
-#   basedpyright            no error beyond .basedpyright/baseline.json (a fixed hit drops out of the
-#                           baseline when `uv run basedpyright --writebaseline` rewrites it)
+#   ruff check .            zero hits, whole repo, 0.1 s (pyproject.toml [tool.ruff]: E9, F, B; no `ruff format`)
+#   tsc -p tsconfig.json    zero errors, all of web/, 2–4 s (checkJs, @types/three 0.160 for the CDN's three)
+#   basedpyright            no error beyond .basedpyright/baseline.json. A whole-repo run is 20 s idle and
+#                           36 s at load 7 (413 files, 1.6 GB), so the default checks the .py files changed
+#                           since the fork from origin/main (committed, staged, unstaged, untracked); --all
+#                           (npm run lint:all) checks everything: before a sweep, or after changing a
+#                           signature other files call. A fixed hit leaves the baseline when
+#                           `uv run basedpyright --writebaseline` rewrites it.
 #
-# All three run, each is timed, the exit status is 1 if any failed. A new Python hit is fixed, not baselined:
-# only a hit the checker gets wrong goes in as `# pyright: ignore[rule]` / `# noqa: Bxxx` with its reason.
+# All three run, each is timed, the exit status is 1 if any failed. A new Python hit is fixed, not
+# baselined: only a hit the checker gets wrong goes in as `# pyright: ignore[rule]` / `# noqa: Bxxx`, with why.
 set -u
 cd "$(dirname "$0")/.." || exit 2
+
+all=
+case ${1:-} in --all) all=1 ;; '') ;; *) echo "usage: sh tools/lint.sh [--all]" >&2; exit 2 ;; esac
 
 failed=
 step() { # step <name> <command …>
@@ -23,10 +30,20 @@ step() { # step <name> <command …>
 
 step ruff uv run ruff check . --output-format concise
 step tsc npx --no-install tsc -p tsconfig.json
-if [ -f .basedpyright/baseline.json ]; then
+
+if [ ! -f .basedpyright/baseline.json ]; then
+  echo "lint: basedpyright skipped: no .basedpyright/baseline.json yet (the final sweep of the lint audit writes it)" >&2
+elif [ -n "$all" ]; then
   step basedpyright uv run basedpyright
 else
-  echo "lint: basedpyright skipped: no .basedpyright/baseline.json yet (the final sweep of the lint audit writes it)" >&2
+  base=$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD)
+  changed=$( { git diff --name-only --diff-filter=ACMR "$base" -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } | sort -u)
+  if [ -z "$changed" ]; then
+    echo "lint: basedpyright skipped: no .py changed since $(echo "$base" | cut -c1-8) (npm run lint:all checks everything)" >&2
+  else
+    # shellcheck disable=SC2086 — paths in this repo have no spaces
+    step basedpyright uv run basedpyright $changed
+  fi
 fi
 
 [ -z "$failed" ] || { echo "lint: failed:$failed" >&2; exit 1; }
