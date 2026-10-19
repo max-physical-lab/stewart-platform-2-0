@@ -47,7 +47,8 @@ frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.
   toggle when that is why (a pose, on their other branch); the host then holds the cranks and
   Enable is refused), its setpoint and crank targets, the target and whose it is, a
   move's or script's progress, why the stream stops short (`limit`: the
-  motion space, host/safety.py), its estimate of the ball (plate frame mm,
+  motion space, host/safety.py) and whether its latest target is still being
+  walked (`walking`: its corners not all handed on; a page waits for it), its estimate of the ball (plate frame mm,
   mm/s) and in Balance `cam` {t exposure, px | null}: the camera's last
   frame that reached it (null before the first), and `tiltMax` (deg: the
   balancer's cap, per ball: hello's is the ball's at connect), and what a way out
@@ -175,6 +176,7 @@ def frame(live) -> dict:
            "targetBy": live.target_by if mode is motion else None,
            "script": script, "est": est,
            "limit": live.safety.limit if mode is motion else None,
+           "walking": live.mode == "stream" and live.safety.walking,
            "certifying": live.certifier.job.state() if live.certifier.busy else None}
     if mode is not motion:  # in Stream and Move the pages draw their sliders' target (host/place.py)
         out["targetJoints"] = drawn(p).target(out["target"])

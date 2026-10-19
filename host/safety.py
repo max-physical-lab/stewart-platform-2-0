@@ -161,14 +161,19 @@ class Safety:
             if msg[0] == "streamed":
                 self.chain.append(msg)
                 continue
-            if msg[0] == "error" and (msg[1] == "gate" or msg[1] == "start" and msg[3:] in ((), (self.wall.gen,))):
-                self.leave()  # this stream's start refused, or the gate gone
+            if msg[0] == "error" and (msg[1] == "gate" or msg[1] in ("start", "stream") and msg[3:4] in ((), (self.wall.gen,))):
+                self.leave()  # this stream's start refused, a walk of it failed, or the gate gone
             self.replies.append(msg)
         if not self.chain:
             return None
         got = self.chain.popleft()
         self.cursor, self.limit = np.array(got[2], float), got[3]
         return self.cursor.copy()
+
+    @property
+    def walking(self) -> bool:
+        """The stream's latest target not walked and handed on yet (host/report.py `walking`)."""
+        return self.wall.walking or bool(self.chain)
 
     def outside(self, start) -> bool:
         """Resting outside the space: a move from `start` is a way out (seconds: host/certify.py)."""

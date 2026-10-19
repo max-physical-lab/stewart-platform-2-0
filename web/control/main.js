@@ -112,13 +112,14 @@ function build(app, link, first) {
   pick = attachPick(app, { show: inspect.show, shown: inspect.shown });
   const dropped = settler(); // Stream: after a drop, the target becomes where the host's walk along the wall ended
   attachDrag(app, camera, { active: () => slider(mode) && powered && link.up(), pose: () => pose.pose(),
-    onDrag: (p) => { dropped.cancel(); pose.follow(p); },
-    onDrop: (p) => { pose.set(p); if (mode === 'stream') dropped.arm(); } });
+    // past the legs' reach the Target keeps its last reachable pose; Stream still sends the pointer's: the host walks it
+    onDrag: (p) => { if (!pose.follow(p).ok && mode === 'stream') stream(p); },
+    onDrop: (p) => { if (!pose.set(p).ok && mode === 'stream') stream(p); if (mode === 'stream') dropped.arm(); } });
 
   const pause = pauseControl((on) => link.sim('pause', { on })); // the session's: every page shows it
   const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
   // paused: nothing runs to take a target (the host would refuse it); the latest goes on Resume (frame)
-  const stream = (p) => { if (pause.paused()) return; lead.sent(); adopt.sent(); link.send({ type: 'stream', pose: p }); };
+  const stream = (p) => { if (pause.paused()) return; dropped.cancel(); lead.sent(); adopt.sent(); link.send({ type: 'stream', pose: p }); };
   // m chosen here (send: tell the host) or on another page (shown only)
   function setMode(m, send = true) {
     if (send) modeAsked.ask(m);
@@ -209,7 +210,7 @@ function build(app, link, first) {
       const mine = led = slider(mode) && (lead.leads(host.targetBy) || (mode === 'move' && host.targetBy == null));
       const took = slider(mode) && on ? adopt.see(host, mine) : null;
       if (took) pose.adopt(took);
-      const settled = mode === 'stream' && on ? dropped.see(host.target) : null;
+      const settled = mode === 'stream' && on ? dropped.see(host.walking ? null : host.target) : null;
       if (settled && settled.some((x, k) => Math.abs(x - pose.pose()[k]) > 1e-6)) pose.adopt(settled);
       if (!slider(mode)) ghost.place(host.target, host.targetJoints); // in Stream and Move the sliders are the target (adopted when the host's)
       if (ball && f.sim) {

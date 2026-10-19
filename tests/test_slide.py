@@ -60,3 +60,47 @@ def test_on_the_wall_a_dragged_plate_slides_and_every_corner_is_certified():
     for p in poses:
         sp.reset()
         assert sp.check(p, meshes="fast") is None
+
+
+def _streamed(g: WallGate, target) -> list:
+    g.stream(target)
+    assert g.walking  # sent, not answered: the pages wait (host.walking)
+    got = [m for m in g.poll() if m[0] == "streamed"]
+    assert not g.walking and got and got[-1][4] == g.sent
+    return got
+
+
+def test_the_streams_regressions_hold_through_the_slide():
+    """tests/test_wall.py's phase-1 examples, through what Stream does (Work.stream: slide)."""
+    for k, end, wall in [(3, -40, -17.9), (1, -80, -34.7)]:
+        g = WallGate(background=False)
+        g.start(HOME)
+        to = HOME.copy()
+        to[k] = end
+        got = _streamed(g, to)
+        assert len(got) == 1 and got[0][2][k] >= wall - 0.02 and got[0][3], got  # one axis: no slide walks
+
+
+def test_each_segment_between_corners_is_certified():
+    g = WallGate(background=False)
+    g.start(HOME)
+    got = _streamed(g, HOME + [0, 0, 0, -40, 0, 30])
+    sp = g.work.stream_space
+    for a, b in zip([HOME.tolist()] + [m[2] for m in got[:-1]], [m[2] for m in got]):
+        sp.reset()
+        assert sp.check(a, meshes="fast") is None
+        w = sp.segment(b, meshes="fast")
+        assert w.stop is None and np.allclose(w.pose, b), (a, b, w.stop)
+
+
+def test_a_failed_stream_walk_ends_the_stream():
+    from host.safety import Safety
+    s = Safety()
+    try:
+        s.start(HOME)
+        s.wall.work.stream_space.segment = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("engine"))
+        assert s.stream(HOME + [1, 0, 0, 0, 0, 0]) is None
+        assert not s.anchored and not s.walking  # the next target restarts it where the host rests
+        assert s.replies[-1][:2] == ("error", "stream") and "engine" in s.replies[-1][2]
+    finally:
+        s.close()

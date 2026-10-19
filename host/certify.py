@@ -51,6 +51,7 @@ from .worker import DEFAULT, Worker
 DEFERRED = {"move", "script", "mode", "stream"}
 CANCELS = {"mode", "script", "stopScript"}  # a new intent: the way out pending is moot (and Stop, Release)
 LIMIT = 60.0  # s of wall time a way out may walk while the session runs (felix unloaded: 4–19 s)
+GRACE = 5.0  # s an expired walk gets to stop at its next sample before its worker is restarted
 
 
 @dataclass
@@ -110,6 +111,7 @@ class Certifier:
         self.background, self.gate = background, gate
         self.worker: Worker | None = None
         self.job: Job | None = None
+        self.expired: tuple | None = None  # (future, restart after): a walk past LIMIT, cancelled, not stopped yet
         if gate is not None:  # the session parked (host/gate.py): its walk parks at its next sample
             gate.listeners.append(self._follow)
 
@@ -143,10 +145,16 @@ class Certifier:
 
     def poll(self, live) -> None:
         """On the session thread: a way out that is in is committed (or refused: to its page)."""
-        job = self.job
+        job, now = self.job, time.monotonic()
+        if self.expired is not None:
+            f, until = self.expired
+            if f.done() or self.worker.running != f.id:
+                self.expired = None
+            elif now > until:  # stuck in one query: the child is ended (its next call builds a new one)
+                self.worker.restart()
+                self.expired = None
         if job is None:
             return
-        now = time.monotonic()
         if self.gate is None or self.gate.open:
             job.spent += now - job.last
         job.last = now
@@ -155,8 +163,7 @@ class Certifier:
                 return
             self.cancel(f"it took over {LIMIT:.0f} s of wall time ({job.state().get('stage', 'starting')}): "
                         "the host is overloaded")  # the worker drops it at its next sample
-            if self.worker.running == job.future.id:  # its call under way: a child stuck in it is ended
-                self.worker.restart()
+            self.expired = (job.future, now + GRACE)  # else, stuck, its child is ended then
         self.job = None
         try:
             if job.why is not None:

@@ -54,7 +54,7 @@ export function attachDrag(app, camera, { active, pose, onDrag, onDrop }) {
     const c = rig.platform.center;
     const plane = dragPlane(kind, grab, v.camera.position.toArray());
     if (!plane) return;
-    press = { id: e.pointerId, x: e.clientX, y: e.clientY, grab, start, kind, plane, moved: false,
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, grab, start, kind, plane, moved: false, last: null,
       center: [c[0] + start[0], c[1] + start[1], c[2] + start[2]] };
     camera.stop();
     camera.controls.enabled = false;
@@ -67,7 +67,7 @@ export function attachDrag(app, camera, { active, pose, onDrag, onDrop }) {
     press.moved = true;
     const r = rayAt(e.clientX, e.clientY);
     const at = planeHit(r.origin.toArray(), r.direction.toArray(), press.plane.point, press.plane.normal);
-    if (at) send(dragPose(press.start, press.kind, press.grab, at, press.center));
+    if (at) send(press.last = dragPose(press.start, press.kind, press.grab, at, press.center));
   });
 
   function end(e, drop) {
@@ -79,9 +79,8 @@ export function attachDrag(app, camera, { active, pose, onDrag, onDrop }) {
     if (!p.moved) return; // a click: the pick's
     cancelAnimationFrame(frame);
     frame = 0;
-    const last = next ?? pose();
     next = null;
-    if (drop) onDrop(last);
+    if (drop && p.last) onDrop(p.last); // the pointer's pose: the Target may have kept its last reachable one
   }
   canvas.addEventListener('pointerup', (e) => end(e, true));
   canvas.addEventListener('pointercancel', (e) => end(e, false));

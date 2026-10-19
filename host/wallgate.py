@@ -8,12 +8,15 @@ work runs where it is asked and its replies are there at the next poll:
 deterministic.
 
 To the child: ("start", gen, pose) the stream's platform at pose (already
-certified by the session: host/safety.py start); ("stream", gen, target)
+certified by the session: host/safety.py start); ("stream", gen, target, seq)
 (walked from where the last walk ended: the session hands the host every
 streamed pose in order, so the chain is the host's);
-("ranges", key, pose, box); ("close",). From it: ("streamed", gen, pose, limit)
+("ranges", key, pose, box); ("close",). From it: ("streamed", gen, pose, limit, seq)
 (a target the wall stops short of slides along it, space/project.py slide:
-one per corner, each walked from the last),
+one per corner, each walked from the last; seq: the target's, so `walking`
+tells a walk still under way: the pages wait for it after a drop), a stream
+walk that failed ("error", "stream", message, gen, seq: the session ends the
+stream, its platform no longer the host's),
 ("ranges", key, reply), ("error", what, message[, gen: a start's]). Only the latest stream
 target is walked (a newer one replaces one waiting), before anything else;
 ranges requests are walked sample by sample between them, one per key (a
@@ -56,8 +59,8 @@ class Work:
             return "error", "start", f"the stream's platform refused it: {stop['text']}", gen
         self.gen = gen
 
-    def stream(self, gen, target):
-        """-> [("streamed", gen, pose, limit)]: the corners of the slide toward `target`."""
+    def stream(self, gen, target, seq=None):
+        """-> [("streamed", gen, pose, limit, seq)]: the corners of the slide toward `target`."""
         if gen != self.gen:
             return None  # an earlier stream's target (a start since), or a refused one's
         from space.error import ERR
@@ -66,7 +69,12 @@ class Work:
         def segment(aim):
             w = self.stream_space.segment(aim, meshes=FAST)
             return w.pose, None if w.stop is None else w.stop["text"]
-        return [("streamed", gen, pose.tolist(), limit) for pose, limit in slide(segment, target, ERR["rho"])]
+        try:
+            corners = slide(segment, target, ERR["rho"])
+        except Exception as e:  # noqa: BLE001 — its platform may have moved part way: the stream ends (safety.poll)
+            self.gen = None
+            return [("error", "stream", f"{type(e).__name__}: {e}", gen, seq)]
+        return [("streamed", gen, pose.tolist(), limit, seq) for pose, limit in corners]
 
     def ranges(self, key, pose, box=None):
         """A generator (yields between samples) -> ("ranges", key, reply)."""
@@ -132,6 +140,7 @@ def _safely(fn, what):
 class WallGate:
     def __init__(self, background: bool, signature: str | None = None):
         self.background, self.signature, self.gen = background, signature, 0
+        self.sent = self.answered = 0  # the stream targets' seq: the last sent, the last answered (this gen)
         self.conn = self.proc = self.work = None
         self.inline: deque = deque()
         if background:
@@ -173,15 +182,23 @@ class WallGate:
     def start(self, pose) -> int:
         """The stream's platform at `pose` (certified on the fast wall by the caller): a new stream."""
         self.gen += 1
+        self.answered = self.sent
         self._send(("start", self.gen, np.asarray(pose, float).tolist()))
         return self.gen
 
     def stream(self, target) -> None:
-        self._send(("stream", self.gen, np.asarray(target, float).tolist()))
+        self.sent += 1
+        self._send(("stream", self.gen, np.asarray(target, float).tolist(), self.sent))
+
+    @property
+    def walking(self) -> bool:
+        """A stream target sent and its walk not answered yet (only the latest is walked)."""
+        return self.answered < self.sent
 
     def leave(self) -> None:
         """The stream is over: its replies still on the way are dropped."""
         self.gen += 1
+        self.answered = self.sent
 
     def ranges(self, key, pose, box=None) -> None:
         """Per axis the interval around pose (space/project.py ranges, within box: [lo, hi]), to key later."""
@@ -197,7 +214,16 @@ class WallGate:
         except (OSError, EOFError) as e:
             self._dead(e)
             out.append(self.inline.pop())
-        return [m for m in out if m[0] != "streamed" or m[1] == self.gen]
+            self.answered = self.sent  # no walk comes back from a dead child
+        mine = []
+        for m in out:
+            walk = m[0] == "streamed" or m[:2] == ("error", "stream") and len(m) > 4
+            if walk and m[1 if m[0] == "streamed" else 3] != self.gen:
+                continue  # an earlier stream's
+            if walk:
+                self.answered = max(self.answered, m[-1] or 0)
+            mine.append(m)
+        return mine
 
     def close(self) -> None:
         if self.proc is not None:

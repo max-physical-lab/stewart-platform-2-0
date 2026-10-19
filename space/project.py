@@ -119,6 +119,11 @@ def ranges(sp, P, pose, box=None):
     return {"pose": x.tolist(), "lo": lo.tolist(), "hi": hi.tolist(), "why": why}
 
 
+# Home-grown on purpose: this is the game-physics collide-and-slide (project the rest of the motion
+# onto the wall), but no library's version certifies its segments; each walk here is the wall's own
+# certified walk (error ball, fast mesh bounds), and a wall normal is not available from it (the
+# stop is a bisected failure, not a contact). Axis-wise is the normal-free form; measured on oscar
+# under load: 1–4 walks a blocked target, 0.2–3.7 s, the child walking only the latest (tests/test_slide.py).
 SLIDE = 2  # rounds over the axes after the line stops (a corner, then the next wall's)
 MOVED = 1e-6  # mm, deg: a walk that got no farther than this did not move
 
@@ -127,17 +132,20 @@ def slide(segment, to, rho: float) -> list:
     """segment(aim) -> (pose, stop text | None): a walk from the platform's pose, leaving it at
     the walk's end. The straight line to `to`; where it stops short, the rest one axis at a time,
     the largest first in the error ball's measure (mm, deg·rho·π/180), each from where the last
-    ended, SLIDE rounds at most -> [(pose, limit)]: the corners in order, limit (on each) why the
+    ended, SLIDE rounds at most; an axis whose walk went nowhere is not walked again until another
+    has moved (each walk from the wall bisects: ~9 checks for nothing) -> [(pose, limit)]: the corners in order, limit (on each) why the
     last stops short of `to` (None: it reaches it)."""
     to = np.asarray(to, float)
     x, why = segment(to)
     x, corners = np.asarray(x, float), []
     corners.append(x)
     w = np.r_[np.ones(3), np.full(3, rho * math.pi / 180)]
+    line = np.abs(to - x) > MOVED  # the axes the line left unfinished
+    stuck = {int(np.argmax(line))} if line.sum() == 1 else set()  # one axis: the line was its walk
     for _ in range(SLIDE if why is not None else 0):
         moved = False
         for k in np.argsort(-np.abs(to - x) * w, kind="stable"):
-            if abs(to[k] - x[k]) <= MOVED:
+            if abs(to[k] - x[k]) <= MOVED or k in stuck:  # done, or blocked with nothing moved since
                 continue
             aim = x.copy()
             aim[k] = to[k]
@@ -145,7 +153,9 @@ def slide(segment, to, rho: float) -> list:
             p = np.asarray(p, float)
             if np.abs(p - x).max() > MOVED:
                 corners.append(p)
-                x, moved = p, True
+                x, moved, stuck = p, True, set()
+            else:
+                stuck.add(int(k))  # a walk from the wall that went nowhere: not again until another axis moves
             why = stop or why  # the last wall met
         if not moved:
             break
