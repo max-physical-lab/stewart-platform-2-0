@@ -39,7 +39,7 @@ from .stroke import LAG, Log, Track, ball_fall, free_fall, go_to, rig
 from .traj import G_MM, Path, Seg, ease_time, meet, ramp_time
 
 WINDOW = 0.03  # s of constant velocity around a predicted touch
-A_PLAN = 30000.0  # mm/s²: planned accel (catching/stroke.py: within the speed cap, 500 mm/s tracked to 0.23 mm)
+A_PLAN = 30000.0  # mm/s²: planned accel (catching/stroke.py: within the speed cap, 500 mm/s tracked to 0.31 mm)
 A_HOLD = 2 * G_MM  # mm/s² plate deceleration with the ball on it (contact force ≤ 3 mg)
 V_DOCK = 300.0  # mm/s: prefer docks where the ball falls no faster (little F5 jitter)
 LATENCY = 0.02  # s: camera latency before a perfect estimator knows a rebound
@@ -50,6 +50,7 @@ MAX_TOUCHES = 8
 U_GRID = np.linspace(1.0, 0.1, 10)  # touch speeds, fractions of the cap there
 PICK = "fast"  # touch choice: the fastest u whose rebound docks; "slow": the one whose dock is slowest
 HOLD_STEP = 0.02  # s between the start times tried from rest
+STILL = 1e-9  # mm/s, mm/s²: at rest
 SETTLED_HOP = 2.5  # mm above a plate at rest when the flight is known: it lands within ~23 ms < LAG +
 # meet's t_min (24 ms): nothing to plan (a plate still moving down can chase it: not settled)
 
@@ -73,10 +74,11 @@ def starts(path: Path, t_last: float, rest: Path | None = None):
     skipped if that breaks a limit), holding still until each later time up to t_last."""
     yield path
     z, v, a = path.state
-    if v == 0 and a == 0:
+    if abs(v) < STILL and abs(a) < STILL:  # (a cut's state is its polynomial's: ~1e-13 at rest, not 0)
         rest = path
     else:
-        if rest is None:
+        if rest is None or rest.t <= path.t:  # one that ended before the cut is not ahead of it (taken, the
+            # plan started in the past: the host's setpoint jumped 2.6 mm in a tick)
             rest = copy.deepcopy(path)
             Tb = max(ramp_time(v, A_PLAN), 0.02)
             rest.to(rest.t + Tb, (z + v * Tb / 2, 0, 0))
@@ -115,7 +117,7 @@ def try_hold(path: Path, t, zb, rest: Path | None = None) -> dict | None:
         ts, (zs, _, _) = p0.span(path.t)
         clear = bool((np.interp(ts, t, zb) > zs).all())  # the ball above the plate until it rests
         hit = np.flatnonzero((zb <= z) & (t > p0.t))
-        if v == 0 and a == 0 and clear and hit.size:
+        if abs(v) < STILL and abs(a) < STILL and clear and hit.size:
             path.segs, path.state, path.t = p0.segs, p0.state, p0.t
             return {"t": float(t[hit[0]]), "z": float(z)}
     return None
@@ -275,7 +277,7 @@ def metrics(log: Log, events: list, mode: str, v_imp: float, p, path: Path) -> d
             "hop_mm": float(gap[held].max()) if held.any() else None,
             "peak_N_after": float(f[held].max()) if held.any() else None,
             "plan_acc_max": float(np.abs(acc).max()), "load_max": float(load.max()),
-            "follow_err_deg": float(np.degrees(log.err)), "tripped": log.tripped,
+            "follow_err_deg": float(np.degrees(log.err)), "over23_ms": 1e3 * log.over, "tripped": log.tripped,
             "settle": (None if gap[-1] > SEATED_MM else
                        float(t[unseated[-1]] - t1) if unseated.size and unseated[-1] > contact[0] else 0.0), **landing,
             "z_min": float(zs.min()), "z_max": float(zs.max()), "weight_N": p.ball.mass * 9.81}

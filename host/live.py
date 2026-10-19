@@ -37,6 +37,7 @@ from space.scene import stamp
 
 from .host import Hold, Host
 from .machine import SimMachine, calibrate, machine_clocks
+from .catch import Catch
 from .modes import Balance
 from .motion import Motion
 from .plan import RPM_MAX, plan_path
@@ -47,7 +48,7 @@ from .usb import Link
 from .safety import Safety
 
 RATE = 800.0  # Hz, host ticks
-MODES = ("idle", "stream", "move", "script", "balance")
+MODES = ("idle", "stream", "move", "script", "balance", "catch")
 MAX_K = 4.0  # fastest timescale
 SPEC = ControlSpec()  # the balancer's
 # what _build replaces
@@ -203,7 +204,7 @@ class Live:
                 self._certified(page, "mode", {"mode": mode}, p.home, lambda pts: self._enter(mode, pts, way_in=True),
                                 enter=True)
                 return
-        if mode == "balance":  # it balances about home: the way there certified like a move
+        if mode in ("balance", "catch"):  # about home: the way there certified like a move
             self._certified(page, "mode", {"mode": mode}, p.home, lambda pts: self._enter(mode, pts))
             return
         self._enter(mode)
@@ -217,11 +218,12 @@ class Live:
         entry = plan_path(self.motion.planner, RATE, home, 0.5) if way_in else None  # before any change
         if mode in ("stream", "move"):
             new = self.motion
-        elif mode == "balance":
+        elif mode in ("balance", "catch"):  # catch: home, up to wait; Balance behind it once the ball sits
             policy = Balancer(p.ball.k, pivot(p), self.spec)
             there = plan_path(self.motion.planner, RATE, home, 0.5), self.runner.next
             new = Balance(policy, p.ball.k, p.ball.radius * 1e3, self.sensor.cam, lag=self.lag, log=False,
-                          base=p.home, approach=there)
+                          base=p.home, approach=there if mode == "balance" else None)
+            new = Catch(BALLS[self.ball], self.sensor.cam, new, approach=there) if mode == "catch" else new
         else:
             new = Hold(h.setpoint)
         if mode != "stream":

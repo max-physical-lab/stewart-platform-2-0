@@ -287,3 +287,11 @@
 | 309 | ![](309-watchdog-before-hello-loop.jpg) | 新的 `/ws` 看門狗（`web/control/link.js`，4 s 沒訊息就重撥）一開始在連線打開就計時：oscar 上伺服器建 session 要好幾秒才送 hello，頁面不斷 the host went away — reconnecting…，永遠連不上。改成收到 hello 才開始計時（建 session 與暫停時不算），`tests/control_link.test.mjs` 加 30 s 建置靜默 |
 | 310 | ![](310-stream-enters-at-first-point-in.jpg) | 冷機（躺在 R1 擋塊）Enable 後切 Stream：只走到運動空間內的第一點（z −48.5，從 home），AT TARGET，不再整條路回 home（stall 報告 #4：Stream 只需要在空間內） |
 | 311 | ![](311-drag-on-target-contract-adopted.jpg) | 合入 no-browser-ik（頁面不跑 IK）後，Stream 裡把頂板往 +x 拖到 (80.6, −18.8)：拖曳每個指標姿態都 `follow` 並自己串流，主機在這個低處沿牆走到 x 0.3（AT THE LIMIT），放開後 Target 窗接手主機停的那一點（x 0.3、y −0.2） |
+| 312 | ![](312-catch-mode-waiting.jpg) | 控制頁 Catch 模式（本機預覽）：認證的路回 home，再升到等待高度 z 85（home + 55），Now 顯示 WAITING；相機面板是板下看到的空板 |
+| 313 | ![](313-catch-mode-watching.jpg) | Pitcher Drop（高爾夫）、時間 1/8：估測器看到球（WATCHING，Ball 面板 7 mm in the air），還沒滿 3 幀與 σ_vz ≤ 80 mm/s，尚未規劃 |
+| 314 | ![](314-catch-dock-at-f5-cap-saturates.jpg) | DOCK PLANNED，但規劃速度上限 = F5 速度欄位（2500 RPM）：六顆驅動 100 % 負載、追隨 4.65 mm、平台歪 x −2 mm／roll 0.7° → 規劃只用欄位的 0.8（`catching/machine.py` SPEED_SHARE），試驗改用即時機器的時脈、F5 欄位與 USB |
+| 315 | ![](315-catch-hold-planned.jpg) | 改成 0.8 之後重來：先 HOLD PLANNED（板子停住讓球彈一次）|
+| 316 | ![](316-catch-dock-at-0.8-cap.jpg) | 同一球的 DOCK：負載 28–68 %、追隨 0.43 mm（對照 314 的 100 %、4.65 mm）|
+| 317 | ![](317-catch-touch-planned.jpg) | dock 沒接穩（估測誤差）、球又起跳 9.9 mm：重規劃成 TOUCH，板子下到 home − 25 |
+| 318 | ![](318-catch-handed-glide-cap.jpg) | 交接給 Balance（Now 改成 Balance 的 CATCHING）：基準在 home 下 31.6 mm，傾角上限 3°（glide cap，Ball 面板 3.0°／11.9°）|
+| 319 | ![](319-catch-home-settling.jpg) | 基準滑回 home（z +0.1），SETTLING，球在板上、傾角 0.8°；之後拿走球，平台會回到等待高度接下一顆（`test_host_catch_live`）|

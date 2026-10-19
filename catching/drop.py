@@ -8,7 +8,7 @@
   itself got there: h ≤ V²/2g − c·V²/A, the plate's ramp to V covering
   c·V²/A (c = 0.75: a quintic smoothstep ramp, peak accel A, as the
   planners' ramps; the dock itself ends at −g, so approximate; 0.5 is the
-  bang-bang bound). With the plant's V = 0.80 m/s, A = 30 m/s²: the crossover height.
+  bang-bang bound). With V the planners' cap (catching/machine.py), A = 30 m/s²: the crossover height.
 - Impact force: impulse J = m(1+e)·v_rel; peak ≈ (π/2)·J/τ for a
   half-sine contact of duration τ, Hertzian: τ = τ_ref·(v_ref/v)^(1/5)
   (ASSUMED: golf 0.45 ms at 40 m/s on a rigid face, ping-pong 1.0 ms at

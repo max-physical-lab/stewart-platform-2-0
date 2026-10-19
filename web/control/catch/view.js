@@ -79,7 +79,7 @@ export function makeCatch(app, { sim, desk, feed }) {
     },
     // the panel's words while a drop is followed, else the page's own (base)
     status(base) {
-      if (!on || base.tone === 'alarm') return base; // the host holding wins
+      if (!on || base.tone === 'alarm' || base.own) return base; // the host holding (or planning a catch) wins
       const c = catchStatus(state, { settle_mm: judge.settle_mm, height: dropH });
       return c ? { ...c, detail: base.detail } : base;
     },

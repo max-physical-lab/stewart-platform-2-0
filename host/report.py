@@ -3,7 +3,7 @@
 The pages speak to the host as they would to the real one; what only a
 simulation has is kept apart, so the real machine drops it and nothing else:
 - host commands: {type: power, action: enable|release|stop|clear} (the
-  firmware's rules), {type: mode, mode: idle|stream|move|script|balance}
+  firmware's rules), {type: mode, mode: idle|stream|move|script|balance|catch}
   (only while the machine is on; it falls back to idle when it is not),
   {type: stream, pose} (clamped to the motion space: host/safety.py),
   {type: move, target, speed} (refused if it leaves the space), {type: script, name},
@@ -11,10 +11,12 @@ simulation has is kept apart, so the real machine drops it and nothing else:
   sliders' feasible intervals there, within box [lo, hi] (their tracks), space/project.py: answered later, host/wallgate.py). Modes: idle (hold), stream
   and move (host/motion.py; switching between them keeps the motion going),
   script (host/scripts.py: a move home, then the trajectory), balance
-  (host/modes.py with balance/control.py);
+  (host/modes.py with balance/control.py), catch (host/catch.py: home, up to
+  the wait pose; a ball coming down is docked, touched or held, then handed
+  to Balance, and once it is gone the plate waits again);
 - sim actions, {type: sim, action, ...}: what a hand or the simulator does
   on the real machine's side (host/world.py): place, drop, throw, flick,
-  push, remove the ball (in any mode; only balance keeps it there; a drop
+  push, remove the ball (in any mode; only balance and catch keep it there; a drop
   may be aimed: xy, height, v; a throw is a release {p, v, spin?} or an aim
   {aim, height, azimuth, distance, speed|elevation|time|apex, arc?, spin?}:
   host/pitch.py; refused only when not physical, never for what the host
@@ -64,7 +66,10 @@ frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.
   balancer's cap, per ball: hello's is the ball's at connect), and what a way out
   being certified off the session thread is for (`certifying`: {move: target, mode: move} |
   {mode} | {script}, with the walk's `stage` and its `percent` once it reports
-  one, null: none; host/certify.py); outside Stream and Move, `targetJoints`:
+  one, null: none; host/certify.py); in Catch `catch` (host/catch.py state:
+  phase approaching|waiting|watching|planned|seated|balancing, caught (hand-offs
+  so far), events ahead {kind, t, v}, est {t, pos, vel (world mm, mm/s), landed});
+  outside Stream and Move, `targetJoints`:
   the target's joint vector (6×6 rad [leg][A, Rc, R1, Rr, R2, R3], solved on
   the host: Drawn below; null if it does not close),
   the ghost the pages draw (in Stream and Move it is their sliders',
@@ -98,6 +103,7 @@ from balance.scenarios import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM
 from space.platform import Platform
 
 from . import disturb
+from .catch import Catch
 from .modes import Balance
 from .plan import RPM_MAX, TORQUE_SHARE
 from .scripts import SCRIPTS, ScriptRun
@@ -174,6 +180,9 @@ def frame(live) -> dict:
     if p.placed:
         j = p.m.joint("ball").qposadr[0]
         ball = {"pos": (p.d.qpos[j:j + 3] * 1e3).tolist(), "quat": p.d.qpos[j + 3:j + 7].tolist()}
+    catch = mode.state(h.t) if isinstance(mode, Catch) else None
+    if isinstance(mode, Catch) and mode.handed is not None:
+        mode = mode.balance  # Balance's own from the hand-off on
     if isinstance(mode, Balance) and (e := mode.est.state())["ok"]:
         est = {"pos": e["pos"].tolist(), "vel": e["vel"].tolist()}
     if isinstance(mode, ScriptRun):
@@ -188,13 +197,13 @@ def frame(live) -> dict:
            "target": (live.held if live.held is not None  # a stream's target waiting for its way in: where it goes
                       else motion.target() if mode is motion else h.setpoint).tolist(),
            "targetBy": live.target_by if mode is motion else None,
-           "script": script, "est": est,
+           "script": script, "est": est, "catch": catch,
            "limit": live.safety.limit if mode is motion else None,
            "walking": live.mode == "stream" and live.safety.walking,
            "certifying": live.certifier.job.state() if live.certifier.busy else None}
     if mode is not motion:  # in Stream and Move the pages draw their sliders' target (host/place.py)
         out["targetJoints"] = drawn(p).target(out["target"])
-    if isinstance(mode, Balance):
+    if isinstance(mode, (Balance, Catch)):
         f = mode.seen
         out["cam"] = None if f is None else {"t": f.t, "px": None if f.px is None else f.px.tolist()}
         out["tiltMax"] = live.spec.tilt_max

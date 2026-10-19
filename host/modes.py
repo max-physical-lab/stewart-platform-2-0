@@ -13,7 +13,9 @@ expects the platform to have, the setpoint through a first-order lag `lag`
 (s; 0: the setpoint itself). The policy sees only the estimate. A ball no
 frame has seen for LOST s is forgotten (taken away, fallen off, hidden):
 the estimate starts over at the next sighting, the policy has none until
-then (balance/control.py: it levels the plate).
+then (balance/control.py: it levels the plate). A ball seen in the air
+(AIR_MM above the plate, from its apparent diameter) is not on the plate:
+its sighting is kept (the camera saw it) but not read onto the plate.
 """
 
 from __future__ import annotations
@@ -28,6 +30,9 @@ from balance.estimator import BallKF, KFSpec, ball_accel
 
 Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
 LOST = 0.5  # s without a sighting
+AIR_MM = 10.0  # a sighting this far above the plate (its apparent diameter's distance; σ 1.5–1.9 mm per px of
+# diameter noise) is a ball in the air: read onto the plate it was a phantom 140 mm out that tilted the plate to
+# its cap under a throw still 2.4 m up (Pitcher, process 273); host/catch.py hands over hops lower than this
 
 
 class Balance:
@@ -74,8 +79,18 @@ class Balance:
             self.est.predict(f.t, ball_accel(host.setpoint, self.k))
         if f.px is not None:
             R, x = host.belief(f.t)
-            f = replace(f, xy=self.cam.backproject(f.px, R, x, self.radius)[:2])
-            self.est.correct(f.t, f.xy)
+            if not self.aloft(f, R, x):
+                f = replace(f, xy=self.cam.backproject(f.px, R, x, self.radius)[:2])
+                self.est.correct(f.t, f.xy)
         self.seen = f
         if self.log:
             self.frames.append(f)
+
+    def aloft(self, f, R: np.ndarray, x: np.ndarray) -> bool:
+        """The sighting is of a ball more than AIR_MM above the plate (plate pose R, x); False
+        without an apparent diameter to tell."""
+        d = getattr(f, "d_px", None)
+        if d is None or not d > 0:
+            return False
+        p = R.T @ (self.cam.point(f.px, d, self.radius, R) - x)
+        return bool(p[2] - self.cam.plate_top - self.radius > AIR_MM)
