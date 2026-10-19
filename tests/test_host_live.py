@@ -281,7 +281,7 @@ def test_a_new_ball_whose_mode_fails_keeps_the_old_machine(live, monkeypatch):
 
     def broken(*a, **k):
         raise RuntimeError("no balancer")
-    monkeypatch.setattr("host.live.Balancer", broken)
+    monkeypatch.setattr("host.automodes.Balancer", broken)
     with pytest.raises(RuntimeError):
         live._apply({"type": "sim", "action": "kind", "kind": "pingpong" if live.ball == "golf" else "golf"})
     assert all(getattr(live, k) is v for k, v in was.items()), [k for k, v in was.items() if getattr(live, k) is not v]

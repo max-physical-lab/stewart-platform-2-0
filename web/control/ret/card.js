@@ -34,13 +34,11 @@ function marker(v) {
 export function returnCard(desk, send, v) {
   const status = note(2);
   const outs = Object.fromEntries(['struck', 'tilt', 'u', 'tf', 'sigma'].map((k) => [k, el('b', {}, '–')]));
-  let aim = { distance: 1000, azimuth: 180, height: 0 }, on = false;
-  const tell = (k) => (x) => { aim = { ...aim, [k]: x }; send({ type: 'return', [k]: x }); };
-  const rows = {
-    distance: slider({ label: 'distance', unit: 'mm', min: 0, max: 5000, step: 10, value: aim.distance, onInput: () => {}, onChange: tell('distance') }),
-    azimuth: slider({ label: 'azimuth', unit: 'deg', min: -180, max: 180, step: 1, value: aim.azimuth, onInput: () => {}, onChange: tell('azimuth') }),
-    height: slider({ label: 'height', unit: 'mm', min: -300, max: 3000, step: 10, value: aim.height, onInput: () => {}, onChange: tell('height') }),
-  };
+  let on = false;
+  const tell = (k) => (x) => { status.set(''); send({ type: 'return', [k]: x }); };
+  // the ranges and values are the host's (hello.ret: host/commands.py AIM_RANGE, the session's aim)
+  const row = (k, unit, step) => slider({ label: k, unit, min: 0, max: 1, step, value: 0, onInput: () => {}, onChange: tell(k) });
+  const rows = { distance: row('distance', 'mm', 10), azimuth: row('azimuth', 'deg', 1), height: row('height', 'mm', 10) };
   const readout = el('div', { class: 'readout four' }, el('span', {}, 'struck ', outs.struck), el('span', {}, 'tilt ', outs.tilt),
     el('span', {}, 'u ', outs.u), el('span', {}, 'flight ', outs.tf), el('span', {}, 'σ_L ', outs.sigma));
   const win = desk.add({ id: 'return', kind: 'card', title: 'Return', sizes: ['m'], widths: { m: 286 },
@@ -51,15 +49,17 @@ export function returnCard(desk, send, v) {
   return {
     win,
     // hello.ret: {aim, range}
-    hello(m) {
+    hello(m) { // every (re)connect: the session's aim and ranges; nothing of the last session's strike
       const r = m.ret;
+      status.set('');
+      for (const o of Object.values(outs)) put(o, '–');
       if (!r) return;
-      aim = { ...r.aim };
       for (const [k, s] of Object.entries(rows)) {
-        if (r.range?.[k]) s.span(...r.range[k]);
-        s.set(aim[k]);
+        s.span(...r.range[k]);
+        s.set(r.aim[k]);
       }
     },
+    failed(message) { status.set(message, 'bad'); }, // a refused aim (refusals.js)
     show(o) {
       on = o;
       win.show(o);
