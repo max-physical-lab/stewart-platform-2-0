@@ -37,11 +37,15 @@ def quintic(t0: float, t1: float, a: tuple, b: tuple) -> np.ndarray:
     return np.array([z0, v0, a0 / 2, c3, c4, c5])
 
 
-@dataclass
+@dataclass(frozen=True)
 class Seg:
+    """Never changed (Path copies and path_until share them): frozen, its coefficients read-only."""
     t0: float
     t1: float
     c: np.ndarray
+
+    def __post_init__(self):
+        self.c.flags.writeable = False
 
     def at(self, t: float, d: int = 0) -> float:
         tau = t - self.t0
