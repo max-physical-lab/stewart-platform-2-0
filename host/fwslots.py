@@ -36,7 +36,11 @@ class Slots:
         the frames already waiting for it and one more (the other drive's, due meanwhile; else it
         goes: that reply's sample is lost). One that
         would arrive later than that (the bus busy) is skipped: served a tick late, every frame
-        after it would be too, until a gap; the hold before it runs a tick longer instead."""
+        after it would be too, until a gap; the hold before it runs a tick longer instead.
+        A bus the plant kernel may send for, with no gap read among its frames due: the kernel's
+        code (host/fwkernel.py; the same operations)."""
+        if self._sent_by_kernel(b, t):
+            return
         waiting = 0
         while True:
             due = [j for j in b.legs if self.send_at[j] <= t]

@@ -235,7 +235,7 @@
 ### 3.2 Part B：主機上的接球（`host/flight.py`、`catching/plan.py`、`host/catch.py`）
 
 - **估測器**（世界座標 KF，狀態 p、v）：每幀 = 像素射線（穿過兩層壓克力，用主機對板姿態的 belief）＋ 視徑給的距離（`balance/camera.py` `distance`：精確短軸 2f·sinα/√(cos²θ−sin²α)）→ 3-D 點，共變異數橫向 D·σpx/f、沿射線 D·σd/d；RK4（1 ms）含二次阻力；反彈面 = 主機自己的計畫（平台跟 setpoint），vz' = (1+e)vs − e·vz，P 乘 −e 再加 (σe·v_rel)² + 80²（預測的反彈可能沒發生）；e·v_rel < 60 mm/s 即「落定」，幀看到球在面上 > max(3σ, 1.5 mm) 就解除。
-- **規劃**：`catching/plan.py` 把 oracle 的搜尋換成閉式垂直飛行（tan/tanh）＋ 每個速度格點一次批次 Horner 的 `meet`，touch 對預測反彈 e(v−u)−u 做精確 lookahead dock 並把它串進計畫；一次 replan 2–60 ms（oracle 1.4–9 s）。**上升中的板子要讓開球**：與球的間隙 ≥ (v − v_b)·STRIKE_T（30 ms，估測的到達時間誤差 ≈ 3σ）——oracle 確知球，規劃成相切；主機照抄時，dock 先往上再下來，撞上只離板 3–5 mm 跳著的球（打飛 61 mm）或提早 20–45 ms 到的球（2500 RPM gates 3/10 掉落的主因）。
+- **規劃**：`catching/plan.py` 把 oracle 的搜尋換成閉式垂直飛行（tan/tanh）＋ 每個速度格點一次批次 Horner 的 `meet`，touch 對預測反彈 e(v−u)−u 做精確 lookahead dock 並把它串進計畫；一次 replan 平均 0.6 ms、最壞 1.3 ms（1 m 落球）；lob 反彈 1 s 的飛行 1.5 ms（oscar；候選檢查在 `catching/nbmeet.py` 編譯，對 numpy 版逐位元相同；numpy 版 22／50 ms、lob 161 ms；oracle 1.4–9 s）。**上升中的板子要讓開球**：與球的間隙 ≥ (v − v_b)·STRIKE_T（30 ms，估測的到達時間誤差 ≈ 3σ）——oracle 確知球，規劃成相切；主機照抄時，dock 先往上再下來，撞上只離板 3–5 mm 跳著的球（打飛 61 mm）或提早 20–45 ms 到的球（2500 RPM gates 3/10 掉落的主因）。
 - **Catch 模式**：在 z 85 水平等；一段飛行 ≥ 3 幀且 σ_vz ≤ 80 mm/s 就規劃，下一個接觸 > 20 ms 前每幀重規劃；新計畫在幀到達後 10 ms 生效（規劃預算，`stats` 記每次 wall time），舊計畫切在那裡 + lag；幀每 8.3 ms 一張，所以從尚未生效的計畫切出的新計畫要在**那張**生效的時刻接手（只在自己的時刻接手時 setpoint 一 tick 跳 7 mm、20 ms 跳 43 mm，驅動追隨誤差 622°）。切點兩側不連續的計畫一律不送（`stats.jumps`，gates 門檻 0）。touch 預測的 dock 優先保留。主機 tick p99 2–30 µs。
 - **交接**：球在板上，或只剩低於 HAND_HOP 10 mm 的跳（高出板面 + (v − v_板)²/2g，以最後一幀算）且計畫靜止 50 ms → Balance。更低的跳不到 ~90 ms，規劃趕不上（3 幀 25 ms + 延遲 ≤ 40 + 10 + commit 20）：等它自己停時沒人管側向，乒乓以 170 mm/s 滾出板外。**交接後**：基準姿態以 ≤ 150 mm/s 滑回 home；離 home 5 mm 以下時傾角上限 3°、5–25 mm 間線性回到平衡器的上限（2500 RPM 下平衡器在 z −7 傾 12° 讓驅動追隨誤差達 128°；門檻式上限是階躍更糟，200°）。球不見了（未見 0.25 s 且計畫靜止，或 Balance 忘了它並把板放平）→ 回到等待高度接下一顆。
 - **Balance 不讀空中的球**（`host/modes.py` AIR_MM 10 mm，用視徑距離算球離板面多高；σ 1.5–1.9 mm／px）：Pitcher 拋球時，還在 2.4 m 空中的球被讀成板上 140 mm 的球，平衡器傾到上限（Pitcher process 273）。
@@ -260,7 +260,7 @@
 
 每階另記：首觸衝量（N·s，比峰值力穩健）、平台加速度峰值、驅動負載與追隨誤差、每步 µs（估測器、規劃器、主機 tick）。gates 另加：例外 0、不連續計畫 0（`stats.jumps`）；機器與主機的指標（加速度、tick、規劃 wall、> 23° 時間）掉落的試驗也算。
 
-**Part B 現況（`catching.gates`，本機 oscar 樣本 n = 10／階，非 200；2000 RPM 規劃、試驗與即時機器同時脈／F5 欄位 2500／USB）**：例外 0、不連續 0；掉落 階 0 1/10、階 1 0/10（修正前 3+3：計畫在未生效的 pending 上被取代 → setpoint 一 tick 跳 7 mm；上升的板子撞進球；低跳沒人管）；交接 ≤ 0.11 s、加速度 ≤ 30 m/s²、> 23° ≤ 14 ms：**過**。**沒過**：落定閉合 250–371 mm/s（門檻 120；dock 的準度受感測限制：最後一次修正 σ_vz ~50 mm/s + 延遲 10–40 ms）；hop 8–15.6 mm（乒乓：低於 HAND_HOP 交給 Balance 後，平衡器在球還在空中時傾斜，ω·r 把跳打大——下一步：交接後估測器繼續跑、球騰空時限制傾斜速率）；階 1 touch ≤ 3、settle ≤ 1.9 s；規劃 wall 20–101 ms、tick p99 ≤ 282 µs 是 oscar 滿載（load 20–30）的值（felix 上規劃 2–60 ms）。**平順目標（hop ≤ 1 mm）另待 G474 命令平滑**（dock 後的跳與 SERVO42D chatter 同機制，那個 session 在處理）。n = 200 與 2500→2000 RPM 的梯子重跑在 felix（§7）。
+**Part B 現況（`catching.gates`，本機 oscar 樣本 n = 10／階，非 200；2000 RPM 規劃、試驗與即時機器同時脈／F5 欄位 2500／USB）**：例外 0、不連續 0；掉落 階 0 1/10、階 1 0/10（修正前 3+3：計畫在未生效的 pending 上被取代 → setpoint 一 tick 跳 7 mm；上升的板子撞進球；低跳沒人管）；交接 ≤ 0.11 s、加速度 ≤ 30 m/s²、> 23° ≤ 14 ms：**過**。**沒過**：落定閉合 250–371 mm/s（門檻 120；dock 的準度受感測限制：最後一次修正 σ_vz ~50 mm/s + 延遲 10–40 ms）；hop 8–15.6 mm（乒乓：低於 HAND_HOP 交給 Balance 後，平衡器在球還在空中時傾斜，ω·r 把跳打大——下一步：交接後估測器繼續跑、球騰空時限制傾斜速率）；階 1 touch ≤ 3、settle ≤ 1.9 s；規劃 wall 20–101 ms、tick p99 ≤ 282 µs 是 oscar 滿載（load 20–30）的值（規劃本身現在 ≤ 1.5 ms，見上）。**平順目標（hop ≤ 1 mm）另待 G474 命令平滑**（dock 後的跳與 SERVO42D chatter 同機制，那個 session 在處理）。n = 200 與 2500→2000 RPM 的梯子重跑在 felix（§7）。
 
 ## 5. 待使用者決定（硬體，未建）
 

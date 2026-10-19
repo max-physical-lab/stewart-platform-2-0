@@ -48,6 +48,7 @@ from host.runner import Runner
 
 from .machine import assets
 from .oracle import SEATED_MM, SETTLED_HOP
+from .plan import warm
 from .stroke import Log, live_machine
 
 WARMUP = 0.3  # s at the wait pose before the release
@@ -78,6 +79,8 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = Ca
           spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
           level=(0.0, 0.0)) -> tuple[Plant, Runner, Catch, ControlSpec]:
     """The plant (its ball `truth`), and its host in Catch mode on the plant's clock."""
+    warm()  # the planner's kernels loaded before the trial, as the live host does (else its first plan's wall
+    # time is numba's cache load, 25–35 ms: plan_ms_max)
     nominal = BALLS[ball]
     p, sim, link = live_machine(truth or nominal, seed)
     sim.level(*level)
