@@ -16,7 +16,9 @@ written to disk if the server keeps it (live.keep: host/snapshot.py)."""
 
 from __future__ import annotations
 
+import threading
 import time
+import weakref
 
 from . import qos, snapshot, world
 
@@ -68,6 +70,18 @@ def rates(live) -> None:
             live.rt_max += RT_EMA * (x - live.rt_max)
     live.rt_sim = live.rt_wall = live.rt_adv = live.rt_over = 0.0
     live.rt_chunks = 0
+
+
+def thread(live) -> threading.Thread:
+    """The session's thread (not started). It holds `live` by weakref until it runs: a Thread's
+    args are a strong reference, a Live <-> Thread cycle only gc breaks, so a Live never started or
+    stopped would keep its plant (and a wall child process) until a collection."""
+    ref = weakref.ref(live)
+
+    def main() -> None:
+        if (it := ref()) is not None:
+            run(it)
+    return threading.Thread(target=main, name="live", daemon=True)
 
 
 def run(live) -> None:

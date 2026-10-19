@@ -80,7 +80,7 @@ class Live:
         self.certifier = certify.Certifier(background, self.gate)
         self.later: deque = deque()  # commands waiting for a way out being certified (host/certify.py)
         self._stop = threading.Event()
-        self.thread = threading.Thread(target=clock.run, args=(self,), name="live", daemon=True)
+        self.thread = clock.thread(self)  # holds it weakly: a Thread with `self` in its args is a cycle only gc breaks
         self._build(ball, powered)  # here, not on the thread: hello() needs it
 
     # ---- the pages' side ----

@@ -16,6 +16,7 @@ firmware's slot frames on its routine steps go out here too (balance/f5slots.py)
 from __future__ import annotations
 
 import math
+import operator
 
 import llvmlite.binding as llvm
 import mujoco
@@ -211,7 +212,7 @@ class Stepper:
                          np.zeros((0, 3)))
         # steps' compiled overload for the arguments last checked (`_call`): numba's dispatcher resolves
         # every argument's type on each call (12 vs 8 µs a call, oscar loaded; the same code)
-        self._entry = self._ids = self._held = None
+        self._entry = self._held = None
         self.no_slots = (np.zeros((0, f5slots.LAST + 1)), np.zeros((0, f5slots.GAPS + 1), np.int64),
                          np.zeros((0, f5slots.W_LEN + 1), np.int64), np.zeros(1), np.zeros(f5slots.TIM_K + 1),
                          np.zeros((0, 1, 2)), np.zeros((0, 5)), np.zeros((0, f5slots.LAST + 1)),
@@ -229,16 +230,17 @@ class Stepper:
                       m.body_contype, timestep(m), m.opt.gravity)
 
     def __getstate__(self) -> dict:
-        return {**self.__dict__, "md": None, "views": None, "_gate": None, "_entry": None, "_ids": None,
+        return {**self.__dict__, "md": None, "views": None, "_gate": None, "_entry": None,
                 "_held": None}  # this process's: _bind, _call
 
     def _call(self, args: tuple) -> None:
         """steps(*args) through its compiled overload: their types (dtype, layout, read-only)
-        checked again whenever any argument is another object than at the last check, as numba's
-        dispatcher checks them on every call (held meanwhile: no id is reused while it is the key)."""
-        if (ids := tuple(map(id, args))) != self._ids:
+        checked again whenever any argument is another object than at the last check (identity, in C:
+        1.2 µs for the ~80 of them, a tuple of ids 3.2), as numba's dispatcher checks them on every call."""
+        held = self._held
+        if held is None or len(args) != len(held) or not all(map(operator.is_, args, held)):
             self._entry = steps.compile(tuple(numba.typeof(a) for a in args))
-            self._ids, self._held = ids, args
+            self._held = args
         self._entry(*args)
 
     def open(self) -> None:
