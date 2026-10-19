@@ -9,7 +9,9 @@ ball and the fitted law, as Catch's gates do).
 
 `--throws 2`: each sample throws twice on the same machine and ball (returning/trial.py); the host learns
 the ball's restitution from the first throw's contact (returning/restitution.py) -> bench2.json, the first
-throw's metrics in `before` (the pair isolates what κ buys: same truth, same seed).
+throw's metrics in `before` (the pair isolates what κ buys: same truth, same seed). `--no-learn` the control
+(κ kept at the law's), `--mismatch` the truth's contact time ×U(0.6, 1.6) (e(v_n)'s shape off the law's, not
+only its scale; its own draw: the other draws stay paired); returning/pairs.py compares the arms.
 
 Reported per (ball, incoming, target distance): `summary` (a ball with no strike planned still bounces off
 the waiting plate: struck is not a hit); overall the frontier (target distance -> error, returning/plots.py)

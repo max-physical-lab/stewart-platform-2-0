@@ -15,7 +15,8 @@ per sampled throw (the pitcher's command with its launch dispersion, PRIORS):
   counts the estimate's twice: conservative): `blind`.
 A sample counts as struck when the camera's or the refined plan exists (its σ_L the accuracy) or the blind
 strike lands within TOL. Reported per cell: the fractions and accuracies; overall the cells struck in
-≥ HIT of samples by each strategy (the achievable set's gain).
+≥ HIT of samples by each strategy (the achievable set's gain): camera, prior (always committed), policy
+(committed per POLICY: what a host would do), either (the better of the two per cell: an oracle's bound).
 
     sh tools/lane.sh 12 uv run python -m returning.prior [-n 8]
 """
@@ -42,6 +43,8 @@ PRIORS = {  # σ of the release: speed (relative), direction (deg, each of two a
     "launcher": (0.01, 0.5, 5.0),
     "hand": (0.03, 2.0, 20.0)}
 LEAD_PRIOR = 0.3  # s before the arrival (or the release, if later)
+POLICY = 0.1  # s: commit on the prior only when the command's own flight would be seen later than this before
+# the arrival (`ready` on it, as the host would predict it at the throw); else the camera alone
 HIT = 0.8  # of samples: a cell in the set
 FPS, LATENCY = 120.0, 0.02
 
@@ -154,6 +157,7 @@ def job(args) -> dict:
         t_arr.append(t[k])
         on.append(bool(np.hypot(*(p[k, :2] - cam.center[:2])) < 140.0 - EDGE))
     rd = [ready(cam, ball, t, p, rng, SPEC) for t, p, _ in fl[1:]]
+    r0 = ready(cam, ball, fl[0][0], fl[0][1], np.random.default_rng(0), SPEC)  # the command's own: the policy's
     t0 = max(0.0, t_arr[0] - LEAD_PRIOR)
     cells = []
     for d in TARGET_D:
@@ -180,6 +184,7 @@ def job(args) -> dict:
             row.append(c)
         cells.append(row)
     return {"ball": name, "incoming": label, "prior": prior, "lead_prior": float(t_arr[0] - t0),
+            "commit": bool(r0 is None or t_arr[0] - r0 < POLICY),
             "on_plate": on[1:], "ready_lead": [None if r is None else float(ta - r) for r, ta in zip(rd, t_arr[1:], strict=True)],
             "cells": cells}
 
@@ -209,15 +214,16 @@ def main() -> None:
     for r in rows:
         sc = np.array([score(c, r["on_plate"]) for row in r["cells"] for c in row])
         r["count"] = {"cells": len(sc), "camera": int((sc[:, 0] >= HIT).sum()), "prior": int((sc[:, 1] >= HIT).sum()),
-                      "either": int((sc.max(1) >= HIT).sum())}
+                      "either": int((sc.max(1) >= HIT).sum()),
+                      "policy": int((sc[:, 1 if r["commit"] else 0] >= HIT).sum())}
         r["mean"] = {"camera": float(sc[:, 0].mean()), "prior": float(sc[:, 1].mean())}  # struck, over cells
-        k = tot.setdefault(r["prior"], {"cells": 0, "camera": 0, "prior": 0, "either": 0})
+        k = tot.setdefault(r["prior"], {"cells": 0, "camera": 0, "prior": 0, "either": 0, "policy": 0})
         for x in k:
             k[x] += r["count"][x]
         rl = [x for x in r["ready_lead"] if x is not None]
         print(f"{r['ball']:9} {r['incoming']:12} {r['prior']:8} ready lead {np.median(rl) if rl else float('nan'):.3f} s "
               f"({len(rl)}/{len(r['ready_lead'])}): camera {r['count']['camera']:3} prior {r['count']['prior']:3} "
-              f"either {r['count']['either']:3}; on plate {sum(r['on_plate'])}/{len(r['on_plate'])}, struck "
+              f"either {r['count']['either']:3} policy {r['count']['policy']:3} (commit {r['commit']}); on plate {sum(r['on_plate'])}/{len(r['on_plate'])}, struck "
               f"{r['mean']['camera']:.2f} -> {r['mean']['prior']:.2f}", flush=True)
     print(tot)
     OUT.mkdir(parents=True, exist_ok=True)
