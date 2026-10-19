@@ -44,14 +44,17 @@ fresh(__file__)
 
 SLOT_T, SEND_AT, RW0, RW1, PHASE, PERIOD, ORIGIN, READ_AT, ASKED, LAST = range(10)  # DF columns
 READ_SLOT, Q, QD, T_READ, C = range(10, 15)  # DF: the reads' (host/firmware.py, balance/fwread.py)
-NDF = 15
+TARGET = 15  # DF: the motor F5 targets in force (host/fwsend.py target; the USB link's frames: balance/usblink.py)
+NDF = 16
 SLOT_K, SKIPS, GAPS = range(3)  # DI columns
 ASKS, EPOCH, MISSES, SLIPS, FITV = range(3, 8)  # DI: the reads'; FITV the Tick.V of the fit copied (host/fwkernel.py _elig)
 NDI = 8
 LEG0, LEG1, ELIG, BANK, W_HEAD, W_LEN = range(6)  # BI columns
-CNT, OFF, T0 = 0, 1, 2  # PL: count, offset, tags T0..T0+2, then the rows (3 × n)
+CNT, OFF, SEEN, T0 = 0, 1, 2, 3  # PL: count, offset, the last frame's G474 s, tags T0..T0+2, then the rows (3 × n)
 (G, PATTERN, AIM, LATE_GUARD, REPLY_GUARD, F5_TX, ASK_TX, LAG, QUAD, HOLD, RATIO, SPEED, SLEW, F5T, ON, NLOG, FIELD,
- READ_GAPS, STAGGER, TIM_NEXT, TIM_PERIOD, STALE, ALL, TIM_K) = range(24)  # KF (SPEED: the bank's rad/s, FIELD: the frame's RPM)
+ READ_GAPS, STAGGER, TIM_NEXT, TIM_PERIOD, STALE, ALL, TIM_K, USB_T, RISE) = range(26)  # KF (SPEED: the bank's rad/s,
+# FIELD: the frame's RPM; USB_T: plant s of the host's last frame in, host/firmware.py usb_t; RISE: host/fwplay.py's)
+NKF = 26
 WAKE, W_EXACT, REWOKE = 4, 5, 10  # balance/stepper.py L (it checks them)
 
 

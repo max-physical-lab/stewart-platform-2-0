@@ -90,7 +90,6 @@ class G474(Boot, Reads, Power, Send):
         self.slot = (np.arange(n) * every // n, every)  # drive i reads at k % every == slot_i (k: the tick, the step)
         self.slots = sorted(set(self.slot[0].tolist()))
         self.slot_s = SLOTS_OFF if clocked else self._next_slot(plant.s)  # lumped: the next plant step a read is due at
-        self.usb_t = plant.t  # (f5_t: host/fwsend.py)
         self.drives = ["on" if cal is None else "off"] * n
         self.state, self.fault = ("on" if cal is None else "booting"), None
         self.due: list = []  # heap of (t, k, fn): the firmware's own timed steps
@@ -99,16 +98,18 @@ class G474(Boot, Reads, Power, Send):
         self.quiet = np.full(n, -np.inf)  # lumped: no read before this (a 0x92 in flight)
         self.enabled, self.tripped = np.zeros(n, bool), np.zeros(n, bool)  # as last read (0x3A, 0x3E)
         bank = getattr(plant, "bank", None)  # drives as arrays: F5s on the wire as data its kernel delivers
-        self.bus = (buses() if bank is None else BusBank(bank).views) if clocked else None
+        bb = BusBank(bank) if clocked and bank is not None else None
+        self.bus = (buses() if bb is None else bb.views) if clocked else None
         self.banked = clocked and bank is not None
         self.wire = {leg: b for b in self.bus for leg in b.legs} if clocked else {}
         self._init_send(tim, delivery, shape, pattern, read_hz)  # (the kernel's arrays: the views below are theirs)
+        self.usb_t = plant.t  # (f5_t: host/fwsend.py)
         self.c[:] = 0.0 if origin is None else origin  # each drive's origin (crank rad)
         self.t_read[:], self.q[:] = np.nan, np.nan  # each drive's last read: none before its boot
         self.qd[:] = 0.0  # crank rad/s from the last two reads (a release waits for rest)
         self.kreads = self.banked and os.environ.get("SP2_KREADS", "1") != "0"  # reads as data (host/fwreads.py _kask)
-        if self.banked:
-            self.bus[0].bank.on_reply = self._replied
+        if bb is not None:
+            bb.on_reply = self._replied
         self.target = np.zeros(n)  # motor F5 targets in force
         self.asked[:] = np.nan  # t a request went out, unanswered (C2; host/fwkernel.py's array)
         self.epoch[:] = 0  # 0x92s and 0x3Ds sent: a reply from before one is stale

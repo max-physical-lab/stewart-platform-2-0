@@ -117,12 +117,17 @@ class SimMachine:
     def power(self, action: str) -> None:
         self.fw.power(action)
 
-    def status(self) -> Status:
+    def fields(self) -> tuple:
+        """Status's fields of the firmware's Python (state, drives, fault, clearable): host/usbring.py's."""
         fw = self.fw
         tripped = "tripped" in fw.drives
         clearable = tripped and (fw.state == "off" or fw.state == "fault" and fw.trip_only)
-        return Status(fw._local(fw.t_read), fw.q.copy(), fw.state, tuple(fw.drives), fw.fault, clearable,
-                      fw._local(self.plant.t), fw.play.off)
+        return fw.state, tuple(fw.drives), fw.fault, clearable
+
+    def status(self) -> Status:
+        fw = self.fw
+        state, drives, fault, clearable = self.fields()
+        return Status(fw._local(fw.t_read), fw.q.copy(), state, drives, fault, clearable, fw._local(self.plant.t), fw.play.off)
 
     def take_load(self) -> np.ndarray:
         """Sim diagnostics: each drive's peak load since the last call (balance/plant.py)."""
