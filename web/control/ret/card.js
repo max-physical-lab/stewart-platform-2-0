@@ -79,7 +79,9 @@ export function returnCard(desk, send, v) {
       put(outs.u, s ? `${Math.round(s.u)} mm/s` : '–');
       put(outs.tf, s ? `${s.tf.toFixed(2)} s` : '–');
       put(outs.sigma, s ? `${Math.round(s.sigmaL)} mm` : '–');
-      const why = r.binding && r.phase === 'watching' ? ` — last plan stopped by ${r.binding}` : '';
+      const lead = r.early?.lead == null ? 'never in time' : `${Math.round(r.early.lead * 1e3)} ms ahead`;
+      const why = r.binding && r.phase === 'watching' ? ` — last plan stopped by ${r.binding}`
+        : r.onLaunch && r.phase === 'planned' ? ` on the launch (the camera: ${lead})` : '';
       status.set(`${PHASES[r.phase] ?? r.phase}${why}`, r.binding && r.phase === 'watching' ? 'warn' : '');
     },
   };
