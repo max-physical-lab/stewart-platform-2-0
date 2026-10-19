@@ -119,13 +119,13 @@ def test_a_box_that_is_booting_is_waited_for_not_bypassed(tmp_path, launch_age, 
 
 
 @pytest.mark.parametrize("cmd", [
-    ["uv", "run", "pytest", "tests/test_fwsend_pin.py::test_one"],
-    ["uv", "run", "pytest", "-q", "tests/test_catching_nbmeet.py"],
+    ["uv", "run", "pytest", "tests/test_timing_fixture.py::test_one"],
+    ["uv", "run", "pytest", "-q", "tests/test_timing_fixture.py"],
     ["npm", "test"], ["npm", "run", "test"],
     ["uv", "run", "pytest", "-m", ""], ["uv", "run", "pytest", "tests"], ["uv", "run", "pytest", "-q", "-n", "2"],
     ["uv", "run", "pytest", "-m", "not slow", "tests/"],
 ])
-def test_a_pytest_that_may_run_pinned_tests_stays_here(tmp_path, cmd):
+def test_a_pytest_that_may_run_timing_tests_stays_here(tmp_path, cmd):
     b = Box(tmp_path)
     b.with_tests()
     code, reason, _ = b.run(*cmd)
@@ -135,9 +135,9 @@ def test_a_pytest_that_may_run_pinned_tests_stays_here(tmp_path, cmd):
 
 @pytest.mark.parametrize("cmd", [
     ["uv", "run", "pytest", "-q", "tests/test_lane.py::test_usage"],
-    ["uv", "run", "pytest", "-m", "not pinned"], ["uv", "run", "pytest", "-m", "not slow and not pinned", "tests"],
+    ["uv", "run", "pytest", "-m", "not timing"], ["uv", "run", "pytest", "-m", "not slow and not timing", "tests"],
 ])
-def test_a_pytest_that_cannot_reach_pinned_tests_goes_to_the_box(tmp_path, cmd):
+def test_a_pytest_that_cannot_reach_timing_tests_goes_to_the_box(tmp_path, cmd):
     b = Box(tmp_path)
     b.with_tests()
     code, reason, err = b.run(*cmd)

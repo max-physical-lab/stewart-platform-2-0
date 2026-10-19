@@ -38,7 +38,7 @@
 # ships the caller's checkout (@work), runs the command in the caller's cwd under the box's own
 # lane (SP2_LANE_CPU: a slot a vCPU), streams the log, copies back what the job wrote. Here
 # instead: no box; SP2_LOCAL=1 (set it on an RTF / timing measurement: host.perf, timeline
-# scripts: another CPU would make the number meaningless); pytest -m pinned; any infrastructure
+# scripts: another CPU would make the number meaningless); pytest -m timing; any infrastructure
 # failure (one-line warning). The estimated day's spend caps new boxes (cloud-state.sh, $5).
 #
 #   sh tools/lane.sh 2 npm run space

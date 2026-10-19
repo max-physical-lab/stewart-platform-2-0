@@ -3,7 +3,8 @@ per product, written by its producer as it writes the product —
 
     {"producer", "rerun", "commit" (git describe --dirty), "roots",
      "code" (the hash of the producer's import closure, source/closure.py),
-     "inputs" {repo path: content hash}, "terms" {the constants it depends on}}
+     "inputs" {repo path: content hash}, "terms" {the constants it depends on},
+     "platform" (source/platform.py key(): where it was made; informational, never part of staleness)}
 
 Readers `check` a product before use: inputs or terms that differ from now
 refuse it (stale for certain). A code difference does not: the closures run
@@ -34,6 +35,7 @@ from functools import cache
 from pathlib import Path
 
 from . import closure
+from . import platform as float_env
 
 ROOT = closure.ROOT
 PATH = ROOT / "web" / "assets" / "provenance.json"
@@ -109,7 +111,7 @@ def record(product: str, producer: str, rerun: str, roots, inputs, terms=None, p
     remakes it) from `inputs` (files) under `terms`; written under a lock, by
     rename (producers in parallel each keep their own entry)."""
     entry = {"producer": producer, "rerun": rerun, "commit": commit(), "roots": sorted(roots), "code": code(roots),
-             "inputs": digests(inputs), "terms": _plain(terms or {})}
+             "inputs": digests(inputs), "terms": _plain(terms or {}), "platform": float_env.key()}
     path = _at(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path.with_name(f".{path.stem}.lock"), "w") as lock:

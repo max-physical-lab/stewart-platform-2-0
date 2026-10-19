@@ -89,3 +89,4 @@ class Box:
 
     def with_tests(self) -> None:
         shutil.copytree(ROOT / "tests", self.repo / "tests", ignore=shutil.ignore_patterns("__pycache__", "*.mjs"))
+        (self.repo / "tests" / "test_timing_fixture.py").write_text("import pytest\n\npytestmark = pytest.mark.timing\n")  # an RTF test file: stays here
