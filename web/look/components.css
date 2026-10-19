@@ -98,7 +98,7 @@ select { font: var(--text-ui-s) var(--font-ui); width: auto; }
 .panel .hot { color: var(--amber); } .panel .cool { color: var(--sky); }
 .panel pre { margin: 0; font: inherit; white-space: pre; overflow-x: auto; }
 .panel ul { margin: 4px 0 0; padding-left: 14px; }
-/* a collapse / expand button in a panel title (the camera window's, control/eyecam.js) */
+/* a collapse / expand button in a panel title (the camera window's, replay/eyecam.js) */
 .panel > h2:has(> .btn) { align-items: center; }
 .panel > h2 .btn { color: var(--panel-ink); border-color: var(--panel-line); padding: 0 8px 1px; }
 
@@ -137,7 +137,7 @@ table.grid td, table.grid th { white-space: pre; overflow: hidden; text-overflow
 .list.hits { height: calc(3 * 1.5em); overflow-y: auto; }
 .list.hits li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
 
-/* live camera window (control/eyecam.js): floats over the docks, dragged by its title */
+/* live camera window (replay/eyecam.js): floats over the docks, dragged by its title */
 .eyecam { position: fixed; z-index: 3; padding: 7px 9px 8px; }
 .eyecam > h2 { align-items: center; margin-bottom: 6px; cursor: grab; touch-action: none; user-select: none; }
 .eyecam.dragging > h2 { cursor: grabbing; }

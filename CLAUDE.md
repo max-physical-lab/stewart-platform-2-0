@@ -76,7 +76,7 @@ uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]   # 力學圖（學
 - **OCCT 的 `Quantity_Color` 是線性 RGB**，寫成 hex 前要轉 sRGB（`catalog._srgb`），three.js 的 `Color.set('#hex')` 會再轉回線性。
 - 共用 TShape 的實例在 XCAF 裡共用 product label：GLB 的 id 必須掛在**實例**的 component label 上（`glb.py`）。網格要用 OCCT 原生的 `RWGltf_CafWriter` + `SetMergeFaces`（~10 s）；Python 逐頂點 tessellate 要好幾分鐘。
 - **幾何不要先四捨五入再拿去算**。特徵與軸線一律保留 float，只在寫 JSON 時才取位數（曾經因此讓「交會 0.001 mm」淪為取整噪音）。
-- **JSON 裡的點經過取整，彼此不再一致**：`rodLen`、`pivot`（頁面的 `web/kin/`、Python 的 `space/kin.py`）要從關節點重新推導，不要直接讀檔案裡的值。
+- **JSON 裡的點經過取整，彼此不再一致**：`rodLen`、`pivot`（頁面的 `web/shared/kin/`、Python 的 `space/kin.py`）要從關節點重新推導，不要直接讀檔案裡的值。
 - **CAD 擺放不等於組裝**：Shapr3D 檔裡的頂座只是順著連桿擺著，沒有鎖上頂板。曾因此誤判「home 處 gimbal lock」。物理約束（螺栓孔、貼合面）要自己求（`twin/mating.py`），不要相信 CAD 的擺位。
 - **頂板的孔不能單獨分組**：18 個孔有 9 種等邊三角形分法；哪三孔屬於哪個頂座，只能由鎖合結果決定（`rig.json` 的 `legs[i].plate_holes`）。
 - **碰撞的「設計接觸」**：同一腿內，接觸點落在關節軸承區（半徑 14 mm、軸向 ±55 mm）內才算設計介面。U 型叉兩端各有一顆軸承，距中心 48 mm，軸向範圍太短會在個別腿上誤報。

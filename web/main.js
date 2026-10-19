@@ -8,7 +8,7 @@
 // (simview.js, host/simulate.py) and plays it back. The user's interactive page is
 // control.html (control/), a separate tab with its own scene. twin.eye()
 // (or &eye) looks through the camera under the cover; twin.view() leaves it.
-import { boot } from './boot.js';
+import { boot } from './shared/boot.js';
 
 const status = document.getElementById('status');
 

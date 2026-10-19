@@ -15,7 +15,7 @@
 // instead of 145), since the parts of a body share one placement (checked
 // when the ghost is built).
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { bolted, chain, jointState } from '../kin/placement.js';
+import { bolted, chain, jointState } from '../shared/kin/placement.js';
 
 const OPACITY = 0.28;
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();

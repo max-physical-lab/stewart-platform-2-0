@@ -86,10 +86,10 @@ def test_agent_page_has_no_input() -> None:
 
 
 def test_shared_web_modules_take_no_input() -> None:
-    """The modules every page shares (viewer.js, parts.js, ball.js, boot.js, kin/, look/…) add no input
+    """The modules every page shares (web/shared/, web/look/) add no input
     handling; the control and replay pages do, in their own directories."""
-    shared = [f for f in tracked(".js") if f.startswith("web/") and not f.startswith(("web/control/", "web/replay/"))]
-    assert {"web/boot.js", "web/viewer.js", "web/parts.js", "web/ball.js", "web/kin/placement.js"} <= set(shared)
+    shared = [f for f in tracked(".js") if f.startswith(("web/shared/", "web/look/"))]
+    assert {"web/shared/boot.js", "web/shared/viewer.js", "web/shared/parts.js", "web/shared/ball.js", "web/shared/kin/placement.js"} <= set(shared)
     for f in shared:
         found = takes_input((ROOT / f).read_text(), any_listener=False)
         assert not found, f"{f} is shared with the agent page and takes input ({found}): put it in control/ or replay/"
@@ -97,7 +97,7 @@ def test_shared_web_modules_take_no_input() -> None:
 
 # kin/platform.js was the JS IK (deleted by f4a4b87: no IK in the browser); it must stay gone. A module specifier: `from '…'`, `import '…'`, `import('…')`, <script src="…">.
 IMPORT = re.compile(r"""(?:\bfrom\s+|\bimport\s*\(?\s*|\bsrc\s*=\s*)['"]([^'"]+)['"]""")
-PLATFORM = ROOT / "web/kin/platform.js"
+PLATFORM = ROOT / "web/shared/kin/platform.js"
 
 
 def imported(importer: str, spec: str) -> Path | None:
@@ -114,8 +114,8 @@ def test_import_detector_sees_imports() -> None:
     text = "import a from './a.js';\nimport {\n  b,\n} from \"../b.js\"; import './c.js';\nexport * from './d.js';\n"
     text += "const e = await import('./e.js'); <script type=\"module\" src=\"/f.js\"></script>; import * as T from 'three';"
     assert IMPORT.findall(text) == ["./a.js", "../b.js", "./c.js", "./d.js", "./e.js", "/f.js", "three"]
-    assert imported("web/control/x.js", "../kin/platform.js") == PLATFORM
-    assert imported("web/x.js", "/kin/platform.js") == PLATFORM
+    assert imported("web/control/x.js", "../shared/kin/platform.js") == PLATFORM
+    assert imported("web/x.js", "/shared/kin/platform.js") == PLATFORM
     assert imported("web/x.js", "three") is None
     assert imported("web/x.js", "https://cdn.example/three.js") is None
 

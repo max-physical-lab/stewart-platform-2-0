@@ -6,8 +6,8 @@
 // is open are remembered in this browser (a convenience: it works without).
 // The control page puts the same picture in a window of its desk instead
 // (panels/camera.js).
-import { eyeView } from './eyeview.js';
-import { el, settled, shut } from './ui.js';
+import { eyeView } from '../control/eyeview.js';
+import { el, settled, shut } from '../control/ui.js';
 
 const KEY = 'stewart.eyecam';
 const MARGIN = 8; // px: the panel stays this far inside the window

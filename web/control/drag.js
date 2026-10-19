@@ -9,7 +9,7 @@
 // orbits as before, and a press that does not travel is the pick's click
 // (pick.js). The arithmetic is dragmath.js; no geometry here but the
 // platform's ids and center (rig.json).
-import { BATCHED } from '../batch.js';
+import { BATCHED } from '../shared/batch.js';
 import { dragKind, dragPlane, dragPose, planeHit } from './dragmath.js';
 
 const TRAVEL = 5; // px before a press on the plate is a drag (less: a click, pick.js)

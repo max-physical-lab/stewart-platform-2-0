@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { makeGhost } from '../web/control/ghost.js';
-import { chain } from '../web/kin/placement.js';
+import { chain } from '../web/shared/kin/placement.js';
 
 globalThis.document = { documentElement: {} };
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
