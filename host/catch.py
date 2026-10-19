@@ -214,7 +214,7 @@ class Catch:
 
     def frame(self, f, host) -> None:
         if self.handed is not None:
-            seen = f.px is not None and self.balance.aloft(f, *host.belief(f.t), INCOMING_MM)
+            seen = f.px is not None and self.balance.aloft(f, *host.belief(f.t), INCOMING_MM)  # pyright: ignore[reportCallIssue]  # belief is (R, x)
             self.incoming = self.incoming + 1 if seen else 0
             if self.incoming < INCOMING_N:
                 self.balance.frame(f, host)
