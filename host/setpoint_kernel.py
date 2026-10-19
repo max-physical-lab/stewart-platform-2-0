@@ -1,0 +1,182 @@
+"""The stream filter's per-tick arithmetic (host/setpoint.py) as numba kernels,
+bit for bit what the numpy version computed (800 Hz: the numpy one cost 55 µs a
+tick, 44 ms of every sim second, on the session thread; this one 6 µs).
+
+Bit-identical means the same operations in the same order, no fastmath. Every
+elementwise step is IEEE, the same in numpy and here; the reductions are numpy's
+BLAS (Accelerate on the Mac), whose order is written out below as it was measured
+(tests/test_setpoint_kernel.py pins both against numpy on this machine's BLAS):
+  A·u (6×6 · 6)   per row, lanes e = {0, 2, 4} and o = {1, 3, 5}:
+                  e = fma(a₂, u₂, a₀u₀) + a₄u₄, o likewise, row = e + o
+  S·Vᵀ (600×6·6×6) per element, a chain of fused multiply-adds from the left:
+                  fma(s₅, v₅, … fma(s₁, v₁, s₀v₀))
+(a ±0 sum may differ in sign from BLAS's when every product is a zero; all of its
+uses take |·|.) Not `@`, and no array made inside a loop (space/ik.py's rule:
+BLAS's call costs ~0.5 µs on a 3×3, a small array ~50 ns).
+
+The pose-space budget at the setpoint (host/plan.py Local) comes as one flat pack:
+J, A, VA = Vᵀ·A, Vᵀ in memory (so a row of products runs over the legs: SIMD) and
+room, at the offsets below."""
+
+from __future__ import annotations
+
+import numba
+import numpy as np
+from llvmlite import ir
+from numba.extending import intrinsic
+
+from source.jitcache import fresh
+
+fresh(__file__)
+
+BRAKE_MIN = 0.1  # of the room
+SNAP = 1e-4  # mm, deg: closer than this and slower than MOVING: at the target
+MOVING = 1e-3  # mm/s, deg/s: faster than this on some axis is still on its way
+N = 6
+J0, A0, VA0, VT0, R0 = 0, 36, 72, 108, 144  # offsets in the pack: J, A, VA (6×6, rows), Vᵀ (k, leg), room (6)
+PACK = 150
+SCRATCH = 30
+
+
+def pack(J, A, VA, V, room) -> np.ndarray:
+    """A Local's arrays as the kernels read them."""
+    return np.concatenate([np.ascontiguousarray(J).ravel(), np.ascontiguousarray(A).ravel(),
+                           np.ascontiguousarray(VA).ravel(), np.ascontiguousarray(V.T).ravel(), room])
+
+
+@intrinsic
+def _fma(typingctx, x, y, z):
+    """x·y + z with one rounding (numba has no math.fma)."""
+    def codegen(context, builder, signature, args):
+        f64 = ir.DoubleType()
+        return builder.call(builder.module.declare_intrinsic("llvm.fma", [f64], ir.FunctionType(f64, [f64, f64, f64])), args)
+    return numba.float64(numba.float64, numba.float64, numba.float64), codegen
+
+
+@numba.njit(cache=True, error_model="numpy")
+def _gemv(P, o, u, out):
+    for r in range(N):
+        b = o + N * r
+        e = _fma(P[b + 2], u[2], P[b] * u[0]) + P[b + 4] * u[4]
+        q = _fma(P[b + 3], u[3], P[b + 1] * u[1]) + P[b + 5] * u[5]
+        out[r] = e + q
+
+
+@numba.njit(cache=True, error_model="numpy")
+def _cap(d, cap, s_max):
+    """The largest s ≤ s_max with d_i·s ≤ cap_i (host/setpoint.py `_cap`): `cap` an array."""
+    m = np.inf
+    for i in range(N):
+        if d[i] > 0:
+            r = cap[i] / d[i]
+            if r < m:
+                m = r
+    return m if m < s_max else s_max
+
+
+@numba.njit(cache=True, error_model="numpy")
+def _fit(P, u, W, s_max, d):
+    """The largest s ≤ s_max with |J·u|_i·s ≤ W for every i (`_fit` with w_cap = W)."""
+    _gemv(P, J0, u, d)
+    m = np.inf
+    for i in range(N):
+        x = abs(d[i])
+        if x > 0:
+            r = W / x
+            if r < m:
+                m = r
+    return m if m < s_max else s_max
+
+
+@numba.njit(cache=True, error_model="numpy")
+def _peak(P, y, a, pk, c):
+    """Local.peak(a) into pk: each drive's peak |α_cmd| after a step to pose acceleration a."""
+    _gemv(P, A0, a, pk)
+    _gemv(P, VA0, a, c)
+    m0 = m1 = m2 = m3 = m4 = m5 = 0.0
+    for t in range(y.shape[0]):
+        s0, s1, s2, s3, s4, s5 = y[t, 0] * c[0], y[t, 1] * c[1], y[t, 2] * c[2], y[t, 3] * c[3], y[t, 4] * c[4], y[t, 5] * c[5]
+        r = abs(_fma(s5, P[VT0 + 30], _fma(s4, P[VT0 + 24], _fma(s3, P[VT0 + 18], _fma(s2, P[VT0 + 12], _fma(s1, P[VT0 + 6], s0 * P[VT0]))))))
+        m0 = r if r > m0 else m0
+        r = abs(_fma(s5, P[VT0 + 31], _fma(s4, P[VT0 + 25], _fma(s3, P[VT0 + 19], _fma(s2, P[VT0 + 13], _fma(s1, P[VT0 + 7], s0 * P[VT0 + 1]))))))
+        m1 = r if r > m1 else m1
+        r = abs(_fma(s5, P[VT0 + 32], _fma(s4, P[VT0 + 26], _fma(s3, P[VT0 + 20], _fma(s2, P[VT0 + 14], _fma(s1, P[VT0 + 8], s0 * P[VT0 + 2]))))))
+        m2 = r if r > m2 else m2
+        r = abs(_fma(s5, P[VT0 + 33], _fma(s4, P[VT0 + 27], _fma(s3, P[VT0 + 21], _fma(s2, P[VT0 + 15], _fma(s1, P[VT0 + 9], s0 * P[VT0 + 3]))))))
+        m3 = r if r > m3 else m3
+        r = abs(_fma(s5, P[VT0 + 34], _fma(s4, P[VT0 + 28], _fma(s3, P[VT0 + 22], _fma(s2, P[VT0 + 16], _fma(s1, P[VT0 + 10], s0 * P[VT0 + 4]))))))
+        m4 = r if r > m4 else m4
+        r = abs(_fma(s5, P[VT0 + 35], _fma(s4, P[VT0 + 29], _fma(s3, P[VT0 + 23], _fma(s2, P[VT0 + 17], _fma(s1, P[VT0 + 11], s0 * P[VT0 + 5]))))))
+        m5 = r if r > m5 else m5
+    for i, m in enumerate((m0, m1, m2, m3, m4, m5)):
+        x = abs(pk[i])
+        pk[i] = x if x >= m else m
+
+
+@numba.njit(cache=True, error_model="numpy")
+def is_still(x, v, target):
+    """No velocity and exactly at the target: nothing for the filter to do."""
+    for i in range(N):
+        if v[i] != 0 or x[i] != target[i]:
+            return False
+    return True
+
+
+@numba.njit(cache=True, error_model="numpy")
+def step(x, v, target, P, y, W, C, w2, tw, dt, nx, nv, S):
+    """One filter step (host/setpoint.py `StreamFilter.at`): x, v -> nx, nv. S: scratch."""
+    if is_still(x, v, target):  # a = 0 and v = 0: the step below ends in the snap to the target, without the work
+        for i in range(N):
+            nx[i], nv[i] = target[i], 0.0
+        return
+    a, pk, c, vn = S[0:6], S[6:12], S[12:18], S[18:24]
+    over = 1 / _fit(P, v, W, np.inf, a)  # the fastest crank rate, in W
+    if over > 1:  # brake: dv = −s·v·dt with A·(s·v) at what the chatter leaves, stopping at W
+        _peak(P, y, v, pk, c)
+        left = S[24:30]
+        for i in range(N):
+            lo, hi = BRAKE_MIN * P[R0 + i], P[R0 + i] - (over - 1) * C
+            left[i] = lo if lo >= hi else hi
+        s = _cap(pk, left, np.inf)
+        f = 1 - s * dt
+        g = 1 / over
+        f = g if g > f else f
+        for i in range(N):
+            nv[i] = v[i] * f
+            nx[i] = x[i] + nv[i] * dt
+        return
+    for i in range(N):
+        a[i] = w2 * (target[i] - x[i]) - tw * v[i]
+    _peak(P, y, a, pk, c)
+    s = _cap(pk, P[R0:R0 + N], 1.0)
+    for i in range(N):
+        vn[i] = v[i] + s * a[i] * dt
+    f = _fit(P, vn, W, 1.0, pk)
+    for i in range(N):
+        vn[i] *= f
+    if dt > 0:  # the cap turns v (uniform scaling): the step it makes, rechecked;
+        # a blend of two velocities within W stays within W
+        for i in range(N):
+            a[i] = (vn[i] - v[i]) / dt
+        _peak(P, y, a, pk, c)
+        s = _cap(pk, P[R0:R0 + N], 1.0)
+        for i in range(N):
+            vn[i] = v[i] + s * a[i] * dt
+    moving = False
+    far = 0.0
+    for i in range(N):
+        nv[i] = vn[i]
+        nx[i] = x[i] + vn[i] * dt
+        moving = moving or abs(vn[i]) > MOVING
+        d = abs(target[i] - nx[i])
+        far = d if d > far else far
+    if not moving and far < SNAP:  # arrived: exactly, so still (it stalled ULPs short, the budget refreshed 125/s)
+        for i in range(N):
+            nx[i], nv[i] = target[i], 0.0
+
+
+def warm() -> None:
+    """Compile (the first run on this tree) or load the kernels now, not on a session's first tick."""
+    z = np.zeros(N)
+    step(z, z, z, np.zeros(PACK), np.zeros((1, N)), 1.0, 1.0, 1.0, 1.0, 0.0, np.empty(N), np.empty(N), np.empty(SCRATCH))
+    is_still(z, z, z)

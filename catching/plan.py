@@ -80,6 +80,7 @@ def _down(z0, v0, c, vt, t):
 def flight(z0: float, v0: float, ball, t0: float, floor: float = Z_MIN - 30, t_max: float = 2.0):
     """(t, ball bottom zb, vb) on the DT grid from t0 until the ball is below `floor` (mm, pose-z terms)."""
     t = np.arange(0.0, t_max, DT)
+    z = v = end = t[:0]  # (t_max ≤ 0: no grid, empty)
     for m in range(FLIGHT_CHUNK, len(t) + FLIGHT_CHUNK, FLIGHT_CHUNK):  # elementwise: a prefix is the same
         z, v = vertical(z0, v0, ball, t[:m])  # numbers (numpy's SIMD tanh too), and flights are 0.15–1 s
         end = np.flatnonzero((z < floor) & (v < 0))

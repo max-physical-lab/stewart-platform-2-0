@@ -20,35 +20,27 @@ filter first brakes along v until the crank rates are back within W, never
 a jump in speed: as hard as the room left by the extra chatter, (over − 1)·C,
 allows (at least BRAKE_MIN of it), so the brake firms up as it slows.
 ωn sets how quickly a held target is reached (≈ 4.7/ωn s to 1 %).
+
+The step's arithmetic is host/setpoint_kernel.py (numba, bit for bit what numpy
+computed there: 55 → 6 µs a tick at 800 Hz, 44 → 5 ms of every sim second); this
+file keeps the clock, the budget refresh (StreamBudget.at, ~315 µs every REFRESH:
+now most of the filter's cost) and the state.
 """
 
 from __future__ import annotations
 
 import numpy as np
 
+from . import setpoint_kernel as kern
 from .plan import Local, StreamBudget
+from .setpoint_kernel import BRAKE_MIN, MOVING, SNAP  # noqa: F401 (BRAKE_MIN, SNAP re-exported: the filter's constants)
 
 OMEGA = 25.0  # rad/s: ~0.19 s to settle on a released slider
 MAX_DT = 0.01  # s
-BRAKE_MIN = 0.1  # of the room
 # s of host time between budget evaluations while moving (a dynamics model,
 # ~1 ms): the crank rates overrun W by the change of J in between, measured
 # 2 % at 8 ms on a fast stream at x = ±25 mm (W 458 RPM; slower W, less)
 REFRESH = 8e-3
-
-
-def _fit(M: np.ndarray, u: np.ndarray, cap, s_max: float = 1.0) -> float:
-    """The largest s ≤ s_max with |M·u|_i·s ≤ cap_i for every row i."""
-    return _cap(np.abs(M @ u), cap, s_max)
-
-
-def _cap(d: np.ndarray, cap, s_max: float = 1.0) -> float:
-    """The largest s ≤ s_max with d_i·s ≤ cap_i (d ≥ 0: a need homogeneous in s)."""
-    with np.errstate(divide="ignore"):
-        return float(min(s_max, np.min(np.where(d > 0, cap / d, np.inf))))
-
-
-SNAP = 1e-4  # mm, deg: closer than this and slower than moving(): at the target
 
 
 class StreamFilter:
@@ -56,21 +48,30 @@ class StreamFilter:
         self.budget, self.omega = budget, omega
         self.x, self.v = np.zeros(6) if start is None else np.array(start, float), np.zeros(6)
         self.target = self.x.copy()
-        self.w_cap = np.full(6, budget.W)
         self.last: float | None = None
         self.local: Local | None = None
         self.since = -np.inf
+        self._packed: tuple[Local | None, np.ndarray] = (None, np.zeros(kern.PACK))  # the local's pack, for the kernel
+        self._scratch = np.empty(kern.SCRATCH)
+        kern.warm()
 
     def _refresh(self, t: float) -> None:
         """The budget at x, at most REFRESH s old while moving; past the edge
         of reach (the host holds the last reachable setpoint) the last one stands."""
-        still = not self.v.any() and np.array_equal(self.x, self.target)
-        if self.local is not None and (t - self.since < REFRESH or still):
+        if self.local is not None and (t - self.since < REFRESH or kern.is_still(self.x, self.v, self.target)):
             return
         self.local = self.budget.at(self.x) or self.local
         if self.local is None:
             raise ValueError(f"stream filter: no budget at {self.x.tolist()}")
         self.since = t
+
+    def _step(self, y: np.ndarray, dt: float) -> np.ndarray:
+        """x, v one step on (the kernel), the pose."""
+        nx, nv = np.empty(6), np.empty(6)
+        kern.step(self.x, self.v, self.target, self._packed[1], y, self.budget.W, self.budget.C,
+                  self.omega ** 2, 2 * self.omega, dt, nx, nv, self._scratch)
+        self.x, self.v = nx, nv
+        return nx.copy()
 
     def at(self, t: float) -> np.ndarray:
         """Advance the shaped setpoint to host time t (s); the pose."""
@@ -79,26 +80,10 @@ class StreamFilter:
         dt = 0.0 if self.last is None else min(max(0.0, t - self.last), MAX_DT)
         self.last = t if self.last is None else max(self.last, t)  # a clock going back integrates nothing twice
         self._refresh(self.last)
-        J, room = self.local.J, self.local.room
-        over = 1 / _fit(J, self.v, self.w_cap, np.inf)  # the fastest crank rate, in W
-        if over > 1:  # brake: dv = −s·v·dt with A·(s·v) at what the chatter leaves, stopping at W
-            left = np.maximum(BRAKE_MIN * room, room - (over - 1) * self.budget.C)
-            s = _cap(self.local.peak(self.v), left, np.inf)
-            self.v *= max(1 - s * dt, 1 / over)
-            self.x = self.x + self.v * dt
-            return self.x.copy()
-        a = self.omega ** 2 * (self.target - self.x) - 2 * self.omega * self.v
-        v = self.v + _cap(self.local.peak(a), room) * a * dt
-        v *= _fit(J, v, self.w_cap)
-        if dt > 0:  # the cap turns v (uniform scaling): the step it makes, rechecked;
-            # a blend of two velocities within W stays within W
-            a = (v - self.v) / dt
-            v = self.v + _cap(self.local.peak(a), room) * a * dt
-        self.v = v
-        self.x = self.x + self.v * dt
-        if not self.moving() and np.abs(self.target - self.x).max() < SNAP:  # arrived: exactly, so still
-            self.x, self.v = self.target.copy(), np.zeros(6)  # (it stalled ULPs short, the budget refreshed 125/s)
-        return self.x.copy()
+        L = self.local
+        if self._packed[0] is not L:
+            self._packed = (L, kern.pack(L.J, L.A, L.VA, L.V, L.room))
+        return self._step(L.y, dt)
 
     def set(self, pose) -> None:
         """The latest command from the UI."""
@@ -114,4 +99,4 @@ class StreamFilter:
 
     def moving(self) -> bool:
         """Still on its way (faster than 1 µm/s or 0.001°/s on some axis)."""
-        return bool((np.abs(self.v) > 1e-3).any())
+        return bool((np.abs(self.v) > MOVING).any())
