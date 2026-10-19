@@ -169,6 +169,47 @@ def test_jobs_shipping_the_same_new_assets_upload_them_once(tmp_path):
     assert sum("waiting for another job's upload of assets" in e for e in errs) == 2, errs
 
 
+def _fake_main(tmp_path, body):
+    """A HOME whose main checkout's tools/lane.sh is `body` plus a copy of the real plat.sh."""
+    tools = tmp_path / "mainhome" / "project" / "stewart-platform-2-0" / "tools"
+    tools.mkdir(parents=True)
+    (tools / "lane.sh").write_text(body)
+    return tmp_path / "mainhome", tools
+
+
+def test_a_stale_lane_sh_hands_over_to_the_main_checkouts_once(tmp_path):
+    """A worktree's lane.sh that differs from the main checkout's runs the main one, in the caller's cwd,
+    with SP2_LANE_MAIN set so the main one does not hand over again."""
+    home, _ = _fake_main(tmp_path, '#!/bin/sh\necho "main $SP2_LANE_MAIN $PWD $*"\n')
+    cwd = tmp_path / "caller"
+    cwd.mkdir()
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {"HOME": str(home)}
+    r = subprocess.run(["sh", str(LANE), "2", "echo", "x"], env=env, cwd=cwd, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0 and r.stdout.strip() == f"main 1 {cwd.resolve()} 2 echo x", (r.stdout, r.stderr)
+
+
+@pytest.mark.parametrize("opt_out", ["SP2_LANE_MAIN", "SP2_ON_BOX"])
+def test_the_hand_over_is_skipped_when_opted_out(tmp_path, opt_out):
+    home, _ = _fake_main(tmp_path, '#!/bin/sh\necho main\n')
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {
+        "HOME": str(home), opt_out: "1", "SP2_LOCAL": "1", "SP2_LANE_DIR": str(tmp_path / "lane"),
+        "SP2_LANE_OLD": str(tmp_path / "old"), "SP2_LANE_LEGACY": str(tmp_path / "h"), "SP2_LANE_SLOTS": "4", "SP2_LANE_GB": "0.5"}
+    r = subprocess.run(["sh", str(LANE), "1", "echo", "ran-here"], env=env, cwd=tmp_path, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0 and "ran-here" in r.stdout and "main" not in r.stdout.split(), (r.stdout, r.stderr)
+
+
+def test_an_identical_main_copy_does_not_hand_over(tmp_path):
+    """The main checkout's own lane.sh (same bytes) runs itself: no exec, no loop."""
+    home, tools = _fake_main(tmp_path, LANE.read_text())
+    (tools / "plat.sh").write_text((LANE.parent / "plat.sh").read_text())
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {
+        "HOME": str(home), "SP2_LOCAL": "1", "SP2_LANE_DIR": str(tmp_path / "lane"), "SP2_LANE_OLD": str(tmp_path / "old"),
+        "SP2_LANE_LEGACY": str(tmp_path / "h"), "SP2_LANE_SLOTS": "4", "SP2_LANE_GB": "0.5"}
+    r = subprocess.run(["sh", str(LANE), "1", "sh", "-c", "echo main=${SP2_LANE_MAIN:-unset}"], env=env, cwd=tmp_path,
+                       capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0 and "main=unset" in r.stdout, (r.stdout, r.stderr)
+
+
 def _big_assets(b):
     (b.repo / "web" / "assets").mkdir(parents=True)
     (b.repo / "web" / "assets" / "m.bin").write_bytes(os.urandom(2_000_000))  # more than the pipes hold
