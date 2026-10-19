@@ -241,4 +241,5 @@ agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所
 
 - `npm run build`（= `uv run python -m twin.build`）：約 70 s，**一律放背景跑**。
 - `npm test`：pytest（含載入整份 STEP 的整合測試，約 25 s；MJCF 測試需要先 build）+ `node --test tests/*.test.mjs`（頁面的 JS：kin、control、合批、視角方塊…；kin 測試需要先 build 出 `rig.json`）。JS 的動作空間、碰撞與設計研究已刪，它們對 parity 測試案例的回答凍結在 `tests/fixtures/js/`（`tests/jsfixture.py`）。
+  - 驅動 live session 的測試共用 `tests/session.py` 的 `drive(live, s)`（一次推 `clock.TICK` 一個 chunk，順序同 `host/clock.py` 的 `run`，`tests/test_harness.py` 釘住）；YAW 墜落後的機器由 conftest 的 `collapsed(out)` 從一次建好的快照還原（逐位元相同）；背景 session 用 `stopping(live)`（結尾停掉，模組結束時還有 `wall` 子行程就失敗）；`golf_offset_run` 共用一次錄製。控制頁／回放頁的 JS 測試用 `tests/fake_dom.mjs`；標 `todo` 的是審查（A39）已知、尚未修的頁面行為，修好後拿掉 `todo`。
 - 預覽：`.claude/launch.json` 的 `twin`（port 8710，`host/server.py`：靜態伺服 `web/`，送 `Cache-Control: no-cache`：沒有它，瀏覽器會沿用啟發式快取的舊 ES module；`/ws` 即時模擬機器與它的主機；`/runs/` 錄製的模擬）；手動跑則用 `npm run serve`。agent 頁 `/`，使用者頁 `/control.html`，回放頁 `/replay.html`。

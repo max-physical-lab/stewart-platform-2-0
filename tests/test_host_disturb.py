@@ -200,8 +200,8 @@ def test_a_response_waits_for_the_workers_answer_not_past_CHECK_WAIT():
         assert t < (CHECK_WAIT + 0.01 if answer is None else 0.6)  # answered: done once settled; not: after the wait
 
 
-def test_the_worker_answers_the_space_checks_and_the_session_thread_runs_no_mesh_query(rig_json):
-    s = Live(rig_json, lambda m: None, powered=True, seed=3, background=True)
+def test_the_worker_answers_the_space_checks_and_the_session_thread_runs_no_mesh_query(rig_json, stopping):
+    s = stopping(Live(rig_json, lambda m: None, powered=True, seed=3, background=True))
     s.runner.advance(0.3)
     s._apply({"type": "sim", "action": "disturb", "kind": "tap", "size": 0.1})
     assert s.disturber.space is None  # the worker's: no Space of its own on the session thread
