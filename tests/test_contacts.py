@@ -139,6 +139,7 @@ def test_the_gimbal_turns_on_its_own_joints(model, rig_json, catalog_json, glb_v
     poses += list(np.array(motion_space_json["home"]["pose"]) + rng.uniform(-1, 1, (8, 6)) * [20, 20, 20, 10, 10, 30])
     d, kin = mujoco.MjData(model), rig_json["bodies"]
     names = {e["id"]: e["name"] for e in catalog_json["parts"]}
+    geoms = [model.geom(i).name for i in range(model.ngeom)]
     for at in place(poses):
         assert at["ok"]
         _set(model, d, rig_json, at)
@@ -156,8 +157,9 @@ def test_the_gimbal_turns_on_its_own_joints(model, rig_json, catalog_json, glb_v
                 assert held, (role, i)
                 for pid in held:
                     world = (glb_vertices[pid] @ x[k][0].T + x[k][1]) * MM
-                    px = covering(names[pid])  # one per half: px_rod_yoke_a<i>, …
-                    assert outside(model, px, (world - tb) @ Rb).max() <= TOL_MM * MM, (i, names[pid])
+                    px = pieces(covering(names[pid]), geoms)  # one per half: px_rod_yoke_a<i>.<k>, …
+                    assert px and np.min([outside(model, g, (world - tb) @ Rb) for g in px], axis=0).max() \
+                        <= TOL_MM * MM, (i, names[pid])
 
 
 def test_pairs_stay_apart_where_the_motion_space_reaches(model, rig_json, motion_space_json):

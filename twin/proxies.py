@@ -30,6 +30,9 @@ A hull may be split into slabs along its long axis (Rule.split), each
 grown on its own, `<name>.<k>`: MuJoCo tests a declared pair's bounding
 spheres before its shapes, and a large part's sphere holds its neighbours
 at every pose; balance/contacts.py then pairs only the pieces that meet.
+A hull with a joint (Rule.axis) is cut at its steps instead: every plane of
+its own faces normal to that joint's axis (`_steps`), where a stepped
+part's hull would fill the corner a neighbour passes through.
 
 Units: mm in the fits, m in the MJCF.
 """
@@ -60,7 +63,7 @@ MM = 1e-3
 class Rule(NamedTuple):
     parts: list  # part names (within a leg for RULES)
     shape: str  # hull, capsule or slab
-    axis: str | None = None  # a capsule's joint
+    axis: str | None = None  # a capsule's joint; a hull's: cut at its steps normal to it (`_steps`)
     tol: float = TOL  # mm, a hull's (twin/outer.py)
     split: int = 1  # a hull as this many pieces, slabs along its long axis (`_split`)
 
@@ -81,8 +84,11 @@ RULES = {
     "rod": Rule(["rod/rod"], "capsule", "Rr"),
     "end_plate_a": Rule(["rod/end_plate_a"], "hull"),
     "end_plate_b": Rule(["rod/end_plate_b"], "hull"),
-    "rod_yoke_a": Rule(["rod_yoke/clamp_a"], "hull"),
-    "rod_yoke_b": Rule(["rod_yoke/clamp_b"], "hull"),
+    # each half an L along the rod: a wide base, a narrower prong; one hull
+    # filled the step, where its own mount's flange passes (0.004 mm off the
+    # hull at the SEARCH 7 space's pitch extreme, the meshes 0.345 mm apart)
+    "rod_yoke_a": Rule(["rod_yoke/clamp_a"], "hull", "Rr"),
+    "rod_yoke_b": Rule(["rod_yoke/clamp_b"], "hull", "Rr"),
     "fork_a": Rule(["fork/half_a"], "hull"),
     "fork_b": Rule(["fork/half_b"], "hull"),
     "mount_lower": Rule(["mount/plate_lower"], "hull"),  # the yoke's clamps reach its underside
@@ -156,23 +162,47 @@ def fit_capsule(points: np.ndarray, p, w) -> tuple[np.ndarray, np.ndarray, float
 
 
 def _split(pts: np.ndarray, faces: np.ndarray, k: int) -> list[np.ndarray]:
-    """A closed mesh as k point sets, slabs of equal length along its long
-    (principal) axis, each slab's hull containing the part within it: its
-    vertices there and where its edges cross the slab's planes."""
-    c = pts.mean(axis=0)
-    ax = np.linalg.svd(pts - c, full_matrices=False)[2][0]
+    """A closed mesh as k slabs of equal length along its long (principal) axis (`_slabs`)."""
+    ax = np.linalg.svd(pts - pts.mean(axis=0), full_matrices=False)[2][0]
     t = pts @ ax
-    cuts = np.linspace(t.min(), t.max(), k + 1)
+    return _slabs(pts, faces, ax, np.linspace(t.min(), t.max(), k + 1)[1:-1])
+
+
+STEP_COS = 0.9999  # a face normal to the axis: within 0.8°
+STEP_GAP = 0.05  # mm: a step this close to an end is the end
+
+
+def _steps(pts: np.ndarray, faces: np.ndarray, w) -> list[np.ndarray]:
+    """A closed mesh cut at its steps along w: every plane its own planar faces
+    normal to w lie in, between its ends (`_slabs`)."""
+    w = np.asarray(w, float) / np.linalg.norm(w)
+    tri = pts[faces]
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    a = np.linalg.norm(n, axis=1)
+    level = tri.mean(axis=1) @ w
+    normal = (a > 0) & (np.abs(n @ w) > STEP_COS * a)
+    t = pts @ w
+    inner = np.unique(np.round(level[normal & (level > t.min() + STEP_GAP) & (level < t.max() - STEP_GAP)], 3))
+    return _slabs(pts, faces, w, inner)
+
+
+def _slabs(pts: np.ndarray, faces: np.ndarray, ax, inner) -> list[np.ndarray]:
+    """A closed mesh as point sets, slabs along ax between its ends and the
+    planes at `inner` (ascending), each slab's hull containing the part
+    within it: its edges clipped to the slab's open interval (a face lying
+    in a cut plane goes with the side its edges run into: a step's face is
+    the slab below's, so the slab above does not fill the step's corner)."""
+    t = pts @ ax
+    cuts = [t.min(), *inner, t.max()]
     e = np.unique(np.sort(np.vstack([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]]), axis=1), axis=0)
-    ta, tb = t[e[:, 0]], t[e[:, 1]]
+    e = np.where((t[e[:, 0]] <= t[e[:, 1]])[:, None], e, e[:, ::-1])  # ta <= tb
+    ta, tb, A, B = t[e[:, 0]], t[e[:, 1]], pts[e[:, 0]], pts[e[:, 1]]
+    span = np.where(tb > ta, tb - ta, 1.0)
     out = []
     for lo, hi in zip(cuts[:-1], cuts[1:]):
-        cross = []
-        for h in (lo, hi):
-            m = (np.minimum(ta, tb) < h) & (np.maximum(ta, tb) > h)
-            s = ((h - ta[m]) / (tb[m] - ta[m]))[:, None]
-            cross.append(pts[e[m, 0]] + s * (pts[e[m, 1]] - pts[e[m, 0]]))
-        out.append(np.vstack([pts[(t >= lo) & (t <= hi)], *cross]))
+        m = (ta < hi) & (tb > lo)
+        at = lambda h: A[m] + ((h - ta[m]) / span[m])[:, None] * (B[m] - A[m])  # noqa: E731
+        out.append(np.vstack([at(np.maximum(ta[m], lo)), at(np.minimum(tb[m], hi))]))
     return out
 
 
@@ -209,8 +239,9 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
         pts = np.vstack([V @ where[pid][2][0].T + where[pid][2][1] for pid, (V, _) in zip(ids, meshes)])
         faces = np.vstack([F + sum(len(V) for V, _ in meshes[:k]) for k, (_, F) in enumerate(meshes)])
         px = {"body": body, "parts": ids, "type": "capsule" if rule.shape == "capsule" else "hull"}
-        if rule.shape == "slab" or rule.split > 1:
-            cut = prisms(pts, faces) if rule.shape == "slab" else _split(pts, faces, rule.split)
+        if rule.shape == "slab" or rule.split > 1 or (rule.shape == "hull" and rule.axis):
+            cut = prisms(pts, faces) if rule.shape == "slab" else _split(pts, faces, rule.split) \
+                if rule.split > 1 else _steps(pts, faces, _axis(g, rule.axis, bodies[body]["frame"])[1])
             out |= {f"{nm}.{k}": {**px, "verts": outer(piece, PAD, rule.tol)} for k, piece in enumerate(cut)}
             continue
         if rule.shape == "hull":
