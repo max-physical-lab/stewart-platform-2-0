@@ -246,11 +246,11 @@
 | 268 | ![](268-hostik-ghost-preview-yaw25.jpg) | 控制頁 Move，yaw 滑桿以 16 ms 一步拖到 25°：ghost（Target 預覽）仍用頁面自己的 closed-form IK 即時跟手——同一拖曳問 felix 主機（WiFi）p50 26–43 ms、p90 71–139 ms、尖峰 1.3–3.9 s（`web/control/ghostlat.js`），超過 50 ms 門檻，所以這是瀏覽器裡唯一保留的 IK（`tests/test_ik_parity.py` 釘到 space/ik.py，1e-9 rad） |
 | 269 | ![](269-hostik-move-arrived-joints.jpg) | Go 之後 arrived（T 420 ms）：實體機台（MuJoCo 關節）與 ghost（頁面 IK）在 yaw 25° 重合，兩條路徑畫出同一台機器 |
 | 270 | ![](270-target-span-z-reach.jpg) | Stream、home 起把 z 欄輸入 61.98（滑桿右端 = motion_space.json extents 的 z max 91.99 − home 30）：Target 夾在牆內 58.61（絕對 z 88.61，含 2 mm 軟帶），機台到位、碰撞檢查無碰撞——滑桿端點是機器的最遠可達，不再是寫死的 ±40 |
-| 271 | ![](271-catch-mode-waiting.jpg) | 控制頁 Catch 模式（本機預覽）：認證的路回 home，再升到等待高度 z 85（home + 55），Now 顯示 WAITING；相機面板是板下看到的空板 |
-| 272 | ![](272-catch-mode-watching.jpg) | Pitcher Drop（高爾夫）、時間 1/8：估測器看到球（WATCHING，Ball 面板 7 mm in the air），還沒滿 3 幀與 σ_vz ≤ 80 mm/s，尚未規劃 |
-| 273 | ![](273-catch-dock-at-f5-cap-saturates.jpg) | DOCK PLANNED，但規劃速度上限 = F5 速度欄位（2500 RPM）：六顆驅動 100 % 負載、追隨 4.65 mm、平台歪 x −2 mm／roll 0.7° → 規劃只用欄位的 0.8（`catching/machine.py` SPEED_SHARE），試驗改用即時機器的時脈、F5 欄位與 USB |
-| 274 | ![](274-catch-hold-planned.jpg) | 改成 0.8 之後重來：先 HOLD PLANNED（板子停住讓球彈一次）|
-| 275 | ![](275-catch-dock-at-0.8-cap.jpg) | 同一球的 DOCK：負載 28–68 %、追隨 0.43 mm（對照 273 的 100 %、4.65 mm）|
-| 276 | ![](276-catch-touch-planned.jpg) | dock 沒接穩（估測誤差）、球又起跳 9.9 mm：重規劃成 TOUCH，板子下到 home − 25 |
-| 277 | ![](277-catch-handed-glide-cap.jpg) | 交接給 Balance（Now 改成 Balance 的 CATCHING）：基準在 home 下 31.6 mm，傾角上限 3°（glide cap，Ball 面板 3.0°／11.9°）|
-| 278 | ![](278-catch-home-settling.jpg) | 基準滑回 home（z +0.1），SETTLING，球在板上、傾角 0.8°；之後拿走球，平台會回到等待高度接下一顆（`test_host_catch_live`）|
+| 277 | ![](277-catch-mode-waiting.jpg) | 控制頁 Catch 模式（本機預覽）：認證的路回 home，再升到等待高度 z 85（home + 55），Now 顯示 WAITING；相機面板是板下看到的空板 |
+| 278 | ![](278-catch-mode-watching.jpg) | Pitcher Drop（高爾夫）、時間 1/8：估測器看到球（WATCHING，Ball 面板 7 mm in the air），還沒滿 3 幀與 σ_vz ≤ 80 mm/s，尚未規劃 |
+| 279 | ![](279-catch-dock-at-f5-cap-saturates.jpg) | DOCK PLANNED，但規劃速度上限 = F5 速度欄位（2500 RPM）：六顆驅動 100 % 負載、追隨 4.65 mm、平台歪 x −2 mm／roll 0.7° → 規劃只用欄位的 0.8（`catching/machine.py` SPEED_SHARE），試驗改用即時機器的時脈、F5 欄位與 USB |
+| 280 | ![](280-catch-hold-planned.jpg) | 改成 0.8 之後重來：先 HOLD PLANNED（板子停住讓球彈一次）|
+| 281 | ![](281-catch-dock-at-0.8-cap.jpg) | 同一球的 DOCK：負載 28–68 %、追隨 0.43 mm（對照 279 的 100 %、4.65 mm）|
+| 282 | ![](282-catch-touch-planned.jpg) | dock 沒接穩（估測誤差）、球又起跳 9.9 mm：重規劃成 TOUCH，板子下到 home − 25 |
+| 283 | ![](283-catch-handed-glide-cap.jpg) | 交接給 Balance（Now 改成 Balance 的 CATCHING）：基準在 home 下 31.6 mm，傾角上限 3°（glide cap，Ball 面板 3.0°／11.9°）|
+| 284 | ![](284-catch-home-settling.jpg) | 基準滑回 home（z +0.1），SETTLING，球在板上、傾角 0.8°；之後拿走球，平台會回到等待高度接下一顆（`test_host_catch_live`）|
