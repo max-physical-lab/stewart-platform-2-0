@@ -30,6 +30,8 @@ from __future__ import annotations
 import mujoco
 import numpy as np
 
+from . import camkernel
+
 MM = 1e-3
 
 
@@ -73,7 +75,15 @@ class Camera:
         return _unit(self.dir + ((px[0] - self.w / 2) * self.right - (px[1] - self.h / 2) * self.up) / self.f)
 
     def project(self, p: np.ndarray, R: np.ndarray, iters: int = 20) -> np.ndarray:
-        """Pixel (u, v) of world point p (mm, above the plate), plate rotation R."""
+        """Pixel (u, v) of world point p (mm, above the plate), plate rotation R (balance/camkernel.py: `project_py`'s
+        operations in numba)."""
+        nz = R[:, 2]
+        return camkernel.project(np.asarray(p, float), self.eye, self.cover_n, self.cover_t, nz, self.plate_t, self.n,
+                                 self.n ** 2, iters, self.dir, self.right, self.up, self.w / 2, self.h / 2, self.f,
+                                 np.empty(2), not nz.flags.c_contiguous)
+
+    def project_py(self, p: np.ndarray, R: np.ndarray, iters: int = 20) -> np.ndarray:
+        """`project` in numpy: the reference (tests/test_camkernel.py)."""
         d = _unit(p - self.eye)
         for _ in range(iters):
             nxt = _unit(p - self.eye - self._shift(d, R))
