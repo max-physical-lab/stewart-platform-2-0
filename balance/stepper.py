@@ -54,7 +54,8 @@ PRE, END, POST, READY, WAKE, W_EXACT, AMIN, NO_REPLY, USB_T, USB_FAULT, REWOKE, 
 assert (f5slots.WAKE, f5slots.W_EXACT, f5slots.REWOKE) == (WAKE, W_EXACT, REWOKE)  # it writes them
 assert (fwread.WAKE, fwread.REWOKE, fwread.BOOTW) == (WAKE, REWOKE, BOOTW)
 # C (ints): s, s_stop, s_post (run step s only if s < s_stop, s + 1 < s_post), resume (drive, or -1), callback id,
-# force (1: step s whatever the limits, its firmware run by the caller: Plant.step's step)
+# force (1: step s whatever the limits, its firmware run by the caller: Plant.step's step; 2: whatever the limits
+# but the firmware's wake, its firmware's work here as on any step: none done if it is not all the kernel's)
 S, S_STOP, S_POST, RESUME, CBID, FORCE = range(6)
 
 
@@ -73,10 +74,11 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tste
         start = C[RESUME]
         if start < 0:  # a new step: within the limits?
             t1 = (s + 1) * dt
-            if C[FORCE]:
-                C[FORCE] = 0
-            elif not (s < C[S_STOP] and s + 1 < C[S_POST] and t < L[PRE] and t <= L[END] and t1 < L[POST]
-                      and not L[READY] <= t1 + 1e-12 and t < L[WAKE]) \
+            force, C[FORCE] = C[FORCE], 0
+            if force == 1:
+                pass
+            elif not ((force == 2 or s < C[S_STOP] and s + 1 < C[S_POST] and t < L[PRE] and t <= L[END]
+                       and t1 < L[POST] and not L[READY] <= t1 + 1e-12) and t < L[WAKE]) \
                     or not usblink.pump(t, LK, U, DR, UR, RI, DF, KF, PL, L, USB_T) \
                     or not fwread.deliver(bf, bk, bi, bs, F, I, rxf, rxi, L, t, DF, DI, BI, KF, WR, TF, TI, TN, TX, TB, FB) \
                     or not f5slots.ready(t, tstep, DF, DI, BI, PL, KF, WR, LG, SDF, SDI, SBS, bf, bk, bi, bs):
@@ -223,7 +225,7 @@ class Stepper:
             self.gate.open_all()
 
     def run(self, s: int, s_stop: int, s_post: int = BIG, pre: float = np.inf, end: float = np.inf,
-            post: float = np.inf, ready: float = np.inf, fw=None, force: bool = False, link=None) -> int:
+            post: float = np.inf, ready: float = np.inf, fw=None, force: int = 0, link=None) -> int:
         """Steps from s while within the limits (`steps`; `fw`: the firmware's, WAKE … USB_FAULT, and
         its slots' arrays or None (balance/f5slots.py); none: no firmware; `link`: the USB link's arrays
         the kernel pumps, balance/usblink.py), up to the end of a step a
