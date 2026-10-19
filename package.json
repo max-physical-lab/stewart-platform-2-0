@@ -16,7 +16,8 @@
     "collide": "uv run python -m space collide",
     "study": "uv run python -m design.study",
     "mech": "uv run python -m mech.mech",
-    "sim": "uv run python -m mech.sim"
+    "sim": "uv run python -m mech.sim",
+    "battery": "uv run python -m host.battery"
   },
   "devDependencies": {
     "three": "0.160.0"
