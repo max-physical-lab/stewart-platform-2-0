@@ -44,3 +44,14 @@ def step(x, P, a, dt, a2, bw2, xo, Po):
             s = _chain(p0, p1, p2, v0, v1, v2) if r < 2 else p0 * v0 + p1 * v1 + p2 * v2
             Po[r, c] = s + Q[r][c]
     return xo, Po
+
+
+@numba.njit(cache=True)
+def replay(ts, A, a2, bw2, X, PP):
+    """BallKF.correct's replay: X[0], PP[0] the state at ts[0]; input A[j] held from ts[j] to ts[j + 1] -> X[j + 1],
+    PP[j + 1] (a step only where ts[j + 1] > ts[j], as `correct`: else the same state)."""
+    for j in range(A.shape[0]):
+        if ts[j + 1] > ts[j]:
+            step(X[j], PP[j], A[j], ts[j + 1] - ts[j], a2, bw2, X[j + 1], PP[j + 1])
+        else:
+            X[j + 1], PP[j + 1] = X[j], PP[j]
