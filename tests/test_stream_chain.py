@@ -73,7 +73,7 @@ def test_a_refused_start_ends_the_stream_an_old_ones_refusal_does_not(safety):
     assert np.allclose(safety.stream(UP), UP)
 
 
-RAY = HOME + 200 * rays(24, 11)[12]  # its fast stop: L2 × L3 rod_yoke clamps; 0.01 mm on, the mesh test passes
+RAY = HOME + 200 * rays(24, 11)[13]  # a pose just past its fast stop the mesh test passes (motion space 4803cc6e)
 
 
 def _between(safety):

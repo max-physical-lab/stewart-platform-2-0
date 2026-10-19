@@ -5,6 +5,7 @@ import pytest
 
 from host.safety import Safety
 from host.wayout import SEPARATE, Exit, closing, deficits
+from space.collide import on_meshes
 
 
 @pytest.fixture(scope="module")
@@ -60,9 +61,9 @@ def test_closing_is_a_new_deficit_or_a_grown_one():
     rep = {"pairs": [{"a": "x", "b": "y", "d": 0.2}, {"a": "x", "b": "z", "d": 2.0}],
            "joints": [{"leg": 1, "joint": "R1", "past": 0.004}]}
     before = deficits(rep, 1.5)
-    assert before == {("pair", "x", "y"): pytest.approx(1.3), ("joint", 1, "R1"): 0.004}  # 2 mm is clear
+    assert before == {("pair", "x", "y"): pytest.approx(on_meshes(1.5) - 0.2), ("joint", 1, "R1"): 0.004}  # 2 mm is clear
     assert closing(before, {("pair", "x", "y"): 1.0}) is None  # opening up, the joint off its stop
-    assert "closes in" in closing(before, {("pair", "x", "y"): 1.4})
+    assert "closes in" in closing(before, {("pair", "x", "y"): on_meshes(1.5) - 0.1})
     assert "closes in" in closing(before, {("pair", "x", "z"): 0.1})  # a new one
     assert closing(before, {("pair", "x", "w"): 0.005}) is None  # at the margin's edge: the meshes' noise
 
@@ -77,8 +78,9 @@ def test_the_way_out_ratchets_and_lets_go_of_what_it_rests_on():
     assert not any(creep.feed(_rep(d)) for d in [1.0, 0.995, 0.991])
     assert "closes in" in (creep.feed(_rep(0.989)) or "")  # 0.002 on the last, 0.011 on its best
     edge = Exit(1.5)  # a new deficit within CLOSING (the margin's edge), once: then it may not grow
-    assert edge.feed(_rep(past=0.004)) is None and edge.feed(_rep(1.495, 0.003)) is None
-    assert "closes in" in (edge.feed(_rep(1.494, 0.003)) or "")
+    rim = on_meshes(1.5)  # the margin on the meshes (the reports' d)
+    assert edge.feed(_rep(past=0.004)) is None and edge.feed(_rep(rim - 0.005, 0.003)) is None
+    assert "closes in" in (edge.feed(_rep(rim - 0.006, 0.003)) or "")
     off = Exit(1.5)  # resting on a pair: off within SEPARATE samples, and stays off
     assert off.feed(_rep(-0.05)) is None and off.feed(_rep(0.005)) is None and off.feed(_rep(0.2)) is None
     assert "touching" in (off.feed(_rep(0.0)) or "")
