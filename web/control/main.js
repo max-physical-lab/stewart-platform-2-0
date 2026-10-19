@@ -71,6 +71,7 @@ async function main() {
     onHello: (h) => {
       hello = h;
       held = null; // the session's frames are the ones after its hello
+      alarms.length = 0; // an earlier session's
       startup.end('host', h.build ? `build ${h.build.slice(0, 7)}` : '');
       if (ui) ui.hello(h); else early.forEach((f) => f());
     },
@@ -80,10 +81,15 @@ async function main() {
     onRefused: (r) => ui?.refused(r),
     onError: (e) => { // a fatal one closes the line: a new session on reconnect
       if (ui) ui.error(e);
-      else if (e.fatal) { startup.reopen('host', `${e.message} — reconnecting`); draw(); } else alarms.push(e);
+      else if (e.fatal) lost(`${e.message} — reconnecting`); else alarms.push(e);
     },
-    onDown: (m) => (ui ? ui.down(m) : (startup.reopen('host', m), draw())),
+    onDown: (m) => (ui ? ui.down(m) : lost(m)),
   });
+  function lost(why) { // the line dropped before the panels: they wait for the next session's hello
+    hello = held = null;
+    startup.reopen('host', why);
+    draw();
+  }
   const app = await boot(document.body, null, { coalesce: true, progress: { // the windows are the readout
     begin: tell(startup.begin), bytes: tell(startup.bytes), end: tell(startup.end) } });
   if (!hello) await new Promise((r) => early.push(r)); // the drive limits and scripts come with it
