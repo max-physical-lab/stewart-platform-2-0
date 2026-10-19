@@ -192,7 +192,7 @@ def frame(live) -> dict:
                                                   "clearable": st.clearable}, "pose": h.measured().tolist(),
            "setpoint": h.setpoint.tolist(), "qTarget": _known(h.q),
            "q": None if enc is None else _known(enc.q), "qd": None if enc is None else _known(enc.qd),
-           "unreachable": h.unreachable, "blocked": h.blocked, "lost": h.lost, "folded": h.folded,
+           "unreachable": h.unreachable, "lost": h.lost, "folded": h.folded,
            "move": motion.progress() if mode is motion else None,
            "target": (live.held if live.held is not None  # a stream's target waiting for its way in: where it goes
                       else motion.target() if mode is motion else h.setpoint).tolist(),
