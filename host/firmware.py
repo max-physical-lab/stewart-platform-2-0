@@ -38,15 +38,14 @@ from dataclasses import dataclass
 import numpy as np
 
 from balance.can import buses
-from balance.canbank import BusBank, F5Frame
+from balance.canbank import BusBank
 from balance.drive import REENABLE
 from balance.servo import F5_RPM_MAX
 
 from .fwboot import STEPS, Boot
 from .fwpower import Power
 from .fwreads import NO_REPLY, Reads
-
-TICK = 1 / 800  # s, the F5 timer
+from .fwsend import PATTERN, TICK, Send
 USB_FAULT = 0.25  # s without a host frame while on
 REST = 0.02  # rad/s of crank: at rest, for a release
 SETTLE = 0.05  # s after an F3 before its effect is checked
@@ -66,17 +65,18 @@ class Calibration:
     land: np.ndarray
 
 
-class G474(Boot, Reads, Power):
+class G474(Boot, Reads, Power, Send):
     REST, SETTLE, CLEAR_WAIT = REST, SETTLE, CLEAR_WAIT
 
     def __init__(self, plant, cal: Calibration | None, speed: float, acc: int, read_hz: float, origin=None,
-                 tim=(TICK, 0.0)):
+                 tim=(TICK, 0.0), delivery: str = "locked", shape=None, pattern: int = PATTERN):
         """`cal` None: the drives are already on, zeroed at pose 0, their origin
         `origin` (crank rad; the encoder zero error's negative): a booted machine.
         Else a cold one: it knows nothing of the plant but `cal` (what the
         factory measured) until its boot reads the drives; no position
         (NaN) before then.
-        `tim` (period, phase) s: the F5 timer on the G474's own clock (clocked drives)."""
+        `tim` (period, phase) s: the F5 timer on the G474's own clock (clocked drives);
+        `delivery`, `shape`, `pattern`: how the F5s go out (host/fwsend.py)."""
         if not 0 < speed <= F5_RPM_MAX or not 0 <= acc <= 255 or acc != int(acc):
             raise ValueError(f"F5 speed {speed} RPM (0–{F5_RPM_MAX}), acc {acc} (0–255): out of the frame's range")
         self.p, self.cal, self.speed, self.acc = plant, cal, speed, acc
@@ -88,9 +88,7 @@ class G474(Boot, Reads, Power):
         self.slot_s = self._next_slot(plant.s)  # the next plant step a read is due at
         self.t_read, self.q = np.full(n, np.nan), np.full(n, np.nan)  # each drive's last read: none before its boot
         self.qd = np.zeros(n)  # crank rad/s from the last two reads (a release waits for rest)
-        self.target = np.zeros(n)  # motor F5 targets in force
         self.usb_t = self.f5_t = plant.t
-        self.tim_period, self.tim_next = tim[0], plant.t + tim[1]
         self.drives = ["on" if cal is None else "off"] * n
         self.state, self.fault = ("on" if cal is None else "booting"), None
         self.due: list = []  # heap of (t, k, fn): the firmware's own timed steps
@@ -103,6 +101,8 @@ class G474(Boot, Reads, Power):
         self.bus = (buses() if bank is None else BusBank(bank).views) if clocked else None
         self.banked = clocked and bank is not None
         self.wire = {leg: b for b in self.bus for leg in b.legs} if clocked else {}
+        self._init_send(tim, delivery, shape, pattern, read_hz)
+        self.target = np.zeros(n)  # motor F5 targets in force
         self.asked = np.full(n, np.nan)  # t a request went out, unanswered (C2)
         self.epoch = np.zeros(n, int)  # 0x92s and 0x3Ds sent: a reply from before one is stale
         self.asks = np.zeros(n, int)  # requests sent: a reply to one given up on is not the next one's
@@ -119,27 +119,11 @@ class G474(Boot, Reads, Power):
         self.k_en = np.zeros(n, int)  # the request the last 0x3A answered
         if cal is None:  # booted before: configured, on, holding where it is (its reads go on from then)
             self.boot[:], self.booted = len(STEPS), set(range(n))
+            self._learned()  # and each drive's tick (host/fwsend.py)
             self._read(np.ones(n, bool), truth=True)
             self.target = self.N * (self.q - self.c)
 
     # ---- frames ----
-    def _tx(self, i: int, nbytes: int, fn) -> None:
-        """A frame to drive i: fn(t it arrives) — over its bus, or at once."""
-        if self.bus:
-            self.wire[i].send(self.p.t, nbytes, fn)
-        else:
-            fn(self.p.t)
-
-    def _f5(self, i: int, x: float) -> None:
-        dv = self.p.drives[i]
-        self._tx(i, 8, F5Frame(i, dv, x, self.speed, self.acc))
-
-    def _f5_all(self) -> None:
-        for i in range(self.p.n):
-            if self.drives[i] == "on":
-                self._f5(i, float(self.target[i]))
-        self.f5_t = self.p.t
-
     def _zero_here(self, i: int, read: bool = True) -> None:
         """0x92 at drive i where it stands (lumped: a read now; else the last,
         ≤ 30 ms old: only done at rest): the origin follows the zero."""
@@ -151,17 +135,6 @@ class G474(Boot, Reads, Power):
         self._tx(i, 2, dv.zero)
         self.quiet[i] = self.p.t + QUIET
         self.target[i] = 0.0
-
-    # ---- the PC's side ----
-    def usb(self, q) -> None:
-        """A frame from the host: six crank angles (rad). Over the buses the
-        latest goes out on the next F5 timer tick (§5: USB and the timer are
-        decoupled: 0–1.25 ms more, and the two clocks beat); lumped, at once."""
-        self.usb_t = self.p.t
-        if self.state == "on":
-            self.target = self.N * (np.asarray(q, float) - self.c)
-            if not self.bus:
-                self._f5_all()
 
     # ---- timing ----
     def _at(self, t: float, fn) -> None:
@@ -184,7 +157,7 @@ class G474(Boot, Reads, Power):
         a request given up on, a silent host, the boot's start."""
         p, w = self.p, math.inf
         if self.bus:
-            w = self.tim_next
+            w = self._send_wake()
         elif self.state == "on" or self.state == "fault" and not self.braked:
             w = self.f5_t + TICK - 1e-9
         if self.due:
@@ -237,6 +210,8 @@ class G474(Boot, Reads, Power):
         late = np.flatnonzero(t - self.asked > NO_REPLY)
         if late.size:  # given up on (C2): left alone a moment, asked again; MISSES in a row fault
             self.asked[late] = np.nan
+            self.read_slot[late] = math.inf  # (its reply, if it comes yet, samples the tick only)
+            self.reply_win[late] = math.inf
             self.quiet[late] = np.maximum(self.quiet[late], t + QUIET_GIVE_UP)
             self.asks[late] += 1
             self.misses[late] += 1
@@ -249,10 +224,8 @@ class G474(Boot, Reads, Power):
             self._fail(f"host silent for {USB_FAULT * 1e3:.0f} ms", hold_target=True)
         sending = self.state == "on" or self.state == "fault" and not self.braked
         if self.bus:
-            if t >= self.tim_next:  # the F5 timer: the latest targets, every tick (§5)
-                self.tim_next += self.tim_period
-                if sending:
-                    self._f5_all()
+            if t >= self._send_wake():  # the F5 timer, each locked drive's slots (host/fwsend.py)
+                self._sends(t)
         elif sending and t - self.f5_t >= TICK - 1e-9:
             self._f5_all()  # the heartbeat: the targets in force again (§5)
         self._rewake()
@@ -266,5 +239,6 @@ class G474(Boot, Reads, Power):
                 if i not in self.booted and self.state == "booting":  # its slot asks again one given up on
                     self._boot_retry(i)
             due &= np.isin(np.arange(p.n), list(self.booted))
+        due &= ~(self.locked() | self.acquiring_by_partner())  # on its own tick: in its gaps; acquiring: its partner's
         if due.any():
             self._read(due)

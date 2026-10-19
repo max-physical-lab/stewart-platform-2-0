@@ -2,13 +2,17 @@
 machine model (host/delivery.py): lumped drives (every frame on its own
 step) make the even-step band, KV·KP·ω/(2·rate); the live timing's is
 measured over the G474's phases into web/assets/delivery.json, which must
-reproduce from the model and which the budget must carry."""
+reproduce from the model and which the budget must carry. Locked to each
+drive's tick (host/fwsend.py) the worst is the pattern's gap: the reference
+held two ticks about the trajectory, ±ω·TICK, a peak of KV·KP·TICK per
+motor rad/s (1.6× the even step at 800 Hz; the timer design's was 6×)."""
 
 import json
 
 import numpy as np
 import pytest
 
+from balance.drive import TICK as DRIVE_TICK
 from host.delivery import OUT, PHASES, RATE, SEEDS, _run, ripple
 from host.dynamics import Dynamics
 from host.plan import budget
@@ -28,5 +32,6 @@ def test_the_budget_carries_the_live_timings_measured_chatter(rig_json):
     s, N = dyn.servo, dyn.drive["ratio"]
     peak = worst["max"]
     assert budget(dyn, RATE).chatter == pytest.approx(N * peak * s["kv"] * s["kp"] / js["kvkp"], rel=1e-12)
-    assert peak > 3 * s["kv"] * s["kp"] / (2 * RATE)  # the even-step budget would hold a third of it
+    two = s["kv"] * s["kp"] * DRIVE_TICK  # a two-tick hold, centred: 174 per motor rad/s
+    assert two < peak < 1.25 * two  # measured 1.14× (the plant's 0.1 ms steps, the loop's own response)
     assert np.isfinite(js["spread"]) and js["spread"] > 0

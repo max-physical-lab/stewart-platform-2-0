@@ -67,7 +67,9 @@ def test_the_file_is_what_plots_read(rig_json, motion_space_json):
     home = motion_space_json["home"]["pose"]
     res = sim.simulate(rig_json, home, "hold", {"rate": 800, "skew": 1}, Dynamics(rig_json))
     log = [r for r in res["log"] if r["t"] >= 0]
-    assert res["log"][0]["t"] == pytest.approx(-sim.PRE, abs=2e-4) and log[-1]["t"] >= 0.3
+    # logged from PRE before the script, or from the run's start if the move home is shorter (0.26 s
+    # at speed 0.5 on the locked delivery's budget: host/fwsend.py)
+    assert -sim.PRE - 2e-4 <= res["log"][0]["t"] < 0 and log[-1]["t"] >= 0.3
     assert np.array(log[0]["torqueRange"]).shape == (6, 2) and res["home"] == home
     assert abs(res["saturation"] - load()[1]["tau_max"]) < 1e-12  # J0·A_MAX: the bench's torque ceiling
     out = summary("hold", res)

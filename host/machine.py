@@ -64,7 +64,7 @@ class Status:
 
 
 class Machine(Protocol):
-    def send(self, q: np.ndarray) -> None: ...
+    def send(self, q: np.ndarray, t: float | None = None) -> None: ...
 
     def status(self) -> Status: ...
 
@@ -79,7 +79,7 @@ class SimMachine:
     the drives off: nothing of the plant's state reaches it but its frames."""
 
     def __init__(self, plant: Plant, speed: float = SPEED_RPM, acc: int = ACC, read_hz: float = READ_HZ,
-                 cal: Calibration | None = None, zero=None, tim=None):
+                 cal: Calibration | None = None, zero=None, tim=None, **delivery):
         self.plant = plant
         self.zero = np.zeros(plant.n) if zero is None else np.array(zero, float)  # hidden from the host
         cold = not any(dv.enabled for dv in plant.drives)
@@ -90,7 +90,8 @@ class SimMachine:
         if not cold:  # booted before this began: its drives hold what that boot set (0x9D in flash, 0x98)
             for dv in plant.drives:
                 dv.stall_err, dv.stall_time, dv.silence = STALL_ERR, STALL_TIME, SILENCE
-        self.fw = G474(plant, cal, speed, acc, read_hz, origin=-self.zero, **({"tim": tim} if tim else {}))
+        self.fw = G474(plant, cal, speed, acc, read_hz, origin=-self.zero, **({"tim": tim} if tim else {}),
+                       **delivery)  # delivery, shape, pattern: host/fwsend.py
 
     @property
     def t(self) -> float:
@@ -108,8 +109,9 @@ class SimMachine:
         fw.target = fw.N * (fw.q - fw.c)
         fw._rewake()
 
-    def send(self, q) -> None:
-        self.fw.usb(q)
+    def send(self, q, t: float | None = None) -> None:
+        """Crank angles for host time t (s: the USB frame's tag; the G474 plays them out at their time)."""
+        self.fw.usb(q, t)
 
     def power(self, action: str) -> None:
         self.fw.power(action)

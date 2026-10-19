@@ -69,7 +69,8 @@ def test_balance_catches_an_aimed_drop_and_reports_its_camera(live):
     assert h["sim"]["drop"] == {"r_mm": 60.0, "height_mm": [10.0, 40.0], "v_max_mm_s": pytest.approx(141.42, abs=0.01)}
     assert h["balance"]["tiltMax"] == min(12, live.plant.tilt_cap) and h["sim"]["landed_mm"] > 0 and h["sim"]["dwell"] > 0 and h["home"][2] > 0
     live._apply({"type": "mode", "mode": "balance"})
-    assert _run(live, 0.0)["host"]["cam"] is None  # no frame yet
+    live._power()  # as the session loop does after each chunk
+    assert live._frame()["host"]["cam"] is None  # no frame yet (not stepped: one may land on any step)
     for _ in range(40):  # home first, from wherever the module's session was left (roll 10° takes > 0.8 s)
         if np.allclose(_run(live, 0.2)["host"]["setpoint"], live.plant.home, atol=1e-3):
             break
