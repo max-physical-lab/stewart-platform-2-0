@@ -11,14 +11,15 @@
 
 ```bash
 uv sync                # Python 3.13 環境（build123d / OCP / numpy）
-npm run assets         # 全部生成物：build（STEP → model.glb/catalog/rig/stewart.xml/meshes，~1 min）+ space（關節與夥伴範圍、動作空間極值與 home、MJCF 極限、平衡器在 home 的傾斜上限）+ servo（伺服擬合）；felix 約 60 min（space ~56 min），背景跑
+npm run assets         # 全部生成物，依序 build（STEP → model.glb/catalog/rig/stewart.xml/meshes，~1 min）→ servo（伺服擬合，space 的 envelope、contacts 建 Plant 時要讀 servo.json）→ space（關節與夥伴範圍、動作空間極值與 home、MJCF 極限、平衡器在 home 的傾斜上限、接觸對）→ delivery（F5 送達抖動）；felix 的 run 槽只有 ncpu/4 個 worker（2026-10-19 起 lane 拆分），約為 6 workers 時（~60 min，space ~56 min）的 2–3 倍，未重測；背景跑
 npm test               # pytest（含整份 STEP 的整合測試）+ node --test（頁面的 JS：運動學、控制頁）
 npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作頁）、/（agent 的唯讀頁）
 ```
 
-兩個頁面，操作分開，各自一份場景：
+三個頁面，操作分開，各自一份場景：
 
 - **`/control.html`：使用者操作頁**。Python 主機（`npm run serve`）的操作面板：頁面經 WebSocket 送命令，控制全在主機。實體 = 機器回報的平台、半透明 = 目標；四種模式：Script（主機的腳本）、Stream（滑桿即時串流，主機整形成 800 Hz 曲柄角）、Move（設好目標後以單一速度參數跑 min-jerk 移動）、Balance（主機用相機自己平衡球）；深色儀表面板顯示追蹤誤差、每腿負載與轉速；碰撞檢查、零件顯示、拖曳轉視角與右下角視角方塊；元件依用途（控制、觀測、系統）外觀不同，數字跳動時欄位大小不變。見 [`docs/architecture.md`](docs/architecture.md#使用者操作頁controlhtml)。
+- **`/replay.html`：回放頁**，播放錄製的模擬（`uv run python -m host.record` 產生，`design/out/runs/`），UI 只加在這頁與操作頁。
 - **`/`：agent 頁**，純觀看，沒有任何互動元件，由 agent 透過 `window.twin.*` 或 URL（`?pose=0,0,20,5,0,0&view=-60,25,900&iso=legs/leg_0`）操作。API 見 [`docs/architecture.md`](docs/architecture.md#viewer唯讀由-agent-操作)。
 
 ## 現況
@@ -40,7 +41,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 
 | 未決（多數需要使用者決定，見 [`docs/hardware/README.md`](docs/hardware/README.md)） |
 |---|
-| 控制器、CAN 位址 ↔ 腿的對應（馬達已定 SERVO42D） |
+| CAN 位址 ↔ 腿的對應（馬達已定 SERVO42D、控制器已定 STM32G474，2026-10-17） |
 | 曲柄在任務盒內擺動 −34.3°…+34.6°（整個動作空間到 ±142°，`docs/mechanics.md`），超出單圈編碼器在 N=16 下的唯一範圍 ±11.25° → 需要多圈或歸零方案 |
 | 轉子慣量 J0 與負載下轉矩上限（絕對轉矩數字的唯一主要未知，實驗 E1） |
 | 任務工作空間的大小（目前假設 ±25 mm、±15° 傾斜、±20° yaw） |
