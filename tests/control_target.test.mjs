@@ -23,6 +23,8 @@
 //       if it is about that pose; while no answer since such a reset was
 //       anything but closing, an unsure input is drawn at once (it follows);
 //       and an input that leaves the plate on the target keeps its note.
+//   (g) while the newest input is the host's own (adopted) or one the host
+//       was already sent (the drag's), no answer's target change is streamed.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { noteOf } from '../web/control/target.js';
@@ -113,20 +115,26 @@ async function run(seed, steps) {
   const R = rng(seed), w = world(), pick = (xs) => xs[Math.floor(R() * xs.length)];
   let mode = true, walls = false;
   reach(50);
-  const f = { plate: null, note: '', input: null, out: 0, bad: false, okPose: null };
-  const redraw = () => { w.tag(w.T.target(), { sure: true }); w.T.redraw(); f.okPose = null; }; // all forgotten
+  const f = { plate: null, note: '', input: null, out: 0, bad: false, okPose: null, latest: null };
+  const redraw = () => { // all forgotten; the sliders' pose is the target, as whose it is
+    w.tag(w.T.target(), { sure: true });
+    f.latest = { adopted: !!w.targets.at(-1)?.how.adopted, sent: false };
+    w.T.redraw();
+    f.okPose = null;
+  };
   redraw();
   await flush();
   f.plate = key(w.shown.plate);
   for (let i = 0; i < steps; i++) {
-    const before = { ...w.T.state(), good: w.target() }, r = R();
+    const before = { ...w.T.state(), good: w.target() }, r = R(), told = w.targets.length;
     let ev;
     if ((mode || R() < 0.1) && r < 0.35) { // an input while idle: a target set elsewhere
       const pose = R() < 0.1 ? before.P.pose : [pick([0, 10, 20, 30, 40, 60, 70]), pick([0, 5, 10]), 0, 0, 0, 0];
       const adopted = R() < 0.1, sure = !adopted && walls && (closes(pose) || R() < 0.05);
-      ev = { kind: 'input', pose, sure, adopted };
-      if (key(pose) !== key(before.P.pose) || (sure && !before.P.sure)) w.tag(pose, ev); // not ignored
-      w.T.input(pose, { sure, adopted });
+      const sent = !adopted && R() < 0.1; // a dragged plate's (the drag streamed it itself)
+      ev = { kind: 'input', pose, sure, adopted, sent };
+      if (key(pose) !== key(before.P.pose) || (sure && !before.P.sure)) { w.tag(pose, ev); f.latest = ev; } // not ignored
+      w.T.input(pose, { sure, adopted, sent });
     } else if (r < 0.65 && w.open().length) {
       const q = R();
       const [open] = w.open();
@@ -162,12 +170,17 @@ async function run(seed, steps) {
     }
     await flush();
     check(w, ev, before, f);
+    if (ev.kind === 'answer' && (f.latest?.adopted || f.latest?.sent)) { // (g)
+      for (const { how } of w.targets.slice(told)) {
+        assert.ok(how.sent || (how.adopted && !how.back), `(g) streamed past a newer host/drag input: ${JSON.stringify(how)}`);
+      }
+    }
   }
   if (!mode) { redraw(); await flush(); }
   await quiesce(w, f);
 }
 
-test('invariants (a)–(f) over 3000 random event orders', async () => {
+test('invariants (a)–(g) over 3000 random event orders', async () => {
   for (let seed = 1; seed <= 3000; seed++) {
     try { await run(seed, 60); } catch (e) { e.message = `seed ${seed}: ${e.message}`; throw e; }
   }

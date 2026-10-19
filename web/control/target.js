@@ -95,33 +95,38 @@ export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {
   const decided = () => at === P.n || vP !== null;
 
   function take(pose, m, v, how) {
-    const moved = !same(pose, good);
+    const moved = !same(pose, good), owner = goodAdopted !== !!how.adopted;
     good = [...pose];
     at = m;
     goodAdopted = !!how.adopted;
     vGood = v ?? (moved ? null : vGood); // the same pose again keeps its verdict
-    if (moved) onTarget([...good], { adopted: !!how.adopted, sent: !!how.sent, back: !!how.back });
+    // told when it moves or changes owner (the user taking over the host's pose: streamed, hosts off)
+    if (moved || owner) onTarget([...good], { adopted: !!how.adopted, sent: !!how.sent, back: !!how.back });
   }
 
   function answered(q, r) {
     if (!lastV || q.n >= lastV.n) lastV = { n: q.n, v: r };
     if (q.n === P.n) vP = r;
-    if (r.ok && q.n > at) take(q.pose, q.n, r, q);
+    // a newer input the host was already sent (the drag's) or that is the host's own: nothing older is streamed
+    const newer = q.n < P.n && (P.sent || P.adopted);
+    if (r.ok && q.n > at) take(q.pose, q.n, r, { adopted: q.adopted, sent: q.sent || newer });
     else if (q.n === at) {
-      // back to the last closed, owned as it was (hosts); streamed (onTarget sent: false) only if the refused
-      // target was this page's to stream: the user's, not the drag's, while the input is not the host's own
+      // back to the last closed, owned as it was (hosts); streamed (onTarget sent: false) unless the refused
+      // target was the host's own, or the host has been sent something newer (the input is adopted or sent)
       const how = { adopted: lastOk?.adopted, sent: goodAdopted || P.sent || P.adopted, back: true };
       if (r.refused && lastOk) take(lastOk.pose, at, { ok: true, joints: lastOk.joints }, how);
       else vGood = r;
     }
     // after the target's move: the target was (or is) there; owned as the target is when it is that pose
     if (r.ok && (q.n >= at || q.sure || q.target || same(q.pose, good))) {
-      lastOk = { pose: q.pose, joints: r.joints, adopted: same(q.pose, good) ? goodAdopted : !!q.adopted };
+      lastOk = { pose: q.pose, joints: r.joints, adopted: same(q.pose, good) ? goodAdopted : q.owner ?? !!q.adopted };
     }
   }
 
   function send(q) {
-    const ctrl = new AbortController(), my = { ...q, pose: [...q.pose], ctrl };
+    // asked while it is the target's pose: the target passed there (whoever's input asks), owned as the target is
+    const at0 = same(q.pose, good), owner = at0 ? goodAdopted : !!q.adopted;
+    const ctrl = new AbortController(), my = { ...q, pose: [...q.pose], ctrl, target: q.target || at0, owner };
     const signal = AbortSignal.any([deadline(), ctrl.signal]); // before flying: a throw here leaves nothing stuck
     flying = my;
     sentAt = now();

@@ -32,7 +32,8 @@ const dot = (k) => el('i', { class: 'dot', style: `background: var(--pose-${AXES
 // the tracks' ends (absolute; shown from home, rounded inward to 0.01);
 // host(body, signal) -> Promise(the host's /api/place answer); show({plate, legs}) draws the ghost
 // (target.js: what to show); timing: {now, later} (tests);
-// onPose(pose, {adopted}) while it changes (reachable only; adopted: taken from the host, not the user's),
+// onPose(pose, {adopted, sent}) while it changes (reachable only; adopted: taken from the host, not the user's;
+// sent: the host was sent it, or something newer, already — sync.js streamed: neither is streamed),
 // onSettle(pose) once a slider settles; onAsk(pose, box): the host's ranges are wanted there, within
 // box [lo, hi] (the tracks: no walk past them; answered by ranges(reply));
 // tail: nodes after Home on the last row (Move's speed and Go), after: under it (its lines).
