@@ -32,7 +32,7 @@ export function phoneShell({ desk, bar, onCover }) {
   const more = el('button', { class: 'opt more', title: 'more', 'aria-label': 'more', 'aria-expanded': 'false' }, '⋯');
   const open = (on) => { bar.classList.toggle('open', on); more.classList.toggle('on', on); more.setAttribute('aria-expanded', String(on)); };
   more.addEventListener('click', () => open(!bar.classList.contains('open')));
-  document.addEventListener('pointerdown', (e) => { if (!bar.contains(e.target) && !e.target.closest?.('.showpop')) open(false); });
+  document.addEventListener('pointerdown', (e) => { if (!bar.contains(e.target) && !(/** @type {Element} */ (e.target)).closest?.('.showpop')) open(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
 
   // ---- Control | Monitor: which windows the sheet holds ----

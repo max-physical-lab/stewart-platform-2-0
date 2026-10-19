@@ -48,7 +48,7 @@ async function main() {
   }
 
   const eye = () => v.eye(rig.camera);
-  window.twin = { ...v, ...parts, catalog, rig, kin, setPose, inspect, eye,
+  /** @type {any} */ (window).twin = { ...v, ...parts, catalog, rig, kin, setPose, inspect, eye,
     inspectJoint: collision.inspectJoint, clearCollision: collision.clear, simulate,
     stopSim: () => sim?.stop(), simFrame: (res, t) => sim?.frame(res, t), ready: false };
 
@@ -60,7 +60,7 @@ async function main() {
   if (q.get('view')) v.view(...q.get('view').split(',').map(Number));
   if (q.get('sim')) simulate(q.get('sim'), { playback: +(q.get('playback') ?? 0.25), loop: true }).catch(() => {}); // simview.js shows why
   if (q.has('eye')) eye();
-  window.twin.ready = true; // the URL's view is set up (a ?sim= run plays on: the host may still be computing it)
+  /** @type {any} */ (window).twin.ready = true; // the URL's view is set up (a ?sim= run plays on: the host may still be computing it)
 }
 
 main().catch((e) => {

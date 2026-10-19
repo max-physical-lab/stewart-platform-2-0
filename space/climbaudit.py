@@ -32,7 +32,7 @@ def passes(sp, poses) -> list:
     """(pose, P's state, level) of every sample climb certified at a level ≥ 1."""
     out, P = [], sp.platform()
     for k, s in enumerate(ladder(sp)[1:], 1):
-        def rec(P_, pose, meshes=True, _check=type(s).check, _s=s, _k=k):
+        def rec(P_, pose, meshes=True, _check=type(s).check, _s=s, _k=k):  # noqa: B008 (bound per rung on purpose)
             c = _check(_s, P_, pose, meshes)
             if not c["stop"]:
                 out.append((np.asarray(pose, float).tolist(), [x.tolist() for x in P_.save()], _k))

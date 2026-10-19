@@ -16,7 +16,7 @@ const put = (node, text) => { if (node.textContent !== text) node.textContent = 
 const vec = (v, d = 0) => (v ? v.map((x) => x.toFixed(d)).join(', ') : '–');
 
 // send(msg): to the host (link.js); onKind(name, preset, edits) as the choice changes; onAim(on): the slingshot armed
-export function disturbCard(desk, send, { onKind = () => {}, onAim = () => {} } = {}) {
+export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a) => {} } = {}) {
   const status = note();
   let kinds = {}, kind = null, edits = {}, aiming = false, sizer = null; // sizer: the size slider
   const chips = el('span', { class: 'seg dist-kinds' });
