@@ -52,9 +52,12 @@ ASSETS = ("stewart.xml", "rig.json", "servo.json", "motion_space.json", "joint_l
 EXTERNAL = ("rig", "_out", "inbox", "safety", "certifier", "later", "_stop", "thread", "gate", "still", "keep", "fatal")
 SMALL = 200_000  # model arrays up to this many elements are fingerprinted by value (meshes: by the assets' hash)
 # model arrays the session changes as it runs (balance/ball.py park, unpark: the ball's weight and
-# contact; balance/gate.py: the pairs it shuts): state, written with the model's reference; any other
-# change makes the fingerprint miss (cold)
-MUTABLE = ("geom_contype", "geom_conaffinity", "body_contype", "body_conaffinity", "body_gravcomp", "pair_margin")
+# contact; balance/gate.py: the pairs it shuts; balance/external.py: the weight's body, the base's
+# acceleration as gravity): state, written with the model's reference; any other change makes the
+# fingerprint miss (cold)
+MUTABLE = ("geom_contype", "geom_conaffinity", "body_contype", "body_conaffinity", "body_gravcomp", "pair_margin",
+           "body_mass", "body_ipos", "body_inertia", "body_subtreemass", "geom_pos", "geom_size", "geom_rbound",
+           "geom_aabb", "opt.gravity")
 _sig: str | None = None
 
 
@@ -84,8 +87,13 @@ def fingerprint(m: mujoco.MjModel) -> str:
             h.update(f"{name}{a.shape}{a.dtype}".encode())
             if a.size <= SMALL and name not in MUTABLE:
                 h.update(np.ascontiguousarray(a).tobytes())
-    h.update(repr([(k, getattr(m.opt, k)) for k in dir(m.opt) if not k.startswith("_")]).encode())
+    h.update(repr([(k, getattr(m.opt, k)) for k in dir(m.opt) if not k.startswith("_") and f"opt.{k}" not in MUTABLE]
+                  ).encode())
     return h.hexdigest()
+
+
+def _field(m: mujoco.MjModel, name: str) -> np.ndarray:
+    return getattr(m.opt, name[4:]) if name.startswith("opt.") else getattr(m, name)
 
 
 def _arrays(d: mujoco.MjData) -> dict:
@@ -118,7 +126,7 @@ class _Writer(cloudpickle.Pickler):
             if id(obj) not in self.models:
                 self.models[id(obj)] = fingerprint(obj)
             fp = self.models[id(obj)]
-            return ("model", fp, {k: getattr(obj, k).copy() for k in MUTABLE})
+            return ("model", fp, {k: _field(obj, k).copy() for k in MUTABLE})
         return None
 
     def reducer_override(self, obj):
@@ -142,7 +150,7 @@ class _Reader(pickle.Unpickler):
                 raise ValueError("a model of the snapshot is not this session's (another build?)")
             m = self.models[fp]
             for k, v in mutable.items():
-                getattr(m, k)[...] = v
+                _field(m, k)[...] = v
             return m
         return self.external[pid]
 

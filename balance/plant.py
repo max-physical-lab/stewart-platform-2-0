@@ -8,7 +8,8 @@ web/assets/stewart.xml (twin/mjcf.py) with, at load (MjSpec):
   drive's losses are in the servo fit, joint friction is not modeled (as in
   the rigid model, mech/rigid.py: tests/test_balance_plant.py compares them).
 - the timestep set to the servo's DT (1e-4 s), so the drive runs as fitted;
-- a ball (balance/ball.py) on the plate collider, with quadratic air drag.
+- a ball (balance/ball.py) on the plate collider, with quadratic air drag;
+- the world's loads and a weight's body on the plate (balance/external.py).
 Each step is one plain mj_step: nothing in the model is re-posed from Python.
 
 No host here: the drives (balance/drive.py: a SERVO42D each, with its
@@ -45,13 +46,12 @@ from .kin import pose_of
 from .params import DETENT, DETENTS, FRICTION, OMEGA_C, drive
 from .bank import DriveBank
 from .drive import Drive
+from .external import W, External, add_load, total
 from .servo import MACHINE_VDC, ceiling, load, with_vdc
 from .stepper import BIG, Stepper
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 MM = 1e-3
-
-
 
 
 def _constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
@@ -94,6 +94,7 @@ class Plant:
         self.ball = BALLS[ball] if isinstance(ball, str) else ball
         if self.ball:
             add_ball(spec, self.ball)
+        add_load(spec)
         self.m = spec.compile()
         self.d, self.n = mujoco.MjData(self.m), self.m.nu
         self._dt, self._plate = self.m.opt.timestep, self.m.body("plate").id
@@ -104,6 +105,7 @@ class Plant:
         self.rig, self.center = rig, np.asarray(rig["platform"]["center"], float)
         plate = self.m.geom("plate")
         self.plate_top = (plate.pos[2] + plate.size[1]) / MM  # mm above the plate body origin
+        self.ext = External(self.m, dt, self.plate_top * MM)  # the world's loads, the weight (balance/external.py)
         self._envelope = envelope  # home.balance | None: checked when tilt_cap is read
         td = [None] * self.n if td is None else td
         abs0 = np.zeros(self.n) if abs0 is None else abs0
@@ -116,9 +118,8 @@ class Plant:
         for dv in self.drives:
             dv.enabled = powered
         self.push = np.zeros(3)  # N (world) on the ball's center: a disturbance (a finger, wind)
-        self.wrench = np.zeros(6)  # N, N·m (world) on the platform about its center: a disturbance
-        self.s, self.alpha = 0, np.zeros(self.n)
-        self.load = np.zeros(self.n)  # peak |α|/ceiling per drive since take_load()
+        self.wrench = np.zeros(6)  # N, N·m (world) on the platform about its center: a script's push
+        self.s, self.alpha, self.load = 0, np.zeros(self.n), np.zeros(self.n)  # load: peak |α|/ceiling since take_load()
         self._stepper = Stepper(self, self.bank, (DETENT, DETENTS, FRICTION, OMEGA_C)) if fast else None  # read once
         self._forward()
 
@@ -153,8 +154,7 @@ class Plant:
         return self.drive["ratio"]
 
     def f5(self, targets, speed: float, acc: int) -> None:
-        """One F5 frame to every drive now: motor angles (rad, relative to
-        pose 0), speed (RPM), acc (0–255)."""
+        """One F5 frame to every drive now: motor angles (rad, from pose 0), speed (RPM), acc (0–255)."""
         for dv, x in zip(self.drives, targets):
             dv.f5(self.t, float(x), speed, acc)
 
@@ -196,9 +196,9 @@ class Plant:
         d.ctrl[:] = self.j0 * self.alpha
         if self._drag:
             self._drag(d, self.push)
-        d.qfrc_applied[:] = 0
-        if self.wrench.any():
-            mujoco.mj_applyFT(self.m, d, self.wrench[:3], self.wrench[3:], d.xpos[self._plate], self._plate,
+        d.qfrc_applied[:], x = 0, self.ext
+        if total(self.s, x.X, x.T, d.xmat[self._plate], self.wrench, self.m.opt.gravity, x.E, self._dt):
+            mujoco.mj_applyFT(self.m, d, x.E[W:W + 3], x.E[W + 3:W + 6], d.xpos[self._plate], self._plate,
                               d.qfrc_applied)
         if passive is not None:
             d.qfrc_applied[self.a_dof] += passive * N / self.drive["efficiency"]
