@@ -68,7 +68,7 @@ export function createViewer(container, { coalesce = false } = {}) {
   // edge is visible) while looking through the rig camera.
   function resize() {
     const W = window.innerWidth, H = window.innerHeight;
-    renderer.setPixelRatio(window.devicePixelRatio); // DPR changes with monitor
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio)); // DPR changes with monitor; a phone's 3 is 2.25× the pixels for no visible gain
     renderer.setSize(W, H);
     renderer.setScissorTest(!!lens);
     renderer.setClearColor(0x808080, lens ? 0.25 : 0);

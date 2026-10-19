@@ -2,7 +2,8 @@
 // script on the simulated machine (host/simulate.py: the host streaming it to
 // the drives, the MuJoCo plant) and sends it sampled; this module only asks
 // and plays (no simulation in the browser). Every frame shows the plate's
-// true pose (legs, cranks and the gearbox pulleys follow it). Read-only by
+// true pose and the machine's joints there (legs, cranks and the gearbox
+// pulleys drawn from them, the host's: no IK in the page). Read-only by
 // design: driven by window.twin.simulate(name) or ?sim=<name>.
 import { ask } from './inspect.js';
 
@@ -65,7 +66,7 @@ export function attachSim(viewer, kin, status) {
   }
 
   function show(f, res) {
-    kin.setPose(f.pose);
+    kin.place(f.pose, f.joints); // the machine's own joints there: no IK in the page
     if (!status) return;
     const err = f.pose.map((x, k) => x - f.setpoint[k]);
     status.textContent = `sim ${res.name}  t ${f.t.toFixed(3)} s   (run on the host in ${res.ms} ms)\n`

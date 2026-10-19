@@ -15,6 +15,9 @@ export const SETTLED = 0.05; // mm and deg: closer counts as there (the servos' 
 const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < SETTLED
   && Math.max(...[3, 4, 5].map((k) => Math.abs(a[k] - b[k]))) < SETTLED;
 
+// how far a way out's certification is (host/certify.py Job.state): its stage's percent
+export const wayOut = (c) => (c.percent == null ? '' : `${c.percent} %`);
+
 export function detail(f) {
   if (!f.sim) return `host ${f.host.mode}`;
   return `simulated · real time ×${f.sim.rt.toFixed(2)}${f.sim.behind ? ' (this computer is behind)' : ''}`;
@@ -28,6 +31,9 @@ export function status(f, { mode, goal = null, target, settle }) {
   if (h.lost) return { text: 'pose unknown', tone: 'alarm', detail: d,
     say: `the encoders' crank angles fit no platform pose: the host holds the cranks and refuses Enable (${h.lost})` };
   if (h.power && h.power.state !== 'on') return { ...powerView(h.power), detail: d }; // no mode drives it
+  if (h.certifying) return { text: `planning way out… ${wayOut(h.certifying)}`, tone: 'hot', detail: d,
+    say: `${h.certifying.stage ?? 'starting'}: the way out of where it rests, sample by sample on the meshes `
+      + '(seconds); the host holds meanwhile' };
   if (mode === 'idle') return { text: 'holding', tone: 'cool', detail: d, say: 'on, holding where it stands: pick a mode' };
   if (h.unreachable) return { text: 'holding', tone: 'alarm', detail: d,
     say: 'a leg cannot reach the commanded pose: the host keeps sending the last reachable one' };
@@ -54,8 +60,6 @@ export function status(f, { mode, goal = null, target, settle }) {
   }
   if (h.limit) return { text: 'at the limit', tone: 'hot', detail: d,
     say: `the target is outside the motion space: the host goes as far as it can (${h.limit})` };
-  if (h.certifying) return { text: 'certifying', tone: 'hot', detail: d,
-    say: 'the way out of where it rests, sample by sample on the meshes (seconds): the host holds meanwhile' };
   if (h.move) return { text: `moving ${(100 * h.move.progress).toFixed(0)} %`, tone: 'hot', detail: d,
     say: 'minimum-jerk move: zero speed and acceleration at both ends, timed by the busiest drive' };
   if (goal && near(h.pose, goal)) return { text: 'at target', tone: 'fine', detail: d,

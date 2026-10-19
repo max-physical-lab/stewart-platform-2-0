@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from balance.can import F5_TX, Bus, frame_time
-from balance.drive import RX_DEPTH, TD_MIN, TICK, WRITE, Drive
+from balance.drive import BENCH_SERVE, RX_DEPTH, TICK, WRITE, Drive
 from balance.servo import load
 
 P, _ = load()
@@ -31,7 +31,7 @@ def _run(d, t0, t1, dt=1e-5):
         d.step(float(t), 0.0, 0.0)
 
 
-def test_an_f5_acts_1_7_to_2_7_ms_after_its_send_by_the_tick_phase():
+def test_an_f5_acts_one_tick_of_phase_after_the_fits_delay_less_the_benchs_phase():
     delays = []
     for phase in np.linspace(0, TICK, 40, endpoint=False):
         d = _drive(phase)
@@ -42,7 +42,7 @@ def test_an_f5_acts_1_7_to_2_7_ms_after_its_send_by_the_tick_phase():
             t += 1e-5
         delays.append(t)
     delays = np.array(delays) + F5_TX  # from the send: on the wire first
-    assert delays.min() == pytest.approx(TD_MIN, abs=2e-5)  # servo42d-model K7: 1.7–2.8 ms per leg
+    assert delays.min() == pytest.approx(d.td - BENCH_SERVE + F5_TX, abs=2e-5)  # the arrival on a tick
     assert delays.max() - delays.min() == pytest.approx(TICK, abs=5e-5)  # the tick's phase: one tick of spread
 
 

@@ -23,8 +23,8 @@ processes:
 Each extreme in three passes: the kinematic climb (IK and tables); with the
 meshes at the scan step, its path walked again and the climb continued from
 wherever that stops; then the whole path walked at the certify step. Each
-task keeps that certified path from zero (`path`: what a consumer — or the
-JS, for parity — re-walks to check the extreme). Beyond the climbs, random
+task keeps that certified path from zero (`path`: what a consumer — space/audit.py's
+oracle — re-walks to check the extreme). Beyond the climbs, random
 trees (space/explore.py) and the symmetric images of every result seed them
 again (space/reseed.py); a seed takes the kinematic climb's place.
 home.balance (the balancer's tilt cap per ball) is a later step's
@@ -136,7 +136,7 @@ TASKS = Path(__file__).resolve().parent.parent / "design" / "out" / "space_tasks
 
 def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=None) -> dict:
     """-> the motion_space.json doc; tasks_out: every task's result with its
-    certified path (space/parity.py checks them against the JS; default
+    certified path (space/audit.py puts them to the oracle; default
     design/out/space_tasks.json, or <out>.tasks.json beside another out)."""
     if workers < 1:
         raise ValueError(f"workers {workers}: want ≥ 1")

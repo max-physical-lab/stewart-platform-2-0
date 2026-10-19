@@ -19,7 +19,10 @@ before it is read). Closures in flight (a drive's queued command) are written
 by value (cloudpickle). A snapshot is used only by the same code on the same
 assets (`signature`: the Python sources the session runs, uv.lock, the plant's
 assets): a deploy of another commit, a rebuilt model, boots cold as before.
-A session that died (fatal) leaves none (its state may be what killed it).
+A session that died (fatal) leaves none (its state may be what killed it), and
+one running again after it parked leaves none either (the file is what it was
+while parked; a crash must not take it back there): what is on disk is the
+session as it stands, parked, or as it was when the server stopped.
 The file is unpickled at start, so it is owner-only (0600), and nothing of it is
 unpickled before its JSON header is checked: this code's signature, the body's
 hash; anything else boots cold and says why.
@@ -34,6 +37,7 @@ import os
 import pickle
 import sys
 import time
+import weakref
 from pathlib import Path
 
 import cloudpickle
@@ -45,11 +49,12 @@ PATH = ROOT / "design" / "out" / "live" / "snapshot.pkl"
 SOURCES = ("host", "balance", "space", "twin")
 ASSETS = ("stewart.xml", "rig.json", "servo.json", "motion_space.json", "joint_limits.json", "meshes")
 # Live's own attributes that are not state: the restarted session's
-EXTERNAL = ("rig", "_out", "inbox", "safety", "certifier", "later", "_stop", "thread", "gate", "still", "keep")
+EXTERNAL = ("rig", "_out", "inbox", "safety", "certifier", "later", "_stop", "thread", "gate", "still", "keep", "fatal")
 SMALL = 200_000  # model arrays up to this many elements are fingerprinted by value (meshes: by the assets' hash)
 # model arrays the session changes as it runs (balance/ball.py park, unpark: the ball's weight and
-# contact): state, written with the model's reference; any other change makes the fingerprint miss (cold)
-MUTABLE = ("geom_contype", "geom_conaffinity", "body_contype", "body_conaffinity", "body_gravcomp")
+# contact; balance/gate.py: the pairs it shuts): state, written with the model's reference; any other
+# change makes the fingerprint miss (cold)
+MUTABLE = ("geom_contype", "geom_conaffinity", "body_contype", "body_conaffinity", "body_gravcomp", "pair_margin")
 _sig: str | None = None
 
 
@@ -110,7 +115,9 @@ class _Writer(cloudpickle.Pickler):
         if (name := self.external.get(id(obj))) is not None:
             return name
         if isinstance(obj, mujoco.MjModel):
-            fp = self.models.setdefault(id(obj), fingerprint(obj))
+            if id(obj) not in self.models:
+                self.models[id(obj)] = fingerprint(obj)
+            fp = self.models[id(obj)]
             return ("model", fp, {k: getattr(obj, k).copy() for k in MUTABLE})
         return None
 
@@ -141,9 +148,30 @@ class _Reader(pickle.Unpickler):
 
 
 def _externals(live) -> dict:
-    out = {name: getattr(live, name) for name in EXTERNAL}
+    # by identity: a None, a bool (still, keep, fatal) is every None's, every bool's: not an object of its own
+    out = {name: v for name in EXTERNAL if not isinstance(v := getattr(live, name), (type(None), bool, Path))}
     out["live"] = live  # closures in flight may hold the session itself
     return out
+
+
+def _state(live) -> dict:
+    """What is written: the session's own attributes, and the stream's certified cursor (Safety is the
+    restarted server's, but where its platform stands and why the stream stopped are this session's)."""
+    out = {k: v for k, v in vars(live).items() if k not in EXTERNAL}
+    out["@safety"] = (live.safety.cursor.copy(), live.safety.limit)
+    return out
+
+
+_kept: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # session -> what it was when last written
+
+
+def keep(live, path: Path = PATH) -> None:
+    """save(), unless the session is as it was when last written (a page coming or going while paused)."""
+    key = (live.plant.t, live.gate.paused, live.taken)  # what a parked session changes: a command it took
+    if _kept.get(live) == key and path.exists():
+        return
+    save(live, path)
+    _kept[live] = key
 
 
 def save(live, path: Path = PATH) -> None:
@@ -151,7 +179,7 @@ def save(live, path: Path = PATH) -> None:
     a JSON line (what it is, for which code, the body's hash), then the pickled body."""
     ext = _externals(live)
     buf = io.BytesIO()
-    _Writer(buf, {id(v): k for k, v in ext.items()}).dump({k: v for k, v in vars(live).items() if k not in EXTERNAL})
+    _Writer(buf, {id(v): k for k, v in ext.items()}).dump(_state(live))
     body = buf.getvalue()
     head = {"signature": signature(), "body": hashlib.blake2b(body, digest_size=32).hexdigest(), "ball": live.ball,
             "on": live.host.power == "on", "paused": live.gate.paused, "t": live.plant.t, "saved": time.time()}
@@ -179,18 +207,20 @@ def _read(path: Path) -> tuple[dict, bytes]:
 
 
 def head(path: Path = PATH) -> dict | None:
-    """The snapshot's header if this code may restore it, else None (why: printed)."""
-    if not path.exists():
-        return None
+    """The snapshot's header if this code may restore it, else None (why: printed; the file goes).
+    The code's signature is hashed here, at start (~0.5 s), not when the session first parks."""
     try:
+        sig = signature()
+        if not path.exists():
+            return None
         h, _ = _read(path)
-    except Exception as e:  # noqa: BLE001 — torn, foreign or not ours: boot cold
+        if not isinstance(h, dict) or h.get("signature") != sig:
+            raise ValueError("written by other code or for other assets")
+        return h
+    except Exception as e:  # noqa: BLE001 — torn, foreign, not ours, another build's: boot cold
         print(f"live snapshot not used ({type(e).__name__}: {e}): cold boot", flush=True)
+        discard(path)
         return None
-    if h.get("signature") != signature():
-        print("live snapshot from other code or assets: cold boot", flush=True)
-        return None
-    return h
 
 
 def restore(live, path: Path = PATH) -> None:
@@ -202,7 +232,13 @@ def restore(live, path: Path = PATH) -> None:
         raise ValueError("another build's snapshot")
     models = {fingerprint(m): m for m in _models(live)}
     state = _Reader(io.BytesIO(body), _externals(live), models).load()
+    cursor, limit = state.pop("@safety")
     live.__dict__.update(state)
+    sf = live.safety  # the stream's platform back where it stood: its next walk starts there, not at pose 0
+    sf.space.reset()
+    if sf.space.check(cursor, meshes=False) is not None:  # it was certified there: never
+        raise ValueError(f"the stream's certified pose {cursor} is not in this motion space")
+    sf.cursor, sf.limit = cursor, limit
     # the pages that set these are gone: whose target it was, commands waiting for a way out, a
     # streamed target waiting for the way into the space (the way itself is the machine's: it goes on)
     live.target_by, live.later, live.held = None, type(live.later)(), None
@@ -226,9 +262,12 @@ def _models(live) -> list:
                 return int, ()
             return super().reducer_override(obj)
     ext = _externals(live)
-    Find(io.BytesIO(), {id(v): k for k, v in ext.items()}).dump({k: v for k, v in vars(live).items() if k not in EXTERNAL})
+    Find(io.BytesIO(), {id(v): k for k, v in ext.items()}).dump(_state(live))
     return list(seen.values())
 
 
-def discard(path: Path = PATH) -> None:
+def discard(path: Path = PATH, live=None) -> None:
+    """The snapshot gone (it is not what the session is any more), and the session's last write forgotten."""
     path.unlink(missing_ok=True)
+    if live is not None:
+        _kept.pop(live, None)

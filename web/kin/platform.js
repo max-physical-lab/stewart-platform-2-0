@@ -1,3 +1,7 @@
+// The one IK left in the browser: only the control page's Target ghost while the
+// sliders are dragged (control/ghost.js; asking the host lagged too long) and the
+// tests use it. The host's IK is space/ik.py, space/platform.py (pinned:
+// tests/test_ik_parity.py); every other drawing is from the host's joints.
 // Whole platform: pose -> per-leg joint vectors + body transforms.
 // Pose = [x,y,z mm, roll,pitch,yaw deg] relative to zero (level plate, every
 // crank at its CAD angle), rotating about the centroid of the six upper

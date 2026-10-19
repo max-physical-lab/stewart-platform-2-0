@@ -6,10 +6,16 @@ filter pulls toward the target,
 and the step is held to what the drives can follow, in joint space on the
 actual motion (host/plan.py StreamBudget, at the setpoint's own pose,
 refreshed every REFRESH s while it moves): the whole acceleration vector is
-scaled so no leg's motor acceleration (A·a) exceeds its room, then the whole
-velocity so no crank rate (J·v) exceeds W. Uniform scaling keeps the
-direction, so a single axis gets the full budget and several share it.
-Taken over faster than W (a planned move cut short: its peak is ~2 W), the
+scaled so no leg's motor acceleration exceeds its room, at the peak of the
+drives' answer to a step to it (Local.peak: the servo's catch-up overshoots
+the steady A·a 1.25–1.41×, coupled through the legs' inertia), then the whole
+velocity so no crank rate (J·v) exceeds W, then the step that made, again
+(capping turns v). Uniform scaling keeps the direction, so a single axis
+gets the full budget and several share it. Not covered: a step on top of
+one still ringing, worst a reversal at full acceleration (a 2·room jump:
+≤ (2κ − 1)/κ = 1.29 room, 1.18 measured on a yaw target flipped mid-way at W 616 RPM),
+paid from the chatter half and TORQUE_SHARE.
+Taken over faster than W (a planned move cut short: its peak is past W), the
 filter first brakes along v until the crank rates are back within W, never
 a jump in speed: as hard as the room left by the extra chatter, (over − 1)·C,
 allows (at least BRAKE_MIN of it), so the brake firms up as it slows.
@@ -27,13 +33,17 @@ MAX_DT = 0.01  # s
 BRAKE_MIN = 0.1  # of the room
 # s of host time between budget evaluations while moving (a dynamics model,
 # ~1 ms): the crank rates overrun W by the change of J in between, measured
-# 2 % at 8 ms on a fast stream at x = ±25 mm
+# 2 % at 8 ms on a fast stream at x = ±25 mm (W 458 RPM; slower W, less)
 REFRESH = 8e-3
 
 
 def _fit(M: np.ndarray, u: np.ndarray, cap, s_max: float = 1.0) -> float:
     """The largest s ≤ s_max with |M·u|_i·s ≤ cap_i for every row i."""
-    d = np.abs(M @ u)
+    return _cap(np.abs(M @ u), cap, s_max)
+
+
+def _cap(d: np.ndarray, cap, s_max: float = 1.0) -> float:
+    """The largest s ≤ s_max with d_i·s ≤ cap_i (d ≥ 0: a need homogeneous in s)."""
     with np.errstate(divide="ignore"):
         return float(min(s_max, np.min(np.where(d > 0, cap / d, np.inf))))
 
@@ -66,17 +76,22 @@ class StreamFilter:
         dt = 0.0 if self.last is None else min(max(0.0, t - self.last), MAX_DT)
         self.last = t if self.last is None else max(self.last, t)  # a clock going back integrates nothing twice
         self._refresh(self.last)
-        J, A, room = self.local.J, self.local.A, self.local.room
+        J, room = self.local.J, self.local.room
         over = 1 / _fit(J, self.v, self.w_cap, np.inf)  # the fastest crank rate, in W
         if over > 1:  # brake: dv = −s·v·dt with A·(s·v) at what the chatter leaves, stopping at W
             left = np.maximum(BRAKE_MIN * room, room - (over - 1) * self.budget.C)
-            s = _fit(A, self.v, left, np.inf)
+            s = _cap(self.local.peak(self.v), left, np.inf)
             self.v *= max(1 - s * dt, 1 / over)
             self.x = self.x + self.v * dt
             return self.x.copy()
         a = self.omega ** 2 * (self.target - self.x) - 2 * self.omega * self.v
-        self.v = self.v + _fit(A, a, room) * a * dt
-        self.v *= _fit(J, self.v, self.w_cap)
+        v = self.v + _cap(self.local.peak(a), room) * a * dt
+        v *= _fit(J, v, self.w_cap)
+        if dt > 0:  # the cap turns v (uniform scaling): the step it makes, rechecked;
+            # a blend of two velocities within W stays within W
+            a = (v - self.v) / dt
+            v = self.v + _cap(self.local.peak(a), room) * a * dt
+        self.v = v
         self.x = self.x + self.v * dt
         return self.x.copy()
 

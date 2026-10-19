@@ -13,7 +13,9 @@ import math
 import numpy as np
 
 from .ik import njit
-from .nbfall import NS, _dot, fall, fall3
+from .nbfall import NS, _dot, fall, fall3, fall_cap
+
+PRUNE = 24  # points: from this many, lowest() caps their fall first and skips the high ones
 
 
 @njit()
@@ -141,17 +143,43 @@ def lowest(V, lo, hi, axis, R, t, rr):
     frame (R, t: the NS states; rr their ratio) -> (their least height along `axis` here,
     its lower bound over the ball to second order). Each point's height
     falls by at most its own fall; the least of (height − that) over the
-    points bounds the least height wherever the lowest point changes."""
+    points bounds the least height wherever the lowest point changes.
+    From PRUNE points on, a cap on every point's fall (nbfall.fall_cap over
+    their box) skips the points whose height less the cap cannot lower that
+    least, the lowest point taken first: the same two values, a 28-state
+    fall for a few points instead of all (a hull's are spread over tens of
+    mm along the axis; the falls are a few)."""
     m, tau, x, g, h = np.empty((NS, 3)), np.empty(NS), np.empty(NS), np.empty(6), np.empty(6)
     for s in range(NS):
         _mtv(R[s], axis, m[s])
         tau[s] = _dot(axis, t[s])
     here, low = math.inf, math.inf
-    for j in range(lo, hi):
+    if hi <= lo:
+        return here, low
+    cap, first = math.inf, lo  # no point skipped
+    if hi - lo >= PRUNE:  # a cap on every point's fall: a point whose height less it cannot lower `low` is skipped
+        b0, b1 = np.empty((2, 3)), np.empty(3)
+        for q in range(3):
+            b0[0, q], b0[1, q] = math.inf, -math.inf
+        for j in range(lo, hi):
+            x0 = V[j, 0] * m[0, 0] + V[j, 1] * m[0, 1] + V[j, 2] * m[0, 2] + tau[0]
+            if x0 < here:
+                here, first = x0, j
+            for q in range(3):
+                b0[0, q], b0[1, q] = min(b0[0, q], V[j, q]), max(b0[1, q], V[j, q])
+        for q in range(3):
+            b1[q] = (b0[0, q] + b0[1, q]) / 2
+        rad = math.sqrt((b0[1, 0] - b0[0, 0]) ** 2 + (b0[1, 1] - b0[0, 1]) ** 2 + (b0[1, 2] - b0[0, 2]) ** 2) / 2
+        cap = fall_cap(m, tau, b1, rad * (1 + 1e-9), rr, x, np.empty(27), np.empty(27), np.empty(5), np.empty(5))
+    for k in range(lo - 1 if cap < math.inf else lo, hi):  # the lowest point first: its bound sets `low`
+        j = first if k < lo else k
+        x0 = V[j, 0] * m[0, 0] + V[j, 1] * m[0, 1] + V[j, 2] * m[0, 2] + tau[0]
+        here = min(here, x0)
+        if x0 - cap >= low:
+            continue
         for s in range(NS):
             x[s] = V[j, 0] * m[s, 0] + V[j, 1] * m[s, 1] + V[j, 2] * m[s, 2] + tau[s]
         a, b = fall(x, g, h, rr)
-        here = min(here, x[0])
         low = min(low, x[0] - a - b)
     return here, low
 

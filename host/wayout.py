@@ -14,7 +14,15 @@ ball too.
   while shallow (space/depth.py: past half a thin part's thickness it falls, and
   faces crossing with no vertex inside read 0), so it does not replace
   SEPARATE: it refuses a press at once where SEPARATE would let ~1 mm of part
-  motion pass.
+  motion pass. Past SEPARATE a pair still on is let on only while it is coming
+  off, measured: never deeper than SHALLOW since the rest (shallower than any
+  thin part's half: there the depth bound is monotone; a part pressed through
+  one reads deeper first, 0.3 in tests/test_safety.py) and each sample at least
+  FALL less deep than the one before, for LEAVE samples at most. The simulated
+  machine sinks into what it rests on (soft contacts and joint limits: felix's
+  deploy rested 0.18 mm into L1's crank yoke, its R1 0.49° past its range) and
+  comes off that at ~0.034 mm a sample; a pair whose depth reads 0 (faces
+  crossing) shows no progress and must be off by SEPARATE.
 - Deficits (mm short of the margin, deg past a range) may not grow: each is held
   against its best so far (a ratchet) with CLOSING for the meshes' noise; a new one
   may appear only within CLOSING (a pair at the margin's edge), and that spends it:
@@ -31,7 +39,10 @@ WAY_STEP = (0.15, 0.15)  # mm, deg: the most any coordinate moves between two sa
 CLOSING = (0.01, 0.002)  # mm of clearance, deg of joint: more than this is closing in (the meshes' noise)
 TOUCH = 1e-3  # mm: a pair this close touches
 HOLD = CLOSING[0]  # mm: a pair the start rests on, until it is farther than this (hysteresis over TOUCH)
-SEPARATE = 2  # samples (each moves parts up to ~0.5 mm): what it rests on must be off by then
+SEPARATE = 2  # samples (each moves parts up to ~0.5 mm): what it rests on must be off by then, unless
+FALL = 0.01  # mm a sample: ...it comes off at least this much each sample (measured progress)
+SHALLOW = 0.25  # mm in at most, ever, while it does (the depth is a monotone lower bound only while shallow)
+LEAVE = 40  # samples: and is off by then
 
 
 def part(name: str) -> str:
@@ -70,6 +81,8 @@ class Exit:
 
     def __init__(self, margin: float):
         self.margin, self.best, self.held, self.k = margin, None, None, 0
+        self.last: dict = {}  # each held pair's clearance at the last sample
+        self.deepest: dict = {}  # and its least
 
     def feed(self, report: dict) -> str | None:
         """The next sample's `report`; why it is not leaving, or None."""
@@ -84,8 +97,13 @@ class Exit:
         if why:
             return why
         if self.held and self.k >= SEPARATE:
-            a, b = sorted(self.held)[0]
-            return f"{part(a)} × {part(b)} does not come off in {SEPARATE} samples"
+            slow = sorted(k for k in self.held
+                          if self.k >= LEAVE or self.deepest[k] < -SHALLOW or d[k] - self.last[k] < FALL)
+            if slow:
+                a, b = slow[0]
+                return f"{part(a)} × {part(b)} does not come off in {SEPARATE} samples (nor {FALL} mm less deep each)"
+        self.last = {k: d[k] for k in self.held}
+        self.deepest = {k: min(d[k], self.deepest.get(k, d[k])) for k in self.held}
         self.k += 1
         if self.best is None:
             self.best = now

@@ -1,10 +1,10 @@
-"""space/limits.py is web/collide/limits.js + design/limits.mjs: the same
-signatures, the same swept ranges and culprits, the same violations; the
-JSON it writes is the JS's character for character."""
+"""space/limits.py is what web/collide/limits.js + design/limits.mjs were: the
+same signatures, the same swept ranges and culprits, the same violations as
+the JS answered (frozen: tests/jsfixture.py); the JSON it writes is
+JSON.stringify's character for character."""
 
 import json
 import subprocess
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -14,8 +14,7 @@ from space.jsjson import fixed, pretty, stringify
 from space.limits import Limits, leg_signature, partner_signature, sweep_limits, sweep_partners
 from space.platform import Platform
 from space.scene import ASSETS, load_scene
-
-ROOT = Path(__file__).resolve().parent.parent
+from tests import jsfixture
 
 
 @pytest.fixture(scope="module")
@@ -62,24 +61,27 @@ def test_partners_at_another_margin_sweep_as_the_js_does(setup):
     are already too close at zero, so the march's bisection runs only in the
     joint sweeps (the same march)."""
     scene, C, _ = setup
-    js = subprocess.run(["node", "tests/js_ref.mjs", "partners", "1.8", "1"], cwd=ROOT, check=True,
-                        capture_output=True, text=True).stdout
-    _rows(sweep_partners(C, Platform(scene.rig), 1.8, which=lambda l, j: l == 1)[1], json.loads(js)[0])
+    want = jsfixture.load("limits_partners", "meshes", "catalog", "rig", margin=1.8, leg=1)
+    _rows(sweep_partners(C, Platform(scene.rig), 1.8, which=lambda l, j: l == 1)[1], want)
     with pytest.raises(RuntimeError, match="closer than 2.0 mm at zero"):
         sweep_partners(C, Platform(scene.rig), 2.0, which=lambda l, j: l == 1)
+
+
+def violation_cases():
+    """(q, slack) cases and their JSON (as the JS was asked)."""
+    rng = np.random.default_rng(4)
+    cases = [(rng.normal(0, s, (6, 6)), sl) for s in (0.3, 0.8, 1.5, 3.0) for sl in (None, 0.05)]
+    return cases, [json.dumps({"q": q.tolist(), "slack": None if sl is None else np.full((6, 6), sl).tolist()})
+                   for q, sl in cases]
 
 
 def test_violations_are_the_js_ones(setup):
     scene, _, data = setup
     L = Limits(data, scene.rig, scene.catalog)
-    rng = np.random.default_rng(4)
-    cases = [(rng.normal(0, s, (6, 6)), sl) for s in (0.3, 0.8, 1.5, 3.0) for sl in (None, 0.05)]
-    args = [json.dumps({"q": q.tolist(), "slack": None if sl is None else np.full((6, 6), sl).tolist()})
-            for q, sl in cases]
-    out = subprocess.run(["node", "tests/js_ref.mjs", "viol", *args], cwd=ROOT,
-                         check=True, capture_output=True, text=True).stdout
+    cases, args = violation_cases()
+    out = jsfixture.load("limits_violations", "rig", "catalog", "joint_limits", cases=args)
     keys, seen = ("kind", "leg", "joint", "a", "b"), 0
-    for (q, sl), want in zip(cases, json.loads(out)):
+    for (q, sl), want in zip(cases, out, strict=True):
         got = L.violations(q, slack=None if sl is None else np.full((6, 6), sl))
         assert len(got) == len(want)
         seen += len(got)

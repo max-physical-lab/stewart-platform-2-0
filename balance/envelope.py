@@ -5,7 +5,7 @@ Balance (host/modes.py) tilts the plate about the ball's pivot c
 pose's origin: its pose is home + [c − R·c, roll, pitch, 0], R =
 Ry(pitch)·Rx(roll), and its cap bounds the plate normal's tilt θ from
 vertical in any direction (`tilt_for`). So it is not home's tilt cone
-(web/motion/home.js, (roll, pitch) about the pose's origin): the pivot adds
+(space/home.py, (roll, pitch) about the pose's origin): the pivot adds
 (I − R)·c, 15–16 mm at 12°.
 
 Per ball, DIRECTIONS azimuths `push` (the direction the tilt pushes the ball,

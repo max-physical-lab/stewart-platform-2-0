@@ -48,6 +48,8 @@ REACH = 3.0  # mm: a distance query looks this far past the need, so a pair well
 class Probe:
     def __init__(self, collider):
         C = self.C = collider
+        if getattr(C, "_moved", False):  # its bounds (drift.py, bolted_hit) take a part's slot transform as its mesh's
+            raise ValueError("Probe: a collider with rest transforms (a design variant) is not supported; use check()")
         self.drift = Drift(C)
         n = len(C.pairs)  # per pair, remembered: d (or a lower bound on it), an axis fixed in i's CAD
         self.seen_d = np.full(n, np.nan)  # frame (nan: none), k's placement in i's frame then
@@ -55,7 +57,7 @@ class Probe:
         self.seen_R, self.seen_t = np.zeros((n, 3, 3)), np.zeros((n, 3))
         self.culprit = -1  # the pair that hit last: tried first (a bisection keeps hitting it)
         self._bolted = {}
-        self._meshed, self._base = {}, {}  # fast: the pairs the meshes decide (per tables' use), bases per margin
+        self._meshed, self._base = {}, {}  # the pairs the meshes decide (per tables' use), bases per margin
         self._out = np.empty(n, np.int64)  # fast: the broad phase's pairs
         self.c_whole, self.r_whole = self.drift.c_whole, self.drift.r_whole
         self.tables = Tables.load(C)  # the two-joint clearance tables (space/clearance.py), a fast certificate
@@ -162,13 +164,12 @@ class Probe:
         else:
             D = None
         R, t = C.placed(state)
-        tabled = (C.joint >= 0) | (C.partner & partners) if limits is not None else np.zeros(len(C.pairs), bool)
+        among = self._among((limits is not None, partners))
         if fast:  # the same broad phase compiled, its pair list kept (space/nbprobe.py)
-            among = self._among(partners, tabled)
             n = boxed(np.ascontiguousarray(R), np.ascontiguousarray(t), C.corners, margin / 2 + D.pad, C.I, C.K,
                       among, self._out)
             return self._bounded(self._out[:n], margin, D, state.leg_q, err["dq"])
-        cand = C.candidates(R, t, margin, pad=D.pad if D else None, among=np.flatnonzero(~C.mount & ~tabled))
+        cand = C.candidates(R, t, margin, pad=D.pad if D else None, among=among)
         order = cand  # pair order: the stop reported
         tf = C._transforms(R, t, cand)
         if D is not None:  # the cheapest certificate, for every pair at once: clear by its memory
@@ -198,11 +199,14 @@ class Probe:
                     return found
         return None
 
-    def _among(self, partners, tabled):
-        """The pairs the meshes decide (not bolted, not tabled), kept per tables' use."""
-        if partners not in self._meshed:
-            self._meshed[partners] = np.flatnonzero(~self.C.mount & ~tabled).astype(np.int64)
-        return self._meshed[partners]
+    def _among(self, key):
+        """The pairs the meshes decide (not bolted, not tabled), kept per tables' use: `key` =
+        (limits given, partners tabled)."""
+        if key not in self._meshed:
+            C = self.C
+            tabled = (C.joint >= 0) | (C.partner & key[1]) if key[0] else np.zeros(len(C.pairs), bool)
+            self._meshed[key] = np.flatnonzero(~C.mount & ~tabled).astype(np.int64)
+        return self._meshed[key]
 
     def _first(self, order, margin, D, q, dq) -> int:
         """Index into order of the first pair no fast certificate clears at its base, or -1."""

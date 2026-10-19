@@ -25,7 +25,8 @@
   reconnect to a new session;
 - /api/: the pages' geometry questions (host/inspect.py: the collision
   report, a joint turned alone, the heat field), answered by space/; the
-  agent page's simulated runs (host/simulate.py: a script on the plant);
+  joints at a pose (host/place.py: the pages run no IK, they draw from
+  joints); the agent page's simulated runs (host/simulate.py: a script on the plant);
 - /runs/: the recorded runs (host/record.py writes design/out/runs/<name>.json
   and their list, index.json).
 """
@@ -41,14 +42,14 @@ from urllib.parse import urlsplit
 
 from aiohttp import WSCloseCode, WSMsgType, web
 
-from . import gzipped, inspect, qos, simulate, snapshot
+from . import gzipped, inspect, place, qos, report, simulate, snapshot
 from .live import Live
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 RUNS = ROOT / "design" / "out" / "runs"
 LOCAL = {"127.0.0.1", "localhost", "::1"}  # names this computer's pages reach the server by
-BACKLOG = 4096  # bytes queued to a page (~3 frames) past which it skips frames
+BACKLOG = 6144  # bytes queued to a page past which it skips frames: ~7 deflated Balance frames (docs/architecture.md)
 
 
 @web.middleware
@@ -141,9 +142,8 @@ class Session:
     def _build(self, emit) -> Live:
         """The session: as it was kept (host/snapshot.py), else cold. Ways out off its thread (host/certify.py)."""
         rig = json.loads((WEB / "assets" / "rig.json").read_text())
-        if self.keep is not None:
-            snapshot.signature()  # hashed now, at start (~0.5 s), not when the session first parks
-        h = snapshot.head(self.keep) if self.keep is not None else None
+        report.warm(rig)  # the frames' IK kernels load here, off the session thread
+        live, h = None, snapshot.head(self.keep) if self.keep is not None else None
         if h is not None:
             try:
                 live = Live(rig, emit, ball=h["ball"], powered=h["on"], background=True)
@@ -156,6 +156,9 @@ class Session:
                 return live
             except Exception as e:  # noqa: BLE001 — not restorable: cold, as before
                 print(f"live snapshot not restored ({type(e).__name__}: {e}): cold boot", flush=True)
+                snapshot.discard(self.keep)
+                if live is not None:
+                    live.stop()  # its motion space's sessions (no thread yet)
         live = Live(rig, emit, background=True)
         live.keep = self.keep
         return live
@@ -183,10 +186,10 @@ class Session:
         async with self.lock:  # after a prewarm still building
             if self.live is not None:
                 live, self.live = self.live, None
-                alive = live.thread.is_alive()
                 await _stopped(live)
-                if self.keep is not None and alive:  # stopped between chunks: kept
-                    await asyncio.shield(asyncio.get_running_loop().run_in_executor(None, snapshot.save, live, self.keep))
+                if self.keep is not None:  # stopped between chunks: kept, unless it had died
+                    keep = (lambda: snapshot.discard(self.keep)) if live.fatal else (lambda: snapshot.keep(live, self.keep))
+                    await asyncio.shield(asyncio.get_running_loop().run_in_executor(None, keep))
 
 
 async def _stopped(live: Live) -> None:
@@ -272,6 +275,7 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
     app.on_cleanup.append(lambda a: a[SESSION].shutdown())
     app.router.add_get("/ws", socket)
     inspect.add_routes(app, _local)  # /api/: the pages' geometry questions (host/inspect.py)
+    place.add_routes(app, _local)  # /api/place: the joints at a pose (host/place.py: the pages run no IK)
     simulate.add_routes(app, _local)  # /api/simulate: the agent page's runs (host/simulate.py)
     RUNS.mkdir(parents=True, exist_ok=True)
     app.router.add_static("/runs/", RUNS)

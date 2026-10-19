@@ -35,12 +35,13 @@ from balance.control import Balancer, ControlSpec, pivot
 from balance.plant import Plant
 from balance.scenarios import lag
 from balance.sensor import Sensor
+from space.scene import stamp
 
 from .host import Hold, Host
 from .machine import SimMachine, calibrate, machine_clocks
 from .modes import Balance
 from .motion import Motion
-from .plan import RPM_MAX, plan_move
+from .plan import RPM_MAX, plan_path
 from . import certify, clock, commands, report, world
 from .gate import Gate, admit
 from .runner import Runner
@@ -64,20 +65,23 @@ class Live:
                  background: bool = False):
         """`seed`: the machine (its magnets, clocks), its USB link and the world's hand, drawn from it;
         `background`: ways out certified off the session thread (host/certify.py)."""
-        self.rig, self._out, self.ball = rig, emit, ball
+        self.rig, self._out, self.ball = rig, emit, ball  # rig: the server's read (host/snapshot.py's); the machine plans on its plant's own
         self.inbox: queue.Queue = queue.Queue()
         self.k = 1.0
         self.cost = None  # this computer's wall s per simulated s of advancing (host/clock.py chunk), kept
         self.gate = Gate()  # shut while no page watches (host/server.py) or the user paused: the thread parks
         self.still: dict | None = None  # the frame the session parked on, paused (host/clock.py): a page joining sees it
         self.keep = None  # where it is kept across a server restart (host/snapshot.py; the server's), or not
+        self.fatal = False  # died (host/clock.py): nothing of it is kept
+        self.taken = 0  # commands taken while paused
         self.rng = np.random.default_rng(seed)
         self.motion: Motion | None = None
         self.safety: Safety | None = None  # the motion space (twin/space.py, in this process): built once
-        self.lags, self.landed = {}, {}  # per ball: the fitted lag; the state an unpowered machine falls to
+        self.built = None  # the build products (space/scene.py stamp) the kept models below are of
+        self.landed = {}  # per ball: the state an unpowered machine falls to
         self.abs0 = self.rng.uniform(0, 2 * np.pi, 6)  # the machine's: each drive's magnet at pose 0 (0x35)
         self.cal = None  # its factory calibration: measured on its first cold build, kept (host/machine.py calibrate)
-        self.certifier = certify.Certifier(background)
+        self.certifier = certify.Certifier(background, self.gate)
         self.later: deque = deque()  # commands waiting for a way out being certified (host/certify.py)
         self._stop = threading.Event()
         self.thread = threading.Thread(target=clock.run, args=(self,), name="live", daemon=True)
@@ -107,6 +111,9 @@ class Live:
         while paused only some are taken (host/gate.py admit)."""
         if admit(self, msg, page):
             self.inbox.put((page, msg))
+            if self.gate.paused:
+                self.taken += 1  # what is kept is no longer it (host/snapshot.py keep)
+                self.gate.poke()  # the parked thread applies it now, and keeps it (host/clock.py park)
 
     def emit(self, msg: dict) -> None:
         if not self._stop.is_set():  # a stopped session says nothing more
@@ -123,32 +130,37 @@ class Live:
             raise ValueError(f"ball {ball!r}: one of {list(BALLS)}")
         self.certifier.cancel("the machine was rebuilt")  # a restart (host/clock.py): its way out is moot
         clocks, tim = machine_clocks(self.rng)  # each drive's and the G474's own
+        built = stamp()  # before the plant reads stewart.xml: a build that lands meanwhile is the next one's
+        same = built == self.built  # else a rebuilt machine: its fall, calibration and motion models anew
+        landed, cal, motion = (self.landed, self.cal, self.motion) if same else ({}, None, None)
         if powered:
             p = Plant(ball, clocks=clocks, abs0=self.abs0)
             machine = SimMachine(p, speed=RPM_MAX, tim=tim)
         else:  # the factory calibration knows the landing pose (controller-g474.md §6 step 3)
             p = Plant(ball, clocks=clocks, powered=False, abs0=self.abs0)
-            at_zero = calibrate(p, np.zeros(p.n)) if self.cal is None else None  # the factory's 0x35 at pose 0
-            if ball in self.landed:  # the same fall again: where it ended (deterministic)
-                p.restore(*self.landed[ball])
+            at_zero = calibrate(p, np.zeros(p.n)) if cal is None else None  # the factory's 0x35 at pose 0
+            if ball in landed:  # the same fall again: where it ended (deterministic)
+                p.restore(*landed[ball])
             else:
                 p.advance(LANDING)
-                self.landed[ball] = p.snapshot()
+                landed = {**landed, ball: p.snapshot()}
             if at_zero is not None:  # the factory: this machine's first fall, read off its encoders, kept
-                self.cal = replace(at_zero, land=p.cranks()[0] - p.q0)
-            machine = SimMachine(p, speed=RPM_MAX, cal=self.cal, tim=tim)
+                cal = replace(at_zero, land=p.cranks()[0] - p.q0)
+            machine = SimMachine(p, speed=RPM_MAX, cal=cal, tim=tim)
         host = Host(p.rig, RATE)
         sensor = Sensor(p)
         link = Link(np.random.default_rng(self.rng.integers(2**63)), (tim[0], p.t + tim[1]), machine.status())
         runner = Runner(host, machine, sensor, link=link)  # the PC's tick and USB as on the real machine
-        motion = self.motion or Motion(self.rig, RATE)  # its models take a second: kept
+        motion = motion or Motion(p.rig, RATE)  # its models take a second: kept while the build is
+        tau = lag(ball)  # fitted once per ball and build (~1 s; balance/scenarios.py)
         if self.safety is None or self.safety.space.srv.signature != p.signature:  # npm run space since: anew
             old, self.safety = self.safety, Safety(p.signature, background=self.certifier.background)  # refuses a plant built for another space
             if old is not None:  # only once the new one stands (a failure keeps the old session whole)
                 old.close()
-        tau = self.lags[ball] = self.lags.get(ball) or lag(ball)  # fitted once per ball (~1 s)
+        self.certifier.prepare(p.signature)  # its worker builds meanwhile (host/certify.py)
         self.ball, self.plant, self.host, self.sensor, self.runner, self.motion, self.lag = (
             ball, p, host, sensor, runner, motion, tau)
+        self.built, self.landed, self.cal = built, landed, cal
         self.spec = replace(SPEC, tilt_max=min(SPEC.tilt_max, p.tilt_cap))  # the cap certified at home
         motion.plan = None
         motion.filter.reset(np.zeros(6))
@@ -182,23 +194,25 @@ class Live:
             except ValueError:  # motion's plan and filter advance only while it is the host's mode
                 if h.mode is self.motion and (self.motion.plan is not None or self.motion.filter.moving()):
                     raise ValueError("still moving outside the motion space: Stream once it has settled") from None
-                self._certified(page, "mode", {"mode": mode}, p.home, lambda: self._enter(mode, way_in=True))
+                self._certified(page, "mode", {"mode": mode}, p.home, lambda pts: self._enter(mode, pts, way_in=True))
                 return
         if mode == "balance":  # it balances about home: the way there certified like a move
-            self._certified(page, "mode", {"mode": mode}, p.home, lambda: self._enter(mode))
+            self._certified(page, "mode", {"mode": mode}, p.home, lambda pts: self._enter(mode, pts))
             return
         self._enter(mode)
 
-    def _enter(self, mode: str, way_in: bool = False) -> None:
-        """The host in `mode`, its way there certified; `way_in`: a stream from outside
-        the space, the way out to home first (its targets held until it is in: _power)."""
+    def _enter(self, mode: str, points=None, way_in: bool = False) -> None:
+        """The host in `mode`, its way there certified (`points`: home's, a way out's
+        waypoints between); `way_in`: a stream from outside the space, the way out to
+        home first (its targets held until it is in: _power)."""
         h, p = self.host, self.plant
-        entry = plan_move(self.motion.planner, RATE, h.setpoint, p.home, 0.5) if way_in else None  # before any change
+        home = [h.setpoint, *(points[1:] if points is not None else [p.home])]
+        entry = plan_path(self.motion.planner, RATE, home, 0.5) if way_in else None  # before any change
         if mode in ("stream", "move"):
             new = self.motion
         elif mode == "balance":
             policy = Balancer(p.ball.k, pivot(p), self.spec)
-            there = plan_move(self.motion.planner, RATE, h.setpoint, p.home, 0.5), self.runner.next
+            there = plan_path(self.motion.planner, RATE, home, 0.5), self.runner.next
             new = Balance(policy, p.ball.k, p.ball.radius * 1e3, self.sensor.cam, lag=self.lag, log=False,
                           base=p.home, approach=there)
         else:
@@ -223,16 +237,13 @@ class Live:
 
     def _certified(self, page, re: str, about: dict, target, then) -> None:
         """The straight move from the host's setpoint to `target` certified (host/safety.py),
-        then `then()`. With a background certifier, a way out (the host resting outside the
-        space, holding still) is walked off this thread, `then` once it is in (host/certify.py)."""
+        then `then(waypoints)`. With a background certifier, a way out (the host resting outside
+        the space, holding still) is walked in the worker process, `then` once it is in (host/certify.py)."""
         start = self.host.setpoint.copy()
-        def walk(cancelled):
-            self.safety.move(start, target, cancelled)
-        if self.certifier.background and not (self._still() and self.safety.outside(start)):
-            walk(lambda: False)  # inside the space, or moving (a balance, a script): from this instant, as before
-            then()
+        if self.certifier.background and self._still() and self.safety.outside(start):
+            self.certifier.run(self, page, re, about, start, target, then)  # a way out: on the worker
             return
-        self.certifier.run(self, page, re, about, walk, then)
+        then(self.safety.move(start, target))  # inside the space, or moving (a balance, a script): from this instant
 
     def _sim(self, msg: dict) -> None:
         p, act = self.plant, msg["action"]

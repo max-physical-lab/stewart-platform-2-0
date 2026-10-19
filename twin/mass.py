@@ -1,8 +1,8 @@
 """Mass properties: OCCT volume integrals per solid × a density by material.
 
-Materials come from the catalog finish via web/sim/materials.json, the
-file the JS sim (web/sim/params.js) reads too: both physics models weigh the
-same machine. Only moving parts are weighed (the frame is the world); drive
+Densities come from the catalog finish via twin/materials.py (the one reader
+of twin/materials.json), which mech/model.py's rigid model weighs with too:
+both physics models weigh the same machine. Only moving parts are weighed (the frame is the world); drive
 parts (motor, gearbox) have no density there and fail loudly. Every density is
 ASSUMED until parts are weighed (see the file's doc). The 608 bearings are
 added by twin/bearings.py; not in the CAD at all: bolts through the mounts, wiring.
@@ -12,25 +12,12 @@ Units in: mm (CAD). Units out: kg, m, kg·m² (MJCF).
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 import numpy as np
 from OCP.BRepGProp import BRepGProp
 from OCP.GProp import GProp_GProps
 
-MATERIALS = json.loads((Path(__file__).resolve().parent.parent / "web" / "sim" / "materials.json").read_text())
-DENSITY = {"matte": MATERIALS["print"]["density"] * MATERIALS["print"]["fill"],  # g/cm³ by finish
-           **MATERIALS["density"]}
 G_CM3_TO_KG_MM3 = 1e-6
 MM = 1e-3
-
-
-def density(finish: str) -> float:
-    """g/cm³ of a part by its catalog finish."""
-    if finish not in DENSITY:
-        raise ValueError(f"no density for finish {finish!r}")
-    return DENSITY[finish]
 
 
 def solid_props(shape) -> tuple[float, np.ndarray, np.ndarray]:

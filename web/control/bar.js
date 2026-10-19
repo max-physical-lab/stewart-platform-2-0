@@ -50,6 +50,7 @@ export function makeBar({ modes, onMode, onGhost, onRate, feed, onReset, show, p
   // ---- MODE ----
   const pills = new Map();
   const mode = sec(el('b', {}, 'MODE'));
+  mode.classList.add('mode');
   let group = null;
   for (const [id, label, title, g] of modes) {
     if (group && g !== group) mode.append(el('span', { class: 'tick', title: `${group} | ${g}` }));
@@ -111,8 +112,6 @@ export function makeBar({ modes, onMode, onGhost, onRate, feed, onReset, show, p
     sec(el('h1', {}, 'Stewart 2.0')), sim, mode, sec(el('b', {}, 'VIEW'), ghost, showBtn, theme), win,
     sec(Object.assign(opt('Reset layout', 'put every panel back where it started', onReset), { className: 'opt reset' }), help));
   document.body.append(root, pop, helpPop);
-  // a phone stacks the windows under the bar (look/desk.css --bar-h): however many rows it takes
-  new ResizeObserver(() => doc.style.setProperty('--bar-h', `${root.offsetHeight + 20}px`)).observe(root);
 
   return {
     root,
