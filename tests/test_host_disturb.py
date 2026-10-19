@@ -96,6 +96,13 @@ def test_a_weight_is_carried_and_taken_off(live):
         if (d := _frame(live, 0.1))["events"][-1]["metrics"]["done"]:
             break
     assert d["events"][-1]["metrics"]["survived"] and abs(p.pose()[2] - z0) < 0.01
+    live._apply({"type": "sim", "action": "disturb", "kind": "weight", "mass": 0.3, "at": [40, -10]})
+    _frame(live, 1.0)
+    live._apply({"type": "sim", "action": "disturb", "kind": "weight", "mass": 6.0, "at": [-40, 10]})  # replaced
+    d = _frame(live, 1.0)
+    first, second = d["events"][-2]["metrics"], d["events"][-1]["metrics"]
+    assert first["done"] and first["survived"] and second["peakMm"] > first["peakMm"]  # the 6 kg's sag is not the first's
+    live._apply({"type": "sim", "action": "undisturb"})
 
 
 def test_the_motion_space_a_response_is_judged_in_has_the_meshes():

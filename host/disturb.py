@@ -83,6 +83,8 @@ class Disturber:
             col = {"force": 0, "torque": 3, "base": 6}[ev["on"]]
             rows[:, col:col + 3] = ev["size"] * s[:, None] * vec
             at = ev.get("at") or [0.0, 0.0]
+            if all(p.ext.X[:, 0]):
+                raise Refused(f"{len(p.ext.X)} disturbances already act: stop one first")
             ev["slot"] = p.ext.start(p.s, rows, k, (at[0] * 1e-3, at[1] * 1e-3, p.plate_top * 1e-3),
                                      "plate" if ev["on"] == "torque" else "world", base=ev["on"] == "base")
             ev["T"], t1 = T, p.t + T
@@ -104,10 +106,10 @@ class Disturber:
             p.ext.weight(p.m, ev["mass"], (at[0] * 1e-3, at[1] * 1e-3))  # raises before anything changed
         except ValueError as e:
             raise Refused(str(e)) from None
-        for e in self.events:  # one weight: it replaces the last
+        for e in self.events:  # one weight: it replaces the last (its response ends as it stood: the new one's sag is not its)
             if e["kind"] == "weight" and e["off"] is None:
                 e["off"] = p.t
-                e["response"].end_at(p.t)
+                e["response"].close()
         if ev["mass"] > 0:  # the frame's, in mm
             pk = p.ext.puck
             ev["puck"] = {"mass": pk["mass"], "xy": [1e3 * x for x in pk["xy"]], "radius": 1e3 * pk["radius"],
@@ -163,6 +165,8 @@ class Disturber:
         p = self.plant
         if live.plant is not p:  # rebuilt meanwhile
             return
+        if self.space is None:
+            of(live)  # restored from a snapshot (the Space is not kept): checked again
         st = live.runner.machine.status()
         pose = p.pose()
         self.sample(p.t, pose - live.host.setpoint, float(p.load.max()), st.fault,
@@ -188,7 +192,7 @@ class Disturber:
 
 def _now(p, e: dict) -> float | None:
     """The event's load this step, signed along its own direction (dir, axis): N, N·m or m/s²."""
-    row = None if e["kind"] == "weight" else p.ext.row(e["slot"], p.s)
+    row = None if e["kind"] == "weight" else p.ext.row(e["slot"], p.s - 1)  # the step just applied (s: the next)
     if row is None:
         return None
     col, v = {"force": (0, e.get("dir")), "torque": (3, e.get("axis")), "base": (6, e.get("dir"))}[e["on"]]

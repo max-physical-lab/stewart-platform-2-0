@@ -245,3 +245,13 @@
 | 267 | ![](267-hostik-replay-joints.jpg) | 回放頁 golf-flick t 1.227 s（tilt 6.7°）：機台由錄製的 `joints`、ghost 由 `setpoint_joints`（主機沿整段 run 追蹤分支解、時間上 unwrap）內插畫出；新錄製檔 143 → 566 kB |
 | 268 | ![](268-hostik-ghost-preview-yaw25.jpg) | 控制頁 Move，yaw 滑桿以 16 ms 一步拖到 25°：ghost（Target 預覽）仍用頁面自己的 closed-form IK 即時跟手——同一拖曳問 felix 主機（WiFi）p50 26–43 ms、p90 71–139 ms、尖峰 1.3–3.9 s（`web/control/ghostlat.js`），超過 50 ms 門檻，所以這是瀏覽器裡唯一保留的 IK（`tests/test_ik_parity.py` 釘到 space/ik.py，1e-9 rad） |
 | 269 | ![](269-hostik-move-arrived-joints.jpg) | Go 之後 arrived（T 420 ms）：實體機台（MuJoCo 關節）與 ghost（頁面 IK）在 yaw 25° 重合，兩條路徑畫出同一台機器 |
+| 270 | ![](270-disturb-push-arrow.jpg) | 控制頁 Disturb 窗（Balance）：Hand push 20 N 沿 +x 作用在板中心，紅箭頭頭在板面、長度依主機回報的力；平台照樣 BALANCED，回應 peak 0.71 mm、驅動 65 % |
+| 271 | ![](271-disturb-slingshot-preview.jpg) | 彈弓：Aim 開著時在板上按下、往後拉，預覽箭頭從放開處指向按下點，提示「0.19 N·s」＝拉距對滑桿上限的線性比例；拉的時候視角不旋轉 |
+| 272 | ![](272-disturb-slingshot-tap.jpg) | 放開即送出 Hammer tap 0.19 N·s（at 68, 6 mm，方向取拉的反向）：回應 ✓、peak 0.45 mm、球沒動；敲擊的圓環只閃 450 ms，截圖時延下拍不到 |
+| 273 | ![](273-disturb-bug-weight-at-center.jpg) | Bug：0.4 kg 配重點在 (−22, −52) mm，畫面上卻畫在板中心、把球包在裡面——frame 的 `weight.xy` 是公尺、頁面當 mm 讀；改成主機一律送 mm |
+| 274 | ![](274-disturb-weight-fixed.jpg) | 修好：0.5 kg 鋼塊（r 21.6 mm、h = 2r）立在 (80, 0) mm。機台斷電後重新 Enable 在 z −50 撐住，回應判「left the space」——inSpace 改成含網格間隙的動作空間後正確（原本只查運動學，實體 plant 幾乎永遠過） |
+| 275 | ![](275-disturb-twist-arc.jpg) | Twist：繞 yaw 的 1.5 N·m、1 Hz 正弦力偶，畫成紫色弧與箭頭，方向跟著力矩當下的正負號翻轉；平衡不受影響（peak 0.58 mm） |
+| 276 | ![](276-disturb-table-shake.jpg) | Table shake 6 m/s²、3 Hz（以重力 g − a(t) 施加）：板下藍箭頭是底座加速度；平衡器追球、球擺 ±14 mm，驅動飽和 100 %，最後仍判 ✓ |
+| 277 | ![](277-disturb-card-charts.jpg) | 卡片最大尺寸：Wind 0.5 N rms 時，力（紅）與平台偏差（藍）的時間圖並列，下方是回應清單；這台 session 冷開機、斷電躺在 z −50，所以判 left the space |
+| 278 | ![](278-disturb-phone-sheet.jpg) | 手機（390×844）：Disturb 窗原本不在 bottom sheet 的 Control／Monitor 任一組（`phone.js` GROUPS 漏列），補進 Control；view 裡看得到 wind 箭頭 |
+| 279 | ![](279-disturb-unpowered-push.jpg) | felix 上冷開機、還沒上電的 session 推 20 N：機台沒出力，整個被推倒（x 120 mm、pitch 10°）——外力不看電源，世界照樣作用 |

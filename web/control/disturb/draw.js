@@ -59,9 +59,9 @@ export function makeLoads(v, rig) {
   const onPlate = (p) => new THREE.Vector3(...p).applyEuler(euler())
     .add(new THREE.Vector3(center[0] + pose[0], center[1] + pose[1], center[2] + pose[2]));
   const onTop = (xy) => onPlate([xy[0], xy[1], top]);
-  function put(a, at, dir, len) { // the head at `at`, pointing along dir
+  function put(a, at, dir, len, pull = false) { // the head at `at` along dir (pull: the tail there, away from it)
     const d = new THREE.Vector3(...dir).normalize();
-    a.position.copy(at).addScaledVector(d, -len);
+    a.position.copy(at).addScaledVector(d, pull ? 0 : -len);
     a.setDirection(d);
     a.setLength(len, Math.min(16, 0.35 * len), Math.min(9, 0.2 * len));
     a.visible = true;
@@ -100,7 +100,7 @@ export function makeLoads(v, rig) {
         if (!e.live || e.now == null) continue;
         const sign = e.now < 0 ? -1 : 1, x = Math.abs(e.now); // its own load now, along its direction (host/disturb.py)
         if (e.on === 'force' && i < forces.length) {
-          put(forces[i++], onTop(e.at), e.dir.map((c) => sign * c), arrowLength(x, TOPS.force));
+          put(forces[i++], onTop(e.at), e.dir.map((c) => sign * c), arrowLength(x, TOPS.force), sign < 0); // a pull: from the point
         } else if (e.on === 'base') {
           put(base, new THREE.Vector3(center[0], center[1], 0), e.dir.map((c) => sign * c), arrowLength(x, TOPS.base));
         } else if (e.on === 'torque') {

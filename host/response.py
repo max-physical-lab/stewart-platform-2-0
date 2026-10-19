@@ -31,7 +31,7 @@ import math
 import numpy as np
 
 BAND = (0.1, 0.05)  # mm, deg
-HOLD_S, TIMEOUT_S, CHECK_S = 0.5, 6.0, 0.1
+HOLD_S, TIMEOUT_S, CHECK_S = 0.5, 6.0, 1.0  # CHECK_S: the meshes cost ~25 ms a check (on the sim's thread)
 
 
 def size(dev) -> tuple[float, float]:
@@ -56,6 +56,11 @@ class Response:
     def end_at(self, t: float) -> None:
         """The load comes off at t (an open-ended one: lifted): settled from there, open again."""
         self.t1, self.done, self.out_t = t, False, max(self.out_t, t)
+
+    def close(self) -> None:
+        """Ended where it stands (a weight replaced by another: what follows is the other's)."""
+        if not self.done:
+            self.done = True
 
     @property
     def end(self) -> float:

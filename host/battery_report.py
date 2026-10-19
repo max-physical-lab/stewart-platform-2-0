@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import numpy as np
 
-FREQS = (0.7, 1, 2, 5, 10, 20, 25)
+FREQS = (0.8, 1, 2, 5, 10, 20)  # inside the bands (host/frf.py: 0.5–30 Hz less the fades)
 
 
 def _g(x, n=3) -> str:
