@@ -19,6 +19,8 @@ from host.machine import READ_HZ, SimMachine, machine_clocks
 from host.runner import Runner
 from host.usb import Link
 
+pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
+
 
 def test_the_playout_interpolates_the_hosts_frames_on_its_own_clock():
     play, f = Playout(), lambda h: np.array([0.3 * h * h - 2 * h + 1.0])

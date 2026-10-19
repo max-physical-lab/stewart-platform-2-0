@@ -19,6 +19,8 @@ from balance.plant import Plant
 from balance.stepper import Stepper
 from space.trajectory import place
 
+pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
+
 
 @pytest.mark.parametrize("dofs", [4, None])
 def test_no_geom_moves_farther_than_its_bound(dofs):

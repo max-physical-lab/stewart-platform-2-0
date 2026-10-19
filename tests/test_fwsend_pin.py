@@ -28,6 +28,7 @@ from host.usb import Link
 # class (c): the digest of the trace is this platform's golden (tests/goldens/<key>/, tests/goldens.py: a platform
 # without one fails, "record with --force-regen"); the numba plant and the Python one agree in-process (class b).
 # Re-pin for a change of what the delivery sends: --force-regen on each platform (and rerun host.delivery).
+pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
 
 MACHINES = {"live": {}, "busy": {"pattern": 10}}
 AIMS = {"live": fwslots.AIM, "busy": 0.35}

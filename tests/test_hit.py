@@ -16,6 +16,8 @@ from balance.plant import Plant
 from catching.flight import fly
 from host import world
 
+pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
+
 
 def _bits(a, b) -> bool:
     return np.array_equal(np.asarray(a).view(np.int64), np.asarray(b).view(np.int64))

@@ -1,0 +1,20 @@
+"""The arrays of the G474's locked slots in the plant kernel (balance/f5slots.py: what each holds) and
+of the reads the kernel asks and answers (balance/f5ask.py, balance/fwread.py): their columns."""
+
+SLOT_T, SEND_AT, RW0, RW1, PHASE, PERIOD, ORIGIN, READ_AT, ASKED, LAST = range(10)  # DF columns
+READ_SLOT, Q, QD, T_READ, C = range(10, 15)  # DF: the reads' (host/firmware.py, balance/fwread.py)
+TARGET = 15  # DF: the motor F5 targets in force (host/fwsend.py target; the USB link's frames: balance/usblink.py)
+QUIET = 16  # DF: no read before this (host/firmware.py quiet: a 0x92 or 0x3D in flight)
+NDF = 17
+SLOT_K, SKIPS, GAPS = range(3)  # DI columns
+ASKS, EPOCH, MISSES, SLIPS, FITV = range(3, 8)  # DI: the reads'; FITV the Tick.V of the fit copied (host/fwkernel.py _elig)
+ROT, WANT, KASK = range(8, 11)  # DI: the read rotation's place, a register a check wants (-1 none), reads as data
+NDI = 11  # (KASK: host/fwreads.py _ask's kernel path; WANT, KASK synced by host/fwkernel.py _elig)
+ROT_REGS = (0, 0, 2, 0, 0, 1)  # host/fwreads.py ROTATION as balance/fwread.py registers (POS, EN, TRIP: it checks)
+LEG0, LEG1, ELIG, BANK, W_HEAD, W_LEN = range(6)  # BI columns
+CNT, OFF, SEEN, T0 = 0, 1, 2, 3  # PL: count, offset, the last frame's G474 s, tags T0..T0+2, then the rows (3 × n)
+(G, PATTERN, AIM, LATE_GUARD, REPLY_GUARD, F5_TX, ASK_TX, LAG, QUAD, HOLD, RATIO, SPEED, SLEW, F5T, ON, NLOG, FIELD,
+ READ_GAPS, STAGGER, TIM_NEXT, TIM_PERIOD, STALE, ALL, TIM_K, USB_T, RISE, REPLY_C) = range(27)  # KF (SPEED: the bank's rad/s,
+# FIELD: the frame's RPM; USB_T: plant s of the host's last frame in, host/firmware.py usb_t; RISE: host/fwplay.py's)
+NKF = 27  # (REPLY_C: host/fwplay.py's, G474 s)
+WAKE, W_EXACT, REWOKE = 4, 5, 10  # balance/stepper.py L (it checks them)

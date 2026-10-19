@@ -43,6 +43,8 @@ import numpy as np
 
 from balance import can, drive
 from balance.drive import TICK as DRIVE_TICK
+from balance import multirate
+from balance import plant as P
 from balance.plant import ASSETS, Plant
 from balance.servo import MACHINE_VDC, load
 from source import provenance
@@ -82,7 +84,8 @@ def timing(**fw) -> dict:
             "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE],
             "reads": [list(fwreads.ROTATION), fwreads.REPLY, fwreads.NO_REPLY],
             "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],
-            "servo": {k: p[k] for k in sorted(p)}, "vdc": MACHINE_VDC, "files": provenance.digests(FILES)}
+            "servo": {k: p[k] for k in sorted(p)}, "vdc": MACHINE_VDC, "files": provenance.digests(FILES),
+            "plant": {"macro": P.MACRO_DEFAULT, **{multirate.NAMES[k]: v for k, v in multirate.DEFAULTS.items()}}}
 
 
 @contextmanager
@@ -96,6 +99,10 @@ def quiet_usb():
         usb.LATE, usb.TICK_LATE, usb.DROP = saved
 
 
+class _Stepwise(Plant):
+    batches = False  # pyright: ignore[reportAssignmentType]  # the property as a constant (RecordedPlant's too); the runner hands it one step a call: `recorded` sees each (mech/machine.py's RecordedPlant)
+
+
 def ripple(phase: float | None, seed: int = 1, live: bool = True, **fw) -> np.ndarray:
     """|α_cmd − its WINDOW mean| per motor rad/s where the motors run above half
     their peak: the live machine with its G474 timer at `phase` (of a tick;
@@ -105,7 +112,7 @@ def ripple(phase: float | None, seed: int = 1, live: bool = True, **fw) -> np.nd
     clocks, tim = machine_clocks(rng)
     if phase is not None:
         tim = (tim[0], phase * FW_TICK)
-    p = Plant(None, clocks=clocks if live else None, fast=False)  # the Python step: every step recorded (same bits)
+    p = _Stepwise(None, clocks=clocks if live else None, macro=P.MACRO_DEFAULT)  # the live plant, each step recorded
     m, link = wired(p, tim, rng, speed=F5_RPM, **fw) if live else (SimMachine(p, speed=F5_RPM), None)
     host = Host(p.rig, RATE)
     run = Runner(host, m, link=link)
@@ -115,7 +122,7 @@ def ripple(phase: float | None, seed: int = 1, live: bool = True, **fw) -> np.nd
     def recorded():
         step()
         a.append(list(p.alpha))
-        w.append(p.drive["ratio"] * p.d.qvel[p.a_dof])
+        w.append(p.drive["ratio"] * p.cranks()[1])  # the shafts now (in a macro: its prediction)
     p.step = recorded
     run.advance(p.t + SECONDS)
     if p.take_load().max() >= 0.999:
