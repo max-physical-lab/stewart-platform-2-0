@@ -105,6 +105,21 @@ home 水平等球（從中心線外進入時不 raise：保持 setpoint，階段
 - **精度的底：球的 e**：沿射向的誤差與真 e 的相關 0.72（高爾夫）、0.70（乒乓），延遲、像素雜訊、μ < 0.2。e ±5 % 的球對球差異 → 1 m 目標 ~±60 mm。Sigmas 假設 2.5 %（σ），抽樣 U(±5 %) 的 σ 是 2.9 %：σ_L 偏低的一部分。
 - 速度（rate）、加速度（accel）、衝程牆（wall）綁住遠目標與大傾角（可達集圖 344）；扭矩實際頂到上限但沒失步。
 
+### 5.2 線上估 e（`returning/restitution.py`）
+
+模型：e = κ·law.e(v_n)，每顆球一個 κ，先驗 N(1, 2.5 %²)（= Sigmas.e，law.json 的擬合是名目球的）。主機每看到一次接觸（打擊、或球落在等待的板上）：估測器（`host/flight.py`）預測到的彈跳之後 SPAN 0.1 s，把前後各 ≤ 0.1 s 的幀（3-D 點與它的協方差）分成接觸前、後兩段彈道，各自加權最小二乘（p0、v0；重力與 v0 的阻力已知），切點 t* 取兩段最接近相交者（間隙 > 6 mm 不用）；板在 t* 的法向 n 與沿法向速度 u 取計畫的 → κ_obs = (v_out − u·n)·n ／ (−(v_in − u·n)·n · law.e(v_n))，方差 = 兩段擬合的 + FLOOR²（1 %：高爾夫兩次打擊讀數差 1.5 %，擬合 σ 只 0.8 %：撞擊時驅動飽和、板的讓位與擬合律的穩板不同）→ 高斯更新；規劃器改用 law × κ̂，σ_e 用後驗 σ。一次接觸讀到 κ 的 σ ≈ 1.1 %（先驗 2.5 %）。
+
+**MC（同一組 540 次、每次同一台機器同一顆球連丟兩次 `--throws 2`；第二擲用第一擲學到的 κ）**，配一組對照（`--no-learn`：同樣丟兩次，κ 不更新），只比兩擲都有打擊的：
+
+| | 第一擲 p50／p90／≤ 100 mm | 第二擲（學 κ） | 對照第二擲（不學） |
+|---|---|---|---|
+| 高爾夫（74 對） | 81／163／64 % | **73／141／74 %** | 83／179／61 % |
+| 乒乓（64 對） | 75／119／75 % | **62／112／84 %** | 75／116／74 % |
+
+對照的第二擲與第一擲一樣：增益全來自 κ。沿射向誤差與真 e 的相關 0.72 → 0.32（高爾夫）、0.68 → 0.47（乒乓），沿射向 sd 73 → 61、55 → 50 mm；規劃器自己的 σ_L 中位 56 → 45 mm。剩下的底是估測（σ_L 預算第一項）。
+
+κ̂ 對「真球 e 的縮放」：打擊來的相關 0.78／0.77、rms 3.0／2.0 %（plant 的 e 不完全與 `restitution` 參數成比例，所以 rms 有一部分不是誤差）；被動彈跳（沒規劃、球落在等待的板上，216/306 次讀得到）相關 0.46／0.63、高爾夫偏 −3.6 %（低速、板子不動時讓位不同）——能用，但打擊讀數較準。即時 session 的 Return 一直保留 κ̂，直到換球或重進模式（`ReturnSpec.learn`）。
+
 ### 5.1 只彈開的 396 次：取樣，不是等待姿態（`returning/wait.py`）
 
 逐次對照可達集（`reach.json`：完美估測、提前 0.2 s、從 home 出發）：
@@ -121,7 +136,7 @@ home 水平等球（從中心線外進入時不 raise：保持 setpoint，階段
 ## 6. 下一步
 
 - 打不到：低角度來球的視野（§5 最大項）→ 外部立體相機（catching.md §5）。
-- 打不準：球的 e（§5 沿射向相關 0.7）→ 主機線上估 e：每次落地／打擊後由觀測的出球速度更新 e（同一顆球連續打）；估測（34/46 mm）→ 外部相機。
+- 打不準：球的 e 已線上估（§5.2，p50 −8～−13 mm）；剩下是估測（34/46 mm）→ 外部相機。
 - 往回打給投手（方位 0）需要 > θ_max 的傾角：板加切向速度（s 以外再加板面內平移，帶走切向動量 —— 撞擊時的切向衝量受 λ·μ 限制）是唯一的機構內選項。
 - 衝程牆在大傾角只剩幾 mm：繞接觸點而非 pose 原點傾斜（多一維打擊面）。
 - RTF：Return 與 Catch 都在 1.3–1.4×（Balance 2.6×）；共同成本是看球的相機與估測器，`balance/visual.py` 第一次遮擋檢查的一次性編譯（0.3 s）落在第一擲。
@@ -137,6 +152,7 @@ sh tools/lane.sh 1 uv run python -m returning.fit          # 撞擊律 → retur
 sh tools/lane.sh 16 uv run python -m returning.sheet       # 認證打擊面 → motion_space.json home.strike（npm run space 的一步）
 uv run python -m returning.reach                           # 可達集 → design/out/return/reach.json（~15 s）
 sh tools/lane.sh 16 uv run python -m returning.bench -n 3  # Monte Carlo → bench.json（--summary：只重算摘要）
+sh tools/lane.sh 16 uv run python -m returning.bench -n 3 --throws 2 [--no-learn]   # 線上 e：連丟兩次 → bench2.json（§5.2）
 sh tools/lane.sh 8 uv run python -m returning.audit        # 實際打擊每 1 ms 走 fast wall → audit.json
 sh tools/lane.sh 12 uv run python -m returning.wait        # 等待姿態掃描 → wait.json（AWS 12 workers ~5 min）
 uv run python -m returning.plots                           # 圖 344–346

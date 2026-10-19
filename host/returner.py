@@ -13,6 +13,10 @@ After the strike the plan brakes and glides back to the wait pose; once it is th
 gone (unseen for the flight's `lost` s, or seen leaving), the next ball is waited for. `struck`
 counts strikes executed; each one's plan (contact, plate, v', σ_L, predicted landing) is kept.
 
+`learn`: every contact the filter sees (a strike, a bounce off the waiting plate) measures the ball's
+restitution scale κ over the law (returning/restitution.py) from the frames around it, SPAN s after it; the
+planner then plans with the law × κ and σ_e its posterior σ, for the rest of the session's balls.
+
     target: world mm, the point the ball should come down through (its height: the landing plane)
 """
 
@@ -21,7 +25,7 @@ from __future__ import annotations
 import math
 import time
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -31,8 +35,10 @@ from catching.machine import fresh
 from catching.oracle import WINDOW, path_until
 from catching.stroke import LAG
 from catching.traj import Path
-from returning.limits import sheet_pose_ab
+from returning.limits import sheet_pose_ab, tilt_n
 from returning.plan import Planner, Strike
+from returning.restitution import SPAN, Restitution
+from returning.solve import SIGMAS
 from returning.strike import law
 
 from .flight import Flight, FlightSpec
@@ -52,6 +58,7 @@ class ReturnSpec:
     plan_delay: float = 0.015  # s from a frame's arrival to its plan in force (the planner: ~9 ms on oscar)
     lag: float = LAG  # s: setpoint ahead of the plan (catching/stroke.py)
     rise: float = 0.5  # s from where it starts to the wait pose
+    learn: bool = True  # κ from the contacts seen (returning/restitution.py)
 
 
 SPEC = ReturnSpec()
@@ -90,11 +97,15 @@ class Return:
         self.ball, self.cam, self.spec, self.approach = ball, cam, spec, approach
         fresh()  # the assets as they are now (a rebuild since: new sheets, rates; catching/machine.py)
         self.planner = Planner(ball, law(ball), target, cam.center, cam.plate_top, RADIUS)
+        self.kappa = Restitution(self.planner.law)
         self.z_b = self.planner.z_b
         if base is not None and np.abs(np.asarray(base, float) - sheet_pose_ab(self.z_b, 0, 0, 0)).max() > 1e-6:
             raise ValueError(f"Return waits at the sheets' origin {sheet_pose_ab(self.z_b, 0, 0, 0)}, not {base}")
         self.target = np.asarray(target, float)
         self.flight = Flight(cam, ball, self._surface, flight_spec)
+        self.kappa.c = self.flight.c
+        self.frames: deque = deque(maxlen=int(4 * SPAN * 120))  # (t, point, covariance): the contacts' fits
+        self.contacts: list[float] = []  # the filter's contacts (frame t) waiting for their frames after
         self.paths: tuple | None = None  # (a, b, s) Paths in force
         self.pending: tuple | None = None  # (t in force, paths, strike)
         self.strike: Strike | None = None  # the plan in force's
@@ -144,13 +155,14 @@ class Return:
         if st is not None and t > st.t_c + WINDOW and st not in self.past:
             self.past.append(st)
             self.struck += 1
-        f = self.flight
+        f, paths = self.flight, self.paths
+        assert paths is not None
         if (f.x is not None and t - f.seen > f.spec.lost and self.pending is None
-                and (st is None or t > self.paths[2].t)):
+                and (st is None or t > paths[2].t)):
             self.flight.reset()  # gone: wait for the next one
             self.strike, self.phase = None, None
         tl = t + self.spec.lag
-        pose = _pose(self.z_b, *(p.at(tl) for p in self.paths))
+        pose = _pose(self.z_b, *(p.at(tl) for p in paths))
         self.stats["tick_s"].append(time.perf_counter() - t0)
         return pose
 
@@ -165,7 +177,8 @@ class Return:
                  else "struck" if self.strike is not None else "watching" if est["ok"] else "waiting")
         out = {"phase": phase, "struck": self.struck, "target": self.target.tolist(),
                "binding": self.info.get("binding"),
-               "est": None if not est["ok"] else {"t": est["t"], "pos": est["pos"].tolist(), "vel": est["vel"].tolist()}}
+               "est": None if not est["ok"] else {"t": est["t"], "pos": np.asarray(est["pos"]).tolist(),
+                                                     "vel": np.asarray(est["vel"]).tolist()}}
         if st is not None:
             out["strike"] = {"t": st.t_c, "theta": st.theta, "phi": st.phi, "u": st.u, "tf": st.tf,
                              "contact": st.C.tolist(), "vOut": st.v_out.tolist(), "sigmaL": st.sigma_L, "use": st.use}
@@ -176,8 +189,30 @@ class Return:
         if f.px is None or self.paths is None:
             return
         R, _ = host.belief(f.t)
+        b0, r0 = self.flight.bounces, self.flight.resets
         self.flight.frame(f, R)
+        if self.spec.learn:
+            self._learn(f, R, b0 if r0 == self.flight.resets else 0)
         self._plan(max(f.ready, host.t))
+
+    def _learn(self, f, R, b0: int) -> None:
+        if f.d_px is None or not f.d_px > 0:
+            return
+        self.frames.append((f.t, *self.flight._measure(f.px, f.d_px, R)))
+        if self.flight.bounces > b0:
+            self.contacts.append(f.t)
+        while self.contacts and f.t > self.contacts[0] + SPAN:
+            t_b = self.contacts.pop(0)
+            t, z, C = zip(*self.frames)
+            if self.kappa.observe(t, z, C, t_b, self._plate) is not None:
+                self.planner.law = self.kappa.law()
+                self.planner.sig = replace(SIGMAS, e=self.kappa.sd)
+
+    def _plate(self, t: float) -> tuple[np.ndarray, float]:
+        if self.paths is None:
+            return np.array([0.0, 0.0, 1.0]), 0.0
+        a, b, s = self.paths
+        return tilt_n(a.at(t), b.at(t)), s.at(t, 1)
 
     def _plan(self, now: float) -> None:
         s, est = self.spec, self.flight.at(now)
@@ -194,6 +229,7 @@ class Return:
         self.last = now
         t_in = now + s.plan_delay
         base = self.pending[1] if self.pending else self.paths
+        assert base is not None  # frames are taken once the paths are (frame())
         cut = t_in + s.lag
         start = tuple(path_until(p, cut) for p in base)
         t0 = time.perf_counter()
