@@ -7,7 +7,8 @@ thrown off mid-run (a reply half a tick off: re-acquired). The numba plant (the 
 session's, banked buses: its kernel sends the routine slot frames, balance/f5slots.py) and the
 Python one (host/delivery.py's); the frames from the firmware's log (host/fwkernel.py). Two
 machines: the live one, and a busy one (a read every gap, pattern 10: drives yielding their
-reads, staggered; the frames aimed at 0.35 of a tick: skipped, held for replies) whose
+reads, staggered; fwslots' slot frames aimed at 0.35 of a tick (a lock's first slot still from
+fwsend's own AIM, 0.75): skipped, held for replies) whose
 branches the live one seldom takes. A speed-up of the delivery must not change a bit; a
 change of what it sends re-pins DIGESTS (and reruns host.delivery: web/assets/delivery.json)."""
 
