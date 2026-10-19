@@ -1,6 +1,7 @@
 // Small DOM builders for the user's control panel (control.html). Each
 // returns its root element plus the accessors the panel needs; styling lives
 // in look/components.css.
+import { background, clamp } from './band.js';
 
 export function el(tag, attrs = {}, ...children) {
   const e = document.createElement(tag);
@@ -25,25 +26,49 @@ export function button(label, onclick, primary = false) {
 export const buttons = (...bs) => el('div', { class: 'buttons' }, ...bs);
 
 // Range slider + number box kept in sync. onInput fires while dragging or
-// typing; onChange once the value settles (release / enter / blur). The box
-// may go past the range (to probe the reach boundary); an emptied or invalid
-// box falls back to the value in effect.
+// typing; onChange once the value settles (release / enter / blur). An
+// emptied or invalid box falls back to the value in effect. band({lo, hi},
+// soft) | band(null): the wall the value stays inside (band.js: clamped while
+// dragging or typing, the track painted: hatched past it, amber near it);
+// stale(on): the band shown is for another target (dimmed until a new one).
+// span(min, max): the track's ends anew (the value clamped into them).
 export function slider({ label, unit, min, max, step, value = 0, onInput, onChange }) {
   const range = el('input', { type: 'range', min, max, step, value });
   const num = el('input', { type: 'number', min, max, step, value, title: unit });
-  let cur = +value; // the value in effect
+  let cur = +value, wall = null, soft = 0; // the value in effect; its band and soft zone
   const set = (x) => { cur = x; range.value = x; num.value = x; };
-  range.addEventListener('input', () => { cur = +range.value; num.value = range.value; onInput(cur); });
+  const take = (x) => { // a value the user asked for, kept inside the wall
+    const y = clamp(x, wall);
+    if (y !== x) { range.value = y; num.value = y; }
+    cur = y;
+    onInput(cur);
+  };
+  range.addEventListener('input', () => { num.value = range.value; take(+range.value); });
   range.addEventListener('change', () => onChange?.(cur));
   num.addEventListener('input', () => {
     if (num.value === '' || !Number.isFinite(+num.value)) return;
-    cur = +num.value;
-    range.value = num.value; // the range clamps; the box keeps what was typed
-    onInput(cur);
+    range.value = num.value;
+    take(+num.value);
   });
   num.addEventListener('change', () => { num.value = cur; onChange?.(cur); });
   const root = el('div', { class: 'row' }, el('label', { title: unit }, label), range, num);
-  return { root, set, get: () => cur };
+  return { root, set, get: () => cur,
+    band(b, s = 0) {
+      wall = b;
+      soft = s;
+      range.classList.toggle('banded', !!b);
+      range.classList.remove('stale');
+      if (b) range.style.setProperty('--band-bg', background(b, min, max, soft));
+      else range.style.removeProperty('--band-bg');
+    },
+    span(lo, hi) {
+      min = lo;
+      max = hi;
+      for (const e of [range, num]) { e.min = lo; e.max = hi; }
+      set(Math.min(hi, Math.max(lo, cur)));
+      if (wall) range.style.setProperty('--band-bg', background(wall, min, max, soft));
+    },
+    stale: (on) => range.classList.toggle('stale', on && !!wall) };
 }
 
 export function select(label, options, value, onchange) {

@@ -19,7 +19,7 @@ def test_stream_from_a_collapse_goes_home_first_then_streams_the_latest_target(r
     s = Live(rig_json, lambda m: None, powered=True, seed=0)
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": YAW, "speed": 0.5})
-    _run(s, 1.5)
+    _run(s, s.motion.plan.T + 0.5)  # the move, then at rest
     s._apply({"type": "power", "action": "release"})
     _run(s, 2.5)
     s._apply({"type": "power", "action": "enable"})
@@ -38,21 +38,31 @@ def test_stream_from_a_collapse_goes_home_first_then_streams_the_latest_target(r
     assert f["host"]["limit"] is None
 
 
-def test_stream_refused_while_a_way_out_is_still_moving(rig_json):
+def test_stream_during_a_way_out_waits_for_its_end(rig_json):
+    """Stream while a way out still moves: the move carries on (certified to home), the stream
+    starts at its end and the targets wait until then (host/commands.py; no chord from mid-way)."""
     s = Live(rig_json, lambda m: None, powered=True, seed=0)
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": YAW, "speed": 0.5})
-    _run(s, 1.5)
+    _run(s, s.motion.plan.T + 0.5)  # the move, then at rest
     s._apply({"type": "power", "action": "release"})
     _run(s, 2.5)
     s._apply({"type": "power", "action": "enable"})
     _run(s, 0.3)
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": s.plant.home.tolist(), "speed": 0.2})  # the way out, slowly
-    # at once: the setpoint still rests on its parts (0.05 s in it is already back in the space)
-    with np.testing.assert_raises_regex(ValueError, "still moving outside the motion space"):
-        s._apply({"type": "mode", "mode": "stream"})
-    assert s.mode == "move" and s.entering is None  # nothing changed
+    s._apply({"type": "mode", "mode": "stream"})  # at once: the setpoint still rests on its parts
+    assert s.mode == "stream" and np.allclose(s.entering, s.plant.home) and s.motion.plan is not None
+    there = s.plant.home + [3, 0, 2, 0, 0, 0]
+    s._apply({"type": "stream", "pose": there.tolist()}, page="a")
+    assert np.allclose(s.held, there)
+    for _ in range(20):  # the slow way out home, then the hand-over (_power)
+        if s.entering is None:
+            break
+        _run(s, 1.0)
+    assert s.entering is None
+    f = _run(s, 1.5)
+    assert np.abs(np.array(f["sim"]["world"]) - there).max() < 0.1
 
 
 def test_stream_after_a_stop_mid_move_is_not_refused_as_still_moving(rig_json):

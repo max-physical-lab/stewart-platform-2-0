@@ -11,7 +11,7 @@ home (motion_space.json's), then the script as offsets from it. Keys:
   speed  the firmware's F5 speed field (RPM; default host/plan.py RPM_MAX), acc its acc (0–255; default 0)
   J0     the rotor inertia (g·cm²): the plant's alone, its torque and power ceilings stay in N·m, W
   skew   the seed of the machine's draws: each drive's clock (period ±0.5 %, phase: the
-         1.7–2.8 ms F5 delays), the G474's timer, the USB link; default the agent
+         an F5 served td − 0.09 … td + 0.90 ms after its send: balance/drive.py), the G474's timer, the USB link; default the agent
          page's draw (host/simulate.py: crc32 of the scenario's name)
   fill   refused: the plant's masses are stewart.xml's (B-rep, materials.json's print.fill)
 -> design/out/sim_<scenario>[_<key><value>…].json: {simulator: mech.sim, design, home, machine,

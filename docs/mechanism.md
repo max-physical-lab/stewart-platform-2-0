@@ -46,7 +46,9 @@ frame ─A(馬達,主動)→ crank ─Rc→ crank_yoke ─R1→ rod ─Rr→ rod
 - **軸向號**（決定各關節角的正負號）：A 從減速箱指向 hub（朝外）；Rc 從 pivot 指向 lower；R1、R2 跟 A 同向；Rr 從 lower 指向 upper；R3 跟 Rr 同向；正角度依右手定則。
 - **曲柄角**是減速箱輸出端的角度；馬達角 = N × 曲柄角，N = 16（同向）。
 
-## 逆運動學（`web/kin/`，closed-form，沒有迭代）
+## 逆運動學（closed-form，沒有迭代）
+
+解在主機：`space/ik.py`（numba 核心）、`space/platform.py`（分支追蹤），`web/kin/` 的 `leg.js`、`platform.js` 是同一套的 JS 原版（下文的名稱），只剩控制頁 ghost 的滑桿預覽在用（`tests/test_ik_parity.py` 釘到 1e-9 rad；其餘頁面不跑 IK，依主機給的關節向量組 FK：`web/kin/placement.js` `jointState`，見 architecture.md〈頁面不跑 IK〉）。
 
 1. A：`|T(upper) − L(θ)| = rod_len`，L 繞 A 旋轉 → `a·cosθ + b·sinθ = k`，有兩個解。
 2. Rc、R1：讓連桿方向對準 upper（Paden–Kahan 子問題 2）。

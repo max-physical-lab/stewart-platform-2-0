@@ -2,17 +2,24 @@
 the rigid model's dynamics (mech/dynamics.py, web/sim/dynamics.js in Python)
 and the simulated machine."""
 
+import json
+
 import numpy as np
 import pytest
 
 from balance.plant import Plant
+from balance.servo import Servo, load
+from host.delivery import OUT as DELIVERY
+from host.delivery import SEEDS, quiet_usb
+from host.firmware import TICK as FW_TICK
 from host.dynamics import Dynamics
 from host.host import Follow, Host
-from host.machine import SimMachine
+from host.machine import ACC, SimMachine, machine_clocks
 from host.motion import Motion
-from host.plan import RPM_MAX, TORQUE_SHARE, StreamBudget, budget, min_jerk, plan_move
+from host.plan import RPM_MAX, TORQUE_SHARE, StreamBudget, budget, catch_up, min_jerk, plan_move
 from host.runner import Runner
 from host.setpoint import StreamFilter
+from host.usb import Link
 from mech.dynamics import Dynamics as RigidDynamics
 from mech.model import mech_model
 from space.platform import Platform
@@ -97,20 +104,46 @@ def test_the_shortest_move_makes_a_drive_limit_just_bind(dyn):
     assert plan_move(dyn, RATE, TO, TO, 1).T == 0
 
 
-def test_a_full_speed_move_runs_on_the_machine_without_saturating(dyn):
+@pytest.fixture
+def quiet():
+    """USB without its rare hiccups, as the chatter budget is measured (host/delivery.py)."""
+    with quiet_usb():
+        yield
+
+
+def _live(rig: dict, seed: int = 4) -> tuple[Plant, Host, Runner]:
+    """The machine with the live timing the budget's chatter is for (each
+    drive's tick, the G474's timer, USB: host/plan.py delivery_spread): a draw
+    of the drives' clocks the measurement held out (host/delivery.py SEEDS),
+    its G474 timer at the phase the chatter was worst at."""
+    assert seed not in SEEDS
+    rng = np.random.default_rng(seed)
+    clocks, tim = machine_clocks(rng)
+    worst = max(json.loads(DELIVERY.read_text())["runs"], key=lambda p: p["max"])["phase"]
+    tim = (tim[0], worst * FW_TICK)
+    plant = Plant(None, clocks=clocks)
+    machine, host = SimMachine(plant, speed=RPM_MAX, tim=tim), Host(rig, RATE)
+    link = Link(np.random.default_rng(rng.integers(2**63)), (tim[0], plant.t + tim[1]), machine.status())
+    return plant, host, Runner(host, machine, link=link)
+
+
+def test_a_full_speed_move_runs_on_the_machine_without_saturating(dyn, rig_json, quiet):
+    # with the even-step chatter T was 0.163 s and five drives saturated (load 1.0).
+    # The plan is chatter-bound: at its binding instant the trajectory needs 3 %
+    # of the ceiling, the budgeted chatter 77 % (the worst of 48 held sweeps).
+    # Measured 0.603 on this held-out clock draw (0.486 on the draw the worst
+    # phase came from: a min-jerk move holds its peak speed only briefly)
     p = plan_move(dyn, RATE, FROM, TO, 1)
-    plant = Plant(None)
-    host = Host(plant.rig, RATE)
+    plant, host, run = _live(rig_json)
     host.mode = Follow(p, p.T)
-    run = Runner(host, SimMachine(plant))
     run.advance(p.T + 0.25)
-    assert 0.5 < plant.take_load().max() < 1  # the peak drive load over the move (measured 0.78)
+    assert 0.5 < plant.take_load().max() < TORQUE_SHARE  # the peak drive load over the move
     assert np.abs(plant.pose()[:3] - TO[:3]).max() < 0.05  # settled
 
 
 def _stream_run(dyn_rig, target, seconds=2.0, start=None, w_from=0.0) -> dict:
     """The filter's own motion, read through the joint-space budget it enforces:
-    every crank rate within W and every motor acceleration within its room —
+    every crank rate within W and every drive's catch-up peak within its room —
     exactly for the budget it last evaluated (worst), and within the refresh
     lag for the budget at the pose itself (true; every 4th tick)."""
     b, truth = StreamBudget(Dynamics(dyn_rig), RATE), StreamBudget(Dynamics(dyn_rig), RATE)
@@ -133,8 +166,8 @@ def _stream_run(dyn_rig, target, seconds=2.0, start=None, w_from=0.0) -> dict:
         if j * dt >= w_from:
             worst_w = max(worst_w, share(used[-1].J, w, b.W))
             true_w = max(true_w, share(here.J, w, b.W)) if here else true_w
-        worst_a = max(worst_a, share(used[-1].A, acc, used[-1].room))
-        true_a = max(true_a, share(here.A, acc, here.room)) if here else true_a
+        worst_a = max(worst_a, float(np.max(used[-1].peak(acc) / used[-1].room)))
+        true_a = max(true_a, float(np.max(here.peak(acc) / here.room))) if here else true_a
         over = max(over, float(np.max(np.sign(target) * (y - target))))
         x, v = y, w
     return {"x": x, "worst_w": worst_w, "worst_a": worst_a, "true_w": true_w, "true_a": true_a, "over": over}
@@ -152,6 +185,31 @@ def test_one_axis_alone_gets_the_whole_budget(rig_json):
     assert _stream_run(rig_json, np.array([0, 0, 30, 0, 0, 0.0]))["worst_w"] > 0.99
 
 
+def test_the_catch_up_is_the_drives_own(dyn):
+    # six fitted drives (balance/servo.py, F5 at the host's acc) on the legs'
+    # coupled inertia at an off-center pose, the reference stepping to a
+    # constant acceleration: α_cmd over time is catch_up's H(t)·α_ss
+    pose = [20, 20, 30, 10, -10, 15]
+    B = budget(dyn, RATE)
+    Jr = B.per_torque * dyn.model(pose)["M"] / B.ratio
+    (V, y), (p, _) = catch_up(dyn.servo, Jr), load()
+    H = np.einsum("ik,tk,jk->tij", V, y, V)
+    for acc in ([300, -200, 150, 0, -250, 100], [1, 1, 1, 1, 1, 1]):
+        acc, dt = np.array(acc, float), p["dt"]
+        drives = [Servo(dict(p), td=0.0) for _ in acc]
+        th, om, alpha = np.zeros(6), np.zeros(6), []
+        for i in range(int(0.1 / dt)):  # three periods of the slowest mode
+            t = i * dt
+            for k, d in enumerate(drives):
+                d.command(t, acc[k] * t * t / 2, 1e9, ACC)
+            al = np.array([d.step(t, th[k], om[k]) for k, d in enumerate(drives)])
+            alpha.append(al)
+            om = om + np.linalg.solve(Jr, al) * dt
+            th = th + om * dt
+        want = np.abs(H @ (Jr @ acc)).max(axis=0)
+        assert np.allclose(np.abs(alpha).max(axis=0), want, rtol=0.01), (np.abs(alpha).max(axis=0), want)
+
+
 def test_taken_over_at_twice_the_ceiling_the_filter_brakes_inside_its_room(rig_json):
     b = StreamBudget(Dynamics(rig_json), RATE)
     vz = 2 * b.W / np.abs(b.at([0, 0, 5, 0, 0, 0]).J[:, 2]).max()
@@ -161,15 +219,13 @@ def test_taken_over_at_twice_the_ceiling_the_filter_brakes_inside_its_room(rig_j
     assert abs(r["x"][2] - 40) < 1e-3
 
 
-def test_a_fast_slider_stream_far_from_home_stays_inside_the_drive_ceiling(rig_json):
+def test_a_fast_slider_stream_far_from_home_stays_inside_the_drive_ceiling(rig_json, quiet):
     # as on the control page: a planned move to the start, then the filter
     # takes over and one slider jumps every 250 ms. With the budget at home
     # the crank rates ran 1.28 W far out and the drives saturated (JS: 1.0)
     jumps = [[0, 25], [1, -15], [5, 20], [0, -25], [1, 15], [5, -20], [0, 25], [3, 12]]
-    plant = Plant(None)
-    host = Host(rig_json, RATE)
+    plant, host, run = _live(rig_json)
     motion = host.mode = Motion(rig_json, RATE)
-    run = Runner(host, SimMachine(plant, speed=RPM_MAX))
     run.step()
     plan = motion.move(host.setpoint, TO, 1, run.next)
     t1 = plan.T + 0.3
@@ -178,8 +234,10 @@ def test_a_fast_slider_stream_far_from_home_stays_inside_the_drive_ceiling(rig_j
         run.at(t1 + 0.25 * k, lambda _, axis=axis, x=x: (cmd.__setitem__(axis, x), motion.stream(cmd.copy())))
     run.advance(t1)
     plant.take_load()
-    run.advance(t1 + 0.25 * len(jumps) + 0.25)
-    assert 0.3 < plant.take_load().max() < TORQUE_SHARE  # measured 0.74
+    run.advance(t1 + 0.25 * len(jumps))
+    while motion.filter.moving() and plant.t < t1 + 0.25 * len(jumps) + 3:  # the last jump, to rest
+        run.advance(plant.t + 0.05)
+    assert 0.3 < plant.take_load().max() < TORQUE_SHARE  # measured 0.34 (held-out clock draw, the worst G474 phase)
     assert np.abs(host.setpoint - cmd).max() < 0.05
 
 

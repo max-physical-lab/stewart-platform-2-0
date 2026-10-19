@@ -62,6 +62,7 @@ async function main() {
     onHello: (h) => { hello = h; if (ui) ui.hello(h); else early.forEach((f) => f()); },
     onFrame: (f) => ui?.frame(f),
     onPlan: (p) => ui?.planned(p),
+    onRanges: (r) => ui?.ranges(r),
     onRefused: (r) => ui?.refused(r),
     onError: (e) => (ui ? ui.error(e) : (loading.textContent = `ERROR: ${e.message}`)),
     onDown: (m) => (ui ? ui.down(m) : loading.textContent.startsWith('ERROR') || (loading.textContent = m)),
@@ -88,10 +89,11 @@ function build(app, link, first) {
   const move = movePanel({ running: link.up, go: (target, speed) => { lead.sent(); adopt.sent(); link.send({ type: 'move', target, speed }); },
     getTarget: () => pose.pose(), check: () => inspect.check() });
   pose = posePanel(desk, {
-    home: first.home,
+    home: first.home, extent: first.space,
     drive: (p) => ghost.setPose(p),
     onPose: (p, { adopted }) => { inspect.onPose(); if (mode === 'stream' && !adopted) stream(p); },
     onSettle: () => inspect.onSettle(),
+    onAsk: (p, box) => { if (slider(mode) && link.up()) link.send({ type: 'ranges', pose: p, box }); }, // band.js
     tail: move.tail, after: move.notes,
   });
   const camera = orbit(app.v);
@@ -130,6 +132,7 @@ function build(app, link, first) {
       pose.hint(m === 'stream' ? 'streamed live' : 'then Go');
       ghost.setPose(pose.pose());
       adopt.enter(m); // the host's target, from its first frame in m: nothing sent
+      pose.ask(); // the sliders' walls at the target
     } else adopt.drop();
   }
 
@@ -156,7 +159,7 @@ function build(app, link, first) {
       modeAsked.clear();
       now.alert(''); // a stopped session's alarm ends with the new one
       script.configure(m.scripts);
-      pose.home(m.home);
+      pose.home(m.home, m.space);
       timeline.home(m.home);
       catcher.hello(m);
       drives.configure(m);
@@ -189,13 +192,18 @@ function build(app, link, first) {
       }
       catcher.frame(f);
       const drawn = f.sim ? f.sim.world : host.pose;
-      if (!shown || drawn.some((x, k) => Math.abs(x - shown[k]) > 1e-6)) { app.kin.setPose(drawn); shown = drawn; }
+      const joints = f.sim ? f.sim.joints : host.joints; // the host's: drawn as they are, no IK here (host/report.py)
+      if (joints && (!shown || drawn.some((x, k) => Math.abs(x - shown.pose[k]) > 1e-6)
+        || joints.some((q, i) => q.some((x, k) => x !== shown.joints[i][k])))) {
+        app.kin.place(drawn, joints);
+        shown = { pose: drawn, joints };
+      }
       // this page's sliders are the target (in Move also before any page's Go: the host's own is
       // only where it holds, and "at target" there said a collapsed machine had arrived); else the host's
       const mine = led = slider(mode) && (lead.leads(host.targetBy) || (mode === 'move' && host.targetBy == null));
       const took = slider(mode) && on ? adopt.see(host, mine) : null;
       if (took) pose.adopt(took);
-      if (!slider(mode)) ghost.setPose(host.target); // in Stream and Move the sliders are the target (adopted when the host's)
+      if (!slider(mode)) ghost.place(host.target, host.targetJoints); // in Stream and Move the sliders are the target (adopted when the host's)
       if (ball && f.sim) {
         ball.set(f.sim.ball, f.sim.kind, f.sim.radius);
         ball.estimate(host.est, drawn);
@@ -217,6 +225,7 @@ function build(app, link, first) {
       script.frame(f);
     },
     planned: (p) => move.planned(p), // this page's Go
+    ranges: (r) => pose.ranges(r), // this page's sliders' walls
     refused(r) { // one of this page's commands, by its type
       // a drag sent as another page left Stream, or the first target after a refused Stream: moot (the mode's says why)
       if (r.re === 'stream' && (mode !== 'stream' || performance.now() - modeRefused < 1000)) return;

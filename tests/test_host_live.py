@@ -57,10 +57,13 @@ def test_switching_stream_and_move_keeps_the_motion_going(live):
         _run(live, 0.1)
     live._apply({"type": "move", "target": [0, 0, 0, 8, 0, 0], "speed": 1}, page=8)  # inside the motion space
     _run(live, 0.05)
-    live._apply({"type": "mode", "mode": "stream"})  # mid-move: taken over at the move's velocity
+    live._apply({"type": "mode", "mode": "stream"})  # mid-move: the move carries on, the stream starts at its end
     live._apply({"type": "stream", "pose": [0, 0, 0, 10, 0, 0]}, page=8)
-    assert abs(live.motion.filter.v[3]) > 1  # deg/s, not from rest
+    assert live.motion.plan is not None and np.array_equal(live.held, [0, 0, 0, 10, 0, 0])  # no chord from mid-move
+    _run(live, 1.0)  # the move ends: the held target streamed from there
+    assert np.array_equal(live.motion.target(), [0, 0, 0, 10, 0, 0])
     _run(live, 1.0)
+    assert np.allclose(live.host.setpoint, [0, 0, 0, 10, 0, 0], atol=1e-6)
 
 
 def test_go_plans_a_move_and_reports_it_to_the_page_that_asked(live):
@@ -79,7 +82,7 @@ def test_go_plans_a_move_and_reports_it_to_the_page_that_asked(live):
 def test_a_script_goes_home_first_then_runs(live):
     live._apply({"type": "mode", "mode": "script"})
     live._apply({"type": "script", "name": "heave"})
-    f = _run(live, 0.9)
+    f = _run(live, live.host.mode.home.T + 0.6)  # its planned move home, then the 0.5 s rise
     assert f["host"]["script"]["name"] == "heave" and f["host"]["setpoint"][2] == pytest.approx(live.plant.home[2] + 20)
     live._apply({"type": "mode", "mode": "idle"})
     with pytest.raises(ValueError, match="switch to Script"):

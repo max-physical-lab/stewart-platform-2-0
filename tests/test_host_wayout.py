@@ -26,7 +26,7 @@ def collapsed(rig_json):
     s = Live(rig_json, (out := []).append, powered=True, seed=0)
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": YAW, "speed": 0.5})
-    _run(s, 1.5)
+    _run(s, s.motion.plan.T + 0.5)  # the move, then at rest
     s._apply({"type": "power", "action": "release"})
     _run(s, 2.5)
     s._apply({"type": "power", "action": "enable"})
@@ -48,7 +48,7 @@ def test_every_mode_takes_its_way_out_home(collapsed, mode):
     else:
         s._apply({"type": "mode", "mode": mode})
     assert s.mode == mode and not [m for m in out if m["type"] in ("refused", "error")]
-    f = _run(s, 4.0 if mode != "script" else 2.5)  # home (a script: home, then it starts)
+    f = _run(s, 4.0)  # home (a script: home, then it starts: 2.9 s in, at the measured delivery chatter)
     if mode != "script":
         assert np.abs(np.array(f["sim"]["world"]) - HOME).max() < 0.2, f["sim"]["world"]
     else:

@@ -3,6 +3,9 @@ Live(background=True)): the host goes on ticking while it is walked, commands ne
 space wait for it in order, Stop acts at once and cancels it, and a machine that changed meanwhile
 refuses it. The worker is the process's, shared by these sessions; its gate holds each walk."""
 
+import threading
+import time
+
 import numpy as np
 import pytest
 
@@ -16,6 +19,16 @@ def _run(s: Live, seconds: float) -> dict:
     s._commands()  # as the session loop does before each chunk: a way out that is in is committed
     s._power()
     return s._frame()
+
+
+def _streamed(s: Live, timeout: float = 60.0) -> None:
+    """Until the wall's child (host/wallgate.py) has answered the stream and the session handed it
+    on: the live loop polls it every chunk in wall time; driven by hand, simulated time does not wait."""
+    t0, target = time.time(), s.motion.target().copy()
+    while np.array_equal(s.motion.target(), target):
+        assert time.time() - t0 < timeout, "the wall never answered"
+        time.sleep(0.02)
+        s._commands()
 
 
 @pytest.fixture
@@ -36,7 +49,7 @@ def _collapsed(rig_json, out: list):
     s = Live(rig_json, out.append, powered=True, seed=0, background=True)
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": YAW, "speed": 0.5})  # from inside the space: certified at once
-    _run(s, 1.5)
+    _run(s, s.motion.plan.T + 0.5)  # the move, then at rest
     s._apply({"type": "power", "action": "release"})
     _run(s, 2.5)
     s._apply({"type": "power", "action": "enable"})
@@ -98,6 +111,7 @@ def test_commands_needing_the_space_wait_in_order_and_a_new_mode_cancels(collaps
     assert [m["message"][:9] for m in out if m["type"] == "refused"] == ["cancelled"]
     assert s.mode == "stream" and s.entering is not None and np.allclose(s.held, s.plant.home + [4, 0, 0, 0, 0, 0])
     _run(s, 3.0)  # home (the hand-over to the stream at the chunk's end: _power)
+    _streamed(s)
     f = _run(s, 1.5)
     assert np.abs(np.array(f["sim"]["world"]) - (s.plant.home + [4, 0, 0, 0, 0, 0])).max() < 0.1
 

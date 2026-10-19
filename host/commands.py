@@ -23,12 +23,14 @@ def apply(live, msg: dict, page=None) -> None:
     elif kind == "stream":
         if live.mode != "stream":
             raise ValueError("stream: switch to Stream first")
-        if live.entering is not None:  # on the way into the space: the latest target waits
+        if live.entering is None and live.motion.plan is not None:  # a move running under the stream: to its end
+            live.entering = live.motion.plan.end
+        if live.entering is not None:  # on the way (into the space, or a move's): the latest target waits (_power)
             live.held, live.target_by = as_pose(msg["pose"]), page
             return
-        if live.motion.plan is not None:  # a move still running under the stream: certified from where it is
-            live.safety.start(h.setpoint)
-        live.motion.stream(live.safety.stream(as_pose(msg["pose"])))  # as far as the space lets it
+        if not live.safety.anchored:  # a refused start or a dead gate since: anew where the host rests
+            live.safety.start(rest(live))
+        streamed(live, live.safety.stream(as_pose(msg["pose"])))  # as far as the space lets it (maybe later)
         live.target_by = page
     elif kind == "move":
         if live.mode != "move":
@@ -52,6 +54,9 @@ def apply(live, msg: dict, page=None) -> None:
             raise ValueError("Stop: no script is running")
         live.plant.wrench[:] = 0
         h.mode = Hold(h.setpoint)
+    elif kind == "ranges":  # the sliders' feasible intervals at a pose (host/wallgate.py): to this page, later
+        box = msg.get("box")  # [lo, hi]: the sliders' tracks, no walk past them
+        live.safety.wall.ranges(page, as_pose(msg["pose"]), None if box is None else [as_pose(box[0]), as_pose(box[1])])
     elif kind == "power":
         if msg.get("action") == "enable" and h.lost:
             raise ValueError(f"not while the pose is unknown: {h.lost}")
@@ -60,6 +65,31 @@ def apply(live, msg: dict, page=None) -> None:
         live._sim(msg)
     else:
         raise ValueError(f"unknown command {kind!r}")
+
+
+def rest(live):
+    """Where the host comes to rest: the stream filter's target (a certified pose: the last
+    one streamed, a move's end) while it streams or moves, else its setpoint."""
+    h = live.host
+    return live.motion.target() if h.mode is live.motion else h.setpoint
+
+
+def streamed(live, pose) -> None:
+    """A certified stream pose (None: not back yet, host/wallgate.py) to the host, while it streams."""
+    if pose is not None and live.mode == "stream" and live.entering is None:
+        live.motion.stream(pose)
+
+
+def walked(live) -> None:
+    """What the gate certified since the last chunk: the stream's pose, ranges to the
+    page that asked, errors to every page."""
+    streamed(live, live.safety.poll())
+    while live.safety.replies:
+        msg = live.safety.replies.pop(0)
+        if msg[0] == "ranges":
+            live.emit({"type": "ranges", "to": msg[1], **msg[2]})
+        elif msg[0] == "error":
+            live.emit({"type": "error", "message": f"the wall ({msg[1]}): {msg[2]}"})
 
 
 def go(live, page, points, speed: float) -> None:

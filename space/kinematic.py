@@ -65,5 +65,7 @@ def stop_text(s) -> str:
         what = "clearance" if s.get("partner") else "limit"
         less = f" − {fixed(s['slackDeg'], 1)}° error" if s["slackDeg"] > 0 else ""
         return f"L{s['leg']} {s['joint']} {what} {fixed(s['limitDeg'], 1)}°{less} ({_part(s['a'])} × {_part(s['b'])})"
+    if s["type"] == "bound":  # the fast wall (space/probe.py): its lower bounds cannot certify the pair
+        return f"no clearance bound {_part(s['a'])} × {_part(s['b'])} (needs ≥ {fixed(s['need'], 1)} mm over the error)"
     need = f" (needs {fixed(s['need'], 1)} mm with the error)" if s.get("need") else ""
     return f"{s['type']} {_part(s['a'])} × {_part(s['b'])}{need}"

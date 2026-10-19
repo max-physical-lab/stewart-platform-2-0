@@ -11,7 +11,8 @@ from balance.servo import load
 from host.scripts import SCRIPTS
 from mech import sim
 from mech.rigid import simulate
-from mech.rigidrun import design_of, leg_delays, run, scene_of
+from balance.drive import BENCH_SERVE, TICK
+from mech.rigidrun import FRAME, design_of, leg_delays, run, scene_of
 from mech.model import mech_model
 from space.platform import Platform
 from space.scene import load_scene
@@ -48,7 +49,7 @@ def test_rigid_model_matches_the_recorded_js(recorded, case):
     design = None if c["design"] is None else design_of(c["design"], scene.rig)[0]
     meshes, catalog, rig = scene_of(design, scene)
     name, opts, _ = sim.parse(c["arg"], rigid=True)
-    py = run(meshes, catalog, rig, c["home"], name, opts)
+    py = run(meshes, catalog, rig, c["home"], name, opts, vdc=None, delays=_js_delays)  # as recorded
     tol = TOL[None if design is None else "variant"]
     chatter = opts.get("acc", 0) > 0
     if chatter:
@@ -66,8 +67,22 @@ def test_rigid_model_matches_the_recorded_js(recorded, case):
         assert np.abs(a - b).max() <= t * np.abs(b).max() + 1e-12, (c["arg"], key, np.abs(a - b).max())
 
 
-def test_leg_delays_are_the_js_draw():
-    assert [round(x * 1e3, 2) for x in leg_delays(1)] == [1.7, 1.84, 2.53, 2.2, 2.29, 1.94]  # design/sim.mjs tdMs
+def _js_delays(td: float, seed: float, n: int = 6) -> list:
+    """The recorded JS's draw (design/sim.mjs then): uniform in 1.7–2.8 ms, td unused."""
+    x, out = max(1, int(np.floor(seed + 0.5))), []
+    for _ in range(n):
+        x = (x * 16807) % 2147483647
+        out.append(1.7e-3 + 1.1e-3 * (x / 2147483647))
+    return out
+
+
+def test_leg_delays_are_the_js_generator_over_the_tick_phase():
+    assert [round(x * 1e3, 2) for x in _js_delays(0, 1)] == [1.7, 1.84, 2.53, 2.2, 2.29, 1.94]  # design/sim.mjs tdMs
+    td = load()[0]["td"]
+    u = (np.array(_js_delays(td, 1)) - 1.7e-3) / 1.1e-3  # the generator's draws
+    want = td - BENCH_SERVE + FRAME * (1 + np.arange(6) % 2) + TICK * u
+    assert np.abs(np.array(leg_delays(td, 1)) - want).max() < 1e-15
+    assert td - 0.1e-3 < min(want) and max(want) < td + 0.91e-3  # td − 0.09 … td + 0.90 ms
 
 
 @pytest.fixture(scope="module")

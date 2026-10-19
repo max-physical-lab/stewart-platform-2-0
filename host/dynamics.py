@@ -39,11 +39,12 @@ import numpy as np
 from balance.kin import CrankIK, euler_rates, pose_rotation
 from balance.params import drive
 from balance.plant import ASSETS
-from balance.servo import load
+from balance.servo import F5_RPM_MAX, MACHINE_VDC, load, rpm_cap, with_vdc
 
 CLOSE_M = 1e-9  # loop closure, m and rad (the floor is ~1e-12: the MJCF's 12 digits vs rig.json)
 ITERS = 20  # Gauss–Newton steps from one start
 RCOND = 1e-10  # Jc_o's singular values below this (relative) are its null space
+SI = np.array([1e-3] * 3 + [np.pi / 180] * 3)  # pose unit -> m, rad
 
 
 def _solve(A: np.ndarray, B: np.ndarray) -> np.ndarray:
@@ -61,9 +62,15 @@ class ReachBoundary(ValueError):
 
 
 class Dynamics:
-    def __init__(self, rig: dict, xml: Path = ASSETS / "stewart.xml"):
+    def __init__(self, rig: dict, xml: Path = ASSETS / "stewart.xml", rpm_max: float | None = None):
+        """rpm_max: the host's motor-speed cap (RPM; default balance/servo.py rpm_cap
+        at the machine's supply), what its plans keep every motor under (host/plan.py)."""
         spec = mujoco.MjSpec.from_file(str(xml))
-        self.servo, fixed = load()  # the fitted drive (its budget: host/plan.py)
+        servo, fixed = load()  # the fitted drive at the machine's supply (its budget: host/plan.py)
+        self.servo = with_vdc(servo, fixed, MACHINE_VDC)
+        self.rpm_max = rpm_cap(self.servo, fixed) if rpm_max is None else float(rpm_max)
+        if not 0 < self.rpm_max <= F5_RPM_MAX:
+            raise ValueError(f"rpm_max {self.rpm_max}: the F5 speed field is 0–{F5_RPM_MAX} RPM")
         self.j0 = fixed["j0"]
         self.drive = drive(rig, self.j0)
         names = [j["name"] for j in rig["legs"][0]["joints"]]  # crank, then the passive joints
@@ -188,6 +195,20 @@ class Dynamics:
             out["h"] = T.T @ (d.qfrc_bias - g_tree + Mt @ acc)
             d.qvel[:] = 0
         return out
+
+    def stiffness(self) -> float:
+        """Crank N·m/rad of a holding drive: at rest the fitted cascade
+        answers a position error e (motor rad) with α = KV·KP·e, through the
+        gear η·N. Proportional only: the drive's integral action (Ki) is not
+        identified by the bench (docs/simulation.md), so a held load sags."""
+        N = self.drive["ratio"]
+        return self.drive["efficiency"] * N * N * self.j0 * self.servo["kv"] * self.servo["kp"]
+
+    def sag(self, pose) -> np.ndarray:
+        """Where gravity holds the platform off a commanded pose (pose units:
+        mm, deg): each crank off by g/K, mapped through Jq."""
+        m = self.model(pose)
+        return np.linalg.solve(m["Jq"], -m["g"] / self.stiffness()) / SI
 
     def crank_q(self, pose) -> np.ndarray | None:
         """Crank angles at a pose, each leg on its pose-0 branch (None out of reach)."""

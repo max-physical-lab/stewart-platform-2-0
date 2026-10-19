@@ -46,7 +46,7 @@ from . import certify, clock, commands, report, world
 from .gate import Gate, admit
 from .runner import Runner
 from .usb import Link
-from .safety import Safety
+from .safety import BetweenWalls, Safety
 
 RATE = 800.0  # Hz, host ticks
 MODES = ("idle", "stream", "move", "script", "balance")
@@ -103,6 +103,8 @@ class Live:
         if self.thread.is_alive():
             self.thread.join()
         self.certifier.close()
+        if self.safety is not None:
+            self.safety.wall.close()  # the wall's child process (host/wallgate.py)
 
     def command(self, msg, page=None) -> None:
         """A command from `page` (its answers go to it alone): Pause and Resume act at once, and
@@ -152,7 +154,7 @@ class Live:
         motion = motion or Motion(p.rig, RATE)  # its models take a second: kept while the build is
         tau = lag(ball)  # fitted once per ball and build (~1 s; balance/scenarios.py)
         if self.safety is None or self.safety.space.srv.signature != p.signature:  # npm run space since: anew
-            old, self.safety = self.safety, Safety(p.signature)  # refuses a plant built for another space
+            old, self.safety = self.safety, Safety(p.signature, background=self.certifier.background)  # refuses a plant built for another space
             if old is not None:  # only once the new one stands (a failure keeps the old session whole)
                 old.close()
         self.certifier.prepare(p.signature)  # its worker builds meanwhile (host/certify.py)
@@ -180,9 +182,15 @@ class Live:
             raise ValueError(f"not while the pose is unknown: {h.lost}")
         if mode != "idle" and state != "on":
             raise ValueError(f"the machine is {state}: Enable it first")
+        if mode == "stream" and h.mode is self.motion and self.motion.plan is not None:  # a move under way
+            self._enter(mode)  # it carries on; the stream starts at its end (_power)
+            self.entering = self.motion.plan.end
+            return
         if mode == "stream":
             try:
-                self.safety.start(h.setpoint)  # certified from where the host is (a move cut short: mid-way)
+                self.safety.start(commands.rest(self))  # where the host comes to rest (a stream's filter: its target)
+            except BetweenWalls:  # in the space, past the fast wall: a move inward, not a way out home
+                raise
             except ValueError:  # motion's plan and filter advance only while it is the host's mode
                 if h.mode is self.motion and (self.motion.plan is not None or self.motion.filter.moving()):
                     raise ValueError("still moving outside the motion space: Stream once it has settled") from None
@@ -210,7 +218,7 @@ class Live:
         else:
             new = Hold(h.setpoint)
         if mode != "stream":
-            self.safety.limit = None  # a stream's
+            self.safety.leave()  # a stream's replies on the way, its limit: dropped
         if new is self.motion and h.mode is not self.motion:  # between stream and move it carries on
             self.motion.plan = None
             self.motion.filter.reset(h.setpoint)
@@ -266,8 +274,10 @@ class Live:
 
     def _commands(self) -> None:
         """Every queued command, in order; those needing the motion space wait for a way out
-        being certified (host/certify.py). Their own time is not simulated (host/clock.py)."""
+        being certified (host/certify.py). Their own time is not simulated (host/clock.py).
+        Then what the gate certified meanwhile (host/wallgate.py)."""
         certify.commands(self)
+        commands.walked(self)
 
     def _run_command(self, page, msg) -> None:
         commands.run(self, page, msg)
@@ -291,8 +301,9 @@ class Live:
                 self.mode, self.target_by, h.mode = "idle", None, Hold(h.setpoint)
                 self.emit({"type": "error", "message": f"stream: {e}"})
             else:
-                if self.held is not None:
-                    self.motion.stream(self.safety.stream(self.held))
+                pose = None if self.held is None else self.safety.stream(self.held)
+                if pose is not None:  # else it comes back through the gate (commands.walked)
+                    self.motion.stream(pose)
             self.entering = self.held = None
 
     def _frame(self) -> dict:

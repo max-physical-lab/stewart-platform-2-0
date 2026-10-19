@@ -143,7 +143,8 @@ class Space:
 
     def check(self, pose, meshes: bool = True) -> dict | None:
         """The stop at `pose` (None: feasible, and the platform moves there).
-        meshes: False = the kinematic constraints only."""
+        meshes: False = the kinematic constraints only; FAST = the meshes by
+        their bounds alone (space/project.py: the Stream gate's wall)."""
         pose, P = _pose(pose), self._platform()
         with self.srv.lock:
             return _stop(self.srv.space.check(P, pose, meshes=meshes)["stop"])
@@ -172,7 +173,8 @@ class Space:
 
     def segment(self, to, meshes: bool = True) -> Walk:
         """Walk the straight line to `to`; the platform ends at the walk's pose.
-        meshes: False = the kinematic constraints only (IK, joint tables)."""
+        meshes: False = the kinematic constraints only (IK, joint tables);
+        FAST = the fast wall's walk (space/project.py)."""
         to, P = _pose(to), self._platform()
         with self.srv.lock:
             r = self.srv.space.segment(P, to, meshes=meshes)

@@ -1,7 +1,8 @@
 """balance/stepper.py (the plant step in numba) against Plant.step (Python):
 the same commands, bit for bit — qpos, qvel, α, the load — through moves,
 a released drive (passive torque), a platform wrench, a ball with drag and a
-push, on lumped and clocked drives."""
+push, on lumped and clocked drives; the drives' ceiling the dq motor's at
+the machine's 24 V (its tables) and the bench's fitted P/|ω| (vdc=None)."""
 
 import numpy as np
 import pytest
@@ -10,8 +11,8 @@ from balance import plant as P
 from balance.plant import Plant
 
 
-def _pair(clocks):
-    ref, fast = Plant("golf", clocks=clocks, fast=False), Plant("golf", clocks=clocks)
+def _pair(clocks, vdc=P.MACHINE_VDC):
+    ref, fast = Plant("golf", clocks=clocks, fast=False, vdc=vdc), Plant("golf", clocks=clocks, vdc=vdc)
     for p in (ref, fast):
         p.place_ball((12.0, -7.0), 0.5, (40.0, 0.0, 0.0))
     return ref, fast
@@ -21,12 +22,12 @@ def _bits(a, b) -> bool:
     return np.array_equal(np.asarray(a).view(np.int64), np.asarray(b).view(np.int64))
 
 
-@pytest.mark.parametrize("clocked", [False, True])
-def test_stepper_matches_plant_step(clocked, monkeypatch):
+@pytest.mark.parametrize("clocked,vdc", [(False, P.MACHINE_VDC), (True, P.MACHINE_VDC), (False, None)])
+def test_stepper_matches_plant_step(clocked, vdc, monkeypatch):
     monkeypatch.setattr(P, "FRICTION", 2e-3)  # placeholders 0: nonzero, so the passive torque counts (read at Plant())
     monkeypatch.setattr(P, "DETENT", 1e-3)
     clocks = [(0.995e-3 * (1 + 0.003 * i), 0.15e-3 * i) for i in range(6)] if clocked else None
-    ref, fast = _pair(clocks)
+    ref, fast = _pair(clocks, vdc)
     rng = np.random.default_rng(4)
     s, chunks = 0, 0
     while s < 6000:
@@ -62,6 +63,7 @@ def test_stepper_matches_plant_step_through_every_frame_and_callback(clocked):
     clocks = [(0.995e-3 * (1 + 0.003 * i), 0.15e-3 * i) for i in range(6)] if clocked else None
     ref, fast = Plant("golf", clocks=clocks, fast=False), Plant("golf", clocks=clocks)
     logs, rngs = ([], []), (np.random.default_rng(7), np.random.default_rng(7))
+    tripped = False  # some drive's stall protection ran (the 24 V drives follow closer: a 0.1 rad window)
     while ref.s < 4000:
         for p, log, g in zip((ref, fast), logs, rngs):
             if g.random() < 0.5:
@@ -76,7 +78,7 @@ def test_stepper_matches_plant_step_through_every_frame_and_callback(clocked):
             elif kind == 3:
                 dv.request(t, lambda ts, dv=dv, log=log, p=p: log.append((ts, p.t, dv.read_pos(), dv.read_err())))
             elif kind == 4:
-                dv.set_stall(t, 0.3, 0.005, lambda tr, log=log, p=p: log.append(("stall", tr, p.t)))
+                dv.set_stall(t, 0.1, 0.005, lambda tr, log=log, p=p: log.append(("stall", tr, p.t)))
             elif kind == 5:
                 dv.set_silence(t, 5e-3, lambda tr, log=log, p=p: log.append(("silence", tr, p.t)))
             else:
@@ -90,4 +92,5 @@ def test_stepper_matches_plant_step_through_every_frame_and_callback(clocked):
         for name in ("qpos", "qvel", "ctrl", "qfrc_applied", "xfrc_applied"):
             assert _bits(getattr(ref.d, name), getattr(fast.d, name)), (ref.s, name)
         assert _bits(ref.alpha, fast.alpha) and _bits(ref.load, fast.load) and logs[0] == logs[1], ref.s
-    assert any(dv.tripped for dv in ref.drives) and len(logs[0]) >= 50
+        tripped = tripped or any(dv.tripped for dv in ref.drives)
+    assert tripped and len(logs[0]) >= 50

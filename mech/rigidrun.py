@@ -9,8 +9,12 @@ mechanism); without it, the built twin on the same model, so designs compare
 like for like (mech.plots --compare). Keys, web/sim's: rate (host Hz, default
 400), speed (F5 RPM, default 3000), acc (F5 0–255); J0 (rotor inertia, g·cm²:
 the torque and power ceilings stay in N·m, W), fill (printed parts' effective
-fill, 0–1), skew (seed: per-leg command delay drawn from the measured
-1.7–2.8 ms, docs/hardware/servo42d-model.md K7; default the fit's td).
+fill, 0–1), skew (seed: per-leg command delay drawn over the drive's tick
+phase, td − 0.09 … td + 0.90 ms, a bus pair's second 0.24 ms later:
+balance/drive.py BENCH_SERVE, servo42d-model.md K7; default the fit's td).
+The drives' ceiling is the dq motor's at the machine's supply (balance/servo.py
+with_vdc, MACHINE_VDC), as the plant's; vdc=None runs the bench's fitted
+P/|ω| (the recorded JS's).
 -> design/out/sim_<scenario>[_<key><value>…][_r<r>_b<beta>_e<e>[_R<radius>]]_rigid.json:
 {simulator: mech.rigid, design, home, log, ratio, q0, saturation, stats}.
 """
@@ -21,7 +25,8 @@ import json
 import math
 import time
 
-from balance.servo import load
+from balance.drive import BENCH_SERVE, TICK
+from balance.servo import MACHINE_VDC, at_j0, load, with_vdc
 from design.ops import materialize
 from design.variant import built_extension, current_design, design_scene
 from host.scripts import SCRIPTS
@@ -34,15 +39,19 @@ from .rigid import simulate
 from .simsummary import summary
 
 SIMULATOR = "mech.rigid"
+FRAME = 0.244e-3  # s, one F5 frame on the 500 kbps wire (balance/can.py)
 
 
-def leg_delays(seed: float, n: int = 6) -> list:
-    """Per-leg command delays (s): seeded uniform in the measured 1.7–2.8 ms (K7), the JS's draw."""
+def leg_delays(td: float, seed: float, n: int = 6) -> list:
+    """Per-leg command delays (s), seeded (the JS's generator): the fit's td is the
+    bench's tick phase (an F5 served BENCH_SERVE after its send); a leg's own phase
+    puts its F5 on the wire (one frame, the second of a bus pair waits another)
+    and then up to one TICK before it is served."""
     x = max(1, int(math.floor(seed + 0.5)))
     out = []
-    for _ in range(n):
+    for i in range(n):
         x = (x * 16807) % 2147483647
-        out.append(1.7e-3 + 1.1e-3 * (x / 2147483647))
+        out.append(td - BENCH_SERVE + FRAME * (1 + i % 2) + TICK * (x / 2147483647))
     return out
 
 
@@ -72,18 +81,20 @@ def scene_of(design: dict | None, scene=None):
     return materialize(d), d.catalog, d.rig
 
 
-def run(meshes: dict, catalog: dict, rig: dict, home: list, name: str, opts: dict) -> dict:
-    """One scenario -> the sim file's content (without design), plus tdMs and ms."""
+def run(meshes: dict, catalog: dict, rig: dict, home: list, name: str, opts: dict,
+        vdc: float | None = MACHINE_VDC, delays=None) -> dict:
+    """One scenario -> the sim file's content (without design), plus tdMs and ms;
+    delays(td, seed) -> per-leg delays in place of leg_delays."""
     params, fixed = load()
     j0 = opts["J0"] * 1e-7 if "J0" in opts else None
     mech = mech_model(meshes, catalog, rig, ASSUMED.with_(j0=j0, fill=opts.get("fill")))
-    servo = params if j0 is None else {**params, "amax": fixed["tau_max"] / j0, "pacc": fixed["p_acc_W"] / j0,
-                                       "pbrk": fixed["p_brk_W"] / j0}
+    servo = params if vdc is None else with_vdc(params, fixed, vdc)
+    servo = servo if j0 is None else at_j0(servo, fixed, j0)
     sc = SCRIPTS[name]
     kw = {k: opts[k] for k in ("rate", "speed") if k in opts}
     if "acc" in opts:
         kw["acc"] = int(opts["acc"])
-    td = leg_delays(opts["skew"]) if "skew" in opts else None
+    td = (delays or leg_delays)(params["td"], opts["skew"]) if "skew" in opts else None
     t0 = time.perf_counter()
     res = simulate(Platform(rig), mech, servo, home, sc.trajectory, sc.duration, push=sc.push, td=td, **kw)
     return {"simulator": SIMULATOR, "home": home, **res,

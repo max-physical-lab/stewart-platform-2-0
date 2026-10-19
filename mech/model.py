@@ -35,7 +35,7 @@ class Assumed:
     printed-load bench (servo42d-model.md §9) and must match servo.json fixed.j0: the torque
     ceiling is J0·A_MAX = 0.38 N·m."""
     density: dict = field(default_factory=lambda: _density(PRINT["fill"]))  # by catalog finish
-    rotor_inertia: float = 129e-7
+    rotor_inertia: float = 128e-7
     stage_efficiency: float = MATERIALS["stage_efficiency"]  # per GT2 belt stage (typ. 0.95–0.98)
     payload_m: float = 0.0
     payload_c: tuple = (0.0, 0.0, 20.0)  # mm above the plate center at home

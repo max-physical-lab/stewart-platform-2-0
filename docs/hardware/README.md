@@ -14,12 +14,18 @@
 
 機構細節與量測數值見 [`../mechanism.md`](../mechanism.md)。
 
+## 已定
+
+| 項目 | 決定 | 依據 |
+|---|---|---|
+| 馬達 | **MKS SERVO42D**（使用者 2026-10-18 定案，不採用 42ES）。模型擬合的工作點：vFOC 3 A、PID `[1024,10,0,0]`（PID 未定，K6） | 模擬用的模型由這顆馬達的 bench 擬合（[`../mechanics.md`](../mechanics.md) §2、`mech/servo_score.py` 逐資料集誤差）；行為見 [`servo42d-model.md`](servo42d-model.md) |
+| 驅動器電源 | **24 V**（使用者 2026-10-19 定案） | 高速轉矩受電壓限制：dq 馬達模型（`balance/motor_dq.py`，規格書 R、L、Kt + 實測 0.387 N·m 上限）擬合 bench 得 13.55 V（Kt 用 bench 1 A 實測 0.190 N·m/A；規格書 0.235 給 11.8 V），所以 bench 推定是 12–14 V 級電源（推論，bench 電源沒記錄）；24 V 時 770 / 1250 / 1500 RPM 的加速轉矩 0.343 / 0.212 / 0.177 N·m，bench 的 0.181 / 0.111 / 0.093。模擬的機器（plant）與主機預算預設 24 V（`MACHINE_VDC`） |
+
 ## 尚未決定 / 不在 CAD 裡
 
 | 項目 | 現況 | 影響 |
 |---|---|---|
-| 開機定位 | **減速比已定 N = 16**：單圈編碼器只能在曲柄 ±11.25° 內唯一定位，但任務工作空間的曲柄擺動是 −33°…+35°（馬達 ±1.5 圈） | 需要其一：開機時平台在已知的降落位（曲柄角落在已知 ±11° 窗內）、歸零開關、曲柄端絕對感測器，或 42ES 原生多圈。見 [lessons C](lessons-from-1.0.md#c-編碼器與校正--適用加減速箱後有新問題) |
-| 馬達型號 | CAD 放的是 SERVO42D | 若換成 42ES：協議位元組相容，但沒有 CAN PID、需要 `0x60` 存檔、有原生多圈。對照表見 [`servo-can-hub.md`](servo-can-hub.md) |
+| 開機定位 | **減速比已定 N = 16**：單圈編碼器只能在曲柄 ±11.25° 內唯一定位，但任務工作空間的曲柄擺動是 −33°…+35°（馬達 ±1.5 圈） | 需要其一：開機時平台在已知的降落位（曲柄角落在已知 ±11° 窗內）、歸零開關或曲柄端絕對感測器（馬達已定 42D，沒有原生多圈）。見 [lessons C](lessons-from-1.0.md#c-編碼器與校正--適用加減速箱後有新問題) |
 | 控制器 | **已定（2026-10-17）：STM32G474，FDCAN1/2/3 各接一顆 VP230，每條匯流排兩顆馬達** | 韌體與接線約束見 [`controller-g474.md`](controller-g474.md)。bench 目前用 ESP32-S3 + VP230 橋接（[`firmware/can-bridge`](../../firmware/can-bridge)） |
 | 各腿的 CAN 位址與方向 | 建議：ID = 腿號 + 1（全域唯一）；FDCAN1 接 leg_0/1、FDCAN2 接 leg_2/3、FDCAN3 接 leg_4/5（同一對腿）；方向在主機端處理 | 尚未寫進 `rig.json`（`motor_id` 仍是 `null`），裝機時實測確認 |
 
@@ -28,9 +34,9 @@
 - [`servo42d-model.md`](servo42d-model.md)：**SERVO42D 實測行為模型**（2.0 bench 三輪研究的整合：通訊、指令語意、控制迴路、狀態量、座標、保護、手冊勘誤、對 2.0 的含義、下一輪負載實驗）。手冊與實測衝突時以它為準。
 - [`controller-g474.md`](controller-g474.md)：STM32G474 × 3 條 CAN 主控的設計約束（FDCAN 官方限制、每條匯流排的預算、排程、開機與故障流程、接線檢查）。
 - [`lessons-from-1.0.md`](lessons-from-1.0.md)：**1.0 實機教訓精華**（CAN 同 ID 相剋、vFOC 純 P、編碼器、傾倒、安全紀律）。碰任何硬體之前必讀。
-- [`servo-can-hub.md`](servo-can-hub.md)：SERVO42D ↔ 42ES 雙產品線總覽（相容矩陣、碼重映射）。
+- [`servo-can-hub.md`](servo-can-hub.md)：SERVO42D ↔ 42ES 雙產品線總覽（相容矩陣、碼重映射；2.0 只用 42D，42ES 部分僅供參考）。
 - [`servo42d/00-index.md`](servo42d/00-index.md)：SERVO42D/57D CAN 手冊（V1.0.9 整理版），可依指令碼查表。
-- [`servo42es/00-index.md`](servo42es/00-index.md)：SERVO42ES/57ES CAN 手冊（V1.0.1 整理版），原始 PDF 在 `servo42es/refs/`。
+- [`servo42es/00-index.md`](servo42es/00-index.md)：SERVO42ES/57ES CAN 手冊（V1.0.1 整理版，2.0 不採用，僅供參考），原始 PDF 在 `servo42es/refs/`。
 - [`mega-upgrade-eval/`](mega-upgrade-eval/README.md)：1.0 時期的升級評估（ESP32-S3 + 42ES + 1:3 行星減速、BOM、接線 SVG）。**是參考，不是 2.0 的定案。**
 
 CAN 共通事實（兩條產品線一致）：標準幀、500 kbps、位址 0x01–0x06、`CRC = (CAN_ID + 所有 data bytes) & 0xFF`、big-endian。常用指令：`0x30`/`0x35` 讀取編碼器、`0x92` 把當前位置設為零點、`0xF3` 使能、`0xF5` 絕對位置模式（可即時更新目標）、`0xF7` 緊急停止、`0x8C` 設定回覆模式（no-ack）。

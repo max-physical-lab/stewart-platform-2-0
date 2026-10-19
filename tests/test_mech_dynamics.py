@@ -15,6 +15,7 @@ from tests.conftest import _built
 CASES = [[[0] * 6, None], [[15, -10, 12, 8, -5, 10], [1, -2, 0.5, 3, -1, 2]], [[0, 0, 20, 0, 0, 0], [2] * 6],
          [[10, 5, 0, -10, 12, -30], [-2, 1, 0, 2, 1, -1]]]
 ASSUMED_CASE = {"J0": 200, "fill": 0.3}  # g·cm², 0–1
+JS_J0 = 129e-7  # kg·m²: the recorded JS's rotor inertia (web/sim/params.js then; servo.json's is 128 now)
 
 
 @pytest.fixture(scope="module")
@@ -36,7 +37,7 @@ def js(rec) -> dict:
 @pytest.fixture(scope="module")
 def mech():
     s = load_scene()
-    return mech_model(s.meshes, s.catalog, s.rig)
+    return mech_model(s.meshes, s.catalog, s.rig, ASSUMED.with_(j0=JS_J0))  # the inputs the JS was recorded on
 
 
 def test_mass_model_matches_js(js, mech):

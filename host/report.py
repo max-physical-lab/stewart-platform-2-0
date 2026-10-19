@@ -7,7 +7,8 @@ simulation has is kept apart, so the real machine drops it and nothing else:
   (only while the machine is on; it falls back to idle when it is not),
   {type: stream, pose} (clamped to the motion space: host/safety.py),
   {type: move, target, speed} (refused if it leaves the space), {type: script, name},
-  {type: stopScript} (only while a script runs). Modes: idle (hold), stream
+  {type: stopScript} (only while a script runs), {type: ranges, pose, box?} (the
+  sliders' feasible intervals there, within box [lo, hi] (their tracks), space/project.py: answered later, host/wallgate.py). Modes: idle (hold), stream
   and move (host/motion.py; switching between them keeps the motion going),
   script (host/scripts.py: a move home, then the trajectory), balance
   (host/modes.py with balance/control.py);
@@ -22,8 +23,10 @@ simulation has is kept apart, so the real machine drops it and nothing else:
   (power-cycled: cold). A script's push acts on the plant, at simulated
   times fixed when the script starts.
 Each command comes from a page (`command(msg, page)`); what answers it goes
-to that page only ({to: page, ...}): refused {re: its type, message} and
-planned {T, Tmin, binding}. Everything else goes to every page: hello and
+to that page only ({to: page, ...}): refused {re: its type, message},
+planned {T, Tmin, binding} and ranges {pose, lo, hi (6 each: per axis the
+connected interval around pose on the fast wall, the other five fixed), why
+{lo, hi} (each end's stop; null: free to the box), us} or {pose, refused} (pose is off the wall). Everything else goes to every page: hello and
 frames (below) and error {message, fatal?, restarted?} (the
 world's or the session's: a ball off the plate, a restart).
 
@@ -33,6 +36,7 @@ report; `sim` (and hello.sim) only a simulation has, and the real machine
 leaves out.
 
 hello {rate, rpmMax, torqueShare, ratio, scripts, mode, power (the state), home (the rest pose),
+  space: [lo, hi] (6 each: per pose axis the motion space's certified extremes, motion_space.json extents),
   balance: {target, settle, tiltMax (min(spec, the ball's certified cap at home))},
   sim: {balls, kind, plateTop, k, paused, kMax (the fastest timescale it takes), drop: {r_mm, height_mm, v_max_mm_s},
         landed_mm, dwell}}
@@ -49,8 +53,15 @@ frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.
   balancer's cap, per ball: hello's is the ball's at connect), and what a way out
   being certified off the session thread is for (`certifying`: {move: target} |
   {mode} | {script}, with the walk's `stage` and its `percent` once it reports
-  one, null: none; host/certify.py).
-frame sim: the plate's true pose (what the page draws), the ball (world mm,
+  one, null: none; host/certify.py); outside Stream and Move, `targetJoints`:
+  the target's joint vector (6×6 rad [leg][A, Rc, R1, Rr, R2, R3], solved on
+  the host: Drawn below; null if it does not close),
+  the ghost the pages draw (in Stream and Move it is their sliders',
+  host/place.py). The pages run no IK: they draw a pose from its joints.
+frame sim: the plate's true pose (`world`) and the machine's joint vector
+  (`joints`, read off the MuJoCo state, 1e-5 rad: balance/joints.py), what the
+  page draws (a real machine's host would send host.joints, its IK at the
+  measured pose, with host.pose), the ball (world mm,
   quaternion wxyz), the drives' peak load since the last frame (the real
   drives have no such read), how fast it runs (rt: simulated s per wall s) and
   could run (rtMax: its loop flat out, from the measured cost of advancing,
@@ -63,12 +74,15 @@ from __future__ import annotations
 
 import subprocess
 import time
+import weakref
 from pathlib import Path
 
 import numpy as np
 
+from balance import joints
 from balance.ball import BALLS
 from balance.scenarios import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM
+from space.platform import Platform
 
 from .modes import Balance
 from .plan import RPM_MAX, TORQUE_SHARE
@@ -76,6 +90,42 @@ from .scripts import SCRIPTS, ScriptRun
 
 # the drops the Monte Carlo verified (balance/scenarios.py DROP): the pitcher's bounds
 ENVELOPE = {"r_mm": DROP["r"], "height_mm": list(DROP["height"]), "v_max_mm_s": DROP_V}
+
+
+class Drawn:
+    """What the pages draw without IK, per plant: its joint vector's qpos
+    addresses, and the target's full IK on the host (space/platform.py, not
+    the control loop's crank IK), its branch tracked from frame to frame (the
+    gimbals nearest the last frame's). Not session state: a restored session
+    walks from pose 0 again (the same branches: the cranks' kept by name)."""
+
+    def __init__(self, plant):
+        self.adr, self._aim = joints.addresses(plant.m, plant.rig), Platform(plant.rig)
+
+    def target(self, pose) -> list | None:
+        r = self._aim.solve(pose)
+        if not r.ok:  # the way from the last target may be what fails (a flip, out of reach between): from pose 0
+            self._aim.reset()
+            r = self._aim.solve(pose)
+        return joints.rounded(r.q) if r.ok else None  # unreachable: none (the pages keep the last)
+
+
+# plant -> Drawn, not the session's state (never written to a snapshot). Each plant's frames are built
+# on one thread (its session's, simulate.py's, a restore's before it starts); entries are GIL-atomic
+_drawn: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
+def warm(rig: dict) -> None:
+    """The target IK's kernels loaded (numba's cache: ~0.5 s the first time in a process: the
+    platform and its walk), so the first frame does not wait on them: the server's, while it builds a session."""
+    Platform(rig).solve([0, 0, 1, 0, 0, 0])
+
+
+def drawn(plant) -> Drawn:
+    """The plant's Drawn (built on its first frame: ~1 ms, the first in a process ~0.5 s)."""
+    if (d := _drawn.get(plant)) is None:
+        d = _drawn[plant] = Drawn(plant)
+    return d
 
 
 def _build() -> str | None:
@@ -95,7 +145,7 @@ def hello(live) -> dict:
     return {"type": "hello", "build": BUILD, "rate": live.rate, "rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE,
             "ratio": live.motion.planner.drive["ratio"], "scripts": {n: s.label for n, s in SCRIPTS.items()},
             "mode": live.mode, "power": live.runner.machine.status().state,
-            "home": live.plant.home.tolist(),
+            "home": live.plant.home.tolist(), "space": live.safety.extent,
             "balance": {"target": list(live.spec.target), "settle": SETTLE_MM, "tiltMax": live.spec.tilt_max},
             "sim": {"balls": list(BALLS), "kind": live.ball, "plateTop": live.plant.plate_top, "k": live.k,
                     "paused": live.gate.paused,
@@ -126,12 +176,15 @@ def frame(live) -> dict:
            "script": script, "est": est,
            "limit": live.safety.limit if mode is motion else None,
            "certifying": live.certifier.job.state() if live.certifier.busy else None}
+    if mode is not motion:  # in Stream and Move the pages draw their sliders' target (host/place.py)
+        out["targetJoints"] = drawn(p).target(out["target"])
     if isinstance(mode, Balance):
         f = mode.seen
         out["cam"] = None if f is None else {"t": f.t, "px": None if f.px is None else f.px.tolist()}
         out["tiltMax"] = live.spec.tilt_max
     return {"type": "frame", "w": time.perf_counter(), "host": out,  # w: sent at (s, the host's clock: web/control/playout.js)
-            "sim": {"t": p.t, "world": p.pose().tolist(), "ball": ball, "kind": live.ball,
+            "sim": {"t": p.t, "world": p.pose().tolist(), "joints": joints.rounded(p.d.qpos[drawn(p).adr]),
+                    "ball": ball, "kind": live.ball,
                     "radius": p.ball.radius * 1e3, "load": live.runner.machine.take_load().tolist(),
                     "k": live.k, "rt": live.rt, "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k,
                     "paused": live.gate.paused}}
