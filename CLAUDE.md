@@ -43,7 +43,6 @@ uv run python -m twin.drawing [plate.step] [-o out.pdf]   # 頂板 1:1 切割圖
 npm run servo     # bench 數據 → SERVO42D 模型擬合 → web/assets/servo.json（背景跑）
 uv run python -m mech.servo_score [舊.json 新.json]   # 背景跑（felix）：伺服模型對 20 個 bench 資料集的誤差（步階、正弦串流、F6 起步、τ(ω)），換擬合前後對照
 sh tools/felix-run.sh <ref> '<指令>' [路徑…]   # 在 felix 跑任一指令（`npm run space` 之類的長工作該去那裡，不是這台）：ref 的 checkout + 本工作樹的 web/assets、cad/out 解到 /tmp/sp2-run-*，nice 10，排 2 個 run 槽（`tools/felix-slot.sh`，各 ncpu/4 workers），完事把指定路徑複製回 design/out/felix/<短 ref>/，中斷或結束都清掉 felix 上的 worktree 與 refs/runs（run 一開始就在 felix 上持有 `/tmp/sp2-lock-<id>` 到清理完，gc 看它判斷「還活著」）；清不掉會印警告，`sh tools/felix-gc.sh [-n]` 掃殘留（felix/gc/serve 共用 `tools/felix-lib.sh`）
-sh tools/oscar-heavy.sh <指令…>   # felix 掛了時這台的重工作 lane：lockf /tmp/sp2-heavy.lock 一次一個、SP2_WORKERS 預設 4（`space/cores.py` 預設 2）；複合指令自己包 `sh -c '…'`
 npm run delivery  # 背景跑（felix ~3 min 滿寬，run 槽下未重測）：模擬機器上量 F5 送達造成的抖動（3 組驅動器時脈 × 16 個 G474 相位）→ web/assets/delivery.json，主機的抖動預算讀它（時序、CAN、驅動器、G474 送達（`host/fwsend.py`）、量測協定或伺服參數改了要重跑，過期會被拒用）
 uv run python -m host.delivery_study   # 背景跑（felix）：G474 送達設計比較（計時器／playout／鎖 tick 4/5、9/10／速度欄位）× 五情境 × 3 組時脈 → design/out/delivery/compare.{json,md}（docs/hardware/g474-delivery.md §6）
 npm run mech      # `python -m mech.mech`：傳動力學（能力、減速比、皮帶、軸承；mech/dynamics.py 的閉鏈剛體模型 + design/coverage.py 的射線）→ design/out/mech.json（背景跑）

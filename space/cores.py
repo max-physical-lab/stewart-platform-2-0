@@ -17,7 +17,7 @@ it to ncpu/2 (the suite), tools/felix-slot.sh (tools/felix-run.sh) to ncpu/4
 per run slot, two slots: together they fill the machine. The caps are ceilings,
 not reservations (workers() still takes only the idle cores), and no half is set
 aside for the live twin: it keeps its priority through the lanes' nice 10.
-tools/oscar-heavy.sh sets 4 for one heavy job at a time here.
+tools/lane.sh <n> sets n for a heavy job here (slots of a memory-sized pool).
 
     uv run python -m space.cores    # prints the count (package.json: node --test)
 """
