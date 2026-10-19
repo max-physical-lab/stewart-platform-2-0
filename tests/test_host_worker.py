@@ -23,7 +23,10 @@ class Echo:  # the child's state: built there, from this module
 
     def spin(self, call, seconds):
         t = time.perf_counter()
+        n = 0
         while time.perf_counter() - t < seconds:
+            call.progress("spinning", n)  # one per sample: a test counts them
+            n += 1
             if call.cancelled():
                 raise ValueError("cancelled")
             time.sleep(0.01)
@@ -80,15 +83,27 @@ def test_cancel_reaches_its_call_only(worker):
 
 
 def test_a_closed_gate_holds_a_call_between_samples(worker):
-    f = worker.call("spin", 0.3)
-    time.sleep(0.15)  # spinning (the child was built by the tests before)
+    samples = []
+    f = worker.call("spin", 5.0, progress=lambda stage, n: samples.append(n))
+    t0 = time.time()
+    while not samples:  # spinning (the child may still be building: no sleep guesses when)
+        assert time.time() - t0 < 30
+        time.sleep(0.005)
     worker.gate.clear()
     try:
-        time.sleep(1.0)
-        assert not f.done()  # 0.3 s of spinning, held at its next check
+        time.sleep(0.1)  # the sample in flight lands, then it is held at its next check
+        held = len(samples)
+        time.sleep(0.5)
+        assert not f.done() and len(samples) == held  # no sample taken while held
     finally:
         worker.gate.set()
-    assert f.result(10) == "done"
+    t0 = time.time()
+    while len(samples) == held:  # it goes on when opened
+        assert time.time() - t0 < 30
+        time.sleep(0.005)
+    worker.cancel(f)
+    with pytest.raises(ValueError, match="cancelled"):
+        f.result(10)
 
 
 def test_a_dead_child_fails_its_call_and_the_next_starts_another(worker):

@@ -6,15 +6,19 @@ into tests/fixtures/js/<name>.json.
 Each fixture is keyed on the inputs its test reads, decoded (not the files'
 bytes: a rebuild that writes the same meshes keeps it): the meshes as the GLB
 stores them, the catalog fields the collider, the joint tables and the mass
-model read, rig.json, joint_limits.json, servo.json's parameters, the
+model read, rig.json, joint_limits.json, the servo's parameters, the
 materials (rig.json without its camera and note: no JS read them). Inputs that differ from the recording skip the test (the JS that
-could answer for the new ones is gone); `load` names which.
+could answer for the new ones is gone); `load` names which, and the skip is loud (conftest skip_stale: the run's
+summary lists it, SP2_STRICT_SKIPS fails the run). The servo is not one of them: the JS ran on servo_frozen.json, which the tests read
+(`frozen_servo`), so a refit of web/assets/servo.json does not retire them.
 """
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -23,6 +27,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "web" / "assets"
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "js"
+SERVO_FROZEN = FIXTURES / "servo_frozen.json"  # the servo.json the JS ran on: params, fixed
 PART_FIELDS = ("id", "name", "collide", "finish", "volume", "centroid", "bbox")
 
 
@@ -89,8 +94,8 @@ INPUTS = {
     "catalog": lambda: _catalog(_loaded()),
     "rig": _json(ASSETS / "rig.json", drop=("camera", "note")),  # nothing the JS read (the camera is still open)
     "joint_limits": lambda: _doc(_limits_as_js()),
-    "servo": _json(ASSETS / "servo.json", "params"),
-    "servo_fixed": _json(ASSETS / "servo.json", "fixed"),  # the bench J0 and ceilings (a run's J0 override)
+    "servo": _json(SERVO_FROZEN, "params"),  # the frozen one (`frozen_servo`): what the JS ran on, not the refit
+    "servo_fixed": _json(SERVO_FROZEN, "fixed"),  # the bench J0 and ceilings (a run's J0 override)
     "materials": lambda: _doc(_materials()),
 }
 
@@ -101,7 +106,7 @@ def key(*names: str, **extra) -> dict:
 
 
 def load(name: str, *names: str, **extra):
-    """The recorded JS answers for fixture `name`, or a skip when the inputs it
+    """The recorded JS answers for fixture `name`, or a loud skip when the inputs it
     was recorded on (`names` from INPUTS, `extra` test-made) have changed."""
     path = FIXTURES / f"{name}.json"
     doc = json.loads(path.read_text())
@@ -110,15 +115,9 @@ def load(name: str, *names: str, **extra):
         raise ValueError(f"{path.name}: recorded on {sorted(doc['key'])}, asked for {sorted(now)}")
     changed = sorted(k for k in now if now[k] != doc["key"][k])
     if changed:
-        pytest.skip(f"{', '.join(changed)} changed since the JS was frozen at {doc['commit']} ({path.name})")
+        from tests.conftest import skip_stale  # noqa: PLC0415
+        skip_stale(f"JS parity: {', '.join(changed)} changed since the JS was frozen at {doc['commit']} ({path.name})")
     return doc["data"]
-
-
-def save(name: str, commit: str, data, *names: str, **extra) -> Path:
-    path = FIXTURES / f"{name}.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"commit": commit, "key": key(*names, **extra), "data": data}, separators=(",", ":")) + "\n")
-    return path
 
 
 def js_meshes():
@@ -132,3 +131,30 @@ def js_meshes():
         m.setattr(collide, "SLACK", 0.0)
         m.setattr(limits, "slacked", lambda: built)
         yield
+
+
+@contextlib.contextmanager
+def frozen_servo():
+    """The servo the JS ran on (servo_frozen.json) where the code under test reads it, for one test: balance.servo
+    `load()`'s default path, the rotor inertia mech_model and rigidrun assume (mech/model.py ASSUMED: the refit moved
+    J0 128 -> 129 g·cm² the other way), mech/mech.py's and design/study.py's `ASSETS / "servo.json"` (an assets
+    directory of links to the real files, bar this one). Yields (params, fixed): `with jsfixture.frozen_servo():` in
+    a module fixture, or conftest's `frozen_servo` for a test."""
+    from balance import servo  # noqa: PLC0415
+    from mech import mech, model, rigidrun  # noqa: PLC0415
+    from space import scene  # noqa: PLC0415
+    params, fixed = servo.load(SERVO_FROZEN)
+    assumed = model.ASSUMED.with_(j0=fixed["j0"])
+    assert model.mech_model.__defaults__ == (model.ASSUMED,), "mech_model(…, a=ASSUMED) is the one default"
+    with tempfile.TemporaryDirectory() as tmp, pytest.MonkeyPatch.context() as m:
+        assets = Path(tmp)
+        for f in ASSETS.iterdir():
+            if f.name != "servo.json":
+                (assets / f.name).symlink_to(f)
+        (assets / "servo.json").symlink_to(SERVO_FROZEN)
+        m.setattr(servo.load, "__defaults__", (SERVO_FROZEN,))
+        m.setattr(model.mech_model, "__defaults__", (assumed,))
+        m.setattr(rigidrun, "ASSUMED", assumed)
+        m.setattr(mech, "ASSETS", assets)
+        m.setattr(scene, "ASSETS", assets)  # design/study.py _init imports it at its call
+        yield params, fixed

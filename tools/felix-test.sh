@@ -14,6 +14,8 @@
 # Half the cores: the other half is the two run slots (tools/felix-slot.sh), so
 # the suite, both runs and the live twin together fit felix (at full width they
 # froze it twice, 2026-10-19).
+# SP2_STRICT_SKIPS=1: a check skipped on stale inputs (tests/conftest.py skip_stale: a JS-parity
+# fixture after a CAD change, motion_space.json after a geometry change) fails the run.
 # Whole script in main(): the shell reads a function whole, so editing this file
 # while a suite waits in the queue does not shift the bytes it reads next.
 # Locked on felix for its whole life (tools/felix-lib.sh felix_hold) so that
@@ -46,7 +48,7 @@ main() {
   [ "$probe" -ne 75 ] || echo "felix-test: queued behind another suite (at most $wait s)" >&2  # 75: EX_TEMPFAIL, held
   # In the background and waited for: a TERM to this script runs the cleanup now,
   # not once the suite (or its hour in the queue) ends — sh defers traps behind a foreground child.
-  ssh_ "$felix" "cd $run && exec nice -n 10 lockf -k -t $wait $lock env SP2_WORKERS=\$(( \$(sysctl -n hw.ncpu) / 2 )) \
+  ssh_ "$felix" "cd $run && exec nice -n 10 lockf -k -t $wait $lock env SP2_WORKERS=\$(( \$(sysctl -n hw.ncpu) / 2 )) SP2_STRICT_SKIPS=1 \
     PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH npm --prefix $run test" </dev/null &  # $run: cleanup's pgrep finds a waiting one
   pid=$!
   wait $pid || status=$?

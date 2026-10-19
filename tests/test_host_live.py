@@ -10,8 +10,9 @@ from aiohttp import WSCloseCode, WSMsgType
 from aiohttp.test_utils import TestClient, TestServer
 
 from host.live import Live
-from host.record import record, write_index
+from host.record import write_index
 from host.server import make_app
+from tests.session import drive
 
 
 @pytest.fixture(scope="module")
@@ -22,16 +23,10 @@ def live(rig_json):
     return s
 
 
-def _run(live: Live, seconds: float) -> dict:
-    live.runner.advance(live.plant.t + seconds)
-    live._power()  # as the session loop does after each chunk
-    return live._frame()
-
-
 def test_a_streamed_target_is_reached(live):
     live._apply({"type": "mode", "mode": "stream"})
     live._apply({"type": "stream", "pose": [10, 0, 5, 0, 3, 0]})
-    f = _run(live, 0.6)
+    f = drive(live, 0.6)
     assert set(f) == {"type", "w", "host", "sim"}  # w: sent at (web/control/playout.js)
     assert np.allclose(f["host"]["setpoint"], [10, 0, 5, 0, 3, 0], atol=1e-3)
     assert np.abs(np.subtract(f["sim"]["world"], f["host"]["setpoint"])).max() < 0.05
@@ -41,29 +36,29 @@ def test_a_streamed_target_is_reached(live):
 def test_switching_stream_and_move_keeps_the_motion_going(live):
     live._apply({"type": "mode", "mode": "stream"})
     live._apply({"type": "stream", "pose": [0, 0, 0, 0, 0, 0]}, page=7)
-    _run(live, 0.8)
+    drive(live, 0.8)
     live._apply({"type": "stream", "pose": [20, 0, 0, 0, 0, 0]}, page=7)
-    _run(live, 0.1)
+    drive(live, 0.1)
     v = live.motion.filter.v.copy()
     assert v[0] > 10  # mm/s, on its way
     live._apply({"type": "mode", "mode": "move"})
     assert np.array_equal(live.motion.filter.v, v)  # not reset to rest
-    f = _run(live, 0.0)
+    f = drive(live, 0.0)
     assert f["host"]["target"][0] == 20 and f["host"]["targetBy"] == 7
     with pytest.raises(ValueError, match="still moving"):
         live._apply({"type": "move", "target": [0] * 6, "speed": 1})
     with pytest.raises(ValueError, match="switch to Stream"):
         live._apply({"type": "stream", "pose": [0] * 6})
     while live.motion.filter.moving():
-        _run(live, 0.1)
+        drive(live, 0.1)
     live._apply({"type": "move", "target": [0, 0, 0, 8, 0, 0], "speed": 1}, page=8)  # inside the motion space
-    _run(live, 0.05)
+    drive(live, 0.05)
     live._apply({"type": "mode", "mode": "stream"})  # mid-move: the move carries on, the stream starts at its end
     live._apply({"type": "stream", "pose": [0, 0, 0, 10, 0, 0]}, page=8)
     assert live.motion.plan is not None and np.array_equal(live.held, [0, 0, 0, 10, 0, 0])  # no chord from mid-move
-    _run(live, 1.0)  # the move ends: the held target streamed from there
+    drive(live, 1.0)  # the move ends: the held target streamed from there
     assert np.array_equal(live.motion.target(), [0, 0, 0, 10, 0, 0])
-    _run(live, 1.0)
+    drive(live, 1.0)
     assert np.allclose(live.host.setpoint, [0, 0, 0, 10, 0, 0], atol=1e-6)
 
 
@@ -74,22 +69,22 @@ def test_go_plans_a_move_and_reports_it_to_the_page_that_asked(live):
     home, up = live.plant.home, live.plant.home + [0, 0, 5, 0, 0, 0]
     live._apply({"type": "mode", "mode": "move"})
     while live.motion.filter.moving():
-        _run(live, 0.1)
+        drive(live, 0.1)
     live._apply({"type": "move", "target": home.tolist(), "speed": 1}, page=3)
-    _run(live, live.motion.plan.T + 0.1 if live.motion.plan else 0.1)
+    drive(live, live.motion.plan.T + 0.1 if live.motion.plan else 0.1)
     live.out.clear()
     live._apply({"type": "move", "target": up.tolist(), "speed": 1}, page=3)
     planned = [m for m in live.out if m["type"] == "planned"]
     assert planned and planned[0]["T"] > 0 and planned[0]["to"] == 3
-    assert _run(live, 0.01)["host"]["move"]["progress"] > 0
-    f = _run(live, planned[0]["T"] + 0.1)
+    assert drive(live, 0.01)["host"]["move"]["progress"] > 0
+    f = drive(live, planned[0]["T"] + 0.1)
     assert f["host"]["move"] is None and np.allclose(f["host"]["setpoint"], up, atol=1e-9)
 
 
 def test_a_script_goes_home_first_then_runs(live):
     live._apply({"type": "mode", "mode": "script"})
     live._apply({"type": "script", "name": "heave"})
-    f = _run(live, live.host.mode.home.T + 0.6)  # its planned move home, then the 0.5 s rise
+    f = drive(live, live.host.mode.home.T + 0.6)  # its planned move home, then the 0.5 s rise
     assert f["host"]["script"]["name"] == "heave" and f["host"]["setpoint"][2] == pytest.approx(live.plant.home[2] + 20)
     live._apply({"type": "mode", "mode": "idle"})
     with pytest.raises(ValueError, match="switch to Script"):
@@ -98,21 +93,21 @@ def test_a_script_goes_home_first_then_runs(live):
 
 def test_a_cold_machine_lies_off_until_enabled_and_falls_back_when_released(rig_json):
     s = Live(rig_json, lambda m: None, seed=0)
-    f = _run(s, 0.05)
+    f = drive(s, 0.05)
     assert f["host"]["power"]["state"] == "off" and f["sim"]["world"][2] < -15  # on its stops
     with pytest.raises(ValueError, match="off: Enable"):
         s._apply({"type": "mode", "mode": "stream"})
     s._apply({"type": "power", "action": "enable"})
-    f = _run(s, 0.2)
+    f = drive(s, 0.2)
     assert f["host"]["power"] == {"state": "on", "drives": ["on"] * 6, "fault": None, "clearable": False} and f["host"]["mode"] == "idle"
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": [0] * 6, "speed": 1})
-    assert abs(_run(s, 1.5)["sim"]["world"][2]) < 0.05  # home
+    assert abs(drive(s, 1.5)["sim"]["world"][2]) < 0.05  # home
     s._apply({"type": "power", "action": "stop"})
-    f = _run(s, 0.2)
+    f = drive(s, 0.2)
     assert f["host"]["power"]["state"] == "stopped" and f["host"]["mode"] == "idle"
     s._apply({"type": "power", "action": "release"})
-    f = _run(s, 1.0)
+    f = drive(s, 1.0)
     assert f["host"]["power"]["state"] == "off" and f["sim"]["world"][2] < -15  # fell back
     assert abs(f["host"]["pose"][2] - f["sim"]["world"][2]) < 0.1  # the host's encoders follow it down
     with pytest.raises(ValueError, match="not while off"):
@@ -142,8 +137,8 @@ def test_the_server_serves_pages_and_a_live_session():
     asyncio.run(go())
 
 
-def test_a_recorded_run_has_what_the_replay_page_draws(tmp_path):
-    rec = record("golf", "offset")
+def test_a_recorded_run_has_what_the_replay_page_draws(tmp_path, golf_offset_run):
+    rec = golf_offset_run  # host.record.record('golf', 'offset'): tests/conftest.py
     n = len(rec["t"])
     assert n > 100 and all(len(rec[k]) == n for k in ("pose", "setpoint", "ball_pos", "ball_quat", "truth", "est"))
     assert rec["metrics"]["settle"] is not None and rec["frames"] and rec["t"][0] >= 0
@@ -163,7 +158,7 @@ def _script(live, name):
 def test_a_script_from_anywhere_goes_home_and_its_push_lands_on_time(live):
     live._apply({"type": "mode", "mode": "stream"})
     live._apply({"type": "stream", "pose": [15, 0, 5, 0, 0, 0]})
-    _run(live, 0.5)
+    drive(live, 0.5)
     run, start = _script(live, "push")
     assert run.home.T > 0  # a real move home from (15, 0, 5)
     live.runner.advance(start + 0.05)
@@ -198,7 +193,7 @@ def test_a_bad_command_changes_nothing(live):
     live._apply({"type": "mode", "mode": "move"})
     with pytest.raises(ValueError, match="speed"):
         live._apply({"type": "move", "target": [0] * 6, "speed": 2})
-    assert "load" in _run(live, 0.01)["sim"] and len(_run(live, 0.01)["sim"]["load"]) == 6
+    assert "load" in drive(live, 0.01)["sim"] and len(drive(live, 0.01)["sim"]["load"]) == 6
 
 
 def test_a_malformed_command_is_answered_and_the_session_goes_on(rig_json):

@@ -37,8 +37,9 @@ def studies():
     designs = designs_of(e0)
     js = jsfixture.load("coverage_study", "meshes", "catalog", "rig", "joint_limits", "servo", "materials",
                         designs=designs, dirs=DIRS, refine=REFINE, seed=11)
-    study._init({"dirs": DIRS, "seed": 11, "refine": REFINE, "coverage": True, "full": True, "homeOnly": False}, None)
-    py = [study.run(d) for d in [{**current_design(scene.rig), "baseline": True}, *designs]]
+    with jsfixture.frozen_servo():  # the servo the JS ran on
+        study._init({"dirs": DIRS, "seed": 11, "refine": REFINE, "coverage": True, "full": True, "homeOnly": False}, None)
+        py = [study.run(d) for d in [{**current_design(scene.rig), "baseline": True}, *designs]]
     return js, py
 
 

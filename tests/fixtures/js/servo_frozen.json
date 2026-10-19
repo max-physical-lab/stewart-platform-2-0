@@ -1,0 +1,22 @@
+{
+ "note": "The servo.json the frozen JS references were recorded on (params digest 3d296dbda9c92ca8, fixed 0b351650074cea7f): mech/servo_fit.py of dd60aa5 (the parent of 9299a60, the refit), rebuilt 2026-10-19 and checked against those digests. The JS parity tests read the servo from here (tests/jsfixture.py frozen_servo), so a refit of web/assets/servo.json does not retire them.",
+ "source": "2026-10-17-servo42d-id3/vfoc_3000_P1024-10-0-0",
+ "params": {
+  "td": 0.0016670197344037037,
+  "kp": 637.9438396710699,
+  "kv": 490.88325997485623,
+  "ff": 1.0,
+  "acc": 1.5000000000000004,
+  "amax": 29457.36434108527,
+  "pacc": 1124031.007751938,
+  "pbrk": 2403100.7751937984,
+  "dt": 0.0001
+ },
+ "fixed": {
+  "j0": 1.29e-05,
+  "tau_max": 0.38,
+  "p_acc_W": 14.5,
+  "p_brk_W": 31.0,
+  "source": "bench/results/2026-10-17-servo42d-load"
+ }
+}

@@ -7,7 +7,7 @@
     "assets": "npm run build && npm run servo && npm run space && npm run delivery",
     "servo": "uv run python -m mech.servo_fit",
     "delivery": "uv run python -m host.delivery",
-    "test": "uv run pytest -q -m '' -n auto --dist worksteal && node --test --test-concurrency=$(uv run python -m space.cores) tests/*.test.mjs",
+    "test": "uv run pytest -q -rs -m '' -n auto --dist worksteal && node --test --test-concurrency=$(uv run python -m space.cores) tests/*.test.mjs",
     "test:felix": "sh tools/felix-test.sh",
     "test:changed": "sh tools/test-changed.sh",
     "serve": "uv run python -m host.server",
