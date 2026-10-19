@@ -88,7 +88,9 @@ class Safety:
         self.chain: deque = deque()  # certified stream poses back from the gate, not yet handed on
         self.wall = WallGate(background, signature)  # the stream's walks and the slider ranges (host/wallgate.py)
         self.replies: list = []  # the gate's other replies since the last poll (ranges, errors)
-        self.refuge = np.array(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
+        space = json.loads((ASSETS / "motion_space.json").read_text())
+        self.refuge = np.array(space["home"]["pose"], float)
+        self.extent = [[e["min"] for e in space["extents"]], [e["max"] for e in space["extents"]]]  # per axis, certified
         self._warm(walks)
 
     def _warm(self, walks: bool) -> None:
