@@ -16,9 +16,13 @@ geometric series past it, G, or else by the fitted form, rest's
 max(1, min(2·kappa·r, lam·(1 − r))): FORM (joints, bodies, pairs) and
 FORM_REACH cover three times every sampled excess. Poses whose ball leaves the
 IK somewhere are skipped, each checked to be one the slack stops (else a
-miss, reported). Sampled, not proven.
+miss). Exit 1 on a miss or on a row FORM covers less than three times.
+Sampled, not proven. The defaults are the documented run (docs/architecture.md:
+the current space's paths, balance/carried.json, 1.5× each task's end, 612
+samples a pose); give older spaces' design/out/space_tasks.json too. Pairs:
+the ones listed above, not every pair the probe reads.
 
-    uv run python -m space.calibrate [tasks.json] [--extra balance/carried.json] [--beyond 1.5] [--n 100]
+    uv run python -m space.calibrate [tasks.json …] [--extra balance/carried.json] [--beyond 1.5] [--n 200]
                                      [--step 5] [--workers N]
 """
 
@@ -36,10 +40,11 @@ import numpy as np
 
 from . import nbfall, reach
 from .collide import Collider
+from .cores import workers
 from .error import ERR, curves, ratios, slack, states
 from .kin import wrap
 from .oracle import STEP, WALK, ball
-from .pipeline import TASKS, default_workers
+from .pipeline import TASKS
 from .platform import Platform
 from .scene import ASSETS, load_scene
 
@@ -181,27 +186,30 @@ def needed(lin, quad, r, need, times: float = 1.0) -> tuple:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("tasks", nargs="?", default=str(TASKS))
-    ap.add_argument("--extra", default=None, help="a JSON with poses: each walked toward from zero (else through home)")
-    ap.add_argument("--beyond", type=float, default=0.0,
-                    help="also each task's end pose times this, walked toward from zero as far as the IK goes")
-    ap.add_argument("--n", type=int, default=100)
+    ap.add_argument("tasks", nargs="*", default=[str(TASKS)], help="space_tasks.json files (default: the current space's)")
+    ap.add_argument("--extra", default="balance/carried.json",
+                    help="a JSON with poses: each walked toward from zero, straight and through home ('' for none)")
+    ap.add_argument("--beyond", type=float, default=1.5,
+                    help="also each task's end pose times this, walked toward from zero as far as the IK goes (0: none)")
+    ap.add_argument("--n", type=int, default=200, help="samples per family (3·n + 12 a pose)")
     ap.add_argument("--step", type=float, default=STEP)
-    ap.add_argument("--workers", type=int, default=default_workers())
+    ap.add_argument("--workers", type=int, default=None, help="default: space/cores.py")
     a = ap.parse_args()
-    tasks = json.loads(Path(a.tasks).read_text())
+    if a.workers is not None and a.workers < 1:
+        ap.error("--workers: at least 1")
+    tasks = [t for f in a.tasks for t in json.loads(Path(f).read_text())["tasks"]]
     doc = json.loads((ASSETS / "motion_space.json").read_text())
-    jobs = [(t["task"], t["path"], False) for t in tasks["tasks"]]
+    jobs = [(t["task"], t["path"], False) for t in tasks]
     home = doc["home"]["pose"]
     extra = json.loads(Path(a.extra).read_text())["poses"] if a.extra else []
     if a.beyond:
-        extra += [(np.asarray(t["pose"], float) * a.beyond).round(3).tolist() for t in tasks["tasks"]]
+        extra += [(np.asarray(t["pose"], float) * a.beyond).round(3).tolist() for t in tasks]
     for q in extra:
         jobs += [(f"extra {q} (straight)", [[0] * 6, q], True), (f"extra {q} (via home)", [[0] * 6, home, q], True)]
     t0, got = time.perf_counter(), {c: [] for c in CLASSES}
-    poses = skipped = 0
+    poses = skipped = short = 0
     missed = []
-    with ProcessPoolExecutor(a.workers, mp.get_context("spawn"), initializer=_init, initargs=(dict(ERR),)) as pool:
+    with ProcessPoolExecutor(a.workers or workers(), mp.get_context("spawn"), initializer=_init, initargs=(dict(ERR),)) as pool:
         futs = [pool.submit(_job, lab, pts, a.n, a.step, out) for lab, pts, out in jobs]
         for n, f in enumerate(futs):
             lab, rows, m, sk, miss = f.result()
@@ -216,6 +224,7 @@ def main() -> None:
         k1, l1, _ = needed(*R[:, :4].T)
         k3, l3, f = needed(*R[:, :4].T, times=3)
         past = f > np.maximum(1, np.minimum(2 * now[0] * R[:, 2], now[1] * (1 - R[:, 2])))
+        short += int(past.sum())
         b = np.minimum((R[:, 2] * 10).astype(int), 10)
         print(f"{c:<6} {len(R)} rows past the curvature's share; (kappa, lam) covering every excess ({k1:.3f}, {l1:.3f}), "
               f"3× every excess ({k3:.3f}, {l3:.3f}) (now {now}: {past.sum()} past it)")
@@ -228,8 +237,9 @@ def main() -> None:
                   f"lin {lin:.4g} quad {quad:.4g} r {r:.3f} need {need:.4g}")
     for lab, q in missed[:5]:
         print(f"MISSED {lab[:48]} at {q}: the ball leaves the IK, the slack passes")
-    if missed:
-        raise SystemExit(f"{len(missed)} poses whose ball leaves the IK pass the slack")
+    if missed or short:
+        raise SystemExit(f"{len(missed)} poses whose ball leaves the IK pass the slack; "
+                         f"{short} rows FORM covers less than three times")
 
 
 if __name__ == "__main__":
