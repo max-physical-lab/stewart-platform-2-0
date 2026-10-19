@@ -141,6 +141,42 @@ def test_diameter_given_its_pixel_is_the_diameter_projected_anew(cam):
             assert cam.diameter(c, R, 21.3, px) == cam.diameter(c, R, 21.3)
 
 
+def test_a_parked_ball_is_not_projected(monkeypatch):
+    # balance/sensor.py: not placed -> a frame without a pixel, and no projection (its fixed-point iteration) made for it
+    p = Plant("golf")
+    s = Sensor(p)
+    monkeypatch.setattr(s.cam, "project", lambda *a, **k: pytest.fail("projected a parked ball"))
+    f = s._expose(p.t)
+    assert f.px is None and f.d_px is None and np.array_equal(f.truth, p.ball_state()["pos"][:2])
+
+
+def test_the_kalman_matrices_are_the_ones_numpy_builds():
+    # BallKF._fq fills its own buffers entry by entry: the bits of building F, g, Q anew with numpy
+    kf, s = BallKF(0.4), KFSpec()
+    for dt in (1 / 800, 1 / 800 + 3e-17, 1.25e-3 * 7, 0.15, 1e-9, 0.2437):
+        F, g, Q = (a.copy() for a in kf._fq(dt))
+        F0 = np.array([[1, dt, dt * dt / 2], [0, 1, dt], [0, 0, 1]])
+        g0 = np.array([dt * dt / 2, dt, 0])
+        Q0 = s.accel ** 2 * np.outer(g0, g0) / dt + np.diag([0, 0, s.bias_walk ** 2 * dt])
+        assert F.tobytes() == F0.tobytes() and g.tobytes() == g0.tobytes() and Q.tobytes() == Q0.tobytes(), dt
+
+
+def test_a_frame_older_than_the_history_is_dropped_and_any_other_is_used():
+    # BallKF.correct finds the last tick at or before the exposure (bisect over the time-ordered history)
+    kf = BallKF(0.4)
+    kf.correct(0.0, np.array([5.0, -3.0]))  # the first frame
+    for k in range(1, 400):
+        kf.predict(k * 1.25e-3, np.array([0.0, 0.0]))
+    times = [h[0] for h in kf.hist]
+    assert times[0] > 1e-3
+    x = kf.x.copy()
+    kf.correct(times[0] - 1e-3, np.array([9.0, 9.0]))
+    assert np.array_equal(kf.x, x) and kf.seen == 0.0  # too late to use
+    for t_meas in (times[0], times[5], times[5] + 1e-4, times[-1] - 1e-9, times[-1], kf.t):
+        kf.correct(t_meas, np.array([9.0, 9.0]))
+        assert kf.seen == t_meas
+
+
 def test_camera_fps_has_one_owner(rig_json):
     """rig.json's camera.fps (twin/camera.py SPEC) is what the sensor's exposure period and the catch's onboard
     camera run at: a changed SPEC fails here instead of leaving both at 120 (audit A58)."""

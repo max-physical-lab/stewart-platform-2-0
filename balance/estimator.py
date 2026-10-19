@@ -18,8 +18,10 @@ the controller reads is for this instant, not for the frame's.
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from collections import deque
 from dataclasses import dataclass
+from operator import itemgetter
 
 import numpy as np
 
@@ -27,6 +29,7 @@ from .kin import pose_rotation
 
 G_MM = 9810.0  # mm/s²
 HISTORY = 0.15  # s of ticks kept (> the camera latency)
+_TIME = itemgetter(0)
 
 
 @dataclass(frozen=True)
@@ -52,12 +55,20 @@ class BallKF:
         self.t = 0.0
         self.hist: deque = deque()  # (t, x, P, a over the step that starts at t)
         self.seen = -np.inf  # exposure time of the last frame with the ball
+        self._F, self._g, self._Q = np.eye(3), np.zeros(3), np.zeros((3, 3))  # _fq's, filled in place: only dt changes
 
     def _fq(self, dt: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """F, g and Q of a step dt (the filter's own buffers, valid until the next call): Q = accel² g gᵀ / dt +
+        diag(0, 0, bias_walk² dt), entry by entry in the order numpy computed it (a product, its quotient, the sum with
+        the diagonal's zero), so the same bits as building the arrays anew."""
         s = self.spec
-        F = np.array([[1, dt, dt * dt / 2], [0, 1, dt], [0, 0, 1]])
-        g = np.array([dt * dt / 2, dt, 0])
-        Q = s.accel ** 2 * np.outer(g, g) / dt + np.diag([0, 0, s.bias_walk ** 2 * dt])
+        F, g, Q = self._F, self._g, self._Q
+        h = dt * dt / 2
+        F[0, 1], F[0, 2], F[1, 2] = dt, h, dt
+        g[0], g[1] = h, dt
+        a2 = s.accel ** 2
+        Q[0, 0], Q[0, 1], Q[1, 1] = a2 * (h * h) / dt, a2 * (h * dt) / dt, a2 * (dt * dt) / dt
+        Q[1, 0], Q[2, 2] = Q[0, 1], s.bias_walk ** 2 * dt  # (g's third entry is 0: the rest of Q stays 0)
         return F, g, Q
 
     def _step(self, x, P, a, dt):
@@ -84,7 +95,8 @@ class BallKF:
             raise ValueError(f"frame at {t_meas} s is ahead of the filter ({self.t} s): predict first")
         s = self.spec
         hist = list(self.hist)
-        i = max((j for j, h in enumerate(hist) if h[0] <= t_meas), default=None)
+        i = bisect_right(hist, t_meas, key=_TIME) - 1  # the last entry at or before t_meas (they are in time order)
+        i = i if i >= 0 else None
         if i is None and self.x is not None:  # older than the history: too late to use
             return
         self.seen = max(self.seen, t_meas)

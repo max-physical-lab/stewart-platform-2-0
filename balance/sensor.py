@@ -67,11 +67,13 @@ class Sensor:
     def _expose(self, t: float) -> Frame:
         p = self.plant
         s = p.ball_state()
+        ready = t + self.spec.latency
+        if not p.placed:  # parked: nothing to project
+            return Frame(t, ready, None, s["pos"][:2].copy())
         R, _ = p.plate_frame()
         center = s["world"]
         px = self.cam.project(center, R)
-        ready = t + self.spec.latency
-        if not (p.placed and self.cam.in_image(px) and self.sight.visible(p.view(), center)):
+        if not (self.cam.in_image(px) and self.sight.visible(p.view(), center)):
             return Frame(t, ready, None, s["pos"][:2].copy())
         d_px = self.cam.diameter(center, R, p.ball.radius * 1e3, px) + self.rng_d.normal(0, self.spec.noise_d_px)
         return Frame(t, ready, px + self.rng.normal(0, self.spec.noise_px, 2), s["pos"][:2].copy(), d_px=d_px)
