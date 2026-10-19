@@ -60,7 +60,9 @@ const ang = (a, b) => Math.max(...[3, 4, 5].map((k) => Math.abs(a[k] - b[k]))); 
 // panels are built on its hello, and the page is up once the first frame is drawn.
 async function main() {
   codeLoaded();
-  let hello = null, ui = null, early = [], drawn = false, held = null; // held: the latest frame before the panels
+  // held: the latest frame before the panels; alarms: the session's errors before them (shown by them)
+  let hello = null, ui = null, early = [], drawn = false, held = null;
+  const alarms = [];
   const tell = (f) => (...a) => { f(...a); draw(); };
   startup.begin('host', 'connecting');
   const link = makeLink({
@@ -76,8 +78,11 @@ async function main() {
     onPlan: (p) => ui?.planned(p),
     onRanges: (r) => ui?.ranges(r),
     onRefused: (r) => ui?.refused(r),
-    onError: (e) => (ui ? ui.error(e) : e.fatal ? fail('host', e.message) : (startup.wait('host', e.message), draw())),
-    onDown: (m) => (ui ? ui.down(m) : (startup.wait('host', m), draw())),
+    onError: (e) => { // a fatal one closes the line: a new session on reconnect
+      if (ui) ui.error(e);
+      else if (e.fatal) { startup.reopen('host', `${e.message} — reconnecting`); draw(); } else alarms.push(e);
+    },
+    onDown: (m) => (ui ? ui.down(m) : (startup.reopen('host', m), draw())),
   });
   const app = await boot(document.body, null, { coalesce: true, progress: { // the windows are the readout
     begin: tell(startup.begin), bytes: tell(startup.bytes), end: tell(startup.end) } });
@@ -90,6 +95,7 @@ async function main() {
   draw();
   if (held) shown(held);
   held = null;
+  alarms.splice(0).forEach((e) => ui.error(e));
 
   function shown(f) {
     ui.frame(f);
@@ -97,10 +103,12 @@ async function main() {
   }
 }
 
-// the first frame is up once the browser has painted it (its shaders compiled in that draw)
+// the first frame is up once it is drawn: now, not in the next animation frame (its shaders
+// compile in this draw; the bar goes in the same paint the frame comes up in)
 function firstFrame(v) {
-  v.flush?.();
-  requestAnimationFrame(() => requestAnimationFrame(() => { startup.end('frame'); finish(); }));
+  v.flush();
+  startup.end('frame');
+  finish();
 }
 
 function build(app, link, first) {

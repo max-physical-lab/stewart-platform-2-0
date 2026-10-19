@@ -5,21 +5,26 @@
 // bytes over the files' sizes (bytes(): ../fetchbytes.js), steps over steps
 // (steps(): the host's build, host/warming.py), else nothing until it ends.
 // note() is progress without a fraction (a page file arrived), wait() a word
-// that is none (the host not reachable yet: retrying). The total is the
+// that is none (the host not reachable yet: retrying); reopen() takes a stage
+// that was done back to waiting (the host's line dropped before the panels:
+// its next hello ends it again). The total is the
 // stages' fractions weighted by their durations measured on felix (STAGES),
 // and never goes back (a host build that restarts counts its steps again).
 // Stalled: active stages and no progress for STALL_MS.
 
 export const STALL_MS = 15000;
-// [id, label, weight: ms measured on felix from oscar, cold (no cache), docs/process 271]
+// [id, label, weight: ms], a cold load of felix's page from oscar (2026-10-19, docs/process 272): the
+// page's code 0.45 s (cold CDN 2.2 s), the files 2.8 s (15.8 MB gzipped, the first request
+// compresses ~1 s), the host's cold build 3.0 s (after a deploy or restart; a reload finds it built:
+// 0.04 s); the rest as measured
 export const STAGES = [
-  ['code', 'page code', 400],
-  ['download', 'model + rig', 1700],
-  ['parse', 'parse model', 100],
-  ['scene', 'build scene', 300],
-  ['host', 'live session', 300],
-  ['ui', 'build panels', 200],
-  ['frame', 'first frame', 300],
+  ['code', 'page code', 450],
+  ['download', 'model + rig', 2800],
+  ['parse', 'parse model', 50],
+  ['scene', 'build scene', 130],
+  ['host', 'live session', 3000],
+  ['ui', 'build panels', 60],
+  ['frame', 'first frame', 100],
 ];
 
 export function makeStartup({ stages = STAGES, now = () => performance.now(), stallMs = STALL_MS } = {}) {
@@ -54,6 +59,11 @@ export function makeStartup({ stages = STAGES, now = () => performance.now(), st
       if (touch(s, `${name} (${done + 1}/${of})`)) s.frac = Math.max(s.frac, of ? frac(done / of) : 0);
     },
     note(id, detail) { touch(get(id), detail); },
+    reopen(id, detail) {
+      const s = get(id);
+      if (s.state === 'done') Object.assign(s, { state: 'active', t1: null }); // its fraction stays: the total never goes back
+      if (live(s)) s.detail = detail;
+    },
     wait(id, detail) { const s = get(id); if (live(s)) { if (s.state === 'pending') touch(s); s.detail = detail; } },
     end(id, detail) {
       const s = get(id);

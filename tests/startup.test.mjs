@@ -30,6 +30,11 @@ test('the total is the stages weighted, moves only with their signals, and never
   assert.ok(v.done && v.total === 1 && !v.current);
   s.bytes('a', 1, 2); // a stage that is done stays done
   assert.equal(s.view().stages[0].state, 'done');
+  s.reopen('b', 'the host went away — reconnecting'); // ... unless its line dropped: waiting again
+  assert.equal(s.view().stages[1].state, 'active');
+  assert.equal(s.view().total, 1); // the bar stays where it was
+  s.end('b', 'hello');
+  assert.ok(s.view().done);
 });
 
 test('times per stage; a stall is no progress for stallMs, a word without progress does not count', () => {
@@ -75,6 +80,10 @@ test('a gzipped file counts its decoded bytes against X-Decoded-Length; else Con
     { get: reply([[1, 2, 3], [4, 5]], { 'X-Decoded-Length': '5', 'Content-Encoding': 'gzip' }) });
   assert.deepEqual([...got], [1, 2, 3, 4, 5]);
   assert.deepEqual(seen, [[0, 5], [3, 5], [5, 5]]);
+  for (const said of ['4', '9']) { // a body longer or shorter than its header said: what came
+    const b = await fetchBytes('/x', () => {}, { get: reply([[1, 2, 3], [4, 5]], { 'Content-Length': said }) });
+    assert.deepEqual([...b], [1, 2, 3, 4, 5]);
+  }
   assert.equal(await fetchBytes('/opt', () => {}, { optional: true, get: reply([], {}, 404) }), null);
   await assert.rejects(fetchBytes('/rig.json', () => {}, { get: reply([], {}, 500) }), /rig\.json: HTTP 500/);
   assert.deepEqual(parseJson(new TextEncoder().encode('{"a":1}')), { a: 1 });

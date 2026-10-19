@@ -22,16 +22,19 @@ export async function fetchBytes(url, onBytes = () => {}, { optional = false, ge
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}${optional ? '' : ' (run `npm run build`?)'}`);
   const total = decodedTotal(r.headers);
   onBytes(0, total);
+  // read into one buffer of the known size (a 37 MB model held once, not as chunks and their copy)
   const reader = r.body.getReader(), chunks = [];
-  let n = 0;
+  let n = 0, out = total ? new Uint8Array(total) : null;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    chunks.push(value);
+    if (out && n + value.length > out.length) { chunks.push(out.subarray(0, n)); out = null; } // longer than said
+    if (out) out.set(value, n); else chunks.push(value);
     n += value.length;
     onBytes(n, total);
   }
-  const out = new Uint8Array(n);
+  if (out) return n === out.length ? out : out.slice(0, n);
+  out = new Uint8Array(n);
   let at = 0;
   for (const c of chunks) { out.set(c, at); at += c.length; }
   return out;
