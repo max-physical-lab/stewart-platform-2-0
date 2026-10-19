@@ -62,3 +62,20 @@ def project(p, eye, cover_n, cover_t, plate_n, plate_t, idx, idx2, iters, dirv, 
     out[0] = w2 + f * _dot(d0, d1, d2, right[0], right[1], right[2]) / z
     out[1] = h2 - f * _dot(d0, d1, d2, up[0], up[1], up[2]) / z
     return out
+
+
+@numba.njit(cache=True)
+def diameter(p, eye, cover_n, cover_t, plate_n, plate_t, idx, idx2, dirv, right, up, w2, h2, f, px0, px1, radius, strided):
+    """Camera.diameter: the ray of pixel (px0, px1) (`ray_of`), the distance past the shifted eye, the
+    outline's minor axis (px)."""
+    a, b = px0 - w2, px1 - h2
+    v0, v1, v2 = (dirv[0] + (a * right[0] - b * up[0]) / f, dirv[1] + (a * right[1] - b * up[1]) / f,
+                  dirv[2] + (a * right[2] - b * up[2]) / f)
+    m = math.sqrt(_dot(v0, v1, v2, v0, v1, v2))
+    d0, d1, d2 = v0 / m, v1 / m, v2 / m
+    a0, a1, a2 = _slab(d0, d1, d2, cover_n[0], cover_n[1], cover_n[2], cover_t, idx, idx2, False)
+    b0, b1, b2 = _slab(d0, d1, d2, plate_n[0], plate_n[1], plate_n[2], plate_t, idx, idx2, strided)
+    q0, q1, q2 = p[0] - eye[0] - (a0 + b0), p[1] - eye[1] - (a1 + b1), p[2] - eye[2] - (a2 + b2)
+    dist = math.sqrt(_dot(q0, q1, q2, q0, q1, q2))
+    sa, c = min(radius / dist, 1.0), _dot(d0, d1, d2, dirv[0], dirv[1], dirv[2])
+    return 2 * f * sa / math.sqrt(c * c - sa * sa)
