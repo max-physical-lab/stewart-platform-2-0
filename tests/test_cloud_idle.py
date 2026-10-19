@@ -11,7 +11,7 @@ IDLE = Path(__file__).resolve().parent.parent / "tools" / "cloud-idle.sh"
 
 
 class FakeBox:
-    def __init__(self, tmp: Path, *, ssh: int, busy_cpu: bool, job: bool, rx_per_s: int = 0, nojob_secs: int = 1000):
+    def __init__(self, tmp: Path, *, ssh: int, busy_cpu: bool, job: bool, rx_per_s: int = 0, nojob_secs: int = 1000, unit: bool = False):
         self.tmp = tmp
         self.proc = tmp / "proc"
         (self.proc / "net").mkdir(parents=True)
@@ -23,13 +23,14 @@ class FakeBox:
         if job:  # a process whose cwd is under ~/jobs
             (self.proc / "123").mkdir()
             (self.proc / "123" / "cwd").symlink_to(tmp / "jobs" / "lane-x")
+        (tmp / "units").write_text("sp2-job-lane-x.service loaded active running sp2 job\n" if unit else "")
         self.write()
         self.stop = threading.Event()
         threading.Thread(target=self.tick, daemon=True).start()
         self.env = {"PATH": "/usr/bin:/bin", "SP2_PROC": str(self.proc), "SP2_IDLE_MINFILE": str(tmp / "min"),
                     "SP2_IDLE_SSH": str(tmp / "ssh"), "SP2_IDLE_JOBS": str(tmp / "jobs"), "SP2_IDLE_TICK": "1",
                     "SP2_IDLE_MIN_SECS": "2", "SP2_IDLE_NOJOB_SECS": str(nojob_secs),
-                    "SP2_IDLE_SHUTDOWN": f"touch {tmp / 'down'}"}
+                    "SP2_IDLE_SHUTDOWN": f"touch {tmp / 'down'}", "SP2_IDLE_UNITS": f"cat {tmp / 'units'}"}
 
     def write(self):
         (self.proc / "stat").write_text(f"cpu  {self.total - self.idle} 0 0 {self.idle} 0 0 0 0\n")
@@ -55,7 +56,7 @@ class FakeBox:
 
 
 def test_no_ssh_session_is_idle(tmp_path):
-    assert FakeBox(tmp_path, ssh=0, busy_cpu=True, job=True).run(8)
+    assert FakeBox(tmp_path, ssh=0, busy_cpu=True, job=False).run(8)
 
 
 def test_ssh_open_but_nothing_happening_is_idle(tmp_path):
@@ -75,3 +76,16 @@ def test_no_job_for_the_hard_limit_shuts_down_even_with_ssh_and_a_busy_cpu(tmp_p
 
 def test_a_running_job_resets_the_no_job_clock(tmp_path):
     assert not FakeBox(tmp_path, ssh=3, busy_cpu=True, job=True, nojob_secs=3).run(7)
+
+
+def test_a_running_job_unit_is_activity_even_with_no_ssh_and_a_quiet_cpu(tmp_path):
+    """Jobs are detached (sp2-job-<id> systemd units): the caller may be gone, the job is still work."""
+    assert not FakeBox(tmp_path, ssh=0, busy_cpu=False, job=False, unit=True).run(7)
+
+
+def test_a_job_unit_resets_the_no_job_clock(tmp_path):
+    assert not FakeBox(tmp_path, ssh=3, busy_cpu=True, job=False, unit=True, nojob_secs=3).run(7)
+
+
+def test_a_job_that_ended_leaves_the_box_idle_after_the_wait(tmp_path):
+    assert FakeBox(tmp_path, ssh=0, busy_cpu=False, job=False, unit=False).run(8)

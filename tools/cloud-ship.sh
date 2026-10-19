@@ -52,13 +52,13 @@ _cloud_ship_stage() {
   # shims and lane.sh are replaced only when they differ (a job running beside this one keeps its files), by
   # rename: shims is a symlink to shims.d/<id>, swapped by one rename (mv -T), so PATH never sees it missing
   # (a box from before this still has a real dir: moved aside once)
-  reply=$(COPYFILE_DISABLE=1 tar --no-xattrs -C "$here" -cf - cloud-shims lane.sh plat.sh cloud-store.sh | ssh_ "$box" 9>&- "mkdir -p stage.$id && tar -C stage.$id -xf - \
+  reply=$(COPYFILE_DISABLE=1 tar --no-xattrs -C "$here" -cf - cloud-shims lane.sh plat.sh cloud-store.sh cloud-job.sh cloud-idle.sh | ssh_ "$box" 9>&- "mkdir -p stage.$id && tar -C stage.$id -xf - \
     && { diff -rq stage.$id/cloud-shims shims >/dev/null 2>&1 && rm -rf stage.$id/cloud-shims || { mkdir -p shims.d && rm -rf shims.d/$id && mv stage.$id/cloud-shims shims.d/$id \
       && { [ ! -d shims ] || [ -L shims ] || mv shims shims.legacy.$id; } && ln -sfn shims.d/$id shims.new.$id && mv -T shims.new.$id shims \
       && { ls -dt shims.d/* | tail -n +4 | xargs rm -rf; true; }; }; } \
-    && mkdir -p assets/none && mv -f stage.$id/plat.sh plat.sh && mv -f stage.$id/cloud-store.sh store.sh && mv -f stage.$id/lane.sh lane.sh && rm -rf stage.$id && { [ -d sp2.git ] || git init -q --bare sp2.git; } \
+    && mkdir -p assets/none && mv -f stage.$id/plat.sh plat.sh && mv -f stage.$id/cloud-store.sh store.sh && mv -f stage.$id/cloud-job.sh job.sh && mv -f stage.$id/lane.sh lane.sh && { cmp -s stage.$id/cloud-idle.sh /usr/local/bin/sp2-idle.sh || { sudo -n install -m 755 stage.$id/cloud-idle.sh /usr/local/bin/sp2-idle.sh && sudo -n systemctl restart sp2-idle; } 2>/dev/null; true; } && rm -rf stage.$id && { [ -d sp2.git ] || git init -q --bare sp2.git; } \
     && { if git -C sp2.git cat-file -e $ref^{commit} 2>/dev/null; then echo HAVE-CODE; else echo NEED-CODE; git -C sp2.git for-each-ref --format='%(objectname)' refs/heads; fi; \
-         if [ -d assets/$ah ] || [ $ah = none ]; then echo HAVE-ASSETS; else echo NEED-ASSETS; command -v aws >/dev/null 2>&1 || echo NO-AWS; fi; }") || return 1
+         if [ -d assets/$ah ] || [ $ah = none ]; then echo HAVE-ASSETS; else echo NEED-ASSETS; fi; command -v aws >/dev/null 2>&1 || echo NO-AWS; }") || return 1
   case $reply in
     *NEED-CODE*)
       for sha in $(printf '%s\n' "$reply" | grep -E '^[0-9a-f]{40}$'); do
@@ -69,11 +69,13 @@ _cloud_ship_stage() {
       ssh_ "$box" 9>&- "cat > code-$id.bundle && flock ~/git.lock git -C sp2.git fetch -q ~/code-$id.bundle $tmpref:refs/heads/in-$id \
         && git -C sp2.git update-ref -d refs/heads/in-$id; r=\$?; rm -f code-$id.bundle; exit \$r" < "$tmp/code.bundle" || return 1 ;;
   esac
+  case $reply in  # the box reads and writes the artifact bucket (build products, job logs and results): it needs the CLI
+    *NO-AWS*) [ "${SP2_SHIP_LEGACY:-0}" = 1 ] || ssh_ "$box" 9>&- "sh -s" < "$here/cloud-box-aws.sh" >&2 || echo "$tool: could not install the aws CLI on the box" >&2 ;;
+  esac
   case $reply in
     *NEED-ASSETS*)
       echo "$tool: build products $ah: $(cd "$top" && du -shc $names | tail -1 | cut -f1)" >&2
       if [ "${SP2_SHIP_LEGACY:-0}" != 1 ]; then
-        case $reply in *NO-AWS*) ssh_ "$box" 9>&- "sh -s" < "$here/cloud-box-aws.sh" >&2 || echo "$tool: could not install the aws CLI on the box" >&2 ;; esac
         _cloud_ship_assets_s3 "$ah" "$id" && return 0
         echo "$tool: S3 path failed; sending the build products over ssh" >&2
       fi
@@ -85,13 +87,15 @@ _cloud_ship_stage() {
 # fetches the set from the bucket and links it together. A box that cannot read the bucket (no instance profile:
 # a box from before the S3 store) gets the profile attached and one more try.
 _cloud_ship_assets_s3() {
-  local ah=$1 id=$2 try
-  s3_publish "$ah" "$top" "$tmp/manifest" || return 1
+  local ah=$1 id=$2 try st=1 mp
+  s3_objects "$top" "$tmp/manifest" || return 1
+  s3_manifest_put "$ah" "$top" "$tmp/manifest" 9>&- & mp=$!  # (the box does not need it: it gets the manifest from here)
   for try in 1 2; do
-    ssh_ "$box" 9>&- "SP2_BUCKET=$CLOUD_BUCKET AWS_DEFAULT_REGION=$CLOUD_REGION sh store.sh s3get $id $ah" < "$tmp/manifest" && return 0
-    [ $try = 2 ] || cloud_attach_profile "${box#*@}" || return 1
+    if ssh_ "$box" 9>&- "SP2_BUCKET=$CLOUD_BUCKET AWS_DEFAULT_REGION=$CLOUD_REGION sh store.sh s3get $id $ah" < "$tmp/manifest"; then st=0; break; fi
+    [ $try = 2 ] || cloud_attach_profile "${box#*@}" || break
   done
-  return 1
+  wait $mp || echo "$tool: could not write manifests/$ah.json (the next ship of this set writes it)" >&2
+  return $st
 }
 
 # store_ <verb> <id> <ah>: a verb of tools/cloud-store.sh on the box (the script is the command, so stdin is the verb's data).
@@ -127,25 +131,6 @@ _cloud_ship_assets() {
   return 1
 }
 
-# cloud_job <p> <cmd>: the command in the job's checkout (tools/lane.sh, p processes); the exit status.
-cloud_job() {
-  local st=0
-  # In the background and waited for: a TERM runs the cleanup now, not once the job ends.
-  ssh_ "$box" "sh -s -- run $jobid $1 $(q "$2")" < "$here/cloud-job.sh" &
-  pid=$!
-  wait $pid || st=$?
-  pid=
-  return $st
-}
-
-# cloud_back <dir> <path …>: copy paths of the job's checkout to <dir>.
-cloud_back() {
-  local d=$1 paths= f; shift
-  mkdir -p "$d"
-  for f in "$@"; do paths="$paths $(q "$f")"; done
-  ssh_ "$box" "cd jobs/$jobid && tar -cf -$paths" | tar -C "$d" -xf -
-}
-
 # cloud_work_ref: sets $ref / $short to HEAD plus the working tree's changes (untracked files
 # included), a commit of a temporary index; nothing of the caller's is touched. Needs $tmp.
 cloud_work_ref() {
@@ -156,32 +141,3 @@ cloud_work_ref() {
   short=work-$(git rev-parse --short "$ref")
 }
 
-# cloud_back_new <top> <since epoch> <ref> <short>: every file the job wrote (newer than its start
-# mark; not the venv, node_modules, caches) into <top>, at the same relative paths: the job's checkout
-# is a ship of the caller's, so a path written there is a path of the caller's. A file the caller
-# changed since the ship (<since>: its mtime, or its hash against <ref>'s) is not overwritten: the
-# job's copy goes to <top>/design/out/cloud/<short>/ with a warning. 1 when the stream failed or was
-# empty (it always carries the mark); it can be run again.
-cloud_back_new() {
-  local top=$1 since=$2 ref=$3 short=$4 tar=$tmp/back.tar stage=$tmp/back f l h changed
-  ssh_ "$box" "sh -s -- back $jobid" < "$here/cloud-job.sh" > "$tar" || return 1
-  [ -s "$tar" ] || return 1
-  rm -rf "$stage"; mkdir -p "$stage"
-  tar -C "$stage" -xf "$tar" || return 1
-  while IFS= read -r -d '' f; do
-    f=${f#./}
-    [ "$f" != .sp2-mark ] || continue
-    l=$top/$f
-    if [ -e "$l" ] || [ -L "$l" ]; then
-      ! cmp -s "$stage/$f" "$l" || continue
-      changed=0
-      [ "$(mtime_of "$l")" -lt "$since" ] || changed=1
-      if h=$(git -C "$top" rev-parse -q --verify "$ref:$f" 2>/dev/null) && [ "$h" != "$(git -C "$top" hash-object -- "$l" 2>/dev/null)" ]; then changed=1; fi
-      if [ $changed -eq 1 ]; then
-        l=$top/design/out/cloud/$short/$f
-        echo "$tool: $f changed here since the ship: the job's copy is $l" >&2
-      fi
-    fi
-    mkdir -p "$(dirname "$l")" && cp -p "$stage/$f" "$l" || return 1
-  done < <(cd "$stage" && find . -type f -print0)
-}

@@ -26,39 +26,73 @@ def test_the_jobs_own_exit_status_comes_back(tmp_path):
     assert (code, reason) == (3, "") and b.count("run") == 1
 
 
-def test_a_dropped_ssh_asks_the_box_how_the_job_ended(tmp_path):
-    """255 is ssh's or the job's own: the box's exit file says. A job that ended with 7 ended with 7."""
+def test_a_lost_ssh_does_not_end_the_job_its_s3_copies_carry_on(tmp_path):
+    """The job is detached: ssh dying while it runs changes nothing. The follower reads the S3 log and status.json,
+    the results come from S3; the job ran once. (A job that ended with 7 ended with 7.)"""
     b = Box(tmp_path)
-    (b.fake / "status").write_text("EXIT 7\n")
-    code, reason, _ = b.run("echo", FAKE_RUN_EXIT="255")
-    assert (code, reason) == (7, "") and b.count("run") == 1
+    b.put_back("out.txt", "from the box\n")
+    code, reason, err = b.run("echo", FAKE_RUN_EXIT="7", FAKE_POLL_FAIL="99")  # every poll over ssh fails
+    assert (code, reason) == (7, ""), err
+    assert b.count("run") == 1 and b.count("back") == 0 and (b.repo / "out.txt").read_text() == "from the box\n"
+    assert "lost the ssh to the box" in err and "job ended while the ssh was down" in err
 
 
-def test_a_job_still_running_after_a_drop_is_waited_for_not_rerun(tmp_path):
+def test_a_job_still_running_after_a_drop_is_followed_not_rerun(tmp_path):
+    """A box that cannot publish to S3: after the drop the follower keeps polling ssh until the job ends."""
     b = Box(tmp_path)
     (b.fake / "status").write_text("RUNNING\nRUNNING\nEXIT 0\n")
-    code, reason, _ = b.run("echo", FAKE_RUN_EXIT="255")
-    assert (code, reason) == (0, "") and b.count("run") == 1
+    code, reason, err = b.run("echo", FAKE_POLL_FAIL="2", FAKE_NO_PUBLISH="1", SP2_FOLLOW_POLL="0.2")
+    assert (code, reason) == (0, "") and b.count("run") == 1 and b.count("poll") >= 5, err
+    assert "the ssh to the box is back" in err
+
+
+def test_the_log_streams_to_the_caller_as_the_job_writes_it(tmp_path):
+    b = Box(tmp_path)
+    r = b.popen("echo")
+    out, err = r.communicate(timeout=60)
+    assert r.returncode == 0 and "job output" in out + err, (out, err)
 
 
 @pytest.mark.parametrize("status", ["NOTSTARTED", "UNREACHABLE"])
 def test_a_job_that_never_started_runs_here(tmp_path, status):
     b = Box(tmp_path)
     (b.fake / "status").write_text(f"{status}\n")
-    code, reason, _ = b.run("echo", FAKE_RUN_EXIT="255")
-    assert code == 0 and "ssh to the box failed" in reason
+    env = {"FAKE_SUBMIT_FAIL": "1"} | ({"FAKE_STATUS_FAIL": "1"} if status == "UNREACHABLE" else {})
+    code, reason, _ = b.run("echo", **env)
+    assert code == 0 and "could not start the job on the box" in reason and b.count("run") == 0
+
+
+def test_a_submit_whose_answer_was_lost_is_followed_when_the_job_did_start(tmp_path):
+    b = Box(tmp_path)
+    (b.fake / "status").write_text("EXIT 0\n")
+    code, reason, err = b.run("echo", FAKE_SUBMIT_FAIL="1")  # the "answer" fails; the box says EXIT 0: it ran
+    assert (code, reason) == (0, ""), err
 
 
 def test_a_copy_back_is_tried_three_times(tmp_path):
     b = Box(tmp_path)
     b.put_back("out.txt", "x")
-    code, reason, err = b.run("echo", FAKE_BACK_FAIL="2")
+    code, reason, err = b.run("echo", FAKE_BACK_FAIL="2", FAKE_NO_PUBLISH="1")  # (no S3 results: the ssh tar is the way)
     assert (code, reason) == (0, "") and b.count("back") == 3 and (b.repo / "out.txt").exists(), err
+
+
+def test_results_come_from_s3_when_the_ssh_tar_would_fail(tmp_path):
+    b = Box(tmp_path)
+    b.put_back("out.txt", "x")
+    code, reason, err = b.run("echo", FAKE_BACK_FAIL="9")
+    assert (code, reason) == (0, "") and b.count("back") == 0 and (b.repo / "out.txt").read_text() == "x", err
+
+
+def test_s3_results_that_cannot_be_fetched_fall_back_to_the_ssh_tar(tmp_path):
+    b = Box(tmp_path)
+    b.put_back("out.txt", "x")
+    code, reason, err = b.run("echo", FAKE_S3_FAIL="1")
+    assert (code, reason) == (0, "") and b.count("back") == 1 and (b.repo / "out.txt").read_text() == "x", err
 
 
 def test_a_copy_back_that_always_fails_fails_the_job_but_never_reruns_it_here(tmp_path):
     b = Box(tmp_path)
-    code, reason, err = b.run("echo", FAKE_BACK_FAIL="9")
+    code, reason, err = b.run("echo", FAKE_BACK_FAIL="9", FAKE_NO_PUBLISH="1")
     assert code == 1 and reason == "" and b.count("back") == 3 and b.count("run") == 1, err
     assert "3 times" in err
 

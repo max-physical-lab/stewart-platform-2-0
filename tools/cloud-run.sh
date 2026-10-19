@@ -17,7 +17,7 @@
 # there); the build products (web/assets, cad/out: this working tree's) as a
 # tar when their hash is new. `@work` = HEAD plus the working tree's changes,
 # untracked files included (a commit made in a temporary index; nothing of
-# yours is touched). The log streams here. An ssh drop ends the job.
+# yours is touched). The job runs detached on the box (tools/cloud-job.sh) and this follows its log; a lost ssh does not end it.
 #
 # Money: spot, the box's own `shutdown -h +MAX` (hard cap; instance-initiated
 # shutdown = terminate), the lane's idle watchdog, this script's trap, and
@@ -50,6 +50,7 @@ main() {
   tool=cloud-run
   . "$(dirname "$0")/cloud-lib.sh"
   . "$here/cloud-ship.sh"
+  . "$here/cloud-follow.sh"
   type= od=0 fb=0 max=120 tests=0 dry=0 cold=0 up=0 p=
   while [ $# -gt 0 ]; do case $1 in
     -t) type=${2:?}; shift 2 ;;
@@ -112,7 +113,7 @@ main() {
   [ -n "$p" ] || p=$(( $(ssh_ "$box" nproc --all) / 2 ))
   cloud_ship "$ref" "$short-$$" || { echo "$tool: shipping to the box failed" >&2; exit 69; }
   status=0
-  cloud_job "$p" "$cmd" || status=$?
+  cloud_job "$p" "$cmd" "$@" || status=$?  # (the paths are the results to publish)
   if [ $# -gt 0 ]; then
     if cloud_back "$back" "$@"; then echo "$tool: copied $* to $back" >&2
     else echo "$tool: copying $* back failed" >&2; [ "$status" -ne 0 ] || status=1; fi

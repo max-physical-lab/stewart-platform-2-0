@@ -54,6 +54,7 @@ s3_put() {
   rm -f "$z"; echo "cloud-s3: $f: upload failed 5 times" >&2; return 1
 }
 
+
 # s3_have: the shas in S3, one a line (to stdout; 1 when AWS did not answer)
 s3_have() {
   local out
@@ -75,32 +76,59 @@ s3_manifest_json() {
   printf '\n}}\n'
 }
 
-# s3_publish <ah> <top> <manifest>: afterwards manifests/<ah>.json and every object it names are in S3; only
-# what S3 lacks goes up. 1 when it could not be done (the caller falls back to the tar over ssh).
-# Needs $tool, $tmp. Says what this machine sent.
-s3_publish() {
-  local ah=$1 top=$2 man=$3 par=${SP2_S3_PAR:-6} have sent=$tmp/s3.sent n bytes
+# s3_head <sha>: prints the sha when objects/<sha> is in S3 (the parallel worker of s3_objects)
+s3_head() { ! s3_aws s3api head-object --bucket "$CLOUD_BUCKET" --key "objects/$1" >/dev/null 2>&1 || echo "$1"; }
+
+# $CLOUD_STATE/s3-known: what this machine has seen in S3, a line a sha (or m:<asset hash> for a manifest). Objects
+# are never deleted, so a known one is never asked about again (a list costs ~2 s, a head ~1 s: a worktree whose
+# assets are main's plus one file otherwise pays them every time). Delete the file if the bucket was recreated.
+KNOWN=$CLOUD_STATE/s3-known
+
+# s3_objects <top> <manifest>: afterwards every object the manifest names is in S3; only what S3 lacks goes up.
+# 1 when it could not be done (the caller falls back to the tar over ssh). Needs $tool, $tmp. Says what was sent.
+s3_objects() {
+  local top=$1 man=$2 par=${SP2_S3_PAR:-6} sent=$tmp/s3.sent nu n bytes st=0
   command -v aws >/dev/null 2>&1 && command -v zstd >/dev/null 2>&1 || { echo "$tool: S3 path needs aws and zstd on this machine" >&2; return 1; }
-  if s3_aws s3api head-object --bucket "$CLOUD_BUCKET" --key "manifests/$ah.json" >/dev/null 2>&1; then
-    echo "$tool: build products $ah: already in S3 (sent 0 bytes)" >&2; return 0
-  fi
   if grep -q '["\\]' "$man"; then echo "$tool: a build-product path has a quote or backslash" >&2; return 1; fi
-  have=$(s3_have) || { echo "$tool: could not list s3://$CLOUD_BUCKET" >&2; return 1; }
-  printf '%s\n' "$have" > "$tmp/s3.have"
-  awk 'NR == FNR { h[$1] = 1; next } !($1 in h) && !s[$1]++ { print $1; print substr($0, 67) }' "$tmp/s3.have" "$man" > "$tmp/s3.todo"
+  [ -s "$KNOWN" ] || echo "m:init" > "$KNOWN"  # (awk's NR == FNR trick reads an EMPTY first file as the second one)
+  awk -F'\t' 'NR == FNR { k[$1] = 1; next } { s = substr($0, 1, 64) } !(s in k) && !seen[s]++ { print s "\t" substr($0, 67) }' "$KNOWN" "$man" > "$tmp/s3.unknown"
+  nu=$(wc -l < "$tmp/s3.unknown" | tr -d ' ')
   : > "$sent"
+  if [ "$nu" -eq 0 ]; then echo "$tool: build products: all objects are in S3 (sent 0 bytes)" >&2; return 0; fi
+  echo init > "$tmp/s3.have"
+  if [ "$nu" -gt 12 ]; then s3_have >> "$tmp/s3.have" || { echo "$tool: could not list s3://$CLOUD_BUCKET" >&2; return 1; }
+  else cut -f1 "$tmp/s3.unknown" | xargs -P 8 -n 1 bash "$here/cloud-s3.sh" head >> "$tmp/s3.have"; fi
+  cat "$tmp/s3.have" >> "$KNOWN"
+  awk -F'\t' 'NR == FNR { h[$1] = 1; next } !($1 in h) { print $1; print $2 }' "$tmp/s3.have" "$tmp/s3.unknown" > "$tmp/s3.todo"
   n=$(( $(wc -l < "$tmp/s3.todo") / 2 ))
   if [ "$n" -gt 0 ]; then
     [ -z "${SP2_S3_MAX_BW:-}" ] || par=1
-    echo "$tool: build products $ah: $n of $(wc -l < "$man" | tr -d ' ') files are new to S3 (uploading, $par at a time)" >&2
-    tr '\n' '\0' < "$tmp/s3.todo" | (cd "$top" && SP2_S3_SENT=$sent xargs -0 -n 2 -P "$par" bash "$here/cloud-s3.sh" put) || return 1
+    echo "$tool: build products: $n of $(wc -l < "$man" | tr -d ' ') files are new to S3 (uploading, $par at a time)" >&2
+    tr '\n' '\0' < "$tmp/s3.todo" | (cd "$top" && SP2_S3_SENT=$sent xargs -0 -n 2 -P "$par" bash "$here/cloud-s3.sh" put) || st=1
+    cut -d' ' -f1 "$sent" >> "$KNOWN"  # (what went up counts even when a later one failed)
   fi
-  s3_manifest_json "$ah" "$man" > "$tmp/s3.json"
-  s3_aws s3 cp --only-show-errors "$tmp/s3.json" "$S3/manifests/$ah.json" || return 1
   bytes=$(awk '{ s += $2 } END { print s + 0 }' "$sent")
-  echo "$tool: build products $ah: in S3 now ($n new objects, sent $bytes bytes + manifest $(plat_size "$tmp/s3.json"))" >&2
+  echo "$tool: build products: $n new objects in S3, $bytes bytes sent" >&2
+  return $st
 }
 
-if [ "${BASH_SOURCE[0]}" = "$0" ]; then  # run directly: the parallel worker (and nothing else)
-  case ${1:-} in put) shift; s3_put "$@" ;; *) echo "usage: cloud-s3.sh put <sha256> <file>" >&2; exit 2 ;; esac
+# s3_manifest_put <ah> <top> <manifest>: manifests/<ah>.json (written after the objects: its existence = complete)
+s3_manifest_put() {
+  local ah=$1 top=$2 man=$3
+  grep -qx "m:$ah" "$KNOWN" 2>/dev/null && return 0
+  s3_manifest_json "$ah" "$man" > "$tmp/s3.json"
+  s3_aws s3 cp --only-show-errors "$tmp/s3.json" "$S3/manifests/$ah.json" || return 1
+  echo "m:$ah" >> "$KNOWN"
+  echo "$tool: build products $ah: manifest in S3 ($(plat_size "$tmp/s3.json") bytes)" >&2
+}
+
+# s3_publish <ah> <top> <manifest>: objects, then the manifest (tools/cloud-seed.sh)
+s3_publish() { s3_objects "$2" "$3" && s3_manifest_put "$1" "$2" "$3"; }
+
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then  # run directly: the parallel workers (and nothing else)
+  case ${1:-} in
+    put) shift; s3_put "$@" ;;
+    head) shift; s3_head "$@" ;;
+    *) echo "usage: cloud-s3.sh put <sha256> <file> | head <sha256>" >&2; exit 2 ;;
+  esac
 fi

@@ -25,8 +25,23 @@ case $cmd in
       sleep "${FAKE_UPLOAD_SECS:-0}" >/dev/null 2>&1 </dev/null & trap 'kill $!; exit 143' TERM; wait $! ;; esac
     eval "$cmd" ;;
   *"-- run "*) cat > /dev/null; count run; eval "${FAKE_RUN_HOOK:-:}"; echo "job output"; exit "${FAKE_RUN_EXIT:-0}" ;;
-  *"-- status "*) cat > /dev/null; s=$(head -1 "$FAKE_DIR/status"); [ "$(wc -l < "$FAKE_DIR/status")" -le 1 ] || sed -i.bak 1d "$FAKE_DIR/status"; echo "$s" ;;
-  *"-- back "*) cat > /dev/null; count back
+  *"job.sh submit "*)  # the detached protocol: SUBMITTED at once; the box "runs" the job and publishes it to the fake S3
+    [ -z "${FAKE_SUBMIT_FAIL:-}" ] || exit 255
+    count run; eval "${FAKE_RUN_HOOK:-:}"; echo "job output" > "$FAKE_DIR/joblog"
+    grep -q NOTSTARTED "$FAKE_DIR/status" && echo "EXIT ${FAKE_RUN_EXIT:-0}" > "$FAKE_DIR/status"  # (a test may have seeded its own sequence)
+    if [ -z "${FAKE_NO_PUBLISH:-}" ]; then
+      id=$(echo "$cmd" | sed -n 's/.*job.sh submit \([^ ]*\) .*/\1/p'); o=$FAKE_DIR/s3/jobs/$id; mkdir -p "$o/out"
+      cp "$FAKE_DIR/joblog" "$o/log"; tar -C "$FAKE_DIR/back" --exclude=./.sp2-mark -cf - . | tar -C "$o/out" -xf -
+      echo "{\"id\":\"$id\",\"exit\":${FAKE_RUN_EXIT:-0}}" > "$o/status.json"
+    fi
+    echo SUBMITTED ;;
+  *"job.sh poll "*)
+    count poll; [ "$(wc -l < "$FAKE_DIR/n.poll")" -gt "${FAKE_POLL_FAIL:-0}" ] || exit 255
+    s=$(head -1 "$FAKE_DIR/status"); [ "$(wc -l < "$FAKE_DIR/status")" -le 1 ] || sed -i.bak 1d "$FAKE_DIR/status"
+    echo "@@STATUS $s" >&2; touch "$FAKE_DIR/joblog"; tail -c "+$(( ${cmd##* } + 1 ))" "$FAKE_DIR/joblog" ;;
+  *"-- status "*|*"job.sh status "*) cat > /dev/null; [ -z "${FAKE_STATUS_FAIL:-}" ] || exit 255
+    s=$(head -1 "$FAKE_DIR/status"); [ "$(wc -l < "$FAKE_DIR/status")" -le 1 ] || sed -i.bak 1d "$FAKE_DIR/status"; echo "$s" ;;
+  *"-- back "*|*"job.sh back "*) cat > /dev/null; count back
     [ "$(wc -l < "$FAKE_DIR/n.back")" -gt "${FAKE_BACK_FAIL:-0}" ] || exit 255
     tar -C "$FAKE_DIR/back" -cf - . ;;
   *) cat > /dev/null ;;
@@ -41,6 +56,13 @@ case "$*" in
   *describe-iam-instance-profile-associations*) echo "arn:aws:iam::1:instance-profile/sp2-box" ;;
   *"s3api head-object"*) a=("$@"); for i in "${!a[@]}"; do [ "${a[$i]}" != --key ] || key=${a[$((i + 1))]}; done; [ -e "$s3/$key" ] ;;
   *"s3api list-objects-v2"*) ls "$s3/objects" 2>/dev/null | sed 's|^|objects/|' | tr '\n' '\t'; echo ;;
+  "s3 sync"*) [ -z "${FAKE_S3_FAIL:-}" ] || exit 1
+    pos=(); for a in "${@:3}"; do case $a in --*) ;; *) pos+=("$a") ;; esac; done
+    src=${pos[0]} dst=${pos[1]}
+    case $dst in
+      s3://*) key=${dst#s3://*/}; mkdir -p "$s3/$key"; cp -R "$src/." "$s3/$key/" ;;
+      *) key=${src#s3://*/}; mkdir -p "$dst"; [ ! -d "$s3/$key" ] || cp -R "$s3/$key/." "$dst/" ;;
+    esac ;;
   "s3 cp"*) [ -z "${FAKE_S3_FAIL:-}" ] || exit 1
     pos=(); for a in "${@:3}"; do case $a in --*) ;; *) pos+=("$a") ;; esac; done
     src=${pos[0]} dst=${pos[1]}

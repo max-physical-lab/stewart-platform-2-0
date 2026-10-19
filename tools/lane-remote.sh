@@ -20,20 +20,24 @@
 # for (up to 10 min), not bypassed.
 #
 # Forwarding: the caller's checkout as @work (HEAD + the working tree, untracked included; a git bundle
-# of what the box lacks, the build products when their hash is new: tools/cloud-ship.sh) into a worktree
-# on the box, the command in the caller's relative cwd, the box's lane (~/lane.sh: a slot a vCPU)
-# around it, the log streaming here, then every file the job wrote copied back to the same paths (not over
-# a file changed here since the ship: that copy goes to design/out/cloud/<ref>/). One ssh connection serves
-# all of it (CLOUD_MUX). Every slow step runs in the background and is waited for: a TERM interrupts it now.
+# of what the box lacks; the build products through S3 when their hash is new: tools/cloud-ship.sh,
+# tools/cloud-s3.sh) into a worktree on the box. The job is DETACHED (tools/cloud-job.sh, tools/cloud-follow.sh):
+# the box runs the command in the caller's relative cwd inside the lane (~/lane.sh: a slot a vCPU) as a systemd
+# unit, logging to a file it also syncs to s3://<bucket>/jobs/<id>/, and publishes the results there when it ends;
+# this side follows the log over short ssh calls (the S3 copy when ssh is down), then fetches every file the job
+# wrote from S3 (ssh tar as the fallback) to the same paths (not over a file changed here since the ship: that
+# copy goes to design/out/cloud/<ref>/). A dropped or slow link only delays; it never stops the job.
+# Every slow step runs in the background and is waited for: a TERM interrupts it now.
 #   - nothing was started on the box (boot, ship, the job never began; the box is unreachable): the job runs here.
-#   - ssh dropped mid-job (255): the box says how the job ended (jobs/<id>.exit); a job still running is waited
-#     for, never run twice. The job's own exit status (even 255) is its own.
+#   - the submit's answer was lost: the box says whether the job started; a started one is followed, never run twice.
+#   - SP2_SHIP_LEGACY=1: the old attached protocol (one ssh for the job's life) and the tar over ssh for assets.
 #   - copy-back is tried 3 times; failing, the exit is non-zero (the job ran: never again here).
 # While the job runs `alive` and the ledger's last-seen are refreshed every minute.
 set -u
 tool=lane
 . "$(dirname "$0")/cloud-lib.sh"
 . "$here/cloud-ship.sh"
+. "$here/cloud-follow.sh"
 export CLOUD_MUX=1
 [ -z "${SP2_LANE_TRACE:-}" ] || { PS4='+ ${SECONDS}s ${FUNCNAME:-main}: '; set -x; }  # SP2_LANE_TRACE=1: where a forward's seconds go (stderr)
 KEY=$CLOUD_KEY_FILE
@@ -190,33 +194,32 @@ for n in $(compgen -e | grep '^SP2_' | grep -Ev '^SP2_(LANE|LOCAL|ON_BOX|WORKERS
 [ -z "$rel" ] || cmd="cd $(q "$rel") && $cmd"
 echo "lane: forwarding to $box ($p of ${vcpu:-?} vCPUs; shipped in $((t1 - t0)) s)" >&2
 
-remote_status() {  # EXIT <n> | RUNNING | NOTSTARTED | UNREACHABLE: how the job stands on the box
-  local t out
-  for t in 1 2 3; do
-    out=$(ssh_ "$box" "sh -s -- status $jobid" < "$here/cloud-job.sh" 2>/dev/null) && { echo "$out"; return; }
-    sleep 3
-  done
-  echo UNREACHABLE
-}
-
 ( while sleep 60; do : > "$CLOUD_STATE/alive"; ledger_seen "$lane_iid"; done ) >/dev/null 2>&1 &
 hb=$!
 st=0
-cloud_job "$p" "$cmd" || st=$?
-killtree "$hb"; hb=
-if [ "$st" -eq 255 ]; then  # ssh's, or the job's own: the box knows
-  waited=0
-  while :; do
-    bg remote_status > "$tmp/status"; s=$(cat "$tmp/status")
-    case $s in
-      "EXIT "*) st=${s#EXIT }; break ;;
-      RUNNING)
-        [ $waited -lt 1200 ] || { echo "lane: lost the ssh to the box and the job is still running there (20 min); not running it twice" >&2; exit 1; }
-        sleep "${SP2_LANE_POLL:-10}" & pid=$!; wait $pid; pid=; waited=$((waited + ${SP2_LANE_POLL:-10})) ;;
-      *) to_local "ssh to the box failed (job: $s)" 1 ;;  # never started, or the box is gone
-    esac
-  done
+if [ "${SP2_SHIP_LEGACY:-0}" = 1 ]; then  # the attached protocol: one ssh for the job's life
+  cloud_job_attached "$p" "$cmd" || st=$?
+  if [ "$st" -eq 255 ]; then  # ssh's, or the job's own: the box knows
+    waited=0
+    while :; do
+      bg cloud_status > "$tmp/status"; s=$(cat "$tmp/status")
+      case $s in
+        "EXIT "*) st=${s#EXIT }; break ;;
+        RUNNING)
+          [ $waited -lt 1200 ] || { echo "lane: lost the ssh to the box and the job is still running there (20 min); not running it twice" >&2; exit 1; }
+          sleep "${SP2_LANE_POLL:-10}" & pid=$!; wait $pid; pid=; waited=$((waited + ${SP2_LANE_POLL:-10})) ;;
+        *) to_local "ssh to the box failed (job: $s)" 1 ;;  # never started, or the box is gone
+      esac
+    done
+  fi
+else  # detached: the box runs it and publishes to S3; this side follows over short ssh calls (tools/cloud-follow.sh)
+  if ! bg cloud_submit "$p" "$cmd"; then  # unknown whether it started: the box knows
+    bg cloud_status > "$tmp/status"; s=$(cat "$tmp/status")
+    case $s in NOTSTARTED|UNREACHABLE) to_local "could not start the job on the box (job: $s)" 1 ;; esac  # RUNNING / EXIT: it did start, follow it
+  fi
+  bg cloud_follow || st=$?
 fi
+killtree "$hb"; hb=
 t2=$(date +%s)
 : > "$CLOUD_STATE/alive"; ledger_seen "$lane_iid"
 ok=0

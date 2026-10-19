@@ -52,7 +52,7 @@ def test_a_set_that_differs_by_one_file_sends_that_file_and_a_known_set_sends_no
     shutil.rmtree(b.fake / "boxhome" / "assets")
     n = b.count("s3put")
     code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_LANE_TRACE="1")
-    assert (code, reason) == (0, "") and b.count("s3put") == n and "already in S3 (sent 0 bytes)" in err, err
+    assert (code, reason) == (0, "") and b.count("s3put") == n and "all objects are in S3 (sent 0 bytes)" in err, err
     assert len(list((b.fake / "boxhome" / "assets" / "objects").iterdir())) == 4  # the box fetched the current set from S3
 
 
