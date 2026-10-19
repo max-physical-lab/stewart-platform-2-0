@@ -12,25 +12,99 @@
 # 20 on 16 GB oscar; a job takes ⌈2·n·GB⌉ of them. A sim process held
 # 2.1–2.6 GB until the plant and the host's dynamics dropped the visual
 # meshes (balance/visual.py, host/dynamics.py: Plant('golf') 941 → 108 MB);
-# a live session with the camera is now ~1 GB at its peak (measured with
-# `footprint`). A branch cut before that (3d3dc1f) still holds 2.5 GB a
-# process: the default reads which one the caller runs.
+# a live session with the camera now peaks at 0.66–0.73 GB (1.5–1.6 GB with the
+# meshes; `footprint`). A branch cut before that (3d3dc1f) still holds 2.5 GB
+# a process: the default reads which one the caller runs.
 #
 # A slot is a lock file, $SP2_LANE_DIR/<i>.lock, held by lockf(1) (flock) for
-# the job's life: a crash or a kill frees it. The old lanes count while
-# anyone holds them: the 3-GB slots /tmp/sp2-lane/<0-2>.lock as 6 slots each,
-# the single lock /tmp/sp2-heavy.lock as 24 (both read twice 0.2 s apart: not
-# another waiter's probe). Niced (10): the sessions' own work and the live twin
-# come first. A compound command goes in sh -c '…'. Waiters queue in arrival
-# order ($SP2_LANE_DIR/queue, a ticket a waiter: <epoch>-<pid>-<slots>, a dead
-# one's skipped): the oldest takes its slots as soon as they are free, a
-# younger one only from what is left after the oldest's need.
+# the job's life: a crash or a kill frees it. Niced (10): the sessions' own
+# work and the live twin come first. A compound command goes in sh -c '…'.
+# Waiters queue in arrival order ($SP2_LANE_DIR/queue, a ticket a waiter:
+# <epoch>-<pid>-<slots>, a dead one's skipped): the oldest takes its slots as
+# soon as they are free, a younger one only from what is left after the
+# oldest's need.
+#
+# The old lanes (copies of this script in older worktrees) count while held:
+# each of the 3-GB lane's slots /tmp/sp2-lane/<0-9>.lock as 6, the single lock
+# /tmp/sp2-heavy.lock as 24 (both read twice 0.2 s apart: not another waiter's
+# probe). The old copies cannot see this lane, so a guard (`--guard`, one per
+# lane, its own session, started by any job or waiter, gone 5 s after the
+# lane empties) holds the old lane's free slot files while this lane has no
+# room for an old job (6 slots) beside its queue's head: the old copies find
+# their lane full. Its holds ($SP2_LANE_DIR/guard/<i> names the guard) are not
+# counted. It never waits on a lock: no cycle with the jobs or the old copies.
 #
 #   sh tools/lane.sh 2 npm run space
 #   sh tools/lane.sh 1 uv run python diag.py
 #   sh tools/lane.sh -m 2 1 uv run python big.py   # a process known to hold 2 GB
 set -u
 usage() { echo "usage: sh tools/lane.sh [-m GB] <processes ≥ 1> <command …>  (a && b: sh -c 'a && b')" >&2; exit 2; }
+if [ -z "${SP2_LANE_SLOTS:-}" ]; then
+  SP2_LANE_SLOTS=$((2 * ($(sysctl -n hw.memsize) / 1073741824 - 6)))
+  [ "$SP2_LANE_SLOTS" -ge 2 ] || SP2_LANE_SLOTS=2
+fi
+N=$SP2_LANE_SLOTS
+dir=${SP2_LANE_DIR:-/tmp/sp2-lane-gb}
+old=${SP2_LANE_OLD:-/tmp/sp2-lane}
+legacy=${SP2_LANE_LEGACY:-/tmp/sp2-heavy.lock}
+OLD="0 1 2 3 4 5 6 7 8 9"
+mkdir -p "$dir/queue" "$dir/guard"
+me=
+
+held() {  # held <lock>: by a job, not by another waiter's probe (two tries 0.2 s apart)
+  ! lockf -k -s -t 0 "$1" true && { sleep 0.2; ! lockf -k -s -t 0 "$1" true; }
+}
+ours() {  # ours <i>: the guard holds the old lane's slot <i>
+  [ -s "$dir/guard/$1" ] && kill -0 "$(cat "$dir/guard/$1")" 2>/dev/null
+}
+scan() {  # free, nfree: this lane's free slots; spare: nfree less what the old lanes hold
+  free= nfree=0 i=0
+  while [ $i -lt "$N" ]; do
+    lockf -k -s -t 0 "$dir/$i.lock" true && { free="$free $i"; nfree=$((nfree + 1)); }
+    i=$((i + 1))
+  done
+  spare=$nfree
+  for o in $OLD; do [ ! -e "$old/$o.lock" ] || ours $o || ! held "$old/$o.lock" || spare=$((spare - 6)); done
+  ! held "$legacy" || spare=$((spare - 24))
+}
+ahead() {  # the need of the oldest live waiter queued before this one ($me; the guard: the head's)
+  for t in $(ls "$dir/queue" | sort -t- -k1,1n -k2,2n); do
+    [ "$dir/queue/$t" != "$me" ] || { echo 0; return; }
+    q=${t#*-}
+    if kill -0 "${q%-*}" 2>/dev/null; then echo "${t##*-}"; return; fi
+    rm -f "$dir/queue/$t"  # its waiter is gone
+  done
+  echo 0
+}
+guard() {
+  idle=0
+  while [ $idle -lt 5 ]; do
+    scan
+    head=$(ahead)
+    if [ "$nfree" -eq "$N" ] && [ "$head" -eq 0 ]; then idle=$((idle + 1)); else idle=0; fi
+    if [ $idle -eq 0 ] && [ "$spare" -lt $((6 + head)) ]; then
+      for o in $OLD; do
+        if [ -e "$dir/guard/$o" ]; then  # held, unless its holder is gone
+          ! lockf -k -s -t 0 "$old/$o.lock" true || rm -f "$dir/guard/$o"
+        else  # the marker is written under the lock and removed before it frees
+          lockf -k -s -t 0 "$old/$o.lock" sh -c 'echo "$2" >"$1"; while [ -e "$1" ] && kill -0 "$2"; do sleep 1; done
+            rm -f "$1"' guard "$dir/guard/$o" $$ >/dev/null 2>&1 &
+        fi
+      done
+    else
+      rm -f "$dir/guard/"*
+    fi
+    sleep 1
+  done
+  rm -f "$dir/guard/"*
+}
+guard_up() {  # one guard: started in its own session (the caller's process group may be killed under it)
+  lockf -k -s -t 0 "$dir/guard.lock" true || return 0
+  (perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' lockf -k -s -t 0 "$dir/guard.lock" sh "$0" --guard \
+    </dev/null >/dev/null 2>&1 &)
+}
+[ "${1:-}" != --guard ] || { guard; exit 0; }
+
 if [ -n "${SP2_LANE_GB:-}" ]; then
   gb=$SP2_LANE_GB
 elif git -C "$PWD" cat-file -e HEAD:balance/visual.py 2>/dev/null; then
@@ -45,20 +119,8 @@ p=$1; shift
 [ $# -gt 0 ] || usage
 n=$(awk -v p="$p" -v g="$gb" 'BEGIN { x = 2 * p * g; printf "%d", (x == int(x)) ? x : int(x) + 1 }')
 [ "$n" -ge 1 ] || usage
-if [ -z "${SP2_LANE_SLOTS:-}" ]; then
-  SP2_LANE_SLOTS=$((2 * ($(sysctl -n hw.memsize) / 1073741824 - 6)))
-  [ "$SP2_LANE_SLOTS" -ge 2 ] || SP2_LANE_SLOTS=2
-fi
-N=$SP2_LANE_SLOTS
-dir=${SP2_LANE_DIR:-/tmp/sp2-lane-gb}
-old=${SP2_LANE_OLD:-/tmp/sp2-lane}
-legacy=${SP2_LANE_LEGACY:-/tmp/sp2-heavy.lock}
 [ "$n" -le "$N" ] || { echo "lane: $n slots ($p × $gb GB), the lane has $N" >&2; exit 2; }
-mkdir -p "$dir/queue"
 
-held() {  # held <lock>: by a job, not by another waiter's probe (two tries 0.2 s apart)
-  ! lockf -k -s -t 0 "$1" true && { sleep 0.2; ! lockf -k -s -t 0 "$1" true; }
-}
 # The job as lockf runs it: its own exit status 75 (lockf's "held") becomes 1.
 set -- nice -n 10 env SP2_WORKERS="$p" sh -c '"$@"; r=$?; [ $r -ne 75 ] || r=1; exit $r' lane "$@"
 t0=$(date +%s)
@@ -66,29 +128,14 @@ me="$dir/queue/$t0-$$-$n"
 trap 'rm -f "$me"' EXIT
 trap 'exit 130' INT TERM
 said=
-ahead() {  # the need of the oldest live waiter queued before this one (0: none)
-  for t in $(ls "$dir/queue" | sort -t- -k1,1n -k2,2n); do
-    [ "$dir/queue/$t" != "$me" ] || { echo 0; return; }
-    q=${t#*-}
-    if kill -0 "${q%-*}" 2>/dev/null; then echo "${t##*-}"; return; fi
-    rm -f "$dir/queue/$t"  # its waiter is gone
-  done
-  echo 0
-}
 while :; do
   : >"$me"
-  free= nfree=0 i=0
-  while [ $i -lt "$N" ]; do
-    lockf -k -s -t 0 "$dir/$i.lock" true && { free="$free $i"; nfree=$((nfree + 1)); }
-    i=$((i + 1))
-  done
-  spare=$nfree
-  for o in 0 1 2; do [ ! -e "$old/$o.lock" ] || ! held "$old/$o.lock" || spare=$((spare - 6)); done
-  ! held "$legacy" || spare=$((spare - 24))
+  scan
   if [ "$spare" -ge $((n + $(ahead))) ]; then
     pick=$(echo $free | cut -d ' ' -f "1-$n")
     echo "lane: $n of $N slots ($p × $gb GB) after $(($(date +%s) - t0)) s" >&2
     rm -f "$me"  # running: no longer in the way of the queue
+    guard_up
     # Each slot one lockf around the next (no wait: a slot taken since the scan is 75, scan again).
     (for s in $pick; do set -- lockf -k -s -t 0 "$dir/$s.lock" "$@"; done; exec "$@")
     r=$?
@@ -97,5 +144,6 @@ while :; do
     echo "lane: waiting for $n of $N slots ($p × $gb GB; $spare free)" >&2
     said=1
   fi
+  guard_up
   sleep 2
 done
