@@ -8,10 +8,11 @@ the margin. With err ({dq, ball, ratio}: space/error.py slack's) the joint range
 shrink by dq, and a mesh pair must keep its clearance over the error ball,
 cheapest certificate first: its last distance less its motion since, its
 slab along the last axis, the pieces' bound, the slab along the convex hulls'
-own axis (space/nbscreen.py); then the fast wall's (below); then the meshes'
+own axis (space/nbscreen.py); then the meshes'
 distance with a slab along the closest points; where that fails, the
 triangle trees decide (space/nbtree.py; {need} in the stop: the distance it
-would take here). Every certificate is a lower bound on the pair's distance
+would take here), and a pair they stop on gets the fast wall's (below).
+Every certificate is a lower bound on the pair's distance
 anywhere in the ball (space/nbfall.py: to second order, and past it by the
 ratio of the legs that carry the pair).
 
@@ -24,9 +25,9 @@ fast (with err only): the bounds alone, no exact distance and no memory —
 the pieces' bound, the slab along the hulls' axis, then the trees (nbtree
 least; space/nbprobe.py). Its Gilbert runs longer (REFINE) than the screen's,
 so it can clear a pair the screen cannot (phase 2 on felix: 23 of 300 ray
-stops); the mesh test tries it on every pair the screen leaves open, so a
-pose the fast test passes the mesh test passes by construction (the one
-wall's inner side: host/safety.py).
+stops); the mesh test tries it on every pair it would stop on, from the
+same broad phase (nbprobe.boxed), so a pose the fast test passes the mesh
+test passes by construction (the one wall's inner side: host/safety.py).
 """
 
 from __future__ import annotations
@@ -38,7 +39,7 @@ from . import nbscreen
 from .bvh import Transforms
 from .drift import GILBERT, Drift
 from .nbprobe import boxed, first
-from .need import Later, finish  # noqa: F401  (finish: space/space.py)
+from .need import Later, finish
 
 REACH = 3.0  # mm: a distance query looks this far past the need, so a pair well apart stays clear that long
 
@@ -155,11 +156,16 @@ class Probe:
         D = self.drift.at_ball(state, *C.placement.ball_states(err["ball"]), err["ratio"]) if err else None
         R, t = C.placed(state)
         among = self._among((limits is not None, partners))
-        if fast:  # the same broad phase compiled, its pair list kept (space/nbprobe.py)
+        if D is not None:  # one broad phase for both tests (space/nbprobe.py), so the mesh test's pairs are the fast one's
+            if not np.isfinite(D.pad).all():  # boxes grown by NaN overlap nothing: they would pass every pair
+                raise ValueError("probe: the error ball's pads are not finite (a NaN pose or ratio)")
             n = boxed(np.ascontiguousarray(R), np.ascontiguousarray(t), C.corners, margin / 2 + D.pad, C.I, C.K,
                       among, self._out)
-            return self._bounded(self._out[:n], margin, D)
-        cand = C.candidates(R, t, margin, pad=D.pad if D else None, among=among)
+            cand = self._out[:n].copy()
+            if fast:
+                return self._bounded(cand, margin, D)
+        else:
+            cand = C.candidates(R, t, margin, among=among)
         tf = Transforms(R, t)
         order = cand  # pair order: the stop reported
         if D is not None:  # the cheapest certificate, for every pair at once: clear by its memory
@@ -216,7 +222,10 @@ class Probe:
 
     def _screened(self, order, base, far, R, t, state, tf, D, margin):
         """probe's pair loop under the error ball: the culprit first, then pair
-        order; the cheap certificates compiled (space/nbscreen.py), the meshes here.
+        order; the cheap certificates compiled (space/nbscreen.py), the meshes here,
+        and a pair the meshes stop on is cleared still if the fast wall's
+        certificates clear it (nbprobe.first: run on stops only, the verdict is
+        the same as running it first on every pair).
         The memory only skips work: each shortcut implies the fresh test
         d ≥ base + more (bound ≤ the pads; far and any slab gap ≤ d), so a
         verdict is a function of the pose and the error alone, never of what
@@ -249,8 +258,9 @@ class Probe:
             if at == len(order):
                 return None
             n = int(order[at])
-            fresh = self._first(order[at:at + 1], margin, D) == 0  # the fast wall's certificates: what they clear is clear
-            found = self._mesh(n, R, t, state, tf, D, float(base[at]), float(more[at])) if fresh else None
+            found = self._mesh(n, R, t, state, tf, D, float(base[at]), float(more[at]))
+            if found and self._first(order[at:at + 1], margin, D) < 0:  # the fast wall clears it: so must the meshes
+                found = None
             if found:
                 return n, found
             at += 1

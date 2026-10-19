@@ -77,7 +77,7 @@ class Space:
             moving = np.array([p["m"].group != "static" for p in collider.parts])
             self._slot = collider.slot[moving]
             self._c, self._r = self.prober.c_whole[moving], self.prober.r_whole[moving]
-        self._cleared = weakref.WeakKeyDictionary()  # P -> its last state the meshes cleared
+        self._cleared = weakref.WeakKeyDictionary()  # P -> (its last state cleared, by which test: True or FAST)
 
     def platform(self) -> Platform:
         return Platform(self.rig)

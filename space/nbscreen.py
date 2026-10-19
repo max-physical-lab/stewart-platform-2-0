@@ -1,5 +1,5 @@
 """The probe's cheap certificates under the error ball, compiled (space/probe.py
-_test, space/drift.py): per mesh pair in order, its memory less its motion,
+_scan, space/drift.py): per mesh pair in order, its memory less its motion,
 the slab along its remembered axis, the pieces' bound, then Gilbert's axis
 and its slab — numba calls of the same kernels the Python chain made one by
 one (~4 µs of overhead each, 150 pairs a probe), so the same values: a pair
