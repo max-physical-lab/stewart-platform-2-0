@@ -1,6 +1,7 @@
 """The machine's response to one disturbance (host/disturb.py), from samples
-of it: live, the frames' (~60 Hz); in the battery (host/battery.py), every
-millisecond, its deviation taken from an undisturbed run of the same seed.
+of it: live, every SAMPLE (2 ms) of simulated time; in the battery
+(host/battery.py), every millisecond, its deviation taken from an undisturbed
+run of the same seed.
 
 A sample: t (s), the deviation (6: mm, deg; live the true pose less the
 host's setpoint, the battery's the pose less the reference run's), the

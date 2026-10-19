@@ -260,3 +260,4 @@
 | 282 | ![](282-disturb-card-charts.jpg) | 卡片最大尺寸：Wind 0.5 N rms 時，力（紅）與平台偏差（藍）的時間圖並列，下方是回應清單；這台 session 冷開機、斷電躺在 z −50，所以判 left the space |
 | 283 | ![](283-disturb-phone-sheet.jpg) | 手機（390×844）：Disturb 窗原本不在 bottom sheet 的 Control／Monitor 任一組（`phone.js` GROUPS 漏列），補進 Control；view 裡看得到 wind 箭頭 |
 | 284 | ![](284-disturb-unpowered-push.jpg) | felix 上冷開機、還沒上電的 session 推 20 N：機台沒出力，整個被推倒（x 120 mm、pitch 10°）——外力不看電源，世界照樣作用 |
+| 285 | ![](285-disturb-balance-center-seen-tap.jpg) | 修好相機遮擋後（配重空幾何改 group 3）：冷開機 → Enable → Balance → Place，球在板中心被相機看到（Camera 窗中心有球）、BALANCED；Tap 0.05 N·s 回應 ✓（peak 0.48 mm、驅動 42 %）。修之前空幾何在板中心擋住球，felix 上 5 個平衡／相機測試失敗 |
