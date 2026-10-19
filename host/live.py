@@ -150,7 +150,7 @@ class Live:
             fw = {"cal": cal}
         machine, link = wired(p, tim, self.rng, **fw)  # the PC's tick and USB as on the real machine
         host = Host(p.rig, RATE)
-        sensor = Sensor(p)
+        sensor = Sensor.drawn(p, self.rng)  # its own clock and noise, drawn as the machine's are
         runner = Runner(host, machine, sensor, link=link)
         progress.step("motion models")
         motion = motion or Motion(p.rig, RATE)  # its models take a second: kept while the build is
