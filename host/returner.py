@@ -27,7 +27,7 @@ from __future__ import annotations
 import math
 import time
 from collections import deque
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -37,17 +37,19 @@ from catching.machine import fresh
 from catching.oracle import WINDOW, path_until
 from catching.stroke import LAG
 from catching.traj import Path
-from returning.limits import sheet_pose_ab, tilt_n
+from returning.early import POLICY, arrival, ready
+from returning.limits import sheet_pose_ab
 from returning.plan import Planner, Strike
 from returning.restitution import SPAN, Restitution
-from returning.solve import SIGMAS
 from returning.strike import law
 
 from .flight import Flight, FlightSpec
+from .retlearn import Learner
 
 STATS = 20000
 HISTORY = 50
 RADIUS = 140.0  # mm: the plate's (rig.json platform radius)
+EARLY = "early"  # the phase of a plan made on a launch, before the camera's flight
 
 
 @dataclass(frozen=True)
@@ -61,6 +63,7 @@ class ReturnSpec:
     lag: float = LAG  # s: setpoint ahead of the plan (catching/stroke.py)
     rise: float = 0.5  # s from where it starts to the wait pose
     learn: bool = True  # κ from the contacts seen (returning/restitution.py)
+    early: bool = True  # plan on a known launch (`expect`) when the camera would see it too late (returning/early.py)
 
 
 SPEC = ReturnSpec()
@@ -93,7 +96,7 @@ def _pose(z_b: float, a: float, b: float, s: float) -> np.ndarray:
     return np.array([s * nx, s * ny, z_b + s * nz, math.degrees(roll), math.degrees(pitch), 0.0])
 
 
-class Return:
+class Return(Learner):
     def __init__(self, ball: Ball, cam: Camera, target, spec: ReturnSpec = SPEC,
                  flight_spec: FlightSpec = FlightSpec(), approach=None, base=None):
         self.ball, self.cam, self.spec, self.approach = ball, cam, spec, approach
@@ -119,7 +122,8 @@ class Return:
         self.last = -np.inf  # host time of the last plan tried
         self.info: dict = {}
         self.stats = {"tick_s": deque(maxlen=STATS), "plan_s": deque(maxlen=STATS), "plans": 0, "failed": 0,
-                      "jumps": 0, "binding": {}}
+                      "jumps": 0, "binding": {}, "early": 0}
+        self.early: dict | None = None  # the last launch's decision (`expect`)
 
     def set_target(self, target) -> None:
         """A new target (world mm): plans from the next frame on aim there (a plan in force is kept)."""
@@ -159,8 +163,8 @@ class Return:
             self.struck += 1
         f, paths = self.flight, self.paths
         assert paths is not None
-        if (f.x is not None and t - f.seen > f.spec.lost and self.pending is None
-                and (st is None or t > paths[2].t)):
+        if self.pending is None and (f.x is not None and t - f.seen > f.spec.lost and (st is None or t > paths[2].t)
+                                     or f.x is None and st is not None and t > paths[2].t):  # (an early plan never seen)
             self.flight.reset()  # gone: wait for the next one
             self.strike, self.phase = None, None
         tl = t + self.spec.lag
@@ -197,39 +201,37 @@ class Return:
             self._learn(f, R, b0, r0 != self.flight.resets)
         self._plan(max(f.ready, host.t))
 
-    def _learn(self, f, R, b0: int, reset: bool) -> None:
-        """The frame's point into the contacts' window; a contact SPAN s old (or the flight's last ones, when the
-        filter starts a new flight: no more frames will come for them) measured and learned from."""
-        if reset:  # a new flight: the last one's contacts get what frames it had, the ball maybe changed
-            self._contacts(np.inf)
-            self.frames.clear()
-            self.kappa.new_throw()
-            b0 = 0
-        if f.d_px is None or not f.d_px > 0:
-            return
-        self.frames.append((f.t, *self.flight.measure(f.px, f.d_px, R)))
-        if self.flight.bounces > b0:
-            self.contacts.append(f.t)
-        self._contacts(f.t)
-
-    def _contacts(self, now: float) -> None:
-        while self.contacts and now > self.contacts[0] + SPAN:
-            t_b = self.contacts.pop(0)
-            if not self.frames:
-                continue
-            t, z, C = zip(*self.frames)
-            if self.kappa.observe(t, z, C, t_b, self._plate) is not None:
-                self.planner.law = self.kappa.law()
-                self.planner.sig = replace(SIGMAS, e=self.kappa.sd)
-
-    def _plate(self, t: float) -> tuple[np.ndarray, float, str]:
-        """The plate at t as planned: normal, speed along it, and the contact's kind (a strike's window or not)."""
-        if self.paths is None:
-            return np.array([0.0, 0.0, 1.0]), 0.0, "passive"
-        a, b, s = self.paths
-        st = [x for x in (self.strike, self.past[-1] if self.past else None) if x is not None]
-        kind = "strike" if any(abs(t - x.t_c) <= WINDOW for x in st) else "passive"
-        return tilt_n(a.at(t), b.at(t)), s.at(t, 1), kind
+    def expect(self, p, v, t: float) -> dict:
+        """A launch the host is told of (the pitcher's release: world mm, mm/s, at host time t; host/commands.py).
+        If the camera's estimate of its flight would come later than POLICY s before the ball reaches the plate
+        (returning/early.py), the strike is planned on that flight now, from the plan in force; the camera's
+        frames then refine it as any plan. Waiting only (no plan in force or waiting). -> the decision."""
+        out: dict = {"t": t, "commit": False, "planned": False}
+        if (not self.spec.early or self.paths is None or self.held is not None or self.approach is not None
+                or self.strike is not None or self.pending is not None):
+            self.early = out
+            return out
+        top_z = self.cam.center[2] + self.z_b + self.cam.plate_top
+        tt, X = self.planner.incoming(t, p, v)
+        k = arrival(tt, X[:, :3], X[:, 3:], self.ball.radius * 1e3, top_z)
+        seen = ready(self.cam, self.ball, tt, X[:, :3], self.spec, top_z) if k is not None else None
+        out["lead"] = None if k is None or seen is None else float(tt[k] - seen)  # None: never in time (or no arrival)
+        if k is None or (seen is not None and tt[k] - seen >= POLICY):
+            self.early = out
+            return out
+        out["commit"] = True
+        t_in = t + self.spec.plan_delay
+        cut = t_in + self.spec.lag
+        start = tuple(path_until(q, cut) for q in self.paths)
+        t0 = time.perf_counter()
+        new, self.info = self.planner.plan(cut, start, t, np.asarray(p, float), np.asarray(v, float))
+        self.stats["plan_s"].append(time.perf_counter() - t0)
+        if new is not None:
+            self.pending, self.phase = (t_in, (new.a, new.b, new.s), new), EARLY
+            self.stats["early"] += 1
+            out["planned"] = True
+        self.early = out
+        return out
 
     def _plan(self, now: float) -> None:
         s, est = self.spec, self.flight.at(now)
@@ -237,7 +239,8 @@ class Return:
             return
         planned = self.pending[2] if self.pending else self.strike
         phase = self.flight.resets
-        if planned is not None and phase == self.phase:
+        if self.phase == EARLY and planned is not None:
+            self.phase = phase  # the camera's flight is the launch's: refined from the early plan, its commit rules        if planned is not None and phase == self.phase:
             left = planned.t_c - now
             if left < s.commit + s.plan_delay:
                 return  # committed (or struck: the way back is the plan's)

@@ -28,7 +28,6 @@ import json
 import multiprocessing as mp
 import time
 from concurrent.futures import ProcessPoolExecutor
-from types import SimpleNamespace
 
 import numpy as np
 
@@ -36,17 +35,13 @@ from balance.ball import BALLS
 from space.cores import workers
 
 from .bench import TOL
+from .early import POLICY, PRIORS, perturb
+from .early import ready as early_ready
 from .plan import EDGE
 from .reach import INCOMING, OUT, TARGET_AZ, TARGET_D, setup
 
-PRIORS = {  # σ of the release: speed (relative), direction (deg, each of two axes), position (mm per axis)
-    "launcher": (0.01, 0.5, 5.0),
-    "hand": (0.03, 2.0, 20.0)}
 LEAD_PRIOR = 0.3  # s before the arrival (or the release, if later)
-POLICY = 0.1  # s: commit on the prior only when the command's own flight would be seen later than this before
-# the arrival (`ready` on it, as the host would predict it at the throw); else the camera alone
 HIT = 0.8  # of samples: a cell in the set
-FPS, LATENCY = 120.0, 0.02
 
 
 def throws(cam, z_b, ball, D, H, T, prior, n, rng) -> list[tuple]:
@@ -59,43 +54,15 @@ def throws(cam, z_b, ball, D, H, T, prior, n, rng) -> list[tuple]:
     v0 = np.zeros(3) if T is None else launch.solve(hand * 1e-3, aim * 1e-3, "time", T, ball)[0]
     out = []
     for k in range(n + 1):
-        h, v = hand.copy(), np.array(v0, float)
-        if k:
-            sv, sa, sp = PRIORS[prior]
-            h = h + rng.normal(0, sp, 3)
-            sp_ = np.linalg.norm(v)
-            if sp_ > 1e-9:
-                u = v / sp_
-                e1 = np.cross(u, [0, 0, 1.0])
-                e1 = e1 / np.linalg.norm(e1) if np.linalg.norm(e1) > 1e-9 else np.array([1.0, 0, 0])
-                e2 = np.cross(u, e1)
-                d = u + np.radians(sa) * (rng.normal() * e1 + rng.normal() * e2)
-                v = d / np.linalg.norm(d) * sp_ * (1 + sv * rng.normal())
-            else:  # a drop: the hand's release speed is its only error
-                v = rng.normal(0, sv * 1e3, 3) * 1e-3
-        t, p, vv = fly(h * 1e-3, v, ball, dt=1e-3, t_max=3.0, z_stop=(top[2] - 200) * 1e-3)
+        h, v = (perturb(hand, np.asarray(v0) * 1e3, prior, rng) if k else (hand, np.asarray(v0) * 1e3))
+        t, p, vv = fly(h * 1e-3, v * 1e-3, ball, dt=1e-3, t_max=3.0, z_stop=(top[2] - 200) * 1e-3)
         out.append((t, p[:, 0] * 1e3, vv[:, 0] * 1e3))
     return out
 
 
 def ready(cam, ball, t, p, rng, spec) -> float | None:
-    """When the host's estimate passes its gates (host/flight.py on the camera's frames), + plan_delay."""
-    from host.flight import Flight  # noqa: PLC0415
-    f = Flight(cam, ball, lambda _t: (-np.inf, 0.0))
-    R = np.eye(3)
-    for te in np.arange(0.0, t[-1], 1 / FPS):
-        q = np.array([np.interp(te, t, p[:, i]) for i in range(3)])
-        if q[2] < cam.center[2] + 30 + cam.plate_top + ball.radius * 1e3:
-            return None  # at the plate
-        px = cam.project(q, R)
-        if not cam.in_image(px):
-            continue
-        d = cam.diameter(q, R, ball.radius * 1e3, px)
-        f.frame(SimpleNamespace(t=te, px=px + rng.normal(0, 0.6, 2), d_px=d + rng.normal(0, 1.0)), R)
-        est = f.at(te)
-        if est["ok"] and est["n"] >= spec.n_min and est["sigma_vz"] <= spec.sigma_vz:
-            return te + LATENCY + spec.plan_delay
-    return None
+    """returning/early.py ready, at the plate's top at home."""
+    return early_ready(cam, ball, t, p, spec, cam.center[2] + 30 + cam.plate_top, rng)
 
 
 def plan_at(pl, t, p, v, t_in, start=None):
@@ -203,7 +170,7 @@ def score(c, on) -> tuple[float, float]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--balls", nargs="*", default=["golf", "pingpong"])
-    ap.add_argument("--priors", nargs="*", default=list(PRIORS))
+    ap.add_argument("--priors", nargs="*", default=["launcher", "hand"])
     ap.add_argument("-n", type=int, default=8, help="throws drawn per incoming")
     a = ap.parse_args()
     t0 = time.time()

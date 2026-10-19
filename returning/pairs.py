@@ -45,7 +45,8 @@ def key(r: dict) -> tuple:
 
 def load(pattern: str, cells: set | None) -> dict:
     rows = sum((json.loads(open(f).read())["rows"] for f in sorted(glob.glob(pattern))), [])
-    return {key(r): (err(r["before"][0]), err(r)) for r in rows if "before" in r and (cells is None or key(r)[:4] in cells)}
+    return {key(r): (err(r["before"][0]) if "before" in r else err(r), err(r)) for r in rows
+            if cells is None or key(r)[:4] in cells}
 
 
 def stats(e: np.ndarray) -> tuple[float, float]:
@@ -66,11 +67,14 @@ def ci(a: np.ndarray, b: np.ndarray, rng) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("arms", nargs="+", help="name=glob of bench2 files")
+    ap.add_argument("arms", nargs="+", help="name=glob of bench files (bench2: two throws; bench: one, its own pair)")
+    ap.add_argument("--every", action="store_true", help="between arms over every throw, not the achievable set's cells "
+                    "(an arm that widens the set: early commitment)")
+    ap.add_argument("-o", default="pairs.json")
     a = ap.parse_args()
     rng = np.random.default_rng(0)
     out: dict = {"tol": TOL, "B": B, "within": {}, "between": {}, "all": {}}
-    cells = reachable()
+    cells = None if a.every else reachable()
     for s in a.arms:
         name, pat = s.split("=", 1)
         d = load(pat, None)
@@ -102,8 +106,8 @@ def main() -> None:
                 print(f"2nd throw {x} vs {y} {ball:9} n {r['n']:3}  p50 Δ {r['d_p50']:+.1f} "
                       f"(CI {r['d_p50_ci'][0]:+.1f}..{r['d_p50_ci'][1]:+.1f})  hit Δ {r['d_hit']:+.3f} "
                       f"(CI {r['d_hit_ci'][0]:+.3f}..{r['d_hit_ci'][1]:+.3f})")
-    (OUT / "pairs.json").write_text(json.dumps(out, indent=1))
-    print(f"-> {OUT / 'pairs.json'}")
+    (OUT / a.o).write_text(json.dumps(out, indent=1))
+    print(f"-> {OUT / a.o}")
 
 
 if __name__ == "__main__":

@@ -12,6 +12,8 @@ the ball's restitution from the first throw's contact (returning/restitution.py)
 throw's metrics in `before` (the pair isolates what κ buys: same truth, same seed). `--no-learn` the control
 (κ kept at the law's), `--mismatch` the truth's contact time ×U(0.6, 1.6) (e(v_n)'s shape off the law's, not
 only its scale; its own draw: the other draws stay paired); returning/pairs.py compares the arms.
+`--launch launcher|hand` draws each release around the command (returning/early.py), `--told` tells the host
+the command (Return.expect: early commitment); the same seeds draw the same releases told or not.
 
 Reported per (ball, incoming, target distance): `summary` (a ball with no strike planned still bounces off
 the waiting plate: struck is not a hit); overall the frontier (target distance -> error, returning/plots.py)
@@ -52,7 +54,7 @@ def job(args) -> dict:
     from host.returner import SPEC, target_of  # noqa: PLC0415 (in the worker: spawn)
 
     from .trial import run  # noqa: PLC0415
-    name, inc, (d, az), seed, throws, learn, mismatch = args
+    name, inc, (d, az), seed, throws, learn, mismatch, launch, told = args
     label, D, H, T = INCOMING[inc]
     rng = np.random.default_rng([seed, inc, int(d * 10), int(az)])
     nom = BALLS[name]
@@ -67,7 +69,7 @@ def job(args) -> dict:
     target = target_of(c, z_b, d * 1e3, az)
     t0 = time.time()
     try:
-        m, _ = run(case_of(D, H, T), target, name, truth=truth, camera=cam, seed=seed, level=level, throws=throws,
+        m, _ = run(case_of(D, H, T), target, name, truth=truth, camera=cam, seed=seed, level=level, throws=throws, launch=launch, told=told,
                    spec=replace(SPEC, learn=learn))
     except Exception as e:  # noqa: BLE001 — a crash is a result of the benchmark
         m = {"error": f"{type(e).__name__}: {e}"}
@@ -110,6 +112,8 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=None)
     ap.add_argument("--throws", type=int, default=1)
     ap.add_argument("--mismatch", action="store_true", help="the truth's contact time ×U(0.6, 1.6): a model-mismatch arm")
+    ap.add_argument("--launch", default=None, help="the release drawn around the command (returning/early.py PRIORS)")
+    ap.add_argument("--told", action="store_true", help="the host is told the command's release (Return.expect)")
     ap.add_argument("--no-learn", action="store_true", help="the host keeps the law's κ (the pair's control)")
     ap.add_argument("--tag", default="", help="suffix of the output's name (a run split over several lanes)")
     ap.add_argument("--summary", action="store_true", help="re-summarize bench.json (no runs)")
@@ -123,7 +127,7 @@ def main() -> None:
                   f"σ_L {v['sigma_L']}")
         return
     out = OUT / (("bench" if a.throws == 1 else f"bench{a.throws}") + a.tag + ".json")
-    jobs = [(b, i, tg, s, a.throws, not a.no_learn, a.mismatch) for b in a.balls for i in a.incoming for tg in TARGETS for s in range(a.n)]
+    jobs = [(b, i, tg, s, a.throws, not a.no_learn, a.mismatch, a.launch, a.told) for b in a.balls for i in a.incoming for tg in TARGETS for s in range(a.n)]
     t0 = time.time()
     with ProcessPoolExecutor(a.workers or workers(), mp.get_context("spawn")) as ex:
         rows = []

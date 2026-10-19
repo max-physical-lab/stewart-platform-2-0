@@ -22,6 +22,8 @@ keeps what it learned: κ); the metrics are the last throw's, the earlier ones' 
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 
 from balance.ball import BALLS, Ball
@@ -32,6 +34,7 @@ from host.flight import FlightSpec
 from host.pitch import release
 from host.returner import SPEC, Return, ReturnSpec
 from host.runner import Runner
+from returning.early import perturb
 
 WARMUP = 0.2  # s at the wait pose before the throw
 DURATION = 3.0  # s after it at most
@@ -50,24 +53,30 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = Ca
 
 def run(case: dict, target, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = CameraSpec(),
         spec: ReturnSpec = SPEC, seed: int = 0, level=(0.0, 0.0), duration: float = DURATION,
-        poses: bool = False, throws: int = 1) -> tuple[dict, dict]:
-    """`poses`: the plate's true pose every 1 ms in the log too ("poses", returning/audit.py walks them)."""
+        poses: bool = False, throws: int = 1, launch: str | None = None, told: bool = False) -> tuple[dict, dict]:
+    """`poses`: the plate's true pose every 1 ms in the log too ("poses", returning/audit.py walks them).
+    `launch`: the ball leaves as drawn from that launch prior around the command (returning/early.py PRIORS;
+    None or "exact": as commanded); `told`: the host is told the command's release (Return.expect)."""
     target = np.asarray(target, float)
     p, runner, ret = setup(ball, truth, camera, spec, FlightSpec(), seed, level, target)
     runner.advance(p.t + spec.rise + WARMUP)
     before = []
     for _ in range(throws - 1):
-        m, _ = _throw(p, runner, ret, case, target, duration, False)
+        m, _ = _throw(p, runner, ret, case, target, duration, False, launch, told, seed)
         before.append(m)
         p.park_ball()
         runner.advance(p.t + ret.flight.spec.lost + 0.8)  # forgotten, back at the wait pose
         ret.strike = None
-    m, log = _throw(p, runner, ret, case, target, duration, poses)
+    m, log = _throw(p, runner, ret, case, target, duration, poses, launch, told, seed)
     return ({**m, "before": before} if before else m), log
 
 
-def _throw(p, runner, ret: Return, case, target, duration, poses) -> tuple[dict, dict]:
+def _throw(p, runner, ret: Return, case, target, duration, poses, launch=None, told=False, seed=0):
     rel, _ = release(p, case)
+    early = ret.expect(rel.p, rel.v, runner.host.t) if told else None
+    if launch is not None:
+        q, v = perturb(rel.p, rel.v, launch, np.random.default_rng([seed, 11, len(ret.past)]))
+        rel = replace(rel, p=q, v=v)
     n0 = len(ret.past)
     for k in ("plans", "failed", "jumps"):
         ret.stats[k] = 0
@@ -89,7 +98,8 @@ def _throw(p, runner, ret: Return, case, target, duration, poses) -> tuple[dict,
         if w[2] < p.table / MM + p.ball.radius / MM + 1 or (len(log.rows) > 50 and w[2] < target[2] - 400):
             break
     st = ret.past[-1] if len(ret.past) > n0 else ret.strike
-    return metrics(np.array(ts), np.array(pos), log, ret, target, t0, st), {
+    m = metrics(np.array(ts), np.array(pos), log, ret, target, t0, st)
+    return ({**m, "early": early} if early is not None else m), {
         "t": np.array(ts), "pos": np.array(pos), "log": log.array(), "poses": np.array(plate), "strike": st}
 
 
