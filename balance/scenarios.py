@@ -88,11 +88,12 @@ def lag(ball: str) -> float:
     return tau
 
 
-def run(case: dict, ball: str = "golf", camera: CameraSpec = CameraSpec(), kf: KFSpec = KFSpec(),
+def run(case: dict, ball: str = "golf", camera: CameraSpec | None = None, kf: KFSpec = KFSpec(),
         control: ControlSpec = ControlSpec(), seed: int = 0, duration: float = DURATION) -> tuple[dict, dict]:
     """One trial: (metrics, log)."""
     p = Plant(ball)
     control = replace(control, tilt_max=min(control.tilt_max, p.tilt_cap))  # certified at home, per ball
+    camera = CameraSpec() if camera is None else camera
     trial = Trial(p, Balancer(p.ball.k, pivot(p), control), camera=camera, kf=kf, lag=lag(ball),
                   seed=seed, level=tuple(case.get("level", (0.0, 0.0))), base=tuple(p.home))
     trial.run(trial.t_base - p.t + WARMUP)  # no ball yet: home, then held there

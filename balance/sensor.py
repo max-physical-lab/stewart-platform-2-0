@@ -15,23 +15,28 @@ Units: mm, s, plate frame (balance/plant.py ball_state's `pos`).
 
 from __future__ import annotations
 
+import functools
 import json
 import math
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
 from .camera import Camera, Sightline
 from .plant import ASSETS, Plant
 
-# rig.json camera.fps (twin/camera.py SPEC): the one owner of the frame rate (audit A58)
-CAMERA_FPS = float(json.loads((ASSETS / "rig.json").read_text())["camera"]["fps"])
+
+@functools.cache
+def camera_fps() -> float:
+    """rig.json camera.fps (twin/camera.py SPEC): the one owner of the frame rate (audit A58). Read on first
+    use, not at import: this module must import in a checkout without the built assets."""
+    return float(json.loads((ASSETS / "rig.json").read_text())["camera"]["fps"])
 
 
 @dataclass(frozen=True)
 class CameraSpec:
-    fps: float = CAMERA_FPS  # DECXIN-2633V2 at 1280×960
+    fps: float = field(default_factory=camera_fps)  # DECXIN-2633V2 at 1280×960
     latency: float = 0.020  # s, exposure -> result at the host (ASSUMED)
     noise_px: float = 0.3  # ball-center noise, px rms per axis (ASSUMED: a fitted outline)
     noise_d_px: float = 0.5  # apparent-diameter noise, px rms (ASSUMED: catching/observe.py)
@@ -48,9 +53,9 @@ class Frame:
 
 
 class Sensor:
-    def __init__(self, plant: Plant, spec: CameraSpec = CameraSpec(), seed: int = 0, phase: float = 0.0):
-        """`phase`: s after now of the first exposure."""
-        self.plant, self.spec = plant, spec
+    def __init__(self, plant: Plant, spec: CameraSpec | None = None, seed: int = 0, phase: float = 0.0):
+        """`phase`: s after now of the first exposure. `spec` None: the default CameraSpec."""
+        self.plant, self.spec = plant, CameraSpec() if spec is None else spec
         self.cam = Camera(plant.rig)
         self.sight = Sightline(plant.m, self.cam, plant.visual)
         self.rng = np.random.default_rng(seed)
@@ -59,9 +64,10 @@ class Sensor:
         self.queue: deque[Frame] = deque()
 
     @classmethod
-    def drawn(cls, plant: Plant, rng, spec: CameraSpec = CameraSpec()) -> Sensor:
+    def drawn(cls, plant: Plant, rng, spec: CameraSpec | None = None) -> Sensor:
         """The camera free-running on its own clock, as on the machine: its noise seed and
         its first exposure (within a frame of now) drawn from `rng` (the session's, host/live.py)."""
+        spec = CameraSpec() if spec is None else spec
         return cls(plant, spec, int(rng.integers(2**63)), float(rng.uniform(0, 1 / spec.fps)))
 
     def _expose(self, t: float) -> Frame:
