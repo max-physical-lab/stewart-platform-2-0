@@ -102,7 +102,8 @@ test('several downloads as one: no total until every size is known', () => {
     [80, 400, 1, []]]);
 });
 
-test('the line asks for the build steps and hands them on before the hello', async () => {
+test('the line asks for the build steps and hands them on before the hello', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] }); // link.js's silence watchdog would keep node alive
   const sockets = [];
   globalThis.location = { protocol: 'http:', host: 'felix:8730' };
   globalThis.document = { hidden: false, addEventListener() {} };
