@@ -90,7 +90,7 @@ class Collider:
             if e.get("collide") is False:  # enclosed by another part that is tested (gearbox internals)
                 continue
             mesh = scene.meshes.get(e["id"])
-            if scene.render and SLACK:
+            if getattr(scene, "render", False) and SLACK:  # (design variants: collision meshes)
                 raise ValueError("the page's meshes (render) are decided only at SLACK 0 (tests/jsfixture.py js_meshes)")
             if mesh is None:
                 raise ValueError(f"no mesh for part {e['id']} ({e['name']})")

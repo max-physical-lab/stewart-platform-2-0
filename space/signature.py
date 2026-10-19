@@ -14,23 +14,24 @@ from .error import ERR
 from .scene import ASSETS
 from .space import SEARCH, space_signature
 
-INPUTS = ("rig.json", "catalog.json", "joint_limits.json", "collision.npz")  # the last: its key (mesh_key)
+INPUTS = ("rig.json", "catalog.json", "joint_limits.json")
 _cache: dict = {}
 
 
 def assets_signature(assets: Path = ASSETS) -> str:
     """space_signature of the space `assets` define (CLEAR, ERR and the search as this code has them).
-    Remembered per directory while its four files stay as they are and the code constants it
+    Remembered per directory while its three files (and the collision meshes' key) stay as they are and the code constants it
     hashes (CLEAR, SLACK, SLACK_RULE, ERR, SEARCH) are the same: a long-lived process that edits them notices."""
     files = [Path(assets) / f for f in INPUTS]
     for f in files:
         if not f.exists():
             raise RuntimeError(f"no {f.parent.name}/{f.name}: run `npm run assets`")
     code = (CLEAR, SLACK, SLACK_RULE, tuple(sorted(ERR.items())), SEARCH)
-    stamp = (code, tuple((s.st_mtime_ns, s.st_size) for s in (f.stat() for f in files)))
+    keyed = [f for f in (ASSETS / "collision.npz",) if f.exists()]  # the meshes' key slacked reads (mesh_key)
+    stamp = (code, tuple((s.st_mtime_ns, s.st_size) for s in (f.stat() for f in files + keyed)))
     key = Path(assets).resolve()
     hit = _cache.get(key)
     if hit is None or hit[0] != stamp:
-        rig, catalog, limits = (json.loads(f.read_text()) for f in files[:3])
+        rig, catalog, limits = (json.loads(f.read_text()) for f in files)
         hit = _cache[key] = (stamp, space_signature(rig, catalog, limits, CLEAR, dict(ERR)))
     return hit[1]

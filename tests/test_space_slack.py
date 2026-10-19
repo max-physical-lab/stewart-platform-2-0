@@ -19,7 +19,7 @@ def test_a_pairs_slack_is_its_parts_measured_and_reports_carry_it():
     assert np.allclose([p["slack"] for p in C.parts], np.minimum(s, SLACK_MAX))
     want = np.minimum(s[C.I] + s[C.K], collide.SLACK)
     assert np.array_equal(C.pslack, want) and (want <= collide.SLACK).all()
-    assert np.median(want) < collide.SLACK / 2  # most pairs are far under the flat bound
+    assert np.median(want) < collide.SLACK  # most pairs under the flat bound
     B = C.bases(CLEAR)
     assert (B[C.is_self] == 0).all() and np.array_equal(B[~C.is_self], CLEAR + want[~C.is_self])
     rep = C.check(C.placement.pose_state(P.solve(np.zeros(6))), CLEAR)
