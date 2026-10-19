@@ -28,6 +28,7 @@ from .canbank import ASK, BITS, F5, FREE, HEAD, LEN, NEXT, REPLY
 from .drive import REPLY_PROC, RX_DEPTH
 from .f5slots import (ASKED, ASKS, BANK, C, ELIG, EPOCH, FITV, G, LAST, LEG0, LEG1, MISSES, ON, PERIOD, PHASE, Q, QD,
                       RATIO, READ_SLOT, RW0, RW1, SLIPS, T_READ, W_HEAD, W_LEN)
+from .f5cols import F_EN, F_SUSPECT, F_TRIP, K_EN, WANT
 from .kernel import DROPPED, ENABLED, HEARD, N, RX_HEAD, RX_LEN, THETA, TRIPPED, ZERO_AT, _max, _min, _qpop, request
 
 fresh(__file__)
@@ -123,6 +124,31 @@ def reply(i, tr, v, k, ep, DF, DI, BI, KF, WR, TF, TI, TN, TX, buf):
 
 
 @numba.njit(inline="always")
+def flag_mine(i, v, k, ep, reg, DI, FB):
+    """A flag's reply (0x3A, 0x3E) the kernel may take: one Python's _got_en or _got_trip would only
+    record (enabled, not tripped; no check waiting for that register; not a 0x3A = 0 being told apart)."""
+    if k != DI[i, ASKS] or ep != DI[i, EPOCH]:  # given up on, or asked before a 0x92 or 0x3D: its tick, nothing
+        return True  # read, whatever its value (host/fwreads.py _replied looks at v only past both: tests/test_kflag.py)
+    if reg == EN:
+        return v != 0.0 and DI[i, WANT] != EN
+    return v == 0.0 and DI[i, WANT] != TRIP and not FB[i, F_SUSPECT]
+
+
+@numba.njit(inline="always")
+def flag(i, tr, v, k, ep, reg, DF, DI, BI, KF, WR, TF, TI, TN, TX, buf, FB):
+    """`flag_mine`'s reply in: host/fwreads.py _replied for a flag (its tick, C2 cleared, the flag read)."""
+    tick_reply(i, tr, WIRE_FLAG, k == DI[i, ASKS], DF, DI, BI, KF, WR, TF, TI, TN, TX, buf)
+    if k != DI[i, ASKS]:
+        return
+    DF[i, ASKED], DI[i, MISSES] = np.nan, 0
+    if ep == DI[i, EPOCH]:
+        if reg == EN:
+            FB[i, F_EN], DI[i, K_EN] = True, DI[i, ASKS]
+        else:
+            FB[i, F_TRIP] = False
+
+
+@numba.njit(inline="always")
 def amin(DF):
     """The oldest request still unanswered (host/firmware.py _amin; nan: none)."""
     a = np.nan
@@ -164,11 +190,17 @@ def _answer(i, tr, v, k, ep, L, DF, DI, BI, KF, WR, TF, TI, TN, TX, buf):
     """A position read's reply, as the firmware's _events would take it, then its rewake: the drive's
     fit copied for the kernel's slots (host/fwkernel.py _elig) and the oldest request again."""
     reply(i, tr, v, k, ep, DF, DI, BI, KF, WR, TF, TI, TN, TX, buf)
+    fit(i, DF, DI, TF, TI)
+    oldest(L, DF)
+
+
+@numba.njit(inline="always")
+def fit(i, DF, DI, TF, TI):
+    """Drive i's tick fit copied for the kernel's slots if a reply moved it (host/fwkernel.py _elig)."""
     if TI[i, T.V] != DI[i, FITV]:
         DI[i, FITV] = TI[i, T.V]
         DF[i, PHASE], DF[i, PERIOD] = TF[i, T.PHASE], TF[i, T.PERIOD]
         DF[i, LAST] = TF[i, T.LAST] if TI[i, T.LOCKED] else -np.inf
-    oldest(L, DF)
 
 
 @numba.njit(inline="always")
@@ -182,7 +214,7 @@ def oldest(L, DF):
 
 
 @numba.njit(inline="always")
-def deliver(bf, bk, bi, bs, F, I, rxf, rxi, L, t, DF, DI, BI, KF, WR, TF, TI, TN, TX, buf):
+def deliver(bf, bk, bi, bs, F, I, rxf, rxi, L, t, DF, DI, BI, KF, WR, TF, TI, TN, TX, buf, FB):
     """The frames due off the buses at t, bus by bus (G474 _events' Bus.step): F5s and read requests into
     their drives, a position read's reply answered if its bus is the kernel's (its drives locked and on:
     the firmware's Python has nothing more to do for it); False (the firmware's to run) if anything
@@ -200,7 +232,9 @@ def deliver(bf, bk, bi, bs, F, I, rxf, rxi, L, t, DF, DI, BI, KF, WR, TF, TI, TN
             kind, leg = bk[b, h, 0], bk[b, h, 1]
             if kind == REPLY:
                 kb = bus_of(BI, leg)
-                if not (KF[ON] and kb >= 0 and BI[kb, ELIG] and bf[b, h, 3] == POS):
+                reg = int(bf[b, h, 3])
+                if not (KF[ON] and kb >= 0 and BI[kb, ELIG] and (reg == POS or flag_mine(
+                        leg, bf[b, h, 1], bk[b, h, 2], bf[b, h, 2], reg, DI, FB))):
                     bs[b, NEXT] = bf[b, h, 0]  # (the frames before it delivered: the Python's from this one)
                     return False
             elif kind != F5 and kind != ASK:
@@ -211,9 +245,14 @@ def deliver(bf, bk, bi, bs, F, I, rxf, rxi, L, t, DF, DI, BI, KF, WR, TF, TI, TN
                 _rx(F, I, rxf, rxi, leg, bf[b, h, 0], bf[b, h, 1], bf[b, h, 2], bf[b, h, 3])
             elif kind == ASK:
                 request(F, I, rxf, rxi, leg, bf[b, h, 0], bk[b, h, 2], bf[b, h, 1], bf[b, h, 2])
-            else:
+            elif bf[b, h, 3] == POS:
                 _answer(leg, bf[b, h, 0], bf[b, h, 1], bk[b, h, 2], bf[b, h, 2], L, DF, DI, BI, KF, WR, TF, TI, TN,
                         TX, buf)
+            else:
+                flag(leg, bf[b, h, 0], bf[b, h, 1], bk[b, h, 2], bf[b, h, 2], int(bf[b, h, 3]), DF, DI, BI, KF, WR, TF,
+                     TI, TN, TX, buf, FB)
+                fit(leg, DF, DI, TF, TI)
+                oldest(L, DF)
         bs[b, NEXT] = bf[b, bi[b, HEAD], 0] if bi[b, LEN] else np.inf
     L[WAKE], L[REWOKE] = L[W_EXACT], 1.0  # its _events ran (the buses only): rewoken
     return True

@@ -8,8 +8,10 @@ QUIET = 16  # DF: no read before this (host/firmware.py quiet: a 0x92 or 0x3D in
 NDF = 17
 SLOT_K, SKIPS, GAPS = range(3)  # DI columns
 ASKS, EPOCH, MISSES, SLIPS, FITV = range(3, 8)  # DI: the reads'; FITV the Tick.V of the fit copied (host/fwkernel.py _elig)
-ROT, WANT, KASK = range(8, 11)  # DI: the read rotation's place, a register a check wants (-1 none), reads as data
-NDI = 11  # (KASK: host/fwreads.py _ask's kernel path; WANT, KASK synced by host/fwkernel.py _elig)
+ROT, WANT, KASK, K_EN = range(8, 12)  # DI: the read rotation's place, a register a check wants (-1 none), reads as
+# data, the request the last 0x3A answered (host/fwreads.py _got_en)
+NDI = 12  # (KASK: host/fwreads.py _ask's kernel path; WANT, KASK synced by host/fwkernel.py _elig)
+F_EN, F_TRIP, F_SUSPECT = range(3)  # FB (n, 3) bool: as last read 0x3A, 0x3E; 0x3A = 0 read while on (host/firmware.py)
 ROT_REGS = (0, 0, 2, 0, 0, 1)  # host/fwreads.py ROTATION as balance/fwread.py registers (POS, EN, TRIP: it checks)
 LEG0, LEG1, ELIG, BANK, W_HEAD, W_LEN = range(6)  # BI columns
 CNT, OFF, SEEN, T0 = 0, 1, 2, 3  # PL: count, offset, the last frame's G474 s, tags T0..T0+2, then the rows (3 × n)

@@ -95,7 +95,6 @@ class G474(Boot, Reads, Power, Send):
         self.due: list = []  # heap of (t, k, fn): the firmware's own timed steps
         self.k = 0  # timed steps scheduled: their order among equal times
         self.wake = -math.inf  # nothing to do on a step before this (the timer, a timed step, a timeout, …)
-        self.enabled, self.tripped = np.zeros(n, bool), np.zeros(n, bool)  # as last read (0x3A, 0x3E)
         bank = getattr(plant, "bank", None)  # drives as arrays: F5s on the wire as data its kernel delivers
         bb = BusBank(bank) if clocked and bank is not None else None
         self.bus = (buses() if bb is None else bb.views) if clocked else None
@@ -104,6 +103,7 @@ class G474(Boot, Reads, Power, Send):
         self._init_send(tim, delivery, shape, pattern, read_hz)  # (the kernel's arrays: the views below are theirs)
         self.usb_t = plant.t  # (f5_t: host/fwsend.py)
         self.quiet[:] = -np.inf  # no read before this (a 0x92 in flight)
+        self.FB[:] = False  # enabled, tripped as last read (0x3A, 0x3E), suspect: views (host/fwkernel.py)
         self.c[:] = 0.0 if origin is None else origin  # each drive's origin (crank rad)
         self.t_read[:], self.q[:] = np.nan, np.nan  # each drive's last read: none before its boot
         self.qd[:] = 0.0  # crank rad/s from the last two reads (a release waits for rest)
@@ -122,9 +122,9 @@ class G474(Boot, Reads, Power, Send):
         self.rewrites = np.zeros(n, int)  # its 0x9D writes given up on
         self.rot[:] = 0  # each drive's place in the read rotation (host/fwreads.py)
         self.want: list = [None] * n  # a register a check needs read next ("en", "trip")
-        self.suspect = np.zeros(n, bool)  # read 0x3A = 0 while on: 0x3E asked to tell a trip
+        # suspect: read 0x3A = 0 while on, 0x3E asked to tell a trip (FB's)
         self.since = np.zeros(n, int)  # requests sent when a check began: a 0x3A asked later shows it
-        self.k_en = np.zeros(n, int)  # the request the last 0x3A answered
+        self.k_en[:] = 0  # the request the last 0x3A answered
         if cal is None:  # booted before: configured, on, holding where it is (its reads go on from then)
             self.boot[:], self.booted = len(STEPS), set(range(n))
             self._learned()  # and each drive's tick (host/fwsend.py)
@@ -222,7 +222,7 @@ class G474(Boot, Reads, Power, Send):
         sl = self.__dict__.get("_slotargs")
         if sl is None or sl[6] is not self.LG:
             sl = self._slotargs = (self.DF, self.DI, self.BI, self.PL, self.KF, self.WR, self.LG, *self.scratch,
-                                   *self.tickbank.arrays)
+                                   *self.tickbank.arrays, self.FB)
         return sl
 
     def _amin(self) -> float:

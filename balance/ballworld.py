@@ -166,23 +166,33 @@ class BallWorld:
         self.d.qvel[j.dofadr[0]:j.dofadr[0] + 3] += R @ dv * MM
         self.synced = False  # d's velocities are now stale for view() (step_py's rule)
 
+    def _ball_ids(self) -> tuple:
+        """(ball qpos, ball dof, ball body, plate body) addresses: the name lookups once (each ~1 µs)."""
+        ids = self.__dict__.get("_ballids")
+        if ids is None:
+            m = self.m  # pyright: ignore[reportAttributeAccessIssue]  # Plant's
+            j = m.joint("ball")
+            ids = self._ballids = (int(j.qposadr[0]), int(j.dofadr[0]), m.body("ball").id, m.body("plate").id)
+        return ids
+
     def ball_state(self) -> dict:
         """Ball on the plate, in the plate frame: position (mm; z = gap from the
         top surface to the ball's bottom), velocity (mm/s) and spin (rad/s),
-        both relative to the plate; plus world position and velocity."""
-        R, x = self.plate_frame()
-        j = self.m.joint("ball")
+        both relative to the plate; plus world position and velocity. (One view, its rows by
+        address, the cross product written out as numpy's: the same bits as by name and np.cross.)"""
+        qa, da, bb, pb = self._ball_ids()
         rd = self.view()  # pyright: ignore[reportAttributeAccessIssue]  # Plant's (balance/reads.py): its own arrays untouched
-        p = rd.qpos[j.qposadr[0]:j.qposadr[0] + 3]  # d's, or carried to now within a macro (balance/macro.py)
-        v = rd.qvel[j.dofadr[0]:j.dofadr[0] + 3]
+        R, x = rd.xmat[pb].reshape(3, 3).copy(), rd.xpos[pb].copy()  # plate_frame()
+        p = rd.qpos[qa:qa + 3]  # d's, or carried to now within a macro (balance/macro.py)
+        v = rd.qvel[da:da + 3]
         local = R.T @ (p - x) / MM
         local[2] -= self.plate_top + self.ball.radius / MM
         # the plate's motion at its frame origin xpos (XBODY; BODY is at the center of mass)
         vp = np.zeros(6)
-        mujoco.mj_objectVelocity(self.m, rd, mujoco.mjtObj.mjOBJ_XBODY,
-                                 self.m.body("plate").id, vp, 0)
-        w_plate, v_plate = vp[:3], vp[3:] + np.cross(vp[:3], p - x)
+        mujoco.mj_objectVelocity(self.m, rd, mujoco.mjtObj.mjOBJ_XBODY, pb, vp, 0)
+        (a0, a1, a2), (b0, b1, b2) = vp[:3].tolist(), (p - x).tolist()
+        w_plate, v_plate = vp[:3], vp[3:] + np.array([a1 * b2 - a2 * b1, a2 * b0 - a0 * b2, a0 * b1 - a1 * b0])
         # a free joint's angular velocity is in the ball's own (rotating) frame
-        w_ball = rd.body("ball").xmat.reshape(3, 3) @ rd.qvel[j.dofadr[0] + 3:j.dofadr[0] + 6]
+        w_ball = rd.xmat[bb].reshape(3, 3) @ rd.qvel[da + 3:da + 6]
         return {"pos": local, "vel": R.T @ (v - v_plate) / MM, "spin": R.T @ (w_ball - w_plate),
                 "world": p / MM, "world_vel": v / MM}

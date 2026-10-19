@@ -12,7 +12,10 @@ Metrics (mm, s; from the release on):
   (truth, interpolated between plant steps), err (horizontal, from the target), sigma_L (the plan's own
   prediction), err_xy;
 - plans, failed, jumps, binding (the planner's limit for a failed plan), plan_ms_max, tick_us_p99;
-- follow_err_deg (largest drive following error, motor), over23_ms, tripped, load_max (1 = ceiling).
+- follow_err_deg (largest drive following error, motor), over23_ms, tripped, load_max (1 = ceiling);
+- kappa: the host's restitution scale after the throw (returning/restitution.py: mean, sd, contacts used).
+`throws` > 1: the same throw again on the same machine and ball once the host is waiting again (the host
+keeps what it learned: κ); the metrics are the last throw's, the earlier ones' in `before`.
 
     run({"aim": [0, 0], "height": 600, "azimuth": 0, "distance": 1500, "apex": 900}, target, "golf")
 """
@@ -41,18 +44,34 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = Ca
     nominal = BALLS[ball]
     p, sim, host, sensor, link = sensed(truth or nominal, camera, seed, level)
     ret = Return(nominal, sensor.cam, target, spec, flight)
-    host.mode = ret
+    host.mode = ret  # pyright: ignore[reportAttributeAccessIssue] — Host.mode is typed as its first mode (Hold)
     return p, Runner(host, sim, sensor, link=link()), ret
 
 
 def run(case: dict, target, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = CameraSpec(),
         spec: ReturnSpec = SPEC, seed: int = 0, level=(0.0, 0.0), duration: float = DURATION,
-        poses: bool = False) -> tuple[dict, dict]:
+        poses: bool = False, throws: int = 1) -> tuple[dict, dict]:
     """`poses`: the plate's true pose every 1 ms in the log too ("poses", returning/audit.py walks them)."""
     target = np.asarray(target, float)
     p, runner, ret = setup(ball, truth, camera, spec, FlightSpec(), seed, level, target)
     runner.advance(p.t + spec.rise + WARMUP)
+    before = []
+    for _ in range(throws - 1):
+        m, _ = _throw(p, runner, ret, case, target, duration, False)
+        before.append(m)
+        p.park_ball()
+        runner.advance(p.t + ret.flight.spec.lost + 0.8)  # forgotten, back at the wait pose
+        ret.strike = None
+    m, log = _throw(p, runner, ret, case, target, duration, poses)
+    return ({**m, "before": before} if before else m), log
+
+
+def _throw(p, runner, ret: Return, case, target, duration, poses) -> tuple[dict, dict]:
     rel, _ = release(p, case)
+    n0 = len(ret.past)
+    for k in ("plans", "failed", "jumps"):
+        ret.stats[k] = 0
+    ret.stats["binding"] = {}
     t0 = p.t
     p.release_ball(rel.p, rel.v, rel.spin)
     p.take_load()
@@ -69,16 +88,15 @@ def run(case: dict, target, ball: str = "golf", truth: Ball | None = None, camer
         ts.append(p.t)
         if w[2] < p.table / MM + p.ball.radius / MM + 1 or (len(log.rows) > 50 and w[2] < target[2] - 400):
             break
-    return metrics(np.array(ts), np.array(pos), log, ret, target, t0), {"t": np.array(ts), "pos": np.array(pos),
-                                                                       "log": log.array(), "poses": np.array(plate),
-                                                                       "strike": ret.past[-1] if ret.past else ret.strike}
+    st = ret.past[-1] if len(ret.past) > n0 else ret.strike
+    return metrics(np.array(ts), np.array(pos), log, ret, target, t0, st), {
+        "t": np.array(ts), "pos": np.array(pos), "log": log.array(), "poses": np.array(plate), "strike": st}
 
 
-def metrics(t, pos, log: Log, ret: Return, target, t0) -> dict:
+def metrics(t, pos, log: Log, ret: Return, target, t0, st) -> dict:
     L = log.array()
     f = L[:, 4]
     on = np.flatnonzero((f[1:] > 0) & (f[:-1] == 0)) + 1
-    st = ret.past[-1] if ret.past else ret.strike
     load = np.array(log.load)
     out = {"struck": bool(on.size), "contacts": int(on.size), "planned": st is not None,
            "plans": ret.stats["plans"], "failed": ret.stats["failed"], "jumps": ret.stats["jumps"],
@@ -86,7 +104,8 @@ def metrics(t, pos, log: Log, ret: Return, target, t0) -> dict:
            "plan_ms_max": 1e3 * max(ret.stats["plan_s"], default=0.0),
            "tick_us_p99": 1e6 * float(np.percentile(ret.stats["tick_s"], 99)) if ret.stats["tick_s"] else None,
            "follow_err_deg": float(np.degrees(log.err)), "over23_ms": 1e3 * log.over, "tripped": log.tripped,
-           "load_max": float(load.max()) if load.size else None, "landing": None, "err": None}
+           "load_max": float(load.max()) if load.size else None, "landing": None, "err": None,
+           "kappa": {"mean": ret.kappa.mean, "sd": ret.kappa.sd, "n": ret.kappa.n, "last": ret.kappa.last}}
     if st is not None:
         out.update({"sigma_L": st.sigma_L, "theta": st.theta, "phi": st.phi, "u": st.u, "tf": st.tf, "t_c": st.t_c - t0,
                     "use": st.use})

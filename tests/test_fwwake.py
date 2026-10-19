@@ -21,11 +21,11 @@ def test_a_stopped_kernel_run_leaves_the_firmware_awake_for_its_sends(rig_json):
         seen["rewoken"] = True
         idled(wake)
 
-    def checked(end, force=False):
+    def checked(end, force=0):
         seen["rewoken"] = False
-        idle(end, force)
+        ran = idle(end, force)
         if not fw.banked or not fw.KF[S.ON]:  # (the kernel's slots)
-            return
+            return ran
         t = p.t
         mine = [j for k, b in enumerate(fw.bus) if fw.BI[k, S.ELIG] for j in b.legs]
         due = any(fw.send_at[j] <= t for j in mine) or (fw.KF[S.ALL] and fw.tim_next <= t)
@@ -33,6 +33,7 @@ def test_a_stopped_kernel_run_leaves_the_firmware_awake_for_its_sends(rig_json):
             seen["due"] += 1
             seen["case"] += seen["rewoken"]
             assert fw.wake <= t, (t, fw.wake)
+        return ran
 
     run._idle, run.machine.idled = checked, rewoken
     for cmd, seconds in STEPS:

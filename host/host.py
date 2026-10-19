@@ -31,6 +31,7 @@ as it is, Balance (host/modes.py), Motion (host/motion.py: Stream, Move). Units:
 
 from __future__ import annotations
 
+import math
 from collections import deque
 from dataclasses import dataclass
 
@@ -61,10 +62,10 @@ class Reading:
     def update(self, st: Status) -> Reading:
         """With the reads in `st`; a drive not read yet (t NaN: a machine still
         booting) has no angle (NaN), its first read no rate."""
-        new = np.isfinite(st.t) & ~(st.t <= self.t)
-        rate = new & np.isfinite(self.t)
-        qd = np.where(rate, (st.q - self.q) / np.where(rate, st.t - self.t, 1.0), np.where(new, 0.0, self.qd))
-        return Reading(st.t.copy(), st.q.copy(), qd)
+        qd = [((q - q0) / (t - t0) if math.isfinite(t0) else 0.0) if math.isfinite(t) and not t <= t0 else qd0
+              for t, q, t0, q0, qd0 in zip(st.t.tolist(), st.q.tolist(), self.t.tolist(), self.q.tolist(),
+                                           self.qd.tolist())]  # (per drive in floats: numpy's 6-wide ops cost ~4 µs)
+        return Reading(st.t.copy(), st.q.copy(), np.array(qd))
 
 
 class Hold:

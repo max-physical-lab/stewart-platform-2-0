@@ -7,6 +7,10 @@ latency U(10, 40) ms and pixel noise U(0.2, 1.0) px (diameter noise ×5/3), the 
 U(±1.5°) per axis, the true ball's e ×U(0.95, 1.05) and μ ×U(0.5, 1.5) (the host plans with the nominal
 ball and the fitted law, as Catch's gates do).
 
+`--throws 2`: each sample throws twice on the same machine and ball (returning/trial.py); the host learns
+the ball's restitution from the first throw's contact (returning/restitution.py) -> bench2.json, the first
+throw's metrics in `before` (the pair isolates what κ buys: same truth, same seed).
+
 Reported per (ball, incoming, target distance): `summary` (a ball with no strike planned still bounces off
 the waiting plate: struck is not a hit); overall the frontier (target distance -> error, returning/plots.py)
 and what binds.
@@ -45,8 +49,10 @@ def case_of(D: float, H: float, T: float | None) -> dict:
 def job(args) -> dict:
     from host.returner import target_of  # noqa: PLC0415 (in the worker: spawn)
 
+    from host.returner import SPEC  # noqa: PLC0415
+
     from .trial import run  # noqa: PLC0415
-    name, inc, (d, az), seed = args
+    name, inc, (d, az), seed, throws, learn = args
     label, D, H, T = INCOMING[inc]
     rng = np.random.default_rng([seed, inc, int(d * 10), int(az)])
     nom = BALLS[name]
@@ -58,7 +64,8 @@ def job(args) -> dict:
     target = target_of(c, z_b, d * 1e3, az)
     t0 = time.time()
     try:
-        m, _ = run(case_of(D, H, T), target, name, truth=truth, camera=cam, seed=seed, level=level)
+        m, _ = run(case_of(D, H, T), target, name, truth=truth, camera=cam, seed=seed, level=level, throws=throws,
+                   spec=replace(SPEC, learn=learn))
     except Exception as e:  # noqa: BLE001 — a crash is a result of the benchmark
         m = {"error": f"{type(e).__name__}: {e}"}
     return {"ball": name, "incoming": label, "d": d, "az": az, "seed": seed, "latency": cam.latency, "px": px,
@@ -98,6 +105,9 @@ def main() -> None:
     ap.add_argument("--balls", nargs="*", default=["golf", "pingpong"])
     ap.add_argument("--incoming", nargs="*", type=int, default=list(range(len(INCOMING))))
     ap.add_argument("--workers", type=int, default=None)
+    ap.add_argument("--throws", type=int, default=1)
+    ap.add_argument("--no-learn", action="store_true", help="the host keeps the law's κ (the pair's control)")
+    ap.add_argument("--tag", default="", help="suffix of the output's name (a run split over several lanes)")
     ap.add_argument("--summary", action="store_true", help="re-summarize bench.json (no runs)")
     a = ap.parse_args()
     if a.summary:
@@ -108,7 +118,8 @@ def main() -> None:
             print(f"{k:32} planned {v['planned']:.2f} hit {v['hit']:.2f} err p50 {v['err_p50']} p90 {v['err_p90']} "
                   f"σ_L {v['sigma_L']}")
         return
-    jobs = [(b, i, tg, s) for b in a.balls for i in a.incoming for tg in TARGETS for s in range(a.n)]
+    out = OUT / (("bench" if a.throws == 1 else f"bench{a.throws}") + a.tag + ".json")
+    jobs = [(b, i, tg, s, a.throws, not a.no_learn) for b in a.balls for i in a.incoming for tg in TARGETS for s in range(a.n)]
     t0 = time.time()
     with ProcessPoolExecutor(a.workers or workers(), mp.get_context("spawn")) as ex:
         rows = []
@@ -118,11 +129,11 @@ def main() -> None:
                 print(f"{len(rows)}/{len(jobs)} ({time.time() - t0:.0f} s)", flush=True)
     s = summary(rows)
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "bench.json").write_text(json.dumps({"tol": TOL, "rows": rows, "summary": s}, default=float))
+    out.write_text(json.dumps({"tol": TOL, "throws": a.throws, "rows": rows, "summary": s}, default=float))
     for k, v in s.items():
         print(f"{k:32} planned {v['planned']:.2f} hit {v['hit']:.2f} err p50 {v['err_p50']} p90 {v['err_p90']} "
               f"σ_L {v['sigma_L']} bind {v['binding_unplanned']}")
-    print(f"-> {OUT / 'bench.json'} ({len(rows)} runs, {time.time() - t0:.0f} s)")
+    print(f"-> {out} ({len(rows)} runs, {time.time() - t0:.0f} s)")
 
 
 if __name__ == "__main__":
