@@ -49,24 +49,30 @@
 .lastrow .speed output { width: 5ch; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
 .end-hint { color: var(--ink-muted); }
 
-/* Pitcher: the plate from above, the drop's height beside it */
-.padrow { display: grid; grid-template-columns: 1fr 26px; gap: 8px; }
-.pad { width: 100%; display: block; touch-action: none; user-select: none; }
+/* Pitcher: the plate from above (the aim, the hand on the rim), the throw's sliders */
+.cells.pick { grid-template-columns: 1fr 1fr auto; align-items: center; }
+.pad { width: 100%; max-width: 240px; margin: 6px auto 2px; display: block; touch-action: none; user-select: none; }
+.pad .rim { fill: none; stroke: var(--field-line); stroke-width: 0.6; stroke-dasharray: 2 4; }
 .pad .plate { fill: var(--field); stroke: var(--field-line); stroke-width: 0.8; }
 .pad .cross { stroke: var(--field-line); stroke-width: 0.5; }
 .pad .env { fill: none; stroke: var(--ink-muted); stroke-width: 0.7; stroke-dasharray: 3 3; }
 .pad .env-t { fill: var(--ink-muted); font: 7px var(--font-mono); }
-.pad .arrow { stroke: var(--accent); stroke-width: 1.4; }
-.pad .arrowhead { fill: var(--accent); }
+.pad .way { stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 4 3; }
 .pad .ball { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; cursor: grab; }
 .pad .handle { fill: var(--card); stroke: var(--accent); stroke-width: 1.1; cursor: grab; }
-.pad .die { cursor: pointer; } .pad .die rect { fill: var(--card); stroke: var(--field-line); }
-.pad .die circle { fill: var(--ink); } .pad .die:hover rect { stroke: var(--ink-muted); }
-.vslider { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--ink-muted);
-  font: var(--text-dense) var(--font-mono); }
-.vslider input { writing-mode: vertical-lr; direction: rtl; width: 18px; flex: 1; margin: 0; }
+.prow { display: grid; grid-template-columns: 7ch 1fr 8ch; align-items: center; gap: 6px; margin: 3px 0;
+  font: var(--text-dense) var(--font-mono); color: var(--ink-muted); }
+.prow input { min-width: 0; margin: 0; }
+.prow output { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.launch { display: grid; grid-template-columns: 1fr; gap: 0; }
+.launch .field { margin: 3px 0; }
+.launch .prow > span:empty { display: none; }
+.launch .prow:has(> span:empty) { grid-template-columns: 1fr 8ch; }
+.badge { font: var(--text-dense) var(--font-mono); }
+.badge.good { color: var(--ok-ink); } .badge.warn { color: var(--warn-ink); }
 .readout { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; margin-top: 6px;
   font: var(--text-dense) var(--font-mono); color: var(--ink-muted); }
+.readout.four { grid-template-columns: repeat(2, auto); row-gap: 2px; }
 .readout b { color: var(--ink); font-weight: 400; font-variant-numeric: tabular-nums; }
 
 /* Now: one word in its state's color (--state, panels/now.js) */

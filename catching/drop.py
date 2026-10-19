@@ -45,7 +45,7 @@ from .machine import assets, heave_table
 from .observe import MIN_PX, Onboard, crb
 
 HEIGHTS = [0.01, 0.02, 0.04, 0.1, 0.3, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0]  # m above the plate top
-TAU = {"golf": (0.45e-3, 40.0), "pingpong": (1.0e-3, 8.0)}  # (s, at m/s): contact time on a rigid face (ASSUMED)
+TAU = {b.name: (b.tau, b.tau_v) for b in BALLS.values()}  # (s, at m/s): contact time on a rigid face (ASSUMED: balance/ball.py)
 PMMA = {"t": 6e-3, "a": 0.117, "r0": 3e-3, "nu": 0.37, "sigma": 70e6}  # m, Pa (ASSUMED strength)
 EXPOSURE = 1e-3  # s (ASSUMED; the camera's exposure is not specified)
 

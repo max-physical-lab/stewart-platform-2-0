@@ -13,9 +13,13 @@ simulation has is kept apart, so the real machine drops it and nothing else:
   script (host/scripts.py: a move home, then the trajectory), balance
   (host/modes.py with balance/control.py);
 - sim actions, {type: sim, action, ...}: what a hand or the simulator does
-  on the real machine's side (host/world.py): place, drop, flick, push,
-  remove the ball (in any mode; only balance keeps it there; a drop may be
-  aimed: xy, height, v within hello.sim.drop), kind
+  on the real machine's side (host/world.py): place, drop, throw, flick,
+  push, remove the ball (in any mode; only balance keeps it there; a drop
+  may be aimed: xy, height, v; a throw is a release {p, v, spin?} or an aim
+  {aim, height, azimuth, distance, speed|elevation|time|apex, arc?, spin?}:
+  host/pitch.py; refused only when not physical, never for what the host
+  can catch), preview (a throw's release and predicted flight answered to
+  its page as {type: preview, throw}: nothing thrown; taken while paused), kind
   (golf|pingpong: a new plant, on at pose 0 with the mode kept if the machine
   was on, else cold), timescale (k, 0 < k <= live.MAX_K), pause (on: true |
   false; the simulation stops where it is, host/gate.py: while paused only
@@ -39,8 +43,12 @@ leaves out.
 hello {rate, rpmMax, torqueShare, ratio, scripts, mode, power (the state), home (the rest pose),
   space: [lo, hi] (6 each: per pose axis the motion space's certified extremes, motion_space.json extents),
   balance: {target, settle, tiltMax (min(spec, the ball's certified cap at home))},
-  sim: {balls, kind, plateTop, k, paused, kMax (the fastest timescale it takes), drop: {r_mm, height_mm, v_max_mm_s},
-        landed_mm, dwell}}
+  sim: {balls, kind, plateTop, k, paused, kMax (the fastest timescale it takes), drop: {r_mm, height_mm, v_max_mm_s}
+        (the drops Balance is verified for: the pitcher's label, not a bound), landed_mm, dwell,
+        throw (the last throw's, below, or null)}}
+throw (to every page, as a drop or throw lets go): {throw: {id, t (sim s), kind, p, v, spin (world mm, mm/s,
+  rad/s), speed, verified (one of the drops Balance is verified for), aim {xy, miss} | null, arc [[t, x, y, z]…]
+  (the host's free-flight prediction until the table), landing {t, xy (plate mm), p (world mm), v, onPlate} | null}}
 frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.py),
   encoder crank angles (rad) and its rates from them (null while any is
   unknown: a machine still booting; so are the crank targets), their pose
@@ -63,7 +71,7 @@ frame sim: the plate's true pose (`world`) and the machine's joint vector
   (`joints`, read off the MuJoCo state, 1e-5 rad: balance/joints.py), what the
   page draws (a real machine's host would send host.joints, its IK at the
   measured pose, with host.pose), the ball (world mm,
-  quaternion wxyz), the drives' peak load since the last frame (the real
+  quaternion wxyz), the last throw's id (`throw`; its arc came once, above), the drives' peak load since the last frame (the real
   drives have no such read), how fast it runs (rt: simulated s per wall s) and
   could run (rtMax: its loop flat out, from the measured cost of advancing,
   of each chunk and of the frames; null before it is measured): the
@@ -151,7 +159,7 @@ def hello(live) -> dict:
             "mode": live.mode, "power": live.runner.machine.status().state,
             "home": live.plant.home.tolist(), "space": live.safety.extent,
             "balance": {"target": list(live.spec.target), "settle": SETTLE_MM, "tiltMax": live.spec.tilt_max},
-            "sim": {"balls": list(BALLS), "kind": live.ball, "plateTop": live.plant.plate_top, "k": live.k,
+            "sim": {"balls": list(BALLS), "kind": live.ball, "plateTop": live.plant.plate_top, "k": live.k, "throw": live.throw,
                     "paused": live.gate.paused,
                     "kMax": live.max_k,
                     "drop": ENVELOPE, "landed_mm": LANDED_MM, "dwell": DWELL, "disturb": disturb.hello()}}
@@ -189,7 +197,7 @@ def frame(live) -> dict:
     load = live.runner.machine.take_load()
     return {"type": "frame", "w": time.perf_counter(), "host": out,  # w: sent at (s, the host's clock: web/control/playout.js)
             "sim": {"t": p.t, "world": (world := p.pose()).tolist(), "joints": joints.rounded(p.d.qpos[drawn(p).adr]),
-                    "ball": ball, "kind": live.ball,
+                    "ball": ball, "kind": live.ball, "throw": live.throw and live.throw["id"],
                     "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": disturb.observe(live, world),
                     "k": live.k, "rt": live.rt, "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k,
                     "paused": live.gate.paused}}

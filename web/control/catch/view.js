@@ -1,11 +1,13 @@
-// The pitcher and Balance mode's catch: the pitcher card (every mode: aimed
-// drops), and in Balance its aim sketched in the scene, the ball's last
-// second of path, the Ball panel and the words of a drop followed from
-// release to caught or lost (the host's detection over the camera is the
-// Camera panel's: panels/camera.js).
+// The pitcher and Balance mode's catch: the pitcher card (every mode:
+// throws), the host's predicted arc of the throw being aimed and of the one
+// in flight (every mode), and in Balance the ball's last second of path,
+// the Ball panel and the words of a throw followed from release to caught
+// or lost (the host's detection over the camera is the Camera panel's:
+// panels/camera.js).
 // Fed by the page's link (no transport here): hello(m) on every connect,
-// frame(f) on every frame. The ball itself and the host's estimate ring are
-// web/ball.js's (the page draws them in every mode).
+// frame(f) on every frame, preview(t) (this page's) and thrown(t) (every
+// page's) with the host's throw. The ball itself and the host's estimate
+// ring are web/ball.js's (the page draws them in every mode).
 import { makeAim } from './aim.js';
 import { makeBallDash } from './balldash.js';
 import { pitcherCard } from './pitcher.js';
@@ -24,22 +26,22 @@ export function makeCatch(app, { sim, desk, feed }) {
   const center = app.rig.platform.center;
   const aim = makeAim(app), trail = makeTrail(app.v), panel = makeBallDash(desk, feed);
   let on = false, world = null, judge = JUDGE, tiltMax = null, tracker = null, seen = null;
-  let shot = null, dropH = null, radius = null, kind = null, simT = 0, state = { phase: 'ready' };
+  let preview = null, flight = null, dropH = null, radius = null, kind = null, simT = 0, state = { phase: 'ready' };
+  const flightEnd = (t) => t.t + (t.landing?.onPlate ? t.landing.t + 1 : t.arc.at(-1)[0]); // sim s it is drawn until
 
   const sketch = () => {
-    if (on && shot && radius && world && !FLYING.has(state.phase)) aim.show(shot, radius, center[2] + world.plateTop);
+    if (!radius || !world) aim.hide();
+    else if (flight) aim.show(flight, radius, true);
+    else if (preview) aim.show(preview, radius);
     else aim.hide();
   };
-  function reset() { tracker?.reset(); state = { phase: 'ready' }; trail.clear(); panel.reset(); sketch(); }
-  const card = pitcherCard(desk, sim, app.rig.platform.radius, {
-    onAim: (d) => { shot = d; sketch(); },
-    onDrop: (d) => { dropH = d.height ?? null; tracker?.thrown(); state = { phase: 'falling' }; trail.clear(); sketch(); },
-  });
+  function reset() { tracker?.reset(); state = { phase: 'ready' }; flight = null; trail.clear(); panel.reset(); sketch(); }
+  const card = pitcherCard(desk, sim, app.rig.platform.radius, { onPreview: (t) => { preview = t; sketch(); } });
 
   return {
     card,
     ball: () => seen, // the last frame's ball on the plate {pos, gap, speed} | null
-    // hello: {sim: {balls, kind, plateTop, drop?, landed_mm?, dwell?} | absent, balance: {target, settle?, tiltMax?}}
+    // hello: {sim: {balls, kind, plateTop, drop?, landed_mm?, dwell?, throw?} | absent, balance: {target, settle?, tiltMax?}}
     hello(m) {
       world = m.sim ?? null;
       tiltMax = m.balance?.tiltMax ?? null;
@@ -48,6 +50,8 @@ export function makeCatch(app, { sim, desk, feed }) {
       tracker = makeTracker({ ...judge, plate_radius: app.rig.platform.radius, target: m.balance?.target ?? [0, 0] });
       card.configure(world);
       reset();
+      if (world?.throw && (simT === 0 || simT <= flightEnd(world.throw))) flight = world.throw; // one in flight as this page joins
+      sketch();
     },
     // Balance mode shown or left
     show(o) {
@@ -63,6 +67,7 @@ export function makeCatch(app, { sim, desk, feed }) {
       if (!s || !world) { seen = null; return; }
       if (s.kind !== kind || s.t < simT) { kind = s.kind; radius = s.radius; reset(); } // a new plant: no drop to follow
       simT = s.t;
+      if (flight && s.t > flightEnd(flight)) { flight = null; sketch(); } // landed and settled, or gone: the aim again
       const ball = s.ball && onPlate(s.ball.pos, s.world, center, world.plateTop, s.radius);
       const was = state.phase;
       state = tracker.feed(s.t, ball);
@@ -77,6 +82,17 @@ export function makeCatch(app, { sim, desk, feed }) {
       if (!on || base.tone === 'alarm') return base; // the host holding wins
       const c = catchStatus(state, { settle_mm: judge.settle_mm, height: dropH });
       return c ? { ...c, detail: base.detail } : base;
+    },
+    preview: (t) => card.preview(t), // the host's answer to this page's aim
+    // a throw let go (any page's): drawn until it is down; followed (Balance's words) if it comes down on the plate
+    thrown(t) {
+      if (t.kind !== kind && kind !== null) return; // another plant's
+      flight = t;
+      const top = center[2] + (world?.plateTop ?? 0) + (radius ?? 0);
+      dropH = Math.max(0, t.p[2] - top);
+      if (t.landing?.onPlate) { tracker?.thrown(); state = { phase: 'falling' }; }
+      trail.clear();
+      sketch();
     },
     failed: card.failed,
   };

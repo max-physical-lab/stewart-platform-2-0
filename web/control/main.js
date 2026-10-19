@@ -33,6 +33,7 @@ import { makeLink } from './link.js';
 import { codeLoaded, draw, fail, finish, startup } from './loader.js';
 import { movePanel } from './move.js';
 import { pauseControl } from './pause.js';
+import { MODES, PLAN } from './plan.js';
 import { cameraPanel } from './panels/camera.js';
 import { drivesPanel, trackingPanel } from './panels/drives.js';
 import { nowPanel } from './panels/now.js';
@@ -43,18 +44,10 @@ import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
 import { adopter, leader, pending } from './sync.js';
 import { progress, status } from './status.js';
+import { ang, dist, RPM } from './units.js';
 import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
 import { phoneShell } from './win/phone.js';
-
-const MODES = ['idle', 'script', 'stream', 'move', 'balance']; // idle: no mode (the host holds; the machine may be off)
-const RPM = 60 / (2 * Math.PI);
-const PLAN = { left: ['power', 'target', 'script', 'collision', 'pitcher', 'disturb'], right: ['drives', 'tracking', 'ball', 'camera'],
-  bottom: ['now', 'time'], fill: 'time',
-  sizes: { power: 'm', target: 'm', script: 'm', collision: 'm', pitcher: 'm', disturb: 'm', now: 'm', time: 'm', drives: 'm',
-    tracking: 'm', ball: 'm', camera: 's' } };
-const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); // mm
-const ang = (a, b) => Math.max(...[3, 4, 5].map((k) => Math.abs(a[k] - b[k]))); // deg: the largest axis off
 
 // Startup (loader.js draws each stage as it goes): the host's line opens at
 // once, so its session builds while the model downloads (boot.js); the
@@ -79,6 +72,8 @@ async function main() {
     onFrame: (f) => { if (ui) shown(f); else held = f; }, // a paused session sends one (its still) and no more
     onPlan: (p) => ui?.planned(p),
     onRanges: (r) => ui?.ranges(r),
+    onThrow: (t) => ui?.thrown(t),
+    onPreview: (t) => ui?.preview(t),
     onRefused: (r) => ui?.refused(r),
     onError: (e) => { // a fatal one closes the line: a new session on reconnect
       if (ui) ui.error(e);
@@ -274,16 +269,18 @@ function build(app, link, first) {
     },
     planned: (p) => move.planned(p), // this page's Go
     ranges: (r) => pose.ranges(r), // this page's sliders' walls
+    thrown: (t) => catcher.thrown(t), // any page's throw, with the host's arc
+    preview: (t) => catcher.preview(t), // this page's aim
     refused(r) { // one of this page's commands, by its type
       // a drag sent as another page left Stream, or the first target after a refused Stream: moot (the mode's says why)
       if (r.re === 'stream' && (mode !== 'stream' || performance.now() - modeRefused < 1000)) return;
       if (r.re === 'mode') modeRefused = performance.now();
       const card = r.re === 'sim' && ['disturb', 'undisturb'].includes(r.action) ? disturbs
         : { move, script, stopScript: script, sim: catcher, power }[r.re];
-      if (card) card.failed(r.message);
+      if (card) card.failed(r.message, r.action);
       else now.alert(`${r.re ?? 'command'}: ${r.message}`);
       if (r.re === 'mode') modeAsked.clear(); // follow the host's mode again
-      if (r.re === 'sim') { // by its action when the host says (else both: they may have been)
+      if (r.re === 'sim') { // by its action (the host says which; else both: they may have been)
         if (!r.action || r.action === 'timescale') bar.failedRate();
         if (!r.action || r.action === 'pause') pause.failed();
       }

@@ -15,7 +15,10 @@ Every value but size and mass is ASSUMED until measured on the real plate
 - rolling friction (m: resisting torque = coefficient × normal force) and
   torsional friction (m): coast-down and spin-down on the level plate.
 - drag: ½ρ·Cd·A·|v|·v with Cd 0.47 (smooth sphere, Re 10³–10⁵); a ping-pong
-  ball (2.7 g) loses ~12 % of its weight to drag at 3 m/s, a golf ball ~1 %.
+  ball (2.7 g) loses ~12 % of its weight to drag at 3 m/s, a golf ball ~1 %;
+  Magnus lift from its spin (balance/hit.py, as catching/flight.py).
+- contact time: Hertzian τ(v) on a rigid face (tau at tau_v): the contact
+  spring of a fast impact is stiffened to it (balance/hit.py).
 Inertia I = k·m·r² about any axis: k = 2/5 solid, 2/3 thin shell.
 """
 
@@ -26,6 +29,8 @@ from dataclasses import dataclass
 
 import mujoco
 import numpy as np
+
+from .hit import PARTS, air
 
 AIR = 1.2  # kg/m³
 CONTACT_W = 2000.0  # rad/s: contact natural frequency (ω·dt = 0.2; contact lasts π/ω ≈ 1.6 ms)
@@ -43,6 +48,8 @@ class Ball:
     roll: float = 2e-5  # m; rolling resistance coefficient = roll / radius
     spin: float = 1e-4  # m
     cd: float = 0.47
+    tau: float = 1.0e-3  # s: contact time on a rigid face at tau_v m/s (Hertzian ∝ v^-1/5; balance/hit.py)
+    tau_v: float = 8.0
 
     @property
     def inertia(self) -> float:
@@ -57,9 +64,10 @@ def shell_k(radius: float, wall: float) -> float:
 
 BALLS = {
     # ITTF: 40 mm, 2.7 g, 0.4 mm wall; bounces 23 cm from 30.5 cm on steel: e ≈ 0.87
-    "pingpong": Ball("pingpong", 0.020, 0.0027, shell_k(0.020, 0.0004), 0.87),
+    "pingpong": Ball("pingpong", 0.020, 0.0027, shell_k(0.020, 0.0004), 0.87, tau=1.0e-3, tau_v=8.0),
     # USGA: ≥ 42.67 mm, ≤ 45.93 g; core + cover taken as uniform; low-speed e on a hard plate
-    "golf": Ball("golf", 0.042672 / 2, 0.04593, 2 / 5, 0.80),
+    # contact times ASSUMED (catching/drop.py): golf 0.45 ms at 40 m/s, ping-pong 1.0 ms at 8 m/s
+    "golf": Ball("golf", 0.042672 / 2, 0.04593, 2 / 5, 0.80, tau=0.45e-3, tau_v=40.0),
 }
 
 
@@ -89,12 +97,13 @@ def add_ball(spec: mujoco.MjSpec, ball: Ball) -> None:
 
 
 def unpark(m: mujoco.MjModel, ball: Ball | None) -> None:
-    """The parked ball joins the world: its weight and its contact with the plate."""
+    """The parked ball joins the world: its weight, its contact with the plate (contype 1) and with
+    every other part (conaffinity PARTS)."""
     if ball is None:
         raise ValueError("this plant has no ball")
     g, b = m.geom("ball").id, m.body("ball").id
-    m.geom_contype[g] = m.geom_conaffinity[g] = 1
-    m.body_contype[b] = m.body_conaffinity[b] = 1  # the broadphase filters by body first
+    m.geom_contype[g], m.geom_conaffinity[g] = 1, 1 | PARTS
+    m.body_contype[b], m.body_conaffinity[b] = 1, 1 | PARTS  # the broadphase filters by body first
     m.body_gravcomp[b] = 0
 
 
@@ -111,15 +120,18 @@ def park(m: mujoco.MjModel, d: mujoco.MjData, ball: Ball | None) -> None:
 
 
 class Drag:
-    """Quadratic air drag on the ball's center, as an applied force, plus `push`; the ids and the
-    coefficient looked up once (a name lookup per servo step cost more than the drag itself)."""
+    """Air on the ball's center (drag, Magnus lift: balance/hit.py air) as an applied force, plus
+    `push`; the ids and the coefficients looked up once (a name lookup per servo step cost more
+    than the drag itself)."""
 
     def __init__(self, m: mujoco.MjModel, ball: Ball):
-        self.dof, self.body = int(m.joint("ball").dofadr[0]), int(m.body("ball").id)
+        j = m.joint("ball")
+        self.dof, self.adr, self.body = int(j.dofadr[0]), int(j.qposadr[0]), int(m.body("ball").id)
         self.k = 0.5 * AIR * ball.cd * math.pi * ball.radius ** 2
+        self.km = 0.5 * AIR * math.pi * ball.radius ** 3
+        self.f, self.zero = np.zeros(3), np.zeros(3)
 
-    def __call__(self, d: mujoco.MjData, push=None) -> None:
-        v = d.qvel[self.dof:self.dof + 3]
-        f = -self.k * math.sqrt(v @ v) * v
-        d.xfrc_applied[self.body, :3] = f if push is None else f + push
-
+    def __call__(self, d: mujoco.MjData, push=None) -> np.ndarray:
+        air(d.qpos, d.qvel, self.dof, self.adr, self.k, self.km, self.zero if push is None else push, self.f)
+        d.xfrc_applied[self.body, :3] = self.f
+        return self.f

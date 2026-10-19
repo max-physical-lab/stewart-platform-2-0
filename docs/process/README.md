@@ -264,3 +264,9 @@
 | 286 | ![](286-disturb-phone-sheet.jpg) | 手機（390×844）：Disturb 窗原本不在 bottom sheet 的 Control／Monitor 任一組（`phone.js` GROUPS 漏列），補進 Control；view 裡看得到 wind 箭頭 |
 | 287 | ![](287-disturb-unpowered-push.jpg) | felix 上冷開機、還沒上電的 session 推 20 N：機台沒出力，整個被推倒（x 120 mm、pitch 10°）——外力不看電源，世界照樣作用 |
 | 288 | ![](288-disturb-balance-center-seen-tap.jpg) | 修好相機遮擋後（配重空幾何改 group 3）：冷開機 → Enable → Balance → Place，球在板中心被相機看到（Camera 窗中心有球）、BALANCED；Tap 0.05 N·s 回應 ✓（peak 0.48 mm、驅動 42 %）。修之前空幾何在板中心擋住球，felix 上 5 個平衡／相機測試失敗 |
+| 289 | ![](289-pitcher-drop-1m-preview.jpg) | 新投球器卡（機器關著）：預設「drop 1 m」，主機解出的預覽：放手 0 m/s、飛 0.45 s、撞擊 4.4 m/s、落在板上；標籤「beyond Balance's verified drops」（DROP 只是標籤，不再拒絕）；場景裡琥珀色環是主機算的落點 |
+| 290 | ![](290-pitcher-lob-preview.jpg) | 「lob」：手在 +x 3 m、1 m 高、頂點 3 m；主機帶阻力解出放手 6.7 m/s、飛 1.42 s、撞擊 7.8 m/s、落在板上；墊子上的虛線是手的方向（拖邊緣上的手改方位），場景裡的虛線是主機的預測弧 |
+| 291 | ![](291-pitcher-lob-in-flight.jpg) | Balance 中丟出 lob：球在 x 2491 mm、2.4 m 高的空中（Ball 面板），主機的估測卻以為球在板上 140 mm 處，平衡器傾到上限 11.9° 去追它——Balance 沒為空中的球設計（接球模式是另一個 session 的 Part B），世界照實發生 |
+| 292 | ![](292-pitcher-lob-bounced-off.jpg) | 同一球：撞上傾斜 11.9° 的頂板、彈到 x −1.9 m、1.9 m 高，頁面判 LOST；投球器不問主機接不接得住，彈開、失手都照物理發生 |
+| 293 | ![](293-pitcher-phone-sheet.jpg) | 手機（375 px）：投球器在底部抽屜裡，高度、距離（對數滑桿）、發射方式、主機的預覽讀數與 Throw 都在；墊子在上方（捲動） |
+| 294 | ![](294-pitcher-throws-vs-prediction.png) | 通電、零位的 plant 上三投（高爾夫；側視，沿投球方向）：主機預測的自由飛行（虛線，`host/pitch.py` describe：阻力、自轉）對 MuJoCo plant（實線）。lob（手在 3 m 外、1 m 高、頂點 3 m）：碰板前最大偏差 0.75 mm、頂點 3.21 m（頂面 0.19 m + 3 m），第一個碰到的是 plate，以 e≈0.8 彈起 1.9 m、再落到桌面；平飛 15 m/s 從 1.5 m 外打 0 號腿（rod 高度）：先撞上 `px_crank_yoke_b0`（同腿在 rod 前面），被斜面彈上 3.6 m、往回飛 12 m，1.83 s 落桌停放；瞄準離中心 450 mm（緣外 310 mm）：預測 onPlate false（0.96 s 穿過頂面高度），plant 不碰任何零件，1.00 s 碰桌即停放（`hits[2]`）。→ 投球器的預測與 plant 是同一個飛行模型；碰撞、彈開、落空都照物理，主機不擋（Plant + pitch.release／describe，逐 plant 步讀接觸） |

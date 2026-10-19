@@ -21,8 +21,6 @@ The protocol (commands, replies, hello, frames) is host/report.py's.
 
 from __future__ import annotations
 
-import copy
-import math
 import queue
 import threading
 from collections import deque
@@ -54,7 +52,7 @@ MAX_K = 4.0  # fastest timescale
 SPEC = ControlSpec()  # the balancer's
 # what _build replaces
 SESSION = ("ball", "plant", "host", "sensor", "runner", "lag", "mode", "target_by", "rt", "rt_sim", "rt_wall",
-           "rt_max", "rt_adv", "rt_over", "rt_chunks", "rt_emit", "resynced", "spec", "entering", "held")
+           "rt_max", "rt_adv", "rt_over", "rt_chunks", "rt_emit", "resynced", "spec", "entering", "held", "throw")
 LANDING = 1.5  # s an unpowered machine is left to fall onto its stops before it boots
 
 
@@ -79,6 +77,7 @@ class Live:
         self.safety: Safety | None = None  # the motion space (twin/space.py, in this process): built once
         self.built = None  # the build products (space/scene.py stamp) the kept models below are of
         self.landed = {}  # per ball: the state an unpowered machine falls to
+        self.throws = 0  # throws and drops let go so far: the next one's id
         self.abs0 = self.rng.uniform(0, 2 * np.pi, 6)  # the machine's: each drive's magnet at pose 0 (0x35)
         self.cal = None  # its factory calibration: measured on its first cold build, kept (host/machine.py calibrate)
         self.certifier = certify.Certifier(background, self.gate)
@@ -171,6 +170,7 @@ class Live:
         motion.filter.reset(np.zeros(6))
         self.mode, self.target_by, self.resynced = "idle", None, 0
         self.entering = self.held = None  # a stream's way into the space, and its waiting target
+        self.throw = None  # the last throw or drop (host/pitch.py describe, with its id): this plant's
         self.rt, self.rt_sim, self.rt_wall = self.k, 0.0, 0.0
         self.rt_max = None  # not measured yet
         self.rt_adv = self.rt_over = self.rt_emit = 0.0
@@ -247,29 +247,6 @@ class Live:
             self.certifier.run(self, page, re, about, start, target, then)  # a way out: on the worker
             return
         then(self.safety.move(start, target))  # inside the space, or moving (a balance, a script): from this instant
-
-    def _sim(self, msg: dict) -> None:
-        p, act = self.plant, msg["action"]
-        if act == "timescale":
-            k = float(msg["k"])
-            if not (math.isfinite(k) and 0 < k <= MAX_K):
-                raise ValueError(f"timescale {msg['k']!r}: want 0 < k ≤ {MAX_K}")
-            self.k = self.rt = k  # rt: until frames say otherwise, keeping up
-            self.rt_sim = self.rt_wall = self.rt_adv = self.rt_over = self.rt_chunks = 0  # a window at one k
-            return
-        if act in ("reset", "kind"):  # all or nothing: the old machine back if its mode fails on the new one
-            m = self.motion
-            saved = {k: getattr(self, k) for k in SESSION}, m.plan, copy.copy(m.filter)  # reset() rebinds its arrays
-            try:
-                on = act == "kind" and self.host.power == "on"  # a new ball, the machine as it was; reset: power-cycled
-                self._build(msg["kind"] if act == "kind" else self.ball, on)
-                self._set_mode(saved[0]["mode"] if on else "idle")
-            except Exception:
-                self.__dict__.update(saved[0])
-                m.plan, m.filter = saved[1], saved[2]
-                raise
-            return
-        world.ball(p, self.runner, self.rng, act, msg)
 
     def _apply(self, msg: dict, page=None) -> None:
         """One command from `page` (raises: refused, nothing changed): host/commands.py."""
