@@ -1,7 +1,7 @@
 # perl tools/ship-watch.pl <label> <pidfile>  (a pipe stage: stdin -> stdout, byte for byte)
 # Watches the upload it carries (tools/cloud-ship.sh) and kills it when it is stuck:
 #   - no byte accepted downstream for SP2_SHIP_STALL_SECS (120), or
-#   - fewer than SP2_SHIP_MIN_BPS (1000000) bytes/s over the last SP2_SHIP_SLOW_SECS (300).
+#   - fewer than SP2_SHIP_MIN_BPS (20000: oscar's whole uplink is ~270 kB/s, so only a trickle is "stuck") bytes/s over the last SP2_SHIP_SLOW_SECS (300).
 # Progress = bytes the next stage (ssh) took off the pipe, so a saturated uplink shows here.
 # <pidfile> holds the pid of the subshell running ssh; on a kill its children and it get TERM.
 # Exit 75 with a line on stderr when it killed; 0 at EOF. Core perl only (Darwin and Linux).
@@ -9,7 +9,7 @@ use strict; use warnings; use Time::HiRes qw(time);
 my ($label, $pidfile) = @ARGV;
 my $stall = $ENV{SP2_SHIP_STALL_SECS} || 120;
 my $slow  = $ENV{SP2_SHIP_SLOW_SECS} || 300;
-my $min   = $ENV{SP2_SHIP_MIN_BPS} || 1_000_000;
+my $min   = $ENV{SP2_SHIP_MIN_BPS} || 20_000;
 my $t0 = time; my $last = $t0; my $total = 0;
 my @hist = ([$t0, 0]);  # (time, total) samples, one a tick
 sub die_stuck {
