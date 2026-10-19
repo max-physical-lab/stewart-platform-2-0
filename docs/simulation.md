@@ -194,6 +194,10 @@ FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton�
 | 批次（`host/runner.py` `_idle`） | 主機 tick、事件、USB、韌體、讀取時槽、相機都沒到期的步一次交給核心；每個門檻照原本那個檢查的比較式 | 即時 session 逐位相同（`tests/test_live_parity.py`：qpos、qvel、act、warmstart、驅動器、韌體、frame） |
 | CAN 上的 F5（`balance/canbank.py`） | 三條匯流排改成陣列，F5 幀是資料，韌體沒事時核心自己送達（照 `_events` 的比較式，送達後更新 wake）；其他幀仍是 callback | 同上 |
 | 配對閘門（`balance/gate.py`） | 幾何體 g 從上次量測起最多移動 D_g = Σ\|Δq_j\|·R_jg（R_jg 與姿態無關：沿樹的偏移加 rbound），一對的距離最多少 D_g1 + D_g2；量到的距離（`mj_geomDistance`）減掉它仍 > margin + gap + 1e-5 m 時，margin 設成 −(rbound1 + rbound2)，MuJoCo 自己的包圍球過濾就在 narrowphase 前丟掉這對。Python 自己碰撞模型前（`Plant._forward`）全部打開 | 接觸相同，所以逐位相同（`tests/test_gate.py`：四種放開，最多 6 個代理對同時接觸；~97 % 的 pair-步被閘掉） |
+| 鎖定送達的時槽（`balance/f5slots.py`、`host/fwkernel.py`） | 韌體的時槽狀態改成陣列（Python 經 view 讀寫，匯流排最近的幀是環形緩衝，Playout 的幀寫穿）。兩顆都鎖定、都 on、沒有保留幀的匯流排：例行 F5、不讀取的空檔（`_partner_read`、`_yields` 照抄），以及六顆都鎖定時 F5 計時器的 tick 與讀取時槽（`_lock`、`_slots` 那時什麼都不做），都由核心照 `_dispatch`／`_slot`／`Playout.at` 的運算與順序處理。某步若有空檔讀取（請求幀與帳務是 Python 的）或某顆的 tick 擬合過期，`ready` 先在副本上試跑派送，把整步交回 Python；Python 自己的步裡到期的時槽也走同一個 njit 派送（`send_bus`） | 逐位相同（`tests/test_fwsend_pin.py`：即時機器與忙碌機器（每個空檔讀取、幀瞄 0.35 tick：略過、等回覆、讓讀），各在兩種 plant 上，digest 與移植前（e91e63d）相同；`npm run delivery` 重跑，`delivery.json` 逐位元組相同） |
+| 進入核心（`host/runner.py`、`balance/stepper.py`） | runner 的 Python 步與其後的批次合成一次核心呼叫（`force`：該步的韌體已跑，先走這步，再照門檻續走；步後的讀取時槽與相機只在門檻擋下時才有事）；`steps` 直接呼叫已編譯的 overload（numba 的 dispatcher 每次呼叫都重判 73 個參數的型別：oscar 負載下 12 對 8 µs） | 同上 |
+
+鎖定送達的成本（oscar，heavy lane，與移植前交錯跑，2026-10-19）：tick 585 → 420 µs、即時 session 2.20 → 2.95 模擬秒／CPU 秒（`host.perf 6`）；每 tick 的 `_events` 8.4 → 3.1 次（main 4.0），剩下的是主機 tick、空檔讀取、讀取的請求與回覆（CB 幀）。對照：同一份重建資產上 main（39c988f）的 tick 是 337 µs，舊資產 308 µs（plant 步 20.0 → 22.1 µs）；integration 的 plant 步是 23.2 µs。
 
 felix（2026-10-18，nice 10、負載 45–58：別的 session 的測試與 5–8 worker 的研究同時在跑）：`perfsplit`；`Live` k = 4、有電、golf 停放，三種輪流 6 輪、每輪換順序，8 s 窗：
 
