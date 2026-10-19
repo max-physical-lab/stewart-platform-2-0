@@ -14,8 +14,10 @@ gone (unseen for the flight's `lost` s, or seen leaving), the next ball is waite
 counts strikes executed; each one's plan (contact, plate, v', σ_L, predicted landing) is kept.
 
 `learn`: every contact the filter sees (a strike, a bounce off the waiting plate) measures the ball's
-restitution scale κ over the law (returning/restitution.py) from the frames around it, SPAN s after it; the
-planner then plans with the law × κ and σ_e its posterior σ, for the rest of the session's balls.
+restitution scale κ over the law (returning/restitution.py) from the frames around it, SPAN s after it (or
+when the filter starts the next flight); the planner then plans with the law × κ and σ_e its posterior σ.
+Each new flight adds the estimate's per-throw process noise; a new Return (another ball, the mode
+re-entered) starts from the prior.
 
     target: world mm, the point the ball should come down through (its height: the landing plane)
 """
@@ -192,27 +194,42 @@ class Return:
         b0, r0 = self.flight.bounces, self.flight.resets
         self.flight.frame(f, R)
         if self.spec.learn:
-            self._learn(f, R, b0 if r0 == self.flight.resets else 0)
+            self._learn(f, R, b0, r0 != self.flight.resets)
         self._plan(max(f.ready, host.t))
 
-    def _learn(self, f, R, b0: int) -> None:
+    def _learn(self, f, R, b0: int, reset: bool) -> None:
+        """The frame's point into the contacts' window; a contact SPAN s old (or the flight's last ones, when the
+        filter starts a new flight: no more frames will come for them) measured and learned from."""
+        if reset:  # a new flight: the last one's contacts get what frames it had, the ball maybe changed
+            self._contacts(np.inf)
+            self.frames.clear()
+            self.kappa.new_throw()
+            b0 = 0
         if f.d_px is None or not f.d_px > 0:
             return
-        self.frames.append((f.t, *self.flight._measure(f.px, f.d_px, R)))
+        self.frames.append((f.t, *self.flight.measure(f.px, f.d_px, R)))
         if self.flight.bounces > b0:
             self.contacts.append(f.t)
-        while self.contacts and f.t > self.contacts[0] + SPAN:
+        self._contacts(f.t)
+
+    def _contacts(self, now: float) -> None:
+        while self.contacts and now > self.contacts[0] + SPAN:
             t_b = self.contacts.pop(0)
+            if not self.frames:
+                continue
             t, z, C = zip(*self.frames)
             if self.kappa.observe(t, z, C, t_b, self._plate) is not None:
                 self.planner.law = self.kappa.law()
                 self.planner.sig = replace(SIGMAS, e=self.kappa.sd)
 
-    def _plate(self, t: float) -> tuple[np.ndarray, float]:
+    def _plate(self, t: float) -> tuple[np.ndarray, float, str]:
+        """The plate at t as planned: normal, speed along it, and the contact's kind (a strike's window or not)."""
         if self.paths is None:
-            return np.array([0.0, 0.0, 1.0]), 0.0
+            return np.array([0.0, 0.0, 1.0]), 0.0, "passive"
         a, b, s = self.paths
-        return tilt_n(a.at(t), b.at(t)), s.at(t, 1)
+        st = [x for x in (self.strike, self.past[-1] if self.past else None) if x is not None]
+        kind = "strike" if any(abs(t - x.t_c) <= WINDOW for x in st) else "passive"
+        return tilt_n(a.at(t), b.at(t)), s.at(t, 1), kind
 
     def _plan(self, now: float) -> None:
         s, est = self.spec, self.flight.at(now)

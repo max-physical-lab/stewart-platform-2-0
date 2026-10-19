@@ -47,16 +47,17 @@ def case_of(D: float, H: float, T: float | None) -> dict:
 
 
 def job(args) -> dict:
-    from host.returner import target_of  # noqa: PLC0415 (in the worker: spawn)
-
-    from host.returner import SPEC  # noqa: PLC0415
+    from host.returner import SPEC, target_of  # noqa: PLC0415 (in the worker: spawn)
 
     from .trial import run  # noqa: PLC0415
-    name, inc, (d, az), seed, throws, learn = args
+    name, inc, (d, az), seed, throws, learn, mismatch = args
     label, D, H, T = INCOMING[inc]
     rng = np.random.default_rng([seed, inc, int(d * 10), int(az)])
     nom = BALLS[name]
     truth = replace(nom, restitution=float(nom.restitution * rng.uniform(0.95, 1.05)), mu=float(nom.mu * rng.uniform(0.5, 1.5)))
+    if mismatch:  # the truth's contact time off the nominal: e(v_n)'s shape changes, not only its scale
+        tau = float(np.random.default_rng([seed, inc, int(d * 10), int(az), 7]).uniform(0.6, 1.6))
+        truth = replace(truth, tau=truth.tau * tau)
     cam = CameraSpec(latency=float(rng.uniform(0.01, 0.04)), noise_px=(px := float(rng.uniform(0.2, 1.0))),
                      noise_d_px=px * 5 / 3)
     level = tuple(rng.uniform(-1.5, 1.5, 2))
@@ -69,7 +70,7 @@ def job(args) -> dict:
     except Exception as e:  # noqa: BLE001 — a crash is a result of the benchmark
         m = {"error": f"{type(e).__name__}: {e}"}
     return {"ball": name, "incoming": label, "d": d, "az": az, "seed": seed, "latency": cam.latency, "px": px,
-            "e": truth.restitution, "mu": truth.mu, "wall_s": time.time() - t0, **m}
+            "e": truth.restitution, "tau": truth.tau, "mu": truth.mu, "wall_s": time.time() - t0, **m}
 
 
 def summary(rows: list[dict]) -> dict:
@@ -106,6 +107,7 @@ def main() -> None:
     ap.add_argument("--incoming", nargs="*", type=int, default=list(range(len(INCOMING))))
     ap.add_argument("--workers", type=int, default=None)
     ap.add_argument("--throws", type=int, default=1)
+    ap.add_argument("--mismatch", action="store_true", help="the truth's contact time ×U(0.6, 1.6): a model-mismatch arm")
     ap.add_argument("--no-learn", action="store_true", help="the host keeps the law's κ (the pair's control)")
     ap.add_argument("--tag", default="", help="suffix of the output's name (a run split over several lanes)")
     ap.add_argument("--summary", action="store_true", help="re-summarize bench.json (no runs)")
@@ -119,7 +121,7 @@ def main() -> None:
                   f"σ_L {v['sigma_L']}")
         return
     out = OUT / (("bench" if a.throws == 1 else f"bench{a.throws}") + a.tag + ".json")
-    jobs = [(b, i, tg, s, a.throws, not a.no_learn) for b in a.balls for i in a.incoming for tg in TARGETS for s in range(a.n)]
+    jobs = [(b, i, tg, s, a.throws, not a.no_learn, a.mismatch) for b in a.balls for i in a.incoming for tg in TARGETS for s in range(a.n)]
     t0 = time.time()
     with ProcessPoolExecutor(a.workers or workers(), mp.get_context("spawn")) as ex:
         rows = []
