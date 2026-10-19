@@ -43,7 +43,11 @@ from .canbank import BITS, F5, FREE, HEAD, LEN, NEXT
 fresh(__file__)
 
 SLOT_T, SEND_AT, RW0, RW1, PHASE, PERIOD, ORIGIN, READ_AT, ASKED, LAST = range(10)  # DF columns
+READ_SLOT, Q, QD, T_READ, C = range(10, 15)  # DF: the reads' (host/firmware.py, balance/fwread.py)
+NDF = 15
 SLOT_K, SKIPS, GAPS = range(3)  # DI columns
+ASKS, EPOCH, MISSES, SLIPS, FITV = range(3, 8)  # DI: the reads'; FITV the Tick.V of the fit copied (host/fwkernel.py _elig)
+NDI = 8
 LEG0, LEG1, ELIG, BANK, W_HEAD, W_LEN = range(6)  # BI columns
 CNT, OFF, T0 = 0, 1, 2  # PL: count, offset, tags T0..T0+2, then the rows (3 × n)
 (G, PATTERN, AIM, LATE_GUARD, REPLY_GUARD, F5_TX, ASK_TX, LAG, QUAD, HOLD, RATIO, SPEED, SLEW, F5T, ON, NLOG, FIELD,

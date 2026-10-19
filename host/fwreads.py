@@ -14,6 +14,10 @@ from __future__ import annotations
 
 import numpy as np
 
+from balance import fwread
+from balance.can import frame_time
+from balance.canbank import ASK
+
 NO_REPLY = 0.15  # s a request may go unanswered (C2)
 ROTATION = ("pos", "pos", "trip", "pos", "pos", "en")  # a drive's read slots in turn (ASSUMED pattern: §3 sets none)
 REPLY = {"pos": 8, "en": 3, "trip": 3}  # bytes of the answer: 0x31, 0x3A, 0x3E (manual 03, 09)
@@ -56,6 +60,8 @@ class Reads:
             self._got_en(i, dv.enabled)
 
     def _ask(self, i: int, reg: str) -> bool:
+        if self.kreads and self.p.drives[i].clock:
+            return self._kask(i, fwread.REGS.index(reg))
         if reg == "pos":
             return self._request(i, _read_pos, lambda v, t: self._got_pos(i, v, t), answer=REPLY[reg])
         if reg == "en":
@@ -63,6 +69,33 @@ class Reads:
         if reg == "trip":
             return self._request(i, _read_trip, lambda v, t: self._got_trip(i, v), answer=REPLY[reg])
         raise KeyError(reg)
+
+    def _kask(self, i: int, reg: int) -> bool:
+        """`_request` of register reg as data (balance/fwread.py: the kernel serves and answers it, `_replied`
+        when Python delivers its reply): the same request, the same frame on the wire."""
+        if not np.isnan(self.asked[i]):
+            return False
+        t = self.p.t
+        self.asks[i] += 1
+        self.asked[i], ep, k = t, self.epoch[i], self.asks[i]
+        self.wake = min(self.wake, t + NO_REPLY)  # as _rewake would: callers need not
+        if len(self.LG):
+            self._logs(i, 2, None)
+        end = self.wire[i].send_kind(t, 2, ASK, i, int(k), float(ep), float(reg))
+        self._span(self.bus_k[i], end - frame_time(2), end)
+        return True
+
+    def _replied(self, i: int, tr: float, v: float, k: int, ep: float, reg: int) -> None:
+        """A reply to `_kask` delivered by Python (balance/canbank.py BusView.step): the closure's `answered`."""
+        if reg == fwread.POS:
+            fwread.reply(i, tr, v, k, ep, self.DF, self.DI, self.BI, self.KF, self.WR, *self.tickbank.arrays)
+            return
+        self._reply(i, tr, fwread.ANSWER[reg], k == self.asks[i])
+        if k != self.asks[i]:  # given up on: a newer request is out (or none)
+            return
+        self.asked[i], self.misses[i] = np.nan, 0
+        if ep == self.epoch[i]:
+            (self._got_en if reg == fwread.EN else self._got_trip)(i, bool(v))
 
     def _got_pos(self, i: int, r: float, t: float) -> None:
         q = r / self.N + self.c[i]
