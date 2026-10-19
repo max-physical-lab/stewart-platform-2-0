@@ -20,8 +20,9 @@ simulation has is kept apart, so the real machine drops it and nothing else:
   was on, else cold), timescale (k, 0 < k <= live.MAX_K), pause (on: true |
   false; the simulation stops where it is, host/gate.py: while paused only
   Resume and the timescale are taken, the rest refused), reset
-  (power-cycled: cold). A script's push acts on the plant, at simulated
-  times fixed when the script starts.
+  (power-cycled: cold), disturb {kind, ...fields} and undisturb {id?} (the
+  world's pushes, taps, loads and shaking on the machine: host/disturb.py). A
+  script's push acts on the plant, at simulated times fixed when the script starts.
 Each command comes from a page (`command(msg, page)`); what answers it goes
 to that page only ({to: page, ...}): refused {re: its type, message},
 planned {T, Tmin, binding} and ranges {pose, lo, hi (6 each: per axis the
@@ -66,7 +67,9 @@ frame sim: the plate's true pose (`world`) and the machine's joint vector
   could run (rtMax: its loop flat out, from the measured cost of advancing,
   of each chunk and of the frames; null before it is measured): the
   timescale's ceiling on this computer; paused (the user's Pause: the last
-  frame until Resume says so).
+  frame until Resume says so); disturb (host/disturb.py): the newest events
+  with their responses, the weight on the plate, what was applied since the
+  last frame (its mean force and torque, the latest, the base's acceleration).
 """
 
 from __future__ import annotations
@@ -83,6 +86,7 @@ from balance.ball import BALLS
 from balance.scenarios import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM
 from space.platform import Platform
 
+from . import disturb
 from .modes import Balance
 from .plan import RPM_MAX, TORQUE_SHARE
 from .scripts import SCRIPTS, ScriptRun
@@ -149,7 +153,7 @@ def hello(live) -> dict:
             "sim": {"balls": list(BALLS), "kind": live.ball, "plateTop": live.plant.plate_top, "k": live.k,
                     "paused": live.gate.paused,
                     "kMax": live.max_k,
-                    "drop": ENVELOPE, "landed_mm": LANDED_MM, "dwell": DWELL}}
+                    "drop": ENVELOPE, "landed_mm": LANDED_MM, "dwell": DWELL, "disturb": disturb.hello()}}
 
 
 def frame(live) -> dict:
@@ -181,10 +185,11 @@ def frame(live) -> dict:
         f = mode.seen
         out["cam"] = None if f is None else {"t": f.t, "px": None if f.px is None else f.px.tolist()}
         out["tiltMax"] = live.spec.tilt_max
+    load = live.runner.machine.take_load()
     return {"type": "frame", "w": time.perf_counter(), "host": out,  # w: sent at (s, the host's clock: web/control/playout.js)
             "sim": {"t": p.t, "world": p.pose().tolist(), "joints": joints.rounded(p.d.qpos[drawn(p).adr]),
                     "ball": ball, "kind": live.ball,
-                    "radius": p.ball.radius * 1e3, "load": live.runner.machine.take_load().tolist(),
+                    "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": disturb.observe(live, load),
                     "k": live.k, "rt": live.rt, "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k,
                     "paused": live.gate.paused}}
 

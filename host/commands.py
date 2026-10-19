@@ -11,7 +11,7 @@ from .host import Hold
 from .motion import as_pose
 from .plan import plan_path
 from .scripts import SCRIPTS, ScriptRun
-from . import world
+from . import disturb, world
 
 
 def apply(live, msg: dict, page=None) -> None:
@@ -61,6 +61,8 @@ def apply(live, msg: dict, page=None) -> None:
         if msg.get("action") == "enable" and h.lost:
             raise ValueError(f"not while the pose is unknown: {h.lost}")
         live.runner.machine.power(msg["action"])
+    elif kind == "sim" and msg.get("action") in disturb.ACTIONS:  # the world's (host/disturb.py)
+        disturb.command(live, msg)
     elif kind == "sim":
         live._sim(msg)
     else:
