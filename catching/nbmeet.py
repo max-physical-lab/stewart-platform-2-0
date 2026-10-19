@@ -64,32 +64,70 @@ def interp(x, xp, fp, left, right):
     return r
 
 
+@njit(inline="always")
+def _ok(t_s, z0, v0, a0, T, T3, T4, T5, da, zk, vk, tk, v, t, zb, vb, dock, lead, ease_a, lin, s2, zg, vg, a_plan,
+        z_min, strike_t):
+    """One candidate (end at zk − v·lead with v; touch: then a cruise of `lead` into the contact) -> (ok, peak |acc|)."""
+    z1 = zk - v * lead
+    if not (z1 >= z_min and abs(v) <= interp(z1, zg, vg, 0.0, 0.0)):
+        return False, 0.0
+    if dock and ease_a == ease_a and not (z1 - abs(v) * (1.875 * abs(v) / ease_a + 0.02) / 2 >= z_min):
+        return False, 0.0
+    if not dock and not (zk >= z_min and abs(v) <= interp(zk, zg, vg, 0.0, 0.0) and vk < v):
+        return False, 0.0
+    c2 = a0 / 2
+    h = z1 - z0 - v0 * T - a0 * T * T / 2
+    dv = v - v0 - a0 * T
+    c3 = (20 * h - 8 * dv * T + da * T * T) / (2 * T3)
+    c4 = (-30 * h + 14 * dv * T - 2 * da * T * T) / (2 * T4)
+    c5 = (12 * h - 6 * dv * T + da * T * T) / (2 * T5)
+    pk = 0.0
+    S = lin.shape[0]
+    for jj in range(S):  # the end first (a contact out of reach fails there), then in order: any order gives
+        j = S - 1 if jj == 0 else jj - 1  # the same ok, and the peak is read only where every sample holds
+        tau = T * lin[j]
+        z = ((((c5 * tau + c4) * tau + c3) * tau + c2) * tau + v0) * tau + z0
+        vv = ((((5 * c5 * tau + 4 * c4) * tau + 3 * c3) * tau + 2 * c2) * tau + v0)
+        aa = abs(((20 * c5 * tau + 12 * c4) * tau + 6 * c3) * tau + 2 * c2)
+        if not (abs(vv) <= interp(z, zg, vg, 0.0, 0.0) and aa <= a_plan and z >= z_min):
+            return False, 0.0
+        x = t_s + tau
+        zt = interp(x, t, zb, zb[0], zb[zb.shape[0] - 1])
+        thr = (vv - interp(x, t, vb, vb[0], vb[vb.shape[0] - 1])) * strike_t if vv > 0 else 0.0
+        if not (zt - z >= thr - 1e-6):
+            return False, 0.0
+        if aa > pk:
+            pk = aa
+    if not dock:  # the cruise into the contact
+        for j in range(s2.shape[0]):
+            if not (interp(tk - lead + s2[j], t, zb, zb[0], zb[zb.shape[0] - 1]) - (z1 + v * s2[j]) >= -1e-6):
+                return False, 0.0
+    return True, pk
+
+
 @njit()
 def meet(t_s, z0, v0, a0, t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, vg,
          t_min, t_max, a_plan, z_min, strike_t, g, first=False):
     """-> (k (K,) candidate indices, ok (F, K), end v (F, K), peak |acc| (F, K), NaN where not ok).
     dock: F = 1, ends at the ball's v and −g; else ends at −fr·V(z) and acc 0 after a cruise of `lead`.
     ease_a: the dock's ease to rest (NaN: none). first: each row only up to its first ok candidate (the
-    later ones read False: try_touch takes each speed's earliest contact)."""
-    lo = t_s + t_min + lead - 1e-9
-    hi = t_s + t_max + lead + 1e-9
+    later ones read False, their end v unset: try_touch takes each speed's earliest contact)."""
+    i0 = np.searchsorted(t, t_s + t_min + lead - 1e-9)  # t increases: the window [lo, hi] is a run of it
+    i1 = np.searchsorted(t, t_s + t_max + lead + 1e-9, side="right")
     K = 0
-    for i in range(t.shape[0]):
-        if t[i] >= lo and t[i] <= hi and vb[i] <= 0:
-            K += 1
+    for i in range(i0, i1):
+        K += vb[i] <= 0
     k = np.empty(K, np.int64)
     K = 0
-    for i in range(t.shape[0]):
-        if t[i] >= lo and t[i] <= hi and vb[i] <= 0:
+    for i in range(i0, i1):
+        if vb[i] <= 0:
             k[K] = i
             K += 1
     F = 1 if dock else fr.shape[0]
     ok = np.zeros((F, K), np.bool_)
     v1 = np.empty((F, K))
     peak = np.full((F, K), np.nan)
-    a1 = -g if dock else 0.0
-    da = a1 - a0
-    c2 = a0 / 2
+    da = (-g if dock else 0.0) - a0
     done = np.zeros(F, np.bool_)
     left = F
     for i in range(K):
@@ -99,46 +137,17 @@ def meet(t_s, z0, v0, a0, t, zb, vb, fr, dock, lead, ease_a, lin, s2, zg, vg,
         T = tk - lead - t_s
         T3, T4, T5 = math.pow(T, 3.0), math.pow(T, 4.0), math.pow(T, 5.0)
         capk = 0.0 if dock else interp(zk, zg, vg, 0.0, 0.0)
+        shared = not dock and capk == 0.0  # out of V(z)'s range: every speed's candidate is this one (v ±0)
+        have, good, pk = False, False, 0.0
         for f in range(F):
             if done[f]:
                 continue
             v = vk if dock else (-fr[f]) * capk
             v1[f, i] = v
-            z1 = zk - v * lead
-            if not (z1 >= z_min and abs(v) <= interp(z1, zg, vg, 0.0, 0.0)):
-                continue
-            if dock and ease_a == ease_a and not (z1 - abs(v) * (1.875 * abs(v) / ease_a + 0.02) / 2 >= z_min):
-                continue
-            if not dock and not (zk >= z_min and abs(v) <= capk and vk < v):
-                continue
-            h = z1 - z0 - v0 * T - a0 * T * T / 2
-            dv = v - v0 - a0 * T
-            c3 = (20 * h - 8 * dv * T + da * T * T) / (2 * T3)
-            c4 = (-30 * h + 14 * dv * T - 2 * da * T * T) / (2 * T4)
-            c5 = (12 * h - 6 * dv * T + da * T * T) / (2 * T5)
-            pk = 0.0
-            good = True
-            for j in range(lin.shape[0]):
-                tau = T * lin[j]
-                z = ((((c5 * tau + c4) * tau + c3) * tau + c2) * tau + v0) * tau + z0
-                vv = ((((5 * c5 * tau + 4 * c4) * tau + 3 * c3) * tau + 2 * c2) * tau + v0)
-                aa = abs(((20 * c5 * tau + 12 * c4) * tau + 6 * c3) * tau + 2 * c2)
-                if not (abs(vv) <= interp(z, zg, vg, 0.0, 0.0) and aa <= a_plan and z >= z_min):
-                    good = False
-                    break
-                x = t_s + tau
-                zt = interp(x, t, zb, zb[0], zb[zb.shape[0] - 1])
-                thr = (vv - interp(x, t, vb, vb[0], vb[vb.shape[0] - 1])) * strike_t if vv > 0 else 0.0
-                if not (zt - z >= thr - 1e-6):
-                    good = False
-                    break
-                if aa > pk:
-                    pk = aa
-            if good and not dock:  # the cruise into the contact
-                for j in range(s2.shape[0]):
-                    if not (interp(tk - lead + s2[j], t, zb, zb[0], zb[zb.shape[0] - 1]) - (z1 + v * s2[j]) >= -1e-6):
-                        good = False
-                        break
+            if not (shared and have):
+                good, pk = _ok(t_s, z0, v0, a0, T, T3, T4, T5, da, zk, vk, tk, v, t, zb, vb, dock, lead, ease_a, lin,
+                               s2, zg, vg, a_plan, z_min, strike_t)
+                have = True
             if good:
                 ok[f, i] = True
                 peak[f, i] = pk

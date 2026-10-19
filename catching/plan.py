@@ -42,6 +42,7 @@ from .traj import G_MM, Path, ramp_time
 DT = 1e-3  # s: the flight's grid, the candidate contacts'
 SAMPLES = 24  # per candidate quintic (meet: 40)
 T_MIN, T_MAX = 0.02, 0.3  # s: a segment's duration (meet's)
+FLIGHT_CHUNK = 512  # flight's samples per try (its 2 s grid is 2000)
 LOOK_STEP = 0.04  # s between the look-ahead's rest starts
 STRIKE_T = 0.03  # s: the arrival error a rising plate allows for (≈ 3σ: σ_vz ~50 mm/s over a 0.2 s flight, ~10 mm,
 # at ~1 m/s); planned tangent, a dock rising into a ball hopping 3–5 mm above struck it 61 mm up (gates, 2500 RPM)
@@ -77,8 +78,11 @@ def _down(z0, v0, c, vt, t):
 def flight(z0: float, v0: float, ball, t0: float, floor: float = Z_MIN - 30, t_max: float = 2.0):
     """(t, ball bottom zb, vb) on the DT grid from t0 until the ball is below `floor` (mm, pose-z terms)."""
     t = np.arange(0.0, t_max, DT)
-    z, v = vertical(z0, v0, ball, t)
-    end = np.flatnonzero((z < floor) & (v < 0))
+    for m in range(FLIGHT_CHUNK, len(t) + FLIGHT_CHUNK, FLIGHT_CHUNK):  # elementwise: a prefix is the same
+        z, v = vertical(z0, v0, ball, t[:m])  # numbers (numpy's SIMD tanh too), and flights are 0.15–1 s
+        end = np.flatnonzero((z < floor) & (v < 0))
+        if end.size:
+            break
     n = end[0] + 1 if end.size else len(t)
     return t[:n] + t0, z[:n], v[:n]
 
