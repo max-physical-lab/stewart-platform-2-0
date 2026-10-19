@@ -191,7 +191,7 @@ def test_a_response_waits_for_the_workers_answer_not_past_CHECK_WAIT():
         r, f, dev = Response(0.0, 0.01), Future(), [0.0] * 6
         for k in range(1, 6000):
             t = k * 1e-3
-            r.sample(t, [1.0, 0, 0, 0, 0, 0] if t < 0.02 else dev, 0.1, None, None, [1.0, 0, 0, 0, 0, 0], lambda q, f=f: f)
+            r.sample(t, [1.0, 0, 0, 0, 0, 0] if t < 0.02 else dev, 0.1, None, None, [1.0, 0, 0, 0, 0, 0], lambda q: f)
             if r.pending is None and r.checking and answer is not None and not f.done():
                 f.set_result(answer)  # the worker answers a sample after it was asked
             if r.done:

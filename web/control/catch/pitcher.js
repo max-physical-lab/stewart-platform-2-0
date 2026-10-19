@@ -59,7 +59,7 @@ function row(label, { lo, hi, log = true, zero = false, fix = 0, unit = '' }, on
 
 // sim(action, extra): a simulated-world action (link.js); plate: the plate's radius (mm);
 // onPreview(throw | null): the host's predicted throw to draw (aim.js); onThrow() when one is sent.
-export function pitcherCard(desk, sim, plate, { onPreview = () => {}, onThrow = () => {} } = {}) {
+export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThrow = (..._a) => {} } = {}) {
   const status = note(), mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   const kind = select('', [], '', (k) => { status.set(''); sim('kind', { kind: k }); ask(); });
   const remove = el('button', { class: 'x', title: 'take the ball away', onclick: () => { status.set(''); sim('remove'); } }, '×');
@@ -82,7 +82,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = () => {}, onThrow = 
     set({ ...PRESETS[k][1], azimuth: shot.azimuth, aim: shot.aim });
     preset.set('');
   });
-  const pool = select('', Object.entries(ENVELOPES), 'drops20', () => {});
+  const pool = select('', Object.entries(ENVELOPES), 'drops20', (..._a) => {});
   const die = Object.assign(button('🎲', () => roll()), { title: 'a random throw within the envelope' });
   const height = row('height', { lo: 10, hi: 20000, unit: 'mm' }, (x) => set({ ...shot, height: x }));
   const distance = row('distance', { lo: 100, hi: 20000, zero: true, unit: 'mm' }, (x) =>
