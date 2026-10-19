@@ -9,7 +9,7 @@
 // shown result is dropped when the target moves. Show: one subsystem alone
 // (the others hidden or ghosted), or a part picked on the model (pick.js).
 import { makeHeat } from './heat.js';
-import { button, buttons, checkbox, el, foldable, note, select, wide } from './ui.js';
+import { button, buttons, checkbox, el, note, select } from './ui.js';
 
 const GHOST = 0.12;
 // 'legs/leg_1/rod/end_plate_a' -> ['L1', 'rod/end_plate_a']
@@ -25,7 +25,7 @@ const nearText = (n) => `${n.d.toFixed(2)} mm · ${pairText(n.a, n.b)}`;
 
 // getPose() -> the target; onResult(verdict) with 'clear' | 'collides' | 'unreachable' | null (stale);
 // focus(point) turns the camera to a finding; onShow() follows a change of what is shown.
-export function inspectPanel(app, getPose, { onResult = () => {}, focus = () => {}, onShow = () => {} } = {}) {
+export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (..._a) => {}, onShow = (..._a) => {} } = {}) {
   const { collision, parts, rig } = app;
   const heat = makeHeat(app);
   const item = (text, at) => el('li', { title: `${text} · look at it`, onclick: () => focus(at) }, text);
@@ -108,10 +108,9 @@ export function inspectPanel(app, getPose, { onResult = () => {}, focus = () => 
     applyView();
   }
 
-  const collide = foldable('card', 'Collision (target)', 'stewart.collision', wide(), auto.root,
-    buttons(button('Check now', check, true), button('Clear', clear)), result.root, legend, list);
   return {
-    collide,
+    // the Collision card's body (nodes; main.js puts it on the desk)
+    collide: [auto.root, buttons(button('Check now', check, true), button('Clear', clear)), result.root, legend, list],
     showControls: [show.root, ghosted.root],
     onPose: clear, // a result must not outlive the target it was for
     onSettle: () => { if (auto.get()) check(); },

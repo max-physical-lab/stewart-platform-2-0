@@ -65,10 +65,10 @@ async def decide(ev, search, spec: dict, baseline: dict, log=lambda _x: None) ->
         await asyncio.gather(*(add(i, p) for i, p in S.items() if p))
         await C.run()
 
-        def ub(i):
+        def ub(i, S=S):
             return C.bound_of(i) if S.get(i) else -INF
 
-        def bound(i):
+        def bound(i, S=S):
             a = max((j for j in S if j < i), default=None)
             b = min((j for j in S if j > i), default=None)
             return max(-INF if a is None else ub(a), -INF if b is None else ub(b))

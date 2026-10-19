@@ -14,6 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_LINES = 300
+SELECTED_BY = ("*.py", "*.js", "*.mjs", "web/*")  # the whole repo: source/affected.py selects this for any of them
 
 # file -> its lines now. Debt, not a licence: split them (pure moves) and delete the entry.
 # Exact: the test fails when a file grew, shrank (set the number) or is back under the limit (drop it).

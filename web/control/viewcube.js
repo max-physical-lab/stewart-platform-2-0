@@ -22,6 +22,7 @@ const ORBIT = 0.6; // deg per px dragged on the cube
 const AXIS = 9; // px: the triad's axes, seen face on
 
 // [name, outward normal n, right u, down w] in world axes, each as seen from outside
+/** @type {[string, number[], number[], number[]][]} */
 export const FACES = [
   ['top', [0, 0, 1], [1, 0, 0], [0, -1, 0]],
   ['front', [0, -1, 0], [1, 0, 0], [0, 0, -1]],

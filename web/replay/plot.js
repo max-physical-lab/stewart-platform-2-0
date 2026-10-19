@@ -8,7 +8,7 @@ const nice = (x) => { // 1, 2, 5 × 10ⁿ at or above x
 };
 
 // onSeek(t): a click or drag at time t (s).
-export function runPlot({ height = 150, settleMm = 5, onSeek = () => {} } = {}) {
+export function runPlot({ height = 150, settleMm = 5, onSeek = (..._a) => {} } = {}) {
   const canvas = document.createElement('canvas');
   canvas.style.height = `${height}px`;
   canvas.style.cursor = 'ew-resize';

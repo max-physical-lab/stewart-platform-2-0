@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "es2022",
+    "module": "es2022",
+    "moduleResolution": "bundler",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "skipLibCheck": true,
+    "strict": false,
+    "baseUrl": ".",
+    "paths": {
+      "three": ["./node_modules/@types/three/index.d.ts"],
+      "three/addons/*": ["./node_modules/@types/three/examples/jsm/*"]
+    },
+    "types": []
+  },
+  "include": ["web/**/*.js"],
+  "exclude": ["web/assets", "node_modules"]
+}

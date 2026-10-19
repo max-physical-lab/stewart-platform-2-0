@@ -90,7 +90,7 @@ class Flight:
         self.bounces, self.landed, self.seen = 0, False, -np.inf
         self.resets += 1
 
-    def _acc(self, v):  # (|v| as np.linalg.norm takes it: sqrt(v·v), without its per-call dispatch)
+    def _acc(self, v):  # (|v| as np.linalg.norm takes it: sqrt(v·v), without its per-call dispatch; v contiguous)
         return _GRAVITY - self.c * math.sqrt(v.dot(v)) * v
 
     def _propagate(self, x, P, t0, t1, bounces, landed, cov=True):
