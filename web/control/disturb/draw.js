@@ -22,7 +22,7 @@ export function makeLoads(v, rig) {
   const arrow = (color) => { const a = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(), 50, color, 14, 8);
     a.renderOrder = 4; for (const m of [a.line.material, a.cone.material]) Object.assign(m, { depthTest: false, transparent: true });
     a.visible = false; root.add(a); return a; };
-  const forces = [0, 1, 2, 3].map(() => arrow(0xff0000)), base = arrow(0x00aaff), preview = arrow(0xff0000);
+  const forces = [0, 1, 2, 3].map(() => arrow(0xff0000)), base = arrow(0x00aaff), preview = arrow(0xff0000), hit = arrow(0xff0000);
   for (const m of [preview.line.material, preview.cone.material]) m.opacity = 0.55;
   const arcGeo = new THREE.TorusGeometry(70, 2.2, 8, 64, 1.5 * Math.PI);
   const arcMat = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false });
@@ -46,7 +46,7 @@ export function makeLoads(v, rig) {
 
   const paint = () => {
     const red = token('--red') || '#e5484d';
-    for (const a of [...forces, preview]) a.setColor(red);
+    for (const a of [...forces, preview, hit]) a.setColor(red);
     base.setColor(token('--sky') || '#4aa8e0');
     arcMat.color.set(token('--pose-yaw') || '#a77bf3');
     ringMat.color.set(red);
@@ -65,12 +65,16 @@ export function makeLoads(v, rig) {
     a.visible = true;
   }
 
-  function flash(at) {
-    pulse = { at, t0: performance.now() };
+  const hitMats = [hit.line.material, hit.cone.material];
+  function flash(at, J = 0) { // J: the hit's impulse (N·s): its arrow, down onto the point, fades with the ring
+    pulse = { at, t0: performance.now(), J };
+    const n = new THREE.Vector3(0, 0, 1).applyEuler(euler());
+    put(hit, at, [-n.x, -n.y, -n.z], 30 + 70 * Math.min(1, J / 2.5));
     cancelAnimationFrame(raf);
     const step = (t) => {
       const k = (t - pulse.t0) / PULSE;
-      if (k >= 1) { ring.visible = false; pulse = null; v.render(); return; }
+      if (k >= 1) { ring.visible = false; hit.visible = false; pulse = null; v.render(); return; }
+      for (const m of hitMats) m.opacity = 1 - k;
       ring.position.copy(pulse.at);
       ring.quaternion.setFromEuler(euler());
       ring.scale.setScalar(6 + 40 * k);
@@ -90,11 +94,12 @@ export function makeLoads(v, rig) {
     frame(world, d) {
       if (world) pose = world;
       for (const a of [...forces, base]) a.visible = false;
+      if (!pulse) hit.visible = false;
       arc.visible = puck.visible = false;
       const keys = new Set((d?.events ?? []).map((e) => `${e.id}@${e.t0}`));
       let i = 0;
       for (const e of d?.events ?? []) {
-        if (seen && !seen.has(`${e.id}@${e.t0}`) && e.shape === 'tap' && e.on === 'force') flash(onTop(e.at)); // new since the last frame
+        if (seen && !seen.has(`${e.id}@${e.t0}`) && e.shape === 'tap' && e.on === 'force') flash(onTop(e.at), e.size); // new since the last frame
         if (!e.live || e.now == null) continue;
         const sign = e.now < 0 ? -1 : 1, x = Math.abs(e.now); // its own load now, along its direction (host/disturb.py)
         if (e.on === 'force' && i < forces.length) {
@@ -117,7 +122,7 @@ export function makeLoads(v, rig) {
         puck.scale.set(radius, height, radius);
         puck.visible = true;
       }
-      const any = root.children.some((c) => c.visible && c !== ring && c !== preview);
+      const any = root.children.some((c) => c.visible && c !== ring && c !== preview && c !== hit);
       if (any || drawn) v.render(); // a frame with nothing to draw, after one with nothing: no render of its own
       drawn = any;
     },

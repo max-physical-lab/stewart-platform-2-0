@@ -308,3 +308,6 @@
 | 350 | ![](350-return-throw-planned.jpg) | Pitcher 的 throws（6.7 m/s、1.42 s）丟出：Return 估測、規劃打擊（傾角 4.3°、tf 1.10 s、σ_L 90 mm） |
 | 351 | ![](351-return-throw-struck.jpg) | 打擊一次（struck 1），回 home 等下一顆 |
 | 352 | ![](352-return-planned-on-launch.jpg) | 目標 2380 mm、方位 180（使用者的設定）：相機只會提前 22 ms 看到 → 依 Pitcher 的發射先規劃（「strike planned on the launch」），打擊（struck 2） |
+| 353 | ![](353-gesture-hover-plate.jpg) | Disturb 的手勢：游標移到板上，板亮起（琥珀色邊與淡色盤）並在游標旁提示「click: hit · drag: push」；左側 Disturb 卡只剩兩行圖例、「≈」行與 copy as command |
+| 354 | ![](354-gesture-push-balance.jpg) | Balance 中按住板拖曳＝手推（Drag 26 N）：箭頭隨力變長變粗，游標旁標「≈ Drag 26 N」，驅動負載與追蹤誤差立刻反應；松手即結束 |
+| 355 | ![](355-gesture-hit-charge.jpg) | 按住不動＝鎚擊蓄力：板上的環隨按住時間填滿（滿了轉紅），標籤「≈ Tap 2.12 N·s」，放開才送出（上限 2.5 N·s，電池驗證的邊緣下擊 2.69 以下） |

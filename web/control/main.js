@@ -88,7 +88,8 @@ function build(app, link, first) {
     body: inspect.collide }); // inspect.js's card body, on the desk
   const catcher = makeCatch(app, { sim: link.sim, desk, feed });
   const returner = returnCard(desk, link.send, app.v); // Return's target and strike (host/returner.py)
-  const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls }); // the world's loads
+  const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls,
+    yields: () => slider(mode) && powered && link.up() }); // the world's loads; the hand gestures stand aside while the plate is dragged (drag.js)
   const timeline = timelinePanel(desk, feed);
   const tracking = trackingPanel(desk, feed);
   const drives = drivesPanel(desk, feed, { rpmMax: first.rpmMax, torqueShare: first.torqueShare });
