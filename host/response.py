@@ -10,7 +10,10 @@ saturated: balance/plant.py take_load), the firmware's fault (0x9D stall
 trips, 0x3E tripped legs: host/fwpower.py), the ball (plate frame mm, or
 None off the plate), and the true pose with `check(pose) -> in the motion
 space`: the pose of the largest deviation so far is checked, at most every
-CHECK_S and before the response is done (so the peak itself is).
+CHECK_S and before the response is done (so the peak itself is). `check`
+answers a bool, or a Future (the live session's: asked of its certify worker
+(host/certify.py), answered meanwhile): the response is done once settled and
+every question is answered (CHECK_WAIT s at most: then `inSpace` stays as far as it was told).
 
 Metrics: peak deviation (mm: the translation's norm, deg: the largest
 axis), the settle time (s from the disturbance's end to its last exit from
@@ -32,7 +35,8 @@ import math
 import numpy as np
 
 BAND = (0.1, 0.05)  # mm, deg
-HOLD_S, TIMEOUT_S, CHECK_S = 0.5, 6.0, 1.0  # CHECK_S: the meshes cost ~25 ms a check (on the sim's thread)
+HOLD_S, TIMEOUT_S, CHECK_S = 0.5, 6.0, 1.0  # CHECK_S: a check costs ~25 ms (the live session's: on its certify worker)
+CHECK_WAIT = 3.0  # s a settled response waits for a check's answer (the worker busy with a way out) before it is done
 
 
 def size(dev) -> tuple[float, float]:
@@ -49,6 +53,7 @@ class Response:
         self.band = tuple(max(b, 1.5 * x) for b, x in zip(BAND, baseline))
         self.peak, self.peak_t = [0.0, 0.0], None
         self.load, self.fault, self.space, self.pending = 0.0, None, None, None  # space None: not checked
+        self.checking: list = []  # [(Future, t asked)]: checks the certify worker has not answered
         self.ball, self.ball_max = ("kept" if ball else "none"), 0.0
         self.out_t = t0  # the last sample outside the band
         self.rest = None  # an open-ended load: the deviation it rests at (the band is about it)
@@ -98,11 +103,20 @@ class Response:
                 self.ball = "fell"
             else:
                 self.ball_max = max(self.ball_max, math.hypot(ball[0], ball[1]))
-        done = t - max(self.out_t, self.end) >= HOLD_S or t - self.end >= TIMEOUT_S
-        if check is not None and self.pending is not None and (done or t - self.last_check >= CHECK_S):
-            self.space = self.space is not False and bool(check(self.pending))
+        for f, asked in list(self.checking):
+            if f.done() or t - asked >= CHECK_WAIT:
+                self.checking.remove((f, asked))
+                if f.done() and f.exception() is None:
+                    self.space = self.space is not False and bool(f.result())
+        settled = t - max(self.out_t, self.end) >= HOLD_S or t - self.end >= TIMEOUT_S
+        if check is not None and self.pending is not None and (settled or t - self.last_check >= CHECK_S):
+            got = check(self.pending)
+            if hasattr(got, "done"):  # a Future
+                self.checking.append((got, t))
+            else:
+                self.space = self.space is not False and bool(got)
             self.pending, self.last_check = None, t
-        self.done = done
+        self.done = settled and not self.checking
 
     @property
     def settle(self) -> float | None:
