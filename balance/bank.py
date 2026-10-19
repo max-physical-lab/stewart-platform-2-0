@@ -18,7 +18,7 @@ import math
 import numpy as np
 
 from . import kernel as K
-from .drive import BRAKE, DEAF, REENABLE, RX_DEPTH, SERVICE, WRITE, Drive
+from .drive import BRAKE, DEAF, REENABLE, REPLY_PROC, RX_DEPTH, SERVICE, WRITE, Drive
 from .kernel import (ABS0, BRAKING, BUSY, CB, CLOCKED, DEAD, DEAF0, DEAF1, DELTA, DROPPED, ENABLED, F5, FROZEN,
                      HEARD, N, NEXT_TICK, OMEGA, OVER_SINCE, PENDING, PERIOD, Q_LEN, QCAP, REENABLE_AT, REFUSED,
                      RX_HEAD, RX_LEN, S_R, S_RD, S_SLEW, S_TARGET, S_V, SERVED, SILENCE, STALL_ERR, STALL_LAG,
@@ -177,7 +177,10 @@ class DriveView:
     # ---- commands (Drive's) ----
     def request(self, t: float, fn) -> None:
         if self.clock:
-            self.b.send(self.i, t, 0.0, lambda th: fn(self.served))
+            def run(th):
+                done = self.served + REPLY_PROC
+                self.b.push(self.i, done, lambda th: fn(done))
+            self.b.send(self.i, t, 0.0, run)
         else:
             self.heard = max(self.heard, t + SERVICE)
             fn(t)
