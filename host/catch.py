@@ -119,9 +119,8 @@ class Catch:
         return self.z_off + self.path.at(t), self.path.at(t, 1)
 
     def _glide_cap(self, base) -> float:
-        """deg: Balance's tilt cap with its base at `base` (pose): `glide_tilt` GLIDE_RAMP mm and more
-        below GLIDE_NEAR under home (or as far sideways: catching/intercept.py), its own cap from GLIDE_NEAR
-        on, linear between."""
+        """deg: Balance's tilt cap with its base at `base` (pose): `glide_tilt` GLIDE_RAMP mm and more past
+        GLIDE_NEAR from home (below it, or sideways: catching/intercept.py), its own cap nearer, linear between."""
         full = getattr(getattr(self.balance.policy, "spec", None), "tilt_max", np.inf)
         off = max(self.base[2] - base[2], float(np.hypot(*(np.asarray(base[:2]) - self.base[:2]))))
         f = np.clip(1 - (off - GLIDE_NEAR) / GLIDE_RAMP, 0.0, 1.0)
