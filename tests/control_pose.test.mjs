@@ -124,7 +124,7 @@ test('a pose the host refuses leaves the target at the last it closed, and says 
   assert.deepEqual(calls.shown.at(-1).plate, [3, 0, 30, 0, 0, 0]); // the ghost on the target
 });
 
-test('a sure target the host refuses after all goes back to the last it closed', async () => {
+test('a sure target the host refuses after all goes back to the last it closed, settled and walled there', async () => {
   let refuse = false;
   const { p, ranges, calls } = panel(() => (refuse ? { ok: false, failed: [1], why: null } : { ok: true, joints: J }));
   await tick();
@@ -134,11 +134,32 @@ test('a sure target the host refuses after all goes back to the last it closed',
   await tick(); // closed
   refuse = true;
   drag(ranges, 2, 10);
+  ranges[2].dispatch('change');
   assert.deepEqual(p.pose(), [0, 0, 40, 0, 0, 0]); // taken as sure
+  assert.deepEqual(calls.settle.at(-1), [0, 0, 40, 0, 0, 0]); // and settled there at once
   await tick();
   assert.deepEqual(p.pose(), [0, 0, 35, 0, 0, 0]); // the host's verdict wins
   assert.deepEqual(calls.pose.at(-1)[0], [0, 0, 35, 0, 0, 0]); // sent back
+  assert.deepEqual(calls.settle.at(-1), [0, 0, 35, 0, 0, 0]); // checked anew where it went back to
+  assert.deepEqual(calls.ask.at(-1), [0, 0, 35, 0, 0, 0]); // and its walls
   assert.match(p.root.textContent, /unreachable: leg 1/);
+});
+
+test('a reconnect forgets the host\'s answers: no answer before it is asked again', async () => {
+  let down = true;
+  const { p, ranges, calls } = panel((x) => (x[0] && down ? Promise.reject(new TypeError('Failed to fetch')) : { ok: true, joints: J }));
+  await tick();
+  drag(ranges, 0, 3);
+  await tick();
+  assert.match(p.root.textContent, /did not answer: Failed to fetch/);
+  const n = calls.asked.length;
+  down = false;
+  p.home(HOME); // hello: the host back
+  await tick();
+  assert.equal(calls.asked.length, n + 1); // asked anew
+  assert.deepEqual(p.pose(), [3, 0, 30, 0, 0, 0]);
+  assert.ok(calls.shown.at(-1).legs);
+  assert.doesNotMatch(p.root.textContent, /did not answer/);
 });
 
 test('a slider released before its answer settles, and asks for walls, at the target it lands on', async () => {

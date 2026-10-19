@@ -9,11 +9,11 @@
 // target along k alone, within [lo, hi], is feasible on the home branch (the
 // host's /api/place closes it: walked from the drag's last answer, host/place.py
 // `from`, or, if that way jumps, from pose 0); a refusal anyway (an
-// implementation that disagrees) is still the host's word: pose.js reverts.
+// implementation that disagrees) is still the host's word: target.js reverts.
 // Any other pose (two axes off the target the walls are for: a
 // second slider moved before its new walls came, an adopted or Home target;
 // or no walls: none asked yet, refused) is not covered, and the host's
-// /api/place answer decides (pose.js). TOL ≪ e (1.5 mm, ρ 150: 0.57°): the
+// /api/place answer decides (target.js). TOL ≪ e (1.5 mm, ρ 150: 0.57°): the
 // ball covers it. Pure (tests/wall.test.mjs).
 export const TOL = 1e-9;
 

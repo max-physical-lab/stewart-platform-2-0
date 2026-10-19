@@ -66,7 +66,7 @@ async function main() {
   const status = note();
   const pick = select('run', runs.map((r) => [r.name, r.label]), runs[0]?.name ?? '', (name) => open(name));
   const speed = select('speed', SPEEDS.map((k) => [k, `${k}×`]), '0.25', (k) => player.speed(+k));
-  const showGhost = checkbox('setpoint ghost', true, (on) => { ghost.visible(on); app.v.render(); });
+  const showGhost = checkbox('setpoint ghost', true, (on) => ghost.visible(on));
   const showEst = checkbox('host’s estimate', true, (on) => { ball?.showEstimate(on); app.v.render(); });
   const play = button('Play', () => (player.playing() ? player.pause() : player.play()), true);
   setInterval(() => put(play, player.playing() ? 'Pause' : 'Play'), 200);

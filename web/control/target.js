@@ -9,18 +9,23 @@
 // answer that closed (its legs; the next question's `from`); at most one
 // question in flight, at most one every GAP_MS (≤ 30 Hz), always about the
 // pose shown that has no verdict yet (so a question dropped or overtaken is
-// asked again; a refused or unanswered one is not: no loops). A verdict is
+// asked again; a refused or unanswered one is not: no loops). Verdicts last
+// until the mode is entered again or the host reconnects (it may be a new
+// session): then all are forgotten and the target asked anew. A verdict is
 // {ok, joints} | {refused, failed, why} | {noAnswer, error}; no answer is
 // never a refusal.
 //
 // What is shown (onShow {plate, legs}) is a function of that state:
-//   the plate at P, unless P was refused or got no answer: then at the target;
-//   the legs: that pose's own if it closed; else the last that closed while
-//   the pose is sure (or the host's own target, adopted) and a question is
-//   in flight or due (they trail by one answer); else none.
+//   the plate at P, unless P was refused or got no answer, or P is unsure,
+//   unanswered and the most recent verdict on an input was not ok: then at
+//   the target (it follows the inputs again once one closes; sure and
+//   adopted inputs show at once);
+//   the legs: that pose's own if it closed; else, while it has no verdict
+//   (so it is in flight or due: need()), the last that closed if the pose is
+//   sure (or the host's own target, adopted): they trail by one answer; else none.
 // The target changes on a sure input (at once), on an answer that closes a
 // pose newer than it, and on a refusal of the target itself (back to the
-// last pose that closed). Pure: the question, the clock and the timer are
+// last pose that closed: onTarget(…, {back}), settled anew). Pure: the question, the clock and the timer are
 // injected (tests/control_target.test.mjs: invariants over random event orders).
 export const GAP_MS = 1000 / 30;
 export const TIMEOUT_MS = 5000; // a question's deadline, both its tries
@@ -36,24 +41,25 @@ const noAnswer = (e) => ({ noAnswer: true,
 export async function question(place, pose, from, signal) {
   let first;
   try { first = await place(from ? { pose, from } : { pose }, signal); } catch (e) { return noAnswer(e); }
-  if (first.ok) return { ok: true, joints: first.joints };
-  const refused = { refused: true, failed: first.failed ?? [], why: first.why ?? null };
+  if (first?.ok) return { ok: true, joints: first.joints };
+  const refused = { refused: true, failed: first?.failed ?? [], why: first?.why ?? null };
   if (!from) return refused;
   try {
     const again = await place({ pose }, signal);
-    return again.ok ? { ok: true, joints: again.joints } : refused;
+    return again?.ok ? { ok: true, joints: again.joints } : refused;
   } catch { return refused; }
 }
 
-// The note a verdict of the latest input leaves ('' none).
-export function noteOf(v) {
-  if (v?.refused) return `unreachable: ${v.why ?? `leg ${v.failed.join(', ')}`} · the target stays at the last reachable pose`;
-  if (v?.noAnswer) return `the host did not answer: ${v.error} · the target stays at the last reachable pose`;
+// The note a verdict of the latest input leaves ('' none); held: the target is not that input.
+export function noteOf(v, held = true) {
+  const tail = held ? ' · the target stays at the last reachable pose' : '';
+  if (v?.refused) return `unreachable: ${v.why ?? `leg ${v.failed.join(', ')}`}${tail}`;
+  if (v?.noAnswer) return `the host did not answer: ${v.error}${held ? tail : ' · its legs are not drawn'}`;
   return '';
 }
 
 // start: the target at first (home); place(body, signal): the host's /api/place;
-// onTarget(good, {adopted}) when the target changes; onShow({plate, legs}) when what
+// onTarget(good, {adopted, back}) when the target changes (back: a refusal sent it back); onShow({plate, legs}) when what
 // the ghost shows changes; onNote(text) when the latest input's note changes;
 // onDecided() after any change once the latest input is decided (sure, or answered).
 export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {}, onNote = () => {},
@@ -63,15 +69,17 @@ export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {
   let good = [...start], at = 0, vGood = null; // the target, its input's number, its verdict
   let P = { pose: [...start], n: 0, sure: true, adopted: false }, vP = null; // the latest input
   let lastOk = null; // {pose, joints}
+  let lastV = null; // {n, v}: the verdict on the most recently answered input (n: its number)
   let active = false, flying = null, sentAt = -Infinity, timer = null;
   let shown = null, note = '';
 
   function view() {
-    const back = vP !== null && !vP.ok; // P refused or unanswered: the target
+    // P refused or unanswered; or an unsure P not answered yet after the last verdict was no: the target
+    // (dragging on past the reach does not flicker the plate: it stays until an input closes)
+    const back = vP !== null ? !vP.ok : !P.sure && !P.adopted && lastV !== null && !lastV.v.ok;
     const plate = back ? good : P.pose, v = back ? vGood : vP;
     const trails = back || P.sure || P.adopted; // the target is sure or closed
-    const asking = flying !== null || timer !== null; // a question in flight, or due once the gap has passed
-    return { plate, legs: v?.ok ? v.joints : (!v && trails && asking && lastOk ? lastOk.joints : null) };
+    return { plate, legs: v?.ok ? v.joints : (!v && trails && lastOk ? lastOk.joints : null) };
   }
   // the pose shown with no verdict: P, or the target shown in its place
   function need() {
@@ -81,20 +89,22 @@ export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {
   }
   const decided = () => at === P.n || vP !== null;
 
-  function take(pose, m, v, adopted) {
+  function take(pose, m, v, adopted, back = false) {
     const moved = !same(pose, good);
     good = [...pose];
     at = m;
-    vGood = v;
-    if (moved) onTarget([...good], { adopted });
+    vGood = v ?? (moved ? null : vGood); // the same pose again keeps its verdict
+    if (moved) onTarget([...good], { adopted, back });
   }
 
   function answered(q, r) {
+    if (!lastV || q.n >= lastV.n) lastV = { n: q.n, v: r };
     if (r.ok) lastOk = { pose: q.pose, joints: r.joints };
     if (q.n === P.n) vP = r;
     if (r.ok && q.n > at) take(q.pose, q.n, r, q.adopted);
     else if (q.n === at) {
-      if (r.refused && lastOk) take(lastOk.pose, at, { ok: true, joints: lastOk.joints }, false); // back to the last closed
+      // back to the last closed (not the user's to send while the host's own target is the input)
+      if (r.refused && lastOk) take(lastOk.pose, at, { ok: true, joints: lastOk.joints }, P.adopted, true);
       else vGood = r;
     }
   }
@@ -104,7 +114,7 @@ export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {
     flying = my;
     sentAt = now();
     const from = lastOk && { pose: lastOk.pose, joints: lastOk.joints };
-    question(place, my.pose, from, AbortSignal.any([deadline(), ctrl.signal])).then((r) => {
+    question(place, my.pose, from, AbortSignal.any([deadline(), ctrl.signal])).catch(noAnswer).then((r) => {
       if (flying !== my) return; // dropped (the mode left the sliders, or a redraw): it counts for nothing
       flying = null;
       answered(my, r);
@@ -123,6 +133,7 @@ export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {
     if (flying) flying.ctrl.abort();
     flying = null;
   }
+  function forget() { drop(); vP = vGood = lastOk = lastV = null; }
 
   function update() {
     pump(); // first: a question now in flight lets a sure pose's legs trail
@@ -130,7 +141,7 @@ export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {
       const v = view();
       if (!shown || v.plate !== shown.plate || v.legs !== shown.legs) onShow(shown = v);
     }
-    const text = noteOf(vP);
+    const text = noteOf(vP, !same(good, P.pose));
     if (text !== note) onNote(note = text);
     if (decided()) onDecided();
   }
@@ -140,23 +151,25 @@ export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {
     input(pose, { sure = false, adopted = false } = {}) {
       if (same(pose, P.pose) && (!sure || P.sure)) return;
       P = { pose: [...pose], n: ++n, sure, adopted };
-      vP = null;
-      if (sure) take(P.pose, P.n, null, adopted);
+      const known = same(pose, good) && !!vGood?.ok; // back on the target that closed: it is this input
+      vP = known ? vGood : null;
+      if (sure || known) take(P.pose, P.n, null, adopted);
       update();
     },
-    // a slider mode entered: the target shown and asked anew where it has no verdict
+    // a slider mode entered: the target shown and asked anew
     redraw() {
       active = true;
-      drop();
+      forget();
       P = { pose: [...good], n: ++n, sure: true, adopted: false };
       at = P.n;
-      vP = vGood;
       shown = null;
       update();
     },
+    // the host (re)connected: every verdict forgotten, what is shown asked anew
+    forget() { forget(); update(); },
     idle() { active = false; drop(); }, // the mode left the sliders: no question, nothing shown
     decided,
     target: () => [...good],
-    state: () => ({ P: { ...P }, vP, good: [...good], at, vGood, lastOk, flying: !!flying, waiting: timer !== null, active }),
+    state: () => ({ P: { ...P }, vP, good: [...good], at, vGood, lastOk, lastV, flying: !!flying, waiting: timer !== null, active }),
   };
 }

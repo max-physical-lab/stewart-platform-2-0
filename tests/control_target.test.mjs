@@ -1,7 +1,8 @@
 // The Target's decisions (web/control/target.js) against a model of the host,
 // over seeded random orders of events — inputs (sure, unsure, adopted),
 // answers (closes, refused, no answer in time, network error), time passing,
-// the mode leaving and re-entering the sliders, reconnects (walls lost) —
+// the mode leaving and re-entering the sliders, reconnects (walls lost, the
+// host's reach may change: its answers are forgotten) —
 // with the invariants checked after every event:
 //   (a) legs shown are a closed pose's: the plate's own, or (while a question
 //       is in flight or due) the last that closed; never stale with nothing asked;
@@ -12,12 +13,15 @@
 //   (e) the target changes only on a sure input (to it) or an answer that
 //       closes (to that pose), a refusal of it sending it back to the last
 //       that closed.
+//   (f) after a refusal (or no answer), unsure inputs keep the plate on the
+//       target until an input closes: dragging on past the reach does not flicker.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { makeTarget, noteOf, question } from '../web/control/target.js';
 
 const key = (p) => p.map((x) => x.toFixed(6)).join(',');
-const closes = (p) => p[0] < 50; // the model host's reach
+let LIMIT = 50; // the model host's reach along x (a reconnect may change it)
+const closes = (p) => p[0] < LIMIT;
 const J = (p) => [[p[0] / 100, p[1] / 100, 0, 0, 0, 0]]; // a pose's joints in the model (one leg is enough)
 const legsOf = (legs) => (legs ? `${legs[0][0] * 100},${legs[0][1] * 100}` : null);
 const timeout = () => Object.assign(new Error('signal timed out'), { name: 'TimeoutError' });
@@ -69,10 +73,13 @@ function check(w, ev, before) {
   const s = w.T.state(), open = w.open();
   assert.ok(open.length <= 1, `(d) ${open.length} in flight after ${ev}`);
   const { shown } = w;
+  if (s.active && !s.P.sure && !s.P.adopted && !s.vP && s.lastV && !s.lastV.v.ok) {
+    assert.equal(key(shown.plate), key(s.good), `(f) the plate left the target after a refusal on ${JSON.stringify(ev)} state ${JSON.stringify({ P: s.P, vP: s.vP, lastV: s.lastV, at: s.at, good: s.good })}`);
+  }
   if (s.active && shown?.legs) {
     const legs = legsOf(shown.legs);
     assert.ok(closes(shown.legs[0].map((x) => x * 100)), `(a) legs of a pose that does not close after ${ev}`);
-    assert.ok(legs === `${shown.plate[0]},${shown.plate[1]}` || s.flying || s.waiting,
+    assert.ok(legs === `${shown.plate[0]},${shown.plate[1]}` || open.length || w.due(),
       `(a) legs ${legs} under plate ${shown.plate} with nothing asked after ${ev}`);
   }
   assert.ok(s.at >= before.at, `(e) the target went back to an older input (${before.at} -> ${s.at}) on ${JSON.stringify(ev)}`);
@@ -101,20 +108,21 @@ async function quiesce(w, R) { // answer as the model host until nothing is aske
   if (shown.legs) assert.equal(legsOf(shown.legs), `${s.good[0]},${s.good[1]}`, '(b) the target\'s legs');
   assert.ok(s.vP && (s.vP.ok || s.vGood), '(c) the pose shown is answered');
   if (s.vP.ok) assert.equal(key(shown.plate), key(s.P.pose), '(b) a closed latest input is the plate');
-  assert.equal(w.note, noteOf(s.vP), '(c) the note is the latest input\'s verdict');
+  assert.equal(w.note, noteOf(s.vP, key(s.good) !== key(s.P.pose)), '(c) the note is the latest input\'s verdict');
   assert.equal(/did not answer/.test(w.note), !!s.vP.noAnswer, '(c) "did not answer" iff none came');
 }
 
 async function run(seed, steps) {
   const R = rng(seed), w = world(), pick = (xs) => xs[Math.floor(R() * xs.length)];
   let mode = true, walls = false;
+  LIMIT = 50;
   w.T.redraw();
   await flush();
   for (let i = 0; i < steps; i++) {
     const before = w.T.state(), r = R();
     let ev;
-    if (mode && r < 0.35) {
-      const pose = [pick([0, 10, 20, 30, 40, 60, 70]), pick([0, 5, 10]), 0, 0, 0, 0];
+    if ((mode || R() < 0.1) && r < 0.35) { // an input while idle: a target set elsewhere
+      const pose = R() < 0.1 ? before.P.pose : [pick([0, 10, 20, 30, 40, 60, 70]), pick([0, 5, 10]), 0, 0, 0, 0];
       const adopted = R() < 0.1, sure = !adopted && walls && (closes(pose) || R() < 0.05);
       ev = { kind: 'input', pose, sure, adopted };
       w.T.input(pose, { sure, adopted });
@@ -133,6 +141,8 @@ async function run(seed, steps) {
     } else if (r < 0.91) {
       ev = { kind: 'reconnect' };
       walls = false;
+      LIMIT = pick([35, 50]);
+      w.T.forget();
     } else if (r < 0.94) {
       ev = { kind: mode ? 'idle' : 'redraw' };
       mode = !mode;
@@ -149,7 +159,7 @@ async function run(seed, steps) {
   await quiesce(w, R);
 }
 
-test('invariants (a)–(e) over 3000 random event orders', async () => {
+test('invariants (a)–(f) over 3000 random event orders', async () => {
   for (let seed = 1; seed <= 3000; seed++) {
     try { await run(seed, 60); } catch (e) { e.message = `seed ${seed}: ${e.message}`; throw e; }
   }

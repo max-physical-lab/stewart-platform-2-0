@@ -50,7 +50,7 @@ export function posePanel(desk, { home: start, extent: reach0, host, show = () =
   const vals = el('div', { class: 'vals', 'data-only': 's' });
   const shown = AXES.map((a, k) => { const v = el('b', {}, '0.0'); vals.append(el('span', {}, el('em', {}, dot(k), a[0]), v)); return v; });
   const target = makeTarget({ start: pose, place: host, onShow: show, ...timing,
-    onTarget: (g, { adopted }) => { good = g; onPose([...good], { adopted }); readout(); },
+    onTarget: (g, { adopted, back }) => { good = g; onPose([...good], { adopted }); readout(); if (back) owe('settle'); },
     onNote: (text) => reach.set(text, text ? 'bad' : undefined), onDecided: () => pay() });
 
   // the sliders' pose to target.js: sure inside the dragged slider's fresh wall; adopted: the host's own target
@@ -131,6 +131,7 @@ export function posePanel(desk, { home: start, extent: reach0, host, show = () =
   return { root: w.root, window: w, set, adopt, ask, ranges, redraw, idle: () => target.idle(), pose: () => [...good], hint: (text) => put(hint, text),
     home(h, reach = extent) { // the same target, read from the new home (and the machine's reach)
       walls = null; // every (re)connect: the session, or its motion space, may be new: sure again once its walls come
+      target.forget(); // and its answers
       if (h.every((x, k) => x === home[k]) && reach.every((v, i) => v.every((x, k) => x === extent[i][k]))) return;
       home = [...h];
       extent = reach.map((v) => [...v]);
