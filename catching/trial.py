@@ -5,7 +5,8 @@ balance/ball.py BALLS: a randomized e, μ, Cd is a model error it does not
 know), the hidden level error, the camera (latency, noise), the host at 800 Hz
 in Catch mode with Balance behind it (balance/scenarios.py's balancer: the
 ball's certified tilt cap, the fitted lag), all on the plant's clock
-(host/runner.py). The machine rises to the wait pose, WARMUP s later the ball
+(host/runner.py), built as the live session builds it (host/live.py: drawn
+drive and G474 clocks, the F5 speed field at the host cap, USB). The machine rises to the wait pose, WARMUP s later the ball
 is let go at `xy` (plate frame mm from the center), `height` mm above the
 plate top, moving at `v` (mm/s, world).
 
@@ -42,9 +43,10 @@ from balance.sensor import CameraSpec, Sensor
 from host.catch import Catch, CatchSpec
 from host.flight import FlightSpec
 from host.host import Host
-from host.machine import SimMachine
+from host.machine import RPM_MAX, SimMachine, machine_clocks
 from host.modes import Balance
 from host.runner import Runner
+from host.usb import Link
 
 from .machine import assets
 from .oracle import SEATED_MM, SETTLED_HOP
@@ -79,8 +81,9 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = Ca
           level=(0.0, 0.0)) -> tuple[Plant, Runner, Catch, ControlSpec]:
     """The plant (its ball `truth`), and its host in Catch mode on the plant's clock."""
     nominal = BALLS[ball]
-    p = Plant(truth or nominal)
-    sim = SimMachine(p)
+    clocks, tim = machine_clocks(np.random.default_rng([seed, 2]))  # each drive's and the G474's, drawn
+    p = Plant(truth or nominal, clocks=clocks)
+    sim = SimMachine(p, speed=RPM_MAX, tim=tim)  # the live machine's (host/live.py): F5 speed at the host cap
     sim.level(*level)
     host = Host(p.rig)
     sensor = Sensor(p, camera, seed)
@@ -90,7 +93,8 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = Ca
                   fit_lag(ball), base=home)
     catch = Catch(nominal, sensor.cam, bal, spec, flight)
     host.mode = catch
-    return p, Runner(host, sim, sensor), catch, control
+    link = Link(np.random.default_rng([seed, 3]), (tim[0], p.t + tim[1]), sim.status())  # the PC's tick and USB
+    return p, Runner(host, sim, sensor, link=link), catch, control
 
 
 def cap(p: Plant, ball: str) -> float:

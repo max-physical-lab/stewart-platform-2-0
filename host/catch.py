@@ -191,7 +191,8 @@ class Catch:
 
     def _plan(self, now: float) -> None:
         s, est = self.spec, self.flight.at(now)
-        ahead = self.events[-1] if self.events and self.events[-1]["t"] > now else None
+        planned = self.pending[2] if self.pending else self.events  # what will be in force (a pending plan's)
+        ahead = planned[-1] if planned and planned[-1]["t"] > now else None
         n_min = s.n_refine if ahead and ahead.get("predicted") else s.n_min
         if (not est["ok"] or est["landed"] or est["n"] < n_min or est["sigma_vz"] > s.sigma_vz
                 or est["bounces"] != self.flight.bounces):  # a bounce since the last frame: not seen yet
@@ -207,14 +208,14 @@ class Catch:
             if ahead is None or ahead["t"] - now < s.commit + s.plan_delay:
                 return
             if phase != self.phase:  # the touch's predicted dock: this flight's first plan refines it
-                self.done = len(self.events) - 1
+                self.done = len(planned) - 1
         else:
-            self.done = len(self.events)
+            self.done = len(planned)
         t_in = now + s.plan_delay
         base = self.pending[1] if self.pending else self.path
         new = path_until(base, t_in + s.lag)
         t, b, v = flight(zb, vz, self.ball, now)
-        events = self.events[:self.done]
+        events = planned[:self.done]
         t0 = time.perf_counter()
         try:
             replan(new, t, b, v, self.ball, events, rest=base, lag=s.lag)

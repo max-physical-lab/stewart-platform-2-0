@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import time
 
@@ -54,6 +55,18 @@ def test_a_low_drop_is_docked_with_no_impact():
     assert ev["kind"] == "dock"
     assert path.at(ev["t"]) == pytest.approx(np.interp(ev["t"], t, zb), abs=1e-6)
     assert path.at(ev["t"], 1) == pytest.approx(np.interp(ev["t"], t, vb), abs=1e-3)
+
+
+def test_a_hold_is_planned_from_a_cut_at_rest():
+    """A cut's end state is its polynomial's (~1e-13 at rest): still rest enough to hold from, never a
+    start before the cut (catching/oracle.py starts, STILL)."""
+    from catching.oracle import path_until, starts, try_hold as oracle_hold
+    rise = Path(37.2, 0.0).to(0.5, (85.0, 0, 0))
+    cut = path_until(rise, 0.8)
+    assert cut.state[1] != 0.0 and all(p0.t >= cut.t for p0 in starts(cut, 2.0, rise))
+    t, zb, vb = plan.flight(85.0 + 200.0, 0.0, BALLS["golf"], 0.8)
+    for hold in (plan.try_hold, oracle_hold):
+        assert hold(copy.deepcopy(cut), t, zb, rise) is not None
 
 
 def _frames(cam, ball, p0, v0, ts, R, rng, sigma=(0.3, 0.5)):

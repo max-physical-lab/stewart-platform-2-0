@@ -117,7 +117,7 @@ def try_hold(path: Path, t, zb, rest: Path | None = None) -> dict | None:
         ts, (zs, _, _) = p0.span(path.t)
         clear = bool((np.interp(ts, t, zb) > zs).all())  # the ball above the plate until it rests
         hit = np.flatnonzero((zb <= z) & (t > p0.t))
-        if v == 0 and a == 0 and clear and hit.size:
+        if abs(v) < STILL and abs(a) < STILL and clear and hit.size:
             path.segs, path.state, path.t = p0.segs, p0.state, p0.t
             return {"t": float(t[hit[0]]), "z": float(z)}
     return None

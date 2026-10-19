@@ -29,8 +29,8 @@ import numpy as np
 
 from .flight import drag_c
 from .machine import heave_cap
-from .oracle import (A_HOLD, A_PLAN, HOLD_STEP, LATENCY, MAX_TOUCHES, U_GRID, V_DOCK, WINDOW, Z_MIN, ease,
-                     path_until, starts, within)
+from .oracle import (A_HOLD, A_PLAN, HOLD_STEP, LATENCY, MAX_TOUCHES, STILL, U_GRID, V_DOCK, WINDOW, Z_MIN,
+                     ease, path_until, starts, within)
 from .stroke import LAG
 from .traj import G_MM, Path, quintics, ramp_time
 
@@ -211,7 +211,7 @@ def try_hold(path: Path, t, zb, rest: Path | None = None) -> dict | None:
         z, v, a = p0.state
         ts, (zs, _, _) = p0.span(path.t)
         hit = np.flatnonzero((zb <= z) & (t > p0.t))
-        if v == 0 and a == 0 and hit.size and bool((np.interp(ts, t, zb) > zs).all()):
+        if abs(v) < STILL and abs(a) < STILL and hit.size and bool((np.interp(ts, t, zb) > zs).all()):
             path.segs, path.state, path.t = p0.segs, p0.state, p0.t
             return {"t": float(t[hit[0]]), "z": float(z)}
     return None

@@ -1,8 +1,8 @@
 """The machine's catching limits from the model (rig.json, servo.json, motion_space.json).
 
-- Heave speed cap V(z): every crank at the host's motor-speed cap (host/machine.py
-  RPM_MAX, 2500 RPM: K8's limit-cycle onset scaled to the 24 V supply, less 5 %;
-  balance/servo.py rpm_cap) through the 16:1 gearbox, divided by the steepest leg's |dq/dz| (IK
+- Heave speed cap V(z): every crank at SPEED_SHARE of the host's motor-speed cap
+  (host/machine.py RPM_MAX, 2500 RPM, the F5 speed field: K8's limit-cycle onset
+  scaled to the 24 V supply, less 5 %; balance/servo.py rpm_cap) through the 16:1 gearbox, divided by the steepest leg's |dq/dz| (IK
   Jacobian, balance/kin.py), over motion_space.json's z extent (the R1
   floor at the center, z ≈ −20.3, is the planners' own Z_MIN).
 - Normal speed: the same cap for a translation along a tilted plate's normal.
@@ -23,7 +23,10 @@ from balance.kin import CrankIK
 from host.machine import RPM_MAX
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
-RPM = RPM_MAX  # motor RPM the planners stay under: the host's cap
+SPEED_SHARE = 0.8  # of the F5 speed field (the host's cap) a plan may use; the rest is the drives' catch-up
+# (planned at the field itself, the live drives sat at 100 % load through a dock, 4.65 mm behind, the plate
+# skewed 2 mm, 0.7°): host/plan.py keeps the same share of the torque ceiling
+RPM = SPEED_SHARE * RPM_MAX  # motor RPM the planners stay under
 Z_STEP = 2.5  # mm: heave table spacing
 AXES = ("x", "y", "z", "roll", "pitch", "yaw")  # motion_space.json extents, by index
 

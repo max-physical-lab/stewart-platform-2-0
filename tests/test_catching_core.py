@@ -146,7 +146,7 @@ def test_heave_cap_is_the_crank_rate_over_the_steepest_leg(rig_json):
     J = CrankIK(rig_json).jacobian(np.array([0, 0, z, 0, 0, 0.0]))
     assert heave_cap(z) == pytest.approx(crank_rate(RPM) / np.abs(J[:, 2]).max(), rel=1e-3)
     zg, v = heave_table()
-    assert 20 < zg[v.argmax()] < 50 and v.max() > 1250  # fastest mid-stroke, 1.33 m/s at 2500 RPM
+    assert 20 < zg[v.argmax()] < 50 and v.max() > 1000  # fastest mid-stroke, 1.06 m/s at 0.8 × 2500 RPM
     assert normal_cap(0.0) == pytest.approx(heave_cap(30.0), rel=1e-3) and normal_cap(30.0) < normal_cap(0.0)
 
 
