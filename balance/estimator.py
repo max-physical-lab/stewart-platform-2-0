@@ -122,17 +122,17 @@ class BallKF:
             K = P[:, 0] / (P[0, 0] + s.meas_mm ** 2)
             x = x + np.outer(xy - x[:, 0], K)
             P = P - np.outer(K, P[0, :])
-        # keep the corrected state as its own entry, then replay to now
+        # keep the corrected state as its own entry, then replay to now (balance/kfkernel.py replay: `_step` after
+        # `_step` into one array; the entries hold its rows)
         later = hist[i + 1:] if i is not None else hist
-        new = (hist[:i + 1] if i is not None else []) + [(t_meas, x.copy(), P.copy(), a)]
-        seq = [(t_meas, a)] + [(h[0], h[3]) for h in later]
-        ends = [h[0] for h in later] + [self.t]
-        for j, ((tj, aj), t_end) in enumerate(zip(seq, ends)):
-            if j:
-                new.append((tj, x.copy(), P.copy(), aj))
-            if t_end > tj:
-                x, P = self._step(x, P, aj, t_end - tj)
-        self.x, self.P, self.hist = x, P, deque(new)
+        ts, aa = [t_meas, *(h[0] for h in later)], [a, *(h[3] for h in later)]
+        m = len(ts)
+        X, PP = np.empty((m + 1, 2, 3)), np.empty((m + 1, 3, 3))
+        X[0], PP[0] = x, P
+        kfkernel.replay(np.array([*ts, self.t]), np.array(aa), s.accel ** 2, s.bias_walk ** 2, X, PP)
+        new = hist[:i + 1] if i is not None else []
+        new.extend(zip(ts, X[:m], PP[:m], aa))
+        self.x, self.P, self.hist = X[m], PP[m], deque(new)
 
     def state(self) -> dict:
         """Now: position, velocity (mm, mm/s; (2,)), bias (mm/s²), 1σ position."""
