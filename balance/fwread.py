@@ -135,7 +135,10 @@ def amin(DF):
 
 @numba.njit(inline="always")
 def bank_index(BI, i):
-    return BI[bus_of(BI, i), BANK]
+    k = bus_of(BI, i)
+    if k < 0:
+        raise RuntimeError("a drive on no bus of the firmware's")
+    return BI[k, BANK]
 
 
 # ---- the firmware's bus deliveries in the plant's kernel (balance/stepper.py) ----
@@ -191,8 +194,10 @@ def deliver(bf, bk, bi, bs, F, I, rxf, rxi, L, t, DF, DI, BI, KF, WR, TF, TI, TN
             if kind == REPLY:
                 kb = bus_of(BI, leg)
                 if not (KF[ON] and kb >= 0 and BI[kb, ELIG] and bf[b, h, 3] == POS):
+                    bs[b, NEXT] = bf[b, h, 0]  # (the frames before it delivered: the Python's from this one)
                     return False
             elif kind != F5 and kind != ASK:
+                bs[b, NEXT] = bf[b, h, 0]
                 return False
             bi[b, HEAD], bi[b, LEN] = (h + 1) % bf.shape[1], bi[b, LEN] - 1
             if kind == F5:

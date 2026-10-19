@@ -215,8 +215,15 @@ class G474(Boot, Reads, Power, Send):
         rest = rest0 if boot or math.isnan(amin) else min(rest0, amin + NO_REPLY)  # = _next_wake(send, amin)
         return math.inf, self.slot_s, (self.wake if self.wake < mine else rest, rest, amin, NO_REPLY,
                                        self.usb_t if self.state == "on" else math.nan, USB_FAULT,
-                                       (self.DF, self.DI, self.BI, self.PL, self.KF, self.WR, self.LG, *self.scratch,
-                                        *self.tickbank.arrays), rest0, float(boot))
+                                       self._slot_args(), rest0, float(boot))
+
+    def _slot_args(self) -> tuple:
+        """The slots' arrays for the kernel (made once; again when the frame log is replaced: fwkernel.py log)."""
+        sl = self.__dict__.get("_slotargs")
+        if sl is None or sl[6] is not self.LG:
+            sl = self._slotargs = (self.DF, self.DI, self.BI, self.PL, self.KF, self.WR, self.LG, *self.scratch,
+                                   *self.tickbank.arrays)
+        return sl
 
     def _amin(self) -> float:
         """The oldest request still unanswered (nan: none); in Python (a call per batch of steps)."""
