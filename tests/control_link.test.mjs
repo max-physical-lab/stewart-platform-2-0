@@ -19,13 +19,16 @@ globalThis.document = { hidden: true, addEventListener() {} };
 globalThis.requestAnimationFrame = () => 0;
 const { makeLink } = await import('../web/control/link.js');
 
-test('silence while the session runs drops the line and dials anew; paused, silence is expected', () => {
+test('silence while the session runs drops the line and dials anew; before the hello or paused, silence is expected', () => {
   mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
   try {
     const downs = [];
     makeLink({ onDown: (m) => downs.push(m), now: () => t });
     const a = sockets.at(-1);
     a.open();
+    t += 30000;
+    mock.timers.tick(30000); // the server builds the session before its hello: seconds, not a dead line
+    assert.equal(downs.length, 0);
     a.say({ type: 'hello' });
     for (let k = 0; k < 6; k++) { t += 500; mock.timers.tick(500); a.say({ type: 'frame', host: {}, sim: { paused: false } }); }
     assert.equal(downs.length, 0); // frames coming: alive

@@ -255,3 +255,6 @@
 | 277 | ![](277-stream-way-out-then-target.jpg) | 同一個靜止點切 Stream：脫困回 home（RT 0.27 下幾秒內走完，沒卡在 starting），途中送的目標（z −3、yaw 32.14）保留到進空間後串流過去，AT TARGET z −3.0、yaw 32.1 |
 | 278 | ![](278-plate-drag-slides-along-wall.jpg) | Phase 5：Stream 裡在 3D 視圖拖頂板（`web/control/drag.js`），指標的姿態 (318, −22) 腿到不了（Target 窗說 unreachable、留在最後可達處），仍串流給主機；主機沿牆滑（`space/project.py` `slide`），機器往 x 走到牆（AT THE LIMIT） |
 | 279 | ![](279-plate-drop-target-snaps-to-host.jpg) | 放開後等 `host.walking` 變 false、目標停穩，Target 窗接手主機走到的那一點（x 88.3、y −12.9）：拖過牆放開，目標落在機器停的地方，滑桿與機器一致 |
+| 280 | ![](280-watchdog-before-hello-loop.jpg) | 新的 `/ws` 看門狗（`web/control/link.js`，4 s 沒訊息就重撥）一開始在連線打開就計時：oscar 上伺服器建 session 要好幾秒才送 hello，頁面不斷 the host went away — reconnecting…，永遠連不上。改成收到 hello 才開始計時（建 session 與暫停時不算），`tests/control_link.test.mjs` 加 30 s 建置靜默 |
+| 281 | ![](281-stream-enters-at-first-point-in.jpg) | 冷機（躺在 R1 擋塊）Enable 後切 Stream：只走到運動空間內的第一點（z −48.5，從 home），AT TARGET，不再整條路回 home（stall 報告 #4：Stream 只需要在空間內） |
+| 282 | ![](282-drag-on-target-contract-adopted.jpg) | 合入 no-browser-ik（頁面不跑 IK）後，Stream 裡把頂板往 +x 拖到 (80.6, −18.8)：拖曳每個指標姿態都 `follow` 並自己串流，主機在這個低處沿牆走到 x 0.3（AT THE LIMIT），放開後 Target 窗接手主機停的那一點（x 0.3、y −0.2） |
