@@ -86,7 +86,9 @@ def test_the_old_lanes_count_while_held(tmp_path, lock, weight):
 
 
 def free(lock: Path) -> bool:
-    return subprocess.run(["lockf", "-k", "-s", "-t", "0", str(lock), "true"]).returncode == 0
+    """Not held: free on one of two probes 0.2 s apart (the guard's own probe holds it for a few ms)."""
+    probe = lambda: subprocess.run(["lockf", "-k", "-s", "-t", "0", str(lock), "true"]).returncode == 0  # noqa: E731
+    return probe() or (time.sleep(0.2) or probe())
 
 
 def wait_for(cond, timeout: float, what: str) -> None:
@@ -104,7 +106,9 @@ def test_the_guard_fills_the_old_lane_while_this_one_has_no_room(tmp_path):
     old.mkdir()
     job = lane(tmp_path, 8, 4, f"touch {tmp_path}/a; while [ ! -e {go} ]; do sleep 0.05; done")
     until(tmp_path / "a")
-    wait_for(lambda: not any(free(old / f"{o}.lock") for o in range(10)), 10, "the guard left an old slot free")
+    marks = tmp_path / "lane" / "guard"
+    wait_for(lambda: all((marks / str(o)).exists() for o in range(10)), 10, "the guard left an old slot free")
+    assert not any(free(old / f"{o}.lock") for o in range(10))
     assert lane(tmp_path, 8, 2, "true").wait(10) == 0
     go.touch()
     assert job.wait(10) == 0
@@ -119,7 +123,7 @@ def test_the_guard_leaves_the_old_lane_room_this_one_has(tmp_path):
     wait_for(lambda: not free(tmp_path / "lane" / "guard.lock"), 10, "no guard")
     end = time.monotonic() + 3
     while time.monotonic() < end:  # 16 spare: room for an old job beside it
-        assert free(old / "0.lock")
+        assert free(old / "0.lock") and not list((tmp_path / "lane" / "guard").iterdir())
         time.sleep(0.2)
     go.touch()
     assert job.wait(10) == 0
