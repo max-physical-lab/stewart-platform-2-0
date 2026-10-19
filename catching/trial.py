@@ -60,8 +60,8 @@ DURATION = 2.5  # s after it
 
 def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
         spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
-        level=(0.0, 0.0), duration: float = DURATION, catch: type = Catch, hold: float = 0.0) -> tuple[dict, dict]:
-    p, runner, catch, control = setup(ball, truth, camera, spec, flight, seed, level, catch)
+        level=(0.0, 0.0), duration: float = DURATION, catch: type[Catch] = Catch, hold: float = 0.0) -> tuple[dict, dict]:
+    p, runner, live, control = setup(ball, truth, camera, spec, flight, seed, level, catch)
     runner.advance(p.t + spec.rise + WARMUP)
     p.place_ball(case["xy"], case["height"], case.get("v", (0.0, 0.0, 0.0)))
     if hold > 0:  # held still where it starts (a hand, a holder), in the camera's view, then let go
@@ -71,7 +71,7 @@ def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: Camer
             p.release_ball(at, case.get("v", (0.0, 0.0, 0.0)))
     t0 = p.t
     p.take_load()
-    catch.stats["tick_s"].clear()  # from the release on
+    live.stats["tick_s"].clear()  # from the release on
     log = Log(p)
     xy, extra = [], []  # the ball's plate-frame xy; [the plate's tilt (deg), the ball's speed on it (mm/s)]
     sent = []  # (host t, crank angles sent) per host tick
@@ -83,10 +83,10 @@ def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: Camer
         b = p.ball_state() if p.placed else None
         xy.append(b["pos"][:2] if b is not None else np.full(2, np.nan))
         extra.append((float(np.hypot(*p.pose()[3:5])), float(np.linalg.norm(b["vel"])) if b is not None else np.nan))
-    m = {**metrics(log, np.array(xy), catch, p, t0, control.target), **limits(log, sent, p)}
+    m = {**metrics(log, np.array(xy), live, p, t0, control.target), **limits(log, sent, p)}
     m["lost"] = m["lost"] or bool(m["violated"])  # a catch past the drives' limits is not one
     return {**m, **quality(log, np.array(xy), np.array(extra), p, t0, control.target)}, {"log": log.array(), "xy": np.array(xy),
-                                                           "events": catch.events, "past": list(catch.past), "t0": t0}
+                                                           "events": live.events, "past": list(live.past), "t0": t0}
 
 
 def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
@@ -140,8 +140,10 @@ def quality(log: Log, xy: np.ndarray, extra: np.ndarray, p: Plant, t0: float, ta
     still = (gap < REST_GAP) & near & (v < REST_V)
     moving = np.flatnonzero(~still)
     rest = None if not still[-1] else float(t[moving[-1] + 1] - t0) if moving.size else 0.0
+    ball = p.ball
+    assert ball is not None
     return {"tilt_max": float(np.nanmax(extra[:, 0])), "rest": rest,
-            "impulse_max": float(p.ball.mass * (1 + p.ball.restitution) * v_rel.max() * 1e-3) if onset.size else None}
+            "impulse_max": float(ball.mass * (1 + ball.restitution) * v_rel.max() * 1e-3) if onset.size else None}
 
 
 def cap(p: Plant, ball: str) -> float:

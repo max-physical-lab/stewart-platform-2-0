@@ -104,7 +104,7 @@ def summary(trials: list[dict]) -> list[dict]:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--ball", nargs="+", default=["golf", "pingpong"], choices=sorted(BALLS))
     ap.add_argument("--h", type=float, nargs="+", default=H)
     ap.add_argument("--r", type=float, nargs="+", default=R)

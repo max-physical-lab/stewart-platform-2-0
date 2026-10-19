@@ -67,7 +67,7 @@ def table(heave: dict, j: int) -> dict:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("-j", type=count, default=None, help="processes (default: space/cores.py)")
     a = ap.parse_args()
     data = json.loads(ASSET.read_text())

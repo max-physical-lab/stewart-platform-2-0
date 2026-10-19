@@ -121,7 +121,6 @@ def slide(xs: Path, ys: Path, t_in: float, goal, t_end: float, z: Path) -> tuple
     if far > 1e-9:
         edge = float(reach(z.at(t_end), math.degrees(math.atan2(goal[1], goal[0]))))
         goal = np.asarray(goal, float) * min(1.0, edge / far)
-    best = None
     for share in (1.0, 0.75, 0.5, 0.25, 0.0):
         gx, gy = sx + share * (goal[0] - sx), sy + share * (goal[1] - sy)
         d = math.hypot(gx - sx, gy - sy) + math.hypot(x0.state[1], y0.state[1]) * 0.1
@@ -131,9 +130,7 @@ def slide(xs: Path, ys: Path, t_in: float, goal, t_end: float, z: Path) -> tuple
             if _ok(nx, ny, t_in, t_in + T, z):
                 return nx, ny, share
             T *= 1.15
-        if share == 0.0:
-            best = (x0.cruise(t_in + 1e-3), y0.cruise(t_in + 1e-3), 0.0)
-    return best
+    return x0.cruise(t_in + 1e-3), y0.cruise(t_in + 1e-3), 0.0  # share 0 did not fit either
 
 
 class InterceptCatch(Catch):
@@ -142,15 +139,16 @@ class InterceptCatch(Catch):
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
         self.home_xy = np.asarray(self.cam.center[:2], float)  # world x, y of the plate center at pose x, y 0
-        self.xs = self.ys = None
-        self.glide_xy = None  # (x path, y path) of the base home after the hand-off
-        self.slid = None  # (t in force, x path, y path) waiting for its heave plan
+        self.xs: Path | None = None
+        self.ys: Path | None = None
+        self.glide_xy: tuple[Path, Path] | None = None  # (x path, y path) of the base home after the hand-off
+        self.slid: tuple[float, Path, Path] | None = None  # (t in force, x path, y path) waiting for its heave plan
         self.recent: list = []  # (t, world point) of the last HELD_N sightings
         self.aimed = None  # world x, y of a held ball the plate went under
         self.share: list[float] = []  # each slide's share of the way to the predicted contact
 
     def _xy(self, t: float) -> tuple[float, float]:
-        if self.xs is None:
+        if self.xs is None or self.ys is None:
             return float(self.base[0]), float(self.base[1])
         return self.xs.at(t), self.ys.at(t)
 
@@ -176,13 +174,15 @@ class InterceptCatch(Catch):
         cut = now + s.plan_delay + s.lag
         heave = self.pending[1] if self.pending else self.path
         xs, ys = (self.slid[1], self.slid[2]) if self.slid else (self.xs, self.ys)
-        x0, y0 = (xs.at(cut), ys.at(cut)) if xs is not None else (float(self.base[0]), float(self.base[1]))
-        z0, est = heave.at(cut), self.flight.at(now) if self.flight.x is not None else {"ok": False}
+        x0, y0 = (xs.at(cut), ys.at(cut)) if xs is not None and ys is not None else (float(self.base[0]), float(self.base[1]))
+        assert heave is not None
+        z0 = heave.at(cut)
+        est: dict = self.flight.at(now) if self.flight.x is not None else {"ok": False}
         if not est["ok"]:
             return super()._plan(now)
         t, b, _ = flight(est["pos"][2] - self.r - self.z_off, est["vel"][2], self.ball, now)
         below = np.flatnonzero(b <= z0)
-        goal = contact_xy(est, t[below[0]] if below.size else t[-1]) - self.home_xy
+        goal = contact_xy(est, float(t[below[0]] if below.size else t[-1])) - self.home_xy
         az = math.degrees(math.atan2(goal[1], goal[0]))
         here = (math.hypot(x0, y0), math.degrees(math.atan2(y0, x0)))
         d = min(math.hypot(*goal), float(reach(z0, az)))
@@ -209,6 +209,7 @@ class InterceptCatch(Catch):
             self.xs = Path(float(self.base[0]), cut - 1e-3).cruise(cut)
             self.ys = Path(float(self.base[1]), cut - 1e-3).cruise(cut)
         xs, ys = (self.slid[1], self.slid[2]) if self.slid else (self.xs, self.ys)
+        assert xs is not None and ys is not None
         nx, ny, share = slide(xs, ys, cut, self.goal, first["t"] - GUARD, path)
         self.slid, self.share = (t_in, nx, ny), self.share + [share]
 
@@ -234,6 +235,7 @@ class InterceptCatch(Catch):
         if self.aimed is not None and np.hypot(*(self.aimed - xy)) < 2.0:
             return
         cut = now + self.spec.lag
+        assert self.path is not None
         z0, goal = self.path.at(cut), np.asarray(xy, float) - self.home_xy
         az = math.degrees(math.atan2(goal[1], goal[0]))
         d = min(math.hypot(*goal), float(reach(z0, az)))
@@ -241,6 +243,7 @@ class InterceptCatch(Catch):
             self.xs = Path(float(self.base[0]), cut - 1e-3).cruise(cut)
             self.ys = Path(float(self.base[1]), cut - 1e-3).cruise(cut)
         far = max(math.hypot(*goal), 1e-9)
+        assert self.xs is not None and self.ys is not None
         nx, ny, _ = slide(self.xs, self.ys, cut, goal * (d / far), cut + 1.0, Path(z0, cut).cruise(cut + 1.0))
         self.xs, self.ys, self.aimed = nx, ny, np.asarray(xy, float)
 
@@ -249,6 +252,7 @@ class InterceptCatch(Catch):
         (Catch's glide speed)."""
         x, y = self._xy(t)
         super()._hand_off(t, host, est)
+        assert self.glide is not None
         z, home = self.glide.segs[0].c[0], self.base
         far = max(abs(home[2] - z), math.hypot(home[0] - x, home[1] - y))
         t1 = t + max(1.875 * far / self.spec.glide, 0.05)
@@ -258,7 +262,8 @@ class InterceptCatch(Catch):
 
     def _glided(self, t: float) -> np.ndarray:
         base = super()._glided(t)
-        base[0], base[1] = self.glide_xy[0].at(t), self.glide_xy[1].at(t)
+        if self.glide_xy is not None:
+            base[0], base[1] = self.glide_xy[0].at(t), self.glide_xy[1].at(t)
         return base
 
     def _rearm(self, t: float, z: float) -> None:

@@ -138,7 +138,7 @@ class Catch:
 
     def _glided(self, t: float) -> np.ndarray:
         """The base (pose) on the glide home at t."""
-        return self._pose(self.glide.at(t))
+        return self._pose(self.glide.at(t))  # pyright: ignore[reportOptionalMemberAccess]  # handed: the hand-off set it
 
     def _pose(self, z: float) -> np.ndarray:
         pose = self.base.copy()

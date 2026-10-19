@@ -76,7 +76,7 @@ class SteerCatch(InterceptCatch):
 
     def _plan(self, now: float) -> None:
         before = self.pending
-        est0 = self.flight.at(now) if self.flight.x is not None else {"ok": False}
+        est0: dict = self.flight.at(now) if self.flight.x is not None else {"ok": False}
         if est0["ok"] and self.last and self.last[0] != (self.flight.resets, est0["bounces"]):
             _, v_l, n_cmd, v_rel = self.last  # the next flight is seen: what the steered contact did
             k = (1 + self.ball.restitution) * v_rel
@@ -99,7 +99,7 @@ class SteerCatch(InterceptCatch):
         e = self.ball.restitution
         T = max(2 * (u + e * v_rel) / 9810.0, 0.1)  # the bounce's flight
         xs, ys = (self.slid[1], self.slid[2]) if self.slid else (self.xs, self.ys)
-        plate = np.array([xs.at(tc), ys.at(tc)]) if xs is not None else self.base[:2].copy()
+        plate = np.array([xs.at(tc), ys.at(tc)]) if xs is not None and ys is not None else self.base[:2].copy()
         p_c = contact_xy(est0, tc) - self.home_xy  # pose x, y of the contact
         v_des = -p_c / T
         v_des *= min(1.0, V_DES / max(np.linalg.norm(v_des), 1e-9))
