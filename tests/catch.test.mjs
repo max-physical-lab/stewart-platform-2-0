@@ -10,28 +10,19 @@ import assert from 'node:assert/strict';
 import { arcPoints } from '../web/control/catch/aim.js';
 import { clampDisc, randomDrop } from '../web/control/catch/pitcher.js';
 import { catchStatus } from '../web/control/catch/status.js';
-import { makeTracker, onPlate, plateRotation } from '../web/control/catch/track.js';
+import { rotationOf } from '../web/kin/math.js';
+import { makeTracker, onPlate } from '../web/control/catch/track.js';
 import { stale } from '../web/control/catch/trail.js';
 import { BY, ENVELOPES, PRESETS, RANGE, command, fromLog, randomShot, toLog } from '../web/control/catch/throwspec.js';
 
 const DEG = Math.PI / 180;
 const C = [0, 0, 148.568], TOP = 43, R = 21.35;
 const close = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol, `${a} vs ${b}`);
-const mul = (A, B) => [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => A[3 * i] * B[j] + A[3 * i + 1] * B[3 + j] + A[3 * i + 2] * B[6 + j]));
-const rx = (a) => [1, 0, 0, 0, Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a)];
-const ry = (a) => [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)];
-const rz = (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1];
 // a plate-frame point (x, y, height above the top of the ball's bottom) in the world at `pose`
 const world = (pose, [x, y, h]) => {
-  const M = plateRotation(pose), l = [x, y, TOP + R + h];
+  const M = rotationOf(pose), l = [x, y, TOP + R + h];
   return [0, 1, 2].map((i) => C[i] + pose[i] + M[3 * i] * l[0] + M[3 * i + 1] * l[1] + M[3 * i + 2] * l[2]);
 };
-
-test('plateRotation is Rz(yaw)·Ry(pitch)·Rx(roll)', () => {
-  const [r, p, y] = [7, -11, 23];
-  const want = mul(rz(y * DEG), mul(ry(p * DEG), rx(r * DEG)));
-  plateRotation([0, 0, 0, r, p, y]).forEach((v, k) => close(v, want[k], 1e-12));
-});
 
 test('onPlate: at home, rolled by hand, and anywhere back to where it was put', () => {
   const home = onPlate([10, -20, C[2] + TOP + R + 5], [0, 0, 0, 0, 0, 0], C, TOP, R);

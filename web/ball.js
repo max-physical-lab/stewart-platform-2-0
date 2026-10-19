@@ -5,16 +5,9 @@
 // ball: a ring on the plate (plate frame mm, turned and moved with the
 // plate's pose about the platform center). Both are in the camera window's
 // shot (userData.inShot: eyecam.js). No input handling.
-import { DEG } from './kin/math.js';
+import { plateEuler, plateToWorld } from './kin/plate.js';
 
 const LOOK = { golf: ['#f4f2ec', '#c9c4b8'], pingpong: ['#ff9a3c', '#d9741c'] };
-
-// The world transform of a plate-frame point (mm) at pose [x, y, z, roll, pitch, yaw].
-function onPlate(THREE, center, pose, p) {
-  const e = new THREE.Euler(pose[3] * DEG, pose[4] * DEG, pose[5] * DEG, 'ZYX');
-  const v = new THREE.Vector3(...p).applyEuler(e); // Rz·Ry·Rx
-  return v.add(new THREE.Vector3(center[0] + pose[0], center[1] + pose[1], center[2] + pose[2]));
-}
 
 function bandTexture(THREE, [base, band]) {
   const c = document.createElement('canvas');
@@ -81,8 +74,8 @@ export function makeBall(v, rig, plateTop) {
       ring.visible = show;
       v.render();
       if (!show) return;
-      ring.position.copy(onPlate(THREE, center, pose, [est.pos[0], est.pos[1], plateTop + 0.3]));
-      ring.setRotationFromEuler(new THREE.Euler(pose[3] * DEG, pose[4] * DEG, pose[5] * DEG, 'ZYX'));
+      ring.position.copy(plateToWorld(THREE, center, pose, [est.pos[0], est.pos[1], plateTop + 0.3]));
+      ring.setRotationFromEuler(plateEuler(THREE, pose));
     },
     showEstimate: (on) => { showEst = on; ringWas = []; if (!on) ring.visible = false; },
     dispose() {

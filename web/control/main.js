@@ -83,7 +83,7 @@ function build(app, link, first) {
   inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus, onShow: () => pick?.sync() });
   const script = scriptCard(desk, link.send);
   const collision = desk.add({ id: 'collision', kind: 'card', title: 'Collision', sizes: ['m'], widths: { m: 268 },
-    body: [...inspect.collide.querySelector('.fold > div').childNodes] }); // inspect.js's card, on the desk
+    body: inspect.collide }); // inspect.js's card body, on the desk
   const catcher = makeCatch(app, { sim: link.sim, desk, feed });
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls }); // the world's loads
   const timeline = timelinePanel(desk, feed, app.crankLimits);
