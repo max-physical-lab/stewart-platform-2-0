@@ -8,11 +8,13 @@
 # behind a 47-min space run).
 #
 # Memory sets the slots, not cores: each process that loads the sim stack (a
-# pytest worker, mech.sim, host.perf) holds 2.1–2.6 GB, and 16 GB oscar went
-# 14 GB into swap (load 85) with ~8 of them. SP2_LANE_SLOTS, else (RAM − 5 GB
-# for the system and the sessions) / 2.5 GB, at least 1, at most the cores:
-# 4 on oscar. A long job takes at most N − 1 (npm run space: 3), so a
-# diagnostic still fits beside it.
+# pytest worker, mech.sim, host.perf) holds 2.1–2.6 GB and grows, and 16 GB oscar
+# went 14 GB into swap (load 85) with ~8 of them; with 4 slots plus the sessions
+# it ran out of memory and took the Claude app down. SP2_LANE_SLOTS, else
+# (RAM − 6 GB for the system and the sessions) / 3 GB, at least 1, at most the
+# cores: 3 on oscar. A long job takes at most N − 1 (npm run space: 2), so a
+# diagnostic still fits beside it. EVERY process that loads the sim stack goes
+# through the lane, single-file pytest included.
 #
 # A slot is a lock file, $SP2_LANE_DIR/<i>.lock, held by lockf(1) (flock) for
 # the job's life: a crash or a kill frees it. The old single lock
@@ -22,7 +24,7 @@
 # sh -c '…'. No order is kept among waiters: a wide job can wait while narrow
 # ones keep fitting beside the running ones.
 #
-#   sh tools/lane.sh 3 npm run space
+#   sh tools/lane.sh 2 npm run space
 #   sh tools/lane.sh 1 uv run python diag.py
 #   sh tools/lane.sh 2 sh -c 'npm run build && npm run servo'
 set -u
@@ -32,7 +34,7 @@ n=$1; shift
 [ $# -gt 0 ] || usage
 if [ -z "${SP2_LANE_SLOTS:-}" ]; then
   gb=$(($(sysctl -n hw.memsize) / 1073741824)) cores=$(sysctl -n hw.ncpu)
-  SP2_LANE_SLOTS=$(((gb - 5) * 2 / 5))  # 2.5 GB a slot
+  SP2_LANE_SLOTS=$(((gb - 6) / 3))  # 3 GB a slot
   [ "$SP2_LANE_SLOTS" -ge 1 ] || SP2_LANE_SLOTS=1
   [ "$SP2_LANE_SLOTS" -le "$cores" ] || SP2_LANE_SLOTS=$cores
 fi
