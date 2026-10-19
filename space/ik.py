@@ -12,13 +12,8 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from numba import njit as _njit
 
-
-def njit(**kw):
-    """Compiled once, cached; float division as numpy (inf/nan, as JS), not raising; without
-    the GIL (only these kernels: coal's queries hold it, so parallel walks take processes)."""
-    return _njit(cache=True, error_model="numpy", nogil=True, **kw)
+from .nbjit import njit  # noqa: F401 — the kernels' modules import it from here
 
 POS_TOL, ROT_TOL, G2_TOL = 1e-6, 1e-5, 1e-9  # mm, rad: closure (PK2 near a lock leaves ~3e-6 rad); PK2's g2 ≥ −G2_TOL
 

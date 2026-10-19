@@ -2,8 +2,9 @@
 conditions a leg's solve needs, as residuals that are ≥ 0 where it solves
 and smooth in the pose (necessary for a solve, not sufficient: the closure
 tolerances near a gimbal lock and the walk's step limits are not bounded) —
-the crank's reach h − |k| (mm: the upper joint's
-circle meets the crank's), then the discriminants of the lower pair (Rc, R1)
+the crank's reach (h² − k²)/2h (mm: the upper joint's
+circle meets the crank's; h − |k| to first order where it is 0, without
+the kink of |k| where k changes sign, which no series bounds), then the discriminants of the lower pair (Rc, R1)
 and of the gimbal (Rr, R2) subproblems (dimensionless, + the solver's
 tolerance). space/error.py bounds their fall over the error ball as any
 other quantity's (space/nbfall.py): a leg whose residual can reach 0
@@ -41,7 +42,7 @@ def leg(P, W, lower, upper, d0, rod, pivot, c, e1, e2, Rt, tt, prev, branch, out
     a, b = _dot(u, e1), _dot(u, e2)
     h = math.hypot(a, b)
     k = (_dot(u, u) + c * c - rod * rod) / (2 * c)
-    out[0] = h - abs(k)
+    out[0] = (h * h - k * k) / (2 * h) if h > 0 else -math.inf  # h − |k| where it is 0, smooth where k changes sign
     if not out[0] >= 0:
         return
     d = math.acos(k / h)

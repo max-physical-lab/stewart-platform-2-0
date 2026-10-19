@@ -162,19 +162,19 @@ def test_the_fall_holds_where_a_quantity_curves_between_the_axes():
     f = lambda w: w[..., 0] * w[..., 1] + w[..., 1] * w[..., 3]  # noqa: E731
     out = np.empty(1)
     assert np.abs(f(W[1:13])).max() == 0 and np.abs(f(S)).max() > 0.45
-    nbfall.falls(np.ascontiguousarray(f(W)[:, None]), np.zeros(1), out)
+    nbfall.falls(np.ascontiguousarray(f(W)[:, None]), np.zeros(1), nbfall.FORM, out)
     assert np.abs(f(S)).max() <= out[0]
     rng, tight = np.random.default_rng(1), []
     for _ in range(100):
         g, H = rng.normal(size=6), rng.normal(size=(6, 6))
         q = lambda w: w @ g + 0.5 * np.einsum("...i,ij,...j->...", w, H + H.T, w)  # noqa: E731
-        nbfall.falls(np.ascontiguousarray(q(W)[:, None]), np.zeros(1), out)
+        nbfall.falls(np.ascontiguousarray(q(W)[:, None]), np.zeros(1), nbfall.FORM, out)
         tight.append(np.abs(q(S)).max() / out[0])
     assert max(tight) <= 1 and min(tight) > 0.4  # Frobenius norms of the blocks: within ~2×
     x = q(W)[:, None]
     for r, more in ((0.3, True), (0.6, True), (1.0, None)):
         last = out[0]
-        nbfall.falls(np.ascontiguousarray(x), np.array([r]), out)
+        nbfall.falls(np.ascontiguousarray(x), np.array([r]), nbfall.FORM, out)
         assert out[0] == math.inf if more is None else out[0] > last
 
 
