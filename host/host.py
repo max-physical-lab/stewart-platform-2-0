@@ -36,6 +36,7 @@ import numpy as np
 from balance.estimator import HISTORY
 from balance.kin import ZERO, CrankIK, pose_rotation
 
+from .clocksync import ClockSync
 from .machine import Status
 
 BELIEFS = ("command", "encoders")
@@ -105,22 +106,25 @@ class Host:
         self.lost: str | None = None  # why the encoders' crank angles have no pose (FK); None: they have one
         self.folded: list[int] | None = None  # the legs on their other branch: a pose, but not one to drive from
         self.resynced = 0
+        self.sync = ClockSync()  # the G474's clock (its reads' stamps) → the host's
 
     def tick(self, t: float, status: Status) -> np.ndarray:
         """One host tick at time t: the crank angles to send."""
         z = np.zeros_like(status.q)
-        self.enc = (self.enc or Reading(status.t, status.q, z)).update(status)
+        self.sync.status(t, status)
+        self.enc = (self.enc or Reading(status.t, status.q, z)).update(status)  # (G474 time)
         self.reads.append((t, self.enc))
         self.t = t
         was, self.power = self.power, status.state
         if self.power != "on" or was != "on" or self.lost:  # not driving, just on, or lost: the truth, held
-            pose, why = self._solve(self.enc.at(t))
+            now = self.enc.at(self.sync.local(t))
+            pose, why = self._solve(now)
             if why:  # no pose to drive from: the cranks held where they were when it was lost
                 if self.lost is None or not np.isfinite(self.q).all():  # (lost while booting: none were known)
-                    self.q = self.enc.at(t)
+                    self.q = now
                 self.lost = why
                 return self._keep(t)
-            self.lost, self.q, self.setpoint = None, self.enc.at(t), pose
+            self.lost, self.q, self.setpoint = None, now, pose
             self.unreachable = self.blocked = False
             if self.power == "on":  # on again, or found again: hold there
                 self.mode = Hold(self.setpoint)
@@ -151,7 +155,7 @@ class Host:
         if self.belief_kind == "command":  # the tick at t itself is not in force yet
             return _last(self.ticks, t - 1e-12, ZERO)
         st = _last(self.reads, t + 1e-12, None)
-        return self.fk(None if st is None else st.at(t))  # lost: the last pose there was
+        return self.fk(None if st is None else st.at(self.sync.local(t)))  # lost: the last pose there was
 
     def belief(self, t: float) -> tuple[np.ndarray, np.ndarray]:
         """(R, plate origin mm) at time t: pose_at as the camera needs it."""
@@ -196,7 +200,7 @@ class Host:
 
     def measured(self) -> np.ndarray:
         """The pose the encoders say now (at the last tick)."""
-        return self.fk(None if self.enc is None else self.enc.at(self.t))
+        return self.fk(None if self.enc is None else self.enc.at(self.sync.local(self.t)))
 
 
 def _last(hist: deque, t: float, empty):

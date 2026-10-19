@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from balance.can import F5_TX, Bus, frame_time
-from balance.drive import BENCH_SERVE, RX_DEPTH, TICK, WRITE, Drive
+from balance.drive import BENCH_SERVE, REPLY_PROC, RX_DEPTH, TICK, WRITE, Drive
 from balance.servo import load
 
 P, _ = load()
@@ -53,7 +53,7 @@ def test_one_frame_per_tick_reads_included():
     d.request(0.0, served.append)
     d.request(0.0, served.append)
     _run(d, 0.0, 4e-3)
-    assert served == pytest.approx([0.5e-3, 0.5e-3 + TICK, 0.5e-3 + 2 * TICK])
+    assert served == pytest.approx([0.5e-3 + k * TICK + REPLY_PROC for k in range(3)])  # each served on a tick, its reply out after
     assert d.heard == 0.0  # 0x98 fed when they arrived
 
 
