@@ -28,7 +28,7 @@ def bearings(rig: dict, samples: list, limit: float, built: float) -> list:
             for i, leg in enumerate(rig["legs"]):
                 inner, outer = leg["drive"]["supports"]
                 A, a = np.asarray(leg["joints"][0]["dir"], float), outer["s"] - inner["s"]
-                extra = e - built  # the crank moved out from where it is built
+                extra = e - built  # noqa: B023 (per() runs within this iteration); the crank moved out from where it is built
                 O = np.asarray(leg["joints"][0]["point"], float) + (outer["s"] - extra) * A
                 for s in samples:
                     arm = s["arms"][i]

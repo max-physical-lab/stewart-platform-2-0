@@ -17,6 +17,7 @@ from space.scene import ASSETS, load_scene
 from space.kin import DEG
 from space.platform import Platform
 from space.space import Space, run, space_signature
+from tests.conftest import skip_stale
 
 
 class ToyP:
@@ -89,7 +90,7 @@ def machine():
     sp = Space(scene.rig, Collider(scene), Limits(file, scene.rig, scene.catalog), err=ERR)
     doc = json.loads((ASSETS / "motion_space.json").read_text())
     if doc["signature"] != space_signature(scene.rig, scene.catalog, file, CLEAR, ERR):
-        pytest.skip("motion_space.json is not this geometry's (npm run space)")
+        skip_stale("motion_space.json is not this geometry's (npm run space)")
     return sp, doc
 
 

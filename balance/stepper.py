@@ -95,7 +95,7 @@ def _deliver(bf, bk, bi, bs, F, I, rxf, rxi, L, t):
 @numba.njit(nogil=True, cache=True)
 def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tstep, grav, G, H, B, HB, PXG, PXB, hits, fb, push,
           wrench, X, T, E, F, I, rxf, rxi, qf, qi, P,
-          bf, bk, bi, bs, DF, DI, BI, PL, KF, WR, LG, alpha, load, passive, L, C, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr,
+          bf, bk, bi, bs, DF, DI, BI, PL, KF, WR, LG, SDF, SDI, SBS, alpha, load, passive, L, C, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr,
           gj, gv, jt, ja, qprev, dist, acc, gstate, due, turn, shift, Dg, stats):
     """Plant steps from C[S] (C[S] advanced past each): -> steps done; C[RESUME] ≥ 0 when a
     callback (C[CBID]) of that drive is due within step C[S] (the caller runs it, then calls again)."""
@@ -111,7 +111,7 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tste
                 C[FORCE] = 0
             elif not (s < C[S_STOP] and s + 1 < C[S_POST] and t < L[PRE] and t <= L[END] and t1 < L[POST]
                       and not L[READY] <= t1 + 1e-12 and t < L[WAKE]) \
-                    or not f5slots.ready(t, tstep, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs) \
+                    or not f5slots.ready(t, tstep, DF, DI, BI, PL, KF, WR, LG, SDF, SDI, SBS, bf, bk, bi, bs) \
                     or not _deliver(bf, bk, bi, bs, F, I, rxf, rxi, L, t):
                 break
             else:
@@ -209,11 +209,13 @@ class Stepper:
         self.L[[AMIN, USB_T]] = np.nan
         self.no_buses = (np.zeros((0, CB.CAP, 4)), np.zeros((0, CB.CAP, 3), np.int64), np.zeros((0, 2), np.int64),
                          np.zeros((0, 3)))
-        self._entry: dict = {}  # steps' compiled overload per (no buses, no slots): numba's dispatcher
-        # resolves 73 arguments' types each call (12 vs 8 µs a call, oscar loaded; the same code)
+        # steps' compiled overload for the arguments last checked (`_call`): numba's dispatcher resolves
+        # every argument's type on each call (12 vs 8 µs a call, oscar loaded; the same code)
+        self._entry = self._ids = self._held = None
         self.no_slots = (np.zeros((0, f5slots.LAST + 1)), np.zeros((0, f5slots.GAPS + 1), np.int64),
-                         np.zeros((0, f5slots.W_LEN + 1), np.int64), np.zeros(1), np.zeros(f5slots.ALL + 1),
-                         np.zeros((0, 1, 2)), np.zeros((0, 5)))  # KF[ON] 0: none
+                         np.zeros((0, f5slots.W_LEN + 1), np.int64), np.zeros(1), np.zeros(f5slots.TIM_K + 1),
+                         np.zeros((0, 1, 2)), np.zeros((0, 5)), np.zeros((0, f5slots.LAST + 1)),
+                         np.zeros((0, f5slots.GAPS + 1), np.int64), np.zeros((0, 3)))  # KF[ON] 0: none
 
     def _bind(self) -> None:
         """The kernel's handles on the plant's MjModel and MjData (addresses, views of their arrays):
@@ -227,7 +229,17 @@ class Stepper:
                       m.body_contype, timestep(m), m.opt.gravity)
 
     def __getstate__(self) -> dict:
-        return {**self.__dict__, "md": None, "views": None, "_gate": None, "_entry": {}}  # this process's: _bind
+        return {**self.__dict__, "md": None, "views": None, "_gate": None, "_entry": None, "_ids": None,
+                "_held": None}  # this process's: _bind, _call
+
+    def _call(self, args: tuple) -> None:
+        """steps(*args) through its compiled overload: their types (dtype, layout, read-only)
+        checked again whenever any argument is another object than at the last check, as numba's
+        dispatcher checks them on every call (held meanwhile: no id is reused while it is the key)."""
+        if (ids := tuple(map(id, args))) != self._ids:
+            self._entry = steps.compile(tuple(numba.typeof(a) for a in args))
+            self._ids, self._held = ids, args
+        self._entry(*args)
 
     def open(self) -> None:
         """Every pair back to its own margin: before Python collides the model itself (mj_forward)."""
@@ -256,10 +268,7 @@ class Stepper:
             args = (*self.md, *self.views, self.G, self.H, self.B, self.HB, *p._px, p.hits, self.fb, p.push, p.wrench,
                     x.X, x.T, x.E, b.F, b.I, b.rxf, b.rxi, b.qf, b.qi, b.P,
                     *buses, *slots, p.alpha, p.load, self.passive, L, C, *self._gate)
-            key = (buses is self.no_buses, slots is self.no_slots)
-            if (entry := self._entry.get(key)) is None:
-                entry = self._entry[key] = steps.compile(tuple(numba.typeof(a) for a in args))
-            entry(*args)
+            self._call(args)
             i = int(C[RESUME])
             if i < 0:
                 self.wake = float(L[WAKE]) if L[REWOKE] else None

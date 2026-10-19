@@ -11,6 +11,8 @@ from space.jsjson import stringify
 from tests import jsfixture
 from tests.conftest import _built
 
+JS_RPM = 1500  # the frozen JS's motor-speed cap (mech.json now: balance/servo.py RPM_MAX)
+
 pytestmark = pytest.mark.usefixtures("js_meshes")  # the JS's meshes and margin (its masses, its coverage)
 
 
@@ -32,7 +34,8 @@ def _walk(a, b, path=""):
 def both():
     _built("joint_limits.json", "npm run limits")
     js = jsfixture.load("mech", "meshes", "catalog", "rig", "servo", "materials", "joint_limits")
-    return json.loads(stringify(mech_json())), js
+    with jsfixture.frozen_servo():  # the servo the JS ran on
+        return json.loads(stringify(mech_json(rpm=JS_RPM))), js
 
 
 def test_mech_json_matches_js(both):

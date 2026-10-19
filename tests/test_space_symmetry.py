@@ -115,6 +115,7 @@ def machine(scene, limits):
     return Space(scene.rig, Collider(scene), limits, err=ERR)
 
 
+@pytest.mark.slow  # 15 s in the merge gate (test:changed 746f2d1, load ~10); the whole suite runs it
 def test_a_random_tree_stays_inside_the_crank_envelope(machine):
     """The envelope is a soft limit that must never be tighter than a feasible command: the
     searches' angles are lower bounds, so a tree from a seed the build did not use is the witness."""
@@ -126,6 +127,7 @@ def test_a_random_tree_stays_inside_the_crank_envelope(machine):
             assert crank[leg]["min"] < q < crank[leg]["max"], (k, leg, q, crank[leg])
 
 
+@pytest.mark.slow  # 36 s in the merge gate (test:changed 746f2d1, load ~10)
 def test_a_climb_gets_past_the_clamps_wall(machine):
     """−y from zero: pushed to y −43 the pose sits on a curved wall of legs 0 and 1's rod_yoke
     clamps (< 1.5 mm for y in −44…−98 at x = z = 0); the pocket beyond reaches −120.8."""
@@ -153,6 +155,7 @@ def test_reseed_climbs_an_objective_again_from_an_image_that_beats_it(scene):
     assert minus in out[2:]
 
 
+@pytest.mark.slow  # 43 s in the merge gate (test:changed 746f2d1, load ~10)
 def test_a_seed_whose_walk_ends_clean_is_climbed_on(machine):
     """tests/reseed.test.mjs's first case: a seed is climbed on from where its walk ends, not
     returned as it is (the −y seed ends at −20; the climb goes past the clamps' wall)."""

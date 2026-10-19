@@ -43,7 +43,7 @@ def recorded() -> dict:
 
 
 @pytest.mark.parametrize("case", range(len(CASES)))
-def test_rigid_model_matches_the_recorded_js(recorded, case):
+def test_rigid_model_matches_the_recorded_js(recorded, case, frozen_servo):  # the servo the JS ran on
     c = recorded[case]
     scene = load_scene(meshes="render")
     design = None if c["design"] is None else design_of(c["design"], scene.rig)[0]

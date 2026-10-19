@@ -6,13 +6,14 @@ import pytest
 from balance.ball import BALLS
 from catching import nbmeet
 from catching import plan as CP
-from catching.machine import heave_cap, heave_table
-from catching.oracle import A_HOLD, A_PLAN, U_GRID, WINDOW, Z_MIN, within
+from catching.machine import heave_cap, heave_table, z_range
+from catching.oracle import A_HOLD, A_PLAN, U_GRID, WINDOW, within
 from catching.traj import G_MM, Path, quintics
 
 
 def _meet_numpy(t_s, start, t, zb, vb, fracs=None, lead=0.0, ease_a=None):
-    """plan._meet before it was compiled (5bc8dfb), full rows."""
+    """plan._meet before it was compiled (5bc8dfb), full rows; with the z ceiling (A56) beside its floor."""
+    Z_MIN, Z_MAX = z_range()
     k = np.flatnonzero((t >= t_s + CP.T_MIN + lead - 1e-9) & (t <= t_s + CP.T_MAX + lead + 1e-9) & (vb <= 0))
     if not k.size:
         return k, None, None, None
@@ -35,7 +36,7 @@ def _meet_numpy(t_s, start, t, zb, vb, fracs=None, lead=0.0, ease_a=None):
     below = (zt - z >= np.where(v > 0, (v - vt) * CP.STRIKE_T, 0.0) - 1e-6).all(-1)
     peak = np.abs(acc).max(-1)
     ok = (below & (np.abs(v) <= heave_cap(z)).all(-1) & (peak <= A_PLAN) & (z.min(-1) >= Z_MIN)
-          & (z1 >= Z_MIN) & (np.abs(v1) <= heave_cap(z1)))
+          & (z.max(-1) <= Z_MAX) & (z1 >= Z_MIN) & (z1 <= Z_MAX) & (np.abs(v1) <= heave_cap(z1)))
     if dock and ease_a is not None:
         ok &= z1 - np.abs(v1) * (1.875 * np.abs(v1) / ease_a + 0.02) / 2 >= Z_MIN
     if not dock:
@@ -50,7 +51,7 @@ def _compiled(t_s, start, t, zb, vb, fracs=None, lead=0.0, ease_a=None, first=Fa
     dock = fracs is None
     return nbmeet.meet(float(t_s), *map(float, start), t, zb, vb, np.empty(0) if dock else np.asarray(fracs, float),
                        dock, float(lead), np.nan if ease_a is None else float(ease_a), CP._LIN,
-                       CP._LIN9 * lead, *heave_table(), CP.T_MIN, CP.T_MAX, A_PLAN, Z_MIN, CP.STRIKE_T, G_MM, first)
+                       CP._LIN9 * lead, *heave_table(), CP.T_MIN, CP.T_MAX, A_PLAN, *z_range(), CP.STRIKE_T, G_MM, first)
 
 
 def _flights(n, seed=0, slow=False):
@@ -134,14 +135,15 @@ def test_span_and_within_are_the_numpy_ones():
         t_ref, ref = _span_numpy(p, t0)
         assert t.tobytes() == t_ref.tobytes() and out.tobytes() == ref.tobytes()
         z, v, a = ref
-        want = bool((z >= Z_MIN).all() and (np.abs(v) <= 1.01 * heave_cap(z) + 1).all() and (np.abs(a) <= 1.01 * A_PLAN).all())
+        Z_MIN, Z_MAX = z_range()
+        want = bool((z >= Z_MIN).all() and (z <= Z_MAX).all() and (np.abs(v) <= 1.01 * heave_cap(z) + 1).all() and (np.abs(a) <= 1.01 * A_PLAN).all())
         assert within(p, t0) == want
         passed += want
     assert 10 < passed < 290  # both answers are exercised
 
 
 def test_path_reads_are_the_linear_scans():
-    for p, t0 in _paths(100, seed=5):
+    for p, _t0 in _paths(100, seed=5):
         for t in np.concatenate([np.linspace(p.segs[0].t0 - 0.1, p.t + 0.1, 50), [s.t1 for s in p.segs], [s.t0 for s in p.segs]]):
             for d in range(3):
                 seg = next((s for s in p.segs if t <= s.t1), None)
@@ -165,7 +167,7 @@ def test_scan_is_meet_at_the_first_start_with_an_ok_candidate():
             ts = t_s + 0.02 * np.arange(n)
             zs, vs, accs = (np.full(n, float(x)) for x in start)
             args = (t, zb, vb, fr, dock, lead, A_HOLD if dock else np.nan, CP._LIN, CP._LIN9 * lead, *heave_table(),
-                    CP.T_MIN, CP.T_MAX, A_PLAN, Z_MIN, CP.STRIKE_T, G_MM, not dock)
+                    CP.T_MIN, CP.T_MAX, A_PLAN, *z_range(), CP.STRIKE_T, G_MM, not dock)
             for j0 in (0, 2):
                 want = next(((j, r) for j in range(j0, n) for r in [nbmeet.meet(ts[j], zs[j], vs[j], accs[j], *args)]
                              if r[1].any()), None)

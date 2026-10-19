@@ -60,6 +60,10 @@ def lite(rpm, speeds=None, accs=None, track_rpm=None):
     return out
 
 
+def _slow_at(m):
+    return lambda s: T2.slow_at_microstep(s, m)
+
+
 def micro_tests(mode_rpm):
     # 細分相關測試改在 vfoc_3000_extra / *_micro block 以 tests2 真正設定 0x84 後執行
     return [("slow_ms16_10rpm", lambda s: T.sweep_slow(s, 16, 10))]
@@ -81,7 +85,7 @@ def blocks():
     b.append(("vfoc_3000_extra", dict(mode=5, ma=3000, vfoc=ORIG["vfoc"]),
               [("coast_current0", lambda s: T.coast_current(s, 3000)), ("frame_offset", lambda s: T.frame_offset(s)),
                ("microstep_units", lambda s: T2.microstep_units(s)), ("coast_probe", lambda s: T2.coast_probe(s))]))
-    slow_m = [(f"slow_ms{m}_10rpm", (lambda m: lambda s: T2.slow_at_microstep(s, m))(m)) for m in (16, 64, 128)]
+    slow_m = [(f"slow_ms{m}_10rpm", _slow_at(m)) for m in (16, 64, 128)]
     b.append(("open_1500_micro", dict(mode=3, ma=1500), [("microstep_units", lambda s: T2.microstep_units(s))] + slow_m))
     b.append(("vfoc_3000_micro", dict(mode=5, ma=3000, vfoc=ORIG["vfoc"]), slow_m))
     lows = [10, 20, 40, 70, 100, 150, 200, 300, 500]

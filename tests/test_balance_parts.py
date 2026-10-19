@@ -34,7 +34,7 @@ def mech():
 def test_servo_port_matches_js_step_by_step():
     cmds, load_ = SERVO_CMDS, SERVO_LOAD
     js = np.array(jsfixture.load("servo_trace", "servo", cmds=cmds, T=SERVO_T, load=load_))
-    p, _ = load()
+    p, _ = load(jsfixture.SERVO_FROZEN)  # the servo the JS ran on, not the refit
     sv, theta, omega, nxt, py = Servo(p), 0.0, 0.0, 0, []
     for k in range(len(js)):
         t = k * p["dt"]

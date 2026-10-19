@@ -182,30 +182,84 @@ def test_undisturb_takes_every_load_off_and_a_rebuilt_machine_drops_the_old(live
     assert d.plant is live.plant and not d.events and live.plant.ext.puck is None
 
 
-def test_a_response_waits_for_the_workers_answer_not_past_CHECK_WAIT():
-    """A check may answer later (a Future: the certify worker): done once settled and answered, or after CHECK_WAIT."""
+def _run_response(f, patch=None):
+    """A Response sampled by 1 ms until done, its check answered with the future `f`."""
+    from host.response import Response
+    r = Response(0.0, 0.01)
+    for k in range(1, 3000):
+        t = k * 1e-3
+        r.sample(t, [1.0, 0, 0, 0, 0, 0] if t < 0.02 else [0.0] * 6, 0.1, None, None, [1.0, 0, 0, 0, 0, 0], lambda q: f)
+        if patch is not None and r.checking:
+            patch(f)
+        if r.done:
+            break
+    return r, t
+
+
+def test_a_response_waits_for_the_workers_answer_and_unknown_is_not_survived(monkeypatch):
+    """A check answers later (a Future: the certify worker): done once settled and answered; one never answered
+    (wall time past CHECK_WAIT_S, or failed) leaves the space unknown and survived None, not True."""
     from concurrent.futures import Future
 
-    from host.response import CHECK_WAIT, Response
-    for answer, ok in ((False, False), (True, True), (None, None)):
-        r, f, dev = Response(0.0, 0.01), Future(), [0.0] * 6
-        for k in range(1, 6000):
-            t = k * 1e-3
-            r.sample(t, [1.0, 0, 0, 0, 0, 0] if t < 0.02 else dev, 0.1, None, None, [1.0, 0, 0, 0, 0, 0], lambda q: f)
-            if r.pending is None and r.checking and answer is not None and not f.done():
-                f.set_result(answer)  # the worker answers a sample after it was asked
-            if r.done:
-                break
-        assert r.done and r.space is ok and not r.checking
-        assert t < (CHECK_WAIT + 0.01 if answer is None else 0.6)  # answered: done once settled; not: after the wait
+    from host import response
+    for answer, ok in ((False, False), (True, True)):
+        r, t = _run_response(Future(), lambda f, a=answer: f.done() or f.set_result(a))
+        assert r.done and r.space is ok and not r.checking and t < 0.6  # done once settled
+        assert r.survived() is (True if ok else False) and r.metrics()["inSpace"] is ok
+    monkeypatch.setattr(response, "CHECK_WAIT_S", 0.0)  # never answered: late at the next sample
+    r, t = _run_response(Future())
+    assert r.done and r.space is None and r.survived() is None and r.metrics()["survived"] is None
+    f = Future()
+    f.set_exception(RuntimeError("the worker died"))
+    r, t = _run_response(f)
+    assert r.done and r.survived() is None
+    r, t = _run_response(Future(), lambda f: f.set_result(False) if not f.done() else None)  # out of the space is still out
+    assert r.survived() is False
 
 
-def test_the_worker_answers_the_space_checks_and_the_session_thread_runs_no_mesh_query(rig_json):
-    s = Live(rig_json, lambda m: None, powered=True, seed=3, background=True)
+def test_a_response_in_flight_snapshots_and_asks_again_when_restored():
+    """host/snapshot.py cloudpickles the session: a check's Future is not state (it cannot be pickled)."""
+    from concurrent.futures import Future
+
+    import cloudpickle
+
+    from host.response import Response
+    r = Response(0.0, 0.01)
+    r.sample(0.001, [1.0, 0, 0, 0, 0, 0], 0.1, None, None, [1.0, 0, 0, 0, 0, 0], lambda q: Future())
+    assert r.checking and r.pending is None
+    b = cloudpickle.loads(cloudpickle.dumps(r))
+    assert not b.checking and list(b.pending) == [1.0, 0, 0, 0, 0, 0] and b.last_check == -np.inf
+
+
+def test_the_worker_answers_the_space_checks_and_the_session_thread_runs_no_mesh_query(rig_json, tmp_path, stopping):
+    from host import snapshot
+    s = stopping(Live(rig_json, lambda m: None, powered=True, seed=3, background=True))
+    s.certifier.worker.call("inside", [0.0] * 6).result(timeout=300)  # the worker built: its answers are not late
     s.runner.advance(0.3)
     s._apply({"type": "sim", "action": "disturb", "kind": "tap", "size": 0.1})
     assert s.disturber.space is None  # the worker's: no Space of its own on the session thread
-    while not s.disturber.events[-1]["response"].done:
+    r = s.disturber.events[-1]["response"]
+    while not r.checking:  # a check in flight: the session still snapshots
+        s.runner.advance(s.plant.t + 0.005)
+        s._frame()
+    snapshot.save(s, tmp_path / "s.pkl")
+    while not r.done:
         s.runner.advance(s.plant.t + 0.05)
         s._frame()
-    assert s.disturber.events[-1]["response"].metrics()["inSpace"] is True
+    assert r.metrics()["inSpace"] is True and r.survived() is True
+
+
+def test_the_sampler_reads_the_plant_without_touching_it(live):
+    """host/readout.py: the same numbers as a synced plant, bit for bit, and no write into d.xmat/xpos (a read at
+    another step would change what the next step's plate-frame load rotates by: the trajectory)."""
+    from host.readout import Readout
+    p = live.plant
+    live.runner.advance(p.t + 0.05)
+    assert not p.synced  # a step leaves the body poses one step old
+    rd = Readout(p)
+    xmat, xpos = p.d.xmat.copy(), p.d.xpos.copy()
+    pose, ball = rd.read()
+    assert not p.synced and np.array_equal(p.d.xmat, xmat) and np.array_equal(p.d.xpos, xpos)
+    assert np.array_equal(pose, p.pose())  # the plant's own read (it syncs)
+    if p.placed:
+        assert np.array_equal(ball, p.ball_state()["pos"][:2])

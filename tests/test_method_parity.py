@@ -41,12 +41,12 @@ def test_the_python_search_decides_as_the_js(both, name):
 
 
 def test_a_study_keeps_its_hash_across_the_port():
-    """Each study spec the JS hashed (unchanged since: its bytes) hashes the same."""
+    """Each study spec the JS hashed hashes the same: the specs as the JS read them (tests/fixtures/js/specs/,
+    frozen with the hashes: design/studies/ moves on, and a changed spec must not retire the check)."""
     js = jsfixture.load("method_spec_hash", built=BUILT)
-    files = [f for f in sorted((ROOT / "design" / "studies").glob("*.json"))
-             if f.name in js and js[f.name]["spec"] == jsfixture._sha(f.read_bytes())]
-    if len(files) < 3:
-        pytest.skip(f"{len(js) - len(files)} of the {len(js)} study specs the JS hashed have changed")
+    files = sorted((jsfixture.FIXTURES / "specs").glob("*.json"))
+    assert [f.name for f in files] == sorted(js), "a frozen spec per hashed study"
+    assert all(js[f.name]["spec"] == jsfixture._sha(f.read_bytes()) for f in files), "the frozen specs are the hashed bytes"
     assert [load_spec(str(f), BUILT)[1] for f in files] == [js[f.name]["hash"] for f in files]
 
 

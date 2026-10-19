@@ -48,12 +48,19 @@ ROOT = Path(__file__).resolve().parent.parent
 SETTLE_MM = 5.0
 LANDED_MM = 0.5  # gap under the ball: still bouncing above it
 DWELL = 0.5  # s settled before the run ends
-# The drops the Monte Carlo draws (balance/montecarlo.py), and so verifies:
-# within r mm of the center, height mm above the plate, each sideways
-# velocity component within ±v/√2 mm/s. Aimed drops (host/world.py) are
-# bounded by the disc inside that square: |v| ≤ DROP_V.
+# The drops the Monte Carlo draws (balance/montecarlo.py, drop_case), and so
+# verifies: within r mm of the center, height mm above the plate, each
+# sideways velocity component within ±v/√2 mm/s (DROP_V: host/pitch.py's
+# `verified` label is this square).
 DROP = {"r": 60.0, "height": (10.0, 40.0), "v": 200.0}
-DROP_V = DROP["v"] / math.sqrt(2)  # mm/s
+DROP_V = DROP["v"] / math.sqrt(2)  # mm/s, per component
+
+
+def drop_case(rng: np.random.Generator, u: np.ndarray) -> dict:
+    """One of the drops the Monte Carlo verifies, toward unit u (2,) from the center: {xy, height, v} (plate mm,
+    mm, mm/s; unrounded: balance/montecarlo.py rounds its cases, the live session's dice (host/world.py) not)."""
+    return {"xy": u * DROP["r"] * np.sqrt(rng.uniform()), "height": float(rng.uniform(*DROP["height"])),
+            "v": rng.uniform(-1, 1, 2) * DROP["v"] / np.sqrt(2)}
 WARMUP = 0.3  # s at home before the ball
 DURATION = 3.0
 LAND = 0.3  # s after a drop before hops count
@@ -75,7 +82,7 @@ def lag(ball: str) -> float:
     with _LAG_LOCK:  # one fit per (ball, build), whoever asks
         tau = _LAG.get((ball, built))
         if tau is None:
-            tau = _LAG[ball, built] = fit_lag(lambda: Plant(ball))["tau"]
+            tau = _LAG[ball, built] = fit_lag(ball)["tau"]
             for k in [k for k in _LAG if k[1] != built]:
                 del _LAG[k]  # an older build's: never asked again
     return tau

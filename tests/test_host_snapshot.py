@@ -51,6 +51,25 @@ def test_a_restored_session_goes_on_bit_for_bit(rig_json, tmp_path):
     assert a.rng.random() == b.rng.random()  # and what comes next
 
 
+def test_a_session_whose_camera_has_cast_a_ray_is_kept_and_goes_on_bit_for_bit(rig_json, tmp_path):
+    """balance/visual.py is a spec until the camera's first ray and a compiled model after it (neither is the plate's
+    state, both pickle through Visual.__getstate__): saved before and after the first ray, restored, it goes on."""
+    path = tmp_path / "snap.pkl"
+    a = Live(rig_json, lambda m: None, powered=True, seed=6)
+    snapshot.save(a, path)  # no ray yet
+    a._set_mode("balance")
+    a.command({"type": "sim", "action": "drop"})
+    a._commands()
+    _on(a, 0.3)
+    assert a.plant.visual.m is not None  # a ray was cast
+    snapshot.save(a, path)
+    b = Live(rig_json, lambda m: None, ball="golf", powered=True, seed=7)
+    snapshot.restore(b, path)
+    for live in (a, b):
+        _on(live, 0.3)
+    assert np.array_equal(a.plant.d.qpos, b.plant.d.qpos)
+
+
 def test_another_builds_or_a_tampered_snapshot_boots_cold_and_goes(rig_json, tmp_path, monkeypatch):
     path = tmp_path / "snap.pkl"
     a = Live(rig_json, lambda m: None, powered=True, seed=1)

@@ -31,7 +31,7 @@ from pathlib import Path
 import numpy as np
 
 from design.coverage import directions, evaluate
-from design.fullmodel import MOTOR_RPM  # smooth-motion limit; loaded curve unknown (E4)
+from balance.servo import RPM_MAX  # the machine's motor-speed cap; loaded curve unknown (E4)
 from design.method.poses import reach_poses
 from design.variant import built_extension
 from space.collide import Collider
@@ -50,13 +50,13 @@ AXES = ["x", "y", "z", "roll", "pitch", "yaw"]
 RPM = 2 * math.pi / 60
 
 
-def capability(s: dict, N: float, mech, tau_motor: float) -> tuple[np.ndarray, np.ndarray]:
-    """(acceleration, speed) limits per task axis at sample s with ratio N."""
+def capability(s: dict, N: float, mech, tau_motor: float, rpm: float = RPM_MAX) -> tuple[np.ndarray, np.ndarray]:
+    """(acceleration, speed) limits per task axis at sample s with ratio N, the motors capped at rpm."""
     eta, gr = math.sqrt(mech.efficiency), mech.groups
     D = (eta ** 2 * N ** 2 * (mech.rotor_inertia + gr["motor"] + gr["belt1"])
          + eta * N * (gr["intermediate"] + gr["belt2"]))
     M = s["Mmech"] + D * np.eye(len(s["g"]))
-    tau_lim, w_lim = mech.efficiency * N * tau_motor, MOTOR_RPM * RPM / N
+    tau_lim, w_lim = mech.efficiency * N * tau_motor, rpm * RPM / N
     c, g = M @ s["Jq"], s["g"][:, None]  # column k: c for task axis k
     with np.errstate(divide="ignore"):
         acc = np.minimum((tau_lim - np.sign(c) * g) / np.abs(c), (tau_lim + np.sign(c) * g) / np.abs(c)).min(0)
@@ -98,8 +98,9 @@ def samples(rig: dict, dyn: Dynamics, P: Platform, poses) -> tuple[list, int]:
     return out, skipped
 
 
-def mech_json(scene=None) -> dict:
-    """mech.json's content (numbers as computed: write it with space/jsjson.py, not json.dumps)."""
+def mech_json(scene=None, rpm: float = RPM_MAX) -> dict:
+    """mech.json's content (numbers as computed: write it with space/jsjson.py, not json.dumps);
+    rpm: the motor-speed cap (the frozen JS's was 1500)."""
     masses = (scene or load_scene(meshes="render")).meshes  # the built twin's from the render meshes (main's traces)
     scene = scene or load_scene()
     rig = scene.rig
@@ -112,8 +113,8 @@ def mech_json(scene=None) -> dict:
     cov = evaluate(rig, Collider(scene), limits, directions())
     S, skipped = samples(rig, dyn, P, reach_poses(cov["rays"]))
     worst = lambda f: np.min([f(s) for s in S], 0).tolist()  # noqa: E731
-    at = lambda N: worst(lambda s: capability(s, N, mech, tau_motor)[0])  # noqa: E731
-    v_at = lambda N: worst(lambda s: capability(s, N, mech, tau_motor)[1])  # noqa: E731
+    at = lambda N: worst(lambda s: capability(s, N, mech, tau_motor, rpm)[0])  # noqa: E731
+    v_at = lambda N: worst(lambda s: capability(s, N, mech, tau_motor, rpm)[1])  # noqa: E731
     N0 = mech.ratio
     g_max = max(float(np.abs(s["g"]).max()) for s in S)
     zero = S[0]
@@ -125,7 +126,7 @@ def mech_json(scene=None) -> dict:
     limit = mech.efficiency * N0 * tau_motor
     cranks = [x for s in S for x in s["crank"]]
     return {
-        "assumptions": {"rotorInertia": mech.rotor_inertia, "efficiency": mech.efficiency, "motorRpm": MOTOR_RPM,
+        "assumptions": {"rotorInertia": mech.rotor_inertia, "efficiency": mech.efficiency, "motorRpm": rpm,
                         "tauMotor": tau_motor, "note": "tauMotor = J0·A_MAX = measured low-speed ceiling; above ~400 "
                         "RPM the drive gives P_ACC/ω (servo.json pacc), not modelled here"},
         "masses": {"platform": mech.platform.m, "legBodies": [b.m for b in mech.legs[0]]},

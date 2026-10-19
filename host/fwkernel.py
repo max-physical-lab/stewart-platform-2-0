@@ -24,12 +24,13 @@ from balance import f5slots as S
 from balance.servo import RPM, f5_slew
 
 from . import fwslots as SL
+from .fwbase import FwBase
 from .fwplay import HOLD, QUAD, STALE
 
 VIEWS = ("slot_t", "send_at", "reply_win", "slot_k", "skips", "gaps", "read_at", "asked")
 
 
-class Kernel:
+class Kernel(FwBase):
     def _init_kernel(self, wires: int, lag: float, period: float) -> None:
         n, nb = self.p.n, len(self.bus or ())
         self.DF = np.full((n, S.LAST + 1), math.inf)
@@ -42,13 +43,14 @@ class Kernel:
         self.bus_k = {leg: k for k, b in enumerate(self.bus or ()) for leg in b.legs}
         self.WR = np.zeros((nb, wires, 2))
         self.PL = np.zeros(S.T0 + 3 + 3 * n)
-        self.KF = KF = np.zeros(S.ALL + 1)
+        self.KF = KF = np.zeros(S.TIM_K + 1)
         # host/fwslots.py's constants as it reads them (its module's, now: a test may set them)
         KF[S.G], KF[S.PATTERN], KF[S.AIM], KF[S.LATE_GUARD] = self.g, self.pattern, SL.AIM, SL.LATE_GUARD
         KF[S.REPLY_GUARD], KF[S.F5_TX], KF[S.ASK_TX], KF[S.LAG] = SL.REPLY_GUARD, SL.F5_TX, SL.ASK_TX, lag
         KF[S.QUAD], KF[S.HOLD], KF[S.RATIO], KF[S.READ_GAPS] = QUAD, HOLD, self.N, self.read_gaps
         KF[S.STAGGER], KF[S.TIM_PERIOD], KF[S.STALE] = SL.STAGGER, period, STALE
         self.LG = np.zeros((0, 5))
+        self.scratch = (np.empty_like(self.DF), np.empty_like(self.DI), np.empty((nb, 3)))  # `ready`'s copies (bs: nb × 3)
         self._tstep = np.array([self.p.m.opt.timestep])  # the plant step (its sub-steps restore it)
         self._views()
 
@@ -72,6 +74,15 @@ class Kernel:
     @f5_t.setter
     def f5_t(self, t: float) -> None:
         self.KF[S.F5T] = t
+
+    @property
+    def tim_k(self) -> int:
+        """F5 timer ticks so far (the read slots count them)."""
+        return int(self.KF[S.TIM_K])
+
+    @tim_k.setter
+    def tim_k(self, k: int) -> None:
+        self.KF[S.TIM_K] = k
 
     @property
     def tim_next(self) -> float:
@@ -172,4 +183,4 @@ class Kernel:
         self._consts()
         w = self.p.bank.wires
         return S.send_bus(t, self._tstep, self.DF, self.DI, self.BI, self.PL, self.KF, self.WR, self.LG,
-                          w.f, w.k, w.i, w.s, k)
+                          *self.scratch, w.f, w.k, w.i, w.s, k)

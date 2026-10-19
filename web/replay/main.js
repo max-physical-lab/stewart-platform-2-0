@@ -33,7 +33,7 @@ async function main() {
   const runs = await json('./runs/index.json').catch(() => []);
   loading.remove();
   const ghost = makeGhost(app);
-  let ball = null, run = null;
+  let ball = null, run = /** @type {any} */ (null);
 
   // ---- readout (dark panel) ----
   const word = el('div', { class: 'big' }, '–'), say = el('div', { class: 'say' }, '');

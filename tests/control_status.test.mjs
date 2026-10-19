@@ -4,12 +4,12 @@ import test from 'node:test';
 import { progress, status } from '../web/control/status.js';
 
 const frame = (host = {}, sim = { rt: 1, behind: false, ball: null }) => ({
-  host: { mode: 'stream', pose: [0, 0, 0, 0, 0, 0], setpoint: [0, 0, 0, 0, 0, 0], unreachable: false, blocked: false,
+  host: { mode: 'stream', pose: [0, 0, 0, 0, 0, 0], setpoint: [0, 0, 0, 0, 0, 0], unreachable: false,
     move: null, script: null, est: null, ...host }, sim });
 
 test('a refused setpoint outranks everything', () => {
   assert.equal(status(frame({ unreachable: true, move: { progress: 0.5, T: 1 } }), { mode: 'move' }).tone, 'alarm');
-  assert.equal(status(frame({ blocked: true }), { mode: 'balance' }).text, 'holding');
+  assert.equal(status(frame({ unreachable: true }), { mode: 'balance' }).text, 'holding');
 });
 
 test('a machine still booting has no reads yet: booting, not a pose lost', () => {

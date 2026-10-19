@@ -14,7 +14,6 @@ from host import report
 from host.inspect import Refused
 from host.live import Live
 from host.place import Placer
-from host.record import record
 from host.server import make_app
 from space.kin import compose, pose_T
 from space.platform import Platform
@@ -119,8 +118,8 @@ def test_a_frame_carries_the_machines_joints_and_the_targets(rig_json):
         live.stop()
 
 
-def test_a_recorded_run_carries_the_joints_of_what_the_replay_draws():
-    rec = record("golf", "offset")
+def test_a_recorded_run_carries_the_joints_of_what_the_replay_draws(golf_offset_run):
+    rec = golf_offset_run  # host.record.record('golf', 'offset'): tests/conftest.py
     n = len(rec["t"])
     for k in ("joints", "setpoint_joints"):
         q = np.array(rec[k])

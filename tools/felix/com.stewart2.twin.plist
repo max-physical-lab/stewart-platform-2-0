@@ -3,7 +3,10 @@
 <!-- Stewart 2.0 數位分身的常駐主機（只在 felix 載入；tools/felix-deploy.sh 安裝與重啟）。
      服務 ~/deploy/sp2-live（main 的部署 worktree），只綁 felix 的 Tailscale 位址：
      http://100.118.39.104:8730/control.html。Interactive：不被當背景工作節流；felix 的批次工作
-     （felix-test/run/serve）以 nice 10 跑，讓使用者的即時機器先拿到 CPU（load 14–30 時全速實跑 1.44–1.59×）。 -->
+     （felix-test/run/serve）以 nice 10 跑，讓使用者的即時機器先拿到 CPU（load 14–30 時全速實跑 1.44–1.59×）。
+     SP2_ALLOW：felix 自己（loopback、綁定位址）之外能連進來的 tailnet 位址（host/access.py；docs/architecture.md〈主機的存取〉），
+     目前只有 oscar；要加裝置（手機）就加它的 Tailscale IP（空白或逗號分隔）。
+     ExitTimeOut 60 s：停機時伺服器關掉頁面的 socket、寫下快照（host/snapshot.py）才結束，不能在 launchd 預設的 20 s 被 SIGKILL。 -->
 <plist version="1.0">
 <dict>
   <key>Label</key>
@@ -25,7 +28,11 @@
   <dict>
     <key>PATH</key>
     <string>/Users/chenliangyu/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>SP2_ALLOW</key>
+    <string>100.79.106.79</string>
   </dict>
+  <key>ExitTimeOut</key>
+  <integer>60</integer>
   <key>RunAtLoad</key>
   <true/>
   <key>KeepAlive</key>

@@ -31,6 +31,8 @@ from pathlib import Path
 import numpy as np
 from build123d import export_step
 
+from source import provenance
+
 from . import bearings, gearbox
 from .catalog import build_catalog
 from .deflection import write_collision
@@ -40,7 +42,8 @@ from .extension import extend, hub_radius
 from .glb import write_glb
 from .hub import load as load_hub
 from .mjcf import check, export_meshes, to_xml
-from .model import DEFAULT_STEP, ROOT, load_model
+from .materials import PATH as MATERIALS
+from .model import ACCESSORIES, DEFAULT_STEP, ROOT, load_model
 from .plate import design_plate, load_design, pair_centers
 from .rig import build_rig
 from .step_parts import Part
@@ -168,6 +171,8 @@ def main(argv: list[str]) -> None:
             staged.unlink(missing_ok=True)
     (ASSETS / "inventory.json").unlink(missing_ok=True)  # superseded by catalog.json
     print(f"collision meshes: {coll['triangles']} triangles, {coll['zero']:.0%} slack-free, slack ≤ {coll['max']:.4f} mm")
+    inputs = [step, *ACCESSORIES.values(), PLATE_DESIGN, GEARBOX_STEP, CRANK_HUB_STEP, bearings.STEP, MATERIALS]
+    provenance.record("build", "twin.build", "npm run build", ["twin/build.py"], inputs)  # balance/plant.py checks it
     print(f"{len(parts)} solids -> {ASSETS}, {time.time() - t0:.1f}s")
 
 

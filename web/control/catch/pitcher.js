@@ -8,22 +8,13 @@
 // in the scene (aim.js) with the release speed, flight time and landing.
 // The pad is the plate from above: drag the ball for where it should land,
 // the hand on the rim for the side it comes from. A preset, or the die over
-// the chosen envelope, sets the whole throw. A throw beyond the drops
+// the chosen envelope, sets the whole throw (Balance's drops: the host rolls
+// one as its Monte Carlo draws them and drops it at once). A throw beyond the drops
 // Balance is verified for is labelled so (hello.sim.drop), never refused.
 // Small: the presets and the buttons; medium: the pad and the throw's
 // sliders; large: spin and the numbers.
 import { button, el, note, select } from '../ui.js';
 import { BY, ENVELOPES, PRESETS, RANGE, command, fromLog, randomShot, toLog } from './throwspec.js';
-
-// A drop drawn uniformly over the envelope {r_mm, height_mm: [lo, hi], v_max_mm_s} (rng() in [0, 1)).
-export function randomDrop(env, rng = Math.random) {
-  const { r_mm: R, height_mm: [lo, hi], v_max_mm_s: V } = env;
-  const disc = (rmax) => {
-    const a = 2 * Math.PI * rng(), r = rmax * Math.sqrt(rng());
-    return [r * Math.cos(a), r * Math.sin(a)];
-  };
-  return { xy: disc(R), height: lo + (hi - lo) * rng(), v: disc(V) };
-}
 
 // Keep (x, y) within R: the axis being moved gives way.
 export function clampDisc(xy, R, moved) {
@@ -59,7 +50,7 @@ function row(label, { lo, hi, log = true, zero = false, fix = 0, unit = '' }, on
 
 // sim(action, extra): a simulated-world action (link.js); plate: the plate's radius (mm);
 // onPreview(throw | null): the host's predicted throw to draw (aim.js); onThrow() when one is sent.
-export function pitcherCard(desk, sim, plate, { onPreview = () => {}, onThrow = () => {} } = {}) {
+export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThrow = (..._a) => {} } = {}) {
   const status = note(), mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   const kind = select('', [], '', (k) => { status.set(''); sim('kind', { kind: k }); ask(); });
   const remove = el('button', { class: 'x', title: 'take the ball away', onclick: () => { status.set(''); sim('remove'); } }, '×');
@@ -82,7 +73,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = () => {}, onThrow = 
     set({ ...PRESETS[k][1], azimuth: shot.azimuth, aim: shot.aim });
     preset.set('');
   });
-  const pool = select('', Object.entries(ENVELOPES), 'drops20', () => {});
+  const pool = select('', Object.entries(ENVELOPES), 'drops20', (..._a) => {});
   const die = Object.assign(button('🎲', () => roll()), { title: 'a random throw within the envelope' });
   const height = row('height', { lo: 10, hi: 20000, unit: 'mm' }, (x) => set({ ...shot, height: x }));
   const distance = row('distance', { lo: 100, hi: 20000, zero: true, unit: 'mm' }, (x) =>
@@ -130,9 +121,8 @@ export function pitcherCard(desk, sim, plate, { onPreview = () => {}, onThrow = 
   }
   function roll() {
     status.set('');
-    if (pool.get() === 'verified' && envelope) {
-      const d = randomDrop(envelope);
-      set({ ...shot, aim: d.xy.map(Math.round), height: Math.round(d.height), by: 'rest', distance: 0, spin: 0 });
+    if (pool.get() === 'verified' && envelope) { // the host rolls it, as Balance's Monte Carlo draws them (host/world.py)
+      sim('drop', { roll: 'verified' }); onThrow(); // and drops it: its sideways speed is no field of the card's throw
     } else set(randomShot(pool.get() === 'verified' ? 'drops1' : pool.get(), plate));
   }
   function go() { status.set(''); sim('throw', command(shot)); onThrow(); }

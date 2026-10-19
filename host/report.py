@@ -29,7 +29,10 @@ simulation has is kept apart, so the real machine drops it and nothing else:
   (power-cycled: cold), disturb {kind, ...fields} and undisturb {id?} (the
   world's pushes, taps, loads and shaking on the machine: host/disturb.py). A
   script's push acts on the plant, at simulated times fixed when the script starts.
-Each command comes from a page (`command(msg, page)`); what answers it goes
+Each command comes from a page (`command(msg, page)`): one page drives at a
+time, Stop, Release and Pause are every page's (host/lease.py), and a Stop
+or Release goes ahead of what waits, the driving before it dropped
+(host/inbox.py); what answers it goes
 to that page only ({to: page, ...}): refused {re: its type, action (a sim one's), message},
 planned {T, Tmin, binding} and ranges {pose, lo, hi (6 each: per axis the
 connected interval around pose on the fast wall, the other five fixed), why
@@ -63,7 +66,8 @@ frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.
   walked (`walking`: its corners not all handed on; a page waits for it), its estimate of the ball (plate frame mm,
   mm/s) and in Balance `cam` {t exposure, px | null}: the camera's last
   frame that reached it (null before the first), and `tiltMax` (deg: the
-  balancer's cap, per ball: hello's is the ball's at connect), and what a way out
+  balancer's cap, per ball: hello's is the ball's at connect; in Catch the one in force: during
+  the glide after a hand-off, host/catch.py tilt_cap), and what a way out
   being certified off the session thread is for (`certifying`: {move: target, mode: move} |
   {mode} | {script}, with the walk's `stage` and its `percent` once it reports
   one, null: none; host/certify.py); in Catch `catch` (host/catch.py state:
@@ -176,7 +180,7 @@ def hello(live) -> dict:
             "sim": {"balls": list(BALLS), "kind": live.ball, "plateTop": live.plant.plate_top, "k": live.k, "throw": live.throw,
                     "paused": live.gate.paused,
                     "kMax": live.max_k,
-                    "drop": ENVELOPE, "landed_mm": LANDED_MM, "dwell": DWELL, "disturb": disturb.hello()}}
+                    "drop": ENVELOPE, "landed_mm": LANDED_MM, "dwell": DWELL, "disturb": disturb.hello(live.rate)}}
 
 
 def frame(live) -> dict:
@@ -198,7 +202,7 @@ def frame(live) -> dict:
                                                   "clearable": st.clearable}, "pose": h.measured().tolist(),
            "setpoint": h.setpoint.tolist(), "qTarget": _known(h.q),
            "q": None if enc is None else _known(enc.q), "qd": None if enc is None else _known(enc.qd),
-           "unreachable": h.unreachable, "blocked": h.blocked, "lost": h.lost, "folded": h.folded,
+           "unreachable": h.unreachable, "lost": h.lost, "folded": h.folded,
            "move": motion.progress() if mode is motion else None,
            "target": (live.held if live.held is not None  # a stream's target waiting for its way in: where it goes
                       else motion.target() if mode is motion else h.setpoint).tolist(),
@@ -212,7 +216,7 @@ def frame(live) -> dict:
     if isinstance(mode, (Balance, Catch)):
         f = mode.seen
         out["cam"] = None if f is None else {"t": f.t, "px": None if f.px is None else f.px.tolist()}
-        out["tiltMax"] = live.spec.tilt_max
+        out["tiltMax"] = mode.tilt_cap(live.spec.tilt_max) if isinstance(mode, Catch) else live.spec.tilt_max
     load = live.runner.machine.take_load()
     return {"type": "frame", "w": time.perf_counter(), "host": out,  # w: sent at (s, the host's clock: web/control/playout.js)
             "sim": {"t": p.t, "world": (world := p.pose()).tolist(), "joints": joints.rounded(p.d.qpos[drawn(p).adr]),

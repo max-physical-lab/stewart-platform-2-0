@@ -27,11 +27,10 @@ from balance.kernel import pack
 from balance.servo import at_j0, load
 from host.dynamics import Dynamics
 from host.host import Host
-from host.machine import SimMachine, machine_clocks
+from host.machine import machine_clocks, wired
 from host.plan import RPM_MAX, plan_move
 from host.runner import Runner
 from host.scripts import ScriptRun
-from host.usb import Link
 from host import world
 
 BALL = "golf"  # the session's (host/live.py): parked, out of the world
@@ -40,7 +39,9 @@ BALL = "golf"  # the session's (host/live.py): parked, out of the world
 class RecordedPlant(Plant):
     """The plant, its motor torques J0·α read at every step: per leg the envelope and the
     peak load since `take_envelope`, and from `stats_from` (s) on the peak |τ_m|, the peak
-    load (|α_cmd|/ceiling(ω), 1 = saturated) and the RMS of dτ_m/dt."""
+    load (|α_cmd|/ceiling(ω), 1 = saturated) and the RMS of dτ_m/dt. It reads them in `step`,
+    so the runner steps it one step at a time (no runs: host/runner.py advance)."""
+    batches = False
 
     def __init__(self, *args, j0: float | None = None, **kw):
         super().__init__(*args, **kw)
@@ -97,9 +98,8 @@ class Run:
                  acc: int = 0, j0: float | None = None, planner: Dynamics | None = None):
         clocks, tim = self.clocks, self.tim = machine_clocks(rng)
         p = self.plant = RecordedPlant(BALL, clocks=clocks, abs0=abs0, j0=j0)
-        machine = SimMachine(p, speed=speed, acc=acc, tim=tim)
+        machine, link = wired(p, tim, rng, speed=speed, acc=acc)
         self.host = Host(p.rig, rate)
-        link = Link(np.random.default_rng(rng.integers(2**63)), (tim[0], p.t + tim[1]), machine.status())
         self.runner = Runner(self.host, machine, link=link)
         home = plan_move(planner or Dynamics(rig), rate, self.host.setpoint, p.home, 0.5)
         self.script = self.host.mode = ScriptRun(name, home, self.runner.next)

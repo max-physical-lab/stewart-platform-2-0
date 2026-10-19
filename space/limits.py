@@ -24,6 +24,7 @@ import struct
 
 import numpy as np
 
+from source import provenance
 from source.jitcache import fresh
 
 from . import collide
@@ -36,6 +37,10 @@ from .scene import mesh_key
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 STEP, TOL = 2.0, 0.05  # deg: coarse march, then bisection to TOL
+
+
+def terms() -> dict:  # what a sweep reads beyond the geometry its signatures hash (source/provenance.py)
+    return {"zone": dict(collide.ZONE), "slack": collide.SLACK, "clear": collide.CLEAR, "step": STEP, "tol": TOL}
 
 
 def fnv(s: str) -> str:
@@ -202,6 +207,7 @@ class Limits:
     pairs stay on the meshes), and only at the margin they were swept with."""
 
     def __init__(self, data: dict, rig: dict, catalog: dict | None = None):
+        provenance.check("joint_limits.json", terms=terms())  # swept under other terms: refused
         if data["signature"] != leg_signature(rig):
             raise ValueError("joint_limits.json was swept for different leg geometry: run `npm run space` "
                              "(it sweeps the limits first)")

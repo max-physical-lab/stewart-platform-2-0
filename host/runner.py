@@ -54,6 +54,10 @@ class Runner:
             self.events.pop(0)[1](p)
         link = self.link
         if p.t >= self.next - 1e-12:
+            if self.on_tick:  # a Python entry the tick makes anyway, before it (the setpoint it reads is the last tick's)
+                keep = [fn for fn in self.on_tick if fn(p) is not False]
+                if len(keep) != len(self.on_tick):
+                    self.on_tick = keep
             if link is None:
                 self.next += 1 / self.host.rate
                 m.send(self.host.tick(p.t, m.status()), p.t)
@@ -62,10 +66,6 @@ class Runner:
                 self.next = link.tick(self.scheduled, p.t)
                 link.down.put(p.t, (self.host.tick(p.t, link.read(p.t)), p.t))
                 link.wake = min(link.wake, link.down.next)
-            if self.on_tick:  # a Python entry the tick makes anyway: nothing extra wakes the plant's own loop
-                keep = [fn for fn in self.on_tick if fn(p) is not False]
-                if len(keep) != len(self.on_tick):
-                    self.on_tick = keep
         if link is not None and p.t >= link.wake:
             link.pump(p.t, m)
         m.pre_step()
@@ -80,7 +80,7 @@ class Runner:
     def advance(self, t_end: float) -> None:
         """Step until the clock passes t_end (s)."""
         end = t_end + 1e-12
-        if not self.machine.plant.fast:
+        if not self.machine.plant.batches:
             while self.t <= end:
                 self.step()
             return

@@ -172,7 +172,7 @@ def test_the_fall_holds_where_a_quantity_curves_between_the_axes():
     rng, tight = np.random.default_rng(1), []
     for _ in range(100):
         g, H = rng.normal(size=6), rng.normal(size=(6, 6))
-        q = lambda w: w @ g + 0.5 * np.einsum("...i,ij,...j->...", w, H + H.T, w)  # noqa: E731
+        q = lambda w, g=g, H=H: w @ g + 0.5 * np.einsum("...i,ij,...j->...", w, H + H.T, w)  # noqa: E731
         nbfall.falls(np.ascontiguousarray(q(W)[:, None]), np.zeros(1), nbfall.FORM, out)
         tight.append(np.abs(q(S)).max() / out[0])
     assert max(tight) <= 1 and min(tight) > 0.4  # Frobenius norms of the blocks: within ~2×

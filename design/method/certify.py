@@ -146,7 +146,7 @@ class Certifier(Bounds):
             size = -(-2 * self.step // len(now))
 
             async def one(p):
-                r = await self.step_point(p.id, thr, size)
+                r = await self.step_point(p.id, thr, size)  # noqa: B023 (gathered within this iteration)
                 if r == "certified":
                     self._best = max(self._best, p.Q)
                     self.log({"ev": "certified", "id": p.id, "k": p.k, "Q": p.Q, "J": p.result["J"],
