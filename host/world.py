@@ -17,8 +17,8 @@ PLAIN = (40.0, 30.0, 120.0)  # an unaimed drop: within mm of the center, mm high
 FLICK = 400.0  # mm/s sideways
 PUSH, PUSH_S = 0.6, 0.5  # m/s² of rolling (600 mm/s²) for 0.5 s, horizontal, fixed in the world
 INSIDE_MM = 1.0  # a release this deep in a part (or the plate) is refused: no hand puts a ball there
-TABLE_M = 0.025  # m: a ball whose bottom is this close to the table has left the machine (it bounces there: a
-# band, not a touch, so the session's chunks of a few ms see it; nothing of the machine holds a ball this low)
+TABLE_M = 0.005  # m: a ball whose bottom came this close to the table has left the machine (nothing of the machine
+# holds a ball this low; its lowest since the last look, balance/hit.py hits[2]: a bounce between chunks is seen)
 
 
 def _let_go(plant, rel: pitch.Release) -> None:
@@ -89,8 +89,12 @@ def script_push(runner, run, running) -> None:
 
 
 def fell(plant) -> bool:
-    """A ball that reached the table has left the machine: taken out of the world (parked), True then."""
-    if plant.placed and plant.ball_state()["world"][2] * pitch.MM < plant.table + plant.ball.radius + TABLE_M:
+    """A ball that reached the table since the last look has left the machine: taken out of the world
+    (parked), True then."""
+    if not plant.placed:
+        return False
+    low, plant.hits[2] = plant.hits[2], np.inf
+    if low < plant.table + plant.ball.radius + TABLE_M:
         plant.park_ball()
         return True
     return False

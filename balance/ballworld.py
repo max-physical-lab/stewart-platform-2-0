@@ -13,7 +13,8 @@ import mujoco
 import numpy as np
 
 from . import hit
-from .ball import CONTACT_W, PARTS, damping_ratio, park, unpark
+from .ball import CONTACT_W, damping_ratio, park, unpark
+from .hit import PARTS
 
 MM = 1e-3
 
@@ -56,27 +57,50 @@ class BallWorld:
     """Plant's ball methods (it has m, d, ball, plate_top, plate_frame, _forward)."""
 
     def _ball_world(self) -> None:
-        """After compile (`table` placed): the ball's contact state `hits`
-        [its spring ω, touched last step] and its constants for balance/hit.py (`_ball_b`)."""
-        self.hits = np.array([CONTACT_W, 0.0])
-        self._ball_b = np.zeros(12), np.zeros(2, np.int64)
+        """After compile (`table` placed): the ball's contact state `hits` (balance/hit.py: its spring
+        ω, touched last step, its lowest z since host/world.py fell read it), its constants for
+        balance/hit.py (`_ball_b`) and the parts it alone can hit (`_parts`: off while it is parked)."""
+        self.hits = np.array([CONTACT_W, 0.0, np.inf, 1.0])  # compiled with the parts in (add_world)
+        self._ball_b = np.zeros(15), np.zeros(6, np.int64)
+        m = self.m
+        px = np.flatnonzero(m.geom_contype & PARTS)  # the proxies and the table (add_world)
+        bodies = np.unique(m.geom_bodyid[px])
+        other = m.geom_contype.copy()
+        other[px] = 0
+        rest = [int(np.bitwise_or.reduce(other[m.geom_bodyid == b])) for b in bodies]  # each body's other geoms'
+        self._px = px.astype(np.int64), np.array([[b, r | PARTS, r] for b, r in zip(bodies, rest)], np.int64).reshape(-1, 3)
         if not self.ball:
             return
-        b, g = self.ball, self.m.geom("ball").id
-        box = hit.bound(self.m, g, b.radius, self.table)
-        self._ball_b = (np.array([self._drag.k, self._drag.km, b.mass, self.m.opt.gravity[2], CONTACT_W,
-                                  damping_ratio(b.restitution), b.tau, b.tau_v, *box]),
-                        np.array([self.m.joint("ball").qposadr[0], g], np.int64))
+        b, g, plate = self.ball, m.geom("ball").id, m.body("plate").id
+        box = hit.bound(m, g, b.radius, self.table)
+        rp = float(m.geom("plate").size[0])  # the plate's cylinder (twin/mjcf.py), centered on its body
+        self._ball_b = (np.array([self._drag.k, self._drag.km, b.mass, m.opt.gravity[2], CONTACT_W,
+                                  damping_ratio(b.restitution), b.tau, b.tau_v, *box, rp + b.radius,
+                                  self.plate_top * MM, rp - b.radius]),
+                        np.array([m.joint("ball").dofadr[0], m.joint("ball").qposadr[0], g, m.body("ball").id, plate,
+                                  m.jnt_dofadr[m.body_jntadr[plate]]], np.int64))
+        self._parts(False)  # it starts parked
+
+    def _parts(self, on: bool) -> None:
+        """The parts only the ball can hit in the world or out of it (balance/hit.py parts: the kernel
+        keeps them in only where the ball can reach them; a parked ball's are out)."""
+        hit.parts(self.hits, on, self.m.geom_contype, self.m.body_contype, *self._px)
 
     def ball_consts(self) -> tuple[np.ndarray, np.ndarray]:
         return self._ball_b
+
+    def _unpark(self) -> None:
+        """The ball in play (balance/ball.py unpark), the parts with it; a new approach (its spring
+        from its speed), its lowest z anew."""
+        unpark(self.m, self.ball)
+        self._parts(True)
+        self.hits[1], self.hits[2] = 0.0, np.inf
 
     def place_ball(self, xy_mm=(0.0, 0.0), height_mm: float = 0.0, v_mm_s=(0.0, 0.0, 0.0)) -> None:
         """Put the ball at (x, y) on the plate top (plate frame), `height_mm`
         above touching it, moving at v (world, mm/s), not spinning. Until
         then it is parked: no contact, no weight (balance/ball.py)."""
-        unpark(self.m, self.ball)
-        self.hits[1] = 0.0  # a new approach: its spring from its speed
+        self._unpark()
         R, x = self.plate_frame()
         local = np.array([*xy_mm, self.plate_top + self.ball.radius / MM + height_mm]) * MM
         j = self.m.joint("ball")
@@ -87,8 +111,7 @@ class BallWorld:
     def release_ball(self, p_mm, v_mm_s, spin=(0.0, 0.0, 0.0)) -> None:
         """Let the ball go anywhere: its center at p (world mm), moving at v (mm/s), spinning at
         `spin` (rad/s, world: the ball's frame is the world's at release, so its free joint's)."""
-        unpark(self.m, self.ball)
-        self.hits[1] = 0.0
+        self._unpark()
         j = self.m.joint("ball")
         self.d.qpos[j.qposadr[0]:j.qposadr[0] + 7] = [*(np.asarray(p_mm, float) * MM), 1, 0, 0, 0]
         self.d.qvel[j.dofadr[0]:j.dofadr[0] + 6] = [*(np.asarray(v_mm_s, float) * MM), *np.asarray(spin, float)]
@@ -107,6 +130,7 @@ class BallWorld:
     def park_ball(self) -> None:
         """Take the ball out of the world again (balance/ball.py park)."""
         park(self.m, self.d, self.ball)
+        self._parts(False)
         self._forward()
 
     @property

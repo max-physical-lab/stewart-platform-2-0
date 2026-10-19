@@ -41,7 +41,7 @@ import numpy as np
 
 from .ball import BALLS, Ball, Drag, add_ball
 from .ballworld import BallWorld, add_world, place_table
-from .hit import latch, near, subs, touched
+from . import hit
 from .control import pivot
 from .kin import pose_of
 from .params import DETENT, DETENTS, FRICTION, OMEGA_C, drive
@@ -100,6 +100,7 @@ class Plant(BallWorld):
         self.d, self.n = mujoco.MjData(self.m), self.m.nu
         self._dt, self._plate = self.m.opt.timestep, self.m.body("plate").id
         self._drag = Drag(self.m, self.ball) if self.ball else None
+        self._fb = np.zeros(9)  # step_py's balance/hit.py scratch (the kernel's: Stepper.fb)
         self.a_adr = np.array([self.m.jnt_qposadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
         self.a_dof = np.array([self.m.jnt_dofadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
         self.q0 = self.d.qpos[self.a_adr].copy()  # crank angles at pose 0 (= web/kin q[0] = 0)
@@ -199,39 +200,46 @@ class Plant(BallWorld):
         d.ctrl[:] = self.j0 * self.alpha
         k, dg = 1, self._drag  # balance/hit.py, as the kernel: the contact spring, sub-steps, the air
         if dg:
-            B, HB = self._ball_b
-            latch(self.hits, d.qvel, dg.dof, self.m.geom_solref, HB[1], *B[4:8])
-            if near(d.qpos, d.qvel, dg.dof, dg.adr, self._dt, B[8:]):
-                k = subs(self.hits[0], self._dt)
-            vb, f = d.qvel[dg.dof:dg.dof + 3].copy(), dg(d, self.push).copy()
+            B, HB, fb = *self._ball_b, self._fb
+            k = hit.before(self.hits, d.qpos, d.qvel, d.xpos, d.xmat, self.m.geom_solref, self.m.geom_contype,
+                           self.m.body_contype, B, HB, *self._px, self._dt, self.push, fb)
+            d.xfrc_applied[dg.body, :3] = fb[:3]
         d.qfrc_applied[:] = 0
         if self.wrench.any():
             mujoco.mj_applyFT(self.m, d, self.wrench[:3], self.wrench[3:], d.xpos[self._plate], self._plate,
                               d.qfrc_applied)
         if passive is not None:
             d.qfrc_applied[self.a_dof] += passive * N / self.drive["efficiency"]
-        if k > 1:
-            self.m.opt.timestep = self._dt / k
-        for j in range(k):
-            if j:
-                dg(d, self.push)
-            mujoco.mj_step(self.m, d)
-        if k > 1:
+        self.m.opt.timestep = self._dt / k
+        try:
+            for j in range(k):
+                if j:
+                    hit.sub_air(self.hits, d.qpos, d.qvel, B, HB, self.push, fb[6:])
+                    d.xfrc_applied[dg.body, :3] = fb[6:]
+                mujoco.mj_step(self.m, d)
+        finally:
             self.m.opt.timestep = self._dt
         if dg:
-            self.hits[1] = 1.0 if touched(vb, d.qvel, dg.dof, f, B[2], B[3], self._dt) else 0.0
+            hit.after(self.hits, d.qpos, d.qvel, B, HB, self._dt, fb)
         self.s += 1
         self.synced = False
 
     def snapshot(self) -> tuple:
-        """(time, qpos, qvel, each drive's shaft): enough to restore an unpowered machine."""
-        return self.s, self.d.qpos.copy(), self.d.qvel.copy(), [(dv.theta, dv.omega) for dv in self.drives]
+        """(time, qpos, qvel, each drive's shaft, the ball's contact: hits, its solref): enough to
+        restore an unpowered machine (its ball parked or not as it was: the caller's)."""
+        g = self.m.geom("ball").id if self.ball else None
+        return (self.s, self.d.qpos.copy(), self.d.qvel.copy(), [(dv.theta, dv.omega) for dv in self.drives],
+                (self.hits.copy(), None if g is None else self.m.geom_solref[g].copy()))
 
-    def restore(self, s: int, qpos, qvel, shafts) -> None:
+    def restore(self, s: int, qpos, qvel, shafts, contact=None) -> None:
         """Back to a snapshot (of a plant like this one, its drives disabled)."""
         self.s, self.d.qpos[:], self.d.qvel[:] = s, qpos, qvel
         for dv, (th, om) in zip(self.drives, shafts):
             dv.theta, dv.omega = th, om
+        if contact is not None:
+            self.hits[:] = contact[0]
+            if contact[1] is not None:
+                self.m.geom_solref[self.m.geom("ball").id] = contact[1]
         self._forward()
 
     def advance(self, t_end: float) -> None:

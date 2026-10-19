@@ -1,9 +1,12 @@
 """The ball at speed (balance/hit.py, balance/fidelity.py): fast impacts
 keep their restitution and take the Hertzian contact time, nothing tunnels,
-the parts besides the plate are hit, Balance's slow contacts are as they
-were, the plant flies a spinning ball as catching/flight.py does, and the
-numba step agrees with the Python one through sub-stepped impacts."""
+the parts besides the plate are hit (in the world only where the ball can
+reach them), Balance's slow contacts are as they were, the plant flies a
+spinning ball as catching/flight.py does, a bounce off the table between
+looks is seen, and the numba step agrees with the Python one through
+sub-stepped impacts and the parts coming and going."""
 
+import mujoco
 import numpy as np
 import pytest
 
@@ -11,6 +14,7 @@ from balance import fidelity, hit
 from balance.ball import BALLS, CONTACT_W, damping_ratio
 from balance.plant import Plant
 from catching.flight import fly
+from host import world
 
 
 def _bits(a, b) -> bool:
@@ -66,10 +70,59 @@ def test_the_plant_flies_a_spinning_ball_as_the_flight_model_does():
     assert np.linalg.norm(got - plain) > 20  # the lift is there
 
 
-def test_fast_and_python_steps_agree_through_sub_stepped_impacts():
+@pytest.mark.parametrize("powered", [True, False])
+def test_nothing_of_the_machine_is_above_the_plate_inside(powered):
+    """hit.over's premise: over the plate's inside and above its top, only the plate can be hit
+    (at pose 0, and fallen onto the stops)."""
+    p = Plant("golf", powered=powered)
+    p.advance(0.0 if powered else 1.0)
+    m, d = p.m, p.d
+    mujoco.mj_forward(m, d)
+    R, x = p.plate_frame()
+    hi = -np.inf
+    for g in range(m.ngeom):
+        if m.geom_type[g] != mujoco.mjtGeom.mjGEOM_MESH:
+            continue
+        k = m.geom_dataid[g]
+        v = m.mesh_vert[m.mesh_vertadr[k]:m.mesh_vertadr[k] + m.mesh_vertnum[k]]
+        loc = (v @ d.geom_xmat[g].reshape(3, 3).T + d.geom_xpos[g] - x) @ R
+        inside = np.hypot(loc[:, 0], loc[:, 1]) < m.geom("plate").size[0]
+        if inside.any():
+            hi = max(hi, loc[inside, 2].max())
+    assert hi < p.plate_top * 1e-3 + 1e-6
+
+
+def test_the_parts_are_in_the_world_only_where_the_ball_can_reach_them():
+    p = Plant("golf")
+    ct = lambda: int(p.m.geom_contype[p._px[0]].max())  # noqa: E731
+    assert p.hits[3] == 0 and ct() == 0  # parked
+    p.place_ball((0, 0))
+    assert ct() == 2  # in play: Python's own checks (host/world.py _let_go) see them
+    p.run(p.s + 100)
+    assert p.hits[3] == 0 and ct() == 0  # resting inside the plate: the plate alone
+    p.release_ball([2000.0, 0, 3000], [0, 0, 0])  # far out
+    p.run(p.s + 10)
+    assert ct() == 0
+    top = p.plate_frame()[1][2] * 1e3 + p.plate_top + p.ball.radius * 1e3
+    p.release_ball([150.0, 0, top + 5], [0, 0, 0])  # over the rim
+    p.run(p.s + 10)
+    assert p.hits[3] == 1 and ct() == 2
+
+
+def test_a_bounce_off_the_table_between_looks_is_seen():
+    p = Plant("golf")
+    p.release_ball([600.0, 0, p.table * 1e3 + 300], [0, 0, -3000.0])  # beside the machine, onto the table
+    p.run(p.s + 2000)  # 0.2 s: down and up again
+    assert p.ball_state()["world"][2] * 1e-3 > p.table + p.ball.radius + world.TABLE_M  # now in the air
+    assert world.fell(p) and not p.placed
+
+
+@pytest.mark.parametrize("start", [((10.0, -5.0), 30.0, (300.0, 0.0, -18000.0)),  # into the plate
+                                   ((120.0, 0.0), 5.0, (2500.0, 0.0, -3000.0))])  # off the rim: the parts come in
+def test_fast_and_python_steps_agree_through_sub_stepped_impacts(start):
     ref, fast = Plant("golf", fast=False), Plant("golf")
     for p in (ref, fast):
-        p.place_ball((10.0, -5.0), 30.0, (300.0, 0.0, -18000.0))
+        p.place_ball(*start)
     for s in range(0, 600, 7):
         for _ in range(7):
             ref.step()
@@ -77,4 +130,6 @@ def test_fast_and_python_steps_agree_through_sub_stepped_impacts():
         for name in ("qpos", "qvel", "xfrc_applied"):
             assert _bits(getattr(ref.d, name), getattr(fast.d, name)), (s, name)
         assert _bits(ref.hits, fast.hits) and _bits(ref.m.geom_solref, fast.m.geom_solref), s
+        assert np.array_equal(ref.m.geom_contype, fast.m.geom_contype) and np.array_equal(ref.m.body_contype, fast.m.body_contype)
     assert fast.hits[0] > 2 * CONTACT_W  # it went through a stiffened, sub-stepped contact
+    assert start[0][0] < 100 or fast.hits[3] == 1  # off the rim: among the parts

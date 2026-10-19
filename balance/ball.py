@@ -30,7 +30,7 @@ from dataclasses import dataclass
 import mujoco
 import numpy as np
 
-from .hit import air
+from .hit import PARTS, air
 
 AIR = 1.2  # kg/m³
 CONTACT_W = 2000.0  # rad/s: contact natural frequency (ω·dt = 0.2; contact lasts π/ω ≈ 1.6 ms)
@@ -94,9 +94,6 @@ def add_ball(spec: mujoco.MjSpec, ball: Ball) -> None:
                   friction=[ball.mu, ball.spin, ball.roll],
                   solref=[-CONTACT_W ** 2, -2 * damping_ratio(ball.restitution) * CONTACT_W], solimp=SOLIMP,
                   rgba=[1.0, 0.55, 0.1, 1])
-
-
-PARTS = 2  # contype bit of the machine's parts and the table (balance/plant.py): the ball's conaffinity takes it
 
 
 def unpark(m: mujoco.MjModel, ball: Ball | None) -> None:
