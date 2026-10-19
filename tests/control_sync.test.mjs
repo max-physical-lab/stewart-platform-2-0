@@ -1,9 +1,9 @@
 // The control page agreeing with the host (web/control/sync.js): the sliders'
 // target adopted from the host, so a mode change moves nothing by itself.
 import assert from 'node:assert/strict';
-import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { adopter, streamed } from '../web/control/sync.js';
+import test from 'node:test';
+import { adopter, machine } from '../web/control/sync.js';
 
 const HOME = [0, 0, 30, 0, 0, 0]; // a rest pose off pose 0, as motion_space.json's
 const host = (mode, target, targetBy = null) => ({ mode, target, targetBy });
@@ -61,27 +61,36 @@ test('a mode refused or left before its first frame adopts nothing', () => {
   assert.equal(a.see(host('move', HOME), false), null);
 });
 
-test("onPose streams the user's target changes in Stream only: never the host's own, never a drag's (sent)", () => {
-  assert.equal(streamed('stream', { adopted: false, sent: false }), true);
-  assert.equal(streamed('stream', { adopted: true, sent: false }), false);
-  assert.equal(streamed('stream', { adopted: false, sent: true }), false); // the drag streamed it itself
-  assert.equal(streamed('move', { adopted: false, sent: false }), false);
-});
-
-test('the plate drag streams every pointer pose itself: no Stream send gated on follow()/set() standing', () => {
-  // follow's target changes are sent: onPose never streams them (above), so a drag that streams only when
-  // follow(p) is not ok would stop streaming sure poses. The contract: stream(p) unconditionally in Stream.
-  const main = readFileSync(new URL('../web/control/main.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(main, /(follow|set)\([^)]*\)\.ok/, 'a Stream send gated on follow()/set() .ok');
-  assert.match(main, /if \(streamed\(mode, how\)\) stream\(p\)/); // onPose goes through streamed()
-});
-
-test('a drag made while paused is sent on Resume, once, led or not', async () => {
+test('a ranges ask made while paused is asked on Resume, once', async () => {
   const { paused } = await import('../web/control/sync.js');
   const p = paused();
-  assert.equal(p.take(), false); // nothing wanted: Resume sends only what a leading page had
+  assert.equal(p.take(), false); // nothing asked meanwhile: nothing to ask again
   p.mark();
   p.mark();
   assert.equal(p.take(), true);
   assert.equal(p.take(), false);
+});
+
+test('the plate drag streams every pointer pose itself, before follow(): no Stream send gated on follow()/set() standing', () => {
+  // follow(p, sent) marks the drag's own sends: target.js streams them no more, so a drag that streams only when
+  // follow(p) is ok would stop streaming sure poses. The contract: stream(p) first, its `sent` passed to follow.
+  const main = readFileSync(new URL('../web/control/main.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(main, /(follow|set)\([^)]*\)\.ok/, 'a Stream send gated on follow()/set() .ok');
+  assert.match(main, /pose\.follow\(p, mode === 'stream' && stream\(p\)\)/); // onDrag: streamed, then followed
+});
+
+test('machine: a new one is another kind of ball or a clock gone back (or a restart said so), not a reconnect or a frame on', () => {
+  const m = machine();
+  const sim = (kind, t) => ({ kind, t });
+  assert.equal(m.see(sim('golf', 10)), false); // the first frame
+  assert.equal(m.see(sim('golf', 10.02)), false);
+  assert.equal(m.see(sim('golf', 10.02)), false); // a paused session repeats its still
+  assert.equal(m.see(sim('pingpong', 10.04)), true); // another ball: a new machine
+  assert.equal(m.see(sim('pingpong', 10.06)), false);
+  assert.equal(m.see(sim('pingpong', 0.02)), true); // a reset or a restart: time went back
+  m.restarted();
+  assert.equal(m.see(sim('pingpong', 0.04)), true); // announced: the next frame is the new machine's
+  assert.equal(m.see(sim('pingpong', 0.06)), false);
+  m.forget(); // a hello: a new session, or the same one again
+  assert.equal(m.see(sim('golf', 0.01)), false);
 });

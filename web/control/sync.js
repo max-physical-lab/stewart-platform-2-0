@@ -5,11 +5,6 @@
 // carry it — frames sent before the host took the command still carry the
 // old one — or until `ms` pass (the host refused it; the refusal says why).
 // see(frame's value) -> the value to show.
-// Whether a change of the Target is streamed by onPose (main.js): in Stream, the user's — not the host's own
-// target (adopted), nor one the caller sent itself (sent: the plate drag (drag.js):
-// in Stream the drag streams every pointer pose itself, unconditionally; a late answer must not stream an
-// older pose after a newer one). Pure (tests/control_sync.test.mjs).
-export const streamed = (mode, { adopted = false, sent = false } = {}) => mode === 'stream' && !adopted && !sent;
 
 export function pending(ms = 2000, now = () => performance.now()) {
   let want = null, t = 0;
@@ -72,10 +67,29 @@ export function adopter() {
   };
 }
 
-// paused(): what this page wanted while the session was paused (the host
-// refuses a target and a ranges ask then): mark() on such an input, take() at
-// Resume -> whether to send the sliders' target and ask their walls (once).
-// A drag made while paused was dropped on Resume when this page did not lead.
+// machine(): a machine built anew under the page (another ball, a reset) against the same one running on:
+// see(frame.sim) -> true on the first frame of a new one — its kind differs from the last frame's, or its
+// clock went back (catch/view.js tells a new plant the same way), or restarted() said so (a restart after a
+// failure is announced: error.restarted). The host does not announce the others; the new machine is at pose 0
+// with nobody's target, whatever this page told the old one.
+export function machine() {
+  let kind = null, t = -Infinity, announced = false;
+  return {
+    see(sim) {
+      const fresh = announced || (kind !== null && (sim.kind !== kind || sim.t < t));
+      kind = sim.kind;
+      t = sim.t;
+      announced = false;
+      return fresh;
+    },
+    restarted() { announced = true; },
+    forget() { kind = null; t = -Infinity; announced = false; }, // a new session's hello: its first frame is not "a new machine"
+  };
+}
+
+// paused(): a ranges ask made while the session was paused (the host refuses
+// it then): mark() on one, take() at Resume -> whether to ask the walls (once).
+// The target itself is told on Resume by target.js (retell) when the page leads.
 export function paused() {
   let dirty = false;
   return { mark() { dirty = true; }, take() { const d = dirty; dirty = false; return d; } };

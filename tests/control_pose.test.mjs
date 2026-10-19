@@ -21,7 +21,7 @@ test('a slider moves the target from home; Home puts it back', async () => {
   ranges[2].dispatch('input');
   await tick(); // no walls yet: the host's answer decides
   assert.deepEqual(p.pose(), [0, 0, 40, 0, 0, 0]); // absolute: home + 10
-  assert.deepEqual(calls.pose.at(-1), [[0, 0, 40, 0, 0, 0], false, false]); // the user's: Stream sends it
+  assert.deepEqual(calls.pose.at(-1), [[0, 0, 40, 0, 0, 0], false]); // the user's
   home.dispatch('click');
   await tick();
   assert.deepEqual(p.pose(), HOME);

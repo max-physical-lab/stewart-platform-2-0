@@ -31,10 +31,13 @@ error; `settle` from the first contact until the gap stays < SEATED_MM
 from __future__ import annotations
 
 import copy
+from bisect import bisect_left
+from operator import attrgetter
 
 import numpy as np
 
-from .machine import heave_cap
+from . import nbpath
+from .machine import heave_cap, heave_table
 from .stroke import LAG, Log, Track, ball_fall, free_fall, go_to, rig
 from .traj import G_MM, Path, Seg, ease_time, meet, ramp_time
 
@@ -63,9 +66,8 @@ def ease(path: Path, v: float) -> None:
 
 def within(path: Path, t0: float) -> bool:
     """From t0 on the path keeps z ≥ Z_MIN, |v| ≤ V(z), |a| ≤ A_PLAN (1 % slack: 1 ms samples)."""
-    _, (z, v, a) = path.span(t0)
-    return bool((z >= Z_MIN).all() and (np.abs(v) <= 1.01 * heave_cap(z) + 1).all()
-                and (np.abs(a) <= 1.01 * A_PLAN).all())
+    t = np.arange(t0, path.t + 1e-3 / 2, 1e-3)  # span's samples, checked as they are made (catching/nbpath.py)
+    return bool(nbpath.within(t, *path.packed(t0), *path.tail(), Z_MIN, *heave_table(), 1.01 * A_PLAN))
 
 
 def starts(path: Path, t_last: float, rest: Path | None = None):
@@ -73,6 +75,17 @@ def starts(path: Path, t_last: float, rest: Path | None = None):
     `rest`, the uncut path this one was cut from, else braked at A_PLAN;
     skipped if that breaks a limit), holding still until each later time up to t_last."""
     yield path
+    rest, times = resting(path, t_last, rest)
+    if rest is None:
+        return
+    if rest is not path:
+        yield rest
+    for t0 in times:
+        yield copy.deepcopy(rest).cruise(t0)
+
+
+def resting(path: Path, t_last: float, rest: Path | None = None) -> tuple[Path | None, np.ndarray]:
+    """starts' rest (the path itself if it is at rest; None if the brake breaks a limit) and the times it is held to."""
     z, v, a = path.state
     if abs(v) < STILL and abs(a) < STILL:  # (a cut's state is its polynomial's: ~1e-13 at rest, not 0)
         rest = path
@@ -83,10 +96,8 @@ def starts(path: Path, t_last: float, rest: Path | None = None):
             Tb = max(ramp_time(v, A_PLAN), 0.02)
             rest.to(rest.t + Tb, (z + v * Tb / 2, 0, 0))
         if not within(rest, path.t):
-            return
-        yield rest
-    for t0 in np.arange(rest.t + HOLD_STEP, t_last, HOLD_STEP):
-        yield copy.deepcopy(rest).cruise(t0)
+            return None, np.empty(0)
+    return rest, np.arange(rest.t + HOLD_STEP, t_last, HOLD_STEP)
 
 
 def dock_from(p0: Path, t, zb, vb) -> tuple[Path, dict] | None:
@@ -163,13 +174,15 @@ def try_touch(path: Path, t, zb, vb, e: float, ball, rest: Path | None = None, l
     return None
 
 
+_T1 = attrgetter("t1")
+
+
 def path_until(path: Path, t: float) -> Path:
     """The path cut at t (the last segment truncated, a hold past its end made
     a segment): its end state is the path's state at t, a replan's start."""
     out = Path(path.segs[0].c[0], path.segs[0].t0)
-    for s in path.segs:
-        if s.t0 < t:
-            out.segs.append(Seg(s.t0, min(s.t1, t), s.c))
+    i = bisect_left(path.segs, t, key=_T1)  # the ones ending before t, as they are (Seg is never mutated)
+    out.segs = path.segs[:i] + [Seg(s.t0, min(s.t1, t), s.c) for s in path.segs[i:i + 1] if s.t0 < t]
     out.t = out.segs[-1].t1
     out.state = tuple(path.at(out.t, d) for d in range(3))
     if out.t < t:

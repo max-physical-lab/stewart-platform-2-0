@@ -12,8 +12,12 @@ idle = cores × the idle fraction over the next WINDOW s, not the load average:
 that lags a minute, so a suite starting as the one before it ends (tools/
 felix-test.sh queues them) would see that one's eight workers still there.
 The cap is SP2_WORKERS, else 2: oscar, the laptop, runs the sessions and is
-CPU-bound; felix's scripts (tools/felix-test.sh, tools/felix-run.sh) set it to
-felix's core count.
+CPU-bound. felix's scripts split its cores into lanes: tools/felix-test.sh sets
+it to ncpu/2 (the suite), tools/felix-slot.sh (tools/felix-run.sh) to ncpu/4
+per run slot, two slots: together they fill the machine. The caps are ceilings,
+not reservations (workers() still takes only the idle cores), and no half is set
+aside for the live twin: it keeps its priority through the lanes' nice 10.
+tools/lane.sh <n> sets n for a heavy job here (slots of a memory-sized pool).
 
     uv run python -m space.cores    # prints the count (package.json: node --test)
 """

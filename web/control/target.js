@@ -29,7 +29,16 @@
 //   sure (or the host's own target, adopted): they trail by one answer; else none.
 // The target changes on a sure input (at once), on an answer that closes a
 // pose newer than it, and on a refusal of the target itself (back to the
-// last pose that closed: onTarget(…, {back}), settled anew). Pure: the question, the clock and the timer are
+// last pose that closed: onTarget(…, {back}), settled anew).
+//
+// Streaming (Stream mode), derived the same way, in one place (tell()): the
+// page leads while the target's input is newer than the newest input the host
+// already had (hostN: an adopted one, the host's own target; a sent one, the
+// drag's, streamed by the drag; the mode entered, the host's standing). Told
+// is the pose the host is known to be heading to (what this page streamed, or
+// that newest input's). Leading with the target not told: stream it, told.
+// Nothing else streams: an older input closing late never leads, a target
+// taken while another led is sent once the user's input leads again. Pure: the question, the clock and the timer are
 // injected (tests/control_target.test.mjs: invariants over random event orders).
 export const GAP_MS = 1000 / 30;
 export const TIMEOUT_MS = 5000; // a question's deadline, both its tries
@@ -64,11 +73,11 @@ export function noteOf(v, held = true) {
 }
 
 // start: the target at first (home); place(body, signal): the host's /api/place;
-// onTarget(good, {adopted, sent, back}) when the target changes (back: a refusal sent it back; adopted, sent:
-// the input's: the host's own target, or one the caller already sent the host); onShow({plate, legs}) when what
+// onTarget(good, {adopted, back}) when the target changes or changes owner (adopted: the host's own; back: a
+// refusal sent it back); onStream(pose) -> sent (false: not now, e.g. paused) in Stream; onShow({plate, legs}) when what
 // the ghost shows changes; onNote(text) when the latest input's note changes;
 // onDecided() after any change once the latest input is decided (sure, or answered).
-export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {}, onNote = () => {},
+export function makeTarget({ start, place, onTarget = () => {}, onStream = () => false, onShow = () => {}, onNote = () => {},
   onDecided = () => {}, now = () => performance.now(), later = setTimeout,
   deadline = () => AbortSignal.timeout(TIMEOUT_MS) }) {
   let n = 0;
@@ -78,6 +87,8 @@ export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {
   let lastOk = null; // {pose, joints, adopted (whose that pose was)}
   let lastV = null; // {n, v}: the verdict on the most recent input answered (or sure, or back on the closed target)
   let active = false, flying = null, sentAt = -Infinity, timer = null;
+  let streams = false, hostN = 0, told = null; // Stream mode; the newest input the host had; where it heads
+  let recent = []; // the inputs newer than the target (answered(): an answer is the newest one's on its pose)
   let shown = null, note = '';
 
   function view() {
@@ -95,29 +106,39 @@ export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {
   const decided = () => at === P.n || vP !== null;
 
   function take(pose, m, v, how) {
-    const moved = !same(pose, good);
+    const moved = !same(pose, good), owner = goodAdopted !== !!how.adopted;
     good = [...pose];
     at = m;
     goodAdopted = !!how.adopted;
     vGood = v ?? (moved ? null : vGood); // the same pose again keeps its verdict
-    if (moved) onTarget([...good], { adopted: !!how.adopted, sent: !!how.sent, back: !!how.back });
+    // told when it moves or changes owner (the user taking over the host's pose: hosts off)
+    if (moved || owner) onTarget([...good], { adopted: !!how.adopted, back: !!how.back });
   }
 
-  function answered(q, r) {
+  function answered(q0, r) {
+    // an answer about a pose is the newest input's on it (an older input's question on that pose still in flight
+    // when the user came back to it): its verdict, taken as that input — newer than what the host was sent
+    // between them (a drag's, the host's own), so the page leads (tell); whose it is, that input's
+    const newest = recent.findLast((x) => x.n > q0.n && same(x.pose, q0.pose));
+    const q = newest ? { ...q0, n: newest.n, sure: newest.sure, adopted: newest.adopted, sent: newest.sent } : q0;
     if (!lastV || q.n >= lastV.n) lastV = { n: q.n, v: r };
-    if (r.ok && (q.n >= at || q.sure || q.target || same(q.pose, good))) lastOk = { pose: q.pose, joints: r.joints, adopted: !!q.adopted }; // the target was (or is about to be) there
     if (q.n === P.n) vP = r;
     if (r.ok && q.n > at) take(q.pose, q.n, r, q);
-    else if (q.n === at) {
-      // back to the last closed, whose it was; not streamed while the input is the host's own or the drag's
-      const how = { adopted: lastOk?.adopted, sent: P.sent || P.adopted, back: true };
-      if (r.refused && lastOk) take(lastOk.pose, at, { ok: true, joints: lastOk.joints }, how);
+    else if (q0.n === at || q.n === at) {
+      // back to the last closed, owned as it was (hosts); streamed as any target is (tell)
+      if (r.refused && lastOk) take(lastOk.pose, at, { ok: true, joints: lastOk.joints }, { adopted: lastOk.adopted, back: true });
       else vGood = r;
+    }
+    // after the target's move: the target was (or is) there; owned as the target is when it is that pose
+    if (r.ok && (q.n >= at || q.sure || q.target || same(q.pose, good))) {
+      lastOk = { pose: q.pose, joints: r.joints, adopted: same(q.pose, good) ? goodAdopted : q.owner ?? !!q.adopted };
     }
   }
 
   function send(q) {
-    const ctrl = new AbortController(), my = { ...q, pose: [...q.pose], ctrl };
+    // asked while it is the target's pose: the target passed there (whoever's input asks), owned as the target is
+    const at0 = same(q.pose, good), owner = at0 ? goodAdopted : !!q.adopted;
+    const ctrl = new AbortController(), my = { ...q, pose: [...q.pose], ctrl, target: q.target || at0, owner };
     const signal = AbortSignal.any([deadline(), ctrl.signal]); // before flying: a throw here leaves nothing stuck
     flying = my;
     sentAt = now();
@@ -141,8 +162,13 @@ export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {
     if (flying) flying.ctrl.abort();
     flying = null;
   }
-  function forget() { drop(); vP = vGood = lastOk = lastV = null; }
+  function forget() { drop(); vP = vGood = lastOk = lastV = null; recent = []; }
 
+  const leads = () => streams && at > hostN;
+  // Stream: the target, once, while the page leads (its input newer than the host's newest) and it is not told
+  function tell() {
+    if (leads() && !(told && same(good, told)) && onStream([...good])) told = [...good];
+  }
   function update() {
     pump(); // first: a question now in flight lets a sure pose's legs trail
     if (active) {
@@ -152,6 +178,7 @@ export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {
     const text = noteOf(vP ?? P.held, !same(good, P.pose));
     if (text !== note) onNote(note = text);
     if (decided()) onDecided();
+    tell();
   }
 
   const standing = () => ({ ok: at === P.n && same(good, P.pose), pending: at !== P.n && vP === null });
@@ -163,6 +190,8 @@ export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {
       const known = same(pose, good) && !!vGood?.ok; // back on the target that closed: it is this input
       const held = !sure && !adopted && !known && lastV && !lastV.v.ok ? lastV.v : null;
       P = { pose: [...pose], n: ++n, sure, adopted, sent, held };
+      recent = recent.filter((x) => x.n > at).concat(P); // newer than the target: what an answer may be about
+      if (adopted || sent) { hostN = P.n; told = [...pose]; } // the host's own target, or the drag's (streamed)
       vP = known ? vGood : null;
       if (sure || known) lastV = { n: P.n, v: known ? vGood : SURE };
       if (sure || known) take(P.pose, P.n, null, P);
@@ -173,15 +202,19 @@ export function makeTarget({ start, place, onTarget = () => {}, onShow = () => {
     redraw() {
       active = true;
       forget();
-      P = { pose: [...good], n: ++n, sure: true, adopted: false, sent: false, held: null };
-      at = P.n;
+      P = { pose: [...good], n: ++n, sure: true, adopted: goodAdopted, sent: false, held: null }; // whose it is
+      at = hostN = P.n; // entering a mode moves nothing: the page leads from the user's next input
       shown = null;
       update();
     },
     idle() { active = false; drop(); }, // the mode left the sliders: no question, nothing shown
+    streaming(on) { streams = on; tell(); }, // Stream mode or not
+    leads, // Stream and the user's input newer than any the host has (tell() streams it when it can)
+    retell() { told = null; tell(); }, // where the host heads is unknown again (a resume, a restart): told anew
     forget, // the host (re)connected: every verdict forgotten (asked anew on the next redraw or input)
     decided,
     target: () => [...good],
-    state: () => ({ P: { ...P }, vP, good: [...good], at, vGood, lastOk, lastV, flying: !!flying, waiting: timer !== null, active }),
+    state: () => ({ P: { ...P }, vP, good: [...good], at, vGood, lastOk, lastV, flying: !!flying, waiting: timer !== null,
+      active, hostN, told }),
   };
 }

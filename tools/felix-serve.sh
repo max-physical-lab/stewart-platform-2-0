@@ -9,30 +9,34 @@
 # tools/felix-test.sh sets them up; stopped (Ctrl-C), the server and its
 # checkout are removed on felix.
 # Niced (10): the user's live twin (tools/felix-deploy.sh) comes first on felix.
+# Locked on felix for its whole life (tools/felix-lib.sh felix_hold) so that
+# tools/felix-gc.sh never sweeps a server that is still up; a cleanup that
+# fails says so (tools/felix-gc.sh sweeps what it left).
 set -eu
 (set -o pipefail) 2>/dev/null && set -o pipefail  # a failed tar is a failure
 cd "$(dirname "$0")/.."  # launch.json runs it from anywhere
+. tools/felix-lib.sh
+tool=felix-serve
 ref=$(git rev-parse --verify "${1:-HEAD}^{commit}")
 port=${2:-8731}
 top=$(git rev-parse --show-toplevel)
-felix=chenliangyu@100.118.39.104
-repo=project/stewart-platform-2-0
 id=$ref-$$
 run=/tmp/sp2-serve-$id
-ssh_() { ssh -o BatchMode=yes -o ConnectTimeout=10 "$@"; }
+pid=  # set before the traps: an interrupt before the background ssh starts has nothing to kill
 [ "$ref" = "$(git rev-parse HEAD)" ] && git diff --quiet HEAD 2>/dev/null || \
   echo "felix-serve: the assets (web/assets, cad/out) are this working tree's; uncommitted code is not served" >&2
 
-cleanup() {
-  ssh_ "$felix" "pkill -f '$run' ; cd $repo && git worktree remove --force $run ; \
-    git for-each-ref --format='%(refname)' refs/runs/$id | xargs -n1 git update-ref -d" >/dev/null 2>&1 || true
-}
-trap cleanup EXIT
-trap 'exit 130' INT TERM
+felix_hold
+trap felix_cleanup EXIT
+trap '[ -z "$pid" ] || kill $pid 2>/dev/null || :; exit 130' INT TERM
 
 ssh_ "$felix" "cd $repo && git fetch -q oscar '+refs/heads/*:refs/runs/$id/*' && git worktree add -q --detach $run $ref"
 tar -C "$top" -cf - web/assets cad/out | ssh_ "$felix" "tar -C $run -xf -"
 echo "felix-serve: $(git rev-parse --short "$ref") on felix, page at http://localhost:$port/control.html"
+# In the background and waited for: a TERM to this shell runs its trap (cleanup) at once.
+# --project $run: uv execs python, whose command line then has the venv path in
+# $run (and uv's own, while it syncs, has this one): cleanup's pgrep finds the process.
 ssh_ -o ExitOnForwardFailure=yes -L "$port:127.0.0.1:$port" "$felix" \
-  "cd $run && exec nice -n 10 env PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH uv run python -m host.server $port" &
-wait $!  # in the background: a TERM to this shell runs its trap (cleanup) at once
+  "cd $run && exec nice -n 10 env PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH uv run --project $run python -m host.server $port" &
+pid=$!
+wait $pid

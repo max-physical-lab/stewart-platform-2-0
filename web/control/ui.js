@@ -84,7 +84,7 @@ export function select(label, options, value, onchange) {
       s.replaceChildren(...list.map(([v, text]) => el('option', { value: v }, text)));
       s.value = list.some(([v]) => String(v) === keep) ? keep : fallback;
     },
-    set: (v) => { s.value = v; } };
+    set: (v) => { s.value = v; }, lock: (on) => { s.disabled = on; } };
 }
 
 export function checkbox(label, checked, onchange) {
@@ -113,43 +113,6 @@ export function settled(apply) {
 export function shut(region, closed) {
   region.classList.toggle('shut', closed);
   region.inert = closed;
-}
-
-// A collapse / expand button ('–' open, '+' folded to its title).
-// onToggle(open) applies it, at once with the start state (settled: no
-// animation); whether it is open is remembered in this browser under `key`
-// (a convenience: it works without).
-export function fold(btn, key, open, onToggle) {
-  let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(key)); } catch { /* private window */ }
-  let on = typeof saved === 'boolean' ? saved : open;
-  const apply = (o) => {
-    on = o;
-    btn.textContent = on ? '–' : '+';
-    onToggle(on);
-  };
-  // only a choice is kept: an untouched one follows the default (a phone's, a wide window's)
-  const set = (o) => {
-    apply(o);
-    try { localStorage.setItem(key, JSON.stringify(on)); } catch { /* private window: forget */ }
-  };
-  btn.addEventListener('click', () => set(!on));
-  settled(() => apply(on));
-  return set;
-}
-
-// Not a phone: cards start open (a phone starts with the model, cards folded).
-export const wide = () => window.innerWidth > 640; // look/components.css: a phone is ≤ 640
-
-// A light card or a dark panel (kind 'card' | 'panel': control or observe,
-// look/kinds.css) that folds to its title: the '–' / '+' button in the title
-// (fold), its open state kept under `key`. title: text, or nodes (a hint).
-export function foldable(kind, title, key, open, ...children) {
-  const toggle = el('button', { class: 'btn', title: 'collapse / expand' });
-  const body = el('div', { class: 'fold' }, el('div', {}, ...children));
-  const root = el('section', { class: kind }, el('h2', {}, ...[title].flat(), toggle), body);
-  fold(toggle, key, open, (on) => shut(body, !on));
-  return root;
 }
 
 // A status line whose tone (ok / bad / warn / '') can change. lines (1 | 2):
