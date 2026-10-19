@@ -45,9 +45,9 @@ def add_world(spec: mujoco.MjSpec) -> None:
                             conaffinity=0, group=3, rgba=[0, 0, 0, 0])
 
 
-def place_table(m: mujoco.MjModel) -> float:
-    """m: the table's height (`lowest`), its plane put there (if the model has one)."""
-    z = lowest(m)
+def place_table(m: mujoco.MjModel, z: float | None = None) -> float:
+    """m: the table's height (`lowest`, or z: the full model's, balance/visual.py), its plane put there (if any)."""
+    z = lowest(m) if z is None else z
     if (g := mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, "table")) >= 0:
         m.geom_pos[g, 2], m.geom_sameframe[g] = z, 0  # compiled at the body's frame: no longer
     return z

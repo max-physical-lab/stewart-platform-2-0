@@ -1,6 +1,7 @@
-"""tools/lane.sh: a job takes as many slots as it runs workers; a narrow one
-starts beside a wide one, a job that does not fit waits for its slots, the
-old single lock counts as 4 slots, and the job's exit status comes back."""
+"""tools/lane.sh: a job takes ⌈2·n·GB⌉ half-GB slots; a narrow one starts beside a
+wide one, a job that does not fit waits for its slots, the old lanes count while
+held, GB per process defaults by the caller's checkout, and the job's exit status
+comes back."""
 
 import os
 import subprocess
@@ -9,13 +10,21 @@ from pathlib import Path
 
 import pytest
 
-LANE = Path(__file__).resolve().parent.parent / "tools" / "lane.sh"
+ROOT = Path(__file__).resolve().parent.parent
+LANE = ROOT / "tools" / "lane.sh"
+
+
+def env(tmp: Path, slots: int, gb: str | None = "0.5") -> dict:
+    e = {k: v for k, v in os.environ.items() if not k.startswith("SP2_LANE")}
+    e |= {"SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_OLD": str(tmp / "old"),
+          "SP2_LANE_LEGACY": str(tmp / "heavy.lock"), "SP2_LANE_SLOTS": str(slots)}
+    return e | ({"SP2_LANE_GB": gb} if gb else {})
 
 
 def lane(tmp: Path, slots: int, n: int, cmd: str, **kw) -> subprocess.Popen:
-    env = {**os.environ, "SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_LEGACY": str(tmp / "heavy.lock"),
-           "SP2_LANE_SLOTS": str(slots)}
-    return subprocess.Popen(["sh", str(LANE), str(n), "sh", "-c", cmd], env=env, stderr=subprocess.PIPE, text=True, **kw)
+    """n processes of half a GB: n slots."""
+    return subprocess.Popen(["sh", str(LANE), str(n), "sh", "-c", cmd], env=env(tmp, slots),
+                            stderr=subprocess.PIPE, text=True, **kw)
 
 
 def until(p: Path, timeout: float = 10) -> None:
@@ -60,17 +69,89 @@ def test_a_wide_waiter_is_not_starved_by_narrow_ones(tmp_path):
     assert (tmp_path / "x").exists() and not list((tmp_path / "lane" / "queue").iterdir())
 
 
-def test_the_old_lock_counts_as_four_slots(tmp_path):
-    go = tmp_path / "go"
-    old = subprocess.Popen(["lockf", "-k", str(tmp_path / "heavy.lock"), "sh", "-c",
+@pytest.mark.parametrize(("lock", "weight"), [("heavy.lock", 24), ("old/1.lock", 6)])
+def test_the_old_lanes_count_while_held(tmp_path, lock, weight):
+    """The single lock is 12 GB, a slot of the 3-GB lane 3 GB: 24 and 6 half-GB slots."""
+    go, path = tmp_path / "go", tmp_path / lock
+    path.parent.mkdir(exist_ok=True)
+    old = subprocess.Popen(["lockf", "-k", str(path), "sh", "-c",
                             f"touch {tmp_path}/held; while [ ! -e {go} ]; do sleep 0.05; done"])
     until(tmp_path / "held")
-    assert lane(tmp_path, 5, 1, "true").wait(10) == 0  # 5 - 4 = 1 spare
-    two = lane(tmp_path, 5, 2, f"touch {tmp_path}/two")
+    assert lane(tmp_path, weight + 1, 1, "true").wait(10) == 0  # one spare
+    two = lane(tmp_path, weight + 1, 2, f"touch {tmp_path}/two")
     time.sleep(3)
     assert not (tmp_path / "two").exists()
     go.touch()
     assert old.wait(10) == 0 and two.wait(10) == 0
+
+
+def free(lock: Path) -> bool:
+    return subprocess.run(["lockf", "-k", "-s", "-t", "0", str(lock), "true"]).returncode == 0
+
+
+def wait_for(cond, timeout: float, what: str) -> None:
+    end = time.monotonic() + timeout
+    while not cond():
+        assert time.monotonic() < end, what
+        time.sleep(0.2)
+
+
+def test_the_guard_fills_the_old_lane_while_this_one_has_no_room(tmp_path):
+    """8 slots, a 4-slot job: no room for an old job (6), so the guard holds the old lane's slot files (the
+    old copies find their lane full); a 2-slot job still starts (the guard's holds do not count); the lane
+    empty, the guard lets go and leaves."""
+    go, old = tmp_path / "go", tmp_path / "old"
+    old.mkdir()
+    job = lane(tmp_path, 8, 4, f"touch {tmp_path}/a; while [ ! -e {go} ]; do sleep 0.05; done")
+    until(tmp_path / "a")
+    wait_for(lambda: not any(free(old / f"{o}.lock") for o in range(10)), 10, "the guard left an old slot free")
+    assert lane(tmp_path, 8, 2, "true").wait(10) == 0
+    go.touch()
+    assert job.wait(10) == 0
+    wait_for(lambda: free(old / "0.lock") and free(tmp_path / "lane" / "guard.lock"), 15, "the guard stayed")
+
+
+def test_the_guard_leaves_the_old_lane_room_this_one_has(tmp_path):
+    go, old = tmp_path / "go", tmp_path / "old"
+    old.mkdir()
+    job = lane(tmp_path, 20, 4, f"touch {tmp_path}/a; while [ ! -e {go} ]; do sleep 0.05; done")
+    until(tmp_path / "a")
+    wait_for(lambda: not free(tmp_path / "lane" / "guard.lock"), 10, "no guard")
+    end = time.monotonic() + 3
+    while time.monotonic() < end:  # 16 spare: room for an old job beside it
+        assert free(old / "0.lock")
+        time.sleep(0.2)
+    go.touch()
+    assert job.wait(10) == 0
+
+
+@pytest.mark.parametrize(("args", "slots", "label"), [
+    (["-m", "1.5", "1"], 3, "1 × 1.5 GB"), (["-m", "0.75", "1"], 2, "1 × 0.75 GB"),  # rounded up
+    (["-m", "2", "3"], 12, "3 × 2 GB")])
+def test_gb_per_process_sets_the_slots(tmp_path, args, slots, label):
+    r = subprocess.run(["sh", str(LANE), *args, "sh", "-c", "echo $SP2_WORKERS"], env=env(tmp_path, 20, None),
+                       capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.strip() == args[2], r.stderr
+    assert f"lane: {slots} of 20 slots ({label})" in r.stderr
+
+
+def test_the_callers_checkout_sets_the_default(tmp_path):
+    """1 GB a process where HEAD has balance/visual.py (the plant without the visual meshes), else 3:
+    an older branch, or not a checkout at all."""
+    old = tmp_path / "old"
+    old.mkdir()
+    git = ["git", "-C", str(old), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run([*git, "init", "-q"], check=True)
+    (old / "a").write_text("a")
+    subprocess.run([*git, "add", "a"], check=True)
+    subprocess.run([*git, "commit", "-qm", "a"], check=True)
+    bare = tmp_path / "bare"
+    bare.mkdir()
+    has = subprocess.run(["git", "cat-file", "-e", "HEAD:balance/visual.py"], cwd=ROOT).returncode == 0
+    for cwd, gb in ((ROOT, 1 if has else 3), (old, 3), (bare, 3)):
+        r = subprocess.run(["sh", str(LANE), "2", "true"], env=env(tmp_path, 20, None), cwd=cwd,
+                           capture_output=True, text=True)
+        assert r.returncode == 0 and f"lane: {4 * gb} of 20 slots (2 × {gb} GB)" in r.stderr, (cwd, r.stderr)
 
 
 @pytest.mark.parametrize(("code", "want"), [(0, 0), (3, 3), (75, 1)])  # 75 is lockf's "held": the job's own is 1
@@ -79,15 +160,17 @@ def test_the_jobs_exit_status(tmp_path, code, want):
 
 
 def test_memory_sets_the_slots(tmp_path):
-    """(RAM − 6 GB) / 3 GB, within 1 … the cores (16 GB oscar: 3)."""
-    sysctl = lambda k: int(subprocess.run(["sysctl", "-n", k], capture_output=True, text=True).stdout)  # noqa: E731
-    want = min(max((sysctl("hw.memsize") // 2**30 - 6) // 3, 1), sysctl("hw.ncpu"))
-    env = {k: v for k, v in os.environ.items() if k != "SP2_LANE_SLOTS"} | {"SP2_LANE_DIR": str(tmp_path)}
-    r = subprocess.run(["sh", str(LANE), "99", "true"], env=env, capture_output=True, text=True)
+    """2·(RAM − 6 GB) half-GB slots, at least 2 (16 GB oscar: 20)."""
+    ram = int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True).stdout) // 2**30
+    want = max(2 * (ram - 6), 2)
+    e = {k: v for k, v in env(tmp_path, 0).items() if k != "SP2_LANE_SLOTS"}
+    r = subprocess.run(["sh", str(LANE), "99", "true"], env=e, capture_output=True, text=True)
     assert r.returncode == 2 and f"the lane has {want}" in r.stderr
 
 
-@pytest.mark.parametrize("args", [[], ["0", "true"], ["x", "true"], ["2"], ["3", "true"]])
+@pytest.mark.parametrize("args", [[], ["0", "true"], ["x", "true"], ["2"], ["3", "true"], ["-m"],
+                                  ["-m", "1"], ["-m", "x", "1", "true"], ["-m", "0", "1", "true"]])
 def test_usage(tmp_path, args):
-    env = {**os.environ, "SP2_LANE_DIR": str(tmp_path), "SP2_LANE_SLOTS": "2"}
-    assert subprocess.run(["sh", str(LANE), *args], env=env, capture_output=True).returncode == 2
+    """Bad arguments, and a job larger than the lane (3 × 1 GB = 6 slots of 2)."""
+    r = subprocess.run(["sh", str(LANE), *args], env=env(tmp_path, 2, "1"), capture_output=True)
+    assert r.returncode == 2, r.stderr
