@@ -152,3 +152,16 @@ def test_a_pytest_that_cannot_reach_timing_tests_goes_to_the_box(tmp_path, cmd):
     b.with_tests()
     code, reason, err = b.run(*cmd)
     assert code == 0 and reason == "" and b.count("run") == 1, err
+
+
+def test_jobs_shipping_the_same_new_assets_upload_them_once(tmp_path):
+    """N forwards of one assets hash at once: one tar goes up, the others wait on the lock and then find HAVE-ASSETS."""
+    b = Box(tmp_path)
+    (b.repo / "web" / "assets").mkdir(parents=True)
+    (b.repo / "web" / "assets" / "m.bin").write_text("x" * 1000)
+    env = {"FAKE_ASSETS": "1", "FAKE_UPLOAD_SECS": "2"}
+    ps = [b.popen("echo", **env) for _ in range(3)]
+    errs = [p.communicate(timeout=60)[1] for p in ps]
+    assert [p.returncode for p in ps] == [0, 0, 0], errs
+    assert b.count("upload") == 1 and b.count("run") == 3, errs
+    assert sum("waiting for another job's upload of assets" in e for e in errs) == 2, errs
