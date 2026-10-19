@@ -1,0 +1,53 @@
+// Downloads with their bytes counted as they arrive (boot.js reports them to
+// the control page's startup bar, control/loader.js). A file's total is its
+// own size: X-Decoded-Length when the host sent it gzipped (host/gzipped.py:
+// Content-Length counts the gzipped bytes, the reader hands them decoded),
+// else Content-Length when the body is not encoded; null when neither says
+// (the bytes still count, without a fraction).
+
+export function decodedTotal(headers) {
+  const decoded = headers.get('X-Decoded-Length');
+  if (decoded != null) return Number(decoded);
+  const enc = headers.get('Content-Encoding');
+  if (enc && enc !== 'identity') return null;
+  const n = headers.get('Content-Length');
+  return n == null ? null : Number(n);
+}
+
+// url's body as bytes (Uint8Array), onBytes(loaded, total) as they come;
+// optional: a 404 is null (total 0), not an error.
+export async function fetchBytes(url, onBytes = () => {}, { optional = false, get = fetch } = {}) {
+  const r = await get(url);
+  if (optional && r.status === 404) { onBytes(0, 0); return null; }
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}${optional ? '' : ' (run `npm run build`?)'}`);
+  const total = decodedTotal(r.headers);
+  onBytes(0, total);
+  const reader = r.body.getReader(), chunks = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    n += value.length;
+    onBytes(n, total);
+  }
+  const out = new Uint8Array(n);
+  let at = 0;
+  for (const c of chunks) { out.set(c, at); at += c.length; }
+  return out;
+}
+
+export const parseJson = (bytes) => (bytes === null ? null : JSON.parse(new TextDecoder().decode(bytes)));
+
+// Several downloads as one: report(loaded, total, done) over all of them;
+// total stays null until every file's size is known (a sum of the known ones
+// would shrink the fraction as each next one becomes known).
+export function makeTally(n, report) {
+  const loaded = new Array(n).fill(0), total = new Array(n).fill(undefined), ended = new Array(n).fill(false);
+  const sum = (a) => a.reduce((s, x) => s + x, 0);
+  const tell = () => report(sum(loaded), total.every((t) => t != null) ? sum(total) : null, ended.filter(Boolean).length);
+  return {
+    part: (i) => (l, t) => { loaded[i] = l; total[i] = t; tell(); },
+    end: (i) => { ended[i] = true; tell(); },
+  };
+}
