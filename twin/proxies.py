@@ -45,7 +45,7 @@ from typing import NamedTuple
 
 import numpy as np
 from OCP.BRep import BRep_Tool
-from OCP.TopAbs import TopAbs_FACE
+from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED
 from OCP.TopExp import TopExp_Explorer
 from OCP.TopLoc import TopLoc_Location
 from OCP.TopoDS import TopoDS
@@ -141,8 +141,13 @@ def tessellation(part) -> tuple[np.ndarray, np.ndarray]:
         tri = BRep_Tool.Triangulation_s(TopoDS.Face(ex.Current()), loc)
         if tri is not None:
             tr, base = loc.Transformation(), len(pts)
+            # OCCT orders a face's nodes by its surface's normal: a reversed face (or a mirroring Location)
+            # turns them, so every triangle faces out (twin/cuts.py reads the outward normals)
+            turn = (ex.Current().Orientation() == TopAbs_REVERSED) != tr.IsNegative()
             pts += [tri.Node(k).Transformed(tr).Coord() for k in range(1, tri.NbNodes() + 1)]
-            tris += [[base + n - 1 for n in tri.Triangle(k).Get()] for k in range(1, tri.NbTriangles() + 1)]
+            for k in range(1, tri.NbTriangles() + 1):
+                a, b, c = tri.Triangle(k).Get()
+                tris.append([base + a - 1, base + c - 1, base + b - 1] if turn else [base + a - 1, base + b - 1, base + c - 1])
         ex.Next()
     if not pts:
         raise ValueError(f"part {part.id} has no triangulation")
