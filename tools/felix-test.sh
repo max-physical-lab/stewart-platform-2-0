@@ -19,13 +19,15 @@ repo=project/stewart-platform-2-0
 id=$ref-$$
 run=/tmp/sp2-test-$id
 lock=/tmp/sp2-test.lock
-wait=3600  # s in the queue before giving up (exit 75): a hung suite does not hold every later one
+wait=10800  # s in the queue before giving up (exit 75): a hung suite does not hold every later one; 3600 timed out behind 5 queued ~30 min suites
 ssh_() { ssh -o BatchMode=yes -o ConnectTimeout=10 "$@"; }
 [ "$ref" = "$(git rev-parse HEAD)" ] || echo "felix-test: $ref is not HEAD: the build products are HEAD's" >&2
 git diff --quiet HEAD -- || echo "felix-test: uncommitted changes are not tested" >&2
 
+# The run's whole process group (its ssh session): the children's command lines
+# do not hold $run (pytest, lockf's). Not this shell's: it holds $run too.
 cleanup() {
-  ssh_ "$felix" "pkill -f '$run' ; cd $repo && git worktree remove --force $run ; \
+  ssh_ "$felix" "for p in \$(pgrep -f '$run'); do g=\$(ps -o pgid= -p \$p) && [ \$g -ne \$(ps -o pgid= -p \$\$) ] && kill -- -\$g; done ; cd $repo && git worktree remove --force $run ; \
     git for-each-ref --format='%(refname)' refs/runs/$id | xargs -n1 git update-ref -d" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT

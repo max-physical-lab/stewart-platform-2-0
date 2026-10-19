@@ -54,6 +54,8 @@ def test_one_home_a_mode_change_moves_nothing(rig_json):
     s = Live(rig_json, lambda m: None, powered=True, seed=0)  # booted, on at pose 0
     home = np.array(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
     assert s.hello()["home"] == home.tolist() and np.any(home != 0)  # the rest pose, not pose 0
+    ext = json.loads((ASSETS / "motion_space.json").read_text())["extents"]
+    assert s.hello()["space"] == [[e["min"] for e in ext], [e["max"] for e in ext]]  # the sliders' tracks: the reach
     s._apply({"type": "mode", "mode": "balance"})
     _run(s, 1.5)  # the way home, then balancing about it (no ball: level)
     up = home + [0, 0, 10, 0, 0, 0]

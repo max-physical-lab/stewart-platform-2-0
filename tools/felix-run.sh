@@ -6,7 +6,8 @@
 # products (web/assets, cad/out: this working tree's) are set up as
 # tools/felix-test.sh sets them up, and removed afterwards.
 # Niced (10): the user's live twin (tools/felix-deploy.sh) comes first on felix.
-# SP2_WORKERS: parallel jobs use every core felix has free (space/cores.py).
+# Queued (tools/felix-slot.sh): two run slots, each on half the cores (SP2_WORKERS,
+# space/cores.py); a third run waits for a free one.
 set -eu
 (set -o pipefail) 2>/dev/null && set -o pipefail  # a failed tar is a failure
 [ $# -ge 2 ] || { echo "usage: sh tools/felix-run.sh <ref> '<command>' [path …]" >&2; exit 2; }
@@ -24,18 +25,23 @@ run=/tmp/sp2-run-$id
 back=$top/design/out/felix/$(git rev-parse --short "$ref")
 ssh_() { ssh -o BatchMode=yes -o ConnectTimeout=10 "$@"; }
 
+# The run's whole process group (its ssh session): the children's command lines
+# do not hold $run (pytest, lockf's). Not this shell's: it holds $run too.
 cleanup() {
-  ssh_ "$felix" "pkill -f '$run' ; cd $repo && git worktree remove --force $run ; \
+  ssh_ "$felix" "for p in \$(pgrep -f '$run'); do g=\$(ps -o pgid= -p \$p) && [ \$g -ne \$(ps -o pgid= -p \$\$) ] && kill -- -\$g; done ; cd $repo && git worktree remove --force $run ; \
     git for-each-ref --format='%(refname)' refs/runs/$id | xargs -n1 git update-ref -d" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
-trap 'exit 130' INT TERM
+trap 'kill $! 2>/dev/null; exit 130' INT TERM
 
 ssh_ "$felix" "cd $repo && git fetch -q oscar '+refs/heads/*:refs/runs/$id/*' && git worktree add -q --detach $run $ref \
   && ln -s ~/$repo/node_modules $run/node_modules"
 tar -C "$top" -cf - web/assets cad/out | ssh_ "$felix" "tar -C $run -xf -"
+ssh_ "$felix" "cat > $run/.slot.sh" < "$top/tools/felix-slot.sh"  # in $run: cleanup's pkill finds a waiting one
 status=0
-ssh_ "$felix" "cd $run && exec nice -n 10 env SP2_WORKERS=\$(sysctl -n hw.ncpu) PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH sh -c $(q "$cmd")" || status=$?
+# In the background and waited for: a TERM runs the cleanup now, not once the run ends.
+ssh_ "$felix" "cd $run && exec nice -n 10 env PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH sh $run/.slot.sh $(q "$cmd")" </dev/null &
+wait $! || status=$?
 if [ $# -gt 0 ]; then
   mkdir -p "$back"
   paths=; for f in "$@"; do paths="$paths $(q "$f")"; done

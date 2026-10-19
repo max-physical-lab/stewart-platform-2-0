@@ -48,7 +48,7 @@ from . import fwplay, fwsend, fwslots, usb
 from .firmware import QUIET
 from .firmware import TICK as FW_TICK
 from .host import Follow, Host
-from .machine import DRIFT, READ_HZ, XTAL, SimMachine, machine_clocks
+from .machine import DRIFT, READ_HZ, RPM_MAX, XTAL, SimMachine, machine_clocks
 from .runner import Runner
 
 OUT = ASSETS / "delivery.json"
@@ -57,7 +57,7 @@ PHASES = 16
 SEEDS = (1, 2, 3)  # the drives' clock draws (machine_clocks); the live tests hold out 4
 SECONDS = 2.5
 SKIP = 0.5  # s: the start (the host's first move from rest)
-F5_RPM = 1500  # the F5 speed field, as the live session's (host/plan.py RPM_MAX)
+F5_RPM = RPM_MAX  # the F5 speed field, as the live session's (host/machine.py)
 WINDOW = 200  # plant steps (20 ms)
 
 
