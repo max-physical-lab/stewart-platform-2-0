@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import math
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -131,9 +132,9 @@ class Rates:
         else:
             g = _build(z_b)
             CACHE.mkdir(parents=True, exist_ok=True)
-            tmp = f.with_suffix(".tmp.npz")
+            tmp = f.with_name(f"{f.stem}.{os.getpid()}.tmp.npz")  # parallel workers build it at once: each its own
             np.savez(tmp, **g)
-            tmp.replace(f)
+            os.replace(tmp, f)  # the last one wins; every one is the same table
         self.phis, self.ths, self.ss, self.D = g["phis"], g["ths"], g["ss"], g["D"]
         self.rate = crank_rate()
         grids = (self.phis, self.ths, self.ss)
