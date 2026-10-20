@@ -9,7 +9,7 @@
 3. **先壞的是驅動器的 stall 保護（0x9D）或離開動作空間**，不是翻倒或折腿：home 側向 4.9–5.9 N·s、roll/pitch 0.79–0.83 N·m·s 是 stall trip（該腿無力，留下 16–47 mm 偏移）；yaw 0.95 N·m·s、edge 2.8–3.8 N·s、+z 11.7 N·s 是離開空間（零件互穿 0.1–1.8 mm 後完全回位，residual 0）。**失效不隨 J 單調**：12.8 N·s 側擊撞上硬止擋後彈回，沒有 trip。
 4. **經典 Stewart 奇異分析之前沒做完**：只有 `design/coverage.py` 在射線上算運動學 Jacobian 的 σ_min、κ（`docs/mechanism.md` 寫著「Type-II 奇異面還沒計算」）。現在補上（`mech/singular.py`）：**認證動作空間裡有接近 Type-2 奇異的姿態**——σ_min(Ã) < 0.1 佔 2.6 %（95 % CI 2.1–3.2 %），最低 0.001（home 0.93）；0.68 %（0.45–1.03 %）的姿態光是撐住重力就超過驅動器上限。
 5. **在 plant 裡看得到**：近奇異姿態 A（σ_min 0.077）同一記錘擊的位移是 home 的 3.3–9.8 倍，但曲柄轉動每單位衝量幾乎不變（0.6–1.7 倍）——平台在連桿線退化的方向上變軟，驅動器卻「感覺不到」；最低模態 40 → 10 Hz；靜止時被自重壓下 7.8 mm／2.8°（線性模型預測 10 倍小：折疊點附近曲柄→姿態的映射是二次的）。D（σ 0.114）自重下垂 9 mm，一靜止就已在空間外。
-6. **主機的 Stream 會在那裡崩潰**：串流滑進重力 ≥ 驅動器上限 40 % 的區域時，`host/streambudget.py` 在 host tick 裡丟 ValueError（"gravity alone exceeds the acceleration budget"），即時 session 因而 "simulation failed, restarted"（冷開機），不是拒絕。Move 沿直線會被牆擋下（正常拒絕）。
+6. **主機的 Stream 曾在那裡崩潰（已修，`claude/stream-gravity`）**：串流滑進重力 ≥ 驅動器上限 40 % 的區域時，`host/streambudget.py` 在 host tick 裡丟 ValueError（"gravity alone exceeds the acceleration budget"），即時 session 因而 "simulation failed, restarted"（冷開機），不是拒絕。現在濾波器在那裡停下（煞回最後一個預算撐得住的姿態），頁面收到 `stream: stopped short: gravity …`；之後只接受重力撐得住的目標。Move 沿直線會被牆擋下（正常拒絕）。
 7. **建議**：動作空間（或至少 Stream/Move 的接受條件）加一個條件邊際：線性重力下垂 `sagMm`（Jq⁻¹g/k，誤差球度量）≤ 0.5 mm，約等於 σ_min(Ã) ≳ 0.25；會刪掉 ~11.5 % 的認證體積（10.5–12.7 %），全在空間邊緣（σ 與離 home 距離相關 −0.70）。這是改動作空間的預設行為，**本分支沒改**，見 §6。
 
 ## 1. 方法與工具
@@ -136,14 +136,14 @@ A = home + (−22.5, 113.2, −30.4, 9.0°, 22.9°, 7.9°)，σ_min 0.077（認�
 
 ### 5.4 主機的路徑
 
-- `host/streambudget.py` `at()`：重力 > 驅動器上限 40 % 的姿態直接 `raise ValueError`。串流沿牆滑進這區（例：目標 (−72, 72, −40, 2.7°, 15.4°, −16.7°)，在 (−70.2, 70.4, −9.0 絕對) 崩）→ host tick 例外 → 即時 session "simulation failed, restarted"。**這是缺陷**：應該在進入前拒絕（就像 Move）。
+- `host/streambudget.py` `at()`：重力 > 驅動器上限 40 % 的姿態丟 `GravityLimit`。以前它直接從 host tick 冒出：串流沿牆滑進這區（例：目標 (−72, 72, −40, 2.7°, 15.4°, −16.7°)，在 (−70.2, 70.4, −9.0 絕對) 崩）→ 即時 session "simulation failed, restarted"。現在 `host/setpoint.py` 接住它：目標退回最後一個預算撐得住的姿態、用那裡的預算煞停（同 reach 的邊），標記 blocked，之後的目標要 `StreamBudget.holds`（另一個 Dynamics，第一次被拒時才建）通過才接受；`commands.walked` 把理由送給頁面一次（`tests/test_stream_gravity.py`：純濾波器從 home 串向那裡，停在 (−69.8, 70.0, −8.7, 2.6°, 14.9°, −16.2°)）。
 - Move（`host/plan.py`）的門檻是 80 %，而且直線被牆擋，正常拒絕。
 
 ## 6. 建議與待辦
 
 決策（需要決定就照這個做；都會改預設行為，所以本分支沒改）：
 1. **動作空間加條件邊際**：在 `space/` 的姿態判定加一條「線性重力下垂 `sagMm` ≤ 0.5 mm」（`mech/singular.py` 的 Jq、`mech/dynamics.py` 的 g、`drive_loop` 的 k；每姿態 ~1 ms），或等價的 σ_min(Ã) ≥ 0.25。刪 ~11.5 % 的認證體積，全在邊緣；極值（`motion_space.json` extents）會縮。改了要 `SEARCH` 加一、重跑 `npm run space`。若不想動空間，至少 Stream 的接受與 Move 的規劃都要用同一條。
-2. **修 Stream 崩潰**：`streambudget.at` 遇到 gravity-share ≥ 0.4 時回 None／拒絕這段串流，不在 tick 裡 raise（若採 1，這區已不在空間內，但仍應防禦）。
+2. ~~修 Stream 崩潰~~：已修（`claude/stream-gravity`，§5.4）。
 3. **扭擊手勢上限**：`HIT["torque"]` 0.8 N·m·s ≥ roll 的 stall 門檻 0.795（pitch 0.83）：降到 ≤ 0.5（四成餘量）。
 4. **電池的 chirp**：上限提到 ≥ 100 Hz（drive 模態 41–57 Hz），或改用錘擊 + ERA（`host/tapmodes.py`）。
 5. **約束柔度**：plant 的柔度多 31–37 %、近奇異時的下垂更大一些來自 MuJoCo 約束軟度，不是真機的東西；要嘛把 weld/關節的 solref 調硬（受 refsafe 2·dt 限制），要嘛換成真實的柔度來源（皮帶、背隙），屬模型保真度工作。
