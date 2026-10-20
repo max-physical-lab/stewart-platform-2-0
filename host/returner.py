@@ -45,6 +45,7 @@ from .flight import Flight, FlightSpec
 from .plan import plan_path
 from .rate import RATE
 from .retlearn import Learner
+from .retzone import PER_TOLD, ZoneAim
 
 STATS, HISTORY = 20000, 50
 RADIUS = 140.0  # mm: the plate's (rig.json platform radius)
@@ -66,7 +67,7 @@ def of(live, approach) -> "Return":
     return Return(BALLS[live.ball], live.sensor.cam, target, approach=approach, base=live.plant.home, glide=glide)
 
 
-class Return(Learner, ReturnExt):
+class Return(Learner, ReturnExt, ZoneAim):
     def __init__(self, ball: Ball, cam: Camera, target, spec: ReturnSpec = SPEC,
                  flight_spec: FlightSpec = FlightSpec(), approach=None, base=None, glide=None):
         """approach: (plan, t0) run first (the way home); glide(setpoint) -> a plan home from wherever the setpoint
@@ -75,6 +76,8 @@ class Return(Learner, ReturnExt):
         fresh()  # the assets as they are now (a rebuild since: new sheets, rates; catching/machine.py)
         self.planner = Planner(ball, law(ball), target, cam.center, cam.plate_top, RADIUS)
         self.kappa = Restitution(self.planner.law)
+        self.aim, self.zone_q, self.zone_flight, self.zone_tried = np.zeros(3), None, None, 0  # (host/retzone.py)
+        self.aim_used = 0.0
         self.z_b = self.planner.z_b
         if base is not None and np.abs(np.asarray(base, float) - sheet_pose_ab(self.z_b, 0, 0, 0)).max() > 1e-6:
             raise ValueError(f"Return waits at the sheets' origin {sheet_pose_ab(self.z_b, 0, 0, 0)}, not {base}")
@@ -160,6 +163,8 @@ class Return(Learner, ReturnExt):
         if self.pending is None and (f.x is not None and t - f.seen > f.spec.lost and (st is None or t > paths[2].t)
                                      or f.x is None and st is not None and t > paths[2].t):  # (an early plan never seen)
             self.flight.reset()  # gone: wait for the next one
+            if self.spec.zone:
+                self._zone_reset()
             self.strike, self.phase = None, None
         tl = t + self.spec.lag
         pose = _pose(self.z_b, *(p.at(tl) for p in paths))
@@ -220,10 +225,16 @@ class Return(Learner, ReturnExt):
         cut = t_in + self.spec.lag
         start = tuple(path_until(q, cut) for q in self.paths)
         t0 = time.perf_counter()
+        if self.spec.zone:
+            self._zone_reset(EARLY)
         new, self.info = self.planner.plan(cut, start, t, np.asarray(p, float), np.asarray(v, float))
+        if new is None and self.spec.zone:
+            new, self.info = self._zone(self.spec.zone, lambda: self.planner.plan(cut, start, t, np.asarray(p, float),
+                                                                                  np.asarray(v, float)), p, v, PER_TOLD)
         self.stats["plan_s"].append(time.perf_counter() - t0)
         if new is not None:
             self.pending, self.phase = (t_in, (new.a, new.b, new.s), new), EARLY
+            self.aim_used = float(np.hypot(*self.aim[:2]))
             self.stats["early"] += 1
             out["planned"] = True
         self.early = out
@@ -237,6 +248,7 @@ class Return(Learner, ReturnExt):
         phase = self.flight.resets
         if self.phase == EARLY and planned is not None:
             self.phase = phase  # the camera's flight is the launch's: refined from the early plan, its commit rules
+            self.zone_flight = phase if self.zone_flight == EARLY else self.zone_flight  # (and at its aim)
         if planned is not None and phase == self.phase:
             left = planned.t_c - now
             if left < s.commit + s.plan_delay:
@@ -244,6 +256,8 @@ class Return(Learner, ReturnExt):
             if now - self.last < s.every and left > s.commit + s.plan_delay + 1 / 60:
                 return  # refined at most every `every` s, and once more just before the commit
         self.last = now
+        if s.zone and self.zone_flight != phase:
+            self._zone_reset(phase)
         t_in = now + s.plan_delay
         base = self.pending[1] if self.pending else self.paths
         assert base is not None  # frames are taken once the paths are (frame())
@@ -252,6 +266,9 @@ class Return(Learner, ReturnExt):
         t0 = time.perf_counter()
         try:
             new, self.info = self.planner.plan(cut, start, est["t"], est["pos"], est["vel"])
+            if new is None and s.zone:  # the zone's other aims, a few a frame
+                new, self.info = self._zone(s.zone, lambda: self.planner.plan(cut, start, est["t"], est["pos"], est["vel"]),
+                                            est["pos"], est["vel"])
         finally:
             self.stats["plan_s"].append(time.perf_counter() - t0)
         if new is None:
@@ -265,5 +282,6 @@ class Return(Learner, ReturnExt):
             self.stats["jumps"] += 1
             return
         self.stats["plans"] += 1
+        self.aim_used = float(np.hypot(*self.aim[:2]))  # (the strike in force's aim off the target, mm)
         self.phase = phase
         self.pending = (self.pending[0] if self.pending else t_in, paths, new)
