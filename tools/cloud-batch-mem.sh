@@ -46,13 +46,13 @@ gate_scan() {  # gates_live, gates_age, gates_need_mb: the gates of this machine
 
 set_budget() {  # MEMBUDGET, CAP and gate_hold for this tick. No gate about: the full lane share (MEMFULL: 0.9 of the RAM the box shows) and the hard slot cap (HARD).
   # A gate on its way or running (a test:changed run, -m 'not slow and not timing': no timing test needs a quiet box): the batch goes on, within the reserve (MEMRES,
-  # SP2_BATCH_MEM_FRAC = 0.8 of the share: what the gate's workers need) and the nominal slots (SLOTS, not HARD); nothing over them and nothing opportunistic starts, and
-  # one opportunistic job is stopped while the gate is short of memory (tools/cloud-batch-opp.sh). SP2_GATE_HOLD_S > 0 brings back the old hold: no new job at all for that many seconds of a gate.
+  # SP2_BATCH_MEM_FRAC = 0.8 of the share: what the gate's workers need) and the same hard cap (a gate capped at SLOTS idled the box behind one 30-wide tail, 10-20);
+  # an opportunistic start counts the gate's need too, and one opportunistic job is stopped while the gate is short of memory (tools/cloud-batch-opp.sh). SP2_GATE_HOLD_S > 0 brings back the old hold: no new job at all for that many seconds of a gate.
   local was=$gate_hold hold=${SP2_GATE_HOLD_S:-0}
   gate_scan
   CAP=$HARD
   if [ "$gates_live" -gt 0 ]; then
-    MEMBUDGET=$MEMRES CAP=$SLOTS
+    MEMBUDGET=$MEMRES
     gate_hold=0; [ "$hold" -le 0 ] || [ "$gates_age" -gt "$hold" ] || gate_hold=1
   else MEMBUDGET=$MEMFULL gate_hold=0; fi
   [ "$was" = "$gate_hold" ] || { [ "$gate_hold" = 1 ] && echo "cloud-batch: a gate is on its way ($gates_live): no new jobs until it is gone (running jobs go on)" || echo "cloud-batch: no gate holds the batch now"; }

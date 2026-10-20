@@ -13,14 +13,14 @@ from batch_driver import Batch, Run, _dead
 from test_cloud_batch_cpu import _status, _warm
 
 
-def _box(tmp_path, avail=18.0, cores=1.0, c_n=2, c_mem="3", env=None, extra=(), head=True, load=None):
+def _box(tmp_path, avail=18.0, cores=1.0, c_n=2, c_mem="3", env=None, extra=(), head=True, load=None, ramp=0):
     b = Batch(tmp_path)
     if load is not None:
         b.load(load)
     (b.tmp / "state" / "mem").write_text("20\n")
     b.cpu(cores)
     b.mem_avail(avail)
-    b.env["SP2_BATCH_OPP_RAMP_S"] = "0"  # (the ramp guard has its own test; the others start the opportunistic job beside a job that has long peaked)
+    b.env["SP2_BATCH_OPP_RAMP_S"] = str(ramp)  # (0 but in the ramp tests; the others start the opportunistic job beside a job that has long peaked)
     b.add("x", 2, 30, "h", "out", "--mem", "8")
     b.add("x", c_n, 20, "c", "out", "--mem", c_mem)
     if head:
@@ -106,19 +106,37 @@ def test_nothing_starts_opportunistically_without_room_or_with_a_reason_to_wait(
         r.drain(dt=15, finishing=True)
 
 
-def test_a_test_gate_on_its_way_stops_it_and_the_gate_going_lets_it_in(tmp_path):
+def _gate_run(tmp_path, need_mb):
     b, r = _box(tmp_path, env={"SP2_GATE_HOLD_S": "30"})
     sleeper = subprocess.Popen(["sleep", "600"])
+    (tmp_path / "state" / f"gate.{sleeper.pid}").write_text(f"1000000 {need_mb}\n")
+    r.step()
+    r.step(31)
+    r.step(15)  # past the hold: H starts by slots and charge
+    _warm(r, 8)
+    return b, r, sleeper
+
+
+def test_a_test_gate_short_of_memory_keeps_it_out_and_the_gate_going_lets_it_in(tmp_path):
+    """A live gate's need is in the opportunistic memory sum: a gate that needs most of the box keeps C out until it goes."""
+    b, r, sleeper = _gate_run(tmp_path, 60000)
     try:
-        (tmp_path / "state" / f"gate.{sleeper.pid}").write_text("1000000\n")
-        r.step()
-        r.step(31)
-        r.step(15)  # past the hold: H starts (by slots and charge), C does not (the gate is still about)
-        _warm(r, 8)
         assert _started(b) == ["h"] and _opp(b) == []
         sleeper.kill()
         sleeper.wait()
-        r.step(15)  # the gate is gone, 60 s since H started, the readings are fresh: C goes in at once
+        r.step(15)  # the gate is gone, the readings are fresh: C goes in at once
+        assert _started(b) == ["h", "c"] and _opp(b) == ["c"]
+        r.finish("h", "c")
+        r.drain(dt=15, finishing=True)
+    finally:
+        sleeper.kill()
+
+
+def test_a_test_gate_with_room_beside_it_does_not_keep_it_out(tmp_path):
+    """A gate is not a hold (10-20: gates capped the batch at SLOTS and refused every opportunistic start, the box idled at 2 cores behind one tail):
+    with the gate's need in the sum and room left, C starts beside it."""
+    b, r, sleeper = _gate_run(tmp_path, 100)
+    try:
         assert _started(b) == ["h", "c"] and _opp(b) == ["c"]
         r.finish("h", "c")
         r.drain(dt=15, finishing=True)
@@ -212,3 +230,22 @@ def test_the_batch_stops_an_opportunistic_job_when_available_memory_runs_low(tmp
     assert m["opp_stops"] == "1" and m["opp_kills"] == "1", m
     assert int(m["opp_lost_low_s"]) == int(m["opp_lost_s"]) > 0 and m["opp_lost_gate_s"] == m["opp_lost_oom_s"] == "0", m
     assert b.exit_codes() == {"j1": "0", "j2": "0", "j3": "0"}
+
+
+def test_a_ramping_opportunistic_job_counts_in_the_next_ones_room(tmp_path):
+    """10-20: j75 started opportunistically beside rq-p2, itself opportunistic and a few minutes old; the reading did not show rq-p2's peak yet, both grew,
+    and the low-water mark stopped both. An opportunistic job under the ramp time is charged in full in the next one's room, like a guaranteed one.
+    2 of 20 GB used; C = 6 GB, D = 7 GB: 2 + 7 + 2.6 (reserve) fits the 17.1 GB share alone, not with C's 6 GB still ramping."""
+    b, r = _box(tmp_path, extra=[(2, 10, "d", "3.5")], ramp=300)  # (W, the wider head, keeps D a candidate)
+    r.step()
+    r.step(310)
+    _warm(r, 2)  # H is past its ramp: C goes in on the measured room
+    assert _opp(b) == ["c"], b.lines()
+    r.step(25)
+    r.step(25)  # past the gap, C still ramping: D does not fit
+    assert _opp(b) == ["c"], b.lines()
+    r.step(300)
+    _warm(r, 2)  # C past its ramp: D goes in
+    assert _opp(b) == ["c", "d"], b.lines()
+    r.finish("h", "c", "d")
+    r.drain(dt=15, finishing=True)

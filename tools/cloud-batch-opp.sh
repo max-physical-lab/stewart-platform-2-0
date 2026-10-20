@@ -25,13 +25,15 @@ mem_measure() {  # mem_avail_mb, mem_total_mb (kB -> MB), load_c (loadavg x 100)
   case "${la:-}" in ''|*[!0-9]*) ;; *) load_c=$la ;; esac
 }
 
-opp_ramp_mb() {  # the full charge of every guaranteed job started less than SP2_BATCH_OPP_RAMP_S (300) s ago: it is still ramping, the box's reading does not show its
-  # peak yet (r5: rq-p2 started on 7.7 GB used beside an n=24 and an n=12 job a minute old, and the box ran out). Opportunistic jobs are not counted: the reading has them.
+opp_ramp_mb() {  # the full charge of every job started less than SP2_BATCH_OPP_RAMP_S (300) s ago: it is still ramping, the box's reading does not show its
+  # peak yet (r5: rq-p2 started on 7.7 GB used beside an n=24 and an n=12 job a minute old, and the box ran out). Opportunistic ones too: j75 started beside a
+  # ramping opportunistic rq-p2 and both were stopped at the low-water mark (10-20).
   local j now t0 sum=0; now=$(bnow)
   for j in $running; do
-    [ "${J_opp[j]:-0}" != 1 ] || continue
     t0=$(cat "$bdir/${J_id[j]}.t0" 2>/dev/null) || continue
-    if [ $((now - t0)) -lt "${SP2_BATCH_OPP_RAMP_S:-300}" ]; then sum=$((sum + J_chg[j])); fi
+    if [ $((now - t0)) -lt "${SP2_BATCH_OPP_RAMP_S:-300}" ]; then
+      if [ "${J_opp[j]:-0}" = 1 ]; then sum=$((sum + J_n[j] * J_mb[j])); else sum=$((sum + J_chg[j])); fi  # (an opportunistic job's J_chg is 0: off the books)
+    fi
   done
   echo "$sum"
 }
@@ -39,10 +41,10 @@ opp_ramp_mb() {  # the full charge of every guaranteed job started less than SP2
 opp_fits() {  # opp_fits <index>: may this job start opportunistically now? (the conditions in the header)
   local i=$1
   [ "${SP2_BATCH_OPP:-1}" != 0 ] && [ "${J_noopp[i]:-0}" != 1 ] && [ "$i" != "${starved:-}" ] && [ "$mem_avail_mb" -ge 0 ] && [ "$MEMFULL" -gt 0 ] || return 1
-  [ "$gates_live" -eq 0 ] && [ $((busy + J_n[i])) -le "$CAP" ] || return 1  # (no test gate about; the processes forked stay under the hard cap)
+  [ $((busy + J_n[i])) -le "$CAP" ] || return 1  # (the processes forked stay under the hard cap; a live test gate's need is in the memory sum below)
   [ $(($(bnow) - last_start)) -ge "${SP2_BATCH_OPP_GAP_S:-20}" ] || return 1  # (the probe runs every 10 s: the next reading has seen the last start)
   [ "$load_c" -lt 0 ] || [ "$load_c" -lt $((nvcpu * ${SP2_BATCH_LOAD_MAX_PCT:-150})) ] || return 1  # thrash guard: the 60 s mean runnable load (loadavg) is under 1.5 x vCPU (at 54 on 32 the ssh to the box timed out)
-  [ $((mem_total_mb - mem_avail_mb + $(opp_ramp_mb) + J_n[i] * J_mb[i] * ${SP2_BATCH_OPP_CHARGE_PCT:-100} / 100 + MEMFULL * ${SP2_BATCH_OPP_RESERVE_PCT:-15} / 100)) -le "$MEMFULL" ]
+  [ $((mem_total_mb - mem_avail_mb + $(opp_ramp_mb) + gates_need_mb + J_n[i] * J_mb[i] * ${SP2_BATCH_OPP_CHARGE_PCT:-100} / 100 + MEMFULL * ${SP2_BATCH_OPP_RESERVE_PCT:-15} / 100)) -le "$MEMFULL" ]
 }
 
 opp_release() {  # opp_release <index>: a running opportunistic job leaves the books (it ended, or it is requeued)
