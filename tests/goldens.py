@@ -53,3 +53,11 @@ def golden(request):
         assert got == json.loads(p.read_text()), f"differs from the {float_env.key()} golden {p.name}"
 
     return check
+
+
+def pytest_collection_modifyitems(items) -> None:
+    """A test that asks for the `golden` fixture carries the `golden` marker: `-m golden` selects the tests that
+    compare against a per-platform record, and a test cannot use the record without being counted as one."""
+    for item in items:
+        if "golden" in getattr(item, "fixturenames", ()):
+            item.add_marker(pytest.mark.golden)
