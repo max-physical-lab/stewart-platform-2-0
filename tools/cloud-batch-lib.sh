@@ -219,3 +219,11 @@ write_summary() {
     echo; echo "sar: design/out/cloud/batch-$stamp/sar.txt"
   } > "$summary"
 }
+
+write_kpi() {  # the batch's KPI line (kpi.jsonl next to the batch dirs) and the same block at the end of its summary (tools/cloud_kpi.py)
+  local out
+  { echo "t_start=$t_start"; echo "t_end=$(bnow)"; echo "nvcpu=$nvcpu"; echo "slots=$SLOTS"; echo "rate=$CLOUD_RATE"; echo "interrupted=$interrupted"; echo "queue=${Q%.tsv}"; } > "$bdir/meta"
+  out=$(uv run --no-project python "$here/cloud_kpi.py" record "$bdir" --out "${SP2_BATCH_OUT:-$top/design/out/cloud}/kpi.jsonl" 2>&1) || out="KPI: failed: $out"
+  { echo; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$summary"
+  printf '%s\n' "$out" | tail -1
+}

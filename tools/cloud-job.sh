@@ -41,10 +41,12 @@ newer() {  # NUL-separated paths of what the job wrote (not the venv, node_modul
 }
 body() {  # uv sync, then the command in tools/lane.sh (p processes; the box's RAM sizes the lane)
   p=$1 cmd=$2
+  ts=$(date +%s)
   cd "jobs/$id"
   mem=$(awk '/MemTotal/ {print int($2/1048576)}' /proc/meminfo)
   echo "box: $(nproc --all) vCPU, ${mem} GB, $(uname -m); job $id, $p processes, numba cache $(du -sh ~/.cache/sp2-numba 2>/dev/null | cut -f1)"
   uv sync --frozen -q || return $?  # (the caller runs body inside `||`, where set -e is off)
+  echo "@@SP2 setup=$(($(date +%s) - ts))"  # (tools/cloud_kpi.py: venv sync before the command)
   touch .sp2-mark; sleep 1  # what the job writes is newer than this (`back`)
   # The lane is ~/lane.sh, the caller's tools/lane.sh as of the ship (an older checkout's lane counts RAM): one slot per
   # vCPU (SP2_LANE_CPU), oversubscribed 2× (SP2_LANE_SLOTS = 2·ncpu): jobs hold their slots through serial phases (a
@@ -139,8 +141,10 @@ drun)  # the detached body (the unit's command)
   ( while sleep "${SP2_LOG_SYNC:-30}"; do s3up "jobs/$id.log" log; done ) & syncer=$!
   r=0; ( body "$p" "$cmd" ) || r=$?
   kill $syncer 2>/dev/null || :
+  t1=$(date +%s)
   ah_pub=$(products "$r") || ah_pub=
   publish "$r" "$t0" "$(date +%s)" "$ah_pub" || :
+  echo "@@SP2 publish=$(($(date +%s) - t1))" >> "jobs/$id.log"  # (build products + results to S3; tools/cloud_kpi.py)
   echo "$r" > "jobs/$id.exit.tmp" && mv "jobs/$id.exit.tmp" "jobs/$id.exit"  # last: a caller that sees it can fetch the results
   exit "$r" ;;
 run)  # attached (SP2_SHIP_LEGACY=1): the old protocol, output on this ssh

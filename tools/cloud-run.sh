@@ -118,14 +118,19 @@ main() {
     else where="$mode $_t $iid"; fi
   fi
   [ -n "$p" ] || p=$(( $(ssh_ "$box" nproc --all) / 2 ))
+  t1=$(date +%s)
   cloud_ship "$ref" "$short-$$" || { echo "$tool: shipping to the box failed" >&2; exit 69; }
+  t2=$(date +%s)
   status=0
   cloud_job "$p" "$cmd" "$@" || status=$?  # (the paths are the results to publish)
+  t3=$(date +%s)
   if [ $# -gt 0 ]; then
     if cloud_back "$back" "$@"; then echo "$tool: copied $* to $back" >&2
     else echo "$tool: copying $* back failed" >&2; [ "$status" -ne 0 ] || status=1; fi
   fi
-  echo "$tool: $cmd at $short on $where: exit $status, $((($(date +%s) - t0 + 59) / 60)) min" >&2
+  t4=$(date +%s)
+  echo "@@SP2 times boot=$((t1 - t0)) ship=$((t2 - t1)) job=$((t3 - t2)) back=$((t4 - t3))" >&2  # (tools/cloud_kpi.py: where a job's wall went)
+  echo "$tool: $cmd at $short on $where: exit $status, $(((t4 - t0 + 59) / 60)) min" >&2
   exit $status
 }
 main "$@"

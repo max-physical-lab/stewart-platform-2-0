@@ -12,8 +12,9 @@
 spec_work_commit() {  # spec_work_commit <checkout>: prints a commit of HEAD + the working tree
   local idx c
   idx=$(mktemp "${TMPDIR:-/tmp}/sp2-spec-index.XXXXXX")
-  c=$(cd "$1" && { cp "$(git rev-parse --git-path index)" "$idx" 2>/dev/null || :; }
-      export GIT_INDEX_FILE=$idx; { [ -s "$idx" ] || git read-tree HEAD; } && git add -A \
+  # (a fresh index from HEAD, not a copy of the real one: its stat data would let git skip a file edited within the same second
+  # and byte count as the entry — "racy git" — and the snapshot would silently miss the edit)
+  c=$(cd "$1" && rm -f "$idx" && export GIT_INDEX_FILE=$idx && git read-tree HEAD && git add -A \
       && git commit-tree "$(git write-tree)" -p HEAD -m "work in progress") || { rm -f "$idx"; return 1; }
   rm -f "$idx"
   printf '%s\n' "$c"

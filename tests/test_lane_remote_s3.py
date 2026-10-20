@@ -78,3 +78,31 @@ def test_a_changed_file_is_never_stored_under_the_wrong_sha(tmp_path):
     f.write_text("now")
     r = subprocess.run(["bash", str(ROOT / "tools" / "cloud-s3.sh"), "put", "0" * 64, str(f)], env=b.env, capture_output=True, text=True)
     assert r.returncode != 0 and "changed since its manifest" in r.stderr and _s3(b) == []
+
+
+def _publish(b: Box) -> str:
+    r = subprocess.run(["bash", str(ROOT / "tools" / "cloud-publish.sh"), str(b.repo)], env=b.env, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    return r.stdout.strip()
+
+
+def test_a_queued_set_is_shipped_as_it_was_not_as_the_tree_is_now(tmp_path):
+    """cloud-run --assets <set> (a batch job's spec): the box gets the products the job was queued with, this tree's files are
+    not read and nothing is uploaded, however much the tree changed while the job waited."""
+    b = Box(tmp_path)
+    _assets(b)
+    ah = _publish(b)
+    n = b.count("s3put")
+    (b.repo / "web" / "assets" / "two.json").write_text("changed-after-queueing")
+    code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_SHIP_AH=ah)
+    assert (code, reason) == (0, ""), err
+    assert b.count("s3put") == n and b.count("upload") == 0, err  # no new object, no manifest
+    got = b.fake / "boxhome" / "assets" / ah / "web" / "assets" / "two.json"
+    assert got.read_text() == "two" * 500  # the queued content, not the edited file
+
+
+def test_a_queued_set_that_s3_does_not_have_fails_the_ship_loudly(tmp_path):
+    b = Box(tmp_path)
+    _assets(b)
+    code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_SHIP_AH="f" * 16)
+    assert "shipping to the box failed" in reason and b.count("run") == 0 and "not in S3" in err, (code, reason, err)

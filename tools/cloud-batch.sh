@@ -99,6 +99,7 @@ finish() {
     bash "$UP" --down --batch-finish "${lease_name:-batch-none}" || echo "cloud-batch: the box stays up: something else is using it (the idle watchdog stops it when that ends)" >&2
   elif [ -n "$lease_name" ]; then bash "$UP" --release "$lease_name" || :; fi
   write_summary
+  write_kpi
   echo "cloud-batch: summary $summary"
 }
 
