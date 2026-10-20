@@ -24,6 +24,8 @@ from .traj import Path
 
 HELD_N = 6  # frames (50 ms) that show a held ball: sideways within HELD_MM, not falling faster than HELD_VZ
 HELD_MM, HELD_VZ = 1.5, 250.0  # (a let-go ball falls 490 mm/s after 50 ms; depth noise ~5 mm at 0.5 m)
+A_GLIDE = 500.0  # mm/s²: the glide home's sideways acceleration at most (its feedforward tilt ≤ 2.9°)
+J_GLIDE = 10000.0  # mm/s³: and its jerk (the tilt's rate ≤ 58°/s)
 ALONG = 0.01  # s between the slide's points a band must cover
 HELD_UP = 20.0  # mm above the plate at least: a ball sitting on it (still, too) is Catch's to hand off
 
@@ -172,15 +174,17 @@ class InterceptCatch(Catch):
         self.xs, self.ys, self.aimed = nx, ny, np.asarray(xy, float)
 
     def _hand_off(self, t: float, host, est: dict) -> None:
-        """The glide home from where the plate is: sideways and up at once, over the longer of the two
-        (Catch's glide speed)."""
+        """The glide home from where the plate is: sideways and up at once, over the longest of the two at
+        Catch's glide speed and the sideways quintic's bounds on its feedforward tilt (5.77·d/T² ≤ A_GLIDE,
+        60·d/T³ ≤ J_GLIDE: a 6 mm glide in 76 ms swung it ±10° at 2000°/s)."""
         x, y = self._xy(t)
         super()._hand_off(t, host, est)
         self.blend = (t, host.setpoint.copy())  # Balance's first pose (its tilt) blended in, not a step (host/catch.py BLEND)
         assert self.glide is not None
         z, home = self.glide.segs[0].c[0], self.base
-        far = max(abs(home[2] - z), math.hypot(home[0] - x, home[1] - y))
-        t1 = t + max(1.875 * far / self.spec.glide, 0.05)
+        side = math.hypot(home[0] - x, home[1] - y)
+        t1 = t + max(1.875 * max(abs(home[2] - z), side) / self.spec.glide, math.sqrt(5.77 * side / A_GLIDE),
+                     (60 * side / J_GLIDE) ** (1 / 3), 0.05)
         self.glide = Path(z, t).to(t1, (float(home[2]), 0, 0))
         self.glide_xy = Path(x, t).to(t1, (float(home[0]), 0, 0)), Path(y, t).to(t1, (float(home[1]), 0, 0))
         self.xs = self.ys = self.slid = self.zb = None
