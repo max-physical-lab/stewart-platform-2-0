@@ -250,7 +250,7 @@ def test_the_reading_is_one_ssh_to_the_box_the_state_file_names_and_no_aws(tmp_p
     reading (exit 1). A stand-in ssh first on the PATH: nothing leaves this machine."""
     bin_ = tmp_path / "bin"
     bin_.mkdir()
-    (bin_ / "ssh").write_text(f'#!/bin/sh\necho "$@" > {tmp_path}/args\necho "123 456"\n')
+    (bin_ / "ssh").write_text(f'#!/bin/sh\necho "$@" > {tmp_path}/args\necho "123 456 65536 32768"\n')
     (bin_ / "aws").write_text(f'#!/bin/sh\necho aws >> {tmp_path}/aws\nexit 1\n')
     for f in bin_.iterdir():
         f.chmod(0o755)
@@ -261,9 +261,9 @@ def test_the_reading_is_one_ssh_to_the_box_the_state_file_names_and_no_aws(tmp_p
     assert r.returncode == 1 and not (tmp_path / "args").exists()  # (no lane in the state file)
     (state / "lane").write_text("i-abc 203.0.113.9\n")
     r = subprocess.run(["bash", str(ROOT / "tools" / "cloud-cpu.sh")], env=env, capture_output=True, text=True, timeout=30)
-    assert r.returncode == 0 and r.stdout.split() == ["123", "456"], r
+    assert r.returncode == 0 and r.stdout.split() == ["123", "456", "65536", "32768"], r
     args = (tmp_path / "args").read_text()
-    assert "ubuntu@203.0.113.9" in args and "/proc/stat" in args and "ControlMaster=auto" in args and not (tmp_path / "aws").exists(), args
+    assert "ubuntu@203.0.113.9" in args and "/proc/stat" in args and "MemAvailable" in args and "ControlMaster=auto" in args and not (tmp_path / "aws").exists(), args
 
 
 def test_cloud_cpu_learns_the_share_like_the_memory(tmp_path, monkeypatch):

@@ -33,6 +33,7 @@
 #         --allow-tests  let a test command through (see below)
 #         --mem GB       what each process holds at its peak (the box's lane charges it; default: tools/cloud_mem.py, from measured peaks)
 #         --lane-prio N  0 test gate (test:changed; leaves $CLOUD_STATE/gate.<pid>, which holds the batch), 1 normal (default); batch jobs 1 gate … 4 filler: who gets the box's room first when jobs wait for memory
+#         --opp          preemptible (tools/cloud-batch-opp.sh): the job's processes run at oom_score_adj 1000, so the kernel kills them first, in a lane of their own
 #         --assets AH    the build products are the S3 set AH (a queued job's spec, tools/cloud-batch.sh): this tree's files are not read
 #         --dry-run      validate the exact launch spec (`aws ec2 run-instances --dry-run`) and stop
 #
@@ -54,7 +55,7 @@ main() {
   . "$(dirname "$0")/cloud-lib.sh"
   . "$here/cloud-ship.sh"
   . "$here/cloud-follow.sh"
-  type= od=0 fb=0 max=120 tests=0 dry=0 cold=0 up=0 p= job_gb= lane_prio=
+  type= od=0 fb=0 max=120 tests=0 dry=0 cold=0 up=0 p= job_gb= lane_prio= opp=
   while [ $# -gt 0 ]; do case $1 in
     -t) type=${2:?}; shift 2 ;;
     -w) p=${2:?}; shift 2 ;;
@@ -68,6 +69,7 @@ main() {
     --assets) export SP2_SHIP_AH=${2:?}; shift 2 ;;
     --mem) job_gb=${2:?}; shift 2 ;;
     --lane-prio) lane_prio=${2:?}; shift 2 ;;
+    --opp) opp=1; shift ;;
     -*) echo "$tool: unknown flag $1" >&2; exit 2 ;;
     *) break ;;
   esac; done
