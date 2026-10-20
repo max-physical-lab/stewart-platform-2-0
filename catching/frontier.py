@@ -34,6 +34,7 @@ import numpy as np
 from balance.ball import BALLS
 from balance.montecarlo import LEVEL
 from balance.sensor import CameraSpec
+from host.catchspec import CatchSpec
 from space.cores import count, workers
 
 from .trial import run
@@ -90,7 +91,7 @@ def trial(job, on_step=None) -> dict:
     cam = CameraSpec(latency=c["latency"], noise_px=c["noise_px"], noise_d_px=c["noise_px"])
     case = release(c)
     try:
-        m, _ = run(case, c["ball"], truth, cam, seed=c["seed"],
+        m, _ = run(case, c["ball"], truth, cam, spec=replace(CatchSpec(), **c.get("spec", {})), seed=c["seed"],
                    level=tuple(c["level"]), duration=DURATION, catch=v.catch, hold=c.get("hold", 0.0), ext=v.ext,
                    told=v.told, on_step=on_step, planner=c.get("planner", "tick"),
                    world=WorldErr(**c.get("world", {})))
@@ -139,6 +140,8 @@ def main() -> None:
     ap.add_argument("--psi", type=float, default=180.0, help="deg from the outward radial at (r, φ): 180 inbound, 90 tangential")
     ap.add_argument("--world", type=WorldErr.parse, default=WorldErr(),
                     help="the real machine's calibration errors, e.g. j0=2,zero=0.5,z=1,cam_mm=2,cam_deg=0.5 (catching/worlderr.py)")
+    ap.add_argument("--spec", type=lambda s: {k: float(v) for k, v in (p.split("=") for p in s.split(",") if p)},
+                    default={}, help="Catch's parameters off their defaults, e.g. glide_tilt=12 (host/catchspec.py)")
     ap.add_argument("--latency", type=float, default=None, help="s: every trial's camera latency (not drawn 10–40 ms)")
     ap.add_argument("--de-scale", type=float, default=1.0, help="the ball's drawn e error (±0.05) × this")
     ap.add_argument("--shard", default="0/1", help="i/k: this run's every k-th trial from the i-th (outputs merge in compare)")
@@ -149,7 +152,7 @@ def main() -> None:
     i, k = map(int, a.shard.split("/"))
     over = {"hold": a.hold, "planner": a.planner, **({"vh": a.vh, "psi": a.psi} if a.vh else {}),
             **({"world": asdict(a.world)} if a.world != WorldErr() else {}),
-            **({"latency": a.latency} if a.latency is not None else {})}
+            **({"latency": a.latency} if a.latency is not None else {}), **({"spec": a.spec} if a.spec else {})}
     todo = [{**c, "level": [a.level_scale * x for x in c["level"]], "de": a.de_scale * c["de"], **over}
             for c in jobs(a.ball, a.h, a.r, a.phi, a.n, a.seed)[i::k]]
     with ProcessPoolExecutor(a.j or workers()) as ex:
@@ -160,6 +163,7 @@ def main() -> None:
         print(f"{row['ball']:8} h {row['h']:6.0f} r {row['r']:5.0f} φ {row['phi']:3.0f}: "
               f"{row['caught']}/{row['n']} rest {rest:.2f} s", flush=True)
     name = a.variant + (f"-vh{a.vh:g}p{a.psi:g}" if a.vh else "") + (f"-{a.planner}" if a.planner != "tick" else "") + (f"-hold{a.hold:g}" if a.hold else "") + (f"-lv{a.level_scale:g}" if a.level_scale != 1 else "") + a.world.tag()
+    name += "".join(f"-{k}{v:g}" for k, v in a.spec.items())
     name += (f"-lat{a.latency * 1e3:g}" if a.latency is not None else "") + (f"-de{a.de_scale:g}" if a.de_scale != 1 else "")
     path = a.out / f"frontier-{name}{f'.{i}of{k}' if k > 1 else ''}.json"
     path.write_text(json.dumps({"variant": a.variant, "seed": a.seed, "hold": a.hold, "level_scale": a.level_scale,
