@@ -36,7 +36,9 @@ from __future__ import annotations
 
 import time
 from collections import deque
-from dataclasses import dataclass, replace
+from dataclasses import replace
+from typing import Any
+
 import numpy as np
 
 from balance.ball import Ball
@@ -44,9 +46,9 @@ from balance.camera import Camera
 from catching.machine import fresh, wait_z, z_range
 from catching.oracle import SETTLED_HOP, STILL
 from catching.plan import flight, path_until, replan
-from catching.stroke import LAG
 from catching.traj import Path
 
+from .catchspec import CatchSpec
 from .extfeed import CatchTold
 from .flight import Flight, FlightSpec, PlanSurface
 from .modes import Balance
@@ -64,34 +66,18 @@ INCOMING_MM, INCOMING_N = 50.0, 2  # a sighting this high above the plate, this 
 BLEND = 0.1  # s from Balance's last pose to Catch's at such a re-arm
 
 
-@dataclass(frozen=True)
-class CatchSpec:
-    z_wait: float | None = None  # pose z (mm) the plate waits at (None: catching/machine.py wait_z)
-    rise: float = 0.5  # s from the pose it starts at to the wait pose
-    n_min: int = 3  # frames of a flight before it is planned
-    sigma_vz: float = 80.0  # mm/s
-    commit: float = 0.02  # s: no replan once the next planned contact is closer (meet's shortest segment)
-    n_refine: int = 2  # frames of a flight before it refines a dock predicted for it (a touch's)
-    plan_delay: float = 0.01  # s from a frame's arrival to its plan in force
-    seat_s: float = 0.05  # s on a plate at rest before the hand-off
-    lag: float = LAG  # s: setpoint ahead of the plan (catching/stroke.py)
-    glide: float = 150.0  # mm/s (peak) of the base's way home after the hand-off
-    glide_tilt: float = 3.0  # deg: Balance's tilt (and its pivot's translation) on the way, while
-    # more than GLIDE_NEAR below home: its cap is certified at home only; tilting 12° at z −7 drove the
-    # drives 128° (motor) off their reference near the R1 floor
-
-
 class Catch(CatchTold):
     def __init__(self, ball: Ball, cam: Camera, balance: Balance, spec: CatchSpec = CatchSpec(),
                  flight_spec: FlightSpec = FlightSpec(), approach=None):
         """`approach` (plan, t0): a planned move to the base first (host/plan.py; the live
         session's certified way home), from host time t0; the wait starts where it ends."""
         fresh()  # the planner's tables of the assets as they are now (catching/machine.py)
-        spec = replace(spec, z_wait=wait_z()) if spec.z_wait is None else spec
+        z_wait = wait_z() if spec.z_wait is None else spec.z_wait
+        spec = replace(spec, z_wait=z_wait)
         self.ball, self.cam, self.balance, self.spec, self.approach = ball, cam, balance, spec, approach
         lo, hi = z_range()
-        if not lo <= spec.z_wait <= hi:
-            raise ValueError(f"Catch waits at z {spec.z_wait}: outside the plans' range [{lo:.2f}, {hi:.2f}] mm "
+        if not lo <= z_wait <= hi:
+            raise ValueError(f"Catch waits at z {z_wait}: outside the plans' range [{lo:.2f}, {hi:.2f}] mm "
                              f"(motion_space.json home.heave)")
         self.base = np.asarray(balance.base, float)
         self.z_off = cam.center[2] + cam.plate_top  # world z of the plate top at pose z 0, level
@@ -134,6 +120,7 @@ class Catch(CatchTold):
 
     def _resting(self, t: float) -> bool:
         """The plan is still at t and ends still (the dock's ease ends in a cruise at rest)."""
+        assert self.path is not None  # (from the first pose on)
         return (max(map(abs, self.path.state[1:])) < STILL and abs(self.path.at(t, 1)) < 1e-6
                 and abs(self.path.at(t, 2)) < 1e-6)
 
@@ -152,7 +139,7 @@ class Catch(CatchTold):
         if self.handed is not None:
             return {"phase": "balancing", "handed": self.handed, "caught": len(self.hand_offs),
                     "zWait": self.spec.z_wait}
-        est = self.flight.at(self.flight.t) if self.flight.x is not None else {"ok": False}
+        est: dict[str, Any] = self.flight.at(self.flight.t) if self.flight.x is not None else {"ok": False}
         ahead = [{"kind": e["kind"], "t": e["t"], "v": abs(e.get("v_ball", 0.0))} for e in self.events
                  if e["t"] > t]
         phase = ("approaching" if self.approach is not None else "seated" if self.seated is not None
@@ -182,6 +169,7 @@ class Catch(CatchTold):
             cap = self._glide_cap(base)
             if tilt > cap:  # below home: less tilt (continuous in z: a step in the cap is a step in the pose)
                 pose = base + (pose - base) * (cap / tilt)
+            assert self.glide is not None  # (set with handed)
             if (self.balance.est.x is None and np.abs(pose - base).max() < 1e-6  # forgotten, plate level,
                     and t + self.spec.lag >= self.glide.t):  # at home
                 self._rearm(t, base[2])
@@ -202,6 +190,7 @@ class Catch(CatchTold):
             _, self.path, self.events = self.pending
             self.pending = None
         f = self.flight
+        assert self.path is not None  # (the rise to the wait pose at the latest)
         if f.x is not None and t - f.seen > f.spec.lost and self.pending is None and self._resting(t):
             self._rearm(t, self.path.at(t))  # gone before it sat
         if self.low and self._resting(t) and self.pending is None:  # as of the last frame: no propagation per tick
@@ -246,6 +235,7 @@ class Catch(CatchTold):
                 or est["bounces"] != self.flight.bounces):  # a bounce since the last frame: not seen yet
             return
         zb, vz = est["pos"][2] - self.r - self.z_off, est["vel"][2]
+        assert self.path is not None  # (a frame comes after the first pose)
         z, vp, _ = (self.path.at(now, d) for d in range(3))
         if self._resting(now) and zb - z + max(vz - vp, 0.0) ** 2 / (2 * 9810.0) < SETTLED_HOP:
             return  # a hop too small to plan (catching/oracle.py SETTLED_HOP): the plate waits it out
@@ -294,6 +284,7 @@ class Catch(CatchTold):
 
     def _hand_off(self, t: float, host, est: dict) -> None:
         self.balance.take(t, host, est)
+        assert self.path is not None
         z, z1 = self.path.at(t), self.base[2]
         self.glide = Path(z, t).to(t + max(1.875 * abs(z1 - z) / self.spec.glide, 0.05), (z1, 0, 0))
         self.handed = t
