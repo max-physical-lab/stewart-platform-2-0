@@ -17,7 +17,8 @@ from .marker import pose_from_pixels
 # metric -> (relative tolerance, absolute floor): sim and real agree when |a − b| ≤ max(rel·|b|, floor)
 TOL = {"crank_rms_deg": (0.25, 0.02), "crank_max_deg": (0.30, 0.05), "speed_peak": (0.15, 0.2), "plate_rms_mm": (0.30, 0.15),
        "plate_rms_deg": (0.30, 0.03), "settle": (0.30, 0.15), "final_rms": (0.30, 0.3), "peak_tilt": (0.20, 0.3),
-       "max_r": (0.25, 3.0), "hop": (0.30, 0.3)}
+       "max_r": (0.25, 3.0), "hop": (0.30, 0.3),
+       "f_hz": (0.03, 0.5), "sigma": (0.12, 8.0)}  # the tap's ring-down (ident/tap.py): f ∝ √(kp·kv_eff), σ = kv_eff/2
 
 
 LEAD = 1.5  # s: the min-jerk move from pose 0 to home before a script

@@ -1,0 +1,1 @@
+for q in kv=1 kv=0.8 kv=1.25 j0=1.3 j0=0.75 td=0.0015; do echo "=== $q"; SP2_WORKERS=7 uv run python -m ident.validate --selftest --case mix --reuse --perturb $q --out design/out/validate/tapv 2>&1 | grep -E "FAIL|PASS|Error|tap "; done

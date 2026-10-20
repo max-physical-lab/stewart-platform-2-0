@@ -5,6 +5,7 @@ live host, ident/log.py) and from the simulated one (ident/record.py). Nothing h
   servo.npz           Run of the `servo.excite` stream (docs/bringup.md §3)
   latency.npz         Run of the `latency.excite` stream with the markers on (§4)
   script_<name>.npz   Run of a host script (host/scripts.py), `suite.scripted`, markers on (§6)
+  tap.npz             Run of a hammer tap straight down on the plate held at home (ident/tap.py, §6)
   balance_<name>.npz  a Balance trial: t (s from the ball's release), est_pos (the host's ball estimate, mm), cmd (setpoint)
 """
 

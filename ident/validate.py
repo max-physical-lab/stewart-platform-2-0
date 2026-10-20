@@ -20,14 +20,15 @@ from pathlib import Path
 
 import numpy as np
 
-from . import latency, servo, suite
+from . import latency, servo, suite, tap
 from .dossier import BALANCE, SCRIPTS, Dossier
 from .marker import MARKS
 
 POINTS_AT = {"crank_rms_deg": "§3 servo (kp, kv, td, J0)", "crank_max_deg": "§3 servo", "speed_peak": "§3 servo (ceilings, J0)",
              "plate_rms_mm": "§2 level / §4 camera", "plate_rms_deg": "§2 level / §4 camera",
              "settle": "§3 servo, §4 latency", "max_r": "§4 latency, §5 ball", "final_rms": "§2 level, §4 camera noise",
-             "peak_tilt": "§2 level, §3 servo", "hop": "§5 ball"}
+             "peak_tilt": "§2 level, §3 servo", "hop": "§5 ball",
+             "f_hz": "§3 servo (kp·kv, J0)", "sigma": "§3 servo (kv, J0)"}
 
 
 def _env():
@@ -63,6 +64,8 @@ def measure(d: Dossier, td: float, tau: float) -> dict[str, dict]:
         out[f"script:{n}"] = suite.script_metrics(d.run(f"script_{n}"), local, cam, pose_of_t, ratio, td, tau)
     for n in BALANCE:
         out[f"balance:{n}"] = suite.balance_metrics(d.balance(n))
+    ring = tap.ring(d.run("tap"))
+    out["tap"] = {k: ring[k] for k in ("f_hz", "sigma")}
     return out
 
 
