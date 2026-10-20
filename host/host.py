@@ -160,8 +160,12 @@ class Host:
         return self.q
 
     def frame(self, f) -> None:
-        """A camera frame reached the host (balance/sensor.py Frame)."""
-        if hasattr(self.mode, "frame"):
+        """A camera frame reached the host (balance/sensor.py Frame); an external camera's view (balance/exttrack.py
+        View, `external`) goes to the mode's `ext`, if it takes them."""
+        if getattr(f, "external", False):
+            if hasattr(self.mode, "ext"):
+                self.mode.ext(f, self)
+        elif hasattr(self.mode, "frame"):
             self.mode.frame(f, self)
 
     def pose_at(self, t: float) -> np.ndarray:
