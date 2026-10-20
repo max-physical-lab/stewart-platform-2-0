@@ -80,9 +80,10 @@ def test_a_disconnected_slice_gives_only_the_poses_component(raw):
     sp, P = raw
     r = run(ranges(sp, P, DISCONNECTED))
     # 15.56° before the meshes' slack (space/collide.py SLACK), 14.28 on the 0.01 mm meshes' own bounds; the FAST
-    # wall is the certificates' (space/drift.py: their bound less eps_i + eps_k, up to ~0.3 mm a pair: sound, so
-    # tighter): 12.91 on per-part COLLIDE
-    assert 12 < r["hi"][3] < 15, r["hi"][3]
+    # wall is the certificates' (space/drift.py: their bound less eps_i + eps_k: sound, so tighter): 12.91 with
+    # every part certified at CHORD 0.1 (eps ≤ 0.145), 14.94 since a part certifies on its own collision mesh
+    # (eps 0) unless a CERT 0.05 certificate halves it (7 of 254 parts keep one: twin/deflection.py LEANER)
+    assert 14 < r["hi"][3] < 15.5, r["hi"][3]
     beyond = DISCONNECTED.copy()
     beyond[3] = 24.75
     Q = sp.platform()

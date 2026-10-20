@@ -2,6 +2,8 @@
 them (twin/glb.py, twin/deflection.py): space/ reads them without importing OCP."""
 
 CHORD = 0.1  # mm: the render meshes' (model.glb, the MJCF's) requested chord error (relative=False)
+CERT = 0.05  # mm: the certificate meshes' requested chord error (collision.npz cV, cF: the probe's fast
+# hulls and trees, space/drift.py); finer is a smaller eps, a FAST wall nearer the collision meshes'
 COLLIDE = 0.08  # mm: the collision meshes' (collision.npz, space/) first requested chord error: each part is
 # tessellated again at half of it until its measured slack is within SLACK_MAX (per part: twin/deflection.py)
 SLACK_MAX = 0.04  # mm: the most a collision triangle may lie from the true surface it stands for, measured
