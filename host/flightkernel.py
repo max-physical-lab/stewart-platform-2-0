@@ -159,8 +159,9 @@ class PlanSurface:
         segs = path.segs
         t0s, t1s, cs = path.packed(t0)
         first = segs[0] if segs else None
-        return (self.mode.z_off, True, len(segs), first.t0 if first else 0.0,
-                first.c if first else _NO_C[0], t0s, t1s, cs, np.array([path.state[0], path.state[1], path.t]))
+        return (self.mode.z_off, True, len(segs), first.t0 if first else 0.0,  # (a Seg's c is read-only: another
+                np.array(first.c) if first else _NO_C[0], t0s, t1s, cs,  # numba type, a second compile on the tick)
+                np.array([path.state[0], path.state[1], path.t]))
 
 
 _NONE, _NO_C = np.empty(0), np.zeros((1, 6))
