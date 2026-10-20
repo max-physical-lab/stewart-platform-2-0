@@ -21,19 +21,31 @@ TOL = {"crank_rms_deg": (0.25, 0.02), "crank_max_deg": (0.30, 0.05), "speed_peak
 
 
 LEAD = 1.5  # s: the min-jerk move from pose 0 to home before a script
+RING = (2.0, 0.3, 0.263, 0.347)  # heave mm, roll deg, their square-wave periods s
+
+
+def _ring(t: float) -> np.ndarray:
+    """Small square waves about home: every edge is a step the loop answers, whose ringing is what kv sets (the host's
+    scripts are all slow: ≤ 3 Hz, kv does not show; docs/bringup.md §3)."""
+    z, r, pz, pr = RING
+    s = lambda period: 1.0 if (t // (period / 2)) % 2 == 0 else -1.0  # noqa: E731
+    return np.array([0.0, 0.0, z * s(pz), r * s(pr), 0.0, 0.0])
+
+
+EXTRA = {"ring": (_ring, 2.0)}  # name -> (trajectory about home, seconds): suite-only scripts, beside host/scripts.py
 
 
 def scripted(name: str):
     """(pose_of_t, seconds): host/scripts.py's `name` streamed about home after a LEAD s move there from pose 0."""
     from host.scripts import SCRIPTS
-    sc = SCRIPTS[name]
+    trajectory, duration = EXTRA[name] if name in EXTRA else (SCRIPTS[name].trajectory, SCRIPTS[name].duration)
     home = np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])
 
     def pose_of_t(t: float) -> np.ndarray:
         u = min(max(t / LEAD, 0.0), 1.0)
-        return home * u * u * (3 - 2 * u) + (sc.trajectory(min(t - LEAD, sc.duration)) if t > LEAD else 0.0)
+        return home * u * u * (3 - 2 * u) + (trajectory(min(t - LEAD, duration)) if t > LEAD else 0.0)
 
-    return pose_of_t, LEAD + sc.duration + 0.3
+    return pose_of_t, LEAD + duration + 0.3
 
 
 def crank_error(run, ratio: float, td: float) -> tuple[float, float]:
@@ -74,8 +86,11 @@ def balance_metrics(log: dict, start: float = 0.0) -> dict:
     tilt = np.hypot(log["cmd"][:, 3], log["cmd"][:, 4])
     out = np.where(after & (r > 5.0))[0]
     settle = 0.0 if not len(out) else float(t[min(out[-1] + 1, len(t) - 1)] - start)
-    return {"settle": settle, "max_r": float(r[after].max()), "final_rms": float(np.sqrt(np.mean(r[last] ** 2))),
-            "peak_tilt": float(tilt[after].max()), "hop": float(log["gap"][after].max()) if "gap" in log else 0.0}
+    out = {"settle": settle, "max_r": float(np.nanmax(r[after])), "final_rms": float(np.sqrt(np.nanmean(r[last] ** 2))),
+           "peak_tilt": float(tilt[after].max())}  # (the estimate has no value before the first frame: NaN)
+    if "gap" in log:  # only the simulated world sees the gap under the ball
+        out["hop"] = float(log["gap"][after].max())
+    return out
 
 
 def compare(sim: dict, real: dict, tol: dict | None = None) -> dict:

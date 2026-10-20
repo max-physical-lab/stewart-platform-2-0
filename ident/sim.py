@@ -78,21 +78,21 @@ def hold_at(w: World, sp, cal=None, move: float = 1.0, read: float = 0.3) -> np.
     return log["pose"][log["t"] >= log["t"][-1] - read].mean(0)
 
 
-def stream(w: World, pose_of_t, seconds: float):
+def stream(w: World, pose_of_t, seconds: float, cal=None):
     """The host streaming `pose_of_t` (s from the start -> mm, deg; host/host.py Follow) for `seconds`: the Run
     (ident/log.py) it leaves."""
-    return _stream(w, pose_of_t, seconds, None)[0]
+    return _stream(w, pose_of_t, seconds, None, cal)[0]
 
 
-def stream_marked(w: World, pose_of_t, seconds: float, marks):
+def stream_marked(w: World, pose_of_t, seconds: float, marks, cal=None):
     """As `stream`, a marker camera (`marks`: plate-frame mm, ident/marker.py) watching too: (run, markers k × 3 mm,
     camera model)."""
-    run, local, cam = _stream(w, pose_of_t, seconds, marks)
+    run, local, cam = _stream(w, pose_of_t, seconds, marks, cal)
     assert local is not None and cam is not None
     return run, local, cam
 
 
-def _stream(w: World, pose_of_t, seconds: float, marks):
+def _stream(w: World, pose_of_t, seconds: float, marks, cal=None):
     from host.host import Host
     from host.machine import SimMachine
     from host.rate import RATE
@@ -105,6 +105,9 @@ def _stream(w: World, pose_of_t, seconds: float, marks):
     machine = SimMachine(p)
     machine.set_zero(w.zero)
     host = Host(p.rig, RATE)
+    if cal is not None:
+        host.cal = np.asarray(cal, float)
+        host.trim = host.cal.copy()
     host.mode = Follow(pose_of_t)  # pyright: ignore[reportAttributeAccessIssue]  # Host.mode takes any mode
     rec = Recorder().attach(host)
     sensor = None if marks is None else MarkerSensor(p, marks, w.camera, w.seed)
@@ -113,11 +116,11 @@ def _stream(w: World, pose_of_t, seconds: float, marks):
     return (run, None, None) if sensor is None else (run, sensor.local, sensor.cam)
 
 
-def shake(w: World, seconds: float = 5.0, marks=None):
+def shake(w: World, seconds: float = 5.0, marks=None, cal=None):
     """The plate moved by ident/latency.py's multisine with the marker camera watching."""
     from . import latency
     from .marker import MARKS
-    return stream_marked(w, latency.excite, seconds, MARKS if marks is None else marks)
+    return stream_marked(w, latency.excite, seconds, MARKS if marks is None else marks, cal)
 
 
 def hold_markers(w: World, setpoints, hold: float = 1.5, move: float = 1.0, marks=None, cal=None):
@@ -133,7 +136,7 @@ def hold_markers(w: World, setpoints, hold: float = 1.5, move: float = 1.0, mark
         prev = sp[k - 1] if k else np.zeros(6)
         return prev + (sp[k] - prev) * s((t - k * seg) / move)
 
-    run, local, cam = stream_marked(w, pose_of_t, seg * len(sp) + 0.2, MARKS if marks is None else marks)
+    run, local, cam = stream_marked(w, pose_of_t, seg * len(sp) + 0.2, MARKS if marks is None else marks, cal)
     t0, out = run.tick_t[0], []
     for k, x in enumerate(sp):
         a, b = t0 + k * seg + move + 0.5 * hold, t0 + (k + 1) * seg - 0.1 + w.camera.latency

@@ -1,0 +1,53 @@
+"""The simulated machine, run through the whole procedure and left as a Dossier (ident/dossier.py): what the real
+machine's logs would be, from a machine with a hidden truth (docs/bringup.md §6). The only module besides ident/sim.py
+that runs the sim stack; jobs are top-level functions so a process pool (spawn) can take them."""
+
+from __future__ import annotations
+
+from . import calibrate as C
+from .dossier import BALANCE, BALANCE_S, SCRIPTS, Dossier
+from .sim import World
+
+
+def job(a):
+    kind, name, w, cal = a
+    from . import level, servo, sim, suite
+    from .marker import MARKS
+    if kind == "hold":
+        log = sim.balance_at(w, C.BASES[name], C.HOLD_S + 0.2)
+        return level.equilibrium(log["t"], log["cmd"], log["est_pos"], log["est_vel"])
+    if kind == "servo":
+        return sim.stream(w, servo.excite, servo.T_END + 0.5, cal)
+    if kind == "latency":
+        return sim.shake(w, 5.0, None, cal)[0]
+    if kind == "script":
+        pose_of_t, T = suite.scripted(name)
+        return sim.stream_marked(w, pose_of_t, T, MARKS, cal)[0]
+    if kind == "balance":
+        return sim.balance_at(w, C.HOME, BALANCE_S, cal, BALANCE[name])
+    raise ValueError(kind)
+
+
+def calibrate(w: World, ik, pool) -> C.Cal:
+    """Step 2 on the machine `w`: the five fast Balance holds, solved."""
+    eqs = list(pool.map(job, [("hold", k, w, None) for k in C.FAST]))
+    if any(e is None for e in eqs):
+        raise RuntimeError("a ball was not held")
+    return C.solve(ik, eqs)
+
+
+def record(w: World, out, pool, ik, cal: C.Cal | None = None, calibrated: bool = True) -> Dossier:
+    """Machine `w` through steps 2–6 into the directory `out`. `calibrated`: run step 2 first and let the host trim by it
+    (else `cal`, or none: a machine not told its zero error)."""
+    d = Dossier(out)
+    cal = calibrate(w, ik, pool) if calibrated and cal is None else cal
+    cz = None if cal is None else cal.zero
+    d.put_cal(cal)
+    jobs = [("servo", "servo", w, cz), ("latency", "latency", w, cz)] + [("script", n, w, cz) for n in SCRIPTS] + \
+           [("balance", n, w, cz) for n in BALANCE]
+    for (kind, name, _, _), res in zip(jobs, pool.map(job, jobs)):
+        if kind == "balance":
+            d.put_balance(name, res)
+        else:
+            d.put_run(name if kind in ("servo", "latency") else f"script_{name}", res)
+    return d
