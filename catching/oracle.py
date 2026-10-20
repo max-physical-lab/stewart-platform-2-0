@@ -44,7 +44,9 @@ from .stroke import LAG, Log, Track, ball_fall, free_fall, go_to, rig
 from .traj import G_MM, Path, Seg, ease_time, meet, ramp_time
 
 WINDOW = 0.03  # s of constant velocity around a predicted touch
-A_PLAN = 30000.0  # mm/s²: planned accel (catching/stroke.py: within the speed cap, 500 mm/s tracked to 0.31 mm)
+A_TRACK = 30000.0  # mm/s²: the accel the machine tracks (catching/stroke.py: within the speed cap, 500 mm/s to 0.31 mm)
+A_PLAN = A_TRACK / 2  # mm/s²: Catch's planned accel: gentler plans, less for the drives to saturate on (the frontier's
+# paired A/B, docs/catching-frontier.md: +4.4 [+1.4, +7.4] points golf over A_TRACK; A_TRACK/4 fewer again)
 A_HOLD = 2 * G_MM  # mm/s² plate deceleration with the ball on it (contact force ≤ 3 mg)
 V_DOCK = 300.0  # mm/s: prefer docks where the ball falls no faster (little F5 jitter)
 LATENCY = CameraSpec.latency  # s: camera latency before a perfect estimator knows a rebound (balance/sensor.py)

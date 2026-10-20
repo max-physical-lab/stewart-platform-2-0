@@ -61,7 +61,8 @@ class Learner:
         self.frames.append((f.t, *self.flight.measure(f.px, f.d_px, R)))
         if self.flight.bounces > b0:
             # (b0: the flight's contacts before it, Flight.reset zeroes them; the plan and trim as they are now)
-            self.contacts.append((f.t, b0, self.paths, None if host is None or host.trim is None else host.trim.copy()))
+            self.contacts.append((f.t, b0, self.paths, None if host is None or host.trim is None
+                                  else host.trim - (0.0 if host.cal is None else host.cal)))  # (the level's: on top of cal)
         self._contacts(f.t)
 
     def _contacts(self, now: float) -> None:

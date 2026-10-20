@@ -52,7 +52,8 @@ def load(paths: list[Path]) -> dict[str, list[dict]]:
 
 
 def key(t: dict) -> tuple:
-    return t["ball"], t["h"], t["r"], t["phi"], t["i"], t["seed"]  # (the trial's seed: runs with another --seed add draws)
+    return t["ball"], t["h"], t["r"], t["phi"], t["i"], t["seed"], t.get("vh", 0.0), t.get("psi", 180.0)  # (the trial's
+    # seed: runs with another --seed add draws; a throw's speed and direction: another trial of the same draw)
 
 
 def cause(t: dict) -> str:
@@ -122,7 +123,7 @@ def fmt(r: dict) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("paths", type=Path, nargs="+")
-    ap.add_argument("--base", default="today")
+    ap.add_argument("--base", default="default")
     ap.add_argument("--json", type=Path)
     a = ap.parse_args()
     runs = load(a.paths)
