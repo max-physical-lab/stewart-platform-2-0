@@ -32,6 +32,18 @@ def today() -> Variant:
     return Variant()
 
 
+class BlendCatch(Catch):
+    """Today's Catch with Balance's first pose blended in at the hand-off (host/catch.py BLEND), not a step."""
+
+    def _hand_off(self, t: float, host, est: dict) -> None:
+        super()._hand_off(t, host, est)
+        self.blend = (t, host.setpoint.copy())
+
+
+def today_blend() -> Variant:
+    return Variant(catch=BlendCatch)
+
+
 def intercept() -> Variant:
     from .intercept import InterceptCatch
     return Variant(catch=InterceptCatch)
@@ -91,7 +103,7 @@ def waiting(z: float, kind: str) -> Callable[[], Variant]:
     return make
 
 
-VARIANTS: dict[str, Callable[[], Variant]] = {"today": today, "intercept": intercept, "speed": speed,
+VARIANTS: dict[str, Callable[[], Variant]] = {"today": today, "today_blend": today_blend, "intercept": intercept, "speed": speed,
                                                "acc": acc, "acc_half": acc_half, "speed_low": speed_low, "walls": walls, "camera": camera,
                                                **{f"{k}{z}": waiting(float(z), k) for z in (10, 25, 40, 60)
                                                   for k in ("wait", "intercept", "steer")}}
