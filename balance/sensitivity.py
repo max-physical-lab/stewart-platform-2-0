@@ -50,6 +50,15 @@ def job(args) -> dict:
     return {"i": i, "kind": case["kind"], "ball": ball, **m}
 
 
+def _q(x: np.ndarray, q: float) -> float | None:
+    """The q-th percentile; None where nothing settled (a row so far off that no trial settles has no times to summarise)."""
+    return float(np.percentile(x, q)) if len(x) else None
+
+
+def _f(x: float | None, fmt: str) -> str:
+    return "   -" if x is None else format(x, fmt)
+
+
 def paired(base: list[dict], trials: list[dict]) -> dict:
     """The row against the base, trial by trial (same i)."""
     by = {t["i"]: t for t in base}
@@ -58,11 +67,13 @@ def paired(base: list[dict], trials: list[dict]) -> dict:
             if t["i"] in by and not by[t["i"]]["lost"] and by[t["i"]]["settle"] is not None and not t["lost"] and t["settle"] is not None]
     d = np.array([b - a for a, b in both])
     st = np.array([t["settle"] for t in trials if not t["lost"] and t["settle"] is not None])
-    return {"n": len(trials), "unsettled": int(lost), "settle_median": float(np.median(st)), "settle_p90": float(np.percentile(st, 90)),
-            "paired_median": float(np.median(d)), "paired_mean": float(d.mean()), "paired_p90": float(np.percentile(d, 90))}
+    return {"n": len(trials), "unsettled": int(lost), "settle_median": _q(st, 50), "settle_p90": _q(st, 90),
+            "paired_median": _q(d, 50), "paired_mean": float(d.mean()) if len(d) else None, "paired_p90": _q(d, 90)}
 
 
 def tolerated(stat: dict, ref: dict) -> bool:
+    if stat["paired_median"] is None or stat["settle_p90"] is None:
+        return False
     return (stat["unsettled"] <= ref["unsettled"] and stat["paired_median"] <= MEDIAN_S
             and stat["settle_p90"] - ref["settle_p90"] <= P90_S)
 
@@ -81,8 +92,8 @@ def run(group: str, n: int, j: int, out: Path) -> dict:
             stat = paired(base, trials)
             res.append({"quantity": q, "level": v, "perturb": text, "hidden_level": lvl, **stat})
             ref = res[0]
-            print(f"{q:10} {'' if v is None else v:>6}  unsettled {stat['unsettled']:3}  settle med {stat['settle_median']:.2f} p90 "
-                  f"{stat['settle_p90']:.2f}  paired med {stat['paired_median']:+.3f} p90 {stat['paired_p90']:+.3f}  "
+            print(f"{q:10} {'' if v is None else v:>6}  unsettled {stat['unsettled']:3}  settle med {_f(stat['settle_median'], '.2f')} p90 "
+                  f"{_f(stat['settle_p90'], '.2f')}  paired med {_f(stat['paired_median'], '+.3f')} p90 {_f(stat['paired_p90'], '+.3f')}  "
                   f"{'ok' if tolerated(stat, ref) else 'OUT'}", flush=True)
     rep = {"group": group, "n": n, "median_s": MEDIAN_S, "p90_s": P90_S, "rows": res}
     (out / "sensitivity.json").write_text(json.dumps(rep, indent=1))
