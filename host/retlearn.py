@@ -6,7 +6,6 @@ A mixin of host/returner.py Return (its flight, paths, strikes, planner, kappa).
 from __future__ import annotations
 
 from collections import deque
-from typing import Any
 from dataclasses import replace
 
 import numpy as np
@@ -35,7 +34,6 @@ class Learner:
     past: deque
     level: Level | None
     ball: Ball
-    host: Any
     z_b: float
     spec: ReturnSpec
 
@@ -46,31 +44,37 @@ class Learner:
             self._contacts(np.inf)
             self.frames.clear()
             self.kappa.new_throw()
+            if self.level is not None:
+                self.level.new_throw()
             b0 = 0
-        if self.level is None and self.spec.level and host is not None:
-            self.level, self.host = Level(host.ik), host
+        if self.level is None and self.spec.level and host is not None:  # the host's (kept across modes and Returns)
+            host.level = host.level or Level(host.ik)
+            self.level = host.level
         if f.d_px is None or not f.d_px > 0:
             return
         self.frames.append((f.t, *self.flight.measure(f.px, f.d_px, R)))
         if self.flight.bounces > b0:
-            self.contacts.append((f.t, b0))  # (b0: the flight's contacts before it, Flight.reset zeroes them)
+            # (b0: the flight's contacts before it, Flight.reset zeroes them; the plan and trim as they are now)
+            self.contacts.append((f.t, b0, self.paths, None if host is None or host.trim is None else host.trim.copy()))
         self._contacts(f.t)
 
     def _contacts(self, now: float) -> None:
         while self.contacts and now > self.contacts[0][0] + SPAN:
-            t_b, nth = self.contacts.pop(0)
+            t_b, nth, paths, trim = self.contacts.pop(0)
             if not self.frames:
                 continue
             t, z, C = zip(*self.frames)
+            law0 = self.planner.law  # (the level's prediction: κ before this contact's own update)
             m = self.kappa.observe(t, z, C, t_b, self._plate)
             if m is None:
                 continue
             self.planner.law = self.kappa.law()
             self.planner.sig = replace(SIGMAS, e=self.kappa.sd)
-            if self.level is not None and nth == 0 and self.paths is not None:  # (spin 0: the flight's first contact)
-                a, b, s = self.paths
-                pose = _pose(self.z_b, a.at(m["t"]), b.at(m["t"]), s.at(m["t"]))
-                self.level.observe(m, pose, self._plate(m["t"])[1], self.planner.law, self.ball, self.host.trim)
+            if self.level is not None and nth == 0 and paths is not None:  # (spin 0: the flight's first contact)
+                a, b, s = paths
+                tc = m["t"]
+                pose = _pose(self.z_b, a.at(tc), b.at(tc), s.at(tc))
+                self.level.observe(m, pose, s.at(tc, 1), law0, self.ball, trim)
 
     def _plate(self, t: float) -> tuple[np.ndarray, float, str]:
         """The plate at t as planned: normal, speed along it, and the contact's kind (a strike's window or not)."""

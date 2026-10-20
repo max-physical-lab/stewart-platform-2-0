@@ -6,6 +6,7 @@ import pytest
 from balance.kin import CrankIK
 from balance.plant import Plant
 from host.host import Follow, Hold, Host
+from host.level import Level
 from host.machine import READ_HZ, SimMachine
 from host.runner import Runner
 from tests.test_balance_parts import POSES
@@ -58,8 +59,11 @@ def test_a_trim_of_the_zero_error_levels_the_plate():
     host = Host(p.rig)
     m = SimMachine(p)
     m.level(1.5, -1.0)
-    host.trim = CrankIK(p.rig).solve([0, 0, 0, 1.5, -1.0, 0], p.q0) - p.q0  # host/level.py's estimate, exact
-    Runner(host, m).advance(0.3)
+    host.level = Level(CrankIK(p.rig))
+    host.level.mean = np.array([1.5, -1.0])  # host/level.py's model of SimMachine.level, exact
+    run = Runner(host, m)
+    run.host.mode = type("Trims", (Hold,), {"trims": True})()  # a mode that opts in: the host ramps the trim in
+    run.advance(1.5)
     assert np.abs(p.pose()[3:5]).max() < 0.01
     assert np.abs(host.measured()).max() < 0.03
 
