@@ -12,7 +12,7 @@ const put = (node, text) => { if (node.textContent !== text) node.textContent = 
 const vec = (v, d = 0) => (v ? v.map((x) => x.toFixed(d)).join(', ') : '–');
 
 // desk: the desk; send(msg): to the host (link.js); onSet({pct}): the cap as the card moves it
-export function disturbCard(desk, send, { onSet = () => {} } = {}) {
+export function disturbCard(desk, send, { onSet = (..._a) => {} } = {}) {
   const status = note();
   let kinds = {}, limits = {}, massMax = 1, name = null, edits = {}, pct = 100, last = null;
   const capSlider = slider({ label: 'Cap', unit: '%', min: 0, max: 100, step: 1, value: pct,

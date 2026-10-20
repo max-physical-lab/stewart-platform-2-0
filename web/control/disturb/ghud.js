@@ -70,7 +70,8 @@ export function makeHud(v, loads, radius, { parts, ball, center }) {
   words.className = 'gest-words';
   const meter = document.createElement('span');
   meter.className = 'gest-meter';
-  meter.append(Object.assign(document.createElement('i'), { className: 'fill' }), Object.assign(document.createElement('b'), { className: 'tick' }));
+  const fill = Object.assign(document.createElement('i'), { className: 'fill' });
+  meter.append(fill, Object.assign(document.createElement('b'), { className: 'tick' }));
   line.append(words, meter);
   canvas.parentElement.append(line);
   let idleWords = '';
@@ -80,7 +81,7 @@ export function makeHud(v, loads, radius, { parts, ball, center }) {
     line.dataset.tone = TONES.includes(tone) ? tone : '';
     put(text);
     meter.hidden = frac === undefined;
-    if (frac !== undefined) meter.querySelector('.fill').style.width = `${Math.round(100 * Math.min(1, Math.max(0, frac)))}%`;
+    if (frac !== undefined) fill.style.width = `${Math.round(100 * Math.min(1, Math.max(0, frac)))}%`;
   }
 
   const api = {
