@@ -75,6 +75,12 @@ def acc_half() -> Variant:
     return Variant()
 
 
+def acc_quarter() -> Variant:
+    from . import oracle, plan
+    oracle.A_PLAN = plan.A_PLAN = 7500.0  # a quarter of catching/oracle.py's: does gentler still pay under steer?
+    return Variant()
+
+
 def speed_low() -> Variant:
     from host.machine import RPM_MAX
 
@@ -128,10 +134,10 @@ def waiting(z: float, kind: str) -> Callable[[], Variant]:
 
 
 VARIANTS: dict[str, Callable[[], Variant]] = {"today": today, "today_blend": today_blend, "intercept": intercept, "speed": speed,
-                                               "acc": acc, "acc_half": acc_half, "speed_low": speed_low, "walls": walls, "camera": camera,
+                                               "acc": acc, "acc_half": acc_half, "acc_quarter": acc_quarter, "speed_low": speed_low, "walls": walls, "camera": camera,
                                                **{r: sensing(r) for r in ("ext3", "ext3_fast", "ext3_ideal", "ext3_best",
                                                                           "ext3_listed", "ext3_fish160", "ext3_fish180")}, "oracle": oracle_,
                                                **{f"{b}_{g.__name__}": gentle(b, g) for b in ("steer25", "today_blend")
-                                                  for g in (acc_half, speed_low)},
+                                                  for g in (acc_half, acc_quarter, speed_low)},
                                                **{f"{k}{z}": waiting(float(z), k) for z in (10, 25, 40, 60)
                                                   for k in ("wait", "intercept", "steer")}}
