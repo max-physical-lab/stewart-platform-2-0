@@ -29,14 +29,17 @@ def simulate(P, t_cmd, x_cmd, v_cap, td, gamma, t_out, theta0, out):
         while idx < n and t_cmd[idx] + td <= t:
             target = x_cmd[idx]
             idx += 1
-        e = P[KP] * (target - theta)
+        tn = t + dt
+        tgt = target  # a command due inside this step acts for the rest of it: the response is smooth in td
+        if idx < n and t_cmd[idx] + td < tn:
+            tgt = target + (x_cmd[idx] - target) * (tn - t_cmd[idx] - td) / dt
+        e = P[KP] * (tgt - theta)
         w = -v_cap if e < -v_cap else (v_cap if e > v_cap else e)
         a = P[KV] * (w - omega)
         c = ceiling(P, a, omega)
         a = -c if a < -c else (c if a > c else a)
         omega += (a + gamma) * dt
         nxt = theta + omega * dt
-        tn = t + dt
         while j < m and t_out[j] <= tn:
             out[j] = theta + (nxt - theta) * (t_out[j] - t) / dt
             j += 1

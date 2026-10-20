@@ -25,7 +25,9 @@ from .cascade import simulate
 
 T_MULTI, T_END = 7.0, 14.0  # s: the multisine ends, the squares end
 SINES = ((2.0, 3.0, 0.0, 0.0), (4.6, 0.0, 1.5, 0.0), (7.3, 0.0, 0.0, 1.2), (11.0, 0.0, 0.0, 0.8),
-         (17.0, 0.4, 0.0, 0.0), (23.0, 0.0, 0.25, 0.0), (31.0, 0.0, 0.0, 0.2))  # Hz, heave mm, roll°, pitch°
+         (17.0, 0.4, 0.0, 0.0), (23.0, 0.0, 0.25, 0.0), (31.0, 0.0, 0.0, 0.2),
+         (43.0, 0.1, 0.0, 0.0), (61.0, 0.0, 0.03, 0.0), (79.0, 0.0, 0.0, 0.02))  # Hz, heave mm, roll°, pitch°: past
+# the reads' 50 Hz Nyquist the model sees what aliases (the squares' edges and these put kv in reach)
 STEP_Z, STEP_ROLL, PERIOD_Z, PERIOD_ROLL = 8.0, 3.0, 0.307, 0.431  # mm, deg, s
 HOME = np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])
 SKIP = 0.5  # s of the stream not fitted (the fade-in)
