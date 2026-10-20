@@ -11,6 +11,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import json
+from pathlib import Path
+
 import numpy as np
 
 
@@ -25,6 +28,24 @@ class Run:
     frame_px: list  # per frame, pixels (k, 2) or None (not seen)
     frame_truth_t: np.ndarray = field(default_factory=lambda: np.zeros(0))  # sim only: the exposure time (host s)
     meta: dict = field(default_factory=dict)
+
+    def save(self, path) -> None:
+        """One .npz: the arrays, the frames' pixels as (frame, marker, 2) with NaN where a frame saw nothing."""
+        k = max((len(p) for p in self.frame_px if p is not None), default=1)
+        px = np.full((len(self.frame_px), k, 2), np.nan)
+        for i, p in enumerate(self.frame_px):
+            if p is not None:
+                px[i, :len(p)] = p
+        np.savez_compressed(Path(path), tick_t=self.tick_t, sent=self.sent, setpoint=self.setpoint, read_t=self.read_t,
+                            read_q=self.read_q, frame_t=self.frame_t, frame_px=px, frame_truth_t=self.frame_truth_t,
+                            meta=json.dumps(self.meta))
+
+    @classmethod
+    def load(cls, path) -> Run:
+        d = np.load(Path(path))
+        px = [None if np.isnan(p).all() else p[~np.isnan(p).any(1)] for p in d["frame_px"]]
+        return cls(d["tick_t"], d["sent"], d["setpoint"], d["read_t"], d["read_q"], d["frame_t"], px,
+                   d["frame_truth_t"], json.loads(str(d["meta"])))
 
     def reads(self, leg: int) -> tuple[np.ndarray, np.ndarray]:
         """(host s, rad) of leg's distinct reads."""

@@ -1,0 +1,73 @@
+"""Sim-vs-real validation (docs/bringup.md §6): the same host scripts on both machines, the same metrics from the
+logs, compared.
+
+`script_metrics` reads one Run (ident/log.py) of a host script (host/scripts.py: the stream about home) with the
+marker camera on (ident/marker.py): per leg the crank tracking error against the targets sent (after the drives' own
+delay: the fitted td, so what is left is the response, not the delay), the encoders' peak speed, and the plate's
+pose against the setpoint from the markers (ident/marker.py `pose_from_pixels`: the camera's frame, where the ball
+is). `balance_metrics` is balance/scenarios.py `metrics` of a Balance trial's log (the real machine's: the host's own
+estimate stands for the truth, as `pos`). `compare` lines two metric dicts up with the tolerance each has."""
+
+from __future__ import annotations
+
+import numpy as np
+
+from .marker import pose_from_pixels
+
+# metric -> (relative tolerance, absolute floor): sim and real agree when |a − b| ≤ max(rel·|b|, floor)
+TOL = {"crank_rms_deg": (0.25, 0.02), "crank_max_deg": (0.30, 0.05), "speed_peak": (0.15, 0.2), "plate_rms_mm": (0.30, 0.15),
+       "plate_rms_deg": (0.30, 0.03), "settle": (0.30, 0.15), "final_rms": (0.30, 0.3), "peak_tilt": (0.20, 0.3),
+       "max_r": (0.25, 3.0), "hop": (0.30, 0.3)}
+
+
+def crank_error(run, ratio: float, td: float) -> tuple[float, float]:
+    """(rms, max) deg over the legs of the encoders' crank angle against the target sent td earlier (ZOH)."""
+    err = []
+    for i in range(run.sent.shape[1]):
+        t, q = run.reads(i)
+        keep = t > run.tick_t[0] + 0.5
+        k = np.searchsorted(run.tick_t, t[keep] - td, side="right") - 1
+        err.append(np.degrees(q[keep] - run.sent[np.clip(k, 0, None), i]))
+    e = np.concatenate(err)
+    return float(np.sqrt(np.mean(e ** 2))), float(np.abs(e).max())
+
+
+def script_metrics(run, marks, cam, setpoint_of_t, ratio: float, td: float, latency: float, sd_px: float = 0.3) -> dict:
+    """Metrics of a streamed script: setpoint_of_t(s from the first tick) -> pose (mm, deg)."""
+    rms, mx = crank_error(run, ratio, td)
+    speed = max(float(np.abs(np.diff(q) / np.diff(t)).max()) for t, q in (run.reads(i) for i in range(run.sent.shape[1])))
+    t0, err = run.tick_t[0], []
+    for t, px in zip(run.frame_t, run.frame_px):
+        s = t - latency - t0
+        if px is None or s < 0.5:
+            continue
+        sp = np.asarray(setpoint_of_t(s - td), float)
+        pose, _ = pose_from_pixels(px, cam, marks, sp, sd_px)
+        err.append(pose - sp)
+    e = np.array(err)
+    return {"crank_rms_deg": rms, "crank_max_deg": mx, "speed_peak": speed,
+            "plate_rms_mm": float(np.sqrt((e[:, :3] ** 2).mean())), "plate_rms_deg": float(np.sqrt((e[:, 3:] ** 2).mean()))}
+
+
+def balance_metrics(log: dict, start: float = 0.0) -> dict:
+    """balance/scenarios.py metrics of a Balance log (t from the disturbance's start, pos mm, cmd, gap)."""
+    t = log["t"]
+    r = np.hypot(*log["pos"].T)
+    after = t >= start
+    last = t >= t[-1] - 0.5
+    tilt = np.hypot(log["cmd"][:, 3], log["cmd"][:, 4])
+    out = np.where(after & (r > 5.0))[0]
+    settle = 0.0 if not len(out) else float(t[min(out[-1] + 1, len(t) - 1)] - start)
+    return {"settle": settle, "max_r": float(r[after].max()), "final_rms": float(np.sqrt(np.mean(r[last] ** 2))),
+            "peak_tilt": float(tilt[after].max()), "hop": float(log["gap"][after].max()) if "gap" in log else 0.0}
+
+
+def compare(sim: dict, real: dict, tol: dict | None = None) -> dict:
+    """{metric: {sim, real, diff, tol, ok}} for the metrics both have."""
+    tol = TOL if tol is None else tol
+    out = {}
+    for k in sim.keys() & real.keys():
+        rel, floor = tol[k]
+        lim = max(rel * abs(real[k]), floor)
+        out[k] = {"sim": sim[k], "real": real[k], "diff": sim[k] - real[k], "tol": lim, "ok": abs(sim[k] - real[k]) <= lim}
+    return out
