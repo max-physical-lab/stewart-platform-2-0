@@ -1,14 +1,16 @@
-"""The drives' response (docs/bringup.md §3): td, kp, kv and the ceilings' scale (→ J0) of every leg, fitted to the
-crank angles the host sent and the encoders read back.
+"""The drives' response (docs/bringup.md §3): td, kp, kv and the ceilings' scale (→ J0) of the legs, fitted to the crank
+angles the host sent and the encoders read back.
 
-`excite` is the stream (pose about home): a multisine 2–31 Hz for the linear gains and delay, then heave and roll
+`excite` is the stream (pose about home): a multisine 2–79 Hz for the linear gains and delay, then big heave and roll
 squares at periods incommensurate with the 100 Hz reads (each step is seen at a new phase), which drive the drive to
-its speed and torque ceilings. `fit_leg` runs the cascade (ident/cascade.py) over the sent targets from the first
-read and least-squares the end-to-end response: td (host tick → the shaft starts: the F5's delay, the firmware's,
-the bus's), kp, kv_eff = kv·J0/(J0 + Jr), the accelerating and braking ceilings' scales on the nominal 24 V tables
-(balance/servo.py with_vdc), and gamma. J0 = what the ceilings say: accel ceiling = τ/(J0 + Jr) with the torque
-curve τ(ω) the nominal's (the bench's Kt, the supply): J0 and Kt are not separable without a current read
-(servo42d-model.md §3), so J0 here is "the rotor inertia under the bench's torque", the quantity the sim takes.
+its speed and torque ceilings, then small squares that ring at the loop's own frequency (what puts kv in reach).
+`fit` runs the cascade (ident/cascade.py) over the sent targets from the first read and least-squares the end-to-end
+response of all six legs at once: kp, kv_eff = kv·J0/(J0 + Jr), the accelerating and braking ceilings' scales on the
+nominal 24 V tables (balance/servo.py with_vdc) shared; td (host tick → the shaft starts: the F5's delay, the
+firmware's, the bus's) and gamma (gravity and friction) per leg. J0 = what the accelerating ceiling says: accel ceiling
+= τ/(J0 + Jr) with the torque curve τ(ω) the nominal's (the bench's Kt, the supply): J0 and Kt are not separable
+without a current read (servo42d-model.md §3), so J0 here is "the rotor inertia under the bench's torque", the quantity
+the sim takes (`j0`). Jr, the plate's and legs' load reflected to the motor, is the host's own model (`reflected`).
 """
 
 from __future__ import annotations
@@ -23,15 +25,16 @@ from balance.servo import MACHINE_VDC, RPM, load, with_vdc
 
 from .cascade import simulate
 
-T_MULTI, T_END = 7.0, 14.0  # s: the multisine ends, the squares end
+T_MULTI, T_BIG, T_END = 7.0, 14.0, 19.0  # s: the multisine ends, the big squares end, the small squares end
 SINES = ((2.0, 3.0, 0.0, 0.0), (4.6, 0.0, 1.5, 0.0), (7.3, 0.0, 0.0, 1.2), (11.0, 0.0, 0.0, 0.8),
          (17.0, 0.4, 0.0, 0.0), (23.0, 0.0, 0.25, 0.0), (31.0, 0.0, 0.0, 0.2),
          (43.0, 0.1, 0.0, 0.0), (61.0, 0.0, 0.03, 0.0), (79.0, 0.0, 0.0, 0.02))  # Hz, heave mm, roll°, pitch°: past
-# the reads' 50 Hz Nyquist the model sees what aliases (the squares' edges and these put kv in reach)
-STEP_Z, STEP_ROLL, PERIOD_Z, PERIOD_ROLL = 8.0, 3.0, 0.307, 0.431  # mm, deg, s
+# the reads' 50 Hz Nyquist the model sees what aliases
+BIG = (8.0, 3.0, 0.307, 0.431)  # heave mm, roll deg, their periods s
+SMALL = (0.5, 0.08, 0.263, 0.347)
 HOME = np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])
 SKIP = 0.5  # s of the stream not fitted (the fade-in)
-NAMES = ("td", "kp", "kv", "c_acc", "c_brk", "gamma")
+RPM_CAP = 2500.0  # the F5 speed field the host sends (balance/servo.py RPM_MAX)
 
 
 def excite(t: float) -> np.ndarray:
@@ -42,23 +45,24 @@ def excite(t: float) -> np.ndarray:
         d = sum(np.array([0, 0, z, r, p, 0.0]) * np.sin(2 * np.pi * hz * t + 0.9 * i)
                 for i, (hz, z, r, p) in enumerate(SINES))
         return HOME + f * d
+    z, r, pz, pr = BIG if t < T_BIG else SMALL
     s = lambda period: 1.0 if (t // (period / 2)) % 2 == 0 else -1.0  # noqa: E731
-    return HOME + np.array([0, 0, STEP_Z * s(PERIOD_Z), STEP_ROLL * s(PERIOD_ROLL), 0, 0])
+    return HOME + np.array([0, 0, z * s(pz), r * s(pr), 0, 0])
 
 
 @dataclass
-class Leg:
-    td: float
+class Fit:
     kp: float
     kv: float  # kv_eff
     c_acc: float
     c_brk: float
-    gamma: float
-    rms: float  # rad (motor): the fit's residual
-    sd: np.ndarray  # 1σ of NAMES from the Jacobian
+    td: np.ndarray  # (6,) s
+    gamma: np.ndarray  # (6,) rad/s²
+    sd: dict  # 1σ of kp, kv, c_acc, c_brk (and td, gamma arrays)
+    rms: np.ndarray  # (6,) rad (motor): each leg's residual
 
     def j0(self, j0_nom: float, jr: float) -> float:
-        """The rotor inertia the accelerating ceiling implies: nominal tables are τ/J0_nom, the fit says τ/(J0 + Jr)."""
+        """The rotor inertia the accelerating ceiling implies: the nominal tables are τ/J0_nom, the fit says τ/(J0 + Jr)."""
         return j0_nom / self.c_acc - jr
 
 
@@ -78,35 +82,40 @@ def scaled(P0: np.ndarray, kp: float, kv: float, c_acc: float, c_brk: float) -> 
     return P
 
 
-def fit_leg(t_cmd, q_cmd, t_read, q_read, ratio: float, P0: np.ndarray, p0: dict, v_cap: float,
-            start: float = SKIP, x0=None) -> Leg:
-    """One leg: sent crank targets q_cmd at host times t_cmd, encoder reads q_read at t_read (crank rad)."""
-    keep = t_read >= t_read[0] + start
-    tr, yr = t_read[keep], ratio * q_read[keep]
-    x_cmd = ratio * np.asarray(q_cmd)
-    out = np.empty(len(tr))
-    x0 = [p0["td"] * 2, p0["kp"], p0["kv"], 1.0, 1.0, 0.0] if x0 is None else x0
-    scale = np.array([1e-3, 100.0, 100.0, 0.3, 0.3, 500.0])
-    lo, hi = np.array([0.0, 20, 20, 0.1, 0.1, -1e4]), np.array([0.03, 3000, 3000, 6.0, 6.0, 1e4])
+def reflected(rig: dict, pose=HOME) -> np.ndarray:
+    """(6,) the plate's and legs' inertia at each crank seen from its motor (kg·m²): the host's model
+    (host/dynamics.py M less the drive's own armature), through η·N²."""
+    from balance.params import drive
+    from host.dynamics import Dynamics
+    d = drive(rig, load()[1]["j0"])
+    M = Dynamics(rig).model(np.asarray(pose, float))["M"]
+    return (np.diag(M) - d["inertia"]) / (d["efficiency"] * d["ratio"] ** 2)
+
+
+def fit(run, ratio: float, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP, start: float = SKIP) -> Fit:
+    """All six legs of a Run (ident/log.py) of the `excite` stream; ratio: the gear ratio N."""
+    P0, p0, _ = nominal(vdc)
+    v_cap, n = rpm * RPM, run.sent.shape[1]
+    legs = []
+    for i in range(n):
+        tr, qr = run.reads(i)
+        keep = tr >= tr[0] + start
+        legs.append((tr[keep], ratio * qr[keep], ratio * run.sent[:, i], np.empty(keep.sum())))
+    x0 = np.r_[p0["kp"], p0["kv"], 1.0, 1.0, np.full(n, 2 * p0["td"]), np.zeros(n)]
+    scale = np.r_[100.0, 100.0, 0.3, 0.3, np.full(n, 1e-3), np.full(n, 500.0)]
+    lo = np.r_[20, 20, 0.1, 0.1, np.zeros(n), np.full(n, -1e4)]
+    hi = np.r_[3000, 3000, 6.0, 6.0, np.full(n, 0.03), np.full(n, 1e4)]
 
     def res(x):
-        P = scaled(P0, x[1], x[2], x[3], x[4])
-        return simulate(P, t_cmd, x_cmd, v_cap, x[0], x[5], tr, yr[0], out) - yr
+        P = scaled(P0, *x[:4])
+        return np.concatenate([simulate(P, run.tick_t, xc, v_cap, x[4 + i], x[4 + n + i], tr, y[0], out) - y
+                               for i, (tr, y, xc, out) in enumerate(legs)])
 
-    sol = least_squares(res, x0, bounds=(lo, hi), x_scale=scale, diff_step=1e-4, max_nfev=60)
+    sol = least_squares(res, x0, bounds=(lo, hi), x_scale=scale, diff_step=1e-4, max_nfev=80)
     r = sol.fun
-    s2 = float(r @ r) / max(len(r) - len(x0), 1)
-    cov = np.linalg.pinv(sol.jac.T @ sol.jac) * s2
-    return Leg(*map(float, sol.x), rms=float(np.sqrt(np.mean(r ** 2))), sd=np.sqrt(np.diag(cov)))
-
-
-def fit(run, ratio: float, vdc: float = MACHINE_VDC, rpm: float | None = None) -> list[Leg]:
-    """Every leg of a Run (ident/log.py) of the `excite` stream."""
-    from balance.servo import F5_RPM_MAX  # noqa: F401
-    P0, p0, _ = nominal(vdc)
-    v_cap = (rpm if rpm is not None else 2500.0) * RPM
-    legs = []
-    for i in range(run.sent.shape[1]):
-        tr, qr = run.reads(i)
-        legs.append(fit_leg(run.tick_t, run.sent[:, i], tr, qr, ratio, P0, p0, v_cap))
-    return legs
+    cov = np.linalg.pinv(sol.jac.T @ sol.jac) * float(r @ r) / max(len(r) - len(x0), 1)
+    sd = np.sqrt(np.diag(cov))
+    cuts = np.cumsum([0] + [len(y) for _, y, _, _ in legs])
+    rms = np.array([np.sqrt(np.mean(r[a:b] ** 2)) for a, b in zip(cuts[:-1], cuts[1:])])
+    return Fit(*sol.x[:4], sol.x[4:4 + n], sol.x[4 + n:], {"kp": sd[0], "kv": sd[1], "c_acc": sd[2], "c_brk": sd[3],
+                                                       "td": sd[4:4 + n], "gamma": sd[4 + n:]}, rms)
