@@ -44,7 +44,8 @@
 .g-tool.toggled { box-shadow: 0 0 0 1.5px var(--accent); }
 .g-tool.na { opacity: var(--disabled-opacity, .35); }
 .g-note { font: var(--text-ui-s)/1.3 var(--font-ui); color: var(--ink-muted); }
-.gui-a-dock.inert { pointer-events: none; opacity: var(--disabled-opacity, .35); }
+/* Move: the kind row, the modifiers and the gestures are off; End loads and More (the tools row) stay on (spec 8) */
+.gui-a-dock.inert > .g-seg, .gui-a-dock.inert > .g-mods, .gui-a-dock.inert > .g-grid { pointer-events: none; opacity: var(--disabled-opacity, .35); }
 .gui-a-dock.inert .g-note { opacity: 1; color: var(--ink); }
 .gui-a-dock.paused .g-ic:not(:disabled) { opacity: 1; }
 .g-ic:disabled, .g-kind:disabled, .g-mod:disabled { opacity: var(--disabled-opacity, .35); cursor: default; }

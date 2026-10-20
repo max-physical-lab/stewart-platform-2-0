@@ -11,8 +11,9 @@ import { FIELDS, command, mark, sized, sizeRange, verdict } from './model.js';
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const vec = (v, d = 0) => (v ? v.map((x) => x.toFixed(d)).join(', ') : '–');
 
-// desk: the desk; send(msg): to the host (link.js); onSet({pct}): the cap as the card moves it
-export function disturbCard(desk, send, { onSet = (..._a) => {} } = {}) {
+// desk: the desk; send(msg): to the host (link.js); onSet({pct}): the cap as the card moves it; onSay(text, tone): a result
+// (Copy's word), shown on the line under the view: the card's body folds away in the dock, where Copy is too
+export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a) => {} } = {}) {
   const status = note();
   let kinds = {}, limits = {}, massMax = 1, name = null, edits = {}, pct = 100, last = null;
   const capSlider = slider({ label: 'Cap', unit: '%', min: 0, max: 100, step: 1, value: pct,
@@ -65,10 +66,11 @@ export function disturbCard(desk, send, { onSet = (..._a) => {} } = {}) {
     send(command(name, kinds[name], edits));
   }
   function copyLast() {
-    if (!last) return;
-    navigator.clipboard?.writeText(copyText(last)).then(
-      () => put(saidText, 'Copied'),
-      (err) => put(saidText, `Copy failed: ${err?.message ?? 'no clipboard'}`));
+    if (!last) return onSay('Nothing to copy yet', 'tip');
+    if (!navigator.clipboard?.writeText) return onSay('Copy failed: no clipboard here', 'bad');
+    navigator.clipboard.writeText(copyText(last)).then(
+      () => onSay('Copied the last load as a command', 'ok'),
+      (err) => onSay(`Copy failed: ${err?.message ?? 'refused'}`, 'bad'));
   }
 
   const w = desk.add({ id: 'disturb', kind: 'card', title: 'Disturb', sizes: ['s', 'm', 'l'], widths: { s: 250, m: 300, l: 330 },

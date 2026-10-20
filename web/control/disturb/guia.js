@@ -12,7 +12,14 @@ const TIP = { hit: 'Press on the plate: a click hits, its ring fills to the cap'
   shake: 'Press on the table: a jolt or a slide', weight: 'Drag onto the plate to set a weight down (± its mass)',
   loop: 'A wiggle of the hand: looped at its own frequency (Sine)' };
 const fmt = (s) => (s.f1 ? `${s.f.toFixed(1)}→${s.f1.toFixed(1)}Hz` : s.f ? `${s.f.toFixed(1)}Hz` : s.phase === 'charge' ? `${s.J} ${s.unit}` : s.level === undefined ? '' : `${+s.level.toPrecision(2)}`);
-const make = (tag, cls, attrs = {}, html = '') => Object.assign(document.createElement(tag), { className: cls, innerHTML: html }, attrs);
+// the DOM's properties where they are one; any other key (aria-label, role…) is an attribute: Object.assign would only
+// add a JS expando for a hyphenated key, and no reader (or selector) would see it
+const PROPS = new Set(['type', 'title', 'hidden', 'textContent']);
+const make = (tag, cls, attrs = {}, html = '') => {
+  const node = Object.assign(document.createElement(tag), { className: cls, innerHTML: html });
+  for (const [k, v] of Object.entries(attrs)) { if (PROPS.has(k)) node[k] = v; else node.setAttribute(k, String(v)); }
+  return node;
+};
 
 // ctx: {win, router (pointer.js), busy() (a press is live), hover(surface | null), copy(), copyable (is there a load yet),
 // stop(), weight(el) -> {dispose}, state() -> the view's {kind, lift, dir, twist}, set(patch) (the view's)}
