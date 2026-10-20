@@ -27,7 +27,7 @@ from __future__ import annotations
 import time
 from collections import deque
 
-from .offwire import Est, Wire, promoted, worker
+from .offwire import Est, Wire, promoted, reply, worker
 
 MODES = ("proc", "model", "wall")
 KEEP = frozenset({"balance", "cam", "flight", "stats", "past", "hand_offs", "seen", "approach", "blend", "_off"})
@@ -67,6 +67,9 @@ class OffTick:
         t0 = time.perf_counter()
         state = {k: v for k, v in self.__dict__.items() if k not in KEEP}
         state["flight"] = Est(self.flight, now)
+        conn = worker()  # (a dead one is started anew: it holds no segments)
+        if conn is not o["conn"]:
+            o["conn"], o["reset"] = conn, True
         if o["reset"]:
             o["wire"].reset()
         o["conn"].send((self._base, o["wire"].dumps(state), kind, args, o["mode"] != "proc", o["reset"]))
@@ -74,7 +77,7 @@ class OffTick:
         o["out"] = {"due": due, "refs": state, "gen": o["gen"], "t0": t0, "at": now, "back": None}
         if o["mode"] != "wall":  # waited for here (the live host does not: not the tick thread's time)
             out = o["out"]
-            self._back(out, o["conn"].recv())
+            self._back(out, reply(o["conn"]))
             o["waited"] += out["rtt"]
             if o["mode"] == "proc":
                 self._take(now)
@@ -96,7 +99,7 @@ class OffTick:
                 if t > out["due"]:  # it can only be late now: dropped when it is back
                     out["late"] = True
                 return
-            self._back(out, o["conn"].recv())
+            self._back(out, reply(o["conn"], 0.0))
             out["at"] = t
         elif o["mode"] == "model" and t < out["at"] + out["rtt"] - 1e-12:
             return
@@ -121,6 +124,15 @@ class OffTick:
         self.__dict__.update(changed)
         for k, v in st.items():
             self.stats[k] += v
+
+    def expect(self, *a, **k) -> dict:
+        """host/extfeed.py expect: in model and wall its plan is the worker's, applied at a tick (if in time): not known
+        when it returns, so not "refused" (planned None)."""
+        out = super().expect(*a, **k)  # pyright: ignore[reportAttributeAccessIssue]
+        if self._off["mode"] != "proc" and self._off["out"] is not None and not out["planned"] \
+                and (out["why"] or "").startswith("refused"):
+            out.update(planned=None, why="sent to the planner (catching/offtick.py): applied at a tick, if in time")
+        return out
 
     def pose(self, t: float, host):
         self._take(t)

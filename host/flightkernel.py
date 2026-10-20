@@ -10,6 +10,9 @@ on every platform: no BLAS (the covariance step is F·P·Fᵀ in closed form, F 
 6×6 product summed some entries fused and some not, by data, not reproducibly), squares as x·x (libm's
 pow(x, 2) is not x·x rounded in ~0.1 % of x), the dot product (v₀v₀ + v₁v₁) + v₂v₂.
 
+Scope of that last-bit change (7422897): every Flight, so Return too (host/returner.py, host/retlearn.py,
+host/extfeed.py, returning/early.py) besides Catch; Return's paired A/B of it is its own (not run here).
+
 A plan's surface (`PlanSurface.packed`): its segments ending at or after the propagation's start (they
 alone are read: catching/traj.py Path.at's bisection over them is the same), Path.at's other branches
 (before its first segment, cruising after its last) and Seg.at's Horner, as written there.
@@ -37,24 +40,21 @@ def _acc(v0, v1, v2, c, g):
 
 
 @numba.njit(cache=True)
-def substep(x, P, h, cov, prm):
-    """(x, P) one RK4 substep h on (no contact): new arrays."""
+def substep(x, P, h, prm, xo, Po):
+    """(x, P) one RK4 substep h on (no contact), into (xo, Po) (not x, P: they are read throughout)."""
     c, g = prm[C], prm[G]
     v0, v1, v2 = x[3], x[4], x[5]
     a1 = _acc(v0, v1, v2, c, g)
     a2 = _acc(v0 + h / 2 * a1[0], v1 + h / 2 * a1[1], v2 + h / 2 * a1[2], c, g)
     a3 = _acc(v0 + h / 2 * a2[0], v1 + h / 2 * a2[1], v2 + h / 2 * a2[2], c, g)
     a4 = _acc(v0 + h * a3[0], v1 + h * a3[1], v2 + h * a3[2], c, g)
-    out = np.empty(6)
     hh6, h6 = h * h / 6, h / 6
     for i in range(3):
-        out[i] = (x[i] + h * x[3 + i]) + hh6 * ((a1[i] + a2[i]) + a3[i])
-        out[3 + i] = x[3 + i] + h6 * (((a1[i] + 2 * a2[i]) + 2 * a3[i]) + a4[i])
-    if not cov:
-        return out, P
+        xo[i] = (x[i] + h * x[3 + i]) + hh6 * ((a1[i] + a2[i]) + a3[i])
+        xo[3 + i] = x[3 + i] + h6 * (((a1[i] + 2 * a2[i]) + 2 * a3[i]) + a4[i])
     q = prm[Q]
     qpp, qpv, qvv = q * (h * h * h) / 3, q * (h * h) / 2, q * h
-    Pn = np.empty((6, 6))
+    Pn = Po
     for i in range(3):
         for j in range(3):
             a = P[i, j] + h * P[3 + i, j]  # (A + hC): rows of F·P
@@ -66,23 +66,21 @@ def substep(x, P, h, cov, prm):
             cl = P[3 + i, j] + h * P[3 + i, 3 + j]  # (C + hD)
             Pn[3 + i, j] = cl + qpv if d else cl
             Pn[3 + i, 3 + j] = P[3 + i, 3 + j] + qvv if d else P[3 + i, 3 + j]
-    return out, Pn
 
 
 @numba.njit(cache=True)
-def contact(x, P, zs, vs, landed, cov, prm):
+def contact(x, P, zs, vs, landed, prm):
     """The surface (zs, vs) after a substep, in place: a landed ball rides it; one crossing it moving into it
     bounces (or seats). -> (landed, bounced)."""
     r, e = prm[R], prm[E]
     if landed:
         x[2], x[5] = zs + r, vs
-        if cov:
-            for k in range(6):
-                P[2, k] = 0.0
-                P[k, 2] = 0.0
-                P[5, k] = 0.0
-                P[k, 5] = 0.0
-            P[2, 2], P[5, 5] = 0.25, 100.0
+        for k in range(6):
+            P[2, k] = 0.0
+            P[k, 2] = 0.0
+            P[5, k] = 0.0
+            P[k, 5] = 0.0
+        P[2, 2], P[5, 5] = 0.25, 100.0
         return landed, False
     if not (x[2] - r <= zs and x[5] < vs):
         return landed, False
@@ -92,14 +90,13 @@ def contact(x, P, zs, vs, landed, cov, prm):
         x[5] = vs
         return True, True
     x[5] = vs + e * rel
-    if cov:
-        for k in range(6):
-            P[5, k] *= -e
-        for k in range(6):
-            P[k, 5] *= -e
-        s, bv, bz = prm[E_SIGMA] * rel, prm[BOUNCE_V], prm[BOUNCE_Z]
-        P[5, 5] += s * s + bv * bv
-        P[2, 2] += bz * bz
+    for k in range(6):
+        P[5, k] *= -e
+    for k in range(6):
+        P[k, 5] *= -e
+    s, bv, bz = prm[E_SIGMA] * rel, prm[BOUNCE_V], prm[BOUNCE_Z]
+    P[5, 5] += s * s + bv * bv
+    P[2, 2] += bz * bz
     return False, True
 
 
@@ -124,35 +121,40 @@ def _path(t, d, n_all, first_t0, first_c, t0s, t1s, cs, tail):
 
 
 @numba.njit(cache=True)
-def propagate(x, P, t0, t1, bounces, landed, cov, prm, z_off, has, n_all, first_t0, first_c, t0s, t1s, cs, tail):
-    """host/flight.py _propagate on a plan's surface (z_off + the path; `has` False: none, −∞)."""
-    x, P = x.copy(), P.copy()
+def propagate(x, P, t0, t1, bounces, landed, prm, z_off, has, n_all, first_t0, first_c, t0s, t1s, cs, tail):
+    """host/flight.py _propagate on a plan's surface (z_off + the path; `has` False: none, −∞): two buffers, swapped
+    each substep (no array made in the loop)."""
+    x, P, xb, Pb = x.copy(), P.copy(), np.empty(6), np.empty((6, 6))
     sub = prm[SUB]
     while t0 < t1 - 1e-12:
         h = min(sub, t1 - t0)
-        x, P = substep(x, P, h, cov, prm)
+        substep(x, P, h, prm, xb, Pb)
+        x, xb, P, Pb = xb, x, Pb, P
         t0 += h
         if has:
             zs = z_off + _path(t0, 0, n_all, first_t0, first_c, t0s, t1s, cs, tail)
             vs = _path(t0, 1, n_all, first_t0, first_c, t0s, t1s, cs, tail)
         else:
             zs, vs = -np.inf, 0.0
-        landed, b = contact(x, P, zs, vs, landed, cov, prm)
+        landed, b = contact(x, P, zs, vs, landed, prm)
         bounces += b
     return x, P, bounces, landed
 
 
 class PlanSurface:
     """Catch's plate top as its flight filter reads it (host/catch.py _surface: z_off + the plan in force, its
-    rate), with that plan packed for `propagate`."""
+    rate), with that plan packed for `propagate` while the mode's _surface is `plain` (that formula): a subclass that
+    overrides it is read through its own, per substep."""
 
-    def __init__(self, mode):
-        self.mode = mode
+    def __init__(self, mode, plain=None):
+        self.mode, self.plain = mode, plain
 
     def __call__(self, t: float) -> tuple[float, float]:
         return self.mode._surface(t)
 
-    def packed(self, t0: float) -> tuple:
+    def packed(self, t0: float) -> tuple | None:
+        if self.plain is None or getattr(type(self.mode), "_surface", None) is not self.plain:
+            return None
         path = self.mode.path
         if path is None:
             return 0.0, False, 0, 0.0, _NO_C[0], _NONE, _NONE, _NO_C, np.zeros(3)
