@@ -111,7 +111,7 @@
 - **MuJoCo 模型要能批次（RL、MJX）就不准有逐步的 Python**：上萬向節曾經併體、代理每步由 Python 擺正（riders，plant 每步 +17 µs，擋住 `mujoco.rollout`／MJX）；現在 rod_yoke、fork、mount 是原生剛體、mount 以 weld 鎖頂板。weld 的 solref 會被 refsafe 夾到 ≥ 2·timestep；`host/dynamics.py` 的轉角殘差用 R_a·R_bᵀ 的四元數向量部 ×2·sign(w)（與 Jacobian 的 ω_a − ω_b 同號同尺度），遠跳要從 qpos0 重啟一次才閉得起來。代價是每步 `mj_step` 約為併體的 2 倍（約束 36 列、nv 42；CG、PGS、稀疏 Jacobian 都更慢），即時 session 反而慢 ~6 %（`docs/simulation.md`〈原生剛體的成本〉）：要再快得減 nv／nefc（拓撲），不是調 solver。
 
 <a id="contact-proxy"></a>
-- **接觸代理要自己長大，不能靠 margin**：MJX 不支援網格間的 margin，所以代理長大 PAD（弦差）、pair margin 0（`twin/outer.py`）。長大後的 tol 一定要用 Hausdorff 判（頂點到凸包的精確距離）：只沿面法向推平面會在尖角凸出 pad/sin(θ/2)（頂板細稜柱 1.67 mm，提早碰撞）。
+- **接觸代理要自己長大，不能靠 margin**：MJX 不支援網格間的 margin，所以代理長大 PAD（弦差）、pair margin 0（`twin/outer.py`）。長大後的 tol 一定要用 Hausdorff 判（頂點到凸包的精確距離）：只沿面法向推平面會在尖角凸出 pad/sin(θ/2)（頂板細稜柱 1.67 mm，提早碰撞）。**一個胖凸包當代理會在網格相距的姿態互穿**：凸包填滿凹處（end_plate_a 的凸包 2.4 倍體積，網格 1.81 mm 的姿態代理互穿 0.119 mm；同類：motor_block、rod_yoke），所以沿長軸切（`Rule.split`）或依台階切（`Rule.axis`）；先量凸包／零件體積比，再以認證姿態的最小間隙驗；build 會拒絕比值 > 2 且未標記的零件。
 
 <a id="multirate"></a>
 - **plant 是多速率的**（`balance/multirate.py`，預設 MuJoCo 每 5 個 DT 一步）：大步裡 `p.d` 落後 ≤ 0.4 ms，讀現在的要走 `p.view()`／`cranks()`／`ball_state()`；**Python 寫狀態前先 `p.flush()`**（BallWorld 的放球等已做），否則寫進的是大步開頭的狀態、時間錯位；跟 Python 參考逐位比的測試要 `single_rate` fixture；`SP2_MACRO=1` 回單速率（docs/simulation.md〈多速率 plant〉）。

@@ -105,6 +105,7 @@
 - 物理模型不含 visual meshes：group 2 幾何從 `plant.visual` 拿，別加回。
 - 模型要能批次（RL、MJX）就不准有逐步 Python。
 - 接觸代理自己長大 PAD、pair margin 0，tol 用 Hausdorff 判。
+- 一個胖凸包當代理會在網格相距的姿態互穿：先量凸包／零件體積比，> 2 要切（`Rule.split`／`Rule.axis`）或以認證姿態的最小間隙驗後標 `fat_ok`，否則 build 拒絕（[#](docs/pitfalls.md#contact-proxy)）。
 - plant 是多速率：讀現在的走 `p.view()`，Python 寫狀態前先 `p.flush()`。
 - 轉矩統計不從 1 ms log 取（混疊），用 `mech/rigid.py`／`mech/machine.py` 逐步算。
 - 絕對轉矩數字 ∝ 假設的 J0；伺服 acc>0 只驗證到 5 Hz（[#](docs/pitfalls.md#servo-j0)）。

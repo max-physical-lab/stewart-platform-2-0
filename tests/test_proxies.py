@@ -172,3 +172,30 @@ def test_a_face_on_a_cut_plane_keeps_its_vertices():
     assert _held(pts, faces, cut)
     held = [any((np.abs(q - p).max(axis=1) < 1e-12).any() for q in cut) for p in pts]
     assert all(held), pts[~np.array(held)]
+
+
+def test_fatness_is_the_hulls_volume_over_the_parts():
+    from twin.proxies import fatness  # noqa: PLC0415
+    assert fatness(*_box([0, 0, 0], [2, 3, 4])) == pytest.approx(1.0)
+    pts, faces = _stepped(np.eye(3), base=10.0)  # an L: 40×20×10 base, 10×20×20 prong (the hull adds a wedge)
+    assert fatness(pts, faces) == pytest.approx((40 * 20 * 10 + 10 * 20 * 20 + 0.5 * 30 * 20 * 20) / (40 * 20 * 10 + 10 * 20 * 20))
+
+
+LATER = {"crank_hub", "gear_output"}  # parts the build installs over the plain STEP's (twin/build.py assemble)
+
+
+def test_a_whole_hull_past_the_limit_says_why_and_one_within_it_says_nothing():
+    """The rules' fat_ok marks (twin/proxies.py): a part whose hull is past FAT is marked, one within it is not
+    (a stale mark hides the next growth). The parts the plain STEP has (LATER come over it)."""
+    from twin.proxies import FAT, RULES, fatness, tessellation  # noqa: PLC0415
+    seen = 0
+    for role, rule in RULES.items():
+        if rule.shape != "hull" or rule.split > 1 or rule.axis or role in LATER:
+            continue
+        try:
+            part = _part(f"legs/leg_0/{rule.parts[0]}")
+        except StopIteration:
+            continue
+        seen += 1
+        assert (fatness(*tessellation(part)) > FAT) == bool(rule.fat_ok), role
+    assert seen >= 6
