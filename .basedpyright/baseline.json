@@ -5422,16 +5422,6 @@
                 }
             }
         ],
-        "./space/kinematic.py": [
-            {
-                "code": "reportGeneralTypeIssues",
-                "range": {
-                    "startColumn": 46,
-                    "endColumn": 49,
-                    "lineCount": 1
-                }
-            }
-        ],
         "./space/oracle.py": [
             {
                 "code": "reportUnusedExpression",
