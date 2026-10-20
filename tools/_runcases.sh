@@ -1,0 +1,1 @@
+for c in kp1.25 kv0.8 j0x1.6 j0x0.7 slow; do echo "=== $c"; SP2_WORKERS=7 uv run python -m ident.validate --selftest --case $c --out design/out/validate/$c 2>&1 | grep -E "^estimates|FAIL|PASS|Error"; done
