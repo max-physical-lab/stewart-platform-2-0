@@ -108,6 +108,14 @@ def oracle_() -> Variant:
     return Variant(told=True)  # the release's exact state at once (Catch.expect), the cameras still correcting it
 
 
+def gentle(base: str, patch: Callable[[], Variant]) -> Callable[[], Variant]:
+    """A variant with an ablation's planner limits patched in first (acc_half, speed_low: less to saturate on)."""
+    def make() -> Variant:
+        patch()
+        return VARIANTS[base]()
+    return make
+
+
 def waiting(z: float, kind: str) -> Callable[[], Variant]:
     """Today's planner waiting at pose z (the lateral reach and V(z) grow below 85: catching/lateral.py):
     as it is ("wait"), with the intercept slide, or with the slide and the steering tilt."""
@@ -123,5 +131,7 @@ VARIANTS: dict[str, Callable[[], Variant]] = {"today": today, "today_blend": tod
                                                "acc": acc, "acc_half": acc_half, "speed_low": speed_low, "walls": walls, "camera": camera,
                                                **{r: sensing(r) for r in ("ext3", "ext3_fast", "ext3_ideal", "ext3_best",
                                                                           "ext3_listed", "ext3_fish160", "ext3_fish180")}, "oracle": oracle_,
+                                               **{f"{b}_{g.__name__}": gentle(b, g) for b in ("steer25", "today_blend")
+                                                  for g in (acc_half, speed_low)},
                                                **{f"{k}{z}": waiting(float(z), k) for z in (10, 25, 40, 60)
                                                   for k in ("wait", "intercept", "steer")}}
