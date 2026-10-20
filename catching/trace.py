@@ -35,14 +35,16 @@ def main() -> None:
     ap.add_argument("--i", type=int, default=0)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--variant", default="today", choices=sorted(VARIANTS))
+    ap.add_argument("--level-scale", type=float, default=1.0, help="the drawn level error × this (catching/frontier.py)")
     ap.add_argument("-o", "--out", type=Path, default=Path("design/out/catching"))
     a = ap.parse_args()
     c = jobs([a.ball], [a.h], [a.r], [a.phi], a.i + 1, a.seed)[a.i]
+    c["level"] = [a.level_scale * x for x in c["level"]]
     v = VARIANTS[a.variant]()
     b = BALLS[a.ball]
     truth = replace(b, restitution=b.restitution + c["de"], mu=b.mu * c["mu"], cd=b.cd * c["cd"])
     cam = v.camera(CameraSpec(latency=c["latency"], noise_px=c["noise_px"], noise_d_px=c["noise_px"]))
-    p, runner, catch, _ = setup(a.ball, truth, cam, v.spec, v.flight, c["seed"], tuple(c["level"]), v.catch)
+    p, runner, catch, _ = setup(a.ball, truth, cam, v.spec, v.flight, c["seed"], tuple(c["level"]), v.catch, v.ext)
     runner.advance(p.t + catch.spec.rise + WARMUP)
     t0, ang = p.t, math.radians(a.phi)
     p.place_ball([a.r * math.cos(ang), a.r * math.sin(ang)], a.h, (0.0, 0.0, 0.0))
@@ -61,7 +63,8 @@ def main() -> None:
                                  "est": None if catch.flight.x is None else np.round(catch.flight.x, 1).tolist(),
                                  "landed": bool(catch.flight.landed), "seated": catch.seated, "handed": catch.handed, "events": [(e["kind"], round(e["t"] - t0, 3)) for e in catch.events]}})
     a.out.mkdir(parents=True, exist_ok=True)
-    path = a.out / f"trace-{a.variant}-{a.ball}-h{a.h:g}-r{a.r:g}-{a.i}.json"
+    lv = f"-lv{a.level_scale:g}" if a.level_scale != 1 else ""
+    path = a.out / f"trace-{a.variant}{lv}-{a.ball}-h{a.h:g}-r{a.r:g}-p{a.phi:g}-{a.i}.json"
     path.write_text(json.dumps({"case": c, "rows": rows}, indent=0))
     print(f"-> {path}")
 
