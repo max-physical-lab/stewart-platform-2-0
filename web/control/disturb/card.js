@@ -16,8 +16,8 @@ import { copyText } from './gmodel.js';
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const vec = (v, d = 0) => (v ? v.map((x) => x.toFixed(d)).join(', ') : '–');
 
-// send(msg): to the host (link.js); onKind(name, preset, edits) as the choice changes; onAim(on): the slingshot armed
-export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a) => {} } = {}) {
+// send(msg): to the host (link.js); onKind(name, preset, edits) as the choice changes; onAim(on): the slingshot armed; onLast(true): there is a load to copy
+export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a) => {}, onLast = (..._a) => {} } = {}) {
   const status = note();
   let kinds = {}, kind = null, edits = {}, aiming = false, sizer = null; // sizer: the size slider
   const chips = el('span', { class: 'seg dist-kinds' });
@@ -27,13 +27,14 @@ export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a
     'Aim');
   aim.addEventListener('click', () => setAim(!aiming));
   const apply = button('Apply', () => fire(), true);
-  const stop = Object.assign(button('Stop all', () => { status.set(''); send({ type: 'sim', action: 'undisturb' }); }),
-    { title: 'end every load and take the weight off' });
+  const stopAll = () => { status.set(''); send({ type: 'sim', action: 'undisturb' }); };
+  const stop = Object.assign(button('Stop all', stopAll), { title: 'end every load and take the weight off' });
   const list = el('ol', { class: 'dist-events', 'data-min': 'm' });
   let last = null; // the newest event's cmd (copy as command)
   const saidText = el('span', { class: 'said-text' }, 'nothing applied yet');
   const copy = el('button', { class: 'btn', title: 'copy the last load as a command (for scripts and agents)', disabled: '' }, 'copy as command');
-  copy.addEventListener('click', () => { if (last) navigator.clipboard?.writeText(copyText(last)); });
+  const copyLast = () => { if (last) navigator.clipboard?.writeText(copyText(last)); };
+  copy.addEventListener('click', copyLast);
   const said = el('div', { class: 'gest-said' }, saidText, copy);
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   const chart = (unit, series) => { const c = el('canvas'); timeChart(c, feed, { unit, range: { floor: 0.5 }, ticks: (lo, hi) => [0, hi], series });
@@ -96,8 +97,7 @@ export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a
   return {
     win: w,
     // the dock (guia.js): copy the last load as a command, end every load
-    copyLast: () => { if (last) navigator.clipboard?.writeText(copyText(last)); },
-    stopAll: () => { status.set(''); send({ type: 'sim', action: 'undisturb' }); },
+    copyLast, stopAll, hasLast: () => !!last,
     // hello.sim.disturb: {kinds, limits, massMax}; null: a real machine (nothing to disturb with)
     configure(d, theFeed) {
       kinds = d?.kinds ?? {};
@@ -133,6 +133,7 @@ export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a
       const newest = d.events[d.events.length - 1];
       if (newest?.cmd && newest.say) {
         last = newest.cmd;
+        onLast(true);
         put(saidText, `≈ ${newest.say}${newest.live ? ' · acting' : ''}`);
         copy.disabled = false;
       }

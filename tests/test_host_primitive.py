@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from host import disturb
-from host.kinds import KINDS, resolve
+from host.kinds import KINDS, LIMITS, resolve
 from host.live import Live
 from host.primitive import STREAM, TTL, expand, lower, phrase
 
@@ -117,6 +117,21 @@ def test_gestures_are_held_to_their_caps(live):
         with pytest.raises(ValueError):
             live._apply({"type": "sim", "action": "disturb", **bad})
     assert len(disturb.of(live, space=False).events) == n
+
+
+def test_the_ball_takes_the_verified_wind_and_not_more(live):
+    """The boundary: 0.05 N on the 46 g ball is the wind it holds, 0.06 is refused (as a hold, a stream or a push)."""
+    assert STREAM["ball"] == LIMITS["stream"]["ball"] == LIMITS["hold"]["ball"] == LIMITS["push"]["ball"] == 0.05
+    live.plant.place_ball((0.0, 0.0))
+    n = len(disturb.of(live, space=False).events)
+    for profile in ("hold", "stream"):
+        live._apply({"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": profile,
+                     "size": 0.05, "dir": [1, 0, 0]})
+        with pytest.raises(ValueError):
+            live._apply({"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": profile,
+                         "size": 0.06, "dir": [1, 0, 0]})
+        live._apply({"type": "sim", "action": "undisturb"})  # one force on the ball at a time
+    assert len(disturb.of(live, space=False).events) == n + 2  # the two at the cap, none past it
 
 
 def test_a_stream_without_an_id_is_the_newest_and_end_ends_it(live):

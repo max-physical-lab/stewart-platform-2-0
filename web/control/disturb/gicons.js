@@ -20,7 +20,7 @@ export const icon = (name, size = 24) => `<svg class="gi gi-${name}" viewBox="0 
 // the surface each gesture lights in the 3D view (ghud.hover), and what a gesture state (gesture.js `ui`) is called
 export const SURFACE = { hit: 'plate', push: 'plate', twist: 'rim', wind: 'ball', shake: 'table', weight: 'plate', loop: 'plate' };
 export function activeOf(s) {
-  if (!s || s.phase === 'hover') return null;
+  if (!s) return null;
   if (s.phase === 'loop') return 'loop';
   return { plate: s.phase === 'charge' ? 'hit' : 'push', rim: 'twist', ball: 'wind', table: 'shake' }[s.key] ?? null;
 }

@@ -20,9 +20,10 @@ import { attachSling } from './sling.js';
 // router: pointer.js, which gives each press to one owner by the tool picked
 export function makeDisturb(app, { send, desk, feed, controls, router }) {
   const loads = makeLoads(app.v, app.rig);
-  let sling = null, gesture = null, caps = null, ball = null; // caps: hello.sim.disturb.gesture {stream, hit}; ball: the frame's {pos, radius}
+  let sling = null, gesture = null, dock = null, caps = null, ball = null; // caps: hello.sim.disturb.gesture {stream, hit}; ball: the frame's {pos, radius}
   const card = disturbCard(desk, send, {
     onAim: (on) => { app.v.renderer.domElement.classList.toggle('aiming', on); if (on) router.use('disturb'); else sling?.cancel(); },
+    onLast: (has) => dock?.copyable(has),
   });
   sling = attachSling(app.v, loads, app.rig.platform.radius, card, router);
   const radius = app.rig.platform.radius, here = () => ball;
@@ -30,7 +31,7 @@ export function makeDisturb(app, { send, desk, feed, controls, router }) {
   const hud = makeHud(app.v, loads, radius, { parts: app.parts, ball: here, center: app.rig.platform.center });
   const ctx = { send, caps: () => caps, enabled: () => !card.aiming() };
   gesture = attachGesture(app.v, loads, hud, picker, router, ctx);
-  const dock = mountDock({ win: card.win, copy: card.copyLast, stop: card.stopAll, router, hover: (k) => hud.hover(k),
+  dock = mountDock({ win: card.win, copy: card.copyLast, stop: card.stopAll, router, busy: router.busy, copyable: card.hasLast(), hover: (k) => hud.hover(k),
     weight: (el) => attachWeight(el, picker, radius, hud, ctx) });
   ctx.ui = dock.state;
   const pins = makePins(app.v, loads, send, controls);
