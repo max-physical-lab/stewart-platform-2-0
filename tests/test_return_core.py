@@ -65,17 +65,13 @@ def test_nbfly_is_catching_flight(name):
 
 
 def test_plan_a_throw():
-    pytest.importorskip("mujoco")
     from balance.camera import Camera
     from catching.traj import Path as QPath
     from host import launch
     from returning.limits import Sheets
     from returning.plan import Planner
 
-    try:
-        Sheets()
-    except RuntimeError as e:
-        pytest.skip(str(e))
+    Sheets()  # raises (run `npm run space`) when motion_space.json has no home.strike: a missing build product fails, it does not skip
     rig = json.loads((ROOT / "web" / "assets" / "rig.json").read_text())
     cam = Camera(rig)
     ball = BALLS["golf"]

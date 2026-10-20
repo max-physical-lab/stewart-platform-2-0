@@ -30,6 +30,7 @@ step() { # step <name> <command …>
 
 step ruff uv run ruff check . --output-format concise
 step tsc npx --no-install tsc -p tsconfig.json
+[ ! -f .basedpyright/baseline.json ] || step baseline uv run python tools/baseline_guard.py  # debt only shrinks (tools/baseline_guard.py)
 
 if [ ! -f .basedpyright/baseline.json ]; then
   echo "lint: basedpyright skipped: no .basedpyright/baseline.json yet (the final sweep of the lint audit writes it)" >&2
