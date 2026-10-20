@@ -131,7 +131,8 @@ def main() -> None:
     ap.add_argument("--level-scale", type=float, default=1.0,
                     help="the hidden level error drawn × this (the world's, not the host's: 0 = a level machine)")
     ap.add_argument("--planner", default="tick", choices=("tick", "proc", "model", "wall"),
-                    help="where the plans are made (catching/offtick.py)")
+                    help="where the plans are made (catching/offtick.py; not tick: each worker process starts a planner "
+                         "process too, ~0.1 GB peak (no plant): a lane's per-process GB covers it, count -j as before)")
     ap.add_argument("--vh", type=float, default=0.0, help="mm/s: thrown sideways (release)")
     ap.add_argument("--psi", type=float, default=180.0, help="deg from the outward radial at (r, φ): 180 inbound, 90 tangential")
     ap.add_argument("--shard", default="0/1", help="i/k: this run's every k-th trial from the i-th (outputs merge in compare)")

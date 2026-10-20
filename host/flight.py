@@ -85,18 +85,21 @@ class Flight(Observations):
         self.frozen = False
         self._forget()
 
-    def _propagate(self, x, P, t0, t1, bounces, landed, cov=True):
+    def _propagate(self, x, P, t0, t1, bounces, landed):
         """(x, P, bounces, landed) at t1 from t0: RK4 substeps, contacts with the surface (host/flightkernel.py:
         a plan's surface in one compiled call, any other per substep through the same compiled arithmetic)."""
         packed = getattr(self.surface, "packed", None)
-        if packed is not None:
-            return flightkernel.propagate(x, P, t0, t1, bounces, landed, cov, self._prm, *packed(t0))
+        pk = None if packed is None else packed(t0)
+        if pk is not None:
+            return flightkernel.propagate(x, P, t0, t1, bounces, landed, self._prm, *pk)
+        x, P, xb, Pb = x.copy(), P.copy(), np.empty(6), np.empty((6, 6))
         while t0 < t1 - 1e-12:
             h = min(SUB, t1 - t0)
-            x, P = flightkernel.substep(x, P, h, cov, self._prm)
+            flightkernel.substep(x, P, h, self._prm, xb, Pb)
+            x, xb, P, Pb = xb, x, Pb, P
             t0 += h
             zs, vs = self.surface(t0)
-            landed, b = flightkernel.contact(x, P, float(zs), float(vs), landed, cov, self._prm)
+            landed, b = flightkernel.contact(x, P, float(zs), float(vs), landed, self._prm)
             bounces += b
         return x, P, bounces, landed
 

@@ -8,17 +8,22 @@ known one crosses as its key: only new segments cross whole. Both sides drop the
 
 from __future__ import annotations
 
+import atexit
 import io
 import multiprocessing as mp
+import os
 import pickle
 import time
+import traceback
 from collections import deque
 
 from host.flightkernel import PlanSurface
 
 from .traj import Seg
 
-_WORKER: list = []  # (process, connection): one per process, its kernels and tables loaded once
+_WORKER: dict = {}  # pid -> (process, connection): one per process, its kernels and tables loaded once
+TIMEOUT = 10.0  # s: no answer in this long (proc and model wait for one) is a stuck worker (a plan takes ≤ ~0.1 s)
+START = 120.0  # s: its start (numba's cache, the assets' tables; a cold cache compiles)
 
 
 class Wire:
@@ -112,10 +117,32 @@ def promoted(state: dict) -> dict:
     return out
 
 
+def _job(wire: Wire, Catch, cls, blob, kind, args, early, reset):
+    if reset:
+        wire.reset()
+    state = wire.loads(blob)
+    c = object.__new__(cls)
+    c.__dict__.update(state)
+    state["flight"].compute(PlanSurface(c, Catch._surface))  # (on the plan in force at the call, before any take-over)
+    if early:
+        state.update(promoted(state))
+        c.__dict__.update(state)
+    before = {k: wire.dumps(v) for k, v in state.items()}
+    c.stats = {"plan_s": deque(), "plans": 0, "failed": 0, "jumps": 0}
+    t0 = time.perf_counter()
+    getattr(cls, kind)(c, *args)
+    dt = time.perf_counter() - t0
+    out = {k: v for k, v in c.__dict__.items()
+           if k not in ("stats", "flight") and (k not in before or wire.dumps(v) != before[k])}
+    return wire.dumps(out), dt, {k: c.stats[k] for k in ("plans", "failed", "jumps")}
+
+
 def _serve(conn) -> None:
     """The worker: (class, state, method, args, early, reset) in; what the call changed (against the state, taken
-    over first when `early`), its wall time and its stats out."""
+    over first when `early`), its wall time and its stats out; an exception out as ("error", its traceback)."""
     import numpy as np  # noqa: PLC0415
+
+    from host.catch import Catch  # noqa: PLC0415
 
     from .machine import fresh  # noqa: PLC0415
     from .plan import warm  # noqa: PLC0415
@@ -127,34 +154,63 @@ def _serve(conn) -> None:
     wire = Wire(numbering=False)
     conn.send("ready")
     while (msg := conn.recv()) is not None:
-        cls, blob, kind, args, early, reset = msg
-        if reset:
-            wire.reset()
-        state = wire.loads(blob)
-        c = object.__new__(cls)
-        c.__dict__.update(state)
-        state["flight"].compute(PlanSurface(c))  # (on the plan in force at the call, before any take-over)
-        if early:
-            state.update(promoted(state))
-            c.__dict__.update(state)
-        before = {k: wire.dumps(v) for k, v in state.items()}
-        c.stats = {"plan_s": deque(), "plans": 0, "failed": 0, "jumps": 0}
-        t0 = time.perf_counter()
-        getattr(cls, kind)(c, *args)
-        dt = time.perf_counter() - t0
-        out = {k: v for k, v in c.__dict__.items()
-               if k not in ("stats", "flight") and (k not in before or wire.dumps(v) != before[k])}
-        conn.send((wire.dumps(out), dt, {k: c.stats[k] for k in ("plans", "failed", "jumps")}))
+        try:
+            conn.send(_job(wire, Catch, *msg))
+        except Exception:  # noqa: BLE001 — the host thread raises it (catching/offtick.py reply)
+            wire.reset()  # (its keys may be half registered: the host resets on its next call too)
+            conn.send(("error", traceback.format_exc()))
+
+
+class WorkerError(RuntimeError):
+    """The planner worker failed (its traceback), died or did not answer."""
+
+
+def reply(conn, timeout: float = TIMEOUT):
+    """The worker's answer: its exception raised here with its traceback; a dead or silent worker raised as such."""
+    try:
+        if not conn.poll(timeout):
+            w = _WORKER.get(os.getpid())
+            raise WorkerError(f"no answer from the planner worker in {timeout} s (alive: {w is not None and w[0].is_alive()})")
+        msg = conn.recv()
+    except (EOFError, OSError) as e:
+        raise WorkerError(f"the planner worker is gone ({type(e).__name__})") from e
+    if isinstance(msg, tuple) and msg and msg[0] == "error":
+        raise WorkerError(f"the planner worker failed:\n{msg[1]}")
+    return msg
 
 
 def worker():
-    """This process's worker (started on first use; it dies with the process)."""
+    """This process's worker (per pid: a forked child starts its own), started on first use and again if it died;
+    stopped and joined at exit. The caller compares the connection it holds with this one: a new worker has no
+    segments (offwire.Wire), so the next call resets."""
+    pid = os.getpid()
+    w = _WORKER.get(pid)
+    if w is not None and w[0].is_alive():
+        return w[1]
+    if w is not None:
+        w[1].close()
+    ctx = mp.get_context("spawn")
+    a, b = ctx.Pipe()
+    p = ctx.Process(target=_serve, args=(b,), daemon=True)
+    p.start()
+    b.close()
+    if reply(a, START) != "ready":
+        raise WorkerError("the planner worker did not start")
     if not _WORKER:
-        ctx = mp.get_context("spawn")
-        a, b = ctx.Pipe()
-        p = ctx.Process(target=_serve, args=(b,), daemon=True)
-        p.start()
-        if a.recv() != "ready":
-            raise RuntimeError("the planner worker did not start")
-        _WORKER.append((p, a))
-    return _WORKER[0][1]
+        atexit.register(_stop)
+    _WORKER[pid] = (p, a)
+    return a
+
+
+def _stop() -> None:
+    w = _WORKER.pop(os.getpid(), None)
+    if w is None:
+        return
+    p, a = w
+    try:
+        a.send(None)
+    except (OSError, ValueError):
+        pass
+    p.join(2.0)
+    if p.is_alive():
+        p.terminate()

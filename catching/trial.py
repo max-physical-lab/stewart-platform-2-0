@@ -71,6 +71,16 @@ def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: Camer
     `on_step(p, catch, t0)`: after every step from the release on (catching/trace.py). `planner`: "tick" (the plans in
     the frame's call) or catching/offtick.py's MODES."""
     p, runner, live, control = setup(ball, truth, camera, spec, flight, seed, level, catch, ext, planner)
+    enabled = gc.isenabled()
+    try:
+        return _play(p, runner, live, control, case, spec, duration, hold, told, belief, on_step)
+    finally:  # the caller's collector as it was; tickwarm's freeze of the setup undone (else every trial in a pool
+        gc.unfreeze()  # worker stays frozen: its plant and cycles never collected, memory growing per trial)
+        (gc.enable if enabled else gc.disable)()
+
+
+def _play(p: Plant, runner: Runner, live, control: ControlSpec, case: dict, spec: CatchSpec, duration: float,
+          hold: float, told, belief: str, on_step) -> tuple[dict, dict]:
     runner.host.belief_kind = belief  # (host/host.py BELIEFS; "command" as Host builds it)
     runner.advance(p.t + spec.rise + WARMUP)
     p.place_ball(case["xy"], case["height"], case.get("v", (0.0, 0.0, 0.0)))
@@ -90,26 +100,23 @@ def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: Camer
         live.stats["step_s"].clear()
         live.stats["step_t"].clear()
         gc.disable()  # the real-time host's: no automatic collection while a ball is in play (a full one took 16–48 ms,
-        # the first-generation one ~1 ms); collected when the run ends, as the live host would when idle
+        # the first-generation one ~1 ms); `run` restores the caller's state after it, as the live host would when idle
     log = Log(p)
     xy, extra = [], []  # the ball's plate-frame xy; [the plate's tilt (deg), the ball's speed on it (mm/s)]
     tang = []  # |the ball's world xy velocity|, |its xy velocity relative to the plate| (mm/s), |its spin's xy| (rad/s)
     sent = []  # (host t, crank angles sent) per host tick
-    try:
-        while p.t < t0 + duration:
-            runner.step()
-            log.take()
-            if on_step is not None:
-                on_step(p, live, t0)
-            if not sent or runner.host.t > sent[-1][0]:
-                sent.append((runner.host.t, runner.host.q.copy()))
-            b = p.ball_state() if p.placed else None
-            xy.append(b["pos"][:2] if b is not None else np.full(2, np.nan))
-            extra.append((float(np.hypot(*p.pose()[3:5])), float(np.linalg.norm(b["vel"])) if b is not None else np.nan))
-            tang.append((float(np.hypot(*b["world_vel"][:2])), float(np.hypot(*b["vel"][:2])), float(np.hypot(*b["spin"][:2])))
-                        if b is not None else (np.nan,) * 3)
-    finally:
-        gc.enable()
+    while p.t < t0 + duration:
+        runner.step()
+        log.take()
+        if on_step is not None:
+            on_step(p, live, t0)
+        if not sent or runner.host.t > sent[-1][0]:
+            sent.append((runner.host.t, runner.host.q.copy()))
+        b = p.ball_state() if p.placed else None
+        xy.append(b["pos"][:2] if b is not None else np.full(2, np.nan))
+        extra.append((float(np.hypot(*p.pose()[3:5])), float(np.linalg.norm(b["vel"])) if b is not None else np.nan))
+        tang.append((float(np.hypot(*b["world_vel"][:2])), float(np.hypot(*b["vel"][:2])), float(np.hypot(*b["spin"][:2])))
+                    if b is not None else (np.nan,) * 3)
     m = {**metrics(log, np.array(xy), live, p, t0, control.target), **limits(log, sent, p)}
     m["lost"] = m["lost"] or bool(m["violated"])  # a catch past the drives' limits is not one
     m = {**m, **quality(log, np.array(xy), np.array(extra), p, t0, control.target), "touch": touches(log, np.array(xy), np.array(tang), t0)}
