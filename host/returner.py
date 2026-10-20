@@ -72,8 +72,7 @@ class ReturnSpec:
     n_min: int = 4  # frames of a flight before it is planned
     sigma_vz: float = 80.0  # mm/s
     commit: float = 0.03  # s: no replan once the contact is closer (its window's half and a frame)
-    every: float = 0.03  # s between replans of a flight (a plan costs ~10 ms: on every 120 Hz frame it was 0.5 s of
-    # CPU a throw, the live session's RTF), and always the last frame before the commit
+    every: float = 0.03  # s between replans of a flight (a plan ~10 ms: the live RTF), and the last frame before the commit
     plan_delay: float = 0.015  # s from a frame's arrival to its plan in force (the planner: ~9 ms on oscar)
     lag: float = LAG  # s: setpoint ahead of the plan (catching/stroke.py)
     rise: float = 0.5  # s from where it starts to the wait pose
@@ -268,7 +267,8 @@ class Return(Learner):
         planned = self.pending[2] if self.pending else self.strike
         phase = self.flight.resets
         if self.phase == EARLY and planned is not None:
-            self.phase = phase  # the camera's flight is the launch's: refined from the early plan, its commit rules        if planned is not None and phase == self.phase:
+            self.phase = phase  # the camera's flight is the launch's: refined from the early plan, its commit rules
+        if planned is not None and phase == self.phase:
             left = planned.t_c - now
             if left < s.commit + s.plan_delay:
                 return  # committed (or struck: the way back is the plan's)
