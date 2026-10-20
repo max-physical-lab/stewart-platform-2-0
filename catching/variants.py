@@ -6,7 +6,9 @@ there (every trial of a run is the same variant, so the patch holds for the proc
 ablation relaxes what the host plans with, not the machine: the plant's drives, walls and camera
 stay as they are, so a gain shows the limit binds the planner (speed: V(z) at the host's full F5
 cap instead of SPEED_SHARE of it; acc: A_PLAN doubled; walls: the plans' z range opened to the
-6-D extents' z; camera: latency 1 ms, noise 0.05 px, which is the sensor itself).
+6-D extents' z; camera: latency 1 ms, noise 0.05 px, which is the sensor itself). The sensing ladder
+(ext3 … ext3_listed: the plate-rim cameras, docs/hardware/extcam.md; oracle: the release told) runs with
+catching/frontier.py --level-scale 0 for its "level known" rung.
 """
 
 from __future__ import annotations
@@ -26,6 +28,8 @@ class Variant:
     flight: FlightSpec = field(default_factory=FlightSpec)
     camera: Callable[[CameraSpec], CameraSpec] = lambda c: c  # the drawn camera -> the trial's
     catch: type = Catch  # the host's Catch mode
+    ext: object = None  # balance/exttrack.py ExtOpt: the plate-rim cameras feed the flight filter (None: the camera alone)
+    told: bool | str = False  # the oracle: the host is told the release state (catching/trial.py run)
 
 
 def today() -> Variant:
@@ -92,6 +96,18 @@ def camera() -> Variant:
     return Variant(camera=lambda c: CameraSpec(fps=c.fps, latency=1e-3, noise_px=0.05, noise_d_px=0.05))
 
 
+def sensing(rig: str) -> Callable[[], Variant]:
+    """Today's planner fed by the plate-rim cameras (docs/hardware/extcam.md presets) as well as its own."""
+    def make() -> Variant:
+        from balance.exttrack import ExtOpt
+        return Variant(ext=ExtOpt(rig=rig))
+    return make
+
+
+def oracle_() -> Variant:
+    return Variant(told=True)  # the release's exact state at once (Catch.expect), the cameras still correcting it
+
+
 def waiting(z: float, kind: str) -> Callable[[], Variant]:
     """Today's planner waiting at pose z (the lateral reach and V(z) grow below 85: catching/lateral.py):
     as it is ("wait"), with the intercept slide, or with the slide and the steering tilt."""
@@ -105,5 +121,7 @@ def waiting(z: float, kind: str) -> Callable[[], Variant]:
 
 VARIANTS: dict[str, Callable[[], Variant]] = {"today": today, "today_blend": today_blend, "intercept": intercept, "speed": speed,
                                                "acc": acc, "acc_half": acc_half, "speed_low": speed_low, "walls": walls, "camera": camera,
+                                               **{r: sensing(r) for r in ("ext3", "ext3_fast", "ext3_ideal", "ext3_best",
+                                                                          "ext3_listed")}, "oracle": oracle_,
                                                **{f"{k}{z}": waiting(float(z), k) for z in (10, 25, 40, 60)
                                                   for k in ("wait", "intercept", "steer")}}

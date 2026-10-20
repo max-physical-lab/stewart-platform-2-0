@@ -76,7 +76,8 @@ def trial(job) -> dict:
     case = {"xy": [c["r"] * math.cos(a), c["r"] * math.sin(a)], "height": c["h"], "v": [0.0, 0.0, 0.0]}
     try:
         m, _ = run(case, c["ball"], truth, cam, spec=v.spec, flight=v.flight, seed=c["seed"],
-                   level=tuple(c["level"]), duration=DURATION, catch=v.catch, hold=c.get("hold", 0.0))
+                   level=tuple(c["level"]), duration=DURATION, catch=v.catch, hold=c.get("hold", 0.0), ext=v.ext,
+                   told=v.told)
     except (ValueError, RuntimeError) as e:  # a failed trial is a lost ball, not a dead run
         m = {"lost": True, "error": f"{type(e).__name__}: {e}"}
     return {**c, **m}
