@@ -107,7 +107,7 @@ def _all(ex: Executor, f, jobs: list) -> list:
     try:
         done, _ = wait(futures, return_when=FIRST_EXCEPTION)
         if any(fu.exception() for fu in done):
-            raise next(fu.exception() for fu in done if fu.exception())
+            raise next(e for fu in done if (e := fu.exception()))
         return [fu.result() for fu in futures]
     except BaseException:
         for fu in futures:
@@ -132,6 +132,8 @@ def _start(signature: str) -> None:
 
 def _walk(job):  # -> (ball, push, to, θ reached, stop); any worker: a walk's verdict is its own
     name, push, to, home, c = job
+    if _space is None:
+        raise RuntimeError("_start() not run in this worker")
     return name, push, to, *reach(_space, home, c, push, to)
 
 
@@ -172,7 +174,7 @@ def _space_of(data: dict) -> tuple:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--workers", type=int, default=None)
     a = ap.parse_args()
     a.workers = workers() if a.workers is None else a.workers  # space/cores.py

@@ -93,10 +93,10 @@ def face(name: str, v: float) -> dict:
     t, r, us = _trace(p, steps, lambda p: (p.d.qpos[j + 2] - p.table - b.radius, p.d.qvel[p._drag.dof + 2]))
     c = _crossings(t, r[:, 0], r[:, 1])
     w, z = omega(-c[2], CONTACT_W, damping_ratio(b.restitution), b.tau, b.tau_v), damping_ratio(b.restitution)
-    ideal = spring(-c[2], w, z)
+    ideal = spring(float(-c[2]), w, z)
     return {"v": v, "v_in": -c[2], "e": -c[3] / c[2], "time_ms": (c[1] - c[0]) * 1e3, "depth_mm": c[4] / MM,
             "w": w, "spring": {"e": ideal["e"], "time_ms": ideal["time"] * 1e3, "depth_mm": ideal["depth"] / MM},
-            "nominal": {"e": b.restitution, "hertz_ms": hertz(b, -c[2]) * 1e3}, "us_per_step": us}
+            "nominal": {"e": b.restitution, "hertz_ms": hertz(b, float(-c[2])) * 1e3}, "us_per_step": us}
 
 
 def plate(name: str, v: float) -> dict:

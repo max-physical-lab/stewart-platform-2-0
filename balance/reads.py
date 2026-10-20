@@ -26,6 +26,7 @@ class Reads:
     m: Any  # Plant's MjModel, MjData (the stubs have neither)
     d: Any
     synced: bool
+    center: np.ndarray  # the platform center at pose 0, mm
     _rd: mujoco.MjData | None = None  # the scratch copy: this process's, not the snapshot's (rebuilt lazily)
     _rd_of = None  # (d.qpos, d.qvel, lag) it was made from
 

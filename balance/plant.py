@@ -259,7 +259,7 @@ class Plant(BallWorld, Reads):
         self.m.opt.timestep = self._dt / k
         try:
             for j in range(k):
-                if j:
+                if j and dg:
                     hit.sub_air(self.hits, d.qpos, d.qvel, B, HB, self.push, fb[6:])
                     d.xfrc_applied[dg.body, :3] = fb[6:]
                 mujoco.mj_step(self.m, d)
