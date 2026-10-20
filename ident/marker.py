@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from balance.kin import ZERO
+from balance.kin import pose_rotation
 from balance.sensor import Frame, Sensor
 
 MM = 1e-3
@@ -45,11 +45,24 @@ class MarkerSensor(Sensor):
 
 
 def pixels(pose, cam, local=None) -> np.ndarray:
-    """Where the markers show for a plate at `pose` (mm, deg; the camera's frame): the model the estimators fit."""
-    from balance.kin import pose_rotation
+    """Where the markers show for a plate at `pose` (mm, deg; the camera model's frame): (k, 2)."""
     R = pose_rotation(*pose[3:])
     local = np.column_stack([MARKS, np.full(len(MARKS), cam.plate_top)]) if local is None else local
     return np.array([cam.project(cam.center + pose[:3] + R @ q, R) for q in local])
 
 
-_ = ZERO
+STEP = np.array([0.01, 0.01, 0.01, 1e-3, 1e-3, 1e-3])  # mm, deg: the finite-difference steps
+
+
+def pose_from_pixels(px, cam, local, guess, sd_px: float = 0.3, iters: int = 6) -> tuple[np.ndarray, np.ndarray]:
+    """The plate pose (mm, deg) whose markers best match px (k × 2) and its covariance (6 × 6, mm and deg): Gauss–Newton
+    on the camera model, from `guess` (the setpoint will do)."""
+    x, y = np.asarray(guess, float).copy(), np.asarray(px, float).ravel()
+    for _ in range(iters):
+        f0 = pixels(x, cam, local).ravel()
+        J = np.stack([(pixels(x + h * e, cam, local).ravel() - f0) / h for e, h in zip(np.eye(6), STEP)], 1)
+        step = np.linalg.lstsq(J, y - f0, rcond=None)[0]
+        x += step
+        if np.abs(step / STEP).max() < 1e-2:
+            break
+    return x, np.linalg.inv(J.T @ J) * sd_px ** 2

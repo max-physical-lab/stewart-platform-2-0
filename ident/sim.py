@@ -105,3 +105,25 @@ def shake(w: World, seconds: float = 5.0, marks=None):
     from . import latency
     from .marker import MARKS
     return stream(w, latency.excite, seconds, MARKS if marks is None else marks)
+
+
+def hold_markers(w: World, setpoints, hold: float = 1.5, move: float = 1.0, marks=None, cal=None):
+    """The plate taken through `setpoints` (each reached by a min-jerk move of `move` s and held `hold` s) with the
+    marker camera watching: [(setpoint, mean pixels (k, 2) over the hold's last stretch)], the markers and the camera."""
+    from .marker import MARKS
+    sp = [np.asarray(x, float) for x in setpoints]
+    s = lambda u: 0.0 if u <= 0 else 1.0 if u >= 1 else u * u * (3 - 2 * u)  # noqa: E731
+    seg = move + hold
+
+    def pose_of_t(t):
+        k = min(int(t // seg), len(sp) - 1)
+        prev = sp[k - 1] if k else np.zeros(6)
+        return prev + (sp[k] - prev) * s((t - k * seg) / move)
+
+    run, local, cam = stream(w, pose_of_t, seg * len(sp) + 0.2, MARKS if marks is None else marks)
+    t0, out = run.tick_t[0], []
+    for k, x in enumerate(sp):
+        a, b = t0 + k * seg + move + 0.5 * hold, t0 + (k + 1) * seg - 0.1 + w.camera.latency
+        px = [f for t, f in zip(run.frame_t, run.frame_px) if a + w.camera.latency <= t < b and f is not None]
+        out.append((x, np.mean(px, 0)))
+    return out, local, cam
