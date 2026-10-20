@@ -167,7 +167,8 @@ fi
 if [ -n "${SP2_LANE_CPU:-}" ]; then n=$p  # a slot a process
 else n=$(awk -v p="$p" -v g="$gb" 'BEGIN { x = 2 * p * g; printf "%d", (x == int(x)) ? x : int(x) + 1 }'); fi
 # A job wider than the lane runs with the processes that fit (at least 1; one process larger than the
-# lane takes all of it), SP2_WORKERS the clamped count: the job's own parallelism follows it.
+# lane takes all of it), SP2_WORKERS the clamped count: the job's own parallelism follows it
+# (SP2_LANE_GRANT: space/cores.py workers() takes the count as granted, not the cores idle at the start).
 if [ "$n" -gt "$N" ]; then
   was=$p
   if [ -n "${SP2_LANE_CPU:-}" ]; then p=$N; n=$N
@@ -186,7 +187,7 @@ if [ -n "${SP2_LOCAL:-}" ]; then  # a niced job sits on the efficiency cores: 2Ã
 fi
 
 # The job as lockf runs it: its own exit status 75 (lockf's "held") becomes 1.
-set -- nice -n 10 env SP2_WORKERS="$p" sh -c '"$@"; r=$?; [ $r -ne 75 ] || r=1; exit $r' lane "$@"
+set -- nice -n 10 env SP2_WORKERS="$p" SP2_LANE_GRANT=1 sh -c '"$@"; r=$?; [ $r -ne 75 ] || r=1; exit $r' lane "$@"
 t0=$(date +%s)
 me="$dir/queue/$t0-$$-$n"
 trap 'rm -f "$me"' EXIT
