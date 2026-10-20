@@ -38,6 +38,7 @@ MU = np.linspace(0.02, 1.0, 99)
 
 def impact(p: Plant, vn: float, vt: float, spin: float) -> dict:
     """One throw at the plate's center along +x: the state (plate frame, SI) as it comes in and as it leaves."""
+    assert p.ball is not None  # (a plant built with a ball: this fit's)
     r = p.ball.radius
     h = 3.0  # mm of gap at the release
     p.place_ball((-vt / vn * h, 0.0), h, (vt / MM, 0.0, -vn / MM))

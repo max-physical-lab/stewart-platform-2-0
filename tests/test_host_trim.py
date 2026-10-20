@@ -66,8 +66,8 @@ class Stub(Learner):  # pyright: ignore[reportIncompatibleVariableOverride] — 
         self.flight = SimpleNamespace(bounces=0, resets=0, measure=lambda px, d, R: (np.zeros(3), np.eye(3)))  # pyright: ignore[reportAttributeAccessIssue] — stand-ins
         self.kappa = SimpleNamespace(new_throw=lambda: None, law=lambda: "after",  # pyright: ignore[reportAttributeAccessIssue] — stand-ins
                                      observe=lambda *a: {"t": 0.5, "v_in": 0, "v_out": 0}, sd=0.02)
-        self.planner = SimpleNamespace(law="before", sig=None)
-        self.b_flight, self.b_seen = None, 0  # pyright: ignore[reportAttributeAccessIssue] — stand-ins
+        self.planner = SimpleNamespace(law="before", sig=None)  # pyright: ignore[reportAttributeAccessIssue] — stand-ins
+        self.b_flight, self.b_seen = None, 0
 
 
 class Path:

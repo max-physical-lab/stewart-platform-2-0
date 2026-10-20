@@ -41,11 +41,11 @@ DURATION = 3.0  # s after it at most
 MM = 1e-3
 
 
-def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = CameraSpec(),
+def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
           spec: ReturnSpec = SPEC, flight: FlightSpec = FlightSpec(), seed: int = 0, level=(0.0, 0.0),
           target=None, ext=None) -> tuple[Plant, Runner, Return]:
-    nominal = BALLS[ball]
-    p, sim, host, sensor, link = sensed(truth or nominal, camera, seed, level, ext)
+    nominal = BALLS[ball]  # (camera None: CameraSpec(), built here: its default reads rig.json, not at import)
+    p, sim, host, sensor, link = sensed(truth or nominal, camera or CameraSpec(), seed, level, ext)
     ret = Return(nominal, sensor.cam, target, spec, flight)
     if ext is not None:  # external cameras feed the flight filter (balance/exttrack.py ExtOpt; host/extfeed.py)
         ret.use_ext(ext.only, belief=ext.belief)
@@ -53,7 +53,7 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = Ca
     return p, Runner(host, sim, sensor, link=link()), ret
 
 
-def run(case: dict, target, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = CameraSpec(),
+def run(case: dict, target, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
         spec: ReturnSpec = SPEC, seed: int = 0, level=(0.0, 0.0), duration: float = DURATION,
         poses: bool = False, throws: int = 1, launch: str | None = None, told: bool = False,
         ext=None) -> tuple[dict, dict]:
