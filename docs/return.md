@@ -269,7 +269,21 @@ G 的 77 格裡，綁的是**牆 56、曲柄速度 20、傾角 1**；集中在 3
 2. **fish180 的落點**：有計畫卻落在範圍外 0.056（拋 3 m 0.15、lob 0.07）＝近場與遠場的射線誤差（§6.3：水平誤差、姿態時間差；lagged belief 與水平學習的 j97–j104 在跑）：上限 +0.056。
 3. **在範圍內任選瞄準點**（§6.4）：標稱上限今天 +0.113、oracle +0.058、fish180 +0.017（魚眼的提前量長，中心多半已可達）；今天的 Z 大多在看不到的遠場，實際約 +0.02–0.03；oracle 級感測時約 +0.05。主機要做範圍內的瞄準搜尋（§6.4 末）。
 4. **重規劃窗口（commit、every）**：fish180 與 oracle 的 S = 0，今天的 S 是看不到不是來不及重規劃：**~0**。
-5. **打擊包絡**（G ≈ 0.40–0.43）：最大的一塊，但要改機器能力或認證：牆是取樣的 fast wall（§3.1 稽核過、不算保守多少未量）、曲柄速度是馬達上限。先量「牆放寬 x mm／速度 +y %」各能救多少格再談；或接受 3 m 側向目標超出這台機器。
+5. **打擊包絡**（G ≈ 0.40–0.43）：最大的一塊，要改機器能力或認證。放寬規劃器的表（不動認證，只量值多少）：`returning/envelope.py`，180 格（2 球 × 6 來球 × 15 目標），標稱飛行提前 0.2 s，中心或 300 mm 內 36 個瞄準點；未放寬時 105/180 格可在範圍內規劃，其餘 75 格：
+
+   | 放寬 | 救回（/75） | 佔全部格 | 剩下綁的 |
+   |---|---|---|---|
+   | 衝程牆 ±5 mm | 10 | +0.056 | 牆 45、速度 17 |
+   | ±10 mm | 15 | +0.083 | 牆 40、速度 17 |
+   | ±20 mm | 23 | +0.128 | 牆 30、速度 19 |
+   | ±40 mm | 23 | +0.128 | 速度 25、牆 24 |
+   | 傾角 +2／+5／+10° | 0／0／1 | ≤ +0.006 | 牆 |
+   | 曲柄速度 +25／+50／+100 % | 0 | 0 | 牆 67–74 |
+   | 牆 ±10、傾角 +5°、速度 +50 % | 29 | +0.161 | 牆 45 |
+   | 牆 ±20、傾角 +5°、速度 +50 % | 41 | +0.228 | 牆 33 |
+   | 牆 ±40、傾角 +10°、速度 +100 % | 52 | +0.289 | 牆 22 |
+
+   **先綁的是衝程牆**：單放速度或傾角什麼都救不回；牆放寬 ~20 mm 之後才輪到速度（20 mm 以上單放牆不再增加）。牆＝每個傾角下認證的法向衝程範圍（fast wall 含操作誤差球，§2.3），傾到上限附近只剩幾 mm。可能的來源：誤差球（`space/error.py` ERR 1.5 mm，待使用者實測定）、實際干涉零件的間隙（CAD）、fast wall 的取樣保守度（未量）。下一步若要拿這塊：先找各方位牆是被哪對零件、哪項餘量綁住（`returning/sheet.py` 的 culprit），再決定是改認證餘量還是改機構。
 
 ## 7. 佔位值
 
@@ -286,6 +300,7 @@ sh tools/lane.sh 5 uv run python -m returning.bench -n 3 --throws 2 [--no-learn]
 uv run python -m returning.pairs learn='design/out/return/bench2_learn_*.json' ctl='…_ctl_*' mm='…_mm_[0-9]*' mmctl='…_mmctl_*'   # 配對 bootstrap → pairs.json
 sh tools/lane.sh 30 uv run python -m returning.bench -n 4 --sensor ext3_fish180 [--level-scale 0]   # 感測階梯（§6.3：today、ext3*、ext3_fish160/180、oracle）→ bench_<sensor>[_lv<scale>].json；配對 `returning.pairs --every a=… b=…`
 uv run python -m returning.zone curve today=…/bench.json fish180=…/bench_ext3_fish180.json [--reach …/reach.json]   # 範圍命中曲線（§6.4）→ zone.json
+sh tools/lane.sh -m 0.5 14 uv run python -m returning.envelope   # 放寬牆／傾角／曲柄速度各救回幾格（§6.5，雲端 42 s）→ envelope.json
 uv run python -m returning.zone relax --bench …/bench.json   # 在範圍內任選瞄準點能多規劃多少（只用規劃器，~3 min）→ zone_relax.json
 sh tools/lane.sh 8 uv run python -m returning.audit        # 實際打擊每 1 ms 走 fast wall → audit.json
 sh tools/lane.sh 12 uv run python -m returning.wait        # 等待姿態掃描 → wait.json（AWS 12 workers ~5 min）
