@@ -56,12 +56,12 @@ def test_a_set_that_differs_by_one_file_sends_that_file_and_a_known_set_sends_no
     assert len(list((b.fake / "boxhome" / "assets" / "objects").iterdir())) == 4  # the box fetched the current set from S3
 
 
-def test_s3_unreachable_falls_back_to_the_tar_over_ssh(tmp_path):
+def test_s3_unreachable_fails_the_ship_it_does_not_fall_back_to_the_tar_over_ssh(tmp_path):
     b = Box(tmp_path)
     _assets(b)
-    code, reason, err = b.run("echo", FAKE_ASSETS="1", FAKE_S3_FAIL="1", SP2_S3_RETRY="0", SP2_LANE_TRACE="1")
-    assert (code, reason) == (0, ""), err
-    assert "S3 path failed" in err and b.count("upload") == 1 and len(_s3(b)) == 0, err
+    code, reason, err = b.run("echo", FAKE_ASSETS="1", FAKE_S3_FAIL="1", SP2_S3_RETRY="0")
+    assert "shipping to the box failed" in reason and b.count("upload") == 0 and b.count("run") == 0, (code, reason, err)
+    assert "SP2_SHIP_LEGACY=1 sends them over ssh" in err, err
 
 
 def test_the_legacy_switch_skips_s3(tmp_path):

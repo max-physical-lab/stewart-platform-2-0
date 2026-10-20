@@ -14,14 +14,14 @@ class Home:
     def __init__(self, tmp: Path):
         self.home = tmp / "home"
         (self.home / "jobs" / "j1").mkdir(parents=True)
-        (self.home / "bin").mkdir()
+        (self.home / ".local" / "bin").mkdir(parents=True)  # (the script puts ~/.local/bin ahead of /usr/local/bin: a real uv on the box must not win)
         (self.home / "job.sh").write_text(JOB.read_text())
         (self.home / "lane.sh").write_text('#!/bin/sh\nshift\n"$@"\n')  # lane.sh <p> <cmd…>: no slots here
         for name, body in (("uv", "exit 0"), ("nproc", "echo 4")):
-            (self.home / "bin" / name).write_text(f"#!/bin/sh\n{body}\n")
-            (self.home / "bin" / name).chmod(0o755)
+            (self.home / ".local" / "bin" / name).write_text(f"#!/bin/sh\n{body}\n")
+            (self.home / ".local" / "bin" / name).chmod(0o755)
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {
-            "HOME": str(self.home), "PATH": f"{self.home / 'bin'}:{os.environ['PATH']}", "SP2_NO_SYSTEMD": "1"}
+            "HOME": str(self.home), "PATH": os.environ['PATH'], "SP2_NO_SYSTEMD": "1"}
 
     def job(self, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run(["sh", str(self.home / "job.sh"), *args], env=self.env, cwd=self.home, capture_output=True, text=True, timeout=60)

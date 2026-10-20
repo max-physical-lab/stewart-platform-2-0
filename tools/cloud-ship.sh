@@ -2,9 +2,10 @@
 # tree's build products on the box, incrementally, the way a warm box keeps
 # them (tools/cloud-job.sh lists what lives there). Needs $box, $top, $tmp.
 # The build products go through S3 (tools/cloud-s3.sh, cloud-store.sh `s3get`): this machine uploads to the bucket
-# only what is missing there, the box downloads inside the region. The tar over ssh (_cloud_ship_assets) is the
-# fallback when S3 fails (and SP2_SHIP_LEGACY=1 forces it).
+# only what is missing there, the box downloads inside the region. The tar over ssh and the attached job protocol
+# are tools/cloud-ship-legacy.sh, loaded only with SP2_SHIP_LEGACY=1 (an escape hatch for one release).
 . "$(dirname "${BASH_SOURCE[0]}")/cloud-s3.sh"
+[ "${SP2_SHIP_LEGACY:-0}" != 1 ] || . "$(dirname "${BASH_SOURCE[0]}")/cloud-ship-legacy.sh"
 # scp_: the same door as ssh_.
 scp_() { scp -q -i "$CLOUD_KEY_FILE" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR $(mux_opts) "$@"; }
 
@@ -120,11 +121,10 @@ _cloud_ship_stage() {
   case $reply in
     *NEED-ASSETS*)
       echo "$tool: build products $ah: $(cd "$top" && du -shc $names | tail -1 | cut -f1)" >&2
-      if [ "${SP2_SHIP_LEGACY:-0}" != 1 ]; then
-        _cloud_ship_assets_s3 "$ah" "$id" && return 0
-        echo "$tool: S3 path failed; sending the build products over ssh" >&2
-      fi
-      _cloud_ship_assets "$ah" "$id" || return 1 ;;
+      if [ "${SP2_SHIP_LEGACY:-0}" = 1 ]; then _cloud_ship_assets "$ah" "$id" || return 1
+      elif ! _cloud_ship_assets_s3 "$ah" "$id"; then  # no fallback to the tar over ssh: that is the 150 kB/s path this replaced
+        echo "$tool: the build products did not reach the box through S3 (SP2_SHIP_LEGACY=1 sends them over ssh)" >&2; return 1
+      fi ;;
   esac
 }
 
@@ -141,39 +141,6 @@ _cloud_ship_assets_s3() {
   done
   wait $mp || echo "$tool: could not write manifests/$ah.json (the next ship of this set writes it)" >&2
   return $st
-}
-
-# store_ <verb> <id> <ah>: a verb of tools/cloud-store.sh on the box (the script is the command, so stdin is the verb's data).
-store_() { ssh_ "$box" 9>&- "sh -c $(q "$(cat "$here/cloud-store.sh")") store $1 $2 $3 ${4:-}"; }  # $4: put's compression (dropped before: the box read zstd as none)
-
-# _cloud_ship_assets <ah> <id>: the build products, content-addressed. The box keeps every file once by its
-# sha256 (~/assets/objects, tools/cloud-store.sh); the caller sends the manifest ($tmp/manifest), the box
-# names the shas it lacks, only those files go up (a worktree's delta is a few files, not the 149 MB of the
-# set: oscar's uplink is ~270 kB/s), and the box links the set together. The upload goes through
-# ship-watch.pl, which kills it when it stalls (no byte for 120 s, or under 1 MB/s for 5 min: 2026-10-20 a
-# saturated uplink kept a tar trickling for 2.6 h and the box idle at full price) and says so on the
-# caller's stderr; the ship then fails and lane-remote exits 69 instead of waiting.
-_cloud_ship_assets() {
-  local ah=$1 id=$2 pidf=$tmp/ship-ssh.pid st total z
-  total=$(wc -l < "$tmp/manifest" | tr -d ' ')
-  store_ need "$id" "$ah" < "$tmp/manifest" > "$tmp/missing" || return 1
-  # compression of the delta: zstd when both ends have it (the box says "#zstd"; SP2_SHIP_ZSTD=0 opts out), else gzip -1
-  z=gzip; { [ "$(head -1 "$tmp/missing")" = "#zstd" ] && command -v zstd >/dev/null 2>&1 && [ "${SP2_SHIP_ZSTD:-1}" = 1 ]; } && z=zstd
-  sed -i.bak '/^#/d' "$tmp/missing"; rm -f "$tmp/missing.bak"
-  # one path a missing sha ("<sha>  <path>": the path starts at column 67)
-  awk 'NR == FNR { m[$1] = 1; next } ($1 in m) && !s[$1]++ { print substr($0, 67) }' "$tmp/missing" "$tmp/manifest" > "$tmp/send"
-  if [ ! -s "$tmp/send" ]; then
-    echo "$tool: build products $ah: all $total files are on the box" >&2
-    store_ build "$id" "$ah" < /dev/null; return
-  fi
-  echo "$tool: build products $ah: $(wc -l < "$tmp/send" | tr -d ' ') of $total files are new to the box ($(cd "$top" && tr '\n' '\0' < "$tmp/send" | xargs -0 du -ch | tail -1 | cut -f1))" >&2
-  # (bash 3.2 on Darwin has no $BASHPID: `sh -c 'echo $PPID'` is this pipeline subshell's pid, the one ssh_ runs under)
-  COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - -T "$tmp/send" | { if [ $z = zstd ]; then zstd -q -3 -T0; else gzip -1; fi; } | perl "$here/ship-watch.pl" "$ah" "$pidf" 2>&"${SHIP_MSG_FD:-2}" \
-    | { sh -c 'echo $PPID' > "$pidf"; store_ put "$id" "$ah" $z; }
-  st=("${PIPESTATUS[@]}")
-  [ "${st[*]}" = "0 0 0 0" ] && return 0
-  store_ clean "$id" "$ah" < /dev/null 2> /dev/null || :
-  return 1
 }
 
 # cloud_work_ref: sets $ref / $short to HEAD plus the working tree's changes (untracked files

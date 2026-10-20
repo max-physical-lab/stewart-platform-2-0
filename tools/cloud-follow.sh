@@ -68,17 +68,6 @@ cloud_follow() {
   done
 }
 
-# cloud_job_attached <p> <cmd>: the old protocol, the whole job on one ssh (SP2_SHIP_LEGACY=1); the exit status
-cloud_job_attached() {
-  local st=0
-  # In the background and waited for: a TERM runs the cleanup now, not once the job ends.
-  ssh_ "$box" "sh -s -- run $jobid $1 $(q "$2")" < "$here/cloud-job.sh" &
-  pid=$!
-  wait $pid || st=$?
-  pid=
-  return $st
-}
-
 # cloud_job <p> <cmd> [result path …]: submit and follow (tools/cloud-run.sh); the exit status
 cloud_job() {
   local s

@@ -171,5 +171,7 @@ finish)
   # removed only when it is not one of the 3 newest AND untouched for an hour (a prep may be copying it).
   git -C sp2.git for-each-ref --sort=-committerdate --format='%(refname)' refs/heads/j-\* | tail -n +7 \
     | while read -r r; do [ -d "jobs/${r#refs/heads/j-}" ] || git -C sp2.git update-ref -d "$r"; done
-  ls -dt assets/*/ 2>/dev/null | tail -n +4 | while read -r d; do [ -n "$(find "$d" -maxdepth 0 -mmin +60)" ] && rm -rf "$d"; done ;;
+  # (only the 16-hex asset sets: assets/objects is the store, assets/none the empty set; the loop's status must not end the script)
+  ls -dt assets/????????????????/ 2>/dev/null | tail -n +4 | while read -r d; do [ -z "$(find "$d" -maxdepth 0 -mmin +60)" ] || rm -rf "$d"; done
+  true ;;
 esac

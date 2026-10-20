@@ -58,10 +58,17 @@ cloud_find_stopped() {
 # the venvs, sp2.git, the numba cache and uv, so there is no bootstrap and (nearly) no upload. Sets $iid
 # $box on success; 1 (none stopped, no capacity, the budget, ssh never came): the caller launches as before.
 cloud_resume() {
-  local ip i
+  local ip i started=0
   cloud_find_stopped && [ -n "$stopped_id" ] || return 1
   cloud_budget_ok || return 1
-  if ! aws ec2 start-instances --instance-ids "$stopped_id" >/dev/null 2>"$tmp/launch.err"; then
+  # (a box stopped a moment ago: its spot request takes a few seconds to turn `disabled`, and until then the start
+  # is refused with IncorrectSpotRequestState; launching a new one instead hits the spot vCPU quota)
+  for i in 1 2 3 4 5 6; do
+    if aws ec2 start-instances --instance-ids "$stopped_id" >/dev/null 2>"$tmp/launch.err"; then started=1; break; fi
+    grep -q IncorrectSpotRequestState "$tmp/launch.err" || break
+    sleep "${SP2_CLOUD_START_RETRY:-5}"
+  done
+  if [ $started = 0 ]; then
     echo "$tool: could not start $stopped_id ($(tail -1 "$tmp/launch.err")); launching a new box" >&2; return 1
   fi
   ledger_open "$stopped_id"
