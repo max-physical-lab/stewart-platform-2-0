@@ -135,7 +135,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
       const a = saved?.[w.id]?.a;
       if (a) { w.anchor = a; reanchor(w); continue; }
       const p = at[w.id] ?? { x: 120, y: 120 };
-      if (p.w && !saved) w.root.style.width = `${p.w}px`; // the plan fits the bottom row's last to its room
+      if (p.w && !saved?.[w.id]) w.root.style.width = `${p.w}px`; // the plan fits the bottom row's last to its room
       place(w, p.x, p.y);
     }
     resolve();
@@ -210,7 +210,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     const id = drag.w.id;
     drag = null;
     save(id); // the moved window is the user's before anything is placed
-    if (missed) { missed = false; arrange(true); } // what changed meanwhile (a window shown or hidden)
+    if (missed) { missed = false; arrange(true); } else resolve(); // what changed meanwhile (a window shown or hidden); else the plan's that it now covers move aside
   }
   const shift = (on) => (e) => { if (drag && e.key === 'Shift' && drag.shift !== on) { drag.shift = on; move(); } };
   const down = shift(true), up = shift(false);
