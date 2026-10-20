@@ -82,7 +82,7 @@ def show(rep: dict) -> str:
 
 def hidden(seed: int = 0):
     """The stand-in for the real machine: zero error, a slower and heavier drive, a late camera."""
-    from balance.camera import CameraSpec
+    from balance.sensor import CameraSpec
     from balance.servo import load
 
     from .sim import World
@@ -94,7 +94,7 @@ def hidden(seed: int = 0):
 
 def refit_world(a: dict):
     """The simulated machine the estimates describe: no zero error (the host trims it away), the fitted drive."""
-    from balance.camera import CameraSpec
+    from balance.sensor import CameraSpec
 
     from .sim import World
     return World(servo={"kp": a["kp"], "kv": a["kv"], "td": a["td"]}, j0=a["j0"], camera=CameraSpec(latency=a["tau"]), seed=1)
