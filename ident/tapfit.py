@@ -40,8 +40,19 @@ def residuals(data: list, trace: tuple, shift: float, scale: float) -> np.ndarra
     return np.concatenate(out)
 
 
+def profiled(data: list, trace: tuple, scale: float, shifts=SHIFTS) -> tuple[np.ndarray, float]:
+    """(`residuals` at the best shift, that shift s): the shift is a nuisance, so it is solved out (a scan, then a parabola
+    through the best three) and the drive's residual stays smooth in the drive."""
+    cost = [float(np.sum(residuals(data, trace, s, scale) ** 2)) for s in shifts]
+    k = min(max(int(np.argmin(cost)), 1), len(shifts) - 2)
+    a, b, c = cost[k - 1], cost[k], cost[k + 1]
+    den = a - 2 * b + c
+    best = float(shifts[k] + (0.5 * (a - c) / den if den > 1e-12 else 0.0) * (shifts[1] - shifts[0]))
+    return residuals(data, trace, best, scale), best
+
+
 def mismatch(data: list, trace: tuple, shifts=SHIFTS) -> tuple[float, float]:
     """(residual rms / signal rms, the best shift s) of a real tap against a model trace."""
     scale = float(np.sqrt(np.mean(np.concatenate([d for _, d in data]) ** 2)))
-    best = min(shifts, key=lambda s: float(np.sum(residuals(data, trace, s, scale) ** 2)))
-    return float(np.sqrt(np.mean(residuals(data, trace, best, scale) ** 2))), float(best)
+    r, best = profiled(data, trace, scale, shifts)
+    return float(np.sqrt(np.mean(r ** 2))), best
