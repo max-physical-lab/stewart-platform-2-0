@@ -1,0 +1,56 @@
+"""Return's small parts (host/returner.py imports them): the glide home, the spec, the aim point, a pose in scalars."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+
+from balance.camera import Camera
+from catching.stroke import LAG
+
+
+class _Glide:
+    """Minimum-jerk pose-space move a -> b (mm, deg), drive-slow: the way home without a planner (automodes gives one)."""
+
+    def __init__(self, a, b):
+        self.a, self.d = np.asarray(a, float), np.asarray(b, float) - np.asarray(a, float)
+        self.T = max(0.5, 1.875 * np.linalg.norm(self.d[:3]) / 150.0, 1.875 * np.abs(self.d[3:]).max() / 40.0)
+
+    def __call__(self, t: float) -> np.ndarray:
+        x = min(max(t / self.T, 0.0), 1.0)
+        return self.a + self.d * (x ** 3 * (10 - 15 * x + 6 * x * x))
+
+
+@dataclass(frozen=True)
+class ReturnSpec:
+    n_min: int = 4  # frames of a flight before it is planned
+    sigma_vz: float = 80.0  # mm/s
+    commit: float = 0.03  # s: no replan once the contact is closer (its window's half and a frame)
+    every: float = 0.03  # s between replans of a flight (a plan ~10 ms: the live RTF), and the last frame before the commit
+    plan_delay: float = 0.015  # s from a frame's arrival to its plan in force (the planner: ~9 ms on oscar)
+    lag: float = LAG  # s: setpoint ahead of the plan (catching/stroke.py)
+    rise: float = 0.5  # s from where it starts to the wait pose
+    learn: bool = True  # κ from the contacts seen (returning/restitution.py)
+    early: bool = True  # plan on a known launch (`expect`) when the camera would see it too late (returning/early.py)
+
+
+SPEC = ReturnSpec()
+
+
+def target_of(cam: Camera, z_b: float, distance: float, azimuth: float, height: float = 0.0) -> np.ndarray:
+    """World mm: `distance` mm from the machine's axis toward `azimuth` deg, `height` mm above the plate top
+    at home (the sheets' z_b)."""
+    a = np.radians(azimuth)
+    return cam.center + np.array([distance * np.cos(a), distance * np.sin(a), z_b + cam.plate_top + height])
+
+
+def _pose(z_b: float, a: float, b: float, s: float) -> np.ndarray:
+    """returning/limits.py sheet_pose_ab for one pose, in scalars (every tick: the numpy one is ~30 µs)."""
+    th = math.radians(math.hypot(a, b))
+    sc = math.sin(th) / th if th > 1e-12 else 1.0
+    nx, ny, nz = sc * math.radians(a), sc * math.radians(b), math.cos(th)
+    pitch = math.asin(nx)
+    roll = math.asin(max(-1.0, min(1.0, -ny / math.cos(pitch))))
+    return np.array([s * nx, s * ny, z_b + s * nz, math.degrees(roll), math.degrees(pitch), 0.0])

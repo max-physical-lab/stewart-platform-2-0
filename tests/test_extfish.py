@@ -67,7 +67,7 @@ def test_the_mixed_family_has_an_outward_camera_toward_the_pitcher_and_a_four_ca
     fam = mixed()
     assert all(len(lay.elev) == len(lay.az) for lay in fam if lay.az)
     out = [lay for lay in fam if lay.az and lay.elev[0] > 90]
-    assert out and all(lay.rig().cams[0].rot[2][0] > 0 for lay in out if lay.az[0] == 0.0)  # leaning toward +x at the pitcher's azimuth
+    assert out and all(lay.rig().cams[0].rot[2][0] > 0 for lay in out if lay.az and lay.az[0] == 0.0)  # leaning toward +x at the pitcher's azimuth
     assert any(lay.az and len(lay.az) == 4 and set(lay.elev) == {45.0} for lay in fam)
     lay = out[0]
     assert flags(lay.rig(), lay)["usb_buses"] == 1
