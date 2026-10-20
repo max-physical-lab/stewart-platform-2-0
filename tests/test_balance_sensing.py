@@ -112,12 +112,10 @@ def test_frames_must_come_after_the_filter_and_within_its_history():
 
 
 def test_the_host_reads_frames_with_its_belief_of_the_plate():
-    # wobbling plate: the setpoint leads the platform by the servo lag (~4 ms);
-    # the encoders, polled at 100 Hz and carried forward at the host's own
-    # rate estimate, are about as good (measured 0.0757 vs 0.0790 mm); both
-    # well under the filter's 0.5 mm
-    a, b = check("golf", "command", duration=1.0), check("golf", "encoders", duration=1.0)
-    assert max(a["frame_rms"]) < 0.12 and max(b["frame_rms"]) < 0.12
+    # wobbling plate: the setpoint leads the platform by the servo lag (~4 ms); read LAG late it is where the platform
+    # was, so frames land closer; both well under the filter's 0.5 mm
+    a, b = check("golf", "command", duration=1.0), check("golf", "lagged", duration=1.0)
+    assert max(a["frame_rms"]) < 0.12 and max(b["frame_rms"]) < 0.12 and max(b["frame_rms"]) <= max(a["frame_rms"])
 
 
 def test_a_weight_and_where_it_stood_hide_nothing_else():

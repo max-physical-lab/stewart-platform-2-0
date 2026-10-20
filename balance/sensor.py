@@ -75,7 +75,7 @@ class Sensor:
         p = self.plant
         s = p.ball_state()
         ready = t + self.spec.latency
-        if not p.placed:  # parked: nothing to project
+        if not p.placed or p.ball is None:  # parked: nothing to project
             return Frame(t, ready, None, s["pos"][:2].copy())
         R, _ = p.plate_frame()
         center = s["world"]

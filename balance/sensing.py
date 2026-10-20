@@ -3,7 +3,7 @@
 The plate wobbles (roll and pitch sines, `amp_deg`) under a ball let go off
 center; the host streams those poses and runs the sensor and estimator
 (balance/loop.py), reading frames with its belief of the plate pose
-(`belief`: its setpoint, or FK of the encoders; host/host.py). Compared
+(`belief`: its setpoint 4 ms earlier, or the setpoint; host/host.py). Compared
 with the truth:
 - frame: each frame's position against where the ball was at its exposure;
 - estimate: the filter's position and velocity for *now* against now;
@@ -35,7 +35,7 @@ def wobble(amp_deg: float = 1.5):
     return policy
 
 
-def check(ball: str = "golf", belief: str = "command", duration: float = 1.5, seed: int = 1,
+def check(ball: str = "golf", belief: str = "lagged", duration: float = 1.5, seed: int = 1,
           camera: CameraSpec | None = None) -> dict:
     p = Plant(ball)
     p.place_ball((20, -10))
@@ -65,11 +65,11 @@ def check(ball: str = "golf", belief: str = "command", duration: float = 1.5, se
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("-o", "--out", type=Path, default=ROOT / "design" / "out" / "balance")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    res = {f"{b}/{belief}": check(b, belief) for b in ("golf", "pingpong") for belief in ("command", "encoders")}
+    res = {f"{b}/{belief}": check(b, belief) for b in ("golf", "pingpong") for belief in ("lagged", "command")}
     (args.out / "sensing.json").write_text(json.dumps(res))
     for k, r in res.items():
         print(f"{k:18} seen {r['seen']:.0%}  frame rms {np.round(r['frame_rms'], 3)} mm  "
