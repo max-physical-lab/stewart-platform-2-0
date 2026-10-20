@@ -166,7 +166,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
       if (s.kind === 'wind') { // a gust: the level's size, along the level's direction
         const L = level(p, e);
         endPress(false);
-        if (L) ctx.send(noiseMsg(p.T, p.hit.xy, L.level, L.dir));
+        if (L && L.level > 0) ctx.send(noiseMsg(p.T, p.hit.xy, L.level, L.dir));
         hud.clearSay();
         return;
       }
@@ -175,10 +175,10 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
       hud.clearSay();
       return;
     }
-    const ms = performance.now() - p.t0, cap = capOf(p.T, 'hit');
+    const J = impulseOf(performance.now() - p.t0, capOf(p.T, 'hit')); // a cap of 0 % sends nothing
     endPress(true);
     hud.clearSay();
-    ctx.send(tapMsg(p.T, p.hit.xy, impulseOf(ms, cap), clickDir(p)));
+    if (J > 0) ctx.send(tapMsg(p.T, p.hit.xy, J, clickDir(p)));
   }
 
   function claim(e) {
