@@ -27,9 +27,12 @@ def _at(*d) -> np.ndarray:
     return HOME + np.array(list(d) + [0.0] * (6 - len(d)))
 
 
-BASES = (HOME, _at(25, 0, 0, 0, 0, 10), _at(-25, 0, 0, 0, 0, -10), _at(0, 25, 15), _at(0, -25, -15),
-         _at(0, 0, 30, 0, 0, 15), _at(0, 0, -25, 0, 0, -15))
-FAST = (0, 1, 2, 3, 4)  # the five that do most of the work (docs/bringup.md §2)
+BASES = (_at(0, 0, 40), _at(-30, -30), _at(30, 30, -25, 0, 0, 20), _at(30, 30, 40), _at(-30, 0, 40, 0, 0, 20),
+         _at(-30, -30, 0, 0, 0, -20), _at(30, 30, 0, 0, 0, -20))
+# greedy A-optimal over x, y ∈ {-30, 0, 30}, z ∈ {-25, 0, 40}, yaw ∈ {-20, 0, 20} (ident/_study_design.py): the corners
+# of the space, where the zero error shows most; a prefix is the best that many (home only: 63, first 5: 0.67, 7: 0.36
+# in the study's mm-equivalent trace; the earlier hand-picked 5 / 7: 2.67 / 1.87)
+FAST = (0, 1, 2, 3, 4)  # the first five do most of the work (docs/bringup.md §2)
 HOLD_S = level.START + level.WINDOW  # s of Balance a base needs after the ball's release
 TESTS = (HOME, _at(25), _at(0, -25, 0, 0, 0, 12), _at(0, 0, 20, 8, -6, 10), _at(-15, 15, -20, -10, 8, -12))
 
