@@ -64,3 +64,27 @@ def hold_at(w: World, sp, cal=None, move: float = 1.0, read: float = 0.3) -> np.
     t.host.mode = Follow(lambda u: sp * s(u / move))
     log = t.run(move + SETTLE + read)
     return log["pose"][log["t"] >= log["t"][-1] - read].mean(0)
+
+
+def shake(w: World, seconds: float = 5.0, marks=None):
+    """The plate moved by ident/latency.py's multisine with the marker camera watching (ident/marker.py): the Run
+    (ident/log.py) the host leaves, the markers' plate-frame positions (k × 3 mm) and the camera model."""
+    from host.host import Host
+    from host.machine import SimMachine
+    from host.rate import RATE
+    from host.runner import Runner
+
+    from . import latency
+    from .log import Recorder
+    from .marker import MARKS, MarkerSensor
+
+    p = Plant(w.ball)
+    machine = SimMachine(p)
+    machine.set_zero(w.zero)
+    host = Host(p.rig, RATE)
+    host.mode = Follow(latency.excite)
+    rec = Recorder().attach(host)
+    sensor = MarkerSensor(p, MARKS if marks is None else marks, w.camera, w.seed)
+    runner = Runner(host, machine, sensor)
+    runner.advance(p.t + seconds)
+    return rec.run(latency=w.camera.latency), sensor.local, sensor.cam

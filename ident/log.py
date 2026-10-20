@@ -2,7 +2,7 @@
 
 `Recorder.attach(host)` taps a Host (host/host.py: both machines run it): per tick the host time, the crank angles
 it sent, its setpoint, and the encoders' reads (each drive's G474 stamp and angle; `theta` maps stamps to host
-time: host/clocksync.py); per camera frame the host time it arrived and the pixels (`px`, one row a marker or the
+time: host/clocksync.py); per camera frame the host time it arrived (`ready`: the host stamps a frame when it receives it) and the pixels (`px`, one row a marker or the
 ball). A frame's exposure time is not known on the real machine (it is the latency being identified): the sim
 adds it as `truth_t` for the tests only. Estimators read `Run`'s arrays, never the host.
 """
@@ -47,7 +47,7 @@ class Recorder:
             return q
 
         def frame_(f):
-            self.frames.append((host.t, getattr(f, "marks", None) if getattr(f, "marks", None) is not None else
+            self.frames.append((f.ready, getattr(f, "marks", None) if getattr(f, "marks", None) is not None else
                                 (None if f.px is None else np.asarray(f.px)[None]), f.t))
             return frame(f)
 
