@@ -82,7 +82,9 @@ class Sensor:
         px = self.cam.project(center, R)
         if not (self.cam.in_image(px) and self.sight.visible(p.view(), center)):
             return Frame(t, ready, None, s["pos"][:2].copy())
-        d_px = self.cam.diameter(center, R, p.ball.radius * 1e3, px) + self.rng_d.normal(0, self.spec.noise_d_px)
+        ball = p.ball
+        assert ball is not None  # placed
+        d_px = self.cam.diameter(center, R, ball.radius * 1e3, px) + self.rng_d.normal(0, self.spec.noise_d_px)
         return Frame(t, ready, px + self.rng.normal(0, self.spec.noise_px, 2), s["pos"][:2].copy(), d_px=d_px)
 
     def idle_until(self) -> tuple[float, float]:

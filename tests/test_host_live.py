@@ -253,8 +253,10 @@ def test_a_stop_with_no_script_running_is_refused(live):
 def test_an_answer_goes_to_the_page_that_asked_only():
     async def go():
         async with TestClient(TestServer(make_app())) as c:
-            a, b = await c.ws_connect("/ws"), await c.ws_connect("/ws")
-            ha, hb = [json.loads((await w.receive(timeout=30)).data) for w in (a, b)]
+            a = await c.ws_connect("/ws")
+            ha = json.loads((await a.receive(timeout=60)).data)  # read while the session builds (seconds on a loaded box): a page not
+            b = await c.ws_connect("/ws")  # reading answers no heartbeat ping, and the server drops it
+            hb = json.loads((await b.receive(timeout=60)).data)
             assert ha["type"] == hb["type"] == "hello" and ha["you"] != hb["you"]
             await a.send_str(json.dumps({"type": "teleport"}))
             while (m := json.loads((await a.receive(timeout=10)).data))["type"] != "refused":

@@ -50,9 +50,16 @@ import threading
 import time
 import traceback
 from concurrent.futures import Future
+from typing import Any
 
 DEFAULT, UTILITY, BACKGROUND = 0x15, 0x11, 0x09  # QOS_CLASS_* (sys/qos.h), below the live threads' 0x21
 POLL = 0.02  # s between a held child's looks at its gate
+
+
+class CallFuture(Future[Any]):
+    """A call's Future, tagged with its id (`Worker.call`)."""
+
+    id: int
 
 
 class Flag:
@@ -88,10 +95,9 @@ class Worker:
         self.calls: dict[int, tuple] = {}  # id -> (future, progress, the conn it went to)
         self.sent: dict[int, tuple] = {}  # id -> (name, args): resent to a restarted child
         self.gate = Flag(self.ctx)
-        self.proc = None
         self._start()
 
-    def waiting(self, f: Future) -> str | None:
+    def waiting(self, f: CallFuture) -> str | None:
         """Why call `f` has not started (None: it has, or is done)."""
         if f.done() or self.running == f.id:
             return None
@@ -113,8 +119,8 @@ class Worker:
         self.reader = threading.Thread(target=self._read, args=(self.conn,), name="worker reader", daemon=True)
         self.reader.start()
 
-    def call(self, name: str, *args, progress=None) -> Future:
-        f: Future = Future()
+    def call(self, name: str, *args, progress=None) -> CallFuture:
+        f = CallFuture()
         with self.lock:
             if self.ended or not self.proc.is_alive():
                 self._start()
@@ -125,11 +131,12 @@ class Worker:
             try:
                 self.conn.send((i, name, args))
             except (OSError, EOFError) as e:
-                self.calls.pop(i), self.sent.pop(i)
+                self.calls.pop(i)
+                self.sent.pop(i)
                 f.set_exception(RuntimeError(f"the worker is gone: {e}"))
         return f
 
-    def cancel(self, f: Future) -> None:
+    def cancel(self, f: CallFuture) -> None:
         with self.cancelled.get_lock():
             self.cancelled.value = max(self.cancelled.value, f.id)
 
@@ -177,7 +184,7 @@ class Worker:
         behind it go to a new child, in order."""
         with self.lock:
             proc, stuck = self.proc, self.running
-            if proc is not None and proc.is_alive():
+            if proc.is_alive():
                 proc.terminate()
                 proc.join(5)
             self._start()

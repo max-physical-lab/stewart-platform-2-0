@@ -257,6 +257,7 @@ def metrics(log: Log, xy: np.ndarray, catch: Catch, p: Plant, t0: float, target)
     unseated = np.flatnonzero(gap > SEATED_MM)
     acc = np.concatenate([np.zeros(1)] + [[path.at(x, 2) for x in np.arange(path.segs[0].t0, path.t, 1e-3)]
                                           for path in [pa for pa, _ in catch.past] + [catch.path]])
+    assert p.ball is not None
     e = p.ball.restitution  # the true one
     dock = [ev["t"] for ev in events if ev["kind"] == "dock"]
     return {**out, "landing": float(t[land] - t0), "docked": any(-0.02 <= t[land] - d <= 0.03 for d in dock), "land_v_rel": float(v_plate[land - 1] - vz[land - 1]),

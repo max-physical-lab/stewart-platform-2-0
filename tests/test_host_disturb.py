@@ -284,6 +284,7 @@ def test_reading_the_plant_does_not_move_it(rig_json):
             s.runner.advance(s.plant.t + 0.4)
             stop = s.plant.t  # where the clean run ended: the other ends on the same step
         else:
+            assert stop is not None  # the clean run (chunk None) came first
             while s.plant.t < stop - s.plant._dt:
                 s.runner.advance(min(s.plant.t + chunk, stop - s.plant._dt / 2))
                 s.plant.pose()

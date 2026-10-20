@@ -17,6 +17,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import ListedColormap
+from matplotlib.patches import Rectangle
 
 from balance.ball import BALLS
 from bench.plot_style import apply_common_style
@@ -101,7 +102,7 @@ def capability(cap: dict, out: Path, name: str) -> None:
                 ax.set_xlabel("Throw distance $D$ (m; 0 = drop)", fontsize=6)
             if j == 0:
                 ax.set_ylabel(r"Elevation $\alpha$ (deg)", fontsize=6)
-    handles = [plt.Rectangle((0, 0), 1, 1, color=c) for c in COLORS]
+    handles = [Rectangle((0, 0), 1, 1, color=c) for c in COLORS]
     fig.legend(handles, ["catchable", "camera", "vertical speed", "tangential speed"], loc="lower center",
                ncol=4, fontsize=6, frameon=False)
     fig.suptitle(f"Capability map (H = {cap['meta']['H_m']} m, tilt cone {cap['meta']['tilt_max_deg']:.1f}$^\\circ$; "
@@ -112,7 +113,7 @@ def capability(cap: dict, out: Path, name: str) -> None:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     ap.add_argument("src", nargs="?", default="design/out/catching")
     ap.add_argument("-o", "--out", default=None, help="figure directory (default: src)")
     ap.add_argument("--prefix", type=int, default=None, help="number the figures from N (docs/process)")

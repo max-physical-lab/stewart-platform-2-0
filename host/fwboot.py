@@ -23,6 +23,8 @@ import numpy as np
 
 from balance.servo import RPM, RPM_MAX
 
+from .fwbase import FwBase
+
 STALL_MARGIN = 3  # 0x9D's error over the steady lag at the cap (servo42d-model L6: ≥ 3×)
 
 
@@ -44,7 +46,9 @@ STEPS = ("stall?", "stall", "silence", "origin")  # a drive's boot steps, in ord
 REWRITES = 3  # 0x9D writes given up on before the boot fails (as MISSES, host/firmware.py)
 
 
-class Boot:
+class Boot(FwBase):
+    boot_sent: bool  # the first request is out (G474.__init__ sets it False)
+
     def _boot(self) -> None:
         self.boot_sent = True
         for i in range(self.p.n):
@@ -86,6 +90,7 @@ class Boot:
         """0x35 → the motor angle mod 2π; the turn from the landing window; then
         0x92 there (at rest on its stop: where the 0x35 was read)."""
         cal = self.cal
+        assert cal is not None  # a cold boot has the calibration (G474.__init__)
         m = (a - cal.abs_zero[i] + math.pi) % (2 * math.pi) - math.pi
         m += 2 * math.pi * round((self.N * cal.land[i] - m) / (2 * math.pi))
         self.t_read[i], self.q[i], self.qd[i] = t, m / self.N, 0.0  # the crank then; no motion yet

@@ -52,7 +52,8 @@ TOL = 100.0  # mm: a precise hit (secondary)
 FIX = {"latency": "s, the camera's", "px": "px rms, the ball center's noise (its diameter's ×5/3)",
        "level": "deg per axis, the hidden level error's magnitude (each axis its drawn sign)",
        "e": "× the ball's restitution", "mu": "× its friction", "tau": "× its contact time",
-       "j0": "× the drives' rotor inertia (balance/whatif.py)", "zero": "deg rms, each crank's homing residual"}
+       "j0": "× the drives' rotor inertia (balance/whatif.py)", "kp": "× the servo's position gain",
+       "kv": "× its speed gain", "td": "× its delay", "zero": "deg rms, each crank's homing residual"}
 
 
 def fixes(items: list[str]) -> dict:
@@ -106,7 +107,7 @@ def job(args) -> dict:
     try:
         m, _ = run(case_of(D, H, T), target, name, truth=truth, camera=cam, seed=seed, level=level, throws=throws, launch=launch,
                    told=told or sensor == "oracle", spec=replace(SPEC, learn=learn, level=lvl, **gates), ext=ext,
-                   j0=fix.get("j0"), zero=zero)
+                   j0=fix.get("j0"), zero=zero, servo={k: fix[k] for k in ("kp", "kv", "td") if k in fix})
     except Exception as e:  # noqa: BLE001 — a crash is a result of the benchmark
         m = {"error": f"{type(e).__name__}: {e}"}
     return {"ball": name, "incoming": label, "d": d, "az": az, "seed": seed, "sensor": sensor, "level_true": list(level), "fix": fix, "latency": cam.latency, "px": px,

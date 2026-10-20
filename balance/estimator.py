@@ -112,13 +112,12 @@ class BallKF:
         if i is None and self.x is not None:  # older than the history: too late to use
             return
         self.seen = max(self.seen, t_meas)
-        h = hist[i] if i is not None else None
-        a = h[3] if h else np.zeros(2)
-        if self.x is None or h is None or h[1] is None:  # the first frame: start at its exposure
+        a = hist[i][3] if i is not None else np.zeros(2)
+        if self.x is None or i is None or hist[i][1] is None:  # (no entry, with a state: returned above)  # the first frame: start at its exposure
             x = np.column_stack([xy, np.zeros(2), np.zeros(2)])
             P = np.diag([s.meas_mm ** 2, s.v0 ** 2, s.b0 ** 2])
         else:
-            t0, x, P, _ = h
+            t0, x, P, _ = hist[i]
             x, P = self._step(x, P, a, t_meas - t0) if t_meas > t0 else (x, P)
             K = P[:, 0] / (P[0, 0] + s.meas_mm ** 2)
             x = x + np.outer(xy - x[:, 0], K)

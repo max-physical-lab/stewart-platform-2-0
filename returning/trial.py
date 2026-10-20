@@ -43,15 +43,20 @@ MM = 1e-3
 
 def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
           spec: ReturnSpec = SPEC, flight: FlightSpec = FlightSpec(), seed: int = 0, level=(0.0, 0.0),
-          target=None, ext=None, j0: float | None = None, zero=None) -> tuple[Plant, Runner, Return]:
-    """j0: × the plant's rotor inertia (balance/whatif.py; the sensitivity sweep's); zero: crank rad of homing
-    residual (host/machine.py SimMachine.level `extra`)."""
+          target=None, ext=None, j0: float | None = None, zero=None, servo: dict | None = None
+          ) -> tuple[Plant, Runner, Return]:
+    """j0: × the plant's rotor inertia, servo: {kp, kv, td} × the fitted gains and delay (balance/whatif.py; the
+    sensitivity sweep's); zero: crank rad of homing residual (host/machine.py SimMachine.level `extra`)."""
     nominal = BALLS[ball]  # (camera None: CameraSpec(), built here: its default reads rig.json, not at import)
     p, sim, host, sensor, link = sensed(truth or nominal, camera or CameraSpec(), seed, level, ext, zero)
     if j0 is not None:
         from balance.whatif import set_j0  # noqa: PLC0415
 
         set_j0(p, p.j0 * j0)
+    if servo:
+        from balance.whatif import set_servo  # noqa: PLC0415
+
+        set_servo(p, **servo)
     ret = Return(nominal, sensor.cam, target, spec, flight)
     if ext is not None:  # external cameras feed the flight filter (balance/exttrack.py ExtOpt; host/extfeed.py)
         ret.use_ext(ext.only)
@@ -62,12 +67,12 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | No
 def run(case: dict, target, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
         spec: ReturnSpec = SPEC, seed: int = 0, level=(0.0, 0.0), duration: float = DURATION,
         poses: bool = False, throws: int = 1, launch: str | None = None, told: bool = False,
-        ext=None, j0: float | None = None, zero=None) -> tuple[dict, dict]:
+        ext=None, j0: float | None = None, zero=None, servo: dict | None = None) -> tuple[dict, dict]:
     """`poses`: the plate's true pose every 1 ms in the log too ("poses", returning/audit.py walks them).
     `launch`: the ball leaves as drawn from that launch prior around the command (returning/early.py PRIORS;
     None or "exact": as commanded); `told`: the host is told the command's release (Return.expect)."""
     target = np.asarray(target, float)
-    p, runner, ret = setup(ball, truth, camera, spec, FlightSpec(), seed, level, target, ext, j0, zero)
+    p, runner, ret = setup(ball, truth, camera, spec, FlightSpec(), seed, level, target, ext, j0, zero, servo)
     runner.advance(p.t + spec.rise + WARMUP)
     before = []
     for _ in range(throws - 1):

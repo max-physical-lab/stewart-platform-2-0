@@ -26,7 +26,7 @@ class Reads:
     m: Any  # Plant's MjModel, MjData (the stubs have neither)
     d: Any
     synced: bool
-    center: np.ndarray  # the platform center at pose 0, mm
+    center: np.ndarray  # mm, the platform center in the plate frame's pose zero
     _rd: mujoco.MjData | None = None  # the scratch copy: this process's, not the snapshot's (rebuilt lazily)
     _rd_of = None  # (d.qpos, d.qvel, lag) it was made from
 
@@ -53,7 +53,7 @@ class Reads:
         r.qpos[:], r.qvel[:] = self.d.qpos, self.d.qvel
         self._rd_of = (self.d.qpos.copy(), self.d.qvel.copy(), lag)
         if lag:
-            mujoco.mj_integratePos(self.m, r.qpos, r.qvel, lag)  # pyright: ignore[reportAttributeAccessIssue]  # in the bindings, not their stubs
+            mujoco.mj_integratePos(self.m, r.qpos, r.qvel, lag)
         mujoco.mj_kinematics(self.m, r)
         mujoco.mj_comPos(self.m, r)
         mujoco.mj_comVel(self.m, r)

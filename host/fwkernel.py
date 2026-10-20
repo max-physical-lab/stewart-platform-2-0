@@ -17,6 +17,7 @@ the timer's 348.
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -34,7 +35,21 @@ VIEWS = ("slot_t", "send_at", "reply_win", "slot_k", "skips", "gaps", "read_at",
          "tripped", "suspect", "k_en")
 
 
+if TYPE_CHECKING:
+    from balance.bank import DriveBank
+    from balance.can import Bus
+    from balance.canbank import BusView
+    from balance.plant import Plant
+
+    class _BankedPlant(Plant):
+        bank: DriveBank  # the kernel runs only on the banked plant (Kernel.banked)
+
+
 class Kernel(FwBase):
+    if TYPE_CHECKING:  # what the kernel's paths run with (streaming: over buses; banked), narrower than FwBase's
+        p: _BankedPlant
+        bus: list[Bus] | list[BusView]
+
     def _init_kernel(self, wires: int, lag: float, period: float) -> None:
         n, nb = self.p.n, len(self.bus or ())
         self.DF = np.full((n, S.NDF), math.inf)

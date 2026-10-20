@@ -62,7 +62,9 @@ def fly(p0, v0, ball: Ball, dt: float = 1e-3, t_max: float = 3.0, z_stop: float 
         p = p + dt / 6 * (k1p + 2 * k2p + 2 * k3p + k4p)
         v = v + dt / 6 * (k1v + 2 * k2v + 2 * k3v + k4v)
         t += dt
-        ts.append(t), ps.append(p.copy()), vs.append(v.copy())
+        ts.append(t)
+        ps.append(p.copy())
+        vs.append(v.copy())
         if z_stop is not None and np.all((p[:, 2] < z_stop) & (v[:, 2] < 0)):
             break
     return np.array(ts), np.array(ps), np.array(vs)

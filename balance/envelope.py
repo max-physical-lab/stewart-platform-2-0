@@ -106,8 +106,8 @@ def _all(ex: Executor, f, jobs: list) -> list:
     futures = [ex.submit(f, j) for j in jobs]
     try:
         done, _ = wait(futures, return_when=FIRST_EXCEPTION)
-        if any(fu.exception() for fu in done):
-            raise next(e for fu in done if (e := fu.exception()))
+        if errs := [e for fu in done if (e := fu.exception())]:
+            raise errs[0]
         return [fu.result() for fu in futures]
     except BaseException:
         for fu in futures:
@@ -132,8 +132,7 @@ def _start(signature: str) -> None:
 
 def _walk(job):  # -> (ball, push, to, θ reached, stop); any worker: a walk's verdict is its own
     name, push, to, home, c = job
-    if _space is None:
-        raise RuntimeError("_start() not run in this worker")
+    assert _space is not None  # set by _start, the pool's initializer
     return name, push, to, *reach(_space, home, c, push, to)
 
 

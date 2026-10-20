@@ -27,12 +27,11 @@ shifted eye.
 
 from __future__ import annotations
 
-from typing import Any
-
 import mujoco
 import numpy as np
 
 from . import camkernel
+from .visual import Visual
 
 MM = 1e-3
 
@@ -161,7 +160,7 @@ class Sightline:
 
     START_MM = 2.0  # past the stand-in's lens barrel rim
 
-    def __init__(self, m: mujoco.MjModel, cam: Camera, visual: Any = None):
+    def __init__(self, m: mujoco.MjModel, cam: Camera, visual: Visual | None = None):
         """visual: the visual meshes' own model (balance/visual.py Visual), when m was built without them."""
         self.m, self.cam, self.visual = m, cam, visual
         self.ball = m.geom("ball").id
@@ -174,16 +173,16 @@ class Sightline:
         """d's kinematics current (balance/plant.py `view`). The nearest geom of both models, as one."""
         u = _unit(center_mm - self.cam.eye)
         p = (self.cam.eye + self.START_MM * u) * MM
-        vm: Any
-        vd: Any
-        vm, vd = self.visual.at(d) if self.visual else (None, None)
+        vis = self.visual
+        vv = (vis.at(d), vis.clear) if vis is not None else None  # (model, data), see-through
         while True:
             dist = mujoco.mj_ray(self.m, d, p, u, self.groups, True, -1, self.gid)
             g = int(self.gid[0])
-            if vm is not None:
+            if vv is not None:
+                (vm, vd), vclear = vv
                 vdist = mujoco.mj_ray(vm, vd, p, u, self.groups, True, -1, self.vgid)
                 if (v := int(self.vgid[0])) >= 0 and (g < 0 or vdist < dist):
-                    if not self.visual.clear[v]:
+                    if not vclear[v]:
                         return False
                     p = p + (vdist + 1e-6) * u
                     continue

@@ -20,6 +20,9 @@ room, at the offsets below."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import cast
+
 import numba
 import numpy as np
 from llvmlite import ir
@@ -45,12 +48,15 @@ def pack(J, A, VA, V, room) -> np.ndarray:
 
 
 @intrinsic
-def _fma(typingctx, x, y, z):
+def _fma_intrinsic(typingctx, x, y, z):
     """x·y + z with one rounding (numba has no math.fma)."""
     def codegen(context, builder, signature, args):
         f64 = ir.DoubleType()
         return builder.call(builder.module.declare_intrinsic("llvm.fma", [f64], ir.FunctionType(f64, [f64, f64, f64])), args)
     return numba.float64(numba.float64, numba.float64, numba.float64), codegen
+
+
+_fma = cast(Callable[[float, float, float], float], _fma_intrinsic)  # numba drops the typingctx argument
 
 
 @numba.njit(cache=True, error_model="numpy")
