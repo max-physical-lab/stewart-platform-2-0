@@ -1,0 +1,73 @@
+# 日常流程：指令與工具
+
+> 由 CLAUDE.md 的〈日常流程〉展開。每個指令在 CLAUDE.md 只有一行；這裡是完整說明（時間、旗標、輸入輸出、過期規則）。運算資源（lane、雲端、RTF 量測）見 [`compute.md`](compute.md)。
+
+文中「felix」「run 槽」的數字是 felix 退役（2026-10-19）前量的歷史值，現在的重工作走雲端（[`compute.md`](compute.md)）。
+
+## 生成物
+
+- `npm run assets` — 背景跑（felix 6 workers 時 ~60 min：其中極值與 home ~30 min、接觸對 ~23 min；各步時間都是滿寬 6 workers 的，run 槽現只有 ncpu/4 = 2 workers（delivery 也用 `space/cores.py` 的 workers()），約 2–3 倍，未重測）：依序 build（~70 s）→ servo（~9 s；space 的 envelope、contacts 建 Plant 要讀 servo.json）→ space（limits、極值與 home、MJCF 極限、平衡上限、接觸對）→ delivery（~3 min 滿寬），全部生成物（乾淨 checkout 跑測試前必跑）
+- `npm run build` — 背景跑（oscar ~2 min）：顯示網格 model.glb、MJCF，與 space/ 判定用的碰撞網格 collision.npz（每片三角形量過的 slack，`twin/deflection.py`；網格不變的產生器改動只需 `uv run python -m twin.restamp` 重蓋戳記，key 不變、動作空間不重算）；規則不命中或幾何檢查沒過就直接失敗，不會寫出半套資產
+- `npm run limits` — ~15 s（`python -m space limits`）：每個關節單獨掃出幾何極限，加上 A、R3 的夥伴範圍（1.5 mm 間隙）→ web/assets/joint_limits.json（CAD 變了跑 `npm run space`，它先重掃這張表；過期會被拒用）
+- `npm run clearance` — 背景跑（並行數同 space；felix 6 workers ~5 min，run 槽下約 3 倍）：每個相對自由度 2 的零件對的二維間隙表（兩關節角的四分樹）→ web/assets/clearance.npz（FAST 牆與網格測試的第一個證明；主機的引擎與 space 搜尋要它，過期或沒有就拒絕）
+- `npm run space` — 背景跑（並行數 = 空閒核心，上限 SP2_WORKERS、預設 2，`space/cores.py`；felix 的 run 槽 ncpu/4、測試 lane ncpu/2；6 workers 時的舊數字：極值與 home ~30 min、平衡上限 ~2 min、接觸對 ~23 min）：limits → clearance → `python -m space space` 動作空間極值與 home（傾斜錐最寬的 z0）→ web/assets/motion_space.json → twin/constrain.py 把 R1 range 與曲柄 ctrlrange 寫進 stewart.xml → balance/envelope.py 平衡器在 home 每顆球的傾斜上限（繞球的樞軸，認證）寫進 motion_space.json 的 home.balance → catching/heave.py 中心線（Catch 的 heave）含誤差的 z 區間寫進 home.heave → balance/contacts.py 放開測試選出接觸代理對寫進 stewart.xml（build 之後必跑）
+- `npm run delivery` — 背景跑（felix ~3 min 滿寬，run 槽下未重測）：模擬機器上量 F5 送達造成的抖動（3 組驅動器時脈 × 16 個 G474 相位）→ web/assets/delivery.json，主機的抖動預算讀它（時序、CAN、驅動器、G474 送達（`host/fwsend.py`）、量測協定、伺服參數或 plant 的檔（stewart.xml、rig.json、servo.json、twin/materials.json：build、space 之後）改了要重跑，過期會被拒用）
+- `npm run servo` — bench 數據 → SERVO42D 模型擬合 → web/assets/servo.json（背景跑）
+
+## 動作空間與碰撞
+
+- `npm run reach -- 0,-60,0,0,0,0` — `python -m space reach`，~6 s：從零位直線走向這個姿態：停在哪、被誰擋，再列出從那裡各軸的可行區間；預設是機器的動作空間（操作誤差球，`ERR`），--no-err 是設計幾何，--kinematic 只算 IK 與表（含誤差的關節餘量）
+- `npm run collide -- 0,0,0,0,0,0` — `python -m space collide`：任意姿態的碰撞報告（零件名、種類、間隙；`cad` = CAD 擺位）
+
+## 合併閘（CLAUDE.md 規則 8）
+
+- `npm run lint` — 合併閘（rule 8）：ruff（E9/F/B，pyproject.toml）+ tsc checkJs（tsconfig.json，@types/three 0.160）都零命中，basedpyright 1.31 basic 相對 `.basedpyright/baseline.json` 無新增（整個 repo 20 s（閒）至 57 s（負載 7）、1.6 GB，所以預設只查自 origin/main 分岔點以來改到的 .py（1–3 s）；`npm run lint:all` 查全部：sweep 前、改了別檔呼叫的簽名後）；各步計時。baseline 只在修掉命中後 `uv run basedpyright --writebaseline` 縮小，不為新命中而擴大。【暫】final sweep 前，還留 ruff 16 個既有命中（`space/{limits,nbgeom,reseed}.py`：limits 9 個 B023、nbgeom 6 個 B023、reseed 1 個 B007，`uv run ruff check --output-format concise .` 2026-10-20 實測；tsc 已零），只要自己不新增就好；sweep 後刪此句
+- `npm run test:changed [-- <base | a..b> [路徑…] [--depth n] [--remote]]` — 規則 8 的合併關卡（`tools/test-changed.sh`；`--remote` 把未標 `timing`［RTF／牆鐘測試，只在 oscar］的 pytest 檔（golden 也上雲端）送上雲端，其餘與 node 測試留本機）：node --test 全部 + 與 diff 距離 ≤ 1 的 pytest 檔（`source/affected.py`：改到的測試檔、import 或用字串點名改動檔的測試檔——路徑、檔名、`-m` 模組、node 腳本連同它的 ES import、conftest fixture、刪掉的模組；pyproject/uv.lock/conftest 改了＝全部；重建過的 web/assets 依上次通過時的雜湊算改動）；預設 base = 與 origin/main 的分岔點（含未 commit 與未追蹤檔），`a..b` 看某次合併帶進什麼；`--depth -1 --why` 列整個可達範圍與距離（閉包很寬：改 camera 可達 39 檔、space/kin.py 85 檔，所以關卡只跑距離 1）；pytest 跑預設層（`-m 'not slow'`；slow 層＝在合併關卡 `PYTEST_ADDOPTS=--durations=0` 量到單次 call ≥ 15 s 的測試，只標實際量過的檔，註解寫量測值），載入機台模型的檔（`--heavy`）走 lane、其餘直接跑；掃全 repo 的檢查在檔頭宣告 `SELECTED_BY = (glob, …)`
+- `npm test` — 全套：pytest -m ''（含 slow 層）-n auto + node --test（規則 8：不跑，除非使用者要求；並行數同上：`space/cores.py`）
+
+## 設計研究
+
+- `npm run study -- --r 90:120:10 --beta 8:16:1 --e 5:20:5` — 設計掃描（Python，背景跑）：碰撞覆蓋 ~2–3 s CPU/設計（32 條射線、refine 3；212 條、refine 6 約 12 s；每個 worker 第一個設計另加 ~3 s 建 BVH）+ 全模型指標 ~1 s/設計；e 是總延伸（建好的 rig 已含 rig.crank_extension，不能小於它）；--radius 指定頂板規格半徑（預設最小圓盤）；--reuse 重用同射線的覆蓋；旗標見 design/study.py 檔頭
+- `uv run python -m design.threshold home_scan.json --e 5,10 --r 100:130:5` — 每個 (e, r) 的最小無碰撞 β（先用 study --home-only 1 掃 home；背景跑）
+- `uv run python -m design.select a.json b.jsonl --threshold threshold.json --json select.json` — 合併 study → 門檻設計依 Q = J·s_min² 排序（--tie 0.02 內取較剛者）、Pareto；plot_study --select 畫圖（含 study_ridge）
+- `uv run python -m design.run design/studies/plate-e5.json [--workers n]` — 規格驅動的設計研究（背景跑；取代 study／threshold／select 三個指令的手工流程）：一個 JSON 定變數／格點／任務盒／保真度／決策規則 → design/out/studies/<name>-<hash>/；評估快取跨研究重用；一維 fibonacci、多維 funnel；方法與運算子（r β e crank rod γ ρ scale）見 docs/mechanics.md §7
+- `uv run python -m design.plot_method <out> --line <study dir> [--before <dir>] [--funnel <dir>] [--prefix N]` — 研究方法圖（學術格式）
+- `uv run python -m twin.drawing [plate.step] [-o out.pdf]` — 頂板 1:1 切割圖（build 會自動輸出 cad/out/moving_plate.pdf）；與手繪 CAD 頂板圖對照的測試在 tests/test_drawing.py
+
+## 力學、伺服、模擬機器
+
+- `npm run mech` — `python -m mech.mech`：傳動力學（能力、減速比、皮帶、軸承；mech/dynamics.py 的閉鏈剛體模型 + design/coverage.py 的射線）→ design/out/mech.json（背景跑）
+- `npm run sim -- sway:rate=800,skew=1` — `python -m mech.sim`：主機的腳本跑在模擬機器上（與 agent 頁、control 頁同一台：MuJoCo plant、時脈化驅動器、G474 韌體、USB；先 move 回 motion_space.json 的 home）→ design/out/sim_<tag>.json；情境在 host/scripts.py；rate=主機 tick（只收 800：delivery.json 只量過 800，其他值在 parse 與 Trial 就被拒；`--rigid` 任意；F5 計時器固定 800 Hz）、speed/acc=韌體的 F5 欄位、J0=只改 plant 的轉子慣量、skew=機器抽樣的種子（各驅動器時脈與 tick 相位 → F5 延遲 td − 0.09 … td + 0.90 ms、G474 計時器、USB；省略 = agent 頁的抽樣）；fill 拒絕（質量是 stewart.xml 的，改 twin/materials.json 再 build）；`--rigid [--design r,beta[,e[,radius]]]` 改跑剛體模型（`mech/rigid.py`：已刪的 JS web/sim 的 Python 移植，設計變體還沒有 MJCF 時用；可用 fill，→ `sim_<tag>[_r…]_rigid.json`）；轉矩統計逐 plant 步讀；背景跑（felix 每情境 ~13 s）
+- `uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]` — 力學圖（學術格式）；輸入先備齊：npm run mech、npm run sim -- sway:rate=800,skew=1 fast:rate=800,skew=1；--compare 的每個 tag 要 `npm run sim -- --rigid [--design 115,16,20] push:rate=800 pushTilt:rate=800`（空 tag = 建好的分身；設計變體還沒有模擬機器，比較時全部用剛體模型，讀 `_rigid` 檔，別的模擬器會被拒）；缺檔會在畫圖前報錯
+- `uv run python -m mech.servo_score [舊.json 新.json]` — 背景跑（felix）：伺服模型對 20 個 bench 資料集的誤差（步階、正弦串流、F6 起步、τ(ω)），換擬合前後對照
+- `uv run python -m host.delivery_study` — 背景跑（felix）：G474 送達設計比較（計時器／playout／鎖 tick 4/5、9/10／速度欄位）× 五情境 × 3 組時脈 → design/out/delivery/compare.{json,md}（docs/hardware/g474-delivery.md §6）
+
+## 球平衡與錄製
+
+- `uv run python -m balance.validate` — 背景跑（~30 s）：球平衡 plant（MuJoCo + 擬合伺服 + 球）對剛體模型（`mech/rigid.py`）與解析解的驗證 → design/out/balance/（數據與圖）
+- `uv run python -m balance.sensing` — ~5 s：相機（壓克力折射、遮擋、延遲）+ Kalman 濾波器開迴路對真值 → design/out/balance/sensing.{json,png}
+- `uv run python -m balance.scenarios` — 背景跑（~1 min）：平衡器對五種擾動（偏置、彈指、推、落下、水平誤差）× 兩種球 → design/out/balance/scenarios.json、balance-scenarios.png
+- `uv run python -m balance.montecarlo -n 200` — 背景跑（felix 5 worker 時約 7 min；現行 run 槽 2 workers，約 2.5 倍）：隨機擾動 × 延遲 × 雜訊 × 水平誤差 → montecarlo.json、balance-montecarlo.png
+- `npm run battery` — `python -m host.battery`（雲端：`bash tools/cloud-run.sh HEAD 'npm run battery' design/out/stability`，結果回 `design/out/cloud/<短 ref>/`）：穩定性電池——每種外部擾動（host/kinds.py：敲擊、推、階躍負載、配重、正弦、chirp、風、扭、桌面搖晃）在 Balance／Stream-hold／Move 的裕度（梯子加倍到第一次失敗再二分）+ chirp 的頻率響應 → report.{json,md}、bode.png；--quick 冒煙
+- `uv run python -m balance.fidelity` — ~1 min：高速撞擊的保真度（剛性面與頂板上的 e、接觸時間、深度對解析解與 Hertz；腿、連桿、底座被撞到）→ design/out/balance/impact.json
+- `uv run python -m host.record [golf/flick …]` — 背景跑（每個 ~3 s）：平衡情境錄成回放檔 → design/out/runs/（/replay.html 播放）
+
+## Return
+
+- `uv run python -m returning.reach` — ~15 s（只有規劃器，不載 plant）：Return 的可達集（來球 × 目標極座標格）→ design/out/return/reach.json；`returning.plots` 畫圖
+- `sh tools/lane.sh 16 uv run python -m returning.bench -n 3` — Return 的 Monte Carlo（plant 上，來球 × 目標 × 機器抽樣）→ bench.json；`returning.fit`（撞擊律→returning/law.json）、`returning.sheet`（認證打擊面→motion_space.json home.strike，`npm run space` 的一步）見 docs/return.md
+
+## 伺服器、預覽、CAD 更新
+
+- `npm run serve` — host/server.py：web/ + /ws（即時模擬機器，control 頁用）+ /api/（頁面的碰撞報告、單關節、熱圖、agent 頁的模擬：host/inspect.py、host/simulate.py）+ /runs/（錄製）
+- **預覽**：`preview_start` → `twin`（`.claude/launch.json`，port 8710，`host/server.py`；**使用者的即時機器是 oscar 本機的 `twin`（port 8710）**（felix 已退役，見 [`compute.md`](compute.md)）（`host/access.py`：loopback 一律放行，其他裝置要列在 `SP2_ALLOW`，否則 403，見 `docs/architecture.md`〈主機的存取〉）：oscar 只跑即時 twin、RTF 量測與輕工作（運算資源分工見 [`compute.md`](compute.md)）；felix 上的 `com.stewart2.twin` 不再更新；合進 main 後使用者要看的變更，就在 oscar 的 `twin` 上看。preview_start 讀的 `.claude/launch.json`、cwd 看 session 的 root：Agent 工具的 worktree 是**主 checkout**（2026-10-19 實測：伺服器的 cwd 是主 checkout，服務它的 web/），所以 launch.json 用相對路徑；port 取 preview_start 給的環境變數 `PORT`（預設 8710／8731；被占用時它改配別的 port 放進 `PORT`，命令不讀它就 EADDRINUSE）。**worktree 裡的 session 要看自己的程式就別用 preview_start**：新 worktree 沒有 gitignored 的 `web/assets`、`cad/out`，先從主 checkout 複製（或 `npm run assets`），再背景跑 `uv run python -m host.server <port>`，用瀏覽器工具 navigate（`tools/felix-serve.sh` 與 launch.json 的 `twin-felix`／`twin-felix-ref` 隨 felix 退役，不再用）。`twin` 只服務已 commit 的程式碼。伺服器啟動就建好即時 session，沒頁面或使用者按 Pause 時停住（~0 CPU，`host/gate.py`）；停住或關機時寫快照，同一份程式重啟會從那一刻接著跑，不冷開機（`host/snapshot.py`；部署別的 commit 仍冷開機）。`twin` 的靜態 web/ 送 `Cache-Control: no-cache`，改完 JS 重新整理即生效；`/ws` 是即時模擬機器的主機；改了 `host/`、`balance/`、`space/` 的 Python 要重啟伺服器；資產重建後 `/api/` 的檢查與模擬自己依新資產重建）；使用者頁在 `/control.html`，錄製的模擬在 `/replay.html`（`uv run python -m host.record` 產生）。內建瀏覽器的截圖**常常落後一幀**：操作後等 ~1.5 s 再截；如果左下狀態列顯示的還是舊 pose，就再截一次。`twin.setPose`／`twin.inspect` 問主機，要 `await`（答完才畫）。Viewer 平時沒有 rAF 迴圈，每次 API 呼叫完會自己 render；只有模擬播放（`twin.simulate`、`?sim=`）時跑 rAF，`twin.stopSim()` 停止。
+- **辨識零件**：`twin.colorize('legs/leg_0', 0.15)` 給每個零件不同色並回傳 legend，搭配 `twin.view(az, el, dist, [x,y,z])` 對準關節近拍。
+- **CAD 更新時**：使用者重新匯出到 `cad/simplified.step` → build → space（關節表、動作空間、MJCF 極限都依 CAD）。如果分類規則失敗（體積指紋或子組件名變了），先渲染確認新零件是什麼，再改 `twin/catalog.py` 的規則表，最後跑測試並截圖存檔。
+- 相機（或其他配件）更新時：使用者連同一個主 CAD body（目前是 center_ring）重新匯出到 `cad/camera.step`；對位檢查不過就是座標系不同，請使用者重匯，不要在程式裡補偏移。
+- 新增零件類型：在 `catalog.py` 加規則與命名 → 如果它屬於運動鏈，再決定它歸哪個剛體（`rig.py` 的 `BODIES` 依名稱前綴歸屬）→ 補測試。
+
+## 鐵律全文（CLAUDE.md 只留摘要）
+
+6. **三個頁面，操作分開**：agent 頁（`web/index.html` + `main.js`）保持唯讀，**不准加按鈕、滑桿、OrbitControls 或事件處理器**，所有操作由 agent 透過 `window.twin` 或 URL 參數完成。使用者的互動頁是 `web/control.html`（`web/control/`，操作主機與模擬機器），回放頁是 `web/replay.html`（`web/replay/`，播放錄製的模擬），UI 只加在這兩頁；agent 不透過它們做事。各頁共用 `boot.js` 與底層模組，各自一份場景；`viewer.js`、`parts.js`、`ball.js` 等共用模組不加輸入處理。**控制只在主機（`host/`）**：頁面只送命令、畫主機回報的東西，不在瀏覽器裡跑控制。**頁面也不跑 IK**：機台依主機給的關節向量組 FK 畫（frame 的 `sim.joints`、`host.targetJoints`，`POST /api/place`，模擬與錄製檔的 `joints`），沒有例外：控制頁 ghost 拖滑桿時頂板由姿態直接擺（不需要 IK），腿等主機答（`web/control/target.js`，見 `docs/architecture.md`〈頁面不跑 IK〉）。
+7. **STEP 與生成物都不准手改**：`cad/simplified.step`、`cad/crank_hub.step`、`cad/full_gearbox.step` 只能由使用者從 Shapr3D 重新匯出（`cad/608zz.step` 是使用者給的供應商軸承模型）；`web/assets/` 是 build 產物（gitignored）。幾何數字只能從 `rig.json` 取得，JS 裡不准寫死。
+8. **分階段 commit，每次 commit 立刻 push；驗證以 LLM 審查為主，機器只跑最小必要項目**：每個階段都要能獨立 commit、可編譯；commit（含合併）後馬上 `git push`（main 與各 session 分支皆然：新 worktree 從 origin/main 切出，沒 push 就會在舊版上開發）。這是研究專案，不是產品：合併不等全套測試，也不等 review。合併前只跑 `npm run lint`（`tools/lint.sh`，靜態檢查不載入模擬堆疊、不進 lane：ruff E9/F/B 與 `tsc` checkJs 要零命中，basedpyright 相對 `.basedpyright/baseline.json` 不得新增；新命中修掉，不准塞進 baseline，檢查器誤報才用帶理由的 `# noqa` / `# pyright: ignore`；不跑 `ruff format`）與 `npm run test:changed`（node --test 全部 + 與 diff 距離 1 的 pytest 檔，載入模擬堆疊的自動走 lane；用法見日常流程）；宣稱行為不變的改寫（效能、重構）另比軌跡雜湊。合併後在背景派 agent review 該 diff（`phased` skill），事後發現的問題開新任務往前修，不回滾、不阻塞。不跑全套 `npm test`（要效率不要保險；除非使用者要求）。
