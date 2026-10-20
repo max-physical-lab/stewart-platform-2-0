@@ -90,7 +90,7 @@ def write_index(out: Path) -> None:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("runs", nargs="*", help="ball/scenario, e.g. golf/flick (default: all)")
     ap.add_argument("-o", "--out", type=Path, default=OUT)
     args = ap.parse_args()

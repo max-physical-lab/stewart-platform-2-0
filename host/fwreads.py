@@ -49,13 +49,13 @@ class Reads(FwBase):
         """A read of each drive in `which`: over the bus the register its slot
         is on (or `reg`); lumped (or `truth`) every register, the encoders now."""
         if self.bus and not truth:
-            for i in np.flatnonzero(which & (self.p.t >= self.quiet)):
+            for i in np.flatnonzero(which & (self.p.t >= self.quiet)).tolist():
                 r = reg or self.want[i] or ROTATION[self.rot[i] % len(ROTATION)]
                 if self._ask(i, r) and not (reg or self.want[i]):
                     self.rot[i] += 1
             return
         th, t = self._theta(), self.p.t
-        for i in np.flatnonzero(which & (t >= self.quiet)):
+        for i in np.flatnonzero(which & (t >= self.quiet)).tolist():
             dv = self.p.drives[i]
             dv.poll(t)
             self.asks[i] += 1

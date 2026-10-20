@@ -179,7 +179,9 @@ class Kernel(FwBase):
     def _consts(self) -> None:
         KF = self.KF
         KF[S.SPEED], KF[S.FIELD] = self.speed * RPM, self.speed
-        KF[S.SLEW] = f5_slew(self.acc) * self.p.bank.slew_scale
+        bank = self.p.bank
+        assert bank is not None  # (the banked plant's kernel only)
+        KF[S.SLEW] = f5_slew(self.acc) * bank.slew_scale
 
     def _kernel(self) -> tuple[float, float]:
         """Mark the buses the kernel sends the slot frames of (`_elig`; all of them: the timer too,
@@ -191,6 +193,7 @@ class Kernel(FwBase):
             return math.inf, self._send_wake()
         mine, w, every = math.inf, math.inf, len(self.booted) == self.p.n
         st, hold, sa = self.slot_t.tolist(), self.acq_hold.tolist(), send_at.tolist()
+        assert self.bus is not None  # (streaming: over buses)
         for k, b in enumerate(self.bus):
             l0, l1 = b.legs
             if self._elig(k, b, st, hold):
@@ -215,6 +218,8 @@ class Kernel(FwBase):
         if not self.banked or not self._streaming() or not self._elig(k := self.bus_k[b.legs[0]], b):
             return False
         self._consts()
-        w = self.p.bank.wires
+        bank = self.p.bank
+        assert bank is not None  # (self.banked)
+        w = bank.wires
         return S.send_bus(t, self._tstep, self.DF, self.DI, self.BI, self.PL, self.KF, self.WR, self.LG,
                           *self.scratch, w.f, w.k, w.i, w.s, k)

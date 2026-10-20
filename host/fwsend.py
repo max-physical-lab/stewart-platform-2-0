@@ -31,6 +31,7 @@ Lumped drives (no buses): every host frame at once, as before.
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING, TypeVar
 
 import numpy as np
 
@@ -44,6 +45,8 @@ from balance.servo import RPM
 from .fwkernel import Kernel
 from .fwplay import REPLY_C, Playout, TickBank
 from .fwslots import AIM, F5_TX, Slots
+
+_T = TypeVar("_T", float, np.ndarray)
 
 TICK = 1 / 800  # s, the F5 timer (G474 clock)
 DELIVERIES = ("timer", "playout", "locked")
@@ -59,6 +62,9 @@ HOLD_TIMER = TICK / 2  # s: a timer frame's hold, halved (its middle after the s
 
 
 class Send(Slots, Kernel):
+    if TYPE_CHECKING:
+        def _slots(self) -> None: ...  # host/firmware.py G474
+
     def _init_send(self, tim: tuple, delivery: str, shape, pattern: int, read_hz: float, quant=QUANT) -> None:
         if delivery not in DELIVERIES:
             raise ValueError(f"delivery {delivery!r}: one of {DELIVERIES}")
@@ -112,7 +118,7 @@ class Send(Slots, Kernel):
         self._target[:] = x
         self.play.reset()
 
-    def _local(self, t: float) -> float:
+    def _local(self, t: _T) -> _T:
         return t * self.g
 
     # ---- frames ----
@@ -186,6 +192,7 @@ class Send(Slots, Kernel):
     def _send_wake(self) -> float:
         """Plant s: the first send due (the timer, a locked drive's slot, timer frames held)."""
         w = min(self.tim_next, float(self.send_at.min()))
+        assert self.bus is not None  # (called with buses: host/firmware.py)
         for b in self.bus:
             if self.held[b] and (a := self._acquiring(b)) < math.inf:
                 w = min(w, a)
@@ -197,9 +204,10 @@ class Send(Slots, Kernel):
         -inf: none."""
         if self.delivery != "locked":
             return -math.inf
-        if any(self.acq_hold[j] for j in b.legs):
+        legs: tuple[int, ...] = b.legs
+        if any(self.acq_hold[j] for j in legs):
             return math.inf  # till the read goes (then till its reply)
-        return max((self.asked[j] + ACQUIRE for j in b.legs
+        return max((self.asked[j] + ACQUIRE for j in legs
                     if not math.isfinite(self.slot_t[j]) and not math.isnan(self.asked[j])), default=-math.inf)
 
     def _sends(self, t: float) -> None:
@@ -209,6 +217,7 @@ class Send(Slots, Kernel):
         if not sending:  # an E-stop's F7 stands at once: no slot frame after it
             self.slot_t[:] = self.send_at[:] = math.inf
             self.acq_hold[:] = False
+        assert self.bus is not None  # (called with buses: host/firmware.py)
         if t >= self.tim_next:
             self.tim_next += self.tim_period
             self.tim_k += 1

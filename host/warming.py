@@ -35,7 +35,7 @@ def build(keep: Path | None, emit) -> Live:
         progress.plan((progress.CHECK, *progress.BUILD))  # cold, unless the snapshot is this code's
         progress.step(progress.CHECK)
         h = snapshot.head(keep)
-    if h is not None:
+    if keep is not None and h is not None:
         progress.plan((*progress.BUILD, progress.RESTORE))
         try:
             live = Live(rig, emit, ball=h["ball"], powered=h["on"], background=True)

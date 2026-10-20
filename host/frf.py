@@ -13,6 +13,8 @@ compliance where the response is flat there)."""
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 
 from .profiles import CHIRP_FADE
@@ -46,7 +48,7 @@ def response(trace: np.ndarray, u_col: int, y_col: int, f0: float, f1: float, ba
             lo = hi  # else too few bins yet: merged with the next band
     if cuts and lo < edges[-1]:
         cuts[-1] = (cuts[-1][0], edges[-1])  # a short last one joins the band before it
-    out = {"f": [], "gain": [], "phase": [], "coherence": []}
+    out: dict[str, Any] = {"f": [], "gain": [], "phase": [], "coherence": []}
     for lo, hi in cuts:
         k = (f >= lo) & (f < hi)
         f_mid = float(np.sqrt(f[k].min() * f[k].max()))

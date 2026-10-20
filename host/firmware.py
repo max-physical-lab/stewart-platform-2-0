@@ -99,7 +99,7 @@ class G474(Boot, Reads, Power, Send):
         bb = BusBank(bank) if clocked and bank is not None else None
         self.bus = (buses() if bb is None else bb.views) if clocked else None
         self.banked = clocked and bank is not None
-        self.wire = {leg: b for b in self.bus for leg in b.legs} if clocked else {}
+        self.wire = {leg: b for b in self.bus or () for leg in b.legs} if clocked else {}
         self._init_send(tim, delivery, shape, pattern, read_hz, quant)  # (the kernel's arrays: the views below are theirs)
         self.usb_t = plant.t  # (f5_t: host/fwsend.py)
         self.quiet[:] = -np.inf  # no read before this (a 0x92 in flight)
@@ -269,7 +269,7 @@ class G474(Boot, Reads, Power, Send):
         p = self.p
         due = (self.tim_k if self.bus else p.s) % self.slot[1] == self.slot[0]
         if self.boot_sent and len(self.booted) < p.n:  # a drive with no origin reads nothing worth reporting
-            for i in np.flatnonzero(due & (p.t >= self.quiet)):
+            for i in np.flatnonzero(due & (p.t >= self.quiet)).tolist():
                 if i not in self.booted and self.state == "booting":  # its slot asks again one given up on
                     self._boot_retry(i)
             due &= np.isin(np.arange(p.n), list(self.booted))

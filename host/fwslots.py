@@ -45,7 +45,7 @@ class Slots(FwBase):
             return
         waiting = 0
         while True:
-            due = [j for j in b.legs if self.send_at[j] <= t]
+            due: list[int] = [j for j in b.legs if self.send_at[j] <= t]
             if not due:
                 return
             j = min(due, key=lambda j: self.slot_t[j])
