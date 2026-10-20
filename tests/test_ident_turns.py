@@ -7,11 +7,11 @@ import pytest
 from balance.camera import Camera
 from balance.kin import CrankIK
 from ident import marker, turns
-from ident.calibrate import HOME, TESTS
+from ident.calibrate import BASES, HOME, TESTS
 from ident.homing import Homing
 
 RATIO = 16.0
-POSES = [np.zeros(6), HOME, *TESTS, HOME + [0, 0, -30, 12, -10, 15], HOME + [-30, 30, 25, -12, 12, -18]]
+POSES = [np.zeros(6), HOME, *TESTS, HOME + [0, 0, -30, 12, -10, 15], *BASES]
 
 
 @pytest.mark.parametrize("seed", range(4))

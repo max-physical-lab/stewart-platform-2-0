@@ -69,19 +69,20 @@ Output of the whole sequence: `calibration.json` (`ident/calibrate.py` `Cal`: `z
 | Rolling-acceleration regression (ball released at rest on a held tilt) | would give 0.01° statistically in 0.5 s (σ_a ≈ 1 mm/s² vs 12 mm/s² per 0.1°) but its scale needs the ball's k and it needs a re-centre after every pulse | not built: Balance already does the re-centering |
 
 **Procedure** (`ident/level.py`, `ident/calibrate.py`, sim driver `ident/sim.py balance_at`):
-1. Move to a base (`calibrate.BASES`: home and six other (x, y, z, yaw), level tilt), place the ball at the centre, Balance for 2.2 s.
+1. Move to a base (`calibrate.BASES`: seven (x, y, z, yaw) poses at the corners of the space, level tilt; chosen greedy A-optimal over the grid x, y ∈ {−30, 0, 30} mm, z ∈ {−25, 0, 40} mm, yaw ∈ {−20, 0, 20}°, home-relative), place the ball at the centre, Balance for 2.2 s.
 2. `level.equilibrium`: the mean setpoint over [1.0, 2.0] s after the release, accepted only if the filter's ball speed rms < 40 mm/s and its position within 15 mm of its mean; sd = √(block scatter² + 0.03°²) — 0.03° is the rolling-friction dead band **[assumed]** (sim: 2e-5 m rolling length / 21 mm ≈ 0.054° as a band; the real ball is measured in §5's drop test: place the ball on a plate tilted by a known 0.05–0.2° and see when it creeps).
 3. Each hold is a row "the plate stood level at this setpoint" (`Homing.add_tilt`); `Homing.solve` (Gauss–Newton on the host's own IK/FK) gives `z` and its covariance. `Cal.zero` → `Host.cal`: the host trims by it at rest (`host/host.py _retrim`), the online level EKF adds on top.
 
-**Why several bases.** Tilt rows at one pose fix that pose's tilt only (home tilt error 0.027° but 0.7–3.8 mm and 0.2–0.65° at other poses, 4 draws). The zero error shows as a different tilt at each (x, y, z, yaw), so tilt alone pins all six offsets.
+**Why several bases.** Tilt rows at one pose fix that pose's tilt only (home tilt error 0.027° but 0.7–3.8 mm and 0.2–0.65° at other poses, 4 draws). The zero error shows as a different tilt at each (x, y, z, yaw), so tilt alone pins all six offsets, and *where* the bases are matters: the study (`ident/_study_design.py`, trace of the test poses' error covariance, mm-equivalent) gives home only 63, the first hand-picked 5 / 7 bases 2.67 / 1.87, the greedy 5 / 7 0.67 / 0.36.
 
-| Holds (golf, z sd 0.02 rad, 4 draws, 20 test poses = 4 × 5) | max pos | max rpy | rms pos | rms rpy |
+| Holds (golf, z sd 0.02 rad, 4 draws, 20 test poses = 4 × 5, ball held at each base) | max pos | max rpy | rms pos | rms rpy |
 |---|---|---|---|---|
 | none (raw) | 3.15 mm | 1.10° | 1.27 mm | 0.43° |
-| 5 bases (`FAST`, ≈ 3 s each, ~15 s of Balance) | 1.10 mm | 0.098° | 0.35 mm | 0.027° |
-| 7 bases (`BASES`, ~25 s of Balance) | 0.91 mm | 0.080° | 0.27 mm | 0.022° |
+| first 5 of `BASES` (`FAST`; 5 × 3 s ≈ 15 s of Balance) | **0.197 mm** | **0.022°** | 0.087 mm | 0.010° |
+| all 7 (`BASES`; ≈ 25 s of Balance) | **0.159 mm** | **0.023°** | 0.072 mm | 0.009° |
+| (earlier hand-picked 7 bases, for comparison) | 0.91 mm | 0.080° | 0.27 mm | 0.022° |
 
-Home's tilt after calibration is ≤ 0.015° in all of these. **Time to the stated residual: the fastest wins are the first 1 s of each hold; the whole sequence is 25–40 s including the moves between bases.** The target ≤ 0.1° residual tilt is met by the first hold alone at the point where it was measured (0.03° from 1 s) and across the workspace by five bases.
+The solve's own 1σ over the test poses (`calibrate.check`): 5 holds 0.31–0.44 mm / 0.074–0.10° rpy / 0.033–0.040° tilt, 7 holds 0.23–0.32 mm / 0.060–0.084° / 0.026–0.032° (4 draws): the actual misses above sit well inside it. **Time to the stated residual: the whole sequence is 25–40 s including the moves between bases (the first hold alone fixes only its own pose).** The target ≤ 0.1° residual tilt is met by five bases with a factor of 4 to spare (0.022° max rpy).
 
 **Camera pose rows (optional, to take the mm out).** A marker pattern on the plate (`ident/marker.py`; on the real machine a printed pattern, **[open]** layout) lets the camera give the plate's whole pose in *its* frame (`pose_from_pixels`) = the frame the ball is seen in. `camera.pose_rows` adds 6-row observations; combined with the ball's tilt rows the translation/yaw part of `z` that tilt cannot see is measured directly. Result in the sim (3 seeds, z sd 0.02 rad, 7 bases + marker poses at the holds' setpoints, 0.3 px noise): pos **0.019–0.028 mm, rpy 0.012–0.015°** residual over the test poses, against up to 1.0 mm / 0.19° from tilt rows alone. The ball's tilt rows are then redundant and only guard against a mis-set marker model. **Caveat:** this assumes the camera extrinsics (its pose against the plate frame) are exact; the real camera is placed with a few tenths of a degree/mm of error, which the rows would absorb into `z`. Use marker rows only after the camera's pose has been fixed against the tilt rows (they must agree to 0.1° / 1 mm); a disagreement is the camera calibration error, reported as such, not folded into the trim.
 
@@ -89,7 +90,16 @@ Sim parameter it sets: `SimMachine.zero` (hidden truth) ← none; on the real ma
 
 ## 3. Servo response per joint: td, kp, kv, ceilings, J0
 
-TODO-SERVO
+| | |
+|---|---|
+| Measured | per leg: the delay td (host tick → the shaft starts: the F5's, the firmware's and the bus's); shared: kp, kv_eff = kv·J0/(J0 + Jr), the accelerating and braking torque ceilings' scales on the nominal 24 V tables (`balance/servo.py`); J0 from the accelerating ceiling |
+| How | `ident/servo.py`: stream `excite` from home for 19 s with the host (`Recorder` log, trim = `Cal`): 0–7 s a 10-line multisine 2–79 Hz (heave ≤ 3 mm, roll ≤ 1.5°; the lines above 50 Hz alias past the 100 Hz reads on purpose, the model sees them), 7–14 s heave 8 mm and roll 3° squares at 0.307 / 0.431 s periods (incommensurate with the reads: each edge is seen at a new phase; they drive the drive to its speed and torque ceilings), 14–19 s small squares (0.5 mm, 0.08°) that ring at the loop's own frequency. `fit`: `ident/cascade.py` (a numba copy of the F5 cascade on the sent targets) least-squares onto all six legs' reads at once, shared `[kp, kv, c_acc, c_brk]`, per-leg `[td, γ]` (gravity/friction). Fit ~10–30 s on the lane |
+| J0 | `Fit.j0 = J0_nom / c_acc − Jr`, with Jr the load inertia the ceilings meet: `servo.effective` = the Rayleigh quotient of the host's load matrix (M less the armature through η·N²) over the crank steps the stream sent (the diagonal is wrong: six legs move together and share the plate; it gave J0 0.67× when truth was 1.0×, the quotient 1.03×). J0 and Kt are not separable without a current read: J0 here is "the rotor inertia under the bench's torque curve", the quantity the sim takes (`j0`) |
+| Safety | **dry runs first**: `excite(t, scale)` with scale 0.25 then 0.5 (they do not reach the ceilings: delay and gains only), check the log's peak motor speed ≤ 1500 RPM and no 0x9D/0x3E flag before the next; only then scale 1. The full stream's heave 8 mm / roll 3° squares are the most violent move the host makes at home; hand on the supply, plate level (§2 first), 0x9D at 129° motor |
+| Sets | `Plant(servo={kp, kv, td…})`, `j0` (`balance/whatif.py set_j0`), the ceiling tables' scales (`balance/servo.py`), per leg td |
+| Accept (sim, hidden truth, 4 cases: nominal, J0 ×1.6, ×0.7, and kp ×0.85 / td +0.7 ms / J0 ×1.3) | **J0 within 8 % of nominal** (measured misses 0.003–0.054: nominal 1.028, ×1.6 → 1.619, ×0.7 → 0.747, mix 1.3 → 1.354), **td leg mean within 0.25 ms** (misses ≤ 0.19 ms; the legs differ by ±0.1 ms because each drive's tick phase differs: physical, kept per leg), rms residual 0.026–0.044 rad of motor (0.09–0.15° of crank) (`tests/test_ident_servo.py`) |
+| **Limits** | **kp reads 9–14 % low** (389 vs 451 nominal; the cascade copy leaves out a little of the real loop) and **kv_eff is not identified**: ±16 % when the response is well damped (304 vs 271 true, 241 vs 217, 279 vs 240, 344 vs 350) but off by a factor 3–4 when the loop rings hard (J0 ×1.6: 887 vs 306; kp ×1.25: 1233 vs 271) with a reported sd of 11–80 that does not warn of it. **Use the fitted (kp, kv, c_acc, c_brk, td) as one set that reproduces the response (residual above), never kp or kv alone,** and take the sim's validation (§6: crank tracking metrics) as the real acceptance. Per-parameter sd in the randomization table (§7) are the ranges to use, not the fit's own sd |
+| Real machine | the same log carries three things the sim assumes without data, **not extracted yet**: back-drive friction (the per-leg gravity/friction term γ; the sim has 0), the belt's compliance (the small squares' ring frequency) and the supply's sag at peak torque (c_acc/c_brk) |
 
 ## 4. Camera: latency, noise, intrinsics
 
@@ -120,7 +130,28 @@ Same fit that made `returning/law.json` (`returning/fit.py`), fed camera arcs in
 
 ## 7. Randomization spec for RL: the uncertainty left after calibration
 
-TODO-RANDOM
+What RL may assume it does not know after steps 1–6, per parameter: the **1σ left after calibration** is the range to randomize over (sample N(0, σ) truncated at 2σ; for a bias-like parameter the sim sets the identified value as the centre). "Measured" rows come from the runs above (sim, hidden truth); **[assumed]** rows are not measured by anything built: they keep a wide prior until the procedure named is done on the machine, then narrow to what it gives.
+
+| Parameter (sim name) | Centre | 1σ after calibration | Source of the σ | Matters to (Catch sensitivity sweep: `world` knobs `zero`, `z`, `j0`, `t_ms`, `cam_mm/deg`, `lat`, `de`) |
+|---|---|---|---|---|
+| Encoder zero error z, 6 cranks (`SimMachine.zero`) | `Cal.zero` | per crank **0.2–0.3°** from `Cal.cov` (5 holds 0.25–0.34°, 7 holds 0.20–0.23°): plate pose then 0.23–0.44 mm / 0.06–0.10° (model), measured misses are smaller (**0.07 mm rms / 0.009° rms; max 0.16 mm / 0.023°**, 7 holds): sample from `Cal.cov` and the pose error is ~3× conservative | §2 | `zero`, `z`, level: the largest single loss (Catch 65 → 95 %) |
+| Home tilt after calibration | 0 | ≤ 0.015° (measured, golf, 4 draws) | §2 | Balance, Catch |
+| Dead band of the rolling friction (`level.FLOOR`) | 0.03° **[assumed]** | ±0.03° until §5's tilt ladder | §2, §5 | the level's floor |
+| Camera latency (`CameraSpec.latency`) | fitted | sim **0.03 ms**; real ±0.5 ms (3 repeats) | §4 | `t_ms`, `lat` |
+| Camera noise (`noise_px`, `noise_d_px`) | fitted | ±10 % | §4 | `cam_mm`, Balance's filter |
+| Camera extrinsics / intrinsics (`rig.json camera`) | fitted | 0.3 px residual rms **[not built]**: until then ±1 mm / ±0.5° | §4 | `cam_mm`, `cam_deg` |
+| Drive delay td, per leg (`servo.td`) | fitted per leg | **0.25 ms** on the mean; legs ±0.1 ms about it (tick phase, physical) | §3 | tracking, Return timing |
+| kp, kv (`servo.kp`, `servo.kv`) | fitted set | **±15 % (kp), ±30 % (kv)**; sample as one set with c_acc, c_brk | §3 | tracking, ringing |
+| Rotor inertia J0 (`j0`) | `Fit.j0` | **±8 %** (measured max miss 5 %, test bound 8 %) | §3 | `j0` (Catch swept ×0.5, ×2) |
+| Torque ceilings c_acc, c_brk | fitted | ±8 % (they carry J0's error) | §3 | saturation |
+| Ball restitution e(v_n) (`balance/ball.py`) | `law.json` | ±3 % at every v_n (synthetic: 12 mm/s arc noise, 72 throws) | §5 | Return, Catch bounce |
+| Ball slip fraction λ (`law.json`) | fitted | ±0.15 | §5 | Return |
+| Ball friction μ | prior of `law.json` | **not narrowed**: contacts stick, μ is unidentifiable in the strike regime (`slid` 1/120) | §5 | Return's spin |
+| Plate mass / inertia **[assumed]** | CAD | ±10 % until weighed; weigh the moving plate + camera + cover once (kitchen scale, ±1 g → ±0.2 %) | before §3 | J0-like torque scale, Jr |
+| Back-drive friction per crank **[assumed]** | 0 (sim) | 0–0.15 N·m (0.146 N·m is gravity at home) until the power-off test (§1.1 measure (i)); the answer also sets whether homing option A holds | §1.1, §3 | safety, the landing |
+| Belt compliance, gear efficiency **[assumed]** | CAD / 0.9 | wide until §3's log is mined for them | §3 | bandwidth, torque |
+
+**Rules for the RL range.** (1) Draw z from `Cal.cov` rather than a scalar: it is correlated (a few combinations of the six cranks are what the holds cannot see). (2) Everything marked fitted is a *set* from one log (§3): draw the set's scale factor, not each member independently. (3) Narrow a row only by a measurement in this file; a tolerance set by a mode (the Catch/Return/Balance requirement lists, not yet received) overrides the 2σ range if it is tighter, and then the procedure above is what has to deliver it: the margin between the two is the number to look at.
 
 ## 8. Open items for the user
 
