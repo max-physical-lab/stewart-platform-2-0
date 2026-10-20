@@ -63,7 +63,7 @@ from OCP.TopoDS import TopoDS
 
 from .nbcover import nearest
 from .nbpieces import pieces
-from .tessellation import CHORD, COLLIDE, SLACK_MAX, collision_stamp, content_key
+from .tessellation import CERT, COLLIDE, SLACK_MAX, collision_stamp, content_key
 
 ANGLE = 0.35  # rad: the mesher's angular deflection (twin/glb.py's)
 FINE, FINE_ANGLE = 0.002, 0.1  # mm, rad: the tessellation whose nodes sample the true surface
@@ -207,12 +207,12 @@ def collision_mesh(solid, tol: float = COLLIDE) -> tuple:
 
 
 def certificate(solid, fine, dev: float) -> tuple:
-    """The part's certificate mesh (V, F at CHORD: the probe's fast hulls and trees, space/drift.py) and
+    """The part's certificate mesh (V, F at CERT: the probe's fast hulls and trees, space/drift.py) and
     eps: how far any point of the collision mesh lies from it — dev (how far the collision mesh lies from
     the true surface: its largest slack, which is at least each curved face's recorded chord deviation)
     plus the certificate's own slack, measured as the collision mesh's is (face_slack against the FINE
     tessellation; a face the coarse mesh leaves bare, its true points against the whole part)."""
-    coarse = meshed(solid, CHORD, ANGLE)
+    coarse = meshed(solid, CERT, ANGLE)
     V, F, S, _ = face_slack(coarse, fine)
     if not len(F):
         return V, F, 0.0
