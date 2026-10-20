@@ -124,6 +124,7 @@ class Host:
         self.resynced = 0
         self.sync = ClockSync()  # the G474's clock (its reads' stamps) → the host's
         self.trim: np.ndarray | None = None  # the encoders' zero error as corrected (crank rad): reads + trim, sends − trim
+        self.cal: np.ndarray | None = None  # the calibrated zero error (ident/, crank rad): the trim at rest, under the level's
         self.level: Level | None = None  # the zero error's estimate (host/level.py; a mode builds it), kept across modes
         self.trim_dropped = 0  # ticks whose trimmed angles closed on no pose near the setpoint (sent untrimmed)
 
@@ -188,14 +189,16 @@ class Host:
         return sent
 
     def _retrim(self) -> None:
-        """The trim toward the level estimate's for a mode that opts in (`trims`), else toward 0, while the mode
+        """The trim toward the level estimate's (on top of the calibrated zero error `cal`) for a mode that opts in
+        (`trims`), else toward `cal` (0: none), while the mode
         allows a change (`may_trim()`, default yes): host/level.py RAMP."""
         lv = self.level if getattr(self.mode, "trims", False) else None
-        if self.trim is None and lv is None:
+        if self.trim is None and lv is None and self.cal is None:
             return
         may = getattr(self.mode, "may_trim", None)
         if may is None or may():
-            self.trim = ramp(self.trim, None if lv is None else lv.trim(), 1 / self.rate)
+            want = self.cal if lv is None else lv.trim() if self.cal is None else self.cal + lv.trim()
+            self.trim = ramp(self.trim, want, 1 / self.rate)
 
     def frame(self, f) -> None:
         """A camera frame reached the host (balance/sensor.py Frame); an external camera's view (balance/exttrack.py

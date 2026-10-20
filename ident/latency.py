@@ -1,0 +1,78 @@
+"""The camera's latency (exposure → the host has the frame): the delay that lines the markers' pixels up with the
+plate the encoders report.
+
+A plate moved by a multisine (`excite`) shows markers (ident/marker.py) whose pixels are a known function of its pose:
+the encoders' cranks at the frame's exposure → FK → the camera model. The frame arrives τ late, so the observed
+pixels at arrival time s match the prediction at s − τ. `estimate` scans τ, with an offset per marker and axis taken
+out (the encoder zero error and the camera's mounting tilt only shift the pixels); the minimum is refined by a
+parabola through its neighbours. Needs only a Run (ident/log.py) and the rig: the same on the real machine.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from balance.kin import CrankIK, pose_rotation
+
+GRID = 2e-3  # s: the scan's step, then parabolic
+FINE = 1 / 400  # s: the encoder track's grid
+
+
+def excite(t: float) -> np.ndarray:
+    """A pose (mm, deg) about home at s after the start: three incommensurate sines, faded in over 1 s (no jump)."""
+    f = min(max(t, 0.0), 1.0)
+    f = f * f * (3 - 2 * f)
+    return f * np.array([0.0, 0.0, 30.0, 6 * np.sin(2 * np.pi * 2.3 * t), 5 * np.sin(2 * np.pi * 1.7 * t + 0.7),
+                         4 * np.sin(2 * np.pi * 1.1 * t + 1.9)]) + np.array([0.0, 0.0, 0.0, 0, 0, 0])
+
+
+def track(run, ik: CrankIK, trim=None) -> tuple[np.ndarray, np.ndarray]:
+    """(t, pose mm/deg) on a FINE grid: each leg's reads interpolated linearly, then FK (the host's own)."""
+    legs = [run.reads(i) for i in range(6)]
+    t0, t1 = max(t[0] for t, _ in legs), min(t[-1] for t, _ in legs)
+    grid = np.arange(t0, t1, FINE)
+    q = np.column_stack([np.interp(grid, t, v) for t, v in legs]) + (0.0 if trim is None else trim)
+    poses, guess = [], run.setpoint[len(run.setpoint) // 2]
+    for row in q:
+        guess = ik.forward(row, guess)
+        poses.append(guess)
+    return grid, np.array(poses)
+
+
+def predict(poses: np.ndarray, cam, local: np.ndarray) -> np.ndarray:
+    """(G, k, 2) pixels of the markers `local` (plate frame, k × 3 mm) for each pose."""
+    out = np.empty((len(poses), len(local), 2))
+    for g, p in enumerate(poses):
+        R = pose_rotation(*p[3:])
+        for m, q in enumerate(local):
+            out[g, m] = cam.project(cam.center + p[:3] + R @ q, R)
+    return out
+
+
+def estimate(run, ik: CrankIK, cam, local: np.ndarray, span=(0.0, 0.1), skip: float = 1.0) -> dict:
+    """τ (s) and its 1σ from the markers' frames after `skip` s of the track; `local`: the markers (k × 3 mm)."""
+    grid, poses = track(run, ik)
+    pred = predict(poses, cam, local)
+    keep = [(t, px) for t, px in zip(run.frame_t, run.frame_px) if px is not None and t > grid[0] + skip + span[1] and t < grid[-1]]
+    ts, obs = np.array([t for t, _ in keep]), np.array([px for _, px in keep])  # (F,), (F, k, 2)
+
+    def cost(tau: float) -> float:
+        s = ts - tau
+        p = np.stack([np.stack([np.interp(s, grid, pred[:, m, a]) for a in range(2)], 1) for m in range(len(local))], 1)
+        r = obs - p
+        return float(((r - r.mean(0)) ** 2).sum())
+
+    taus = np.arange(span[0], span[1] + GRID / 2, GRID)
+    c = np.array([cost(x) for x in taus])
+    i = int(np.clip(np.argmin(c), 1, len(taus) - 2))
+    fine = np.arange(taus[i - 1], taus[i + 1] + 1e-9, GRID / 8)
+    cf = np.array([cost(x) for x in fine])
+    j = int(np.clip(np.argmin(cf), 1, len(fine) - 2))
+    a, b, d = cf[j - 1], cf[j], cf[j + 1]
+    h = fine[1] - fine[0]
+    tau = fine[j] + h * 0.5 * (a - d) / (a - 2 * b + d)
+    curv = (a - 2 * b + d) / h ** 2  # d²cost/dτ²
+    n = obs.size
+    sigma2 = b / max(n - len(local) * 2 - 1, 1)  # residual variance, px²
+    return {"tau": float(tau), "sd": float(np.sqrt(2 * sigma2 / curv)) if curv > 0 else float("nan"), "rms_px": float(np.sqrt(sigma2)),
+            "frames": len(ts)}

@@ -64,8 +64,9 @@ def test_memory_is_still_the_capacity_whatever_room_the_cap_leaves(tmp_path):
     r.drain(dt=15)
 
 
-def test_a_live_test_gate_brings_the_cap_back_to_the_nominal_slots_and_a_gone_one_lifts_it(tmp_path):
-    """The gate's workers need the cores too: while one is live nothing is added above the nominal slots (10), the memory is the reserve; the batch goes on below."""
+def test_a_live_test_gate_keeps_the_hard_cap_and_the_batch_goes_on_in_the_reserve(tmp_path):
+    """A gate no longer brings the cap back to the nominal slots (10-20: a gate capped at SLOTS idled the box at 2 cores behind one
+    30-wide tail): the cap stays HARD, only the memory budget drops to the reserve; jobs that fit it start beside the gate."""
     b = _box(tmp_path)
     b.cpu(1)
     b.add("x", 8, 30, "a", "out", "--mem", "0.5")
@@ -76,13 +77,9 @@ def test_a_live_test_gate_brings_the_cap_back_to_the_nominal_slots_and_a_gone_on
         (tmp_path / "state" / f"gate.{sleeper.pid}").write_text("1000000\n")
         r = Run(b, env=HARD)
         r.step()
-        assert _started(b) == ["a", "c"] and _status(b)["cap"] == "10" and _status(b)["gates"] == "1", b.lines()  # c fits the 10 slots, b (8 more) does not
-        r.step(15)
-        assert _started(b) == ["a", "c"]
-        sleeper.kill()
-        sleeper.wait()
-        r.step(15)
-        assert _started(b) == ["a", "c", "b"] and _status(b)["cap"] == "24"
+        st = _status(b)
+        assert _started(b) == ["a", "b", "c"] and st["cap"] == "24" and st["gates"] == "1", b.lines()  # 18 processes under the hard cap
+        assert int(st["membudgetmb"]) < 17100, st  # the reserve, not the full lane share
         r.finish("a", "b", "c")
         r.drain(dt=15)
     finally:

@@ -27,7 +27,7 @@ from balance.exttrack import ExtTracker
 from balance.plant import ASSETS
 from catching.flight import fly
 from catching.observe import Onboard
-from host.flight import Flight, FlightSpec
+from host.flight import G_MM, Flight, FlightSpec
 
 G = 9810.0
 
@@ -96,21 +96,21 @@ def touch_sigma(f: Flight, t_hit: float) -> tuple[float, float]:
     return math.sqrt(max(P[0, 0] + P[1, 1], 0.0) / 2), 1e3 * math.sqrt(max(P[2, 2], 0.0)) / vz
 
 
-def _acc(f: Flight, v: np.ndarray) -> np.ndarray:
-    """The filter's acceleration, mm/s² (gravity and quadratic drag; Flight's own is inside host/flightkernel.py's kernels)."""
-    return np.array([0.0, 0, -G]) - f.c * math.sqrt(v.dot(v)) * v
-
-
 def predict_touch(f: Flight, z_touch: float) -> tuple[float, np.ndarray, np.ndarray] | None:
     """(t, p mm, v mm/s) where the filter's flight (its drag, no contact) next brings the ball's center down to z_touch."""
     if f.x is None:
         return None
     p, v, t = f.x[:3].copy(), f.x[3:].copy(), f.t
+    g = np.array([0.0, 0.0, -G_MM])
+
+    def acc(u):  # (the filter's drag and gravity: host/flightkernel.py _acc)
+        return g - f.c * math.sqrt(u.dot(u)) * u
+
     for _ in range(3000):
-        k1 = _acc(f, v)
-        k2 = _acc(f, v + 5e-4 * k1)
-        k3 = _acc(f, v + 5e-4 * k2)
-        k4 = _acc(f, v + 1e-3 * k3)
+        k1 = acc(v)
+        k2 = acc(v + 5e-4 * k1)
+        k3 = acc(v + 5e-4 * k2)
+        k4 = acc(v + 1e-3 * k3)
         p2 = p + 1e-3 * v + 1e-3 ** 2 / 6 * (k1 + k2 + k3)
         v2 = v + 1e-3 / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
         if p2[2] <= z_touch < p[2] or p2[2] <= z_touch and v2[2] < 0 and t > f.t:

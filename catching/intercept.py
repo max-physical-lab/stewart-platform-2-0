@@ -32,19 +32,6 @@ ALONG = 0.01  # s between the slide's points a band must cover
 HELD_UP = 20.0  # mm above the plate at least: a ball sitting on it (still, too) is Catch's to hand off
 
 
-class HandBlend:
-    """Balance's first pose blended in at the hand-off (host/catch.py BLEND), not a step: mixed in before Catch."""
-
-    def _hand_off(self, t: float, host, est: dict) -> None:
-        super()._hand_off(t, host, est)  # pyright: ignore[reportAttributeAccessIssue]  # (a mixin: Catch's)
-        self.blend = (t, host.setpoint.copy())
-
-
-class BlendCatch(HandBlend, Catch):
-    """Today's Catch with Balance's first pose blended in at the hand-off (catching/variants.py today_blend): module
-    level, so catching/offtick.py's worker can import it."""
-
-
 @contextmanager
 def heave_in(zb):
     """Catch's planners (catching/oracle.py, plan.py) plan their heave within zb meanwhile (None: as they are).
@@ -65,7 +52,7 @@ def heave_in(zb):
 _SWAP = [False]
 
 
-class InterceptCatch(HandBlend, Catch):
+class InterceptCatch(Catch):
     """Catch with the sideways slide under the ball (module doc)."""
 
     def __init__(self, *a, **k):
@@ -219,9 +206,11 @@ class InterceptCatch(HandBlend, Catch):
     def _hand_off(self, t: float, host, est: dict) -> None:
         """The glide home from where the plate is: sideways and up at once, over the longest of the two at
         Catch's glide speed and the sideways quintic's bounds on its feedforward tilt (5.77·d/T² ≤ A_GLIDE,
-        60·d/T³ ≤ J_GLIDE: a 6 mm glide in 76 ms swung it ±10° at 2000°/s)."""
+        60·d/T³ ≤ J_GLIDE: a 6 mm glide in 76 ms swung it ±10° at 2000°/s). Balance's first pose is blended in
+        (host/catch.py BLEND), not a step."""
         x, y = self._xy(t)
-        super()._hand_off(t, host, est)  # (HandBlend's: Balance blended in)
+        super()._hand_off(t, host, est)
+        self.blend = (t, host.setpoint.copy())
         assert self.glide is not None
         z, home = self.glide.segs[0].c[0], self.base
         side = math.hypot(home[0] - x, home[1] - y)

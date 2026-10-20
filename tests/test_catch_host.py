@@ -48,8 +48,9 @@ def test_a_replan_is_fast_and_within_every_limit(ball, h):
 
 
 def test_a_low_drop_is_docked_with_no_impact():
+    """A 3 mm drop (at A_PLAN = A_TRACK/2 a dock is reached from rest up to ~4 mm; a 10 mm one is touched first)."""
     b, z0 = BALLS["golf"], wait_z()
-    t, zb, vb = plan.flight(z0 + 10.0, 0.0, b, 0.0)
+    t, zb, vb = plan.flight(z0 + 3.0, 0.0, b, 0.0)
     path = Path(z0, 0.0)
     events: list = []
     plan.replan(path, t, zb, vb, b, events)
@@ -63,7 +64,7 @@ def test_a_hold_is_planned_from_a_cut_at_rest():
     """A cut's end state is its polynomial's (~1e-13 at rest): still rest enough to hold from, never a
     start before the cut (catching/oracle.py starts, STILL)."""
     from catching.oracle import path_until, starts, try_hold as oracle_hold
-    rise = Path(37.2, 0.0).to(0.5, (wait_z(), 0, 0))
+    rise = Path(37.2, 0.0).to(0.5, (85.0, 0, 0))  # (a rise whose end keeps its roundoff: to 25 it is exactly 0)
     cut = path_until(rise, 0.8)
     assert cut.state[1] != 0.0 and all(p0.t >= cut.t for p0 in starts(cut, 2.0, rise))
     t, zb, vb = plan.flight(wait_z() + 200.0, 0.0, BALLS["golf"], 0.8)

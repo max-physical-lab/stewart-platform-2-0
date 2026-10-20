@@ -13,6 +13,7 @@ import io
 import multiprocessing as mp
 import os
 import pickle
+import threading
 import time
 import traceback
 from collections import deque
@@ -22,6 +23,7 @@ from host.flightkernel import PlanSurface
 from .traj import Seg
 
 _WORKER: dict = {}  # pid -> (process, connection): one per process, its kernels and tables loaded once
+_LOCK = threading.Lock()  # one start at a time (prestart's thread and the first call)
 TIMEOUT = 10.0  # s: no answer in this long (proc and model wait for one) is a stuck worker (a plan takes ≤ ~0.1 s)
 START = 120.0  # s: its start (numba's cache, the assets' tables; a cold cache compiles)
 
@@ -117,9 +119,10 @@ def promoted(state: dict) -> dict:
     return out
 
 
-def _job(wire: Wire, Catch, cls, blob, kind, args, early, reset):
-    if reset:
+def _job(wire: Wire, Catch, fresh, cls, blob, kind, args, early, reset):
+    if reset:  # (a re-arm, a hand-off, a new Catch: the assets read anew if a rebuild changed them, as Catch() does)
         wire.reset()
+        fresh()
     state = wire.loads(blob)
     c = object.__new__(cls)
     c.__dict__.update(state)
@@ -155,7 +158,7 @@ def _serve(conn) -> None:
     conn.send("ready")
     while (msg := conn.recv()) is not None:
         try:
-            conn.send(_job(wire, Catch, *msg))
+            conn.send(_job(wire, Catch, fresh, *msg))
         except Exception:  # noqa: BLE001 — the host thread raises it (catching/offtick.py reply)
             wire.reset()  # (its keys may be half registered: the host resets on its next call too)
             conn.send(("error", traceback.format_exc()))
@@ -183,6 +186,16 @@ def worker():
     """This process's worker (per pid: a forked child starts its own), started on first use and again if it died;
     stopped and joined at exit. The caller compares the connection it holds with this one: a new worker has no
     segments (offwire.Wire), so the next call resets."""
+    with _LOCK:
+        return _worker()
+
+
+def prestart() -> None:
+    """The worker started on a thread now, so the first Catch does not wait for it (the live server: host/server.py)."""
+    threading.Thread(target=worker, name="planner-worker-start", daemon=True).start()
+
+
+def _worker():
     pid = os.getpid()
     w = _WORKER.get(pid)
     if w is not None and w[0].is_alive():

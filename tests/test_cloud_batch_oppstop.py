@@ -1,7 +1,10 @@
-"""Which opportunistic job the batch stops, and when (tools/cloud-batch-opp.sh opp_guard). Live evidence (batch 104233Z): one test gate was live for a few minutes and the rule "a gate is live:
-stop the newest opportunistic job" fired every tick until ALL of them were gone (cs4, cs3, cs2 at 1044/1092/1150 s, cs5 to the low-water stop): ~12 vCPU-hours thrown away for a gate the box
-had memory for. Now a gate stops one only while the measured available memory is below what it still has to take plus the reserve, at most one per 60 s, and the victim is the job with the
-LEAST SUNK work (elapsed x n), never one within 10 % of its estimate from done. 8 vCPU / 20 GB box (lane share 17.1 GB, reserve 2.6 GB), 18 GB available; the fake clock moves 15 s a tick.
+"""Which opportunistic job the batch stops, and when (tools/cloud-batch-opp.sh opp_guard). The only stop of ours is the low-water mark: measured available memory under
+SP2_BATCH_OPP_LOW_PCT (6) % of the RAM. Live evidence 2026-10-20: a stop for a test gate (first one per tick, then one per 60 s while the available memory was under the gate's projected need
+plus the reserve) threw away ~12 vCPU-hours in batch 104233Z and then 4 jobs in 20 minutes (220-609 s x 8 processes each), every time on a projection ("box has 11290 MB available for the
+15580 MB it needs (with the reserve)") while nothing was short and the load averaged 24 of 32 cores. A stop on a projection loses the work for certain; not stopping loses it only if memory
+really runs short, and then this stop or the kernel's OOM order removes the same job anyway. So a gate stops nothing; admission still counts it (test_cloud_batch_opp.py).
+The victim is the job with the LEAST SUNK work (elapsed x n), never one within 10 % of its estimate from done; at most one stop per SP2_BATCH_OPP_STOP_S (30) s, on a reading taken after the last
+stop. 8 vCPU / 20 GB box (lane share 17.1 GB, reserve 2.6 GB, low water 1.2 GB), 18 GB available while the jobs start; the fake clock moves 15 s a tick.
 H holds the charge (guaranteed); W is the starved head (n=5, runs alone); the others start opportunistically one gap (20 s) apart: C at t=30, D at 60, E at 90 (longest estimate first)."""
 
 import json
@@ -11,6 +14,7 @@ from batch_driver import T0, Batch, Run, _dead
 from test_cloud_batch_opp import _meta
 
 GB = 1024
+LOW = 0.8  # GB available: under 6 % of the 20 GB box (1.2 GB)
 
 
 def _box(tmp_path, jobs, avail=18.0):
@@ -54,136 +58,96 @@ def _finish_all(b, r, names):
     return r.drain(dt=15)
 
 
-def test_a_gate_the_box_has_memory_for_stops_nothing(tmp_path):
+def test_a_live_gate_whose_need_exceeds_the_available_memory_stops_nothing_above_the_low_water_mark(tmp_path):
     names = ("h", "w", "c", "d", "e")
-    b, r = _box(tmp_path, [(2, 20, "c", "3"), (2, 15, "d", "3"), (1, 2, "e", "3")])
+    b, r = _box(tmp_path, [(2, 20, "c", "3"), (2, 15, "d", "3"), (1, 14, "e", "3")])
     gate = None
     try:
         _until(r, 90)
         assert _alive(r, "c", "d", "e")
-        gate = _gate(b, r, 8 * GB)  # 8 GB + 2.6 GB reserve = 10.6 < 18 GB available
+        gate = _gate(b, r, 17 * GB)  # 17 GB + 2.6 GB reserve = 19.6 GB > the 18 GB available (the old rule stopped one here)
         for _ in range(8):  # two minutes of gate
             r.step(15)
         assert _alive(r, "c", "d", "e")
+        b.mem_avail(2.0)  # 17 GB short by a wide margin, but 2 GB is still above the 1.2 GB low-water mark
+        for _ in range(8):
+            r.step(15)
+        assert _alive(r, "c", "d", "e")
         gate.kill()
         gate.wait()
         out = _finish_all(b, r, names)
-        assert "stopping" not in out and _meta(b)["opp_stops"] == "0" and _meta(b)["opp_kills"] == "0", out
+        m = _meta(b)
+        assert "stopping" not in out and m["opp_stops"] == "0" and m["opp_kills"] == "0" and m["opp_lost_s"] == "0", out
     finally:
         if gate:
             gate.kill()
 
 
-def test_a_gate_short_of_memory_stops_exactly_one_the_least_sunk_and_spares_the_near_done_one(tmp_path):
+def test_the_low_water_mark_stops_exactly_one_the_least_sunk_and_spares_the_near_done_one(tmp_path):
     names = ("h", "w", "c", "d", "e")
     b, r = _box(tmp_path, [(2, 20, "c", "3"), (2, 15, "d", "3"), (1, 2, "e", "3")])
-    gate = None
-    try:
-        _until(r, 198)  # C has run 168 s (x2 = 336), D 138 (x2 = 276), E 108 of its 120 s (x1 = 108: the least sunk, but at 90 % of its estimate)
-        assert _alive(r, "c", "d", "e")
-        gate = _gate(b, r, 17 * GB)  # 17 GB + 2.6 GB reserve = 19.6 > 18 GB available
+    _until(r, 198)  # C has run 168 s (x2 = 336), D 138 (x2 = 276), E 108 of its 120 s (x1 = 108: the least sunk, but at 90 % of its estimate)
+    assert _alive(r, "c", "d", "e")
+    b.mem_avail(LOW)
+    r.step(15)
+    _stopped(r, "d")
+    assert _alive(r, "c", "e")  # D, not E (near done) and not C (more sunk)
+    b.mem_avail(19.8)  # D's memory is back
+    for _ in range(6):
         r.step(15)
-        _stopped(r, "d")
-        assert _alive(r, "c", "e")  # D, not E (near done) and not C (more sunk)
-        b.mem_avail(19.8)  # D's memory is back: the gate has room now
-        for _ in range(6):
-            r.step(15)
-        assert _alive(r, "c", "e")  # still exactly one
-        gate.kill()
-        gate.wait()
-        (b.state / "finish.d").write_text("0\n")
-        r.until(lambda: all(_dead(p) for p in r._pids("d")), "d to be gone")
-        out = _finish_all(b, r, names)
-        assert "a test gate is live" in out and "stopping j4 (opportunistic, the least sunk work: " in out and out.count("stopping") == 1, out
-        m = _meta(b)
-        assert m["opp_stops"] == "1" and m["opp_kills"] == "1" and int(m["opp_lost_gate_s"]) == int(m["opp_lost_s"]) > 0 and m["opp_lost_low_s"] == m["opp_lost_oom_s"] == "0", m
-        k = json.loads((tmp_path / "out" / "kpi.jsonl").read_text().splitlines()[-1])
-        assert k["opp_lost_gate_vcpu_h"] > 0 and k["opp_lost_low_vcpu_h"] == k["opp_lost_oom_vcpu_h"] == 0, k
-    finally:
-        if gate:
-            gate.kill()
+    assert _alive(r, "c", "e")  # still exactly one
+    (b.state / "finish.d").write_text("0\n")
+    r.until(lambda: all(_dead(p) for p in r._pids("d")), "d to be gone")
+    out = _finish_all(b, r, names)
+    assert "box memory low" in out and "stopping j4 (opportunistic, the least sunk work: " in out and out.count("stopping") == 1, out
+    m = _meta(b)
+    assert m["opp_stops"] == "1" and m["opp_kills"] == "1" and int(m["opp_lost_low_s"]) == int(m["opp_lost_s"]) > 0 and m["opp_lost_oom_s"] == "0", m
+    k = json.loads((tmp_path / "out" / "kpi.jsonl").read_text().splitlines()[-1])
+    assert k["opp_lost_low_vcpu_h"] > 0 and k["opp_lost_oom_vcpu_h"] == 0 and "opp_lost_gate_vcpu_h" not in k, k
 
 
 def test_the_victim_is_the_least_sunk_work_not_the_newest_start(tmp_path):
     names = ("h", "w", "c", "d")
     b, r = _box(tmp_path, [(2, 20, "c", "3"), (4, 15, "d", "2")])  # D is newer, but 4 wide: C (older, 2 wide) has sunk less
-    gate = None
-    try:
-        _until(r, 90)
-        assert _alive(r, "c", "d")
-        gate = _gate(b, r, 17 * GB)
-        r.step(15)
-        _stopped(r, "c")
-        assert _alive(r, "d")
-        gate.kill()
-        gate.wait()
-        (b.state / "finish.c").write_text("0\n")
-        out = _finish_all(b, r, names)
-        assert "stopping j3 (opportunistic, the least sunk work: " in out, out
-    finally:
-        if gate:
-            gate.kill()
+    _until(r, 90)
+    assert _alive(r, "c", "d")
+    b.mem_avail(LOW)
+    r.step(15)
+    _stopped(r, "c")
+    assert _alive(r, "d")
+    (b.state / "finish.c").write_text("0\n")
+    out = _finish_all(b, r, names)
+    assert "stopping j3 (opportunistic, the least sunk work: " in out, out
 
 
-def test_a_gate_that_stays_short_stops_at_most_one_job_a_minute(tmp_path):
+def test_a_box_that_stays_low_stops_at_most_one_job_per_stop_interval_with_a_fresh_reading(tmp_path):
     names = ("h", "w", "c", "d", "e")
     b, r = _box(tmp_path, [(2, 20, "c", "3"), (2, 15, "d", "3"), (1, 14, "e", "3")])  # (E has 14 minutes to go: nothing is spared)
-    gate = None
-    try:
-        _until(r, 90)
-        gate = _gate(b, r, 17 * GB)  # the reading stays at 18 GB: the gate stays short
-        r.step(15)
-        _stopped(r, "e")  # the least sunk
-        for _ in range(3):  # 45 s on: no second stop
-            r.step(15)
-        assert _alive(r, "c", "d")
-        r.step(15)  # 60 s after the first
-        _stopped(r, "d")
-        assert _alive(r, "c")
-        gate.kill()
-        gate.wait()
-        for n in ("d", "e"):
-            (b.state / f"finish.{n}").write_text("0\n")
-        out = _finish_all(b, r, names)
-        assert out.count("stopping") == 2 and _meta(b)["opp_stops"] == "2", out
-    finally:
-        if gate:
-            gate.kill()
+    _until(r, 90)
+    b.mem_avail(LOW)  # the reading stays low: the box stays short
+    r.step(15)
+    _stopped(r, "e")  # the least sunk
+    r.step(15)  # 15 s on: no second stop
+    assert _alive(r, "c", "d")
+    r.step(15)  # 30 s after the first (SP2_BATCH_OPP_STOP_S), a reading taken since
+    _stopped(r, "d")
+    assert _alive(r, "c")
+    for n in ("d", "e"):
+        (b.state / f"finish.{n}").write_text("0\n")
+    b.mem_avail(18.0)
+    out = _finish_all(b, r, names)
+    assert out.count("stopping") == 2 and _meta(b)["opp_stops"] == "2", out
 
 
 def test_every_candidate_near_done_means_no_stop(tmp_path):
     names = ("h", "w", "c")
     b, r = _box(tmp_path, [(2, 2, "c", "3")])  # C's estimate is 120 s
-    gate = None
-    try:
-        _until(r, 150)  # C started at t = 30: 120 s run, past 90 % of its estimate
-        assert _alive(r, "c")
-        gate = _gate(b, r, 17 * GB)
-        for _ in range(3):
-            r.step(15)
-        assert _alive(r, "c")
-        gate.kill()
-        gate.wait()
-        out = _finish_all(b, r, names)
-        assert "stopping" not in out and _meta(b)["opp_stops"] == "0", out
-    finally:
-        if gate:
-            gate.kill()
-
-
-def test_a_gate_marker_without_a_memory_figure_is_taken_to_need_the_gates_share(tmp_path):
-    """An old-format marker (only the start epoch): the share the budget leaves the gates (the lane share less the 0.8 kept for the batch = 3.4 GB) plus the reserve, 6 GB: 18 GB available is plenty."""
-    b, r = _box(tmp_path, [(2, 20, "c", "3")])
-    gate = subprocess.Popen(["sleep", "600"])
-    try:
-        _until(r, 60)
-        (b.tmp / "state" / f"gate.{gate.pid}").write_text(f"{r.t}\n")
-        for _ in range(4):
-            r.step(15)
-        assert _alive(r, "c")
-        gate.kill()
-        gate.wait()
-        out = _finish_all(b, r, ("h", "w", "c"))
-        assert "stopping" not in out, out
-    finally:
-        gate.kill()
+    _until(r, 150)  # C started at t = 30: 120 s run, past 90 % of its estimate
+    assert _alive(r, "c")
+    b.mem_avail(LOW)
+    for _ in range(3):
+        r.step(15)
+    assert _alive(r, "c")
+    b.mem_avail(18.0)
+    out = _finish_all(b, r, names)
+    assert "stopping" not in out and _meta(b)["opp_stops"] == "0", out

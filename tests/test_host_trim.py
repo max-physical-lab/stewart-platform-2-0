@@ -95,7 +95,7 @@ def test_the_learner_feeds_the_first_contact_with_its_own_plan_and_trim(rig_json
     seen = []
     lv = SimpleNamespace(observe=lambda m, pose, u, law, ball, trim: seen.append((pose, law, trim)), new_throw=lambda: None)
     s = Stub(lv, (Path(1.0), Path(2.0), Path(5.0)))
-    host = SimpleNamespace(trim=np.full(6, 0.01), level=lv)
+    host = SimpleNamespace(trim=np.full(6, 0.01), cal=None, level=lv)
     f = SimpleNamespace(t=0.5, px=np.zeros(2), d_px=10.0)
     s.flight.bounces = 1  # contact 1 of the flight
     s._learn(f, np.eye(3), False, host)
@@ -106,3 +106,20 @@ def test_the_learner_feeds_the_first_contact_with_its_own_plan_and_trim(rig_json
     assert len(seen) == 1
     pose, law, trim = seen[0]
     assert pose == pytest.approx(_pose(0.0, 1.0, 2.0, 5.0)) and law == "before" and trim == pytest.approx(np.full(6, 0.01))
+
+
+def test_a_calibrated_zero_error_is_the_trim_at_rest_and_the_levels_sits_on_it(rig_json):
+    """Host.cal (ident/): the trim the host keeps whatever the mode; the level estimate adds to it."""
+    h = Host(rig_json)
+    h.cal = np.full(6, 0.01)
+    run(h, 3, Hold(np.zeros(6)))  # a mode that does not opt in: toward cal, not toward 0
+    assert h.trim is not None and h.trim.max() > 0
+    run(h, 2000, Hold(np.zeros(6)))
+    assert h.trim == pytest.approx(h.cal)
+    h.level = Level(h.ik)
+    h.level.mean = np.array([0.5, 0.0])
+    run(h, 2000, Trims())
+    assert h.trim == pytest.approx(h.cal + h.level.trim())
+    h.cal = None
+    run(h, 4000, Hold(np.zeros(6)))
+    assert h.trim is None
