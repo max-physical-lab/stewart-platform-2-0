@@ -11,6 +11,8 @@
 import { el } from '../ui.js';
 import { cover, detents, dragged, settle } from './sheet.js';
 
+// the phone breakpoints: 640 px wide (look/topbar.css, components.css) and 520 px tall, on its side; the same numbers
+// as the tokens' breakpoints (look/tokens.css) when those are on main; keep the three in step
 export const PHONE = '(max-width: 640px), (max-height: 520px)'; // portrait, or a phone on its side
 
 // which windows (win-<id>) each half of the sheet holds, in the order shown
@@ -34,6 +36,7 @@ export function phoneShell({ desk, bar, onCover }) {
   more.addEventListener('click', () => open(!bar.classList.contains('open')));
   document.addEventListener('pointerdown', (e) => { if (!bar.contains(e.target) && !(/** @type {Element} */ (e.target)).closest?.('.showpop')) open(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
+  bar.addEventListener('click', (e) => { if (/** @type {Element} */ (e.target).closest?.('.tool')) open(false); }); // a tool picked: the menu shuts
 
   // ---- Control | Monitor: which windows the sheet holds ----
   const halves = new Map(Object.keys(GROUPS).map((k) => [k, el('button', { class: 'seg-b', role: 'tab' }, k)]));

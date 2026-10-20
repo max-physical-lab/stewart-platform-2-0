@@ -10,6 +10,7 @@
 // ring are web/shared/ball.js's (the page draws them in every mode).
 import { makeAim } from './aim.js';
 import { makeBallDash } from './balldash.js';
+import { route } from '../refusals.js';
 import { pitcherCard } from './pitcher.js';
 import { catchStatus } from './status.js';
 import { dropHeight, makeTracker, onPlate } from './track.js';
@@ -94,6 +95,7 @@ export function makeCatch(app, { sim, desk, feed }) {
       trail.clear();
       sketch();
     },
-    failed: card.failed,
+    // a refusal of a sim action: the Pitcher's only when refusals.js routes it here (never a pause or a rate)
+    failed: (msg, action) => { if (route('sim', action) === 'pitch') card.failed(msg, action); },
   };
 }
