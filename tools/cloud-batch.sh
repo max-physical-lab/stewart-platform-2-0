@@ -38,8 +38,8 @@
 # charge + a 15 % reserve <= the lane share), no CPU condition except a thrash guard (loadavg under 1.5 x vCPU, SP2_BATCH_LOAD_MAX_PCT), 20 s after the last start, under the hard cap, no gate live,
 # never the starved head, never a job killed once (journal event noopp). It is outside the budget (no charged memory, no head reservation, not in the guaranteed jobs'
 # slot test; in busy), runs at oom_score_adj 1000 in a lane of its own on the box (cloud-run --opp), and when the box takes it back (exit 137, or our stop with available
-# memory under 6 % of the RAM, or a gate short of memory: SIGTERM to the least sunk one, at most one a minute) it is requeued: no failure, no retry, then only by the normal rules.
-# status has opp=; meta and the KPI: opp_starts, opp_kills, opp_stops, opp_lost_s (n x elapsed of the killed runs; by cause: opp_lost_gate_s, opp_lost_low_s, opp_lost_oom_s), and, measured, mean_load and the share of the time with jobs
+# memory under 6 % of the RAM: SIGTERM to the least sunk one, at most one per 30 s) it is requeued: no failure, no retry, then only by the normal rules.
+# status has opp=; meta and the KPI: opp_starts, opp_kills, opp_stops, opp_lost_s (n x elapsed of the killed runs; by cause: opp_lost_low_s, opp_lost_oom_s), and, measured, mean_load and the share of the time with jobs
 # queued during which the load was under the vCPUs (idle_with_work_load_pct: the number to judge by). SP2_BATCH_OPP=0 turns the tier off.
 # The queue is re-read on every tick: jobs `add`ed while the run goes are scheduled like the first ones. --follow M: once drained,
 # wait up to M minutes for new jobs before the summary/--down (default 0 = end when drained; on an empty queue, wait that long for
@@ -80,11 +80,11 @@ mkdir -p "$(dirname "$Q")"
 MEMTOOL=${SP2_BATCH_MEM:-$here/cloud_mem.py} CPUTOOL=${SP2_BATCH_CPUTOOL:-$here/cloud_cpu.py}
 CPUFILE=${SP2_CPU_LEARNED:-$top/design/out/cloud/cpu-learned.tsv}  # (what cloud_cpu.py reads: a change re-estimates the queue)
 MEMFILE=${SP2_MEM_LEARNED:-$top/design/out/cloud/mem-learned.tsv} MEMSEED=${SP2_MEM_SEED:-$here/test-gb.txt}  # (what cloud_mem.py reads: a change re-estimates the queue)
-declare -a J_id J_owner J_ref J_n J_est J_paths J_cmd J_dir J_st J_try J_blk J_osz J_oat J_prio J_mem J_ah J_add J_mb J_mk J_chg J_cf J_opp J_noopp J_stop J_save J_cause
+declare -a J_id J_owner J_ref J_n J_est J_paths J_cmd J_dir J_st J_try J_blk J_osz J_oat J_prio J_mem J_ah J_add J_mb J_mk J_chg J_cf J_opp J_noopp J_stop J_save
 memuse=0 MEMBUDGET=0 MEMFULL=0 MEMRES=0 newjobs=0 mem_sig= gate_hold=0 gates_live=0 gates_age=0 idle_work_slot_s=0 mem_blocked_s=0 gate_held_s=0
 N=0 running= order= busy=0 pend=0 interrupted=0 downed=0 keep=0 follow=0 SLOTS= stamp= bdir= summary= t_start=0 nvcpu=32 last_ok=0 up_pid= gate_since= giveup=0 box_gb=0 box_rate= retry_at=0 paused=0 lease_pid= last_lease=0 lease_name= tick_n=0
 cpu_pid= cpu_at=0 cpu_meas=-1 last_start=0 over_starts=0 over=0
-starved= victim= vic_e=0 load_c=-1 queued_s=0 lowload_s=0 HARD=0 CAP=0 slots_given=0 mem_avail_mb=-1 mem_total_mb=0 oppn=0 opp_starts=0 opp_kills=0 opp_stops=0 opp_requeues=0 opp_lost_s=0 last_stop=0 stall_kills=0 stall_saves=0 gates_need_mb=0 mem_at=0 opp_lost_gate_s=0 opp_lost_low_s=0 opp_lost_oom_s=0
+starved= victim= vic_e=0 load_c=-1 queued_s=0 lowload_s=0 HARD=0 CAP=0 slots_given=0 mem_avail_mb=-1 mem_total_mb=0 oppn=0 opp_starts=0 opp_kills=0 opp_stops=0 opp_requeues=0 opp_lost_s=0 last_stop=0 stall_kills=0 stall_saves=0 gates_need_mb=0 mem_at=0 opp_lost_low_s=0 opp_lost_oom_s=0
 
 vcpus() { cat "$CLOUD_STATE/vcpu" 2>/dev/null || echo 32; }
 
