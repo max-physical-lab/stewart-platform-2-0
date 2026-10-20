@@ -22,10 +22,10 @@ from pathlib import Path
 import numpy as np
 
 from .build import ASSETS, DEFAULT_STEP, assemble
-from .deflection import collision_arrays
-from .tessellation import collision_stamp
+from .deflection import collision_arrays, colliding
+from .tessellation import KEYED, collision_stamp
 
-SAME = ("ids", "voff", "foff", "V", "F", "S")  # what must not change; reversed may be new
+SAME = KEYED  # what must not change (the key's); reversed may be new
 
 
 def restamp(parts, path: Path) -> str:
@@ -34,6 +34,8 @@ def restamp(parts, path: Path) -> str:
     with np.load(path) as z:
         old = {k: z[k] for k in z.files}
     for k in SAME + (("reversed",) if "reversed" in old else ()):
+        if k not in old:
+            raise ValueError(f"restamp: {path.name} predates {k} (the certificates): npm run build")
         if not np.array_equal(old[k], new[k]):
             raise ValueError(f"restamp: {k} differs from {path.name}'s: the meshes changed, npm run build")
     key = str(old["key"]) if "key" in old else hashlib.sha256(path.read_bytes()).hexdigest()[:16]
@@ -48,7 +50,8 @@ def restamp(parts, path: Path) -> str:
 
 def main(argv: list[str]) -> None:
     t0 = time.time()
-    parts = assemble(Path(argv[0]) if argv else DEFAULT_STEP)[0]
+    parts, catalog = assemble(Path(argv[0]) if argv else DEFAULT_STEP)[:2]
+    parts = colliding(parts, catalog)
     key = restamp(parts, ASSETS / "collision.npz")
     print(f"{ASSETS / 'collision.npz'}: stamped again, key {key} kept, {time.time() - t0:.0f} s")
 

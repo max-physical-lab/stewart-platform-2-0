@@ -37,6 +37,7 @@ from . import nbbroad
 from .bvh import BVHs, _bvh, _has_area
 from .depth import depth
 from .kin import bearing
+from .mounted import carried
 from .pairs import classifier, decider, pair_kind
 from .platform import Placement
 from .scene import Scene
@@ -45,8 +46,10 @@ from .tritri import segments
 CLEAR = 1.5  # mm: least clearance between parts that do not touch by design (deliberate gaps are 2 mm)
 SLACK = 2 * SLACK_MAX  # mm: each collision triangle lies within SLACK_MAX of its true surface (measured against a
 # finer tessellation, the build refuses a part past it: twin/deflection.py), so a clearance on the meshes is decided at
-# margin + SLACK (check, probe): CLEAR holds between the true surfaces. Self pairs (same leg, designed
-# contact) ignore the margin: a pad there would read the mated faces as a hit.
+# margin + SLACK (check, probe): CLEAR holds between the true surfaces. A pair is decided at margin + its two
+# parts' measured slack (Collider.pslack, at most SLACK; SLACK_RULE). Self pairs (same leg, designed contact)
+# ignore the margin: a pad there would read the mated faces as a hit.
+SLACK_RULE = 2  # how a pair's slack is set (2: its parts' measured; 1: SLACK each), signed (space/limits.py slacked)
 
 ZONE = {"radial": 14.0, "axial": 55.0}  # mm: 608 bearing seat r 11.05 + margin; yoke bearings 48 mm off center
 MAX_SEGS = 400  # contact segments kept per pair (all are counted, and centered)
@@ -57,10 +60,11 @@ _TLS = threading.local()  # coal's requests and results, reused per thread (a fr
 I3, Z3 = np.eye(3), np.zeros(3)
 
 
-def on_meshes(margin: float) -> float:
-    """A clearance between the true surfaces as the meshes must keep it (SLACK read now: tests/jsfixture.py
-    js_meshes); every comparison of a mesh distance with a margin goes through this."""
-    return margin + SLACK
+def on_meshes(margin: float, slack: float | None = None) -> float:
+    """A clearance between the true surfaces as a pair's meshes must keep it (slack: the pair's, Collider.pslack,
+    as reports carry it; None: the most, SLACK, read now: tests/jsfixture.py js_meshes); every comparison of a
+    mesh distance with a margin goes through this."""
+    return margin + (SLACK if slack is None else slack)
 
 
 def _queries():
@@ -81,6 +85,8 @@ class Collider:
         rest = scene.rest or {}
         classify, place = classifier(rig), Placement(rig)
         self.placement = place
+        if getattr(scene, "render", False) and SLACK:  # (design variants: collision meshes)
+            raise ValueError("the page's meshes (render) are decided only at SLACK 0 (tests/jsfixture.py js_meshes)")
         self.parts = []
         for e in scene.catalog["parts"]:
             if e.get("collide") is False:  # enclosed by another part that is tested (gearbox internals)
@@ -95,6 +101,9 @@ class Collider:
             Rr, tr = rest.get(e["id"], (I3, Z3))
             self.parts.append({"id": e["id"], "name": e["name"], "m": classify(e["id"], e["name"]),
                                "V": mesh.V, "F": mesh.F, "bvh": bvh, "slot": place.slot[e["id"]],
+                               "cert": mesh.cert or (mesh.V, mesh.F, 0.0),  # space/drift.py's fast certificates
+                               "slack": SLACK_MAX if mesh.S is None or not len(mesh.S) else min(float(mesh.S.max()),
+                                                                                                SLACK_MAX),
                                "rest": (np.asarray(Rr, float), np.asarray(tr, float))})
         P = self.parts
         self._restR = np.array([p["rest"][0] for p in P]).reshape(-1, 3, 3)
@@ -130,7 +139,21 @@ class Collider:
         self.partner = np.array([p[4] for p in pairs])
         self.mount = np.array([p[2] == "mount-mount" for p in pairs])
         self.is_self = np.array([p[2] == "self" for p in pairs], bool)
+        s = np.array([p["slack"] for p in P])
+        self._ps, self._bases = s[self.I] + s[self.K], {}
         self._rigid, self._pair_of = {}, None
+
+    @property
+    def pslack(self) -> np.ndarray:
+        """Each pair's slack (mm): its parts' farthest triangles' (twin/deflection.py), at most SLACK (read now)."""
+        return np.minimum(self._ps, SLACK)
+
+    def bases(self, margin: float) -> np.ndarray:
+        """Each pair's clearance on the meshes for margin between the true surfaces (self pairs: 0)."""
+        key = (margin, SLACK)
+        if key not in self._bases:
+            self._bases[key] = np.where(self.is_self, 0.0, margin + self.pslack)
+        return self._bases[key]
 
     def _inside(self, V, leg, j) -> bool:
         if leg < 0 or not 0 <= j < len(self.joints[leg]):
@@ -255,42 +278,21 @@ class Collider:
         joint alone moves by that joint's angle; subset (pair indices, from
         subset(only)) tests only those."""
         partners = bool(limits is not None and limits.partners and limits.margin == margin)
-        margin = on_meshes(margin)  # the true surfaces keep margin
+        base, ps = self.bases(margin), self.pslack  # the true surfaces keep margin
         R, t = self.placed(state)
-        cand = self.candidates(R, t, margin, among=subset)
+        cand = self.candidates(R, t, on_meshes(margin), among=subset)
         tf = self._transforms(R, t, cand)
         collisions, near = [], []
         for n in cand:
             i, k, kind, joint, partner = self.pairs[n]
             if limits is not None and (joint >= 0 or (partner and partners)):
                 continue
-            res = self._mount(n, R, t, state, tf, margin) if kind == "mount-mount" else \
-                self.pair(n, R, t, state, tf, margin)
+            res = (carried if kind == "mount-mount" else Collider.pair)(self, n, R, t, state, tf, float(base[n]))
             if res:
+                res["slack"] = float(ps[n])  # the mesh distances' to the true surfaces
                 (collisions if "count" in res else near).append(res)
         if limits is not None:
             collisions += limits.violations(state.leg_q, partners=partners)
         near.sort(key=lambda r: r["d"])
         return {"collisions": collisions, "near": near,
                 "min_clearance": 0.0 if collisions else near[0]["d"] if near else np.inf}
-
-    def _mount(self, n, R, t, state, tf, margin):
-        """A mount–mount pair: decided once at its relative placement, carried along."""
-        i, k = self.pairs[n][:2]
-        rel = (R[i].T @ R[k], R[i].T @ (t[k] - t[i]))
-        hit = self._rigid.get((n, margin))
-        if hit is None or not (np.abs(hit[1][0] - rel[0]).max() <= 1e-9  # allclose(atol 1e-9), 10× cheaper
-                               and np.abs(hit[1][1] - rel[1]).max() <= 1e-9):
-            hit = (self.pair(n, R, t, state, tf, margin), rel, (R[i], t[i]))
-            self._rigid[(n, margin)] = hit
-        res, _, (R0, t0) = hit
-        if res is None:
-            return None
-        move = lambda x: (np.asarray(x).reshape(-1, 3) - t0) @ R0 @ R[i].T + t[i]  # noqa: E731 (then -> now)
-        out = dict(res)
-        if "count" in res:
-            out["segs"] = move(res["segs"]).reshape(-1, 6)
-            out["center"] = move(res["center"])[0]
-        else:
-            out["pa"], out["pb"] = move(res["pa"])[0], move(res["pb"])[0]
-        return out

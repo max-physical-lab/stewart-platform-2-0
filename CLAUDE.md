@@ -91,6 +91,9 @@
 - 距離查詢只在 margin 上做（布林查詢）；要下界用凸包 slab（`space/probe.py`、`space/drift.py`）。
 - 對齊座標軸的 BVH 包圍盒在歪放零件上失效：用有向盒 `BVHModelOBBRSS`；先逐對量測。
 - coal 的 `Contact.penetration_depth` 在網格上不能用，改 `space/depth.py`（只在淺時單調）。
+- 憑證網格（`cV`、`cF`）只能連同 eps 用（base + eps_i + eps_k）；`nbscreen` 與網格精算用碰撞網格。
+- 一對的 slack 是兩件各自最大 slack 的**和**（上限 SLACK），不是取大；self 對不加。
+- 網格距離比 margin 一律經 `on_meshes(margin, slack)`；規則改了 `SLACK_RULE` 加一。
 
 **[numba](docs/pitfalls.md#numba)**
 - numba 核心不用 `@`、不在迴圈配置小陣列；coal 不釋放 GIL，平行用行程；核心模組先呼叫 `fresh(__file__)`（`source/jitcache.py`）。

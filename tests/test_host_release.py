@@ -3,9 +3,13 @@ falls onto its stops; the host knows where it is all the way down (FK from the e
 never lost, at any tick), and Enable then a move home bring it back: resting outside the
 motion space, the move home is certified as a way out (host/safety.py)."""
 
+import math
+
 import numpy as np
 
-from host.dynamics import Dynamics
+from balance.f5cols import ABS_AXIS
+from host import fwsend
+from host.dynamics import SI, Dynamics
 from host.live import Live
 from tests.session import YAW, drive
 
@@ -23,6 +27,14 @@ def _watch(s: Live) -> list:
     return lost
 
 
+def _counts(pose, dyn: Dynamics) -> np.ndarray:
+    """The pose's give from whole-count F5 targets (host/fwsend.py QUANT): each crank within half
+    a count of its trajectory, π/ABS_AXIS motor rad, through Jq⁻¹ (mm, deg; 9.5e-4 mm in z at YAW,
+    2.9e-4 measured). Unrounded: none."""
+    half = math.pi / ABS_AXIS / dyn.drive["ratio"] if fwsend.QUANT else 0.0  # crank rad
+    return np.abs(np.linalg.inv(dyn.model(pose)["Jq"])) @ np.full(6, half) / SI
+
+
 def _at_rest(f: dict, pose, dyn: Dynamics) -> None:
     """Held at `pose`: off it by gravity's sag on the drives' stiffness alone
     (proportional: the integral action is unmeasured, docs/simulation.md), by
@@ -30,7 +42,8 @@ def _at_rest(f: dict, pose, dyn: Dynamics) -> None:
     compliance of that (MuJoCo's soft loop closures, twin/mjcf.py WELD_SOLREF:
     0.009 mm, 0.003° at YAW; a property of the plant, not of the drives)."""
     host, world = np.array(f["host"]["pose"]), np.array(f["sim"]["world"])
-    assert np.abs(host - pose - dyn.sag(pose)).max() < 1e-5, host - pose  # mm, deg: 2e-6 measured
+    off = np.abs(host - pose - dyn.sag(pose))
+    assert (off < 1e-5 + _counts(pose, dyn)).all(), host - pose  # mm, deg: 2e-6 measured unrounded
     assert np.abs(world - host).max() < 0.02, world - host
 
 
