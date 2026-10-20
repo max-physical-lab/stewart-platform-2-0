@@ -39,7 +39,7 @@ KINDS = {
     "weight": {"label": "Weight", "mass": 0.1, "at": [80, 0]},
     "sine": {"label": "Sinusoid", "shape": "sine", "on": "force", "size": 1.0, "f": 4.0, "T": 4.0, "at": [0, 0],
              "dir": [0, 0, -1]},
-    "chirp": {"label": "Chirp 0.5–30 Hz", "shape": "chirp", "on": "force", "size": 1.0, "f0": 0.5, "f1": 30.0, "T": 20.0,
+    "chirp": {"label": "Chirp 0.5–100 Hz", "shape": "chirp", "on": "force", "size": 1.0, "f0": 0.5, "f1": 100.0, "T": 20.0,
               "at": [0, 0], "dir": [0, 0, -1]},
     "wind": {"label": "Wind", "shape": "wind", "on": "force", "size": 0.5, "mean": 2.0, "lo": 0.2, "hi": 6.0, "T": 10.0,
              "at": [0, 0], "dir": [1, 0, 0]},

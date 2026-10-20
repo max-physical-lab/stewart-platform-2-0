@@ -78,7 +78,7 @@ def plot(frfs: list, path) -> None:
     b.set_ylabel("phase (deg)")
     b.set_xlabel("frequency (Hz)")
     b.grid(True, which="both", alpha=0.3)
-    fig.suptitle("Compliance in Stream-hold at home (chirp 0.5–30 Hz)")
+    fig.suptitle("Compliance in Stream-hold at home (chirp 0.5–100 Hz)")
     fig.tight_layout()
     fig.savefig(path, dpi=130)
     plt.close(fig)

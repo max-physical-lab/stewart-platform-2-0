@@ -86,9 +86,11 @@ def cases(dirs: list[str]) -> list[tuple]:
             ("plate tap, down rim", both, "hit", _msg("plate", "force", "impulse", point=[110, 0], dir=[0, 0, -1]), "force")]
     out += [(f"twist sine {f:g} Hz", both, "stream", _msg("plate", "torque", "periodic", T=HOLD_S, f=f, dir=[0, 0, 1]), "torque")
             for f in (2, 4)]
-    for sign, w in ((1, "+"), (-1, "-")):
-        out += [(f"plate twist {w}", both, "stream", _msg("plate", "torque", "hold", T=HOLD_S, dir=[0, 0, sign]), "torque"),
-                (f"twist tap {w}", both, "hit", _msg("plate", "torque", "impulse", dir=[0, 0, sign]), "torque")]
+    for axis, v in (("", [0, 0, 1]), ("roll ", [1, 0, 0]), ("pitch ", [0, 1, 0])):  # about z (yaw), x, y: roll's trip is the lowest
+        for sign, w in ((1, "+"), (-1, "-")):
+            u = [sign * x for x in v]
+            out += [(f"plate {axis}twist {w}", both, "stream", _msg("plate", "torque", "hold", T=HOLD_S, dir=u), "torque"),
+                    (f"{axis}twist tap {w}", both, "hit", _msg("plate", "torque", "impulse", dir=u), "torque")]
     return out
 
 
