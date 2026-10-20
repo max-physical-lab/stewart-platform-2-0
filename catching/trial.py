@@ -155,7 +155,8 @@ def quality(log: Log, xy: np.ndarray, extra: np.ndarray, p: Plant, t0: float, ta
     v_rel = v_plate[onset - 1] - vz[onset - 1]
     near = np.hypot(*(xy - np.asarray(target)).T) < REST_R
     k = max(int(round(REST_AVG / np.median(np.diff(t)))), 1)  # the speed over REST_AVG: one step's is the drives' chatter
-    v = np.convolve(np.nan_to_num(extra[:, 1], nan=np.inf), np.ones(k) / k, mode="same")
+    sp = np.nan_to_num(extra[:, 1], nan=np.inf)  # each step's mean over the REST_AVG ending there (trailing: a centred
+    v = np.lib.stride_tricks.sliding_window_view(np.r_[np.full(k - 1, sp[0]), sp], k).mean(1)  # one read the end low)
     still = (gap < REST_GAP) & near & (v < REST_V)
     moving = np.flatnonzero(~still)
     rest = None if not still[-1] else float(t[moving[-1] + 1] - t0) if moving.size else 0.0
