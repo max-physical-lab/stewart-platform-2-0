@@ -66,6 +66,19 @@ def jobs(balls, hs, rs, phis, n: int, seed: int) -> list[dict]:
     return out
 
 
+def release(c: dict) -> dict:
+    """The release: dropped at (r, φ), or thrown (c["vh"] mm/s sideways, at c["psi"]° from the outward radial: 180
+    inbound, 90 tangential) from where a drag-free flight of the fall's time √(2h/g) lands it at (r, φ)."""
+    a = math.radians(c["phi"])
+    land = np.array([c["r"] * math.cos(a), c["r"] * math.sin(a)])
+    vh = c.get("vh", 0.0)
+    if not vh:
+        return {"xy": land.tolist(), "height": c["h"], "v": [0.0, 0.0, 0.0]}
+    d = a + math.radians(c.get("psi", 180.0))
+    v = vh * np.array([math.cos(d), math.sin(d)])
+    return {"xy": (land - v * math.sqrt(2 * c["h"] / 9810.0)).tolist(), "height": c["h"], "v": [*v.tolist(), 0.0]}
+
+
 def trial(job, on_step=None) -> dict:
     """One draw `c` of a point under `variant` (c["hold"]: s the ball is held in view before it is let go; on_step:
     catching/trial.py run's, the one builder catching/trace.py shares)."""
@@ -74,8 +87,7 @@ def trial(job, on_step=None) -> dict:
     b = BALLS[c["ball"]]
     truth = replace(b, restitution=b.restitution + c["de"], mu=b.mu * c["mu"], cd=b.cd * c["cd"])
     cam = v.camera(CameraSpec(latency=c["latency"], noise_px=c["noise_px"], noise_d_px=c["noise_px"]))
-    a = math.radians(c["phi"])
-    case = {"xy": [c["r"] * math.cos(a), c["r"] * math.sin(a)], "height": c["h"], "v": [0.0, 0.0, 0.0]}
+    case = release(c)
     try:
         m, _ = run(case, c["ball"], truth, cam, spec=v.spec, flight=v.flight, seed=c["seed"],
                    level=tuple(c["level"]), duration=DURATION, catch=v.catch, hold=c.get("hold", 0.0), ext=v.ext,
@@ -121,6 +133,8 @@ def main() -> None:
     ap.add_argument("--planner", default="tick", choices=("tick", "proc", "model", "wall"),
                     help="where the plans are made (catching/offtick.py; not tick: each worker process starts a planner "
                          "process too, ~0.1 GB peak (no plant): a lane's per-process GB covers it, count -j as before)")
+    ap.add_argument("--vh", type=float, default=0.0, help="mm/s: thrown sideways (release)")
+    ap.add_argument("--psi", type=float, default=180.0, help="deg from the outward radial at (r, φ): 180 inbound, 90 tangential")
     ap.add_argument("--shard", default="0/1", help="i/k: this run's every k-th trial from the i-th (outputs merge in compare)")
     ap.add_argument("-j", type=count, default=None, help="worker processes (default: space/cores.py)")
     ap.add_argument("-o", "--out", type=Path, default=Path("design/out/catching"))
@@ -129,13 +143,14 @@ def main() -> None:
     i, k = map(int, a.shard.split("/"))
     todo = [{**c, "level": [a.level_scale * x for x in c["level"]]} for c in jobs(a.ball, a.h, a.r, a.phi, a.n, a.seed)[i::k]]
     with ProcessPoolExecutor(a.j or workers()) as ex:
-        trials = list(ex.map(trial, [(a.variant, {**c, "hold": a.hold, "planner": a.planner}) for c in todo], chunksize=1))
+        trials = list(ex.map(trial, [(a.variant, {**c, "hold": a.hold, "planner": a.planner, **({"vh": a.vh, "psi": a.psi} if a.vh else {})})
+                                    for c in todo], chunksize=1))
     rows = summary(trials)
     for row in rows:
         rest = row["rest"]["med"] if row["rest"] else float("nan")
         print(f"{row['ball']:8} h {row['h']:6.0f} r {row['r']:5.0f} φ {row['phi']:3.0f}: "
               f"{row['caught']}/{row['n']} rest {rest:.2f} s", flush=True)
-    name = a.variant + (f"-{a.planner}" if a.planner != "tick" else "") + (f"-hold{a.hold:g}" if a.hold else "") + (f"-lv{a.level_scale:g}" if a.level_scale != 1 else "")
+    name = a.variant + (f"-vh{a.vh:g}p{a.psi:g}" if a.vh else "") + (f"-{a.planner}" if a.planner != "tick" else "") + (f"-hold{a.hold:g}" if a.hold else "") + (f"-lv{a.level_scale:g}" if a.level_scale != 1 else "")
     path = a.out / f"frontier-{name}{f'.{i}of{k}' if k > 1 else ''}.json"
     path.write_text(json.dumps({"variant": a.variant, "seed": a.seed, "hold": a.hold, "level_scale": a.level_scale,
                                 "shard": [i, k], "points": rows,
