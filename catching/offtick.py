@@ -9,6 +9,9 @@ tick applies what the plan changed:
 
 - "proc": the worker, waited for and applied at once: the round trip alone, bit for bit Catch's own
   (tests/test_offtick.py);
+- in "model" and "wall" the worker first takes over the pending plan (`promoted`): a replan starts at its own call +
+  plan_delay, as the frame's plan should (Catch cuts a replan of a pending plan at that one's start, `plan_delay` −
+  8.3 ms after the frame: in the worker's time that left 1.7 ms and 1177 of 2766 plans came back stale);
 - "model": the worker, waited for, applied at the first tick at or after the call + the round trip's wall time:
   the live host's timing on the plant's clock, whatever the run's real-time factor;
 - "wall": the worker, applied at the first tick it is back by (the live host).
@@ -59,11 +62,13 @@ def _serve(conn) -> None:
     crank_ok(np.zeros((1, 6)), np.zeros((1, 6)))  # the IK's kernels loaded
     conn.send("ready")
     while (msg := conn.recv()) is not None:
-        cls, blob, kind, args = msg
+        cls, blob, kind, args, early = msg
         state = pickle.loads(blob)
         before = {k: pickle.dumps(v) for k, v in state.items()}
         c = object.__new__(cls)
         c.__dict__.update(state)
+        if early:
+            c.__dict__.update(promoted(state))
         c.stats = {"plan_s": deque(), "plans": 0, "failed": 0, "jumps": 0}
         t0 = time.perf_counter()
         getattr(cls, kind)(c, *args)
@@ -71,6 +76,20 @@ def _serve(conn) -> None:
         out = {k: v for k, v in c.__dict__.items()
                if k not in ("stats", "flight") and (k not in before or pickle.dumps(v) != before[k])}
         conn.send((pickle.dumps(out), dt, {k: c.stats[k] for k in ("plans", "failed", "jumps")}))
+
+
+def promoted(state: dict) -> dict:
+    """The pending plan (and its slide) in force now: pose for pose the plan in force up to its start (each is the
+    one before it up to there, cut at its start + lag), so a replan from it starts at its own call + plan_delay, not
+    at the pending one's (frames 8.3 ms apart, plan_delay 10 ms: that left the worker 1.7 ms)."""
+    out = {}
+    if state.get("pending") is not None:
+        _, out["path"], out["events"] = state["pending"]
+        out["pending"] = None
+    if state.get("slid") is not None:
+        _, out["xs"], out["ys"] = state["slid"]
+        out["slid"] = None
+    return out
 
 
 def worker():
@@ -116,7 +135,7 @@ class OffTick:
         t0 = time.perf_counter()
         state = {k: v for k, v in self.__dict__.items() if k not in KEEP}
         state["flight"] = Est(self.flight, now)
-        o["conn"].send((self._base, pickle.dumps(state), kind, args))
+        o["conn"].send((self._base, pickle.dumps(state), kind, args, o["mode"] != "proc"))
         o["out"] = {"due": due, "refs": state, "gen": o["gen"], "t0": t0, "at": now, "back": None}
         if o["mode"] != "wall":  # waited for here (the live host does not: not the tick thread's time)
             out = o["out"]
@@ -151,8 +170,10 @@ class OffTick:
         if out.get("late") or t > out["due"] + 1e-12:
             self.stats["late"] += 1
             return
-        changed = pickle.loads(blob)
-        if out["gen"] != o["gen"] or any(self.__dict__.get(k, _MISSING) is not out["refs"].get(k, _MISSING)
+        changed, refs = pickle.loads(blob), out["refs"]
+        early = promoted(refs) if o["mode"] != "proc" else {}  # what this thread's own take-over of it leaves
+        if out["gen"] != o["gen"] or any(self.__dict__.get(k, _MISSING) is not refs.get(k, _MISSING)
+                                         and (k not in early or self.__dict__.get(k, _MISSING) is not early[k])
                                          for k in changed):
             self.stats["stale"] += 1
             return
