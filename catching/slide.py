@@ -3,7 +3,9 @@
 slide there (the certified rays of motion_space.json home.lateral, catching/lateral.py), `band` the
 heights where it may stand at given radii, `slide` plans the sideways quintics (pose x, y) that arrive
 there at rest before the contact, within the reach at every height the heave plan passes and within
-A_LAT sideways and, with the heave, CRANK_SHARE of the cranks' rate cap; when none fits it brakes to rest.
+A_LAT sideways and, with the heave, CRANK_SHARE of the cranks' rate cap (crank_ok, shared with the steering
+tilt's check); when none fits within MAX_TRIES it brakes to rest. Its work a frame is bounded: MAX_TRIES ×
+MAX_JAC × 2 IK solves at most.
 """
 
 from __future__ import annotations
@@ -20,7 +22,9 @@ from .traj import Path
 
 A_LAT = 15000.0  # mm/s²: sideways planned acceleration (the heave plans 30 000 along z at the same time)
 CRANK_SHARE = SPEED_SHARE  # of the host's crank-rate cap for the heave and the slide together (the planners' share)
-JAC_EVERY = 5  # samples (DT) between the crank-rate checks
+MAX_JAC = 10  # samples a crank-rate check reads at most (evenly spread, and the fastest): a bounded cost a frame
+MAX_TRIES = 12  # slides `slide` checks before it brakes (the same bound)
+EPS = 1e-3  # s: the IK's central difference along the pose rate (crank_ok)
 MARGIN = 3.0  # mm inside the certified rays: the polygon between them is interpolated (module doc)
 FREE = 0.5  # s a slide may take when no contact is planned
 GUARD = 0.03  # s: the slide ends this long before the first contact (an estimate's 3σ of t)
@@ -88,19 +92,31 @@ def _ok(xs: Path, ys: Path, t0: float, t1: float, z: Path) -> bool:
     r, az = np.hypot(x[0], y[0]), np.degrees(np.arctan2(y[0], x[0]))
     if (r > reach(zt, az) + 1e-9).any() or (np.hypot(x[2], y[2]) > 1.01 * A_LAT).any():
         return False
-    moving = np.hypot(x[1], y[1]) > 1e-6
-    k = np.flatnonzero(moving)[::JAC_EVERY]
+    k = np.flatnonzero(np.hypot(x[1], y[1]) > 1e-6)
     if not k.size:
         return True
-    cap = CRANK_SHARE * crank_rate(RPM_MAX)  # the heave's and the slide's together (the drives' catch-up kept)
-    J, kin = ik(), np.zeros(6)
-    for i in np.unique(np.append(k, np.argmax(np.hypot(x[1], y[1])))):
+    zero = np.zeros(k.size)
+    return crank_ok(np.column_stack([x[0][k], y[0][k], zt[k], zero, zero, zero]),
+                    np.column_stack([x[1][k], y[1][k], vz[k], zero, zero, zero]))
+
+
+def crank_ok(poses: np.ndarray, rates: np.ndarray) -> bool:
+    """Every pose in the IK's reach and its crank rates (the IK's central difference along the pose rate, EPS
+    s each way: two solves, not the Jacobian's twelve) within CRANK_SHARE of the host's cap (the heave's, the
+    slide's and the tilt's together; the drives' catch-up kept), read at MAX_JAC samples at most: evenly
+    spread, and the fastest. (n, 6) poses and their rates (mm, deg; /s)."""
+    n = len(poses)
+    if not n:
+        return True
+    idx = np.unique(np.r_[np.linspace(0, n - 1, min(n, MAX_JAC)).round().astype(int),
+                          np.argmax(np.linalg.norm(rates, axis=1))])
+    cap, J = CRANK_SHARE * crank_rate(RPM_MAX), ik()
+    for i in idx:
         try:
-            Ji = J.jacobian(np.array([x[0][i], y[0][i], zt[i], 0, 0, 0]))
+            dq = (J.solve(poses[i] + EPS * rates[i]) - J.solve(poses[i] - EPS * rates[i])) / (2 * EPS)
         except ValueError:
             return False
-        kin[:3] = x[1][i], y[1][i], vz[i]
-        if np.abs(Ji @ kin).max() > cap:
+        if np.abs(dq).max() > cap:
             return False
     return True
 
@@ -116,11 +132,13 @@ def slide(xs: Path, ys: Path, t_in: float, goal, t_end: float, z: Path) -> tuple
     if far > 1e-9:
         edge = float(reach(z.at(t_end), math.degrees(math.atan2(goal[1], goal[0]))))
         goal = np.asarray(goal, float) * min(1.0, edge / far)
+    tries = 0
     for share in (1.0, 0.75, 0.5, 0.25, 0.0):
         gx, gy = sx + share * (goal[0] - sx), sy + share * (goal[1] - sy)
         d = math.hypot(gx - sx, gy - sy) + math.hypot(x0.state[1], y0.state[1]) * 0.1
         T = max(math.sqrt(5.8 * d / A_LAT), 0.02)
-        while t_in + T <= t_end:
+        while t_in + T <= t_end and tries < MAX_TRIES:
+            tries += 1
             nx, ny = path_until(xs, t_in).to(t_in + T, (gx, 0, 0)), path_until(ys, t_in).to(t_in + T, (gy, 0, 0))
             if _ok(nx, ny, t_in, t_in + T, z):
                 return nx, ny, share

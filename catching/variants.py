@@ -37,15 +37,11 @@ def today() -> Variant:
     return Variant()
 
 
-class BlendCatch(Catch):
-    """Today's Catch with Balance's first pose blended in at the hand-off (host/catch.py BLEND), not a step."""
-
-    def _hand_off(self, t: float, host, est: dict) -> None:
-        super()._hand_off(t, host, est)
-        self.blend = (t, host.setpoint.copy())
-
-
 def today_blend() -> Variant:
+    from .intercept import HandBlend
+
+    class BlendCatch(HandBlend, Catch):
+        """Today's Catch with Balance's first pose blended in at the hand-off (host/catch.py BLEND), not a step."""
     return Variant(catch=BlendCatch)
 
 

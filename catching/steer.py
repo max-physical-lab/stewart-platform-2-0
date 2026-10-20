@@ -24,11 +24,8 @@ import math
 
 import numpy as np
 
-from host.machine import RPM_MAX
-
 from .intercept import InterceptCatch
-from .slide import CRANK_SHARE, contact_xy
-from .machine import crank_rate, ik
+from .slide import contact_xy, crank_ok
 from .oracle import path_until
 from .plan import flight
 from .traj import Path
@@ -64,20 +61,17 @@ class SteerCatch(InterceptCatch):
         return pose
 
     def _rates_ok(self, tilt, t0: float, t1: float, heave: Path) -> bool:
-        cap, J, q = CRANK_SHARE * crank_rate(RPM_MAX), ik(), np.zeros(6)
-        xs, ys = (self.slid[1], self.slid[2]) if self.slid else (self.xs, self.ys)
+        """The heave, the slide and the tilt together within the cranks' reach and rate share (catching/slide.py
+        crank_ok)."""
+        xs, ys = self._slide_paths()
+        poses, rates = [], []
         for s in np.arange(t0, t1, DT):
             nx, ny, lift = (p.at(s) for p in tilt)
-            pose = np.array([xs.at(s) if xs else 0.0, ys.at(s) if ys else 0.0, heave.at(s) + lift,
-                             -math.degrees(math.asin(ny)), math.degrees(math.asin(nx)), 0.0])
-            q[:] = (xs.at(s, 1) if xs else 0.0, ys.at(s, 1) if ys else 0.0, heave.at(s, 1) + tilt[2].at(s, 1),
-                    -math.degrees(tilt[1].at(s, 1)), math.degrees(tilt[0].at(s, 1)), 0.0)
-            try:
-                if np.abs(J.jacobian(pose) @ q).max() > cap:
-                    return False
-            except ValueError:
-                return False
-        return True
+            poses.append((xs.at(s) if xs else 0.0, ys.at(s) if ys else 0.0, heave.at(s) + lift,
+                          -math.degrees(math.asin(ny)), math.degrees(math.asin(nx)), 0.0))
+            rates.append((xs.at(s, 1) if xs else 0.0, ys.at(s, 1) if ys else 0.0, heave.at(s, 1) + tilt[2].at(s, 1),
+                          -math.degrees(tilt[1].at(s, 1)), math.degrees(tilt[0].at(s, 1)), 0.0))
+        return crank_ok(np.array(poses), np.array(rates))
 
     def _recheck(self, pending) -> None:
         """A new heave plan under the tilt in force: still within the cranks' rate and reach, else the tilt
@@ -91,7 +85,7 @@ class SteerCatch(InterceptCatch):
         self.tilt = tuple(path_until(p, cut).to(cut + RAMP, (0, 0, 0)) for p in self.tilt)
         self.last = None
 
-    def _plan(self, now: float) -> None:
+    def _replan(self, now: float) -> None:  # (InterceptCatch._plan times it whole)
         before = self.pending
         est0: dict = self.flight.at(now) if self.flight.x is not None else {"ok": False}
         if est0["ok"] and self.last and self.last[0] != (self.flight.resets, est0["bounces"]):
@@ -99,7 +93,7 @@ class SteerCatch(InterceptCatch):
             k = (1 + self.ball.restitution) * v_rel
             self.theta += GAIN * ((est0["vel"][:2] - v_l) / k - n_cmd - self.theta)
             self.last = None
-        super()._plan(now)
+        super()._replan(now)
         if self.pending is not None and self.pending is not before and self.tilt is not None:
             self._recheck(self.pending)
         if self.pending is None or self.pending is before or not est0["ok"]:
@@ -116,8 +110,8 @@ class SteerCatch(InterceptCatch):
         if v_rel < MIN_V:
             return
         e = self.ball.restitution
-        T = max(2 * (u + e * v_rel) / 9810.0, 0.1)  # the bounce's flight
-        xs, ys = (self.slid[1], self.slid[2]) if self.slid else (self.xs, self.ys)
+        T = 2 * (u + e * v_rel) / 9810.0  # the bounce's flight (under T_HOME: aimed still, T unused)
+        xs, ys = self._slide_paths()
         plate = np.array([xs.at(tc), ys.at(tc)]) if xs is not None and ys is not None else self.base[:2].copy()
         p_c = contact_xy(est0, tc) - self.home_xy  # pose x, y of the contact
         v_des = -p_c / T if T >= T_HOME else np.zeros(2)  # a low hop: the ball handed over still, not rolling home
