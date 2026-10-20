@@ -9,7 +9,7 @@ const P = {
   weight: '<g class="m drop"><path d="M8 9h8l3 11H5z" fill="currentColor" fill-opacity=".25"/><circle cx="12" cy="6" r="2.2"/></g>',
   loop: '<g class="m dash"><path d="M2.5 12c2.2-7 4.3-7 6.5 0s4.3 7 6.5 0 2.4-3.6 3.7-3"/><path d="M19.3 5.8l.6 3.4-3.4.6"/></g>',
   copy: '<rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 16V6a2 2 0 012-2h8"/>',
-  stop: '<circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/>',
+  clear: '<path d="M9.5 19.5L3 13l9-9 7 7-6.5 6.5z"/><path d="M6.5 10l7 7M12 19.5h9"/>',
   hand: '<path d="M8 12V6.5a1.5 1.5 0 013 0V11m0-1.5V5a1.5 1.5 0 013 0v5m0-3a1.5 1.5 0 013 0v6.5c0 3.6-2.2 6-5.5 6-2.6 0-4-1.2-5.3-3.3L4.8 13.4a1.5 1.5 0 012.4-1.8L8 12.7"/>',
   move: '<path d="M12 3v18M3 12h18"/><path d="M9.5 5.5L12 3l2.5 2.5M9.5 18.5L12 21l2.5-2.5M5.5 9.5L3 12l2.5 2.5M18.5 9.5L21 12l-2.5 2.5"/>',
   more: '<circle cx="5.5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="18.5" cy="12" r="1.7" fill="currentColor"/>',
