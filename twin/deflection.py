@@ -65,6 +65,7 @@ from .nbcover import nearest
 from .nbpieces import pieces
 from .tessellation import CERT, COLLIDE, SLACK_MAX, collision_stamp, content_key
 
+LEANER = 0.5  # a certificate kept only under this share of its collision mesh's triangles (else: itself)
 ANGLE = 0.35  # rad: the mesher's angular deflection (twin/glb.py's)
 FINE, FINE_ANGLE = 0.002, 0.1  # mm, rad: the tessellation whose nodes sample the true surface
 TAU, DEPTH, LEAVES = FINE / 4, 20, 256  # mm a leaf's bound may keep past its floor; cuts down a branch; leaves
@@ -206,13 +207,17 @@ def collision_mesh(solid, tol: float = COLLIDE) -> tuple:
         tol /= 2
 
 
-def certificate(solid, fine, dev: float) -> tuple:
+def certificate(solid, fine, dev: float, n: int) -> tuple:
     """The part's certificate mesh (V, F at CERT: the probe's fast hulls and trees, space/drift.py) and
     eps: how far any point of the collision mesh lies from it — dev (how far the collision mesh lies from
     the true surface: its largest slack, which is at least each curved face's recorded chord deviation)
     plus the certificate's own slack, measured as the collision mesh's is (face_slack against the FINE
-    tessellation; a face the coarse mesh leaves bare, its true points against the whole part)."""
+    tessellation; a face the coarse mesh leaves bare, its true points against the whole part). Empty
+    when it would keep more than LEANER of the collision mesh's n triangles: the part certifies on its
+    own collision mesh, at eps 0 (space/scene.py), cheaper than eps on a mesh hardly smaller."""
     coarse = meshed(solid, CERT, ANGLE)
+    if sum(len(y[1]) for y in map(_nodes, _faces(coarse)) if y is not None) > LEANER * n:  # before face_slack
+        return np.zeros((0, 3)), np.zeros((0, 3), np.int64), 0.0
     V, F, S, _ = face_slack(coarse, fine)
     if not len(F):
         return V, F, 0.0
@@ -238,7 +243,7 @@ def collision_arrays(parts) -> dict:
         if len(S) and S.max() > SLACK_MAX:
             raise ValueError(f"{p.id}: a collision triangle {S.max():.4f} mm off its surface, past SLACK_MAX "
                              f"{SLACK_MAX} (twin/tessellation.py): tessellate finer or raise it")
-        cV, cF, e = certificate(p.solid.wrapped, fine, float(S.max(initial=0.0)))
+        cV, cF, e = certificate(p.solid.wrapped, fine, float(S.max(initial=0.0)), len(F))
         ids.append(p.id)
         Vs.append(V)
         Fs.append(F)

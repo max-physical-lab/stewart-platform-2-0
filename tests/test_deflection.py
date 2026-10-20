@@ -191,6 +191,8 @@ def test_every_collision_point_lies_within_its_certificates_eps():
     rng, worst = np.random.default_rng(7), -np.inf
     for m in load_collision(ASSETS / "collision.npz").values():
         cV, cF, eps = m.cert
+        if cV is m.V:  # no certificate: the part's own collision mesh, eps 0
+            continue
         T = m.V[m.F[rng.integers(0, len(m.F), min(len(m.F), 4000))]]
         u = rng.random((len(T), 2))
         u = np.where(u.sum(1, keepdims=True) > 1, 1 - u, u)  # uniform on each triangle
