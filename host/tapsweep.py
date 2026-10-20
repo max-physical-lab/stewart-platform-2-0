@@ -163,15 +163,18 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("what", choices=("ladder", "modal"))
     ap.add_argument("--poses", type=Path, default=None, help="JSON {name: offset from home}, added to POSES")
-    ap.add_argument("--only", default=None, help="pose names, comma-separated")
+    ap.add_argument("--only", default=None, help="pose names, comma-separated; @file: the --poses file's alone")
     ap.add_argument("--dirs", default=None, help="direction names (DIRS), comma-separated")
     ap.add_argument("--seed", type=int, default=SEED, help="the machine's draw (clocks, tick phases: host/live.py)")
     ap.add_argument("--shard", default=None, help="i/k: this run takes jobs i, i + k, … (0-based) of the sorted list")
     ap.add_argument("-j", type=count, default=None)
     ap.add_argument("-o", "--out", type=Path, default=OUT)
     a = ap.parse_args()
-    given = {**POSES, **(json.loads(a.poses.read_text()) if a.poses else {})}
-    if a.only:
+    filed = json.loads(a.poses.read_text()) if a.poses else {}
+    given = {**POSES, **filed}
+    if a.only == "@file":
+        given = filed
+    elif a.only:
         given = {k: given[k] for k in a.only.split(",")}
     own = {k: v.get("dirs", {}) for k, v in given.items() if isinstance(v, dict)}
     poses = {k: (v["off"] if isinstance(v, dict) else v) for k, v in given.items()}
