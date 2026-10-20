@@ -8,7 +8,7 @@ SLACK_MAX = 0.04  # mm: the most a collision triangle may lie from the true surf
 # (twin/deflection.py: B-spline faces exceed the requested deflection; a part past it is tessellated finer,
 # the build refuses one still past it): the clearance margin's slack (space/collide.py SLACK)
 
-GENERATOR = ["twin/deflection.py", "twin/nbcover.py", "twin/tessellation.py"]  # the code that decides the
+GENERATOR = ["twin/deflection.py", "twin/nbcover.py", "twin/nbpieces.py", "twin/tessellation.py"]  # the code that decides the
 # meshes (source/'s caching and import plumbing does not: a change there leaves them as they are)
 
 

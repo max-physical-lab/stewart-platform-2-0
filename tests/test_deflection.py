@@ -1,9 +1,11 @@
 """twin/deflection.py: every true surface point lies within some collision
 triangle's slack (the bound space/collide.py SLACK rests on), sampled by
-another, finer tessellation's nodes (on the true surface, not the samples
-the build measured the slack at) of the parts whose clearances bound the
-motion space, and the largest slack's; twin/nbcover.py's nearest triangle
-is numpy's."""
+another, finer tessellation (not the samples the build measured the slack
+at): its nodes (on the true surface) and a random point inside each of its
+triangles, mapped onto the true surface by the face's (u, v) (the interior
+face_slack proves by its leaves), on the parts whose clearances bound the motion space and
+the largest slacks'; twin/nbcover.py's nearest triangle is numpy's; the
+leaves' bound is never under a dense sampling's (twin/nbpieces.py)."""
 
 from __future__ import annotations
 
@@ -17,7 +19,7 @@ from twin.tessellation import SLACK_MAX
 
 PARTS = ["legs/leg_0/rod_yoke/clamp_b", "legs/leg_3/crank_yoke/clamp_a", "legs/leg_3/rod/end_plate_a",
          "frame/top_plate", "legs/leg_2/drive/motor_block",  # names: the space's binding pairs
-         "frame/camera/board"]  # the largest slack (B-spline)
+         "frame/camera/board", "legs/leg_3/crank/hub"]  # the largest slacks (B-spline; cylinders and tori)
 CHECK, CHECK_ANGLE = 0.001, 0.05  # mm, rad: the sampling tessellation (not the build's FINE)
 VOLUME = 1e-2  # a part's mesh volume off its B-rep's, relative: the chords cut ≤ 0.45 % (threaded screws), median 0.06 %; a face inward: its whole share
 
@@ -56,6 +58,54 @@ def test_the_kernels_nearest_triangle_is_numpys():
     assert np.allclose(d, ref.min(1), atol=1e-12) and np.allclose(ref[np.arange(len(Y)), tri], d, atol=1e-12)
 
 
+def test_the_leaves_bound_a_fine_triangle_past_its_nodes():
+    """A saddle's coarse grid against a finer one: a fine triangle's interior lies farther from the coarse
+    mesh than its nodes (the union of triangles is not convex), and the leaves' bound covers it."""
+    from twin.deflection import covered, fine_bound  # noqa: PLC0415
+
+    def grid(nu, nv):
+        u, v = np.meshgrid(np.linspace(-2, 2, nu), np.linspace(-2, 2, nv), indexing="ij")
+        X = np.stack([u.ravel(), v.ravel(), 0.3 * (u.ravel() ** 2 - v.ravel() ** 2)], 1)
+        i = np.arange(nu * nv).reshape(nu, nv)
+        a, b, c, d = i[:-1, :-1].ravel(), i[1:, :-1].ravel(), i[1:, 1:].ravel(), i[:-1, 1:].ravel()
+        return X, np.concatenate([np.stack([a, b, c], 1), np.stack([a, c, d], 1)])
+
+    X, T = grid(9, 7)
+    Y, Tf = grid(37, 23)
+    Y += np.random.default_rng(1).normal(scale=1e-4, size=Y.shape)  # the grids share no node
+    w = fine_bound(X, T, Y, Tf)
+    u = np.random.default_rng(2).random((len(Tf), 40, 2))
+    u = np.where(u.sum(-1, keepdims=True) > 1, 1 - u, u)
+    A, B, C = (Y[Tf[:, k]][:, None] for k in range(3))
+    P = (A + u[..., :1] * (B - A) + u[..., 1:] * (C - A)).reshape(-1, 3)
+    _, d = covered(X, T, P)
+    _, dn = covered(X, T, Y)
+    assert (d - dn[Tf].max(1).repeat(40)).max() > 0.01  # the nodes' argument fails here (0.013 mm past them)
+    W = X[T]
+    over = max(float((point_triangle(c[:, None], W[:, 0], W[:, 1], W[:, 2]) - w).min(1).max())
+               for c in np.array_split(P, 64))
+    assert over <= 1e-12, f"a fine triangle's point {over:.5f} mm past every triangle's bound"
+
+
+def lifted(face, nodes, rng) -> np.ndarray:
+    """A true point inside each of a meshed face's triangles: a random point of the triangle in the surface's
+    (u, v), mapped by the surface (the triangle's chord can lie off it: OCCT's torus at CHECK records 0.0069 mm
+    on the camera board)."""
+    from OCP.BRep import BRep_Tool  # noqa: PLC0415
+    from OCP.BRepAdaptor import BRepAdaptor_Surface  # noqa: PLC0415
+    from OCP.TopLoc import TopLoc_Location  # noqa: PLC0415
+    tri = BRep_Tool.Triangulation_s(face, TopLoc_Location())
+    assert tri.HasUVNodes()
+    UV = np.array([(q.X(), q.Y()) for q in (tri.UVNode(i) for i in range(1, tri.NbNodes() + 1))])
+    surf = BRepAdaptor_Surface(face)  # the face's location applied, as its nodes
+    at = lambda uv: np.array([(p.X(), p.Y(), p.Z()) for p in (surf.Value(a, b) for a, b in uv)])  # noqa: E731
+    assert np.abs(at(UV[:50]) - nodes[0][:50]).max() < 1e-3  # the nodes' own map (an edge node: within its tolerance)
+    W = UV[nodes[1]]
+    u = rng.random((len(W), 2))
+    u = np.where(u.sum(1, keepdims=True) > 1, 1 - u, u)
+    return at(W[:, 0] + u[:, :1] * (W[:, 1] - W[:, 0]) + u[:, 1:] * (W[:, 2] - W[:, 0]))
+
+
 @pytest.fixture(scope="module")
 def solids():
     from twin.model import load_model  # noqa: PLC0415 — OCP and the STEP only here
@@ -66,8 +116,8 @@ def solids():
 
 def test_every_true_point_lies_within_its_triangles_slack(solids):
     from twin.deflection import _faces, _nodes, collision_mesh, meshed  # noqa: PLC0415
-    assert len(solids) >= 5, sorted(solids)
-    worst = -np.inf
+    assert len(solids) >= 6, sorted(solids)
+    rng, worst = np.random.default_rng(5), -np.inf
     for solid in solids.values():
         V, F, S, _, tol, _ = collision_mesh(solid)
         assert S.max() <= SLACK_MAX
@@ -81,7 +131,7 @@ def test_every_true_point_lies_within_its_triangles_slack(solids):
             at += n
             if fine is None or not n:
                 continue
-            Y = fine[0]  # another tessellation's nodes: on the true surface, not the build's samples
+            Y = np.concatenate([fine[0], lifted(g, fine, rng)])  # another tessellation's nodes and interiors
             for chunk in np.array_split(Y, max(1, len(Y) // 200)):
                 over = (point_triangle(chunk[:, None], T[:, 0], T[:, 1], T[:, 2]) - s).min(1)
                 worst = max(worst, float(over.max()))
