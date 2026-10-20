@@ -39,13 +39,15 @@ export function makeFeed(span = 6) {
     clear() { hist.clear(); redraw(); },
     redraw,
     add(c) { charts.add(c); redraw(); },
+    remove(c) { charts.delete(c); },
   };
 }
 
 // A chart on `canvas` (sized by its box: CSS) fed by `feed`.
 export function timeChart(canvas, feed, spec) {
   let w = 0, h = 0, scale = scaler(spec.range), range = spec.range, t1 = null;
-  new ResizeObserver(([e]) => { ({ width: w, height: h } = e.contentRect); feed.redraw(); }).observe(canvas);
+  const sizing = new ResizeObserver(([e]) => { ({ width: w, height: h } = e.contentRect); feed.redraw(); });
+  sizing.observe(canvas);
 
   function draw(token) {
     if (!w || !h) return; // not shown (another size, a hidden window)
@@ -117,7 +119,8 @@ export function timeChart(canvas, feed, spec) {
     g.textAlign = 'left';
     ends.forEach((s, i) => { g.fillStyle = token(s.color); g.fillText(s.label(last), x1 + 6, ys[i]); });
   }
-  const chart = { draw };
+  // the chart leaves its feed (drawn no more) and stops watching its size; the feed's frame loop is shared, so no listener of its own
+  const chart = { draw, dispose() { sizing.disconnect(); feed.remove(chart); } };
   feed.add(chart);
   return chart;
 }

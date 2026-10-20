@@ -1,7 +1,8 @@
 // The control page's desk: every card and panel is a window over the view
-// (look/desk.css). A window is dragged by its grip (top right), freely, over
-// the others; Shift held while dragging snaps it to the view's edges and the
-// other windows (dashed guides); − / + (top left) step its size through its
+// (look/desk.css). A window is dragged by its grip (top right) or the blank
+// room of its title, freely, over the others; Shift held while dragging snaps
+// it to the view's edges and the other windows (dashed guides); − / + (top
+// left) step its size through its
 // sizes, collapsed (c: the title and its summary) first. The math is
 // win/geometry.js's.
 //
@@ -21,6 +22,7 @@ const store = (k, v) => {
   try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ }
 };
 const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+const NO_DRAG = '.lights, button, input, select, textarea, label, a'; // a head's parts that are not its blank room
 const view = () => ({ w: window.innerWidth, h: window.innerHeight });
 // a remembered layout as it should be (another version's, or a hand-edited one: what is not, is dropped)
 const fine = (a) => a && (a.h === 'l' || a.h === 'r') && (a.v === 't' || a.v === 'b')
@@ -40,6 +42,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
   const gv = el('div', { class: 'guide v' }), gh = el('div', { class: 'guide h' }), toast = el('div', { class: 'toast' });
   document.body.append(root, gv, gh, toast);
   const wins = new Map(); // id -> window
+  const observers = []; // every window's ResizeObserver (dispose)
   let saved = valid(load(key)); // {id: {a: anchor, s: size}} | null: the plan's
   let z = 1, drag = null, queued = 0, missed = false; // missed: a layout skipped while dragging
   const phone = window.matchMedia(PHONE);
@@ -172,8 +175,9 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
     save();
   }
   const shift = (on) => (e) => { if (drag && e.key === 'Shift' && drag.shift !== on) { drag.shift = on; move(); } };
-  window.addEventListener('keydown', shift(true));
-  window.addEventListener('keyup', shift(false));
+  const down = shift(true), up = shift(false);
+  window.addEventListener('keydown', down);
+  window.addEventListener('keyup', up);
 
   function hint() {
     if (load(`${key}.hinted`)) return;
@@ -193,25 +197,29 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
     const name = title == null ? null : el('span', { class: 'name', ...(nameWhenOpen ? {} : { 'data-c': 'only' }) }, title);
     const grip = el('span', { class: 'grip', title: 'drag to move · hold Shift to snap' });
     const content = el('div', { class: 'body' }, ...body);
-    const r = el('section', { class: `win ${kind}`, id: `win-${id}` },
-      el('div', { class: 'head' }, el('span', { class: 'lights' }, min, max), name, ...head,
-        el('span', { class: 'end', 'data-c': 'also' }, ...end)), content, grip);
+    const hd = el('div', { class: 'head' }, el('span', { class: 'lights' }, min, max), name, ...head,
+      el('span', { class: 'end', 'data-c': 'also' }, ...end));
+    const r = el('section', { class: `win ${kind}`, id: `win-${id}` }, hd, content, grip);
     const w = { id, root: r, body: content, sizes: ['c', ...sizes], widths, sized, min, max, size: null, anchor: null };
     wins.set(id, w);
     min.addEventListener('click', () => step(w, -1));
     max.addEventListener('click', () => step(w, 1));
     grip.addEventListener('pointerdown', (e) => grab(w, grip, e));
-    grip.addEventListener('pointermove', track);
-    grip.addEventListener('pointerup', drop);
-    grip.addEventListener('pointercancel', drop);
+    // the head's blank room drags too; a drag's moves reach the window (pointer capture), so it hears them all
+    hd.addEventListener('pointerdown', (e) => { if (!e.target.closest(NO_DRAG)) grab(w, hd, e); });
+    r.addEventListener('pointermove', track);
+    r.addEventListener('pointerup', drop);
+    r.addEventListener('pointercancel', drop);
     r.addEventListener('pointerdown', () => { r.style.zIndex = ++z; }, true);
     setSize(w, plan.sizes[id] ?? w.sizes[w.sizes.length - 1]);
     root.append(r);
     // a window that changes height: the plan lays out again, a user's window keeps its corner
-    new ResizeObserver(() => {
+    const ro = new ResizeObserver(() => {
       if (phone.matches || drag || r.hidden || !w.anchor) return;
       if (saved?.[id]) reanchor(w); else later();
-    }).observe(r);
+    });
+    ro.observe(r);
+    observers.push(ro);
     return {
       root: r, body: content,
       size: () => w.size,
@@ -226,7 +234,8 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
 
   const stack = () => { if (!phone.matches) later(true); }; // a phone's layout: win/phone.js
   phone.addEventListener('change', stack);
-  window.addEventListener('resize', () => { if (saved) shown().forEach((w) => w.anchor && reanchor(w)); else later(true); });
+  const onResize = () => { if (saved) shown().forEach((w) => w.anchor && reanchor(w)); else later(true); };
+  window.addEventListener('resize', onResize);
   return {
     add,
     // after every window is added: the remembered layout, else the plan's
@@ -235,6 +244,16 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
       saved = null;
       store(key, null);
       arrange(true);
+    },
+    // the observers and listeners go, and the desk's elements with them (the page is torn down)
+    dispose() {
+      for (const o of observers) o.disconnect();
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('resize', onResize);
+      phone.removeEventListener('change', stack);
+      clearTimeout(queued);
+      for (const n of [root, gv, gh, toast]) n.remove();
     },
   };
 }
