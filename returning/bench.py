@@ -136,7 +136,8 @@ def main() -> None:
             print(f"{k:32} planned {v['planned']:.2f} hit {v['hit']:.2f} err p50 {v['err_p50']} p90 {v['err_p90']} "
                   f"σ_L {v['sigma_L']}")
         return
-    out = OUT / (("bench" if a.throws == 1 else f"bench{a.throws}") + ("" if a.sensor == "today" else f"_{a.sensor}") + a.tag + shard.suffix(a.shard) + ".json")
+    out = OUT / (("bench" if a.throws == 1 else f"bench{a.throws}") + ("" if a.sensor == "today" else f"_{a.sensor}")
+                 + ("" if a.level_scale == 1 else f"_lv{a.level_scale:g}") + a.tag + shard.suffix(a.shard) + ".json")
     jobs = shard.take([(b, i, tg, s, a.throws, not a.no_learn, a.mismatch, a.launch, a.told,
                         {} if a.sigma_vz is None else {"sigma_vz": a.sigma_vz}, a.sensor, a.level_scale)
                        for b in a.balls for i in a.incoming for tg in TARGETS for s in range(a.n)], a.shard)
