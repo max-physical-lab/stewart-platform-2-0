@@ -30,9 +30,6 @@ import traceback
 
 from aiohttp import web
 
-INSPECTOR = web.AppKey("inspector", object)
-
-
 class Refused(ValueError):
     """The page's question is malformed: 400, not the host's failure."""
 
@@ -114,6 +111,9 @@ class Remote:
     def close(self) -> None:
         if self.worker is not None:
             self.worker.close()
+
+
+INSPECTOR = web.AppKey("inspector", Remote)
 
 
 def _number(x, name: str) -> float:

@@ -54,7 +54,7 @@ def test_a_page_joining_while_the_session_builds_gets_it_and_a_dead_one_is_repla
             first.stop()  # a session whose thread died (a fatal error)
             ws = await c.ws_connect("/ws")
             assert json.loads((await ws.receive(timeout=60)).data)["type"] == "hello"
-            assert session.live is not first and session.live.thread.is_alive()
+            assert session.live is not first and session.live is not None and session.live.thread.is_alive()
             await ws.close()
     asyncio.run(go())
 

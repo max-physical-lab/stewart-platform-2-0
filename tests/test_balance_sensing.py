@@ -70,6 +70,7 @@ def _feed(latency: float, seed: int = 3, until: float = 2.0, spec: KFSpec = KFSp
 
 def test_late_frames_give_the_same_estimate_as_timely_ones():
     a, b = _feed(0.0), _feed(0.02)  # rewind + replay is exact
+    assert a.x is not None and b.x is not None
     assert np.allclose(a.x, b.x, atol=1e-9) and np.allclose(a.P, b.P, atol=1e-9)
 
 
@@ -169,6 +170,7 @@ def test_a_frame_older_than_the_history_is_dropped_and_any_other_is_used():
         kf.predict(k * 1.25e-3, np.array([0.0, 0.0]))
     times = [h[0] for h in kf.hist]
     assert times[0] > 1e-3
+    assert kf.x is not None
     x = kf.x.copy()
     kf.correct(times[0] - 1e-3, np.array([9.0, 9.0]))
     assert np.array_equal(kf.x, x) and kf.seen == 0.0  # too late to use

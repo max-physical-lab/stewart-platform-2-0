@@ -30,8 +30,7 @@ def depth(C, state, n: int) -> float:
     """Pair n of collider C at a placement state -> mm (≥ 0)."""
     i, k, _, joint, _ = C.pairs[n]
     R, t = C.placed(state)
-    tf = [None] * len(R)
-    tf[i], tf[k] = coal.Transform3s(R[i], t[i]), coal.Transform3s(R[k], t[k])
+    tf = {i: coal.Transform3s(R[i], t[i]), k: coal.Transform3s(R[k], t[k])}
     s, e = C.contacts(i, k, joint, R, t, state, tf)  # outside the bearing zone already
     if not len(s):
         return 0.0

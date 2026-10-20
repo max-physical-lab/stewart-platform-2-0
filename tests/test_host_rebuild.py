@@ -21,7 +21,7 @@ def test_a_rebuilt_machine_falls_calibrates_and_plans_anew(rig_json, monkeypatch
         s._build("golf", False)
         assert s.landed["golf"] is not fell and s.motion is not motion and s.built == ("b",)
         assert len(planned) == 2 and planned[-1] is s.plant.rig  # planned on the machine's own geometry
-        assert s.cal is not cal and s.cal.land.tolist() == cal.land.tolist()  # re-measured (the same CAD here)
+        assert s.cal is not cal and s.cal is not None and cal is not None and s.cal.land.tolist() == cal.land.tolist()  # re-measured (the same CAD here)
         kept = (s.built, s.landed, s.cal, s.motion, s.plant, s.safety)
         built[0] = "c"
 

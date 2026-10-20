@@ -123,6 +123,7 @@ def test_a_page_joining_a_paused_session_gets_the_frame_it_parked_on():
                     pass
             await asyncio.wait_for(paused(), 10)  # a deadline: a missing paused frame fails, not hangs
             live = app[SESSION].live
+            assert live is not None
             await ws.close()
             for _ in range(50):
                 if not live.gate.watched:

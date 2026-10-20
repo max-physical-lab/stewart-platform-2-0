@@ -88,7 +88,7 @@ def _constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
 
 class Plant(BallWorld, Reads):
     def __init__(self, ball: Ball | str | None = "golf", xml: Path = ASSETS / "stewart.xml", powered: bool = True, abs0=None,
-                 clocks=None, fast=True, vdc=MACHINE_VDC, surveyed: bool = True, macro: int | None = None, servo: dict | None = None):
+                 clocks=None, fast=True, vdc: float | None = MACHINE_VDC, surveyed: bool = True, macro: int | None = None, servo: dict | None = None):
         rig = json.loads((xml.parent / "rig.json").read_text())
         self.signature, self.home, envelope = _constrained(xml)  # home: mm, deg, about pose 0
         provenance.check("build", path=xml.parent / "provenance.json")  # its STEPs or materials changed since: refused

@@ -152,6 +152,7 @@ def test_unrefined_screen_rays_are_the_certify_rays_and_refined_ones_bracket_the
             assert r["s"] <= c["s"] < r["hi"] <= r["s"] + ds * (1 + 1e-9), (i, c["s"], r["s"], r["hi"])
         else:
             assert c["s"] == r["s"], i
+    assert each is not None
     for k in ("stiffT", "stiffR"):
         assert min(x[k] for x in each if x) == every["stiff"][k]
 
@@ -159,7 +160,7 @@ def test_unrefined_screen_rays_are_the_certify_rays_and_refined_ones_bracket_the
 DIRS = [[1, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0]]
 
 
-def _study(design, s=1, k=1):
+def _study(design, s: float = 1, k: float = 1):
     full = {"stiffT": k, "stiffR": k, "accT": 1, "accR": 1, "velT": 1, "velR": 1, "natural": 1, "inertia": 1}
     return {"design": design, "plateRadius": 100, "full": full, "rays": [{"dir": d, "s": s, "stop": None} for d in DIRS],
             "refine": 3, "home": {"violation": None}, "valid": True, "faults": 0, "sMin": s, "sMean": s, "fullReach": full}

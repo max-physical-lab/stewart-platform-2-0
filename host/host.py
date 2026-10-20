@@ -35,8 +35,10 @@ from __future__ import annotations
 import math
 from collections import deque
 from dataclasses import dataclass, replace
+from typing import Protocol
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 from balance.estimator import HISTORY
 from balance.kin import ZERO, CrankIK, pose_rotation
@@ -71,10 +73,16 @@ class Reading:
         return Reading(st.t.copy(), st.q.copy(), np.array(qd))
 
 
+class Mode(Protocol):
+    """What the host asks its mode each tick; `trims`, `may_trim`, `ext`, `frame` are optional (read with getattr/hasattr)."""
+
+    def pose(self, t: float, host: Host) -> np.ndarray: ...
+
+
 class Hold:
     """Hold one pose."""
 
-    def __init__(self, pose=ZERO):
+    def __init__(self, pose: ArrayLike = ZERO):
         self.target = np.array(pose, float)
 
     def pose(self, t: float, host: Host) -> np.ndarray:
@@ -104,7 +112,7 @@ class Host:
         self._solved: tuple[bytes, np.ndarray, np.ndarray] | None = None  # (pose, its crank angles, ok): the last IK with every leg closed
         self.setpoint = ZERO.copy()
         self.unreachable = False
-        self.mode = Hold()
+        self.mode: Mode = Hold()
         self.enc: Reading | None = None
         self.t = 0.0  # host time of the last tick
         self.ticks: deque = deque()  # (t, setpoint) per tick
@@ -196,10 +204,10 @@ class Host:
         """A camera frame reached the host (balance/sensor.py Frame); an external camera's view (balance/exttrack.py
         View, `external`) goes to the mode's `ext`, if it takes them."""
         if getattr(f, "external", False):
-            if hasattr(self.mode, "ext"):
-                self.mode.ext(f, self)  # pyright: ignore[reportAttributeAccessIssue]
-        elif hasattr(self.mode, "frame"):
-            self.mode.frame(f, self)
+            if (ext := getattr(self.mode, "ext", None)) is not None:
+                ext(f, self)
+        elif (frame := getattr(self.mode, "frame", None)) is not None:
+            frame(f, self)
 
     def pose_at(self, t: float, kind: str | None = None) -> np.ndarray:
         """The pose the host believes the plate had at time t (mm, deg). `kind`: another belief than the host's own

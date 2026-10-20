@@ -98,6 +98,7 @@ def test_the_weight_is_a_body_with_its_weight_and_moment():
     want = np.zeros(p.m.nv)
     mujoco.mj_applyFT(p.m, p.d, -0.2 * p.m.opt.gravity, np.zeros(3), o + R @ c, p._plate, want)
     assert np.allclose(got, want, atol=1e-9)  # bias = −(gravity's generalized force) = an upward 0.2 g at its center
+    assert p.ext.puck is not None
     assert c[2] > p.plate_top * 1e-3 and p.ext.puck["height"] == pytest.approx(2 * p.ext.puck["radius"])
     p.ext.weight(p.m, 0.0)
     mujoco.mj_forward(p.m, p.d)
@@ -178,7 +179,8 @@ def test_a_snapshot_keeps_the_weight_and_the_shaking_base(rig_json, tmp_path):
     for s in (a, b):
         s.runner.advance(s.plant.t + 1.0)
     fa, fb = report.frame(a), report.frame(b)
-    fa.pop("w"), fb.pop("w")
+    fa.pop("w")
+    fb.pop("w")
     assert np.array_equal(a.plant.d.qpos, b.plant.d.qpos) and fa == fb
     assert np.array_equal(b.plant.m.opt.gravity, [0, 0, -9.81]) and b.plant.m.body_mass[b.plant.ext.body] == 0.25
 

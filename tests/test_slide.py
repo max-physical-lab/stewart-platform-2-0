@@ -56,6 +56,7 @@ def test_on_the_wall_a_dragged_plate_slides_and_every_corner_is_certified():
     assert len(got) >= 2 and got[-1][3]  # the line stopped; it slid on, short of the target still
     poses = np.array([m[2] for m in got])
     assert poses[-1][5] > poses[0][5] + 1  # yaw went on past where the line stopped
+    assert g.work is not None
     sp = g.work.stream_space
     for p in poses:
         sp.reset()
@@ -85,6 +86,7 @@ def test_each_segment_between_corners_is_certified():
     g = WallGate(background=False)
     g.start(HOME)
     got = _streamed(g, HOME + [0, 0, 0, -40, 0, 30])
+    assert g.work is not None
     sp = g.work.stream_space
     for a, b in zip([HOME.tolist()] + [m[2] for m in got[:-1]], [m[2] for m in got]):
         sp.reset()
@@ -98,6 +100,7 @@ def test_a_failed_stream_walk_ends_the_stream():
     s = Safety()
     try:
         s.start(HOME)
+        assert s.wall.work is not None
         s.wall.work.stream_space.segment = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("engine"))
         assert s.stream(HOME + [1, 0, 0, 0, 0, 0]) is None
         assert not s.anchored and not s.walking  # the next target restarts it where the host rests

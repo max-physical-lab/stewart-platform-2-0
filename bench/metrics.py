@@ -7,6 +7,7 @@ from __future__ import annotations
 import gzip
 import json
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -89,7 +90,7 @@ def m_static(d):
     return out
 
 
-def step_metrics(t, p, t_cmd, target):
+def step_metrics(t, p, t_cmd, target) -> dict[str, Any] | None:
     p0 = p[0]
     span = target - p0
     if abs(span) < 1:
@@ -141,7 +142,7 @@ def m_repeat(d):
     # 整體座標偏移（0x92 遺留）另外報，重複性只看離散
     offset = float(np.median([x for sides in by.values() for v in sides.values() for x in v])) if by else 0.0
     by = {t: {k: [x - offset for x in v] for k, v in sides.items()} for t, sides in by.items()}
-    out = {"_frame_offset_deg": offset / DEG}
+    out: dict[Any, float | dict[str, Any]] = {"_frame_offset_deg": offset / DEG}
     for tgt, sides in by.items():
         allv = np.concatenate([np.array(v) for v in sides.values()])
         out[tgt] = dict(range_counts=float(np.ptp(allv)), sd_counts=float(allv.std()),

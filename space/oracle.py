@@ -32,7 +32,7 @@ import math
 import numpy as np
 
 from .collide import CLEAR, Collider
-from .error import ERR, extremes
+from .error import ERR, Err, extremes
 from .kin import pose_T, wrap
 from .limits import Limits
 from .scene import ASSETS, load_scene
@@ -75,12 +75,15 @@ def ball(pose, center, err, n: int, seed: int = 0) -> tuple[np.ndarray, list]:
 
     out, tags = [], []
     for k, u in enumerate(fib(n)):
-        out.append(at(e * u, None, 0.0)), tags.append(f"T{k}")
+        out.append(at(e * u, None, 0.0))
+        tags.append(f"T{k}")
     for k, w in enumerate(fib(n)):
-        out.append(at(np.zeros(3), w, e / rho)), tags.append(f"R{k}")
+        out.append(at(np.zeros(3), w, e / rho))
+        tags.append(f"R{k}")
     for k in range(n):
         lam, u, w = rng.uniform(), rng.normal(size=3), rng.normal(size=3)
-        out.append(at(lam * e * u / np.linalg.norm(u), w, (1 - lam) * e / rho)), tags.append(f"M{k}")
+        out.append(at(lam * e * u / np.linalg.norm(u), w, (1 - lam) * e / rho))
+        tags.append(f"M{k}")
     X = extremes(pose, center, err)
     return np.vstack([np.array(out), X]), tags + [f"X{k}" for k in range(12)]
 
@@ -106,12 +109,12 @@ def certified(doc: dict, tasks: dict) -> list:
 
 
 class Oracle:
-    def __init__(self, err=ERR):
+    def __init__(self, err: Err = ERR):
         scene = load_scene()
         self.limits = Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog)
         self.C = Collider(scene)
         self.space = Space(scene.rig, self.C, self.limits, err=err)
-        self.err = err
+        self.err: Err = err
 
     def at(self, P, n: int = N):
         """The first failure in the ball around P's pose (on its branch) ->

@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 
 import matplotlib as mpl
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 import matplotlib.pyplot as plt
 
 
@@ -103,11 +105,11 @@ def apply_common_style() -> None:
 
 
 def style_axes(
-    ax: mpl.axes.Axes,
+    ax: Axes,
     *,
     axis_style: Mapping[str, Any] | None = None,
     grid: bool | Mapping[str, Any] = False,
-) -> mpl.axes.Axes:
+) -> Axes:
     """Apply inward ticks, minor ticks, labels, spines, and optional grid."""
 
     style = dict(SUMMARY_AXES_STYLE if axis_style is None else axis_style)
@@ -154,7 +156,7 @@ def create_figure(
     *,
     include_colorbar: bool = False,
     dpi: int = 300,
-) -> tuple[mpl.figure.Figure, mpl.axes.Axes, mpl.axes.Axes | None]:
+) -> tuple[Figure, Axes, Axes | None]:
     """Create a fixed-size figure and explicitly positioned axes."""
 
     layout = layout or FigureLayout()
@@ -166,31 +168,31 @@ def create_figure(
 
     fig = plt.figure(figsize=(figure_width, figure_height), dpi=dpi)
     ax = fig.add_axes(
-        [
+        (
             layout.margin_left / figure_width,
             layout.margin_bottom / figure_height,
             layout.ax_width / figure_width,
             layout.ax_height / figure_height,
-        ]
+        )
     )
-    cax: mpl.axes.Axes | None = None
+    cax: Axes | None = None
     if include_colorbar:
         cax = fig.add_axes(
-            [
+            (
                 (layout.margin_left + layout.ax_width + layout.pad) / figure_width,
                 layout.margin_bottom / figure_height,
                 layout.colorbar_width / figure_width,
                 layout.ax_height / figure_height,
-            ]
+            )
         )
     return fig, ax, cax
 
 
 def style_colorbar(
-    ax: mpl.axes.Axes,
+    ax: Axes,
     *,
     axis_style: Mapping[str, Any] | None = None,
-) -> mpl.axes.Axes:
+) -> Axes:
     """Apply the shared inward tick treatment to a colorbar axis."""
 
     style = dict(SUMMARY_AXES_STYLE if axis_style is None else axis_style)

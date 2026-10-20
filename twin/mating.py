@@ -107,7 +107,7 @@ def bolt_mount(mount: list[Part], holes: np.ndarray, plate_face: np.ndarray,
     """Rigid transform bolting one mount (its parts) to the plate: the hole
     triangle congruent to the mount's, nearest in azimuth."""
     n = r3_dir if r3_dir @ up > 0 else -r3_dir  # bolt face faces the plate
-    top = max(mount, key=lambda p: _center(p) @ n)
+    top = max(mount, key=lambda p: float(_center(p) @ n))
     face = _face(top, n, outermost=True)
     src = _plane_hits(_holes(mount, n), face, n)
     if len(src) != 3:

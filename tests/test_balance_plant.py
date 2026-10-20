@@ -73,6 +73,7 @@ def test_ball_state_follows_a_moving_plate():
     assert np.abs(vel).max() > 50  # it is moving on the plate
     assert np.abs(fd - vel[1:-1]).max() < 0.01 * np.abs(vel).max()  # contact compliance jitters µm
     # rolling without slip: v = ω × (0, 0, r) relative to the plate
+    assert p.ball is not None
     r = p.ball.radius * 1e3
     w = np.array([s["spin"] for s in rows])
     roll_v = np.column_stack([w[:, 1] * r, -w[:, 0] * r])
@@ -88,13 +89,14 @@ def test_an_unplaced_ball_stays_out_of_the_world():
 def test_the_tilt_cap_is_the_one_certified_about_this_balls_pivot():
     p = Plant("golf")
     rec = json.loads((ASSETS / "motion_space.json").read_text())["home"]["balance"]["balls"]["golf"]
-    assert 0 < p.tilt_cap == rec["cap"]  # motion_space.json home.balance: the cap certified at home
+    assert p.tilt_cap is not None and 0 < p.tilt_cap == rec["cap"]  # motion_space.json home.balance: the cap certified at home
     c = pivot(p)[2]
     assert p._certified_cap({"balls": {"golf": {"pivot": c + 5e-7, "cap": 9.0}}}) == 9.0
     with pytest.raises(RuntimeError, match="npm run space"):  # the ball changed since: its cap is not certified
         p._certified_cap({"balls": {"golf": {"pivot": c + 1e-3, "cap": 9.0}}})
     with pytest.raises(RuntimeError, match="no home.balance"):
         p._certified_cap(None)
+    assert p.ball is not None
     p.ball = dataclasses.replace(p.ball, radius=0.02)  # a caller's own ball: never certified
     assert p._certified_cap(None) is None
     p.ball = None

@@ -91,6 +91,7 @@ def ik_root(P, table, d, half, s_max=S_MAX) -> dict:
         lo, k = s, k + 1
     if not stop:
         return {"s": s_max, "hi": None, "stop": None}
+    assert hi is not None  # a stop sets hi
     P.solve(at(lo))  # back to the clear side (a joint violation leaves P past it)
     while hi - lo > TOL:
         mid = (lo + hi) / 2
