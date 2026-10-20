@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import json
 import multiprocessing as mp
+import os
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -134,17 +135,40 @@ def _result(fut, what: str):
 TASKS = Path(__file__).resolve().parent.parent / "design" / "out" / "space_tasks.json"
 
 
-def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=None, explorers: int = EXPLORERS,
-                 explore_n: int = EXPLORE_N) -> dict:
+def in_assets(p) -> bool:
+    """p lies in web/assets under any spelling (case on APFS, symlinks, `..`: the directories compared as
+    files), or is a hard link of a file there."""
+    p = Path(p).absolute()
+    if not ASSETS.exists():
+        return False
+    if any(q.exists() and os.path.samefile(q, ASSETS) for q in (p, *p.parents)):
+        return True
+    return p.is_file() and any(f.is_file() and os.path.samefile(p, f) for f in ASSETS.iterdir())
+
+
+def _is_doc(p: Path) -> bool:
+    doc = ASSETS / "motion_space.json"
+    return os.path.samefile(p, doc) if p.exists() and doc.exists() else in_assets(p) and p.name.lower() == doc.name
+
+
+def motion_space(workers: int, out: str | Path = ASSETS / "motion_space.json", tasks_out: str | Path | None = None,
+                 explorers: int | None = None,
+                 explore_n: int | None = None) -> dict:
     """-> the motion_space.json doc; tasks_out: every task's result with its
     certified path (space/audit.py puts them to the oracle; default
-    design/out/space_tasks.json, or <out>.tasks.json beside another out)."""
+    design/out/space_tasks.json, or <out>.tasks.json beside another out).
+    explorers, explore_n (None: space/reseed.py's 6 × 400, the assets' search; its first trees are those):
+    a wider search writes nowhere in web/assets and records its budget (`budget`) in both files."""
     if workers < 1:
         raise ValueError(f"workers {workers}: want ≥ 1")
     out = Path(out)
-    if (explorers, explore_n) != (EXPLORERS, EXPLORE_N) and out.resolve() == (ASSETS / "motion_space.json").resolve():
-        raise ValueError("a wider search (explorers, explore_n) goes to another out: SEARCH versions the assets' own")
-    tasks_out = Path(tasks_out) if tasks_out else TASKS if out == ASSETS / "motion_space.json" else out.with_suffix(".tasks.json")
+    budget = {"explorers": EXPLORERS if explorers is None else explorers,
+              "explore_n": EXPLORE_N if explore_n is None else explore_n}
+    wide = (budget["explorers"], budget["explore_n"]) != (EXPLORERS, EXPLORE_N)
+    tasks_out = Path(tasks_out) if tasks_out else TASKS if _is_doc(out) else out.with_suffix(".tasks.json")
+    if wide and (in_assets(out) or in_assets(tasks_out)):
+        raise ValueError(f"a wider search {budget} writes nowhere in web/assets (SEARCH versions the assets' own): "
+                         f"{out}, {tasks_out}")
     t0 = time.perf_counter()
     scene = load_scene()
     limits = json.loads((ASSETS / "joint_limits.json").read_text())
@@ -157,7 +181,7 @@ def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=None,
     pool = ProcessPoolExecutor(workers, mp.get_context("spawn"), initializer=_init)
     try:
         ext = {task: pool.submit(_extreme, *task) for task in tasks}
-        trees = [pool.submit(_explore, explore_n, i + 1) for i in range(explorers)]  # the first 6: the assets' own
+        trees = [pool.submit(_explore, budget["explore_n"], i + 1) for i in range(budget["explorers"])]  # first 6: the assets' own
         coarse = {z: pool.submit(_base, z) for z in range(0, 65, 5)}
         bases = []
         for z, fut in coarse.items():
@@ -215,9 +239,11 @@ def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=None,
            "crankMargin": CRANK_MARGIN, "symmetries": [g.name for g in G], "extents": extents, "crank": crank,
            "home": home, "certified": [{"by": name(r, lambda o: _label(*o)), "pose": [_f(x) for x in r["pose"]]}
                                        for r in results]}
+    head = {"budget": budget} if wide else {}  # a wider search's doc does not pass as the assets' own
+    doc |= head
     out.write_text(pretty(doc), encoding="utf-8")
     tasks_out.parent.mkdir(parents=True, exist_ok=True)
-    tasks_out.write_text(json.dumps({"signature": doc["signature"], "tasks": [
+    tasks_out.write_text(json.dumps({"signature": doc["signature"], **head, "tasks": [
         {**{k: r[k] for k in ("value", "pose", "path", "passes", "ms")}, "task": name(r, lambda o: _label(*o)),
          "stop": stop_text(r["stop"])} for r in results]}), encoding="utf-8")
     busy = sum(r["ms"] for r in results + bases + trees) / 1000
