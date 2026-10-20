@@ -9,13 +9,13 @@ export const TWIST_RAD = Math.PI / 2; // the sweep about the plate's center for 
 
 export const TARGETS = {
   plate: { target: 'plate', kind: 'force', cap: 'force', color: '--accent', icon: '✋', hint: 'hit · push',
-    push: 'Drag', hit: 'Tap', unit: 'N', hitUnit: 'N·s' },
+    push: 'Push', hit: 'Tap', unit: 'N', hitUnit: 'N·s' },
   rim: { target: 'plate', kind: 'torque', cap: 'torque', color: '--pose-yaw', icon: '↻', hint: 'rim: twist',
-    push: 'Turn', hit: 'Twist', unit: 'N·m', hitUnit: 'N·m·s' },
+    push: 'Twist', hit: 'Twist', unit: 'N·m', hitUnit: 'N·m·s' },
   ball: { target: 'ball', kind: 'force', cap: 'ball', color: '--pose-roll', icon: '💨', hint: 'ball: wind',
-    push: 'Nudge', hit: 'Kick', unit: 'N', hitUnit: 'N·s' },
+    push: 'Wind', hit: 'Tap', unit: 'N', hitUnit: 'N·s' },
   table: { target: 'base', kind: 'accel', cap: 'base', color: '--sky', icon: '〰', hint: 'table: shake',
-    push: 'Slide', hit: 'Jolt', unit: 'm/s²', hitUnit: 'm/s' },
+    push: 'Shake', hit: 'Tap', unit: 'm/s²', hitUnit: 'm/s' },
 };
 
 const r1 = (xy) => xy.map((x) => Math.round(x * 10) / 10);
@@ -66,4 +66,4 @@ export const sayLoop = (T, key, { f, f1, amp }) => {
   const [sine, chirp] = PERIODIC[key] ?? PERIODIC.plate;
   return f1 === undefined ? `≈ ${sine} ${fix(amp)} ${T.unit} ${+f.toFixed(1)} Hz` : `≈ ${chirp} ${fix(amp)} ${T.unit} ${+f.toFixed(1)}–${+f1.toFixed(1)} Hz`;
 };
-export const sayHold = (T, v) => `≈ ${{ plate: 'Press', rim: 'Wrench', ball: 'Blow' }[Object.keys(TARGETS).find((k) => TARGETS[k] === T)]} ${fix(v)} ${T.unit}`;
+export const sayHold = (T, v) => `≈ ${{ plate: 'Push', rim: 'Twist', ball: 'Wind' }[Object.keys(TARGETS).find((k) => TARGETS[k] === T)]} ${fix(v)} ${T.unit}`;

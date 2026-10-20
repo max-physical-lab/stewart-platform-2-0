@@ -79,7 +79,7 @@ def test_a_stream_follows_the_page_is_capped_and_ends_when_it_goes_quiet(live):
     live._apply({"type": "sim", "action": "stream", "id": e["id"], "vec": [1e4, 0, 0]})
     assert _last(_go(live, 0.02))["now"] == pytest.approx(STREAM["force"], abs=1e-3)  # a wild drag is held to the cap
     d = _go(live, TTL + 0.3)  # nobody feeds it
-    assert not _last(d)["live"] and "Drag" in _last(d)["say"]
+    assert not _last(d)["live"] and "Push" in _last(d)["say"]
     with pytest.raises(ValueError):
         live._apply({"type": "sim", "action": "stream", "id": e["id"], "vec": [1, 0, 0]})  # it ended
 
@@ -106,7 +106,7 @@ def test_the_table_jolts(live):
     live._apply({"type": "sim", "action": "disturb", "target": "base", "kind": "accel", "profile": "impulse", "size": 0.05,
                  "dir": [1, 0, 0]})
     d = _go(live, 0.05)
-    assert _last(d)["on"] == "base" and _last(d)["say"].startswith("Jolt")
+    assert _last(d)["on"] == "base" and _last(d)["say"].startswith("Tap")
 
 
 def test_gestures_are_held_to_their_caps(live):
@@ -146,14 +146,14 @@ def test_the_hands_other_targets_act_and_end(live):
     live._apply(_msg(target="plate", kind="torque", profile="stream", dir="yaw"))
     live._apply({"type": "sim", "action": "stream", "vec": [0, 0, -1.5]})
     e = _last(_go(live, 0.01))
-    assert e["on"] == "torque" and e["say"].startswith("Turn") and e["axis"] == pytest.approx([0, 0, -1])
+    assert e["on"] == "torque" and e["say"].startswith("Twist") and e["axis"] == pytest.approx([0, 0, -1])
     live._apply({"type": "sim", "action": "stream", "end": True})
     live._apply(_msg(target="base", kind="accel", profile="stream", dir=[1, 0, 0]))
     live._apply({"type": "sim", "action": "stream", "vec": [4, 0, 0]})
-    assert _last(_go(live, 0.01))["say"].startswith("Slide")
+    assert _last(_go(live, 0.01))["say"].startswith("Shake")
     live._apply({"type": "sim", "action": "stream", "end": True})
     live._apply(_msg(target="plate", kind="torque", profile="hold", size=2.0, dir=[0, 0, -1]))
-    assert _last(_go(live, 0.01))["say"].startswith("Wrench")
+    assert _last(_go(live, 0.01))["say"].startswith("Twist")
     live._apply(_msg(target="base", kind="accel", profile="periodic", size=3.0, f=1.0, f1=4.0, T=20, dir=[0.6, 0.8, 0]))
     assert _last(_go(live, 0.01))["say"].startswith("Shake chirp")
     live._apply(_msg(target="plate", kind="force", profile="periodic", size=2.0, f=1.8, T=20, point=[10, 5], dir=[1, 0, 0]))
