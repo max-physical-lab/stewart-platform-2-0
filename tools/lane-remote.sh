@@ -2,7 +2,7 @@
 # tools/lane.sh's forwarder: the heavy job goes to the warm AWS box (tools/cloud-up.sh)
 # instead of running on this Mac. Not called by hand:
 #   lane-remote.sh --check                       exit 0 when the warm box is up (30 s cache)
-#   lane-remote.sh --available                   exit 0 when a job may go to the cloud; 2: no key; 3: the day's budget is spent (test-changed uses it)
+#   lane-remote.sh --available                   exit 0 when a job may go to the cloud; 2: no key; 3: the budget is spent (test-changed uses it)
 #   lane-remote.sh <fallback file> <p> <cmd …>   forward; the exit status is the job's. Anything but
 #                                                a forwarded run leaves a reason in <fallback file>: lane.sh runs it here.
 #
@@ -120,7 +120,7 @@ box_up() {
 
 case ${1:-} in
   --check) box_up; exit ;;  # the box is up now (no boot)
-  --available) [ -f "$KEY" ] || exit 2; cloud_budget_ok 2>/dev/null || exit 3; exit 0 ;;  # 0: a job may go to the cloud; 2: no key (no cloud here at all); 3: today's budget is spent
+  --available) [ -f "$KEY" ] || exit 2; cloud_budget_ok 2>/dev/null || exit 3; exit 0 ;;  # 0: a job may go to the cloud; 2: no key (no cloud here at all); 3: the budget is spent
 esac
 FB=$1 p=$2; shift 2
 to_local() {  # to_local <reason> <warn 0|1>

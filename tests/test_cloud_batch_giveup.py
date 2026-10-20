@@ -1,5 +1,5 @@
 """A batch whose box is gone: cloud-up runs in the background (the status file keeps being written, so the stop guard still sees the batch),
-and a box that cannot be had because today's budget is spent or the spot quota is full ends the run after SP2_BATCH_GIVEUP_MIN minutes
+and a box that cannot be had because the budget is spent or the spot quota is full ends the run after SP2_BATCH_GIVEUP_MIN minutes
 instead of waiting for ever. Driven on the fake clock (batch_driver.py): a "minute" is one fake second (SP2_BATCH_MIN_S=1)."""
 
 import pytest
