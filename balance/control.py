@@ -75,6 +75,7 @@ class ControlSpec:
     s_min: float = 10.0  # mm
     i_band: float = 10.0  # mm: the integral runs only this close to the target ...
     i_dwell: float = 0.0  # s: ... and only after both have held this long (0: at once)
+    i_unwind: float = 0.0  # (1: an error against the integral's sign unwinds it at any speed, outside the gate)
     i_speed: float = 1e9  # mm/s: ... and only while the ball is slower than this (off). band 40 + speed 60 lifts the
     #   constant-load limit 0.48 → 1.13 m/s² but slows the Monte Carlo's pushes (median 0.94 → 1.21 s): docs/balance-limits.md
     tilt_max: float = 12.0  # deg, cap on the tilt
@@ -193,7 +194,7 @@ class Balancer:
         self.t = t
         s, a, ie, w, hold, pose = self.spec, np.empty(2), np.empty(2), np.empty(2), np.empty(1), np.empty(6)
         ctlkernel.step(self.K, self.r, est["pos"], est["vel"], est["bias"], self.a, self.ie, self.w, self.hold, float(dt), float(self.k),
-                       float(self.a_cap), float(self.w_cap), float(s.i_band), float(s.i_speed), float(s.i_dwell), float(s.guard),
+                       float(self.a_cap), float(self.w_cap), float(s.i_band), float(s.i_speed), float(s.i_dwell), float(s.i_unwind), float(s.guard),
                        float(s.allow), float(s.lift), float(s.s_min), float(s.tilt_max), self.c, a, ie, w, hold, pose)
         self.a, self.ie, self.w, self.hold = a, ie, w, float(hold[0])
         return pose
@@ -205,12 +206,14 @@ class Balancer:
         if est["ok"]:
             e = est["pos"] - self.r
             capped = np.hypot(self.a[0], self.a[1]) >= self.a_cap * 0.999
+            acc = False
             if np.hypot(*e) < self.spec.i_band and np.hypot(*est["vel"]) < self.spec.i_speed and not capped:  # conditional integration: no windup
                 self.hold += dt
-                if self.hold >= self.spec.i_dwell:
-                    self.ie = self.ie + e * dt
+                acc = self.hold >= self.spec.i_dwell
             else:
                 self.hold = 0.0
+            unwind = (e * self.ie < 0) & (self.spec.i_unwind > 0)  # per axis
+            self.ie = np.where(acc | unwind, self.ie + e * dt, self.ie)
             z = np.stack([self.ie, e, est["vel"], self.a + est["bias"]])  # (4 states, 2 axes)
             w = -self.K @ z
             if self.spec.guard > 0:

@@ -5,6 +5,7 @@ else within a few ulp. Each branch is reached and counted: the guard's vc ≤ 0 
 tilt cap, the integral run and held, no estimate (levelling: the Python's)."""
 
 import numpy as np
+import pytest
 
 from balance.control import Balancer, ControlSpec
 from source.platform import mirrors_accelerate
@@ -59,7 +60,8 @@ def _run(spec: ControlSpec, seed: int, n: int = 9000) -> dict:
 
 def test_the_kernels_balancer_is_numpys():
     for spec, seed in ((ControlSpec(), 1), (ControlSpec(i_band=40.0, i_speed=60.0), 2), (ControlSpec(guard=0.0), 3),
-                       (ControlSpec(i_band=40.0, i_speed=60.0, i_dwell=0.05), 4)):
+                       (ControlSpec(i_band=40.0, i_speed=60.0, i_dwell=0.05), 4),
+                       (ControlSpec(i_band=40.0, i_speed=60.0, i_dwell=0.05, i_unwind=1.0), 5)):
         hits = _run(spec, seed)
         assert hits["cap"] > 50 and hits["integrated"] > 50 and hits["held"] > 50 and hits["lost"] > 50, (spec, hits)
         assert spec.guard == 0 or (hits["away"] > 50 and hits["short"] > 50), (spec, hits)
@@ -82,3 +84,13 @@ def test_the_integral_waits_i_dwell_after_the_gate_opens_and_starts_over_when_it
     for i in range(131, 180):
         b(i * 1e-3, still)
     assert b.ie[0] == ie  # 49 ms open again
+
+
+def test_unwinding_runs_outside_the_gate_and_only_against_the_integrals_sign():
+    spec = ControlSpec(i_band=40.0, i_speed=60.0, i_unwind=1.0)
+    b = Balancer(0.4, PIVOT, spec)
+    b.ie = np.array([5.0, 5.0])
+    fast = {"ok": True, "pos": np.array([-20.0, 20.0]), "vel": np.array([300.0, 0.0]), "bias": np.zeros(2), "sigma": 0.5, "seen": 0.0}
+    b(0.0, fast)
+    b(0.1, fast)  # too fast for the gate: x (error against ie) unwinds, y (error with ie) does not grow
+    assert b.ie[0] == pytest.approx(5.0 - 20.0 * 0.1) and b.ie[1] == 5.0
