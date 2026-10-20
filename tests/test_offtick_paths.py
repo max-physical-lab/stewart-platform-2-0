@@ -1,13 +1,14 @@
-"""catching/offtick.py's result paths on a stub (no plant, no worker process): model waits for its round trip, wall
-for the pipe; late past due, stale on a re-arm or a key the tick thread replaced (but not on its own take-over of the
-pending plan, which it then does itself), busy while one is out; the worker's error raised with its traceback."""
+"""catching/offtick.py's result paths on a stub (no plant, no worker process): model waits for its round trip; late
+past due, stale on a re-arm or a key the tick thread replaced (but not on its own take-over of the
+pending plan, which it then does itself), busy while one is out; pickled without its pipe; the worker's error raised with its traceback."""
 
+import pickle
 from collections import deque
 from types import SimpleNamespace
 
 import pytest
 
-from catching.offtick import OffTick
+from catching.offtick import OffTick, offtick
 from catching.offwire import Wire, WorkerError, reply
 
 
@@ -87,23 +88,23 @@ def test_a_pending_plan_taken_over_here_or_by_the_tick_is_not_stale():
     assert s.pending == (0.01, ("path3",), ["ev3"]) and s.stats["stale"] == 0
 
 
-def test_wall_waits_for_the_pipe_and_a_call_while_one_is_out_is_busy():
-    s = Stub("wall")
-    s.out({"zb": (3.0, 4.0)}, back=False)
-    s._call("_plan", 0.001, 0.011, (0.001,))
+def test_a_call_while_one_is_out_is_busy():
+    s = Stub("model")
+    s.out({"zb": (3.0, 4.0)})
+    s._call("_plan", 0.001, 0.011, (0.001,))  # the first is back on the plant's clock at 0.004: still out
     assert s.stats["busy"] == 1 and not s._off["conn"].sent
-    q, s._off["conn"].q = s._off["conn"].q, []
-    s._take(0.003)
-    assert s._off["out"] is not None and s.zb == (1.0, 2.0)
-    s._off["conn"].q = q
     s._take(0.004)
-    assert s.zb == (3.0, 4.0)
-    s.out({"zb": (5.0, 6.0)}, back=False)
-    q, s._off["conn"].q = s._off["conn"].q, []
-    s._take(0.012)  # past due and not back: dropped when it is
-    s._off["conn"].q = q
-    s._take(0.013)
-    assert s.zb == (3.0, 4.0) and s.stats["late"] == 1 and s._off["out"] is None
+    assert s.zb == (3.0, 4.0) and s._off["out"] is None
+
+
+def test_pickled_without_its_pipe_and_its_class_by_name():
+    s = Stub("model")
+    s.out({"zb": (3.0, 4.0)})
+    t = pickle.loads(pickle.dumps(s))  # (the live session's snapshot: host/snapshot.py)
+    assert t._off["conn"] is None and s._off["conn"] is not None and t._off["out"]["msg"] == s._off["out"]["msg"]
+    from catching.steer import SteerCatch
+    cls = offtick(SteerCatch)
+    assert offtick(SteerCatch) is cls and pickle.loads(pickle.dumps(cls)) is cls
 
 
 def test_the_workers_error_is_raised_with_its_traceback():

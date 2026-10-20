@@ -14,6 +14,8 @@ Catch 的唯一參數是**球的初始位置**：在板心 (r, φ)、板頂上�
 
 ## 2. 結果（每顆 432 次；Δ 為百分點，配對對 today）
 
+**現行預設 = steer25_acc_half**（129b2b7 起是主機的 Catch、frontier 的 `--variant default`；與舊 steer25_acc_half 逐位元相同：18/18 次）。下表其餘列都已連程式刪除（today、today_blend、intercept、speed、acc、acc_half、acc_quarter、speed_low、walls、camera、lagged、wait／intercept／steer 等在 z 10/40/60），數字留作「試過沒進」的紀錄。另：steer25_acc_quarter 水平 golf 365/432，低於 acc_half 的 377–410（同為水平，不同版本）。A_PLAN 減半的代價：從靜止零撞擊 dock 的落高由 ~10 mm 降到 ~4 mm（10 mm 落下改成先 touch），在格點 h ≥ 30 mm 之下。
+
 「Δ 同水平」= 對**同一水平劑量**的 today 配對（只看規劃器的效果）；「Δ 對 ×1」= 對水平照抽的 today（規劃器 + 水平一起）。
 
 | 變體 | golf 接住 | Δ 同水平 [95 % CI] | pingpong 接住 | Δ 同水平 [95 % CI] |
@@ -71,15 +73,15 @@ Catch 的唯一參數是**球的初始位置**：在板心 (r, φ)、板頂上�
 - 同一版本（含 e357088 之後）重跑整張表：st、ck、j43–j65 列；`today_blend`（交棒混合用在 today）。
 - 感測階梯（外部三相機 ext3…ext3_listed、魚眼 fish160/180、oracle 告知釋放）× 水平 0/照抽：`cs`、`fs` 列。外部相機看得早，但 1 m 以上的損失主要是水平，預期水平照抽時增益小。
 - **線上水平估計**（Return 的 `host/level.py` EKF，3 次接觸 ±0.05°；`Host.trim`）：Catch 用 `trims` 開啟後，用同一張表量「照抽水平 + 學習」離水平上限（91–94 %）多近。
-- 離 tick 規劃在即時 session（`host/live.py`）：`wall` 模式接上 live 的 Catch、worker 的生命週期、閒時的 GC；實機主機另需排程隔離（獨占核心／QoS），oscar 的兩次排程尖峰即此。
+- 離 tick 規劃的 54 次 A/B（model 34 對 tick 32）有混雜：acc_half 是在試驗行程裡改模組常數，spawn 的 worker 沒有，worker 用 A_PLAN 30 000 規劃。129b2b7 改成常數，要在 oscar 重跑。即時 session 已用 `model`（模擬時鐘與牆鐘脫鉤：`wall` 會讓接球時序隨 session 的步調變，已刪）；實機主機到時要的是牆鐘套用與排程隔離（獨占核心／QoS）。
 - 主機在不可達姿態保持 q、回到可達時一步跳過去：實機上是階躍命令（主機的後續工作）。
 
 ## 7. 重現
 
 ```bash
-uv run python -m catching.frontier --variant steer25_acc_half --ball golf --level-scale 1 -n 8 -j 8 -o design/out/catching/x   # 一列（雲端：tools/cloud-batch.sh，~15 min @ 8 workers）
-uv run python -m catching.compare <目錄或 frontier-*.json …> [--base today] [--json out.json]   # 配對比較、CI、損失原因、h × r 地圖
-uv run python -m catching.trace --variant steer25_acc_half --level-scale 0 --ball golf --h 300 --r 120   # 單次的 10 ms 時序
-SP2_LOCAL=1 sh tools/rtf.sh uv run python -m catching.frontier --variant steer25_acc_half --ball golf -n 1 -j 1 --planner model -o design/out/catching/offtick   # 離 tick 規劃的時序（牆鐘相關：只在 oscar；tick 對照組是純模擬，走雲端）
+uv run python -m catching.frontier --ball golf -n 8 -j 8 -o design/out/catching/x   # 預設 Catch 一列（--world、--latency、--de-scale：校準誤差，catching/worlderr.py）（雲端：tools/cloud-batch.sh，~15 min @ 8 workers）
+uv run python -m catching.compare <目錄或 frontier-*.json …> [--base default] [--json out.json]   # 配對比較、CI、損失原因、h × r 地圖
+uv run python -m catching.trace --level-scale 0 --ball golf --h 300 --r 120   # 單次的 10 ms 時序
+SP2_LOCAL=1 sh tools/rtf.sh uv run python -m catching.frontier --ball golf -n 1 -j 1 --planner model -o design/out/catching/offtick   # 離 tick 規劃的時序（牆鐘相關：只在 oscar；tick 對照組是純模擬，走雲端）
 ```
-需要 `motion_space.json home.lateral`（intercept/steer）：`uv run python -m catching.lateral -j 16`（雲端 ~31 s）。
+需要 `motion_space.json home.lateral`（預設 Catch 的側滑）：`uv run python -m catching.lateral -j 16`（雲端 ~31 s）。

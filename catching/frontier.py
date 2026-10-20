@@ -132,7 +132,7 @@ def main() -> None:
     ap.add_argument("--hold", type=float, default=0.0, help="s the ball is held in view where it starts first")
     ap.add_argument("--level-scale", type=float, default=1.0,
                     help="the hidden level error drawn × this (the world's, not the host's: 0 = a level machine)")
-    ap.add_argument("--planner", default="tick", choices=("tick", "proc", "model", "wall"),
+    ap.add_argument("--planner", default="tick", choices=("tick", "proc", "model"),
                     help="where the plans are made (catching/offtick.py; not tick: each worker process starts a planner "
                          "process too, ~0.1 GB peak (no plant): a lane's per-process GB covers it, count -j as before)")
     ap.add_argument("--vh", type=float, default=0.0, help="mm/s: thrown sideways (release)")
