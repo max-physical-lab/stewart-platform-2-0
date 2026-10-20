@@ -26,7 +26,7 @@ class _Glide:
 @dataclass(frozen=True)
 class ReturnSpec:
     n_min: int = 4  # frames of a flight before it is planned
-    sigma_vz: float = 80.0  # mm/s
+    sigma_vz: float = 150.0  # mm/s (docs/return.md §6.2: +3 % hits at 120/150 vs 80, no landing-error cost)
     commit: float = 0.03  # s: no replan once the contact is closer (its window's half and a frame)
     every: float = 0.03  # s between replans of a flight (a plan ~10 ms: the live RTF), and the last frame before the commit
     plan_delay: float = 0.015  # s from a frame's arrival to its plan in force (the planner: ~9 ms on oscar)
