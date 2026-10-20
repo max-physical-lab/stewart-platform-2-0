@@ -5,7 +5,7 @@ import pytest
 
 from balance.ball import BALLS
 from balance.kin import CrankIK
-from host.level import PRIOR, Level
+from host.level import FLOOR, LIMIT, PRIOR, RAMP, SENT, STREAK, Level, ramp
 from returning.strike import law as law_of
 from returning.strike import strike
 
@@ -59,8 +59,57 @@ def test_a_rebound_off_another_plate_is_refused(rig_json):
     assert not lv.observe(m, POSES[0], 0.0, LAW, BALL, None) and lv.rejected == {"gate": 1}
 
 
-def test_the_ramp_is_rate_limited(rig_json):
+def test_the_ramp_is_rate_limited_and_ends_in_none():
+    assert ramp(None, np.full(6, 0.01), 1 / 800) == pytest.approx(np.full(6, RAMP / 800))
+    cur = np.full(6, RAMP / 1600)
+    assert ramp(cur, None, 1 / 800) is None and ramp(None, None, 1 / 800) is None
+
+
+def test_the_trim_is_solved_once_per_mean(rig_json, monkeypatch):
     lv = Level(CrankIK(rig_json))
-    lv.mean = np.array([1.5, 0.0])
-    step = lv.ramp(None, 1 / 800)
-    assert np.abs(step).max() == pytest.approx(0.05 / 800)
+    lv.mean = np.array([0.5, -0.2])
+    t0 = lv.trim()
+    monkeypatch.setattr(lv, "zero", lambda d: pytest.fail("solved again"))
+    assert lv.trim() is t0
+
+
+def test_the_mean_stays_in_the_support_and_a_streak_forgets_it(rig_json):
+    lv = Level(CrankIK(rig_json))
+    d = np.array([1.5, 0.0])  # at the edge: contacts that pull past it are held there
+    for v_in in ([300.0, 200.0, -3000.0], [-500.0, 100.0, -2500.0], [100.0, -600.0, -3500.0]):
+        lv.observe(contact(lv, POSES[0], d + [0.4, 0], v_in, sd=5.0), POSES[0], 0.0, LAW, BALL, None)
+    assert np.all(np.abs(lv.mean) <= LIMIT) and lv.n >= 1
+    m = contact(lv, POSES[0], [0.0, 0.0], [200.0, 0.0, -3000.0], sd=5.0)
+    m["v_out"] = m["v_out"] + np.array([400.0, 0.0, 0.0])
+    for _ in range(STREAK):
+        lv.observe(m, POSES[0], 0.0, LAW, BALL, None)
+    assert lv.diverged == 1 and np.all(lv.mean == 0) and lv.sd == pytest.approx([PRIOR, PRIOR])
+
+
+def test_the_covariance_has_a_floor_and_grows_per_throw(rig_json):
+    lv = Level(CrankIK(rig_json))
+    rng = np.random.default_rng(5)
+    for k in range(30):
+        lv.observe(contact(lv, POSES[k % 3], [0.3, 0.3], [300.0, 200.0 - 20 * k, -3000.0], sd=2.0, rng=rng), POSES[k % 3],
+                   0.0, LAW, BALL, None)
+    assert np.all(lv.sd >= FLOOR - 1e-12)
+    sd = lv.sd.copy()
+    lv.new_throw()
+    assert np.all(lv.sd > sd)
+
+
+def test_a_zero_error_moves_the_workspace_less_than_the_sent_bound(rig_json):
+    """SENT's numbers: FK(IK(P) − Z(δ)) − P over random poses of the task box, |δ| ≤ LIMIT per axis."""
+    lv = Level(CrankIK(rig_json))
+    rng = np.random.default_rng(0)
+    worst = np.zeros(2)
+    for _ in range(150):
+        P = np.r_[rng.uniform(-25, 25, 2), 30 + rng.uniform(-25, 25), rng.uniform(-20, 20, 2), rng.uniform(-20, 20)]
+        try:
+            q = lv.ik.solve(P, lv.q0)
+        except ValueError:
+            continue
+        for d in ([LIMIT, LIMIT], [LIMIT, -LIMIT]):
+            dev = np.abs(lv.ik.forward(q - lv.zero(d), P) - P)
+            worst = np.maximum(worst, [dev[:3].max(), dev[3:].max()])
+    assert np.all(worst < SENT)
