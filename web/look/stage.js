@@ -6,6 +6,7 @@
 // stay as exported (parts are identified by them).
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { token } from '../shared/tokens.js';
 
 const ENV = 0.55; // environment reflection strength (material.envMapIntensity)
 // Radial alpha: solid to 60 % of the radius, fading out at the rim.
@@ -20,7 +21,6 @@ function feather() {
   return new THREE.CanvasTexture(c);
 }
 
-const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const KEY_OFFSET = new THREE.Vector3(260, -320, 700); // key light, from the model center (mm)
 const SHADOW_MARGIN = 60; // mm around the model (the plate moves ~±40 mm)
 
@@ -145,8 +145,8 @@ export function createStage(renderer, scene) {
 
   // Re-read the --stage-* tokens.
   function sync() {
-    disc.material.color.set(token('--stage-disc') || '#8f9aa6');
-    floor.material.opacity = +token('--stage-shadow') || 0.22;
+    disc.material.color.set(token('--stage-disc'));
+    floor.material.opacity = +token('--stage-shadow');
   }
   sync();
 

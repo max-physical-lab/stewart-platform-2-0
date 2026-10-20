@@ -13,10 +13,10 @@
 // pass may be the draw that refreshes the shadow map, without what it hides:
 // fine while nothing outside the model casts a shadow (ghost, heat: none).
 import { el } from './ui.js';
+import { token } from '../shared/tokens.js';
 
 const SHOT_MS = 29; // a moving model is shot at most this often: every other frame at 60 Hz
 export const FOV_RANGE = [30, 150]; // deg across the spec's axis: a pinhole past ~150 is all stretched corners
-const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 // -> {canvas, fov (the FOV row: label, slider, value, spec), setFov(deg),
 //     show(on) (drawn only while shown), fit() (after its box changed), mark(px)}
@@ -45,11 +45,12 @@ export function eyeView(app, { onFov = (..._a) => {} } = {}) {
 
   // dirty: draw at the next main draw (shown, resized, theme, FOV); stale: the
   // mark changed, or the last shot was over a shadow map not yet redrawn
-  let dirty = true, stale = false, on = true, sky, ink, font; // the theme's: the picture's sky, the mark's color and font
+  let dirty = true, stale = false, on = true, sky, ink, font, size; // the theme's: the picture's sky, the mark's color, font and size (px)
   const theme = () => {
-    sky = token('--stage-sky') || '#e6e7e3';
-    ink = token('--sky') || '#7cc3ee';
-    font = token('--font-mono') || 'monospace';
+    sky = token('--stage-sky');
+    ink = token('--sky');
+    font = token('--font-mono');
+    size = parseFloat(token('--text-data'));
   };
   theme();
   const redraw = () => { dirty = true; v.render(); };
@@ -157,7 +158,7 @@ export function eyeView(app, { onFov = (..._a) => {} } = {}) {
   function drawMark() {
     if (seen === undefined) return;
     const s = canvas.width / 320; // sizes as at the default width
-    ctx.font = `${11 * s}px ${font}`;
+    ctx.font = `${size * s}px ${font}`;
     ctx.fillStyle = ctx.strokeStyle = ink;
     ctx.lineWidth = 1.5 * s;
     if (seen === null) { ctx.fillText('ball not seen', 8 * s, 16 * s); return; }
