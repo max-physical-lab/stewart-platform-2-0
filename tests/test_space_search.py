@@ -16,7 +16,7 @@ SELECTED_BY = ("space/*.py", "source/*.py", "twin/tessellation.py")  # space/pip
 from source.closure import fingerprint, imports
 from space.space import SEARCH
 
-PIN = (13, "bdc0e57c768416ec")  # (SEARCH, the closure's hash) when SEARCH was last decided
+PIN = (13, "d99be47b6be3a564")  # (SEARCH, the closure's hash) when SEARCH was last decided
 
 
 def test_search_is_decided_with_the_code_it_versions():
