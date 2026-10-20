@@ -18,7 +18,8 @@ def test_a_dossier_round_trips_its_balance_logs_and_cal(tmp_path):
     t = np.arange(0, 1, 0.01)
     d.put_balance("offset", {"t": t, "est_pos": np.c_[t, -t], "cmd": np.zeros((len(t), 6))})
     d.put_cal(Cal(np.arange(6) * 0.01, np.eye(6), 5))
-    assert np.allclose(d.balance("offset")["pos"][:, 1], -t) and d.cal().n == 5
+    cal = d.cal()
+    assert np.allclose(d.balance("offset")["pos"][:, 1], -t) and cal is not None and cal.n == 5
     assert Dossier(tmp_path / "other").cal() is None
 
 

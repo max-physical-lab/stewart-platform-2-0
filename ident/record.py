@@ -11,7 +11,7 @@ from .sim import World
 
 def job(a):
     kind, name, w, cal = a
-    from . import latency, level, servo, sim, suite
+    from . import level, servo, sim, suite
     from .marker import MARKS
     if kind == "hold":
         log = sim.balance_at(w, C.BASES[name], C.HOLD_S + 0.2)
