@@ -1,0 +1,137 @@
+"""Steering at the impact: a small tilt at each planned touch sends the bounce back over home.
+
+A contact with closing speed v_rel on a plate whose normal leans n (xy, the small-angle tilt)
+changes the ball's sideways velocity by (1+e)·v_rel·n (frictionless impact: catching/impact.py).
+The plate's true normal is the commanded one plus the level error the host does not know
+(montecarlo's ±1.5°: a 1 m drop's 4 m/s touch on 1.8° throws the ball 0.23 m/s sideways, 0.16 m
+over its next 0.7 s flight, past what the slide can follow: catching/slide.py reach). So:
+- at each planned touch: n_cmd = (v_des − v_l) / ((1+e)·v_rel) − θ, where v_l is the flight's
+  sideways velocity, v_des lands the next contact over home (pose x, y 0) over the bounce's own
+  flight time (the slide follows the ball), or 0 when that flight is under T_HOME (a ball rolling home at
+  V_DES at the hand-off ran off the plate: Balance centres it), θ the level error estimated so far; |n_cmd| ≤ TILT_MAX;
+- the tilt is a quintic per normal component (and the lift n·c that keeps the contact point c at
+  its height), replanned from where it is (no step), at n_cmd from the contact to HOLD past it,
+  back to level over RAMP; the heave, slide and tilt together within the cranks' rate share
+  (catching/slide.py CRANK_SHARE), else the tilt halves (twice), else none;
+- after it, θ learns from what the next flight shows: θ ← θ + GAIN·(Δv_l/((1+e)·v_rel) − n_cmd − θ).
+
+SteerCatch is InterceptCatch with that tilt; the heave plan, its band and the slide are unchanged.
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from host.machine import RPM_MAX
+
+from .intercept import InterceptCatch
+from .slide import CRANK_SHARE, contact_xy
+from .machine import crank_rate, ik
+from .oracle import path_until
+from .plan import flight
+from .traj import Path
+
+TILT_MAX = math.sin(math.radians(4.0))  # |n| commanded (the reach table is the level plate's)
+RAMP_MIN = 0.06  # s: the shortest ramp to the contact's tilt (shorter: not steered)
+RAMP = 0.08  # s back to level after it
+HOLD = 0.01  # s past the contact
+GAIN = 0.7  # of each bounce's reading of the level error
+MIN_V = 300.0  # mm/s closing speed below which a contact is not steered (a dock: nothing to push with)
+V_DES = 300.0  # mm/s: the largest sideways speed aimed for
+T_HOME = 0.2  # s: a bounce's flight shorter than this (a hop under ~50 mm, the hand-off near) is aimed still, not home
+DT = 0.005  # s between the crank-rate checks
+
+
+class SteerCatch(InterceptCatch):
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.theta = np.zeros(2)  # the level error's normal (xy) as learned
+        self.tilt: tuple | None = None  # (n x, n y, lift) paths in force
+        self.last: tuple | None = None  # (flight phase, v_l, n_cmd, v_rel) of the last steered contact
+
+    def _next(self, t: float, host) -> np.ndarray:
+        """InterceptCatch's pose with the tilt: in _next, so the hand-off's blend covers it (the blend starts
+        from the last setpoint, the tilt in it: added again after it, the tilt doubled in a tick)."""
+        pose = super()._next(t, host)
+        if self.tilt is not None and not self.depth:  # (on past the hand-off too: level RAMP after the last contact)
+            s = t + self.spec.lag
+            nx, ny, lift = (p.at(s) for p in self.tilt)
+            pose[4] += math.degrees(math.asin(nx))  # pitch: the normal toward +x
+            pose[3] -= math.degrees(math.asin(ny))  # roll: toward +y
+            pose[2] += lift
+        return pose
+
+    def _rates_ok(self, tilt, t0: float, t1: float, heave: Path) -> bool:
+        cap, J, q = CRANK_SHARE * crank_rate(RPM_MAX), ik(), np.zeros(6)
+        xs, ys = (self.slid[1], self.slid[2]) if self.slid else (self.xs, self.ys)
+        for s in np.arange(t0, t1, DT):
+            nx, ny, lift = (p.at(s) for p in tilt)
+            pose = np.array([xs.at(s) if xs else 0.0, ys.at(s) if ys else 0.0, heave.at(s) + lift,
+                             -math.degrees(math.asin(ny)), math.degrees(math.asin(nx)), 0.0])
+            q[:] = (xs.at(s, 1) if xs else 0.0, ys.at(s, 1) if ys else 0.0, heave.at(s, 1) + tilt[2].at(s, 1),
+                    -math.degrees(tilt[1].at(s, 1)), math.degrees(tilt[0].at(s, 1)), 0.0)
+            try:
+                if np.abs(J.jacobian(pose) @ q).max() > cap:
+                    return False
+            except ValueError:
+                return False
+        return True
+
+    def _recheck(self, pending) -> None:
+        """A new heave plan under the tilt in force: still within the cranks' rate and reach, else the tilt
+        eases back to level from the new plan's start (planned against the old heave, it may not stand on this)."""
+        t_in, path, _ = pending
+        cut = t_in + self.spec.lag
+        assert self.tilt is not None
+        end = max(p.t for p in self.tilt)
+        if end <= cut or self._rates_ok(self.tilt, cut, end, path):
+            return
+        self.tilt = tuple(path_until(p, cut).to(cut + RAMP, (0, 0, 0)) for p in self.tilt)
+        self.last = None
+
+    def _plan(self, now: float) -> None:
+        before = self.pending
+        est0: dict = self.flight.at(now) if self.flight.x is not None else {"ok": False}
+        if est0["ok"] and self.last and self.last[0] != (self.flight.resets, est0["bounces"]):
+            _, v_l, n_cmd, v_rel = self.last  # the next flight is seen: what the steered contact did
+            k = (1 + self.ball.restitution) * v_rel
+            self.theta += GAIN * ((est0["vel"][:2] - v_l) / k - n_cmd - self.theta)
+            self.last = None
+        super()._plan(now)
+        if self.pending is not None and self.pending is not before and self.tilt is not None:
+            self._recheck(self.pending)
+        if self.pending is None or self.pending is before or not est0["ok"]:
+            return
+        t_in, path, events = self.pending
+        first = next((e for e in events if e["t"] > t_in), None)
+        cut = t_in + self.spec.lag
+        if first is None or first["kind"] == "dock" or first["t"] - cut < RAMP_MIN:
+            return
+        tc = first["t"]
+        t, _, v = flight(est0["pos"][2] - self.r - self.z_off, est0["vel"][2], self.ball, now)
+        u = path.at(tc, 1)
+        v_rel = u - float(np.interp(tc, t, v))
+        if v_rel < MIN_V:
+            return
+        e = self.ball.restitution
+        T = max(2 * (u + e * v_rel) / 9810.0, 0.1)  # the bounce's flight
+        xs, ys = (self.slid[1], self.slid[2]) if self.slid else (self.xs, self.ys)
+        plate = np.array([xs.at(tc), ys.at(tc)]) if xs is not None and ys is not None else self.base[:2].copy()
+        p_c = contact_xy(est0, tc) - self.home_xy  # pose x, y of the contact
+        v_des = -p_c / T if T >= T_HOME else np.zeros(2)  # a low hop: the ball handed over still, not rolling home
+        v_des *= min(1.0, V_DES / max(np.linalg.norm(v_des), 1e-9))
+        v_l = np.asarray(est0["vel"][:2], float)
+        n = (v_des - v_l) / ((1 + e) * v_rel) - self.theta
+        n *= min(1.0, TILT_MAX / max(np.linalg.norm(n), 1e-12))
+        c = p_c - plate
+        old = self.tilt or tuple(Path(0.0, cut - 1e-3).cruise(cut) for _ in range(3))
+        for scale in (1.0, 0.5, 0.25):
+            m = n * scale
+            new = tuple(path_until(p, cut).to(tc, (g, 0, 0)).cruise(tc + HOLD).to(tc + HOLD + RAMP, (0, 0, 0))
+                        for p, g in zip(old, (m[0], m[1], float(m @ c))))
+            if self._rates_ok(new, cut, tc + HOLD + RAMP, path):
+                self.tilt = new
+                self.last = ((self.flight.resets, est0["bounces"]), v_l, m, v_rel)
+                return

@@ -8,7 +8,7 @@ ball's certified tilt cap, the fitted lag), all on the plant's clock
 (host/runner.py), built as the live session builds it (host/live.py: drawn
 drive and G474 clocks, the F5 speed field at the host cap, USB). The machine rises to the wait pose, WARMUP s later the ball
 is let go at `xy` (plate frame mm from the center), `height` mm above the
-plate top, moving at `v` (mm/s, world).
+plate top, moving at `v` (mm/s, world); with `hold`, it is held there in view for that long first.
 
 Metrics (from the release on; mm, s):
 - lost: off the plate (or below it) at the end;
@@ -43,6 +43,7 @@ from balance.sensor import CameraSpec
 from host.catch import Catch, CatchSpec
 from host.flight import FlightSpec
 from host.modes import Balance
+from host.machine import RPM_MAX
 from host.runner import Runner
 
 from .machine import assets
@@ -51,41 +52,57 @@ from .plan import warm
 from .stroke import Log, sensed
 
 WARMUP = 0.3  # s at the wait pose before the release
+SAT_MS, OVER_MS = 20.0, 100.0  # a drive saturated this long, past 23° this long: a limit broken (catching/gates.py)
+REST_R, REST_V, REST_GAP, REST_AVG = 5.0, 50.0, 2.0, 0.05  # at rest (quality): mm from the target, mm/s on the
+# plate over REST_AVG s, mm above it (Balance holds the ball in a limit cycle of 1–2 mm, 1–25 mm/s)
 DURATION = 2.5  # s after it
 
 
 def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
         spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
-        level=(0.0, 0.0), duration: float = DURATION, ext=None, told: bool | str = False) -> tuple[dict, dict]:
+        level=(0.0, 0.0), duration: float = DURATION, catch: type[Catch] = Catch, hold: float = 0.0, ext=None,
+        told: bool | str = False) -> tuple[dict, dict]:
     """`ext` (balance/exttrack.py ExtOpt): external cameras feed the flight filter (None: the camera under the plate
     alone, as ever). `told`: the host is told the release at once (host/extfeed.py `expect`: the exact release state on
     the nominal flight; "hold": and the cameras no longer correct it, the L3 ceiling); its decision is in the metrics' "told"."""
-    p, runner, catch, control = setup(ball, truth, camera, spec, flight, seed, level, ext)
+    p, runner, live, control = setup(ball, truth, camera, spec, flight, seed, level, catch, ext)
     runner.advance(p.t + spec.rise + WARMUP)
-    t0 = p.t
     p.place_ball(case["xy"], case["height"], case.get("v", (0.0, 0.0, 0.0)))
+    if hold > 0:  # held still where it starts (a hand, a holder), in the camera's view, then let go
+        at, until = p.ball_state()["world"].copy(), p.t + hold
+        while p.t < until:
+            runner.step()
+            p.release_ball(at, case.get("v", (0.0, 0.0, 0.0)))
+    t0 = p.t
     told_ = None
     if told:
         s0 = p.ball_state()
-        told_ = catch.expect(s0["world"], s0["world_vel"], runner.host.t, hold=told == "hold")
+        told_ = live.expect(s0["world"], s0["world_vel"], runner.host.t, hold=told == "hold")
     p.take_load()
-    catch.stats["tick_s"].clear()  # from the release on
+    live.stats["tick_s"].clear()  # from the release on
     log = Log(p)
-    xy = []
+    xy, extra = [], []  # the ball's plate-frame xy; [the plate's tilt (deg), the ball's speed on it (mm/s)]
+    sent = []  # (host t, crank angles sent) per host tick
     while p.t < t0 + duration:
         runner.step()
         log.take()
-        xy.append(p.ball_state()["pos"][:2] if p.placed else np.full(2, np.nan))
-    m = metrics(log, np.array(xy), catch, p, t0, control.target)
+        if not sent or runner.host.t > sent[-1][0]:
+            sent.append((runner.host.t, runner.host.q.copy()))
+        b = p.ball_state() if p.placed else None
+        xy.append(b["pos"][:2] if b is not None else np.full(2, np.nan))
+        extra.append((float(np.hypot(*p.pose()[3:5])), float(np.linalg.norm(b["vel"])) if b is not None else np.nan))
+    m = {**metrics(log, np.array(xy), live, p, t0, control.target), **limits(log, sent, p)}
+    m["lost"] = m["lost"] or bool(m["violated"])  # a catch past the drives' limits is not one
+    m = {**m, **quality(log, np.array(xy), np.array(extra), p, t0, control.target)}
     return (m if told_ is None else {**m, "told": told_}), {"log": log.array(), "xy": np.array(xy),
-                                                                       "events": catch.events, "past": list(catch.past),
-                                                                       "t0": t0}
+                                                           "events": live.events, "past": list(live.past), "t0": t0}
 
 
 def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
           spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
-          level=(0.0, 0.0), ext=None) -> tuple[Plant, Runner, Catch, ControlSpec]:
-    """The plant (its ball `truth`), and its host in Catch mode on the plant's clock."""
+          level=(0.0, 0.0), kind: type = Catch, ext=None) -> tuple[Plant, Runner, Catch, ControlSpec]:
+    """The plant (its ball `truth`), and its host in Catch mode (`kind`: Catch or a variant's) on the plant's
+    clock."""
     warm()  # the planner's kernels loaded before the trial, as the live host does (else its first plan's wall
     # time is numba's cache load, 25–35 ms: plan_ms_max)
     nominal = BALLS[ball]
@@ -94,11 +111,57 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | No
     home = np.asarray(p.home, float)
     bal = Balance(Balancer(nominal.k, pivot(p), control), nominal.k, nominal.radius * 1e3, sensor.cam, KFSpec(),
                   fit_lag(ball), base=home)
-    catch = Catch(nominal, sensor.cam, bal, spec, flight)
+    catch = kind(nominal, sensor.cam, bal, spec, flight)
     if ext is not None:
         catch.use_ext(ext.only)
     host.mode = catch
     return p, Runner(host, sim, sensor, link=link()), catch, control
+
+
+def onsets(f: np.ndarray, gap: np.ndarray) -> np.ndarray:
+    """Row indices where a ball–plate contact starts: the normal force read off MuJoCo's contacts (on the
+    multirate plant only at macro steps: a short impact can read 0 N throughout) or the ball in the plate."""
+    on = (f > 0) | (gap <= 0)
+    return np.flatnonzero(on[1:] & ~on[:-1]) + 1
+
+
+def limits(log: Log, sent: list, p: Plant) -> dict:
+    """The drives' limits from the release on: rpm_max (the motor speed the host's crank angles ask: their
+    rate × the gearbox, against the F5 cap RPM_MAX), load_max (1 = torque ceiling), follow_err_deg and
+    over23_ms (metrics); violated: which of them broke (the speed cap, saturation for SAT_MS, 0x9D's
+    23° for longer than OVER_MS, a trip)."""
+    t = np.array([s for s, _ in sent])
+    q = np.array([x for _, x in sent])
+    ratio = p.rig["gearbox"]["ratio"]
+    rpm = (np.abs(np.diff(q, axis=0)) / np.diff(t)[:, None]).max() * ratio * 60 / (2 * np.pi) if t.size > 1 else 0.0
+    load = np.array(log.load)
+    dt = float(np.median(np.diff(log.array()[:, 0])))
+    sat = float(np.convolve(load >= 0.999, np.ones(max(int(SAT_MS * 1e-3 / dt), 1)), "valid").max(initial=0))
+    out = {"rpm_max": float(rpm), "load_max": float(load.max(initial=0.0))}
+    why = [w for w, bad in (("speed", rpm > 1.001 * RPM_MAX), ("saturated", sat >= max(int(SAT_MS * 1e-3 / dt), 1)),
+                            ("follow", 1e3 * log.over > OVER_MS), ("tripped", log.tripped)) if bad]
+    return {**out, "violated": why}
+
+
+def quality(log: Log, xy: np.ndarray, extra: np.ndarray, p: Plant, t0: float, target) -> dict:
+    """The catch's quality from the release on: tilt_max (deg, the plate's), rest (s: from the release until
+    the ball is on the plate (gap < REST_GAP) within REST_R of the balancer's target, moving < REST_V over
+    REST_AVG, for the rest of the run; None: never), impulse_max (N·s: m(1+e)·v_rel at each contact's onset, the largest)."""
+    L = log.array()
+    t, gap, vz, f = L[:, 0], L[:, 2], L[:, 3], L[:, 4]
+    v_plate = np.gradient(L[:, 1], t)
+    onset = onsets(f, gap)
+    v_rel = v_plate[onset - 1] - vz[onset - 1]
+    near = np.hypot(*(xy - np.asarray(target)).T) < REST_R
+    k = max(int(round(REST_AVG / np.median(np.diff(t)))), 1)  # the speed over REST_AVG: one step's is the drives' chatter
+    v = np.convolve(np.nan_to_num(extra[:, 1], nan=np.inf), np.ones(k) / k, mode="same")
+    still = (gap < REST_GAP) & near & (v < REST_V)
+    moving = np.flatnonzero(~still)
+    rest = None if not still[-1] else float(t[moving[-1] + 1] - t0) if moving.size else 0.0
+    ball = p.ball
+    assert ball is not None
+    return {"tilt_max": float(np.nanmax(extra[:, 0])), "rest": rest,
+            "impulse_max": float(ball.mass * (1 + ball.restitution) * v_rel.max() * 1e-3) if onset.size else None}
 
 
 def cap(p: Plant, ball: str) -> float:
@@ -119,7 +182,7 @@ def metrics(log: Log, xy: np.ndarray, catch: Catch, p: Plant, t0: float, target)
     lost = bool(not np.isfinite(gap[-1]) or gap[-1] < -5 or np.hypot(*xy[-1]) > edge)
     handed = catch.hand_offs[0] if catch.hand_offs else None  # (a ball lost after it: Catch waits again)
     events = [ev for _, evs in catch.past for ev in evs] + catch.events  # every catch's, re-arms included
-    onset = np.flatnonzero((f[1:] > 0) & (f[:-1] == 0)) + 1
+    onset = onsets(f, gap)
     out = {"lost": lost, "touches": sum(ev["kind"] == "touch" for ev in events),
            "holds": sum(ev["kind"] == "hold" for ev in events),
 
