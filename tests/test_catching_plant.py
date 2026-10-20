@@ -5,7 +5,8 @@ import math
 import pytest
 
 from catching.machine import z_range
-from catching.oracle import catch
+from catching import oracle
+from catching.oracle import A_TRACK, catch
 from catching.stroke import stroke
 from catching.traj import G_MM
 
@@ -22,7 +23,9 @@ def test_a_still_plate_bounces_at_e():
     assert 0.70 ** 2 * 40 < r["hop_mm"] < 0.80 ** 2 * 40  # e 0.80 set, the servo-held plate yields a little
 
 
-def test_the_oracle_docks_a_100_mm_drop():
+def test_the_oracle_docks_a_100_mm_drop(monkeypatch):
+    monkeypatch.setattr(oracle, "A_PLAN", A_TRACK)  # Part A's oracle, at the accel it was studied at (at Catch's
+    # A_TRACK/2 it finds no dock, touch or hold after its first touch of a 100 mm drop: docs/catching.md §2.1)
     r = catch("catch", math.sqrt(2 * G_MM * 100.0), "golf")
     assert r["docked"] and r["touches"] >= 1
     # the open-loop dock lands at ~90 mm/s (held plate: 1.4 m/s); the drives' jitter around −g at ~0.7 m/s

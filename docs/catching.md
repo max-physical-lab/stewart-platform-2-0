@@ -68,7 +68,7 @@
 | 零撞擊單次 dock 的落高 h ≤ V²/2g − 0.75·V²/A（A 30 m/s²，V 取最大） | 1500 RPM：16.5 mm；**2000 RPM：29.4 mm**；2500：45.9 mm；3000：66.1 mm | §2.2 (a) |
 | 一次 touch 歸零反彈的衝擊速度 v ≤ (1+e)/e·V（e 0.8） | 1500 RPM：1.79 m/s（z 35）／1.06（z 85）；**2000 RPM：2.39／1.42 m/s**；2500：2.99／1.77 m/s；3000：3.59／2.13 | §2.2 (b) |
 | 上限處的轉矩餘量（24 V dq 模型 ÷ home 重力折到馬達端 0.0112 N·m） | 1500 RPM：0.177 N·m（15.8×）；2500：0.106（9.5×）；3000：0.089（7.9×） | `balance/motor_dq.py` |
-| 規劃加速度 A_PLAN | 30 m/s²：V(z) 內 500 mm/s 衝程追蹤誤差 0.23 mm | `stroke.json`（超過 V(z) 的列標 `over_cap`，不算證據） |
+| 規劃加速度 A_PLAN（Part A；主機的 Catch 現在用一半 15 m/s²，`oracle.py` A_TRACK/2：oracle 在 15 m/s² 對 100 mm 落下第一次 touch 後找不到 dock、touch 或 hold，Part A 的數字都在 30） | 30 m/s²：V(z) 內 500 mm/s 衝程追蹤誤差 0.23 mm | `stroke.json`（超過 V(z) 的列標 `over_cap`，不算證據） |
 | 驅動飽和（cruise 中 load ≥ 0.999 的比例） | 300 mm/s：4.5 %；500：37 %（650 以上超過 V(z)，不算） | F5 acc=0、800 Hz 串流 → 速度參考每 tick 跳一階 |
 | z 範圍 | 中心線（x = y = 0、水平）在動作空間內含操作誤差 1.5 mm 的區間 [−18.63, 87.13]（下：L0 R1 極限；上：L0×L1 rod_yoke 間隙；`npm run space` 的 `catching/heave.py` 寫進 `motion_space.json` home.heave）；規劃用它再各內縮追隨誤差 0.4 mm：[−18.23, 86.73]，`_meet`／`within` 上下界都檢查（舊：手抄 Z_MIN −15、上界取 6-D extents 的 z 投影 91.9 —— 那點帶 yaw −5.7°，計畫曾升到 89.99，A56）；等球高度只有一個擁有者 `machine.wait_z`：偏好 Z_WAIT 85，CAD 改動讓區間不含它時取最近的端點並警告一次（主機 CatchSpec 預設、oracle、各研究都讀它；明給的 z_wait 在區間外時 Catch 拒絕，模式命令回 refused） | `machine.z_range`、`machine.heave`、`machine.wait_z` |
 | 傾斜速率（home，繞 pose 原點） | pitch 416 °/s、roll 392 °/s；繞球心 415–440 °/s | `speed_cap` |
