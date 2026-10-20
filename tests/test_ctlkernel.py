@@ -51,14 +51,34 @@ def _run(spec: ControlSpec, seed: int, n: int = 9000) -> dict:
         hits["lost"] += lost
         got, want = new(t, est), ref._call_py(t, est)
         _same(got, want)
-        for k in ("a", "ie", "w"):
-            _same(getattr(new, k), getattr(ref, k))
+        for k in ("a", "ie", "w", "hold"):
+            _same(np.asarray(getattr(new, k)), np.asarray(getattr(ref, k)))
         hits["cap"] += bool(_h(ref.a) >= ref.a_cap * 0.999)
     return hits
 
 
 def test_the_kernels_balancer_is_numpys():
-    for spec, seed in ((ControlSpec(), 1), (ControlSpec(i_band=40.0, i_speed=60.0), 2), (ControlSpec(guard=0.0), 3)):
+    for spec, seed in ((ControlSpec(), 1), (ControlSpec(i_band=40.0, i_speed=60.0), 2), (ControlSpec(guard=0.0), 3),
+                       (ControlSpec(i_band=40.0, i_speed=60.0, i_dwell=0.05), 4)):
         hits = _run(spec, seed)
         assert hits["cap"] > 50 and hits["integrated"] > 50 and hits["held"] > 50 and hits["lost"] > 50, (spec, hits)
         assert spec.guard == 0 or (hits["away"] > 50 and hits["short"] > 50), (spec, hits)
+
+
+def test_the_integral_waits_i_dwell_after_the_gate_opens_and_starts_over_when_it_closes():
+    spec = ControlSpec(i_band=40.0, i_speed=60.0, i_dwell=0.1)
+    b = Balancer(0.4, PIVOT, spec)
+    still = {"ok": True, "pos": np.array([20.0, 0.0]), "vel": np.zeros(2), "bias": np.zeros(2), "sigma": 0.5, "seen": 0.0}
+    b(0.0, still)
+    for i in range(1, 80):
+        b(i * 1e-3, still)
+    assert b.ie[0] == 0 and abs(b.hold - 0.079) < 1e-9  # 79 ms open: nothing integrated yet
+    for i in range(80, 130):
+        b(i * 1e-3, still)
+    assert b.ie[0] > 0
+    b(0.130, {**still, "vel": np.array([200.0, 0.0])})  # too fast: the gate shuts, the wait starts over
+    assert b.hold == 0
+    ie = b.ie[0]
+    for i in range(131, 180):
+        b(i * 1e-3, still)
+    assert b.ie[0] == ie  # 49 ms open again

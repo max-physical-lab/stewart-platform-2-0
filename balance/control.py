@@ -74,6 +74,7 @@ class ControlSpec:
     #   hops off (0.7–1.2 mm at the cap and at reversals), so θ̈ ≤ lift·g/max(s, s_min)
     s_min: float = 10.0  # mm
     i_band: float = 10.0  # mm: the integral runs only this close to the target ...
+    i_dwell: float = 0.0  # s: ... and only after both have held this long (0: at once)
     i_speed: float = 1e9  # mm/s: ... and only while the ball is slower than this (off). band 40 + speed 60 lifts the
     #   constant-load limit 0.48 → 1.13 m/s² but slows the Monte Carlo's pushes (median 0.94 → 1.21 s): docs/balance-limits.md
     tilt_max: float = 12.0  # deg, cap on the tilt
@@ -146,6 +147,7 @@ class Balancer:
     a: np.ndarray  # (2,) mm/s²
     ie: np.ndarray
     w: np.ndarray
+    hold: float
     t: float | None
 
     def __init__(self, k: float, pivot_mm, spec: ControlSpec = ControlSpec()):
@@ -161,6 +163,7 @@ class Balancer:
         """Level, at rest, nothing integrated, its clock at t (None: from its next call)."""
         self.a = np.zeros(2)  # mm/s², the acceleration the streamed tilt gives
         self.ie = np.zeros(2)  # mm·s, ∫(p − r)
+        self.hold = 0.0  # s the integral's gate (band, speed, not capped) has been open
         self.w = np.zeros(2)  # mm/s³, the rate a changes at (∝ θ̇)
         self.t = t
 
@@ -188,11 +191,11 @@ class Balancer:
             return self._call_py(t, est)
         dt = 0.0 if self.t is None else t - self.t
         self.t = t
-        s, a, ie, w, pose = self.spec, np.empty(2), np.empty(2), np.empty(2), np.empty(6)
-        ctlkernel.step(self.K, self.r, est["pos"], est["vel"], est["bias"], self.a, self.ie, self.w, float(dt), float(self.k),
-                       float(self.a_cap), float(self.w_cap), float(s.i_band), float(s.i_speed), float(s.guard),
-                       float(s.allow), float(s.lift), float(s.s_min), float(s.tilt_max), self.c, a, ie, w, pose)
-        self.a, self.ie, self.w = a, ie, w
+        s, a, ie, w, hold, pose = self.spec, np.empty(2), np.empty(2), np.empty(2), np.empty(1), np.empty(6)
+        ctlkernel.step(self.K, self.r, est["pos"], est["vel"], est["bias"], self.a, self.ie, self.w, self.hold, float(dt), float(self.k),
+                       float(self.a_cap), float(self.w_cap), float(s.i_band), float(s.i_speed), float(s.i_dwell), float(s.guard),
+                       float(s.allow), float(s.lift), float(s.s_min), float(s.tilt_max), self.c, a, ie, w, hold, pose)
+        self.a, self.ie, self.w, self.hold = a, ie, w, float(hold[0])
         return pose
 
     def _call_py(self, t: float, est: dict) -> np.ndarray:
@@ -203,7 +206,11 @@ class Balancer:
             e = est["pos"] - self.r
             capped = np.hypot(self.a[0], self.a[1]) >= self.a_cap * 0.999
             if np.hypot(*e) < self.spec.i_band and np.hypot(*est["vel"]) < self.spec.i_speed and not capped:  # conditional integration: no windup
-                self.ie = self.ie + e * dt
+                self.hold += dt
+                if self.hold >= self.spec.i_dwell:
+                    self.ie = self.ie + e * dt
+            else:
+                self.hold = 0.0
             z = np.stack([self.ie, e, est["vel"], self.a + est["bias"]])  # (4 states, 2 axes)
             w = -self.K @ z
             if self.spec.guard > 0:
@@ -223,6 +230,6 @@ class Balancer:
             step = G_MM / (1 + self.k) * self.spec.level * DEG * dt
             n = np.hypot(*self.a)
             self.a = self.a * max(0.0, 1 - step / n) if n > 0 else self.a
-            self.w, self.ie = np.zeros(2), np.zeros(2)
+            self.w, self.ie, self.hold = np.zeros(2), np.zeros(2), 0.0
         roll, pitch = tilt_for(self.a, self.k, self.spec.tilt_max)
         return np.array([*(self.c - pose_rotation(roll, pitch, 0) @ self.c), roll, pitch, 0])
