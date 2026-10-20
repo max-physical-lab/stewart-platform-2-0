@@ -190,7 +190,19 @@ What RL may assume it does not know after steps 1–6, per parameter: the **1σ 
 | Back-drive friction per crank **[assumed]** | 0 (sim) | 0–0.15 N·m (0.146 N·m is gravity at home) until the power-off test (§1.1 measure (i)); the answer also sets whether homing option A holds | §1.1, §3 | safety, the landing |
 | Belt compliance, gear efficiency **[assumed]** | CAD / 0.9 | wide until §3's log is mined for them | §3 | bandwidth, torque |
 
-**Check against the mode tolerance lists.** *Balance, first pass (disturbance session, paired Monte Carlo, 400 trials; refinement queued):* kp, kv ×0.7–1.3, td 2–4 ms, J0 ×0.5–2, ball k ±15 %, mass ±20 % are tolerated, so §7's ±5 %, 0.15 ms, ±5 % are far inside. Not tolerated: **camera position 2 mm** (2 unsettled, p90 +0.34 s), **camera angle 0.5°** (2 unsettled, p90 +0.30 s), plate level 3° (0.5° fine); working aims until the refinement lands: position ≤ 0.5 mm, angle ≤ 0.1°, level ≤ 1°. §7 meets them: camera 0.05 mm / 0.01° in the sim (0.3 mm / 0.05° assumed on the machine: inside by 1.7× and 2×; **the angle margin is the thin one, and a wrong acrylic index or principal point shows up there**), level 0.015° home tilt, latency ±0.5 ms against stamp ±10–25 ms. Return's sweep axes (latency 10–60 ms, plate level to 2.5°, homing residual 0.1–0.5°, kp·kv ×0.7, J0 ×0.7/1.5) are all coarser than §7 as well. **No tolerance found that §7 cannot meet; Return's and Catch's tolerance lists are still to come.**
+**Check against the mode tolerance lists.** *Balance, refined (disturbance session, paired Monte Carlo, 400 trials; tolerated = nothing newly unsettled, median ≤ +0.05 s, p90 ≤ +0.10 s):*
+
+| Balance tolerates / needs | Edge | §7 / bring-up delivers | Margin |
+|---|---|---|---|
+| Camera position | 1 mm ok, 2 mm not; identify ≤ 0.5 mm | 0.05 mm sim; 0.3 mm assumed on the machine (§4.1) | 1.7× |
+| Camera angle | 0.25° ok, 0.5° not; identify ≤ 0.12° | 0.01° sim; 0.05° assumed | 2.4× (the thin one: acrylic index and principal point land here) |
+| Exposure stamp offset (camera-to-host) | −10 ms ok, +10 ms not (+25 ms: 15/400 unsettled); know it to ≤ ±3 ms, err early | latency estimate (§4) ±0.03 ms sim, ±0.5 ms real (3 repeats) | 6× |
+| Plate level / encoder zero | 2° ok, 3° not; aim ±1° | home tilt ≤ 0.015°, plate pose 0.07 mm / 0.009° rms (§2) | > 60× |
+| kp, kv ×0.7–1.3; td 2–4 ms; J0 ×0.5–2; ball k ±15 %, mass ±20 % | all tolerated | kp ±5 %, kv ±4 %, td 0.15 ms, J0 ±5 %; ball rows of §7 | > 5× |
+| Camera noise | 0.2–1.0 px fine; 1–2 px: 959/1000; 2–4 px breaks the 5 mm settle test | `noise_px` measured to ±10 % (§4), but it is the camera's own: not a calibration lever | measure it first on the real camera; if > 1 px, the hardware or lighting, not bring-up, is what has to change |
+| Latency 40–80 ms | fine | fitted | — |
+
+One bring-up note: Balance wants the stamp too early rather than too late. §4's estimate is the total exposure → host delay; **if the repeats' spread exceeds ±3 ms, use the early end of it.** Return's sweep axes (latency 10–60 ms, plate level to 2.5°, homing residual 0.1–0.5°, kp·kv ×0.7, J0 ×0.7/1.5) are all coarser than §7. **No Balance tolerance that §7 cannot meet; Return's and Catch's lists are still to come.**
 
 **Rules for the RL range.** (1) Draw z from `Cal.cov` rather than a scalar: it is correlated (a few combinations of the six cranks are what the holds cannot see). (2) Everything marked fitted is a *set* from one log (§3): draw the set's scale factor, not each member independently. (3) Narrow a row only by a measurement in this file; a tolerance set by a mode (the Catch/Return/Balance requirement lists, not yet received) overrides the 2σ range if it is tighter, and then the procedure above is what has to deliver it: the margin between the two is the number to look at.
 
