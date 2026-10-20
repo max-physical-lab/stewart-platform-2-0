@@ -183,3 +183,24 @@ cmd_edit() {  # cancel + add with a new id: the old row stays in the journal, th
   q_unlock
   echo "edit $old -> $id"
 }
+
+cmd_retry() {  # retry <id>…: a job that ended failed or stalled runs again exactly as it was specified (same commit, same product set) under a new id.
+  # edit cannot (a done job is no longer a spec that can change); a job that ended 0 is never rerun by this
+  local old row end id bad=0
+  [ $# -gt 0 ] || { echo "usage: cloud-batch.sh retry <id>…" >&2; exit 2; }
+  q_import_legacy
+  for old in "$@"; do
+    q_lock
+    row=$(awk -F'\t' -v id="$old" '$2 == "add" && $3 == id' "$J" | tail -n 1)
+    end=$(awk -F'\t' -v id="$old" '$2 == "done" && $3 == id { s = $6 } END { print s }' "$J")
+    case $(q_state "$old"):$end in
+      done:failed|done:stalled) ;;
+      *) q_unlock; echo "retry: $old is not a job that ended failed or stalled ($(q_state "$old")${end:+ $end}); nothing queued" >&2; bad=1; continue ;;
+    esac
+    id=$(q_next_id)
+    printf '%s\t%s\n' "$(bnow)${TAB}add${TAB}$id" "$(printf '%s\n' "$row" | cut -f4-)" >> "$J"
+    q_unlock
+    echo "retry $old -> $id"
+  done
+  [ $bad -eq 0 ] || exit 2  # (the others are queued)
+}

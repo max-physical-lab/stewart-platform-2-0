@@ -6,6 +6,7 @@
 #   bash tools/cloud-batch.sh add [--dir <checkout>] [--prio gate|urgent|normal|filler] [--mem GB] me HEAD 8 25 design/out/stability 'npm run battery'
 #   bash tools/cloud-batch.sh cancel|hold|release <id>…       bash tools/cloud-batch.sh prio <id> urgent
 #   bash tools/cloud-batch.sh edit <id> [--n N] [--est M] [--cmd C] [--paths P] [--prio X] [--mem GB] [--ref R | --pin]   # cancel + add, new id
+#   bash tools/cloud-batch.sh retry <id>…                     # a job that ended failed/stalled, again as specified (same SHA and products), new id
 #   bash tools/cloud-batch.sh list [--running|--done]
 #   bash tools/cloud-batch.sh run [--slots S] [--keep] [--follow M]
 #   bash tools/cloud-batch.sh kpi [<batch dir>] [--usage <jsonl>]      # the KPI line of a batch (replay of an old batch dir too)
@@ -195,8 +196,9 @@ case "${1:-}" in
   cancel|hold|release) op=$1; shift; q_event "$op" "$@" ;;
   prio) shift; cmd_prio "$@" ;;
   edit) shift; cmd_edit "$@" ;;
+  retry) shift; cmd_retry "$@" ;;
   list) shift; cmd_list "$@" ;;
   run) shift; cmd_run "$@" ;;
   kpi) shift; exec uv run python "$here/cloud_kpi.py" replay "$@" ;;
-  *) echo "usage: bash tools/cloud-batch.sh add|cancel|hold|release|prio|edit|list|run|kpi (see the header)" >&2; exit 2 ;;
+  *) echo "usage: bash tools/cloud-batch.sh add|cancel|hold|release|prio|edit|retry|list|run|kpi (see the header)" >&2; exit 2 ;;
 esac
