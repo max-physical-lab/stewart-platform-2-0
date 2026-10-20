@@ -112,6 +112,9 @@
 **[跨平台](docs/pitfalls.md#cross-platform-group)**
 - 專案不依賴 macOS，平台差只在浮點最後一位：測試只用容差／同機 A/B／per-platform golden（缺 golden 失敗不 skip）；腳本走 `tools/plat.sh`，不直接呼叫 `nproc`／`sysctl`／`stat -f`。
 
+**[雲端](docs/pitfalls.md#cloud)**
+- lane 回拉不覆寫「出貨後改過」的本地檔（整秒 mtime ≥ ship_t，同秒寫檔也算），產物改放 `design/out/cloud/<short>/`：串接 lane 時等前一步 pull log 的 `pull: done` 並查 `changed here since the ship`（[#](docs/pitfalls.md#lane-pull-tie)）。
+
 ## 待使用者決定（只有這類才問）
 
 CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（假設 ±25 mm、傾斜 ±15°、yaw ±20°，以零位為中心；要不要改以 home 為中心、連帶重選頂板）、是否把頂板新設計（`cad/out/moving_plate.step`）匯回 Shapr3D、相機板在 CAD 中沒有固定件（PCB 頂面距 center_ring 底 1.0 mm）、相機鏡頭 102° 是對角還是水平、相機板安裝方向（4:3 長邊朝向）、操作誤差 E（`space/error.py` `ERR`：1.5 mm、ρ 150，取模擬追蹤誤差；實機要加歸零殘差）。其餘依最佳實踐自己決定，事後簡報。
