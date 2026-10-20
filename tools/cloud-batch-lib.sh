@@ -2,15 +2,16 @@
 # Expects from the caller: $Q $D $RUN $bdir $SLOTS $nvcpu $t_start $summary $TAB $top $follow; the function
 # jobs_lpt; globals $running (indices) $busy $pend $order $N and the J_* arrays.
 
-q_lock() {  # mkdir is atomic everywhere; a lock older than 60 s is a dead holder's
-  local i=0
-  until mkdir "$Q.lock" 2>/dev/null; do
-    [ "$(mtime_age "$Q.lock")" -lt 60 ] || { rmdir "$Q.lock" 2>/dev/null || :; continue; }
-    i=$((i + 1)); [ $i -lt 200 ] || { echo "cloud-batch: queue lock stuck ($Q.lock)" >&2; exit 1; }
-    sleep 0.05
-  done
+bnow() {  # the scheduler's clock: SP2_BATCH_CLOCK (a file holding epoch seconds; tests drive it) else the wall clock
+  if [ -n "${SP2_BATCH_CLOCK:-}" ]; then cat "$SP2_BATCH_CLOCK"; else date +%s; fi
 }
-q_unlock() { rmdir "$Q.lock" 2>/dev/null || :; }
+bsleep() {  # one pause between scheduler ticks. SP2_BATCH_TICKS=<dir> (tests): lock-step instead of a timer: after tick N the scheduler
+  # writes <dir>/done.N and waits for <dir>/go.N, so nothing depends on how fast the machine is
+  if [ -z "${SP2_BATCH_TICKS:-}" ]; then sleep "${SP2_BATCH_POLL:-5}"; return; fi
+  tick_n=$((tick_n + 1))
+  : > "$SP2_BATCH_TICKS/done.$tick_n"
+  until [ -e "$SP2_BATCH_TICKS/go.$tick_n" ]; do sleep 0.01; done
+}
 
 kill_tree() {  # kill_tree <pid>: the process and everything below it (ssh, tar, the job's shells)
   local p=${1:-} c
@@ -32,18 +33,26 @@ job_index() {  # job_index <id>: array index of a known job, else nothing
   return 0
 }
 
-refresh_jobs() {  # re-read the queue (under the add lock): unseen ids are appended to the J_* arrays;
-  # $order = indices of the not-yet-started jobs, longest est first. Column 8 (checkout) is absent in old lines.
-  local list id owner ref n est paths cmd dir i
+job_mb() {  # job_mb <cmd> <the job's --mem GB, or ->: MB one process of the job holds at its peak: its own --mem, else the measured
+  # estimate of this kind of job (tools/cloud_mem.py: seed table, then the peaks earlier runs reported), else 2 GB
+  local g=$2
+  case $g in -|'') g=$(uv run --no-project python "$MEMTOOL" est "$1" 2>/dev/null < /dev/null) || g=2 ;; esac
+  awk -v g="${g:-2}" 'BEGIN { printf "%d", g * 1000 }'
+}
+
+refresh_jobs() {  # re-read the queue (under the lock): unseen ids are appended to the J_* arrays;
+  # $order = indices of the not-yet-started jobs, highest priority then longest est first.
+  local list id owner ref n est paths cmd dir prio mem ah added i
   q_lock; list=$(jobs_lpt); q_unlock
   order=
   [ -n "$list" ] || return 0
-  while IFS="$TAB" read -r id owner ref n est paths cmd dir; do
+  while IFS="$TAB" read -r id owner ref n est paths cmd dir prio mem ah added; do
     i=$(job_index "$id")
     if [ -z "$i" ]; then
       i=$N; N=$((N + 1)); [ "$paths" != - ] || paths=
       J_id[i]=$id J_owner[i]=$owner J_ref[i]=$ref J_n[i]=$n J_est[i]=$est J_paths[i]=$paths J_cmd[i]=$cmd
-      J_dir[i]=${dir:-$top}; J_st[i]=0
+      J_dir[i]=${dir:-$top}; J_st[i]=0; J_try[i]=0; J_blk[i]=0; J_prio[i]=$prio J_mem[i]=$mem J_ah[i]=$ah J_add[i]=$added
+      J_mb[i]=$(job_mb "$cmd" "$mem")
     fi
     if [ "${J_st[i]}" = 0 ]; then order="$order $i"; fi
   done <<< "$list"
@@ -53,59 +62,163 @@ start_job() {  # start_job <index>: cloud-run with the job's checkout as cwd, so
   local i=$1 id p; id=${J_id[i]}
   local -a paths=()
   IFS=, read -ra paths <<< "${J_paths[i]}" || :
-  ( cd "${J_dir[i]}" && exec bash "$RUN" -w "${J_n[i]}" "${J_ref[i]}" "${J_cmd[i]}" ${paths[@]+"${paths[@]}"} ) > "$bdir/$id.log" 2>&1 &
+  local -a ex=()
+  [ "${J_ah[i]}" = - ] || ex=(--assets "${J_ah[i]}")  # the set the job was queued with, not whatever the tree holds now
+  ex+=(--mem "$(awk -v m="${J_mb[i]}" 'BEGIN { printf "%.2f", m / 1000 }')" --lane-prio $((3 - ${J_prio[i]:-1})))  # the box's lane charges the memory; a gate (3) goes first there
+  ( cd "${J_dir[i]}" && exec bash "$RUN" -w "${J_n[i]}" ${ex[@]+"${ex[@]}"} "${J_ref[i]}" "${J_cmd[i]}" ${paths[@]+"${paths[@]}"} ) > "$bdir/$id.log" 2>&1 &
   p=$!
-  echo "$p" > "$bdir/$id.pid"; date +%s > "$bdir/$id.t0"
-  J_st[i]=1; running="$running $i"; busy=$((busy + J_n[i]))
-  echo "cloud-batch: start $id (${J_owner[i]}, n=${J_n[i]}, est ${J_est[i]} min, ${J_dir[i]}) busy=$busy/$SLOTS"
+  echo "$p" > "$bdir/$id.pid"; bnow > "$bdir/$id.t0"
+  J_st[i]=1; running="$running $i"; busy=$((busy + J_n[i])); memuse=$((memuse + J_n[i] * J_mb[i]))
+  J_osz[i]=-1 J_oat[i]=$(bnow)  # (stall watch: the log's size and when it last changed)
+  echo "$id ${J_n[i]} ${J_cmd[i]} busy=$busy" >> "$bdir/starts"  # in start order, written by the scheduler itself
+  q_lock; j_emit start "$id"; q_unlock
+  echo "cloud-batch: start $id (${J_owner[i]}, n=${J_n[i]}, est ${J_est[i]} min, ${J_dir[i]}) busy=$busy/$SLOTS mem=$((memuse / 1000))/$((MEMBUDGET / 1000)) GB"
 }
 
 record_end() {  # record_end <index> <exit> <status>: done/failed/stalled leave the queue; killed (interrupted) stay
   local i=$1 rc=$2 st=$3 id=${J_id[$1]} t1 wall line
   [ "${J_st[i]}" = 1 ] || return 0
-  t1=$(date +%s); wall=$((t1 - $(cat "$bdir/$id.t0")))
+  t1=$(bnow); wall=$((t1 - $(cat "$bdir/$id.t0")))
   echo "$rc $wall $st" > "$bdir/$id.exit"
-  J_st[i]=2; busy=$((busy - J_n[i]))
+  J_st[i]=2; busy=$((busy - J_n[i])); memuse=$((memuse - J_n[i] * J_mb[i]))
   running=$(printf '%s\n' $running | grep -vx "$i" | tr '\n' ' ' || :)
   [ "$st" != killed ] || return 0
-  q_lock
-  line=$(grep -m1 "^$id$TAB" "$Q" || :)
-  if [ -n "$line" ]; then
-    # an old 7-column line gets an empty checkout column: the done file has fixed columns (exit is the 9th)
-    printf '%s\n' "$line" | awk -F'\t' -v OFS='\t' -v rc="$rc" -v w="$wall" -v st="$st" 'NF < 8 { $8 = "" } { print $0, rc, w, st }' >> "$D"
-    awk -F'\t' -v id="$id" '$1 != id' "$Q" > "$Q.tmp.$$" && mv "$Q.tmp.$$" "$Q"
-  fi
-  q_unlock
+  # the peak the box measured for this job (its log's @@SP2 peak_gb line) teaches the next estimate of this kind of job
+  ! grep -q '^@@SP2 peak_gb=' "$bdir/$id.log" 2>/dev/null || uv run --no-project python "$MEMTOOL" learn "${J_cmd[i]}" "$bdir/$id.log" || :
+  q_lock; j_emit done "$id" "$rc" "$wall" "$st"; q_unlock  # (no done event for a killed job: it stays queued)
   echo "cloud-batch: end $id $st exit=$rc wall=${wall}s"
 }
 
+box_gate() {  # 0: the box answers (asked at most every SP2_BATCH_CHECK_S s); 1: not now. A box that does not answer is started by cloud-up IN THE
+  # BACKGROUND: the scheduler's ticks (status file, lease, give-up clock) go on while it boots, and only SP2_BATCH_UP_GRACE_S (3) s of each tick are spent waiting.
+  local now i rc=0; now=$(bnow)
+  if [ -z "$up_pid" ]; then
+    [ $((now - last_ok)) -ge "${SP2_BATCH_CHECK_S:-20}" ] || return 0
+    [ "$now" -ge "$retry_at" ] || return 1
+    if bash "$UP" --check >/dev/null 2>&1; then last_ok=$now; return 0; fi
+    bash "$UP" >> "$bdir/up.log" 2>&1 & up_pid=$!
+    [ -n "$gate_since" ] || gate_since=$now
+  fi
+  for ((i = 0; i < ${SP2_BATCH_UP_GRACE_S:-3} * 20; i++)); do kill -0 "$up_pid" 2>/dev/null || break; sleep 0.05; done
+  kill -0 "$up_pid" 2>/dev/null && return 1  # still starting: the next tick looks again
+  wait "$up_pid" || rc=$?
+  up_pid=
+  if [ $rc -eq 0 ]; then
+    last_ok=$(bnow); [ $paused -eq 0 ] || echo "cloud-batch: the box answers again; scheduling resumes"; paused=0 gate_since=; return 0
+  fi
+  [ $paused -ne 0 ] || echo "cloud-batch: the box does not answer (cloud-up failed, see $bdir/up.log); scheduling paused, retrying every ${SP2_BATCH_RETRY_S:-20}s"
+  paused=1; retry_at=$(( $(bnow) + ${SP2_BATCH_RETRY_S:-20} )); return 1
+}
+
+gate_blocked() {  # prints why cloud-up cannot give this batch a box when it is the budget or the quota (waiting does not fix those), else returns 1
+  local t; t=$(tail -n 20 "$bdir/up.log" 2>/dev/null) || return 1
+  case $t in
+    *"has reached the"*"budget"*) echo "today's budget is spent (cloud-up: $(printf '%s\n' "$t" | grep 'has reached the' | tail -1))" ;;
+    *MaxSpotInstanceCountExceeded*|*VcpuLimitExceeded*|*InstanceLimitExceeded*) echo "the spot vCPU quota is full ($(printf '%s\n' "$t" | grep -E 'Exceeded' | tail -1))" ;;
+    *) return 1 ;;
+  esac
+}
+
+infra_failure() {  # infra_failure <index> <exit> <wall s>: 0 when the exit is the box's, not the job's (exit 69 = could not ship, 255 = ssh):
+  # within SP2_BATCH_INFRA_S (60) of its start, or the box does not answer now; at most SP2_BATCH_RETRIES (2) times a job
+  case $2 in 69|255) ;; *) return 1 ;; esac  # (75, "the job may or may not have started", is a failure to look at, never a blind rerun)
+  [ "${J_try[$1]:-0}" -lt "${SP2_BATCH_RETRIES:-2}" ] || return 1
+  [ "$3" -ge "${SP2_BATCH_INFRA_S:-60}" ] || return 0
+  bash "$UP" --check >/dev/null 2>&1 && return 1 || return 0
+}
+
+requeue_job() {  # requeue_job <index> <exit> <wall>: back to the queue's not-started jobs (never recorded as a failure)
+  local i=$1 id=${J_id[$1]}
+  J_try[i]=$(( ${J_try[i]:-0} + 1 ))
+  echo "cloud-batch: $id exit $2 after ${3}s is the box, not the job: requeued (${J_try[i]}/${SP2_BATCH_RETRIES:-2}); scheduling pauses until the box answers"
+  mv -f "$bdir/$id.log" "$bdir/$id.try${J_try[i]}.log" 2>/dev/null || :
+  rm -f "$bdir/$id.pid" "$bdir/$id.t0"
+  J_st[i]=0; busy=$((busy - J_n[i])); memuse=$((memuse - J_n[i] * J_mb[i]))
+  running=$(printf '%s\n' $running | grep -vx "$i" | tr '\n' ' ' || :)
+  last_ok=0 retry_at=0
+}
+
+hold_box() {  # a lease on the box, renewed every SP2_BATCH_LEASE_S (60) s in the background: the watchdog does not stop it in the gaps between jobs
+  local now; now=$(bnow)
+  [ $((now - last_lease)) -ge "${SP2_BATCH_LEASE_S:-60}" ] || return 0
+  last_lease=$now
+  ( bash "$UP" --lease "$lease_name" >/dev/null 2>&1 ) &
+  lease_pid=$!
+}
+
+# fits <index>: the slots AND the memory (this job's n x its GB per process on top of the running jobs', within MEMBUDGET: the batch's share of the
+# box's RAM; the rest is the gates'. 0 = RAM unknown, no limit). A job wider than the box runs alone.
+fits() { { [ $((busy + J_n[$1])) -le "$SLOTS" ] && { [ "$MEMBUDGET" -le 0 ] || [ $((memuse + J_n[$1] * J_mb[$1])) -le "$MEMBUDGET" ]; }; } || [ "$busy" -eq 0 ]; }
+
+head_eta() {  # head_eta <need>: seconds until the running jobs, each at its estimate, free enough slots for a job of <need> (0 = overdue)
+  local j now; now=$(bnow)
+  for j in $running; do echo "$(( $(cat "$bdir/${J_id[j]}.t0") + J_est[j] * 60 - now )) ${J_n[j]}"; done \
+    | sort -n | awk -v b="$busy" -v s="$SLOTS" -v need="$1" '
+        function ok() { return (b + need <= s || b == 0) }
+        { if (ok()) { print 0; done = 1; exit } b -= $2; if (ok()) { print ($1 < 0 ? 0 : $1); done = 1; exit } }
+        END { if (!done) print (ok() ? 0 : 999999999) }'
+}
+
+start_pending() {  # LPT order, but the widest waiting job is not starved by narrower ones (what lane.sh's queue does with RAM):
+  # the head is the widest job that has not fit for at least 2 consecutive ticks (ties: LPT order). While it does not fit, later jobs
+  # get only the slots left after setting its need aside, unless their estimate is shorter than the time until it can start
+  # (conservative backfill: they are out of the way before the head needs the slots).
+  local i head= need eta=
+  for i in $order; do
+    if [ "${J_blk[i]:-0}" -ge 2 ] && { [ -z "$head" ] || [ "${J_n[i]}" -gt "${J_n[head]}" ]; }; then head=$i; fi
+  done
+  if [ -n "$head" ] && [ $gate -eq 1 ] && fits "$head"; then start_job "$head"; J_blk[head]=0; head=; fi
+  for i in $order; do
+    [ "${J_st[i]}" = 0 ] || continue
+    if [ $gate -eq 0 ]; then pend=$((pend + 1)); continue; fi
+    if ! fits "$i"; then J_blk[i]=$(( ${J_blk[i]:-0} + 1 )); pend=$((pend + 1)); continue; fi
+    if [ -n "$head" ] && [ "$i" != "$head" ]; then
+      need=${J_n[head]}
+      if [ $((busy + J_n[i] + need)) -gt "$SLOTS" ]; then
+        [ -n "$eta" ] || eta=$(head_eta "$need")
+        if [ $((J_est[i] * 60)) -ge "$eta" ]; then pend=$((pend + 1)); continue; fi
+      fi
+    fi
+    start_job "$i"; J_blk[i]=0
+  done
+}
+
 write_status() {  # $bdir/status: the numbers `list --running` and other sessions read
-  printf 'busy=%d slots=%d running=%d queued=%d t=%d\n' "$busy" "$SLOTS" "$(set -- $running; echo $#)" "$pend" "$(date +%s)" > "$bdir/status.tmp" \
+  printf 'busy=%d slots=%d running=%d queued=%d memmb=%d membudgetmb=%d t=%d\n' "$busy" "$SLOTS" "$(set -- $running; echo $#)" "$pend" "$memuse" "$MEMBUDGET" "$(bnow)" > "$bdir/status.tmp" \
     && mv "$bdir/status.tmp" "$bdir/status"
 }
 
 schedule() {  # runs until the queue is drained (and, with --follow M, has stayed so for M minutes)
-  local i pid rc now low=0 idle=0 stall=${SP2_BATCH_STALL_S:-1200} poll=${SP2_BATCH_POLL:-5} ms=${SP2_BATCH_MIN_S:-60}
+  local i pid rc now t0 wall gate sz why low=0 idle=0 stall=${SP2_BATCH_STALL_S:-1200} ms=${SP2_BATCH_MIN_S:-60}
   while :; do
-    now=$(date +%s)
+    now=$(bnow)
     for i in $running; do
       pid=$(cat "$bdir/${J_id[i]}.pid")
       if ! kill -0 "$pid" 2>/dev/null; then
         wait "$pid" && rc=0 || rc=$?
-        if [ $rc -eq 0 ]; then record_end "$i" 0 done; else record_end "$i" "$rc" failed; fi
-      elif [ "$(mtime_age "$bdir/${J_id[i]}.log")" -ge "$stall" ]; then
-        echo "cloud-batch: ${J_id[i]} silent for ${stall}s: killing (stalled)" >&2
-        kill_tree "$pid"; wait "$pid" 2>/dev/null || :
-        record_end "$i" 124 stalled
+        t0=$(cat "$bdir/${J_id[i]}.t0"); wall=$((now - t0))
+        if [ $rc -eq 0 ]; then record_end "$i" 0 done
+        elif infra_failure "$i" "$rc" "$wall"; then requeue_job "$i" "$rc" "$wall"
+        else record_end "$i" "$rc" failed; fi
+      else  # still running: a log that has not grown for $stall s is a stalled job
+        sz=$(( $(wc -c < "$bdir/${J_id[i]}.log" 2>/dev/null || echo 0) ))
+        if [ "$sz" != "${J_osz[i]}" ]; then J_osz[i]=$sz J_oat[i]=$now
+        elif [ $((now - J_oat[i])) -ge "$stall" ]; then
+          echo "cloud-batch: ${J_id[i]} silent for ${stall}s: killing (stalled)" >&2
+          kill_tree "$pid"; wait "$pid" 2>/dev/null || :
+          record_end "$i" 124 stalled
+        fi
       fi
     done
     refresh_jobs  # jobs `add`ed while the run goes are scheduled like the first ones
-    pend=0
-    for i in $order; do
-      # LPT order; a job that does not fit is skipped, so small ones fill the gap. A job wider than
-      # the box runs alone.
-      if [ $((busy + J_n[i])) -le "$SLOTS" ] || [ "$busy" -eq 0 ]; then start_job "$i"; else pend=$((pend + 1)); fi
-    done
+    hold_box
+    pend=0 gate=1
+    [ -z "${order// /}" ] || box_gate || gate=0  # no box (stopped, or ssh dead): nothing starts until it answers
+    if [ $gate -eq 0 ] && [ -n "$gate_since" ] && [ $((now - gate_since)) -ge $(( ${SP2_BATCH_GIVEUP_MIN:-20} * ms )) ] && why=$(gate_blocked); then
+      echo "cloud-batch: giving up: no box for $(( (now - gate_since) / ms )) min, $why; the queued jobs stay queued"
+      giveup=1; break
+    fi
+    start_pending
     write_status
     if [ $((busy * 100)) -lt $((SLOTS * 60)) ]; then  # nudge: under 60 % of the slots for more than 3 minutes
       [ $low -ne 0 ] || low=$now
@@ -115,13 +228,13 @@ schedule() {  # runs until the queue is drained (and, with --follow M, has staye
       [ $idle -ne 0 ] || idle=$now
       [ $((now - idle)) -lt $((follow * ms)) ] || break
     else idle=0; fi
-    sleep "$poll"
+    bsleep
   done
 }
 
 write_summary() {
   local t1 wall i id rc w st dir
-  t1=$(date +%s); wall=$((t1 - t_start))
+  t1=$(bnow); wall=$((t1 - t_start))
   {
     echo "# cloud batch $stamp"; echo
     [ $interrupted -eq 0 ] || echo "**Interrupted**: running jobs were killed, unstarted ones stay in the queue."; echo
@@ -134,11 +247,30 @@ write_summary() {
       echo "| $id | ${J_owner[i]} | $rc | $w | $st | $dir | design/out/cloud/batch-$stamp/$id.log |"
     done
     echo
-    awk -v wall="$wall" -v v="$nvcpu" -v r="$CLOUD_RATE" 'BEGIN { printf "box wall %d s x %d vCPU = %.2f vCPU·h bought; spend ~$%.2f at $%s/h (boot and shutdown included)\n", wall, v, wall / 3600 * v, wall / 3600 * r, r }'
+    awk -v wall="$wall" -v v="$nvcpu" -v r="${box_rate:-$CLOUD_RATE}" 'BEGIN { printf "box wall %d s x %d vCPU = %.2f vCPU·h bought; spend ~$%.2f at $%s/h (boot and shutdown included)\n", wall, v, wall / 3600 * v, wall / 3600 * r, r }'
     for ((i = 0; i < ${N:-0}; i++)); do
       id=${J_id[i]}; [ -f "$bdir/$id.exit" ] && { read -r rc w st < "$bdir/$id.exit"; echo "${J_n[i]} $w"; }
     done | awk -v wall="$wall" -v v="$nvcpu" '{ u += $1 * $2 / 3600 } END {
         b = wall / 3600 * v; printf "used (sum of n x job wall): %.2f vCPU·h = %.0f%% of bought\n", u, (b > 0 ? 100 * u / b : 0) }'
     echo; echo "sar: design/out/cloud/batch-$stamp/sar.txt"
   } > "$summary"
+}
+
+write_kpi() {  # the batch's KPI line (kpi.jsonl next to the batch dirs) and the same block at the end of its summary (tools/cloud_kpi.py)
+  local out
+  { echo "t_start=$t_start"; echo "t_end=$(bnow)"; echo "nvcpu=$nvcpu"; echo "slots=$SLOTS"; echo "rate=${box_rate:-$CLOUD_RATE}"; echo "interrupted=$interrupted"; echo "queue=${Q%.tsv}"; } > "$bdir/meta"
+  out=$(uv run --no-project python "$here/cloud_kpi.py" record "$bdir" --out "${SP2_BATCH_OUT:-$top/design/out/cloud}/kpi.jsonl" 2>&1) || out="KPI: failed: $out"
+  { echo; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$summary"
+  printf '%s\n' "$out" | tail -1
+}
+
+box_slots() {  # box_slots <vCPU> <GB RAM, 0 unknown>: 1.25 x vCPU. The RAM is no longer a flat 1.5 GB a slot (at 40 slots on 62 GB a batch peaked at
+  # 60.8 GB and a job's workers died of memory; a flat figure is also wrong both ways): every job is charged its measured GB (fits, MEMBUDGET) and the
+  # box's lane waits for memory (tools/lane.sh). SP2_BATCH_GB_PER_SLOT=<GB> brings the flat cap back.
+  local s=$(( $1 * 5 / 4 )) m
+  if [ "${2:-0}" -gt 0 ] && [ -n "${SP2_BATCH_GB_PER_SLOT:-}" ]; then
+    m=$(awk -v g="$2" -v p="$SP2_BATCH_GB_PER_SLOT" 'BEGIN { print int(g * 0.9 / p) }')
+    [ "$m" -ge "$s" ] || s=$m
+  fi
+  echo "$s"
 }

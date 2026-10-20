@@ -1,0 +1,163 @@
+"""tools/cloud-job.sh, the box's side of a detached job, run for real in a scratch HOME (no systemd: SP2_NO_SYSTEMD,
+no bucket: SP2_BUCKET unset, a stub `uv` and lane): submit returns at once, the job runs on without the caller,
+poll hands out the log from an offset with the status first, a job whose process vanished is reported lost."""
+
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+JOB = Path(__file__).resolve().parent.parent / "tools" / "cloud-job.sh"
+
+
+class Home:
+    def __init__(self, tmp: Path):
+        self.home = tmp / "home"
+        (self.home / "jobs" / "j1").mkdir(parents=True)
+        (self.home / ".local" / "bin").mkdir(parents=True)  # (the script puts ~/.local/bin ahead of /usr/local/bin: a real uv on the box must not win)
+        (self.home / "job.sh").write_text(JOB.read_text())
+        # lane.sh -m <GB> <p> <cmd…>: no slots here; what the box's lane is told is kept in lane.args
+        (self.home / "lane.sh").write_text('#!/bin/sh\necho "$SP2_LANE_MEMGB $SP2_LANE_PRIO $1 $2 $3" > "$HOME/lane.args"\nshift 3\n"$@"\n')
+        for name, body in (("uv", "exit 0"), ("nproc", "echo 4")):
+            (self.home / ".local" / "bin" / name).write_text(f"#!/bin/sh\n{body}\n")
+            (self.home / ".local" / "bin" / name).chmod(0o755)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {
+            "HOME": str(self.home), "PATH": os.environ['PATH'], "SP2_NO_SYSTEMD": "1", "SP2_LANE_MEMGB": "50"}
+
+    def job(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["sh", str(self.home / "job.sh"), *args], env=self.env, cwd=self.home, capture_output=True, text=True, timeout=60)
+
+    def wait_exit(self, job="j1", seconds=30) -> str:
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            s = self.job("status", job).stdout.strip()
+            if s.startswith("EXIT"):
+                return s
+            time.sleep(0.2)
+        raise AssertionError("the job never ended")
+
+
+def test_submit_returns_at_once_and_the_job_runs_on_without_the_caller(tmp_path):
+    h = Home(tmp_path)
+    t0 = time.monotonic()
+    r = h.job("submit", "j1", "1", "echo started; sleep 2; echo finished; exit 3", "out/a.txt")
+    assert r.stdout.strip() == "SUBMITTED" and time.monotonic() - t0 < 1.5, r.stderr  # (not 2 s: the job is detached)
+    assert h.job("status", "j1").stdout.strip() == "RUNNING"
+    assert (h.home / "jobs" / "j1.paths").read_text() == "out/a.txt\n"
+    assert h.wait_exit() == "EXIT 3"
+    log = (h.home / "jobs" / "j1.log").read_text()
+    assert "started" in log and "finished" in log and "box:" in log
+
+
+def test_poll_gives_the_log_from_an_offset_and_the_status_first(tmp_path):
+    h = Home(tmp_path)
+    h.job("submit", "j1", "1", "echo abcdef")
+    h.wait_exit()
+    full = (h.home / "jobs" / "j1.log").read_text()
+    r = h.job("poll", "j1", "0")
+    assert r.stdout == full and r.stderr.strip() == "@@STATUS EXIT 0"
+    r = h.job("poll", "j1", str(len(full) - 4))
+    assert r.stdout == full[-4:]
+
+
+def test_a_job_whose_process_is_gone_without_an_exit_file_is_lost_not_running(tmp_path):
+    h = Home(tmp_path)
+    j = h.home / "jobs"
+    (j / "j1.started").write_text("")
+    (j / "j1.pid").write_text("999999")  # no such process
+    assert h.job("status", "j1").stdout.strip() == "EXIT 137"
+    assert h.job("status", "nojob").stdout.strip() == "NOTSTARTED"
+
+
+def test_busy_is_a_fresh_lease_or_a_running_job_and_free_otherwise(tmp_path):
+    """`busy` is what cloud-up --down asks before it stops the box (tools/cloud-guard.sh): exit 0 = busy, 1 = free."""
+    h = Home(tmp_path)
+    r = h.job("busy", "x")
+    assert r.returncode == 1 and r.stdout == ""
+    assert h.job("lease", "batch-1").returncode == 0
+    r = h.job("busy", "x")
+    assert r.returncode == 0 and r.stdout.strip() == "lease batch-1"
+    old = time.time() - 3600
+    os.utime(h.home / "lease" / "batch-1", (old, old))  # a batch that died an hour ago holds nothing
+    assert h.job("busy", "x").returncode == 1
+    h.job("lease", "batch-1")
+    assert h.job("release", "batch-1").returncode == 0 and h.job("busy", "x").returncode == 1
+
+
+def test_busy_sees_a_job_that_is_still_being_shipped_until_it_is_submitted_or_stale(tmp_path):
+    """Between the first ship call and the submit the job has no unit and no process: only its jobs/<id>.shipping marker shows it."""
+    h = Home(tmp_path)
+    m = h.home / "jobs" / "j9.shipping"
+    m.write_text("")
+    r = h.job("busy", "x")
+    assert r.returncode == 0 and r.stdout.strip() == "shipping j9"
+    old = time.time() - 7200  # a ship that died two hours ago
+    os.utime(m, (old, old))
+    assert h.job("busy", "x").returncode == 1
+
+
+def test_submit_removes_the_shipping_marker(tmp_path):
+    h = Home(tmp_path)
+    m = h.home / "jobs" / "j1.shipping"
+    m.write_text("")
+    assert h.job("submit", "j1", "1", "echo hi").stdout.strip() == "SUBMITTED" and not m.exists()  # the job itself holds the box from here
+    h.wait_exit()
+
+
+def test_busy_sees_a_process_working_in_a_job_dir(tmp_path):
+    h = Home(tmp_path)
+    p = subprocess.Popen(["sleep", "30"], cwd=h.home / "jobs" / "j1")
+    try:
+        if not Path(f"/proc/{p.pid}/cwd").exists():
+            return  # (macOS has no /proc: the box is Linux)
+        r = h.job("busy", "x")
+        assert r.returncode == 0 and "process in ~/jobs" in r.stdout
+    finally:
+        p.kill()
+        p.wait()
+
+
+def _fake_systemctl(h, units):
+    """`systemctl list-units '<glob>' …` over a unit list, the glob applied as systemd does."""
+    (h.home / "units").write_text("".join(f"{u}.service loaded active running x\n" for u in units))
+    f = h.home / ".local" / "bin" / "systemctl"
+    f.write_text(f'#!/bin/sh\nwhile read -r u rest; do case $u in $2) echo "$u $rest" ;; esac; done < {h.home / "units"}\n')
+    f.chmod(0o755)
+
+
+def test_the_sp2_sampler_unit_is_not_busy_but_a_job_unit_is(tmp_path):
+    """tools/clouddash's sp2-sampler (a systemd unit, cwd /) must not stop `cloud-up --down` from stopping an idle box."""
+    h = Home(tmp_path)
+    _fake_systemctl(h, ["sp2-sampler"])
+    assert h.job("busy", "x").returncode == 1
+    _fake_systemctl(h, ["sp2-sampler", "sp2-job-lane-x"])
+    r = h.job("busy", "x")
+    assert r.returncode == 0 and "job unit sp2-job-lane-x.service" in r.stdout and "sampler" not in r.stdout
+
+
+def test_the_lane_is_told_the_jobs_gb_and_priority(tmp_path):
+    """A job's memory per process (the caller's measured estimate) and lane priority reach the box's lane: it counts memory, a gate goes first."""
+    h = Home(tmp_path)
+    h.env |= {"SP2_JOB_GB": "3.45", "SP2_LANE_PRIO": "0"}
+    assert h.job("submit", "j1", "2", "true").stdout.strip() == "SUBMITTED"
+    h.wait_exit()
+    assert (h.home / "lane.args").read_text().split() == ["50", "0", "-m", "3.45", "2"]  # box GB, priority, then lane.sh's own arguments
+
+
+def test_a_job_with_no_estimate_is_charged_two_gb_and_the_normal_priority(tmp_path):
+    h = Home(tmp_path)
+    h.job("submit", "j1", "1", "true")
+    h.wait_exit()
+    assert (h.home / "lane.args").read_text().split() == ["50", "1", "-m", "2", "1"]
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the box measures /proc")
+def test_the_log_ends_with_the_jobs_peak_memory_for_the_caller_to_learn(tmp_path):
+    h = Home(tmp_path)
+    h.job("submit", "j1", "1", "sleep 5")  # (sampled every 2 s from the job's checkout)
+    h.wait_exit()
+    assert re.search(r"^@@SP2 peak_gb=\d+\.\d\d p=1$", (h.home / "jobs" / "j1.log").read_text(), re.M)

@@ -3,10 +3,14 @@
 #   $CLOUD_STATE/lane      "<iid> <ip>": the warm box this machine knows (cloud-up writes it; else discovery)
 #   $CLOUD_STATE/alive     touched at each successful liveness check (mtime = last seen up; the 30 s cache)
 #   $CLOUD_STATE/down      touched when the box was not there (negative cache, 30 s)
-#   $CLOUD_STATE/ledger    "<iid> <start epoch> <end epoch|0> <last seen alive epoch>", one RUNNING interval a line
-#                          (a box that stops and starts again gets a line a start: only running time bills)
+#   $CLOUD_STATE/ledger    "<iid> <start epoch> <end epoch|0> <last seen alive epoch> [<$/h>]", one RUNNING interval a line
+#                          (a box that stops and starts again gets a line a start: only running time bills; the rate is that
+#                          box's own, from the price table, CLOUD_RATE when the line has none)
+#   $CLOUD_STATE/{type,vcpu,mem}  the lane box's instance type, vCPUs and GB RAM (cloud_record_shape: the size varies with the queue)
 CLOUD_STATE=${SP2_CLOUD_STATE:-$HOME/.cache/sp2-cloud}
-CLOUD_RATE=${CLOUD_RATE:-0.673}      # $/h: spot c8g.8xlarge ~0.66 + EBS and IPv4 ~0.013
+CLOUD_RATE=${CLOUD_RATE:-0.673}      # $/h of a box whose type the price table does not know: spot c8g.8xlarge ~0.66 + EBS and IPv4 ~0.013
+CLOUD_FIXED_H=${CLOUD_FIXED_H:-0.013}  # $/h per box whatever its size: the root disk and the public IPv4
+CLOUD_PRICES=${CLOUD_PRICES:-$(dirname "${BASH_SOURCE[0]}")/cloud-prices.tsv}
 CLOUD_DAY_BUDGET=${CLOUD_DAY_BUDGET:-10}  # $ a day (user, 10-20: 5 → 10, every cent at full load)
 CLOUD_EBS_DAY=${CLOUD_EBS_DAY:-0.18}  # $/day: the stopped warm box's disk (~58 GB x $0.096/GB-month), a flat line
 mkdir -p "$CLOUD_STATE" 2>/dev/null || :
@@ -22,9 +26,46 @@ ledger_edit() {  # ledger_edit <iid> <seen|close> [end epoch]
     '"'"'$1 == i && $3 == 0 { if (what == "seen") $4 = n; else $3 = (e > 0 ? e : n) } { print }'"'"' "$5" \
     > "$5.$$" && mv "$5.$$" "$5"' sh "$1" "$(date +%s)" "${3:-0}" "$2" "$CLOUD_STATE/ledger"
 }
-ledger_open() {  # ledger_open <iid> [start epoch]: a box began costing money
-  lockf -k -t 10 "$CLOUD_STATE/ledger.lock" sh -c 'awk -v i="$1" '"'"'$1 == i && $3 == 0 { f = 1 } END { exit !f }'"'"' "$4" 2>/dev/null || echo "$1 $2 0 $3" >> "$4"' \
-    sh "$1" "${2:-$(date +%s)}" "$(date +%s)" "$CLOUD_STATE/ledger"
+ledger_open() {  # ledger_open <iid> [start epoch] [instance type] [spot|od]: a box began costing money, at its own rate
+  local rate; rate=$(cloud_rate_of "${3:-}" "${4:-spot}" 2>/dev/null) || rate=
+  lockf -k -t 10 "$CLOUD_STATE/ledger.lock" sh -c 'awk -v i="$1" '"'"'$1 == i && $3 == 0 { f = 1 } END { exit !f }'"'"' "$4" 2>/dev/null || echo "$1 $2 0 $3${5:+ $5}" >> "$4"' \
+    sh "$1" "${2:-$(date +%s)}" "$(date +%s)" "$CLOUD_STATE/ledger" "$rate"
+}
+# The price table (tools/cloud-prices.tsv): one row a size. cloud_price_row <type> → "<vCPU> <GB> <spot $/vCPU-h> <on-demand $/vCPU-h>", 1 when not listed.
+cloud_price_row() { awk -F'\t' -v t="$1" '!/^#/ && $1 == t { print $2, $3, $4, $5; f = 1 } END { exit !f }' "$CLOUD_PRICES"; }
+cloud_shape_of() {  # cloud_shape_of <type> → "<vCPU> <GB>": from the table, else from AWS (describe-instance-types, cached in $CLOUD_STATE/shape-<type>)
+  local t=${1:-} v m c
+  [ -n "$t" ] || return 1
+  read -r v m _ <<< "$(cloud_price_row "$t")" || :
+  if [ -z "$v" ]; then
+    c=$CLOUD_STATE/shape-$t
+    if [ ! -s "$c" ]; then
+      aws ec2 describe-instance-types --instance-types "$t" --query 'InstanceTypes[0].[VCpuInfo.DefaultVCpus,MemoryInfo.SizeInMiB]' --output text 2>/dev/null \
+        | awk 'NF >= 2 && $1 ~ /^[0-9]+$/ { printf "%d %d\n", $1, $2 / 1024 }' > "$c.new" || :
+      if [ -s "$c.new" ]; then mv "$c.new" "$c"; else rm -f "$c.new"; return 1; fi
+    fi
+    read -r v m < "$c"
+  fi
+  echo "$v $m"
+}
+cloud_rate_of() {  # cloud_rate_of [type] [spot|od] → the box's $/h: vCPUs x the per-vCPU rate + the fixed disk and IPv4 line. Never an under-count:
+  # a type the table lacks is priced by its vCPUs at the table's dearest per-vCPU rate, and with no vCPUs known as the biggest listed size
+  local t=${1:-} mode=${2:-spot} v m s o r
+  read -r v m s o <<< "$(cloud_price_row "$t")" || :
+  if [ -z "$v" ]; then
+    read -r v m <<< "$(cloud_shape_of "$t")" || :
+    read -r s o <<< "$(awk -F'\t' '!/^#/ && NF >= 5 { if ($4 > s) s = $4; if ($5 > o) o = $5 } END { print s, o }' "$CLOUD_PRICES" 2>/dev/null)" || :
+    [ -n "${v:-}" ] || v=$(awk -F'\t' '!/^#/ && $2 > v { v = $2 } END { print v }' "$CLOUD_PRICES" 2>/dev/null)
+  fi
+  r=${s:-}; [ "$mode" != od ] || r=${o:-}
+  [ -n "${v:-}" ] && [ -n "$r" ] || { echo "$CLOUD_RATE"; return 0; }
+  awk -v v="$v" -v r="$r" -v f="$CLOUD_FIXED_H" 'BEGIN { printf "%.4f\n", v * r + f }'
+}
+# cloud_record_shape <type>: remember the lane box's type, vCPUs and memory for the callers that size by it (cloud-batch's slots).
+cloud_record_shape() {
+  local v m; read -r v m <<< "$(cloud_shape_of "${1:-}")" || return 1
+  [ -n "$v" ] || return 1
+  echo "$1" > "$CLOUD_STATE/type"; echo "$v" > "$CLOUD_STATE/vcpu"; echo "$m" > "$CLOUD_STATE/mem"
 }
 ledger_seen() { ledger_edit "$1" seen; }
 ledger_close() { ledger_edit "$1" close "${2:-0}"; }  # now, or the epoch it was last seen alive
@@ -34,7 +75,7 @@ cloud_spent() {
   local mid; mid=$(perl -MPOSIX -e '@t = localtime; print mktime(0, 0, 0, @t[3, 4, 5])')
   [ -f "$CLOUD_STATE/ledger" ] || { echo 0.00; return; }
   awk -v m="$mid" -v n="$(date +%s)" -v r="$CLOUD_RATE" -v d="$CLOUD_EBS_DAY" \
-    '{ s = ($2 > m) ? $2 : m; e = ($3 > 0) ? $3 : n; if (e > s) t += e - s; k = 1 } END { printf "%.2f", t / 3600 * r + k * d }' "$CLOUD_STATE/ledger"
+    '{ s = ($2 > m) ? $2 : m; e = ($3 > 0) ? $3 : n; if (e > s) t += (e - s) / 3600 * (NF >= 5 ? $5 : r); k = 1 } END { printf "%.2f", t + k * d }' "$CLOUD_STATE/ledger"
 }
 # cloud_budget_ok: refuse (return 1) to start a box once today's estimate has reached the budget.
 cloud_budget_ok() {
@@ -46,8 +87,10 @@ cloud_budget_ok() {
 }
 # cloud_state_set <iid> <ip> [launch epoch]: remember the warm box and open its ledger line.
 cloud_state_set() {
+  local t m; read -r t m <<< "$(cloud_inst_of "$1" 2>/dev/null)" || :
   echo "$1 $2" > "$CLOUD_STATE/lane"; rm -f "$CLOUD_STATE/down"; : > "$CLOUD_STATE/alive"
-  ledger_open "$1" "${3:-}"; ledger_seen "$1"
+  ledger_open "$1" "${3:-}" "${t:-}" "${m:-spot}"; ledger_seen "$1"
+  cloud_record_shape "${t:-}" 2>/dev/null || :
 }
 iso_epoch() {  # 2026-10-19T08:12:34.000Z / …+00:00 (UTC) → epoch
   local t=${1%%[.+Z]*}

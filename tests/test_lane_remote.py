@@ -93,7 +93,7 @@ def test_concurrent_ledger_edits_lose_nothing(tmp_path):
     script = "for k in 0 1 2 3 4 5; do for r in 1 2 3 4; do (ledger_seen i-$k; ledger_open i-new$k$r) & done; done; wait"
     assert lib(tmp_path, script).returncode == 0
     rows = [ln.split() for ln in (tmp_path / "ledger").read_text().splitlines()]
-    assert len(rows) == 6 + 24 and all(len(r) == 4 for r in rows)
+    assert len(rows) == 6 + 24 and all(len(r) in (4, 5) for r in rows)  # (5: a box whose type is not known is booked at the dearest rate)
     assert all(int(r[3]) >= now - 1 for r in rows if r[0][2:].isdigit())
 
 

@@ -7,7 +7,8 @@ tools/cloud.env), keeps tools/clouddash/sampler.py running there, and pulls the 
 into design/out/cloud/usage/<instance>.jsonl (the history the page shows, across box stop/start).
 A sample's jobs are cloud-run checkouts (~/jobs/<ref7>-<pid>, or work-<hash>-<pid> for test:changed
 and @work runs); labels() names each by its session: the owner column of the batch queues
-(design/out/cloud-queue*.tsv here and in .claude/worktrees/*), whose ref starts with that ref7.
+(design/out/cloud-queue*.journal, or the old .tsv, here and in .claude/worktrees/*), whose ref starts with that ref7.
+/api/kpi serves the batch KPI lines (design/out/cloud/kpi.jsonl, tools/cloud_kpi.py) for the trend card.
 The server only answers GET; nothing on the page acts on the box.
 """
 import glob
@@ -39,16 +40,21 @@ KEEP_S = 3 * 86400
 
 
 def labels(names, root=ROOT):
-    """job dir name -> session label, from the batch queues' (owner, ref) rows."""
+    """job dir name -> session label, from the batch queues' (owner, ref) rows: the journal's add events, the old tsv rows."""
     owners = {}
-    files = glob.glob(os.path.join(root, "design/out/cloud-queue*.tsv"))
-    files += glob.glob(os.path.join(root, ".claude/worktrees/*/design/out/cloud-queue*.tsv"))
+    files = []
+    for ext in ("journal", "tsv"):
+        files += glob.glob(os.path.join(root, f"design/out/cloud-queue*.{ext}"))
+        files += glob.glob(os.path.join(root, f".claude/worktrees/*/design/out/cloud-queue*.{ext}"))
     for path in files:
         try:
             with open(path) as f:
                 for line in f:
                     c = line.rstrip("\n").split("\t")
-                    if len(c) > 2 and not line.startswith("#"):
+                    if path.endswith(".journal"):  # <ts> add <id> <owner> <sha> …
+                        if len(c) > 4 and c[1] == "add":
+                            owners.setdefault(c[4][:7], set()).add(c[3])
+                    elif len(c) > 2 and not line.startswith("#"):
                         owners.setdefault(c[2][:7], set()).add(c[1])
         except OSError:
             continue
@@ -60,6 +66,21 @@ def labels(names, root=ROOT):
         else:
             out[n] = "+".join(sorted(owners.get(head, ()))) or f"ref {head}"
     return out
+
+
+def kpis(root=ROOT, last=60):
+    """The last batch KPI lines (a torn or foreign line is skipped)."""
+    rows = []
+    try:
+        with open(os.path.join(root, "design", "out", "cloud", "kpi.jsonl")) as f:
+            for line in f.readlines()[-last:]:
+                try:
+                    rows.append(json.loads(line))
+                except ValueError:
+                    continue
+    except OSError:
+        pass
+    return rows
 
 
 class Box:
@@ -188,6 +209,8 @@ class Handler(BaseHTTPRequestHandler):
         elif u.path == "/api/usage":
             since = float(parse_qs(u.query).get("since", ["0"])[0] or 0)
             self.send(200, "application/json", json.dumps(BOX.view(since)).encode())
+        elif u.path == "/api/kpi":
+            self.send(200, "application/json", json.dumps(kpis()).encode())
         else:
             self.send(404, "text/plain", b"not found")
 
