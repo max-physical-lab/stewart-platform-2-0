@@ -72,15 +72,27 @@ class Wire:
 
 
 class Est:
-    """The flight filter as a plan reads it: its estimate at the call's time (host/flight.py at)."""
+    """The flight filter as a plan reads it: its estimate at the call's time (host/flight.py at), predicted in the
+    worker from the filter's state (`compute`, on the plan in force at the call): the prediction is 1 ms RK4 substeps
+    in Python from the last frame's exposure, ~0.4 ms of the tick thread's time a frame (20–40 ms of latency), up to
+    ~3 ms after a gap."""
+
+    SKIP = ("cam", "surface", "_log", "_rays")  # the camera, the plan's surface (the worker's own), late observations
 
     def __init__(self, f, now: float):
-        self.x = None if f.x is None else f.x.copy()
-        self.bounces, self.resets, self.now, self.est = f.bounces, f.resets, now, f.at(now)
+        self.cls, self.now, self.est = type(f), now, None
+        self.state = {k: v for k, v in f.__dict__.items() if k not in self.SKIP}
+        self.x, self.bounces, self.resets = f.x, f.bounces, f.resets
+
+    def compute(self, surface) -> None:
+        f = object.__new__(self.cls)
+        f.__dict__.update(self.state)
+        f.surface = surface
+        self.est, self.state = f.at(self.now), None
 
     def at(self, t: float) -> dict:
-        if t != self.now:
-            raise ValueError(f"a plan read the flight at {t}, the call's time is {self.now}")
+        if t != self.now or self.est is None:
+            raise ValueError(f"a plan read the flight at {t}: the call's time is {self.now}, computed {self.est is not None}")
         return self.est
 
 
@@ -117,11 +129,13 @@ def _serve(conn) -> None:
         if reset:
             wire.reset()
         state = wire.loads(blob)
-        if early:
-            state.update(promoted(state))
-        before = {k: wire.dumps(v) for k, v in state.items()}
         c = object.__new__(cls)
         c.__dict__.update(state)
+        state["flight"].compute(c._surface)  # (on the plan in force at the call, before any take-over)
+        if early:
+            state.update(promoted(state))
+            c.__dict__.update(state)
+        before = {k: wire.dumps(v) for k, v in state.items()}
         c.stats = {"plan_s": deque(), "plans": 0, "failed": 0, "jumps": 0}
         t0 = time.perf_counter()
         getattr(cls, kind)(c, *args)

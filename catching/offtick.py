@@ -49,7 +49,8 @@ class OffTick:
             raise ValueError(f"planner {mode!r}: one of {MODES}")
         self._off = {"mode": mode, "out": None, "gen": 0, "waited": 0.0, "conn": worker(), "wire": Wire(True),
                      "reset": True}
-        self.stats.update(late=0, stale=0, busy=0, rtt_s=deque(maxlen=STATS), step_s=deque(maxlen=STATS))
+        self.stats.update(late=0, stale=0, busy=0, rtt_s=deque(maxlen=STATS), step_s=deque(maxlen=STATS),
+                          step_t=deque(maxlen=STATS))
 
     def _plan(self, now: float) -> None:
         self._call("_plan", now, now + self.spec.plan_delay, (now,))  # pyright: ignore[reportAttributeAccessIssue]
@@ -155,13 +156,14 @@ def timed(host, catch) -> None:
         t0 = time.perf_counter()
         q = tick(t, status)
         catch.stats["step_s"].append(time.perf_counter() - t0 + acc[0])
+        catch.stats["step_t"].append(t)
         acc[0] = 0.0
         return q
 
     host.tick, host.frame = tick_, frame_
 
 
-def metrics(catch) -> dict:
+def metrics(catch, t0: float = 0.0) -> dict:
     """The tick thread's cost and the plans' fate (catching/trial.py metrics)."""
     s = catch.stats
     if "step_s" not in s:
@@ -169,6 +171,8 @@ def metrics(catch) -> dict:
     import numpy as np  # noqa: PLC0415
 
     step = np.array(s["step_s"]) if s["step_s"] else np.zeros(1)
+    i = int(step.argmax())
     return {"planner": catch._off["mode"], "step_us_max": 1e6 * float(step.max()),
+            "step_max_at": float(s["step_t"][i]) - t0 if s["step_t"] else None,  # s from the release
             "step_us_p99": 1e6 * float(np.percentile(step, 99)), "late": s["late"], "stale": s["stale"],
             "busy": s["busy"], "rtt_ms_max": 1e3 * max(s["rtt_s"], default=0.0)}
