@@ -17,7 +17,7 @@ import numpy as np
 from .calibrate import Cal
 from .log import Run
 
-SCRIPTS = ("heave", "tilt", "sway", "fast")  # host/scripts.py: the ones inside the drives' limits that move all legs
+SCRIPTS = ("heave", "tilt", "sway", "fast", "ring")  # host/scripts.py (the ones inside the drives' limits that move all legs) and suite.EXTRA
 BALANCE = {"offset": (60.0, -40.0), "offset2": (-40.0, 30.0), "level": (0.0, 0.0)}  # name -> where the ball is let go (mm)
 BALANCE_S = 3.0  # s of Balance after the release
 
