@@ -1,0 +1,49 @@
+"""What the validation reads: a directory of one machine's logs, the same files from the real machine (a `Recorder` on the
+live host, ident/log.py) and from the simulated one (ident/record.py). Nothing here touches the sim stack.
+
+  cal.json            Cal (ident/calibrate.py): the zero error the host trims by (absent: none)
+  servo.npz           Run of the `servo.excite` stream (docs/bringup.md §3)
+  latency.npz         Run of the `latency.excite` stream with the markers on (§4)
+  script_<name>.npz   Run of a host script (host/scripts.py), `suite.scripted`, markers on (§6)
+  balance_<name>.npz  a Balance trial: t (s from the ball's release), est_pos (the host's ball estimate, mm), cmd (setpoint)
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+
+from .calibrate import Cal
+from .log import Run
+
+SCRIPTS = ("heave", "tilt", "sway", "fast")  # host/scripts.py: the ones inside the drives' limits that move all legs
+BALANCE = {"offset": (60.0, -40.0), "offset2": (-40.0, 30.0), "level": (0.0, 0.0)}  # name -> where the ball is let go (mm)
+BALANCE_S = 3.0  # s of Balance after the release
+
+
+class Dossier:
+    def __init__(self, path) -> None:
+        self.path = Path(path)
+        self.path.mkdir(parents=True, exist_ok=True)
+
+    def put_run(self, name: str, run: Run) -> None:
+        run.save(self.path / f"{name}.npz")
+
+    def run(self, name: str) -> Run:
+        return Run.load(self.path / f"{name}.npz")
+
+    def put_balance(self, name: str, log: dict) -> None:
+        np.savez_compressed(self.path / f"balance_{name}.npz", t=log["t"], est_pos=log["est_pos"], cmd=log["cmd"])
+
+    def balance(self, name: str) -> dict:
+        d = np.load(self.path / f"balance_{name}.npz")
+        return {"t": d["t"], "pos": d["est_pos"], "cmd": d["cmd"]}
+
+    def put_cal(self, cal: Cal | None) -> None:
+        if cal is not None:
+            cal.save(self.path / "cal.json")
+
+    def cal(self) -> Cal | None:
+        f = self.path / "cal.json"
+        return Cal.load(f) if f.exists() else None
