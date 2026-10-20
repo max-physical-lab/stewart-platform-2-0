@@ -1,7 +1,8 @@
 // What is under the pointer, for the hand gestures (gesture.js): the ball (a sphere at the frame's ball), the plate
 // (its top, within the radius; the outer RIM_FRAC of it, or any press with Alt, is the twist's), or the table (a part
-// of the machine's frame, when nothing nearer is hit). Plus the planes a drag is read in. Geometry only: the picks
-// carry the press point P (world mm), the plate point xy (mm) and a surface normal n.
+// of the machine's frame, when nothing nearer is hit). Plus the planes a drag is read in and the plate's radius on the
+// screen (px: a drag's length is measured against it). Geometry only: the picks carry the press point P (world mm), the
+// plate point xy (mm) and a surface normal n.
 import { BATCHED } from '../../shared/batch.js';
 
 export const RIM_FRAC = 0.82; // of the plate's radius: beyond it a press is a twist
@@ -27,6 +28,11 @@ export function makePicker(v, loads, radius, parts, ball) {
     return { P: p, xy: [off.dot(ex), off.dot(ey)] };
   }
   const flat = (e, z) => rayAt(e).intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -z), new THREE.Vector3());
+  // the plate's radius on the screen (px, CSS): its top's centre and rim projected — what a drag's length is measured against
+  function radiusPx() {
+    const r = canvas.getBoundingClientRect(), a = loads.onTop([0, 0]).project(v.camera), b = loads.onTop([radius, 0]).project(v.camera);
+    return Math.hypot((b.x - a.x) * r.width / 2, (b.y - a.y) * r.height / 2);
+  }
   let frame = []; // the frame's meshes (the table), found once: a ray against the whole model is for clicks, not for hovers
   function tableAt(e) { // the machine's frame under the pointer (off the plate and the ball)
     if (!frame.length) parts.root.traverse((o) => { if (o.isMesh && o.userData.name?.startsWith('frame/')) frame.push(o); });
@@ -36,8 +42,7 @@ export function makePicker(v, loads, radius, parts, ball) {
   }
 
   return {
-    rayAt, plateXY, flat, forget: () => { frame = []; },
-    dir: (e) => { const d = rayAt(e).direction, h = Math.hypot(d.x, d.y); return h < 1e-6 ? [1, 0, 0] : [d.x / h, d.y / h, 0]; },
+    rayAt, plateXY, flat, radiusPx, forget: () => { frame = []; },
     // {key: ball | rim | plate | table, P, xy?, n, over (the ball/table's mesh)} | null
     pick(e) {
       const b = ball(), r = rayAt(e);
