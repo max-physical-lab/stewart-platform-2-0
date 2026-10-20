@@ -9,7 +9,8 @@ moving sideways at least V mm/s (world: what riding along matches) at its 2nd or
 first contact after the last flight the planner would plan). A frictionless bounce keeps the world sideways speed
 whatever the plate does: riding along cannot take it out of a bouncing ball, only lengthen the time to stop a landed
 one (a plate moving with it, then braking, besides Balance's tilt); off-plate losses after landing with a fast
-landing are its upper bound.
+landing are its upper bound. Also the first touch's slip vr (the ball falls straight down: what moves sideways is the
+plate's surface, its slide or steer's tilt rate, which friction turns into spin).
 """
 
 from __future__ import annotations
@@ -17,6 +18,8 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from pathlib import Path
+
+import numpy as np
 
 from .compare import load
 
@@ -60,6 +63,10 @@ def main() -> None:
                 mid = " ".join(f"{sum(m >= v for m, _ in g):3d}" for v in a.v)
                 land = " ".join(f"{sum(s >= v for _, s in g):3d}" for v in a.v)
                 print(f"  {f:14} {by[f]:4d} | {mid} | {land}")
+            first = np.array([t["touch"][0]["vr"] for t in ts if t["touch"] and t["touch"][0]["vr"] == t["touch"][0]["vr"]])
+            if first.size:  # the plate's own sideways surface motion at the first touch (the ball falls straight)
+                print(f"  1st touch slip vr: median {np.median(first):.0f}, p90 {np.percentile(first, 90):.0f} mm/s; "
+                      + ", ".join(f"≥ {v:g}: {int((first >= v).sum())}" for v in a.v))
 
 
 if __name__ == "__main__":
