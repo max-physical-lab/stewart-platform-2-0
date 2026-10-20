@@ -115,3 +115,17 @@ def test_a_head_that_fits_the_slots_but_not_the_memory_still_gets_the_box(tmp_pa
     assert b.starts()[4][2] == "wide", b.starts()
     r.drain(finishing=True)
     assert sorted(b.exit_codes().values()) == ["0"] * 7
+
+
+def test_a_failed_run_does_not_teach_its_peak(tmp_path):
+    """A job that dies at startup peaks low; learning that would charge the next run of its kind ~0 (r5, 10-20). Only exit 0 teaches."""
+    b = Batch(tmp_path)
+    (b.state / "finish.tests").mkdir()  # (the stub names a job's files after its command, here a path)
+    (b.state / "peak.tests").mkdir()
+    (b.state / "peak.tests" / "test_p.py").write_text("@@SP2 peak_gb=0.10 p=2\n")
+    b.add("a", 2, 5, "tests/test_p.py")
+    r = Run(b)
+    r.step()
+    r.finish("tests/test_p.py", rc=1)
+    r.drain()
+    assert not (tmp_path / "mem-learned.tsv").exists() or "tests/test_p.py" not in (tmp_path / "mem-learned.tsv").read_text()

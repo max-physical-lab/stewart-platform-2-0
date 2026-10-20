@@ -86,9 +86,12 @@ record_end() {  # record_end <index> <exit> <status>: done/failed/stalled leave 
   J_st[i]=2; busy=$((busy - J_n[i])); memuse=$((memuse - J_chg[i])); opp_release "$i"
   running=$(printf '%s\n' $running | grep -vx "$i" | tr '\n' ' ' || :)
   [ "$st" != killed ] || return 0
-  # the peak the box measured for this job (its log's @@SP2 peak_gb line) teaches the next estimate of this kind of job
-  ! grep -q '^@@SP2 peak_gb=' "$bdir/$id.log" 2>/dev/null || uv run --no-project python "$MEMTOOL" learn "${J_cmd[i]}" "$bdir/$id.log" || :
-  ! grep -q '^@@SP2 cpu_s=' "$bdir/$id.log" 2>/dev/null || uv run --no-project python "$CPUTOOL" learn "${J_cmd[i]}" "$bdir/$id.log" || :  # (the share of n it burned)
+  # the peak the box measured for this job (its log's @@SP2 peak_gb line) teaches the next estimate of this kind of job, from a run that
+  # finished only: a job that died early peaked low (r5 learned 0.01 GB a process from two montecarlo runs that died at startup, then charged ~0)
+  if [ "$rc" = 0 ]; then
+    ! grep -q '^@@SP2 peak_gb=' "$bdir/$id.log" 2>/dev/null || uv run --no-project python "$MEMTOOL" learn "${J_cmd[i]}" "$bdir/$id.log" || :
+    ! grep -q '^@@SP2 cpu_s=' "$bdir/$id.log" 2>/dev/null || uv run --no-project python "$CPUTOOL" learn "${J_cmd[i]}" "$bdir/$id.log" || :  # (the share of n it burned)
+  fi
   q_lock; j_emit done "$id" "$rc" "$wall" "$st"; q_unlock  # (no done event for a killed job: it stays queued)
   echo "cloud-batch: end $id $st exit=$rc wall=${wall}s"
 }
