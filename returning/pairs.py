@@ -21,7 +21,9 @@ import json
 
 import numpy as np
 
-from .bench import TOL
+from .bench import ZONE
+
+TOL = ZONE  # mm: a hit (the success zone; --tol 100 the precise hit of §5.2's tables)
 from .reach import OUT
 
 B = 4000
@@ -71,7 +73,10 @@ def main() -> None:
     ap.add_argument("--every", action="store_true", help="between arms over every throw, not the achievable set's cells "
                     "(an arm that widens the set: early commitment)")
     ap.add_argument("-o", default="pairs.json")
+    ap.add_argument("--tol", type=float, default=ZONE, help="mm: a hit (default the success zone)")
     a = ap.parse_args()
+    global TOL
+    TOL = a.tol
     rng = np.random.default_rng(0)
     out: dict = {"tol": TOL, "B": B, "within": {}, "between": {}, "all": {}}
     cells = None if a.every else reachable()

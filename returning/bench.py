@@ -46,7 +46,8 @@ from . import shard
 from .reach import INCOMING, OUT, setup
 
 TARGETS = [(d, az) for d in (0.5, 1.0, 1.5, 2.0, 3.0) for az in (180.0, 135.0, 90.0)]
-TOL = 100.0  # mm: a hit
+ZONE = 300.0  # mm: Return's success, the landing within this of the target (the user's, 2026-10-20: docs/return.md §0)
+TOL = 100.0  # mm: a precise hit (secondary)
 
 
 def case_of(D: float, H: float, T: float | None) -> dict:
@@ -88,8 +89,8 @@ def job(args) -> dict:
 
 
 def summary(rows: list[dict]) -> dict:
-    """Per (ball, incoming, target distance): planned (a strike was in force: the rest only bounced off the
-    waiting plate), hit (planned, one contact, down within TOL), the landing error of the planned ones
+    """Per (ball, incoming, target distance): zone (planned, one contact, down within ZONE: the headline),
+    planned (a strike was in force: the rest only bounced off the waiting plate), hit (within TOL), the landing error of the planned ones
     (p50, p90) against their own σ_L, what stopped the unplanned ones' plans (binding, per plan tried), the
     drives' saturation (peak load 1) and largest following error."""
     out = {}
@@ -103,7 +104,8 @@ def summary(rows: list[dict]) -> dict:
                 for b, n in (r.get("binding") or {}).items():
                     bind[b] = bind.get(b, 0) + n
         out["|".join(map(str, key))] = {
-            "n": len(rs), "planned": float(np.mean([bool(r.get("planned")) for r in rs])),
+            "n": len(rs), "zone": float(np.mean([r in pl and r["err"] <= ZONE for r in rs])),
+            "planned": float(np.mean([bool(r.get("planned")) for r in rs])),
             "hit": float(np.mean([r in pl and r["err"] <= TOL for r in rs])),
             "err_p50": float(np.median(err)) if err.size else None,
             "err_p90": float(np.percentile(err, 90)) if err.size else None,
@@ -139,8 +141,8 @@ def main() -> None:
         b["summary"] = summary(b["rows"])
         (OUT / "bench.json").write_text(json.dumps(b, default=float))
         for k, v in b["summary"].items():
-            print(f"{k:32} planned {v['planned']:.2f} hit {v['hit']:.2f} err p50 {v['err_p50']} p90 {v['err_p90']} "
-                  f"σ_L {v['sigma_L']}")
+            print(f"{k:32} zone {v['zone']:.2f} planned {v['planned']:.2f} hit {v['hit']:.2f} err p50 {v['err_p50']} "
+                  f"p90 {v['err_p90']} σ_L {v['sigma_L']}")
         return
     out = OUT / (("bench" if a.throws == 1 else f"bench{a.throws}") + ("" if a.sensor == "today" else f"_{a.sensor}")
                  + ("" if a.level_scale == 1 else f"_lv{a.level_scale:g}") + ("_lvl" if a.level else "") + a.tag + shard.suffix(a.shard) + ".json")
@@ -157,10 +159,10 @@ def main() -> None:
                 print(f"{len(rows)}/{len(jobs)} ({time.time() - t0:.0f} s)", flush=True)
     s = summary(rows)
     OUT.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"tol": TOL, "throws": a.throws, "rows": rows, "summary": s}, default=float))
+    out.write_text(json.dumps({"zone": ZONE, "tol": TOL, "throws": a.throws, "rows": rows, "summary": s}, default=float))
     for k, v in s.items():
-        print(f"{k:32} planned {v['planned']:.2f} hit {v['hit']:.2f} err p50 {v['err_p50']} p90 {v['err_p90']} "
-              f"σ_L {v['sigma_L']} bind {v['binding_unplanned']}")
+        print(f"{k:32} zone {v['zone']:.2f} planned {v['planned']:.2f} hit {v['hit']:.2f} err p50 {v['err_p50']} "
+              f"p90 {v['err_p90']} σ_L {v['sigma_L']} bind {v['binding_unplanned']}")
     print(f"-> {out} ({len(rows)} runs, {time.time() - t0:.0f} s)")
 
 
