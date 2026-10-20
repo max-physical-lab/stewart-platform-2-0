@@ -74,8 +74,11 @@ def balance_metrics(log: dict, start: float = 0.0) -> dict:
     tilt = np.hypot(log["cmd"][:, 3], log["cmd"][:, 4])
     out = np.where(after & (r > 5.0))[0]
     settle = 0.0 if not len(out) else float(t[min(out[-1] + 1, len(t) - 1)] - start)
-    return {"settle": settle, "max_r": float(r[after].max()), "final_rms": float(np.sqrt(np.mean(r[last] ** 2))),
-            "peak_tilt": float(tilt[after].max()), "hop": float(log["gap"][after].max()) if "gap" in log else 0.0}
+    out = {"settle": settle, "max_r": float(np.nanmax(r[after])), "final_rms": float(np.sqrt(np.nanmean(r[last] ** 2))),
+           "peak_tilt": float(tilt[after].max())}  # (the estimate has no value before the first frame: NaN)
+    if "gap" in log:  # only the simulated world sees the gap under the ball
+        out["hop"] = float(log["gap"][after].max())
+    return out
 
 
 def compare(sim: dict, real: dict, tol: dict | None = None) -> dict:

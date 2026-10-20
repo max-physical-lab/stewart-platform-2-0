@@ -80,16 +80,22 @@ def show(rep: dict) -> str:
     return "\n".join(rows)
 
 
-def hidden(seed: int = 0):
-    """The stand-in for the real machine: zero error, a slower and heavier drive, a late camera."""
+# the stand-ins for the real machine, as scales on the fitted drive: kp, kv, extra td (s), J0
+CASES = {"mix": (0.85, 1.0, 0.7e-3, 1.3), "kp1.25": (1.25, 1.0, 0.0, 1.0), "kv0.8": (1.0, 0.8, 0.0, 1.0),
+         "j0x1.6": (1.0, 1.0, 0.0, 1.6), "j0x0.7": (1.0, 1.0, 0.0, 0.7), "slow": (0.7, 0.7, 2.0e-3, 1.5)}
+
+
+def hidden(case: str = "mix", seed: int = 0):
+    """The stand-in for the real machine: a zero error, a drive off the fitted one, a late camera."""
     from balance.sensor import CameraSpec
     from balance.servo import load
 
     from .sim import World
     p, fixed = load()
+    kp, kv, td, j0 = CASES[case]
     rng = np.random.default_rng(100 + seed)
     return World(zero=rng.normal(0, 0.02, 6), seed=seed, camera=CameraSpec(latency=0.025),
-                 servo={"kp": p["kp"] * 0.85, "td": p["td"] + 0.7e-3}, j0=fixed["j0"] * 1.3)
+                 servo={"kp": p["kp"] * kp, "kv": p["kv"] * kv, "td": p["td"] + td}, j0=fixed["j0"] * j0)
 
 
 def refit_world(a: dict):
@@ -106,11 +112,12 @@ def main() -> None:
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--real", type=Path)
     g.add_argument("--selftest", action="store_true")
+    ap.add_argument("--case", choices=list(CASES), default="mix", help="--selftest: which hidden drive")
     ap.add_argument("--out", type=Path, default=Path("design/out/validate"))
     a = ap.parse_args()
     ik = _env()[1]
     with ProcessPoolExecutor(int(os.environ.get("SP2_WORKERS", 4)), mp_context=mp.get_context("spawn")) as pool:
-        real = Dossier(a.real) if a.real else record(hidden(), a.out / "machine", pool, ik)
+        real = Dossier(a.real) if a.real else record(hidden(a.case), a.out / "machine", pool, ik)
         est = analyse(real)
         print("estimates:", json.dumps({k: round(v, 6) for k, v in est.items()}))
         sim = record(refit_world(est), a.out / "sim", pool, ik, calibrated=False)
