@@ -113,6 +113,21 @@ Sim parameter it sets: `SimMachine.zero` (hidden truth) ← none; on the real ma
 
 Latency sd from the fit is 0.04 ms (467 frames, 0.5 px rms); real USB jitter will dominate: use the spread of 3 repeats, not this sd. **[open]** The camera's image +x vs world +X (board orientation) and 102° diagonal vs horizontal: the intrinsics fit must decide the second (f and the aspect), the first is the user's mounting call and shows up as a 90° rotation of the marker response in `legmap`.
 
+### 4.1 Camera extrinsics: where each camera is (needs ≪ 2 mm)
+
+Balance's sensitivity sweep (`cam_mm`): a camera 2 mm off leaves 2 of 400 trials unsettled (p90 +0.33 s), 5 mm leaves 241 of 400. The CAD places a camera to a few mm and a few tenths of a degree at best, so each camera is **resected** from a target at known places (`ident/extrinsics.py`): the pixels the target shows at, against where a camera at (eye + δ, axes turned by ρ, f·(1 + ε)) would show it; Gauss–Newton with a finite-difference Jacobian, covariance from the Jacobian. The result is judged by what the host does with it, not by the parameters (the eye and a turn of the camera trade): `plate_error` is how far off the plate-plane point the estimated camera reads from the pixel of a point the true camera sees (grid ±100 mm, at plate level and at ball height); `ray_error` the same for a rim camera, as the lateral miss of its ray at the flight volume.
+
+| | Under-plate (ball) camera | Rim cameras ×3 (`balance/extcam.py`) |
+|---|---|---|
+| Target | the plate's own marker pattern (`ident/marker.py`, §2's rows), no new hardware | **a jig**: a rigid post on the plate carrying ≥ 6 markers (balls or dots) at known plate-frame coordinates spread over x, y ±60 mm and z 150–350 mm above the plate (the ball's volume), each measured once with calipers to ±0.2 mm; fixed to the plate at a hole or by a clamp, removed before flight |
+| Where the plate stands | the §2 holds' poses (`HOME` + `BASES`: 8 poses, level, x, y ±30 mm, z −25…+40 mm, yaw ±20°): the plate's pose is the *host's setpoint after the zero calibration* (0.07 mm / 0.01° rms, §2), so no second camera is needed to know it; the height and yaw steps separate the eye from the camera's turn | level at home, still (the cameras ride the plate, so the jig is fixed in their frame: one pose is enough; a still frame averaged over ≥ 50 frames) |
+| Solves | 7: eye (3), turn (3), focal scale | 6: mount (3), turn (3) per camera |
+| Real-machine data | the §2 holds already record the marker pixels (`hold_markers`: the mean over the last 0.5 × hold of each) | one 2 s still recording per camera of the jig |
+| Accept (sim, hidden offsets) | plate-plane **rms 0.03 mm, max ≤ 0.07 mm** after, from 0.6 / 4.5 / 10.3 mm before (offsets 1 mm 0.5° / 3 mm 1° / 5 mm 2°, f ±1 %, with 0.3 px noise on the pixels, 0.1 mm / 0.01° on the plate's pose); fit residual 0.06 px (sim) | ray miss at the flight volume **≤ 0.4 mm** after (0.1–0.4 mm; 0.7 / 1.8 / 2.2 → 0.18 / 0.32 / 0.23 for 1 mm 0.5°; 3.4–12.7 → 0.15–0.38 for 3 mm 1°; 6–8 → 0.11–0.26 for 5 mm 2°), 10–12 of 12 jig points visible, residual 0.4–0.7 px, which is the jig's 0.2 mm |
+| Pinned | `tests/test_ident_extrinsics.py` (hidden offsets; pixel-level with noise, and end to end on the simulated machine: `World.cam` hides the marker camera's offset, the host takes the plate through the holds, the fit comes back) | same file, rim cameras with jig error |
+
+**What limits it on the real machine.** (1) The pose the plate stands at is only as good as §2's zero calibration; its 0.07 mm adds ≈ 0.3 px, the fit residual to expect is 0.3–0.6 px, not the sim's 0.06. (2) The principal point is not fitted (assumed at the image centre, as the camera model assumes): the eye and a turn absorb it for the plate plane, but a ball at height sees it as a small parallax, so the §4 intrinsics (cx, cy, f) are still wanted; the extrinsics fit takes f. (3) The acrylic slabs' index and thickness are the rig's; a wrong one looks like a shifted eye and is absorbed in the same way. (4) The jig's own machining is the floor for the rim cameras (0.2 mm assumed). **Check on the real machine:** the residual per marker, and the plate-plane error between two fits from different pose subsets (should be < 0.3 mm); if it is not, the model (not the data) is missing something.
+
 ## 5. Ball: restitution e(v_n) and friction
 
 Same fit that made `returning/law.json` (`returning/fit.py`), fed camera arcs instead of plant state (`ident/ball.py fit_law`; the camera cannot see spin, so the ball goes in with none).
@@ -152,7 +167,9 @@ What RL may assume it does not know after steps 1–6, per parameter: the **1σ 
 | Dead band of the rolling friction (`level.FLOOR`) | 0.03° **[assumed]** | ±0.03° until §5's tilt ladder | §2, §5 | the level's floor |
 | Camera latency (`CameraSpec.latency`) | fitted | sim **0.03 ms**; real ±0.5 ms (3 repeats) | §4 | `t_ms`, `lat` |
 | Camera noise (`noise_px`, `noise_d_px`) | fitted | ±10 % | §4 | `cam_mm`, Balance's filter |
-| Camera extrinsics / intrinsics (`rig.json camera`) | fitted | 0.3 px residual rms **[not built]**: until then ±1 mm / ±0.5° | §4 | `cam_mm`, `cam_deg` |
+| Camera extrinsics, ball camera (`rig.json camera`) | fitted | position **≤ 0.1 mm** on the plate plane in the sim (0.03 rms), **0.3 mm** on the real machine until the residual and the subset check of §4.1 say otherwise; angle 0.05° | §4.1 | `cam_mm` (needs ≪ 2 mm), `cam_deg` |
+| Camera extrinsics, 3 rim cameras (`ExtRig`) | fitted | ray miss **0.4 mm** at the flight volume (jig ±0.2 mm) | §4.1 | the external cameras' triangulation |
+| Camera intrinsics, principal point (`rig.json camera`) | image centre | not fitted; ±10 px until §4's intrinsics step is built | §4 | parallax of a ball at height |
 | Drive delay td, per leg (`servo.td`) | fitted per leg | **0.15 ms** on the mean (measured ≤ 0.11 ms, low); legs ±0.1 ms about it (tick phase, physical) | §3 | tracking, Return timing |
 | kp, kv (`servo.kp`, `servo.kv`) | fitted set | **±10 % (kp, biased low 5–10 %: centre on the fit, widen upward), ±7 % (kv), stiffness kp·kv ±6 %**; sample as one set with c_acc, c_brk | §3 | tracking, the hammer response (Return) |
 | Rotor inertia J0 (`j0`) | `Fit.j0` | **±5 %** (measured max miss 4 %, test bound 8 %) | §3 | `j0` (Catch swept ×0.5, ×2) |
