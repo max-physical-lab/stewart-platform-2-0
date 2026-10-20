@@ -64,6 +64,9 @@
 }
 /* the E-stop stays in the bar on a phone, where phone.css hides the sections it does not show */
 body.phone .topbar > .sec.estop { display: flex; padding: 0; margin: 0; border: 0; }
+/* End loads (bar.js): shown while a load acts; off, its room stays on a desktop (no reflow), and a phone's one row has none */
+.topbar .opt.endloads[data-off] { visibility: hidden; }
+body.phone .topbar .opt.endloads[data-off] { display: none; }
 
 /* Pause (control/pause.js): first in SIM; while paused a badge under the bar, its Resume one tap.
    A command is the accent: the pause that is on */

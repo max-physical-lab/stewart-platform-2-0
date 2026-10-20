@@ -78,11 +78,11 @@ test('End loads is beside E-stop, sends its stop, and its room stays while no lo
   const end = button('End loads');
   assert.ok(end, 'End loads is a button of the bar');
   assert.ok(cls(end, 'danger') && cls(end, 'opt'), 'the safety tier, like E-stop');
-  // hidden by visibility (its room stays: no reflow); the initial style is the markup's (the browser's)
+  // data-off while no load acts (topbar.css: hidden by visibility on a desktop, its room kept; gone on a phone)
   b.loads(false);
-  assert.equal(end.style.visibility, 'hidden', 'no load acts: hidden, room kept');
+  assert.equal(end.getAttribute('data-off'), '', 'no load acts: off');
   b.loads(true);
-  assert.equal(end.style.visibility, '', 'a load acts: shown');
+  assert.equal(end.attrs['data-off'], undefined, 'a load acts: shown');
   end.dispatch('click');
   assert.equal(ends, 1);
 });
