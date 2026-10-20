@@ -105,6 +105,7 @@ class StreamFilter:
         self.last = t if self.last is None else max(self.last, t)  # a clock going back integrates nothing twice
         self._refresh(self.last)
         L = self.local
+        assert L is not None  # _refresh raises where it has none
         if self._packed[0] is not L:
             self._packed = (L, kern.pack(L.J, L.A, L.VA, L.V, L.room))
         return self._step(L.y, dt)

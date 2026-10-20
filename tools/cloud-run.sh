@@ -82,6 +82,7 @@ main() {
   # a gate (--lane-prio 0) tells the batch runner of this machine that it is on its way, from now until it ends: the batch starts nothing new meanwhile
   # and the memory it frees goes to the gate (tools/cloud-batch-mem.sh set_budget)
   if [ "$lane_prio" = 0 ]; then gate_mark=$CLOUD_STATE/gate.$$; date +%s > "$gate_mark"; fi
+  [ -n "$job_gb" ] || [ "$lane_prio" != 0 ] || job_gb=$(gate_mem_gb) || job_gb=  # a gate: what gates measured (cloud-state.sh)
   [ -n "$job_gb" ] || job_gb=$(uv run --no-project python "$here/cloud_mem.py" est "$cmd" 2>/dev/null) || job_gb=
   gate_need() {  # a gate's marker also says the memory it will hold (MB: processes x GB each), once both are known: the batch stops opportunistic jobs only for a gate that is short of it
     [ -n "${gate_mark:-}" ] && [ -n "$p" ] && [ -n "$job_gb" ] || return 0

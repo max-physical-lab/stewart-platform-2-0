@@ -9,7 +9,7 @@
 # wall = max(longest job, slot·min / slots) and slots = 1.25 x vCPU (what the scheduler hands out), among the sizes that
 #   - are not above the quota read just now (a launch above it only fails after the money has been spent on the wait),
 #   - have at least as many vCPUs as the widest job (a job wider than its box can never run in parallel with anything),
-#   - cost at most the rest of today's budget for SP2_SIZE_MIN_RUN (15) minutes at their own rate (CLOUD_DAY_BUDGET).
+#   - cost at most the rest of the budget for SP2_SIZE_MIN_RUN (15) minutes at their own rate (CLOUD_CAP).
 # No size meets the target: the largest that is allowed (the queue is long; a bigger box costs the same per vCPU-hour).
 # A stopped box of another size is a separate question: cloud_fit_stopped (tools/cloud-lib.sh).
 if [ -z "${BASH_SOURCE[0]:-}" ] || [ "${BASH_SOURCE[0]}" = "$0" ]; then set -eu; fi
@@ -29,14 +29,14 @@ size_quota() {  # size_quota [spot|od]: the vCPU quota (an integer); 1 when AWS 
 size_pick() {  # size_pick <slot·min> <widest n> <longest est min>: the type, and why on stderr
   local w=${1:?} n=${2:?} e=${3:?} quota=0 spent left target=${SP2_BATCH_TARGET_MIN:-60} minrun=${SP2_SIZE_MIN_RUN:-15}
   quota=$(size_quota spot) || { echo "size: could not read the spot vCPU quota; not sizing the box" >&2; return 1; }
-  spent=$(cloud_spent); left=$(awk -v b="$CLOUD_DAY_BUDGET" -v s="$spent" 'BEGIN { print b - s }')
+  spent=$(cloud_spent); left=$(awk -v b="$CLOUD_CAP" -v s="$spent" 'BEGIN { print b - s }')
   awk -F'\t' -v w="$w" -v n="$n" -v e="$e" -v q="$quota" -v left="$left" -v target="$target" -v minrun="$minrun" -v fixed="$CLOUD_FIXED_H" '
     function rate(v, r) { return v * r + fixed }
     !/^#/ && NF >= 4 {
       v = $2; r = $4
       if (v > q) { why = why sprintf("  %s: above the quota %d\n", $1, q); next }
       if (v < n) { why = why sprintf("  %s: narrower than the widest job (n=%d)\n", $1, n); next }
-      if (rate(v, r) * minrun / 60 > left) { why = why sprintf("  %s: %d min at $%.2f/h is more than the $%.2f left today\n", $1, minrun, rate(v, r), left); next }
+      if (rate(v, r) * minrun / 60 > left) { why = why sprintf("  %s: %d min at $%.2f/h is more than the $%.2f left in the budget\n", $1, minrun, rate(v, r), left); next }
       t = w / (v * 1.25); if (t < e) t = e
       last = $1; lv = v; lt = t
       if (!pick && t <= target) { pick = $1; pv = v; pt = t }
