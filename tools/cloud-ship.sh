@@ -45,7 +45,7 @@ cloud_ship() {
 # cloud_ship_retry <ref> <id>: cloud_ship, tried again when it fails (SP2_SHIP_RETRIES = 2 more tries, SP2_SHIP_BACKOFF_S = 5 s, then x3): a dropped
 # link in the middle of an upload costs only what was not yet in S3 (the build products are objects named by content, put one by
 # one, the set's manifest last: the next try starts at the first object S3 lacks), and a bundle or patch is small. cloud_ship's stderr is kept
-# in $tmp/ship.err and shown; the last line of it is $SHIP_LAST_ERR when all the tries failed (the cause, for the failure line).
+# in $tmp/ship.err and shown; its first line that names an error is $SHIP_LAST_ERR when all the tries failed (the cause, for the failure line).
 cloud_ship_retry() {
   local try=0 max=${SP2_SHIP_RETRIES:-2} wait err=$tmp/ship.err
   SHIP_LAST_ERR=
@@ -53,7 +53,8 @@ cloud_ship_retry() {
     : > "$err"
     if cloud_ship "$1" "$2" 2> "$err"; then cat "$err" >&2; return 0; fi
     cat "$err" >&2
-    SHIP_LAST_ERR=$(grep . "$err" | tail -n 1 || :)
+    SHIP_LAST_ERR=$(grep -iE 'ssh:|error|fail|timed out|refused|denied|resolve|no such' "$err" | head -n 1 || :)  # (the first: what follows an ssh failure is tar's cascade)
+    [ -n "$SHIP_LAST_ERR" ] || SHIP_LAST_ERR=$(grep . "$err" | tail -n 1 || :)
     try=$((try + 1))
     [ $try -le "$max" ] || return 1
     wait=$(( ${SP2_SHIP_BACKOFF_S:-5} * 3 ** (try - 1) ))

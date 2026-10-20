@@ -10,7 +10,12 @@ bsleep() {  # one pause between scheduler ticks. SP2_BATCH_TICKS=<dir> (tests): 
   if [ -z "${SP2_BATCH_TICKS:-}" ]; then sleep "${SP2_BATCH_POLL:-5}"; return; fi
   tick_n=$((tick_n + 1))
   : > "$SP2_BATCH_TICKS/done.$tick_n"
-  until [ -e "$SP2_BATCH_TICKS/go.$tick_n" ]; do sleep 0.01; done
+  # (SP2_BATCH_WATCH_PID: the test that drives this run. When it is gone, killed or crashed with its teardown skipped, nobody will ever write
+  # go.N: the run ends instead of polling for hours as an orphan)
+  until [ -e "$SP2_BATCH_TICKS/go.$tick_n" ]; do
+    sleep 0.01
+    [ -z "${SP2_BATCH_WATCH_PID:-}" ] || kill -0 "$SP2_BATCH_WATCH_PID" 2>/dev/null || exit 143
+  done
 }
 
 kill_tree() {  # kill_tree <pid>: the process and everything below it (ssh, tar, the job's shells)

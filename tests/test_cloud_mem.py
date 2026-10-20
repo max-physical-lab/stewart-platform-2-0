@@ -52,6 +52,16 @@ def test_a_run_of_many_files_only_bounds_each_and_an_exact_run_overrides_the_bou
     assert cm.estimate("pytest tests/test_b.py") == pytest.approx(4 * 1.15)
 
 
+def test_keys_with_a_space_survive_the_next_rewrite():
+    """`-m timeit` and `npm run x` hold a space: the learned file is tab-separated, or the next run (of another job) would drop them. Found in
+    the real e2e: the first batch's learned peak vanished when the next job's log was learned."""
+    cm.learn("python3 -m timeit -n 1", "@@SP2 peak_gb=0.42 p=1\n")
+    cm.learn("echo no key", "@@SP2 peak_gb=0.10 p=1\n")  # rewrites the file
+    cm.learn("npm run battery", "@@SP2 peak_gb=2 p=1\n")
+    assert cm.estimate("python3 -m timeit") == pytest.approx(0.42 * 1.15)
+    assert cm.estimate("npm run battery") == pytest.approx(2 * 1.15)
+
+
 def test_a_log_without_a_peak_teaches_nothing():
     assert cm.learn("pytest tests/test_a.py", "output only\n") is None
     assert not cm.LEARNED.exists()

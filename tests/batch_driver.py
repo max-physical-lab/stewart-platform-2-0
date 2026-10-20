@@ -137,6 +137,24 @@ class Batch:
         return {d[0]: d[8] for d in self.done()}
 
 
+LIVE: list[subprocess.Popen] = []  # every scheduler this process started (tests/conftest.py reaps what a test left running)
+
+
+def reap() -> list[int]:
+    """Kill the process group (the scheduler, its stub jobs and cloud-up) of every scheduler still alive; the pids that were."""
+    left = []
+    for p in LIVE:
+        if p.poll() is None:
+            left.append(p.pid)
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            p.wait()
+    LIVE.clear()
+    return left
+
+
 def _dead(pid):
     try:
         os.kill(pid, 0)
@@ -153,9 +171,10 @@ class Run:
         self.clock = b.tmp / "clock"
         self.t = T0
         self._clock()
-        env = {**b.env, "SP2_BATCH_TICKS": str(self.dir), "SP2_BATCH_CLOCK": str(self.clock), **(env or {})}
+        env = {**b.env, "SP2_BATCH_TICKS": str(self.dir), "SP2_BATCH_CLOCK": str(self.clock), "SP2_BATCH_WATCH_PID": str(os.getpid()), **(env or {})}
         self.p = subprocess.Popen(["bash", str(BATCH), "run", *args], env=env, cwd=ROOT, stdout=subprocess.PIPE,
-                                  stderr=subprocess.STDOUT, text=True)
+                                  stderr=subprocess.STDOUT, text=True, start_new_session=True)  # (own group: reap() kills the tree)
+        LIVE.append(self.p)
         self.n = 0
 
     def _clock(self):

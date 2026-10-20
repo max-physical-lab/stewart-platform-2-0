@@ -76,7 +76,9 @@ cloud_find_stopped() {
 }
 # cloud_resume: start the stopped warm box instead of launching a new one: its disk still holds ~/assets,
 # the venvs, sp2.git, the numba cache and uv, so there is no bootstrap and (nearly) no upload. Sets $iid
-# $box on success; 1 (none stopped, no capacity, the budget, ssh never came): the caller launches as before.
+# $box on success; 1 (none stopped, no capacity, the budget, ssh never came): the caller launches as before; 2: the spot quota is full (the
+# stopped box would not start for MaxSpotInstanceCountExceeded / VcpuLimitExceeded): launching another lane box beside it would leave two
+# (and, found in the real e2e, a smaller one did launch beside the stopped 8xlarge), so cloud-up fails instead and the batch's give-up sees the quota.
 cloud_resume() {
   local ip i started=0
   cloud_find_stopped && [ -n "$stopped_id" ] || return 1
@@ -89,6 +91,9 @@ cloud_resume() {
     sleep "${SP2_CLOUD_START_RETRY:-5}"
   done
   if [ $started = 0 ]; then
+    if grep -qE 'MaxSpotInstanceCountExceeded|VcpuLimitExceeded|InstanceLimitExceeded' "$tmp/launch.err"; then
+      echo "$tool: could not start $stopped_id ($(tail -1 "$tmp/launch.err")); the spot quota is full: not launching a second lane box" >&2; return 2
+    fi
     echo "$tool: could not start $stopped_id ($(tail -1 "$tmp/launch.err")); launching a new box" >&2; return 1
   fi
   local it im; read -r it im <<< "$(cloud_inst_of "$stopped_id")" || :
