@@ -1,5 +1,7 @@
 """study: which Balance bases (x, y, z, yaw; level) pin the zero error best — greedy A-optimal over candidates."""
-import itertools, json, numpy as np
+import json
+
+import numpy as np
 from balance.kin import CrankIK
 from ident.homing import Homing, H
 from ident import calibrate as C

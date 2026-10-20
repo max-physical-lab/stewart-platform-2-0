@@ -56,7 +56,9 @@ def balance_at(w: World, base, seconds: float, cal=None, xy=(0.0, 0.0)) -> dict:
     at xy: the log of balance/loop.py Trial.run (t from the release; truth `pose`, the host's `cmd`, `pos`, `est_pos`)."""
     ctl = ControlSpec()
     p = plant_of(w)
-    ctl = replace(ctl, tilt_max=min(ctl.tilt_max, p.tilt_cap))
+    cap = p.tilt_cap
+    ctl = replace(ctl, tilt_max=ctl.tilt_max if cap is None else min(ctl.tilt_max, cap))
+    assert p.ball is not None  # a plant built with a ball
     t = _trial(p, w, Balancer(p.ball.k, pivot(p), ctl), base, cal, lag(w.ball))
     t.run(t.t_base - p.t + WARMUP)
     p.place_ball(xy)
@@ -71,15 +73,26 @@ def hold_at(w: World, sp, cal=None, move: float = 1.0, read: float = 0.3) -> np.
     sp = np.asarray(sp, float)
     s = lambda u: 0.0 if u <= 0 else 1.0 if u >= 1 else u * u * (3 - 2 * u)  # noqa: E731
     t = _trial(plant_of(w), w, lambda t_, e: np.zeros(6), np.zeros(6), cal)  # (the ball stays parked)
-    t.host.mode = Follow(lambda u: sp * s(u / move))
+    t.host.mode = Follow(lambda u: sp * s(u / move))  # pyright: ignore[reportAttributeAccessIssue]  # Host.mode takes any mode
     log = t.run(move + SETTLE + read)
     return log["pose"][log["t"] >= log["t"][-1] - read].mean(0)
 
 
-def stream(w: World, pose_of_t, seconds: float, marks=None):
+def stream(w: World, pose_of_t, seconds: float):
     """The host streaming `pose_of_t` (s from the start -> mm, deg; host/host.py Follow) for `seconds`: the Run
-    (ident/log.py) it leaves; with `marks` (plate-frame mm, ident/marker.py) a marker camera watches too and the
-    return is (run, markers k × 3 mm, camera model)."""
+    (ident/log.py) it leaves."""
+    return _stream(w, pose_of_t, seconds, None)[0]
+
+
+def stream_marked(w: World, pose_of_t, seconds: float, marks):
+    """As `stream`, a marker camera (`marks`: plate-frame mm, ident/marker.py) watching too: (run, markers k × 3 mm,
+    camera model)."""
+    run, local, cam = _stream(w, pose_of_t, seconds, marks)
+    assert local is not None and cam is not None
+    return run, local, cam
+
+
+def _stream(w: World, pose_of_t, seconds: float, marks):
     from host.host import Host
     from host.machine import SimMachine
     from host.rate import RATE
@@ -92,19 +105,19 @@ def stream(w: World, pose_of_t, seconds: float, marks=None):
     machine = SimMachine(p)
     machine.set_zero(w.zero)
     host = Host(p.rig, RATE)
-    host.mode = Follow(pose_of_t)
+    host.mode = Follow(pose_of_t)  # pyright: ignore[reportAttributeAccessIssue]  # Host.mode takes any mode
     rec = Recorder().attach(host)
     sensor = None if marks is None else MarkerSensor(p, marks, w.camera, w.seed)
     Runner(host, machine, sensor).advance(p.t + seconds)
     run = rec.run(latency=w.camera.latency)
-    return run if sensor is None else (run, sensor.local, sensor.cam)
+    return (run, None, None) if sensor is None else (run, sensor.local, sensor.cam)
 
 
 def shake(w: World, seconds: float = 5.0, marks=None):
     """The plate moved by ident/latency.py's multisine with the marker camera watching."""
     from . import latency
     from .marker import MARKS
-    return stream(w, latency.excite, seconds, MARKS if marks is None else marks)
+    return stream_marked(w, latency.excite, seconds, MARKS if marks is None else marks)
 
 
 def hold_markers(w: World, setpoints, hold: float = 1.5, move: float = 1.0, marks=None, cal=None):
@@ -120,7 +133,7 @@ def hold_markers(w: World, setpoints, hold: float = 1.5, move: float = 1.0, mark
         prev = sp[k - 1] if k else np.zeros(6)
         return prev + (sp[k] - prev) * s((t - k * seg) / move)
 
-    run, local, cam = stream(w, pose_of_t, seg * len(sp) + 0.2, MARKS if marks is None else marks)
+    run, local, cam = stream_marked(w, pose_of_t, seg * len(sp) + 0.2, MARKS if marks is None else marks)
     t0, out = run.tick_t[0], []
     for k, x in enumerate(sp):
         a, b = t0 + k * seg + move + 0.5 * hold, t0 + (k + 1) * seg - 0.1 + w.camera.latency

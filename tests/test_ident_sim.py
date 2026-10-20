@@ -13,7 +13,6 @@ from balance.kin import CrankIK
 from balance.sensor import CameraSpec
 from ident import calibrate as C
 from ident import latency, level, sim
-from ident.homing import Homing
 
 WORKERS = max(1, min(int(os.environ.get("SP2_WORKERS", 2)), 7))
 ZERO_SD = 0.02  # rad per crank (1.1°): a tilt of ~0.5–1° at home and mm-level offsets, the Monte Carlo's scale

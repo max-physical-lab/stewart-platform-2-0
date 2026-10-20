@@ -139,5 +139,6 @@ def fit(run, ratio: float, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP, start
     sd = np.sqrt(np.diag(cov))
     cuts = np.cumsum([0] + [len(y) for _, y, _, _ in legs])
     rms = np.array([np.sqrt(np.mean(r[a:b] ** 2)) for a, b in zip(cuts[:-1], cuts[1:])])
-    return Fit(*sol.x[:4], sol.x[4:4 + n], sol.x[4 + n:], {"kp": sd[0], "kv": sd[1], "c_acc": sd[2], "c_brk": sd[3],
-                                                       "td": sd[4:4 + n], "gamma": sd[4 + n:]}, rms)
+    kp, kv, c_acc, c_brk = (float(v) for v in sol.x[:4])
+    return Fit(kp, kv, c_acc, c_brk, sol.x[4:4 + n], sol.x[4 + n:],
+               {"kp": sd[0], "kv": sd[1], "c_acc": sd[2], "c_brk": sd[3], "td": sd[4:4 + n], "gamma": sd[4 + n:]}, rms)

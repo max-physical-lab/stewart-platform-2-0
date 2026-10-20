@@ -9,6 +9,7 @@ import pytest
 from balance.params import drive
 from balance.servo import load
 from ident import sim, suite
+from ident.marker import MARKS
 
 
 @pytest.fixture(scope="module")
@@ -19,7 +20,7 @@ def rig(rig_json):
 def metrics(rig, servo=None, name="fast"):
     pose_of_t, T = suite.scripted(name)
     w = sim.World(servo=servo, seed=1)
-    run, marks, cam = sim.stream(w, pose_of_t, T, marks=__import__("ident.marker", fromlist=["MARKS"]).MARKS)
+    run, marks, cam = sim.stream_marked(w, pose_of_t, T, MARKS)
     p, _ = load()
     return suite.script_metrics(run, marks, cam, pose_of_t, drive(rig, 1.28e-5)["ratio"], 0.9e-3, w.camera.latency)
 
