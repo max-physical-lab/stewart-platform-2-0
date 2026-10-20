@@ -38,7 +38,8 @@ from .nbcover import _dist
 
 fresh(__file__)
 
-VMAX, CMAX, WALK = 32, 512, 64  # a leaf's vertices (3 + one a cut); candidates; a walk's steps
+VMAX, CMAX, WALK = 32, 512, 64  # a cut's side's vertices (a leaf of m ≤ VMAX/2 gives ≤ 2m: each vertex and
+# each edge's crossing, should rounding cross more than two); candidates; a walk's steps
 ON = 1e-9  # mm: a vertex this near a cut plane is on it (a cut point: the plane cannot part it)
 
 
@@ -216,7 +217,7 @@ def pieces(X, T, W, N, C, vstart, vtri, Y, F, ty, dy, tau, depth, limit, worst, 
         while n < limit:
             h, hb = -1, -np.inf  # the loosest leaf not final
             for i in range(n):
-                if (info[i, 1] > max(floor, info[i, 4]) + tau and lev[i] < depth and cnt[i] < VMAX
+                if (info[i, 1] > max(floor, info[i, 4]) + tau and lev[i] < depth and 2 * cnt[i] <= VMAX
                         and info[i, 1] > hb):
                     h, hb = i, info[i, 1]
             if h < 0:

@@ -125,7 +125,7 @@ def fine_bound(X, T, Y, Tf, stats=None) -> np.ndarray:
     worst = np.full(len(T), -np.inf)
     st = np.zeros(4)
     pieces(np.ascontiguousarray(X, float), np.ascontiguousarray(T, np.int64), W, n, c, vstart,
-           (order // 3).astype(np.int64), Y, np.ascontiguousarray(Tf, np.int64), ty, dy, TAU, DEPTH, LEAVES,
+           (order // 3).astype(np.int64), Y, np.ascontiguousarray(Tf, np.int64).reshape(-1, 3), ty, dy, TAU, DEPTH, LEAVES,
            worst, st)
     alone = np.setdiff1d(np.arange(len(Y)), Tf)  # a node no fine triangle has: its own distance
     np.maximum.at(worst, ty[alone], dy[alone])

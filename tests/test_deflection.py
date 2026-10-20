@@ -73,7 +73,9 @@ def test_the_leaves_bound_a_fine_triangle_past_its_nodes():
     X, T = grid(9, 7)
     Y, Tf = grid(37, 23)
     Y += np.random.default_rng(1).normal(scale=1e-4, size=Y.shape)  # the grids share no node
-    w = fine_bound(X, T, Y, Tf)
+    st = np.zeros(4)
+    w = fine_bound(X, T, Y, Tf, st)
+    assert st[2] == 0  # every leaf cut to within TAU of its floor or its own vertices
     u = np.random.default_rng(2).random((len(Tf), 40, 2))
     u = np.where(u.sum(-1, keepdims=True) > 1, 1 - u, u)
     A, B, C = (Y[Tf[:, k]][:, None] for k in range(3))
@@ -91,9 +93,10 @@ def lifted(face, nodes, rng) -> np.ndarray:
     """A true point inside each of a meshed face's triangles: a random point of the triangle in the surface's
     (u, v), mapped by the surface (the triangle's chord can lie off it: OCCT's torus at CHECK records 0.0069 mm
     on the camera board)."""
-    from OCP.BRep import BRep_Tool  # noqa: PLC0415
-    from OCP.BRepAdaptor import BRepAdaptor_Surface  # noqa: PLC0415
-    from OCP.TopLoc import TopLoc_Location  # noqa: PLC0415
+    # OCP exports these, its stubs do not
+    from OCP.BRep import BRep_Tool  # noqa: PLC0415  # pyright: ignore[reportAttributeAccessIssue]
+    from OCP.BRepAdaptor import BRepAdaptor_Surface  # noqa: PLC0415  # pyright: ignore[reportAttributeAccessIssue]
+    from OCP.TopLoc import TopLoc_Location  # noqa: PLC0415  # pyright: ignore[reportAttributeAccessIssue]
     tri = BRep_Tool.Triangulation_s(face, TopLoc_Location())
     assert tri.HasUVNodes()
     UV = np.array([(q.X(), q.Y()) for q in (tri.UVNode(i) for i in range(1, tri.NbNodes() + 1))])
