@@ -106,8 +106,8 @@ def _all(ex: Executor, f, jobs: list) -> list:
     futures = [ex.submit(f, j) for j in jobs]
     try:
         done, _ = wait(futures, return_when=FIRST_EXCEPTION)
-        if any(fu.exception() for fu in done):
-            raise next(fu.exception() for fu in done if fu.exception())
+        if errs := [e for fu in done if (e := fu.exception())]:
+            raise errs[0]
         return [fu.result() for fu in futures]
     except BaseException:
         for fu in futures:
@@ -132,6 +132,7 @@ def _start(signature: str) -> None:
 
 def _walk(job):  # -> (ball, push, to, θ reached, stop); any worker: a walk's verdict is its own
     name, push, to, home, c = job
+    assert _space is not None  # set by _start, the pool's initializer
     return name, push, to, *reach(_space, home, c, push, to)
 
 
@@ -172,7 +173,7 @@ def _space_of(data: dict) -> tuple:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--workers", type=int, default=None)
     a = ap.parse_args()
     a.workers = workers() if a.workers is None else a.workers  # space/cores.py

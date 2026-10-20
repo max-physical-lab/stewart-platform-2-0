@@ -143,6 +143,11 @@ def pivot(plant) -> np.ndarray:
 class Balancer:
     """Policy for balance/loop.py Trial: (t, estimate) -> pose."""
 
+    a: np.ndarray  # (2,) mm/s²
+    ie: np.ndarray
+    w: np.ndarray
+    t: float | None
+
     def __init__(self, k: float, pivot_mm, spec: ControlSpec = ControlSpec()):
         self.k, self.spec = k, spec
         self.K = gains(spec)

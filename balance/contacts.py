@@ -159,7 +159,7 @@ def _proxies(m, d, qpos, pa: str, pb: str) -> set:
     return {tuple(sorted(k)) for k, v in dist.items() if v <= near}
 
 
-_walker = None
+_walker: Walker | None = None
 
 
 def _start() -> None:
@@ -175,6 +175,7 @@ def enforced(m) -> list[str]:
 
 def _walk_one(job) -> list:
     run, handled, limited = job
+    assert _walker is not None  # set by _start, the pool's initializer
     return _walker.run(run, MEET, limited, handled)
 
 
@@ -196,7 +197,8 @@ def survey(xml: str, log=print) -> tuple[set, list]:
     rig = json.loads((ASSETS / "rig.json").read_text())
     ids = {e["name"]: e["id"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
     names = [g.get("name") for g in ET.fromstring(xml).iter("geom") if g.get("name")]
-    gone = sorted(s for s in {covering(a) for a in ids} - {None} if not pieces(s, names))
+    covered = {c for c in map(covering, ids) if c is not None}
+    gone = sorted(s for s in covered if not pieces(s, names))
     if gone:  # twin/proxies.py has rules this build does not
         raise RuntimeError(f"stewart.xml has no proxy {', '.join(gone)}: run `npm run assets` (build, then space)")
     body, space = _body(rig, ids), json.loads((ASSETS / "motion_space.json").read_text())
@@ -214,8 +216,8 @@ def survey(xml: str, log=print) -> tuple[set, list]:
             with ProcessPoolExecutor(procs, mp_context=get_context("spawn")) as ex:
                 falls = list(ex.map(_run, [(tmp, legs, at) for (_, _, legs), at in zip(jobs, ats)]))
             stems = {tuple(sorted(g.split(".")[0] for g in p)) for p in pairs}  # a piece's stem: its proxy
-            handled = [[a, b] for a in ids for b in ids if a < b and covering(a) and covering(b)
-                       and tuple(sorted((covering(a), covering(b)))) in stems]
+            handled = [[a, b] for a in ids for b in ids if a < b and (ca := covering(a)) and (cb := covering(b))
+                       and tuple(sorted((ca, cb))) in stems]
             walked = _walk(pool, [[{"pose": p, "q": q} for p, q in zip(f["poses"], f["lows"])] for f in falls], handled, limited)
             new, missing = {}, {}  # pair -> why: the first collapse it met in
             for (name, _, _), f, run in zip(jobs, falls, walked):
@@ -265,6 +267,7 @@ def main() -> None:
     pairs, landed = survey(path.read_text())
     root = ET.fromstring(declare(path.read_text(), pairs))
     custom = root.find("custom")
+    assert custom is not None, "stewart.xml has no <custom>"
     for t in custom.findall("text"):
         if t.get("name") == "contacts":
             custom.remove(t)

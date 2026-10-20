@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import math
 import operator
+from collections.abc import Callable
 
 import mujoco
 import numba
@@ -175,6 +176,8 @@ class Stepper:
     the drive bank `bank` whose views are its drives) and its passive-shaft
     constants `shaft` = (DETENT, DETENTS, FRICTION, OMEGA_C)."""
 
+    _entry: Callable[..., int]  # steps' compiled overload for `_held` (`_call`)
+
     def __init__(self, plant, bank, shaft, gating: bool = True, macro: int = 1):
         m, d, n = plant.m, plant.d, plant.n
         self.gate = Gate(m, d) if gating and m.npair else None
@@ -194,7 +197,7 @@ class Stepper:
                          np.zeros((0, 3)))
         # steps' compiled overload for the arguments last checked (`_call`): numba's dispatcher resolves
         # every argument's type on each call (12 vs 8 µs a call, oscar loaded; the same code)
-        self._entry = self._held = None
+        self._held: tuple | None = None  # (and `_entry`, set with it)
         self.no_slots = (np.zeros((0, f5slots.NDF)), np.zeros((0, f5slots.NDI), np.int64),
                          np.zeros((0, f5slots.W_LEN + 1), np.int64), np.zeros(1), np.zeros(f5slots.NKF),
                          np.zeros((0, 1, 2)), np.zeros((0, 5)), np.zeros((0, f5slots.NDF)),
