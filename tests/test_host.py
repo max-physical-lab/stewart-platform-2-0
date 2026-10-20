@@ -53,6 +53,17 @@ def test_a_mis_leveled_home_is_tilted_and_reads_home():
     assert np.abs(host.measured()).max() < 0.03  # the encoders see home (z: the P droop, 0.01 mm)
 
 
+def test_a_trim_of_the_zero_error_levels_the_plate():
+    p = Plant(None)
+    host = Host(p.rig)
+    m = SimMachine(p)
+    m.level(1.5, -1.0)
+    host.trim = CrankIK(p.rig).solve([0, 0, 0, 1.5, -1.0, 0], p.q0) - p.q0  # host/level.py's estimate, exact
+    Runner(host, m).advance(0.3)
+    assert np.abs(p.pose()[3:5]).max() < 0.01
+    assert np.abs(host.measured()).max() < 0.03
+
+
 def test_the_host_believes_the_setpoint_before_the_exposure(rig_json):
     host = Host(rig_json)
     m = SimMachine(Plant(None))

@@ -81,7 +81,8 @@ class Return(Learner, ReturnExt):
         self.flight = Flight(cam, ball, self._surface, flight_spec)
         self.kappa.c = self.flight.c
         self.frames: deque = deque(maxlen=int(4 * SPAN * 120))  # (t, point, covariance): the contacts' fits
-        self.contacts: list[float] = []  # the filter's contacts (frame t) waiting for their frames after
+        self.contacts: list[tuple] = []  # the filter's contacts (frame t, nth of its flight) waiting for their frames after
+        self.level = None  # the plate's level error (host/level.py: spec.level, built on the first frame)
         self.paths: tuple | None = None  # (a, b, s) Paths in force
         self.pending: tuple | None = None  # (t in force, paths, strike)
         self.strike: Strike | None = None  # the plan in force's
@@ -146,6 +147,8 @@ class Return(Learner, ReturnExt):
                                      or f.x is None and st is not None and t > paths[2].t):  # (an early plan never seen)
             self.flight.reset()  # gone: wait for the next one
             self.strike, self.phase = None, None
+        if self.level is not None and f.x is None and self.strike is None and self.pending is None:  # waiting: re-level
+            host.trim = self.level.ramp(host.trim, 1 / host.rate)
         tl = t + self.spec.lag
         pose = _pose(self.z_b, *(p.at(tl) for p in paths))
         self.stats["tick_s"].append(time.perf_counter() - t0)
@@ -178,7 +181,7 @@ class Return(Learner, ReturnExt):
         b0, r0 = self.flight.bounces, self.flight.resets
         self.flight.frame(f, R)
         if self.spec.learn:
-            self._learn(f, R, b0, r0 != self.flight.resets)
+            self._learn(f, R, b0, r0 != self.flight.resets, host)
         self._plan(max(f.ready, host.t))
 
     def expect(self, p, v, t: float) -> dict:

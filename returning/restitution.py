@@ -142,7 +142,8 @@ class Restitution:
 
         k, vn, e0, n = kappa()
         kind = plate(ts)[2]
-        out = {"t": float(ts), "vn": vn, "kappa": k, "gap": gap, "kind": kind}
+        out = {"t": float(ts), "vn": vn, "kappa": k, "gap": gap, "kind": kind, "v_in": xb[3:], "v_out": xa[3:],
+               "C_in": Cb[3:, 3:], "C_out": Ca[3:, 3:]}  # (the arcs at t*: host/level.py's contact)
         if not vn >= VN_MIN:
             self._no("vn")
             return None
@@ -171,7 +172,8 @@ class Restitution:
         s[1] += m["kappa"] / m["var"]
         self._combine()
         self.n += 1
-        self.last = {**m, "mean": self.mean, "post_sd": self.sd}
+        self.last = {**{k: v for k, v in m.items() if k not in ("v_in", "v_out", "C_in", "C_out")},
+                     "mean": self.mean, "post_sd": self.sd}
         return True
 
     def observe(self, t, z, R, t_b: float, plate) -> dict | None:

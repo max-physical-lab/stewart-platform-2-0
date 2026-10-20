@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import math
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -112,9 +112,12 @@ class Host:
         self.folded: list[int] | None = None  # the legs on their other branch: a pose, but not one to drive from
         self.resynced = 0
         self.sync = ClockSync()  # the G474's clock (its reads' stamps) → the host's
+        self.trim: np.ndarray | None = None  # the encoders' zero error as estimated (crank rad, host/level.py): reads + trim, sends − trim
 
     def tick(self, t: float, status: Status) -> np.ndarray:
         """One host tick at time t: the crank angles to send."""
+        if self.trim is not None:  # the machine's angles as the host's: its zero error taken out
+            status = replace(status, q=status.q + self.trim)
         z = np.zeros_like(status.q)
         self.sync.status(t, status)
         self.enc = (self.enc or Reading(status.t, status.q, z)).update(status)  # (G474 time)
@@ -157,7 +160,7 @@ class Host:
         for h in (self.ticks, self.reads):
             while len(h) > 1 and h[1][0] < t - HISTORY:
                 h.popleft()
-        return self.q
+        return self.q if self.trim is None else self.q - self.trim
 
     def frame(self, f) -> None:
         """A camera frame reached the host (balance/sensor.py Frame); an external camera's view (balance/exttrack.py
