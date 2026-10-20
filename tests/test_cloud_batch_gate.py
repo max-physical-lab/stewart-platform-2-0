@@ -100,7 +100,10 @@ def _gate(b, pid, epoch=1_000_000):  # what tools/cloud-run.sh --lane-prio 0 lea
     (b.tmp / "state" / f"gate.{pid}").write_text(f"{epoch}\n")
 
 
-def test_without_a_gate_the_batch_has_the_whole_lane_share_and_with_one_it_starts_nothing_new(tmp_path):
+def test_a_live_gate_does_not_hold_the_batch_it_only_narrows_the_memory_to_the_reserve(tmp_path):
+    """test:changed runs -m 'not slow and not timing': no timing test needs a quiet box, and five gates each froze new starts for 5-10 min on 2026-10-20 afternoon while
+    80 jobs waited. Without SP2_GATE_HOLD_S a live gate (cloud-run --lane-prio 0, $CLOUD_STATE/gate.<pid>) leaves the batch going, within the reserve (0.8 of the share,
+    what the gate's workers need): 8 GB each, the first fits 13.68 GB, the second does not until the gate is gone."""
     b = Batch(tmp_path)
     _box(b)
     for name in "abcd":
@@ -112,18 +115,43 @@ def test_without_a_gate_the_batch_has_the_whole_lane_share_and_with_one_it_start
         st = _status(b)
         assert st["membudgetmb"] == "17100" and st["gates"] == "0" and len(b.starts()) == 4  # all four: nothing held back
         r.finish("a", "b", "c", "d")
-        b.add("x", 1, 5, "e", "out", "--mem", "1")
-        b.add("x", 1, 5, "f", "out", "--mem", "1")
-        _gate(b, sleeper.pid)
+        b.add("x", 1, 5, "e", "out", "--mem", "8")
+        b.add("x", 1, 5, "f", "out", "--mem", "8")
+        _gate(b, sleeper.pid, epoch=1_000_030)
         r.step(30)
         st = _status(b)
-        assert st["gates"] == "1" and st["membudgetmb"] == "13680" and len(b.starts()) == 4, st  # e, f wait for the gate; the reserve is the budget
+        assert st["gates"] == "1" and st["membudgetmb"] == "13680" and len(b.starts()) == 5, st  # e starts under the live gate; f (16 GB) does not fit the reserve
         r.step(30)
+        assert len(b.starts()) == 5
         sleeper.send_signal(signal.SIGKILL)
         sleeper.wait()
         r.step(30)  # the gate is gone (its marker's pid is dead): the batch goes on, at the full share
         assert len(b.starts()) == 6 and _status(b)["membudgetmb"] == "17100" and not list((tmp_path / "state").glob("gate.*"))
         r.finish("e", "f")
+        r.drain(dt=1)
+        meta = dict(kv.split("=") for kv in (b.run_dir() / "meta").read_text().split())
+        assert int(meta["gate_held_s"]) == 0, meta  # never held
+    finally:
+        sleeper.kill()
+
+
+def test_the_old_hold_comes_back_with_sp2_gate_hold_s(tmp_path):
+    """SP2_GATE_HOLD_S > 0: no new job at all for that many seconds of a live gate (the 2026-10-20 behaviour)."""
+    b = Batch(tmp_path)
+    _box(b)
+    b.add("x", 1, 5, "e", "out", "--mem", "1")
+    sleeper = subprocess.Popen(["sleep", "600"])
+    try:
+        _gate(b, sleeper.pid)
+        r = Run(b, env={"SP2_GATE_HOLD_S": "900"})
+        r.step()
+        r.step(60)
+        assert b.starts() == [] and _status(b)["gates"] == "1"
+        sleeper.kill()
+        sleeper.wait()
+        r.step(30)
+        assert len(b.starts()) == 1
+        r.finish("e")
         r.drain(dt=1)
         meta = dict(kv.split("=") for kv in (b.run_dir() / "meta").read_text().split())
         assert int(meta["gate_held_s"]) >= 60, meta

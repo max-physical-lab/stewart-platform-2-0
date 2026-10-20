@@ -123,7 +123,7 @@ hold_box() {  # a lease on the box, renewed every SP2_BATCH_LEASE_S (60) s in th
 head_eta() {  # head_eta <i>: seconds until the running jobs, each at its estimate, free the slots AND the memory job <i> needs (0 = now)
   local j now; now=$(bnow)  # slots alone are not enough: a head that fits the slots but not the memory would wait forever (10-20)
   for j in $running; do echo "$(( $(cat "$bdir/${J_id[j]}.t0") + J_est[j] * 60 - now )) $([ "${J_opp[j]}" = 1 ] && echo 0 || echo "${J_n[j]}") ${J_chg[j]}"; done \
-    | sort -n | awk -v b="$((busy - oppn))" -v s="$SLOTS" -v need="${J_n[$1]}" -v m="$memuse" -v mb="$MEMBUDGET" -v nm="$(( J_n[$1] * J_mb[$1] ))" '
+    | sort -n | awk -v b="$((busy - oppn))" -v s="$CAP" -v need="${J_n[$1]}" -v m="$memuse" -v mb="$MEMBUDGET" -v nm="$(( J_n[$1] * J_mb[$1] ))" '
         function ok() { return ((b + need <= s && (mb <= 0 || m + nm <= mb)) || b == 0) }
         { if (ok()) { print 0; done = 1; exit } b -= $2; m -= $3; if (ok()) { print ($1 < 0 ? 0 : $1); done = 1; exit } }
         END { if (!done) print (ok() ? 0 : 999999999) }'
@@ -131,7 +131,7 @@ head_eta() {  # head_eta <i>: seconds until the running jobs, each at its estima
 
 head_waits() {  # head_waits <i> <head>: starting <i> now would take slots or memory the starved head needs. Guaranteed jobs only: an opportunistic one is outside both
   # books (busy - oppn, as in slot_ok / fits / head_eta)
-  [ $((busy - oppn + J_n[$1] + J_n[$2])) -gt "$SLOTS" ] || { [ "$MEMBUDGET" -gt 0 ] && [ $((memuse + J_n[$1] * J_mb[$1] + J_n[$2] * J_mb[$2])) -gt "$MEMBUDGET" ]; }
+  [ $((busy - oppn + J_n[$1] + J_n[$2])) -gt "$CAP" ] || { [ "$MEMBUDGET" -gt 0 ] && [ $((memuse + J_n[$1] * J_mb[$1] + J_n[$2] * J_mb[$2])) -gt "$MEMBUDGET" ]; }
 }
 
 start_pending() {  # LPT order, but the widest waiting job is not starved by narrower ones (what lane.sh's queue does with RAM):
@@ -163,12 +163,12 @@ start_pending() {  # LPT order, but the widest waiting job is not starved by nar
 }
 
 write_status() {  # $bdir/status: the numbers `list --running` and other sessions read
-  printf 'busy=%d slots=%d running=%d queued=%d memmb=%d membudgetmb=%d gates=%d cpudc=%d over=%d opp=%d t=%d\n' "$busy" "$SLOTS" "$(set -- $running; echo $#)" "$pend" "$memuse" "$MEMBUDGET" "$gates_live" "$cpu_meas" "$over_starts" "$(set -- $(for i in $running; do [ "${J_opp[i]:-0}" = 1 ] && echo $i; done); echo $#)" "$(bnow)" > "$bdir/status.tmp" \
+  printf 'busy=%d slots=%d running=%d queued=%d memmb=%d membudgetmb=%d gates=%d cpudc=%d over=%d opp=%d cap=%d load=%d t=%d\n' "$busy" "$SLOTS" "$(set -- $running; echo $#)" "$pend" "$memuse" "$MEMBUDGET" "$gates_live" "$cpu_meas" "$over_starts" "$(set -- $(for i in $running; do [ "${J_opp[i]:-0}" = 1 ] && echo $i; done); echo $#)" "$CAP" "$load_c" "$(bnow)" > "$bdir/status.tmp" \
     && mv "$bdir/status.tmp" "$bdir/status"
 }
 
 schedule() {  # runs until the queue is drained (and, with --follow M, has stayed so for M minutes)
-  local i pid rc now t0 wall gate sz why low=0 idle=0 stall=${SP2_BATCH_STALL_S:-1200} ms=${SP2_BATCH_MIN_S:-60} dt gbox prev_t= prev_idle=0 prev_memblk=0 prev_hold=0 memblk=0
+  local i pid rc now t0 wall gate sz why low=0 idle=0 stall=${SP2_BATCH_STALL_S:-1200} ms=${SP2_BATCH_MIN_S:-60} dt gbox prev_t= prev_idle=0 prev_memblk=0 prev_hold=0 memblk=0 prev_q=0 prev_low=0
   while :; do
     now=$(bnow)
     for i in $running; do
@@ -193,6 +193,7 @@ schedule() {  # runs until the queue is drained (and, with --follow M, has staye
     if [ -n "$prev_t" ]; then  # the waste of the last tick's state, for as long as it lasted (the KPI: idle slots with work queued, memory-blocked, held for a gate)
       dt=$((now - prev_t))
       idle_work_slot_s=$((idle_work_slot_s + prev_idle * dt)); [ "$prev_memblk" != 1 ] || mem_blocked_s=$((mem_blocked_s + dt)); [ "$prev_hold" != 1 ] || gate_held_s=$((gate_held_s + dt))
+      [ "$prev_q" != 1 ] || { queued_s=$((queued_s + dt)); [ "$prev_low" != 1 ] || lowload_s=$((lowload_s + dt)); }  # (measured: jobs queued while the box's load was under its vCPUs)
     fi
     refresh_jobs  # jobs `add`ed while the run goes are scheduled like the first ones
     hold_box
@@ -203,11 +204,12 @@ schedule() {  # runs until the queue is drained (and, with --follow M, has staye
       echo "cloud-batch: giving up: no box for $(( (now - gate_since) / ms )) min, $why; the queued jobs stay queued"
       giveup=1; break
     fi
-    if [ $gate -eq 1 ]; then cpu_tick; cpu_meas=$(cpu_measure); mem_measure; opp_guard; else cpu_meas=-1 mem_avail_mb=-1; fi  # (the box's measured busy cores: the over-the-slots admission, tools/cloud-batch-cpu.sh)
+    if [ $gate -eq 1 ]; then cpu_tick; cpu_meas=$(cpu_measure); mem_measure; opp_guard; else cpu_meas=-1 mem_avail_mb=-1 load_c=-1; fi  # (the box's measured busy cores: the over-the-slots admission, tools/cloud-batch-cpu.sh)
     gbox=$gate; [ "$gate_hold" != 1 ] || gate=0  # (a gate holds the batch: jobs count as pending, none starts)
     start_pending; gate=$gbox
     write_status
-    prev_t=$now prev_idle=0 prev_memblk=$memblk prev_hold=$gate_hold
+    prev_t=$now prev_idle=0 prev_memblk=$memblk prev_hold=$gate_hold prev_q=0 prev_low=0
+    if [ "$pend" -gt 0 ] && [ "$load_c" -ge 0 ]; then prev_q=1; [ "$load_c" -ge $((nvcpu * 100)) ] || prev_low=1; fi
     [ "$pend" -eq 0 ] || prev_idle=$((SLOTS > busy ? SLOTS - busy : 0))
     if [ $((busy * 100)) -lt $((SLOTS * 60)) ]; then  # nudge: under 60 % of the slots for more than 3 minutes
       [ $low -ne 0 ] || low=$now
@@ -247,7 +249,7 @@ write_summary() {
 
 write_kpi() {  # the batch's KPI line (kpi.jsonl next to the batch dirs) and the same block at the end of its summary (tools/cloud_kpi.py)
   local out
-  { echo "over_starts=$over_starts"; echo "opp_starts=$opp_starts"; echo "opp_kills=$opp_kills"; echo "opp_stops=$opp_stops"; echo "opp_lost_s=$opp_lost_s"; echo "idle_work_slot_s=$idle_work_slot_s"; echo "mem_blocked_s=$mem_blocked_s"; echo "gate_held_s=$gate_held_s"
+  { echo "over_starts=$over_starts"; echo "opp_starts=$opp_starts"; echo "opp_kills=$opp_kills"; echo "opp_stops=$opp_stops"; echo "opp_lost_s=$opp_lost_s"; echo "queued_s=$queued_s"; echo "lowload_s=$lowload_s"; echo "hard=$HARD"; echo "idle_work_slot_s=$idle_work_slot_s"; echo "mem_blocked_s=$mem_blocked_s"; echo "gate_held_s=$gate_held_s"
     echo "t_start=$t_start"; echo "t_end=$(bnow)"; echo "nvcpu=$nvcpu"; echo "slots=$SLOTS"; echo "rate=${box_rate:-$CLOUD_RATE}"; echo "interrupted=$interrupted"; echo "queue=${Q%.tsv}"; } > "$bdir/meta"
   out=$(uv run --no-project python "$here/cloud_kpi.py" record "$bdir" --out "${SP2_BATCH_OUT:-$top/design/out/cloud}/kpi.jsonl" 2>&1) || out="KPI: failed: $out"
   { echo; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$summary"

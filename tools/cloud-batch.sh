@@ -15,32 +15,34 @@
 # resolved in the checkout, @work = HEAD + the working tree as a commit) and the build products published to S3 as a set
 # (tools/cloud-spec.sh); the run ships exactly those. add --dir D: the job's cloud-run runs with D as cwd.
 # run: the box's size follows the queue (tools/cloud-size.sh pick: the smallest that finishes it in ~60 min, within the live vCPU quota,
-# the widest job and the day's budget; SP2_BATCH_SIZE replaces the picker). S defaults to 1.25 x the box's vCPUs
-# ($CLOUD_STATE/{vcpu,mem}, written by cloud-up; else 32 vCPU); the sum of running n never
-# exceeds S, and the sum of n x GB-per-process stays within the lane's share of the RAM (90 %; SP2_BATCH_MEM_FRAC = 0.8 of that while a gate is on
-# its way). A job's GB is re-estimated on every change of the learned table (tools/cloud_mem.py: the peaks earlier runs measured; SP2_BATCH_MEM replaces
-# it), the `add --mem` is only the fallback for a job nobody measured; a job wider than the memory runs alone. A gate (tools/cloud-run.sh --lane-prio 0,
-# i.e. npm run test:changed) leaves $CLOUD_STATE/gate.<pid>; while one exists no new job starts (running ones go on) for at most SP2_GATE_HOLD_S (900) s. Wide jobs are not starved: the widest job that has not fit for 2+
-# consecutive ticks is the head; while it does not fit, later jobs get only S - busy - need(head), unless
-# their est is shorter than the time until the running jobs (at their est) free the head's slots (backfill).
-# A batch job is never a test gate: --prio gate goes first in the order and on the lane (lane-prio 4 - prio: gate 1 … filler 4) but leaves no gate marker.
-# Measured CPU (tools/cloud-batch-cpu.sh): slots are what jobs DECLARE, and jobs burn 40-80 % of their n (tools/cloud_cpu.py learns the share per kind of job from
-# the `@@SP2 cpu_s= wall_s= p=` line the box writes; 0.8 unmeasured). The box's /proc/stat counters are read over the batch's ssh every 10 s (tools/cloud-cpu.sh,
-# <batch dir>/cpu.log; no dashboard, no sampler). A job that does not fit by slots still starts ("over") when the busy cores of the last 60 s + the job's expected cores
-# (share x n, >= 1) <= vCPU (+ SP2_BATCH_CPU_HEADROOM), memory fits, charged slots stay <= 2 x S, no test gate is on its way, and 60 s have passed since the last start
-# of any job (the reading must see it); no reading or one older than 30 s: the slot rule alone. SP2_BATCH_OVER=0 turns it off. Over starts are logged, counted in
-# <batch dir>/status (over=, cpudc= busy cores x 10, -1 unknown), meta and the KPI.
+# the widest job and the day's budget; SP2_BATCH_SIZE replaces the picker). Admission is WORK-CONSERVING: CPU is a rate the kernel time-slices (40 runnable
+# processes on 32 cores lose no throughput, each just runs slower), memory is a capacity (exceeding it kills processes). So a job is admitted on its CHARGED
+# MEMORY: the sum of n x GB-per-process stays within the lane's share of the RAM (90 %; SP2_BATCH_MEM_FRAC = 0.8 of that while a test gate is live), a job's GB being
+# re-estimated on every change of the learned table (tools/cloud_mem.py: the peaks earlier runs measured; SP2_BATCH_MEM replaces it; `add --mem` is only the fallback
+# for a job nobody measured; a job wider than the memory runs alone), and on a SOFT CAP on the processes forked: HARD = SP2_BATCH_HARD_PCT (300) % of the vCPUs, so a
+# runaway queue cannot fork 500 of them. The nominal slots S = 1.25 x the box's vCPUs ($CLOUD_STATE/{vcpu,mem}, written by cloud-up; else 32 vCPU; --slots S sets both)
+# are for display (status slots=, `list`, over= counts the starts above them) and are the cap while a gate is live. A gate (tools/cloud-run.sh --lane-prio 0, i.e. npm run
+# test:changed, -m 'not slow and not timing') leaves $CLOUD_STATE/gate.<pid>: the batch goes on within the memory reserve and the nominal slots, nothing is started above
+# them or opportunistically, and the newest opportunistic job is stopped; SP2_GATE_HOLD_S > 0 brings back the old hold (no new job at all that many seconds). Wide jobs are not
+# starved: the widest job that has not fit for 2+ consecutive ticks is the head; while it does not fit, later jobs get only the cap and memory left after setting its
+# need aside, unless their est is shorter than the time until the running jobs (at their est) free what the head needs (backfill).
+# A batch job is never a test gate: --prio gate goes first in the order and on the lane (lane-prio 4 - prio: gate 1 ... filler 4) but leaves no gate marker.
+# Measuring (tools/cloud-batch-cpu.sh): the box's /proc/stat counters, MemTotal/MemAvailable and loadavg are read over the batch's ssh every 10 s (tools/cloud-cpu.sh,
+# <batch dir>/cpu.log; no dashboard, no sampler); status has cpudc= (busy cores x 10), load= (loadavg x 100), cap=, -1 when unknown or older than 30 s. The learned share of n
+# (tools/cloud_cpu.py, the `@@SP2 cpu_s= wall_s= p=` line) is still recorded but admission no longer asks for it.
 # Preemptible tier (tools/cloud-batch-opp.sh): a job is CHARGED its peak memory for its whole run but a heavy one is mostly far below it. A job refused for the CHARGED
-# memory starts "opportunistically" when the same measured-CPU conditions hold and the box's measured memory has room (MemTotal - MemAvailable from the reading's
-# /proc/meminfo + the job's charge + a 15 % reserve <= the lane share; a job killed once never again). It is outside the budget (no charged memory, no head reservation, not in
-# the guaranteed jobs' slot test; in busy and the 2 x S cap), runs at oom_score_adj 1000 in a lane of its own on the box (cloud-run --opp), and when the box takes it back
-# (exit 137, or our stop with available memory under 6 % of the RAM: SIGTERM to the newest) it is requeued: no failure, no retry, then only by the normal rules.
-# status has opp=; meta and the KPI: opp_starts, opp_kills, opp_stops, opp_lost_s (n x elapsed of the killed runs). SP2_BATCH_OPP=0 turns the tier off.
+# memory starts "opportunistically" on the box's MEASURED memory (MemTotal - MemAvailable + the full charge of guaranteed jobs under 5 min old, still ramping + the job's
+# charge + a 15 % reserve <= the lane share), no CPU condition except a thrash guard (loadavg under 2 x vCPU), 20 s after the last start, under the hard cap, no gate live,
+# never the starved head, never a job killed once (journal event noopp). It is outside the budget (no charged memory, no head reservation, not in the guaranteed jobs'
+# slot test; in busy), runs at oom_score_adj 1000 in a lane of its own on the box (cloud-run --opp), and when the box takes it back (exit 137, or our stop with available
+# memory under 6 % of the RAM or a gate live: SIGTERM to the newest) it is requeued: no failure, no retry, then only by the normal rules.
+# status has opp=; meta and the KPI: opp_starts, opp_kills, opp_stops, opp_lost_s (n x elapsed of the killed runs), and, measured, mean_load and the share of the time with jobs
+# queued during which the load was under the vCPUs (idle_with_work_load_pct: the number to judge by). SP2_BATCH_OPP=0 turns the tier off.
 # The queue is re-read on every tick: jobs `add`ed while the run goes are scheduled like the first ones. --follow M: once drained,
 # wait up to M minutes for new jobs before the summary/--down (default 0 = end when drained; on an empty queue, wait that long for
 # the first job before booting). A box that cannot be had for SP2_BATCH_GIVEUP_MIN (20) minutes because today's budget is spent or the spot
 # quota is full ends the run (exit 75; the jobs stay queued). Busy/slots are in <batch dir>/status; `list --running` shows them with
-# the running jobs; busy < 60 % of S for 3 min prints a "box underused" line to the log.
+# the running jobs; busy < 60 % of S for 3 min prints a "box underused" line to the log (slots are nominal now: read load= and the KPI).
 # A job with no new log output for 20 min (SP2_BATCH_STALL_S)
 # is killed and marked stalled. Ctrl-C / kill: children are killed, the summary is written and the
 # box goes down all the same. Finished or failed jobs get a done event (exit, wall s, status); jobs killed by an interrupt stay
@@ -49,7 +51,7 @@
 # Test hooks: SP2_BATCH_RUN / SP2_BATCH_UP (stub scripts), SP2_BATCH_SAR (command; $1 = output file), SP2_BATCH_SNAPSHOT=0 (no
 # S3 set at add), SP2_BATCH_PUBLISH, SP2_BATCH_OUT (where batch dirs and the KPI file go), SP2_BATCH_POLL (seconds between scans),
 # SP2_BATCH_STALL_S, SP2_BATCH_MIN_S (seconds in a "minute" of --follow and the 3-minute nudge; default 60), SP2_BATCH_CPU (command printing "<busy> <total>"
-# jiffies: the CPU reading's stand-in), SP2_CPU_LEARNED (cpu-learned.tsv), SP2_BATCH_CPU_{S,WIN_S,STALE_S,SPAN_S,GRACE_S,HEADROOM}, SP2_BATCH_OVER_GAP_S, SP2_BATCH_OPP_{CHARGE_PCT,RESERVE_PCT,LOW_PCT,STOP_S,RAMP_S}.
+# jiffies: the CPU reading's stand-in), SP2_CPU_LEARNED (cpu-learned.tsv), SP2_BATCH_CPU_{S,WIN_S,STALE_S,SPAN_S,GRACE_S}, SP2_BATCH_HARD_PCT, SP2_BATCH_OPP_{CHARGE_PCT,RESERVE_PCT,LOW_PCT,STOP_S,RAMP_S,GAP_S}.
 # Deterministic tests: SP2_BATCH_CLOCK=<file with epoch seconds> is the scheduler's only clock, SP2_BATCH_TICKS=<dir> makes it
 # advance one tick per <dir>/go.N (it writes <dir>/done.N after each).
 set -eu
@@ -78,7 +80,7 @@ declare -a J_id J_owner J_ref J_n J_est J_paths J_cmd J_dir J_st J_try J_blk J_o
 memuse=0 MEMBUDGET=0 MEMFULL=0 MEMRES=0 newjobs=0 mem_sig= gate_hold=0 gates_live=0 gates_age=0 idle_work_slot_s=0 mem_blocked_s=0 gate_held_s=0
 N=0 running= order= busy=0 pend=0 interrupted=0 downed=0 keep=0 follow=0 SLOTS= stamp= bdir= summary= t_start=0 nvcpu=32 last_ok=0 up_pid= gate_since= giveup=0 box_gb=0 box_rate= retry_at=0 paused=0 lease_pid= last_lease=0 lease_name= tick_n=0
 cpu_pid= cpu_at=0 cpu_meas=-1 last_start=0 over_starts=0 over=0
-starved= mem_avail_mb=-1 mem_total_mb=0 oppn=0 opp_starts=0 opp_kills=0 opp_stops=0 opp_requeues=0 opp_lost_s=0 last_stop=0
+starved= load_c=-1 queued_s=0 lowload_s=0 HARD=0 CAP=0 slots_given=0 mem_avail_mb=-1 mem_total_mb=0 oppn=0 opp_starts=0 opp_kills=0 opp_stops=0 opp_requeues=0 opp_lost_s=0 last_stop=0
 
 vcpus() { cat "$CLOUD_STATE/vcpu" 2>/dev/null || echo 32; }
 
@@ -138,7 +140,7 @@ finish() {
 
 cmd_run() {
   while [ $# -gt 0 ]; do case $1 in
-    --slots) SLOTS=${2:?}; shift 2 ;;
+    --slots) SLOTS=${2:?} slots_given=1; shift 2 ;;
     --keep) keep=1; shift ;;
     --follow) follow=${2:?}; shift 2 ;;
     *) echo "usage: cloud-batch.sh run [--slots S] [--keep] [--follow M]" >&2; exit 2 ;;
@@ -169,12 +171,14 @@ cmd_run() {
   nvcpu=$(vcpus); box_gb=$(cat "$CLOUD_STATE/mem" 2>/dev/null || echo 0)
   box_rate=$(cloud_rate_of "$(cat "$CLOUD_STATE/type" 2>/dev/null)" 2>/dev/null) || box_rate=$CLOUD_RATE
   SLOTS=${SLOTS:-$(box_slots "$nvcpu" "$box_gb")}
+  # the soft cap on the processes forked: memory is the capacity, the slots are the nominal 1.25 x vCPU (display; the cap while a test gate is about). --slots S is the cap itself.
+  HARD=$((nvcpu * ${SP2_BATCH_HARD_PCT:-300} / 100)); [ "$slots_given" -eq 0 ] || HARD=$SLOTS; [ "$HARD" -ge "$SLOTS" ] || HARD=$SLOTS; CAP=$HARD
   # the batch's memory: with no gate about, the lane's whole share (MEMFULL: 90 % of the RAM the kernel shows, 95 % of the nominal GB); while a gate is on its way
   # or running, only the reserve (MEMRES, SP2_BATCH_MEM_FRAC = 0.8 of it) and nothing new starts (cloud-batch-mem.sh set_budget). 0 = RAM unknown, no limit.
   MEMFULL=$(awk -v g="$box_gb" 'BEGIN { printf "%d", g * 1000 * 0.9 * 0.95 }')
   MEMRES=$(awk -v m="$MEMFULL" -v f="${SP2_BATCH_MEM_FRAC:-0.8}" 'BEGIN { printf "%d", m * f }')
   MEMBUDGET=$MEMFULL
-  echo "cloud-batch: box $(cat "$CLOUD_STATE/type" 2>/dev/null || echo '?'): $nvcpu vCPU, ${box_gb} GB, $SLOTS slots, \$$box_rate/h"
+  echo "cloud-batch: box $(cat "$CLOUD_STATE/type" 2>/dev/null || echo '?'): $nvcpu vCPU, ${box_gb} GB, $SLOTS slots (hard cap $HARD), \$$box_rate/h"
   schedule
   [ $giveup -eq 0 ] || exit 75  # (finish still runs: running jobs are killed and stay queued, the summary and KPI are written)
 }

@@ -222,6 +222,16 @@ def test_an_opportunistic_jobs_processes_are_the_kernels_first_victims(tmp_path)
     assert "\n1000\n" not in (h.home / "jobs" / "j1.log").read_text()
 
 
+def test_a_worker_is_one_thread_so_more_processes_than_cores_never_means_threads_times_processes(tmp_path):
+    """The batch admits on memory and may run more processes than the box has cores (tools/cloud-batch-cpu.sh): every BLAS / numexpr / numba thread pool is pinned to 1."""
+    h = Home(tmp_path)
+    h.job("submit", "j1", "1", "env")
+    h.wait_exit()
+    log = (h.home / "jobs" / "j1.log").read_text().split()
+    for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS", "NUMBA_NUM_THREADS"):
+        assert f"{v}=1" in log, v
+
+
 def _cpu_line(h):
     m = re.search(r"^@@SP2 cpu_s=(\d+\.\d) wall_s=(\d+) p=(\d+)$", (h.home / "jobs" / "j1.log").read_text(), re.M)
     return (float(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
