@@ -8,7 +8,9 @@ import numpy as np
 import pytest
 
 from host import disturb
-from host.kinds import KINDS, LIMITS, resolve
+from balance.ball import BALLS
+from host.ballcaps import G, hit_cap, stream_cap
+from host.kinds import KINDS, resolve
 from host.live import Live
 from host.primitive import STREAM, TTL, expand, lower, phrase
 
@@ -95,8 +97,8 @@ def test_the_ball_is_kicked_and_pushed(live):
     assert (v1 - v0)[0] > 100  # 0.01 N·s on 46 g: ~220 mm/s
     live._apply({"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "stream", "dir": [0, 1, 0]})
     e = _last(_go(live, 0.01))
-    live._apply({"type": "sim", "action": "stream", "id": e["id"], "vec": [0, 0.04, 0]})
-    assert p.push[1] == pytest.approx(0.04)
+    live._apply({"type": "sim", "action": "stream", "id": e["id"], "vec": [0, 0.02, 0]})
+    assert p.push[1] == pytest.approx(0.02)
     live._apply({"type": "sim", "action": "undisturb"})
     assert not p.push.any()
 
@@ -119,19 +121,47 @@ def test_gestures_are_held_to_their_caps(live):
     assert len(disturb.of(live, space=False).events) == n
 
 
-def test_the_ball_takes_the_verified_wind_and_not_more(live):
-    """The boundary: 0.05 N on the 46 g ball is the wind it holds, 0.06 is refused (as a hold, a stream or a push)."""
-    assert STREAM["ball"] == LIMITS["stream"]["ball"] == LIMITS["hold"]["ball"] == LIMITS["push"]["ball"] == 0.05
+def test_a_ball_takes_a_wind_and_a_kick_in_proportion_to_its_own_weight():
+    """host/ballcaps.py: the cap is a fraction of the ball's weight (a force of m·g·sin(tilt) is the most the plate's cone
+    holds, whatever the ball's k), a kick's is its speed × its mass: a lighter ball is given less, not the same newtons."""
+    golf, pp, tilt = BALLS["golf"], BALLS["pingpong"], 10.9
+    assert stream_cap(golf, tilt) == pytest.approx(0.3 * golf.mass * G * np.sin(np.radians(tilt)))
+    a_roll = stream_cap(golf, tilt) / (golf.mass * (1 + golf.k))  # the rolling acceleration it makes: under the ladder's 0.476
+    assert 0.3 < a_roll < 0.476
+    assert stream_cap(pp, tilt) / pp.mass == pytest.approx(stream_cap(golf, tilt) / golf.mass)  # the same acceleration
+    assert hit_cap(pp) / pp.mass == pytest.approx(hit_cap(golf) / golf.mass) == pytest.approx(0.5)  # the same speed
+    g = disturb.hello(800.0, pp, tilt)["gesture"]  # the page is told this machine's
+    assert g["stream"]["ball"] == stream_cap(pp, tilt) and g["hit"]["ball"] == hit_cap(pp)
+    assert g["stream"]["force"] == STREAM["force"]
+
+
+def test_the_ball_is_held_to_its_cap_and_the_frame_says_it(live):
+    """The boundary on the live golf ball: the cap is accepted as a hold or a stream, 1 % over it is refused, a streamed
+    level past it is held to it; the frames carry the ball's caps for the page."""
     live.plant.place_ball((0.0, 0.0))
-    n = len(disturb.of(live, space=False).events)
+    d = disturb.of(live, space=False)
+    cap, hit = d.stream_cap("ball"), d.hit_cap("ball")
+    assert cap == pytest.approx(stream_cap(BALLS["golf"], live.spec.tilt_max)) and hit == pytest.approx(hit_cap(BALLS["golf"]))
+    n = len(d.events)
     for profile in ("hold", "stream"):
         live._apply({"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": profile,
-                     "size": 0.05, "dir": [1, 0, 0]})
+                     "size": cap, "dir": [1, 0, 0]})
         with pytest.raises(ValueError):
             live._apply({"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": profile,
-                         "size": 0.06, "dir": [1, 0, 0]})
+                         "size": cap * 1.01, "dir": [1, 0, 0]})
         live._apply({"type": "sim", "action": "undisturb"})  # one force on the ball at a time
-    assert len(disturb.of(live, space=False).events) == n + 2  # the two at the cap, none past it
+    assert len(d.events) == n + 2  # the two at the cap, none past it
+    live._apply({"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "impulse", "size": hit,
+                 "dir": [1, 0, 0]})
+    with pytest.raises(ValueError):
+        live._apply({"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "impulse",
+                     "size": hit * 1.01, "dir": [1, 0, 0]})
+    live._apply({"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "stream", "dir": [0, 1, 0]})
+    e = _last(_go(live, 0.01))
+    live._apply({"type": "sim", "action": "stream", "id": e["id"], "vec": [0, 10 * cap, 0]})
+    assert live.plant.push[1] == pytest.approx(cap)  # a wild drag is held
+    live._apply({"type": "sim", "action": "undisturb"})
+    assert _go(live, 0.01)["cap"] == {"stream": round(cap, 6), "hit": round(hit, 6)}
 
 
 def test_a_stream_without_an_id_is_the_newest_and_end_ends_it(live):

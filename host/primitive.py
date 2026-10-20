@@ -22,8 +22,8 @@ TARGETS = ("plate", "ball", "base")
 KINDS_P = ("force", "torque", "accel", "mass")
 PROFILES = ("impulse", "hold", "stream", "periodic", "noise")
 OF = {("plate", "force"): "force", ("plate", "torque"): "torque", ("base", "accel"): "base", ("ball", "force"): "ball"}
-STREAM = {"force": 60.0, "torque": 3.0, "base": 8.0, "ball": 0.05}  # N, N·m, m/s², N: a held or streamed level's cap (the ball's: the verified wind, 0.05 N / 0.046 kg = 1.09 m/s²)
-HIT = {"force": 2.5, "torque": 0.8, "base": 0.5, "ball": 0.025}  # N·s, N·m·s, m/s, N·s: an impulse's cap
+STREAM = {"force": 60.0, "torque": 3.0, "base": 8.0}  # N, N·m, m/s²: a held or streamed level's cap (the ball's: host/ballcaps.py, per ball)
+HIT = {"force": 2.5, "torque": 0.8, "base": 0.5}  # N·s, N·m·s, m/s: an impulse's cap (the ball's: host/ballcaps.py)
 TTL = 1.0  # s of simulated time: a stream the page stopped feeding ends
 RECIPE = {"impulse": "tap", "hold": "press", "stream": "drag", "noise": "wind"}
 NAME = {  # (shape, on): the word for it
