@@ -56,22 +56,24 @@ class Layout:
     roll: float = 0.0
     height: float = 10.0
     radius: float = 150.0
+    az: tuple | None = None  # explicit azimuths (deg), one per camera (any count): instead of 3 at az0 + 120°·k
 
     @staticmethod
     def of(name: str) -> "Layout":
         """The layout of a balance/extcam.py RIM_PRESETS entry."""
         kw = RIM_PRESETS[name]
-        return Layout(az0=kw["az0"], elev=(kw["elev"],) * 3, mode=kw["mode"], roll=kw["roll"])
+        return Layout(az0=kw["az0"], elev=(kw["elev"],) * 3, mode=kw["mode"], roll=kw["roll"], lens=kw.get("lens", "2.4mm/102°"))
 
     def spec(self):
         return EXT3.mode(self.mode).lens(self.lens)
 
     def rig(self) -> ExtRig:
-        return rim(self.spec(), 3, self.az0, self.radius, self.height, roll=self.roll, elev=self.elev)
+        return rim(self.spec(), 3, self.az0, self.radius, self.height, roll=self.roll, elev=self.elev, az=self.az)
 
     def label(self) -> str:
         e = self.elev[0] if len(set(self.elev)) == 1 else "/".join(f"{x:g}" for x in self.elev)
-        return f"az{self.az0:g} el{e} {self.lens} {self.mode} r{self.roll:g} h{self.height:g} R{self.radius:g}"
+        where = f"az{self.az0:g}" if self.az is None else "az[" + "/".join(f"{a:g}" for a in self.az) + "]"
+        return f"{where} el{e} {self.lens} {self.mode} r{self.roll:g} h{self.height:g} R{self.radius:g}"
 
 
 @functools.cache
@@ -109,7 +111,23 @@ def flags(rig: ExtRig, lay: Layout) -> dict:
     glare = sum(bool(c.in_view(o.pos, 20.0)) for c in rig.cams for o in rig.cams if o is not c)
     per_bus = int(USB2_ISO // spec.usb_bytes)
     return {"post_deg": float(min(ang)), "glare": glare, "usb_mb_s": spec.usb_bytes / 1e6, "per_bus": per_bus,
-            "usb_buses": math.ceil(3 / per_bus) if per_bus else None}
+            "usb_buses": math.ceil(len(rig.cams) / per_bus) if per_bus else None}
+
+
+def kinds() -> list[str]:
+    """Per scenario: Catch's drops and side throws ('catch'), Return's INCOMING rows ('return')."""
+    return ["catch"] * len(THROWS_DROP) + ["return"] * 6 + ["catch"] * len(THROWS_SIDE)
+
+
+def j_eq(m: dict) -> float:
+    """J with Catch's throws and Return's INCOMING rows each worth half of the per-throw terms (L, F100, near, touch); the
+    tilt coverage as it is. (The plain J averages the throws: Catch's 9 against Return's 6.)"""
+    k = np.array(kinds())
+    lead, near, touch = np.array(m["lead_list"]), np.nan_to_num(np.array(m["near_list"], float)), np.array(m["touch_list"])
+    half = lambda v: float(0.5 * v[k == "catch"].mean() + 0.5 * v[k == "return"].mean())  # noqa: E731
+    parts = {"L": half(np.minimum(lead, CAP) / CAP), "F100": half((lead >= 0.1).astype(float)), "near": half(near),
+             "tilt": m["tilt"], "touch": half(1 / (1 + touch / 10))}
+    return float(sum(WEIGHTS[x] * parts[x] for x in WEIGHTS))
 
 
 def evaluate(lay: Layout, belief: ExtRig | None = None, rig: ExtRig | None = None, noise: bool = False) -> dict:
@@ -121,10 +139,12 @@ def evaluate(lay: Layout, belief: ExtRig | None = None, rig: ExtRig | None = Non
          "near": float(np.nanmean([r["seen_near"] for r in rows])), "seen": float(np.mean([r["seen"] for r in rows])),
          "occluded_near": float(np.nanmean([r["occluded_near"] for r in rows])), "touch_mm": float(touch.mean()),
          "touch_err_mm": float(np.mean([min(r["touch_err"], 200.0) for r in rows])), "blind_end_ms": float(np.mean([r["blind_end"] for r in rows])),
-         "leads_ms": [round(1e3 * x) for x in lead]}
+         "leads_ms": [round(1e3 * x) for x in lead], "touch_list": touch.tolist(), "near_list": [r["seen_near"] for r in rows],
+         "lead_list": lead.tolist()}
     m.update(tilt_coverage(rig))
     m["touch"] = 1 / (1 + m["touch_mm"] / 10)
     m["J"] = float(sum(WEIGHTS[k] * m[k] for k in WEIGHTS))
+    m["J_eq"] = j_eq(m)
     return m
 
 

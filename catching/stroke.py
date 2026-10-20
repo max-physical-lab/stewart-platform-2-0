@@ -72,12 +72,13 @@ def sensed(truth, camera=None, seed: int = 0, level=(0.0, 0.0), ext=None):
 
     p, sim, link = live_machine(truth, seed)
     sim.level(*level)
+    host = Host(p.rig)  # (Host before Sensor, as the tuple always built them)
     sensor = Sensor(p, camera, seed)
     if ext is not None:
         from balance.exttrack import Sensors  # noqa: PLC0415
 
         sensor = Sensors(sensor, ext.build(p, sensor.cam, seed))
-    return p, sim, Host(p.rig), sensor, link
+    return p, sim, host, sensor, link
 
 
 def rig(ball: str | None = "golf", seed: int = 0) -> tuple[Plant, Host, Runner]:

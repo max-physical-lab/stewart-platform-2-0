@@ -3,7 +3,7 @@ disturbance (host/disturb.py) in Balance, Stream-hold and Move, and its
 frequency response from chirps (host/frf.py), on the live session's own
 code (host/trial.py: the same host, firmware, drives and plant).
 
-    uv run python -m host.battery [--quick] [--modes balance,stream,move] [--only tap,…] [-j N] [-o DIR]
+    uv run python -m host.battery [--quick] [--modes balance,stream,move] [--only tap,…] [-j N] [--shard i/k] [-o DIR]
     npm run battery                               # the same (felix: sh tools/felix-run.sh HEAD 'npm run battery' design/out/stability)
 
 Each LADDER raises one field of a disturbance geometrically (×STEP from its
@@ -27,6 +27,7 @@ from pathlib import Path
 
 import numpy as np
 
+from space import shard
 from space.cores import count, workers
 
 from . import frf, trial as T
@@ -138,16 +139,19 @@ def main() -> None:
     ap.add_argument("--only", default=None, help="ladder names containing any of these, |-separated")
     ap.add_argument("-j", type=count, default=None)
     ap.add_argument("-o", "--out", type=Path, default=OUT)
+    shard.add(ap)
     a = ap.parse_args()
     modes = ["stream"] if a.quick else a.modes.split(",")
     names = [n for n in LADDERS if a.only is None or any(s in n for s in a.only.split("|"))]
     chirps = frf.CHIRPS[:1] if a.quick else frf.CHIRPS
+    if a.shard and a.shard[0]:  # the chirps' frequency responses are shard 0's
+        chirps = []
     w0, n = time.perf_counter(), a.j or workers()
-    keys = [(m, HORIZON) for m in modes] + ([("stream", CHIRP_T + TIMEOUT_S + 1)] if chirps else [])
+    jobs = shard.take([(nm, m, 3 if a.quick else 10, 0 if a.quick else BISECT) for m in modes for nm in names], a.shard)
+    keys = [(m, HORIZON) for m in dict.fromkeys(j[1] for j in jobs)] + ([("stream", CHIRP_T + TIMEOUT_S + 1)] if chirps else [])
     with ProcessPoolExecutor(n) as ex:
         refs = dict(ex.map(_reference, keys))
     print(f"references: {len(refs)} in {time.perf_counter() - w0:.0f} s", flush=True)
-    jobs = [(nm, m, 3 if a.quick else 10, 0 if a.quick else BISECT) for m in modes for nm in names]
     with ProcessPoolExecutor(n, initializer=_init, initargs=(refs,)) as ex:
         fl = [ex.submit(chirp, c) for c in chirps]
         out = []
@@ -158,6 +162,10 @@ def main() -> None:
         frs = [f.result() for f in fl]
     a.out.mkdir(parents=True, exist_ok=True)
     report = {"seed": SEED, "modes": modes, "ladders": out, "frf": frs, "wall_s": time.perf_counter() - w0}
+    if a.shard:  # the merge (tools/shardmerge.py) writes the report and the Bode plot
+        (a.out / shard.name("report", a.shard)).write_text(json.dumps({**report, "shard": list(a.shard)}, indent=1))
+        print(f"shard {a.shard[0]}/{a.shard[1]}: {len(out)} ladders -> {a.out} ({report['wall_s']:.0f} s)")
+        return
     (a.out / "report.json").write_text(json.dumps(report, indent=1))
     from .battery_report import markdown  # noqa: PLC0415
     (a.out / "report.md").write_text(markdown(report))

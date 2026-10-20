@@ -15,7 +15,7 @@ remembers its state before each of the last `s` s of observations, a late one is
 ones are re-applied (all of them already at the host: nothing from the future); older than `s` it is dropped.
 Without `keep` (the default) nothing is kept and nothing changes: `frame` is the same arithmetic as ever.
 
-`seed`: the state told, not seen (a release: host/catchext.py `expect`).
+`seed`: the state told, not seen (a release: host/extfeed.py `expect`).
 """
 
 from __future__ import annotations
@@ -81,10 +81,10 @@ class Observations:
     # -- order ---------------------------------------------------------------------------------------------------
     def _snap(self) -> tuple:
         return (None if self.x is None else self.x.copy(), self.P.copy(), self.t, self.n, self.bounces, self.landed,
-                self.seen, list(self._rays))
+                self.seen, list(self._rays), self.resets, self.frozen)  # pyright: ignore[reportAttributeAccessIssue]
 
     def _restore(self, s: tuple) -> None:
-        x, P, self.t, self.n, self.bounces, self.landed, self.seen, rays = s
+        x, P, self.t, self.n, self.bounces, self.landed, self.seen, rays, self.resets, self.frozen = s  # pyright: ignore[reportAttributeAccessIssue]
         self.x, self.P, self._rays = None if x is None else x.copy(), P.copy(), list(rays)
 
     def _take(self, o: tuple) -> None:
@@ -100,6 +100,8 @@ class Observations:
                 log.pop()
             for ob in sorted([o] + [e[1] for e in late], key=lambda q: q[1]):
                 self._apply_logged(ob)
+        elif self.x is not None and o[1] < self.t - 1e-12:  # older than the state, nothing kept to put it back before: dropped
+            return
         else:
             self._apply_logged(o)
 
@@ -109,7 +111,8 @@ class Observations:
         log = self._log
         assert log is not None
         log.append((snap, o))
-        while len(log) > 1 and log[0][1][1] < self.t - self._keep:
+        now = max(self.t, log[-1][1][1])  # (self.t is -inf while no fix: trim by the observations' own time)
+        while len(log) > 1 and log[0][1][1] < now - self._keep:
             log.popleft()
 
     def _apply(self, o: tuple) -> None:
