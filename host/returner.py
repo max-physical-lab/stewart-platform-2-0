@@ -266,10 +266,11 @@ class Return(Learner, ReturnExt, ZoneAim):
         start = tuple(path_until(p, cut) for p in base)
         t0 = time.perf_counter()
         try:
-            new, self.info = self.planner.plan(cut, start, est["t"], est["pos"], est["vel"])
-            if new is None and s.zone:  # the zone's other aims, a few a frame
-                new, self.info = self._zone(s.zone, lambda: self.planner.plan(cut, start, est["t"], est["pos"], est["vel"]),
-                                            est["pos"], est["vel"])
+            if s.zone:  # the target first, then the aim held, then the zone's other aims (a few a frame)
+                new, self.info = self._aimed(s.zone, lambda: self.planner.plan(cut, start, est["t"], est["pos"], est["vel"]),
+                                             est["pos"], est["vel"])
+            else:
+                new, self.info = self.planner.plan(cut, start, est["t"], est["pos"], est["vel"])
         finally:
             self.stats["plan_s"].append(time.perf_counter() - t0)
         if new is None:
