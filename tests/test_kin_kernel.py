@@ -5,6 +5,7 @@ poses and encoder reads inside and far outside the workspace; and the three nump
 reproduces by hand, one by one (when one fails, numpy changed how it sums)."""
 
 import numpy as np
+import pytest
 
 from balance import kin, kinkernel
 from balance.kin import ZERO, CrankIK, pose_rotation, _wrap
@@ -81,6 +82,16 @@ def _same(a, b):
 WORST = [0.0]  # off Accelerate's order: the largest gap _same saw (relative past 1, absolute under)
 
 
+def _same_chord(out, a, b) -> bool:
+    """The chord forward leaves (_fk_J): the last Jacobian Newton computed. Off Accelerate's order, after a
+    forward that failed both ways (out an exception) it is a diverging Newton's last, where the iterates'
+    rounding grows without bound (on the box, 7 of 64 seeds: up to 1.3e-7, where converged ones keep
+    within 6.8e-10): only its presence and shape are the behavior then (the next call starts synced)."""
+    if mirrors_accelerate() or not isinstance(out, tuple):
+        return _same(a, b)
+    return (a is None) == (b is None) and (a is None or np.shape(a) == np.shape(b))
+
+
 def _sync(new, ref) -> None:
     """Off Accelerate's order, the kernel's state set to the reference's before each call: one solve from the
     same state per comparison. Else two Newton exits a tolerance apart become the next guesses, and the
@@ -112,10 +123,11 @@ def test_the_crank_solve_is_numpy_bit_for_bit(rig_json):
             assert _same(_call(new, "solve", pose, prev), _call(ref, "solve", pose, prev))
 
 
-def test_forward_folded_and_the_jacobian_are_numpy_bit_for_bit(rig_json):
+@pytest.mark.parametrize("seed", [5, 8])  # 8: the widest diverging-Newton chord gap on the box (_same_chord)
+def test_forward_folded_and_the_jacobian_are_numpy_bit_for_bit(rig_json, seed):
     """Both sides take the same stateful sequence: encoder reads along a path, off it, wild, jumps."""
     new, ref = CrankIK(rig_json), Numpy(rig_json)
-    rng = np.random.default_rng(5)
+    rng = np.random.default_rng(seed)
     pose, x, errors, folded = np.zeros(6), ZERO.copy(), 0, 0
     for _ in range(1500):
         pose = (np.clip(pose + rng.normal(size=6) * SCALE * 0.05, -SCALE, SCALE) if rng.random() < 0.7
@@ -127,7 +139,7 @@ def test_forward_folded_and_the_jacobian_are_numpy_bit_for_bit(rig_json):
         _sync(new, ref)
         a, b = _call(ref, "forward", q, guess), _call(new, "forward", q, guess)
         assert _same(a, b), (q, guess, a, b)
-        assert _same(ref._fk_J, new._fk_J)
+        assert _same_chord(a, ref._fk_J, new._fk_J)
         errors += isinstance(a, tuple)
         x = x if isinstance(a, tuple) else a
         if rng.random() < 0.3:
