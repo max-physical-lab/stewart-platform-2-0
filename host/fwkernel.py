@@ -2,9 +2,8 @@
 frames from (balance/f5slots.py): a mixin of host/fwsend.py Send. The
 Python (host/fwslots.py) reads and writes the same arrays through views
 (`slot_t`, `send_at`, `reply_win`, `slot_k`, `skips`, `gaps`, `read_at`,
-`asked`; `tim_next`, `f5_t`), each bus's last frames are a ring (`_span`,
-`_spans`), the playout writes its frames through (host/fwplay.py Playout),
-and `_kernel` hands the kernel the buses whose two drives are locked and on
+`asked`; `tim_next`, `f5_t`), each bus's last frames are a ring (`_span`), the playout writes its frames
+through (host/fwplay.py Playout), and `_kernel` hands the kernel the buses whose two drives are locked and on
 with nothing held (each the Python's own slots then: _acquire and _unhold do
 nothing), and with all of them the timer, before each batch of plant steps.
 
@@ -140,10 +139,6 @@ class Kernel(FwBase):
             BI[k, S.W_HEAD] = h
         W[k, (h + m) % w] = a, e
         BI[k, S.W_LEN] = m + 1
-
-    def _spans(self, k: int) -> list:
-        h, m, w = int(self.BI[k, S.W_HEAD]), int(self.BI[k, S.W_LEN]), self.WR.shape[1]
-        return self.WR[k, (h + np.arange(m)) % w].tolist()
 
     # ---- the frame log (tests/test_fwsend_pin.py) ----
     def log(self, rows: int) -> None:

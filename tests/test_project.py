@@ -3,7 +3,6 @@ pose along a segment, and per axis the connected interval around a pose;
 the Stream gate keeps to both (host/safety.py), the pages ask for ranges
 (host/commands.py)."""
 
-import json
 import time
 
 import numpy as np
@@ -12,11 +11,10 @@ import pytest
 from host.live import Live
 from host.safety import Safety
 from space.project import project, ranges
-from space.scene import ASSETS
 from space.space import FAST, run
 from twin.space import server
+from tests.built import home
 
-HOME = np.array(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
 NUDGE = np.array([0.05, 0.05, 0.05, 0.05, 0.05, 0.05])  # mm, deg: past the walks' TOL (0.01, 0.005)
 AXES = (1, 3, 5)  # y, roll, yaw
 
@@ -31,7 +29,7 @@ def raw():
 def home_ranges(raw):
     sp, P = raw
     t0 = time.perf_counter()
-    r = run(ranges(sp, P, HOME))
+    r = run(ranges(sp, P, home()))
     print(f"ranges at home: {(time.perf_counter() - t0) * 1e6:.0f} µs")
     return r
 
@@ -45,18 +43,18 @@ def safety():
 
 def test_ranges_hold_the_pose(home_ranges):
     lo, hi = np.array(home_ranges["lo"]), np.array(home_ranges["hi"])
-    assert (lo < HOME).all() and (HOME < hi).all() and all(home_ranges["why"]["lo"]) and all(home_ranges["why"]["hi"])
+    assert (lo < home()).all() and (home() < hi).all() and all(home_ranges["why"]["lo"]) and all(home_ranges["why"]["hi"])
 
 
 @pytest.mark.parametrize("k", AXES)
 def test_an_end_nudged_inside_passes_the_stream_gate_unchanged_outside_it_stops(safety, home_ranges, k):
     for end, sign in ((home_ranges["lo"][k], -1), (home_ranges["hi"][k], 1)):
-        safety.start(HOME)
-        inside = HOME.copy()
+        safety.start(home())
+        inside = home().copy()
         inside[k] = end - sign * NUDGE[k]
         assert np.allclose(safety.stream(inside), inside, atol=1e-9) and safety.limit is None
-        safety.start(HOME)
-        outside = HOME.copy()
+        safety.start(home())
+        outside = home().copy()
         outside[k] = end + sign * NUDGE[k]
         got = safety.stream(outside)
         assert abs(got[k] - end) < 0.02 and safety.limit is not None, (k, end, got[k], safety.limit)
@@ -65,8 +63,8 @@ def test_an_end_nudged_inside_passes_the_stream_gate_unchanged_outside_it_stops(
 def test_project_is_the_stream_walk(raw, home_ranges):
     sp, P = raw
     P.reset()
-    assert sp.check(P, HOME, FAST)["stop"] is None
-    to = HOME.copy()
+    assert sp.check(P, home(), FAST)["stop"] is None
+    to = home().copy()
     to[3] += 60  # roll far past the wall
     r = project(sp, P, to)
     assert r["stop"] and abs(r["pose"][3] - home_ranges["hi"][3]) < 0.02
@@ -93,10 +91,10 @@ def test_a_disconnected_slice_gives_only_the_poses_component(raw):
 
 def test_a_page_asks_for_ranges_and_alone_gets_them(rig_json):
     s = Live(rig_json, (out := []).append, powered=True, seed=0)  # driven by hand, its thread never started
-    s._apply({"type": "ranges", "pose": HOME.tolist()}, page=7)
+    s._apply({"type": "ranges", "pose": home().tolist()}, page=7)
     s._commands()  # inline: the gate answered already; the session hands it on
     got = [m for m in out if m.get("type") == "ranges"]
-    assert len(got) == 1 and got[0]["to"] == 7 and np.allclose(got[0]["pose"], HOME)
+    assert len(got) == 1 and got[0]["to"] == 7 and np.allclose(got[0]["pose"], home())
     assert len(got[0]["lo"]) == 6 and got[0]["us"] > 0
     s._apply({"type": "ranges", "pose": [0, 0, 300, 0, 0, 0]}, page=8)  # far out of reach
     s._commands()
@@ -107,11 +105,11 @@ def test_a_page_asks_for_ranges_and_alone_gets_them(rig_json):
 def test_a_box_bounds_the_walks_its_ends_free(raw, home_ranges):
     sp, P = raw
     near = np.array([5, 5, 5, 2, 2, 2], float)  # inside every wall at home
-    r = run(ranges(sp, P, HOME, (HOME - near, HOME + near)))
-    assert np.allclose(r["lo"], HOME - near) and np.allclose(r["hi"], HOME + near)
+    r = run(ranges(sp, P, home(), (home() - near, home() + near)))
+    assert np.allclose(r["lo"], home() - near) and np.allclose(r["hi"], home() + near)
     assert not any(r["why"]["lo"]) and not any(r["why"]["hi"])
     k = 3  # a box past roll's wall: the wall, as without one
-    far = HOME.copy()
+    far = home().copy()
     far[k] += 60
-    r = run(ranges(sp, P, HOME, (HOME - near, far)))
+    r = run(ranges(sp, P, home(), (home() - near, far)))
     assert abs(r["hi"][k] - home_ranges["hi"][k]) < 0.02 and r["why"]["hi"][k]
