@@ -53,7 +53,7 @@ export function snap(b, others, view) {
 export function keep(x, y, w, h, view) {
   const low = h + M <= view.h ? view.h - h - M : view.h - 30;
   return [Math.round(Math.max(M - w + KEEP, Math.min(view.w - KEEP, x))),
-    Math.round(Math.max(0, Math.min(low, y)))];
+    Math.round(Math.max(TOP, Math.min(low, y)))]; // never under the top bar (TOP)
 }
 
 // The box's anchor: its nearest corner {h: 'l' | 'r', x, v: 't' | 'b', y}, x and

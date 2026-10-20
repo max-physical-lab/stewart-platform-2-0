@@ -36,8 +36,8 @@ test('anchor: kept by the nearest corner, so a resized view keeps a window by it
 test('a size step grows away from the nearest edges; KEEP px always stay in view', () => {
   assert.deepEqual(stepped({ x: 1100, y: 700, w: 250, h: 150 }, 400, 300, view), [950, 550]);
   assert.deepEqual(stepped({ x: 12, y: 56, w: 250, h: 150 }, 400, 300, view), [12, 56]);
-  assert.deepEqual(keep(5000, -40, 300, 100, view), [view.w - KEEP, 0]);
-  assert.deepEqual(keep(-1000, 0, 300, 100, view), [M - 300 + KEEP, 0]);
+  assert.deepEqual(keep(5000, -40, 300, 100, view), [view.w - KEEP, TOP]); // never under the top bar
+  assert.deepEqual(keep(-1000, 0, 300, 100, view), [M - 300 + KEEP, TOP]);
 });
 
 test('the default layout: two columns under the bar, the bottom row filling the room between', () => {
