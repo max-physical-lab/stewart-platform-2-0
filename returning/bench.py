@@ -16,6 +16,7 @@ only its scale; its own draw: the other draws stay paired); returning/pairs.py c
 the command (Return.expect: early commitment); the same seeds draw the same releases told or not.
 `--level` the host learns the plate's level error from each flight's first contact (host/level.py; its trim
 ramped while waiting: a second throw's gain, `--throws 2`) -> …_lvl.json.
+`--fix KEY=VALUE` holds one draw (FIX) for the sensitivity sweep, every other as drawn (same seeds, paired).
 `--sensor` the sensing ladder on the same seeds: today (the under-plate camera), a rim preset (ext3, ext3_best,
 ext3_listed…: balance/extcam.py, the external cameras feeding the flight filter, docs/hardware/extcam.md) or
 oracle (told the exact release: the ceiling) -> bench_<sensor>.json.
@@ -48,6 +49,20 @@ from .reach import INCOMING, OUT, setup
 TARGETS = [(d, az) for d in (0.5, 1.0, 1.5, 2.0, 3.0) for az in (180.0, 135.0, 90.0)]
 ZONE = 300.0  # mm: Return's success, the landing within this of the target (the user's, 2026-10-20: docs/return.md §0)
 TOL = 100.0  # mm: a precise hit (secondary)
+FIX = {"latency": "s, the camera's", "px": "px rms, the ball center's noise (its diameter's ×5/3)",
+       "level": "deg per axis, the hidden level error's magnitude (each axis its drawn sign)",
+       "e": "× the ball's restitution", "mu": "× its friction", "tau": "× its contact time",
+       "j0": "× the drives' rotor inertia (balance/whatif.py)", "zero": "deg rms, each crank's homing residual"}
+
+
+def fixes(items: list[str]) -> dict:
+    out = {}
+    for it in items:
+        k, v = it.split("=", 1)
+        if k not in FIX:
+            raise SystemExit(f"--fix {k}: one of {', '.join(FIX)}")
+        out[k] = float(v)
+    return out
 
 
 def case_of(D: float, H: float, T: float | None) -> dict:
@@ -65,6 +80,7 @@ def job(args) -> dict:
     name, inc, (d, az), seed, throws, learn, mismatch, launch, told, gates, sensor, lscale, belief = args
     gates = dict(gates)
     lvl = gates.pop("_level", False)
+    fix = gates.pop("_fix", {})
     ext = None if sensor in ("today", "oracle") else ExtOpt(rig=sensor, belief=belief)
     label, D, H, T = INCOMING[inc]
     rng = np.random.default_rng([seed, inc, int(d * 10), int(az)])
@@ -76,15 +92,24 @@ def job(args) -> dict:
     cam = CameraSpec(latency=float(rng.uniform(0.01, 0.04)), noise_px=(px := float(rng.uniform(0.2, 1.0))),
                      noise_d_px=px * 5 / 3)
     level = tuple(lscale * rng.uniform(-1.5, 1.5, 2))  # drawn either way: the other draws stay paired
+    zero = None
+    if fix:  # the sensitivity sweep (FIX): these held, every other draw as it was
+        truth = replace(truth, restitution=nom.restitution * fix.get("e", 1.0), mu=nom.mu * fix.get("mu", 1.0),
+                        tau=nom.tau * fix.get("tau", 1.0))
+        px = fix.get("px", CameraSpec().noise_px)
+        cam = CameraSpec(latency=fix.get("latency", CameraSpec().latency), noise_px=px, noise_d_px=px * 5 / 3)
+        level = tuple(np.sign(np.asarray(level)) * fix.get("level", 0.0))
+        zero = np.radians(fix.get("zero", 0.0)) * np.random.default_rng([seed, inc, int(d * 10), int(az), 9]).standard_normal(6)
     c, z_b = setup()
     target = target_of(c, z_b, d * 1e3, az)
     t0 = time.time()
     try:
         m, _ = run(case_of(D, H, T), target, name, truth=truth, camera=cam, seed=seed, level=level, throws=throws, launch=launch,
-                   told=told or sensor == "oracle", spec=replace(SPEC, learn=learn, level=lvl, **gates), ext=ext)
+                   told=told or sensor == "oracle", spec=replace(SPEC, learn=learn, level=lvl, **gates), ext=ext,
+                   j0=fix.get("j0"), zero=zero)
     except Exception as e:  # noqa: BLE001 — a crash is a result of the benchmark
         m = {"error": f"{type(e).__name__}: {e}"}
-    return {"ball": name, "incoming": label, "d": d, "az": az, "seed": seed, "sensor": sensor, "level_true": list(level), "latency": cam.latency, "px": px,
+    return {"ball": name, "incoming": label, "d": d, "az": az, "seed": seed, "sensor": sensor, "level_true": list(level), "fix": fix, "latency": cam.latency, "px": px,
             "e": truth.restitution, "tau": truth.tau, "mu": truth.mu, "wall_s": time.time() - t0, **m}
 
 
@@ -130,6 +155,8 @@ def main() -> None:
     ap.add_argument("--told", action="store_true", help="the host is told the command's release (Return.expect)")
     ap.add_argument("--sensor", default="today", help="today | oracle | a balance/extcam.py preset (ext3, ext3_best, ext3_listed)")
     ap.add_argument("--zone", type=float, default=None, help="mm: aim within this of the target when it does not plan (host/retzone.py)")
+    ap.add_argument("--fix", action="append", default=[], metavar="KEY=VALUE",
+                    help=f"hold one draw for the sensitivity sweep: {', '.join(FIX)} (the rest at their nominal)")
     ap.add_argument("--level", action="store_true", help="the host learns the plate's level error from contacts (host/level.py)")
     ap.add_argument("--level-scale", type=float, default=1.0, help="× the hidden level error (0: a level plate; a diagnostic arm)")
     ap.add_argument("--ext-belief", default=None, choices=["command", "lagged", "encoders"], help="the plate pose the external views are read against (default: the host's own, command)")
@@ -149,7 +176,8 @@ def main() -> None:
                  + ("" if a.level_scale == 1 else f"_lv{a.level_scale:g}") + ("_lvl" if a.level else "") + ("" if a.zone is None else f"_z{a.zone:g}") + a.tag + shard.suffix(a.shard) + ".json")
     jobs = shard.take([(b, i, tg, s, a.throws, not a.no_learn, a.mismatch, a.launch, a.told,
                         {**({} if a.sigma_vz is None else {"sigma_vz": a.sigma_vz}), **({"_level": True} if a.level else {}),
-                         **({} if a.zone is None else {"zone": a.zone})}, a.sensor,
+                         **({} if a.zone is None else {"zone": a.zone}),
+                         **({"_fix": fixes(a.fix)} if a.fix else {})}, a.sensor,
                         a.level_scale, a.ext_belief)
                        for b in a.balls for i in a.incoming for tg in TARGETS for s in range(a.n)], a.shard)
     t0 = time.time()

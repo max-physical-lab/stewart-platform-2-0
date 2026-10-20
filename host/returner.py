@@ -78,6 +78,7 @@ class Return(Learner, ReturnExt, ZoneAim):
         self.kappa = Restitution(self.planner.law)
         self.aim, self.zone_q, self.zone_flight, self.zone_tried = np.zeros(3), None, None, 0  # (host/retzone.py)
         self.aim_used = 0.0
+        self.b_flight, self.b_seen = None, 0  # the flight and its bounces the contacts were counted to (retlearn)
         self.z_b = self.planner.z_b
         if base is not None and np.abs(np.asarray(base, float) - sheet_pose_ab(self.z_b, 0, 0, 0)).max() > 1e-6:
             raise ValueError(f"Return waits at the sheets' origin {sheet_pose_ab(self.z_b, 0, 0, 0)}, not {base}")
@@ -195,10 +196,10 @@ class Return(Learner, ReturnExt, ZoneAim):
         if f.px is None or self.paths is None or self.ext_only:
             return
         R, _ = host.belief(f.t)
-        b0, r0 = self.flight.bounces, self.flight.resets
+        r0 = self.flight.resets
         self.flight.frame(f, R)
         if self.spec.learn:
-            self._learn(f, R, b0, r0 != self.flight.resets, host)
+            self._learn(f, R, r0 != self.flight.resets, host)
         self._plan(max(f.ready, host.t))
 
     def expect(self, p, v, t: float) -> dict:
