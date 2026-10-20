@@ -1,5 +1,5 @@
 """The batch charges memory, not only slots: every job costs n x its GB per process (its own `add --mem`, else tools/cloud_mem.py's estimate from
-measured peaks), the sum stays within SP2_BATCH_MEM_FRAC (0.75) of 90 % of the box's RAM, the rest is for gates; the jobs go to the box's lane with
+measured peaks), the sum stays within the lane's share of the box's RAM (90 % of what the kernel shows), the jobs go to the box's lane with
 that GB and a lane priority (a gate first). Stub cloud-run / cloud-up on a fake clock (batch_driver.py)."""
 
 from batch_driver import Batch, Run
@@ -10,7 +10,7 @@ def _box(b, gb):
 
 
 def test_memory_holds_a_job_back_though_slots_are_free(tmp_path):
-    """20 GB box: the batch may hold 20 x 0.9 x 0.75 = 13.5 GB. Three jobs of 2 processes x 3 GB = 6 GB each: two fit (12 GB), the third waits
+    """20 GB box: the batch may hold 20 x 0.9 x 0.95 = 17.1 GB. Three jobs of 2 processes x 3 GB = 6 GB each: two fit (12 GB), the third waits
     with 6 of 10 slots busy and 4 free."""
     b = Batch(tmp_path)
     _box(b, 20)
@@ -19,7 +19,7 @@ def test_memory_holds_a_job_back_though_slots_are_free(tmp_path):
     r = Run(b)
     r.step()
     assert [s[2] for s in b.starts()] == ["a", "b"]
-    assert "busy=4 slots=10" in (b.run_dir() / "status").read_text() and "memmb=12000 membudgetmb=13500" in (b.run_dir() / "status").read_text()
+    assert "busy=4 slots=10" in (b.run_dir() / "status").read_text() and "memmb=12000 membudgetmb=17100" in (b.run_dir() / "status").read_text()
     r.finish("a")
     r.step()
     assert [s[2] for s in b.starts()] == ["a", "b", "c"]

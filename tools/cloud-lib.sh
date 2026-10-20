@@ -278,6 +278,7 @@ cloud_start() {
 # and the box's own `shutdown -h +MAX` ends it in the end anyway.
 cloud_cleanup() {
   trap '' INT TERM
+  [ -z "${gate_mark:-}" ] || rm -f "$gate_mark"
   [ -z "${resume_lock:-}" ] || rmdir "$resume_lock" 2>/dev/null || :
   if [ -n "${iid:-}" ]; then
     aws ec2 terminate-instances --instance-ids "$iid" >/dev/null \

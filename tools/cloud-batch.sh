@@ -17,8 +17,10 @@
 # run: the box's size follows the queue (tools/cloud-size.sh pick: the smallest that finishes it in ~60 min, within the live vCPU quota,
 # the widest job and the day's budget; SP2_BATCH_SIZE replaces the picker). S defaults to 1.25 x the box's vCPUs
 # ($CLOUD_STATE/{vcpu,mem}, written by cloud-up; else 32 vCPU); the sum of running n never
-# exceeds S, and the sum of n x GB-per-process stays within SP2_BATCH_MEM_FRAC (0.75) of the 90 % of RAM the box's lane hands out (a job's GB is its
-# `add --mem`, else tools/cloud_mem.py's estimate from the peaks earlier runs measured: SP2_BATCH_MEM replaces it) (a job wider than that runs alone). Wide jobs are not starved: the widest job that has not fit for 2+
+# exceeds S, and the sum of n x GB-per-process stays within the lane's share of the RAM (90 %; SP2_BATCH_MEM_FRAC = 0.8 of that while a gate is on
+# its way). A job's GB is re-estimated on every change of the learned table (tools/cloud_mem.py: the peaks earlier runs measured; SP2_BATCH_MEM replaces
+# it), the `add --mem` is only the fallback for a job nobody measured; a job wider than the memory runs alone. A gate (tools/cloud-run.sh --lane-prio 0,
+# i.e. npm run test:changed) leaves $CLOUD_STATE/gate.<pid>; while one exists no new job starts (running ones go on) for at most SP2_GATE_HOLD_S (900) s. Wide jobs are not starved: the widest job that has not fit for 2+
 # consecutive ticks is the head; while it does not fit, later jobs get only S - busy - need(head), unless
 # their est is shorter than the time until the running jobs (at their est) free the head's slots (backfill).
 # The queue is re-read on every tick: jobs `add`ed while the run goes are scheduled like the first ones. --follow M: once drained,
@@ -48,12 +50,14 @@ UP=${SP2_BATCH_UP:-$here/cloud-up.sh}
 SIZE=${SP2_BATCH_SIZE:-$here/cloud-size.sh}
 TAB=$(printf '\t')
 . "$here/cloud-batch-lib.sh"
+. "$here/cloud-batch-mem.sh"
 . "$here/cloud-spec.sh"
 . "$here/cloud-queue.sh"
 mkdir -p "$(dirname "$Q")"
 MEMTOOL=${SP2_BATCH_MEM:-$here/cloud_mem.py}
-declare -a J_id J_owner J_ref J_n J_est J_paths J_cmd J_dir J_st J_try J_blk J_osz J_oat J_prio J_mem J_ah J_add J_mb
-memuse=0 MEMBUDGET=0
+MEMFILE=${SP2_MEM_LEARNED:-$top/design/out/cloud/mem-learned.tsv} MEMSEED=${SP2_MEM_SEED:-$here/test-gb.txt}  # (what cloud_mem.py reads: a change re-estimates the queue)
+declare -a J_id J_owner J_ref J_n J_est J_paths J_cmd J_dir J_st J_try J_blk J_osz J_oat J_prio J_mem J_ah J_add J_mb J_mk J_chg
+memuse=0 MEMBUDGET=0 MEMFULL=0 MEMRES=0 newjobs=0 mem_sig= gate_hold=0 gates_live=0 gates_age=0 idle_work_slot_s=0 mem_blocked_s=0 gate_held_s=0
 N=0 running= order= busy=0 pend=0 interrupted=0 downed=0 keep=0 follow=0 SLOTS= stamp= bdir= summary= t_start=0 nvcpu=32 last_ok=0 up_pid= gate_since= giveup=0 box_gb=0 box_rate= retry_at=0 paused=0 lease_pid= last_lease=0 lease_name= tick_n=0
 
 vcpus() { cat "$CLOUD_STATE/vcpu" 2>/dev/null || echo 32; }
@@ -144,8 +148,11 @@ cmd_run() {
   nvcpu=$(vcpus); box_gb=$(cat "$CLOUD_STATE/mem" 2>/dev/null || echo 0)
   box_rate=$(cloud_rate_of "$(cat "$CLOUD_STATE/type" 2>/dev/null)" 2>/dev/null) || box_rate=$CLOUD_RATE
   SLOTS=${SLOTS:-$(box_slots "$nvcpu" "$box_gb")}
-  # the batch's memory: SP2_BATCH_MEM_FRAC (0.75) of the 90 % of the RAM the box's lane hands out; the rest stays free for gates and sessions' jobs
-  MEMBUDGET=$(awk -v g="$box_gb" -v f="${SP2_BATCH_MEM_FRAC:-0.75}" 'BEGIN { printf "%d", g * 1000 * 0.9 * f }')
+  # the batch's memory: with no gate about, the lane's whole share (MEMFULL: 90 % of the RAM the kernel shows, 95 % of the nominal GB); while a gate is on its way
+  # or running, only the reserve (MEMRES, SP2_BATCH_MEM_FRAC = 0.8 of it) and nothing new starts (cloud-batch-mem.sh set_budget). 0 = RAM unknown, no limit.
+  MEMFULL=$(awk -v g="$box_gb" 'BEGIN { printf "%d", g * 1000 * 0.9 * 0.95 }')
+  MEMRES=$(awk -v m="$MEMFULL" -v f="${SP2_BATCH_MEM_FRAC:-0.8}" 'BEGIN { printf "%d", m * f }')
+  MEMBUDGET=$MEMFULL
   echo "cloud-batch: box $(cat "$CLOUD_STATE/type" 2>/dev/null || echo '?'): $nvcpu vCPU, ${box_gb} GB, $SLOTS slots, \$$box_rate/h"
   schedule
   [ $giveup -eq 0 ] || exit 75  # (finish still runs: running jobs are killed and stay queued, the summary and KPI are written)
