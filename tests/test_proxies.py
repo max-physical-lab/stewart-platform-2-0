@@ -6,7 +6,7 @@ from scipy.spatial import ConvexHull, Delaunay
 
 from scipy.spatial.transform import Rotation
 
-from twin.cuts import split, steps
+from twin.cuts import slabs, split, steps
 
 
 def _dumbbell():
@@ -72,13 +72,8 @@ def test_a_stepped_part_is_cut_at_its_step_and_its_corner_stays_empty(seed):
 def test_a_parts_tessellation_faces_out(name):
     """The CAD's own parts (A54: reversed faces were inward, and twin/cuts.py's step
     side flipped): the signed volume of the triangles is the solid's."""
-    import json  # noqa: PLC0415
-
-    from space.scene import ASSETS  # noqa: PLC0415
-    from twin.model import load_model  # noqa: PLC0415 — OCP and the STEP only here
     from twin.proxies import tessellation  # noqa: PLC0415
-    ids = {e["name"]: e["id"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
-    part = next(p for p in _model(load_model) if p.id == ids[name])
+    part = _part(name)
     V, F = tessellation(part)
     a, b, c = (V[F[:, i]] for i in range(3))
     vol = np.einsum("ij,ij->i", a, np.cross(b, c)).sum() / 6
@@ -88,7 +83,92 @@ def test_a_parts_tessellation_faces_out(name):
 _MODEL = []
 
 
-def _model(load):
+def _part(name):
+    """The CAD part of a catalog name (the STEP loaded once)."""
+    import json  # noqa: PLC0415
+
+    from space.scene import ASSETS  # noqa: PLC0415
+    from twin.model import load_model  # noqa: PLC0415 — OCP and the STEP only here
     if not _MODEL:
-        _MODEL.extend(load())
-    return _MODEL
+        _MODEL.extend(load_model())
+    ids = {e["name"]: e["id"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
+    return next(p for p in _MODEL if p.id == ids[name])
+
+
+@pytest.mark.parametrize("name", ["legs/leg_0/rod/end_plate_a", "legs/leg_1/rod/end_plate_a"])  # even; odd (mirrored)
+def test_end_plate_a_is_three_slabs_that_hold_the_part(name):
+    """The real part, as twin/proxies.py fits it: 3 pieces of volume, their grown hulls holding every vertex and
+    the sampled interior of every triangle, the ungrown hulls summing to well under the one hull's 2.4x."""
+    from twin.outer import outer  # noqa: PLC0415
+    from twin.proxies import PAD, RULES, tessellation  # noqa: PLC0415
+    rule, part = RULES["end_plate_a"], _part(name)
+    V, F = tessellation(part)
+    cut = split(V, F, rule.split)
+    assert len(cut) == rule.split == 3 and all(ConvexHull(p).volume > 0 for p in cut)
+    assert sum(ConvexHull(p).volume for p in cut) / part.solid.volume < 1.8 < ConvexHull(V).volume / part.solid.volume
+    grown = [outer(p, PAD, rule.tol) for p in cut]
+    assert all(ConvexHull(g).volume > 0 for g in grown)
+    assert _held(V, F, grown) and _held(V, np.repeat(np.arange(len(V))[:, None], 3, axis=1), grown)  # triangles; vertices
+
+
+def _lattice_box(nx, ny, nz):
+    """The surface of the box [0,nx]×[0,ny]×[0,nz] on the unit lattice, a triangle soup (vertices, triangles):
+    edges lie on every integer plane."""
+    ids: dict[tuple, int] = {}
+    tri = []
+
+    def v(p):
+        return ids.setdefault(p, len(ids))
+    n = (nx, ny, nz)
+    for ax in range(3):
+        u, w = (ax + 1) % 3, (ax + 2) % 3
+        for side in (0, n[ax]):
+            for i in range(n[u]):
+                for j in range(n[w]):
+                    q = [[side if k == ax else (i + a if k == u else j + b) for k in range(3)]
+                         for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))]
+                    a, b, c, d = (v(tuple(p)) for p in q)
+                    tri += [[a, b, c], [a, c, d]]
+    pts = np.array(sorted(ids, key=ids.__getitem__), float)
+    return pts, np.array(tri)
+
+
+@pytest.mark.parametrize("k", [2, 4])
+def test_a_box_split_on_its_lattice_planes_is_k_slabs_that_hold_it(k):
+    """Edges lie exactly on the cut planes (x = 1, 2, 3): none falls out of both slabs, each slab is its
+    share of the box; `split` itself (its axis by SVD, the planes within rounding), and `slabs` exactly."""
+    pts, faces = _lattice_box(4, 2, 2)
+    for cut in (slabs(pts, faces, np.array([1.0, 0, 0]), [4 / k * i for i in range(1, k)]), split(pts, faces, k)):
+        assert len(cut) == k and _held(pts, faces, cut)
+        assert np.allclose([ConvexHull(p).volume for p in cut], 16 / k, rtol=1e-9)
+
+
+def _box(lo, hi, fan=False):
+    """The box lo..hi: 8 corners (index x·4 + y·2 + z) and 12 triangles; fan: its x = hi face as 4 triangles
+    round an extra vertex (the last point) at that face's center."""
+    lo, hi = np.asarray(lo, float), np.asarray(hi, float)
+    pts = [[(hi if b else lo)[k] for k, b in enumerate((i >> 2 & 1, i >> 1 & 1, i & 1))] for i in range(8)]
+    tri = []
+    for ax in range(3):
+        u, w = (ax + 1) % 3, (ax + 2) % 3
+        for side in (0, 1):
+            q = [sum(b << (2 - k) for k, b in ((ax, side), (u, a), (w, c))) for a, c in ((0, 0), (1, 0), (1, 1), (0, 1))]
+            if fan and ax == 0 and side == 1:
+                pts.append(list((np.asarray(pts[q[0]]) + pts[q[2]]) / 2))
+                tri += [[q[i], q[(i + 1) % 4], 8] for i in range(4)]
+            else:
+                tri += [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]
+    return np.array(pts), np.array(tri)
+
+
+def test_a_face_on_a_cut_plane_keeps_its_vertices():
+    """A box [0,2]×[0,4]×[0,4] and a smaller [2,4]×[1,3]×[1,3] on it, cut at x = 2: the big one's x = 2 face
+    has a vertex of its own at the middle, every edge of it at x = 2, exactly on the cut. The vertex is a
+    point of a slab, as are all the others."""
+    big, small = _box([0, 0, 0], [2, 4, 4], fan=True), _box([2, 1, 1], [4, 3, 3])
+    pts, faces = np.vstack([big[0], small[0]]), np.vstack([big[1], small[1] + len(big[0])])
+    assert (pts == [2, 2, 2]).all(axis=1).any()
+    cut = slabs(pts, faces, np.array([1.0, 0, 0]), [2.0])
+    assert _held(pts, faces, cut)
+    held = [any((np.abs(q - p).max(axis=1) < 1e-12).any() for q in cut) for p in pts]
+    assert all(held), pts[~np.array(held)]
