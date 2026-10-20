@@ -11,14 +11,38 @@ import json
 import sys
 import time
 import traceback
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, NotRequired, TypedDict
 
 from . import tests as T
 from . import tests2 as T2
-from .bridge import Bridge
+from .bridge import Bridge, Capture
 from .servo import MODE_MAX_RPM, Servo
 
-ORIG = dict(mode=5, ma=3000, micro=16, vfoc=(1024, 10, 0, 0), close=(200, 80, 250, 300))
+PID = tuple[int, int, int, int]
+
+
+class Cfg(TypedDict):
+    mode: int
+    ma: int
+    micro: NotRequired[int]
+    vfoc: NotRequired[PID]
+    close: NotRequired[PID]
+
+
+class Orig(TypedDict):
+    mode: int
+    ma: int
+    micro: int
+    vfoc: PID
+    close: PID
+
+
+Test = Callable[[Servo], tuple[Capture, dict[str, Any]]]
+Block = tuple[str, Cfg, list[tuple[str, Test]]]
+
+ORIG = Orig(mode=5, ma=3000, micro=16, vfoc=(1024, 10, 0, 0), close=(200, 80, 250, 300))
 ORIG_RAW35 = 6431           # 原始零點的物理位置（0x35，不受 0x92 影響）
 TRACK_FULL = [(0.5, 10), (1, 10), (2, 10), (5, 10), (10, 10), (15, 10), (20, 10), (30, 5),
               (1, 45), (2, 45), (5, 45)]
@@ -27,7 +51,7 @@ STEP_LITE = (0.5, 2, 10, 45)
 VFOC_SPEEDS = [1, 2, 5, 10, 30, 100, 300, 600, 1000, 1500, 2000, 2500, 3000]
 
 
-def vfoc_full():
+def vfoc_full() -> list[tuple[str, Test]]:
     return [
         ("latency", lambda s: T.latency(s)),
         ("static", lambda s: T.static(s, 2.0)),
@@ -48,8 +72,9 @@ def vfoc_full():
     ]
 
 
-def lite(rpm, speeds=None, accs=None, track_rpm=None):
-    out = [("static", lambda s: T.static(s, 2.0)),
+def lite(rpm: int, speeds: list[int] | None = None, accs: list[tuple[int, int]] | None = None,
+         track_rpm: int | None = None) -> list[tuple[str, Test]]:
+    out: list[tuple[str, Test]] = [("static", lambda s: T.static(s, 2.0)),
            ("steps", lambda s: T.steps(s, rpm, 0, STEP_LITE)),
            ("repeat", lambda s: T.repeat(s, reps=2)),
            ("track", lambda s: T.track(s, TRACK_LITE, rpm=track_rpm or rpm))]
@@ -64,7 +89,7 @@ def _slow_at(m):
     return lambda s: T2.slow_at_microstep(s, m)
 
 
-def micro_tests(mode_rpm):
+def micro_tests() -> list[tuple[str, Test]]:
     # 細分相關測試改在 vfoc_3000_extra / *_micro block 以 tests2 真正設定 0x84 後執行
     return [("slow_ms16_10rpm", lambda s: T.sweep_slow(s, 16, 10))]
 
@@ -73,42 +98,42 @@ OPEN_SPEEDS = [1, 5, 10, 30, 100, 200, 300, 400, 500, 600]
 CLOSE_SPEEDS = [1, 5, 10, 30, 100, 300, 600, 1000, 1500, 2000]
 
 
-def blocks():
-    b = [("vfoc_3000_P1024-10-0-0", dict(mode=5, ma=3000, vfoc=ORIG["vfoc"]), vfoc_full())]
+def blocks() -> list[Block]:
+    b: list[Block] = [("vfoc_3000_P1024-10-0-0", Cfg(mode=5, ma=3000, vfoc=ORIG["vfoc"]), vfoc_full())]
     for pid in [(220, 100, 270, 320), (1024, 0, 0, 0), (512, 0, 0, 0), (256, 0, 0, 0),
                 (1024, 100, 0, 0), (1024, 0, 270, 0), (1024, 0, 0, 320)]:
-        b.append((f"vfoc_3000_P{'-'.join(map(str, pid))}", dict(mode=5, ma=3000, vfoc=pid), lite(3000)))
+        b.append((f"vfoc_3000_P{'-'.join(map(str, pid))}", Cfg(mode=5, ma=3000, vfoc=pid), lite(3000)))
     for ma in (1000, 2000):
-        b.append((f"vfoc_{ma}_P1024-10-0-0", dict(mode=5, ma=ma, vfoc=ORIG["vfoc"]),
+        b.append((f"vfoc_{ma}_P1024-10-0-0", Cfg(mode=5, ma=ma, vfoc=ORIG["vfoc"]),
                   lite(3000, [1000, 2000, 2500, 3000], [(1000, 0), (3000, 0), (3000, 250)])))
-    b.append(("vfoc_3000_micro", dict(mode=5, ma=3000, vfoc=ORIG["vfoc"]), micro_tests(3000)))
-    b.append(("vfoc_3000_extra", dict(mode=5, ma=3000, vfoc=ORIG["vfoc"]),
+    b.append(("vfoc_3000_micro", Cfg(mode=5, ma=3000, vfoc=ORIG["vfoc"]), micro_tests()))
+    b.append(("vfoc_3000_extra", Cfg(mode=5, ma=3000, vfoc=ORIG["vfoc"]),
               [("coast_current0", lambda s: T.coast_current(s, 3000)), ("frame_offset", lambda s: T.frame_offset(s)),
                ("microstep_units", lambda s: T2.microstep_units(s)), ("coast_probe", lambda s: T2.coast_probe(s))]))
     slow_m = [(f"slow_ms{m}_10rpm", _slow_at(m)) for m in (16, 64, 128)]
-    b.append(("open_1500_micro", dict(mode=3, ma=1500), [("microstep_units", lambda s: T2.microstep_units(s))] + slow_m))
-    b.append(("vfoc_3000_micro", dict(mode=5, ma=3000, vfoc=ORIG["vfoc"]), slow_m))
+    b.append(("open_1500_micro", Cfg(mode=3, ma=1500), [("microstep_units", lambda s: T2.microstep_units(s))] + slow_m))
+    b.append(("vfoc_3000_micro", Cfg(mode=5, ma=3000, vfoc=ORIG["vfoc"]), slow_m))
     lows = [10, 20, 40, 70, 100, 150, 200, 300, 500]
-    b.append(("vfoc_mincurrent", dict(mode=5, ma=3000, vfoc=ORIG["vfoc"]),
+    b.append(("vfoc_mincurrent", Cfg(mode=5, ma=3000, vfoc=ORIG["vfoc"]),
               [("min_current", lambda s: T2.min_current(s, lows, [100, 1000, 2000, 3000], 3000))]))
-    b.append(("open_mincurrent", dict(mode=3, ma=1500),
+    b.append(("open_mincurrent", Cfg(mode=3, ma=1500),
               [("min_current", lambda s: T2.min_current(s, lows, [60, 200, 400], 1500))]))
     for ma in (1000, 2000):
         t = lite(1500, CLOSE_SPEEDS, [(1000, 0), (1500, 0), (1000, 250), (1000, 240)])
         t += [("commands_ms16", lambda s: T.commands(s, 16)), ("interrupt", lambda s: T.interrupt(s))]
-        b.append((f"close_{ma}", dict(mode=4, ma=ma), t))
+        b.append((f"close_{ma}", Cfg(mode=4, ma=ma), t))
     for ma in (800, 1500, 2000):
         t = lite(400, OPEN_SPEEDS, [(400, 0), (400, 250), (400, 240), (600, 240)])
         t += [("steps_acc240", lambda s: T.steps(s, 400, 240, STEP_LITE)),
               ("commands_ms16", lambda s: T.commands(s, 16)),
               ("interrupt", lambda s: T.interrupt(s))]
         if ma == 1500:
-            t += micro_tests(400)
-        b.append((f"open_{ma}", dict(mode=3, ma=ma), t))
+            t += micro_tests()
+        b.append((f"open_{ma}", Cfg(mode=3, ma=ma), t))
     return b
 
 
-def configure(s: Servo, cfg: dict):
+def configure(s: Servo, cfg: Cfg):
     s.safe_stop()
     s.set_mode(cfg["mode"])
     s.set_current(cfg["ma"])
@@ -121,7 +146,7 @@ def configure(s: Servo, cfg: dict):
 
 def restore(s: Servo, log):
     s.safe_stop()
-    configure(s, dict(mode=ORIG["mode"], ma=ORIG["ma"], micro=ORIG["micro"]))
+    configure(s, Cfg(mode=ORIG["mode"], ma=ORIG["ma"], micro=ORIG["micro"]))
     raw = s.raw35()
     if raw is not None:
         d = (ORIG_RAW35 - raw + 8192) % 16384 - 8192
@@ -131,7 +156,7 @@ def restore(s: Servo, log):
     log(f"restored; raw35 before={raw} now={s.raw35()} pos={s.pos()} bus={s.br.status()}")
 
 
-def save(path: Path, cap, meta: dict, cfg: dict, t0: float):
+def save(path: Path, cap: Capture, meta: dict, cfg: Cfg, t0: float):
     doc = {"meta": meta, "cfg": cfg, "t_wall": [t0, time.time()], "frames": cap.frames,
            "sends": cap.sends, "timeouts": cap.timeouts, "errors": cap.errors}
     with gzip.open(path, "wt") as f:

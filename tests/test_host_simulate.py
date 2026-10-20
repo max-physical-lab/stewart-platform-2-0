@@ -2,6 +2,7 @@
 simulated machine, sampled for playback; a wrong question is the page's (400)."""
 
 import asyncio
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -56,6 +57,6 @@ def test_the_runs_go_stale_with_the_build_products(monkeypatch):
     monkeypatch.setattr(space.scene, "stamp", lambda: ("a",))
     first = sim.run("hold")
     assert sim.run("hold") is first and made == ["hold"]
-    sim._live = object()  # a session of the old assets
+    sim._live = cast("Any", object())  # a session of the old assets
     monkeypatch.setattr(space.scene, "stamp", lambda: ("b",))  # npm run build meanwhile
     assert sim.run("hold") is not first and made == ["hold", "hold"] and sim._live is None

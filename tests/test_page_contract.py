@@ -61,7 +61,9 @@ def test_the_pages_word_defaults_are_the_hosts():
     from host.world import FLICK, PUSH_S
 
     src = (ROOT / "web/control/hostwords.js").read_text()
-    default = {k: float(v) for k, v in re.findall(r"(\w+):\s*([\d.]+)", re.search(r"words = \{([^}]*)\}", src).group(1))}
+    words = re.search(r"words = \{([^}]*)\}", src)
+    assert words is not None
+    default = {k: float(v) for k, v in re.findall(r"(\w+):\s*([\d.]+)", words.group(1))}
     assert default["f5Hz"] == round(1 / firmware.TICK)  # hello's f5Hz: the F5 timer (host/fwsend.py TICK)
     assert math.isclose(default["clearWait"], firmware.CLEAR_WAIT, rel_tol=1e-9)  # 0x3D to enabled again
     assert default["flick"] == FLICK and default["pushS"] == PUSH_S  # host/world.py

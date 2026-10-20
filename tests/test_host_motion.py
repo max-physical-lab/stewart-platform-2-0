@@ -99,6 +99,7 @@ def test_the_shortest_move_makes_a_drive_limit_just_bind(dyn):
     u = _usage(dyn, p)
     worst = max(u.values())
     assert 0.95 < worst < 1.01, u
+    assert p.binding is not None
     assert p.binding["kind"] == ("speed" if u["speed"] >= u["torque"] else "torque")
     assert plan_move(dyn, RATE, FROM, TO, 0.5).T == pytest.approx(2 * p.T, rel=1e-12)
     assert p(p.T) == pytest.approx(TO, abs=1e-12)
@@ -215,7 +216,9 @@ def test_the_catch_up_is_the_drives_own(dyn):
 
 def test_taken_over_at_twice_the_ceiling_the_filter_brakes_inside_its_room(rig_json):
     b = StreamBudget(Dynamics(rig_json), RATE)
-    vz = 2 * b.W / np.abs(b.at([0, 0, 5, 0, 0, 0]).J[:, 2]).max()
+    local = b.at([0, 0, 5, 0, 0, 0])
+    assert local is not None
+    vz = 2 * b.W / np.abs(local.J[:, 2]).max()
     r = _stream_run(rig_json, np.array([0, 0, 40, 0, 0, 0.0]), 3.0,
                     ([0, 0, 5, 0, 0, 0], [0, 0, vz, 0, 0, 0]), w_from=0.3)
     assert r["worst_a"] <= 1 + 1e-6 and r["worst_w"] <= 1 + 1e-9, r

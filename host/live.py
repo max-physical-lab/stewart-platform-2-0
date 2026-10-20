@@ -42,6 +42,7 @@ from .plan import plan_path
 from . import automodes, certify, clock, commands, progress, report, returner
 from .gate import Gate, admit
 from .inbox import Inbox, refusal
+from .livestate import Built
 from .runner import Runner
 from .rate import RATE  # Hz, the host's ticks (host/rate.py)
 from .safety import Safety
@@ -53,7 +54,7 @@ KF = KFSpec()  # its filter's
 LANDING = 1.5  # s an unpowered machine is left to fall onto its stops before it boots
 
 
-class Live:
+class Live(Built):
     rate, spec, max_k = RATE, SPEC, MAX_K
     kf = KF  # the Balance filter's
 
@@ -67,12 +68,10 @@ class Live:
         self.cost = None  # this computer's wall s per simulated s of advancing (host/clock.py chunk), kept
         self.gate = Gate()  # shut while no page watches (host/server.py) or the user paused: the thread parks
         self.still: dict | None = None  # the frame the session parked on, paused (host/clock.py): a page joining sees it
-        self.keep = None  # where it is kept across a server restart (host/snapshot.py; the server's), or not
+        self.keep = None
         self.fatal = False  # died (host/clock.py): nothing of it is kept
         self.taken = 0  # commands taken while paused
         self.rng = np.random.default_rng(seed)
-        self.motion: Motion | None = None
-        self.safety: Safety | None = None  # the motion space (twin/space.py, in this process): built once
         self.built = None  # the build products (space/scene.py stamp) the kept models below are of
         self.landed = {}  # per ball: the state an unpowered machine falls to
         self.throws = 0  # throws and drops let go so far: the next one's id
@@ -176,13 +175,14 @@ class Live:
         progress.step("ball delay fit")
         tau = lag(ball)  # fitted once per ball and build on this machine (~5 s CPU; balance/scenarios.py)
         progress.step("motion space")
-        safety = self.safety
+        cap = SPEC.tilt_max if p.tilt_cap is None else p.tilt_cap  # (None: a ball of the caller's own, not Live's)
+        safety: Safety | None = getattr(self, "safety", None)  # the motion space (twin/space.py, in this process): built once
         if safety is None or safety.srv.signature != p.signature:  # npm run space since: anew
             safety = Safety(p.signature, background=self.certifier.background)  # refuses a plant built for another space
         # spec: the balancer's tilt under the cap certified at home; entering, held: a stream's way into the space
         # and its waiting target; throw: this plant's last throw or drop (host/pitch.py describe); rt_max: not yet
         return dict(ball=ball, plant=p, host=host, sensor=sensor, runner=runner, motion=motion, lag=tau, safety=safety,
-                    built=built, landed=landed, cal=cal, spec=replace(SPEC, tilt_max=min(SPEC.tilt_max, p.tilt_cap)),
+                    built=built, landed=landed, cal=cal, spec=replace(SPEC, tilt_max=min(SPEC.tilt_max, cap)),
                     mode="idle", target_by=None, resynced=0, entering=None, held=None, throw=None,
                     rt=self.k, rt_sim=0.0, rt_wall=0.0, rt_max=None, rt_adv=0.0, rt_over=0.0, rt_emit=0.0, rt_chunks=0)
 
@@ -190,7 +190,7 @@ class Live:
         """The machine `new` (_machine) the session's, idle: a way out pending is moot; the
         Safety of a motion space it replaced is returned, open (closed once nothing goes back to it)."""
         self.certifier.cancel("the machine was rebuilt")  # a restart (host/clock.py), a new ball
-        old = self.safety
+        old: Safety | None = getattr(self, "safety", None)
         self.__dict__.update(new)
         self.motion.plan = None
         self.motion.filter.reset(np.zeros(6))

@@ -120,6 +120,7 @@ def test_the_first_event_has_its_baseline_window(rig_json):
         s.runner.advance(s.plant.t + 0.02)
         s._power()
         s._frame()
+    assert s.disturber is not None
     assert len(s.disturber.events) == 0 and len(s.disturber.recent) > 5
 
 
@@ -148,6 +149,7 @@ def test_every_kind_runs_and_a_seed_reproduces(rig_json):
         f = s._frame()
         f.pop("w")
         runs.append(json.dumps(f, sort_keys=True, default=str))
+        assert s.disturber is not None
         assert len(s.disturber.events) == len(KINDS) and len(f["sim"]["disturb"]["events"]) == disturb.KEEP
         assert next(e for e in f["sim"]["disturb"]["events"] if e["kind"] == "wind")["seed"] >= 0
     assert runs[0] == runs[1]
@@ -160,6 +162,7 @@ def test_responses_are_sampled_on_the_simulated_clock(rig_json):
         s = Live(rig_json, lambda m: None, powered=True, seed=5)
         s.runner.advance(0.3)
         s._apply({"type": "sim", "action": "disturb", "kind": "tap", "size": 0.1})
+        assert s.disturber is not None
         while not s.disturber.events[-1]["response"].done:
             s.runner.advance(s.plant.t + frames)
             s._frame()
@@ -264,6 +267,7 @@ def test_the_sampler_reads_the_plant_without_touching_it(live):
     assert not p.synced and np.array_equal(p.d.xmat, xmat) and np.array_equal(p.d.xpos, xpos)
     assert np.array_equal(pose, p.pose())  # the plant's own read (balance/reads.py: a scratch copy, the same numbers)
     if p.placed:
+        assert ball is not None
         assert np.array_equal(ball, p.ball_state()["pos"][:2])
 
 

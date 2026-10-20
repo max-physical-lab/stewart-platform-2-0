@@ -9,13 +9,12 @@ import numpy as np
 import pytest
 
 from host.commands import run
-from host.live import Live
-from tests.session import drive
+from tests.session import Logged, drive
 
 
 @pytest.fixture(scope="module")
 def live(rig_json):
-    s = Live(rig_json, (out := []).append, powered=True, seed=0)
+    s = Logged(rig_json, (out := []).append, powered=True, seed=0)
     s.out = out
     return s
 

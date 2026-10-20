@@ -72,7 +72,7 @@ def test_the_screen_hands_the_meshes_what_the_chain_did():
                 R[s, p] = R0[p] @ (_rot(rng.normal(0, 1e-3, 3)) if s else np.eye(3))
                 t[s, p] = t0[p] + (rng.normal(0, 0.05, 3) if s else 0)
         rr, pad = rng.uniform(0, 0.3, P), rng.uniform(0, 3, P)
-        seen = [np.full(n, np.nan), np.full((n, 3), np.nan), np.zeros((n, 3, 3)), np.zeros((n, 3))]
+        seen = (np.full(n, np.nan), np.full((n, 3), np.nan), np.zeros((n, 3, 3)), np.zeros((n, 3)))
         for q in np.flatnonzero(rng.random(n) < 0.5):
             v = rng.normal(size=3)
             seen[1][q] = v / np.linalg.norm(v)
@@ -114,7 +114,7 @@ def test_the_screen_clears_on_the_pads_sum_as_the_chain_did():
             continue
         tried += 1
         base, far, rr = np.array([1.5]), np.array([1.5 + (pad[0] + pad[1])]), np.zeros(2)
-        seen = [np.full(1, np.nan), np.full((1, 3), np.nan), np.zeros((1, 3, 3)), np.zeros((1, 3))]
+        seen = (np.full(1, np.nan), np.full((1, 3), np.nan), np.zeros((1, 3, 3)), np.zeros((1, 3)))
         want = _chain(order, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, *[a.copy() for a in seen])
         more = np.empty(1)
         at = nbscreen.screen(order, 0, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, GILBERT, *seen, more, w)
@@ -136,7 +136,8 @@ def test_the_trees_early_walk_decides_as_the_full_one():
         e, R, t = rng.uniform(0.2, 2), [], []
         for wv in nbfall.W:
             S = _rot(e / 150 * wv[3:])
-            R.append(S), t.append(e * wv[:3])
+            R.append(S)
+            t.append(e * wv[:3])
         R, t, nk = np.ascontiguousarray(R), np.ascontiguousarray(t), len(T[1]) - T[7][1]
         for base in (0.0, 1.5, 4.0, 8.0):
             for rr in (0.0, 0.2):

@@ -18,7 +18,7 @@ from pathlib import Path
 
 from . import tests as T
 from .bridge import Bridge
-from .campaign import ORIG, TRACK_LITE, configure, restore, save
+from .campaign import ORIG, TRACK_LITE, Block, Cfg, Test, configure, restore, save
 from .servo import MODE_MAX_RPM, Servo
 
 STEP_RPM = 500  # τ(ω)：在基準轉速上再加 500 RPM 的 acc=0 階躍（超越 ~50% → 峰值 ≤ 1750 RPM，n≤2 時杯壁 ~25 N）
@@ -27,7 +27,7 @@ RPM_CAP = 500  # acc=0 起步速度超越 ~50% → 峰值 ~750 RPM（每枚硬�
 ACCEL = [(RPM_CAP, 0)] * 6  # 正負交替；起步 α 與指令轉速無關（n=0 實測 500/1000 RPM 相同）
 
 
-def speed_torque(s: Servo, bases=TW_BASES, step=STEP_RPM, reps: int = 2, hold: float = 0.5):
+def speed_torque(s: Servo, bases: tuple[int, ...] = TW_BASES, step=STEP_RPM, reps: int = 2, hold: float = 0.5):
     """τ(ω)：以 acc=240 緩升到基準轉速 → 穩定 → acc=0 上階躍 +step（測加速轉矩）→ 穩定 → acc=0 下階躍回基準
     （測減速轉矩）。斜坡斜率 × J_total = 該轉速區間的可用轉矩（反電動勢使高速轉矩下降）。正反轉交替。"""
     with T.Rec(s) as r:
@@ -47,16 +47,16 @@ def speed_torque(s: Servo, bases=TW_BASES, step=STEP_RPM, reps: int = 2, hold: f
     return r.cap, {"bases": list(bases), "step": step, "reps": reps, "hold": hold}
 
 
-def blocks():
-    out = [("tw_3000", dict(mode=5, ma=3000, vfoc=ORIG["vfoc"]), [("speed_torque", speed_torque)]),
-           ("tw_2000", dict(mode=5, ma=2000, vfoc=ORIG["vfoc"]), [("speed_torque", speed_torque)])]
+def blocks() -> list[Block]:
+    out: list[Block] = [("tw_3000", Cfg(mode=5, ma=3000, vfoc=ORIG["vfoc"]), [("speed_torque", speed_torque)]),
+           ("tw_2000", Cfg(mode=5, ma=2000, vfoc=ORIG["vfoc"]), [("speed_torque", speed_torque)])]
     for ma in (3000, 2000, 1000):
-        tests = [("accel", lambda s: T.accel(s, ACCEL, hold=0.25))]
+        tests: list[tuple[str, Test]] = [("accel", lambda s: T.accel(s, ACCEL, hold=0.25))]
         if ma == 3000:
             tests = [("static", lambda s: T.static(s, 1.5))] + tests + [
                 ("steps", lambda s: T.steps(s, RPM_CAP, 0, (2, 10, 45, 180), 2)),
                 ("track", lambda s: T.track(s, TRACK_LITE, rpm=RPM_CAP))]
-        out.append((f"vfoc_{ma}_r{RPM_CAP}", dict(mode=5, ma=ma, vfoc=ORIG["vfoc"]), tests))
+        out.append((f"vfoc_{ma}_r{RPM_CAP}", Cfg(mode=5, ma=ma, vfoc=ORIG["vfoc"]), tests))
     return out
 
 

@@ -8,6 +8,7 @@ sockets, so they reconnect to a new session (host/server.py). Audit A27."""
 import asyncio
 import json
 import time
+from typing import Any, cast
 
 from aiohttp import WSCloseCode
 
@@ -47,7 +48,8 @@ def test_a_fault_once_and_another_after_retry_restart_it_in_its_mode(rig_json, m
     live = Live(rig_json, (out := []).append, powered=True, seed=0)
     live._apply({"type": "mode", "mode": "move"})
     live.k = live.max_k
-    commands, advance, due, offsets = host.certify.commands, Runner.advance, [None], [RETRY + 0.2]
+    commands, advance, offsets = host.certify.commands, Runner.advance, [RETRY + 0.2]
+    due: list[float | None] = [None]
 
     def pass_fails_once(lv):  # the commands' pass itself, not one command (that is its page's)
         monkeypatch.setattr(host.certify, "commands", commands)
@@ -101,7 +103,7 @@ def test_a_fatal_error_closes_every_page_and_a_backed_up_one_skips_frames_only()
     async def go():
         s = Session()
         ok, slow = Page(0), Page(10**6)
-        s.pages = {ok: (1, Transport(0)), slow: (2, Transport(10**6))}
+        s.pages = cast("dict[Any, Any]", {ok: (1, Transport(0)), slow: (2, Transport(10**6))})  # fakes
         s._broadcast(json.dumps(f := {"type": "frame", "sim": {}}), f)
         s._broadcast(json.dumps(e := {"type": "error", "message": "x", "fatal": True}), e)
         await asyncio.sleep(0.05)

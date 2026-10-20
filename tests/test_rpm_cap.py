@@ -2,6 +2,8 @@
 K8's smooth ceiling at the bench's supply scaled to the machine's, within the
 F5 speed field; the firmware refuses a field out of the frame's range."""
 
+from typing import Any
+
 import numpy as np
 import pytest
 
@@ -36,7 +38,8 @@ def test_the_cap_is_the_hosts_parameter(rig_json):
 def test_the_firmware_refuses_an_f5_field_out_of_range():
     p = Plant(None)
     SimMachine(p, speed=F5_RPM_MAX)
-    for bad in ({"speed": F5_RPM_MAX + 1}, {"speed": 0}, {"acc": 256}):
+    bads: tuple[dict[str, Any], ...] = ({"speed": F5_RPM_MAX + 1}, {"speed": 0}, {"acc": 256})
+    for bad in bads:
         with pytest.raises(ValueError, match="out of the frame's range"):
             SimMachine(p, **bad)
     assert np.isfinite(RPM_MAX)

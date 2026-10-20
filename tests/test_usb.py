@@ -56,22 +56,28 @@ def test_the_runner_over_the_link_delays_both_ways_and_without_it_is_as_before()
         run, got, made, ages = Runner(Host(p.rig, 800.0), m, link=link), [], {}, []
         tick, send = run.host.tick, m.send
 
-        def ticked(t, st, tick=tick, made=made, ages=ages, run=run):  # each frame the host makes, by when it made it; how old its reads were
-            q = tick(t, st).copy()
+        def ticked(t, status, tick=tick, made=made, ages=ages, run=run):  # each frame the host makes, by when it made it; how old its reads were
+            q = tick(t, status).copy()
             made[id(q)] = (t, q)
+            assert run.host.enc is not None
             ages.append(t - run.host.enc.t)
             return q
         run.host.tick = ticked
-        m.send = lambda q, tag=None, got=got, p=p, made=made, send=send: (got.append(p.t - made[id(q)][0]), send(q, tag))
+
+        def sent(q, t=None, got=got, p=p, made=made, send=send):
+            got.append(p.t - made[id(q)][0])
+            send(q, t)
+        m.send = sent
         run.advance(1.0)
         lag = np.array(got)
+        assert run.host.enc is not None
         out[linked] = lag, run.host.enc.t, np.array(ages)
     assert np.all(out[False][0] == 0)  # without a link: the host's frame on its own step
     lag = out[True][0]
     assert lag.min() >= LATENCY[0] - 1e-9 and np.percentile(lag, 50) < LATENCY[0] + LATENCY[1]
     assert len(lag) == pytest.approx(800, abs=5)  # every tick, whatever its jitter
     assert out[True][1].max() < out[False][1].max()  # the reads the host has are older: they came over USB
-    assert link.up.sent == pytest.approx(800, abs=2)  # the G474 reports every timer tick
+    assert link is not None and link.up.sent == pytest.approx(800, abs=2)  # the G474 reports every timer tick
     # how old the host's reads are, every tick (the machine starts on: all known): a 0x31 gap (10 ms slots, 4 of 6 a 0x31,
     # a queue-jumping read one more: ≤ 30 ms), then the G474's report (≤ 1 tick) and the pipe
     age, base = (a[np.all(np.isfinite(a), axis=1)] for a in (out[True][2], out[False][2]))

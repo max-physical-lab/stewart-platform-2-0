@@ -29,24 +29,26 @@ def read(path: Path) -> tuple[float, list[dict]]:
     page = PdfReader(path).pages[0]
     w, h = float(page.mediabox.width) * MM_PER_PT, float(page.mediabox.height) * MM_PER_PT
     assert w == pytest.approx(h)
-    ops = page.get_contents().get_data().decode("latin1")
+    contents = page.get_contents()
+    assert contents is not None
+    ops = contents.get_data().decode("latin1")
     assert " cm" not in ops.replace("1 0 0 1 0 0 cm", "")  # coordinates are page coordinates
-    out, nums, path, closed = [], [], [], False
+    out, nums, segs, closed = [], [], [], False
     for tok in ops.split():
         if tok in ("m", "c"):
             v = np.array(nums[-2 if tok == "m" else -6:]).reshape(-1, 2) * MM_PER_PT
-            path.append(v if tok == "m" else np.vstack([path[-1][-1:], v]))
+            segs.append(v if tok == "m" else np.vstack([segs[-1][-1:], v]))
             nums = []
         elif tok == "S":
-            on = np.array([seg[-1] for seg in path])
+            on = np.array([seg[-1] for seg in segs])
             c = on.mean(0) if not np.allclose(on[0], on[-1]) else on[1:].mean(0)
             r = np.linalg.norm(on - c, axis=1).mean()
             t = np.linspace(0, 1, 64)[:, None]
             curve = np.vstack([(1 - t) ** 3 * p[0] + 3 * (1 - t) ** 2 * t * p[1] + 3 * (1 - t) * t ** 2 * p[2] + t ** 3 * p[3]
-                               for p in path[1:]])
+                               for p in segs[1:]])
             out.append({"c": c - w / 2, "r": r, "err": np.abs(np.linalg.norm(curve - c, axis=1) - r).max(),
                         "closed": closed})
-            path, nums, closed = [], [], False
+            segs, nums, closed = [], [], False
         elif tok == "h":
             closed = True
         else:
@@ -90,11 +92,12 @@ def test_split_cylinder_faces_are_one_circle():
     """Closed faces split in two (seams, other CAD exports): same profile."""
     from build123d import Solid
     from OCP.ShapeUpgrade import ShapeUpgrade_ShapeDivideClosed
+    from OCP.TopoDS import TopoDS
 
     div = ShapeUpgrade_ShapeDivideClosed(plate(HOLES).wrapped)
     div.SetNbSplitPoints(1)
     div.Perform()
-    split = Solid(div.Result())
+    split = Solid(TopoDS.Solid(div.Result()))
     assert len(split.faces()) > len(plate(HOLES).faces())
     assert profile(split) == profile(plate(HOLES))
 

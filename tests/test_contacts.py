@@ -154,7 +154,9 @@ def test_the_gimbal_turns_on_its_own_joints(model, rig_json, catalog_json, glb_v
                 assert held, (role, i)
                 for pid in held:
                     world = (glb_vertices[pid] @ x[k][0].T + x[k][1]) * MM
-                    px = pieces(covering(names[pid]), geoms)  # one per half: px_rod_yoke_a<i>.<k>, …
+                    stem = covering(names[pid])
+                    assert stem is not None
+                    px = pieces(stem, geoms)  # one per half: px_rod_yoke_a<i>.<k>, …
                     assert px and np.min([outside(model, g, (world - tb) @ Rb) for g in px], axis=0).max() \
                         <= TOL_MM * MM, (i, names[pid])
 

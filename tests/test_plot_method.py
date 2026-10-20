@@ -4,6 +4,7 @@ and older runs' nulls, the points the bound trace skips, and the empty case."""
 import math
 import warnings
 
+import numpy as np
 import pytest
 
 from design.method.jsonout import stringify
@@ -49,7 +50,7 @@ def test_bound_trace_skips_and_draws(tmp_path, capsys):
     ax = bound_trace(log, {"Qmax": 1.0}, SPEC, tmp_path / "b.png", None)
     assert (tmp_path / "b.png").exists()
     assert "2 point(s) went to boundary tracking" in capsys.readouterr().out
-    ys = [list(ln.get_ydata()) for ln in ax.lines]
+    ys = [np.asarray(ln.get_ydata(), float).tolist() for ln in ax.lines]
     assert [1.05 / 0.98] in ys, "f: at B (older null Bnext: -inf)"
     assert [1.0 / 0.98] not in ys, "c (no proof) and d (tracked): not drawn"
 
@@ -59,7 +60,7 @@ def test_bound_trace_points_with_no_rays(tmp_path):
     with warnings.catch_warnings():
         warnings.simplefilter("error")  # a log axis ending at 0 rays warns
         ax = bound_trace(log, {"Qmax": 1.0}, SPEC, tmp_path / "b.png", None)
-    assert all(x == 0.7 for ln in ax.lines[:4] for x in ln.get_xdata()), "0 rays: drawn at 0.7 on the log axis"
+    assert all(x == 0.7 for ln in ax.lines[:4] for x in np.asarray(ln.get_xdata()).tolist()), "0 rays: drawn at 0.7 on the log axis"
     assert ax.get_xlim()[1] > 1
 
 

@@ -23,6 +23,7 @@ def test_a_run_is_the_agent_pages_run(rig_json, motion_space_json):
     # machine: the plant's state after the same steps is identical, bit for bit
     s = Simulator()
     s.run("hold")
+    assert s._live is not None
     live = s._live.plant
     run = Run(rig_json, "hold", np.random.default_rng(zlib.crc32(b"hold")),
               np.random.default_rng(0).uniform(0, 2 * np.pi, 6))
@@ -83,7 +84,7 @@ def test_a_rate_the_delivery_was_not_measured_at_is_refused_before_any_run():
     from balance.loop import Trial  # noqa: PLC0415
 
     with pytest.raises(ValueError, match="800 Hz only"):
-        Trial(None, None, rate=400.0)
+        Trial(None, None, rate=400.0)  # pyright: ignore[reportArgumentType]  # refused on the rate before it reads them
 
 
 def test_the_file_is_what_plots_read(rig_json, motion_space_json):

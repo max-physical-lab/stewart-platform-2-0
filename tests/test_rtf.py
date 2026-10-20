@@ -18,9 +18,14 @@ def env(tmp: Path, **kw) -> dict:
                 "SP2_RTF_POLL": "0.1"} | kw
 
 
-def rtf(tmp: Path, cmd: str, *flags: str, **kw) -> subprocess.Popen:
+def rtf(tmp: Path, cmd: str, *flags: str, **kw) -> subprocess.Popen[str]:
     return subprocess.Popen(["sh", str(RTF), *flags, "sh", "-c", cmd], env=env(tmp, **kw),
                             stderr=subprocess.PIPE, text=True)
+
+
+def stderr(p: subprocess.Popen[str]) -> str:
+    assert p.stderr is not None
+    return p.stderr.read()
 
 
 def until(p: Path, timeout: float = 10) -> None:
@@ -40,7 +45,7 @@ def test_exclusive_second_job_waits_and_names_the_holder(tmp_path):
     go.touch()
     assert first.wait(10) == 0 and second.wait(10) == 0
     assert (tmp_path / "b").exists()
-    err = second.stderr.read()
+    err = stderr(second)
     assert "waiting for the RTF lock, held by:" in err and "touch" in err or "while" in err
 
 
@@ -49,7 +54,7 @@ def test_job_environment_and_status(tmp_path):
     assert p.wait(10) == 3
     local, workers, load, twin = (tmp_path / "e").read_text().split()
     assert (local, workers, load) == ("1", "1", "0.1") and twin in ("paused", "busy", "down")
-    err = p.stderr.read()
+    err = stderr(p)
     assert "load before 0.1" in err and "after load" in err
 
 
@@ -57,7 +62,7 @@ def test_busy_machine_warns_after_the_quiet_wait_and_still_runs(tmp_path):
     p = rtf(tmp_path, f"touch {tmp_path}/ran", "--quiet-min", "0.02", SP2_RTF_LOAD="9")
     assert p.wait(15) == 0
     assert (tmp_path / "ran").exists()
-    assert "WARNING machine not quiet" in p.stderr.read()
+    assert "WARNING machine not quiet" in stderr(p)
 
 
 def test_lane_hints_at_rtf_for_a_timing_command(tmp_path):

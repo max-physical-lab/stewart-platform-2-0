@@ -18,6 +18,7 @@ def _bits(a, b) -> bool:
 def test_j0_what_if_applies_the_new_j0_on_both_paths(scale):
     j0 = scale * load()[1]["j0"]
     ref, fast = RecordedPlant(None, fast=False, j0=j0), RecordedPlant(None, j0=j0)
+    assert fast._stepper is not None
     assert ref.j0 == fast.j0 == j0 and fast._stepper.G[1] == j0  # stepper.J0: the constant the kernel's ctrl reads
     rng = np.random.default_rng(3)
     for k in range(40):

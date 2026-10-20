@@ -88,7 +88,7 @@ def pi(p: dict, n: int | None):
 
 def main() -> None:
     p0 = json.loads((ROOT / "web" / "assets" / "servo.json").read_text())["params"]
-    data = {None: [s for s in SF.load_segs(SF.FIT) if s["cmd"][2] == np.inf]}
+    data: dict[int | None, list[dict]] = {None: [s for s in SF.load_segs(SF.FIT) if s["cmd"][2] == np.inf]}
     data.update({n: segs(n) for n in (0, 2, 4)})
     lbl = {None: "空載轉子", 0: "n=0", 2: "n=2", 4: "n=4"}
 
@@ -108,7 +108,7 @@ def main() -> None:
     per = {lbl[n]: rms(rel_err(pi(p, n), ss)) for n, ss in data.items()}
     for k, v in per.items():
         print(f"   {k:6s} RMS {v:.3f}")
-    OUT.write_text(json.dumps({"model": __doc__.split("\n\n")[1], "params": p, "p_acc_W": P_ACC,
+    OUT.write_text(json.dumps({"model": (__doc__ or "").split("\n\n")[1], "params": p, "p_acc_W": P_ACC,
                                "p_brk_W": P_BRK, "rms_rel": per, "j_b_load_report": J_B}, indent=1))
     print(f"→ {OUT.relative_to(ROOT)}")
 

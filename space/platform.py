@@ -18,6 +18,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
+from numpy.typing import NDArray
 
 from . import ikpose, ikwalk, nbgeom
 from .kin import MAX_DEPTH, MAX_JOINT_STEP, ZERO, Legs, compose, mv, pose_T, wrap
@@ -229,7 +230,7 @@ class Placement:
         t = np.concatenate([r.bodies[1][:, :5], r.mounts[1][:, None]], 1)
         return self.state(r.plate, (R, t), r.q)
 
-    def ball_states(self, ball: Ball) -> tuple:
+    def ball_states(self, ball: Ball) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         """pose_state at every state of a solved Ball, batched -> (R B×slots×3×3,
         t B×slots×3). The same sums: numpy's stacked matmul and einsum sum each
         3×3 as its 2-D one does (tests/test_space_ball.py holds them to it)."""

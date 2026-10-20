@@ -18,6 +18,7 @@ a leg leaving between them); the meshes' side is space/drift.py.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from functools import lru_cache
 from types import MappingProxyType
 
@@ -26,7 +27,8 @@ import numpy as np
 from . import ikpose, nbfall, reach
 from .kin import euler_of, pose_T, rot, wrap
 
-ERR = MappingProxyType({"e": 1.5, "rho": 150})  # tracking measured in the sim (0.9–1.5 mm at a 12° balance tilt)
+Err = Mapping[str, float]  # the operational error: {e: mm, rho: mm/rad}
+ERR: Err = MappingProxyType({"e": 1.5, "rho": 150})  # tracking measured in the sim (0.9–1.5 mm at a 12° balance tilt)
 
 
 def extremes(pose, center, err) -> np.ndarray:
@@ -119,7 +121,7 @@ def ratios(c, d, err) -> dict:
             "dq": fall(np.zeros(joint.shape), d, joint)}
 
 
-def slack(P, err: dict) -> dict:
+def slack(P, err: Err) -> dict:
     """P at a solved pose -> {dq: 6×6 rad, ratio: 6×6 each body's (crank …
     mount; ratios), rigid: the plate's, ball: the IK at the ball's states
     (space/platform.py Ball)}, or {stop} if within the error a leg can leave

@@ -182,7 +182,7 @@ def test_a_gated_plant_is_the_ungated_one(how):
     """Unpowered, released at pose zero (onto the R1 stops) or at a carried pose (onto the parts:
     the pairs touch), the gated plant is the ungated one bit for bit."""
     ref, fast = Plant("golf", powered=False, fast=False), Plant("golf", powered=False)
-    assert fast._stepper.gate is not None and ref._stepper is None
+    assert fast._stepper is not None and fast._stepper.gate is not None and ref._stepper is None
     if FALLS[how] is not None:
         at, = place([json.loads(CARRIED.read_text())["poses"][FALLS[how]]])
         for p in (ref, fast):
@@ -217,6 +217,7 @@ def test_a_gated_plant_is_the_ungated_one_through_heaves():
             p.run(p.s + 12)
     assert np.array_equal(ref.d.qpos.view(np.int64), gated.d.qpos.view(np.int64))
     assert np.array_equal(ref.d.qvel.view(np.int64), gated.d.qvel.view(np.int64))
+    assert gated._stepper is not None and gated._stepper.gate is not None
     st = gated._stepper.gate.stats
     print("stats", st, "shut share", st[2] / (st[0] * gated.m.npair))
     assert st[1] > 2 * gated.m.npair and st[2] / (st[0] * gated.m.npair) > 0.5, st  # measured while moving, mostly shut

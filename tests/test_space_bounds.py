@@ -58,7 +58,8 @@ def _box(lo, hi):
 def _merge(*meshes):
     V, F, n = [], [], 0
     for v, f in meshes:
-        V.append(v), F.append(f + n)
+        V.append(v)
+        F.append(f + n)
         n += len(v)
     return np.vstack(V), np.vstack(F)
 
@@ -88,7 +89,8 @@ def _ball_distance(e, rho, n=60):
     """The exact distance U × block at samples of the ball (translation |Δ| + ρθ ≤ e about C)."""
     a, b = _bvh(*U), _bvh(*BLOCK)
     rng, out = np.random.default_rng(0), []
-    moves = [(e * u, None, 0.0) for u in fib(n)] + [(np.zeros(3), w, e / rho) for w in fib(n)]
+    moves: list[tuple[np.ndarray, np.ndarray | None, float]] = [(e * u, None, 0.0) for u in fib(n)]
+    moves += [(np.zeros(3), w, e / rho) for w in fib(n)]
     for _ in range(n):
         lam, u = rng.uniform(), rng.normal(size=3)
         moves.append((lam * e * u / np.linalg.norm(u), rng.normal(size=3), (1 - lam) * e / rho))
@@ -125,7 +127,8 @@ def _least(e, rho, base, need=False):
     for w in nbfall.W:  # each state: e·w[:3] of translation, the turn e/ρ·w[3:] about C
         om = e / rho * w[3:]
         S = _rot(om, np.linalg.norm(om)) if om.any() else np.eye(3)
-        R.append(S), t.append(C - S @ C + e * w[:3])
+        R.append(S)
+        t.append(C - S @ C + e * w[:3])
     T = nbtree.pack([nbtree.build(*U), nbtree.build(*BLOCK)])
     if need:  # the full walk started from the early one's bound (a probe's need)
         return nbtree.need(*T[:7], T[7][1], T[7][0], np.ascontiguousarray(R), np.ascontiguousarray(t), base, 0.0,

@@ -109,6 +109,7 @@ def test_the_parts_are_in_the_world_only_where_the_ball_can_reach_them():
     p.release_ball([2000.0, 0, 3000], [0, 0, 0])  # far out
     p.run(p.s + 10)
     assert ct() == 0
+    assert p.ball is not None
     top = p.plate_frame()[1][2] * 1e3 + p.plate_top + p.ball.radius * 1e3
     p.release_ball([150.0, 0, top + 5], [0, 0, 0])  # over the rim
     p.run(p.s + 10)
@@ -140,6 +141,7 @@ def test_the_approach_is_along_the_normal_of_what_it_comes_at():
 
 def test_a_restored_contact_state_rewrites_the_parts():
     p = Plant("golf")
+    assert p.ball is not None
     top = p.plate_frame()[1][2] * 1e3 + p.plate_top + p.ball.radius * 1e3
     p.release_ball([150.0, 0, top + 5], [0, 0, 0])  # over the rim: the parts in
     p.run(p.s + 10)
@@ -155,6 +157,7 @@ def test_a_bounce_off_the_table_between_looks_is_seen():
     p = Plant("golf")
     p.release_ball([600.0, 0, p.table * 1e3 + 300], [0, 0, -3000.0])  # beside the machine, onto the table
     p.run(p.s + 2000)  # 0.2 s: down and up again
+    assert p.ball is not None
     assert p.ball_state()["world"][2] * 1e-3 > p.table + p.ball.radius + world.TABLE_M  # now in the air
     assert world.fell(p) and not p.placed
 

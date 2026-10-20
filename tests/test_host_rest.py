@@ -16,7 +16,7 @@ import numpy as np
 
 from balance.plant import ASSETS
 from host.live import Live
-from tests.session import drive
+from tests.session import drive, move_time
 
 HOME = np.array(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
 
@@ -35,7 +35,7 @@ def _fallen(s: Live) -> np.ndarray:
     """Released from yaw 15, enabled where it lies: the rest (host setpoint)."""
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": (HOME + [0, 0, 0, 0, 0, 15]).tolist(), "speed": 1}, page=3)
-    drive(s, s.motion.plan.T + 0.5)
+    drive(s, move_time(s) + 0.5)
     s._apply({"type": "power", "action": "release"})
     drive(s, 3.0)
     s._apply({"type": "power", "action": "enable"})
@@ -54,7 +54,7 @@ def test_a_fallen_rest_is_outside_and_stream_takes_the_way_into_the_space(rig_js
     s._apply({"type": "mode", "mode": "stream"}, page=3)  # the way into the space (inline here), then the stream
     assert s.entering is not None
     entry = s.entering.copy()
-    drive(s, s.motion.plan.T + 1.0)
+    drive(s, move_time(s) + 1.0)
     assert s.entering is None and s.safety.anchored
     assert np.abs(np.array(drive(s, 0.5)["sim"]["world"]) - entry).max() < 0.1
     assert "refused" not in _ranges(s, s.host.setpoint, out)
