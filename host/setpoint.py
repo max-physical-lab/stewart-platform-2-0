@@ -32,7 +32,7 @@ from __future__ import annotations
 import numpy as np
 
 from . import setpoint_kernel as kern
-from .streambudget import Local, StreamBudget
+from .streambudget import GravityLimit, Local, StreamBudget
 from .setpoint_kernel import BRAKE_MIN, MOVING, SNAP  # noqa: F401 (BRAKE_MIN, SNAP re-exported: the filter's constants)
 
 OMEGA = 25.0  # rad/s: ~0.19 s to settle on a released slider
@@ -44,8 +44,10 @@ REFRESH = 8e-3
 
 
 class StreamFilter:
-    def __init__(self, budget: StreamBudget, start=None, omega: float = OMEGA):
-        self.budget, self.omega = budget, omega
+    def __init__(self, budget: StreamBudget, start=None, omega: float = OMEGA, holds=None):
+        """holds(pose) -> bool: gravity leaves the drives room there (StreamBudget.holds on a model of its
+        own): after a refusal a new target is taken only where it holds (None: every one)."""
+        self.budget, self.omega, self.holds = budget, omega, holds
         self.x, self.v = np.zeros(6) if start is None else np.array(start, float), np.zeros(6)
         self.target = self.x.copy()
         self.last: float | None = None
@@ -53,17 +55,39 @@ class StreamFilter:
         self.since = -np.inf
         self._packed: tuple[Local | None, np.ndarray] = (None, np.zeros(kern.PACK))  # the local's pack, for the kernel
         self._scratch = np.empty(kern.SCRATCH)
+        self.good = self.x.copy()  # the last pose its budget held at (where a refused stream stops)
+        self.refused: str | None = None  # why it stopped short (a gravity limit), till taken (take_refusal)
+        self.blocked = False  # stopped short: targets where gravity does not hold are not taken
         kern.warm()
 
     def _refresh(self, t: float) -> None:
         """The budget at x, at most REFRESH s old while moving; past the edge
-        of reach (the host holds the last reachable setpoint) the last one stands."""
+        of reach (the host holds the last reachable setpoint) the last one stands.
+        Where gravity alone takes a drive's room (GravityLimit: a pose near a
+        singular one, docs/impulse-singularity.md §5.4) the stream is refused
+        there: the target goes back to the last pose a budget held at and the
+        filter brakes to it on that budget, the same edge as reach's."""
         if self.local is not None and (t - self.since < REFRESH or kern.is_still(self.x, self.v, self.target)):
             return
-        self.local = self.budget.at(self.x) or self.local
+        try:
+            local = self.budget.at(self.x)
+        except GravityLimit as e:
+            if self.local is None:
+                raise
+            self.target, self.since, self.blocked = self.good.copy(), t, True
+            self.refused = f"stopped short: {e}"
+            return
+        if local is not None and not self.blocked:  # blocked: braking on, maybe through the limit and out past it
+            self.good = self.x.copy()  # (−70 → −74.5 mm on x at 350 mm/s): back to this side, not that one
+        self.local = local or self.local
         if self.local is None:
             raise ValueError(f"stream filter: no budget at {self.x.tolist()}")
         self.since = t
+
+    def take_refusal(self) -> str | None:
+        """Why the stream last stopped short (once), else None."""
+        out, self.refused = self.refused, None
+        return out
 
     def _step(self, y: np.ndarray, dt: float) -> np.ndarray:
         """x, v one step on (the kernel), the pose."""
@@ -86,15 +110,18 @@ class StreamFilter:
         return self._step(L.y, dt)
 
     def set(self, pose) -> None:
-        """The latest command from the UI."""
-        self.target = np.array(pose, float)
+        """The latest command from the UI (stopped short of a gravity limit: taken only where gravity holds)."""
+        pose = np.array(pose, float)
+        if self.blocked and self.holds is not None and not self.holds(pose):
+            return
+        self.blocked, self.target = False, pose
 
     def reset(self, pose, vel=None) -> None:
         """Take over at a pose and velocity (pose units/s), aiming there: a
         planned move handing over at its end (at rest) or cut short by a new stream."""
         self.x = np.array(pose, float)
         self.v = np.zeros(6) if vel is None else np.array(vel, float)
-        self.target = self.x.copy()
+        self.target, self.good, self.blocked = self.x.copy(), self.x.copy(), False
         self.last, self.since = None, -np.inf
 
     def moving(self) -> bool:

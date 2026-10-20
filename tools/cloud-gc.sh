@@ -30,6 +30,9 @@ main() {
     row=$(aws ec2 describe-instances --instance-ids "$i" --query 'Reservations[0].Instances[0].[InstanceId,InstanceType,State.Name,LaunchTime,InstanceLifecycle,Tags[?Key==`sp2-role`]|[0].Value,StateTransitionReason]' --output text | tr '\t' ' ')
     set -- $row
     if [ "${3:-}" = stopped ] && [ "${6:-}" = lane ] && stopped_under_24h "$row"; then keep="$keep $i"; continue; fi
+    # a lane box that is up may be under a batch or a job: only its idle watchdog / hard cap / cloud-batch stop it
+    # (2026-10-20: a stop under a running batch killed its jobs); `cloud-up.sh --terminate --force` is the deliberate way
+    case "${3:-}" in running|pending) if [ "${6:-}" = lane ]; then echo "keeping running lane box $i (the idle watchdog stops it)"; keep="$keep $i"; continue; fi ;; esac
     say "terminate instance $row"
     ids="$ids $i"
   done

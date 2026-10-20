@@ -1,7 +1,8 @@
-"""tools/lane-remote.sh forwarding a job to the box: the job's status and exit, a dropped ssh, the copy back,
-the forward's own lifetime, and which pytest runs stay here or go to the box. Runs against lane_remote_box.py."""
+"""tools/lane-remote.sh forwarding a job to the box: status and exit, a dropped ssh, the copy back, the forward's own lifetime,
+and which pytest runs stay here or go to the box (against lane_remote_box.py)."""
 
 import os
+import signal
 import subprocess
 import time
 
@@ -26,56 +27,72 @@ def test_the_jobs_own_exit_status_comes_back(tmp_path):
     assert (code, reason) == (3, "") and b.count("run") == 1
 
 
-def test_a_dropped_ssh_asks_the_box_how_the_job_ended(tmp_path):
-    """255 is ssh's or the job's own: the box's exit file says. A job that ended with 7 ended with 7."""
+def test_a_lost_ssh_does_not_end_the_job_its_s3_copies_carry_on(tmp_path):
+    """Detached job: a dying ssh changes nothing; the follower reads the S3 log and status.json, the results come from S3."""
     b = Box(tmp_path)
-    (b.fake / "status").write_text("EXIT 7\n")
-    code, reason, _ = b.run("echo", FAKE_RUN_EXIT="255")
-    assert (code, reason) == (7, "") and b.count("run") == 1
+    b.put_back("out.txt", "from the box\n")
+    code, reason, err = b.run("echo", FAKE_RUN_EXIT="7", FAKE_POLL_FAIL="99")  # every poll over ssh fails
+    assert (code, reason) == (7, ""), err
+    assert b.count("run") == 1 and b.count("back") == 0 and (b.repo / "out.txt").read_text() == "from the box\n"
+    assert "lost the ssh to the box" in err and "job ended while the ssh was down" in err
 
 
-def test_a_job_still_running_after_a_drop_is_waited_for_not_rerun(tmp_path):
+def test_a_job_still_running_after_a_drop_is_followed_not_rerun(tmp_path):
+    """A box that cannot publish to S3: after the drop the follower keeps polling ssh until the job ends."""
     b = Box(tmp_path)
     (b.fake / "status").write_text("RUNNING\nRUNNING\nEXIT 0\n")
-    code, reason, _ = b.run("echo", FAKE_RUN_EXIT="255")
-    assert (code, reason) == (0, "") and b.count("run") == 1
+    code, reason, err = b.run("echo", FAKE_POLL_FAIL="2", FAKE_NO_PUBLISH="1", SP2_FOLLOW_POLL="0.2")
+    assert (code, reason) == (0, "") and b.count("run") == 1 and b.count("poll") >= 5, err
+    assert "the ssh to the box is back" in err
+
+
+def test_the_log_streams_to_the_caller_as_the_job_writes_it(tmp_path):
+    b = Box(tmp_path)
+    r = b.popen("echo")
+    assert "job output" in "".join(r.communicate(timeout=60)) and r.returncode == 0
 
 
 @pytest.mark.parametrize("status", ["NOTSTARTED", "UNREACHABLE"])
 def test_a_job_that_never_started_runs_here(tmp_path, status):
     b = Box(tmp_path)
     (b.fake / "status").write_text(f"{status}\n")
-    code, reason, _ = b.run("echo", FAKE_RUN_EXIT="255")
-    assert code == 0 and "ssh to the box failed" in reason
+    env = {"FAKE_SUBMIT_FAIL": "1", "SP2_SUBMIT_CHECK_N": "1", "SP2_SUBMIT_CHECK_S": "0"} | ({"FAKE_STATUS_FAIL": "1"} if status == "UNREACHABLE" else {})
+    code, reason, _ = b.run("echo", **env)
+    assert code == 0 and "could not start the job on the box" in reason and b.count("run") == 0
+
+
+def test_a_submit_whose_answer_was_lost_is_followed_when_the_job_did_start(tmp_path):
+    b = Box(tmp_path)
+    (b.fake / "status").write_text("EXIT 0\n")  # the submit's answer fails; the box says EXIT 0: it ran
+    assert b.run("echo", FAKE_SUBMIT_FAIL="1")[:2] == (0, "")
 
 
 def test_a_copy_back_is_tried_three_times(tmp_path):
     b = Box(tmp_path)
     b.put_back("out.txt", "x")
-    code, reason, err = b.run("echo", FAKE_BACK_FAIL="2")
+    code, reason, err = b.run("echo", FAKE_BACK_FAIL="2", FAKE_NO_PUBLISH="1")  # (no S3 results: the ssh tar is the way)
     assert (code, reason) == (0, "") and b.count("back") == 3 and (b.repo / "out.txt").exists(), err
+
+
+def test_results_come_from_s3_when_the_ssh_tar_would_fail(tmp_path):
+    b = Box(tmp_path)
+    b.put_back("out.txt", "x")
+    code, reason, err = b.run("echo", FAKE_BACK_FAIL="9")
+    assert (code, reason) == (0, "") and b.count("back") == 0 and (b.repo / "out.txt").read_text() == "x", err
+
+
+def test_s3_results_that_cannot_be_fetched_fall_back_to_the_ssh_tar(tmp_path):
+    b = Box(tmp_path)
+    b.put_back("out.txt", "x")
+    code, reason, err = b.run("echo", FAKE_S3_FAIL="1")
+    assert (code, reason) == (0, "") and b.count("back") == 1 and (b.repo / "out.txt").read_text() == "x", err
 
 
 def test_a_copy_back_that_always_fails_fails_the_job_but_never_reruns_it_here(tmp_path):
     b = Box(tmp_path)
-    code, reason, err = b.run("echo", FAKE_BACK_FAIL="9")
+    code, reason, err = b.run("echo", FAKE_BACK_FAIL="9", FAKE_NO_PUBLISH="1")
     assert code == 1 and reason == "" and b.count("back") == 3 and b.count("run") == 1, err
     assert "3 times" in err
-
-
-def test_copy_back_does_not_overwrite_what_changed_here_since_the_ship(tmp_path):
-    b = Box(tmp_path)
-    (b.repo / "mine.txt").write_text("mine\n")  # untracked, edited "after the ship": its mtime is ahead of it
-    os.utime(b.repo / "mine.txt", (time.time() + 100, time.time() + 100))
-    (b.repo / "old.txt").write_text("old\n")  # untouched since long before: the job's copy wins
-    os.utime(b.repo / "old.txt", (1_000_000_000, 1_000_000_000))
-    for n in ("mine.txt", "old.txt", "new.txt"):
-        b.put_back(n, "from the box\n")
-    code, _, err = b.run("echo")
-    assert code == 0, err
-    assert (b.repo / "mine.txt").read_text() == "mine\n" and "mine.txt changed here" in err
-    assert next((b.repo / "design/out/cloud").glob("work-*/mine.txt")).read_text() == "from the box\n"
-    assert (b.repo / "old.txt").read_text() == "from the box\n" and (b.repo / "new.txt").read_text() == "from the box\n"
 
 
 def test_copy_back_keeps_a_tracked_file_edited_here_during_the_job_whatever_its_mtime(tmp_path):
@@ -113,7 +130,7 @@ def test_a_box_that_is_booting_is_waited_for_not_bypassed(tmp_path, launch_age, 
     """The instance exists but sshd does not answer yet: a boot holds boot.lock, or it is under 3 min old."""
     b = Box(tmp_path, alive=False)
     env = {"FAKE_BOOT": "1", "FAKE_LAUNCH": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() - launch_age))}
-    holder = subprocess.Popen(["lockf", "-k", str(b.state / "boot.lock"), "sleep", "4"]) if lock else None
+    holder = subprocess.Popen(["lockf", "-k", str(b.state / "boot.lock"), "sleep", "300"], start_new_session=True) if lock else None  # (held till the end)
     _until(lambda: not lock or (b.state / "boot.lock").exists())  # the boot's lock is held before the caller looks
     p = b.popen("echo", **env)
     if waits:  # asked once (the probe: no answer), then again from wait_box, which said "waiting for it" first
@@ -123,7 +140,7 @@ def test_a_box_that_is_booting_is_waited_for_not_bypassed(tmp_path, launch_age, 
     (b.fake / "ready").touch()
     _, err = p.communicate(timeout=60)
     if holder:
-        holder.wait()
+        os.killpg(holder.pid, signal.SIGKILL)
     if waits:
         assert p.returncode == 0 and b.fb.read_text() == "" and "waiting for it" in err and b.count("run") == 1, err
     else:
@@ -161,7 +178,7 @@ def test_jobs_shipping_the_same_new_assets_upload_them_once(tmp_path):
     b = Box(tmp_path)
     (b.repo / "web" / "assets").mkdir(parents=True)
     (b.repo / "web" / "assets" / "m.bin").write_text("x" * 1000)
-    env = {"FAKE_ASSETS": "1", "FAKE_UPLOAD_SECS": "2"}
+    env = {"FAKE_ASSETS": "1", "FAKE_UPLOAD_SECS": "8", "SP2_SHIP_LEGACY": "1"}  # (long enough that a loaded machine starts the other two forwards inside it)
     ps = [b.popen("echo", **env) for _ in range(3)]
     errs = [p.communicate(timeout=60)[1] for p in ps]
     assert [p.returncode for p in ps] == [0, 0, 0], errs
@@ -227,11 +244,11 @@ def test_a_second_hash_differing_in_one_file_uploads_only_that_file(tmp_path, zs
         (a / f"{n}.json").write_text(n * 500)
     (b.repo / "cad" / "out" / "plate.step").write_text("step" * 100)
     objects = b.fake / "boxhome" / "assets" / "objects"
-    code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_SHIP_ZSTD=zstd)
+    code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_SHIP_ZSTD=zstd, SP2_SHIP_LEGACY="1")
     assert reason == "", err
     assert code == 0 and b.count("upload") == 1 and len(list(objects.iterdir())) == 4, err
     (a / "two.json").write_text("changed" * 100)  # a new hash: the other three files are on the box already
-    code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_SHIP_ZSTD=zstd)
+    code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_SHIP_ZSTD=zstd, SP2_SHIP_LEGACY="1")
     assert reason == "", err
     assert code == 0 and b.count("upload") == 2 and len(list(objects.iterdir())) == 5, err
     sets = [p for p in (b.fake / "boxhome" / "assets").iterdir() if len(p.name) == 16]
@@ -239,7 +256,7 @@ def test_a_second_hash_differing_in_one_file_uploads_only_that_file(tmp_path, zs
     for s in sets:
         assert sorted(str(p.relative_to(s)) for p in s.rglob("*") if p.is_file()) == [
             "cad/out/plate.step", "web/assets/one.json", "web/assets/three.json", "web/assets/two.json"]
-    code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_SHIP_ZSTD=zstd)  # unchanged: nothing goes up
+    code, reason, err = b.run("echo", FAKE_ASSETS="1", SP2_SHIP_ZSTD=zstd, SP2_SHIP_LEGACY="1")  # unchanged: nothing goes up
     assert (code, reason) == (0, "") and b.count("upload") == 2, err
 
 
@@ -248,7 +265,7 @@ def test_an_upload_that_makes_no_progress_is_killed_and_the_forward_exits_69(tmp
     fails with the reason, and lane.sh turns that into 69 rather than running the job on oscar."""
     b = Box(tmp_path)
     _big_assets(b)
-    env = {"FAKE_ASSETS": "1", "FAKE_UPLOAD_SECS": "120", "SP2_SHIP_STALL_SECS": "3"}
+    env = {"FAKE_ASSETS": "1", "FAKE_UPLOAD_SECS": "120", "SP2_SHIP_STALL_SECS": "3", "SP2_SHIP_LEGACY": "1"}
     t0 = time.monotonic()
     code, reason, err = b.run("echo", **env)
     assert time.monotonic() - t0 < 40, err
@@ -263,6 +280,6 @@ def test_an_upload_that_makes_no_progress_is_killed_and_the_forward_exits_69(tmp
 def test_a_slow_upload_is_killed_after_the_slow_window(tmp_path):
     b = Box(tmp_path)
     _big_assets(b)
-    code, reason, err = b.run("echo", FAKE_ASSETS="1", FAKE_UPLOAD_SECS="120", SP2_SHIP_STALL_SECS="1000",
+    code, reason, err = b.run("echo", FAKE_ASSETS="1", FAKE_UPLOAD_SECS="120", SP2_SHIP_STALL_SECS="1000", SP2_SHIP_LEGACY="1",
                               SP2_SHIP_SLOW_SECS="4", SP2_SHIP_MIN_BPS="10000000")
     assert "stalled (under 10.0 MB/s" in err and "shipping to the box failed" in reason, (code, reason, err)

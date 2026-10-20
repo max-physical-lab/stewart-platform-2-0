@@ -13,6 +13,7 @@ encoder reads, so a late camera frame can be read against the plate pose of
 its exposure (`belief`):
 - "command": the setpoint in force then (the platform lags it ~4 ms, and an
   encoder zero error is invisible);
+- "lagged": the setpoint in force LAG (4 ms) earlier, which is where the platform is;
 - "encoders": FK of the encoder reads of that tick, each carried to the
   exposure at its own rate and timestamp (blind to a zero error too).
 The machine reports positions only; each drive's rate is the host's,
@@ -33,7 +34,7 @@ from __future__ import annotations
 
 import math
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -41,10 +42,12 @@ from balance.estimator import HISTORY
 from balance.kin import ZERO, CrankIK, pose_rotation
 
 from .clocksync import ClockSync
+from .level import SENT, Level, ramp
 from .machine import Status
 from .rate import RATE
 
-BELIEFS = ("command", "encoders")
+BELIEFS = ("command", "encoders", "lagged")
+LAG = 0.004  # s: the platform follows its setpoint this far behind (the drives' following lag); belief "lagged" reads it that late
 
 
 @dataclass(frozen=True)
@@ -112,9 +115,15 @@ class Host:
         self.folded: list[int] | None = None  # the legs on their other branch: a pose, but not one to drive from
         self.resynced = 0
         self.sync = ClockSync()  # the G474's clock (its reads' stamps) → the host's
+        self.trim: np.ndarray | None = None  # the encoders' zero error as corrected (crank rad): reads + trim, sends − trim
+        self.level: Level | None = None  # the zero error's estimate (host/level.py; a mode builds it), kept across modes
+        self.trim_dropped = 0  # ticks whose trimmed angles closed on no pose near the setpoint (sent untrimmed)
 
     def tick(self, t: float, status: Status) -> np.ndarray:
         """One host tick at time t: the crank angles to send."""
+        self._retrim()
+        if self.trim is not None:  # the machine's angles as the host's: its zero error taken out
+            status = replace(status, q=status.q + self.trim)
         z = np.zeros_like(status.q)
         self.sync.status(t, status)
         self.enc = (self.enc or Reading(status.t, status.q, z)).update(status)  # (G474 time)
@@ -157,7 +166,28 @@ class Host:
         for h in (self.ticks, self.reads):
             while len(h) > 1 and h[1][0] < t - HISTORY:
                 h.popleft()
-        return self.q
+        if self.trim is None:
+            return self.q
+        sent = self.q - self.trim
+        try:  # the angles sent close on a pose near the setpoint (the trim is the zero error's, not a move)
+            dev = np.abs(self.ik.forward(sent, self.setpoint) - self.setpoint)
+            ok = dev[:3].max() <= SENT[0] and dev[3:].max() <= SENT[1]
+        except ValueError:
+            ok = False
+        if not ok:
+            self.trim, self.trim_dropped = None, self.trim_dropped + 1
+            return self.q
+        return sent
+
+    def _retrim(self) -> None:
+        """The trim toward the level estimate's for a mode that opts in (`trims`), else toward 0, while the mode
+        allows a change (`may_trim()`, default yes): host/level.py RAMP."""
+        lv = self.level if getattr(self.mode, "trims", False) else None
+        if self.trim is None and lv is None:
+            return
+        may = getattr(self.mode, "may_trim", None)
+        if may is None or may():
+            self.trim = ramp(self.trim, None if lv is None else lv.trim(), 1 / self.rate)
 
     def frame(self, f) -> None:
         """A camera frame reached the host (balance/sensor.py Frame); an external camera's view (balance/exttrack.py
@@ -168,16 +198,20 @@ class Host:
         elif hasattr(self.mode, "frame"):
             self.mode.frame(f, self)
 
-    def pose_at(self, t: float) -> np.ndarray:
-        """The pose the host believes the plate had at time t (mm, deg)."""
-        if self.belief_kind == "command":  # the tick at t itself is not in force yet
+    def pose_at(self, t: float, kind: str | None = None) -> np.ndarray:
+        """The pose the host believes the plate had at time t (mm, deg). `kind`: another belief than the host's own
+        ("lagged": the setpoint in force LAG s earlier, which is where the platform is)."""
+        kind = kind or self.belief_kind
+        if kind == "lagged":
+            return _last(self.ticks, t - LAG - 1e-12, ZERO)
+        if kind == "command":  # the tick at t itself is not in force yet
             return _last(self.ticks, t - 1e-12, ZERO)
         st = _last(self.reads, t + 1e-12, None)
         return self.fk(None if st is None else st.at(self.sync.local(t)))  # lost: the last pose there was
 
-    def belief(self, t: float) -> tuple[np.ndarray, np.ndarray]:
+    def belief(self, t: float, kind: str | None = None) -> tuple[np.ndarray, np.ndarray]:
         """(R, plate origin mm) at time t: pose_at as the camera needs it."""
-        pose = self.pose_at(t)
+        pose = self.pose_at(t, kind)
         return pose_rotation(*pose[3:]), self.center + pose[:3]
 
     def _solve(self, q) -> tuple[np.ndarray, str | None]:

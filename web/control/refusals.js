@@ -1,11 +1,24 @@
-// The host's refusals of this page's commands, put where the operator who sent one
-// sees them: on the card of its type (sim disturb/undisturb on the Disturb card,
-// else the card that sent it), else on the Now panel. A refused mode is followed
-// (the page takes the host's mode again). A refused stream is moot when this page
-// is no longer in Stream (another page left it: its frame says so) or a mode was
-// just refused (the first target after it): it is judged on the next frame, or
-// LATE_MS on when no frame comes (paused).
-export function makeRefusals({ now, move, script, catcher, returner, power, disturbs, modeAsked, bar, pause, mode }) {
+// The host's refusals of this page's commands, put where the operator who sent one sees them. One table, ROUTE, keyed by
+// the command's type, or by type.action for sim (the simulator's actions); each route names a place: the Target's
+// status line (stream), the top bar's chip (mode, pause, rate), the Disturb card, the Pitcher card (every other sim
+// action), or the card of the command's type. The words are the host's, without the protocol's prefix. A refused mode
+// is followed (the page takes the host's mode again). A refused stream is moot when this page is no longer in Stream
+// (another page left it: its frame says so) or a mode was just refused (the first target after it): it is judged on
+// the next frame, or LATE_MS on when no frame comes (paused).
+export const ROUTE = {
+  stream: 'target', mode: 'mode', stopScript: 'script', move: 'move', power: 'power', return: 'return', sim: 'pitch',
+  'sim.pause': 'pause', 'sim.timescale': 'rate', 'sim.disturb': 'disturb', 'sim.undisturb': 'disturb', 'sim.stream': 'disturb',
+};
+// the place a refusal of command type re (and action) goes: a ROUTE name, or null (the Now panel)
+export function route(re, action) {
+  if (re == null) return null;
+  return (action != null && ROUTE[`${re}.${action}`]) || ROUTE[re] || null;
+}
+// the host's words without the protocol prefix ("sim: …", "stopScript: …")
+const PROTO = /^(stopScript|stream|mode|move|sim|power|ranges|return|script|disturb|undisturb|pause|timescale|preview|throw|drop|place)(\.\w+)?: /;
+export const plain = (msg) => String(msg ?? '').replace(PROTO, '');
+
+export function makeRefusals({ now, pose, move, script, catcher, returner, power, disturbs, modeAsked, bar, pause, mode }) {
   const LATE_MS = 300; // no frame comes (paused): judged anyway
   let modeRefused = -Infinity; // when the host last refused a mode (its first stream target is refused after it)
   let lateStream = null, lateTimer = 0; // a stream refusal, judged by the frame after it (or LATE_MS on)
@@ -15,17 +28,23 @@ export function makeRefusals({ now, move, script, catcher, returner, power, dist
     lateStream = null;
     if (r && mode() === 'stream' && performance.now() - modeRefused >= 1000) report(r);
   };
-  function report(r) { // a refused command of this page: on its card by its type, else on the Now panel
+  const to = { // the place -> how it shows the words
+    target: (t) => pose.failed(t),
+    mode: (t) => { bar.say(t); modeAsked.clear(); }, // the pill's reason; follow the host's mode again
+    pause: (t) => { bar.say(t); pause.failed(); },
+    rate: (t) => { bar.say(t); bar.failedRate(); },
+    disturb: (t, a) => disturbs.failed(t, a),
+    move: (t) => move.failed(t),
+    script: (t, a) => script.failed(t, a),
+    pitch: (t, a) => catcher.failed(t, a), // the Pitcher card (catch/view.js: its own actions only)
+    power: (t) => power.failed(t),
+    return: (t) => returner.failed(t),
+  };
+  function report(r) {
     if (r.re === 'mode') modeRefused = performance.now();
-    const card = r.re === 'sim' && ['disturb', 'undisturb', 'stream'].includes(r.action) ? disturbs
-      : { move, script, stopScript: script, sim: catcher, power, return: returner }[r.re];
-    if (card) card.failed(r.message, r.action);
-    else now.alert(`${r.re ?? 'command'}: ${r.message}`);
-    if (r.re === 'mode') modeAsked.clear(); // follow the host's mode again
-    if (r.re === 'sim') { // by its action (the host says which; else both: they may have been)
-      if (!r.action || r.action === 'timescale') bar.failedRate();
-      if (!r.action || r.action === 'pause') pause.failed();
-    }
+    const where = route(r.re, r.action), text = plain(r.message);
+    if (where) to[where](text, r.action);
+    else now.alert(text);
   }
   return {
     // one of this page's commands, by its type; a stream's is judged on the next frame (frame)

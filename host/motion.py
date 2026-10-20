@@ -34,7 +34,13 @@ class Motion:
     def __init__(self, rig: dict, rate: float, start=ZERO):
         self.rate = rate
         self.planner = Dynamics(rig)
-        self.filter = StreamFilter(StreamBudget(Dynamics(rig), rate), start)
+        budget, check = StreamBudget(Dynamics(rig), rate), []  # check: the refused stream's own model, built when first asked
+
+        def holds(pose) -> bool:
+            if not check:
+                check.append(Dynamics(rig))
+            return budget.holds(pose, check[0])
+        self.filter = StreamFilter(budget, start, holds=holds)
         self.plan: Plan | Path | None = None
         self.t0 = 0.0  # host time the plan started
         self.t = 0.0  # host time of the last tick

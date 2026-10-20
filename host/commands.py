@@ -181,6 +181,8 @@ def walked(live) -> None:
     """What the gate certified since the last chunk: the stream's pose, ranges to the
     page that asked, errors to every page."""
     streamed(live, live.safety.poll())
+    if (why := live.motion.filter.take_refusal()) is not None:  # the stream stopped short of a gravity limit
+        live.emit({"type": "error", "message": f"stream: {why}"})
     while live.safety.replies:
         msg = live.safety.replies.pop(0)
         if msg[0] == "ranges":

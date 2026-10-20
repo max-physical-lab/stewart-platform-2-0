@@ -6,6 +6,7 @@ import pytest
 from balance.kin import CrankIK
 from balance.plant import Plant
 from host.host import Follow, Hold, Host
+from host.level import Level
 from host.machine import READ_HZ, SimMachine
 from host.runner import Runner
 from tests.test_balance_parts import POSES
@@ -53,6 +54,20 @@ def test_a_mis_leveled_home_is_tilted_and_reads_home():
     assert np.abs(host.measured()).max() < 0.03  # the encoders see home (z: the P droop, 0.01 mm)
 
 
+def test_a_trim_of_the_zero_error_levels_the_plate():
+    p = Plant(None)
+    host = Host(p.rig)
+    m = SimMachine(p)
+    m.level(1.5, -1.0)
+    host.level = Level(CrankIK(p.rig))
+    host.level.mean = np.array([1.5, -1.0])  # host/level.py's model of SimMachine.level, exact
+    run = Runner(host, m)
+    run.host.mode = type("Trims", (Hold,), {"trims": True})()  # a mode that opts in: the host ramps the trim in
+    run.advance(1.5)
+    assert np.abs(p.pose()[3:5]).max() < 0.01
+    assert np.abs(host.measured()).max() < 0.03
+
+
 def test_the_host_believes_the_setpoint_before_the_exposure(rig_json):
     host = Host(rig_json)
     m = SimMachine(Plant(None))
@@ -61,6 +76,17 @@ def test_the_host_believes_the_setpoint_before_the_exposure(rig_json):
         host.tick(k * 1e-3, m.status())
     assert host.pose_at(2.5e-3)[2] == 2  # the one in force then
     assert host.pose_at(2e-3)[2] == 1  # a tick at the exposure itself is not yet in force
+
+
+def test_the_lagged_belief_reads_the_setpoint_the_platform_follows_late(rig_json):
+    host = Host(rig_json)
+    m = SimMachine(Plant(None))
+    for k in range(12):
+        host.mode = Hold(np.array([0.0, 0, k, 0, 0, 0]))
+        host.tick(k * 1e-3, m.status())
+    assert host.pose_at(9.5e-3, "lagged")[2] == 5  # LAG (4 ms) earlier: the tick at 5 ms was in force at 5.5 ms
+    assert host.pose_at(9.5e-3, "lagged")[2] == host.pose_at(9.5e-3 - 4e-3)[2]  # = the command then
+    assert host.pose_at(9.5e-3)[2] == 9 and host.belief(9.5e-3)[1][2] == host.belief(9.5e-3, "command")[1][2]  # the default is unchanged
 
 
 def test_rates_come_from_each_drives_own_reads():

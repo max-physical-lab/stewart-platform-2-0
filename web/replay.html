@@ -9,11 +9,7 @@
 <link rel="stylesheet" href="./look/components.css">
 <link rel="stylesheet" href="./look/kinds.css">
 <link rel="stylesheet" href="./look/viewcube.css">
-<style>
-  #loading { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); font: var(--text-data) var(--font-mono); }
-  .panel .cool { color: var(--sky); }
-  .panel .hot { color: var(--amber); }
-</style>
+<link rel="stylesheet" href="./look/loading.css">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -24,8 +20,9 @@
 <body>
 <aside class="dock-left" id="left">
   <section class="sys">
-    <div class="title"><h1>Stewart 2.0 · replay</h1></div>
+    <div class="title"><h1>Stewart 2.0 · replay</h1><button class="btn" id="theme" type="button" title="light / dark">Dark</button></div>
     <p class="hint">recorded runs of the simulated machine · drag to rotate · scroll to zoom</p>
+    <p class="alarm" id="sys-status" role="alert" hidden></p>
   </section>
   <div class="stack"></div>
 </aside>

@@ -204,7 +204,7 @@ test('only the owner\'s pointer moves it; a second finger is the owner\'s, and e
 test('the tool cannot change under a live press: not by the switch, not by a key', () => {
   const r = rig(), pose = owner(r.router, 'move', 1), hands = owner(r.router, 'disturb', 1);
   r.press();
-  assert.equal(r.router.use('disturb'), false);
+  assert.equal(r.router.use('disturb').ok, false);
   r.key('d');
   assert.equal(r.router.tool(), 'move');
   r.up();
@@ -228,7 +228,7 @@ test('M and D pick the tool; a held key is borrowed and goes back, a tapped one 
   assert.equal(r.router.tool(), 'disturb');
 });
 
-test('the default follows what can be done: Move where the plate can be dragged, else Disturb; a mode change resets the pick', () => {
+test('the default follows what can be done: Move where the plate can be dragged, else Disturb; a pick the user made holds through a mode change', () => {
   let can = true;
   const r = rig({ canMove: () => can }), seen = [];
   r.router.onTool((t, c) => seen.push([t, c]));
@@ -237,13 +237,19 @@ test('the default follows what can be done: Move where the plate can be dragged,
   assert.equal(r.router.tool(), 'disturb'); // the user's pick holds…
   r.router.sync();
   assert.equal(r.router.tool(), 'disturb');
-  can = false; r.router.sync(); // …until the mode takes Move away
-  assert.equal(r.router.use('move'), false);
+  can = false; r.router.sync(); // …Move unusable now: M says why, the pick stays
+  assert.equal(r.router.use('move').ok, false);
   r.key('m');
   assert.equal(r.router.tool(), 'disturb');
-  can = true; r.router.sync(); // and back: the default again
-  assert.equal(r.router.tool(), 'move');
-  assert.deepEqual(seen.at(-1), ['move', true]);
+  can = true; r.router.sync(); // Move usable again: the pick still stands (the default is for no pick)
+  assert.equal(r.router.tool(), 'disturb');
+  assert.deepEqual(seen.at(-1), ['disturb', true]);
+  // no pick: the default alone, Disturb while the plate cannot be dragged, Move when it can
+  can = false;
+  const fresh = rig({ canMove: () => can });
+  assert.equal(fresh.router.tool(), 'disturb');
+  can = true; fresh.router.sync();
+  assert.equal(fresh.router.tool(), 'move');
 });
 
 test('hover is the tool\'s: the cursor comes from its owners only, and leaves when the tool or the pointer goes', async () => {

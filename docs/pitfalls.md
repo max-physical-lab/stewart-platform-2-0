@@ -32,6 +32,12 @@
 <a id="gearbox-collide"></a>
 - 齒輪箱內部件 `collide: false`（它們貼著軸承是設計使然）；只有輸出輪參與碰撞。設計變體 `extend()` 移動曲柄鏈時要跳過 `drive/` 下的零件。
 
+<a id="fine-interior"></a>
+- **細三角形內部可能比它的頂點離碰撞網格更遠**：頂點歸給不同的碰撞三角形時，到三角形聯集的距離不凸（鞍面、環面，以及沿長條摺線的平行縫）。`twin/nbpieces.py` 把細三角形切成凸的葉，每片葉只對一片三角形取頂點的最大距離（凸），界是證明出來的；舊的「最遠頂點 + 10 %」在 0-0-0-1-0#1 的圓柱面低估（內部 0.032 對頂點 0.019 mm）。守住它：`tests/test_deflection.py` 的鞍面合成測試（內部點確實超過頂點，葉的界仍涵蓋）與獨立細分的三角形內部隨機點。
+
+<a id="occt-torus-angle"></a>
+- **OCCT 的環面細分在較小的角度反而更差**：相機板 r 0.1 mm 的環面在 (0.002, 0.1 rad) 記錄 0.0142 mm（實測弦差 0.0139），比 (0.005, 0.35) 的 0.0025 還差；0.05 rad 時 0.0006。`deflection.fine_mesh` 在任一面記錄超過 4·FINE（2·rec 吃掉 SLACK_MAX 的 40 %）時把角度減半（到 FINE_ANGLE/4）；其餘零件最差是圓錐面的 0.0061，不重分。
+
 <a id="space-proofs"></a>
 ## 幾何與動作空間的證明
 
@@ -121,3 +127,9 @@
 
 <a id="cross-platform"></a>
 - **專案不依賴 macOS，平台差只在浮點最後一位**（Accelerate vs OpenBLAS 的加總順序、Darwin libm／`__sincos_stret` vs glibc、LLVM codegen）。`source/platform.py` 的 `fingerprint()`（os、arch、BLAS、numpy／numba／llvmlite／mujoco／python 版本）與 `key()`（`darwin-arm64-accelerate`、`linux-aarch64-openblas`）是唯一的環境識別，每個生成物的 provenance 記一筆 `platform`（資訊用，過期判斷仍只雜湊輸入）。測試分三類，**不再有 `pinned`**：(a) 正確性只用容差（`assert_allclose`，或 `assert_array_max_ulp` 且 ulp 上限附理由），到處都跑；(b)「行為不變」只做同機 A/B（同一行程內核 vs 參考、改前 vs 改後逐位元比），天生跨平台；刻意照抄 Accelerate 順序的核心（`host/setpoint_kernel.py`、`balance/kinkernel.py`）在 `mirrors_accelerate()` 為真時斷言逐位元相等，其他平台斷言 ≤ N ulp 並在測試裡寫明；(c) golden（trace digest 等）用 `tests/goldens.py` 存 `tests/goldens/<key()>/`，缺該平台的 golden 一律失敗並提示「在這個平台用 `--force-regen` 錄」，**絕不 skip**，linux-aarch64-openblas 的 golden 在雲端 box 上錄、darwin 的留著。marker 只剩 `golden`（上雲端）與 `timing`（RTF／牆鐘，只在 oscar，`tools/rtf.sh`；路由見 `tools/lane-remote.sh`、`test-changed.sh`）。確定性環境：`tests/conftest.py` 與 `tools/cloud-job.sh` 設 `OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=VECLIB_MAXIMUM_THREADS=1`（多執行緒 BLAS 的加總順序依執行緒數而變），核心沒有 prange 所以 `NUMBA_NUM_THREADS` 不管；**`nproc` 會服從 `OMP_NUM_THREADS`（=1 時回報 1 核），腳本一律走 `tools/plat.sh`（`plat_ncpu`/`plat_memgb`/`plat_loadavg`/`plat_pcores`/`plat_mtime`，Darwin 與 Linux 同名；BSD `stat -f` 在 Linux 是檔案系統報告）**，別直接呼叫 sysctl/stat -f/nproc。
+
+<a id="cloud"></a>
+## 雲端（lane／pull）
+
+<a id="lane-pull-tie"></a>
+- **lane 回拉的生成物可能沒落地（已修，2026-10-20；歷史與現況）**。兩個原始 bug：(1) `ship_t` 取整秒且在快照之前，`cloud-pull.sh --since`／`cloud_back_new` 對「與該組不同且 mtime ≥ ship_t」的本地檔一律視為「出貨後本地改過」而不覆寫，同一秒內寫檔再開 lane（`uv run python -m twin.constrain && sh tools/lane.sh 8 uv run python -m balance.contacts`）就踩到：stewart.xml 被擱在 `design/out/cloud/work-31b6036/`，本地留著未調查的版本，下一步 delivery 以「None vs 41f88830」拒跑（assets-combo-proof）；(2) 回拉在背景跑，前一個 lane 一結束就開下一個，會把回拉前的舊檔（或 `.pull.tmp`）當生成物送出（同樣的拒跑）。**現在**：(1) 「改過」由**內容**決定——build products 對照出貨當下的 manifest（`cloud-pull.sh --ship`，由 lane-remote 的 `$tmp/manifest` 複製給背景 pull，pull 結束刪掉）：本地 sha 等於當時出貨的 sha ＝ 沒改過（同秒、時鐘超前都一樣），不同或當時沒有的檔 ＝ 改過；結果拷回（`cloud_back_new`）的追蹤／未忽略檔對照快照 `$ref` 的 blob；只有快照與 manifest 都不認得的檔（被 gitignore 的別處產物）才用 mtime，且是**嚴格大於**、`ship_t` 在快照之後才取（同一秒內「快照後才編輯」的檔會被當成沒改過，視窗是毫秒級，接受）。(2) pull 進行時在 `$CLOUD_STATE/pull-active/<checkout cksum>.<pid>` 留標記（`tools/cloud-pullwait.sh`；pid 已死或不是 cloud-pull 就當殘留清掉），`lane-remote.sh` 與 `cloud_work_ref`（`cloud-run @work`）在快照前 `cloud_pull_wait`：等到它結束（上限 `SP2_PULL_WAIT_MAX_S` 900 s，到了放行並警告），並把該 pull log 裡 `changed here since the ship`／`could not fetch` 轉述到 stderr——所以串接 lane 不必再手動等 `pull: done`。回拉啟動時也關掉 fd 8／9，呼叫端讀 lane 的 pipe 到 EOF 不會被背景 pull 拖住。**仍要知道**：被保留的檔只有在「下一個 lane 啟動時」才會被轉述（背景 pull 自己的 log 在 `~/.cache/sp2-cloud/pull-<hash>.log`）；同一 checkout 同時跑兩個 lane 的 pull 彼此不排序（內容定址，後到者覆蓋）。測試 `tests/test_lane_pull_tie.py`。

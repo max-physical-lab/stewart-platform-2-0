@@ -20,9 +20,17 @@
 # the job's life: a crash or a kill frees it. Niced (10): the sessions' own
 # work and the live twin come first. A compound command goes in sh -c '…'.
 # Waiters queue in arrival order ($SP2_LANE_DIR/queue, a ticket a waiter:
-# <epoch>-<pid>-<slots>, a dead one's skipped): the oldest takes its slots as
+# <key>-<pid>-<slots>, a dead one's skipped): the oldest takes its slots as
 # soon as they are free, a younger one only from what is left after the
-# oldest's need.
+# oldest's need. The key is the arrival epoch plus SP2_LANE_PRIO (default 1)
+# x 10^10: a job of a lower priority number goes before every waiting job of a higher one (a
+# gate before the batch's jobs), arrival order within a number. Waiting is all it does: a job
+# that runs is never stopped for a newer one.
+#
+# The AWS box's lane (SP2_LANE_MEMGB = the GB its jobs may hold, set by tools/cloud-job.sh) is
+# counted in memory like this one, not in vCPUs: slots are half GB of that RAM, a process takes
+# max(its GB, its share of the vCPUs = 2 processes a vCPU) of them, so a job that does not fit
+# waits whoever holds the RAM, and the sum of the running jobs' peaks never exceeds it.
 #
 # The old lanes (copies of this script in older worktrees) count while held:
 # each of the 3-GB lane's slots /tmp/sp2-lane/<0-9>.lock as 6, the single lock
@@ -57,7 +65,9 @@ fi
 . "$(dirname "$0")/plat.sh"  # ncpu, memgb: one spelling on Darwin and Linux (shipped beside lane.sh on the box)
 usage() { echo "usage: sh tools/lane.sh [-m GB] <processes ≥ 1> <command …>  (a && b: sh -c 'a && b')" >&2; exit 2; }
 if [ -z "${SP2_LANE_SLOTS:-}" ]; then
-  if [ -n "${SP2_LANE_CPU:-}" ]; then  # the AWS box's lane: a slot a vCPU
+  if [ -n "${SP2_LANE_MEMGB:-}" ]; then  # the AWS box's lane: half GB of the RAM its jobs may hold
+    SP2_LANE_SLOTS=$((2 * ${SP2_LANE_MEMGB%.*}))
+  elif [ -n "${SP2_LANE_CPU:-}" ]; then  # a lane box without the RAM figure: a slot a vCPU
     SP2_LANE_SLOTS=$(plat_ncpu)
   else
     SP2_LANE_SLOTS=$((2 * ($(plat_memgb) - 6)))
@@ -140,14 +150,15 @@ elif git -C "$PWD" cat-file -e HEAD:balance/visual.py 2>/dev/null; then
 else
   gb=3  # a branch from before 3d3dc1f, or not a checkout: 2.5 GB a process
 fi
-if [ "${1:-}" = -m ]; then [ $# -ge 2 ] || usage; gb=$2; shift 2; fi
+gb_set=${SP2_LANE_GB:-}
+if [ "${1:-}" = -m ]; then [ $# -ge 2 ] || usage; gb=$2 gb_set=$2; shift 2; fi
 case $gb in '' | *[!0-9.]* | .*) usage ;; esac
 case ${1:-} in '' | *[!0-9]* | 0*) usage ;; esac
 p=$1; shift
 [ $# -gt 0 ] || usage
 if [ -z "${SP2_LOCAL:-}" ] && [ -z "${SP2_ON_BOX:-}" ]; then  # the warm AWS box, when it is up (tools/lane-remote.sh)
   fb=$(mktemp "${TMPDIR:-/tmp}/sp2-lane-fb.XXXXXX")
-  bash "$(dirname "$0")/lane-remote.sh" "$fb" "$p" "$@" &
+  SP2_FWD_GB=$gb_set bash "$(dirname "$0")/lane-remote.sh" "$fb" "$p" "$@" &  # (a -m given is the job's own figure; else the box measures)
   rp=$!
   # the forwarder stops and cleans up before this one goes (it must not fall back to run the job here)
   trap 'kill $rp 2>/dev/null; wait $rp 2>/dev/null; rm -f "$fb"; exit 143' INT TERM
@@ -164,14 +175,19 @@ if [ -z "${SP2_LOCAL:-}" ] && [ -z "${SP2_ON_BOX:-}" ]; then  # the warm AWS box
     exit 69
   fi
 fi
-if [ -n "${SP2_LANE_CPU:-}" ]; then n=$p  # a slot a process
+c=1  # slots a process takes
+if [ -n "${SP2_LANE_MEMGB:-}" ]; then
+  c=$(awk -v g="$gb" -v w="$(( (N + 2 * $(plat_ncpu) - 1) / (2 * $(plat_ncpu)) ))" 'BEGIN { x = 2 * g; k = (x == int(x)) ? x : int(x) + 1; print (k < w) ? w : k }')
+  n=$((p * c))
+elif [ -n "${SP2_LANE_CPU:-}" ]; then n=$p  # a slot a process
 else n=$(awk -v p="$p" -v g="$gb" 'BEGIN { x = 2 * p * g; printf "%d", (x == int(x)) ? x : int(x) + 1 }'); fi
 # A job wider than the lane runs with the processes that fit (at least 1; one process larger than the
 # lane takes all of it), SP2_WORKERS the clamped count: the job's own parallelism follows it
 # (SP2_LANE_GRANT: space/cores.py workers() takes the count as granted, not the cores idle at the start).
 if [ "$n" -gt "$N" ]; then
   was=$p
-  if [ -n "${SP2_LANE_CPU:-}" ]; then p=$N; n=$N
+  if [ -n "${SP2_LANE_MEMGB:-}" ]; then p=$((N / c)); [ "$p" -ge 1 ] || p=1; n=$((p * c)); [ "$n" -le "$N" ] || n=$N
+  elif [ -n "${SP2_LANE_CPU:-}" ]; then p=$N; n=$N
   else
     p=$(awk -v n="$N" -v g="$gb" 'BEGIN { x = int(n / (2 * g)); print (x < 1) ? 1 : x }')
     n=$(awk -v p="$p" -v g="$gb" 'BEGIN { x = 2 * p * g; printf "%d", (x == int(x)) ? x : int(x) + 1 }')
@@ -189,7 +205,7 @@ fi
 # The job as lockf runs it: its own exit status 75 (lockf's "held") becomes 1.
 set -- nice -n 10 env SP2_WORKERS="$p" SP2_LANE_GRANT=1 sh -c '"$@"; r=$?; [ $r -ne 75 ] || r=1; exit $r' lane "$@"
 t0=$(date +%s)
-me="$dir/queue/$t0-$$-$n"
+me="$dir/queue/$((${SP2_LANE_PRIO:-1} * 10000000000 + t0))-$$-$n"
 trap 'rm -f "$me"' EXIT
 trap 'exit 130' INT TERM
 said=

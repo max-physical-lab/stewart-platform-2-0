@@ -1,106 +1,100 @@
-// The Disturb window (a card on the desk, every mode): the world's hand on
-// the machine (host/disturb.py) — taps, pushes, step loads, a weight,
-// sines, chirps, wind, twists, the table shaking. A preset chosen, its size
-// and timing set here; where and which way by the slingshot on the plate
-// (sling.js: Aim) or the preset's own. Apply sends it; Stop all ends every
-// load. Below: the responses the host measured (host/response.py), and the
-// load applied against the platform's deviation over time (the charts'
-// feed: samples' dF, dM, dDev). Small: the presets and Apply; medium: the
-// fields and the responses; large: and the charts.
+// The Disturb card on the desk: End loads (every load ends and the weight comes off), the cap (a percentage of the host's
+// top, for the hands and for Apply), Apply (the kind's preset as the card edits it, sent as one command), the advanced
+// fields (the preset's time shape, where, copy as command) and what the host measured of each load. Below: the charts.
+// The kind (Hit | Hold | Sine | Wind) and the cap are the view's (view.js): the card shows them and reports the cap.
+// End loads is in the head (the title row), so it shows with the dock closed; the window's width is the dock's (guia.js).
 import { timeChart } from '../chart/timechart.js';
 import { num } from '../readout.js';
-import { button, el, note, select, slider } from '../ui.js';
-import { DEFAULTS, FIELDS, SHAPES, command, mark, resized, sizeRange, verdict } from './model.js';
-import { copyText } from './gmodel.js';
+import { button, el, note, slider } from '../ui.js';
+import { PRESET, copyText } from './gmodel.js';
+import { FIELDS, command, mark, sized, sizeRange, verdict } from './model.js';
+import { dockPx } from './guia.js';
 
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const vec = (v, d = 0) => (v ? v.map((x) => x.toFixed(d)).join(', ') : '–');
 
-// send(msg): to the host (link.js); onKind(name, preset, edits) as the choice changes; onAim(on): the slingshot armed; onLast(true): there is a load to copy
-export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a) => {}, onLast = (..._a) => {} } = {}) {
+// desk: the desk; send(msg): to the host (link.js); onSet({pct}): the cap as the card moves it; onSay(text, tone): a result
+// (Copy's word), shown on the line under the view: the card's body folds away in the dock, where Copy is too
+export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a) => {} } = {}) {
   const status = note();
-  let kinds = {}, kind = null, edits = {}, aiming = false, sizer = null; // sizer: the size slider
-  const chips = el('span', { class: 'seg dist-kinds' });
-  const sizeBox = el('div', {}), fieldsBox = el('div', { 'data-min': 'm' });
+  let kinds = {}, limits = {}, massMax = 1, name = null, edits = {}, pct = 100, last = null;
+  const capSlider = slider({ label: 'Cap', unit: '%', min: 0, max: 100, step: 1, value: pct,
+    onInput: (x) => { pct = x; edits = { ...edits, size: undefined }; onSet({ pct }); render(); } });
+  const capNote = el('span', { class: 'muted' }, '');
+  const sizeBox = el('div', {}, capSlider.root, capNote);
+  const fieldsBox = el('div', { 'data-min': 'm' });
   const where = el('div', { class: 'muted line', 'data-min': 'm' }, '');
-  const aim = el('button', { class: 'btn', 'aria-pressed': 'false', title: 'press on the plate, pull back, release: a slingshot' },
-    'Aim');
-  aim.addEventListener('click', () => setAim(!aiming));
   const apply = button('Apply', () => fire(), true);
-  const stopAll = () => { status.set(''); send({ type: 'sim', action: 'undisturb' }); };
-  const stop = Object.assign(button('Stop all', stopAll), { title: 'end every load and take the weight off' });
+  const endAll = () => { status.set(''); send({ type: 'sim', action: 'undisturb' }); };
+  const stop = el('button', { class: 'btn', type: 'button', title: 'end every load and take the weight off (always on)',
+    'aria-label': 'End loads', 'data-c': 'also', onclick: endAll }, 'End loads');
   const list = el('ol', { class: 'dist-events', 'data-min': 'm' });
-  let last = null; // the newest event's cmd (copy as command)
-  const saidText = el('span', { class: 'said-text' }, 'nothing applied yet');
+  const saidText = el('span', { class: 'said-text note' }, 'nothing applied yet');
   const copy = el('button', { class: 'btn', title: 'copy the last load as a command (for scripts and agents)', disabled: '' }, 'copy as command');
-  const copyLast = () => { if (last) navigator.clipboard?.writeText(copyText(last)); };
-  copy.addEventListener('click', copyLast);
+  copy.addEventListener('click', () => copyLast());
   const said = el('div', { class: 'gest-said' }, saidText, copy);
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   const chart = (unit, series) => { const c = el('canvas'); timeChart(c, feed, { unit, range: { floor: 0.5 }, ticks: (lo, hi) => [0, hi], series });
     return el('div', { class: 'chart', style: 'height: 64px' }, c); };
-  let feed = null; // set below (the charts read it)
+  let feed = null; // set by configure (the charts read it)
 
-  function setAim(on) {
-    aiming = on && (kinds[kind]?.on === 'force' || kind === 'weight'); // a couple, the table: no point to aim
-    aim.disabled = !(kinds[kind]?.on === 'force' || kind === 'weight');
-    aim.setAttribute('aria-pressed', String(aiming));
-    aim.classList.toggle('on', aiming);
-    onAim(aiming);
+  // the preset as the card edits it, and its range (the host's limit for the shape and target)
+  const preset = () => (name ? { ...kinds[name], ...edits } : null);
+  const range = () => (name ? sizeRange(preset(), limits, massMax) : null);
+  // the size the cap sends: its share of the range's top (a mass its own)
+  function sizeNow() {
+    const r = range();
+    if (!r) return null;
+    edits = { ...edits, [r.key]: sized(r, pct) };
+    return r;
   }
-  function choose(name) {
-    kind = name;
-    edits = {};
-    for (const b of chips.children) b.classList.toggle('on', b.dataset.k === name);
-    render();
-  }
-  // the size, the time shape ('as': any of them on this preset's target) and its fields
   function render() {
-    const k = { ...kinds[kind], ...edits }, r = sizeRange(k);
-    const s = sizer = slider({ label: r.label, unit: r.unit, min: r.min, max: r.max, step: r.step,
-      value: Math.min(r.max, k[r.key]), onInput: (x) => { edits[r.key] = x; changed(); } });
-    s.root.querySelector('label').textContent = `${r.label} (${r.unit})`;
-    if (k[r.key] > r.max) edits[r.key] = r.max;
-    const as = k.shape && select('as', Object.keys(SHAPES).map((x) => [x, SHAPES[x]]), k.shape, (x) => {
-      const keep = { at: edits.at, dir: edits.dir };
-      edits = { shape: x, ...Object.fromEntries(Object.entries(keep).filter(([, v]) => v !== undefined)) };
-      for (const [key] of FIELDS[x] ?? []) edits[key] ??= kinds[kind][key] ?? DEFAULTS[key];
-      const size = resized(kinds[kind], { ...kinds[kind], ...edits });
-      if (size !== undefined) edits.size = size; // another unit: a tenth of its top
-      render();
-    });
-    sizeBox.replaceChildren(s.root);
-    fieldsBox.replaceChildren(...(as ? [as.root] : []), ...(FIELDS[k.shape] ?? []).map(([key, label, unit, min, max, step]) =>
-      slider({ label, unit, min, max, step, value: k[key], onInput: (x) => { edits[key] = x; changed(); } }).root));
-    setAim(aiming);
+    const k = preset(), r = sizeNow();
+    capSlider.set(pct);
+    if (!k || !r) { fieldsBox.replaceChildren(); capNote.textContent = ''; where.textContent = ''; return; }
+    put(capNote, `${r.label} ${edits[r.key]} ${r.unit} at ${pct} %`);
+    fieldsBox.replaceChildren(...(FIELDS[k.shape] ?? []).map(([key, label, unit, min, max, step]) =>
+      slider({ label, unit, min, max, step, value: k[key], onInput: (x) => { edits = { ...edits, [key]: x }; changed(); } }).root));
     changed();
   }
   function changed() {
-    const k = { ...kinds[kind], ...edits }, at = k.at, dir = k.dir;
+    const k = preset() ?? {}, at = k.at, dir = k.dir;
     put(where, k.on === 'torque' ? `about ${k.axis}` : k.on === 'base' ? `the table, along ${vec(dir, 2)}`
       : `at ${vec(at)} mm${dir ? `, along ${vec(dir, 2)}` : ''}`);
-    onKind(kind, k, edits);
   }
   function fire() {
-    if (!kind) return;
+    if (!name) return;
     status.set('');
-    send(command(kind, kinds[kind], edits));
+    sizeNow();
+    send(command(name, kinds[name], edits));
+  }
+  function copyLast() {
+    if (!last) return onSay('Nothing to copy yet', 'tip');
+    if (!navigator.clipboard?.writeText) return onSay('Copy failed: no clipboard here', 'bad');
+    navigator.clipboard.writeText(copyText(last)).then(
+      () => onSay('Copied the last load as a command', 'ok'),
+      (err) => onSay(`Copy failed: ${err?.message ?? 'refused'}`, 'bad'));
   }
 
-  const w = desk.add({ id: 'disturb', kind: 'card', title: 'Disturb', sizes: ['s', 'm', 'l'], widths: { s: 250, m: 300, l: 330 },
-    end: [mini],
-    body: [el('div', { class: 'cells two' }, stop), said,
-      el('details', { class: 'dist-adv', 'data-min': 'm' }, el('summary', {}, 'Advanced ▸ recipes (battery, scripts)'), chips, sizeBox,
-        fieldsBox, where, el('div', { class: 'cells two' }, aim, apply)), status.root, list,
-      el('div', { 'data-min': 'l', class: 'dist-charts' })] });
+  // one size: the dock's width is the open state's (dockPx), set again whenever the desk sets the size
+  let dock = null; // the window's element, once the desk has made it
+  const w = desk.add({ id: 'disturb', kind: 'card', title: 'Disturb', sizes: ['m'], widths: { m: 300 },
+    sized: () => { if (dock) dock.style.width = dockPx(dock); },
+    head: [stop], end: [mini],
+    body: [said, sizeBox, el('div', { class: 'cells two' }, apply, copy),
+      el('details', { class: 'dist-adv', 'data-min': 'm' }, el('summary', {}, 'Advanced ▸ fields, where'), fieldsBox, where),
+      status.root, list, el('div', { 'data-min': 'l', class: 'dist-charts' })] });
+  dock = w.root;
+  dock.style.width = dockPx(dock);
 
   return {
     win: w,
-    // the dock (guia.js): copy the last load as a command, end every load
-    copyLast, stopAll, hasLast: () => !!last,
+    copyLast, stopAll: endAll, hasLast: () => !!last,
     // hello.sim.disturb: {kinds, limits, massMax}; null: a real machine (nothing to disturb with)
     configure(d, theFeed) {
       kinds = d?.kinds ?? {};
+      limits = d?.limits ?? {};
+      massMax = d?.massMax ?? 1;
       if (theFeed && !feed) {
         feed = theFeed;
         w.root.querySelector('.dist-charts').append(
@@ -108,32 +102,25 @@ export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a
             { get: (b) => b.dM, color: '--pose-yaw', label: (b) => num(b.dM, 3) }]),
           chart('mm', [{ get: (b) => b.dDev, color: '--sky', label: (b) => num(b.dDev, 3) }]));
       }
-      chips.replaceChildren(...Object.entries(kinds).map(([n, k]) =>
-        el('button', { 'data-k': n, title: k.label, onclick: () => choose(n) }, n[0].toUpperCase() + n.slice(1))));
       w.show(!!d);
-      if (d) choose(kinds[kind] ? kind : Object.keys(kinds)[0]);
+      render();
     },
-    // the slingshot's aim: at [x, y] mm on the plate, dir, size (the slider's units) | a weight's spot
-    aimed(a, now = true) {
-      if (!kind) return;
-      const key = sizeRange({ ...kinds[kind], ...edits }).key;
-      Object.assign(edits, { at: a.at.map((x) => Math.round(x)) }, a.dir ? { dir: a.dir.map((x) => +x.toFixed(3)) } : {},
-        a.size !== undefined && key === 'size' ? { size: a.size } : {});
-      if (edits.size !== undefined && key === 'size') sizer?.set(edits.size);
-      changed();
-      if (now) fire();
+    // the view's kind (Hit | Hold | Sine | Wind, as its preset) and cap: shown and sent by the card
+    show(kind, cap) {
+      const next = PRESET[kind] ?? null;
+      if (next !== name) edits = {};
+      name = next;
+      pct = cap;
+      render();
     },
-    kind() {
-      if (!kind) return null;
-      const k = { ...kinds[kind], ...edits }, r = sizeRange(k);
-      return { name: kind, ...k, top: r.max, unit: r.unit };
-    },
-    frame(d) { // the frame's sim.disturb
+    // the cap moved elsewhere (the hands' or the card's own, echoed): the slider and the size follow without a rebuild
+    cap(p) { if (p !== pct) { pct = p; render(); } },
+    // the frame's sim.disturb
+    frame(d) {
       if (!d) return;
       const newest = d.events[d.events.length - 1];
       if (newest?.cmd && newest.say) {
         last = newest.cmd;
-        onLast(true);
         put(saidText, `≈ ${newest.say}${newest.live ? ' · acting' : ''}`);
         copy.disabled = false;
       }
@@ -149,7 +136,6 @@ export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a
         li.className = !e.metrics.done ? 'open' : e.metrics.survived ? 'ok' : 'bad';
       });
     },
-    aiming: () => aiming, setAim,
     failed: (msg) => status.set(msg, 'bad'),
   };
 }

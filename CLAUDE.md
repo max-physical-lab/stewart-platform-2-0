@@ -57,7 +57,8 @@
 
 - **oscar 只跑即時 `twin`、RTF 量測與輕工作**；重工作一律走雲端：載入模擬堆疊的 process（含單檔 pytest）一律 `sh tools/lane.sh <n> <指令>`，它預設自動轉發暖機 AWS 箱；多工作經主 session 的 `tools/cloud-batch.sh` 佇列。
 - 計時：`SP2_LOCAL=1 sh tools/rtf.sh <cmd>`；小改動的速度 A/B 用 `host.perfab`。
-- 雲端預算 $10／天；不要預先開箱（`cloud-up.sh` 由 lane／batch 代開）。felix 已於 2026-10-19 退役。
+- 雲端預算 $20／天；不要預先開箱（`cloud-up.sh` 由 lane／batch 代開）。felix 已於 2026-10-19 退役。
+- **Agent 與 session 不准停／終止 lane 箱**（不跑 `cloud-up.sh --down|--terminate|--force`、不直接 aws stop/terminate）：只有閒置看門狗與 `cloud-batch run` 的收尾能停；停著的 lane 箱由 lane／batch 自動開回來，不另開新箱（細節〈箱子的生命週期〉）。
 - 細節（槽數、排隊、cloud-*、felix 歷史）：[`docs/compute.md`](docs/compute.md)。
 
 ## 已踩過的坑
@@ -74,6 +75,7 @@
 - 奇數腿馬達座是鏡像件，配準要允許反射。
 - 皮帶輪軸用離質心最近的圓柱軸，不用質心。
 - 齒輪箱內部件 `collide: false`，只有輸出輪參與；`extend()` 跳過 `drive/`。
+- 細三角形內部可能比頂點離碰撞網格更遠：slack 用 `twin/nbpieces.py` 的凸葉證明，不用頂點取樣（[#](docs/pitfalls.md#fine-interior)）；OCCT 環面細分角度小反而差（[#](docs/pitfalls.md#occt-torus-angle)）。
 
 **[幾何與動作空間](docs/pitfalls.md#space-proofs)**
 - 幾何不要先四捨五入再算，只在寫 JSON 時取位數。
@@ -110,6 +112,9 @@
 **[跨平台](docs/pitfalls.md#cross-platform-group)**
 - 專案不依賴 macOS，平台差只在浮點最後一位：測試只用容差／同機 A/B／per-platform golden（缺 golden 失敗不 skip）；腳本走 `tools/plat.sh`，不直接呼叫 `nproc`／`sysctl`／`stat -f`。
 
+**[雲端](docs/pitfalls.md#cloud)**
+- lane 回拉不覆寫「出貨後改過」的本地檔（以內容比對出貨快照，不看 mtime），產物改放 `design/out/cloud/<short>/`；下一個 lane 會等前一個的背景 pull 結束並轉述它保留了哪些檔（[#](docs/pitfalls.md#lane-pull-tie)）。
+
 ## 待使用者決定（只有這類才問）
 
 CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（假設 ±25 mm、傾斜 ±15°、yaw ±20°，以零位為中心；要不要改以 home 為中心、連帶重選頂板）、是否把頂板新設計（`cad/out/moving_plate.step`）匯回 Shapr3D、相機板在 CAD 中沒有固定件（PCB 頂面距 center_ring 底 1.0 mm）、相機鏡頭 102° 是對角還是水平、相機板安裝方向（4:3 長邊朝向）、操作誤差 E（`space/error.py` `ERR`：1.5 mm、ρ 150，取模擬追蹤誤差；實機要加歸零殘差）。其餘依最佳實踐自己決定，事後簡報。
@@ -127,6 +132,7 @@ CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（假設 ±25
 | [`docs/catching.md`](docs/catching.md) | Catch 模式 |
 | [`docs/catching-frontier.md`](docs/catching-frontier.md) | Catch 的前緣：可接集合、綁住它的（水平誤差、飽和）、側滑與轉向、配對 Monte Carlo 的數字 |
 | [`docs/return.md`](docs/return.md) | Return 模式：撞擊律、打擊面、規劃器 |
+| [`docs/impulse-singularity.md`](docs/impulse-singularity.md) | 錘擊響應、驅動器模態、失效門檻、Type-2 奇異地圖與建議的條件邊際 |
 | [`docs/workflow.md`](docs/workflow.md) | 指令全說明、合併閘、預覽、CAD 更新 |
 | [`docs/compute.md`](docs/compute.md) | lane、雲端、cloud-batch、rtf.sh、felix 歷史 |
 | [`docs/pitfalls.md`](docs/pitfalls.md) | 坑的原因與數字（依主題分組） |

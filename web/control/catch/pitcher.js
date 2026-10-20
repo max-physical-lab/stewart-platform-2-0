@@ -57,6 +57,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   const remove = el('button', { class: 'x', title: 'take the ball away', onclick: () => { status.set(''); sim('remove'); } }, '×');
   const act = (label, action, title) => Object.assign(button(label, () => { status.set(''); sim(action); }), { title });
   const flickBtn = act('Flick', 'flick', ''), pushBtn = act('Push', 'push', ''); // titles from the host's hand (configure)
+  const placeBtn = act('Place', 'place', 'set a ball down at the center'), throwBtn = button('Throw', go, true);
   let shot = { ...PRESETS.drop1[1] }, envelope = null, world = null, timer = 0;
 
   // ---- the pad: the plate from above, x right, y up (SVG y down); the hand on the rim ----
@@ -89,14 +90,25 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   const badge = el('span', { class: 'badge' }, '');
   const readout = el('div', { class: 'readout four' }, el('span', {}, 'release ', outs.speed), el('span', {}, 'flight ', outs.time),
     el('span', {}, 'impact ', outs.impact), el('span', {}, outs.where));
+  const SEL = 'button:not(.min):not(.max), select, input';
+  let gate = null; // why the commands wait (paused, no link), null: they do not
+  // without a world (a real machine) nothing here is on; a command (throw, flick, push, place, the die, take away, the
+  // kind) also waits while gate says so, and says why in its title and on the status line; the aim and presets stay
+  const cmds = [];
+  function paint() {
+    for (const b of w.root.querySelectorAll(SEL)) b.disabled = !world;
+    for (const b of cmds) { b.disabled ||= !!gate; b.title = gate ?? b.dataset.base; }
+    if (gate) status.set(gate, 'warn');
+  }
   const w = desk.add({ id: 'pitcher', kind: 'card', title: 'Pitcher', sizes: ['s', 'm', 'l'], widths: { s: 250, m: 286, l: 340 },
     end: [mini, kind.root, remove],
     body: [el('div', { class: 'cells pick' }, preset.root, pool.root, die),
       el('div', { 'data-min': 'm' }, pad, height.root, distance.root, launch),
       el('div', { 'data-only': 'l' }, spin.root), el('div', { class: 'line' }, badge), readout,
-      el('div', { class: 'cells four' }, button('Throw', go, true),
-        flickBtn, pushBtn,
-        act('Place', 'place', 'set a ball down at the center')), status.root] });
+      el('div', { class: 'cells four' }, throwBtn,
+        flickBtn, pushBtn, placeBtn), status.root] });
+  cmds.push(throwBtn, flickBtn, pushBtn, placeBtn, die, remove, kind.root.querySelector('select'));
+  for (const b of cmds) b.dataset.base ??= b.title ?? '';
 
   function start(b) { // a by's first value for this shot
     if (b === 'apex') return Math.round(shot.height + 1000);
@@ -149,26 +161,27 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     // hello.sim: {balls, kind, drop (Balance's verified drops), throw?}; null on a real machine (the ball is put on by hand)
     configure(sim_) {
       world = sim_ ?? null;
-      flickBtn.title = `kick the ball sideways (${world?.hand?.flick ?? words.flick} mm/s)`;
-      pushBtn.title = `a steady push on the ball for ${world?.hand?.pushS ?? words.pushS} s`;
+      flickBtn.dataset.base = flickBtn.title = `kick the ball sideways (${world?.hand?.flick ?? words.flick} mm/s)`;
+      pushBtn.dataset.base = pushBtn.title = `a steady push on the ball for ${world?.hand?.pushS ?? words.pushS} s`;
       envelope = world?.drop ?? null;
       status.set('');
       if (world) {
         kind.options(world.balls.map((b) => [b, b === 'pingpong' ? 'ping-pong' : b]), world.kind);
         kind.set(world.kind);
         put(mini, world.kind);
-      } else status.set('a real machine: the ball is put on by hand', 'warn');
+      } else status.set('Real machine: no simulation: the ball is put on by hand', 'warn');
       env.setAttribute('r', envelope?.r_mm ?? 0);
       envText.setAttribute('y', -(envelope?.r_mm ?? 0) - P * 0.04);
-      for (const b of w.root.querySelectorAll('button:not(.min):not(.max), select, input')) b.disabled = !world;
+      paint();
       draw();
       if (world) ask(); else onPreview(null);
     },
     frame(f) { // chosen on another page
       if (f.sim && kind.get() !== f.sim.kind) { kind.set(f.sim.kind); put(mini, f.sim.kind); }
     },
-    // paused (or the machine off): the host refuses a new ball, and no frame would put the old one back in the select
-    lock: (on) => kind.lock(on || !world),
+    // why the commands wait (a pause, no link; null: they do not): the host refuses a new ball, and no frame would
+    // put the old one back in the select. Preview stays (a paused world takes it: host/gate.py TAKEN)
+    lock: (why) => { gate = why; paint(); },
     // the host's answer to this page's preview (host/pitch.py describe)
     preview(t) {
       status.set('');

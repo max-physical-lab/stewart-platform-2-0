@@ -1,13 +1,16 @@
 // Studio look of the 3D scene, shared by both pages: image-based lighting
-// (RoomEnvironment, so metal parts reflect), a key light with PCF shadows,
-// a pedestal disc under the machine and a contact-shadow floor. Colors come
-// from the CSS tokens (look/tokens.css --stage-*), so the theme lives in one
-// place; watchTheme(render) follows theme changes. No tone mapping: CAD colors
-// stay as exported (parts are identified by them).
+// (RoomEnvironment, so metal parts reflect), a warm key light with soft PCF
+// shadows, a cool fill and a rim light behind (edges separate from the
+// background), a pedestal disc under the machine and a contact-shadow floor.
+// Colors come from the CSS tokens (look/tokens.css --stage-*), so the theme
+// lives in one place; watchTheme(render) follows theme changes. Tone mapping
+// and occlusion are shared/render.js; per-part reflection strength is
+// shared/materials.js. `tier` (render.js quality()): 'low' gets a smaller shadow map.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { token } from '../shared/tokens.js';
 
-const ENV = 0.55; // environment reflection strength (material.envMapIntensity)
+const ENV = 0.3; // the pedestal's environment reflection
 // Radial alpha: solid to 60 % of the radius, fading out at the rim.
 function feather() {
   const c = document.createElement('canvas');
@@ -20,11 +23,10 @@ function feather() {
   return new THREE.CanvasTexture(c);
 }
 
-const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const KEY_OFFSET = new THREE.Vector3(260, -320, 700); // key light, from the model center (mm)
 const SHADOW_MARGIN = 60; // mm around the model (the plate moves ~±40 mm)
 
-export function createStage(renderer, scene) {
+export function createStage(renderer, scene, tier = 'high') {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap; // reads shadow.radius (PCFSoft is a fixed kernel)
   // the shadow pass is a second draw of the model: drawn only when the model
@@ -57,25 +59,31 @@ export function createStage(renderer, scene) {
   environment();
   renderer.domElement.addEventListener('webglcontextrestored', () => { environment(); moved(); });
 
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x9a9a9a, 0.35);
+  const hemi = new THREE.HemisphereLight(0xf2f6ff, 0x8a8782, 0.3); // cool sky, warm-grey bounce
   hemi.position.set(0, 0, 1); // sky up in this Z-up scene
   scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xffffff, 2.1);
+  const key = new THREE.DirectionalLight(0xfff1de, 2.2); // warm
   key.position.copy(KEY_OFFSET);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
-  key.shadow.radius = 4;
+  const map = tier === 'low' ? 1024 : 2048;
+  key.shadow.mapSize.set(map, map);
+  key.shadow.radius = tier === 'low' ? 3 : 5; // PCF blur: penumbra width
+  key.shadow.blurSamples = tier === 'low' ? 6 : 12;
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.6;
   scene.add(key, key.target);
-  const fill = new THREE.DirectionalLight(0xffffff, 0.45);
+  const fill = new THREE.DirectionalLight(0xdfe8ff, 0.5); // cool, no shadow
   fill.position.set(-400, 300, 250);
   scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xe6efff, 0.9); // from behind-above the model: edge light
+  rim.position.set(-300, 500, 450);
+  scene.add(rim);
 
   const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 96), new THREE.MeshStandardMaterial({
-    roughness: 0.85, metalness: 0, envMapIntensity: 0.3, transparent: true, alphaMap: feather() }));
+    roughness: 0.85, metalness: 0, envMapIntensity: ENV, transparent: true, alphaMap: feather() }));
   disc.receiveShadow = true;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial());
+  // the floor only carries the shadow's alpha: no depth, so the occlusion pass (render.js) sees the pedestal, not a plane
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ depthWrite: false }));
   floor.receiveShadow = true;
   const ground = new THREE.Group();
   ground.name = 'stage';
@@ -116,13 +124,12 @@ export function createStage(renderer, scene) {
   }
 
   // Fit the floor, pedestal, key light and shadow frustum to a loaded model;
-  // its meshes receive shadows and reflect the environment (whether a part
+  // its meshes receive shadows (reflection strength: materials.js; whether a part
   // casts a shadow follows its opacity: parts.js).
   function adopt(root) {
     root.traverse((o) => {
       if (!o.isMesh) return;
       o.receiveShadow = true;
-      o.material.envMapIntensity = ENV;
     });
     const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3());
     const r = 0.5 * Math.hypot(size.x, size.y), c = box.getCenter(new THREE.Vector3());
@@ -145,8 +152,8 @@ export function createStage(renderer, scene) {
 
   // Re-read the --stage-* tokens.
   function sync() {
-    disc.material.color.set(token('--stage-disc') || '#8f9aa6');
-    floor.material.opacity = +token('--stage-shadow') || 0.22;
+    disc.material.color.set(token('--stage-disc'));
+    floor.material.opacity = +token('--stage-shadow');
   }
   sync();
 

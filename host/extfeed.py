@@ -4,7 +4,7 @@
 (host/flight.py `ray`) and plans on it as it plans on a frame. Host/host.py hands an external View to the
 mode's `ext`; the under-plate camera's frames go to `frame` as ever.
 
-- `use_ext(only=False)`: switch it on. The filter keeps `KEEP` s of observations so views and frames that
+- `use_ext(only=False, belief=None)`: switch it on (`belief`: the plate pose the mounted views are read against). The filter keeps `KEEP` s of observations so views and frames that
   reach the host out of exposure order are put back in order (host/flightobs.py). `only`: the filter takes
   the external views alone (Catch.frame, Return.frame skip the flight; the under-plate camera still
   balances a landed ball, and Return's κ learning, which reads its frames, is idle).
@@ -34,10 +34,11 @@ class ExtFeed:
     flight: Flight
     ext_only = False
     ext_every = EVERY  # s between plans on views (the filter takes every view)
+    ext_belief: str | None = None  # the plate pose a mounted view is read against (host/host.py pose_at kind; None: the host's own)
     _ext_last = -np.inf
 
-    def use_ext(self, only: bool = False, keep: float = KEEP) -> None:
-        self.ext_only = only
+    def use_ext(self, only: bool = False, keep: float = KEEP, belief: str | None = None) -> None:
+        self.ext_only, self.ext_belief = only, belief
         self.flight.keep(keep)
 
     def ext(self, v, host) -> None:
@@ -46,7 +47,7 @@ class ExtFeed:
             return
         o, d = v.origin, v.direction
         if v.mounted:  # on the plate: where the host believes the plate was when the view was exposed
-            R, x = host.belief(v.pose_t)
+            R, x = host.belief(v.pose_t) if self.ext_belief is None else host.belief(v.pose_t, self.ext_belief)
             o, d = x + R @ o, R @ d
         self.flight.ray(v.t, o, d, v.sigma)
         now = max(v.ready, host.t)

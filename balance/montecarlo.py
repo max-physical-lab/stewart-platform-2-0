@@ -6,11 +6,12 @@ Each trial draws (uniform unless noted; balance/scenarios.py runs it):
   push (300–800 mm/s² for 0.2–0.8 s), drop (scenarios.py DROP: r ≤ 60 mm,
   10–40 mm high, each sideways component within ±141 mm/s), any direction;
 - the ball: golf or ping-pong;
-- the camera: latency 10–40 ms, noise 0.2–1.0 px (both ASSUMED today);
+- the camera: latency 10–40 ms, noise 0.2–1.0 px (both ASSUMED today; --latency / --noise move the ranges, the
+  draws stay the same, so a shifted range is a paired comparison);
 - the hidden level error: roll and pitch each within ±LEVEL deg.
 A trial succeeds when the ball stays on the plate and settles (scenarios.py).
 
-    uv run python -m balance.montecarlo [-n 200] [--seed 0] [-j N] [--ctl k=v,…] [--kf k=v,…] [--shard i/k] [-o design/out/balance]
+    uv run python -m balance.montecarlo [-n 200] [--seed 0] [-j N] [--ctl k=v,…] [--kf k=v,…] [--belief command|lagged] [--latency lo:hi] [--noise lo:hi] [--shard i/k] [-o design/out/balance]
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
+from host.host import BELIEFS
 from space import shard
 from space.cores import count, workers
 
@@ -33,10 +35,21 @@ from .sensor import CameraSpec
 
 LEVEL = 1.5  # deg
 KINDS = ("offset", "flick", "push", "drop")
-_laws: dict = {"control": ControlSpec(), "kf": KFSpec()}  # the workers' balancer, set by _init
+_laws: dict = {"control": ControlSpec(), "kf": KFSpec(), "belief": "command"}  # the workers' balancer, set by _init
 
 
-def draw(rng: np.random.Generator) -> tuple[dict, str, CameraSpec]:
+LATENCY_MS, NOISE_PX = (10.0, 40.0), (0.2, 1.0)
+
+
+def span(text: str) -> tuple[float, float]:
+    """'lo:hi' -> (lo, hi)."""
+    lo, hi = (float(x) for x in text.split(":"))
+    if not 0 <= lo <= hi:
+        raise argparse.ArgumentTypeError(f"{text!r}: want 0 <= lo <= hi")
+    return lo, hi
+
+
+def draw(rng: np.random.Generator, latency_ms=LATENCY_MS, noise_px=NOISE_PX) -> tuple[dict, str, CameraSpec]:
     kind = KINDS[rng.integers(len(KINDS))]
     angle = float(rng.uniform(0, 360))
     case = {"kind": kind, "angle": angle, "level": rng.uniform(-LEVEL, LEVEL, 2).round(3).tolist()}
@@ -51,7 +64,7 @@ def draw(rng: np.random.Generator) -> tuple[dict, str, CameraSpec]:
         d = drop_case(rng, u)
         case["xy"], case["height"], case["v"] = d["xy"].round(2).tolist(), d["height"], d["v"].round(1).tolist()
     ball = ("golf", "pingpong")[rng.integers(2)]
-    cam = CameraSpec(latency=float(rng.uniform(0.010, 0.040)), noise_px=float(rng.uniform(0.2, 1.0)))
+    cam = CameraSpec(latency=float(rng.uniform(*latency_ms)) / 1000, noise_px=float(rng.uniform(*noise_px)))
     return case, ball, cam
 
 
@@ -59,18 +72,19 @@ def _f(x) -> str:
     return "  —  " if x is None else f"{x:.2f}"
 
 
-def _init(ctl: str, kf: str) -> None:
+def _init(ctl: str, kf: str, belief: str = "command") -> None:
+    _laws["belief"] = belief
     _laws["control"] = replace(ControlSpec(), **overrides(ctl))
     _laws["kf"] = replace(KFSpec(), **overrides(kf))
 
 
 def trial(args) -> dict:
     i, case, ball, cam = args
-    m, _ = run(case, ball, camera=cam, kf=_laws["kf"], control=_laws["control"], seed=i)
+    m, _ = run(case, ball, camera=cam, kf=_laws["kf"], control=_laws["control"], seed=i, belief=_laws["belief"])
     return {"i": i, "case": case, "ball": ball, "latency": cam.latency, "noise_px": cam.noise_px, **m}
 
 
-def result(n: int, seed: int, ctl: str, kf: str, trials: list[dict]) -> dict:
+def result(n: int, seed: int, ctl: str, kf: str, trials: list[dict], belief: str = "command") -> dict:
     """The run's report from its trials (all of them, or a merge's): the settling per kind, printed."""
     ok = [t for t in trials if not t["lost"] and t["settle"] is not None]
     summary = {}
@@ -83,7 +97,7 @@ def result(n: int, seed: int, ctl: str, kf: str, trials: list[dict]) -> dict:
         s = summary[kind]
         print(f"{kind:7} {s['ok']:3}/{s['n']:3} settle  lost {s['lost']}  "
               f"median {_f(s['settle_median'])} s  p90 {_f(s['settle_p90'])} s")
-    return {"n": n, "seed": seed, "ctl": ctl, "kf": kf, "summary": summary, "trials": trials}
+    return {"n": n, "seed": seed, "ctl": ctl, "kf": kf, "belief": belief, "summary": summary, "trials": trials}
 
 
 def main() -> None:
@@ -93,15 +107,18 @@ def main() -> None:
     ap.add_argument("-j", type=count, default=None, help="worker processes")
     ap.add_argument("--ctl", default="", help="ControlSpec overrides, k=v,k=v")
     ap.add_argument("--kf", default="", help="KFSpec overrides, k=v,k=v")
+    ap.add_argument("--belief", default="command", choices=BELIEFS, help="the host's plate pose for reading frames (host/host.py)")
+    ap.add_argument("--latency", type=span, default=LATENCY_MS, help="camera latency range lo:hi, ms")
+    ap.add_argument("--noise", type=span, default=NOISE_PX, help="camera noise range lo:hi, px")
     ap.add_argument("-o", "--out", type=Path, default=ROOT / "design" / "out" / "balance")
     shard.add(ap)
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(args.seed)
-    jobs = shard.take([(i, *draw(rng)) for i in range(args.n)], args.shard)  # all drawn first: k shards = the whole run
-    with ProcessPoolExecutor(args.j or workers(), initializer=_init, initargs=(args.ctl, args.kf)) as ex:  # space/cores.py
+    jobs = shard.take([(i, *draw(rng, args.latency, args.noise)) for i in range(args.n)], args.shard)  # all drawn first: k shards = the whole run
+    with ProcessPoolExecutor(args.j or workers(), initializer=_init, initargs=(args.ctl, args.kf, args.belief)) as ex:  # space/cores.py
         trials = list(ex.map(trial, jobs))
-    res = result(args.n, args.seed, args.ctl, args.kf, trials)
+    res = result(args.n, args.seed, args.ctl, args.kf, trials, args.belief)
     if args.shard:  # the merge (tools/shardmerge.py) summarises and draws
         (args.out / shard.name("montecarlo", args.shard)).write_text(json.dumps({**res, "shard": list(args.shard)}))
         print(f"shard {args.shard[0]}/{args.shard[1]}: {len(trials)} trials -> {args.out}")

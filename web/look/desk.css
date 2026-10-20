@@ -5,56 +5,55 @@
    out per size: [data-min] shows from that size up, [data-only] at that
    size alone, [data-c] in the collapsed title (also: and when open; only:
    collapsed alone). A phone stacks them in one scrolling column. The kinds'
-   surfaces are look/kinds.css's; the top bar is look/topbar.css. */
+   surfaces are look/kinds.css's; the title row is look/components.css's; the
+   top bar is look/topbar.css. */
 .desk { position: fixed; inset: 0; z-index: 3; pointer-events: none; } /* over the view cube (2) */
 .win { position: absolute; display: flex; flex-direction: column; min-height: 0; pointer-events: auto;
   box-sizing: border-box; }
-.win.card { padding: 8px 12px 12px; }
-.win.panel { padding: 8px 11px 11px; }
+/* a window's buttons take the desk's size (components.css .win) and, on a card, the field fill */
+.win.card { --btn-bg: var(--field); --btn-line: transparent; }
 .win.dragging { --lift: var(--float-shadow-drag); }
 .win .body { display: flex; flex-direction: column; min-width: 0; animation: settle-in 160ms var(--fold-ease); }
 @keyframes settle-in { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .win .body { animation: none; } }
 
-/* the title row: lights, name, the window's own (summary, legend, choices) */
-.win > .head { display: flex; align-items: center; gap: 8px; height: 20px; margin: 0 0 8px; padding-right: 16px;
-  user-select: none; -webkit-user-select: none; white-space: nowrap; min-width: 0;
-  font: 600 var(--text-label) var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-muted); }
-.win.panel > .head { color: var(--panel-muted); }
-.win > .head::before { display: none; } /* look/kinds.css marks: here the lights take the corner */
-.win > .head .name::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 7px;
-  vertical-align: 0.1em; background: var(--kind); }
-.win.card > .head .name::before { clip-path: polygon(0 0, 100% 50%, 0 100%); }
-.win.panel > .head .name::before { background: none; box-shadow: inset 0 0 0 1.25px var(--kind); border-radius: 50%; }
+/* the title row (components.css .title): its height is the window's; room for the grip */
+.win > .head { height: 20px; padding-right: var(--space-5); }
 .win > .head > * { flex: none; }
-.win > .head .end { margin-left: auto; display: flex; gap: 10px; align-items: center; min-width: 0; flex: 0 1 auto; overflow: hidden;
-  letter-spacing: 0; text-transform: none; font-weight: 400; }
-.win .mini { letter-spacing: 0; text-transform: none; font-weight: 400; font-variant-numeric: tabular-nums; }
+.win > .head .end { margin-left: auto; display: flex; gap: var(--gap); align-items: center; min-width: 0; flex: 0 1 auto; overflow: hidden; }
+.win.panel > .head { color: var(--panel-muted); }
+.win .mini { font-variant-numeric: tabular-nums; }
 .win.panel .mini { color: var(--panel-ink); } .win.card .mini { color: var(--ink); }
 
-/* the lights: − smaller, + larger; macOS's colors, glyphs on hover */
-.lights { display: flex; gap: 4px; flex: none; }
-.lights button { width: 9px; height: 9px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
-  font: 700 8px/9px var(--font-mono); color: transparent; display: grid; place-items: center; }
-.lights .min { background: #febc2e; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2); }
-.lights .max { background: #28c840; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2); }
-.win:hover .lights button:not(:disabled) { color: rgba(0, 0, 0, 0.55); }
-.lights button:disabled { background: var(--field-line); box-shadow: none; cursor: default; }
-.win.panel .lights button:disabled { background: var(--panel-line); }
-.lights button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+/* the lights: − smaller, + larger; 22px buttons (a hit area over --hit), the glyph always shown, dimmed where the size cannot step */
+.lights { display: flex; gap: var(--space-1); flex: none; margin: -1px 0; }
+.lights button { width: 22px; height: 22px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; flex: none;
+  font: var(--weight-strong) var(--text-ui-s)/22px var(--font-mono); color: var(--ink-muted); background: var(--soft);
+  display: grid; place-items: center; }
+.lights button:not(:disabled):hover { color: var(--ink); }
+.lights button:disabled { opacity: 0.35; cursor: default; }
+.win.panel .lights button { color: var(--panel-muted); background: var(--panel-line); }
+.win.panel .lights button:not(:disabled):hover { color: var(--panel-ink); }
 
-/* the grip: six dots, top right */
-.win > .grip { position: absolute; top: 12px; right: 9px; width: 9px; height: 13px; cursor: grab; touch-action: none;
+/* the grip: six dots, top right; its hit area is the --hit square */
+.win > .grip { position: absolute; top: var(--space-5); right: var(--space-3); width: 9px; height: 13px; cursor: grab; touch-action: none;
   opacity: 0.35; color: var(--ink); background: radial-gradient(circle, currentColor 1px, transparent 1.4px) 0 0 / 4.5px 4.5px;
   transition: opacity 120ms; }
+.win > .grip::before { content: ''; position: absolute; inset: calc((var(--hit) - 13px) / -2) calc((var(--hit) - 9px) / -2); }
 .win.panel > .grip { color: var(--panel-ink); }
 .win > .grip:hover, .win.dragging > .grip { opacity: 0.85; }
 .win.dragging > .grip { cursor: grabbing; }
 
+/* a window stays in the view: on a desktop (not the phone's sheet, phone.css) a window taller than it scrolls its body
+   (disturb's card at its largest) */
+@media (min-width: 641px) and (min-height: 521px) {
+  .win { max-height: calc(100% - 24px); }
+  #win-disturb > .body { overflow: auto; }
+}
+
 /* sizes */
-.win[data-size="c"] { padding-bottom: 8px; width: max-content !important; }
+.win[data-size="c"] { padding-bottom: var(--space-3); width: max-content !important; }
 .win[data-size="c"] > .head { margin-bottom: 0; }
-.win[data-size="c"] > .head .end { margin-left: 14px; }
+.win[data-size="c"] > .head .end { margin-left: var(--gap); }
 .win[data-size="c"] > .body,
 .win[data-size="c"] > .head > :not(.lights):not(.name):not([data-c]),
 .win[data-size="c"] > .head .end > :not([data-c]),
@@ -69,8 +68,8 @@
 .guide { position: fixed; z-index: 50; pointer-events: none; display: none; }
 .guide.v { top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--guide); }
 .guide.h { left: 0; right: 0; height: 0; border-top: 1px dashed var(--guide); }
-.toast { position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 4px); z-index: 60; pointer-events: none;
-  background: var(--pill-on); color: var(--pill-on-ink); border-radius: var(--radius-pill); padding: 5px 14px;
+.toast { position: fixed; left: 50%; bottom: var(--space-5); transform: translate(-50%, 4px); z-index: 60; pointer-events: none;
+  background: var(--pill-on); color: var(--pill-on-ink); border-radius: var(--radius-pill); padding: var(--space-2) var(--space-5);
   font: var(--text-ui-s) var(--font-mono); opacity: 0; transition: opacity 200ms, transform 200ms; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 
@@ -82,23 +81,17 @@
 .win .chart { position: relative; min-height: 0; }
 .win .chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* a row of values in the charts' colors (a window's small size) */
-.vals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 14px; font: var(--text-data) var(--font-mono);
+.vals { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-1) var(--space-5); font: var(--text-data) var(--font-mono);
   font-variant-numeric: tabular-nums; }
-.vals span { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.vals em { font-style: normal; display: flex; align-items: center; gap: 6px; color: var(--ink-muted); }
+.vals span { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.vals em { font-style: normal; display: flex; align-items: center; gap: var(--space-2); color: var(--ink-muted); }
 .panel .vals em { color: var(--panel-muted); }
-/* two choices in a dark title (Pose | Cranks) */
-.seg.dark { gap: 0; border: 1px solid var(--panel-line); border-radius: 6px; overflow: hidden; flex-wrap: nowrap; }
-.seg.dark button { border: 0; border-radius: 0; background: none; color: var(--panel-muted); padding: 2px 9px 3px;
-  font: 600 var(--text-label) var(--font-mono); letter-spacing: 0.1em; }
-.seg.dark button.on { background: var(--panel-ink); color: var(--panel); }
 .win .meter { grid-template-columns: 34px 1fr 5ch; height: 17px; margin: 0; }
-.win .big { font: 600 var(--text-big) var(--font-mono); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .win .line { display: flex; justify-content: space-between; height: auto; color: var(--panel-muted); }
-.win .line b { color: var(--panel-ink); font-weight: 400; font-variant-numeric: tabular-nums; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.win .line b { color: var(--panel-ink); font-weight: var(--weight-regular); font-variant-numeric: tabular-nums; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
 .pair span { display: block; color: var(--panel-muted); }
-.win .note { margin: 6px 0 0; }
-.win .buttons { margin: 8px 0 0; }
-.cells { display: grid; gap: 6px; }
+.win .note { margin: var(--space-2) 0 0; }
+.win .buttons { margin: var(--space-3) 0 0; }
+.cells { display: grid; gap: var(--space-2); }
 .cells > * { min-width: 0; }

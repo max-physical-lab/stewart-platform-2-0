@@ -48,7 +48,7 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = Ca
     p, sim, host, sensor, link = sensed(truth or nominal, camera, seed, level, ext)
     ret = Return(nominal, sensor.cam, target, spec, flight)
     if ext is not None:  # external cameras feed the flight filter (balance/exttrack.py ExtOpt; host/extfeed.py)
-        ret.use_ext(ext.only)
+        ret.use_ext(ext.only, belief=ext.belief)
     host.mode = ret  # pyright: ignore[reportAttributeAccessIssue] — Host.mode is typed as its first mode (Hold)
     return p, Runner(host, sim, sensor, link=link()), ret
 
@@ -118,7 +118,9 @@ def metrics(t, pos, log: Log, ret: Return, target, t0, st) -> dict:
            "tick_us_p99": 1e6 * float(np.percentile(ret.stats["tick_s"], 99)) if ret.stats["tick_s"] else None,
            "follow_err_deg": float(np.degrees(log.err)), "over23_ms": 1e3 * log.over, "tripped": log.tripped,
            "load_max": float(load.max()) if load.size else None, "landing": None, "err": None,
-           "kappa": {"mean": ret.kappa.mean, "sd": ret.kappa.sd, "n": ret.kappa.n, "last": ret.kappa.last}}
+           "kappa": {"mean": ret.kappa.mean, "sd": ret.kappa.sd, "n": ret.kappa.n, "last": ret.kappa.last},
+           "level": None if ret.level is None else {"mean": ret.level.mean.tolist(), "sd": ret.level.sd.tolist(),
+                                                     "n": ret.level.n, "rejected": dict(ret.level.rejected)}}
     if st is not None:
         out.update({"sigma_L": st.sigma_L, "theta": st.theta, "phi": st.phi, "u": st.u, "tf": st.tf, "t_c": st.t_c - t0,
                     "use": st.use})

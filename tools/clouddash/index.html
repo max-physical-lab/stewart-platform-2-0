@@ -24,6 +24,8 @@ h1 { font-size:18px; margin:0 12px 0 0; }
 .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:12px; }
 .card h2 { font-size:13px; font-weight:600; margin:0 0 6px; color:var(--mute); }
 .chart { position:relative; height:280px; }
+#kpit { width:100%; border-collapse:collapse; margin-top:8px; font-size:12px; font-variant-numeric:tabular-nums; }
+#kpit th, #kpit td { text-align:left; padding:3px 8px 3px 0; border-top:1px solid var(--line); color:var(--mute); } #kpit td:last-child { color:var(--fg); }
 #err { color:var(--bad); font-size:12px; min-height:1em; }
 @media (max-width:600px) { .chart { height:220px; } .ranges { margin-left:0; } }
 </style>
@@ -43,6 +45,8 @@ h1 { font-size:18px; margin:0 12px 0 0; }
   <div id="err"></div>
   <div class="card"><h2>CPU: busy cores by session</h2><div class="chart"><canvas id="cpu"></canvas></div></div>
   <div class="card"><h2>Memory: GB in use by session</h2><div class="chart"><canvas id="mem"></canvas></div></div>
+  <div class="card"><h2>Batches: where the capacity went (% of the box)</h2><div class="chart"><canvas id="kpi"></canvas></div>
+    <table id="kpit"></table></div>
 </main>
 <script>
 // Read-only: the page only GETs /api/usage (tools/clouddash/server.py) every 5 s.
@@ -77,21 +81,30 @@ function chart(id, unit) {
 }
 const cpu = chart('cpu', 'cores'), mem = chart('mem', 'GB');
 
+// A chart gets at most BINS points per session: the samples (one per 5 s) are averaged into equal time bins
+// over the shown span. Drawing every raw sample made a 6 h redraw take ~3 s, and the 5 s tick redraws.
+const BINS = 400;
+function first(t) { let lo = 0, hi = rows.length; while (lo < hi) { const m = (lo + hi) >> 1; if (rows[m].t < t) lo = m + 1; else hi = m; } return lo; }
 function series(k) {  // k = 0: cores, 1: GB -> {session: [{x, y}]}, with a gap (null) where the box was down
-  const t0 = rows.length ? rows[rows.length - 1].t - span : 0, out = {}, seen = new Set();
-  const shown = rows.filter(r => r.t >= t0);
-  for (const r of shown) for (const n in r.jobs) seen.add(labels[n] || n);
+  if (!rows.length) return { [OTHER]: [] };
+  const end = rows[rows.length - 1].t, i0 = first(end - span), t0 = rows[i0].t;
+  const w = Math.max((end - t0) / BINS, 1), gap = Math.max(30, w), seen = new Set(), out = {};
+  for (let i = i0; i < rows.length; i++) for (const n in rows[i].jobs) seen.add(labels[n] || n);
   const keys = [...[...seen].sort(), OTHER];
   for (const s of keys) out[s] = [];
-  let prev = null;
-  for (const r of shown) {
-    if (prev && r.t - prev > 30) for (const s of keys) out[s].push({ x: (r.t + prev) / 2, y: null });
-    const sum = {};
-    for (const n in r.jobs) { const s = labels[n] || n; sum[s] = (sum[s] || 0) + r.jobs[n][k]; }
-    const total = k ? r.mem : r.cores, jobs = Object.values(sum).reduce((a, b) => a + b, 0);
-    for (const s of keys) out[s].push({ x: r.t, y: s === OTHER ? Math.max(0, total - jobs) : (sum[s] || 0) });
-    prev = r.t;
+  let bin = null, prev = null;
+  const flush = () => { if (bin) for (const s of keys) out[s].push({ x: bin.t / bin.n, y: (bin.v[s] || 0) / bin.n }); bin = null; };
+  for (let i = i0; i < rows.length; i++) {
+    const r = rows[i], b = Math.floor((r.t - t0) / w);
+    if (prev !== null && r.t - prev > gap) { flush(); for (const s of keys) out[s].push({ x: (r.t + prev) / 2, y: null }); }
+    if (bin && bin.b !== b) flush();
+    bin ??= { b, n: 0, t: 0, v: {} };
+    let jobs = 0;
+    for (const n in r.jobs) { const s = labels[n] || n, y = r.jobs[n][k]; bin.v[s] = (bin.v[s] || 0) + y; jobs += y; }
+    bin.v[OTHER] = (bin.v[OTHER] || 0) + Math.max(0, (k ? r.mem : r.cores) - jobs);
+    bin.n++; bin.t += r.t; prev = r.t;
   }
+  flush();
   return out;
 }
 function draw(c, k, cap) {
@@ -135,7 +148,25 @@ for (const [name, s] of RANGES) {
     draw(cpu, 0, cpu.options.scales.y.max); draw(mem, 1, mem.options.scales.y.max); };
   bar.append(btn);
 }
-tick(); setInterval(tick, 5000);
+const KPI = [['useful_pct', 'useful', '#59a14f'], ['cpu_busy_pct', 'CPU busy', '#4e79a7'], ['slot_use_pct', 'slots held', '#9aa1ad'],
+  ['failed_pct', 'failed', '#e15759'], ['overhead_pct', 'overhead', '#f28e2b']];
+const kc = new Chart(document.getElementById('kpi'), { type: 'line', data: { labels: [], datasets: [] }, options: {
+  animation: false, maintainAspectRatio: false, spanGaps: true, elements: { line: { borderWidth: 1.5 }, point: { radius: 2 } },
+  scales: { x: { ticks: { color: css('--mute'), maxTicksLimit: 8 }, grid: { color: css('--line') } },
+            y: { min: 0, ticks: { color: css('--mute') }, grid: { color: css('--line') } } },
+  plugins: { legend: { position: 'bottom', labels: { color: css('--fg'), boxWidth: 12 } } } } });
+async function kpis() {
+  try {
+    const k = await (await fetch('/api/kpi')).json();
+    kc.data.labels = k.map(r => r.batch.replace('batch-', '').slice(4, 11));
+    kc.data.datasets = KPI.map(([f, label, c]) => ({ label, data: k.map(r => r[f]), borderColor: c, backgroundColor: c }));
+    kc.update('none');
+    document.getElementById('kpit').innerHTML = '<tr><th>batch</th><th>box h</th><th>$</th><th>$/useful vCPU·h</th><th>top waste</th></tr>' +
+      k.slice(-6).reverse().map(r => `<tr><td>${r.batch.replace('batch-', '')}</td><td>${r.box_h}</td><td>${r.cost_usd}</td>` +
+        `<td>${r.usd_per_useful_vcpu_h ?? '–'}</td><td>${r.top_waste.name} ${r.top_waste.pct}%</td></tr>`).join('');
+  } catch (e) { /* the trend card is optional */ }
+}
+tick(); setInterval(tick, 5000); kpis(); setInterval(kpis, 60000);
 </script>
 </body>
 </html>

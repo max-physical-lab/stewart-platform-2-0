@@ -44,7 +44,7 @@ test('catch: the host plan in its own words until the hand-off, then Balance', (
   const c = (phase, more = {}, sim) => status(frame({ t: 1, catch: { phase, caught: 0, events: [], est: null, ...more } }, sim),
     { mode: 'catch', target: [0, 0], settle: 5 });
   assert.equal(c('approaching').text, 'going home');
-  assert.match(c('waiting').say, /Drop a ball/);
+  assert.match(c('waiting').say, /Place a ball/);
   assert.match(c('approaching', { zWait: 84.73 }).say, /up to the wait height \(z 84\.7 mm\)/);
   assert.match(c('waiting', {}, { rt: 1, ball: { pos: [0, 0, 0] } }).say, /watching for a ball/);
   assert.match(c('watching', { est: { vel: [0, 0, -300] } }).say, /300 mm\/s/);

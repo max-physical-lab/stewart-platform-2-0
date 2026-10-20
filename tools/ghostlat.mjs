@@ -1,19 +1,29 @@
 // A study, not part of any page: the ghost's drag → answer latency if it
 // asked the host for every slider pose (host/place.py over the network),
-// paced as a drag would be (pace.js: ≤ 30 Hz, the latest wins, each from the
-// last answer). Run in a control page's console (or by an agent through the
-// browser tools), served by the host to measure (tools/felix-serve.sh: felix
-// over WiFi):
-//   const { run } = await import('./control/ghostlat.js'); await run({ seconds: 20 })
+// paced as a drag would be (web/control/pace.js: ≤ 30 Hz, the latest wins,
+// each from the last answer). Node, against a host that serves the pages
+// (npm run serve; felix over WiFi: tools/felix-serve.sh):
+//   HOST=http://100.118.39.104:8710 node tools/ghostlat.mjs 20   # seconds
+// or `const { run } = await import('./tools/ghostlat.mjs'); await run({ seconds: 20 })`.
 // A slider swept at `hz` input events a second (axis `axis`, ±amp about
 // `home`, default pose 0, one sine per `period` s) -> {inputs, answers, lag:
 // {p50, p90, max} ms from the input to its answer (pace.js: from the latest
 // input it answers, a lower bound; drawing adds the next animation frame),
 // rtt: one question at a time, the same stats}.
-import { ask } from '../shared/inspect.js';
-import { makePacer } from './pace.js';
+import { fileURLToPath } from 'node:url';
+import { makePacer } from '../web/control/pace.js';
 
+const HOST = process.env.HOST ?? 'http://127.0.0.1:8710';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// The page's question (web/shared/inspect.js ask, with the host's URL): GET with no body, else POST of JSON.
+async function ask(what, body) {
+  const r = await fetch(`${HOST}/api/${what}`, body === undefined ? {}
+    : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const out = await r.json();
+  if (!r.ok) throw new Error(out.error ?? `HTTP ${r.status}`);
+  return out;
+}
 
 function stats(xs) {
   if (!xs.length) return { n: 0 };
@@ -45,4 +55,8 @@ export async function run({ seconds = 20, hz = 60, axis = 1, amp = 20, period = 
     rtt.push(performance.now() - t);
   }
   return { inputs: k, answers: lags.length, lag: stats(lags), rtt: stats(rtt) };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  console.log(JSON.stringify(await run({ seconds: +(process.argv[2] ?? 20) }), null, 2));
 }

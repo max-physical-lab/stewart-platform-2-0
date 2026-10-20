@@ -27,7 +27,7 @@ for _s in ("sine", "chirp", "wind"):
     LIMITS[_s] = LIMITS["push"]
 # the gestures' own (host/primitive.py STREAM, HIT): under the battery's verified margins; the ball's are per ball
 # (host/ballcaps.py: a wind is a fraction of the ball's weight, a kick its speed × its mass), none here
-LIMITS["hold"] = LIMITS["stream"] = {"force": 60.0, "torque": 3.0, "base": 8.0}
+LIMITS["hold"] = LIMITS["stream"] = {"force": 60.0, "torque": 3.0, "base": 1.5}
 MASS_MAX = 10.0  # kg (4 kg at 60 mm: a third of the drives' torque)
 AXES = {"roll": [1, 0, 0], "pitch": [0, 1, 0], "yaw": [0, 0, 1]}
 KINDS = {
@@ -39,7 +39,7 @@ KINDS = {
     "weight": {"label": "Weight", "mass": 0.1, "at": [80, 0]},
     "sine": {"label": "Sinusoid", "shape": "sine", "on": "force", "size": 1.0, "f": 4.0, "T": 4.0, "at": [0, 0],
              "dir": [0, 0, -1]},
-    "chirp": {"label": "Chirp 0.5–30 Hz", "shape": "chirp", "on": "force", "size": 1.0, "f0": 0.5, "f1": 30.0, "T": 20.0,
+    "chirp": {"label": "Chirp 0.5–100 Hz", "shape": "chirp", "on": "force", "size": 1.0, "f0": 0.5, "f1": 100.0, "T": 20.0,
               "at": [0, 0], "dir": [0, 0, -1]},
     "wind": {"label": "Wind", "shape": "wind", "on": "force", "size": 0.5, "mean": 2.0, "lo": 0.2, "hi": 6.0, "T": 10.0,
              "at": [0, 0], "dir": [1, 0, 0]},

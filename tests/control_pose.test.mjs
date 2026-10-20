@@ -16,13 +16,13 @@ test('the target starts at the host home, and the sliders read 0 there (not pose
 });
 
 test('a slider moves the target from home; Home puts it back', async () => {
-  const { p, ranges, calls, home } = panel();
+  const { p, ranges, calls, rest } = panel();
   ranges[2].value = '10';
   ranges[2].dispatch('input');
   await tick(); // no walls yet: the host's answer decides
   assert.deepEqual(p.pose(), [0, 0, 40, 0, 0, 0]); // absolute: home + 10
   assert.deepEqual(calls.pose.at(-1), [[0, 0, 40, 0, 0, 0], false]); // the user's
-  home.dispatch('click');
+  rest.dispatch('click');
   await tick();
   assert.deepEqual(p.pose(), HOME);
   assert.deepEqual(calls.settle.at(-1), HOME);
@@ -129,7 +129,7 @@ test('a pose the host refuses leaves the target at the last it closed, and says 
   drag(ranges, 0, 8);
   await tick();
   assert.deepEqual(p.pose(), [3, 0, 30, 0, 0, 0]);
-  assert.match(p.root.textContent, /unreachable: leg 2 out of reach on the way/);
+  assert.match(p.root.textContent, /out of reach: leg 2 out of reach on the way/);
   assert.deepEqual(calls.pose.at(-1)[0], [3, 0, 30, 0, 0, 0]); // nothing unreachable was sent
   assert.deepEqual(calls.shown.at(-1).plate, [3, 0, 30, 0, 0, 0]); // the ghost on the target
 });
@@ -152,7 +152,7 @@ test('a sure target the host refuses after all goes back to the last it closed, 
   assert.deepEqual(calls.pose.at(-1)[0], [0, 0, 35, 0, 0, 0]); // sent back
   assert.deepEqual(calls.settle.at(-1), [0, 0, 35, 0, 0, 0]); // checked anew where it went back to
   assert.deepEqual(calls.ask.at(-1), [0, 0, 35, 0, 0, 0]); // and its walls
-  assert.match(p.root.textContent, /unreachable: leg 1/);
+  assert.match(p.root.textContent, /out of reach: leg 1/);
 });
 
 test('a reconnect (hello: home, then the mode set again) forgets the host\'s answers', async () => {

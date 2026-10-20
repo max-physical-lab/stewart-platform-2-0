@@ -22,8 +22,13 @@ TARGETS = ("plate", "ball", "base")
 KINDS_P = ("force", "torque", "accel", "mass")
 PROFILES = ("impulse", "hold", "stream", "periodic", "noise")
 OF = {("plate", "force"): "force", ("plate", "torque"): "torque", ("base", "accel"): "base", ("ball", "force"): "ball"}
-STREAM = {"force": 60.0, "torque": 3.0, "base": 8.0}  # N, N·m, m/s²: a held or streamed level's cap (the ball's: host/ballcaps.py, per ball)
-HIT = {"force": 2.5, "torque": 0.8, "base": 0.5}  # N·s, N·m·s, m/s: an impulse's cap (the ball's: host/ballcaps.py)
+# N, N·m, m/s²: a held or streamed level's cap (the ball's: host/ballcaps.py, per ball). The table's is under the table-shake
+# ladder's worst margin (1.68 m/s² at 0.5 Hz, golf: it is the plate's cone, g·sin(tilt)): a slide or a loop at 8 m/s²
+# lost the ball at 1 and 2 Hz in every machine sample (host/capcheck.py, 2026-10-20)
+STREAM = {"force": 60.0, "torque": 3.0, "base": 1.5}
+# N·s, N·m·s, m/s: an impulse's cap (the ball's: host/ballcaps.py). The torque's 0.5 is 63 % of the lowest stall trip
+# (roll 0.795, pitch 0.83, yaw 1.08 N·m·s: docs/impulse-singularity.md); 0.8 was on roll's
+HIT = {"force": 2.5, "torque": 0.5, "base": 0.5}
 TTL = 1.0  # s of simulated time: a stream the page stopped feeding ends
 RECIPE = {"impulse": "tap", "hold": "press", "stream": "drag", "noise": "wind"}
 NAME = {  # (shape, on): the word for it

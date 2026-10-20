@@ -17,14 +17,15 @@
 .floating.dragging { --lift: var(--float-shadow-drag); }
 .card, .panel, .sys { box-shadow: inset 3px 0 0 var(--kind), var(--lift); }
 
-/* the title: mark, name, then the last of it (a legend, the fold button) at the right */
-.card > h2 > :last-child, .panel > h2 > :last-child { margin-left: auto; }
-/* the mark, drawn (no font has to have the glyph): ▸ control, ○ observe, ■ system */
-.card > h2::before, .panel > h2::before, .sys .title h1::before { content: ''; flex: none; width: 7px; height: 7px;
-  align-self: center; background: var(--kind); }
-.card > h2::before { clip-path: polygon(0 0, 100% 50%, 0 100%); }
-.panel > h2::before { background: none; box-shadow: inset 0 0 0 1.5px var(--kind); border-radius: 50%; }
-.sys .title h1::before { display: inline-block; margin-right: 8px; vertical-align: 0.12em; border-radius: 1.5px; }
+/* the title's mark, drawn (no font has to have the glyph): ▸ control, ○ observe, ■ system;
+   the same size for a card's title, a panel's, a window's (desk.css), the page's name */
+.card > h2::before, .panel > h2::before, .sys .title h1::before, .win > .head .name::before {
+  content: ''; flex: none; width: var(--mark-size); height: var(--mark-size); align-self: center; background: var(--kind); }
+.card > h2::before, .win.card > .head .name::before { clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.panel > h2::before, .win.panel > .head .name::before { background: none; box-shadow: inset 0 0 0 1.5px var(--kind); border-radius: 50%; }
+/* a window's name sits in a span, not a flex row: its mark is inline-block there */
+.win > .head .name::before { display: inline-block; margin-right: var(--space-2); vertical-align: 0.1em; }
+.sys .title h1::before { display: inline-block; margin-right: var(--space-3); vertical-align: 0.12em; border-radius: 1.5px; }
 
 /* movable: a grip (six dots) before the title's button, where the title is dragged from;
    one gap (the title's) between them */
@@ -34,19 +35,19 @@
 
 /* ---------- system: a frosted surface of its own ---------- */
 .sys { background: var(--sys); border: 1px solid var(--sys-line); border-radius: var(--radius-card);
-  padding: 10px 12px; -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); }
-.sys h2 { margin: 9px 0 3px; font: 600 var(--text-label) var(--font-mono); letter-spacing: 0.12em;
-  text-transform: uppercase; color: var(--ink-muted); }
-.sys .big { font: 600 var(--text-big) var(--font-mono); letter-spacing: -0.01em; }
+  padding: var(--space-4) var(--space-5); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); }
+/* the title's sys variant: a section's title, with room above it */
+.sys h2 { margin: var(--space-4) 0 var(--space-2); }
 .sys .say, .sys .muted, .sys .alarm { font: var(--text-data)/1.5 var(--font-mono); }
 .sys .say { margin: 2px 0 0; }
 .sys .muted { color: var(--ink-muted); }
 .sys .hot { color: var(--warn-ink); } .sys .cool { color: var(--soft-ink); }
 .sys .alarm { color: var(--bad-ink); } .sys .fine { color: var(--ok-ink); }
-.sys .hint { font-size: var(--text-ui-s); color: var(--ink-muted); margin: 8px 0 0; }
-.sys .title { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.sys .title h1 { font: 700 var(--text-title) var(--font-ui); margin: 0; }
-.sys .title .btn { padding: 0 8px 1px; }
+.sys .hint { font-size: var(--text-ui-s); color: var(--ink-muted); margin: var(--space-3) 0 0; }
+.sys .title { justify-content: space-between; gap: var(--space-5); }
+.sys .title h1 { font: var(--weight-strong) var(--text-ui) var(--font-ui); letter-spacing: 0; text-transform: none;
+  color: var(--ink); margin: 0; }
+.sys .title .btn { padding: 0 var(--space-3); }
 
 /* windows on the control page's desk (look/desk.css): no rail — the mark
    before the name says the kind; the lift is the surface's, higher dragged */

@@ -82,9 +82,30 @@ class ControlSpec:
     allow: float = 1.0  # mm: the overshoot _guard lets a stop take
 
 
+PROFILES: dict[str, dict[str, float]] = {
+    # a load that stays (wind, a tilted table): the integral works over 40 mm and below 60 mm/s. Constant-load limit
+    # 0.48 → 1.13 m/s²; the price: pushes settle ~32 % slower
+    # (Monte Carlo median 0.93 → 1.23 s, p90 1.33 → 1.52 s), offsets, flicks, drops +0–0.1 s at p90 (docs/balance-limits.md)
+    "windy": {"i_band": 40.0, "i_speed": 60.0},
+    # the cheaper half: speed 30 keeps most of the wind gain (limit 0.8 vs 0.95 m/s², same ladder rung) for a quarter of
+    # the push cost (paired median +0.08 s vs +0.33 s, p90 +0.10 vs +0.19; offsets, flicks, drops unchanged)
+    "breezy": {"i_band": 25.0, "i_speed": 30.0},
+}
+
+
 def overrides(text: str) -> dict:
-    """'k=v,k=v' (the CLIs' --ctl and --kf) as {k: float}."""
-    return {k: float(v) for k, v in (kv.split("=") for kv in text.split(",") if kv)}
+    """'k=v,k=v' (the CLIs' --ctl and --kf) as {k: float}; a bare PROFILES name stands for its fields
+    ('windy,guard=0': the profile first, the explicit fields over it)."""
+    out: dict = {}
+    for item in (x for x in text.split(",") if x):
+        if "=" in item:
+            k, v = item.split("=")
+            out[k] = float(v)
+        elif item in PROFILES:
+            out.update(PROFILES[item])
+        else:
+            raise ValueError(f"{item!r}: not k=v and not a profile ({', '.join(PROFILES)})")
+    return out
 
 
 def gains(spec: ControlSpec) -> np.ndarray:

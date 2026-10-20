@@ -21,7 +21,7 @@ export function powerView(p) {
   switch (p.state) {
     case 'booting': return { text: 'booting', tone: 'cool', say: 'configuring the drives, finding where each crank lies' };
     case 'off': return tripped(p) ? { text: 'off', tone: 'hot', say: 'drives disabled; a leg is still tripped: Clear it, then Enable' }
-      : { text: 'off', tone: 'cool', say: 'drives disabled: the platform rests where it fell. Enable holds it there, then pick a mode' };
+      : { text: 'off', tone: 'cool', say: 'Enable holds the platform here, then pick a mode. Off: it rests where it fell.' };
     case 'enabling': return { text: 'enabling', tone: 'hot', say: 'each drive: zero here, enable, hold here' };
     case 'on': return { text: 'on', tone: 'fine', say: `the host drives it: ${words.f5Hz} Hz crank angles` };
     case 'stopped': return { text: 'stopped', tone: 'hot',
@@ -34,15 +34,16 @@ export function powerView(p) {
   }
 }
 
-// The Power window (the desk's, a card; it never collapses past its Stop:
-// small, the state, a dot per drive and Stop; medium, a cell per drive, the
-// sentence, and every command). Enable becomes Clear while a drive is
-// tripped and the host says a clear would take. send(msg): to the host (link.js).
+// The Power window (the desk's, a card; it never collapses past its commands:
+// small, the state, a dot per drive and the three commands, each whole on one
+// row; medium, a cell per drive and the sentence).
+// Enable becomes Clear while a drive is tripped and the host says a clear
+// would take. send(msg): to the host (link.js).
 export function powerCard(desk, send) {
   const word = el('span', { class: 'pword', 'data-c': 'also' }, '–');
   const dots = el('span', { class: 'legdots', 'data-only': 's', 'data-c': 'also' });
   const cells = el('div', { class: 'cells legs6', 'data-min': 'm' });
-  const say = el('p', { class: 'hint keep2', 'data-min': 'm' }, '');
+  const say = el('p', { class: 'hint', 'data-min': 'm' }, '');
   const status = note();
   const act = (label, action, title) => {
     const b = button(label, () => { status.set(''); send({ type: 'power', action: b.dataset.action }); });
@@ -52,21 +53,35 @@ export function powerCard(desk, send) {
   };
   const enable = act('Enable', 'enable', 'zero each drive where it stands, enable it, hold there');
   const release = act('Release', 'release', 'disable the drives at rest: the platform falls onto its stops');
-  const stop = act('Stop', 'stop', 'E-stop: brake every drive to rest (F7) and hold');
+  const stop = act('E-stop', 'stop', 'brake and hold: every drive brakes to rest (F7) and holds');
   stop.classList.add('danger');
-  for (const b of [enable, release]) b.dataset.min = 'm';
   const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 },
     head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, release, stop), status.root] });
-  let last = '';
+  let last = '', locked = null, p0 = null, base = ''; // locked: why Enable waits (paused, no link), null: it does not
+
+  // Enable is the only one a pause or a lost link holds (Release and E-stop are taken while paused: host/gate.py)
+  function gate(why) {
+    if (locked && !why) status.set('');
+    locked = why;
+    if (why) status.set(why, 'warn');
+    paint();
+  }
+  function paint() {
+    enable.disabled = !p0 || !can(enable.dataset.action, p0) || !!locked;
+    enable.title = locked ?? base;
+    enable.classList.toggle('primary', !enable.disabled);
+  }
 
   return {
     root: w.root,
+    gate,
     // host.power {state, drives, fault, clearable} | undefined (a host without power)
     frame(p) {
       const key = p ? `${p.state}|${p.drives.join()}|${p.fault}|${p.clearable}` : '';
-      if (key === last) return;
+      p0 = p ?? null;
+      if (key === last) { paint(); return; }
       last = key;
-      status.set(''); // a refusal said why the state then would not take the command: the state moved on
+      status.set(locked ?? '', locked ? 'warn' : ''); // a refusal said why the state then would not take the command: the state moved on
       const v = p ? powerView(p) : { text: '–', tone: '', say: '' };
       word.textContent = v.text;
       word.className = `pword ${v.tone}`;
@@ -77,12 +92,11 @@ export function powerCard(desk, send) {
       const clear = !!p && can('clear', p); // a tripped drive: the first button clears it
       enable.textContent = clear ? 'Clear' : 'Enable';
       enable.dataset.action = clear ? 'clear' : 'enable';
-      enable.title = clear ? `clear a stall trip (0x3D): the drive re-enables in ${words.clearWait.toFixed(1)} s`
+      base = clear ? `clear a stall trip (0x3D): the drive re-enables in ${words.clearWait.toFixed(1)} s`
         : 'zero each drive where it stands, enable it, hold there';
-      enable.disabled = !p || !can(enable.dataset.action, p);
-      enable.classList.toggle('primary', !enable.disabled);
       release.disabled = !p || !can('release', p);
       stop.disabled = !p || !can('stop', p);
+      paint();
     },
     failed: (msg) => status.set(msg, 'bad'),
   };

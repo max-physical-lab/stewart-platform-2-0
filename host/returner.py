@@ -51,6 +51,7 @@ RADIUS = 140.0  # mm: the plate's (rig.json platform radius)
 EARLY = "early"  # the phase of a plan made on a launch, before the camera's flight
 ON_LINE = 1e-3  # mm, deg: closer to the centre line the sheets start there (an approach ends a hair short of home)
 GLIDES = 3  # glides home ending off the line before Return holds ("off line": the IK refused the way)
+ARMED = 2.0  # s after a told launch the host keeps its trim still (the ball out, not yet seen: host/level.py)
 
 
 AIM = {"distance": 1000.0, "azimuth": 180.0, "height": 0.0}  # mm, deg, mm: the live session's target at start
@@ -81,7 +82,10 @@ class Return(Learner, ReturnExt):
         self.flight = Flight(cam, ball, self._surface, flight_spec)
         self.kappa.c = self.flight.c
         self.frames: deque = deque(maxlen=int(4 * SPAN * 120))  # (t, point, covariance): the contacts' fits
-        self.contacts: list[float] = []  # the filter's contacts (frame t) waiting for their frames after
+        self.contacts: list[tuple] = []  # the filter's contacts (frame t, nth of its flight) waiting for their frames after
+        self.level = None  # the plate's level error: the host's (host/level.py; spec.level, from the first frame)
+        self.now = -np.inf  # the last tick's time
+        self.armed = -np.inf  # host time of the last launch told (`expect`): the ball is out, not yet seen
         self.paths: tuple | None = None  # (a, b, s) Paths in force
         self.pending: tuple | None = None  # (t in force, paths, strike)
         self.strike: Strike | None = None  # the plan in force's
@@ -113,7 +117,18 @@ class Return(Learner, ReturnExt):
     def _rest(self, t: float, s0: float) -> tuple:
         return tuple(Path(x, t).to(t + self.spec.rise, (0.0, 0, 0)) for x in (0.0, 0.0, s0))
 
+    @property
+    def trims(self) -> bool:
+        """The host corrects its level error for this mode (host/host.py `_retrim`)."""
+        return self.spec.level
+
+    def may_trim(self) -> bool:
+        """The host may move its trim now: waiting, no ball out (a launch told ARMED s ago and not seen yet)."""
+        return (self.approach is None and self.held is None and self.strike is None and self.pending is None
+                and self.flight.x is None and not self.now - self.armed < ARMED)
+
     def pose(self, t: float, host) -> np.ndarray:
+        self.now = t
         if self.approach is not None:
             plan, ta = self.approach
             if t - ta < plan.T:
@@ -178,7 +193,7 @@ class Return(Learner, ReturnExt):
         b0, r0 = self.flight.bounces, self.flight.resets
         self.flight.frame(f, R)
         if self.spec.learn:
-            self._learn(f, R, b0, r0 != self.flight.resets)
+            self._learn(f, R, b0, r0 != self.flight.resets, host)
         self._plan(max(f.ready, host.t))
 
     def expect(self, p, v, t: float) -> dict:
@@ -187,6 +202,7 @@ class Return(Learner, ReturnExt):
         (returning/early.py), the strike is planned on that flight now, from the plan in force; the camera's
         frames then refine it as any plan. Waiting only (no plan in force or waiting). -> the decision."""
         out: dict = {"t": t, "commit": False, "planned": False}
+        self.armed = t
         if (not self.spec.early or self.paths is None or self.held is not None or self.approach is not None
                 or self.strike is not None or self.pending is not None):
             self.early = out

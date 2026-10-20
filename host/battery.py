@@ -50,6 +50,7 @@ LADDERS = {
     "table shake, 3 Hz x (3 s)": ({"kind": "shake", "T": 3.0}, "size", 1.0, 50.0, "m/s²"),
 }
 CHIRP_T = 20.0
+CHIRP_F = (0.5, 100.0)  # Hz: past the plate's modes (41, 50, 55 Hz: docs/impulse-singularity.md); 0.5–30 made a 23 Hz "resonance" of its last band
 _refs: dict = {}
 
 
@@ -124,9 +125,9 @@ def _why(m: dict) -> str:
 
 def chirp(job) -> dict:
     name, dist, u, y, units = job
-    r = T.trial("stream", {**dist, "f0": 0.5, "f1": 30.0, "T": CHIRP_T}, SEED, _refs[("stream", CHIRP_T + TIMEOUT_S + 1)],
+    r = T.trial("stream", {**dist, "f0": CHIRP_F[0], "f1": CHIRP_F[1], "T": CHIRP_T}, SEED, _refs[("stream", CHIRP_T + TIMEOUT_S + 1)],
                 trace=True)
-    return {"name": name, "units": units, **frf.response(r["trace"], u, y, 0.5, 30.0)}
+    return {"name": name, "units": units, **frf.response(r["trace"], u, y, *CHIRP_F)}
 
 
 HORIZON = max(_horizon(b) for b, *_ in LADDERS.values())

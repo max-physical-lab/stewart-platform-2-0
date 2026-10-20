@@ -15,18 +15,44 @@ TOOLS = Path(__file__).resolve().parent.parent / "tools"
 FAKE_AWS = r'''#!/bin/bash
 echo "$*" >> "$FAKE_DIR/aws.log"
 case "$*" in
+  *service-quotas*) echo "${FAKE_QUOTA:-32.0}" ;;
+  *modify-instance-attribute*) [ -z "${FAKE_MODIFY_FAIL:-}" ] || { echo "An error occurred (UnsupportedOperation): ${FAKE_MODIFY_FAIL}" >&2; exit 254; } ;;
+  *terminate-instances*) : > "$FAKE_DIR/terminated" ;;
+  *"describe-instances --instance-ids"*"Instances[0].SpotInstanceRequestId"*) echo "${FAKE_SPOT_REQ-sir-1}" ;;
+  *cancel-spot-instance-requests*) [ -z "${FAKE_CANCEL_FAIL:-}" ] || exit 254 ;;
+  *"describe-spot-instance-requests --spot-instance-request-ids"*) echo "${FAKE_REQ_STATE:-cancelled}" ;;
+  *"describe-instances --instance-ids"*"Instances[0].[InstanceType,InstanceLifecycle]"*) printf '%s\t%s\n' "${FAKE_TYPE:-c8g.8xlarge}" "${FAKE_LIFECYCLE:-spot}" ;;
+  *describe-instance-types*) printf '%s\t%s\n' "${FAKE_VCPU:-}" "${FAKE_MIB:-}" ;;
   *"describe-instances --instance-ids"*PublicIpAddress*) echo "$FAKE_IP" ;;
   *"describe-instances --instance-ids"*) printf '%s\n' "$FAKE_ROW" ;;
   *"pending,running,stopping,stopped"*) printf '%s\n' "${FAKE_ACTIVE:-}" ;;
   *"Values=pending,running"*) printf '%s\n' "${FAKE_RUNNING:-}" ;;
   *"Values=running"*) printf '%s\n' "${FAKE_LANE_ROW:-}" ;;
-  *"Values=stopped,stopping"*) printf '%s\n' "${FAKE_STOPPED:-}" ;;
-  *start-instances*) [ -z "${FAKE_START_FAIL:-}" ] || { echo "InsufficientInstanceCapacity" >&2; exit 254; } ;;
-  *run-instances*) echo i-new ;;
+  *"Values=stopped,stopping"*) [ -e "$FAKE_DIR/terminated" ] || printf '%s\n' "${FAKE_STOPPED:-}" ;;
+  *describe-security-groups*) if [ -n "${FAKE_DOOR_GATE:-}" ]; then [ ! -e "$FAKE_DIR/door-open" ] || echo 198.51.100.7/32; else echo 198.51.100.7/32; fi ;;
+  *authorize-security-group-ingress*) : > "$FAKE_DIR/door-open" ;;
+  *start-instances*) [ -z "${FAKE_START_FAIL:-}" ] || { echo "${FAKE_START_FAIL_MSG:-InsufficientInstanceCapacity}" >&2; exit 254; } ;;
+  *run-instances*) [ -z "${FAKE_RUN_ERR:-}" ] || { echo "$FAKE_RUN_ERR" >&2; exit 254; }; echo i-new ;;
   *describe-spot-instance-requests*) printf '%s\n' "${FAKE_REQS:-}" ;;
 esac
 exit 0
 '''
+
+
+# `sh -s -- busy x` asks the box whether it is busy: FAKE_BUSY (a line) = yes, exit 0; FAKE_BUSY_RC (default 1) = free; 255 = unreachable.
+FAKE_SSH = r'''#!/bin/sh
+echo "$*" >> "$FAKE_DIR/ssh.log"
+# FAKE_DOOR_GATE: the box answers only once the security group names this caller (an `authorize` was seen); FAKE_SSH_FAIL: ssh always fails
+[ -z "${FAKE_DOOR_GATE:-}" ] || [ -e "$FAKE_DIR/door-open" ] || exit 255
+[ -z "${FAKE_SSH_FAIL:-}" ] || exit 255
+cat >/dev/null
+# FAKE_BUSY_FLAKY: the first ask whether the box is busy gets no answer (255), the next ones the normal one
+case "$*" in *"-- busy"*) if [ -n "${FAKE_BUSY_FLAKY:-}" ] && [ ! -e "$FAKE_DIR/flaky" ]; then : > "$FAKE_DIR/flaky"; exit 255; fi ;; esac
+case "$*" in *"-- busy"*) [ -z "${FAKE_BUSY:-}" ] || { echo "$FAKE_BUSY"; exit 0; }; exit "${FAKE_BUSY_RC:-1}" ;; esac
+exit 0
+'''
+
+LANE = "i-lane\t192.0.2.5\t2026-10-20T01:00:00.000Z"
 
 
 class Env:
@@ -34,7 +60,7 @@ class Env:
         self.tmp = tmp
         bin_ = tmp / "bin"
         bin_.mkdir()
-        for name, body in (("aws", FAKE_AWS), ("ssh", "#!/bin/sh\ncat >/dev/null\n"), ("curl", "#!/bin/sh\necho 198.51.100.7\n")):
+        for name, body in (("aws", FAKE_AWS), ("ssh", FAKE_SSH), ("curl", "#!/bin/sh\necho 198.51.100.7\n")):
             (bin_ / name).write_text(body)
             (bin_ / name).chmod(0o755)
         (tmp / "home" / ".secrets").mkdir(parents=True)
@@ -44,13 +70,17 @@ class Env:
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("SP2_", "FAKE_", "CLOUD_"))} | {
             "HOME": str(tmp / "home"), "PATH": f"{bin_}:{os.environ['PATH']}", "TMPDIR": str(tmp),
             "SP2_CLOUD_STATE": str(self.state), "FAKE_DIR": str(tmp / "fake"), "FAKE_IP": "203.0.113.9",
-            "SP2_CLOUD_SSH_POLL": "0"} | fake
+            "SP2_CLOUD_SSH_POLL": "0", "SP2_GUARD_ROOTS": str(tmp / "no-checkout")} | fake
 
     def run(self, script: str, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run(["bash", str(TOOLS / script), *args], env=self.env, capture_output=True, text=True, timeout=60)
 
     def calls(self) -> list[str]:
         p = self.tmp / "fake" / "aws.log"
+        return p.read_text().splitlines() if p.exists() else []
+
+    def ssh_calls(self) -> list[str]:
+        p = self.tmp / "fake" / "ssh.log"
         return p.read_text().splitlines() if p.exists() else []
 
     def called(self, verb: str) -> list[str]:
@@ -76,6 +106,16 @@ def test_a_start_that_fails_launches_a_persistent_stopping_lane_box(tmp_path):
     launch = e.called("run-instances")[0]
     assert "SpotInstanceType=persistent,InstanceInterruptionBehavior=stop" in launch
     assert "--instance-initiated-shutdown-behavior stop" in launch
+
+
+def test_a_stopped_box_that_cannot_start_for_the_quota_does_not_get_a_second_lane_box_beside_it(tmp_path):
+    """Found in the real e2e: the stopped c8g.8xlarge could not start (MaxSpotInstanceCountExceeded) and cloud-up launched a smaller box beside it,
+    leaving two stopped lane boxes. The quota is not capacity: fail (the batch's give-up reads the quota error), launch nothing."""
+    msg = "An error occurred (MaxSpotInstanceCountExceeded) when calling the StartInstances operation"
+    e = Env(tmp_path, FAKE_STOPPED="2026-10-20T01:00:00.000Z\ti-old\tstopped", FAKE_START_FAIL="1", FAKE_START_FAIL_MSG=msg)
+    r = e.run("cloud-up.sh")
+    assert r.returncode == 1 and "not launching a second lane box" in r.stderr and "MaxSpotInstanceCountExceeded" in r.stderr, (r.stdout, r.stderr)
+    assert not e.called("run-instances"), e.calls()
 
 
 def test_on_demand_lane_boxes_stop_too_and_oneshot_boxes_terminate(tmp_path):

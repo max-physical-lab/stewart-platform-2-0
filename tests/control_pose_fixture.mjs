@@ -29,8 +29,8 @@ export function panel(host = () => ({ ok: true, joints: J })) {
   p.redraw();
   const boxes = p.root.querySelectorAll('input').filter((i) => i.attrs.type === 'number'); // x y z roll pitch yaw
   const ranges = p.root.querySelectorAll('input').filter((i) => i.attrs.type === 'range');
-  const home = p.root.querySelectorAll('button').find((b) => b.textContent === 'Home');
-  return { p, calls, boxes, ranges, home };
+  const rest = p.root.querySelectorAll('button').find((b) => b.textContent === 'Rest'); // the Rest button: the rest pose as the target
+  return { p, calls, boxes, ranges, rest };
 }
 
 export const WALLS = { pose: HOME, lo: [-10, -10, -20, -5, -5, -5], hi: [10, 10, 60, 5, 5, 5],

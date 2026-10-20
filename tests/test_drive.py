@@ -251,10 +251,13 @@ def test_released_drives_let_the_platform_fall():
     z0 = p.pose()[2]
     for dv in p.drives:
         dv.f3(p.t, False)
-    p.advance(p.t + 0.15)
+    t0, peak = p.t, 0.0
+    for k in range(1, 16):  # the peak, not the rate at 0.15 s: it lands on the stops at ~0.13 s and rebounds
+        p.advance(t0 + 0.01 * k)
+        peak = max(peak, float(np.abs(p.cranks()[1]).max()))
     assert all(not dv.enabled for dv in p.drives)
     assert p.pose()[2] < z0 - 5  # falls under its own weight (no detent or friction: placeholders 0)
-    assert np.abs(p.cranks()[1]).max() > 0.5  # the cranks are back-driven
+    assert peak > 2.0  # the cranks are back-driven (3.56 rad/s at 0.10 s)
 
 
 def test_an_unpowered_plant_starts_with_the_drives_disabled():

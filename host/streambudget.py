@@ -15,6 +15,16 @@ from .machine import ACC
 from .plan import budget
 
 
+class GravityLimit(ValueError):
+    """A pose where gravity alone takes a drive's whole stream room (half its ceiling at W): the stream
+    cannot be shaped there. The filter stops short of it (host/setpoint.py), never in a host tick."""
+
+    def __init__(self, pose, legs):
+        self.pose, self.legs = [float(x) for x in pose], [int(i) for i in legs]
+        super().__init__(f"gravity alone exceeds the acceleration budget of legs {self.legs} at "
+                         f"[{', '.join(f'{x:.1f}' for x in self.pose)}]")
+
+
 @dataclass(frozen=True)
 class Local:
     """The budget at one pose: J crank rate per pose rate, A motor acceleration
@@ -88,6 +98,15 @@ class StreamBudget:
         if self.at(np.zeros(6)) is None:
             raise ValueError("stream budget: pose 0 is out of reach")
 
+    def holds(self, pose, dyn: Dynamics) -> bool:
+        """Gravity leaves every drive room at pose (at's own test), on `dyn`: a model of the caller's own, so
+        this one's passive joints keep their branch (a pose at the edge of reach: True, at holds the last)."""
+        try:
+            g = dyn.model(pose)["g"]
+        except ReachBoundary:
+            return True
+        return bool((self.half - self.B.per_torque * np.abs(g) > 0).all())
+
     def at(self, pose) -> Local | None:
         try:
             m = self.dyn.model(pose)
@@ -96,7 +115,7 @@ class StreamBudget:
         J = m["Jq"] * SI
         room = self.half - self.B.per_torque * np.abs(m["g"])
         if not (room > 0).all():
-            raise ValueError(f"gravity alone exceeds the acceleration budget at {list(pose)}")
+            raise GravityLimit(pose, np.flatnonzero(room <= 0))
         A = self.B.per_torque * m["M"] @ J
         V, y = catch_up(self.dyn.servo, self.B.per_torque * m["M"] / self.B.ratio)
         return Local(J, A, V, y, V.T @ A, room)

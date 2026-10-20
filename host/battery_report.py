@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import numpy as np
 
-FREQS = (0.8, 1, 2, 5, 10, 20)  # inside the bands (host/frf.py: 0.5–30 Hz less the fades)
+FREQS = (0.8, 1, 2, 5, 10, 20, 40, 50, 60)  # inside the bands (host/frf.py: 0.5–100 Hz less the fades; the drive modes are 41, 50, 55)
 
 
 def _g(x, n=3) -> str:
@@ -33,7 +33,7 @@ def markdown(rep: dict) -> str:
                          f"{_g(at.get('load'), 2)} | {_g(None if sag is None else float(np.linalg.norm(sag[:3])))} |")
         lines.append("")
     if rep["frf"]:
-        lines += ["## Frequency response (Stream-hold at home, chirp 0.5–30 Hz)", "",
+        lines += ["## Frequency response (Stream-hold at home, chirp 0.5–100 Hz)", "",
                   "| input → output | static | resonance Hz | peak / static | " + " | ".join(f"{f} Hz" for f in FREQS) + " |",
                   "|---|---|---|---|" + "---|" * len(FREQS)]
         for r in rep["frf"]:
