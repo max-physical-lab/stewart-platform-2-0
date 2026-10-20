@@ -8,14 +8,11 @@ for the machine (host/machine.py). Geometric safety is not checked per
 tick (a mesh query is 36 ms): a pose is certified before it is commanded,
 a stream's targets on the wall (host/wallgate.py), a Go, a Script's way
 home and a way out (host/safety.py, host/certify.py), and Balance keeps
-its tilt under the cap certified at home (balance/control.py). It keeps the last HISTORY s of its setpoints and of the
-encoder reads, so a late camera frame can be read against the plate pose of
-its exposure (`belief`):
-- "command": the setpoint in force then (the platform lags it ~4 ms, and an
-  encoder zero error is invisible);
-- "lagged": the setpoint in force LAG (4 ms) earlier, which is where the platform is;
-- "encoders": FK of the encoder reads of that tick, each carried to the
-  exposure at its own rate and timestamp (blind to a zero error too).
+its tilt under the cap certified at home (balance/control.py). It keeps the last HISTORY s of its setpoints, so a late
+camera frame (and an external view) can be read against the plate pose of its exposure (`belief`):
+- "lagged" (the default): the setpoint in force LAG (4 ms) earlier, which is where the platform is (the drives follow
+  their setpoint that far behind; an encoder zero error is invisible);
+- "command": the setpoint in force then (the ablation: 4 ms ahead of the plate, 0.9 deg and 1 mm off while it strokes).
 The machine reports positions only; each drive's rate is the host's,
 from that drive's last two reads and their own timestamps (`Reading`).
 
@@ -48,7 +45,7 @@ from .level import SENT, Level, ramp
 from .machine import Status
 from .rate import RATE
 
-BELIEFS = ("command", "encoders", "lagged")
+BELIEFS = ("command", "lagged")
 LAG = 0.004  # s: the platform follows its setpoint this far behind (the drives' following lag); belief "lagged" reads it that late
 
 
@@ -101,7 +98,7 @@ class Follow:
 
 
 class Host:
-    def __init__(self, rig: dict, rate: float = RATE, belief: str = "command"):
+    def __init__(self, rig: dict, rate: float = RATE, belief: str = "lagged"):
         if not rate > 0:
             raise ValueError(f"host rate {rate} Hz: need > 0")
         if belief not in BELIEFS:
@@ -116,7 +113,6 @@ class Host:
         self.enc: Reading | None = None
         self.t = 0.0  # host time of the last tick
         self.ticks: deque = deque()  # (t, setpoint) per tick
-        self.reads: deque = deque()  # (t, Reading) per tick
         self._fk = ZERO.copy()  # the last FK pose: the next one's guess
         self.power = "on"  # the machine's state at the last tick
         self.lost: str | None = None  # why the encoders' crank angles have no pose (FK); None: they have one
@@ -136,7 +132,6 @@ class Host:
         z = np.zeros_like(status.q)
         self.sync.status(t, status)
         self.enc = (self.enc or Reading(status.t, status.q, z)).update(status)  # (G474 time)
-        self.reads.append((t, self.enc))
         self.t = t
         was, self.power = self.power, status.state
         if self.power != "on" or was != "on" or self.lost:  # not driving, just on, or lost: the truth, held
@@ -172,9 +167,8 @@ class Host:
 
     def _keep(self, t: float) -> np.ndarray:
         self.ticks.append((t, self.setpoint))
-        for h in (self.ticks, self.reads):
-            while len(h) > 1 and h[1][0] < t - HISTORY:
-                h.popleft()
+        while len(self.ticks) > 1 and self.ticks[1][0] < t - HISTORY:
+            self.ticks.popleft()
         if self.trim is None:
             return self.q
         sent = self.q - self.trim
@@ -207,18 +201,18 @@ class Host:
             if (ext := getattr(self.mode, "ext", None)) is not None:
                 ext(f, self)
         elif (frame := getattr(self.mode, "frame", None)) is not None:
+            if f.t > f.ready:  # a stamp is a clock's claim: one after the frame's arrival (a clock offset) is clamped to it, since
+                f = replace(f, t=f.ready)  # a frame cannot be exposed after it arrived (the filters would run ahead of the host)
             frame(f, self)
 
     def pose_at(self, t: float, kind: str | None = None) -> np.ndarray:
-        """The pose the host believes the plate had at time t (mm, deg). `kind`: another belief than the host's own
-        ("lagged": the setpoint in force LAG s earlier, which is where the platform is)."""
+        """The pose the host believes the plate had at time t (mm, deg). `kind` another belief than the host's own."""
         kind = kind or self.belief_kind
-        if kind == "lagged":
+        if kind == "lagged":  # the platform follows its setpoint LAG late: that setpoint is where it was
             return _last(self.ticks, t - LAG - 1e-12, ZERO)
         if kind == "command":  # the tick at t itself is not in force yet
             return _last(self.ticks, t - 1e-12, ZERO)
-        st = _last(self.reads, t + 1e-12, None)
-        return self.fk(None if st is None else st.at(self.sync.local(t)))  # lost: the last pose there was
+        raise ValueError(f"belief {kind!r}: one of {BELIEFS}")
 
     def belief(self, t: float, kind: str | None = None) -> tuple[np.ndarray, np.ndarray]:
         """(R, plate origin mm) at time t: pose_at as the camera needs it."""

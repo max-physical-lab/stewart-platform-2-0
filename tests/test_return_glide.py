@@ -20,10 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
     [12.0, -8.0, -5.0, 3.0, -2.0, 4.0],  # another mode's pose (a balanced ball's tilt)
 ])
 def test_return_goes_home_from_anywhere(off):
-    try:
-        Sheets()
-    except RuntimeError as e:
-        pytest.skip(str(e))
+    Sheets()  # raises (run `npm run space`) when motion_space.json has no home.strike: a missing build product fails, it does not skip
     cam = Camera(json.loads((ROOT / "web" / "assets" / "rig.json").read_text()))
     ret = Return(BALLS["golf"], cam, target_of(cam, 30.0, 1000.0, 180.0))
     home = sheet_pose_ab(ret.z_b, 0, 0, 0)

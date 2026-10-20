@@ -60,7 +60,7 @@ def measure(n: int = 4096, reps: int = 200) -> dict:
     tau = np.full((n, 1), 0.05)
 
     def setpoint():
-        poly(c, tau, 0), poly(c, tau, 1), poly(c, tau, 2)
+        return poly(c, tau, 0), poly(c, tau, 1), poly(c, tau, 2)
 
     t = np.arange(0, 0.4, 1e-4)
     zb, vb = 20.0 - 0.5 * G_MM * t ** 2, -G_MM * t

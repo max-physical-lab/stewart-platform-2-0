@@ -162,10 +162,9 @@ def plan_move(dyn: Dynamics, rate: float, start, end, speed: float = 1.0) -> Pla
         u, s1, s2 = min_jerk(tau)
         if s1 == 0 and s2 == 0:
             continue  # the ends: at rest, gravity only (always within budget)
-        qs = [dyn.crank_q(a + uu * d) for uu in (u - DU, u, u + DU)]
-        if any(q is None for q in qs):
+        qm, q0, qp = (dyn.crank_q(a + uu * d) for uu in (u - DU, u, u + DU))
+        if qm is None or q0 is None or qp is None:
             raise ValueError(f"the straight path leaves the workspace near u = {u:.3f}")
-        qm, q0, qp = qs
         qu, quu = (qp - qm) / (2 * DU), (qp - 2 * q0 + qm) / DU ** 2
         qd1 = qu * s1  # at T = 1: q̇₁ = q_u·s1, q̈₁ = q_uu·s1² + q_u·s2; h is quadratic in q̇
         try:

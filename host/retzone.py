@@ -7,7 +7,7 @@ frames: after the plan at the current aim fails, at most PER candidates a frame,
 queue built when the flight starts: rings of RING mm out to the zone (nearest first; the aim nearer the
 target is the likelier landing inside it), ANGLES each, ordered from the direction toward the flight's natural landing (`natural`:
 the bounce off the waiting plate; the aims of returning/zone.py's cells that plan point that way) by the angle
-from it. An aim that plans is kept for the flight (its refinements plan at it).
+from it. An aim that plans is held for the flight, but every replan tries the target first (`_aimed`).
 A mixin of host/returner.py Return.
 """
 
@@ -65,6 +65,20 @@ class ZoneAim:
 
     def _at(self, aim) -> None:
         self.planner.T = self.target + aim
+
+    def _aimed(self, zone: float, plan, p, v, per: int = PER) -> tuple:
+        """A replan: at the target itself whenever it plans (an aim off it costs landings: a better estimate often
+        brings the target back, bench Z3 at 13f8454 lost 0.032 holding the aim), else at the aim held, else the
+        zone's next aims."""
+        if self.aim.any():
+            self._at(np.zeros(3))
+            new, info = plan()
+            if new is not None:
+                self.aim = np.zeros(3)
+                return new, info
+            self._at(self.aim)
+        new, info = plan()
+        return (new, info) if new is not None else self._zone(zone, plan, p, v, per)
 
     def _zone(self, zone: float, plan, p, v, per: int = PER) -> tuple:
         """After the plan at the current aim failed: up to PER aims of the zone's queue, `plan()` each ->

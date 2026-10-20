@@ -15,6 +15,8 @@ peak acceleration is that of the ok candidates (try_dock's order and report).
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
+from typing import cast
 
 import numpy as np
 from llvmlite import ir
@@ -29,13 +31,16 @@ fresh(__file__)
 
 
 @intrinsic
-def fma(typingctx, a, b, c):
+def _fma_intrinsic(typingctx, a, b, c):
     """a·b + c rounded once (C's fma; numba has no math.fma)."""
     def codegen(context, builder, signature, args):
         f = cgutils.get_or_insert_function(builder.module, ir.FunctionType(ir.DoubleType(), [ir.DoubleType()] * 3),
                                            "llvm.fma.f64")
         return builder.call(f, args)
     return types.float64(types.float64, types.float64, types.float64), codegen
+
+
+fma = cast(Callable[[float, float, float], float], _fma_intrinsic)  # numba drops the typingctx argument
 
 
 @njit(inline="always")

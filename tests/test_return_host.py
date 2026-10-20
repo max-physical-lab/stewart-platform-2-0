@@ -15,10 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 @pytest.mark.parametrize("learn", [True, False])
 def test_one_return(learn):
-    try:
-        Sheets()
-    except RuntimeError as e:
-        pytest.skip(str(e))
+    Sheets()  # raises (run `npm run space`) when motion_space.json has no home.strike: a missing build product fails, it does not skip
     from dataclasses import replace
 
     from host.returner import SPEC

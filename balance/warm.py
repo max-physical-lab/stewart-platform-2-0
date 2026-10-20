@@ -52,13 +52,15 @@ def warm() -> None:
     p = Plant("golf")
     p.f5(np.zeros(p.n), 3000, 0)  # a lumped command: the bank's queue
     p.step()  # balance/stepper.py steps, with the gate's update and the drives
+    assert p.bank is not None  # the fast plant
     p.bank.step(p.t, np.zeros(p.n), np.zeros(p.n))  # the drives alone (a callback's resume)
     closure = imports(["balance/plant.py"])
     keys = {f: k for f, k in jitcache._KEYS.items() if relative(f) in closure}
-    if None in keys.values() or _stamp() != s:  # private kernels, or the sources moved meanwhile
+    good = {f: k for f, k in keys.items() if k is not None}
+    if len(good) != len(keys) or _stamp() != s:  # private kernels, or the sources moved meanwhile
         return
     s.parent.mkdir(parents=True, exist_ok=True)
-    s.write_text(json.dumps(sorted(str(kernels(relative(f), k)) for f, k in keys.items())))
+    s.write_text(json.dumps(sorted(str(kernels(relative(f), k)) for f, k in good.items())))
 
 
 def ensure() -> None:

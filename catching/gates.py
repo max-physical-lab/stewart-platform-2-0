@@ -104,7 +104,7 @@ def show(g: dict) -> str:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--stage", type=int, nargs="+", default=[0, 1], choices=sorted(STAGES))
     ap.add_argument("-n", type=int, default=200)
     ap.add_argument("--seed", type=int, default=0)

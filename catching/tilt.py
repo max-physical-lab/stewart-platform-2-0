@@ -168,11 +168,12 @@ def _start(signature: str) -> None:
 
 def _ascend(job):
     home, phi = job
+    assert _space is not None
     return ascend(_space, home, phi)
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--dirs", type=int, default=24)
     ap.add_argument("--workers", type=count, default=None)
     ap.add_argument("-o", "--out", default="design/out/catching")

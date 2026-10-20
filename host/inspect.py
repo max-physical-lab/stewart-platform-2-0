@@ -27,8 +27,15 @@ import json
 import math
 import threading
 import traceback
+from typing import TYPE_CHECKING
 
 from aiohttp import web
+
+if TYPE_CHECKING:  # the meshes load on the first question: the imports at its use
+    from space.heat import Heat
+    from space.report import Inspector
+
+    from .worker import Worker
 
 class Refused(ValueError):
     """The page's question is malformed: 400, not the host's failure."""
@@ -40,13 +47,15 @@ class Failed(RuntimeError):
 
 class Answers:
     def __init__(self):
-        self._inspector, self._heat, self._built = None, None, None
+        self._inspector: Inspector | None = None
+        self._heat: Heat | None = None
+        self._built: tuple | None = None
         self._lock = threading.Lock()
 
-    def _get(self):
+    def _get(self) -> tuple[Inspector, Heat]:
         from space.scene import read_scene, stamp  # noqa: PLC0415 — the meshes load on the first question
         now = stamp()
-        if self._inspector is None or now != self._built:
+        if self._inspector is None or self._heat is None or now != self._built:
             from space.heat import Heat  # noqa: PLC0415
             from space.report import Inspector  # noqa: PLC0415
             self._inspector = Inspector(read_scene())  # read anew: the process's cache may hold the old
@@ -66,8 +75,9 @@ class Answers:
                 leg, joint = body.get("leg"), body.get("joint")
                 if isinstance(leg, bool) or not isinstance(leg, int) or not 0 <= leg < len(ins.rig["legs"]):
                     raise Refused(f"leg {leg!r}: an integer 0..{len(ins.rig['legs']) - 1}")
-                if joint not in ins.rig["chain"]:
+                if not isinstance(joint, str) or joint not in ins.rig["chain"]:
                     raise Refused(f"joint {joint!r}: one of {ins.rig['chain']}")
+                assert q is not None  # _number above
                 return ins.joint(leg, joint, q)
             if what == "heat":
                 return heat.field(pose)
@@ -94,7 +104,8 @@ class Remote:
     """The server's side: questions to the Answers' worker (started at the first one)."""
 
     def __init__(self):
-        self.worker, self._lock = None, threading.Lock()
+        self.worker: Worker | None = None
+        self._lock = threading.Lock()
 
     def ask(self, what: str, body: dict):
         from .worker import Worker  # noqa: PLC0415

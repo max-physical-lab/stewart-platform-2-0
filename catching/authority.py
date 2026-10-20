@@ -55,12 +55,13 @@ def run(ball: str, L: float) -> dict:
     before = r[(r[:, 0] > t0 - 0.05) & (r[:, 0] < t0)].mean(0)
     after = r[(r[:, 0] > t0 + T + 0.05) & (r[:, 0] < t0 + T + 0.1)].mean(0)
     before, after = before.tolist(), after.tolist()
+    assert p.ball is not None
     return {"ball": ball, "L": L, "k": p.ball.k, "v_before": before[1], "v_after": after[1],
             "x_before": before[2], "x_after": after[2]}
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("-o", "--out", default="design/out/catching")
     out = FPath(ap.parse_args().out)
     out.mkdir(parents=True, exist_ok=True)

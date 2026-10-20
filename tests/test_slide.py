@@ -2,15 +2,11 @@
 past the wall the rest goes one axis at a time, each corner walked from the last, never away
 from the target, and on the real wall each corner is certified."""
 
-import json
-
 import numpy as np
 
-from balance.plant import ASSETS
 from host.wallgate import WallGate
 from space.project import slide
-
-HOME = np.array(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
+from tests.built import home
 
 
 def _box(lo, hi):
@@ -49,8 +45,8 @@ def test_reachable_is_one_corner_and_no_axis_moves_away():
 
 def test_on_the_wall_a_dragged_plate_slides_and_every_corner_is_certified():
     g = WallGate(background=False)
-    g.start(HOME)
-    target = HOME + [0, 0, 0, -40, 0, 30]  # roll past its wall (−17.9 from home), yaw within reach
+    g.start(home())
+    target = home() + [0, 0, 0, -40, 0, 30]  # roll past its wall (−17.9 from home), yaw within reach
     g.stream(target)
     got = [m for m in g.poll() if m[0] == "streamed"]
     assert len(got) >= 2 and got[-1][3]  # the line stopped; it slid on, short of the target still
@@ -75,8 +71,8 @@ def test_the_streams_regressions_hold_through_the_slide():
     """tests/test_wall.py's phase-1 examples, through what Stream does (Work.stream: slide)."""
     for k, end, wall in [(3, -40, -17.9), (1, -80, -34.7)]:
         g = WallGate(background=False)
-        g.start(HOME)
-        to = HOME.copy()
+        g.start(home())
+        to = home().copy()
         to[k] = end
         got = _streamed(g, to)
         assert len(got) == 1 and got[0][2][k] >= wall - 0.02 and got[0][3], got  # one axis: no slide walks
@@ -84,11 +80,11 @@ def test_the_streams_regressions_hold_through_the_slide():
 
 def test_each_segment_between_corners_is_certified():
     g = WallGate(background=False)
-    g.start(HOME)
-    got = _streamed(g, HOME + [0, 0, 0, -40, 0, 30])
+    g.start(home())
+    got = _streamed(g, home() + [0, 0, 0, -40, 0, 30])
     assert g.work is not None
     sp = g.work.stream_space
-    for a, b in zip([HOME.tolist()] + [m[2] for m in got[:-1]], [m[2] for m in got]):
+    for a, b in zip([home().tolist()] + [m[2] for m in got[:-1]], [m[2] for m in got]):
         sp.reset()
         assert sp.check(a, meshes="fast") is None
         w = sp.segment(b, meshes="fast")
@@ -99,10 +95,10 @@ def test_a_failed_stream_walk_ends_the_stream():
     from host.safety import Safety
     s = Safety()
     try:
-        s.start(HOME)
+        s.start(home())
         assert s.wall.work is not None
         s.wall.work.stream_space.segment = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("engine"))
-        assert s.stream(HOME + [1, 0, 0, 0, 0, 0]) is None
+        assert s.stream(home() + [1, 0, 0, 0, 0, 0]) is None
         assert not s.anchored and not s.walking  # the next target restarts it where the host rests
         assert s.replies[-1][:2] == ("error", "stream") and "engine" in s.replies[-1][2]
     finally:

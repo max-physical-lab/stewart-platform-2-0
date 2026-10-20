@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Any
 
 import mujoco
 import numpy as np
@@ -81,12 +82,12 @@ def damping_ratio(e: float) -> float:
 def add_ball(spec: mujoco.MjSpec, ball: Ball) -> None:
     """A free `ball` body, parked (no weight, no contact) until Plant.place_ball
     puts it on the plate (unpark)."""
-    body = spec.worldbody.add_body(name="ball", pos=[0, 0, 1])
+    body: Any = spec.worldbody.add_body(name="ball", pos=[0, 0, 1])  # the stubs lack MjsBody's inertial fields
     body.explicitinertial = True
-    body.ipos = [0, 0, 0]  # unset, MjSpec puts the center of mass at the body's pos
-    body.iquat = [1, 0, 0, 0]
+    body.ipos = np.zeros(3)  # unset, MjSpec puts the center of mass at the body's pos
+    body.iquat = np.array([1.0, 0, 0, 0])
     body.mass = ball.mass
-    body.inertia = [ball.inertia] * 3
+    body.inertia = np.full(3, ball.inertia)
     body.gravcomp = 1  # parked until Plant.place_ball: weightless, and no contact below
     body.add_freejoint(name="ball")
     body.add_geom(name="ball", type=mujoco.mjtGeom.mjGEOM_SPHERE, size=[ball.radius, 0, 0],

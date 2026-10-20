@@ -114,31 +114,115 @@ def effective(rig: dict, run, pose=HOME) -> float:
 M_N = 6
 
 
+class Problem:
+    """The least-squares problem of a Run: `res(x)` for x = [kp, kv, c_acc, c_brk, td × 6, γ × 6] (the residual of every read
+    of every leg, motor rad, in leg order; `t` the reads' times), the start `x0`, the bounds and step scales."""
+
+    def __init__(self, run, ratio: float, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP, start: float = SKIP) -> None:
+        self.P0, p0, _ = nominal(vdc)
+        self.run, self.v_cap, self.n = run, rpm * RPM, run.sent.shape[1]
+        n = self.n
+        self.legs = []
+        for i in range(n):
+            tr, qr = run.reads(i)
+            keep = tr >= tr[0] + start
+            self.legs.append((tr[keep], ratio * qr[keep], ratio * run.sent[:, i], np.empty(keep.sum())))
+        self.t = np.concatenate([tr for tr, *_ in self.legs])
+        self.w = np.ones(len(self.t))  # per-read weights on the residual
+        self.x0 = np.r_[p0["kp"], p0["kv"], 1.0, 1.0, np.full(n, 2 * p0["td"]), np.zeros(n)]
+        self.scale = np.r_[100.0, 100.0, 0.3, 0.3, np.full(n, 1e-3), np.full(n, 500.0)]
+        self.lo = np.r_[20, 20, 0.1, 0.1, np.zeros(n), np.full(n, -1e4)]
+        self.hi = np.r_[3000, 3000, 6.0, 6.0, np.full(n, 0.03), np.full(n, 1e4)]
+
+    def raw(self, x) -> np.ndarray:
+        n, P = self.n, scaled(self.P0, *x[:4])
+        return np.concatenate([simulate(P, self.run.tick_t, xc, self.v_cap, x[4 + i], x[4 + n + i], tr, y[0], out) - y
+                               for i, (tr, y, xc, out) in enumerate(self.legs)])
+
+    def res(self, x) -> np.ndarray:
+        return self.w * self.raw(x)
+
+
+def _solve(pr: Problem, x: np.ndarray, free: np.ndarray):
+    """Least squares over the entries `free` of x (the rest held); (x, sd of the free entries, residual vector)."""
+    def f(z):
+        y = x.copy()
+        y[free] = z
+        return pr.res(y)
+
+    sol = least_squares(f, x[free], bounds=(pr.lo[free], pr.hi[free]), x_scale=pr.scale[free], diff_step=1e-4, max_nfev=80)
+    r = sol.fun
+    cov = np.linalg.pinv(sol.jac.T @ sol.jac) * float(r @ r) / max(len(r) - len(free), 1)
+    out = x.copy()
+    out[free] = sol.x
+    return out, np.sqrt(np.diag(cov)), r
+
+
 def fit(run, ratio: float, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP, start: float = SKIP) -> Fit:
-    """All six legs of a Run (ident/log.py) of the `excite` stream; ratio: the gear ratio N."""
-    P0, p0, _ = nominal(vdc)
-    v_cap, n = rpm * RPM, run.sent.shape[1]
-    legs = []
-    for i in range(n):
-        tr, qr = run.reads(i)
-        keep = tr >= tr[0] + start
-        legs.append((tr[keep], ratio * qr[keep], ratio * run.sent[:, i], np.empty(keep.sum())))
-    x0 = np.r_[p0["kp"], p0["kv"], 1.0, 1.0, np.full(n, 2 * p0["td"]), np.zeros(n)]
-    scale = np.r_[100.0, 100.0, 0.3, 0.3, np.full(n, 1e-3), np.full(n, 500.0)]
-    lo = np.r_[20, 20, 0.1, 0.1, np.zeros(n), np.full(n, -1e4)]
-    hi = np.r_[3000, 3000, 6.0, 6.0, np.full(n, 0.03), np.full(n, 1e4)]
+    """All six legs of a Run (ident/log.py) of the `excite` stream; ratio: the gear ratio N. Two stages, because the big
+    squares' transients (ceilings, speed cap) are modelled to ~0.07 rad of motor while the multisine's linear response is
+    to 0.002: fitted together, kp and kv are bent to the big squares (kv 3–4× off). (1) kp, kv, td, γ on the multisine
+    only (the ceilings are not reached: c = 1); (2) the ceilings' scales c_acc, c_brk (and td, γ) on the whole stream,
+    kp and kv held."""
+    pr = Problem(run, ratio, vdc, rpm, start)
+    n = pr.n
+    lin = np.r_[0, 1, np.arange(4, 4 + 2 * n)]
+    ceil = np.r_[2, 3, np.arange(4, 4 + 2 * n)]
+    pr.w = (pr.t - run.tick_t[0] < T_MULTI).astype(float)
+    x, sd1, _ = _solve(pr, pr.x0, lin)
+    pr.w = np.ones(len(pr.t))
+    x, sd2, r = _solve(pr, x, ceil)
+    cuts = np.cumsum([0] + [len(y) for _, y, _, _ in pr.legs])
+    rms = np.array([np.sqrt(np.mean(r[a:b] ** 2)) for a, b in zip(cuts[:-1], cuts[1:])])
+    kp, kv, c_acc, c_brk = (float(v) for v in x[:4])
+    return Fit(kp, kv, c_acc, c_brk, x[4:4 + n], x[4 + n:],
+               {"kp": sd1[0], "kv": sd1[1], "c_acc": sd2[0], "c_brk": sd2[1], "td": sd2[2:2 + n], "gamma": sd2[2 + n:]}, rms)
+
+
+# What the joint fit allows each source for (log-sd, relative): the multisine's kp, kv_eff carry a model bias the tap does not
+# (the cascade copy leaves a little out: kp reads 5–10 % low), so they are the loose priors; the ceilings' J0 is good to a few
+# per cent (docs/bringup.md §3); the tap's waveform is matched to SD_WAVE of its own rms per read.
+SD_MULTISINE, SD_J0, SD_WAVE = 0.10, 0.06, 0.02
+
+
+def fit_joint(run, ratio: float, tap_run, model, rig: dict, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP) -> Fit:
+    """`fit`, then (kp, kv, J0) re-solved against the tap too: `tap_run` (a Run of a hammer tap, ident/sim.py `tap`) is matched
+    by `model(kp, kv, j0)` -> (t, cranks): the simulated machine's own trace of that hammer for a drive scaled by those off
+    the fitted one (ident/tapfit.py; sim.tap_trace behind it). The tap pins the stiffness and damping directly, the multisine's
+    kp and kv_eff and the ceilings' J0 are priors; then td, γ are refitted with the stiffness held (kp and td trade in the
+    multisine alone)."""
+    from . import tapfit
+    f0 = fit(run, ratio, vdc, rpm)
+    p, fixed = load()
+    j0n, jr = fixed["j0"], effective(rig, run)
+    j0_c = f0.j0(j0n, jr)
+    onset, data = tapfit.window(tap_run)
+    scale = float(np.sqrt(np.mean(np.concatenate([d for _, d in data]) ** 2)))
+    cache: dict = {}
+
+    def trace(z):
+        key = tuple(np.round(z, 9))
+        if key not in cache:
+            cache[key] = model(*np.exp(z))
+        return cache[key]
 
     def res(x):
-        P = scaled(P0, *x[:4])
-        return np.concatenate([simulate(P, run.tick_t, xc, v_cap, x[4 + i], x[4 + n + i], tr, y[0], out) - y
-                               for i, (tr, y, xc, out) in enumerate(legs)])
+        z = x
+        kp, kv, j0 = np.exp(z)
+        rho = j0 * j0n / (j0 * j0n + jr)
+        w = tapfit.profiled(data, trace(z), scale)[0] / SD_WAVE
+        return np.r_[w / np.sqrt(len(w)), np.log(kp * p["kp"] / f0.kp) / SD_MULTISINE, np.log(kv * p["kv"] * rho / f0.kv) / SD_MULTISINE,
+                     np.log(j0 * j0n / j0_c) / SD_J0]
 
-    sol = least_squares(res, x0, bounds=(lo, hi), x_scale=scale, diff_step=1e-4, max_nfev=80)
-    r = sol.fun
-    cov = np.linalg.pinv(sol.jac.T @ sol.jac) * float(r @ r) / max(len(r) - len(x0), 1)
-    sd = np.sqrt(np.diag(cov))
-    cuts = np.cumsum([0] + [len(y) for _, y, _, _ in legs])
+    x0 = np.log([f0.kp / p["kp"], f0.kv * (j0_c + jr) / j0_c / p["kv"], j0_c / j0n])  # (kv_eff = kv·J0/(J0 + Jr))
+    sol = least_squares(res, x0, x_scale=0.1, diff_step=0.02, max_nfev=12)
+    kp, kv, j0 = np.exp(sol.x) * np.array([p["kp"], p["kv"], j0n])
+    kv_eff, c_acc = kv * j0 / (j0 + jr), j0n / (j0 + jr)
+    pr = Problem(run, ratio, vdc, rpm)
+    n = pr.n
+    x = np.r_[kp, kv_eff, c_acc, f0.c_brk, f0.td, f0.gamma]
+    x, sd, r = _solve(pr, x, np.arange(4, 4 + 2 * n))
+    cuts = np.cumsum([0] + [len(y) for _, y, _, _ in pr.legs])
     rms = np.array([np.sqrt(np.mean(r[a:b] ** 2)) for a, b in zip(cuts[:-1], cuts[1:])])
-    kp, kv, c_acc, c_brk = (float(v) for v in sol.x[:4])
-    return Fit(kp, kv, c_acc, c_brk, sol.x[4:4 + n], sol.x[4 + n:],
-               {"kp": sd[0], "kv": sd[1], "c_acc": sd[2], "c_brk": sd[3], "td": sd[4:4 + n], "gamma": sd[4 + n:]}, rms)
+    return Fit(float(kp), float(kv_eff), float(c_acc), f0.c_brk, x[4:4 + n], x[4 + n:],
+               {**f0.sd, "td": sd[:n], "gamma": sd[n:]}, rms)

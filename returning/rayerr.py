@@ -62,7 +62,7 @@ def _install() -> None:
             o_w, p, q, cam, c, Rt, xt, wn = _truth.pop(id(v))
             u = (q - cam.pos) / np.linalg.norm(q - cam.pos)
             e_meas = float(np.arccos(np.clip(v.direction @ u, -1, 1)))
-            R, x = host.belief(v.pose_t, self.ext_belief)
+            R, x = host.belief(v.pose_t)
             o, d = x + R @ v.origin, R @ v.direction
             r = p - o
             miss = float(np.linalg.norm(r - (r @ d) * d))
@@ -131,11 +131,10 @@ def main() -> None:
     ap.add_argument("--targets", type=int, nargs="*", default=[0, 3, 6, 9], help="indices into returning/bench.py TARGETS")
     ap.add_argument("--incoming", nargs="*", type=int, default=list(range(len(INCOMING))))
     ap.add_argument("--ball", default="golf")
-    ap.add_argument("--ext-belief", default=None, choices=["command", "lagged", "encoders"])
     ap.add_argument("--workers", type=int, default=None)
     ap.add_argument("-o", "--out", type=Path, default=OUT / "rayerr")
     a = ap.parse_args()
-    jobs = [(a.ball, i, TARGETS[t], s, 1, True, False, None, False, {}, sen, a.level_scale, a.ext_belief)
+    jobs = [(a.ball, i, TARGETS[t], s, 1, True, False, None, False, {}, sen, a.level_scale)
             for sen in a.sensor for i in a.incoming for t in a.targets for s in range(a.n)]
     t0 = time.time()
     res: dict = {sen: [] for sen in a.sensor}
