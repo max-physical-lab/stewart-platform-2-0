@@ -1,21 +1,20 @@
 /* The control page's startup bar (control/loader.js): a card in the middle of
    the backdrop until the first frame is drawn. The bar moves only as what is
-   loading does (no transition, no animation: control/startup.js). */
+   loading does (no transition, no animation: control/startup.js). Its title is
+   the shared .title row (components.css), so the replay page can use it too. */
 #loading { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 50;
-  width: min(400px, calc(100vw - 32px)); box-sizing: border-box; padding: 14px 16px 12px;
+  width: min(400px, calc(100vw - 32px)); box-sizing: border-box; padding: var(--space-4) var(--space-5);
   background: var(--card); border: 1px solid var(--card-line); border-radius: var(--radius-card);
   box-shadow: var(--card-shadow); font: var(--text-data)/1.5 var(--font-mono); color: var(--ink); }
-#loading h1 { margin: 0 0 9px; font: 600 var(--text-label) var(--font-mono); letter-spacing: 0.12em;
-  text-transform: uppercase; color: var(--ink-muted); }
 .ld-bar { height: 5px; border-radius: 3px; background: var(--field); overflow: hidden; }
 .ld-bar i { display: block; height: 100%; width: 0; background: var(--accent); }
-.ld-now { margin: 7px 0 8px; min-height: 1.5em; overflow-wrap: anywhere; }
+.ld-now { margin: var(--space-2) 0 var(--space-3); min-height: 1.5em; overflow-wrap: anywhere; }
 #loading[data-state=failed] .ld-bar i { background: var(--bad-ink); }
 #loading[data-state=failed] .ld-now { color: var(--bad-ink); }
 #loading[data-state=stalled] .ld-bar i { background: var(--warn-ink); }
 #loading[data-state=stalled] .ld-now { color: var(--warn-ink); }
-.ld-stages { margin: 0; padding: 0; list-style: none; font-size: var(--text-dense); color: var(--ink-muted); }
-.ld-stages li { display: grid; grid-template-columns: 9.5em 1fr auto; gap: 8px; padding: 1px 0; }
+.ld-stages { margin: 0; padding: 0; list-style: none; font-size: var(--text-label); color: var(--ink-muted); }
+.ld-stages li { display: grid; grid-template-columns: 9.5em 1fr auto; gap: var(--space-3); padding: 1px 0; }
 .ld-stages li[data-state=active] { color: var(--ink); }
 .ld-stages li[data-state=done] { color: var(--ok-ink); }
 .ld-stages li[data-state=failed] { color: var(--bad-ink); }
