@@ -1,33 +1,31 @@
-// The world's loads in the 3D scene, as the host's frames say (sim.disturb:
-// host/disturb.py): an arrow at each acting force's point, its length by
-// the force it applies now (each event's own `now`; arrowLength: sqrt to the
-// slider's top), its head on the plate, turned with the load's sign; an
-// arc about each acting couple's axis; an arrow under the base for the
-// table's shaking; the weight standing on the plate; a ring that
-// flashes out from a tap's point; and the slingshot's pull while aiming
-// (preview). Plate-frame things move with the plate's true pose (sim.world).
-// No input handling (sling.js has it).
+// The world's loads in the 3D scene, as the host's frames say (sim.disturb: host/disturb.py): an arrow at each acting
+// force's point, its length by the force it applies now (each event's own `now`; arrowLength: sqrt to the host's limit
+// for its shape and target, hello.sim.disturb.limits), its head on the plate, turned with the load's sign; an arc about
+// each acting couple's axis (its radius a fixed share of the plate's); an arrow under the base for the table's shaking;
+// the weight standing on the plate; a ring that flashes out from a tap's point. An arrow is red only at its limit,
+// else in its surface's colour (TARGETS). No input handling (gesture.js has it); the hands' own marks are ghud.js's.
 import { plateEuler, plateToWorld } from '../../shared/kin/plate.js';
 import { arrowLength } from './model.js';
 
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const PULSE = 450; // ms a tap's ring takes to fade
-const TOPS = { force: 30, torque: 2, base: 15, ball: 0.5 }; // the arrows' scale (model.js sizeRange's tops)
+const ARC_SHARE = 0.9; // the couple's arc radius, of the plate's radius (rig.json)
+const SURFACE = { force: '--accent', ball: '--pose-roll', base: '--sky', torque: '--pose-yaw' }; // the colour of each thing acted on
 
-export function makeLoads(v, rig) {
-  const { THREE } = v, center = rig.platform.center;
+// rig: rig.json (the plate's centre and radius); limits: hello.sim.disturb.limits (per shape, then target)
+export function makeLoads(v, rig, limits = {}) {
+  const { THREE } = v, center = rig.platform.center, radius = rig.platform.radius;
   const root = new THREE.Group();
   root.name = 'disturb-loads';
   v.scene.add(root);
-  const arrow = (color) => { const a = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(), 50, color, 14, 8);
+  const arrow = () => { const a = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(), 50, 0xff0000, 14, 8);
     a.renderOrder = 4; for (const m of [a.line.material, a.cone.material]) Object.assign(m, { depthTest: false, transparent: true });
     a.visible = false; root.add(a); return a; };
-  const forces = [0, 1, 2, 3].map(() => arrow(0xff0000)), base = arrow(0x00aaff), preview = arrow(0xff0000), hit = arrow(0xff0000);
-  for (const m of [preview.line.material, preview.cone.material]) m.opacity = 0.55;
-  const arcGeo = new THREE.TorusGeometry(70, 2.2, 8, 64, 1.5 * Math.PI);
+  const forces = [0, 1, 2, 3].map(arrow), base = arrow(), preview = arrow(), hit = arrow();
+  const arcGeo = new THREE.TorusGeometry(radius * ARC_SHARE, 2.2, 8, 64, 1.5 * Math.PI);
   const arcMat = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false });
   const arc = new THREE.Group(), tip = new THREE.Mesh(new THREE.ConeGeometry(6, 16, 16), arcMat);
-  tip.position.set(0, -70, 0);
+  tip.position.set(0, -radius * ARC_SHARE, 0);
   tip.rotation.z = -Math.PI / 2; // along the arc's end (+x at 270°), turning +
   arc.add(new THREE.Mesh(arcGeo, arcMat), tip);
   arc.visible = false;
@@ -45,11 +43,9 @@ export function makeLoads(v, rig) {
   let seen = null; // the events of the last frame ("id@t0": ids restart with a rebuilt machine); null: none yet
 
   const paint = () => {
-    const red = token('--red') || '#e5484d';
-    for (const a of [...forces, preview, hit]) a.setColor(red);
-    base.setColor(token('--sky') || '#4aa8e0');
-    arcMat.color.set(token('--pose-yaw') || '#a77bf3');
-    ringMat.color.set(red);
+    for (const a of [...forces, base, preview, hit]) a.setColor(token(SURFACE.force));
+    ringMat.color.set(token('--red'));
+    arcMat.color.set(token(SURFACE.torque));
   };
   paint();
   v.stage.watchTheme(() => { paint(); v.render(); });
@@ -57,19 +53,24 @@ export function makeLoads(v, rig) {
   const euler = () => plateEuler(THREE, pose);
   const onPlate = (p) => plateToWorld(THREE, center, pose, p); // a plate-frame point (mm) in the world
   const onTop = (xy) => onPlate([xy[0], xy[1], top]);
-  function put(a, at, dir, len, pull = false) { // the head at `at` along dir (pull: the tail there, away from it)
+  // the arrow along dir, `len` mm long: its head at `at` (a push), or its tail there (pull: away from it)
+  function put(a, at, dir, len, pull, color) {
     const d = new THREE.Vector3(...dir).normalize();
     a.position.copy(at).addScaledVector(d, pull ? 0 : -len);
     a.setDirection(d);
     a.setLength(len, Math.min(16, 0.35 * len), Math.min(9, 0.2 * len));
+    a.setColor(color);
     a.visible = true;
   }
+  // red only at the limit; else the colour of the thing acted on
+  const hue = (x, lim, surface) => token(x >= lim ? '--red' : SURFACE[surface]);
+  const limitOf = (e, on) => limits[e.shape]?.[on === 'ball' ? 'force' : on] ?? 1;
 
   const hitMats = [hit.line.material, hit.cone.material];
   function flash(at, J = 0, span = 40, down = true) { // J: the hit's impulse (N·s): its arrow, down onto the point, fades with the ring
     pulse = { at, t0: performance.now(), J, span };
     const n = new THREE.Vector3(0, 0, 1).applyEuler(euler());
-    if (down) put(hit, at, [-n.x, -n.y, -n.z], 30 + 70 * Math.min(1, J / 2.5));
+    if (down) put(hit, at, [-n.x, -n.y, -n.z], 30 + 70 * Math.min(1, J / 2.5), false, token(SURFACE.force));
     cancelAnimationFrame(raf);
     const step = (t) => {
       const k = (t - pulse.t0) / PULSE;
@@ -87,9 +88,9 @@ export function makeLoads(v, rig) {
   }
 
   return {
-    hello(plateTop) { top = plateTop ?? 0; seen = null; },
-    onTop, // for sling.js: a plate point in the world
-    // where an event acts (the pins' ✕ go there): the point on the plate, the ball, the plate's center, the floor under the base
+    hello(plateTop, lim) { top = plateTop ?? 0; limits = lim ?? limits; seen = null; },
+    onTop, // for gpick/ghud: a plate point in the world
+    // where an event acts (the pins' ✕ go there): the point on the plate, the ball, the plate's centre, the floor under the base
     anchor(e, ball) {
       if (e.on === 'force') return onTop(e.at);
       if (e.on === 'ball') return ball ? new THREE.Vector3(...ball.pos) : onTop([0, 0]);
@@ -110,38 +111,33 @@ export function makeLoads(v, rig) {
         }
         if (!e.live || e.now == null) continue;
         const sign = e.now < 0 ? -1 : 1, x = Math.abs(e.now); // its own load now, along its direction (host/disturb.py)
+        const dir = (e.dir ?? []).map((c) => sign * c), lim = limitOf(e, e.on), len = arrowLength(x, lim); // a couple has no dir
         if (e.on === 'force' && i < forces.length) {
-          put(forces[i++], onTop(e.at), e.dir.map((c) => sign * c), arrowLength(x, TOPS.force), sign < 0); // a pull: from the point
+          put(forces[i++], onTop(e.at), dir, len, sign < 0, hue(x, lim, 'force'));
         } else if (e.on === 'ball' && ball && i < forces.length) { // the world's finger on the ball: along its direction, head at the ball
           const r = new THREE.Vector3(...e.dir).multiplyScalar(-sign * ball.radius).add(new THREE.Vector3(...ball.pos));
-          put(forces[i++], r, e.dir.map((c) => sign * c), arrowLength(x, TOPS.ball), sign < 0);
+          put(forces[i++], r, dir, len, sign < 0, hue(x, lim, 'ball'));
         } else if (e.on === 'base') {
-          put(base, new THREE.Vector3(center[0], center[1], 0), e.dir.map((c) => sign * c), arrowLength(x, TOPS.base));
+          put(base, new THREE.Vector3(center[0], center[1], 0), dir, len, false, hue(x, lim, 'base'));
         } else if (e.on === 'torque') {
           const ax = new THREE.Vector3(...e.axis).applyEuler(euler()).multiplyScalar(sign); // a sine turns both ways
           arc.position.copy(onTop([0, 0]));
           arc.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), ax);
-          arc.scale.setScalar(0.6 + 0.4 * Math.min(1, x / 0.2));
+          arc.scale.setScalar(0.6 + 0.4 * Math.min(1, x / limitOf(e, 'torque')));
           arc.visible = true;
         }
       }
       seen = keys;
       if (d?.weight) {
-        const { xy, radius, height } = d.weight;
+        const { xy, radius: r, height } = d.weight;
         puck.position.copy(onPlate([xy[0], xy[1], top + height / 2]));
         puck.quaternion.setFromEuler(euler()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
-        puck.scale.set(radius, height, radius);
+        puck.scale.set(r, height, r);
         puck.visible = true;
       }
       const any = root.children.some((c) => c.visible && c !== ring && c !== preview && c !== hit);
       if (any || drawn) v.render(); // a frame with nothing to draw, after one with nothing: no render of its own
       drawn = any;
-    },
-    // the slingshot's pull: from Q toward P (world), `len` mm; null hides it
-    preview(P, dir, len) {
-      if (!P) preview.visible = false;
-      else put(preview, P, dir, Math.max(len, 12));
-      v.render();
     },
   };
 }
