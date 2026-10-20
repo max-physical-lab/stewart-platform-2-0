@@ -34,8 +34,8 @@ pythonpath = ["."]
 addopts = "-p tests.goldens -m 'not slow'"  # the default tier; npm test (the whole suite) passes -m ''
 markers = [
     "slow: a test the durations profile puts far above the rest; only the whole suite runs it (npm test)",
-    "golden: compares against a digest or number recorded per platform (tests/goldens/<source.platform.key()>/, tests/goldens.py): a platform without a golden fails with 'record it', never skips; runs on the cloud box",
-    "timing: RTF or wall-time measurement: only oscar's clock counts (tools/rtf.sh); stays off the cloud box (tools/lane-remote.sh, test:changed)",
+    "golden: compares against a digest or number recorded per platform (tests/goldens/<source.platform.key()>/, tests/goldens.py): a platform without a golden fails with 'record it', never skips; runs on the cloud box. Applied by the plugin to every test that requests the `golden` fixture (test_fwsend_pin.py)",
+    "timing: RTF or wall-time measurement: only oscar's clock counts (tools/rtf.sh); stays off the cloud box (tools/lane-remote.sh, test:changed). No test asserts a speed today: the wall bounds in tests are hang or detach guards with structural margins (500x), not speed claims; a test that does assert one gets this marker",
 ]
 
 [tool.uv]
