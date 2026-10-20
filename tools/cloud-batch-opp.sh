@@ -8,7 +8,7 @@
 #   account an opportunistic job is outside the budget: no charged memory (memuse), no head reservation, not in the slot test of the guaranteed jobs (oppn is subtracted);
 #           it is in busy (display, the hard cap) and status shows opp=<running opportunistic jobs>.
 #   kill    its processes run at oom_score_adj 1000 (tools/cloud-job.sh, cloud-run.sh --opp), so the kernel kills it first if a guaranteed job grows into its peak; with
-#           available memory under SP2_BATCH_OPP_LOW_PCT (6) of the RAM, or a test gate live, the batch stops the newest one itself (SIGTERM, at most one per SP2_BATCH_OPP_STOP_S = 30 s).
+#           available memory under SP2_BATCH_OPP_LOW_PCT (6) of the RAM, or a test gate live AND short of memory (see opp_guard), the batch stops one itself: the LEAST SUNK (elapsed x n), never one within 10 % of its estimate from done (SIGTERM).
 #   requeue a killed one (exit 137, or the stop above) goes back to the queue, no failure, no retry burned, never opportunistic again (it waits for the normal rules);
 #           the journal event `noopp <id>` keeps that across a runner restart.
 #           A starved head (the widest job that has not fit for 2+ ticks) is never started opportunistically.
@@ -21,7 +21,7 @@ mem_measure() {  # mem_avail_mb, mem_total_mb (kB -> MB), load_c (loadavg x 100)
   local t b c mt ma la; mem_avail_mb=-1 mem_total_mb=0 load_c=-1
   read -r t b c mt ma la <<< "$(tail -n 1 "$bdir/cpu.log" 2>/dev/null)" || :
   [ -n "${ma:-}" ] && [ $(($(bnow) - t)) -le "${SP2_BATCH_CPU_STALE_S:-30}" ] || return 0
-  mem_avail_mb=$((ma / 1024)) mem_total_mb=$((mt / 1024))
+  mem_avail_mb=$((ma / 1024)) mem_total_mb=$((mt / 1024)) mem_at=$t
   case "${la:-}" in ''|*[!0-9]*) ;; *) load_c=$la ;; esac
 }
 
@@ -57,26 +57,51 @@ opp_lost() {  # opp_lost <index> <exit>: 0 when an opportunistic job ended becau
 requeue_opp() {  # requeue_opp <index> <exit> <wall>: back to the queue; not a failure, no retry counted, and not opportunistic again
   local i=$1 id=${J_id[$1]} k=$((opp_requeues + 1))
   opp_kills=$((opp_kills + 1)); opp_requeues=$k; opp_lost_s=$((opp_lost_s + J_n[i] * $3))
+  case ${J_cause[i]:-} in  # why the box took it back: our stop for a gate, our low-water stop, or the kernel's OOM kill (no stop of ours)
+    gate) opp_lost_gate_s=$((opp_lost_gate_s + J_n[i] * $3)) ;;
+    low) opp_lost_low_s=$((opp_lost_low_s + J_n[i] * $3)) ;;
+    *) opp_lost_oom_s=$((opp_lost_oom_s + J_n[i] * $3)) ;;
+  esac
   echo "cloud-batch: $id (opportunistic) exit $2 after ${3}s: the box needed the memory; requeued, it waits for the normal rules (lost $((J_n[i] * $3)) vCPU·s)"
   mv -f "$bdir/$id.log" "$bdir/$id.opp$k.log" 2>/dev/null || :
   rm -f "$bdir/$id.pid" "$bdir/$id.t0"
-  opp_release "$i"; J_noopp[i]=1 J_stop[i]=0
+  opp_release "$i"; J_noopp[i]=1 J_stop[i]=0 J_cause[i]=
   q_lock; j_emit noopp "$id"; q_unlock  # (journal: a restarted runner must not start it opportunistically again; old readers skip an event they do not know)
   J_st[i]=0; busy=$((busy - J_n[i])); memuse=$((memuse - J_chg[i]))
   running=$(printf '%s\n' $running | grep -vx "$i" | tr '\n' ' ' || :)
 }
 
-opp_guard() {  # stop the newest opportunistic job (SIGTERM to its cloud-run, whose cleanup stops it on the box), one per SP2_BATCH_OPP_STOP_S, when
-  # available memory is under the low-water mark (before the kernel acts), or a test gate is live (its workers want the memory: the batch goes on within the reserve, nothing is added above it)
-  local i pid now why; now=$(bnow); local victim=
-  [ "$oppn" -gt 0 ] && [ $((now - last_stop)) -ge "${SP2_BATCH_OPP_STOP_S:-30}" ] || return 0
-  if [ "$gates_live" -gt 0 ]; then why="a test gate is live"
-  elif [ "$mem_avail_mb" -ge 0 ] && [ "$mem_avail_mb" -lt $((mem_total_mb * ${SP2_BATCH_OPP_LOW_PCT:-6} / 100)) ]; then why="box memory low ($mem_avail_mb of $mem_total_mb MB available)"
+opp_victim() {  # sets $victim (and $vic_e, its elapsed s) to the opportunistic job to stop, empty when there is none: the LEAST SUNK work (elapsed x n: the youngest and narrowest), not the newest start; and never
+  # one within SP2_BATCH_OPP_SPARE_PCT (10) % of its estimate from done (a job at 90 % of est or past it is spared; if every candidate is, none is stopped)
+  local i now t0 e bs=0; now=$(bnow); victim= vic_e=0
+  for i in $running; do
+    [ "${J_opp[i]:-0}" = 1 ] && [ "${J_stop[i]:-0}" != 1 ] || continue
+    t0=$(cat "$bdir/${J_id[i]}.t0" 2>/dev/null) || continue
+    e=$((now - t0))
+    [ $((e * 100)) -lt $((J_est[i] * 60 * (100 - ${SP2_BATCH_OPP_SPARE_PCT:-10}))) ] || continue
+    if [ -z "$victim" ] || [ $((e * J_n[i])) -lt "$bs" ]; then victim=$i bs=$((e * J_n[i])) vic_e=$e; fi
+  done
+}
+
+opp_guard() {  # stop ONE opportunistic job (SIGTERM to its cloud-run, whose cleanup stops it on the box) when the box needs its memory, and measure again before the next:
+  #   low water  available memory under SP2_BATCH_OPP_LOW_PCT (6) % of the RAM, before the kernel acts: one per SP2_BATCH_OPP_STOP_S (30) s;
+  #   a gate     a test gate is live AND the measured available memory is below what it still has to take (its charged memory, from its marker, while it ramps) plus the reserve
+  #              (SP2_BATCH_OPP_RESERVE_PCT of the lane share): one per SP2_BATCH_OPP_GATE_STOP_S (60) s. A gate with room beside the opportunistic jobs runs beside them: it stops
+  #              nothing (the first version stopped every one of them, one a tick, for a gate the box had memory for: ~12 vCPU-hours thrown away).
+  # The victim is opp_victim's. Both need a reading taken after the last stop (the stopped job's memory is gone only then).
+  local pid why cause gap need now; now=$(bnow)
+  [ "$oppn" -gt 0 ] && [ "$mem_avail_mb" -ge 0 ] || return 0
+  if [ "$mem_avail_mb" -lt $((mem_total_mb * ${SP2_BATCH_OPP_LOW_PCT:-6} / 100)) ]; then
+    why="box memory low ($mem_avail_mb of $mem_total_mb MB available)" cause=low gap=${SP2_BATCH_OPP_STOP_S:-30}
+  elif [ "$gates_live" -gt 0 ]; then
+    need=$((gates_need_mb + MEMFULL * ${SP2_BATCH_OPP_RESERVE_PCT:-15} / 100))
+    [ "$mem_avail_mb" -lt "$need" ] || return 0
+    why="a test gate is live and the box has $mem_avail_mb MB available for the $need MB it needs (with the reserve)" cause=gate gap=${SP2_BATCH_OPP_GATE_STOP_S:-60}
   else return 0; fi
-  for i in $running; do [ "${J_opp[i]:-0}" = 1 ] && [ "${J_stop[i]:-0}" != 1 ] && victim=$i; done  # ($running is in start order: the last is the newest)
-  [ -n "$victim" ] || return 0
+  [ $((now - last_stop)) -ge "$gap" ] && [ "$mem_at" -gt $((last_stop + ${SP2_BATCH_CPU_S:-10} / 2)) ] || return 0
+  opp_victim; [ -n "$victim" ] || return 0
   pid=$(cat "$bdir/${J_id[victim]}.pid" 2>/dev/null) || return 0
-  J_stop[victim]=1 last_stop=$now; opp_stops=$((opp_stops + 1))
-  echo "cloud-batch: $why: stopping ${J_id[victim]} (opportunistic, the newest)"
+  J_stop[victim]=1 J_cause[victim]=$cause last_stop=$now; opp_stops=$((opp_stops + 1))
+  echo "cloud-batch: $why: stopping ${J_id[victim]} (opportunistic, the least sunk work: ${vic_e}s x ${J_n[victim]})"
   kill "$pid" 2>/dev/null || :
 }

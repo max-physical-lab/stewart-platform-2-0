@@ -25,23 +25,29 @@ mem_sync() {  # reestimate when a job is new or the learned table (or the seed) 
   mem_sig=$sig newjobs=0; reestimate; cpu_reestimate
 }
 
-gate_scan() {  # gates_live, gates_age: the gates of this machine (tools/cloud-run.sh --lane-prio 0 leaves $CLOUD_STATE/gate.<pid> = its start epoch
-  # from before it boots or ships until it ends) that are on their way or running; the oldest one's age in s. A dead pid's marker is removed.
-  local f pid t now age; now=$(bnow); gates_live=0 gates_age=0
+gate_scan() {  # gates_live, gates_age, gates_need_mb: the gates of this machine (tools/cloud-run.sh --lane-prio 0 leaves $CLOUD_STATE/gate.<pid> = "<its start epoch> <the
+  # memory it will hold, MB: its processes x the GB each is charged>" from before it boots or ships until it ends) that are on their way or running; the oldest one's age in s;
+  # and the memory the ones still ramping (under SP2_BATCH_GATE_RAMP_S, 300, old) have yet to take: an older gate is already in the box's reading. A gate that did not say what
+  # it needs is taken to need the share set_budget leaves the gates. A dead pid's marker is removed.
+  local f pid t need now age; now=$(bnow); gates_live=0 gates_age=0 gates_need_mb=0
   for f in "$CLOUD_STATE"/gate.*; do
     [ -e "$f" ] || continue
     pid=${f##*gate.}
     if ! kill -0 "$pid" 2>/dev/null; then rm -f "$f"; continue; fi
-    t=$(cat "$f" 2>/dev/null) || t=$now
+    t=$now need=
+    read -r t need < "$f" 2>/dev/null || :
+    case "$t" in ''|*[!0-9]*) t=$now ;; esac
+    case "$need" in ''|*[!0-9]*) need=$((MEMFULL - MEMRES)) ;; esac
     age=$((now - t)); [ "$age" -ge 0 ] || age=0
     gates_live=$((gates_live + 1)); [ "$age" -le "$gates_age" ] || gates_age=$age
+    [ "$age" -ge "${SP2_BATCH_GATE_RAMP_S:-300}" ] || gates_need_mb=$((gates_need_mb + need))
   done
 }
 
 set_budget() {  # MEMBUDGET, CAP and gate_hold for this tick. No gate about: the full lane share (MEMFULL: 0.9 of the RAM the box shows) and the hard slot cap (HARD).
   # A gate on its way or running (a test:changed run, -m 'not slow and not timing': no timing test needs a quiet box): the batch goes on, within the reserve (MEMRES,
   # SP2_BATCH_MEM_FRAC = 0.8 of the share: what the gate's workers need) and the nominal slots (SLOTS, not HARD); nothing over them and nothing opportunistic starts, and
-  # the newest opportunistic job is stopped (tools/cloud-batch-opp.sh). SP2_GATE_HOLD_S > 0 brings back the old hold: no new job at all for that many seconds of a gate.
+  # one opportunistic job is stopped while the gate is short of memory (tools/cloud-batch-opp.sh). SP2_GATE_HOLD_S > 0 brings back the old hold: no new job at all for that many seconds of a gate.
   local was=$gate_hold hold=${SP2_GATE_HOLD_S:-0}
   gate_scan
   CAP=$HARD

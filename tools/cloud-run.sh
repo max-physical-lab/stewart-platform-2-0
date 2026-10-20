@@ -83,6 +83,11 @@ main() {
   # and the memory it frees goes to the gate (tools/cloud-batch-mem.sh set_budget)
   if [ "$lane_prio" = 0 ]; then gate_mark=$CLOUD_STATE/gate.$$; date +%s > "$gate_mark"; fi
   [ -n "$job_gb" ] || job_gb=$(uv run --no-project python "$here/cloud_mem.py" est "$cmd" 2>/dev/null) || job_gb=
+  gate_need() {  # a gate's marker also says the memory it will hold (MB: processes x GB each), once both are known: the batch stops opportunistic jobs only for a gate that is short of it
+    [ -n "${gate_mark:-}" ] && [ -n "$p" ] && [ -n "$job_gb" ] || return 0
+    echo "$(cut -d' ' -f1 "$gate_mark") $(awk -v g="$job_gb" -v n="$p" 'BEGIN { printf "%d", g * n * 1024 }')" > "$CLOUD_STATE/.gate-new.$$" && mv -f "$CLOUD_STATE/.gate-new.$$" "$gate_mark" || :
+  }
+  gate_need
   top=$(git rev-parse --show-toplevel)
   mode=spot; [ $od -eq 0 ] || mode=od
   [ -n "$type" ] || { type=$CLOUD_TYPE; [ $od -eq 0 ] || type=$CLOUD_OD_TYPE; }
@@ -135,6 +140,7 @@ main() {
     else where="$mode $_t $iid"; fi
   fi
   [ -n "$p" ] || p=$(( $(ssh_ "$box" nproc --all) / 2 ))
+  gate_need
   t1=$(date +%s)
   cloud_ship_retry "$ref" "$short-$$" || {
     ship_rc=$?

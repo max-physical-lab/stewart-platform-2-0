@@ -1,13 +1,13 @@
-"""The preemptible tier, second half (tests/test_cloud_batch_opp.py has the first): a starved head is never opportunistic, a live test gate stops the newest opportunistic job,
+"""The preemptible tier, second half (tests/test_cloud_batch_opp.py has the first): a starved head is never opportunistic,
 a kill outlives a runner restart (journal event noopp), and the backfill test counts the guaranteed jobs only."""
 
 import shutil
 import subprocess
 import time
 
-from batch_driver import ROOT, Run, _dead
-from test_cloud_batch_cpu import _status, _warm
-from test_cloud_batch_opp import _box, _end, _meta, _opp, _started
+from batch_driver import ROOT, Run
+from test_cloud_batch_cpu import _warm
+from test_cloud_batch_opp import _box, _end, _opp, _started
 
 
 def test_the_starved_head_is_never_opportunistic_however_much_room_there_is(tmp_path):
@@ -21,35 +21,6 @@ def test_the_starved_head_is_never_opportunistic_however_much_room_there_is(tmp_
     assert _started(b) == ["h", "c"] and _opp(b) == []  # by the normal rules, once H's charge is gone
     r.finish("c")
     r.drain(dt=15)
-
-
-def test_a_held_test_gate_stops_the_newest_opportunistic_job(tmp_path):
-    """The gate's timing tests want a quiet box: SIGTERM to the newest opportunistic job (as the low-water stop), requeued, no new one while the gate is held."""
-    b, r = _box(tmp_path)
-    sleeper = subprocess.Popen(["sleep", "600"])
-    try:
-        r.step()
-        _warm(r, 4)
-        assert _opp(b) == ["c"]
-        (tmp_path / "state" / f"gate.{sleeper.pid}").write_text(f"{r.t}\n")
-        r.step(15)  # the gate is on its way: nothing starts, the opportunistic job is stopped
-        r.until(lambda: bool(r._pids("c")) and all(_dead(p) for p in r._pids("c")), "c to be stopped")
-        r.step(15)
-        assert _status(b)["opp"] == "0" and _status(b)["gates"] == "1" and b.exit_codes() == {}
-        _warm(r, 4)
-        assert _started(b) == ["h", "c"] and _opp(b) == ["c"]
-        sleeper.kill()
-        sleeper.wait()
-        r.finish("h")
-        r.step(15)  # the gate is gone; W, the head, runs alone
-        r.finish("w")
-        r.step(15)  # C, taken back, runs by the normal rules
-        _end(b, r, "c")
-        out = r.drain(dt=15)
-        assert "a test gate is live: stopping j2 (opportunistic, the newest)" in out, out
-        assert _meta(b)["opp_stops"] == "1" and _meta(b)["opp_kills"] == "1" and set(b.exit_codes()) == {"j1", "j2", "j3"}
-    finally:
-        sleeper.kill()
 
 
 def test_a_job_the_box_took_back_stays_non_opportunistic_across_a_runner_restart(tmp_path):
