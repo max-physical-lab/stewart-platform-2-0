@@ -40,6 +40,11 @@ class HandBlend:
         self.blend = (t, host.setpoint.copy())
 
 
+class BlendCatch(HandBlend, Catch):
+    """Today's Catch with Balance's first pose blended in at the hand-off (catching/variants.py today_blend): module
+    level, so catching/offtick.py's worker can import it."""
+
+
 @contextmanager
 def heave_in(zb):
     """Catch's planners (catching/oracle.py, plan.py) plan their heave within zb meanwhile (None: as they are).

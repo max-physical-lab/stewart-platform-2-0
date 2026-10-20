@@ -79,7 +79,7 @@ def trial(job, on_step=None) -> dict:
     try:
         m, _ = run(case, c["ball"], truth, cam, spec=v.spec, flight=v.flight, seed=c["seed"],
                    level=tuple(c["level"]), duration=DURATION, catch=v.catch, hold=c.get("hold", 0.0), ext=v.ext,
-                   told=v.told, belief=v.belief, on_step=on_step)
+                   told=v.told, belief=v.belief, on_step=on_step, planner=c.get("planner", "tick"))
     except (ValueError, RuntimeError) as e:  # a failed trial is a lost ball, not a dead run
         m = {"lost": True, "error": f"{type(e).__name__}: {e}"}
     return {**c, **m}
@@ -118,6 +118,8 @@ def main() -> None:
     ap.add_argument("--hold", type=float, default=0.0, help="s the ball is held in view where it starts first")
     ap.add_argument("--level-scale", type=float, default=1.0,
                     help="the hidden level error drawn × this (the world's, not the host's: 0 = a level machine)")
+    ap.add_argument("--planner", default="tick", choices=("tick", "proc", "model", "wall"),
+                    help="where the plans are made (catching/offtick.py)")
     ap.add_argument("--shard", default="0/1", help="i/k: this run's every k-th trial from the i-th (outputs merge in compare)")
     ap.add_argument("-j", type=count, default=None, help="worker processes (default: space/cores.py)")
     ap.add_argument("-o", "--out", type=Path, default=Path("design/out/catching"))
@@ -126,13 +128,13 @@ def main() -> None:
     i, k = map(int, a.shard.split("/"))
     todo = [{**c, "level": [a.level_scale * x for x in c["level"]]} for c in jobs(a.ball, a.h, a.r, a.phi, a.n, a.seed)[i::k]]
     with ProcessPoolExecutor(a.j or workers()) as ex:
-        trials = list(ex.map(trial, [(a.variant, {**c, "hold": a.hold}) for c in todo], chunksize=1))
+        trials = list(ex.map(trial, [(a.variant, {**c, "hold": a.hold, "planner": a.planner}) for c in todo], chunksize=1))
     rows = summary(trials)
     for row in rows:
         rest = row["rest"]["med"] if row["rest"] else float("nan")
         print(f"{row['ball']:8} h {row['h']:6.0f} r {row['r']:5.0f} φ {row['phi']:3.0f}: "
               f"{row['caught']}/{row['n']} rest {rest:.2f} s", flush=True)
-    name = a.variant + (f"-hold{a.hold:g}" if a.hold else "") + (f"-lv{a.level_scale:g}" if a.level_scale != 1 else "")
+    name = a.variant + (f"-{a.planner}" if a.planner != "tick" else "") + (f"-hold{a.hold:g}" if a.hold else "") + (f"-lv{a.level_scale:g}" if a.level_scale != 1 else "")
     path = a.out / f"frontier-{name}{f'.{i}of{k}' if k > 1 else ''}.json"
     path.write_text(json.dumps({"variant": a.variant, "seed": a.seed, "hold": a.hold, "level_scale": a.level_scale,
                                 "shard": [i, k], "points": rows,

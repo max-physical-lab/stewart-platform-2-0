@@ -47,6 +47,7 @@ from host.machine import RPM_MAX
 from host.runner import Runner
 
 from .machine import assets
+from .offtick import metrics as offtick_metrics, offtick, timed
 from .oracle import SEATED_MM, SETTLED_HOP
 from .plan import warm
 from .stroke import Log, sensed
@@ -61,12 +62,13 @@ DURATION = 2.5  # s after it
 def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
         spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
         level=(0.0, 0.0), duration: float = DURATION, catch: type[Catch] = Catch, hold: float = 0.0, ext=None,
-        told: bool | str = False, belief: str = "command", on_step=None) -> tuple[dict, dict]:
+        told: bool | str = False, belief: str = "command", on_step=None, planner: str = "tick") -> tuple[dict, dict]:
     """`ext` (balance/exttrack.py ExtOpt): external cameras feed the flight filter (None: the camera under the plate
     alone, as ever). `told`: the host is told the release at once (host/extfeed.py `expect`: the exact release state on
     the nominal flight; "hold": and the cameras no longer correct it, the L3 ceiling); its decision is in the metrics' "told".
-    `on_step(p, catch, t0)`: after every step from the release on (catching/trace.py)."""
-    p, runner, live, control = setup(ball, truth, camera, spec, flight, seed, level, catch, ext)
+    `on_step(p, catch, t0)`: after every step from the release on (catching/trace.py). `planner`: "tick" (the plans in
+    the frame's call) or catching/offtick.py's MODES."""
+    p, runner, live, control = setup(ball, truth, camera, spec, flight, seed, level, catch, ext, planner)
     runner.host.belief_kind = belief  # (host/host.py BELIEFS; "command" as Host builds it)
     runner.advance(p.t + spec.rise + WARMUP)
     p.place_ball(case["xy"], case["height"], case.get("v", (0.0, 0.0, 0.0)))
@@ -82,6 +84,8 @@ def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: Camer
         told_ = live.expect(s0["world"], s0["world_vel"], runner.host.t, hold=told == "hold")
     p.take_load()
     live.stats["tick_s"].clear()  # from the release on
+    if "step_s" in live.stats:
+        live.stats["step_s"].clear()
     log = Log(p)
     xy, extra = [], []  # the ball's plate-frame xy; [the plate's tilt (deg), the ball's speed on it (mm/s)]
     sent = []  # (host t, crank angles sent) per host tick
@@ -104,7 +108,7 @@ def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: Camer
 
 def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
           spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
-          level=(0.0, 0.0), kind: type = Catch, ext=None) -> tuple[Plant, Runner, Catch, ControlSpec]:
+          level=(0.0, 0.0), kind: type = Catch, ext=None, planner: str = "tick") -> tuple[Plant, Runner, Catch, ControlSpec]:
     """The plant (its ball `truth`), and its host in Catch mode (`kind`: Catch or a variant's) on the plant's
     clock."""
     warm()  # the planner's kernels loaded before the trial, as the live host does (else its first plan's wall
@@ -115,7 +119,10 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | No
     home = np.asarray(p.home, float)
     bal = Balance(Balancer(nominal.k, pivot(p), control), nominal.k, nominal.radius * 1e3, sensor.cam, KFSpec(),
                   fit_lag(ball), base=home)
-    catch = kind(nominal, sensor.cam, bal, spec, flight)
+    catch = (kind if planner == "tick" else offtick(kind))(nominal, sensor.cam, bal, spec, flight)
+    if planner != "tick":
+        catch.offtick(planner)  # pyright: ignore[reportAttributeAccessIssue]
+        timed(host, catch)
     if ext is not None:
         catch.use_ext(ext.only)
     host.mode = catch
@@ -196,7 +203,7 @@ def metrics(log: Log, xy: np.ndarray, catch: Catch, p: Plant, t0: float, target)
            "tick_us_p99": 1e6 * float(np.percentile(catch.stats["tick_s"], 99)),
            "tick_us_max": 1e6 * max(catch.stats["tick_s"]),
            "follow_err_deg": float(np.degrees(log.err)), "over23_ms": 1e3 * log.over, "tripped": log.tripped,
-           "handed_at": None if handed is None else handed - t0}
+           "handed_at": None if handed is None else handed - t0, **offtick_metrics(catch)}
     if not onset.size:
         return {**out, "lost": True, "landing": None}
     first = onset[0]
