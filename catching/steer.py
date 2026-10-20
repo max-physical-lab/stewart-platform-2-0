@@ -4,14 +4,14 @@ A contact with closing speed v_rel on a plate whose normal leans n (xy, the smal
 changes the ball's sideways velocity by (1+e)·v_rel·n (frictionless impact: catching/impact.py).
 The plate's true normal is the commanded one plus the level error the host does not know
 (montecarlo's ±1.5°: a 1 m drop's 4 m/s touch on 1.8° throws the ball 0.23 m/s sideways, 0.16 m
-over its next 0.7 s flight, past what the slide can follow: catching/intercept.py reach). So:
+over its next 0.7 s flight, past what the slide can follow: catching/slide.py reach). So:
 - at each planned touch: n_cmd = (v_des − v_l) / ((1+e)·v_rel) − θ, where v_l is the flight's
   sideways velocity, v_des lands the next contact over home (pose x, y 0) over the bounce's own
   flight time (the slide follows the ball), θ the level error estimated so far; |n_cmd| ≤ TILT_MAX;
 - the tilt is a quintic per normal component (and the lift n·c that keeps the contact point c at
   its height), replanned from where it is (no step), at n_cmd from the contact to HOLD past it,
   back to level over RAMP; the heave, slide and tilt together within the cranks' rate share
-  (catching/intercept.py CRANK_SHARE), else the tilt halves (twice), else none;
+  (catching/slide.py CRANK_SHARE), else the tilt halves (twice), else none;
 - after it, θ learns from what the next flight shows: θ ← θ + GAIN·(Δv_l/((1+e)·v_rel) − n_cmd − θ).
 
 SteerCatch is InterceptCatch with that tilt; the heave plan, its band and the slide are unchanged.
@@ -25,7 +25,8 @@ import numpy as np
 
 from host.machine import RPM_MAX
 
-from .intercept import CRANK_SHARE, InterceptCatch, contact_xy
+from .intercept import InterceptCatch
+from .slide import CRANK_SHARE, contact_xy
 from .machine import crank_rate, ik
 from .oracle import path_until
 from .plan import flight

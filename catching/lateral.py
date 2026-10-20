@@ -8,8 +8,8 @@ At every Z_STEP of the centre line's range (home.heave) and every A_STEP of azim
 out along the azimuth at constant z stops at the wall: home.lateral = {z: [...], az: [...] (deg),
 r: [[...]] (mm, per z per azimuth), err, stops: {kind: count}}. The table certifies those rays; the
 planner's polygon between them and between heights is the conservative interpolation
-(catching/intercept.py reach: the smaller neighbour, less a margin), its paths sampled against the
-walls offline (catching/intercept.py audit).
+(catching/slide.py reach: the smaller neighbour, less a margin), its paths sampled against the
+walls offline (catching/slide.py audit).
 """
 
 from __future__ import annotations

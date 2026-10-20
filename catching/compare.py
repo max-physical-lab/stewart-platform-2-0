@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -38,7 +39,7 @@ def load(paths: list[Path]) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {}
     for f in files:
         d = json.loads(f.read_text())
-        name = f.stem.removeprefix("frontier-").split(".")[0]  # (a shard's ".iofk" merged)
+        name = re.sub(r"\.\d+of\d+$", "", f.stem.removeprefix("frontier-"))  # (a shard's ".iofk" merged)
         out.setdefault(name, []).extend(d["trials"])
     return out
 
