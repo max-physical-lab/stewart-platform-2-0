@@ -3,51 +3,45 @@
 The Balance mode (host/modes.py) holds the ball still by tilting the plate, and its integral takes out whatever
 the filter's bias has not learned yet (balance/control.py): a ball at rest on a plate means the plate is level
 (to the rolling friction's dead band), whatever the encoders' zero error made of the setpoint. So the mean setpoint
-of a settled hold IS a pose at which the true tilt is 0: one `tilt` row of ident/homing.py, read from the host's
-own log (t, setpoint, the filter's ball estimate), the same on the sim's and the real machine's.
+of a hold, once the ball is held, IS a pose at which the true tilt is 0: one `tilt` row of ident/homing.py, read
+from the host's own log (t from the ball's release, setpoint, the filter's ball estimate): the same on the sim's
+and the real machine's.
 
-Settled: the filter's speed under SPEED and its position within RADIUS of its mean for WINDOW s. The mean's own
-error is read off the window's blocks (their scatter), and the dead band (FLOOR, ASSUMED until measured: the ball
-at rest on a tilted plate, ident/bringup §2) is added in quadrature.
+The window is [START, START + WINDOW] s after the release: the sim's plate is within 0.03° of level from ~1 s on
+(docs/bringup.md §2), so waiting for a stricter "settled" only costs time. It is accepted only if the ball was
+held there (the filter's speed under SPEED, its position within RADIUS of the window's mean, no gaps): else the
+hold is run longer or again. The mean's own error is read off the window's blocks (their scatter) and the dead
+band (FLOOR, ASSUMED until measured on the real ball: §2) is added in quadrature.
 """
 
 from __future__ import annotations
 
 import numpy as np
 
-WINDOW = 0.8  # s the setpoint is averaged over
-SPEED = 25.0  # mm/s: the filter's ball speed under which it is at rest
-RADIUS = 6.0  # mm: and its position within this of the window's mean
+START = 1.0  # s after the release the window opens
+WINDOW = 1.0  # s it is averaged over
+SPEED = 40.0  # mm/s: the filter's ball speed (rms over the window) under which the ball is held
+RADIUS = 15.0  # mm: and its position within this of the window's mean
 BLOCKS = 4
-FLOOR = 0.03  # deg: the tilt the ball's rolling resistance hides (sim: 2e-5 m / 21 mm = 0.054° as a dead band, half of it
-# one-sided; ASSUMED, ident/bringup §2 measures it)
+FLOOR = 0.03  # deg: the tilt the ball's rolling resistance hides (sim: 2e-5 m rolling length / 21 mm radius = 0.054° as a
+# dead band, so a hold ends within ~0.03° of level; ASSUMED for the real ball until §2's measurement)
 
 
-def settled(t, est_pos, est_vel, window: float = WINDOW) -> int | None:
-    """The first index i such that the window ending at t[i] is at rest, or None."""
-    est_pos, est_vel = np.asarray(est_pos), np.asarray(est_vel)
-    for i in np.where(t >= t[0] + window)[0]:
-        w = (t > t[i] - window) & (t <= t[i])
-        p, v = est_pos[w], est_vel[w]
-        if np.isnan(p).any():
-            continue
-        if np.hypot(*v.T).max() < SPEED and np.hypot(*(p - p.mean(0)).T).max() < RADIUS:
-            return int(i)
-    return None
-
-
-def equilibrium(t, cmd, est_pos, est_vel, window: float = WINDOW) -> dict | None:
-    """The first settled window's mean setpoint (mm, deg), its tilt error (deg, per axis) and the time it was
-    reached; None if the hold never settled."""
+def equilibrium(t, cmd, est_pos, est_vel, start: float = START, window: float = WINDOW) -> dict | None:
+    """The window's mean setpoint (mm, deg) and its tilt error (deg, per axis); None if the ball was not held
+    over the whole window (or the log does not reach it)."""
     t, cmd = np.asarray(t), np.asarray(cmd)
-    i = settled(t, est_pos, est_vel, window)
-    if i is None:
+    w = (t >= start) & (t < start + window)
+    if t[-1] < start + window - 1e-9 or w.sum() < BLOCKS * 4:
         return None
-    w = (t > t[i] - window) & (t <= t[i])
-    blocks = np.array_split(cmd[w], BLOCKS)
-    means = np.array([b.mean(0) for b in blocks])
+    p, v = np.asarray(est_pos)[w], np.asarray(est_vel)[w]
+    if not (np.isfinite(p).all() and np.isfinite(v).all()):
+        return None
+    if np.sqrt((v ** 2).sum(1).mean()) > SPEED or np.hypot(*(p - p.mean(0)).T).max() > RADIUS:
+        return None
+    means = np.array([b.mean(0) for b in np.array_split(cmd[w], BLOCKS)])
     se = means[:, 3:5].std(0, ddof=1) / np.sqrt(BLOCKS)
-    return {"sp": cmd[w].mean(0), "sd": np.hypot(se, FLOOR), "t": float(t[i]), "se": se}
+    return {"sp": cmd[w].mean(0), "se": se, "sd": np.hypot(se, FLOOR), "t": float(start + window)}
 
 
 def add_hold(homing, eq: dict) -> None:
