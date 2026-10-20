@@ -106,3 +106,16 @@ def test_a_run_round_trips_through_a_file(tmp_path):
     back = Run.load(tmp_path / "r.npz")
     assert back.frame_px[1] is None and back.frame_px[2] == pytest.approx(run.frame_px[2])
     assert back.meta == {"latency": 0.02} and back.reads(0)[0] == pytest.approx(run.reads(0)[0])
+
+
+def test_a_single_crank_step_names_its_leg_and_direction(ik):
+    from ident import legmap
+    rng = np.random.default_rng(2)
+    J = np.linalg.inv(ik.jacobian(C.HOME))
+    assert legmap.confusable(ik, C.HOME) > 20.0  # degrees between any two legs' columns: no pair is nearly alike
+    for leg in range(6):
+        for sign in (1, -1):
+            step = sign * np.radians(3.0)
+            delta = J[:, leg] * step + rng.normal(0, [0.05] * 3 + [0.01] * 3)  # marker-camera noise on a 3° step
+            m = legmap.match(ik, C.HOME, delta)
+            assert (m["leg"], m["sign"]) == (leg, sign) and m["cos"] > 0.99 > m["runner_up"] + 0.2
