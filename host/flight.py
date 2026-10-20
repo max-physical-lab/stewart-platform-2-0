@@ -27,14 +27,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
-import math
-
 import numpy as np
 
 from balance.ball import Ball
 from balance.camera import Camera
 from catching.flight import drag_c
 
+from . import flightkernel
+from .flightkernel import PlanSurface  # noqa: F401  (host/catch.py's surface)
 from .flightobs import Observations
 
 # In-house, not filterpy/pykalman (or balance/estimator.py's BallKF): the step is hybrid — a bounce off the
@@ -64,16 +64,6 @@ class FlightSpec:
     lost: float = 0.25  # s without a sighting: forgotten
 
 
-_GRAVITY = np.array([0.0, 0, -G_MM])
-
-
-def _transition(q: float, h: float) -> tuple:
-    """A substep h's state transition F and process noise blocks (white acceleration, PSD q)."""
-    F = np.eye(6)
-    F[:3, 3:] = h * np.eye(3)
-    return F, q * h ** 3 / 3 * np.eye(3), q * h ** 2 / 2 * np.eye(3), q * h * np.eye(3)
-
-
 class Flight(Observations):
     def __init__(self, cam: Camera, ball: Ball, surface: Surface, spec: FlightSpec = FlightSpec()):
         self.cam, self.ball, self.surface, self.spec = cam, ball, surface, spec
@@ -81,7 +71,8 @@ class Flight(Observations):
         self.c = drag_c(ball) * 1e-3  # 1/mm
         self.e = ball.restitution if spec.e is None else spec.e
         self.resets = -1
-        self._sub = _transition(spec.accel ** 2, SUB)  # a full substep's (built per substep: 20 % of a frame)
+        self._prm = np.array([self.c, spec.accel ** 2, self.r, self.e, spec.seat, spec.e_sigma, spec.bounce_v,
+                              spec.bounce_z, SUB, G_MM])  # (host/flightkernel.py prm)
         self.reset()
 
     def reset(self) -> None:
@@ -94,49 +85,19 @@ class Flight(Observations):
         self.frozen = False
         self._forget()
 
-    def _acc(self, v):  # (|v| as np.linalg.norm takes it: sqrt(v·v), without its per-call dispatch; v contiguous)
-        return _GRAVITY - self.c * math.sqrt(v.dot(v)) * v
-
     def _propagate(self, x, P, t0, t1, bounces, landed, cov=True):
-        """(x, P, bounces, landed) at t1 from t0: RK4 substeps, contacts with the surface."""
-        q = self.spec.accel ** 2
+        """(x, P, bounces, landed) at t1 from t0: RK4 substeps, contacts with the surface (host/flightkernel.py:
+        a plan's surface in one compiled call, any other per substep through the same compiled arithmetic)."""
+        packed = getattr(self.surface, "packed", None)
+        if packed is not None:
+            return flightkernel.propagate(x, P, t0, t1, bounces, landed, cov, self._prm, *packed(t0))
         while t0 < t1 - 1e-12:
             h = min(SUB, t1 - t0)
-            p, v = x[:3], x[3:]
-            k1 = self._acc(v)
-            k2 = self._acc(v + h / 2 * k1)
-            k3 = self._acc(v + h / 2 * k2)
-            k4 = self._acc(v + h * k3)
-            p = p + h * v + h * h / 6 * (k1 + k2 + k3)
-            v = v + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
-            if cov:
-                F, Qpp, Qpv, Qvv = self._sub if h == SUB else _transition(q, h)
-                P = F @ P @ F.T
-                P[:3, :3] += Qpp
-                P[:3, 3:] += Qpv
-                P[3:, :3] += Qpv
-                P[3:, 3:] += Qvv
+            x, P = flightkernel.substep(x, P, h, cov, self._prm)
             t0 += h
             zs, vs = self.surface(t0)
-            if landed:  # on the plate: its height and vertical speed are the surface's
-                p[2], v[2] = zs + self.r, vs
-                if cov:
-                    P[2, :], P[:, 2], P[5, :], P[:, 5] = 0, 0, 0, 0
-                    P[2, 2], P[5, 5] = 0.25, 100.0
-            elif p[2] - self.r <= zs and v[2] < vs:  # a contact, moving into the plate
-                rel = vs - v[2]  # > 0: closing speed
-                p[2] = zs + self.r
-                if self.e * rel < self.spec.seat:
-                    landed, v[2] = True, vs
-                else:
-                    v[2] = vs + self.e * rel
-                    if cov:  # vz' = (1+e)·vs − e·vz; then e, and whether (and when) it bounced at all
-                        P[5, :] *= -self.e
-                        P[:, 5] *= -self.e
-                        P[5, 5] += (self.spec.e_sigma * rel) ** 2 + self.spec.bounce_v ** 2
-                        P[2, 2] += self.spec.bounce_z ** 2
-                bounces += 1
-            x = np.concatenate([p, v])
+            landed, b = flightkernel.contact(x, P, float(zs), float(vs), landed, cov, self._prm)
+            bounces += b
         return x, P, bounces, landed
 
     def frame(self, f, R: np.ndarray) -> None:

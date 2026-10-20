@@ -14,6 +14,8 @@ import pickle
 import time
 from collections import deque
 
+from host.flightkernel import PlanSurface
+
 from .traj import Seg
 
 _WORKER: list = []  # (process, connection): one per process, its kernels and tables loaded once
@@ -131,7 +133,7 @@ def _serve(conn) -> None:
         state = wire.loads(blob)
         c = object.__new__(cls)
         c.__dict__.update(state)
-        state["flight"].compute(c._surface)  # (on the plan in force at the call, before any take-over)
+        state["flight"].compute(PlanSurface(c))  # (on the plan in force at the call, before any take-over)
         if early:
             state.update(promoted(state))
             c.__dict__.update(state)
