@@ -1,48 +1,57 @@
-// The hand gestures' arithmetic, no DOM (tests/disturb_gesture.test.mjs): a press that drags is a push whose
-// force follows the drag's length, a press that stays is a hit whose impulse follows how long it was held, and the
-// commands both send (host/primitive.py). The caps are the host's (hello.sim.disturb.gesture), kept under the
-// stability battery's verified margins; the page only turns a hand into numbers.
+// The hand gestures' arithmetic, no DOM (tests/disturb_gesture.test.mjs, tests/disturb_session.test.mjs): a drag's
+// magnitude is its length over the plate's radius on the screen (both px), a click's impulse is linear in its charge,
+// and the policy says which tool, pause and key take a press. The caps are the host's (hello.sim.disturb.gesture),
+// scaled by the card's percentage (view.js); the page only turns a hand into numbers and a mode into a message.
 
-export const PULL_MM = 150; // mm of drag for the full push
 export const CHARGE_S = 1.2; // s held for the full hit
-export const MOVE_PX = 6; // px of travel that makes a press a drag
-export const MIN_PULL = 4; // mm: a drag shorter than this has no direction
-export const SEND_MS = 33; // the push is streamed at most this often
+export const MIN_PX = 4; // px a drag must travel to have a direction
+export const SEND_MS = 33; // the stream is sent at most this often
 export const BEAT_MS = 200; // ...and repeated this often while the hand rests (the host's TTL is 1 s)
+export const MOUSE_PX = 10; // px of travel that makes a mouse press a drag
+export const TOUCH_PX = 14; // ...and a finger's (less exact)
 
-// {dir, force, length}: the push from the press P to the pointer Q (world mm), along the horizontal part of the drag,
-// force = cap·length/PULL_MM (linear, held to cap); null while it is too short to mean it.
-export function pushOf(P, Q, cap) {
-  const dx = Q[0] - P[0], dy = Q[1] - P[1], L = Math.hypot(dx, dy);
-  if (!(L >= MIN_PULL)) return null;
-  const length = Math.min(L, PULL_MM);
-  return { dir: [dx / L, dy / L, 0], force: +(cap * length / PULL_MM).toPrecision(3), length };
-}
+// the four kinds of the dock: Hit (a click is a hit, a drag the level while it is held), Hold (the level stays after
+// release, until its ✕), Sine (a wiggle is looped at its own frequency), Wind (a drag's release is a gust)
+export const KINDS = [['hit', 'Hit'], ['hold', 'Hold'], ['sine', 'Sine'], ['wind', 'Wind']];
+export const PRESET = { hit: 'tap', hold: 'press', sine: 'sine', wind: 'wind' }; // the card's preset of each kind (host/kinds.py)
+export const WIND_S = 10; // s a gust lasts (host/primitive.py noise)
+// a click on the ball or the table, with no drag: the direction the dock's arrow cycles through
+export const DIRS = [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]];
 
+export const moveThreshold = (pointerType) => (pointerType === 'touch' ? TOUCH_PX : MOUSE_PX);
+// a drag's magnitude: its length over the plate's radius (px), held to the cap (1)
+export const magnitude = (lenPx, Rpx) => (Rpx > 0 ? Math.min(1, Math.max(0, lenPx / Rpx)) : 0);
+// the cap the page may send now: the host's top, scaled by the card's percentage
+export const capPct = (cap, pct) => (cap * pct) / 100;
 // how full the hit's charge is after `ms` held: 0..1 (a light tap at once, the cap after CHARGE_S)
 export const charge = (ms) => Math.min(1, Math.max(0, ms / 1000 / CHARGE_S));
+// the charge ring's sweep (rad) and whether it is at the cap
+export const ring = (ms) => ({ sweep: 2 * Math.PI * charge(ms), full: charge(ms) >= 1 });
+// a click's impulse: linear in the charge to the cap, never less than a hundredth of it (a light tap is still felt)
+export const impulseOf = (ms, cap) => +(cap * Math.max(0.01, charge(ms))).toPrecision(3);
 
-// the impulse of a hit held `ms`: cap·charge², so the light end is fine to reach; never less than a hundredth of the cap
-export const impulseOf = (ms, cap) => +(cap * Math.max(0.01, charge(ms) ** 2)).toPrecision(3);
-
-export const hitMsg = (xy, dir, J) => ({ type: 'sim', action: 'disturb', target: 'plate', kind: 'force', profile: 'impulse',
-  size: J, point: xy.map((x) => Math.round(x * 10) / 10), dir: dir.map((x) => +x.toFixed(4)) });
-export const pushMsg = (xy) => ({ type: 'sim', action: 'disturb', target: 'plate', kind: 'force', profile: 'stream',
-  point: xy.map((x) => Math.round(x * 10) / 10), dir: [1, 0, 0] });
 export const streamMsg = (vec) => ({ type: 'sim', action: 'stream', vec: vec.map((x) => +x.toFixed(4)) });
 export const endMsg = () => ({ type: 'sim', action: 'stream', end: true });
-
-// what the cursor over a grabbable thing says (phase b: the plate)
-export const HINTS = {
-  plate: { icon: '✋', text: 'click: hit · drag: push' },
-};
-
-// the words for a gesture in progress (the host's `say` follows once it exists: host/primitive.py phrase)
-export const sayPush = (force) => `≈ Push ${force} N`;
-export const sayHit = (J) => `≈ Tap ${J} N·s`;
-
 // a command as the user pastes it: the event's cmd under the sim disturb envelope
 export const copyText = (cmd) => JSON.stringify({ type: 'sim', action: 'disturb', ...cmd });
 
-// the charge ring's sweep (rad) and whether it is at the cap
-export const ring = (ms) => ({ sweep: 2 * Math.PI * charge(ms), full: charge(ms) >= 1 });
+// the policy (no DOM): the hands and the dock's kinds and gestures take a press only with the Disturb tool and not paused;
+// End loads (and copy) is never off
+export const handsOn = (tool, paused) => tool === 'disturb' && !paused;
+export const stopOn = () => true;
+// the Escape ladder, in order: a press in progress is pointer.js's (null); else Lift off, else the kind back to Hit,
+// else the Disturb tool back to Move; null when there is nothing to undo
+export function escapeStep({ pressing, lift, kind, tool }) {
+  if (pressing) return null;
+  if (lift) return 'lift';
+  if (kind !== 'hit') return 'kind';
+  if (tool === 'disturb') return 'tool';
+  return null;
+}
+// the word of a level's direction: its dominant axis and sign ('+x', '-z'); none is '·'
+export function axisWord(v) {
+  const a = v.map((c) => Math.abs(c ?? 0)), m = Math.max(...a);
+  if (!(m > 1e-9)) return '·';
+  const i = a.indexOf(m);
+  return (v[i] < 0 ? '-' : '+') + 'xyz'[i];
+}

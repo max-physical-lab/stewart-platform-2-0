@@ -30,7 +30,7 @@ import math
 import coal
 import numpy as np
 
-from . import collide, nbclear
+from . import nbclear
 from .drift import _sphere, hull_points
 from .kin import compose
 from .pairs import rel_dof
@@ -158,7 +158,7 @@ def specs(C, margin):
         form = relative(place, rig, A, B)
         if form is None:
             continue
-        out.append(Spec(rig, n, form, hull_points(B["V"]), 0.0 if kind == "self" else float(collide.on_meshes(margin)),
+        out.append(Spec(rig, n, form, hull_points(B["V"]), float(C.bases(margin)[n]),
                         (_sphere(A["V"]), _sphere(B["V"]))))
     return out
 

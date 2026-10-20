@@ -77,7 +77,7 @@ test('back on the target that closed: its legs at once, nothing asked; the next 
   await flush();
   reply(w.open()[0]); // and from pose 0
   await flush();
-  assert.match(w.note, /unreachable/);
+  assert.match(w.note, /out of reach/);
   w.advance(40);
   w.T.input([0, 0, 0, 0, 0, 0]); // back on the target
   await flush();

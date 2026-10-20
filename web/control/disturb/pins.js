@@ -1,15 +1,18 @@
-// A load that stays (held with Shift, looped with L) keeps its arrow in the scene (draw.js) and gets a small ✕ chip
-// at the spot it acts, named in the shared words: pressing it ends that load (`undisturb` with its id). Chips are DOM
-// over the canvas, moved when a frame or the camera does; nothing runs while there are none.
+// A load that stays (held with Hold or Shift, looped with Sine, a weight set down) keeps its arrow in the scene (draw.js)
+// and gets a small ✕ chip at the spot it acts, named in the shared words: pressing it ends that load (`undisturb` with
+// its id). Chips are DOM over the canvas, moved when a frame or the camera does; nothing runs while there are none.
 const STAYS = ['hold', 'sine', 'chirp']; // the shapes a hand leaves acting (host/kinds.py)
+const stays = (e) => e.kind === 'weight' || STAYS.includes(e.shape); // a weight stays too (its id ends it)
 
-// v: viewer; loads: draw.js (anchor); send(msg): to the host; controls: the orbit's (the chips follow the camera)
+// v: viewer; loads: draw.js (anchor, onTop); send(msg): to the host; controls: the orbit's (the chips follow the camera)
 export function makePins(v, loads, send, controls) {
   const { THREE } = v, canvas = v.renderer.domElement, chips = new Map(); // id@t0 -> {el, e, at}
   const layer = document.createElement('div');
   layer.className = 'gest-pins';
   canvas.parentElement.append(layer);
   const here = new THREE.Vector3();
+  const onResize = () => place();
+  const onChange = () => place();
 
   function place() {
     const r = canvas.getBoundingClientRect(), host = layer.getBoundingClientRect();
@@ -21,14 +24,14 @@ export function makePins(v, loads, send, controls) {
       c.el.style.top = `${r.top - host.top + (1 - here.y) / 2 * r.height - 18}px`;
     }
   }
-  controls?.addEventListener('change', place);
-  window.addEventListener('resize', place);
+  controls?.addEventListener('change', onChange);
+  window.addEventListener('resize', onResize);
 
   return {
     place,
     // the frame's sim.disturb events and ball: chips for the loads that stay
     frame(d, ball) {
-      const mine = (d?.events ?? []).filter((e) => e.live && STAYS.includes(e.shape));
+      const mine = (d?.events ?? []).filter((e) => e.live && stays(e));
       const keys = new Set(mine.map((e) => `${e.id}@${e.t0}`));
       for (const [k, c] of chips) if (!keys.has(k)) { c.el.remove(); chips.delete(k); }
       for (const e of mine) {
@@ -37,15 +40,23 @@ export function makePins(v, loads, send, controls) {
         if (!c) {
           const el = document.createElement('button');
           el.className = 'gest-pin';
+          el.setAttribute('aria-label', `End ${e.say ?? e.label}`);
           el.addEventListener('click', () => send({ type: 'sim', action: 'undisturb', id: e.id }));
           layer.append(el);
           chips.set(k, c = { el, e, at: null });
         }
-        c.at = loads.anchor(e, ball);
+        c.at = e.kind === 'weight' ? loads.onTop(e.at) : loads.anchor(e, ball);
         const text = `✕ ${(e.say ?? e.label).split(' @')[0]}`;
         if (c.el.textContent !== text) c.el.textContent = text;
       }
       if (chips.size) place();
+    },
+    // the chips and their listeners go (the view was rebuilt)
+    dispose() {
+      controls?.removeEventListener('change', onChange);
+      window.removeEventListener('resize', onResize);
+      layer.remove();
+      chips.clear();
     },
   };
 }

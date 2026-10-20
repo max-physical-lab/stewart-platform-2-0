@@ -43,13 +43,14 @@ import { drivesPanel, trackingPanel } from './panels/drives.js';
 import { nowPanel } from './panels/now.js';
 import { timelinePanel } from './panels/timeline.js';
 import { attachPick } from './pick.js';
+import { makeRouter } from './pointer.js';
 import { posePanel } from './pose.js';
 import { setWords, words } from './hostwords.js';
 import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
 import { start } from './start.js';
 import { adopter, leader, machine, paused, pending } from './sync.js';
-import { progress, status } from './status.js';
+import { gateFrom, progress, status, targetHint, whyNot } from './status.js';
 import { ang, dist, RPM } from './units.js';
 import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
@@ -61,6 +62,7 @@ function build(app, link, first) {
   const desk = makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean) });
   // mode: the page's; modeAsked: what it asked the host and the frames do not show yet; lead: whether its sliders are the host's target
   let mode = null, ball = null, plateTop = null, shown = null, h = first, powered = true;
+  let off = false, real = false; // the power is not on (hello, then frames); a machine with no simulation (hello)
   const modeAsked = pending(), lead = leader(), adopt = adopter(), wanted = paused(), built = machine();
 
   // ---- windows, in the order a phone stacks them ----
@@ -81,6 +83,13 @@ function build(app, link, first) {
     tail: move.tail, after: move.notes,
   });
   const camera = orbit(app.v);
+  const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
+  // the page's one gate (status.js): what it may send the host now; every control reads it
+  const gateOf = () => gateFrom({ up: link.up(), paused: pause.paused(), off, real });
+  // the one owner of a press on the 3D view (pointer.js): Move where the plate can be dragged, Disturb elsewhere
+  const router = makeRouter(app.v.renderer.domElement, { controls: camera.controls, canMove: () => slider(mode) && gateOf().ok,
+    why: () => (slider(mode) ? whyNot(gateOf()) : 'Move edits the target in Stream or Move mode'), say: (m) => bar?.say(m) });
+  router.onCancel(() => move.escape()); // Escape: a pending Go is dropped, never sent
   let pick = null; // attached below: it needs Show (inspect.js)
   inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus, onShow: () => pick?.sync() });
   const script = scriptCard(desk, link.send);
@@ -88,15 +97,14 @@ function build(app, link, first) {
     body: inspect.collide }); // inspect.js's card body, on the desk
   const catcher = makeCatch(app, { sim: link.sim, desk, feed });
   const returner = returnCard(desk, link.send, app.v); // Return's target and strike (host/returner.py)
-  const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls,
-    yields: () => slider(mode) && powered && link.up() }); // the world's loads; the hand gestures stand aside while the plate is dragged (drag.js)
+  const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls, router }); // the world's loads (their gestures are the Disturb tool's)
   const timeline = timelinePanel(desk, feed);
   const tracking = trackingPanel(desk, feed);
   const drives = drivesPanel(desk, feed, { rpmMax: first.rpmMax, torqueShare: first.torqueShare });
   const eye = cameraPanel(desk, app);
-  pick = attachPick(app, { show: inspect.show, shown: inspect.shown });
+  pick = attachPick(app, router, { show: inspect.show, shown: inspect.shown });
   const dropped = settler(); // Stream: after a drop, the target becomes where the host's walk along the wall ended
-  attachDrag(app, camera, { active: () => slider(mode) && powered && link.up(), pose: () => pose.pose(),
+  attachDrag(app, camera, router, { active: () => slider(mode) && gateOf().ok, streaming: () => mode === 'stream', pose: () => pose.pose(),
     // the drag streams every pointer pose itself, then follow(p, sent): sent, the host has it (target.js streams it
     // no more); not sent (paused), the page leads and a resume tells it; the walk along the wall is the host's
     onDrag: (p) => { pose.follow(p, mode === 'stream' && stream(p)); },
@@ -108,11 +116,18 @@ function build(app, link, first) {
       if (sent) dropped.arm();
     } });
 
-  const pause = pauseControl((on) => link.sim('pause', { on })); // the session's: every page shows it
-  // paused, the host takes no mode and no other ball (it says: Resume first) and no frame comes to put the page back
-  // in the one it had: the controls wait; a machine that is not on takes no mode either
-  const lock = (off) => { bar.lock(off || pause.paused()); catcher.card.lock(pause.paused()); };
-  const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
+  const pause = pauseControl((on) => link.sim('pause', { on }), { busy: () => router.busy(), up: () => link.up() }); // the session's: every page shows it
+  // the controls wait while the gate says why (each says it: title, chip, line); the router and the hint follow
+  const lock = () => {
+    const g = gateOf();
+    bar.lock(whyNot(g));
+    catcher.card.lock(whyNot(g, { sim: true, off: false }));
+    power.gate(whyNot(g, { off: false }));
+    pose.lock(mode === 'stream' ? whyNot(g) : null); // Stream's sliders and Rest send; Move's draft stays editable
+    move.gate(whyNot(g));
+    if (slider(mode)) pose.hint(targetHint(mode, whyNot(g))); // the Target's line: only where its sliders are the target
+    router.sync();
+  };
   // paused: nothing runs to take a target (the host would refuse it); the latest goes on Resume (frame)
   // -> sent (paused: not; the page still leads, so a resume tells the target: pose.retell)
   const stream = (p) => {
@@ -143,7 +158,7 @@ function build(app, link, first) {
     if (!slider(m)) inspect.clear(); // no target of the user's to check: the heat map goes
     if (send) link.send({ type: 'mode', mode: m });
     if (slider(m)) {
-      pose.hint(m === 'stream' ? 'streamed live' : 'then Go');
+      pose.hint(targetHint(m, whyNot(gateOf())));
       pose.redraw(); // the target on the ghost and the sliders, its walls asked
       pose.streaming(m === 'stream');
       adopt.enter(m); // the host's target, from its first frame in m: nothing sent
@@ -165,7 +180,8 @@ function build(app, link, first) {
     onRate: (k) => link.sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button,
   });
-  const refusals = makeRefusals({ now, move, script, catcher, returner, power, disturbs, modeAsked, bar, pause, mode: () => mode });
+  bar.tools(router); // ✥ Move pose | ✋ Disturb: the tool of a press on the view
+  const refusals = makeRefusals({ now, pose, move, script, catcher, returner, power, disturbs, modeAsked, bar, pause, mode: () => mode });
   const reload = reloadPrompt();
   document.body.append(pause.badge, reload.root);
   viewCube(app.v, camera); // bottom right
@@ -195,7 +211,8 @@ function build(app, link, first) {
       drives.configure(m);
       bar.configure(m.sim ?? null);
       pause.hello(m.sim ?? null);
-      lock(!!m.power && m.power !== 'on'); // before the first frame says so
+      off = !!m.power && m.power !== 'on'; real = !m.sim; // before the first frame says so
+      lock();
       if ((m.sim?.plateTop ?? null) !== plateTop) { // a new plant, or a real machine (no simulated ball)
         ball?.dispose();
         plateTop = m.sim?.plateTop ?? null;
@@ -222,7 +239,8 @@ function build(app, link, first) {
           if (wanted.take()) pose.ask();
         }
       }
-      lock(!on);
+      off = !on;
+      lock();
       refusals.frame();
       if (f.sim && built.see(f.sim)) rebuilt();
       catcher.frame(f);
@@ -272,7 +290,7 @@ function build(app, link, first) {
       now.alert(e.fatal ? `${e.message} — a new session on reconnect` : e.message, !!e.fatal);
       if (e.restarted) built.restarted(); // its first frame is the new machine's: rebuilt()
     },
-    down: (m) => { now.reset('offline'); if (!now.sticky()) now.alert(m); },
+    down: (m) => { now.reset('offline'); if (!now.sticky()) now.alert(m); lock(); },
   };
 }
 

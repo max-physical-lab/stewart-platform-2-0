@@ -1,0 +1,3415 @@
+{
+ "signature": "638c4d96",
+ "margin": 1.5,
+ "err": {
+  "e": 1.5,
+  "rho": 150
+ },
+ "crankMargin": 10,
+ "symmetries": [
+  "0°",
+  "120°",
+  "240°",
+  "mirror 0°",
+  "mirror 120°",
+  "mirror 240°"
+ ],
+ "extents": [
+  {
+   "min": -125.576,
+   "max": 126.424,
+   "at": {
+    "min": [
+     -125.576,
+     -30.12,
+     -36.245,
+     4.581,
+     5,
+     10
+    ],
+    "max": [
+     126.424,
+     -32.059,
+     -46.936,
+     4.289,
+     -1.709,
+     -8.063
+    ]
+   },
+   "by": {
+    "min": "-x",
+    "max": "-z"
+   },
+   "stop": {
+    "min": "clearance L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs 2.6 mm with the error)",
+    "max": "clearance L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs 1.9 mm with the error)"
+   }
+  },
+  {
+   "min": -120.065,
+   "max": 127.697,
+   "at": {
+    "min": [
+     0.028,
+     -120.065,
+     -37.172,
+     -5,
+     0,
+     0
+    ],
+    "max": [
+     -18.61,
+     127.697,
+     -42.207,
+     -1.801,
+     0,
+     0
+    ]
+   },
+   "by": {
+    "min": "-y",
+    "max": "+y"
+   },
+   "stop": {
+    "min": "clearance L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs 3.1 mm with the error)",
+    "max": "clearance frame/top_plate × L4 rod/end_plate_a (needs 18.7 mm with the error)"
+   }
+  },
+  {
+   "min": -46.936,
+   "max": 92.046,
+   "at": {
+    "min": [
+     126.424,
+     -32.059,
+     -46.936,
+     4.289,
+     -1.709,
+     -8.063
+    ],
+    "max": [
+     0.547,
+     0.361,
+     92.046,
+     0,
+     0,
+     -5.701
+    ]
+   },
+   "by": {
+    "min": "-z",
+    "max": "+z"
+   },
+   "stop": {
+    "min": "clearance L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs 1.9 mm with the error)",
+    "max": "clearance L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs 3.2 mm with the error)"
+   }
+  },
+  {
+   "min": -48.163,
+   "max": 39.318,
+   "at": {
+    "min": [
+     4.898,
+     -42.192,
+     39.955,
+     -48.163,
+     1.124,
+     4.267
+    ],
+    "max": [
+     -6.471,
+     30.932,
+     21.121,
+     39.318,
+     3.233,
+     0.446
+    ]
+   },
+   "by": {
+    "min": "-roll",
+    "max": "+roll"
+   },
+   "stop": {
+    "min": "clearance frame/top_plate × L1 rod_yoke/clamp_a (needs 3.3 mm with the error)",
+    "max": "clearance L3 mount/plate_lower × L3 rod_yoke/clamp_b (needs 0.5 mm with the error)"
+   }
+  },
+  {
+   "min": -39.938,
+   "max": 39.171,
+   "at": {
+    "min": [
+     32.5,
+     2.494,
+     24.98,
+     0.878,
+     -39.938,
+     5.926
+    ],
+    "max": [
+     -30,
+     -16.143,
+     29.359,
+     2.721,
+     39.171,
+     -7.602
+    ]
+   },
+   "by": {
+    "min": "-pitch",
+    "max": "+pitch"
+   },
+   "stop": {
+    "min": "clearance frame/top_plate × L3 rod_yoke/clamp_a (needs 3.2 mm with the error)",
+    "max": "clearance L2 rod_yoke/clamp_b × L3 rod_yoke/clamp_b (needs 4.2 mm with the error)"
+   }
+  },
+  {
+   "min": -57.085,
+   "max": 55.928,
+   "at": {
+    "min": [
+     0,
+     0,
+     17.071,
+     -0.034,
+     0,
+     -57.085
+    ],
+    "max": [
+     0,
+     0,
+     12.38,
+     0,
+     0,
+     55.928
+    ]
+   },
+   "by": {
+    "min": "-yaw",
+    "max": "+yaw"
+   },
+   "stop": {
+    "min": "clearance L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_b (needs 1.9 mm with the error)",
+    "max": "clearance L2 rod_yoke/clamp_b × L3 rod_yoke/clamp_a (needs 2.2 mm with the error)"
+   }
+  }
+ ],
+ "crank": [
+  {
+   "min": -150.98,
+   "max": 93.599
+  },
+  {
+   "min": -93.599,
+   "max": 150.98
+  },
+  {
+   "min": -150.98,
+   "max": 93.599
+  },
+  {
+   "min": -93.599,
+   "max": 150.98
+  },
+  {
+   "min": -150.98,
+   "max": 93.599
+  },
+  {
+   "min": -93.599,
+   "max": 150.98
+  }
+ ],
+ "home": {
+  "pose": [
+   0,
+   0,
+   30,
+   0,
+   0,
+   0
+  ],
+  "cone": 16.978,
+  "area": 2166.8,
+  "worst": {
+   "phi": 180,
+   "stop": "clearance L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs 1.7 mm with the error)"
+  },
+  "bases": [
+   {
+    "z0": 0,
+    "cone": 9.413,
+    "area": 392.2
+   },
+   {
+    "z0": 5,
+    "cone": 12.076,
+    "area": 655.9
+   },
+   {
+    "z0": 10,
+    "cone": 14.822,
+    "area": 1007.3
+   },
+   {
+    "z0": 15,
+    "cone": 15.885,
+    "area": 1359.4
+   },
+   {
+    "z0": 20,
+    "cone": 16.417,
+    "area": 1689.8
+   },
+   {
+    "z0": 25,
+    "cone": 16.786,
+    "area": 1950.8
+   },
+   {
+    "z0": 27.5,
+    "cone": 16.9,
+    "area": 2085.7
+   },
+   {
+    "z0": 28.75,
+    "cone": 16.944,
+    "area": 2156.8
+   },
+   {
+    "z0": 30,
+    "cone": 16.978,
+    "area": 2166.8
+   },
+   {
+    "z0": 31.25,
+    "cone": 17.004,
+    "area": 2162.9
+   },
+   {
+    "z0": 32.5,
+    "cone": 17.021,
+    "area": 2158.1
+   },
+   {
+    "z0": 35,
+    "cone": 17.031,
+    "area": 2144.5
+   },
+   {
+    "z0": 40,
+    "cone": 16.934,
+    "area": 1980.7
+   },
+   {
+    "z0": 45,
+    "cone": 16.635,
+    "area": 1690.5
+   },
+   {
+    "z0": 50,
+    "cone": 16.148,
+    "area": 1409.7
+   },
+   {
+    "z0": 55,
+    "cone": 15.485,
+    "area": 1157.8
+   },
+   {
+    "z0": 60,
+    "cone": 14.713,
+    "area": 916.5
+   }
+  ],
+  "balance": {
+   "wall": "fast",
+   "directions": 72,
+   "refine": 1.0,
+   "step": 0.25,
+   "balls": {
+    "pingpong": {
+     "pivot": 76.07022217395388,
+     "cap": 10.91,
+     "push": 210.0,
+     "tilt": [
+      5.505,
+      -9.434
+     ],
+     "stop": "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)",
+     "walk": {
+      "to": 40.0,
+      "at": 10.914067017856182
+     }
+    },
+    "golf": {
+     "pivot": 72.8704000001,
+     "cap": 11.11,
+     "push": 210.0,
+     "tilt": [
+      5.608,
+      -9.606
+     ],
+     "stop": "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)",
+     "walk": {
+      "to": 40.0,
+      "at": 11.113286325472398
+     }
+    }
+   }
+  },
+  "heave": {
+   "stop": {
+    "min": "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+    "max": "clearance L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs 1.9 mm with the error)"
+   },
+   "min": -18.633,
+   "max": 87.777,
+   "err": 1.5
+  },
+  "strike": {
+   "signature": "638c4d96",
+   "version": 1,
+   "wall": "fast",
+   "z_b": 30.0,
+   "theta_step": 2.0,
+   "azimuths": [
+    {
+     "phi": 0.0,
+     "theta_max": 26.82,
+     "stop": "no clearance bound L5 drive/motor_block × L5 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0,
+      22.0,
+      24.0,
+      26.0
+     ],
+     "s_lo": [
+      -48.633,
+      -45.609,
+      -42.639,
+      -39.645,
+      -35.66,
+      -31.828,
+      -28.066,
+      -24.369,
+      -20.701,
+      -17.074,
+      -13.436,
+      -9.533,
+      -5.525,
+      -1.582
+     ],
+     "s_hi": [
+      57.773,
+      56.654,
+      54.674,
+      50.842,
+      47.502,
+      43.359,
+      39.164,
+      35.016,
+      31.02,
+      27.193,
+      23.385,
+      19.318,
+      15.398,
+      11.01
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L5 R1 limit 25.7° − 1.4° error (L5 crank_yoke/clamp_a × L5 rod/end_plate_a)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L5 R1 limit 25.7° − 1.4° error (L5 crank_yoke/clamp_a × L5 rod/end_plate_a)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 2)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 2)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 2)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_b × L3 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 15.0,
+     "theta_max": 30.238,
+     "stop": "no clearance bound L2 crank_yoke/clamp_a × L2 drive/motor_block (needs ≥ 0.0 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0,
+      22.0,
+      24.0,
+      26.0,
+      28.0,
+      30.0
+     ],
+     "s_lo": [
+      -48.633,
+      -46.143,
+      -43.699,
+      -41.297,
+      -38.273,
+      -34.992,
+      -31.781,
+      -28.623,
+      -25.506,
+      -22.4,
+      -19.266,
+      -15.885,
+      -12.346,
+      -8.924,
+      -5.561,
+      -2.385
+     ],
+     "s_hi": [
+      57.773,
+      55.869,
+      53.297,
+      49.898,
+      46.23,
+      42.281,
+      38.033,
+      33.82,
+      29.584,
+      25.389,
+      21.223,
+      17.074,
+      12.937,
+      8.801,
+      4.658,
+      0.498
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L5 R1 limit 25.7° − 1.4° error (L5 crank_yoke/clamp_a × L5 rod/end_plate_a)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L5 R1 limit 25.7° − 1.4° error (L5 crank_yoke/clamp_a × L5 rod/end_plate_a)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L5 R1 limit 25.7° − 1.4° error (L5 crank_yoke/clamp_a × L5 rod/end_plate_a)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 crank_yoke/clamp_a × L2 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 crank_yoke/clamp_a × L2 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 crank_yoke/clamp_a × L2 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/end_plate_b (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 crank_yoke/clamp_a × L2 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 crank_yoke/clamp_a × L2 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 crank_yoke/clamp_a × L2 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 crank_yoke/clamp_a × L2 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 crank_yoke/clamp_a × L2 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 crank_yoke/clamp_a × L2 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 30.0,
+     "theta_max": 29.0,
+     "stop": "no clearance bound L2 rod_yoke/clamp_b × L3 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0,
+      22.0,
+      24.0,
+      26.0,
+      28.0
+     ],
+     "s_lo": [
+      -48.633,
+      -46.846,
+      -45.111,
+      -43.43,
+      -41.789,
+      -39.539,
+      -37.148,
+      -34.816,
+      -32.514,
+      -29.9,
+      -27.34,
+      -24.797,
+      -22.09,
+      -19.301,
+      -16.822
+     ],
+     "s_hi": [
+      57.773,
+      55.295,
+      52.436,
+      49.16,
+      45.568,
+      41.9,
+      38.109,
+      34.225,
+      30.176,
+      26.016,
+      21.879,
+      17.754,
+      13.629,
+      9.27,
+      3.861
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L5 R1 limit 25.7° − 1.4° error (L5 crank_yoke/clamp_a × L5 rod/end_plate_a)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L5 R1 limit 25.7° − 1.4° error (L5 crank_yoke/clamp_a × L5 rod/end_plate_a)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L5 R1 limit 25.7° − 1.4° error (L5 crank_yoke/clamp_a × L5 rod/end_plate_a)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L5 R1 limit 25.7° − 1.4° error (L5 crank_yoke/clamp_a × L5 rod/end_plate_a)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 crank_yoke/clamp_a × L2 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/end_plate_b (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 crank_yoke/clamp_a × L2 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/end_plate_b (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 crank_yoke/clamp_a × L2 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 crank_yoke/clamp_a × L2 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 crank_yoke/clamp_a × L2 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_b × L3 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_b × L3 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 45.0,
+     "theta_max": 30.453,
+     "stop": "no clearance bound L0 drive/motor_block × L0 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0,
+      22.0,
+      24.0,
+      26.0,
+      28.0,
+      30.0
+     ],
+     "s_lo": [
+      -48.633,
+      -46.154,
+      -43.764,
+      -41.443,
+      -38.531,
+      -35.391,
+      -32.391,
+      -29.496,
+      -26.443,
+      -22.207,
+      -18.562,
+      -14.883,
+      -11.168,
+      -7.729,
+      -4.277,
+      -0.773
+     ],
+     "s_hi": [
+      57.773,
+      55.547,
+      53.133,
+      49.963,
+      46.57,
+      42.557,
+      38.455,
+      34.271,
+      30.146,
+      26.068,
+      21.949,
+      17.871,
+      13.887,
+      9.762,
+      5.455,
+      1.23
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L3 crank_yoke/clamp_a × L3 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L3 crank_yoke/clamp_a × L3 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/end_plate_b (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L3 crank_yoke/clamp_a × L3 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/end_plate_b (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L3 crank_yoke/clamp_a × L3 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 3)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 3)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 3)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_b × L3 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_b × L3 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_b × L3 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 60.0,
+     "theta_max": 26.352,
+     "stop": "no clearance bound L0 drive/motor_block × L0 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0,
+      22.0,
+      24.0,
+      26.0
+     ],
+     "s_lo": [
+      -48.633,
+      -45.621,
+      -42.674,
+      -39.727,
+      -35.801,
+      -32.021,
+      -28.359,
+      -24.797,
+      -21.287,
+      -17.391,
+      -12.973,
+      -8.818,
+      -4.682,
+      -0.615
+     ],
+     "s_hi": [
+      57.773,
+      56.326,
+      54.492,
+      51.334,
+      47.689,
+      43.77,
+      39.744,
+      35.783,
+      31.887,
+      27.908,
+      23.73,
+      19.67,
+      15.732,
+      11.314
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L3 crank_yoke/clamp_a × L3 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L3 crank_yoke/clamp_a × L3 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L3 crank_yoke/clamp_a × L3 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L3 crank_yoke/clamp_a × L3 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 3)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 3)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 3)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 3)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_b × L3 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 75.0,
+     "theta_max": 25.113,
+     "stop": "no clearance bound L0 drive/motor_block × L0 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0,
+      22.0,
+      24.0
+     ],
+     "s_lo": [
+      -48.633,
+      -45.293,
+      -42.0,
+      -38.52,
+      -34.23,
+      -30.088,
+      -26.057,
+      -22.096,
+      -18.187,
+      -14.309,
+      -10.424,
+      -6.533,
+      -2.35
+     ],
+     "s_hi": [
+      57.773,
+      57.187,
+      55.641,
+      52.922,
+      49.617,
+      46.137,
+      42.691,
+      39.117,
+      35.443,
+      31.816,
+      28.008,
+      23.396,
+      18.346
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_b × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_b × L3 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_b × L3 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 90.0,
+     "theta_max": 16.977,
+     "stop": "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0
+     ],
+     "s_lo": [
+      -48.633,
+      -45.193,
+      -41.801,
+      -38.291,
+      -33.914,
+      -29.701,
+      -25.582,
+      -20.748,
+      -7.729
+     ],
+     "s_hi": [
+      57.773,
+      58.154,
+      56.854,
+      54.943,
+      52.447,
+      49.611,
+      46.635,
+      43.529,
+      40.512
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 drive/motor_block × L0 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 105.0,
+     "theta_max": 25.113,
+     "stop": "no clearance bound L1 drive/motor_block × L1 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0,
+      22.0,
+      24.0
+     ],
+     "s_lo": [
+      -48.633,
+      -45.293,
+      -42.0,
+      -38.52,
+      -34.23,
+      -30.088,
+      -26.057,
+      -22.096,
+      -18.187,
+      -14.309,
+      -10.424,
+      -6.533,
+      -2.35
+     ],
+     "s_hi": [
+      57.773,
+      57.398,
+      55.207,
+      52.6,
+      49.611,
+      45.855,
+      42.018,
+      38.121,
+      34.564,
+      31.031,
+      26.203,
+      22.037,
+      18.58
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L1 R1 limit 25.7° − 1.4° error (L1 crank_yoke/clamp_a × L1 rod/end_plate_a)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L1 R1 limit 25.7° − 1.4° error (L1 crank_yoke/clamp_a × L1 rod/end_plate_a)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 120.0,
+     "theta_max": 26.352,
+     "stop": "no clearance bound L1 drive/motor_block × L1 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0,
+      22.0,
+      24.0,
+      26.0
+     ],
+     "s_lo": [
+      -48.633,
+      -45.621,
+      -42.674,
+      -39.727,
+      -35.801,
+      -32.021,
+      -28.359,
+      -24.797,
+      -21.287,
+      -17.391,
+      -12.973,
+      -8.818,
+      -4.682,
+      -0.615
+     ],
+     "s_hi": [
+      57.773,
+      56.654,
+      54.574,
+      50.9,
+      47.566,
+      43.389,
+      39.146,
+      35.01,
+      30.996,
+      27.152,
+      23.514,
+      19.523,
+      15.311,
+      10.559
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L1 R1 limit 25.7° − 1.4° error (L1 crank_yoke/clamp_a × L1 rod/end_plate_a)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L1 R1 limit 25.7° − 1.4° error (L1 crank_yoke/clamp_a × L1 rod/end_plate_a)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 4)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_b × L5 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_b × L5 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 135.0,
+     "theta_max": 30.453,
+     "stop": "no clearance bound L1 drive/motor_block × L1 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0,
+      22.0,
+      24.0,
+      26.0,
+      28.0,
+      30.0
+     ],
+     "s_lo": [
+      -48.633,
+      -46.154,
+      -43.764,
+      -41.443,
+      -38.531,
+      -35.391,
+      -32.385,
+      -29.496,
+      -26.443,
+      -22.207,
+      -18.562,
+      -14.883,
+      -11.168,
+      -7.729,
+      -4.277,
+      -0.773
+     ],
+     "s_hi": [
+      57.773,
+      55.904,
+      53.309,
+      49.922,
+      46.453,
+      42.346,
+      38.145,
+      33.99,
+      29.977,
+      25.928,
+      21.814,
+      17.736,
+      13.752,
+      9.744,
+      5.689,
+      1.488
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L1 R1 limit 25.7° − 1.4° error (L1 crank_yoke/clamp_a × L1 rod/end_plate_a)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L1 R1 limit 25.7° − 1.4° error (L1 crank_yoke/clamp_a × L1 rod/end_plate_a)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L1 R1 limit 25.7° − 1.4° error (L1 crank_yoke/clamp_a × L1 rod/end_plate_a)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/end_plate_b (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/end_plate_b (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 crank_yoke/clamp_a × L4 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 4)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 4)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 4)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_b × L5 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_b × L5 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_b × L5 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 150.0,
+     "theta_max": 29.066,
+     "stop": "no clearance bound L4 rod_yoke/clamp_b × L5 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0,
+      22.0,
+      24.0,
+      26.0,
+      28.0
+     ],
+     "s_lo": [
+      -48.633,
+      -46.846,
+      -45.111,
+      -43.43,
+      -41.789,
+      -39.539,
+      -37.148,
+      -34.816,
+      -32.514,
+      -29.9,
+      -27.34,
+      -24.797,
+      -22.09,
+      -19.301,
+      -16.822
+     ],
+     "s_hi": [
+      57.773,
+      55.271,
+      52.389,
+      49.084,
+      45.434,
+      41.783,
+      37.98,
+      34.125,
+      30.059,
+      25.904,
+      21.773,
+      17.648,
+      13.535,
+      9.176,
+      3.773
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L2 R1 limit -25.7° − 1.4° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L2 R1 limit -25.7° − 1.4° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L2 R1 limit -25.7° − 1.4° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L2 R1 limit -25.7° − 1.4° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L5 crank_yoke/clamp_a × L5 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/end_plate_b (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L5 crank_yoke/clamp_a × L5 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/end_plate_b (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L5 crank_yoke/clamp_a × L5 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L5 crank_yoke/clamp_a × L5 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L5 crank_yoke/clamp_a × L5 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_b × L5 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L1 drive/motor_block × L1 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_b × L5 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 165.0,
+     "theta_max": 30.199,
+     "stop": "no clearance bound L5 crank_yoke/clamp_a × L5 drive/motor_block (needs ≥ 0.0 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0,
+      22.0,
+      24.0,
+      26.0,
+      28.0,
+      30.0
+     ],
+     "s_lo": [
+      -48.633,
+      -46.143,
+      -43.699,
+      -41.297,
+      -38.273,
+      -34.992,
+      -31.781,
+      -28.623,
+      -25.506,
+      -22.4,
+      -19.26,
+      -15.885,
+      -12.346,
+      -8.924,
+      -5.561,
+      -2.385
+     ],
+     "s_hi": [
+      57.773,
+      55.518,
+      53.033,
+      49.635,
+      46.072,
+      42.146,
+      37.969,
+      33.697,
+      29.473,
+      25.283,
+      21.117,
+      16.975,
+      12.844,
+      8.713,
+      4.57,
+      0.41
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L2 R1 limit -25.7° − 1.4° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L2 R1 limit -25.7° − 1.4° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L2 R1 limit -25.7° − 1.4° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L5 crank_yoke/clamp_a × L5 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L5 crank_yoke/clamp_a × L5 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L5 crank_yoke/clamp_a × L5 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L5 crank_yoke/clamp_a × L5 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/end_plate_b (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L5 crank_yoke/clamp_a × L5 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L5 crank_yoke/clamp_a × L5 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L5 crank_yoke/clamp_a × L5 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L5 crank_yoke/clamp_a × L5 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L5 crank_yoke/clamp_a × L5 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L5 crank_yoke/clamp_a × L5 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 180.0,
+     "theta_max": 26.82,
+     "stop": "no clearance bound L2 drive/motor_block × L2 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0,
+      22.0,
+      24.0,
+      26.0
+     ],
+     "s_lo": [
+      -48.633,
+      -45.609,
+      -42.639,
+      -39.645,
+      -35.66,
+      -31.828,
+      -28.066,
+      -24.369,
+      -20.701,
+      -17.074,
+      -13.436,
+      -9.527,
+      -5.525,
+      -1.582
+     ],
+     "s_hi": [
+      57.773,
+      56.408,
+      54.123,
+      51.023,
+      47.355,
+      43.43,
+      39.357,
+      35.35,
+      31.389,
+      27.375,
+      23.262,
+      19.213,
+      15.305,
+      11.613
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L2 R1 limit -25.7° − 1.4° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L2 R1 limit -25.7° − 1.4° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L5 crank_yoke/clamp_a × L5 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L5 crank_yoke/clamp_a × L5 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L5 crank_yoke/clamp_a × L5 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L5 crank_yoke/clamp_a × L5 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 5)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 5)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 5)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 5)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 5)"
+      ]
+     ]
+    },
+    {
+     "phi": 195.0,
+     "theta_max": 25.109,
+     "stop": "no clearance bound L2 drive/motor_block × L2 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0,
+      22.0,
+      24.0
+     ],
+     "s_lo": [
+      -48.633,
+      -45.293,
+      -42.0,
+      -38.52,
+      -34.23,
+      -30.088,
+      -26.062,
+      -22.102,
+      -18.199,
+      -14.326,
+      -10.447,
+      -6.574,
+      -2.332
+     ],
+     "s_hi": [
+      57.773,
+      57.105,
+      55.383,
+      52.641,
+      49.371,
+      45.932,
+      42.486,
+      38.982,
+      35.309,
+      31.693,
+      27.832,
+      22.945,
+      18.404
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L2 R1 limit -25.7° − 1.4° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L2 R1 limit -25.7° − 1.4° error (L2 crank_yoke/clamp_a × L2 rod/end_plate_a)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_b × L5 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 drive/motor_block × L2 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_b × L5 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 210.0,
+     "theta_max": 18.262,
+     "stop": "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0
+     ],
+     "s_lo": [
+      -48.633,
+      -45.187,
+      -41.766,
+      -38.221,
+      -33.809,
+      -29.525,
+      -25.342,
+      -21.217,
+      -12.633,
+      -1.6
+     ],
+     "s_hi": [
+      57.773,
+      58.061,
+      56.643,
+      54.727,
+      52.283,
+      49.459,
+      46.512,
+      43.488,
+      40.512,
+      37.324
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L3 R1 limit 25.7° − 1.4° error (L3 crank_yoke/clamp_a × L3 rod/end_plate_a)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L3 R1 limit 25.7° − 1.4° error (L3 crank_yoke/clamp_a × L3 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 225.0,
+     "theta_max": 17.711,
+     "stop": "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0
+     ],
+     "s_lo": [
+      -48.633,
+      -45.275,
+      -41.941,
+      -38.414,
+      -34.031,
+      -29.783,
+      -25.588,
+      -21.463,
+      -14.115
+     ],
+     "s_hi": [
+      57.773,
+      57.305,
+      54.973,
+      52.359,
+      49.277,
+      45.574,
+      41.625,
+      37.723,
+      33.896
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L3 R1 limit 25.7° − 1.4° error (L3 crank_yoke/clamp_a × L3 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L3 R1 limit 25.7° − 1.4° error (L3 crank_yoke/clamp_a × L3 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 240.0,
+     "theta_max": 26.457,
+     "stop": "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0,
+      22.0,
+      24.0,
+      26.0
+     ],
+     "s_lo": [
+      -48.633,
+      -45.604,
+      -42.604,
+      -39.568,
+      -35.531,
+      -31.611,
+      -27.762,
+      -23.947,
+      -20.174,
+      -16.389,
+      -12.586,
+      -8.76,
+      -4.857,
+      -0.914
+     ],
+     "s_hi": [
+      57.773,
+      56.561,
+      54.193,
+      50.625,
+      47.227,
+      43.119,
+      38.83,
+      34.711,
+      30.715,
+      26.889,
+      22.852,
+      18.785,
+      14.818,
+      10.717
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L3 R1 limit 25.7° − 1.4° error (L3 crank_yoke/clamp_a × L3 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L3 R1 limit 25.7° − 1.4° error (L3 crank_yoke/clamp_a × L3 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 0)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 0)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 0)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_b × L1 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 255.0,
+     "theta_max": 30.215,
+     "stop": "no clearance bound L0 crank_yoke/clamp_a × L0 drive/motor_block (needs ≥ 0.0 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0,
+      22.0,
+      24.0,
+      26.0,
+      28.0,
+      30.0
+     ],
+     "s_lo": [
+      -48.633,
+      -46.143,
+      -43.699,
+      -41.297,
+      -38.273,
+      -34.992,
+      -31.781,
+      -28.629,
+      -25.518,
+      -22.424,
+      -19.312,
+      -15.826,
+      -12.27,
+      -8.842,
+      -5.479,
+      -2.209
+     ],
+     "s_hi": [
+      57.773,
+      55.799,
+      53.133,
+      49.758,
+      46.061,
+      42.059,
+      37.816,
+      33.656,
+      29.432,
+      25.242,
+      21.088,
+      16.951,
+      12.826,
+      8.707,
+      4.582,
+      0.445
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L3 R1 limit 25.7° − 1.4° error (L3 crank_yoke/clamp_a × L3 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L3 R1 limit 25.7° − 1.4° error (L3 crank_yoke/clamp_a × L3 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L3 R1 limit 25.7° − 1.4° error (L3 crank_yoke/clamp_a × L3 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 crank_yoke/clamp_a × L0 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 crank_yoke/clamp_a × L0 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 crank_yoke/clamp_a × L0 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 crank_yoke/clamp_a × L0 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 crank_yoke/clamp_a × L0 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 crank_yoke/clamp_a × L0 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 crank_yoke/clamp_a × L0 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 crank_yoke/clamp_a × L0 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 crank_yoke/clamp_a × L0 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 270.0,
+     "theta_max": 29.051,
+     "stop": "no clearance bound L0 rod_yoke/clamp_b × L1 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0,
+      22.0,
+      24.0,
+      26.0,
+      28.0
+     ],
+     "s_lo": [
+      -48.633,
+      -46.852,
+      -45.152,
+      -43.518,
+      -41.959,
+      -39.779,
+      -37.541,
+      -35.361,
+      -33.258,
+      -30.732,
+      -27.199,
+      -24.668,
+      -22.125,
+      -19.412,
+      -16.693
+     ],
+     "s_hi": [
+      57.773,
+      55.248,
+      52.342,
+      49.02,
+      45.387,
+      41.766,
+      38.01,
+      34.189,
+      30.164,
+      26.074,
+      22.014,
+      17.977,
+      13.957,
+      9.604,
+      4.148
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L3 R1 limit 25.7° − 1.4° error (L3 crank_yoke/clamp_a × L3 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L3 R1 limit 25.7° − 1.4° error (L3 crank_yoke/clamp_a × L3 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L3 R1 limit 25.7° − 1.4° error (L3 crank_yoke/clamp_a × L3 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L3 R1 limit 25.7° − 1.4° error (L3 crank_yoke/clamp_a × L3 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/end_plate_b (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/end_plate_b (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/end_plate_b (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_b × L1 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L3 drive/motor_block × L3 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_b × L1 rod_yoke/clamp_b (needs ≥ 1.6 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 285.0,
+     "theta_max": 30.16,
+     "stop": "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0,
+      22.0,
+      24.0,
+      26.0,
+      28.0,
+      30.0
+     ],
+     "s_lo": [
+      -48.633,
+      -46.143,
+      -43.699,
+      -41.297,
+      -38.273,
+      -34.992,
+      -31.781,
+      -28.629,
+      -25.518,
+      -22.424,
+      -19.312,
+      -15.826,
+      -12.27,
+      -8.842,
+      -5.479,
+      -2.209
+     ],
+     "s_hi": [
+      57.773,
+      55.506,
+      53.039,
+      49.699,
+      46.166,
+      42.158,
+      37.834,
+      33.562,
+      29.332,
+      25.143,
+      20.982,
+      16.846,
+      12.715,
+      8.596,
+      4.471,
+      0.334
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L4 R1 limit -25.7° − 1.4° error (L4 crank_yoke/clamp_a × L4 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L4 R1 limit -25.7° − 1.4° error (L4 crank_yoke/clamp_a × L4 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L4 R1 limit -25.7° − 1.4° error (L4 crank_yoke/clamp_a × L4 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 300.0,
+     "theta_max": 26.457,
+     "stop": "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0,
+      22.0,
+      24.0,
+      26.0
+     ],
+     "s_lo": [
+      -48.633,
+      -45.604,
+      -42.604,
+      -39.568,
+      -35.531,
+      -31.611,
+      -27.762,
+      -23.947,
+      -20.174,
+      -16.389,
+      -12.586,
+      -8.76,
+      -4.857,
+      -0.914
+     ],
+     "s_hi": [
+      57.773,
+      56.391,
+      54.152,
+      51.047,
+      47.373,
+      43.189,
+      39.059,
+      34.975,
+      30.937,
+      26.93,
+      22.945,
+      18.885,
+      14.918,
+      11.057
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L4 R1 limit -25.7° − 1.4° error (L4 crank_yoke/clamp_a × L4 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L4 R1 limit -25.7° − 1.4° error (L4 crank_yoke/clamp_a × L4 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 1)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "out of reach within the 1.5 mm error (leg 1)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 315.0,
+     "theta_max": 17.613,
+     "stop": "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0
+     ],
+     "s_lo": [
+      -48.633,
+      -45.275,
+      -41.941,
+      -38.414,
+      -34.031,
+      -29.783,
+      -25.588,
+      -21.463,
+      -13.893
+     ],
+     "s_hi": [
+      57.773,
+      57.094,
+      55.377,
+      52.617,
+      49.307,
+      45.715,
+      42.076,
+      38.473,
+      34.91
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L4 R1 limit -25.7° − 1.4° error (L4 crank_yoke/clamp_a × L4 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L4 R1 limit -25.7° − 1.4° error (L4 crank_yoke/clamp_a × L4 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)",
+       "no clearance bound L1 crank_yoke/clamp_a × L1 drive/motor_block (needs ≥ 0.0 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 330.0,
+     "theta_max": 18.262,
+     "stop": "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0
+     ],
+     "s_lo": [
+      -48.633,
+      -45.187,
+      -41.766,
+      -38.221,
+      -33.809,
+      -29.525,
+      -25.342,
+      -21.217,
+      -12.99,
+      -1.547
+     ],
+     "s_hi": [
+      57.773,
+      58.049,
+      56.918,
+      54.891,
+      52.219,
+      49.354,
+      46.477,
+      43.33,
+      40.148,
+      36.979
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L4 R1 limit -25.7° − 1.4° error (L4 crank_yoke/clamp_a × L4 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L4 R1 limit -25.7° − 1.4° error (L4 crank_yoke/clamp_a × L4 rod/end_plate_a)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 drive/motor_block × L4 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L4 rod_yoke/clamp_a × L5 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ]
+     ]
+    },
+    {
+     "phi": 345.0,
+     "theta_max": 25.109,
+     "stop": "no clearance bound L5 drive/motor_block × L5 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+     "theta": [
+      0.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0,
+      18.0,
+      20.0,
+      22.0,
+      24.0
+     ],
+     "s_lo": [
+      -48.633,
+      -45.293,
+      -42.0,
+      -38.52,
+      -34.23,
+      -30.088,
+      -26.062,
+      -22.102,
+      -18.199,
+      -14.326,
+      -10.447,
+      -6.574,
+      -2.332
+     ],
+     "s_hi": [
+      57.773,
+      57.416,
+      55.23,
+      52.658,
+      49.652,
+      45.932,
+      42.117,
+      38.221,
+      34.635,
+      31.107,
+      26.578,
+      22.201,
+      18.375
+     ],
+     "stops": [
+      [
+       "L0 R1 limit -25.7° − 1.4° error (L0 crank_yoke/clamp_a × L0 rod/end_plate_a)",
+       "no clearance bound L0 rod_yoke/clamp_a × L1 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L5 R1 limit 25.7° − 1.4° error (L5 crank_yoke/clamp_a × L5 rod/end_plate_a)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "L5 R1 limit 25.7° − 1.4° error (L5 crank_yoke/clamp_a × L5 rod/end_plate_a)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/rod (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ],
+      [
+       "no clearance bound L5 drive/motor_block × L5 rod/end_plate_a (needs ≥ 0.0 mm over the error)",
+       "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "certified": [
+  {
+   "by": "-yaw",
+   "pose": [
+    0,
+    0,
+    17.071,
+    -0.034,
+    0,
+    -57.085
+   ]
+  },
+  {
+   "by": "+yaw",
+   "pose": [
+    0,
+    0,
+    12.38,
+    0,
+    0,
+    55.928
+   ]
+  },
+  {
+   "by": "-x",
+   "pose": [
+    -125.576,
+    -30.12,
+    -36.245,
+    4.581,
+    5,
+    10
+   ]
+  },
+  {
+   "by": "+x",
+   "pose": [
+    125.873,
+    -31.939,
+    -37.261,
+    4.447,
+    -5,
+    -10.01
+   ]
+  },
+  {
+   "by": "-y",
+   "pose": [
+    0.028,
+    -120.065,
+    -37.172,
+    -5,
+    0,
+    0
+   ]
+  },
+  {
+   "by": "+y (+x via 120°)",
+   "pose": [
+    -18.61,
+    127.697,
+    -42.207,
+    -1.801,
+    0,
+    0
+   ]
+  },
+  {
+   "by": "-z (+x via 0°)",
+   "pose": [
+    126.424,
+    -32.059,
+    -46.936,
+    4.289,
+    -1.709,
+    -8.063
+   ]
+  },
+  {
+   "by": "+z",
+   "pose": [
+    0.547,
+    0.361,
+    92.046,
+    0,
+    0,
+    -5.701
+   ]
+  },
+  {
+   "by": "-roll (explore 4.19 via 120°)",
+   "pose": [
+    4.898,
+    -42.192,
+    39.955,
+    -48.163,
+    1.124,
+    4.267
+   ]
+  },
+  {
+   "by": "+roll (explore 6.17 via 240°)",
+   "pose": [
+    -6.471,
+    30.932,
+    21.121,
+    39.318,
+    3.233,
+    0.446
+   ]
+  },
+  {
+   "by": "-pitch",
+   "pose": [
+    32.5,
+    2.494,
+    24.98,
+    0.878,
+    -39.938,
+    5.926
+   ]
+  },
+  {
+   "by": "+pitch",
+   "pose": [
+    -30,
+    -16.143,
+    29.359,
+    2.721,
+    39.171,
+    -7.602
+   ]
+  },
+  {
+   "by": "-crank 0 (+crank 3 via mirror 120°)",
+   "pose": [
+    -95.188,
+    -10.139,
+    -14.754,
+    -12.198,
+    -6.526,
+    32.597
+   ]
+  },
+  {
+   "by": "+crank 0 (+crank 4 via 120°)",
+   "pose": [
+    45.843,
+    6.161,
+    -21.319,
+    -19.313,
+    9.283,
+    -40.007
+   ]
+  },
+  {
+   "by": "-crank 1 (+crank 4 via mirror 240°)",
+   "pose": [
+    -40.741,
+    8.371,
+    -16.35,
+    -19.673,
+    -5.68,
+    39.564
+   ]
+  },
+  {
+   "by": "+crank 1 (+crank 3 via 240°)",
+   "pose": [
+    95.147,
+    -9.651,
+    -19.056,
+    -14.757,
+    5.557,
+    -34.365
+   ]
+  },
+  {
+   "by": "-crank 2",
+   "pose": [
+    53.67,
+    -46.064,
+    -15.479,
+    -0.439,
+    -3.645,
+    36.019
+   ]
+  },
+  {
+   "by": "+crank 2 (+crank 4 via 240°)",
+   "pose": [
+    -28.257,
+    36.625,
+    -21.322,
+    1.445,
+    -21.306,
+    -38.695
+   ]
+  },
+  {
+   "by": "-crank 3",
+   "pose": [
+    25.437,
+    -44.724,
+    -24.847,
+    11.876,
+    -12.868,
+    31.144
+   ]
+  },
+  {
+   "by": "+crank 3",
+   "pose": [
+    -37.013,
+    84.525,
+    -15.716,
+    2.56,
+    -14.348,
+    -34.461
+   ]
+  },
+  {
+   "by": "-crank 4",
+   "pose": [
+    27.733,
+    82.738,
+    -14.149,
+    2.261,
+    6.7,
+    31.723
+   ]
+  },
+  {
+   "by": "+crank 4",
+   "pose": [
+    -17.586,
+    -42.781,
+    -21.319,
+    18.016,
+    11.655,
+    -36.57
+   ]
+  },
+  {
+   "by": "-crank 5 (+crank 4 via mirror 120°)",
+   "pose": [
+    23.794,
+    26.751,
+    -23.74,
+    1.102,
+    15.453,
+    39.112
+   ]
+  },
+  {
+   "by": "+crank 5 (+crank 3 via 120°)",
+   "pose": [
+    -55.306,
+    -77.027,
+    -19.351,
+    12.522,
+    10.388,
+    -33.121
+   ]
+  },
+  {
+   "by": "+y",
+   "pose": [
+    -9.462,
+    119.701,
+    -20.742,
+    -10.996,
+    0.007,
+    -3.088
+   ]
+  },
+  {
+   "by": "-z",
+   "pose": [
+    0,
+    0,
+    -18.633,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "by": "-roll",
+   "pose": [
+    0,
+    35,
+    41.768,
+    -27.61,
+    0.097,
+    0
+   ]
+  },
+  {
+   "by": "+roll",
+   "pose": [
+    -6.187,
+    -8.086,
+    19.666,
+    33.368,
+    -1.819,
+    -6.395
+   ]
+  },
+  {
+   "by": "-crank 0",
+   "pose": [
+    -78.91,
+    -14.57,
+    -12.038,
+    -9.639,
+    -4.663,
+    36.44
+   ]
+  },
+  {
+   "by": "+crank 0",
+   "pose": [
+    37.572,
+    3.055,
+    -22.291,
+    -14.129,
+    0.128,
+    -34.474
+   ]
+  },
+  {
+   "by": "-crank 1",
+   "pose": [
+    -37.591,
+    2.462,
+    -22.532,
+    -13.898,
+    -0.159,
+    34.255
+   ]
+  },
+  {
+   "by": "+crank 1",
+   "pose": [
+    71.583,
+    -20.86,
+    -16.853,
+    -6.063,
+    -1.073,
+    -36.554
+   ]
+  },
+  {
+   "by": "+crank 2",
+   "pose": [
+    -20.034,
+    71.608,
+    -24.212,
+    4.618,
+    -11.897,
+    -14.7
+   ]
+  },
+  {
+   "by": "-crank 5",
+   "pose": [
+    22.344,
+    61.025,
+    -22.981,
+    6.422,
+    12.025,
+    20.523
+   ]
+  },
+  {
+   "by": "+crank 5",
+   "pose": [
+    -55.383,
+    -45.47,
+    -15.139,
+    -0.446,
+    3.402,
+    -35.676
+   ]
+  },
+  {
+   "by": "-crank 2 (+crank 3 via mirror 240°)",
+   "pose": [
+    55.541,
+    -47.096,
+    -12.996,
+    -1.536,
+    -2.101,
+    33.826
+   ]
+  },
+  {
+   "by": "-crank 4 (+crank 3 via mirror 0°)",
+   "pose": [
+    26.949,
+    82.514,
+    -14.792,
+    2.168,
+    6.477,
+    31.835
+   ]
+  },
+  {
+   "by": "-crank 1 (+crank 2 (+crank 4 via 240°) via mirror 120°)",
+   "pose": [
+    -40.741,
+    8.371,
+    -16.35,
+    -19.673,
+    -5.68,
+    39.564
+   ]
+  },
+  {
+   "by": "-crank 2 (+crank 5 (+crank 3 via 120°) via mirror 0°)",
+   "pose": [
+    55.541,
+    -47.096,
+    -12.996,
+    -1.536,
+    -2.101,
+    33.826
+   ]
+  },
+  {
+   "by": "-crank 4 (+crank 5 (+crank 3 via 120°) via mirror 120°)",
+   "pose": [
+    26.949,
+    82.514,
+    -14.792,
+    2.168,
+    6.477,
+    31.835
+   ]
+  },
+  {
+   "by": "-crank 5 (+crank 2 (+crank 4 via 240°) via mirror 0°)",
+   "pose": [
+    23.794,
+    26.751,
+    -23.74,
+    1.102,
+    15.453,
+    39.112
+   ]
+  }
+ ]
+}

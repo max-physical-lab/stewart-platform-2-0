@@ -18,16 +18,13 @@ restitution scale κ over the law (returning/restitution.py) from the frames aro
 when the filter starts the next flight); the planner then plans with the law × κ and σ_e its posterior σ.
 Each new flight adds the estimate's per-throw process noise; a new Return (another ball, the mode
 re-entered) starts from the prior.
-
     target: world mm, the point the ball should come down through (its height: the landing plane)
 """
 
 from __future__ import annotations
 
-import math
 import time
 from collections import deque
-from dataclasses import dataclass
 
 import numpy as np
 
@@ -35,7 +32,6 @@ from balance.ball import BALLS, Ball
 from balance.camera import Camera
 from catching.machine import fresh
 from catching.oracle import WINDOW, path_until
-from catching.stroke import LAG
 from catching.traj import Path
 from returning.early import POLICY, arrival, ready
 from returning.limits import sheet_pose_ab
@@ -43,6 +39,8 @@ from returning.plan import Planner, Strike
 from returning.restitution import SPAN, Restitution
 from returning.strike import law
 
+from .extfeed import ReturnExt
+from .returnbits import SPEC, ReturnSpec, _Glide, _pose, target_of  # noqa: F401 (moved: this file's line budget)
 from .flight import Flight, FlightSpec
 from .plan import plan_path
 from .rate import RATE
@@ -53,35 +51,6 @@ RADIUS = 140.0  # mm: the plate's (rig.json platform radius)
 EARLY = "early"  # the phase of a plan made on a launch, before the camera's flight
 ON_LINE = 1e-3  # mm, deg: closer to the centre line the sheets start there (an approach ends a hair short of home)
 GLIDES = 3  # glides home ending off the line before Return holds ("off line": the IK refused the way)
-
-
-class _Glide:
-    """Minimum-jerk pose-space move a -> b (mm, deg), drive-slow: the way home without a planner (automodes gives one)."""
-
-    def __init__(self, a, b):
-        self.a, self.d = np.asarray(a, float), np.asarray(b, float) - np.asarray(a, float)
-        self.T = max(0.5, 1.875 * np.linalg.norm(self.d[:3]) / 150.0, 1.875 * np.abs(self.d[3:]).max() / 40.0)
-
-    def __call__(self, t: float) -> np.ndarray:
-        x = min(max(t / self.T, 0.0), 1.0)
-        return self.a + self.d * (x ** 3 * (10 - 15 * x + 6 * x * x))
-
-
-@dataclass(frozen=True)
-class ReturnSpec:
-    n_min: int = 4  # frames of a flight before it is planned
-    sigma_vz: float = 80.0  # mm/s
-    commit: float = 0.03  # s: no replan once the contact is closer (its window's half and a frame)
-    every: float = 0.03  # s between replans of a flight (a plan costs ~10 ms: on every 120 Hz frame it was 0.5 s of
-    # CPU a throw, the live session's RTF), and always the last frame before the commit
-    plan_delay: float = 0.015  # s from a frame's arrival to its plan in force (the planner: ~9 ms on oscar)
-    lag: float = LAG  # s: setpoint ahead of the plan (catching/stroke.py)
-    rise: float = 0.5  # s from where it starts to the wait pose
-    learn: bool = True  # κ from the contacts seen (returning/restitution.py)
-    early: bool = True  # plan on a known launch (`expect`) when the camera would see it too late (returning/early.py)
-
-
-SPEC = ReturnSpec()
 
 
 AIM = {"distance": 1000.0, "azimuth": 180.0, "height": 0.0}  # mm, deg, mm: the live session's target at start
@@ -96,24 +65,7 @@ def of(live, approach) -> "Return":
     return Return(BALLS[live.ball], live.sensor.cam, target, approach=approach, base=live.plant.home, glide=glide)
 
 
-def target_of(cam: Camera, z_b: float, distance: float, azimuth: float, height: float = 0.0) -> np.ndarray:
-    """World mm: `distance` mm from the machine's axis toward `azimuth` deg, `height` mm above the plate top
-    at home (the sheets' z_b)."""
-    a = np.radians(azimuth)
-    return cam.center + np.array([distance * np.cos(a), distance * np.sin(a), z_b + cam.plate_top + height])
-
-
-def _pose(z_b: float, a: float, b: float, s: float) -> np.ndarray:
-    """returning/limits.py sheet_pose_ab for one pose, in scalars (every tick: the numpy one is ~30 µs)."""
-    th = math.radians(math.hypot(a, b))
-    sc = math.sin(th) / th if th > 1e-12 else 1.0
-    nx, ny, nz = sc * math.radians(a), sc * math.radians(b), math.cos(th)
-    pitch = math.asin(nx)
-    roll = math.asin(max(-1.0, min(1.0, -ny / math.cos(pitch))))
-    return np.array([s * nx, s * ny, z_b + s * nz, math.degrees(roll), math.degrees(pitch), 0.0])
-
-
-class Return(Learner):
+class Return(Learner, ReturnExt):
     def __init__(self, ball: Ball, cam: Camera, target, spec: ReturnSpec = SPEC,
                  flight_spec: FlightSpec = FlightSpec(), approach=None, base=None, glide=None):
         """approach: (plan, t0) run first (the way home); glide(setpoint) -> a plan home from wherever the setpoint
@@ -220,7 +172,7 @@ class Return(Learner):
 
     def frame(self, f, host) -> None:
         self.seen = f
-        if f.px is None or self.paths is None:
+        if f.px is None or self.paths is None or self.ext_only:
             return
         R, _ = host.belief(f.t)
         b0, r0 = self.flight.bounces, self.flight.resets
@@ -268,7 +220,8 @@ class Return(Learner):
         planned = self.pending[2] if self.pending else self.strike
         phase = self.flight.resets
         if self.phase == EARLY and planned is not None:
-            self.phase = phase  # the camera's flight is the launch's: refined from the early plan, its commit rules        if planned is not None and phase == self.phase:
+            self.phase = phase  # the camera's flight is the launch's: refined from the early plan, its commit rules
+        if planned is not None and phase == self.phase:
             left = planned.t_c - now
             if left < s.commit + s.plan_delay:
                 return  # committed (or struck: the way back is the plan's)

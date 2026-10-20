@@ -52,21 +52,36 @@ export function powerCard(desk, send) {
   };
   const enable = act('Enable', 'enable', 'zero each drive where it stands, enable it, hold there');
   const release = act('Release', 'release', 'disable the drives at rest: the platform falls onto its stops');
-  const stop = act('Stop', 'stop', 'E-stop: brake every drive to rest (F7) and hold');
+  const stop = act('E-stop', 'stop', 'brake and hold: every drive brakes to rest (F7) and holds');
   stop.classList.add('danger');
   for (const b of [enable, release]) b.dataset.min = 'm';
   const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 },
     head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, release, stop), status.root] });
-  let last = '';
+  let last = '', locked = null, p0 = null, base = ''; // locked: why Enable waits (paused, no link), null: it does not
+
+  // Enable is the only one a pause or a lost link holds (Release and E-stop are taken while paused: host/gate.py)
+  function gate(why) {
+    if (locked && !why) status.set('');
+    locked = why;
+    if (why) status.set(why, 'warn');
+    paint();
+  }
+  function paint() {
+    enable.disabled = !p0 || !can(enable.dataset.action, p0) || !!locked;
+    enable.title = locked ?? base;
+    enable.classList.toggle('primary', !enable.disabled);
+  }
 
   return {
     root: w.root,
+    gate,
     // host.power {state, drives, fault, clearable} | undefined (a host without power)
     frame(p) {
       const key = p ? `${p.state}|${p.drives.join()}|${p.fault}|${p.clearable}` : '';
-      if (key === last) return;
+      p0 = p ?? null;
+      if (key === last) { paint(); return; }
       last = key;
-      status.set(''); // a refusal said why the state then would not take the command: the state moved on
+      status.set(locked ?? '', locked ? 'warn' : ''); // a refusal said why the state then would not take the command: the state moved on
       const v = p ? powerView(p) : { text: '–', tone: '', say: '' };
       word.textContent = v.text;
       word.className = `pword ${v.tone}`;
@@ -77,12 +92,11 @@ export function powerCard(desk, send) {
       const clear = !!p && can('clear', p); // a tripped drive: the first button clears it
       enable.textContent = clear ? 'Clear' : 'Enable';
       enable.dataset.action = clear ? 'clear' : 'enable';
-      enable.title = clear ? `clear a stall trip (0x3D): the drive re-enables in ${words.clearWait.toFixed(1)} s`
+      base = clear ? `clear a stall trip (0x3D): the drive re-enables in ${words.clearWait.toFixed(1)} s`
         : 'zero each drive where it stands, enable it, hold there';
-      enable.disabled = !p || !can(enable.dataset.action, p);
-      enable.classList.toggle('primary', !enable.disabled);
       release.disabled = !p || !can('release', p);
       stop.disabled = !p || !can('stop', p);
+      paint();
     },
     failed: (msg) => status.set(msg, 'bad'),
   };

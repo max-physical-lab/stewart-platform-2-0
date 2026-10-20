@@ -3,7 +3,7 @@
 // asks and draws — colliding parts red, near misses amber, the rest ghosted,
 // contact segments (red) and closest-point links (amber) on top. No collider
 // runs in the browser. Adds no input handlers (the agent page is read-only).
-const RED = '#ff2d2d', AMBER = '#ffb020';
+import { token } from './tokens.js';
 
 // A question to the host: GET with no body, else POST of JSON. Rejects with
 // the host's reason (a 400 is the question's fault: {error}), or once
@@ -53,16 +53,17 @@ export function attachInspect(viewer, org, kin) {
   function show(rep, ghost) {
     clearOverlay();
     org.reset(false);
+    const red = token('--heat-hot'), amber = token('--amber'); // the contact and the near miss, the theme's
     const hit = new Set(rep.collisions.flatMap((c) => [c.a, c.b]));
     const close = new Set(rep.near.flatMap((n) => [n.a, n.b]).filter((n) => !hit.has(n)));
     const rest = [...org.parts.keys()].filter((n) => !hit.has(n) && !close.has(n));
     org.style(rest, { opacity: ghost }, false);
-    org.style([...close], { color: AMBER, opacity: 1 }, false);
-    org.style([...hit], { color: RED, opacity: 1 }, false);
+    org.style([...close], { color: amber, opacity: 1 }, false);
+    org.style([...hit], { color: red, opacity: 1 }, false);
     const segs = rep.contacts.flatMap((c) => c.segs);
-    draw(segs, RED, 'lines');
-    draw(segs, RED, 'points');
-    draw(rep.near.flatMap((n) => [...n.pa, ...n.pb]), AMBER, 'lines');
+    draw(segs, red, 'lines');
+    draw(segs, red, 'points');
+    draw(rep.near.flatMap((n) => [...n.pa, ...n.pb]), amber, 'lines');
     render();
   }
 

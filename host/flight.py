@@ -35,6 +35,8 @@ from balance.ball import Ball
 from balance.camera import Camera
 from catching.flight import drag_c
 
+from .flightobs import Observations
+
 # In-house, not filterpy/pykalman (or balance/estimator.py's BallKF): the step is hybrid — a bounce off the
 # host's own moving plan inside a propagation step, with its Jacobian (−e on vz) and the e/arrival variance —
 # which no KF library models; the update itself is the textbook linear KF (H = [I 0]). Measured (oscar):
@@ -72,7 +74,7 @@ def _transition(q: float, h: float) -> tuple:
     return F, q * h ** 3 / 3 * np.eye(3), q * h ** 2 / 2 * np.eye(3), q * h * np.eye(3)
 
 
-class Flight:
+class Flight(Observations):
     def __init__(self, cam: Camera, ball: Ball, surface: Surface, spec: FlightSpec = FlightSpec()):
         self.cam, self.ball, self.surface, self.spec = cam, ball, surface, spec
         self.r = ball.radius * 1e3
@@ -89,6 +91,8 @@ class Flight:
         self.n = 0  # frames since the last bounce (or the first sighting)
         self.bounces, self.landed, self.seen = 0, False, -np.inf
         self.resets += 1
+        self.frozen = False
+        self._forget()
 
     def _acc(self, v):  # (|v| as np.linalg.norm takes it: sqrt(v·v), without its per-call dispatch; v contiguous)
         return _GRAVITY - self.c * math.sqrt(v.dot(v)) * v
@@ -139,22 +143,27 @@ class Flight:
         """A frame (balance/sensor.py Frame) exposed with the plate's rotation R (the host's belief)."""
         if f.px is None or f.d_px is None or not f.d_px > 0:
             return
-        if self.x is not None and f.t - self.seen > self.spec.lost:
-            self.reset()  # forgotten: start over at this sighting
         z, Rm = self._measure(f.px, f.d_px, R)
-        self.seen = f.t
+        self.point(f.t, z, Rm)
+
+    def _apply_point(self, t: float, z: np.ndarray, Rm: np.ndarray) -> None:
+        if self.x is not None and t - self.seen > self.spec.lost:
+            self.reset()  # forgotten: start over at this sighting
+        self.seen = t
         if self.x is None:
             self.x = np.concatenate([z, np.zeros(3)])
             self.P = np.zeros((6, 6))
             self.P[:3, :3], self.P[3:, 3:] = Rm, self.spec.v0 ** 2 * np.eye(3)
-            self.t, self.n = f.t, 1
+            self.t, self.n = t, 1
             return
         b0 = self.bounces
-        if f.t > self.t:
-            self.x, self.P, self.bounces, self.landed = self._propagate(self.x, self.P, self.t, f.t, self.bounces,
+        if t > self.t:
+            self.x, self.P, self.bounces, self.landed = self._propagate(self.x, self.P, self.t, t, self.bounces,
                                                                         self.landed)
-            self.t = f.t
+            self.t = t
         self.n = 1 if self.bounces != b0 else self.n + 1
+        if self.frozen and not self.bounces:  # told (host/extfeed.py expect hold): carried to the frame's time, not
+            return  # corrected by it, until the first contact (the nominal model's bounce is not the ball's)
         S = self.P[:3, :3] + Rm
         K = self.P[:, :3] @ np.linalg.inv(S)
         self.x = self.x + K @ (z - self.x[:3])
@@ -182,9 +191,10 @@ class Flight:
 
     def at(self, t: float) -> dict:
         """The estimate predicted to t (no frame needed): pos, vel (world mm, mm/s),
-        σ of z and vz, landed, bounces (counting those predicted on the way), frames n."""
+        σ of z and vz (a covariance that has gone negative — a told state after many corrections — reads 0, not NaN),
+        landed, bounces (counting those predicted on the way), frames n."""
         if self.x is None:
             return {"ok": False}
         x, P, b, landed = self._propagate(self.x, self.P, self.t, max(t, self.t), self.bounces, self.landed)
-        return {"ok": True, "t": t, "pos": x[:3], "vel": x[3:], "sigma_z": float(np.sqrt(P[2, 2])),
-                "sigma_vz": float(np.sqrt(P[5, 5])), "landed": landed, "bounces": b, "n": self.n, "seen": self.seen}
+        return {"ok": True, "t": t, "pos": x[:3], "vel": x[3:], "sigma_z": float(np.sqrt(max(P[2, 2], 0.0))),
+                "sigma_vz": float(np.sqrt(max(P[5, 5], 0.0))), "landed": landed, "bounces": b, "n": self.n, "seen": self.seen}

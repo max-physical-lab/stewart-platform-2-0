@@ -1,21 +1,18 @@
 // What each thing a hand can grab does, no DOM (tests/disturb_gesture.test.mjs): the plate (click: hit, drag: push),
-// its rim or any press with Alt (twist: a torque about the plate's z), the ball (a kick, wind) and the table (a jolt,
-// a slide — the machine's base moving). Each is a host primitive (host/primitive.py) — target × kind × profile — and
-// the same press gives all of them: a click is an impulse, a drag a stream, Shift on release a hold, L a periodic.
-// The caps are the host's (hello.sim.disturb.gesture), under the stability battery's verified margins.
-import { PULL_MM, MIN_PULL } from './gmodel.js';
+// its rim (twist: a torque about the plate's z), the ball (a kick, wind) and the table (a jolt, a slide). Each is a host
+// primitive (host/primitive.py): target × kind × profile, and the same press gives all of them by the dock's kind:
+// a click is an impulse, a drag a stream (Hold: kept on release, Sine: looped, Wind: a gust on release).
+// The caps are the host's (hello.sim.disturb.gesture), scaled by the card's percentage.
+import { MIN_PX, WIND_S, magnitude } from './gmodel.js';
 
 export const TWIST_RAD = Math.PI / 2; // the sweep about the plate's center for the full torque
+export const LOOP_S = 20; // s a looped wiggle lasts (the ✕ ends it sooner)
 
 export const TARGETS = {
-  plate: { target: 'plate', kind: 'force', cap: 'force', color: '--accent', icon: '✋', hint: 'hit · push',
-    push: 'Push', hit: 'Tap', unit: 'N', hitUnit: 'N·s' },
-  rim: { target: 'plate', kind: 'torque', cap: 'torque', color: '--pose-yaw', icon: '↻', hint: 'rim: twist',
-    push: 'Twist', hit: 'Twist', unit: 'N·m', hitUnit: 'N·m·s' },
-  ball: { target: 'ball', kind: 'force', cap: 'ball', color: '--pose-roll', icon: '💨', hint: 'ball: wind',
-    push: 'Wind', hit: 'Tap', unit: 'N', hitUnit: 'N·s' },
-  table: { target: 'base', kind: 'accel', cap: 'base', color: '--sky', icon: '〰', hint: 'table: shake',
-    push: 'Shake', hit: 'Tap', unit: 'm/s²', hitUnit: 'm/s' },
+  plate: { target: 'plate', kind: 'force', cap: 'force', color: '--accent', unit: 'N', unitS: 'N·s' },
+  rim: { target: 'plate', kind: 'torque', cap: 'torque', color: '--pose-yaw', unit: 'N·m', unitS: 'N·m·s' },
+  ball: { target: 'ball', kind: 'force', cap: 'ball', color: '--pose-roll', unit: 'N', unitS: 'N·s' },
+  table: { target: 'base', kind: 'accel', cap: 'base', color: '--sky', unit: 'm/s²', unitS: 'm/s' },
 };
 
 const r1 = (xy) => xy.map((x) => Math.round(x * 10) / 10);
@@ -23,47 +20,42 @@ const r4 = (v) => v.map((x) => +x.toFixed(4));
 const where = (T, xy) => (T.target === 'plate' && T.kind === 'force' ? { point: r1(xy) } : {});
 const head = (T, profile) => ({ type: 'sim', action: 'disturb', target: T.target, kind: T.kind, profile });
 
-// the stream's start (the level follows as `stream` messages): its direction is the page's, per message
+// the stream's start (the level follows as `stream` messages); a rim's stream is a yaw, the others' [1, 0, 0] until a level
 export const startMsg = (T, xy) => ({ ...head(T, 'stream'), ...where(T, xy), dir: T.kind === 'torque' ? 'yaw' : [1, 0, 0] });
-// a click: the impulse J along dir (a torque about z; the plate's hit comes down against its normal)
-export const tapMsg = (T, xy, J, dir) => ({ ...head(T, 'impulse'), size: J, ...where(T, xy),
-  dir: T.kind === 'torque' ? [0, 0, 1] : r4(dir) });
-// Shift on release: the level the hand had, held until its ✕ (the table's has no end: host/primitive.py)
+// a click: the impulse J along dir (a rim's: [0, 0, ±1], the twist's sign; the plate's hit comes down against its normal)
+export const tapMsg = (T, xy, J, dir) => ({ ...head(T, 'impulse'), size: J, ...where(T, xy), dir: r4(dir) });
+// Hold: the level the hand had, held until its ✕ (the table's has no end without its T: host/primitive.py)
 export function holdMsg(T, xy, vec) {
   const n = Math.hypot(...vec);
   return { ...head(T, 'hold'), size: +n.toPrecision(3), ...where(T, xy), dir: r4(vec.map((x) => x / n)) };
 }
-// L: the wiggle looped — a sine at f (Hz), or a chirp f → f1 — of amplitude amp along axis, for T s (the ✕ ends it)
-export const LOOP_S = 20;
-/** @param {{f: number, f1?: number, amp: number, axis: number[]}} l */
+// Sine: the wiggle looped — a sine at f (Hz), or a chirp f0 → f1 — of amplitude amp along axis, for LOOP_S s
 export function loopMsg(T, xy, l) {
   const { f, f1, amp, axis } = l;
   return { ...head(T, 'periodic'), size: +amp.toPrecision(3), ...where(T, xy),
     ...(f1 === undefined ? { f: +f.toFixed(2) } : { f0: +f.toFixed(2), f1: +f1.toFixed(2) }), T: LOOP_S,
     dir: T.kind === 'torque' ? 'yaw' : r4(axis) };
 }
+// Wind: a gust of rms `size` along dir for WIND_S s (host/primitive.py noise)
+export const noiseMsg = (T, xy, size, dir) => ({ ...head(T, 'noise'), size: +size.toPrecision(3), ...where(T, xy),
+  dir: T.kind === 'torque' ? [0, 0, 1] : r4(dir), T: WIND_S });
 export const weightMsg = (xy, kg) => ({ type: 'sim', action: 'disturb', target: 'plate', kind: 'mass', size: kg, point: r1(xy) });
 
-// the level a drag makes: force/ball/table along the horizontal drag (the length against PULL_MM); {vec, level, length}
-export function levelOf(T, P, Q, cap) {
-  const dx = Q[0] - P[0], dy = Q[1] - P[1], L = Math.hypot(dx, dy);
-  if (!(L >= MIN_PULL)) return null;
-  const length = Math.min(L, PULL_MM), level = +(cap * length / PULL_MM).toPrecision(3);
-  return { vec: [dx / L * level, dy / L * level, 0], level, length, dir: [dx / L, dy / L, 0] };
+// the level a drag makes now: h = [x, y] the unit horizontal drag on the plate (world), s = [x, up] the unit screen
+// drag (Lift: the screen's vertical becomes z, for a force or the ball), lenPx its length, Rpx the plate's radius on
+// the screen, cap the top (scaled). {vec, level, frac, dir} | null while the drag is too short to have a direction.
+export function levelOf(T, { h, s }, lenPx, Rpx, cap, lift = false) {
+  if (!(lenPx >= MIN_PX) || !h) return null;
+  const frac = magnitude(lenPx, Rpx), level = +(cap * frac).toPrecision(3);
+  const v = lift && T.kind === 'force' ? [h[0] * Math.abs(s[0]), h[1] * Math.abs(s[0]), s[1]] : [h[0], h[1], 0];
+  const n = Math.hypot(...v);
+  if (!(n > 1e-9)) return null;
+  const dir = v.map((x) => x / n);
+  return { vec: dir.map((x) => x * level), level, frac, dir };
 }
-// a twist: the sweep (rad, signed, about the plate's center) -> {vec [0, 0, N·m], level}; null while it is nothing
+// a twist: the sweep (rad, signed, about the plate's center) -> {vec [0, 0, N·m], level, frac, dir} | null while nothing
 export function twistOf(sweep, cap) {
   if (!(Math.abs(sweep) >= 0.05)) return null;
-  const level = +(cap * Math.min(1, Math.abs(sweep) / TWIST_RAD)).toPrecision(3);
-  return { vec: [0, 0, Math.sign(sweep) * level], level, length: Math.abs(sweep), dir: [0, 0, Math.sign(sweep)] };
+  const sign = Math.sign(sweep), frac = magnitude(Math.abs(sweep), TWIST_RAD), level = +(cap * frac).toPrecision(3);
+  return { vec: [0, 0, sign * level], level, frac, dir: [0, 0, sign] };
 }
-
-const fix = (x) => x.toPrecision(3).replace(/\.?0+$/, '').replace(/(\.\d*?)0+e/, '$1e');
-export const sayLevel = (T, v) => `≈ ${T.push} ${fix(v)} ${T.unit}`;
-export const sayTap = (T, J) => `≈ ${T.hit} ${fix(J)} ${T.hitUnit}`;
-const PERIODIC = { plate: ['Sine', 'Chirp'], rim: ['Torque sine', 'Torque chirp'], table: ['Shake', 'Shake chirp'] };
-export const sayLoop = (T, key, { f, f1, amp }) => {
-  const [sine, chirp] = PERIODIC[key] ?? PERIODIC.plate;
-  return f1 === undefined ? `≈ ${sine} ${fix(amp)} ${T.unit} ${+f.toFixed(1)} Hz` : `≈ ${chirp} ${fix(amp)} ${T.unit} ${+f.toFixed(1)}–${+f1.toFixed(1)} Hz`;
-};
-export const sayHold = (T, v) => `≈ ${{ plate: 'Push', rim: 'Twist', ball: 'Wind' }[Object.keys(TARGETS).find((k) => TARGETS[k] === T)]} ${fix(v)} ${T.unit}`;

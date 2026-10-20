@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { organize } from '../web/shared/parts.js';
 import { BATCHED, batchModel } from '../web/shared/batch.js';
+import { CATEGORIES } from '../web/shared/materials.js';
 import { jointState, rigidSets } from '../web/shared/kin/placement.js';
 
 const FINISHES = { matte: { roughness: 0.7, metalness: 0 }, metal: { roughness: 0.35, metalness: 0.85 },
@@ -57,7 +58,7 @@ test('alike parts of a rigid set draw as one mesh; a see-through part draws alon
   assert.deepEqual([col.getX(0), col.getY(0), col.getZ(0)], [1, 0, 0]);
   assert.deepEqual([col.getX(n), col.getY(n), col.getZ(n)], [0, 1, 0]);
   assert.equal(red.mesh.material.color.getHex(), 0xffffff);
-  assert.equal(red.mesh.material.roughness, FINISHES.matte.roughness);
+  assert.equal(red.mesh.material.roughness, CATEGORIES.printed.roughness); // matte parts are 3D-printed plastic (materials.js)
 });
 
 test('styling a part unbatches its batch only; restoring batches it again', () => {

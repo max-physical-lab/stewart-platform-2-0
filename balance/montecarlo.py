@@ -6,11 +6,12 @@ Each trial draws (uniform unless noted; balance/scenarios.py runs it):
   push (300–800 mm/s² for 0.2–0.8 s), drop (scenarios.py DROP: r ≤ 60 mm,
   10–40 mm high, each sideways component within ±141 mm/s), any direction;
 - the ball: golf or ping-pong;
-- the camera: latency 10–40 ms, noise 0.2–1.0 px (both ASSUMED today);
+- the camera: latency 10–40 ms, noise 0.2–1.0 px (both ASSUMED today; --latency / --noise move the ranges, the
+  draws stay the same, so a shifted range is a paired comparison);
 - the hidden level error: roll and pitch each within ±LEVEL deg.
 A trial succeeds when the ball stays on the plate and settles (scenarios.py).
 
-    uv run python -m balance.montecarlo [-n 200] [--seed 0] [-j N] [--ctl k=v,…] [--kf k=v,…] [-o design/out/balance]
+    uv run python -m balance.montecarlo [-n 200] [--seed 0] [-j N] [--ctl k=v,…] [--kf k=v,…] [--latency lo:hi] [--noise lo:hi] [--shard i/k] [-o design/out/balance]
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
+from space import shard
 from space.cores import count, workers
 
 from .control import ControlSpec, overrides
@@ -35,7 +37,18 @@ KINDS = ("offset", "flick", "push", "drop")
 _laws: dict = {"control": ControlSpec(), "kf": KFSpec()}  # the workers' balancer, set by _init
 
 
-def draw(rng: np.random.Generator) -> tuple[dict, str, CameraSpec]:
+LATENCY_MS, NOISE_PX = (10.0, 40.0), (0.2, 1.0)
+
+
+def span(text: str) -> tuple[float, float]:
+    """'lo:hi' -> (lo, hi)."""
+    lo, hi = (float(x) for x in text.split(":"))
+    if not 0 <= lo <= hi:
+        raise argparse.ArgumentTypeError(f"{text!r}: want 0 <= lo <= hi")
+    return lo, hi
+
+
+def draw(rng: np.random.Generator, latency_ms=LATENCY_MS, noise_px=NOISE_PX) -> tuple[dict, str, CameraSpec]:
     kind = KINDS[rng.integers(len(KINDS))]
     angle = float(rng.uniform(0, 360))
     case = {"kind": kind, "angle": angle, "level": rng.uniform(-LEVEL, LEVEL, 2).round(3).tolist()}
@@ -50,7 +63,7 @@ def draw(rng: np.random.Generator) -> tuple[dict, str, CameraSpec]:
         d = drop_case(rng, u)
         case["xy"], case["height"], case["v"] = d["xy"].round(2).tolist(), d["height"], d["v"].round(1).tolist()
     ball = ("golf", "pingpong")[rng.integers(2)]
-    cam = CameraSpec(latency=float(rng.uniform(0.010, 0.040)), noise_px=float(rng.uniform(0.2, 1.0)))
+    cam = CameraSpec(latency=float(rng.uniform(*latency_ms)) / 1000, noise_px=float(rng.uniform(*noise_px)))
     return case, ball, cam
 
 
@@ -69,20 +82,8 @@ def trial(args) -> dict:
     return {"i": i, "case": case, "ball": ball, "latency": cam.latency, "noise_px": cam.noise_px, **m}
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("-n", type=int, default=200)
-    ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("-j", type=count, default=None, help="worker processes")
-    ap.add_argument("--ctl", default="", help="ControlSpec overrides, k=v,k=v")
-    ap.add_argument("--kf", default="", help="KFSpec overrides, k=v,k=v")
-    ap.add_argument("-o", "--out", type=Path, default=ROOT / "design" / "out" / "balance")
-    args = ap.parse_args()
-    args.out.mkdir(parents=True, exist_ok=True)
-    rng = np.random.default_rng(args.seed)
-    jobs = [(i, *draw(rng)) for i in range(args.n)]
-    with ProcessPoolExecutor(args.j or workers(), initializer=_init, initargs=(args.ctl, args.kf)) as ex:  # space/cores.py
-        trials = list(ex.map(trial, jobs))
+def result(n: int, seed: int, ctl: str, kf: str, trials: list[dict]) -> dict:
+    """The run's report from its trials (all of them, or a merge's): the settling per kind, printed."""
     ok = [t for t in trials if not t["lost"] and t["settle"] is not None]
     summary = {}
     for kind in KINDS:
@@ -94,11 +95,35 @@ def main() -> None:
         s = summary[kind]
         print(f"{kind:7} {s['ok']:3}/{s['n']:3} settle  lost {s['lost']}  "
               f"median {_f(s['settle_median'])} s  p90 {_f(s['settle_p90'])} s")
-    res = {"n": args.n, "seed": args.seed, "ctl": args.ctl, "kf": args.kf, "summary": summary, "trials": trials}
+    return {"n": n, "seed": seed, "ctl": ctl, "kf": kf, "summary": summary, "trials": trials}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("-n", type=int, default=200)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("-j", type=count, default=None, help="worker processes")
+    ap.add_argument("--ctl", default="", help="ControlSpec overrides, k=v,k=v")
+    ap.add_argument("--kf", default="", help="KFSpec overrides, k=v,k=v")
+    ap.add_argument("--latency", type=span, default=LATENCY_MS, help="camera latency range lo:hi, ms")
+    ap.add_argument("--noise", type=span, default=NOISE_PX, help="camera noise range lo:hi, px")
+    ap.add_argument("-o", "--out", type=Path, default=ROOT / "design" / "out" / "balance")
+    shard.add(ap)
+    args = ap.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(args.seed)
+    jobs = shard.take([(i, *draw(rng, args.latency, args.noise)) for i in range(args.n)], args.shard)  # all drawn first: k shards = the whole run
+    with ProcessPoolExecutor(args.j or workers(), initializer=_init, initargs=(args.ctl, args.kf)) as ex:  # space/cores.py
+        trials = list(ex.map(trial, jobs))
+    res = result(args.n, args.seed, args.ctl, args.kf, trials)
+    if args.shard:  # the merge (tools/shardmerge.py) summarises and draws
+        (args.out / shard.name("montecarlo", args.shard)).write_text(json.dumps({**res, "shard": list(args.shard)}))
+        print(f"shard {args.shard[0]}/{args.shard[1]}: {len(trials)} trials -> {args.out}")
+        return
     (args.out / "montecarlo.json").write_text(json.dumps(res))
     from .plots import montecarlo_figure
     montecarlo_figure(res, args.out)
-    print(f"{len(ok)}/{args.n} succeed -> {args.out}")
+    print(f"{sum(s['ok'] for s in res['summary'].values())}/{args.n} succeed -> {args.out}")
 
 
 if __name__ == "__main__":

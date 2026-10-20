@@ -7,6 +7,7 @@ const nice = (x) => { // 1, 2, 5 × 10ⁿ at or above x
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
 };
 
+// settleMm: the band for a run that has no settle_mm of its own (the run's wins).
 // onSeek(t): a click or drag at time t (s).
 export function runPlot({ height = 150, settleMm = 5, onSeek = (..._a) => {} } = {}) {
   const canvas = document.createElement('canvas');
@@ -14,7 +15,13 @@ export function runPlot({ height = 150, settleMm = 5, onSeek = (..._a) => {} } =
   canvas.style.cursor = 'ew-resize';
   let run = null, now = 0, w = 0, pending = 0;
   const redraw = () => { pending ||= requestAnimationFrame(draw); };
-  new ResizeObserver(([e]) => { w = e.contentRect.width; redraw(); }).observe(canvas);
+  const sizing = new ResizeObserver(([e]) => { w = e.contentRect.width; redraw(); });
+  sizing.observe(canvas);
+  // the colors follow the theme (<html data-theme>) and the system: a redraw reads the tokens afresh
+  const theme = new MutationObserver(redraw);
+  theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  const system = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
+  system?.addEventListener('change', redraw);
   const L = 30, R = 6, T = 14, B = 16;
 
   const dist = (xy) => (xy[0] === null ? null : Math.hypot(xy[0] - run.target[0], xy[1] - run.target[1]));
@@ -27,7 +34,8 @@ export function runPlot({ height = 150, settleMm = 5, onSeek = (..._a) => {} } =
     canvas.height = Math.round(h * dpr);
     const g = canvas.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const t = run.t, T1 = t[t.length - 1], top = nice(Math.max(settleMm * 2, ...run.truth.map(dist)));
+    const t = run.t, T1 = t[t.length - 1], band = run.settle_mm ?? settleMm;
+    const top = nice(Math.max(band * 2, ...run.truth.map(dist)));
     const x = (s) => L + (s / T1) * (w - L - R), y = (v) => T + (1 - v / top) * (h - T - B);
     g.font = `${tok('--text-chart')} ${tok('--font-mono')}`;
     g.fillStyle = tok('--panel-muted');
@@ -35,7 +43,7 @@ export function runPlot({ height = 150, settleMm = 5, onSeek = (..._a) => {} } =
     g.fillText('0', L - 10, h - B);
     g.fillText(`${T1.toFixed(1)} s`, w - R - 28, h - 3);
     g.fillStyle = tok('--panel-grid');
-    g.fillRect(L, y(settleMm), w - L - R, y(0) - y(settleMm)); // the settle band
+    g.fillRect(L, y(band), w - L - R, y(0) - y(band)); // the settle band
     g.strokeStyle = tok('--panel-line');
     g.strokeRect(L, T, w - L - R, h - T - B);
     g.fillStyle = tok('--panel-muted');
@@ -73,5 +81,12 @@ export function runPlot({ height = 150, settleMm = 5, onSeek = (..._a) => {} } =
     root: canvas,
     load: (r) => { run = r; redraw(); },
     at: (s) => { now = s; redraw(); },
+    dispose() { // the observers go; a frame not yet drawn is dropped
+      sizing.disconnect();
+      theme.disconnect();
+      system?.removeEventListener('change', redraw);
+      cancelAnimationFrame(pending);
+      pending = 0;
+    },
   };
 }

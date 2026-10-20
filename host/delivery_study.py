@@ -54,7 +54,8 @@ DESIGNS = {
     "C locked 4/5": {"delivery": "locked"},
     "C' locked 9/10": {"delivery": "locked", "pattern": 10},
     "D locked 4/5 + speed cap": {"delivery": "locked", "shape": (1.0, 20)},
-    "C round": {"delivery": "locked", "quant": "round"},  # the targets in whole absAxis counts (B9)
+    "C float": {"delivery": "locked", "quant": None},  # the targets as floats (the sim before B9)
+    "C round": {"delivery": "locked", "quant": "round"},  # the targets in whole absAxis counts (B9: the default)
     "C shaped": {"delivery": "locked", "quant": "shape"},  # ... the rounding's residual carried to the next frame
 }
 SCENARIOS = ("sweep", "sway", "fast", "move", "drag", "creep", "hold")

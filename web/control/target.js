@@ -40,6 +40,8 @@
 // Nothing else streams: an older input closing late never leads, a target
 // taken while another led is sent once the user's input leads again. Pure: the question, the clock and the timer are
 // injected (tests/control_target.test.mjs: invariants over random event orders).
+import { outOfReach } from './status.js';
+
 export const GAP_MS = 1000 / 30;
 export const TIMEOUT_MS = 5000; // a question's deadline, both its tries
 
@@ -64,10 +66,11 @@ export async function question(place, pose, from, signal) {
   } catch { return refused; }
 }
 
-// The note a verdict of the latest input leaves ('' none); held: the target is not that input.
+// The note a verdict of the latest input leaves ('' none); held: the target is not that input. A refusal is the one
+// out-of-reach format (status.js outOfReach), as the motion space's own refusal is.
 export function noteOf(v, held = true) {
   const tail = held ? ' · the target stays at the last reachable pose' : '';
-  if (v?.refused) return `unreachable: ${v.why ?? `leg ${v.failed.join(', ')}`}${tail}`;
+  if (v?.refused) return `${outOfReach(v.why ?? `leg ${v.failed.join(', ')}`)}${tail}`;
   if (v?.noAnswer) return `the host did not answer: ${v.error}${held ? tail : ' · its legs are not drawn'}`;
   return '';
 }

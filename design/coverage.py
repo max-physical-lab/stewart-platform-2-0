@@ -99,7 +99,7 @@ def violation(P: Platform, C, limits, pose, clear: float = CLEAR):
                 "legs": [i for i, ok in enumerate(r.legs_ok) if not ok]}
     rep = C.check(C.placement.pose_state(r), clear, limits)
     first = lambda xs: sorted(xs, key=lambda x: cls(x) != "design")[0] if xs else None  # noqa: E731 (stable)
-    c, n = first(rep["collisions"]), first([x for x in rep["near"] if x["d"] < on_meshes(clear)])  # mesh distances
+    c, n = first(rep["collisions"]), first([x for x in rep["near"] if x["d"] < on_meshes(clear, x.get("slack"))])  # mesh distances
     if c and (cls(c) == "design" or not n or cls(n) != "design"):
         if c["kind"] == "joint":
             return {"type": "joint", "cls": "range", "leg": c["leg"], "joint": c["joint"], "a": c["a"], "b": c["b"]}

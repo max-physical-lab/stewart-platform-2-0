@@ -1,12 +1,14 @@
 // The control page's top bar (look/topbar.css): one system component, its
 // sections in a row — the name; SIM, Pause (pause.js) and the time scale (timescale.js: log, up
-// to the host's kMax, hatched past what this computer runs, sim.rtMax); MODE, the host's (Auto | Manual); VIEW: Ghost, Show ▾ (what is
+// to the host's kMax, hatched past what this computer runs, sim.rtMax); MODE, the host's (Auto | Manual); TOOL, what a
+// press on the 3D view does — ✥ Move pose | ✋ Disturb (pointer.js; M / D), always in sight; VIEW: Ghost, Show ▾ (what is
 // drawn: inspect.js's controls in a popover), Dark; WINDOW, how far back
 // every chart looks (chart/timeaxis.js); Reset layout; help. The theme is
 // pinned on <html data-theme> only while it differs from the system's, and
 // remembered in this browser (a convenience: it works without).
 import { sliderOf, spanOf, spanText } from './chart/timeaxis.js';
 import { LO, ceiling, cut, rateText, settle } from './timescale.js';
+import { icon } from './disturb/gicons.js';
 import { el } from './ui.js';
 
 const KEY = 'stewart-control-theme';
@@ -17,7 +19,9 @@ const store = {
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const HELP = 'SIM: simulated ÷ real time (log); past what this computer runs (max, hatched) it runs flat out, behind · drag ⠿ (top right) to move a '
   + 'panel, hold Shift to snap · − / + (top left) resize it · drag the view to rotate, right-drag to pan, scroll to zoom '
-  + '· click a part for its name';
+  + '· click a part for its name · Keys: M Move pose tool · D Disturb tool · P pause or resume · Space resume (paused) · '
+  + 'Esc cancels a press or a pending Go · Shift lifts the plate, Alt turns it (Move) · Disturb: Hit taps the plate, '
+  + 'Hold pushes it, Sine shakes the table, Wind gusts the ball';
 
 // modes: [[id, label, title, group]]; onMode(id) chosen here; onGhost(on);
 // onRate(k) (a timescale asked); feed: the charts' (its window); onReset:
@@ -53,13 +57,23 @@ export function makeBar({ modes, onMode, onGhost, onRate, feed, onReset, show, p
   mode.classList.add('mode');
   let group = null;
   for (const [id, label, title, g] of modes) {
-    if (group && g !== group) mode.append(el('span', { class: 'tick', title: `${group} | ${g}` }));
+    if (g !== group) mode.append(el('span', { class: 'title' }, g)); // Auto | Manual: the machine's, then the user's
     group = g;
     const p = opt(label, `${g.toLowerCase()}: ${title}`, () => { mark(id); onMode(id); });
     pills.set(id, p);
     mode.append(p);
   }
+  // why a control is off (lock), or what a press or key was refused (say): one chip, the lock's first; said
+  // words go after 4 s
+  const chip = el('span', { class: 'chip', role: 'status', hidden: '' });
+  let why = null, said = '', sayT = 0;
+  const paintChip = () => { const t = why ?? said; put(chip, t); chip.hidden = !t; };
+  mode.append(chip);
   const mark = (id) => { for (const [k, p] of pills) p.classList.toggle('on', k === id); };
+
+  // ---- TOOL ---- (the router, pointer.js, is made after the bar: tools(router) binds it)
+  const tool = sec(el('b', {}, 'TOOL'));
+  tool.classList.add('tool');
 
   // ---- VIEW ----
   let ghostOn = true;
@@ -109,18 +123,47 @@ export function makeBar({ modes, onMode, onGhost, onRate, feed, onReset, show, p
   win.title = 'how far back every chart looks (1–60 s)';
 
   const root = el('nav', { class: 'topbar sys' },
-    sec(el('h1', {}, 'Stewart 2.0')), sim, mode, sec(el('b', {}, 'VIEW'), ghost, showBtn, theme), win,
+    sec(el('h1', {}, 'Stewart 2.0')), sim, mode, tool, sec(el('b', {}, 'VIEW'), ghost, showBtn, theme), win,
     sec(Object.assign(opt('Reset layout', 'put every panel back where it started', onReset), { className: 'opt reset' }), help));
   document.body.append(root, pop, helpPop);
 
+  /** @type {Record<string, HTMLElement> | null} */
+  let toolBtn = null; // the TOOL section's buttons: { move, disturb }
+  // a press or key the host or the router refused: its words, in the chip for a few seconds
+  const say = (text) => {
+    said = text;
+    paintChip();
+    clearTimeout(sayT);
+    sayT = setTimeout(() => { said = ''; paintChip(); }, 4000);
+  };
   return {
     root,
+    // Move | Hand (the Disturb tool), lit for the router's tool; Move is dim where the plate cannot be dragged, its
+    // title says why. A press here or M / D that the router refuses says why (say)
+    tools(router) {
+      const b = /** @type {Record<string, HTMLElement>} */ ({});
+      toolBtn = b;
+      for (const [t, name, label, title] of [['move', 'move', 'Move', 'Move pose: drag the plate (M)'],
+        ['disturb', 'hand', 'Hand', 'Disturb: push the plate, ball, table (D)']]) {
+        b[t] = opt('', title, () => { const r = router.use(t); if (!r.ok && r.reason) say(r.reason); });
+        b[t].innerHTML = `${icon(name, 17)}<span class="lbl">${label}</span>`;
+        tool.append(b[t]);
+      }
+      router.onTool((t, can) => {
+        for (const k in b) b[k].classList.toggle('on', k === t);
+        b.move.classList.toggle('na', !can);
+        b.move.title = can ? 'Move pose: drag the plate (M)' : `Move pose: ${router.reason() ?? 'not here'}`;
+      });
+    },
     show: mark, // a mode chosen elsewhere (another page, the host)
-    lock: (on) => { for (const p of pills.values()) p.disabled = on; }, // no mode while the machine is not on
+    // why the controls wait (paused, power off, no link: null when none); pills and the chip say it
+    lock(w) { why = w; for (const p of pills.values()) p.disabled = !!w; paintChip(); },
+    say,
     ghost: () => ghostOn,
-    // hello.sim: {kMax} | null (a real machine: no time scale)
+    // hello.sim: {kMax, disturb} | null (a real machine: no time scale, no Disturb)
     configure(simInfo) {
       kMax = simInfo?.kMax ?? null;
+      if (toolBtn) toolBtn.disturb.hidden = !simInfo?.disturb;
       sim.hidden = !kMax;
       if (!kMax) return;
       rate.max = Math.log2(kMax);

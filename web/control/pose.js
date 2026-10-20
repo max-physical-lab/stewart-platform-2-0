@@ -21,6 +21,7 @@ import { SOFT, current } from './band.js';
 import { makeTarget } from './target.js';
 import { inWall } from './wall.js';
 import { num } from './readout.js';
+import { outOfReach } from './status.js';
 import { button, el, note, slider } from './ui.js';
 
 // The axes; each slider's track spans the machine's reach along it: the motion
@@ -134,8 +135,8 @@ export function posePanel(desk, { home: start, extent: reach0, host, show = (...
     walls = r.refused ? null : { pose: asked, lo: r.lo, hi: r.hi };
     if (r.refused) {
       sliders.forEach((s) => s.band(null));
-      reach.set(askedHosts ? `outside the motion space: the platform rests here (${r.refused}) · Go or Stream takes the way out`
-        : `past the wall: ${r.refused} · the host stops short of this target`, 'bad');
+      reach.set(outOfReach(askedHosts ? `outside the motion space: the platform rests here (${r.refused}) · Go or Stream takes the way out`
+        : `past the wall: ${r.refused} · the host stops short of this target`), 'bad');
       return;
     }
     const end = (x, why, k, past) => (why[k] ? x[k] - home[k] : past); // from home, as the slider; no stop: no wall
@@ -145,11 +146,20 @@ export function posePanel(desk, { home: start, extent: reach0, host, show = (...
   }
 
   const hint = el('span', { class: 'end-hint', 'data-min': 'm' }, '');
+  const rest = button('Rest', () => set(home)); // the rest pose as the target (in Stream: the machine goes there)
+  rest.title = 'Rest: sets the target to the rest pose';
   const w = desk.add({ id: 'target', kind: 'card', title: 'Target', sizes: ['s', 'm'], widths: { s: 240, m: 280 },
     end: [mini, hint],
     body: [vals, el('div', { class: 'axes', 'data-min': 'm' }, ...sliders.map((s) => s.root)), reach.root,
-      el('div', { class: 'cells lastrow' }, button('Home', () => set(home)), ...tail), ...after] });
-  return { root: w.root, window: w, set, follow, adopt, streaming: (on) => target.streaming(on), retell: () => target.retell(), leads: () => target.leads(), ask, ranges, redraw, idle: () => target.idle(), pose: () => [...good], hint: (text) => put(hint, text),
+      el('div', { class: 'cells lastrow' }, rest, ...tail), ...after] });
+  // the sliders and Rest are locked while a command would be refused (main.js: why); unlocked: null
+  const lock = (why) => {
+    for (const s of sliders) for (const i of s.root.querySelectorAll('input')) i.disabled = !!why;
+    rest.disabled = !!why;
+  };
+  return { root: w.root, window: w, set, follow, adopt, lock, failed: (msg) => reach.set(msg, 'bad'), ask, ranges, redraw, idle: () => target.idle(), pose: () => [...good], hint: (text) => put(hint, text),
+    streaming: (on) => { target.streaming(on); rest.title = on ? 'Rest: moves the machine to its rest pose (Stream: live)' : 'Rest: sets the target to the rest pose'; },
+    retell: () => target.retell(), leads: () => target.leads(),
     home(h, reach = extent) { // the same target, read from the new home (and the machine's reach)
       walls = null; // every (re)connect: the session, or its motion space, may be new: sure again once its walls come
       target.forget(); // and its answers (asked anew when main.js sets the mode again: redraw)

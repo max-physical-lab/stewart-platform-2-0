@@ -40,7 +40,7 @@ STEP, TOL = 2.0, 0.05  # deg: coarse march, then bisection to TOL
 
 
 def terms() -> dict:  # what a sweep reads beyond the geometry its signatures hash (source/provenance.py)
-    return {"zone": dict(collide.ZONE), "slack": collide.SLACK, "clear": collide.CLEAR, "step": STEP, "tol": TOL}
+    return {"zone": dict(collide.ZONE), "slack": collide.SLACK, "rule": collide.SLACK_RULE, "clear": collide.CLEAR, "step": STEP, "tol": TOL}
 
 
 def fnv(s: str) -> str:
@@ -64,8 +64,8 @@ def leg_signature(rig: dict) -> str:
 
 
 def slacked() -> list:
-    """[SLACK, collision.npz's key (space/scene.py mesh_key)] as signatures hash them; [] at 0 (the JS's)."""
-    return [collide.SLACK, mesh_key()] if collide.SLACK else []
+    """[SLACK, collision.npz's key (scene.mesh_key), collide.SLACK_RULE] as signatures hash them; [] at 0 (JS's)."""
+    return [collide.SLACK, mesh_key(), collide.SLACK_RULE] if collide.SLACK else []
 
 
 def partner_signature(rig: dict, catalog: dict) -> str:
@@ -147,10 +147,10 @@ def sweep_limits(C, log=lambda leg, r: None, which=lambda leg, j: True) -> list:
             if not which(leg, j):
                 row.append(None)
                 continue
-            sub = C.subset(lambda A, B, kind: A["m"].leg == leg == B["m"].leg
+            sub = C.subset(lambda A, B, kind, leg=leg, j=j: A["m"].leg == leg == B["m"].leg
                            and sorted((A["m"].chain, B["m"].chain)) == [j, j + 1])
-            hit = lambda q: (C.check(swept_state(C.placement, rig, leg, j, q), subset=sub)["collisions"]  # noqa: E731
-                             or [None])[0]
+            hit = lambda q, leg=leg, j=j, sub=sub: (  # noqa: E731
+                C.check(swept_state(C.placement, rig, leg, j, q), subset=sub)["collisions"] or [None])[0]
             if hit(0):
                 raise RuntimeError(f"leg {leg} joint {name} collides at its CAD angle")
             r = {"joint": name, "min": march(hit, 0.0, -1), "max": march(hit, 0.0, +1)}
@@ -176,16 +176,16 @@ def sweep_partners(C, platform, margin: float, log=lambda leg, r: None, which=la
             if j not in joints or not which(leg, j):
                 row.append(None)
                 continue
-            sub = C.subset(lambda A, B, kind: (lambda d: bool(d and not d[2] and d[0] == leg and d[1] == j))(
-                decider(A["m"], B["m"], rig)))
+            sub = C.subset(lambda A, B, kind, leg=leg, j=j: (lambda d: bool(d and not d[2] and d[0] == leg
+                                                                              and d[1] == j))(decider(A["m"], B["m"], rig)))
 
-            def hit(q, sub=sub, j=j):
+            def hit(q, sub=sub, j=j, leg=leg):
                 rep = C.check(partner_state(rig, zero, leg, j, q), margin=margin, subset=sub)
                 return (rep["collisions"] or rep["near"] or [None])[0]
             q0 = zero.leg_q[leg][j] / DEG
             if hit(q0):
                 raise RuntimeError(f"leg {leg} {name} partners are closer than {margin} mm at zero "
-                                   f"({collide.on_meshes(margin):g} on the meshes)")
+                                   f"(+ each pair's slack on the meshes, ≤ {collide.SLACK:g})")
             ids = set(rig["legs"][leg]["bodies"][rig["bodies"][partner_body(rig, j)]])
             J = rig["legs"][leg]["joints"][j]
             radius = farthest(np.concatenate([np.zeros((0, 3))] + [C.cad(p) for p in C.parts if p["id"] in ids]),

@@ -7,7 +7,7 @@
 // bound) to its answer. Every question wanted ends in exactly one of
 // onAnswer, onError or onDrop (replaced before it was asked, dropped, or its
 // answer stale), so a caller waiting on one is always told. Used by the
-// ghost's latency study (ghostlat.js: several questions in flight; the page
+// ghost's latency study (tools/ghostlat.mjs: several questions in flight; the page
 // itself asks one at a time, control/target.js). Pure: the question, the clock and the
 // timer are injected (tests/pace.test.mjs).
 export const GAP_MS = 1000 / 30;

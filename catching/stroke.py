@@ -63,14 +63,22 @@ def live_machine(ball, seed: int = 0):
     return p, sim, lambda: Link(np.random.default_rng([seed, 3]), (tim[0], p.t + tim[1]), sim.status())
 
 
-def sensed(truth, camera=None, seed: int = 0, level=(0.0, 0.0)):
+def sensed(truth, camera=None, seed: int = 0, level=(0.0, 0.0), ext=None):
     """A trial's machine (live_machine), its hidden level error, its host and the camera on it:
-    (plant, machine, host, sensor, link()) — catching/trial.py's and returning/trial.py's start."""
+    (plant, machine, host, sensor, link()) — catching/trial.py's and returning/trial.py's start.
+    `ext` (balance/exttrack.py ExtOpt): external cameras too; `sensor` is then both on one runner (`Sensors`),
+    the host's mode told to take the views (`mode.use_ext(ext.only)`: the trial builders do it)."""
     from balance.sensor import Sensor  # noqa: PLC0415 (the camera: only the trials need it)
 
     p, sim, link = live_machine(truth, seed)
     sim.level(*level)
-    return p, sim, Host(p.rig), Sensor(p, camera, seed), link
+    host = Host(p.rig)  # (Host before Sensor, as the tuple always built them)
+    sensor = Sensor(p, camera, seed)
+    if ext is not None:
+        from balance.exttrack import Sensors  # noqa: PLC0415
+
+        sensor = Sensors(sensor, ext.build(p, sensor.cam, seed))
+    return p, sim, host, sensor, link
 
 
 def rig(ball: str | None = "golf", seed: int = 0) -> tuple[Plant, Host, Runner]:

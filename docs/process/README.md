@@ -319,3 +319,23 @@
 | 361 | ![](361-gesture-hold-pin.jpg) | 放開時按 Shift＝力留著（Wrench 3 N·m）：板上的彎箭頭不消失，箭頭處出現「✕ Wrench 3 N·m」，點 ✕ 結束；L 把擺動循環成 Sine，按住 L 加速成 Chirp（同樣有 ✕）。 |
 | 362 | ![](362-gesture-table-slide.jpg) | 拖曳機台底座＝桌面滑動（Slide 8 m/s²，上限）：機台亮藍、藍箭頭、地板水波紋隨力度擴散；單擊底座＝Jolt。 |
 | 363 | ![](363-gesture-weight-drop.jpg) | 從面板拖 ⚖ 圖示到板上放開（滾輪調質量）：圓柱砝碼立在放開處，右欄「≈ Weight 0.26 kg @ (2, −57)」。 |
+| 364 | ![](364-dock-hover-wind.jpg) | Disturb 面板＝圖示 dock（使用者選定的方向 A）：一欄七個帶 CSS 循環小動畫的圖示（錘、推、扭、風、搖、砝碼、擺動循環），下方複製／全停／手開關／更多四個小圖示；指到風圖示，3D 裡的球亮黃色。 |
+| 365 | ![](365-dock-hit-charge.jpg) | 按住板蓄力：錘圖示亮框，徽章「100%」，板上充能環轉紅（滿）。 |
+| 366 | ![](366-dock-push-wiggle-cue.jpg) | 拖曳並擺動：推圖示亮起、徽章「2.0Hz」，擺動循環圖示出現紅色提示框（可按 L）。 |
+| 367 | ![](367-dock-loop-chirp-pin.jpg) | L 循環成 Chirp：板上留著細箭頭與「✕ Chirp 15.4 N 2–3.79 Hz」，點 ✕ 結束。 |
+| 368 | ![](368-dock-twist.jpg) | 沿板緣繞圈：扭圖示亮起、徽章「3」（N·m），青色彎箭頭與緣帶。 |
+| 369 | ![](369-dock-table-shake.jpg) | 拖曳機台底座：搖圖示亮起、徽章「8」（m/s² 上限），藍色地板水波紋與箭頭。 |
+| 370 | ![](370-dock-ball-wind.jpg) | 拖曳球：風圖示亮起、徽章「0.037」（N），黃色箭頭；球的串流上限改為驗證過的風 0.05 N（原 0.5 N 會把球吹飛，球 46 g ≈ 10 m/s²）。 |
+| 371 | ![](371-dock-weight-drag.jpg) | 從 dock 拖砝碼圖示到板上，游標旁「⚖ 0.23 kg」，滾輪調質量，放開即立在該點。 |
+| 372 | ![](372-dock-more-open.jpg) | 「更多」展開：圖示排成多列，下面是手開關、全停、「≈ Weight 0.23 kg @ (15, −113)」配方名稱與複製指令（Advanced、回應列表、圖表也在這裡）。 |
+| 373 | ![](373-move-tool-drag-moves-pose.jpg) | 上方列新增 TOOL 開關（✥ Move pose 亮著）。Move 工具下拖板：Target 卡 x/y 變、半透明 ghost 跟著、「to target 32 mm」，實機板不動，也沒有任何力送出。 |
+| 374 | ![](374-disturb-tool-drag-pushes-pose-stays.jpg) | 切到 ✋ Disturb 後拖同一塊板：只送出「≈ Push 21.5 N」，Target 仍是 x 61.2 y −17.8 不變（同位置再拖一次：Push 31.8 N，Target 還是不變）；板面橘色是 Disturb 的懸停高亮。 |
+| 375 | ![](375-render-before-default.jpg) | 渲染改版前（agent 頁預設視角）：無色調映射、單色光、材質只依 CAD finish，整體偏平、金屬與塑膠質感相近。 |
+| 376 | ![](376-render-after-default.jpg) | 改版後同視角：ACES 色調映射（藍、黃保持飽和，AgX 會洗淡零件色）、暖主光＋冷補光＋背光、依材質類別的 PBR（軸承鋼、黃銅保持架、鋁桿、列印塑膠）、螢幕空間 AO（腿根、齒輪箱縫隙、底座落地更實）。 |
+| 377 | ![](377-render-before-close.jpg) | 改版前近景 `view(30,50,450,[0,0,120])`：壓克力板與腿零件灰階相近。 |
+| 378 | ![](378-render-after-close.jpg) | 改版後近景：螺絲、軸承、旋臂的金屬與塑膠分得開；板子透明度由 0.3 降到 0.2（原值在強光下把下方零件洗成粉藍）。 |
+| 379 | ![](379-render-before-top.jpg) | 改版前俯視 `view(0,89,900,[0,0,60])`。 |
+| 380 | ![](380-render-after-top.jpg) | 改版後俯視：陰影邊緣更柔（PCF radius 5、12 取樣），AO 讓底座與落地圓盤接地。 |
+| 381 | ![](381-render-after-control.jpg) | control 頁改版後預設視角（同一套 viewer；相機視窗走 direct 路徑不受 AO 影響）。 |
+| 382 | ![](382-render-ao-only.jpg) | 只看 AO（`twin.look.uniforms.composite.debug.value = 1`）：half-res depth-only Alchemy AO，4×4 Bayer 旋轉＋4×4 深度感知模糊，無條紋；曾因半解析度像素落在深度圖像素邊上造成橫條，改 `texelFetch` 修掉。 |
+| 383 | ![](383-render-colorize-ghost.jpg) | `twin.colorize('legs/leg_0/**', 0.12)` 仍可用：識別色把金屬度壓到 ≤0.3，色相不被環境反射吃掉。 |
