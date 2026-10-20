@@ -117,11 +117,13 @@ def main() -> None:
     g.add_argument("--selftest", action="store_true")
     ap.add_argument("--case", choices=list(CASES), default="mix", help="--selftest: which hidden drive")
     ap.add_argument("--perturb", nargs="*", default=[], metavar="kp=1.4", help="scale the refit drive (td=+0.001: seconds)")
+    ap.add_argument("--reuse", action="store_true", help="--selftest: keep the machine's dossier already in --out")
     ap.add_argument("--out", type=Path, default=Path("design/out/validate"))
     a = ap.parse_args()
     ik = _env()[1]
     with ProcessPoolExecutor(int(os.environ.get("SP2_WORKERS", 4)), mp_context=mp.get_context("spawn")) as pool:
-        real = Dossier(a.real) if a.real else record(hidden(a.case), a.out / "machine", pool, ik)
+        kept = a.reuse and (a.out / "machine" / "servo.npz").exists()
+        real = Dossier(a.real) if a.real else Dossier(a.out / "machine") if kept else record(hidden(a.case), a.out / "machine", pool, ik)
         est = analyse(real)
         print("estimates:", json.dumps({k: round(v, 6) for k, v in est.items()}))
         sim = record(refit_world(est, {k: float(v) for k, v in (x.split('=') for x in a.perturb)}), a.out / "sim", pool, ik, calibrated=False)
