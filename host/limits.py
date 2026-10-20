@@ -160,7 +160,7 @@ def ladder_job(job) -> dict:
             if along:
                 d["dir"] = [*_unit(DIRS[direction]), 0.0]
             try:
-                r = T.trial("balance", d, seed, ref, ball=_state["ball"])
+                r = T.trial("balance", d, seed, ref, ball_name=_state["ball"])
             except Exception as e:  # noqa: BLE001 — a refused rung ends the ladder
                 runs.append({field: v, "refused": str(e)})
                 return None

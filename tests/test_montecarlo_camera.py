@@ -1,5 +1,7 @@
 """balance/montecarlo.py --latency / --noise: a shifted camera range is a paired comparison (the draws are the same)."""
 
+import argparse
+
 import numpy as np
 import pytest
 
@@ -25,5 +27,5 @@ def test_a_shifted_range_keeps_the_disturbance_and_the_ball_and_rescales_the_cam
 def test_span_parses_lo_colon_hi_and_refuses_the_rest():
     assert span("10:40") == (10.0, 40.0)
     for bad in ("40:10", "-1:5", "7"):
-        with pytest.raises((ValueError, Exception)):
+        with pytest.raises((ValueError, argparse.ArgumentTypeError)):
             span(bad)
