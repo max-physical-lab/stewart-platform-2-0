@@ -40,7 +40,9 @@ def test_cancel_and_hold_release_keep_a_job_out_of_the_run(tmp_path):
         b.add(cmd, 2, 5, cmd)
     assert b.sh("cancel", "j1").returncode == 0 and b.sh("hold", "j2").returncode == 0
     assert _ids(b) == ["j3"] and "HELD" in b.sh("list").stdout
-    assert b.sh("cancel", "j1").returncode == 2  # already gone
+    r = b.sh("cancel", "j1")
+    assert r.returncode == 0 and "already cancelled" in r.stdout  # a second cancel (or one after the job's done) is a no-op
+    assert b.sh("cancel", "j99").returncode == 2  # an id the queue never had
     run = Run(b)
     run.step()
     run.finish("c")

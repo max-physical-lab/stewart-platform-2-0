@@ -83,6 +83,26 @@ def test_busy_is_a_fresh_lease_or_a_running_job_and_free_otherwise(tmp_path):
     assert h.job("release", "batch-1").returncode == 0 and h.job("busy", "x").returncode == 1
 
 
+def test_busy_sees_a_job_that_is_still_being_shipped_until_it_is_submitted_or_stale(tmp_path):
+    """Between the first ship call and the submit the job has no unit and no process: only its jobs/<id>.shipping marker shows it."""
+    h = Home(tmp_path)
+    m = h.home / "jobs" / "j9.shipping"
+    m.write_text("")
+    r = h.job("busy", "x")
+    assert r.returncode == 0 and r.stdout.strip() == "shipping j9"
+    old = time.time() - 7200  # a ship that died two hours ago
+    os.utime(m, (old, old))
+    assert h.job("busy", "x").returncode == 1
+
+
+def test_submit_removes_the_shipping_marker(tmp_path):
+    h = Home(tmp_path)
+    m = h.home / "jobs" / "j1.shipping"
+    m.write_text("")
+    assert h.job("submit", "j1", "1", "echo hi").stdout.strip() == "SUBMITTED" and not m.exists()  # the job itself holds the box from here
+    h.wait_exit()
+
+
 def test_busy_sees_a_process_working_in_a_job_dir(tmp_path):
     h = Home(tmp_path)
     p = subprocess.Popen(["sleep", "30"], cwd=h.home / "jobs" / "j1")

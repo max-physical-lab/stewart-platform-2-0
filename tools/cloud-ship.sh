@@ -87,7 +87,7 @@ _cloud_ship_stage() {
   # shims and lane.sh are replaced only when they differ (a job running beside this one keeps its files), by
   # rename: shims is a symlink to shims.d/<id>, swapped by one rename (mv -T), so PATH never sees it missing
   # (a box from before this still has a real dir: moved aside once)
-  reply=$(COPYFILE_DISABLE=1 tar --no-xattrs -C "$here" -cf - cloud-shims lane.sh plat.sh cloud-store.sh cloud-job.sh cloud-idle.sh cloud-s3.sh cloud-publish.sh cloud-state.sh cloud.env | ssh_ "$box" 9>&- "mkdir -p stage.$id && tar -C stage.$id -xf - \
+  reply=$(COPYFILE_DISABLE=1 tar --no-xattrs -C "$here" -cf - cloud-shims lane.sh plat.sh cloud-store.sh cloud-job.sh cloud-idle.sh cloud-s3.sh cloud-publish.sh cloud-state.sh cloud.env | ssh_ "$box" 9>&- "mkdir -p jobs stage.$id && : > jobs/$id.shipping && tar -C stage.$id -xf - \
     && { diff -rq stage.$id/cloud-shims shims >/dev/null 2>&1 && rm -rf stage.$id/cloud-shims || { mkdir -p shims.d && rm -rf shims.d/$id && mv stage.$id/cloud-shims shims.d/$id \
       && { [ ! -d shims ] || [ -L shims ] || mv shims shims.legacy.$id; } && ln -sfn shims.d/$id shims.new.$id && mv -T shims.new.$id shims \
       && { ls -dt shims.d/* | tail -n +4 | xargs rm -rf; true; }; }; } \

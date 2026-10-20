@@ -25,9 +25,10 @@ ssh_() {
   _ssh_raw "$@" || rc=$?
   [ $rc -eq 255 ] && [ $((SECONDS - t0)) -le $((${CLOUD_CT:-10} + 3)) ] && [ -z "${SP2_NO_DOOR_RETRY:-}" ] || return $rc
   [ "$(mtime_age "$CLOUD_STATE/door-ok")" -ge "${SP2_DOOR_CACHE_S:-15}" ] || return $rc
+  [ "$(mtime_age "$CLOUD_STATE/door-unknown")" -ge "${SP2_DOOR_UNKNOWN_S:-60}" ] || return $rc  # (could not tell a moment ago: not every ssh failure asks again)
   cloud_door_open || d=$?
   if [ $d -eq 0 ]; then : > "$CLOUD_STATE/door-ok"; return $rc; fi
-  [ $d -eq 1 ] || return $rc
+  if [ $d -ne 1 ]; then : > "$CLOUD_STATE/door-unknown"; return $rc; fi
   echo "${tool:-cloud}: ssh failed and this machine's IP is not in the SSH rule; reopening it and trying once more" >&2
   cloud_open_door 2>/dev/null || return $rc
   : > "$CLOUD_STATE/door-ok"
@@ -90,7 +91,8 @@ cloud_resume() {
   if [ $started = 0 ]; then
     echo "$tool: could not start $stopped_id ($(tail -1 "$tmp/launch.err")); launching a new box" >&2; return 1
   fi
-  ledger_open "$stopped_id" "" "$(cloud_type_of "$stopped_id")"
+  local it im; read -r it im <<< "$(cloud_inst_of "$stopped_id")" || :
+  ledger_open "$stopped_id" "" "${it:-}" "${im:-spot}"
   aws ec2 wait instance-running --instance-ids "$stopped_id" || return 1
   ip=$(aws ec2 describe-instances --instance-ids "$stopped_id" --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
   box=ubuntu@$ip  # a new public IP every start; ssh keeps no host keys here
@@ -120,21 +122,25 @@ cloud_adopt_resumed() {
 # $CLOUD_STATE/resume.lock; the others wait for it and find the box up. Returns 1 when AWS did not answer. Nothing running
 # and nothing stopped: $lane_id and $stopped_id stay empty (the caller may launch). A stopped box that would not start:
 # $lane_id empty, $stopped_id set (the caller does NOT launch).
-cloud_lane_or_resume() {
+cloud_resume_lock() {  # one starter (resume, resize, replace) at a time; cloud_cleanup frees it if the caller dies holding it
   local d=$CLOUD_STATE/resume.lock
-  cloud_find_lane || return 1
-  [ -z "$lane_id" ] || return 0
   until mkdir "$d" 2>/dev/null; do
     [ "$(mtime_age "$d")" -lt 600 ] || { rmdir "$d" 2>/dev/null || :; continue; }
     sleep "${SP2_CLOUD_LOCK_POLL:-2}"
   done
-  resume_lock=$d  # (cloud_cleanup frees it if this script dies holding it)
-  cloud_find_lane || { rmdir "$d"; resume_lock=; return 1; }
+  resume_lock=$d
+}
+cloud_resume_unlock() { [ -z "${resume_lock:-}" ] || rmdir "$resume_lock" 2>/dev/null || :; resume_lock=; }
+cloud_lane_or_resume() {
+  cloud_find_lane || return 1
+  [ -z "$lane_id" ] || return 0
+  cloud_resume_lock
+  cloud_find_lane || { cloud_resume_unlock; return 1; }
   if [ -z "$lane_id" ]; then
     stopped_id=
     if cloud_resume; then cloud_adopt_resumed; fi
   fi
-  rmdir "$d" 2>/dev/null; resume_lock=
+  cloud_resume_unlock
   return 0
 }
 
@@ -156,7 +162,8 @@ cloud_attach_profile() {
 # cloud_door_open: 0 when this caller's /32 is in the security group's port-22 rules, 1 when it is not, 2 when that could not be told.
 cloud_door_open() {
   local ip rules
-  ip=$(curl -fsS --max-time 5 https://checkip.amazonaws.com | tr -d '[:space:]') || return 2
+  ip=$(curl -fsS --max-time 5 https://checkip.amazonaws.com) || return 2  # (not through a pipe: a failing curl must not look like an empty IP)
+  ip=$(printf '%s' "$ip" | tr -d '[:space:]'); [ -n "$ip" ] || return 2
   rules=$(aws ec2 describe-security-groups --group-ids "$CLOUD_SG" \
     --query 'SecurityGroups[0].IpPermissions[?FromPort==`22`].IpRanges[].CidrIp' --output text) || return 2
   case " $(printf '%s' "$rules" | tr '\t\n' '  ') " in *" $ip/32 "*) return 0 ;; esac
@@ -251,7 +258,7 @@ cloud_start() {
       iid=$(cloud_launch od "$_t" "$3" "$tmp/user-data" "$6") || { iid=; return 1; }
     else cat "$tmp/launch.err" >&2; iid=; return 1; fi
   fi
-  ledger_open "$iid" "" "$_t"
+  ledger_open "$iid" "" "$_t" "$mode"  # (an on-demand box is booked at the on-demand rate)
   echo "$tool: $mode $_t $iid, hard cap $4 min, idle $5 min" >&2
   aws ec2 wait instance-running --instance-ids "$iid"
   ip=$(aws ec2 describe-instances --instance-ids "$iid" --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)

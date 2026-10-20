@@ -56,7 +56,7 @@ def test_the_log_streams_to_the_caller_as_the_job_writes_it(tmp_path):
 def test_a_job_that_never_started_runs_here(tmp_path, status):
     b = Box(tmp_path)
     (b.fake / "status").write_text(f"{status}\n")
-    env = {"FAKE_SUBMIT_FAIL": "1"} | ({"FAKE_STATUS_FAIL": "1"} if status == "UNREACHABLE" else {})
+    env = {"FAKE_SUBMIT_FAIL": "1", "SP2_SUBMIT_CHECK_N": "1", "SP2_SUBMIT_CHECK_S": "0"} | ({"FAKE_STATUS_FAIL": "1"} if status == "UNREACHABLE" else {})
     code, reason, _ = b.run("echo", **env)
     assert code == 0 and "could not start the job on the box" in reason and b.count("run") == 0
 

@@ -78,20 +78,39 @@ record_end() {  # record_end <index> <exit> <status>: done/failed/stalled leave 
   echo "cloud-batch: end $id $st exit=$rc wall=${wall}s"
 }
 
-box_gate() {  # 0: the box answers (checked at most every SP2_BATCH_CHECK_S s; a stopped one is started: cloud-up resumes it); 1: not now
-  local now; now=$(bnow)
-  [ $((now - last_ok)) -ge "${SP2_BATCH_CHECK_S:-20}" ] || return 0
-  [ "$now" -ge "$retry_at" ] || return 1
-  if bash "$UP" --check >/dev/null 2>&1 || bash "$UP" >> "$bdir/up.log" 2>&1; then
-    last_ok=$(bnow); [ $paused -eq 0 ] || echo "cloud-batch: the box answers again; scheduling resumes"; paused=0; return 0
+box_gate() {  # 0: the box answers (asked at most every SP2_BATCH_CHECK_S s); 1: not now. A box that does not answer is started by cloud-up IN THE
+  # BACKGROUND: the scheduler's ticks (status file, lease, give-up clock) go on while it boots, and only SP2_BATCH_UP_GRACE_S (3) s of each tick are spent waiting.
+  local now i rc=0; now=$(bnow)
+  if [ -z "$up_pid" ]; then
+    [ $((now - last_ok)) -ge "${SP2_BATCH_CHECK_S:-20}" ] || return 0
+    [ "$now" -ge "$retry_at" ] || return 1
+    if bash "$UP" --check >/dev/null 2>&1; then last_ok=$now; return 0; fi
+    bash "$UP" >> "$bdir/up.log" 2>&1 & up_pid=$!
+    [ -n "$gate_since" ] || gate_since=$now
+  fi
+  for ((i = 0; i < ${SP2_BATCH_UP_GRACE_S:-3} * 20; i++)); do kill -0 "$up_pid" 2>/dev/null || break; sleep 0.05; done
+  kill -0 "$up_pid" 2>/dev/null && return 1  # still starting: the next tick looks again
+  wait "$up_pid" || rc=$?
+  up_pid=
+  if [ $rc -eq 0 ]; then
+    last_ok=$(bnow); [ $paused -eq 0 ] || echo "cloud-batch: the box answers again; scheduling resumes"; paused=0 gate_since=; return 0
   fi
   [ $paused -ne 0 ] || echo "cloud-batch: the box does not answer (cloud-up failed, see $bdir/up.log); scheduling paused, retrying every ${SP2_BATCH_RETRY_S:-20}s"
   paused=1; retry_at=$(( $(bnow) + ${SP2_BATCH_RETRY_S:-20} )); return 1
 }
 
+gate_blocked() {  # prints why cloud-up cannot give this batch a box when it is the budget or the quota (waiting does not fix those), else returns 1
+  local t; t=$(tail -n 20 "$bdir/up.log" 2>/dev/null) || return 1
+  case $t in
+    *"has reached the"*"budget"*) echo "today's budget is spent (cloud-up: $(printf '%s\n' "$t" | grep 'has reached the' | tail -1))" ;;
+    *MaxSpotInstanceCountExceeded*|*VcpuLimitExceeded*|*InstanceLimitExceeded*) echo "the spot vCPU quota is full ($(printf '%s\n' "$t" | grep -E 'Exceeded' | tail -1))" ;;
+    *) return 1 ;;
+  esac
+}
+
 infra_failure() {  # infra_failure <index> <exit> <wall s>: 0 when the exit is the box's, not the job's (exit 69 = could not ship, 255 = ssh):
   # within SP2_BATCH_INFRA_S (60) of its start, or the box does not answer now; at most SP2_BATCH_RETRIES (2) times a job
-  case $2 in 69|255) ;; *) return 1 ;; esac
+  case $2 in 69|255) ;; *) return 1 ;; esac  # (75, "the job may or may not have started", is a failure to look at, never a blind rerun)
   [ "${J_try[$1]:-0}" -lt "${SP2_BATCH_RETRIES:-2}" ] || return 1
   [ "$3" -ge "${SP2_BATCH_INFRA_S:-60}" ] || return 0
   bash "$UP" --check >/dev/null 2>&1 && return 1 || return 0
@@ -157,7 +176,7 @@ write_status() {  # $bdir/status: the numbers `list --running` and other session
 }
 
 schedule() {  # runs until the queue is drained (and, with --follow M, has stayed so for M minutes)
-  local i pid rc now t0 wall gate sz low=0 idle=0 stall=${SP2_BATCH_STALL_S:-1200} ms=${SP2_BATCH_MIN_S:-60}
+  local i pid rc now t0 wall gate sz why low=0 idle=0 stall=${SP2_BATCH_STALL_S:-1200} ms=${SP2_BATCH_MIN_S:-60}
   while :; do
     now=$(bnow)
     for i in $running; do
@@ -182,6 +201,10 @@ schedule() {  # runs until the queue is drained (and, with --follow M, has staye
     hold_box
     pend=0 gate=1
     [ -z "${order// /}" ] || box_gate || gate=0  # no box (stopped, or ssh dead): nothing starts until it answers
+    if [ $gate -eq 0 ] && [ -n "$gate_since" ] && [ $((now - gate_since)) -ge $(( ${SP2_BATCH_GIVEUP_MIN:-20} * ms )) ] && why=$(gate_blocked); then
+      echo "cloud-batch: giving up: no box for $(( (now - gate_since) / ms )) min, $why; the queued jobs stay queued"
+      giveup=1; break
+    fi
     start_pending
     write_status
     if [ $((busy * 100)) -lt $((SLOTS * 60)) ]; then  # nudge: under 60 % of the slots for more than 3 minutes

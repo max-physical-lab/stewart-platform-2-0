@@ -87,6 +87,8 @@ busy)
     case $(readlink "$c" 2>/dev/null) in "$HOME"/jobs/*) echo "process in ~/jobs (pid ${c#/proc/})"; b=0; break ;; esac
   done
   find ~/lease -type f -mmin "-${SP2_LEASE_MIN:-10}" 2>/dev/null | sed 's|.*/|lease |' | grep . && b=0
+  # a job still being shipped (its first ship call leaves jobs/<id>.shipping, the submit removes it): no unit, no process yet
+  find ~/jobs -maxdepth 1 -name '*.shipping' -mmin "-${SP2_SHIP_MIN:-30}" 2>/dev/null | sed 's|.*/|shipping |; s|\.shipping$||' | grep . && b=0
   exit $b ;;
 gitfetch)  # the commit from GitHub, not from the caller's uplink; 1: not possible (the caller sends a bundle)
   sha=$1 url=$2
@@ -128,9 +130,11 @@ submit)
     sudo systemd-run -q --unit "sp2-job-$id" --collect --uid "$(id -u)" --gid "$(id -g)" --working-directory "$HOME" \
       -p "StandardOutput=append:$HOME/jobs/$id.log" -p "StandardError=append:$HOME/jobs/$id.log" --setenv "HOME=$HOME" \
       sh "$HOME/job.sh" drun "$id" "$p" || { rm -f "jobs/$id.started"; exit 1; }
+    rm -f "jobs/$id.shipping"  # (the unit holds the box from here)
   else  # no systemd (or no sudo): still detached from this ssh
     s=; ! command -v setsid >/dev/null 2>&1 || s=setsid
     $s nohup sh "$HOME/job.sh" drun "$id" "$p" >> "jobs/$id.log" 2>&1 < /dev/null &
+    rm -f "jobs/$id.shipping"
   fi
   echo SUBMITTED ;;
 drun)  # the detached body (the unit's command)
@@ -175,7 +179,7 @@ finish)
     case $c in "$HOME/jobs/$id"|"$HOME/jobs/$id"/*) kill -9 "${d#/proc/}" 2>/dev/null || : ;; esac
   done
   git -C sp2.git worktree remove --force "$HOME/jobs/$id" 2>/dev/null || rm -rf "jobs/$id"
-  rm -rf "jobs/$id.started" "jobs/$id.exit" "jobs/$id.cmd" "jobs/$id.paths" "jobs/$id.env" "jobs/$id.pid" "jobs/$id.out" "jobs/$id.status.json" "jobs/$id.ah"
+  rm -rf "jobs/$id.started" "jobs/$id.exit" "jobs/$id.cmd" "jobs/$id.paths" "jobs/$id.env" "jobs/$id.pid" "jobs/$id.out" "jobs/$id.status.json" "jobs/$id.ah" "jobs/$id.shipping"
   find jobs -maxdepth 1 -name '*.log' -mtime +2 -delete 2>/dev/null || :  # (the log of a job just finished stays: the caller may still read it)
   # a finished job whose caller never came back to finish it (it lost the link for good, or died): its results are in S3
   for e in jobs/*.exit; do

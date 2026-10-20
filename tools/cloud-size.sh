@@ -53,8 +53,8 @@ if [ -n "${BASH_SOURCE[0]:-}" ] && [ "${BASH_SOURCE[0]}" = "$0" ]; then
   case "${1:-}" in
     pick) shift; size_pick "$@" ;;
     quota) size_quota "${2:-spot}" ;;
-    rate) cloud_rate_of "${2:?usage: cloud-size.sh rate <type>}" ;;
-    table) grep -v '^#' "$CLOUD_PRICES" | while IFS=$'\t' read -r t v m r; do printf '%-14s %3d vCPU %4d GB  $%s/h\n' "$t" "$v" "$m" "$(cloud_rate_of "$t")"; done ;;
-    *) echo "usage: bash tools/cloud-size.sh pick <slot·min> <widest n> <longest est min> | quota [spot|od] | rate <type> | table" >&2; exit 2 ;;
+    rate) cloud_rate_of "${2:?usage: cloud-size.sh rate <type> [spot|od]}" "${3:-spot}" ;;
+    table) grep -v '^#' "$CLOUD_PRICES" | while IFS=$'\t' read -r t v m _; do printf '%-14s %3d vCPU %4d GB  spot $%s/h  on-demand $%s/h\n' "$t" "$v" "$m" "$(cloud_rate_of "$t")" "$(cloud_rate_of "$t" od)"; done ;;
+    *) echo "usage: bash tools/cloud-size.sh pick <slot·min> <widest n> <longest est min> | quota [spot|od] | rate <type> [spot|od] | table" >&2; exit 2 ;;
   esac
 fi

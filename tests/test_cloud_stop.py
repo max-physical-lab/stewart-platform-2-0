@@ -18,8 +18,11 @@ case "$*" in
   *service-quotas*) echo "${FAKE_QUOTA:-32.0}" ;;
   *modify-instance-attribute*) [ -z "${FAKE_MODIFY_FAIL:-}" ] || { echo "An error occurred (UnsupportedOperation): ${FAKE_MODIFY_FAIL}" >&2; exit 254; } ;;
   *terminate-instances*) : > "$FAKE_DIR/terminated" ;;
-  *"describe-instances --instance-ids"*"Instances[0].SpotInstanceRequestId"*) echo "${FAKE_SPOT_REQ:-sir-1}" ;;
-  *"describe-instances --instance-ids"*"Instances[0].InstanceType'"*|*"describe-instances --instance-ids"*"Instances[0].InstanceType "*) echo "${FAKE_TYPE:-c8g.8xlarge}" ;;
+  *"describe-instances --instance-ids"*"Instances[0].SpotInstanceRequestId"*) echo "${FAKE_SPOT_REQ-sir-1}" ;;
+  *cancel-spot-instance-requests*) [ -z "${FAKE_CANCEL_FAIL:-}" ] || exit 254 ;;
+  *"describe-spot-instance-requests --spot-instance-request-ids"*) echo "${FAKE_REQ_STATE:-cancelled}" ;;
+  *"describe-instances --instance-ids"*"Instances[0].[InstanceType,InstanceLifecycle]"*) printf '%s\t%s\n' "${FAKE_TYPE:-c8g.8xlarge}" "${FAKE_LIFECYCLE:-spot}" ;;
+  *describe-instance-types*) printf '%s\t%s\n' "${FAKE_VCPU:-}" "${FAKE_MIB:-}" ;;
   *"describe-instances --instance-ids"*PublicIpAddress*) echo "$FAKE_IP" ;;
   *"describe-instances --instance-ids"*) printf '%s\n' "$FAKE_ROW" ;;
   *"pending,running,stopping,stopped"*) printf '%s\n' "${FAKE_ACTIVE:-}" ;;
@@ -43,6 +46,8 @@ echo "$*" >> "$FAKE_DIR/ssh.log"
 [ -z "${FAKE_DOOR_GATE:-}" ] || [ -e "$FAKE_DIR/door-open" ] || exit 255
 [ -z "${FAKE_SSH_FAIL:-}" ] || exit 255
 cat >/dev/null
+# FAKE_BUSY_FLAKY: the first ask whether the box is busy gets no answer (255), the next ones the normal one
+case "$*" in *"-- busy"*) if [ -n "${FAKE_BUSY_FLAKY:-}" ] && [ ! -e "$FAKE_DIR/flaky" ]; then : > "$FAKE_DIR/flaky"; exit 255; fi ;; esac
 case "$*" in *"-- busy"*) [ -z "${FAKE_BUSY:-}" ] || { echo "$FAKE_BUSY"; exit 0; }; exit "${FAKE_BUSY_RC:-1}" ;; esac
 exit 0
 '''

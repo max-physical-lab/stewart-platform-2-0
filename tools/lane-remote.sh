@@ -214,7 +214,7 @@ if [ "${SP2_SHIP_LEGACY:-0}" = 1 ]; then  # the attached protocol: one ssh for t
   fi
 else  # detached: the box runs it and publishes to S3; this side follows over short ssh calls (tools/cloud-follow.sh)
   if ! bg cloud_submit "$p" "$cmd"; then  # unknown whether it started: the box knows
-    bg cloud_status > "$tmp/status"; s=$(cat "$tmp/status")
+    bg cloud_status_settled > "$tmp/status"; s=$(cat "$tmp/status")
     case $s in NOTSTARTED|UNREACHABLE) to_local "could not start the job on the box (job: $s)" 1 ;; esac  # RUNNING / EXIT: it did start, follow it
   fi
   bg cloud_follow || st=$?

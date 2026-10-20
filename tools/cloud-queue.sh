@@ -8,10 +8,16 @@
 # Priorities: gate 3 > urgent 2 > normal 1 > filler 0. A tsv queue left by the old tools is imported once (q_import_legacy).
 # Expects from the caller: $Q $D $J $TAB $top $here, bnow (cloud-batch-lib.sh).
 
-q_lock() {  # mkdir is atomic everywhere; a lock older than 60 s is a dead holder's
+q_lock() {  # mkdir is atomic everywhere. A lock older than 60 s is a dead holder's; taking it over is serialized by a second, short-lived
+  # lock (.take) inside which the age is looked at AGAIN: a waiter that saw the old lock must not remove the fresh one another waiter just made
   local i=0
   until mkdir "$Q.lock" 2>/dev/null; do
-    [ "$(mtime_age "$Q.lock")" -lt 60 ] || { rmdir "$Q.lock" 2>/dev/null || :; continue; }
+    if [ "$(mtime_age "$Q.lock")" -ge 60 ] && mkdir "$Q.lock.take" 2>/dev/null; then
+      [ "$(mtime_age "$Q.lock")" -lt 60 ] || rmdir "$Q.lock" 2>/dev/null || :
+      rmdir "$Q.lock.take" 2>/dev/null || :
+      continue
+    fi
+    [ "$(mtime_age "$Q.lock.take")" -lt 10 ] || rmdir "$Q.lock.take" 2>/dev/null || :  # (a takeover that died)
     i=$((i + 1)); [ $i -lt 200 ] || { echo "cloud-batch: queue lock stuck ($Q.lock)" >&2; exit 1; }
     sleep 0.05
   done
@@ -26,14 +32,47 @@ j_emit() {  # j_emit <op> <fields…>: one event, now (the caller holds the lock
   printf '%s\n' "$(bnow)${TAB}$*" >> "$J"
 }
 
-q_import_legacy() {  # rows a tsv queue still holds (the old tools; a hand-made file) become add/done events, once
+q_legacy_live() {  # 0: an old-format runner may still be reading the tsv files: its $Q.run names a live pid, or some batch's status was written within 120 s
+  local pid= bd f
+  { read -r pid bd < "$Q.run"; } 2>/dev/null || :
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then return 0; fi
+  for f in "${SP2_BATCH_OUT:-$top/design/out/cloud}"/batch-*/status; do
+    [ -f "$f" ] && [ "$(mtime_age "$f")" -lt 120 ] && return 0
+  done
+  return 1
+}
+
+q_import_legacy() {  # rows a tsv queue still holds (the old tools; a hand-made file) become add (+ done) events, once
+  # Not while an old runner may be live (it owns those files: it rewrites the done file and takes rows off the queue file). A journal id
+  # an imported row collides with gets a new id (q_replay merges by id). The events and an `import <checksum>` marker go in with ONE
+  # append, so a crash before the files are moved aside imports nothing twice.
   [ -s "$Q" ] || [ -s "$D" ] || return 0
+  q_legacy_live && return 0
   q_lock
-  [ ! -s "$Q" ] || awk -F'\t' -v OFS='\t' -v dir="$top" '/^#/ || !NF { next }
-    { print 0, "add", $1, $2, $3, $4, $5, ($6 == "" ? "-" : $6), $7, ($8 == "" ? dir : $8), 1, "-", "-" }' "$Q" >> "$J"
-  [ ! -s "$D" ] || awk -F'\t' -v OFS='\t' '/^#/ || !NF { next } { print 0, "done", $1, $9, $10, $11 }' "$D" >> "$J"
-  [ ! -e "$Q" ] || cat "$Q" >> "$Q.imported"; [ ! -e "$D" ] || cat "$D" >> "$D.imported"
-  rm -f "$Q" "$D"
+  if [ -s "$Q" ] || [ -s "$D" ]; then  # (looked at again under the lock)
+    local sum mx used tmp qf=/dev/null df=/dev/null
+    [ ! -s "$Q" ] || qf=$Q
+    [ ! -s "$D" ] || df=$D
+    sum=$(cat "$qf" "$df" | cksum | cut -d' ' -f1)
+    if ! awk -F'\t' -v s="$sum" '$2 == "import" && $3 == s { f = 1 } END { exit !f }' "$J" 2>/dev/null; then
+      used=$(mktemp "${TMPDIR:-/tmp}/sp2-used.XXXXXX")
+      awk -F'\t' '$2 == "add" { print $3 }' "$J" > "$used" 2>/dev/null || :
+      mx=$({ awk -F'\t' '$2 == "add" { print $3 }' "$J" 2>/dev/null || :; cut -f1 "$qf" "$df"; } \
+        | awk '{ sub(/^j/, ""); if ($0 ~ /^[0-9]+$/ && $0 + 0 > m) m = $0 + 0 } END { print m + 0 }')
+      tmp=$(mktemp "${TMPDIR:-/tmp}/sp2-import.XXXXXX")
+      awk -F'\t' -v OFS='\t' -v dir="$top" -v mx="$mx" -v used="$used" -v dfile="$df" '
+        BEGIN { while ((getline line < used) > 0) seen[line] = 1 }
+        /^#/ || !NF { next }
+        { id = $1; if (id in seen) id = "j" ++mx
+          seen[id] = 1
+          print 0, "add", id, $2, $3, $4, $5, ($6 == "" ? "-" : $6), $7, ($8 == "" ? dir : $8), 1, "-", "-"
+          if (FILENAME == dfile) print 0, "done", id, $9, $10, $11 }' "$qf" "$df" > "$tmp"
+      printf '0\timport\t%s\n' "$sum" >> "$tmp"
+      cat "$tmp" >> "$J"; rm -f "$tmp" "$used"
+    fi
+    [ ! -e "$Q" ] || cat "$Q" >> "$Q.imported"; [ ! -e "$D" ] || cat "$D" >> "$D.imported"
+    rm -f "$Q" "$D"
+  fi
   q_unlock
 }
 
@@ -43,7 +82,7 @@ q_replay() {  # q_replay pending|all|done: the journal as the state it adds up t
   [ -f "$J" ] || return 0
   awk -F'\t' -v OFS='\t' -v mode="$1" '
     $2 == "add" { id = $3; if (!(id in seq)) { seq[id] = ++n; order[n] = id } for (i = 4; i <= 13; i++) f[id, i] = $i; at[id] = $1 }
-    $2 == "cancel" { gone[$3] = "cancel" }
+    $2 == "cancel" { if (gone[$3] == "") gone[$3] = "cancel" }
     $2 == "done" { gone[$3] = "done"; rc[$3] = $4; wall[$3] = $5; st[$3] = $6 }
     $2 == "hold" { held[$3] = 1 } $2 == "release" { held[$3] = 0 } $2 == "prio" { pr[$3] = $4 }
     END { for (k = 1; k <= n; k++) { id = order[k]
@@ -58,7 +97,13 @@ jobs_lpt() {  # the runnable jobs, "id owner sha n est paths cmd dir prio mem ah
 
 q_next_id() { echo "j$(( $(awk -F'\t' '$2 == "add" || $2 == "done" { i = $3; sub(/^j/, "", i); if (i ~ /^[0-9]+$/ && i + 0 > m) m = i + 0 } END { print m + 0 }' "$J" 2>/dev/null) + 1 ))"; }
 
-q_exists() { q_replay all | cut -f2 | grep -qx "$1"; }  # queued (held included)
+q_state() {  # q_state <id>: pending | held | done | cancelled; nothing for an id the queue never had
+  [ -f "$J" ] || return 0
+  awk -F'\t' -v id="$1" '$3 == id && $2 != "import" {
+      if ($2 == "add") seen = 1; else if ($2 == "done") st = "done"; else if ($2 == "cancel") { if (st == "") st = "cancelled" }
+      else if ($2 == "hold") held = 1; else if ($2 == "release") held = 0 }
+    END { if (seen) print (st != "" ? st : (held ? "held" : "pending")) }' "$J"
+}
 
 cmd_add() {
   local dir=$top prio=normal mem=- pn sha ah id
@@ -85,33 +130,39 @@ cmd_add() {
   echo "queued $id ($owner, ${sha:0:9}, n=$n, ~${est} min, $(prio_name "$pn"), products ${ah}, $dir)"
 }
 
-q_event() {  # q_event cancel|hold|release <id…>
-  local op=$1 id; shift
+q_event() {  # q_event cancel|hold|release <id…>: the state is looked at inside the lock (a done that lands first wins; a cancel after it is a no-op)
+  local op=$1 id st; shift
   [ $# -gt 0 ] || { echo "usage: cloud-batch.sh $op <id…>" >&2; exit 2; }
   q_import_legacy
   for id in "$@"; do
-    q_exists "$id" || { echo "$op: $id is not in the queue (done, cancelled or unknown)" >&2; exit 2; }
-    q_lock; j_emit "$op" "$id"; q_unlock
-    echo "$op $id"
+    q_lock; st=$(q_state "$id")
+    case $st in
+      pending|held) j_emit "$op" "$id"; q_unlock; echo "$op $id" ;;
+      done|cancelled) q_unlock; echo "$op $id: already $st, nothing to do" ;;
+      *) q_unlock; echo "$op: $id was never in this queue" >&2; exit 2 ;;
+    esac
   done
 }
 
 cmd_prio() {
-  local pn
+  local pn st
   [ $# -eq 2 ] || { echo "usage: cloud-batch.sh prio <id> gate|urgent|normal|filler" >&2; exit 2; }
   pn=$(prio_num "$2") || { echo "prio: gate, urgent, normal or filler" >&2; exit 2; }
   q_import_legacy
-  q_exists "$1" || { echo "prio: $1 is not in the queue" >&2; exit 2; }
-  q_lock; j_emit prio "$1" "$pn"; q_unlock
-  echo "prio $1 $(prio_name "$pn")"
+  q_lock; st=$(q_state "$1")
+  case $st in
+    pending|held) j_emit prio "$1" "$pn"; q_unlock; echo "prio $1 $(prio_name "$pn")" ;;
+    done|cancelled) q_unlock; echo "prio $1: already $st, nothing to do" ;;
+    *) q_unlock; echo "prio: $1 was never in this queue" >&2; exit 2 ;;
+  esac
 }
 
 cmd_edit() {  # cancel + add with a new id: the old row stays in the journal, the new spec is what runs
-  local old=${1:-} row n est paths cmd prio mem owner sha dir ah newref=
+  local old=${1:-} row n est paths cmd prio mem owner sha dir ah newref= pn id st
   shift || :
   [ -n "$old" ] || { echo "usage: cloud-batch.sh edit <id> [--n N] [--est M] [--cmd C] [--paths P] [--prio X] [--mem GB] [--ref R]" >&2; exit 2; }
   q_import_legacy
-  row=$(q_replay all | awk -F'\t' -v id="$old" '$2 == id') ; [ -n "$row" ] || { echo "edit: $old is not in the queue" >&2; exit 2; }
+  row=$(q_replay all | awk -F'\t' -v id="$old" '$2 == id') ; [ -n "$row" ] || { echo "edit: $old is not a job that can still change (done, cancelled or unknown)" >&2; exit 2; }
   IFS=$TAB read -r _ _ owner sha n est paths cmd dir prio mem ah _ <<< "$row"
   prio=$(prio_name "$prio")
   while [ $# -gt 0 ]; do case $1 in
@@ -120,11 +171,13 @@ cmd_edit() {  # cancel + add with a new id: the old row stays in the journal, th
     *) echo "edit: unknown option $1" >&2; exit 2 ;;
   esac; done
   [ -z "$newref" ] || { read -r sha ah < <(spec_make "$dir" "$newref") || exit 2; }
-  local pn; pn=$(prio_num "$prio") || { echo "edit: bad priority" >&2; exit 2; }
+  pn=$(prio_num "$prio") || { echo "edit: bad priority" >&2; exit 2; }
   case "$n$est" in ''|*[!0-9]*) echo "edit: n and est are whole numbers" >&2; exit 2 ;; esac
   q_lock
+  st=$(q_state "$old")
+  case $st in pending|held) ;; *) q_unlock; echo "edit: $old is $st now; nothing changed" >&2; exit 2 ;; esac  # (it ended while the spec was made)
   j_emit cancel "$old"
-  local id; id=$(q_next_id)
+  id=$(q_next_id)
   j_emit add "$id" "$owner" "$sha" "$n" "$est" "$paths" "$cmd" "$dir" "$pn" "$mem" "$ah"
   q_unlock
   echo "edit $old -> $id"

@@ -22,7 +22,8 @@
 # their est is shorter than the time until the running jobs (at their est) free the head's slots (backfill).
 # The queue is re-read on every tick: jobs `add`ed while the run goes are scheduled like the first ones. --follow M: once drained,
 # wait up to M minutes for new jobs before the summary/--down (default 0 = end when drained; on an empty queue, wait that long for
-# the first job before booting). Busy/slots are in <batch dir>/status; `list --running` shows them with
+# the first job before booting). A box that cannot be had for SP2_BATCH_GIVEUP_MIN (20) minutes because today's budget is spent or the spot
+# quota is full ends the run (exit 75; the jobs stay queued). Busy/slots are in <batch dir>/status; `list --running` shows them with
 # the running jobs; busy < 60 % of S for 3 min prints a "box underused" line to the log.
 # A job with no new log output for 20 min (SP2_BATCH_STALL_S)
 # is killed and marked stalled. Ctrl-C / kill: children are killed, the summary is written and the
@@ -50,7 +51,7 @@ TAB=$(printf '\t')
 . "$here/cloud-queue.sh"
 mkdir -p "$(dirname "$Q")"
 declare -a J_id J_owner J_ref J_n J_est J_paths J_cmd J_dir J_st J_try J_blk J_osz J_oat J_prio J_mem J_ah J_add
-N=0 running= order= busy=0 pend=0 interrupted=0 downed=0 keep=0 follow=0 SLOTS= stamp= bdir= summary= t_start=0 nvcpu=32 last_ok=0 box_gb=0 box_rate= retry_at=0 paused=0 lease_pid= last_lease=0 lease_name= tick_n=0
+N=0 running= order= busy=0 pend=0 interrupted=0 downed=0 keep=0 follow=0 SLOTS= stamp= bdir= summary= t_start=0 nvcpu=32 last_ok=0 up_pid= gate_since= giveup=0 box_gb=0 box_rate= retry_at=0 paused=0 lease_pid= last_lease=0 lease_name= tick_n=0
 
 vcpus() { cat "$CLOUD_STATE/vcpu" 2>/dev/null || echo 32; }
 
@@ -67,7 +68,7 @@ cmd_running() {  # the live run: busy/slots from its status file, then every run
     id=$(basename "$f" .t0)
     if [ -e "$bd/$id.exit" ]; then continue; fi
     e=$((now - $(cat "$f")))
-    { grep -m1 "^$id$TAB" "$Q" || echo "$id"; } | awk -F'\t' -v e="$e" '
+    { q_replay all | awk -F'\t' -v id="$id" '$2 == id' | cut -f2- | grep . || echo "$id"; } | awk -F'\t' -v e="$e" '
       { printf "%-6s %-10s n=%-3d est=%-4d elapsed %dm%02ds  %s\n", $1, $2, $4, $5, e / 60, e % 60, $7 }'
   done
 }
@@ -92,6 +93,7 @@ finish() {
   trap - EXIT INT TERM
   set +e
   rm -f "$Q.run"
+  kill_tree "$up_pid"  # (a cloud-up still starting a box)
   for i in $running; do kill_tree "$(cat "$bdir/${J_id[i]}.pid" 2>/dev/null)"; done
   for i in $running; do record_end "$i" 130 killed; done
   fetch_sar "$bdir/sar.txt" 2>/dev/null
@@ -141,6 +143,7 @@ cmd_run() {
   SLOTS=${SLOTS:-$(box_slots "$nvcpu" "$box_gb")}
   echo "cloud-batch: box $(cat "$CLOUD_STATE/type" 2>/dev/null || echo '?'): $nvcpu vCPU, ${box_gb} GB, $SLOTS slots, \$$box_rate/h"
   schedule
+  [ $giveup -eq 0 ] || exit 75  # (finish still runs: running jobs are killed and stay queued, the summary and KPI are written)
 }
 
 case "${1:-}" in

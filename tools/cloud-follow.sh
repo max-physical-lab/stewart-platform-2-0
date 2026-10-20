@@ -68,13 +68,31 @@ cloud_follow() {
   done
 }
 
-# cloud_job <p> <cmd> [result path …]: submit and follow (tools/cloud-run.sh); the exit status
+# cloud_status_settled: cloud_status, but an UNREACHABLE is asked again (SP2_SUBMIT_CHECK_N times, SP2_SUBMIT_CHECK_S s apart), and the job's
+# own S3 log counts as proof that it started: a submit whose reply was lost may well have started the job.
+cloud_status_settled() {
+  local s i=0
+  while :; do
+    s=$(cloud_status)
+    [ "$s" = UNREACHABLE ] || { echo "$s"; return; }
+    if s3_aws s3 cp --only-show-errors "$S3/jobs/$jobid/log" - >/dev/null 2>&1; then echo RUNNING; return; fi
+    i=$((i + 1)); [ $i -lt "${SP2_SUBMIT_CHECK_N:-12}" ] || { echo UNREACHABLE; return; }
+    sleep "${SP2_SUBMIT_CHECK_S:-10}"
+  done
+}
+
+# cloud_job <p> <cmd> [result path …]: submit and follow (tools/cloud-run.sh); the exit status. 255: the box has no such job (safe to run
+# again). 75: it could not be told whether the job started (the box did not answer for the whole check): NOT 255, because the batch
+# requeues a 255 and a job that did start would then run twice.
 cloud_job() {
   local s
   if [ "${SP2_SHIP_LEGACY:-0}" = 1 ]; then cloud_job_attached "$1" "$2"; return; fi
   if ! cloud_submit "$@"; then
-    s=$(cloud_status)
-    case $s in NOTSTARTED|UNREACHABLE) echo "$tool: could not start the job on the box ($s)" >&2; return 255 ;; esac
+    s=$(cloud_status_settled)
+    case $s in
+      NOTSTARTED) echo "$tool: could not start the job on the box ($s)" >&2; return 255 ;;
+      UNREACHABLE) echo "$tool: the submit got no answer and the box does not say whether the job started; not running it again blind (its S3 log: $S3/jobs/$jobid/log)" >&2; return 75 ;;
+    esac
   fi
   cloud_follow
 }

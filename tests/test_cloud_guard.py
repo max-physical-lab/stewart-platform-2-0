@@ -36,10 +36,20 @@ def test_down_goes_ahead_when_the_box_says_it_is_free(tmp_path):
     assert e.run("cloud-up.sh", "--down").returncode == 0 and e.called("stop-instances")
 
 
-def test_a_box_that_cannot_be_asked_is_stoppable_by_the_local_check_alone(tmp_path):
-    e = Env(tmp_path, FAKE_LANE_ROW=LANE, FAKE_BUSY_RC="255")
+def test_a_box_that_cannot_be_asked_is_not_a_free_box_so_it_is_refused_unless_forced(tmp_path):
+    e = Env(tmp_path, FAKE_LANE_ROW=LANE, FAKE_BUSY_RC="255", SP2_GUARD_RETRY_S="0")
     r = e.run("cloud-up.sh", "--down")
-    assert r.returncode == 0 and "could not ask the box" in r.stderr and e.called("stop-instances"), r.stderr
+    assert r.returncode == 3 and "did not answer whether it is busy" in r.stderr and not _stopped(e), r.stderr
+    assert len([c for c in e.ssh_calls() if "-- busy" in c]) == 2  # asked twice
+    assert Env(tmp_path / "f" if (tmp_path / "f").mkdir() is None else tmp_path, FAKE_LANE_ROW=LANE, FAKE_BUSY_RC="255").run("cloud-up.sh", "--down", "--force").returncode == 0
+
+
+def test_one_dropped_answer_is_retried_not_taken_for_free(tmp_path):
+    e = Env(tmp_path, FAKE_LANE_ROW=LANE, FAKE_BUSY_FLAKY="1", FAKE_BUSY="job unit sp2-job-x.service", SP2_GUARD_RETRY_S="0")
+    r = e.run("cloud-up.sh", "--down")
+    assert r.returncode == 3 and "job unit sp2-job-x" in r.stderr and not _stopped(e), r.stderr  # the second ask said busy
+    e2 = Env(tmp_path / "g" if (tmp_path / "g").mkdir() is None else tmp_path, FAKE_LANE_ROW=LANE, FAKE_BUSY_FLAKY="1", SP2_GUARD_RETRY_S="0")
+    assert e2.run("cloud-up.sh", "--down").returncode == 0 and e2.called("stop-instances")  # the second ask said free
 
 
 def test_down_refuses_while_a_batch_run_here_is_alive(tmp_path):
@@ -76,6 +86,34 @@ def test_a_batch_runs_own_end_drops_its_lease_and_is_not_refused_by_itself(tmp_p
     r = e.run("cloud-up.sh", "--down", "--batch-finish", "batch-x")
     assert r.returncode == 0 and e.called("stop-instances"), r.stderr
     assert any("-- release batch-x" in c for c in e.ssh_calls())
+
+
+def _status(root, name, text, age=5):
+    d = root / "design" / "out" / "cloud" / name
+    d.mkdir(parents=True)
+    (d / "status").write_text(text + "\n")
+    t = time.time() - age
+    os.utime(d / "status", (t, t))
+
+
+def test_a_batch_runs_own_end_does_not_count_its_own_status_but_counts_every_other(tmp_path):
+    """--batch-finish used to skip the local check altogether: it could stop the box under an old runner (no lease) or another batch."""
+    co = tmp_path / "co"
+    _status(co, "batch-x", "busy=0 slots=40 running=0 queued=3 t=1")  # its own, interrupted with jobs still queued: not a reason
+    e = Env(tmp_path, FAKE_LANE_ROW=LANE, SP2_GUARD_ROOTS=str(co))
+    r = e.run("cloud-up.sh", "--down", "--batch-finish", "batch-x")
+    assert r.returncode == 0 and e.called("stop-instances"), r.stderr
+    _status(co, "batch-y", "busy=8 slots=40 running=1 queued=0 t=1")  # another batch (an old runner has no lease on the box)
+    e2 = Env(tmp_path / "two" if (tmp_path / "two").mkdir() is None else tmp_path, FAKE_LANE_ROW=LANE, SP2_GUARD_ROOTS=str(co))
+    r = e2.run("cloud-up.sh", "--down", "--batch-finish", "batch-x")
+    assert r.returncode == 3 and "batch-y" in r.stderr and not _stopped(e2), r.stderr
+
+
+def test_a_batch_runs_own_end_is_refused_by_another_live_runner_file(tmp_path):
+    (tmp_path / "q.tsv.run").write_text(f"{os.getpid()} {tmp_path}/batch-other\n")
+    e = Env(tmp_path, FAKE_LANE_ROW=LANE, SP2_BATCH_QUEUE=str(tmp_path / "q.tsv"))
+    r = e.run("cloud-up.sh", "--down", "--batch-finish", "batch-x")
+    assert r.returncode == 3 and "cloud-batch run is alive" in r.stderr and not _stopped(e), r.stderr
 
 
 def test_a_batch_runs_own_end_still_refuses_while_another_job_or_batch_is_on_the_box(tmp_path):

@@ -88,6 +88,21 @@ def test_a_box_that_cannot_change_type_is_replaced_and_its_spot_request_cancelle
 
 
 @pytest.mark.parametrize(
+    ("what", "env"),
+    [("a cancel that failed", {"FAKE_CANCEL_FAIL": "1", "FAKE_REQ_STATE": "active"}), ("a request still open", {"FAKE_REQ_STATE": "open"}),
+     ("a spot box with no request to find", {"FAKE_SPOT_REQ": ""})],
+)
+def test_the_old_box_is_not_terminated_unless_its_spot_request_is_seen_cancelled(tmp_path, what, env):
+    """A persistent request relaunches a terminated instance: an untracked box on the bill. Anything but `cancelled` keeps the stopped box."""
+    e = Env(tmp_path, FAKE_STOPPED="2026-10-20T01:00:00.000Z\ti-old\tstopped", FAKE_TYPE="c8g.8xlarge", FAKE_QUOTA="128.0",
+            FAKE_MODIFY_FAIL="spot instances cannot change type", **env)
+    r = e.run("cloud-up.sh", "-t", "c8g.16xlarge")
+    assert r.returncode == 0, r.stderr
+    assert not e.called("terminate-instances") and not e.called("run-instances"), (what, e.calls())
+    assert e.called("start-instances"), (what, e.calls())  # it comes up as the size it is
+
+
+@pytest.mark.parametrize(
     ("kind", "env", "args"),
     [
         ("smaller", {"FAKE_TYPE": "c8g.16xlarge"}, ("-t", "c8g.8xlarge")),  # never shrink a stopped box
@@ -100,6 +115,27 @@ def test_a_stopped_box_is_kept_as_it_is(tmp_path, kind, env, args):
     r = e.run("cloud-up.sh", *args)
     assert r.returncode == 0, r.stderr
     assert e.called("start-instances") and not e.called("modify-instance-attribute") and not e.called("terminate-instances") and not e.called("run-instances"), (kind, e.calls())
+
+
+def test_a_resize_checks_the_budget_first_so_it_never_destroys_a_box_it_cannot_replace(tmp_path):
+    e = Env(tmp_path, FAKE_STOPPED="2026-10-20T01:00:00.000Z\ti-old\tstopped", FAKE_TYPE="c8g.8xlarge", FAKE_QUOTA="128.0",
+            FAKE_MODIFY_FAIL="no", CLOUD_DAY_BUDGET="0")
+    r = e.run("cloud-up.sh", "-t", "c8g.16xlarge")
+    assert r.returncode == 1 and "budget" in r.stderr, r.stderr
+    assert not e.called("modify-instance-attribute") and not e.called("terminate-instances") and not e.called("cancel-spot-instance-requests")
+
+
+def test_a_second_starter_waits_for_the_resume_lock_then_finds_the_box_up(tmp_path):
+    e = Env(tmp_path, FAKE_STOPPED="2026-10-20T01:00:00.000Z\ti-old\tstopped", SP2_CLOUD_LOCK_POLL="0.1")
+    e.state.mkdir()
+    (e.state / "resume.lock").mkdir()  # another caller is resizing or resuming right now
+    p = subprocess.Popen(["bash", str(TOOLS / "cloud-up.sh"), "-t", "c8g.8xlarge"], env=e.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    time.sleep(0.7)
+    assert p.poll() is None and not e.called("start-instances")  # waiting, touching nothing
+    (e.state / "resume.lock").rmdir()
+    out, err = p.communicate(timeout=30)
+    assert p.returncode == 0 and e.called("start-instances"), (out, err)
+    assert not (e.state / "resume.lock").exists()  # released when it ended
 
 
 def test_a_launched_box_is_in_the_ledger_with_its_rate_and_the_shape_is_recorded(tmp_path):
@@ -132,3 +168,25 @@ def test_batch_without_a_pick_boots_the_default_box(tmp_path):
     r.finish("a")
     out = r.drain()
     assert "no size picked" in out and b.ups() == ["up", "up --down"]
+
+
+def test_an_on_demand_box_is_booked_at_the_on_demand_rate(tmp_path):
+    e = Env(tmp_path)
+    r = e.run("cloud-up.sh", "--on-demand")  # CLOUD_OD_TYPE = c8g.4xlarge: 16 vCPU
+    assert r.returncode == 0, r.stderr
+    assert (e.state / "ledger").read_text().split()[-1] == "0.8450"  # 16 x 0.052 + 0.013, not the spot 0.343 or the flat 0.673
+    assert _size(_sub(tmp_path, "b"), "rate", "c8g.8xlarge", "od")[0].stdout.strip() == "1.6770"
+
+
+def test_a_type_the_table_lacks_is_priced_by_its_vcpus_and_never_cheaper_than_that(tmp_path):
+    def rate(sub, **env):
+        e = Env(_sub(tmp_path, sub), **env)
+        script = f". {TOOLS}/cloud-state.sh; cloud_rate_of c7g.16xlarge; cloud_rate_of c7g.16xlarge od; cloud_rate_of"
+        return subprocess.run(["bash", "-c", script], env=e.env, capture_output=True, text=True).stdout.split()
+
+    assert rate("known", FAKE_VCPU="64", FAKE_MIB="131072") == ["1.3330", "3.3410", "1.9930"]  # 64 vCPU from AWS; no type at all: the biggest listed size
+    assert rate("unknown")[:2] == ["1.9930", "5.0050"]  # AWS would not say its vCPUs: the biggest listed size, not $0.673
+    e = Env(_sub(tmp_path, "shape"), FAKE_VCPU="48", FAKE_MIB="98304")
+    script = f". {TOOLS}/cloud-state.sh; cloud_record_shape c7g.12xlarge; cat $CLOUD_STATE/vcpu $CLOUD_STATE/mem $CLOUD_STATE/type"
+    out = subprocess.run(["bash", "-c", script.replace("$CLOUD_STATE", str(e.state))], env=e.env, capture_output=True, text=True).stdout.split()
+    assert out == ["48", "96", "c7g.12xlarge"]  # an unlisted type still records its shape (batch slots follow it)

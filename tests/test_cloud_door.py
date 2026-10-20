@@ -37,6 +37,15 @@ def test_the_rule_is_checked_once_in_a_row_not_on_every_failing_call(tmp_path):
     assert r.stdout.count("rc=255") == 3 and _count(e, "describe-security-groups") == 1, e.calls()  # (cached for 15 s)
 
 
+def test_a_door_that_could_not_be_checked_is_not_checked_again_for_a_minute(tmp_path):
+    """No answer from checkip/aws (rc 2) was asked again on every failing ssh, 15 s of timeouts apiece."""
+    e = Env(tmp_path, FAKE_SSH_FAIL="1")
+    (tmp_path / "bin" / "curl").write_text(f'#!/bin/sh\necho x >> {tmp_path}/curl.log\nexit 6\n')
+    r = _ssh(e, 4)
+    assert r.stdout.count("rc=255") == 4 and len((tmp_path / "curl.log").read_text().split()) == 1, r.stderr
+    assert _count(e, "describe-security-groups") == 0 and _count(e, "authorize") == 0
+
+
 def test_a_working_ssh_never_touches_the_security_group(tmp_path):
     e = Env(tmp_path)
     r = _ssh(e)

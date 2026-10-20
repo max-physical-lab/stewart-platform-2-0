@@ -50,7 +50,9 @@ case "${1:-}" in
         c8g.4xlarge) echo 16 > "$SP2_CLOUD_STATE/vcpu"; echo 32 > "$SP2_CLOUD_STATE/mem"; echo "$2" > "$SP2_CLOUD_STATE/type" ;;
       esac ;;
   --check) [ ! -e "$STUB_STATE/down" ] ;;
-  "") [ ! -e "$STUB_STATE/stay" ] && rm -f "$STUB_STATE/down" ;;  # a plain `up` starts a stopped box (fails while it "stays" gone)
+  "") [ -e "$STUB_STATE/budget" ] && { echo "cloud-up: refused: today's estimated spend \$10.00 has reached the \$10 budget (CLOUD_DAY_BUDGET)" >&2; exit 1; }
+      [ -e "$STUB_STATE/quota" ] && { echo "An error occurred (MaxSpotInstanceCountExceeded) when calling RunInstances" >&2; exit 1; }
+      [ ! -e "$STUB_STATE/stay" ] && rm -f "$STUB_STATE/down" ;;  # a plain `up` starts a stopped box (fails while it "stays" gone)
 esac
 """
 
@@ -79,6 +81,7 @@ class Batch:
             **os.environ, "SP2_BATCH_QUEUE": str(self.queue), "SP2_BATCH_RUN": str(tmp / "run.sh"), "SP2_BATCH_UP": str(tmp / "up.sh"), "SP2_BATCH_SIZE": str(tmp / "size.sh"),
             "SP2_BATCH_SAR": 'echo "sar stub" > "$1"', "SP2_CLOUD_STATE": str(tmp / "state"), "STUB_EVENTS": str(self.events),
             "STUB_STATE": str(self.state), "SP2_BATCH_OUT": str(tmp / "out"), "SP2_BATCH_SNAPSHOT": "0",
+            "SP2_BATCH_UP_GRACE_S": "60",  # (tests wait for the stub cloud-up to finish within a tick: ticks are the test's, not a timer's)
         }
 
     def sh(self, *args, **kw):

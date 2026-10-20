@@ -75,17 +75,23 @@ main() {
     fi
     exit 0
   fi
+  cloud_resume_lock  # one starter at a time (resume, resize, replace): a second `up` finds the box up when it gets the lock
+  cloud_find_lane || { echo "$tool: AWS did not answer (describe-instances failed 3 times)" >&2; exit 1; }
   if [ -n "$lane_id" ]; then cloud_attach_profile "$lane_id" || echo "$tool: could not attach $CLOUD_PROFILE to $lane_id (build products will go over ssh)" >&2
     cloud_state_set "$lane_id" "$lane_ip" "$(iso_epoch "$lane_t")"; echo "$tool: lane already up: $lane_id $lane_ip"; exit 0; fi
   [ -f "$CLOUD_KEY_FILE" ] || { echo "$tool: no key $CLOUD_KEY_FILE" >&2; exit 1; }
   cloud_open_door
-  [ -z "$asked" ] || [ $od -eq 1 ] || cloud_fit_stopped "$type" || { echo "$tool: AWS did not answer while sizing the stopped box" >&2; exit 1; }  # -t: the box follows the queue
+  if [ -n "$asked" ] && [ $od -eq 0 ]; then  # -t: the box follows the queue. A replace destroys the stopped box, so the new one must be startable first
+    cloud_budget_ok || exit 1
+    cloud_fit_stopped "$type" || { echo "$tool: AWS did not answer while sizing the stopped box" >&2; exit 1; }
+  fi
   if cloud_resume; then
     cloud_state_set "$iid" "${box#*@}"
     echo "$tool: lane up: $iid $box"
     iid=  # it stays
     exit 0
   fi
+  cloud_resume_unlock  # (a new box is launched without the lock: its boot takes minutes)
   cloud_start $mode "$type" lane "$max" "$idle" lane $fb || exit 1  # a failure terminates it (the trap)
   cloud_state_set "$iid" "${box#*@}"  # tools/lane.sh finds the box here
   echo "$tool: lane up: $iid $box"
