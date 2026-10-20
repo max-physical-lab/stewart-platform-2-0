@@ -65,7 +65,7 @@ def check(ball: str = "golf", belief: str = "lagged", duration: float = 1.5, see
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("-o", "--out", type=Path, default=ROOT / "design" / "out" / "balance")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)

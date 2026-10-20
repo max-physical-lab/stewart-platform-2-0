@@ -814,26 +814,6 @@
                 }
             }
         ],
-        "./balance/loop.py": [
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 8,
-                    "endColumn": 21,
-                    "lineCount": 1
-                }
-            }
-        ],
-        "./balance/montecarlo.py": [
-            {
-                "code": "reportOptionalMemberAccess",
-                "range": {
-                    "startColumn": 53,
-                    "endColumn": 63,
-                    "lineCount": 1
-                }
-            }
-        ],
         "./balance/plant.py": [
             {
                 "code": "reportOptionalMemberAccess",
@@ -850,42 +830,6 @@
                 "range": {
                     "startColumn": 40,
                     "endColumn": 46,
-                    "lineCount": 1
-                }
-            }
-        ],
-        "./balance/scenarios.py": [
-            {
-                "code": "reportOptionalMemberAccess",
-                "range": {
-                    "startColumn": 23,
-                    "endColumn": 27,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportOptionalMemberAccess",
-                "range": {
-                    "startColumn": 42,
-                    "endColumn": 43,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportOptionalMemberAccess",
-                "range": {
-                    "startColumn": 53,
-                    "endColumn": 63,
-                    "lineCount": 1
-                }
-            }
-        ],
-        "./balance/sensing.py": [
-            {
-                "code": "reportOptionalMemberAccess",
-                "range": {
-                    "startColumn": 53,
-                    "endColumn": 63,
                     "lineCount": 1
                 }
             }

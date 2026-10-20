@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 
@@ -99,7 +100,7 @@ class Trial:
                              e.get("bias", nan2), self.host.setpoint.copy(), p.pose(), b["pos"][2],
                              b["world"], p.d.qpos[j + 3:j + 7].copy(), p.d.qpos[adr]))
         cols = ("t", "pos", "vel", "est_pos", "est_vel", "bias", "cmd", "pose", "gap", "ball", "quat", "joints")
-        log = {c: np.array([r[i] for r in rows]) for i, c in enumerate(cols)}
+        log: dict[str, Any] = {c: np.array([r[i] for r in rows]) for i, c in enumerate(cols)}
         log["frames"] = self.mode.frames[seen:]  # those of this run
         return log
 

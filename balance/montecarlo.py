@@ -102,7 +102,7 @@ def result(n: int, seed: int, ctl: str, kf: str, trials: list[dict], belief: str
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("-n", type=int, default=200)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("-j", type=count, default=None, help="worker processes")

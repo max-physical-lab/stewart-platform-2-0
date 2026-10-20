@@ -97,7 +97,8 @@ def run(case: dict, ball: str = "golf", camera: CameraSpec | None = None, kf: KF
     """One trial: (metrics, log)."""
     pt = perturb or Perturb()  # the truth off the nominal the host plans with (balance/perturb.py)
     nominal = BALLS[ball]
-    p = Plant(truth_ball(nominal, pt))
+    truth = truth_ball(nominal, pt)
+    p = Plant(truth)
     apply_plant(p, pt)
     cap = tilt_cap(p, nominal)
     control = replace(control, tilt_max=control.tilt_max if cap is None else min(control.tilt_max, cap))  # certified at home, per ball
@@ -123,7 +124,7 @@ def run(case: dict, ball: str = "golf", camera: CameraSpec | None = None, kf: KF
         R, _ = p.plate_frame()
         d = R @ [*u, 0]
         d[2] = 0  # horizontal, along the plate's start direction
-        force = p.ball.mass * (1 + p.ball.k) * case["accel"] * 1e-3 * d / np.linalg.norm(d)
+        force = truth.mass * (1 + truth.k) * case["accel"] * 1e-3 * d / np.linalg.norm(d)
         trial.runner.at(t0 + start, lambda q: q.push.__setitem__(slice(None), force))
         trial.runner.at(t0 + start + case["hold"], lambda q: q.push.__setitem__(slice(None), 0.0))
     log = trial.run(duration)
@@ -149,7 +150,7 @@ def metrics(log: dict, p: Plant, start: float, landing: float = 0.0, target=(0.0
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("-o", "--out", type=Path, default=ROOT / "design" / "out" / "balance")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
