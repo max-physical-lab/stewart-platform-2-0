@@ -2,11 +2,13 @@
 // top, for the hands and for Apply), Apply (the kind's preset as the card edits it, sent as one command), the advanced
 // fields (the preset's time shape, where, copy as command) and what the host measured of each load. Below: the charts.
 // The kind (Hit | Hold | Sine | Wind) and the cap are the view's (view.js): the card shows them and reports the cap.
+// End loads is in the head (the title row), so it shows with the dock closed; the window's width is the dock's (guia.js).
 import { timeChart } from '../chart/timechart.js';
 import { num } from '../readout.js';
 import { button, el, note, slider } from '../ui.js';
 import { PRESET, copyText } from './gmodel.js';
 import { FIELDS, command, mark, sized, sizeRange, verdict } from './model.js';
+import { dockPx } from './guia.js';
 
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const vec = (v, d = 0) => (v ? v.map((x) => x.toFixed(d)).join(', ') : '–');
@@ -23,8 +25,9 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
   const fieldsBox = el('div', { 'data-min': 'm' });
   const where = el('div', { class: 'muted line', 'data-min': 'm' }, '');
   const apply = button('Apply', () => fire(), true);
-  const stop = Object.assign(button('End loads', () => { status.set(''); send({ type: 'sim', action: 'undisturb' }); }),
-    { title: 'end every load and take the weight off (always on)' });
+  const endAll = () => { status.set(''); send({ type: 'sim', action: 'undisturb' }); };
+  const stop = el('button', { class: 'btn', type: 'button', title: 'end every load and take the weight off (always on)',
+    'aria-label': 'End loads', onclick: endAll }, 'End loads');
   const list = el('ol', { class: 'dist-events', 'data-min': 'm' });
   const saidText = el('span', { class: 'said-text note' }, 'nothing applied yet');
   const copy = el('button', { class: 'btn', title: 'copy the last load as a command (for scripts and agents)', disabled: '' }, 'copy as command');
@@ -73,15 +76,20 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
       (err) => onSay(`Copy failed: ${err?.message ?? 'refused'}`, 'bad'));
   }
 
-  const w = desk.add({ id: 'disturb', kind: 'card', title: 'Disturb', sizes: ['s', 'm', 'l'], widths: { s: 250, m: 300, l: 330 },
-    end: [mini],
-    body: [el('div', { class: 'cells two' }, stop), said, sizeBox, el('div', { class: 'cells two' }, apply, copy),
+  // one size: the dock's width is the open state's (dockPx), set again whenever the desk sets the size
+  let dock = null; // the window's element, once the desk has made it
+  const w = desk.add({ id: 'disturb', kind: 'card', title: 'Disturb', sizes: ['m'], widths: { m: 300 },
+    sized: () => { if (dock) dock.style.width = dockPx(dock); },
+    head: [stop], end: [mini],
+    body: [said, sizeBox, el('div', { class: 'cells two' }, apply, copy),
       el('details', { class: 'dist-adv', 'data-min': 'm' }, el('summary', {}, 'Advanced ▸ fields, where'), fieldsBox, where),
       status.root, list, el('div', { 'data-min': 'l', class: 'dist-charts' })] });
+  dock = w.root;
+  dock.style.width = dockPx(dock);
 
   return {
     win: w,
-    copyLast, stopAll: () => { status.set(''); send({ type: 'sim', action: 'undisturb' }); }, hasLast: () => !!last,
+    copyLast, stopAll: endAll, hasLast: () => !!last,
     // hello.sim.disturb: {kinds, limits, massMax}; null: a real machine (nothing to disturb with)
     configure(d, theFeed) {
       kinds = d?.kinds ?? {};

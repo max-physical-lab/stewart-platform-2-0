@@ -1,6 +1,7 @@
 // The Disturb dock and card on a fake DOM (web/control/disturb/guia.js, card.js): every labelled control carries its label
-// as an attribute, Move and paused gate the right controls (End loads stays on), Copy answers on the line under the view,
-// and the CSS keeps End loads clickable in Move (gestui.css). No layout here: the widths are checked in a browser.
+// as an attribute, Move and paused gate the right controls (the tools stay on), Copy answers on the line under the view,
+// End loads is on the card's head (no data-c: shown when the dock is closed), the dock's width follows its open state,
+// and the CSS keeps the tools clickable in Move (gestui.css). No layout here: the widths are checked in a browser.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -13,11 +14,13 @@ fakeNode.appendChild ??= function appendChild(c) { this.append(c); return c; };
 const { mountDock } = await import('../web/control/disturb/guia.js');
 const { disturbCard } = await import('../web/control/disturb/card.js');
 const { copyText } = await import('../web/control/disturb/gmodel.js');
+const { DOCK_OPEN, dockPx } = await import('../web/control/disturb/guia.js');
+const { plainWords } = await import('../web/control/disturb/ghud.js');
 
 // a dock on a fake window: the router's tool callback is kept so a test can move the tool and the pause
 function dock(ctx = {}) {
   const body = document.createElement('div');
-  const win = { root: { classList: { add() {}, toggle: () => false }, querySelector: () => body } };
+  const win = { root: { classList: { add() {}, toggle: () => false, contains: () => false }, style: {}, querySelector: () => body } };
   const router = { busy: () => false, onTool(fn) { this.fn = fn; } };
   const d = mountDock({ win, router, hover() {}, copy() {}, stop() {}, copyable: true, state: () => ({}), set() {},
     weight: () => ({ cancel() {}, dispose() {} }), ...ctx });
@@ -40,7 +43,7 @@ test('the dock\'s labels are attributes, not JS expandos (aria-label is what rea
   assert.equal(root.children[1].attrs['aria-label'], 'Kind');
 });
 
-test('Move: the kind row, the modifiers and the gestures are off, End loads and More stay on, and the dock says why', () => {
+test('Move: the kind row, the modifiers and the gestures are off, Copy and More stay on, and the dock says why', () => {
   const { body, tool } = dock();
   tool('move');
   for (const b of buttons(body)) {
@@ -52,13 +55,13 @@ test('Move: the kind row, the modifiers and the gestures are off, End loads and 
   assert.equal(note.textContent, 'Pick ✋ Disturb to use the hands');
 });
 
-test('paused: the hands are off and the note says Resume; End loads stays on; back to Disturb, all on again', () => {
+test('paused: the hands are off and the note says Resume; Copy stays on; back to Disturb, all on again', () => {
   const { d, body, tool } = dock();
   tool('disturb');
   d.paused(true);
   const gestures = buttons(body).filter((b) => kindOf(b) === 'gesture');
   assert.ok(gestures.every((b) => b.disabled === true));
-  assert.ok(!labelled(body, 'End loads').disabled);
+  assert.ok(!labelled(body, 'Copy').disabled);
   const note = body.children[0].children[0];
   assert.equal(note.textContent, 'Resume to disturb');
   d.paused(false);
@@ -66,7 +69,7 @@ test('paused: the hands are off and the note says Resume; End loads stays on; ba
   assert.equal(note.hidden, true);
 });
 
-test('the CSS keeps End loads clickable in Move: no pointer-events:none rule covers the whole dock or the tools row', () => {
+test('the CSS keeps the tools clickable in Move: no pointer-events:none rule covers the whole dock or the tools row', () => {
   const css = readFileSync(new URL('../web/look/gestui.css', import.meta.url), 'utf8');
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => ({ sel: sel.trim(), body }));
   const blocked = rules.filter((r) => /pointer-events\s*:\s*none/.test(r.body));
@@ -103,4 +106,30 @@ test('Copy answers on the line under the view: nothing yet, no clipboard, copied
   card.copyLast();
   await new Promise((r) => setImmediate(r));
   assert.deepEqual(said.at(-1), ['Copy failed: denied', 'bad']);
+});
+
+test("the dock has no End loads: it is on the card's head, with no data-c, so it shows with the dock closed", () => {
+  let cfg = null;
+  const desk = { add: (c) => { cfg = c; return { root: document.createElement('section'), show() {} }; } };
+  const sent = [];
+  disturbCard(desk, (m) => sent.push(m));
+  const stop = cfg.head.find((n) => n.attrs['aria-label'] === 'End loads');
+  assert.ok(stop, 'End loads in the head');
+  assert.equal(stop.attrs['data-c'], undefined, 'not collapsed away');
+  stop.dispatch('click');
+  assert.deepEqual(sent.at(-1), { type: 'sim', action: 'undisturb' });
+  assert.deepEqual(cfg.sizes, ['m'], 'one size: the open state sets the width');
+});
+
+test("the dock's width: the card's when open, the content's (max-content) when closed", () => {
+  const root = (open) => ({ classList: { contains: (c) => open && c === 'open' } });
+  assert.equal(DOCK_OPEN, '300px');
+  assert.equal(dockPx(root(true)), '300px');
+  assert.equal(dockPx(root(false)), 'max-content');
+});
+
+test('the result line reads in plain words: at rest after, not at rest, peak kept', () => {
+  assert.equal(plainWords('✓ 1.2 s · peak 0.03 mm · settled 0.0 s'), '✓ 1.2 s, peak 0.03 mm, at rest after 0.0 s');
+  assert.equal(plainWords('✗ hit · peak 1.5 mm · not settled'), '✗ hit, peak 1.5 mm, not at rest');
+  assert.equal(plainWords('Copied the last load as a command'), 'Copied the last load as a command');
 });

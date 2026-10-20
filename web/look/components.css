@@ -79,6 +79,8 @@
 .panel > h2 .btn, .eyecam .btn { color: var(--panel-ink); border-color: var(--panel-line); }
 /* a button in a title row is small: its padding, not a size (the row's height is the text's) */
 .title .btn, .panel > h2 .btn, .eyecam .btn { --btn-pad: 0 var(--space-3) 1px; }
+/* a button on a window's title row (Disturb's End loads): the row's 20 px, not the window's 28 px button */
+.win > .head > .btn { --btn-h: 20px; --btn-pad: 0 var(--space-2); }
 
 /* ---------- buttons: .btn (a command or a state), .sm, .quiet, .field; .primary is the
    command (accent), .danger the destructive one. Size and surface are variables:

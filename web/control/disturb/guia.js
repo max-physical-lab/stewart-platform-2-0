@@ -1,8 +1,9 @@
 // The Disturb dock: the kind row (Hit | Hold | Sine | Wind), Lift, the click's direction (the ball and the table) or the
 // twist's sign (the rim); then seven labelled pictograms that light the surface each gesture acts on and, while the hand
 // works, show the live number as their badge (a frequency while wiggling, the cue of the loop; the impulse and its share
-// of the cap while charging); then End loads (always on), copy the last load as a command, and "more" (the card). In Move
-// the dock is inert and says so; paused, the hands are off and it says Resume to disturb (End loads stays on).
+// of the cap while charging); then copy the last load as a command, and "more" (the card). End loads is in the card's
+// head (card.js), so it shows with the dock closed. In Move the dock is inert and says so; paused, the hands are off and
+// it says Resume to disturb (the tools stay on).
 import { GESTURES, SURFACE, activeOf, icon } from './gicons.js';
 import { DIRS, KINDS, axisWord } from './gmodel.js';
 
@@ -22,7 +23,7 @@ const make = (tag, cls, attrs = {}, html = '') => {
 };
 
 // ctx: {win, router (pointer.js), busy() (a press is live), hover(surface | null), copy(), copyable (is there a load yet),
-// stop(), weight(el) -> {dispose}, state() -> the view's {kind, lift, dir, twist}, set(patch) (the view's)}
+// weight(el) -> {dispose}, state() -> the view's {kind, lift, dir, twist}, set(patch) (the view's)}
 export function mountDock(ctx) {
   const root = make('div', 'gui gui-a-dock');
   const note = make('div', 'g-note', { hidden: true });
@@ -61,14 +62,18 @@ export function mountDock(ctx) {
     tools.append(b);
     return b;
   };
-  tool('clear', 'End loads', 'end every load and take the weight off (always on)', ctx.stop);
   const copy = tool('copy', 'Copy', 'copy the last load as a command', ctx.copy);
   copy.classList.toggle('na', !ctx.copyable);
-  tool('more', 'More', 'the card: fields, where, responses and charts', (b) => { b.classList.toggle('toggled', ctx.win.root.classList.toggle('open')); });
+  tool('more', 'More', 'the card: fields, where, responses and charts', (b) => {
+    const open = ctx.win.root.classList.toggle('open');
+    b.classList.toggle('toggled', open);
+    ctx.win.root.style.width = dockPx(ctx.win.root); // the card's width when open, the content's when closed
+  });
   root.append(tools);
 
   const weight = ctx.weight(cells.weight);
   ctx.win.root.classList.add('gui-a');
+  ctx.win.root.style.width = dockPx(ctx.win.root);
   ctx.win.root.querySelector('.body').prepend(root);
 
   let paused = false, toolNow = 'disturb';
@@ -103,5 +108,8 @@ export function mountDock(ctx) {
     weight, // {cancel, dispose}: gweight.js (its element is the weight cell)
   };
 }
+// the dock's width: open, the card's (300 px); closed, its content's own (max-content: the head's End loads and the pictograms)
+export const DOCK_OPEN = '300px';
+export const dockPx = (root) => (root.classList.contains('open') ? DOCK_OPEN : 'max-content');
 const KIND_TIP = { hit: 'a click is an impulse; a drag pushes while held', hold: 'a drag stays after release (until its ✕)',
   sine: 'a wiggle is looped at its own frequency', wind: 'a drag sends a gust on release' };
