@@ -113,7 +113,7 @@
 - 專案不依賴 macOS，平台差只在浮點最後一位：測試只用容差／同機 A/B／per-platform golden（缺 golden 失敗不 skip）；腳本走 `tools/plat.sh`，不直接呼叫 `nproc`／`sysctl`／`stat -f`。
 
 **[雲端](docs/pitfalls.md#cloud)**
-- lane 回拉不覆寫「出貨後改過」的本地檔（整秒 mtime ≥ ship_t，同秒寫檔也算），產物改放 `design/out/cloud/<short>/`：串接 lane 時等前一步 pull log 的 `pull: done` 並查 `changed here since the ship`（[#](docs/pitfalls.md#lane-pull-tie)）。
+- lane 回拉不覆寫「出貨後改過」的本地檔（以內容比對出貨快照，不看 mtime），產物改放 `design/out/cloud/<short>/`；下一個 lane 會等前一個的背景 pull 結束並轉述它保留了哪些檔（[#](docs/pitfalls.md#lane-pull-tie)）。
 
 ## 待使用者決定（只有這類才問）
 
