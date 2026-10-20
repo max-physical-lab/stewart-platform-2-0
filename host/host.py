@@ -45,6 +45,7 @@ from .machine import Status
 from .rate import RATE
 
 BELIEFS = ("command", "encoders")
+LAG = 0.004  # s: the platform follows its setpoint this far behind (the drives' following lag); belief "lagged" reads it that late
 
 
 @dataclass(frozen=True)
@@ -168,16 +169,20 @@ class Host:
         elif hasattr(self.mode, "frame"):
             self.mode.frame(f, self)
 
-    def pose_at(self, t: float) -> np.ndarray:
-        """The pose the host believes the plate had at time t (mm, deg)."""
-        if self.belief_kind == "command":  # the tick at t itself is not in force yet
+    def pose_at(self, t: float, kind: str | None = None) -> np.ndarray:
+        """The pose the host believes the plate had at time t (mm, deg). `kind`: another belief than the host's own
+        ("lagged": the setpoint in force LAG s earlier, which is where the platform is)."""
+        kind = kind or self.belief_kind
+        if kind == "lagged":
+            return _last(self.ticks, t - LAG - 1e-12, ZERO)
+        if kind == "command":  # the tick at t itself is not in force yet
             return _last(self.ticks, t - 1e-12, ZERO)
         st = _last(self.reads, t + 1e-12, None)
         return self.fk(None if st is None else st.at(self.sync.local(t)))  # lost: the last pose there was
 
-    def belief(self, t: float) -> tuple[np.ndarray, np.ndarray]:
+    def belief(self, t: float, kind: str | None = None) -> tuple[np.ndarray, np.ndarray]:
         """(R, plate origin mm) at time t: pose_at as the camera needs it."""
-        pose = self.pose_at(t)
+        pose = self.pose_at(t, kind)
         return pose_rotation(*pose[3:]), self.center + pose[:3]
 
     def _solve(self, q) -> tuple[np.ndarray, str | None]:

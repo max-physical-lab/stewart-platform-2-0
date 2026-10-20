@@ -185,6 +185,7 @@ class ExtOpt:
     rig: str | ExtRig = "ext3"  # a preset (balance/extcam.py PRESETS: on the plate's rim; "ext3:fixed" the ring around it) or a rig
     only: bool = False  # the flight filter takes the external views alone (the under-plate camera still balances)
     miscal: tuple = (0.0, 0.0)  # (mm, deg): the true cameras off their calibration by N(0, .) per axis
+    belief: str | None = None  # the plate pose the mounted views are read against (host/host.py pose_at kind; None: the host's own)
 
     def build(self, plant, camera, seed: int = 0) -> ExtTracker:
         """The tracker on `plant` (camera: its balance/camera.py Camera, for the fixed ring's anchor: the plate top's center at home)."""
