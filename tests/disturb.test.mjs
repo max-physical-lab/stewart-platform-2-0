@@ -1,20 +1,30 @@
-// The Disturb window's arithmetic (web/control/disturb/model.js): the size slider per
-// preset, the command sent, the slingshot's pull, the arrows' scale and the verdict.
+// The Disturb card's arithmetic (web/control/disturb/model.js): the size as a percentage of the host's limit, the command a
+// preset sends, an arrow's length and the verdict.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { PULL, arrowLength, command, mark, pull, resized, sizeRange, verdict } from '../web/control/disturb/model.js';
+import { arrowLength, command, mark, resized, sized, sizeRange, verdict } from '../web/control/disturb/model.js';
 
-test('the size slider: a tap is an impulse, a weight a mass, the others their unit', () => {
-  const tap = sizeRange({ shape: 'tap', on: 'force' });
-  assert.equal(tap.unit, 'N·s');
-  assert.equal(tap.label, 'impulse');
-  assert.equal(sizeRange({ shape: 'push', on: 'torque' }).unit, 'N·m');
-  assert.equal(sizeRange({ shape: 'wind', on: 'force' }).label, 'gusts rms');
-  assert.equal(sizeRange({ shape: 'sine', on: 'base' }).unit, 'm/s²');
-  const w = sizeRange({ mass: 0.2 });
-  assert.deepEqual([w.key, w.unit, w.max], ['mass', 'kg', 1]);
-  for (const r of [tap, sizeRange({ shape: 'chirp', on: 'force' })]) assert.ok(r.min > 0 && r.min < r.max);
+// the host's limits (host/kinds.py LIMITS: per shape, then target) and its mass top (MASS_MAX)
+const LIMITS = { tap: { force: 20, torque: 2, base: 2 }, push: { force: 300, torque: 30, base: 50 } };
+LIMITS.wind = LIMITS.push;
+LIMITS.sine = LIMITS.push;
+const MASS_MAX = 10;
+
+test('the size range: a tap is an impulse, a weight a mass, the others their unit; the top is the host limit', () => {
+  const tap = sizeRange({ shape: 'tap', on: 'force' }, LIMITS, MASS_MAX);
+  assert.deepEqual([tap.unit, tap.label, tap.top], ['N·s', 'impulse', 20]);
+  assert.equal(sizeRange({ shape: 'push', on: 'torque' }, LIMITS).unit, 'N·m');
+  assert.equal(sizeRange({ shape: 'wind', on: 'force' }, LIMITS).label, 'gusts rms');
+  assert.equal(sizeRange({ shape: 'sine', on: 'base' }, LIMITS).unit, 'm/s²');
+  const w = sizeRange({ mass: 0.2 }, LIMITS, MASS_MAX);
+  assert.deepEqual([w.key, w.unit, w.max], ['mass', 'kg', 10]);
+  assert.equal(sizeRange({ shape: 'sine', on: 'force' }, {}), null); // no limit from the host: no range
+});
+
+test('the cap percentage sizes the preset: 0 % nothing, 100 % the host top', () => {
+  const r = sizeRange({ shape: 'push', on: 'force' }, LIMITS);
+  assert.deepEqual([sized(r, 100), sized(r, 25), sized(r, 0)], [300, 75, 0]);
 });
 
 test('the command carries only what the card changed', () => {
@@ -22,17 +32,6 @@ test('the command carries only what the card changed', () => {
   assert.deepEqual(command('push', k, {}), { type: 'sim', action: 'disturb', kind: 'push' });
   assert.deepEqual(command('push', k, { size: 4, at: [30, 5], hold: undefined }),
     { type: 'sim', action: 'disturb', kind: 'push', at: [30, 5] });
-});
-
-test('the slingshot: from the release toward the press, linear to the top at PULL', () => {
-  const p = pull([0, 0, 0], [-PULL / 2, 0, 0], 30);
-  assert.deepEqual(p.dir, [1, 0, 0]);
-  assert.equal(p.size, 15);
-  assert.equal(p.length, PULL / 2);
-  const far = pull([0, 0, 10], [0, 0, 10 + 3 * PULL], 30); // past PULL: held at the top
-  assert.deepEqual([far.dir, far.size, far.length], [[0, 0, -1], 30, PULL]);
-  assert.equal(pull([0, 0, 0], [1, 1, 1], 30), null); // a click, not a pull
-  assert.equal(pull([0, 0, 0], [NaN, 0, 0], 30), null);
 });
 
 test('arrows: 20 mm at nothing, 140 at the top, monotone, held past it', () => {
@@ -56,8 +55,8 @@ test('the verdict says what the host measured', () => {
   assert.ok(verdict(unk).includes('space unknown'));
 });
 
-test('wind to tap resets the size though 0.5 N rms fits a tap range', () => {
-  const wind = { shape: 'wind', on: 'force', size: 0.5 };
-  assert.equal(resized(wind, { ...wind, shape: 'tap' }), 0.05);
-  assert.equal(resized(wind, { ...wind, shape: 'sine' }), undefined);
+test('a change of unit resets the size though the number fits; the same unit keeps it', () => {
+  const wind = { shape: 'wind', on: 'force', size: 5 };
+  assert.equal(resized(wind, { ...wind, shape: 'tap' }, LIMITS, MASS_MAX), 2); // N·s: a tenth of the tap's top
+  assert.equal(resized(wind, { ...wind, shape: 'sine' }, LIMITS, MASS_MAX), undefined);
 });

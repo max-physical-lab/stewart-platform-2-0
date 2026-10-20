@@ -1,59 +1,51 @@
-// The hand gestures' arithmetic (web/control/disturb/gmodel.js): push force by drag length, hit impulse by hold time,
-// the commands they send (host/primitive.py's fields) and the words for them.
+// The hand gestures' arithmetic (web/control/disturb/gmodel.js, gtarget.js, gloop.js, gweight.js): a drag's magnitude
+// on the plate's radius, a click's impulse linear in its charge, the levels and their directions, the commands they send
+// (host/primitive.py's fields) and the wiggle read as a frequency.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { CHARGE_S, PULL_MM, charge, copyText, endMsg, hitMsg, impulseOf, pushMsg, pushOf, ring, streamMsg }
+import { CHARGE_S, MOUSE_PX, TOUCH_PX, charge, copyText, endMsg, impulseOf, magnitude, moveThreshold, ring, streamMsg }
   from '../web/control/disturb/gmodel.js';
+import { analyse } from '../web/control/disturb/gloop.js';
+import { TARGETS, TWIST_RAD, holdMsg, levelOf, loopMsg, noiseMsg, startMsg, tapMsg, twistOf, weightMsg }
+  from '../web/control/disturb/gtarget.js';
+import { wheeled } from '../web/control/disturb/gweight.js';
 
-test('a push: along the horizontal drag, linear in its length up to the full pull, then capped', () => {
-  const p = pushOf([0, 0, 40], [PULL_MM / 2, 0, 90], 60); // the height of the pointer's ray is not a push
-  assert.deepEqual(p.dir, [1, 0, 0]);
-  assert.equal(p.force, 30);
-  assert.equal(pushOf([0, 0, 0], [0, -10 * PULL_MM, 0], 60).force, 60);
-  assert.equal(pushOf([0, 0, 0], [3, 0, 0], 60), null); // too short to have a direction
-  const d = pushOf([10, 10, 0], [10 + 30, 10 + 40, 0], 60);
-  assert.ok(Math.abs(Math.hypot(...d.dir) - 1) < 1e-12 && d.length === 50);
+test('a drag’s magnitude: its length over the plate’s radius on the screen, held to the cap', () => {
+  assert.equal(magnitude(30, 60), 0.5);
+  assert.equal(magnitude(300, 60), 1);
+  assert.equal(magnitude(30, 0), 0); // no radius on the screen (the plate off it): nothing
+  assert.equal(moveThreshold('mouse'), MOUSE_PX);
+  assert.equal(moveThreshold('touch'), TOUCH_PX);
+  assert.ok(TOUCH_PX > MOUSE_PX);
 });
 
-test('a hit: the impulse grows with the hold, quadratically, to the cap at CHARGE_S, never zero', () => {
+test('a click: the impulse is linear in the charge, to the cap at CHARGE_S, never zero', () => {
   assert.equal(charge(0), 0);
   assert.equal(charge(CHARGE_S * 1000), 1);
   assert.equal(charge(10 * CHARGE_S * 1000), 1);
-  assert.equal(impulseOf(0, 2.5), 0.025);
-  assert.equal(impulseOf(CHARGE_S * 500, 2.5), 0.625); // half the hold: a quarter of the cap
+  assert.equal(impulseOf(0, 2.5), 0.025); // a hundredth of the cap: a light tap is still felt
+  assert.equal(impulseOf(CHARGE_S * 500, 2.5), 1.25); // half the hold, half the cap (linear, not quadratic)
   assert.equal(impulseOf(5000, 2.5), 2.5);
+  assert.equal(impulseOf(CHARGE_S * 250, 4) * 2, impulseOf(CHARGE_S * 500, 4));
   assert.deepEqual([ring(0).full, ring(CHARGE_S * 1000).full], [false, true]);
   assert.ok(Math.abs(ring(CHARGE_S * 500).sweep - Math.PI) < 1e-12);
 });
 
-test('the commands are the host primitive, rounded for the wire', () => {
-  assert.deepEqual(hitMsg([30.04, -11.96], [0, 0, -1], 0.04), { type: 'sim', action: 'disturb', target: 'plate',
-    kind: 'force', profile: 'impulse', size: 0.04, point: [30, -12], dir: [0, 0, -1] });
-  assert.deepEqual(pushMsg([1, 2]), { type: 'sim', action: 'disturb', target: 'plate', kind: 'force', profile: 'stream',
-    point: [1, 2], dir: [1, 0, 0] });
-  assert.deepEqual(streamMsg([1.23456, 0, 0]), { type: 'sim', action: 'stream', vec: [1.2346, 0, 0] });
+test('the stream and its end are the host primitive, rounded for the wire', () => {
+  assert.deepEqual(streamMsg([1.23456, 0, -0.5]), { type: 'sim', action: 'stream', vec: [1.2346, 0, -0.5] });
   assert.deepEqual(endMsg(), { type: 'sim', action: 'stream', end: true });
-});
-
-test('the words: the same ones the host says (host/primitive.py phrase)', () => {
   assert.equal(JSON.parse(copyText({ kind: 'tap', size: 0.04 })).action, 'disturb');
 });
 
-// ---- the other things a hand can grab, holds and loops (gtarget.js, gloop.js, gweight.js)
-import { analyse } from '../web/control/disturb/gloop.js';
-import { TARGETS, holdMsg, levelOf, loopMsg, startMsg, tapMsg, twistOf, weightMsg }
-  from '../web/control/disturb/gtarget.js';
-import { wheeled } from '../web/control/disturb/gweight.js';
-
-test('every target is a host primitive: its stream, tap, hold and loop', () => {
+test('every target is a host primitive: its stream, tap, hold, noise and loop', () => {
   assert.deepEqual(startMsg(TARGETS.plate, [1, 2]), { type: 'sim', action: 'disturb', target: 'plate', kind: 'force',
     profile: 'stream', point: [1, 2], dir: [1, 0, 0] });
   assert.deepEqual(startMsg(TARGETS.rim, [90, 0]), { type: 'sim', action: 'disturb', target: 'plate', kind: 'torque', profile: 'stream', dir: 'yaw' });
   assert.deepEqual(startMsg(TARGETS.ball, [0, 0]), { type: 'sim', action: 'disturb', target: 'ball', kind: 'force', profile: 'stream', dir: [1, 0, 0] });
   assert.deepEqual(startMsg(TARGETS.table, [0, 0]), { type: 'sim', action: 'disturb', target: 'base', kind: 'accel', profile: 'stream', dir: [1, 0, 0] });
   assert.deepEqual(tapMsg(TARGETS.rim, [90, 0], 0.2, [0, 0, -1]), { type: 'sim', action: 'disturb', target: 'plate', kind: 'torque',
-    profile: 'impulse', size: 0.2, dir: [0, 0, 1] });
+    profile: 'impulse', size: 0.2, dir: [0, 0, -1] }); // the rim's sign is the dock's, passed in
   assert.deepEqual(tapMsg(TARGETS.table, [0, 0], 0.1, [0.6, 0.8, 0]).dir, [0.6, 0.8, 0]);
   assert.deepEqual(holdMsg(TARGETS.plate, [10, 5], [0, -6, 0]), { type: 'sim', action: 'disturb', target: 'plate', kind: 'force',
     profile: 'hold', size: 6, point: [10, 5], dir: [0, -1, 0] });
@@ -63,17 +55,38 @@ test('every target is a host primitive: its stream, tap, hold and loop', () => {
   const ch = loopMsg(TARGETS.table, [0, 0], { f: 1, f1: 4, amp: 3, axis: [0, 1, 0] });
   assert.deepEqual([ch.f0, ch.f1, ch.f], [1, 4, undefined]);
   assert.equal(loopMsg(TARGETS.rim, [0, 0], { f: 2, amp: 1, axis: [0, 0, 1] }).dir, 'yaw');
+  assert.deepEqual(noiseMsg(TARGETS.plate, [1, 2], 1.23456, [0, 1, 0]), { type: 'sim', action: 'disturb', target: 'plate',
+    kind: 'force', profile: 'noise', size: 1.23, point: [1, 2], dir: [0, 1, 0], T: 10 });
   assert.deepEqual(weightMsg([10.04, 3], 0.2), { type: 'sim', action: 'disturb', target: 'plate', kind: 'mass', size: 0.2, point: [10, 3] });
 });
 
-test('levels: a slide follows the horizontal drag to the cap, a twist the angle swept about the center', () => {
-  assert.equal(levelOf(TARGETS.table, [0, 0, 0], [75, 0, 9], 8).level, 4);
-  assert.equal(levelOf(TARGETS.ball, [0, 0, 0], [0, 3, 0], 0.5), null);
-  assert.deepEqual(twistOf(-Math.PI / 4, 3).vec, [0, 0, -1.5]);
+test('a push: its direction is the drag, its level the magnitude times the cap, saturated at the cap', () => {
+  const h = [0.6, 0.8], s = [0.6, -0.8];
+  const L = levelOf(TARGETS.plate, { h, s }, 30, 60, 8); // half the plate's radius: half the cap
+  assert.deepEqual(L.dir, [0.6, 0.8, 0]);
+  assert.equal(L.level, 4);
+  assert.equal(L.frac, 0.5);
+  assert.ok(Math.abs(Math.hypot(...L.vec) - 4) < 1e-9);
+  assert.equal(levelOf(TARGETS.plate, { h, s }, 600, 60, 8).level, 8); // past the radius: the cap, not more
+  assert.equal(levelOf(TARGETS.plate, { h, s }, 2, 60, 8), null); // too short to have a direction
+  assert.equal(levelOf(TARGETS.plate, { h: null, s }, 30, 60, 8), null); // no horizontal part: nothing
+});
+
+test('Lift: a drag up is height (z) on a force, and the horizontal part keeps the drag’s own direction', () => {
+  const up = levelOf(TARGETS.plate, { h: [1, 0], s: [0, 1] }, 60, 60, 10, true);
+  assert.deepEqual(up.dir, [0, 0, 1]);
+  assert.equal(up.level, 10);
+  const diag = levelOf(TARGETS.ball, { h: [1, 0], s: [Math.SQRT1_2, Math.SQRT1_2] }, 60, 60, 10, true);
+  assert.ok(Math.abs(Math.hypot(...diag.dir) - 1) < 1e-9 && diag.dir[0] > 0 && diag.dir[2] > 0);
+  assert.equal(levelOf(TARGETS.table, { h: [1, 0], s: [0, 1] }, 60, 60, 10, true).dir[2], 0); // the table has no height
+});
+
+test('a slide follows the horizontal drag to the cap, a twist the angle swept about the centre', () => {
+  assert.equal(levelOf(TARGETS.table, { h: [1, 0], s: [1, 0] }, 30, 60, 8).level, 4);
+  assert.deepEqual(twistOf(-TWIST_RAD / 2, 3).vec, [0, 0, -1.5]); // a quarter turn of the full: half the cap's
   assert.equal(twistOf(5, 3).level, 3);
   assert.equal(twistOf(0.01, 3), null);
 });
-
 
 // a hand wiggling at f along an axis at 30 Hz, for n samples
 const wiggle = (f, ax = [0.6, 0.8, 0], n = 100, amp = 30) => Array.from({ length: n }, (_, i) => {
@@ -101,7 +114,7 @@ test('a sweep: the second reading is faster than the first', () => {
   assert.ok(late.f > early.f * 1.3, `${early.f} -> ${late.f}`);
 });
 
-test('the weight under the wheel: 15 % a notch, held to 0.01–1 kg', () => {
+test('the weight under the ± buttons: 15 % a notch, held to 0.01–1 kg', () => {
   assert.equal(wheeled(0.2, -1), 0.23);
   assert.equal(wheeled(0.2, 1), 0.17);
   assert.equal(wheeled(0.99, -1), 1);

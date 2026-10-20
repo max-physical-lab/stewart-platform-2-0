@@ -35,8 +35,10 @@ export const endMsg = () => ({ type: 'sim', action: 'stream', end: true });
 // a command as the user pastes it: the event's cmd under the sim disturb envelope
 export const copyText = (cmd) => JSON.stringify({ type: 'sim', action: 'disturb', ...cmd });
 
-// the policy (no DOM): the hands and the kind row take a press only with the Disturb tool and not paused; Stop never waits
+// the policy (no DOM): the hands and the dock's kinds and gestures take a press only with the Disturb tool and not paused;
+// End loads (and copy) is never off
 export const handsOn = (tool, paused) => tool === 'disturb' && !paused;
+export const stopOn = () => true;
 // the Escape ladder, in order: a press in progress is pointer.js's (null); else Lift off, else the kind back to Hit,
 // else the Disturb tool back to Move; null when there is nothing to undo
 export function escapeStep({ pressing, lift, kind, tool }) {
