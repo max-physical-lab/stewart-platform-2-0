@@ -6,7 +6,9 @@ import test from 'node:test';
 import { install } from './fake_dom.mjs';
 
 install();
-const { WHY, gateFrom, outOfReach, status, targetHint, whyNot } = await import('../web/control/status.js');
+const { PAUSED_DRAFT, WHY, gateFrom, outOfReach, status, targetHint, whyNot } = await import('../web/control/status.js');
+const { noteOf } = await import('../web/control/target.js');
+const { pauseControl } = await import('../web/control/pause.js');
 const { makeRefusals, plain, route } = await import('../web/control/refusals.js');
 const { powerCard } = await import('../web/control/power.js');
 const { movePanel } = await import('../web/control/move.js');
@@ -72,6 +74,33 @@ test('out of reach is one format; the Target says what its sliders do now', () =
   assert.equal(targetHint('stream', null), 'Stream: live');
   assert.equal(targetHint('move', null), 'draft: Go to send');
   assert.equal(targetHint('stream', WHY.paused), WHY.paused);
+  assert.equal(targetHint('move', WHY.paused), PAUSED_DRAFT, 'a Move draft applies on Resume');
+  assert.equal(targetHint('move', WHY.off), 'draft: Go to send', 'a draft is editable whatever the gate says');
+  assert.equal(targetHint('stream', WHY.down), WHY.down);
+});
+
+test('a refused target says it in the one out-of-reach format, the held target after it', () => {
+  assert.equal(noteOf({ refused: true, failed: [2], why: null }), 'out of reach: leg 2 · the target stays at the last reachable pose');
+  assert.equal(noteOf({ refused: true, failed: [1], why: 'leg 1 out of reach' }, false), 'out of reach: leg 1 out of reach');
+  assert.equal(noteOf({ ok: true }), '');
+});
+
+test('P pauses or resumes only where the Pause button is shown (a sim) and the link is up', () => {
+  const keys = [], sent = [];
+  document.addEventListener = (type, fn) => { if (type === 'keydown') keys.push(fn); };
+  document.body = document.createElement('body');
+  const press = (key) => keys.forEach((fn) => fn({ key, target: document.createElement('div'), preventDefault() {} }));
+  let up = true;
+  const pc = pauseControl((on) => sent.push(on), { up: () => up });
+  press('p');
+  assert.deepEqual(sent, [], 'no sim (hello): no button, no P');
+  pc.hello({ paused: false, t: 0 });
+  up = false;
+  press('p');
+  assert.deepEqual(sent, [], 'the link is down: nothing sent');
+  up = true;
+  press('P');
+  assert.deepEqual(sent, [true]);
 });
 
 test('the no-ball line names the Pitcher\'s Place, not a Drop', () => {

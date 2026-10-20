@@ -116,16 +116,16 @@ function build(app, link, first) {
       if (sent) dropped.arm();
     } });
 
-  const pause = pauseControl((on) => link.sim('pause', { on }), { busy: () => router.busy() }); // the session's: every page shows it
+  const pause = pauseControl((on) => link.sim('pause', { on }), { busy: () => router.busy(), up: () => link.up() }); // the session's: every page shows it
   // the controls wait while the gate says why (each says it: title, chip, line); the router and the hint follow
   const lock = () => {
     const g = gateOf();
     bar.lock(whyNot(g));
     catcher.card.lock(whyNot(g, { sim: true, off: false }));
     power.gate(whyNot(g, { off: false }));
-    pose.lock(whyNot(g));
+    pose.lock(mode === 'stream' ? whyNot(g) : null); // Stream's sliders and Rest send; Move's draft stays editable
     move.gate(whyNot(g));
-    pose.hint(targetHint(mode, whyNot(g)));
+    if (slider(mode)) pose.hint(targetHint(mode, whyNot(g))); // the Target's line: only where its sliders are the target
     router.sync();
   };
   // paused: nothing runs to take a target (the host would refuse it); the latest goes on Resume (frame)

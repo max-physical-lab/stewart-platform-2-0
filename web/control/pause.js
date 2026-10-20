@@ -29,11 +29,14 @@ export const VIEW = {
 // send(on): to the host ({type: sim, action: pause, on}); busy(): a press on the view is under way (pointer.js),
 // in which Space is the press's, not Resume. -> {button, badge, hello(sim), frame(sim), failed()}; badge: over the
 // view while paused. Keys: P toggles the pause; Space resumes while paused (not while a control has the focus).
-export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => false) } = {}) {
+// Keys act where the button does: a sim present (hello) and the link up (up()). A machine with no simulation has
+// no pause to send (host/gate.py would act on it without a button to show it).
+export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => false), up = /** @type {() => boolean} */ (() => true) } = {}) {
   const asked = pending();
   let paused = false, shown = null, t = null;
   const ico = el('i', { class: 'ico', 'aria-hidden': 'true' }), lbl = el('span', { class: 'lbl' }, 'Pause');
-  const button = el('button', { class: 'opt pause', 'aria-pressed': 'false', 'data-s': 'running' }, ico, lbl); // a phone: the icon
+  // hidden until hello says there is a simulation (the keys wait for it too)
+  const button = el('button', { class: 'opt pause', 'aria-pressed': 'false', 'data-s': 'running', hidden: '' }, ico, lbl); // a phone: the icon
   const clock = el('span', { class: 'when' }, '');
   const resume = el('button', { class: 'btn primary' }, 'Resume');
   const badge = el('div', { class: 'sys paused-badge', role: 'status', hidden: '' },
@@ -42,7 +45,10 @@ export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => 
   const ask = (on) => { asked.ask(on); send(on); paint(); setTimeout(paint, 2100); };
   button.addEventListener('click', () => ask(!(shown === 'paused' || shown === 'pausing')));
   resume.addEventListener('click', () => ask(false));
+  // the keys' gate: the button's (a sim, shown) and the link's
+  const live = () => !button.hidden && up();
   document.addEventListener('keydown', (e) => { // Space while paused: Resume (not while typing in a field, nor mid-press)
+    if (!live()) return;
     if (e.key === ' ' && shown === 'paused' && !busy() && !(/** @type {Element} */ (e.target)).closest?.('input, select, textarea, button')) { e.preventDefault(); ask(false); }
     else if ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat // P: pause or resume
       && !(/** @type {Element} */ (e.target)).closest?.('input, select, textarea')) ask(!(shown === 'paused' || shown === 'pausing'));

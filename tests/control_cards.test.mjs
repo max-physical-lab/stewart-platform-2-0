@@ -53,7 +53,7 @@ test('the Power card\'s refusal stays while the state stays, and goes when the s
   assert.match(said(c.root).textContent, /not while the pose is unknown/);
   c.frame(POWER('enabling'));
   assert.equal(said(c.root).textContent, '');
-  button(c.root, 'Stop').dispatch('click');
+  button(c.root, 'E-stop').dispatch('click');
   assert.deepEqual(sent, [{ type: 'power', action: 'stop' }]);
 });
 

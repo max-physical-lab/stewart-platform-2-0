@@ -117,8 +117,13 @@ export function whyNot(g, { sim = false, off = true } = {}) {
 }
 // the one format of a target the host cannot reach (target.js, pose.js)
 export const outOfReach = (reason) => `out of reach: ${reason}`;
-// the Target's line under its sliders: what they do now (a reason when they are locked)
-export const targetHint = (mode, why) => why ?? (mode === 'stream' ? 'Stream: live' : 'draft: Go to send');
+// the Target's line under its sliders: what they do now (a reason when they are locked). A Move draft is not sent
+// until Go: paused, it is asked for its walls on Resume (main.js), so its line says that
+export const PAUSED_DRAFT = 'Paused: applies on Resume';
+export const targetHint = (mode, why) => {
+  if (mode === 'stream') return why ?? 'Stream: live';
+  return why === WHY.paused ? PAUSED_DRAFT : 'draft: Go to send';
+};
 
 // The timeline under the pose strip: a move's or a script's progress, else null.
 export function progress(f) {
