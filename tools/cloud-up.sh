@@ -6,15 +6,21 @@
 # --idle-min minutes of no activity (default 5: tools/cloud-idle.sh) and, whatever happens, after
 # --max-min (default 240); the next cloud-up/lane starts the stopped box again (new IP) and only launches
 # a new one when there is none or it cannot start (tools/cloud-gc.sh terminates one stopped > 24 h).
-# `bash tools/cloud-up.sh --down` stops it now, `--terminate` terminates it. Prints the instance id and ip.
+# `bash tools/cloud-up.sh --down` stops it now, `--terminate` terminates it: both REFUSE (exit 3) while a cloud-batch run or a
+# job is using the box (tools/cloud-guard.sh) unless --force; only a batch run's own end passes (--batch-finish <lease name>).
+# Sessions and agents never stop the box: the idle watchdog and cloud-batch do. Prints the instance id and ip.
 #
 # Flags:  -t TYPE   instance type (default c8g.8xlarge)     --on-demand / --fallback  as in cloud-run.sh
 #         --idle-min N   --max-min N   --down (stop)   --terminate   --dry-run (validate the launch spec, spend nothing)
+#         --force (stop/terminate although busy)   --batch-finish NAME (cloud-batch's own end)
+#         --check   exit 0 when the lane box is running and answers ssh (cloud-batch asks before it starts each job)
+#         --lease NAME / --release NAME   hold the running box (cloud-batch renews one every minute) / drop the hold
 set -eu
 main() {
   tool=cloud-up
   . "$(dirname "$0")/cloud-lib.sh"
-  type= od=0 fb=0 max=240 idle=5 down=0 term=0 dry=0
+  . "$here/cloud-guard.sh"
+  type= od=0 fb=0 max=240 idle=5 down=0 term=0 dry=0 force=0 fin= lease= release= check=0
   while [ $# -gt 0 ]; do case $1 in
     -t) type=${2:?}; shift 2 ;;
     --on-demand) od=1; shift ;;
@@ -24,7 +30,12 @@ main() {
     --down) down=1; shift ;;
     --terminate) down=1 term=1; shift ;;
     --dry-run) dry=1; shift ;;
-    *) echo "usage: bash tools/cloud-up.sh [-t type] [--on-demand|--fallback] [--idle-min N] [--max-min N] [--down|--terminate] [--dry-run]" >&2; exit 2 ;;
+    --force) force=1; shift ;;
+    --check) check=1; shift ;;
+    --batch-finish) fin=${2:?}; shift 2 ;;
+    --lease) lease=${2:?}; shift 2 ;;
+    --release) release=${2:?}; shift 2 ;;
+    *) echo "usage: bash tools/cloud-up.sh [-t type] [--on-demand|--fallback] [--idle-min N] [--max-min N] [--down|--terminate [--force|--batch-finish NAME]] [--lease NAME|--release NAME] [--check] [--dry-run]" >&2; exit 2 ;;
   esac; done
   case "$idle$max" in ''|*[!0-9]*) echo "$tool: minutes must be numbers" >&2; exit 2 ;; esac
   [ "$idle" -ge 1 ] || { echo "$tool: --idle-min 0 would never stop on idle" >&2; exit 2; }
@@ -35,8 +46,24 @@ main() {
   trap cloud_cleanup EXIT
   if [ $dry -eq 1 ]; then cloud_dry $mode "$type" lane "$max" "$idle"; exit $?; fi
   cloud_find_lane || { echo "$tool: AWS did not answer (describe-instances failed 3 times)" >&2; exit 1; }
+  if [ $check -eq 1 ]; then
+    [ -n "$lane_id" ] && [ "$lane_ip" != None ] || exit 1
+    cloud_open_door 2>/dev/null || :
+    CLOUD_CT=5 ssh_ "ubuntu@$lane_ip" true 2>/dev/null; exit $?
+  fi
+  if [ -n "$lease$release" ]; then  # hold the running box / drop the hold (no box: nothing to hold, the caller finds out at its next job)
+    [ -n "$lane_id" ] || { echo "$tool: no lane up to hold" >&2; exit 1; }
+    cloud_open_door 2>/dev/null || :
+    if [ -n "$lease" ]; then cloud_lease "$lane_ip" "$lease"; else cloud_lease "$lane_ip" "$release" release; fi
+    exit $?
+  fi
   if [ $down -eq 1 ]; then
     [ -n "$lane_id" ] || { echo "$tool: no lane up"; exit 0; }
+    if [ $force -eq 0 ]; then
+      if ! why=$(cloud_may_stop "$lane_ip" "$fin"); then
+        echo "$tool: refused to stop $lane_id: $why (--force overrides; only cloud-batch's own end and the idle watchdog stop the box)" >&2; exit 3
+      fi
+    fi
     if [ $term -eq 1 ]; then
       aws ec2 terminate-instances --instance-ids "$lane_id" >/dev/null && { ledger_close "$lane_id"; cloud_state_clear; echo "$tool: terminated $lane_id"; }
     else

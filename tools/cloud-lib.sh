@@ -89,6 +89,36 @@ cloud_resume() {
   echo "$tool: restarted $iid $box (the stopped box kept its disk: assets, venvs, caches)" >&2
 }
 
+# cloud_adopt_resumed: a lane box that cloud_resume started stays (it is the lane, not an instance this script owns and
+# terminates): hand it to $lane_id/$lane_ip, clear $iid, and record it for tools/lane.sh.
+cloud_adopt_resumed() {
+  lane_id=$iid lane_ip=${box#*@} iid=
+  cloud_state_set "$lane_id" "$lane_ip"
+}
+# cloud_lane_or_resume: sets $lane_id/$lane_ip to the running lane box; when there is none but a STOPPED one, it is resumed
+# (never a new launch: the stopped persistent spot still counts toward the spot quota, so a new box fails with
+# MaxSpotInstanceCountExceeded; 2026-10-20 that failed 20 jobs in 10 s). One caller resumes at a time under
+# $CLOUD_STATE/resume.lock; the others wait for it and find the box up. Returns 1 when AWS did not answer. Nothing running
+# and nothing stopped: $lane_id and $stopped_id stay empty (the caller may launch). A stopped box that would not start:
+# $lane_id empty, $stopped_id set (the caller does NOT launch).
+cloud_lane_or_resume() {
+  local d=$CLOUD_STATE/resume.lock
+  cloud_find_lane || return 1
+  [ -z "$lane_id" ] || return 0
+  until mkdir "$d" 2>/dev/null; do
+    [ "$(mtime_age "$d")" -lt 600 ] || { rmdir "$d" 2>/dev/null || :; continue; }
+    sleep "${SP2_CLOUD_LOCK_POLL:-2}"
+  done
+  resume_lock=$d  # (cloud_cleanup frees it if this script dies holding it)
+  cloud_find_lane || { rmdir "$d"; resume_lock=; return 1; }
+  if [ -z "$lane_id" ]; then
+    stopped_id=
+    if cloud_resume; then cloud_adopt_resumed; fi
+  fi
+  rmdir "$d" 2>/dev/null; resume_lock=
+  return 0
+}
+
 # cloud_attach_profile <ip|iid>: the box reads and writes the artifact bucket as the instance profile $CLOUD_PROFILE
 # (tools/cloud-infra.sh); a box launched before it existed has none. Attached to a running instance, no reboot.
 cloud_attach_profile() {
@@ -175,10 +205,18 @@ cloud_dry() {
 }
 # cloud_start <spot|od> <type> <role> <max> <idle> <label> <fallback 0|1>: launch, wait, boot. Sets $iid, $box, $mode.
 cloud_start() {
-  mode=$1 _t=$2
+  mode=$1 _t=$2 resumed=0
   cloud_budget_ok || return 1
   cloud_userdata "$tmp/user-data" "$4" "$5"
   if ! iid=$(cloud_launch "$mode" "$_t" "$3" "$tmp/user-data" "$6" 2>"$tmp/launch.err"); then
+    # the spot quota is full: the culprit is usually our own stopped lane box (a persistent spot request that still counts).
+    # Start that one instead (it keeps its disk, so there is no bootstrap); $resumed=1: the caller treats it as the lane.
+    if grep -q MaxSpotInstanceCountExceeded "$tmp/launch.err"; then
+      cp "$tmp/launch.err" "$tmp/launch.first"
+      echo "$tool: spot quota full (MaxSpotInstanceCountExceeded); starting the stopped lane box instead of a new one" >&2
+      iid=; if cloud_resume; then resumed=1; return 0; fi
+      iid=; cp "$tmp/launch.first" "$tmp/launch.err"
+    fi
     if [ "$mode" = spot ] && [ "$7" = 1 ]; then
       echo "$tool: no spot $_t ($(tail -1 "$tmp/launch.err")); on demand $CLOUD_OD_TYPE" >&2
       mode=od _t=$CLOUD_OD_TYPE
@@ -200,6 +238,7 @@ cloud_start() {
 # and the box's own `shutdown -h +MAX` ends it in the end anyway.
 cloud_cleanup() {
   trap '' INT TERM
+  [ -z "${resume_lock:-}" ] || rmdir "$resume_lock" 2>/dev/null || :
   if [ -n "${iid:-}" ]; then
     aws ec2 terminate-instances --instance-ids "$iid" >/dev/null \
       && ledger_close "$iid" && echo "$tool: terminated $iid" >&2 \

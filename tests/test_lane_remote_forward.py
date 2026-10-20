@@ -27,8 +27,7 @@ def test_the_jobs_own_exit_status_comes_back(tmp_path):
 
 
 def test_a_lost_ssh_does_not_end_the_job_its_s3_copies_carry_on(tmp_path):
-    """The job is detached: ssh dying while it runs changes nothing. The follower reads the S3 log and status.json,
-    the results come from S3; the job ran once. (A job that ended with 7 ended with 7.)"""
+    """Detached job: a dying ssh changes nothing; the follower reads the S3 log and status.json, the results come from S3."""
     b = Box(tmp_path)
     b.put_back("out.txt", "from the box\n")
     code, reason, err = b.run("echo", FAKE_RUN_EXIT="7", FAKE_POLL_FAIL="99")  # every poll over ssh fails
@@ -49,8 +48,7 @@ def test_a_job_still_running_after_a_drop_is_followed_not_rerun(tmp_path):
 def test_the_log_streams_to_the_caller_as_the_job_writes_it(tmp_path):
     b = Box(tmp_path)
     r = b.popen("echo")
-    out, err = r.communicate(timeout=60)
-    assert r.returncode == 0 and "job output" in out + err, (out, err)
+    assert "job output" in "".join(r.communicate(timeout=60)) and r.returncode == 0
 
 
 @pytest.mark.parametrize("status", ["NOTSTARTED", "UNREACHABLE"])

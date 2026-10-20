@@ -43,7 +43,7 @@ refresh_jobs() {  # re-read the queue (under the add lock): unseen ids are appen
     if [ -z "$i" ]; then
       i=$N; N=$((N + 1)); [ "$paths" != - ] || paths=
       J_id[i]=$id J_owner[i]=$owner J_ref[i]=$ref J_n[i]=$n J_est[i]=$est J_paths[i]=$paths J_cmd[i]=$cmd
-      J_dir[i]=${dir:-$top}; J_st[i]=0
+      J_dir[i]=${dir:-$top}; J_st[i]=0; J_try[i]=0
     fi
     if [ "${J_st[i]}" = 0 ]; then order="$order $i"; fi
   done <<< "$list"
@@ -79,20 +79,61 @@ record_end() {  # record_end <index> <exit> <status>: done/failed/stalled leave 
   echo "cloud-batch: end $id $st exit=$rc wall=${wall}s"
 }
 
+box_gate() {  # 0: the box answers (checked at most every SP2_BATCH_CHECK_S s; a stopped one is started: cloud-up resumes it); 1: not now
+  local now; now=$(date +%s)
+  [ $((now - last_ok)) -ge "${SP2_BATCH_CHECK_S:-20}" ] || return 0
+  [ "$now" -ge "$retry_at" ] || return 1
+  if bash "$UP" --check >/dev/null 2>&1 || bash "$UP" >> "$bdir/up.log" 2>&1; then
+    last_ok=$(date +%s); [ $paused -eq 0 ] || echo "cloud-batch: the box answers again; scheduling resumes"; paused=0; return 0
+  fi
+  [ $paused -ne 0 ] || echo "cloud-batch: the box does not answer (cloud-up failed, see $bdir/up.log); scheduling paused, retrying every ${SP2_BATCH_RETRY_S:-20}s"
+  paused=1; retry_at=$(( $(date +%s) + ${SP2_BATCH_RETRY_S:-20} )); return 1
+}
+
+infra_failure() {  # infra_failure <index> <exit> <wall s>: 0 when the exit is the box's, not the job's (exit 69 = could not ship, 255 = ssh):
+  # within SP2_BATCH_INFRA_S (60) of its start, or the box does not answer now; at most SP2_BATCH_RETRIES (2) times a job
+  case $2 in 69|255) ;; *) return 1 ;; esac
+  [ "${J_try[$1]:-0}" -lt "${SP2_BATCH_RETRIES:-2}" ] || return 1
+  [ "$3" -ge "${SP2_BATCH_INFRA_S:-60}" ] || return 0
+  bash "$UP" --check >/dev/null 2>&1 && return 1 || return 0
+}
+
+requeue_job() {  # requeue_job <index> <exit> <wall>: back to the queue's not-started jobs (never recorded as a failure)
+  local i=$1 id=${J_id[$1]}
+  J_try[i]=$(( ${J_try[i]:-0} + 1 ))
+  echo "cloud-batch: $id exit $2 after ${3}s is the box, not the job: requeued (${J_try[i]}/${SP2_BATCH_RETRIES:-2}); scheduling pauses until the box answers"
+  mv -f "$bdir/$id.log" "$bdir/$id.try${J_try[i]}.log" 2>/dev/null || :
+  rm -f "$bdir/$id.pid" "$bdir/$id.t0"
+  J_st[i]=0; busy=$((busy - J_n[i]))
+  running=$(printf '%s\n' $running | grep -vx "$i" | tr '\n' ' ' || :)
+  last_ok=0 retry_at=0
+}
+
+hold_box() {  # a lease on the box, renewed every SP2_BATCH_LEASE_S (60) s in the background: the watchdog does not stop it in the gaps between jobs
+  local now; now=$(date +%s)
+  [ $((now - last_lease)) -ge "${SP2_BATCH_LEASE_S:-60}" ] || return 0
+  last_lease=$now
+  ( bash "$UP" --lease "$lease_name" >/dev/null 2>&1 ) &
+  lease_pid=$!
+}
+
 write_status() {  # $bdir/status: the numbers `list --running` and other sessions read
   printf 'busy=%d slots=%d running=%d queued=%d t=%d\n' "$busy" "$SLOTS" "$(set -- $running; echo $#)" "$pend" "$(date +%s)" > "$bdir/status.tmp" \
     && mv "$bdir/status.tmp" "$bdir/status"
 }
 
 schedule() {  # runs until the queue is drained (and, with --follow M, has stayed so for M minutes)
-  local i pid rc now low=0 idle=0 stall=${SP2_BATCH_STALL_S:-1200} poll=${SP2_BATCH_POLL:-5} ms=${SP2_BATCH_MIN_S:-60}
+  local i pid rc now t0 wall gate low=0 idle=0 stall=${SP2_BATCH_STALL_S:-1200} poll=${SP2_BATCH_POLL:-5} ms=${SP2_BATCH_MIN_S:-60}
   while :; do
     now=$(date +%s)
     for i in $running; do
       pid=$(cat "$bdir/${J_id[i]}.pid")
       if ! kill -0 "$pid" 2>/dev/null; then
         wait "$pid" && rc=0 || rc=$?
-        if [ $rc -eq 0 ]; then record_end "$i" 0 done; else record_end "$i" "$rc" failed; fi
+        t0=$(cat "$bdir/${J_id[i]}.t0"); wall=$((now - t0))
+        if [ $rc -eq 0 ]; then record_end "$i" 0 done
+        elif infra_failure "$i" "$rc" "$wall"; then requeue_job "$i" "$rc" "$wall"
+        else record_end "$i" "$rc" failed; fi
       elif [ "$(mtime_age "$bdir/${J_id[i]}.log")" -ge "$stall" ]; then
         echo "cloud-batch: ${J_id[i]} silent for ${stall}s: killing (stalled)" >&2
         kill_tree "$pid"; wait "$pid" 2>/dev/null || :
@@ -100,11 +141,13 @@ schedule() {  # runs until the queue is drained (and, with --follow M, has staye
       fi
     done
     refresh_jobs  # jobs `add`ed while the run goes are scheduled like the first ones
-    pend=0
+    hold_box
+    pend=0 gate=1
+    [ -z "${order// /}" ] || box_gate || gate=0  # no box (stopped, or ssh dead): nothing starts until it answers
     for i in $order; do
       # LPT order; a job that does not fit is skipped, so small ones fill the gap. A job wider than
       # the box runs alone.
-      if [ $((busy + J_n[i])) -le "$SLOTS" ] || [ "$busy" -eq 0 ]; then start_job "$i"; else pend=$((pend + 1)); fi
+      if [ $gate -eq 1 ] && { [ $((busy + J_n[i])) -le "$SLOTS" ] || [ "$busy" -eq 0 ]; }; then start_job "$i"; else pend=$((pend + 1)); fi
     done
     write_status
     if [ $((busy * 100)) -lt $((SLOTS * 60)) ]; then  # nudge: under 60 % of the slots for more than 3 minutes

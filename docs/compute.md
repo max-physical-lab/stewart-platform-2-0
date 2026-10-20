@@ -38,10 +38,31 @@ sh tools/lane.sh [-m GB] <n> <指令…>
 
 ## 雲端箱（AWS Graviton）
 
-- `bash tools/cloud-up.sh`：重工作的預設通道。開一台暖機 AWS Graviton（東京 ap-northeast-1，spot c8g.8xlarge，32 vCPU／64 GB；帳號資源記在 `tools/cloud.env`）；已有就沿用。閒置 5 分鐘（`--idle-min`，預設）自動終止，硬上限 240 分鐘（`--max-min`）；`--down` 立刻終止；`--dry-run` 只驗證 launch spec、不花錢。成本約 spot $0.63/小時（8xlarge）+ EBS/IPv4 約 $0.013/小時。**不要預先開機、不要在 session 開頭跑**：`tools/lane.sh`（所有重工作的入口）與 `npm run test:changed` 預設自動轉送雲端，沒機器時才為這個 job 開（約 40 s boot，一次一台，已有就沿用）。手動測試時開機後立刻用完就 `--down`。
-- `bash tools/cloud-run.sh <ref|@work> '<指令>' [路徑…]`：把指令送上雲端（`bash tools/cloud-run.sh HEAD 'npm run space' web/assets design/out`）：暖機在就用它，多個工作透過箱上的 `tools/lane.sh`（依 RAM 定槽數）同時跑、各有自己的 worktree＋venv，共用 `~/.cache/sp2-numba`；沒暖機就冷開一台、跑完（任何離開路徑）終止。程式碼是只含箱上缺的 git bundle 增量（`tools/cloud-ship.sh`），`web/assets`＋`cad/out` 僅在雜湊變了才傳（箱上以內容雜湊定址的檔案庫 `tools/cloud-store.sh`）；`@work` = HEAD＋工作樹變更。結果複製回 `design/out/cloud/<短 ref>/`。測試指令預設拒絕（標 `timing` 的測試只留在本機），不適合量 RTF／計時。
+- `bash tools/cloud-up.sh`：重工作的預設通道（停箱的限制見〈箱子的生命週期〉：`--down` 在有工作時拒絕）。開一台暖機 AWS Graviton（東京 ap-northeast-1，spot c8g.8xlarge，32 vCPU／64 GB；帳號資源記在 `tools/cloud.env`）；已有就沿用。閒置 5 分鐘（`--idle-min`，預設）自動終止，硬上限 240 分鐘（`--max-min`）；`--down` 立刻終止；`--dry-run` 只驗證 launch spec、不花錢。成本約 spot $0.63/小時（8xlarge）+ EBS/IPv4 約 $0.013/小時。**不要預先開機、不要在 session 開頭跑**：`tools/lane.sh`（所有重工作的入口）與 `npm run test:changed` 預設自動轉送雲端，沒機器時才為這個 job 開（約 40 s boot，一次一台，已有就沿用）。手動測試時開機後立刻用完就 `--down`。
+- `bash tools/cloud-run.sh <ref|@work> '<指令>' [路徑…]`：把指令送上雲端（`bash tools/cloud-run.sh HEAD 'npm run space' web/assets design/out`）：暖機在就用它，多個工作透過箱上的 `tools/lane.sh`（依 RAM 定槽數）同時跑、各有自己的 worktree＋venv，共用 `~/.cache/sp2-numba`。**沒有跑著的 lane 箱時，先把停著的 lane 箱開回來（`cloud_lane_or_resume`：同一時間只有一個呼叫者在開，其餘等它），只有「完全沒有 lane 箱」才另開一台自己的（跑完終止）；停著的那台開不起來就退 69，不另開**（見下〈箱子的生命週期〉）。程式碼與建置產物走〈資料路徑〉（GitHub／S3，不經 oscar 上行）；工作 detached，ssh 斷了不影響；`@work` = HEAD＋工作樹變更（patch）。結果從 S3 取回 `design/out/cloud/<短 ref>/`。測試指令預設拒絕（標 `timing` 的測試只留在本機），不適合量 RTF／計時。
 - `bash tools/cloud-gc.sh [-n]`：掃殘留的 sp2 標記實例／spot 請求／磁碟。`npm run test:changed -- --remote` 把未標 `timing` 的測試檔送上雲端。`~/.secrets/sp2-cloud.pem` 是 SSH 金鑰。
 - 雲端 linux-aarch64-openblas 的 golden 在箱上錄（見 [`pitfalls.md`](pitfalls.md#cross-platform)）。
+
+## 箱子的生命週期（鐵律）
+
+**誰能停 lane 箱：只有閒置看門狗與 `cloud-batch run` 自己的收尾。Agent 與 session 一律不准停或終止它**（不跑 `cloud-up.sh --down|--terminate`，不用 aws 直接 stop/terminate）。2026-10-20 一個 session 在主 session 的 batch 跑 4 個工作時停了箱子，工作全死（exit 255），之後 cloud-run 的 cold 路徑對每個工作都另開新箱，撞上 `MaxSpotInstanceCountExceeded`（停著的 persistent spot 仍佔配額、帳號只能有一台 32 vCPU spot），20 多個工作 10 秒內 exit 69。對策（`tools/cloud-guard.sh`、`cloud-lib.sh`、`cloud-batch.sh`）：
+
+- **停箱前守衛**：`cloud-up.sh --down|--terminate` 在有 cloud-batch 在跑（本機 `design/out/cloud/batch-*/status` 120 s 內寫過且 running/queued 非零、或 `cloud-queue.tsv.run` 的 pid 活著，本 checkout 與 main 都看）、或箱上有東西在忙（`cloud-job.sh busy`：active 的 `sp2-job-*` unit、`~/jobs` 下的行程、新鮮的 lease）時**拒絕（exit 3）**；`--force` 才蓋過。只有 batch 收尾可免（`--batch-finish <lease 名>`：放掉自己的 lease、不被自己的 status 擋，箱上別的工作／batch／lease 仍擋；擋下時箱子留給看門狗）。箱子問不到（ssh 失敗）時只看本機檢查，壞掉的箱子仍可停。
+- **lease**：batch 每分鐘（`SP2_BATCH_LEASE_S`）背景呼叫 `cloud-up.sh --lease batch-<stamp>` 在箱上 `~/lease/<名>` 更新一個檔；閒置看門狗（`cloud-idle.sh`）與 `busy` 把 10 分鐘（`SP2_LEASE_MIN`／`SP2_IDLE_LEASE_MIN`）內的 lease 當工作，所以 batch 工作之間的空檔不會被當閒置而停機；batch 死了 lease 自己過期，看門狗照常接手。`--keep` 結束時 `--release`。
+- **`cloud-gc.sh` 不終止跑著的 lane 箱**（只清孤兒的 one-shot 箱、超過 24 h 的停著的 lane 箱、spot 請求、磁碟）；要硬終止用 `cloud-up.sh --terminate --force`，且只在確認沒有工作時。
+- **先開回來再說**：cold 路徑與 `cloud_start` 遇到停著的 lane 箱一律 `cloud_resume`（含 `IncorrectSpotRequestState` 重試），不另開；`cloud_start` 的 launch 撞 `MaxSpotInstanceCountExceeded` 時改開停著的那台（`resumed=1`，呼叫者把它當 lane，不終止）。
+- **batch 對箱子掛掉的處理**：每個工作開跑前（每 `SP2_BATCH_CHECK_S`＝20 s 至多一次）`cloud-up.sh --check`（lane 在跑且 ssh 通），不通就 `cloud-up.sh`（resume）；開不起來就暫停排程、每 `SP2_BATCH_RETRY_S`＝20 s 重試，不把佇列當失敗清空。工作 exit 69／255 且（不到 60 s `SP2_BATCH_INFRA_S`，或此刻箱子不通）視為基礎設施失敗：放回佇列重排（每個工作至多 2 次 `SP2_BATCH_RETRIES`，舊的 log 存成 `<id>.tryN.log`），不寫進 done。
+
+## 資料路徑（S3＋GitHub，oscar 上行只有 ~150–270 kB/s）
+
+oscar 只送意圖（commit SHA＋指令＋manifest ≈ 10 KB）；重的 bytes 全在 AWS 內產生、存放、消費；慢線或斷線只會延後結果出現，不會卡住或失敗工作。S3 `sp2-artifacts-<account>`（`bash tools/cloud-infra.sh` 冪等建立：bucket、lifecycle、IAM role＋instance profile `sp2-box`，開機時掛上）：`objects/<sha256>`(zstd)、`manifests/<asset hash>.json`、`pointers/main.json`、`jobs/<id>/{log,status.json,out/}`。
+
+1. **建置產物** `web/assets`＋`cad/out`：oscar 只把 S3 缺的物件直傳 S3（`aws s3 cp`，每檔重試；`tools/cloud-s3.sh`，已知集合快取 `~/.cache/sp2-cloud/s3-known`），箱子在區域內從 S3 取（`store.sh s3get`）。`bash tools/cloud-seed.sh [--bg] [checkout]` 把 main checkout 灌進 S3 並設為 `main`（冪等、可續傳、首次 ~3 min，之後 worktree 複製 main 的產物上傳 0 bytes）。
+2. **程式碼**：箱子用唯讀 deploy key（SSM `/sp2/deploy-key`）直接從 GitHub fetch（規則 8 已 push），未 commit 變更是 `git diff --binary` patch（KB，>256 KB 走 S3）；GitHub 沒有該 commit 才退回 git bundle。
+3. **工作是 detached 的**：箱上 systemd 單元 `sp2-job-<id>`，log 每 30 s 同步 S3，結束時結果與 `status.json` 進 `jobs/<id>/`；呼叫端（`lane-remote.sh`、`cloud-run.sh`）用短 ssh `poll` 跟 log，ssh 斷了就讀 S3 的 log／status 繼續，結果從 S3 取（ssh tar 為備援）；閒置看門狗把執行中的 `sp2-job-*` 與 lease 算活動。
+4. **工作寫了建置產物**，箱子在結束時發布成 manifest（`tools/cloud-publish.sh`），lane-remote 不把它們當結果拷回，而是背景跑 `bash tools/cloud-pull.sh <main|job id|asset hash> [--to dir] [--bg]`（下行、可續傳、不覆蓋轉發後本機改過的檔；`SP2_PULL_WAIT=1` 等它）；main 的乾淨 build 會更新 `main`。
+
+**S3 取不到就讓 ship 失敗（lane.sh 退 69），不退回 tar over ssh**；測慢線：`SP2_S3_MAX_BW=100KB/s`；逃生門 `SP2_SHIP_LEGACY=1` 用舊 tar-over-ssh＋attached 協定（`tools/cloud-ship-legacy.sh`，下個版本移除）。測試：`tests/test_lane_remote{,_forward,_s3,_code}.py`、`test_cloud_{job,pull,idle,stop,batch}.py`（假 ssh／假 S3）；改這條路徑必須真的送一次 `sh tools/lane.sh 1 …` 上雲端（假 ssh 的測試曾讓兩個 bug 溜過去）。
 
 ## `tools/cloud-batch.sh`（批次執行器）
 
@@ -49,7 +70,7 @@ sh tools/lane.sh [-m GB] <n> <指令…>
 bash tools/cloud-batch.sh add [--dir <checkout>] <owner> <ref> <n> <est_min> <路徑,逗號分隔> '<指令>' | list [--running] | run [--slots S] [--keep] [--follow M]
 ```
 
-「開機→灌滿→關機」批次執行器：重工作不各自開箱，一律經主 session 加進佇列（`design/out/cloud-queue.tsv`，ref 入列時解成 SHA）；**佇列是活的**：`run` 每個 tick 重讀佇列，執行中 `add` 的工作照 LPT/槽上限接著排；`--follow M` 佇列空了還等 M 分鐘新工作才收尾（空佇列則等到第一個工作才開機）；`add --dir` 讓該工作以那個 checkout 為 cwd 跑 cloud-run（它的 web/assets、cad/out 從那出貨，預設 add 所在 checkout）；`list --running` 列執行中工作的已跑時間與 busy/槽數（同數字在 `batch-<UTC>/status`）；busy < 60 % 槽數超過 3 分鐘 log 印 `box underused`，這時該再 add。`run` 開一次暖機（`cloud-up.sh`），依 est 由長到短（LPT）以 `cloud-run.sh -w n` 平行送出、小工作補空檔，同時跑的 n 總和 ≤ S（預設 1.25 × 箱 vCPU，讀 `$CLOUD_STATE/vcpu`，否則 32）；20 分鐘 log 沒新輸出就殺掉標 stalled，失敗不擋其他工作，Ctrl-C 殺子行程後仍寫摘要並關機；佇列清空即 `cloud-up.sh --down`（`--keep` 不關）。完成或失敗的行移到 `cloud-queue.done.tsv`（exit、wall）；log 與 `sar -u` 在 `design/out/cloud/batch-<UTC>/`，摘要 `batch-<UTC>.md`（各工作 exit／wall／copy-back 目錄、買的 vCPU·h 對用掉的、本批花費）。測試 `tests/test_cloud_batch.py`（stub 的 run／up）。
+「開機→灌滿→關機」批次執行器：重工作不各自開箱，一律經主 session 加進佇列（`design/out/cloud-queue.tsv`，ref 入列時解成 SHA）；**佇列是活的**：`run` 每個 tick 重讀佇列，執行中 `add` 的工作照 LPT/槽上限接著排；`--follow M` 佇列空了還等 M 分鐘新工作才收尾（空佇列則等到第一個工作才開機）；`add --dir` 讓該工作以那個 checkout 為 cwd 跑 cloud-run（它的 web/assets、cad/out 從那出貨，預設 add 所在 checkout）；`list --running` 列執行中工作的已跑時間與 busy/槽數（同數字在 `batch-<UTC>/status`）；busy < 60 % 槽數超過 3 分鐘 log 印 `box underused`，這時該再 add。`run` 開一次暖機（`cloud-up.sh`），依 est 由長到短（LPT）以 `cloud-run.sh -w n` 平行送出、小工作補空檔，同時跑的 n 總和 ≤ S（預設 1.25 × 箱 vCPU，讀 `$CLOUD_STATE/vcpu`，否則 32）；20 分鐘 log 沒新輸出就殺掉標 stalled，失敗不擋其他工作，Ctrl-C 殺子行程後仍寫摘要並關機；佇列清空即 `cloud-up.sh --down --batch-finish <lease>`（守衛：箱上還有別的工作／batch 就不停，留給看門狗；`--keep` 不關、只放掉 lease）。工作 id＝佇列與 done 檔裡最大的數字 id＋1（不是列數＋1：列數在列離開佇列後會撞號）。箱子掛掉的處理與 lease 見〈箱子的生命週期〉。完成或失敗的行移到 `cloud-queue.done.tsv`（exit、wall）；log 與 `sar -u` 在 `design/out/cloud/batch-<UTC>/`，摘要 `batch-<UTC>.md`（各工作 exit／wall／copy-back 目錄、買的 vCPU·h 對用掉的、本批花費）。測試 `tests/test_cloud_batch.py`（stub 的 run／up）。
 
 ## 歷史：felix（已退役）
 

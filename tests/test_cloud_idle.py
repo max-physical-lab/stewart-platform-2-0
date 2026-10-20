@@ -1,8 +1,10 @@
 """tools/cloud-idle.sh, the box's idle watchdog, against a fake /proc (SP2_PROC), a fake ssh count and a
 shutdown command that touches a file. Time is shrunk: a tick is 1 s and a "minute" 2 s."""
 
+import os
 import subprocess
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -11,7 +13,7 @@ IDLE = Path(__file__).resolve().parent.parent / "tools" / "cloud-idle.sh"
 
 
 class FakeBox:
-    def __init__(self, tmp: Path, *, ssh: int, busy_cpu: bool, job: bool, rx_per_s: int = 0, nojob_secs: int = 1000, unit: bool = False):
+    def __init__(self, tmp: Path, *, ssh: int, busy_cpu: bool, job: bool, rx_per_s: int = 0, nojob_secs: int = 1000, unit: bool = False, lease: str | None = None):
         self.tmp = tmp
         self.proc = tmp / "proc"
         (self.proc / "net").mkdir(parents=True)
@@ -23,6 +25,12 @@ class FakeBox:
         if job:  # a process whose cwd is under ~/jobs
             (self.proc / "123").mkdir()
             (self.proc / "123" / "cwd").symlink_to(tmp / "jobs" / "lane-x")
+        if lease:  # a cloud-batch run's lease file: fresh (just renewed) or stale (an hour old: its batch is gone)
+            (tmp / "lease").mkdir()
+            (tmp / "lease" / "batch-x").write_text("")
+            if lease == "stale":
+                old = time.time() - 3600
+                os.utime(tmp / "lease" / "batch-x", (old, old))
         (tmp / "units").write_text("sp2-job-lane-x.service loaded active running sp2 job\n" if unit else "")
         self.write()
         self.stop = threading.Event()
@@ -30,12 +38,15 @@ class FakeBox:
         self.env = {"PATH": "/usr/bin:/bin", "SP2_PROC": str(self.proc), "SP2_IDLE_MINFILE": str(tmp / "min"),
                     "SP2_IDLE_SSH": str(tmp / "ssh"), "SP2_IDLE_JOBS": str(tmp / "jobs"), "SP2_IDLE_TICK": "1",
                     "SP2_IDLE_MIN_SECS": "2", "SP2_IDLE_NOJOB_SECS": str(nojob_secs),
-                    "SP2_IDLE_SHUTDOWN": f"touch {tmp / 'down'}", "SP2_IDLE_UNITS": f"cat {tmp / 'units'}"}
+                    "SP2_IDLE_SHUTDOWN": f"touch {tmp / 'down'}", "SP2_IDLE_UNITS": f"cat {tmp / 'units'}",
+                    "SP2_IDLE_LEASE": str(tmp / "lease")}
 
-    def write(self):
-        (self.proc / "stat").write_text(f"cpu  {self.total - self.idle} 0 0 {self.idle} 0 0 0 0\n")
-        (self.proc / "net" / "dev").write_text(
-            f"Inter-|   Receive\n face |bytes\n    lo: 999999999 1 0 0\n  eth0: {self.rx} 1 0 0\n")
+    def write(self):  # (replace, not truncate-and-write: the watchdog reads these while this thread rewrites them)
+        for path, text in ((self.proc / "stat", f"cpu  {self.total - self.idle} 0 0 {self.idle} 0 0 0 0\n"),
+                           (self.proc / "net" / "dev", f"Inter-|   Receive\n face |bytes\n    lo: 999999999 1 0 0\n  eth0: {self.rx} 1 0 0\n")):
+            tmp = path.with_name(path.name + ".new")
+            tmp.write_text(text)
+            os.replace(tmp, path)
 
     def tick(self):  # 100 jiffies a 0.25 s: all busy, or all idle
         while not self.stop.wait(0.25):
@@ -89,3 +100,12 @@ def test_a_job_unit_resets_the_no_job_clock(tmp_path):
 
 def test_a_job_that_ended_leaves_the_box_idle_after_the_wait(tmp_path):
     assert FakeBox(tmp_path, ssh=0, busy_cpu=False, job=False, unit=False).run(8)
+
+
+def test_a_fresh_lease_holds_the_box_between_a_batchs_jobs(tmp_path):
+    """No job unit, no process, a quiet CPU, no ssh: a cloud-batch run renews its lease, so the box is not idle."""
+    assert not FakeBox(tmp_path, ssh=0, busy_cpu=False, job=False, lease="fresh", nojob_secs=3).run(8)
+
+
+def test_a_stale_lease_is_a_dead_batch_and_the_box_goes_idle(tmp_path):
+    assert FakeBox(tmp_path, ssh=0, busy_cpu=False, job=False, lease="stale").run(8)

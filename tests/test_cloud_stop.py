@@ -22,11 +22,22 @@ case "$*" in
   *"Values=running"*) printf '%s\n' "${FAKE_LANE_ROW:-}" ;;
   *"Values=stopped,stopping"*) printf '%s\n' "${FAKE_STOPPED:-}" ;;
   *start-instances*) [ -z "${FAKE_START_FAIL:-}" ] || { echo "InsufficientInstanceCapacity" >&2; exit 254; } ;;
-  *run-instances*) echo i-new ;;
+  *run-instances*) [ -z "${FAKE_RUN_ERR:-}" ] || { echo "$FAKE_RUN_ERR" >&2; exit 254; }; echo i-new ;;
   *describe-spot-instance-requests*) printf '%s\n' "${FAKE_REQS:-}" ;;
 esac
 exit 0
 '''
+
+
+# `sh -s -- busy x` asks the box whether it is busy: FAKE_BUSY (a line) = yes, exit 0; FAKE_BUSY_RC (default 1) = free; 255 = unreachable.
+FAKE_SSH = r'''#!/bin/sh
+echo "$*" >> "$FAKE_DIR/ssh.log"
+cat >/dev/null
+case "$*" in *"-- busy"*) [ -z "${FAKE_BUSY:-}" ] || { echo "$FAKE_BUSY"; exit 0; }; exit "${FAKE_BUSY_RC:-1}" ;; esac
+exit 0
+'''
+
+LANE = "i-lane\t192.0.2.5\t2026-10-20T01:00:00.000Z"
 
 
 class Env:
@@ -34,7 +45,7 @@ class Env:
         self.tmp = tmp
         bin_ = tmp / "bin"
         bin_.mkdir()
-        for name, body in (("aws", FAKE_AWS), ("ssh", "#!/bin/sh\ncat >/dev/null\n"), ("curl", "#!/bin/sh\necho 198.51.100.7\n")):
+        for name, body in (("aws", FAKE_AWS), ("ssh", FAKE_SSH), ("curl", "#!/bin/sh\necho 198.51.100.7\n")):
             (bin_ / name).write_text(body)
             (bin_ / name).chmod(0o755)
         (tmp / "home" / ".secrets").mkdir(parents=True)
@@ -44,13 +55,17 @@ class Env:
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("SP2_", "FAKE_", "CLOUD_"))} | {
             "HOME": str(tmp / "home"), "PATH": f"{bin_}:{os.environ['PATH']}", "TMPDIR": str(tmp),
             "SP2_CLOUD_STATE": str(self.state), "FAKE_DIR": str(tmp / "fake"), "FAKE_IP": "203.0.113.9",
-            "SP2_CLOUD_SSH_POLL": "0"} | fake
+            "SP2_CLOUD_SSH_POLL": "0", "SP2_GUARD_ROOTS": str(tmp / "no-checkout")} | fake
 
     def run(self, script: str, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run(["bash", str(TOOLS / script), *args], env=self.env, capture_output=True, text=True, timeout=60)
 
     def calls(self) -> list[str]:
         p = self.tmp / "fake" / "aws.log"
+        return p.read_text().splitlines() if p.exists() else []
+
+    def ssh_calls(self) -> list[str]:
+        p = self.tmp / "fake" / "ssh.log"
         return p.read_text().splitlines() if p.exists() else []
 
     def called(self, verb: str) -> list[str]:

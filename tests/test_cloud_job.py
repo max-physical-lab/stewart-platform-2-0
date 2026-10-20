@@ -66,3 +66,31 @@ def test_a_job_whose_process_is_gone_without_an_exit_file_is_lost_not_running(tm
     (j / "j1.pid").write_text("999999")  # no such process
     assert h.job("status", "j1").stdout.strip() == "EXIT 137"
     assert h.job("status", "nojob").stdout.strip() == "NOTSTARTED"
+
+
+def test_busy_is_a_fresh_lease_or_a_running_job_and_free_otherwise(tmp_path):
+    """`busy` is what cloud-up --down asks before it stops the box (tools/cloud-guard.sh): exit 0 = busy, 1 = free."""
+    h = Home(tmp_path)
+    r = h.job("busy", "x")
+    assert r.returncode == 1 and r.stdout == ""
+    assert h.job("lease", "batch-1").returncode == 0
+    r = h.job("busy", "x")
+    assert r.returncode == 0 and r.stdout.strip() == "lease batch-1"
+    old = time.time() - 3600
+    os.utime(h.home / "lease" / "batch-1", (old, old))  # a batch that died an hour ago holds nothing
+    assert h.job("busy", "x").returncode == 1
+    h.job("lease", "batch-1")
+    assert h.job("release", "batch-1").returncode == 0 and h.job("busy", "x").returncode == 1
+
+
+def test_busy_sees_a_process_working_in_a_job_dir(tmp_path):
+    h = Home(tmp_path)
+    p = subprocess.Popen(["sleep", "30"], cwd=h.home / "jobs" / "j1")
+    try:
+        if not Path(f"/proc/{p.pid}/cwd").exists():
+            return  # (macOS has no /proc: the box is Linux)
+        r = h.job("busy", "x")
+        assert r.returncode == 0 and "process in ~/jobs" in r.stdout
+    finally:
+        p.kill()
+        p.wait()

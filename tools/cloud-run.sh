@@ -97,7 +97,11 @@ main() {
   cloud_open_door || exit 69
   t0=$(date +%s)
   lane_id= lane_ip=
-  [ $cold -eq 1 ] || cloud_find_lane || { echo "$tool: AWS did not answer (describe-instances failed 3 times)" >&2; exit 69; }
+  stopped_id= resumed=0
+  if [ $cold -eq 0 ]; then  # a running lane, else a stopped one started again; a new box only when there is no lane box at all
+    cloud_lane_or_resume || { echo "$tool: AWS did not answer (describe-instances failed 3 times)" >&2; exit 69; }
+    [ -n "$lane_id" ] || [ -z "$stopped_id" ] || { echo "$tool: the stopped lane box $stopped_id would not start; not launching another (the spot quota is one lane box). bash tools/cloud-up.sh retries" >&2; exit 69; }
+  fi
   if [ -z "$lane_id" ] && [ $up -eq 1 ]; then
     bash "$here/cloud-up.sh" ${type:+-t "$type"} || exit 69
     cloud_find_lane || exit 69
@@ -108,7 +112,8 @@ main() {
     box=ubuntu@$lane_ip where="warm lane $lane_id"
   else
     cloud_start $mode "$type" oneshot "$max" 0 "$short" $fb || exit 69
-    where="$mode $_t $iid"
+    if [ $resumed -eq 1 ]; then cloud_adopt_resumed; box=ubuntu@$lane_ip where="warm lane $lane_id (resumed)"  # (the quota was full: it started the stopped lane box)
+    else where="$mode $_t $iid"; fi
   fi
   [ -n "$p" ] || p=$(( $(ssh_ "$box" nproc --all) / 2 ))
   cloud_ship "$ref" "$short-$$" || { echo "$tool: shipping to the box failed" >&2; exit 69; }

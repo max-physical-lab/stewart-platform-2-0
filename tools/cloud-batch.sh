@@ -37,8 +37,8 @@ UP=${SP2_BATCH_UP:-$here/cloud-up.sh}
 TAB=$(printf '\t')
 . "$here/cloud-batch-lib.sh"
 mkdir -p "$(dirname "$Q")"
-declare -a J_id J_owner J_ref J_n J_est J_paths J_cmd J_dir J_st
-N=0 running= order= busy=0 pend=0 interrupted=0 downed=0 keep=0 follow=0 SLOTS= stamp= bdir= summary= t_start=0 nvcpu=32
+declare -a J_id J_owner J_ref J_n J_est J_paths J_cmd J_dir J_st J_try
+N=0 running= order= busy=0 pend=0 interrupted=0 downed=0 keep=0 follow=0 SLOTS= stamp= bdir= summary= t_start=0 nvcpu=32 last_ok=0 retry_at=0 paused=0 lease_pid= last_lease=0 lease_name=
 
 vcpus() { cat "$CLOUD_STATE/vcpu" 2>/dev/null || echo 32; }
 
@@ -57,7 +57,8 @@ cmd_add() {
   if [ "$ref" = @work ]; then sha=@work; else sha=$(git -C "$dir" rev-parse --verify "$ref^{commit}") || exit 2; fi
   [ -n "$paths" ] || paths=-  # read with a tab IFS would swallow an empty field
   q_lock
-  id=j$(( $( { cat "$Q" "$D" 2>/dev/null || :; } | grep -vc '^#\|^$' || :) + 1 ))
+  # (the highest id ever queued or finished + 1: a row count collides once rows have left the queue; j32 was handed out twice)
+  id=j$(( $( { cat "$Q" "$D" 2>/dev/null || :; } | awk -F'\t' '/^#/ || !NF { next } { i = $1; sub(/^j/, "", i); if (i ~ /^[0-9]+$/ && i + 0 > m) m = i + 0 } END { print m + 0 }' ) + 1 ))
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$owner" "$sha" "$n" "$est" "$paths" "$cmd" "$dir" >> "$Q"
   q_unlock
   echo "queued $id ($owner, ${sha:0:9}, n=$n, ~${est} min, $dir)"
@@ -99,7 +100,12 @@ finish() {
   for i in $running; do kill_tree "$(cat "$bdir/${J_id[i]}.pid" 2>/dev/null)"; done
   for i in $running; do record_end "$i" 130 killed; done
   fetch_sar "$bdir/sar.txt" 2>/dev/null
-  if [ $keep -eq 0 ] && [ $downed -eq 0 ]; then downed=1; bash "$UP" --down; fi
+  if [ -n "$lease_pid" ]; then kill_tree "$lease_pid"; wait "$lease_pid" 2>/dev/null; fi  # (a late renewal must not land after the release)
+  if [ $keep -eq 0 ] && [ $downed -eq 0 ]; then
+    downed=1
+    # our own end: drops our lease; any other job, batch or lease on the box still refuses (tools/cloud-guard.sh) and the idle watchdog takes it
+    bash "$UP" --down --batch-finish "${lease_name:-batch-none}" || echo "cloud-batch: the box stays up: something else is using it (the idle watchdog stops it when that ends)" >&2
+  elif [ -n "$lease_name" ]; then bash "$UP" --release "$lease_name" || :; fi
   write_summary
   echo "cloud-batch: summary $summary"
 }
@@ -119,6 +125,7 @@ cmd_run() {
   done
   nvcpu=$(vcpus); SLOTS=${SLOTS:-$(( nvcpu * 5 / 4 ))}
   stamp=$(date -u +%Y%m%dT%H%M%SZ)
+  lease_name=batch-$stamp
   bdir=$top/design/out/cloud/batch-$stamp; mkdir -p "$bdir"
   summary=$top/design/out/cloud/batch-$stamp.md
   t_start=$(date +%s)
@@ -127,6 +134,7 @@ cmd_run() {
   echo "$$ $bdir" > "$Q.run"  # `list --running` finds the live run (and its status file) here
   refresh_jobs  # so an interrupt during boot still lists every job in the summary
   bash "$UP"
+  last_ok=$(date +%s)
   schedule
 }
 

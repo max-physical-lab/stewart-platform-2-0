@@ -24,6 +24,10 @@
 #   run  <id> <p> <cmd>      the same body attached to this ssh (SP2_SHIP_LEGACY=1: no unit, no S3)
 #   back <id>                tar of what the job wrote (newer than its start mark): the results when S3 is not used
 #   finish <id>              stop what still runs in jobs/<id>, remove it, keep the last 6 refs and 3 asset sets
+#   busy x                   what keeps the box from being stopped, one line each (exit 0 = busy): an active sp2-job-* unit, a
+#                            process in ~/jobs, a fresh lease. Nothing printed, exit 1 = free
+#   lease <name> / release <name>  ~/lease/<name> touched (renewed every minute by a cloud-batch run, which holds the box
+#                            between its jobs; the idle watchdog and `busy` count a lease younger than $SP2_LEASE_MIN, 10 min) / removed
 set -eu
 mode=$1 id=$2; shift 2
 export PATH=$HOME/shims:$HOME/.local/bin:/usr/local/bin:$PATH
@@ -72,6 +76,16 @@ publish() {  # the results to s3://…/jobs/<id>/out/, then status.json (its exi
 }
 
 case $mode in
+lease) mkdir -p ~/lease && : > ~/lease/"$id" ;;
+release) rm -f ~/lease/"$id" ;;
+busy)
+  b=1
+  systemctl list-units 'sp2-job-*' --state=active,activating --no-legend --plain 2>/dev/null | awk '{ print "job unit " $1 }' | grep . && b=0
+  for c in /proc/[0-9]*/cwd; do
+    case $(readlink "$c" 2>/dev/null) in "$HOME"/jobs/*) echo "process in ~/jobs (pid ${c#/proc/})"; b=0; break ;; esac
+  done
+  find ~/lease -type f -mmin "-${SP2_LEASE_MIN:-10}" 2>/dev/null | sed 's|.*/|lease |' | grep . && b=0
+  exit $b ;;
 gitfetch)  # the commit from GitHub, not from the caller's uplink; 1: not possible (the caller sends a bundle)
   sha=$1 url=$2
   key=$HOME/.ssh/sp2-deploy
