@@ -1,15 +1,15 @@
 """Catch's lateral reach: how far the level plate may slide sideways at each height -> motion_space.json home.lateral.
 
-    uv run python -m catching.lateral [-j N]   (a step of `npm run space`, after catching.heave; minutes)
+    uv run python -m catching.lateral [-j N]   (a step of `npm run space`, after catching.heave; ~30 s at 16 processes)
 
-An intercept moves the level plate under the ball (pose x, y at the plan's z; catching/intercept.py).
+An intercept moves the level plate under the ball (pose x, y at the plan's z; catching/intercept.py, catching/slide.py).
 At every Z_STEP of the centre line's range (home.heave) and every A_STEP of azimuth, the certified walk
 (twin/space.py segment: the operating error's ball around every pose feasible) from (0, 0, z) straight
 out along the azimuth at constant z stops at the wall: home.lateral = {z: [...], az: [...] (deg),
 r: [[...]] (mm, per z per azimuth), err, stops: {kind: count}}. The table certifies those rays; the
 planner's polygon between them and between heights is the conservative interpolation
-(catching/slide.py reach: the smaller neighbour, less a margin), its paths sampled against the
-walls offline (catching/slide.py audit).
+(catching/slide.py reach: the smaller neighbour, less a margin), its paths checked
+against the cranks' IK and rate along the way (catching/slide.py _ok).
 """
 
 from __future__ import annotations

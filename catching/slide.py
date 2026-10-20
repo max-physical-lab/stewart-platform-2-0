@@ -9,7 +9,6 @@ A_LAT sideways and, with the heave, CRANK_SHARE of the cranks' rate cap; when no
 from __future__ import annotations
 
 import math
-from functools import lru_cache
 
 import numpy as np
 
@@ -28,13 +27,19 @@ GUARD = 0.03  # s: the slide ends this long before the first contact (an estimat
 DT = 2e-3  # s between the samples a slide is checked at
 
 
-@lru_cache(maxsize=1)
+_TABLE: list = [None, None]  # (the motion space it was read from, (z, az, r))
+
+
 def _table() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    lat = assets()[1]["home"].get("lateral")
-    if lat is None:
-        raise RuntimeError("motion_space.json has no home.lateral: run `uv run python -m catching.lateral` "
-                           "(npm run space's step)")
-    return np.asarray(lat["z"]), np.asarray(lat["az"]), np.asarray(lat["r"])
+    """home.lateral as arrays, re-read when catching/machine.py's assets() is (a rebuild: fresh(), refresh())."""
+    ms = assets()[1]
+    if _TABLE[0] is not ms:
+        lat = ms["home"].get("lateral")
+        if lat is None:
+            raise RuntimeError("motion_space.json has no home.lateral: run `uv run python -m catching.lateral` "
+                               "(npm run space's step)")
+        _TABLE[:] = [ms, (np.asarray(lat["z"]), np.asarray(lat["az"]), np.asarray(lat["r"]))]
+    return _TABLE[1]
 
 
 def reach(z, az) -> np.ndarray:
