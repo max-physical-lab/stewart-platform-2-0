@@ -141,12 +141,12 @@ A = home + (−22.5, 113.2, −30.4, 9.0°, 22.9°, 7.9°)，σ_min 0.077（認�
 
 ## 6. 建議與待辦
 
-決策（需要決定就照這個做；都會改預設行為，所以本分支沒改）：
+決策（都會改預設行為；1、3、4、5 已由後續分支採用）：
 1. **動作空間加條件邊際**（已採用：`space/condition.py`，σ_min(Ã) ≥ 0.25 於姿態與誤差球的 27 個狀態，SEARCH 13；任務盒、平衡錐、打擊面最低 0.38，不受影響）：在 `space/` 的姿態判定加一條「線性重力下垂 `sagMm` ≤ 0.5 mm」（`mech/singular.py` 的 Jq、`mech/dynamics.py` 的 g、`drive_loop` 的 k；每姿態 ~1 ms），或等價的 σ_min(Ã) ≥ 0.25。刪 ~11.5 % 的認證體積，全在邊緣；極值（`motion_space.json` extents）會縮。改了要 `SEARCH` 加一、重跑 `npm run space`。若不想動空間，至少 Stream 的接受與 Move 的規劃都要用同一條。
 2. ~~修 Stream 崩潰~~：已修（`claude/stream-gravity`，§5.4）。
-3. **扭擊手勢上限**：`HIT["torque"]` 0.8 N·m·s ≥ roll 的 stall 門檻 0.795（pitch 0.83）：降到 ≤ 0.5（四成餘量）。
-4. **電池的 chirp**：上限提到 ≥ 100 Hz（drive 模態 41–57 Hz），或改用錘擊 + ERA（`host/tapmodes.py`）。
-5. **約束柔度**：`claude/weld-stiff`（weld solimp (0.99, 0.999)，`tests/test_weld_fidelity.py`）；要 `npm run assets` 與 fwsend_pin golden 重錄。真實的柔度來源（皮帶彈性、背隙）仍未建模。
+3. ~~扭擊手勢上限~~：已改（`HIT["torque"]` 0.8 → 0.5 N·m·s，`claude/hit-cap-chirp`；roll 的 stall 門檻 0.795）。
+4. ~~電池的 chirp~~：已改（0.5–100 Hz，`claude/hit-cap-chirp`）。
+5. ~~約束柔度~~：已改（weld solimp (0.99, 0.999)，`claude/weld-stiff`，隨 `claude/assets-combo-proof` 的資產重建；`tests/test_weld_fidelity.py`：重建後的 plant 位移是驅動器模型的 1.04 倍）。真實的柔度來源（皮帶彈性、背隙）仍未建模。
 
 待補（雲端 r5，已排）：σ 線的錘擊與推梯子（rq-p1）、近奇異姿態的持續推（rq-p2）、1 M 取樣的地圖與 3000 條射線（rq-j31/32）、標準姿態的 ERA（rq-j35）。它們會加數字，不改上面的結論；落地後更新本頁 §3、§5.3。
 
