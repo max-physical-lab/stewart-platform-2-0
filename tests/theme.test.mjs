@@ -66,16 +66,25 @@ test('a storage that throws never breaks the page: the look still applies for th
   assert.doesNotThrow(() => setTheme(null));
 });
 
+test('the startup repaint sees the stored choice already applied', () => {
+  page({ system: false, stored: 'dark' });
+  const seen = [];
+  initTheme(() => seen.push(getTheme()));
+  assert.deepEqual(seen, ['dark']); // once, at startup, with the pin in effect
+});
+
 test('a choice made on the other page (same key, storage event) is applied and repaints', () => {
   const p = page({ system: false });
   let repaints = 0;
   initTheme(() => { repaints++; });
+  assert.equal(repaints, 1); // the startup call
   p.map.set(KEY, 'dark');
   p.listeners.storage({ key: 'some-other-key' });
   assert.equal(p.root.dataset.theme, undefined); // another key: nothing
+  assert.equal(repaints, 1);
   p.listeners.storage({ key: KEY });
   assert.equal(p.root.dataset.theme, 'dark');
-  assert.equal(repaints, 1);
+  assert.equal(repaints, 2);
 });
 
 test('a change of the system look repaints the page', () => {
@@ -83,5 +92,5 @@ test('a change of the system look repaints the page', () => {
   let repaints = 0;
   initTheme(() => { repaints++; });
   p.listeners['media change']();
-  assert.equal(repaints, 1);
+  assert.equal(repaints, 2); // the startup call and this one
 });

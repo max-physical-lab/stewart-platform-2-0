@@ -27,9 +27,14 @@ const loading = document.getElementById('loading'), sys = document.getElementByI
 const themeBtn = document.getElementById('theme');
 
 // the look: the stored choice before the page is drawn; the Dark button shows the look in effect
-const paintTheme = () => themeBtn.classList.toggle('on', getTheme() === 'dark');
+// (.btn.primary, look/components.css: the accent fill that marks it pressed)
+const paintTheme = () => {
+  const dark = getTheme() === 'dark';
+  themeBtn.classList.toggle('primary', dark);
+  themeBtn.setAttribute('aria-pressed', String(dark));
+};
 themeBtn.addEventListener('click', () => { setTheme(getTheme() === 'dark' ? 'light' : 'dark'); paintTheme(); });
-initTheme(paintTheme);
+initTheme(paintTheme); // paints now (the stored choice) and after each change
 
 async function json(url) {
   const r = await fetch(url);

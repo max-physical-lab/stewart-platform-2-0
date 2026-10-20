@@ -11,6 +11,13 @@ import { el, settled, shut } from '../control/ui.js';
 
 const KEY = 'stewart.eyecam';
 const MARGIN = 8; // px: the panel stays this far inside the window
+const DEFAULT_W = 320; // px: the camera window's width when no --dock-w is defined (eyeview.js sizes as at it)
+
+// The width the window opens at: --dock-w (a CSS length, px) when defined, else DEFAULT_W.
+export function dockWidth(raw) {
+  const w = parseFloat(raw);
+  return Number.isFinite(w) ? w : DEFAULT_W;
+}
 
 function recall() {
   try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; }
@@ -24,9 +31,9 @@ export function eyeCam(app) {
   const [rw, rh] = cam.resolution;
   // a phone: collapsed, at the bottom left (the docks fill the top; place() keeps it inside)
   const phone = window.innerWidth <= 640; // look/components.css
-  // its width: the dock's (--dock-w, look/tokens.css); none defined: the CSS's own (.eyecam-view)
-  const dock = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock-w'));
-  const state = { x: phone ? 12 : 288, y: phone ? window.innerHeight : 56, w: Number.isFinite(dock) ? dock : null,
+  // its width: the dock's (--dock-w, look/tokens.css) or the default; the user's own (recalled) wins below
+  const dock = getComputedStyle(document.documentElement).getPropertyValue('--dock-w');
+  const state = { x: phone ? 12 : 288, y: phone ? window.innerHeight : 56, w: dockWidth(dock),
     open: !phone, fov: cam.fov_deg, ...recall() };
   const eye = eyeView(app, { onFov: (d) => { state.fov = d; remember(state); } });
   const toggle = el('button', { class: 'btn', title: 'collapse / expand' }, '−');

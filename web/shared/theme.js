@@ -21,8 +21,9 @@ function apply(pin) {
   else delete root.dataset.theme;
 }
 
-// Applies the stored choice and follows the system and other pages; onChange()
-// after any of those changes the look (the caller repaints its own controls).
+// Applies the stored choice and follows the system and other pages. onChange()
+// runs once now, when the look is applied, and after each later change: the
+// caller repaints its own controls, so none is left showing the wrong state.
 export function initTheme(onChange = () => {}) {
   const pin = read();
   apply(pin);
@@ -33,6 +34,7 @@ export function initTheme(onChange = () => {}) {
     apply(read());
     onChange();
   });
+  onChange();
 }
 
 // The look in effect: 'light' | 'dark'.
