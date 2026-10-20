@@ -31,7 +31,6 @@ class Throw:
         self.t = 0.0
         self.kick = kick
         self.legs = []
-        t0 = 0.0
         p, v = np.asarray(p0, float), np.asarray(v0, float)
         events = [(0.0, np.zeros(3))] + ([kick] if kick else [])
         for k, (tk, dv) in enumerate(events):
@@ -102,7 +101,6 @@ def test_rays_from_three_cameras_converge_on_the_flight_and_are_not_overconfiden
         vs = views(src, tr, 0.25)
         feed(f, vs)
         est = f.at(f.t)
-        p_true, v_true = src.ball()[0], None
         # truth at the filter's time (the last exposure)
         pt = Throw._at(src.legs[0], f.t)
         vt = Throw._vel(src.legs[0], f.t)
@@ -110,7 +108,6 @@ def test_rays_from_three_cameras_converge_on_the_flight_and_are_not_overconfiden
         nees.append(e @ np.linalg.solve(f.P, e))  # 6-dof
         svz.append(est["sigma_vz"])
         assert np.abs(e[:3]).max() < 3.0 and np.abs(e[3:]).max() < 120.0
-        del p_true, v_true
     assert np.mean(nees) < 9.0  # chi2 with 6 dof has mean 6: conservative is fine, overconfident (≫ 6) is not
     assert max(svz) < 80.0
 
