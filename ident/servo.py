@@ -92,6 +92,23 @@ def reflected(rig: dict, pose=HOME) -> np.ndarray:
     return (np.diag(M) - d["inertia"]) / (d["efficiency"] * d["ratio"] ** 2)
 
 
+def effective(rig: dict, run, pose=HOME) -> float:
+    """The load inertia seen from the motor along the motion the stream actually made (kg·m²): the Rayleigh quotient of
+    the host's load matrix (M less the armature, through η·N²) over the crank steps the host sent. What the ceilings
+    meet is this, not a leg's own diagonal: six legs moving together share the plate."""
+    from balance.params import drive
+    from host.dynamics import Dynamics
+    d = drive(rig, load()[1]["j0"])
+    M = Dynamics(rig).model(np.asarray(pose, float))["M"] - d["inertia"] * np.eye(M_N)
+    dq = np.diff(run.sent, axis=0)
+    edge = dq[np.linalg.norm(dq, axis=1) > 0.2 * np.linalg.norm(dq, axis=1).max()]
+    R = edge.T @ edge
+    return float(np.trace(M @ R) / np.trace(R) / (d["efficiency"] * d["ratio"] ** 2))
+
+
+M_N = 6
+
+
 def fit(run, ratio: float, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP, start: float = SKIP) -> Fit:
     """All six legs of a Run (ident/log.py) of the `excite` stream; ratio: the gear ratio N."""
     P0, p0, _ = nominal(vdc)

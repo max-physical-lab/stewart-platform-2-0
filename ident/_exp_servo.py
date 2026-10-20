@@ -24,16 +24,18 @@ def one(name):
     t0 = time.time()
     f = servo.fit(run, ratio)
     jr = servo.reflected(rig)
-    return name, p, fixed, f, jr, time.time() - t0
+    jre = servo.effective(rig, run)
+    return name, p, fixed, f, (jr, jre), time.time() - t0
 
 if __name__ == "__main__":
     with ProcessPoolExecutor(int(os.environ.get("SP2_WORKERS", 1)), mp_context=mp.get_context("spawn")) as ex:
         res = list(ex.map(one, list(CASES)))
     for name, p, fixed, f, jr, dt in res:
-        j0s = f.j0(fixed["j0"], jr.mean())
+        jr, jre = jr
+        j0s = f.j0(fixed["j0"], jre)
         mod = CASES[name]
         jr_ratio = jr.mean() / fixed["j0"]
-        rho_true = (fixed["j0"] * mod.get("j0", 1.0)) / (fixed["j0"] * mod.get("j0", 1.0) + jr.mean())
-        print("%-9s kp %.0f (true %.0f) | kv_eff %.0f±%.0f (true %.0f) | td %.2f ms mean, ±%.2f spread (true %.2f + path) | J0 %.3f x nominal (true %.2f) | c_acc %.3f c_brk %.3f | rms %.4f rad | Jr/J0 %.3f | fit %.0f s" % (
+        rho_true = (fixed["j0"] * mod.get("j0", 1.0)) / (fixed["j0"] * mod.get("j0", 1.0) + jre)
+        print("%-9s kp %.0f (true %.0f) | kv_eff %.0f±%.0f (true %.0f) | td %.2f ms mean, ±%.2f spread (true %.2f + path) | J0 %.3f x nominal (true %.2f) | c_acc %.3f c_brk %.3f | rms %.4f rad | Jr/J0 diag %.3f eff %.3f | fit %.0f s" % (
             name, f.kp, p["kp"] * mod.get("kp", 1), f.kv, f.sd["kv"], p["kv"] * mod.get("kv", 1) * rho_true, f.td.mean() * 1e3, f.td.std() * 1e3,
-            (p["td"] + mod.get("td", 0)) * 1e3, j0s / fixed["j0"], mod.get("j0", 1.0), f.c_acc, f.c_brk, f.rms.mean(), jr_ratio, dt), flush=True)
+            (p["td"] + mod.get("td", 0)) * 1e3, j0s / fixed["j0"], mod.get("j0", 1.0), f.c_acc, f.c_brk, f.rms.mean(), jr_ratio, jre / fixed["j0"], dt), flush=True)
