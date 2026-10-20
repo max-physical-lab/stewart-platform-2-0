@@ -184,6 +184,17 @@ def test_the_box_the_gate_runs_on_is_not_seen(tmp_path):
     assert not (live / "calls").exists(), (live / "calls").read_text()
 
 
+def test_a_resubmitted_id_is_running_not_lost_while_its_new_process_starts(tmp_path):
+    """The earlier run's jobs/<id>.pid (a dead process) must not survive a submit: with it, `status` said EXIT 137 until the new drun wrote its own pid, and a
+    caller that waits for the end (the cpu test below, on Linux) read an empty log of a job that had not started."""
+    h = Home(tmp_path)
+    (h.home / "jobs" / "j1.pid").write_text("999999")
+    h.job("submit", "j1", "1", "sleep 1")
+    assert not (h.home / "jobs" / "j1.pid").exists() or (h.home / "jobs" / "j1.pid").read_text().strip() != "999999"
+    assert h.job("status", "j1").stdout.strip() == "RUNNING"
+    h.wait_exit()
+
+
 def _cpu_line(h):
     m = re.search(r"^@@SP2 cpu_s=(\d+\.\d) wall_s=(\d+) p=(\d+)$", (h.home / "jobs" / "j1.log").read_text(), re.M)
     return (float(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
@@ -195,7 +206,7 @@ def test_the_log_ends_with_the_cpu_seconds_the_job_burned_for_the_caller_to_lear
     h.job("submit", "j1", "2", "i=0; while [ $i -lt 150000 ]; do i=$((i + 1)); done")
     h.wait_exit()
     got = _cpu_line(h)
-    assert got and got[0] > 0.05 and got[2] == 2, got
+    assert got and got[0] > 0.05 and got[2] == 2, (got, (h.home / "jobs" / "j1.log").read_text())
 
 
 def test_under_systemd_the_cpu_seconds_are_the_units_cgroup_usage(tmp_path):
@@ -211,9 +222,9 @@ def test_under_systemd_the_cpu_seconds_are_the_units_cgroup_usage(tmp_path):
     h.job("submit", "j1", "3", "true")
     h.wait_exit()
     got = _cpu_line(h)
-    assert got and got[0] == 12.3 and got[2] == 3, got
+    assert got and got[0] == 12.3 and got[2] == 3, (got, (h.home / "jobs" / "j1.log").read_text())
     (tmp_path / "proc_cgroup").write_text("0::/user.slice\n")  # the ssh session's cgroup: not the job's
     h.job("submit", "j1", "3", "true")
     h.wait_exit()
     got = _cpu_line(h)
-    assert got and got[0] < 5, got
+    assert got and got[0] < 5, (got, (h.home / "jobs" / "j1.log").read_text())
