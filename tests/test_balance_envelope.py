@@ -53,7 +53,9 @@ def test_the_cap_is_certified_and_binds_where_recorded(name, recorded):
     s = Space()
     try:
         t, stop = reach(s, home, c, r["push"], r["walk"]["to"])  # the binding walk, again
-        assert stop is not None and t == r["walk"]["at"] and floor2(t) == r["cap"], (t, stop)
+        # the walk's stop is a root found by bisection through libm and BLAS: the recording platform's last digits
+        # (1e-14 apart on linux) are not part of the claim, which is where the walk stops (rtol 1e-12) and the cap under it
+        assert stop is not None and t == pytest.approx(r["walk"]["at"], rel=1e-12) and floor2(t) == r["cap"], (t, stop)
         for push in sorted({r["push"], *range(0, 360, 60)}):  # walked to the cap when recorded
             assert reach(s, home, c, push, r["cap"]) == (r["cap"], None), push
     finally:
