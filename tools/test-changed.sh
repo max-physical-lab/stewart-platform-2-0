@@ -54,8 +54,10 @@ if [ $remote -eq 1 ]; then
       echo "test:changed: today's cloud budget is spent (CLOUD_DAY_BUDGET); the $rn non-timing pytest files are NOT run on this laptop. Run them here on purpose: SP2_LOCAL=1 npm run test:changed" >&2
       rpy=1
     else
+      # -v: each test's worker and order in the kept log (an order-dependent failure under worksteal is then a list to
+      # replay in one process, not a guess: tests/test_host_catch_live.py failed once that way, 2026-10-20, never again)
       bash tools/cloud-run.sh --up --allow-tests --lane-prio 0 -w "$rw" @work \
-        "uv run pytest -q -m 'not slow and not timing' -n \$SP2_WORKERS --dist worksteal$rfiles" >"$rlog" 2>&1 &
+        "uv run pytest -v -m 'not slow and not timing' -n \$SP2_WORKERS --dist worksteal$rfiles" >"$rlog" 2>&1 &
       rpid=$!
     fi
   fi
@@ -97,7 +99,7 @@ if [ -n "$rpid" ]; then
       rw=1; [ "$rn" -le 3 ] || rw=2
       rlane=; uv run python -m source.affected --heavy $rfiles && rlane="sh tools/lane.sh $rw"
       export SP2_LOCAL=1
-      if [ "$rn" -gt 3 ]; then $rlane uv run pytest -q -m 'not slow and not timing' -n 2 --dist worksteal $rfiles >"$rlog" 2>&1 || rpy=$?
+      if [ "$rn" -gt 3 ]; then $rlane uv run pytest -v -m 'not slow and not timing' -n 2 --dist worksteal $rfiles >"$rlog" 2>&1 || rpy=$?
       else $rlane uv run pytest -q -m 'not slow and not timing' $rfiles >"$rlog" 2>&1 || rpy=$?; fi
     else
       refused=1; rpy=1
