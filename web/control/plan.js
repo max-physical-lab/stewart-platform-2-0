@@ -6,6 +6,6 @@ export const PLAN = { left: ['power', 'target', 'script', 'collision', 'pitcher'
     tracking: 'm', ball: 'm', camera: 's' },
   // the smallest size a window's own layout may take when the desk does not fit (win/desk.js fit): min per window (its controls
   // stay usable), else 's' (its summary) — or the collapsed 'c' for those shrink lists, the first shrunk first
-  min: { power: 'm', target: 'm' },
-  shrink: ['disturb', 'pitcher', 'script', 'collision', 'return', 'camera', 'tracking', 'drives', 'ball', 'time', 'now'],
+  min: { power: 'm', target: 'm', disturb: 'm' }, // Disturb keeps its kind row and End loads: it never collapses to its title
+  shrink: ['tracking', 'drives', 'time', 'ball', 'camera', 'now', 'return', 'collision', 'script', 'pitcher'], // charts and instruments first
   safety: ['power'] }; // windows that stay above every other one (win/desk.js lift): nothing covers their controls

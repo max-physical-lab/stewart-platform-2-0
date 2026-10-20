@@ -1,15 +1,14 @@
 // The control page's desk: every card and panel is a window over the view
 // (look/desk.css). Dragged by its grip or title (Shift snaps); − / + step its
 // size, collapsed (c) first. Math: win/geometry.js; overlap rules: win/layout.js.
-// Until the user moves a window, the plan lays the shown ones out (columns and a
-// bottom row) whenever one is shown, hidden or changes height, or the view
-// changes; fit steps the unsaved ones down to fit, resolve moves the unsaved one
-// of any two that overlap. Once moved, the layout is the user's: each window kept
-// by its nearest corner (its anchor), remembered in this browser (a convenience).
-// Reset layout forgets it. A phone (win/phone.js) uses a bottom sheet instead.
+// The plan lays the shown ones out (columns and a bottom row) whenever one is shown,
+// hidden or changes height, or the view changes; fit steps the unplaced ones down to
+// fit, resolve moves the unplaced one of any two that overlap. A window the user
+// moved or sized is theirs: kept by its nearest corner (its anchor), remembered in
+// this browser; the others move aside for it. The view's top is measured under the bar.
 import { el } from '../ui.js';
 import { G, M, TOP, anchorOf, defaults, fromAnchor, keep, snap, stepped } from './geometry.js';
-import { clashes, clear } from './layout.js';
+import { clashes, clear, valid } from './layout.js';
 import { PHONE } from './phone.js';
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const store = (k, v) => {
@@ -17,28 +16,25 @@ const store = (k, v) => {
 };
 const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
 const NO_DRAG = '.lights, button, input, select, textarea, label, a'; // a head's parts that are not its blank room
-const view = () => ({ w: window.innerWidth, h: window.innerHeight });
-// a remembered layout as it should be (another version's, or a hand-edited one: what is not, is dropped)
-const fine = (a) => a && (a.h === 'l' || a.h === 'r') && (a.v === 't' || a.v === 'b')
-  && Number.isFinite(a.x) && Number.isFinite(a.y);
-function valid(s) {
-  if (!s || typeof s !== 'object' || Array.isArray(s)) return null;
-  const out = Object.fromEntries(Object.entries(s).filter(([, e]) => e && fine(e.a) && typeof e.s === 'string'));
-  return Object.keys(out).length ? out : null;
-}
 
 // plan: {left, right, bottom: [ids] (the default columns and row, in order),
 // fill: the bottom row's id that takes the room left, sizes: {id: size} the
 // default sizes, min, shrink, safety (win/plan.js); obstacles(): elements to
 // snap to besides the windows (the top bar, the view cube); key: where the
 // layout is remembered.
-export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] }) {
+export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], band = () => [] }) {
   const root = el('main', { class: 'desk' });
   const gv = el('div', { class: 'guide v' }), gh = el('div', { class: 'guide h' }), toast = el('div', { class: 'toast' });
   document.body.append(root, gv, gh, toast);
   const wins = new Map(); // id -> window
   const observers = []; // every window's ResizeObserver (dispose)
   let saved = valid(load(key)); // {id: {a: anchor, s: size}} | null: the plan's
+  // the view's top: under what hangs from the top (band(): the bar, the chip row, the paused badge), measured; +G
+  const view = () => {
+    const bs = band().filter(Boolean).map(box).filter((b) => b.h > 0);
+    return { w: window.innerWidth, h: window.innerHeight, top: bs.length ? Math.max(...bs.map((b) => b.y + b.h)) + G : TOP };
+  };
+  const bandRO = new ResizeObserver(() => later(true)); // the bar wraps, a chip or the paused badge shows: the top moves
   let z = 1, drag = null, queued = 0, missed = false; // missed: a layout skipped while dragging
   const phone = window.matchMedia(PHONE);
   const shown = () => [...wins.values()].filter((w) => !w.root.hidden);
@@ -126,7 +122,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
         setSize(w, s && w.sizes.includes(s) ? s : (saved && w.size) || plan.sizes[w.id] || w.sizes[w.sizes.length - 1]);
       }
     }
-    const top = Math.max(TOP, ...obstacles().map((o) => box(o)).filter((b) => b.y < 40).map((b) => b.y + b.h + G));
+    const top = view().top;
     if (resize) fit(top);
     let at = lay(top);
     const f = wins.get(plan.fill);
@@ -151,9 +147,12 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
     queued ||= setTimeout(() => { const r = resizing; resizing = false; arrange(r); });
   };
 
-  function save() {
-    saved = Object.fromEntries(Object.entries(saved ?? {}).filter(([id]) => wins.has(id))); // windows that are gone: forgotten
-    for (const w of shown()) saved[w.id] = { a: w.anchor, s: w.size };
+  // the user's windows: the one just moved or sized (id) and those already theirs (their anchor and size follow);
+  // the plan's others stay the plan's. Gone windows are forgotten; none left: the plan's again (null)
+  function save(id = null) {
+    const next = Object.fromEntries(Object.entries(saved ?? {}).filter(([k]) => wins.has(k)));
+    for (const w of shown()) if (w.id === id || next[w.id]) next[w.id] = { a: w.anchor, s: w.size };
+    saved = Object.keys(next).length ? next : null;
     store(key, saved);
   }
 
@@ -173,7 +172,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
       say(`no room: ${w.title}`);
       return;
     }
-    save();
+    save(w.id);
   }
 
   // ---- dragging: the grip only; Shift snaps (pressed or let go mid-drag too) ----
@@ -208,9 +207,10 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
     drag.w.root.classList.remove('dragging');
     guide(gv, null);
     guide(gh, null);
+    const id = drag.w.id;
     drag = null;
-    if (missed) { missed = false; arrange(true); } // what changed meanwhile (a window shown or hidden), placed before it is kept
-    save();
+    save(id); // the moved window is the user's before anything is placed
+    if (missed) { missed = false; arrange(true); } // what changed meanwhile (a window shown or hidden)
   }
   const shift = (on) => (e) => { if (drag && e.key === 'Shift' && drag.shift !== on) { drag.shift = on; move(); } };
   const down = shift(true), up = shift(false);
@@ -279,7 +279,8 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
   return {
     add,
     // after every window is added: the remembered layout, else the plan's
-    ready() { stack(); arrange(true); },
+    // the first pass; and once the fonts are in (the windows' heights settle), another
+    ready() { stack(); arrange(true); band().forEach((e) => e && bandRO.observe(e)); document.fonts?.ready.then(() => later(true)); },
     reset() {
       saved = null;
       store(key, null);
@@ -287,7 +288,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
     },
     // the observers and listeners go, and the desk's elements with them (the page is torn down)
     dispose() {
-      for (const o of observers) o.disconnect();
+      for (const o of [...observers, bandRO]) o.disconnect();
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('resize', onResize);

@@ -2,14 +2,23 @@
 // overlaps, whether a layout is clear, the nearest free place for a box, and
 // which windows move to clear the overlaps. Boxes are {x, y, w, h} in CSS px;
 // the view is {w, h}. A box's id and saved flag ride along ({id, saved}).
-import { G, M, TOP } from './geometry.js';
+import { G, M, topOf } from './geometry.js';
 
 const STEP = 16; // px: the grid the nearest free place is searched on, after the windows' own edges
+
+// a remembered layout as it should be ({id: {a: anchor, s: size}}; another version's, or a hand-edited one: what is not, is dropped)
+const fine = (a) => a && (a.h === 'l' || a.h === 'r') && (a.v === 't' || a.v === 'b')
+  && Number.isFinite(a.x) && Number.isFinite(a.y);
+export function valid(s) {
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return null;
+  const out = Object.fromEntries(Object.entries(s).filter(([, e]) => e && fine(e.a) && typeof e.s === 'string'));
+  return Object.keys(out).length ? out : null;
+}
 
 export const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 // a box inside the view: its margins M (the top: TOP, under the top bar)
-const inside = (b, view) => b.x >= M && b.x + b.w <= view.w - M && b.y >= TOP && b.y + b.h <= view.h - M;
+const inside = (b, view) => b.x >= M && b.x + b.w <= view.w - M && b.y >= topOf(view) && b.y + b.h <= view.h - M;
 
 // The nearest place {x, y} where a box of b's size is inside the view and
 // clear of the others, from `from`: beside or below or above one of them, or
@@ -19,7 +28,7 @@ export function nearestFree({ w, h }, others, view, from) {
   for (const o of others) {
     cands.push({ x: o.x, y: o.y + o.h + G }, { x: o.x, y: o.y - G - h }, { x: o.x + o.w + G, y: o.y }, { x: o.x - G - w, y: o.y });
   }
-  for (let y = TOP; y <= view.h - M - h; y += STEP) for (let x = M; x <= view.w - M - w; x += STEP) cands.push({ x, y });
+  for (let y = topOf(view); y <= view.h - M - h; y += STEP) for (let x = M; x <= view.w - M - w; x += STEP) cands.push({ x, y });
   let best = null, bd = Infinity;
   for (const c of cands) {
     const b = { x: Math.round(c.x), y: Math.round(c.y), w, h };

@@ -59,7 +59,8 @@ import { phoneShell } from './win/phone.js';
 function build(app, link, first) {
   const ghost = makeGhost(app), feed = makeFeed();
   let bar = null;
-  const desk = makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean) });
+  const desk = makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean),
+    band: () => [bar?.root, document.querySelector('.chip-row'), document.querySelector('.paused-badge')] });
   // mode: the page's; modeAsked: what it asked the host and the frames do not show yet; lead: whether its sliders are the host's target
   let mode = null, ball = null, plateTop = null, shown = null, h = first, powered = true;
   let off = false, real = false; // the power is not on (hello, then frames); a machine with no simulation (hello)

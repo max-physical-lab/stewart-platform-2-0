@@ -18,7 +18,9 @@ export const G = 10; // px: the gap between two windows side by side
 export const SNAP = 14; // px: how near an edge has to be to take the window
 export const NEAR = 48; // px: how near on the other axis another window has to be to count
 export const KEEP = 80; // px of a window always in the view
-export const TOP = 56; // px: the top bar's band (the default layout starts under it)
+export const TOP = 56; // px: the top boundary of a view that does not say (the desk measures it: view.top, under the top bar)
+// the top boundary of a view: its measured top (what hangs under the top bar, and G below it), else TOP
+export const topOf = (view) => view.top ?? TOP;
 
 // One axis: the window at v, len long, in [lo, hi], beside the others ({a, b}:
 // their extent on this axis; along(o): near enough on the other axis).
@@ -42,7 +44,7 @@ export function snap(b, others, view) {
   const sx = snapAxis(b.x, b.w, 0, view.w, others.map((o) => ({ a: o.x, b: o.x + o.w, o })),
     ({ o }) => b.y < o.y + o.h + NEAR && b.y + b.h > o.y - NEAR);
   const x = sx ? sx.v : b.x;
-  const sy = snapAxis(b.y, b.h, 0, view.h, others.map((o) => ({ a: o.y, b: o.y + o.h, o })),
+  const sy = snapAxis(b.y, b.h, topOf(view) - M, view.h, others.map((o) => ({ a: o.y, b: o.y + o.h, o })),
     ({ o }) => x < o.x + o.w + NEAR && x + b.w > o.x - NEAR);
   return { x, y: sy ? sy.v : b.y, gx: sx ? sx.at : null, gy: sy ? sy.at : null };
 }
@@ -53,7 +55,7 @@ export function snap(b, others, view) {
 export function keep(x, y, w, h, view) {
   const low = h + M <= view.h ? view.h - h - M : view.h - 30;
   return [Math.round(Math.max(M - w + KEEP, Math.min(view.w - KEEP, x))),
-    Math.round(Math.max(TOP, Math.min(low, y)))]; // never under the top bar (TOP)
+    Math.round(Math.max(topOf(view), Math.min(low, y)))]; // never under the top bar (the view's top)
 }
 
 // The box's anchor: its nearest corner {h: 'l' | 'r', x, v: 't' | 'b', y}, x and
