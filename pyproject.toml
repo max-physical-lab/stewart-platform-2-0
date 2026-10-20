@@ -71,3 +71,10 @@ venvPath = "."
 venv = ".venv"
 exclude = ["**/node_modules", "**/__pycache__", "**/.*", "web", "firmware", "cad", "docs", "design/out", "typings"]
 extraPaths = [".venv/lib/python3.13/site-packages/cmeel.prefix/lib/python3.13/site-packages"]  # coal (cmeel installs it under a .pth prefix); its types: typings/coal
+
+[tool.vulture]
+# `uv run vulture`: dead code at >= 80 % confidence. Names it cannot know are used: numba intrinsics' typingctx, the
+# mtime/size arguments that key an lru_cache, __exit__'s *exc, a pytest fixture requested by name.
+paths = ["balance", "bench", "catching", "design", "host", "mech", "returning", "source", "space", "tools", "twin", "tests"]
+min_confidence = 80
+ignore_names = ["typingctx", "mtime", "mtime_ns", "exc", "no_figure"]
