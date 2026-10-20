@@ -20,12 +20,28 @@ TOL = {"crank_rms_deg": (0.25, 0.02), "crank_max_deg": (0.30, 0.05), "speed_peak
        "max_r": (0.25, 3.0), "hop": (0.30, 0.3)}
 
 
+LEAD = 1.5  # s: the min-jerk move from pose 0 to home before a script
+
+
+def scripted(name: str):
+    """(pose_of_t, seconds): host/scripts.py's `name` streamed about home after a LEAD s move there from pose 0."""
+    from host.scripts import SCRIPTS
+    sc = SCRIPTS[name]
+    home = np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])
+
+    def pose_of_t(t: float) -> np.ndarray:
+        u = min(max(t / LEAD, 0.0), 1.0)
+        return home * u * u * (3 - 2 * u) + (sc.trajectory(min(t - LEAD, sc.duration)) if t > LEAD else 0.0)
+
+    return pose_of_t, LEAD + sc.duration + 0.3
+
+
 def crank_error(run, ratio: float, td: float) -> tuple[float, float]:
     """(rms, max) deg over the legs of the encoders' crank angle against the target sent td earlier (ZOH)."""
     err = []
     for i in range(run.sent.shape[1]):
         t, q = run.reads(i)
-        keep = t > run.tick_t[0] + 0.5
+        keep = t > run.tick_t[0] + LEAD
         k = np.searchsorted(run.tick_t, t[keep] - td, side="right") - 1
         err.append(np.degrees(q[keep] - run.sent[np.clip(k, 0, None), i]))
     e = np.concatenate(err)
@@ -39,7 +55,7 @@ def script_metrics(run, marks, cam, setpoint_of_t, ratio: float, td: float, late
     t0, err = run.tick_t[0], []
     for t, px in zip(run.frame_t, run.frame_px):
         s = t - latency - t0
-        if px is None or s < 0.5:
+        if px is None or s < LEAD:
             continue
         sp = np.asarray(setpoint_of_t(s - td), float)
         pose, _ = pose_from_pixels(px, cam, marks, sp, sd_px)
