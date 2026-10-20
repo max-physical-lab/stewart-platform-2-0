@@ -46,6 +46,18 @@ class Homing:
     def normal(self, sp, z, trim=None) -> np.ndarray:
         return pose_rotation(*self.stands(sp, z, trim)[3:])[:2, 2]
 
+    def level_setpoint(self, base, z, trim=None) -> np.ndarray:
+        """base with its roll and pitch moved to where the plate stands level (what a ball held at rest finds)."""
+        sp = np.asarray(base, float).copy()
+        for _ in range(8):
+            n = self.normal(sp, z, trim)
+            J = np.stack([(self.normal(sp + 0.01 * e, z, trim) - n) / 0.01 for e in np.eye(6)[3:5]], 1)
+            step = np.linalg.solve(J, -n)
+            sp[3:5] += step
+            if np.abs(step).max() < 1e-7:
+                break
+        return sp
+
     def add_tilt(self, sp, n_xy, sd: float, trim=None) -> None:
         """The plate at setpoint sp had normal (n_x, n_y) (rad; 0: level) ± sd, per component."""
         self.rows.append(("tilt", np.asarray(sp, float), trim, np.asarray(n_xy, float), np.full(2, float(sd))))
