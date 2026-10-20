@@ -77,8 +77,8 @@ class StreamFilter:
             self.target, self.since, self.blocked = self.good.copy(), t, True
             self.refused = f"stopped short: {e}"
             return
-        if local is not None:
-            self.good = self.x.copy()
+        if local is not None and not self.blocked:  # blocked: braking on, maybe through the limit and out past it
+            self.good = self.x.copy()  # (−70 → −74.5 mm on x at 350 mm/s): back to this side, not that one
         self.local = local or self.local
         if self.local is None:
             raise ValueError(f"stream filter: no budget at {self.x.tolist()}")

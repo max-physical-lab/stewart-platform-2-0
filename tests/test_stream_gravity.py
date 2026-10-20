@@ -40,7 +40,7 @@ def test_the_stream_stops_short_and_says_why(parts):
     x, t = _run(f, 0.0, 3.0)  # raised before (host/streambudget.py at, in the tick)
     why = f.take_refusal()
     assert why is not None and "gravity" in why and f.take_refusal() is None
-    assert f.blocked and np.abs(f.target - f.good).max() < 1e-3  # (good moves on while it brakes back: µm)
+    assert f.blocked and np.array_equal(f.target, f.good)  # good stands while blocked (the brake can overrun the limit)
     assert not f.moving() and np.abs(x - f.target).max() < 1e-6  # braked back to the last pose its budget held
     assert budget.holds(x, other)
     assert np.linalg.norm(x[:3] - HOME[:3]) > 20  # it went most of the way: the stop is the limit, not the start
