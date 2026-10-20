@@ -2205,16 +2205,6 @@
                     "lineCount": 1
                 }
             }
-        ],
-        "./twin/deflection.py": [
-            {
-                "code": "reportReturnType",
-                "range": {
-                    "startColumn": 15,
-                    "endColumn": 19,
-                    "lineCount": 1
-                }
-            }
         ]
     }
 }
