@@ -65,7 +65,9 @@ case "$*" in
   *describe-instances*) printf 'i-test\t192.0.2.1\t%s\n' "$FAKE_LAUNCH" ;;
   *describe-security-groups*) echo "198.51.100.7/32" ;;  # the SSH rule names this caller (the fake curl's IP): a failed ssh is not the door
   *describe-iam-instance-profile-associations*) echo "arn:aws:iam::1:instance-profile/sp2-box" ;;
-  *"s3api head-object"*) a=("$@"); for i in "${!a[@]}"; do [ "${a[$i]}" != --key ] || key=${a[$((i + 1))]}; done; [ -e "$s3/$key" ] ;;
+  *"s3api head-object"*) a=("$@"); for i in "${!a[@]}"; do [ "${a[$i]}" != --key ] || key=${a[$((i + 1))]}; done
+    [ -z "${FAKE_S3_HEAD_FAIL:-}" ] || { echo "Could not connect to the endpoint URL" >&2; exit 255; }  # the link is down: the answer is not "not found"
+    [ -e "$s3/$key" ] || { echo "An error occurred (404) when calling the HeadObject operation: Not Found" >&2; exit 254; } ;;
   *"s3api list-objects-v2"*) ls "$s3/objects" 2>/dev/null | sed 's|^|objects/|' | tr '\n' '\t'; echo ;;
   "s3 sync"*) [ -z "${FAKE_S3_FAIL:-}" ] || exit 1
     pos=(); for a in "${@:3}"; do case $a in --*) ;; *) pos+=("$a") ;; esac; done

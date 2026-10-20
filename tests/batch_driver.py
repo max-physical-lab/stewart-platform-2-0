@@ -6,7 +6,8 @@ file holding the exit code), and the test waits for events (the job's own end li
 number of seconds. The tests' only waits are "until this happened", with a generous cap that only a hang can hit.
 
 Stub job commands (the command string of `add`): `stall` (prints a line, then waits to be killed), `fail` / `fail69` (exit 7 /
-69 at once), anything else waits for finish.<name> (name = the part after a `prefix:`). Prefixes, which act before the job
+69 at once), `gone:` (exit 66 with a SET-GONE line: the queued products are gone from S3), anything else waits for finish.<name> (name = the part
+after a `prefix:`). Prefixes, which act before the job
 reports it started: `down:` the box goes away (the stub cloud-up --check fails until a plain `up`), `downstay:` and a plain
 `up` cannot bring it back until the test removes the `stay` file, `once69:` the first run takes the box down and exits 69."""
 
@@ -43,6 +44,8 @@ case $cmd in
   stall) echo "one line"; exec sleep 3600 ;;
   fail) echo "E $n $cmd" >> "$STUB_EVENTS"; exit 7 ;;
   fail69) echo "E $n $cmd" >> "$STUB_EVENTS"; exit 69 ;;
+  gone:*) echo "cloud-ship: SET-GONE: the build products abc this job was queued with are no longer in S3 (1 missing, first objects/ab web/assets/a.json)"
+    echo "E $n $cmd" >> "$STUB_EVENTS"; exit 66 ;;
 esac
 echo working
 [ ! -e "$STUB_STATE/peak.$name" ] || cat "$STUB_STATE/peak.$name"  # what the box's job.sh appends to a job's log (tools/cloud-job.sh)

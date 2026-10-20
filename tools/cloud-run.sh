@@ -107,6 +107,7 @@ main() {
   esac
   # unavail <reason> <message>: no box for this job (exit 69). The reason is a tag callers read: nokey (there is no cloud on this machine at
   # all), budget (today's spend is at the limit), ship (the code or build products did not reach the box), box (anything else: AWS, boot, ssh).
+  # Exit 66 (`@@SP2 unavailable=gone`, SET-GONE): the --assets set a queued job was made with is no longer in S3 (confirmed by a 404, not a failed link): it never comes back, so no retry.
   unavail() { echo "$tool: $2" >&2; echo "@@SP2 unavailable=$1" >&2; exit 69; }
   why_not() { cloud_budget_ok >/dev/null 2>&1 && echo "$1" || echo budget; }  # why_not <default reason>: a launch that failed over the budget is budget
   [ -f "$CLOUD_KEY_FILE" ] || unavail nokey "no key $CLOUD_KEY_FILE"
@@ -135,7 +136,12 @@ main() {
   fi
   [ -n "$p" ] || p=$(( $(ssh_ "$box" nproc --all) / 2 ))
   t1=$(date +%s)
-  cloud_ship_retry "$ref" "$short-$$" || unavail ship "shipping to the box failed${SHIP_LAST_ERR:+: $SHIP_LAST_ERR}"
+  cloud_ship_retry "$ref" "$short-$$" || {
+    ship_rc=$?
+    if [ $ship_rc -eq 66 ]; then  # the queued build products are gone from S3: no box and no retry can ship them (infra, not the job)
+      echo "$tool: ${SHIP_LAST_ERR:-SET-GONE}" >&2; echo "@@SP2 unavailable=gone" >&2; exit 66
+    fi
+    unavail ship "shipping to the box failed${SHIP_LAST_ERR:+: $SHIP_LAST_ERR}"; }
   t2=$(date +%s)
   status=0
   [ -z "$job_gb" ] || echo "$tool: $p processes of ${job_gb} GB each in the box's lane (lane priority ${lane_prio:-1})" >&2

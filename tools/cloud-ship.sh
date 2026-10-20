@@ -28,7 +28,7 @@ cloud_ship() {
   if [ -n "${SP2_SHIP_AH:-}" ]; then
     ah=$SP2_SHIP_AH names= snap=1
     if [ "$ah" = none ]; then : > "$tmp/manifest"
-    else s3_manifest_lines "$ah" > "$tmp/manifest" && [ -s "$tmp/manifest" ] || { echo "$tool: the build products $ah are not in S3 (manifests/$ah.json)" >&2; return 1; }; fi
+    else s3_manifest_lines "$ah" > "$tmp/manifest" && [ -s "$tmp/manifest" ] || { echo "$tool: the build products $ah are not in S3 (manifests/$ah.json)" >&2; ! _set_gone "$ah" "$tmp/manifest" || return 66; return 1; }; fi
   else
     cloud_manifest "$top" "$tmp/manifest" || return 1
   fi
@@ -43,17 +43,31 @@ cloud_ship() {
   ssh_ "$box" "sh -s -- prep $id $prep_ref $ah $prep_patch" < "$here/cloud-job.sh"
 }
 
+# _set_gone <ah> <manifest>: 0, and a SET-GONE line, when S3 CONFIRMS that the set a job was queued with lost its manifest or an object the manifest names;
+# 1 when everything is there or S3 could not be asked. A set is immutable (content-addressed): once gone it does not come back by trying again.
+_set_gone() {
+  local ah=$1 man=$2 miss first
+  miss=$({ s3_missing "manifests/$ah.json"
+           [ ! -s "$man" ] || cut -c1-64 "$man" | sort -u | sed 's|^|objects/|' | xargs -P 8 -n 16 bash "$here/cloud-s3.sh" missing || :; })
+  [ -n "$miss" ] || return 1
+  first=$(printf '%s\n' "$miss" | head -n 1)
+  echo "$tool: SET-GONE: the build products $ah this job was queued with are no longer in S3 ($(printf '%s\n' "$miss" | wc -l | tr -d ' ') missing, first $first${man:+ $(grep -m1 "^${first#objects/}" "$man" 2>/dev/null | cut -c67-)}); the job cannot run as specified" >&2
+}
+
 # cloud_ship_retry <ref> <id>: cloud_ship, tried again when it fails (SP2_SHIP_RETRIES = 2 more tries, SP2_SHIP_BACKOFF_S = 5 s, then x3): a dropped
 # link in the middle of an upload costs only what was not yet in S3 (the build products are objects named by content, put one by
 # one, the set's manifest last: the next try starts at the first object S3 lacks), and a bundle or patch is small. cloud_ship's stderr is kept
 # in $tmp/ship.err and shown; its first line that names an error is $SHIP_LAST_ERR when all the tries failed (the cause, for the failure line).
+# Exit 66 (SET-GONE, see _set_gone) is not tried again.
 cloud_ship_retry() {
-  local try=0 max=${SP2_SHIP_RETRIES:-2} wait err=$tmp/ship.err
+  local try=0 max=${SP2_SHIP_RETRIES:-2} wait err=$tmp/ship.err rc
   SHIP_LAST_ERR=
   while :; do
     : > "$err"
-    if cloud_ship "$1" "$2" 2> "$err"; then cat "$err" >&2; return 0; fi
+    cloud_ship "$1" "$2" 2> "$err" && rc=0 || rc=$?
     cat "$err" >&2
+    [ $rc -ne 0 ] || return 0
+    [ $rc -ne 66 ] || { SHIP_LAST_ERR=$(grep -m1 SET-GONE "$err" | cut -d' ' -f2-); return 66; }
     SHIP_LAST_ERR=$(grep -iE 'ssh:|error|fail|timed out|refused|denied|resolve|no such' "$err" | head -n 1 || :)  # (the first: what follows an ssh failure is tar's cascade)
     [ -n "$SHIP_LAST_ERR" ] || SHIP_LAST_ERR=$(grep . "$err" | tail -n 1 || :)
     try=$((try + 1))
@@ -105,7 +119,7 @@ ship_unlock() { exec 9>&-; }
 
 # _cloud_ship_stage <ref> <id> <ah> <names>: the box gets the shims, the commit and (when new) the build products.
 _cloud_ship_stage() {
-  local ref=$1 id=$2 ah=$3 names=$4 ex=() sha reply
+  local ref=$1 id=$2 ah=$3 names=$4 ex=() sha reply rc
   # (9>&- on each ssh_ below: a mux master it forks must not inherit the lock fd and outlive the unlock)
   # shims and lane.sh are replaced only when they differ (a job running beside this one keeps its files), by
   # rename: shims is a symlink to shims.d/<id>, swapped by one rename (mv -T), so PATH never sees it missing
@@ -154,8 +168,9 @@ _cloud_ship_stage() {
       if [ -n "$names" ]; then echo "$tool: build products $ah: $(cd "$top" && du -shc $names | tail -1 | cut -f1)" >&2
       else echo "$tool: build products $ah: the set the job was queued with" >&2; fi
       if [ "${SP2_SHIP_LEGACY:-0}" = 1 ]; then _cloud_ship_assets "$ah" "$id" || return 1
-      elif ! _cloud_ship_assets_s3 "$ah" "$id"; then  # no fallback to the tar over ssh: that is the 150 kB/s path this replaced
-        echo "$tool: the build products did not reach the box through S3 (SP2_SHIP_LEGACY=1 sends them over ssh)" >&2; return 1
+      else  # no fallback to the tar over ssh: that is the 150 kB/s path this replaced
+        _cloud_ship_assets_s3 "$ah" "$id" || { rc=$?
+          [ $rc = 66 ] || echo "$tool: the build products did not reach the box through S3 (SP2_SHIP_LEGACY=1 sends them over ssh)" >&2; return $rc; }
       fi ;;
   esac
 }
@@ -174,6 +189,7 @@ _cloud_ship_assets_s3() {
     [ $try = 2 ] || cloud_attach_profile "${box#*@}" || break
   done
   [ -z "$mp" ] || wait $mp || echo "$tool: could not write manifests/$ah.json (the next ship of this set writes it)" >&2
+  [ $st = 0 ] || [ -z "${SP2_SHIP_AH:-}" ] || ! _set_gone "$ah" "$tmp/manifest" || st=66  # (a queued set the box could not fetch: is it gone, or was it the link?)
   return $st
 }
 

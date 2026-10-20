@@ -160,7 +160,7 @@ cmd_prio() {
 cmd_edit() {  # cancel + add with a new id: the old row stays in the journal, the new spec is what runs
   local old=${1:-} row n est paths cmd prio mem owner sha dir ah newref= pn id st
   shift || :
-  [ -n "$old" ] || { echo "usage: cloud-batch.sh edit <id> [--n N] [--est M] [--cmd C] [--paths P] [--prio X] [--mem GB] [--ref R]" >&2; exit 2; }
+  [ -n "$old" ] || { echo "usage: cloud-batch.sh edit <id> [--n N] [--est M] [--cmd C] [--paths P] [--prio X] [--mem GB] [--ref R | --pin]" >&2; exit 2; }
   q_import_legacy
   row=$(q_replay all | awk -F'\t' -v id="$old" '$2 == id') ; [ -n "$row" ] || { echo "edit: $old is not a job that can still change (done, cancelled or unknown)" >&2; exit 2; }
   IFS=$TAB read -r _ _ owner sha n est paths cmd dir prio mem ah _ <<< "$row"
@@ -168,6 +168,7 @@ cmd_edit() {  # cancel + add with a new id: the old row stays in the journal, th
   while [ $# -gt 0 ]; do case $1 in
     --n) n=${2:?}; shift 2 ;; --est) est=${2:?}; shift 2 ;; --cmd) cmd=${2:?}; shift 2 ;; --paths) paths=${2:?}; shift 2 ;;
     --prio) prio=${2:?}; shift 2 ;; --mem) mem=${2:?}; shift 2 ;; --ref) newref=${2:?}; shift 2 ;;
+    --pin) newref=$sha; shift ;;  # the same commit, products snapshotted again from the checkout as it is now (a job whose set is gone, or never had one)
     *) echo "edit: unknown option $1" >&2; exit 2 ;;
   esac; done
   [ -z "$newref" ] || { read -r sha ah < <(spec_make "$dir" "$newref") || exit 2; }

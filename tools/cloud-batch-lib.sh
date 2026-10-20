@@ -47,6 +47,11 @@ refresh_jobs() {  # re-read the queue (under the lock): unseen ids are appended 
   while IFS="$TAB" read -r id owner ref n est paths cmd dir prio mem ah added; do
     i=$(job_index "$id")
     if [ -z "$i" ]; then
+      if [ "$ah" = - ] && [ "${SP2_BATCH_SNAPSHOT:-1}" != 0 ] && [ "${SP2_BATCH_UNPINNED:-hold}" != run ]; then  # a spec without its products: not startable as specified
+        q_lock; j_emit hold "$id"; q_unlock
+        echo "cloud-batch: HOLD $id ($owner, ${dir:-$top}): no product snapshot (an old tool queued it, or SP2_BATCH_SNAPSHOT=0): starting it would ship that checkout's CURRENT web/assets and cad/out, not the ones it was queued with. 'cloud-batch.sh edit $id --pin' snapshots what is there now (new id); SP2_BATCH_UNPINNED=run starts such jobs anyway" >&2
+        continue
+      fi
       i=$N; N=$((N + 1)); [ "$paths" != - ] || paths=; newjobs=1
       J_id[i]=$id J_owner[i]=$owner J_ref[i]=$ref J_n[i]=$n J_est[i]=$est J_paths[i]=$paths J_cmd[i]=$cmd
       J_dir[i]=${dir:-$top}; J_st[i]=0; J_try[i]=0; J_blk[i]=0; J_prio[i]=$prio J_mem[i]=$mem J_ah[i]=$ah J_add[i]=$added
@@ -75,6 +80,7 @@ start_job() {  # start_job <index>: cloud-run with the job's checkout as cwd, so
   J_osz[i]=-1 J_oat[i]=$(bnow) last_start=$(bnow)  # (stall watch: the log's size and when it last changed)
   echo "$id ${J_n[i]} ${J_cmd[i]} busy=$busy" >> "$bdir/starts"  # in start order, written by the scheduler itself
   q_lock; j_emit start "$id"; q_unlock
+  [ "${J_ah[i]}" != - ] || [ "${SP2_BATCH_SNAPSHOT:-1}" = 0 ] || echo "cloud-batch: WARNING $id is UNPINNED (SP2_BATCH_UNPINNED=run): it ships ${J_dir[i]}'s current products" >&2
   echo "cloud-batch: start $id (${J_owner[i]}, n=${J_n[i]}, est ${J_est[i]} min, ${J_dir[i]}) busy=$busy/$SLOTS mem=$((memuse / 1000))/$((MEMBUDGET / 1000)) GB (this job ${J_mb[i]} MB x ${J_n[i]}, ${J_mk[i]})"
 }
 
@@ -104,15 +110,30 @@ infra_failure() {  # infra_failure <index> <exit> <wall s>: 0 when the exit is t
   bash "$UP" --check >/dev/null 2>&1 && return 1 || return 0
 }
 
+unstart_job() {  # unstart_job <index>: the run did not happen (the box's fault): its slots, memory and pid files back
+  local i=$1 id=${J_id[$1]}
+  rm -f "$bdir/$id.pid" "$bdir/$id.t0"
+  J_st[i]=0; busy=$((busy - J_n[i])); memuse=$((memuse - J_chg[i])); opp_release "$i"
+  running=$(printf '%s\n' $running | grep -vx "$i" | tr '\n' ' ' || :)
+}
+
 requeue_job() {  # requeue_job <index> <exit> <wall>: back to the queue's not-started jobs (never recorded as a failure)
   local i=$1 id=${J_id[$1]}
   J_try[i]=$(( ${J_try[i]:-0} + 1 ))
   echo "cloud-batch: $id exit $2 after ${3}s is the box, not the job: requeued (${J_try[i]}/${SP2_BATCH_RETRIES:-2}); scheduling pauses until the box answers"
   mv -f "$bdir/$id.log" "$bdir/$id.try${J_try[i]}.log" 2>/dev/null || :
-  rm -f "$bdir/$id.pid" "$bdir/$id.t0"
-  J_st[i]=0; busy=$((busy - J_n[i])); memuse=$((memuse - J_chg[i])); opp_release "$i"
-  running=$(printf '%s\n' $running | grep -vx "$i" | tr '\n' ' ' || :)
+  unstart_job "$i"
   last_ok=0 retry_at=0
+}
+
+gone_job() {  # gone_job <index>: cloud-run exit 66, the products the job was queued with are no longer in S3. Infra, not the job: no done event (so no failure
+  # and nothing learned), no retry spent (a set does not come back), and HELD so it is neither retried in a loop nor lost: a human re-pins or cancels it
+  local i=$1 id=${J_id[$1]} why
+  why=$(grep -m1 SET-GONE "$bdir/$id.log" 2>/dev/null | cut -d' ' -f2- || :)
+  mv -f "$bdir/$id.log" "$bdir/$id.gone.log" 2>/dev/null || :
+  unstart_job "$i"
+  q_lock; j_emit hold "$id"; q_unlock
+  echo "cloud-batch: HOLD $id: INFRA FAILURE, not the job's: ${why:-its queued build products are gone from S3}. 'cloud-batch.sh edit $id --pin' re-pins (new id) from the checkout's current products, or cancel it" >&2
 }
 
 hold_box() {  # a lease on the box, renewed every SP2_BATCH_LEASE_S (60) s in the background: the watchdog does not stop it in the gaps between jobs
@@ -180,6 +201,7 @@ schedule() {  # runs until the queue is drained (and, with --follow M, has staye
         wait "$pid" && rc=0 || rc=$?
         t0=$(cat "$bdir/${J_id[i]}.t0"); wall=$((now - t0))
         if [ $rc -eq 0 ]; then record_end "$i" 0 done
+        elif [ $rc -eq 66 ]; then gone_job "$i"
         elif opp_lost "$i" "$rc"; then requeue_opp "$i" "$rc" "$wall"
         elif infra_failure "$i" "$rc" "$wall"; then requeue_job "$i" "$rc" "$wall"
         else record_end "$i" "$rc" failed; fi

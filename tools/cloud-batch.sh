@@ -5,7 +5,7 @@
 #
 #   bash tools/cloud-batch.sh add [--dir <checkout>] [--prio gate|urgent|normal|filler] [--mem GB] me HEAD 8 25 design/out/stability 'npm run battery'
 #   bash tools/cloud-batch.sh cancel|hold|release <id>…       bash tools/cloud-batch.sh prio <id> urgent
-#   bash tools/cloud-batch.sh edit <id> [--n N] [--est M] [--cmd C] [--paths P] [--prio X] [--mem GB] [--ref R]   # cancel + add, new id
+#   bash tools/cloud-batch.sh edit <id> [--n N] [--est M] [--cmd C] [--paths P] [--prio X] [--mem GB] [--ref R | --pin]   # cancel + add, new id
 #   bash tools/cloud-batch.sh list [--running|--done]
 #   bash tools/cloud-batch.sh run [--slots S] [--keep] [--follow M]
 #   bash tools/cloud-batch.sh kpi [<batch dir>] [--usage <jsonl>]      # the KPI line of a batch (replay of an old batch dir too)
@@ -13,7 +13,10 @@
 # The queue is an append-only journal (tools/cloud-queue.sh: SP2_BATCH_QUEUE names it, default design/out/cloud-queue.tsv ->
 # cloud-queue.journal); never edit it by hand, use the commands. A job is an immutable spec made at `add`: the commit SHA (ref
 # resolved in the checkout, @work = HEAD + the working tree as a commit) and the build products published to S3 as a set
-# (tools/cloud-spec.sh); the run ships exactly those. add --dir D: the job's cloud-run runs with D as cwd.
+# (tools/cloud-spec.sh); the run ships exactly those (cloud-run --assets: the checkout's files are never read at start). add --dir D: the job's cloud-run runs with D as cwd.
+# A row with NO product set (queued by an old tool, imported, SP2_BATCH_SNAPSHOT=0 at add) cannot be started as specified: it is HELD with a loud line, never run on the
+# checkout's current files (`edit <id> --pin` snapshots them now under a new id; SP2_BATCH_UNPINNED=run starts such rows anyway, with a warning). A set that S3 no longer has
+# (cloud-run exit 66, @@SP2 unavailable=gone) is an infrastructure failure: the job is HELD, no failure is recorded, no retry is spent, scheduling goes on.
 # run: the box's size follows the queue (tools/cloud-size.sh pick: the smallest that finishes it in ~60 min, within the live vCPU quota,
 # the widest job and the day's budget; SP2_BATCH_SIZE replaces the picker). Admission is WORK-CONSERVING: CPU is a rate the kernel time-slices (40 runnable
 # processes on 32 cores lose no throughput, each just runs slower), memory is a capacity (exceeding it kills processes). So a job is admitted on its CHARGED
