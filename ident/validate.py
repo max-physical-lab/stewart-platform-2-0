@@ -98,12 +98,15 @@ def hidden(case: str = "mix", seed: int = 0):
                  servo={"kp": p["kp"] * kp, "kv": p["kv"] * kv, "td": p["td"] + td}, j0=fixed["j0"] * j0)
 
 
-def refit_world(a: dict):
-    """The simulated machine the estimates describe: no zero error (the host trims it away), the fitted drive."""
+def refit_world(a: dict, perturb: dict | None = None):
+    """The simulated machine the estimates describe: no zero error (the host trims it away), the fitted drive.
+    `perturb`: scales on kp, kv, j0 (td: seconds added) off the fit, to see which metric each one moves."""
     from balance.sensor import CameraSpec
 
     from .sim import World
-    return World(servo={"kp": a["kp"], "kv": a["kv"], "td": a["td"]}, j0=a["j0"], camera=CameraSpec(latency=a["tau"]), seed=1)
+    k = {"kp": 1.0, "kv": 1.0, "j0": 1.0, "td": 0.0, **(perturb or {})}
+    return World(servo={"kp": a["kp"] * k["kp"], "kv": a["kv"] * k["kv"], "td": a["td"] + k["td"]}, j0=a["j0"] * k["j0"],
+                 camera=CameraSpec(latency=a["tau"]), seed=1)
 
 
 def main() -> None:
@@ -113,6 +116,7 @@ def main() -> None:
     g.add_argument("--real", type=Path)
     g.add_argument("--selftest", action="store_true")
     ap.add_argument("--case", choices=list(CASES), default="mix", help="--selftest: which hidden drive")
+    ap.add_argument("--perturb", nargs="*", default=[], metavar="kp=1.4", help="scale the refit drive (td=+0.001: seconds)")
     ap.add_argument("--out", type=Path, default=Path("design/out/validate"))
     a = ap.parse_args()
     ik = _env()[1]
@@ -120,7 +124,7 @@ def main() -> None:
         real = Dossier(a.real) if a.real else record(hidden(a.case), a.out / "machine", pool, ik)
         est = analyse(real)
         print("estimates:", json.dumps({k: round(v, 6) for k, v in est.items()}))
-        sim = record(refit_world(est), a.out / "sim", pool, ik, calibrated=False)
+        sim = record(refit_world(est, {k: float(v) for k, v in (x.split('=') for x in a.perturb)}), a.out / "sim", pool, ik, calibrated=False)
     rep, ok = report(measure(sim, est["td"], est["tau"]), measure(real, est["td"], est["tau"]))
     (a.out / "report.json").write_text(json.dumps({"estimates": est, "compare": rep, "ok": ok}, default=float, indent=1))
     print(show(rep))
