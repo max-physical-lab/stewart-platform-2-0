@@ -7,7 +7,7 @@ s² + kv_eff·s + kp·kv_eff). So the tap measures what the host scripts and Bal
 none of their metrics): the drive's stiffness and damping against a hammer, which is what Return's strike meets.
 
 `ring` reads it from the encoders alone (no marker, no tap time, no tap size): per leg the deviation from its baseline (the
-hold before the tap), from the first sample above the noise; one (f, σ) shared by the six legs, each leg its own complex
+hold before the tap), from the first sample above the noise; one (f, σ, φ) shared by the six legs, each leg its own signed
 amplitude (variable projection), over RING_S s. The reads are 100 Hz per leg on six clocks, so the six legs together sample the
 ~55 Hz mode at ~600/s and the aliasing of any one leg does not matter.
 """
@@ -41,14 +41,13 @@ def deviations(run) -> tuple[np.ndarray, list]:
     return np.array(onset), legs
 
 
-def _fit_one(f, s, t, ys):
-    """Residual sum of squares at (f, σ), the per-leg complex amplitudes solved linearly."""
+def _fit_one(f, s, phi, t, ys):
+    """Residual sum of squares at (f, σ, φ): every leg moves as a_i·e^{−σt}·cos(2πft + φ) (a mode of the cranks is real: one
+    waveform, a signed amplitude a_i a leg; the common phase is what tells f from its alias, the reads being ~100 Hz a leg)."""
     rss = 0.0
     for tt, y in zip(t, ys):
-        e = np.exp(-s * tt)
-        A = np.column_stack([e * np.cos(2 * np.pi * f * tt), e * np.sin(2 * np.pi * f * tt)])
-        c, *_ = np.linalg.lstsq(A, y, rcond=None)
-        rss += float(((A @ c - y) ** 2).sum())
+        b = np.exp(-s * tt) * np.cos(2 * np.pi * f * tt + phi)
+        rss += float(y @ y - (y @ b) ** 2 / (b @ b))
     return rss
 
 
@@ -62,9 +61,10 @@ def ring(run) -> dict:
         w = (tt >= onset - 0.002) & (tt < onset + RING_S)
         t.append(tt[w] - onset)
         ys.append(d[w])
-    grid = [(f, s) for f in np.arange(30.0, 80.0, 1.0) for s in (20.0, 40.0, 80.0, 160.0, 320.0)]
-    f0, s0 = min(grid, key=lambda g: _fit_one(g[0], g[1], t, ys))
-    sol = minimize(lambda x: _fit_one(x[0], x[1], t, ys), [f0, s0], method="Nelder-Mead",
-                   options={"xatol": 0.02, "fatol": 1e-18, "initial_simplex": [[f0, s0], [f0 + 1.0, s0], [f0, s0 * 1.2]]})
+    grid = [(f, s, p) for f in np.arange(30.0, 80.0, 0.5) for s in (20.0, 40.0, 80.0, 160.0, 320.0) for p in np.arange(0, np.pi, np.pi / 8)]
+    f0, s0, p0 = min(grid, key=lambda g: _fit_one(*g, t, ys))
+    sol = minimize(lambda x: _fit_one(x[0], x[1], x[2], t, ys), [f0, s0, p0], method="Nelder-Mead",
+                   options={"xatol": 0.01, "fatol": 1e-20, "maxiter": 600,
+                            "initial_simplex": [[f0, s0, p0], [f0 + 0.5, s0, p0], [f0, s0 * 1.15, p0], [f0, s0, p0 + 0.2]]})
     n = sum(len(y) for y in ys)
     return {"f_hz": float(sol.x[0]), "sigma": float(sol.x[1]), "rms": float(np.sqrt(sol.fun / n)), "onset": float(onset - run.tick_t[0])}
