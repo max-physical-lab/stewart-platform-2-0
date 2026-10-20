@@ -7,6 +7,7 @@ docs/catching-frontier.md). Each is the world's, not the host's: the host keeps 
     cam_mm   σ mm: the camera's mount off by N(0, σ) per axis
     cam_deg  σ deg: the camera's mount turned by N(0, σ) about each axis
     t_ms     ms: each frame's stamped exposure time late by this (the host reads the stamp: balance/sensor.py)
+    torque   the drives' torque and power ceilings × this (a what-if, not an error: what saturation costs)
 
 The draws are unit normals from the trial's seed scaled by σ: the same trial under two σ is the same direction,
 so a sweep over σ is paired."""
@@ -21,6 +22,7 @@ import numpy as np
 
 from balance.camera import Sightline
 from balance.sensor import Sensor
+from balance.whatif import set_torque
 
 
 @dataclass(frozen=True)
@@ -31,6 +33,7 @@ class WorldErr:
     cam_mm: float = 0.0
     cam_deg: float = 0.0
     t_ms: float = 0.0
+    torque: float = 1.0
 
     @classmethod
     def parse(cls, text: str) -> WorldErr:
@@ -70,6 +73,8 @@ def apply(err: WorldErr, p, sim, sensor, level, seed: int) -> None:
         sensor.spec = replace(sensor.spec, stamp=err.t_ms * 1e-3)
     if err.j0 != 1.0:
         p.set_j0(p.j0 * err.j0)
+    if err.torque != 1.0:
+        set_torque(p, err.torque)
     if err.zero or err.z:
         sim.level(*level, z=err.z, extra=np.radians(err.zero) * u_zero)
     if err.cam_mm or err.cam_deg:
