@@ -149,7 +149,7 @@ export function disturbCard(desk, send, { onKind = (..._a) => {}, onAim = (..._a
         li.className = !e.metrics.done ? 'open' : e.metrics.survived ? 'ok' : 'bad';
       });
     },
-    aiming: () => aiming,
+    aiming: () => aiming, setAim,
     failed: (msg) => status.set(msg, 'bad'),
   };
 }

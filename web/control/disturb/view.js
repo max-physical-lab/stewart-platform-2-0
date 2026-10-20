@@ -34,6 +34,7 @@ export function makeDisturb(app, { send, desk, feed, controls, router }) {
   dock = mountDock({ win: card.win, copy: card.copyLast, stop: card.stopAll, router, busy: router.busy, copyable: card.hasLast(), hover: (k) => hud.hover(k),
     weight: (el) => attachWeight(el, picker, radius, hud, ctx) });
   ctx.ui = dock.state;
+  router.onTool((t) => { if (t === 'move' && card.aiming()) card.setAim(false); }); // the slingshot is Disturb's: not under Move
   const pins = makePins(app.v, loads, send, controls);
   return {
     hello(m) {
