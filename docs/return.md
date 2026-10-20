@@ -177,6 +177,28 @@ home 水平等球。進入時先走 session 的 approach 到 home，打擊面從
 
 只靠相機時，換相機幾乎沒用（2 m 拋 0 → 4–7 格）：低角度來球進視野時已經太晚，幀率、延遲省下的 10–20 ms 不夠。加提早承諾時，幀率與放寬 σ_vz 閘都讓 refine 更早接手（更多格的先驗計畫被修正、少盲打）；**免費的 σ_vz 150 比換相機還多**（+50 格 vs +43）。「全部」反而比單項少：閘鬆加上幀多，相機更常趕在承諾之前，策略不承諾、又來不及從靜止規劃。代價：σ_vz 放寬＝從較吵的估測規劃（σ_L 的 Sigmas.v_in 50 mm/s 不知道這點），所以命中率要在 plant 上看（`bench --sigma-vz 150|120`，與 σ_vz 80 的組同 seed 配對；已排進雲端批次）。
 
+### 6.3 外部相機的感測階梯（plant 上，`bench --sensor`，3abfd93／800f166）
+
+同一組 720 擲（2 球 × 6 來球 × 15 目標 × 4 機器抽樣，同 seed 配對；`docs/hardware/extcam.md` 的頂板邊緣三顆相機與板下相機一起餵飛行濾波器）。命中 = 規劃了、一次接觸、落點誤差 ≤ 100 mm；Δ 為對「今天」的配對差，[ ] 為配對 bootstrap 95 % 區間（B 4000）；「打到的 p50」只看有落點的擲（各組被選進的擲不同）。
+
+| 感測 | 規劃率 | 命中 | Δ命中 vs 今天 | Δ命中 vs oracle | 打到的 p50 mm | reach 格內命中（316 擲） |
+|---|---|---|---|---|---|---|
+| 今天（板下） | 0.258 | 0.176 | — | −0.100 [−0.122, −0.079] | 78.8 | 0.392 |
+| ext3 | 0.351 | 0.165 | −0.011 [−0.032, +0.010] | −0.111 | 110.9 | 0.361 |
+| ext3_best | 0.353 | 0.147 | −0.029 [−0.054, −0.006] | −0.129 | 123.2 | 0.326 |
+| ext3_listed | 0.349 | 0.136 | −0.040 [−0.065, −0.017] | −0.140 | 131.5 | 0.291 |
+| ext3_fish160 | 0.578 | 0.228 | +0.051 [+0.025, +0.079] | −0.049 [−0.079, −0.019] | 122.3 | 0.468 |
+| **ext3_fish180** | 0.571 | **0.235** | **+0.058 [+0.029, +0.089]** | −0.042 [−0.072, −0.011] | 121.4 | **0.487** |
+| oracle（被告知確切放手） | 0.500 | 0.276 | +0.100 [+0.078, +0.122] | — | 94.0 | 0.592 |
+
+逐來球的命中（今天 → fish180；oracle）：落下 0.5 m 0.333 → 0.275（0.333）、lob 1 m 0.392 → 0.267（0.392）、toss 1.5 m 0.317 → 0.250（0.317）、拋 2 m 0.017 → 0.250（0.308）、平拋 2 m 0 → 0.158（0.117）、拋 3 m 0 → 0.208（0.192）。
+
+- **魚眼救遠場**：平拋 2 m、拋 2–3 m 從 0–2 % 到 16–25 %，與 oracle 同級（平拋 2 m、拋 3 m 的區間跨 0：看得到球後 refine 的效果不輸被告知放手）。對稱三顆（ext3、best、listed）在遠場只多 2–4 %（看不到低角度來球，同 extcam.md 的領先量表）。fish180 對 fish160：拋 2 m +0.09，其餘差在雜訊內。
+- **但每一組外部相機都讓近場變差**：同時打到的擲（配對）落點誤差中位數增加 toss 1.5 m +41（ext3）／+45（best）／+8（fish160）／+20 mm（fish180），lob +3…+30、落下 +10…+16，σ_L 不變（規劃器不知道這個誤差），重規劃 2–3 → 6–12 次。ext3 系在 toss 的命中顯著下降（−0.09…−0.18）。與隱藏水平誤差 |δ| 的相關 +0.2…+0.3（lob、toss；|δ| 低於中位數的一半仍有 toss +31 mm）：水平誤差是一部分（射線掛在相信的頂板下，`host/extfeed.py`；射線的 σ 不含頂板姿態的不確定），不是全部。未定論；診斷組見下。
+- 結論（暫定）：**Return 若加外部相機，選魚眼（fish180 或 fish160）**，總命中 +5.8 % [+2.9, +8.9]，遠場從不能變成能；近場的退化要先找出原因再上（可能的修法：射線 σ 加上頂板姿態不確定、近場只用板下相機），修好後上界是 oracle 的 0.276 再加近場不退的部分。
+
+診斷組（排隊中）：`--level-scale 0`（頂板真的水平，其餘抽樣不變、同 seed）× {今天, ext3_best, fish180} × 近場三種來球。若退化消失＝水平誤差；若仍在＝射線的姿態／時間誤差模型。
+
 ## 7. 佔位值
 
 e、μ、λ 是 plant 的（實測），不是實球的（球與壓克力的 e、μ 待實測，catching.md §5）；σ_L 的 Sigmas（估測 50 mm/s、追隨 0.15°、20 mm/s、e 2.5 %、λ 0.05）是假設，MC 的實際誤差（§5）檢驗它。驅動在打擊時負載到 1（扭矩上限）：plant 沒有極限環（catching.md §6），快打擊的實機追隨待驗。
@@ -190,6 +212,7 @@ uv run python -m returning.reach                           # 可達集 → desig
 sh tools/lane.sh 16 uv run python -m returning.bench -n 3  # Monte Carlo → bench.json（--summary：只重算摘要）
 sh tools/lane.sh 5 uv run python -m returning.bench -n 3 --throws 2 [--no-learn] [--mismatch] --incoming i --tag _arm_i   # 線上 e 的四組（§5.2；每來球一個 lane）
 uv run python -m returning.pairs learn='design/out/return/bench2_learn_*.json' ctl='…_ctl_*' mm='…_mm_[0-9]*' mmctl='…_mmctl_*'   # 配對 bootstrap → pairs.json
+sh tools/lane.sh 30 uv run python -m returning.bench -n 4 --sensor ext3_fish180 [--level-scale 0]   # 感測階梯（§6.3：today、ext3*、ext3_fish160/180、oracle）→ bench_<sensor>.json；配對 `returning.pairs --every a=… b=…`
 sh tools/lane.sh 8 uv run python -m returning.audit        # 實際打擊每 1 ms 走 fast wall → audit.json
 sh tools/lane.sh 12 uv run python -m returning.wait        # 等待姿態掃描 → wait.json（AWS 12 workers ~5 min）
 sh tools/lane.sh 4 uv run python -m returning.prior -n 8   # 發射先驗提早承諾 → prior.json（~90 s，只用規劃器；--fps --latency --n-min --sigma-vz --tag：§6.2）
