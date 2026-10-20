@@ -32,6 +32,7 @@ set -eu
 mode=$1 id=$2; shift 2
 export PATH=$HOME/shims:$HOME/.local/bin:/usr/local/bin:$PATH
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1  # one BLAS summation order on every box (tests/conftest.py sets the same)
+export MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 NUMBA_NUM_THREADS=1  # a worker is one thread: running more processes than cores (cloud-batch-cpu.sh) is extra processes, never threads x processes
 cd ~
 case $mode in prep|finish|gitfetch) exec 9>>~/git.lock; flock 9 ;; esac  # jobs share one bare repo: one at a time in it
 

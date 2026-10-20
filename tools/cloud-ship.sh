@@ -5,6 +5,7 @@
 # only what is missing there, the box downloads inside the region. The tar over ssh and the attached job protocol
 # are tools/cloud-ship-legacy.sh, loaded only with SP2_SHIP_LEGACY=1 (an escape hatch for one release).
 . "$(dirname "${BASH_SOURCE[0]}")/cloud-s3.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/cloud-pullwait.sh"
 [ "${SP2_SHIP_LEGACY:-0}" != 1 ] || . "$(dirname "${BASH_SOURCE[0]}")/cloud-ship-legacy.sh"
 # scp_: the same door as ssh_.
 scp_() { scp -q -i "$CLOUD_KEY_FILE" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR $(mux_opts) "$@"; }
@@ -179,6 +180,7 @@ _cloud_ship_assets_s3() {
 # cloud_work_ref: sets $ref / $short to HEAD plus the working tree's changes (untracked files
 # included), a commit of a temporary index; nothing of the caller's is touched. Needs $tmp.
 cloud_work_ref() {
+  cloud_pull_wait "$(git rev-parse --show-toplevel)"  # (a no-op when the caller did: tools/lane-remote.sh says so out loud)
   # a copy of the real index, so its stat cache is warm (a fresh read-tree hashes every file: seconds)
   cp "$(git rev-parse --git-path index)" "$tmp/index" 2>/dev/null || :
   ref=$(export GIT_INDEX_FILE=$tmp/index; { [ -s "$tmp/index" ] || git read-tree HEAD; } && git add -A \

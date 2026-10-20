@@ -119,9 +119,11 @@ cloud_back() {
 # cloud_back_new <top> <since epoch> <ref> <short>: every file the job wrote (newer than its start
 # mark; not the venv, node_modules, caches) into <top>, at the same relative paths: the job's checkout
 # is a ship of the caller's, so a path written there is a path of the caller's. A file the caller
-# changed since the ship (<since>: its mtime, or its hash against <ref>'s) is not overwritten: the
-# job's copy goes to <top>/design/out/cloud/<short>/ with a warning. 1 when the results could not be
-# fetched (S3 or ssh); it can be run again.
+# changed since the ship is not overwritten: the job's copy goes to <top>/design/out/cloud/<short>/
+# with a warning. "Changed" is decided by content where the snapshot <ref> has the file (its hash
+# against <ref>'s: a file written in the same second as the ship is the snapshot's, an edit with
+# the mtime put back is still an edit), else by mtime strictly after <since> (taken after the
+# snapshot). 1 when the results could not be fetched (S3 or ssh); it can be run again.
 cloud_back_new() {
   local top=$1 since=$2 ref=$3 short=$4 tar=$tmp/back.tar stage=$tmp/back f l h changed
   rm -rf "$stage"; mkdir -p "$stage"
@@ -138,8 +140,11 @@ cloud_back_new() {
     if [ -e "$l" ] || [ -L "$l" ]; then
       ! cmp -s "$stage/$f" "$l" || continue
       changed=0
-      [ "$(mtime_of "$l")" -lt "$since" ] || changed=1
-      if h=$(git -C "$top" rev-parse -q --verify "$ref:$f" 2>/dev/null) && [ "$h" != "$(git -C "$top" hash-object -- "$l" 2>/dev/null)" ]; then changed=1; fi
+      if h=$(git -C "$top" rev-parse -q --verify "$ref:$f" 2>/dev/null); then
+        [ "$h" = "$(git -C "$top" hash-object -- "$l" 2>/dev/null)" ] || changed=1
+      else
+        [ "$(mtime_of "$l")" -le "$since" ] || changed=1
+      fi
       if [ $changed -eq 1 ]; then
         l=$top/design/out/cloud/$short/$f
         echo "$tool: $f changed here since the ship: the job's copy is $l" >&2
