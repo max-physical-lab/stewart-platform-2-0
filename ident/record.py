@@ -5,7 +5,7 @@ that runs the sim stack; jobs are top-level functions so a process pool (spawn) 
 from __future__ import annotations
 
 from . import calibrate as C
-from .dossier import BALANCE, BALANCE_S, SCRIPTS, Dossier
+from .dossier import BALANCE, BALANCE_S, HOLDOUT, SCRIPTS, Dossier
 from .sim import World
 
 
@@ -23,6 +23,10 @@ def job(a):
     if kind == "script":
         pose_of_t, T = suite.scripted(name)
         return sim.stream_marked(w, pose_of_t, T, MARKS, cal)[0]
+    if kind == "tap":
+        return sim.tap(w, cal)
+    if kind == "tap2":
+        return sim.tap(w, cal, **HOLDOUT)
     if kind == "balance":
         return sim.balance_at(w, C.HOME, BALANCE_S, cal, BALANCE[name])
     raise ValueError(kind)
@@ -43,11 +47,11 @@ def record(w: World, out, pool, ik, cal: C.Cal | None = None, calibrated: bool =
     cal = calibrate(w, ik, pool) if calibrated and cal is None else cal
     cz = None if cal is None else cal.zero
     d.put_cal(cal)
-    jobs = [("servo", "servo", w, cz), ("latency", "latency", w, cz)] + [("script", n, w, cz) for n in SCRIPTS] + \
+    jobs = [("servo", "servo", w, cz), ("latency", "latency", w, cz), ("tap", "tap", w, cz), ("tap2", "tap2", w, cz)] + [("script", n, w, cz) for n in SCRIPTS] + \
            [("balance", n, w, cz) for n in BALANCE]
     for (kind, name, _, _), res in zip(jobs, pool.map(job, jobs)):
         if kind == "balance":
             d.put_balance(name, res)
         else:
-            d.put_run(name if kind in ("servo", "latency") else f"script_{name}", res)
+            d.put_run(name if kind in ("servo", "latency", "tap", "tap2") else f"script_{name}", res)
     return d

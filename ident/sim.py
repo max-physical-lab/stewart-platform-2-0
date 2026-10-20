@@ -33,6 +33,7 @@ class World:
     camera: CameraSpec = field(default_factory=CameraSpec)
     servo: dict | None = None  # the drives' hidden fit: kp, kv, td ... (balance/plant.py `servo`)
     j0: float | None = None  # the rotor inertia, kg·m² (balance/whatif.py set_j0); None: the bench's
+    cam: np.ndarray | None = None  # the marker camera's hidden offset from the rig's (ident/extrinsics.py `moved`: mm, deg, f scale)
 
 
 def plant_of(w: World) -> Plant:
@@ -78,10 +79,10 @@ def hold_at(w: World, sp, cal=None, move: float = 1.0, read: float = 0.3) -> np.
     return log["pose"][log["t"] >= log["t"][-1] - read].mean(0)
 
 
-def stream(w: World, pose_of_t, seconds: float, cal=None):
+def stream(w: World, pose_of_t, seconds: float, cal=None, taps=()):
     """The host streaming `pose_of_t` (s from the start -> mm, deg; host/host.py Follow) for `seconds`: the Run
     (ident/log.py) it leaves."""
-    return _stream(w, pose_of_t, seconds, None, cal)[0]
+    return _stream(w, pose_of_t, seconds, None, cal, taps)[0]
 
 
 def stream_marked(w: World, pose_of_t, seconds: float, marks, cal=None):
@@ -92,7 +93,7 @@ def stream_marked(w: World, pose_of_t, seconds: float, marks, cal=None):
     return run, local, cam
 
 
-def _stream(w: World, pose_of_t, seconds: float, marks, cal=None):
+def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
     from host.host import Host
     from host.machine import SimMachine
     from host.rate import RATE
@@ -111,7 +112,12 @@ def _stream(w: World, pose_of_t, seconds: float, marks, cal=None):
     host.mode = Follow(pose_of_t)  # pyright: ignore[reportAttributeAccessIssue]  # Host.mode takes any mode
     rec = Recorder().attach(host)
     sensor = None if marks is None else MarkerSensor(p, marks, w.camera, w.seed)
-    Runner(host, machine, sensor).advance(p.t + seconds)
+    if sensor is not None and w.cam is not None:
+        from .extrinsics import moved
+        sensor.cam = moved(sensor.cam, w.cam)
+    t0 = p.t
+    events = [(t0 + t, fn) for t, fn in taps]
+    Runner(host, machine, sensor, events).advance(t0 + seconds)
     run = rec.run(latency=w.camera.latency)
     return (run, None, None) if sensor is None else (run, sensor.local, sensor.cam)
 
@@ -143,3 +149,55 @@ def hold_markers(w: World, setpoints, hold: float = 1.5, move: float = 1.0, mark
         px = [f for t, f in zip(run.frame_t, run.frame_px) if a + w.camera.latency <= t < b and f is not None]
         out.append((x, np.mean(px, 0)))
     return out, local, cam
+
+
+TAP_AT = 2.8  # s into the stream: a LEAD s move home, then the hold the baseline is read from
+
+
+def tap(w: World, cal=None, impulse: float = 0.2, width: float = 0.002, seconds: float = 3.6, at=(0.0, 0.0)):
+    """A hammer tap straight down on the plate (`impulse` N·s over `width` s, world frame) at `at` (x, y mm from the centre)
+    while the host holds home: the Run of the drives' ring-down (ident/tap.py). The first LEAD s is the move home."""
+    from .suite import LEAD
+
+    fz = -impulse / width
+    ax, ay = at[0] * 1e-3, at[1] * 1e-3  # m: the wrench is about the platform's centre, τ = r × F
+
+    def hit(p):
+        p.wrench[:] = (0, 0, fz, ay * fz, -ax * fz, 0)
+
+    def off(p):
+        p.wrench[:] = 0
+
+    home = np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])
+    s = lambda u: 0.0 if u <= 0 else 1.0 if u >= 1 else u * u * (3 - 2 * u)  # noqa: E731
+    return stream(w, lambda t: home * s(t / LEAD), seconds, cal, [(TAP_AT, hit), (TAP_AT + width, off)])
+
+
+def tap_trace(w: World, cal=None, impulse: float = 0.2, width: float = 0.002, at=(0.0, 0.0), lead: float = 0.8, pre: float = 0.5,
+              post: float = 0.4, dt: float = 5e-4):
+    """The model of a tap: the same hammer as `tap`, the plant's own crank angles every `dt` s instead of the encoders' reads
+    (ident/tapfit.py compares a real tap's reads with it at the reads' times). -> (t s from the tap, crank deviation (n, 6)
+    rad from the mean before it). A shorter run than `tap`: `lead` s to home, `pre` s still, the tap, `post` s of ring."""
+    rows: list = []
+    hit_at = lead + pre
+    fz = -impulse / width
+    ax, ay = at[0] * 1e-3, at[1] * 1e-3
+
+    def hit(p):
+        p.wrench[:] = (0, 0, fz, ay * fz, -ax * fz, 0)
+
+    def off(p):
+        p.wrench[:] = 0
+
+    def sample(p):
+        rows.append((p.t, p.cranks()[0].copy()))
+
+    home = np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])
+    sm = lambda u: 0.0 if u <= 0 else 1.0 if u >= 1 else u * u * (3 - 2 * u)  # noqa: E731
+    taps = [(hit_at, hit), (hit_at + width, off)] + [(hit_at - 0.15 + k * dt, sample) for k in range(int((0.15 + post) / dt))]
+    stream(w, lambda t: home * sm(t / lead), hit_at + post + 0.01, cal, taps)
+    t = np.array([r[0] for r in rows])
+    q = np.array([r[1] for r in rows])
+    t0 = t[0] + 0.15  # the plant's clock at the tap
+    before = t < t0 - 0.01
+    return t - t0, q - q[before].mean(0)

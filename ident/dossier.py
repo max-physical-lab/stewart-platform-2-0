@@ -5,6 +5,8 @@ live host, ident/log.py) and from the simulated one (ident/record.py). Nothing h
   servo.npz           Run of the `servo.excite` stream (docs/bringup.md §3)
   latency.npz         Run of the `latency.excite` stream with the markers on (§4)
   script_<name>.npz   Run of a host script (host/scripts.py), `suite.scripted`, markers on (§6)
+  tap.npz             Run of a hammer tap straight down on the plate centre, held at home (ident/tap.py): in the servo fit
+  tap2.npz            the same at another point and size (HOLDOUT): never in the fit, the validation's independent check
   balance_<name>.npz  a Balance trial: t (s from the ball's release), est_pos (the host's ball estimate, mm), cmd (setpoint)
 """
 
@@ -19,6 +21,7 @@ from .log import Run
 
 SCRIPTS = ("heave", "tilt", "sway", "fast", "ring")  # host/scripts.py (the ones inside the drives' limits that move all legs) and suite.EXTRA
 BALANCE = {"offset": (60.0, -40.0), "offset2": (-40.0, 30.0), "level": (0.0, 0.0)}  # name -> where the ball is let go (mm)
+HOLDOUT = {"at": (25.0, -15.0), "impulse": 0.12}  # the hold-out tap: 29 mm off the centre, 60 % of the size
 BALANCE_S = 3.0  # s of Balance after the release
 
 
