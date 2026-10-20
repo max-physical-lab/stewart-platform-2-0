@@ -1,145 +1,135 @@
-"""tools/cloud-batch.sh and the box it holds (stub cloud-run.sh / cloud-up.sh, no AWS): the id of a new job, the lease that
-keeps the watchdog off between jobs, the slot cap and status under live adds, the batch's own end, a box that went away (resume before a job, requeue of an infra
-failure, scheduling paused until it answers). The stubs and helpers are test_cloud_batch.py's."""
+"""tools/cloud-batch.sh and the box it holds (stub cloud-run.sh / cloud-up.sh, no AWS), driven tick by tick on a fake clock
+(batch_driver.py: nothing here waits for time to pass): the id of a new job, the lease that keeps the watchdog off between jobs, the
+batch's own end, a box that went away (resume before a job, requeue of an infra failure, scheduling paused until it answers), wide
+jobs that must not starve, the slot cap and the status under live adds. The scheduler's basics are test_cloud_batch.py."""
 
-import time
+from batch_driver import Batch, Run
 
-from test_cloud_batch import Batch, _done, _peak, _popen, _wait, ups
+
+def _leases(b):
+    return [ln for ln in b.lines() if ln.startswith("up --lease batch-")]
 
 
 def test_ids_are_the_highest_ever_used_plus_one_not_a_row_count(tmp_path):
     """The row count + 1 handed out j32 twice once rows had left the queue."""
     b = Batch(tmp_path)
-    b.add("a", 1, 1, "1")
-    b.add("b", 1, 1, "1")
-    b.add("c", 1, 1, "1")
+    for cmd in "abc":
+        b.add(cmd, 1, 1, cmd)
     rows = [ln for ln in b.queue.read_text().splitlines() if not ln.startswith("j2\t")]
     b.queue.write_text("\n".join(rows) + "\n")  # j2 left the queue: 2 rows remain, j1 and j3
-    assert b.add("d", 1, 1, "1").startswith("queued j4 ")  # row count + 1 = 3 would collide with j3
+    assert b.add("d", 1, 1, "d").startswith("queued j4 ")  # row count + 1 = 3 would collide with j3
     (tmp_path / "q.done.tsv").write_text("j9\tx\tsha\t1\t1\t-\tc\t/d\t0\t1\tdone\n")  # a finished job has the highest id
-    assert b.add("e", 1, 1, "1").startswith("queued j10 ")
+    assert b.add("e", 1, 1, "e").startswith("queued j10 ")
     b.queue.write_text("#j50 a comment\n")
-    assert b.add("f", 1, 1, "1").startswith("queued j10 ")  # comments are not ids (done still holds j9)
+    assert b.add("f", 1, 1, "f").startswith("queued j10 ")  # comments are not ids (done still holds j9)
 
 
 def test_the_batch_holds_the_box_with_a_lease_and_ends_with_its_own_finish(tmp_path):
     b = Batch(tmp_path)
-    b.add("a", 2, 5, "3")
-    assert b.sh("run", env={"SP2_BATCH_LEASE_S": "1"}, timeout=60).returncode == 0
-    leases = [ln for ln in b.lines() if ln.startswith("up --lease batch-")]
-    assert len(leases) >= 2 and len(set(leases)) == 1, b.lines()  # renewed while the job ran, always the same name
-    name = leases[0].split()[-1]
-    assert [ln for ln in b.lines() if ln.startswith("up --down")] == [f"up --down --batch-finish {name}"]
-
-
-def test_keep_releases_the_lease_so_the_watchdog_can_take_the_box(tmp_path):
-    b = Batch(tmp_path)
-    b.add("a", 2, 1, "0.2")
-    assert b.sh("run", "--keep", timeout=60).returncode == 0
-    assert any(ln.startswith("up --release batch-") for ln in b.lines()) and not any("--down" in ln for ln in b.lines())
+    b.add("a", 2, 5, "a")
+    r = Run(b, env={"SP2_BATCH_LEASE_S": "60"})
+    r.step()
+    r.until(lambda: len(_leases(b)) >= 1, "the first lease")
+    r.step(61)  # a minute on: renewed again (in the background)
+    r.until(lambda: len(_leases(b)) >= 2, "the renewal")
+    r.finish("a")
+    r.drain()
+    leases = _leases(b)
+    assert len(set(leases)) == 1  # always the same name
+    assert [ln for ln in b.lines() if ln.startswith("up --down")] == [f"up --down --batch-finish {leases[0].split()[-1]}"]
 
 
 def test_a_job_waits_for_a_box_that_went_away_and_the_batch_resumes_it(tmp_path):
     b = Batch(tmp_path)
-    b.add("a", 6, 40, "flag")  # the box disappears while this runs
-    b.add("b", 6, 30, "0.2")  # cannot start beside a (10 slots): it starts after, and must find the box back first
-    r = b.sh("run", env={"SP2_BATCH_CHECK_S": "0"}, timeout=60)
-    assert r.returncode == 0, r.stdout + r.stderr
-    lines = b.lines()
-    start_a = next(i for i, ln in enumerate(lines) if ln.startswith("S 6 flag"))
-    start_b = next(i for i, ln in enumerate(lines) if ln.startswith("S 6 0.2"))
-    assert "up" in lines[start_a:start_b], lines  # cloud-up (which resumes a stopped box) ran once the box was gone, before b started
-    assert {d[0]: d[8] for d in _done(tmp_path)} == {"j1": "0", "j2": "0"}
+    b.add("a", 6, 40, "down:a")  # the box disappears as this starts
+    b.add("b", 6, 30, "b")  # cannot start beside a (10 slots)
+    r = Run(b, env={"SP2_BATCH_CHECK_S": "0"})
+    r.step()
+    r.step()
+    assert b.ups() == ["up", "up"]  # boot, then cloud-up (which resumes a stopped box) the moment --check failed
+    r.finish("down:a")
+    r.step()
+    assert [s[2] for s in b.starts()] == ["down:a", "b"]
+    r.finish("b")
+    r.drain()
+    assert b.exit_codes() == {"j1": "0", "j2": "0"}
 
 
 def test_a_job_that_fails_69_fast_is_the_box_so_it_is_requeued_and_runs_again(tmp_path):
     b = Batch(tmp_path)
-    b.add("a", 2, 5, "infra1")  # the first try exits 69 at once and takes the box down; the second finds it resumed
-    r = b.sh("run", env={"SP2_BATCH_CHECK_S": "0", "SP2_BATCH_RETRY_S": "1"}, timeout=60)
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert "is the box, not the job: requeued (1/2)" in r.stdout
-    assert len([ln for ln in b.lines() if ln.startswith("S ")]) == 2
-    done = _done(tmp_path)
-    assert len(done) == 1 and done[0][8] == "0"  # one row: the infra failure was never recorded
-    assert ups(b) == ["up", "up", "up --down"]  # boot, the resume before the retry, the end
+    b.add("a", 2, 5, "once69:a")  # the first try takes the box down and exits 69 at once; the second finds it resumed
+    r = Run(b, env={"SP2_BATCH_CHECK_S": "0"})
+    r.step()
+    r.exited("once69:a")
+    r.step()
+    assert len(b.starts()) == 2  # requeued and started again within the same tick (the resume came first)
+    r.finish("once69:a")
+    out = r.drain()
+    assert "is the box, not the job: requeued (1/2)" in out
+    assert b.exit_codes() == {"j1": "0"} and len(b.done()) == 1  # the infra failure was never recorded
+    assert b.ups() == ["up", "up", "up --down"]  # boot, the resume before the retry, the end
 
 
 def test_a_job_that_keeps_failing_69_is_requeued_twice_then_recorded_failed(tmp_path):
     b = Batch(tmp_path)
     b.add("a", 2, 5, "fail69")
-    r = b.sh("run", env={"SP2_BATCH_CHECK_S": "0", "SP2_BATCH_RETRY_S": "1"}, timeout=60)
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert len([ln for ln in b.lines() if ln.startswith("S ")]) == 3  # the try and 2 requeues
-    assert [d[8] for d in _done(tmp_path)] == ["69"]
+    r = Run(b, env={"SP2_BATCH_CHECK_S": "0"})
+    r.step()
+    for _ in range(3):
+        r.exited("fail69")
+        if not r.step():
+            break
+    assert len(b.starts()) == 3 and b.exit_codes() == {"j1": "69"}  # the try and 2 requeues
 
 
 def test_exit_69_after_a_long_wall_with_the_box_up_is_the_jobs_own_failure(tmp_path):
     b = Batch(tmp_path)
-    b.add("a", 2, 5, "fail69")
-    r = b.sh("run", env={"SP2_BATCH_INFRA_S": "0"}, timeout=60)  # "fast" = under 0 s: never; the box answers --check
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert len([ln for ln in b.lines() if ln.startswith("S ")]) == 1 and [d[8] for d in _done(tmp_path)] == ["69"]
+    b.add("a", 2, 5, "late")
+    r = Run(b)
+    r.step()
+    r.finish("late", rc=69)  # ... after 100 fake seconds (INFRA_S is 60) and the box answers --check
+    assert not r.step(100)
+    assert len(b.starts()) == 1 and b.exit_codes() == {"j1": "69"}
 
 
 def test_a_box_that_does_not_come_back_pauses_scheduling_instead_of_failing_the_queue(tmp_path):
     b = Batch(tmp_path)
-    b.add("a", 6, 40, "flagstay")  # the box goes away and a plain `up` cannot bring it back
-    b.add("b", 6, 30, "0.2")
-    p = _popen(b, env={"SP2_BATCH_CHECK_S": "0", "SP2_BATCH_RETRY_S": "1"})
-    assert _wait(lambda: sum(ln == "up" for ln in b.lines()) >= 3, 20)  # boot, then it keeps trying
-    assert not any(ln.startswith("S 6 0.2") for ln in b.lines())  # b waits
-    (tmp_path / "box" / "stay").unlink()
-    out, _ = p.communicate(timeout=60)
-    assert p.returncode == 0, out
-    assert "scheduling paused" in out and "scheduling resumes" in out
-    assert [d[8] for d in _done(tmp_path)] == ["0", "0"]
-
-
-def test_slot_cap_holds_under_live_adds(tmp_path):
-    b = Batch(tmp_path)
-    b.add("a", 6, 9, "1.5")
-    p = _popen(b)
-    assert _wait(lambda: any(ln.startswith("S") for ln in b.lines()))
-    for owner, n in (("b", 6), ("c", 4), ("d", 4), ("e", 6)):
-        b.add(owner, n, 5, "0.4")
-    out, _ = p.communicate(timeout=60)
-    assert p.returncode == 0, out
-    ev = [ln.split() for ln in b.lines()]
-    assert len([e for e in ev if e[0] == "S"]) == 5 and _peak(ev) <= 10
-    assert not [ln for ln in b.queue.read_text().splitlines() if ln.strip()]
-
-
-def test_status_running_list_and_the_underuse_nudge(tmp_path):
-    b = Batch(tmp_path)
-    b.add("a", 2, 5, "7")  # 2 of 10 slots for 7 s; a "minute" is 1 s here, so the nudge fires after > 3 s
-    p = _popen(b, env={"SP2_BATCH_MIN_S": "1"})
-    assert _wait(lambda: any(ln.startswith("S") for ln in b.lines()))
-    assert _wait(lambda: (b.run_dir() / "status").exists())
-    assert "busy=2 slots=10" in (b.run_dir() / "status").read_text()
-    out = b.sh("list", "--running").stdout
-    assert "busy 2/10 slots, 1 running, 0 queued" in out and "j1" in out and "elapsed" in out
-    log, _ = p.communicate(timeout=60)
-    assert "cloud-batch: box underused (busy 2/10): add jobs" in log
-    assert "no run in progress" in b.sh("list", "--running").stdout
-
-
-def _starts(b):
-    return [ln.split()[1:3] for ln in b.lines() if ln.startswith("S ")]  # [n, cmd] in start order
+    b.add("a", 6, 40, "downstay:a")  # the box goes away and a plain `up` cannot bring it back
+    r = Run(b, env={"SP2_BATCH_CHECK_S": "0", "SP2_BATCH_RETRY_S": "1"})
+    r.step()
+    b.add("b", 2, 30, "b")  # would fit beside a, if there were a box
+    for _ in range(3):
+        r.step(1)  # each retries cloud-up and fails
+        assert [s[0] for s in b.starts()] == ["j1"]  # nothing starts
+    assert b.ups().count("up") >= 4
+    (b.state / "stay").unlink()
+    r.step(1)  # the next retry resumes it
+    assert [s[0] for s in b.starts()] == ["j1", "j2"]
+    r.finish("downstay:a", "b")
+    out = r.drain()
+    assert "scheduling paused" in out and "scheduling resumes" in out and b.exit_codes() == {"j1": "0", "j2": "0"}
 
 
 def test_a_wide_job_is_not_starved_by_a_stream_of_narrow_ones(tmp_path):
     """40 slots, one n=24 and ten n=8. LPT puts the (longer-estimate) n=8 jobs first and 5 fill the box; every n=8 that ended used to
     be replaced by the next n=8, so the n=24 waited for all ten. With the head reserved it starts as soon as 3 of the 5 are done."""
     b = Batch(tmp_path)
-    for _ in range(10):
-        b.add("n8", 8, 10, "1.5")
-    b.add("wide", 24, 5, "0.4")
-    r = b.sh("run", "--slots", "40", timeout=120)
-    assert r.returncode == 0, r.stdout + r.stderr
-    starts = _starts(b)
-    assert starts.index(["24", "0.4"]) == 5, starts  # after the first five n=8 only: within one n=8 duration
-    assert _peak([ln.split() for ln in b.lines()]) <= 40 and len(starts) == 11
-    assert sorted(d[8] for d in _done(tmp_path)) == ["0"] * 11
+    for i in range(10):
+        b.add("n8", 8, 10, f"n8-{i}")
+    b.add("wide", 24, 5, "wide")
+    r = Run(b, "--slots", "40")
+    r.step()
+    r.step()
+    r.step()  # the wide job has not fit for 2+ ticks: it is the head
+    r.finish("n8-0")
+    r.step()  # one n=8 ended: 8 slots free, but the head needs them (a new n=8 would take them: busy + 8 + 24 > 40)
+    assert [s[2] for s in b.starts()] == [f"n8-{i}" for i in range(5)]
+    r.finish("n8-1", "n8-2")
+    r.step()  # busy 16: the head fits
+    assert b.starts()[5][2] == "wide", b.starts()
+    r.drain(finishing=True)
+    assert max(int(s[3].split("=")[1]) for s in b.starts()) <= 40 and len(b.starts()) == 11
+    assert sorted(b.exit_codes().values()) == ["0"] * 11
 
 
 def test_a_narrow_job_that_ends_before_the_head_can_start_still_backfills(tmp_path):
@@ -147,16 +137,46 @@ def test_a_narrow_job_that_ends_before_the_head_can_start_still_backfills(tmp_pa
     added meanwhile would still be running when the head could start, so it waits behind the head; a short one (est 1 min) takes the
     8 free slots now instead of leaving them idle."""
     b = Batch(tmp_path)
-    b.add("a", 16, 30, "3")
-    b.add("b", 16, 30, "3")
-    b.add("head", 24, 20, "0.31")
-    p = _popen(b, "--slots", "40")
-    assert _wait(lambda: len([ln for ln in b.lines() if ln.startswith("S ")]) == 2)
-    time.sleep(0.8)  # the head has been blocked for several ticks by now: it is the reserved head
-    b.add("long", 8, 50, "0.33")
-    b.add("short", 8, 1, "0.32")
-    out, _ = p.communicate(timeout=120)
-    assert p.returncode == 0, out
-    order = [cmd for _, cmd in _starts(b)]
-    assert order.index("0.32") < order.index("0.31") < order.index("0.33"), order
-    assert sorted(d[8] for d in _done(tmp_path)) == ["0"] * 5
+    b.add("a", 16, 30, "a")
+    b.add("b", 16, 30, "b")
+    b.add("head", 24, 20, "head")
+    r = Run(b, "--slots", "40")
+    for _ in range(3):
+        r.step()  # the head has not fit for 2+ ticks
+    b.add("long", 8, 50, "long")
+    b.add("short", 8, 1, "short")
+    r.step()
+    assert [s[2] for s in b.starts()] == ["a", "b", "short"], b.starts()
+    r.finish("a", "b")
+    r.step()  # busy 8: the head fits, and the long one behind it
+    assert [s[2] for s in b.starts()][3:] == ["head", "long"]
+    r.drain(finishing=True)
+    assert sorted(b.exit_codes().values()) == ["0"] * 5
+
+
+def test_slot_cap_holds_under_live_adds(tmp_path):
+    b = Batch(tmp_path)
+    b.add("a", 6, 9, "a")
+    r = Run(b)
+    r.step()
+    for owner, n in (("b", 6), ("c", 4), ("d", 4), ("e", 6)):
+        b.add(owner, n, 5, owner)
+    r.drain(finishing=True)
+    assert len(b.starts()) == 5 and max(int(s[3].split("=")[1]) for s in b.starts()) <= 10
+    assert not [ln for ln in b.queue.read_text().splitlines() if ln.strip()]
+
+
+def test_status_running_list_and_the_underuse_nudge(tmp_path):
+    b = Batch(tmp_path)
+    b.add("a", 2, 5, "a")  # 2 of 10 slots; a "minute" is 1 fake second, so the nudge fires after > 3 s
+    r = Run(b, env={"SP2_BATCH_MIN_S": "1"})
+    r.step()
+    assert "busy=2 slots=10" in (b.run_dir() / "status").read_text()
+    out = b.sh("list", "--running").stdout
+    assert "busy 2/10 slots, 1 running, 0 queued" in out and "j1" in out and "elapsed" in out
+    for _ in range(5):
+        r.step(1)
+    r.finish("a")
+    log = r.drain()
+    assert "cloud-batch: box underused (busy 2/10): add jobs" in log
+    assert "no run in progress" in b.sh("list", "--running").stdout

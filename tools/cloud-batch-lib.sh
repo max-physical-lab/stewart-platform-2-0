@@ -2,6 +2,17 @@
 # Expects from the caller: $Q $D $RUN $bdir $SLOTS $nvcpu $t_start $summary $TAB $top $follow; the function
 # jobs_lpt; globals $running (indices) $busy $pend $order $N and the J_* arrays.
 
+bnow() {  # the scheduler's clock: SP2_BATCH_CLOCK (a file holding epoch seconds; tests drive it) else the wall clock
+  if [ -n "${SP2_BATCH_CLOCK:-}" ]; then cat "$SP2_BATCH_CLOCK"; else date +%s; fi
+}
+bsleep() {  # one pause between scheduler ticks. SP2_BATCH_TICKS=<dir> (tests): lock-step instead of a timer: after tick N the scheduler
+  # writes <dir>/done.N and waits for <dir>/go.N, so nothing depends on how fast the machine is
+  if [ -z "${SP2_BATCH_TICKS:-}" ]; then sleep "${SP2_BATCH_POLL:-5}"; return; fi
+  tick_n=$((tick_n + 1))
+  : > "$SP2_BATCH_TICKS/done.$tick_n"
+  until [ -e "$SP2_BATCH_TICKS/go.$tick_n" ]; do sleep 0.01; done
+}
+
 q_lock() {  # mkdir is atomic everywhere; a lock older than 60 s is a dead holder's
   local i=0
   until mkdir "$Q.lock" 2>/dev/null; do
@@ -55,15 +66,17 @@ start_job() {  # start_job <index>: cloud-run with the job's checkout as cwd, so
   IFS=, read -ra paths <<< "${J_paths[i]}" || :
   ( cd "${J_dir[i]}" && exec bash "$RUN" -w "${J_n[i]}" "${J_ref[i]}" "${J_cmd[i]}" ${paths[@]+"${paths[@]}"} ) > "$bdir/$id.log" 2>&1 &
   p=$!
-  echo "$p" > "$bdir/$id.pid"; date +%s > "$bdir/$id.t0"
+  echo "$p" > "$bdir/$id.pid"; bnow > "$bdir/$id.t0"
   J_st[i]=1; running="$running $i"; busy=$((busy + J_n[i]))
+  J_osz[i]=-1 J_oat[i]=$(bnow)  # (stall watch: the log's size and when it last changed)
+  echo "$id ${J_n[i]} ${J_cmd[i]} busy=$busy" >> "$bdir/starts"  # in start order, written by the scheduler itself
   echo "cloud-batch: start $id (${J_owner[i]}, n=${J_n[i]}, est ${J_est[i]} min, ${J_dir[i]}) busy=$busy/$SLOTS"
 }
 
 record_end() {  # record_end <index> <exit> <status>: done/failed/stalled leave the queue; killed (interrupted) stay
   local i=$1 rc=$2 st=$3 id=${J_id[$1]} t1 wall line
   [ "${J_st[i]}" = 1 ] || return 0
-  t1=$(date +%s); wall=$((t1 - $(cat "$bdir/$id.t0")))
+  t1=$(bnow); wall=$((t1 - $(cat "$bdir/$id.t0")))
   echo "$rc $wall $st" > "$bdir/$id.exit"
   J_st[i]=2; busy=$((busy - J_n[i]))
   running=$(printf '%s\n' $running | grep -vx "$i" | tr '\n' ' ' || :)
@@ -80,14 +93,14 @@ record_end() {  # record_end <index> <exit> <status>: done/failed/stalled leave 
 }
 
 box_gate() {  # 0: the box answers (checked at most every SP2_BATCH_CHECK_S s; a stopped one is started: cloud-up resumes it); 1: not now
-  local now; now=$(date +%s)
+  local now; now=$(bnow)
   [ $((now - last_ok)) -ge "${SP2_BATCH_CHECK_S:-20}" ] || return 0
   [ "$now" -ge "$retry_at" ] || return 1
   if bash "$UP" --check >/dev/null 2>&1 || bash "$UP" >> "$bdir/up.log" 2>&1; then
-    last_ok=$(date +%s); [ $paused -eq 0 ] || echo "cloud-batch: the box answers again; scheduling resumes"; paused=0; return 0
+    last_ok=$(bnow); [ $paused -eq 0 ] || echo "cloud-batch: the box answers again; scheduling resumes"; paused=0; return 0
   fi
   [ $paused -ne 0 ] || echo "cloud-batch: the box does not answer (cloud-up failed, see $bdir/up.log); scheduling paused, retrying every ${SP2_BATCH_RETRY_S:-20}s"
-  paused=1; retry_at=$(( $(date +%s) + ${SP2_BATCH_RETRY_S:-20} )); return 1
+  paused=1; retry_at=$(( $(bnow) + ${SP2_BATCH_RETRY_S:-20} )); return 1
 }
 
 infra_failure() {  # infra_failure <index> <exit> <wall s>: 0 when the exit is the box's, not the job's (exit 69 = could not ship, 255 = ssh):
@@ -110,7 +123,7 @@ requeue_job() {  # requeue_job <index> <exit> <wall>: back to the queue's not-st
 }
 
 hold_box() {  # a lease on the box, renewed every SP2_BATCH_LEASE_S (60) s in the background: the watchdog does not stop it in the gaps between jobs
-  local now; now=$(date +%s)
+  local now; now=$(bnow)
   [ $((now - last_lease)) -ge "${SP2_BATCH_LEASE_S:-60}" ] || return 0
   last_lease=$now
   ( bash "$UP" --lease "$lease_name" >/dev/null 2>&1 ) &
@@ -120,7 +133,7 @@ hold_box() {  # a lease on the box, renewed every SP2_BATCH_LEASE_S (60) s in th
 fits() { [ $((busy + J_n[$1])) -le "$SLOTS" ] || [ "$busy" -eq 0 ]; }  # a job wider than the box runs alone
 
 head_eta() {  # head_eta <need>: seconds until the running jobs, each at its estimate, free enough slots for a job of <need> (0 = overdue)
-  local j now; now=$(date +%s)
+  local j now; now=$(bnow)
   for j in $running; do echo "$(( $(cat "$bdir/${J_id[j]}.t0") + J_est[j] * 60 - now )) ${J_n[j]}"; done \
     | sort -n | awk -v b="$busy" -v s="$SLOTS" -v need="$1" '
         function ok() { return (b + need <= s || b == 0) }
@@ -153,14 +166,14 @@ start_pending() {  # LPT order, but the widest waiting job is not starved by nar
 }
 
 write_status() {  # $bdir/status: the numbers `list --running` and other sessions read
-  printf 'busy=%d slots=%d running=%d queued=%d t=%d\n' "$busy" "$SLOTS" "$(set -- $running; echo $#)" "$pend" "$(date +%s)" > "$bdir/status.tmp" \
+  printf 'busy=%d slots=%d running=%d queued=%d t=%d\n' "$busy" "$SLOTS" "$(set -- $running; echo $#)" "$pend" "$(bnow)" > "$bdir/status.tmp" \
     && mv "$bdir/status.tmp" "$bdir/status"
 }
 
 schedule() {  # runs until the queue is drained (and, with --follow M, has stayed so for M minutes)
-  local i pid rc now t0 wall gate low=0 idle=0 stall=${SP2_BATCH_STALL_S:-1200} poll=${SP2_BATCH_POLL:-5} ms=${SP2_BATCH_MIN_S:-60}
+  local i pid rc now t0 wall gate sz low=0 idle=0 stall=${SP2_BATCH_STALL_S:-1200} ms=${SP2_BATCH_MIN_S:-60}
   while :; do
-    now=$(date +%s)
+    now=$(bnow)
     for i in $running; do
       pid=$(cat "$bdir/${J_id[i]}.pid")
       if ! kill -0 "$pid" 2>/dev/null; then
@@ -169,10 +182,14 @@ schedule() {  # runs until the queue is drained (and, with --follow M, has staye
         if [ $rc -eq 0 ]; then record_end "$i" 0 done
         elif infra_failure "$i" "$rc" "$wall"; then requeue_job "$i" "$rc" "$wall"
         else record_end "$i" "$rc" failed; fi
-      elif [ "$(mtime_age "$bdir/${J_id[i]}.log")" -ge "$stall" ]; then
-        echo "cloud-batch: ${J_id[i]} silent for ${stall}s: killing (stalled)" >&2
-        kill_tree "$pid"; wait "$pid" 2>/dev/null || :
-        record_end "$i" 124 stalled
+      else  # still running: a log that has not grown for $stall s is a stalled job
+        sz=$(( $(wc -c < "$bdir/${J_id[i]}.log" 2>/dev/null || echo 0) ))
+        if [ "$sz" != "${J_osz[i]}" ]; then J_osz[i]=$sz J_oat[i]=$now
+        elif [ $((now - J_oat[i])) -ge "$stall" ]; then
+          echo "cloud-batch: ${J_id[i]} silent for ${stall}s: killing (stalled)" >&2
+          kill_tree "$pid"; wait "$pid" 2>/dev/null || :
+          record_end "$i" 124 stalled
+        fi
       fi
     done
     refresh_jobs  # jobs `add`ed while the run goes are scheduled like the first ones
@@ -189,13 +206,13 @@ schedule() {  # runs until the queue is drained (and, with --follow M, has staye
       [ $idle -ne 0 ] || idle=$now
       [ $((now - idle)) -lt $((follow * ms)) ] || break
     else idle=0; fi
-    sleep "$poll"
+    bsleep
   done
 }
 
 write_summary() {
   local t1 wall i id rc w st dir
-  t1=$(date +%s); wall=$((t1 - t_start))
+  t1=$(bnow); wall=$((t1 - t_start))
   {
     echo "# cloud batch $stamp"; echo
     [ $interrupted -eq 0 ] || echo "**Interrupted**: running jobs were killed, unstarted ones stay in the queue."; echo

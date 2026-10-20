@@ -1,7 +1,8 @@
-"""tools/lane-remote.sh forwarding a job to the box: the job's status and exit, a dropped ssh, the copy back,
-the forward's own lifetime, and which pytest runs stay here or go to the box. Runs against lane_remote_box.py."""
+"""tools/lane-remote.sh forwarding a job to the box: status and exit, a dropped ssh, the copy back, the forward's own lifetime,
+and which pytest runs stay here or go to the box (against lane_remote_box.py)."""
 
 import os
+import signal
 import subprocess
 import time
 
@@ -62,9 +63,8 @@ def test_a_job_that_never_started_runs_here(tmp_path, status):
 
 def test_a_submit_whose_answer_was_lost_is_followed_when_the_job_did_start(tmp_path):
     b = Box(tmp_path)
-    (b.fake / "status").write_text("EXIT 0\n")
-    code, reason, err = b.run("echo", FAKE_SUBMIT_FAIL="1")  # the "answer" fails; the box says EXIT 0: it ran
-    assert (code, reason) == (0, ""), err
+    (b.fake / "status").write_text("EXIT 0\n")  # the submit's answer fails; the box says EXIT 0: it ran
+    assert b.run("echo", FAKE_SUBMIT_FAIL="1")[:2] == (0, "")
 
 
 def test_a_copy_back_is_tried_three_times(tmp_path):
@@ -145,7 +145,7 @@ def test_a_box_that_is_booting_is_waited_for_not_bypassed(tmp_path, launch_age, 
     """The instance exists but sshd does not answer yet: a boot holds boot.lock, or it is under 3 min old."""
     b = Box(tmp_path, alive=False)
     env = {"FAKE_BOOT": "1", "FAKE_LAUNCH": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() - launch_age))}
-    holder = subprocess.Popen(["lockf", "-k", str(b.state / "boot.lock"), "sleep", "4"]) if lock else None
+    holder = subprocess.Popen(["lockf", "-k", str(b.state / "boot.lock"), "sleep", "300"], start_new_session=True) if lock else None  # (held till the end)
     _until(lambda: not lock or (b.state / "boot.lock").exists())  # the boot's lock is held before the caller looks
     p = b.popen("echo", **env)
     if waits:  # asked once (the probe: no answer), then again from wait_box, which said "waiting for it" first
@@ -155,7 +155,7 @@ def test_a_box_that_is_booting_is_waited_for_not_bypassed(tmp_path, launch_age, 
     (b.fake / "ready").touch()
     _, err = p.communicate(timeout=60)
     if holder:
-        holder.wait()
+        os.killpg(holder.pid, signal.SIGKILL)
     if waits:
         assert p.returncode == 0 and b.fb.read_text() == "" and "waiting for it" in err and b.count("run") == 1, err
     else:

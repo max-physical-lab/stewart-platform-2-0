@@ -27,7 +27,8 @@
 # summary: design/out/cloud/batch-<stamp>.md. Helpers: tools/cloud-batch-lib.sh.
 # Test hooks: SP2_BATCH_RUN / SP2_BATCH_UP (stub scripts), SP2_BATCH_SAR (command; $1 = output file),
 # SP2_BATCH_POLL (seconds between scans), SP2_BATCH_STALL_S, SP2_BATCH_MIN_S (seconds in a "minute" of
-# --follow and the 3-minute nudge; default 60).
+# --follow and the 3-minute nudge; default 60). Deterministic tests: SP2_BATCH_CLOCK=<file with epoch seconds> is the
+# scheduler's only clock, SP2_BATCH_TICKS=<dir> makes it advance one tick per <dir>/go.N (it writes <dir>/done.N after each).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 top=$(git rev-parse --show-toplevel)
@@ -39,8 +40,8 @@ UP=${SP2_BATCH_UP:-$here/cloud-up.sh}
 TAB=$(printf '\t')
 . "$here/cloud-batch-lib.sh"
 mkdir -p "$(dirname "$Q")"
-declare -a J_id J_owner J_ref J_n J_est J_paths J_cmd J_dir J_st J_try J_blk
-N=0 running= order= busy=0 pend=0 interrupted=0 downed=0 keep=0 follow=0 SLOTS= stamp= bdir= summary= t_start=0 nvcpu=32 last_ok=0 retry_at=0 paused=0 lease_pid= last_lease=0 lease_name=
+declare -a J_id J_owner J_ref J_n J_est J_paths J_cmd J_dir J_st J_try J_blk J_osz J_oat
+N=0 running= order= busy=0 pend=0 interrupted=0 downed=0 keep=0 follow=0 SLOTS= stamp= bdir= summary= t_start=0 nvcpu=32 last_ok=0 retry_at=0 paused=0 lease_pid= last_lease=0 lease_name= tick_n=0
 
 vcpus() { cat "$CLOUD_STATE/vcpu" 2>/dev/null || echo 32; }
 
@@ -73,7 +74,7 @@ cmd_running() {  # the live run: busy/slots from its status file, then every run
   busy=0 slots=0 running=0 queued=0
   eval "$(tr ' ' '\n' < "$bd/status" 2>/dev/null | grep '^[a-z]*=[0-9]*$' || :)"
   echo "run $(basename "$bd"): busy $busy/$slots slots, $running running, $queued queued"
-  now=$(date +%s)
+  now=$(bnow)
   for f in "$bd"/*.t0; do
     [ -e "$f" ] || continue
     id=$(basename "$f" .t0)
@@ -120,23 +121,23 @@ cmd_run() {
     *) echo "usage: cloud-batch.sh run [--slots S] [--keep] [--follow M]" >&2; exit 2 ;;
   esac; done
   case "$follow" in ''|*[!0-9]*) echo "run: --follow wants whole minutes" >&2; exit 2 ;; esac
-  local t_wait=$(( $(date +%s) + follow * ${SP2_BATCH_MIN_S:-60} ))
+  local t_wait=$(( $(bnow) + follow * ${SP2_BATCH_MIN_S:-60} ))
   until [ -n "$(jobs_lpt)" ]; do  # an empty queue: with --follow, wait for the first job before booting
-    [ "$(date +%s)" -lt "$t_wait" ] || { echo "cloud-batch: queue empty ($Q)" >&2; exit 1; }
-    sleep "${SP2_BATCH_POLL:-5}"
+    [ "$(bnow)" -lt "$t_wait" ] || { echo "cloud-batch: queue empty ($Q)" >&2; exit 1; }
+    bsleep
   done
   nvcpu=$(vcpus); SLOTS=${SLOTS:-$(( nvcpu * 5 / 4 ))}
   stamp=$(date -u +%Y%m%dT%H%M%SZ)
   lease_name=batch-$stamp
-  bdir=$top/design/out/cloud/batch-$stamp; mkdir -p "$bdir"
-  summary=$top/design/out/cloud/batch-$stamp.md
-  t_start=$(date +%s)
+  bdir=${SP2_BATCH_OUT:-$top/design/out/cloud}/batch-$stamp; mkdir -p "$bdir"  # (SP2_BATCH_OUT: tests keep their runs apart)
+  summary=${SP2_BATCH_OUT:-$top/design/out/cloud}/batch-$stamp.md
+  t_start=$(bnow)
   trap 'interrupted=1; exit 130' INT TERM
   trap finish EXIT
   echo "$$ $bdir" > "$Q.run"  # `list --running` finds the live run (and its status file) here
   refresh_jobs  # so an interrupt during boot still lists every job in the summary
   bash "$UP"
-  last_ok=$(date +%s)
+  last_ok=$(bnow)
   schedule
 }
 

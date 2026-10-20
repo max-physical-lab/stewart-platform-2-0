@@ -1,0 +1,200 @@
+"""A `cloud-batch.sh run` driven in lock-step, so no test depends on how fast the machine is.
+
+The scheduler's only clock is a file the test writes (SP2_BATCH_CLOCK) and it advances one tick at a time on the test's word
+(SP2_BATCH_TICKS: after tick N it writes done.N and waits for go.N). The stub jobs end when the test says so (a finish.<name>
+file holding the exit code), and the test waits for events (the job's own end line and its process being gone), never for a
+number of seconds. The tests' only waits are "until this happened", with a generous cap that only a hang can hit.
+
+Stub job commands (the command string of `add`): `stall` (prints a line, then waits to be killed), `fail` / `fail69` (exit 7 /
+69 at once), anything else waits for finish.<name> (name = the part after a `prefix:`). Prefixes, which act before the job
+reports it started: `down:` the box goes away (the stub cloud-up --check fails until a plain `up`), `downstay:` and a plain
+`up` cannot bring it back until the test removes the `stay` file, `once69:` the first run takes the box down and exits 69."""
+
+import os
+import signal
+import subprocess
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BATCH = ROOT / "tools" / "cloud-batch.sh"
+T0 = 1_000_000
+
+STUB_RUN = r"""#!/bin/bash
+n=$2; cmd=$4; name=${cmd#*:}
+case $cmd in
+  down:*) touch "$STUB_STATE/down" ;;
+  downstay:*) touch "$STUB_STATE/down" "$STUB_STATE/stay" ;;
+  once69:*) if [ ! -e "$STUB_STATE/tried.$name" ]; then
+      : > "$STUB_STATE/tried.$name"; touch "$STUB_STATE/down"
+      echo "S $n $cmd" >> "$STUB_EVENTS"; echo "C $cmd $(pwd -P)" >> "$STUB_EVENTS"; echo "P $cmd $$" >> "$STUB_EVENTS"
+      echo "E $n $cmd" >> "$STUB_EVENTS"; exit 69; fi ;;
+esac
+echo "S $n $cmd" >> "$STUB_EVENTS"; echo "C $cmd $(pwd -P)" >> "$STUB_EVENTS"; echo "P $cmd $$" >> "$STUB_EVENTS"
+case $cmd in
+  stall) echo "one line"; exec sleep 3600 ;;
+  fail) echo "E $n $cmd" >> "$STUB_EVENTS"; exit 7 ;;
+  fail69) echo "E $n $cmd" >> "$STUB_EVENTS"; exit 69 ;;
+esac
+echo working
+until [ -e "$STUB_STATE/finish.$name" ]; do sleep 0.01; done
+rc=$(cat "$STUB_STATE/finish.$name"); echo "E $n $cmd" >> "$STUB_EVENTS"; exit "${rc:-0}"
+"""
+STUB_UP = r"""#!/bin/bash
+echo "up${1:+ $*}" >> "$STUB_EVENTS"
+case "${1:-}" in
+  --check) [ ! -e "$STUB_STATE/down" ] ;;
+  "") [ ! -e "$STUB_STATE/stay" ] && rm -f "$STUB_STATE/down" ;;  # a plain `up` starts a stopped box (fails while it "stays" gone)
+esac
+"""
+
+
+class Batch:
+    def __init__(self, tmp: Path):
+        self.tmp = tmp
+        (tmp / "run.sh").write_text(STUB_RUN)
+        (tmp / "up.sh").write_text(STUB_UP)
+        (tmp / "state").mkdir()
+        (tmp / "state" / "vcpu").write_text("8\n")  # 8 vCPU -> 10 slots
+        self.state = tmp / "box"
+        self.state.mkdir()
+        self.events = tmp / "events"
+        self.queue = tmp / "q.tsv"
+        self.env = {
+            **os.environ, "SP2_BATCH_QUEUE": str(self.queue), "SP2_BATCH_RUN": str(tmp / "run.sh"), "SP2_BATCH_UP": str(tmp / "up.sh"),
+            "SP2_BATCH_SAR": 'echo "sar stub" > "$1"', "SP2_CLOUD_STATE": str(tmp / "state"), "STUB_EVENTS": str(self.events),
+            "STUB_STATE": str(self.state), "SP2_BATCH_OUT": str(tmp / "out"),
+        }
+
+    def sh(self, *args, **kw):
+        env = {**self.env, **kw.pop("env", {})}
+        return subprocess.run(["bash", str(BATCH), *args], env=env, capture_output=True, text=True, cwd=ROOT, timeout=120, **kw)
+
+    def add(self, owner, n, est, cmd, paths="out"):
+        r = self.sh("add", owner, "HEAD", str(n), str(est), paths, cmd)
+        assert r.returncode == 0, r.stderr
+        return r.stdout
+
+    def lines(self):
+        return self.events.read_text().splitlines() if self.events.exists() else []
+
+    def ev(self, kind):  # [kind, n, cmd] of one kind of stub event
+        return [ln.split(maxsplit=2) for ln in self.lines() if ln.startswith(kind + " ")]
+
+    def ups(self):
+        """The cloud-up calls that start, stop or hold the box (not the liveness checks or the lease renewals); the batch's own --down
+        carries its lease name."""
+        skip = (" --check", " --lease", " --release")
+        return [ln.replace(" --batch-finish " + ln.split()[-1], "") if "--batch-finish" in ln else ln
+                for ln in self.lines() if ln.startswith("up") and not any(s in ln for s in skip)]
+
+    def run_dir(self):
+        return max((self.tmp / "out").glob("batch-*/"), key=lambda p: p.name)
+
+    def summary(self):
+        return max((self.tmp / "out").glob("batch-*.md"), key=lambda p: p.name)
+
+    def starts(self):  # the scheduler's own record, in start order: [id, n, cmd, busy-after]
+        if not (self.tmp / "out").exists() or not list((self.tmp / "out").glob("batch-*/")):
+            return []
+        f = self.run_dir() / "starts"
+        return [ln.split() for ln in f.read_text().splitlines()] if f.exists() else []
+
+    def done(self):
+        f = self.tmp / "q.done.tsv"
+        return [ln.split("\t") for ln in f.read_text().splitlines()] if f.exists() else []
+
+    def exit_codes(self):
+        return {d[0]: d[8] for d in self.done()}
+
+
+def _dead(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    return False
+
+
+class Run:
+    def __init__(self, b, *args, env=None):
+        self.b = b
+        self.dir = b.tmp / "ticks"
+        self.dir.mkdir()
+        self.clock = b.tmp / "clock"
+        self.t = T0
+        self._clock()
+        env = {**b.env, "SP2_BATCH_TICKS": str(self.dir), "SP2_BATCH_CLOCK": str(self.clock), **(env or {})}
+        self.p = subprocess.Popen(["bash", str(BATCH), "run", *args], env=env, cwd=ROOT, stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, text=True)
+        self.n = 0
+
+    def _clock(self):
+        tmp = self.clock.with_name("clock.new")
+        tmp.write_text(f"{self.t}\n")
+        os.replace(tmp, self.clock)
+
+    def until(self, pred, what, timeout=60):
+        end = time.monotonic() + timeout
+        while not pred():
+            assert time.monotonic() < end, f"hung waiting for {what}"
+            time.sleep(0.005)
+
+    def alive(self):
+        return self.p.poll() is None
+
+    def step(self, dt=0):
+        """Advance the clock by dt s and let the scheduler run exactly one more tick. False once it has ended."""
+        if dt:
+            self.t += dt
+            self._clock()
+        if self.n:
+            (self.dir / f"go.{self.n}").touch()
+        self.n += 1
+        self.until(lambda: (self.dir / f"done.{self.n}").exists() or not self.alive(), f"tick {self.n}")
+        if not self.alive():
+            return False
+        self.settle()
+        return True
+
+    def settle(self):  # every job the scheduler started has reported that it runs
+        self.until(lambda: len(self.b.ev("P")) >= len(self.b.starts()), "the started jobs to report")
+
+    def _pids(self, cmd):  # the pid of every run of this command ("P <cmd> <pid>")
+        return [int(ln.split()[2]) for ln in self.b.lines() if ln.startswith("P ") and ln.split()[1] == cmd]
+
+    def _ended(self, cmd):  # how many runs of it have reported their end ("E <n> <cmd>")
+        return len([1 for ln in self.b.lines() if ln.startswith("E ") and ln.split()[2] == cmd])
+
+    def exited(self, *cmds):
+        """Every run of these commands has ended and its process is gone (what the next tick will see)."""
+        for cmd in cmds:
+            self.until(lambda c=cmd: self._ended(c) == len(self._pids(c)) > 0, f"{cmd} to end")
+            self.until(lambda c=cmd: all(_dead(p) for p in self._pids(c)), f"{cmd} to be gone")
+
+    def finish(self, *cmds, rc=0):
+        for cmd in cmds:
+            (self.b.state / f"finish.{cmd.split(':', 1)[-1]}").write_text(f"{rc}\n")
+        self.exited(*cmds)
+
+    def finish_running(self, rc=0):  # end every command that has started more runs than it has ended
+        cmds = {ln.split()[1] for ln in self.b.lines() if ln.startswith("P ")} - {"stall"}
+        todo = [c for c in sorted(cmds) if self._ended(c) < len(self._pids(c))]
+        if todo:
+            self.finish(*todo, rc=rc)
+
+    def drain(self, dt=0, finishing=False, limit=300):
+        """Tick until the scheduler ends (finishing: every tick first ends whatever runs); returns its output."""
+        for _ in range(limit):
+            if finishing:
+                self.finish_running()
+            if not self.step(dt):
+                return self.out()
+        raise AssertionError("the scheduler did not end")
+
+    def out(self):
+        return self.p.communicate(timeout=120)[0]
+
+    def terminate(self):
+        self.p.send_signal(signal.SIGTERM)
+        return self.out()
