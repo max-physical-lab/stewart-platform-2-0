@@ -48,7 +48,7 @@ def geometry(step: Path) -> dict:
 
     cup_r = cups[0]["radii"]
     cup_faces = [f for f in part.solid.faces() if f.geom_type == GeomType.CYLINDER
-                 and round(f.radius, 3) == cup_r[0]]
+                 and f.radius is not None and round(f.radius, 3) == cup_r[0]]
     g = GProp_GProps()
     BRepGProp.VolumeProperties_s(part.solid.wrapped, g)
     c = g.CentreOfMass()

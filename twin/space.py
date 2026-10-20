@@ -38,6 +38,7 @@ from space.limits import Limits
 from space.scene import ASSETS, load_scene
 from space.scene import clear as clear_scenes
 from space.signature import assets_signature
+from space.space import Meshes
 from space.space import Space as _Space
 from space.space import space_signature
 
@@ -141,7 +142,7 @@ class Space:
         with self.srv.lock:
             self._platform().reset()
 
-    def check(self, pose, meshes: bool = True) -> dict | None:
+    def check(self, pose, meshes: Meshes = True) -> dict | None:
         """The stop at `pose` (None: feasible, and the platform moves there).
         meshes: False = the kinematic constraints only; FAST = the meshes by
         their bounds alone (space/project.py: the Stream gate's wall)."""
@@ -161,19 +162,21 @@ class Space:
         when it does not close (the platform stays). The platform moves there."""
         pose, P = _pose(pose), self._platform()
         sp = self.srv.space
+        coll, limits = sp.collider, sp.limits
+        assert coll is not None and limits is not None  # Engine builds the full space
         with self.srv.lock:
             r = P.solve(pose)  # transactional: on failure P stays
             if not r.ok:
                 return {"reach": [i for i, ok in enumerate(r.legs_ok) if not ok]}
-            rep = sp.collider.check(st := sp.collider.placement.pose_state(r), margin=sp.margin)  # the meshes, no tables
-            joints = sp.limits.violations(r.q, partners=False)
-            pairs = [{"a": c["a"], "b": c["b"], "d": -sp.collider.depth(st, c["a"], c["b"]), "slack": c["slack"]}
+            rep = coll.check(st := coll.placement.pose_state(r), margin=sp.margin)  # the meshes, no tables
+            joints = limits.violations(r.q, partners=False)
+            pairs = [{"a": c["a"], "b": c["b"], "d": -coll.depth(st, c["a"], c["b"]), "slack": c["slack"]}
                      for c in rep["collisions"]]
         pairs += [{"a": n["a"], "b": n["b"], "d": float(n["d"]), "slack": n["slack"]} for n in rep["near"]]
         return {"pairs": pairs, "joints": [{"leg": j["leg"], "joint": j["joint"], "past": abs(j["qDeg"] - j["limitDeg"])}
                                            for j in joints]}
 
-    def segment(self, to, meshes: bool = True) -> Walk:
+    def segment(self, to, meshes: Meshes = True) -> Walk:
         """Walk the straight line to `to`; the platform ends at the walk's pose.
         meshes: False = the kinematic constraints only (IK, joint tables);
         FAST = the fast wall's walk (space/project.py)."""
@@ -182,7 +185,7 @@ class Space:
             r = self.srv.space.segment(P, to, meshes=meshes)
         return Walk(np.array(r["pose"], float), float(r["u"]), _stop(r["stop"]))
 
-    def certify_path(self, poses, meshes: bool = True) -> PathWalk:
+    def certify_path(self, poses, meshes: Meshes = True) -> PathWalk:
         """Walk the polyline through `poses` (n × 6) from the current pose,
         segment by segment, to the first violation (meshes: as segment's); the
         platform ends at the last feasible pose, on its IK branch."""

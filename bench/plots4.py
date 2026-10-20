@@ -70,8 +70,8 @@ def sync_fig(root, out):
            r"Shaft speed $\omega$ (rpm)", loc="upper right", fontsize=11)
 
 
-def main(root: str):
-    root = Path(root)
+def main(root_dir: str):
+    root = Path(root_dir)
     out = root / "plots"
     out.mkdir(exist_ok=True)
     for old in out.glob("*.png"):

@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from space.jsjson import hypot, number
-from space.scene import Mesh
+from space.scene import Mesh, Scene
 
 from .frame import frame_follows
 from .mesh import I3, ID, T, apply, apply4, compose, compose4, cylinder, f32, from_unit_vectors, inv, nest, rz, verts
@@ -49,6 +49,10 @@ class DesignScene:
     rest: dict = field(default_factory=dict)  # part id -> (R, t): mesh -> CAD
     resweep: list = field(default_factory=list)
     plate_radius: float | None = None
+
+    def scene(self) -> Scene:
+        """The same meshes, rig and rest as a space Scene (what Collider reads)."""
+        return Scene(self.meshes, self.catalog, self.rig, self.rest)
 
 
 def of(scene) -> DesignScene:
@@ -200,6 +204,7 @@ def base_layout(rig: dict) -> dict:
         for j in range(len(p)):
             if j != i and (mate is None or abs(wrap(A[j] - A[i])) < abs(wrap(A[mate] - A[i]))):
                 mate = j
+        assert mate is not None
         pair = float(np.arctan2(np.sin(A[i]) + np.sin(A[mate]), np.cos(A[i]) + np.cos(A[mate])))
         legs.append({"pair": pair, "side": float(np.sign(wrap(A[i] - pair))),
                      "gamma": abs(wrap(A[i] - pair)) / DEG, "rho": hypot(x[0], x[1])})

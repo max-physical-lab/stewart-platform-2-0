@@ -39,7 +39,9 @@ def accel_table(raw: Path, cap: int) -> dict:
     """{(n, ma): {"peak": [...], "ramp": [...]}}（rad/s²）"""
     out = {}
     for f in sorted(raw.glob("n*_vfoc_*__accel.json.gz"), key=lambda p: f"_r{cap}_" not in p.name):
-        n, ma = map(int, re.match(r"n(\d+)_vfoc_(\d+)_", f.name).groups())
+        m = re.match(r"n(\d+)_vfoc_(\d+)_", f.name)
+        assert m is not None
+        n, ma = map(int, m.groups())
         if (n, ma) in out and out[(n, ma)]["ramp"]:  # 指定 cap 優先；斜坡太短（n=0 ）才退到其他 cap
             continue
         rows = [r for r in M.m_accel(M.load(f)) if r["acc"] == 0]

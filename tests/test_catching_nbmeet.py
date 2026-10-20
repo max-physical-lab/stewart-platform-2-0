@@ -2,6 +2,8 @@
 compiled one's (this Mac: arm64 numpy fuses interp's multiply-add, mirrors_accelerate()), elsewhere within a few ulp
 (NEAR relative: an unfused multiply-add differs by 1 ulp, and the candidates' end speeds are a short sum of such values)."""
 
+from typing import Any
+
 import numpy as np
 import pytest
 
@@ -54,7 +56,8 @@ def _meet_numpy(t_s, start, t, zb, vb, fracs=None, lead=0.0, ease_a=None):
 
 def _compiled(t_s, start, t, zb, vb, fracs=None, lead=0.0, ease_a=None, first=False):
     dock = fracs is None
-    return nbmeet.meet(float(t_s), *map(float, start), t, zb, vb, np.empty(0) if dock else np.asarray(fracs, float),
+    z0, v0, a0 = (float(x) for x in start)
+    return nbmeet.meet(float(t_s), z0, v0, a0, t, zb, vb, np.empty(0) if dock else np.asarray(fracs, float),
                        dock, float(lead), np.nan if ease_a is None else float(ease_a), CP._LIN,
                        CP._LIN9 * lead, *heave_table(), CP.T_MIN, CP.T_MAX, A_PLAN, *z_range(), CP.STRIKE_T, G_MM, first)
 
@@ -74,12 +77,13 @@ def _flights(n, seed=0, slow=False):
 def test_meet_is_the_numpy_pass_bit_for_bit(kind):
     n_ok = 0
     for t_s, start, t, zb, vb in _flights(400 if kind == "dock" else 60, seed={"dock": 1, "touch": 2}[kind], slow=kind == "dock"):
-        kw = {"ease_a": A_HOLD} if kind == "dock" else {"fracs": U_GRID, "lead": WINDOW / 2}
+        kw: dict[str, Any] = {"ease_a": A_HOLD} if kind == "dock" else {"fracs": U_GRID, "lead": WINDOW / 2}
         k0, ok0, v10, pk0 = _meet_numpy(t_s, start, t, zb, vb, **kw)
         k, ok, v1, pk = _compiled(t_s, start, t, zb, vb, **kw)
         assert np.array_equal(k, k0)
         if ok0 is None:
             continue
+        assert v10 is not None and pk0 is not None  # all None together
         ok0 = np.atleast_2d(ok0)
         assert np.array_equal(ok, ok0)
         v10 = np.ascontiguousarray(np.atleast_2d(v10))

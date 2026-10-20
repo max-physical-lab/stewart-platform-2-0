@@ -49,7 +49,7 @@ from .platform import Platform
 from .scene import ASSETS, load_scene
 
 CLASSES = ("joint", "reach", "body", "pair")
-_w = None
+_w: _Worker | None = None
 
 
 class _Worker:
@@ -105,7 +105,7 @@ class _Worker:
         c = curves(np.zeros_like(q0), d27)
         k = ratios(c, d27, err)
         legs, which = np.indices((6, 6))
-        out = {"joint": (c[..., 0], c[..., 1], k["joint"], ds - c[..., 0], legs, which)}
+        out: dict[str, tuple] = {"joint": (c[..., 0], c[..., 1], k["joint"], ds - c[..., 0], legs, which)}
         x0, x27, xs = reach.residuals(P, pose[None])[0], reach.residuals(P, X), reach.residuals(P, S)
         cr = curves(x0, x27)
         legs, which = np.indices((6, 3))
@@ -119,7 +119,7 @@ class _Worker:
             m = ys.shape[1]
             lin, quad = self._curve3(y[0].reshape(-1, 3), y[1:].reshape(nbfall.NS - 1, -1, 3))
             need = np.linalg.norm(ys - y[0], axis=-1).max(0).ravel() - lin
-            if rp is None:  # a pair: the larger ratio, tagged first body · second
+            if rp is None or tp is None:  # a pair: the larger ratio, tagged first body · second
                 i, j = self.pairs[:, 0], self.pairs[:, 1]
                 rp, tp = np.maximum(rr[i], rr[j]), 1000 * tag[i] + tag[j]
             out[cls] = (lin, quad, np.repeat(rp, 8), need, np.repeat(tp, 8), np.zeros(8 * m))
@@ -168,6 +168,7 @@ def _init(err):
 
 
 def _job(label, pts, n, step, walk_out):
+    assert _w is not None
     return _w.path(label, pts, n, step, walk_out)
 
 

@@ -55,7 +55,7 @@ def _stepped(R, base=10.0004):
 def test_a_stepped_part_is_cut_at_its_step_and_its_corner_stays_empty(seed):
     """Any turn (float noise on the step's face), its face off the 0.001 grid,
     the step facing up or down (the L upside down)."""
-    R = Rotation.random(random_state=seed).as_matrix()
+    R = Rotation.random(random_state=seed).as_matrix()  # pyright: ignore[reportCallIssue]  # the legacy RandomState stream: not in scipy's stubs (rng= draws another)
     pts, faces = _stepped(R)
     for w in (R[:, 2], -R[:, 2]):
         cut = steps(pts, faces, w)

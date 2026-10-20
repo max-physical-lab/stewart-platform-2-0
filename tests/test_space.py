@@ -21,6 +21,7 @@ def test_check_moves_to_feasible_poses_only():
     s = Space()
     assert s.check([0, 0, 10, 0, 0, 0]) is None
     stop = s.check([0, 0, 0, 25, 0, 0])
+    assert stop is not None
     assert stop["type"] == "joint" and stop["joint"] == "R1" and "R1 limit" in stop["text"]
     assert np.allclose(s.pose(), [0, 0, 10, 0, 0, 0])
 
@@ -37,6 +38,7 @@ def test_a_path_stops_on_the_segment_that_leaves_the_space():
     s = Space()
     assert s.err == {"e": 1.5, "rho": 150} and s.margin == 1.5
     p = s.certify_path([[0, 0, 20, 0, 0, 0], [0, -60, 20, 0, 0, 0], [0, 0, 0, 0, 0, 0]])
+    assert p.stop is not None
     assert p.index == 1 and 0 < p.u < 1 and p.stop["type"] in ("clearance", "collision")
     assert np.allclose(s.pose(), p.pose) and p.pose[2] == 20
     assert s.certify_path([[0, 0, 0, 0, 0, 0]]).stop is None and s.check([0, 0, 0, 0, 0, 0]) is None

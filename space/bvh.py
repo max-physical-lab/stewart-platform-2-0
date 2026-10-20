@@ -55,7 +55,8 @@ class Transforms:
     __slots__ = ("R", "t", "tf")
 
     def __init__(self, R, t):
-        self.R, self.t, self.tf = R, t, [None] * len(R)
+        self.R, self.t = R, t
+        self.tf: list[coal.Transform3s | None] = [None] * len(R)
 
     def __getitem__(self, n):
         x = self.tf[n]

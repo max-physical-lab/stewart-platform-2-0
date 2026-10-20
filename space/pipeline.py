@@ -59,7 +59,8 @@ from .symmetry import crank_at, symmetries
 
 CRANK_MARGIN = 10  # deg beyond every crank angle seen (and its images): for what no run has seen
 AXES = ["x", "y", "z", "roll", "pitch", "yaw"]
-_space = None
+_space: Space | None = None
+Task = tuple[str, int, int]  # (axis | crank, index, sign)
 
 
 def _init():
@@ -112,6 +113,7 @@ def _explore(n: int, seed: int) -> dict:
 
 
 def _base(z0: float) -> dict:
+    assert _space is not None
     t = time.perf_counter()
     out = run(tilt(_space, _space.platform(), z0))
     return {**out, "ms": 1e3 * (time.perf_counter() - t)}
@@ -121,7 +123,7 @@ def _f(x) -> float:
     return float(fixed(x, 3))
 
 
-def _label(kind, index, sign) -> str:
+def _label(kind: str, index: int, sign: int) -> str:
     return f"{'+' if sign > 0 else '-'}{AXES[index] if kind == 'axis' else f'crank {index}'}"
 
 
@@ -174,7 +176,7 @@ def motion_space(workers: int, out: str | Path = ASSETS / "motion_space.json", t
     limits = json.loads((ASSETS / "joint_limits.json").read_text())
     Limits(limits, scene.rig, scene.catalog)  # stale tables: fail here, not as a broken pool
     require(scene, CLEAR)  # the clearance tables too: the search's verdicts are the host's
-    tasks = [(kind, i, s) for kind, n in (("axis", 6), ("crank", len(scene.rig["legs"]))) for i in range(n)
+    tasks: list[Task] = [(kind, i, s) for kind, n in (("axis", 6), ("crank", len(scene.rig["legs"]))) for i in range(n)
              for s in (-1, 1)]
     tasks.sort(key=lambda t: t[:2] != ("axis", 5))  # yaw is the long pole: first, so it overlaps the others
     G = symmetries(scene.rig)
@@ -208,7 +210,7 @@ def motion_space(workers: int, out: str | Path = ASSETS / "motion_space.json", t
         nodes = [{**x, "label": f"explore {i + 1}.{k}"} for i, t in enumerate(trees) for k, x in enumerate(t["nodes"])]
         print(f"explorers: {len(nodes)} best nodes, {sum(t['ms'] for t in trees) / 1000:.0f} s", flush=True)
 
-        def seeded(jobs):
+        def seeded(jobs: list[tuple[Task, int]]):
             futs = [pool.submit(_extreme, *o, seed) for o, seed in jobs]
             return [_result(f, f"seeded task {_label(*o)}") for f, (o, _) in zip(futs, jobs)]
         results = reseed(results, nodes, G, seeded, lambda o: _label(*o))

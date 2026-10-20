@@ -195,6 +195,7 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
             elif rule.split > 1:
                 cut = split(pts, faces, rule.split)
             else:
+                assert g is not None and rule.axis is not None  # a joint-cut hull is a leg's rule
                 cut = steps(pts, faces, _axis(g, rule.axis, bodies[body]["frame"])[1])
             out |= {f"{nm}.{k}": {**px, "verts": outer(piece, PAD, rule.tol)} for k, piece in enumerate(cut)}
             continue
@@ -230,6 +231,6 @@ def declare(xml: str, pairs) -> str:
     if pairs:
         contact = ET.SubElement(root, "contact")
         for a, b in sorted({tuple(sorted(p)) for p in pairs}):
-            ET.SubElement(contact, "pair", geom1=a, geom2=b, **PAIR)
+            ET.SubElement(contact, "pair", {"geom1": a, "geom2": b, **PAIR})
     ET.indent(root)
     return ET.tostring(root, encoding="unicode")

@@ -84,7 +84,7 @@ def test_starts_are_the_generators_they_replaced():
         t_last = cut.t + rng.uniform(0.0, 0.8)
         for step in (HOLD_STEP, CP.LOOK_STEP):
             first, r, times = CP._starts(cut, t_last, rest, step)
-            got = first + [copy.deepcopy(r).cruise(t0) for t0 in times]
+            got = first + ([] if r is None else [copy.deepcopy(r).cruise(t0) for t0 in times])  # no rest: no holds
             want = list(_plan_starts_5bc8dfb(cut, t_last, rest, step))
             assert [_key(x) for x in got] == [_key(x) for x in want]
             kinds.add((step, len(first), r is None, abs(cut.state[1]) < STILL))

@@ -158,6 +158,7 @@ def test_a_misplaced_crank_hub_is_refused(parts, catalog, move, gate):
 
     from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
     from OCP.gp import gp_Ax1, gp_Dir, gp_Pnt, gp_Trsf, gp_Vec
+    from OCP.TopoDS import TopoDS
     from build123d import Solid
 
     from twin.hub import install, load
@@ -174,7 +175,7 @@ def test_a_misplaced_crank_hub_is_refused(parts, catalog, move, gate):
     else:
         side = np.cross(a_dir, [0, 0, 1])
         tr.SetTranslation(gp_Vec(*(0.5 * a_dir if move == "along" else side / np.linalg.norm(side))))
-    moved = replace(hub, solid=Solid(BRepBuilderAPI_Transform(hub.solid.wrapped, tr, True).Shape()))
+    moved = replace(hub, solid=Solid(TopoDS.Solid(BRepBuilderAPI_Transform(hub.solid.wrapped, tr, True).Shape())))
     with pytest.raises(ValueError, match=gate):
         install(parts, catalog, moved)
 

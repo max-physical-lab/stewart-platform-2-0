@@ -83,6 +83,7 @@ def test_touch_cruises_in_and_respects_the_floor():
     zb, vb = 100.0 - 0.5 * G_MM * t ** 2 - 1500 * t, -1500 - G_MM * t
     cap = lambda z: np.full(np.shape(z), 800.0)  # noqa: E731
     r = meet(0.0, (0.0, 0.0, 0.0), t, zb, vb, cap, 30000.0, end_frac=1.0, lead=0.015)
+    assert r is not None
     assert r["v"] == -800.0 and r["t"] - r["t_end"] == pytest.approx(0.015)
     k = int(round(r["t"] / 1e-4))
     assert r["z"] - 800.0 * 0.015 == pytest.approx(zb[k], abs=1e-6)  # the cruise ends at the ball
@@ -180,6 +181,7 @@ def test_hold_waits_at_rest_for_a_ball_that_stays_above():
     zb = 10.0 - 0.5 * G_MM * t ** 2  # falls from 10 mm above a plate at rest at 0
     path = Path(0.0, 0.0)
     r = try_hold(path, t, zb)
+    assert r is not None
     assert r["t"] == pytest.approx(np.sqrt(2 * 10.0 / G_MM), abs=2e-4) and r["z"] == 0.0
     rising = Path(0.0, 0.0).to(0.05, (14.0, 400.0, 0.0))  # braking to rest it rises 4 mm into a ball 3 mm above
     assert try_hold(rising, t + 0.05, zb - 7.0 + 14.0) is None

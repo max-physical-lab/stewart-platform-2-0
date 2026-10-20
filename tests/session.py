@@ -9,6 +9,12 @@ from pathlib import Path
 from host import clock, snapshot, world
 from host.live import Live
 
+
+class Logged(Live):
+    """A Live whose messages are kept in `out` (the `emit` the test gave it)."""
+    out: list
+
+
 YAW = [0, 0, 0, 0, 0, 38.75]  # where streaming yaw stopped live (tests/test_contacts.py): released there, the machine collapses
 
 
@@ -28,13 +34,20 @@ def drive(live: Live, seconds: float) -> dict:
             return live._frame()
 
 
+def move_time(live: Live) -> float:
+    """The duration (s) of the move the session is on."""
+    plan = live.motion.plan
+    assert plan is not None
+    return plan.T
+
+
 def collapse(rig_json: dict, path: Path) -> None:
     """The machine moved to YAW, let go, and enabled where it fell onto its parts (outside the motion
     space: tests/test_host_release.py), written to `path` (host/snapshot.py)."""
     s = Live(rig_json, lambda m: None, powered=True, seed=0)
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": YAW, "speed": 0.5})
-    drive(s, s.motion.plan.T + 0.5)  # the move, then at rest
+    drive(s, move_time(s) + 0.5)  # the move, then at rest
     s._apply({"type": "power", "action": "release"})
     drive(s, 2.5)
     s._apply({"type": "power", "action": "enable"})

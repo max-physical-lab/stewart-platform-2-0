@@ -4,8 +4,15 @@ from __future__ import annotations
 import gzip
 import json
 from collections import defaultdict
+from typing import TypedDict
 
 import numpy as np
+
+
+class Svc(TypedDict):
+    lat_ms: list[float]
+    replies30: list[int]
+    alerts: int
 
 
 def raw(path):
@@ -25,7 +32,7 @@ def service_table(d):
     t30 = np.array([t for t, c, h in fr if h.upper().startswith("30")])
     al = np.array([a for a, _ in alerts(d)])
     sends = sorted(d["sends"])
-    out = defaultdict(lambda: dict(lat_ms=[], replies30=[], alerts=0))
+    out: defaultdict[tuple[str, int], Svc] = defaultdict(lambda: Svc(lat_ms=[], replies30=[], alerts=0))
     q = [(t, lbl) for t, h, lbl in sends if lbl.startswith("sv:") and lbl.count(":") == 2]
     for i, (t, lbl) in enumerate(q):
         _, kind, k = lbl.split(":")

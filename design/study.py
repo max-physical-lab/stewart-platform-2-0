@@ -87,7 +87,7 @@ def run(design: dict) -> dict:
     if prior:
         out.update({k: prior[k] for k in COVERAGE if k in prior})
     elif o["coverage"]:
-        C = Collider(d, cache=_W["cache"])
+        C = Collider(d.scene(), cache=_W["cache"])
         out.update(evaluate(d.rig, C, _W["limits"], [] if o["homeOnly"] else _W["dirs"], o["refine"]))
         out["refine"] = o["refine"]
     if o["full"]:

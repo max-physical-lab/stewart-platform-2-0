@@ -31,7 +31,7 @@ from .pipeline import TASKS
 from .scene import ASSETS
 
 AXES = ["x", "y", "z", "roll", "pitch", "yaw"]
-_o = None
+_o: Oracle | None = None
 
 
 def _init():
@@ -40,6 +40,7 @@ def _init():
 
 
 def _one(label, paths, n, n_path, step, end, skip):
+    assert _o is not None
     t0, why = time.perf_counter(), None
     for path in paths:  # the first that the IK walks (a JS pose: straight, else through home; its end the claim)
         why, worst, m = _o.path(path, n=n_path, n_end=n, step=step, end=end, skip=skip)

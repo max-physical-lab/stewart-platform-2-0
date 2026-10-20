@@ -10,6 +10,7 @@ the two trajectories part by 1e-2 within 100 ticks, measured on the AWS box); a 
 an ulp's coin (`over` within 1e-9 of 1: the filter clamps v to the cap exactly) is not compared."""
 
 import copy
+from typing import cast
 
 import numpy as np
 import pytest
@@ -52,6 +53,7 @@ class Numpy(StreamFilter):
         dt = 0.0 if self.last is None else min(max(0.0, t - self.last), MAX_DT)
         self.last = t if self.last is None else max(self.last, t)
         self._refresh(self.last)
+        assert self.local is not None
         J, room = self.local.J, self.local.room
         w_cap = np.full(6, self.budget.W)
         over = 1 / _fit(J, self.v, w_cap, np.inf)
@@ -92,7 +94,7 @@ def _pair(budget, start=None):
             if key not in memo:
                 memo[key] = at(pose)
             return memo[key]
-    return Numpy(Shared(), start), StreamFilter(Shared(), start)
+    return Numpy(cast(StreamBudget, Shared()), start), StreamFilter(cast(StreamBudget, Shared()), start)
 
 
 def _bits(a):

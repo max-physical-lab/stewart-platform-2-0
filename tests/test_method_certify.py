@@ -8,6 +8,7 @@ import asyncio
 import math
 import sys
 from pathlib import Path
+from types import EllipsisType
 
 import pytest
 
@@ -80,6 +81,7 @@ def test_the_bound_stays_above_the_certify_q_and_reaches_it_once_every_ray_ran()
         await C.run()
         return p
     p = arun(go)
+    assert p.result is not None
     assert p.result["Q"] == exact and len(p.history) == 4  # two rays per step (one worker, one open point)
     assert all(b >= exact for b in p.history) and all(b < a for a, b in zip(p.history, p.history[1:]))
     assert p.history[-1] == exact and p.history[0] > exact * 1.5
@@ -166,7 +168,7 @@ class CWorld:
     async def coverage(self, *_a, **_k):
         return {"rays": [{"dir": d, "s": 1 + 0.01 * i, "stop": None} for i, d in enumerate(self.dirs)]}
 
-    async def add(self, id_, k0, kC=...):
+    async def add(self, id_, k0, kC: int | None | EllipsisType = ...):
         kC = k0 if kC is ... else kC
 
         async def certify(k):
@@ -189,6 +191,7 @@ def test_a_stalled_next_beta_leaves_the_point_to_beta_k():
         await w.C.run()
         return b
     b = arun(go)
+    assert b.result is not None
     assert b.result["Q"] == 0.81 and b.k == 1
     on = [e["on"] for e in w.events if e["ev"] == "certify-step" and e["id"] == "b"]
     assert on[:3] == [1, 2, 2] and all(k == 1 for k in on[3:])

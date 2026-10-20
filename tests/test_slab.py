@@ -82,7 +82,11 @@ def test_a_hole_stays_open():
     outer = np.array([[0, 0], [40, 0], [40, 40], [0, 40]], float)
     hole = np.array([[14, 14], [17, 14], [17, 17], [14, 17]], float)
     pts = np.vstack([outer, hole, [[20, 8]]])
-    tris = [tuple(t) for t in Delaunay(pts).simplices if not Path(hole).contains_point(pts[t].mean(0))]
+    tris = []
+    for t in Delaunay(pts).simplices:
+        cx, cy = pts[t].mean(0)
+        if not Path(hole).contains_point((cx, cy)):
+            tris.append(tuple(t))
     n = len(pts)
     V = np.vstack([np.c_[pts, np.zeros(n)], np.c_[pts, np.full(n, H)]])
     F = np.array(tris + [tuple(n + i for i in t) for t in tris])

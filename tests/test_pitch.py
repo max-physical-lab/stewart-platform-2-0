@@ -52,7 +52,9 @@ def test_the_launch_lands_on_its_aim_with_drag(name, mode, value, H, kw):
 def test_drag_matters_and_a_lob_flies_longer():
     """The drag-free speed falls short with drag (ping-pong: far short), and the two speed branches differ."""
     T, H = np.array([0.0, 0.0, 0.2]), np.array([4.0, 0.0, 1.2])
-    free = launch._guess("elevation", 20.0, 4.0, -1.0, False)[0]
+    guess = launch._guess("elevation", 20.0, 4.0, -1.0, False)
+    assert guess is not None
+    free = guess[0]
     for name, more in (("golf", 1.005), ("pingpong", 1.1)):  # drag needs more speed: golf ~1 %, ping-pong far more
         assert np.linalg.norm(launch.solve(H, T, "elevation", 20.0, BALLS[name])[0]) > free * more
     t_lo = launch.solve(H, T, "speed", 9.0, BALLS["golf"])[0]
@@ -90,10 +92,12 @@ def test_non_physical_input_is_refused(plant, msg, why):
 def test_aimed_releases_and_the_verified_label(plant):
     rel, aim = pitch.release(plant, {"aim": [30, -20], "height": 1000})  # a drop from 1 m: straight down from rest
     T = pitch.touching(plant, (30, -20))
+    assert aim is not None
     assert np.allclose(rel.p, T + [0, 0, 1000]) and not rel.v.any() and aim["miss"] == 0
     rel, _ = pitch.release(plant, {"aim": [0, 0], "height": 2000, "speed": "terminal"})
     assert rel.v[2] == pytest.approx(-terminal(plant.ball) * 1e3) and np.hypot(*rel.v[:2]) < 1e-6
     rel, aim = pitch.release(plant, {"aim": [10, 10], "height": 500, "azimuth": 90, "distance": 3000, "speed": 9000})
+    assert aim is not None
     assert rel.p[1] == pytest.approx(T[1] + 30 + 3000, abs=1) and aim["miss"] < 0.25
     drop = pitch.release(plant, {"xy": [30, 20], "height": 25, "v": [50, -50]})[0]
     assert pitch.verified(plant, drop)
@@ -117,6 +121,7 @@ def test_a_throw_lets_go_and_a_release_inside_the_plate_is_refused(plant):
     rng = np.random.default_rng(0)
     info = world.ball(plant, None, rng, "throw", {"p": [1000, 0, 800], "v": [-2000, 0, 1000], "spin": [0, 10, 0]})
     b = plant.ball_state()
+    assert info is not None
     assert np.allclose(b["world"], [1000, 0, 800]) and np.allclose(b["world_vel"], [-2000, 0, 1000])
     assert np.allclose(b["spin"], [0, 10, 0], atol=1e-6) and info["speed"] == pytest.approx(math.hypot(2000, 1000), abs=0.1)
     plant.run(plant.s + 20)  # in flight far out: the parts out of the world (balance/hit.py)

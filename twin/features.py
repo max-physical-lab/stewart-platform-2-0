@@ -29,6 +29,14 @@ def _foot(p: np.ndarray, a: np.ndarray) -> np.ndarray:
     return p - np.dot(p, a) * a
 
 
+def cylinder_of(f) -> tuple:
+    """(axis, radius) of a cylindrical face."""
+    ax, r = f.axis_of_rotation, f.radius
+    if ax is None or r is None:
+        raise ValueError("cylindrical face without an axis or radius")
+    return ax, r
+
+
 def cylinder_axes(solid: Solid, min_area: float = 1.0) -> list[dict]:
     """Group cylindrical faces by shared axis line, largest total area first.
     Each group: {"dir": unit ndarray, "foot": ndarray, "area", "radii"}."""
@@ -36,18 +44,18 @@ def cylinder_axes(solid: Solid, min_area: float = 1.0) -> list[dict]:
     for f in solid.faces():
         if f.geom_type != GeomType.CYLINDER or f.area < min_area:
             continue
-        ax = f.axis_of_rotation
+        ax, r = cylinder_of(f)
         a = _canon(_vec(ax.direction))
         foot = _foot(_vec(ax.position), a)
         for g in groups:
             if np.linalg.norm(np.cross(g["dir"], a)) < PARALLEL_TOL and \
                np.linalg.norm(g["foot"] - foot) < COAXIAL_TOL:
                 g["area"] += f.area
-                g["radii"].add(round(f.radius, 3))
+                g["radii"].add(round(r, 3))
                 break
         else:
             groups.append({"dir": a, "foot": foot, "area": f.area,
-                           "radii": {round(f.radius, 3)}})
+                           "radii": {round(r, 3)}})
     groups.sort(key=lambda g: -g["area"])
     for g in groups:
         g["radii"] = sorted(g["radii"])

@@ -100,13 +100,13 @@ def climb(space, P, obj, h0: float = 10, hmin: float = 0.5, **walk):
             start, top = P.save(), None
             for back in (False, True):  # straight along a coordinate; else also backing away from the objective
                 g = obj.grad(P) if back else None
-                if back and (top is not None or np.linalg.norm(g) < 1e-12):
+                if g is not None and (top is not None or np.linalg.norm(g) < 1e-12):
                     break
                 for k in range(6):
                     for sign in (1, -1):
                         d = np.zeros(6)
                         d[k] = sign
-                        if back:  # a boundary that bulges across the slide stops a straight one within mm
+                        if g is not None:  # a boundary that bulges across the slide stops a straight one within mm
                             d -= g / np.linalg.norm(g)
                             if np.linalg.norm(d) < 1e-9:  # along the gradient's own axis: no slide
                                 continue

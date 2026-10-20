@@ -21,10 +21,12 @@ bench = [
 ]
 dev = [
     "basedpyright==1.31.0",
+    "cadquery-ocp-stubs==8.0.1.1.0",
     "pypdf>=5.0",
     "pytest>=9.1.1",
     "pytest-xdist>=3.8.0",
     "ruff==0.17.1",
+    "vulture>=2.16",
 ]
 
 [tool.pytest.ini_options]
@@ -41,7 +43,7 @@ default-groups = ["dev", "bench"]
 
 [tool.ruff]
 target-version = "py313"
-extend-exclude = [".claude", "firmware", "web", "node_modules"]
+extend-exclude = [".claude", "firmware", "web", "node_modules", "typings"]
 
 [tool.ruff.lint]
 select = ["E9", "F", "B"]
@@ -67,4 +69,5 @@ typeCheckingMode = "basic"
 pythonVersion = "3.13"
 venvPath = "."
 venv = ".venv"
-exclude = ["**/node_modules", "**/__pycache__", "**/.*", "web", "firmware", "cad", "docs", "design/out"]
+exclude = ["**/node_modules", "**/__pycache__", "**/.*", "web", "firmware", "cad", "docs", "design/out", "typings"]
+extraPaths = [".venv/lib/python3.13/site-packages/cmeel.prefix/lib/python3.13/site-packages"]  # coal (cmeel installs it under a .pth prefix); its types: typings/coal

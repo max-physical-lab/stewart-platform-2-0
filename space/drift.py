@@ -28,6 +28,7 @@ Spheres and hulls are in CAD coordinates; transforms are (R, t).
 from __future__ import annotations
 
 import numpy as np
+from numpy.typing import NDArray
 from scipy.spatial import ConvexHull, QhullError
 
 from source.jitcache import fresh
@@ -36,6 +37,7 @@ from . import nbgeom as nb
 from . import nbtree
 from .ik import njit
 from .nbfall import NS
+from .nbtree import Packed
 
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
@@ -145,12 +147,12 @@ class Drift:
         _gather(np.ascontiguousarray(st.R, float), np.ascontiguousarray(st.t, float), np.ascontiguousarray(R, float),
                 np.ascontiguousarray(t, float), np.asarray(slot, np.int64), self.R, self.t)
         leg, k = self.body[:, 0], self.body[:, 1]
-        self.rr = np.where(leg >= 0, np.asarray(ratio, float)[np.maximum(leg, 0), k], float(rigid))
+        self.rr: NDArray[np.float64] = np.where(leg >= 0, np.asarray(ratio, float)[np.maximum(leg, 0), k], float(rigid))
         self._rels = {}
         self.pad = nb.pads(self.R, self.t, self.c_whole, self.r_whole, self.rr, self.group)
         return self
 
-    def _rr(self, i, k) -> float:
+    def _rr(self, i: int, k: int) -> float:
         return float(max(self.rr[i], self.rr[k]))
 
     def rel(self, i, k):
@@ -204,8 +206,8 @@ class Drift:
         R, t = (a.copy() for a in self.rel(i, k))
         rr, e = self._rr(i, k), float(self.eps[i] + self.eps[k])
 
-        def need(T, nodes, b):
-            return nbtree.need(*T[:7], T[7][k], T[7][i], R, t, b, rr, int(nodes[k]))  # pyright: ignore[reportCallIssue]  # a 7-slice star-unpacked: pyright cannot count it
+        def need(T: Packed, nodes, b):
+            return nbtree.need(*T[:7], T[7][k], T[7][i], R, t, b, rr, int(nodes[k]))
 
         def low():
             c = need(self.cT, self.cnodes, float(base) + e)

@@ -142,6 +142,7 @@ def test_inside_the_space_go_is_certified_at_once_in_the_background_too(rig_json
 
 def test_a_paused_session_parks_its_walk_in_the_worker(rig_json):
     s = Live(rig_json, lambda m: None, seed=0, background=True)
+    assert s.certifier.worker is not None
     g = s.certifier.worker.gate
     try:
         assert g.is_set()

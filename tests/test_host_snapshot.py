@@ -33,7 +33,7 @@ def test_a_restored_session_goes_on_bit_for_bit(rig_json, tmp_path):
     snapshot.save(a, path)
     assert path.stat().st_mode & 0o777 == 0o600
     h = snapshot.head(path)
-    assert h["ball"] == "golf" and h["on"] and not h["paused"] and h["t"] == a.plant.t
+    assert h is not None and h["ball"] == "golf" and h["on"] and not h["paused"] and h["t"] == a.plant.t
 
     b = Live(rig_json, lambda m: None, ball=h["ball"], powered=h["on"], seed=99)  # another machine, made this one
     snapshot.restore(b, path)
@@ -61,7 +61,7 @@ def test_a_session_whose_camera_has_cast_a_ray_is_kept_and_goes_on_bit_for_bit(r
     a.command({"type": "sim", "action": "drop"})
     a._commands()
     _on(a, 0.3)
-    assert a.plant.visual.m is not None  # a ray was cast
+    assert a.plant.visual is not None and a.plant.visual.m is not None  # a ray was cast
     snapshot.save(a, path)
     b = Live(rig_json, lambda m: None, ball="golf", powered=True, seed=7)
     snapshot.restore(b, path)
@@ -189,6 +189,7 @@ def test_a_restarted_server_comes_back_to_the_paused_machine(tmp_path):
     assert keep.exists()
     hello, still, live = asyncio.run(second())
     assert hello["power"] == "on" and hello["sim"]["paused"]  # no cold boot: on, as it was left
+    assert live is not None
     assert still["sim"]["paused"] and still["sim"]["t"] == t == live.plant.t
 
 

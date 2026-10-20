@@ -70,7 +70,7 @@ def test_a_leg_that_does_not_re_enable_ends_in_fault_and_release_is_the_way_out(
     run.machine.power("clear")
     _steps(run, p, 1.6)
     st = run.machine.status()
-    assert st.state == "fault" and "did not re-enable" in st.fault
+    assert st.state == "fault" and st.fault is not None and "did not re-enable" in st.fault
     with pytest.raises(ValueError, match="not only stall trips"):
         run.machine.power("clear")
     run.machine.power("release")
@@ -86,14 +86,14 @@ def test_a_failure_while_clearing_is_not_swallowed(landed):
     fw._fail("leg 3: something else")
     _steps(run, p, 1.2)
     st = run.machine.status()
-    assert st.state == "fault" and "something else" in st.fault
+    assert st.state == "fault" and st.fault is not None and "something else" in st.fault
 
 
 def test_a_fault_that_is_no_trip_is_released_not_cleared_and_stop_ends_its_heartbeat(landed):
     p, run, fw = _machine(landed)
     _steps(run, p, 0.4)  # the host is silent
     st = run.machine.status()
-    assert st.state == "fault" and "silent" in st.fault
+    assert st.state == "fault" and st.fault is not None and "silent" in st.fault
     with pytest.raises(ValueError, match="Release, then Enable"):
         run.machine.power("clear")
     run.machine.power("stop")
@@ -113,7 +113,7 @@ def test_three_requests_unanswered_in_a_row_fault_one_does_not(landed):
     assert run.machine.status().state == "on" and fw.misses[2] == 1  # given up once, asked again
     _steps(run, p, 0.35, usb=run.host.q.copy())
     st = run.machine.status()
-    assert st.state == "fault" and "no reply 3×" in st.fault
+    assert st.state == "fault" and st.fault is not None and "no reply 3×" in st.fault
 
 
 def test_a_drive_disabled_while_on_is_a_fault(landed):
@@ -121,7 +121,7 @@ def test_a_drive_disabled_while_on_is_a_fault(landed):
     p.drives[3].enabled = False  # 0x3A = 0 without a trip
     _steps(run, p, 0.1, usb=run.host.q.copy())  # 0x3A comes every 60 ms of the rotation, then 0x3E: not a trip
     st = run.machine.status()
-    assert st.state == "fault" and "leg 3: disabled" in st.fault
+    assert st.state == "fault" and st.fault is not None and "leg 3: disabled" in st.fault
 
 
 def test_a_release_right_after_an_enable_and_a_stop_goes_out_on_time(landed):
@@ -150,7 +150,7 @@ def test_a_failed_boot_cannot_be_released_into_off(landed):
     run = Runner(Host(p.rig, 800.0), SimMachine(p, cal=Calibration(ABS0, land)))
     run.advance(p.t + 0.6)
     st = run.machine.status()
-    assert st.state == "fault" and "no reply" in st.fault
+    assert st.state == "fault" and st.fault is not None and "no reply" in st.fault
     with pytest.raises(ValueError, match="power-cycle"):
         run.machine.power("release")
 
@@ -184,7 +184,7 @@ def test_a_stop_during_clearing_stands_when_the_clear_fails(landed):
     assert run.machine.status().state == "fault" and fw.braked  # the E-stop is not undone by the hold heartbeat
 
 
-def _cold(landed, leg=None, **patch):
+def _cold(landed, leg: int = 0, **patch):
     """A cold machine, drive `leg`'s methods replaced by patch[name](real method)."""
     clocks, snap, land = landed
     p = Plant(None, powered=False, abs0=ABS0, clocks=clocks)
@@ -215,7 +215,7 @@ def test_a_drive_that_never_answers_its_0x9d_write_fails_the_boot(landed):
     p, run, _ = _cold(landed, 1, set_stall=lambda real: lambda t, *a: None)
     run.advance(p.t + 0.8)
     st = run.machine.status()
-    assert st.state == "fault" and "leg 1: 0x9D write unanswered" in st.fault
+    assert st.state == "fault" and st.fault is not None and "leg 1: 0x9D write unanswered" in st.fault
 
 
 def test_a_leg_that_goes_silent_while_clearing_ends_in_fault_judged_on_no_old_read(landed):
@@ -226,7 +226,7 @@ def test_a_leg_that_goes_silent_while_clearing_ends_in_fault_judged_on_no_old_re
     p.drives[0].request = lambda t, fn: None  # the cleared leg stops answering
     _steps(run, p, 1.0)
     st = run.machine.status()
-    assert st.state == "fault" and "no reply" in st.fault  # not left clearing for ever
+    assert st.state == "fault" and st.fault is not None and "no reply" in st.fault  # not left clearing for ever
     assert "re-enable" not in st.fault and st.drives[0] == "off"  # no verdict, no 0x92 on a read from before
     assert "legs [0]: no 0x3A after 0x3D" in st.fault
     run.machine.power("release")  # accepted (the silent leg will fault it again: it still answers nothing)
@@ -243,7 +243,7 @@ def test_a_failure_while_clearing_from_off_names_itself_and_an_e_stop_stands_thr
     fw._fail("leg 2: something else")
     _steps(run, p, 1.2)
     st = run.machine.status()
-    assert st.state == "fault" and st.fault.startswith("leg 2: something else")
+    assert st.state == "fault" and st.fault is not None and st.fault.startswith("leg 2: something else")
     p2, run2, fw2 = _machine(landed)
     _steps(run2, p2, 0.03, usb=run2.host.q + 0.1)  # moving: the F7 has something to brake
     t = fw2.f5_t
