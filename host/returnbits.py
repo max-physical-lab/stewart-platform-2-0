@@ -33,6 +33,7 @@ class ReturnSpec:
     lag: float = LAG  # s: setpoint ahead of the plan (catching/stroke.py)
     rise: float = 0.5  # s from where it starts to the wait pose
     learn: bool = True  # κ from the contacts seen (returning/restitution.py)
+    level: bool = False  # the plate's level error from the contacts seen (host/level.py), the host's trim ramped while waiting
     early: bool = True  # plan on a known launch (`expect`) when the camera would see it too late (returning/early.py)
 
 
