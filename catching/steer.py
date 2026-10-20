@@ -7,7 +7,8 @@ The plate's true normal is the commanded one plus the level error the host does 
 over its next 0.7 s flight, past what the slide can follow: catching/slide.py reach). So:
 - at each planned touch: n_cmd = (v_des − v_l) / ((1+e)·v_rel) − θ, where v_l is the flight's
   sideways velocity, v_des lands the next contact over home (pose x, y 0) over the bounce's own
-  flight time (the slide follows the ball), θ the level error estimated so far; |n_cmd| ≤ TILT_MAX;
+  flight time (the slide follows the ball), or 0 when that flight is under T_HOME (a ball rolling home at
+  V_DES at the hand-off ran off the plate: Balance centres it), θ the level error estimated so far; |n_cmd| ≤ TILT_MAX;
 - the tilt is a quintic per normal component (and the lift n·c that keeps the contact point c at
   its height), replanned from where it is (no step), at n_cmd from the contact to HOLD past it,
   back to level over RAMP; the heave, slide and tilt together within the cranks' rate share
@@ -39,6 +40,7 @@ HOLD = 0.01  # s past the contact
 GAIN = 0.7  # of each bounce's reading of the level error
 MIN_V = 300.0  # mm/s closing speed below which a contact is not steered (a dock: nothing to push with)
 V_DES = 300.0  # mm/s: the largest sideways speed aimed for
+T_HOME = 0.2  # s: a bounce's flight shorter than this (a hop under ~50 mm, the hand-off near) is aimed still, not home
 DT = 0.005  # s between the crank-rate checks
 
 
@@ -118,7 +120,7 @@ class SteerCatch(InterceptCatch):
         xs, ys = (self.slid[1], self.slid[2]) if self.slid else (self.xs, self.ys)
         plate = np.array([xs.at(tc), ys.at(tc)]) if xs is not None and ys is not None else self.base[:2].copy()
         p_c = contact_xy(est0, tc) - self.home_xy  # pose x, y of the contact
-        v_des = -p_c / T
+        v_des = -p_c / T if T >= T_HOME else np.zeros(2)  # a low hop: the ball handed over still, not rolling home
         v_des *= min(1.0, V_DES / max(np.linalg.norm(v_des), 1e-9))
         v_l = np.asarray(est0["vel"][:2], float)
         n = (v_des - v_l) / ((1 + e) * v_rel) - self.theta

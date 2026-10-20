@@ -125,6 +125,7 @@ CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（假設 ±25
 | [`docs/simulation.md`](docs/simulation.md) | MuJoCo 模型、驗證、**佔位值清單**、plant |
 | [`docs/balance-limits.md`](docs/balance-limits.md) | Balance 極限：指標（`host/limits.py`）、基準、試過沒進的 |
 | [`docs/catching.md`](docs/catching.md) | Catch 模式 |
+| [`docs/catching-frontier.md`](docs/catching-frontier.md) | Catch 的前緣：可接集合、綁住它的（水平誤差、飽和）、側滑與轉向、配對 Monte Carlo 的數字 |
 | [`docs/return.md`](docs/return.md) | Return 模式：撞擊律、打擊面、規劃器 |
 | [`docs/workflow.md`](docs/workflow.md) | 指令全說明、合併閘、預覽、CAD 更新 |
 | [`docs/compute.md`](docs/compute.md) | lane、雲端、cloud-batch、rtf.sh、felix 歷史 |

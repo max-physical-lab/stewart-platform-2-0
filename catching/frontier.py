@@ -1,4 +1,4 @@
-"""Catch's frontier over the ball's initial position (docs/catching.md §8).
+"""Catch's frontier over the ball's initial position (docs/catching-frontier.md).
 
 Catch's one parameter is where the ball starts: let go at rest at (r, φ)
 from the plate's center (plate frame mm, φ from +x) and h mm above the plate

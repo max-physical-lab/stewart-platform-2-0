@@ -1,4 +1,4 @@
-"""The intercept: the level plate slides under where the ball will meet it (docs/catching.md §8).
+"""The intercept: the level plate slides under where the ball will meet it (docs/catching-frontier.md).
 
 The slide itself (where the ball meets a height, the reach, the band, the quintics) is
 catching/slide.py, shared with any mode that meets a ball at a point (Return).

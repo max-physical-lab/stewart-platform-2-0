@@ -296,3 +296,4 @@ uv run python -m catching.cost         # 每步成本
 uv run python -m catching.gates [--stage 0 1] [-n 200] [-j N]   # 背景跑、走雲端：§4 Monte Carlo 門檻（主機自己看球）→ gates.json
 uv run pytest tests/test_catch_host.py tests/test_host_catch_live.py   # 估測器、規劃器、一次接球、即時 Catch 模式
 ```
+前緣（可接集合、綁住它的、側滑與轉向、水平劑量）：[`catching-frontier.md`](catching-frontier.md)。
