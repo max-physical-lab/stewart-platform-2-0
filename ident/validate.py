@@ -46,7 +46,15 @@ def analyse(d: Dossier) -> dict:
     """The machine's steps 3–4 from its dossier: the fitted drive, J0, the camera latency."""
     rig, ik, cam, ratio, j0n = _env()
     run = d.run("servo")
-    f = servo.fit_joint(run, ratio, tap.ring(d.run("tap")), rig)
+    from balance.servo import load
+
+    from .sim import World, tap_trace
+    p, fixed = load()
+
+    def model(kp, kv, j0):
+        return tap_trace(World(servo={"kp": p["kp"] * kp, "kv": p["kv"] * kv}, j0=fixed["j0"] * j0, seed=1))
+
+    f = servo.fit_joint(run, ratio, d.run("tap"), model, rig)
     jr = servo.effective(rig, run)
     j0 = f.j0(j0n, jr)
     local = np.column_stack([MARKS, np.full(len(MARKS), cam.plate_top)])

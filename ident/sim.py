@@ -167,3 +167,33 @@ def tap(w: World, cal=None, impulse: float = 0.2, width: float = 0.002, seconds:
     home = np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])
     s = lambda u: 0.0 if u <= 0 else 1.0 if u >= 1 else u * u * (3 - 2 * u)  # noqa: E731
     return stream(w, lambda t: home * s(t / LEAD), seconds, cal, [(TAP_AT, hit), (TAP_AT + width, off)])
+
+
+def tap_trace(w: World, cal=None, impulse: float = 0.2, width: float = 0.002, at=(0.0, 0.0), lead: float = 0.8, pre: float = 0.5,
+              post: float = 0.4, dt: float = 5e-4):
+    """The model of a tap: the same hammer as `tap`, the plant's own crank angles every `dt` s instead of the encoders' reads
+    (ident/tapfit.py compares a real tap's reads with it at the reads' times). -> (t s from the tap, crank deviation (n, 6)
+    rad from the mean before it). A shorter run than `tap`: `lead` s to home, `pre` s still, the tap, `post` s of ring."""
+    rows: list = []
+    hit_at = lead + pre
+    fz = -impulse / width
+    ax, ay = at[0] * 1e-3, at[1] * 1e-3
+
+    def hit(p):
+        p.wrench[:] = (0, 0, fz, ay * fz, -ax * fz, 0)
+
+    def off(p):
+        p.wrench[:] = 0
+
+    def sample(p):
+        rows.append((p.t, p.cranks()[0].copy()))
+
+    home = np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])
+    sm = lambda u: 0.0 if u <= 0 else 1.0 if u >= 1 else u * u * (3 - 2 * u)  # noqa: E731
+    taps = [(hit_at, hit), (hit_at + width, off)] + [(hit_at - 0.15 + k * dt, sample) for k in range(int((0.15 + post) / dt))]
+    stream(w, lambda t: home * sm(t / lead), hit_at + post + 0.01, cal, taps)
+    t = np.array([r[0] for r in rows])
+    q = np.array([r[1] for r in rows])
+    t0 = t[0] + 0.15  # the plant's clock at the tap
+    before = t < t0 - 0.01
+    return t - t0, q - q[before].mean(0)

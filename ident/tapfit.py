@@ -1,0 +1,47 @@
+"""Fit a drive to a real tap by matching the ring-down's waveform against the simulated machine's own (docs/bringup.md §3, §6).
+
+The vertical tap rings several modes of the plate on the cranks at once (z, roll, pitch near 50 Hz and others, in shares that
+change with the drive), so no (f, σ) of "the" ring is a smooth function of the drive: a single damped sinusoid or two jump
+between modes across the grid of drives (±3–4 % scatter, ident/tap.py `ring`). The simulated machine rings the same modes
+the real one does, so its trace is the model: `residuals` is the six legs' reads of a real tap less the plant's crank
+trace of the same hammer (sim.tap_trace) at the reads' times, each leg its own amplitude (the tap's size and exact point are not
+known), one time shift (the read's latency, the onset's 10 ms quantisation). Smooth in the drive, so least squares works.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from .tap import RING_S, deviations
+
+PRE = 0.01  # s of the baseline kept before the onset
+SHIFTS = np.arange(-0.03, 0.03, 0.0005)  # s: the time shifts `mismatch` tries
+
+
+def window(run) -> tuple[float, list]:
+    """(onset, per leg (t − onset, deviation)) of a real tap Run, onset−PRE .. onset+RING_S."""
+    onset, legs = deviations(run)
+    out = []
+    for t, d in legs:
+        w = (t >= onset - PRE) & (t < onset + RING_S)
+        out.append((t[w] - onset, d[w]))
+    return float(onset), out
+
+
+def residuals(data: list, trace: tuple, shift: float, scale: float) -> np.ndarray:
+    """Reads `data` (window()) less the model `trace` (t, (n, 6)) shifted by `shift` s, each leg its own amplitude;
+    divided by `scale` (the reads' rms)."""
+    tm, q = trace
+    out = []
+    for i, (t, d) in enumerate(data):
+        m = np.interp(t - shift, tm, q[:, i])
+        a = (m @ d) / max(m @ m, 1e-30)
+        out.append((d - a * m) / scale)
+    return np.concatenate(out)
+
+
+def mismatch(data: list, trace: tuple, shifts=SHIFTS) -> tuple[float, float]:
+    """(residual rms / signal rms, the best shift s) of a real tap against a model trace."""
+    scale = float(np.sqrt(np.mean(np.concatenate([d for _, d in data]) ** 2)))
+    best = min(shifts, key=lambda s: float(np.sum(residuals(data, trace, s, scale) ** 2)))
+    return float(np.sqrt(np.mean(residuals(data, trace, best, scale) ** 2))), float(best)

@@ -180,32 +180,43 @@ def fit(run, ratio: float, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP, start
 
 
 # What the joint fit allows each source for (log-sd, relative): the multisine's kp, kv_eff carry a model bias the tap does not
-# (the cascade copy leaves a little out: kp reads 5–10 % low), so they are the loose ones; the tap's f is a frequency; the
-# ceilings' J0 is good to a few per cent (docs/bringup.md §3).
-SD_MULTISINE, SD_F, SD_SIGMA, SD_J0 = 0.10, 0.01, 0.05, 0.06
+# (the cascade copy leaves a little out: kp reads 5–10 % low), so they are the loose priors; the ceilings' J0 is good to a few
+# per cent (docs/bringup.md §3); the tap's waveform is matched to SD_WAVE of its own rms per read.
+SD_MULTISINE, SD_J0, SD_WAVE = 0.10, 0.06, 0.02
 
 
-def fit_joint(run, ratio: float, ring: dict, rig: dict, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP) -> Fit:
-    """`fit`, then (kp, kv, J0) re-solved against the tap's ring-down too (ident/tap.py `ring` of a tap Run, ident/tapmodel.py:
-    what a tap rings at for a drive): five readings of three numbers — the multisine's kp and kv_eff (loose: they carry the
-    cascade copy's bias), the tap's f and σ (tight: they pin the stiffness and the damping directly), the ceilings' J0 —
-    and then td, γ refitted with the stiffness held (kp and td trade in the multisine alone)."""
-    from . import tapmodel
+def fit_joint(run, ratio: float, tap_run, model, rig: dict, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP) -> Fit:
+    """`fit`, then (kp, kv, J0) re-solved against the tap too: `tap_run` (a Run of a hammer tap, ident/sim.py `tap`) is matched
+    by `model(kp, kv, j0)` -> (t, cranks): the simulated machine's own trace of that hammer for a drive scaled by those off
+    the fitted one (ident/tapfit.py; sim.tap_trace behind it). The tap pins the stiffness and damping directly, the multisine's
+    kp and kv_eff and the ceilings' J0 are priors; then td, γ are refitted with the stiffness held (kp and td trade in the
+    multisine alone)."""
+    from . import tapfit
     f0 = fit(run, ratio, vdc, rpm)
     p, fixed = load()
     j0n, jr = fixed["j0"], effective(rig, run)
     j0_c = f0.j0(j0n, jr)
-    kp1, kv_eff1 = f0.kp, f0.kv
+    onset, data = tapfit.window(tap_run)
+    scale = float(np.sqrt(np.mean(np.concatenate([d for _, d in data]) ** 2)))
+    cache: dict = {}
 
-    def res(z):
+    def trace(z):
+        key = tuple(np.round(z, 9))
+        if key not in cache:
+            cache[key] = model(*np.exp(z))
+        return cache[key]
+
+    def res(x):
+        z, shift = x[:3], x[3]
         kp, kv, j0 = np.exp(z)
-        f, s = tapmodel.predict(kp, kv, j0)
         rho = j0 * j0n / (j0 * j0n + jr)
-        return [(np.log(kp * p["kp"] / kp1)) / SD_MULTISINE, np.log(kv * p["kv"] * rho / kv_eff1) / SD_MULTISINE,
-                np.log(f / ring["f_hz"]) / SD_F, np.log(s / ring["sigma"]) / SD_SIGMA, np.log(j0 * j0n / j0_c) / SD_J0]
+        w = tapfit.residuals(data, trace(z), shift, scale) / SD_WAVE
+        return np.r_[w / np.sqrt(len(w)), np.log(kp * p["kp"] / f0.kp) / SD_MULTISINE, np.log(kv * p["kv"] * rho / f0.kv) / SD_MULTISINE,
+                     np.log(j0 * j0n / j0_c) / SD_J0]
 
-    z = least_squares(res, np.log([kp1 / p["kp"], kv_eff1 / p["kv"], j0_c / j0n])).x
-    kp, kv, j0 = np.exp(z) * np.array([p["kp"], p["kv"], j0n])
+    x0 = np.r_[np.log([f0.kp / p["kp"], f0.kv / p["kv"], j0_c / j0n]), 0.0]
+    sol = least_squares(res, x0, x_scale=[0.1, 0.1, 0.1, 0.002], diff_step=[0.02, 0.02, 0.02, 0.2], max_nfev=12)
+    kp, kv, j0 = np.exp(sol.x[:3]) * np.array([p["kp"], p["kv"], j0n])
     kv_eff, c_acc = kv * j0 / (j0 + jr), j0n / (j0 + jr)
     pr = Problem(run, ratio, vdc, rpm)
     n = pr.n
