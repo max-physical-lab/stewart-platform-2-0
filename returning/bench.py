@@ -59,7 +59,7 @@ def job(args) -> dict:
 
     from .trial import run  # noqa: PLC0415
     from balance.exttrack import ExtOpt  # noqa: PLC0415
-    name, inc, (d, az), seed, throws, learn, mismatch, launch, told, gates, sensor = args
+    name, inc, (d, az), seed, throws, learn, mismatch, launch, told, gates, sensor, lscale = args
     ext = None if sensor in ("today", "oracle") else ExtOpt(rig=sensor)
     label, D, H, T = INCOMING[inc]
     rng = np.random.default_rng([seed, inc, int(d * 10), int(az)])
@@ -70,7 +70,7 @@ def job(args) -> dict:
         truth = replace(truth, tau=truth.tau * tau)
     cam = CameraSpec(latency=float(rng.uniform(0.01, 0.04)), noise_px=(px := float(rng.uniform(0.2, 1.0))),
                      noise_d_px=px * 5 / 3)
-    level = tuple(rng.uniform(-1.5, 1.5, 2))
+    level = tuple(lscale * rng.uniform(-1.5, 1.5, 2))  # drawn either way: the other draws stay paired
     c, z_b = setup()
     target = target_of(c, z_b, d * 1e3, az)
     t0 = time.time()
@@ -123,6 +123,7 @@ def main() -> None:
     ap.add_argument("--sigma-vz", type=float, default=None, help="the plan's σ_vz gate (ReturnSpec.sigma_vz)")
     ap.add_argument("--told", action="store_true", help="the host is told the command's release (Return.expect)")
     ap.add_argument("--sensor", default="today", help="today | oracle | a balance/extcam.py preset (ext3, ext3_best, ext3_listed)")
+    ap.add_argument("--level-scale", type=float, default=1.0, help="× the hidden level error (0: a level plate; a diagnostic arm)")
     ap.add_argument("--no-learn", action="store_true", help="the host keeps the law's κ (the pair's control)")
     ap.add_argument("--tag", default="", help="suffix of the output's name (a run split over several lanes)")
     ap.add_argument("--summary", action="store_true", help="re-summarize bench.json (no runs)")
@@ -137,7 +138,7 @@ def main() -> None:
         return
     out = OUT / (("bench" if a.throws == 1 else f"bench{a.throws}") + ("" if a.sensor == "today" else f"_{a.sensor}") + a.tag + shard.suffix(a.shard) + ".json")
     jobs = shard.take([(b, i, tg, s, a.throws, not a.no_learn, a.mismatch, a.launch, a.told,
-                        {} if a.sigma_vz is None else {"sigma_vz": a.sigma_vz}, a.sensor)
+                        {} if a.sigma_vz is None else {"sigma_vz": a.sigma_vz}, a.sensor, a.level_scale)
                        for b in a.balls for i in a.incoming for tg in TARGETS for s in range(a.n)], a.shard)
     t0 = time.time()
     with ProcessPoolExecutor(a.workers or workers(), mp.get_context("spawn")) as ex:
