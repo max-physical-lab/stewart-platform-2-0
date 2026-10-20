@@ -8,7 +8,8 @@
     clearance [--workers N]  the two-joint clearance tables of every relative-DOF-2
                              pair -> web/assets/clearance.npz (space/cleartables.py)
     space [--workers N] [out.json]   the extremes and home -> web/assets/motion_space.json
-                             (was design/space.mjs)
+                             (was design/space.mjs); --explorers K --explore-n N: a wider search
+                             (space/reseed.py's 6 × 400 the first K trees), only into another out.json
     reach <pose> [--kinematic] [--no-err]   walk from zero (pose 0) straight to the
                              pose: where it stops and why; then from there each
                              axis's feasible interval (slice: certified, or IK and
@@ -132,20 +133,27 @@ if __name__ == "__main__":
     elif cmd in ("space", "clearance"):
         from .cores import workers
         from .pipeline import motion_space
-        n = None
-        if "--workers" in rest:
-            at = rest.index("--workers")
+        def flag(name):
+            if name not in rest:
+                return None
+            at = rest.index(name)
             if at + 1 >= len(rest) or not (rest[at + 1].isascii() and rest[at + 1].isdigit()) or int(rest[at + 1]) < 1:
-                sys.exit("--workers: a positive integer")
-            n = int(rest[at + 1])
+                sys.exit(f"{name}: a positive integer")
+            v = int(rest[at + 1])
             del rest[at:at + 2]
-        if len(rest) > (1 if cmd == "space" else 0) or any(a.startswith("-") for a in rest):
+            return v
+        n = flag("--workers")
+        trees, steps = flag("--explorers"), flag("--explore-n")
+        budget = trees is not None or steps is not None
+        if len(rest) > (1 if cmd == "space" else 0) or any(a.startswith("-") for a in rest) or (budget and cmd != "space"):
             sys.exit(__doc__)
         if cmd == "clearance":
             from .cleartables import build
             r = build(n or workers(), CLEAR)
             print(f"{r['tables']} tables, {r['nodes']} nodes, {r['queries']} queries in {r['seconds']:.0f} s")
         else:
-            motion_space(n or workers(), *(Path(a) for a in rest))
+            from .reseed import EXPLORE_N, EXPLORERS
+            out = {"out": Path(rest[0])} if rest else {}
+            motion_space(n or workers(), **out, explorers=trees or EXPLORERS, explore_n=steps or EXPLORE_N)
     else:
         sys.exit(__doc__)

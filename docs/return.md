@@ -158,7 +158,24 @@ home 水平等球。進入時先走 session 的 approach 到 home，打擊面從
 | 人手 3 %／2°／20 mm | 572 | 578 | 583（+2 %） | 590 |
 | （上界：完美估測、提前 0.2 s，reach.json） | | | | 786 |
 
-逐來球（發球機先驗，高爾夫／乒乓）：2 m 拋 0 → 35／51 格（完美估測 47／54）、平拋 0 → 1／4（16／10）、3 m 拋 0 → 0／3（32／46）；打到的比例 2 m 拋 0.01 → 0.19／0.23。MC 裡「在可達集內但相機太晚」的 106 次有 52 次被救回（§5.1）。精度：refine 出來的 σ_L 中位 63 mm（相機的 50）；盲打（發球機）60 % ≤ 100 mm、中位 93 mm，人手 19 %、158 mm。lob／toss 先承諾反而少幾格（從移動中的狀態重規劃比從靜止難），所以策略用指令自己的飛行預測相機提前量（主機丟球當下就算得出：`ready` 對指令的飛行），< 0.1 s 才承諾：2 m／3 m 拋與平拋承諾，落下、lob、toss 不承諾；比「每格挑較好者」（事後才知道，oracle）只少 10／7 格。**結論：發射可重複（發球機級，±1 % 速度、±0.5°）時，提早承諾找回 2 m 拋的一半可達集、整體 +16 %；人手的散佈太大，只 +2 %。3 m 拋與平拋仍要外部相機（使用者的硬體決定）。** **已做進主機**（`Return.expect`、`returning/early.py`）：控制頁 Pitcher 丟球時主機收到指令的發射（`host/commands.py`），用它自己的飛行預測相機提前量，< 0.1 s 就立刻在這條飛行上規劃；相機的飛行出現後從這個計畫的狀態 refine（照一般的 commit 規則）；一直沒看到就照計畫打完回 home。卡片顯示「strike planned on the launch (the camera: N ms ahead)」（process 352）。**plant 上的 MC**（每組 540 擲、每一擲都算、同 seed 配對；真球發射依先驗散佈，主機只知道指令；`bench --launch P [--told]`、`pairs --every`）：告知 − 不告知命中率，發球機先驗 **高爾夫 +7.0 點（+4.1..+10.4）、乒乓 +11.9 點（+8.1..+15.9）**；人手先驗 +2.2（+0.4..+4.4）、+3.1 點（+0.9..+5.3）（人手組 3 m 拋未告知的 45 擲缺：雲端排程改制前沒跑完）。
+逐來球（發球機先驗，高爾夫／乒乓）：2 m 拋 0 → 35／51 格（完美估測 47／54）、平拋 0 → 1／4（16／10）、3 m 拋 0 → 0／3（32／46）；打到的比例 2 m 拋 0.01 → 0.19／0.23。MC 裡「在可達集內但相機太晚」的 106 次有 52 次被救回（§5.1）。精度：refine 出來的 σ_L 中位 63 mm（相機的 50）；盲打（發球機）60 % ≤ 100 mm、中位 93 mm，人手 19 %、158 mm。lob／toss 先承諾反而少幾格（從移動中的狀態重規劃比從靜止難），所以策略用指令自己的飛行預測相機提前量（主機丟球當下就算得出：`ready` 對指令的飛行），< 0.1 s 才承諾：2 m／3 m 拋與平拋承諾，落下、lob、toss 不承諾；比「每格挑較好者」（事後才知道，oracle）只少 10／7 格。**結論：發射可重複（發球機級，±1 % 速度、±0.5°）時，提早承諾找回 2 m 拋的一半可達集、整體 +16 %；人手的散佈太大，只 +2 %。3 m 拋與平拋仍要外部相機（使用者的硬體決定）。** **已做進主機**（`Return.expect`、`returning/early.py`）：控制頁 Pitcher 丟球時主機收到指令的發射（`host/commands.py`），用它自己的飛行預測相機提前量，< 0.1 s 就立刻在這條飛行上規劃；相機的飛行出現後從這個計畫的狀態 refine（照一般的 commit 規則）；一直沒看到就照計畫打完回 home。卡片顯示「strike planned on the launch (the camera: N ms ahead)」（process 352）。**plant 上的 MC**（每組 540 擲、每一擲都算、同 seed 配對；真球發射依先驗散佈，主機只知道指令；`bench --launch P [--told]`、`pairs --every`）：告知 − 不告知命中率，發球機先驗 **高爾夫 +7.0 點（+4.1..+10.4）、乒乓 +11.9 點（+8.1..+15.9）**；人手先驗 +2.2（+0.7..+4.1）、+3.3 點（+1.5..+5.6）。
+
+### 6.2 相機排程：幀率、延遲、規劃閘（`returning/prior.py --fps --latency --n-min --sigma-vz`）
+
+同 §6.1 的格（2 球 × 6 來球 × 216 目標，發球機先驗，每格 8 擲、≥ 80 % 打到才算），只改主機看球的排程：
+
+| 排程 | 只靠相機 | 加提早承諾策略（§6.1） | 成本 |
+|---|---|---|---|
+| 現行：120 fps、延遲 20 ms、4 幀、σ_vz ≤ 80 mm/s | 580 | 674 | — |
+| 240 fps | 581 | 712 | 相機硬體 |
+| 延遲 10 ms | 586 | 682 | 影像管線 |
+| 240 fps + 10 ms | 581 | 717 | 兩者 |
+| n_min 3 幀 | 580 | 674 | 免費（σ_vz 閘才是綁的那個） |
+| **σ_vz ≤ 150 mm/s** | **594** | **724** | **免費** |
+| 全部 | 620 | 686 | 硬體 |
+| （上界：完美估測、提前 0.2 s） | 786 | | |
+
+只靠相機時，換相機幾乎沒用（2 m 拋 0 → 4–7 格）：低角度來球進視野時已經太晚，幀率、延遲省下的 10–20 ms 不夠。加提早承諾時，幀率與放寬 σ_vz 閘都讓 refine 更早接手（更多格的先驗計畫被修正、少盲打）；**免費的 σ_vz 150 比換相機還多**（+50 格 vs +43）。「全部」反而比單項少：閘鬆加上幀多，相機更常趕在承諾之前，策略不承諾、又來不及從靜止規劃。代價：σ_vz 放寬＝從較吵的估測規劃（σ_L 的 Sigmas.v_in 50 mm/s 不知道這點），所以命中率要在 plant 上看（`bench --sigma-vz 150|120`，與 σ_vz 80 的組同 seed 配對；已排進雲端批次）。
 
 ## 7. 佔位值
 
@@ -175,7 +192,7 @@ sh tools/lane.sh 5 uv run python -m returning.bench -n 3 --throws 2 [--no-learn]
 uv run python -m returning.pairs learn='design/out/return/bench2_learn_*.json' ctl='…_ctl_*' mm='…_mm_[0-9]*' mmctl='…_mmctl_*'   # 配對 bootstrap → pairs.json
 sh tools/lane.sh 8 uv run python -m returning.audit        # 實際打擊每 1 ms 走 fast wall → audit.json
 sh tools/lane.sh 12 uv run python -m returning.wait        # 等待姿態掃描 → wait.json（AWS 12 workers ~5 min）
-sh tools/lane.sh 4 uv run python -m returning.prior -n 8   # 發射先驗提早承諾 → prior.json（~90 s，只用規劃器）
+sh tools/lane.sh 4 uv run python -m returning.prior -n 8   # 發射先驗提早承諾 → prior.json（~90 s，只用規劃器；--fps --latency --n-min --sigma-vz --tag：§6.2）
 uv run python -m returning.plots                           # 圖 344–346
 sh tools/rtf.sh uv run python -m host.perfmodes return     # RTF
 uv run pytest tests/test_return_core.py tests/test_return_host.py
