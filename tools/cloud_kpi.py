@@ -3,7 +3,7 @@ its summary. Stdlib only. Everything is derived from what a batch leaves behind,
 
   <bdir>/<id>.t0 / .exit / .log   job start (epoch s), "<rc> <wall s> <status>", the cloud-run output (`@@SP2` lines: where the wall went)
   <bdir>/starts                   "<id> <n> <cmd> busy=<n>" in start order (new batches; else n comes from the queue files)
-  <bdir>/meta                     key=value: t_start t_end nvcpu slots rate interrupted idle_work_slot_s mem_blocked_s gate_held_s over_starts opp_starts opp_kills opp_stops opp_lost_s opp_lost_gate_s opp_lost_low_s opp_lost_oom_s stall_kills stall_saves queued_s lowload_s (new batches; a replay infers them)
+  <bdir>/meta                     key=value: t_start t_end nvcpu slots rate interrupted idle_work_slot_s mem_blocked_s gate_held_s over_starts opp_starts opp_kills opp_stops opp_lost_s opp_lost_low_s opp_lost_oom_s stall_kills stall_saves queued_s lowload_s (new batches; a replay infers them)
   <bdir>/cpu.log                  "<t> <busy jiffies> <total jiffies>": the scheduler's own readings of the box's CPU counters (tools/cloud-batch-cpu.sh)
   the queue: <base>.journal (tools/cloud-queue.sh: add ts = when the job was queued) or the old <base>.tsv / <base>.done.tsv
   design/out/cloud/usage/*.jsonl  the box's sampler: cores busy, memory, per-job cores and GB every few seconds
@@ -204,8 +204,7 @@ def analyze(bdir, queue=None, usage=None, vcpu=None, rate=None):
         "mean_load": r(mean_load(bdir / "cpu.log"), 1),
         "idle_with_work_load_pct": r(100 * float(meta["lowload_s"]) / float(meta["queued_s"])) if float(meta.get("queued_s") or 0) > 0 else None,
         "opp_lost_vcpu_h": r(float(meta["opp_lost_s"]) / 3600, 2) if "opp_lost_s" in meta else None,
-        # ... by cause: our stop for a live test gate that was short of memory, our low-water stop, the kernel's OOM kill
-        "opp_lost_gate_vcpu_h": r(float(meta["opp_lost_gate_s"]) / 3600, 2) if "opp_lost_gate_s" in meta else None,
+        # ... by cause: our low-water stop, the kernel's OOM kill
         "opp_lost_low_vcpu_h": r(float(meta["opp_lost_low_s"]) / 3600, 2) if "opp_lost_low_s" in meta else None,
         "opp_lost_oom_vcpu_h": r(float(meta["opp_lost_oom_s"]) / 3600, 2) if "opp_lost_oom_s" in meta else None,
     }
@@ -224,7 +223,7 @@ def text(k):
         f"held for gates {f(k.get('gate_held_min'), ' min')}, starts over the slots {f(k.get('over_starts'))}, CPU busy as measured {f(k.get('meas_busy_pct'), '%')}, "
         f"mean load {f(k.get('mean_load'))} of {k['nvcpu']}, load under the vCPUs while jobs waited {f(k.get('idle_with_work_load_pct'), '%')} of that time, "
         f"stall kills {f(k.get('stall_kills'))}, alive-but-silent saves {f(k.get('stall_saves'))}, "
-        f"opportunistic starts {f(k.get('opp_starts'))}, killed {f(k.get('opp_kills'))} (stopped by us {f(k.get('opp_stops'))}), lost {f(k.get('opp_lost_vcpu_h'), ' vCPU·h')} (gate {f(k.get('opp_lost_gate_vcpu_h'))}, low-water {f(k.get('opp_lost_low_vcpu_h'))}, OOM {f(k.get('opp_lost_oom_vcpu_h'))})",
+        f"opportunistic starts {f(k.get('opp_starts'))}, killed {f(k.get('opp_kills'))} (stopped by us {f(k.get('opp_stops'))}), lost {f(k.get('opp_lost_vcpu_h'), ' vCPU·h')} (low-water {f(k.get('opp_lost_low_vcpu_h'))}, OOM {f(k.get('opp_lost_oom_vcpu_h'))})",
         "  overhead " + (" ".join(f"{a} {b} s" for a, b in oh.items()) + f" ({k['overhead_pct']}% of capacity)" if oh else "n/a (these logs predate the @@SP2 lines)"),
         "  top waste: {name} {pct}% of capacity  ({all})".format(**k["top_waste"], all=", ".join(f"{a} {b}%" for a, b in k["shares"].items())),
     ]
