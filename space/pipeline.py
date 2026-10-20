@@ -134,13 +134,16 @@ def _result(fut, what: str):
 TASKS = Path(__file__).resolve().parent.parent / "design" / "out" / "space_tasks.json"
 
 
-def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=None) -> dict:
+def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=None, explorers: int = EXPLORERS,
+                 explore_n: int = EXPLORE_N) -> dict:
     """-> the motion_space.json doc; tasks_out: every task's result with its
     certified path (space/audit.py puts them to the oracle; default
     design/out/space_tasks.json, or <out>.tasks.json beside another out)."""
     if workers < 1:
         raise ValueError(f"workers {workers}: want ≥ 1")
     out = Path(out)
+    if (explorers, explore_n) != (EXPLORERS, EXPLORE_N) and out.resolve() == (ASSETS / "motion_space.json").resolve():
+        raise ValueError("a wider search (explorers, explore_n) goes to another out: SEARCH versions the assets' own")
     tasks_out = Path(tasks_out) if tasks_out else TASKS if out == ASSETS / "motion_space.json" else out.with_suffix(".tasks.json")
     t0 = time.perf_counter()
     scene = load_scene()
@@ -154,7 +157,7 @@ def motion_space(workers: int, out=ASSETS / "motion_space.json", tasks_out=None)
     pool = ProcessPoolExecutor(workers, mp.get_context("spawn"), initializer=_init)
     try:
         ext = {task: pool.submit(_extreme, *task) for task in tasks}
-        trees = [pool.submit(_explore, EXPLORE_N, i + 1) for i in range(EXPLORERS)]
+        trees = [pool.submit(_explore, explore_n, i + 1) for i in range(explorers)]  # the first 6: the assets' own
         coarse = {z: pool.submit(_base, z) for z in range(0, 65, 5)}
         bases = []
         for z, fut in coarse.items():
