@@ -2,17 +2,14 @@
 is an inner side of the mesh test, its walks stop at or before the mesh
 wall, never in contact, and its verdict is the pose's alone."""
 
-import json
-
 import numpy as np
 import pytest
 
-from space.scene import ASSETS
 from space.space import FAST
 from space.wall import RHO, rays
 from twin.space import Space
+from tests.built import home
 
-HOME = np.array(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
 RAYS = rays(6, 11)  # directions on the [mm, deg·ρ] sphere
 REACH = 260.0
 
@@ -24,7 +21,7 @@ def space():
 
 def _walk(s, to, meshes):
     s.reset()
-    assert s.check(HOME, meshes=False) is None
+    assert s.check(home(), meshes=False) is None
     return s.segment(to, meshes=meshes)
 
 
@@ -33,7 +30,7 @@ def stops(space):
     """Each ray's fast stop and the mesh walk's u on it."""
     out = []
     for d in RAYS:
-        to = HOME + REACH * d
+        to = home() + REACH * d
         f = _walk(space, to, FAST)
         m = _walk(space, to, True)
         out.append((to, f, m))
@@ -42,7 +39,7 @@ def stops(space):
 
 def test_the_fast_walk_stops_at_or_before_the_mesh_wall_never_in_contact(space, stops):
     for to, f, m in stops:
-        assert f.u <= m.u + 0.02 / np.abs(to - HOME).max(), (to, f.stop, m.stop)  # the mesh walk backs 0.01 off a reach
+        assert f.u <= m.u + 0.02 / np.abs(to - home()).max(), (to, f.stop, m.stop)  # the mesh walk backs 0.01 off a reach
         _walk(space, f.pose, FAST)  # the platform at the fast stop, on its branch
         assert space.check(f.pose, meshes=True) is None  # the mesh test takes it, the error ball too
         rep = space.report(f.pose)
@@ -65,10 +62,10 @@ def test_a_fast_verdict_is_the_poses_alone(space, stops):
     fresh = Space()  # same engine, a platform that walked nowhere
     for _to, f, _ in stops:
         for u in (0.999, 1.0, 1.001):
-            x = HOME + u * (f.pose - HOME)
+            x = home() + u * (f.pose - home())
             a = _walk(space, x, FAST).stop is None
             fresh.reset()
-            fresh.check(HOME, meshes=False)
+            fresh.check(home(), meshes=False)
             b = fresh.segment(x, meshes=FAST).stop is None
             assert a == b, x
 
@@ -85,7 +82,7 @@ def test_the_kinematic_gate_admitted_a_rod_in_its_motor_block_the_fast_one_stops
 
 @pytest.mark.parametrize("k, end, wall", [(3, -40, -17.9), (1, -80, -34.7)])  # phase 1's two examples
 def test_from_home_the_stream_stops_at_or_inside_the_mesh_wall(space, k, end, wall):
-    to = HOME.copy()
+    to = home().copy()
     to[k] = end
     f, m = _walk(space, to, FAST), _walk(space, to, True)
     tol = 0.02  # the walks' bisection (TOL 0.01) and the mesh walk's back-off
@@ -100,7 +97,7 @@ REFUSED = [[0.057032, -0.157697, -0.124609, -0.281329, 0.207379, 0.131841],  # L
 
 @pytest.mark.parametrize("d", REFUSED)
 def test_the_mesh_test_passes_what_the_fast_one_passed(space, d):
-    f = _walk(space, HOME + 260 * np.array(d), FAST)
+    f = _walk(space, home() + 260 * np.array(d), FAST)
     assert f.stop is not None
     fresh = Space(space.srv)
     try:

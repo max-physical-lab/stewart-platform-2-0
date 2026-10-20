@@ -2,7 +2,6 @@
 ranges answered off the session's thread; a dead child said and replaced
 (stale replies: tests/test_stream_chain.py)."""
 
-import json
 import time
 from typing import Any, cast
 
@@ -10,9 +9,7 @@ import numpy as np
 import pytest
 
 from host.wallgate import WallGate
-from space.scene import ASSETS
-
-HOME = json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"]
+from tests.built import home
 
 
 def _until(gate, kind, timeout=120):
@@ -36,7 +33,7 @@ def gate():
 
 
 def test_a_stream_target_comes_back_certified(gate):
-    gate.start(HOME)
+    gate.start(home().tolist())
     gate.stream([5, -3, 34, 2, -1, 3])
     m = _until(gate, "streamed")
     assert np.allclose(m[2], [5, -3, 34, 2, -1, 3]) and m[3] is None
@@ -49,7 +46,7 @@ def test_a_dead_child_is_said_and_a_new_one_starts_with_the_next_stream(gate):
     assert [m[:2] for m in msgs] == [("error", "gate")] and gate.proc is None
     gate.stream([0, 0, 32, 0, 0, 0])  # no start since: dropped, no child spawned for it
     assert gate.proc is None and gate.poll() == [] and not gate.walking  # answered: no walk comes back
-    gate.start(HOME)
+    gate.start(home().tolist())
     gate.stream([0, 0, 32, 0, 0, 0])
     assert np.allclose(_until(gate, "streamed")[2], [0, 0, 32, 0, 0, 0])
 
@@ -59,17 +56,17 @@ def test_a_ranges_request_after_a_dead_child_starts_a_new_one(gate):
     gate.proc.kill()
     gate.proc.join(timeout=5)
     assert [m[:2] for m in gate.poll()] == [("error", "gate")]
-    gate.ranges("b", HOME)
+    gate.ranges("b", home().tolist())
     assert gate.proc is not None
     assert _until(gate, "ranges", timeout=300)[1] == "b"
 
 
 def test_ranges_hold_the_pose_and_stop_at_the_wall(gate):
-    gate.ranges("a", HOME)
+    gate.ranges("a", home().tolist())
     _, key, r = _until(gate, "ranges", timeout=300)
     assert key == "a" and "refused" not in r
     lo, hi = np.array(r["lo"]), np.array(r["hi"])
-    assert (lo < np.array(HOME)).all() and (np.array(HOME) < hi).all()
+    assert (lo < np.array(home().tolist())).all() and (np.array(home().tolist()) < hi).all()
     assert r["why"]["lo"][3] and r["us"] > 0  # roll stops at something named
 
 
@@ -100,7 +97,7 @@ def test_a_slider_never_blocks_on_a_child_that_does_not_read():
     g = WallGate(background=False)
     pipe = _Pipe()
     g.background, g.proc, g.conn = True, cast(Any, _Alive()), cast(Any, pipe)  # stand-ins for the child's process and pipe
-    g.start(HOME)
+    g.start(home().tolist())
     times = []
     for k in range(1000):
         t0 = time.perf_counter()
@@ -116,7 +113,7 @@ def test_a_slider_never_blocks_on_a_child_that_does_not_read():
     pipe.replies.append(("read",))
     g.poll()
     assert pipe.written[-1][:2] == ("ranges", "a") and pipe.written[-1][2][0] == 999 and not g.outbox
-    g.start(HOME)  # a new stream while one message is in the pipe: queued, a target before it dropped
+    g.start(home().tolist())  # a new stream while one message is in the pipe: queued, a target before it dropped
     g.stream([1, 0, 32, 0, 0, 0])
-    g.start(HOME)
+    g.start(home().tolist())
     assert [m[0] for m in g.outbox] == ["start"] and len(pipe.written) == 3
