@@ -49,8 +49,9 @@ export function organize(viewer, meshes, catalog) {
     return f;
   };
   const applyFinish = (mesh, key) => {
-    const { opacity = 1, ...pbr } = finish(key);
-    Object.assign(mesh.material, lookOf(mesh.userData.name, key, pbr));
+    const { opacity: cad = 1, ...pbr } = finish(key);
+    const { opacity = cad, ...look } = lookOf(mesh.userData.name, key, pbr); // a category may restate the opacity
+    Object.assign(mesh.material, look);
     setOpacity(mesh, opacity);
     mesh.userData.opacity = opacity; // its own (a clear body's), not a ghosting's
   };

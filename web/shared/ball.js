@@ -29,12 +29,12 @@ function bandTexture(THREE, [base, band]) {
 export function makeBall(v, rig, plateTop) {
   const { THREE, scene } = v;
   const center = rig.platform.center;
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0 });
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.38, metalness: 0, envMapIntensity: 0.7 });
   const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), mat);
   ball.castShadow = true;
   ball.userData.inShot = true;
   const ring = new THREE.Mesh(new THREE.RingGeometry(5, 6.5, 40),
-    new THREE.MeshBasicMaterial({ color: '#3a8ee6', transparent: true, opacity: 0.9, depthTest: false }));
+    new THREE.MeshBasicMaterial({ color: '#3a8ee6', transparent: true, opacity: 0.9, depthTest: false, toneMapped: false })); // a UI mark: its exact color
   ring.userData.inShot = false;
   ring.renderOrder = 10;
   ball.visible = ring.visible = false;

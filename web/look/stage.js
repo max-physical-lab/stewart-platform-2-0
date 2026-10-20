@@ -62,7 +62,7 @@ export function createStage(renderer, scene, tier = 'high') {
   const hemi = new THREE.HemisphereLight(0xf2f6ff, 0x8a8782, 0.3); // cool sky, warm-grey bounce
   hemi.position.set(0, 0, 1); // sky up in this Z-up scene
   scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xfff1de, 2.4); // warm
+  const key = new THREE.DirectionalLight(0xfff1de, 2.2); // warm
   key.position.copy(KEY_OFFSET);
   key.castShadow = true;
   const map = tier === 'low' ? 1024 : 2048;
@@ -124,7 +124,7 @@ export function createStage(renderer, scene, tier = 'high') {
   }
 
   // Fit the floor, pedestal, key light and shadow frustum to a loaded model;
-  // its meshes receive shadows and reflect the environment (whether a part
+  // its meshes receive shadows (reflection strength: materials.js; whether a part
   // casts a shadow follows its opacity: parts.js).
   function adopt(root) {
     root.traverse((o) => {

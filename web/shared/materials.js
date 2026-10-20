@@ -34,7 +34,8 @@ export const CATEGORIES = {
   printed:   { roughness: 0.55, metalness: 0,    envMapIntensity: 0.55 },
   rubber:    { roughness: 0.92, metalness: 0,    envMapIntensity: 0.25 },
   pcb:       { roughness: 0.4,  metalness: 0,    envMapIntensity: 0.6 },
-  acrylic:   { roughness: 0.12, metalness: 0,    envMapIntensity: 0.3 }, // more reflection whitens the parts seen through it
+  // acrylic: lit it is bright, and at the CAD's opacity 0.3 it milks the parts below (blue turns periwinkle): 0.2, and little reflection
+  acrylic:   { roughness: 0.12, metalness: 0,    envMapIntensity: 0.3, opacity: 0.2 },
   satin:     { roughness: 0.4,  metalness: 0.2,  envMapIntensity: 0.7 },
 };
 
