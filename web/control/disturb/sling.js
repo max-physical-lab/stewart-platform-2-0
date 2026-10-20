@@ -4,14 +4,14 @@
 // slider's top at PULL mm). The pull is read in the vertical plane through
 // the point that faces the camera, so up/down is z and left/right the
 // camera's right: turn the view for another azimuth. A weight is set down
-// where the plate is clicked. While aiming, a press on the plate is the
-// slingshot's (the view does not orbit, no part is picked); elsewhere the
-// view is as ever. Escape or a second finger cancels.
+// where the plate is clicked. It is a Disturb-tool owner (pointer.js), above
+// the hands: while aiming, a press on the plate is the slingshot's; elsewhere
+// the view is as ever. Escape or a second finger cancels.
 import { pull } from './model.js';
 
 // v: the viewer; loads: draw.js (onTop, plateNormal, preview); radius: the plate's (mm);
 // card: {aiming(), kind(), aimed(a)}; tip: a DOM label that follows the pointer
-export function attachSling(v, loads, radius, card, controls) {
+export function attachSling(v, loads, radius, card, router) {
   const { THREE } = v, canvas = v.renderer.domElement, ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   const tip = document.createElement('div');
   tip.className = 'sling-tip';
@@ -37,41 +37,31 @@ export function attachSling(v, loads, radius, card, controls) {
     grab = null;
     tip.hidden = true;
     loads.preview(null);
-    if (controls) controls.enabled = true;
   }
 
-  // capture: before the orbit controls and the part picker see the press
-  canvas.parentElement.addEventListener('pointerdown', (e) => {
-    if (grab && e.isPrimary) end(); // a release that never came (let go over another window)
-    if (e.target !== canvas || !card.aiming() || !e.isPrimary || e.button !== 0) return;
+  function claim(e) {
+    if (!card.aiming()) return null;
     const k = card.kind(), hit = k && onPlate(e);
-    if (!hit) return;
-    e.stopPropagation();
-    e.preventDefault();
+    if (!hit) return null;
     const cam = new THREE.Vector3().subVectors(v.camera.position, hit.P).setZ(0);
     if (cam.lengthSq() < 1e-6) cam.set(0, 1, 0); // straight down: pull in x, z
     grab = { id: e.pointerId, P: hit.P, xy: hit.xy, weight: k.mass !== undefined, top: k.top, unit: k.unit,
       plane: new THREE.Plane().setFromNormalAndCoplanarPoint(cam.normalize(), hit.P) };
-    if (controls) controls.enabled = false;
     show(e, grab.weight ? `${k.mass} kg here` : 'pull back');
-  }, true);
-  window.addEventListener('pointermove', (e) => {
+    return { move, up, cancel: end, second: () => { end(); return true; } };
+  }
+  function move(e) {
     if (!grab || e.pointerId !== grab.id || grab.weight) return;
     const p = aim(e);
     if (p) { loads.preview(grab.P, p.dir, p.length); show(e, `${p.size} ${grab.unit}`); } else { loads.preview(null); show(e, 'pull back'); }
-  });
-  window.addEventListener('pointerup', (e) => { // the window's: a release off the canvas (a sheet over it) still lands
+  }
+  function up(e) { // the router's: a release off the canvas (a sheet over it) still lands
     if (!grab || e.pointerId !== grab.id) return;
     const g = grab, p = g.weight ? null : aim(e);
     end();
     if (g.weight) card.aimed({ at: g.xy });
     else if (p) card.aimed({ at: g.xy, dir: p.dir, size: p.size });
-  });
-  canvas.addEventListener('pointercancel', end);
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') end(); });
-  window.addEventListener('pointerdown', (e) => { // a second finger: cancelled, and not the orbit's either
-    if (grab && !e.isPrimary) { end(); e.stopPropagation(); }
-  }, true);
+  }
 
   function aim(e) {
     const q = rayAt(e).intersectPlane(grab.plane, new THREE.Vector3());
@@ -83,5 +73,6 @@ export function attachSling(v, loads, radius, card, controls) {
     tip.style.top = `${e.clientY + 14}px`;
     tip.hidden = false;
   }
+  router.add({ name: 'sling', tool: 'disturb', prio: 2, claim });
   return { cancel: end };
 }

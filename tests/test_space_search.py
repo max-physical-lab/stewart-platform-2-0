@@ -14,7 +14,7 @@ pinned here."""
 from source.closure import fingerprint, imports
 from space.space import SEARCH
 
-PIN = (10, "2cf488dd324d413e")  # (SEARCH, the closure's hash) when SEARCH was last decided; re-pinned with SEARCH unchanged for the multirate plant (balance/plant.py, stepper.py: motion_space.json's extremes and certificates are kinematic; the contact pairs balance/contacts.py picks on the plant are re-decided at the next `npm run space`)
+PIN = (12, "d57e4a404de95abf")  # (SEARCH, the closure's hash) when SEARCH was last decided
 
 
 def test_search_is_decided_with_the_code_it_versions():

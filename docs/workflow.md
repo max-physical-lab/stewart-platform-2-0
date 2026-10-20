@@ -7,7 +7,7 @@
 ## 生成物
 
 - `npm run assets` — 背景跑（felix 6 workers 時 ~60 min：其中極值與 home ~30 min、接觸對 ~23 min；各步時間都是滿寬 6 workers 的，run 槽現只有 ncpu/4 = 2 workers（delivery 也用 `space/cores.py` 的 workers()），約 2–3 倍，未重測）：依序 build（~70 s）→ servo（~9 s；space 的 envelope、contacts 建 Plant 要讀 servo.json）→ space（limits、極值與 home、MJCF 極限、平衡上限、接觸對）→ delivery（~3 min 滿寬），全部生成物（乾淨 checkout 跑測試前必跑）
-- `npm run build` — 背景跑（oscar ~2 min）：顯示網格 model.glb、MJCF，與 space/ 判定用的碰撞網格 collision.npz（每片三角形量過的 slack，`twin/deflection.py`；網格不變的產生器改動只需 `uv run python -m twin.restamp` 重蓋戳記，key 不變、動作空間不重算）；規則不命中或幾何檢查沒過就直接失敗，不會寫出半套資產
+- `npm run build` — 背景跑（oscar ~2 min）：顯示網格 model.glb、MJCF，與 space/ 判定用的碰撞網格 collision.npz（只存參與碰撞的零件；每片三角形量過的 slack，一對以兩件各自的最大 slack 判；每件另帶 0.1 mm 的憑證網格與 eps 給快速憑證，`twin/deflection.py`；網格不變的產生器改動只需 `uv run python -m twin.restamp` 重蓋戳記，key 不變、動作空間不重算）；規則不命中或幾何檢查沒過就直接失敗，不會寫出半套資產
 - `npm run limits` — ~15 s（`python -m space limits`）：每個關節單獨掃出幾何極限，加上 A、R3 的夥伴範圍（1.5 mm 間隙）→ web/assets/joint_limits.json（CAD 變了跑 `npm run space`，它先重掃這張表；過期會被拒用）
 - `npm run clearance` — 背景跑（並行數同 space；felix 6 workers ~5 min，run 槽下約 3 倍）：每個相對自由度 2 的零件對的二維間隙表（兩關節角的四分樹）→ web/assets/clearance.npz（FAST 牆與網格測試的第一個證明；主機的引擎與 space 搜尋要它，過期或沒有就拒絕）
 - `npm run space` — 背景跑（並行數 = 空閒核心，上限 SP2_WORKERS、預設 2，`space/cores.py`；felix 的 run 槽 ncpu/4、測試 lane ncpu/2；6 workers 時的舊數字：極值與 home ~30 min、平衡上限 ~2 min、接觸對 ~23 min）：limits → clearance → `python -m space space` 動作空間極值與 home（傾斜錐最寬的 z0）→ web/assets/motion_space.json → twin/constrain.py 把 R1 range 與曲柄 ctrlrange 寫進 stewart.xml → balance/envelope.py 平衡器在 home 每顆球的傾斜上限（繞球的樞軸，認證）寫進 motion_space.json 的 home.balance → catching/heave.py 中心線（Catch 的 heave）含誤差的 z 區間寫進 home.heave → balance/contacts.py 放開測試選出接觸代理對寫進 stewart.xml（build 之後必跑）
@@ -39,8 +39,8 @@
 - `npm run mech` — `python -m mech.mech`：傳動力學（能力、減速比、皮帶、軸承；mech/dynamics.py 的閉鏈剛體模型 + design/coverage.py 的射線）→ design/out/mech.json（背景跑）
 - `npm run sim -- sway:rate=800,skew=1` — `python -m mech.sim`：主機的腳本跑在模擬機器上（與 agent 頁、control 頁同一台：MuJoCo plant、時脈化驅動器、G474 韌體、USB；先 move 回 motion_space.json 的 home）→ design/out/sim_<tag>.json；情境在 host/scripts.py；rate=主機 tick（只收 800：delivery.json 只量過 800，其他值在 parse 與 Trial 就被拒；`--rigid` 任意；F5 計時器固定 800 Hz）、speed/acc=韌體的 F5 欄位、J0=只改 plant 的轉子慣量、skew=機器抽樣的種子（各驅動器時脈與 tick 相位 → F5 延遲 td − 0.09 … td + 0.90 ms、G474 計時器、USB；省略 = agent 頁的抽樣）；fill 拒絕（質量是 stewart.xml 的，改 twin/materials.json 再 build）；`--rigid [--design r,beta[,e[,radius]]]` 改跑剛體模型（`mech/rigid.py`：已刪的 JS web/sim 的 Python 移植，設計變體還沒有 MJCF 時用；可用 fill，→ `sim_<tag>[_r…]_rigid.json`）；轉矩統計逐 plant 步讀；背景跑（felix 每情境 ~13 s）
 - `uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]` — 力學圖（學術格式）；輸入先備齊：npm run mech、npm run sim -- sway:rate=800,skew=1 fast:rate=800,skew=1；--compare 的每個 tag 要 `npm run sim -- --rigid [--design 115,16,20] push:rate=800 pushTilt:rate=800`（空 tag = 建好的分身；設計變體還沒有模擬機器，比較時全部用剛體模型，讀 `_rigid` 檔，別的模擬器會被拒）；缺檔會在畫圖前報錯
-- `uv run python -m mech.servo_score [舊.json 新.json]` — 背景跑（felix）：伺服模型對 20 個 bench 資料集的誤差（步階、正弦串流、F6 起步、τ(ω)），換擬合前後對照
-- `uv run python -m host.delivery_study` — 背景跑（felix）：G474 送達設計比較（計時器／playout／鎖 tick 4/5、9/10／速度欄位）× 五情境 × 3 組時脈 → design/out/delivery/compare.{json,md}（docs/hardware/g474-delivery.md §6）
+- `uv run python -m mech.servo_score [舊.json 新.json]` — 背景跑（雲端）：伺服模型對 20 個 bench 資料集的誤差（步階、正弦串流、F6 起步、τ(ω)），換擬合前後對照
+- `uv run python -m host.delivery_study` — 背景跑（雲端）：G474 送達設計比較（計時器／playout／鎖 tick 4/5、9/10／速度欄位）× 五情境 × 3 組時脈 → design/out/delivery/compare.{json,md}（docs/hardware/g474-delivery.md §6）
 
 ## 球平衡與錄製
 

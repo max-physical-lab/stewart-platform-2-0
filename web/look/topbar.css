@@ -20,7 +20,8 @@
   border-radius: 7px; padding: 4px 8px 5px; cursor: pointer; transition: background 120ms, color 120ms; }
 .topbar .opt:hover:not(:disabled):not(.on) { background: rgba(127, 127, 127, 0.14); }
 .topbar .opt.on { background: var(--pill-on); color: var(--pill-on-ink); }
-.topbar .opt:disabled { opacity: 0.4; cursor: default; }
+.topbar .opt:disabled, .topbar .opt.na { opacity: 0.4; }
+.topbar .opt:disabled { cursor: default; }
 .topbar .opt:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
 .topbar .tick { width: 1px; height: 12px; background: var(--sys-line); margin: 0 3px; } /* auto | manual */
 .topbar output { font-variant-numeric: tabular-nums; text-align: right; }
@@ -81,3 +82,5 @@
 .rebuilt-badge b { color: var(--warn-ink); }
 .rebuilt-badge b::before { display: none; }
 body.phone .rebuilt-badge { top: 104px; }
+
+.topbar .tool .opt { display: inline-flex; align-items: center; padding-inline: 7px; }

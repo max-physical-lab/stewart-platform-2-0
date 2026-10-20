@@ -8,14 +8,10 @@ import { PULL_MM, MIN_PULL } from './gmodel.js';
 export const TWIST_RAD = Math.PI / 2; // the sweep about the plate's center for the full torque
 
 export const TARGETS = {
-  plate: { target: 'plate', kind: 'force', cap: 'force', color: '--accent', icon: '✋', hint: 'hit · push',
-    push: 'Push', hit: 'Tap', unit: 'N', hitUnit: 'N·s' },
-  rim: { target: 'plate', kind: 'torque', cap: 'torque', color: '--pose-yaw', icon: '↻', hint: 'rim: twist',
-    push: 'Twist', hit: 'Twist', unit: 'N·m', hitUnit: 'N·m·s' },
-  ball: { target: 'ball', kind: 'force', cap: 'ball', color: '--pose-roll', icon: '💨', hint: 'ball: wind',
-    push: 'Wind', hit: 'Tap', unit: 'N', hitUnit: 'N·s' },
-  table: { target: 'base', kind: 'accel', cap: 'base', color: '--sky', icon: '〰', hint: 'table: shake',
-    push: 'Shake', hit: 'Tap', unit: 'm/s²', hitUnit: 'm/s' },
+  plate: { target: 'plate', kind: 'force', cap: 'force', color: '--accent' },
+  rim: { target: 'plate', kind: 'torque', cap: 'torque', color: '--pose-yaw' },
+  ball: { target: 'ball', kind: 'force', cap: 'ball', color: '--pose-roll' },
+  table: { target: 'base', kind: 'accel', cap: 'base', color: '--sky' },
 };
 
 const r1 = (xy) => xy.map((x) => Math.round(x * 10) / 10);
@@ -57,13 +53,3 @@ export function twistOf(sweep, cap) {
   const level = +(cap * Math.min(1, Math.abs(sweep) / TWIST_RAD)).toPrecision(3);
   return { vec: [0, 0, Math.sign(sweep) * level], level, length: Math.abs(sweep), dir: [0, 0, Math.sign(sweep)] };
 }
-
-const fix = (x) => x.toPrecision(3).replace(/\.?0+$/, '').replace(/(\.\d*?)0+e/, '$1e');
-export const sayLevel = (T, v) => `≈ ${T.push} ${fix(v)} ${T.unit}`;
-export const sayTap = (T, J) => `≈ ${T.hit} ${fix(J)} ${T.hitUnit}`;
-const PERIODIC = { plate: ['Sine', 'Chirp'], rim: ['Torque sine', 'Torque chirp'], table: ['Shake', 'Shake chirp'] };
-export const sayLoop = (T, key, { f, f1, amp }) => {
-  const [sine, chirp] = PERIODIC[key] ?? PERIODIC.plate;
-  return f1 === undefined ? `≈ ${sine} ${fix(amp)} ${T.unit} ${+f.toFixed(1)} Hz` : `≈ ${chirp} ${fix(amp)} ${T.unit} ${+f.toFixed(1)}–${+f1.toFixed(1)} Hz`;
-};
-export const sayHold = (T, v) => `≈ ${{ plate: 'Push', rim: 'Twist', ball: 'Wind' }[Object.keys(TARGETS).find((k) => TARGETS[k] === T)]} ${fix(v)} ${T.unit}`;

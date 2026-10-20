@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud Box Usage</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root { --bg:#f6f7f9; --card:#fff; --fg:#1d2330; --mute:#6b7383; --line:#e3e6eb; --ok:#1f9d55; --bad:#d64545; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#12151b; --card:#1b1f27; --fg:#e6e9ef; --mute:#8d95a5; --line:#2a303b; --ok:#3ecf7a; --bad:#ff6b6b; } }
+:root[data-theme="dark"] { --bg:#12151b; --card:#1b1f27; --fg:#e6e9ef; --mute:#8d95a5; --line:#2a303b; --ok:#3ecf7a; --bad:#ff6b6b; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.4 -apple-system, system-ui, sans-serif; }
+main { max-width:1200px; margin:0 auto; padding:16px; }
+header { display:flex; flex-wrap:wrap; gap:8px 20px; align-items:baseline; margin-bottom:12px; }
+h1 { font-size:18px; margin:0 12px 0 0; }
+.kpi { color:var(--mute); } .kpi b { color:var(--fg); font-variant-numeric:tabular-nums; }
+.dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; background:var(--mute); }
+.up .dot { background:var(--ok); } .down .dot { background:var(--bad); }
+.ranges { margin-left:auto; display:flex; gap:4px; }
+.ranges button { border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:6px; padding:3px 9px; cursor:pointer; }
+.ranges button.on { border-color:var(--fg); }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:12px; }
+.card h2 { font-size:13px; font-weight:600; margin:0 0 6px; color:var(--mute); }
+.chart { position:relative; height:280px; }
+#err { color:var(--bad); font-size:12px; min-height:1em; }
+@media (max-width:600px) { .chart { height:220px; } .ranges { margin-left:0; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Cloud box</h1>
+    <span id="state" class="kpi"><span class="dot"></span><b id="status">…</b></span>
+    <span class="kpi">CPU <b id="nowc">–</b></span>
+    <span class="kpi">RAM <b id="nowm">–</b></span>
+    <span class="kpi">load <b id="nowl">–</b></span>
+    <span class="kpi">batch <b id="batch">–</b></span>
+    <span class="kpi">today <b id="spent">–</b></span>
+    <span class="ranges" id="ranges"></span>
+  </header>
+  <div id="err"></div>
+  <div class="card"><h2>CPU: busy cores by session</h2><div class="chart"><canvas id="cpu"></canvas></div></div>
+  <div class="card"><h2>Memory: GB in use by session</h2><div class="chart"><canvas id="mem"></canvas></div></div>
+</main>
+<script>
+// Read-only: the page only GETs /api/usage (tools/clouddash/server.py) every 5 s.
+const RANGES = [['15m', 900], ['1h', 3600], ['6h', 21600], ['24h', 86400], ['all', Infinity]];
+const OTHER = 'system / other';
+let rows = [], labels = {}, last = 0, span = 3600;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const PALETTE = ['#4e79a7', '#f28e2b', '#59a14f', '#e15759', '#76b7b2', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#86bcb6'];
+const colorOf = (() => { const m = {}; return k => k === OTHER ? '#9aa1ad' :
+  (m[k] ??= PALETTE[Object.keys(m).length % PALETTE.length]); })();
+const hhmm = t => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+
+function chart(id, unit) {
+  return new Chart(document.getElementById(id), {
+    type: 'line', data: { datasets: [] },
+    options: {
+      animation: false, maintainAspectRatio: false, parsing: false, normalized: true, spanGaps: false,
+      interaction: { mode: 'index', intersect: false },
+      elements: { point: { radius: 0 }, line: { borderWidth: 1 } },
+      scales: {
+        x: { type: 'linear', ticks: { callback: hhmm, maxTicksLimit: 8, color: css('--mute') }, grid: { color: css('--line') } },
+        y: { stacked: true, min: 0, ticks: { color: css('--mute') }, grid: { color: css('--line') } },
+      },
+      plugins: {
+        legend: { position: 'bottom', labels: { color: css('--fg'), boxWidth: 12 } },
+        tooltip: { callbacks: { title: it => hhmm(it[0].parsed.x),
+          label: it => `${it.dataset.label}: ${it.parsed.y.toFixed(1)} ${unit}` },
+          filter: it => it.parsed.y > 0.05 },
+      },
+    },
+  });
+}
+const cpu = chart('cpu', 'cores'), mem = chart('mem', 'GB');
+
+function series(k) {  // k = 0: cores, 1: GB -> {session: [{x, y}]}, with a gap (null) where the box was down
+  const t0 = rows.length ? rows[rows.length - 1].t - span : 0, out = {}, seen = new Set();
+  const shown = rows.filter(r => r.t >= t0);
+  for (const r of shown) for (const n in r.jobs) seen.add(labels[n] || n);
+  const keys = [...[...seen].sort(), OTHER];
+  for (const s of keys) out[s] = [];
+  let prev = null;
+  for (const r of shown) {
+    if (prev && r.t - prev > 30) for (const s of keys) out[s].push({ x: (r.t + prev) / 2, y: null });
+    const sum = {};
+    for (const n in r.jobs) { const s = labels[n] || n; sum[s] = (sum[s] || 0) + r.jobs[n][k]; }
+    const total = k ? r.mem : r.cores, jobs = Object.values(sum).reduce((a, b) => a + b, 0);
+    for (const s of keys) out[s].push({ x: r.t, y: s === OTHER ? Math.max(0, total - jobs) : (sum[s] || 0) });
+    prev = r.t;
+  }
+  return out;
+}
+function draw(c, k, cap) {
+  const s = series(k);
+  c.data.datasets = Object.entries(s).map(([label, data]) => ({
+    label, data, fill: 'stack', borderColor: colorOf(label), backgroundColor: colorOf(label) + '99' }));
+  c.options.scales.y.max = cap;
+  c.update('none');
+}
+function render(v) {
+  const r = rows[rows.length - 1];
+  document.getElementById('state').className = 'kpi ' + (v.status === 'up' ? 'up' : 'down');
+  document.getElementById('status').textContent = `${v.status}${v.iid ? ' · ' + v.iid.slice(-6) : ''}`;
+  document.getElementById('err').textContent = v.err || '';
+  if (r) {
+    document.getElementById('nowc').textContent = `${r.cores.toFixed(1)} / ${r.ncpu}`;
+    document.getElementById('nowm').textContent = `${r.mem.toFixed(1)} / ${r.memtot.toFixed(0)} GB`;
+    document.getElementById('nowl').textContent = r.load.toFixed(1);
+  }
+  const b = v.batch;
+  document.getElementById('batch').textContent = b.busy ? `${b.busy}/${b.slots} slots · ${b.running} run · ${b.queued} queued` : '–';
+  const [sp, bud] = (v.spent || '').split(' ');
+  document.getElementById('spent').textContent = sp ? `$${sp}${bud ? ' / $' + bud : ''}` : '–';
+  draw(cpu, 0, r ? r.ncpu : 32);
+  draw(mem, 1, r ? Math.ceil(r.memtot) : 64);
+}
+async function tick() {
+  try {
+    const v = await (await fetch('/api/usage?since=' + last)).json();
+    if (v.iid !== tick.iid) { rows = []; tick.iid = v.iid; }
+    rows.push(...v.rows);
+    if (rows.length) last = rows[rows.length - 1].t;
+    Object.assign(labels, v.labels);
+    render(v);
+  } catch (e) { document.getElementById('err').textContent = 'dashboard server: ' + e; }
+}
+const bar = document.getElementById('ranges');
+for (const [name, s] of RANGES) {
+  const btn = Object.assign(document.createElement('button'), { textContent: name, className: s === span ? 'on' : '' });
+  btn.onclick = () => { span = s; [...bar.children].forEach(x => x.classList.toggle('on', x === btn));
+    draw(cpu, 0, cpu.options.scales.y.max); draw(mem, 1, mem.options.scales.y.max); };
+  bar.append(btn);
+}
+tick(); setInterval(tick, 5000);
+</script>
+</body>
+</html>

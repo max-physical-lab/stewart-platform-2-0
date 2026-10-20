@@ -87,9 +87,8 @@ def _judge(pose):
     assert w.stop is None or np.allclose(w.pose, pose, atol=1e-6), (w.stop, pose)
     stop = sp.check(pose, meshes=True)
     rep = sp.report(pose)
-    m = on_meshes(sp.margin)  # the report's distances are the meshes'
     pairs = [{"a": p["a"], "b": p["b"], "d": round(p["d"], 4), "kind": _kind(p["a"], p["b"])}
-             for p in rep.get("pairs", []) if p["d"] < m]
+             for p in rep.get("pairs", []) if p["d"] < on_meshes(sp.margin, p.get("slack"))]  # the meshes' distances
     return {"pose": [round(x, 4) for x in pose], "ball": stop and stop["text"],
             "contact": [p for p in pairs if p["d"] <= 0], "clearance": [p for p in pairs if p["d"] > 0],
             "joints": rep.get("joints", []), "reach": rep.get("reach")}

@@ -25,9 +25,11 @@ ON = {"force": "N", "torque": "N·m", "base": "m/s²", "ball": "N"}  # ball: a f
 LIMITS = {"tap": {"force": 20.0, "torque": 2.0, "base": 2.0}, "push": {"force": 300.0, "torque": 30.0, "base": 50.0}}
 for _s in ("sine", "chirp", "wind"):
     LIMITS[_s] = LIMITS["push"]
-# the gestures' own (host/primitive.py STREAM, HIT): under the battery's verified margins; the ball takes no sines
-LIMITS["tap"]["ball"], LIMITS["push"]["ball"] = 0.03, 0.5
-LIMITS["hold"] = LIMITS["stream"] = {"force": 60.0, "torque": 3.0, "base": 8.0, "ball": 0.5}
+# the gestures' own (host/primitive.py STREAM, HIT): under the battery's verified margins; the ball takes no sines.
+# The ball's 46 g: 0.05 N is the wind the balancer holds (1.09 m/s², host/limits.py), a tap 0.03 N·s; a push or a hold
+# on it is a wind, so it takes the same 0.05 (0.5 N is 10 m/s²: it throws the ball off the plate)
+LIMITS["tap"]["ball"], LIMITS["push"]["ball"] = 0.03, 0.05
+LIMITS["hold"] = LIMITS["stream"] = {"force": 60.0, "torque": 3.0, "base": 8.0, "ball": 0.05}
 MASS_MAX = 10.0  # kg (4 kg at 60 mm: a third of the drives' torque)
 AXES = {"roll": [1, 0, 0], "pitch": [0, 1, 0], "yaw": [0, 0, 1]}
 KINDS = {
