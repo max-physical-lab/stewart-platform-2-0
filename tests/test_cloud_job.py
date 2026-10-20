@@ -25,6 +25,11 @@ class Home:
         for name, body in (("uv", "exit 0"), ("nproc", "echo 4")):
             (self.home / ".local" / "bin" / name).write_text(f"#!/bin/sh\n{body}\n")
             (self.home / ".local" / "bin" / name).chmod(0o755)
+        # A gate that runs on a busy box must not see the box: its live sp2-job-*.service units (`busy`) or stop one named like a test's job (`finish`).
+        # job.sh puts ~/.local/bin ahead of everything, so these two stand in for systemd and sudo here; a test lists the units it wants (_fake_systemctl).
+        _fake_systemctl(self, [])
+        (self.home / ".local" / "bin" / "sudo").write_text('#!/bin/sh\n[ "$1" != -n ] || shift\nexec "$@"\n')
+        (self.home / ".local" / "bin" / "sudo").chmod(0o755)
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {
             "HOME": str(self.home), "PATH": os.environ['PATH'], "SP2_NO_SYSTEMD": "1", "SP2_LANE_MEMGB": "50"}
 
@@ -161,3 +166,19 @@ def test_the_log_ends_with_the_jobs_peak_memory_for_the_caller_to_learn(tmp_path
     h.job("submit", "j1", "1", "sleep 5")  # (sampled every 2 s from the job's checkout)
     h.wait_exit()
     assert re.search(r"^@@SP2 peak_gb=\d+\.\d\d p=1$", (h.home / "jobs" / "j1.log").read_text(), re.M)
+
+
+def test_the_box_the_gate_runs_on_is_not_seen(tmp_path):
+    """The pytest gate runs on the warm box, beside the batch's real sp2-job-* units: `busy` counts only this test's units, and `finish` never stops a
+    real unit (a test's job is called j1; the box may have a unit of that name)."""
+    live = tmp_path / "live"
+    live.mkdir()
+    (live / "systemctl").write_text(f'#!/bin/sh\necho "$@" >> {live}/calls\n[ "$1" != list-units ] || echo "sp2-job-lane-real.service loaded active running x"\n')
+    (live / "sudo").write_text(f'#!/bin/sh\necho "sudo $@" >> {live}/calls\n')
+    for f in live.iterdir():
+        f.chmod(0o755)
+    h = Home(tmp_path)
+    h.env["PATH"] = f"{live}:{h.env['PATH']}"  # the box's own systemctl and sudo are on the PATH the test inherits
+    assert h.job("busy", "x").returncode == 1  # free: the real unit is not ours
+    h.job("finish", "j1")  # (needs flock: only on the box; whatever its status, it must not reach the real systemctl or sudo)
+    assert not (live / "calls").exists(), (live / "calls").read_text()
