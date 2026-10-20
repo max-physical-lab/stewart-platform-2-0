@@ -20,9 +20,9 @@ POSES = ([0, 0, 0, 0, 0, 0], [0, 0, 30, 0, 0, 0], [10, -20, 40, 8, -5, 15], [-20
 @pytest.fixture(scope="module")
 def built():
     _built("model.glb")
-    scene = load_scene()
+    scene = load_scene(meshes="render")  # the masses' meshes; no collision meshes (not this test's)
     P = Platform(scene.rig)
-    return P, Dynamics(P, mech_model(load_scene(meshes="render").meshes, scene.catalog, scene.rig))
+    return P, Dynamics(P, mech_model(scene.meshes, scene.catalog, scene.rig))
 
 
 @pytest.mark.parametrize("pose", POSES)

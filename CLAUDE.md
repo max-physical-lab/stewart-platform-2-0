@@ -126,6 +126,7 @@ CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（假設 ±25
 | [`docs/balance-limits.md`](docs/balance-limits.md) | Balance 極限：指標（`host/limits.py`）、基準、試過沒進的 |
 | [`docs/catching.md`](docs/catching.md) | Catch 模式 |
 | [`docs/return.md`](docs/return.md) | Return 模式：撞擊律、打擊面、規劃器 |
+| [`docs/impulse-singularity.md`](docs/impulse-singularity.md) | 錘擊響應、驅動器模態、失效門檻、Type-2 奇異地圖與建議的條件邊際 |
 | [`docs/workflow.md`](docs/workflow.md) | 指令全說明、合併閘、預覽、CAD 更新 |
 | [`docs/compute.md`](docs/compute.md) | lane、雲端、cloud-batch、rtf.sh、felix 歷史 |
 | [`docs/pitfalls.md`](docs/pitfalls.md) | 坑的原因與數字（依主題分組） |
