@@ -1,12 +1,14 @@
 // The control page's top bar (look/topbar.css): one system component, its
 // sections in a row — the name; SIM, Pause (pause.js) and the time scale (timescale.js: log, up
-// to the host's kMax, hatched past what this computer runs, sim.rtMax); MODE, the host's (Auto | Manual); VIEW: Ghost, Show ▾ (what is
+// to the host's kMax, hatched past what this computer runs, sim.rtMax); MODE, the host's (Auto | Manual); TOOL, what a
+// press on the 3D view does — ✥ Move pose | ✋ Disturb (pointer.js; M / D), always in sight; VIEW: Ghost, Show ▾ (what is
 // drawn: inspect.js's controls in a popover), Dark; WINDOW, how far back
 // every chart looks (chart/timeaxis.js); Reset layout; help. The theme is
 // pinned on <html data-theme> only while it differs from the system's, and
 // remembered in this browser (a convenience: it works without).
 import { sliderOf, spanOf, spanText } from './chart/timeaxis.js';
 import { LO, ceiling, cut, rateText, settle } from './timescale.js';
+import { icon } from './disturb/gicons.js';
 import { el } from './ui.js';
 
 const KEY = 'stewart-control-theme';
@@ -61,6 +63,10 @@ export function makeBar({ modes, onMode, onGhost, onRate, feed, onReset, show, p
   }
   const mark = (id) => { for (const [k, p] of pills) p.classList.toggle('on', k === id); };
 
+  // ---- TOOL ---- (the router, pointer.js, is made after the bar: tools(router) binds it)
+  const tool = sec(el('b', {}, 'TOOL'));
+  tool.classList.add('tool');
+
   // ---- VIEW ----
   let ghostOn = true;
   const ghost = opt('Ghost', 'show the target pose', () => { ghostOn = !ghostOn; ghost.classList.toggle('on', ghostOn); onGhost(ghostOn); });
@@ -109,12 +115,25 @@ export function makeBar({ modes, onMode, onGhost, onRate, feed, onReset, show, p
   win.title = 'how far back every chart looks (1–60 s)';
 
   const root = el('nav', { class: 'topbar sys' },
-    sec(el('h1', {}, 'Stewart 2.0')), sim, mode, sec(el('b', {}, 'VIEW'), ghost, showBtn, theme), win,
+    sec(el('h1', {}, 'Stewart 2.0')), sim, mode, tool, sec(el('b', {}, 'VIEW'), ghost, showBtn, theme), win,
     sec(Object.assign(opt('Reset layout', 'put every panel back where it started', onReset), { className: 'opt reset' }), help));
   document.body.append(root, pop, helpPop);
 
   return {
     root,
+    // ✥ Move pose | ✋ Disturb, lit for the router's tool; Move is dim where the plate cannot be dragged
+    tools(router) {
+      const b = {};
+      for (const [t, name, title] of [['move', 'move', 'Move pose: drag the plate (M)'], ['disturb', 'hand', 'Disturb: push the plate, ball, table (D)']]) {
+        b[t] = opt('', title, () => router.use(t));
+        b[t].innerHTML = icon(name, 17);
+        tool.append(b[t]);
+      }
+      router.onTool((t, can) => {
+        for (const k in b) b[k].classList.toggle('on', k === t);
+        b.move.classList.toggle('na', !can);
+      });
+    },
     show: mark, // a mode chosen elsewhere (another page, the host)
     lock: (on) => { for (const p of pills.values()) p.disabled = on; }, // no mode while the machine is not on
     ghost: () => ghostOn,

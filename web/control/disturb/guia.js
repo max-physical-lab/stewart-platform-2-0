@@ -1,16 +1,18 @@
 // The Disturb card as an icon dock: a column of large pictograms, each with its little looping motion (CSS, gestui.css);
 // pointing at one lights the matching surface in the 3D view; the live number is a badge on the icon being used (a
-// frequency while the hand wiggles, with the loop icon cueing L). Below: copy the last load as a command, end every load,
-// hands on/off (off: the plate is for picking parts), and "more" — the recipes, the responses and the charts.
+// frequency while the hand wiggles, with the loop icon cueing L). The gestures are the Disturb tool's (the top bar's
+// switch, pointer.js) and dim while Move is picked. Below: copy the last load as a command, end every load, and "more" —
+// the recipes, the responses and the charts.
 import { GESTURES, SURFACE, activeOf, icon } from './gicons.js';
 
 const fmt = (s) => (s.f1 ? `${s.f.toFixed(1)}→${s.f1.toFixed(1)}Hz` : s.f ? `${s.f.toFixed(1)}Hz` : s.phase === 'charge' ? `${Math.round(100 * s.frac)}%` : s.level === undefined ? '' : `${+s.level.toPrecision(2)}`);
 
-// ctx: {win, hover(surface | null), copy(), stop(), hands(), weight(el)}; state(s): gesture.js's `ui`; hands(on): the card's toggle
+// ctx: {win, router (pointer.js), hover(surface | null), copy(), stop(), weight(el)}; state(s): gesture.js's `ui`
 export function mountDock(ctx) {
   const root = document.createElement('div');
   root.className = 'gui gui-a-dock';
   const cells = {};
+  ctx.router.onTool((t) => root.classList.toggle('inert', t === 'move')); // the gestures are Disturb's: dim in Move
   for (const g of GESTURES) {
     const c = document.createElement('div');
     c.className = 'g-ic';
@@ -32,8 +34,6 @@ export function mountDock(ctx) {
   };
   tool('copy', ctx.copy);
   tool('stop', ctx.stop);
-  const hands = tool('hand', () => ctx.hands());
-  hands.classList.add('toggled');
   tool('more', (b) => { b.classList.toggle('toggled', ctx.win.root.classList.toggle('open')); });
   root.append(tools);
   ctx.weight(cells.weight);
@@ -48,6 +48,5 @@ export function mountDock(ctx) {
         cells[g].querySelector('.g-badge').textContent = g === on && s ? fmt(s) : '';
       }
     },
-    hands: (on) => hands.classList.toggle('toggled', on),
   };
 }

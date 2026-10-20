@@ -4,24 +4,23 @@
 // (streamed to the host, which ends it if the page goes quiet). Also: Shift on release, Space or a second finger
 // leaves the level held until its ✕ (pins.js); a drag that wiggles shows its frequency, and L while dragging loops
 // it as a periodic load — hold L and speed up for a sweep. All commands (host/primitive.py); the page runs no
-// control. Escape cancels. Nothing here when the machine is being moved by hand (Stream, Move: drag.js owns the plate)
-// or is not the simulated one.
+// control. Escape cancels. It is the Disturb tool's owner (pointer.js): the press arrives here only with that tool, and
+// the plate drag (drag.js) never gets it; nothing here when the machine is not the simulated one.
 import { BEAT_MS, MOVE_PX, SEND_MS, charge, endMsg, impulseOf, ring, streamMsg } from './gmodel.js';
 import { analyse, WINDOW_MS } from './gloop.js';
 import { TARGETS, holdMsg, levelOf, loopMsg, startMsg, tapMsg, twistOf } from './gtarget.js';
 
 const TAU = 2 * Math.PI;
-const HOVER_MS = 50; // the hover's pick at most this often
 
-// v: viewer; loads: draw.js; hud: ghud.js; picker: gpick.js; controls: the orbit's;
+// v: viewer; loads: draw.js; hud: ghud.js; picker: gpick.js; router: pointer.js;
 // ctx: {send(msg), enabled() -> bool, caps() -> {stream, hit} (by target cap key) | null,
 // ui(state | null): what the dock shows (guia.js): {phase: hover | charge | drag | loop, key, frac, level?, f?}}
-export function attachGesture(v, loads, hud, picker, controls, ctx) {
-  const canvas = v.renderer.domElement, ui = (s) => ctx.ui?.(s);
-  let press = null, lit = null, frame = 0, timer = 0, beat = 0, queued = null, lastSent = 0, lastHover = 0;
+export function attachGesture(v, loads, hud, picker, router, ctx) {
+  const ui = (s) => ctx.ui?.(s);
+  let press = null, lit = null, frame = 0, timer = 0, beat = 0, queued = null, lastSent = 0;
 
   function unhover() {
-    if (lit) { lit = null; hud.hover(null); canvas.classList.remove('hands'); }
+    if (lit) { lit = null; hud.hover(null); }
     if (!press) ui(null);
   }
   function flush() { // the newest vector, if one waits
@@ -57,7 +56,6 @@ export function attachGesture(v, loads, hud, picker, controls, ctx) {
     hud.twist(0, null);
     hud.ripple(false);
     ui(null);
-    if (controls) controls.enabled = true;
   }
   function endPress(send) {
     const p = press;
@@ -135,62 +133,52 @@ export function attachGesture(v, loads, hud, picker, controls, ctx) {
     ui({ phase: 'drag', key: p.key, frac, level: L?.level, f: wave?.f });
   }
 
-  // capture: before the orbit controls, the part picker and the plate drag see the press
-  canvas.parentElement.addEventListener('pointerdown', (e) => {
-    if (press && e.isPrimary) endPress(false); // a release that never came
-    if (e.target !== canvas || !e.isPrimary || e.button !== 0 || !ctx.enabled() || !ctx.caps()) return;
+  function claim(e) {
+    if (!ctx.enabled() || !ctx.caps()) return null;
     const hit = picker.pick(e);
-    if (!hit) return;
-    e.stopPropagation();
-    e.preventDefault();
+    if (!hit) return null;
     const T = TARGETS[hit.key], theta = hit.xy ? Math.atan2(hit.xy[1], hit.xy[0]) : 0;
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, t0: performance.now(), pushing: false, streaming: false, at: e,
       key: hit.key, T, hit, samples: [], last: null, loop: null, sweep: 0, theta, theta0: theta };
-    if (controls) controls.enabled = false;
     hud.hover(hit.key);
     lit = hit.key;
     frame = requestAnimationFrame(charging);
-  }, true);
+    return { move, up, cancel: () => endPress(false), second: () => { if (!(press?.pushing && hold())) endPress(false); return true; } };
+  }
 
-  window.addEventListener('pointermove', (e) => {
+  function move(e) {
     const c = ctx.caps();
-    if (!press) {
-      if (e.target !== canvas || !ctx.enabled() || !c) { unhover(); return; }
-      const now = performance.now();
-      if (now - lastHover < HOVER_MS) return;
-      lastHover = now;
-      const over = picker.pick(e);
-      if (!over) { unhover(); return; }
-      if (lit !== over.key) { lit = over.key; hud.hover(over.key); canvas.classList.add('hands'); }
-      return;
-    }
-    if (e.pointerId !== press.id || !c) return;
+    if (!press || e.pointerId !== press.id || !c) return;
     press.at = e;
     drag(press, e, c);
-  });
+  }
 
-  window.addEventListener('pointerup', (e) => { // the window's: a release off the canvas (a sheet over it) still lands
+  function hover(e) { // the cursor and the lit surface while the hand is over a target
+    const c = ctx.caps();
+    if (!ctx.enabled() || !c) return null;
+    const over = picker.pick(e);
+    if (!over) { unhover(); return null; }
+    if (lit !== over.key) { lit = over.key; hud.hover(over.key); }
+    return 'hands';
+  }
+
+  function up(e) {
     if (!press || e.pointerId !== press.id) return;
     if (press.loop) { commitLoop(); return; }
     if (press.pushing && e.shiftKey && hold()) return;
-    const ms = performance.now() - press.t0, c = ctx.caps(), at = e, p = endPress(true);
+    const ms = performance.now() - press.t0, c = ctx.caps(), p = endPress(true);
     if (!p.pushing && c) {
-      const dir = p.key === 'plate' || p.key === 'rim' ? (() => { const n = loads.plateNormal().negate(); return [n.x, n.y, n.z]; })() : picker.dir(at);
+      const dir = p.key === 'plate' || p.key === 'rim' ? (() => { const n = loads.plateNormal().negate(); return [n.x, n.y, n.z]; })() : picker.dir(e);
       ctx.send(tapMsg(p.T, p.hit.xy, impulseOf(ms, c.hit[p.T.cap]), dir));
     }
-  });
-  canvas.addEventListener('pointercancel', () => endPress(false));
-  canvas.addEventListener('pointerleave', () => { if (!press) unhover(); });
+  }
   window.addEventListener('keydown', (e) => {
     if (!press) return;
-    if (e.key === 'Escape') endPress(false);
-    else if (e.key === ' ' && press.pushing && hold()) e.preventDefault();
+    if (e.key === ' ' && press.pushing && hold()) e.preventDefault();
     else if ((e.key === 'l' || e.key === 'L') && press.pushing && !press.loop && !e.repeat) loop();
   });
   window.addEventListener('keyup', (e) => { if ((e.key === 'l' || e.key === 'L') && press?.loop) commitLoop(); });
-  window.addEventListener('pointerdown', (e) => { // a second finger while dragging: the level stays; before: cancelled
-    if (press && !e.isPrimary) { if (!(press.pushing && hold())) endPress(false); e.stopPropagation(); }
-  }, true);
 
+  router.add({ name: 'hands', tool: 'disturb', prio: 1, claim, hover, leave: unhover });
   return { cancel: () => endPress(false), unhover };
 }

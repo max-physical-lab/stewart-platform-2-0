@@ -328,3 +328,5 @@
 | 370 | ![](370-dock-ball-wind.jpg) | 拖曳球：風圖示亮起、徽章「0.037」（N），黃色箭頭；球的串流上限改為驗證過的風 0.05 N（原 0.5 N 會把球吹飛，球 46 g ≈ 10 m/s²）。 |
 | 371 | ![](371-dock-weight-drag.jpg) | 從 dock 拖砝碼圖示到板上，游標旁「⚖ 0.23 kg」，滾輪調質量，放開即立在該點。 |
 | 372 | ![](372-dock-more-open.jpg) | 「更多」展開：圖示排成多列，下面是手開關、全停、「≈ Weight 0.23 kg @ (15, −113)」配方名稱與複製指令（Advanced、回應列表、圖表也在這裡）。 |
+| 373 | ![](373-move-tool-drag-moves-pose.jpg) | 上方列新增 TOOL 開關（✥ Move pose 亮著）。Move 工具下拖板：Target 卡 x/y 變、半透明 ghost 跟著、「to target 32 mm」，實機板不動，也沒有任何力送出。 |
+| 374 | ![](374-disturb-tool-drag-pushes-pose-stays.jpg) | 切到 ✋ Disturb 後拖同一塊板：只送出「≈ Push 21.5 N」，Target 仍是 x 61.2 y −17.8 不變（同位置再拖一次：Push 31.8 N，Target 還是不變）；板面橘色是 Disturb 的懸停高亮。 |

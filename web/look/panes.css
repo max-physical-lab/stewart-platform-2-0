@@ -129,7 +129,8 @@ canvas.aiming { cursor: crosshair; touch-action: none; }
   background: var(--panel); color: var(--panel-ink); font: var(--text-data) var(--font-mono); box-shadow: var(--float-shadow);
   display: flex; gap: 6px; align-items: center; white-space: nowrap; }
 .gest-tip .ic { font-size: 1.2em; line-height: 1; }
-canvas.hands { cursor: grab; }
+canvas[data-cur=move] { cursor: move; }
+canvas[data-cur=hands] { cursor: grab; }
 .gest-pins { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .gest-pin { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; cursor: pointer; padding: 2px 9px;
   border-radius: var(--radius-pill); border: 1px solid var(--red); background: var(--panel); color: var(--panel-ink);
