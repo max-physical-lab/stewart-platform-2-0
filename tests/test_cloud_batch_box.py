@@ -15,13 +15,12 @@ def test_ids_are_the_highest_ever_used_plus_one_not_a_row_count(tmp_path):
     b = Batch(tmp_path)
     for cmd in "abc":
         b.add(cmd, 1, 1, cmd)
-    rows = [ln for ln in b.queue.read_text().splitlines() if not ln.startswith("j2\t")]
-    b.queue.write_text("\n".join(rows) + "\n")  # j2 left the queue: 2 rows remain, j1 and j3
+    assert b.sh("cancel", "j2").returncode == 0  # j2 left the queue: 2 jobs remain, j1 and j3
     assert b.add("d", 1, 1, "d").startswith("queued j4 ")  # row count + 1 = 3 would collide with j3
-    (tmp_path / "q.done.tsv").write_text("j9\tx\tsha\t1\t1\t-\tc\t/d\t0\t1\tdone\n")  # a finished job has the highest id
+    (tmp_path / "q.done.tsv").write_text("j9\tx\tsha\t1\t1\t-\tc\t/d\t0\t1\tdone\n")  # an old tool's file: a finished job has the highest id
     assert b.add("e", 1, 1, "e").startswith("queued j10 ")
     b.queue.write_text("#j50 a comment\n")
-    assert b.add("f", 1, 1, "f").startswith("queued j10 ")  # comments are not ids (done still holds j9)
+    assert b.add("f", 1, 1, "f").startswith("queued j11 ")  # comments are not ids; nothing ever reuses one
 
 
 def test_the_batch_holds_the_box_with_a_lease_and_ends_with_its_own_finish(tmp_path):
@@ -163,7 +162,7 @@ def test_slot_cap_holds_under_live_adds(tmp_path):
         b.add(owner, n, 5, owner)
     r.drain(finishing=True)
     assert len(b.starts()) == 5 and max(int(s[3].split("=")[1]) for s in b.starts()) <= 10
-    assert not [ln for ln in b.queue.read_text().splitlines() if ln.strip()]
+    assert len(b.done()) == 5 and "queue empty" in b.sh("list").stdout
 
 
 def test_status_running_list_and_the_underuse_nudge(tmp_path):

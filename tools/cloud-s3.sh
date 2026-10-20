@@ -76,6 +76,14 @@ s3_manifest_json() {
   printf '\n}}\n'
 }
 
+# s3_manifest_lines <ah>: manifests/<ah>.json as the "<sha256>  <path>" lines cloud_manifest writes (to stdout); 1 when S3 has no
+# such set (a manifest is written after every object it names, so one that exists is complete)
+s3_manifest_lines() {
+  local json
+  json=$(s3_aws s3 cp --only-show-errors "$S3/manifests/$1.json" -) || return 1
+  printf '%s\n' "$json" | sed -n 's/^"\(.*\)":{"sha":"\([0-9a-f]*\)","size":[0-9]*},\{0,1\}$/\2  \1/p'
+}
+
 # s3_head <sha>: prints the sha when objects/<sha> is in S3 (the parallel worker of s3_objects)
 s3_head() { ! s3_aws s3api head-object --bucket "$CLOUD_BUCKET" --key "objects/$1" >/dev/null 2>&1 || echo "$1"; }
 

@@ -13,16 +13,6 @@ bsleep() {  # one pause between scheduler ticks. SP2_BATCH_TICKS=<dir> (tests): 
   until [ -e "$SP2_BATCH_TICKS/go.$tick_n" ]; do sleep 0.01; done
 }
 
-q_lock() {  # mkdir is atomic everywhere; a lock older than 60 s is a dead holder's
-  local i=0
-  until mkdir "$Q.lock" 2>/dev/null; do
-    [ "$(mtime_age "$Q.lock")" -lt 60 ] || { rmdir "$Q.lock" 2>/dev/null || :; continue; }
-    i=$((i + 1)); [ $i -lt 200 ] || { echo "cloud-batch: queue lock stuck ($Q.lock)" >&2; exit 1; }
-    sleep 0.05
-  done
-}
-q_unlock() { rmdir "$Q.lock" 2>/dev/null || :; }
-
 kill_tree() {  # kill_tree <pid>: the process and everything below it (ssh, tar, the job's shells)
   local p=${1:-} c
   [ -n "$p" ] || return 0
@@ -43,18 +33,18 @@ job_index() {  # job_index <id>: array index of a known job, else nothing
   return 0
 }
 
-refresh_jobs() {  # re-read the queue (under the add lock): unseen ids are appended to the J_* arrays;
-  # $order = indices of the not-yet-started jobs, longest est first. Column 8 (checkout) is absent in old lines.
-  local list id owner ref n est paths cmd dir i
+refresh_jobs() {  # re-read the queue (under the lock): unseen ids are appended to the J_* arrays;
+  # $order = indices of the not-yet-started jobs, highest priority then longest est first.
+  local list id owner ref n est paths cmd dir prio mem ah added i
   q_lock; list=$(jobs_lpt); q_unlock
   order=
   [ -n "$list" ] || return 0
-  while IFS="$TAB" read -r id owner ref n est paths cmd dir; do
+  while IFS="$TAB" read -r id owner ref n est paths cmd dir prio mem ah added; do
     i=$(job_index "$id")
     if [ -z "$i" ]; then
       i=$N; N=$((N + 1)); [ "$paths" != - ] || paths=
       J_id[i]=$id J_owner[i]=$owner J_ref[i]=$ref J_n[i]=$n J_est[i]=$est J_paths[i]=$paths J_cmd[i]=$cmd
-      J_dir[i]=${dir:-$top}; J_st[i]=0; J_try[i]=0; J_blk[i]=0
+      J_dir[i]=${dir:-$top}; J_st[i]=0; J_try[i]=0; J_blk[i]=0; J_prio[i]=$prio J_mem[i]=$mem J_ah[i]=$ah J_add[i]=$added
     fi
     if [ "${J_st[i]}" = 0 ]; then order="$order $i"; fi
   done <<< "$list"
@@ -64,12 +54,15 @@ start_job() {  # start_job <index>: cloud-run with the job's checkout as cwd, so
   local i=$1 id p; id=${J_id[i]}
   local -a paths=()
   IFS=, read -ra paths <<< "${J_paths[i]}" || :
-  ( cd "${J_dir[i]}" && exec bash "$RUN" -w "${J_n[i]}" "${J_ref[i]}" "${J_cmd[i]}" ${paths[@]+"${paths[@]}"} ) > "$bdir/$id.log" 2>&1 &
+  local -a ex=()
+  [ "${J_ah[i]}" = - ] || ex=(--assets "${J_ah[i]}")  # the set the job was queued with, not whatever the tree holds now
+  ( cd "${J_dir[i]}" && exec bash "$RUN" -w "${J_n[i]}" ${ex[@]+"${ex[@]}"} "${J_ref[i]}" "${J_cmd[i]}" ${paths[@]+"${paths[@]}"} ) > "$bdir/$id.log" 2>&1 &
   p=$!
   echo "$p" > "$bdir/$id.pid"; bnow > "$bdir/$id.t0"
   J_st[i]=1; running="$running $i"; busy=$((busy + J_n[i]))
   J_osz[i]=-1 J_oat[i]=$(bnow)  # (stall watch: the log's size and when it last changed)
   echo "$id ${J_n[i]} ${J_cmd[i]} busy=$busy" >> "$bdir/starts"  # in start order, written by the scheduler itself
+  q_lock; j_emit start "$id"; q_unlock
   echo "cloud-batch: start $id (${J_owner[i]}, n=${J_n[i]}, est ${J_est[i]} min, ${J_dir[i]}) busy=$busy/$SLOTS"
 }
 
@@ -81,14 +74,7 @@ record_end() {  # record_end <index> <exit> <status>: done/failed/stalled leave 
   J_st[i]=2; busy=$((busy - J_n[i]))
   running=$(printf '%s\n' $running | grep -vx "$i" | tr '\n' ' ' || :)
   [ "$st" != killed ] || return 0
-  q_lock
-  line=$(grep -m1 "^$id$TAB" "$Q" || :)
-  if [ -n "$line" ]; then
-    # an old 7-column line gets an empty checkout column: the done file has fixed columns (exit is the 9th)
-    printf '%s\n' "$line" | awk -F'\t' -v OFS='\t' -v rc="$rc" -v w="$wall" -v st="$st" 'NF < 8 { $8 = "" } { print $0, rc, w, st }' >> "$D"
-    awk -F'\t' -v id="$id" '$1 != id' "$Q" > "$Q.tmp.$$" && mv "$Q.tmp.$$" "$Q"
-  fi
-  q_unlock
+  q_lock; j_emit done "$id" "$rc" "$wall" "$st"; q_unlock  # (no done event for a killed job: it stays queued)
   echo "cloud-batch: end $id $st exit=$rc wall=${wall}s"
 }
 

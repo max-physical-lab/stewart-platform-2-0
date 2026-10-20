@@ -31,6 +31,7 @@
 #         -w N           processes the job takes in the lane (default: half the box's vCPUs, so two jobs fit)
 #         --max-min N    cold box self-destruct after N minutes (default 120)
 #         --allow-tests  let a test command through (see below)
+#         --assets AH    the build products are the S3 set AH (a queued job's spec, tools/cloud-batch.sh): this tree's files are not read
 #         --dry-run      validate the exact launch spec (`aws ec2 run-instances --dry-run`) and stop
 #
 # Not for: `npm test` / `test:changed` / pytest (refused unless --allow-tests:
@@ -62,6 +63,7 @@ main() {
     --max-min) max=${2:?}; shift 2 ;;
     --allow-tests) tests=1; shift ;;
     --dry-run) dry=1; shift ;;
+    --assets) export SP2_SHIP_AH=${2:?}; shift 2 ;;
     -*) echo "$tool: unknown flag $1" >&2; exit 2 ;;
     *) break ;;
   esac; done
@@ -82,7 +84,7 @@ main() {
     @work)  # HEAD + the working tree, as a commit of a temporary index
       cloud_work_ref ;;
     *) ref=$(git rev-parse --verify "$1^{commit}"); short=$(git rev-parse --short "$ref")
-      if [ "$ref" != "$(git rev-parse HEAD)" ] || ! git diff --quiet HEAD 2>/dev/null; then
+      if [ -z "${SP2_SHIP_AH:-}" ] && { [ "$ref" != "$(git rev-parse HEAD)" ] || ! git diff --quiet HEAD 2>/dev/null; }; then
         echo "$tool: the assets (web/assets, cad/out) are this working tree's, built from other sources than $short's" >&2
       fi ;;
   esac

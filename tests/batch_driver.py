@@ -21,7 +21,9 @@ BATCH = ROOT / "tools" / "cloud-batch.sh"
 T0 = 1_000_000
 
 STUB_RUN = r"""#!/bin/bash
-n=$2; cmd=$4; name=${cmd#*:}
+shift; n=$1; shift                      # -w n [--assets AH] ref cmd paths…
+if [ "$1" = --assets ]; then echo "A $2" >> "$STUB_EVENTS"; shift 2; fi
+cmd=$2; name=${cmd#*:}
 case $cmd in
   down:*) touch "$STUB_STATE/down" ;;
   downstay:*) touch "$STUB_STATE/down" "$STUB_STATE/stay" ;;
@@ -59,19 +61,20 @@ class Batch:
         self.state = tmp / "box"
         self.state.mkdir()
         self.events = tmp / "events"
-        self.queue = tmp / "q.tsv"
+        self.queue = tmp / "q.tsv"  # (the old tools' file: the journal q.journal replaces it)
+        self.journal = tmp / "q.journal"
         self.env = {
             **os.environ, "SP2_BATCH_QUEUE": str(self.queue), "SP2_BATCH_RUN": str(tmp / "run.sh"), "SP2_BATCH_UP": str(tmp / "up.sh"),
             "SP2_BATCH_SAR": 'echo "sar stub" > "$1"', "SP2_CLOUD_STATE": str(tmp / "state"), "STUB_EVENTS": str(self.events),
-            "STUB_STATE": str(self.state), "SP2_BATCH_OUT": str(tmp / "out"),
+            "STUB_STATE": str(self.state), "SP2_BATCH_OUT": str(tmp / "out"), "SP2_BATCH_SNAPSHOT": "0",
         }
 
     def sh(self, *args, **kw):
         env = {**self.env, **kw.pop("env", {})}
         return subprocess.run(["bash", str(BATCH), *args], env=env, capture_output=True, text=True, cwd=ROOT, timeout=120, **kw)
 
-    def add(self, owner, n, est, cmd, paths="out"):
-        r = self.sh("add", owner, "HEAD", str(n), str(est), paths, cmd)
+    def add(self, owner, n, est, cmd, paths="out", *opts, ref="HEAD"):
+        r = self.sh("add", *opts, owner, ref, str(n), str(est), paths, cmd)
         assert r.returncode == 0, r.stderr
         return r.stdout
 
@@ -100,9 +103,15 @@ class Batch:
         f = self.run_dir() / "starts"
         return [ln.split() for ln in f.read_text().splitlines()] if f.exists() else []
 
+    def events_of(self, op):  # the journal's events of one kind, as field lists (ts, op, …)
+        if not self.journal.exists():
+            return []
+        return [ln.split("\t") for ln in self.journal.read_text().splitlines() if ln.split("\t")[1:2] == [op]]
+
     def done(self):
-        f = self.tmp / "q.done.tsv"
-        return [ln.split("\t") for ln in f.read_text().splitlines()] if f.exists() else []
+        """The finished jobs as the old done file had them: id owner sha n est paths cmd dir exit wall status."""
+        adds = {e[2]: e[2:] for e in self.events_of("add")}
+        return [[*adds[e[2]][:8], *e[3:6]] for e in self.events_of("done")]
 
     def exit_codes(self):
         return {d[0]: d[8] for d in self.done()}

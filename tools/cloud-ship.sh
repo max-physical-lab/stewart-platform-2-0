@@ -17,18 +17,26 @@ scp_() { scp -q -i "$CLOUD_KEY_FILE" -o StrictHostKeyChecking=no -o UserKnownHos
 # The hash is the build products' content (0.6 s for 150 MB): a mtime key re-shipped all of it
 # (~5 min) for every worktree that copied the assets in with `cp -R`.
 cloud_ship() {
-  local ref=$1 id=$2 ah=none st=0 names base= prep_ref prep_patch= gh_url=
+  local ref=$1 id=$2 ah=none st=0 names base= prep_ref prep_patch= gh_url= snap=
   tmpref=refs/sp2-cloud/$$
   git update-ref "$tmpref" "$ref" || return 1
   _ship_base "$ref"  # sets $base ($ref, or its parent, as GitHub has it), $gh_url and $tmp/patch (the rest as a diff)
-  # $tmp/manifest: "<sha256>  <path>" a file; $ah is the hash of it (cloud-s3.sh), or none: a fresh worktree has no build products
-  cloud_manifest "$top" "$tmp/manifest" || return 1
+  # $tmp/manifest: "<sha256>  <path>" a file; $ah is the hash of it (cloud-s3.sh), or none: a fresh worktree has no build products.
+  # SP2_SHIP_AH (cloud-run --assets, a queued job's spec): the set the job was queued with, already in S3: this working tree's files
+  # are not read, nothing is uploaded, whatever they say now.
+  if [ -n "${SP2_SHIP_AH:-}" ]; then
+    ah=$SP2_SHIP_AH names= snap=1
+    if [ "$ah" = none ]; then : > "$tmp/manifest"
+    else s3_manifest_lines "$ah" > "$tmp/manifest" && [ -s "$tmp/manifest" ] || { echo "$tool: the build products $ah are not in S3 (manifests/$ah.json)" >&2; return 1; }; fi
+  else
+    cloud_manifest "$top" "$tmp/manifest" || return 1
+  fi
   # One upload per hash per caller machine: N jobs forwarded at once with new build products would each
   # send their own copy. The lock covers the HAVE/NEED check and the upload, so a waiter re-checks and
   # finds HAVE-ASSETS. Per hash (other hashes go in parallel); no timeout (a parallel upload is the failure).
-  [ "$ah" = none ] || ship_lock "$ah"
+  [ "$ah" = none ] || [ -n "${snap:-}" ] || ship_lock "$ah"
   _cloud_ship_stage "$ref" "$id" "$ah" "$names" || st=$?
-  [ "$ah" = none ] || ship_unlock
+  [ "$ah" = none ] || [ -n "${snap:-}" ] || ship_unlock
   [ $st = 0 ] || return $st
   jobid=$id
   ssh_ "$box" "sh -s -- prep $id $prep_ref $ah $prep_patch" < "$here/cloud-job.sh"
@@ -120,7 +128,8 @@ _cloud_ship_stage() {
   fi
   case $reply in
     *NEED-ASSETS*)
-      echo "$tool: build products $ah: $(cd "$top" && du -shc $names | tail -1 | cut -f1)" >&2
+      if [ -n "$names" ]; then echo "$tool: build products $ah: $(cd "$top" && du -shc $names | tail -1 | cut -f1)" >&2
+      else echo "$tool: build products $ah: the set the job was queued with" >&2; fi
       if [ "${SP2_SHIP_LEGACY:-0}" = 1 ]; then _cloud_ship_assets "$ah" "$id" || return 1
       elif ! _cloud_ship_assets_s3 "$ah" "$id"; then  # no fallback to the tar over ssh: that is the 150 kB/s path this replaced
         echo "$tool: the build products did not reach the box through S3 (SP2_SHIP_LEGACY=1 sends them over ssh)" >&2; return 1
@@ -133,13 +142,15 @@ _cloud_ship_stage() {
 # a box from before the S3 store) gets the profile attached and one more try.
 _cloud_ship_assets_s3() {
   local ah=$1 id=$2 try st=1 mp
-  s3_objects "$ah" "$top" "$tmp/manifest" || return 1
-  s3_manifest_put "$ah" "$top" "$tmp/manifest" 9>&- & mp=$!  # (the box does not need it: it gets the manifest from here)
+  if [ -z "${SP2_SHIP_AH:-}" ]; then  # (a queued set is in S3 whole already)
+    s3_objects "$ah" "$top" "$tmp/manifest" || return 1
+    s3_manifest_put "$ah" "$top" "$tmp/manifest" 9>&- & mp=$!  # (the box does not need it: it gets the manifest from here)
+  else mp=; fi
   for try in 1 2; do
     if ssh_ "$box" 9>&- "SP2_BUCKET=$CLOUD_BUCKET AWS_DEFAULT_REGION=$CLOUD_REGION sh store.sh s3get $id $ah" < "$tmp/manifest"; then st=0; break; fi
     [ $try = 2 ] || cloud_attach_profile "${box#*@}" || break
   done
-  wait $mp || echo "$tool: could not write manifests/$ah.json (the next ship of this set writes it)" >&2
+  [ -z "$mp" ] || wait $mp || echo "$tool: could not write manifests/$ah.json (the next ship of this set writes it)" >&2
   return $st
 }
 

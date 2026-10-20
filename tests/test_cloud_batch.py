@@ -14,8 +14,8 @@ def test_add_resolves_ref_and_list_reports(tmp_path):
     b.add("a", 4, 10, "a")
     b.add("b", 8, 30, "b")
     sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
-    rows = [ln.split("\t") for ln in b.queue.read_text().splitlines()]
-    assert [r[0] for r in rows] == ["j1", "j2"] and rows[0][2] == sha
+    rows = b.events_of("add")  # ts add id owner sha n est paths cmd dir prio mem assets
+    assert [r[2] for r in rows] == ["j1", "j2"] and rows[0][4] == sha and rows[0][10] == "1" and rows[0][12] == "-"
     out = b.sh("list").stdout
     assert out.index("j2") < out.index("j1")  # longest first
     assert "total 280 vCPU·min" in out and "10 slots" in out
@@ -51,7 +51,7 @@ def test_lpt_order_slot_cap_down_once_and_summary(tmp_path):
         assert re.search(rf"\| {jid} \|", text)
     assert "vCPU·h bought" in text and "used (sum" in text and "spend ~$" in text
     assert b.exit_codes() == {"j1": "0", "j2": "0", "j3": "0", "j4": "7"}
-    assert not [ln for ln in b.queue.read_text().splitlines() if ln.strip()]
+    assert len(b.done()) == 4 and "queue empty" in b.sh("list").stdout
     assert (b.summary().parent / b.summary().stem / "sar.txt").read_text().strip() == "sar stub"
 
 
@@ -87,7 +87,7 @@ def test_interrupt_kills_children_summarises_and_downs(tmp_path):
     assert r.p.returncode == 130 and "summary" in out
     assert b.ups() == ["up", "up --down"]
     assert "killed" in b.summary().read_text()
-    assert "j1" in b.queue.read_text()  # an interrupted job stays queued
+    assert "j1" in b.sh("list").stdout and not b.done()  # an interrupted job stays queued
 
 
 def test_a_job_added_mid_run_is_scheduled_without_follow(tmp_path):
@@ -145,8 +145,8 @@ def test_dir_is_the_jobs_cwd_and_the_ref_resolves_there(tmp_path):
     r = b.sh("add", "--dir", str(repo / "."), "a", "HEAD", "2", "5", "out", "a")
     assert r.returncode == 0, r.stderr
     b.add("b", 2, 4, "b")  # default: the checkout add runs in
-    rows = [ln.split("\t") for ln in b.queue.read_text().splitlines()]
-    assert rows[0][2] == sha and rows[0][7] == str(repo) and rows[1][7] == str(ROOT.resolve())
+    rows = b.events_of("add")
+    assert rows[0][4] == sha and rows[0][9] == str(repo) and rows[1][9] == str(ROOT.resolve())
     assert b.sh("add", "--dir", str(tmp_path), "a", "HEAD", "1", "1", "out", "x").returncode == 2  # not a checkout
     run = Run(b)
     run.step()
@@ -164,7 +164,7 @@ def test_old_seven_column_lines_still_parse(tmp_path):
     run.drain(finishing=True)
     assert {e[1]: e[2] for e in b.ev("C")} == {"a": str(ROOT.resolve()), "b": str(ROOT.resolve())}  # no column 8: the runner's checkout
     done = b.done()
-    assert [d[8] for d in done] == ["0", "0"] and all(len(d) == 11 and d[7] == "" for d in done)
+    assert [d[8] for d in done] == ["0", "0"] and all(len(d) == 11 and d[7] == str(ROOT.resolve()) for d in done)
 
 
 def test_the_real_clock_and_timer_path_still_drains_a_queue(tmp_path):
