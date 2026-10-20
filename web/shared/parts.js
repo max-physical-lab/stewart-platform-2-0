@@ -1,11 +1,14 @@
 // Part organization: catalog.json names become a THREE.Group tree
 // (frame/…, legs/leg_i/…, platform/…), every mesh gets its own
-// MeshStandardMaterial (CAD color + finish), and parts are addressed by name
+// MeshStandardMaterial (CAD color + finish, refined by the part's material
+// category: materials.js), and parts are addressed by name
 // patterns: "legs/leg_0/rod", "legs/*/fork/**", "**/screw_?" ("a/**/b" also
 // matches "a/b"). Finishes carry an optional opacity ("clear" = see-through
 // CAD bodies). Groups keep identity transforms, so rig.js can place meshes in
 // world space. rig.js draws alike parts merged (batch.js): a part its batch
 // draws sits on layer BATCHED, so a Raycaster that picks parts enables it.
+
+import { lookOf } from './materials.js';
 
 const glob = (pattern) => new RegExp(`^${pattern
   .replace(/[.+^${}()|[\]\\]/g, '\\$&')
@@ -47,7 +50,7 @@ export function organize(viewer, meshes, catalog) {
   };
   const applyFinish = (mesh, key) => {
     const { opacity = 1, ...pbr } = finish(key);
-    Object.assign(mesh.material, pbr);
+    Object.assign(mesh.material, lookOf(mesh.userData.name, key, pbr));
     setOpacity(mesh, opacity);
     mesh.userData.opacity = opacity; // its own (a clear body's), not a ghosting's
   };
@@ -108,7 +111,9 @@ export function organize(viewer, meshes, catalog) {
   function colorize(pattern, ghost = 0) {
     isolate(pattern, ghost);
     const legend = find(pattern).map((n, i) => {
-      parts.get(n).mesh.material.color.setHSL((i * 0.618) % 1, 0.75, 0.5);
+      const m = parts.get(n).mesh.material;
+      m.color.setHSL((i * 0.618) % 1, 0.75, 0.5);
+      m.metalness = Math.min(m.metalness, 0.3); // a hue must read as that hue, not as a mirror of the room
       return `${n} #${parts.get(n).mesh.material.color.getHexString()}`;
     });
     render();

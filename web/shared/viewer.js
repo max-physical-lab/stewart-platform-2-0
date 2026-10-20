@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createStage } from '../look/stage.js';
+import { createRender } from './render.js';
 
 // the interactive page (coalesce) redraws shadows at most every SHADOW_MS while the
 // model moves: every other frame at 60 Hz (the shadow trails the model by at
@@ -32,11 +33,11 @@ export function createViewer(container, { coalesce = false } = {}) {
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const stage = createStage(renderer, scene); // lights, reflections, shadows, pedestal (look/)
-
   const camera = new THREE.PerspectiveCamera(35, 1, 1, 10000);
   camera.up.set(0, 0, 1);
   const target = new THREE.Vector3(0, 0, 60);
+  const look = createRender(renderer, scene, camera, target); // tone mapping, occlusion, quality tier (render.js)
+  const stage = createStage(renderer, scene, look.tier); // lights, reflections, shadows, pedestal (look/)
   let frame = 0, timer = 0, due = Infinity;
   const passes = [];
   // a draw within ms from now (a view that held back part of this one)
@@ -53,7 +54,7 @@ export function createViewer(container, { coalesce = false } = {}) {
     const wait = stage.shadows(performance.now(), coalesce ? SHADOW_MS : 0);
     if (wait) later(wait);
     for (const pass of passes) pass();
-    renderer.render(scene, camera);
+    look.draw(!!lens);
   };
   // a hidden page gets no animation frames: draw at once there
   const render = coalesce ? () => { if (document.hidden) draw(); else frame ||= requestAnimationFrame(draw); } : draw;
@@ -130,6 +131,6 @@ export function createViewer(container, { coalesce = false } = {}) {
   const warm = () => { renderer.compileAsync(scene, camera); };
 
   view();
-  return { warm, THREE, scene, camera, target, renderer, stage, load, view, eye, render, flush, moved: stage.moved,
+  return { warm, THREE, scene, camera, target, renderer, stage, look, load, view, eye, render, flush, moved: stage.moved,
     later, addPass: (fn, first = false) => (first ? passes.unshift(fn) : passes.push(fn)) };
 }
