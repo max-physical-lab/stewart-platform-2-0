@@ -51,6 +51,7 @@ from .offtick import metrics as offtick_metrics, offtick, timed
 from .oracle import SEATED_MM, SETTLED_HOP
 from .plan import warm
 from .stroke import Log, sensed
+from .tickwarm import warm as tickwarm
 
 WARMUP = 0.3  # s at the wait pose before the release
 SAT_MS, OVER_MS = 20.0, 100.0  # a drive saturated this long, past 23° this long: a limit broken (catching/gates.py)
@@ -126,6 +127,7 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | No
     if ext is not None:
         catch.use_ext(ext.only)
     host.mode = catch
+    tickwarm(catch, host)
     return p, Runner(host, sim, sensor, link=link()), catch, control
 
 

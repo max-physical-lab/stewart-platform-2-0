@@ -24,85 +24,15 @@ while one is out is skipped (`busy`): the next frame replans. `timed` keeps the 
 
 from __future__ import annotations
 
-import multiprocessing as mp
-import pickle
 import time
 from collections import deque
+
+from .offwire import Est, Wire, promoted, worker
 
 MODES = ("proc", "model", "wall")
 KEEP = frozenset({"balance", "cam", "flight", "stats", "past", "hand_offs", "seen", "approach", "blend", "_off"})
 STATS = 20000  # as host/catch.py's
 _MISSING = object()
-_WORKER: list = []  # (process, connection): one per process, its kernels and tables loaded once
-
-
-class Est:
-    """The flight filter as a plan reads it: its estimate at the call's time (host/flight.py at)."""
-
-    def __init__(self, f, now: float):
-        self.x = None if f.x is None else f.x.copy()
-        self.bounces, self.resets, self.now, self.est = f.bounces, f.resets, now, f.at(now)
-
-    def at(self, t: float) -> dict:
-        if t != self.now:
-            raise ValueError(f"a plan read the flight at {t}, the call's time is {self.now}")
-        return self.est
-
-
-def _serve(conn) -> None:
-    """The worker: (class, state, method, args) in; what the call changed, its wall time and its stats out."""
-    import numpy as np  # noqa: PLC0415
-
-    from .machine import fresh  # noqa: PLC0415
-    from .plan import warm  # noqa: PLC0415
-    from .slide import crank_ok  # noqa: PLC0415
-
-    fresh()
-    warm()
-    crank_ok(np.zeros((1, 6)), np.zeros((1, 6)))  # the IK's kernels loaded
-    conn.send("ready")
-    while (msg := conn.recv()) is not None:
-        cls, blob, kind, args, early = msg
-        state = pickle.loads(blob)
-        before = {k: pickle.dumps(v) for k, v in state.items()}
-        c = object.__new__(cls)
-        c.__dict__.update(state)
-        if early:
-            c.__dict__.update(promoted(state))
-        c.stats = {"plan_s": deque(), "plans": 0, "failed": 0, "jumps": 0}
-        t0 = time.perf_counter()
-        getattr(cls, kind)(c, *args)
-        dt = time.perf_counter() - t0
-        out = {k: v for k, v in c.__dict__.items()
-               if k not in ("stats", "flight") and (k not in before or pickle.dumps(v) != before[k])}
-        conn.send((pickle.dumps(out), dt, {k: c.stats[k] for k in ("plans", "failed", "jumps")}))
-
-
-def promoted(state: dict) -> dict:
-    """The pending plan (and its slide) in force now: pose for pose the plan in force up to its start (each is the
-    one before it up to there, cut at its start + lag), so a replan from it starts at its own call + plan_delay, not
-    at the pending one's (frames 8.3 ms apart, plan_delay 10 ms: that left the worker 1.7 ms)."""
-    out = {}
-    if state.get("pending") is not None:
-        _, out["path"], out["events"] = state["pending"]
-        out["pending"] = None
-    if state.get("slid") is not None:
-        _, out["xs"], out["ys"] = state["slid"]
-        out["slid"] = None
-    return out
-
-
-def worker():
-    """This process's worker (started on first use; it dies with the process)."""
-    if not _WORKER:
-        ctx = mp.get_context("spawn")
-        a, b = ctx.Pipe()
-        p = ctx.Process(target=_serve, args=(b,), daemon=True)
-        p.start()
-        if a.recv() != "ready":
-            raise RuntimeError("the planner worker did not start")
-        _WORKER.append((p, a))
-    return _WORKER[0][1]
 
 
 class OffTick:
@@ -117,7 +47,8 @@ class OffTick:
     def offtick(self, mode: str) -> None:
         if mode not in MODES:
             raise ValueError(f"planner {mode!r}: one of {MODES}")
-        self._off = {"mode": mode, "out": None, "gen": 0, "waited": 0.0, "conn": worker()}
+        self._off = {"mode": mode, "out": None, "gen": 0, "waited": 0.0, "conn": worker(), "wire": Wire(True),
+                     "reset": True}
         self.stats.update(late=0, stale=0, busy=0, rtt_s=deque(maxlen=STATS), step_s=deque(maxlen=STATS))
 
     def _plan(self, now: float) -> None:
@@ -135,7 +66,10 @@ class OffTick:
         t0 = time.perf_counter()
         state = {k: v for k, v in self.__dict__.items() if k not in KEEP}
         state["flight"] = Est(self.flight, now)
-        o["conn"].send((self._base, pickle.dumps(state), kind, args, o["mode"] != "proc"))
+        if o["reset"]:
+            o["wire"].reset()
+        o["conn"].send((self._base, o["wire"].dumps(state), kind, args, o["mode"] != "proc", o["reset"]))
+        o["reset"] = False
         o["out"] = {"due": due, "refs": state, "gen": o["gen"], "t0": t0, "at": now, "back": None}
         if o["mode"] != "wall":  # waited for here (the live host does not: not the tick thread's time)
             out = o["out"]
@@ -170,13 +104,19 @@ class OffTick:
         if out.get("late") or t > out["due"] + 1e-12:
             self.stats["late"] += 1
             return
-        changed, refs = pickle.loads(blob), out["refs"]
+        if out["gen"] != o["gen"]:  # re-armed or handed off since (its segment keys are the old ones too)
+            self.stats["stale"] += 1
+            return
+        changed, refs = o["wire"].loads(blob), out["refs"]
         early = promoted(refs) if o["mode"] != "proc" else {}  # what this thread's own take-over of it leaves
-        if out["gen"] != o["gen"] or any(self.__dict__.get(k, _MISSING) is not refs.get(k, _MISSING)
+        if any(self.__dict__.get(k, _MISSING) is not refs.get(k, _MISSING)
                                          and (k not in early or self.__dict__.get(k, _MISSING) is not early[k])
                                          for k in changed):
             self.stats["stale"] += 1
             return
+        for k, keys in (("pending", ("path", "events")), ("slid", ("xs", "ys"))):  # the one replaced takes over first
+            if k in changed and k in early and self.__dict__.get(k) is refs.get(k):  # (here, where the worker did)
+                self.__dict__.update({n: early[n] for n in (*keys, k)})
         self.__dict__.update(changed)
         for k, v in st.items():
             self.stats[k] += v
@@ -187,10 +127,12 @@ class OffTick:
 
     def _rearm(self, t: float, z: float) -> None:
         self._off["gen"] += 1
+        self._off["reset"] = True
         super()._rearm(t, z)  # pyright: ignore[reportAttributeAccessIssue]
 
     def _hand_off(self, t: float, host, est: dict) -> None:
         self._off["gen"] += 1
+        self._off["reset"] = True
         super()._hand_off(t, host, est)  # pyright: ignore[reportAttributeAccessIssue]
 
 
