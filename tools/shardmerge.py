@@ -62,7 +62,7 @@ def limits(d: Path, parts: list[dict]) -> None:
     names = [*BALL, *PLATE]
     ladders = sorted((r for p in parts for r in p["ladders"]), key=lambda r: (names.index(r["name"]), list(DIRS).index(r["dir"]), r["seed"]))
     rest = sorted((r for p in parts for r in p["rest"]), key=lambda r: r["seed"])
-    rep = {**{x: parts[0][x] for x in ("ctl", "kf", "seeds")}, "ladders": ladders, "rest": rest,
+    rep = {**{x: parts[0][x] for x in ("ctl", "kf", "seeds")}, "ball": parts[0].get("ball", "golf"), "ladders": ladders, "rest": rest,
            "wall_s": max(p["wall_s"] for p in parts)}
     (d / "limits.json").write_text(json.dumps(rep, indent=1))
     (d / "limits.md").write_text(markdown(rep))

@@ -40,9 +40,9 @@ def _rig() -> dict:
     return _RIG
 
 
-def session(mode: str, seed: int) -> Live:
+def session(mode: str, seed: int, ball: str = "golf") -> Live:
     """A session in `mode`, set up and run to T_D."""
-    s = Live(_rig(), lambda m: None, powered=True, seed=seed)
+    s = Live(_rig(), lambda m: None, ball=ball, powered=True, seed=seed)
     if mode == "balance":
         s._apply({"type": "mode", "mode": "balance"})
         _run(s, 1.2)
@@ -66,9 +66,9 @@ def _run(s: Live, seconds: float) -> None:
     s._power()
 
 
-def reference(mode: str, seed: int, horizon: float) -> np.ndarray:
+def reference(mode: str, seed: int, horizon: float, ball: str = "golf") -> np.ndarray:
     """The undisturbed run's pose (n × 6) at the trial's sample times from T_D, for `horizon` s."""
-    s = session(mode, seed)
+    s = session(mode, seed, ball)
     t0, out = s.plant.t, []
     for i in range(int(round(horizon / SAMPLE)) + 1):
         _run(s, t0 + i * SAMPLE - s.plant.t)
@@ -77,10 +77,10 @@ def reference(mode: str, seed: int, horizon: float) -> np.ndarray:
     return np.array(out)
 
 
-def trial(mode: str, dist: dict, seed: int, ref: np.ndarray, trace: bool = False) -> dict:
+def trial(mode: str, dist: dict, seed: int, ref: np.ndarray, trace: bool = False, ball_name: str = "golf") -> dict:
     """The response to `dist` (a disturb command's fields) in `mode`: its metrics, and the
     sampled deviation and applied force/torque when `trace`."""
-    s = session(mode, seed)
+    s = session(mode, seed, ball_name)
     p, t0 = s.plant, s.plant.t
     ball = (tuple(s.spec.target), SETTLE_MM) if mode == "balance" else None
     from . import disturb  # noqa: PLC0415 — after the session: its Disturber, its Space
