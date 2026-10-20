@@ -36,7 +36,7 @@ from balance.scenarios import SETTLE_MM
 from .kinds import AXES, KINDS, LIMITS, MASS_MAX, Refused, check_peak, resolve
 from .nominal import nominal  # noqa: F401 — also host/trial.py's
 from . import dstream
-from .ballcaps import hit_cap, stream_cap
+from .ballcaps import gesture_caps
 from .primitive import HIT, STREAM, TTL, is_primitive, lower, phrase
 from .profiles import OPEN, series
 from .rate import RATE
@@ -66,16 +66,7 @@ class Disturber:
         self.radius = float(plant.m.geom("plate").size[0] * 1e3)
         self.tilt = 12.0  # deg: the balancer's cone (the session's spec: of(live)); the ball's wind cap follows it
 
-    def stream_cap(self, on: str) -> float:
-        """The cap of a held or streamed level on `on` (primitive.py STREAM; the ball's: its own, ballcaps.py)."""
-        if on == "ball":
-            return stream_cap(self.plant.ball, self.tilt) if self.plant.ball else 0.0
-        return STREAM[on]
-
-    def hit_cap(self, on: str) -> float:
-        if on == "ball":
-            return hit_cap(self.plant.ball) if self.plant.ball else 0.0
-        return HIT[on]
+    stream_cap, hit_cap = dstream.stream_cap, dstream.hit_cap  # the caps of a held level and of a tap, per target (the ball's: its own)
 
     def __getstate__(self) -> dict:
         return {**self.__dict__, "space": None, "hook": None, "certifier": None, "rd": None}  # the restarted process's own (host/snapshot.py)
@@ -239,23 +230,12 @@ class Disturber:
         evs = []
         for e in list(self.events)[-KEEP:]:
             live = e["off"] is None and self._acting(e)
-            evs.append({**{k: e[k] for k in DRAWN if k in e}, "live": live, "now": _now(p, e) if live else None,
+            evs.append({**{k: e[k] for k in DRAWN if k in e}, "live": live, "now": dstream.now(p, e) if live else None,
                         "metrics": e["response"].metrics()})
         puck = next((e["puck"] for e in reversed(self.events) if e["kind"] == "weight" and e["off"] is None
                      and "puck" in e), None)
         return {"events": evs, "weight": puck, "applied": applied(m, dt),
-                "cap": {"stream": round(self.stream_cap("ball"), 6), "hit": round(self.hit_cap("ball"), 6)}}  # the ball's, for this ball
-
-
-def _now(p, e: dict) -> float | None:
-    """The event's load this step, signed along its own direction (dir, axis): N, N·m or m/s²."""
-    if e.get("on") == "ball":
-        return round(float(e["last"]), 5) if e.get("hold_force") else None
-    row = None if e["kind"] == "weight" else p.ext.row(e["slot"], p.s - 1)  # the step just applied (s: the next)
-    if row is None:
-        return None
-    col, v = {"force": (0, e.get("dir")), "torque": (3, e.get("axis")), "base": (6, e.get("dir"))}[e["on"]]
-    return round(float(np.dot(row[col:col + 3], v)), 5)
+                "cap": {"stream": round(self.stream_cap("ball"), 6), "hit": round(self.hit_cap("ball"), 6)}}  # this ball's
 
 
 def applied(m: dict, dt: float | None) -> dict:
@@ -311,6 +291,5 @@ def observe(live, world, load) -> dict:
 def hello(rate: float = RATE, ball=None, tilt: float = 12.0) -> dict:
     """`rate`: the host's tick (Hz): the samples are no closer than its ticks; `ball`: the machine's (the gestures' ball
     caps are its own; the frames repeat them, another ball can come)."""
-    cap = {} if ball is None else {"stream": {"ball": stream_cap(ball, tilt)}, "hit": {"ball": hit_cap(ball)}}
     return {"kinds": KINDS, "limits": LIMITS, "massMax": MASS_MAX, "axes": list(AXES), "sample": max(SAMPLE, 1 / rate),
-            "gesture": {"stream": {**STREAM, **cap.get("stream", {})}, "hit": {**HIT, **cap.get("hit", {})}, "ttl": TTL}}
+            "gesture": {**gesture_caps(STREAM, HIT, ball, tilt), "ttl": TTL}}

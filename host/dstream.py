@@ -8,7 +8,8 @@ import math
 import numpy as np
 
 from .kinds import Refused
-from .primitive import TTL, phrase
+from .ballcaps import hit_cap as ball_hit, stream_cap as ball_stream
+from .primitive import HIT, STREAM, TTL, phrase
 
 
 def ball(self, ev: dict) -> float | None:
@@ -76,3 +77,28 @@ def expire(self, p) -> None:
             self.stop(e["id"])
         elif e["off"] is None and e.get("shape") == "stream" and p.t - e["pulse"] > TTL:
             self.stop(e["id"])
+
+
+def now(p, e: dict) -> float | None:
+    """The event's load this step, signed along its own direction (dir, axis): N, N·m or m/s²."""
+    if e.get("on") == "ball":
+        return round(float(e["last"]), 5) if e.get("hold_force") else None
+    row = None if e["kind"] == "weight" else p.ext.row(e["slot"], p.s - 1)  # the step just applied (s: the next)
+    if row is None:
+        return None
+    col, v = {"force": (0, e.get("dir")), "torque": (3, e.get("axis")), "base": (6, e.get("dir"))}[e["on"]]
+    return round(float(np.dot(row[col:col + 3], v)), 5)
+
+
+def stream_cap(self, on: str) -> float:
+    """The cap of a held or streamed level on `on` (primitive.py STREAM; the ball's: its own, ballcaps.py)."""
+    if on == "ball":
+        return ball_stream(self.plant.ball, self.tilt) if self.plant.ball else 0.0
+    return STREAM[on]
+
+
+def hit_cap(self, on: str) -> float:
+    """The cap of a tap on `on` (primitive.py HIT; the ball's: its own)."""
+    if on == "ball":
+        return ball_hit(self.plant.ball) if self.plant.ball else 0.0
+    return HIT[on]

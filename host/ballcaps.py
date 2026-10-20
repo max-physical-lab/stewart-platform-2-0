@@ -26,3 +26,10 @@ def stream_cap(ball, tilt_deg: float) -> float:
 def hit_cap(ball) -> float:
     """N·s: the largest tap on `ball`."""
     return KICK * ball.mass
+
+
+def gesture_caps(stream: dict, hit: dict, ball, tilt_deg: float) -> dict:
+    """hello's `gesture` caps: the table's, with `ball`'s (None: a machine without one) in place of the ball entries."""
+    if ball is None:
+        return {"stream": dict(stream), "hit": dict(hit)}
+    return {"stream": {**stream, "ball": stream_cap(ball, tilt_deg)}, "hit": {**hit, "ball": hit_cap(ball)}}
