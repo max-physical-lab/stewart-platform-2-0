@@ -2,7 +2,7 @@
 // overlaps, whether a layout is clear, the nearest free place for a box, and
 // which windows move to clear the overlaps. Boxes are {x, y, w, h} in CSS px;
 // the view is {w, h}. A box's id and saved flag ride along ({id, saved}).
-import { G, M, topOf } from './geometry.js';
+import { G, M, bottomOf, topOf } from './geometry.js';
 
 const STEP = 16; // px: the grid the nearest free place is searched on, after the windows' own edges
 
@@ -18,7 +18,7 @@ export function valid(s) {
 export const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 // a box inside the view: its margins M (the top: TOP, under the top bar)
-const inside = (b, view) => b.x >= M && b.x + b.w <= view.w - M && b.y >= topOf(view) && b.y + b.h <= view.h - M;
+const inside = (b, view) => b.x >= M && b.x + b.w <= view.w - M && b.y >= topOf(view) && b.y + b.h <= bottomOf(view);
 
 // The nearest place {x, y} where a box of b's size is inside the view and
 // clear of the others, from `from`: beside or below or above one of them, or
@@ -28,7 +28,7 @@ export function nearestFree({ w, h }, others, view, from) {
   for (const o of others) {
     cands.push({ x: o.x, y: o.y + o.h + G }, { x: o.x, y: o.y - G - h }, { x: o.x + o.w + G, y: o.y }, { x: o.x - G - w, y: o.y });
   }
-  for (let y = topOf(view); y <= view.h - M - h; y += STEP) for (let x = M; x <= view.w - M - w; x += STEP) cands.push({ x, y });
+  for (let y = topOf(view); y <= bottomOf(view) - h; y += STEP) for (let x = M; x <= view.w - M - w; x += STEP) cands.push({ x, y });
   let best = null, bd = Infinity;
   for (const c of cands) {
     const b = { x: Math.round(c.x), y: Math.round(c.y), w, h };
@@ -39,10 +39,10 @@ export function nearestFree({ w, h }, others, view, from) {
   return best && { x: best.x, y: best.y };
 }
 
-// Whether the layout is not clear: two boxes overlap, or a box that fits in the
-// view lies below its bottom margin M.
+// Whether the layout is not clear: two boxes overlap, or a box runs past the view's bottom (its margin, or a strip's top),
+// its left edge, or its right margin.
 export function clashes(boxes, view) {
-  return boxes.some((b, i) => (b.h + M <= view.h && b.y + b.h > view.h - M)
+  return boxes.some((b, i) => b.y + b.h > bottomOf(view) || b.x < 0 || b.x + b.w > view.w - M
     || boxes.some((o, j) => j > i && hit(b, o)));
 }
 

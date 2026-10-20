@@ -6,6 +6,11 @@ export const PLAN = { left: ['power', 'target', 'script', 'collision', 'pitcher'
     tracking: 'm', ball: 'm', camera: 's' },
   // the smallest size a window's own layout may take when the desk does not fit (win/desk.js fit): min per window (its controls
   // stay usable), else 's' (its summary) — or the collapsed 'c' for those shrink lists, the first shrunk first
-  min: { power: 'm', target: 'm', disturb: 'm' }, // Disturb keeps its kind row and End loads: it never collapses to its title
+  min: { power: 'm', target: 'm', disturb: 'm', time: 's' }, // Disturb keeps its kind row and End loads: it never collapses to its title;
+  // the bottom row's Time keeps a chart (its collapsed title is wider than the room the row leaves)
   shrink: ['tracking', 'drives', 'time', 'ball', 'camera', 'now', 'return', 'collision', 'script', 'pitcher'], // charts and instruments first
-  safety: ['power'] }; // windows that stay above every other one (win/desk.js lift): nothing covers their controls
+  safety: ['power'], // windows that stay above every other one (win/desk.js lift): nothing covers their controls
+  // a narrow view (win/strip.js): the instruments are collapsed tiles along the bottom edge; the columns and Now take the rest
+  strip: ['drives', 'tracking', 'time', 'ball', 'camera'],
+  narrow: { right: [], bottom: ['now'], fill: 'now', min: { power: 's', target: 's', disturb: 'm' },
+    shrink: ['pitcher', 'script', 'collision', 'return', 'now'] } };

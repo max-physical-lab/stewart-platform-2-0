@@ -21,6 +21,8 @@ export const KEEP = 80; // px of a window always in the view
 export const TOP = 56; // px: the top boundary of a view that does not say (the desk measures it: view.top, under the top bar)
 // the top boundary of a view: its measured top (what hangs under the top bar, and G below it), else TOP
 export const topOf = (view) => view.top ?? TOP;
+// the bottom boundary: its measured bottom (above a strip of tiles, win/strip.js), else M above the view's bottom
+export const bottomOf = (view) => view.bottom ?? view.h - M;
 
 // One axis: the window at v, len long, in [lo, hi], beside the others ({a, b}:
 // their extent on this axis; along(o): near enough on the other axis).
@@ -44,7 +46,7 @@ export function snap(b, others, view) {
   const sx = snapAxis(b.x, b.w, 0, view.w, others.map((o) => ({ a: o.x, b: o.x + o.w, o })),
     ({ o }) => b.y < o.y + o.h + NEAR && b.y + b.h > o.y - NEAR);
   const x = sx ? sx.v : b.x;
-  const sy = snapAxis(b.y, b.h, topOf(view) - M, view.h, others.map((o) => ({ a: o.y, b: o.y + o.h, o })),
+  const sy = snapAxis(b.y, b.h, topOf(view) - M, bottomOf(view) + M, others.map((o) => ({ a: o.y, b: o.y + o.h, o })),
     ({ o }) => x < o.x + o.w + NEAR && x + b.w > o.x - NEAR);
   return { x, y: sy ? sy.v : b.y, gx: sx ? sx.at : null, gy: sy ? sy.at : null };
 }
@@ -53,7 +55,7 @@ export function snap(b, others, view) {
 // fits: h + M <= view.h) its bottom M px above the view's bottom; its top never
 // above the view (the title is what moves it).
 export function keep(x, y, w, h, view) {
-  const low = h + M <= view.h ? view.h - h - M : view.h - 30;
+  const low = h <= bottomOf(view) - topOf(view) ? bottomOf(view) - h : view.h - 30;
   return [Math.round(Math.max(M - w + KEEP, Math.min(view.w - KEEP, x))),
     Math.round(Math.max(topOf(view), Math.min(low, y)))]; // never under the top bar (the view's top)
 }
@@ -86,7 +88,7 @@ export function stepped(b, w, h, view) {
 function stack(view, list, top, side, out) {
   let edge = side === 'l' ? M : view.w - M, y = top, cw = 0; // the column's edge (left | right), its next y, its widest
   for (const b of list) {
-    if (y > top && y + b.h > view.h - M) {
+    if (y > top && y + b.h > bottomOf(view)) {
       edge = side === 'l' ? edge + cw + G : edge - cw - G;
       y = top; cw = 0;
     }
@@ -104,16 +106,20 @@ function stack(view, list, top, side, out) {
 // w?}} (w: a width the layout set)
 export function defaults(view, { left = [], right = [], bottom = [], fill = null, min = 200, top = TOP }) {
   const out = {};
-  const lEnd = left.length ? stack(view, left, top, 'l', out) : null;
-  const rEnd = right.length ? stack(view, right, top, 'r', out) : view.w - M;
-  let x = lEnd == null ? M : lEnd + G;
-  const rLeft = right.length ? rEnd - G : view.w - M; // the bottom row's room ends here
+  stack(view, left, top, 'l', out);
+  stack(view, right, top, 'r', out);
+  // the bottom row runs from the left columns' edge to the right columns' edge, over the columns that reach its top
+  // (a column that ends above the row leaves its room to the row)
+  const rowTop = bottomOf(view) - Math.max(0, ...bottom.map((b) => b.h));
+  const reach = (list) => list.filter((b) => out[b.id].y + b.h > rowTop);
+  let x = Math.max(M, ...reach(left).map((b) => out[b.id].x + b.w + G));
+  const rLeft = Math.min(view.w - M, ...reach(right).map((b) => out[b.id].x - G)); // the bottom row's room ends here
   for (const b of bottom) {
     let w = b.w;
     if (b.id === fill) {
       w = Math.max(min, Math.min(b.w, rLeft - x));
-      out[b.id] = { x, y: view.h - M - b.h, w };
-    } else out[b.id] = { x, y: view.h - M - b.h };
+      out[b.id] = { x, y: bottomOf(view) - b.h, w };
+    } else out[b.id] = { x, y: bottomOf(view) - b.h };
     x += w + G;
   }
   return out;
