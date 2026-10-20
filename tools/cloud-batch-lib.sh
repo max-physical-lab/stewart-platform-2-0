@@ -63,7 +63,7 @@ start_job() {  # start_job <index>: cloud-run with the job's checkout as cwd, so
   IFS=, read -ra paths <<< "${J_paths[i]}" || :
   local -a ex=()
   [ "${J_ah[i]}" = - ] || ex=(--assets "${J_ah[i]}")  # the set the job was queued with, not whatever the tree holds now
-  ex+=(--mem "$(awk -v m="${J_mb[i]}" 'BEGIN { printf "%.2f", m / 1000 }')" --lane-prio $((3 - ${J_prio[i]:-1})))  # the box's lane charges the memory; a gate (3) goes first there
+  ex+=(--mem "$(awk -v m="${J_mb[i]}" 'BEGIN { printf "%.2f", m / 1000 }')" --lane-prio $((4 - ${J_prio[i]:-1})))  # the box's lane charges the memory; gate 1 … filler 4: lane-prio 0 is for REAL test gates only (it leaves $CLOUD_STATE/gate.<pid>, which holds the whole batch)
   ( cd "${J_dir[i]}" && exec bash "$RUN" -w "${J_n[i]}" ${ex[@]+"${ex[@]}"} "${J_ref[i]}" "${J_cmd[i]}" ${paths[@]+"${paths[@]}"} ) > "$bdir/$id.log" 2>&1 &
   p=$!
   echo "$p" > "$bdir/$id.pid"; bnow > "$bdir/$id.t0"
