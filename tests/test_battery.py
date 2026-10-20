@@ -42,3 +42,9 @@ def test_a_ladder_climbs_to_its_first_failure(monkeypatch):
     assert r["margin"] is not None and (r["fails"] is None or r["fails"] > r["margin"])
     if r["fails"] is not None:
         assert r["why"] and len(r["runs"]) == sizes.index(r["fails"]) + 2  # the rung that failed, one bisection
+
+
+def test_the_batterys_chirp_is_a_profile_the_plant_can_play():
+    from host.profiles import series
+    s, k, dur = series("chirp", {"f0": battery.CHIRP_F[0], "f1": battery.CHIRP_F[1], "T": battery.CHIRP_T, "size": 1.0}, 1e-4)
+    assert dur == battery.CHIRP_T and len(s) <= 60_000

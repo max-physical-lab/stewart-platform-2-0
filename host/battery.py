@@ -49,7 +49,7 @@ LADDERS = {
     "wind, side (6 s)": ({"kind": "wind", "T": 6.0}, "size", 1.0, 60.0, "N rms, mean 2×"),
     "table shake, 3 Hz x (3 s)": ({"kind": "shake", "T": 3.0}, "size", 1.0, 50.0, "m/s²"),
 }
-CHIRP_T = 20.0
+CHIRP_T = 10.0  # s: at CHIRP_F[1] the profile steps 2 plant ticks a row (≥ 40 rows a cycle) and host/profiles.py caps a row count at 60000 (≤ 12 s)
 CHIRP_F = (0.5, 100.0)  # Hz: past the plate's modes (41, 50, 55 Hz: docs/impulse-singularity.md); 0.5–30 made a 23 Hz "resonance" of its last band
 _refs: dict = {}
 
