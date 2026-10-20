@@ -10,6 +10,7 @@ import { arrowLength } from './model.js';
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const PULSE = 450; // ms a tap's ring takes to fade
 const ARC_SHARE = 0.9; // the couple's arc radius, of the plate's radius (rig.json)
+const HIT_BASE = 0.3, HIT_FULL = 1; // a tap's arrow, of the plate's radius: at nothing, and at the full impulse
 const SURFACE = { force: '--accent', ball: '--pose-roll', base: '--sky', torque: '--pose-yaw' }; // the colour of each thing acted on
 
 // rig: rig.json (the plate's centre and radius); limits: hello.sim.disturb.limits (per shape, then target)
@@ -18,7 +19,7 @@ export function makeLoads(v, rig, limits = {}) {
   const root = new THREE.Group();
   root.name = 'disturb-loads';
   v.scene.add(root);
-  const arrow = () => { const a = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(), 50, 0xff0000, 14, 8);
+  const arrow = () => { const a = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(), 50, undefined, 14, 8);
     a.renderOrder = 4; for (const m of [a.line.material, a.cone.material]) Object.assign(m, { depthTest: false, transparent: true });
     a.visible = false; root.add(a); return a; };
   const forces = [0, 1, 2, 3].map(arrow), base = arrow(), preview = arrow(), hit = arrow();
@@ -31,7 +32,7 @@ export function makeLoads(v, rig, limits = {}) {
   arc.visible = false;
   arc.renderOrder = 4;
   root.add(arc);
-  const puckMat = new THREE.MeshStandardMaterial({ color: 0x8a9099, metalness: 0.8, roughness: 0.35 });
+  const puckMat = new THREE.MeshStandardMaterial({ metalness: 0.8, roughness: 0.35 });
   const puck = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 40), puckMat);
   puck.visible = false;
   root.add(puck);
@@ -46,6 +47,7 @@ export function makeLoads(v, rig, limits = {}) {
     for (const a of [...forces, base, preview, hit]) a.setColor(token(SURFACE.force));
     ringMat.color.set(token('--red'));
     arcMat.color.set(token(SURFACE.torque));
+    puckMat.color.set(token('--ink-muted')); // the weight: a metal in the panel's muted ink
   };
   paint();
   v.stage.watchTheme(() => { paint(); v.render(); });
@@ -67,10 +69,13 @@ export function makeLoads(v, rig, limits = {}) {
   const limitOf = (e, on) => limits[e.shape]?.[on === 'ball' ? 'force' : on] ?? 1;
 
   const hitMats = [hit.line.material, hit.cone.material];
-  function flash(at, J = 0, span = 40, down = true) { // J: the hit's impulse (N·s): its arrow, down onto the point, fades with the ring
+  // J: the hit's impulse, its arrow (down onto the point; longer with the impulse against the host's tap limit `top`)
+  // and the ring fades with it
+  function flash(at, J = 0, span = 40, down = true, top = 1) {
     pulse = { at, t0: performance.now(), J, span };
     const n = new THREE.Vector3(0, 0, 1).applyEuler(euler());
-    if (down) put(hit, at, [-n.x, -n.y, -n.z], 30 + 70 * Math.min(1, J / 2.5), false, token(SURFACE.force));
+    const share = HIT_BASE + (HIT_FULL - HIT_BASE) * Math.min(1, J / top);
+    if (down) put(hit, at, [-n.x, -n.y, -n.z], radius * share, false, token(SURFACE.force));
     cancelAnimationFrame(raf);
     const step = (t) => {
       const k = (t - pulse.t0) / PULSE;
@@ -107,7 +112,7 @@ export function makeLoads(v, rig, limits = {}) {
       let i = 0;
       for (const e of d?.events ?? []) {
         if (seen && !seen.has(`${e.id}@${e.t0}`) && e.shape === 'tap') { // new since the last frame: the impact
-          flash(this.anchor(e, ball), e.size, e.on === 'base' ? 220 : e.on === 'torque' ? 90 : 40, e.on === 'force');
+          flash(this.anchor(e, ball), e.size, e.on === 'base' ? 220 : e.on === 'torque' ? 90 : 40, e.on === 'force', limitOf(e, e.on));
         }
         if (!e.live || e.now == null) continue;
         const sign = e.now < 0 ? -1 : 1, x = Math.abs(e.now); // its own load now, along its direction (host/disturb.py)
