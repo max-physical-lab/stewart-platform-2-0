@@ -98,9 +98,9 @@ class SimMachine:
     def t(self) -> float:
         return self.plant.t
 
-    def level(self, roll: float, pitch: float, z: float = 0.0, extra=None) -> None:
+    def level(self, roll: float, pitch: float, extra=None, z: float = 0.0) -> None:
         """Mis-level pose 0 by (roll, pitch) deg (and `z` mm off in height): the encoders' zeros at that pose (a booted
-        machine); `extra` (rad per leg): each crank's zero further off by it (a homing residual)."""
+        machine); `extra` (crank rad) each drive's own zero error on top (a homing residual: not a tilt)."""
         p, fw = self.plant, self.fw
         zero = CrankIK(p.rig).solve([0, 0, z, roll, pitch, 0], p.q0) - p.q0
         if extra is not None:

@@ -41,10 +41,10 @@ from fnmatch import fnmatchcase
 from typing import NamedTuple
 
 import numpy as np
-from OCP.BRep import BRep_Tool
+from OCP.BRep import BRep_Tool  # pyright: ignore[reportAttributeAccessIssue]  # OCP exports it, its stubs do not
 from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED  # pyright: ignore[reportAttributeAccessIssue]  # OCP exports it, its stubs do not
-from OCP.TopExp import TopExp_Explorer
-from OCP.TopLoc import TopLoc_Location
+from OCP.TopExp import TopExp_Explorer  # pyright: ignore[reportAttributeAccessIssue]  # OCP exports it, its stubs do not
+from OCP.TopLoc import TopLoc_Location  # pyright: ignore[reportAttributeAccessIssue]  # OCP exports it, its stubs do not
 from OCP.TopoDS import TopoDS
 
 from .glb import mesh
@@ -141,7 +141,7 @@ def tessellation(part) -> tuple[np.ndarray, np.ndarray]:
     ex = TopExp_Explorer(part.solid.wrapped, TopAbs_FACE)
     while ex.More():
         loc = TopLoc_Location()
-        tri = BRep_Tool.Triangulation_s(TopoDS.Face(ex.Current()), loc)
+        tri = BRep_Tool.Triangulation_s(TopoDS.Face(ex.Current()), loc)  # pyright: ignore[reportAttributeAccessIssue]  # TopoDS.Face: the stubs miss the static cast
         if tri is not None:
             tr, base = loc.Transformation(), len(pts)
             # OCCT orders a face's nodes by its surface's normal: a reversed face (or a mirroring Location)
@@ -195,6 +195,7 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
             elif rule.split > 1:
                 cut = split(pts, faces, rule.split)
             else:
+                assert g is not None and rule.axis is not None  # a hull cut at its steps: a leg part's, on a leg joint
                 cut = steps(pts, faces, _axis(g, rule.axis, bodies[body]["frame"])[1])
             out |= {f"{nm}.{k}": {**px, "verts": outer(piece, PAD, rule.tol)} for k, piece in enumerate(cut)}
             continue
@@ -230,6 +231,6 @@ def declare(xml: str, pairs) -> str:
     if pairs:
         contact = ET.SubElement(root, "contact")
         for a, b in sorted({tuple(sorted(p)) for p in pairs}):
-            ET.SubElement(contact, "pair", geom1=a, geom2=b, **PAIR)
+            ET.SubElement(contact, "pair", {"geom1": a, "geom2": b, **PAIR})
     ET.indent(root)
     return ET.tostring(root, encoding="unicode")

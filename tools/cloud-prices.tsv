@@ -1,7 +1,7 @@
 # The lane box's sizes and what they cost (tools/cloud-state.sh cloud_rate_of, tools/cloud-size.sh). One row a size, tab-separated:
 #   type          vCPU  GB RAM  spot $ per vCPU-hour  on-demand $ per vCPU-hour (ap-northeast-1, c8g)
 # A box's rate = vCPU x that + CLOUD_FIXED_H (EBS + public IPv4, $0.013/h): c8g.8xlarge 32 x 0.020625 + 0.013 = $0.673/h, the figure the
-# ledger and the day budget used before sizes varied. Spot prices move: re-read `aws ec2 describe-spot-price-history
+# ledger and the budget used before sizes varied. Spot prices move: re-read `aws ec2 describe-spot-price-history
 # --instance-types c8g.8xlarge --product-descriptions Linux/UNIX --region ap-northeast-1` now and then and edit the spot column. The on-demand
 # column is a CONSERVATIVE upper bound (a c8g.8xlarge in Tokyo lists near $0.048 per vCPU-hour), not the price list: a budget must never
 # under-count, so check it against the AWS price list before relying on it for anything but the budget guard. A type not in this table is priced
