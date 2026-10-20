@@ -88,7 +88,7 @@ class PlantSource:
 
         p = self.p
         vp = np.zeros(6)
-        mujoco.mj_objectVelocity(p.m, p.view(), mujoco.mjtObj.mjOBJ_XBODY, p.m.body("plate").id, vp, 0)
+        mujoco.mj_objectVelocity(p.m, p.view(), mujoco.mjtObj.mjOBJ_XBODY, p.m.body("plate").id, vp, 0)  # pyright: ignore[reportAttributeAccessIssue]
         return vp[3:] / MM, vp[:3].copy()
 
     @property

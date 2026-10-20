@@ -37,7 +37,7 @@ from balance.ball import BALLS
 from balance.extcam import EXT3, LENSES, MODES, RIM_PRESETS, USB2_ISO, ExtRig, rim, ring
 from balance.extvis import POSTS, PLATE_TOP
 
-from .extcam_sim import run
+from .extcam_sim import jsonable, run
 from .extcam_throws import Z_CATCH, drops, plate, returns, sides
 
 OUT = FPath(__file__).resolve().parent / "out" / "extcam"
@@ -202,7 +202,7 @@ def main() -> None:
             seen.update(lays)
             rows.extend(ex.map(job, lays, chunksize=2))
             print(f"{len(rows)} layouts; best {max(r['J'] for r in rows):.3f}", flush=True)
-            (OUT / "layouts_partial.json").write_text(json.dumps(rows, default=float))
+            (OUT / "layouts_partial.json").write_text(json.dumps(rows, default=jsonable))
         for st in "" if a.reuse else a.stages:
             top = sorted(rows, key=lambda r: -r["J"])[:a.top]
             go(stage1() if st == "1" else stage2(top) if st == "2" else stage3(top))
@@ -218,7 +218,7 @@ def main() -> None:
         sens = list(ex.map(sensitivity, [as_layout(r["layout"]) for _, r in chosen], [a.sens] * len(chosen)))
     front = pareto(feasible)
     (OUT / "layouts.json").write_text(json.dumps({"rows": rows, "ref": ref, "fixed_ring": fixed, "chosen": chosen, "sens": sens,
-                                                  "pareto": [r["label"] for r in front]}, indent=1, default=float))
+                                                  "pareto": [r["label"] for r in front]}, indent=1, default=jsonable))
     md = ["| what | layout | J | lead L | F100 | near | tilt | touch σ mm | USB buses | post° | glare |", "|---|---|---|---|---|---|---|---|---|---|---|"]
     for what, r in [("preset ext3", ref)] + chosen:
         md.append(f"| {what} | {r['label']} | {r['J']:.3f} | {r['L']:.2f} | {r['F100']:.2f} | {r['near']:.2f} | {r['tilt']:.2f} | {r['touch_mm']:.1f} | {r['usb_buses']} | {r['post_deg']:.0f} | {r['glare']} |")

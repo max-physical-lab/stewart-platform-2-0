@@ -27,7 +27,7 @@ from balance.extcam import EXT3, RIM_PRESETS, ExtCam, ExtRig, ExtSpec, preset, r
 from balance.plant import ASSETS
 from catching.observe import Onboard, Stereo
 
-from .extcam_sim import run
+from .extcam_sim import jsonable, run
 from .extcam_throws import Z_CATCH, Z_RETURN, drops, plate, returns
 
 OUT = FPath(__file__).resolve().parent / "out" / "extcam"
@@ -112,7 +112,7 @@ def main() -> None:
     with ProcessPoolExecutor(int(os.environ.get("SP2_WORKERS", 4))) as ex:
         rows = list(ex.map(cell, jobs))
     sig, st = sigma_table(), stereo_check()
-    (OUT / "validation.json").write_text(json.dumps({"sigma": sig, "stereo": st, "rows": rows}, indent=1, default=float))
+    (OUT / "validation.json").write_text(json.dumps({"sigma": sig, "stereo": st, "rows": rows}, indent=1, default=jsonable))
     md = ["## σ of the triangulated ball (mm rms, ≥ 2 cameras, plate at rest)", "", "| layout | z over plate (mm) | covered | σx | σy | σz |", "|---|---|---|---|---|---|"]
     md += [f"| {r['layout']} | {r['z']} | {r['covered']:.2f} | " + (" | ".join(f"{r[k]:.2f}" for k in ("sx", "sy", "sz")) if "sx" in r else "- | - | -") + " |" for r in sig]
     md += ["", f"Stereo check (catching/observe.py closed form vs triangulation): {st}", "", tables(rows)]

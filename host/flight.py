@@ -195,5 +195,5 @@ class Flight(Observations):
         if self.x is None:
             return {"ok": False}
         x, P, b, landed = self._propagate(self.x, self.P, self.t, max(t, self.t), self.bounces, self.landed)
-        return {"ok": True, "t": t, "pos": x[:3], "vel": x[3:], "sigma_z": float(np.sqrt(P[2, 2])),
-                "sigma_vz": float(np.sqrt(P[5, 5])), "landed": landed, "bounces": b, "n": self.n, "seen": self.seen}
+        return {"ok": True, "t": t, "pos": x[:3], "vel": x[3:], "sigma_z": float(np.sqrt(max(P[2, 2], 0.0))),
+                "sigma_vz": float(np.sqrt(max(P[5, 5], 0.0))), "landed": landed, "bounces": b, "n": self.n, "seen": self.seen}

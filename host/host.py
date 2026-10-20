@@ -164,7 +164,7 @@ class Host:
         View, `external`) goes to the mode's `ext`, if it takes them."""
         if getattr(f, "external", False):
             if hasattr(self.mode, "ext"):
-                self.mode.ext(f, self)
+                self.mode.ext(f, self)  # pyright: ignore[reportAttributeAccessIssue]
         elif hasattr(self.mode, "frame"):
             self.mode.frame(f, self)
 

@@ -30,7 +30,7 @@ from balance.extvis import PLATE_TOP
 from balance.exttrack import ExtTracker
 from catching.flight import drag_c
 
-from .extcam_sim import Path, Source, run
+from .extcam_sim import Path, Source, jsonable, run
 from .extcam_throws import drops
 
 OUT = FPath(__file__).resolve().parent / "out" / "extcam"
@@ -137,7 +137,7 @@ def main() -> None:
     with ProcessPoolExecutor(int(os.environ.get("SP2_WORKERS", 4))) as ex:
         rows = list(ex.map(cell, jobs))
     crb = [level_crb(h, preset(n)) | {"preset": n} for h in HEIGHTS for n in ("ext3", "ext3_fast", "ext3_ideal")]
-    (OUT / "level.json").write_text(json.dumps({"rows": rows, "crb": crb}, indent=1, default=float))
+    (OUT / "level.json").write_text(json.dumps({"rows": rows, "crb": crb}, indent=1, default=jsonable))
     md = ["| drop (m) | cameras | commit lead (s) | touch point err (mm) rms | touch time err (ms) rms |", "|---|---|---|---|---|"]
     for h in HEIGHTS:
         for s in ("rim", "ring"):

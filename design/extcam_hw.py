@@ -18,7 +18,7 @@ import json
 import math
 from pathlib import Path as FPath
 
-import coal
+import coal  # pyright: ignore[reportMissingImports]
 import mujoco
 import numpy as np
 
@@ -36,10 +36,10 @@ NEAR = 60.0  # mm: parts farther than this from a camera's box are not asked
 
 def plate_inertia() -> tuple[float, np.ndarray]:
     """(mass kg, 3×3 inertia about its centre of mass, kg·m²) of the plate body and the six mounts welded to it, at qpos0."""
-    m = mujoco.MjModel.from_xml_path(str(ASSETS / "stewart.xml"))
-    d = mujoco.MjData(m)
-    mujoco.mj_forward(m, d)
-    ids = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, n) for n in ["plate"] + [f"mount{i}" for i in range(6)]]
+    m = mujoco.MjModel.from_xml_path(str(ASSETS / "stewart.xml"))  # pyright: ignore[reportAttributeAccessIssue]
+    d = mujoco.MjData(m)  # pyright: ignore[reportAttributeAccessIssue]
+    mujoco.mj_forward(m, d)  # pyright: ignore[reportAttributeAccessIssue]
+    ids = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, n) for n in ["plate"] + [f"mount{i}" for i in range(6)]]  # pyright: ignore[reportAttributeAccessIssue]
     mass = np.array([m.body_mass[i] for i in ids])
     com = (mass[:, None] * np.array([d.xipos[i] for i in ids])).sum(0) / mass.sum()
     I = np.zeros((3, 3))

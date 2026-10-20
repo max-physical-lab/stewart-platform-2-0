@@ -32,6 +32,11 @@ from host.flight import Flight, FlightSpec
 G = 9810.0
 
 
+def jsonable(o):
+    """json.dumps `default`: numpy arrays and scalars."""
+    return o.tolist() if hasattr(o, "tolist") else float(o)
+
+
 @dataclass
 class Path:
     t: np.ndarray

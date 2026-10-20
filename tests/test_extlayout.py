@@ -90,7 +90,7 @@ def test_a_ray_update_keeps_the_covariance_symmetric_and_positive_after_many_exa
 def test_plans_on_views_are_throttled_by_ext_every():
     class Mode(ExtFeed):
         n = 0
-        flight = type("F", (), {"ray": lambda *a: None})()
+        flight = type("F", (), {"ray": lambda *a: None})()  # pyright: ignore[reportAssignmentType]
 
         def _ext_ready(self):
             return True

@@ -203,7 +203,7 @@ def test_views_out_of_exposure_order_are_put_back_in_order():
     assert b.x is not None and a.t == pytest.approx(b.t)
     assert b.x == pytest.approx(a.x, abs=1e-6) and b.P == pytest.approx(a.P, rel=1e-6, abs=1e-6)
     c = run(late, 0.0)  # without the memory a late view is applied in the wrong order: not the same
-    assert c.x is not None and not np.allclose(c.x, a.x, atol=1e-6)
+    assert c.x is not None and not np.allclose(c.x, a.x, atol=1e-6)  # pyright: ignore[reportArgumentType]
 
 
 def test_the_memory_changes_nothing_when_views_arrive_in_order():
@@ -215,7 +215,7 @@ def test_the_memory_changes_nothing_when_views_arrive_in_order():
     for v in vs:
         a.ray(v.t, v.origin, v.direction, v.sigma)
         b.ray(v.t, v.origin, v.direction, v.sigma)
-    assert np.array_equal(a.x, b.x) and np.array_equal(a.P, b.P) and a.n == b.n
+    assert np.array_equal(a.x, b.x) and np.array_equal(a.P, b.P) and a.n == b.n  # pyright: ignore[reportArgumentType]
 
 
 def test_a_frame_is_the_same_arithmetic_with_or_without_the_memory():
@@ -231,7 +231,7 @@ def test_a_frame_is_the_same_arithmetic_with_or_without_the_memory():
     for f, _ in fr:
         a.frame(f, R)
         b.frame(f, R)
-    assert np.array_equal(a.x, b.x) and np.array_equal(a.P, b.P) and (a.n, a.bounces, a.seen) == (b.n, b.bounces, b.seen)
+    assert np.array_equal(a.x, b.x) and np.array_equal(a.P, b.P) and (a.n, a.bounces, a.seen) == (b.n, b.bounces, b.seen)  # pyright: ignore[reportArgumentType]
 
 
 def test_a_told_state_is_carried_not_corrected_until_the_first_contact():
@@ -250,7 +250,7 @@ def test_a_told_state_is_carried_not_corrected_until_the_first_contact():
     pred.seed(0.0, p0, v0, 0.5, 2.0, 3)
     held = pred.at(f.t)
     assert f.x == pytest.approx(held["pos"].tolist() + held["vel"].tolist(), abs=1e-9)  # the nominal flight, to the last exposure
-    assert not np.allclose(g.x, f.x, atol=1e-9)  # (the unfrozen one took the views)
+    assert not np.allclose(g.x, f.x, atol=1e-9)  # (the unfrozen one took the views)  # pyright: ignore[reportArgumentType]
     assert f.n > 3 and f.seen == pytest.approx(g.seen)
 
 

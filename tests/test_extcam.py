@@ -271,10 +271,10 @@ def test_a_miscalibrated_mount_biases_the_rays_the_host_forms():
     views = [v for v in run(tr, src, 0.15) if v.px is not None]
     R, x = src.plate()
     miss = [np.linalg.norm(np.cross(v.direction, (v.truth - x) @ R - v.origin)) for v in views]
-    assert max(miss) > 3.0  # mm: the calibration error shows
+    assert max(miss) > 3.0  # mm: the calibration error shows  # pyright: ignore[reportArgumentType]
     tr2 = ExtTracker(Rise(p0=(0.0, 0.0, 500.0)), rig, seed=2)
     views2 = [v for v in run(tr2, tr2.src, 0.15) if v.px is not None]
-    assert max(np.linalg.norm(np.cross(v.direction, (v.truth - x) @ R - v.origin)) for v in views2) < 3.0
+    assert max(np.linalg.norm(np.cross(v.direction, (v.truth - x) @ R - v.origin)) for v in views2) < 3.0  # pyright: ignore[reportArgumentType]
 
 
 class Belief:
@@ -292,7 +292,7 @@ class Belief:
 class Eats(ExtFeed):
     def __init__(self):
         self.rays = []
-        self.flight = type("F", (), {"ray": lambda s, t, o, d, sg: self.rays.append((t, o, d, sg))})()
+        self.flight = type("F", (), {"ray": lambda s, t, o, d, sg: self.rays.append((t, o, d, sg))})()  # pyright: ignore[reportAttributeAccessIssue]
 
     def _ext_ready(self):
         return True
@@ -310,7 +310,7 @@ def test_the_host_puts_a_view_on_the_world_with_its_belief_of_the_plate():
     for v in views:
         e.ext(v, Belief(R, x))
     miss = [np.linalg.norm(np.cross(d, v.truth - o)) for (t, o, d, sg), v in zip(e.rays, views)]
-    assert max(miss) < 1.0  # an exact belief: the ray goes through the ball
+    assert max(miss) < 1.0  # an exact belief: the ray goes through the ball  # pyright: ignore[reportArgumentType]
     wrong = Eats()  # the plate really level but believed 1.5° about x: every ray is rotated with it
     for v in views:
         wrong.ext(v, Belief(tilt(1.5), x))

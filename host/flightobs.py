@@ -73,7 +73,7 @@ class Observations:
 
     def seed(self, t: float, p, v, sp: float, sv: float, n: int) -> None:
         """The ball told to be at p (world mm) moving at v (mm/s) at t, σ sp mm and sv mm/s, `n` frames' worth."""
-        self.reset()
+        self.reset()  # pyright: ignore[reportAttributeAccessIssue]
         self.x = np.concatenate([np.asarray(p, float), np.asarray(v, float)])
         self.P = np.diag([sp ** 2] * 3 + [sv ** 2] * 3)
         self.t, self.seen, self.n = t, t, n
@@ -114,14 +114,14 @@ class Observations:
 
     def _apply(self, o: tuple) -> None:
         if o[0] == "p":
-            self._apply_point(o[1], o[2], o[3])
+            self._apply_point(o[1], o[2], o[3])  # pyright: ignore[reportAttributeAccessIssue]
         else:
             self._apply_ray(*o[1:])
 
     # -- a ray ---------------------------------------------------------------------------------------------------
     def _apply_ray(self, t: float, c: np.ndarray, d: np.ndarray, sig: float) -> None:
         if self.x is not None and t - self.seen > self.spec.lost:  # pyright: ignore[reportAttributeAccessIssue]
-            self.reset()
+            self.reset()  # pyright: ignore[reportAttributeAccessIssue]
         if self.x is None:
             return self._first(t, c, d, sig)
         self.seen = t
@@ -152,15 +152,15 @@ class Observations:
         zs = self.surface(self.t)[0] + self.r  # pyright: ignore[reportAttributeAccessIssue]
         dxy = float(np.hypot(d[0], d[1]))
         if dxy < 0.05:
-            self.x[2] = zs
+            self.x[2] = zs  # pyright: ignore[reportOptionalSubscript]
             return
-        lam = (d[0] * (self.x[0] - c[0]) + d[1] * (self.x[1] - c[1])) / dxy ** 2
+        lam = (d[0] * (self.x[0] - c[0]) + d[1] * (self.x[1] - c[1])) / dxy ** 2  # pyright: ignore[reportOptionalSubscript]
         z_ray, sz = c[2] + lam * d[2], lat / dxy
         if z_ray - zs > max(HOP_SIGMA * sz, UNSEAT):
             self.landed, self.n = False, 1
             self.P[2, 2], self.P[5, 5] = sz ** 2, HOP_V ** 2
         else:
-            self.x[2] = zs
+            self.x[2] = zs  # pyright: ignore[reportOptionalSubscript]
 
     def _first(self, t: float, c: np.ndarray, d: np.ndarray, sig: float) -> None:
         """Keep the ray; with a partner from elsewhere, the first fix."""
