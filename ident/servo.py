@@ -214,7 +214,7 @@ def fit_joint(run, ratio: float, tap_run, model, rig: dict, vdc: float = MACHINE
         return np.r_[w / np.sqrt(len(w)), np.log(kp * p["kp"] / f0.kp) / SD_MULTISINE, np.log(kv * p["kv"] * rho / f0.kv) / SD_MULTISINE,
                      np.log(j0 * j0n / j0_c) / SD_J0]
 
-    x0 = np.r_[np.log([f0.kp / p["kp"], f0.kv / p["kv"], j0_c / j0n]), 0.0]
+    x0 = np.r_[np.log([f0.kp / p["kp"], f0.kv * (j0_c + jr) / j0_c / p["kv"], j0_c / j0n]), 0.0]  # (kv_eff = kv·J0/(J0 + Jr))
     sol = least_squares(res, x0, x_scale=[0.1, 0.1, 0.1, 0.002], diff_step=[0.02, 0.02, 0.02, 0.2], max_nfev=12)
     kp, kv, j0 = np.exp(sol.x[:3]) * np.array([p["kp"], p["kv"], j0n])
     kv_eff, c_acc = kv * j0 / (j0 + jr), j0n / (j0 + jr)

@@ -27,7 +27,7 @@ def test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses(se
     after = X.plate_error(truth, X.moved(cam0, d))
     assert before["rms"] > 0.5 * mm  # the offset matters
     assert after["rms"] < 0.2 and after["max"] < 0.5, (before, after, d, hidden)  # mm on the plate
-    assert rms < 0.15  # px
+    assert rms < 0.6  # px (the plate-pose noise, 0.1 mm ≈ 0.3 px, is most of it)
 
 
 @pytest.mark.parametrize("seed, mm, deg", [(0, 1.0, 0.5), (1, 3.0, 1.0), (2, 5.0, 2.0)])
