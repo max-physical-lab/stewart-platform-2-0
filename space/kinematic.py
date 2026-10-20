@@ -13,8 +13,9 @@ A stop (the violation that ends a move) is {type, …}:
                                     more than its step)
                   {legs, within, joint} (a joint's swing over the error ball
                                     does not shrink order by order: space/error.py)
-  condition       {sigma, cond, within?} (with the error: the rod lines'
-                                    σ_min under the margin, space/condition.py)
+  condition       {sigma, cond, need, within} (with the error: the rod lines'
+                                    σ_min under the margin plus its fall
+                                    over the ball, space/condition.py)
 """
 
 from __future__ import annotations
@@ -36,7 +37,7 @@ def kinematic(P, pose, limits, partners: bool = True, err=None) -> dict:
     j = None
     if "stop" not in s and limits is not None:
         j = limits.first(r.q, partners=partners, slack=s["dq"])
-    c = condition.first(P, r, s["ball"], err) if "stop" not in s and not j and err else None  # the machine's margin
+    c = condition.first(P, r, err) if "stop" not in s and not j and err else None  # the machine's margin
     if "stop" not in s and not j and not c:
         return {"r": r, "stop": None, "dq": s["dq"], "ball": s.get("ball"), "ratio": s.get("ratio"),
                 "rigid": s.get("rigid")}
@@ -67,7 +68,7 @@ def stop_text(s) -> str:
     if s["type"] == "singular":
         return f"near a singularity (parts move {fixed(s['moved'], 1)} mm in a step under the tolerance)"
     if s["type"] == "condition":
-        return f"ill-conditioned{within}: the rod lines' σ_min {fixed(s['sigma'], 3)} < {s['cond']}"
+        return f"ill-conditioned{within}: the rod lines' σ_min {fixed(s['sigma'], 3)} < {fixed(s['need'], 3)}"
     if s["type"] == "joint":
         what = "clearance" if s.get("partner") else "limit"
         less = f" − {fixed(s['slackDeg'], 1)}° error" if s["slackDeg"] > 0 else ""

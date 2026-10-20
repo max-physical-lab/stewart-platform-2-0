@@ -142,7 +142,7 @@ A = home + (−22.5, 113.2, −30.4, 9.0°, 22.9°, 7.9°)，σ_min 0.077（認�
 ## 6. 建議與待辦
 
 決策（都會改預設行為；1、3、4、5 已由後續分支採用）：
-1. **動作空間加條件邊際**（已採用：`space/condition.py`，σ_min(Ã) ≥ 0.25 於姿態與誤差球的 27 個狀態，SEARCH 13；任務盒、平衡錐、打擊面最低 0.38，不受影響）：在 `space/` 的姿態判定加一條「線性重力下垂 `sagMm` ≤ 0.5 mm」（`mech/singular.py` 的 Jq、`mech/dynamics.py` 的 g、`drive_loop` 的 k；每姿態 ~1 ms），或等價的 σ_min(Ã) ≥ 0.25。刪 ~11.5 % 的認證體積，全在邊緣；極值（`motion_space.json` extents）會縮。改了要 `SEARCH` 加一、重跑 `npm run space`。若不想動空間，至少 Stream 的接受與 Move 的規劃都要用同一條。
+1. **動作空間加條件邊際**（已採用：`space/condition.py`，σ_min(Ã) ≥ 0.25 於整個誤差球（姿態本身的 σ ≥ 0.25 + 0.08），SEARCH 13；任務盒、平衡錐、打擊面最低 0.38，不受影響）：在 `space/` 的姿態判定加一條「線性重力下垂 `sagMm` ≤ 0.5 mm」（`mech/singular.py` 的 Jq、`mech/dynamics.py` 的 g、`drive_loop` 的 k；每姿態 ~1 ms），或等價的 σ_min(Ã) ≥ 0.25。刪 ~11.5 % 的認證體積，全在邊緣；極值（`motion_space.json` extents）會縮。改了要 `SEARCH` 加一、重跑 `npm run space`。若不想動空間，至少 Stream 的接受與 Move 的規劃都要用同一條。
 2. ~~修 Stream 崩潰~~：已修（`claude/stream-gravity`，§5.4）。
 3. ~~扭擊手勢上限~~：已改（`HIT["torque"]` 0.8 → 0.5 N·m·s，`claude/hit-cap-chirp`；roll 的 stall 門檻 0.795）。
 4. ~~電池的 chirp~~：已改（0.5–100 Hz，`claude/hit-cap-chirp`）。

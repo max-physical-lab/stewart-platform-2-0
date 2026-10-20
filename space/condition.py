@@ -7,21 +7,25 @@ type-2 singularity, where the drives' stiffness along the gap direction
 vanishes: at σ 0.077 the plant sags 7.8 mm under its own weight from < 1 mrad
 of crank error and its lowest mode drops from 40 to 10 Hz. The machine's
 space (the one with the operating error, space/kinematic.py) keeps σ_min ≥
-COND at the pose and at every state of its error ball (the 27 states
-space/error.py solves: sampled, not proven — a performance margin, not a
-clearance; read only when the pose's own σ is within CUSHION of COND: over
-2291 poses spanning the extents the states fall at most 0.049 below the
-pose's, so the 27 states (145 µs) are skipped for most poses). COND 0.25 ≈
-a linear gravity sag ≤ 0.5 mm; it cuts ~11.5 % of the volume, at the edges. Measured on 2026-10-20's space before adopting it:
-the task box (±25 mm, ±15°, yaw ±20°) about zero and about home, home's
-Balance cones and Return's strike sheets all stay ≥ 0.38."""
+COND over its whole error ball: the pose's own σ must clear COND + FALL, FALL
+the most σ falls over the ball (sampled: over 11,728 poses with σ 0.15–0.6,
+its 27 states fell at most 0.056 below the pose's near the margin (σ 0.25–0.35),
+0.072 anywhere; FALL 0.08, scaled with the ball's size e). A bound on the
+pose's own σ, not the ball's sampled states: those are fixed in world axes,
+so their minimum is not invariant under the machine's symmetries (a pose and
+its 120° image disagreed, tests/test_space_symmetry.py); σ is. A performance
+margin, not a clearance. COND 0.25 ≈ a linear gravity sag ≤ 0.5 mm; it cuts
+~11.5 % of the volume, at the edges. Measured on 2026-10-20's space before
+adopting it: the task box (±25 mm, ±15°, yaw ±20°) about zero and about
+home, home's Balance cones and Return's strike sheets all stay ≥ 0.38."""
 
 from __future__ import annotations
 
 import numpy as np
 
-COND = 0.25  # σ_min(Ã) the machine's space keeps
-CUSHION = 0.15  # the ball's states read below COND + this (3× the largest fall measured over the ball)
+COND = 0.25  # σ_min(Ã) the machine's space keeps over the error ball
+FALL = 0.08  # the most σ falls over the operating error's ball (e 1.5 mm; scaled with e)
+E_FALL = 1.5  # mm: the ball FALL was measured on (space/error.py ERR)
 L = 100.0  # mm: the wrench's characteristic length (mech/singular.py L, design/coverage.py's)
 
 
@@ -38,12 +42,10 @@ def sigma(P, q, Tp, bodies=None) -> np.ndarray:
     return np.linalg.svd(A, compute_uv=False)[..., -1]
 
 
-def first(P, r, ball, err: dict) -> dict | None:
-    """The condition stop at a solved pose r and its error ball's states, or None."""
+def first(P, r, err: dict) -> dict | None:
+    """The condition stop at a solved pose r (with the operating error err), or None."""
     s = float(sigma(P, r.q, r.Tp, r.bodies))
-    within = None
-    if COND <= s < COND + CUSHION:
-        s, within = float(sigma(P, ball.q, ball.Tp).min()), err["e"]
-    if s >= COND:
+    need = COND + FALL * err["e"] / E_FALL
+    if s >= need:
         return None
-    return {"type": "condition", "sigma": s, "cond": COND, **({"within": within} if within else {})}
+    return {"type": "condition", "sigma": s, "cond": COND, "need": need, "within": err["e"]}
