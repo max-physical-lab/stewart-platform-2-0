@@ -47,5 +47,6 @@ def warm(catch, host) -> None:
         bal.frame(frame(t, 0.0), host)
         bal.pose(t, host)
     del flight, bal
+    gc.unfreeze()  # (a caller that froze before: its objects collectable again; catching/trial.py run unfreezes after)
     gc.collect()
     gc.freeze()
