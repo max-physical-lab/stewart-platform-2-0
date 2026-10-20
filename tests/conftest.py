@@ -71,6 +71,26 @@ def frozen_servo():
         yield servo
 
 
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item, call):
+    rep = yield
+    setattr(item, f"rep_{rep.when}", rep)
+    return rep
+
+
+@pytest.fixture(autouse=True)
+def _no_batch_scheduler_survives(request):
+    """A `cloud-batch.sh run` that a test started (tests/batch_driver.py Run) does not outlive it: five of them once polled for hours as
+    orphans after failed tests. A scheduler still alive at teardown is killed with its whole tree, and a test that PASSED while leaving one
+    fails (it forgot to end it); a failed test is already reported, the kill is only cleanup."""
+    yield
+    import sys  # noqa: PLC0415
+    drv = sys.modules.get("batch_driver")
+    left = drv.reap() if drv else []
+    rep = getattr(request.node, "rep_call", None)
+    assert not left or (rep is not None and rep.failed), f"the test left cloud-batch scheduler(s) running (killed): pids {left}"
+
+
 STALE = "STALE-SKIP"
 
 
