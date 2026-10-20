@@ -24,7 +24,7 @@ from dataclasses import asdict, replace
 from balance.extcam import EXT3, RIM_PRESETS, rim
 
 from .extcam_fishmetrics import extras
-from .extcam_fishrep import report
+from .extcam_fishrep import detail, report
 from .extcam_layout import OUT, Layout, evaluate, flags
 from .extcam_sim import jsonable
 
@@ -68,8 +68,13 @@ def mixed() -> list[Layout]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--stages", default="12")
+    ap.add_argument("--report", action="store_true", help="only rewrite fish.md from the last fish.json")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
+    if a.report:
+        d = json.loads((OUT / "fish.json").read_text())
+        (OUT / "fish.md").write_text(report(d["base"], d["rows"]) + "\n\n" + detail(d["rows"]))
+        return
     rows: list[dict] = []
     with ProcessPoolExecutor(int(os.environ.get("SP2_WORKERS", 4))) as ex:
         base = list(ex.map(job, [Layout.of(n) for n in RIM_PRESETS]))  # ext3_best, ext3_listed
@@ -78,7 +83,7 @@ def main() -> None:
         for st in a.stages:
             rows += list(ex.map(job, sweep() if st == "1" else mixed(), chunksize=2))
     (OUT / "fish.json").write_text(json.dumps({"base": base, "rows": rows}, indent=1, default=jsonable))
-    md = report(base, rows)
+    md = report(base, rows) + "\n\n" + detail(rows)
     (OUT / "fish.md").write_text(md)
     print(md)
 

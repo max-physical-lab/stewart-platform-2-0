@@ -262,6 +262,11 @@ RIM_PRESETS = {
     "ext3_best": {"mode": "320x240@480", "az0": 7.5, "elev": 45.0, "roll": 90.0},
     # cheap/robust: only the module's LISTED mode (1280x960@120, 3 USB buses), 30 deg from each leg mount
     "ext3_listed": {"mode": "1280x960@120", "az0": 15.0, "elev": 45.0, "roll": 90.0},
+    # equidistant fisheyes (balance/extfish.py; design/extcam_fish.py, docs/hardware/extcam.md): the rim cameras look up, tilted
+    # 30° in from the zenith; 1280x960@120 (the ball is too small at 320x240 beyond ~1.2 m), 3 USB buses
+    "ext3_fish160": {"mode": "1280x960@120", "lens": "fish160", "az0": 30.0, "elev": 60.0, "roll": 0.0},
+    "ext3_fish180": {"mode": "1280x960@120", "lens": "fish180", "az0": 30.0, "elev": 60.0, "roll": 0.0},
+    "ext3_fish160_up": {"mode": "1280x960@120", "lens": "fish160", "az0": 0.0, "elev": 90.0, "roll": 90.0},  # straight up
 }
 
 

@@ -62,7 +62,7 @@ class Layout:
     def of(name: str) -> "Layout":
         """The layout of a balance/extcam.py RIM_PRESETS entry."""
         kw = RIM_PRESETS[name]
-        return Layout(az0=kw["az0"], elev=(kw["elev"],) * 3, mode=kw["mode"], roll=kw["roll"])
+        return Layout(az0=kw["az0"], elev=(kw["elev"],) * 3, mode=kw["mode"], roll=kw["roll"], lens=kw.get("lens", "2.4mm/102°"))
 
     def spec(self):
         return EXT3.mode(self.mode).lens(self.lens)

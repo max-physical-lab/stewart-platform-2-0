@@ -69,3 +69,18 @@ def report(base: list[dict], rows: list[dict]) -> str:
         md.append(f"ext3_best ranks {len(beat) + 1} of {len(allr)} by {key} ({ref[key]:.3f}); {len(beat)} candidates beat it: "
                   + ", ".join(sorted({family(r) for r in beat})))
     return "\n".join(md)
+
+
+def detail(rows: list[dict]) -> str:
+    """The user's sweep: 160° and 180° equidistant, elevation 80–120°, all three or one outward + two zenith, per mode: the best of the
+    rolls and azimuths by J_eq, with everything the question asked for."""
+    ok = [r for r in rows if r["post_deg"] >= SLACK and family(r).startswith("fish")]
+    md = [HEAD.replace("| what |", "| lens / family / mode |"), "|" + "---|" * (HEAD.count("|") - 1)]
+    for lens in ("fish160", "fish180"):
+        for fam in ("fish all3", "fish one-out"):
+            for mode in ("1280x960@120", "320x240@480"):
+                for e in (80.0, 90.0, 95.0, 100.0, 105.0, 110.0, 120.0):
+                    q = [r for r in ok if r["layout"]["lens"] == lens and family(r) == fam and r["layout"]["mode"] == mode and r["layout"]["elev"][0] == e]
+                    if q:
+                        md.append(line(f"{lens} {fam.split()[1]} {mode.split('@')[0]} {e:g}°", max(q, key=lambda r: r["J_eq"])))
+    return "\n".join(md)
