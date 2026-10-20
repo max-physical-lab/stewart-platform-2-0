@@ -22,14 +22,15 @@ def test_a_catch_that_cannot_be_built_is_refused_to_its_page_and_changes_nothing
     (host/commands.py run)."""
     import catching.machine
     import host.automodes
-    from host.catch import Catch, CatchSpec
+    from catching.steer import SteerCatch
+    from host.catch import CatchSpec
 
     if why == "no home.heave":
         rig, space = catching.machine.assets()
         old = {**space, "home": {k: v for k, v in space["home"].items() if k != "heave"}}
         monkeypatch.setattr(catching.machine, "assets", lru_cache(lambda: (rig, old)))
     else:
-        monkeypatch.setattr(host.automodes, "Catch", partial(Catch, spec=CatchSpec(z_wait=999.0)))
+        monkeypatch.setattr(host.automodes, "SteerCatch", partial(SteerCatch, spec=CatchSpec(z_wait=999.0)))
     said: list = []
     monkeypatch.setattr(live, "emit", said.append)
     mode, policy = live.mode, live.host.mode

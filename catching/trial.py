@@ -51,6 +51,7 @@ from .machine import assets
 from .offtick import metrics as offtick_metrics, offtick, timed
 from .oracle import SEATED_MM, SETTLED_HOP
 from .plan import warm
+from .steer import SteerCatch
 from .stroke import Log, sensed
 from . import worlderr
 from .tickwarm import warm as tickwarm
@@ -65,8 +66,8 @@ DURATION = 2.5  # s after it
 
 def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
         spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
-        level=(0.0, 0.0), duration: float = DURATION, catch: type[Catch] = Catch, hold: float = 0.0, ext=None,
-        told: bool | str = False, belief: str = "command", on_step=None, planner: str = "tick",
+        level=(0.0, 0.0), duration: float = DURATION, catch: type[Catch] = SteerCatch, hold: float = 0.0, ext=None,
+        told: bool | str = False, on_step=None, planner: str = "tick",
         world: WorldErr = NOMINAL) -> tuple[dict, dict]:
     """`ext` (balance/exttrack.py ExtOpt): external cameras feed the flight filter (None: the camera under the plate
     alone, as ever). `told`: the host is told the release at once (host/extfeed.py `expect`: the exact release state on
@@ -76,15 +77,14 @@ def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: Camer
     p, runner, live, control = setup(ball, truth, camera, spec, flight, seed, level, catch, ext, planner, world)
     enabled = gc.isenabled()
     try:
-        return _play(p, runner, live, control, case, spec, duration, hold, told, belief, on_step)
+        return _play(p, runner, live, control, case, spec, duration, hold, told, on_step)
     finally:  # the caller's collector as it was; tickwarm's freeze of the setup undone (else every trial in a pool
         gc.unfreeze()  # worker stays frozen: its plant and cycles never collected, memory growing per trial)
         (gc.enable if enabled else gc.disable)()
 
 
 def _play(p: Plant, runner: Runner, live, control: ControlSpec, case: dict, spec: CatchSpec, duration: float,
-          hold: float, told, belief: str, on_step) -> tuple[dict, dict]:
-    runner.host.belief_kind = belief  # (host/host.py BELIEFS; "command" as Host builds it)
+          hold: float, told, on_step) -> tuple[dict, dict]:
     runner.advance(p.t + spec.rise + WARMUP)
     p.place_ball(case["xy"], case["height"], case.get("v", (0.0, 0.0, 0.0)))
     if hold > 0:  # held still where it starts (a hand, a holder), in the camera's view, then let go
@@ -129,9 +129,9 @@ def _play(p: Plant, runner: Runner, live, control: ControlSpec, case: dict, spec
 
 def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
           spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
-          level=(0.0, 0.0), kind: type = Catch, ext=None, planner: str = "tick",
+          level=(0.0, 0.0), kind: type = SteerCatch, ext=None, planner: str = "tick",
           world: WorldErr = NOMINAL) -> tuple[Plant, Runner, Catch, ControlSpec]:
-    """The plant (its ball `truth`), and its host in Catch mode (`kind`: Catch or a variant's) on the plant's
+    """The plant (its ball `truth`), and its host in Catch mode (`kind`: the live host's, SteerCatch, or a variant's) on the plant's
     clock."""
     warm()  # the planner's kernels loaded before the trial, as the live host does (else its first plan's wall
     # time is numba's cache load, 25–35 ms: plan_ms_max)

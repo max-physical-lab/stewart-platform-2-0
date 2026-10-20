@@ -123,7 +123,7 @@ def fmt(r: dict) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("paths", type=Path, nargs="+")
-    ap.add_argument("--base", default="today")
+    ap.add_argument("--base", default="default")
     ap.add_argument("--json", type=Path)
     a = ap.parse_args()
     runs = load(a.paths)

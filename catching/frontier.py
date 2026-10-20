@@ -17,7 +17,7 @@ binds); every variant runs the same draws (the seed is the point's and the
 trial's), so their differences are the planner's, not the dice's.
 
     uv run python -m catching.frontier [--ball golf pingpong] [--h 30 100 …] [--r 0 40 …] [--phi 0 30]
-        [-n 8] [--variant today] [-j N] [-o design/out/catching]
+        [-n 8] [--variant default] [-j N] [-o design/out/catching]
 """
 
 from __future__ import annotations
@@ -87,12 +87,12 @@ def trial(job, on_step=None) -> dict:
     v = VARIANTS[variant]()
     b = BALLS[c["ball"]]
     truth = replace(b, restitution=b.restitution + c["de"], mu=b.mu * c["mu"], cd=b.cd * c["cd"])
-    cam = v.camera(CameraSpec(latency=c["latency"], noise_px=c["noise_px"], noise_d_px=c["noise_px"]))
+    cam = CameraSpec(latency=c["latency"], noise_px=c["noise_px"], noise_d_px=c["noise_px"])
     case = release(c)
     try:
-        m, _ = run(case, c["ball"], truth, cam, spec=v.spec, flight=v.flight, seed=c["seed"],
+        m, _ = run(case, c["ball"], truth, cam, seed=c["seed"],
                    level=tuple(c["level"]), duration=DURATION, catch=v.catch, hold=c.get("hold", 0.0), ext=v.ext,
-                   told=v.told, belief=v.belief, on_step=on_step, planner=c.get("planner", "tick"),
+                   told=v.told, on_step=on_step, planner=c.get("planner", "tick"),
                    world=WorldErr(**c.get("world", {})))
     except (ValueError, RuntimeError) as e:  # a failed trial is a lost ball, not a dead run
         m = {"lost": True, "error": f"{type(e).__name__}: {e}"}
@@ -128,7 +128,7 @@ def main() -> None:
     ap.add_argument("--phi", type=float, nargs="+", default=PHI)
     ap.add_argument("-n", type=int, default=8)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--variant", default="today", choices=sorted(VARIANTS))
+    ap.add_argument("--variant", default="default", choices=sorted(VARIANTS))
     ap.add_argument("--hold", type=float, default=0.0, help="s the ball is held in view where it starts first")
     ap.add_argument("--level-scale", type=float, default=1.0,
                     help="the hidden level error drawn × this (the world's, not the host's: 0 = a level machine)")
