@@ -33,6 +33,7 @@ class World:
     camera: CameraSpec = field(default_factory=CameraSpec)
     servo: dict | None = None  # the drives' hidden fit: kp, kv, td ... (balance/plant.py `servo`)
     j0: float | None = None  # the rotor inertia, kg·m² (balance/whatif.py set_j0); None: the bench's
+    cam: np.ndarray | None = None  # the marker camera's hidden offset from the rig's (ident/extrinsics.py `moved`: mm, deg, f scale)
 
 
 def plant_of(w: World) -> Plant:
@@ -111,6 +112,9 @@ def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
     host.mode = Follow(pose_of_t)  # pyright: ignore[reportAttributeAccessIssue]  # Host.mode takes any mode
     rec = Recorder().attach(host)
     sensor = None if marks is None else MarkerSensor(p, marks, w.camera, w.seed)
+    if sensor is not None and w.cam is not None:
+        from .extrinsics import moved
+        sensor.cam = moved(sensor.cam, w.cam)
     t0 = p.t
     events = [(t0 + t, fn) for t, fn in taps]
     Runner(host, machine, sensor, events).advance(t0 + seconds)

@@ -45,3 +45,21 @@ def test_a_rim_camera_is_found_from_a_jig_on_the_plate(seed, mm, deg):
         before, after = X.ray_error(truth, cam, volume), X.ray_error(truth, X.moved_ext(cam, d), volume)
         assert visible.sum() >= 6
         assert after["rms"] < 1.0 and after["rms"] < 0.5 * before["rms"], (before, after)
+
+
+@pytest.mark.parametrize("seed, mm, deg, df", [(0, 3.0, 1.0, 0.005)])
+def test_the_camera_is_found_in_the_sim_from_the_plate_standing_at_the_homing_poses(seed, mm, deg, df):
+    """End to end on the simulated machine: the marker camera has a hidden offset, the host takes the plate through the
+    homing poses (zero error calibrated away), the pixels of each hold fit the camera."""
+    import json
+
+    from ident import sim
+    rng = np.random.default_rng(seed)
+    cam0 = Camera(json.load(open("web/assets/rig.json")))
+    hidden = np.r_[rng.normal(0, mm / np.sqrt(3), 3), rng.normal(0, deg / np.sqrt(3), 3), df]
+    obs, _, _ = sim.hold_markers(sim.World(seed=seed, cam=hidden), POSES)
+    d, cov, rms = X.solve(cam0, obs)
+    before, after = X.plate_error(X.moved(cam0, hidden), cam0), X.plate_error(X.moved(cam0, hidden), X.moved(cam0, d))
+    assert before["rms"] > 1.0
+    assert after["rms"] < 0.3 and after["max"] < 0.6, (before, after, d, hidden)
+    assert rms < 0.6, rms
