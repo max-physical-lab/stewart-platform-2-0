@@ -63,10 +63,11 @@ class Stub(Learner):  # pyright: ignore[reportIncompatibleVariableOverride] — 
         self.frames, self.contacts, self.past = deque(), [], deque()
         self.level, self.paths, self.strike, self.z_b, self.ball = level, paths, None, 0.0, None  # pyright: ignore[reportAttributeAccessIssue] — stand-ins
         self.spec = SimpleNamespace(level=True)  # pyright: ignore[reportAttributeAccessIssue] — stand-ins
-        self.flight = SimpleNamespace(bounces=0, measure=lambda px, d, R: (np.zeros(3), np.eye(3)))  # pyright: ignore[reportAttributeAccessIssue] — stand-ins
+        self.flight = SimpleNamespace(bounces=0, resets=0, measure=lambda px, d, R: (np.zeros(3), np.eye(3)))  # pyright: ignore[reportAttributeAccessIssue] — stand-ins
         self.kappa = SimpleNamespace(new_throw=lambda: None, law=lambda: "after",  # pyright: ignore[reportAttributeAccessIssue] — stand-ins
                                      observe=lambda *a: {"t": 0.5, "v_in": 0, "v_out": 0}, sd=0.02)
-        self.planner = SimpleNamespace(law="before", sig=None)  # pyright: ignore[reportAttributeAccessIssue] — stand-ins
+        self.planner = SimpleNamespace(law="before", sig=None)
+        self.b_flight, self.b_seen = None, 0  # pyright: ignore[reportAttributeAccessIssue] — stand-ins
 
 
 class Path:
@@ -77,6 +78,19 @@ class Path:
         return 0.0 if d else self.v
 
 
+def test_a_bounce_counted_between_frames_is_a_contact(rig_json):
+    """An external camera's views move the filter between frames: its bounce is still the frame's contact."""
+    seen = []
+    lv = SimpleNamespace(observe=lambda m, pose, u, law, ball, trim: seen.append(pose), new_throw=lambda: None)
+    s = Stub(lv, (Path(1.0), Path(2.0), Path(5.0)))
+    host = SimpleNamespace(trim=None, level=lv)
+    s._learn(SimpleNamespace(t=0.4, px=np.zeros(2), d_px=10.0), np.eye(3), False, host)
+    s.flight.bounces = 1  # counted by a view, not by this frame
+    s._learn(SimpleNamespace(t=0.5, px=np.zeros(2), d_px=10.0), np.eye(3), False, host)
+    s._contacts(np.inf)
+    assert len(seen) == 1
+
+
 def test_the_learner_feeds_the_first_contact_with_its_own_plan_and_trim(rig_json):
     seen = []
     lv = SimpleNamespace(observe=lambda m, pose, u, law, ball, trim: seen.append((pose, law, trim)), new_throw=lambda: None)
@@ -84,10 +98,10 @@ def test_the_learner_feeds_the_first_contact_with_its_own_plan_and_trim(rig_json
     host = SimpleNamespace(trim=np.full(6, 0.01), level=lv)
     f = SimpleNamespace(t=0.5, px=np.zeros(2), d_px=10.0)
     s.flight.bounces = 1  # contact 1 of the flight
-    s._learn(f, np.eye(3), 0, False, host)
+    s._learn(f, np.eye(3), False, host)
     s.paths, host.trim = (Path(9.0), Path(9.0), Path(9.0)), None  # the plan and trim change before it is measured
     s.flight.bounces = 2  # contact 2: spun, not used
-    s._learn(SimpleNamespace(t=0.55, px=np.zeros(2), d_px=10.0), np.eye(3), 1, False, host)
+    s._learn(SimpleNamespace(t=0.55, px=np.zeros(2), d_px=10.0), np.eye(3), False, host)
     s._contacts(np.inf)
     assert len(seen) == 1
     pose, law, trim = seen[0]
