@@ -51,7 +51,7 @@ def sweep(heights_m=LADDER, balls=("golf", "pingpong"), ex=None) -> list[dict]:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     ap.add_argument("-j", type=count, default=None, help="worker processes (default: space/cores.py)")
     ap.add_argument("-o", "--out", default="design/out/catching")
     a = ap.parse_args()

@@ -128,6 +128,7 @@ class Session:
         try:
             async with self.lock:
                 await self._ready()
+                assert self.live is not None  # _ready
                 self.live.gate.watch(True)
                 self.ids += 1
                 me = self.ids
@@ -196,8 +197,9 @@ class Session:
             if self.live is not None:
                 live, self.live = self.live, None
                 await _stopped(live)
-                if self.keep is not None:  # stopped between chunks: kept, unless it had died
-                    keep = (lambda: snapshot.discard(self.keep)) if live.fatal else (lambda: snapshot.keep(live, self.keep))
+                kept = self.keep
+                if kept is not None:  # stopped between chunks: kept, unless it had died
+                    keep = (lambda: snapshot.discard(kept)) if live.fatal else (lambda: snapshot.keep(live, kept))
                     await asyncio.shield(asyncio.get_running_loop().run_in_executor(None, keep))
 
 

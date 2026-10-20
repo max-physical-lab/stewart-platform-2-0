@@ -9,11 +9,13 @@ machine (host/world.py fell).
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import mujoco
 import numpy as np
 
 from . import hit
-from .ball import CONTACT_W, damping_ratio, park, unpark
+from .ball import CONTACT_W, Ball, Drag, damping_ratio, park, unpark
 from .hit import PARTS
 
 MM = 1e-3
@@ -56,6 +58,19 @@ def place_table(m: mujoco.MjModel, z: float | None = None) -> float:
 class BallWorld:
     """Plant's ball methods (it has m, d, ball, synced, plate_top, plate_frame, view, _forward)."""
 
+    m: mujoco.MjModel  # Plant's (declared, not set: Plant.__init__ sets them)
+    d: mujoco.MjData
+    ball: Ball | None
+    table: float  # m
+    plate_top: float  # mm
+    synced: bool
+    _drag: Drag | None
+    if TYPE_CHECKING:
+        def flush(self) -> None: ...
+        def view(self) -> mujoco.MjData: ...
+        def plate_frame(self) -> tuple[np.ndarray, np.ndarray]: ...
+        def _forward(self) -> None: ...
+
     def _ball_world(self) -> None:
         """After compile (`table` placed): the ball's contact state `hits` (balance/hit.py: its spring
         ω, touched last step, its lowest z since host/world.py fell read it), its constants for
@@ -69,7 +84,7 @@ class BallWorld:
         other[px] = 0
         rest = [int(np.bitwise_or.reduce(other[m.geom_bodyid == b])) for b in bodies]  # each body's other geoms'
         self._px = px.astype(np.int64), np.array([[b, r | PARTS, r] for b, r in zip(bodies, rest)], np.int64).reshape(-1, 3)
-        if not self.ball:
+        if not self.ball or self._drag is None:
             return
         b, g, plate = self.ball, m.geom("ball").id, m.body("plate").id
         box = hit.bound(m, g, b.radius, self.table)
@@ -104,21 +119,23 @@ class BallWorld:
         self.hits[3] = 0.0 if on else 1.0  # written whatever the arrays hold now (hit.parts writes on a change)
         self._parts(on)
 
-    def _unpark(self) -> None:
+    def _unpark(self) -> Ball:
         """The ball in play (balance/ball.py unpark), the parts with it; a new approach (its spring
-        from its speed), its lowest z anew."""
-        unpark(self.m, self.ball)
+        from its speed), its lowest z anew. It: the ball (no ball: unpark's ValueError)."""
+        if (ball := self.ball) is None:
+            raise ValueError("this plant has no ball")  # unpark's, before it touches anything
+        unpark(self.m, ball)
         self._parts(True)
         self.hits[1], self.hits[2] = 0.0, np.inf
-
+        return ball
     def place_ball(self, xy_mm=(0.0, 0.0), height_mm: float = 0.0, v_mm_s=(0.0, 0.0, 0.0)) -> None:
         """Put the ball at (x, y) on the plate top (plate frame), `height_mm`
         above touching it, moving at v (world, mm/s), not spinning. Until
         then it is parked: no contact, no weight (balance/ball.py)."""
-        self.flush()  # pyright: ignore[reportAttributeAccessIssue]  # Plant's: d at the clock before it is set
-        self._unpark()
+        self.flush()  # d at the clock before it is set
+        ball = self._unpark()
         R, x = self.plate_frame()
-        local = np.array([*xy_mm, self.plate_top + self.ball.radius / MM + height_mm]) * MM
+        local = np.array([*xy_mm, self.plate_top + ball.radius / MM + height_mm]) * MM
         j = self.m.joint("ball")
         self.d.qpos[j.qposadr[0]:j.qposadr[0] + 7] = [*(R @ local + x), 1, 0, 0, 0]
         self.d.qvel[j.dofadr[0]:j.dofadr[0] + 6] = [*(np.asarray(v_mm_s, float) * MM), 0, 0, 0]
@@ -127,7 +144,7 @@ class BallWorld:
     def release_ball(self, p_mm, v_mm_s, spin=(0.0, 0.0, 0.0)) -> None:
         """Let the ball go anywhere: its center at p (world mm), moving at v (mm/s), spinning at
         `spin` (rad/s, world: the ball's frame is the world's at release, so its free joint's)."""
-        self.flush()  # pyright: ignore[reportAttributeAccessIssue]  # Plant's: d at the clock before it is set
+        self.flush()  # d at the clock before it is set
         self._unpark()
         j = self.m.joint("ball")
         self.d.qpos[j.qposadr[0]:j.qposadr[0] + 7] = [*(np.asarray(p_mm, float) * MM), 1, 0, 0, 0]
@@ -146,7 +163,7 @@ class BallWorld:
 
     def park_ball(self) -> None:
         """Take the ball out of the world again (balance/ball.py park)."""
-        self.flush()  # pyright: ignore[reportAttributeAccessIssue]  # Plant's: d at the clock before it is set
+        self.flush()  # d at the clock before it is set
         park(self.m, self.d, self.ball)
         self._parts(False)
         self._forward()
@@ -158,7 +175,7 @@ class BallWorld:
 
     def kick(self, dv_mm_s) -> None:
         """Add dv (plate frame, mm/s; (2,) or (3,)) to the ball's velocity: a flick."""
-        self.flush()  # pyright: ignore[reportAttributeAccessIssue]  # Plant's: d at the clock before it is set
+        self.flush()  # d at the clock before it is set
         R, _ = self.plate_frame()
         j = self.m.joint("ball")
         dv = np.zeros(3)
@@ -170,7 +187,7 @@ class BallWorld:
         """(ball qpos, ball dof, ball body, plate body) addresses: the name lookups once (each ~1 µs)."""
         ids = self.__dict__.get("_ballids")
         if ids is None:
-            m = self.m  # pyright: ignore[reportAttributeAccessIssue]  # Plant's
+            m = self.m
             j = m.joint("ball")
             ids = self._ballids = (int(j.qposadr[0]), int(j.dofadr[0]), m.body("ball").id, m.body("plate").id)
         return ids
@@ -181,12 +198,14 @@ class BallWorld:
         both relative to the plate; plus world position and velocity. (One view, its rows by
         address, the cross product written out as numpy's: the same bits as by name and np.cross.)"""
         qa, da, bb, pb = self._ball_ids()
-        rd = self.view()  # pyright: ignore[reportAttributeAccessIssue]  # Plant's (balance/reads.py): its own arrays untouched
+        if (ball := self.ball) is None:
+            raise ValueError("this plant has no ball")  # unreachable: _ball_ids raised
+        rd = self.view()  # balance/reads.py: its own arrays untouched
         R, x = rd.xmat[pb].reshape(3, 3).copy(), rd.xpos[pb].copy()  # plate_frame()
         p = rd.qpos[qa:qa + 3]  # d's, or carried to now within a macro (balance/macro.py)
         v = rd.qvel[da:da + 3]
         local = R.T @ (p - x) / MM
-        local[2] -= self.plate_top + self.ball.radius / MM
+        local[2] -= self.plate_top + ball.radius / MM
         # the plate's motion at its frame origin xpos (XBODY; BODY is at the center of mass)
         vp = np.zeros(6)
         mujoco.mj_objectVelocity(self.m, rd, mujoco.mjtObj.mjOBJ_XBODY, pb, vp, 0)

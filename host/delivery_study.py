@@ -199,7 +199,7 @@ def table(js: dict, which: str = "common") -> str:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("-j", "--workers", type=int, default=None, help="default: space/cores.py")
     ap.add_argument("--seeds", default="1,2,3")
     ap.add_argument("--designs", default=",".join(DESIGNS), help="comma-separated keys of DESIGNS")

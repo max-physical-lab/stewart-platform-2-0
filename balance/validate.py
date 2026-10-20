@@ -186,7 +186,7 @@ def rest(ball: str, duration: float = 1.0) -> dict:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("-o", "--out", type=Path, default=ROOT / "design" / "out" / "balance")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)

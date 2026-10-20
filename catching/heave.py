@@ -18,6 +18,7 @@ import os
 import tempfile
 import time
 from pathlib import Path
+from typing import Any
 
 from twin.space import Space, current_signature
 
@@ -27,7 +28,7 @@ FAR = 400.0  # mm along ±z from pose 0: past both ends (the extents' z span is 
 
 def walk(space: Space) -> dict:
     """The centre line's z ends from pose 0 (the space ends at the last one)."""
-    out = {"stop": {}}
+    out: dict[str, Any] = {"stop": {}}
     for side, z in (("min", -FAR), ("max", FAR)):
         space.reset()
         w = space.segment([0, 0, z, 0, 0, 0])

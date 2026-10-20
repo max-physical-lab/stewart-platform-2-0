@@ -75,7 +75,7 @@ def run(seconds: float, hz: float, amp: float, axis: int, period: float = 2.0, i
 
 
 def main() -> None:
-    a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    a = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     a.add_argument("-s", "--seconds", type=float, default=20.0)
     a.add_argument("--hz", type=float, default=60.0)
     a.add_argument("--amp", type=float, default=20.0)

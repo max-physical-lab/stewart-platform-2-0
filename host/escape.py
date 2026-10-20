@@ -137,7 +137,7 @@ def descend(mover, start, target, margin: float, cancelled, progress=lambda stag
         progress("down what it rests on", 1 - max(now.values(), default=0.0) / worst0 if worst0 > 0 else 1.0)
         u, rate = direction(m, x, now, margin, target, rule.held, seen)
         if rate >= 0:
-            worst = sorted(now, key=now.get, reverse=True)[:3]
+            worst = sorted(now, key=lambda k: now[k], reverse=True)[:3]
             raise ValueError("no direction leaves what it rests on (" + ", ".join(
                 f"{_what(k)} {now[k]:.3f}" for k in worst) + f") after {n} samples")
         for _ in range(CHUNK):

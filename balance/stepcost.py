@@ -28,10 +28,10 @@ def kind(a: str, b: str) -> str:
     """A declared pair's kind by its geoms: frame (one part off the legs: the
     plate's pieces px_top_plate.N, the cover), same leg, cross leg (px_<part><leg>,
     a piece of one px_<part><leg>.N)."""
-    legs = [re.search(r"[a-z_](\d)$", re.sub(r"\.\d+$", "", g)) for g in (a, b)]
-    if not all(legs):
+    la, lb = (re.search(r"[a-z_](\d)$", re.sub(r"\.\d+$", "", g)) for g in (a, b))
+    if la is None or lb is None:
         return "frame"
-    return "same leg" if legs[0].group(1) == legs[1].group(1) else "cross leg"
+    return "same leg" if la.group(1) == lb.group(1) else "cross leg"
 
 
 class Timed:
@@ -65,11 +65,15 @@ class Timed:
             timed.n += 1
             timed.ncon += d.ncon
 
-        mujoco.mj_step, mujoco.MjSpec.from_file, Plant.__init__ = step, from_file, plain
+        mujoco.mj_step = step
+        setattr(mujoco.MjSpec, "from_file", from_file)  # noqa: B010 — a patch of a method, not a use of it
+        setattr(Plant, "__init__", plain)  # noqa: B010
         return self
 
     def __exit__(self, *_):
-        mujoco.mj_step, mujoco.MjSpec.from_file, Plant.__init__ = self.real, self.load, self.init
+        mujoco.mj_step = self.real
+        setattr(mujoco.MjSpec, "from_file", self.load)  # noqa: B010
+        setattr(Plant, "__init__", self.init)  # noqa: B010
 
     def us(self) -> float:
         return 1e6 * self.s / self.n
@@ -107,6 +111,8 @@ def main() -> None:
                 with Timed(keep, contacts) as t:
                     f()
                 best = t if best is None or t.us() < best.us() else best
+            if best is None:
+                raise ValueError("--repeat must be at least 1")
             print(f"  {label:<18} {best.us():7.1f} µs/step, {best.ncon / best.n:5.1f} contacts/step ({best.n} steps)",
                   flush=True)
 
