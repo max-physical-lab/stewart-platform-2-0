@@ -38,21 +38,23 @@ gate_scan() {  # gates_live, gates_age: the gates of this machine (tools/cloud-r
   done
 }
 
-set_budget() {  # MEMBUDGET and gate_hold for this tick. No gate about: the full lane share (MEMFULL: 0.9 of the RAM the box shows). A gate on its way or running:
-  # the batch starts nothing new until it is gone (gate_hold; running jobs are never touched) and its budget is the reserve (MEMRES) so that a gate that
-  # outstays SP2_GATE_HOLD_S (15 min: hung, or a long one) cannot starve the batch: after that the batch goes on within the reserve.
-  local was=$gate_hold
+set_budget() {  # MEMBUDGET, CAP and gate_hold for this tick. No gate about: the full lane share (MEMFULL: 0.9 of the RAM the box shows) and the hard slot cap (HARD).
+  # A gate on its way or running (a test:changed run, -m 'not slow and not timing': no timing test needs a quiet box): the batch goes on, within the reserve (MEMRES,
+  # SP2_BATCH_MEM_FRAC = 0.8 of the share: what the gate's workers need) and the nominal slots (SLOTS, not HARD); nothing over them and nothing opportunistic starts, and
+  # the newest opportunistic job is stopped (tools/cloud-batch-opp.sh). SP2_GATE_HOLD_S > 0 brings back the old hold: no new job at all for that many seconds of a gate.
+  local was=$gate_hold hold=${SP2_GATE_HOLD_S:-0}
   gate_scan
+  CAP=$HARD
   if [ "$gates_live" -gt 0 ]; then
-    MEMBUDGET=$MEMRES
-    gate_hold=0; [ "$gates_age" -gt "${SP2_GATE_HOLD_S:-900}" ] || gate_hold=1
+    MEMBUDGET=$MEMRES CAP=$SLOTS
+    gate_hold=0; [ "$hold" -le 0 ] || [ "$gates_age" -gt "$hold" ] || gate_hold=1
   else MEMBUDGET=$MEMFULL gate_hold=0; fi
   [ "$was" = "$gate_hold" ] || { [ "$gate_hold" = 1 ] && echo "cloud-batch: a gate is on its way ($gates_live): no new jobs until it is gone (running jobs go on)" || echo "cloud-batch: no gate holds the batch now"; }
   return 0
 }
 
-# fits <index>: the slots AND the memory (this job's n x its GB per process on top of the running jobs', within MEMBUDGET: the batch's share of the
+# fits <index>: the memory (the capacity that kills) and a soft cap on the processes forked (CAP); the CPU is a rate the kernel time-slices, not a capacity. The slots AND the memory (this job's n x its GB per process on top of the running jobs', within MEMBUDGET: the batch's share of the
 # box's RAM; the rest is the gates'. 0 = RAM unknown, no limit). A job wider than the box runs alone.
-slot_ok() { [ $((busy - oppn + J_n[$1])) -le "$SLOTS" ]; }  # (opportunistic jobs, tools/cloud-batch-opp.sh, are outside the books of the guaranteed ones)
+slot_ok() { [ $((busy - oppn + J_n[$1])) -le "$CAP" ]; }  # (CAP: the hard cap, the nominal slots while a gate is about; opportunistic jobs, tools/cloud-batch-opp.sh, are outside the guaranteed ones' books)
 mem_ok() { [ "$MEMBUDGET" -le 0 ] || [ $((memuse + J_n[$1] * J_mb[$1])) -le "$MEMBUDGET" ]; }
 fits() { { slot_ok "$1" && mem_ok "$1"; } || [ $((busy - oppn)) -eq 0 ]; }
