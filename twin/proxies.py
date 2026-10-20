@@ -45,7 +45,7 @@ from typing import NamedTuple
 
 import numpy as np
 from OCP.BRep import BRep_Tool
-from OCP.TopAbs import TopAbs_FACE, TopAbs_Orientation
+from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED  # pyright: ignore[reportAttributeAccessIssue]  # OCP exports it, its stubs do not
 from OCP.TopExp import TopExp_Explorer
 from OCP.TopLoc import TopLoc_Location
 from OCP.TopoDS import TopoDS
@@ -143,7 +143,7 @@ def tessellation(part) -> tuple[np.ndarray, np.ndarray]:
             tr, base = loc.Transformation(), len(pts)
             # OCCT orders a face's nodes by its surface's normal: a reversed face (or a mirroring Location)
             # turns them, so every triangle faces out (twin/cuts.py reads the outward normals)
-            turn = (ex.Current().Orientation() == TopAbs_Orientation.TopAbs_REVERSED) != tr.IsNegative()
+            turn = (ex.Current().Orientation() == TopAbs_REVERSED) != tr.IsNegative()
             pts += [tri.Node(k).Transformed(tr).Coord() for k in range(1, tri.NbNodes() + 1)]
             for k in range(1, tri.NbTriangles() + 1):
                 a, b, c = tri.Triangle(k).Get()
