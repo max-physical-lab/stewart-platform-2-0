@@ -1,4 +1,4 @@
-"""tools/lane-remote.sh: what runs here instead of the AWS box, and the day's budget guard.
+"""tools/lane-remote.sh: what runs here instead of the AWS box, and the budget guard.
 No AWS call: SP2_CLOUD_STATE is a scratch dir with a fresh `alive` and a `lane` file (the box
 'answers' from the cache), so the policy runs before anything would be shipped."""
 
@@ -40,8 +40,8 @@ def test_timing_serving_and_marked_timing_commands_stay_here(tmp_path, cmd):
     assert code == 0 and reason, (code, reason)
 
 
-def test_the_day_budget_refuses_a_boot(tmp_path):
-    """Spend past the budget (a high rate stands for a long day) and cloud_budget_ok says no."""
+def test_the_budget_refuses_a_boot(tmp_path):
+    """Spend past the budget (a high rate stands for a long run) and cloud_budget_ok says no."""
     state = tmp_path / "state"
     state.mkdir()
     now = int(time.time())
@@ -59,6 +59,24 @@ def test_a_small_ledger_passes(tmp_path):
     r = subprocess.run(["bash", "-c", f'. "{ROOT}/tools/cloud-lib.sh"; cloud_budget_ok && cloud_spent'],
                        capture_output=True, text=True, env={**os.environ, "SP2_CLOUD_STATE": str(state)})
     assert r.returncode == 0 and float(r.stdout) < 0.4  # 9 min of box + the flat $0.18 disk line
+
+
+def test_the_budget_counts_from_its_start_and_a_raise_keeps_the_start(tmp_path):
+    """The budget is a manual cap (no daily reset): spend before the start does not count; `set` raises the cap, `start` opens a new period."""
+    state = tmp_path / "state"
+    state.mkdir()
+    now = int(time.time())
+    (state / "ledger").write_text(f"i-old {now - 7200} {now - 3600} {now}\n")  # an hour of box, an hour ago
+    env = {**os.environ, "SP2_CLOUD_STATE": str(state), "CLOUD_RATE": "10"}
+    env.pop("CLOUD_CAP", None)
+    (state / "budget").write_text(f"5 {now - 1800}\n")  # a start after that hour: nothing is spent
+    ok = subprocess.run(["bash", "-c", f'. "{ROOT}/tools/cloud-lib.sh"; cloud_budget_ok && cloud_spent'], capture_output=True, text=True, env=env)
+    assert ok.returncode == 0 and float(ok.stdout) < 0.1, (ok.stdout, ok.stderr)
+    (state / "budget").write_text(f"5 {now - 9000}\n")  # a start before it: $10 of $5
+    no = subprocess.run(["bash", "-c", f'. "{ROOT}/tools/cloud-lib.sh"; cloud_budget_ok'], capture_output=True, text=True, env=env)
+    assert no.returncode == 1 and "cloud-budget.sh" in no.stderr
+    up = subprocess.run(["sh", str(ROOT / "tools/cloud-budget.sh"), "set", "15"], capture_output=True, text=True, env=env)
+    assert up.returncode == 0 and (state / "budget").read_text().split() == ["15", str(now - 9000)] and "left" in up.stdout
 
 
 def lib(tmp: Path, script: str) -> subprocess.CompletedProcess:

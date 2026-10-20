@@ -1,6 +1,6 @@
 """A ship that fails is tried again (tools/cloud-ship.sh cloud_ship_retry: SP2_SHIP_RETRIES = 2 more tries, SP2_SHIP_BACKOFF_S = 5 s then x3, 0 here),
 and when every try fails the failure line carries cloud-ship's own last stderr line. tools/lane-remote.sh --available says why there is no cloud
-(2: no key, 3: the day's budget is spent). Against the fake box of lane_remote_box.py; no AWS call is made."""
+(2: no key, 3: the budget is spent). Against the fake box of lane_remote_box.py; no AWS call is made."""
 
 import os
 import subprocess

@@ -1,5 +1,5 @@
 """The lane box's size follows the queue: tools/cloud-size.sh picks the smallest size that finishes the queue in ~60 min within the live
-quota, the widest job and the day's budget; cloud-up changes a stopped box of another size (in place, else replaces it); the ledger
+quota, the widest job and the budget; cloud-up changes a stopped box of another size (in place, else replaces it); the ledger
 bills a box at its own rate; cloud-batch boots what was picked and sizes its slots by the box's vCPUs and RAM. A fake `aws`; the real
 quota and the real resize come after the quota increase is approved (docs/compute.md)."""
 
@@ -46,7 +46,7 @@ def test_no_size_when_the_quota_is_unreadable_or_every_size_is_too_narrow_or_too
     (e.tmp / "bin" / "aws").write_text("#!/bin/sh\nexit 254\n")
     r = subprocess.run(["bash", str(TOOLS / "cloud-size.sh"), "pick", "100", "8", "10"], env=e.env, capture_output=True, text=True)
     assert r.returncode == 1 and "could not read the spot vCPU quota" in r.stderr
-    r, _ = _size(_sub(tmp_path, "c"), "pick", "9000", "8", "10", quota="128.0", CLOUD_DAY_BUDGET="0.2")
+    r, _ = _size(_sub(tmp_path, "c"), "pick", "9000", "8", "10", quota="128.0", CLOUD_CAP="0.2")
     assert r.returncode == 0 and r.stdout.strip() == "c8g.8xlarge", r.stderr  # 15 min of 12xlarge ($1.01/h) would be $0.25 of the $0.20 left
 
 
@@ -119,7 +119,7 @@ def test_a_stopped_box_is_kept_as_it_is(tmp_path, kind, env, args):
 
 def test_a_resize_checks_the_budget_first_so_it_never_destroys_a_box_it_cannot_replace(tmp_path):
     e = Env(tmp_path, FAKE_STOPPED="2026-10-20T01:00:00.000Z\ti-old\tstopped", FAKE_TYPE="c8g.8xlarge", FAKE_QUOTA="128.0",
-            FAKE_MODIFY_FAIL="no", CLOUD_DAY_BUDGET="0")
+            FAKE_MODIFY_FAIL="no", CLOUD_CAP="0")
     r = e.run("cloud-up.sh", "-t", "c8g.16xlarge")
     assert r.returncode == 1 and "budget" in r.stderr, r.stderr
     assert not e.called("modify-instance-attribute") and not e.called("terminate-instances") and not e.called("cancel-spot-instance-requests")
