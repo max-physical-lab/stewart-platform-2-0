@@ -1,5 +1,6 @@
-# Sourced (bash) by tools/cloud-batch.sh: the queue lock, the scheduler loop and the summary.
-# Expects from the caller: $Q $D $RUN $bdir $SLOTS $nvcpu $t_start $summary $TAB; globals $running (indices) $busy.
+# Sourced (bash) by tools/cloud-batch.sh: the queue lock, the live scheduler loop and the summary.
+# Expects from the caller: $Q $D $RUN $bdir $SLOTS $nvcpu $t_start $summary $TAB $top $follow; the function
+# jobs_lpt; globals $running (indices) $busy $pend $order $N and the J_* arrays.
 
 q_lock() {  # mkdir is atomic everywhere; a lock older than 60 s is a dead holder's
   local i=0
@@ -25,23 +26,38 @@ fetch_sar() {  # fetch_sar <out>: CPU utilisation history of the box, before it 
     ssh_ "ubuntu@$lane_ip" 'sar -u 2>&1 || sar -u 1 1 2>&1' > "$1" 2>&1 ) || :
 }
 
-load_jobs() {  # fills J_id[] J_owner[] J_ref[] J_n[] J_est[] J_paths[] J_cmd[] from the LPT-ordered list
-  N=0
-  while IFS="$TAB" read -r id owner ref n est paths cmd; do
-    J_id[N]=$id J_owner[N]=$owner J_ref[N]=$ref J_n[N]=$n J_est[N]=$est J_paths[N]=$paths J_cmd[N]=$cmd
-    J_st[N]=0; N=$((N + 1))
-  done <<< "$1"
+job_index() {  # job_index <id>: array index of a known job, else nothing
+  local k
+  for ((k = 0; k < N; k++)); do if [ "${J_id[k]}" = "$1" ]; then echo "$k"; return 0; fi; done
+  return 0
 }
 
-start_job() {  # start_job <index>
+refresh_jobs() {  # re-read the queue (under the add lock): unseen ids are appended to the J_* arrays;
+  # $order = indices of the not-yet-started jobs, longest est first. Column 8 (checkout) is absent in old lines.
+  local list id owner ref n est paths cmd dir i
+  q_lock; list=$(jobs_lpt); q_unlock
+  order=
+  [ -n "$list" ] || return 0
+  while IFS="$TAB" read -r id owner ref n est paths cmd dir; do
+    i=$(job_index "$id")
+    if [ -z "$i" ]; then
+      i=$N; N=$((N + 1)); [ "$paths" != - ] || paths=
+      J_id[i]=$id J_owner[i]=$owner J_ref[i]=$ref J_n[i]=$n J_est[i]=$est J_paths[i]=$paths J_cmd[i]=$cmd
+      J_dir[i]=${dir:-$top}; J_st[i]=0
+    fi
+    if [ "${J_st[i]}" = 0 ]; then order="$order $i"; fi
+  done <<< "$list"
+}
+
+start_job() {  # start_job <index>: cloud-run with the job's checkout as cwd, so its web/assets, cad/out ship from there
   local i=$1 id p; id=${J_id[i]}
   local -a paths=()
   IFS=, read -ra paths <<< "${J_paths[i]}" || :
-  ( exec bash "$RUN" -w "${J_n[i]}" "${J_ref[i]}" "${J_cmd[i]}" ${paths[@]+"${paths[@]}"} ) > "$bdir/$id.log" 2>&1 &
+  ( cd "${J_dir[i]}" && exec bash "$RUN" -w "${J_n[i]}" "${J_ref[i]}" "${J_cmd[i]}" ${paths[@]+"${paths[@]}"} ) > "$bdir/$id.log" 2>&1 &
   p=$!
   echo "$p" > "$bdir/$id.pid"; date +%s > "$bdir/$id.t0"
   J_st[i]=1; running="$running $i"; busy=$((busy + J_n[i]))
-  echo "cloud-batch: start $id (${J_owner[i]}, n=${J_n[i]}, est ${J_est[i]} min) busy=$busy/$SLOTS"
+  echo "cloud-batch: start $id (${J_owner[i]}, n=${J_n[i]}, est ${J_est[i]} min, ${J_dir[i]}) busy=$busy/$SLOTS"
 }
 
 record_end() {  # record_end <index> <exit> <status>: done/failed/stalled leave the queue; killed (interrupted) stay
@@ -55,16 +71,23 @@ record_end() {  # record_end <index> <exit> <status>: done/failed/stalled leave 
   q_lock
   line=$(grep -m1 "^$id$TAB" "$Q" || :)
   if [ -n "$line" ]; then
-    printf '%s\t%s\t%s\t%s\n' "$line" "$rc" "$wall" "$st" >> "$D"
+    # an old 7-column line gets an empty checkout column: the done file has fixed columns (exit is the 9th)
+    printf '%s\n' "$line" | awk -F'\t' -v OFS='\t' -v rc="$rc" -v w="$wall" -v st="$st" 'NF < 8 { $8 = "" } { print $0, rc, w, st }' >> "$D"
     awk -F'\t' -v id="$id" '$1 != id' "$Q" > "$Q.tmp.$$" && mv "$Q.tmp.$$" "$Q"
   fi
   q_unlock
   echo "cloud-batch: end $id $st exit=$rc wall=${wall}s"
 }
 
-schedule() {  # schedule <lpt-ordered queue lines>: runs until every job has ended
-  local i pid rc stall=${SP2_BATCH_STALL_S:-1200} poll=${SP2_BATCH_POLL:-5} left
+write_status() {  # $bdir/status: the numbers `list --running` and other sessions read
+  printf 'busy=%d slots=%d running=%d queued=%d t=%d\n' "$busy" "$SLOTS" "$(set -- $running; echo $#)" "$pend" "$(date +%s)" > "$bdir/status.tmp" \
+    && mv "$bdir/status.tmp" "$bdir/status"
+}
+
+schedule() {  # runs until the queue is drained (and, with --follow M, has stayed so for M minutes)
+  local i pid rc now low=0 idle=0 stall=${SP2_BATCH_STALL_S:-1200} poll=${SP2_BATCH_POLL:-5} ms=${SP2_BATCH_MIN_S:-60}
   while :; do
+    now=$(date +%s)
     for i in $running; do
       pid=$(cat "$bdir/${J_id[i]}.pid")
       if ! kill -0 "$pid" 2>/dev/null; then
@@ -76,15 +99,22 @@ schedule() {  # schedule <lpt-ordered queue lines>: runs until every job has end
         record_end "$i" 124 stalled
       fi
     done
-    left=0
-    for ((i = 0; i < N; i++)); do
-      [ "${J_st[i]}" = 0 ] || continue
-      left=1
+    refresh_jobs  # jobs `add`ed while the run goes are scheduled like the first ones
+    pend=0
+    for i in $order; do
       # LPT order; a job that does not fit is skipped, so small ones fill the gap. A job wider than
       # the box runs alone.
-      if [ $((busy + J_n[i])) -le "$SLOTS" ] || [ "$busy" -eq 0 ]; then start_job "$i"; fi
+      if [ $((busy + J_n[i])) -le "$SLOTS" ] || [ "$busy" -eq 0 ]; then start_job "$i"; else pend=$((pend + 1)); fi
     done
-    [ $left -eq 1 ] || [ -n "${running// /}" ] || break
+    write_status
+    if [ $((busy * 100)) -lt $((SLOTS * 60)) ]; then  # nudge: under 60 % of the slots for more than 3 minutes
+      [ $low -ne 0 ] || low=$now
+      if [ $((now - low)) -gt $((3 * ms)) ]; then echo "cloud-batch: box underused (busy $busy/$SLOTS): add jobs"; low=$now; fi
+    else low=0; fi
+    if [ "$pend" -eq 0 ] && [ -z "${running// /}" ]; then
+      [ $idle -ne 0 ] || idle=$now
+      [ $((now - idle)) -lt $((follow * ms)) ] || break
+    else idle=0; fi
     sleep "$poll"
   done
 }
@@ -100,7 +130,7 @@ write_summary() {
     for ((i = 0; i < ${N:-0}; i++)); do
       id=${J_id[i]}; rc=- w=- st="not run" dir=-
       if [ -f "$bdir/$id.exit" ]; then read -r rc w st < "$bdir/$id.exit"; fi
-      case ${J_ref[i]} in @work) dir='design/out/cloud/work-*' ;; *) dir=design/out/cloud/$(git rev-parse --short "${J_ref[i]}" 2>/dev/null || echo "${J_ref[i]}") ;; esac
+      case ${J_ref[i]} in @work) dir='design/out/cloud/work-*' ;; *) dir=design/out/cloud/$(git -C "${J_dir[i]}" rev-parse --short "${J_ref[i]}" 2>/dev/null || echo "${J_ref[i]}") ;; esac
       echo "| $id | ${J_owner[i]} | $rc | $w | $st | $dir | design/out/cloud/batch-$stamp/$id.log |"
     done
     echo

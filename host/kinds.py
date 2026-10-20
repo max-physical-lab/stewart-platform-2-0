@@ -17,14 +17,17 @@ import math
 
 import numpy as np
 
-from .profiles import SHAPES
+from .profiles import OPEN, SHAPES
 
-ON = {"force": "N", "torque": "N·m", "base": "m/s²"}
+ON = {"force": "N", "torque": "N·m", "base": "m/s²", "ball": "N"}  # ball: a force on the ball's center (the world's hand)
 # past where the machine fails (the stall trip: Stream at home, 2026-10-19 on felix — a side tap 5 N·s, an
 # edge tap 20, a side push 200 N, a step load at 110 mm 200 N, a yaw tap 1 N·m·s), so a ladder finds its failure
 LIMITS = {"tap": {"force": 20.0, "torque": 2.0, "base": 2.0}, "push": {"force": 300.0, "torque": 30.0, "base": 50.0}}
 for _s in ("sine", "chirp", "wind"):
     LIMITS[_s] = LIMITS["push"]
+# the gestures' own (host/primitive.py STREAM, HIT): under the battery's verified margins; the ball takes no sines
+LIMITS["tap"]["ball"], LIMITS["push"]["ball"] = 0.03, 0.5
+LIMITS["hold"] = LIMITS["stream"] = {"force": 60.0, "torque": 3.0, "base": 8.0, "ball": 0.05}
 MASS_MAX = 10.0  # kg (4 kg at 60 mm: a third of the drives' torque)
 AXES = {"roll": [1, 0, 0], "pitch": [0, 1, 0], "yaw": [0, 0, 1]}
 KINDS = {
@@ -43,6 +46,11 @@ KINDS = {
     "twist": {"label": "Twist", "shape": "tap", "on": "torque", "size": 0.01, "ms": 5.0, "axis": "yaw"},
     "shake": {"label": "Table shake", "shape": "sine", "on": "base", "size": 2.0, "f": 3.0, "T": 4.0, "dir": [1, 0, 0]},
 }
+GESTURES = {  # the primitive's own recipes (host/primitive.py): not offered as presets, not the battery's
+    "press": {"label": "Held push", "shape": "hold", "on": "force", "size": 4.0, "rise": 0.15, "at": [0, 0], "dir": [1, 0, 0]},
+    "drag": {"label": "Dragged push", "shape": "stream", "on": "force", "size": 1.0, "at": [0, 0], "dir": [1, 0, 0]},
+}
+ALL = {**KINDS, **GESTURES}
 FIELDS = {"shape", "on", "size", "ms", "rise", "hold", "f", "T", "f0", "f1", "mean", "lo", "hi", "at", "dir", "axis",
           "mass", "seed"}
 
@@ -67,12 +75,12 @@ def _unit(v, what: str) -> np.ndarray:
 def resolve(msg: dict, rng: np.random.Generator, radius_mm: float) -> dict:
     """The event's fields: the preset under the command's, checked (raises: refused)."""
     kind = msg.get("kind")
-    if kind not in KINDS:
+    if kind not in ALL:
         raise ValueError(f"disturb: kind {kind!r}: one of {list(KINDS)}")
     extra = {k: v for k, v in msg.items() if k not in ("type", "action", "kind")}
     if bad := set(extra) - FIELDS:
         raise ValueError(f"disturb: unknown fields {sorted(bad)}")
-    ev = {**KINDS[kind], **extra, "kind": kind}
+    ev = {**ALL[kind], **extra, "kind": kind}
     if "seed" in ev and not (isinstance(ev["seed"], int) and not isinstance(ev["seed"], bool) and 0 <= ev["seed"] < 2 ** 63):
         raise ValueError(f"seed {ev['seed']!r}: want an integer ≥ 0")
     if "at" in ev:
@@ -94,6 +102,11 @@ def resolve(msg: dict, rng: np.random.Generator, radius_mm: float) -> dict:
         ax = ev.get("axis", "yaw")
         ev["axis"] = _unit(AXES[ax] if isinstance(ax, str) and ax in AXES else ax, "axis").tolist()
         ev.pop("at", None), ev.pop("dir", None)
+    elif on == "ball":
+        if shape not in ("tap", "push", "hold", "stream"):
+            raise Refused(f"{kind}: {shape} on the ball: want a tap (kick), push, hold or stream")
+        ev["dir"] = _unit(ev.get("dir"), "dir").tolist()
+        ev.pop("at", None)
     else:
         ev["dir"] = _unit(ev.get("dir"), "dir").tolist()
         if on == "base":
@@ -101,6 +114,8 @@ def resolve(msg: dict, rng: np.random.Generator, radius_mm: float) -> dict:
     if shape == "wind" and "seed" not in ev:
         ev["seed"] = int(rng.integers(2 ** 31))
     ev["unit"] = ON[on] + ("·s" if shape == "tap" else "")
+    if shape in OPEN:
+        ev["open"] = True
     return ev
 
 

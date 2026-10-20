@@ -44,12 +44,27 @@ from returning.restitution import SPAN, Restitution
 from returning.strike import law
 
 from .flight import Flight, FlightSpec
+from .plan import plan_path
+from .rate import RATE
 from .retlearn import Learner
 
-STATS = 20000
-HISTORY = 50
+STATS, HISTORY = 20000, 50
 RADIUS = 140.0  # mm: the plate's (rig.json platform radius)
 EARLY = "early"  # the phase of a plan made on a launch, before the camera's flight
+ON_LINE = 1e-3  # mm, deg: closer to the centre line the sheets start there (an approach ends a hair short of home)
+GLIDES = 3  # glides home ending off the line before Return holds ("off line": the IK refused the way)
+
+
+class _Glide:
+    """Minimum-jerk pose-space move a -> b (mm, deg), drive-slow: the way home without a planner (automodes gives one)."""
+
+    def __init__(self, a, b):
+        self.a, self.d = np.asarray(a, float), np.asarray(b, float) - np.asarray(a, float)
+        self.T = max(0.5, 1.875 * np.linalg.norm(self.d[:3]) / 150.0, 1.875 * np.abs(self.d[3:]).max() / 40.0)
+
+    def __call__(self, t: float) -> np.ndarray:
+        x = min(max(t / self.T, 0.0), 1.0)
+        return self.a + self.d * (x ** 3 * (10 - 15 * x + 6 * x * x))
 
 
 @dataclass(frozen=True)
@@ -76,7 +91,9 @@ def of(live, approach) -> "Return":
     """The live session's Return (host/live.py): its ball and camera, home first (`approach`), the target set."""
     a = live.return_aim
     target = target_of(live.sensor.cam, float(live.plant.home[2]), a["distance"], a["azimuth"], a["height"])
-    return Return(BALLS[live.ball], live.sensor.cam, target, approach=approach, base=live.plant.home)
+    home = np.asarray(live.plant.home, float)
+    glide = lambda sp: plan_path(live.motion.planner, RATE, [np.asarray(sp, float), home], 0.5)  # noqa: E731
+    return Return(BALLS[live.ball], live.sensor.cam, target, approach=approach, base=live.plant.home, glide=glide)
 
 
 def target_of(cam: Camera, z_b: float, distance: float, azimuth: float, height: float = 0.0) -> np.ndarray:
@@ -98,7 +115,9 @@ def _pose(z_b: float, a: float, b: float, s: float) -> np.ndarray:
 
 class Return(Learner):
     def __init__(self, ball: Ball, cam: Camera, target, spec: ReturnSpec = SPEC,
-                 flight_spec: FlightSpec = FlightSpec(), approach=None, base=None):
+                 flight_spec: FlightSpec = FlightSpec(), approach=None, base=None, glide=None):
+        """approach: (plan, t0) run first (the way home); glide(setpoint) -> a plan home from wherever the setpoint
+        is when the sheets start off the centre line (None: _Glide)."""
         self.ball, self.cam, self.spec, self.approach = ball, cam, spec, approach
         fresh()  # the assets as they are now (a rebuild since: new sheets, rates; catching/machine.py)
         self.planner = Planner(ball, law(ball), target, cam.center, cam.plate_top, RADIUS)
@@ -118,7 +137,10 @@ class Return(Learner):
         self.struck = 0
         self.past: deque = deque(maxlen=HISTORY)  # every strike executed (Strike)
         self.seen = None
-        self.held: np.ndarray | None = None  # the setpoint held: Return started off the centre line (state: "off line")
+        self.held: np.ndarray | None = None  # the setpoint held: GLIDES glides home did not reach it (state: "off line")
+        self.glide = glide or (lambda sp: _Glide(sp, sheet_pose_ab(self.z_b, 0, 0, 0)))
+        self.glides = 0
+        self.came: np.ndarray | None = None  # the approach's end, once it is over
         self.last = -np.inf  # host time of the last plan tried
         self.info: dict = {}
         self.stats = {"tick_s": deque(maxlen=STATS), "plan_s": deque(maxlen=STATS), "plans": 0, "failed": 0,
@@ -144,15 +166,20 @@ class Return(Learner):
             plan, ta = self.approach
             if t - ta < plan.T:
                 return np.asarray(plan(t - ta), float)
+            self.came = np.asarray(plan(plan.T), float)  # where it was commanded to (the setpoint lags it a hair)
             self.approach = None
         t0 = time.perf_counter()
         if self.held is not None:
             return self.held
         if self.paths is None:
-            sp = np.asarray(host.setpoint, float)
-            if np.abs(np.delete(sp - sheet_pose_ab(self.z_b, 0, 0, 0), 2)).max() > 1e-6:  # not on the centre line:
-                self.held = sp.copy()  # no sheet path starts there; hold it (never raise on the tick path)
-                return self.held
+            sp = np.asarray(host.setpoint if self.came is None else self.came, float)
+            if np.abs(np.delete(sp - sheet_pose_ab(self.z_b, 0, 0, 0), 2)).max() > ON_LINE:  # off the centre line:
+                if self.glides >= GLIDES:  # home did not take (the IK refused the way): hold, never raise on the tick
+                    self.held = sp.copy()
+                    return self.held
+                self.glides += 1
+                self.approach = (self.glide(sp), t)  # home first, then the sheets
+                return np.asarray(self.approach[0](0.0), float)
             self.paths = self._rest(t, sp[2] - self.z_b)
         if self.pending and t >= self.pending[0]:
             _, self.paths, self.strike = self.pending
@@ -180,7 +207,8 @@ class Return(Learner):
         st = self.strike if self.strike is not None else (self.past[-1] if self.past else None)
         ahead = self.strike is not None and self.strike.t_c > t
         phase = ("off line" if self.held is not None else "approaching" if self.approach is not None else "planned" if ahead
-                 else "struck" if self.strike is not None else "watching" if est["ok"] else "waiting")
+                 else "struck" if self.strike is not None else "resting" if est["ok"] and est["landed"]
+                 else "watching" if est["ok"] else "waiting")
         out = {"phase": phase, "struck": self.struck, "target": self.target.tolist(),
                "binding": self.info.get("binding"), "early": self.early, "onLaunch": self.phase == EARLY,
                "est": None if not est["ok"] else {"t": est["t"], "pos": np.asarray(est["pos"]).tolist(),

@@ -77,7 +77,8 @@ def timing(**fw) -> dict:
     send = {"fw": {k: fw[k] for k in sorted(fw)}, "play": [fwplay.RISE, fwplay.QUAD, fwplay.HOLD],
             "tick": [fwplay.REPLY_C, fwplay.WINDOW, fwplay.SPAN, fwplay.LOCK_N, fwplay.LOCK_ERR, fwplay.LOST,
                      fwplay.STALE],
-            "send": [fwsend.PATTERN, fwsend.LAG, fwslots.AIM, fwslots.REPLY_GUARD, fwslots.LATE_GUARD, fwslots.STAGGER]}
+            "send": [fwsend.PATTERN, fwsend.LAG, fwslots.AIM, fwslots.REPLY_GUARD, fwslots.LATE_GUARD, fwslots.STAGGER,
+                     fwsend.QUANT]}
     return {"rate": RATE, "delivery": send, "latency": list(usb.LATENCY), "tick_jitter": usb.TICK_JITTER, "fw_tick": FW_TICK,
             "quiet": QUIET, "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT, "read_hz": READ_HZ,
             "can": [can.RATE, can.STUFF, [list(x) for x in can.PAIRS]],
@@ -113,7 +114,7 @@ def ripple(phase: float | None, seed: int = 1, live: bool = True, **fw) -> np.nd
     if phase is not None:
         tim = (tim[0], phase * FW_TICK)
     p = _Stepwise(None, clocks=clocks if live else None, macro=P.MACRO_DEFAULT)  # the live plant, each step recorded
-    m, link = wired(p, tim, rng, speed=F5_RPM, **fw) if live else (SimMachine(p, speed=F5_RPM), None)
+    m, link = wired(p, tim, rng, speed=F5_RPM, **fw) if live else (SimMachine(p, speed=F5_RPM, **fw), None)
     host = Host(p.rig, RATE)
     run = Runner(host, m, link=link)
     host.mode = Follow(lambda t: [0, 0, 0, 0, 0, 10 * (1 - np.cos(2 * np.pi * t))])

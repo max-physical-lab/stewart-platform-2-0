@@ -40,7 +40,11 @@ main() {
     if [ $term -eq 1 ]; then
       aws ec2 terminate-instances --instance-ids "$lane_id" >/dev/null && { ledger_close "$lane_id"; cloud_state_clear; echo "$tool: terminated $lane_id"; }
     else
-      aws ec2 stop-instances --instance-ids "$lane_id" >/dev/null && { ledger_close "$lane_id"; cloud_state_clear; echo "$tool: stopped $lane_id (disk kept; --terminate to delete)"; }
+      if aws ec2 stop-instances --instance-ids "$lane_id" >/dev/null; then
+        ledger_close "$lane_id"; cloud_state_clear; echo "$tool: stopped $lane_id (disk kept; --terminate to delete)"
+      else  # a one-time spot box (launched before stop-on-idle) cannot stop: terminate it, never leave it running
+        aws ec2 terminate-instances --instance-ids "$lane_id" >/dev/null && { ledger_close "$lane_id"; cloud_state_clear; echo "$tool: terminated $lane_id (it could not stop)"; }
+      fi
     fi
     exit 0
   fi

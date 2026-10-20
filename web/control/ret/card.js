@@ -10,8 +10,10 @@
 import { el, note, slider } from '../ui.js';
 
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const PHASES = { approaching: 'going home', waiting: 'waiting for a ball', watching: 'watching the ball',
-  planned: 'strike planned', struck: 'struck' };
+const PHASES = { approaching: 'going home', waiting: 'waiting for a ball: throw one (Pitcher)',
+  watching: 'watching the ball', planned: 'strike planned', struck: 'struck',
+  resting: 'a ball is resting on the plate: throw it (Pitcher) to play',
+  'off line': 'off line: cannot reach home (Enable, or another mode)' };
 
 function marker(v) {
   const { THREE } = v;
