@@ -211,8 +211,8 @@ class Probe:
         """Index into order of the first pair no fast certificate clears at its base, or -1."""
         C = self.C
         return first(np.ascontiguousarray(order, np.int64), C.I, C.K, B, D.R, D.t, D.rr, D.pad,
-                     D.c_whole, D.r_whole, D.cH, D.coff, D.pc, D.pr, D.pn, *D.cT, D.cnodes, D.eps, GILBERT,
-                     *self.tables.args, np.ascontiguousarray(q, float), np.ascontiguousarray(dq, float))
+                     D.c_whole, D.r_whole, D.cH, D.coff, D.pc, D.pr, D.pn, *D.cT, D.cnodes, D.eps, GILBERT,  # pyright: ignore[reportCallIssue]  # star-unpacked tuples: pyright cannot count them
+                     *self.tables.args, np.ascontiguousarray(q, float), np.ascontiguousarray(dq, float))  # pyright: ignore[reportCallIssue]
 
     def _bounded(self, order, B, D, q, dq):
         """The pairs by the bounds alone (fast, space/nbprobe.py): the first whose

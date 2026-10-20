@@ -205,8 +205,8 @@ class Drift:
         rr, e = self._rr(i, k), float(self.eps[i] + self.eps[k])
 
         def low():
-            c = nbtree.need(*self.cT[:7], self.cT[7][k], self.cT[7][i], R, t, float(base) + e, rr, int(self.cnodes[k]))
+            c = nbtree.need(*self.cT[:7], self.cT[7][k], self.cT[7][i], R, t, float(base) + e, rr, int(self.cnodes[k]))  # pyright: ignore[reportCallIssue]  # a 7-slice star-unpacked: pyright cannot count it
             if np.isfinite(c):
                 return c - e
-            return nbtree.need(*self.T[:7], self.T[7][k], self.T[7][i], R, t, float(base), rr, int(self.nodes[k]))
+            return nbtree.need(*self.T[:7], self.T[7][k], self.T[7][i], R, t, float(base), rr, int(self.nodes[k]))  # pyright: ignore[reportCallIssue]  # same: a star-unpacked slice
         return low
