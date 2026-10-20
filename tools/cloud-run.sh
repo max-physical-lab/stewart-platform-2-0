@@ -77,6 +77,9 @@ main() {
   case "$job_gb" in *[!0-9.]*|.*) echo "$tool: --mem wants GB (a number)" >&2; exit 2 ;; esac
   case "$lane_prio" in *[!0-9]*) echo "$tool: --lane-prio wants a number" >&2; exit 2 ;; esac
   cmd=$2
+  # a gate (--lane-prio 0) tells the batch runner of this machine that it is on its way, from now until it ends: the batch starts nothing new meanwhile
+  # and the memory it frees goes to the gate (tools/cloud-batch-mem.sh set_budget)
+  if [ "$lane_prio" = 0 ]; then gate_mark=$CLOUD_STATE/gate.$$; date +%s > "$gate_mark"; fi
   [ -n "$job_gb" ] || job_gb=$(uv run --no-project python "$here/cloud_mem.py" est "$cmd" 2>/dev/null) || job_gb=
   top=$(git rev-parse --show-toplevel)
   mode=spot; [ $od -eq 0 ] || mode=od
