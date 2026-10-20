@@ -122,6 +122,6 @@ def waiting(z: float, kind: str) -> Callable[[], Variant]:
 VARIANTS: dict[str, Callable[[], Variant]] = {"today": today, "today_blend": today_blend, "intercept": intercept, "speed": speed,
                                                "acc": acc, "acc_half": acc_half, "speed_low": speed_low, "walls": walls, "camera": camera,
                                                **{r: sensing(r) for r in ("ext3", "ext3_fast", "ext3_ideal", "ext3_best",
-                                                                          "ext3_listed")}, "oracle": oracle_,
+                                                                          "ext3_listed", "ext3_fish160", "ext3_fish180")}, "oracle": oracle_,
                                                **{f"{k}{z}": waiting(float(z), k) for z in (10, 25, 40, 60)
                                                   for k in ("wait", "intercept", "steer")}}
