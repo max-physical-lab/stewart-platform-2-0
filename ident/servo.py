@@ -37,8 +37,13 @@ SKIP = 0.5  # s of the stream not fitted (the fade-in)
 RPM_CAP = 2500.0  # the F5 speed field the host sends (balance/servo.py RPM_MAX)
 
 
-def excite(t: float) -> np.ndarray:
-    """The pose (mm, deg) streamed at s after the start."""
+def excite(t: float, scale: float = 1.0) -> np.ndarray:
+    """The pose (mm, deg) streamed at s after the start; `scale` < 1 shrinks it about home (a dry run: it does not reach
+    the ceilings, so only the delay and the gains are fitted from it)."""
+    return HOME + scale * (_excite(t) - HOME)
+
+
+def _excite(t: float) -> np.ndarray:
     f = min(t / 0.5, 1.0)
     f = f * f * (3 - 2 * f)
     if t < T_MULTI:
