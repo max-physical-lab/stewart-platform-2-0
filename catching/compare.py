@@ -4,7 +4,7 @@ gain over a base variant, why the lost ones were lost, and the map by height and
     uv run python -m catching.compare <frontier-*.json or dirs …> [--base today] [--json out.json]
 
 Every variant runs the same draws (catching/frontier.py: the seed is the point's and the trial's), so a
-trial is matched across variants by (ball, h, r, φ, i) and the gain's CI is the paired bootstrap's (95 %,
+trial is matched across variants by (ball, h, r, φ, i, its seed) and the gain's CI is the paired bootstrap's (95 %,
 B resamples of the matched trials). The share's CI is Wilson's. A lost trial's cause, the first that holds:
 error (the run raised), the drives' limits (catching/trial.py limits: speed, saturated, follow, tripped),
 no contact, hopping at the end (still in flights the planner would plan), else off the plate.
@@ -38,13 +38,13 @@ def load(paths: list[Path]) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {}
     for f in files:
         d = json.loads(f.read_text())
-        name = f.stem.removeprefix("frontier-")
+        name = f.stem.removeprefix("frontier-").split(".")[0]  # (a shard's ".iofk" merged)
         out.setdefault(name, []).extend(d["trials"])
     return out
 
 
 def key(t: dict) -> tuple:
-    return t["ball"], t["h"], t["r"], t["phi"], t["i"]
+    return t["ball"], t["h"], t["r"], t["phi"], t["i"], t["seed"]  # (the trial's seed: runs with another --seed add draws)
 
 
 def cause(t: dict) -> str:

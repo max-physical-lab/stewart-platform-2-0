@@ -53,6 +53,21 @@ def acc() -> Variant:
     return Variant()
 
 
+def acc_half() -> Variant:
+    from . import oracle, plan
+    oracle.A_PLAN = plan.A_PLAN = 15000.0  # half of catching/oracle.py's: gentler plans, less for the drives to saturate on
+    return Variant()
+
+
+def speed_low() -> Variant:
+    from host.machine import RPM_MAX
+
+    from . import oracle, plan
+    from .machine import heave_table
+    oracle.heave_table = plan.heave_table = partial(heave_table, 0.6 * RPM_MAX)  # SPEED_SHARE 0.8 → 0.6
+    return Variant()
+
+
 def walls() -> Variant:
     from . import oracle, plan
     from .machine import extent
@@ -77,6 +92,6 @@ def waiting(z: float, kind: str) -> Callable[[], Variant]:
 
 
 VARIANTS: dict[str, Callable[[], Variant]] = {"today": today, "intercept": intercept, "speed": speed,
-                                               "acc": acc, "walls": walls, "camera": camera,
+                                               "acc": acc, "acc_half": acc_half, "speed_low": speed_low, "walls": walls, "camera": camera,
                                                **{f"{k}{z}": waiting(float(z), k) for z in (10, 25, 40, 60)
                                                   for k in ("wait", "intercept", "steer")}}

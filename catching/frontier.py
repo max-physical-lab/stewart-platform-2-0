@@ -113,11 +113,15 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--variant", default="today", choices=sorted(VARIANTS))
     ap.add_argument("--hold", type=float, default=0.0, help="s the ball is held in view where it starts first")
+    ap.add_argument("--level-scale", type=float, default=1.0,
+                    help="the hidden level error drawn × this (the world's, not the host's: 0 = a level machine)")
+    ap.add_argument("--shard", default="0/1", help="i/k: this run's every k-th trial from the i-th (outputs merge in compare)")
     ap.add_argument("-j", type=count, default=None, help="worker processes (default: space/cores.py)")
     ap.add_argument("-o", "--out", type=Path, default=Path("design/out/catching"))
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
-    todo = jobs(a.ball, a.h, a.r, a.phi, a.n, a.seed)
+    i, k = map(int, a.shard.split("/"))
+    todo = [{**c, "level": [a.level_scale * x for x in c["level"]]} for c in jobs(a.ball, a.h, a.r, a.phi, a.n, a.seed)[i::k]]
     with ProcessPoolExecutor(a.j or workers()) as ex:
         trials = list(ex.map(trial, [(a.variant, {**c, "hold": a.hold}) for c in todo], chunksize=1))
     rows = summary(trials)
@@ -125,8 +129,10 @@ def main() -> None:
         rest = row["rest"]["med"] if row["rest"] else float("nan")
         print(f"{row['ball']:8} h {row['h']:6.0f} r {row['r']:5.0f} φ {row['phi']:3.0f}: "
               f"{row['caught']}/{row['n']} rest {rest:.2f} s", flush=True)
-    path = a.out / f"frontier-{a.variant}{f'-hold{a.hold:g}' if a.hold else ''}.json"
-    path.write_text(json.dumps({"variant": a.variant, "seed": a.seed, "hold": a.hold, "points": rows,
+    name = a.variant + (f"-hold{a.hold:g}" if a.hold else "") + (f"-lv{a.level_scale:g}" if a.level_scale != 1 else "")
+    path = a.out / f"frontier-{name}{f'.{i}of{k}' if k > 1 else ''}.json"
+    path.write_text(json.dumps({"variant": a.variant, "seed": a.seed, "hold": a.hold, "level_scale": a.level_scale,
+                                "shard": [i, k], "points": rows,
                                 "trials": trials}, indent=1))
     print(f"-> {path}")
 
