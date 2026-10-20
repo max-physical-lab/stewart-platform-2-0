@@ -79,6 +79,8 @@
 .panel > h2 .btn, .eyecam .btn { color: var(--panel-ink); border-color: var(--panel-line); }
 /* a button in a title row is small: its padding, not a size (the row's height is the text's) */
 .title .btn, .panel > h2 .btn, .eyecam .btn { --btn-pad: 0 var(--space-3) 1px; }
+/* a button on a window's title row (Disturb's End loads): the row's 20 px, not the window's 28 px button */
+.win > .head > .btn { --btn-h: 20px; --btn-pad: 0 var(--space-2); }
 
 /* ---------- buttons: .btn (a command or a state), .sm, .quiet, .field; .primary is the
    command (accent), .danger the destructive one. Size and surface are variables:
@@ -92,6 +94,9 @@
   border-radius: var(--radius-control); cursor: pointer; }
 .btn.sm, .seg.sm, .win { --btn-h: 28px; --btn-fs: var(--text-ui-s); --btn-pad: 0 var(--space-4); }
 .btn.quiet { --btn-line: transparent; }
+/* a row of three commands (Power's): each label whole on one line; at the small size the side padding gives way, not the label */
+.cells.three > button { white-space: nowrap; min-width: 0; }
+.win[data-size="s"] .cells.three > button { padding-inline: var(--space-1); }
 .btn.field { --btn-bg: var(--field); --btn-line: transparent; }
 .btn:not(.primary, .danger, [aria-pressed="true"]):hover:not(:disabled),
 .seg button:not(.on):hover:not(:disabled), .seg-b:not(.on):hover { background: var(--hover); }

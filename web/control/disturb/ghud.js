@@ -12,6 +12,9 @@ const ARC_SHARE = 0.94; // the twist's arc radius, of the plate's radius (rig.js
 const RING = { inner: 12, outer: 19, seg: 48 }; // the charge ring, mm and segments
 const TURN_STEP = 0.5 * Math.PI / 180; // a twist's arc is rebuilt only when its sweep moves this much (rad)
 const TONES = ['live', 'ok', 'bad', 'tip'];
+// the words a result reads in plain English: view.js and model.js say 'settled X s' and 'not settled'; the line says at rest
+export const plainWords = (t) => t.replace(/not settled/g, 'not at rest').replace(/settled (\d+(?:\.\d+)?) s/g, 'at rest after $1 s')
+  .replace(/ · /g, ', ');
 
 // v: the viewer; loads: draw.js (plateNormal, onTop); radius: the plate's (mm); parts: the model's (app.parts);
 // ball(): {pos, radius} | null; center: the platform's [x, y]
@@ -62,10 +65,10 @@ export function makeHud(v, loads, radius, { parts, ball, center }) {
   v.stage.watchTheme(() => { paint(); v.render(); });
 
   // the line under the view: the one place the hands say a word (a live reading, a result, a refusal, the idle tip)
-  const canvas = v.renderer.domElement;
+  // a popover in the top layer (gestui.css): over the desk's windows, which the Time window would cover under the view
   const line = document.createElement('div');
   line.className = 'gest-line';
-  line.hidden = true;
+  line.setAttribute('popover', 'manual');
   const words = document.createElement('span');
   words.className = 'gest-words';
   const meter = document.createElement('span');
@@ -73,11 +76,12 @@ export function makeHud(v, loads, radius, { parts, ball, center }) {
   const fill = Object.assign(document.createElement('i'), { className: 'fill' });
   meter.append(fill, Object.assign(document.createElement('b'), { className: 'tick' }));
   line.append(words, meter);
-  canvas.parentElement.append(line);
+  document.body.append(line);
+  const lineOn = (on) => { if (on !== line.matches(':popover-open')) (on ? line.showPopover() : line.hidePopover()); };
   let idleWords = '';
   const put = (t) => { if (words.textContent !== t) words.textContent = t; };
   function show(text, tone, frac) {
-    line.hidden = false;
+    lineOn(true);
     line.dataset.tone = TONES.includes(tone) ? tone : '';
     put(text);
     meter.hidden = frac === undefined;
@@ -169,10 +173,10 @@ export function makeHud(v, loads, radius, { parts, ball, center }) {
     // the line: a live reading (tone 'live'), a result ('ok' | 'bad'), with the cap's meter when frac is given
     say: show,
     // the idle words the line shows when nothing else is said (the tip); '' hides the line when nothing is said
-    idle(text) { idleWords = text; if (!line.dataset.say) { if (text) show(text, 'tip'); else line.hidden = true; } },
+    idle(text) { idleWords = text; if (!line.dataset.say) { if (text) show(text, 'tip'); else lineOn(false); } },
     // a result or a refusal stays until the next press says otherwise
-    result(text, tone) { line.dataset.say = '1'; show(text, tone); },
-    clearSay() { delete line.dataset.say; if (idleWords) show(idleWords, 'tip'); else line.hidden = true; },
+    result(text, tone) { line.dataset.say = '1'; show(plainWords(text), tone); },
+    clearSay() { delete line.dataset.say; if (idleWords) show(idleWords, 'tip'); else lineOn(false); },
     dispose() { glow(false); cancelAnimationFrame(raf); v.scene.remove(group); line.remove(); },
   };
   return api;
