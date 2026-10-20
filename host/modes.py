@@ -74,7 +74,11 @@ class Balance:
         A frame can be ahead of the filter: while the machine is not on (stopped,
         a fault, off) or the pose is lost the host asks for no pose, so nothing
         predicted; the filter goes on to it with the host's setpoint (not on:
-        the pose the encoders read; lost: the last one there was)."""
+        the pose the encoders read; lost: the last one there was).
+        A stamp is a clock's claim: one later than the frame's arrival (a clock offset) is clamped to it, since a
+        frame cannot be exposed after it arrived, and the filter must not run ahead of the host's time."""
+        if f.t > f.ready:
+            f = replace(f, t=f.ready)
         if f.t > self.est.t:
             self.est.predict(f.t, ball_accel(host.setpoint, self.k))
         if f.px is not None:
