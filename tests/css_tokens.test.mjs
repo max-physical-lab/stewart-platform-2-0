@@ -84,3 +84,13 @@ test('shared/tokens.js: read, cache, and drop the cache on a theme change', asyn
   values['--sky'] = '#111111';
   assert.equal(token('--sky'), '#111111', 'a system color-scheme change clears the cache');
 });
+
+// A button reads the size and surface its window sets (.win, .win.card, .btn.sm) and declares none of
+// them: a declaration on the button would shadow the window's value. Every read falls back to the base.
+test('a button reads its --btn-* variables with a fallback and declares none of them', () => {
+  const rule = read('look/components.css').match(/^\.btn, \.seg button, \.seg-b \{([^}]*)\}/m);
+  assert.ok(rule, 'the button rule is in components.css');
+  assert.doesNotMatch(rule[1], /--btn-[\w-]+\s*:/, 'the button rule declares no --btn-*');
+  const bare = LOOK.flatMap((f) => (read(f).match(/var\(\s*--btn-[\w-]+\s*\)/g) ?? []).map((v) => `${f}: ${v}`));
+  assert.deepEqual(bare, [], 'a --btn-* read has a fallback');
+});

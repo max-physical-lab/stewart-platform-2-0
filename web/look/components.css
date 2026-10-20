@@ -82,12 +82,13 @@
 
 /* ---------- buttons: .btn (a command or a state), .sm, .quiet, .field; .primary is the
    command (accent), .danger the destructive one. Size and surface are variables:
-   .btn.sm and the desk's windows (.win) set the small size, .win.card the field fill. */
+   .btn.sm and the desk's windows (.win) set the small size, .win.card the field fill.
+   The button only reads them, with the base values as fallbacks, and never declares
+   them: a declaration on the button would shadow what its window sets. */
 .btn, .seg button, .seg-b {
-  --btn-h: auto; --btn-fs: var(--text-ui); --btn-pad: var(--space-1) var(--space-5);
-  --btn-bg: transparent; --btn-line: var(--field-line);
-  height: var(--btn-h); padding: var(--btn-pad); font: var(--weight-strong) var(--btn-fs)/1.4 var(--font-ui);
-  color: var(--ink); background: var(--btn-bg); border: 1px solid var(--btn-line);
+  height: var(--btn-h, auto); padding: var(--btn-pad, var(--space-1) var(--space-5));
+  font: var(--weight-strong) var(--btn-fs, var(--text-ui))/1.4 var(--font-ui);
+  color: var(--ink); background: var(--btn-bg, transparent); border: 1px solid var(--btn-line, var(--field-line));
   border-radius: var(--radius-control); cursor: pointer; }
 .btn.sm, .seg.sm, .win { --btn-h: 28px; --btn-fs: var(--text-ui-s); --btn-pad: 0 var(--space-4); }
 .btn.quiet { --btn-line: transparent; }
