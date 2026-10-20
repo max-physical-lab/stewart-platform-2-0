@@ -1,0 +1,68 @@
+"""ident/ on the simulated machine with a hidden truth: each estimator gets back what was injected (docs/bringup.md).
+
+Heavy (a plant a run): go through the lane (`sh tools/lane.sh 4 uv run pytest tests/test_ident_sim.py`)."""
+
+import multiprocessing as mp
+import os
+from concurrent.futures import ProcessPoolExecutor
+
+import numpy as np
+import pytest
+
+from balance.kin import CrankIK
+from balance.sensor import CameraSpec
+from ident import calibrate as C
+from ident import latency, level, sim
+from ident.homing import Homing
+
+WORKERS = max(1, min(int(os.environ.get("SP2_WORKERS", 2)), 7))
+ZERO_SD = 0.02  # rad per crank (1.1°): a tilt of ~0.5–1° at home and mm-level offsets, the Monte Carlo's scale
+SEEDS = (0, 1)
+
+
+def zero(seed: int) -> np.ndarray:
+    return np.random.default_rng(100 + seed).normal(0, ZERO_SD, 6)
+
+
+def hold(args):
+    seed, k = args
+    log = sim.balance_at(sim.World(zero=zero(seed), seed=seed), C.BASES[k], C.HOLD_S + 0.2)
+    return level.equilibrium(log["t"], log["cmd"], log["est_pos"], log["est_vel"])
+
+
+def stand(args):
+    seed, j, cal = args
+    return sim.hold_at(sim.World(zero=zero(seed), seed=seed), C.TESTS[j], cal)
+
+
+@pytest.fixture(scope="module")
+def pool():
+    with ProcessPoolExecutor(WORKERS, mp_context=mp.get_context("spawn")) as ex:
+        yield ex
+
+
+def test_balance_holds_calibrate_the_machine(pool, rig_json):
+    """Seven Balance holds (≈ 2 s each after the release) → the zero error → the plate stands where it is told."""
+    ik = CrankIK(rig_json)
+    eqs = list(pool.map(hold, [(s, k) for s in SEEDS for k in range(len(C.BASES))]))
+    cals = {}
+    for i, s in enumerate(SEEDS):
+        got = eqs[i * len(C.BASES):(i + 1) * len(C.BASES)]
+        assert all(e is not None for e in got), "a ball was not held"
+        cals[s] = C.solve(ik, got)
+    jobs = [(s, j, None) for s in SEEDS for j in range(len(C.TESTS))] + \
+           [(s, j, cals[s].zero) for s in SEEDS for j in range(len(C.TESTS))]
+    stands = np.array(list(pool.map(stand, jobs)))
+    want = np.array([C.TESTS[j] for s in SEEDS for j in range(len(C.TESTS))] * 2)
+    raw, cal = np.abs(stands - want)[:len(want) // 2], np.abs(stands - want)[len(want) // 2:]
+    assert raw[:, :3].max() > 1.0 and raw[:, 3:].max() > 0.3  # the injected error shows without it
+    assert cal[:, :3].max() < 1.2 and cal[:, 3:].max() < 0.12, (cal[:, :3].max(), cal[:, 3:].max())  # mm, deg
+    assert np.sqrt((cal[:, 3:] ** 2).mean()) < 0.05
+
+
+@pytest.mark.parametrize("lat", [0.012, 0.037])
+def test_the_camera_latency_is_recovered(lat, rig_json):
+    w = sim.World(zero=zero(5), camera=CameraSpec(latency=lat), seed=3)
+    run, marks, cam = sim.shake(w, 5.0)
+    r = latency.estimate(run, CrankIK(rig_json), cam, marks)
+    assert abs(r["tau"] - lat) < 2e-4, r  # 0.2 ms; a 120 fps frame is 8.3 ms
