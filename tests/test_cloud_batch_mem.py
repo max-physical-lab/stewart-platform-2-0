@@ -64,7 +64,7 @@ def test_the_job_goes_to_the_box_with_its_gb_and_a_lane_priority_gate_first(tmp_
     got = {s[2]: s for s in b.starts()}
     assert set(got) == {"g", "f", "n"}
     assert sorted(ln.split()[1] for ln in b.lines() if ln.startswith("M ")) == ["2.50", "4.00", "4.00"]
-    assert sorted(ln.split()[1] for ln in b.lines() if ln.startswith("L ")) == ["0", "2", "3"]  # gate 0, normal 2, filler 3 (3 - the queue's number)
+    assert sorted(ln.split()[1] for ln in b.lines() if ln.startswith("L ")) == ["1", "3", "4"]  # gate 1, normal 3, filler 4 (4 - the queue's number): never 0, that is the test gates'
     r.finish("g", "f", "n")
     r.drain()
 
@@ -90,3 +90,28 @@ def test_a_measured_peak_in_a_job_log_teaches_the_next_job_of_that_kind(tmp_path
     assert [ln.split()[1] for ln in b.lines() if ln.startswith("M ")] == ["2.00", "3.45"]  # first job: nothing measured yet, the 2 GB default
     r.finish("tests/test_p.py")
     r.drain(dt=60)  # (--follow: the clock runs the waiting minutes out)
+
+
+def test_a_head_that_fits_the_slots_but_not_the_memory_still_gets_the_box(tmp_path):
+    """The r5 stall (10-20): a 24-wide head fit the 40 slots beside the running n=8 jobs but not the memory, so the reservation saw
+    room (busy + 8 + 24 <= 40) and let each ended n=8 be replaced: 2 jobs ran for hours, the head never. The reservation now holds
+    the head's memory too: an n=8 that would keep it out waits, and the head starts once the memory is free.
+    20 GB box: 17.1 GB budget; n=8 x 0.5 GB = 4 GB, head n=24 x 0.6 GB = 14.4 GB (fits only with no n=8 running)."""
+    b = Batch(tmp_path)
+    _box(b, 20)
+    for i in range(6):
+        b.add("n8", 8, 10, f"n8-{i}", "out", "--mem", "0.5")
+    b.add("wide", 24, 5, "wide", "out", "--mem", "0.6")
+    r = Run(b, "--slots", "40")
+    r.step()
+    r.step()
+    r.step()  # four n=8 hold 16 GB; the wide job has not fit for 2+ ticks: it is the head
+    assert [s[2] for s in b.starts()] == [f"n8-{i}" for i in range(4)]
+    r.finish("n8-0", "n8-1", "n8-2")
+    r.step()  # busy 8, 4 GB: the slots would take an n=8 beside the head, the memory would not take the head beside it
+    assert [s[2] for s in b.starts()] == [f"n8-{i}" for i in range(4)], b.starts()
+    r.finish("n8-3")
+    r.step()
+    assert b.starts()[4][2] == "wide", b.starts()
+    r.drain(finishing=True)
+    assert sorted(b.exit_codes().values()) == ["0"] * 7

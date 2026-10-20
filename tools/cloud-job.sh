@@ -54,7 +54,12 @@ body() {  # uv sync, then the command in tools/lane.sh (p processes; the box's R
   # more. EVERY job of the box goes through it, a batch job and a gate alike: nothing oversubscribes the RAM (at 40 batch slots on
   # 62 GB a gate's workers died of memory), and SP2_LANE_PRIO (0 gate … 3 filler) orders the jobs waiting for room.
   # SP2_ON_BOX: a lane.sh called by the job does not forward again.
-  env SP2_ON_BOX=1 SP2_LANE_CPU=1 SP2_LANE_MEMGB="${SP2_LANE_MEMGB:-$(awk '/MemTotal/ { printf "%d", $2 / 1048576 * 0.9 }' /proc/meminfo 2>/dev/null)}" \
+  # An opportunistic job (SP2_OPP: the batch started it on the box's measured idle room, tools/cloud-batch-opp.sh) is not charged to the RAM the guaranteed jobs hold:
+  # a lane of its own (a slot a process, SP2_OPP_SLOTS = 128 for all of them), so it neither waits behind a job's charged peak nor makes a guaranteed one wait.
+  lane_unset=
+  if [ -n "${SP2_OPP:-}" ]; then lane_unset="-u SP2_LANE_MEMGB" lane_mem="SP2_LANE_SLOTS=${SP2_OPP_SLOTS:-128} SP2_LANE_DIR=$HOME/lane-opp"
+  else lane_mem="SP2_LANE_MEMGB=${SP2_LANE_MEMGB:-$(awk '/MemTotal/ { printf "%d", $2 / 1048576 * 0.9 }' /proc/meminfo 2>/dev/null)}"; fi
+  env $lane_unset SP2_ON_BOX=1 SP2_LANE_CPU=1 $lane_mem \
     SP2_LANE_PRIO="${SP2_LANE_PRIO:-1}" sh ~/lane.sh -m "${SP2_JOB_GB:-2}" "$p" sh -c "$cmd"  # lockf, sysctl: ~/shims
 }
 peakwatch() {  # (run in the background: exec makes $! the python itself) every 2 s the resident memory of the processes whose cwd is in this job's checkout (what tools/clouddash/sampler.py
@@ -82,6 +87,18 @@ while True:
             f.write(f"{peak / 2**30:.2f}\n")
     time.sleep(2)
 PY
+}
+cpu_used() {  # sets $cpu_s: the CPU seconds the job used so far, all its processes. The unit's own cgroup (v2 cpu.stat usage_usec: the same number as systemd's
+  # CPUUsageNSec, children and leftovers included); without the unit (SP2_NO_SYSTEMD, the nohup path) the CPU time of the children this shell has reaped (`times`: a
+  # redirection and no pipe, a forked `times` would read its own empty counters). Empty when neither says. tools/cloud_cpu.py learns cpu_s / wall_s / p.
+  cpu_s= cu_f= cu_cg=$(sed -n 's/^0:://p' "${SP2_PROC_CGROUP:-/proc/self/cgroup}" 2>/dev/null | head -1) || cu_cg=
+  case $cu_cg in */sp2-job-"$id".service) cu_f="${SP2_CGROUP_ROOT:-/sys/fs/cgroup}$cu_cg/cpu.stat" ;; esac  # (any other cgroup is the ssh session's, not the job's)
+  if [ -n "$cu_f" ] && [ -r "$cu_f" ]; then cpu_s=$(awk '$1 == "usage_usec" { printf "%.1f", $2 / 1000000 }' "$cu_f" 2>/dev/null) || cpu_s=; fi
+  if [ -z "$cpu_s" ]; then
+    times > "$HOME/jobs/$id.times" 2>/dev/null || :
+    cpu_s=$(awk 'NR == 2 { for (i = 1; i <= NF; i++) { split($i, a, /[ms]/); s += a[1] * 60 + a[2]; k = 1 } if (k) printf "%.1f", s }' "$HOME/jobs/$id.times" 2>/dev/null) || cpu_s=
+    rm -f "$HOME/jobs/$id.times"
+  fi
 }
 s3up() {  # s3up <file> <key under jobs/<id>/>: best effort (the results are also fetchable over ssh)
   aws s3 cp --only-show-errors "$1" "s3://$SP2_BUCKET/jobs/$id/$2" >/dev/null 2>&1
@@ -152,14 +169,15 @@ prep)
 submit)
   p=$1 cmd=$2; shift 2
   # jobs/<id>.started: the command may have run (a dropped ssh is not a failed job); jobs/<id>.exit: its own exit status
-  rm -f "jobs/$id.exit" "jobs/$id.status.json"; : > "jobs/$id.started"; : > "jobs/$id.log"
+  # (a stale .pid of an earlier run of this id would read as "lost", EXIT 137, until drun writes its own)
+  rm -f "jobs/$id.exit" "jobs/$id.status.json" "jobs/$id.pid"; : > "jobs/$id.started"; : > "jobs/$id.log"
   printf '%s' "$cmd" > "jobs/$id.cmd"
   : > "jobs/$id.paths"; for f in "$@"; do printf '%s\n' "$f" >> "jobs/$id.paths"; done
-  printf 'SP2_BUCKET=%s\nAWS_DEFAULT_REGION=%s\nSP2_PUBLISH_AS=%s\nSP2_PUBLISH_SHA=%s\nSP2_JOB_GB=%s\nSP2_LANE_PRIO=%s\n' "${SP2_BUCKET:-}" "${AWS_DEFAULT_REGION:-ap-northeast-1}" "${SP2_PUBLISH_AS:-}" "${SP2_PUBLISH_SHA:-}" "${SP2_JOB_GB:-2}" "${SP2_LANE_PRIO:-1}" > "jobs/$id.env"
+  printf 'SP2_BUCKET=%s\nAWS_DEFAULT_REGION=%s\nSP2_PUBLISH_AS=%s\nSP2_PUBLISH_SHA=%s\nSP2_JOB_GB=%s\nSP2_LANE_PRIO=%s\nSP2_OPP=%s\n' "${SP2_BUCKET:-}" "${AWS_DEFAULT_REGION:-ap-northeast-1}" "${SP2_PUBLISH_AS:-}" "${SP2_PUBLISH_SHA:-}" "${SP2_JOB_GB:-2}" "${SP2_LANE_PRIO:-1}" "${SP2_OPP:-}" > "jobs/$id.env"
   if [ -z "${SP2_NO_SYSTEMD:-}" ] && command -v systemd-run >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
     sudo systemd-run -q --unit "sp2-job-$id" --collect --uid "$(id -u)" --gid "$(id -g)" --working-directory "$HOME" \
       -p "StandardOutput=append:$HOME/jobs/$id.log" -p "StandardError=append:$HOME/jobs/$id.log" --setenv "HOME=$HOME" \
-      sh "$HOME/job.sh" drun "$id" "$p" || { rm -f "jobs/$id.started"; exit 1; }
+      ${SP2_OPP:+-p OOMScoreAdjust=1000 -p OOMPolicy=kill} sh "$HOME/job.sh" drun "$id" "$p" || { rm -f "jobs/$id.started"; exit 1; }
     rm -f "jobs/$id.shipping"  # (the unit holds the box from here)
   else  # no systemd (or no sudo): still detached from this ssh
     s=; ! command -v setsid >/dev/null 2>&1 || s=setsid
@@ -171,6 +189,7 @@ drun)  # the detached body (the unit's command)
   p=$1 cmd=$(cat "jobs/$id.cmd")
   set -a; . "$HOME/jobs/$id.env"; set +a
   echo $$ > "jobs/$id.pid"
+  [ -z "${SP2_OPP:-}" ] || echo 1000 2>/dev/null > /proc/self/oom_score_adj || :  # (opportunistic: what this shell starts is the kernel's first victim; also without systemd)
   t0=$(date +%s)
   ( while sleep "${SP2_LOG_SYNC:-30}"; do s3up "jobs/$id.log" log; done ) & syncer=$!
   rm -f "jobs/$id.peak"; peakwatch & pw=$!
@@ -178,6 +197,7 @@ drun)  # the detached body (the unit's command)
   kill $syncer $pw 2>/dev/null || :
   [ ! -s "jobs/$id.peak" ] || echo "@@SP2 peak_gb=$(cat "jobs/$id.peak") p=$p" >> "jobs/$id.log"
   t1=$(date +%s)
+  cpu_used; [ -z "$cpu_s" ] || echo "@@SP2 cpu_s=$cpu_s wall_s=$((t1 - t0)) p=$p" >> "jobs/$id.log"  # (the batch learns the share of its n that a kind of job burns: tools/cloud_cpu.py)
   ah_pub=$(products "$r") || ah_pub=
   publish "$r" "$t0" "$(date +%s)" "$ah_pub" || :
   echo "@@SP2 publish=$(($(date +%s) - t1))" >> "jobs/$id.log"  # (build products + results to S3; tools/cloud_kpi.py)

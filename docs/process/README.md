@@ -339,3 +339,4 @@
 | 381 | ![](381-render-after-control.jpg) | control 頁改版後預設視角（同一套 viewer；相機視窗走 direct 路徑不受 AO 影響）。 |
 | 382 | ![](382-render-ao-only.jpg) | 只看 AO（`twin.look.uniforms.composite.debug.value = 1`）：half-res depth-only Alchemy AO，4×4 Bayer 旋轉＋4×4 深度感知模糊，無條紋；曾因半解析度像素落在深度圖像素邊上造成橫條，改 `texelFetch` 修掉。 |
 | 383 | ![](383-render-colorize-ghost.jpg) | `twin.colorize('legs/leg_0/**', 0.12)` 仍可用：識別色把金屬度壓到 ≤0.3，色相不被環境反射吃掉。 |
+| 384 | ![](384-proxy-motor-block-slot.jpg) | leg 0 在 roll −35° 極值（j13 動作空間）：motor_block（藍）兩端牆沿 A 伸出 ~12 mm，中段只到 x≈68，桿（紅）從兩牆之間的槽穿過；整塊一個 hull（虛線）填滿此槽，★ 處 px_rod0×px_motor_block0 重疊 1.26 mm，網格實距 2.0 mm（hull 面離 block 網格 6.6 mm）。修法：motor_block 沿 A 依台階切 10 片（同 4c93b06 的 rod_yoke）。 |

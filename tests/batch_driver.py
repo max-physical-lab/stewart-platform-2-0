@@ -21,12 +21,15 @@ BATCH = ROOT / "tools" / "cloud-batch.sh"
 T0 = 1_000_000
 
 STUB_RUN = r"""#!/bin/bash
-shift; n=$1; shift                      # -w n [--assets AH] [--mem GB] [--lane-prio N] ref cmd paths…
+shift; n=$1; shift                      # -w n [--assets AH] [--mem GB] [--lane-prio N] [--opp] ref cmd paths…
+opp=
 while [ "${1#--}" != "$1" ]; do
+  case $1 in --opp) opp=1; shift; continue ;; esac
   case $1 in --assets) echo "A $2" >> "$STUB_EVENTS" ;; --mem) echo "M $2" >> "$STUB_EVENTS" ;; --lane-prio) echo "L $2" >> "$STUB_EVENTS" ;; esac
   shift 2
 done
 cmd=$2; name=${cmd#*:}
+[ -z "$opp" ] || echo "O $cmd" >> "$STUB_EVENTS"
 case $cmd in
   down:*) touch "$STUB_STATE/down" ;;
   downstay:*) touch "$STUB_STATE/down" "$STUB_STATE/stay" ;;
@@ -68,9 +71,23 @@ echo "size $*" >> "$STUB_EVENTS"
 """
 
 
+# The box's CPU counters (tools/cloud-cpu.sh): "<busy jiffies> <total jiffies>" accumulated on the scheduler's fake clock at the cores the test sets
+# ($STUB_STATE/cpu.cores) since the previous reading, 100 jiffies a core-second. $STUB_STATE/cpu.off: the reading fails (no ssh).
+STUB_CPU = r"""#!/bin/bash
+[ ! -e "$STUB_STATE/cpu.off" ] || exit 1
+t=$(cat "$SP2_BATCH_CLOCK"); cores=$(cat "$STUB_STATE/cpu.cores" 2>/dev/null || echo 0); nv=$(cat "$SP2_CLOUD_STATE/vcpu")
+read -r lt b c < "$STUB_STATE/cpu.acc" 2>/dev/null || { lt=$t b=0 c=0; }
+read -r b c <<< "$(awk -v d=$(( (t - lt) * 100 )) -v b="$b" -v c="$c" -v cores="$cores" -v nv="$nv" 'BEGIN { printf "%d %d", b + d * cores, c + d * nv }')"
+echo "$t $b $c" > "$STUB_STATE/cpu.acc"
+# memory (kB): $STUB_STATE/mem.avail = the GB available; the box's total is the state's `mem` (GB). Not set: the reading has no memory fields.
+if [ -e "$STUB_STATE/mem.avail" ]; then echo "$b $c $(( $(cat "$SP2_CLOUD_STATE/mem") * 1048576 )) $(awk -v g="$(cat "$STUB_STATE/mem.avail")" 'BEGIN { printf "%d", g * 1048576 }')"; else echo "$b $c"; fi
+"""
+
+
 class Batch:
     def __init__(self, tmp: Path):
         self.tmp = tmp
+        (tmp / "cpu.sh").write_text(STUB_CPU)
         (tmp / "run.sh").write_text(STUB_RUN)
         (tmp / "up.sh").write_text(STUB_UP)
         (tmp / "size.sh").write_text(STUB_SIZE)
@@ -86,8 +103,19 @@ class Batch:
             "SP2_BATCH_SAR": 'echo "sar stub" > "$1"', "SP2_CLOUD_STATE": str(tmp / "state"), "STUB_EVENTS": str(self.events),
             "STUB_STATE": str(self.state), "SP2_BATCH_OUT": str(tmp / "out"), "SP2_BATCH_SNAPSHOT": "0",
             "SP2_MEM_SEED": str(tmp / "mem-seed.tsv"), "SP2_MEM_LEARNED": str(tmp / "mem-learned.tsv"),  # (the estimate of a job: nothing but the test's own files)
+            "SP2_CPU_LEARNED": str(tmp / "cpu-learned.tsv"),
+            "SP2_BATCH_CPU": "true", "SP2_BATCH_CPU_GRACE_S": "60",  # (no CPU reading unless a test turns the stand-in on, Batch.cpu(): the slot rule alone)
             "SP2_BATCH_UP_GRACE_S": "60",  # (tests wait for the stub cloud-up to finish within a tick: ticks are the test's, not a timer's)
         }
+
+    def cpu(self, cores):
+        """The box's CPU stand-in on (call before Run), burning this many cores from now on; the scheduler sees it only through its readings."""
+        self.env["SP2_BATCH_CPU"] = f"bash {self.tmp / 'cpu.sh'}"
+        (self.state / "cpu.cores").write_text(f"{cores}\n")
+
+    def mem_avail(self, gb):
+        """The box's MemAvailable from the next reading on (needs the CPU stand-in on: cpu())."""
+        (self.state / "mem.avail").write_text(f"{gb}\n")
 
     def sh(self, *args, **kw):
         env = {**self.env, **kw.pop("env", {})}

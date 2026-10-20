@@ -26,8 +26,8 @@ def test_the_oracle_docks_a_100_mm_drop():
     r = catch("catch", math.sqrt(2 * G_MM * 100.0), "golf")
     assert r["docked"] and r["touches"] >= 1
     # the open-loop dock lands at ~90 mm/s (held plate: 1.4 m/s); the drives' jitter around −g at ~0.7 m/s
-    # then bounces it 2–3 mm (held plate: 61 mm)
-    assert r["land_v_rel"] < 150 and r["hop_mm"] < 4.0 and r["z_min"] >= z_range()[0] - 0.4  # (its tracking)
+    # then bounces it ~4 mm (3.8 on the soft bolt welds, 4.1 rigid: their series spring took some; held plate: 61 mm)
+    assert r["land_v_rel"] < 150 and r["hop_mm"] < 5.0 and r["z_min"] >= z_range()[0] - 0.4  # (its tracking)
     assert r["settle"] is not None and r["settle"] < 0.5
     assert r["touch_v_rel"][0] < r["v_imp"]  # the plate went down into touch 1
 

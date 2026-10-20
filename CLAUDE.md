@@ -75,6 +75,7 @@
 - 奇數腿馬達座是鏡像件，配準要允許反射。
 - 皮帶輪軸用離質心最近的圓柱軸，不用質心。
 - 齒輪箱內部件 `collide: false`，只有輸出輪參與；`extend()` 跳過 `drive/`。
+- 細三角形內部可能比頂點離碰撞網格更遠：slack 用 `twin/nbpieces.py` 的凸葉證明，不用頂點取樣（[#](docs/pitfalls.md#fine-interior)）；OCCT 環面細分角度小反而差（[#](docs/pitfalls.md#occt-torus-angle)）。
 
 **[幾何與動作空間](docs/pitfalls.md#space-proofs)**
 - 幾何不要先四捨五入再算，只在寫 JSON 時取位數。

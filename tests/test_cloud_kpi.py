@@ -80,3 +80,31 @@ def test_a_batch_run_writes_its_kpi_line_and_the_summary_block(tmp_path):
     line = json.loads((tmp_path / "out" / "kpi.jsonl").read_text().splitlines()[-1])
     assert line["done"] == 1 and line["nvcpu"] == 8 and line["jobs"] == 1 and line["top_waste"]["name"]
     assert "KPI: box" in b.summary().read_text() and (b.run_dir() / "meta").exists()
+
+
+def test_the_schedulers_own_cpu_readings_and_its_over_the_slots_starts_are_in_the_kpi(tmp_path):
+    """cpu.log is "<t> <busy> <total>" jiffies: the mean busy share is the counters' growth (here 4/8, 8/8, a reading that went back = the box restarted and is
+    skipped, 3/8 of the cores: 1500 of 2400 jiffies = 62.5 %), not the dashboard's sampler; meta carries the count of starts over the slots."""
+    d, u = _batch(tmp_path)
+    (d / "meta").write_text((d / "meta").read_text() + "over_starts=3\n")
+    rows = [(T, 0, 0), (T + 10, 400, 800), (T + 20, 1200, 1600), (T + 30, 5, 10), (T + 40, 305, 810)]
+    (d / "cpu.log").write_text("".join(f"{t} {b} {c}\n" for t, b, c in rows))
+    k = kpi.analyze(d, usage=[str(u)])
+    assert k["over_starts"] == 3 and k["meas_busy_pct"] == 62.5
+    assert "starts over the slots 3" in kpi.text(k) and "CPU busy as measured 62.5%" in kpi.text(k)
+    (d / "cpu.log").unlink()
+    (d / "meta").write_text((d / "meta").read_text().replace("over_starts=3\n", ""))
+    k = kpi.analyze(d, usage=[str(u)])  # an old batch: nothing measured, nothing counted
+    assert k["over_starts"] is None and k["meas_busy_pct"] is None and "starts over the slots n/a" in kpi.text(k)
+
+
+def test_the_preemptible_tiers_starts_kills_and_lost_work_are_in_the_kpi(tmp_path):
+    """meta: opp_starts / opp_kills / opp_stops and opp_lost_s = n x elapsed of the runs the box took back (here 7200 vCPU·s = 2 vCPU·h)."""
+    d, u = _batch(tmp_path)
+    (d / "meta").write_text((d / "meta").read_text() + "opp_starts=5\nopp_kills=2\nopp_stops=1\nopp_lost_s=7200\n")
+    k = kpi.analyze(d, usage=[str(u)])
+    assert (k["opp_starts"], k["opp_kills"], k["opp_stops"], k["opp_lost_vcpu_h"]) == (5, 2, 1, 2.0)
+    assert "opportunistic starts 5, killed 2 (stopped by us 1), lost 2.0 vCPU·h" in kpi.text(k)
+    (d / "meta").write_text((d / "meta").read_text().replace("opp_starts=5\n", ""))  # (an old batch)
+    k = kpi.analyze(d, usage=[str(u)])
+    assert k["opp_starts"] is None and "opportunistic starts n/a" in kpi.text(k)

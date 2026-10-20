@@ -182,3 +182,76 @@ def test_the_box_the_gate_runs_on_is_not_seen(tmp_path):
     assert h.job("busy", "x").returncode == 1  # free: the real unit is not ours
     h.job("finish", "j1")  # (needs flock: only on the box; whatever its status, it must not reach the real systemctl or sudo)
     assert not (live / "calls").exists(), (live / "calls").read_text()
+
+
+def test_a_resubmitted_id_is_running_not_lost_while_its_new_process_starts(tmp_path):
+    """The earlier run's jobs/<id>.pid (a dead process) must not survive a submit: with it, `status` said EXIT 137 until the new drun wrote its own pid, and a
+    caller that waits for the end (the cpu test below, on Linux) read an empty log of a job that had not started."""
+    h = Home(tmp_path)
+    (h.home / "jobs" / "j1.pid").write_text("999999")
+    h.job("submit", "j1", "1", "sleep 1")
+    assert not (h.home / "jobs" / "j1.pid").exists() or (h.home / "jobs" / "j1.pid").read_text().strip() != "999999"
+    assert h.job("status", "j1").stdout.strip() == "RUNNING"
+    h.wait_exit()
+
+
+def test_an_opportunistic_job_has_a_lane_of_its_own_not_charged_to_the_guaranteed_jobs_ram(tmp_path):
+    """SP2_OPP (cloud-run --opp, tools/cloud-batch-opp.sh): the job goes through its own lane (a slot a process), not the RAM-counted lane the guaranteed jobs share, so it
+    neither waits behind a job's charged peak nor makes one wait."""
+    h = Home(tmp_path)
+    (h.home / "lane.sh").write_text('#!/bin/sh\necho "memgb=${SP2_LANE_MEMGB:-} slots=${SP2_LANE_SLOTS:-} dir=${SP2_LANE_DIR:-} prio=$SP2_LANE_PRIO" > "$HOME/lane.env"\nshift 3\n"$@"\n')
+    h.job("submit", "j1", "2", "true")
+    h.wait_exit()
+    assert (h.home / "lane.env").read_text().split() == ["memgb=50", "slots=", "dir=", "prio=1"]
+    h.env["SP2_OPP"] = "1"
+    h.job("submit", "j1", "2", "true")
+    h.wait_exit()
+    assert (h.home / "lane.env").read_text().split() == ["memgb=", "slots=128", f"dir={h.home}/lane-opp", "prio=1"]
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the box's kernel kills by oom_score_adj")
+def test_an_opportunistic_jobs_processes_are_the_kernels_first_victims(tmp_path):
+    h = Home(tmp_path)
+    h.env["SP2_OPP"] = "1"
+    h.job("submit", "j1", "1", "cat /proc/self/oom_score_adj")
+    h.wait_exit()
+    assert "\n1000\n" in (h.home / "jobs" / "j1.log").read_text()
+    del h.env["SP2_OPP"]
+    h.job("submit", "j1", "1", "cat /proc/self/oom_score_adj")
+    h.wait_exit()
+    assert "\n1000\n" not in (h.home / "jobs" / "j1.log").read_text()
+
+
+def _cpu_line(h):
+    m = re.search(r"^@@SP2 cpu_s=(\d+\.\d) wall_s=(\d+) p=(\d+)$", (h.home / "jobs" / "j1.log").read_text(), re.M)
+    return (float(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
+
+
+def test_the_log_ends_with_the_cpu_seconds_the_job_burned_for_the_caller_to_learn(tmp_path):
+    """No systemd here (SP2_NO_SYSTEMD): the CPU time of the children the job's shell reaped (`times`), next to peak_gb; the batch learns cpu_s / wall_s / p."""
+    h = Home(tmp_path)
+    h.job("submit", "j1", "2", "i=0; while [ $i -lt 150000 ]; do i=$((i + 1)); done")
+    h.wait_exit()
+    got = _cpu_line(h)
+    assert got and got[0] > 0.05 and got[2] == 2, (got, (h.home / "jobs" / "j1.log").read_text())
+
+
+def test_under_systemd_the_cpu_seconds_are_the_units_cgroup_usage(tmp_path):
+    """The unit's cgroup (v2) cpu.stat usage_usec is what systemd reports as CPUUsageNSec: children and leftovers included. Another cgroup (the ssh
+    session's, where a nohup'd job lives) is never the job's: that falls back to the reaped children's time."""
+    h = Home(tmp_path)
+    (tmp_path / "cg" / "system.slice" / "sp2-job-j1.service").mkdir(parents=True)
+    (tmp_path / "cg" / "system.slice" / "sp2-job-j1.service" / "cpu.stat").write_text("usage_usec 12345678\nuser_usec 1\nsystem_usec 2\n")
+    (tmp_path / "cg" / "user.slice").mkdir()
+    (tmp_path / "cg" / "user.slice" / "cpu.stat").write_text("usage_usec 999000000\n")
+    (tmp_path / "proc_cgroup").write_text("0::/system.slice/sp2-job-j1.service\n")
+    h.env |= {"SP2_PROC_CGROUP": str(tmp_path / "proc_cgroup"), "SP2_CGROUP_ROOT": str(tmp_path / "cg")}
+    h.job("submit", "j1", "3", "true")
+    h.wait_exit()
+    got = _cpu_line(h)
+    assert got and got[0] == 12.3 and got[2] == 3, (got, (h.home / "jobs" / "j1.log").read_text())
+    (tmp_path / "proc_cgroup").write_text("0::/user.slice\n")  # the ssh session's cgroup: not the job's
+    h.job("submit", "j1", "3", "true")
+    h.wait_exit()
+    got = _cpu_line(h)
+    assert got and got[0] < 5, (got, (h.home / "jobs" / "j1.log").read_text())

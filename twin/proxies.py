@@ -21,9 +21,6 @@ RULES) or in the frame (FRAME):
   an inline MJCF mesh in its body's frame), the tightest convex shape
   containing it. Oriented boxes met the motor block 4.0 mm early at the
   motion space's pitch extremes, where the meshes just touch.
-- capsule on a joint axis: the least radius, then the shortest segment
-  keeping every vertex within it, its radius grown by PAD (a part coaxial
-  with the joint: the rod).
 - slab: a non-convex extrusion (a plate, an L-bent wall) as convex prisms
   (twin/slab.py), each grown as a hull, one geom each, `<name>.<k>`.
 A hull may be split into slabs along its long axis (Rule.split, twin/cuts.py), each
@@ -64,8 +61,8 @@ MM = 1e-3
 
 class Rule(NamedTuple):
     parts: list  # part names (within a leg for RULES)
-    shape: str  # hull, capsule or slab
-    axis: str | None = None  # a capsule's joint; a hull's: cut at its steps normal to it (twin/cuts.py)
+    shape: str  # hull or slab
+    axis: str | None = None  # a hull's joint: cut at its steps normal to it (twin/cuts.py)
     tol: float = TOL  # mm, a hull's (twin/outer.py)
     split: int = 1  # a hull as this many pieces, slabs along its long axis (twin/cuts.py)
 
@@ -78,12 +75,18 @@ class Rule(NamedTuple):
 # yoke passes (0.01 mm into it at a motion-space pose whose meshes are
 # 1.90 mm apart; one per half: 1.65 mm).
 RULES = {
-    "motor_block": Rule(["drive/motor_block"], "hull"),
+    # cut at its steps along A: its end walls reach 12 mm past the body between them, and one hull filled
+    # that slot, where its own rod passes at the roll −35° extreme (the hull 6.6 mm off the block there;
+    # meshes 2.0 mm apart, the proxies 1.26 mm into each other; cut: 1.74 mm apart). 10 pieces; over the
+    # SEARCH 13 space's certified poses the rod's ≥ 1.16 mm clear, every declared pair ≥ 0.21 mm
+    "motor_block": Rule(["drive/motor_block"], "hull", "A"),
     "crank_hub": Rule(["crank/hub"], "hull"),  # meets a rod's end plate at the machine's roll −36° extreme
     "gear_output": Rule(["drive/gearbox/output"], "hull"),  # meets the next leg's rod end plates past a power cut
     "crank_yoke_a": Rule(["crank_yoke/clamp_a"], "hull"),
     "crank_yoke_b": Rule(["crank_yoke/clamp_b"], "hull"),
-    "rod": Rule(["rod/rod"], "capsule", "Rr"),
+    # a hull, not the least capsule on Rr it was: its caps stood 2.6 mm past the tube's flat ends (the
+    # survey declared 346 pairs with it, 326 without, on the one-hull block; 426 on the cut one)
+    "rod": Rule(["rod/rod"], "hull"),
     "end_plate_a": Rule(["rod/end_plate_a"], "hull"),
     "end_plate_b": Rule(["rod/end_plate_b"], "hull"),
     # each half an L along the rod: a wide base, a narrower prong; one hull
@@ -154,20 +157,6 @@ def tessellation(part) -> tuple[np.ndarray, np.ndarray]:
     return np.array(pts), np.array(tris, int)
 
 
-def fit_capsule(points: np.ndarray, p, w) -> tuple[np.ndarray, np.ndarray, float]:
-    """(end, end, radius) of the least capsule on the line through p along w."""
-    p, w = np.asarray(p, float), np.asarray(w, float) / np.linalg.norm(w)
-    rel = points - p
-    t = rel @ w
-    r = np.linalg.norm(rel - np.outer(t, w), axis=1)
-    radius = r.max()
-    h = np.sqrt(radius ** 2 - r ** 2)
-    t0, t1 = (t + h).min(), (t - h).max()
-    if t0 > t1:  # short enough for a sphere
-        t0 = t1 = (t0 + t1) / 2
-    return p + t0 * w, p + t1 * w, float(radius)
-
-
 def _axis(g: dict, joint: str, frame) -> tuple[np.ndarray, np.ndarray, int]:
     """(point mm, unit direction, index) of a leg's joint axis at pose 0, in
     an MJCF body's frame (CAD -> world at pose 0); the axis rides kin body k."""
@@ -178,9 +167,8 @@ def _axis(g: dict, joint: str, frame) -> tuple[np.ndarray, np.ndarray, int]:
 
 
 def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
-    """{geom name: proxy} for every rule (in every leg): {body, parts (ids),
-    type, and verts (hull) or ends/radius/axis (capsule)} in its MJCF body's
-    frame (twin/mjcf.layout), mm. A slab is hulls named `<name>.<k>`."""
+    """{geom name: proxy} for every rule (in every leg): {body, parts (ids), verts (its hull's)} in its
+    MJCF body's frame (twin/mjcf.layout), mm. A slab is hulls named `<name>.<k>`."""
     names = {pid: e["name"] for pid, e in catalog["parts"].items()}
     where = {p.id: (body, p, rel) for body, b in bodies.items() for p, _, rel in b["solids"]}
     jobs = [(name(role, g["index"]), g, rule, [f"legs/leg_{g['index']}/{w}" for w in rule.parts])
@@ -200,7 +188,7 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
         meshes = [mesh_of(where[pid][1]) for pid in ids]
         pts = np.vstack([V @ where[pid][2][0].T + where[pid][2][1] for pid, (V, _) in zip(ids, meshes)])
         faces = np.vstack([F + sum(len(V) for V, _ in meshes[:k]) for k, (_, F) in enumerate(meshes)])
-        px = {"body": body, "parts": ids, "type": "capsule" if rule.shape == "capsule" else "hull"}
+        px = {"body": body, "parts": ids}
         if rule.shape == "slab" or rule.split > 1 or (rule.shape == "hull" and rule.axis):
             if rule.shape == "slab":
                 cut = prisms(pts, faces)
@@ -210,12 +198,7 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
                 cut = steps(pts, faces, _axis(g, rule.axis, bodies[body]["frame"])[1])
             out |= {f"{nm}.{k}": {**px, "verts": outer(piece, PAD, rule.tol)} for k, piece in enumerate(cut)}
             continue
-        if rule.shape == "hull":
-            px["verts"] = outer(pts, PAD, rule.tol)
-        else:
-            p, w, _ = _axis(g, rule.axis, bodies[body]["frame"])
-            a, b, r = fit_capsule(pts, p, w)
-            px.update(axis=(p, w), ends=(a, b), radius=r + PAD)
+        px["verts"] = outer(pts, PAD, rule.tol)
         out[nm] = px
     return out
 
@@ -227,8 +210,7 @@ def _f(v, k: float = MM) -> str:
 def assets(asset: ET.Element, proxies: dict) -> None:
     """Each hull as an inline mesh (vertices only: MuJoCo takes their hull)."""
     for nm, px in proxies.items():
-        if px["type"] == "hull":
-            ET.SubElement(asset, "mesh", name=nm, vertex=_f(px["verts"]))
+        ET.SubElement(asset, "mesh", name=nm, vertex=_f(px["verts"]))
 
 
 def geoms(parent: ET.Element, body: str, proxies: dict) -> None:
@@ -236,12 +218,8 @@ def geoms(parent: ET.Element, body: str, proxies: dict) -> None:
     for nm, px in proxies.items():
         if px["body"] != body:
             continue
-        common = {"name": nm, "contype": "0", "conaffinity": "0", "group": "3", "rgba": RGBA}
-        if px["type"] == "hull":
-            ET.SubElement(parent, "geom", type="mesh", mesh=nm, **common)
-        else:
-            ET.SubElement(parent, "geom", type="capsule", fromto=_f(np.concatenate(px["ends"])),
-                          size=_f([px["radius"]]), **common)
+        ET.SubElement(parent, "geom", type="mesh", mesh=nm, name=nm, contype="0", conaffinity="0", group="3",
+                      rgba=RGBA)
 
 
 def declare(xml: str, pairs) -> str:

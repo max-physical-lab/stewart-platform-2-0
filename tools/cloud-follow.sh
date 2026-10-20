@@ -11,7 +11,7 @@
 cloud_submit() {
   local p=$1 cmd=$2 paths= f out; shift 2
   for f in "$@"; do paths="$paths $(q "$f")"; done
-  out=$(ssh_ "$box" "SP2_BUCKET=$CLOUD_BUCKET AWS_DEFAULT_REGION=$CLOUD_REGION ${pub_as:+SP2_PUBLISH_AS=$pub_as SP2_PUBLISH_SHA=$pub_sha }${job_gb:+SP2_JOB_GB=$job_gb }${lane_prio:+SP2_LANE_PRIO=$lane_prio }sh job.sh submit $jobid $p $(q "$cmd")$paths") || return 1
+  out=$(ssh_ "$box" "SP2_BUCKET=$CLOUD_BUCKET AWS_DEFAULT_REGION=$CLOUD_REGION ${pub_as:+SP2_PUBLISH_AS=$pub_as SP2_PUBLISH_SHA=$pub_sha }${job_gb:+SP2_JOB_GB=$job_gb }${lane_prio:+SP2_LANE_PRIO=$lane_prio }${opp:+SP2_OPP=1 }sh job.sh submit $jobid $p $(q "$cmd")$paths") || return 1
   [ "$out" = SUBMITTED ]
 }
 

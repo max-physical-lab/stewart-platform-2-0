@@ -168,12 +168,12 @@ def test_a_gated_plant_is_the_ungated_one(how):
             put(p, at)
     touched, gated = 0, []
     for k in range(12):
-        for _ in range(100):
+        for _ in range(100):  # touches counted every step: a slump's first one can be gone by the chunk's end
             ref.step()
+            touched = max(touched, _pair_contacts(ref))
         fast.run(fast.s + 100)
         assert np.array_equal(ref.d.qpos.view(np.int64), fast.d.qpos.view(np.int64)), (how, k)
         assert np.array_equal(ref.d.qvel.view(np.int64), fast.d.qvel.view(np.int64)), (how, k)
-        touched = max(touched, _pair_contacts(ref))
         gated.append(int(fast._stepper.gate.gated.sum()))
     st = fast._stepper.gate.stats
     print(how, "pair contacts at most", touched, "gated at most", max(gated), "of", fast.m.npair, "stats", st)

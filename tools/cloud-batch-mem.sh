@@ -20,9 +20,9 @@ reestimate() {  # the GB per process of every job that has not started, from the
 }
 
 mem_sync() {  # reestimate when a job is new or the learned table (or the seed) changed since the last look
-  local sig; sig=$(cat "$MEMFILE" "$MEMSEED" 2>/dev/null | cksum)
+  local sig; sig=$(cat "$MEMFILE" "$MEMSEED" "$CPUFILE" 2>/dev/null | cksum)
   [ "$newjobs" = 1 ] || [ "$sig" != "$mem_sig" ] || return 0
-  mem_sig=$sig newjobs=0; reestimate
+  mem_sig=$sig newjobs=0; reestimate; cpu_reestimate
 }
 
 gate_scan() {  # gates_live, gates_age: the gates of this machine (tools/cloud-run.sh --lane-prio 0 leaves $CLOUD_STATE/gate.<pid> = its start epoch
@@ -53,6 +53,6 @@ set_budget() {  # MEMBUDGET and gate_hold for this tick. No gate about: the full
 
 # fits <index>: the slots AND the memory (this job's n x its GB per process on top of the running jobs', within MEMBUDGET: the batch's share of the
 # box's RAM; the rest is the gates'. 0 = RAM unknown, no limit). A job wider than the box runs alone.
-slot_ok() { [ $((busy + J_n[$1])) -le "$SLOTS" ]; }
+slot_ok() { [ $((busy - oppn + J_n[$1])) -le "$SLOTS" ]; }  # (opportunistic jobs, tools/cloud-batch-opp.sh, are outside the books of the guaranteed ones)
 mem_ok() { [ "$MEMBUDGET" -le 0 ] || [ $((memuse + J_n[$1] * J_mb[$1])) -le "$MEMBUDGET" ]; }
-fits() { { slot_ok "$1" && mem_ok "$1"; } || [ "$busy" -eq 0 ]; }
+fits() { { slot_ok "$1" && mem_ok "$1"; } || [ $((busy - oppn)) -eq 0 ]; }
