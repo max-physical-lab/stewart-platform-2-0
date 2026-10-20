@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { G, KEEP, M, SNAP, TOP, anchorOf, defaults, fromAnchor, keep, snap, stepped } from '../web/control/win/geometry.js';
 import { clashes, clear, hit, nearestFree } from '../web/control/win/layout.js';
+import { stripLayout } from '../web/control/win/strip.js';
 import { HOLD, SPAN_MAX, SPAN_MIN, crankSense, first, history, nice, scaler, sliderOf, spanOf, spread, stride }
   from '../web/control/chart/timeaxis.js';
 import { LO, ceiling, rateText, settle } from '../web/control/timescale.js';
@@ -46,9 +47,15 @@ test('the default layout: two columns under the bar, the bottom row filling the 
   assert.deepEqual(L.a, { x: M, y: TOP });
   assert.deepEqual(L.b, { x: M, y: TOP + 200 + G });
   assert.deepEqual(L.c, { x: view.w - M - 290, y: TOP });
-  assert.deepEqual(L.n, { x: M + 270 + G, y: view.h - M - 160 });
-  const x = M + 270 + G + 180 + G;
-  assert.deepEqual(L.t, { x, y: view.h - M - 260, w: view.w - x - M - 290 - G });
+  assert.deepEqual(L.n, { x: M, y: view.h - M - 160 }); // no column reaches the row's top (view.h - M - 260): it starts at the margin
+  const x = M + 180 + G;
+  assert.deepEqual(L.t, { x, y: view.h - M - 260, w: 900 });
+  // a column that reaches the row's top: the row starts past it, and ends at the right column's edge
+  const R = defaults(view, { left: [{ id: 'a', w: 270, h: 700 }], right: [{ id: 'c', w: 290, h: 780 }],
+    bottom: [{ id: 'n', w: 180, h: 160 }, { id: 't', w: 900, h: 260 }], fill: 't' });
+  assert.deepEqual(R.n, { x: M + 270 + G, y: view.h - M - 160 });
+  // the right column's edge (view.w - M - 290) less G, the row's room: 1098 - G - 482
+  assert.deepEqual(R.t, { x: M + 270 + G + 180 + G, y: view.h - M - 260, w: view.w - M - 290 - G - (M + 270 + G + 180 + G) });
 });
 
 test("the view's measured top (under the bar): keep, snap, the nearest free place and the default layout respect it; no top: TOP", () => {
@@ -58,6 +65,16 @@ test("the view's measured top (under the bar): keep, snap, the nearest free plac
   assert.equal(snap({ x: 300, y: 84, w: 200, h: 100 }, [], v).y, 80); // the top edge snaps to the bar's band
   assert.ok(nearestFree({ w: 200, h: 100 }, [], v, { x: 0, y: 0 }).y >= 80);
   assert.deepEqual(defaults(v, { left: [{ id: 'a', w: 270, h: 200 }], top: v.top }).a, { x: M, y: 80 });
+});
+
+test('strip: tiles fill rows left to right on the bottom margin; one that does not fit wraps to the next row', () => {
+  const v = { w: 600, h: 600 };
+  const s = stripLayout(v, [{ id: 'a', w: 200, h: 40 }, { id: 'b', w: 250, h: 40 }, { id: 'c', w: 300, h: 40 }]);
+  assert.deepEqual(s.at.a, { x: M, y: s.top });
+  assert.deepEqual(s.at.b, { x: M + 200 + G, y: s.top });
+  assert.deepEqual(s.at.c, { x: M, y: s.top + 40 + G }); // 300 more would reach 782 > 588: the next row
+  assert.equal(s.top, v.h - M - 40 * 2 - G); // two rows: the block ends M above the bottom
+  assert.deepEqual(stripLayout({ w: 800, h: 600 }, [{ id: 'a', w: 200, h: 40 }]).top, 600 - M - 40);
 });
 
 test('the window: 1–60 s, log, continuous both ways', () => {
@@ -140,7 +157,10 @@ test('defaults: a left window that does not fit under the last goes into a secon
     bottom: [{ id: 'n', w: 180, h: 160 }] });
   assert.deepEqual(L.a, { x: M, y: TOP });
   assert.deepEqual(L.b, { x: M + 270 + G, y: TOP });
-  assert.deepEqual(L.n, { x: M + 270 + G + 240 + G, y: view.h - M - 160 }); // the bottom row starts past every column
+  assert.deepEqual(L.n, { x: M, y: view.h - M - 160 }); // neither column reaches the row (a ends at 656, the row starts at 728)
+  const T = defaults(view, { left: [{ id: 'a', w: 270, h: 600 }, { id: 'b', w: 240, h: 700 }],
+    bottom: [{ id: 'n', w: 180, h: 160 }] });
+  assert.deepEqual(T.n, { x: M + 270 + G + 240 + G, y: view.h - M - 160 }); // b reaches the row: the row starts past it
 });
 
 test('clashes: an overlap, or a box below the bottom margin of a view it fits in', () => {
