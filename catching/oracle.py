@@ -272,7 +272,7 @@ def metrics(log: Log, events: list, mode: str, v_imp: float, p, path: Path) -> d
     onset = np.flatnonzero((f[1:] > 0) & (f[:-1] == 0)) + 1  # a contact starts (its row before is free)
     after = onset[t[onset] >= dock["t_plan"]] if dock else onset[:0]
     land = int(after[0]) if after.size else None
-    if land is not None:  # closing speed one step before the landing contact
+    if land is not None and dock is not None:  # closing speed one step before the landing contact (no dock: no landing)
         j = max(land - 1, 0)
         v_plate = np.gradient(L[:, 1], t)
         landing = {"land_late_ms": 1e3 * (t[land] - dock["t"]), "land_v_rel": float(v_plate[j] - L[j, 3]),
