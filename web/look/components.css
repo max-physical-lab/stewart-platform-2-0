@@ -94,6 +94,9 @@
   border-radius: var(--radius-control); cursor: pointer; }
 .btn.sm, .seg.sm, .win { --btn-h: 28px; --btn-fs: var(--text-ui-s); --btn-pad: 0 var(--space-4); }
 .btn.quiet { --btn-line: transparent; }
+/* a row of three commands (Power's): each label whole on one line; at the small size the side padding gives way, not the label */
+.cells.three > button { white-space: nowrap; min-width: 0; }
+.win[data-size="s"] .cells.three > button { padding-inline: var(--space-1); }
 .btn.field { --btn-bg: var(--field); --btn-line: transparent; }
 .btn:not(.primary, .danger, [aria-pressed="true"]):hover:not(:disabled),
 .seg button:not(.on):hover:not(:disabled), .seg-b:not(.on):hover { background: var(--hover); }

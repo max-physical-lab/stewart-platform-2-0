@@ -21,7 +21,7 @@ export function powerView(p) {
   switch (p.state) {
     case 'booting': return { text: 'booting', tone: 'cool', say: 'configuring the drives, finding where each crank lies' };
     case 'off': return tripped(p) ? { text: 'off', tone: 'hot', say: 'drives disabled; a leg is still tripped: Clear it, then Enable' }
-      : { text: 'off', tone: 'cool', say: 'drives disabled: the platform rests where it fell. Enable holds it there, then pick a mode' };
+      : { text: 'off', tone: 'cool', say: 'Enable holds the platform here, then pick a mode. Off: it rests where it fell.' };
     case 'enabling': return { text: 'enabling', tone: 'hot', say: 'each drive: zero here, enable, hold here' };
     case 'on': return { text: 'on', tone: 'fine', say: `the host drives it: ${words.f5Hz} Hz crank angles` };
     case 'stopped': return { text: 'stopped', tone: 'hot',
@@ -34,15 +34,16 @@ export function powerView(p) {
   }
 }
 
-// The Power window (the desk's, a card; it never collapses past its Stop:
-// small, the state, a dot per drive and Stop; medium, a cell per drive, the
-// sentence, and every command). Enable becomes Clear while a drive is
-// tripped and the host says a clear would take. send(msg): to the host (link.js).
+// The Power window (the desk's, a card; it never collapses past its commands:
+// small, the state, a dot per drive and the three commands, each whole on one
+// row; medium, a cell per drive and the sentence).
+// Enable becomes Clear while a drive is tripped and the host says a clear
+// would take. send(msg): to the host (link.js).
 export function powerCard(desk, send) {
   const word = el('span', { class: 'pword', 'data-c': 'also' }, '–');
   const dots = el('span', { class: 'legdots', 'data-only': 's', 'data-c': 'also' });
   const cells = el('div', { class: 'cells legs6', 'data-min': 'm' });
-  const say = el('p', { class: 'hint keep2', 'data-min': 'm' }, '');
+  const say = el('p', { class: 'hint', 'data-min': 'm' }, '');
   const status = note();
   const act = (label, action, title) => {
     const b = button(label, () => { status.set(''); send({ type: 'power', action: b.dataset.action }); });
@@ -54,7 +55,6 @@ export function powerCard(desk, send) {
   const release = act('Release', 'release', 'disable the drives at rest: the platform falls onto its stops');
   const stop = act('E-stop', 'stop', 'brake and hold: every drive brakes to rest (F7) and holds');
   stop.classList.add('danger');
-  for (const b of [enable, release]) b.dataset.min = 'm';
   const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 },
     head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, release, stop), status.root] });
   let last = '', locked = null, p0 = null, base = ''; // locked: why Enable waits (paused, no link), null: it does not
