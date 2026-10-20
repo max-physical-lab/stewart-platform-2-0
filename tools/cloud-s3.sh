@@ -136,6 +136,17 @@ s3_manifest_put() {
   echo "$tool: build products $ah: manifest in S3 ($(plat_size "$tmp/s3.json") bytes)" >&2
 }
 
+# s3_missing <key…>: prints the keys S3 CONFIRMS are not there (head-object answered 404 / Not Found / NoSuchKey). A key it could not check
+# (no network, no credentials) is not printed: "I could not look" is not "it is gone". Also the parallel worker (`cloud-s3.sh missing`).
+s3_missing() {
+  local k out
+  for k; do
+    out=$(s3_aws s3api head-object --bucket "$CLOUD_BUCKET" --key "$k" 2>&1 >/dev/null) && continue
+    case $out in *404*|*"Not Found"*|*NoSuchKey*) echo "$k" ;; esac
+  done
+  return 0
+}
+
 # s3_publish <ah> <top> <manifest>: objects, then the manifest (tools/cloud-seed.sh)
 s3_publish() { s3_objects "$1" "$2" "$3" && s3_manifest_put "$1" "$2" "$3"; }
 
@@ -143,6 +154,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then  # run directly: the parallel workers (a
   case ${1:-} in
     put) shift; s3_put "$@" ;;
     head) shift; s3_head "$@" ;;
-    *) echo "usage: cloud-s3.sh put <sha256> <file> | head <sha256>" >&2; exit 2 ;;
+    missing) shift; s3_missing "$@" ;;
+    *) echo "usage: cloud-s3.sh put <sha256> <file> | head <sha256> | missing <key…>" >&2; exit 2 ;;
   esac
 fi
