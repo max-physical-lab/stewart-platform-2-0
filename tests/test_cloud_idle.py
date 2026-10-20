@@ -13,7 +13,7 @@ IDLE = Path(__file__).resolve().parent.parent / "tools" / "cloud-idle.sh"
 
 
 class FakeBox:
-    def __init__(self, tmp: Path, *, ssh: int, busy_cpu: bool, job: bool, rx_per_s: int = 0, nojob_secs: int = 1000, unit: bool = False, lease: str | None = None):
+    def __init__(self, tmp: Path, *, ssh: int, busy_cpu: bool, job: bool, rx_per_s: int = 0, nojob_secs: int = 1000, unit: bool = False, lease: str | None = None, units: list[str] | None = None):
         self.tmp = tmp
         self.proc = tmp / "proc"
         (self.proc / "net").mkdir(parents=True)
@@ -32,6 +32,13 @@ class FakeBox:
                 old = time.time() - 3600
                 os.utime(tmp / "lease" / "batch-x", (old, old))
         (tmp / "units").write_text("sp2-job-lane-x.service loaded active running sp2 job\n" if unit else "")
+        if units is not None:  # the watchdog's own `systemctl list-units 'sp2-job-*'`, through a fake that applies the glob like systemd
+            (tmp / "bin").mkdir()
+            (tmp / "bin" / "systemctl").write_text('#!/bin/sh\nwhile read -r u rest; do case $u in $2) echo "$u $rest" ;; esac; done < "$UNITS_FILE"\n')
+            (tmp / "bin" / "systemctl").chmod(0o755)
+            (tmp / "all-units").write_text("".join(f"{u}.service loaded active running x\n" for u in units))
+            (self.proc / "200").mkdir()  # the sampler's cwd is /, outside ~/jobs
+            (self.proc / "200" / "cwd").symlink_to("/")
         self.write()
         self.stop = threading.Event()
         threading.Thread(target=self.tick, daemon=True).start()
@@ -40,6 +47,9 @@ class FakeBox:
                     "SP2_IDLE_MIN_SECS": "2", "SP2_IDLE_NOJOB_SECS": str(nojob_secs),
                     "SP2_IDLE_SHUTDOWN": f"touch {tmp / 'down'}", "SP2_IDLE_UNITS": f"cat {tmp / 'units'}",
                     "SP2_IDLE_LEASE": str(tmp / "lease")}
+        if units is not None:
+            del self.env["SP2_IDLE_UNITS"]
+            self.env |= {"PATH": f"{tmp / 'bin'}:/usr/bin:/bin", "UNITS_FILE": str(tmp / "all-units")}
 
     def write(self):  # (replace, not truncate-and-write: the watchdog reads these while this thread rewrites them)
         for path, text in ((self.proc / "stat", f"cpu  {self.total - self.idle} 0 0 {self.idle} 0 0 0 0\n"),
@@ -109,3 +119,12 @@ def test_a_fresh_lease_holds_the_box_between_a_batchs_jobs(tmp_path):
 
 def test_a_stale_lease_is_a_dead_batch_and_the_box_goes_idle(tmp_path):
     assert FakeBox(tmp_path, ssh=0, busy_cpu=False, job=False, lease="stale").run(8)
+
+
+def test_the_sp2_sampler_unit_is_not_a_job_and_never_keeps_an_idle_box_up(tmp_path):
+    """tools/clouddash runs `sp2-sampler` as a systemd unit with cwd /: neither matches what counts as a job."""
+    assert FakeBox(tmp_path, ssh=0, busy_cpu=False, job=False, units=["sp2-sampler"]).run(8)
+
+
+def test_a_job_unit_beside_the_sampler_still_holds_the_box(tmp_path):
+    assert not FakeBox(tmp_path, ssh=0, busy_cpu=False, job=False, units=["sp2-sampler", "sp2-job-lane-x"]).run(7)

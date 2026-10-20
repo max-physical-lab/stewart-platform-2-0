@@ -94,3 +94,21 @@ def test_busy_sees_a_process_working_in_a_job_dir(tmp_path):
     finally:
         p.kill()
         p.wait()
+
+
+def _fake_systemctl(h, units):
+    """`systemctl list-units '<glob>' …` over a unit list, the glob applied as systemd does."""
+    (h.home / "units").write_text("".join(f"{u}.service loaded active running x\n" for u in units))
+    f = h.home / ".local" / "bin" / "systemctl"
+    f.write_text(f'#!/bin/sh\nwhile read -r u rest; do case $u in $2) echo "$u $rest" ;; esac; done < {h.home / "units"}\n')
+    f.chmod(0o755)
+
+
+def test_the_sp2_sampler_unit_is_not_busy_but_a_job_unit_is(tmp_path):
+    """tools/clouddash's sp2-sampler (a systemd unit, cwd /) must not stop `cloud-up --down` from stopping an idle box."""
+    h = Home(tmp_path)
+    _fake_systemctl(h, ["sp2-sampler"])
+    assert h.job("busy", "x").returncode == 1
+    _fake_systemctl(h, ["sp2-sampler", "sp2-job-lane-x"])
+    r = h.job("busy", "x")
+    assert r.returncode == 0 and "job unit sp2-job-lane-x.service" in r.stdout and "sampler" not in r.stdout
