@@ -11,7 +11,8 @@ host path the page uses (host/disturb.py `start`, the caps read from the Disturb
   plate twist      a torque held at its cap, both ways                                  (Balance, Stream)
   plate tap        an impulse at its cap: down on the center / the rim, sideways        (Balance, Stream)
   twist tap, table tap                                                                  (Balance, Stream)
-  table shake, plate sine, twist sine: a loop (the page's L) at the cap's level, 1 / 2 / 4 Hz, HOLD_S   (Balance, Stream)
+  table shake, plate sine, twist sine: a loop (the page's L) at the cap's level, 0.5–4 Hz, HOLD_S   (Balance, Stream)
+  table slide: the table's level held 0.5 / 1 s (a drag that stays)                       (Balance, Stream)
 
 A trial passes when, REC_S after the load ended, in Balance the ball is at rest within SETTLE_MM of its target on the
 plate (the last second), in Stream the pose is back within STREAM_MM of home, and in both nothing tripped and the ball
@@ -77,7 +78,8 @@ def cases(dirs: list[str]) -> list[tuple]:
                 (f"plate tap, side {d}", both, "hit", _msg("plate", "force", "impulse", point=[0, 0], dir=u), "force"),
                 (f"table tap {d}", both, "hit", _msg("base", "accel", "impulse", dir=u), "base")]
         out += [(f"table shake {f:g} Hz {d}", both, "stream", _msg("base", "accel", "periodic", T=HOLD_S, f=f, dir=u), "base")
-                for f in (1, 2, 4)]
+                for f in (0.5, 1, 1.5, 2, 3, 4)]
+        out += [(f"table slide {t:g} s {d}", both, "stream", _msg("base", "accel", "hold", T=t, dir=u), "base") for t in (0.5, 1.0)]
         out += [(f"plate sine {f:g} Hz {d}", both, "stream", _msg("plate", "force", "periodic", T=HOLD_S, f=f, point=[0, 0], dir=u), "force")
                 for f in (2, 4)]
     out += [("plate tap, down center", both, "hit", _msg("plate", "force", "impulse", point=[0, 0], dir=[0, 0, -1]), "force"),
