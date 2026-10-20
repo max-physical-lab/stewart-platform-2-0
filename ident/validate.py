@@ -20,16 +20,15 @@ from pathlib import Path
 
 import numpy as np
 
-from . import latency, servo, suite, tap
-from .dossier import BALANCE, SCRIPTS, Dossier
+from . import latency, servo, suite, tapfit
+from .dossier import BALANCE, HOLDOUT, SCRIPTS, Dossier
 from .marker import MARKS
 
 POINTS_AT = {"crank_rms_deg": "§3 servo (kp, kv, td, J0)", "crank_max_deg": "§3 servo", "speed_peak": "§3 servo (ceilings, J0)",
              "plate_rms_mm": "§2 level / §4 camera", "plate_rms_deg": "§2 level / §4 camera",
              "settle": "§3 servo, §4 latency", "max_r": "§4 latency, §5 ball", "final_rms": "§2 level, §4 camera noise",
              "peak_tilt": "§2 level, §3 servo", "hop": "§5 ball",
-             "f_hz": "§3 servo (kp·kv, J0)", "sigma": "§3 servo (kv, J0)",
-             "misfit": "the tap (off the centre, or a second mode): redo it"}
+             "misfit": "§3 servo (kp, kv, J0: the tap off the fit's point), or redo the tap"}
 
 
 def _env():
@@ -63,8 +62,9 @@ def analyse(d: Dossier) -> dict:
             "tau": lat["tau"], "rms_motor_rad": float(f.rms.mean())}
 
 
-def measure(d: Dossier, td: float, tau: float) -> dict[str, dict]:
-    """{case: metrics} of a dossier, td and tau as the machine's own fit gave them (the same for both sides)."""
+def measure(d: Dossier, td: float, tau: float, trace: tuple) -> dict[str, dict]:
+    """{case: metrics} of a dossier, td and tau as the machine's own fit gave them (the same for both sides); `trace`: the
+    refit sim's own crank trace of the hold-out tap (sim.tap_trace), what the hold-out tap's reads are matched against."""
     _, _, cam, ratio, _ = _env()
     local = np.column_stack([MARKS, np.full(len(MARKS), cam.plate_top)])
     out = {}
@@ -73,9 +73,9 @@ def measure(d: Dossier, td: float, tau: float) -> dict[str, dict]:
         out[f"script:{n}"] = suite.script_metrics(d.run(f"script_{n}"), local, cam, pose_of_t, ratio, td, tau)
     for n in BALANCE:
         out[f"balance:{n}"] = suite.balance_metrics(d.balance(n))
-    for n in ("tap", "tap2"):  # tap is in the servo fit; tap2 (another point and size) is the independent check
-        ring = tap.ring(d.run(n))
-        out[n] = {k: ring[k] for k in ("f_hz", "sigma", "misfit")}
+    # the centre tap is in the servo fit; tap2 (another point and size) is the independent check: its six legs' reads against the
+    # refit sim's waveform (residual rms / signal rms; the modes' shares move with the drive, so no one (f, sigma) is compared)
+    out["tap2"] = {"misfit": tapfit.mismatch(tapfit.window(d.run("tap2"))[1], trace)[0]}
     return out
 
 
@@ -140,7 +140,9 @@ def main() -> None:
         est = analyse(real)
         print("estimates:", json.dumps({k: round(v, 6) for k, v in est.items()}))
         sim = record(refit_world(est, {k: float(v) for k, v in (x.split("=") for x in a.perturb)}), a.out / "sim", pool, ik, calibrated=False)
-    rep, ok = report(measure(sim, est["td"], est["tau"]), measure(real, est["td"], est["tau"]))
+    from .sim import tap_trace
+    trace = tap_trace(refit_world(est, {k: float(v) for k, v in (x.split("=") for x in a.perturb)}), **HOLDOUT)
+    rep, ok = report(measure(sim, est["td"], est["tau"], trace), measure(real, est["td"], est["tau"], trace))
     (a.out / "report.json").write_text(json.dumps({"estimates": est, "compare": rep, "ok": ok}, default=float, indent=1))
     print(show(rep))
     print("PASS" if ok else "FAIL")
