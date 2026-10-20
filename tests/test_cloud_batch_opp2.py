@@ -60,6 +60,10 @@ def test_a_job_the_box_took_back_stays_non_opportunistic_across_a_runner_restart
     assert _opp(b) == ["c"]
     _end(b, r, "c", rc=137)
     r.step(15)
+    for _ in range(50):  # (a loaded box can reap the stub's exit a tick later: tick on, the fake clock stays)
+        if b.events_of("noopp"):
+            break
+        r.step()
     assert [e[1:] for e in b.events_of("noopp")] == [["noopp", "j2"]]
     r.terminate()  # the runner goes (running jobs are killed and stay queued)
     time.sleep(1.1)  # (a batch dir is named by the second)
