@@ -54,6 +54,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.linalg import solve_continuous_are
 
+from . import ctlkernel
 from .estimator import G_MM
 from .kin import pose_rotation
 
@@ -72,9 +73,18 @@ class ControlSpec:
     lift: float = 0.5  # × g: the plate under a ball s mm out falls at s·θ̈; past g the ball
     #   hops off (0.7–1.2 mm at the cap and at reversals), so θ̈ ≤ lift·g/max(s, s_min)
     s_min: float = 10.0  # mm
-    i_band: float = 10.0  # mm: the integral runs only this close to the target
+    i_band: float = 10.0  # mm: the integral runs only this close to the target ...
+    i_speed: float = 1e9  # mm/s: ... and only while the ball is slower than this (off). band 40 + speed 60 lifts the
+    #   constant-load limit 0.48 → 1.13 m/s² but slows the Monte Carlo's pushes (median 0.94 → 1.21 s): docs/balance-limits.md
     tilt_max: float = 12.0  # deg, cap on the tilt
     target: tuple[float, float] = (0.0, 0.0)  # mm, where the ball should rest
+    guard: float = 0.8  # × a_cap: the braking _guard plans a stop with (0: off)
+    allow: float = 1.0  # mm: the overshoot _guard lets a stop take
+
+
+def overrides(text: str) -> dict:
+    """'k=v,k=v' (the CLIs' --ctl and --kf) as {k: float}."""
+    return {k: float(v) for k, v in (kv.split("=") for kv in text.split(",") if kv)}
 
 
 def gains(spec: ControlSpec) -> np.ndarray:
@@ -128,16 +138,50 @@ class Balancer:
         self.w = np.zeros(2)  # mm/s³, the rate a changes at (∝ θ̇)
         self.t = t
 
+    def _guard(self, w: np.ndarray, e: np.ndarray, est: dict) -> np.ndarray:
+        """Brake in time. The linear law is blind to the tilt's rate cap: it arrives at the target too fast to be
+        stopped there and overshoots (60 mm: by 6 mm, settling 0.2 s after first arriving). Closing on the target
+        at vc, braking at b = guard·a_cap needs vc²/2b to stop, plus vc·t_r/2 while the jerk cap takes the
+        acceleration from where it is to −b (t_r); if that is more than the |e| + allow left, the jerk is set to
+        brake as hard as allowed, in proportion over the last 5 mm of shortfall."""
+        n = np.hypot(*e)
+        if n < 1e-9:
+            return w
+        u = e / n  # away from the target
+        vc = -est["vel"] @ u
+        if vc <= 0:
+            return w
+        b = self.spec.guard * self.a_cap
+        t_r = max(0.0, b - (self.a + est["bias"]) @ u) / self.w_cap
+        short = vc ** 2 / (2 * b) + vc * t_r / 2 - (n + self.spec.allow)
+        return w + max(0.0, self.w_cap * min(1.0, short / 5.0) - w @ u) * u
+
     def __call__(self, t: float, est: dict) -> np.ndarray:
+        """With an estimate: balance/ctlkernel.py step, `_call_py`'s operations in numba (tests/test_ctlkernel.py)."""
+        if not est["ok"]:
+            return self._call_py(t, est)
+        dt = 0.0 if self.t is None else t - self.t
+        self.t = t
+        s, a, ie, w, pose = self.spec, np.empty(2), np.empty(2), np.empty(2), np.empty(6)
+        ctlkernel.step(self.K, self.r, est["pos"], est["vel"], est["bias"], self.a, self.ie, self.w, float(dt), float(self.k),
+                       float(self.a_cap), float(self.w_cap), float(s.i_band), float(s.i_speed), float(s.guard),
+                       float(s.allow), float(s.lift), float(s.s_min), float(s.tilt_max), self.c, a, ie, w, pose)
+        self.a, self.ie, self.w = a, ie, w
+        return pose
+
+    def _call_py(self, t: float, est: dict) -> np.ndarray:
+        """`__call__` in numpy: the reference, and the step without an estimate."""
         dt = 0.0 if self.t is None else t - self.t
         self.t = t
         if est["ok"]:
             e = est["pos"] - self.r
             capped = np.hypot(*self.a) >= self.a_cap * 0.999
-            if np.hypot(*e) < self.spec.i_band and not capped:  # conditional integration: no windup
+            if np.hypot(*e) < self.spec.i_band and np.hypot(*est["vel"]) < self.spec.i_speed and not capped:  # conditional integration: no windup
                 self.ie = self.ie + e * dt
             z = np.stack([self.ie, e, est["vel"], self.a + est["bias"]])  # (4 states, 2 axes)
             w = -self.K @ z
+            if self.spec.guard > 0:
+                w = self._guard(w, e, est)
             theta_dd = self.spec.lift * G_MM / max(np.hypot(*est["pos"]), self.spec.s_min)  # rad/s²
             dw = G_MM / (1 + self.k) * theta_dd  # mm/s⁴
             w = _clip(w, self.w_cap)

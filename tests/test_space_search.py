@@ -11,10 +11,12 @@ edit there fails this until one of:
 balance/envelope.py (home.balance, written after) imports the whole plant: not
 pinned here."""
 
+SELECTED_BY = ("space/*.py", "source/*.py", "twin/tessellation.py")  # space/pipeline.py's import closure: an edit there reaches this pin only through it, never at distance 1 (source/affected.py)
+
 from source.closure import fingerprint, imports
 from space.space import SEARCH
 
-PIN = (10, "2cf488dd324d413e")  # (SEARCH, the closure's hash) when SEARCH was last decided; re-pinned with SEARCH unchanged for the multirate plant (balance/plant.py, stepper.py: motion_space.json's extremes and certificates are kinematic; the contact pairs balance/contacts.py picks on the plant are re-decided at the next `npm run space`)
+PIN = (12, "a4651336c355c049")  # (SEARCH, the closure's hash) when SEARCH was last decided
 
 
 def test_search_is_decided_with_the_code_it_versions():

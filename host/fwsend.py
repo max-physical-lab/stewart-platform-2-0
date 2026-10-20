@@ -35,6 +35,7 @@ import math
 import numpy as np
 
 from balance.can import frame_time
+from balance import f5slots as S
 from balance import fwread
 from balance.canbank import F5Frame
 from balance.drive import REPLY_PROC, TICK as DRIVE_TICK
@@ -46,6 +47,9 @@ from .fwslots import AIM, F5_TX, Slots
 
 TICK = 1 / 800  # s, the F5 timer (G474 clock)
 DELIVERIES = ("timer", "playout", "locked")
+QUANTS = (None, "round", "shape")  # the F5 target as sent: floats (the sim's old), whole counts, counts noise-shaped
+QUANT = "round"  # the G474's (spec §4.3, B9): host/delivery_study.py quant — the same as floats but creep (+12 % ripple);
+#   shaped toggles a count at a held target (257 Hz, audible)
 PATTERN = 5  # drive ticks per pattern (default): F5 on all but the last
 LAG = 2.5e-3  # s from the host time of a target to the middle of the hold it acts in (G474 clock)
 ASK_TX = frame_time(2)
@@ -55,9 +59,11 @@ HOLD_TIMER = TICK / 2  # s: a timer frame's hold, halved (its middle after the s
 
 
 class Send(Slots, Kernel):
-    def _init_send(self, tim: tuple, delivery: str, shape, pattern: int, read_hz: float) -> None:
+    def _init_send(self, tim: tuple, delivery: str, shape, pattern: int, read_hz: float, quant=QUANT) -> None:
         if delivery not in DELIVERIES:
             raise ValueError(f"delivery {delivery!r}: one of {DELIVERIES}")
+        if quant not in QUANTS:
+            raise ValueError(f"quant {quant!r}: one of {QUANTS}")
         if pattern < 3:
             raise ValueError(f"pattern {pattern}: at least 3 ticks (two F5s, the first a tick ahead of the gap's quiet, and the gap)")
         n = self.p.n
@@ -70,6 +76,8 @@ class Send(Slots, Kernel):
         # read_at G474 s, the gap tick of its last gap read; skips (below); asked (host/firmware.py);
         # each bus's last WIRES frames (start, end): _span; the F5 timer's next tick (tim_next)
         self._init_kernel(WIRES, LAG, tim[0])
+        self.quant = quant  # the F5 targets in whole absAxis counts (balance/f5slots.py quant): None, round, shape
+        self.KF[S.F5Q], self.KF[S.F5SHAPE] = (S.ABS_AXIS / (2 * math.pi) if quant else 0.0), float(quant == "shape")
         self.tim_period, self.tim_next = tim[0], self.p.t + tim[1]
         self.f5_t = self.p.t
         self.play = Playout(self.PL)
@@ -119,7 +127,7 @@ class Send(Slots, Kernel):
             fn(self.p.t)
 
     def _f5(self, i: int, x: float, speed: float | None = None) -> None:
-        dv = self.p.drives[i]
+        dv, x = self.p.drives[i], S.quant(self.DF, self.KF, i, float(x))
         self._tx(i, 8, F5Frame(i, dv, x, self.speed if speed is None else speed, self.acc))
         self.f5_t = self.p.t  # the last F5 out (lumped: the heartbeat counts from it)
 

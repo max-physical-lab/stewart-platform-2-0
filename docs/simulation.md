@@ -164,6 +164,7 @@ FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton�
 - **桌面搖晃**：底座以 a(t) 平移 ≡ 每個物體的重力 g − a(t)（等效原理），寫進 `m.opt.gravity`，結束時還原；不改拓撲，MJX 可用。
 - **配重**：頂板的子剛體 `load`（無關節、立在板面上），執行期改質量、質心、慣量與幾何（鋼圓柱 h = 2r），再在暫存 MjData 上 `mj_setConst` 重算 invweight0、M0、meaninertia；接觸只對球。沒放時幾何在 group 3（相機的射線略過；曾經在板中心遮住球，平衡器失球），放了回 group 0（真的會擋相機）。這些模型欄位都在快照的 MUTABLE 裡。
 - **種類**（`host/kinds.py`）：敲擊（衝量）、推、階躍負載、配重、正弦、chirp（對數掃頻）、風（帶限雜訊，種子決定）、繞軸力偶、桌面搖晃；每個時間形狀可套在力、力偶或底座上。上限高於機器失敗處（敲擊 20 N·s、力 300 N、力偶 30 N·m、底座 50 m/s²、配重 10 kg），讓電池的梯子找得到失敗。
+- **一個原語**（`host/primitive.py`）：`{target: plate|ball|base, kind: force|torque|accel|mass, profile: impulse|hold|stream|periodic|noise, size, point, dir}`；九種配方是它的別名（`lower`／`expand`，`tests/test_host_primitive.py` 證明每個配方 = 它的原語，限制是同一組，電池走原路徑）。新的 profile：hold（按著不放直到停）、stream（頁面即時送位準 `{action: stream, vec}`，`id` 省略 = 最新的一條，`end` 結束；夾在手勢上限 `STREAM`，頁面靜默超過 `TTL` 1 s 自動結束）；球上的力（kick = 衝量、nudge/blow = `plant.push`）。頁面的手勢（`web/control/disturb/gesture.js`）：點板 = 鎚擊（按得越久越重，環填滿，上限 `HIT` 2.5 N·s）、在板上拖 = 手推（力 ∝ 拖長，上限 60 N），事後 Disturb 卡顯示「≈ Tap 0.04 N·s @ (30, −12)」與 copy as command（`phrase`）。
 - **回應**（`host/response.py`）：峰值偏差（mm、°）、settle（從擾動結束到最後一次離開帶：0.1 mm／0.05° 或擾動前 1.5 倍的基線；Balance 看球回到目標 5 mm 內；放著不拿的配重看它停下的偏差附近）、驅動轉矩佔比與是否飽和、韌體故障（0x9D、0x3E）、球的去向、是否留在動作空間（真實姿態、關節與網格 margin，不含操作誤差球）。即時 session 在模擬時鐘上每 2.5 ms 取樣：主機 tick 第一次越過 SAMPLE 的整數倍時（`runner.on_tick`，在該 tick 設新設定點之前，與舊的 `runner.at` 事件同位置：偏差減去的是上一個 tick 的設定點；主機本來就要回 Python 的那一步，不另開事件），取樣時刻只依模擬時間，與回應何時開始無關；一次讀一次姿態。2026-10-19 前是每 2 ms 的 `runner.at`，取樣點移動，報告的數字略有變。frame 取走的驅動器負載峰值（`take_load` 會歸零）帶到下一次取樣。網格檢查每秒一次（每次 ~12–25 ms），交給 certify worker（`host/nominal.py`、`Walks.inside`，工作行程啟動時暖好，暖不起來只警告），session 執行緒不跑網格查詢（原本建好後第一次檢查 219 ms，之後每秒 12–13 ms）；答案晚到不擋回應結束，但要等到：worker 還在建或在走脫困時，回應要等答案（牆鐘最多 60 s）；等不到或失敗，`inSpace` 維持已知的、`survived` 為 null（未知不算存活，頁面顯示 ?）。快照不存在途中的檢查（Future 不能 pickle）：還原後重問。
 
 ### RL 迴圈：哪些層可以略過
@@ -304,7 +305,7 @@ Balance 裡側敲的傾角峰值是平衡器對球被敲動的反應（純平台
 | 項目 | 內容 |
 |---|---|
 | 模型 | 每軸積分器鏈 ṗ = v、v̇ = a + b、ȧ = w；a 是傾斜給球的加速度（控制器自己的狀態，平台 ~5.5 ms 跟上：`fit_lag` 在即時機器上（clocked 驅動器、G474 計時器、USB、F5 速度 2500，種子 0 依 `host/live.py` 的順序抽）量到 4 Hz 增益 1.00、相位 −7.8°、τ 5.45 ms（2026-10-19 前在集總機器上 fit：−5.3°、3.72 ms，少算 1.73 ms）；繞零位量的，平衡在 home，主機與試驗都用它），w 是輸入 |
-| 律 | LQR（連續 Riccati），狀態 [∫e, e, v, a + b]，Bryson 權重 i 3 mm·s、e 10 mm、v 200 mm/s、a 1000 mm/s²、j 5000 mm/s³；積分只在離目標 10 mm 內、且不在傾斜上限時累積 |
+| 律 | LQR（連續 Riccati），狀態 [∫e, e, v, a + b]，Bryson 權重 i 3 mm·s、e 10 mm、v 200 mm/s、a 1000 mm/s²、j 5000 mm/s³；積分只在離目標 40 mm 內、球慢於 60 mm/s、且不在傾斜上限時累積（風的極限 0.48 → 1.13 m/s²）；`_guard` 在大偏置下依傾角速率上限提早煞車（60 mm 沉降 0.70 → 0.46 s）；量測、基準、沒用的路見 [`balance-limits.md`](balance-limits.md) |
 | 傾斜 → 姿態 | a = g/(1+k)·(sin pitch, −sin roll·cos pitch) 的精確反解，上限 12° |
 | **支點** | 球在繞「頂板下 h」的軸轉動的頂板上：(1+k)·s̈ = (h + (1+k)·r)·θ̈ + s·θ̇² − g sin θ（Lagrange）。姿態原點在頂面下 43 mm：快速傾斜會把球甩出去。改繞頂面上 (1+k)·r 的點轉（高爾夫球 29.9 mm），θ̈ 項消失。同一個 60 ms、6° 的斜坡：繞原點球被甩 94 mm/s，繞支點 2.9 mm/s（`tests/test_balance_control.py`）。兩軸同時傾斜時 Ry·Rx 會讓頂板繞法向扭 −sin(roll)·θ̇_pitch：roll 10° 下同一斜坡，60 mm 外的球被甩 ~15 mm/s（仍遠小於 94）；改用無扭轉的傾斜可降成二階，目前不需要。代價：平移 (I − R)·c，12° 時 ~15 mm |
 | 限制 | 傾斜速率 100°/s（速率與 θ̈ 限制用小角度斜率 g/(1+k) 換算，12° 時鬆 ~2 %）；θ̈ ≤ 0.5·g/max(s, 10 mm)（頂板在離中心 s 的球下以 s·θ̈ 下墜，超過 g 球就離板：沒有這條，回轉與撞上限時跳 0.7–1.2 mm）；接近 12° 上限前先煞車 |

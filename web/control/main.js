@@ -43,6 +43,7 @@ import { drivesPanel, trackingPanel } from './panels/drives.js';
 import { nowPanel } from './panels/now.js';
 import { timelinePanel } from './panels/timeline.js';
 import { attachPick } from './pick.js';
+import { makeRouter } from './pointer.js';
 import { posePanel } from './pose.js';
 import { setWords, words } from './hostwords.js';
 import { powerCard } from './power.js';
@@ -81,6 +82,9 @@ function build(app, link, first) {
     tail: move.tail, after: move.notes,
   });
   const camera = orbit(app.v);
+  const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
+  // the one owner of a press on the 3D view (pointer.js): Move where the plate can be dragged, Disturb elsewhere
+  const router = makeRouter(app.v.renderer.domElement, { controls: camera.controls, canMove: () => slider(mode) && powered && link.up() });
   let pick = null; // attached below: it needs Show (inspect.js)
   inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus, onShow: () => pick?.sync() });
   const script = scriptCard(desk, link.send);
@@ -88,14 +92,14 @@ function build(app, link, first) {
     body: inspect.collide }); // inspect.js's card body, on the desk
   const catcher = makeCatch(app, { sim: link.sim, desk, feed });
   const returner = returnCard(desk, link.send, app.v); // Return's target and strike (host/returner.py)
-  const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls }); // the world's loads
+  const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls, router }); // the world's loads (their gestures are the Disturb tool's)
   const timeline = timelinePanel(desk, feed);
   const tracking = trackingPanel(desk, feed);
   const drives = drivesPanel(desk, feed, { rpmMax: first.rpmMax, torqueShare: first.torqueShare });
   const eye = cameraPanel(desk, app);
-  pick = attachPick(app, { show: inspect.show, shown: inspect.shown });
+  pick = attachPick(app, router, { show: inspect.show, shown: inspect.shown });
   const dropped = settler(); // Stream: after a drop, the target becomes where the host's walk along the wall ended
-  attachDrag(app, camera, { active: () => slider(mode) && powered && link.up(), pose: () => pose.pose(),
+  attachDrag(app, camera, router, { active: () => slider(mode) && powered && link.up(), pose: () => pose.pose(),
     // the drag streams every pointer pose itself, then follow(p, sent): sent, the host has it (target.js streams it
     // no more); not sent (paused), the page leads and a resume tells it; the walk along the wall is the host's
     onDrag: (p) => { pose.follow(p, mode === 'stream' && stream(p)); },
@@ -111,7 +115,6 @@ function build(app, link, first) {
   // paused, the host takes no mode and no other ball (it says: Resume first) and no frame comes to put the page back
   // in the one it had: the controls wait; a machine that is not on takes no mode either
   const lock = (off) => { bar.lock(off || pause.paused()); catcher.card.lock(pause.paused()); };
-  const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
   // paused: nothing runs to take a target (the host would refuse it); the latest goes on Resume (frame)
   // -> sent (paused: not; the page still leads, so a resume tells the target: pose.retell)
   const stream = (p) => {
@@ -164,6 +167,7 @@ function build(app, link, first) {
     onRate: (k) => link.sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button,
   });
+  bar.tools(router); // ✥ Move pose | ✋ Disturb: the tool of a press on the view
   const refusals = makeRefusals({ now, move, script, catcher, returner, power, disturbs, modeAsked, bar, pause, mode: () => mode });
   const reload = reloadPrompt();
   document.body.append(pause.badge, reload.root);

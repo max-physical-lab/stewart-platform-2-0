@@ -63,3 +63,35 @@ def test_catch_waits_catches_a_drop_hands_it_to_balance_and_waits_again(live):
     f = drive(live, 2.5)  # forgotten, levelled, back up
     assert f["host"]["catch"]["phase"] == "waiting" and f["host"]["catch"]["caught"] == 1
     assert np.allclose(f["host"]["setpoint"], wait, atol=1e-6)
+
+
+THROW = {"type": "sim", "action": "throw", "aim": [0, 0], "height": 300, "azimuth": 0, "distance": 0}
+
+
+def _first_contact(live, horizon: float = 2.0) -> tuple[float, str]:
+    """(closing speed mm/s, Catch's phase just before) of the ball's next first contact with the plate."""
+    p, prev = live.plant, None
+    end = p.t + horizon
+    while p.t < end:
+        phase = drive(live, 0.001)["host"]["catch"]["phase"]
+        b = p.ball_state() if p.placed else None
+        if b is not None and prev is not None and prev[0] > 0.3 >= b["pos"][2]:
+            return -prev[1], prev[2]
+        prev = None if b is None else (b["pos"][2], b["vel"][2], phase)
+    raise AssertionError("no contact")
+
+
+def test_a_throw_with_a_ball_on_the_plate_is_caught_like_one_onto_an_empty_plate(live):
+    """A new throw while Balance holds the last ball: Catch takes it from its flight (host/catch.py
+    INCOMING_MM), so its first contact is planned and cushioned as from the wait pose (it used to
+    land on a plate that only balanced, then bounce high)."""
+    live._apply({"type": "mode", "mode": "catch"})
+    drive(live, 1.5)
+    live._apply(THROW)
+    v_empty, phase = _first_contact(live)
+    assert phase in ("planned", "watching", "seated")
+    f = drive(live, 2.5)
+    assert f["host"]["catch"]["phase"] == "balancing" and live.plant.ball_state()["pos"][2] < 0.5  # on the plate
+    live._apply(THROW)
+    v_again, phase = _first_contact(live)
+    assert phase != "balancing" and v_again < 1.25 * v_empty + 100.0, (v_again, v_empty)

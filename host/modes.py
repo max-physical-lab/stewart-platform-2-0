@@ -86,11 +86,24 @@ class Balance:
         if self.log:
             self.frames.append(f)
 
-    def aloft(self, f, R: np.ndarray, x: np.ndarray) -> bool:
-        """The sighting is of a ball more than AIR_MM above the plate (plate pose R, x); False
+    def take(self, t: float, host, est: dict) -> None:
+        """A ball handed over at host time t (host/catch.py): its filter seeded with the flight
+        estimate's position and velocity on the plate (world `est`, the host's belief of the plate)."""
+        R, x = host.belief(t)
+        p, v = R.T @ (est["pos"] - x), R.T @ est["vel"]
+        kf = self.est
+        kf.x = np.column_stack([p[:2], v[:2], np.zeros(2)])
+        kf.P = np.diag([1.0, 50.0 ** 2, kf.spec.b0 ** 2])
+        kf.t, kf.seen = t, est["seen"]
+        self.expected, self.last = host.setpoint.copy(), t
+        if hasattr(self.policy, "reset"):
+            self.policy.reset(t)
+
+    def aloft(self, f, R: np.ndarray, x: np.ndarray, above: float = AIR_MM) -> bool:
+        """The sighting is of a ball more than `above` mm above the plate (plate pose R, x); False
         without an apparent diameter to tell."""
         d = getattr(f, "d_px", None)
         if d is None or not d > 0:
             return False
         p = R.T @ (self.cam.point(f.px, d, self.radius, R) - x)
-        return bool(p[2] - self.cam.plate_top - self.radius > AIR_MM)
+        return bool(p[2] - self.cam.plate_top - self.radius > above)

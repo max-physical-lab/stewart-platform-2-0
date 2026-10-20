@@ -6,9 +6,10 @@ from __future__ import annotations
 
 class Later:
     """A stop's need, base + d less the trees' bound over all their leaf pairs
-    (nbtree.need; not the first short one, which decides the verdict): ~1 ms, and a
-    bisection drops all its stops but the last, so it is computed when the
-    stop is reported (finish)."""
+    (nbtree.need, on the certificates' trees: space/drift.py least_later; not
+    the first short one, which decides the verdict): ~10 ms, and a bisection
+    drops all its stops but the last, so it is computed when the stop is
+    reported (finish)."""
 
     __slots__ = ("plus", "low")
 

@@ -1,7 +1,8 @@
-"""The built twin (web/assets) for the motion space: every part's collision
-mesh in CAD coordinates with each triangle's slack (collision.npz,
-twin/deflection.py: finer than the page's, float64 from OCCT), catalog.json
-and rig.json. MESHES = "render" reads the page's meshes instead (model.glb:
+"""The built twin (web/assets) for the motion space: every colliding part's
+collision mesh in CAD coordinates with each triangle's slack and a coarser
+certificate mesh (collision.npz, twin/deflection.py: finer than the page's,
+float64 from OCCT; the enclosed parts, collide: false, the page's),
+catalog.json and rig.json. MESHES = "render" reads the page's meshes instead (model.glb:
 one node per part named by its id, no node transforms; float32 as three.js
 reads them, no slack recorded): what the JS decided on (tests/jsfixture.py).
 """
@@ -26,6 +27,7 @@ class Mesh:
     V: np.ndarray  # n×3 float64 (mm, CAD)
     F: np.ndarray  # m×3 int64 vertex indices
     S: np.ndarray | None = None  # m: how far each triangle may lie from the true surface (mm); None: unrecorded
+    cert: tuple | None = None  # (V, F, eps): a coarser mesh within eps of this one (space/drift.py's fast certificates)
 
 
 @dataclass(frozen=True)
@@ -34,6 +36,7 @@ class Scene:
     catalog: dict
     rig: dict
     rest: dict | None = None  # part id -> (R 3×3, t 3): a rigid move of its mesh into CAD (design variants)
+    render: bool = False  # the page's meshes (chords up to 0.112 mm, no slack recorded): decided only at SLACK 0
 
 
 def _accessor(gltf: dict, binary: memoryview, k: int) -> np.ndarray:
@@ -99,14 +102,19 @@ def load_collision(path: Path) -> dict:
         if "stamp" not in z.files or str(z["stamp"]) != collision_stamp(path.parent / "model.glb"):
             raise ValueError(f"{path.name} is stale (another build of model.glb, or its generator changed): "
                              "npm run build, or (meshes unchanged) uv run python -m twin.restamp")
-        if "reversed" not in z.files:
-            raise ValueError(f"{path.name} has no winding (reversed): uv run python -m twin.restamp")
+        if "reversed" not in z.files or "eps" not in z.files:
+            raise ValueError(f"{path.name} predates its winding or certificates: npm run build")
         V, F, S, R, voff, foff = z["V"], z["F"], z["S"], z["reversed"], z["voff"], z["foff"]
+        cV, cF, cvoff, cfoff, eps = z["cV"], z["cF"], z["cvoff"], z["cfoff"], z["eps"]
         ids = [str(i) for i in z["ids"]]
     F = F.copy()
     F[R] = F[R][:, [0, 2, 1]]
-    return {pid: Mesh(V[voff[n]:voff[n + 1]], F[foff[n]:foff[n + 1]], S[foff[n]:foff[n + 1]])
-            for n, pid in enumerate(ids)}
+    out = {}
+    for n, pid in enumerate(ids):
+        v, f, s = V[voff[n]:voff[n + 1]], F[foff[n]:foff[n + 1]], S[foff[n]:foff[n + 1]]
+        c = (cV[cvoff[n]:cvoff[n + 1]], cF[cfoff[n]:cfoff[n + 1]])
+        out[pid] = Mesh(v, f, s, (*c, float(eps[n])) if len(c[1]) else (v, f, 0.0))  # no certificate: itself
+    return out
 
 
 def mesh_key(assets: Path = ASSETS) -> str:
@@ -130,8 +138,16 @@ def read_scene(assets: Path = ASSETS, meshes: str | None = None) -> Scene:
     meshes = meshes or MESHES
     if meshes not in ("collision", "render"):
         raise ValueError(f"meshes: collision or render, not {meshes!r}")
-    parts = load_collision(assets / "collision.npz") if meshes == "collision" else load_glb(assets / "model.glb")
-    return Scene(parts, read("catalog.json"), read("rig.json"))
+    parts = load_glb(assets / "model.glb")  # the parts collision.npz does not hold (collide: false) are the page's
+    catalog = read("catalog.json")
+    if meshes == "collision":
+        held = load_collision(assets / "collision.npz")
+        missing = {e["id"] for e in catalog["parts"] if e.get("collide", True) is not False} - set(held)
+        if missing:  # the page's meshes are coarser than SLACK_MAX: never decide a colliding part on them
+            raise ValueError(f"collision.npz lacks {len(missing)} colliding parts ({sorted(missing)[:3]}…): "
+                             "npm run build")
+        parts.update(held)
+    return Scene(parts, catalog, read("rig.json"), render=meshes == "render")
 
 
 def load_scene(assets: Path = ASSETS, meshes: str | None = None) -> Scene:
@@ -139,7 +155,7 @@ def load_scene(assets: Path = ASSETS, meshes: str | None = None) -> Scene:
     return _load(assets, meshes or MESHES)
 
 
-_load = lru_cache(maxsize=2)(read_scene)
+_load = lru_cache(maxsize=4)(read_scene)  # collision and render, per assets
 
 
 def clear() -> None:

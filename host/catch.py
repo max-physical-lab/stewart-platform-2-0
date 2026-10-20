@@ -24,7 +24,12 @@ reach the edge: 0.65 s for 33 mm).
 
 Again: once the ball is gone (no sighting for the flight's `lost` s with the
 plan at rest, or Balance forgot it and levelled the plate), the plate rises
-back to the wait pose (`rise` s) for the next one.
+back to the wait pose (`rise` s) for the next one. A new ball in flight while
+Balance holds the last one (seen INCOMING_MM above the plate on INCOMING_N frames
+in a row: higher than any hop a balanced ball makes) re-arms at once, the pose
+blended from Balance's over BLEND s: Balance does not read airborne balls, so it
+would keep the plate until it forgot the old one, and the new one's first contact
+would land on a plate that does not cushion it.
 """
 
 from __future__ import annotations
@@ -53,6 +58,9 @@ HAND_HOP = 10.0  # mm: a hop lower than this is Balance's: too short (~90 ms) to
 # for 0.5 s with nothing in control rolled off at 170 mm/s (gates)
 GLIDE_NEAR = 5.0  # mm below home from where Balance has its full tilt back
 GLIDE_RAMP = 20.0  # mm over which it gets it back
+INCOMING_MM, INCOMING_N = 50.0, 2  # a sighting this high above the plate, this many frames in a row, while
+# Balance holds a ball: a new flight (a hop off a balanced ball stays under HAND_HOP)
+BLEND = 0.1  # s from Balance's last pose to Catch's at such a re-arm
 
 
 @dataclass(frozen=True)
@@ -100,6 +108,8 @@ class Catch:
         self.hand_offs: list[float] = []  # host times of every hand-off so far
         self.past: deque = deque(maxlen=HISTORY)  # (path, events) of every catch before a re-arm
         self.seen = None  # the last frame that reached it (the pages' camera panel)
+        self.incoming = 0  # frames in a row, while balancing, that saw a ball INCOMING_MM up
+        self.blend: tuple | None = None  # (t, pose) a re-arm blends from
         self.stats = {"tick_s": deque(maxlen=STATS), "plan_s": deque(maxlen=STATS), "plans": 0, "failed": 0,
                       "jumps": 0}
 
@@ -147,6 +157,18 @@ class Catch:
                 {"t": est["t"], "pos": est["pos"].tolist(), "vel": est["vel"].tolist(), "landed": est["landed"]}}
 
     def pose(self, t: float, host) -> np.ndarray:
+        pose = self._next(t, host)
+        if self.blend is not None:  # a re-arm from Balance: its last pose eased into Catch's
+            t0, p0 = self.blend
+            u = (t - t0) / BLEND
+            if u >= 1:
+                self.blend = None
+            else:
+                w = u * u * (3 - 2 * u) if u > 0 else 0.0
+                pose = p0 + w * (pose - p0)
+        return pose
+
+    def _next(self, t: float, host) -> np.ndarray:
         if self.handed is not None:
             base = self._pose(self.glide.at(t + self.spec.lag))
             self.balance.base = base
@@ -158,7 +180,7 @@ class Catch:
             if (self.balance.est.x is None and np.abs(pose - base).max() < 1e-6  # forgotten, plate level,
                     and t + self.spec.lag >= self.glide.t):  # at home
                 self._rearm(t, base[2])
-                return self.pose(t, host)
+                return self._next(t, host)
             return pose
         if self.approach is not None:  # going to the base first: nothing to catch yet
             plan, ta = self.approach
@@ -181,7 +203,7 @@ class Catch:
             self.seated = t if self.seated is None else self.seated
             if t - self.seated >= self.spec.seat_s:
                 self._hand_off(t, host, self.flight.at(t))
-                pose = self.pose(t, host)  # Balance, about the glide's base
+                pose = self._next(t, host)  # Balance, about the glide's base
                 self.stats["tick_s"].append(time.perf_counter() - t0)
                 return pose
         else:
@@ -192,8 +214,13 @@ class Catch:
 
     def frame(self, f, host) -> None:
         if self.handed is not None:
-            self.balance.frame(f, host)
-            return
+            seen = f.px is not None and self.balance.aloft(f, *host.belief(f.t), INCOMING_MM)  # pyright: ignore[reportCallIssue]  # belief is (R, x)
+            self.incoming = self.incoming + 1 if seen else 0
+            if self.incoming < INCOMING_N:
+                self.balance.frame(f, host)
+                return
+            self.blend = (host.t, host.setpoint.copy())  # a new ball in flight: Catch's again, from here
+            self._rearm(host.t, float(host.setpoint[2]))
         self.seen = f
         if f.px is None or self.path is None:  # (approaching: no plan to read the plate from)
             return
@@ -258,17 +285,10 @@ class Catch:
         self.path = Path(z, t).to(t + self.spec.rise, (self.spec.z_wait, 0, 0))
         self.pending, self.events, self.done, self.phase, self.seated, self.low = None, [], 0, None, None, False
         self.handed = self.glide = None
+        self.incoming = 0
 
     def _hand_off(self, t: float, host, est: dict) -> None:
-        R, x = host.belief(t)
-        p, v = R.T @ (est["pos"] - x), R.T @ est["vel"]
-        kf = self.balance.est
-        kf.x = np.column_stack([p[:2], v[:2], np.zeros(2)])
-        kf.P = np.diag([1.0, 50.0 ** 2, kf.spec.b0 ** 2])
-        kf.t, kf.seen = t, est["seen"]
-        self.balance.expected, self.balance.last = host.setpoint.copy(), t
-        if hasattr(self.balance.policy, "reset"):
-            self.balance.policy.reset(t)
+        self.balance.take(t, host, est)
         z, z1 = self.path.at(t), self.base[2]
         self.glide = Path(z, t).to(t + max(1.875 * abs(z1 - z) / self.spec.glide, 0.05), (z1, 0, 0))
         self.handed = t

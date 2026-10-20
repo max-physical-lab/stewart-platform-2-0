@@ -34,6 +34,8 @@ web/assets/provenance.json (source/provenance.py)."""
 from __future__ import annotations
 
 import argparse
+import hashlib
+import inspect
 import json
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import contextmanager
@@ -41,7 +43,7 @@ from pathlib import Path
 
 import numpy as np
 
-from balance import can, drive
+from balance import can, drive, f5slots
 from balance.drive import TICK as DRIVE_TICK
 from balance import multirate
 from balance import plant as P
@@ -70,6 +72,11 @@ WINDOW = 200  # plant steps (20 ms)
 FILES = (ASSETS / "stewart.xml", ASSETS / "rig.json", ASSETS / "servo.json", materials.PATH)  # the plant's
 
 
+def _source(fn) -> str:
+    """A function's source, hashed: its rule is a term (the F5 rounding: changing it makes the measurement stale)."""
+    return hashlib.sha256(inspect.getsource(fn).encode()).hexdigest()[:16]
+
+
 def timing(**fw) -> dict:
     """The model terms the measurement depends on (`fw`: the delivery, host/fwsend.py;
     none: the G474's own): a change makes it stale."""
@@ -77,7 +84,8 @@ def timing(**fw) -> dict:
     send = {"fw": {k: fw[k] for k in sorted(fw)}, "play": [fwplay.RISE, fwplay.QUAD, fwplay.HOLD],
             "tick": [fwplay.REPLY_C, fwplay.WINDOW, fwplay.SPAN, fwplay.LOCK_N, fwplay.LOCK_ERR, fwplay.LOST,
                      fwplay.STALE],
-            "send": [fwsend.PATTERN, fwsend.LAG, fwslots.AIM, fwslots.REPLY_GUARD, fwslots.LATE_GUARD, fwslots.STAGGER]}
+            "send": [fwsend.PATTERN, fwsend.LAG, fwslots.AIM, fwslots.REPLY_GUARD, fwslots.LATE_GUARD, fwslots.STAGGER,
+                     fwsend.QUANT, f5slots.ABS_AXIS, _source(f5slots.quant.py_func)]}
     return {"rate": RATE, "delivery": send, "latency": list(usb.LATENCY), "tick_jitter": usb.TICK_JITTER, "fw_tick": FW_TICK,
             "quiet": QUIET, "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT, "read_hz": READ_HZ,
             "can": [can.RATE, can.STUFF, [list(x) for x in can.PAIRS]],
@@ -113,7 +121,7 @@ def ripple(phase: float | None, seed: int = 1, live: bool = True, **fw) -> np.nd
     if phase is not None:
         tim = (tim[0], phase * FW_TICK)
     p = _Stepwise(None, clocks=clocks if live else None, macro=P.MACRO_DEFAULT)  # the live plant, each step recorded
-    m, link = wired(p, tim, rng, speed=F5_RPM, **fw) if live else (SimMachine(p, speed=F5_RPM), None)
+    m, link = wired(p, tim, rng, speed=F5_RPM, **fw) if live else (SimMachine(p, speed=F5_RPM, **fw), None)
     host = Host(p.rig, RATE)
     run = Runner(host, m, link=link)
     host.mode = Follow(lambda t: [0, 0, 0, 0, 0, 10 * (1 - np.cos(2 * np.pi * t))])
