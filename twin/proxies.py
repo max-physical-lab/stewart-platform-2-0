@@ -87,7 +87,11 @@ RULES = {
     # a hull, not the least capsule on Rr it was: its caps stood 2.6 mm past the tube's flat ends (the
     # survey declared 346 pairs with it, 326 without, on the one-hull block; 426 on the cut one)
     "rod": Rule(["rod/rod"], "hull"),
-    "end_plate_a": Rule(["rod/end_plate_a"], "hull"),
+    # a 60 × 22 × 5.4 mm bent plate: its hull is 2.4× the part's volume (5588 vs 2333 mm³), the grown proxy reached
+    # 4.7 mm past the plate where the motor block's last piece passes at the SEARCH 13 pitch −36.6° extreme
+    # (17.2, 47.0, 16.6, 0.9, −36.6, −23.1): the meshes 1.81 mm apart, the proxies 0.119 mm into each other. In
+    # 3 slabs along its long axis (3885 mm³): ≥ 0.37 mm apart over zero, home and the 37 certified poses
+    "end_plate_a": Rule(["rod/end_plate_a"], "hull", split=3),
     "end_plate_b": Rule(["rod/end_plate_b"], "hull"),
     # each half an L along the rod: a wide base, a narrower prong; one hull
     # filled the step, where its own mount's flange passes (0.004 mm off the
