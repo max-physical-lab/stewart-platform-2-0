@@ -20,6 +20,7 @@ from OCP.IFSelect import IFSelect_RetDone
 from OCP.Quantity import Quantity_Color
 from OCP.STEPCAFControl import STEPCAFControl_Reader
 from OCP.STEPConstruct import STEPConstruct
+from OCP.StepRepr import StepRepr_RepresentationItem
 from OCP.TCollection import TCollection_ExtendedString
 from OCP.TDataStd import TDataStd_Name
 from OCP.TDF import TDF_Label
@@ -27,6 +28,7 @@ from OCP.TDocStd import TDocStd_Document
 from OCP.TopAbs import TopAbs_SOLID
 from OCP.TopExp import TopExp_Explorer
 from OCP.TopLoc import TopLoc_Location
+from OCP.TopoDS import TopoDS
 from OCP.XCAFDoc import (XCAFDoc_ColorGen, XCAFDoc_ColorSurf, XCAFDoc_ColorTool,
                          XCAFDoc_DocumentTool, XCAFDoc_ShapeTool)
 from OCP.collections import Sequence_TDF_Label
@@ -78,6 +80,7 @@ def _solid_names(step: Path, reader: STEPCAFControl_Reader) -> list:
     for ident in ids:
         num = model.NextNumberForLabel(f"#{ident}", num)
         ent = model.Value(num)
+        assert isinstance(ent, StepRepr_RepresentationItem)  # (a named solid's entity: the transfer's polymorphic type)
         name = ent.Name().ToCString()
         shape = STEPConstruct.FindShape_s(tp, ent)
         if name and not shape.IsNull():
@@ -123,7 +126,7 @@ def load_parts(step: Path, ns: str = "") -> list[Part]:
         while exp.More():
             s = exp.Current()
             body = next((n for shp, n in named if shp.IsPartner(s)), "")
-            out.append(Part(idx, path, Solid(s.Moved(loc)),
+            out.append(Part(idx, path, Solid(TopoDS.Solid(s.Moved(loc))),
                             _color(colors, shape=s) or color, j, body, ns))
             exp.Next()
             j += 1

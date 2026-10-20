@@ -208,13 +208,13 @@ def main(argv: list[str]) -> None:
     # FF and ACC only act with acc > 0 (ṙ = 0 otherwise): the acc = 240 steps decide them
     grid = [(ff, a) for ff in (0.0, 1.0) for a in np.arange(1.0, 2.51, 0.05)]
     val = {g: rms(residuals(sol.x, val_segs, *g)) for g in grid}
-    ff, acc = min(val, key=val.get)
+    ff, acc = min(val, key=val.__getitem__)
     p = dict(zip(("td", "kp", "kv"), map(float, np.exp(sol.x))), ff=ff, acc=float(acc), **FIXED)
     s = val_segs[len(val_segs) // 2]  # parity trace: one validation step
     t, th, om = simulate(p, [s["cmd"]], 0.05, 0.0)
     kt = DQ.kt_bench(bench)
     out = {
-        "source": f"{RESULTS.name}/{BLOCK}", "model": __doc__.split("\n\n")[1],
+        "source": f"{RESULTS.name}/{BLOCK}", "model": (__doc__ or "").split("\n\n")[1],
         "params": {**p, "dt": DT},
         "fixed": {"j0": bench["j0"] * 1e-7, "j_b": bench["j_b"], "j_part": bench["j_part"],
                   "j_coin": bench["j_coin"], "tau_max": bench["tau_max"], "p_acc_W": bench["p_acc_W"],

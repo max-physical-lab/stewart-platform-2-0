@@ -58,7 +58,7 @@ def test_before_its_boot_the_machine_knows_nothing_of_the_plant_but_its_calibrat
     st = run.machine.status()
     assert np.isnan(st.q).all() and np.isnan(st.t).all()  # no reads, no position: nothing known yet
     run.step()
-    assert host.lost and "booting" in host.lost and report._known(host.enc.q) is None  # the pages get none
+    assert host.lost and "booting" in host.lost and host.enc is not None and report._known(host.enc.q) is None  # the pages get none
     while run.machine.fw.state == "booting":
         run.step()
     del p.cranks
@@ -126,14 +126,13 @@ def test_a_crank_driven_into_its_stop_trips_the_others_hold_and_clear_recovers()
     fw = run.machine.fw
     with pytest.raises(ValueError, match="not while on"):
         run.machine.power("clear")
-    host.mode = None  # the host is bypassed: one crank told far into its stop
-    bad = q0.copy()
+    bad = q0.copy()  # the host is bypassed: one crank told far into its stop
     bad[0] += np.sign(q0[0]) * 1.0  # further the way it fell: into the stop it lies on
     for _ in range(int(0.4 / p.m.opt.timestep)):
         fw.usb(bad)
         run.machine.step()
     st = run.machine.status()
-    assert st.state == "fault" and st.drives[0] == "tripped" and "stall" in st.fault
+    assert st.state == "fault" and st.fault is not None and st.drives[0] == "tripped" and "stall" in st.fault
     assert st.drives[1:] == ("on",) * 5
     run.machine.power("clear")
     assert run.machine.status().state == "clearing"
@@ -152,7 +151,7 @@ def test_a_silent_host_is_a_fault_the_drives_hold():
     for _ in range(int(0.4 / p.m.opt.timestep)):
         run.machine.step()  # no host frames
     st = run.machine.status()
-    assert st.state == "fault" and "silent" in st.fault
+    assert st.state == "fault" and st.fault is not None and "silent" in st.fault
     assert np.abs(p.pose() - held).max() < 0.1 and all(dv.enabled for dv in p.drives)
     assert not any(dv.stopped for dv in p.drives)  # the heartbeat kept 0x98 fed
 

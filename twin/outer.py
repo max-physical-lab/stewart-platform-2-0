@@ -105,6 +105,7 @@ def outer(points: np.ndarray, pad: float, tol: float) -> np.ndarray:
     planes = np.hstack([box, ((pts @ box.T).max(axis=0) + pad)[:, None]])
     while len(planes) < MAX_PLANES:
         v = _vertices(planes, inside)
+        assert v is not None  # the box bounds it, and more planes only cut
         over, u = excess(v)
         if over.max() <= tol:
             break

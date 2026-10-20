@@ -11,7 +11,8 @@ SLACK_MAX = 0.04  # mm: the most a collision triangle may lie from the true surf
 # the build refuses one still past it): the clearance margin's slack (space/collide.py SLACK)
 
 GENERATOR = ["twin/deflection.py", "twin/nbcover.py", "twin/nbpieces.py", "twin/tessellation.py"]  # the code that decides the
-# meshes (source/'s caching and import plumbing does not: a change there leaves them as they are)
+# meshes (source/'s caching and import plumbing does not: a change there leaves them as they are); their stamp
+# is of the code's syntax tree without docstrings and annotations (source/closure.py code_fingerprint)
 
 
 def collision_stamp(glb) -> str:
@@ -20,8 +21,8 @@ def collision_stamp(glb) -> str:
     import hashlib  # noqa: PLC0415
     from importlib.metadata import version  # noqa: PLC0415
 
-    from source.closure import fingerprint  # noqa: PLC0415
-    return f"{hashlib.sha256(glb.read_bytes()).hexdigest()[:16]}-{fingerprint(GENERATOR)}-{version('cadquery-ocp-novtk')}"
+    from source.closure import code_fingerprint  # noqa: PLC0415
+    return f"{hashlib.sha256(glb.read_bytes()).hexdigest()[:16]}-{code_fingerprint(GENERATOR)}-{version('cadquery-ocp-novtk')}"
 
 
 KEYED = ("ids", "voff", "foff", "V", "F", "S", "cvoff", "cfoff", "cV", "cF", "eps")

@@ -11,7 +11,7 @@ from balance.f5cols import ABS_AXIS
 from host import fwsend
 from host.dynamics import SI, Dynamics
 from host.live import Live
-from tests.session import YAW, drive
+from tests.session import YAW, drive, move_time
 
 
 def _watch(s: Live) -> list:
@@ -52,7 +52,7 @@ def test_released_at_a_large_yaw_it_rests_known_and_comes_home(rig_json):
     lost = _watch(s)
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": YAW, "speed": 0.5})
-    f = drive(s, s.motion.plan.T + 0.5)  # the move, then at rest
+    f = drive(s, move_time(s) + 0.5)  # the move, then at rest
     _at_rest(f, YAW, Dynamics(rig_json))
     s._apply({"type": "power", "action": "release"})
     f = drive(s, 2.5)
@@ -64,6 +64,6 @@ def test_released_at_a_large_yaw_it_rests_known_and_comes_home(rig_json):
     drive(s, 0.3)
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": s.plant.home.tolist(), "speed": 0.5})  # a way out: leaves the contacts
-    f = drive(s, s.motion.plan.T + 0.5)
+    f = drive(s, move_time(s) + 0.5)
     _at_rest(f, s.plant.home, Dynamics(rig_json))  # home
     assert not lost, lost[:3]

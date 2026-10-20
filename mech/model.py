@@ -84,7 +84,7 @@ def combine(items) -> Body:
     m = sum(x.m for x in items)
     if not m:
         return Body(0.0, np.zeros(3), np.zeros((3, 3)))
-    c = sum(x.m * x.c for x in items) / m
+    c = np.asarray(sum(x.m * x.c for x in items) / m)
     inertia = np.zeros((3, 3))
     for x in items:
         d = x.c - c

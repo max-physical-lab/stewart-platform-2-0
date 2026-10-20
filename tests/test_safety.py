@@ -63,8 +63,9 @@ def test_closing_is_a_new_deficit_or_a_grown_one():
     before = deficits(rep, 1.5)
     assert before == {("pair", "x", "y"): pytest.approx(on_meshes(1.5) - 0.2), ("joint", 1, "R1"): 0.004}  # 2 mm is clear
     assert closing(before, {("pair", "x", "y"): 1.0}) is None  # opening up, the joint off its stop
-    assert "closes in" in closing(before, {("pair", "x", "y"): on_meshes(1.5) - 0.1})
-    assert "closes in" in closing(before, {("pair", "x", "z"): 0.1})  # a new one
+    grown, new = closing(before, {("pair", "x", "y"): on_meshes(1.5) - 0.1}), closing(before, {("pair", "x", "z"): 0.1})
+    assert grown is not None and "closes in" in grown
+    assert new is not None and "closes in" in new  # a new one
     assert closing(before, {("pair", "x", "w"): 0.005}) is None  # at the margin's edge: the meshes' noise
 
 

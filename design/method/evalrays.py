@@ -9,9 +9,14 @@ from __future__ import annotations
 import asyncio
 import math
 import time
+from typing import TYPE_CHECKING, Any, Callable
 
 from .cache import MISSING
 from .certbound import r9
+
+if TYPE_CHECKING:
+    from .cache import Cache
+    from .pool import Pool
 
 DESIGN = {"design"}
 
@@ -21,6 +26,22 @@ def _fault(ray) -> bool:
 
 
 class EvalRays:
+    if TYPE_CHECKING:  # what Evaluator (evaluator.py), which this is mixed into, sets and defines
+        pool: Pool
+        cache: Cache
+        levels: dict[str, dict]
+        count: dict[str, dict]
+        faults: dict
+        group: int
+        half: Any
+        clear: Any
+        log: Callable[[dict], None]
+
+        def seen(self, d) -> int: ...
+        def ray_key(self, dk, L, d) -> list: ...
+        async def run(self, task: dict, group=None) -> Any: ...
+        async def home(self, design) -> dict: ...
+
     def known(self, dk, L, i):
         """Level L's ray i of design dk if known: cached at L, or an unrefined
         root ray of another level with the same samples (then stored under L too)."""
@@ -84,7 +105,8 @@ class EvalRays:
         h, dk, lv = await self.home(design), design_key(design), self.levels[L]
         if h.get("infeasible"):
             return None
-        out, todo = [None] * len(lv["dirs"]), []
+        out: list[dict | None] = [None] * len(lv["dirs"])
+        todo = []
         for i in idx:
             c = self._at_home(h, lv["dirs"][i]) if h["home"].get("violation") else self.known(dk, L, i)
             if c:
@@ -103,7 +125,8 @@ class EvalRays:
         if h.get("infeasible"):
             return {"design": design, "infeasible": h["infeasible"]}
         n = len(lv["dirs"])
-        rays, found, todo = [None] * n, False, []
+        rays: list[dict | None] = [None] * n
+        found, todo = False, []
         for i in sorted(range(n), key=lambda i: (-self.seen(lv["dirs"][i]), i)):
             c = self._at_home(h, lv["dirs"][i]) if h["home"].get("violation") else self.known(dk, L, i)
             if c:

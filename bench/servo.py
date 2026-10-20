@@ -98,8 +98,8 @@ class Servo:
         r = self.query(0x00, code, *([] if sub is None else [sub]), code=code)
         return r[1:-1] if r else None
 
-    def snapshot(self) -> dict:
-        snap = {f"{c:02X}": (self.cfg(c) or b"").hex() for c in CONFIG_CODES}
+    def snapshot(self) -> dict[str, str | int | None]:
+        snap: dict[str, str | int | None] = {f"{c:02X}": (self.cfg(c) or b"").hex() for c in CONFIG_CODES}
         for c in (0x96, 0x97):
             for s in (0, 1):
                 snap[f"{c:02X}/{s}"] = (self.cfg(c, s) or b"").hex()

@@ -22,9 +22,10 @@ from build123d import GeomType, Solid
 from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
 from OCP.gp import gp_Trsf
 from OCP.TopLoc import TopLoc_Location
+from OCP.TopoDS import TopoDS
 
 from .catalog import _srgb
-from .features import cylinder_axes
+from .features import cylinder_axes, cylinder_of
 from .materials import density
 from .model import ROOT
 from .step_parts import Part, load_parts
@@ -63,9 +64,11 @@ def _bores(solids: list[Part]) -> list[dict]:
     out = []
     for p in solids:
         for f in p.solid.faces():
-            if f.geom_type != GeomType.CYLINDER or not BORE_R[0] <= f.radius <= BORE_R[1]:
+            if f.geom_type != GeomType.CYLINDER:
                 continue
-            ax = f.axis_of_rotation
+            ax, r = cylinder_of(f)
+            if not BORE_R[0] <= r <= BORE_R[1]:
+                continue
             d = np.array([ax.direction.X, ax.direction.Y, ax.direction.Z])
             o = np.array([ax.position.X, ax.position.Y, ax.position.Z])
             s = np.array([[v.X, v.Y, v.Z] for v in f.vertices()]) @ d
@@ -103,11 +106,12 @@ def _placed(p: Part, d: np.ndarray, center: np.ndarray, idx: tuple) -> Part:
     x /= np.linalg.norm(x)
     r = np.column_stack([x, d, np.cross(x, d)])
     tr = gp_Trsf()
-    tr.SetValues(*r[0], center[0], *r[1], center[1], *r[2], center[2])
+    tr.SetValues(r[0, 0], r[0, 1], r[0, 2], center[0], r[1, 0], r[1, 1], r[1, 2], center[1],
+                 r[2, 0], r[2, 1], r[2, 2], center[2])
     shape = p.solid.wrapped  # bake its STEP instance location in: the GLB wants CAD coordinates
     tr.Multiply(shape.Location().Transformation())
     moved = BRepBuilderAPI_Transform(shape.Located(TopLoc_Location()), tr, True).Shape()
-    return replace(p, idx=idx + p.idx, solid=Solid(moved))
+    return replace(p, idx=idx + p.idx, solid=Solid(TopoDS.Solid(moved)))
 
 
 def install(parts: list[Part], catalog: dict) -> list[Part]:

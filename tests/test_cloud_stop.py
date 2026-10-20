@@ -151,14 +151,17 @@ def test_user_data_installs_persistent_units_so_a_restart_keeps_the_clocks(tmp_p
     assert subprocess.run(["sh", "-n", str(ud)]).returncode == 0
 
 
-def test_the_day_estimate_sums_running_intervals_plus_the_flat_disk_line(tmp_path):
+def test_the_estimate_sums_running_intervals_plus_the_disk_line_from_the_budget_start(tmp_path):
+    """Running intervals at their rate, plus the stopped box's disk pro rata ($0.18 a day) from the later of the budget's start
+    and the ledger's first line; nothing before the start counts (the manual cap, tools/cloud-budget.sh)."""
     e = Env(tmp_path)
     e.state.mkdir()
-    t = time.localtime()
-    mid = int(time.mktime((t.tm_year, t.tm_mon, t.tm_mday, 0, 0, 0, 0, 0, -1)))
-    (e.state / "ledger").write_text(f"i-a {mid + 3600} {mid + 7200} 0\ni-a {mid + 10800} {mid + 14400} 0\n")
-    r = subprocess.run(["bash", "-c", f". {TOOLS}/cloud-state.sh; cloud_spent"], env=e.env | {"CLOUD_RATE": "1"}, capture_output=True, text=True)
-    assert r.stdout.strip() == "2.18", (r.stdout, r.stderr)  # 2 h x $1 + $0.18
+    now = int(time.time())
+    start = now - 6 * 3600
+    (e.state / "ledger").write_text(f"i-a {start - 7200} {start - 3600} 0\ni-a {start + 3600} {start + 7200} 0\ni-a {start + 10800} {start + 14400} 0\n")
+    env = e.env | {"CLOUD_RATE": "1", "CLOUD_CAP_SINCE": str(start)}
+    r = subprocess.run(["bash", "-c", f". {TOOLS}/cloud-state.sh; cloud_spent"], env=env, capture_output=True, text=True)
+    assert abs(float(r.stdout) - (2 + 0.18 / 4)) < 0.011, (r.stdout, r.stderr)  # 2 h x $1 (the hour before the start is out) + 6 h of disk
 
 
 def _gc(tmp_path, hours_ago):

@@ -1,18 +1,19 @@
 """bench/ 的純邏輯：協議編碼與步階指標（不碰硬體）。"""
 import numpy as np
 
+from bench.bridge import Bridge
 from bench.metrics import CPR, DEG, step_metrics
 from bench.servo import Servo, i24, signed
 
 
-class _NullBridge:
-    def __init__(self):
-        self.sent = []
+class _NullBridge(Bridge):
+    def __init__(self):  # no serial port
+        self.sent: list[tuple[int, bytes, str, bool]] = []
 
-    def send(self, cid, data, label="", expect=False):
+    def send(self, cid: int, data: bytes, label: str = "", expect: bool = False):
         self.sent.append((cid, data, label, expect))
 
-    def query(self, cid, data, code, timeout=0.05, label=None):
+    def query(self, cid: int, data: bytes, code: int, timeout: float = 0.05, label: str | None = None):
         self.send(cid, data, label or "", True)
         return None
 
@@ -44,6 +45,7 @@ def test_step_metrics_on_synthetic_second_order():
     wd = wn * np.sqrt(1 - zeta ** 2)
     y = target * (1 - np.exp(-zeta * wn * t) * (np.cos(wd * t) + zeta / np.sqrt(1 - zeta ** 2) * np.sin(wd * t)))
     r = step_metrics(t, y, 0.0, target)
+    assert r is not None
     expected_os = 100 * np.exp(-zeta * np.pi / np.sqrt(1 - zeta ** 2))
     assert abs(r["overshoot_pct"] - expected_os) < 1.0
     assert abs(r["final_err_deg"]) < 0.01

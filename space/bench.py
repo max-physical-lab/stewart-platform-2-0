@@ -96,7 +96,7 @@ def workloads(py, quick: bool) -> tuple:
 
 
 def main(argv=None) -> dict:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     ap.add_argument("--quick", action="store_true", help="a few items each, no joint-limit sweep")
     ap.add_argument("--only", help="comma-separated workload names (a1,a2,…)")
     ap.add_argument("--out", type=Path, default=OUT)

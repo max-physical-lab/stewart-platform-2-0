@@ -76,7 +76,7 @@ def polygons(p: np.ndarray, tris, sag: float = 0.0) -> list[list]:
     edges = {(min(i, j), max(i, j)) for i, j in owner}
     border = {v for i, j in owner if (j, i) not in owner for v in (i, j)}  # the outline's vertices
     for u, v in sorted((e for e in edges if (e[1], e[0]) in owner and e in owner),
-                       key=lambda e: -np.linalg.norm(p[e[0]] - p[e[1]])):
+                       key=lambda e: -float(np.linalg.norm(p[e[0]] - p[e[1]]))):
         for i, j in ((u, v), (v, u)):
             ka, kb = owner.get((i, j)), owner.get((j, i))
             if ka is None or kb is None or ka == kb:

@@ -24,10 +24,15 @@ def env(tmp: Path, slots: int, gb: str | None = "0.5") -> dict:
     return e | ({"SP2_LANE_GB": gb} if gb else {})
 
 
-def lane(tmp: Path, slots: int, n: int, cmd: str, **kw) -> subprocess.Popen:
+def lane(tmp: Path, slots: int, n: int, cmd: str, **kw) -> subprocess.Popen[str]:
     """n processes of half a GB: n slots."""
     return subprocess.Popen(["sh", str(LANE), str(n), "sh", "-c", cmd], env=env(tmp, slots),
                             stderr=subprocess.PIPE, text=True, **kw)
+
+
+def stderr(p: subprocess.Popen[str]) -> str:
+    assert p.stderr is not None
+    return p.stderr.read()
 
 
 def until(p: Path, timeout: float = 10) -> None:
@@ -42,14 +47,14 @@ def test_a_narrow_job_runs_beside_a_wide_one_and_a_wide_one_waits(tmp_path):
     wide = lane(tmp_path, 3, 2, f'echo $SP2_WORKERS > {tmp_path}/w1; while [ ! -e {go} ]; do sleep 0.05; done')
     until(tmp_path / "w1")
     narrow = lane(tmp_path, 3, 1, f"echo $SP2_WORKERS > {tmp_path}/n1")
-    assert narrow.wait(10) == 0, narrow.stderr.read()  # the third slot: no wait behind the wide job
+    assert narrow.wait(10) == 0, stderr(narrow)  # the third slot: no wait behind the wide job
     other = lane(tmp_path, 3, 2, f"touch {tmp_path}/w2")
     time.sleep(3)  # a scan and a retry
     assert not (tmp_path / "w2").exists(), "two 2-slot jobs ran in a 3-slot lane"
     go.touch()
     assert wide.wait(10) == 0 and other.wait(10) == 0
     assert (tmp_path / "w1").read_text().strip() == "2" and (tmp_path / "n1").read_text().strip() == "1"
-    assert "waiting for 2 of 3 slots" in other.stderr.read()
+    assert "waiting for 2 of 3 slots" in stderr(other)
 
 
 def test_a_wide_waiter_is_not_starved_by_narrow_ones(tmp_path):

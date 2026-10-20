@@ -14,6 +14,7 @@ Units: mm, deg, s (the plant's API).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -101,7 +102,7 @@ def fall(plant: Plant, t_max: float = 2.0) -> Fall:
             return out
 
 
-def release(xml: Path, at: dict, legs=range(6), t_max: float = 2.0) -> tuple[Plant, Fall]:
+def release(xml: Path, at: dict, legs: Sequence[int] = range(6), t_max: float = 2.0) -> tuple[Plant, Fall]:
     """A plant (no ball) at rest at a placement (space/trajectory.place), `legs` released
     there: the other drives enabled where they stand (they hold)."""
     plant = Plant(ball=None, xml=xml, powered=False, surveyed=False)  # the survey itself: the model has no pairs yet

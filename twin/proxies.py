@@ -30,6 +30,10 @@ at every pose; balance/contacts.py then pairs only the pieces that meet.
 A hull with a joint (Rule.axis) is cut at its steps instead: every plane of
 its own faces normal to that joint's axis (twin/cuts.py `steps`), where a stepped
 part's hull would fill the corner a neighbour passes through.
+A single convex hull fills the part's concavities and so overlaps neighbours
+the meshes clear: `build` refuses a whole hull holding more than FAT times its
+part's volume unless the Rule cuts it (split, axis) or says why it may stay
+(fat_ok: the ratio, and the smallest clearance measured at the certified poses).
 
 Units: mm in the fits, m in the MJCF.
 """
@@ -47,6 +51,8 @@ from OCP.TopExp import TopExp_Explorer  # pyright: ignore[reportAttributeAccessI
 from OCP.TopLoc import TopLoc_Location  # pyright: ignore[reportAttributeAccessIssue]  # OCP exports it, its stubs do not
 from OCP.TopoDS import TopoDS
 
+from scipy.spatial import ConvexHull
+
 from .glb import mesh
 from .home import compose, forward, home_q, inverse
 from .cuts import split, steps
@@ -57,6 +63,7 @@ from .tessellation import CHORD
 PAD = CHORD  # mm: how far the true surface may bulge past the tessellation's vertices
 TOL = CHORD  # mm: how far a grown hull's few planes may overstep it (twin/outer.py)
 MM = 1e-3
+FAT = 2.0  # a whole hull holding more than this many times its part's volume is refused (`build`) unless Rule.fat_ok
 
 
 class Rule(NamedTuple):
@@ -65,6 +72,7 @@ class Rule(NamedTuple):
     axis: str | None = None  # a hull's joint: cut at its steps normal to it (twin/cuts.py)
     tol: float = TOL  # mm, a hull's (twin/outer.py)
     split: int = 1  # a hull as this many pieces, slabs along its long axis (twin/cuts.py)
+    fat_ok: str = ""  # a whole hull past FAT: why it is kept (its measured ratio and smallest clearance)
 
 
 # role -> Rule. The gimbal's yoke and fork are bodies of their own
@@ -82,8 +90,10 @@ RULES = {
     "motor_block": Rule(["drive/motor_block"], "hull", "A"),
     "crank_hub": Rule(["crank/hub"], "hull"),  # meets a rod's end plate at the machine's roll −36° extreme
     "gear_output": Rule(["drive/gearbox/output"], "hull"),  # meets the next leg's rod end plates past a power cut
-    "crank_yoke_a": Rule(["crank_yoke/clamp_a"], "hull"),
-    "crank_yoke_b": Rule(["crank_yoke/clamp_b"], "hull"),
+    # hull 2.63× the part, kept (the build refuses past 2×): over zero, home and the 37 certified poses its
+    # declared pairs (the plate) stay ≥ 27.8 mm apart (clamp_b: 31.4 mm), nothing passes near
+    "crank_yoke_a": Rule(["crank_yoke/clamp_a"], "hull", fat_ok="2.63x the part; pairs >= 27.8 mm apart at the certified poses"),
+    "crank_yoke_b": Rule(["crank_yoke/clamp_b"], "hull", fat_ok="2.63x the part; pairs >= 31.4 mm apart at the certified poses"),
     # a hull, not the least capsule on Rr it was: its caps stood 2.6 mm past the tube's flat ends (the
     # survey declared 346 pairs with it, 326 without, on the one-hull block; 426 on the cut one)
     "rod": Rule(["rod/rod"], "hull"),
@@ -93,7 +103,9 @@ RULES = {
     # 3 slabs along its long axis (3885 mm³): over zero, home and the 37 certified poses its pairs stay ≥ 0.36 mm
     # apart (every declared pair ≥ 0.21 mm)
     "end_plate_a": Rule(["rod/end_plate_a"], "hull", split=3),
-    "end_plate_b": Rule(["rod/end_plate_b"], "hull"),
+    # hull 2.40× the part, kept: over zero, home and the 37 certified poses its pairs stay ≥ 0.212 mm apart (the
+    # motor block's last piece, leg 1, cert pose 14: the declared minimum, ≥ 0.2); split it if a space reaches closer
+    "end_plate_b": Rule(["rod/end_plate_b"], "hull", fat_ok="2.40x the part; pairs >= 0.212 mm apart at the certified poses"),
     # each half an L along the rod: a wide base, a narrower prong; one hull
     # filled the step, where its own mount's flange passes (0.004 mm off the
     # hull at the SEARCH 7 space's pitch extreme, the meshes 0.345 mm apart)
@@ -162,6 +174,12 @@ def tessellation(part) -> tuple[np.ndarray, np.ndarray]:
     return np.array(pts), np.array(tris, int)
 
 
+def fatness(pts: np.ndarray, faces: np.ndarray) -> float:
+    """The convex hull's volume over the part's (its closed, outward-facing triangles'), as meshed."""
+    a, b, c = (pts[faces[:, i]] for i in range(3))
+    return float(ConvexHull(pts).volume / (abs(np.einsum("ij,ij->i", a, np.cross(b, c)).sum()) / 6))
+
+
 def _axis(g: dict, joint: str, frame) -> tuple[np.ndarray, np.ndarray, int]:
     """(point mm, unit direction, index) of a leg's joint axis at pose 0, in
     an MJCF body's frame (CAD -> world at pose 0); the axis rides kin body k."""
@@ -194,6 +212,12 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
         pts = np.vstack([V @ where[pid][2][0].T + where[pid][2][1] for pid, (V, _) in zip(ids, meshes)])
         faces = np.vstack([F + sum(len(V) for V, _ in meshes[:k]) for k, (_, F) in enumerate(meshes)])
         px = {"body": body, "parts": ids}
+        whole = rule.shape == "hull" and rule.split == 1 and not rule.axis
+        if whole and not rule.fat_ok and (fat := fatness(pts, faces)) > FAT:
+            raise ValueError(f"proxy {nm}: its hull is {fat:.2f}x the part's volume (limit {FAT:g}) and fills the "
+                             "concavities a neighbour's mesh passes through: cut it (Rule.split along its long axis, "
+                             "Rule.axis at its steps), or mark the Rule fat_ok=\"<reason>\" once its clearance is "
+                             "measured (docs/pitfalls.md#contact-proxy)")
         if rule.shape == "slab" or rule.split > 1 or (rule.shape == "hull" and rule.axis):
             if rule.shape == "slab":
                 cut = prisms(pts, faces)

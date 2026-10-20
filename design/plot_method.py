@@ -39,6 +39,7 @@ import argparse
 import json
 import math
 from pathlib import Path
+from typing import Any
 
 import matplotlib
 
@@ -162,7 +163,7 @@ def bound_trace(log: list[dict], res: dict, spec: dict, path: Path, before: dict
     lab = set()
     for i, pts in drawn.items():
         c = fate.get(i) == "certified"
-        kw = dict(color=LEVEL["certify"][0] if c else "0.6", lw=1.2 if c else 0.8, zorder=3 if c else 2)
+        kw: dict[str, Any] = dict(color=LEVEL["certify"][0] if c else "0.6", lw=1.2 if c else 0.8, zorder=3 if c else 2)
         name = "certified" if c else "dropped"
         ax.plot([max(n, 0.7) for n, _ in pts], [b / thr for _, b in pts], "-", marker="o" if c else None, ms=2.5,
                 label=None if name in lab else name, **kw)

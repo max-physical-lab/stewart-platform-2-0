@@ -38,7 +38,7 @@ import numpy as np
 
 from . import collide, nbscreen
 from .bvh import Transforms
-from .collide import CLEAR
+from .collide import CLEAR, Collider
 from .cleartables import Tables
 from .drift import GILBERT, Drift
 from .nbprobe import boxed, first
@@ -52,7 +52,7 @@ class Probe:
     kernels' scratch are not for two threads at once (the host serializes
     each collider's questions behind one lock)."""
 
-    def __init__(self, collider):
+    def __init__(self, collider: Collider):
         C = self.C = collider
         if getattr(C, "_moved", False):  # its bounds (drift.py, bolted_hit) take a part's slot transform as its mesh's
             raise ValueError("Probe: a collider with rest transforms (a design variant) is not supported; use check()")
@@ -207,12 +207,12 @@ class Probe:
             self._meshed[key] = np.flatnonzero(~C.mount & ~tabled).astype(np.int64)
         return self._meshed[key]
 
-    def _first(self, order, B, D, q, dq) -> int:
+    def _first(self, order, B, D: Drift, q, dq) -> int:
         """Index into order of the first pair no fast certificate clears at its base, or -1."""
         C = self.C
         return first(np.ascontiguousarray(order, np.int64), C.I, C.K, B, D.R, D.t, D.rr, D.pad,
-                     D.c_whole, D.r_whole, D.cH, D.coff, D.pc, D.pr, D.pn, *D.cT, D.cnodes, D.eps, GILBERT,  # pyright: ignore[reportCallIssue]  # star-unpacked tuples: pyright cannot count them
-                     *self.tables.args, np.ascontiguousarray(q, float), np.ascontiguousarray(dq, float))  # pyright: ignore[reportCallIssue]
+                     D.c_whole, D.r_whole, D.cH, D.coff, D.pc, D.pr, D.pn, *D.cT, D.cnodes, D.eps, GILBERT,
+                     *self.tables.args, np.ascontiguousarray(q, float), np.ascontiguousarray(dq, float))
 
     def _bounded(self, order, B, D, q, dq):
         """The pairs by the bounds alone (fast, space/nbprobe.py): the first whose

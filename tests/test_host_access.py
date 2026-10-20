@@ -22,6 +22,13 @@ def _why(allow: Allow, host: str, peer: str, **headers) -> str | None:
     return allow.why(make_mocked_request("GET", "/ws", headers=hs, transport=transport))
 
 
+def _says(allow: Allow, host: str, peer: str, **headers) -> str:
+    """The refusal's reason (_why's, which must be one)."""
+    why = _why(allow, host, peer, **headers)
+    assert why is not None
+    return why
+
+
 def test_this_computer_always_the_tailnet_only_as_listed():
     own, bound = Allow.parse(None), Allow.parse(OSCAR, IP)
     assert _why(own, "127.0.0.1:8710", "127.0.0.1") is None  # the local preview
@@ -31,17 +38,17 @@ def test_this_computer_always_the_tailnet_only_as_listed():
     assert _why(bound, f"{IP}:8730", IP, Origin=f"http://{IP}:8730") is None  # felix by its own address (the deploy's check)
     assert _why(bound, f"{IP}:8730", OSCAR, Origin=f"http://{IP}:8730") is None  # listed
     assert _why(bound, f"{IP}:8730", f"::ffff:{OSCAR}") is None  # the same, mapped into IPv6
-    assert "allow-list" in _why(bound, f"{IP}:8730", "100.100.1.2")  # another tailnet machine: not by being on it
-    assert "allow-list" in _why(Allow.parse(None, IP), f"{IP}:8730", OSCAR)  # unset: this computer only
+    assert "allow-list" in _says(bound, f"{IP}:8730", "100.100.1.2")  # another tailnet machine: not by being on it
+    assert "allow-list" in _says(Allow.parse(None, IP), f"{IP}:8730", OSCAR)  # unset: this computer only
     assert _why(Allow.parse("100.64.0.0/10", IP), f"{IP}:8730", "100.100.1.2") is None  # a CIDR lists a range
 
 
 def test_names_and_origins_of_other_sites_are_refused():
     bound = Allow.parse(OSCAR, IP)
-    assert "origin" in _why(bound, f"{IP}:8730", OSCAR, Origin="http://evil.example")  # another site's page
-    assert "origin" in _why(bound, f"{IP}:8730", OSCAR, Origin="null")  # a sandboxed or file page
-    assert "not this computer" in _why(bound, "rebound.example:8730", OSCAR)  # a DNS-rebound name
-    assert "not a host name" in _why(bound, "[bad:8730", OSCAR)
+    assert "origin" in _says(bound, f"{IP}:8730", OSCAR, Origin="http://evil.example")  # another site's page
+    assert "origin" in _says(bound, f"{IP}:8730", OSCAR, Origin="null")  # a sandboxed or file page
+    assert "not this computer" in _says(bound, "rebound.example:8730", OSCAR)  # a DNS-rebound name
+    assert "not a host name" in _says(bound, "[bad:8730", OSCAR)
 
 
 def test_behind_tailscale_serve_the_login_or_the_forwarded_client_decides():
@@ -50,7 +57,7 @@ def test_behind_tailscale_serve_the_login_or_the_forwarded_client_decides():
     page = dict(Origin=f"https://{name}")
     assert _why(a, name, "127.0.0.1", Tailscale_User_Login="MaxChen228@github", X_Forwarded_For="100.1.2.3", **page) is None
     assert _why(a, name, "127.0.0.1", X_Forwarded_For=OSCAR, **page) is None  # a tagged node: by its address
-    assert "someone@github" in _why(a, name, "127.0.0.1", Tailscale_User_Login="someone@github",
+    assert "someone@github" in _says(a, name, "127.0.0.1", Tailscale_User_Login="someone@github",
                                     X_Forwarded_For="100.1.2.3", **page)
     assert _why(a, "127.0.0.1:8730", "127.0.0.1", X_Forwarded_For="100.1.2.3") is not None  # forwarded: not let in as local
     assert _why(a, "127.0.0.1:8730", "127.0.0.1") is None  # this computer's own
@@ -69,7 +76,7 @@ def test_one_page_drives_any_page_stops():
 
     assert lease.refuses(1, go) is None and lease.holder is None  # not taken by the session: takes nothing
     assert admit(1, go) is None and lease.holder == 1
-    assert "#1" in admit(2, {"type": "stream", "pose": [0] * 6})  # another page's: refused, says whose
+    assert "#1" in (admit(2, {"type": "stream", "pose": [0] * 6}) or "")  # another page's: refused, says whose
     for free in ({"type": "power", "action": "stop"}, {"type": "power", "action": "release"}, {"type": "stopScript"},
                  {"type": "sim", "action": "pause", "on": True}, {"type": "sim", "action": "undisturb"},
                  {"type": "ranges", "pose": [0] * 6}, {"type": "sim", "action": "preview"}):
