@@ -177,3 +177,41 @@ def fit(run, ratio: float, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP, start
     kp, kv, c_acc, c_brk = (float(v) for v in x[:4])
     return Fit(kp, kv, c_acc, c_brk, x[4:4 + n], x[4 + n:],
                {"kp": sd1[0], "kv": sd1[1], "c_acc": sd2[0], "c_brk": sd2[1], "td": sd2[2:2 + n], "gamma": sd2[2 + n:]}, rms)
+
+
+# What the joint fit allows each source for (log-sd, relative): the multisine's kp, kv_eff carry a model bias the tap does not
+# (the cascade copy leaves a little out: kp reads 5–10 % low), so they are the loose ones; the tap's f is a frequency; the
+# ceilings' J0 is good to a few per cent (docs/bringup.md §3).
+SD_MULTISINE, SD_F, SD_SIGMA, SD_J0 = 0.10, 0.01, 0.05, 0.06
+
+
+def fit_joint(run, ratio: float, ring: dict, rig: dict, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP) -> Fit:
+    """`fit`, then (kp, kv, J0) re-solved against the tap's ring-down too (ident/tap.py `ring` of a tap Run, ident/tapmodel.py:
+    what a tap rings at for a drive): five readings of three numbers — the multisine's kp and kv_eff (loose: they carry the
+    cascade copy's bias), the tap's f and σ (tight: they pin the stiffness and the damping directly), the ceilings' J0 —
+    and then td, γ refitted with the stiffness held (kp and td trade in the multisine alone)."""
+    from . import tapmodel
+    f0 = fit(run, ratio, vdc, rpm)
+    p, fixed = load()
+    j0n, jr = fixed["j0"], effective(rig, run)
+    j0_c = f0.j0(j0n, jr)
+    kp1, kv_eff1 = f0.kp, f0.kv
+
+    def res(z):
+        kp, kv, j0 = np.exp(z)
+        f, s = tapmodel.predict(kp, kv, j0)
+        rho = j0 * j0n / (j0 * j0n + jr)
+        return [(np.log(kp * p["kp"] / kp1)) / SD_MULTISINE, np.log(kv * p["kv"] * rho / kv_eff1) / SD_MULTISINE,
+                np.log(f / ring["f_hz"]) / SD_F, np.log(s / ring["sigma"]) / SD_SIGMA, np.log(j0 * j0n / j0_c) / SD_J0]
+
+    z = least_squares(res, np.log([kp1 / p["kp"], kv_eff1 / p["kv"], j0_c / j0n])).x
+    kp, kv, j0 = np.exp(z) * np.array([p["kp"], p["kv"], j0n])
+    kv_eff, c_acc = kv * j0 / (j0 + jr), j0n / (j0 + jr)
+    pr = Problem(run, ratio, vdc, rpm)
+    n = pr.n
+    x = np.r_[kp, kv_eff, c_acc, f0.c_brk, f0.td, f0.gamma]
+    x, sd, r = _solve(pr, x, np.arange(4, 4 + 2 * n))
+    cuts = np.cumsum([0] + [len(y) for _, y, _, _ in pr.legs])
+    rms = np.array([np.sqrt(np.mean(r[a:b] ** 2)) for a, b in zip(cuts[:-1], cuts[1:])])
+    return Fit(float(kp), float(kv_eff), float(c_acc), f0.c_brk, x[4:4 + n], x[4 + n:],
+               {**f0.sd, "td": sd[:n], "gamma": sd[n:]}, rms)

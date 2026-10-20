@@ -150,13 +150,16 @@ def hold_markers(w: World, setpoints, hold: float = 1.5, move: float = 1.0, mark
 TAP_AT = 2.8  # s into the stream: a LEAD s move home, then the hold the baseline is read from
 
 
-def tap(w: World, cal=None, impulse: float = 0.2, width: float = 0.002, seconds: float = 3.6):
-    """A hammer tap straight down on the plate's centre (`impulse` N·s over `width` s, world frame) while the host holds
-    home: the Run of the drives' ring-down (ident/tap.py). The first LEAD s is the move home."""
+def tap(w: World, cal=None, impulse: float = 0.2, width: float = 0.002, seconds: float = 3.6, at=(0.0, 0.0)):
+    """A hammer tap straight down on the plate (`impulse` N·s over `width` s, world frame) at `at` (x, y mm from the centre)
+    while the host holds home: the Run of the drives' ring-down (ident/tap.py). The first LEAD s is the move home."""
     from .suite import LEAD
 
+    fz = -impulse / width
+    ax, ay = at[0] * 1e-3, at[1] * 1e-3  # m: the wrench is about the platform's centre, τ = r × F
+
     def hit(p):
-        p.wrench[:] = (0, 0, -impulse / width, 0, 0, 0)
+        p.wrench[:] = (0, 0, fz, ay * fz, -ax * fz, 0)
 
     def off(p):
         p.wrench[:] = 0

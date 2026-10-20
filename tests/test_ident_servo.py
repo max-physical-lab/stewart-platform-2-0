@@ -9,10 +9,10 @@ import pytest
 
 from balance.params import drive
 from balance.servo import load
-from ident import servo, sim
+from ident import servo, sim, tap
 
 WORKERS = max(1, min(int(os.environ.get("SP2_WORKERS", 2)), 4))
-CASES = {"nominal": {}, "heavy": {"j0": 1.6}, "light": {"j0": 0.7}, "kv_low": {"kv": 0.8},
+CASES = {"nominal": {}, "heavy": {"j0": 1.6}, "j0_up": {"j0": 1.3}, "light": {"j0": 0.7}, "kv_low": {"kv": 0.8},
          "slow": {"kp": 0.7, "kv": 0.7, "td": 2.0e-3, "j0": 1.5}, "kp_high": {"kp": 1.25}}
 J0_TOL = 0.08  # of nominal: the largest miss in the lane runs was 0.04 (docs/bringup.md §3)
 TD_TOL = 0.25e-3  # s, the leg mean; the largest miss was 0.11 ms
@@ -33,7 +33,8 @@ def one(name):
         sv["td"] = p["td"] + mod["td"]
     w = sim.World(servo=sv or None, j0=fixed["j0"] * mod["j0"] if "j0" in mod else None, seed=1)
     run = sim.stream(w, servo.excite, servo.T_END + 0.5)
-    f = servo.fit(run, drive(rig, fixed["j0"])["ratio"])
+    ring = tap.ring(sim.tap(w))  # the tap goes into the fit; the validation's second tap (ident/dossier.py HOLDOUT) stays out
+    f = servo.fit_joint(run, drive(rig, fixed["j0"])["ratio"], ring, rig)
     jr = servo.effective(rig, run)
     j0 = f.j0(fixed["j0"], jr)
     return j0 / fixed["j0"], float(f.td.mean()), p, f.kp, f.kv * (j0 + jr) / j0  # kv: the plant's, not the effective
