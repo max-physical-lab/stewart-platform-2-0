@@ -38,9 +38,12 @@ import numpy as np
 
 from space.scene import stamp
 
+from .ball import BALLS
+from .camera import Camera
 from .control import Balancer, ControlSpec, pivot
 from .estimator import KFSpec
 from .loop import Trial, fit_lag
+from .perturb import Perturb, apply_plant, host_camera, tilt_cap, truth_ball
 from .plant import Plant
 from .sensor import CameraSpec
 
@@ -90,13 +93,18 @@ def lag(ball: str) -> float:
 
 def run(case: dict, ball: str = "golf", camera: CameraSpec | None = None, kf: KFSpec = KFSpec(),
         control: ControlSpec = ControlSpec(), seed: int = 0, duration: float = DURATION,
-        belief: str = "command") -> tuple[dict, dict]:
+        belief: str = "command", perturb: Perturb | None = None) -> tuple[dict, dict]:
     """One trial: (metrics, log)."""
-    p = Plant(ball)
-    control = replace(control, tilt_max=min(control.tilt_max, p.tilt_cap))  # certified at home, per ball
-    camera = CameraSpec() if camera is None else camera
-    trial = Trial(p, Balancer(p.ball.k, pivot(p), control), camera=camera, kf=kf, lag=lag(ball),
-                  seed=seed, level=tuple(case.get("level", (0.0, 0.0))), base=tuple(p.home), belief=belief)
+    pt = perturb or Perturb()  # the truth off the nominal the host plans with (balance/perturb.py)
+    nominal = BALLS[ball]
+    p = Plant(truth_ball(nominal, pt))
+    apply_plant(p, pt)
+    cap = tilt_cap(p, nominal)
+    control = replace(control, tilt_max=control.tilt_max if cap is None else min(control.tilt_max, cap))  # certified at home, per ball
+    camera = replace(CameraSpec() if camera is None else camera, stamp=pt.stamp_ms * 1e-3)
+    trial = Trial(p, Balancer(nominal.k, pivot(p), control), camera=camera, kf=kf, lag=lag(ball),
+                  seed=seed, level=tuple(case.get("level", (0.0, 0.0))), base=tuple(p.home), belief=belief,
+                  host_ball=nominal, host_cam=host_camera(Camera(p.rig), pt) if pt.cam_mm or pt.cam_deg else None)
     trial.run(trial.t_base - p.t + WARMUP)  # no ball yet: home, then held there
     kind, t0 = case["kind"], p.t
     start = 0.0

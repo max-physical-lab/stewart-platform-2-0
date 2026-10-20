@@ -19,7 +19,7 @@ import functools
 import json
 import math
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -40,6 +40,7 @@ class CameraSpec:
     latency: float = 0.020  # s, exposure -> result at the host (ASSUMED)
     noise_px: float = 0.3  # ball-center noise, px rms per axis (ASSUMED: a fitted outline)
     noise_d_px: float = 0.5  # apparent-diameter noise, px rms (ASSUMED: catching/observe.py)
+    stamp: float = 0.0  # s: the exposure stamps the host reads are off by this (its clock against the camera's; balance/perturb.py)
 
 
 @dataclass(frozen=True)
@@ -97,5 +98,6 @@ class Sensor:
             self.next += 1 / self.spec.fps
         out = []
         while self.queue and self.queue[0].ready <= t + 1e-12:
-            out.append(self.queue.popleft())
+            f = self.queue.popleft()
+            out.append(replace(f, t=f.t + self.spec.stamp) if self.spec.stamp else f)
         return out
