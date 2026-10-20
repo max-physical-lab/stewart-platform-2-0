@@ -14,6 +14,9 @@ throw's metrics in `before` (the pair isolates what κ buys: same truth, same se
 only its scale; its own draw: the other draws stay paired); returning/pairs.py compares the arms.
 `--launch launcher|hand` draws each release around the command (returning/early.py), `--told` tells the host
 the command (Return.expect: early commitment); the same seeds draw the same releases told or not.
+`--sensor` the sensing ladder on the same seeds: today (the under-plate camera), a rim preset (ext3, ext3_best,
+ext3_listed…: balance/extcam.py, the external cameras feeding the flight filter, docs/hardware/extcam.md) or
+oracle (told the exact release: the ceiling) -> bench_<sensor>.json.
 
 Reported per (ball, incoming, target distance): `summary` (a ball with no strike planned still bounces off
 the waiting plate: struck is not a hit); overall the frontier (target distance -> error, returning/plots.py)
@@ -55,7 +58,9 @@ def job(args) -> dict:
     from host.returner import SPEC, target_of  # noqa: PLC0415 (in the worker: spawn)
 
     from .trial import run  # noqa: PLC0415
-    name, inc, (d, az), seed, throws, learn, mismatch, launch, told, gates = args
+    from balance.exttrack import ExtOpt  # noqa: PLC0415
+    name, inc, (d, az), seed, throws, learn, mismatch, launch, told, gates, sensor = args
+    ext = None if sensor in ("today", "oracle") else ExtOpt(rig=sensor)
     label, D, H, T = INCOMING[inc]
     rng = np.random.default_rng([seed, inc, int(d * 10), int(az)])
     nom = BALLS[name]
@@ -70,11 +75,11 @@ def job(args) -> dict:
     target = target_of(c, z_b, d * 1e3, az)
     t0 = time.time()
     try:
-        m, _ = run(case_of(D, H, T), target, name, truth=truth, camera=cam, seed=seed, level=level, throws=throws, launch=launch, told=told,
-                   spec=replace(SPEC, learn=learn, **gates))
+        m, _ = run(case_of(D, H, T), target, name, truth=truth, camera=cam, seed=seed, level=level, throws=throws, launch=launch,
+                   told=told or sensor == "oracle", spec=replace(SPEC, learn=learn, **gates), ext=ext)
     except Exception as e:  # noqa: BLE001 — a crash is a result of the benchmark
         m = {"error": f"{type(e).__name__}: {e}"}
-    return {"ball": name, "incoming": label, "d": d, "az": az, "seed": seed, "latency": cam.latency, "px": px,
+    return {"ball": name, "incoming": label, "d": d, "az": az, "seed": seed, "sensor": sensor, "latency": cam.latency, "px": px,
             "e": truth.restitution, "tau": truth.tau, "mu": truth.mu, "wall_s": time.time() - t0, **m}
 
 
@@ -117,6 +122,7 @@ def main() -> None:
     ap.add_argument("--launch", default=None, help="the release drawn around the command (returning/early.py PRIORS)")
     ap.add_argument("--sigma-vz", type=float, default=None, help="the plan's σ_vz gate (ReturnSpec.sigma_vz)")
     ap.add_argument("--told", action="store_true", help="the host is told the command's release (Return.expect)")
+    ap.add_argument("--sensor", default="today", help="today | oracle | a balance/extcam.py preset (ext3, ext3_best, ext3_listed)")
     ap.add_argument("--no-learn", action="store_true", help="the host keeps the law's κ (the pair's control)")
     ap.add_argument("--tag", default="", help="suffix of the output's name (a run split over several lanes)")
     ap.add_argument("--summary", action="store_true", help="re-summarize bench.json (no runs)")
@@ -129,9 +135,9 @@ def main() -> None:
             print(f"{k:32} planned {v['planned']:.2f} hit {v['hit']:.2f} err p50 {v['err_p50']} p90 {v['err_p90']} "
                   f"σ_L {v['sigma_L']}")
         return
-    out = OUT / (("bench" if a.throws == 1 else f"bench{a.throws}") + a.tag + shard.suffix(a.shard) + ".json")
+    out = OUT / (("bench" if a.throws == 1 else f"bench{a.throws}") + ("" if a.sensor == "today" else f"_{a.sensor}") + a.tag + shard.suffix(a.shard) + ".json")
     jobs = shard.take([(b, i, tg, s, a.throws, not a.no_learn, a.mismatch, a.launch, a.told,
-                        {} if a.sigma_vz is None else {"sigma_vz": a.sigma_vz})
+                        {} if a.sigma_vz is None else {"sigma_vz": a.sigma_vz}, a.sensor)
                        for b in a.balls for i in a.incoming for tg in TARGETS for s in range(a.n)], a.shard)
     t0 = time.time()
     with ProcessPoolExecutor(a.workers or workers(), mp.get_context("spawn")) as ex:
