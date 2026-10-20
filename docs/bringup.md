@@ -59,7 +59,7 @@ Output of the whole sequence: `calibration.json` (`ident/calibrate.py` `Cal`: `z
 
 Home's tilt after calibration is ≤ 0.015° in all of these. **Time to the stated residual: the fastest wins are the first 1 s of each hold; the whole sequence is 25–40 s including the moves between bases.** The target ≤ 0.1° residual tilt is met by the first hold alone at the point where it was measured (0.03° from 1 s) and across the workspace by five bases.
 
-**Camera pose rows (optional, to take the mm out).** A marker pattern on the plate (`ident/marker.py`; on the real machine a printed pattern, **[open]** layout) lets the camera give the plate's whole pose in *its* frame (`pose_from_pixels`) = the frame the ball is seen in. `camera.pose_rows` adds 6-row observations; combined with the ball's tilt rows the translation/yaw part of `z` that tilt cannot see is measured directly. Result in the sim: TODO-MARKS.
+**Camera pose rows (optional, to take the mm out).** A marker pattern on the plate (`ident/marker.py`; on the real machine a printed pattern, **[open]** layout) lets the camera give the plate's whole pose in *its* frame (`pose_from_pixels`) = the frame the ball is seen in. `camera.pose_rows` adds 6-row observations; combined with the ball's tilt rows the translation/yaw part of `z` that tilt cannot see is measured directly. Result in the sim (3 seeds, z sd 0.02 rad, 7 bases + marker poses at the holds' setpoints, 0.3 px noise): pos **0.019–0.028 mm, rpy 0.012–0.015°** residual over the test poses, against up to 1.0 mm / 0.19° from tilt rows alone. The ball's tilt rows are then redundant and only guard against a mis-set marker model. **Caveat:** this assumes the camera extrinsics (its pose against the plate frame) are exact; the real camera is placed with a few tenths of a degree/mm of error, which the rows would absorb into `z`. Use marker rows only after the camera's pose has been fixed against the tilt rows (they must agree to 0.1° / 1 mm); a disagreement is the camera calibration error, reported as such, not folded into the trim.
 
 Sim parameter it sets: `SimMachine.zero` (hidden truth) ← none; on the real machine `Host.cal` (the trim) — the sim is already "right"; the residual `cov` becomes the RL domain-randomization range (§7).
 
@@ -100,4 +100,12 @@ TODO-RANDOM
 
 ## 8. Open items for the user
 
-TODO-OPEN
+| # | Open | Why it is not decided here |
+|---|---|---|
+| 1 | CAN address ↔ leg and the sign of +q | Wiring; the detector (`ident/legmap.py`) reports, the user signs off (CLAUDE.md "待使用者決定") |
+| 2 | Camera board orientation (4:3 long edge) and 102° diagonal vs horizontal | Mounting is the user's; the intrinsics fit (§4) decides the second |
+| 3 | Marker pattern layout for pose rows (§2) | A printed pattern; 5 points over ≥ 60 mm with a non-symmetric arrangement works in the sim |
+| 4 | The real rolling dead band (`level.FLOOR`, 0.03° assumed) | Needs the ball on the real plate: a tilt ladder of 0.05–0.2° |
+| 5 | The camera's principal point and extrinsics into `balance/camera.py` | Fitted in §4, applied by the user once seen |
+| 6 | Real values for: back-drive, friction, belt compliance, plate mass | No hardware data; placeholders in `simulation.md` stay randomized (§7) |
+| 7 | Task workspace size and centre (±25 mm, ±15°, ±20°) | Decides which `BASES` are inside it: the hold set above uses ±30 mm; shrink with the space |
