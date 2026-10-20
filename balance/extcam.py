@@ -32,6 +32,9 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
+from . import extfish
+from .extfish import FISHEYES
+from .exttri import triangulate  # noqa: F401 (re-exported)
 from .extvis import CAM_R, MACHINE, PLATE_TOP, Machine, blocked_by_machine, blocked_by_sphere, blocked_on_plate
 
 SENSOR_MM = (4.8, 3.6)  # ASSUMED 1/3″ (3.75 µm × 1280 × 960); diagonal 6.0 mm
@@ -64,10 +67,13 @@ class ExtSpec:
     # a 120 fps UVC module is ≤ 1/120 s; 2 ms with the room lit)
     sync: float = 0.0005  # s, σ of the plate-pose timestamp's error against the exposure (host clock vs the camera's)
     blur_k: float = 0.1  # centroid σ added per px of blur, px/px (ASSUMED); blur > 2 ball diameters: not detected
+    fisheye: float | None = None  # full field of view (deg) along the long side of an equidistant lens (balance/extfish.py); None: pinhole
 
     @property
     def f(self) -> float:
-        """px: focal length."""
+        """px: focal length (a fisheye: px/rad)."""
+        if self.fisheye is not None:
+            return extfish.focal(self.w, self.fisheye)
         return 0.5 * math.hypot(self.w, self.h) / math.tan(math.radians(self.fov_diag) / 2)
 
     @property
@@ -85,6 +91,8 @@ class ExtSpec:
         return MJPEG_BPP * self.w * self.h * self.fps
 
     def lens(self, name: str) -> "ExtSpec":
+        if name in FISHEYES:
+            return replace(self, fisheye=FISHEYES[name])
         return replace(self, fov_diag=fov_diag(LENSES[name]))
 
 
@@ -119,6 +127,8 @@ class ExtCam:
         """((..., 2) pixels, (...,) depth mm) of points P (..., 3) in the camera's frame."""
         c = (np.asarray(P, float) - self.pos) @ self.rot.T
         s = self.spec
+        if s.fisheye is not None:
+            return extfish.project(c, s.f, s.w, s.h), np.linalg.norm(c, axis=-1)
         with np.errstate(divide="ignore", invalid="ignore"):
             uv = np.stack([s.w / 2 + s.f * c[..., 0] / c[..., 2], s.h / 2 + s.f * c[..., 1] / c[..., 2]], -1)
         return uv, c[..., 2]
@@ -127,6 +137,8 @@ class ExtCam:
         """px: the apparent diameter of a ball of `radius` mm at P (2f sin α / √(cos²θ − sin²α), the minor axis)."""
         c = (np.asarray(P, float) - self.pos) @ self.rot.T
         dist = np.linalg.norm(c, axis=-1)
+        if self.spec.fisheye is not None:
+            return extfish.diameter(dist, radius, self.spec.f)
         sa, ct = np.minimum(radius / dist, 1.0), c[..., 2] / dist
         with np.errstate(invalid="ignore", divide="ignore"):
             return 2 * self.spec.f * sa / np.sqrt(ct * ct - sa * sa)
@@ -135,6 +147,9 @@ class ExtCam:
         """The ball's center projects into the image and is ≥ min_px across (no occluders)."""
         uv, z = self.project(P)
         s = self.spec
+        if s.fisheye is not None:
+            c = (np.asarray(P, float) - self.pos) @ self.rot.T
+            return extfish.in_image(c, s.f, s.w, s.h, s.fisheye) & (self.diameter(P, radius) >= s.min_px)
         with np.errstate(invalid="ignore"):
             ok = (z > 1.0) & (uv[..., 0] >= 0) & (uv[..., 0] <= s.w) & (uv[..., 1] >= 0) & (uv[..., 1] <= s.h)
             return ok & (self.diameter(P, radius) >= s.min_px)
@@ -142,12 +157,15 @@ class ExtCam:
     def ray(self, uv) -> np.ndarray:
         """The unit direction (in the mount's frame) of pixel(s) uv (..., 2)."""
         uv, s = np.asarray(uv, float), self.spec
+        if s.fisheye is not None:
+            return extfish.ray(uv, s.f, s.w, s.h) @ self.rot
         d = np.stack([(uv[..., 0] - s.w / 2) / s.f, (uv[..., 1] - s.h / 2) / s.f, np.ones(uv.shape[:-1])], -1)
         d = d @ self.rot
         return d / np.linalg.norm(d, axis=-1, keepdims=True)
 
     def matrix(self) -> np.ndarray:
-        """3×4 [R | −R·pos] (normalized image coordinates)."""
+        """3×4 [R | −R·pos] (normalized image coordinates; a pinhole's)."""
+        assert self.spec.fisheye is None, "triangulate: pinhole cameras only"
         return np.hstack([self.rot, -(self.rot @ self.pos)[:, None]])
 
 
@@ -199,16 +217,17 @@ class ExtRig:
 
 
 def rim(spec: ExtSpec = EXT3, n: int = 3, az0: float = 30.0, radius: float = RIM, height: float = 10.0,
-        aim_height: float = 300.0, aim_radius: float = 0.0, roll: float = 0.0, elev=None) -> ExtRig:
+        aim_height: float = 300.0, aim_radius: float = 0.0, roll: float = 0.0, elev=None, az=None) -> ExtRig:
     """n cameras on the plate's rim at equal azimuth spacing from az0 (deg from the plate's +x; 30° is the middle of the
     sector between the leg-mount pairs, 150° and 270° the others), `radius` mm from the axis, `height` mm above the top
     face, aimed at the point `aim_height` mm above the top face, `aim_radius` mm from the axis toward them (0: the
     area above the plate center; = radius: straight up; beyond: leaning outward). `elev` (deg, a number or one per camera)
     instead of the aim point: the optical axis rises that far above the horizon toward the center (90: straight up;
-    beyond 90: leaning outward). Plate frame."""
+    beyond 90: leaning outward). `az` (deg per camera) instead of the equal spacing: n = len(az). Plate frame."""
     cams = []
+    n = n if az is None else len(az)
     for k in range(n):
-        a = math.radians(az0 + 360.0 * k / n)
+        a = math.radians(az0 + 360.0 * k / n if az is None else az[k])
         u = np.array([math.cos(a), math.sin(a), 0.0])
         pos = radius * u + [0, 0, PLATE_TOP + height]
         if elev is None:
@@ -259,32 +278,3 @@ def preset(name: str, anchor=None) -> ExtRig:
         return ring(anchor, spec_of(name))
     kw = {k: v for k, v in RIM_PRESETS.get(name, {}).items() if k not in ("mode", "lens")}
     return rim(spec_of(name), **kw)
-
-
-def triangulate(cams, uv, sigma_px) -> tuple[np.ndarray, np.ndarray]:
-    """The ball's center (mm) and its 3×3 covariance from ≥ 2 simultaneous pixels uv (m, 2) in cameras `cams`
-    (m world ExtCam: `ExtRig.at`): DLT, one Gauss–Newton step on the pixels; sigma_px: scalar or (m,)."""
-    uv = np.asarray(uv, float)
-    sig = np.broadcast_to(np.asarray(sigma_px, float), (len(cams),))
-    rows = []
-    for cam, p in zip(cams, uv):
-        s, M = cam.spec, cam.matrix()
-        xn, yn = (p[0] - s.w / 2) / s.f, (p[1] - s.h / 2) / s.f
-        rows += [xn * M[2] - M[0], yn * M[2] - M[1]]
-    X = np.linalg.svd(np.array(rows))[2][-1]
-    X = X[:3] / X[3]
-    W = np.repeat(1 / sig ** 2, 2)
-
-    def lin(X):
-        J, r = [], []
-        for cam, p in zip(cams, uv):
-            c = cam.rot @ (X - cam.pos)
-            Jp = cam.spec.f * np.array([[1 / c[2], 0, -c[0] / c[2] ** 2], [0, 1 / c[2], -c[1] / c[2] ** 2]]) @ cam.rot
-            J.append(Jp)
-            r.append(p - cam.project(X)[0])
-        return np.vstack(J), np.concatenate(r)
-
-    J, r = lin(X)
-    X = X + np.linalg.solve(J.T @ (W[:, None] * J), J.T @ (W * r))  # one step: the DLT is within a pixel or two
-    J, _ = lin(X)
-    return X, np.linalg.inv(J.T @ (W[:, None] * J))
