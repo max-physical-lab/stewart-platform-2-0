@@ -54,7 +54,12 @@ body() {  # uv sync, then the command in tools/lane.sh (p processes; the box's R
   # more. EVERY job of the box goes through it, a batch job and a gate alike: nothing oversubscribes the RAM (at 40 batch slots on
   # 62 GB a gate's workers died of memory), and SP2_LANE_PRIO (0 gate … 3 filler) orders the jobs waiting for room.
   # SP2_ON_BOX: a lane.sh called by the job does not forward again.
-  env SP2_ON_BOX=1 SP2_LANE_CPU=1 SP2_LANE_MEMGB="${SP2_LANE_MEMGB:-$(awk '/MemTotal/ { printf "%d", $2 / 1048576 * 0.9 }' /proc/meminfo 2>/dev/null)}" \
+  # An opportunistic job (SP2_OPP: the batch started it on the box's measured idle room, tools/cloud-batch-opp.sh) is not charged to the RAM the guaranteed jobs hold:
+  # a lane of its own (a slot a process, SP2_OPP_SLOTS = 128 for all of them), so it neither waits behind a job's charged peak nor makes a guaranteed one wait.
+  lane_unset=
+  if [ -n "${SP2_OPP:-}" ]; then lane_unset="-u SP2_LANE_MEMGB" lane_mem="SP2_LANE_SLOTS=${SP2_OPP_SLOTS:-128} SP2_LANE_DIR=$HOME/lane-opp"
+  else lane_mem="SP2_LANE_MEMGB=${SP2_LANE_MEMGB:-$(awk '/MemTotal/ { printf "%d", $2 / 1048576 * 0.9 }' /proc/meminfo 2>/dev/null)}"; fi
+  env $lane_unset SP2_ON_BOX=1 SP2_LANE_CPU=1 $lane_mem \
     SP2_LANE_PRIO="${SP2_LANE_PRIO:-1}" sh ~/lane.sh -m "${SP2_JOB_GB:-2}" "$p" sh -c "$cmd"  # lockf, sysctl: ~/shims
 }
 peakwatch() {  # (run in the background: exec makes $! the python itself) every 2 s the resident memory of the processes whose cwd is in this job's checkout (what tools/clouddash/sampler.py
@@ -168,11 +173,11 @@ submit)
   rm -f "jobs/$id.exit" "jobs/$id.status.json" "jobs/$id.pid"; : > "jobs/$id.started"; : > "jobs/$id.log"
   printf '%s' "$cmd" > "jobs/$id.cmd"
   : > "jobs/$id.paths"; for f in "$@"; do printf '%s\n' "$f" >> "jobs/$id.paths"; done
-  printf 'SP2_BUCKET=%s\nAWS_DEFAULT_REGION=%s\nSP2_PUBLISH_AS=%s\nSP2_PUBLISH_SHA=%s\nSP2_JOB_GB=%s\nSP2_LANE_PRIO=%s\n' "${SP2_BUCKET:-}" "${AWS_DEFAULT_REGION:-ap-northeast-1}" "${SP2_PUBLISH_AS:-}" "${SP2_PUBLISH_SHA:-}" "${SP2_JOB_GB:-2}" "${SP2_LANE_PRIO:-1}" > "jobs/$id.env"
+  printf 'SP2_BUCKET=%s\nAWS_DEFAULT_REGION=%s\nSP2_PUBLISH_AS=%s\nSP2_PUBLISH_SHA=%s\nSP2_JOB_GB=%s\nSP2_LANE_PRIO=%s\nSP2_OPP=%s\n' "${SP2_BUCKET:-}" "${AWS_DEFAULT_REGION:-ap-northeast-1}" "${SP2_PUBLISH_AS:-}" "${SP2_PUBLISH_SHA:-}" "${SP2_JOB_GB:-2}" "${SP2_LANE_PRIO:-1}" "${SP2_OPP:-}" > "jobs/$id.env"
   if [ -z "${SP2_NO_SYSTEMD:-}" ] && command -v systemd-run >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
     sudo systemd-run -q --unit "sp2-job-$id" --collect --uid "$(id -u)" --gid "$(id -g)" --working-directory "$HOME" \
       -p "StandardOutput=append:$HOME/jobs/$id.log" -p "StandardError=append:$HOME/jobs/$id.log" --setenv "HOME=$HOME" \
-      sh "$HOME/job.sh" drun "$id" "$p" || { rm -f "jobs/$id.started"; exit 1; }
+      ${SP2_OPP:+-p OOMScoreAdjust=1000 -p OOMPolicy=kill} sh "$HOME/job.sh" drun "$id" "$p" || { rm -f "jobs/$id.started"; exit 1; }
     rm -f "jobs/$id.shipping"  # (the unit holds the box from here)
   else  # no systemd (or no sudo): still detached from this ssh
     s=; ! command -v setsid >/dev/null 2>&1 || s=setsid
@@ -184,6 +189,7 @@ drun)  # the detached body (the unit's command)
   p=$1 cmd=$(cat "jobs/$id.cmd")
   set -a; . "$HOME/jobs/$id.env"; set +a
   echo $$ > "jobs/$id.pid"
+  [ -z "${SP2_OPP:-}" ] || echo 1000 2>/dev/null > /proc/self/oom_score_adj || :  # (opportunistic: what this shell starts is the kernel's first victim; also without systemd)
   t0=$(date +%s)
   ( while sleep "${SP2_LOG_SYNC:-30}"; do s3up "jobs/$id.log" log; done ) & syncer=$!
   rm -f "jobs/$id.peak"; peakwatch & pw=$!

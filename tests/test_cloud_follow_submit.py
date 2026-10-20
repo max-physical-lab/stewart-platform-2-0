@@ -29,6 +29,21 @@ cloud_job 1 cmd; echo "rc=$?"
     return r.stdout.split(), r.stderr
 
 
+def test_a_preemptible_job_is_submitted_with_sp2_opp(tmp_path):
+    """cloud-run --opp (tools/cloud-batch-opp.sh) reaches the box's `job.sh submit` as SP2_OPP=1; a normal job carries none."""
+    for opp, want in (("1", True), ("", False)):
+        script = f"""
+. {FOLLOW}
+box=b; jobid=j1; job_gb=2; lane_prio=3; opp={opp}
+q() {{ printf "'%s'" "$1"; }}
+ssh_() {{ echo "$2" > {tmp_path}/cmd; echo SUBMITTED; }}
+cloud_submit 2 'npm run x' out
+"""
+        assert subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=30).returncode == 0
+        cmd = (tmp_path / "cmd").read_text()
+        assert ("SP2_OPP=1 sh job.sh submit j1 2" in cmd) == want and "SP2_LANE_PRIO=3" in cmd, cmd
+
+
 def test_not_started_may_be_run_again(tmp_path):
     out, err = _job(tmp_path, ["NOTSTARTED"])
     assert out == ["rc=255"] and "could not start the job on the box" in err

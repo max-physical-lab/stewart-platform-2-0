@@ -195,6 +195,33 @@ def test_a_resubmitted_id_is_running_not_lost_while_its_new_process_starts(tmp_p
     h.wait_exit()
 
 
+def test_an_opportunistic_job_has_a_lane_of_its_own_not_charged_to_the_guaranteed_jobs_ram(tmp_path):
+    """SP2_OPP (cloud-run --opp, tools/cloud-batch-opp.sh): the job goes through its own lane (a slot a process), not the RAM-counted lane the guaranteed jobs share, so it
+    neither waits behind a job's charged peak nor makes one wait."""
+    h = Home(tmp_path)
+    (h.home / "lane.sh").write_text('#!/bin/sh\necho "memgb=${SP2_LANE_MEMGB:-} slots=${SP2_LANE_SLOTS:-} dir=${SP2_LANE_DIR:-} prio=$SP2_LANE_PRIO" > "$HOME/lane.env"\nshift 3\n"$@"\n')
+    h.job("submit", "j1", "2", "true")
+    h.wait_exit()
+    assert (h.home / "lane.env").read_text().split() == ["memgb=50", "slots=", "dir=", "prio=1"]
+    h.env["SP2_OPP"] = "1"
+    h.job("submit", "j1", "2", "true")
+    h.wait_exit()
+    assert (h.home / "lane.env").read_text().split() == ["memgb=", "slots=128", f"dir={h.home}/lane-opp", "prio=1"]
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the box's kernel kills by oom_score_adj")
+def test_an_opportunistic_jobs_processes_are_the_kernels_first_victims(tmp_path):
+    h = Home(tmp_path)
+    h.env["SP2_OPP"] = "1"
+    h.job("submit", "j1", "1", "cat /proc/self/oom_score_adj")
+    h.wait_exit()
+    assert "\n1000\n" in (h.home / "jobs" / "j1.log").read_text()
+    del h.env["SP2_OPP"]
+    h.job("submit", "j1", "1", "cat /proc/self/oom_score_adj")
+    h.wait_exit()
+    assert "\n1000\n" not in (h.home / "jobs" / "j1.log").read_text()
+
+
 def _cpu_line(h):
     m = re.search(r"^@@SP2 cpu_s=(\d+\.\d) wall_s=(\d+) p=(\d+)$", (h.home / "jobs" / "j1.log").read_text(), re.M)
     return (float(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None

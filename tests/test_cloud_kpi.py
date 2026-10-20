@@ -96,3 +96,15 @@ def test_the_schedulers_own_cpu_readings_and_its_over_the_slots_starts_are_in_th
     (d / "meta").write_text((d / "meta").read_text().replace("over_starts=3\n", ""))
     k = kpi.analyze(d, usage=[str(u)])  # an old batch: nothing measured, nothing counted
     assert k["over_starts"] is None and k["meas_busy_pct"] is None and "starts over the slots n/a" in kpi.text(k)
+
+
+def test_the_preemptible_tiers_starts_kills_and_lost_work_are_in_the_kpi(tmp_path):
+    """meta: opp_starts / opp_kills / opp_stops and opp_lost_s = n x elapsed of the runs the box took back (here 7200 vCPU·s = 2 vCPU·h)."""
+    d, u = _batch(tmp_path)
+    (d / "meta").write_text((d / "meta").read_text() + "opp_starts=5\nopp_kills=2\nopp_stops=1\nopp_lost_s=7200\n")
+    k = kpi.analyze(d, usage=[str(u)])
+    assert (k["opp_starts"], k["opp_kills"], k["opp_stops"], k["opp_lost_vcpu_h"]) == (5, 2, 1, 2.0)
+    assert "opportunistic starts 5, killed 2 (stopped by us 1), lost 2.0 vCPU·h" in kpi.text(k)
+    (d / "meta").write_text((d / "meta").read_text().replace("opp_starts=5\n", ""))  # (an old batch)
+    k = kpi.analyze(d, usage=[str(u)])
+    assert k["opp_starts"] is None and "opportunistic starts n/a" in kpi.text(k)

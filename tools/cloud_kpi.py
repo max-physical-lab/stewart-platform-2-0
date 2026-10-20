@@ -3,7 +3,7 @@ its summary. Stdlib only. Everything is derived from what a batch leaves behind,
 
   <bdir>/<id>.t0 / .exit / .log   job start (epoch s), "<rc> <wall s> <status>", the cloud-run output (`@@SP2` lines: where the wall went)
   <bdir>/starts                   "<id> <n> <cmd> busy=<n>" in start order (new batches; else n comes from the queue files)
-  <bdir>/meta                     key=value: t_start t_end nvcpu slots rate interrupted idle_work_slot_s mem_blocked_s gate_held_s over_starts (new batches; a replay infers them)
+  <bdir>/meta                     key=value: t_start t_end nvcpu slots rate interrupted idle_work_slot_s mem_blocked_s gate_held_s over_starts opp_starts opp_kills opp_stops opp_lost_s (new batches; a replay infers them)
   <bdir>/cpu.log                  "<t> <busy jiffies> <total jiffies>": the scheduler's own readings of the box's CPU counters (tools/cloud-batch-cpu.sh)
   the queue: <base>.journal (tools/cloud-queue.sh: add ts = when the job was queued) or the old <base>.tsv / <base>.done.tsv
   design/out/cloud/usage/*.jsonl  the box's sampler: cores busy, memory, per-job cores and GB every few seconds
@@ -184,6 +184,11 @@ def analyze(bdir, queue=None, usage=None, vcpu=None, rate=None):
         # starts over the full slots on the box's measured idle CPU, and the box's mean busy share as the scheduler itself read it (not the dashboard's sampler)
         "over_starts": int(meta["over_starts"]) if "over_starts" in meta else None,
         "meas_busy_pct": r(measured_busy(bdir / "cpu.log")),
+        # the preemptible tier (tools/cloud-batch-opp.sh): jobs started on the box's measured room beyond their charged memory, how many the box took back (the kernel's
+        # kill or the low-water stop; all requeued), how many of those our own stop, and the work thrown away: n x elapsed of the killed runs
+        "opp_starts": int(meta["opp_starts"]) if "opp_starts" in meta else None, "opp_kills": int(meta["opp_kills"]) if "opp_kills" in meta else None,
+        "opp_stops": int(meta["opp_stops"]) if "opp_stops" in meta else None,
+        "opp_lost_vcpu_h": r(float(meta["opp_lost_s"]) / 3600, 2) if "opp_lost_s" in meta else None,
     }
 
 
@@ -197,7 +202,8 @@ def text(k):
         f"  queue wait mean {f(k['queue_wait_mean_s'], ' s')} max {f(k['queue_wait_max_s'], ' s')}, idle slots with work queued {f(k['starved_pct'], '%')}, "
         f"peak memory {f(k['peak_mem_gb'])}/{f(k['mem_total_gb'])} GB",
         f"  scheduler: slots idle while jobs waited {f(k.get('idle_with_work_pct'), '%')} of slot-time, memory-blocked {f(k.get('mem_blocked_min'), ' min')}, "
-        f"held for gates {f(k.get('gate_held_min'), ' min')}, starts over the slots {f(k.get('over_starts'))}, CPU busy as measured {f(k.get('meas_busy_pct'), '%')}",
+        f"held for gates {f(k.get('gate_held_min'), ' min')}, starts over the slots {f(k.get('over_starts'))}, CPU busy as measured {f(k.get('meas_busy_pct'), '%')}, "
+        f"opportunistic starts {f(k.get('opp_starts'))}, killed {f(k.get('opp_kills'))} (stopped by us {f(k.get('opp_stops'))}), lost {f(k.get('opp_lost_vcpu_h'), ' vCPU·h')}",
         "  overhead " + (" ".join(f"{a} {b} s" for a, b in oh.items()) + f" ({k['overhead_pct']}% of capacity)" if oh else "n/a (these logs predate the @@SP2 lines)"),
         "  top waste: {name} {pct}% of capacity  ({all})".format(**k["top_waste"], all=", ".join(f"{a} {b}%" for a, b in k["shares"].items())),
     ]

@@ -1,6 +1,6 @@
 # Sourced (bash) by tools/cloud-batch.sh: the CPU the box really burns, and the admission it allows. Slots are what a job DECLARES (n); a job rarely burns all of it
 # (r5: 13.1 of 32 cores on average with 83 jobs queued, 40 slots full). So next to the slot rule a job that does not fit by slots may start on top of them
-# (over-subscribed, "over") when the box's measured idle CPU has room for what the job is expected to burn. Expects the globals of cloud-batch.sh ($bdir, $nvcpu,
+# (over-subscribed, "over"; the memory-charge twin: tools/cloud-batch-opp.sh) when the box's measured idle CPU has room for what the job is expected to burn. Expects the globals of cloud-batch.sh ($bdir, $nvcpu,
 # $busy, $SLOTS, $gates_live, J_n, J_cf, ...) and mem_ok from cloud-batch-mem.sh.
 #
 #   reading   tools/cloud-cpu.sh (ssh, /proc/stat counters; SP2_BATCH_CPU = a test's stand-in command) every SP2_BATCH_CPU_S (10) s -> <bdir>/cpu.log "<t> <busy> <total>"
@@ -27,14 +27,15 @@ cpu_reestimate() {  # the expected share of n for every job that has not started
 cpu_cmd() { if [ -n "${SP2_BATCH_CPU:-}" ]; then bash -c "$SP2_BATCH_CPU" cpu; else bash "$here/cloud-cpu.sh"; fi; }
 
 cpu_collect() {  # the finished probe's reading goes to cpu.log (stamped when it was asked for)
-  local rc=0 b= c=
+  local rc=0 b= c= mt= ma=
   wait "$cpu_pid" 2>/dev/null || rc=$?
   cpu_pid=
   [ $rc -eq 0 ] || return 0
-  read -r b c < "$bdir/cpu.new" 2>/dev/null || :
+  read -r b c mt ma < "$bdir/cpu.new" 2>/dev/null || :
   case "$b" in ''|*[!0-9]*) return 0 ;; esac
   case "$c" in ''|*[!0-9]*) return 0 ;; esac
-  echo "$cpu_at $b $c" >> "$bdir/cpu.log"
+  case "$mt$ma" in ''|*[!0-9]*) mt= ma= ;; esac  # (the memory is optional: kB, MemTotal and MemAvailable)
+  echo "$cpu_at $b $c${ma:+ $mt $ma}" >> "$bdir/cpu.log"
 }
 
 cpu_tick() {  # at most one reading every SP2_BATCH_CPU_S seconds, in the background (a hung ssh costs a tick SP2_BATCH_CPU_GRACE_S (3) s, never more; killed after 60 s)
@@ -61,24 +62,33 @@ cpu_measure() {  # prints the box's busy cores (tenths) averaged over the window
           printf "%d\n", (b[n] - b[k]) / (c[n] - c[k]) * nv * 10 + 0.5 }'
 }
 
-over_fits() {  # over_fits <index>: may the job start on top of the full slots, on the measured idle CPU? (the conditions in the header)
+over_gate() {  # over_gate <index>: what an over-the-slots start and an opportunistic start (tools/cloud-batch-opp.sh) have in common, the memory aside
   local i=$1 need
   [ "${SP2_BATCH_OVER:-1}" != 0 ] && [ "$cpu_meas" -ge 0 ] && [ "$gates_live" -eq 0 ] || return 1
-  [ $((busy + J_n[i])) -le $((2 * SLOTS)) ] && mem_ok "$i" || return 1
+  [ $((busy + J_n[i])) -le $((2 * SLOTS)) ] || return 1
   [ $(($(bnow) - last_start)) -ge "${SP2_BATCH_OVER_GAP_S:-60}" ] || return 1
   need=$(( (J_cf[i] * J_n[i] + 99) / 100 )); [ "$need" -ge 10 ] || need=10
   [ $((cpu_meas + need)) -le $((nvcpu * 10 + ${SP2_BATCH_CPU_HEADROOM:-0} * 10)) ]
 }
 
-admit() {  # admit <index>: fits by slots and memory (over=0), or on the measured idle CPU (over=1)
+over_fits() { over_gate "$1" && mem_ok "$1"; }  # (the charged memory fits: only the slots were full)
+
+admit() {  # admit <index>: fits by slots and charged memory (over=0), or over the slots on the measured idle CPU (over=1), or, when the charged memory is what
+  # does not fit, opportunistically on the measured idle CPU and memory (over=2)
   over=0
   fits "$1" && return 0
-  over_fits "$1" || return 1
-  over=1
+  if over_fits "$1"; then over=1; return 0; fi
+  opp_fits "$1" || return 1
+  over=2
 }
 
-started_over() {  # started_over <index>: the line and the count for a job admitted over the slots
-  [ "$over" = 1 ] || return 0
-  over_starts=$((over_starts + 1)); over=0
-  echo "cloud-batch: ${J_id[$1]} started over the slots: box burns $((cpu_meas / 10)).$((cpu_meas % 10)) of $nvcpu cores, job expects ~$(( (J_cf[$1] * J_n[$1] + 999) / 1000 )) (charged $busy/$SLOTS, cap $((2 * SLOTS)))"
+started_over() {  # started_over <index>: the line and the count for a job admitted over the slots (1) or opportunistically (2)
+  [ "$over" != 0 ] || return 0
+  if [ "$over" = 1 ]; then
+    over_starts=$((over_starts + 1))
+    echo "cloud-batch: ${J_id[$1]} started over the slots: box burns $((cpu_meas / 10)).$((cpu_meas % 10)) of $nvcpu cores, job expects ~$(( (J_cf[$1] * J_n[$1] + 999) / 1000 )) (charged $busy/$SLOTS, cap $((2 * SLOTS)))"
+  else
+    echo "cloud-batch: ${J_id[$1]} started opportunistically: box burns $((cpu_meas / 10)).$((cpu_meas % 10)) of $nvcpu cores, memory used $((mem_total_mb - mem_avail_mb)) of $MEMFULL MB, job charge $((J_n[$1] * J_mb[$1])) MB; it is the first to be killed (requeued if so)"
+  fi
+  over=0
 }
