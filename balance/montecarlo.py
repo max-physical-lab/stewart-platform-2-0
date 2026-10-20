@@ -11,7 +11,7 @@ Each trial draws (uniform unless noted; balance/scenarios.py runs it):
 - the hidden level error: roll and pitch each within ±LEVEL deg.
 A trial succeeds when the ball stays on the plate and settles (scenarios.py).
 
-    uv run python -m balance.montecarlo [-n 200] [--seed 0] [-j N] [--ctl k=v,…] [--kf k=v,…] [--belief command|lagged] [--perturb k=v,…] [--level deg] [--latency lo:hi] [--noise lo:hi] [--shard i/k] [-o design/out/balance]
+    uv run python -m balance.montecarlo [-n 200] [--seed 0] [-j N] [--ctl k=v,…] [--kf k=v,…] [--belief lagged|command] [--perturb k=v,…] [--level deg] [--latency lo:hi] [--noise lo:hi] [--shard i/k] [-o design/out/balance]
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ from .sensor import CameraSpec
 
 LEVEL = 1.5  # deg
 KINDS = ("offset", "flick", "push", "drop")
-_laws: dict = {"control": ControlSpec(), "kf": KFSpec(), "belief": "command", "perturb": Perturb()}  # the workers' balancer, set by _init
+_laws: dict = {"control": ControlSpec(), "kf": KFSpec(), "belief": "lagged", "perturb": Perturb()}  # the workers' balancer, set by _init
 
 
 LATENCY_MS, NOISE_PX = (10.0, 40.0), (0.2, 1.0)
@@ -73,7 +73,7 @@ def _f(x) -> str:
     return "  —  " if x is None else f"{x:.2f}"
 
 
-def _init(ctl: str, kf: str, belief: str = "command", perturb: str = "") -> None:
+def _init(ctl: str, kf: str, belief: str = "lagged", perturb: str = "") -> None:
     _laws["belief"], _laws["perturb"] = belief, parse(perturb)
     _laws["control"] = replace(ControlSpec(), **overrides(ctl))
     _laws["kf"] = replace(KFSpec(), **overrides(kf))
@@ -85,7 +85,7 @@ def trial(args) -> dict:
     return {"i": i, "case": case, "ball": ball, "latency": cam.latency, "noise_px": cam.noise_px, **m}
 
 
-def result(n: int, seed: int, ctl: str, kf: str, trials: list[dict], belief: str = "command", opts: dict | None = None) -> dict:
+def result(n: int, seed: int, ctl: str, kf: str, trials: list[dict], belief: str = "lagged", opts: dict | None = None) -> dict:
     """The run's report from its trials (all of them, or a merge's): the settling per kind, printed."""
     ok = [t for t in trials if not t["lost"] and t["settle"] is not None]
     summary = {}
@@ -108,7 +108,7 @@ def main() -> None:
     ap.add_argument("-j", type=count, default=None, help="worker processes")
     ap.add_argument("--ctl", default="", help="ControlSpec overrides, k=v,k=v")
     ap.add_argument("--kf", default="", help="KFSpec overrides, k=v,k=v")
-    ap.add_argument("--belief", default="command", choices=BELIEFS, help="the host's plate pose for reading frames (host/host.py)")
+    ap.add_argument("--belief", default="lagged", choices=BELIEFS, help="the host's plate pose for reading frames (host/host.py)")
     ap.add_argument("--perturb", default="", help="the truth off the host's nominal, k=v,k=v (balance/perturb.py)")
     ap.add_argument("--level", type=float, default=LEVEL, help="the hidden level error range, ±deg")
     ap.add_argument("--latency", type=span, default=LATENCY_MS, help="camera latency range lo:hi, ms")

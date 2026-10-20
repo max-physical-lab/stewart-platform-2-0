@@ -54,7 +54,7 @@ class Trial:
     seed: int = 0
     events: list = field(default_factory=list)  # [(t, fn(plant))]: disturbances
     rate: float = RATE  # Hz, host ticks
-    belief: str = "command"  # the host's plate pose for reading frames (host/host.py)
+    belief: str = "lagged"  # the host's plate pose for reading frames (host/host.py)
     level: tuple = (0.0, 0.0)  # deg, hidden mis-level of pose 0
     base: tuple = (0.0,) * 6  # mm, deg: the pose it balances about
     host_ball: Ball | None = None  # the ball the host plans with (None: the plant's; balance/perturb.py)

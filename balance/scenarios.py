@@ -93,7 +93,7 @@ def lag(ball: str) -> float:
 
 def run(case: dict, ball: str = "golf", camera: CameraSpec | None = None, kf: KFSpec = KFSpec(),
         control: ControlSpec = ControlSpec(), seed: int = 0, duration: float = DURATION,
-        belief: str = "command", perturb: Perturb | None = None) -> tuple[dict, dict]:
+        belief: str = "lagged", perturb: Perturb | None = None) -> tuple[dict, dict]:
     """One trial: (metrics, log)."""
     pt = perturb or Perturb()  # the truth off the nominal the host plans with (balance/perturb.py)
     nominal = BALLS[ball]
