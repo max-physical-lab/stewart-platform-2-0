@@ -1,8 +1,8 @@
 // The control page's desk: every card and panel is a window over the view
 // (look/desk.css). A window is dragged by its grip (top right) or the blank
-// room of its title, freely, over
-// the others; Shift held while dragging snaps it to the view's edges and the
-// other windows (dashed guides); − / + (top left) step its size through its
+// room of its title, freely, over the others; Shift held while dragging snaps
+// it to the view's edges and the other windows (dashed guides); − / + (top
+// left) step its size through its
 // sizes, collapsed (c: the title and its summary) first. The math is
 // win/geometry.js's.
 //
