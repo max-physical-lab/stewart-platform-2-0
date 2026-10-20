@@ -1,5 +1,5 @@
 # Sourced by tools/cloud-lib.sh (bash). The caller-side record of the warm box, so
-# tools/lane.sh finds it without asking AWS, and the day's spend estimate.
+# tools/lane.sh finds it without asking AWS, and the spend estimate against the budget.
 #   $CLOUD_STATE/lane      "<iid> <ip>": the warm box this machine knows (cloud-up writes it; else discovery)
 #   $CLOUD_STATE/alive     touched at each successful liveness check (mtime = last seen up; the 30 s cache)
 #   $CLOUD_STATE/down      touched when the box was not there (negative cache, 30 s)
@@ -7,11 +7,18 @@
 #                          (a box that stops and starts again gets a line a start: only running time bills; the rate is that
 #                          box's own, from the price table, CLOUD_RATE when the line has none)
 #   $CLOUD_STATE/{type,vcpu,mem}  the lane box's instance type, vCPUs and GB RAM (cloud_record_shape: the size varies with the queue)
+#   $CLOUD_STATE/budget    "<cap $> <since epoch>": the manual budget (tools/cloud-budget.sh): the spend since <since> may not pass <cap>
 CLOUD_STATE=${SP2_CLOUD_STATE:-$HOME/.cache/sp2-cloud}
 CLOUD_RATE=${CLOUD_RATE:-0.673}      # $/h of a box whose type the price table does not know: spot c8g.8xlarge ~0.66 + EBS and IPv4 ~0.013
 CLOUD_FIXED_H=${CLOUD_FIXED_H:-0.013}  # $/h per box whatever its size: the root disk and the public IPv4
 CLOUD_PRICES=${CLOUD_PRICES:-$(dirname "${BASH_SOURCE[0]}")/cloud-prices.tsv}
-CLOUD_DAY_BUDGET=${CLOUD_DAY_BUDGET:-20}  # $ a day (user, 10-20: 5 → 10 → 20, every cent at full load)
+# The budget is a MANUAL cap, not a daily one (user 2026-10-20: no daily reset; the user raises it by hand, first $30): the estimated
+# spend since the budget's start may not pass the cap. CLOUD_CAP / CLOUD_CAP_SINCE override the file (tests); with neither, the cap
+# is $30 over the whole ledger.
+read -r _cap _since _ 2>/dev/null < "$CLOUD_STATE/budget" || :
+CLOUD_CAP=${CLOUD_CAP:-${_cap:-30}}
+CLOUD_CAP_SINCE=${CLOUD_CAP_SINCE:-${_since:-0}}
+unset _cap _since
 CLOUD_EBS_DAY=${CLOUD_EBS_DAY:-0.18}  # $/day: the stopped warm box's disk (~58 GB x $0.096/GB-month), a flat line
 mkdir -p "$CLOUD_STATE" 2>/dev/null || :
 
@@ -70,20 +77,38 @@ cloud_record_shape() {
 ledger_seen() { ledger_edit "$1" seen; }
 ledger_close() { ledger_edit "$1" close "${2:-0}"; }  # now, or the epoch it was last seen alive
 
-# cloud_spent: today's (from local midnight) estimated dollars. An open entry counts to now.
+# cloud_spent: the estimated dollars since the budget's start (CLOUD_CAP_SINCE). An open entry counts to now; the stopped
+# box's disk is a flat CLOUD_EBS_DAY a day from that start (or the ledger's first line, if later).
 cloud_spent() {
-  local mid; mid=$(perl -MPOSIX -e '@t = localtime; print mktime(0, 0, 0, @t[3, 4, 5])')
   [ -f "$CLOUD_STATE/ledger" ] || { echo 0.00; return; }
-  awk -v m="$mid" -v n="$(date +%s)" -v r="$CLOUD_RATE" -v d="$CLOUD_EBS_DAY" \
-    '{ s = ($2 > m) ? $2 : m; e = ($3 > 0) ? $3 : n; if (e > s) t += (e - s) / 3600 * (NF >= 5 ? $5 : r); k = 1 } END { printf "%.2f", t + k * d }' "$CLOUD_STATE/ledger"
+  awk -v m="$CLOUD_CAP_SINCE" -v n="$(date +%s)" -v r="$CLOUD_RATE" -v d="$CLOUD_EBS_DAY" \
+    '{ s = ($2 > m) ? $2 : m; e = ($3 > 0) ? $3 : n; if (e > s) t += (e - s) / 3600 * (NF >= 5 ? $5 : r); if (!f || $2 < f) f = $2 }
+     END { if (f < m) f = m; printf "%.2f", t + (f ? (n - f) / 86400 * d : 0) }' "$CLOUD_STATE/ledger"
 }
-# cloud_budget_ok: refuse (return 1) to start a box once today's estimate has reached the budget.
+# cloud_budget_ok: refuse (return 1) to start a box once the estimate has reached the cap (tools/cloud-budget.sh raises it).
 cloud_budget_ok() {
   local s; s=$(cloud_spent)
-  if awk -v s="$s" -v b="$CLOUD_DAY_BUDGET" 'BEGIN { exit !(s >= b) }'; then
-    echo "${tool:-cloud}: refused: today's estimated spend \$$s has reached the \$$CLOUD_DAY_BUDGET budget (CLOUD_DAY_BUDGET; ledger $CLOUD_STATE/ledger)" >&2
+  if awk -v s="$s" -v b="$CLOUD_CAP" 'BEGIN { exit !(s >= b) }'; then
+    echo "${tool:-cloud}: refused: the estimated spend \$$s has reached the \$$CLOUD_CAP budget (raise it: sh tools/cloud-budget.sh set <\$>; ledger $CLOUD_STATE/ledger)" >&2
     return 1
   fi
+}
+# A test gate's memory per process, learned from the gates' own runs (2026-10-20: gates declared 52-55 GB each from the default
+# 2-3.4 GB a process while their measured peaks were 2.4-10 GB, one 36; four of them held 180 GB of a 62 GB box and the batch
+# kept the opportunistic jobs out). $CLOUD_STATE/gate-mem: "<epoch> <peak GB> <processes>" a gate, the last 40 kept.
+gate_mem_learn() {  # gate_mem_learn <log>: the log's `@@SP2 peak_gb=<GB> p=<n>` (tools/cloud-job.sh) into the table
+  local line g n
+  line=$(grep -o '@@SP2 peak_gb=[0-9.]* p=[0-9]*' "$1" 2>/dev/null | tail -1) || return 0
+  g=${line#*peak_gb=}; g=${g%% *}; n=${line##*p=}
+  case "$g$n" in ''|*[!0-9.]*) return 0 ;; esac
+  [ "$n" -gt 0 ] || return 0
+  { tail -n 39 "$CLOUD_STATE/gate-mem" 2>/dev/null; echo "$(date +%s) $g $n"; } > "$CLOUD_STATE/gate-mem.$$" && mv -f "$CLOUD_STATE/gate-mem.$$" "$CLOUD_STATE/gate-mem"
+}
+gate_mem_gb() {  # the median GB a process of the learned gates (fails with fewer than 3): a gate whose run takes more is
+  # covered by the measured low-water stop and the opportunistic jobs' OOM score, not by a reservation every gate pays
+  awk 'NF >= 3 && $3 > 0 { v[n++] = $2 / $3 } END { if (n < 3) exit 1
+    for (i = 1; i < n; i++) for (j = i; j > 0 && v[j - 1] > v[j]; j--) { t = v[j]; v[j] = v[j - 1]; v[j - 1] = t }
+    printf "%.2f\n", (n % 2) ? v[int(n / 2)] : (v[n / 2 - 1] + v[n / 2]) / 2 }' "$CLOUD_STATE/gate-mem" 2>/dev/null
 }
 # cloud_state_set <iid> <ip> [launch epoch]: remember the warm box and open its ledger line.
 cloud_state_set() {

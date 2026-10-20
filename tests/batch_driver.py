@@ -60,7 +60,7 @@ case "${1:-}" in
         c8g.4xlarge) echo 16 > "$SP2_CLOUD_STATE/vcpu"; echo 32 > "$SP2_CLOUD_STATE/mem"; echo "$2" > "$SP2_CLOUD_STATE/type" ;;
       esac ;;
   --check) [ ! -e "$STUB_STATE/down" ] ;;
-  "") [ -e "$STUB_STATE/budget" ] && { echo "cloud-up: refused: today's estimated spend \$10.00 has reached the \$10 budget (CLOUD_DAY_BUDGET)" >&2; exit 1; }
+  "") [ -e "$STUB_STATE/budget" ] && { echo "cloud-up: refused: the estimated spend \$10.00 has reached the \$10 budget (CLOUD_CAP)" >&2; exit 1; }
       [ -e "$STUB_STATE/quota" ] && { echo "An error occurred (MaxSpotInstanceCountExceeded) when calling RunInstances" >&2; exit 1; }
       [ ! -e "$STUB_STATE/stay" ] && rm -f "$STUB_STATE/down" ;;  # a plain `up` starts a stopped box (fails while it "stays" gone)
 esac

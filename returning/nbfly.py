@@ -100,6 +100,7 @@ def launch(C, T, tf, ball: Ball, w=None, dt: float = 2e-3, iters: int = 10, tol:
         if miss.max() < tol:
             break
         if r0 is not None:
+            assert v0 is not None  # (set with r0)
             dv, dr = v - v0, r - r0
             den = (dv * dv).sum(1)
             upd = den > 1e-18
