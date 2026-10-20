@@ -49,9 +49,11 @@ class SteerCatch(InterceptCatch):
         self.tilt: tuple | None = None  # (n x, n y, lift) paths in force
         self.last: tuple | None = None  # (flight phase, v_l, n_cmd, v_rel) of the last steered contact
 
-    def pose(self, t: float, host) -> np.ndarray:
-        pose = super().pose(t, host)
-        if self.tilt is not None:  # (on past the hand-off too: it ends level, RAMP after the last contact)
+    def _next(self, t: float, host) -> np.ndarray:
+        """InterceptCatch's pose with the tilt: in _next, so the hand-off's blend covers it (the blend starts
+        from the last setpoint, the tilt in it: added again after it, the tilt doubled in a tick)."""
+        pose = super()._next(t, host)
+        if self.tilt is not None and not self.depth:  # (on past the hand-off too: level RAMP after the last contact)
             s = t + self.spec.lag
             nx, ny, lift = (p.at(s) for p in self.tilt)
             pose[4] += math.degrees(math.asin(nx))  # pitch: the normal toward +x
@@ -75,6 +77,18 @@ class SteerCatch(InterceptCatch):
                 return False
         return True
 
+    def _recheck(self, pending) -> None:
+        """A new heave plan under the tilt in force: still within the cranks' rate and reach, else the tilt
+        eases back to level from the new plan's start (planned against the old heave, it may not stand on this)."""
+        t_in, path, _ = pending
+        cut = t_in + self.spec.lag
+        assert self.tilt is not None
+        end = max(p.t for p in self.tilt)
+        if end <= cut or self._rates_ok(self.tilt, cut, end, path):
+            return
+        self.tilt = tuple(path_until(p, cut).to(cut + RAMP, (0, 0, 0)) for p in self.tilt)
+        self.last = None
+
     def _plan(self, now: float) -> None:
         before = self.pending
         est0: dict = self.flight.at(now) if self.flight.x is not None else {"ok": False}
@@ -84,6 +98,8 @@ class SteerCatch(InterceptCatch):
             self.theta += GAIN * ((est0["vel"][:2] - v_l) / k - n_cmd - self.theta)
             self.last = None
         super()._plan(now)
+        if self.pending is not None and self.pending is not before and self.tilt is not None:
+            self._recheck(self.pending)
         if self.pending is None or self.pending is before or not est0["ok"]:
             return
         t_in, path, events = self.pending

@@ -18,13 +18,13 @@ import numpy as np
 from host.catch import Catch
 
 from . import oracle, plan
-from .oracle import path_until
 from .plan import flight
-from .slide import A_LAT, FREE, GUARD, _stop, band, contact_xy, reach, slide
+from .slide import FREE, GUARD, band, contact_xy, reach, slide
 from .traj import Path
 
 HELD_N = 6  # frames (50 ms) that show a held ball: sideways within HELD_MM, not falling faster than HELD_VZ
 HELD_MM, HELD_VZ = 1.5, 250.0  # (a let-go ball falls 490 mm/s after 50 ms; depth noise ~5 mm at 0.5 m)
+ALONG = 0.01  # s between the slide's points a band must cover
 HELD_UP = 20.0  # mm above the plate at least: a ball sitting on it (still, too) is Catch's to hand off
 
 
@@ -42,6 +42,7 @@ class InterceptCatch(Catch):
         self.aimed = None  # world x, y of a held ball the plate went under
         self.dipped = False  # the ball was within HELD_UP of the plate since the last re-arm
         self.depth = 0  # _next's nesting (Catch._next recurses once at the hand-off)
+        self.zb: tuple | None = None  # the heave's band in force (catching/slide.py band)
         self.share: list[float] = []  # each slide's share of the way to the predicted contact
 
     def _xy(self, t: float) -> tuple[float, float]:
@@ -74,41 +75,31 @@ class InterceptCatch(Catch):
         return pose
 
     def _plan(self, now: float) -> None:
-        """Catch's heave replan inside the z band where the plate may stand where it is, where a brake
-        from now would stop it, and over the ball's contact (as far toward it as some band around the
-        plate's z allows), then the slide."""
+        """Catch's heave replan inside the z band where the plate may stand all along the slide in force and
+        over the ball's contact (as far toward it as some band around the plate's z allows), then the slide.
+        No such band (or no estimate): the band in force stays, and so does its slide (it was checked in it);
+        a band found is the one in force from then on."""
         before, s = self.pending, self.spec
         cut = now + s.plan_delay + s.lag
         heave = self.pending[1] if self.pending else self.path
-        xs, ys = (self.slid[1], self.slid[2]) if self.slid else (self.xs, self.ys)
-        x0, y0, vx, vy = float(self.base[0]), float(self.base[1]), 0.0, 0.0
-        if xs is not None and ys is not None:
-            x0, y0, vx, vy = xs.at(cut), ys.at(cut), xs.at(cut, 1), ys.at(cut, 1)
-        k = 1.5 * math.hypot(vx, vy) / A_LAT  # s: where a brake from cut stops (catching/slide.py slide's fallback)
         assert heave is not None
         z0 = heave.at(cut)
         est: dict = self.flight.at(now) if self.flight.x is not None else {"ok": False}
         if not est["ok"]:
-            return self._unbanded(now)
+            return self._banded(now, self.zb)
         t, b, _ = flight(est["pos"][2] - self.r - self.z_off, est["vel"][2], self.ball, now)
         below = np.flatnonzero(b <= z0)
         goal = contact_xy(est, float(t[below[0]] if below.size else t[-1])) - self.home_xy
         az = math.degrees(math.atan2(goal[1], goal[0]))
-        here = (math.hypot(x0, y0), math.degrees(math.atan2(y0, x0)))
-        stop = (math.hypot(x0 + vx * k, y0 + vy * k), math.degrees(math.atan2(y0 + vy * k, x0 + vx * k)))
+        along = self._along(cut)
         d = min(math.hypot(*goal), float(reach(z0, az)))
         zb = None
-        while d >= 0 and (zb := band(z0, here, stop, (d, az))) is None:
+        while d >= 0 and (zb := band(z0, *along, (d, az))) is None:
             d -= 5.0
-        if zb is None:  # not even where it is (a rebuilt table): Catch's own range
-            return self._unbanded(now)
-        self.goal = goal * (d / max(math.hypot(*goal), 1e-9))
-        keep = oracle.z_range, plan.z_range
-        oracle.z_range = plan.z_range = lambda: zb  # the heave plan stays where the slide is possible
-        try:
-            super()._plan(now)
-        finally:
-            oracle.z_range, plan.z_range = keep
+        if zb is None:
+            return self._banded(now, self.zb)
+        self.zb, self.goal = zb, goal * (d / max(math.hypot(*goal), 1e-9))
+        self._banded(now, zb)
         if self.pending is None or self.pending is before:  # nothing new planned
             return
         t_in, path, events = self.pending
@@ -122,28 +113,24 @@ class InterceptCatch(Catch):
         nx, ny, share = slide(xs, ys, cut, self.goal, first["t"] - GUARD if first else cut + FREE, path)
         self.slid, self.share = (t_in, nx, ny), self.share + [share]
 
-    def _unbanded(self, now: float) -> None:
-        """Catch's own replan (no estimate, or no band toward the goal): the slide brakes to rest from now
-        on and the heave stays in the band where it stops (else z may climb where that x, y is out of reach)."""
+    def _along(self, cut: float) -> list[tuple[float, float]]:
+        """(r, az) every ALONG s of the slide in force from cut to its end: where the plate will stand."""
         xs, ys = (self.slid[1], self.slid[2]) if self.slid else (self.xs, self.ys)
         if xs is None or ys is None:
-            return super()._plan(now)
-        cut = now + self.spec.lag
-        x0, y0 = path_until(xs, cut), path_until(ys, cut)
-        T = max(3.0 * math.hypot(x0.state[1], y0.state[1]) / A_LAT, 0.02)
-        bx, by = _stop(x0, cut + T), _stop(y0, cut + T)
-        heave = self.pending[1] if self.pending else self.path
-        assert heave is not None
-        end = (math.hypot(bx.state[0], by.state[0]), math.degrees(math.atan2(by.state[0], bx.state[0])))
-        zb, before, keep = band(heave.at(cut), end), self.pending, (oracle.z_range, plan.z_range)
+            x, y = float(self.base[0]), float(self.base[1])
+            return [(math.hypot(x, y), math.degrees(math.atan2(y, x)))]
+        ts = np.append(np.arange(cut, max(xs.t, ys.t, cut), ALONG), max(xs.t, ys.t, cut))
+        return [(math.hypot(xs.at(u), ys.at(u)), math.degrees(math.atan2(ys.at(u), xs.at(u)))) for u in ts]
+
+    def _banded(self, now: float, zb) -> None:
+        """Catch's own replan with its heave in zb (None: Catch's whole range, before any band)."""
+        keep = oracle.z_range, plan.z_range
         if zb is not None:
-            oracle.z_range = plan.z_range = lambda: zb
+            oracle.z_range = plan.z_range = lambda: zb  # the heave plan stays where the slide is possible
         try:
             super()._plan(now)
         finally:
             oracle.z_range, plan.z_range = keep
-        if self.pending is not before:
-            self.xs, self.ys, self.slid = bx, by, None
 
 
     def frame(self, f, host) -> None:
@@ -196,7 +183,7 @@ class InterceptCatch(Catch):
         t1 = t + max(1.875 * far / self.spec.glide, 0.05)
         self.glide = Path(z, t).to(t1, (float(home[2]), 0, 0))
         self.glide_xy = Path(x, t).to(t1, (float(home[0]), 0, 0)), Path(y, t).to(t1, (float(home[1]), 0, 0))
-        self.xs = self.ys = self.slid = None
+        self.xs = self.ys = self.slid = self.zb = None
 
     def _glided(self, t: float) -> np.ndarray:
         base = super()._glided(t)
@@ -214,4 +201,5 @@ class InterceptCatch(Catch):
         self.slid = None
         self.glide_xy = None
         self.dipped = False
+        self.zb = None
         self.recent, self.aimed = [], None
