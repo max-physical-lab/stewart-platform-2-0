@@ -13,10 +13,13 @@ A stop (the violation that ends a move) is {type, …}:
                                     more than its step)
                   {legs, within, joint} (a joint's swing over the error ball
                                     does not shrink order by order: space/error.py)
+  condition       {sigma, cond, within?} (with the error: the rod lines'
+                                    σ_min under the margin, space/condition.py)
 """
 
 from __future__ import annotations
 
+from . import condition
 from .error import slack
 from .jsjson import fixed, number
 
@@ -33,11 +36,12 @@ def kinematic(P, pose, limits, partners: bool = True, err=None) -> dict:
     j = None
     if "stop" not in s and limits is not None:
         j = limits.first(r.q, partners=partners, slack=s["dq"])
-    if "stop" not in s and not j:
+    c = condition.first(P, r, s["ball"], err) if "stop" not in s and not j and err else None  # the machine's margin
+    if "stop" not in s and not j and not c:
         return {"r": r, "stop": None, "dq": s["dq"], "ball": s.get("ball"), "ratio": s.get("ratio"),
                 "rigid": s.get("rigid")}
     P.restore(saved)
-    return {"r": r, "stop": s.get("stop") or {**j, "type": "joint"}}
+    return {"r": r, "stop": s.get("stop") or c or {**(j or {}), "type": "joint"}}
 
 
 def _part(name: str) -> str:
@@ -62,6 +66,8 @@ def stop_text(s) -> str:
         return f"near a singularity{within} ({s['joint']} swings faster each order)"
     if s["type"] == "singular":
         return f"near a singularity (parts move {fixed(s['moved'], 1)} mm in a step under the tolerance)"
+    if s["type"] == "condition":
+        return f"ill-conditioned{within}: the rod lines' σ_min {fixed(s['sigma'], 3)} < {s['cond']}"
     if s["type"] == "joint":
         what = "clearance" if s.get("partner") else "limit"
         less = f" − {fixed(s['slackDeg'], 1)}° error" if s["slackDeg"] > 0 else ""
