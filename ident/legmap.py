@@ -18,7 +18,7 @@ SCALE = np.array([1.0, 1.0, 1.0, 5.0, 5.0, 5.0])  # 1 deg of tilt counts as 5 mm
 
 def columns(ik: CrankIK, pose) -> np.ndarray:
     """(6 pose rows, 6 legs): the plate's motion for +1 rad of each crank, scaled."""
-    return (SCALE[:, None] * np.linalg.inv(ik.jacobian(np.asarray(pose, float)))).T.T
+    return SCALE[:, None] * np.linalg.inv(ik.jacobian(np.asarray(pose, float)))
 
 
 def match(ik: CrankIK, pose, delta) -> dict:
