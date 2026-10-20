@@ -332,3 +332,21 @@ def test_look_is_orthonormal_and_roll_turns_the_image():
     assert c90.rot[0] == pytest.approx(c.rot[1]) and c90.rot[1] == pytest.approx(-c.rot[0])  # a quarter turn
     up = c.project(np.array([0, 0, 800.0]))[0]
     assert up[1] < 480 and up[0] == pytest.approx(640)  # above the aim: higher in the image (smaller v)
+
+
+def test_the_host_routes_a_frame_to_frame_and_an_external_view_to_ext():
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    from balance.exttrack import View  # noqa: PLC0415
+    from balance.sensor import Frame  # noqa: PLC0415
+    from host.host import Host  # noqa: PLC0415
+
+    got = []
+    mode = SimpleNamespace(frame=lambda f, h: got.append(("frame", f)), ext=lambda v, h: got.append(("ext", v)))
+    me = SimpleNamespace(mode=mode)
+    fr, vw = Frame(0.0, 0.02, None, np.zeros(2)), View(0.0, 0.015, 0, None)
+    Host.frame(me, fr)  # pyright: ignore[reportArgumentType]
+    Host.frame(me, vw)  # pyright: ignore[reportArgumentType]
+    assert got == [("frame", fr), ("ext", vw)]
+    Host.frame(SimpleNamespace(mode=SimpleNamespace(frame=mode.frame)), vw)  # pyright: ignore[reportArgumentType]  # a mode without `ext`: ignored
+    assert len(got) == 2

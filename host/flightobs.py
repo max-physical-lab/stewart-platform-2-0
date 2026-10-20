@@ -136,10 +136,11 @@ class Observations:
         H = np.zeros((2, 6))
         H[:, :3] = _perp(d)
         D = max(float(np.linalg.norm(self.x[:3] - c)), 1.0)
-        S = H @ self.P @ H.T + (D * sig) ** 2 * np.eye(2)
-        K = self.P @ H.T @ np.linalg.inv(S)
+        Rm = (D * sig) ** 2 * np.eye(2)
+        K = self.P @ H.T @ np.linalg.inv(H @ self.P @ H.T + Rm)
         self.x = self.x + K @ (-H[:, :3] @ (self.x[:3] - c))
-        P = (np.eye(6) - K @ H) @ self.P
+        A = np.eye(6) - K @ H
+        P = A @ self.P @ A.T + K @ Rm @ K.T  # (Joseph: stays positive however exact the rays)
         self.P = 0.5 * (P + P.T)
         if self.landed:
             self._hop(c, d, D * sig)

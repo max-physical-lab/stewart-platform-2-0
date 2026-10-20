@@ -36,8 +36,10 @@ from .extvis import CAM_R, MACHINE, PLATE_TOP, Machine, blocked_by_machine, bloc
 
 SENSOR_MM = (4.8, 3.6)  # ASSUMED 1/3″ (3.75 µm × 1280 × 960); diagonal 6.0 mm
 LENSES = {"2.4mm/102°": 2.43, "2.8mm": 2.8, "3.6mm": 3.6, "6mm": 6.0, "8mm": 8.0}  # M12 focal lengths, mm
-MODES = {"1280x960@120": (1280, 960, 120.0, 1.0), "640x480@240": (640, 480, 240.0, 1.4),
-         "320x240@480": (320, 240, 480.0, 1.8)}  # (w, h, fps, angular-noise factor): first LISTED, rest ASSUMED
+MODES = {"1280x960@120": (1280, 960, 120.0, 1.0, 0.015), "640x480@240": (640, 480, 240.0, 1.4, 0.008),
+         "320x240@480": (320, 240, 480.0, 1.8, 0.005)}  # (w, h, fps, angular-noise factor, latency s): first LISTED, rest ASSUMED
+MJPEG_BPP = 0.15  # bytes/px of a UVC MJPEG frame (0.1-0.25 over scenes and qualities: ASSUMED)
+USB2_ISO = 24.576e6  # bytes/s: the most isochronous traffic a USB 2.0 high-speed bus carries (3 x 1024 B per 125 us microframe)
 DIAG_MM = math.hypot(*SENSOR_MM)
 RIM = 150.0  # mm: the cameras' distance from the axis on the rim (the disc is 140; the mounts clamp it at 163)
 
@@ -74,8 +76,13 @@ class ExtSpec:
         return (max(1.5 * self.noise_px, 0.25) if self.assume_px is None else self.assume_px) / self.f
 
     def mode(self, name: str) -> "ExtSpec":
-        w, h, fps, k = MODES[name]
-        return replace(self, w=w, h=h, fps=fps, noise_px=self.noise_px * k * w / 1280)
+        w, h, fps, k, lat = MODES[name]
+        return replace(self, w=w, h=h, fps=fps, latency=lat, noise_px=self.noise_px * k * w / 1280)
+
+    @property
+    def usb_bytes(self) -> float:
+        """bytes/s one camera in this mode puts on its USB bus (MJPEG at MJPEG_BPP)."""
+        return MJPEG_BPP * self.w * self.h * self.fps
 
     def lens(self, name: str) -> "ExtSpec":
         return replace(self, fov_diag=fov_diag(LENSES[name]))
@@ -192,17 +199,24 @@ class ExtRig:
 
 
 def rim(spec: ExtSpec = EXT3, n: int = 3, az0: float = 30.0, radius: float = RIM, height: float = 10.0,
-        aim_height: float = 300.0, aim_radius: float = 0.0, roll: float = 0.0) -> ExtRig:
+        aim_height: float = 300.0, aim_radius: float = 0.0, roll: float = 0.0, elev=None) -> ExtRig:
     """n cameras on the plate's rim at equal azimuth spacing from az0 (deg from the plate's +x; 30° is the middle of the
     sector between the leg-mount pairs, 150° and 270° the others), `radius` mm from the axis, `height` mm above the top
     face, aimed at the point `aim_height` mm above the top face, `aim_radius` mm from the axis toward them (0: the
-    area above the plate center; = radius: straight up; beyond: leaning outward). Plate frame."""
+    area above the plate center; = radius: straight up; beyond: leaning outward). `elev` (deg, a number or one per camera)
+    instead of the aim point: the optical axis rises that far above the horizon toward the center (90: straight up;
+    beyond 90: leaning outward). Plate frame."""
     cams = []
     for k in range(n):
         a = math.radians(az0 + 360.0 * k / n)
         u = np.array([math.cos(a), math.sin(a), 0.0])
-        cams.append(ExtCam.look(radius * u + [0, 0, PLATE_TOP + height], aim_radius * u + [0, 0, PLATE_TOP + aim_height],
-                                roll, spec, up=-u if aim_radius >= radius else (0.0, 0.0, 1.0)))
+        pos = radius * u + [0, 0, PLATE_TOP + height]
+        if elev is None:
+            aim, up = aim_radius * u + [0, 0, PLATE_TOP + aim_height], -u if aim_radius >= radius else (0.0, 0.0, 1.0)
+        else:
+            e = math.radians(np.broadcast_to(np.asarray(elev, float), n)[k])
+            aim, up = pos + 1000.0 * (math.cos(e) * -u + math.sin(e) * np.array([0.0, 0, 1])), (0.0, 0.0, 1.0) if e < math.radians(85) else -u
+        cams.append(ExtCam.look(pos, aim, roll, spec, up=up))
     return ExtRig(tuple(cams))
 
 
