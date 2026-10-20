@@ -11,6 +11,8 @@ edit there fails this until one of:
 balance/envelope.py (home.balance, written after) imports the whole plant: not
 pinned here."""
 
+SELECTED_BY = ("space/*.py", "source/*.py", "twin/tessellation.py")  # space/pipeline.py's import closure: an edit there reaches this pin only through it, never at distance 1 (source/affected.py)
+
 from source.closure import fingerprint, imports
 from space.space import SEARCH
 
