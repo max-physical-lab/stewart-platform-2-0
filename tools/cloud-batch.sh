@@ -18,7 +18,7 @@
 # checkout's current files (`edit <id> --pin` snapshots them now under a new id; SP2_BATCH_UNPINNED=run starts such rows anyway, with a warning). A set that S3 no longer has
 # (cloud-run exit 66, @@SP2 unavailable=gone) is an infrastructure failure: the job is HELD, no failure is recorded, no retry is spent, scheduling goes on.
 # run: the box's size follows the queue (tools/cloud-size.sh pick: the smallest that finishes it in ~60 min, within the live vCPU quota,
-# the widest job and the day's budget; SP2_BATCH_SIZE replaces the picker). Admission is WORK-CONSERVING: CPU is a rate the kernel time-slices (40 runnable
+# the widest job and the budget; SP2_BATCH_SIZE replaces the picker). Admission is WORK-CONSERVING: CPU is a rate the kernel time-slices (40 runnable
 # processes on 32 cores lose no throughput, each just runs slower), memory is a capacity (exceeding it kills processes). So a job is admitted on its CHARGED
 # MEMORY: the sum of n x GB-per-process stays within the lane's share of the RAM (90 %; SP2_BATCH_MEM_FRAC = 0.8 of that while a test gate is live), a job's GB being
 # re-estimated on every change of the learned table (tools/cloud_mem.py: the peaks earlier runs measured; SP2_BATCH_MEM replaces it; `add --mem` is only the fallback
@@ -43,7 +43,7 @@
 # queued during which the load was under the vCPUs (idle_with_work_load_pct: the number to judge by). SP2_BATCH_OPP=0 turns the tier off.
 # The queue is re-read on every tick: jobs `add`ed while the run goes are scheduled like the first ones. --follow M: once drained,
 # wait up to M minutes for new jobs before the summary/--down (default 0 = end when drained; on an empty queue, wait that long for
-# the first job before booting). A box that cannot be had for SP2_BATCH_GIVEUP_MIN (20) minutes because today's budget is spent or the spot
+# the first job before booting). A box that cannot be had for SP2_BATCH_GIVEUP_MIN (20) minutes because the budget is spent or the spot
 # quota is full ends the run (exit 75; the jobs stay queued). Busy/slots are in <batch dir>/status; `list --running` shows them with
 # the running jobs; busy < 60 % of S for 3 min prints a "box underused" line to the log (slots are nominal now: read load= and the KPI).
 # A job with no new log output for 20 min (SP2_BATCH_STALL_S) AND no CPU on the box over that window (SP2_BATCH_STALL_CPU_S: under 1 CPU-second a minute, read from its systemd

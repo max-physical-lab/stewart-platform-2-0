@@ -33,7 +33,7 @@ cd "$(git rev-parse --show-toplevel)" || exit
 remote=0
 auto=1
 for a in "$@"; do shift; case $a in --remote) remote=1 ;; --local) auto=0; SP2_LOCAL=1; export SP2_LOCAL ;; *) set -- "$@" "$a" ;; esac; done
-# The cloud is available (key, day budget; tools/lane-remote.sh --available: 0 yes, 2 no key, 3 the day's budget is spent): the non-timing files go there
+# The cloud is available (key, budget; tools/lane-remote.sh --available: 0 yes, 2 no key, 3 the budget is spent): the non-timing files go there
 # (a box is booted when none is up); --local or SP2_LOCAL=1 keeps them here. A spent budget is NOT a reason to run them on this laptop (below).
 av=0
 if [ $remote -eq 0 ] && [ $auto -eq 1 ] && [ -z "${SP2_LOCAL:-}" ]; then bash tools/lane-remote.sh --available; av=$?; [ $av -ne 0 ] && [ $av -ne 3 ] || remote=1; fi
@@ -50,8 +50,8 @@ if [ $remote -eq 1 ]; then
   if [ -n "$rfiles" ]; then
     rn=$(printf '%s\n' $rfiles | grep -c .); rw=$rn; [ "$rw" -le 16 ] || rw=16
     rlog=$(mktemp)
-    if [ $av -eq 3 ]; then  # today's budget is spent: the timing files and node tests still run here, the rest is refused, not moved onto this laptop
-      echo "test:changed: today's cloud budget is spent (CLOUD_DAY_BUDGET); the $rn non-timing pytest files are NOT run on this laptop. Run them here on purpose: SP2_LOCAL=1 npm run test:changed" >&2
+    if [ $av -eq 3 ]; then  # the budget is spent: the timing files and node tests still run here, the rest is refused, not moved onto this laptop
+      echo "test:changed: the cloud budget is spent (raise it: sh tools/cloud-budget.sh set <$>) (CLOUD_CAP); the $rn non-timing pytest files are NOT run on this laptop. Run them here on purpose: SP2_LOCAL=1 npm run test:changed" >&2
       rpy=1
     else
       # -v: each test's worker and order in the kept log (an order-dependent failure under worksteal is then a list to
