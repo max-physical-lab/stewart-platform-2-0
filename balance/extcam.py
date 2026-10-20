@@ -236,14 +236,29 @@ def ring(anchor, spec: ExtSpec = EXT3, n: int = 3, radius: float = 700.0, height
 
 
 PRESETS = {"ext3": EXT3, "ext3_fast": EXT3_FAST, "ext3_ideal": EXT3_IDEAL}
+# The layouts the study chose (design/extcam_layout.py, docs/hardware/extcam.md): mode, az0 (deg, camera 0 from the plate's +x), elev (deg
+# above the horizon toward the center), roll (90: portrait), the 2.4 mm/102 deg lens, 150 mm out, 10 mm above the top face.
+RIM_PRESETS = {
+    # best score: 320x240@480 (ASSUMED mode: binned), 1 USB bus; 22.5 deg from each leg mount
+    "ext3_best": {"mode": "320x240@480", "az0": 7.5, "elev": 45.0, "roll": 90.0},
+    # cheap/robust: only the module's LISTED mode (1280x960@120, 3 USB buses), 30 deg from each leg mount
+    "ext3_listed": {"mode": "1280x960@120", "az0": 15.0, "elev": 45.0, "roll": 90.0},
+}
+
+
+def spec_of(name: str) -> ExtSpec:
+    return EXT3.mode(RIM_PRESETS[name]["mode"]).lens(RIM_PRESETS[name].get("lens", "2.4mm/102°")) if name in RIM_PRESETS else PRESETS[name]
 
 
 def preset(name: str, anchor=None) -> ExtRig:
-    """The default layout with a preset's camera spec: three cameras on the plate's rim 120° apart at 30°, 150°, 270°
-    (the sectors between the leg mounts), 150 mm out, 10 mm above the top face, aimed 300 mm above the center
-    (`anchor` given: the fixed ring instead, 3 cameras 700 mm out and 500 mm up, 120° apart, aimed 500 mm above the
-    plate top's center)."""
-    return rim(PRESETS[name]) if anchor is None else ring(anchor, PRESETS[name])
+    """A preset's camera spec on its layout: the default is three cameras on the plate's rim 120 deg apart at 30, 150, 270 deg
+    (the sectors between the leg mounts), 150 mm out, 10 mm above the top face, aimed 300 mm above the center; `RIM_PRESETS`
+    name their own layouts (mode, azimuth, elevation, roll). `anchor` given: the fixed ring instead, 3 cameras 700 mm out and
+    500 mm up, 120 deg apart, aimed 500 mm above the plate top's center."""
+    if anchor is not None:
+        return ring(anchor, spec_of(name))
+    kw = {k: v for k, v in RIM_PRESETS.get(name, {}).items() if k not in ("mode", "lens")}
+    return rim(spec_of(name), **kw)
 
 
 def triangulate(cams, uv, sigma_px) -> tuple[np.ndarray, np.ndarray]:

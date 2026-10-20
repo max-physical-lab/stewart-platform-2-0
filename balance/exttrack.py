@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .extcam import ExtRig, ExtSpec, preset, ring
+from .extcam import ExtRig, ExtSpec, preset, ring, spec_of
 
 MM = 1e-3
 
@@ -192,7 +192,7 @@ class ExtOpt:
             belief = self.rig
         elif self.rig.endswith(":fixed"):
             belief = ring(np.asarray(camera.center, float) + [0, 0, float(plant.home[2]) + camera.plate_top],
-                          preset(self.rig[:-6]).cams[0].spec)
+                          spec_of(self.rig[:-6]))
         else:
             belief = preset(self.rig)
         truth = belief if not any(self.miscal) else belief.perturbed(np.random.default_rng([seed, 7]), *self.miscal)

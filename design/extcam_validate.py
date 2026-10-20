@@ -23,7 +23,7 @@ import numpy as np
 
 from balance.ball import BALLS
 from balance.camera import Camera
-from balance.extcam import EXT3, ExtCam, ExtSpec, ExtRig, preset, ring, triangulate
+from balance.extcam import EXT3, RIM_PRESETS, ExtCam, ExtRig, ExtSpec, preset, ring, triangulate
 from balance.plant import ASSETS
 from catching.observe import Onboard, Stereo
 
@@ -32,7 +32,7 @@ from .extcam_throws import Z_CATCH, Z_RETURN, drops, plate, returns
 
 OUT = FPath(__file__).resolve().parent / "out" / "extcam"
 DROP_HS = (0.5, 1.0, 2.0, 4.0)
-SENSORS = ["under", "ext3", "ext3_fast", "ext3_ideal", "ring3"]  # ring3: the fixed ring, 700 mm out, 500 up, ext3's camera
+SENSORS = ["under", "ext3", "ext3_fast", "ext3_ideal", *RIM_PRESETS, "ring3"]  # ring3: the fixed ring, 700 mm out, 500 up, ext3's camera
 
 
 def rig_of(name: str, pl) -> ExtRig | None:
@@ -56,7 +56,7 @@ def sigma_table() -> list[dict]:
     """rms σ (x, y, z) of the triangulation by height over the plate's center, per layout/preset (≥ 2 cameras), at the plate pose."""
     out = []
     R, x, top = plate(Z_CATCH)
-    for name in ("ext3", "ext3_fast", "ext3_ideal", "ring3"):
+    for name in ("ext3", "ext3_fast", "ext3_ideal", *RIM_PRESETS, "ring3"):
         rig = rig_of(name, plate(Z_CATCH))
         assert rig is not None
         cams = rig.at(R, x)

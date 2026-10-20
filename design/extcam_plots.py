@@ -10,12 +10,14 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-COLOR = {"under": "#555555", "ext3": "#0072B2", "ext3_fast": "#E69F00", "ext3_ideal": "#009E73", "ring3": "#CC79A7"}
+COLOR = {"under": "#555555", "ext3": "#0072B2", "ext3_fast": "#E69F00", "ext3_ideal": "#009E73", "ring3": "#CC79A7", "ext3_best": "#D55E00", "ext3_listed": "#56B4E9"}
 
 
 def validation_figure(rows: list[dict], sig: list[dict], path, sensors: list[str]) -> None:
     fig, ax = plt.subplots(1, 3, figsize=(16, 4.6))
-    for name in ("ext3", "ext3_fast", "ext3_ideal", "ring3"):
+    for name in COLOR:
+        if name == "under":
+            continue
         pts = [r for r in sig if r["layout"] == name and "sz" in r]
         for key, ls in (("sz", "-"), ("sx", "--")):
             ax[0].plot([r["z"] for r in pts], [r[key] for r in pts], ls, color=COLOR[name], label=f"{name} σ{key[1]}" if key == "sz" else None)

@@ -34,7 +34,7 @@ from pathlib import Path as FPath
 import numpy as np
 
 from balance.ball import BALLS
-from balance.extcam import EXT3, LENSES, MODES, USB2_ISO, ExtRig, rim, ring
+from balance.extcam import EXT3, LENSES, MODES, RIM_PRESETS, USB2_ISO, ExtRig, rim, ring
 from balance.extvis import POSTS, PLATE_TOP
 
 from .extcam_sim import run
@@ -57,6 +57,12 @@ class Layout:
     height: float = 10.0
     radius: float = 150.0
 
+    @staticmethod
+    def of(name: str) -> "Layout":
+        """The layout of a balance/extcam.py RIM_PRESETS entry."""
+        kw = RIM_PRESETS[name]
+        return Layout(az0=kw["az0"], elev=(kw["elev"],) * 3, mode=kw["mode"], roll=kw["roll"])
+
     def spec(self):
         return EXT3.mode(self.mode).lens(self.lens)
 
@@ -65,7 +71,7 @@ class Layout:
 
     def label(self) -> str:
         e = self.elev[0] if len(set(self.elev)) == 1 else "/".join(f"{x:g}" for x in self.elev)
-        return f"az{self.az0:g} el{e} {self.lens} {self.mode} r{self.roll:g} h{self.height:g}"
+        return f"az{self.az0:g} el{e} {self.lens} {self.mode} r{self.roll:g} h{self.height:g} R{self.radius:g}"
 
 
 @functools.cache
@@ -102,7 +108,7 @@ def flags(rig: ExtRig, lay: Layout) -> dict:
     ang = [min(abs((math.degrees(math.atan2(c.pos[1], c.pos[0])) - math.degrees(math.atan2(y, x)) + 180) % 360 - 180) for x, y in POSTS) for c in rig.cams]
     glare = sum(bool(c.in_view(o.pos, 20.0)) for c in rig.cams for o in rig.cams if o is not c)
     per_bus = int(USB2_ISO // spec.usb_bytes)
-    return {"post_deg": min(ang), "glare": glare, "usb_mb_s": spec.usb_bytes / 1e6, "per_bus": per_bus,
+    return {"post_deg": float(min(ang)), "glare": glare, "usb_mb_s": spec.usb_bytes / 1e6, "per_bus": per_bus,
             "usb_buses": math.ceil(3 / per_bus) if per_bus else None}
 
 
@@ -185,41 +191,46 @@ def main() -> None:
     ap.add_argument("--stages", default="123")
     ap.add_argument("--sens", type=int, default=12)
     ap.add_argument("--top", type=int, default=4)
+    ap.add_argument("--reuse", action="store_true", help="skip the search: take the rows of the last layouts.json, redo selection, sensitivity, report")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    rows: list[dict] = []
+    rows: list[dict] = json.loads((OUT / "layouts.json").read_text())["rows"] if a.reuse else []
     seen: set = set()
     with ProcessPoolExecutor(int(os.environ.get("SP2_WORKERS", 4))) as ex:
         def go(lays):
-            lays = [x for x in lays if x not in seen]
+            lays = list(dict.fromkeys(x for x in lays if x not in seen))
             seen.update(lays)
             rows.extend(ex.map(job, lays, chunksize=2))
             print(f"{len(rows)} layouts; best {max(r['J'] for r in rows):.3f}", flush=True)
             (OUT / "layouts_partial.json").write_text(json.dumps(rows, default=float))
-        for st in a.stages:
+        for st in "" if a.reuse else a.stages:
             top = sorted(rows, key=lambda r: -r["J"])[:a.top]
             go(stage1() if st == "1" else stage2(top) if st == "2" else stage3(top))
         base = Layout(az0=30.0)  # the preset (aim 300 mm above the center) for the baseline
         ref = {"label": "preset ext3 (aim 300 mm over the center)", **evaluate(base, rig=rim(EXT3)), **flags(rim(EXT3), base)}
         fixed = evaluate(base, rig=ring(plate(Z_CATCH)[1] + [0, 0, PLATE_TOP], EXT3))
-        best = sorted(rows, key=lambda r: -r["J"])
-        feasible = [r for r in best if r["post_deg"] >= 15 and r["usb_buses"] is not None]
-        top3 = feasible[:3]
-        sens = list(ex.map(sensitivity, [as_layout(t["layout"]) for t in top3], [a.sens] * len(top3)))
+        best = list({r["label"]: r for r in sorted(rows, key=lambda r: -r["J"])[::-1]}.values())[::-1]  # one row per layout, best first
+        feasible = [r for r in best if r["post_deg"] >= 15 - 1e-6 and r["usb_buses"] is not None]
+        picks = {nm: job(Layout.of(nm)) for nm in RIM_PRESETS}  # the presets, evaluated as the study scores layouts
+        chosen = [("search #1", feasible[0]), ("search best, equal elevations", next(r for r in feasible if len(set(r["layout"]["elev"])) == 1)),
+                  ("search best, listed mode", next(r for r in feasible if r["layout"]["mode"] == "1280x960@120"))]
+        chosen += [(f"preset {nm}", r) for nm, r in picks.items()]
+        sens = list(ex.map(sensitivity, [as_layout(r["layout"]) for _, r in chosen], [a.sens] * len(chosen)))
     front = pareto(feasible)
-    (OUT / "layouts.json").write_text(json.dumps({"rows": rows, "ref": ref, "fixed_ring": fixed, "top3": top3, "sens": sens,
+    (OUT / "layouts.json").write_text(json.dumps({"rows": rows, "ref": ref, "fixed_ring": fixed, "chosen": chosen, "sens": sens,
                                                   "pareto": [r["label"] for r in front]}, indent=1, default=float))
-    md = ["| rank | layout | J | lead L | F100 | near | tilt | touch σ mm | USB buses | post° | glare |", "|---|---|---|---|---|---|---|---|---|---|---|"]
-    for i, r in enumerate([{"label": ref["label"], **ref}] + top3):
-        md.append(f"| {'preset' if i == 0 else i} | {r['label']} | {r['J']:.3f} | {r['L']:.2f} | {r['F100']:.2f} | {r['near']:.2f} | {r['tilt']:.2f} | {r['touch_mm']:.1f} | {r['usb_buses']} | {r['post_deg']:.0f} | {r['glare']} |")
-    md += ["", f"fixed ring (700 mm out, 500 up): J {fixed['J']:.3f} L {fixed['L']:.2f} near {fixed['near']:.2f}", "", "sensitivity (±10 mm, ±5°):"]
-    md += [f"- {t['label']}: {s}" for t, s in zip(top3, sens)]
+    md = ["| what | layout | J | lead L | F100 | near | tilt | touch σ mm | USB buses | post° | glare |", "|---|---|---|---|---|---|---|---|---|---|---|"]
+    for what, r in [("preset ext3", ref)] + chosen:
+        md.append(f"| {what} | {r['label']} | {r['J']:.3f} | {r['L']:.2f} | {r['F100']:.2f} | {r['near']:.2f} | {r['tilt']:.2f} | {r['touch_mm']:.1f} | {r['usb_buses']} | {r['post_deg']:.0f} | {r['glare']} |")
+    md += ["", f"fixed ring (700 mm out, 500 up): J {fixed['J']:.3f} L {fixed['L']:.2f} near {fixed['near']:.2f}", "",
+           "| layout | J nominal | J, mounts off ±10 mm ±5° and known | J, off and unknown | touch point error, unknown (mm) |", "|---|---|---|---|---|"]
+    md += [f"| {what} | {t['J']:.3f} | {t['J_calibrated']:.3f} | {t['J_uncalibrated']:.3f} | {t['touch_err_uncalibrated_mm']:.0f} (nominal {t['touch_err_nominal_mm']:.0f}) |" for (what, _), t in zip(chosen, sens)]
     md += ["", "Pareto (feasible): " + "; ".join(r["label"] for r in front)]
     (OUT / "layouts.md").write_text("\n".join(md))
     print("\n".join(md))
     from .extcam_plots import layout_figure  # noqa: PLC0415
 
-    layout_figure(feasible, front, top3, OUT / "layouts.png")
+    layout_figure(feasible, front, [r for _, r in chosen], OUT / "layouts.png")
 
 
 if __name__ == "__main__":
