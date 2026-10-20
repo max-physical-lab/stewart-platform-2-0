@@ -3140,24 +3140,6 @@
                 }
             }
         ],
-        "./host/disturb.py": [
-            {
-                "code": "reportCallIssue",
-                "range": {
-                    "startColumn": 23,
-                    "endColumn": 50,
-                    "lineCount": 1
-                }
-            },
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 48,
-                    "endColumn": 49,
-                    "lineCount": 1
-                }
-            }
-        ],
         "./host/dynamics.py": [
             {
                 "code": "reportAttributeAccessIssue",
