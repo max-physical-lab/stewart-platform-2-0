@@ -21,12 +21,15 @@ BATCH = ROOT / "tools" / "cloud-batch.sh"
 T0 = 1_000_000
 
 STUB_RUN = r"""#!/bin/bash
-shift; n=$1; shift                      # -w n [--assets AH] [--mem GB] [--lane-prio N] ref cmd paths…
+shift; n=$1; shift                      # -w n [--assets AH] [--mem GB] [--lane-prio N] [--opp] ref cmd paths…
+opp=
 while [ "${1#--}" != "$1" ]; do
+  case $1 in --opp) opp=1; shift; continue ;; esac
   case $1 in --assets) echo "A $2" >> "$STUB_EVENTS" ;; --mem) echo "M $2" >> "$STUB_EVENTS" ;; --lane-prio) echo "L $2" >> "$STUB_EVENTS" ;; esac
   shift 2
 done
 cmd=$2; name=${cmd#*:}
+[ -z "$opp" ] || echo "O $cmd" >> "$STUB_EVENTS"
 case $cmd in
   down:*) touch "$STUB_STATE/down" ;;
   downstay:*) touch "$STUB_STATE/down" "$STUB_STATE/stay" ;;
@@ -75,7 +78,9 @@ STUB_CPU = r"""#!/bin/bash
 t=$(cat "$SP2_BATCH_CLOCK"); cores=$(cat "$STUB_STATE/cpu.cores" 2>/dev/null || echo 0); nv=$(cat "$SP2_CLOUD_STATE/vcpu")
 read -r lt b c < "$STUB_STATE/cpu.acc" 2>/dev/null || { lt=$t b=0 c=0; }
 read -r b c <<< "$(awk -v d=$(( (t - lt) * 100 )) -v b="$b" -v c="$c" -v cores="$cores" -v nv="$nv" 'BEGIN { printf "%d %d", b + d * cores, c + d * nv }')"
-echo "$t $b $c" > "$STUB_STATE/cpu.acc"; echo "$b $c"
+echo "$t $b $c" > "$STUB_STATE/cpu.acc"
+# memory (kB): $STUB_STATE/mem.avail = the GB available; the box's total is the state's `mem` (GB). Not set: the reading has no memory fields.
+if [ -e "$STUB_STATE/mem.avail" ]; then echo "$b $c $(( $(cat "$SP2_CLOUD_STATE/mem") * 1048576 )) $(awk -v g="$(cat "$STUB_STATE/mem.avail")" 'BEGIN { printf "%d", g * 1048576 }')"; else echo "$b $c"; fi
 """
 
 
@@ -107,6 +112,10 @@ class Batch:
         """The box's CPU stand-in on (call before Run), burning this many cores from now on; the scheduler sees it only through its readings."""
         self.env["SP2_BATCH_CPU"] = f"bash {self.tmp / 'cpu.sh'}"
         (self.state / "cpu.cores").write_text(f"{cores}\n")
+
+    def mem_avail(self, gb):
+        """The box's MemAvailable from the next reading on (needs the CPU stand-in on: cpu())."""
+        (self.state / "mem.avail").write_text(f"{gb}\n")
 
     def sh(self, *args, **kw):
         env = {**self.env, **kw.pop("env", {})}
