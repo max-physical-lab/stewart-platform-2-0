@@ -47,7 +47,7 @@ class ExtFeed:
             return
         o, d = v.origin, v.direction
         if v.mounted:  # on the plate: where the host believes the plate was when the view was exposed
-            R, x = host.belief(v.pose_t, self.ext_belief)
+            R, x = host.belief(v.pose_t) if self.ext_belief is None else host.belief(v.pose_t, self.ext_belief)
             o, d = x + R @ o, R @ d
         self.flight.ray(v.t, o, d, v.sigma)
         now = max(v.ready, host.t)
