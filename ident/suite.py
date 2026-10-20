@@ -18,7 +18,7 @@ from .marker import pose_from_pixels
 TOL = {"crank_rms_deg": (0.25, 0.02), "crank_max_deg": (0.30, 0.05), "speed_peak": (0.15, 0.2), "plate_rms_mm": (0.30, 0.15),
        "plate_rms_deg": (0.30, 0.03), "settle": (0.30, 0.15), "final_rms": (0.30, 0.3), "peak_tilt": (0.20, 0.3),
        "max_r": (0.25, 3.0), "hop": (0.30, 0.3),
-       "misfit": (0.0, 0.1)}  # the hold-out tap's waveform against the refit sim's (ident/tapfit.py `mismatch`)
+       "misfit": (0.0, 0.03)}  # the hold-out tap's waveform against the refit sim's (ident/tapfit.py `mismatch`)
 
 
 LEAD = 1.5  # s: the min-jerk move from pose 0 to home before a script
