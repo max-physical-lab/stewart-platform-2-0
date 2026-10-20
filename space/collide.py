@@ -85,13 +85,13 @@ class Collider:
         rest = scene.rest or {}
         classify, place = classifier(rig), Placement(rig)
         self.placement = place
+        if getattr(scene, "render", False) and SLACK:  # (design variants: collision meshes)
+            raise ValueError("the page's meshes (render) are decided only at SLACK 0 (tests/jsfixture.py js_meshes)")
         self.parts = []
         for e in scene.catalog["parts"]:
             if e.get("collide") is False:  # enclosed by another part that is tested (gearbox internals)
                 continue
             mesh = scene.meshes.get(e["id"])
-            if getattr(scene, "render", False) and SLACK:  # (design variants: collision meshes)
-                raise ValueError("the page's meshes (render) are decided only at SLACK 0 (tests/jsfixture.py js_meshes)")
             if mesh is None:
                 raise ValueError(f"no mesh for part {e['id']} ({e['name']})")
             bvh, area = cache(mesh) if cache is not None else (None, _has_area(mesh))
