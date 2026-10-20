@@ -42,6 +42,11 @@ TIMESTEP = 5e-4
 KP, KV = 30.0, 0.5  # N·m/rad, N·m·s/rad at the crank: placeholder servo
 DAMPING = {"A": 0.02, "passive": 1e-4}  # N·m·s/rad, placeholder
 WELD_SOLREF = "0.001 1"  # the mount bolted to the plate: rigid, 2 timesteps (0.002: 0.014 mm open at rest)
+# its impedance: MuJoCo's default (0.9, 0.95) left the bolt a spring in series with the drives, 31 % of the plate's
+# give under a static load at pose 0 (1.44× the drives' alone, 1.31–1.37× at home; near a singular pose 9× the sag:
+# docs/impulse-singularity.md §3); at (0.99, 0.999) 3.9 %, the plant step +1.6 % (paired, within noise); (0.999,
+# 0.9999) 0.4 % for +7.6 %. tests/test_weld_fidelity.py holds the plate's give to the drives'
+WELD_SOLIMP = "0.99 0.999 0.001"
 HOME_GAP_MM = 1e-6  # loop closure required at qpos0
 RENDER = (1280, 960)  # offscreen buffer = camera resolution
 I3 = (np.eye(3), np.zeros(3))
@@ -186,7 +191,8 @@ def to_xml(parts, catalog: dict, rig: dict) -> tuple[str, dict]:
             proxies.geoms(parent, f"{b}{i}", px)
             prev = body["frame"]
         _el(parent, "site", name=f"tip{i}", pos=_f(g["upper"]))  # the mount frame's axes, at the gimbal center
-        _el(eq, "weld", name=f"bolt{i}", site1=f"tip{i}", site2=f"up{i}", solref=WELD_SOLREF)
+        _el(eq, "weld", name=f"bolt{i}", site1=f"tip{i}", site2=f"up{i}", solref=WELD_SOLREF,
+            solimp=WELD_SOLIMP)
         _el(act, "position", name=f"crank{i}", joint=f"A{i}", kp=KP, kv=KV)
     plate = bodies["plate"]
     pel = _el(world, "body", name="plate", pos=_f(plate["frame"][1]))
