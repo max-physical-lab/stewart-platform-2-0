@@ -13,6 +13,7 @@ all: α_cmd each (0: no torque), as [Drive.step(...) for each].
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import numpy as np
 
@@ -49,6 +50,7 @@ class DriveBank:
         self.P = K.pack(p)
         self.slew_scale = p["acc"]
         self.cbs: dict = {}  # id -> fn(θ): the frames the kernel hands back
+        self.wires: Any = None  # the CAN buses' wires (balance/canbank.py sets it): REPLY_DUE reads them
         self.k = 0
         self.alpha, self.out = np.zeros(n), np.zeros(2, np.int64)
         self.views = [DriveView(self, i, clocks[i]) for i in range(n)]
