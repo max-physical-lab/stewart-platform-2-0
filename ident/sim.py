@@ -19,6 +19,7 @@ from balance.loop import Trial
 from balance.plant import Plant
 from balance.scenarios import WARMUP, lag
 from balance.sensor import CameraSpec
+from balance.whatif import set_j0
 from host.host import Follow
 
 SETTLE = 1.0  # s a hold is given to reach its pose before it is read
@@ -30,6 +31,15 @@ class World:
     zero: np.ndarray = field(default_factory=lambda: np.zeros(6))  # rad per crank: the hidden encoder zero error
     seed: int = 0
     camera: CameraSpec = field(default_factory=CameraSpec)
+    servo: dict | None = None  # the drives' hidden fit: kp, kv, td ... (balance/plant.py `servo`)
+    j0: float | None = None  # the rotor inertia, kg·m² (balance/whatif.py set_j0); None: the bench's
+
+
+def plant_of(w: World) -> Plant:
+    p = Plant(w.ball, servo=w.servo)
+    if w.j0 is not None:
+        set_j0(p, w.j0)
+    return p
 
 
 def _trial(p: Plant, w: World, policy, base, cal, tau: float = 0.0) -> Trial:
@@ -45,7 +55,7 @@ def balance_at(w: World, base, seconds: float, cal=None, xy=(0.0, 0.0)) -> dict:
     """Balance the ball about `base` (mm, deg; the plate moved there first) for `seconds` from the ball's release
     at xy: the log of balance/loop.py Trial.run (t from the release; truth `pose`, the host's `cmd`, `pos`, `est_pos`)."""
     ctl = ControlSpec()
-    p = Plant(w.ball)
+    p = plant_of(w)
     ctl = replace(ctl, tilt_max=min(ctl.tilt_max, p.tilt_cap))
     t = _trial(p, w, Balancer(p.ball.k, pivot(p), ctl), base, cal, lag(w.ball))
     t.run(t.t_base - p.t + WARMUP)
@@ -60,31 +70,38 @@ def hold_at(w: World, sp, cal=None, move: float = 1.0, read: float = 0.3) -> np.
     """The pose (mm, deg) the plate stands at when the host holds setpoint sp, after a min-jerk move of `move` s."""
     sp = np.asarray(sp, float)
     s = lambda u: 0.0 if u <= 0 else 1.0 if u >= 1 else u * u * (3 - 2 * u)  # noqa: E731
-    t = _trial(Plant(w.ball), w, lambda t_, e: np.zeros(6), np.zeros(6), cal)  # (the ball stays parked)
+    t = _trial(plant_of(w), w, lambda t_, e: np.zeros(6), np.zeros(6), cal)  # (the ball stays parked)
     t.host.mode = Follow(lambda u: sp * s(u / move))
     log = t.run(move + SETTLE + read)
     return log["pose"][log["t"] >= log["t"][-1] - read].mean(0)
 
 
-def shake(w: World, seconds: float = 5.0, marks=None):
-    """The plate moved by ident/latency.py's multisine with the marker camera watching (ident/marker.py): the Run
-    (ident/log.py) the host leaves, the markers' plate-frame positions (k × 3 mm) and the camera model."""
+def stream(w: World, pose_of_t, seconds: float, marks=None):
+    """The host streaming `pose_of_t` (s from the start -> mm, deg; host/host.py Follow) for `seconds`: the Run
+    (ident/log.py) it leaves; with `marks` (plate-frame mm, ident/marker.py) a marker camera watches too and the
+    return is (run, markers k × 3 mm, camera model)."""
     from host.host import Host
     from host.machine import SimMachine
     from host.rate import RATE
     from host.runner import Runner
 
-    from . import latency
     from .log import Recorder
-    from .marker import MARKS, MarkerSensor
+    from .marker import MarkerSensor
 
-    p = Plant(w.ball)
+    p = plant_of(w)
     machine = SimMachine(p)
     machine.set_zero(w.zero)
     host = Host(p.rig, RATE)
-    host.mode = Follow(latency.excite)
+    host.mode = Follow(pose_of_t)
     rec = Recorder().attach(host)
-    sensor = MarkerSensor(p, MARKS if marks is None else marks, w.camera, w.seed)
-    runner = Runner(host, machine, sensor)
-    runner.advance(p.t + seconds)
-    return rec.run(latency=w.camera.latency), sensor.local, sensor.cam
+    sensor = None if marks is None else MarkerSensor(p, marks, w.camera, w.seed)
+    Runner(host, machine, sensor).advance(p.t + seconds)
+    run = rec.run(latency=w.camera.latency)
+    return run if sensor is None else (run, sensor.local, sensor.cam)
+
+
+def shake(w: World, seconds: float = 5.0, marks=None):
+    """The plate moved by ident/latency.py's multisine with the marker camera watching."""
+    from . import latency
+    from .marker import MARKS
+    return stream(w, latency.excite, seconds, MARKS if marks is None else marks)
