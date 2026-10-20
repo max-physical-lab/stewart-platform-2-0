@@ -8,8 +8,9 @@
     clearance [--workers N]  the two-joint clearance tables of every relative-DOF-2
                              pair -> web/assets/clearance.npz (space/cleartables.py)
     space [--workers N] [out.json]   the extremes and home -> web/assets/motion_space.json
-                             (was design/space.mjs); --explorers K --explore-n N: a wider search
-                             (space/reseed.py's 6 × 400 the first K trees), only into another out.json
+                             (was design/space.mjs); --explorers K --explore-n N: K random trees of
+                             N steps each (default K 6, N 400: the assets' search; trees 1–6 are its
+                             trees, grown further); another K or N writes nowhere in web/assets
     reach <pose> [--kinematic] [--no-err]   walk from zero (pose 0) straight to the
                              pose: where it stops and why; then from there each
                              axis's feasible interval (slice: certified, or IK and
@@ -152,8 +153,7 @@ if __name__ == "__main__":
             r = build(n or workers(), CLEAR)
             print(f"{r['tables']} tables, {r['nodes']} nodes, {r['queries']} queries in {r['seconds']:.0f} s")
         else:
-            from .reseed import EXPLORE_N, EXPLORERS
             out = {"out": Path(rest[0])} if rest else {}
-            motion_space(n or workers(), **out, explorers=trees or EXPLORERS, explore_n=steps or EXPLORE_N)
+            motion_space(n or workers(), **out, explorers=trees, explore_n=steps)
     else:
         sys.exit(__doc__)
