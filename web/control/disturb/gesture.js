@@ -14,13 +14,15 @@ const TAU = 2 * Math.PI;
 
 // v: viewer; loads: draw.js; hud: ghud.js; picker: gpick.js; router: pointer.js;
 // ctx: {send(msg), enabled() -> bool, caps() -> {stream, hit} (by target cap key) | null,
-// ui(state | null): what the dock shows (guia.js): {phase: hover | charge | drag | loop, key, frac, level?, f?}}
+// ui(state | null): what the dock shows (guia.js): {phase: charge | drag | loop, key, frac, level?, f?}}
 export function attachGesture(v, loads, hud, picker, router, ctx) {
   const ui = (s) => ctx.ui?.(s);
   let press = null, lit = null, frame = 0, timer = 0, beat = 0, queued = null, lastSent = 0;
 
-  function unhover() {
-    if (lit) { lit = null; hud.hover(null); }
+  function unhover() { // only when something is lit: the router leaves on every press and every move off a target
+    if (!lit) return;
+    lit = null;
+    hud.hover(null);
     if (!press) ui(null);
   }
   function flush() { // the newest vector, if one waits
@@ -45,7 +47,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     if (!press || press.pushing) return;
     const ms = performance.now() - press.t0, r = ring(ms);
     hud.ring(press.hit.P, press.hit.n, r.sweep, r.full, press.key);
-    ui({ phase: 'charge', key: press.key, frac: charge(ms), full: r.full });
+    ui({ phase: 'charge', key: press.key, frac: charge(ms) });
     if (!r.full) frame = requestAnimationFrame(charging); // at the cap nothing changes: the ring stays red
   }
   function clear() { // nothing of a press is drawn
