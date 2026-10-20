@@ -47,6 +47,9 @@ export function makeDisturb(app, { send, desk, feed, controls, router }) {
       router.sync(); // the mode or the power moved: the default tool follows
       const d = f.sim?.disturb ?? null;
       ball = f.sim?.ball ? { pos: f.sim.ball.pos, radius: f.sim.radius } : null;
+      if (d?.cap && caps && (caps.stream.ball !== d.cap.stream || caps.hit.ball !== d.cap.hit)) { // another ball: its own caps
+        caps = { ...caps, stream: { ...caps.stream, ball: d.cap.stream }, hit: { ...caps.hit, ball: d.cap.hit } };
+      }
       loads.frame(f.sim?.world ?? null, d, ball);
       card.frame(d);
       pins.frame(d, ball);

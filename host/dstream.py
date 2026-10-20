@@ -8,7 +8,7 @@ import math
 import numpy as np
 
 from .kinds import Refused
-from .primitive import STREAM, TTL, phrase
+from .primitive import TTL, phrase
 
 
 def ball(self, ev: dict) -> float | None:
@@ -34,7 +34,7 @@ def ball(self, ev: dict) -> float | None:
 
 def stream(self, eid, vec, end=False) -> None:
     """The level of streamed event `eid` (None: the newest live stream) now: `vec` [x, y, z] in the event's unit,
-    held to STREAM; refused if it is not a live stream. `end`: it ends then (a stream that ended by itself, TTL, is
+    held to its cap (Disturber.stream_cap); refused if it is not a live stream. `end`: it ends then (a stream that ended by itself, TTL, is
     not an error to end)."""
     p = self.plant
     live = [e for e in self.events if e["off"] is None and e.get("shape") == "stream"]
@@ -50,7 +50,7 @@ def stream(self, eid, vec, end=False) -> None:
     if not ok:
         raise ValueError(f"stream: vec {vec!r}: want [x, y, z]")
     v = np.asarray(vec, float)
-    n, top = float(np.linalg.norm(v)), STREAM[e["on"]]
+    n, top = float(np.linalg.norm(v)), self.stream_cap(e["on"])
     if n > top:
         v = v * top / n
         n = top
