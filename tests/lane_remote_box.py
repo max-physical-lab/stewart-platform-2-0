@@ -16,7 +16,10 @@ echo "$cmd" >> "$FAKE_DIR/log"
 count() { echo x >> "$FAKE_DIR/n.$1"; }  # appends are atomic; a read-modify-write lost counts when forwards ran at once
 case $cmd in
   nproc) if [ -e "$FAKE_DIR/ready" ] || [ -z "${FAKE_BOOT:-}" ]; then echo 8; else exit 255; fi ;;
-  *HAVE-CODE*) cat > /dev/null; [ -z "${FAKE_SHIP_FAIL:-}" ] || { sleep "$FAKE_SHIP_FAIL"; touch "$FAKE_DIR/shipdone"; exit 1; }
+  *HAVE-CODE*) cat > /dev/null
+    if [ -n "${FAKE_SHIP_FAIL_N:-}" ]; then count shipfail  # the first N ship attempts fail the way a dropped link does
+      [ "$(wc -l < "$FAKE_DIR/n.shipfail")" -gt "$FAKE_SHIP_FAIL_N" ] || { echo "ssh: connect to host 192.0.2.1 port 22: Operation timed out" >&2; exit 255; }; fi
+    [ -z "${FAKE_SHIP_FAIL:-}" ] || { sleep "$FAKE_SHIP_FAIL"; touch "$FAKE_DIR/shipdone"; exit 1; }
     if [ -n "${FAKE_NEED_CODE:-}" ]; then echo NEED-CODE; echo 0000000000000000000000000000000000000000; else echo HAVE-CODE; fi
     if [ -n "${FAKE_ASSETS:-}" ] && [ ! -d "$FAKE_DIR/boxhome/assets/$(echo "$cmd" | sed -n "s,.*\[ -d assets/\([0-9a-f]*\) \].*,\1,p" | head -1)" ]; then echo NEED-ASSETS; else echo HAVE-ASSETS; fi ;;
   *"sh store.sh "*) export HOME=$FAKE_DIR/boxhome; mkdir -p "$HOME"; cd "$HOME" && cp "$STORE_SH" store.sh  # the S3 path: the real store.sh the stage step leaves in ~
@@ -116,7 +119,7 @@ class Box:
         git(self.repo, "commit", "-qm", "a")
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("SP2_", "FAKE_"))} | {
             "HOME": str(tmp / "home"), "PATH": f"{bin_}:{os.environ['PATH']}", "TMPDIR": str(tmp),
-            "SP2_CLOUD_STATE": str(self.state), "FAKE_DIR": str(self.fake), "SP2_LANE_POLL": "1",
+            "SP2_CLOUD_STATE": str(self.state), "SP2_SHIP_BACKOFF_S": "0", "FAKE_DIR": str(self.fake), "SP2_LANE_POLL": "1",
             "FAKE_LAUNCH": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() - 3600)),
             "STORE_SH": str(ROOT / "tools" / "cloud-store.sh"),
             "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}

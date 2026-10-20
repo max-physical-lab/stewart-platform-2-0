@@ -193,7 +193,7 @@ def test_jobs_shipping_the_same_new_assets_upload_them_once(tmp_path):
     b = Box(tmp_path)
     (b.repo / "web" / "assets").mkdir(parents=True)
     (b.repo / "web" / "assets" / "m.bin").write_text("x" * 1000)
-    env = {"FAKE_ASSETS": "1", "FAKE_UPLOAD_SECS": "2", "SP2_SHIP_LEGACY": "1"}
+    env = {"FAKE_ASSETS": "1", "FAKE_UPLOAD_SECS": "8", "SP2_SHIP_LEGACY": "1"}  # (long enough that a loaded machine starts the other two forwards inside it)
     ps = [b.popen("echo", **env) for _ in range(3)]
     errs = [p.communicate(timeout=60)[1] for p in ps]
     assert [p.returncode for p in ps] == [0, 0, 0], errs

@@ -42,6 +42,27 @@ cloud_ship() {
   ssh_ "$box" "sh -s -- prep $id $prep_ref $ah $prep_patch" < "$here/cloud-job.sh"
 }
 
+# cloud_ship_retry <ref> <id>: cloud_ship, tried again when it fails (SP2_SHIP_RETRIES = 2 more tries, SP2_SHIP_BACKOFF_S = 5 s, then x3): a dropped
+# link in the middle of an upload costs only what was not yet in S3 (the build products are objects named by content, put one by
+# one, the set's manifest last: the next try starts at the first object S3 lacks), and a bundle or patch is small. cloud_ship's stderr is kept
+# in $tmp/ship.err and shown; the last line of it is $SHIP_LAST_ERR when all the tries failed (the cause, for the failure line).
+cloud_ship_retry() {
+  local try=0 max=${SP2_SHIP_RETRIES:-2} wait err=$tmp/ship.err
+  SHIP_LAST_ERR=
+  while :; do
+    : > "$err"
+    if cloud_ship "$1" "$2" 2> "$err"; then cat "$err" >&2; return 0; fi
+    cat "$err" >&2
+    SHIP_LAST_ERR=$(grep . "$err" | tail -n 1 || :)
+    try=$((try + 1))
+    [ $try -le "$max" ] || return 1
+    wait=$(( ${SP2_SHIP_BACKOFF_S:-5} * 3 ** (try - 1) ))
+    echo "$tool: shipping failed (${SHIP_LAST_ERR:-no message}); try $((try + 1)) of $((max + 1)) in ${wait}s (what is already in S3 is not sent again)" >&2
+    [ -z "${box:-}" ] || ssh_ "$box" "sh -s -- finish $2" < "$here/cloud-job.sh" >/dev/null 2>&1 || :  # (a half-made job dir would make the next prep fail)
+    sleep "$wait"
+  done
+}
+
 # _ship_base <ref>: the code that need not come from this machine. Sets $base to <ref> if GitHub has it (a
 # remote-tracking ref contains it: every commit is pushed, rule 8), else to its parent if GitHub has that (the
 # work-in-progress commit of an uncommitted tree is HEAD plus changes), else empty; $gh_url (the ssh URL of

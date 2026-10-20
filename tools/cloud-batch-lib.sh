@@ -33,6 +33,13 @@ job_index() {  # job_index <id>: array index of a known job, else nothing
   return 0
 }
 
+job_mb() {  # job_mb <cmd> <the job's --mem GB, or ->: MB one process of the job holds at its peak: its own --mem, else the measured
+  # estimate of this kind of job (tools/cloud_mem.py: seed table, then the peaks earlier runs reported), else 2 GB
+  local g=$2
+  case $g in -|'') g=$(uv run --no-project python "$MEMTOOL" est "$1" 2>/dev/null < /dev/null) || g=2 ;; esac
+  awk -v g="${g:-2}" 'BEGIN { printf "%d", g * 1000 }'
+}
+
 refresh_jobs() {  # re-read the queue (under the lock): unseen ids are appended to the J_* arrays;
   # $order = indices of the not-yet-started jobs, highest priority then longest est first.
   local list id owner ref n est paths cmd dir prio mem ah added i
@@ -45,6 +52,7 @@ refresh_jobs() {  # re-read the queue (under the lock): unseen ids are appended 
       i=$N; N=$((N + 1)); [ "$paths" != - ] || paths=
       J_id[i]=$id J_owner[i]=$owner J_ref[i]=$ref J_n[i]=$n J_est[i]=$est J_paths[i]=$paths J_cmd[i]=$cmd
       J_dir[i]=${dir:-$top}; J_st[i]=0; J_try[i]=0; J_blk[i]=0; J_prio[i]=$prio J_mem[i]=$mem J_ah[i]=$ah J_add[i]=$added
+      J_mb[i]=$(job_mb "$cmd" "$mem")
     fi
     if [ "${J_st[i]}" = 0 ]; then order="$order $i"; fi
   done <<< "$list"
@@ -56,14 +64,15 @@ start_job() {  # start_job <index>: cloud-run with the job's checkout as cwd, so
   IFS=, read -ra paths <<< "${J_paths[i]}" || :
   local -a ex=()
   [ "${J_ah[i]}" = - ] || ex=(--assets "${J_ah[i]}")  # the set the job was queued with, not whatever the tree holds now
+  ex+=(--mem "$(awk -v m="${J_mb[i]}" 'BEGIN { printf "%.2f", m / 1000 }')" --lane-prio $((3 - ${J_prio[i]:-1})))  # the box's lane charges the memory; a gate (3) goes first there
   ( cd "${J_dir[i]}" && exec bash "$RUN" -w "${J_n[i]}" ${ex[@]+"${ex[@]}"} "${J_ref[i]}" "${J_cmd[i]}" ${paths[@]+"${paths[@]}"} ) > "$bdir/$id.log" 2>&1 &
   p=$!
   echo "$p" > "$bdir/$id.pid"; bnow > "$bdir/$id.t0"
-  J_st[i]=1; running="$running $i"; busy=$((busy + J_n[i]))
+  J_st[i]=1; running="$running $i"; busy=$((busy + J_n[i])); memuse=$((memuse + J_n[i] * J_mb[i]))
   J_osz[i]=-1 J_oat[i]=$(bnow)  # (stall watch: the log's size and when it last changed)
   echo "$id ${J_n[i]} ${J_cmd[i]} busy=$busy" >> "$bdir/starts"  # in start order, written by the scheduler itself
   q_lock; j_emit start "$id"; q_unlock
-  echo "cloud-batch: start $id (${J_owner[i]}, n=${J_n[i]}, est ${J_est[i]} min, ${J_dir[i]}) busy=$busy/$SLOTS"
+  echo "cloud-batch: start $id (${J_owner[i]}, n=${J_n[i]}, est ${J_est[i]} min, ${J_dir[i]}) busy=$busy/$SLOTS mem=$((memuse / 1000))/$((MEMBUDGET / 1000)) GB"
 }
 
 record_end() {  # record_end <index> <exit> <status>: done/failed/stalled leave the queue; killed (interrupted) stay
@@ -71,9 +80,11 @@ record_end() {  # record_end <index> <exit> <status>: done/failed/stalled leave 
   [ "${J_st[i]}" = 1 ] || return 0
   t1=$(bnow); wall=$((t1 - $(cat "$bdir/$id.t0")))
   echo "$rc $wall $st" > "$bdir/$id.exit"
-  J_st[i]=2; busy=$((busy - J_n[i]))
+  J_st[i]=2; busy=$((busy - J_n[i])); memuse=$((memuse - J_n[i] * J_mb[i]))
   running=$(printf '%s\n' $running | grep -vx "$i" | tr '\n' ' ' || :)
   [ "$st" != killed ] || return 0
+  # the peak the box measured for this job (its log's @@SP2 peak_gb line) teaches the next estimate of this kind of job
+  ! grep -q '^@@SP2 peak_gb=' "$bdir/$id.log" 2>/dev/null || uv run --no-project python "$MEMTOOL" learn "${J_cmd[i]}" "$bdir/$id.log" || :
   q_lock; j_emit done "$id" "$rc" "$wall" "$st"; q_unlock  # (no done event for a killed job: it stays queued)
   echo "cloud-batch: end $id $st exit=$rc wall=${wall}s"
 }
@@ -122,7 +133,7 @@ requeue_job() {  # requeue_job <index> <exit> <wall>: back to the queue's not-st
   echo "cloud-batch: $id exit $2 after ${3}s is the box, not the job: requeued (${J_try[i]}/${SP2_BATCH_RETRIES:-2}); scheduling pauses until the box answers"
   mv -f "$bdir/$id.log" "$bdir/$id.try${J_try[i]}.log" 2>/dev/null || :
   rm -f "$bdir/$id.pid" "$bdir/$id.t0"
-  J_st[i]=0; busy=$((busy - J_n[i]))
+  J_st[i]=0; busy=$((busy - J_n[i])); memuse=$((memuse - J_n[i] * J_mb[i]))
   running=$(printf '%s\n' $running | grep -vx "$i" | tr '\n' ' ' || :)
   last_ok=0 retry_at=0
 }
@@ -135,7 +146,9 @@ hold_box() {  # a lease on the box, renewed every SP2_BATCH_LEASE_S (60) s in th
   lease_pid=$!
 }
 
-fits() { [ $((busy + J_n[$1])) -le "$SLOTS" ] || [ "$busy" -eq 0 ]; }  # a job wider than the box runs alone
+# fits <index>: the slots AND the memory (this job's n x its GB per process on top of the running jobs', within MEMBUDGET: the batch's share of the
+# box's RAM; the rest is the gates'. 0 = RAM unknown, no limit). A job wider than the box runs alone.
+fits() { { [ $((busy + J_n[$1])) -le "$SLOTS" ] && { [ "$MEMBUDGET" -le 0 ] || [ $((memuse + J_n[$1] * J_mb[$1])) -le "$MEMBUDGET" ]; }; } || [ "$busy" -eq 0 ]; }
 
 head_eta() {  # head_eta <need>: seconds until the running jobs, each at its estimate, free enough slots for a job of <need> (0 = overdue)
   local j now; now=$(bnow)
@@ -171,7 +184,7 @@ start_pending() {  # LPT order, but the widest waiting job is not starved by nar
 }
 
 write_status() {  # $bdir/status: the numbers `list --running` and other sessions read
-  printf 'busy=%d slots=%d running=%d queued=%d t=%d\n' "$busy" "$SLOTS" "$(set -- $running; echo $#)" "$pend" "$(bnow)" > "$bdir/status.tmp" \
+  printf 'busy=%d slots=%d running=%d queued=%d memmb=%d membudgetmb=%d t=%d\n' "$busy" "$SLOTS" "$(set -- $running; echo $#)" "$pend" "$memuse" "$MEMBUDGET" "$(bnow)" > "$bdir/status.tmp" \
     && mv "$bdir/status.tmp" "$bdir/status"
 }
 
@@ -251,11 +264,12 @@ write_kpi() {  # the batch's KPI line (kpi.jsonl next to the batch dirs) and the
   printf '%s\n' "$out" | tail -1
 }
 
-box_slots() {  # box_slots <vCPU> <GB RAM, 0 unknown>: 1.25 x vCPU, but no more than the RAM carries (90 % of it, SP2_BATCH_GB_PER_SLOT = 1.5 GB a slot:
-  # at 40 slots on 62 GB a batch peaked at 60.8 GB and a job's workers died of memory)
+box_slots() {  # box_slots <vCPU> <GB RAM, 0 unknown>: 1.25 x vCPU. The RAM is no longer a flat 1.5 GB a slot (at 40 slots on 62 GB a batch peaked at
+  # 60.8 GB and a job's workers died of memory; a flat figure is also wrong both ways): every job is charged its measured GB (fits, MEMBUDGET) and the
+  # box's lane waits for memory (tools/lane.sh). SP2_BATCH_GB_PER_SLOT=<GB> brings the flat cap back.
   local s=$(( $1 * 5 / 4 )) m
-  if [ "${2:-0}" -gt 0 ]; then
-    m=$(awk -v g="$2" -v p="${SP2_BATCH_GB_PER_SLOT:-1.5}" 'BEGIN { print int(g * 0.9 / p) }')
+  if [ "${2:-0}" -gt 0 ] && [ -n "${SP2_BATCH_GB_PER_SLOT:-}" ]; then
+    m=$(awk -v g="$2" -v p="$SP2_BATCH_GB_PER_SLOT" 'BEGIN { print int(g * 0.9 / p) }')
     [ "$m" -ge "$s" ] || s=$m
   fi
   echo "$s"

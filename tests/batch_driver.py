@@ -21,8 +21,11 @@ BATCH = ROOT / "tools" / "cloud-batch.sh"
 T0 = 1_000_000
 
 STUB_RUN = r"""#!/bin/bash
-shift; n=$1; shift                      # -w n [--assets AH] ref cmd paths…
-if [ "$1" = --assets ]; then echo "A $2" >> "$STUB_EVENTS"; shift 2; fi
+shift; n=$1; shift                      # -w n [--assets AH] [--mem GB] [--lane-prio N] ref cmd paths…
+while [ "${1#--}" != "$1" ]; do
+  case $1 in --assets) echo "A $2" >> "$STUB_EVENTS" ;; --mem) echo "M $2" >> "$STUB_EVENTS" ;; --lane-prio) echo "L $2" >> "$STUB_EVENTS" ;; esac
+  shift 2
+done
 cmd=$2; name=${cmd#*:}
 case $cmd in
   down:*) touch "$STUB_STATE/down" ;;
@@ -39,6 +42,7 @@ case $cmd in
   fail69) echo "E $n $cmd" >> "$STUB_EVENTS"; exit 69 ;;
 esac
 echo working
+[ ! -e "$STUB_STATE/peak.$name" ] || cat "$STUB_STATE/peak.$name"  # what the box's job.sh appends to a job's log (tools/cloud-job.sh)
 until [ -e "$STUB_STATE/finish.$name" ]; do sleep 0.01; done
 rc=$(cat "$STUB_STATE/finish.$name"); echo "E $n $cmd" >> "$STUB_EVENTS"; exit "${rc:-0}"
 """
@@ -71,7 +75,7 @@ class Batch:
         (tmp / "up.sh").write_text(STUB_UP)
         (tmp / "size.sh").write_text(STUB_SIZE)
         (tmp / "state").mkdir()
-        (tmp / "state" / "vcpu").write_text("8\n")  # 8 vCPU -> 10 slots
+        (tmp / "state" / "vcpu").write_text("8\n")  # 8 vCPU -> 10 slots (no mem file: the RAM is unknown, memory is not limited)
         self.state = tmp / "box"
         self.state.mkdir()
         self.events = tmp / "events"
@@ -81,6 +85,7 @@ class Batch:
             **os.environ, "SP2_BATCH_QUEUE": str(self.queue), "SP2_BATCH_RUN": str(tmp / "run.sh"), "SP2_BATCH_UP": str(tmp / "up.sh"), "SP2_BATCH_SIZE": str(tmp / "size.sh"),
             "SP2_BATCH_SAR": 'echo "sar stub" > "$1"', "SP2_CLOUD_STATE": str(tmp / "state"), "STUB_EVENTS": str(self.events),
             "STUB_STATE": str(self.state), "SP2_BATCH_OUT": str(tmp / "out"), "SP2_BATCH_SNAPSHOT": "0",
+            "SP2_MEM_SEED": str(tmp / "mem-seed.tsv"), "SP2_MEM_LEARNED": str(tmp / "mem-learned.tsv"),  # (the estimate of a job: nothing but the test's own files)
             "SP2_BATCH_UP_GRACE_S": "60",  # (tests wait for the stub cloud-up to finish within a tick: ticks are the test's, not a timer's)
         }
 

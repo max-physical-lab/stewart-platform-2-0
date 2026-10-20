@@ -31,6 +31,8 @@
 #         -w N           processes the job takes in the lane (default: half the box's vCPUs, so two jobs fit)
 #         --max-min N    cold box self-destruct after N minutes (default 120)
 #         --allow-tests  let a test command through (see below)
+#         --mem GB       what each process holds at its peak (the box's lane charges it; default: tools/cloud_mem.py, from measured peaks)
+#         --lane-prio N  0 gate, 1 normal (default), 2 urgent-batch … 3 filler: who gets the box's room first when jobs wait for memory
 #         --assets AH    the build products are the S3 set AH (a queued job's spec, tools/cloud-batch.sh): this tree's files are not read
 #         --dry-run      validate the exact launch spec (`aws ec2 run-instances --dry-run`) and stop
 #
@@ -52,7 +54,7 @@ main() {
   . "$(dirname "$0")/cloud-lib.sh"
   . "$here/cloud-ship.sh"
   . "$here/cloud-follow.sh"
-  type= od=0 fb=0 max=120 tests=0 dry=0 cold=0 up=0 p=
+  type= od=0 fb=0 max=120 tests=0 dry=0 cold=0 up=0 p= job_gb= lane_prio=
   while [ $# -gt 0 ]; do case $1 in
     -t) type=${2:?}; shift 2 ;;
     -w) p=${2:?}; shift 2 ;;
@@ -64,13 +66,18 @@ main() {
     --allow-tests) tests=1; shift ;;
     --dry-run) dry=1; shift ;;
     --assets) export SP2_SHIP_AH=${2:?}; shift 2 ;;
+    --mem) job_gb=${2:?}; shift 2 ;;
+    --lane-prio) lane_prio=${2:?}; shift 2 ;;
     -*) echo "$tool: unknown flag $1" >&2; exit 2 ;;
     *) break ;;
   esac; done
   [ $# -ge 2 ] || { echo "usage: bash tools/cloud-run.sh [flags: see the header] <ref|@work> '<command>' [path …]" >&2; exit 2; }
   case $max in ''|*[!0-9]*) echo "$tool: --max-min wants minutes" >&2; exit 2 ;; esac
   case "$p" in *[!0-9]*) echo "$tool: -w wants a number" >&2; exit 2 ;; esac
+  case "$job_gb" in *[!0-9.]*|.*) echo "$tool: --mem wants GB (a number)" >&2; exit 2 ;; esac
+  case "$lane_prio" in *[!0-9]*) echo "$tool: --lane-prio wants a number" >&2; exit 2 ;; esac
   cmd=$2
+  [ -n "$job_gb" ] || job_gb=$(uv run --no-project python "$here/cloud_mem.py" est "$cmd" 2>/dev/null) || job_gb=
   top=$(git rev-parse --show-toplevel)
   mode=spot; [ $od -eq 0 ] || mode=od
   [ -n "$type" ] || { type=$CLOUD_TYPE; [ $od -eq 0 ] || type=$CLOUD_OD_TYPE; }
@@ -93,35 +100,40 @@ main() {
     *"npm test"*|*"npm run test"*|*pytest*|*test:changed*|*test:felix*)
       [ $tests -eq 1 ] || { echo "$tool: refused: tests marked timing measure this Mac's clock (-m 'not timing' leaves them out; npm run test:changed -- --remote). --allow-tests overrides." >&2; exit 2; } ;;
   esac
-  [ -f "$CLOUD_KEY_FILE" ] || { echo "$tool: no key $CLOUD_KEY_FILE" >&2; exit 69; }
+  # unavail <reason> <message>: no box for this job (exit 69). The reason is a tag callers read: nokey (there is no cloud on this machine at
+  # all), budget (today's spend is at the limit), ship (the code or build products did not reach the box), box (anything else: AWS, boot, ssh).
+  unavail() { echo "$tool: $2" >&2; echo "@@SP2 unavailable=$1" >&2; exit 69; }
+  why_not() { cloud_budget_ok >/dev/null 2>&1 && echo "$1" || echo budget; }  # why_not <default reason>: a launch that failed over the budget is budget
+  [ -f "$CLOUD_KEY_FILE" ] || unavail nokey "no key $CLOUD_KEY_FILE"
   back=$top/design/out/cloud/$short
 
-  cloud_open_door || exit 69
+  cloud_open_door || unavail box "could not open the SSH door (checkip or AWS did not answer)"
   t0=$(date +%s)
   lane_id= lane_ip=
   stopped_id= resumed=0
   if [ $cold -eq 0 ]; then  # a running lane, else a stopped one started again; a new box only when there is no lane box at all
-    cloud_lane_or_resume || { echo "$tool: AWS did not answer (describe-instances failed 3 times)" >&2; exit 69; }
-    [ -n "$lane_id" ] || [ -z "$stopped_id" ] || { echo "$tool: the stopped lane box $stopped_id would not start; not launching another (the spot quota is one lane box). bash tools/cloud-up.sh retries" >&2; exit 69; }
+    cloud_lane_or_resume || unavail box "AWS did not answer (describe-instances failed 3 times)"
+    [ -n "$lane_id" ] || [ -z "$stopped_id" ] || unavail "$(why_not box)" "the stopped lane box $stopped_id would not start; not launching another (the spot quota is one lane box). bash tools/cloud-up.sh retries"
   fi
   if [ -z "$lane_id" ] && [ $up -eq 1 ]; then
-    bash "$here/cloud-up.sh" ${type:+-t "$type"} || exit 69
-    cloud_find_lane || exit 69
+    bash "$here/cloud-up.sh" ${type:+-t "$type"} || unavail "$(why_not box)" "cloud-up could not give a lane box"
+    cloud_find_lane || unavail box "AWS did not answer (describe-instances)"
     # --up asked for the warm lane: none after it is an error, not a cold box of its own
-    [ -n "$lane_id" ] || { echo "$tool: --up: cloud-up succeeded but no running instance is tagged sp2-role=lane (untagged box? tools/cloud-gc.sh)" >&2; exit 69; }
+    [ -n "$lane_id" ] || unavail box "--up: cloud-up succeeded but no running instance is tagged sp2-role=lane (untagged box? tools/cloud-gc.sh)"
   fi
   if [ -n "$lane_id" ]; then
     box=ubuntu@$lane_ip where="warm lane $lane_id"
   else
-    cloud_start $mode "$type" oneshot "$max" 0 "$short" $fb || exit 69
+    cloud_start $mode "$type" oneshot "$max" 0 "$short" $fb || unavail "$(why_not box)" "could not start a box"
     if [ $resumed -eq 1 ]; then cloud_adopt_resumed; box=ubuntu@$lane_ip where="warm lane $lane_id (resumed)"  # (the quota was full: it started the stopped lane box)
     else where="$mode $_t $iid"; fi
   fi
   [ -n "$p" ] || p=$(( $(ssh_ "$box" nproc --all) / 2 ))
   t1=$(date +%s)
-  cloud_ship "$ref" "$short-$$" || { echo "$tool: shipping to the box failed" >&2; exit 69; }
+  cloud_ship_retry "$ref" "$short-$$" || unavail ship "shipping to the box failed${SHIP_LAST_ERR:+: $SHIP_LAST_ERR}"
   t2=$(date +%s)
   status=0
+  [ -z "$job_gb" ] || echo "$tool: $p processes of ${job_gb} GB each in the box's lane (lane priority ${lane_prio:-1})" >&2
   cloud_job "$p" "$cmd" "$@" || status=$?  # (the paths are the results to publish)
   t3=$(date +%s)
   if [ $# -gt 0 ]; then

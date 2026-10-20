@@ -48,10 +48,40 @@ body() {  # uv sync, then the command in tools/lane.sh (p processes; the box's R
   uv sync --frozen -q || return $?  # (the caller runs body inside `||`, where set -e is off)
   echo "@@SP2 setup=$(($(date +%s) - ts))"  # (tools/cloud_kpi.py: venv sync before the command)
   touch .sp2-mark; sleep 1  # what the job writes is newer than this (`back`)
-  # The lane is ~/lane.sh, the caller's tools/lane.sh as of the ship (an older checkout's lane counts RAM): one slot per
-  # vCPU (SP2_LANE_CPU), oversubscribed 2× (SP2_LANE_SLOTS = 2·ncpu): jobs hold their slots through serial phases (a
-  # build, a merge step), so 1× left the box at load 7 of 32. SP2_ON_BOX: a lane.sh called by the job does not forward again.
-  env SP2_ON_BOX=1 SP2_LANE_CPU=1 SP2_LANE_SLOTS="${SP2_LANE_SLOTS:-$((2 * $(nproc --all)))}" sh ~/lane.sh "$p" sh -c "$cmd"  # lockf, sysctl: ~/shims
+  # The lane is ~/lane.sh, the caller's tools/lane.sh as of the ship. Its slots are half GB of the RAM jobs may hold (90 % of the
+  # box: SP2_LANE_MEMGB); a process takes what it holds at its peak (-m: SP2_JOB_GB, the caller's measured estimate) or its share of
+  # the vCPUs (2 processes a vCPU: jobs hold their slots through serial phases, so 1× left the box at load 7 of 32), whichever is
+  # more. EVERY job of the box goes through it, a batch job and a gate alike: nothing oversubscribes the RAM (at 40 batch slots on
+  # 62 GB a gate's workers died of memory), and SP2_LANE_PRIO (0 gate … 3 filler) orders the jobs waiting for room.
+  # SP2_ON_BOX: a lane.sh called by the job does not forward again.
+  env SP2_ON_BOX=1 SP2_LANE_CPU=1 SP2_LANE_MEMGB="${SP2_LANE_MEMGB:-$(awk '/MemTotal/ { printf "%d", $2 / 1048576 * 0.9 }' /proc/meminfo 2>/dev/null)}" \
+    SP2_LANE_PRIO="${SP2_LANE_PRIO:-1}" sh ~/lane.sh -m "${SP2_JOB_GB:-2}" "$p" sh -c "$cmd"  # lockf, sysctl: ~/shims
+}
+peakwatch() {  # (run in the background: exec makes $! the python itself) every 2 s the resident memory of the processes whose cwd is in this job's checkout (what tools/clouddash/sampler.py
+  # reports per job); the largest sum so far in jobs/<id>.peak (GB). The job's log ends with `@@SP2 peak_gb=<GB> p=<processes>`
+  # and the caller learns it (tools/cloud_mem.py): the next estimate of this kind of job is measured, not a flat guess.
+  command -v python3 >/dev/null 2>&1 || return 0
+  exec python3 - "$HOME/jobs/$id" "$HOME/jobs/$id.peak" <<'PY'
+import os, sys, time
+d, out = sys.argv[1], sys.argv[2]
+page, peak = os.sysconf("SC_PAGE_SIZE"), 0
+while True:
+    tot = 0
+    for pid in os.listdir("/proc"):
+        try:
+            cwd = os.readlink(f"/proc/{pid}/cwd")
+            if cwd != d and not cwd.startswith(d + "/"):
+                continue
+            with open(f"/proc/{pid}/statm") as f:
+                tot += int(f.read().split()[1]) * page
+        except (OSError, IndexError, ValueError):
+            continue
+    if tot > peak:
+        peak = tot
+        with open(out, "w") as f:
+            f.write(f"{peak / 2**30:.2f}\n")
+    time.sleep(2)
+PY
 }
 s3up() {  # s3up <file> <key under jobs/<id>/>: best effort (the results are also fetchable over ssh)
   aws s3 cp --only-show-errors "$1" "s3://$SP2_BUCKET/jobs/$id/$2" >/dev/null 2>&1
@@ -125,7 +155,7 @@ submit)
   rm -f "jobs/$id.exit" "jobs/$id.status.json"; : > "jobs/$id.started"; : > "jobs/$id.log"
   printf '%s' "$cmd" > "jobs/$id.cmd"
   : > "jobs/$id.paths"; for f in "$@"; do printf '%s\n' "$f" >> "jobs/$id.paths"; done
-  printf 'SP2_BUCKET=%s\nAWS_DEFAULT_REGION=%s\nSP2_PUBLISH_AS=%s\nSP2_PUBLISH_SHA=%s\n' "${SP2_BUCKET:-}" "${AWS_DEFAULT_REGION:-ap-northeast-1}" "${SP2_PUBLISH_AS:-}" "${SP2_PUBLISH_SHA:-}" > "jobs/$id.env"
+  printf 'SP2_BUCKET=%s\nAWS_DEFAULT_REGION=%s\nSP2_PUBLISH_AS=%s\nSP2_PUBLISH_SHA=%s\nSP2_JOB_GB=%s\nSP2_LANE_PRIO=%s\n' "${SP2_BUCKET:-}" "${AWS_DEFAULT_REGION:-ap-northeast-1}" "${SP2_PUBLISH_AS:-}" "${SP2_PUBLISH_SHA:-}" "${SP2_JOB_GB:-2}" "${SP2_LANE_PRIO:-1}" > "jobs/$id.env"
   if [ -z "${SP2_NO_SYSTEMD:-}" ] && command -v systemd-run >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
     sudo systemd-run -q --unit "sp2-job-$id" --collect --uid "$(id -u)" --gid "$(id -g)" --working-directory "$HOME" \
       -p "StandardOutput=append:$HOME/jobs/$id.log" -p "StandardError=append:$HOME/jobs/$id.log" --setenv "HOME=$HOME" \
@@ -143,8 +173,10 @@ drun)  # the detached body (the unit's command)
   echo $$ > "jobs/$id.pid"
   t0=$(date +%s)
   ( while sleep "${SP2_LOG_SYNC:-30}"; do s3up "jobs/$id.log" log; done ) & syncer=$!
+  rm -f "jobs/$id.peak"; peakwatch & pw=$!
   r=0; ( body "$p" "$cmd" ) || r=$?
-  kill $syncer 2>/dev/null || :
+  kill $syncer $pw 2>/dev/null || :
+  [ ! -s "jobs/$id.peak" ] || echo "@@SP2 peak_gb=$(cat "jobs/$id.peak") p=$p" >> "jobs/$id.log"
   t1=$(date +%s)
   ah_pub=$(products "$r") || ah_pub=
   publish "$r" "$t0" "$(date +%s)" "$ah_pub" || :
@@ -179,7 +211,7 @@ finish)
     case $c in "$HOME/jobs/$id"|"$HOME/jobs/$id"/*) kill -9 "${d#/proc/}" 2>/dev/null || : ;; esac
   done
   git -C sp2.git worktree remove --force "$HOME/jobs/$id" 2>/dev/null || rm -rf "jobs/$id"
-  rm -rf "jobs/$id.started" "jobs/$id.exit" "jobs/$id.cmd" "jobs/$id.paths" "jobs/$id.env" "jobs/$id.pid" "jobs/$id.out" "jobs/$id.status.json" "jobs/$id.ah" "jobs/$id.shipping"
+  rm -rf "jobs/$id.started" "jobs/$id.exit" "jobs/$id.cmd" "jobs/$id.paths" "jobs/$id.env" "jobs/$id.pid" "jobs/$id.out" "jobs/$id.status.json" "jobs/$id.ah" "jobs/$id.shipping" "jobs/$id.peak"
   find jobs -maxdepth 1 -name '*.log' -mtime +2 -delete 2>/dev/null || :  # (the log of a job just finished stays: the caller may still read it)
   # a finished job whose caller never came back to finish it (it lost the link for good, or died): its results are in S3
   for e in jobs/*.exit; do

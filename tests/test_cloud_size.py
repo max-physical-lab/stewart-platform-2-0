@@ -145,7 +145,7 @@ def test_a_launched_box_is_in_the_ledger_with_its_rate_and_the_shape_is_recorded
     assert (e.state / "ledger").read_text().split()[-1] == "1.3330"
 
 
-def test_batch_boots_the_picked_size_and_sizes_its_slots_by_vcpu_and_ram(tmp_path):
+def test_batch_boots_the_picked_size_and_sizes_its_slots_by_vcpu(tmp_path):
     b = Batch(tmp_path)
     b.add("a", 24, 50, "a")
     b.add("b", 8, 50, "b")
@@ -154,10 +154,10 @@ def test_batch_boots_the_picked_size_and_sizes_its_slots_by_vcpu_and_ram(tmp_pat
     r.finish("a", "b")
     out = r.drain()
     assert any(ln.startswith("size pick 1600 24 50") for ln in b.lines()), b.lines()  # slot·min, widest n, longest est
-    assert "up -t c8g.16xlarge" in b.lines() and "box c8g.16xlarge: 64 vCPU, 128 GB, 76 slots" in out  # 80 by vCPU, 76 by RAM (90 % at 1.5 GB)
-    assert max(int(s[3].split("=")[1]) for s in b.starts()) <= 76
+    assert "up -t c8g.16xlarge" in b.lines() and "box c8g.16xlarge: 64 vCPU, 128 GB, 80 slots" in out  # 1.25 x vCPU; the RAM is charged per job now (cloud-batch MEMBUDGET)
+    assert max(int(s[3].split("=")[1]) for s in b.starts()) <= 80
     meta = (b.run_dir() / "meta").read_text()
-    assert "nvcpu=64" in meta and "slots=76" in meta and "rate=1.3330" in meta  # the box's own rate, not 0.673
+    assert "nvcpu=64" in meta and "slots=80" in meta and "rate=1.3330" in meta  # the box's own rate, not 0.673
 
 
 def test_batch_without_a_pick_boots_the_default_box(tmp_path):

@@ -3,9 +3,13 @@ no bucket: SP2_BUCKET unset, a stub `uv` and lane): submit returns at once, the 
 poll hands out the log from an offset with the status first, a job whose process vanished is reported lost."""
 
 import os
+import re
 import subprocess
+import sys
 import time
 from pathlib import Path
+
+import pytest
 
 JOB = Path(__file__).resolve().parent.parent / "tools" / "cloud-job.sh"
 
@@ -16,12 +20,13 @@ class Home:
         (self.home / "jobs" / "j1").mkdir(parents=True)
         (self.home / ".local" / "bin").mkdir(parents=True)  # (the script puts ~/.local/bin ahead of /usr/local/bin: a real uv on the box must not win)
         (self.home / "job.sh").write_text(JOB.read_text())
-        (self.home / "lane.sh").write_text('#!/bin/sh\nshift\n"$@"\n')  # lane.sh <p> <cmd…>: no slots here
+        # lane.sh -m <GB> <p> <cmd…>: no slots here; what the box's lane is told is kept in lane.args
+        (self.home / "lane.sh").write_text('#!/bin/sh\necho "$SP2_LANE_MEMGB $SP2_LANE_PRIO $1 $2 $3" > "$HOME/lane.args"\nshift 3\n"$@"\n')
         for name, body in (("uv", "exit 0"), ("nproc", "echo 4")):
             (self.home / ".local" / "bin" / name).write_text(f"#!/bin/sh\n{body}\n")
             (self.home / ".local" / "bin" / name).chmod(0o755)
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {
-            "HOME": str(self.home), "PATH": os.environ['PATH'], "SP2_NO_SYSTEMD": "1"}
+            "HOME": str(self.home), "PATH": os.environ['PATH'], "SP2_NO_SYSTEMD": "1", "SP2_LANE_MEMGB": "50"}
 
     def job(self, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run(["sh", str(self.home / "job.sh"), *args], env=self.env, cwd=self.home, capture_output=True, text=True, timeout=60)
@@ -132,3 +137,27 @@ def test_the_sp2_sampler_unit_is_not_busy_but_a_job_unit_is(tmp_path):
     _fake_systemctl(h, ["sp2-sampler", "sp2-job-lane-x"])
     r = h.job("busy", "x")
     assert r.returncode == 0 and "job unit sp2-job-lane-x.service" in r.stdout and "sampler" not in r.stdout
+
+
+def test_the_lane_is_told_the_jobs_gb_and_priority(tmp_path):
+    """A job's memory per process (the caller's measured estimate) and lane priority reach the box's lane: it counts memory, a gate goes first."""
+    h = Home(tmp_path)
+    h.env |= {"SP2_JOB_GB": "3.45", "SP2_LANE_PRIO": "0"}
+    assert h.job("submit", "j1", "2", "true").stdout.strip() == "SUBMITTED"
+    h.wait_exit()
+    assert (h.home / "lane.args").read_text().split() == ["50", "0", "-m", "3.45", "2"]  # box GB, priority, then lane.sh's own arguments
+
+
+def test_a_job_with_no_estimate_is_charged_two_gb_and_the_normal_priority(tmp_path):
+    h = Home(tmp_path)
+    h.job("submit", "j1", "1", "true")
+    h.wait_exit()
+    assert (h.home / "lane.args").read_text().split() == ["50", "1", "-m", "2", "1"]
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the box measures /proc")
+def test_the_log_ends_with_the_jobs_peak_memory_for_the_caller_to_learn(tmp_path):
+    h = Home(tmp_path)
+    h.job("submit", "j1", "1", "sleep 5")  # (sampled every 2 s from the job's checkout)
+    h.wait_exit()
+    assert re.search(r"^@@SP2 peak_gb=\d+\.\d\d p=1$", (h.home / "jobs" / "j1.log").read_text(), re.M)

@@ -2,7 +2,7 @@
 # tools/lane.sh's forwarder: the heavy job goes to the warm AWS box (tools/cloud-up.sh)
 # instead of running on this Mac. Not called by hand:
 #   lane-remote.sh --check                       exit 0 when the warm box is up (30 s cache)
-#   lane-remote.sh --available                   exit 0 when a job may go to the cloud (key, day budget); test-changed uses it
+#   lane-remote.sh --available                   exit 0 when a job may go to the cloud; 2: no key; 3: the day's budget is spent (test-changed uses it)
 #   lane-remote.sh <fallback file> <p> <cmd …>   forward; the exit status is the job's. Anything but
 #                                                a forwarded run leaves a reason in <fallback file>: lane.sh runs it here.
 #
@@ -120,7 +120,7 @@ box_up() {
 
 case ${1:-} in
   --check) box_up; exit ;;  # the box is up now (no boot)
-  --available) [ -f "$KEY" ] && cloud_budget_ok 2>/dev/null; exit ;;  # a job may go to the cloud (test-changed's default)
+  --available) [ -f "$KEY" ] || exit 2; cloud_budget_ok 2>/dev/null || exit 3; exit 0 ;;  # 0: a job may go to the cloud; 2: no key (no cloud here at all); 3: today's budget is spent
 esac
 FB=$1 p=$2; shift 2
 to_local() {  # to_local <reason> <warn 0|1>
@@ -174,9 +174,12 @@ box=ubuntu@$ip
 t0=$(date +%s)
 ship_t=$t0  # a file changed here from now on is not the job's to overwrite
 cloud_work_ref 2>/dev/null || to_local "could not snapshot the working tree" 1
+# what each process holds (the box's lane charges it): the caller's -m, else the measured estimate of this kind of job (tools/cloud_mem.py)
+job_gb=${SP2_FWD_GB:-}; [ -n "$job_gb" ] || job_gb=$(uv run --no-project python "$here/cloud_mem.py" est "$all" 2>/dev/null) || job_gb=
+lane_prio=${SP2_LANE_PRIO:-}
 tmpref=refs/sp2-cloud/$$ jobid=lane-$short-$$  # known before the ship, which runs in a subshell
 exec 8>&2 && export SHIP_MSG_FD=8  # the ship's stderr is a log; its "waiting for another job's upload" line goes to the caller's
-if ! { bg cloud_ship "$ref" "$jobid" 2>"$tmp/ship.log" && bg ssh_ "$box" "[ -d jobs/$jobid ]"; }; then
+if ! { bg cloud_ship_retry "$ref" "$jobid" 2>"$tmp/ship.log" && bg ssh_ "$box" "[ -d jobs/$jobid ]"; }; then
   tail -3 "$tmp/ship.log" >&2
   to_local "shipping to the box failed" 1
 fi
