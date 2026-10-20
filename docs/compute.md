@@ -7,7 +7,7 @@
 - **oscar** 只跑即時 `twin`（port 8710）、RTF／計時量測與輕工作，保持不被搶 CPU，所以 RTF 在這裡量才乾淨。重工作不放 oscar。
 - **重工作**（`npm run space`／`assets`／`delivery`、`space.audit`、battery、研究掃描、未標 `timing` 的 pytest 扇出）一律走雲端：經 `tools/lane.sh` 自動轉發（單一工作），或經主 session 的 `tools/cloud-batch.sh` 佇列（多個工作，「開機→灌滿→關機」）。
 - `SP2_LOCAL=1` 是唯一的本機 opt-out（RTF／計時量測必設：host.perf、timeline）；`timing` 測試、伺服器指令永遠本機。
-- 預算：`tools/cloud-state.sh` 的 `CLOUD_DAY_BUDGET`，預設 $10／天（使用者 2026-10-20 由 5 調到 10）；單日估算花費到上限即拒開，工作不退回本機（`SP2_ALLOW_LOCAL=1` 才在本機跑）；AWS Budgets 月預算 $30（`tools/cloud.env` 的 `CLOUD_BUDGET`）會寄信到 max970228@gmail.com。
+- 預算：`tools/cloud-state.sh` 的 `CLOUD_DAY_BUDGET`，預設 $20／天（使用者 2026-10-20 由 5 調到 10、再到 20）；單日估算花費到上限即拒開，工作不退回本機（`SP2_ALLOW_LOCAL=1` 才在本機跑）；AWS Budgets 月預算 $30（`tools/cloud.env` 的 `CLOUD_BUDGET`）會寄信到 max970228@gmail.com。
 
 ## `tools/lane.sh`
 

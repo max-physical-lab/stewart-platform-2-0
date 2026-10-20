@@ -11,7 +11,7 @@ CLOUD_STATE=${SP2_CLOUD_STATE:-$HOME/.cache/sp2-cloud}
 CLOUD_RATE=${CLOUD_RATE:-0.673}      # $/h of a box whose type the price table does not know: spot c8g.8xlarge ~0.66 + EBS and IPv4 ~0.013
 CLOUD_FIXED_H=${CLOUD_FIXED_H:-0.013}  # $/h per box whatever its size: the root disk and the public IPv4
 CLOUD_PRICES=${CLOUD_PRICES:-$(dirname "${BASH_SOURCE[0]}")/cloud-prices.tsv}
-CLOUD_DAY_BUDGET=${CLOUD_DAY_BUDGET:-10}  # $ a day (user, 10-20: 5 → 10, every cent at full load)
+CLOUD_DAY_BUDGET=${CLOUD_DAY_BUDGET:-20}  # $ a day (user, 10-20: 5 → 10 → 20, every cent at full load)
 CLOUD_EBS_DAY=${CLOUD_EBS_DAY:-0.18}  # $/day: the stopped warm box's disk (~58 GB x $0.096/GB-month), a flat line
 mkdir -p "$CLOUD_STATE" 2>/dev/null || :
 
