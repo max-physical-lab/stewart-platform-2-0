@@ -100,8 +100,13 @@ class SimMachine:
 
     def level(self, roll: float, pitch: float) -> None:
         """Mis-level pose 0 by (roll, pitch) deg: the encoders' zeros at that pose (a booted machine)."""
+        p = self.plant
+        self.set_zero(CrankIK(p.rig).solve([0, 0, 0, roll, pitch, 0], p.q0) - p.q0)
+
+    def set_zero(self, zero) -> None:
+        """The encoders' zero error (crank rad, one a leg) as `zero` (a booted machine): any 6-vector, not just a tilt's."""
         p, fw = self.plant, self.fw
-        zero = CrankIK(p.rig).solve([0, 0, 0, roll, pitch, 0], p.q0) - p.q0
+        zero = np.asarray(zero, float)
         fw.c += self.zero - zero
         self.zero = zero
         fw.t_read[:] = p.t - 1.0  # read again now, as if long ago (no rate from the jump)
