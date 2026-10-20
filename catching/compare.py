@@ -16,6 +16,7 @@ import argparse
 import json
 import math
 import re
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -34,14 +35,20 @@ def wilson(k: int, n: int) -> tuple[float, float]:
 
 
 def load(paths: list[Path]) -> dict[str, list[dict]]:
-    """variant (with -hold) -> trials, every file under the paths."""
+    """variant (with -hold) -> trials, every file under the paths, each trial (key) once: the same variant from two
+    runs (two commits' directories) keeps the first path's and says so, else n doubles and the CI narrows."""
     files = [f for p in paths for f in (sorted(p.rglob("frontier-*.json")) if p.is_dir() else [p])]
-    out: dict[str, list[dict]] = {}
+    out: dict[str, dict[tuple, dict]] = {}
     for f in files:
         d = json.loads(f.read_text())
         name = re.sub(r"\.\d+of\d+$", "", f.stem.removeprefix("frontier-"))  # (a shard's ".iofk" merged)
-        out.setdefault(name, []).extend(d["trials"])
-    return out
+        seen = out.setdefault(name, {})
+        dup = sum(key(t) in seen for t in d["trials"])
+        if dup:
+            print(f"compare: {f}: {dup} of {len(d['trials'])} trials of {name} already loaded: kept the first", file=sys.stderr)
+        for t in d["trials"]:
+            seen.setdefault(key(t), t)
+    return {name: list(ts.values()) for name, ts in out.items()}
 
 
 def key(t: dict) -> tuple:

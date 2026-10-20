@@ -12,6 +12,8 @@ back to Balance's own as the base nears home).
 from __future__ import annotations
 
 import math
+import time
+from contextlib import contextmanager
 
 import numpy as np
 
@@ -30,7 +32,35 @@ ALONG = 0.01  # s between the slide's points a band must cover
 HELD_UP = 20.0  # mm above the plate at least: a ball sitting on it (still, too) is Catch's to hand off
 
 
-class InterceptCatch(Catch):
+class HandBlend:
+    """Balance's first pose blended in at the hand-off (host/catch.py BLEND), not a step: mixed in before Catch."""
+
+    def _hand_off(self, t: float, host, est: dict) -> None:
+        super()._hand_off(t, host, est)  # pyright: ignore[reportAttributeAccessIssue]  # (a mixin: Catch's)
+        self.blend = (t, host.setpoint.copy())
+
+
+@contextmanager
+def heave_in(zb):
+    """Catch's planners (catching/oracle.py, plan.py) plan their heave within zb meanwhile (None: as they are).
+    Their z_range is module state: the host's planning is one thread, and a swap inside a swap is refused."""
+    if zb is None:
+        yield
+        return
+    if _SWAP[0]:
+        raise RuntimeError("heave_in inside heave_in: the planners' z_range is already swapped")
+    keep, _SWAP[0] = (oracle.z_range, plan.z_range), True
+    oracle.z_range = plan.z_range = lambda: zb
+    try:
+        yield
+    finally:
+        (oracle.z_range, plan.z_range), _SWAP[0] = keep, False
+
+
+_SWAP = [False]
+
+
+class InterceptCatch(HandBlend, Catch):
     """Catch with the sideways slide under the ball (module doc)."""
 
     def __init__(self, *a, **k):
@@ -45,7 +75,10 @@ class InterceptCatch(Catch):
         self.dipped = False  # the ball was within HELD_UP of the plate since the last re-arm
         self.depth = 0  # _next's nesting (Catch._next recurses once at the hand-off)
         self.zb: tuple | None = None  # the heave's band in force (catching/slide.py band)
-        self.share: list[float] = []  # each slide's share of the way to the predicted contact
+
+    def _slide_paths(self) -> tuple[Path | None, Path | None]:
+        """The slide that will be in force: a pending one's, else the current."""
+        return (self.slid[1], self.slid[2]) if self.slid else (self.xs, self.ys)
 
     def _xy(self, t: float) -> tuple[float, float]:
         if self.xs is None or self.ys is None:
@@ -77,6 +110,16 @@ class InterceptCatch(Catch):
         return pose
 
     def _plan(self, now: float) -> None:
+        """_replan, timed whole: Catch's own entry in stats["plan_s"] is replaced by the slide's and band's too."""
+        n0, t0 = len(self.stats["plan_s"]), time.perf_counter()
+        try:
+            self._replan(now)
+        finally:
+            while len(self.stats["plan_s"]) > n0:
+                self.stats["plan_s"].pop()
+            self.stats["plan_s"].append(time.perf_counter() - t0)
+
+    def _replan(self, now: float) -> None:
         """Catch's heave replan inside the z band where the plate may stand all along the slide in force and
         over the ball's contact (as far toward it as some band around the plate's z allows), then the slide.
         No such band (or no estimate): the band in force stays, and so does its slide (it was checked in it);
@@ -110,14 +153,14 @@ class InterceptCatch(Catch):
         if self.xs is None:
             self.xs = Path(float(self.base[0]), cut - 1e-3).cruise(cut)
             self.ys = Path(float(self.base[1]), cut - 1e-3).cruise(cut)
-        xs, ys = (self.slid[1], self.slid[2]) if self.slid else (self.xs, self.ys)
+        xs, ys = self._slide_paths()
         assert xs is not None and ys is not None
-        nx, ny, share = slide(xs, ys, cut, self.goal, first["t"] - GUARD if first else cut + FREE, path)
-        self.slid, self.share = (t_in, nx, ny), self.share + [share]
+        nx, ny, _ = slide(xs, ys, cut, self.goal, first["t"] - GUARD if first else cut + FREE, path)
+        self.slid = (t_in, nx, ny)
 
     def _along(self, cut: float) -> list[tuple[float, float]]:
         """(r, az) every ALONG s of the slide in force from cut to its end: where the plate will stand."""
-        xs, ys = (self.slid[1], self.slid[2]) if self.slid else (self.xs, self.ys)
+        xs, ys = self._slide_paths()
         if xs is None or ys is None:
             x, y = float(self.base[0]), float(self.base[1])
             return [(math.hypot(x, y), math.degrees(math.atan2(y, x)))]
@@ -126,14 +169,8 @@ class InterceptCatch(Catch):
 
     def _banded(self, now: float, zb) -> None:
         """Catch's own replan with its heave in zb (None: Catch's whole range, before any band)."""
-        keep = oracle.z_range, plan.z_range
-        if zb is not None:
-            oracle.z_range = plan.z_range = lambda: zb  # the heave plan stays where the slide is possible
-        try:
+        with heave_in(zb):  # the heave plan stays where the slide is possible
             super()._plan(now)
-        finally:
-            oracle.z_range, plan.z_range = keep
-
 
     def frame(self, f, host) -> None:
         """A held ball (still in view: a hand, a holder) is not a flight: the plate slides under it at
@@ -146,7 +183,8 @@ class InterceptCatch(Catch):
             if len(self.recent) == HELD_N:
                 ts, ps = np.array([s for s, _ in self.recent]), np.array([q for _, q in self.recent])
                 spread = np.hypot(*(ps[:, :2] - ps[:, :2].mean(0)).T).max()
-                vz = np.polyfit(ts - ts[0], ps[:, 2], 1)[0]
+                tt = ts - ts.mean()
+                vz = float(tt @ (ps[:, 2] - ps[:, 2].mean()) / (tt @ tt))  # the least-squares slope (polyfit's, closed)
                 up = ps[:, 2] - self.r - self._surface(host.t)[0]
                 self.dipped |= bool(up[-1] <= HELD_UP)
                 if spread < HELD_MM and vz > -HELD_VZ and not self.dipped and not self.low and self.pending is None \
@@ -178,8 +216,7 @@ class InterceptCatch(Catch):
         Catch's glide speed and the sideways quintic's bounds on its feedforward tilt (5.77·d/T² ≤ A_GLIDE,
         60·d/T³ ≤ J_GLIDE: a 6 mm glide in 76 ms swung it ±10° at 2000°/s)."""
         x, y = self._xy(t)
-        super()._hand_off(t, host, est)
-        self.blend = (t, host.setpoint.copy())  # Balance's first pose (its tilt) blended in, not a step (host/catch.py BLEND)
+        super()._hand_off(t, host, est)  # (HandBlend's: Balance blended in)
         assert self.glide is not None
         z, home = self.glide.segs[0].c[0], self.base
         side = math.hypot(home[0] - x, home[1] - y)

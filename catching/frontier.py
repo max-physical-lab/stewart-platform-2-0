@@ -66,8 +66,10 @@ def jobs(balls, hs, rs, phis, n: int, seed: int) -> list[dict]:
     return out
 
 
-def trial(job) -> dict:
-    variant, c = job  # (c["hold"]: s the ball is held in view before it is let go)
+def trial(job, on_step=None) -> dict:
+    """One draw `c` of a point under `variant` (c["hold"]: s the ball is held in view before it is let go; on_step:
+    catching/trial.py run's, the one builder catching/trace.py shares)."""
+    variant, c = job
     v = VARIANTS[variant]()
     b = BALLS[c["ball"]]
     truth = replace(b, restitution=b.restitution + c["de"], mu=b.mu * c["mu"], cd=b.cd * c["cd"])
@@ -77,7 +79,7 @@ def trial(job) -> dict:
     try:
         m, _ = run(case, c["ball"], truth, cam, spec=v.spec, flight=v.flight, seed=c["seed"],
                    level=tuple(c["level"]), duration=DURATION, catch=v.catch, hold=c.get("hold", 0.0), ext=v.ext,
-                   told=v.told, belief=v.belief)
+                   told=v.told, belief=v.belief, on_step=on_step)
     except (ValueError, RuntimeError) as e:  # a failed trial is a lost ball, not a dead run
         m = {"lost": True, "error": f"{type(e).__name__}: {e}"}
     return {**c, **m}

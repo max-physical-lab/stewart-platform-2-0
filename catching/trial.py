@@ -61,10 +61,11 @@ DURATION = 2.5  # s after it
 def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
         spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
         level=(0.0, 0.0), duration: float = DURATION, catch: type[Catch] = Catch, hold: float = 0.0, ext=None,
-        told: bool | str = False, belief: str = "command") -> tuple[dict, dict]:
+        told: bool | str = False, belief: str = "command", on_step=None) -> tuple[dict, dict]:
     """`ext` (balance/exttrack.py ExtOpt): external cameras feed the flight filter (None: the camera under the plate
     alone, as ever). `told`: the host is told the release at once (host/extfeed.py `expect`: the exact release state on
-    the nominal flight; "hold": and the cameras no longer correct it, the L3 ceiling); its decision is in the metrics' "told"."""
+    the nominal flight; "hold": and the cameras no longer correct it, the L3 ceiling); its decision is in the metrics' "told".
+    `on_step(p, catch, t0)`: after every step from the release on (catching/trace.py)."""
     p, runner, live, control = setup(ball, truth, camera, spec, flight, seed, level, catch, ext)
     runner.host.belief_kind = belief  # (host/host.py BELIEFS; "command" as Host builds it)
     runner.advance(p.t + spec.rise + WARMUP)
@@ -87,6 +88,8 @@ def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: Camer
     while p.t < t0 + duration:
         runner.step()
         log.take()
+        if on_step is not None:
+            on_step(p, live, t0)
         if not sent or runner.host.t > sent[-1][0]:
             sent.append((runner.host.t, runner.host.q.copy()))
         b = p.ball_state() if p.placed else None
@@ -155,7 +158,8 @@ def quality(log: Log, xy: np.ndarray, extra: np.ndarray, p: Plant, t0: float, ta
     v_rel = v_plate[onset - 1] - vz[onset - 1]
     near = np.hypot(*(xy - np.asarray(target)).T) < REST_R
     k = max(int(round(REST_AVG / np.median(np.diff(t)))), 1)  # the speed over REST_AVG: one step's is the drives' chatter
-    v = np.convolve(np.nan_to_num(extra[:, 1], nan=np.inf), np.ones(k) / k, mode="same")
+    sp = np.nan_to_num(extra[:, 1], nan=np.inf)  # each step's mean over the REST_AVG ending there (trailing: a centred
+    v = np.lib.stride_tricks.sliding_window_view(np.r_[np.full(k - 1, sp[0]), sp], k).mean(1)  # one read the end low)
     still = (gap < REST_GAP) & near & (v < REST_V)
     moving = np.flatnonzero(~still)
     rest = None if not still[-1] else float(t[moving[-1] + 1] - t0) if moving.size else 0.0
