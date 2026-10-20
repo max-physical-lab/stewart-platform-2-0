@@ -56,11 +56,18 @@ DURATION = 2.5  # s after it
 
 def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
         spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
-        level=(0.0, 0.0), duration: float = DURATION) -> tuple[dict, dict]:
-    p, runner, catch, control = setup(ball, truth, camera, spec, flight, seed, level)
+        level=(0.0, 0.0), duration: float = DURATION, ext=None, told: bool | str = False) -> tuple[dict, dict]:
+    """`ext` (balance/exttrack.py ExtOpt): external cameras feed the flight filter (None: the camera under the plate
+    alone, as ever). `told`: the host is told the release at once (host/extfeed.py `expect`: the exact release state on
+    the nominal flight; "hold": and the cameras no longer correct it, the L3 ceiling); its decision is in the metrics' "told"."""
+    p, runner, catch, control = setup(ball, truth, camera, spec, flight, seed, level, ext)
     runner.advance(p.t + spec.rise + WARMUP)
     t0 = p.t
     p.place_ball(case["xy"], case["height"], case.get("v", (0.0, 0.0, 0.0)))
+    told_ = None
+    if told:
+        s0 = p.ball_state()
+        told_ = catch.expect(s0["world"], s0["world_vel"], runner.host.t, hold=told == "hold")
     p.take_load()
     catch.stats["tick_s"].clear()  # from the release on
     log = Log(p)
@@ -69,24 +76,27 @@ def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: Camer
         runner.step()
         log.take()
         xy.append(p.ball_state()["pos"][:2] if p.placed else np.full(2, np.nan))
-    return metrics(log, np.array(xy), catch, p, t0, control.target), {"log": log.array(), "xy": np.array(xy),
+    m = metrics(log, np.array(xy), catch, p, t0, control.target)
+    return (m if told_ is None else {**m, "told": told_}), {"log": log.array(), "xy": np.array(xy),
                                                                        "events": catch.events, "past": list(catch.past),
                                                                        "t0": t0}
 
 
 def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
           spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
-          level=(0.0, 0.0)) -> tuple[Plant, Runner, Catch, ControlSpec]:
+          level=(0.0, 0.0), ext=None) -> tuple[Plant, Runner, Catch, ControlSpec]:
     """The plant (its ball `truth`), and its host in Catch mode on the plant's clock."""
     warm()  # the planner's kernels loaded before the trial, as the live host does (else its first plan's wall
     # time is numba's cache load, 25–35 ms: plan_ms_max)
     nominal = BALLS[ball]
-    p, sim, host, sensor, link = sensed(truth or nominal, camera, seed, level)
+    p, sim, host, sensor, link = sensed(truth or nominal, camera, seed, level, ext)
     control = replace(ControlSpec(), tilt_max=min(ControlSpec().tilt_max, cap(p, ball)))
     home = np.asarray(p.home, float)
     bal = Balance(Balancer(nominal.k, pivot(p), control), nominal.k, nominal.radius * 1e3, sensor.cam, KFSpec(),
                   fit_lag(ball), base=home)
     catch = Catch(nominal, sensor.cam, bal, spec, flight)
+    if ext is not None:
+        catch.use_ext(ext.only)
     host.mode = catch
     return p, Runner(host, sim, sensor, link=link()), catch, control
 

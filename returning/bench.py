@@ -37,6 +37,7 @@ from balance.ball import BALLS
 from balance.sensor import CameraSpec
 from space.cores import workers
 
+from . import shard
 from .reach import INCOMING, OUT, setup
 
 TARGETS = [(d, az) for d in (0.5, 1.0, 1.5, 2.0, 3.0) for az in (180.0, 135.0, 90.0)]
@@ -54,7 +55,7 @@ def job(args) -> dict:
     from host.returner import SPEC, target_of  # noqa: PLC0415 (in the worker: spawn)
 
     from .trial import run  # noqa: PLC0415
-    name, inc, (d, az), seed, throws, learn, mismatch, launch, told = args
+    name, inc, (d, az), seed, throws, learn, mismatch, launch, told, gates = args
     label, D, H, T = INCOMING[inc]
     rng = np.random.default_rng([seed, inc, int(d * 10), int(az)])
     nom = BALLS[name]
@@ -70,7 +71,7 @@ def job(args) -> dict:
     t0 = time.time()
     try:
         m, _ = run(case_of(D, H, T), target, name, truth=truth, camera=cam, seed=seed, level=level, throws=throws, launch=launch, told=told,
-                   spec=replace(SPEC, learn=learn))
+                   spec=replace(SPEC, learn=learn, **gates))
     except Exception as e:  # noqa: BLE001 — a crash is a result of the benchmark
         m = {"error": f"{type(e).__name__}: {e}"}
     return {"ball": name, "incoming": label, "d": d, "az": az, "seed": seed, "latency": cam.latency, "px": px,
@@ -107,12 +108,14 @@ def summary(rows: list[dict]) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("-n", type=int, default=4, help="machine samples per (incoming, target)")
+    shard.add(ap)
     ap.add_argument("--balls", nargs="*", default=["golf", "pingpong"])
     ap.add_argument("--incoming", nargs="*", type=int, default=list(range(len(INCOMING))))
     ap.add_argument("--workers", type=int, default=None)
     ap.add_argument("--throws", type=int, default=1)
     ap.add_argument("--mismatch", action="store_true", help="the truth's contact time ×U(0.6, 1.6): a model-mismatch arm")
     ap.add_argument("--launch", default=None, help="the release drawn around the command (returning/early.py PRIORS)")
+    ap.add_argument("--sigma-vz", type=float, default=None, help="the plan's σ_vz gate (ReturnSpec.sigma_vz)")
     ap.add_argument("--told", action="store_true", help="the host is told the command's release (Return.expect)")
     ap.add_argument("--no-learn", action="store_true", help="the host keeps the law's κ (the pair's control)")
     ap.add_argument("--tag", default="", help="suffix of the output's name (a run split over several lanes)")
@@ -126,8 +129,10 @@ def main() -> None:
             print(f"{k:32} planned {v['planned']:.2f} hit {v['hit']:.2f} err p50 {v['err_p50']} p90 {v['err_p90']} "
                   f"σ_L {v['sigma_L']}")
         return
-    out = OUT / (("bench" if a.throws == 1 else f"bench{a.throws}") + a.tag + ".json")
-    jobs = [(b, i, tg, s, a.throws, not a.no_learn, a.mismatch, a.launch, a.told) for b in a.balls for i in a.incoming for tg in TARGETS for s in range(a.n)]
+    out = OUT / (("bench" if a.throws == 1 else f"bench{a.throws}") + a.tag + shard.suffix(a.shard) + ".json")
+    jobs = shard.take([(b, i, tg, s, a.throws, not a.no_learn, a.mismatch, a.launch, a.told,
+                        {} if a.sigma_vz is None else {"sigma_vz": a.sigma_vz})
+                       for b in a.balls for i in a.incoming for tg in TARGETS for s in range(a.n)], a.shard)
     t0 = time.time()
     with ProcessPoolExecutor(a.workers or workers(), mp.get_context("spawn")) as ex:
         rows = []

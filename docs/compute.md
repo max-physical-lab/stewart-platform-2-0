@@ -91,6 +91,10 @@ bash tools/cloud-batch.sh list [--running|--done]     run [--slots S] [--keep] [
 - **batch 等不到箱子**：`cloud-up` 在背景啟動（tick 照走：status、lease 持續更新，停箱守衛看得到 batch）；因預算用完或 spot 配額已滿而 `SP2_BATCH_GIVEUP_MIN`（20）分鐘拿不到箱子就結束（exit 75，工作留在佇列、摘要與 KPI 照寫）；其他原因（箱子只是暫時不通）照舊一直等。submit 回覆遺失且箱子問不到時（`cloud_job`）不再回 255（batch 會重排＝可能跑兩次），而是重問 `SP2_SUBMIT_CHECK_N`×`_S`（也看 S3 的 job log）後回 75＝狀態不明、記為失敗。
 - 測試 `tests/test_cloud_size.py`（假 aws：配額、改型別失敗、spot request）；**真實的配額與 modify-instance-attribute 對 persistent spot 的行為，等配額核准後做一次真跑（stub 測不到 AWS 的真實拒絕訊息）**。
 
+## 分片：`--shard i/k`（`space/shard.py`、`tools/shardmerge.py`）
+
+`balance.montecarlo`、`host.limits`、`host.battery` 接受 `--shard i/k`（0 ≤ i < k）：只做工作清單的第 i、i+k、i+2k… 個（輪流分發，各分片貴賤搭配；清單與 k 無關，Monte Carlo 的試驗先抽完再分，所以 k 個分片＝整個 run）。分片在 `-o` 目錄寫 `montecarlo.i-of-k.json`／`limits.i-of-k.json`／`report.i-of-k.json`（不畫圖、不寫 Markdown）；k 個都回到同一目錄後 `uv run python tools/shardmerge.py <目錄>` 合併成整個 run 的 `montecarlo.json`／`limits.json`+`.md`／`report.json`+`.md`+`bode.png`（缺分片、k 不同、設定不同一律拒絕；wall_s 取最慢的分片）。battery 的 chirp 頻率響應在分片 0。排程器自動分片以這個慣例為準：例 `uv run python -m balance.montecarlo -n 1000 --shard 3/8 -j 16 -o design/out/limits/mc`，8 個分片各自 `-o` 同一個 copy-back 目錄即可。
+
 ## 歷史：felix（已退役）
 
 felix（M3 Air 常駐機）2026-10-19 起不再是重工作通道，被上面的 AWS 箱取代；`tools/felix-run.sh`、`felix-gc.sh`、`felix-lib.sh`、`felix-slot.sh`、`felix-deploy.sh`、`felix-serve.sh`、`felix-test.sh` 與 launch.json 的 `twin-felix`／`twin-felix-ref` 仍留在 repo 但不用。`tools/felix-run.sh <ref> '<指令>' [路徑…]` 的做法（ref 的 checkout 解到 /tmp/sp2-run-*，nice 10，排 2 個 run 槽，完事複製回 `design/out/felix/<短 ref>/`，清掉 felix 上的 worktree 與 refs/runs）是 cloud-run 的前身。

@@ -18,7 +18,6 @@ restitution scale κ over the law (returning/restitution.py) from the frames aro
 when the filter starts the next flight); the planner then plans with the law × κ and σ_e its posterior σ.
 Each new flight adds the estimate's per-throw process noise; a new Return (another ball, the mode
 re-entered) starts from the prior.
-
     target: world mm, the point the ball should come down through (its height: the landing plane)
 """
 
@@ -43,6 +42,7 @@ from returning.plan import Planner, Strike
 from returning.restitution import SPAN, Restitution
 from returning.strike import law
 
+from .extfeed import ReturnExt
 from .flight import Flight, FlightSpec
 from .plan import plan_path
 from .rate import RATE
@@ -113,7 +113,7 @@ def _pose(z_b: float, a: float, b: float, s: float) -> np.ndarray:
     return np.array([s * nx, s * ny, z_b + s * nz, math.degrees(roll), math.degrees(pitch), 0.0])
 
 
-class Return(Learner):
+class Return(Learner, ReturnExt):
     def __init__(self, ball: Ball, cam: Camera, target, spec: ReturnSpec = SPEC,
                  flight_spec: FlightSpec = FlightSpec(), approach=None, base=None, glide=None):
         """approach: (plan, t0) run first (the way home); glide(setpoint) -> a plan home from wherever the setpoint
@@ -220,7 +220,7 @@ class Return(Learner):
 
     def frame(self, f, host) -> None:
         self.seen = f
-        if f.px is None or self.paths is None:
+        if f.px is None or self.paths is None or self.ext_only:
             return
         R, _ = host.belief(f.t)
         b0, r0 = self.flight.bounces, self.flight.resets

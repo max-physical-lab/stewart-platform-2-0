@@ -17,7 +17,7 @@ plus, per seed: the steady error (undisturbed, 5 s), the settling time of a 60 m
 sensitivity S(f) to a 1 m/s² table shake (the ball's error amplitude over the free ball's a/ω²: 1 = control
 does nothing), whose crossing of 1 is the rejection bandwidth.
 
-    uv run python -m host.limits [--ctl k=v,…] [--kf k=v,…] [--seeds 3] [--only kick|offset] [--quick] [-j N] [-o DIR]
+    uv run python -m host.limits [--ctl k=v,…] [--kf k=v,…] [--seeds 3] [--only kick|offset] [--quick] [-j N] [--shard i/k] [-o DIR]
     sh tools/lane.sh 6 uv run python -m host.limits --ctl guard=0 -o design/out/limits/noguard   # the cloud box
 """
 
@@ -35,6 +35,7 @@ import numpy as np
 
 from balance.control import overrides
 from balance.scenarios import LANDED_MM, SETTLE_MM
+from space import shard
 from space.cores import count, workers
 
 from . import battery as B, trial as T, world
@@ -193,19 +194,22 @@ def main() -> None:
     ap.add_argument("--norest", action="store_true", help="skip the steady/settling/sensitivity runs")
     ap.add_argument("-j", type=count, default=None)
     ap.add_argument("-o", "--out", type=Path, default=OUT)
+    shard.add(ap)
     a = ap.parse_args()
     seeds = [1] if a.quick else list(range(1, a.seeds + 1))
     names = [n for n in (*BALL, *PLATE) if a.only is None or any(s in n for s in a.only.split("|"))]
     dirs = a.dirs.split(",") if a.dirs else ["+x"] if a.quick else list(DIRS)
     w0, n = time.perf_counter(), a.j or workers()
-    with ProcessPoolExecutor(n, initializer=_init, initargs=({}, a.ctl, a.kf)) as ex:
-        refs = dict(ex.map(_reference, seeds)) if any(x in PLATE for x in names) else {}
     jobs = []
     for nm in names:
         for d in dirs if nm in BALL or PLATE.get(nm, (0,) * 6)[5] else dirs[:1]:
             jobs += [(nm, d, s, 4 if a.quick else 10, 0 if a.quick else a.bisect) for s in seeds]
+    jobs = shard.take(jobs, a.shard)  # a shard: its jobs, the references and the rest runs it needs
+    need = sorted({j[2] for j in jobs if j[0] in PLATE})
+    with ProcessPoolExecutor(n, initializer=_init, initargs=({}, a.ctl, a.kf)) as ex:
+        refs = dict(ex.map(_reference, need))
     with ProcessPoolExecutor(n, initializer=_init, initargs=(refs, a.ctl, a.kf)) as ex:
-        rest = [ex.submit(rest_job, s) for s in seeds] if a.only is None and not a.norest else []
+        rest = [ex.submit(rest_job, s) for s in shard.take(seeds, a.shard)] if a.only is None and not a.norest else []
         out = []
         for r in ex.map(ladder_job, jobs):
             out.append(r)
@@ -213,6 +217,10 @@ def main() -> None:
         rests = [f.result() for f in rest]
     a.out.mkdir(parents=True, exist_ok=True)
     rep = {"ctl": a.ctl, "kf": a.kf, "seeds": seeds, "ladders": out, "rest": rests, "wall_s": time.perf_counter() - w0}
+    if a.shard:  # the merge (tools/shardmerge.py) writes the report
+        (a.out / shard.name("limits", a.shard)).write_text(json.dumps({**rep, "shard": list(a.shard)}, indent=1))
+        print(f"shard {a.shard[0]}/{a.shard[1]}: {len(out)} ladders -> {a.out} ({rep['wall_s']:.0f} s)")
+        return
     (a.out / "limits.json").write_text(json.dumps(rep, indent=1))
     from .limits_report import markdown  # noqa: PLC0415
     (a.out / "limits.md").write_text(markdown(rep))
