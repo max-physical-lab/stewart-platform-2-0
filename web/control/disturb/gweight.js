@@ -28,7 +28,7 @@ export function attachWeight(icon, picker, radius, hud, ctx) {
   step.append(minus, kgText, plus);
   kgText.textContent = `${kept} kg`;
   step.addEventListener('pointerdown', (e) => e.stopPropagation());
-  icon.append(step);
+  icon.after(step); // a sibling: the cell itself is a button
 
   const spot = (e) => { const p = picker.plateXY(e); return p && Math.hypot(...p.xy) <= radius ? p : null; };
   function show(e) {

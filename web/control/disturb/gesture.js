@@ -55,7 +55,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     const ms = performance.now() - press.t0, r = ring(ms), J = impulseOf(ms, capOf(press.T, 'hit')), T = press.T;
     hud.ring(press.hit.P, press.hit.n, r.sweep, r.full, press.key);
     hud.say(`${LABEL.hit} ${J} ${T.unitS} · ${Math.round(100 * charge(ms))} %`, 'live', charge(ms));
-    ui({ phase: 'charge', key: press.key, frac: charge(ms) });
+    ui({ phase: 'charge', key: press.key, frac: charge(ms), J, unit: T.unitS });
     if (!r.full) frame = requestAnimationFrame(charging); // at the cap nothing changes: the ring stays red
   }
   function clear() { // nothing of a press is drawn
