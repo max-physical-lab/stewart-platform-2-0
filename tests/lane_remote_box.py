@@ -17,6 +17,7 @@ count() { echo x >> "$FAKE_DIR/n.$1"; }  # appends are atomic; a read-modify-wri
 case $cmd in
   nproc) if [ -e "$FAKE_DIR/ready" ] || [ -z "${FAKE_BOOT:-}" ]; then echo 8; else exit 255; fi ;;
   *HAVE-CODE*) cat > /dev/null
+    eval "${FAKE_SHIP_HOOK:-:}"  # (cwd: the checkout being shipped: a test records what it holds at this moment)
     if [ -n "${FAKE_SHIP_FAIL_N:-}" ]; then count shipfail  # the first N ship attempts fail the way a dropped link does
       [ "$(wc -l < "$FAKE_DIR/n.shipfail")" -gt "$FAKE_SHIP_FAIL_N" ] || { echo "ssh: connect to host 192.0.2.1 port 22: Operation timed out" >&2; exit 255; }; fi
     [ -z "${FAKE_SHIP_FAIL:-}" ] || { sleep "$FAKE_SHIP_FAIL"; touch "$FAKE_DIR/shipdone"; exit 1; }
@@ -79,7 +80,9 @@ case "$*" in
     case $dst in
       s3://*) key=${dst#s3://*/}; mkdir -p "$(dirname "$s3/$key")"; cp "$src" "$s3/$key" || exit 1
         echo x >> "$FAKE_DIR/n.s3put"; wc -c < "$src" >> "$FAKE_DIR/s3bytes" ;;
-      *) key=${src#s3://*/}; [ -e "$s3/$key" ] || exit 1; if [ "$dst" = - ]; then cat "$s3/$key"; else cp "$s3/$key" "$dst"; fi ;;
+      *) key=${src#s3://*/}; [ -e "$s3/$key" ] || exit 1
+        case $key in *objects/*) [ -z "${FAKE_S3_SLEEP:-}" ] || sleep "$FAKE_S3_SLEEP" ;; esac  # a slow downlink
+        if [ "$dst" = - ]; then cat "$s3/$key"; else cp "$s3/$key" "$dst"; fi ;;
     esac ;;
 esac
 '''

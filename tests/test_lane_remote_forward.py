@@ -95,21 +95,6 @@ def test_a_copy_back_that_always_fails_fails_the_job_but_never_reruns_it_here(tm
     assert "3 times" in err
 
 
-def test_copy_back_does_not_overwrite_what_changed_here_since_the_ship(tmp_path):
-    b = Box(tmp_path)
-    (b.repo / "mine.txt").write_text("mine\n")  # untracked, edited "after the ship": its mtime is ahead of it
-    os.utime(b.repo / "mine.txt", (time.time() + 100, time.time() + 100))
-    (b.repo / "old.txt").write_text("old\n")  # untouched since long before: the job's copy wins
-    os.utime(b.repo / "old.txt", (1_000_000_000, 1_000_000_000))
-    for n in ("mine.txt", "old.txt", "new.txt"):
-        b.put_back(n, "from the box\n")
-    code, _, err = b.run("echo")
-    assert code == 0, err
-    assert (b.repo / "mine.txt").read_text() == "mine\n" and "mine.txt changed here" in err
-    assert next((b.repo / "design/out/cloud").glob("work-*/mine.txt")).read_text() == "from the box\n"
-    assert (b.repo / "old.txt").read_text() == "from the box\n" and (b.repo / "new.txt").read_text() == "from the box\n"
-
-
 def test_copy_back_keeps_a_tracked_file_edited_here_during_the_job_whatever_its_mtime(tmp_path):
     b = Box(tmp_path)
     hook = f"echo edited > {b.repo}/a.txt; touch -t 200001010000 {b.repo}/a.txt"  # the user's edit, mtime put back

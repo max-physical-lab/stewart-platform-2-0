@@ -172,8 +172,9 @@ read -r lane_iid ip < "$CLOUD_STATE/lane"
 box=ubuntu@$ip
 
 t0=$(date +%s)
-ship_t=$t0  # a file changed here from now on is not the job's to overwrite
+cloud_pull_wait "$top"  # the previous lane's build products are still coming into this checkout: they are not for the snapshot half-there
 cloud_work_ref 2>/dev/null || to_local "could not snapshot the working tree" 1
+ship_t=$(date +%s)  # after the snapshot: a file of this second or before is in it (copy-back and pull compare content where they can, and use this for what the snapshot cannot know)
 # what each process holds (the box's lane charges it): the caller's -m, else the measured estimate of this kind of job (tools/cloud_mem.py)
 job_gb=${SP2_FWD_GB:-}; [ -n "$job_gb" ] || job_gb=$(uv run --no-project python "$here/cloud_mem.py" est "$all" 2>/dev/null) || job_gb=
 lane_prio=${SP2_LANE_PRIO:-}
@@ -236,8 +237,11 @@ if [ $ok -eq 0 ]; then  # the job ran: not again here
 fi
 if [ $ok -eq 1 ] && [ -s "$tmp/out_assets" ]; then  # the job wrote build products: they are in S3 as a set; pull them (the downlink), not as part of the results
   pull=(bash "$here/cloud-pull.sh" "$(cat "$tmp/out_assets")" --to "$top" --since "$ship_t" --alt "design/out/cloud/$short")
+  if [ -z "${SP2_SHIP_AH:-}" ] && [ -f "$tmp/manifest" ]; then  # what the ship put on the box, by content: the pull keeps only what differs from it (the pull deletes the copy)
+    cp "$tmp/manifest" "$CLOUD_STATE/pull-ship-$jobid" && pull+=(--ship "$CLOUD_STATE/pull-ship-$jobid")
+  fi
   if [ "${SP2_PULL_WAIT:-0}" = 1 ]; then "${pull[@]}" >&2 || echo "lane: pulling the build products failed (tools/cloud-pull.sh $(cat "$tmp/out_assets") to retry)" >&2
-  else "${pull[@]}" --bg >&2; fi  # in the background: SP2_PULL_WAIT=1 waits for it
+  else "${pull[@]}" --bg >&2 8>&- 9>&-; fi  # in the background (without the ship message fd: a caller reading this pipe to its end would wait for the pull): SP2_PULL_WAIT=1 waits for it
 fi
 echo "lane: remote exit $st (ship $((t1 - t0)) s, job $((t2 - t1)) s, copy back $(($(date +%s) - t2)) s)" >&2
 exit $st
