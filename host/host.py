@@ -13,6 +13,7 @@ encoder reads, so a late camera frame can be read against the plate pose of
 its exposure (`belief`):
 - "command": the setpoint in force then (the platform lags it ~4 ms, and an
   encoder zero error is invisible);
+- "lagged": the setpoint in force LAG (4 ms) earlier, which is where the platform is;
 - "encoders": FK of the encoder reads of that tick, each carried to the
   exposure at its own rate and timestamp (blind to a zero error too).
 The machine reports positions only; each drive's rate is the host's,
@@ -45,7 +46,7 @@ from .level import SENT, Level, ramp
 from .machine import Status
 from .rate import RATE
 
-BELIEFS = ("command", "encoders")
+BELIEFS = ("command", "encoders", "lagged")
 LAG = 0.004  # s: the platform follows its setpoint this far behind (the drives' following lag); belief "lagged" reads it that late
 
 
