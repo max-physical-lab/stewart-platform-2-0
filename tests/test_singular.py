@@ -64,6 +64,6 @@ def test_servo_modes_solve_the_eigenproblem(built):
     sv = json.loads((ASSETS / "servo.json").read_text())
     k, c = drive_loop(D.mech, sv["params"], sv["fixed"])
     md = servo_modes(M, k, c)
-    w2 = np.sort(np.linalg.eigvals(np.linalg.solve(M, k * np.eye(6))).real)
+    w2 = np.sort(np.real(np.linalg.eigvals(np.linalg.solve(M, k * np.eye(6)))))
     assert np.allclose(np.array(md["fn"]) * 2 * np.pi, np.sqrt(w2), rtol=1e-9)
     assert np.allclose(md["zeta"], c * np.sqrt(w2) / (2 * k), rtol=1e-9)

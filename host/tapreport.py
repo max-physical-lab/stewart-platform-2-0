@@ -59,6 +59,7 @@ def fig_peaks(ladders: list, pose: str, out: Path) -> None:
     fig, axs = plt.subplots(1, 3, figsize=(13, 4), constrained_layout=True)
     for k, (ax, sel, key, unit) in enumerate(zip(axs, (TRANS, ("-z @x110", "-z @y110"), ("roll", "pitch", "yaw")),
                                                   ("peakMm", "peakDeg", "peakDeg"), ("mm", "deg", "deg"))):
+        first = []
         for i, L in enumerate([x for x in ladders if x["pose"] == pose and x["dir"] in sel]):
             R = [r for r in L["runs"] if "refused" not in r]
             J = np.array([r["J"] for r in R])
@@ -66,16 +67,18 @@ def fig_peaks(ladders: list, pose: str, out: Path) -> None:
             ok = np.array([r["survived"] is True for r in R])
             sat = np.array([bool(r["saturated"]) for r in R])
             c = SERIES[i % len(SERIES)]
+            first.append((J[0], y[0], J[-1]))
             ax.plot(J, y, color=c, lw=1.6, label=L["dir"])
             ax.scatter(J[ok & ~sat], y[ok & ~sat], s=14, color=c, zorder=3)
             ax.scatter(J[ok & sat], y[ok & sat], s=16, facecolors="white", edgecolors=c, zorder=3)
             ax.scatter(J[~ok], y[~ok], s=26, marker="x", color=c, zorder=3)
         ax.set_xscale("log")
         ax.set_yscale("log")
-        x0 = ax.get_xlim()
-        for p, ls in ((1, ":"), (2, "--")):
-            xs = np.geomspace(x0[0], x0[1], 10)
-            ax.plot(xs, ax.get_ylim()[0] * 2 * (xs / x0[0]) ** p, color=MUTED, ls=ls, lw=0.8)
+        if first:  # the slopes through the lowest series' first rung
+            j0, y0, j1 = min(first, key=lambda f: f[1])
+            xs = np.geomspace(j0, max(f[2] for f in first), 10)
+            for p, ls in ((1, ":"), (2, "--")):
+                ax.plot(xs, 0.5 * y0 * (xs / j0) ** p, color=MUTED, ls=ls, lw=0.8)
         ax.set_xlabel("impulse J (N·s)" if k < 2 else "angular impulse (N·m·s)", fontsize=9)
         ax.set_ylabel(f"peak excursion ({unit})", fontsize=9)
         ax.set_title(("force at the top center", "edge tap (110 mm, down)", "pure torque")[k], fontsize=10, color=INK)
