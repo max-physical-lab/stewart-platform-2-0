@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from balance.ball import Ball
-from catching.oracle import A_PLAN, WINDOW, path_until
+from catching.oracle import A_TRACK as A_PLAN, WINDOW, path_until  # (Return's: the tracked accel)
 from catching.traj import Path, quintics, ramp_time
 
 from . import nbfly

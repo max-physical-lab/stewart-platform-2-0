@@ -79,7 +79,8 @@ def speed_cap(pose, direction, rpm: float = RPM) -> float:
     return crank_rate(rpm) / rate
 
 
-Z_WAIT = 85.0  # mm: the pose z a catch prefers to wait level at (wait_z: inside the plans' range)
+Z_WAIT = 25.0  # mm: the pose z a catch prefers to wait level at (wait_z: inside the plans' range): low, where the
+# slide's lateral reach and V(z) are larger (catching/lateral.py; the frontier's steer at 25, docs/catching-frontier.md)
 TRACK_MM = 0.4  # mm: a plan's tracking error on the live machine (catching/stroke.py: 500 mm/s tracked to 0.31 mm)
 
 

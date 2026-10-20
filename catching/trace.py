@@ -1,11 +1,11 @@
 """One frontier trial's time series (catching/frontier.py's point and draw): where the ball and plate are.
 
-    uv run python -m catching.trace --ball golf --h 30 --r 0 [--phi 0] [--i 0] [--variant today] [--level-scale 1]
+    uv run python -m catching.trace --ball golf --h 30 --r 0 [--phi 0] [--i 0] [--variant default] [--level-scale 1]
         [--hold 0] [-o design/out/catching]
 
 -> trace-<variant>[-lv<s>]-<ball>-h<h>-r<r>-p<φ>-<i>.json: the trial's metrics and every 10 ms: t (from the
 release), the plate's pose, the ball's plate-frame position and speed, its gap, Catch's phase and why. The trial
-is catching/frontier.py's own (its builder and draw: told, hold, belief, cameras as the variant has them).
+is catching/frontier.py's own (its builder and draw: told, hold, cameras as the variant has them).
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ def main() -> None:
     ap.add_argument("--phi", type=float, default=0.0)
     ap.add_argument("--i", type=int, default=0)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--variant", default="today", choices=sorted(VARIANTS))
+    ap.add_argument("--variant", default="default", choices=sorted(VARIANTS))
     ap.add_argument("--level-scale", type=float, default=1.0, help="the drawn level error × this (catching/frontier.py)")
     ap.add_argument("--hold", type=float, default=0.0, help="s the ball is held in view where it starts first")
     ap.add_argument("-o", "--out", type=Path, default=Path("design/out/catching"))

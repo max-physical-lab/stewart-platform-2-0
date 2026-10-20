@@ -9,12 +9,15 @@ from balance.ball import BALLS
 from catching import nbmeet
 from catching import plan as CP
 from catching.machine import heave_cap, heave_table, z_range
-from catching.oracle import A_HOLD, A_PLAN, U_GRID, WINDOW, within
+from catching.oracle import A_HOLD, A_PLAN, A_TRACK, U_GRID, WINDOW, within
 from catching.traj import G_MM, Path, quintics
 from tests.floatcmp import EPS, same
 
 NEAR = 1e-12
 
+
+A_MEET = A_TRACK  # the bit-for-bit pass's bound: the arithmetic is the same at any; at Catch's A_PLAN = A_TRACK/2 none of
+# the dock sample's 400 hops is feasible, and the pass is to compare feasible candidates too
 
 def _meet_numpy(t_s, start, t, zb, vb, fracs=None, lead=0.0, ease_a=None):
     """plan._meet before it was compiled (5bc8dfb), full rows; with the z ceiling (A56) beside its floor."""
@@ -40,7 +43,7 @@ def _meet_numpy(t_s, start, t, zb, vb, fracs=None, lead=0.0, ease_a=None):
     zt, vt = np.interp(t_s + tau, t, zb), np.interp(t_s + tau, t, vb)
     below = (zt - z >= np.where(v > 0, (v - vt) * CP.STRIKE_T, 0.0) - 1e-6).all(-1)
     peak = np.abs(acc).max(-1)
-    ok = (below & (np.abs(v) <= heave_cap(z)).all(-1) & (peak <= A_PLAN) & (z.min(-1) >= Z_MIN)
+    ok = (below & (np.abs(v) <= heave_cap(z)).all(-1) & (peak <= A_MEET) & (z.min(-1) >= Z_MIN)
           & (z.max(-1) <= Z_MAX) & (z1 >= Z_MIN) & (z1 <= Z_MAX) & (np.abs(v1) <= heave_cap(z1)))
     if dock and ease_a is not None:
         ok &= z1 - np.abs(v1) * (1.875 * np.abs(v1) / ease_a + 0.02) / 2 >= Z_MIN
@@ -56,7 +59,7 @@ def _compiled(t_s, start, t, zb, vb, fracs=None, lead=0.0, ease_a=None, first=Fa
     dock = fracs is None
     return nbmeet.meet(float(t_s), *map(float, start), t, zb, vb, np.empty(0) if dock else np.asarray(fracs, float),
                        dock, float(lead), np.nan if ease_a is None else float(ease_a), CP._LIN,
-                       CP._LIN9 * lead, *heave_table(), CP.T_MIN, CP.T_MAX, A_PLAN, *z_range(), CP.STRIKE_T, G_MM, first)
+                       CP._LIN9 * lead, *heave_table(), CP.T_MIN, CP.T_MAX, A_MEET, *z_range(), CP.STRIKE_T, G_MM, first)
 
 
 def _flights(n, seed=0, slow=False):
@@ -80,6 +83,7 @@ def test_meet_is_the_numpy_pass_bit_for_bit(kind):
         assert np.array_equal(k, k0)
         if ok0 is None:
             continue
+        assert v10 is not None and pk0 is not None  # (a meet with its ok has both)
         ok0 = np.atleast_2d(ok0)
         assert np.array_equal(ok, ok0)
         v10 = np.ascontiguousarray(np.atleast_2d(v10))
