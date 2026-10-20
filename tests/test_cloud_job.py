@@ -278,3 +278,7 @@ def test_a_lease_re_arms_the_boxs_hard_cap(tmp_path):
     assert h.job("lease", "batch-x").returncode == 0
     assert (h.home / "shutdown.args").read_text().split() == ["--no-wall", "-h", "+240"]
     assert (h.home / "lease" / "batch-x").exists()
+    (h.home / ".local" / "bin" / "shutdown").write_text('#!/bin/sh\necho "Failed to schedule" >&2\nexit 1\n')
+    r = h.job("lease", "batch-x")
+    assert r.returncode == 1 and "re-arming the hard cap failed: Failed to schedule" in r.stderr  # never silent: r5's bug would come back unseen
+    assert sorted(p.name for p in (h.home / "lease").iterdir()) == ["batch-x"]  # (every file there is a hold)

@@ -199,7 +199,7 @@ cloud_close_door() {
 
 # cloud_userdata <file> <max-min> <idle-min>: the box's own clocks as systemd units, so they survive a stop
 # and start (user-data runs once per instance; `systemd-run` units and a pending `shutdown +N` do not):
-# sp2-cap = `shutdown -h +MAX` at every boot (the hard cap counts from each start), and with idle-min > 0
+# sp2-cap = `shutdown -h +MAX` at every boot (counts from each start; a batch lease re-arms it: tools/cloud-job.sh lease), and with idle-min > 0
 # sp2-idle = the idle watchdog (tools/cloud-idle.sh). A shutdown STOPS a lane box (its disk, with ~/assets,
 # the venvs and caches, stays) and terminates a oneshot one: --instance-initiated-shutdown-behavior.
 cloud_userdata() {
