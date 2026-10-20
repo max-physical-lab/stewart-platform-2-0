@@ -17,6 +17,7 @@ the timer's 348.
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -34,7 +35,21 @@ VIEWS = ("slot_t", "send_at", "reply_win", "slot_k", "skips", "gaps", "read_at",
          "tripped", "suspect", "k_en")
 
 
+if TYPE_CHECKING:
+    from balance.bank import DriveBank
+    from balance.can import Bus
+    from balance.canbank import BusView
+    from balance.plant import Plant
+
+    class _BankedPlant(Plant):
+        bank: DriveBank  # the kernel runs only on the banked plant (Kernel.banked)
+
+
 class Kernel(FwBase):
+    if TYPE_CHECKING:  # what the kernel's paths run with (streaming: over buses; banked), narrower than FwBase's
+        p: _BankedPlant
+        bus: list[Bus] | list[BusView]
+
     def _init_kernel(self, wires: int, lag: float, period: float) -> None:
         n, nb = self.p.n, len(self.bus or ())
         self.DF = np.full((n, S.NDF), math.inf)
@@ -179,9 +194,7 @@ class Kernel(FwBase):
     def _consts(self) -> None:
         KF = self.KF
         KF[S.SPEED], KF[S.FIELD] = self.speed * RPM, self.speed
-        bank = self.p.bank
-        assert bank is not None  # (the banked plant's kernel only)
-        KF[S.SLEW] = f5_slew(self.acc) * bank.slew_scale
+        KF[S.SLEW] = f5_slew(self.acc) * self.p.bank.slew_scale
 
     def _kernel(self) -> tuple[float, float]:
         """Mark the buses the kernel sends the slot frames of (`_elig`; all of them: the timer too,
@@ -193,7 +206,6 @@ class Kernel(FwBase):
             return math.inf, self._send_wake()
         mine, w, every = math.inf, math.inf, len(self.booted) == self.p.n
         st, hold, sa = self.slot_t.tolist(), self.acq_hold.tolist(), send_at.tolist()
-        assert self.bus is not None  # (streaming: over buses)
         for k, b in enumerate(self.bus):
             l0, l1 = b.legs
             if self._elig(k, b, st, hold):
@@ -218,8 +230,6 @@ class Kernel(FwBase):
         if not self.banked or not self._streaming() or not self._elig(k := self.bus_k[b.legs[0]], b):
             return False
         self._consts()
-        bank = self.p.bank
-        assert bank is not None  # (self.banked)
-        w = bank.wires
+        w = self.p.bank.wires
         return S.send_bus(t, self._tstep, self.DF, self.DI, self.BI, self.PL, self.KF, self.WR, self.LG,
                           *self.scratch, w.f, w.k, w.i, w.s, k)

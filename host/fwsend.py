@@ -62,7 +62,7 @@ HOLD_TIMER = TICK / 2  # s: a timer frame's hold, halved (its middle after the s
 
 
 class Send(Slots, Kernel):
-    if TYPE_CHECKING:
+    if TYPE_CHECKING:  # (Kernel's narrower `bus`: the sends are called with buses, host/firmware.py)
         def _slots(self) -> None: ...  # host/firmware.py G474
 
     def _init_send(self, tim: tuple, delivery: str, shape, pattern: int, read_hz: float, quant=QUANT) -> None:
@@ -192,7 +192,6 @@ class Send(Slots, Kernel):
     def _send_wake(self) -> float:
         """Plant s: the first send due (the timer, a locked drive's slot, timer frames held)."""
         w = min(self.tim_next, float(self.send_at.min()))
-        assert self.bus is not None  # (called with buses: host/firmware.py)
         for b in self.bus:
             if self.held[b] and (a := self._acquiring(b)) < math.inf:
                 w = min(w, a)
@@ -217,7 +216,6 @@ class Send(Slots, Kernel):
         if not sending:  # an E-stop's F7 stands at once: no slot frame after it
             self.slot_t[:] = self.send_at[:] = math.inf
             self.acq_hold[:] = False
-        assert self.bus is not None  # (called with buses: host/firmware.py)
         if t >= self.tim_next:
             self.tim_next += self.tim_period
             self.tim_k += 1

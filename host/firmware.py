@@ -35,6 +35,7 @@ import heapq
 import math
 import os
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -67,8 +68,15 @@ class Calibration:
     land: np.ndarray
 
 
+if TYPE_CHECKING:
+    from balance.can import Bus
+    from balance.canbank import BusView
+
+
 class G474(Boot, Reads, Power, Send):
     REST, SETTLE, CLEAR_WAIT = REST, SETTLE, CLEAR_WAIT
+    if TYPE_CHECKING:  # None on unclocked drives, which never send (the mixins' paths run over buses: Kernel's `bus`)
+        bus: list[Bus] | list[BusView] | None
 
     def __init__(self, plant, cal: Calibration | None, speed: float, acc: int, read_hz: float, origin=None,
                  tim=(TICK, 0.0), delivery: str = "locked", shape=None, pattern: int = PATTERN, quant=QUANT):
