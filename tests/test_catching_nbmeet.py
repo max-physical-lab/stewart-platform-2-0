@@ -80,6 +80,7 @@ def test_meet_is_the_numpy_pass_bit_for_bit(kind):
         assert np.array_equal(k, k0)
         if ok0 is None:
             continue
+        assert v10 is not None and pk0 is not None  # (a meet with its ok has both)
         ok0 = np.atleast_2d(ok0)
         assert np.array_equal(ok, ok0)
         v10 = np.ascontiguousarray(np.atleast_2d(v10))
