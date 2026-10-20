@@ -80,3 +80,7 @@ uv run python -m balance.montecarlo -n 200 [--ctl k=v,…] [--kf k=v,…] -o <di
 - **2 Hz 搖晃**：一個 (方向, 種子) 從 8 掉到 3.36 m/s²（積分閘門開寬後的代價；其餘 11/12 不變）。
 - **抑制頻寬**：由量測決定。能再往上的只有感測（相機幀率／延遲；`docs/hardware/camera.md`）或前饋（頂板／底座的加速度計，現在沒有）。
 - 量測用的是剛體相機的 nominal；相機雜訊／延遲的離散取樣已在蒙地卡羅（相機延遲 10–40 ms、雜訊 0.2–1.0 px）。
+
+## 手勢（Disturb 頁）的上限：每個手勢在自己的上限下要撐得住（`host/capcheck.py`）
+
+頁面手勢的上限（`host/primitive.py` STREAM／HIT；球的是 `host/ballcaps.py`）是承諾：手在上限內做什麼，機器都不丟球、不跳脫、能回到靜止。**球的上限不能是固定牛頓**：風限（上表）是滾動加速度，力 = m·(1+k)·a；46 g 高爾夫球 0.05 N 是滾動 0.78 m/s²，超過預設控制的風限 0.476，2.7 g 乒乓球更是 18 m/s²（把球甩出板）。現在：風 = 0.3 · m·g·sin(傾角上限)（高爾夫約 0.024 N，滾動 ≈ 0.4 m/s²，與球的 k 無關，板的支撐極限恰是 g·sin(傾角)/(1+k)），敲 = 0.5 m/s × m；頁面從 hello 與每個 frame 的 `disturb.cap` 取當前球的上限。`uv run python -m host.capcheck`：每個手勢在上限下 × 機器樣本 × 方向 × 兩種球 × Balance／Stream，結果 `design/out/capcheck/`；第一次探測（1 種子，+x，golf，Balance）：桌面正弦 8 m/s² 在 1、2 Hz 丟球（梯子量到的桌搖極限 1 Hz 2、2 Hz 3.36 m/s²），其餘手勢都過——循環手勢（L）的桌面振幅上限要依頻率另訂（待完整 capcheck）。

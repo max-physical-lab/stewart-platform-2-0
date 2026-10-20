@@ -151,7 +151,8 @@ class Space:
 
     def report(self, pose) -> dict:
         """The nominal geometry at `pose`, feasible or not (no error ball):
-        {'pairs': [{a, b, d mm}] closer than the margin on the meshes (space/collide.py on_meshes; d ≤ 0: in contact, −d
+        {'pairs': [{a, b, d mm[, slack mm]}] closer than the margin on the meshes (space/collide.py on_meshes at the
+        pair's slack; d ≤ 0: in contact, −d
         how deep: space/depth.py — a lower bound, monotone only while shallow:
         a thin part's peaks at half its thickness and then falls, faces crossing
         with no vertex inside read 0; never ratchet it without a bound, as
@@ -166,8 +167,9 @@ class Space:
                 return {"reach": [i for i, ok in enumerate(r.legs_ok) if not ok]}
             rep = sp.collider.check(st := sp.collider.placement.pose_state(r), margin=sp.margin)  # the meshes, no tables
             joints = sp.limits.violations(r.q, partners=False)
-            pairs = [{"a": c["a"], "b": c["b"], "d": -sp.collider.depth(st, c["a"], c["b"])} for c in rep["collisions"]]
-        pairs += [{"a": n["a"], "b": n["b"], "d": float(n["d"])} for n in rep["near"]]
+            pairs = [{"a": c["a"], "b": c["b"], "d": -sp.collider.depth(st, c["a"], c["b"]), "slack": c["slack"]}
+                     for c in rep["collisions"]]
+        pairs += [{"a": n["a"], "b": n["b"], "d": float(n["d"]), "slack": n["slack"]} for n in rep["near"]]
         return {"pairs": pairs, "joints": [{"leg": j["leg"], "joint": j["joint"], "past": abs(j["qDeg"] - j["limitDeg"])}
                                            for j in joints]}
 

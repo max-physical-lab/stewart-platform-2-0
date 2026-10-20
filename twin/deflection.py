@@ -1,5 +1,6 @@
-"""The collision meshes (web/assets/collision.npz): every part tessellated at
-COLLIDE (twin/tessellation.py), with how far each triangle may be from the
+"""The collision meshes (web/assets/collision.npz): every colliding part
+tessellated at the coarsest of COLLIDE, COLLIDE/2, … (twin/tessellation.py)
+whose measured slack is within SLACK_MAX, with how far each triangle may be from the
 true surface it stands for (its slack). A part's true distance to another
 is at least the least, over triangle pairs, of their distance less both
 triangles' slack, so a clearance kept on the meshes at margin + their
@@ -11,8 +12,8 @@ lie on the true surface, its boundary nodes on the true edges, so a chord's
 bulge past it is sampled too), each fine node assigned to the collision
 triangle nearest to it (covered), a triangle's slack the farthest of its
 nodes (+ GAP and the fine mesh's own deflection, for the true points
-between the samples), a part past SLACK_MAX tessellated finer — on a
-curved face at
+between the samples), a part past SLACK_MAX tessellated at half the
+deflection, down to 4·FINE — on a curved face at
 least the deflection OCCT's mesher recorded for it (Poly_Triangulation::
 Deflection, measured at its own sample points: B-spline faces exceed the
 requested value, and on a small cylinder at the angular limit it misses a
@@ -22,8 +23,8 @@ tests/test_deflection.py checks the covering with another tessellation's
 nodes.
 
 The render meshes (model.glb, CHORD) are for the page; the space decides on
-these (finer: ~2.6 M triangles at 0.01 mm against 1.3 M, slack ≤ SLACK_MAX
-against the render meshes' 0.112 on B-spline faces).
+these (slack ≤ SLACK_MAX against the render meshes' 0.112 on B-spline faces;
+a pair is decided at its two parts' slack, space/collide.py pslack).
 """
 
 from __future__ import annotations
@@ -41,7 +42,7 @@ from OCP.TopLoc import TopLoc_Location
 from OCP.TopoDS import TopoDS
 
 from .nbcover import nearest
-from .tessellation import COLLIDE, SLACK_MAX, collision_stamp, content_key
+from .tessellation import CHORD, COLLIDE, SLACK_MAX, collision_stamp, content_key
 
 ANGLE = 0.35  # rad: the mesher's angular deflection (twin/glb.py's)
 FINE, FINE_ANGLE = 0.002, 0.1  # mm, rad: the tessellation whose nodes sample the true surface
@@ -131,46 +132,79 @@ def meshed(solid, tol: float = COLLIDE, angle: float = ANGLE):
 
 
 def collision_mesh(solid, tol: float = COLLIDE) -> tuple:
-    """A solid's collision mesh (V, F, S, R: face_slack; the deflection it was tessellated at),
-    its slack measured against a FINE tessellation; a part past SLACK_MAX
-    tessellated again at half the deflection (a B-spline face's true bulge
-    outruns the requested value)."""
+    """A solid's collision mesh (V, F, S, R: face_slack; the deflection it was tessellated at; the FINE
+    tessellation its slack was measured against); a part past SLACK_MAX tessellated again at half the
+    deflection (a B-spline face's true bulge outruns the requested value)."""
     fine = meshed(solid, FINE, FINE_ANGLE)
     while True:
         V, F, S, R = face_slack(meshed(solid, tol), fine)
         if not len(S) or S.max() <= SLACK_MAX or tol / 2 < 2 * FINE:  # the samples stay finer than the mesh
-            return V, F, S, R, tol
+            return V, F, S, R, tol, fine
         tol /= 2
 
 
+def certificate(solid, fine, dev: float) -> tuple:
+    """The part's certificate mesh (V, F at CHORD: the probe's fast hulls and trees, space/drift.py) and
+    eps: how far any point of the collision mesh lies from it — dev (how far the collision mesh lies from
+    the true surface: its largest slack, which is at least each curved face's recorded chord deviation)
+    plus the certificate's own slack, measured as the collision mesh's is (face_slack against the FINE
+    tessellation; a face the coarse mesh leaves bare, its true points against the whole part)."""
+    coarse = meshed(solid, CHORD, ANGLE)
+    V, F, S, _ = face_slack(coarse, fine)
+    if not len(F):
+        return V, F, 0.0
+    worst = float(S.max())
+    for f, g in zip(_faces(coarse), _faces(fine), strict=True):  # face_slack checked the pairing
+        y = _nodes(g)
+        if y is not None and len(y[1]) and ((got := _nodes(f)) is None or not len(got[1])):
+            worst = max(worst, float(covered(V, F, y[0])[1].max()) * (1 + GAP) + 2 * max(FINE, y[2])
+                        + BRep_Tool.Tolerance_s(f))
+    return V, F, worst + dev
+
+
 def collision_arrays(parts) -> dict:
-    """The parts' collision meshes, as collision.npz holds them (but the stamp and key):
-    ids, voff, foff (each part's spans), V (float64, CAD mm), F (int64, each part's
-    own vertices), S (mm per triangle), reversed (per triangle: on a reversed face,
-    space/scene.py turns it). Refuses a slack past SLACK_MAX."""
-    ids, Vs, Fs, Ss, Rs = [], [], [], [], []
+    """The colliding parts' collision meshes, as collision.npz holds them (but
+    the stamp and key): ids, voff, foff (each part's spans), V (float64, CAD
+    mm), F (int64, each part's own vertices), S (mm per triangle), reversed
+    (per triangle: on a reversed face, space/scene.py turns it); the
+    certificates' cvoff, cfoff, cV, cF and eps (per part). Refuses a slack
+    past SLACK_MAX."""
+    ids, Vs, Fs, Ss, Rs, cVs, cFs, eps = [], [], [], [], [], [], [], []
     for p in parts:
-        V, F, S, R, _ = collision_mesh(p.solid.wrapped)
+        V, F, S, R, _, fine = collision_mesh(p.solid.wrapped)
         if len(S) and S.max() > SLACK_MAX:
             raise ValueError(f"{p.id}: a collision triangle {S.max():.4f} mm off its surface, past SLACK_MAX "
                              f"{SLACK_MAX} (twin/tessellation.py): tessellate finer or raise it")
+        cV, cF, e = certificate(p.solid.wrapped, fine, float(S.max(initial=0.0)))
         ids.append(p.id)
         Vs.append(V)
         Fs.append(F)
         Ss.append(S)
         Rs.append(R)
-    return {"ids": np.array(ids), "voff": np.cumsum([0] + [len(v) for v in Vs]),
-            "foff": np.cumsum([0] + [len(f) for f in Fs]), "V": np.concatenate(Vs), "F": np.concatenate(Fs),
-            "S": np.concatenate(Ss), "reversed": np.concatenate(Rs)}
+        cVs.append(cV)
+        cFs.append(cF)
+        eps.append(e)
+    span = lambda xs: np.cumsum([0] + [len(x) for x in xs])  # noqa: E731
+    return {"ids": np.array(ids), "voff": span(Vs), "foff": span(Fs), "V": np.concatenate(Vs),
+            "F": np.concatenate(Fs), "S": np.concatenate(Ss), "reversed": np.concatenate(Rs),
+            "cvoff": span(cVs), "cfoff": span(cFs), "cV": np.concatenate(cVs), "cF": np.concatenate(cFs),
+            "eps": np.array(eps)}
+
+
+def colliding(parts, catalog: dict) -> list:
+    """The parts the space tests (catalog entries without collide: false; the others are enclosed)."""
+    return [p for p in parts if catalog["parts"][p.id].get("collide", True) is not False]
 
 
 def write_collision(parts, out, glb, key: str | None = None) -> dict:
-    """collision.npz: collision_arrays, its stamp (glb: the build's model.glb,
-    twin/tessellation.py collision_stamp) and key (content_key; twin/restamp.py
-    passes the one the tables were signed with) -> {triangles, zero (share of
-    slack-free triangles), max}."""
+    """collision.npz: collision_arrays of parts (the colliding ones: the space
+    tests no other), its stamp (glb: the build's model.glb, twin/tessellation.py
+    collision_stamp) and key (content_key; twin/restamp.py passes the one the
+    tables were signed with) -> {triangles, zero (share of slack-free
+    triangles), max, eps (the certificates' largest)}."""
     a = collision_arrays(parts)
     S = a["S"]
     np.savez_compressed(out, stamp=np.array(collision_stamp(glb)),
                         key=np.array(key or content_key(a)), **a)
-    return {"triangles": len(S), "zero": float(np.mean(S < 1e-6)), "max": float(S.max())}
+    return {"triangles": len(S), "zero": float(np.mean(S < 1e-6)), "max": float(S.max()),
+            "eps": float(a["eps"].max())}

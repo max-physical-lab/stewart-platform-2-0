@@ -47,6 +47,7 @@ from catching.plan import flight, path_until, replan
 from catching.stroke import LAG
 from catching.traj import Path
 
+from .extfeed import CatchTold
 from .flight import Flight, FlightSpec
 from .modes import Balance
 
@@ -80,7 +81,7 @@ class CatchSpec:
     # drives 128° (motor) off their reference near the R1 floor
 
 
-class Catch:
+class Catch(CatchTold):
     def __init__(self, ball: Ball, cam: Camera, balance: Balance, spec: CatchSpec = CatchSpec(),
                  flight_spec: FlightSpec = FlightSpec(), approach=None):
         """`approach` (plan, t0): a planned move to the base first (host/plan.py; the live
@@ -136,8 +137,7 @@ class Catch:
         return (max(map(abs, self.path.state[1:])) < STILL and abs(self.path.at(t, 1)) < 1e-6
                 and abs(self.path.at(t, 2)) < 1e-6)
 
-    def _glided(self, t: float) -> np.ndarray:
-        """The base (pose) on the glide home at t."""
+    def _glided(self, t: float) -> np.ndarray:  # the base (pose) on the glide home at t
         return self._pose(self.glide.at(t))  # pyright: ignore[reportOptionalMemberAccess]  # handed: the hand-off set it
 
     def _pose(self, z: float) -> np.ndarray:
@@ -227,8 +227,8 @@ class Catch:
             self.blend = (host.t, host.setpoint.copy())  # a new ball in flight: Catch's again, from here
             self._rearm(host.t, float(host.setpoint[2]))
         self.seen = f
-        if f.px is None or self.path is None:  # (approaching: no plan to read the plate from)
-            return
+        if f.px is None or self.path is None or self.ext_only:  # (approaching: no plan to read the plate from;
+            return  # ext_only: the flight is the external cameras', host/extfeed.py)
         R, _ = host.belief(f.t)
         self.flight.frame(f, R)
         if self.flight.x is not None:

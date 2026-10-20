@@ -43,22 +43,25 @@ MM = 1e-3
 
 def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = CameraSpec(),
           spec: ReturnSpec = SPEC, flight: FlightSpec = FlightSpec(), seed: int = 0, level=(0.0, 0.0),
-          target=None) -> tuple[Plant, Runner, Return]:
+          target=None, ext=None) -> tuple[Plant, Runner, Return]:
     nominal = BALLS[ball]
-    p, sim, host, sensor, link = sensed(truth or nominal, camera, seed, level)
+    p, sim, host, sensor, link = sensed(truth or nominal, camera, seed, level, ext)
     ret = Return(nominal, sensor.cam, target, spec, flight)
+    if ext is not None:  # external cameras feed the flight filter (balance/exttrack.py ExtOpt; host/extfeed.py)
+        ret.use_ext(ext.only)
     host.mode = ret  # pyright: ignore[reportAttributeAccessIssue] — Host.mode is typed as its first mode (Hold)
     return p, Runner(host, sim, sensor, link=link()), ret
 
 
 def run(case: dict, target, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = CameraSpec(),
         spec: ReturnSpec = SPEC, seed: int = 0, level=(0.0, 0.0), duration: float = DURATION,
-        poses: bool = False, throws: int = 1, launch: str | None = None, told: bool = False) -> tuple[dict, dict]:
+        poses: bool = False, throws: int = 1, launch: str | None = None, told: bool = False,
+        ext=None) -> tuple[dict, dict]:
     """`poses`: the plate's true pose every 1 ms in the log too ("poses", returning/audit.py walks them).
     `launch`: the ball leaves as drawn from that launch prior around the command (returning/early.py PRIORS;
     None or "exact": as commanded); `told`: the host is told the command's release (Return.expect)."""
     target = np.asarray(target, float)
-    p, runner, ret = setup(ball, truth, camera, spec, FlightSpec(), seed, level, target)
+    p, runner, ret = setup(ball, truth, camera, spec, FlightSpec(), seed, level, target, ext)
     runner.advance(p.t + spec.rise + WARMUP)
     before = []
     for _ in range(throws - 1):

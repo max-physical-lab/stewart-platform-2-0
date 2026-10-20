@@ -32,15 +32,6 @@ export const pushMsg = (xy) => ({ type: 'sim', action: 'disturb', target: 'plate
 export const streamMsg = (vec) => ({ type: 'sim', action: 'stream', vec: vec.map((x) => +x.toFixed(4)) });
 export const endMsg = () => ({ type: 'sim', action: 'stream', end: true });
 
-// what the cursor over a grabbable thing says (phase b: the plate)
-export const HINTS = {
-  plate: { icon: '✋', text: 'click: hit · drag: push' },
-};
-
-// the words for a gesture in progress (the host's `say` follows once it exists: host/primitive.py phrase)
-export const sayPush = (force) => `≈ Drag ${force} N`;
-export const sayHit = (J) => `≈ Tap ${J} N·s`;
-
 // a command as the user pastes it: the event's cmd under the sim disturb envelope
 export const copyText = (cmd) => JSON.stringify({ type: 'sim', action: 'disturb', ...cmd });
 

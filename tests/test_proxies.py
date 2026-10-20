@@ -64,3 +64,31 @@ def test_a_stepped_part_is_cut_at_its_step_and_its_corner_stays_empty(seed):
         assert Delaunay(pts).find_simplex(corner) >= 0
         assert all(Delaunay(p).find_simplex(corner) < 0 for p in cut)
         assert max(np.ptp(p @ R[:, 2]) for p in cut) < 30 - 10.0004 + 2e-3  # the prong's piece: the prong
+
+
+@pytest.mark.parametrize("name", ["legs/leg_0/rod_yoke/clamp_a", "legs/leg_0/rod_yoke/clamp_b",
+                                  "legs/leg_1/crank_yoke/clamp_a", "legs/leg_1/rod/end_plate_a",
+                                  "legs/leg_1/drive/motor_block"])  # an odd leg's: its drive mirrored
+def test_a_parts_tessellation_faces_out(name):
+    """The CAD's own parts (A54: reversed faces were inward, and twin/cuts.py's step
+    side flipped): the signed volume of the triangles is the solid's."""
+    import json  # noqa: PLC0415
+
+    from space.scene import ASSETS  # noqa: PLC0415
+    from twin.model import load_model  # noqa: PLC0415 — OCP and the STEP only here
+    from twin.proxies import tessellation  # noqa: PLC0415
+    ids = {e["name"]: e["id"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
+    part = next(p for p in _model(load_model) if p.id == ids[name])
+    V, F = tessellation(part)
+    a, b, c = (V[F[:, i]] for i in range(3))
+    vol = np.einsum("ij,ij->i", a, np.cross(b, c)).sum() / 6
+    assert abs(vol / part.solid.volume - 1) < 0.02, (vol, part.solid.volume)
+
+
+_MODEL = []
+
+
+def _model(load):
+    if not _MODEL:
+        _MODEL.extend(load())
+    return _MODEL
