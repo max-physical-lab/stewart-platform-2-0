@@ -27,7 +27,7 @@
 .legdots i.clearing { background: var(--warn-ink); }
 .legcell { height: 28px; border-radius: var(--radius-field); background: var(--field); display: grid; place-items: center; position: relative;
   font: var(--text-label) var(--font-mono); color: var(--ink-muted); }
-.legcell::after { content: ''; position: absolute; left: 7px; right: 7px; bottom: var(--space-1); height: 2px; border-radius: 1px;
+.legcell::after { content: ''; position: absolute; left: 7px; right: 7px; bottom: var(--space-1); height: 2px; border-radius: var(--radius-pill);
   background: var(--field-line); }
 .legcell.on::after { background: var(--ok-ink); }
 .legcell.tripped { color: var(--bad-ink); } .legcell.tripped::after { background: var(--bad-ink); }

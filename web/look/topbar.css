@@ -17,7 +17,7 @@
 .topbar h1 { font: var(--weight-strong) var(--text-ui) var(--font-mono); margin: 0; padding: 0 var(--space-2) 0 var(--space-1);
   display: flex; align-items: center; gap: var(--space-3); }
 .topbar h1::before { content: ''; width: var(--mark-size); height: var(--mark-size); border-radius: 1.5px; background: var(--kind); }
-.topbar .opt { font: var(--weight-regular) var(--text-ui-s) var(--font-mono); color: var(--ink); background: none; border: 0;
+.topbar .opt { font: var(--weight-strong) var(--text-ui-s) var(--font-mono); color: var(--ink); background: none; border: 0;
   border-radius: var(--radius-control); padding: var(--space-1) var(--space-3); cursor: pointer; transition: background 120ms, color 120ms; }
 .topbar .opt:hover:not(:disabled):not(.on) { background: var(--hover); }
 .topbar .opt.on { background: var(--pill-on); color: var(--pill-on-ink); }

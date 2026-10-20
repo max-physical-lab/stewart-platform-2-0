@@ -86,7 +86,7 @@
 .btn, .seg button, .seg-b {
   --btn-h: auto; --btn-fs: var(--text-ui); --btn-pad: var(--space-1) var(--space-5);
   --btn-bg: transparent; --btn-line: var(--field-line);
-  height: var(--btn-h); padding: var(--btn-pad); font: var(--weight-regular) var(--btn-fs)/1.4 var(--font-ui);
+  height: var(--btn-h); padding: var(--btn-pad); font: var(--weight-strong) var(--btn-fs)/1.4 var(--font-ui);
   color: var(--ink); background: var(--btn-bg); border: 1px solid var(--btn-line);
   border-radius: var(--radius-control); cursor: pointer; }
 .btn.sm, .seg.sm, .win { --btn-h: 28px; --btn-fs: var(--text-ui-s); --btn-pad: 0 var(--space-4); }
@@ -145,8 +145,8 @@ input[type=range]:disabled { opacity: var(--disabled-opacity); cursor: default; 
 /* ---------- meters, readouts, lists, tables ---------- */
 /* meter: label | track with fill (and an optional limit tick) | value */
 .meter { display: grid; grid-template-columns: 52px 1fr 13ch; gap: var(--space-3); align-items: center; margin: 1px 0; }
-.meter .track { position: relative; height: 7px; background: var(--panel-track); border-radius: 2px; overflow: hidden; }
-.meter .fill { position: absolute; inset: 0 auto 0 0; background: var(--amber); border-radius: 2px; }
+.meter .track { position: relative; height: 7px; background: var(--panel-track); border-radius: var(--radius-pill); overflow: hidden; }
+.meter .fill { position: absolute; inset: 0 auto 0 0; background: var(--amber); border-radius: var(--radius-pill); }
 .meter .fill.cool { background: var(--sky); } .meter .fill.alarm { background: var(--red); }
 .meter .val { text-align: right; font-variant-numeric: tabular-nums; }
 .meter .tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--panel-ink); opacity: 0.6; }
@@ -183,7 +183,7 @@ table.grid td, table.grid th { white-space: pre; overflow: hidden; text-overflow
 .list.hits li { cursor: pointer; } .list.hits li:hover { color: var(--accent); }
 /* the collision heat map's scale (control/heat.js; colors from the --heat-* tokens) */
 .heat-legend { margin: var(--space-2) 0 2px; font: var(--text-label) var(--font-mono); color: var(--ink-muted); }
-.heat-legend .ramp { height: 7px; border-radius: 3px; }
+.heat-legend .ramp { height: 7px; border-radius: var(--radius-pill); }
 .heat-legend .ticks { position: relative; height: 13px; margin-top: 2px; }
 .heat-legend .ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .heat-legend .ticks span:first-child { transform: none; }
