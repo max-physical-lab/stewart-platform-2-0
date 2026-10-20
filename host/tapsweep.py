@@ -12,7 +12,8 @@ columns, 1 ms for the first DENSE s, then every SPARSE s) -> DIR/traces.npz.
 modal: per pose, small taps in the six generalized directions (force x y z at
 the plate's top center, torque roll pitch yaw) at two sizes (linearity), full
 1 ms traces of MODAL_T s -> DIR/modal.npz, for host/tapmodes.py.
-Poses: POSES (offsets from home: mm, deg) and any --poses file {name: offset}.
+Poses: POSES (offsets from home: mm, deg) and any --poses file {name: offset, or
+{off, dirs: {name: a disturb's fields}}: directions of that pose's own, laddered too}.
 """
 
 from __future__ import annotations
@@ -89,8 +90,8 @@ def _reference(job):
 
 def ladder(job) -> dict:
     """One pose × direction: every rung, the margin (last pass), the first failure."""
-    pname, off, dname = job
-    base, ref, runs, traces = DIRS[dname], _refs[pname], [], {}
+    pname, off, dname, base = job
+    ref, runs, traces = _refs[pname], [], {}
 
     def run(J) -> bool | None:
         try:
@@ -158,9 +159,11 @@ def main() -> None:
     ap.add_argument("-j", type=count, default=None)
     ap.add_argument("-o", "--out", type=Path, default=OUT)
     a = ap.parse_args()
-    poses = {**POSES, **(json.loads(a.poses.read_text()) if a.poses else {})}
+    given = {**POSES, **(json.loads(a.poses.read_text()) if a.poses else {})}
     if a.only:
-        poses = {k: poses[k] for k in a.only.split(",")}
+        given = {k: given[k] for k in a.only.split(",")}
+    own = {k: v.get("dirs", {}) for k, v in given.items() if isinstance(v, dict)}
+    poses = {k: (v["off"] if isinstance(v, dict) else v) for k, v in given.items()}
     dirs = a.dirs.split(",") if a.dirs else list(DIRS)
     n, w0 = a.j or workers(), time.perf_counter()
     with ProcessPoolExecutor(min(n, len(poses))) as ex:
@@ -178,7 +181,8 @@ def main() -> None:
             np.savez_compressed(a.out / "modal.npz", **arrays)
             (a.out / "modal.json").write_text(json.dumps({"poses": poses, "reached": reached, "metrics": metrics}, indent=1))
         else:
-            jobs = [(p, poses[p], d) for p in poses for d in dirs]
+            jobs = [(p, poses[p], d, DIRS[d]) for p in poses for d in dirs]
+            jobs += [(p, poses[p], d, v) for p in own for d, v in own[p].items()]
             jobs.sort(key=lambda j: j[2] not in ("+x", "-x", "+y", "-y"))  # the long ones (side taps trip) first
             out, traces = [], {}
             for r in ex.map(ladder, jobs):

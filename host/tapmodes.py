@@ -104,6 +104,30 @@ def frf(h: np.ndarray, dt: float) -> dict:
     return out
 
 
+def model(poses: dict) -> dict:
+    """The servo-spring model's modes at home + each offset (mech/singular.py servo_modes): {pose: {fn, zeta}}."""
+    from mech.dynamics import Dynamics  # noqa: PLC0415
+    from mech.model import mech_model  # noqa: PLC0415
+    from mech.singular import drive_loop, servo_modes  # noqa: PLC0415
+    from space.platform import Platform  # noqa: PLC0415
+    from space.scene import ASSETS, load_scene  # noqa: PLC0415
+    scene = load_scene()
+    mech = mech_model(load_scene(meshes="render").meshes, scene.catalog, scene.rig)
+    sv = json.loads((ASSETS / "servo.json").read_text())
+    k, c = drive_loop(mech, sv["params"], sv["fixed"])
+    home = np.array(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
+    P = Platform(scene.rig)
+    D, out = Dynamics(P, mech), {}
+    for name, off in poses.items():
+        pose = home + np.asarray(off, float)
+        P.reset()
+        if not P.solve(pose).ok:
+            continue
+        m = D.model(pose)
+        out[name] = servo_modes(m["M"], k, c)
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("dir", type=Path)
@@ -111,17 +135,18 @@ def main() -> None:
     npz = np.load(a.dir / "modal.npz")
     meta = json.loads((a.dir / "modal.json").read_text())
     poses = meta.get("poses", POSES)
-    report = {}
+    report, pred = {}, model(poses)
     for p in poses:
         h0 = markov(npz, p, MODAL_SIZES[0], 1e-3)
         if h0 is None:
             continue
-        report[p] = {"modes": stable(h0, 1e-3), "frf": frf(h0, 1e-3)}
+        report[p] = {"modes": stable(h0, 1e-3), "frf": frf(h0, 1e-3), "model": pred.get(p)}
         h1 = markov(npz, p, MODAL_SIZES[1], 1e-3)
         if h1 is not None:  # linearity: the peak response per unit impulse at 4× the impulse over at 1×
             report[p]["linearity"] = (np.abs(h1).max(0).diagonal() / np.abs(h0).max(0).diagonal()).round(3).tolist()
         ms = ", ".join(f"{m['f']:.1f} Hz ζ {m['zeta']:.2f}" for m in report[p]["modes"])
-        print(f"{p:16} {ms}")
+        mm = ", ".join(f"{f:.1f}" for f in (pred.get(p) or {}).get("fn", []))
+        print(f"{p:16} {ms}   (model {mm})")
     (a.dir / "modes.json").write_text(json.dumps(report, indent=1))
     print(f"-> {a.dir / 'modes.json'}")
 

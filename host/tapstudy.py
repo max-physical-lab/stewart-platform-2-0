@@ -32,17 +32,25 @@ from . import trial as T
 from .response import Response
 
 SAMPLE = T.SAMPLE  # s
-SETTLE_S = 2.5  # s after the stream's target was set: the plate at rest at its pose
+SETTLE_S, STILL, TRAVEL = 1.0, 0.3, 15.0  # s: the plate at rest after its setpoint stopped (hold)
 RESID = 0.2  # s: the residual's window at the end of the trace
 SKIP = ("ball", "puck", "floor", "weight")  # geoms whose contacts are not the machine's own
 
 
 def hold(off, seed: int) -> Any:
-    """A Stream session holding home + off, run to t0 (T_D + SETTLE_S when off is not zero)."""
+    """A Stream session holding home + off, at rest: when off is not zero, streamed there and run until the
+    host's setpoint has not moved for STILL s (it reached the target or the wall stopped it; at most
+    TRAVEL s), then SETTLE_S more."""
     s: Any = T.session("stream", seed)
     off = np.asarray(off, float)
     if np.any(off):
         s._apply({"type": "stream", "pose": (s.plant.home + off).tolist()})
+        last, still, t0 = s.host.setpoint.copy(), 0.0, s.plant.t
+        while still < STILL and s.plant.t - t0 < TRAVEL:
+            T._run(s, 0.05)
+            now = s.host.setpoint.copy()
+            still = still + 0.05 if np.abs(now - last).max() < 1e-6 else 0.0
+            last = now
         T._run(s, SETTLE_S)
     return s
 
