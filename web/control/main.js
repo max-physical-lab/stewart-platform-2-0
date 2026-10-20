@@ -97,7 +97,7 @@ function build(app, link, first) {
     body: inspect.collide }); // inspect.js's card body, on the desk
   const catcher = makeCatch(app, { sim: link.sim, desk, feed });
   const returner = returnCard(desk, link.send, app.v); // Return's target and strike (host/returner.py)
-  const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls, router }); // the world's loads (their gestures are the Disturb tool's)
+  const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls, router, onLoads: (on) => bar?.loads(on) }); // the world's loads (their gestures are the Disturb tool's)
   const timeline = timelinePanel(desk, feed);
   const tracking = trackingPanel(desk, feed);
   const drives = drivesPanel(desk, feed, { rpmMax: first.rpmMax, torqueShare: first.torqueShare });
@@ -177,7 +177,7 @@ function build(app, link, first) {
       ['stream', 'Stream', 'sliders streamed live', 'Manual']],
     onMode: setMode, onGhost: (on) => ghost.visible(on && powered), onStop: () => link.send({ type: 'power', action: 'stop' }),
     onRate: (k) => link.sim('timescale', { k }), // the session's: every page shows it (frames)
-    feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button,
+    feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button, onEndLoads: () => disturbs.stopAll(),
   });
   bar.tools(router); // ✥ Move pose | ✋ Disturb: the tool of a press on the view
   const refusals = makeRefusals({ now, pose, move, script, catcher, returner, power, disturbs, modeAsked, bar, pause, mode: () => mode });

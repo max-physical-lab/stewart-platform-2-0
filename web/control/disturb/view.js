@@ -22,7 +22,7 @@ const PAUSED = 'Resume to disturb';
 
 // send(msg): to the host; desk, feed: the page's; controls: the orbit's (the ✕ chips follow it);
 // router: pointer.js, which gives each press to one owner by the tool picked
-export function makeDisturb(app, { send, desk, feed, controls, router }) {
+export function makeDisturb(app, { send, desk, feed, controls, router, onLoads = (..._a) => {} }) {
   const state = { kind: 'hit', lift: false, pct: 100, dir: 0, twist: 1 };
   const paused = () => document.body.classList.contains('sim-paused'); // pause.js: the badge is up while paused or resuming
   let caps = null, ball = null, lastUi = null, isPaused = paused(), shownDone = null, dock = null;
@@ -78,6 +78,7 @@ export function makeDisturb(app, { send, desk, feed, controls, router }) {
     frame(f) {
       router.sync(); // the mode or the power moved: the default tool follows
       const d = f.sim?.disturb ?? null;
+      onLoads(!!d && (!!d.weight || d.events.some((e) => e.live))); // a load acts: the bar's End loads shows
       ball = f.sim?.ball ? { pos: f.sim.ball.pos, radius: f.sim.radius } : null;
       if (d?.cap && caps && (caps.stream.ball !== d.cap.stream || caps.hit.ball !== d.cap.hit)) { // another ball: its own caps
         caps = { ...caps, stream: { ...caps.stream, ball: d.cap.stream }, hit: { ...caps.hit, ball: d.cap.hit } };
@@ -100,6 +101,7 @@ export function makeDisturb(app, { send, desk, feed, controls, router }) {
       const a = d.applied, dev = Math.hypot(s[0] - h.setpoint[0], s[1] - h.setpoint[1], s[2] - h.setpoint[2]);
       return { dF: Math.max(Math.hypot(...a.force), Math.hypot(...a.now)), dM: Math.hypot(...(a.torque ?? [0, 0, 0])), dDev: dev };
     },
+    stopAll: () => card.stopAll(),
     failed: (msg) => { card.failed(msg); hud.result(msg, 'bad'); gesture.cancel(); }, // a refused load: no hand still pushing it
   };
 }

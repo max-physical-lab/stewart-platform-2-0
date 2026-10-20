@@ -27,7 +27,7 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
   const apply = button('Apply', () => fire(), true);
   const endAll = () => { status.set(''); send({ type: 'sim', action: 'undisturb' }); };
   const stop = el('button', { class: 'btn', type: 'button', title: 'end every load and take the weight off (always on)',
-    'aria-label': 'End loads', onclick: endAll }, 'End loads');
+    'aria-label': 'End loads', 'data-c': 'also', onclick: endAll }, 'End loads');
   const list = el('ol', { class: 'dist-events', 'data-min': 'm' });
   const saidText = el('span', { class: 'said-text note' }, 'nothing applied yet');
   const copy = el('button', { class: 'btn', title: 'copy the last load as a command (for scripts and agents)', disabled: '' }, 'copy as command');
