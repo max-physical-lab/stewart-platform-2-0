@@ -1,0 +1,47 @@
+"""ident/extrinsics.py with a hidden camera offset (docs/bringup.md §4): the under-plate camera from the marker pattern at
+the homing poses, the rim cameras from a jig. Pixel geometry only (no plant): lane, because the camera model loads mujoco."""
+
+import numpy as np
+import pytest
+
+from balance.camera import Camera
+from balance.extcam import preset
+from ident import extrinsics as X
+from ident.calibrate import BASES, HOME
+from ident.marker import MARKS, pixels
+
+POSES = [HOME, *BASES]  # the plate where the §2 holds put it
+
+
+@pytest.mark.parametrize("seed, mm, deg, df", [(0, 1.0, 0.5, 0.002), (1, 3.0, 1.0, 0.005), (2, 5.0, 2.0, -0.008), (3, 3.0, 2.0, 0.01)])
+def test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses(seed, mm, deg, df, rig_json):
+    rng = np.random.default_rng(seed)
+    cam0 = Camera(rig_json)
+    hidden = np.r_[rng.normal(0, mm / np.sqrt(3), 3), rng.normal(0, deg / np.sqrt(3), 3), df]
+    truth = X.moved(cam0, hidden)
+    # the plate stands where §2 left it (0.07 mm / 0.01° rms), the pixels are a hold's mean (0.3 px / √100)
+    poses = [np.asarray(p, float) + np.r_[rng.normal(0, 0.1, 3), rng.normal(0, 0.01, 3)] for p in POSES]
+    obs = [(p, pixels(q, truth) + rng.normal(0, 0.03, (len(MARKS), 2))) for p, q in zip(POSES, poses)]
+    before = X.plate_error(truth, cam0)
+    d, cov, rms = X.solve(cam0, obs, sd_px=0.03)
+    after = X.plate_error(truth, X.moved(cam0, d))
+    assert before["rms"] > 0.5 * mm  # the offset matters
+    assert after["rms"] < 0.2 and after["max"] < 0.5, (before, after, d, hidden)  # mm on the plate
+    assert rms < 0.15  # px
+
+
+@pytest.mark.parametrize("seed, mm, deg", [(0, 1.0, 0.5), (1, 3.0, 1.0), (2, 5.0, 2.0)])
+def test_a_rim_camera_is_found_from_a_jig_on_the_plate(seed, mm, deg):
+    rng = np.random.default_rng(seed)
+    cams = preset("ext3").cams
+    jig = np.array([[x, y, z] for x in (-60.0, 60.0) for y in (-60.0, 60.0) for z in (150.0, 250.0, 350.0)])  # plate frame, mm
+    volume = np.array([[x, y, z] for x in (-100.0, 0.0, 100.0) for y in (-100.0, 0.0, 100.0) for z in (200.0, 400.0)])
+    for cam in cams:
+        hidden = np.r_[rng.normal(0, mm / np.sqrt(3), 3), rng.normal(0, deg / np.sqrt(3), 3)]
+        truth = X.moved_ext(cam, hidden)
+        visible = truth.in_view(jig, 20.0)
+        px = truth.project(jig[visible])[0] + rng.normal(0, 0.1, (visible.sum(), 2))  # a still jig: the mean of many frames
+        d, cov, rms = X.solve_ext(cam, jig[visible] + rng.normal(0, 0.2, (visible.sum(), 3)), px, sd_px=0.1)
+        before, after = X.ray_error(truth, cam, volume), X.ray_error(truth, X.moved_ext(cam, d), volume)
+        assert visible.sum() >= 6
+        assert after["rms"] < 1.0 and after["rms"] < 0.5 * before["rms"], (before, after)
