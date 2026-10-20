@@ -13,7 +13,7 @@ catching/frontier.py --level-scale 0 for its "level known" rung.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import Callable
 
@@ -30,6 +30,7 @@ class Variant:
     catch: type = Catch  # the host's Catch mode
     ext: object = None  # balance/exttrack.py ExtOpt: the plate-rim cameras feed the flight filter (None: the camera alone)
     told: bool | str = False  # the oracle: the host is told the release state (catching/trial.py run)
+    belief: str = "command"  # the host's plate-pose belief (host/host.py BELIEFS: "lagged" = where the plate is)
 
 
 def today() -> Variant:
@@ -122,6 +123,13 @@ def gentle(base: str, patch: Callable[[], Variant]) -> Callable[[], Variant]:
     return make
 
 
+def lagged(base: str) -> Callable[[], Variant]:
+    """A variant with the host believing the lagged plate pose (host/host.py pose_at "lagged")."""
+    def make() -> Variant:
+        return replace(VARIANTS[base](), belief="lagged")
+    return make
+
+
 def waiting(z: float, kind: str) -> Callable[[], Variant]:
     """Today's planner waiting at pose z (the lateral reach and V(z) grow below 85: catching/lateral.py):
     as it is ("wait"), with the intercept slide, or with the slide and the steering tilt."""
@@ -139,5 +147,6 @@ VARIANTS: dict[str, Callable[[], Variant]] = {"today": today, "today_blend": tod
                                                                           "ext3_listed", "ext3_fish160", "ext3_fish180")}, "oracle": oracle_,
                                                **{f"{b}_{g.__name__}": gentle(b, g) for b in ("steer25", "today_blend")
                                                   for g in (acc_half, acc_quarter, speed_low)},
+                                               **{f"{b}_lagged": lagged(b) for b in ("today", "steer25_acc_half")},
                                                **{f"{k}{z}": waiting(float(z), k) for z in (10, 25, 40, 60)
                                                   for k in ("wait", "intercept", "steer")}}

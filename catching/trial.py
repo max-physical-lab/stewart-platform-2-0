@@ -61,11 +61,12 @@ DURATION = 2.5  # s after it
 def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
         spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
         level=(0.0, 0.0), duration: float = DURATION, catch: type[Catch] = Catch, hold: float = 0.0, ext=None,
-        told: bool | str = False) -> tuple[dict, dict]:
+        told: bool | str = False, belief: str = "command") -> tuple[dict, dict]:
     """`ext` (balance/exttrack.py ExtOpt): external cameras feed the flight filter (None: the camera under the plate
     alone, as ever). `told`: the host is told the release at once (host/extfeed.py `expect`: the exact release state on
     the nominal flight; "hold": and the cameras no longer correct it, the L3 ceiling); its decision is in the metrics' "told"."""
     p, runner, live, control = setup(ball, truth, camera, spec, flight, seed, level, catch, ext)
+    runner.host.belief_kind = belief  # (host/host.py BELIEFS; "command" as Host builds it)
     runner.advance(p.t + spec.rise + WARMUP)
     p.place_ball(case["xy"], case["height"], case.get("v", (0.0, 0.0, 0.0)))
     if hold > 0:  # held still where it starts (a hand, a holder), in the camera's view, then let go
