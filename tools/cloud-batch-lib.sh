@@ -55,7 +55,7 @@ refresh_jobs() {  # re-read the queue (under the lock): unseen ids are appended 
       i=$N; N=$((N + 1)); [ "$paths" != - ] || paths=; newjobs=1
       J_id[i]=$id J_owner[i]=$owner J_ref[i]=$ref J_n[i]=$n J_est[i]=$est J_paths[i]=$paths J_cmd[i]=$cmd
       J_dir[i]=${dir:-$top}; J_st[i]=0; J_try[i]=0; J_blk[i]=0; J_prio[i]=$prio J_mem[i]=$mem J_ah[i]=$ah J_add[i]=$added
-      J_mb[i]=2000 J_mk[i]=default J_cf[i]=800 J_noopp[i]=0
+      J_mb[i]=2000 J_mk[i]=default J_cf[i]=800 J_noopp[i]=0 J_save[i]=0
       ! awk -F'\t' -v id="$id" '$2 == "noopp" && $3 == id { f = 1 } END { exit !f }' "$J" 2>/dev/null || J_noopp[i]=1  # (a job the box took back once, in an earlier run too)
     fi
     if [ "${J_st[i]}" = 0 ]; then order="$order $i"; fi
@@ -207,9 +207,10 @@ schedule() {  # runs until the queue is drained (and, with --follow M, has staye
         else record_end "$i" "$rc" failed; fi
       else  # still running: a log that has not grown for $stall s is a stalled job
         sz=$(( $(wc -c < "$bdir/${J_id[i]}.log" 2>/dev/null || echo 0) ))
-        if [ "$sz" != "${J_osz[i]}" ]; then J_osz[i]=$sz J_oat[i]=$now
-        elif [ $((now - J_oat[i])) -ge "$stall" ]; then
-          echo "cloud-batch: ${J_id[i]} silent for ${stall}s: killing (stalled)" >&2
+        if [ "$sz" != "${J_osz[i]}" ]; then J_osz[i]=$sz J_oat[i]=$now J_save[i]=0
+        elif [ $((now - J_oat[i])) -ge "$stall" ] && stall_check "$i" "$now" "$stall"; then  # (tools/cloud-batch-stall.sh: silent AND no CPU on the box)
+          echo "cloud-batch: ${J_id[i]} silent for $((now - J_oat[i]))s and $why: killing (stalled)" >&2
+          stall_kills=$((stall_kills + 1))
           kill_tree "$pid"; wait "$pid" 2>/dev/null || :
           record_end "$i" 124 stalled
         fi
@@ -274,7 +275,7 @@ write_summary() {
 
 write_kpi() {  # the batch's KPI line (kpi.jsonl next to the batch dirs) and the same block at the end of its summary (tools/cloud_kpi.py)
   local out
-  { echo "over_starts=$over_starts"; echo "opp_starts=$opp_starts"; echo "opp_kills=$opp_kills"; echo "opp_stops=$opp_stops"; echo "opp_lost_s=$opp_lost_s"; echo "queued_s=$queued_s"; echo "lowload_s=$lowload_s"; echo "hard=$HARD"; echo "idle_work_slot_s=$idle_work_slot_s"; echo "mem_blocked_s=$mem_blocked_s"; echo "gate_held_s=$gate_held_s"
+  { echo "over_starts=$over_starts"; echo "opp_starts=$opp_starts"; echo "opp_kills=$opp_kills"; echo "opp_stops=$opp_stops"; echo "opp_lost_s=$opp_lost_s"; echo "stall_kills=$stall_kills"; echo "stall_saves=$stall_saves"; echo "queued_s=$queued_s"; echo "lowload_s=$lowload_s"; echo "hard=$HARD"; echo "idle_work_slot_s=$idle_work_slot_s"; echo "mem_blocked_s=$mem_blocked_s"; echo "gate_held_s=$gate_held_s"
     echo "t_start=$t_start"; echo "t_end=$(bnow)"; echo "nvcpu=$nvcpu"; echo "slots=$SLOTS"; echo "rate=${box_rate:-$CLOUD_RATE}"; echo "interrupted=$interrupted"; echo "queue=${Q%.tsv}"; } > "$bdir/meta"
   out=$(uv run --no-project python "$here/cloud_kpi.py" record "$bdir" --out "${SP2_BATCH_OUT:-$top/design/out/cloud}/kpi.jsonl" 2>&1) || out="KPI: failed: $out"
   { echo; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$summary"

@@ -11,8 +11,10 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 export AWS_PAGER="" AWS_DEFAULT_REGION=$CLOUD_REGION
 q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }  # one shell word, quotes and all
+# (a box under load answers slowly, not never: at load 54 on 32 cores the handshake outlasted 10 s and ssh to it timed out. 20 s to connect; a connection that goes quiet is dropped
+# after SAI x SAC = 15 x 8 = 120 s, not 180; callers that must know fast pass CLOUD_CT / CLOUD_SAI / CLOUD_SAC)
 _ssh_raw() {  # a throwaway host: its key changes every run, so it is not remembered
-  ssh -i "$CLOUD_KEY_FILE" -o BatchMode=yes -o ConnectTimeout=${CLOUD_CT:-10} -o ServerAliveInterval=30 -o ServerAliveCountMax=6 \
+  ssh -i "$CLOUD_KEY_FILE" -o BatchMode=yes -o ConnectTimeout=${CLOUD_CT:-20} -o ServerAliveInterval=${CLOUD_SAI:-15} -o ServerAliveCountMax=${CLOUD_SAC:-8} \
     -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR $(mux_opts) "$@"
 }
 # ssh_: every caller's ssh. The SSH rule in the security group holds this caller's /32 (cloud_open_door), and the box may outlive
@@ -23,7 +25,7 @@ _ssh_raw() {  # a throwaway host: its key changes every run, so it is not rememb
 ssh_() {
   local rc=0 t0=$SECONDS d=0
   _ssh_raw "$@" || rc=$?
-  [ $rc -eq 255 ] && [ $((SECONDS - t0)) -le $((${CLOUD_CT:-10} + 3)) ] && [ -z "${SP2_NO_DOOR_RETRY:-}" ] || return $rc
+  [ $rc -eq 255 ] && [ $((SECONDS - t0)) -le $((${CLOUD_CT:-20} + 3)) ] && [ -z "${SP2_NO_DOOR_RETRY:-}" ] || return $rc
   [ "$(mtime_age "$CLOUD_STATE/door-ok")" -ge "${SP2_DOOR_CACHE_S:-15}" ] || return $rc
   [ "$(mtime_age "$CLOUD_STATE/door-unknown")" -ge "${SP2_DOOR_UNKNOWN_S:-60}" ] || return $rc  # (could not tell a moment ago: not every ssh failure asks again)
   cloud_door_open || d=$?

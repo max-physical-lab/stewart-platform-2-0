@@ -49,7 +49,7 @@ def test_the_reading_is_one_ssh_to_the_box_the_state_file_names_and_no_aws(tmp_p
     "<busy> <total> <MemTotal kB> <MemAvailable kB> <load x 100>"; no lane known = no reading (exit 1). A stand-in ssh first on the PATH: nothing leaves this machine."""
     bin_ = tmp_path / "bin"
     bin_.mkdir()
-    (bin_ / "ssh").write_text(f'#!/bin/sh\necho "$@" > {tmp_path}/args\necho "123 456 65536 32768 250"\n')
+    (bin_ / "ssh").write_text(f'#!/bin/sh\necho "$@" > {tmp_path}/args\ncat > {tmp_path}/stdin\necho "123 456 65536 32768 250"\n')
     (bin_ / "aws").write_text(f'#!/bin/sh\necho aws >> {tmp_path}/aws\nexit 1\n')
     for f in bin_.iterdir():
         f.chmod(0o755)
@@ -62,7 +62,9 @@ def test_the_reading_is_one_ssh_to_the_box_the_state_file_names_and_no_aws(tmp_p
     r = subprocess.run(["bash", str(ROOT / "tools" / "cloud-cpu.sh")], env=env, capture_output=True, text=True, timeout=30)
     assert r.returncode == 0 and r.stdout.split() == ["123", "456", "65536", "32768", "250"], r
     args = (tmp_path / "args").read_text()
-    assert "ubuntu@203.0.113.9" in args and "/proc/stat" in args and "MemAvailable" in args and "/proc/loadavg" in args and "ControlMaster=auto" in args and not (tmp_path / "aws").exists(), args
+    script = (tmp_path / "stdin").read_text()  # the box's side goes in on stdin (tools/cloud-cpu-remote.sh)
+    assert "ubuntu@203.0.113.9" in args and "sh -s" in args and "ControlMaster=auto" in args and not (tmp_path / "aws").exists(), args
+    assert "/proc/stat" in script and "MemAvailable" in script and "/proc/loadavg" in script and "sp2-job-" in script
 
 
 def test_cloud_cpu_learns_the_share_like_the_memory(tmp_path, monkeypatch):

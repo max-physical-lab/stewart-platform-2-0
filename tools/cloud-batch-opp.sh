@@ -3,7 +3,7 @@
 # normal rules refuse for the CHARGED memory may start opportunistically when the box MEASURES room, best-effort QoS:
 #   admit   the box's measured memory only: used (MemTotal - MemAvailable of the newest reading) + the full charge of every guaranteed job under SP2_BATCH_OPP_RAMP_S (300) s
 #           old (still ramping to its peak) + the job's charge (SP2_BATCH_OPP_CHARGE_PCT of it, 100) + a reserve (SP2_BATCH_OPP_RESERVE_PCT, 15, of the lane share) <= the lane
-#           share (MEMFULL). NO CPU condition (the CPU is a rate): only a thrash guard, the 60 s mean runnable load (loadavg x 100, load_c) under 2 x vCPU. Also: no test gate
+#           share (MEMFULL). NO CPU condition (the CPU is a rate): only a thrash guard, the 60 s mean runnable load (loadavg x 100, load_c) under SP2_BATCH_LOAD_MAX_PCT (150) % of the vCPUs. Also: no test gate
 #           about, busy + n under the hard cap (CAP), SP2_BATCH_OPP_GAP_S (20) s since the last start, a fresh memory reading, a job that was never killed, not the starved head.
 #   account an opportunistic job is outside the budget: no charged memory (memuse), no head reservation, not in the slot test of the guaranteed jobs (oppn is subtracted);
 #           it is in busy (display, the hard cap) and status shows opp=<running opportunistic jobs>.
@@ -41,7 +41,7 @@ opp_fits() {  # opp_fits <index>: may this job start opportunistically now? (the
   [ "${SP2_BATCH_OPP:-1}" != 0 ] && [ "${J_noopp[i]:-0}" != 1 ] && [ "$i" != "${starved:-}" ] && [ "$mem_avail_mb" -ge 0 ] && [ "$MEMFULL" -gt 0 ] || return 1
   [ "$gates_live" -eq 0 ] && [ $((busy + J_n[i])) -le "$CAP" ] || return 1  # (no test gate about; the processes forked stay under the hard cap)
   [ $(($(bnow) - last_start)) -ge "${SP2_BATCH_OPP_GAP_S:-20}" ] || return 1  # (the probe runs every 10 s: the next reading has seen the last start)
-  [ "$load_c" -lt 0 ] || [ "$load_c" -lt $((nvcpu * 200)) ] || return 1  # thrash guard: the 60 s mean runnable load (loadavg) is under 2 x vCPU
+  [ "$load_c" -lt 0 ] || [ "$load_c" -lt $((nvcpu * ${SP2_BATCH_LOAD_MAX_PCT:-150})) ] || return 1  # thrash guard: the 60 s mean runnable load (loadavg) is under 1.5 x vCPU (at 54 on 32 the ssh to the box timed out)
   [ $((mem_total_mb - mem_avail_mb + $(opp_ramp_mb) + J_n[i] * J_mb[i] * ${SP2_BATCH_OPP_CHARGE_PCT:-100} / 100 + MEMFULL * ${SP2_BATCH_OPP_RESERVE_PCT:-15} / 100)) -le "$MEMFULL" ]
 }
 
