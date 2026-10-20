@@ -87,7 +87,7 @@ def now(p, e: dict) -> float | None:
     if row is None:
         return None
     col, v = {"force": (0, e.get("dir")), "torque": (3, e.get("axis")), "base": (6, e.get("dir"))}[e["on"]]
-    return round(float(np.dot(row[col:col + 3], v)), 5)
+    return round(float(np.dot(row[col:col + 3], v if v is not None else (0.0, 0.0, 0.0))), 5)
 
 
 def stream_cap(self, on: str) -> float:
