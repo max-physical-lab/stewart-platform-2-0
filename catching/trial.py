@@ -107,6 +107,13 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | No
     return p, Runner(host, sim, sensor, link=link()), catch, control
 
 
+def onsets(f: np.ndarray, gap: np.ndarray) -> np.ndarray:
+    """Row indices where a ball–plate contact starts: the normal force read off MuJoCo's contacts (on the
+    multirate plant only at macro steps: a short impact can read 0 N throughout) or the ball in the plate."""
+    on = (f > 0) | (gap <= 0)
+    return np.flatnonzero(on[1:] & ~on[:-1]) + 1
+
+
 def limits(log: Log, sent: list, p: Plant) -> dict:
     """The drives' limits from the release on: rpm_max (the motor speed the host's crank angles ask: their
     rate × the gearbox, against the F5 cap RPM_MAX), load_max (1 = torque ceiling), follow_err_deg and
@@ -132,7 +139,7 @@ def quality(log: Log, xy: np.ndarray, extra: np.ndarray, p: Plant, t0: float, ta
     L = log.array()
     t, gap, vz, f = L[:, 0], L[:, 2], L[:, 3], L[:, 4]
     v_plate = np.gradient(L[:, 1], t)
-    onset = np.flatnonzero((f[1:] > 0) & (f[:-1] == 0)) + 1
+    onset = onsets(f, gap)
     v_rel = v_plate[onset - 1] - vz[onset - 1]
     near = np.hypot(*(xy - np.asarray(target)).T) < REST_R
     k = max(int(round(REST_AVG / np.median(np.diff(t)))), 1)  # the speed over REST_AVG: one step's is the drives' chatter
@@ -164,7 +171,7 @@ def metrics(log: Log, xy: np.ndarray, catch: Catch, p: Plant, t0: float, target)
     lost = bool(not np.isfinite(gap[-1]) or gap[-1] < -5 or np.hypot(*xy[-1]) > edge)
     handed = catch.hand_offs[0] if catch.hand_offs else None  # (a ball lost after it: Catch waits again)
     events = [ev for _, evs in catch.past for ev in evs] + catch.events  # every catch's, re-arms included
-    onset = np.flatnonzero((f[1:] > 0) & (f[:-1] == 0)) + 1
+    onset = onsets(f, gap)
     out = {"lost": lost, "touches": sum(ev["kind"] == "touch" for ev in events),
            "holds": sum(ev["kind"] == "hold" for ev in events),
 

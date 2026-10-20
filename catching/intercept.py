@@ -33,6 +33,7 @@ A_LAT = 15000.0  # mm/s²: sideways planned acceleration (the heave plans 30 000
 CRANK_SHARE = SPEED_SHARE  # of the host's crank-rate cap for the heave and the slide together (the planners' share)
 JAC_EVERY = 5  # samples (DT) between the crank-rate checks
 MARGIN = 3.0  # mm inside the certified rays: the polygon between them is interpolated (module doc)
+STOPS = 6  # braking times tried, each 1.3× the last
 GUARD = 0.03  # s: the slide ends this long before the first contact (an estimate's 3σ of t)
 HELD_N = 6  # frames (50 ms) that show a held ball: sideways within HELD_MM, not falling faster than HELD_VZ
 HELD_MM, HELD_VZ = 1.5, 250.0  # (a let-go ball falls 490 mm/s after 50 ms; depth noise ~5 mm at 0.5 m)
@@ -115,7 +116,8 @@ def _ok(xs: Path, ys: Path, t0: float, t1: float, z: Path) -> bool:
 def slide(xs: Path, ys: Path, t_in: float, goal, t_end: float, z: Path) -> tuple[Path, Path, float]:
     """(x path, y path, share): from the slide in force cut at t_in to rest at the largest share of the
     way to `goal` (pose x, y) that it reaches by t_end within the checks (_ok); share 0 holds where the
-    cut ends at rest (a moving cut that cannot stop in time keeps its own way)."""
+    cut ends at rest; when none fits, the cut brakes to rest (the gentlest of STOPS that passes, else the
+    last: never on at its speed, which runs out of the workspace)."""
     x0, y0 = path_until(xs, t_in), path_until(ys, t_in)
     sx, sy = x0.state[0], y0.state[0]
     far = math.hypot(*goal)  # the goal pulled inside the reach where the plate will stand (its heave z then)
@@ -131,7 +133,18 @@ def slide(xs: Path, ys: Path, t_in: float, goal, t_end: float, z: Path) -> tuple
             if _ok(nx, ny, t_in, t_in + T, z):
                 return nx, ny, share
             T *= 1.15
-    return x0.cruise(t_in + 1e-3), y0.cruise(t_in + 1e-3), 0.0  # share 0 did not fit either
+    T = max(3.0 * math.hypot(x0.state[1], y0.state[1]) / A_LAT, 0.02)  # peak deceleration ~A_LAT/2
+    for _ in range(STOPS):
+        nx, ny = (_stop(path_until(p, t_in), t_in + T) for p in (xs, ys))
+        if _ok(nx, ny, t_in, t_in + T, z):
+            break
+        T *= 1.3
+    return nx, ny, 0.0
+
+
+def _stop(p: Path, t1: float) -> Path:
+    s, v, _ = p.state
+    return p.to(t1, (s + v * (t1 - p.t) / 2, 0.0, 0.0))
 
 
 class InterceptCatch(Catch):
@@ -146,6 +159,7 @@ class InterceptCatch(Catch):
         self.slid: tuple[float, Path, Path] | None = None  # (t in force, x path, y path) waiting for its heave plan
         self.recent: list = []  # (t, world point) of the last HELD_N sightings
         self.aimed = None  # world x, y of a held ball the plate went under
+        self.dipped = False  # the ball was within HELD_UP of the plate since the last re-arm
         self.share: list[float] = []  # each slide's share of the way to the predicted contact
 
     def _xy(self, t: float) -> tuple[float, float]:
@@ -216,7 +230,8 @@ class InterceptCatch(Catch):
 
     def frame(self, f, host) -> None:
         """A held ball (still in view: a hand, a holder) is not a flight: the plate slides under it at
-        the wait height (within the reach there) and the flight starts when it is let go."""
+        the wait height (within the reach there) and the flight starts when it is let go. A ball that has
+        been down at the plate since the re-arm is in play, not held (a low bounce's apex looks still)."""
         if self.handed is None and self.approach is None and self.path is not None and f.px is not None \
                 and f.d_px and f.d_px > 0:
             R, _ = host.belief(f.t)
@@ -225,8 +240,9 @@ class InterceptCatch(Catch):
                 ts, ps = np.array([s for s, _ in self.recent]), np.array([q for _, q in self.recent])
                 spread = np.hypot(*(ps[:, :2] - ps[:, :2].mean(0)).T).max()
                 vz = np.polyfit(ts - ts[0], ps[:, 2], 1)[0]
-                up = ps[:, 2].mean() - self.r - self._surface(host.t)[0]
-                if spread < HELD_MM and vz > -HELD_VZ and up > HELD_UP and not self.low and self.pending is None \
+                up = ps[:, 2] - self.r - self._surface(host.t)[0]
+                self.dipped |= bool(up[-1] <= HELD_UP)
+                if spread < HELD_MM and vz > -HELD_VZ and not self.dipped and not self.low and self.pending is None \
                         and self._resting(host.t):
                     self.flight.reset()
                     self._aim(max(f.ready, host.t), ps[:, :2].mean(0))
@@ -278,4 +294,5 @@ class InterceptCatch(Catch):
         self.ys = Path(y, t).to(t1, (float(self.base[1]), 0, 0))
         self.slid = None
         self.glide_xy = None
+        self.dipped = False
         self.recent, self.aimed = [], None
