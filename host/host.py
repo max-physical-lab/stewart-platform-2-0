@@ -201,6 +201,8 @@ class Host:
             if (ext := getattr(self.mode, "ext", None)) is not None:
                 ext(f, self)
         elif (frame := getattr(self.mode, "frame", None)) is not None:
+            if f.t > f.ready:  # a stamp is a clock's claim: one after the frame's arrival (a clock offset) is clamped to it, since
+                f = replace(f, t=f.ready)  # a frame cannot be exposed after it arrived (the filters would run ahead of the host)
             frame(f, self)
 
     def pose_at(self, t: float, kind: str | None = None) -> np.ndarray:
