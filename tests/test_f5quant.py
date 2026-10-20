@@ -31,3 +31,37 @@ def test_off_rounded_and_shaped():
     assert np.allclose(s * Q, np.round(s * Q), atol=1e-6)
     assert np.abs(np.cumsum(s - x)).max() * Q <= 0.5 + 1e-6  # the error's running sum bounded: noise shaped
     assert DF[0, S.F5RES] == 0 and abs(DF[1, S.F5RES]) <= 0.5  # drive 1's own residual
+
+
+def test_the_g474_sends_whole_counts_by_default():
+    # the timing tests (test_fwsend, test_host_chatter) run unrounded: this pins the default the machine runs.
+    # Held at a pose off zero, every F5 target as the drives get it (motor rad from each one's origin) is a count
+    from balance.plant import Plant
+    from host import fwsend
+    from host.delivery import F5_RPM, RATE, quiet_usb
+    from host.host import Follow, Host
+    from host.machine import SimMachine, machine_clocks
+    from host.runner import Runner
+    from host.usb import Link
+
+    rng = np.random.default_rng(4)
+    clocks, tim = machine_clocks(rng)
+    p = Plant(None, clocks=clocks, fast=False)
+    m = SimMachine(p, speed=F5_RPM, tim=tim)
+    assert fwsend.QUANT == "round" and m.fw.quant == "round" and m.fw.KF[S.F5Q] == Q
+    host = Host(p.rig, RATE)
+    link = Link(np.random.default_rng(rng.integers(2**63)), (tim[0], p.t + tim[1]), m.status())
+    run, sent = Runner(host, m, link=link), [[] for _ in range(p.n)]
+    host.mode = Follow(lambda t: [3, -2, 1, 1.5, -0.7, 2])  # pyright: ignore[reportAttributeAccessIssue] (mode is inferred Hold from __init__)
+    for i, dv in enumerate(p.drives):
+        f5 = dv.f5
+
+        def counted(t: float, target: float, speed_rpm: float, acc: int, i=i, f5=f5) -> None:
+            sent[i].append(target)
+            f5(t, target, speed_rpm, acc)
+        dv.f5 = counted
+    with quiet_usb():
+        run.advance(0.4)
+    for s in sent:
+        n = np.array(s[len(s) // 2:]) * Q  # held: past the move onto the pose
+        assert len(n) > 50 and np.abs(n - np.round(n)).max() < 1e-6 and np.ptp(n) == 0
