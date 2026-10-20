@@ -22,6 +22,7 @@
 .g-badge { position: absolute; right: -6px; top: -6px; min-width: 1.6em; padding: 0 5px; border-radius: 99px; background: var(--accent);
   color: var(--accent-ink); font: 600 10px var(--font-mono); text-align: center; }
 .g-badge:empty { display: none; }
+.gui-a-dock.inert .g-ic:not(.g-tool) { opacity: .35; }
 .g-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; }
 .g-tool { width: 34px; height: 34px; border-radius: 10px; cursor: pointer; }
 .g-tool.toggled { box-shadow: 0 0 0 1.5px var(--accent); }
