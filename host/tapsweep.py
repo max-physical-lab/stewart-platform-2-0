@@ -1,6 +1,6 @@
 """Hammer-tap sweeps on the held plate (host/tapstudy.py) at several poses.
 
-    uv run python -m host.tapsweep ladder [--poses a.json] [--only home,…] [--dirs +x,…] [-j N] [-o DIR]
+    uv run python -m host.tapsweep ladder [--poses a.json] [--only home,…] [--dirs +x,…] [--seed s] [--shard i/k] [-j N] [-o DIR]
     uv run python -m host.tapsweep modal  [--poses a.json] [--only …] [-j N] [-o DIR]
 
 ladder: per pose × direction (DIRS), the impulse J climbs a grid ×√2 from its
@@ -36,8 +36,9 @@ OUT = ROOT / "design" / "out" / "taps"
 SEED, HORIZON, MODAL_T = 1, 7.0, 1.5  # s
 STEP, EXTRA, BISECT = 2 ** 0.5, 2, 3
 DENSE, SPARSE = 0.3, 5e-3  # s
-F, M = 0.05, 0.005  # N·s, N·m·s: the grids' starts
-TOP = {"force": 20.0, "torque": 2.0}
+START = {"force": 0.05, "torque": 0.005, "push": 2.0}  # N·s, N·m·s, N (a held push's level): the grids' starts
+TOP = {"force": 20.0, "torque": 2.0, "push": 300.0}
+F, M = START["force"], START["torque"]
 DIRS = {
     "+x": {"kind": "tap", "at": [0, 0], "dir": [1, 0, 0]}, "-x": {"kind": "tap", "at": [0, 0], "dir": [-1, 0, 0]},
     "+y": {"kind": "tap", "at": [0, 0], "dir": [0, 1, 0]}, "-y": {"kind": "tap", "at": [0, 0], "dir": [0, -1, 0]},
@@ -47,6 +48,12 @@ DIRS = {
     "roll": {"kind": "twist", "axis": "roll"}, "pitch": {"kind": "twist", "axis": "pitch"},
     "yaw": {"kind": "twist", "axis": "yaw"},
 }
+PUSH = {  # held pushes (1 s): a static load is where a singular pose needs the most torque (τ = Jq⁻ᵀw); not in the default set
+    "push +x": {"kind": "push", "at": [0, 0], "dir": [1, 0, 0], "hold": 1.0},
+    "push +y": {"kind": "push", "at": [0, 0], "dir": [0, 1, 0], "hold": 1.0},
+    "push -z": {"kind": "push", "at": [0, 0], "dir": [0, 0, -1], "hold": 1.0},
+    "push -z @x110": {"kind": "push", "at": [110, 0], "dir": [0, 0, -1], "hold": 1.0},
+}
 MODAL = (("fx", "+x"), ("fy", "+y"), ("fz", "+z"), ("mx", "roll"), ("my", "pitch"), ("mz", "yaw"))
 MODAL_SIZES = (1.0, 4.0)  # × the grid's start
 POSES = {  # offsets from home (0, 0, 30, 0, 0, 0): mm, deg
@@ -55,14 +62,15 @@ POSES = {  # offsets from home (0, 0, 30, 0, 0, 0): mm, deg
     "roll +20": [0, 0, 0, 20, 0, 0], "pitch +20": [0, 0, 0, 0, 20, 0], "yaw +40": [0, 0, 0, 0, 0, 40],
 }
 _refs: dict = {}
+_cfg = {"seed": SEED}
 
 
 def _on(d: dict) -> str:
-    return "torque" if d["kind"] == "twist" else "force"
+    return "torque" if d["kind"] == "twist" else "push" if d["kind"] == "push" else "force"
 
 
 def grid(d: dict) -> list:
-    x, top, out = (M if _on(d) == "torque" else F), TOP[_on(d)], []
+    x, top, out = START[_on(d)], TOP[_on(d)], []
     while x <= top * (1 + 1e-9):
         out.append(round(x, 6))
         x *= STEP
@@ -79,13 +87,14 @@ def _thin(tr: np.ndarray) -> np.ndarray:
     return out.astype(np.float32)
 
 
-def _init(refs: dict) -> None:
+def _init(refs: dict, seed: int = SEED) -> None:
     _refs.update(refs)
+    _cfg["seed"] = seed
 
 
 def _reference(job):
-    name, off = job
-    return name, S.reference(off, SEED, HORIZON)
+    name, off, seed = job
+    return name, S.reference(off, seed, HORIZON)
 
 
 def ladder(job) -> dict:
@@ -95,7 +104,7 @@ def ladder(job) -> dict:
 
     def run(J) -> bool | None:
         try:
-            r = S.tap(off, {**base, "size": J}, SEED, ref)
+            r = S.tap(off, {**base, "size": J}, _cfg["seed"], ref)
         except Refused as e:
             runs.append({"J": J, "refused": str(e)})
             return None
@@ -143,7 +152,7 @@ def modal(job) -> dict:
         base = DIRS[dname]
         for k in MODAL_SIZES:
             J = (M if _on(base) == "torque" else F) * k
-            r = S.tap(off, {**base, "size": J}, SEED, _refs[pname])
+            r = S.tap(off, {**base, "size": J}, _cfg["seed"], _refs[pname])
             tr = r["trace"]
             out[f"{pname}|{key}|{k:g}"] = tr[tr[:, 0] <= MODAL_T].astype(np.float32)
             out[f"{pname}|{key}|{k:g}|metrics"] = r["metrics"]
@@ -156,6 +165,8 @@ def main() -> None:
     ap.add_argument("--poses", type=Path, default=None, help="JSON {name: offset from home}, added to POSES")
     ap.add_argument("--only", default=None, help="pose names, comma-separated")
     ap.add_argument("--dirs", default=None, help="direction names (DIRS), comma-separated")
+    ap.add_argument("--seed", type=int, default=SEED, help="the machine's draw (clocks, tick phases: host/live.py)")
+    ap.add_argument("--shard", default=None, help="i/k: this run takes jobs i, i + k, … (0-based) of the sorted list")
     ap.add_argument("-j", type=count, default=None)
     ap.add_argument("-o", "--out", type=Path, default=OUT)
     a = ap.parse_args()
@@ -165,14 +176,18 @@ def main() -> None:
     own = {k: v.get("dirs", {}) for k, v in given.items() if isinstance(v, dict)}
     poses = {k: (v["off"] if isinstance(v, dict) else v) for k, v in given.items()}
     dirs = a.dirs.split(",") if a.dirs else list(DIRS)
+    lookup = {**DIRS, **PUSH}
+    shard = (0, 1) if a.shard is None else tuple(int(x) for x in a.shard.split("/"))
+    if a.what == "modal":
+        poses = dict(list(poses.items())[shard[0]::shard[1]])
     n, w0 = a.j or workers(), time.perf_counter()
     with ProcessPoolExecutor(min(n, len(poses))) as ex:
-        refs = dict(ex.map(_reference, poses.items()))
+        refs = dict(ex.map(_reference, [(k, v, a.seed) for k, v in poses.items()]))
     reached = {k: {"target": (v["target"] - v["home"]).round(4).tolist(), "at": (v["at"] - v["home"]).round(4).tolist()}
                for k, v in refs.items()}
     print(f"references: {len(refs)} in {time.perf_counter() - w0:.0f} s", flush=True)
     a.out.mkdir(parents=True, exist_ok=True)
-    with ProcessPoolExecutor(n, initializer=_init, initargs=(refs,)) as ex:
+    with ProcessPoolExecutor(n, initializer=_init, initargs=(refs, a.seed)) as ex:
         if a.what == "modal":
             arrays, metrics = {}, {}
             for got in ex.map(modal, poses.items()):
@@ -181,16 +196,17 @@ def main() -> None:
             np.savez_compressed(a.out / "modal.npz", **arrays)
             (a.out / "modal.json").write_text(json.dumps({"poses": poses, "reached": reached, "metrics": metrics}, indent=1))
         else:
-            jobs = [(p, poses[p], d, DIRS[d]) for p in poses for d in dirs]
+            jobs = [(p, poses[p], d, lookup[d]) for p in poses for d in dirs]
             jobs += [(p, poses[p], d, v) for p in own for d, v in own[p].items()]
             jobs.sort(key=lambda j: j[2] not in ("+x", "-x", "+y", "-y"))  # the long ones (side taps trip) first
+            jobs = jobs[shard[0]::shard[1]]
             out, traces = [], {}
             for r in ex.map(ladder, jobs):
                 traces.update(r.pop("traces"))
                 out.append(r)
                 print(f"{r['pose']:14} {r['dir']:9} margin {r['margin']} fails {r['fails']}: {r['why']}", flush=True)
             np.savez_compressed(a.out / "traces.npz", **traces)
-            (a.out / "ladders.json").write_text(json.dumps({"seed": SEED, "poses": poses, "reached": reached,
+            (a.out / "ladders.json").write_text(json.dumps({"seed": a.seed, "shard": a.shard, "poses": poses, "reached": reached,
                                                             "ladders": out, "wall_s": time.perf_counter() - w0}, indent=1))
     print(f"-> {a.out} ({time.perf_counter() - w0:.0f} s)")
 

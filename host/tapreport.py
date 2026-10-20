@@ -132,8 +132,8 @@ def fig_margins(ladders: list, out: Path) -> None:
     plt.close(fig)
 
 
-def fig_traces(npz, pose: str, d: str, col: int, unit: str, out: Path) -> None:
-    keys = sorted((k for k in npz.files if k.startswith(f"{pose}|{d}|")), key=lambda k: float(k.split("|")[2]))
+def fig_traces(npz: dict, pose: str, d: str, col: int, unit: str, out: Path) -> None:
+    keys = sorted((k for k in npz if k.startswith(f"{pose}|{d}|")), key=lambda k: float(k.split("|")[2]))
     keys = keys[::max(1, len(keys) // 7)]
     fig, ax = plt.subplots(figsize=(7, 4), constrained_layout=True)
     cm = plt.get_cmap("Blues")
@@ -192,26 +192,30 @@ def fig_modes(modes: dict, model: dict | None, out: Path) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("--taps", type=Path, required=True)
+    ap.add_argument("--taps", type=Path, required=True, nargs="+", help="tapsweep output dirs (shards, seeds): merged")
     ap.add_argument("--map", type=Path, default=None)
     ap.add_argument("--model", type=Path, default=None, help="JSON {pose: [model frequencies]}")
     ap.add_argument("-o", "--out", type=Path, default=None)
     a = ap.parse_args()
-    out = a.out or a.taps
+    out = a.out or a.taps[0]
     out.mkdir(parents=True, exist_ok=True)
-    md = []
-    if (a.taps / "ladders.json").exists():
-        lad = json.loads((a.taps / "ladders.json").read_text())["ladders"]
+    md, lad, traces = [], [], {}
+    for d in a.taps:
+        if (d / "ladders.json").exists():
+            lad += json.loads((d / "ladders.json").read_text())["ladders"]
+        if (d / "traces.npz").exists():
+            z = np.load(d / "traces.npz")
+            traces.update({k: z[k] for k in z.files})
+    if lad:
         md += ["## Ladders", table(lad)]
         fig_peaks(lad, "home", out / "taps_peak_home.png")
         fig_recovery(lad, "home", out / "taps_recovery_home.png")
         fig_margins(lad, out / "taps_margins.png")
-        if (a.taps / "traces.npz").exists():
-            npz = np.load(a.taps / "traces.npz")
-            fig_traces(npz, "home", "yaw", 6, "deg per N·m·s", out / "taps_traces_home_yaw.png")
-            fig_traces(npz, "home", "+x", 1, "mm per N·s", out / "taps_traces_home_x.png")
-    if (a.taps / "modes.json").exists():
-        modes = json.loads((a.taps / "modes.json").read_text())
+        if traces:
+            fig_traces(traces, "home", "yaw", 6, "deg per N·m·s", out / "taps_traces_home_yaw.png")
+            fig_traces(traces, "home", "+x", 1, "mm per N·s", out / "taps_traces_home_x.png")
+    if (a.taps[0] / "modes.json").exists():
+        modes = json.loads((a.taps[0] / "modes.json").read_text())
         model = json.loads(a.model.read_text()) if a.model else None
         fig_modes(modes, model, out / "modes.png")
     if a.map:

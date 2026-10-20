@@ -1,7 +1,7 @@
 """The conditioning of the machine's motion space (mech/singular.py) on rays from home.
 
     uv run python -m mech.singmap [-n 400] [--seed 7] [--workers N] [-o design/out/singular/map.jsonl]
-    uv run python -m mech.singmap --volume 200000 [--seed 7] [-o design/out/singular/volume.jsonl]
+    uv run python -m mech.singmap --volume 200000 [--seed 7] [--shard i/k] [-o design/out/singular/volume.jsonl]
 
 Each ray leaves home along a direction of the task box (design/method/poses.py
 HALF: s = 1 is ±25 mm, ±15° tilt, ±20° yaw; the 12 axis directions, then
@@ -141,7 +141,7 @@ def point(job) -> list:
 
 
 def volume(a) -> None:
-    chunks = [(a.seed * 100003 + k, 500) for k in range((a.volume + 499) // 500)]
+    chunks = [(a.seed * 100003 + k, 500) for k in range((a.volume + 499) // 500)][a.shard[0]::a.shard[1]]
     w0, n = time.perf_counter(), 0
     with ProcessPoolExecutor(a.workers or workers(), initializer=_init) as ex, a.out.open("w") as f:
         for k, rows in enumerate(ex.map(point, chunks)):
@@ -158,12 +158,14 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--workers", type=count, default=None)
     ap.add_argument("--volume", type=int, default=0, help="N poses uniform in the extents' box (not rays)")
+    ap.add_argument("--shard", type=lambda x: tuple(int(v) for v in x.split("/")), default=(0, 1),
+                    help="i/k: this run takes chunks (rays) i, i + k, … (0-based): the shards' lines are disjoint")
     ap.add_argument("-o", "--out", type=Path, default=OUT)
     a = ap.parse_args()
     a.out.parent.mkdir(parents=True, exist_ok=True)
     if a.volume:
         return volume(a)
-    jobs = list(enumerate(directions(a.n, a.seed)))
+    jobs = list(enumerate(directions(a.n, a.seed)))[a.shard[0]::a.shard[1]]
     w0 = time.perf_counter()
     with ProcessPoolExecutor(a.workers or workers(), initializer=_init) as ex, a.out.open("w") as f:
         for r in ex.map(ray, jobs):
