@@ -6,10 +6,11 @@ tilt cone (1), and no lead converts them. Here each limit is relaxed in the plan
 certification is not touched: this sizes what a wider certified sheet, a faster drive or a steeper cone would
 buy): the wall by `wall` mm both ways (every θ's s_lo − wall, s_hi + wall), the cone by `tilt` deg (θ_max + tilt,
 the last certified line's stroke range held past it), the crank rate cap by `rate` (× 1 + rate). Per
-configuration, the cells (zone.py relax's, `--cells`) that plan at the centre, else at an aim on rings of RINGS
-mm (ANGLES each) inside the zone. Configurations run in parallel (one process each).
+configuration, every (ball, incoming, bench target) cell: does it plan at the centre, else at an aim on rings
+of RINGS mm (ANGLES each) inside the zone; the gain is counted over the cells the unrelaxed planner cannot
+plan in the zone. Configurations run in parallel (one process each).
 
-    sh tools/lane.sh 8 uv run python -m returning.envelope --cells design/out/return/zone_relax.json
+    sh tools/lane.sh 14 uv run python -m returning.envelope
 """
 
 from __future__ import annotations
@@ -54,7 +55,10 @@ def run(args) -> dict:
     from returning.strike import law  # noqa: PLC0415
 
     from .reach import INCOMING, LEAD, incoming, one, setup  # noqa: PLC0415
-    (wall, tilt, rate), cells = args
+    from .bench import TARGETS  # noqa: PLC0415
+    wall, tilt, rate = args
+    cells = [{"ball": b, "incoming": i[0], "d": d, "az": az} for b in ("golf", "pingpong") for i in INCOMING
+             for d, az in TARGETS]
     cam, z_b = setup()
     top_z = cam.center[2] + z_b + cam.plate_top
     pls: dict = {}
@@ -81,23 +85,21 @@ def run(args) -> dict:
             if got is not None:
                 break
         out.append({**{k: c[k] for k in ("ball", "incoming", "d", "az")}, "centre": got == 0, "zone": got is not None,
-                    "aim": got, "binding": None if got is not None else max(bind, key=bind.get)})
+                    "aim": got, "binding": None if got is not None else max(bind, key=lambda b: bind[b])})
     return {"wall": wall, "tilt": tilt, "rate": rate, "cells": out}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cells", required=True, help="zone.py relax's zone_relax.json (its cells: the bench's grid)")
-    ap.add_argument("--all", action="store_true", help="every cell, not only those with nothing in the zone")
     ap.add_argument("--workers", type=int, default=None)
     a = ap.parse_args()
-    cells = json.load(open(a.cells))["cells"]
-    todo = cells if a.all else [c for c in cells if not (c["nearest"] is not None and c["nearest"] < ZONE)]
     with ProcessPoolExecutor(a.workers or len(CONFIGS), mp.get_context("spawn")) as ex:
-        res = list(ex.map(run, [(cf, todo) for cf in CONFIGS]))
-    n = len(cells)
+        res = list(ex.map(run, CONFIGS))
+    base = {(c["ball"], c["incoming"], c["d"], c["az"]) for c in res[0]["cells"] if c["zone"]}
+    n = len(res[0]["cells"])
+    print(f"unrelaxed: {len(base)}/{n} cells plan in the zone")
     for r in res:
-        cs = r["cells"]
+        cs = [c for c in r["cells"] if (c["ball"], c["incoming"], c["d"], c["az"]) not in base]
         binds: dict = {}
         for c in cs:
             if c["binding"]:
