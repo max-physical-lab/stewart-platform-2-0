@@ -24,7 +24,14 @@ def rows_of(bases):
     return [jac_row(h.level_setpoint(b, z0)) for b in bases]
 def info(rows): return P0 + sum(r.T @ r for r in rows)
 cands = [C.HOME + np.array([x, y, zz, 0, 0, yw]) for x in (-30, 0, 30) for y in (-30, 0, 30) for zz in (-25, 0, 40) for yw in (-20, 0, 20)]
-cand_rows = [jac_row(h.level_setpoint(b, z0)) for b in cands]
+good = []
+for b in cands:
+    try:
+        good.append((b, jac_row(h.level_setpoint(b, z0))))
+    except ValueError:
+        pass
+cands, cand_rows = [b for b, _ in good], [r for _, r in good]
+print(len(cands), "reachable candidates")
 print("current 7:", cost(info(rows_of(C.BASES))), "current 5:", cost(info(rows_of([C.BASES[i] for i in C.FAST]))), "home only:", cost(info(rows_of([C.HOME]))))
 chosen = []; A = P0.copy()
 for k in range(10):
