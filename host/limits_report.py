@@ -20,7 +20,7 @@ def summary(rep: dict) -> dict:
 
 
 def markdown(rep: dict) -> str:
-    lines = [f"# Balance limits, ctl '{rep['ctl']}' kf '{rep['kf']}' (seeds {rep['seeds']}, {rep['wall_s'] / 60:.1f} min)", "",
+    lines = [f"# Balance limits, ball {rep.get('ball', 'golf')}, ctl '{rep['ctl']}' kf '{rep['kf']}' (seeds {rep['seeds']}, {rep['wall_s'] / 60:.1f} min)", "",
              "Limit = the largest size survived (ladder ×2, bisected twice); worst / median over the seeds.", "",
              "| ladder | unit | " + " | ".join(("+x", "+y", "-x", "-y")) + " | worst of all |", "|---|---|---|---|---|---|---|"]
     for n, ds in summary(rep).items():

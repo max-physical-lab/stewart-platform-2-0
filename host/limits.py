@@ -17,7 +17,7 @@ plus, per seed: the steady error (undisturbed, 5 s), the settling time of a 60 m
 sensitivity S(f) to a 1 m/s² table shake (the ball's error amplitude over the free ball's a/ω²: 1 = control
 does nothing), whose crossing of 1 is the rejection bandwidth.
 
-    uv run python -m host.limits [--ctl k=v,…] [--kf k=v,…] [--seeds 3] [--only kick|offset] [--quick] [-j N] [--shard i/k] [-o DIR]
+    uv run python -m host.limits [--ctl k=v,…] [--kf k=v,…] [--seeds 3] [--ball golf|pingpong] [--only kick|offset] [--quick] [-j N] [--shard i/k] [-o DIR]
     sh tools/lane.sh 6 uv run python -m host.limits --ctl guard=0 -o design/out/limits/noguard   # the cloud box
 """
 
@@ -33,6 +33,7 @@ from typing import Any
 
 import numpy as np
 
+from balance.ball import BALLS
 from balance.control import overrides
 from balance.scenarios import LANDED_MM, SETTLE_MM
 from space import shard
@@ -65,11 +66,11 @@ S_FREQS = (0.5, 1.0, 2.0, 4.0, 8.0)
 _state: dict = {}
 
 
-def _init(refs: dict, ctl: str = "", kf: str = "") -> None:
+def _init(refs: dict, ctl: str = "", kf: str = "", ball: str = "golf") -> None:
     from . import live  # noqa: PLC0415
     live.SPEC = replace(live.SPEC, **overrides(ctl))  # the sessions below build their balancer from it
     live.Live.kf = replace(live.KF, **overrides(kf))
-    _state["refs"] = refs
+    _state["refs"], _state["ball"] = refs, ball
 
 
 def _unit(deg: float) -> np.ndarray:
@@ -78,7 +79,7 @@ def _unit(deg: float) -> np.ndarray:
 
 def session(seed: int, level=(0.0, 0.0)) -> Any:  # a Live; pyright cannot follow its attributes
     """Balance at home with the ball placed at the center, run to T.T_D."""
-    s: Any = Live(T._rig(), lambda m: None, powered=True, seed=seed)
+    s: Any = Live(T._rig(), lambda m: None, ball=_state["ball"], powered=True, seed=seed)
     if any(level):
         s.runner.machine.level(*level)
     s._apply({"type": "mode", "mode": "balance"})
@@ -159,7 +160,7 @@ def ladder_job(job) -> dict:
             if along:
                 d["dir"] = [*_unit(DIRS[direction]), 0.0]
             try:
-                r = T.trial("balance", d, seed, ref)
+                r = T.trial("balance", d, seed, ref, ball=_state["ball"])
             except Exception as e:  # noqa: BLE001 — a refused rung ends the ladder
                 runs.append({field: v, "refused": str(e)})
                 return None
@@ -179,7 +180,7 @@ def rest_job(job) -> dict:
 
 
 def _reference(seed: int):
-    return seed, T.reference("balance", seed, B.HORIZON)
+    return seed, T.reference("balance", seed, B.HORIZON, _state["ball"])
 
 
 def main() -> None:
@@ -187,6 +188,7 @@ def main() -> None:
     ap.add_argument("--ctl", default="", help="ControlSpec fields, e.g. a=3000,slew=250 (balance/control.py)")
     ap.add_argument("--kf", default="", help="KFSpec fields, e.g. accel=2000 (balance/estimator.py)")
     ap.add_argument("--seeds", type=int, default=3)
+    ap.add_argument("--ball", default="golf", choices=list(BALLS), help="the ball on the plate")
     ap.add_argument("--only", default=None, help="ladder names containing any of these, |-separated")
     ap.add_argument("--quick", action="store_true", help="+x only, one seed, 4 rungs, no bisection")
     ap.add_argument("--dirs", default=None, help="directions, ,-separated (default: all four)")
@@ -206,9 +208,9 @@ def main() -> None:
             jobs += [(nm, d, s, 4 if a.quick else 10, 0 if a.quick else a.bisect) for s in seeds]
     jobs = shard.take(jobs, a.shard)  # a shard: its jobs, the references and the rest runs it needs
     need = sorted({j[2] for j in jobs if j[0] in PLATE})
-    with ProcessPoolExecutor(n, initializer=_init, initargs=({}, a.ctl, a.kf)) as ex:
+    with ProcessPoolExecutor(n, initializer=_init, initargs=({}, a.ctl, a.kf, a.ball)) as ex:
         refs = dict(ex.map(_reference, need))
-    with ProcessPoolExecutor(n, initializer=_init, initargs=(refs, a.ctl, a.kf)) as ex:
+    with ProcessPoolExecutor(n, initializer=_init, initargs=(refs, a.ctl, a.kf, a.ball)) as ex:
         rest = [ex.submit(rest_job, s) for s in shard.take(seeds, a.shard)] if a.only is None and not a.norest else []
         out = []
         for r in ex.map(ladder_job, jobs):
@@ -216,7 +218,7 @@ def main() -> None:
             print(f"{r['name']:30} {r['dir']:3} seed {r['seed']}: {r['margin']} {r['unit']} (fails {r['fails']})", flush=True)
         rests = [f.result() for f in rest]
     a.out.mkdir(parents=True, exist_ok=True)
-    rep = {"ctl": a.ctl, "kf": a.kf, "seeds": seeds, "ladders": out, "rest": rests, "wall_s": time.perf_counter() - w0}
+    rep = {"ctl": a.ctl, "kf": a.kf, "ball": a.ball, "seeds": seeds, "ladders": out, "rest": rests, "wall_s": time.perf_counter() - w0}
     if a.shard:  # the merge (tools/shardmerge.py) writes the report
         (a.out / shard.name("limits", a.shard)).write_text(json.dumps({**rep, "shard": list(a.shard)}, indent=1))
         print(f"shard {a.shard[0]}/{a.shard[1]}: {len(out)} ladders -> {a.out} ({rep['wall_s']:.0f} s)")
