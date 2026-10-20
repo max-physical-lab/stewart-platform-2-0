@@ -41,6 +41,7 @@ class KFSpec:
     bias_walk: float = 50.0  # mm/s² per √s, how fast the bias may drift
     v0: float = 500.0  # mm/s, initial velocity uncertainty
     b0: float = 300.0  # mm/s², initial bias uncertainty (~2.4° of level error)
+    adapt: float = 0.0  # per frame: how fast the measurement noise follows the innovations' (≥ meas_mm; 0: fixed meas_mm)
 
 
 def ball_accel(pose, k: float) -> np.ndarray:
@@ -61,6 +62,7 @@ class BallKF:
         self.t = 0.0
         self.hist: deque = deque()  # (t, x, P, a over the step that starts at t)
         self.seen = -np.inf  # exposure time of the last frame with the ball
+        self.r = spec.meas_mm ** 2  # mm², the measurement noise the gain uses (spec.adapt: follows the innovations)
         self._F, self._g, self._Q = np.eye(3), np.zeros(3), np.zeros((3, 3))  # _fq's, filled in place: only dt changes
 
     def _fq(self, dt: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -119,8 +121,11 @@ class BallKF:
         else:
             t0, x, P, _ = hist[i]
             x, P = self._step(x, P, a, t_meas - t0) if t_meas > t0 else (x, P)
-            K = P[:, 0] / (P[0, 0] + s.meas_mm ** 2)
-            x = x + np.outer(xy - x[:, 0], K)
+            nu = xy - x[:, 0]
+            if s.adapt > 0:  # E[ν²] = P00 + R: R follows what the innovations show, never below meas_mm
+                self.r += s.adapt * (max(float(np.mean(nu ** 2)) - P[0, 0], 0.0) - self.r)
+            K = P[:, 0] / (P[0, 0] + max(s.meas_mm ** 2, self.r))
+            x = x + np.outer(nu, K)
             P = P - np.outer(K, P[0, :])
         # keep the corrected state as its own entry, then replay to now (balance/kfkernel.py replay: `_step` after
         # `_step` into one array; the entries hold its rows)
