@@ -78,10 +78,10 @@ def hold_at(w: World, sp, cal=None, move: float = 1.0, read: float = 0.3) -> np.
     return log["pose"][log["t"] >= log["t"][-1] - read].mean(0)
 
 
-def stream(w: World, pose_of_t, seconds: float, cal=None):
+def stream(w: World, pose_of_t, seconds: float, cal=None, taps=()):
     """The host streaming `pose_of_t` (s from the start -> mm, deg; host/host.py Follow) for `seconds`: the Run
     (ident/log.py) it leaves."""
-    return _stream(w, pose_of_t, seconds, None, cal)[0]
+    return _stream(w, pose_of_t, seconds, None, cal, taps)[0]
 
 
 def stream_marked(w: World, pose_of_t, seconds: float, marks, cal=None):
@@ -92,7 +92,7 @@ def stream_marked(w: World, pose_of_t, seconds: float, marks, cal=None):
     return run, local, cam
 
 
-def _stream(w: World, pose_of_t, seconds: float, marks, cal=None):
+def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
     from host.host import Host
     from host.machine import SimMachine
     from host.rate import RATE
@@ -111,7 +111,9 @@ def _stream(w: World, pose_of_t, seconds: float, marks, cal=None):
     host.mode = Follow(pose_of_t)  # pyright: ignore[reportAttributeAccessIssue]  # Host.mode takes any mode
     rec = Recorder().attach(host)
     sensor = None if marks is None else MarkerSensor(p, marks, w.camera, w.seed)
-    Runner(host, machine, sensor).advance(p.t + seconds)
+    t0 = p.t
+    events = [(t0 + t, fn) for t, fn in taps]
+    Runner(host, machine, sensor, events).advance(t0 + seconds)
     run = rec.run(latency=w.camera.latency)
     return (run, None, None) if sensor is None else (run, sensor.local, sensor.cam)
 
@@ -143,3 +145,22 @@ def hold_markers(w: World, setpoints, hold: float = 1.5, move: float = 1.0, mark
         px = [f for t, f in zip(run.frame_t, run.frame_px) if a + w.camera.latency <= t < b and f is not None]
         out.append((x, np.mean(px, 0)))
     return out, local, cam
+
+
+TAP_AT = 2.8  # s into the stream: a LEAD s move home, then the hold the baseline is read from
+
+
+def tap(w: World, cal=None, impulse: float = 0.2, width: float = 0.002, seconds: float = 3.6):
+    """A hammer tap straight down on the plate's centre (`impulse` N·s over `width` s, world frame) while the host holds
+    home: the Run of the drives' ring-down (ident/tap.py). The first LEAD s is the move home."""
+    from .suite import LEAD
+
+    def hit(p):
+        p.wrench[:] = (0, 0, -impulse / width, 0, 0, 0)
+
+    def off(p):
+        p.wrench[:] = 0
+
+    home = np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])
+    s = lambda u: 0.0 if u <= 0 else 1.0 if u >= 1 else u * u * (3 - 2 * u)  # noqa: E731
+    return stream(w, lambda t: home * s(t / LEAD), seconds, cal, [(TAP_AT, hit), (TAP_AT + width, off)])
