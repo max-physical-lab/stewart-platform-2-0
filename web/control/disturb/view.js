@@ -49,9 +49,11 @@ export function makeDisturb(app, { send, desk, feed, controls, router }) {
     if (state.kind !== before || patch.pct !== undefined) card.show(state.kind, state.pct);
     refresh();
   }
+  // the line's tip, and while paused the red "Resume to disturb" (it stays until the pause ends)
   function refresh() {
     dock?.sync(lastUi, state);
-    hud.idle(isPaused ? PAUSED : TIP[state.kind]);
+    hud.idle(TIP[state.kind]);
+    if (isPaused) hud.result(PAUSED, 'bad');
   }
   // paused: the hands and the kind row are off and the dock says so (pause.js puts the class on the body)
   const observer = new MutationObserver(() => {
@@ -59,6 +61,7 @@ export function makeDisturb(app, { send, desk, feed, controls, router }) {
     if (now === isPaused) return;
     isPaused = now;
     dock.paused(now);
+    if (!now) hud.clearSay();
     refresh();
   });
   observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });

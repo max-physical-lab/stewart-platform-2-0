@@ -226,7 +226,6 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     e.preventDefault();
     if (step === 'tool') router.use('move');
     else ctx.set(step === 'lift' ? { lift: false } : { kind: 'hit' });
-    hud.clearSay();
   }, { capture: true, signal: ac.signal });
 
   router.add({ name: 'hands', tool: 'disturb', prio: 1, claim, hover, leave: unhover });
