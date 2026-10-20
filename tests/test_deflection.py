@@ -69,7 +69,7 @@ def test_every_true_point_lies_within_its_triangles_slack(solids):
     assert len(solids) >= 5, sorted(solids)
     worst = -np.inf
     for solid in solids.values():
-        V, F, S, _, tol = collision_mesh(solid)
+        V, F, S, _, tol, _ = collision_mesh(solid)
         assert S.max() <= SLACK_MAX
         at = 0
         for f, g in zip(_faces(meshed(solid, tol)), _faces(meshed(solid, CHECK, CHECK_ANGLE)), strict=True):
@@ -91,8 +91,8 @@ def test_every_true_point_lies_within_its_triangles_slack(solids):
 def test_the_collision_meshes_load_whole_and_within_slack_max():
     from space.scene import load_collision  # noqa: PLC0415
     meshes = load_collision(ASSETS / "collision.npz")
-    ids = {e["id"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
-    assert set(meshes) <= ids and len(meshes) > 500
+    parts = json.loads((ASSETS / "catalog.json").read_text())["parts"]
+    assert set(meshes) == {e["id"] for e in parts if e.get("collide", True) is not False}  # the ones the space tests
     for m in meshes.values():
         assert len(m.S) == len(m.F) and (not len(m.F) or (m.F.min() >= 0 and m.F.max() < len(m.V)))
         assert not len(m.S) or 0 <= m.S.min() <= m.S.max() <= SLACK_MAX
@@ -127,3 +127,20 @@ def test_the_stamp_hashes_the_meshing_code_it_imports():
     from source.closure import imports  # noqa: PLC0415
     from twin.tessellation import GENERATOR  # noqa: PLC0415
     assert set(GENERATOR) == {f for f in imports(["twin/deflection.py"]) if not f.startswith("source/")}
+
+
+def test_every_collision_point_lies_within_its_certificates_eps():
+    """space/drift.py's fast certificates run on each part's coarse mesh: a pass there must be a pass on
+    the collision mesh, so every collision point lies within eps (as space/scene.py loads it) of it —
+    sampled here inside the triangles, not at the nodes the build measured."""
+    from space.scene import load_collision  # noqa: PLC0415
+    from twin.deflection import covered  # noqa: PLC0415
+    rng, worst = np.random.default_rng(7), -np.inf
+    for m in load_collision(ASSETS / "collision.npz").values():
+        cV, cF, eps = m.cert
+        T = m.V[m.F[rng.integers(0, len(m.F), min(len(m.F), 4000))]]
+        u = rng.random((len(T), 2))
+        u = np.where(u.sum(1, keepdims=True) > 1, 1 - u, u)  # uniform on each triangle
+        Y = T[:, 0] + u[:, :1] * (T[:, 1] - T[:, 0]) + u[:, 1:] * (T[:, 2] - T[:, 0])
+        worst = max(worst, float((covered(cV, cF, np.concatenate([Y, (T[:, 0] + T[:, 1]) / 2]))[1] - eps).max()))
+    assert worst <= 0, f"a collision point {worst:.5f} mm past its certificate's eps"

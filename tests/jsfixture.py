@@ -127,10 +127,11 @@ def js_meshes():
     (space/limits.py slacked). A generator for a module-scoped fixture
     (tests/conftest.py js_meshes)."""
     from space import collide, limits, scene  # noqa: PLC0415
-    built = limits.slacked()
+    built, terms = limits.slacked(), limits.terms()
     with pytest.MonkeyPatch.context() as m:
         m.setattr(collide, "SLACK", 0.0)
         m.setattr(limits, "slacked", lambda: built)
+        m.setattr(limits, "terms", lambda: terms)  # the tables' provenance as they were swept
         m.setattr(scene, "MESHES", "render")
         yield
 

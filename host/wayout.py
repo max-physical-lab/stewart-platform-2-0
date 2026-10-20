@@ -55,16 +55,24 @@ def deficits(report: dict, margin: float) -> dict:
     """What keeps a pose out of the space at nominal geometry: {('pair', a, b): mm short
     of the margin (more than the margin: that much into each other), ('joint', leg,
     joint): deg past the range}."""
-    m = on_meshes(margin)  # the report's distances are the meshes'
-    out = {("pair", p["a"], p["b"]): m - p["d"] for p in report["pairs"] if p["d"] < m}
+    out = {}
+    for p in report["pairs"]:  # the report's distances are the meshes'
+        m = on_meshes(margin, p.get("slack"))
+        if p["d"] < m:
+            out[("pair", p["a"], p["b"])] = m - p["d"]
     out.update({("joint", j["leg"], j["joint"]): j["past"] for j in report["joints"]})
     return out
 
 
-def closing(best: dict, now: dict, margin: float | None = None) -> str | None:
+def rims(report: dict, margin: float) -> dict:
+    """Each reported pair's margin on the meshes (space/collide.py on_meshes at its slack)."""
+    return {("pair", p["a"], p["b"]): on_meshes(margin, p.get("slack")) for p in report["pairs"]}
+
+
+def closing(best: dict, now: dict, rim: dict | None = None) -> str | None:
     """Why `now` is not leaving (deficits against `best`, each the least it has been):
-    a new one, or one grown past its best; None if leaving. margin: to say a pair's
-    growth past it as its depth (the deficit then is margin − d with d < 0)."""
+    a new one, or one grown past its best; None if leaving. rim (rims): to say a
+    pair's growth past its margin as its depth (the deficit then is rim − d with d < 0)."""
     for k, v in now.items():
         what = f"{part(k[1])} × {part(k[2])}" if k[0] == "pair" else f"L{k[1]} {k[2]}"
         tol = CLOSING[k[0] == "joint"]
@@ -72,8 +80,8 @@ def closing(best: dict, now: dict, margin: float | None = None) -> str | None:
             if v > tol:  # not a pair jittering at the margin's edge
                 return f"{what} closes in"
         elif v > best[k] + tol:
-            if k[0] == "pair" and margin is not None and v > on_meshes(margin):
-                m = on_meshes(margin)
+            if k[0] == "pair" and rim is not None and v > rim[k]:
+                m = rim[k]
                 return f"{what} reads deeper ({v - m:.3f} mm in, at most {max(0.0, best[k] + tol - m):.3f}: a lower bound)"
             unit = "mm short" if k[0] == "pair" else "deg past"
             return f"{what} closes in ({v:.3f} {unit}, at most {best[k] + tol:.3f})"
@@ -97,7 +105,7 @@ class Exit:
         for a, b in sorted(k for k, v in d.items() if v <= TOUCH and k not in self.held):
             return f"{part(a)} × {part(b)} touching"
         now = deficits(report, self.margin)
-        why = None if self.best is None else closing(self.best, now, self.margin)
+        why = None if self.best is None else closing(self.best, now, rims(report, self.margin))
         if why:
             return why
         if self.held and self.k >= SEPARATE:
