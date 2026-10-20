@@ -140,7 +140,7 @@ export function makeHud(v, loads, radius, { parts, ball, center }) {
       tip.rotation.z = a + (s > 0 ? 0 : Math.PI);
       arc.position.copy(aboveTop([0, 0], 1.5));
       arc.quaternion.setFromUnitVectors(up, normal());
-      arc.rotation.z = s > 0 ? a0 : a0 - L;
+      arc.rotateZ(s > 0 ? a0 : a0 - L); // about the plate's normal, from its orientation
       for (const m of [arcM, tip]) m.material.color.set(token(TARGETS.rim.color));
       arc.visible = arcM.visible = tip.visible = true;
       v.render();
