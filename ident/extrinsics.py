@@ -75,7 +75,7 @@ def plate_error(cam_true: Camera, cam_est: Camera, half: float = 100.0, n: int =
     err = []
     for u in np.linspace(-half, half, n):
         for v in np.linspace(-half, half, n):
-            p = cam_true.center + np.array([u, v, cam_true.plate_top])
+            p = cam_true.center + np.array([u, v, cam_true.plate_top + height])
             px = cam_true.project(p, R)
             q = cam_est.backproject(px, R, x, height)
             err.append(np.hypot(q[0] - u, q[1] - v))

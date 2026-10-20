@@ -183,6 +183,7 @@ def fit(run, ratio: float, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP, start
 # (the cascade copy leaves a little out: kp reads 5–10 % low), so they are the loose priors; the ceilings' J0 is good to a few
 # per cent (docs/bringup.md §3); the tap's waveform is matched to SD_WAVE of its own rms per read.
 SD_MULTISINE, SD_J0, SD_WAVE = 0.10, 0.06, 0.02
+GRID = (-0.2, -0.1, 0.0, 0.1, 0.2)  # log-scale offsets of the start grid, kp and kv
 
 
 def fit_joint(run, ratio: float, tap_run, model, rig: dict, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP) -> Fit:
@@ -215,6 +216,9 @@ def fit_joint(run, ratio: float, tap_run, model, rig: dict, vdc: float = MACHINE
                      np.log(j0 * j0n / j0_c) / SD_J0]
 
     x0 = np.r_[np.log([f0.kp / p["kp"], f0.kv * (j0_c + jr) / j0_c / p["kv"], j0_c / j0n]), 0.0]  # (kv_eff = kv·J0/(J0 + Jr))
+    # the waveform's surface is narrow and rough in (kp, kv): a coarse grid about the multisine's values picks the start
+    grid = [x0 + np.array([a, b, 0.0, 0.0]) for a in GRID for b in GRID]
+    x0 = min(grid, key=lambda x: float(np.sum(res(x) ** 2)))
     sol = least_squares(res, x0, x_scale=[0.1, 0.1, 0.1, 0.002], diff_step=[0.02, 0.02, 0.02, 0.2], max_nfev=12)
     kp, kv, j0 = np.exp(sol.x[:3]) * np.array([p["kp"], p["kv"], j0n])
     kv_eff, c_acc = kv * j0 / (j0 + jr), j0n / (j0 + jr)
