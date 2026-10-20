@@ -87,17 +87,14 @@ def _constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
 
 
 class Plant(BallWorld, Reads):
-    def __init__(self, ball: Ball | str | None = "golf", xml: Path = ASSETS / "stewart.xml", powered: bool = True,
-                 abs0=None, clocks=None, fast=True, vdc=MACHINE_VDC, surveyed: bool = True, macro: int | None = None,
-                 servo: dict | None = None):
+    def __init__(self, ball: Ball | str | None = "golf", xml: Path = ASSETS / "stewart.xml", powered: bool = True, abs0=None,
+                 clocks=None, fast=True, vdc=MACHINE_VDC, surveyed: bool = True, macro: int | None = None, servo: dict | None = None):
         rig = json.loads((xml.parent / "rig.json").read_text())
         self.signature, self.home, envelope = _constrained(xml)  # home: mm, deg, about pose 0
         provenance.check("build", path=xml.parent / "provenance.json")  # its STEPs or materials changed since: refused
         check_fresh(xml, self.signature, surveyed)  # the assets and contact pairs it was built for (balance/fresh.py)
         p, fixed = load()  # vdc: the dq motor's ceiling at this supply; None: the bench's fitted P/|ω|
-        self.servo_p = p if vdc is None else with_vdc(p, fixed, vdc)
-        if servo:  # a drive other than the fitted one (ident/sim.py: the machine's hidden truth): kp, kv, td, ff, ...
-            self.servo_p.update(servo)
+        self.servo_p = {**(p if vdc is None else with_vdc(p, fixed, vdc)), **(servo or {})}  # servo: ident/sim.py's hidden drive
         self.drive = drive(rig, fixed["j0"])
         self.j0, dt = fixed["j0"], self.servo_p["dt"]
         mujoco.mj_setCacheCapacity(mujoco.mj_getCache(), 0)  # MuJoCo's process-wide copy of every decoded
