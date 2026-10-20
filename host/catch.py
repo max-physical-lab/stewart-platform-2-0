@@ -48,7 +48,7 @@ from catching.stroke import LAG
 from catching.traj import Path
 
 from .extfeed import CatchTold
-from .flight import Flight, FlightSpec
+from .flight import Flight, FlightSpec, PlanSurface
 from .modes import Balance
 
 
@@ -96,7 +96,7 @@ class Catch(CatchTold):
         self.base = np.asarray(balance.base, float)
         self.z_off = cam.center[2] + cam.plate_top  # world z of the plate top at pose z 0, level
         self.r = ball.radius * 1e3
-        self.flight = Flight(cam, ball, self._surface, flight_spec)
+        self.flight = Flight(cam, ball, PlanSurface(self), flight_spec)
         self.path: Path | None = None
         self.pending: tuple | None = None  # (t in force, path, events)
         self.events: list = []  # every planned event in force (a replan of a flight replaces its own)
