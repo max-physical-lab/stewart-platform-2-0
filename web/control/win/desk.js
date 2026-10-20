@@ -175,10 +175,17 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     return !clashes(shown().map((w) => ({ id: w.id, ...box(w.root) })), view());
   }
   let resizing = false; // the queued arrange chooses sizes too
+  let unclear = 0; // queued arrangements in a row that left the windows as they are measured to clash (a late relayout)
   const later = (resize = false) => {
     resizing ||= resize;
     // a task, not an animation frame: a background tab draws no frames, and its layout must still follow
-    queued ||= setTimeout(() => { const r = resizing; resizing = false; arrange(r); });
+    queued ||= setTimeout(() => {
+      const r = resizing;
+      resizing = false;
+      // the windows as the DOM now measures them: a clash left (heights that settled after the plan was made) lays out again, a few times
+      unclear = arrange(r) ? 0 : unclear + 1;
+      if (unclear && unclear <= 4) later(true);
+    }, unclear ? 250 : 0);
   };
 
   // the user's windows: the one just moved or sized (id) and those already theirs (their anchor and size follow);
@@ -260,7 +267,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
         if (r.hidden === !on) return;
         r.hidden = !on;
         if (on) lift(w);
-        later(true);
+        arrange(true); // placed now: a window shown is never seen where it was not yet laid out (a queued layout can wait)
       },
     };
   }
