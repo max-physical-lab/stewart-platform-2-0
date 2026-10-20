@@ -36,6 +36,8 @@ cpu_collect() {  # the finished probe's reading goes to cpu.log (stamped when it
   case "$mt$ma" in ''|*[!0-9]*) mt= ma= ;; esac  # (the memory is optional: kB, MemTotal and MemAvailable)
   case "$la" in ''|*[!0-9]*) la= ;; esac           # (and the load after it, x 100)
   echo "$cpu_at $b $c${ma:+ $mt $ma${la:+ $la}}" >> "$bdir/cpu.log"
+  # the CPU each job's unit has used ("J <id> <usec>"; the id on the box ends in the pid of its cloud-run): <t> <pid> <usec>, for the stall watch
+  awk -v t="$cpu_at" '$1 == "J" && $3 ~ /^[0-9]+$/ { n = split($2, a, "-"); print t, a[n], $3 }' "$bdir/cpu.new" >> "$bdir/jcpu.log" 2>/dev/null || :
 }
 
 cpu_tick() {  # at most one reading every SP2_BATCH_CPU_S seconds, in the background (a hung ssh costs a tick SP2_BATCH_CPU_GRACE_S (3) s, never more; killed after 60 s)

@@ -85,6 +85,8 @@ echo "$t $b $c" > "$STUB_STATE/cpu.acc"
 # memory (kB): $STUB_STATE/mem.avail = the GB available; the box's total is the state's `mem` (GB). Not set: the reading has no memory fields.
 # and the load (loadavg x 100): $STUB_STATE/cpu.load, else the cores burned
 if [ -e "$STUB_STATE/mem.avail" ]; then echo "$b $c $(( $(cat "$SP2_CLOUD_STATE/mem") * 1048576 )) $(awk -v g="$(cat "$STUB_STATE/mem.avail")" 'BEGIN { printf "%d", g * 1048576 }') $(awk -v l="$(cat "$STUB_STATE/cpu.load" 2>/dev/null || echo "$cores")" 'BEGIN { printf "%d", l * 100 }')"; else echo "$b $c"; fi
+# and the CPU of the job units ("J <unit id> <usec>", tools/cloud-cpu-remote.sh): $STUB_STATE/jcpu.lines as the test left it
+[ ! -e "$STUB_STATE/jcpu.lines" ] || cat "$STUB_STATE/jcpu.lines"
 """
 
 
@@ -121,6 +123,10 @@ class Batch:
     def load(self, v):
         """The box's loadavg from the next reading on (default: the cores the stand-in burns)."""
         (self.state / "cpu.load").write_text(f"{v}\n")
+
+    def jcpu(self, *units):
+        """The CPU the box's job units show from the next reading on: (pid, cpu-seconds used so far) pairs; the unit id ends in the cloud-run's pid, as on the box."""
+        (self.state / "jcpu.lines").write_text("".join(f"J lane-work-abc1234-{pid} {int(s * 1_000_000)}\n" for pid, s in units))
 
     def mem_avail(self, gb):
         """The box's MemAvailable from the next reading on (needs the CPU stand-in on: cpu())."""
