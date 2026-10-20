@@ -39,8 +39,8 @@
 - `npm run mech` — `python -m mech.mech`：傳動力學（能力、減速比、皮帶、軸承；mech/dynamics.py 的閉鏈剛體模型 + design/coverage.py 的射線）→ design/out/mech.json（背景跑）
 - `npm run sim -- sway:rate=800,skew=1` — `python -m mech.sim`：主機的腳本跑在模擬機器上（與 agent 頁、control 頁同一台：MuJoCo plant、時脈化驅動器、G474 韌體、USB；先 move 回 motion_space.json 的 home）→ design/out/sim_<tag>.json；情境在 host/scripts.py；rate=主機 tick（只收 800：delivery.json 只量過 800，其他值在 parse 與 Trial 就被拒；`--rigid` 任意；F5 計時器固定 800 Hz）、speed/acc=韌體的 F5 欄位、J0=只改 plant 的轉子慣量、skew=機器抽樣的種子（各驅動器時脈與 tick 相位 → F5 延遲 td − 0.09 … td + 0.90 ms、G474 計時器、USB；省略 = agent 頁的抽樣）；fill 拒絕（質量是 stewart.xml 的，改 twin/materials.json 再 build）；`--rigid [--design r,beta[,e[,radius]]]` 改跑剛體模型（`mech/rigid.py`：已刪的 JS web/sim 的 Python 移植，設計變體還沒有 MJCF 時用；可用 fill，→ `sim_<tag>[_r…]_rigid.json`）；轉矩統計逐 plant 步讀；背景跑（felix 每情境 ~13 s）
 - `uv run python -m mech.plots <dir> [--compare ,_r115_b16_e20]` — 力學圖（學術格式）；輸入先備齊：npm run mech、npm run sim -- sway:rate=800,skew=1 fast:rate=800,skew=1；--compare 的每個 tag 要 `npm run sim -- --rigid [--design 115,16,20] push:rate=800 pushTilt:rate=800`（空 tag = 建好的分身；設計變體還沒有模擬機器，比較時全部用剛體模型，讀 `_rigid` 檔，別的模擬器會被拒）；缺檔會在畫圖前報錯
-- `uv run python -m mech.servo_score [舊.json 新.json]` — 背景跑（felix）：伺服模型對 20 個 bench 資料集的誤差（步階、正弦串流、F6 起步、τ(ω)），換擬合前後對照
-- `uv run python -m host.delivery_study` — 背景跑（felix）：G474 送達設計比較（計時器／playout／鎖 tick 4/5、9/10／速度欄位）× 五情境 × 3 組時脈 → design/out/delivery/compare.{json,md}（docs/hardware/g474-delivery.md §6）
+- `uv run python -m mech.servo_score [舊.json 新.json]` — 背景跑（雲端）：伺服模型對 20 個 bench 資料集的誤差（步階、正弦串流、F6 起步、τ(ω)），換擬合前後對照
+- `uv run python -m host.delivery_study` — 背景跑（雲端）：G474 送達設計比較（計時器／playout／鎖 tick 4/5、9/10／速度欄位）× 五情境 × 3 組時脈 → design/out/delivery/compare.{json,md}（docs/hardware/g474-delivery.md §6）
 
 ## 球平衡與錄製
 
