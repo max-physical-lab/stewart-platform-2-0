@@ -175,8 +175,7 @@ function build(app, link, first) {
       ['return', 'Return', 'the host strikes a thrown ball back to a target', 'Auto'],
       ['script', 'Script', 'a scripted trajectory', 'Manual'], ['move', 'Move', 'set a target, then Go', 'Manual'],
       ['stream', 'Stream', 'sliders streamed live', 'Manual']],
-    onMode: setMode,
-    onGhost: (on) => ghost.visible(on && powered),
+    onMode: setMode, onGhost: (on) => ghost.visible(on && powered), onStop: () => link.send({ type: 'power', action: 'stop' }),
     onRate: (k) => link.sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button,
   });
