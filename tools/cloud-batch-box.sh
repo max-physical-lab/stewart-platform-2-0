@@ -41,3 +41,18 @@ box_slots() {  # box_slots <vCPU> <GB RAM, 0 unknown>: 1.25 x vCPU. The RAM is n
   fi
   echo "$s"
 }
+
+infra_failure() {  # infra_failure <index> <exit> <wall s>: 0 when the exit is the box's, not the job's. Sets infra_free (1 = no retry spent) and infra_up.
+  # Any exit, when the box answers with an uptime shorter than the job's wall: it stopped and started under the job, whatever ran there is gone,
+  # and that is free (2026-10-20 r5: the hard cap stopped the box mid-batch, its jobs were killed as stalled and their ships burned the retries).
+  # Else at most SP2_BATCH_RETRIES (2) times a job: any exit while the box does not answer; 69 (could not ship) / 255 (ssh) within SP2_BATCH_INFRA_S
+  # (60) of its start. (75, "the job may or may not have started", with the box up is a failure to look at, never a blind rerun.)
+  local rc=0
+  infra_free=0 infra_up=
+  infra_up=$(bash "$UP" --check 2>/dev/null) || rc=$?
+  case $infra_up in ''|*[!0-9]*) infra_up= ;; esac
+  if [ $rc -eq 0 ] && [ -n "$infra_up" ] && [ "$infra_up" -lt "$3" ]; then infra_free=1; return 0; fi
+  [ "${J_try[$1]:-0}" -lt "${SP2_BATCH_RETRIES:-2}" ] || return 1
+  [ $rc -eq 0 ] || return 0
+  case $2 in 69|255) [ "$3" -lt "${SP2_BATCH_INFRA_S:-60}" ] ;; *) return 1 ;; esac
+}

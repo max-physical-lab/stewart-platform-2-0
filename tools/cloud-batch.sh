@@ -6,6 +6,7 @@
 #   bash tools/cloud-batch.sh add [--dir <checkout>] [--prio gate|urgent|normal|filler] [--mem GB] me HEAD 8 25 design/out/stability 'npm run battery'
 #   bash tools/cloud-batch.sh cancel|hold|release <id>…       bash tools/cloud-batch.sh prio <id> urgent
 #   bash tools/cloud-batch.sh edit <id> [--n N] [--est M] [--cmd C] [--paths P] [--prio X] [--mem GB] [--ref R | --pin]   # cancel + add, new id
+#   bash tools/cloud-batch.sh retry <id>…                     # a job that ended failed/stalled, again as specified (same SHA and products), new id
 #   bash tools/cloud-batch.sh list [--running|--done]
 #   bash tools/cloud-batch.sh run [--slots S] [--keep] [--follow M]
 #   bash tools/cloud-batch.sh kpi [<batch dir>] [--usage <jsonl>]      # the KPI line of a batch (replay of an old batch dir too)
@@ -82,7 +83,7 @@ CPUFILE=${SP2_CPU_LEARNED:-$top/design/out/cloud/cpu-learned.tsv}  # (what cloud
 MEMFILE=${SP2_MEM_LEARNED:-$top/design/out/cloud/mem-learned.tsv} MEMSEED=${SP2_MEM_SEED:-$here/test-gb.txt}  # (what cloud_mem.py reads: a change re-estimates the queue)
 declare -a J_id J_owner J_ref J_n J_est J_paths J_cmd J_dir J_st J_try J_blk J_osz J_oat J_prio J_mem J_ah J_add J_mb J_mk J_chg J_cf J_opp J_noopp J_stop J_save
 memuse=0 MEMBUDGET=0 MEMFULL=0 MEMRES=0 newjobs=0 mem_sig= gate_hold=0 gates_live=0 gates_age=0 idle_work_slot_s=0 mem_blocked_s=0 gate_held_s=0
-N=0 running= order= busy=0 pend=0 interrupted=0 downed=0 keep=0 follow=0 SLOTS= stamp= bdir= summary= t_start=0 nvcpu=32 last_ok=0 up_pid= gate_since= giveup=0 box_gb=0 box_rate= retry_at=0 paused=0 lease_pid= last_lease=0 lease_name= tick_n=0
+infra_free=0 infra_up= N=0 running= order= busy=0 pend=0 interrupted=0 downed=0 keep=0 follow=0 SLOTS= stamp= bdir= summary= t_start=0 nvcpu=32 last_ok=0 up_pid= gate_since= giveup=0 box_gb=0 box_rate= retry_at=0 paused=0 lease_pid= last_lease=0 lease_name= tick_n=0
 cpu_pid= cpu_at=0 cpu_meas=-1 last_start=0 over_starts=0 over=0
 starved= victim= vic_e=0 load_c=-1 queued_s=0 lowload_s=0 HARD=0 CAP=0 slots_given=0 mem_avail_mb=-1 mem_total_mb=0 oppn=0 opp_starts=0 opp_kills=0 opp_stops=0 opp_requeues=0 opp_lost_s=0 last_stop=0 stall_kills=0 stall_saves=0 gates_need_mb=0 mem_at=0 opp_lost_low_s=0 opp_lost_oom_s=0
 
@@ -195,8 +196,9 @@ case "${1:-}" in
   cancel|hold|release) op=$1; shift; q_event "$op" "$@" ;;
   prio) shift; cmd_prio "$@" ;;
   edit) shift; cmd_edit "$@" ;;
+  retry) shift; cmd_retry "$@" ;;
   list) shift; cmd_list "$@" ;;
   run) shift; cmd_run "$@" ;;
   kpi) shift; exec uv run python "$here/cloud_kpi.py" replay "$@" ;;
-  *) echo "usage: bash tools/cloud-batch.sh add|cancel|hold|release|prio|edit|list|run|kpi (see the header)" >&2; exit 2 ;;
+  *) echo "usage: bash tools/cloud-batch.sh add|cancel|hold|release|prio|edit|retry|list|run|kpi (see the header)" >&2; exit 2 ;;
 esac
