@@ -125,18 +125,18 @@ def ripple(phase: float | None, seed: int = 1, live: bool = True, **fw) -> np.nd
     host = Host(p.rig, RATE)
     run = Runner(host, m, link=link)
     host.mode = Follow(lambda t: [0, 0, 0, 0, 0, 10 * (1 - np.cos(2 * np.pi * t))])
-    a, w, step = [], [], p.step
+    alphas, shafts, step = [], [], p.step
 
     def recorded():
         step()
-        a.append(list(p.alpha))
-        w.append(p.drive["ratio"] * p.cranks()[1])  # the shafts now (in a macro: its prediction)
+        alphas.append(list(p.alpha))
+        shafts.append(p.drive["ratio"] * p.cranks()[1])  # the shafts now (in a macro: its prediction)
     p.step = recorded
     run.advance(p.t + SECONDS)
     if p.take_load().max() >= 0.999:
         raise RuntimeError(f"delivery: the drives reached their ceiling (phase {phase}, seed {seed}): α reads clipped")
     k = int(SKIP / p.servo_p["dt"])
-    a, w = np.array(a)[k:], np.abs(np.array(w))[k:]
+    a, w = np.array(alphas)[k:], np.abs(np.array(shafts))[k:]
     kernel = np.ones(WINDOW) / WINDOW
     mean = np.array([np.convolve(c, kernel, mode="same") for c in a.T]).T
     rip, w = np.abs(a - mean)[WINDOW:-WINDOW], w[WINDOW:-WINDOW]
@@ -181,7 +181,7 @@ def check_rate(rate: float) -> None:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("-j", "--workers", type=int, default=None, help="default: space/cores.py")
     ap.add_argument("-o", "--out", type=Path, default=OUT)
     a = ap.parse_args()

@@ -175,11 +175,12 @@ class WallGate:
         if not self.background:
             if self.work is None:
                 self.work = Work(self.signature)
+            work = self.work
             if msg[0] == "ranges":
                 from space.space import run
-                out = _safely(lambda: run(self.work.ranges(*msg[1:])), f"ranges {msg[1]}")
+                out = _safely(lambda: run(work.ranges(*msg[1:])), f"ranges {msg[1]}")
             else:
-                out = _safely(lambda: getattr(self.work, msg[0])(*msg[1:]), msg[0])
+                out = _safely(lambda: getattr(work, msg[0])(*msg[1:]), msg[0])
             _out(self.inline.append, out)
             return
         if self.proc is None:
@@ -258,6 +259,7 @@ class WallGate:
 
     def close(self) -> None:
         if self.proc is not None:
+            assert self.conn is not None  # set with the process
             try:
                 self.conn.send(("close",))
             except OSError:

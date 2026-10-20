@@ -179,7 +179,13 @@ start_pending() {  # LPT order, but the widest waiting job is not starved by nar
     if [ -n "$head" ] && [ "$i" != "$head" ] && [ "$over" != 2 ]; then  # (an opportunistic job is outside the head's slots and memory)
       if head_waits "$i" "$head"; then
         [ -n "$eta" ] || eta=$(head_eta "$head")
-        if [ $((J_est[i] * 60)) -ge "$eta" ]; then pend=$((pend + 1)); continue; fi
+        if [ $((J_est[i] * 60)) -ge "$eta" ]; then
+          # too long to backfill in front of the head: the opportunistic tier takes it instead (outside the head's slots and memory,
+          # killed first if the box runs short). 10-21: a 30-wide head waited on memory, every later job fitted the budget and was
+          # held for the head, none was offered here: 161 queued, 8 of 40 slots busy.
+          opp_fits "$i" || { pend=$((pend + 1)); continue; }
+          over=2
+        fi
       fi
     fi
     start_job "$i"; started_over "$i"; J_blk[i]=0

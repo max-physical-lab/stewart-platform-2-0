@@ -125,7 +125,8 @@ class Gate:
         for a, b in zip(g1.tolist(), g2.tolist()):
             cut = next((i for i, (x, y) in enumerate(zip(chain[a], chain[b])) if x != y),
                        min(len(chain[a]), len(chain[b])))  # the joints above both: the shared prefix
-            p1.append(item(a, cut)), p2.append(item(b, cut))
+            p1.append(item(a, cut))
+            p2.append(item(b, cut))
             # 0: world poses; 1: geom 2's pose in geom 1's frame; 2: the other way (the smaller bounding radius turns)
             frame.append(0 if cut == 0 else 1 if m.geom_rbound[b] <= m.geom_rbound[a] else 2)
         rows, cols, vals = [], [], []  # D_k = Σ R_jg · turn_j + Σ shift_j (a slide's turn is 0, its shift Δq)
@@ -133,7 +134,9 @@ class Gate:
         mujoco.mj_kinematics(m, d0)  # the reaches' configuration (any one: qpos0)
         for k, (g, cut) in enumerate(self.items):
             for j in chain[g][cut:]:
-                rows.append(k), cols.append(j), vals.append(reach(m, d0, j, g))
+                rows.append(k)
+                cols.append(j)
+                vals.append(reach(m, d0, j, g))
         order = np.argsort(rows, kind="stable")
         self.gr = np.searchsorted(np.array(rows)[order], np.arange(len(self.items) + 1)).astype(np.int64)
         self.gj, self.gv = np.array(cols, np.int64)[order], np.array(vals)[order]

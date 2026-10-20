@@ -156,12 +156,6 @@ def normal_cap(tilt_deg: float, z: float | None = None, rpm: float = RPM) -> flo
         return 0.0
 
 
-def tangential_cap(z: float | None = None, rpm: float = RPM) -> float:
-    """Sideways (x) plate speed cap, mm/s, level at (0, 0, z) (default home's)."""
-    z = home_z() if z is None else z
-    return speed_cap([0, 0, z, 0, 0, 0], [1, 0, 0, 0, 0, 0], rpm)
-
-
 def tilt_cone() -> dict:
     """Home pose, its tilt cone (deg, motion_space.json home.cone) and each
     ball's certified balance cap; the stroke extents (z min, max)."""

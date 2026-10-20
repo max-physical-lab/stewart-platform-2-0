@@ -68,8 +68,9 @@ class Onboard:
         f = cam["resolution"][1] / 2 / np.tan(np.radians(cam["fov_v_deg"]) / 2)
         top = (cam["acrylic"]["slabs_home_z"][1][1] + pose_z_mm) * 1e-3
         kw.setdefault("fps", float(cam["fps"]))
+        w, h = cam["resolution"]
         return Onboard(np.asarray(cam["position"]) * 1e-3, np.asarray(cam["right"], float),
-                       np.asarray(cam["up"], float), np.asarray(cam["dir"], float), f, *cam["resolution"], top, **kw)
+                       np.asarray(cam["up"], float), np.asarray(cam["dir"], float), f, w, h, top, **kw)
 
     def measure(self, P: np.ndarray, r: float) -> np.ndarray:
         """(..., 3) centers -> (..., 3) [u, v, d] px."""

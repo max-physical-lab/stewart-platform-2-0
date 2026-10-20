@@ -6,6 +6,8 @@ The timing constants are the bench's (docs/hardware/servo42d-model.md)."""
 from __future__ import annotations
 
 import heapq
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from .can import frame_time
 
@@ -15,6 +17,18 @@ REPLY_PROC = 0.55e-3 - frame_time(2) - frame_time(8)  # s (0.167), a read served
 
 
 class Replies:
+    clock: tuple[float, float] | None  # Drive's (declared, not set: Drive.__init__ sets them)
+    served: float
+    busy: float
+    heard: float
+    n: int
+    queue: list
+    stall_err: float
+    stall_time: float
+    silence: float
+    if TYPE_CHECKING:
+        def _send(self, t: float, delay: float, fn: Callable, f5: bool = False) -> None: ...
+
     def request(self, t: float, fn) -> None:
         """A read request arriving at t: fn(t served) when the drive answers
         (reads it then: read_pos, read_abs, read_err, tripped, enabled).

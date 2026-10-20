@@ -127,7 +127,11 @@ def _found(path: Path, t, zb, vb, rest: Path | None, step: float = HOLD_STEP, fr
                                          not dock)
         if j < 0:
             return
-        p0 = first[j] if j < n else copy.deepcopy(r).cruise(times[j - n])
+        if j < n:
+            p0 = first[j]
+        else:
+            assert r is not None  # j >= n only with holds
+            p0 = copy.deepcopy(r).cruise(times[j - n])
         yield (p0, k, ok[0], v1[0], peak[0]) if dock else (p0, k, ok, v1, peak)
         j += 1
 

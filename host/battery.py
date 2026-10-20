@@ -84,15 +84,16 @@ def climb(run, x: float, top: float, rungs: int, bisect: int) -> tuple:
         if x >= top:
             break
         x = min(top, x * STEP)
-    for _ in range(bisect if ok is not None and bad is not None else 0):
-        mid = float(np.sqrt(ok * bad))
-        got = run(mid)
-        if got is None:
-            break
-        if got:
-            ok = mid
-        else:
-            bad = mid
+    if ok is not None and bad is not None:
+        for _ in range(bisect):
+            mid = float(np.sqrt(ok * bad))
+            got = run(mid)
+            if got is None:
+                break
+            if got:
+                ok = mid
+            else:
+                bad = mid
     return ok, bad
 
 
@@ -134,7 +135,7 @@ HORIZON = max(_horizon(b) for b, *_ in LADDERS.values())
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--modes", default=",".join(T.MODES))
     ap.add_argument("--only", default=None, help="ladder names containing any of these, |-separated")

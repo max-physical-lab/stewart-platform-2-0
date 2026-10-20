@@ -25,10 +25,6 @@ SELECTED_BY = ("*.py",)  # every module: source/affected.py selects this for any
 PACKAGES = ("balance", "bench", "catching", "design", "host", "ident", "mech", "returning", "source", "space", "twin")
 NOT_PACKAGES = ("tests", "tools")  # tracked .py files outside PACKAGES: pytest's own; tools/ scripts run by path (clouddash's sampler on the box)
 
-# module -> (text its ImportError must carry, why). Each entry is a debt: delete it when fixed.
-KNOWN_BROKEN: dict[str, tuple[str, str]] = {}
-
-
 def _walk_failed(name: str) -> None:
     # Called from walk_packages' except block: re-raise. By default it skips the subtree of a
     # package that does not import (an ImportError) and its modules would never be tried.
@@ -63,14 +59,6 @@ def _headless_plots(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_imports(name: str) -> None:
     if is_main(name):
         ast.parse((ROOT / (name.replace(".", "/") + ".py")).read_text(), name)
-    elif name in KNOWN_BROKEN:
-        missing, why = KNOWN_BROKEN[name]
-        try:
-            importlib.import_module(name)
-        except ImportError as e:  # any other exception is a different breakage: it fails the test
-            assert missing in str(e), f"{name} fails to import for another reason than the listed one ({missing!r}): {e}"
-            pytest.xfail(why)
-        pytest.fail(f"{name} imports now: drop it from KNOWN_BROKEN")
     else:
         importlib.import_module(name)
 
@@ -91,8 +79,3 @@ def test_every_tracked_module_is_walked() -> None:
             missed.append(name)
     assert not missed, f"tracked modules the walk did not find (a directory without __init__.py?): {missed}"
 
-
-def test_known_broken_is_current() -> None:
-    """An entry for a module that is gone (renamed, deleted) would excuse nothing: it must name a walked module."""
-    stale = sorted(set(KNOWN_BROKEN) - set(modules()))
-    assert not stale, f"KNOWN_BROKEN names modules that do not exist: {stale}"

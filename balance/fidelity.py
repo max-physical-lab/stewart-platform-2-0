@@ -58,7 +58,7 @@ def hertz(ball, v: float) -> float:
     return ball.tau * (ball.tau_v / v) ** 0.2
 
 
-def _crossings(t, gap, vz):
+def _crossings(t: np.ndarray, gap: np.ndarray, vz: np.ndarray) -> tuple[float, float, float, float, float]:
     """(t_on, t_off, v_in, v_out, depth) of the first contact in a trace (gap m, vz m/s per step);
     RuntimeError if the ball never touched, or the trace ended in contact."""
     on = int(np.argmax(gap < 0))
@@ -68,7 +68,7 @@ def _crossings(t, gap, vz):
     if gap[off] < 0:
         raise RuntimeError(f"the contact that began at step {on} had not ended by the trace's {len(gap)} steps")
 
-    def at(i):  # linear between steps i-1, i where gap crosses 0
+    def at(i: int):  # linear between steps i-1, i where gap crosses 0
         w = gap[i - 1] / (gap[i - 1] - gap[i])
         return t[i - 1] + w * (t[i] - t[i - 1]), vz[i - 1] + w * (vz[i] - vz[i - 1])
     (t_on, v_in), (t_off, v_out) = at(on), at(off)
@@ -93,10 +93,10 @@ def face(name: str, v: float) -> dict:
     t, r, us = _trace(p, steps, lambda p: (p.d.qpos[j + 2] - p.table - b.radius, p.d.qvel[p._drag.dof + 2]))
     c = _crossings(t, r[:, 0], r[:, 1])
     w, z = omega(-c[2], CONTACT_W, damping_ratio(b.restitution), b.tau, b.tau_v), damping_ratio(b.restitution)
-    ideal = spring(-c[2], w, z)
+    ideal = spring(float(-c[2]), w, z)
     return {"v": v, "v_in": -c[2], "e": -c[3] / c[2], "time_ms": (c[1] - c[0]) * 1e3, "depth_mm": c[4] / MM,
             "w": w, "spring": {"e": ideal["e"], "time_ms": ideal["time"] * 1e3, "depth_mm": ideal["depth"] / MM},
-            "nominal": {"e": b.restitution, "hertz_ms": hertz(b, -c[2]) * 1e3}, "us_per_step": us}
+            "nominal": {"e": b.restitution, "hertz_ms": hertz(b, float(-c[2])) * 1e3}, "us_per_step": us}
 
 
 def plate(name: str, v: float) -> dict:

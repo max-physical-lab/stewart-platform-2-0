@@ -67,14 +67,23 @@ def world_lowest(xml: Path) -> float:
 class Visual:
     """The visual meshes posed like a plant's data: compiled on the first `at`, then one MjData."""
 
+    spec: mujoco.MjSpec | None
+    m: mujoco.MjModel | None
+    d: mujoco.MjData | None
+    clear: np.ndarray  # per geom: see-through (alpha < 1); set by the compile
+
     def __init__(self, spec: mujoco.MjSpec):
         self.spec, self.m, self.d = spec, None, None
 
-    def _compile(self) -> None:
-        if self.m is None:
-            self.m = self.spec.compile()
-            self.d, self.spec = mujoco.MjData(self.m), None
-            self.clear = self.m.geom_rgba[:, 3] < 1
+    def _compile(self) -> tuple[mujoco.MjModel, mujoco.MjData]:
+        m, d = self.m, self.d
+        if m is None or d is None:
+            assert self.spec is not None
+            m = self.m = self.spec.compile()
+            d, self.spec = mujoco.MjData(m), None
+            self.d = d
+            self.clear = m.geom_rgba[:, 3] < 1
+        return m, d
 
     def __getstate__(self) -> dict:
         """A snapshot (host/snapshot.py) pickles the plant: an MjSpec does not pickle, its model does."""
@@ -83,7 +92,7 @@ class Visual:
 
     def at(self, d: mujoco.MjData) -> tuple[mujoco.MjModel, mujoco.MjData]:
         """(model, data) with every body where `d`'s qpos puts it (d's own kinematics: current)."""
-        self._compile()
-        np.copyto(self.d.qpos, d.qpos)
-        mujoco.mj_kinematics(self.m, self.d)
-        return self.m, self.d
+        m, vd = self._compile()
+        np.copyto(vd.qpos, d.qpos)
+        mujoco.mj_kinematics(m, vd)
+        return m, vd

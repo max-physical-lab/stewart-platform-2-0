@@ -115,7 +115,7 @@ def add_load(spec: mujoco.MjSpec) -> None:
     """The weight's body on the plate: massless, out of contact, until External.weight sets it."""
     body = spec.body("plate").add_body(name="load")
     body.explicitinertial = True
-    body.mass, body.inertia, body.ipos, body.iquat = 0.0, [0, 0, 0], [0, 0, 0], [1, 0, 0, 0]
+    body.mass, body.inertia, body.ipos, body.iquat = 0.0, np.zeros(3), np.zeros(3), np.array([1.0, 0, 0, 0])
     body.add_geom(name="load", type=mujoco.mjtGeom.mjGEOM_CYLINDER, size=[1e-3, 1e-3, 0], contype=0, conaffinity=0,
                   mass=0, rgba=[0.55, 0.57, 0.6, 1], group=HIDDEN)
 

@@ -108,10 +108,10 @@ class _KernelClock:
             clock._call(stepper, args)
             clock.s += time.process_time() - t0
             clock.n += 1
-        Stepper._call = timed
+        setattr(Stepper, "_call", timed)  # noqa: B010 — the kernel call, swapped for the timed one
 
     def close(self) -> None:
-        Stepper._call = self._call
+        setattr(Stepper, "_call", self._call)  # noqa: B010
 
 
 def measure(rig: dict, mode: str, seconds: float, prof: cProfile.Profile | None = None, inline: bool = False) -> dict:

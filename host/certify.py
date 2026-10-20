@@ -45,7 +45,7 @@ from __future__ import annotations
 import atexit
 import warnings
 from collections import deque
-from concurrent.futures import Future
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -53,7 +53,7 @@ import numpy as np
 import time
 
 from .inbox import DRIVES, refusal
-from .worker import DEFAULT, Worker
+from .worker import DEFAULT, CallFuture, Worker
 
 # what needs the motion space (host/live.py _apply): waits while a way out is certified
 DEFERRED = {"move", "script", "mode", "stream"}
@@ -64,14 +64,14 @@ GRACE = 5.0  # s an expired walk gets to stop at its next sample before its work
 
 @dataclass
 class Job:
-    future: Future
-    commit: object  # (waypoints) -> None, on the session thread once the way out is in
+    future: CallFuture = field(init=False)  # the walk's call (Certifier.run sets it)
+    commit: Callable[[list], None]  # (waypoints), on the session thread once the way out is in
     re: str
     about: dict  # what the frames say is being certified (host/report.py `certifying`)
     guard: tuple
     why: str | None = None  # cancelled: why
     at: dict = field(default_factory=dict)  # the walk's progress {stage, percent} (the reader writes it whole)
-    worker: object = None  # until the walk starts, what it waits for (host/worker.py waiting)
+    worker: Worker | None = None  # until the walk starts, what it waits for (host/worker.py waiting)
     spent: float = 0.0  # wall s it has walked while the session ran (a paused one parks: not counted)
     last: float = field(default_factory=time.monotonic)
 
@@ -132,7 +132,7 @@ class Certifier:
         self.background, self.gate = background, gate
         self.worker: Worker | None = None
         self.job: Job | None = None
-        self.expired: list = []  # (future, restart after): walks cancelled, not stopped yet
+        self.expired: list[tuple[CallFuture, float]] = []  # (future, restart after): walks cancelled, not stopped yet
         self.dropped: list = []  # cancelled jobs, their refusals not said yet (poll)
         if gate is not None:  # the session parked (host/gate.py): its walk parks at its next sample
             gate.listeners.append(self._follow)
@@ -156,7 +156,8 @@ class Certifier:
     def run(self, live, re: str, about: dict, start, target, commit, enter: bool = False) -> None:
         """The way from `start` to `target` walked on the worker (`enter`: only into the space,
         host/safety.py move); commit(waypoints) when it is in."""
-        job = Job(None, commit, re, about, guard(live), worker=self.worker)
+        assert self.worker is not None  # prepare() started it
+        job = Job(commit, re, about, guard(live), worker=self.worker)
         job.future = self.worker.call("move", np.asarray(start, float), np.asarray(target, float), enter,
                                       progress=job.progress)
         self.job = job
@@ -168,6 +169,7 @@ class Certifier:
         if job is None:
             return
         job.why = why
+        assert self.worker is not None  # a job exists only on a started worker
         self.worker.cancel(job.future)
         self.dropped.append(job)
         if not job.future.done():
@@ -178,6 +180,7 @@ class Certifier:
         job, now = self.job, time.monotonic()
         self.expired = [(f, until) for f, until in self.expired if not f.done()]  # one not started is skipped
         for f, until in self.expired:
+            assert self.worker is not None  # a walk expires only on a started worker
             if now > until and self.worker.running == f.id:  # stuck in one query: its child ended
                 self.worker.restart()  # (the calls behind it go to the new one)
         if job is not None:

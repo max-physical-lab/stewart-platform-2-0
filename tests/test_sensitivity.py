@@ -32,3 +32,9 @@ def test_the_report_lists_the_largest_tolerated_step_and_the_smallest_out(tmp_pa
     (tmp_path / "sensitivity.json").write_text(json.dumps({"rows": rows}))
     out = S.report([tmp_path])
     assert "| kp | 0.7✓, 1.3✗ | 0.7 | 1.3 |" in out
+
+
+def test_a_row_where_nothing_settles_is_out_not_a_crash():
+    base = [_t(i, 1.0 + 0.01 * i) for i in range(20)]
+    none = S.paired(base, [_t(i, None) for i in range(20)])
+    assert none["unsettled"] == 20 and none["paired_median"] is None and not S.tolerated(none, S.paired(base, base))

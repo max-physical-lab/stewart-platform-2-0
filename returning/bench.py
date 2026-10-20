@@ -52,7 +52,8 @@ TOL = 100.0  # mm: a precise hit (secondary)
 FIX = {"latency": "s, the camera's", "px": "px rms, the ball center's noise (its diameter's ×5/3)",
        "level": "deg per axis, the hidden level error's magnitude (each axis its drawn sign)",
        "e": "× the ball's restitution", "mu": "× its friction", "tau": "× its contact time",
-       "j0": "× the drives' rotor inertia (balance/whatif.py)", "zero": "deg rms, each crank's homing residual"}
+       "j0": "× the drives' rotor inertia (balance/whatif.py)", "kp": "× the servo's position gain",
+       "kv": "× its speed gain", "td": "× its delay", "zero": "deg rms, each crank's homing residual"}
 
 
 def fixes(items: list[str]) -> dict:
@@ -77,11 +78,11 @@ def job(args) -> dict:
 
     from .trial import run  # noqa: PLC0415
     from balance.exttrack import ExtOpt  # noqa: PLC0415
-    name, inc, (d, az), seed, throws, learn, mismatch, launch, told, gates, sensor, lscale, belief = args
+    name, inc, (d, az), seed, throws, learn, mismatch, launch, told, gates, sensor, lscale = args
     gates = dict(gates)
     lvl = gates.pop("_level", False)
     fix = gates.pop("_fix", {})
-    ext = None if sensor in ("today", "oracle") else ExtOpt(rig=sensor, belief=belief)
+    ext = None if sensor in ("today", "oracle") else ExtOpt(rig=sensor)
     label, D, H, T = INCOMING[inc]
     rng = np.random.default_rng([seed, inc, int(d * 10), int(az)])
     nom = BALLS[name]
@@ -106,7 +107,7 @@ def job(args) -> dict:
     try:
         m, _ = run(case_of(D, H, T), target, name, truth=truth, camera=cam, seed=seed, level=level, throws=throws, launch=launch,
                    told=told or sensor == "oracle", spec=replace(SPEC, learn=learn, level=lvl, **gates), ext=ext,
-                   j0=fix.get("j0"), zero=zero)
+                   j0=fix.get("j0"), zero=zero, servo={k: fix[k] for k in ("kp", "kv", "td") if k in fix})
     except Exception as e:  # noqa: BLE001 — a crash is a result of the benchmark
         m = {"error": f"{type(e).__name__}: {e}"}
     return {"ball": name, "incoming": label, "d": d, "az": az, "seed": seed, "sensor": sensor, "level_true": list(level), "fix": fix, "latency": cam.latency, "px": px,
@@ -159,7 +160,6 @@ def main() -> None:
                     help=f"hold one draw for the sensitivity sweep: {', '.join(FIX)} (the rest at their nominal)")
     ap.add_argument("--level", action="store_true", help="the host learns the plate's level error from contacts (host/level.py)")
     ap.add_argument("--level-scale", type=float, default=1.0, help="× the hidden level error (0: a level plate; a diagnostic arm)")
-    ap.add_argument("--ext-belief", default=None, choices=["command", "lagged", "encoders"], help="the plate pose the external views are read against (default: the host's own, command)")
     ap.add_argument("--no-learn", action="store_true", help="the host keeps the law's κ (the pair's control)")
     ap.add_argument("--tag", default="", help="suffix of the output's name (a run split over several lanes)")
     ap.add_argument("--summary", action="store_true", help="re-summarize bench.json (no runs)")
@@ -178,7 +178,7 @@ def main() -> None:
                         {**({} if a.sigma_vz is None else {"sigma_vz": a.sigma_vz}), **({"_level": True} if a.level else {}),
                          **({} if a.zone is None else {"zone": a.zone}),
                          **({"_fix": fixes(a.fix)} if a.fix else {})}, a.sensor,
-                        a.level_scale, a.ext_belief)
+                        a.level_scale)
                        for b in a.balls for i in a.incoming for tg in TARGETS for s in range(a.n)], a.shard)
     t0 = time.time()
     with ProcessPoolExecutor(a.workers or workers(), mp.get_context("spawn")) as ex:

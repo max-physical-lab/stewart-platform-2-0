@@ -35,4 +35,4 @@ def test_belief_is_a_host_belief_and_the_report_carries_it():
     from balance.montecarlo import result
     from host.host import BELIEFS
     assert "lagged" in BELIEFS
-    assert result(0, 0, "", "", [], "lagged")["belief"] == "lagged" and result(0, 0, "", "", [])["belief"] == "command"
+    assert result(0, 0, "", "", [], "command")["belief"] == "command" and result(0, 0, "", "", [])["belief"] == "lagged"

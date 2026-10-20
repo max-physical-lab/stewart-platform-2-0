@@ -101,7 +101,8 @@ def resolve(msg: dict, rng: np.random.Generator, radius_mm: float) -> dict:
     if on == "torque":
         ax = ev.get("axis", "yaw")
         ev["axis"] = _unit(AXES[ax] if isinstance(ax, str) and ax in AXES else ax, "axis").tolist()
-        ev.pop("at", None), ev.pop("dir", None)
+        ev.pop("at", None)
+        ev.pop("dir", None)
     elif on == "ball":
         if shape not in ("tap", "push", "hold", "stream"):
             raise Refused(f"{kind}: {shape} on the ball: want a tap (kick), push, hold or stream")

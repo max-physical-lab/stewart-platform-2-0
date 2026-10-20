@@ -189,6 +189,7 @@ def ball_fall(p: Plant, height: float, v_imp: float) -> tuple[float, float]:
     down so it would reach the plate at v_imp mm/s (drag included: the
     launch speed is solved). Returns (t of contact if the plate stays put, launch speed)."""
     b = p.ball
+    assert b is not None
     vz = -math.sqrt(max(v_imp ** 2 - 2 * G_MM * height, 0.0))
     for _ in range(30):  # fixed-point on the launch speed: drag takes out ~err
         t, ps, vs = fly([0, 0, height * 1e-3], [0, 0, vz * 1e-3], b, dt=1e-4, t_max=1.0, z_stop=-1e-3)

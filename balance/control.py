@@ -143,6 +143,11 @@ def pivot(plant) -> np.ndarray:
 class Balancer:
     """Policy for balance/loop.py Trial: (t, estimate) -> pose."""
 
+    a: np.ndarray  # (2,) mm/s²
+    ie: np.ndarray
+    w: np.ndarray
+    t: float | None
+
     def __init__(self, k: float, pivot_mm, spec: ControlSpec = ControlSpec()):
         self.k, self.spec = k, spec
         self.K = gains(spec)
@@ -196,7 +201,7 @@ class Balancer:
         self.t = t
         if est["ok"]:
             e = est["pos"] - self.r
-            capped = np.hypot(*self.a) >= self.a_cap * 0.999
+            capped = np.hypot(self.a[0], self.a[1]) >= self.a_cap * 0.999
             if np.hypot(*e) < self.spec.i_band and np.hypot(*est["vel"]) < self.spec.i_speed and not capped:  # conditional integration: no windup
                 self.ie = self.ie + e * dt
             z = np.stack([self.ie, e, est["vel"], self.a + est["bias"]])  # (4 states, 2 axes)
@@ -206,7 +211,7 @@ class Balancer:
             theta_dd = self.spec.lift * G_MM / max(np.hypot(*est["pos"]), self.spec.s_min)  # rad/s²
             dw = G_MM / (1 + self.k) * theta_dd  # mm/s⁴
             w = _clip(w, self.w_cap)
-            n = np.hypot(*self.a)
+            n = np.hypot(self.a[0], self.a[1])
             if n > 0:  # brake before the tilt cap: outward rate ≤ √(2·dw·room left)
                 u = self.a / n
                 excess = w @ u - np.sqrt(2 * dw * max(0.0, self.a_cap - n))
