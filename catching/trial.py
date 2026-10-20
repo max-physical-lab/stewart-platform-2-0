@@ -52,7 +52,9 @@ from .offtick import metrics as offtick_metrics, offtick, timed
 from .oracle import SEATED_MM, SETTLED_HOP
 from .plan import warm
 from .stroke import Log, sensed
+from . import worlderr
 from .tickwarm import warm as tickwarm
+from .worlderr import NOMINAL, WorldErr
 
 WARMUP = 0.3  # s at the wait pose before the release
 SAT_MS, OVER_MS = 20.0, 100.0  # a drive saturated this long, past 23° this long: a limit broken (catching/gates.py)
@@ -64,13 +66,14 @@ DURATION = 2.5  # s after it
 def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
         spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
         level=(0.0, 0.0), duration: float = DURATION, catch: type[Catch] = Catch, hold: float = 0.0, ext=None,
-        told: bool | str = False, belief: str = "command", on_step=None, planner: str = "tick") -> tuple[dict, dict]:
+        told: bool | str = False, belief: str = "command", on_step=None, planner: str = "tick",
+        world: WorldErr = NOMINAL) -> tuple[dict, dict]:
     """`ext` (balance/exttrack.py ExtOpt): external cameras feed the flight filter (None: the camera under the plate
     alone, as ever). `told`: the host is told the release at once (host/extfeed.py `expect`: the exact release state on
     the nominal flight; "hold": and the cameras no longer correct it, the L3 ceiling); its decision is in the metrics' "told".
     `on_step(p, catch, t0)`: after every step from the release on (catching/trace.py). `planner`: "tick" (the plans in
-    the frame's call) or catching/offtick.py's MODES."""
-    p, runner, live, control = setup(ball, truth, camera, spec, flight, seed, level, catch, ext, planner)
+    the frame's call) or catching/offtick.py's MODES. `world`: the real machine's calibration errors (catching/worlderr.py)."""
+    p, runner, live, control = setup(ball, truth, camera, spec, flight, seed, level, catch, ext, planner, world)
     enabled = gc.isenabled()
     try:
         return _play(p, runner, live, control, case, spec, duration, hold, told, belief, on_step)
@@ -126,18 +129,21 @@ def _play(p: Plant, runner: Runner, live, control: ControlSpec, case: dict, spec
 
 def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
           spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
-          level=(0.0, 0.0), kind: type = Catch, ext=None, planner: str = "tick") -> tuple[Plant, Runner, Catch, ControlSpec]:
+          level=(0.0, 0.0), kind: type = Catch, ext=None, planner: str = "tick",
+          world: WorldErr = NOMINAL) -> tuple[Plant, Runner, Catch, ControlSpec]:
     """The plant (its ball `truth`), and its host in Catch mode (`kind`: Catch or a variant's) on the plant's
     clock."""
     warm()  # the planner's kernels loaded before the trial, as the live host does (else its first plan's wall
     # time is numba's cache load, 25–35 ms: plan_ms_max)
     nominal = BALLS[ball]
     p, sim, host, sensor, link = sensed(truth or nominal, camera, seed, level, ext)
+    cam = sensor.cam  # the host's: nominal (`world` may move the one that sees)
+    worlderr.apply(world, p, sim, sensor, level, seed)
     control = replace(ControlSpec(), tilt_max=min(ControlSpec().tilt_max, cap(p, ball)))
     home = np.asarray(p.home, float)
-    bal = Balance(Balancer(nominal.k, pivot(p), control), nominal.k, nominal.radius * 1e3, sensor.cam, KFSpec(),
+    bal = Balance(Balancer(nominal.k, pivot(p), control), nominal.k, nominal.radius * 1e3, cam, KFSpec(),
                   fit_lag(ball), base=home)
-    catch = (kind if planner == "tick" else offtick(kind))(nominal, sensor.cam, bal, spec, flight)
+    catch = (kind if planner == "tick" else offtick(kind))(nominal, cam, bal, spec, flight)
     if planner != "tick":
         catch.offtick(planner)  # pyright: ignore[reportAttributeAccessIssue]
         timed(host, catch)

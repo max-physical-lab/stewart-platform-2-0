@@ -40,6 +40,7 @@ class CameraSpec:
     latency: float = 0.020  # s, exposure -> result at the host (ASSUMED)
     noise_px: float = 0.3  # ball-center noise, px rms per axis (ASSUMED: a fitted outline)
     noise_d_px: float = 0.5  # apparent-diameter noise, px rms (ASSUMED: catching/observe.py)
+    stamp: float = 0.0  # s, the frame's stamped exposure time minus the real one (a timing calibration error)
 
 
 @dataclass(frozen=True)
@@ -73,16 +74,16 @@ class Sensor:
     def _expose(self, t: float) -> Frame:
         p = self.plant
         s = p.ball_state()
-        ready = t + self.spec.latency
+        ready, ts = t + self.spec.latency, t + self.spec.stamp
         if not p.placed:  # parked: nothing to project
-            return Frame(t, ready, None, s["pos"][:2].copy())
+            return Frame(ts, ready, None, s["pos"][:2].copy())
         R, _ = p.plate_frame()
         center = s["world"]
         px = self.cam.project(center, R)
         if not (self.cam.in_image(px) and self.sight.visible(p.view(), center)):
-            return Frame(t, ready, None, s["pos"][:2].copy())
+            return Frame(ts, ready, None, s["pos"][:2].copy())
         d_px = self.cam.diameter(center, R, p.ball.radius * 1e3, px) + self.rng_d.normal(0, self.spec.noise_d_px)
-        return Frame(t, ready, px + self.rng.normal(0, self.spec.noise_px, 2), s["pos"][:2].copy(), d_px=d_px)
+        return Frame(ts, ready, px + self.rng.normal(0, self.spec.noise_px, 2), s["pos"][:2].copy(), d_px=d_px)
 
     def idle_until(self) -> tuple[float, float]:
         """(t, ready): update has nothing to do on a step that ends before t and before
