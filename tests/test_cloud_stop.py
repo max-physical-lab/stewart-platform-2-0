@@ -31,7 +31,7 @@ case "$*" in
   *"Values=stopped,stopping"*) [ -e "$FAKE_DIR/terminated" ] || printf '%s\n' "${FAKE_STOPPED:-}" ;;
   *describe-security-groups*) if [ -n "${FAKE_DOOR_GATE:-}" ]; then [ ! -e "$FAKE_DIR/door-open" ] || echo 198.51.100.7/32; else echo 198.51.100.7/32; fi ;;
   *authorize-security-group-ingress*) : > "$FAKE_DIR/door-open" ;;
-  *start-instances*) [ -z "${FAKE_START_FAIL:-}" ] || { echo "InsufficientInstanceCapacity" >&2; exit 254; } ;;
+  *start-instances*) [ -z "${FAKE_START_FAIL:-}" ] || { echo "${FAKE_START_FAIL_MSG:-InsufficientInstanceCapacity}" >&2; exit 254; } ;;
   *run-instances*) [ -z "${FAKE_RUN_ERR:-}" ] || { echo "$FAKE_RUN_ERR" >&2; exit 254; }; echo i-new ;;
   *describe-spot-instance-requests*) printf '%s\n' "${FAKE_REQS:-}" ;;
 esac
@@ -106,6 +106,16 @@ def test_a_start_that_fails_launches_a_persistent_stopping_lane_box(tmp_path):
     launch = e.called("run-instances")[0]
     assert "SpotInstanceType=persistent,InstanceInterruptionBehavior=stop" in launch
     assert "--instance-initiated-shutdown-behavior stop" in launch
+
+
+def test_a_stopped_box_that_cannot_start_for_the_quota_does_not_get_a_second_lane_box_beside_it(tmp_path):
+    """Found in the real e2e: the stopped c8g.8xlarge could not start (MaxSpotInstanceCountExceeded) and cloud-up launched a smaller box beside it,
+    leaving two stopped lane boxes. The quota is not capacity: fail (the batch's give-up reads the quota error), launch nothing."""
+    msg = "An error occurred (MaxSpotInstanceCountExceeded) when calling the StartInstances operation"
+    e = Env(tmp_path, FAKE_STOPPED="2026-10-20T01:00:00.000Z\ti-old\tstopped", FAKE_START_FAIL="1", FAKE_START_FAIL_MSG=msg)
+    r = e.run("cloud-up.sh")
+    assert r.returncode == 1 and "not launching a second lane box" in r.stderr and "MaxSpotInstanceCountExceeded" in r.stderr, (r.stdout, r.stderr)
+    assert not e.called("run-instances"), e.calls()
 
 
 def test_on_demand_lane_boxes_stop_too_and_oneshot_boxes_terminate(tmp_path):

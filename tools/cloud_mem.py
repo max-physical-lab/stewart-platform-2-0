@@ -45,7 +45,7 @@ def seed() -> dict[str, float]:
 def learned() -> dict[tuple[str, str], list[float]]:
     out: dict[tuple[str, str], list[float]] = {}
     for ln in LEARNED.read_text().splitlines() if LEARNED.exists() else []:
-        w = ln.split()
+        w = ln.rstrip("\n").split("\t")  # (tabs: a key may hold a space, `-m timeit`; split() would shear it and the next rewrite would drop the line)
         if len(w) >= 3 and w[1] in ("exact", "bound"):
             out[(w[0], w[1])] = [float(x) for x in w[2:]]
     return out

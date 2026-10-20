@@ -85,12 +85,14 @@ main() {
     cloud_budget_ok || exit 1
     cloud_fit_stopped "$type" || { echo "$tool: AWS did not answer while sizing the stopped box" >&2; exit 1; }
   fi
-  if cloud_resume; then
+  rrc=0; cloud_resume || rrc=$?
+  if [ $rrc -eq 0 ]; then
     cloud_state_set "$iid" "${box#*@}"
     echo "$tool: lane up: $iid $box"
     iid=  # it stays
     exit 0
   fi
+  [ $rrc -ne 2 ] || { cloud_resume_unlock; exit 1; }  # (the quota is full; cloud_resume said so)
   cloud_resume_unlock  # (a new box is launched without the lock: its boot takes minutes)
   cloud_start $mode "$type" lane "$max" "$idle" lane $fb || exit 1  # a failure terminates it (the trap)
   cloud_state_set "$iid" "${box#*@}"  # tools/lane.sh finds the box here
