@@ -220,6 +220,24 @@ home 水平等球。進入時先走 session 的 approach 到 home，打擊面從
 - **fish180 另有與水平無關的近場誤差**：頂板水平仍 lob +19.5 [+12.1, +29.0]、落下 +11.6 mm、近場命中 −0.056 [−0.089, −0.022]。對稱環沒有這項，所以在魚眼特有的部分（球靠近頂板時落在魚眼視野邊緣，等距鏡頭每度像素少；射線 σ 或畸變模型對這區是否如實），未定論。
 - 下一步（依序）：① 主機線上估水平（extcam.md：落下過程可觀測，CRB 0.02–0.2°）——對今天也值 +0.10 近場命中的上界；② fish180 近場的射線模型（邊緣區的 σ）或近場只用板下相機。
 
+### 6.4 以落點範圍計分（`returning/zone.py curve`，27dad0b 的感測階梯）
+
+使用者的目標：落在目標周圍某個範圍內就好，不求最準。改用 P(落點誤差 ≤ R)，每一擲都算（沒規劃、多次接觸、沒落地＝不在範圍內），同 seed 的 720 擲，[ ] 為 bootstrap 95 % 區間。
+
+| R（mm） | 50 | 100 | 150 | 200 | 300 | 規劃率 |
+|---|---|---|---|---|---|---|
+| 今天（板下） | 0.092 [0.071, 0.114] | 0.221 [0.192, 0.251] | 0.281 [0.247, 0.314] | 0.301 [0.267, 0.335] | 0.311 [0.276, 0.344] | 0.314 |
+| fish180 | 0.075 [0.057, 0.094] | 0.233 [0.203, 0.267] | 0.349 [0.314, 0.385] | 0.435 [0.399, 0.471] | 0.532 [0.494, 0.568] | 0.588 |
+| fish160 | 0.072 | 0.243 | 0.360 | 0.453 [0.417, 0.489] | 0.535 [0.497, 0.571] | 0.596 |
+| ext3_best | 0.065 | 0.151 | 0.222 | 0.286 | 0.342 | 0.389 |
+| oracle | 0.115 [0.093, 0.140] | 0.287 [0.254, 0.322] | 0.412 [0.376, 0.450] | 0.476 [0.440, 0.512] | 0.517 [0.481, 0.554] | 0.519 |
+
+近場三種來球（360 擲）：今天 0.156／0.394／0.500／0.539／0.550，fish180 0.103／0.283／0.408／0.486／0.550。遠場三種（360 擲）：今天 0.028／0.047／0.061／0.064／0.072，fish180 0.047／0.183／0.289／0.383／0.514。可達集的格內（316 擲）：今天 0.209／0.484／0.608／0.649／0.661，fish180 0.155／0.472／0.699／0.826／0.968，oracle 0.250／0.611／0.848／0.959／0.997。
+
+- **R ≥ 150 mm 時曲線貼著規劃率**：今天在 200 mm 已到 0.301（規劃率 0.314），近場 300 mm 時各組都 = 0.550 = 規劃率。有計畫的擲幾乎都落在 300 mm 內；放寬範圍之後，限制的是**有沒有計畫**（看得到、來得及、打擊面可達），不是準度。
+- 選範圍：**R 200 mm** 時今天 0.30、fish180 0.44、oracle 0.48；R 300 mm 時 fish180 0.53 已超過 oracle 的 0.52（魚眼規劃得比 oracle 多：看得到就修，oracle 只在放手那刻被告知一次）。近場 fish180 的退化（§6.3）在 R 300 mm 時消失（0.550 = 今天）。
+- 規劃器若改成在範圍內任選一點瞄準（不必打中心），能不能多規劃幾擲，見下（`zone.py relax`）。
+
 ## 7. 佔位值
 
 e、μ、λ 是 plant 的（實測），不是實球的（球與壓克力的 e、μ 待實測，catching.md §5）；σ_L 的 Sigmas（估測 50 mm/s、追隨 0.15°、20 mm/s、e 2.5 %、λ 0.05）是假設，MC 的實際誤差（§5）檢驗它。驅動在打擊時負載到 1（扭矩上限）：plant 沒有極限環（catching.md §6），快打擊的實機追隨待驗。
@@ -234,6 +252,8 @@ sh tools/lane.sh 16 uv run python -m returning.bench -n 3  # Monte Carlo → ben
 sh tools/lane.sh 5 uv run python -m returning.bench -n 3 --throws 2 [--no-learn] [--mismatch] --incoming i --tag _arm_i   # 線上 e 的四組（§5.2；每來球一個 lane）
 uv run python -m returning.pairs learn='design/out/return/bench2_learn_*.json' ctl='…_ctl_*' mm='…_mm_[0-9]*' mmctl='…_mmctl_*'   # 配對 bootstrap → pairs.json
 sh tools/lane.sh 30 uv run python -m returning.bench -n 4 --sensor ext3_fish180 [--level-scale 0]   # 感測階梯（§6.3：today、ext3*、ext3_fish160/180、oracle）→ bench_<sensor>[_lv<scale>].json；配對 `returning.pairs --every a=… b=…`
+uv run python -m returning.zone curve today=…/bench.json fish180=…/bench_ext3_fish180.json [--reach …/reach.json]   # 範圍命中曲線（§6.4）→ zone.json
+uv run python -m returning.zone relax --bench …/bench.json   # 在範圍內任選瞄準點能多規劃多少（只用規劃器，~3 min）→ zone_relax.json
 sh tools/lane.sh 8 uv run python -m returning.audit        # 實際打擊每 1 ms 走 fast wall → audit.json
 sh tools/lane.sh 12 uv run python -m returning.wait        # 等待姿態掃描 → wait.json（AWS 12 workers ~5 min）
 sh tools/lane.sh 4 uv run python -m returning.prior -n 8   # 發射先驗提早承諾 → prior.json（~90 s，只用規劃器；--fps --latency --n-min --sigma-vz --tag：§6.2）
