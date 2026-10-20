@@ -7,6 +7,7 @@ import asyncio
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any, cast
 
 import pytest
 
@@ -29,7 +30,7 @@ def test_a_stop_survives_its_waiter_being_cancelled():
         busy = threading.Event()
         loop.run_in_executor(None, busy.wait)  # the one worker is taken: the stop queues behind it
         s = Session()
-        s.live = Live()
+        s.live = cast("Any", Live())  # a fake: only its stop matters
         closing = asyncio.ensure_future(s.close())
         await asyncio.sleep(0.05)
         closing.cancel()  # its waiter cancelled (unshielded: the queued stop with it)
@@ -61,7 +62,7 @@ def test_a_session_built_while_the_server_goes_is_never_started(monkeypatch):
 
     async def go():
         s = Session()
-        joining = asyncio.ensure_future(s.join(None, None))  # a page: its session being built
+        joining = asyncio.ensure_future(s.join(cast("Any", None), None))  # a page: its session being built
         await asyncio.get_running_loop().run_in_executor(None, entered.wait, 10)  # the build is under way (not a sleep's bet)
         await s.shutdown()  # the server goes meanwhile (waits for the lock the build holds)
         with pytest.raises(RuntimeError, match="shutting down"):
@@ -92,8 +93,8 @@ def test_the_server_going_closes_every_page_and_a_silent_one_is_not_waited_on(mo
     async def go():
         app = server.make_app()
         s = app[server.SESSION]
-        s.pages = {Page(): (1, None), Page(silent=True): (2, None)}
-        s.warming.pages.add(Page())  # waiting for its hello
+        s.pages = cast("dict[Any, Any]", {Page(): (1, None), Page(silent=True): (2, None)})  # fakes
+        s.warming.pages.add(cast("Any", Page()))  # waiting for its hello
         t = time.perf_counter()
         app.freeze()
         await app.shutdown()  # on_shutdown

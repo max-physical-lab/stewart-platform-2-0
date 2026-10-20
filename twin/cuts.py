@@ -47,8 +47,13 @@ def steps(pts: np.ndarray, faces: np.ndarray, w) -> list[np.ndarray]:
 def slabs(pts: np.ndarray, faces: np.ndarray, ax, inner) -> list[np.ndarray]:
     """A closed mesh as point sets, slabs along ax between its ends and the
     planes at `inner` (ascending), each slab's hull containing the part
-    within it: its edges clipped to the slab's open interval (an edge
-    normal to ax inside it, whole)."""
+    within it: its edges clipped to the slab's open interval, and an edge
+    normal to ax (all of it at one level) whole, in the slab if its level is
+    inside it or on an inner cut plane it bounds, so a face lying exactly on
+    a cut plane is kept (in both slabs it bounds: conservative; an open
+    interval would drop it). On the ends the interval stays open: a face
+    there is the walls' rim, and its interior points would only move the
+    fit's principal box (twin/outer.py)."""
     t = pts @ ax
     cuts = [t.min(), *inner, t.max()]
     e = np.unique(np.sort(np.vstack([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]]), axis=1), axis=0)
@@ -56,8 +61,9 @@ def slabs(pts: np.ndarray, faces: np.ndarray, ax, inner) -> list[np.ndarray]:
     ta, tb, A, B = t[e[:, 0]], t[e[:, 1]], pts[e[:, 0]], pts[e[:, 1]]
     flat, span = tb == ta, np.where(tb > ta, tb - ta, 1.0)
     out = []
-    for lo, hi in zip(cuts[:-1], cuts[1:]):
-        m = (ta < hi) & (tb > lo)
+    for k, (lo, hi) in enumerate(zip(cuts[:-1], cuts[1:])):
+        on_lo, on_hi = k > 0, k < len(inner)  # the plane is an inner cut, not an end
+        m = np.where(flat, (ta >= lo if on_lo else ta > lo) & (ta <= hi if on_hi else ta < hi), (ta < hi) & (tb > lo))
         s0 = np.where(flat[m], 0.0, np.clip((lo - ta[m]) / span[m], 0, 1))[:, None]
         s1 = np.where(flat[m], 1.0, np.clip((hi - ta[m]) / span[m], 0, 1))[:, None]
         d = B[m] - A[m]

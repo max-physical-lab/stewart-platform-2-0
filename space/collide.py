@@ -84,7 +84,7 @@ class Collider:
         rig, self.rig, self.zone, self.catalog = scene.rig, scene.rig, zone, scene.catalog
         rest = scene.rest or {}
         classify, place = classifier(rig), Placement(rig)
-        self.placement = place
+        self.placement: Placement = place
         if getattr(scene, "render", False) and SLACK:  # (design variants: collision meshes)
             raise ValueError("the page's meshes (render) are decided only at SLACK 0 (tests/jsfixture.py js_meshes)")
         self.parts = []
@@ -236,7 +236,7 @@ class Collider:
 
     def _transforms(self, R, t, cand):
         """coal transforms of the parts in pairs `cand` (others None)."""
-        tf = [None] * len(R)
+        tf: list[coal.Transform3s | None] = [None] * len(R)
         for n in np.unique(np.concatenate([self.I[cand], self.K[cand]])) if len(cand) else []:
             tf[n] = coal.Transform3s(R[n], t[n])
         return tf

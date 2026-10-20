@@ -48,7 +48,7 @@ def test_a_platform_folded_through_a_leg_has_a_pose_but_is_not_driven(rig_json):
     branch[4] = 1 - branch[4]
     q = cands[branch, np.arange(6)]
     h.tick(0.0, Status(np.zeros(6), q, "off"))
-    assert h.folded == [4] and "leg 4 is folded" in h.lost and np.abs(h.measured() - world).max() < 1e-6
+    assert h.folded == [4] and h.lost is not None and "leg 4 is folded" in h.lost and np.abs(h.measured() - world).max() < 1e-6
     h.tick(0.01, Status(np.full(6, 0.01), q, "on"))
     assert h.lost and h.mode.__class__.__name__ == "Hold"  # still refuses to drive
     home = h.ik.solve(np.array([0, 0, 30, 0, 0, 0.0]))

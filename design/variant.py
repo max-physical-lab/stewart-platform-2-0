@@ -101,8 +101,9 @@ def variant(rig: dict, r: float, beta: float):
         M = compose((rz(a - az(m["U"])), np.zeros(3)), (Rm, tm - [0, 0, h0]))  # at CAD height
         now = apply(M, g["upper"])
         moved.append((M[0], M[1] + [r * np.cos(a) - now[0], r * np.sin(a) - now[1], 0]))
-    lifts = [_lift(g, M) for g, M in zip(rig["legs"], moved)]
-    if any(x is None for x in lifts):
+    found = [_lift(g, M) for g, M in zip(rig["legs"], moved)]
+    lifts = [x for x in found if x is not None]
+    if len(lifts) < len(found):
         return None
     if max(lifts) - min(lifts) > 1e-6:
         raise ValueError(f"legs disagree on home: {lifts}")

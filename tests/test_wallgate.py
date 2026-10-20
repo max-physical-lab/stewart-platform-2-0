@@ -4,6 +4,7 @@ ranges answered off the session's thread; a dead child said and replaced
 
 import json
 import time
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -97,7 +98,8 @@ def test_a_slider_never_blocks_on_a_child_that_does_not_read():
     """One message in the pipe at most (its buffer filled in ~1.6 s at 60 Hz and the session's
     send blocked): the rest wait in the outbox, only the latest target and ranges request kept."""
     g = WallGate(background=False)
-    g.background, g.proc, g.conn = True, _Alive(), (pipe := _Pipe())
+    pipe = _Pipe()
+    g.background, g.proc, g.conn = True, cast(Any, _Alive()), cast(Any, pipe)  # stand-ins for the child's process and pipe
     g.start(HOME)
     times = []
     for k in range(1000):

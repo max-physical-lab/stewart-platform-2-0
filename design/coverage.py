@@ -43,7 +43,7 @@ ZERO = [0, 0, 0, 0, 0, 0]
 
 def directions(n: int = 20, seed: int = 11) -> list:
     """12 axis directions + n seeded random combined ones (unit, normalized space)."""
-    out = [[s if i == k else 0 for i in range(6)] for k in range(6) for s in (1, -1)]
+    out: list[list[float]] = [[s if i == k else 0 for i in range(6)] for k in range(6) for s in (1, -1)]
     x = seed
 
     def rnd():

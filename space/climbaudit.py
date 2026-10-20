@@ -16,6 +16,7 @@ import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -23,9 +24,12 @@ from .project import ladder, ranges
 from .scene import ASSETS
 from .space import FAST, run
 
+if TYPE_CHECKING:
+    from .oracle import Oracle
+
 OUT = Path(__file__).resolve().parent.parent / "design" / "out" / "climbaudit.json"
 SPREAD = np.array([30, 30, 20, 10, 10, 15], float)  # mm, deg: random poses around home
-_oracle = None
+_oracle: Oracle | None = None
 
 
 def passes(sp, poses) -> list:
@@ -56,6 +60,7 @@ def _init():
 def _audit(job):
     from .platform import Platform
     pose, (qs, last), k, n = job
+    assert _oracle is not None
     P = Platform(_oracle.C.rig)
     P.restore((np.array(qs), np.array(last)))
     from .error import ERR

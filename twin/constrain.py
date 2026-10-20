@@ -55,7 +55,9 @@ def constrain(xml: str, limits: dict, space: dict) -> str:
                 for k in ("limited", "range", "solreflimit"):
                     j.attrib.pop(k, None)
     for a in root.iter("position"):
-        leg = int(a.get("name").removeprefix("crank"))
+        name = a.get("name")
+        assert name is not None
+        leg = int(name.removeprefix("crank"))
         c = space["crank"][leg]
         a.set("ctrllimited", "true")
         a.set("ctrlrange", f"{c['min'] * DEG:.12g} {c['max'] * DEG:.12g}")

@@ -170,13 +170,14 @@ def _moved(p: Part, r: np.ndarray, t: np.ndarray, leg: int) -> Part:
     m = np.diag([1.0, -1.0, 1.0]) if flip else np.eye(3)
     rp = r @ m  # proper rotation after the mirror m (m·m = I)
     tr = gp_Trsf()
-    tr.SetValues(*rp[0], t[0], *rp[1], t[1], *rp[2], t[2])
+    tr.SetValues(rp[0, 0], rp[0, 1], rp[0, 2], t[0], rp[1, 0], rp[1, 1], rp[1, 2], t[1],
+                 rp[2, 0], rp[2, 1], rp[2, 2], t[2])
     if flip:
         mirror = gp_Trsf()
         mirror.SetMirror(gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(0, 1, 0)))
         tr.Multiply(mirror)
     shape = BRepBuilderAPI_Transform(p.solid.wrapped, tr, True).Shape()
-    return replace(p, idx=(ID_BASE + leg,) + p.idx, solid=Solid(shape))
+    return replace(p, idx=(ID_BASE + leg,) + p.idx, solid=Solid(TopoDS.Solid(shape)))
 
 
 def open_belt(z1: int, z2: int, pitch: float, center: float) -> dict:

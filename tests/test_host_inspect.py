@@ -135,5 +135,6 @@ def test_questions_are_answered_in_a_process_of_their_own():
             r = await c.post("/api/report", json={"pose": CLASH})
             assert r.status == 200 and len((await r.json())["collisions"]) == 9
             w = c.app[INSPECTOR].worker
+            assert w is not None and w.proc is not None
             assert w.proc.pid != os.getpid() and w.proc.is_alive()
     asyncio.run(go())

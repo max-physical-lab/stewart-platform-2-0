@@ -15,6 +15,7 @@ the ball's states solves.
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -22,6 +23,9 @@ from source.jitcache import fresh
 
 from . import ik, ikpose
 from .ik import G2_TOL, _add, _cross, _dot, _mtm, _mtv, _mv, _rot, _sc, _sub, _wrap, forward, njit
+
+if TYPE_CHECKING:
+    from .platform import Platform
 
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
@@ -76,7 +80,7 @@ def legs(P, W, lower, upper, d0, rod, pivot, c, e1, e2, Rt, tt, prev, branch, ou
                 prev[i], branch[i], out[n, i], S, G, R, t)
 
 
-def residuals(P, poses) -> np.ndarray:
+def residuals(P: Platform, poses) -> np.ndarray:
     """Platform P's legs at poses (B×6) from its current joints, on its
     branches -> B×6×3 (crank reach mm, lower pair, gimbal)."""
     flat = np.ascontiguousarray(np.asarray(poses, float).reshape(-1, 6))

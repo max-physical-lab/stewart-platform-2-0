@@ -41,7 +41,7 @@ def minimize(f, seeds, step=0.2, tol=2e-3, budget=400) -> dict:
         nonlocal evals
         evals += 1
         return f(d)
-    best = None
+    best: dict | None = None
     for seed in seeds:
         d = _unit(seed)
         s, h = F(d), step
@@ -60,4 +60,5 @@ def minimize(f, seeds, step=0.2, tol=2e-3, budget=400) -> dict:
                 h /= 2
         if best is None or s < best["s"]:
             best = {"s": s, "dir": d, "from": seed}
+    assert best is not None
     return {**best, "evals": evals}

@@ -57,13 +57,22 @@ class _State:
     """Bound state of one design at the certify level."""
 
     def __init__(self, design, n: int):
-        self.design, self.s, self.j = design, [None] * n, [None] * n
+        self.design = design
+        self.s: list[float | None] = [None] * n
+        self.j: list[float | None] = [None] * n
         self.cap = [S_MAX + 1e-9] * n  # S_MAX (+1e-9: the walk's summed 0.1 steps can end a hair above it)
         self.t = self.r = INF
-        self.done, self.fault, self.dead = 0, False, None
+        self.done, self.fault = 0, False
+        self.dead: str | None = None
 
 
 class Point:  # certify.py
+    cur: _State | None
+    nxt: _State | None
+    proof: str | None
+    Q: float | None
+    result: dict | None
+
     def __init__(self, id_, at, K: int, certify, k0: int):
         self.id, self.at, self.K, self.certify, self.k0, self.k = id_, at, K, certify, k0, k0
         self.cur = self.nxt = self.proof = self.Q = self.result = None

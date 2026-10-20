@@ -67,9 +67,9 @@ def _live(seed: int, delivery: str = "locked", seconds: float = 1.5, then=None, 
     for i, dv in enumerate(p.drives):
         f5 = dv.f5
 
-        def counted(t, *a, i=i, f5=f5):
+        def counted(t: float, target: float, speed_rpm: float, acc: int, i: int = i, f5=f5):
             arrived[i].append(t)
-            return f5(t, *a)
+            return f5(t, target, speed_rpm, acc)
         dv.f5 = counted
     r, step = [], p.step
 
@@ -142,6 +142,7 @@ def test_after_an_e_stop_no_slot_f5_follows_its_f7():
 
 def test_a_skipped_frame_before_its_gap_lets_the_partners_held_timer_f5s_go():
     p, fw, _, _ = _live(4, seconds=0.4)
+    assert fw.bus is not None
     i, j = fw.bus[0].legs
     fw.slot_t[j], fw.acq_hold[j], fw.slot_k[i] = math.inf, True, fw.pattern - 2  # j waits for a read in i's gap
     fw._slot(i, skip=True)  # the bus too busy for i's last F5: no quiet gap after it

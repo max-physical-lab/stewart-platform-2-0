@@ -12,6 +12,7 @@ from __future__ import annotations
 import multiprocessing as mp
 import traceback
 from multiprocessing.connection import wait
+from typing import Any
 
 
 def _loop(tasks, out, init, run, args) -> None:
@@ -42,11 +43,12 @@ def run_pool(queue: list, workers: int, init, run, args: tuple, report) -> None:
         p.start()
     for _, w in pipes:
         w.close()  # the child holds its end: EOF on ours when it is gone
-    live = {r: k for k, (r, _) in enumerate(pipes)}
+    live: dict[Any, int] = {r: k for k, (r, _) in enumerate(pipes)}  # a pipe end -> its worker
     held, seen, why = {}, set(), []  # worker -> the design it holds; designs reported; set-up failures
     try:
         while live:
-            for r in wait(list(live)):
+            for ready in wait(list(live)):
+                r: Any = ready  # one of the ends passed in (wait types its result as any waitable)
                 w = live[r]
                 try:
                     kind, x = r.recv()

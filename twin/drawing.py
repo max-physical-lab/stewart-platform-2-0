@@ -142,7 +142,7 @@ def write(solid: Solid, path: Path, rotate: float = ROTATE_DEG) -> dict:
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("step", nargs="?", type=Path, default=PLATE_STEP)
     ap.add_argument("-o", "--out", type=Path)
     ap.add_argument("--rotate", type=float, default=ROTATE_DEG, help="drawing turn (deg) about the plate center")

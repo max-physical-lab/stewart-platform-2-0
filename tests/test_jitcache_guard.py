@@ -54,7 +54,8 @@ READS = {"open", "read_text", "read_bytes", "load", "loads", "getenv", "fromfile
 
 def _import_time_reads(tree: ast.Module) -> list[str]:
     """Calls and environment reads that run when the module is imported (function bodies do not)."""
-    out, todo = [], list(tree.body)
+    out: list[str] = []
+    todo: list[ast.AST] = list(tree.body)
     while todo:
         node = todo.pop()
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):

@@ -92,13 +92,17 @@ def test_the_fit_is_numpys(seed):
             tick = phase + t + rng.normal(0, 3e-6) * (5 if r < 0.05 else 1) + (0.4 * P if r < 0.01 else 0)
             if r < 0.1:
                 lo = tick - rng.uniform(0, 2e-4)
-                ref.confirm(lo, tick), tk.confirm(lo, tick)
+                ref.confirm(lo, tick)
+                tk.confirm(lo, tick)
             elif r < 0.105:
-                ref.known(tick, P, tick + 1e-4), tk.known(tick, P, tick + 1e-4)
+                ref.known(tick, P, tick + 1e-4)
+                tk.known(tick, P, tick + 1e-4)
             elif r < 0.11:
-                ref.reset(), tk.reset()
+                ref.reset()
+                tk.reset()
             else:
-                ref.sample(tick), tk.sample(tick)
+                ref.sample(tick)
+                tk.sample(tick)
             assert (ref.good, ref.locked, list(map(float, ref.n))) == (tk.good, tk.locked, tk.n)
             assert _ulps([ref.phase, ref.period, ref.last], [tk.phase, tk.period, tk.last]) <= ULP
             assert _ulps(list(ref.x), tk.x) <= ULP

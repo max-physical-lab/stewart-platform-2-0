@@ -3,11 +3,13 @@ silent, and SP2_STRICT_SKIPS=1 (tools/felix-test.sh) turns it into a failed run.
 
 import threading
 from types import SimpleNamespace
+from typing import cast
 
 import numpy as np
 import pytest
 
 from host import clock
+from host.live import Live
 from tests import conftest, jsfixture, session
 
 
@@ -118,13 +120,13 @@ def test_drive_spends_time_as_the_session_loop_does(mode):
     t.join(10)
     assert not t.is_alive()
     mine = Spy(mode)
-    assert session.drive(mine, 3 * clock.TICK) == {} and mine.log[-1] == "frame"
+    assert session.drive(cast(Live, mine), 3 * clock.TICK) == {} and mine.log[-1] == "frame"
     want = ["commands park" + (" error" if mode == "balance" else "") + " advance power"] + ["commands advance power"] * 2
     assert loop.chunks() == want and mine.chunks() == want
     assert np.all(np.diff([0.0, *mine.times]) <= clock.TICK + 1e-12) and mine.times[-1] == pytest.approx(3 * clock.TICK)
     assert np.all(np.diff([0.0, *loop.times]) <= clock.MAX_CHUNK + 1e-12)
     zero = Spy(mode)
-    session.drive(zero, 0.0)  # always one pass: what is waiting is applied
+    session.drive(cast(Live, zero), 0.0)  # always one pass: what is waiting is applied
     assert zero.chunks() == [want[0]] and zero.log[-1] == "frame"
 
 

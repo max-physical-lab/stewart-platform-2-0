@@ -18,6 +18,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from numpy.typing import NDArray
 
 from source.jitcache import fresh
 
@@ -93,7 +94,11 @@ def build(V, F) -> dict:
             "c": c[:n], "r": r[:n]}
 
 
-def pack(trees: list) -> tuple:
+Packed = tuple[NDArray[np.float64], NDArray[np.int64], NDArray[np.int64], NDArray[np.int64], NDArray[np.int64],
+                NDArray[np.float64], NDArray[np.float64], NDArray[np.int64]]  # pack's eight arrays
+
+
+def pack(trees: list) -> Packed:
     """Trees of every part, flat: (pts, lo, hi, left, right, c, r, root per part)."""
     po = np.cumsum([0] + [len(t["pts"]) for t in trees])
     no = np.cumsum([0] + [len(t["lo"]) for t in trees])

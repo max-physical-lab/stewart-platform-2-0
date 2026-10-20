@@ -117,6 +117,7 @@ def test_the_built_parameters_rebuild_the_built_twin(scene, ops):
 def test_plate_and_extension_operators_match_design_scene(scene, ops):
     p = {"r": 110, "beta": 9.6, "e": ops.built["e"] + 5}
     d, ref = ops.build({**ops.built, **p}), design_scene(scene, p)
+    assert ref is not None
     geo, want = materialize(d), materialize(ref)
     assert set(geo) == set(want)
     for pid, m in want.items():
@@ -161,6 +162,7 @@ def test_stretch_shapes_are_exact_and_refuse_what_cannot_be_built(ops):
     # scaled legs: two stretches the same to 6 decimals (1 ulp, 1.4e-14, apart) are two shapes
     s1 = shape_of({**B, "scale": 0.96, "crank": 71.4, "rod": 170}, B)
     s2 = shape_of({**B, "scale": 1.02, "crank": 67.2, "rod": 160}, B)
+    assert s1 is not None and s2 is not None
     assert f"{s1['delta']['crank']:.6f}" == f"{s2['delta']['crank']:.6f}"
     assert s1["key"] != s2["key"], "the shape key is exact"
     assert "stretchable span" in ops.build({**B, "crank": B["crank"] - 20})["infeasible"]
@@ -210,6 +212,7 @@ def test_the_full_model_acceleration_capability_equals_the_sampled_worst_directi
     servo = json.loads((ASSETS / "servo.json").read_text())["params"]
     pose = [5, -8, 10, 6, -4, 9]
     fm = full_model(scene.meshes, scene.catalog, scene.rig, servo, [pose])
+    assert fm is not None
     P = Platform(scene.rig)
     P.solve(pose)
     m = Dynamics(P, mech_model(scene.meshes, scene.catalog, scene.rig)).model(pose)

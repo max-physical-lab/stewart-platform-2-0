@@ -36,7 +36,7 @@ def fov(spec: dict = SPEC) -> tuple[float, float]:
         raise ValueError(f"unsupported fov axis {spec['fov_axis']}")
     w, h = spec["resolution"]
     t = np.tan(np.radians(spec["fov_deg"]) / 2) / np.hypot(w, h)
-    return tuple(float(np.degrees(2 * np.arctan(t * s))) for s in (w, h))
+    return float(np.degrees(2 * np.arctan(t * w))), float(np.degrees(2 * np.arctan(t * h)))
 
 
 def reach(theta: float, eye_z: float, slabs: list, z: float) -> float:

@@ -142,8 +142,8 @@ def decay_fig(docs, out):
            r"Target $-$ actual $e_{\mathrm{0x39}}$ (deg)", loc="upper right")
 
 
-def main(root: str):
-    root = Path(root)
+def main(root_dir: str):
+    root = Path(root_dir)
     out = root / "plots"
     out.mkdir(exist_ok=True)
     for old in out.glob("*.png"):

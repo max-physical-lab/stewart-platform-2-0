@@ -16,6 +16,7 @@ from __future__ import annotations
 import multiprocessing as mp
 import time
 from concurrent.futures import ProcessPoolExecutor
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -24,8 +25,11 @@ from .jsjson import stringify
 from .limits import fnv, partner_signature
 from .scene import ASSETS, load_scene
 
+if TYPE_CHECKING:
+    from .collide import Collider
+
 FILE = "clearance.npz"
-_work = None
+_work: tuple[Collider, list[cl.Spec], tuple[np.ndarray, np.ndarray]] | None = None
 
 
 def signature(rig, catalog, margin) -> str:
@@ -40,6 +44,7 @@ def _init(margin, inner):
 
 
 def _build(j):
+    assert _work is not None
     C, specs, (lo, hi) = _work
     s = specs[j]
     child, queries = cl.build(C, s, (lo[s.a], hi[s.a], lo[s.b], hi[s.b]))
@@ -54,20 +59,21 @@ def build(workers: int, margin: float, out=None, log=print) -> dict:
     specs = cl.specs(C, margin)
     t0 = time.perf_counter()
     inner = cl.reach_box(scene.rig)
-    got = [None] * len(specs)
+    got: dict[int, tuple[np.ndarray, int]] = {}
     with ProcessPoolExecutor(workers, mp.get_context("spawn"), initializer=_init, initargs=(margin, inner)) as pool:
         for n, (j, child, q) in enumerate(pool.map(_build, range(len(specs)), chunksize=4)):
             got[j] = child, q
             if n % 250 == 0:
                 log(f"  {n}/{len(specs)} tables, {time.perf_counter() - t0:.0f} s")
-    root = np.concatenate([[0], np.cumsum([len(g[0]) for g in got])])
+    rows = [got[j] for j in range(len(specs))]
+    root = np.concatenate([[0], np.cumsum([len(g[0]) for g in rows])])
     names = np.array([f"{C.names[C.pairs[s.n][0]]}\t{C.names[C.pairs[s.n][1]]}" for s in specs])
     data = {"signature": np.array(signature(scene.rig, scene.catalog, margin)), "margin": np.array(margin),
             "names": names, "joints": np.array([[*s.a, *s.b] for s in specs], np.int64),
             "base": np.array([s.base for s in specs]), "root": root[:-1],
-            "child": np.concatenate([g[0] for g in got]), "inner": np.stack(inner)}
+            "child": np.concatenate([g[0] for g in rows]), "inner": np.stack(inner)}
     np.savez_compressed(out or ASSETS / FILE, **data)
-    return {"tables": len(specs), "nodes": int(root[-1]), "queries": int(sum(g[1] for g in got)),
+    return {"tables": len(specs), "nodes": int(root[-1]), "queries": int(sum(g[1] for g in rows)),
             "seconds": time.perf_counter() - t0}
 
 
@@ -95,10 +101,11 @@ class Tables:
         self.base = np.zeros(0) if base is None else base
         self.root = np.zeros(0, np.int64) if root is None else root
         self.child = np.full(1, -1, np.int32) if child is None else child
-        self.stack = (np.empty(4 * cl.DEPTH + 4, np.int64), *(np.empty(4 * cl.DEPTH + 4) for _ in range(3)))
+        m = 4 * cl.DEPTH + 4
+        self.stack = (np.empty(m, np.int64), np.empty(m), np.empty(m), np.empty(m))
 
     @property
-    def args(self) -> tuple:
+    def args(self):
         return self.tab, self.joints, self.base, self.root, self.child, *self.stack
 
     def __len__(self):
@@ -115,7 +122,7 @@ class Tables:
             d = {k: f[k] for k in f.files}
         if str(d["signature"]) != signature(C.rig, C.catalog, float(d["margin"])):
             return empty
-        at = {(C.names[i], C.names[k]): n for n, (i, k, *_) in enumerate(C.pairs)}
+        at: dict[tuple[str, ...], int] = {(C.names[i], C.names[k]): n for n, (i, k, *_) in enumerate(C.pairs)}
         tab = empty.tab.copy()
         for t, key in enumerate(d["names"]):
             n = at.get(tuple(str(key).split("\t")))

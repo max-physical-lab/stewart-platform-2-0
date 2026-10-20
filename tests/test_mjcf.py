@@ -172,14 +172,15 @@ def test_inertials_compile_as_written(model, mjcf_path):
     form must give back the same tensor, center of mass and mass."""
     for el in ET.parse(mjcf_path).iter("body"):
         inert, b = el.find("inertial"), model.body(el.get("name"))
-        xx, yy, zz, xy, xz, yz = map(float, inert.get("fullinertia").split())
+        assert inert is not None
+        xx, yy, zz, xy, xz, yz = map(float, inert.attrib["fullinertia"].split())
         want = np.array([[xx, xy, xz], [xy, yy, yz], [xz, yz, zz]])
         r = np.zeros(9)
         mujoco.mju_quat2Mat(r, b.iquat)
         r = r.reshape(3, 3)
         assert np.allclose(r @ np.diag(b.inertia) @ r.T, want, rtol=1e-6, atol=1e-15)
-        assert np.allclose(b.ipos, list(map(float, inert.get("pos").split())))
-        assert abs(b.mass[0] - float(inert.get("mass"))) < 1e-12
+        assert np.allclose(b.ipos, list(map(float, inert.attrib["pos"].split())))
+        assert abs(b.mass[0] - float(inert.attrib["mass"])) < 1e-12
 
 
 def test_masses_are_physical(model):

@@ -56,6 +56,7 @@ def _fake_study(cmd, **kw):
 
 def test_threshold_bisects_to_the_resolution(monkeypatch, tmp_path):
     name = f"test_threshold_{os.getpid()}"
+    OUT.mkdir(parents=True, exist_ok=True)  # gitignored: a clean checkout (the cloud box) has none
     home = OUT / f"{name}_home.jsonl"
     rows = [{"design": {"r": r, "beta": b, "e": 5}, "home": {"violation": None if b >= 7 else {"type": "collision"}}}
             for r in (110, 120) for b in (5, 6, 7)]

@@ -83,6 +83,7 @@ async def run_funnel(fun, baseline: dict) -> dict:
     while s:
         await asyncio.gather(*(fun.point(y, "screen") for y in fun.polls(s["x"], ones)))
         n = await best_screen()
+        assert n is not None
         if fun.id(n["x"]) == fun.id(s["x"]):
             local = True
             break

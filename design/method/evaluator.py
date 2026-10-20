@@ -115,7 +115,7 @@ class Evaluator(EvalRays):
         from design.ops import shape_of  # noqa: PLC0415
         design = key_design(design, self.built)
         sh = self.built and shape_of(design, self.built)
-        if not sh:
+        if not sh or not self.built:
             return None
         key = ["limits", sh["key"], design.get("e", self.built["e"])]
         sk = stringify(key)

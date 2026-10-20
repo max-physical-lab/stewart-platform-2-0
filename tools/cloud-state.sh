@@ -13,8 +13,9 @@ CLOUD_RATE=${CLOUD_RATE:-0.673}      # $/h of a box whose type the price table d
 CLOUD_FIXED_H=${CLOUD_FIXED_H:-0.013}  # $/h per box whatever its size: the root disk and the public IPv4
 CLOUD_PRICES=${CLOUD_PRICES:-$(dirname "${BASH_SOURCE[0]}")/cloud-prices.tsv}
 # The budget is a MANUAL cap, not a daily one (user 2026-10-20: no daily reset; the user raises it by hand, first $30): the estimated
-# spend since the budget's start may not pass the cap. CLOUD_CAP / CLOUD_CAP_SINCE override the file (tests); with neither, the cap
-# is $30 over the whole ledger.
+# spend since the budget's start may not pass the cap. CLOUD_CAP / CLOUD_CAP_SINCE override the file (tests); with no start set
+# (no file, no override) the spend is today's (from local midnight), what the old daily budget counted: never the whole ledger,
+# whose first line may be any age (a test's 1970 line once read as $3734 of disk).
 read -r _cap _since _ 2>/dev/null < "$CLOUD_STATE/budget" || :
 CLOUD_CAP=${CLOUD_CAP:-${_cap:-30}}
 CLOUD_CAP_SINCE=${CLOUD_CAP_SINCE:-${_since:-0}}
@@ -77,13 +78,15 @@ cloud_record_shape() {
 ledger_seen() { ledger_edit "$1" seen; }
 ledger_close() { ledger_edit "$1" close "${2:-0}"; }  # now, or the epoch it was last seen alive
 
-# cloud_spent: the estimated dollars since the budget's start (CLOUD_CAP_SINCE). An open entry counts to now; the stopped
+# cloud_spent: the estimated dollars since the budget's start (CLOUD_CAP_SINCE; none set: local midnight). An open entry counts to now; the stopped
 # box's disk is a flat CLOUD_EBS_DAY a day from that start (or the ledger's first line, if later).
 cloud_spent() {
+  local m=$CLOUD_CAP_SINCE
   [ -f "$CLOUD_STATE/ledger" ] || { echo 0.00; return; }
-  awk -v m="$CLOUD_CAP_SINCE" -v n="$(date +%s)" -v r="$CLOUD_RATE" -v d="$CLOUD_EBS_DAY" \
+  [ "$m" -gt 0 ] 2>/dev/null || m=$(perl -MPOSIX -e '@t = localtime; print mktime(0, 0, 0, @t[3, 4, 5])')
+  awk -v m="$m" -v n="$(date +%s)" -v r="$CLOUD_RATE" -v d="$CLOUD_EBS_DAY" \
     '{ s = ($2 > m) ? $2 : m; e = ($3 > 0) ? $3 : n; if (e > s) t += (e - s) / 3600 * (NF >= 5 ? $5 : r); if (!f || $2 < f) f = $2 }
-     END { if (f < m) f = m; printf "%.2f", t + (f ? (n - f) / 86400 * d : 0) }' "$CLOUD_STATE/ledger"
+     END { if (f < m) f = m; printf "%.2f", t + ((f && n > f) ? (n - f) / 86400 * d : 0) }' "$CLOUD_STATE/ledger"
 }
 # cloud_budget_ok: refuse (return 1) to start a box once the estimate has reached the cap (tools/cloud-budget.sh raises it).
 cloud_budget_ok() {

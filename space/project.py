@@ -157,7 +157,8 @@ def ranges(sp, P, pose, box=None):
         return {"pose": list(map(float, pose)), "refused": stop_text(c["stop"])}
     x, s0 = P.last(), P.save()
     ends = (x - SPAN, x + SPAN) if box is None else (np.minimum(x, box[0]), np.maximum(x, box[1]))
-    lo, hi, why = x.copy(), x.copy(), {"lo": [None] * 6, "hi": [None] * 6}
+    lo, hi = x.copy(), x.copy()
+    why: dict[str, list[str | None]] = {"lo": [None] * 6, "hi": [None] * 6}
     for k in range(6):
         for end, out, key in ((ends[0], lo, "lo"), (ends[1], hi, "hi")):
             to = x.copy()

@@ -7,6 +7,7 @@ space/space.py). The screened probe (space/nbscreen.py) gives the Python
 chain's verdicts. Needs the built assets (`npm run assets`)."""
 
 import json
+from typing import TypedDict
 
 import numpy as np
 import pytest
@@ -17,6 +18,7 @@ from space.collide import Collider
 from space.drift import Drift
 from space.error import ERR, states
 from space.limits import Limits
+from space.platform import Platform
 from space.scene import ASSETS, load_scene
 from space.space import Space
 
@@ -24,15 +26,20 @@ POSES = [[0, 0, 0, 0, 0, 0], [10, -5, 20, 3, -4, 8], [0, 0, 30, -12, 6, 0], [-40
          [0, -43.0, 0, 0, 0, 0], [30, 30, 45, 0, 8, 25]]
 
 
+class World(TypedDict):
+    C: Collider
+    space: Space
+
+
 @pytest.fixture(scope="module")
-def tw():
+def tw() -> World:
     scene = load_scene()
     C = Collider(scene)
     limits = Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog)
     return {"C": C, "space": Space(scene.rig, C, limits, err=ERR)}
 
 
-def _at(tw, pose):
+def _at(tw: World, pose) -> Platform:
     P = tw["space"].platform()
     assert tw["space"].segment(P, pose, meshes=False)["stop"] is None, pose
     return P
@@ -95,7 +102,7 @@ def test_walked_and_failing_balls_are_solve_many_s(tw):
     assert walked and failed
 
 
-def test_the_screen_s_gap_is_the_slab_s_first_value(tw):
+def test_the_screen_s_gap_is_the_slab_s_first_value(tw: World):
     C = tw["C"]
     D = Drift(C)
     rng = np.random.default_rng(5)

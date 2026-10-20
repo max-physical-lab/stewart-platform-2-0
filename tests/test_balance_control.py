@@ -18,7 +18,7 @@ def test_the_lqr_closes_a_stable_loop():
     K = gains(ControlSpec())
     A = np.diag([1.0, 1.0, 1.0], 1)
     B = np.array([0, 0, 0, 1.0])
-    assert np.linalg.eigvals(A - np.outer(B, K)).real.max() < 0
+    assert np.real(np.linalg.eigvals(A - np.outer(B, K))).max() < 0
 
 
 def test_tilt_for_inverts_ball_accel_and_caps_the_tilt():
@@ -33,6 +33,7 @@ def test_tilt_for_inverts_ball_accel_and_caps_the_tilt():
 
 def test_balancer_turns_the_plate_about_its_pivot():
     p = Plant("golf")
+    assert p.ball is not None
     c = pivot(p)
     assert c[2] == pytest.approx(p.plate_top + (1 + p.ball.k) * p.ball.radius * 1e3)
     bal = Balancer(p.ball.k, c)
@@ -61,6 +62,7 @@ def _tilt_kick(about: np.ndarray) -> float:
     while p.t < t0 + 0.06:
         loop.step()
     v = p.ball_state()["vel"][0]
+    assert p.ball is not None
     gravity = 9810 * np.sin(np.radians(3)) / (1 + p.ball.k) * 0.06  # mean tilt 3° over 60 ms
     return abs(v - gravity)
 
@@ -84,6 +86,7 @@ def test_the_balancer_catches_the_ball(name):
     m, log = run(NAMED[name], "golf", seed=1, duration=2.5)  # the flick comes at 0.5 s
     assert not m["lost"] and m["settle"] is not None and m["settle"] < 1.2
     cap = Plant("golf").tilt_cap  # about home (as the live machine), the ball's certified cap there
+    assert cap is not None
     assert m["final_rms"] < 0.5 and m["hop"] < 1.0 and m["peak_tilt"] <= min(12.0, cap) + 0.05
     assert np.abs(log["cmd"][:, 2] - Plant("golf").home[2]).max() < 3  # balanced about home, not pose 0
 
@@ -91,6 +94,7 @@ def test_the_balancer_catches_the_ball(name):
 def test_the_filter_follows_the_frames_while_the_machine_is_stopped():
     # stopped (or faulted) the host asks no poses, but frames still come: the filter goes on to them
     p = Plant("golf")
+    assert p.ball is not None
     trial = Trial(p, Balancer(p.ball.k, pivot(p)))
     trial.run(0.2)
     p.place_ball((10, 0))

@@ -16,9 +16,10 @@ from balance.contacts import CARRIED
 from balance.gate import Gate, _joints, _moved, _moved_rel, _rel, reach
 from balance.kin import CrankIK
 from balance.params import DETENT, DETENTS, FRICTION, OMEGA_C
-from balance.plant import Plant
+from balance.plant import ASSETS, Plant
 from balance.stepper import Stepper
 from space.trajectory import place
+from twin.proxies import declare
 
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
 
@@ -90,19 +91,35 @@ def test_no_point_of_a_geom_moves_farther_than_its_poses_say():
             assert moved <= _moved(d.geom_xpos, d.geom_xmat, m.geom_rbound, gid, snap, 0, 1), (gid, moved)
 
 
-def test_no_point_moves_farther_in_its_pair_frame_than_the_poses_say():
+def _chain_pairs_plant(tmp_path):
+    """A plant of the built assets whose only declared pairs are the chain pairs, declared here and not
+    surveyed: each leg's mount (px_mount_lower<i>) against every piece of both its rod yokes
+    (px_rod_yoke_{a,b}<i>.<k>): a mount and a yoke on one leg share joints above them, so the gate keeps
+    the yoke's pose in the mount's frame (_moved_rel). Returns (plant, {(mount, piece)})."""
+    for f in ASSETS.iterdir():
+        if f.name != "stewart.xml":
+            (tmp_path / f.name).symlink_to(f)
+    xml = (ASSETS / "stewart.xml").read_text()
+    pairs = {(f"px_mount_lower{i}", y) for i in range(6) for y in re.findall(rf'name="(px_rod_yoke_[ab]{i}\.\d+)"', xml)}
+    (tmp_path / "stewart.xml").write_text(declare(xml, pairs))
+    return Plant(None, xml=tmp_path / "stewart.xml", fast=False), pairs
+
+
+def test_no_point_moves_farther_in_its_pair_frame_than_the_poses_say(tmp_path):
     """_moved_rel (a pair with joints above both: geom b's pose in geom a's frame) against points of b at
-    its bounding radius, in a's frame, across random configurations."""
-    p = Plant(None, fast=False)
+    its bounding radius, in a's frame, across random configurations. The pairs are declared, not
+    surveyed (the formula under test does not depend on which pairs the survey finds): the 12 mount x
+    rod-yoke chains, every piece."""
+    p, declared = _chain_pairs_plant(tmp_path)
     m, d, g = p.m, p.d, Gate(p.m, p.d)
     rng = np.random.default_rng(3)
     u = rng.normal(size=(64, 3))
     u /= np.linalg.norm(u, axis=1)[:, None]
     pairs = np.flatnonzero(g.pg[:, 2])
-    stems = {tuple(sorted(re.sub(r"\d.*", "", m.geom(int(i)).name) for i in g.pg[k, :2])) for k in pairs}
-    # each leg's rod yokes and its mount; for which legs the survey (balance/contacts.py) declares them is its
-    # result, whatever the collapses reach: 12 of the possible 12 in one build, 11 in the next
-    assert len(pairs) >= 6 and stems <= {("px_mount_lower", "px_rod_yoke_a"), ("px_mount_lower", "px_rod_yoke_b")}, stems
+    names = {tuple(sorted(m.geom(int(i)).name for i in g.pg[k, :2])) for k in pairs}
+    assert names == {tuple(sorted(x)) for x in declared} and len(pairs) == m.npair == len(declared)  # all chain pairs
+    stems = {tuple(sorted(re.sub(r"\.\d+$", "", n) for n in pr)) for pr in names}
+    assert stems == {(f"px_mount_lower{i}", f"px_rod_yoke_{h}{i}") for i in range(6) for h in "ab"}, stems  # exactly 12
     snap = np.zeros((len(pairs), 25))
     mujoco.mj_kinematics(m, d)
 
@@ -165,7 +182,7 @@ def test_a_gated_plant_is_the_ungated_one(how):
     """Unpowered, released at pose zero (onto the R1 stops) or at a carried pose (onto the parts:
     the pairs touch), the gated plant is the ungated one bit for bit."""
     ref, fast = Plant("golf", powered=False, fast=False), Plant("golf", powered=False)
-    assert fast._stepper.gate is not None and ref._stepper is None
+    assert fast._stepper is not None and fast._stepper.gate is not None and ref._stepper is None
     if FALLS[how] is not None:
         at, = place([json.loads(CARRIED.read_text())["poses"][FALLS[how]]])
         for p in (ref, fast):
@@ -200,6 +217,7 @@ def test_a_gated_plant_is_the_ungated_one_through_heaves():
             p.run(p.s + 12)
     assert np.array_equal(ref.d.qpos.view(np.int64), gated.d.qpos.view(np.int64))
     assert np.array_equal(ref.d.qvel.view(np.int64), gated.d.qvel.view(np.int64))
+    assert gated._stepper is not None and gated._stepper.gate is not None
     st = gated._stepper.gate.stats
     print("stats", st, "shut share", st[2] / (st[0] * gated.m.npair))
     assert st[1] > 2 * gated.m.npair and st[2] / (st[0] * gated.m.npair) > 0.5, st  # measured while moving, mostly shut

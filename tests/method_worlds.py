@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+from typing import Any
 
 from design.method.decide import decide
 from design.method.funnel import Funnel
@@ -70,7 +71,7 @@ class WithRays:
 
     async def rays(self, d, L, idx):
         self.count += len(idx)
-        out = [None] * len(self.levels[L]["dirs"])
+        out: list[dict | None] = [None] * len(self.levels[L]["dirs"])
         for i in idx:
             out[i] = self.ray(d, L, i)
         return out
@@ -173,7 +174,7 @@ class World2(WithRays):
         return self.res2(d, L)
 
 
-def _strip(x):
+def _strip(x) -> Any:
     if isinstance(x, dict):
         return {k: _strip(v) for k, v in x.items() if k not in ("ms", "t")}
     if isinstance(x, list):

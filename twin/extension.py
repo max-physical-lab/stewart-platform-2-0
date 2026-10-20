@@ -22,6 +22,7 @@ import numpy as np
 from build123d import Solid
 from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
 from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
+from OCP.TopoDS import TopoDS
 from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt, gp_Trsf, gp_Vec
 
 from .hub import FIT_MM, install
@@ -44,7 +45,7 @@ def _translated(solid: Solid, d: np.ndarray) -> Solid:
     would reach the GLB as a node transform, which the viewer rejects)."""
     tr = gp_Trsf()
     tr.SetTranslation(gp_Vec(*map(float, d)))
-    return Solid(BRepBuilderAPI_Transform(solid.wrapped, tr, True).Shape())
+    return Solid(TopoDS.Solid(BRepBuilderAPI_Transform(solid.wrapped, tr, True).Shape()))
 
 
 def extend(parts: list[Part], catalog: dict, e: float, hub_r: float, new_hub: Part | None = None) -> list[Part]:
@@ -75,12 +76,12 @@ def extend(parts: list[Part], catalog: dict, e: float, hub_r: float, new_hub: Pa
             raise ValueError(f"leg {i}: no part legs/leg_{i}/crank/hub")
         # gearbox-side end of the hub along A: a planar face normal to A, so its
         # vertices carry the extreme (design/variant.mjs takes it from the mesh)
-        s0 = min((np.array([v.X, v.Y, v.Z]) - a_pt) @ a_dir for v in hub.solid.vertices())
+        s0 = min(float((np.array([v.X, v.Y, v.Z]) - a_pt) @ a_dir) for v in hub.solid.vertices())
         out = [replace(p, solid=_translated(p.solid, a_dir * e)) if names[p.id].startswith(chain) else p
                for p in out]
         foot = a_pt + a_dir * s0
-        spacer = Solid(BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(*map(float, foot)), gp_Dir(*map(float, a_dir))),
-                                                hub_r, e).Shape())
+        spacer = Solid(TopoDS.Solid(BRepPrimAPI_MakeCylinder(
+            gp_Ax2(gp_Pnt(*map(float, foot)), gp_Dir(*map(float, a_dir))), hub_r, e).Shape()))
         part = Part(idx=(ID_BASE, i), path=("crank_extension",), solid=spacer, color=hub.color)
         if part.id in catalog["parts"]:
             raise ValueError(f"spacer id {part.id} already in the catalog")

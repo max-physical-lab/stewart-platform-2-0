@@ -34,4 +34,4 @@ def test_go_while_a_move_runs_is_refused_and_the_move_goes_on(rig_json):
     f = drive(s, 2.0)
     assert np.abs(np.array(f["sim"]["world"]) - s.plant.home).max() < 0.05
     s._apply({"type": "move", "target": s.plant.home.tolist(), "speed": 1})  # Go again there: nothing to do
-    assert s.motion.plan.T == 0
+    assert s.motion.plan is not None and s.motion.plan.T == 0

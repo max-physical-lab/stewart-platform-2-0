@@ -152,4 +152,6 @@ class Bridge:
     def end_capture(self) -> Capture:
         with self._cond:
             cap, self.cap = self.cap, None
-            return cap
+        if cap is None:
+            raise RuntimeError("end_capture without capture")
+        return cap

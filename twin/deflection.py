@@ -82,7 +82,7 @@ def _uv(face) -> tuple:
     return BRepTools.UVBounds_s(face)
 
 
-def _nodes(face) -> tuple:
+def _nodes(face) -> tuple | None:
     """A meshed face's (X nodes in the shape's coordinates, T triangles 0-based, its
     recorded deflection, its Location mirrors), or None."""
     loc = TopLoc_Location()

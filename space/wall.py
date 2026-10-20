@@ -59,9 +59,10 @@ def _init():
     srv = server()
     scene = load_scene()
     file = json.loads((ASSETS / "joint_limits.json").read_text())
-    truth = RawSpace(scene.rig, srv.space.collider, Limits(file, scene.rig), err=srv.err)  # no partner tables
-    kinds = {(srv.space.collider.names[i], srv.space.collider.names[k]): kind
-             for i, k, kind, *_ in srv.space.collider.pairs}
+    C = srv.space.collider
+    assert C is not None
+    truth = RawSpace(scene.rig, C, Limits(file, scene.rig), err=srv.err)  # no partner tables
+    kinds = {(C.names[i], C.names[k]): kind for i, k, kind, *_ in C.pairs}
     home = np.array(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
     _W.update(sp=Space(srv), truth=truth, P=truth.platform(), kinds=kinds, home=home, srv=srv)
 
@@ -176,7 +177,7 @@ def _short(name: str) -> str:
 
 
 def main(argv=None) -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("-n", type=int, default=400)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--workers", type=int, default=2)

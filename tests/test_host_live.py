@@ -12,13 +12,13 @@ from aiohttp.test_utils import TestClient, TestServer
 from host.live import Live
 from host.record import write_index
 from host.server import make_app
-from tests.session import drive
+from tests.session import Logged, drive
 
 
 @pytest.fixture(scope="module")
 def live(rig_json):
     """A session driven by hand, without its thread: commands, then simulated time."""
-    s = Live(rig_json, (out := []).append, powered=True, seed=0)  # booted, on at pose 0
+    s = Logged(rig_json, (out := []).append, powered=True, seed=0)  # booted, on at pose 0
     s.out = out
     return s
 

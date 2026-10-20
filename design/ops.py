@@ -146,9 +146,6 @@ class Ops:
                            s.rest, list(s.resweep), R)
 
 
-make_ops = Ops
-
-
 def materialize(s) -> dict:
     """Meshes with every rest transform applied (mass properties, viewers)."""
     out = dict(s.meshes)

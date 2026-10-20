@@ -254,7 +254,7 @@ def select(base: str, extra=(), depth: int = DEPTH, why: bool = False) -> list[s
             continue
         out.append(t)
         if why:
-            print(f"  {d}  {t}  <- {', '.join(sorted(near, key=near.get)[:3])}", file=sys.stderr)
+            print(f"  {d}  {t}  <- {', '.join(sorted(near, key=near.__getitem__)[:3])}", file=sys.stderr)
     if why:
         print(f"{len(out)} test files within {depth} of {len(touched)} changed files; {deeper} more deeper",
               file=sys.stderr)

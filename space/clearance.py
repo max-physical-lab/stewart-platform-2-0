@@ -26,9 +26,11 @@ reachable box (IK samples over BOX, widened by WIDEN), to OUTER outside it.
 from __future__ import annotations
 
 import math
+from typing import Literal
 
 import coal
 import numpy as np
+from numpy.typing import NDArray
 
 from . import nbclear
 from .drift import _sphere, hull_points
@@ -46,12 +48,17 @@ SHORT, CLEAR = -1, -2  # leaves: some point of the cell may be closer than base 
 IDENTITY = coal.Transform3s(np.eye(3), np.zeros(3))
 VERSION = 1  # the build's rules (a change re-derives every table: space/space.py SEARCH counts it)
 
+Frame = tuple[NDArray[np.float64], NDArray[np.float64]]  # (R 3×3, t 3)
+Screw = tuple[int, int, int]  # (leg, joint, sign)
+Factor = tuple[Literal["S"], int, int, int] | tuple[Literal["C"], NDArray[np.float64], NDArray[np.float64]]
+Form = tuple[Frame, Screw, Frame, Screw, Frame]  # C0, Sa, C1, Sb, C2
 
-def _inv(T):
+
+def _inv(T: Frame) -> Frame:
     return T[0].T, -T[0].T @ T[1]
 
 
-def chain(place, rig, part, side):
+def chain(place, rig, part, side) -> list[Factor] | None:
     """Part n's placement from its anchor as factors: ('S', leg, joint, sign)
     or ('C', R, t); None where that side cannot express it."""
     s, M = part["slot"], rig["legs"]
@@ -68,18 +75,20 @@ def chain(place, rig, part, side):
     if 2 <= s < 38:
         leg, k = divmod(s - 2, 6)
         m = M[leg]["mount"]
-        return [("C", np.array(m["R"], float).reshape(3, 3), np.array(m["t"], float))] + \
-            [("S", leg, j, -1) for j in range(5, k, -1)]
+        return [("C", np.array(m["R"], float).reshape(3, 3), np.array(m["t"], float)),
+                *(("S", leg, j, -1) for j in range(5, k, -1))]
     return None
 
 
-def _reduce(factors):
-    out = []
+def _reduce(factors: list[Factor]) -> list[Factor]:
+    out: list[Factor] = []
     for f in factors:
-        if out and f[0] == "S" == out[-1][0] and f[1:3] == out[-1][1:3] and f[3] == -out[-1][3]:
+        last = out[-1] if out else None
+        if last and f[0] == "S" and last[0] == "S" and f[1:3] == last[1:3] and f[3] == -last[3]:
             out.pop()
-        elif out and f[0] == "C" == out[-1][0]:
-            R, t = compose(out.pop()[1:], f[1:])
+        elif last and f[0] == "C" and last[0] == "C":
+            out.pop()
+            R, t = compose(last[1:], f[1:])
             if not (np.abs(R - np.eye(3)).max() < 1e-12 and np.abs(t).max() < 1e-9):
                 out.append(("C", R, t))
         else:
@@ -87,34 +96,44 @@ def _reduce(factors):
     return out
 
 
-def relative(place, rig, a, b):
+def relative(place, rig, a, b) -> Form | None:
     """k's placement in i's frame as [C0, Sa, C1, Sb, C2] (C: (R, t); S: (leg, joint, sign)),
     or None where no side gives exactly two joints."""
     for side in ("S", "P"):
         La, Lb = chain(place, rig, a, side), chain(place, rig, b, side)
         if La is None or Lb is None:
             continue
-        inv = [("S", f[1], f[2], -f[3]) if f[0] == "S" else ("C", *_inv(f[1:])) for f in reversed(La)]
+        inv: list[Factor] = [("S", f[1], f[2], -f[3]) if f[0] == "S" else ("C", *_inv(f[1:])) for f in reversed(La)]
         red = _reduce(inv + Lb)
         S = [n for n, f in enumerate(red) if f[0] == "S"]
         if len(S) != 2 or red[S[0]][1:3] == red[S[1]][1:3]:
             continue
-        group = lambda fs: _const(fs)  # noqa: E731
-        return [group(red[:S[0]]), red[S[0]][1:], group(red[S[0] + 1:S[1]]), red[S[1]][1:], group(red[S[1] + 1:])]
+        return (_const(red[:S[0]]), _screw(red[S[0]]), _const(red[S[0] + 1:S[1]]), _screw(red[S[1]]),
+                _const(red[S[1] + 1:]))
     return None
 
 
-def _const(fs):
-    T = (np.eye(3), np.zeros(3))
+def _screw(f: Factor) -> Screw:
+    assert f[0] == "S"
+    return f[1:]
+
+
+def _const(fs: list[Factor]) -> Frame:
+    T: Frame = (np.eye(3), np.zeros(3))
     for f in fs:
+        assert f[0] == "C"
         T = compose(T, f[1:])
     return T
+
+
+def _contiguous(T: Frame) -> Frame:
+    return np.ascontiguousarray(T[0], float), np.ascontiguousarray(T[1], float)
 
 
 class Spec:
     """One table's pair: its placement form, its Lipschitz data, its base."""
 
-    def __init__(self, rig, n, form, hull, base, spheres):
+    def __init__(self, rig, n, form: Form, hull, base, spheres):
         self.n, self.base = n, base
         (self.ci, self.ri), (self.ck, self.rk) = spheres
         self.C0, (la, ja, sa), self.C1, (lb, jb, sb), self.C2 = form
@@ -126,11 +145,10 @@ class Spec:
         self.wa, self.wb = self.wa / np.linalg.norm(self.wa), self.wb / np.linalg.norm(self.wb)
         self.X = hull @ self.C2[0].T + self.C2[1]  # k's hull in Sb's frame
         self.Lb = float(_axis_dist(self.X, self.pb, self.wb).max())
-        self.C0, self.C1, self.C2 = (tuple(np.ascontiguousarray(x, float) for x in T)
-                                     for T in (self.C0, self.C1, self.C2))
+        self.C0, self.C1, self.C2 = _contiguous(self.C0), _contiguous(self.C1), _contiguous(self.C2)
         self._scratch = (np.empty((3, 3)), np.empty((3, 3)), np.empty((3, 3)))
 
-    def T(self, qa, qb):
+    def T(self, qa, qb) -> Frame:
         R, t = np.empty((3, 3)), np.empty(3)
         nbclear.place(*self.C0, self.pa, self.wa, float(self.sa), float(qa), *self.C1, self.pb, self.wb, float(self.sb),
                       float(qb), *self.C2, *self._scratch, R, t)
@@ -186,7 +204,7 @@ def _within(bi, bk, R, t, margin) -> bool:
     return res.isCollision()
 
 
-def build(C, spec, inner):
+def build(C, spec: Spec, inner):
     """One pair's quadtree -> (child int32 per node: SHORT, CLEAR or its
     first child's index (four in a row), boolean queries made). A cell is
     CLEAR when its two parts' spheres, or (at a loss up to CAP, or on its
