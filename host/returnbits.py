@@ -34,6 +34,7 @@ class ReturnSpec:
     rise: float = 0.5  # s from where it starts to the wait pose
     learn: bool = True  # κ from the contacts seen (returning/restitution.py)
     level: bool = False  # the plate's level error from the contacts seen (host/level.py), the host's trim ramped while waiting
+    zone: float = 0.0  # mm: when the target does not plan, an aim within this of it (host/retzone.py; 0: the target only)
     early: bool = True  # plan on a known launch (`expect`) when the camera would see it too late (returning/early.py)
 
 

@@ -118,6 +118,7 @@ def metrics(t, pos, log: Log, ret: Return, target, t0, st) -> dict:
            "tick_us_p99": 1e6 * float(np.percentile(ret.stats["tick_s"], 99)) if ret.stats["tick_s"] else None,
            "follow_err_deg": float(np.degrees(log.err)), "over23_ms": 1e3 * log.over, "tripped": log.tripped,
            "load_max": float(load.max()) if load.size else None, "landing": None, "err": None,
+           "aim_mm": ret.aim_used, "zone_tried": ret.zone_tried,
            "kappa": {"mean": ret.kappa.mean, "sd": ret.kappa.sd, "n": ret.kappa.n, "last": ret.kappa.last},
            "level": None if ret.level is None else {"mean": ret.level.mean.tolist(), "sd": ret.level.sd.tolist(),
                                                      "n": ret.level.n, "rejected": dict(ret.level.rejected)}}
