@@ -20,7 +20,8 @@ def env(tmp: Path, slots: int, gb: str | None = "0.5") -> dict:
     e |= {"SP2_LOCAL": "1",  # these test the local lane, not the forward to the warm box
           "SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_OLD": str(tmp / "old"),
           "SP2_LANE_LEGACY": str(tmp / "heavy.lock"), "SP2_LANE_SLOTS": str(slots),
-          "SP2_LANE_CAP": str(max(slots, 8))}  # the lane tests use lanes wider than the local cap
+          "SP2_LANE_CAP": str(max(slots, 8)),  # the lane tests use lanes wider than the local cap
+          "SP2_LANE_GUARD_TICK": "0.1"}  # the guard's look every 0.1 s (1 s): tests count its passes
     return e | ({"SP2_LANE_GB": gb} if gb else {})
 
 
@@ -113,9 +114,9 @@ def test_the_guard_fills_the_old_lane_while_this_one_has_no_room(tmp_path):
     go, old = tmp_path / "go", tmp_path / "old"
     old.mkdir()
     job = lane(tmp_path, 8, 4, f"touch {tmp_path}/a; while [ ! -e {go} ]; do sleep 0.05; done")
-    until(tmp_path / "a")
+    until(tmp_path / "a", 60)
     marks = tmp_path / "lane" / "guard"
-    wait_for(lambda: all((marks / str(o)).exists() for o in range(10)), 10, "the guard left an old slot free")
+    wait_for(lambda: all((marks / str(o)).exists() for o in range(10)), 60, "the guard left an old slot free")
     assert not any(free(old / f"{o}.lock") for o in range(10))
     assert lane(tmp_path, 8, 2, "true").wait(10) == 0
     go.touch()
@@ -123,18 +124,27 @@ def test_the_guard_fills_the_old_lane_while_this_one_has_no_room(tmp_path):
     wait_for(lambda: free(old / "0.lock") and free(tmp_path / "lane" / "guard.lock"), 15, "the guard stayed")
 
 
+def guard_passes(tmp: Path) -> int:
+    """The looks the guard has had so far (tools/lane.sh guard: one a pass over the lanes)."""
+    try:
+        return int((tmp / "lane" / "guard.pass").read_text() or 0)
+    except (FileNotFoundError, ValueError):
+        return 0
+
+
 def test_the_guard_leaves_the_old_lane_room_this_one_has(tmp_path):
+    """Counted in the guard's passes, not seconds: a loaded box delays them, not the verdict."""
     go, old = tmp_path / "go", tmp_path / "old"
     old.mkdir()
     job = lane(tmp_path, 20, 4, f"touch {tmp_path}/a; while [ ! -e {go} ]; do sleep 0.05; done")
-    until(tmp_path / "a")
-    wait_for(lambda: not free(tmp_path / "lane" / "guard.lock"), 10, "no guard")
-    end = time.monotonic() + 3
-    while time.monotonic() < end:  # 16 spare: room for an old job beside it
+    until(tmp_path / "a", 60)
+    wait_for(lambda: not free(tmp_path / "lane" / "guard.lock"), 60, "no guard")
+    seen = guard_passes(tmp_path)
+    while guard_passes(tmp_path) < seen + 10:  # 16 spare: room for an old job beside it, ten looks later still
         assert free(old / "0.lock") and not list((tmp_path / "lane" / "guard").iterdir())
-        time.sleep(0.2)
+        time.sleep(0.05)
     go.touch()
-    assert job.wait(10) == 0
+    assert job.wait(60) == 0
 
 
 @pytest.mark.parametrize(("args", "slots", "label"), [

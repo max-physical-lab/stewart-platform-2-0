@@ -115,8 +115,9 @@ ahead() {  # the need of the oldest live waiter queued before this one ($me; the
   echo 0
 }
 guard() {
-  idle=0
+  idle=0 pass=0
   while [ $idle -lt 5 ]; do
+    pass=$((pass + 1)) && echo $pass >"$dir/guard.pass"  # (read by tests/test_lane.py: passes, not seconds, say the guard had its look)
     scan
     head=$(ahead)
     if [ "$nfree" -eq "$N" ] && [ "$head" -eq 0 ]; then idle=$((idle + 1)); else idle=0; fi
@@ -132,7 +133,7 @@ guard() {
     else
       rm -f "$dir/guard/"*
     fi
-    sleep 1
+    sleep "${SP2_LANE_GUARD_TICK:-1}"
   done
   rm -f "$dir/guard/"*
 }
