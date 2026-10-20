@@ -13,7 +13,9 @@
 # add --dir D: the job's cloud-run runs with D as cwd, so D's web/assets and cad/out ship (default: the
 # checkout `add` runs in); ref is resolved in D.
 # run: S defaults to 1.25 x the box's vCPUs ($CLOUD_STATE/vcpu, else 32); the sum of running n never
-# exceeds S (a job wider than S runs alone). The queue is re-read on every tick: jobs `add`ed while the
+# exceeds S (a job wider than S runs alone). Wide jobs are not starved: the widest job that has not fit for 2+
+# consecutive ticks is the head; while it does not fit, later jobs get only S - busy - need(head), unless
+# their est is shorter than the time until the running jobs (at their est) free the head's slots (backfill). The queue is re-read on every tick: jobs `add`ed while the
 # run goes are scheduled like the first ones. --follow M: once drained, wait up to M minutes for new
 # jobs before the summary/--down (default 0 = end when drained; on an empty queue, wait that long for
 # the first job before booting). Busy/slots are in <batch dir>/status; `list --running` shows them with
@@ -37,7 +39,7 @@ UP=${SP2_BATCH_UP:-$here/cloud-up.sh}
 TAB=$(printf '\t')
 . "$here/cloud-batch-lib.sh"
 mkdir -p "$(dirname "$Q")"
-declare -a J_id J_owner J_ref J_n J_est J_paths J_cmd J_dir J_st J_try
+declare -a J_id J_owner J_ref J_n J_est J_paths J_cmd J_dir J_st J_try J_blk
 N=0 running= order= busy=0 pend=0 interrupted=0 downed=0 keep=0 follow=0 SLOTS= stamp= bdir= summary= t_start=0 nvcpu=32 last_ok=0 retry_at=0 paused=0 lease_pid= last_lease=0 lease_name=
 
 vcpus() { cat "$CLOUD_STATE/vcpu" 2>/dev/null || echo 32; }

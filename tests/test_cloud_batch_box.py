@@ -2,6 +2,8 @@
 keeps the watchdog off between jobs, the slot cap and status under live adds, the batch's own end, a box that went away (resume before a job, requeue of an infra
 failure, scheduling paused until it answers). The stubs and helpers are test_cloud_batch.py's."""
 
+import time
+
 from test_cloud_batch import Batch, _done, _peak, _popen, _wait, ups
 
 
@@ -119,3 +121,42 @@ def test_status_running_list_and_the_underuse_nudge(tmp_path):
     log, _ = p.communicate(timeout=60)
     assert "cloud-batch: box underused (busy 2/10): add jobs" in log
     assert "no run in progress" in b.sh("list", "--running").stdout
+
+
+def _starts(b):
+    return [ln.split()[1:3] for ln in b.lines() if ln.startswith("S ")]  # [n, cmd] in start order
+
+
+def test_a_wide_job_is_not_starved_by_a_stream_of_narrow_ones(tmp_path):
+    """40 slots, one n=24 and ten n=8. LPT puts the (longer-estimate) n=8 jobs first and 5 fill the box; every n=8 that ended used to
+    be replaced by the next n=8, so the n=24 waited for all ten. With the head reserved it starts as soon as 3 of the 5 are done."""
+    b = Batch(tmp_path)
+    for _ in range(10):
+        b.add("n8", 8, 10, "1.5")
+    b.add("wide", 24, 5, "0.4")
+    r = b.sh("run", "--slots", "40", timeout=120)
+    assert r.returncode == 0, r.stdout + r.stderr
+    starts = _starts(b)
+    assert starts.index(["24", "0.4"]) == 5, starts  # after the first five n=8 only: within one n=8 duration
+    assert _peak([ln.split() for ln in b.lines()]) <= 40 and len(starts) == 11
+    assert sorted(d[8] for d in _done(tmp_path)) == ["0"] * 11
+
+
+def test_a_narrow_job_that_ends_before_the_head_can_start_still_backfills(tmp_path):
+    """Conservative backfill: two n=16 hold 32 of 40 slots and the n=24 head waits for them (est 30 min). A long n=8 (est 50 min)
+    added meanwhile would still be running when the head could start, so it waits behind the head; a short one (est 1 min) takes the
+    8 free slots now instead of leaving them idle."""
+    b = Batch(tmp_path)
+    b.add("a", 16, 30, "3")
+    b.add("b", 16, 30, "3")
+    b.add("head", 24, 20, "0.31")
+    p = _popen(b, "--slots", "40")
+    assert _wait(lambda: len([ln for ln in b.lines() if ln.startswith("S ")]) == 2)
+    time.sleep(0.8)  # the head has been blocked for several ticks by now: it is the reserved head
+    b.add("long", 8, 50, "0.33")
+    b.add("short", 8, 1, "0.32")
+    out, _ = p.communicate(timeout=120)
+    assert p.returncode == 0, out
+    order = [cmd for _, cmd in _starts(b)]
+    assert order.index("0.32") < order.index("0.31") < order.index("0.33"), order
+    assert sorted(d[8] for d in _done(tmp_path)) == ["0"] * 5

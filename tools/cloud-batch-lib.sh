@@ -43,7 +43,7 @@ refresh_jobs() {  # re-read the queue (under the add lock): unseen ids are appen
     if [ -z "$i" ]; then
       i=$N; N=$((N + 1)); [ "$paths" != - ] || paths=
       J_id[i]=$id J_owner[i]=$owner J_ref[i]=$ref J_n[i]=$n J_est[i]=$est J_paths[i]=$paths J_cmd[i]=$cmd
-      J_dir[i]=${dir:-$top}; J_st[i]=0; J_try[i]=0
+      J_dir[i]=${dir:-$top}; J_st[i]=0; J_try[i]=0; J_blk[i]=0
     fi
     if [ "${J_st[i]}" = 0 ]; then order="$order $i"; fi
   done <<< "$list"
@@ -117,6 +117,41 @@ hold_box() {  # a lease on the box, renewed every SP2_BATCH_LEASE_S (60) s in th
   lease_pid=$!
 }
 
+fits() { [ $((busy + J_n[$1])) -le "$SLOTS" ] || [ "$busy" -eq 0 ]; }  # a job wider than the box runs alone
+
+head_eta() {  # head_eta <need>: seconds until the running jobs, each at its estimate, free enough slots for a job of <need> (0 = overdue)
+  local j now; now=$(date +%s)
+  for j in $running; do echo "$(( $(cat "$bdir/${J_id[j]}.t0") + J_est[j] * 60 - now )) ${J_n[j]}"; done \
+    | sort -n | awk -v b="$busy" -v s="$SLOTS" -v need="$1" '
+        function ok() { return (b + need <= s || b == 0) }
+        { if (ok()) { print 0; done = 1; exit } b -= $2; if (ok()) { print ($1 < 0 ? 0 : $1); done = 1; exit } }
+        END { if (!done) print (ok() ? 0 : 999999999) }'
+}
+
+start_pending() {  # LPT order, but the widest waiting job is not starved by narrower ones (what lane.sh's queue does with RAM):
+  # the head is the widest job that has not fit for at least 2 consecutive ticks (ties: LPT order). While it does not fit, later jobs
+  # get only the slots left after setting its need aside, unless their estimate is shorter than the time until it can start
+  # (conservative backfill: they are out of the way before the head needs the slots).
+  local i head= need eta=
+  for i in $order; do
+    if [ "${J_blk[i]:-0}" -ge 2 ] && { [ -z "$head" ] || [ "${J_n[i]}" -gt "${J_n[head]}" ]; }; then head=$i; fi
+  done
+  if [ -n "$head" ] && [ $gate -eq 1 ] && fits "$head"; then start_job "$head"; J_blk[head]=0; head=; fi
+  for i in $order; do
+    [ "${J_st[i]}" = 0 ] || continue
+    if [ $gate -eq 0 ]; then pend=$((pend + 1)); continue; fi
+    if ! fits "$i"; then J_blk[i]=$(( ${J_blk[i]:-0} + 1 )); pend=$((pend + 1)); continue; fi
+    if [ -n "$head" ] && [ "$i" != "$head" ]; then
+      need=${J_n[head]}
+      if [ $((busy + J_n[i] + need)) -gt "$SLOTS" ]; then
+        [ -n "$eta" ] || eta=$(head_eta "$need")
+        if [ $((J_est[i] * 60)) -ge "$eta" ]; then pend=$((pend + 1)); continue; fi
+      fi
+    fi
+    start_job "$i"; J_blk[i]=0
+  done
+}
+
 write_status() {  # $bdir/status: the numbers `list --running` and other sessions read
   printf 'busy=%d slots=%d running=%d queued=%d t=%d\n' "$busy" "$SLOTS" "$(set -- $running; echo $#)" "$pend" "$(date +%s)" > "$bdir/status.tmp" \
     && mv "$bdir/status.tmp" "$bdir/status"
@@ -144,11 +179,7 @@ schedule() {  # runs until the queue is drained (and, with --follow M, has staye
     hold_box
     pend=0 gate=1
     [ -z "${order// /}" ] || box_gate || gate=0  # no box (stopped, or ssh dead): nothing starts until it answers
-    for i in $order; do
-      # LPT order; a job that does not fit is skipped, so small ones fill the gap. A job wider than
-      # the box runs alone.
-      if [ $gate -eq 1 ] && { [ $((busy + J_n[i])) -le "$SLOTS" ] || [ "$busy" -eq 0 ]; }; then start_job "$i"; else pend=$((pend + 1)); fi
-    done
+    start_pending
     write_status
     if [ $((busy * 100)) -lt $((SLOTS * 60)) ]; then  # nudge: under 60 % of the slots for more than 3 minutes
       [ $low -ne 0 ] || low=$now
