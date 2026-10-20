@@ -5,39 +5,32 @@
    the host's; VIEW, what the view shows (Ghost, Show ▾, Dark) and WINDOW,
    how long every chart looks back; the layout; help. Its choices are
    neutral (the page's), not the accent of the cards' commands. */
-.topbar { position: fixed; top: 12px; left: 0; right: 0; margin: 0 auto; width: fit-content; max-width: calc(100vw - 24px);
+.topbar { position: fixed; top: var(--space-5); left: 0; right: 0; margin: 0 auto; width: fit-content; max-width: calc(100vw - 2 * var(--space-5));
   z-index: 40; box-sizing: border-box; display: flex; align-items: center; flex-wrap: wrap; justify-content: center;
-  gap: 2px; padding: 3px; border-radius: 12px; box-shadow: var(--card-shadow); white-space: nowrap;
+  gap: 2px; padding: 3px; border-radius: var(--radius-card); box-shadow: var(--card-shadow); white-space: nowrap;
   font: var(--text-ui-s) var(--font-mono); color: var(--ink); }
-.topbar.sys { padding: 3px 4px; }
-.topbar .sec { display: flex; align-items: center; gap: 2px; padding: 0 4px; }
-.topbar .sec + .sec { border-left: 1px solid var(--sys-line); margin-left: 2px; padding-left: 8px; }
-.topbar .sec > b { font: 600 var(--text-label) var(--font-mono); letter-spacing: 0.12em; color: var(--ink-muted);
-  padding: 0 6px 0 2px; }
-.topbar h1 { font: 700 var(--text-ui) var(--font-mono); margin: 0; padding: 0 6px 0 4px; display: flex; align-items: center; gap: 8px; }
-.topbar h1::before { content: ''; width: 7px; height: 7px; border-radius: 1.5px; background: var(--kind); }
-.topbar .opt { font: 500 var(--text-ui-s) var(--font-mono); color: var(--ink); background: none; border: 0;
-  border-radius: 7px; padding: 4px 8px 5px; cursor: pointer; transition: background 120ms, color 120ms; }
-.topbar .opt:hover:not(:disabled):not(.on) { background: rgba(127, 127, 127, 0.14); }
+.topbar.sys { padding: 3px var(--space-1); }
+.topbar .sec { display: flex; align-items: center; gap: 2px; padding: 0 var(--space-1); }
+.topbar .sec + .sec { border-left: 1px solid var(--sys-line); margin-left: 2px; padding-left: var(--space-3); }
+.topbar .sec > b { font: var(--weight-strong) var(--text-label) var(--font-mono); letter-spacing: 0.12em; color: var(--ink-muted);
+  padding: 0 var(--space-2) 0 2px; }
+.topbar h1 { font: var(--weight-strong) var(--text-ui) var(--font-mono); margin: 0; padding: 0 var(--space-2) 0 var(--space-1);
+  display: flex; align-items: center; gap: var(--space-3); }
+.topbar h1::before { content: ''; width: var(--mark-size); height: var(--mark-size); border-radius: 1.5px; background: var(--kind); }
+.topbar .opt { font: var(--weight-strong) var(--text-ui-s) var(--font-mono); color: var(--ink); background: none; border: 0;
+  border-radius: var(--radius-control); padding: var(--space-1) var(--space-3); cursor: pointer; transition: background 120ms, color 120ms; }
+.topbar .opt:hover:not(:disabled):not(.on) { background: var(--hover); }
 .topbar .opt.on { background: var(--pill-on); color: var(--pill-on-ink); }
-.topbar .opt:disabled, .topbar .opt.na { opacity: 0.4; }
+.topbar .opt:disabled, .topbar .opt.na { opacity: var(--disabled-opacity); }
 .topbar .opt:disabled { cursor: default; }
-.topbar .opt:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
 .topbar .tick { width: 1px; height: 12px; background: var(--sys-line); margin: 0 3px; } /* auto | manual */
 .topbar output { font-variant-numeric: tabular-nums; text-align: right; }
-.topbar .muted { color: var(--ink-muted); font-size: var(--text-dense); }
+.topbar .muted { color: var(--ink-muted); font-size: var(--text-label); }
 .topbar output.capped { color: var(--accent); }
 
-/* the two sliders: a hairline track, a small round thumb */
-.topbar input[type=range] { -webkit-appearance: none; appearance: none; height: 16px; margin: 0 6px 0 2px;
-  background: transparent; cursor: pointer; --track: var(--ink-muted); }
-.topbar input[type=range]::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: var(--track); }
-.topbar input[type=range]::-moz-range-track { height: 3px; border-radius: 2px; background: var(--track); }
-.topbar input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 11px; height: 11px; margin-top: -4px;
-  border-radius: 50%; background: var(--ink); border: 2px solid var(--card); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.3); }
-.topbar input[type=range]::-moz-range-thumb { width: 9px; height: 9px; border-radius: 50%; background: var(--ink);
-  border: 2px solid var(--card); }
-.topbar input[type=range]:disabled { opacity: 0.4; cursor: default; }
+/* the two sliders: a hairline track, a small round thumb (the bar's own sizes and neutral ink) */
+.topbar input[type=range] { --thumb-size: 11px; --thumb-fill: var(--ink); --thumb-ring: var(--card); --track-h: 3px;
+  height: 16px; margin: 0 6px 0 2px; cursor: pointer; --track: var(--ink-muted); }
 #rate { width: 104px; }
 #rate { --track: linear-gradient(to right, var(--ink-muted) var(--cut, 100%), transparent var(--cut, 100%)),
   repeating-linear-gradient(135deg, var(--field-line) 0 2px, transparent 2px 4px); }
@@ -45,10 +38,10 @@
 #rate-out { width: 6ch; } #span-out { width: 4.5ch; }
 
 /* Show ▾: what is drawn (control/inspect.js's controls), a popover under the bar */
-.showpop { position: fixed; z-index: 41; min-width: 220px; padding: 10px 12px; }
+.showpop { position: fixed; z-index: 41; min-width: 220px; padding: var(--space-4) var(--space-5); }
 .showpop[hidden] { display: none; }
 .showpop.help { width: 300px; box-sizing: border-box; }
-.showpop.help p { margin: 0 0 5px; font: var(--text-ui-s)/1.45 var(--font-mono); color: var(--ink); white-space: normal; }
+.showpop.help p { margin: 0 0 var(--space-2); font: var(--text-ui-s)/1.45 var(--font-mono); color: var(--ink); white-space: normal; }
 
 /* a phone: the bar on two rows, full width */
 @media (max-width: 640px) {
@@ -57,23 +50,24 @@
   .topbar .sec:first-child, .topbar .reset { display: none; }
   .topbar .sec > b { padding: 0 3px 0 0; letter-spacing: 0.06em; }
   .topbar .muted { display: none; }
-  .topbar .sec + .sec { border-left: 0; margin-left: 0; padding-left: 4px; }
+  .topbar .sec + .sec { border-left: 0; margin-left: 0; padding-left: var(--space-1); }
   #rate { width: 84px; } #span { width: 64px; }
 }
 
-/* Pause (control/pause.js): first in SIM; while paused a badge under the bar, its Resume one tap */
+/* Pause (control/pause.js): first in SIM; while paused a badge under the bar, its Resume one tap.
+   A command is the accent: the pause that is on */
 .topbar .opt.pause.on { background: var(--accent); color: var(--accent-ink); }
-.paused-badge { position: fixed; top: 64px; left: 0; right: 0; margin: 0 auto; width: fit-content; z-index: 35;
-  display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border-radius: 12px;
-  font: var(--text-ui) var(--font-mono); color: var(--ink); }
-.paused-badge b { font: 600 var(--text-label) var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase;
+.paused-badge { position: fixed; top: calc(var(--bar-h) + var(--space-3)); left: 0; right: 0; margin: 0 auto; width: fit-content; z-index: 35;
+  display: flex; align-items: center; gap: var(--space-5); padding: var(--space-2) var(--space-2) var(--space-2) 14px;
+  border-radius: var(--radius-card); font: var(--text-ui) var(--font-mono); color: var(--ink); }
+.paused-badge b { font: var(--weight-strong) var(--text-label) var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase;
   color: var(--accent); }
-.paused-badge b::before { content: ''; display: inline-block; width: 8px; height: 9px; margin-right: 8px; vertical-align: -0.05em;
+.paused-badge b::before { content: ''; display: inline-block; width: 8px; height: 9px; margin-right: var(--space-3); vertical-align: -0.05em;
   border-left: 3px solid currentColor; border-right: 3px solid currentColor; box-sizing: border-box; }
 .paused-badge .when { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-.paused-badge .btn { min-height: 34px; padding: 0 16px; }
+.paused-badge .btn { min-height: 34px; padding: 0 var(--space-5); }
 /* its icon, drawn: two bars (pause), a triangle (resume) */
-.topbar .pause { display: inline-flex; align-items: center; gap: 6px; }
+.topbar .pause { display: inline-flex; align-items: center; gap: var(--space-2); }
 .topbar .pause .ico { width: 8px; height: 9px; box-sizing: border-box; border: solid currentColor; border-width: 0 3px; }
 .topbar .pause:is([data-s="paused"], [data-s="resuming"]) .ico { border-width: 4.5px 0 4.5px 8px;
   border-color: transparent transparent transparent currentColor; }
@@ -83,4 +77,4 @@
 .rebuilt-badge b::before { display: none; }
 body.phone .rebuilt-badge { top: 104px; }
 
-.topbar .tool .opt { display: inline-flex; align-items: center; padding-inline: 7px; }
+.topbar .tool .opt { display: inline-flex; align-items: center; padding-inline: var(--space-2); }

@@ -1,30 +1,56 @@
-/* Design tokens: the single source of every color, radius, shadow and font
-   on both pages and in the 3D stage (look/stage.js reads the --stage-* ones).
-   Theme: follows the system unless <html data-theme="light|dark"> pins it.
-   Three surfaces, one per kind of component (look/kinds.css): light "cards"
+/* Design tokens: the single source of every color, radius, shadow, space and
+   font on both pages and in the 3D stage (look/stage.js reads the --stage-*
+   ones). Theme: follows the system unless <html data-theme="light|dark"> pins
+   it. Three surfaces, one per kind of component (look/kinds.css): light "cards"
    (controls), dark "panels" (instruments), frosted "sys" (the page itself).
-   Type: one face, JetBrains Mono, throughout — the charts (canvas) too.
-   Pinned on the CDN, SIL OFL. */
+   Type: one face, JetBrains Mono, throughout — the charts (canvas) too; two
+   weights (regular, strong); one size scale. Pinned on the CDN, SIL OFL.
+   Breakpoints (the only numbers of the media queries; win/phone.js PHONE must
+   match the first two): 640px wide and 520px high is a phone (portrait, or on
+   its side); 1000px and 900px drop the desk's bottom and right docks. */
 @import url("https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.5/400.css");
 @import url("https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.5/600.css");
 :root {
   color-scheme: light;
   --font-mono: "JetBrains Mono", "PingFang TC", ui-monospace, "SF Mono", Menlo, monospace;
   --font-ui: var(--font-mono);
-  --text-ui: 12.5px;   /* body, buttons, the bar's options */
-  --text-ui-s: 11.5px; /* field labels, notes, hints */
-  --text-title: 15px;  /* bold: the page title */
-  --text-chart: 10px;  /* mono: chart axes */
-  --text-label: 10px;  /* mono caps: card and panel titles */
-  --text-data: 11px;   /* mono: numbers, panels, tables */
-  --text-dense: 10px;  /* mono: wide readouts in a card */
-  --text-big: 19px;    /* mono: the headline reading of a panel */
+  --weight-regular: 400;
+  --weight-strong: 600;
+  --text-ui: 12.5px;    /* body, buttons, the bar's options */
+  --text-ui-s: 11.5px;  /* field labels, notes, hints */
+  --text-data: 11px;    /* mono: numbers, panels, tables */
+  --text-label: 10px;   /* mono caps: titles; wide readouts; chart axes */
+  --text-big: 19px;     /* mono: the headline reading of a panel */
+  --text-micro: 8px;    /* mono: the lights' glyphs, the cube's faces */
+  --text-chart: var(--text-label); /* read by canvas code (replay/plot.js, control/chart/timechart.js) */
+  --radius-control: 7px;
+  --radius-field: 6px;
+  --radius-chip: 4px;
+  --radius-sheet: 18px;
+  --radius-pill: 999px;
   --radius-card: 12px;
   --radius-panel: 8px;
-  --radius-pill: 999px;
-  --gap: 10px;
+  --space-1: 4px;
+  --space-2: 6px;
+  --space-3: 8px;
+  --space-4: 10px;
+  --space-5: 12px;
+  --gap: var(--space-4);
   --fold-time: 220ms;   /* a fold opening or closing (components.css .fold) */
   --fold-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --disabled-opacity: 0.45;
+  --hit: 20px;          /* the smallest pointer target of a thin control */
+  --mark-size: 7px;     /* a title's mark (kinds.css) */
+  --dock-w: 300px;      /* the right dock */
+  --dock-w-wide: 324px; /* the bottom dock's right edge, clear of the right dock */
+  --bar-h: 56px;        /* the top bar's band: what sits under it starts here */
+  --well: rgba(127, 127, 127, 0.16); /* a recessed strip (the phone's choice bar) */
+  --hover: rgba(0, 0, 0, 0.05);
+  --shadow-raised: 0 12px 40px rgba(0, 0, 0, 0.35); /* the phone's open bar */
+  --shadow-sheet: 0 -8px 30px rgba(0, 0, 0, 0.18);  /* the phone's sheet, rising */
+  --light-min: #febc2e; --light-max: #28c840;       /* the window lights (desk.css) */
+  --light-edge: rgba(0, 0, 0, 0.2);
+  --glyph: rgba(0, 0, 0, 0.55);                     /* a light's glyph on hover */
 
   /* backdrop: soft studio gradient behind the transparent canvas */
   --bg-center: #f7f7f5;
@@ -38,14 +64,16 @@
   --ink-muted: #6b6c70;
   --field: #f2f2f0;
   --field-line: #dcdcd8;
-  --accent: #a5631f;            /* selected choice (amber-brown) */
+  --accent: #a5631f;            /* a command (amber-brown): targets, the primary button */
   --accent-ink: #ffffff;
   --ok-ink: #237a4b;            /* status text on cards (≥ 4.5:1) */
   --bad-ink: #c0392b;
   --warn-ink: #8a5a00;
+  --danger: #c0392b;            /* a destructive command */
+  --danger-ink: #ffffff;
   --soft: #e3eef8;              /* secondary action tint */
   --soft-ink: #2c5d8a;
-  --pill-on: #27282b;
+  --pill-on: #27282b;           /* a state that is on: the chosen segment, a pressed toggle */
   --pill-on-ink: #ffffff;
 
   /* panels (dark instruments): the same in both themes */
@@ -88,11 +116,17 @@
   --axis-y: #2f9e44;
   --axis-z: #2f6fd6;
 
+  /* sliders: one thumb (look/components.css); the track is --track */
+  --track-h: 6px;
+  --thumb-size: 13px;
+  --thumb-fill: var(--accent);
+  --thumb-ring: var(--card);
+
   /* 3D stage */
   --stage-disc: #8f9aa6;        /* pedestal under the machine */
   --stage-shadow: 0.22;         /* contact shadow opacity */
   --stage-ghost: #9ccdf2;       /* target-pose ghost */
-  --stage-sky: #e6e7e3;          /* what the camera under the cover sees above the plate */
+  --stage-sky: #e6e7e3;         /* what the camera under the cover sees above the plate */
   /* collision heat map (control/heat.js, where the distances of the stops
      are): inside the other part, contact, warm, cool; the contact curves */
   --heat-in: #9b0d2e;
@@ -109,6 +143,9 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
+    --hover: rgba(255, 255, 255, 0.08);
+    --shadow-raised: 0 12px 40px rgba(0, 0, 0, 0.6);
+    --shadow-sheet: 0 -8px 30px rgba(0, 0, 0, 0.5);
     --bg-center: #2a2b2f;
     --bg-edge: #141518;
     --card: rgba(38, 39, 43, 0.92);
@@ -126,6 +163,8 @@
     --ok-ink: #6cc995;
     --bad-ink: #ff7a70;
     --warn-ink: #f1b35b;
+    --danger: #ef5b52;
+    --danger-ink: #1d1e21;
     --soft: #23384b;
     --soft-ink: #a9d1f3;
     --pill-on: #f0f0ec;
@@ -146,6 +185,9 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --hover: rgba(255, 255, 255, 0.08);
+  --shadow-raised: 0 12px 40px rgba(0, 0, 0, 0.6);
+  --shadow-sheet: 0 -8px 30px rgba(0, 0, 0, 0.5);
   --bg-center: #2a2b2f;
   --bg-edge: #141518;
   --card: rgba(38, 39, 43, 0.92);
@@ -163,6 +205,8 @@
   --ok-ink: #6cc995;
   --bad-ink: #ff7a70;
   --warn-ink: #f1b35b;
+  --danger: #ef5b52;
+  --danger-ink: #1d1e21;
   --soft: #23384b;
   --soft-ink: #a9d1f3;
   --pill-on: #f0f0ec;
@@ -185,7 +229,7 @@ html, body {
   height: 100%;
   overflow: hidden;
   color: var(--ink);
-  font: var(--text-ui)/1.4 var(--font-ui);
+  font: var(--weight-regular) var(--text-ui)/1.4 var(--font-ui);
   background: radial-gradient(ellipse 80% 70% at 50% 42%, var(--bg-center), var(--bg-edge));
   background-color: var(--bg-edge);
 }
