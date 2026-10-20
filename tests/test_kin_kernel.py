@@ -11,7 +11,9 @@ from balance.kin import ZERO, CrankIK, pose_rotation, _wrap
 from source.platform import mirrors_accelerate
 from tests.floatcmp import EPS, same
 
-NEAR = 1e-8  # off Accelerate's order: sum-order noise (1e-16 relative) through a Newton solve that stops at its tolerance
+# off Accelerate's order: sum-order noise (1e-16 relative) through a Newton solve that stops at its tolerance;
+# the box measured a largest gap of 6.82e-10 (linux-aarch64-openblas, 2026-10-20, all 7 tests): ~7x headroom
+NEAR = 5e-9
 
 
 class Numpy(CrankIK):
@@ -69,7 +71,24 @@ def _same(a, b):
         return False
     if mirrors_accelerate() or a.dtype.kind not in "f":
         return np.array_equal(a, b, equal_nan=True)
-    return bool(np.allclose(a, b, rtol=NEAR, atol=NEAR, equal_nan=True))
+    if not np.array_equal(np.isnan(a), np.isnan(b)):
+        return False
+    gap = float(np.nanmax(np.abs(a - b) / np.maximum(1.0, np.abs(b)), initial=0.0))
+    WORST[0] = max(WORST[0], gap)
+    return gap <= NEAR
+
+
+WORST = [0.0]  # off Accelerate's order: the largest gap _same saw (relative past 1, absolute under)
+
+
+def _sync(new, ref) -> None:
+    """Off Accelerate's order, the kernel's state set to the reference's before each call: one solve from the
+    same state per comparison. Else two Newton exits a tolerance apart become the next guesses, and the
+    chords (_fk_J, _fold) the next solves', and the sequences drift apart: not a kernel's error."""
+    if mirrors_accelerate():
+        return
+    new._fk_J = None if ref._fk_J is None else ref._fk_J.copy()
+    new._fold = None if ref._fold is None else (np.array(ref._fold[0]), ref._fold[1].copy())
 
 
 def _call(ik, name, *a):
@@ -105,18 +124,21 @@ def test_forward_folded_and_the_jacobian_are_numpy_bit_for_bit(rig_json):
         q = np.zeros(6) if isinstance(q, tuple) else q
         q = q + rng.normal(size=6) * rng.choice([0, 0, 0, 0.05, 0.8])
         guess = x if rng.random() < 0.8 else ZERO
+        _sync(new, ref)
         a, b = _call(ref, "forward", q, guess), _call(new, "forward", q, guess)
         assert _same(a, b), (q, guess, a, b)
         assert _same(ref._fk_J, new._fk_J)
         errors += isinstance(a, tuple)
         x = x if isinstance(a, tuple) else a
         if rng.random() < 0.3:
+            _sync(new, ref)
             fa, fb = _call(ref, "folded", q, (x, ZERO)), _call(new, "folded", q, (x, ZERO))
             assert _same(fa, fb) and _same(ref._fold, new._fold), (q, fa, fb)
             folded += fa is not None and not isinstance(fa, type)
         if rng.random() < 0.1:
             assert _same(_call(ref, "jacobian", pose, q), _call(new, "jacobian", pose, q))
     assert errors > 100 and folded > 3  # the failure paths (out of reach, no pose) and a fold were exercised
+    print(f"kin kernel vs numpy, largest gap off Accelerate's order: {WORST[0]:.3g}")  # (pytest -s)
 
 
 def test_read_only_inputs_are_accepted_as_numpy_accepted_them(rig_json):

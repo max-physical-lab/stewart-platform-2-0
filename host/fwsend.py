@@ -48,6 +48,8 @@ from .fwslots import AIM, F5_TX, Slots
 TICK = 1 / 800  # s, the F5 timer (G474 clock)
 DELIVERIES = ("timer", "playout", "locked")
 QUANTS = (None, "round", "shape")  # the F5 target as sent: floats (the sim's old), whole counts, counts noise-shaped
+QUANT = "round"  # the G474's (spec §4.3, B9): host/delivery_study.py quant — the same as floats but creep (+12 % ripple);
+#   shaped toggles a count at a held target (257 Hz, audible)
 PATTERN = 5  # drive ticks per pattern (default): F5 on all but the last
 LAG = 2.5e-3  # s from the host time of a target to the middle of the hold it acts in (G474 clock)
 ASK_TX = frame_time(2)
@@ -57,7 +59,7 @@ HOLD_TIMER = TICK / 2  # s: a timer frame's hold, halved (its middle after the s
 
 
 class Send(Slots, Kernel):
-    def _init_send(self, tim: tuple, delivery: str, shape, pattern: int, read_hz: float, quant=None) -> None:
+    def _init_send(self, tim: tuple, delivery: str, shape, pattern: int, read_hz: float, quant=QUANT) -> None:
         if delivery not in DELIVERIES:
             raise ValueError(f"delivery {delivery!r}: one of {DELIVERIES}")
         if quant not in QUANTS:

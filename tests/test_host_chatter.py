@@ -20,7 +20,7 @@ from host.plan import budget
 
 def test_lumped_drives_chatter_as_even_steps(rig_json):
     s = Dynamics(rig_json).servo
-    assert ripple(None, live=False).max() == pytest.approx(s["kv"] * s["kp"] / (2 * RATE), rel=0.05)  # 112 vs 109.5
+    assert ripple(None, live=False, quant=None).max() == pytest.approx(s["kv"] * s["kp"] / (2 * RATE), rel=0.05)  # 112 vs 109.5
 
 
 def test_the_budget_carries_the_live_timings_measured_chatter(rig_json):
