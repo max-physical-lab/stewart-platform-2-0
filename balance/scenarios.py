@@ -89,13 +89,14 @@ def lag(ball: str) -> float:
 
 
 def run(case: dict, ball: str = "golf", camera: CameraSpec | None = None, kf: KFSpec = KFSpec(),
-        control: ControlSpec = ControlSpec(), seed: int = 0, duration: float = DURATION) -> tuple[dict, dict]:
+        control: ControlSpec = ControlSpec(), seed: int = 0, duration: float = DURATION,
+        belief: str = "command") -> tuple[dict, dict]:
     """One trial: (metrics, log)."""
     p = Plant(ball)
     control = replace(control, tilt_max=min(control.tilt_max, p.tilt_cap))  # certified at home, per ball
     camera = CameraSpec() if camera is None else camera
     trial = Trial(p, Balancer(p.ball.k, pivot(p), control), camera=camera, kf=kf, lag=lag(ball),
-                  seed=seed, level=tuple(case.get("level", (0.0, 0.0))), base=tuple(p.home))
+                  seed=seed, level=tuple(case.get("level", (0.0, 0.0))), base=tuple(p.home), belief=belief)
     trial.run(trial.t_base - p.t + WARMUP)  # no ball yet: home, then held there
     kind, t0 = case["kind"], p.t
     start = 0.0

@@ -48,7 +48,7 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec = Ca
     p, sim, host, sensor, link = sensed(truth or nominal, camera, seed, level, ext)
     ret = Return(nominal, sensor.cam, target, spec, flight)
     if ext is not None:  # external cameras feed the flight filter (balance/exttrack.py ExtOpt; host/extfeed.py)
-        ret.use_ext(ext.only)
+        ret.use_ext(ext.only, belief=ext.belief)
     host.mode = ret  # pyright: ignore[reportAttributeAccessIssue] — Host.mode is typed as its first mode (Hold)
     return p, Runner(host, sim, sensor, link=link()), ret
 

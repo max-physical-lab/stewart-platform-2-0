@@ -51,7 +51,7 @@ def montecarlo(d: Path, parts: list[dict]) -> None:
     n = parts[0]["n"]
     if [t["i"] for t in trials] != list(range(n)):
         raise SystemExit(f"{d}/montecarlo: {len(trials)} trials for n = {n}: not the whole run")
-    res = result(n, parts[0]["seed"], parts[0]["ctl"], parts[0]["kf"], trials)
+    res = result(n, parts[0]["seed"], parts[0]["ctl"], parts[0]["kf"], trials, parts[0].get("belief", "command"))
     (d / "montecarlo.json").write_text(json.dumps(res))
     montecarlo_figure(res, d)
 

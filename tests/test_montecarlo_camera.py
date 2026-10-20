@@ -29,3 +29,10 @@ def test_span_parses_lo_colon_hi_and_refuses_the_rest():
     for bad in ("40:10", "-1:5", "7"):
         with pytest.raises((ValueError, argparse.ArgumentTypeError)):
             span(bad)
+
+
+def test_belief_is_a_host_belief_and_the_report_carries_it():
+    from balance.montecarlo import result
+    from host.host import BELIEFS
+    assert "lagged" in BELIEFS
+    assert result(0, 0, "", "", [], "lagged")["belief"] == "lagged" and result(0, 0, "", "", [])["belief"] == "command"

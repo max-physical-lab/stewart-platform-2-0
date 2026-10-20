@@ -61,10 +61,10 @@ def job(args) -> dict:
 
     from .trial import run  # noqa: PLC0415
     from balance.exttrack import ExtOpt  # noqa: PLC0415
-    name, inc, (d, az), seed, throws, learn, mismatch, launch, told, gates, sensor, lscale = args
+    name, inc, (d, az), seed, throws, learn, mismatch, launch, told, gates, sensor, lscale, belief = args
     gates = dict(gates)
     lvl = gates.pop("_level", False)
-    ext = None if sensor in ("today", "oracle") else ExtOpt(rig=sensor)
+    ext = None if sensor in ("today", "oracle") else ExtOpt(rig=sensor, belief=belief)
     label, D, H, T = INCOMING[inc]
     rng = np.random.default_rng([seed, inc, int(d * 10), int(az)])
     nom = BALLS[name]
@@ -129,6 +129,7 @@ def main() -> None:
     ap.add_argument("--sensor", default="today", help="today | oracle | a balance/extcam.py preset (ext3, ext3_best, ext3_listed)")
     ap.add_argument("--level", action="store_true", help="the host learns the plate's level error from contacts (host/level.py)")
     ap.add_argument("--level-scale", type=float, default=1.0, help="× the hidden level error (0: a level plate; a diagnostic arm)")
+    ap.add_argument("--ext-belief", default=None, choices=["command", "lagged", "encoders"], help="the plate pose the external views are read against (default: the host's own, command)")
     ap.add_argument("--no-learn", action="store_true", help="the host keeps the law's κ (the pair's control)")
     ap.add_argument("--tag", default="", help="suffix of the output's name (a run split over several lanes)")
     ap.add_argument("--summary", action="store_true", help="re-summarize bench.json (no runs)")
@@ -145,7 +146,7 @@ def main() -> None:
                  + ("" if a.level_scale == 1 else f"_lv{a.level_scale:g}") + ("_lvl" if a.level else "") + a.tag + shard.suffix(a.shard) + ".json")
     jobs = shard.take([(b, i, tg, s, a.throws, not a.no_learn, a.mismatch, a.launch, a.told,
                         {**({} if a.sigma_vz is None else {"sigma_vz": a.sigma_vz}), **({"_level": True} if a.level else {})}, a.sensor,
-                        a.level_scale)
+                        a.level_scale, a.ext_belief)
                        for b in a.balls for i in a.incoming for tg in TARGETS for s in range(a.n)], a.shard)
     t0 = time.time()
     with ProcessPoolExecutor(a.workers or workers(), mp.get_context("spawn")) as ex:
