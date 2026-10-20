@@ -1,21 +1,15 @@
 // The control page's desk: every card and panel is a window over the view
-// (look/desk.css). A window is dragged by its grip (top right) or the blank
-// room of its title, freely, over the others; Shift held while dragging snaps
-// it to the view's edges and the other windows (dashed guides); − / + (top
-// left) step its size through its
-// sizes, collapsed (c: the title and its summary) first. The math is
-// win/geometry.js's.
-//
-// Layout: until the user moves or resizes a window, the desk lays the shown
-// windows out by the plan (two columns and a bottom row: geometry defaults)
-// and again whenever one is shown, hidden or changes height, or the view
-// changes. Once moved, the layout is the user's: each shown window kept by
-// its nearest corner (its anchor), remembered in this browser with its size
-// (a convenience: without storage it is this page's), and a window that grows
-// keeps that corner. Reset layout forgets it. A phone (win/phone.js PHONE)
-// puts them in a bottom sheet instead (win/phone.js): nothing is dragged.
+// (look/desk.css). Dragged by its grip or title (Shift snaps); − / + step its
+// size, collapsed (c) first. Math: win/geometry.js; overlap rules: win/layout.js.
+// Until the user moves a window, the plan lays the shown ones out (columns and a
+// bottom row) whenever one is shown, hidden or changes height, or the view
+// changes; fit steps the unsaved ones down to fit, resolve moves the unsaved one
+// of any two that overlap. Once moved, the layout is the user's: each window kept
+// by its nearest corner (its anchor), remembered in this browser (a convenience).
+// Reset layout forgets it. A phone (win/phone.js) uses a bottom sheet instead.
 import { el } from '../ui.js';
 import { G, M, TOP, anchorOf, defaults, fromAnchor, keep, snap, stepped } from './geometry.js';
+import { clashes, clear } from './layout.js';
 import { PHONE } from './phone.js';
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const store = (k, v) => {
@@ -35,8 +29,9 @@ function valid(s) {
 
 // plan: {left, right, bottom: [ids] (the default columns and row, in order),
 // fill: the bottom row's id that takes the room left, sizes: {id: size} the
-// default sizes}; obstacles(): elements to snap to besides the windows (the
-// top bar, the view cube); key: where the layout is remembered.
+// default sizes, min, shrink, safety (win/plan.js); obstacles(): elements to
+// snap to besides the windows (the top bar, the view cube); key: where the
+// layout is remembered.
 export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] }) {
   const root = el('main', { class: 'desk' });
   const gv = el('div', { class: 'guide v' }), gh = el('div', { class: 'guide h' }), toast = el('div', { class: 'toast' });
@@ -47,6 +42,11 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
   let z = 1, drag = null, queued = 0, missed = false; // missed: a layout skipped while dragging
   const phone = window.matchMedia(PHONE);
   const shown = () => [...wins.values()].filter((w) => !w.root.hidden);
+  const say = (text) => {
+    toast.textContent = text;
+    toast.classList.add('on');
+    setTimeout(() => toast.classList.remove('on'), 2600);
+  };
 
   function setSize(w, s) {
     w.size = s;
@@ -66,6 +66,51 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
   }
   const reanchor = (w) => { const b = box(w.root); place(w, ...fromAnchor(w.anchor, b.w, b.h, view())); };
 
+  // the plan's default layout of the shown windows at their current sizes (a fill window's width the layout set)
+  function lay(top) {
+    const m = (ids) => ids.map((id) => wins.get(id)).filter((w) => w && !w.root.hidden)
+      .map((w) => ({ id: w.id, w: w.id === plan.fill && w.size !== 'c' ? w.widths[w.size] : box(w.root).w,
+        h: box(w.root).h }));
+    return defaults(view(), { left: m(plan.left), right: m(plan.right), bottom: m(plan.bottom), fill: plan.fill, top });
+  }
+  // the boxes the shown windows get: a saved one where its anchor puts it, else where the plan has it
+  function boxesOf(at) {
+    return shown().map((w) => {
+      const b = box(w.root), a = saved?.[w.id]?.a, p = at[w.id];
+      const [x, y] = a ? fromAnchor(a, b.w, b.h, view()) : [p?.x ?? 120, p?.y ?? 120];
+      return { id: w.id, x, y, w: a ? b.w : (p?.w ?? b.w), h: b.h, saved: !!a };
+    });
+  }
+
+  // a window's smallest size the desk fits it to: its plan min, else 'c' for the shrink list, else its summary 's'
+  const floor = (w) => (plan.min?.[w.id] ? w.sizes.indexOf(plan.min[w.id]) : plan.shrink.includes(w.id) ? 0 : 1);
+  // the next window to step down: the shrink list first, then the columns from the bottom up; only the unsaved (the user's sizes stand)
+  function shrinkable() {
+    for (const id of [...plan.shrink, ...[...plan.left, ...plan.right].reverse()]) {
+      const w = wins.get(id);
+      if (w && !w.root.hidden && !saved?.[id] && w.sizes.indexOf(w.size) > floor(w)) return w;
+    }
+    return null;
+  }
+  // the plan does not fit the view (a column too tall, two windows over each other): unsaved windows step down, one size at a time,
+  // until it fits or none can
+  function fit(top) {
+    for (let n = 0; n < 40 && clashes(boxesOf(lay(top)), view()); n++) {
+      const w = shrinkable();
+      if (!w) return;
+      setSize(w, w.sizes[w.sizes.indexOf(w.size) - 1]);
+    }
+  }
+  // clears the overlaps (layout.js clear) and saves; pref (a window the user grew) with no clear place: false, nothing moves
+  function resolve(pref = null) {
+    const list = shown().map((w) => ({ id: w.id, ...box(w.root), saved: !!saved?.[w.id] }));
+    const { moves, failed } = clear(list, view(), pref);
+    if (failed) return false;
+    for (const m of moves) place(wins.get(m.id), m.x, m.y);
+    if (moves.length) save();
+    return true;
+  }
+
   // The plan's layout of what is shown; a user's layout keeps its windows and
   // puts the ones it never had where the plan would.
   // resize: sizes chosen again too (the plan's, stepped down to fit); otherwise only places
@@ -82,17 +127,13 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
       }
     }
     const top = Math.max(TOP, ...obstacles().map((o) => box(o)).filter((b) => b.y < 40).map((b) => b.y + b.h + G));
-    if (resize) { fit(plan.left, top); fit(plan.right, top); }
-    const m = (ids) => ids.map((id) => wins.get(id)).filter((w) => w && !w.root.hidden)
-      .map((w) => ({ id: w.id, w: w.id === plan.fill && w.size !== 'c' ? w.widths[w.size] : box(w.root).w,
-        h: box(w.root).h }));
-    const lay = () => defaults(view(), { left: m(plan.left), right: m(plan.right), bottom: m(plan.bottom), fill: plan.fill, top });
-    let at = lay();
+    if (resize) fit(top);
+    let at = lay(top);
     const f = wins.get(plan.fill);
     if (resize && f && !f.root.hidden && !saved?.[f.id] && at[f.id]?.w < f.widths[f.size]) {
       // the bottom row's last, squeezed: the largest of its sizes that fits instead
       const s = [...f.sizes].reverse().find((k) => k !== 'c' && f.widths[k] <= at[f.id].w);
-      if (s) { setSize(f, s); at = lay(); }
+      if (s) { setSize(f, s); at = lay(top); }
     }
     for (const w of list) {
       const a = saved?.[w.id]?.a;
@@ -101,6 +142,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
       if (p.w && !saved) w.root.style.width = `${p.w}px`; // the plan fits the bottom row's last to its room
       place(w, p.x, p.y);
     }
+    resolve();
   }
   let resizing = false; // the queued arrange chooses sizes too
   const later = (resize = false) => {
@@ -108,18 +150,6 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
     // a task, not an animation frame: a background tab draws no frames, and its layout must still follow
     queued ||= setTimeout(() => { const r = resizing; resizing = false; arrange(r); });
   };
-  // a column of the plan taller than the view: its windows the user never sized step down
-  // (the lowest first) until it fits or none is above its small size
-  function fit(ids, top) {
-    const col = ids.map((id) => wins.get(id)).filter((w) => w && !w.root.hidden);
-    const room = view().h - top - M;
-    for (let n = 0; n < 12; n++) {
-      if (col.reduce((a, w) => a + box(w.root).h + G, -G) <= room) return;
-      const w = [...col].reverse().find((o) => !saved?.[o.id] && o.sizes.indexOf(o.size) > 1);
-      if (!w) return;
-      setSize(w, w.sizes[w.sizes.indexOf(w.size) - 1]);
-    }
-  }
 
   function save() {
     saved = Object.fromEntries(Object.entries(saved ?? {}).filter(([id]) => wins.has(id))); // windows that are gone: forgotten
@@ -127,14 +157,22 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
     store(key, saved);
   }
 
+  // a size step; a grow the desk cannot clear is reverted, and says so
   function step(w, d) {
     const i = w.sizes.indexOf(w.size), j = Math.max(0, Math.min(w.sizes.length - 1, i + d));
     if (i === j) return;
-    const before = box(w.root);
+    const before = box(w.root), anchor = w.anchor, was = w.size;
     setSize(w, w.sizes[j]);
     if (phone.matches) return;
     const after = box(w.root);
     place(w, ...stepped(before, after.w, after.h, view()));
+    if (d > 0 && !resolve(w.id)) {
+      setSize(w, was);
+      place(w, before.x, before.y);
+      w.anchor = anchor;
+      say(`no room: ${w.title}`);
+      return;
+    }
     save();
   }
 
@@ -182,10 +220,11 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
   function hint() {
     if (load(`${key}.hinted`)) return;
     store(`${key}.hinted`, true);
-    toast.textContent = 'hold Shift while dragging to snap to edges and panels';
-    toast.classList.add('on');
-    setTimeout(() => toast.classList.remove('on'), 2600);
+    say('hold Shift while dragging to snap to edges and panels');
   }
+
+  // a window raised over the others; the plan's safety windows over every other one (nothing covers their controls)
+  const lift = (w) => { z = z >= 900 ? 1 : z + 1; w.root.style.zIndex = (plan.safety.includes(w.id) ? 1000 : 0) + z; };
 
   // A window: id, kind ('card' control | 'panel' observe), title (text; null:
   // none), sizes (after c) and widths {size: px}; head: nodes after the name,
@@ -200,7 +239,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
     const hd = el('div', { class: 'head' }, el('span', { class: 'lights' }, min, max), name, ...head,
       el('span', { class: 'end', 'data-c': 'also' }, ...end));
     const r = el('section', { class: `win ${kind}`, id: `win-${id}` }, hd, content, grip);
-    const w = { id, root: r, body: content, sizes: ['c', ...sizes], widths, sized, min, max, size: null, anchor: null };
+    const w = { id, title: title ?? id, root: r, body: content, sizes: ['c', ...sizes], widths, sized, min, max, size: null, anchor: null };
     wins.set(id, w);
     min.addEventListener('click', () => step(w, -1));
     max.addEventListener('click', () => step(w, 1));
@@ -210,7 +249,8 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
     r.addEventListener('pointermove', track);
     r.addEventListener('pointerup', drop);
     r.addEventListener('pointercancel', drop);
-    r.addEventListener('pointerdown', () => { r.style.zIndex = ++z; }, true);
+    r.addEventListener('pointerdown', () => lift(w), true);
+    if (plan.safety.includes(id)) r.style.zIndex = 1000;
     setSize(w, plan.sizes[id] ?? w.sizes[w.sizes.length - 1]);
     root.append(r);
     // a window that changes height: the plan lays out again, a user's window keeps its corner
@@ -226,7 +266,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [] })
       show(on) {
         if (r.hidden === !on) return;
         r.hidden = !on;
-        if (on) r.style.zIndex = ++z;
+        if (on) lift(w);
         later(true);
       },
     };

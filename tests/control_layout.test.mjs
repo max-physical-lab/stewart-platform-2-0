@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { G, KEEP, M, SNAP, TOP, anchorOf, defaults, fromAnchor, keep, snap, stepped } from '../web/control/win/geometry.js';
+import { clashes, clear, hit, nearestFree } from '../web/control/win/layout.js';
 import { HOLD, SPAN_MAX, SPAN_MIN, crankSense, first, history, nice, scaler, sliderOf, spanOf, spread, stride }
   from '../web/control/chart/timeaxis.js';
 import { LO, ceiling, rateText, settle } from '../web/control/timescale.js';
@@ -35,8 +36,8 @@ test('anchor: kept by the nearest corner, so a resized view keeps a window by it
 test('a size step grows away from the nearest edges; KEEP px always stay in view', () => {
   assert.deepEqual(stepped({ x: 1100, y: 700, w: 250, h: 150 }, 400, 300, view), [950, 550]);
   assert.deepEqual(stepped({ x: 12, y: 56, w: 250, h: 150 }, 400, 300, view), [12, 56]);
-  assert.deepEqual(keep(5000, -40, 300, 100, view), [view.w - KEEP, 0]);
-  assert.deepEqual(keep(-1000, 0, 300, 100, view), [M - 300 + KEEP, 0]);
+  assert.deepEqual(keep(5000, -40, 300, 100, view), [view.w - KEEP, TOP]); // never under the top bar
+  assert.deepEqual(keep(-1000, 0, 300, 100, view), [M - 300 + KEEP, TOP]);
 });
 
 test('the default layout: two columns under the bar, the bottom row filling the room between', () => {
@@ -118,4 +119,48 @@ test('state colors: moving, holding, stopped, off, fault', () => {
     [{ text: 'tracking', tone: 'cool' }, 'moving'], [{ text: 'booting', tone: 'cool' }, 'off'],
     [{ text: '–', tone: '' }, 'off'], [{ text: 'at the limit', tone: 'hot' }, 'stopped']];
   for (const [s, want] of cases) assert.equal(stateOf(s), want, s.text);
+});
+
+test('keep: a window that fits keeps its bottom M px above the view; one taller keeps its title in view', () => {
+  assert.deepEqual(keep(100, 900, 200, 300, view), [100, view.h - 300 - M]);
+  assert.deepEqual(keep(100, 900, 200, 1000, view), [100, view.h - 30]);
+});
+
+test('defaults: a left window that does not fit under the last goes into a second column beside it', () => {
+  const L = defaults(view, { left: [{ id: 'a', w: 270, h: 600 }, { id: 'b', w: 240, h: 400 }],
+    bottom: [{ id: 'n', w: 180, h: 160 }] });
+  assert.deepEqual(L.a, { x: M, y: TOP });
+  assert.deepEqual(L.b, { x: M + 270 + G, y: TOP });
+  assert.deepEqual(L.n, { x: M + 270 + G + 240 + G, y: view.h - M - 160 }); // the bottom row starts past every column
+});
+
+test('clashes: an overlap, or a box below the bottom margin of a view it fits in', () => {
+  assert.equal(clashes([{ x: 0, y: 0, w: 100, h: 100 }, { x: 50, y: 50, w: 100, h: 100 }], view), true);
+  assert.equal(clashes([{ x: 0, y: 0, w: 100, h: 100 }, { x: 100, y: 0, w: 100, h: 100 }], view), false); // edge on edge is clear
+  assert.equal(clashes([{ x: 0, y: 600, w: 100, h: 100 }], { w: 400, h: 690 }), true);
+});
+
+test('nearestFree: the nearest clear place inside the view, beside a window or on the grid', () => {
+  const o = { x: 12, y: 56, w: 200, h: 200 };
+  const p = nearestFree({ w: 100, h: 100 }, [o], { w: 600, h: 600 }, { x: 230, y: 60 });
+  assert.ok(p.x >= o.x + o.w + G && p.y === TOP); // beside it, not over it (the grid may land a few px off the gap)
+  assert.equal(nearestFree({ w: 100, h: 100 }, [{ x: 0, y: 0, w: 600, h: 600 }], { w: 600, h: 600 }, { x: 0, y: 0 }), null);
+});
+
+test('clear: an unsaved window moves off a saved one; saved windows stand; a grown window with no room fails', () => {
+  const v = { w: 1000, h: 700 };
+  const s = { id: 's', x: 100, y: 100, w: 200, h: 200, saved: true };
+  const u = { id: 'u', x: 150, y: 150, w: 200, h: 100, saved: false };
+  const r = clear([s, u], v);
+  assert.equal(r.failed, false);
+  assert.deepEqual(r.moves.map((m) => m.id), ['u']);
+  assert.equal(hit({ ...r.moves[0], w: 200, h: 100 }, s), false); // a clear place, nearest to where it was
+  assert.deepEqual(clear([s, { ...s, id: 't' }], v), { moves: [], failed: false }); // two saved: the user's, as they are
+  const big = { id: 'big', x: 12, y: 56, w: 376, h: 232, saved: true };
+  const g = { id: 'g', x: 12, y: 56, w: 100, h: 50, saved: true };
+  assert.deepEqual(clear([big, g], { w: 400, h: 300 }, 'g'), { moves: [], failed: true });
+  // grown, and overlapping an unsaved window: that one moves, the grown stays
+  const q = clear([{ id: 'u', x: 12, y: 56, w: 100, h: 50, saved: false }, { id: 'g', x: 50, y: 60, w: 100, h: 50, saved: false }], v, 'g');
+  assert.equal(q.failed, false);
+  assert.deepEqual(q.moves.map((m) => m.id), ['u']);
 });
