@@ -101,10 +101,14 @@ class SimMachine:
     def level(self, roll: float, pitch: float, extra=None, z: float = 0.0) -> None:
         """Mis-level pose 0 by (roll, pitch) deg (and `z` mm off in height): the encoders' zeros at that pose (a booted
         machine); `extra` (crank rad) each drive's own zero error on top (a homing residual: not a tilt)."""
-        p, fw = self.plant, self.fw
+        p = self.plant
         zero = CrankIK(p.rig).solve([0, 0, z, roll, pitch, 0], p.q0) - p.q0
-        if extra is not None:
-            zero = zero + np.asarray(extra, float)
+        self.set_zero(zero if extra is None else zero + np.asarray(extra, float))
+
+    def set_zero(self, zero) -> None:
+        """The encoders' zero error (crank rad, one a leg) as `zero` (a booted machine): any 6-vector, not just a tilt's."""
+        p, fw = self.plant, self.fw
+        zero = np.asarray(zero, float)
         fw.c += self.zero - zero
         self.zero = zero
         fw.t_read[:] = p.t - 1.0  # read again now, as if long ago (no rate from the jump)
