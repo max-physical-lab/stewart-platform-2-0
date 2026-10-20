@@ -29,8 +29,11 @@ MEDIAN_S, P90_S = 0.05, 0.10  # s: the paired median and the p90 of the settling
 GRID: dict[str, dict[str, list]] = {
     "servo": {"kp": [0.7, 1.3], "kv": [0.7, 1.3], "td": [2.0, 4.0], "j0": [0.5, 2.0]},
     "ball": {"ball_k": [0.85, 1.15], "ball_mass": [0.8, 1.2], "roll": [3.0, 10.0]},
-    "camera": {"cam_mm": [2.0, 5.0, 10.0], "cam_deg": [0.5, 1.5, 3.0], "stamp_ms": [-10.0, 10.0, 25.0]},
-    "level": {"level": [0.5, 3.0, 5.0]},
+    # (first pass, 400 trials each: cam_mm 2 → 2 unsettled, 5 → 241, 10 → 400; cam_deg 0.5 → 2, 1.5 → 253, 3 → 400; level .5 ok, 3 → 33, 5 → 243;
+    # a row where most trials are lost runs to the time limit, so the rungs above the edge are not run again)
+    "camera": {"cam_mm": [0.5, 1.0, 2.0], "cam_deg": [0.1, 0.25, 0.5]},
+    "stamp": {"stamp_ms": [-10.0, 10.0, 25.0]},
+    "level": {"level": [1.0, 2.0]},
 }
 
 

@@ -9,7 +9,7 @@ def _t(i, settle, lost=False):
 
 def test_rows_start_with_the_unperturbed_run_and_a_level_row_moves_the_hidden_range_only():
     rs = S.rows("level")
-    assert rs[0][0] == "base" and rs[0][2] == "" and [r[3] for r in rs[1:]] == [0.5, 3.0, 5.0] and all(r[2] == "" for r in rs)
+    assert rs[0][0] == "base" and rs[0][2] == "" and [r[3] for r in rs[1:]] == [1.0, 2.0] and all(r[2] == "" for r in rs)
     kp = S.rows("servo")
     assert ("kp", 0.7, "kp=0.7", S.MC.LEVEL) in kp
 
