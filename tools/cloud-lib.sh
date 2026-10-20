@@ -10,9 +10,27 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 export AWS_PAGER="" AWS_DEFAULT_REGION=$CLOUD_REGION
 q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }  # one shell word, quotes and all
-ssh_() {  # a throwaway host: its key changes every run, so it is not remembered
+_ssh_raw() {  # a throwaway host: its key changes every run, so it is not remembered
   ssh -i "$CLOUD_KEY_FILE" -o BatchMode=yes -o ConnectTimeout=${CLOUD_CT:-10} -o ServerAliveInterval=30 -o ServerAliveCountMax=6 \
     -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR $(mux_opts) "$@"
+}
+# ssh_: every caller's ssh. The SSH rule in the security group holds this caller's /32 (cloud_open_door), and the box may outlive
+# it: when oscar's IP changes, the warm box drops the new address (a connect timeout, exit 255) while the rule still names the old
+# one. So a connect failure (255 within the connect timeout, i.e. before any of the caller's stdin was read) checks whether
+# the current /32 is in the rule, and if it is not, reopens it and retries once. A 255 with the rule in place (a refusal, a
+# remote exit) is returned as it is; the check is cached for SP2_DOOR_CACHE_S (15) seconds so a box that is gone costs no more.
+ssh_() {
+  local rc=0 t0=$SECONDS d=0
+  _ssh_raw "$@" || rc=$?
+  [ $rc -eq 255 ] && [ $((SECONDS - t0)) -le $((${CLOUD_CT:-10} + 3)) ] && [ -z "${SP2_NO_DOOR_RETRY:-}" ] || return $rc
+  [ "$(mtime_age "$CLOUD_STATE/door-ok")" -ge "${SP2_DOOR_CACHE_S:-15}" ] || return $rc
+  cloud_door_open || d=$?
+  if [ $d -eq 0 ]; then : > "$CLOUD_STATE/door-ok"; return $rc; fi
+  [ $d -eq 1 ] || return $rc
+  echo "${tool:-cloud}: ssh failed and this machine's IP is not in the SSH rule; reopening it and trying once more" >&2
+  cloud_open_door 2>/dev/null || return $rc
+  : > "$CLOUD_STATE/door-ok"
+  _ssh_raw "$@"
 }
 mux_opts() {  # CLOUD_MUX=1 (tools/lane-remote.sh): one ssh connection shared by a forwarded job's calls
   [ -z "${CLOUD_MUX:-}" ] || echo "-o ControlMaster=auto -o ControlPath=$CLOUD_STATE/cm-%C -o ControlPersist=45"
@@ -134,6 +152,15 @@ cloud_attach_profile() {
   sleep "${SP2_CLOUD_PROFILE_WAIT:-20}"
 }
 
+# cloud_door_open: 0 when this caller's /32 is in the security group's port-22 rules, 1 when it is not, 2 when that could not be told.
+cloud_door_open() {
+  local ip rules
+  ip=$(curl -fsS --max-time 5 https://checkip.amazonaws.com | tr -d '[:space:]') || return 2
+  rules=$(aws ec2 describe-security-groups --group-ids "$CLOUD_SG" \
+    --query 'SecurityGroups[0].IpPermissions[?FromPort==`22`].IpRanges[].CidrIp' --output text) || return 2
+  case " $(printf '%s' "$rules" | tr '\t\n' '  ') " in *" $ip/32 "*) return 0 ;; esac
+  return 1
+}
 # cloud_open_door: SSH from this caller's /32 only. Sets $cidr. With no box up, the rules of
 # earlier callers (a home IP that moved, a lane that idled out) go first.
 cloud_open_door() {
@@ -146,7 +173,7 @@ cloud_open_door() {
     done
   fi
   aws ec2 authorize-security-group-ingress --group-id "$CLOUD_SG" --protocol tcp --port 22 --cidr "$cidr" \
-    >/dev/null 2>"$tmp/door.err" || grep -q Duplicate "$tmp/door.err" || { cat "$tmp/door.err" >&2; return 1; }
+    >/dev/null 2>"${tmp:-${TMPDIR:-/tmp}}/door.err" || grep -q Duplicate "${tmp:-${TMPDIR:-/tmp}}/door.err" || { cat "${tmp:-${TMPDIR:-/tmp}}/door.err" >&2; return 1; }
 }
 # cloud_close_door: take the /32 away unless a box is still up (the lane shares the rule).
 cloud_close_door() {

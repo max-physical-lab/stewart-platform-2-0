@@ -50,6 +50,8 @@ sh tools/lane.sh [-m GB] <n> <指令…>
 - **停箱前守衛**：`cloud-up.sh --down|--terminate` 在有 cloud-batch 在跑（本機 `design/out/cloud/batch-*/status` 120 s 內寫過且 running/queued 非零、或 `cloud-queue.tsv.run` 的 pid 活著，本 checkout 與 main 都看）、或箱上有東西在忙（`cloud-job.sh busy`：active 的 `sp2-job-*` unit、`~/jobs` 下的行程、新鮮的 lease）時**拒絕（exit 3）**；`--force` 才蓋過。只有 batch 收尾可免（`--batch-finish <lease 名>`：放掉自己的 lease、不被自己的 status 擋，箱上別的工作／batch／lease 仍擋；擋下時箱子留給看門狗）。箱子問不到（ssh 失敗）時只看本機檢查，壞掉的箱子仍可停。
 - **lease**：batch 每分鐘（`SP2_BATCH_LEASE_S`）背景呼叫 `cloud-up.sh --lease batch-<stamp>` 在箱上 `~/lease/<名>` 更新一個檔；閒置看門狗（`cloud-idle.sh`）與 `busy` 把 10 分鐘（`SP2_LEASE_MIN`／`SP2_IDLE_LEASE_MIN`）內的 lease 當工作，所以 batch 工作之間的空檔不會被當閒置而停機；batch 死了 lease 自己過期，看門狗照常接手。`--keep` 結束時 `--release`。
 - **`cloud-gc.sh` 不終止跑著的 lane 箱**（只清孤兒的 one-shot 箱、超過 24 h 的停著的 lane 箱、spot 請求、磁碟）；要硬終止用 `cloud-up.sh --terminate --force`，且只在確認沒有工作時。
+- **oscar 的 IP 變了**：`ssh_`（`cloud-lib.sh`，所有 cloud-* 與 lane-remote 共用）遇到連線失敗（255 且在 connect timeout 內，此時呼叫者的 stdin 還沒被讀）就查安全群組有沒有現在的 /32（`cloud_door_open`），沒有就 `cloud_open_door` 重開並重試一次；規則在卻失敗（拒絕、遠端自己 exit 255）原樣回傳；查詢結果快取 15 s（`SP2_DOOR_CACHE_S`），箱子已不在時不會每次多花一輪。
+- **`npm run test:changed` 遠端 pytest 失敗**：整份 log 留在 `design/out/gate/<UTC>-remote.log`（含每條 E 行）並印出路徑；終端機只看得到尾巴。
 - **先開回來再說**：cold 路徑與 `cloud_start` 遇到停著的 lane 箱一律 `cloud_resume`（含 `IncorrectSpotRequestState` 重試），不另開；`cloud_start` 的 launch 撞 `MaxSpotInstanceCountExceeded` 時改開停著的那台（`resumed=1`，呼叫者把它當 lane，不終止）。
 - **batch 對箱子掛掉的處理**：每個工作開跑前（每 `SP2_BATCH_CHECK_S`＝20 s 至多一次）`cloud-up.sh --check`（lane 在跑且 ssh 通），不通就 `cloud-up.sh`（resume）；開不起來就暫停排程、每 `SP2_BATCH_RETRY_S`＝20 s 重試，不把佇列當失敗清空。工作 exit 69／255 且（不到 60 s `SP2_BATCH_INFRA_S`，或此刻箱子不通）視為基礎設施失敗：放回佇列重排（每個工作至多 2 次 `SP2_BATCH_RETRIES`，舊的 log 存成 `<id>.tryN.log`），不寫進 done。
 

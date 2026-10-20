@@ -21,6 +21,8 @@ case "$*" in
   *"Values=pending,running"*) printf '%s\n' "${FAKE_RUNNING:-}" ;;
   *"Values=running"*) printf '%s\n' "${FAKE_LANE_ROW:-}" ;;
   *"Values=stopped,stopping"*) printf '%s\n' "${FAKE_STOPPED:-}" ;;
+  *describe-security-groups*) if [ -n "${FAKE_DOOR_GATE:-}" ]; then [ ! -e "$FAKE_DIR/door-open" ] || echo 198.51.100.7/32; else echo 198.51.100.7/32; fi ;;
+  *authorize-security-group-ingress*) : > "$FAKE_DIR/door-open" ;;
   *start-instances*) [ -z "${FAKE_START_FAIL:-}" ] || { echo "InsufficientInstanceCapacity" >&2; exit 254; } ;;
   *run-instances*) [ -z "${FAKE_RUN_ERR:-}" ] || { echo "$FAKE_RUN_ERR" >&2; exit 254; }; echo i-new ;;
   *describe-spot-instance-requests*) printf '%s\n' "${FAKE_REQS:-}" ;;
@@ -32,6 +34,9 @@ exit 0
 # `sh -s -- busy x` asks the box whether it is busy: FAKE_BUSY (a line) = yes, exit 0; FAKE_BUSY_RC (default 1) = free; 255 = unreachable.
 FAKE_SSH = r'''#!/bin/sh
 echo "$*" >> "$FAKE_DIR/ssh.log"
+# FAKE_DOOR_GATE: the box answers only once the security group names this caller (an `authorize` was seen); FAKE_SSH_FAIL: ssh always fails
+[ -z "${FAKE_DOOR_GATE:-}" ] || [ -e "$FAKE_DIR/door-open" ] || exit 255
+[ -z "${FAKE_SSH_FAIL:-}" ] || exit 255
 cat >/dev/null
 case "$*" in *"-- busy"*) [ -z "${FAKE_BUSY:-}" ] || { echo "$FAKE_BUSY"; exit 0; }; exit "${FAKE_BUSY_RC:-1}" ;; esac
 exit 0

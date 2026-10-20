@@ -16,7 +16,7 @@
 # @work: HEAD + the working tree; the warm lane of tools/cloud-up.sh when it is up,
 # else a box of its own for this call) at the same time as the timing ones and the
 # node tests here. Needs the AWS credentials; nothing is stamped as tested unless
-# both halves pass.
+# both halves pass. A failing remote pytest keeps its whole log in design/out/gate/<UTC stamp>-remote.log (the path is printed).
 #
 #   npm run test:changed                      # this branch against origin/main
 #   npm run test:changed -- --remote          # the non-timing files on the cloud box
@@ -76,7 +76,12 @@ if [ -n "$rpid" ]; then
     if [ "$rn" -gt 3 ]; then $rlane uv run pytest -q -m 'not slow and not timing' -n 2 --dist worksteal $rfiles >"$rlog" 2>&1 || rpy=$?
     else $rlane uv run pytest -q -m 'not slow and not timing' $rfiles >"$rlog" 2>&1 || rpy=$?; fi
   fi
-  [ $rpy -eq 0 ] && tail -n 3 "$rlog" || cat "$rlog"
+  if [ $rpy -eq 0 ] || [ $rpy -eq 5 ]; then tail -n 3 "$rlog"
+  else  # a failure: the whole pytest log (every E line) is kept; a terminal shows only its tail
+    mkdir -p design/out/gate; keep=design/out/gate/$(date -u +%Y%m%dT%H%M%SZ)-remote.log
+    cp "$rlog" "$keep"; cat "$rlog"
+    echo "test:changed: the remote pytest log is kept in $keep" >&2
+  fi
   rm -f "$rlog"
   [ $rpy -ne 5 ] || rpy=0
 fi

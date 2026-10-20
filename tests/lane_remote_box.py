@@ -59,6 +59,7 @@ s3=$FAKE_DIR/s3; mkdir -p "$s3"
 echo "$*" >> "$FAKE_DIR/awslog"
 case "$*" in
   *describe-instances*) printf 'i-test\t192.0.2.1\t%s\n' "$FAKE_LAUNCH" ;;
+  *describe-security-groups*) echo "198.51.100.7/32" ;;  # the SSH rule names this caller (the fake curl's IP): a failed ssh is not the door
   *describe-iam-instance-profile-associations*) echo "arn:aws:iam::1:instance-profile/sp2-box" ;;
   *"s3api head-object"*) a=("$@"); for i in "${!a[@]}"; do [ "${a[$i]}" != --key ] || key=${a[$((i + 1))]}; done; [ -e "$s3/$key" ] ;;
   *"s3api list-objects-v2"*) ls "$s3/objects" 2>/dev/null | sed 's|^|objects/|' | tr '\n' '\t'; echo ;;
