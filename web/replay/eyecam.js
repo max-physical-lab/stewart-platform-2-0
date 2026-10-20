@@ -24,10 +24,12 @@ export function eyeCam(app) {
   const [rw, rh] = cam.resolution;
   // a phone: collapsed, at the bottom left (the docks fill the top; place() keeps it inside)
   const phone = window.innerWidth <= 640; // look/components.css
-  const state = { x: phone ? 12 : 288, y: phone ? window.innerHeight : 56, w: 320, open: !phone, fov: cam.fov_deg,
-    ...recall() };
+  // its width: the dock's (--dock-w, look/tokens.css); none defined: the CSS's own (.eyecam-view)
+  const dock = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock-w'));
+  const state = { x: phone ? 12 : 288, y: phone ? window.innerHeight : 56, w: Number.isFinite(dock) ? dock : null,
+    open: !phone, fov: cam.fov_deg, ...recall() };
   const eye = eyeView(app, { onFov: (d) => { state.fov = d; remember(state); } });
-  const toggle = el('button', { class: 'btn', title: 'collapse / expand' }, '–');
+  const toggle = el('button', { class: 'btn', title: 'collapse / expand' }, '−');
   const title = el('h2', { title: 'drag to move' }, el('span', {}, 'Camera ', el('small', {}, cam.model)),
     el('span', { class: 'grip', 'aria-hidden': 'true' }), toggle);
   const view = el('div', { class: 'eyecam-view', title: 'drag the corner to resize' }, eye.canvas, eye.fov,
@@ -36,7 +38,7 @@ export function eyeCam(app) {
   const body = el('div', { class: 'fold x' }, el('div', {}, view));
   const root = el('section', { class: 'panel eyecam floating' }, title, body);
   document.body.append(root);
-  view.style.width = `${state.w}px`;
+  if (state.w) view.style.width = `${state.w}px`;
   const place = () => { // inside the window, also after it shrank
     state.x = Math.max(MARGIN, Math.min(state.x, window.innerWidth - root.offsetWidth - MARGIN));
     state.y = Math.max(MARGIN, Math.min(state.y, window.innerHeight - root.offsetHeight - MARGIN));
@@ -47,12 +49,13 @@ export function eyeCam(app) {
   function open(on) {
     state.open = on;
     shut(body, !on);
-    toggle.textContent = on ? '–' : '+';
+    toggle.textContent = on ? '−' : '+';
     remember(state);
     eye.show(on); // drawn before it unfolds
   }
   toggle.addEventListener('click', () => open(!state.open));
-  new ResizeObserver(place).observe(root); // kept inside the window as it unfolds
+  const sizing = new ResizeObserver(place);
+  sizing.observe(root); // kept inside the window as it unfolds
   window.addEventListener('resize', place);
 
   // drag by the title (not its button); pointer capture keeps the drag when the pointer outruns the panel
@@ -77,14 +80,21 @@ export function eyeCam(app) {
   };
   title.addEventListener('pointerup', drop);
   title.addEventListener('pointercancel', drop);
-  new ResizeObserver(() => {
+  const corner = new ResizeObserver(() => {
     // the user's width (the corner handle writes it); a narrow window only clamps it (CSS max-width)
     const w = parseFloat(view.style.width);
     if (w && w !== state.w) { state.w = w; remember(state); }
     place();
-  }).observe(view);
+  });
+  corner.observe(view);
 
   eye.setFov(+state.fov);
   settled(() => open(state.open)); // the remembered state, without its animation
-  return { root, open, setFov: eye.setFov, mark: eye.mark };
+  return { root, open, setFov: eye.setFov, mark: eye.mark,
+    dispose() { // its observers and the window's listener go, and the window with them
+      sizing.disconnect();
+      corner.disconnect();
+      window.removeEventListener('resize', place);
+      root.remove();
+    } };
 }
