@@ -25,7 +25,7 @@ box_gate() {  # 0: the box answers (asked at most every SP2_BATCH_CHECK_S s); 1:
 gate_blocked() {  # prints why cloud-up cannot give this batch a box when it is the budget or the quota (waiting does not fix those), else returns 1
   local t; t=$(tail -n 20 "$bdir/up.log" 2>/dev/null) || return 1
   case $t in
-    *"has reached the"*"budget"*) echo "today's budget is spent (cloud-up: $(printf '%s\n' "$t" | grep 'has reached the' | tail -1))" ;;
+    *"has reached the"*"budget"*) echo "the budget is spent (cloud-up: $(printf '%s\n' "$t" | grep 'has reached the' | tail -1))" ;;
     *MaxSpotInstanceCountExceeded*|*VcpuLimitExceeded*|*InstanceLimitExceeded*) echo "the spot vCPU quota is full ($(printf '%s\n' "$t" | grep -E 'Exceeded' | tail -1))" ;;
     *) return 1 ;;
   esac
