@@ -81,7 +81,7 @@ def test_the_learner_feeds_the_first_contact_with_its_own_plan_and_trim(rig_json
     seen = []
     lv = SimpleNamespace(observe=lambda m, pose, u, law, ball, trim: seen.append((pose, law, trim)), new_throw=lambda: None)
     s = Stub(lv, (Path(1.0), Path(2.0), Path(5.0)))
-    host = SimpleNamespace(trim=np.full(6, 0.01), level=lv)
+    host = SimpleNamespace(trim=np.full(6, 0.01), cal=None, level=lv)
     f = SimpleNamespace(t=0.5, px=np.zeros(2), d_px=10.0)
     s.flight.bounces = 1  # contact 1 of the flight
     s._learn(f, np.eye(3), 0, False, host)
