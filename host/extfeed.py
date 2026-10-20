@@ -26,12 +26,15 @@ import numpy as np
 from .flight import Flight
 
 KEEP = 0.12  # s of observations kept to put late ones in order (the under-plate camera is 20 ms late)
+EVERY = 0.004  # s: views come 2.8 ms apart (3 cameras at 120 fps), 1.4 ms (240 fps); a plan costs ~1–10 ms
 TOLD_P, TOLD_V = 0.5, 2.0  # mm, mm/s: the σ of a release the host is told (exact: a floor for the filter's matrices)
 
 
 class ExtFeed:
     flight: Flight
     ext_only = False
+    ext_every = EVERY  # s between plans on views (the filter takes every view)
+    _ext_last = -np.inf
 
     def use_ext(self, only: bool = False, keep: float = KEEP) -> None:
         self.ext_only = only
@@ -41,8 +44,15 @@ class ExtFeed:
         """An external camera's view reached the host (balance/exttrack.py View)."""
         if v.px is None or not self._ext_ready():
             return
-        self.flight.ray(v.t, v.origin, v.direction, v.sigma)
-        self._ext_done(max(v.ready, host.t))
+        o, d = v.origin, v.direction
+        if v.mounted:  # on the plate: where the host believes the plate was when the view was exposed
+            R, x = host.belief(v.pose_t)
+            o, d = x + R @ o, R @ d
+        self.flight.ray(v.t, o, d, v.sigma)
+        now = max(v.ready, host.t)
+        if now - self._ext_last >= self.ext_every - 1e-12:
+            self._ext_last = now
+            self._ext_done(now)
 
     def _ext_ready(self) -> bool:
         raise NotImplementedError
@@ -80,11 +90,13 @@ class CatchTold(ExtFeed):
             self.low = f.x[2] - self.r - zs + (f.x[5] - vs) ** 2 / (2 * 9810.0) < HAND_HOP
         self._plan(now)
 
-    def expect(self, p, v, t: float, sigma_p: float = TOLD_P, sigma_v: float = TOLD_V) -> dict:
+    def expect(self, p, v, t: float, sigma_p: float = TOLD_P, sigma_v: float = TOLD_V, hold: bool = False) -> dict:
         """A release the host is told of (world mm, mm/s, at host time t): the flight filter is the told state
         (σ `sigma_p` mm, `sigma_v` mm/s, `n_min` frames' worth: both gates of `_plan` pass), planned from the nominal
         flight at once, from the plan as it will stand `plan_delay` s on. Later views and frames refine it as
-        any plan (and correct the ball's real drag and bounce). Waiting only (no hand-off, approach or plan
+        any plan (and correct the ball's real drag and bounce); `hold`: they do not (the filter is carried to each
+        one's time on the nominal flight and stays the told one's: the L3 ceiling, exact release state and nominal
+        model, until its first contact). Waiting only (no hand-off, approach or plan
         pending). -> {"t", "planned", "why"}: why a plan was not made (None: it was)."""
         out: dict = {"t": t, "planned": False, "why": None}
         if self.handed is not None or self.approach is not None or self.path is None:
@@ -93,6 +105,7 @@ class CatchTold(ExtFeed):
             out["why"] = "a plan is pending"
         else:
             self.flight.seed(t, np.asarray(p, float), np.asarray(v, float), sigma_p, sigma_v, self.spec.n_min)
+            self.flight.frozen = hold
             self.low = False
             self._plan(t)
             out["planned"] = self.pending is not None

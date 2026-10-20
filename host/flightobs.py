@@ -53,6 +53,7 @@ class Observations:
     _log: deque | None = None  # [(state before, observation)] of the last `_keep` s
     _keep = 0.0
     _rays: list = []  # rays of a ball not yet fixed
+    frozen = False  # told, held: observations carry the filter forward but do not correct it (until its first bounce)
 
     def keep(self, s: float) -> None:
         """Remember `s` s of observations so a late one can be put back in order (0: off)."""
@@ -130,6 +131,8 @@ class Observations:
                 self.x, self.P, self.t, t, self.bounces, self.landed)
             self.t = t
         self.n = 1 if self.bounces != b0 else self.n + 1
+        if self.frozen and not self.bounces:
+            return
         H = np.zeros((2, 6))
         H[:, :3] = _perp(d)
         D = max(float(np.linalg.norm(self.x[:3] - c)), 1.0)

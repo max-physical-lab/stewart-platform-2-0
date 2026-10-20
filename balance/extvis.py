@@ -1,25 +1,37 @@
-"""What stands between an external camera and the ball: the machine's envelope and the other cameras.
+"""What stands between an external camera and the ball: the plate and its mounts, the machine, other cameras.
 
-Segments from the camera to the ball's center (mm, world), vectorised over any leading shape.
+Segments from the camera to the ball's center (mm), vectorised over any leading shape.
 
-The machine (`Machine`): a vertical cylinder of radius `radius` (rig.json frame legs reach 195 mm, the
-mounts 176 mm: 190 here) from the table up to a plane parallel to the moving plate, `top` mm above the plate's
-origin along its normal. The plate's top face is 43 mm above its origin and the mounts at its rim stand 17 mm
-above that (catalog.json): 60 mm. So the plate's real pose (tilt, heave) moves the lid, and a ball resting on
-or hopping over the plate (center ≥ top face + its radius, 20+ mm) is always above the lid: never inside it.
-Conservative where it matters: the region is larger than the legs, motors and mounts it stands for; the plate
-disc (radius 140) is inside it. A camera below the lid sees nothing through the machine.
+Cameras ON THE PLATE (the rim cameras; balance/extcam.py `ExtRig.mounted`) work in the plate frame (origin
+at the platform center, z along its normal; the top face 43 mm up, rig.json camera.acrylic): the occluders
+are the plate disc (radius 140, 6 thick: a camera below the top face sees nothing above it), the six leg
+mounts that clamp the plate's rim (catalog.json legs/leg_i/mount/*: at radius 163 mm, azimuths 75°, 105° and 120° steps on,
+a 33 × 35 mm footprint, from 16 mm below to 17 mm above the top face: `POSTS`, radius 20), and the other
+cameras. The rods and cranks hang below the plate: a camera looking above the plate plane never meets them.
 
-The cameras (`CAM_R`): spheres of 30 mm radius (board, lens barrel, mount) at the others' positions.
+Cameras FIXED in the world: the machine (`Machine`): a vertical cylinder of radius 190 mm (legs reach 195 mm, the
+mounts 176) from the table up to a plane parallel to the moving plate, `top` mm above the plate's origin along its
+normal: the top face is 43 mm up and the mounts at its rim stand 17 mm above that: 60. So the plate's real pose (tilt,
+heave) moves the lid, and a ball resting on or hopping over the plate (center ≥ top face + its radius, 20+ mm) is always
+above it. Conservative: larger than the legs, motors and mounts it stands for. A camera below the lid sees nothing through it.
+
+The cameras: spheres of 30 mm radius (board, lens barrel, mount) at the others' positions.
 """
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
 
 CAM_R = 30.0  # mm: another camera's body as a sphere
+PLATE_TOP = 43.0  # mm: the plate's top face above its origin (rig.json: acrylic slab top − platform center)
+PLATE_R, PLATE_T = 140.0, 6.0  # mm: the disc's radius and thickness (rig.json platform.radius)
+POST_R, POST_RAD = 163.0, 20.0  # mm: leg mounts' distance from the axis and their stand-in radius
+POSTS = tuple((POST_R * math.cos(math.radians(a)), POST_R * math.sin(math.radians(a)))
+              for k in range(3) for a in (75.0 + 120 * k, 105.0 + 120 * k))
+POST_Z = (PLATE_TOP - 16.0, PLATE_TOP + 17.0)
 
 
 @dataclass(frozen=True)
@@ -28,6 +40,9 @@ class Machine:
     top: float = 60.0  # mm above the plate origin, along the plate normal
     table: float = -80.0  # mm world z of the base's underside (catalog.json frame/base_plate)
     center: tuple = (0.0, 0.0)  # mm, world xy of the axis
+
+
+MACHINE = Machine()
 
 
 def _linear(s0, s1):
@@ -41,17 +56,12 @@ def _linear(s0, s1):
     return lo, hi
 
 
-MACHINE = Machine()
-
-
-def blocked_by_machine(c, P, R, x, m: Machine = MACHINE) -> np.ndarray:
-    """Does the segment c -> P (broadcast (..., 3)) cross the machine's region? R, x: the plate's rotation and origin (mm)."""
-    c, P = np.broadcast_arrays(np.asarray(c, float), np.asarray(P, float))
-    d = P - c
-    o = (c - np.array([*m.center, 0.0]))[..., :2]
+def _within_radius(c, d, center, radius):
+    """(lo, hi) of t in [0, 1] where the segment c + t d is within `radius` of the vertical axis through center."""
+    o = (c - np.array([*center, 0.0]))[..., :2]
     a = (d[..., :2] ** 2).sum(-1)
     b = 2 * (o * d[..., :2]).sum(-1)
-    k = (o ** 2).sum(-1) - m.radius ** 2
+    k = (o ** 2).sum(-1) - radius ** 2
     disc = b * b - 4 * a * k
     with np.errstate(divide="ignore", invalid="ignore"):
         sq = np.sqrt(np.maximum(disc, 0.0))
@@ -59,6 +69,32 @@ def blocked_by_machine(c, P, R, x, m: Machine = MACHINE) -> np.ndarray:
     straight = a < 1e-12  # (vertical segment: inside the radius or not for the whole of it)
     lo = np.where(straight, np.where(k <= 0, 0.0, 2.0), np.where(disc > 0, np.maximum(t1, 0.0), 2.0))
     hi = np.where(straight, np.where(k <= 0, 1.0, -1.0), np.where(disc > 0, np.minimum(t2, 1.0), -1.0))
+    return lo, hi
+
+
+def blocked_by_cylinder(c, P, center, radius: float, z0: float, z1: float) -> np.ndarray:
+    """Does the segment c -> P (broadcast (..., 3)) cross the vertical cylinder (axis through center, z in [z0, z1])?"""
+    c, P = np.broadcast_arrays(np.asarray(c, float), np.asarray(P, float))
+    d = P - c
+    lo, hi = _within_radius(c, d, center, radius)
+    for l2, h2 in (_linear(z0 - c[..., 2], z0 - P[..., 2]), _linear(c[..., 2] - z1, P[..., 2] - z1)):
+        lo, hi = np.maximum(lo, l2), np.minimum(hi, h2)
+    return lo < hi - 1e-9
+
+
+def blocked_on_plate(c, P) -> np.ndarray:
+    """Plate frame: does the segment c -> P meet the plate disc or one of the leg mounts?"""
+    out = blocked_by_cylinder(c, P, (0.0, 0.0), PLATE_R, PLATE_TOP - PLATE_T, PLATE_TOP)
+    for x, y in POSTS:
+        out |= blocked_by_cylinder(c, P, (x, y), POST_RAD, *POST_Z)
+    return out
+
+
+def blocked_by_machine(c, P, R, x, m: Machine = MACHINE) -> np.ndarray:
+    """World frame: does the segment c -> P cross the machine's region? R, x: the plate's rotation and origin (mm)."""
+    c, P = np.broadcast_arrays(np.asarray(c, float), np.asarray(P, float))
+    d = P - c
+    lo, hi = _within_radius(c, d, m.center, m.radius)
     n, q = np.asarray(R, float)[:, 2], np.asarray(x, float)
     s0, s1 = (c - q) @ n - m.top, (P - q) @ n - m.top
     for l2, h2 in (_linear(s0, s1), _linear(m.table - c[..., 2], m.table - P[..., 2])):  # under the lid, over the table

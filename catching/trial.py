@@ -56,10 +56,10 @@ DURATION = 2.5  # s after it
 
 def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
         spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
-        level=(0.0, 0.0), duration: float = DURATION, ext=None, told: bool = False) -> tuple[dict, dict]:
+        level=(0.0, 0.0), duration: float = DURATION, ext=None, told: bool | str = False) -> tuple[dict, dict]:
     """`ext` (balance/exttrack.py ExtOpt): external cameras feed the flight filter (None: the camera under the plate
-    alone, as ever). `told`: the host is told the release at once (host/extfeed.py `expect`: the L3 ceiling, the
-    exact release state on the nominal flight); its decision is in the metrics' "told"."""
+    alone, as ever). `told`: the host is told the release at once (host/extfeed.py `expect`: the exact release state on
+    the nominal flight; "hold": and the cameras no longer correct it, the L3 ceiling); its decision is in the metrics' "told"."""
     p, runner, catch, control = setup(ball, truth, camera, spec, flight, seed, level, ext)
     runner.advance(p.t + spec.rise + WARMUP)
     t0 = p.t
@@ -67,7 +67,7 @@ def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: Camer
     told_ = None
     if told:
         s0 = p.ball_state()
-        told_ = catch.expect(s0["world"], s0["world_vel"], runner.host.t)
+        told_ = catch.expect(s0["world"], s0["world_vel"], runner.host.t, hold=told == "hold")
     p.take_load()
     catch.stats["tick_s"].clear()  # from the release on
     log = Log(p)

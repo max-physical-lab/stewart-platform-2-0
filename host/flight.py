@@ -91,6 +91,7 @@ class Flight(Observations):
         self.n = 0  # frames since the last bounce (or the first sighting)
         self.bounces, self.landed, self.seen = 0, False, -np.inf
         self.resets += 1
+        self.frozen = False
         self._forget()
 
     def _acc(self, v):  # (|v| as np.linalg.norm takes it: sqrt(v·v), without its per-call dispatch; v contiguous)
@@ -161,6 +162,8 @@ class Flight(Observations):
                                                                         self.landed)
             self.t = t
         self.n = 1 if self.bounces != b0 else self.n + 1
+        if self.frozen and not self.bounces:  # told (host/extfeed.py expect hold): carried to the frame's time, not
+            return  # corrected by it, until the first contact (the nominal model's bounce is not the ball's)
         S = self.P[:3, :3] + Rm
         K = self.P[:, :3] @ np.linalg.inv(S)
         self.x = self.x + K @ (z - self.x[:3])
