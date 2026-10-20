@@ -52,6 +52,8 @@ def build() -> None:
     held = [tuple(np.exp(rng.uniform(np.log(0.75), np.log(1.35), 3))) for _ in range(6)]
     with ProcessPoolExecutor(int(os.environ.get("SP2_WORKERS", 4)), mp_context=mp.get_context("spawn")) as ex:
         out = list(ex.map(tap_of, pts + held))
+    for p, o in zip(pts + held, out):
+        print("kp %.2f kv %.2f j0 %.2f -> f %.2f Hz sigma %.1f" % (*p, *o))
     y = np.log(np.array(out))
     A = np.array([features(*p) for p in pts])
     coef = [np.linalg.lstsq(A, y[:len(pts), k], rcond=None)[0] for k in range(2)]
