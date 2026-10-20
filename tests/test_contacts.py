@@ -57,9 +57,6 @@ def outside(model, geom, pts) -> np.ndarray:
     rot = np.zeros(9)
     mujoco.mju_quat2Mat(rot, g.quat)
     local = (pts - g.pos) @ rot.reshape(3, 3)
-    if g.type[0] == mujoco.mjtGeom.mjGEOM_CAPSULE:
-        z = np.clip(local[:, 2], -g.size[1], g.size[1])
-        return np.linalg.norm(local - np.c_[0 * z, 0 * z, z], axis=1) - g.size[0]
     if g.type[0] == mujoco.mjtGeom.mjGEOM_CYLINDER:
         return np.maximum(np.linalg.norm(local[:, :2], axis=1) - g.size[0], np.abs(local[:, 2]) - g.size[1])
     assert g.type[0] == mujoco.mjtGeom.mjGEOM_MESH, g.name
