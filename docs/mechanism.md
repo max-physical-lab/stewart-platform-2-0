@@ -117,5 +117,5 @@ CAD 檔裡的頂座只是順著連桿擺著，**沒有組裝到頂板**。真正
 ## 已知的機構特性
 
 - 上萬向節：鎖上頂板後 R3 垂直，零位時連桿與 R3 夾 38.8°（現行頂板，`rig.json` legs[].check.home_Rr_vs_R3_deg），任務空間內沒有 gimbal lock（舊結論「home 處 gimbal lock」來自未組裝的 CAD 擺位，已推翻）。
-- **還沒建模**：減速箱背隙與皮帶彈性、Type-II 奇異面的完整分布（條件數只在取樣點上算）。馬達力矩極限與動力學見 [`mechanics.md`](mechanics.md)。
-- 傾倒（裝配分支翻越）的風險原理見 [`hardware/lessons-from-1.0.md`](hardware/lessons-from-1.0.md#d-機構與安全--原理適用數值要用-20-幾何重算)；2.0 的 Type-II 奇異面還沒計算。
+- **還沒建模**：減速箱背隙與皮帶彈性。Type-2（力傳遞）奇異：連桿線矩陣、曲柄力臂、條件數地圖與 plant 驗證見 [`impulse-singularity.md`](impulse-singularity.md)（認證空間 2.6 % 的姿態 σ_min(Ã) < 0.1，0.68 % 光重力就超過驅動器上限）。馬達力矩極限與動力學見 [`mechanics.md`](mechanics.md)。
+- 傾倒（裝配分支翻越）的風險原理見 [`hardware/lessons-from-1.0.md`](hardware/lessons-from-1.0.md#d-機構與安全--原理適用數值要用-20-幾何重算)；2.0 的 Type-2 奇異分布見 [`impulse-singularity.md`](impulse-singularity.md)。

@@ -124,6 +124,8 @@ def fig_margins(ladders: list, out: Path) -> None:
             if np.isfinite(M[i, j]):
                 ax.text(j, i, f"{M[i, j]:.2g}", ha="center", va="center", fontsize=7,
                         color="white" if np.log10(M[i, j]) > np.nanmean(np.log10(M)) else INK)
+            elif any(L["pose"] == poses[i] and L["dir"] == dirs[j] for L in ladders):
+                ax.text(j, i, "<start", ha="center", va="center", fontsize=6, color=MUTED)
     ax.set_xticks(range(len(dirs)), dirs, fontsize=8, rotation=30)
     ax.set_yticks(range(len(poses)), poses, fontsize=8)
     fig.colorbar(im, ax=ax, label="log10 margin")
@@ -151,9 +153,10 @@ def fig_traces(npz: dict, pose: str, d: str, col: int, unit: str, out: Path) -> 
 
 
 def fig_map(rows: list, out: Path, home: dict | None) -> None:
-    fig, axs = plt.subplots(1, 4, figsize=(15, 3.6), constrained_layout=True)
+    fig, axs = plt.subplots(1, 5, figsize=(18, 3.6), constrained_layout=True)
     spec = (("sA", "σ_min of the rod lines Ã", True), ("tauTop", "crank torque per N at the top (N·m/N)", True),
-            ("gShare", "gravity torque / drive ceiling", True), ("fLow", "lowest mode, servo-spring model (Hz)", False))
+            ("gShare", "gravity torque / drive ceiling", True), ("sagMm", "linear gravity sag (mm, ball measure)", True),
+            ("fLow", "lowest mode, servo-spring model (Hz)", False))
     for ax, (k, lab, logx) in zip(axs, spec):
         v = np.sort([r[k] for r in rows if k in r])
         ax.plot(v, np.arange(1, len(v) + 1) / len(v), color=SERIES[0], lw=1.8)
@@ -190,11 +193,57 @@ def fig_modes(modes: dict, model: dict | None, out: Path) -> None:
     plt.close(fig)
 
 
+def line_rows(d: Path) -> list:
+    """The σ line (host/tapsweep.py modal on design/studies/taps-line.json): per held pose, σ_min(Ã) and the
+    model's lowest mode and linear sag at its setpoint (mech/singmap.py at), the plant's lowest ERA mode
+    and its measured sag (the held pose less the setpoint, in the error ball's measure, ρ 150 mm)."""
+    from mech.singmap import at  # noqa: PLC0415 — the kinematics only
+    meta, modes = json.loads((d / "modal.json").read_text()), json.loads((d / "modes.json").read_text())
+    reached = meta["reached"]
+    m = at({k: v["target"] for k, v in reached.items()})
+    rows, seen = [], set()
+    for k, v in reached.items():
+        key = tuple(np.round(v["target"], 3))
+        if k not in m or k not in modes or key in seen:  # the wall stopped several at one pose: once
+            continue
+        seen.add(key)
+        dx = np.array(v["at"]) - np.array(v["target"])
+        sag = float(np.linalg.norm(dx[:3]) + 150 * np.radians(np.abs(dx[3:])).sum())
+        f = [x["f"] for x in modes[k]["modes"]]
+        rows.append({"pose": k, "sA": m[k]["sA"], "fModel": m[k]["fLow"], "fPlant": min(f) if f else None,
+                     "sagModel": m[k]["sagMm"], "sagPlant": sag, "tauTop": m[k]["tauTop"], "gShare": m[k]["gShare"]})
+    return sorted(rows, key=lambda r: -r["sA"])
+
+
+def fig_line(rows: list, out: Path) -> None:
+    fig, axs = plt.subplots(1, 2, figsize=(11, 4), constrained_layout=True)
+    s = [r["sA"] for r in rows]
+    axs[0].plot(s, [r["fPlant"] for r in rows], color=SERIES[0], marker="o", lw=1.6, label="plant (ERA, lowest)")
+    axs[0].plot(s, [r["fModel"] for r in rows], color=SERIES[1], marker="s", lw=1.2, ls="--", label="servo-spring model")
+    axs[0].set_ylabel("lowest mode (Hz)", fontsize=9)
+    axs[1].plot(s, [r["sagPlant"] for r in rows], color=SERIES[0], marker="o", lw=1.6, label="plant (held − setpoint)")
+    axs[1].plot(s, [r["sagModel"] for r in rows], color=SERIES[1], marker="s", lw=1.2, ls="--", label="linear model Jq⁻¹g/k")
+    axs[1].axhline(1.5, color=MUTED, lw=0.8, ls=":", label="error ball E 1.5 mm")
+    axs[1].set_yscale("log")
+    axs[1].set_ylabel("gravity sag (mm, error-ball measure)", fontsize=9)
+    for ax in axs:
+        ax.set_xscale("log")
+        ax.invert_xaxis()
+        ax.set_xlabel("σ_min of the rod lines Ã (home 0.93; → 0: type-2 singular)", fontsize=9)
+        ax.legend(fontsize=8, frameon=False)
+        _style(ax)
+    fig.suptitle("Home → near-singular pose A: the plate softens and sags as the rod lines degenerate", fontsize=10, color=INK)
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--taps", type=Path, required=True, nargs="+", help="tapsweep output dirs (shards, seeds): merged")
     ap.add_argument("--map", type=Path, default=None)
     ap.add_argument("--model", type=Path, default=None, help="JSON {pose: [model frequencies]}")
+    ap.add_argument("--held", type=Path, default=None, help="mech/singmap.py at() of the held setpoints: poses relabeled with their σ_min")
+    ap.add_argument("--line", type=Path, default=None, help="the σ line's modal dir (modal.json, modes.json)")
     ap.add_argument("-o", "--out", type=Path, default=None)
     a = ap.parse_args()
     out = a.out or a.taps[0]
@@ -206,6 +255,12 @@ def main() -> None:
         if (d / "traces.npz").exists():
             z = np.load(d / "traces.npz")
             traces.update({k: z[k] for k in z.files})
+    lad = list({(L["pose"], L["dir"]): L for L in lad}.values())  # a pose run twice (home in each set): once
+    if a.held:  # the stream may stop short of a study pose: say the σ of where it held
+        held = json.loads(a.held.read_text())
+        for L in lad:
+            if L["pose"] in held and "(σ" in L["pose"]:
+                L["pose"] = f"{L['pose'].split(' (σ')[0]} (σ {held[L['pose']]['sA']:.2f} held)"
     if lad:
         md += ["## Ladders", table(lad)]
         fig_peaks(lad, "home", out / "taps_peak_home.png")
@@ -220,7 +275,15 @@ def main() -> None:
         fig_modes(modes, model, out / "modes.png")
     if a.map:
         rows = [json.loads(x) for x in a.map.read_text().splitlines()]
-        fig_map(rows, out / "singular_map.png", None)
+        from mech.singmap import at  # noqa: PLC0415
+        fig_map(rows, out / "singular_map.png", at({"home": [0.0] * 6})["home"])
+    if a.line:
+        rows = line_rows(a.line)
+        fig_line(rows, out / "singular_line.png")
+        md += ["## σ line", "| pose | σ_min(Ã) | lowest mode plant / model (Hz) | sag plant / linear (mm) | τ per N at top | g share |",
+               "|---|---|---|---|---|---|"] + [
+            f"| {r['pose']} | {r['sA']:.3f} | {r['fPlant']:.1f} / {r['fModel']:.1f} | {r['sagPlant']:.2f} / {r['sagModel']:.2f} | "
+            f"{r['tauTop']:.3f} | {r['gShare']:.3f} |" for r in rows]
     (out / "tapreport.md").write_text("\n\n".join(md) + "\n")
     print(f"-> {out}")
 

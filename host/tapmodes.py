@@ -135,12 +135,13 @@ def main() -> None:
     npz = np.load(a.dir / "modal.npz")
     meta = json.loads((a.dir / "modal.json").read_text())
     poses = meta.get("poses", POSES)
-    report, pred = {}, model(poses)
+    reached = {k: v["target"] for k, v in meta.get("reached", {}).items()}  # the stream may stop at the wall
+    report, pred = {}, model({k: reached.get(k, v) for k, v in poses.items()})
     for p in poses:
         h0 = markov(npz, p, MODAL_SIZES[0], 1e-3)
         if h0 is None:
             continue
-        report[p] = {"modes": stable(h0, 1e-3), "frf": frf(h0, 1e-3), "model": pred.get(p)}
+        report[p] = {"modes": stable(h0, 1e-3), "frf": frf(h0, 1e-3), "model": pred.get(p), "target": reached.get(p)}
         h1 = markov(npz, p, MODAL_SIZES[1], 1e-3)
         if h1 is not None:  # linearity: the peak response per unit impulse at 4× the impulse over at 1×
             report[p]["linearity"] = (np.abs(h1).max(0).diagonal() / np.abs(h0).max(0).diagonal()).round(3).tolist()

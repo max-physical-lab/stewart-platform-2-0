@@ -68,7 +68,7 @@ def _init() -> None:
     K = Platform(rig)
     from .singular import plate_top  # noqa: PLC0415
     _ctx.update(top=plate_top(ASSETS / "stewart.xml"), box=np.array([[e["min"], e["max"]] for e in ms["extents"]]))
-    _ctx.update(sp=Space(rig, Collider(scene), limits, err=ERR), K=K, dyn=Dynamics(K, mech), home=home,
+    _ctx.update(err=ERR, sp=Space(rig, Collider(scene), limits, err=ERR), K=K, dyn=Dynamics(K, mech), home=home,
                 ceiling=fixed["tau_max"] * mech.ratio * mech.efficiency)
 
 
@@ -86,9 +86,26 @@ def sample(P, pose) -> dict | None:
     out = {kk: (round(m[kk], 6) if isinstance(m[kk], float) else np.round(m[kk], 4).tolist() if isinstance(m[kk], list)
                 else m[kk]) for kk in KEEP if kk in m}
     if dm is not None:
+        dx = np.linalg.solve(m["Jq"], dm["g"]) / k  # gravity's sag under the servo springs: Δq = g/k, Δx = Jq⁻¹Δq (SI)
+        rho = _ctx["err"]["rho"]
+        out["sagMm"] = round(float(1e3 * np.linalg.norm(dx[:3]) + rho * np.abs(dx[3:]).sum()), 4)  # the error ball's measure
+        out["sag"] = np.round(np.concatenate([1e3 * dx[:3], np.degrees(dx[3:])]), 4).tolist()
         g = np.abs(dm["g"]).max()
         out.update(gTau=round(float(g), 5), gShare=round(float(g / _ctx["ceiling"]), 5),
                    fLow=round(m["fn"][0], 3), zLow=round(m["zeta"][0], 4))
+    return out
+
+
+def at(offsets: dict) -> dict:
+    """sample() at home + each offset (a study's reached setpoints), from zero on the walked branch: {name: metrics}."""
+    if not _ctx:
+        _init()
+    out = {}
+    for name, off in offsets.items():
+        _ctx["K"].reset()
+        m = sample(_ctx["K"], _ctx["home"] + np.asarray(off, float))
+        if m is not None:
+            out[name] = {k: v for k, v in m.items() if k not in ("worst", "worstTop", "complDir")}
     return out
 
 
