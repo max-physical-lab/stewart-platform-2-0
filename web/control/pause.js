@@ -26,9 +26,10 @@ export const VIEW = {
   resuming: { label: 'Resuming…', on: false, badge: true, title: 'asked the host to resume' },
 };
 
-// send(on): to the host ({type: sim, action: pause, on}). -> {button, badge,
-// hello(sim), frame(sim), failed()}; badge: over the view while paused.
-export function pauseControl(send) {
+// send(on): to the host ({type: sim, action: pause, on}); busy(): a press on the view is under way (pointer.js),
+// in which Space is the press's, not Resume. -> {button, badge, hello(sim), frame(sim), failed()}; badge: over the
+// view while paused. Keys: P toggles the pause; Space resumes while paused (not while a control has the focus).
+export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => false) } = {}) {
   const asked = pending();
   let paused = false, shown = null, t = null;
   const ico = el('i', { class: 'ico', 'aria-hidden': 'true' }), lbl = el('span', { class: 'lbl' }, 'Pause');
@@ -41,8 +42,10 @@ export function pauseControl(send) {
   const ask = (on) => { asked.ask(on); send(on); paint(); setTimeout(paint, 2100); };
   button.addEventListener('click', () => ask(!(shown === 'paused' || shown === 'pausing')));
   resume.addEventListener('click', () => ask(false));
-  document.addEventListener('keydown', (e) => { // Space while paused: Resume (not while typing in a field)
-    if (e.key === ' ' && shown === 'paused' && !(/** @type {Element} */ (e.target)).closest?.('input, select, textarea, button')) { e.preventDefault(); ask(false); }
+  document.addEventListener('keydown', (e) => { // Space while paused: Resume (not while typing in a field, nor mid-press)
+    if (e.key === ' ' && shown === 'paused' && !busy() && !(/** @type {Element} */ (e.target)).closest?.('input, select, textarea, button')) { e.preventDefault(); ask(false); }
+    else if ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat // P: pause or resume
+      && !(/** @type {Element} */ (e.target)).closest?.('input, select, textarea')) ask(!(shown === 'paused' || shown === 'pausing'));
   });
 
   function paint() {

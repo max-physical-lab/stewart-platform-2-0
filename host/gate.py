@@ -64,9 +64,11 @@ class Gate:
         return False
 
 
-# taken while paused (applied at once by the parked thread: no simulated time passes): the timescale,
-# Stop, Release, a script's Stop; the rest is refused (nothing moves to act on it)
-TAKEN = {("sim", "timescale"), ("sim", "preview"), ("power", "stop"), ("power", "release"), ("stopScript", None)}
+# taken while paused (applied at once by the parked thread: no simulated time passes): the timescale, the
+# Pitcher's preview, an undisturb (it only takes load off: lease.py FREE), Stop, Release, a script's Stop;
+# the rest is refused (nothing moves to act on it). Verified: admit -> inbox -> park() runs _commands()
+TAKEN = {("sim", "timescale"), ("sim", "preview"), ("sim", "undisturb"), ("power", "stop"), ("power", "release"),
+         ("stopScript", None)}
 KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "return", "power", "sim"}  # host/commands.py run's
 ACTED = "acted"  # admit's verdict for a Pause or Resume: done here, nothing queued
 
