@@ -2,6 +2,7 @@
 // as an attribute, Move and paused gate the right controls (the tools stay on), Copy answers on the line under the view,
 // End loads is on the card's head (no data-c: shown when the dock is closed), the dock's width follows its open state,
 // and the CSS keeps the tools clickable in Move (gestui.css). No layout here: the widths are checked in a browser.
+// End loads is on the card's head, shown collapsed too (data-c 'also'), and in the top bar beside E-stop while a load acts.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -108,14 +109,14 @@ test('Copy answers on the line under the view: nothing yet, no clipboard, copied
   assert.deepEqual(said.at(-1), ['Copy failed: denied', 'bad']);
 });
 
-test("the dock has no End loads: it is on the card's head, with no data-c, so it shows with the dock closed", () => {
+test("End loads is a safety control: on the card's head with data-c 'also', so it shows collapsed too", () => {
   let cfg = null;
   const desk = { add: (c) => { cfg = c; return { root: document.createElement('section'), show() {} }; } };
   const sent = [];
   disturbCard(desk, (m) => sent.push(m));
   const stop = cfg.head.find((n) => n.attrs['aria-label'] === 'End loads');
   assert.ok(stop, 'End loads in the head');
-  assert.equal(stop.attrs['data-c'], undefined, 'not collapsed away');
+  assert.equal(stop.attrs['data-c'], 'also', 'shown in the collapsed title too (desk.css keeps data-c nodes)');
   stop.dispatch('click');
   assert.deepEqual(sent.at(-1), { type: 'sim', action: 'undisturb' });
   assert.deepEqual(cfg.sizes, ['m'], 'one size: the open state sets the width');

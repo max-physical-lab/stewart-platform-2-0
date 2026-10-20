@@ -34,7 +34,7 @@ const TABLET = '(min-width: 641px) and (max-width: 900px) and (min-height: 521px
 // modes: [[id, label, title, group]]; onMode(id) chosen here; onGhost(on);
 // onRate(k) (a timescale asked); onStop() (E-stop: sent always; the host refuses what does not apply); feed: the
 // charts' (its window); onReset: the layout; show: nodes for the Show popover; pause: the Pause button (pause.js), first in SIM.
-export function makeBar({ modes, onMode, onGhost, onRate, onStop, feed, onReset, show, pause }) {
+export function makeBar({ modes, onMode, onGhost, onRate, onStop, onEndLoads = () => {}, feed, onReset, show, pause }) {
   const opt = (label, title, onclick) => el('button', { class: 'opt', title, onclick }, label);
   const sec = (...c) => el('div', { class: 'sec' }, ...c);
 
@@ -74,8 +74,11 @@ export function makeBar({ modes, onMode, onGhost, onRate, onStop, feed, onReset,
     mode.append(p);
   }
   // E-stop: its own section after MODE; never locked (the host refuses what does not apply, and says why)
+  // End loads: the same tier. It shows while a load acts (loads(on), topbar.css data-off: its room is kept on a desktop, none on a phone)
+  const endLoads = el('button', { class: 'opt danger endloads', 'data-off': '', title: 'end every load and take the weight off',
+    onclick: () => onEndLoads() }, 'End loads');
   const estop = sec(el('button', { class: 'opt danger', title: 'brake and hold: every drive brakes to rest (F7) and holds',
-    onclick: () => onStop() }, 'E-stop'));
+    onclick: () => onStop() }, 'E-stop'), endLoads);
   estop.classList.add('estop');
   // why a control is off (lock), or what a press or key was refused (say): a row under the bar; the lock's first;
   // said words go after 4 s
@@ -202,6 +205,7 @@ export function makeBar({ modes, onMode, onGhost, onRate, onStop, feed, onReset,
       });
     },
     show: mark, // a mode chosen elsewhere (another page, the host)
+    loads(on) { if (on) endLoads.removeAttribute('data-off'); else endLoads.setAttribute('data-off', ''); },
     // why the controls wait (paused, power off, no link: null when none): the pills' titles say it (their own back
     // when none), and the chip under the bar
     lock(w) { why = w; for (const [id, p] of pills) { p.disabled = !!w; p.title = w ?? own.get(id); } paintChip(); },

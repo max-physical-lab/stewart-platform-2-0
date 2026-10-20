@@ -70,6 +70,23 @@ test('E-stop is in the bar, never locked, and sends its stop', () => {
   assert.equal(stops, 1);
 });
 
+test('End loads is beside E-stop, sends its stop, and its room stays while no load acts', () => {
+  appended.length = 0;
+  let ends = 0;
+  const b = makeBar({ modes: MODES, onMode: noop, onGhost: noop, onRate: noop, onStop: noop, onEndLoads: () => { ends += 1; },
+    feed, onReset: noop, show: [], pause: document.createElement('button') });
+  const end = button('End loads');
+  assert.ok(end, 'End loads is a button of the bar');
+  assert.ok(cls(end, 'danger') && cls(end, 'opt'), 'the safety tier, like E-stop');
+  // data-off while no load acts (topbar.css: hidden by visibility on a desktop, its room kept; gone on a phone)
+  b.loads(false);
+  assert.equal(end.getAttribute('data-off'), '', 'no load acts: off');
+  b.loads(true);
+  assert.equal(end.attrs['data-off'], undefined, 'a load acts: shown');
+  end.dispatch('click');
+  assert.equal(ends, 1);
+});
+
 test('a refusal says its words in the chip row under the bar, not in a section', () => {
   appended.length = 0;
   const b = bar();

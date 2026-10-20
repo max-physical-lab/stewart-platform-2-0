@@ -51,6 +51,15 @@ test('the default layout: two columns under the bar, the bottom row filling the 
   assert.deepEqual(L.t, { x, y: view.h - M - 260, w: view.w - x - M - 290 - G });
 });
 
+test("the view's measured top (under the bar): keep, snap, the nearest free place and the default layout respect it; no top: TOP", () => {
+  const v = { w: 1000, h: 700, top: 80 };
+  assert.deepEqual(keep(300, 0, 200, 100, v), [300, 80]);
+  assert.deepEqual(keep(300, 0, 200, 100, { w: 1000, h: 700 }), [300, TOP]);
+  assert.equal(snap({ x: 300, y: 84, w: 200, h: 100 }, [], v).y, 80); // the top edge snaps to the bar's band
+  assert.ok(nearestFree({ w: 200, h: 100 }, [], v, { x: 0, y: 0 }).y >= 80);
+  assert.deepEqual(defaults(v, { left: [{ id: 'a', w: 270, h: 200 }], top: v.top }).a, { x: M, y: 80 });
+});
+
 test('the window: 1–60 s, log, continuous both ways', () => {
   assert.equal(spanOf(0), SPAN_MIN);
   assert.equal(spanOf(1), SPAN_MAX);
