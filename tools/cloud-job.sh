@@ -126,7 +126,10 @@ publish() {  # the results to s3://…/jobs/<id>/out/, then status.json (its exi
 }
 
 case $mode in
-lease) mkdir -p ~/lease && : > ~/lease/"$id" ;;
+lease) mkdir -p ~/lease && : > ~/lease/"$id"
+  # a held box is not stopped by its own hard cap either: each renewal re-arms `shutdown -h +MAX` (cloud_userdata), so MAX counts from the last
+  # renewal, a dead-man for a batch that died (2026-10-20 r5: the cap stopped the box 4 h after its boot under a live batch, 14 jobs lost)
+  cap=${SP2_CAP_FILE:-/etc/sp2-max-min}; [ ! -r "$cap" ] || sudo -n shutdown --no-wall -h +"$(cat "$cap")" >/dev/null 2>&1 || : ;;
 release) rm -f ~/lease/"$id" ;;
 busy)
   b=1

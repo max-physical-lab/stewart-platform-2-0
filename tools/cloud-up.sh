@@ -13,7 +13,7 @@
 # Flags:  -t TYPE   instance type (default c8g.8xlarge)     --on-demand / --fallback  as in cloud-run.sh
 #         --idle-min N   --max-min N   --down (stop)   --terminate   --dry-run (validate the launch spec, spend nothing)
 #         --force (stop/terminate although busy)   --batch-finish NAME (cloud-batch's own end)
-#         --check   exit 0 when the lane box is running and answers ssh (cloud-batch asks before it starts each job)
+#         --check   exit 0 when the lane box is running and answers ssh, printing its uptime in s (cloud-batch asks before it starts each job)
 #         --lease NAME / --release NAME   hold the running box (cloud-batch renews one every minute) / drop the hold
 set -eu
 main() {
@@ -49,7 +49,7 @@ main() {
   if [ $check -eq 1 ]; then
     [ -n "$lane_id" ] && [ "$lane_ip" != None ] || exit 1
     cloud_open_door 2>/dev/null || :
-    CLOUD_CT=5 ssh_ "ubuntu@$lane_ip" true 2>/dev/null; exit $?
+    CLOUD_CT=5 ssh_ "ubuntu@$lane_ip" "cut -d. -f1 /proc/uptime" 2>/dev/null; exit $?  # (prints the box's uptime in s: cloud-batch tells a box that restarted under a job)
   fi
   if [ -n "$lease$release" ]; then  # hold the running box / drop the hold (no box: nothing to hold, the caller finds out at its next job)
     [ -n "$lane_id" ] || { echo "$tool: no lane up to hold" >&2; exit 1; }

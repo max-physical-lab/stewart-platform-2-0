@@ -102,14 +102,6 @@ record_end() {  # record_end <index> <exit> <status>: done/failed/stalled leave 
   echo "cloud-batch: end $id $st exit=$rc wall=${wall}s"
 }
 
-infra_failure() {  # infra_failure <index> <exit> <wall s>: 0 when the exit is the box's, not the job's (exit 69 = could not ship, 255 = ssh):
-  # within SP2_BATCH_INFRA_S (60) of its start, or the box does not answer now; at most SP2_BATCH_RETRIES (2) times a job
-  case $2 in 69|255) ;; *) return 1 ;; esac  # (75, "the job may or may not have started", is a failure to look at, never a blind rerun)
-  [ "${J_try[$1]:-0}" -lt "${SP2_BATCH_RETRIES:-2}" ] || return 1
-  [ "$3" -ge "${SP2_BATCH_INFRA_S:-60}" ] || return 0
-  bash "$UP" --check >/dev/null 2>&1 && return 1 || return 0
-}
-
 unstart_job() {  # unstart_job <index>: the run did not happen (the box's fault): its slots, memory and pid files back
   local i=$1 id=${J_id[$1]}
   rm -f "$bdir/$id.pid" "$bdir/$id.t0"
@@ -119,8 +111,12 @@ unstart_job() {  # unstart_job <index>: the run did not happen (the box's fault)
 
 requeue_job() {  # requeue_job <index> <exit> <wall>: back to the queue's not-started jobs (never recorded as a failure)
   local i=$1 id=${J_id[$1]}
-  J_try[i]=$(( ${J_try[i]:-0} + 1 ))
-  echo "cloud-batch: $id exit $2 after ${3}s is the box, not the job: requeued (${J_try[i]}/${SP2_BATCH_RETRIES:-2}); scheduling pauses until the box answers"
+  if [ "$infra_free" = 1 ]; then
+    echo "cloud-batch: $id exit $2 after ${3}s: the box restarted under it (up ${infra_up}s), not the job: requeued, no retry spent"
+  else
+    J_try[i]=$(( ${J_try[i]:-0} + 1 ))
+    echo "cloud-batch: $id exit $2 after ${3}s is the box, not the job: requeued (${J_try[i]}/${SP2_BATCH_RETRIES:-2}); scheduling pauses until the box answers"
+  fi
   mv -f "$bdir/$id.log" "$bdir/$id.try${J_try[i]}.log" 2>/dev/null || :
   unstart_job "$i"
   last_ok=0 retry_at=0
@@ -218,7 +214,8 @@ schedule() {  # runs until the queue is drained (and, with --follow M, has staye
           echo "cloud-batch: ${J_id[i]} silent for $((now - J_oat[i]))s and $why: killing (stalled)" >&2
           stall_kills=$((stall_kills + 1))
           kill_tree "$pid"; wait "$pid" 2>/dev/null || :
-          record_end "$i" 124 stalled
+          wall=$((now - $(cat "$bdir/${J_id[i]}.t0")))
+          if infra_failure "$i" 124 "$wall"; then requeue_job "$i" 124 "$wall"; else record_end "$i" 124 stalled; fi  # (a box that went away under it)
         fi
       fi
     done
