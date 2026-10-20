@@ -16,6 +16,6 @@ case ${2:-} in
   *) echo "usage: sh tools/cloud-budget.sh [set <\$> | start <\$>]" >&2; exit 2 ;;
 esac
 s=$(cloud_spent)
-when="the first box"; [ "$CLOUD_CAP_SINCE" -gt 0 ] && when=$(perl -MPOSIX -e "print strftime(q(%Y-%m-%d %H:%M), localtime($CLOUD_CAP_SINCE))")
+when="today (no budget start set)"; [ "$CLOUD_CAP_SINCE" -gt 0 ] && when=$(perl -MPOSIX -e "print strftime(q(%Y-%m-%d %H:%M), localtime($CLOUD_CAP_SINCE))")
 awk -v s="$s" -v b="$CLOUD_CAP" -v w="$when" "BEGIN { printf \"cloud budget: \$%.2f of \$%s spent since %s, \$%.2f left\n\", s, b, w, b - s }"
 ' sh "$here" "$@"
