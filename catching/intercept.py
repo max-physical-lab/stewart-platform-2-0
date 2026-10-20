@@ -36,6 +36,7 @@ MARGIN = 3.0  # mm inside the certified rays: the polygon between them is interp
 GUARD = 0.03  # s: the slide ends this long before the first contact (an estimate's 3σ of t)
 HELD_N = 6  # frames (50 ms) that show a held ball: sideways within HELD_MM, not falling faster than HELD_VZ
 HELD_MM, HELD_VZ = 1.5, 250.0  # (a let-go ball falls 490 mm/s after 50 ms; depth noise ~5 mm at 0.5 m)
+HELD_UP = 20.0  # mm above the plate at least: a ball sitting on it (still, too) is Catch's to hand off
 DT = 2e-3  # s between the samples a slide is checked at
 
 
@@ -224,7 +225,9 @@ class InterceptCatch(Catch):
                 ts, ps = np.array([s for s, _ in self.recent]), np.array([q for _, q in self.recent])
                 spread = np.hypot(*(ps[:, :2] - ps[:, :2].mean(0)).T).max()
                 vz = np.polyfit(ts - ts[0], ps[:, 2], 1)[0]
-                if spread < HELD_MM and vz > -HELD_VZ and self.pending is None and self._resting(host.t):
+                up = ps[:, 2].mean() - self.r - self._surface(host.t)[0]
+                if spread < HELD_MM and vz > -HELD_VZ and up > HELD_UP and not self.low and self.pending is None \
+                        and self._resting(host.t):
                     self.flight.reset()
                     self._aim(max(f.ready, host.t), ps[:, :2].mean(0))
                     return
