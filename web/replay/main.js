@@ -51,6 +51,16 @@ function fail(text) {
 const clearFail = () => { sys.textContent = ''; sys.hidden = true; };
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
+// which runs carry joints: the index lists name and label only, so each run file is read once (a Map name -> boolean;
+// a run that did not read is absent, and stays enabled)
+async function jointsOf(list) {
+  const has = new Map();
+  await Promise.all(list.map(async (r) => {
+    try { has.set(r.name, !!(await json(`./runs/${encodeURIComponent(r.name)}.json`)).joints); } catch { /* not read */ }
+  }));
+  return has;
+}
+
 async function main() {
   const app = await boot(document.body, null, { coalesce: true });
   let runs = [], listed = true;
@@ -93,7 +103,15 @@ async function main() {
 
   // ---- controls (light card) ----
   const status = note();
-  const pick = select('run', runs.map((r) => [r.name, r.label]), runs[0]?.name ?? '', (name) => open(name));
+  const joints = await jointsOf(runs);
+  // the run the page opens: the one asked for, else the first with joints; the runs without joints stay listed, disabled
+  const want = new URLSearchParams(location.search).get('run');
+  const firstJointed = runs.find((r) => joints.get(r.name)) ?? runs.find((r) => !joints.has(r.name));
+  const start = runs.some((r) => r.name === want) ? want : (firstJointed?.name ?? '');
+  const pick = select('run', runs.map((r) => [r.name, r.label]), start, (name) => open(name));
+  for (const o of pick.root.querySelectorAll('option')) {
+    if (joints.get(o.value) === false) { o.disabled = true; o.title = 'no joint data'; }
+  }
   const speed = select('speed', SPEEDS.map((k) => [k, `${k}×`]), '0.25', (k) => player.speed(+k));
   const showGhost = checkbox('setpoint ghost', true, (on) => ghost.visible(on));
   const showEst = checkbox('host’s estimate', true, (on) => { ball?.showEstimate(on); app.v.render(); });
@@ -121,7 +139,7 @@ async function main() {
     }
     if (mine !== latest) return;
     if (!next.joints) { // drawn from its joints only (no IK here)
-      status.set(`${name} was recorded without joints: record it again (uv run python -m host.record)`, 'bad');
+      status.set('This run has no joint data and cannot be replayed.', 'bad');
       pick.set(run ? run.name : ''); // the run still shown, or none
       return;
     }
@@ -143,11 +161,11 @@ async function main() {
   }
 
   if (!runs.length) {
-    status.set(listed ? 'no recorded runs: uv run python -m host.record' : 'the run list did not load (see above)', 'bad');
+    status.set(listed ? 'No recorded runs yet.' : 'The run list did not load (see above).', 'bad');
     return;
   }
-  const want = new URLSearchParams(location.search).get('run');
-  await open(runs.some((r) => r.name === want) ? want : runs[0].name);
+  if (!start) { status.set('No recorded run has joint data.', 'bad'); return; }
+  await open(start);
   pick.set(run ? run.name : ''); // none: refused (no joints), the status says why
 }
 

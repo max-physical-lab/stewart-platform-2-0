@@ -19,6 +19,12 @@ export function dockWidth(raw) {
   return Number.isFinite(w) ? w : DEFAULT_W;
 }
 
+// Where the window starts: where the user left it (remembered, all of it wins); on a first view (and on a phone), collapsed
+// in the bottom left corner. The model is centred between the docks, so the top-left corner it used to open at covered it.
+export function firstPlace(saved, innerHeight) {
+  return Object.keys(saved).length ? {} : { x: 12, y: innerHeight, open: false };
+}
+
 function recall() {
   try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; }
 }
@@ -29,12 +35,11 @@ function remember(state) {
 export function eyeCam(app) {
   const cam = app.rig.camera;
   const [rw, rh] = cam.resolution;
-  // a phone: collapsed, at the bottom left (the docks fill the top; place() keeps it inside)
-  const phone = window.innerWidth <= 640; // look/components.css
   // its width: the dock's (--dock-w, look/tokens.css) or the default; the user's own (recalled) wins below
   const dock = getComputedStyle(document.documentElement).getPropertyValue('--dock-w');
-  const state = { x: phone ? 12 : 288, y: phone ? window.innerHeight : 56, w: dockWidth(dock),
-    open: !phone, fov: cam.fov_deg, ...recall() };
+  const saved = recall();
+  const state = { x: 288, y: 56, w: dockWidth(dock), open: true, fov: cam.fov_deg,
+    ...firstPlace(saved, window.innerHeight), ...saved };
   const eye = eyeView(app, { onFov: (d) => { state.fov = d; remember(state); } });
   const toggle = el('button', { class: 'btn', title: 'collapse / expand' }, '−');
   const title = el('h2', { title: 'drag to move' }, el('span', {}, 'Camera ', el('small', {}, cam.model)),
