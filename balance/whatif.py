@@ -5,7 +5,7 @@ from __future__ import annotations
 import mujoco
 
 from . import stepper as stp
-from .kernel import pack
+from .kernel import TD, pack
 from .params import drive
 from .servo import at_j0, load
 
@@ -25,3 +25,14 @@ def set_j0(plant, j0: float) -> None:
     if plant._stepper is not None:
         plant._stepper.G[[stp.RATIO, stp.J0, stp.EFF]] = plant.drive["ratio"], j0, plant.drive["efficiency"]
     plant._forward()
+
+
+def set_servo(plant, kp: float = 1.0, kv: float = 1.0, td: float = 1.0) -> None:
+    """The servo's position and speed gains and its delay, each × the fitted value, in every drive (the kernel reads
+    them from `bank.P` and `bank.F` each step)."""
+    if plant.bank is None:
+        raise ValueError("set_servo: the drives as arrays only (Plant(fast=True))")
+    plant.flush()
+    plant.servo_p.update(kp=plant.servo_p["kp"] * kp, kv=plant.servo_p["kv"] * kv)
+    plant.bank.P = pack(plant.servo_p)
+    plant.bank.F[:, TD] *= td

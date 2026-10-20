@@ -51,13 +51,13 @@ def pose(z_b: float, theta: float, phi: float, s: float) -> np.ndarray:
 
 def _tilt_to(space: Space, home, z_b, phi, to) -> tuple[float, dict | None]:
     space.reset()
-    w = space.segment(home, meshes=FAST)
+    w = space.segment(home, meshes=FAST)  # pyright: ignore[reportArgumentType] — FAST: the string mode twin/space.py documents (typed bool)
     if w.stop:
         raise RuntimeError(f"home unreachable: {w.stop['text']}")
     if to <= 0:
         return 0.0, None
     ths = np.append(np.arange(STEP, to, STEP), to)
-    pw = space.certify_path([pose(z_b, t, phi, 0.0) for t in ths], meshes=FAST)
+    pw = space.certify_path([pose(z_b, t, phi, 0.0) for t in ths], meshes=FAST)  # pyright: ignore[reportArgumentType] — as above
     if pw.stop is None:
         return to, None
     # the walk's pose: its tilt from vertical (yaw 0)
@@ -75,9 +75,14 @@ def _start(signature: str) -> None:
         raise SystemExit(f"{ASSET.name} is of another motion space than the assets': run `npm run space`")
 
 
+def _space_() -> Space:
+    assert _space is not None, "the worker's Space (_start)"
+    return _space
+
+
 def _theta_job(job):
     home, z_b, phi = job
-    t, stop = _tilt_to(_space, home, z_b, phi, REACH)
+    t, stop = _tilt_to(_space_(), home, z_b, phi, REACH)
     if stop is None:
         raise RuntimeError(f"φ {phi}: tilted to REACH {REACH}° without a stop")
     return phi, t, stop["text"]
@@ -87,10 +92,10 @@ def _s_job(job):
     home, z_b, phi, theta = job
     out = {}
     for side, s in (("lo", -FAR), ("hi", FAR)):
-        t, stop = _tilt_to(_space, home, z_b, phi, theta)
+        t, stop = _tilt_to(_space_(), home, z_b, phi, theta)
         if stop is not None:
             raise RuntimeError(f"φ {phi} θ {theta}: the tilt line stopped at {t:.3f}: {stop['text']}")
-        w = _space.segment(pose(z_b, theta, phi, s), meshes=FAST)
+        w = _space_().segment(pose(z_b, theta, phi, s), meshes=FAST)  # pyright: ignore[reportArgumentType] — FAST: the string mode twin/space.py documents (typed bool)
         if w.stop is None:
             raise RuntimeError(f"φ {phi} θ {theta}: walked to s {s} without a stop")
         d = w.pose[:3] - pose(z_b, theta, phi, 0.0)[:3]
@@ -116,7 +121,7 @@ def walk(home, ex) -> dict:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--workers", type=int, default=None)
     a = ap.parse_args()
     a.workers = workers() if a.workers is None else a.workers

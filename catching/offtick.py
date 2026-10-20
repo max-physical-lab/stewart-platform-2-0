@@ -9,12 +9,13 @@ tick applies what the plan changed:
 
 - "proc": the worker, waited for and applied at once: the round trip alone, bit for bit Catch's own
   (tests/test_offtick.py);
-- in "model" and "wall" the worker first takes over the pending plan (`promoted`): a replan starts at its own call +
+- in "model" the worker first takes over the pending plan (`promoted`): a replan starts at its own call +
   plan_delay, as the frame's plan should (Catch cuts a replan of a pending plan at that one's start, `plan_delay` −
   8.3 ms after the frame: in the worker's time that left 1.7 ms and 1177 of 2766 plans came back stale);
 - "model": the worker, waited for, applied at the first tick at or after the call + the round trip's wall time:
-  the live host's timing on the plant's clock, whatever the run's real-time factor;
-- "wall": the worker, applied at the first tick it is back by (the live host).
+  a real host's timing on the plant's clock, whatever the run's real-time factor. The live session runs it
+  (host/automodes.py): its plant's clock is not the wall's (host/clock.py chunks), so a result applied when it is
+  back by the wall would land at a time that depends on the session's pace, not on the plan's.
 
 A result is dropped as `late` when it is back after its plan was due (the call + plan_delay; a held ball's aim is
 planned from then on, not from the call), and as `stale` when the tick thread replaced, since the call, anything
@@ -29,7 +30,7 @@ from collections import deque
 
 from .offwire import Est, Wire, promoted, reply, worker
 
-MODES = ("proc", "model", "wall")
+MODES = ("proc", "model")
 KEEP = frozenset({"balance", "cam", "flight", "stats", "past", "hand_offs", "seen", "approach", "blend", "_off"})
 STATS = 20000  # as host/catch.py's
 _MISSING = object()
@@ -51,6 +52,11 @@ class OffTick:
                      "reset": True}
         self.stats.update(late=0, stale=0, busy=0, rtt_s=deque(maxlen=STATS), step_s=deque(maxlen=STATS),
                           step_t=deque(maxlen=STATS))
+
+    def __getstate__(self) -> dict:
+        """Pickled without its pipe (the live session's snapshot, host/snapshot.py): its next call takes this process's
+        worker and resets the segments' keys (they are ids of this process's objects)."""
+        return {**self.__dict__, "_off": {**self._off, "conn": None}}
 
     def _plan(self, now: float) -> None:
         self._call("_plan", now, now + self.spec.plan_delay, (now,))  # pyright: ignore[reportAttributeAccessIssue]
@@ -75,12 +81,11 @@ class OffTick:
         o["conn"].send((self._base, o["wire"].dumps(state), kind, args, o["mode"] != "proc", o["reset"]))
         o["reset"] = False
         o["out"] = {"due": due, "refs": state, "gen": o["gen"], "t0": t0, "at": now, "back": None}
-        if o["mode"] != "wall":  # waited for here (the live host does not: not the tick thread's time)
-            out = o["out"]
-            self._back(out, reply(o["conn"]))
-            o["waited"] += out["rtt"]
-            if o["mode"] == "proc":
-                self._take(now)
+        out = o["out"]
+        self._back(out, reply(o["conn"]))
+        o["waited"] += out["rtt"]
+        if o["mode"] == "proc":
+            self._take(now)
 
     def _back(self, out: dict, msg) -> None:
         out["rtt"] = time.perf_counter() - out["t0"]
@@ -94,18 +99,11 @@ class OffTick:
         out = o["out"]
         if out is None:
             return
-        if o["mode"] == "wall" and "msg" not in out:
-            if not o["conn"].poll():
-                if t > out["due"]:  # it can only be late now: dropped when it is back
-                    out["late"] = True
-                return
-            self._back(out, reply(o["conn"], 0.0))
-            out["at"] = t
-        elif o["mode"] == "model" and t < out["at"] + out["rtt"] - 1e-12:
+        if o["mode"] == "model" and t < out["at"] + out["rtt"] - 1e-12:
             return
         o["out"] = None
         blob, _, st = out["msg"]
-        if out.get("late") or t > out["due"] + 1e-12:
+        if t > out["due"] + 1e-12:
             self.stats["late"] += 1
             return
         if out["gen"] != o["gen"]:  # re-armed or handed off since (its segment keys are the old ones too)
@@ -126,7 +124,7 @@ class OffTick:
             self.stats[k] += v
 
     def expect(self, *a, **k) -> dict:
-        """host/extfeed.py expect: in model and wall its plan is the worker's, applied at a tick (if in time): not known
+        """host/extfeed.py expect: in model its plan is the worker's, applied at a tick (if in time): not known
         when it returns, so not "refused" (planned None)."""
         out = super().expect(*a, **k)  # pyright: ignore[reportAttributeAccessIssue]
         if self._off["mode"] != "proc" and self._off["out"] is not None and not out["planned"] \
@@ -150,13 +148,17 @@ class OffTick:
 
 
 def offtick(cls: type) -> type:
-    """`cls` (a module-level Catch class: the worker imports it) with its planning off the tick thread."""
-    return type(f"OffTick{cls.__name__}", (OffTick, cls), {"_base": cls})
+    """`cls` (a module-level Catch class: the worker imports it) with its planning off the tick thread: one class per
+    `cls`, kept here by its name (a pickle, the live session's snapshot, finds it)."""
+    name = f"OffTick{cls.__name__}"
+    if (made := globals().get(name)) is None or made._base is not cls:
+        made = globals()[name] = type(name, (OffTick, cls), {"_base": cls, "__module__": __name__})
+    return made
 
 
 def timed(host, catch) -> None:
     """stats["step_s"]: the host thread's time per tick, its tick (the mode's pose, the IK) and the frames since the last
-    one (proc and model wait for the worker in a frame: that wait not, the live host does not wait)."""
+    one (proc and model wait for the worker in a frame: that wait not, it is the worker's time, not the tick's)."""
     tick, frame, o, acc = host.tick, host.frame, catch._off, [0.0]
 
     def frame_(f) -> None:

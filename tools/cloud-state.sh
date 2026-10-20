@@ -93,6 +93,23 @@ cloud_budget_ok() {
     return 1
   fi
 }
+# A test gate's memory per process, learned from the gates' own runs (2026-10-20: gates declared 52-55 GB each from the default
+# 2-3.4 GB a process while their measured peaks were 2.4-10 GB, one 36; four of them held 180 GB of a 62 GB box and the batch
+# kept the opportunistic jobs out). $CLOUD_STATE/gate-mem: "<epoch> <peak GB> <processes>" a gate, the last 40 kept.
+gate_mem_learn() {  # gate_mem_learn <log>: the log's `@@SP2 peak_gb=<GB> p=<n>` (tools/cloud-job.sh) into the table
+  local line g n
+  line=$(grep -o '@@SP2 peak_gb=[0-9.]* p=[0-9]*' "$1" 2>/dev/null | tail -1) || return 0
+  g=${line#*peak_gb=}; g=${g%% *}; n=${line##*p=}
+  case "$g$n" in ''|*[!0-9.]*) return 0 ;; esac
+  [ "$n" -gt 0 ] || return 0
+  { tail -n 39 "$CLOUD_STATE/gate-mem" 2>/dev/null; echo "$(date +%s) $g $n"; } > "$CLOUD_STATE/gate-mem.$$" && mv -f "$CLOUD_STATE/gate-mem.$$" "$CLOUD_STATE/gate-mem"
+}
+gate_mem_gb() {  # the median GB a process of the learned gates (fails with fewer than 3): a gate whose run takes more is
+  # covered by the measured low-water stop and the opportunistic jobs' OOM score, not by a reservation every gate pays
+  awk 'NF >= 3 && $3 > 0 { v[n++] = $2 / $3 } END { if (n < 3) exit 1
+    for (i = 1; i < n; i++) for (j = i; j > 0 && v[j - 1] > v[j]; j--) { t = v[j]; v[j] = v[j - 1]; v[j - 1] = t }
+    printf "%.2f\n", (n % 2) ? v[int(n / 2)] : (v[n / 2 - 1] + v[n / 2]) / 2 }' "$CLOUD_STATE/gate-mem" 2>/dev/null
+}
 # cloud_state_set <iid> <ip> [launch epoch]: remember the warm box and open its ledger line.
 cloud_state_set() {
   local t m; read -r t m <<< "$(cloud_inst_of "$1" 2>/dev/null)" || :

@@ -275,7 +275,7 @@ write_summary() {
 
 write_kpi() {  # the batch's KPI line (kpi.jsonl next to the batch dirs) and the same block at the end of its summary (tools/cloud_kpi.py)
   local out
-  { echo "over_starts=$over_starts"; echo "opp_starts=$opp_starts"; echo "opp_kills=$opp_kills"; echo "opp_stops=$opp_stops"; echo "opp_lost_s=$opp_lost_s"; echo "opp_lost_gate_s=$opp_lost_gate_s"; echo "opp_lost_low_s=$opp_lost_low_s"; echo "opp_lost_oom_s=$opp_lost_oom_s"; echo "stall_kills=$stall_kills"; echo "stall_saves=$stall_saves"; echo "queued_s=$queued_s"; echo "lowload_s=$lowload_s"; echo "hard=$HARD"; echo "idle_work_slot_s=$idle_work_slot_s"; echo "mem_blocked_s=$mem_blocked_s"; echo "gate_held_s=$gate_held_s"
+  { echo "over_starts=$over_starts"; echo "opp_starts=$opp_starts"; echo "opp_kills=$opp_kills"; echo "opp_stops=$opp_stops"; echo "opp_lost_s=$opp_lost_s"; echo "opp_lost_low_s=$opp_lost_low_s"; echo "opp_lost_oom_s=$opp_lost_oom_s"; echo "stall_kills=$stall_kills"; echo "stall_saves=$stall_saves"; echo "queued_s=$queued_s"; echo "lowload_s=$lowload_s"; echo "hard=$HARD"; echo "idle_work_slot_s=$idle_work_slot_s"; echo "mem_blocked_s=$mem_blocked_s"; echo "gate_held_s=$gate_held_s"
     echo "t_start=$t_start"; echo "t_end=$(bnow)"; echo "nvcpu=$nvcpu"; echo "slots=$SLOTS"; echo "rate=${box_rate:-$CLOUD_RATE}"; echo "interrupted=$interrupted"; echo "queue=${Q%.tsv}"; } > "$bdir/meta"
   out=$(uv run --no-project python "$here/cloud_kpi.py" record "$bdir" --out "${SP2_BATCH_OUT:-$top/design/out/cloud}/kpi.jsonl" 2>&1) || out="KPI: failed: $out"
   { echo; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$summary"

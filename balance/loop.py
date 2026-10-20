@@ -36,6 +36,8 @@ from host.rate import RATE
 from host.runner import Runner
 
 from . import joints
+from .ball import Ball
+from .camera import Camera
 from .estimator import HISTORY, KFSpec
 from .kin import DEG
 from .plant import Plant
@@ -55,6 +57,8 @@ class Trial:
     belief: str = "command"  # the host's plate pose for reading frames (host/host.py)
     level: tuple = (0.0, 0.0)  # deg, hidden mis-level of pose 0
     base: tuple = (0.0,) * 6  # mm, deg: the pose it balances about
+    host_ball: Ball | None = None  # the ball the host plans with (None: the plant's; balance/perturb.py)
+    host_cam: Camera | None = None  # the camera the host reads frames with (None: the sensor's)
 
     def __post_init__(self):
         check_rate(self.rate)  # the Host's budget rests on the delivery measured at one rate
@@ -71,7 +75,8 @@ class Trial:
             plan = plan_move(_planner(p.rig), self.rate, np.zeros(6), base, 0.5)
             approach = plan, p.t
         self.t_base = p.t + (approach[0].T if approach else 0.0)
-        self.mode = Balance(self.policy, p.ball.k, p.ball.radius * 1e3, self.sensor.cam, self.kf, self.lag,
+        hb: Ball = self.host_ball or p.ball  # pyright: ignore[reportAssignmentType] — a Trial has a ball
+        self.mode = Balance(self.policy, hb.k, hb.radius * 1e3, self.host_cam or self.sensor.cam, self.kf, self.lag,
                             base=base, approach=approach)
         self.host.mode = self.mode
         self.runner = Runner(self.host, self.machine, self.sensor, self.events)

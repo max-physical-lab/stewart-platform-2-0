@@ -32,21 +32,27 @@ class Learner:
     paths: tuple | None
     strike: Strike | None
     past: deque
+    b_flight: int | None
+    b_seen: int
     level: Level | None
     ball: Ball
     z_b: float
     spec: ReturnSpec
 
-    def _learn(self, f, R, b0: int, reset: bool, host=None) -> None:
+    def _learn(self, f, R, reset: bool, host=None) -> None:
         """The frame's point into the contacts' window; a contact SPAN s old (or the flight's last ones, when the
-        filter starts a new flight: no more frames will come for them) measured and learned from."""
+        filter starts a new flight: no more frames will come for them) measured and learned from. A contact is
+        the filter's bounce count past the last frame's (`b_seen`, per flight): an external camera's views move
+        the filter between frames (host/extfeed.py), its bounces too."""
         if reset:  # a new flight: the last one's contacts get what frames it had, the ball maybe changed
             self._contacts(np.inf)
             self.frames.clear()
             self.kappa.new_throw()
             if self.level is not None:
                 self.level.new_throw()
-            b0 = 0
+        if self.flight.resets != self.b_flight:  # (a flight forgotten in pose() too: Flight.reset zeroes its count)
+            self.b_flight, self.b_seen = self.flight.resets, 0
+        b0, self.b_seen = self.b_seen, self.flight.bounces
         if self.level is None and self.spec.level and host is not None:  # the host's (kept across modes and Returns)
             host.level = host.level or Level(host.ik)
             self.level = host.level

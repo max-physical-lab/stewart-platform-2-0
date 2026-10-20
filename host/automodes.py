@@ -6,9 +6,10 @@ from __future__ import annotations
 
 from balance.ball import BALLS
 from balance.control import Balancer, pivot
+from catching.offtick import offtick
+from catching.steer import SteerCatch
 
 from . import returner
-from .catch import Catch
 from .modes import Balance
 from .plan import plan_path
 from .rate import RATE
@@ -25,4 +26,11 @@ def build(live, mode: str, home: list):
         return returner.of(live, there)
     bal = Balance(Balancer(p.ball.k, pivot(p), live.spec), p.ball.k, p.ball.radius * 1e3, live.sensor.cam, kf=live.kf, lag=live.lag,
                   log=False, base=p.home, approach=there if mode == "balance" else None)
-    return Catch(BALLS[live.ball], live.sensor.cam, bal, approach=there) if mode == "catch" else bal
+    if mode != "catch":
+        return bal
+    catch = LiveCatch(BALLS[live.ball], live.sensor.cam, bal, approach=there)
+    catch.offtick("model")  # its plans in the planner process, applied after their round trip (catching/offtick.py)
+    return catch
+
+
+LiveCatch = offtick(SteerCatch)  # the live host's Catch (module level: tests swap it)

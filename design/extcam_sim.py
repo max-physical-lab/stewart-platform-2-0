@@ -27,7 +27,7 @@ from balance.exttrack import ExtTracker
 from balance.plant import ASSETS
 from catching.flight import fly
 from catching.observe import Onboard
-from host.flight import Flight, FlightSpec
+from host.flight import G_MM, Flight, FlightSpec
 
 G = 9810.0
 
@@ -101,11 +101,16 @@ def predict_touch(f: Flight, z_touch: float) -> tuple[float, np.ndarray, np.ndar
     if f.x is None:
         return None
     p, v, t = f.x[:3].copy(), f.x[3:].copy(), f.t
+    g = np.array([0.0, 0.0, -G_MM])
+
+    def acc(u):  # (the filter's drag and gravity: host/flightkernel.py _acc)
+        return g - f.c * math.sqrt(u.dot(u)) * u
+
     for _ in range(3000):
-        k1 = f._acc(v)
-        k2 = f._acc(v + 5e-4 * k1)
-        k3 = f._acc(v + 5e-4 * k2)
-        k4 = f._acc(v + 1e-3 * k3)
+        k1 = acc(v)
+        k2 = acc(v + 5e-4 * k1)
+        k3 = acc(v + 5e-4 * k2)
+        k4 = acc(v + 1e-3 * k3)
         p2 = p + 1e-3 * v + 1e-3 ** 2 / 6 * (k1 + k2 + k3)
         v2 = v + 1e-3 / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
         if p2[2] <= z_touch < p[2] or p2[2] <= z_touch and v2[2] < 0 and t > f.t:

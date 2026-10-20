@@ -200,10 +200,10 @@ def test_a_job_the_box_took_back_is_requeued_not_failed_and_never_opportunistic_
     assert "needed the memory; requeued" in out and "is the box, not the job" not in out
     m = _meta(b)
     assert m["opp_kills"] == "1" and m["opp_stops"] == "0" and int(m["opp_lost_s"]) >= 2 * 30, m
-    assert int(m["opp_lost_oom_s"]) == int(m["opp_lost_s"]) and m["opp_lost_gate_s"] == m["opp_lost_low_s"] == "0", m  # the kernel's kill: no stop of ours
+    assert int(m["opp_lost_oom_s"]) == int(m["opp_lost_s"]) and m["opp_lost_low_s"] == "0", m  # the kernel's kill: no stop of ours
     k = json.loads((tmp_path / "out" / "kpi.jsonl").read_text().splitlines()[-1])
     assert k["opp_kills"] == 1 and k["opp_lost_vcpu_h"] > 0 and k["failed"] == 0, k
-    assert k["opp_lost_oom_vcpu_h"] == k["opp_lost_vcpu_h"] and k["opp_lost_gate_vcpu_h"] == k["opp_lost_low_vcpu_h"] == 0, k
+    assert k["opp_lost_oom_vcpu_h"] == k["opp_lost_vcpu_h"] and k["opp_lost_low_vcpu_h"] == 0, k
 
 
 def test_the_batch_stops_an_opportunistic_job_when_available_memory_runs_low(tmp_path):
@@ -228,7 +228,7 @@ def test_the_batch_stops_an_opportunistic_job_when_available_memory_runs_low(tmp
     assert "box memory low" in out and "stopping j2 (opportunistic, the least sunk work" in out, out
     m = _meta(b)
     assert m["opp_stops"] == "1" and m["opp_kills"] == "1", m
-    assert int(m["opp_lost_low_s"]) == int(m["opp_lost_s"]) > 0 and m["opp_lost_gate_s"] == m["opp_lost_oom_s"] == "0", m
+    assert int(m["opp_lost_low_s"]) == int(m["opp_lost_s"]) > 0 and m["opp_lost_oom_s"] == "0", m
     assert b.exit_codes() == {"j1": "0", "j2": "0", "j3": "0"}
 
 

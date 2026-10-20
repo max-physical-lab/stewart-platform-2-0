@@ -51,8 +51,11 @@ from .machine import assets
 from .offtick import metrics as offtick_metrics, offtick, timed
 from .oracle import SEATED_MM, SETTLED_HOP
 from .plan import warm
+from .steer import SteerCatch
 from .stroke import Log, sensed
+from . import worlderr
 from .tickwarm import warm as tickwarm
+from .worlderr import NOMINAL, WorldErr
 
 WARMUP = 0.3  # s at the wait pose before the release
 SAT_MS, OVER_MS = 20.0, 100.0  # a drive saturated this long, past 23° this long: a limit broken (catching/gates.py)
@@ -63,25 +66,25 @@ DURATION = 2.5  # s after it
 
 def run(case: dict, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
         spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
-        level=(0.0, 0.0), duration: float = DURATION, catch: type[Catch] = Catch, hold: float = 0.0, ext=None,
-        told: bool | str = False, belief: str = "command", on_step=None, planner: str = "tick") -> tuple[dict, dict]:
+        level=(0.0, 0.0), duration: float = DURATION, catch: type[Catch] = SteerCatch, hold: float = 0.0, ext=None,
+        told: bool | str = False, on_step=None, planner: str = "tick",
+        world: WorldErr = NOMINAL) -> tuple[dict, dict]:
     """`ext` (balance/exttrack.py ExtOpt): external cameras feed the flight filter (None: the camera under the plate
     alone, as ever). `told`: the host is told the release at once (host/extfeed.py `expect`: the exact release state on
     the nominal flight; "hold": and the cameras no longer correct it, the L3 ceiling); its decision is in the metrics' "told".
     `on_step(p, catch, t0)`: after every step from the release on (catching/trace.py). `planner`: "tick" (the plans in
-    the frame's call) or catching/offtick.py's MODES."""
-    p, runner, live, control = setup(ball, truth, camera, spec, flight, seed, level, catch, ext, planner)
+    the frame's call) or catching/offtick.py's MODES. `world`: the real machine's calibration errors (catching/worlderr.py)."""
+    p, runner, live, control = setup(ball, truth, camera, spec, flight, seed, level, catch, ext, planner, world)
     enabled = gc.isenabled()
     try:
-        return _play(p, runner, live, control, case, spec, duration, hold, told, belief, on_step)
+        return _play(p, runner, live, control, case, spec, duration, hold, told, on_step)
     finally:  # the caller's collector as it was; tickwarm's freeze of the setup undone (else every trial in a pool
         gc.unfreeze()  # worker stays frozen: its plant and cycles never collected, memory growing per trial)
         (gc.enable if enabled else gc.disable)()
 
 
 def _play(p: Plant, runner: Runner, live, control: ControlSpec, case: dict, spec: CatchSpec, duration: float,
-          hold: float, told, belief: str, on_step) -> tuple[dict, dict]:
-    runner.host.belief_kind = belief  # (host/host.py BELIEFS; "command" as Host builds it)
+          hold: float, told, on_step) -> tuple[dict, dict]:
     runner.advance(p.t + spec.rise + WARMUP)
     p.place_ball(case["xy"], case["height"], case.get("v", (0.0, 0.0, 0.0)))
     if hold > 0:  # held still where it starts (a hand, a holder), in the camera's view, then let go
@@ -103,6 +106,7 @@ def _play(p: Plant, runner: Runner, live, control: ControlSpec, case: dict, spec
         # the first-generation one ~1 ms); `run` restores the caller's state after it, as the live host would when idle
     log = Log(p)
     xy, extra = [], []  # the ball's plate-frame xy; [the plate's tilt (deg), the ball's speed on it (mm/s)]
+    tang = []  # |the ball's world xy velocity|, |its xy velocity relative to the plate| (mm/s), |its spin's xy| (rad/s)
     sent = []  # (host t, crank angles sent) per host tick
     while p.t < t0 + duration:
         runner.step()
@@ -114,27 +118,32 @@ def _play(p: Plant, runner: Runner, live, control: ControlSpec, case: dict, spec
         b = p.ball_state() if p.placed else None
         xy.append(b["pos"][:2] if b is not None else np.full(2, np.nan))
         extra.append((float(np.hypot(*p.pose()[3:5])), float(np.linalg.norm(b["vel"])) if b is not None else np.nan))
+        tang.append((float(np.hypot(*b["world_vel"][:2])), float(np.hypot(*b["vel"][:2])), float(np.hypot(*b["spin"][:2])))
+                    if b is not None else (np.nan,) * 3)
     m = {**metrics(log, np.array(xy), live, p, t0, control.target), **limits(log, sent, p)}
     m["lost"] = m["lost"] or bool(m["violated"])  # a catch past the drives' limits is not one
-    m = {**m, **quality(log, np.array(xy), np.array(extra), p, t0, control.target)}
+    m = {**m, **quality(log, np.array(xy), np.array(extra), p, t0, control.target), "touch": touches(log, np.array(xy), np.array(tang), t0)}
     return (m if told_ is None else {**m, "told": told_}), {"log": log.array(), "xy": np.array(xy),
                                                            "events": live.events, "past": list(live.past), "t0": t0}
 
 
 def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
           spec: CatchSpec = CatchSpec(), flight: FlightSpec = FlightSpec(), seed: int = 0,
-          level=(0.0, 0.0), kind: type = Catch, ext=None, planner: str = "tick") -> tuple[Plant, Runner, Catch, ControlSpec]:
-    """The plant (its ball `truth`), and its host in Catch mode (`kind`: Catch or a variant's) on the plant's
+          level=(0.0, 0.0), kind: type = SteerCatch, ext=None, planner: str = "tick",
+          world: WorldErr = NOMINAL) -> tuple[Plant, Runner, Catch, ControlSpec]:
+    """The plant (its ball `truth`), and its host in Catch mode (`kind`: the live host's, SteerCatch, or a variant's) on the plant's
     clock."""
     warm()  # the planner's kernels loaded before the trial, as the live host does (else its first plan's wall
     # time is numba's cache load, 25–35 ms: plan_ms_max)
     nominal = BALLS[ball]
     p, sim, host, sensor, link = sensed(truth or nominal, camera, seed, level, ext)
+    cam = sensor.cam  # the host's: nominal (`world` may move the one that sees)
+    worlderr.apply(world, p, sim, sensor, level, seed)
     control = replace(ControlSpec(), tilt_max=min(ControlSpec().tilt_max, cap(p, ball)))
     home = np.asarray(p.home, float)
-    bal = Balance(Balancer(nominal.k, pivot(p), control), nominal.k, nominal.radius * 1e3, sensor.cam, KFSpec(),
+    bal = Balance(Balancer(nominal.k, pivot(p), control), nominal.k, nominal.radius * 1e3, cam, KFSpec(),
                   fit_lag(ball), base=home)
-    catch = (kind if planner == "tick" else offtick(kind))(nominal, sensor.cam, bal, spec, flight)
+    catch = (kind if planner == "tick" else offtick(kind))(nominal, cam, bal, spec, flight)
     if planner != "tick":
         catch.offtick(planner)  # pyright: ignore[reportAttributeAccessIssue]
         timed(host, catch)
@@ -190,6 +199,19 @@ def quality(log: Log, xy: np.ndarray, extra: np.ndarray, p: Plant, t0: float, ta
     assert ball is not None
     return {"tilt_max": float(np.nanmax(extra[:, 0])), "rest": rest,
             "impulse_max": float(ball.mass * (1 + ball.restitution) * v_rel.max() * 1e-3) if onset.size else None}
+
+
+def touches(log: Log, xy: np.ndarray, tang: np.ndarray, t0: float, n: int = 6) -> list[dict]:
+    """The first n contacts from the release on, each just before its onset: t (s from the release), r (mm from the
+    plate center), vw (the ball's world xy speed: what a plate riding along matches), vr (its xy speed relative to the
+    plate: what friction acts on), w (its spin about the plate's xy axes, rad/s); mm/s."""
+    L = log.array()
+    out = []
+    for i in onsets(L[:, 4], L[:, 2])[:n]:
+        j = max(i - 1, 0)
+        out.append({"t": round(float(L[i, 0] - t0), 4), "r": round(float(np.hypot(*xy[j])), 1),
+                    "vw": round(float(tang[j, 0]), 1), "vr": round(float(tang[j, 1]), 1), "w": round(float(tang[j, 2]), 2)})
+    return out
 
 
 def cap(p: Plant, ball: str) -> float:

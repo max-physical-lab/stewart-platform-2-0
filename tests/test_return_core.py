@@ -111,7 +111,7 @@ def test_pose_maps_agree():
             assert np.abs(sheet_pose(0.0, th, ph, 0.0)[3:5] - np.array(tilt(th, ph))).max() < 1e-9
 
 
-SHEET_SOURCE = "bd6f3ec7908ce6c0"  # sha256[:16] of returning/sheet.py at SHEET 1
+SHEET_SOURCE = "7aec2e5df98dd9f3"  # sha256[:16] of returning/sheet.py at SHEET 1 (re-pinned: typing only, the walk unchanged)
 
 
 def test_sheet_version_follows_its_code():

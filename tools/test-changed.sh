@@ -107,6 +107,7 @@ if [ -n "$rpid" ]; then
       echo "test:changed: retry the cloud: npm run test:changed -- --remote   (or run them here on purpose: SP2_LOCAL=1 npm run test:changed)" >&2
     fi
   fi
+  [ $refused -eq 1 ] || bash -c '. tools/cloud-state.sh && gate_mem_learn "$1"' _ "$rlog" || :  # the gate's measured memory, for the next gates
   if [ $refused -eq 1 ]; then :
   elif [ $rpy -eq 0 ] || [ $rpy -eq 5 ]; then tail -n 3 "$rlog"
   else  # a failure: the whole pytest log (every E line) is kept; a terminal shows only its tail
