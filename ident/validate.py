@@ -28,7 +28,8 @@ POINTS_AT = {"crank_rms_deg": "§3 servo (kp, kv, td, J0)", "crank_max_deg": "§
              "plate_rms_mm": "§2 level / §4 camera", "plate_rms_deg": "§2 level / §4 camera",
              "settle": "§3 servo, §4 latency", "max_r": "§4 latency, §5 ball", "final_rms": "§2 level, §4 camera noise",
              "peak_tilt": "§2 level, §3 servo", "hop": "§5 ball",
-             "f_hz": "§3 servo (kp·kv, J0)", "sigma": "§3 servo (kv, J0)"}
+             "f_hz": "§3 servo (kp·kv, J0)", "sigma": "§3 servo (kv, J0)",
+             "misfit": "the tap (off the centre, or a second mode): redo it"}
 
 
 def _env():
@@ -65,7 +66,7 @@ def measure(d: Dossier, td: float, tau: float) -> dict[str, dict]:
     for n in BALANCE:
         out[f"balance:{n}"] = suite.balance_metrics(d.balance(n))
     ring = tap.ring(d.run("tap"))
-    out["tap"] = {k: ring[k] for k in ("f_hz", "sigma")}
+    out["tap"] = {k: ring[k] for k in ("f_hz", "sigma", "misfit")}
     return out
 
 
@@ -112,6 +113,28 @@ def refit_world(a: dict, perturb: dict | None = None):
                  camera=CameraSpec(latency=a["tau"]), seed=1)
 
 
+TUNE_LIMIT = 0.25  # the tap may ask the §3 fit for at most this much change in kp or kv (a factor 1.25 either way)
+
+
+def tune_to_tap(est: dict, ring_real: dict, pool, scale: dict, iters: int = 2) -> tuple[dict, dict]:
+    """The tap is the authority on the drive's stiffness and damping against a hammer (docs/bringup.md §6): f ∝ √(kp·kv_eff),
+    σ = kv_eff/2, so the sim's kv is scaled by σ_real/σ_sim and its kp by (f_real/f_sim)²·σ_sim/σ_real, from sim taps of
+    the world so far (Newton in the logs, `iters` times). -> (scale, {the tap's ask: kp, kv, after: the sim's f, σ})."""
+    from .record import job
+    scale = {"kp": 1.0, "kv": 1.0, "j0": 1.0, "td": 0.0, **scale}
+    ask = {"kp": 1.0, "kv": 1.0}
+    for _ in range(iters + 1):
+        sim = tap.ring(job(("tap", "tap", refit_world(est, scale), None)))
+        if _ == iters:
+            break
+        a, b = ring_real["sigma"] / sim["sigma"], (ring_real["f_hz"] / sim["f_hz"]) ** 2
+        scale["kv"] *= a
+        scale["kp"] *= b / a
+        ask["kv"] *= a
+        ask["kp"] *= b / a
+    return scale, {**ask, "f_hz": sim["f_hz"], "sigma": sim["sigma"], "ok": all(abs(np.log(v)) <= np.log(1 + TUNE_LIMIT) for v in ask.values())}
+
+
 def main() -> None:
     from .record import record
     ap = argparse.ArgumentParser()
@@ -129,9 +152,13 @@ def main() -> None:
         real = Dossier(a.real) if a.real else Dossier(a.out / "machine") if kept else record(hidden(a.case), a.out / "machine", pool, ik)
         est = analyse(real)
         print("estimates:", json.dumps({k: round(v, 6) for k, v in est.items()}))
-        sim = record(refit_world(est, {k: float(v) for k, v in (x.split('=') for x in a.perturb)}), a.out / "sim", pool, ik, calibrated=False)
+        scale, ask = tune_to_tap(est, tap.ring(real.run("tap")), pool, {k: float(v) for k, v in (x.split("=") for x in a.perturb)})
+        print("tap asks of the fit: kp x%.3f, kv x%.3f (%s); the sim then rings at %.2f Hz, sigma %.0f/s" % (
+            ask["kp"], ask["kv"], "within ±%d %%" % (TUNE_LIMIT * 100) if ask["ok"] else "TOO MUCH: the fit and the tap disagree", ask["f_hz"], ask["sigma"]))
+        sim = record(refit_world(est, scale), a.out / "sim", pool, ik, calibrated=False)
     rep, ok = report(measure(sim, est["td"], est["tau"]), measure(real, est["td"], est["tau"]))
-    (a.out / "report.json").write_text(json.dumps({"estimates": est, "compare": rep, "ok": ok}, default=float, indent=1))
+    ok = ok and ask["ok"]
+    (a.out / "report.json").write_text(json.dumps({"estimates": est, "tap_ask": ask, "compare": rep, "ok": ok}, default=float, indent=1))
     print(show(rep))
     print("PASS" if ok else "FAIL")
     raise SystemExit(0 if ok else 1)

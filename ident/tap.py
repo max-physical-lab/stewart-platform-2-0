@@ -52,10 +52,10 @@ def _fit_one(f, s, phi, t, ys):
 
 
 def ring(run) -> dict:
-    """{f_hz, sigma (1/s), rms (rad of crank, the residual), onset (s into the run)}; f = nan if no tap was seen."""
+    """{f_hz, sigma (1/s), rms (rad of crank, the residual), misfit (rms over the signal's), onset (s into the run)}; nan if no tap was seen."""
     onset, legs = deviations(run)
     if not np.isfinite(onset):
-        return {"f_hz": float("nan"), "sigma": float("nan"), "rms": float("nan"), "onset": float("nan")}
+        return {k: float("nan") for k in ("f_hz", "sigma", "rms", "onset", "misfit")}
     t, ys = [], []
     for tt, d in legs:
         w = (tt >= onset - 0.002) & (tt < onset + RING_S)
@@ -67,4 +67,6 @@ def ring(run) -> dict:
                    options={"xatol": 0.01, "fatol": 1e-20, "maxiter": 600,
                             "initial_simplex": [[f0, s0, p0], [f0 + 0.5, s0, p0], [f0, s0 * 1.15, p0], [f0, s0, p0 + 0.2]]})
     n = sum(len(y) for y in ys)
-    return {"f_hz": float(sol.x[0]), "sigma": float(sol.x[1]), "rms": float(np.sqrt(sol.fun / n)), "onset": float(onset - run.tick_t[0])}
+    sig = float(np.sqrt(sum(float(y @ y) for y in ys) / n))
+    return {"f_hz": float(sol.x[0]), "sigma": float(sol.x[1]), "rms": float(np.sqrt(sol.fun / n)), "onset": float(onset - run.tick_t[0]),
+            "misfit": float(np.sqrt(sol.fun / n) / sig)}  # residual over signal: a tap off the centre rings two modes, one waveform fits badly
