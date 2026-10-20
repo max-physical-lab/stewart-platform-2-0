@@ -10,7 +10,7 @@ Each trial draws (uniform unless noted; balance/scenarios.py runs it):
 - the hidden level error: roll and pitch each within ±LEVEL deg.
 A trial succeeds when the ball stays on the plate and settles (scenarios.py).
 
-    uv run python -m balance.montecarlo [-n 200] [--seed 0] [-j N] [--ctl k=v,…] [--kf k=v,…] [-o design/out/balance]
+    uv run python -m balance.montecarlo [-n 200] [--seed 0] [-j N] [--ctl k=v,…] [--kf k=v,…] [--shard i/k] [-o design/out/balance]
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
+from space import shard
 from space.cores import count, workers
 
 from .control import ControlSpec, overrides
@@ -69,20 +70,8 @@ def trial(args) -> dict:
     return {"i": i, "case": case, "ball": ball, "latency": cam.latency, "noise_px": cam.noise_px, **m}
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("-n", type=int, default=200)
-    ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("-j", type=count, default=None, help="worker processes")
-    ap.add_argument("--ctl", default="", help="ControlSpec overrides, k=v,k=v")
-    ap.add_argument("--kf", default="", help="KFSpec overrides, k=v,k=v")
-    ap.add_argument("-o", "--out", type=Path, default=ROOT / "design" / "out" / "balance")
-    args = ap.parse_args()
-    args.out.mkdir(parents=True, exist_ok=True)
-    rng = np.random.default_rng(args.seed)
-    jobs = [(i, *draw(rng)) for i in range(args.n)]
-    with ProcessPoolExecutor(args.j or workers(), initializer=_init, initargs=(args.ctl, args.kf)) as ex:  # space/cores.py
-        trials = list(ex.map(trial, jobs))
+def result(n: int, seed: int, ctl: str, kf: str, trials: list[dict]) -> dict:
+    """The run's report from its trials (all of them, or a merge's): the settling per kind, printed."""
     ok = [t for t in trials if not t["lost"] and t["settle"] is not None]
     summary = {}
     for kind in KINDS:
@@ -94,11 +83,33 @@ def main() -> None:
         s = summary[kind]
         print(f"{kind:7} {s['ok']:3}/{s['n']:3} settle  lost {s['lost']}  "
               f"median {_f(s['settle_median'])} s  p90 {_f(s['settle_p90'])} s")
-    res = {"n": args.n, "seed": args.seed, "ctl": args.ctl, "kf": args.kf, "summary": summary, "trials": trials}
+    return {"n": n, "seed": seed, "ctl": ctl, "kf": kf, "summary": summary, "trials": trials}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("-n", type=int, default=200)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("-j", type=count, default=None, help="worker processes")
+    ap.add_argument("--ctl", default="", help="ControlSpec overrides, k=v,k=v")
+    ap.add_argument("--kf", default="", help="KFSpec overrides, k=v,k=v")
+    ap.add_argument("-o", "--out", type=Path, default=ROOT / "design" / "out" / "balance")
+    shard.add(ap)
+    args = ap.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(args.seed)
+    jobs = shard.take([(i, *draw(rng)) for i in range(args.n)], args.shard)  # all drawn first: k shards = the whole run
+    with ProcessPoolExecutor(args.j or workers(), initializer=_init, initargs=(args.ctl, args.kf)) as ex:  # space/cores.py
+        trials = list(ex.map(trial, jobs))
+    res = result(args.n, args.seed, args.ctl, args.kf, trials)
+    if args.shard:  # the merge (tools/shardmerge.py) summarises and draws
+        (args.out / shard.name("montecarlo", args.shard)).write_text(json.dumps({**res, "shard": list(args.shard)}))
+        print(f"shard {args.shard[0]}/{args.shard[1]}: {len(trials)} trials -> {args.out}")
+        return
     (args.out / "montecarlo.json").write_text(json.dumps(res))
     from .plots import montecarlo_figure
     montecarlo_figure(res, args.out)
-    print(f"{len(ok)}/{args.n} succeed -> {args.out}")
+    print(f"{sum(s['ok'] for s in res['summary'].values())}/{args.n} succeed -> {args.out}")
 
 
 if __name__ == "__main__":

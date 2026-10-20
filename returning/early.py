@@ -27,7 +27,8 @@ POLICY = 0.1  # s: commit when the camera's estimate is predicted later than thi
 FPS, LATENCY = 120.0, 0.02  # the camera's (balance/sensor.py CameraSpec's nominal)
 
 
-def ready(cam: Camera, ball: Ball, t, p, spec, top_z: float, rng=None) -> float | None:
+def ready(cam: Camera, ball: Ball, t, p, spec, top_z: float, rng=None, fps: float = FPS,
+          latency: float = LATENCY) -> float | None:
     """t (s) at which the host's estimate of the flight (t, p mm) would pass its gates and its plan be in
     force (+ LATENCY + spec.plan_delay); None if the ball reaches top_z (the plate's top) first. rng: the
     camera's pixel noise on the frames (None: none, the gates' covariance alone)."""
@@ -35,7 +36,7 @@ def ready(cam: Camera, ball: Ball, t, p, spec, top_z: float, rng=None) -> float 
     f = Flight(cam, ball, lambda _t: (-np.inf, 0.0))
     R = np.eye(3)
     r = ball.radius * 1e3
-    for te in np.arange(t[0], t[-1], 1 / FPS):
+    for te in np.arange(t[0], t[-1], 1 / fps):
         q = np.array([np.interp(te, t, p[:, i]) for i in range(3)])
         if q[2] - r < top_z:
             return None
@@ -48,7 +49,7 @@ def ready(cam: Camera, ball: Ball, t, p, spec, top_z: float, rng=None) -> float 
         f.frame(SimpleNamespace(t=te, px=px, d_px=d), R)
         est = f.at(te)
         if est["ok"] and est["n"] >= spec.n_min and est["sigma_vz"] <= spec.sigma_vz:
-            return te + LATENCY + spec.plan_delay
+            return te + latency + spec.plan_delay
     return None
 
 

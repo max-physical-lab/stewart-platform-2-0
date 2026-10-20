@@ -12,6 +12,8 @@ fwsend's own AIM, 0.75): skipped, held for replies) whose
 branches the live one seldom takes. A speed-up of the delivery must not change a bit; a
 change of what it sends re-records the goldens (and reruns host.delivery: web/assets/delivery.json)."""
 
+SELECTED_BY = ("web/assets/stewart.xml", "web/assets/rig.json", "web/assets/servo.json", "web/assets/delivery.json", "twin/materials.json")  # the plant and its timing: a rebuild changes the trace, so the goldens must run (face-slack turned this red unseen)
+
 import hashlib
 
 import numpy as np

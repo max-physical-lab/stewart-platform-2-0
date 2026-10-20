@@ -51,6 +51,10 @@ bash tools/cloud-batch.sh add [--dir <checkout>] <owner> <ref> <n> <est_min> <�
 
 「開機→灌滿→關機」批次執行器：重工作不各自開箱，一律經主 session 加進佇列（`design/out/cloud-queue.tsv`，ref 入列時解成 SHA）；**佇列是活的**：`run` 每個 tick 重讀佇列，執行中 `add` 的工作照 LPT/槽上限接著排；`--follow M` 佇列空了還等 M 分鐘新工作才收尾（空佇列則等到第一個工作才開機）；`add --dir` 讓該工作以那個 checkout 為 cwd 跑 cloud-run（它的 web/assets、cad/out 從那出貨，預設 add 所在 checkout）；`list --running` 列執行中工作的已跑時間與 busy/槽數（同數字在 `batch-<UTC>/status`）；busy < 60 % 槽數超過 3 分鐘 log 印 `box underused`，這時該再 add。`run` 開一次暖機（`cloud-up.sh`），依 est 由長到短（LPT）以 `cloud-run.sh -w n` 平行送出、小工作補空檔，同時跑的 n 總和 ≤ S（預設 1.25 × 箱 vCPU，讀 `$CLOUD_STATE/vcpu`，否則 32）；20 分鐘 log 沒新輸出就殺掉標 stalled，失敗不擋其他工作，Ctrl-C 殺子行程後仍寫摘要並關機；佇列清空即 `cloud-up.sh --down`（`--keep` 不關）。完成或失敗的行移到 `cloud-queue.done.tsv`（exit、wall）；log 與 `sar -u` 在 `design/out/cloud/batch-<UTC>/`，摘要 `batch-<UTC>.md`（各工作 exit／wall／copy-back 目錄、買的 vCPU·h 對用掉的、本批花費）。測試 `tests/test_cloud_batch.py`（stub 的 run／up）。
 
+## 分片：`--shard i/k`（`space/shard.py`、`tools/shardmerge.py`）
+
+`balance.montecarlo`、`host.limits`、`host.battery` 接受 `--shard i/k`（0 ≤ i < k）：只做工作清單的第 i、i+k、i+2k… 個（輪流分發，各分片貴賤搭配；清單與 k 無關，Monte Carlo 的試驗先抽完再分，所以 k 個分片＝整個 run）。分片在 `-o` 目錄寫 `montecarlo.i-of-k.json`／`limits.i-of-k.json`／`report.i-of-k.json`（不畫圖、不寫 Markdown）；k 個都回到同一目錄後 `uv run python tools/shardmerge.py <目錄>` 合併成整個 run 的 `montecarlo.json`／`limits.json`+`.md`／`report.json`+`.md`+`bode.png`（缺分片、k 不同、設定不同一律拒絕；wall_s 取最慢的分片）。battery 的 chirp 頻率響應在分片 0。排程器自動分片以這個慣例為準：例 `uv run python -m balance.montecarlo -n 1000 --shard 3/8 -j 16 -o design/out/limits/mc`，8 個分片各自 `-o` 同一個 copy-back 目錄即可。
+
 ## 歷史：felix（已退役）
 
 felix（M3 Air 常駐機）2026-10-19 起不再是重工作通道，被上面的 AWS 箱取代；`tools/felix-run.sh`、`felix-gc.sh`、`felix-lib.sh`、`felix-slot.sh`、`felix-deploy.sh`、`felix-serve.sh`、`felix-test.sh` 與 launch.json 的 `twin-felix`／`twin-felix-ref` 仍留在 repo 但不用。`tools/felix-run.sh <ref> '<指令>' [路徑…]` 的做法（ref 的 checkout 解到 /tmp/sp2-run-*，nice 10，排 2 個 run 槽，完事複製回 `design/out/felix/<短 ref>/`，清掉 felix 上的 worktree 與 refs/runs）是 cloud-run 的前身。

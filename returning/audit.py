@@ -24,6 +24,7 @@ import numpy as np
 from space.cores import workers
 from space.space import FAST
 
+from . import shard
 from .bench import TARGETS, case_of
 from .reach import INCOMING, OUT, setup
 
@@ -74,14 +75,17 @@ def job(args) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("-n", type=int, default=1)
+    shard.add(ap)
     ap.add_argument("--balls", nargs="*", default=["golf"])
     a = ap.parse_args()
-    jobs = [(b, i, tg, s) for b in a.balls for i in range(len(INCOMING)) for tg in TARGETS for s in range(a.n)]
+    jobs = shard.take([(b, i, tg, s) for b in a.balls for i in range(len(INCOMING)) for tg in TARGETS
+                       for s in range(a.n)], a.shard)
     t0 = time.time()
     with ProcessPoolExecutor(workers(), mp.get_context("spawn")) as ex:
         rows = list(ex.map(job, jobs, chunksize=1))
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "audit.json").write_text(json.dumps(rows, default=float))
+    out = OUT / f"audit{shard.suffix(a.shard)}.json"
+    out.write_text(json.dumps(rows, default=float))
     st = [r for r in rows if "plan" in r]
     for k in ("plan", "sheet", "plate"):
         ok = [r[k]["ok"] for r in st if r.get(k)]
@@ -89,7 +93,7 @@ def main() -> None:
         for r in st:
             if r.get(k) and not r[k]["ok"]:
                 print(f"   {r['ball']} {r['incoming']} d {r['d']} az {r['az']}: {r[k].get('stop', r[k])}")
-    print(f"-> {OUT / 'audit.json'} ({len(rows)} trials, {len(st)} strikes, {time.time() - t0:.0f} s)")
+    print(f"-> {out} ({len(rows)} trials, {len(st)} strikes, {time.time() - t0:.0f} s)")
 
 
 if __name__ == "__main__":

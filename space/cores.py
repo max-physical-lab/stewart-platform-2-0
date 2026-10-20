@@ -17,7 +17,9 @@ it to ncpu/2 (the suite), tools/felix-slot.sh (tools/felix-run.sh) to ncpu/4
 per run slot, two slots: together they fill the machine. The caps are ceilings,
 not reservations (workers() still takes only the idle cores), and no half is set
 aside for the live twin: it keeps its priority through the lanes' nice 10.
-tools/lane.sh <n> sets n for a heavy job here (slots of a memory-sized pool).
+tools/lane.sh <n> sets n for a heavy job here (slots of a memory-sized pool) and SP2_LANE_GRANT: the
+lane has reserved those n, so the job runs n, not the cores idle at its start (on a shared cloud box a
+job started beside others took 9 of its 24 slots and held the rest idle for its whole run).
 
     uv run python -m space.cores    # prints the count (package.json: node --test)
 """
@@ -51,8 +53,8 @@ def count(v: str) -> int:
 
 def workers() -> int:
     n = cap()
-    if n == 1:
-        return 1
+    if n == 1 or os.environ.get("SP2_LANE_GRANT"):  # a lane's grant: its n are reserved
+        return n
     idle = (os.cpu_count() or 1) * (1 - psutil.cpu_percent(WINDOW) / 100)
     return max(1, min(n, round(idle)))
 
