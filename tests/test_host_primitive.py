@@ -95,8 +95,8 @@ def test_the_ball_is_kicked_and_pushed(live):
     assert (v1 - v0)[0] > 100  # 0.01 N·s on 46 g: ~220 mm/s
     live._apply({"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "stream", "dir": [0, 1, 0]})
     e = _last(_go(live, 0.01))
-    live._apply({"type": "sim", "action": "stream", "id": e["id"], "vec": [0, 0.1, 0]})
-    assert p.push[1] == pytest.approx(0.1)
+    live._apply({"type": "sim", "action": "stream", "id": e["id"], "vec": [0, 0.04, 0]})
+    assert p.push[1] == pytest.approx(0.04)
     live._apply({"type": "sim", "action": "undisturb"})
     assert not p.push.any()
 
