@@ -35,6 +35,7 @@ import numpy as np
 from balance.ball import BALLS
 from space.cores import workers
 
+from . import shard
 from .bench import TOL
 from .early import POLICY, PRIORS, perturb
 from .early import ready as early_ready
@@ -183,11 +184,14 @@ def main() -> None:
     ap.add_argument("--n-min", type=int, default=None, help="frames before a plan (ReturnSpec.n_min)")
     ap.add_argument("--sigma-vz", type=float, default=None, help="mm/s gate (ReturnSpec.sigma_vz)")
     ap.add_argument("--tag", default="", help="prior<tag>.json")
+    shard.add(ap)
     a = ap.parse_args()
     t0 = time.time()
     cam = {"fps": a.fps, "latency": a.latency}
     gates = {k: v for k, v in (("n_min", a.n_min), ("sigma_vz", a.sigma_vz)) if v is not None}
-    jobs = [(b, i, pr, a.n, cam, gates) for b in a.balls for i in range(len(INCOMING)) for pr in a.priors]
+    jobs = shard.take([(b, i, pr, a.n, cam, gates) for b in a.balls for i in range(len(INCOMING)) for pr in a.priors],
+                      a.shard)
+    a.tag += shard.suffix(a.shard)
     with ProcessPoolExecutor(min(workers(), len(jobs)), mp.get_context("spawn")) as ex:
         rows = list(ex.map(job, jobs))
     tot = {}

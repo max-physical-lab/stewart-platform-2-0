@@ -37,6 +37,7 @@ from balance.ball import BALLS
 from balance.sensor import CameraSpec
 from space.cores import workers
 
+from . import shard
 from .reach import INCOMING, OUT, setup
 
 TARGETS = [(d, az) for d in (0.5, 1.0, 1.5, 2.0, 3.0) for az in (180.0, 135.0, 90.0)]
@@ -107,6 +108,7 @@ def summary(rows: list[dict]) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("-n", type=int, default=4, help="machine samples per (incoming, target)")
+    shard.add(ap)
     ap.add_argument("--balls", nargs="*", default=["golf", "pingpong"])
     ap.add_argument("--incoming", nargs="*", type=int, default=list(range(len(INCOMING))))
     ap.add_argument("--workers", type=int, default=None)
@@ -127,9 +129,10 @@ def main() -> None:
             print(f"{k:32} planned {v['planned']:.2f} hit {v['hit']:.2f} err p50 {v['err_p50']} p90 {v['err_p90']} "
                   f"σ_L {v['sigma_L']}")
         return
-    out = OUT / (("bench" if a.throws == 1 else f"bench{a.throws}") + a.tag + ".json")
-    jobs = [(b, i, tg, s, a.throws, not a.no_learn, a.mismatch, a.launch, a.told,
-             {} if a.sigma_vz is None else {"sigma_vz": a.sigma_vz}) for b in a.balls for i in a.incoming for tg in TARGETS for s in range(a.n)]
+    out = OUT / (("bench" if a.throws == 1 else f"bench{a.throws}") + a.tag + shard.suffix(a.shard) + ".json")
+    jobs = shard.take([(b, i, tg, s, a.throws, not a.no_learn, a.mismatch, a.launch, a.told,
+                        {} if a.sigma_vz is None else {"sigma_vz": a.sigma_vz})
+                       for b in a.balls for i in a.incoming for tg in TARGETS for s in range(a.n)], a.shard)
     t0 = time.time()
     with ProcessPoolExecutor(a.workers or workers(), mp.get_context("spawn")) as ex:
         rows = []
