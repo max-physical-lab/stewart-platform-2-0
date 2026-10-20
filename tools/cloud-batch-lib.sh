@@ -146,19 +146,19 @@ hold_box() {  # a lease on the box, renewed every SP2_BATCH_LEASE_S (60) s in th
   lease_pid=$!
 }
 
-head_eta() {  # head_eta <need>: seconds until the running jobs, each at its estimate, free enough slots for a job of <need> (0 = overdue)
-  local j now; now=$(bnow)
-  for j in $running; do echo "$(( $(cat "$bdir/${J_id[j]}.t0") + J_est[j] * 60 - now )) ${J_n[j]}"; done \
-    | sort -n | awk -v b="$busy" -v s="$SLOTS" -v need="$1" '
-        function ok() { return (b + need <= s || b == 0) }
-        { if (ok()) { print 0; done = 1; exit } b -= $2; if (ok()) { print ($1 < 0 ? 0 : $1); done = 1; exit } }
+head_eta() {  # head_eta <i>: seconds until the running jobs, each at its estimate, free the slots AND the memory job <i> needs (0 = now)
+  local j now; now=$(bnow)  # slots alone are not enough: a head that fits the slots but not the memory would wait forever (10-20)
+  for j in $running; do echo "$(( $(cat "$bdir/${J_id[j]}.t0") + J_est[j] * 60 - now )) ${J_n[j]} ${J_chg[j]}"; done \
+    | sort -n | awk -v b="$busy" -v s="$SLOTS" -v need="${J_n[$1]}" -v m="$memuse" -v mb="$MEMBUDGET" -v nm="$(( J_n[$1] * J_mb[$1] ))" '
+        function ok() { return ((b + need <= s && (mb <= 0 || m + nm <= mb)) || b == 0) }
+        { if (ok()) { print 0; done = 1; exit } b -= $2; m -= $3; if (ok()) { print ($1 < 0 ? 0 : $1); done = 1; exit } }
         END { if (!done) print (ok() ? 0 : 999999999) }'
 }
 
 start_pending() {  # LPT order, but the widest waiting job is not starved by narrower ones (what lane.sh's queue does with RAM):
   # the head is the widest job that has not fit for at least 2 consecutive ticks (ties: LPT order). While it does not fit, later jobs
-  # get only the slots left after setting its need aside, unless their estimate is shorter than the time until it can start
-  # (conservative backfill: they are out of the way before the head needs the slots).
+  # get only the slots and memory left after setting its need aside, unless their estimate is shorter than the time until it can
+  # start (conservative backfill: they are out of the way before the head needs the slots and the memory).
   local i head= need eta=
   for i in $order; do
     if [ "${J_blk[i]:-0}" -ge 2 ] && { [ -z "$head" ] || [ "${J_n[i]}" -gt "${J_n[head]}" ]; }; then head=$i; fi
@@ -174,8 +174,9 @@ start_pending() {  # LPT order, but the widest waiting job is not starved by nar
     fi
     if [ -n "$head" ] && [ "$i" != "$head" ]; then
       need=${J_n[head]}
-      if [ $((busy + J_n[i] + need)) -gt "$SLOTS" ]; then
-        [ -n "$eta" ] || eta=$(head_eta "$need")
+      if [ $((busy + J_n[i] + need)) -gt "$SLOTS" ] || { [ "$MEMBUDGET" -gt 0 ] && \
+           [ $((memuse + J_n[i] * J_mb[i] + need * J_mb[head])) -gt "$MEMBUDGET" ]; }; then
+        [ -n "$eta" ] || eta=$(head_eta "$head")
         if [ $((J_est[i] * 60)) -ge "$eta" ]; then pend=$((pend + 1)); continue; fi
       fi
     fi
