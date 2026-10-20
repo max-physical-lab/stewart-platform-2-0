@@ -5,7 +5,7 @@ from ident.homing import Homing
 rig = json.load(open("web/assets/rig.json"))
 ik = CrankIK(rig)
 H0 = np.array([0, 0, 30, 0, 0, 0.])
-def at(*d): return H0 + np.array(d, float)
+def at(*d): return H0 + np.array(list(d) + [0] * (6 - len(d)), float)
 SETS = {
  "home": [H0],
  "home+xy4": [H0, at(25, 0), at(-25, 0), at(0, 25), at(0, -25)],
