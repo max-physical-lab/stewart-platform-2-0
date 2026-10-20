@@ -7,17 +7,18 @@
 // the machine slides where the plate is dragged past it); in Move it sets
 // the target for Go. It is the Move tool's owner (pointer.js): a press on the
 // plate with Move picked; a press elsewhere orbits, and a press that does not
-// travel is the pick's click (pick.js). Escape puts the plate back where the
-// drag began. The arithmetic is dragmath.js; no geometry here but the
-// platform's ids and center (rig.json).
+// travel is the pick's click (pick.js). Escape: in Move the plate goes back where
+// the drag began; in Stream it stops where it last streamed (no second target is
+// sent). The arithmetic is dragmath.js; no geometry here but the platform's ids
+// and center (rig.json).
 import { BATCHED } from '../shared/batch.js';
 import { dragKind, dragPlane, dragPose, planeHit } from './dragmath.js';
 
 const TRAVEL = 5; // px before a press on the plate is a drag (less: a click, pick.js)
 
 // router: pointer.js; active() -> a drag may start (a slider mode, powered, connected); pose() -> the target now;
-// onDrag(pose) while it drags, onDrop(pose) when it ends.
-export function attachDrag(app, camera, router, { active, pose, onDrag, onDrop }) {
+// onDrag(pose) while it drags, onDrop(pose) when it ends; streaming() -> Stream (an Escape then keeps the last streamed pose).
+export function attachDrag(app, camera, router, { active, pose, onDrag, onDrop, streaming = () => false }) {
   const { v, parts, rig } = app, { THREE } = v;
   const canvas = v.renderer.domElement, ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   ray.layers.enable(BATCHED);
@@ -80,7 +81,7 @@ export function attachDrag(app, camera, router, { active, pose, onDrag, onDrop }
     frame = 0;
     next = null;
     if (drop && p.last) onDrop(p.last); // the pointer's pose: the Target may have kept its last reachable one
-    else if (!e) onDrop(p.start);
+    else if (!e && !streaming()) onDrop(p.start); // Move: back to the start; Stream: it stays where it was streamed
   }
   // the cursor over the plate (the router asks at most every 50 ms)
   router.add({ name: 'pose', tool: 'move', prio: 1, claim, hover: (e) => (active() && grabAt(e.clientX, e.clientY) ? 'move' : null) });

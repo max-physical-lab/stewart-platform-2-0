@@ -18,8 +18,11 @@ export function movePanel({ running, go: send, getTarget, check }) {
   const out = el('output', {}, '60 %');
   range.addEventListener('input', () => { out.textContent = `${range.value} %`; });
   const speed = { get: () => +range.value };
+  const goBtn = button('Go', go, true), goTitle = 'Go: plan the move from the machine\'s setpoint and run it';
+  let blocked = null; // why Go waits (paused, power off, no link: gate()), null: it does not
 
   function go() {
+    if (blocked) { status.set(blocked, 'warn'); return; }
     if (verdict === 'collides') { status.set('the target collides — move it first (see Collision)', 'bad'); return; }
     if (verdict === 'unreachable') { status.set('the target is unreachable', 'bad'); return; }
     if (verdict !== 'clear') { pendingGo = true; status.set('checking the target…'); check(); return; }
@@ -31,8 +34,18 @@ export function movePanel({ running, go: send, getTarget, check }) {
 
   return {
     // on the Target window's last row, then its two lines under it
-    tail: [el('label', { class: 'speed' }, range, out), button('Go', go, true)],
+    tail: [el('label', { class: 'speed' }, range, out), goBtn],
     notes: [status.root, info.root],
+    // why Go waits (null: it does not): disabled with the reason as its title, and said on the line
+    gate: (why) => {
+      if (blocked && !why) status.set('');
+      blocked = why;
+      goBtn.disabled = !!why;
+      goBtn.title = why ?? goTitle;
+      if (why) status.set(why, 'warn');
+    },
+    // Escape: a Go waiting for its check is dropped (never sent)
+    escape: () => { if (!pendingGo) return; pendingGo = false; status.set(''); },
     // collision verdict on the current target (inspect.js onResult)
     verdict: (v) => {
       verdict = v;

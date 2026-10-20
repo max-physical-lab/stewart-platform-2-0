@@ -57,7 +57,7 @@ export function status(f, { mode, goal = null, target, settle }) {
   if (mode === 'balance' || mode === 'catch') {
     const ball = f.sim ? f.sim.ball : undefined; // undefined: a real machine (no world to ask)
     if (!h.est) return ball === null
-      ? { text: 'no ball', tone: 'cool', detail: d, say: 'Place or Drop one (the simulated world’s hand)' }
+      ? { text: 'no ball', tone: 'cool', detail: d, say: 'Place one (the Pitcher’s Place: the simulated world’s hand)' }
       : { text: 'looking', tone: 'cool', detail: d, say: 'the camera has not found the ball yet' };
     const r = Math.hypot(h.est.pos[0] - target[0], h.est.pos[1] - target[1]);
     const v = Math.hypot(...h.est.vel);
@@ -66,7 +66,7 @@ export function status(f, { mode, goal = null, target, settle }) {
       : { text: 'balancing', tone: 'hot', detail: d, say: `ball ${r.toFixed(1)} mm from the target, ${v.toFixed(0)} mm/s` };
   }
   if (h.limit) return { text: 'at the limit', tone: 'hot', detail: d,
-    say: `the target is outside the motion space: the host goes as far as it can (${h.limit})` };
+    say: outOfReach(`outside the motion space (${h.limit}): the host goes as far as it can`) };
   if (h.move) return { text: `moving ${(100 * h.move.progress).toFixed(0)} %`, tone: 'hot', detail: d,
     say: 'minimum-jerk move: zero speed and acceleration at both ends, timed by the busiest drive' };
   if (goal && near(h.pose, goal)) return { text: 'at target', tone: 'fine', detail: d,
@@ -95,9 +95,35 @@ function catching(h, sim) {
         + `${PLANS[next.kind] ?? ''}${n}` };
     case 'seated': return { own: true, text: 'seated', tone: 'fine', say: `on the plate at rest: Balance takes it${n}` };
     default: return { own: true, text: 'waiting', tone: 'cool', say: (sim && sim.ball === null
-      ? `level at ${at}: Drop a ball (the Pitcher)` : `level at ${at}, watching for a ball`) + n };
+      ? `level at ${at}: Place a ball (the Pitcher)` : `level at ${at}, watching for a ball`) + n };
   }
 }
+
+// The page's gate (main.js gateOf): what it may send the host, and why it may not. gate {up, paused, off, real}:
+// up the link, paused the simulation (Pause, or asked), off the power, real a machine with no simulation (hello).
+export const WHY = { down: 'Not connected to the host', paused: 'Paused: Resume first', off: 'Power is off',
+  real: 'Real machine: no simulation' };
+export function gateFrom({ up, paused, off, real }) {
+  return { ok: !!up && !paused && !off, down: !up, paused: !!paused, off: !!off, real: !!real };
+}
+// why a control is unavailable, its first reason (null: available). sim: a simulator's control (a real machine
+// has none); off: power is a reason for it (the Pitcher's is not: the world runs without the drives).
+export function whyNot(g, { sim = false, off = true } = {}) {
+  if (g.down) return WHY.down;
+  if (g.paused) return WHY.paused;
+  if (off && g.off) return WHY.off;
+  if (sim && g.real) return WHY.real;
+  return null;
+}
+// the one format of a target the host cannot reach (target.js, pose.js)
+export const outOfReach = (reason) => `out of reach: ${reason}`;
+// the Target's line under its sliders: what they do now (a reason when they are locked). A Move draft is not sent
+// until Go: paused, it is asked for its walls on Resume (main.js), so its line says that
+export const PAUSED_DRAFT = 'Paused: applies on Resume';
+export const targetHint = (mode, why) => {
+  if (mode === 'stream') return why ?? 'Stream: live';
+  return why === WHY.paused ? PAUSED_DRAFT : 'draft: Go to send';
+};
 
 // The timeline under the pose strip: a move's or a script's progress, else null.
 export function progress(f) {
