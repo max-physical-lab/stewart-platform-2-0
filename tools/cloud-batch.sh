@@ -123,7 +123,7 @@ cmd_list() {
 
 finish() {
   local i
-  trap - EXIT INT TERM
+  trap - EXIT INT TERM USR1
   set +e
   rm -f "$Q.run"
   kill_tree "$up_pid"  # (a cloud-up still starting a box)
@@ -163,6 +163,9 @@ cmd_run() {
   summary=${SP2_BATCH_OUT:-$top/design/out/cloud}/batch-$stamp.md
   t_start=$(bnow)
   trap 'interrupted=1; exit 130' INT TERM
+  # USR1 = a handoff (a restart onto new scheduler code): the running jobs end as on an interrupt, but the box stays up for the
+  # next runner (2026-10-20: a TERM restart stopped it, and the new runner's start then hit the stop's IncorrectSpotRequestState)
+  trap 'interrupted=1 keep=1; exit 130' USR1
   trap finish EXIT
   echo "$$ $bdir" > "$Q.run"  # `list --running` finds the live run (and its status file) here
   refresh_jobs  # so an interrupt during boot still lists every job in the summary

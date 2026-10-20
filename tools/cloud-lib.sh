@@ -87,7 +87,7 @@ cloud_resume() {
   cloud_budget_ok || return 1
   # (a box stopped a moment ago: its spot request takes a few seconds to turn `disabled`, and until then the start
   # is refused with IncorrectSpotRequestState; launching a new one instead hits the spot vCPU quota)
-  for i in 1 2 3 4 5 6; do
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24; do  # (~2 min: 2026-10-20 it took over 30 s)
     if aws ec2 start-instances --instance-ids "$stopped_id" >/dev/null 2>"$tmp/launch.err"; then started=1; break; fi
     grep -q IncorrectSpotRequestState "$tmp/launch.err" || break
     sleep "${SP2_CLOUD_START_RETRY:-5}"

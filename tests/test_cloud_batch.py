@@ -4,6 +4,7 @@ fake clock and ends the stub jobs on the test's word, so the result does not dep
 The box side (lease, a box that went away, wide jobs, ids) is test_cloud_batch_box.py."""
 
 import re
+import signal
 import subprocess
 
 from batch_driver import ROOT, T0, Batch, Run
@@ -88,6 +89,19 @@ def test_interrupt_kills_children_summarises_and_downs(tmp_path):
     assert b.ups() == ["up", "up --down"]
     assert "killed" in b.summary().read_text()
     assert "j1" in b.sh("list").stdout and not b.done()  # an interrupted job stays queued
+
+
+def test_a_handoff_ends_the_jobs_but_leaves_the_box_up(tmp_path):
+    """USR1 (a restart onto new scheduler code): the jobs end and stay queued as on an interrupt, the lease is dropped, the box stays up."""
+    b = Batch(tmp_path)
+    b.add("a", 2, 50, "a")
+    r = Run(b)
+    r.step()
+    r.p.send_signal(signal.SIGUSR1)
+    out = r.out()
+    assert r.p.returncode == 130 and "summary" in out
+    assert b.ups() == ["up"] and any(ln.startswith("up --release batch-") for ln in b.lines())
+    assert "j1" in b.sh("list").stdout and not b.done()
 
 
 def test_a_job_added_mid_run_is_scheduled_without_follow(tmp_path):
