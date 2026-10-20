@@ -7,7 +7,8 @@ import { GESTURES, SURFACE, activeOf, icon } from './gicons.js';
 
 const fmt = (s) => (s.f1 ? `${s.f.toFixed(1)}→${s.f1.toFixed(1)}Hz` : s.f ? `${s.f.toFixed(1)}Hz` : s.phase === 'charge' ? `${Math.round(100 * s.frac)}%` : s.level === undefined ? '' : `${+s.level.toPrecision(2)}`);
 
-// ctx: {win, router (pointer.js), hover(surface | null), copy(), stop(), weight(el)}; state(s): gesture.js's `ui`
+// ctx: {win, router (pointer.js), busy() (a press is live), hover(surface | null), copy(), copyable (is there a load yet), stop(),
+// weight(el)}; state(s): gesture.js's `ui`; copyable(has): there is a load to copy now
 export function mountDock(ctx) {
   const root = document.createElement('div');
   root.className = 'gui gui-a-dock';
@@ -17,8 +18,8 @@ export function mountDock(ctx) {
     const c = document.createElement('div');
     c.className = 'g-ic';
     c.innerHTML = `${icon(g, 30)}<span class="g-badge"></span>`;
-    c.addEventListener('pointerenter', () => ctx.hover(SURFACE[g]));
-    c.addEventListener('pointerleave', () => ctx.hover(null));
+    c.addEventListener('pointerenter', () => { if (!ctx.busy()) ctx.hover(SURFACE[g]); }); // not while a press has the surface lit
+    c.addEventListener('pointerleave', () => { if (!ctx.busy()) ctx.hover(null); });
     root.append(c);
     cells[g] = c;
   }
@@ -32,7 +33,8 @@ export function mountDock(ctx) {
     tools.append(b);
     return b;
   };
-  tool('copy', ctx.copy);
+  const copy = tool('copy', ctx.copy);
+  copy.classList.toggle('na', !ctx.copyable);
   tool('stop', ctx.stop);
   tool('more', (b) => { b.classList.toggle('toggled', ctx.win.root.classList.toggle('open')); });
   root.append(tools);
@@ -40,6 +42,7 @@ export function mountDock(ctx) {
   ctx.win.root.classList.add('gui-a');
   ctx.win.root.querySelector('.body').prepend(root);
   return {
+    copyable: (has) => copy.classList.toggle('na', !has),
     state(s) {
       const on = activeOf(s);
       for (const g of GESTURES) {

@@ -6,15 +6,16 @@ import { makeRouter } from '../web/control/pointer.js';
 
 // a bare event system: handlers by element and type; fire() runs them like the browser (capture on the host first)
 function rig({ canMove = () => true } = {}) {
-  const on = { host: {}, window: {}, canvas: {} }, at = (who) => (type, f) => (on[who][type] ??= []).push(f);
+  const on = { host: {}, window: {}, canvas: {}, document: {} }, at = (who) => (type, f) => (on[who][type] ??= []).push(f);
   const host = { addEventListener: at('host') };
   const canvas = { dataset: {}, parentElement: host, addEventListener: at('canvas') };
   globalThis.window = { addEventListener: at('window') };
+  globalThis.document = { hidden: false, addEventListener: at('document') };
   const controls = { enabled: true };
   const router = makeRouter(canvas, { controls, canMove });
   const fire = (who, type, o = {}) => {
     const e = { type, pointerId: 1, isPrimary: true, button: 0, buttons: 0, clientX: 0, clientY: 0, target: canvas, key: '', stopped: false,
-      stopPropagation() { this.stopped = true; }, preventDefault() {}, ...o };
+      stopPropagation() { this.stopped = true; }, preventDefault() { this.prevented = true; }, ...o };
     for (const f of on[who][type] ?? []) f(e);
     return e;
   };
@@ -39,10 +40,10 @@ function owner(router, tool, prio, { claims = true, result } = {}) {
 test('a press has one owner: the highest priority of the tool gets it, the others never hear of it', () => {
   const r = rig(), low = owner(r.router, 'move', 1), high = owner(r.router, 'move', 2), other = owner(r.router, 'disturb', 9);
   const e = r.press();
+  assert.ok(!e.stopped && !r.controls.enabled, 'the orbit is switched off before it hears an owned press');
   r.move(); r.up();
   assert.deepEqual(high.heard, ['move', 'up']);
   assert.deepEqual([low.claimed, low.heard.length, other.claimed, other.heard.length], [0, 0, 0, 0]);
-  assert.ok(e.stopped, 'the orbit controls never see an owned press');
 });
 
 test('a higher owner that declines passes the press down; the tool decides which owners are asked at all', () => {
@@ -53,6 +54,90 @@ test('a higher owner that declines passes the press down; the tool decides which
   assert.ok(r.router.use('disturb'));
   r.press(); r.up();
   assert.deepEqual([sling.claimed, hands.heard, pose.heard], [1, ['up'], ['up']]); // Disturb: the sling declined, the hands took it
+});
+
+test('the window losing the keyboard or the pointer cancels the live press and frees the orbit and the tool', () => {
+  for (const lose of [(r) => r.fire('window', 'blur'), (r) => { globalThis.document.hidden = true; r.fire('document', 'visibilitychange'); }]) {
+    const r = rig(), o = owner(r.router, 'disturb', 1);
+    r.router.use('disturb');
+    r.press();
+    lose(r);
+    assert.deepEqual(o.heard, ['cancel']);
+    assert.ok(r.controls.enabled && !r.router.busy());
+    assert.ok(r.router.use('move'), 'the tool is free again');
+    r.up(); // the release that was lost never comes: nothing more
+    assert.deepEqual(o.heard, ['cancel']);
+    globalThis.document.hidden = false;
+  }
+});
+
+test('a held key lost to a blur goes back; a tapped one stays', async () => {
+  const r = rig();
+  r.key('d'); await new Promise((go) => setTimeout(go, 380)); // held
+  r.fire('window', 'blur');
+  assert.equal(r.router.tool(), 'move');
+  r.key('d');
+  r.fire('window', 'blur'); // only just pressed: chosen
+  assert.equal(r.router.tool(), 'disturb');
+});
+
+test('the context menu is kept away while a press is live, not otherwise', () => {
+  const r = rig();
+  owner(r.router, 'move', 1);
+  assert.ok(!r.fire('host', 'contextmenu').prevented);
+  r.press();
+  assert.ok(r.fire('host', 'contextmenu').prevented);
+});
+
+test('a right or middle button mid-press neither ends it nor starts another', () => {
+  const r = rig(), o = owner(r.router, 'move', 1);
+  r.press();
+  r.press({ button: 2 }); r.press({ button: 1 });
+  assert.ok(r.router.busy());
+  assert.deepEqual(o.heard, []);
+  r.up();
+  assert.deepEqual(o.heard, ['up']);
+});
+
+test('a mode, power or link change mid-press moves nothing until the press ends', () => {
+  let can = true;
+  const r = rig({ canMove: () => can }), seen = [];
+  const o = owner(r.router, 'move', 1);
+  r.router.onTool((t) => seen.push(t));
+  r.router.use('disturb'); r.router.use('move');
+  r.press();
+  can = false; r.router.sync(); // the link drops mid-drag
+  assert.equal(r.router.tool(), 'move');
+  can = true; r.router.sync(); // and returns: the user's pick is intact
+  r.up();
+  assert.deepEqual(o.heard, ['up']);
+  assert.equal(r.router.tool(), 'move');
+  // a change that stays is applied when the press ends
+  r.router.use('disturb'); r.router.use('move');
+  r.press(); can = false; r.router.sync();
+  assert.equal(r.router.tool(), 'move');
+  r.up();
+  assert.equal(r.router.tool(), 'disturb');
+});
+
+test('M held, then D: the tool goes back to the one before M; shift or ctrl is not a tool key', async () => {
+  const r = rig();
+  r.router.use('disturb'); // the tool before
+  r.key('m'); r.key('d');
+  assert.equal(r.router.tool(), 'disturb');
+  r.key('m');
+  await new Promise((go) => setTimeout(go, 380));
+  r.key('d', 'keyup'); // the last key lets go
+  r.key('m', 'keyup');
+  assert.equal(r.router.tool(), 'disturb');
+  r.key('M', 'keydown', { shiftKey: true });
+  assert.equal(r.router.tool(), 'disturb');
+});
+
+test('an owned press leaves the rest of the page to hear it: only the orbit is switched off', () => {
+  const r = rig();
+  owner(r.router, 'move', 1);
+  assert.ok(!r.press().stopped);
 });
 
 test('a press nobody owns is the orbit\'s: not stopped, controls on; a click is a tap, a drag is not', () => {
@@ -111,7 +196,7 @@ test('only the owner\'s pointer moves it; a second finger is the owner\'s, and e
   assert.deepEqual(o.heard, []);
   const e = r.press({ pointerId: 7, isPrimary: false });
   assert.deepEqual(o.heard, ['second']);
-  assert.ok(e.stopped && !r.router.busy() && r.controls.enabled);
+  assert.ok(!r.router.busy() && r.controls.enabled);
   const free = r.press({ pointerId: 8, isPrimary: false }); // no live press: the pinch is the orbit's
   assert.ok(!free.stopped);
 });
