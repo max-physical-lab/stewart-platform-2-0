@@ -64,7 +64,7 @@ def test_the_job_goes_to_the_box_with_its_gb_and_a_lane_priority_gate_first(tmp_
     got = {s[2]: s for s in b.starts()}
     assert set(got) == {"g", "f", "n"}
     assert sorted(ln.split()[1] for ln in b.lines() if ln.startswith("M ")) == ["2.50", "4.00", "4.00"]
-    assert sorted(ln.split()[1] for ln in b.lines() if ln.startswith("L ")) == ["0", "2", "3"]  # gate 0, normal 2, filler 3 (3 - the queue's number)
+    assert sorted(ln.split()[1] for ln in b.lines() if ln.startswith("L ")) == ["1", "3", "4"]  # gate 1, normal 3, filler 4 (4 - the queue's number): never 0, that is the test gates'
     r.finish("g", "f", "n")
     r.drain()
 

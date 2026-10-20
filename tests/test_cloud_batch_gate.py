@@ -166,3 +166,18 @@ def test_the_kpi_line_carries_the_waste_the_scheduler_counted(tmp_path):
     k = json.loads((tmp_path / "out" / "kpi.jsonl").read_text().splitlines()[-1])
     assert k["mem_blocked_min"] >= 5.0 and k["idle_with_work_pct"] > 0 and k["gate_held_min"] == 0.0, k
     assert "memory-blocked" in out or "memory-blocked" in (b.summary()).read_text()
+
+
+def test_a_batch_job_never_goes_to_the_lane_as_a_test_gate_whatever_its_priority(tmp_path):
+    """r5: `add --prio gate` mapped to `--lane-prio 0`, which cloud-run turns into $CLOUD_STATE/gate.<pid>: the batch held ALL new starts for 26 minutes for its
+    own job (it averaged 10 cores). A batch job is never a pytest gate; lane-prio 0 belongs to test:changed. The order survives: gate first, filler last."""
+    b = Batch(tmp_path)
+    for prio in ("gate", "urgent", "normal", "filler"):
+        b.add("x", 1, 5, prio, "out", "--prio", prio)
+    r = Run(b)
+    r.step()
+    assert len(b.starts()) == 4
+    lane = {ln.split()[1] for ln in b.lines() if ln.startswith("L ")}
+    assert "0" not in lane and sorted(lane) == ["1", "2", "3", "4"], lane
+    r.finish("gate", "urgent", "normal", "filler")
+    r.drain()

@@ -83,6 +83,18 @@ while True:
     time.sleep(2)
 PY
 }
+cpu_used() {  # sets $cpu_s: the CPU seconds the job used so far, all its processes. The unit's own cgroup (v2 cpu.stat usage_usec: the same number as systemd's
+  # CPUUsageNSec, children and leftovers included); without the unit (SP2_NO_SYSTEMD, the nohup path) the CPU time of the children this shell has reaped (`times`: a
+  # redirection and no pipe, a forked `times` would read its own empty counters). Empty when neither says. tools/cloud_cpu.py learns cpu_s / wall_s / p.
+  cpu_s= cu_f= cu_cg=$(sed -n 's/^0:://p' "${SP2_PROC_CGROUP:-/proc/self/cgroup}" 2>/dev/null | head -1) || cu_cg=
+  case $cu_cg in */sp2-job-"$id".service) cu_f="${SP2_CGROUP_ROOT:-/sys/fs/cgroup}$cu_cg/cpu.stat" ;; esac  # (any other cgroup is the ssh session's, not the job's)
+  if [ -n "$cu_f" ] && [ -r "$cu_f" ]; then cpu_s=$(awk '$1 == "usage_usec" { printf "%.1f", $2 / 1000000 }' "$cu_f" 2>/dev/null) || cpu_s=; fi
+  if [ -z "$cpu_s" ]; then
+    times > "$HOME/jobs/$id.times" 2>/dev/null || :
+    cpu_s=$(awk 'NR == 2 { for (i = 1; i <= NF; i++) { split($i, a, /[ms]/); s += a[1] * 60 + a[2]; k = 1 } if (k) printf "%.1f", s }' "$HOME/jobs/$id.times" 2>/dev/null) || cpu_s=
+    rm -f "$HOME/jobs/$id.times"
+  fi
+}
 s3up() {  # s3up <file> <key under jobs/<id>/>: best effort (the results are also fetchable over ssh)
   aws s3 cp --only-show-errors "$1" "s3://$SP2_BUCKET/jobs/$id/$2" >/dev/null 2>&1
 }
@@ -178,6 +190,7 @@ drun)  # the detached body (the unit's command)
   kill $syncer $pw 2>/dev/null || :
   [ ! -s "jobs/$id.peak" ] || echo "@@SP2 peak_gb=$(cat "jobs/$id.peak") p=$p" >> "jobs/$id.log"
   t1=$(date +%s)
+  cpu_used; [ -z "$cpu_s" ] || echo "@@SP2 cpu_s=$cpu_s wall_s=$((t1 - t0)) p=$p" >> "jobs/$id.log"  # (the batch learns the share of its n that a kind of job burns: tools/cloud_cpu.py)
   ah_pub=$(products "$r") || ah_pub=
   publish "$r" "$t0" "$(date +%s)" "$ah_pub" || :
   echo "@@SP2 publish=$(($(date +%s) - t1))" >> "jobs/$id.log"  # (build products + results to S3; tools/cloud_kpi.py)

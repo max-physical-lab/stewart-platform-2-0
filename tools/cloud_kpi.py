@@ -3,7 +3,8 @@ its summary. Stdlib only. Everything is derived from what a batch leaves behind,
 
   <bdir>/<id>.t0 / .exit / .log   job start (epoch s), "<rc> <wall s> <status>", the cloud-run output (`@@SP2` lines: where the wall went)
   <bdir>/starts                   "<id> <n> <cmd> busy=<n>" in start order (new batches; else n comes from the queue files)
-  <bdir>/meta                     key=value: t_start t_end nvcpu slots rate interrupted idle_work_slot_s mem_blocked_s gate_held_s (new batches; a replay infers them)
+  <bdir>/meta                     key=value: t_start t_end nvcpu slots rate interrupted idle_work_slot_s mem_blocked_s gate_held_s over_starts (new batches; a replay infers them)
+  <bdir>/cpu.log                  "<t> <busy jiffies> <total jiffies>": the scheduler's own readings of the box's CPU counters (tools/cloud-batch-cpu.sh)
   the queue: <base>.journal (tools/cloud-queue.sh: add ts = when the job was queued) or the old <base>.tsv / <base>.done.tsv
   design/out/cloud/usage/*.jsonl  the box's sampler: cores busy, memory, per-job cores and GB every few seconds
 
@@ -68,6 +69,20 @@ def load_usage(paths, t0, t1):
             if t0 <= s.get("t", 0) <= t1:
                 rows.append(s)
     return rows
+
+
+def measured_busy(path):
+    """Mean busy share (%) of the box over the scheduler's own CPU readings (cpu.log): the counters' growth, a reading that went back (the box restarted) skipped."""
+    rows = []
+    try:
+        rows = [tuple(int(x) for x in ln.split()[:3]) for ln in Path(path).read_text().splitlines() if len(ln.split()) >= 3]
+    except (OSError, ValueError):
+        pass
+    busy = total = 0
+    for (_, b0, c0), (_, b1, c1) in zip(rows, rows[1:]):
+        if b1 >= b0 and c1 > c0:
+            busy, total = busy + b1 - b0, total + c1 - c0
+    return 100 * busy / total if total else None
 
 
 def log_times(path):
@@ -166,6 +181,9 @@ def analyze(bdir, queue=None, usage=None, vcpu=None, rate=None):
         "idle_with_work_pct": r(100 * float(meta["idle_work_slot_s"]) / (slots * window)) if "idle_work_slot_s" in meta else None,
         "mem_blocked_min": r(float(meta["mem_blocked_s"]) / 60) if "mem_blocked_s" in meta else None,
         "gate_held_min": r(float(meta["gate_held_s"]) / 60) if "gate_held_s" in meta else None,
+        # starts over the full slots on the box's measured idle CPU, and the box's mean busy share as the scheduler itself read it (not the dashboard's sampler)
+        "over_starts": int(meta["over_starts"]) if "over_starts" in meta else None,
+        "meas_busy_pct": r(measured_busy(bdir / "cpu.log")),
     }
 
 
@@ -179,7 +197,7 @@ def text(k):
         f"  queue wait mean {f(k['queue_wait_mean_s'], ' s')} max {f(k['queue_wait_max_s'], ' s')}, idle slots with work queued {f(k['starved_pct'], '%')}, "
         f"peak memory {f(k['peak_mem_gb'])}/{f(k['mem_total_gb'])} GB",
         f"  scheduler: slots idle while jobs waited {f(k.get('idle_with_work_pct'), '%')} of slot-time, memory-blocked {f(k.get('mem_blocked_min'), ' min')}, "
-        f"held for gates {f(k.get('gate_held_min'), ' min')}",
+        f"held for gates {f(k.get('gate_held_min'), ' min')}, starts over the slots {f(k.get('over_starts'))}, CPU busy as measured {f(k.get('meas_busy_pct'), '%')}",
         "  overhead " + (" ".join(f"{a} {b} s" for a, b in oh.items()) + f" ({k['overhead_pct']}% of capacity)" if oh else "n/a (these logs predate the @@SP2 lines)"),
         "  top waste: {name} {pct}% of capacity  ({all})".format(**k["top_waste"], all=", ".join(f"{a} {b}%" for a, b in k["shares"].items())),
     ]

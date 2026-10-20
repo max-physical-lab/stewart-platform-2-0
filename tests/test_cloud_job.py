@@ -182,3 +182,38 @@ def test_the_box_the_gate_runs_on_is_not_seen(tmp_path):
     assert h.job("busy", "x").returncode == 1  # free: the real unit is not ours
     h.job("finish", "j1")  # (needs flock: only on the box; whatever its status, it must not reach the real systemctl or sudo)
     assert not (live / "calls").exists(), (live / "calls").read_text()
+
+
+def _cpu_line(h):
+    m = re.search(r"^@@SP2 cpu_s=(\d+\.\d) wall_s=(\d+) p=(\d+)$", (h.home / "jobs" / "j1.log").read_text(), re.M)
+    return (float(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
+
+
+def test_the_log_ends_with_the_cpu_seconds_the_job_burned_for_the_caller_to_learn(tmp_path):
+    """No systemd here (SP2_NO_SYSTEMD): the CPU time of the children the job's shell reaped (`times`), next to peak_gb; the batch learns cpu_s / wall_s / p."""
+    h = Home(tmp_path)
+    h.job("submit", "j1", "2", "i=0; while [ $i -lt 150000 ]; do i=$((i + 1)); done")
+    h.wait_exit()
+    got = _cpu_line(h)
+    assert got and got[0] > 0.05 and got[2] == 2, got
+
+
+def test_under_systemd_the_cpu_seconds_are_the_units_cgroup_usage(tmp_path):
+    """The unit's cgroup (v2) cpu.stat usage_usec is what systemd reports as CPUUsageNSec: children and leftovers included. Another cgroup (the ssh
+    session's, where a nohup'd job lives) is never the job's: that falls back to the reaped children's time."""
+    h = Home(tmp_path)
+    (tmp_path / "cg" / "system.slice" / "sp2-job-j1.service").mkdir(parents=True)
+    (tmp_path / "cg" / "system.slice" / "sp2-job-j1.service" / "cpu.stat").write_text("usage_usec 12345678\nuser_usec 1\nsystem_usec 2\n")
+    (tmp_path / "cg" / "user.slice").mkdir()
+    (tmp_path / "cg" / "user.slice" / "cpu.stat").write_text("usage_usec 999000000\n")
+    (tmp_path / "proc_cgroup").write_text("0::/system.slice/sp2-job-j1.service\n")
+    h.env |= {"SP2_PROC_CGROUP": str(tmp_path / "proc_cgroup"), "SP2_CGROUP_ROOT": str(tmp_path / "cg")}
+    h.job("submit", "j1", "3", "true")
+    h.wait_exit()
+    got = _cpu_line(h)
+    assert got and got[0] == 12.3 and got[2] == 3, got
+    (tmp_path / "proc_cgroup").write_text("0::/user.slice\n")  # the ssh session's cgroup: not the job's
+    h.job("submit", "j1", "3", "true")
+    h.wait_exit()
+    got = _cpu_line(h)
+    assert got and got[0] < 5, got

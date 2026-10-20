@@ -32,7 +32,7 @@
 #         --max-min N    cold box self-destruct after N minutes (default 120)
 #         --allow-tests  let a test command through (see below)
 #         --mem GB       what each process holds at its peak (the box's lane charges it; default: tools/cloud_mem.py, from measured peaks)
-#         --lane-prio N  0 gate, 1 normal (default), 2 urgent-batch … 3 filler: who gets the box's room first when jobs wait for memory
+#         --lane-prio N  0 test gate (test:changed; leaves $CLOUD_STATE/gate.<pid>, which holds the batch), 1 normal (default); batch jobs 1 gate … 4 filler: who gets the box's room first when jobs wait for memory
 #         --assets AH    the build products are the S3 set AH (a queued job's spec, tools/cloud-batch.sh): this tree's files are not read
 #         --dry-run      validate the exact launch spec (`aws ec2 run-instances --dry-run`) and stop
 #
