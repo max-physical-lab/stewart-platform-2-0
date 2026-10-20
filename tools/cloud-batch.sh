@@ -14,7 +14,9 @@
 # cloud-queue.journal); never edit it by hand, use the commands. A job is an immutable spec made at `add`: the commit SHA (ref
 # resolved in the checkout, @work = HEAD + the working tree as a commit) and the build products published to S3 as a set
 # (tools/cloud-spec.sh); the run ships exactly those. add --dir D: the job's cloud-run runs with D as cwd.
-# run: S defaults to 1.25 x the box's vCPUs ($CLOUD_STATE/vcpu, else 32); the sum of running n never
+# run: the box's size follows the queue (tools/cloud-size.sh pick: the smallest that finishes it in ~60 min, within the live vCPU quota,
+# the widest job and the day's budget; SP2_BATCH_SIZE replaces the picker). S defaults to min(1.25 x the box's vCPUs, 90 % of its RAM / 1.5 GB)
+# ($CLOUD_STATE/{vcpu,mem}, written by cloud-up; else 32 vCPU); the sum of running n never
 # exceeds S (a job wider than S runs alone). Wide jobs are not starved: the widest job that has not fit for 2+
 # consecutive ticks is the head; while it does not fit, later jobs get only S - busy - need(head), unless
 # their est is shorter than the time until the running jobs (at their est) free the head's slots (backfill).
@@ -41,13 +43,14 @@ D=${Q%.tsv}.done.tsv  # (the old tools' done file: imported once)
 J=${Q%.tsv}.journal
 RUN=${SP2_BATCH_RUN:-$here/cloud-run.sh}
 UP=${SP2_BATCH_UP:-$here/cloud-up.sh}
+SIZE=${SP2_BATCH_SIZE:-$here/cloud-size.sh}
 TAB=$(printf '\t')
 . "$here/cloud-batch-lib.sh"
 . "$here/cloud-spec.sh"
 . "$here/cloud-queue.sh"
 mkdir -p "$(dirname "$Q")"
 declare -a J_id J_owner J_ref J_n J_est J_paths J_cmd J_dir J_st J_try J_blk J_osz J_oat J_prio J_mem J_ah J_add
-N=0 running= order= busy=0 pend=0 interrupted=0 downed=0 keep=0 follow=0 SLOTS= stamp= bdir= summary= t_start=0 nvcpu=32 last_ok=0 retry_at=0 paused=0 lease_pid= last_lease=0 lease_name= tick_n=0
+N=0 running= order= busy=0 pend=0 interrupted=0 downed=0 keep=0 follow=0 SLOTS= stamp= bdir= summary= t_start=0 nvcpu=32 last_ok=0 box_gb=0 box_rate= retry_at=0 paused=0 lease_pid= last_lease=0 lease_name= tick_n=0
 
 vcpus() { cat "$CLOUD_STATE/vcpu" 2>/dev/null || echo 32; }
 
@@ -117,7 +120,7 @@ cmd_run() {
     [ "$(bnow)" -lt "$t_wait" ] || { echo "cloud-batch: queue empty ($J)" >&2; exit 1; }
     bsleep
   done
-  nvcpu=$(vcpus); SLOTS=${SLOTS:-$(( nvcpu * 5 / 4 ))}
+  nvcpu=$(vcpus)
   stamp=$(date -u +%Y%m%dT%H%M%SZ)
   lease_name=batch-$stamp
   bdir=${SP2_BATCH_OUT:-$top/design/out/cloud}/batch-$stamp; mkdir -p "$bdir"  # (SP2_BATCH_OUT: tests keep their runs apart)
@@ -127,8 +130,16 @@ cmd_run() {
   trap finish EXIT
   echo "$$ $bdir" > "$Q.run"  # `list --running` finds the live run (and its status file) here
   refresh_jobs  # so an interrupt during boot still lists every job in the summary
-  bash "$UP"
+  # the box follows the queue (tools/cloud-size.sh: the smallest size that finishes it in ~SP2_BATCH_TARGET_MIN, within the quota just read)
+  local want= sz
+  sz=$(jobs_lpt | awk -F'\t' '{ w += $4 * $5; if ($4 > n) n = $4; if ($5 > e) e = $5 } END { print w + 0, n + 0, e + 0 }')
+  want=$(bash "$SIZE" pick $sz) || { want=; echo "cloud-batch: no size picked; the box is the default (tools/cloud-size.sh)"; }
+  bash "$UP" ${want:+-t "$want"}
   last_ok=$(bnow)
+  nvcpu=$(vcpus); box_gb=$(cat "$CLOUD_STATE/mem" 2>/dev/null || echo 0)
+  box_rate=$(cloud_rate_of "$(cat "$CLOUD_STATE/type" 2>/dev/null)" 2>/dev/null) || box_rate=$CLOUD_RATE
+  SLOTS=${SLOTS:-$(box_slots "$nvcpu" "$box_gb")}
+  echo "cloud-batch: box $(cat "$CLOUD_STATE/type" 2>/dev/null || echo '?'): $nvcpu vCPU, ${box_gb} GB, $SLOTS slots, \$$box_rate/h"
   schedule
 }
 

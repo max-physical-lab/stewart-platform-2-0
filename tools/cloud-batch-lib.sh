@@ -211,7 +211,7 @@ write_summary() {
       echo "| $id | ${J_owner[i]} | $rc | $w | $st | $dir | design/out/cloud/batch-$stamp/$id.log |"
     done
     echo
-    awk -v wall="$wall" -v v="$nvcpu" -v r="$CLOUD_RATE" 'BEGIN { printf "box wall %d s x %d vCPU = %.2f vCPU·h bought; spend ~$%.2f at $%s/h (boot and shutdown included)\n", wall, v, wall / 3600 * v, wall / 3600 * r, r }'
+    awk -v wall="$wall" -v v="$nvcpu" -v r="${box_rate:-$CLOUD_RATE}" 'BEGIN { printf "box wall %d s x %d vCPU = %.2f vCPU·h bought; spend ~$%.2f at $%s/h (boot and shutdown included)\n", wall, v, wall / 3600 * v, wall / 3600 * r, r }'
     for ((i = 0; i < ${N:-0}; i++)); do
       id=${J_id[i]}; [ -f "$bdir/$id.exit" ] && { read -r rc w st < "$bdir/$id.exit"; echo "${J_n[i]} $w"; }
     done | awk -v wall="$wall" -v v="$nvcpu" '{ u += $1 * $2 / 3600 } END {
@@ -222,8 +222,18 @@ write_summary() {
 
 write_kpi() {  # the batch's KPI line (kpi.jsonl next to the batch dirs) and the same block at the end of its summary (tools/cloud_kpi.py)
   local out
-  { echo "t_start=$t_start"; echo "t_end=$(bnow)"; echo "nvcpu=$nvcpu"; echo "slots=$SLOTS"; echo "rate=$CLOUD_RATE"; echo "interrupted=$interrupted"; echo "queue=${Q%.tsv}"; } > "$bdir/meta"
+  { echo "t_start=$t_start"; echo "t_end=$(bnow)"; echo "nvcpu=$nvcpu"; echo "slots=$SLOTS"; echo "rate=${box_rate:-$CLOUD_RATE}"; echo "interrupted=$interrupted"; echo "queue=${Q%.tsv}"; } > "$bdir/meta"
   out=$(uv run --no-project python "$here/cloud_kpi.py" record "$bdir" --out "${SP2_BATCH_OUT:-$top/design/out/cloud}/kpi.jsonl" 2>&1) || out="KPI: failed: $out"
   { echo; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$summary"
   printf '%s\n' "$out" | tail -1
+}
+
+box_slots() {  # box_slots <vCPU> <GB RAM, 0 unknown>: 1.25 x vCPU, but no more than the RAM carries (90 % of it, SP2_BATCH_GB_PER_SLOT = 1.5 GB a slot:
+  # at 40 slots on 62 GB a batch peaked at 60.8 GB and a job's workers died of memory)
+  local s=$(( $1 * 5 / 4 )) m
+  if [ "${2:-0}" -gt 0 ]; then
+    m=$(awk -v g="$2" -v p="${SP2_BATCH_GB_PER_SLOT:-1.5}" 'BEGIN { print int(g * 0.9 / p) }')
+    [ "$m" -ge "$s" ] || s=$m
+  fi
+  echo "$s"
 }

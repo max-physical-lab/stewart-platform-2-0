@@ -15,12 +15,17 @@ TOOLS = Path(__file__).resolve().parent.parent / "tools"
 FAKE_AWS = r'''#!/bin/bash
 echo "$*" >> "$FAKE_DIR/aws.log"
 case "$*" in
+  *service-quotas*) echo "${FAKE_QUOTA:-32.0}" ;;
+  *modify-instance-attribute*) [ -z "${FAKE_MODIFY_FAIL:-}" ] || { echo "An error occurred (UnsupportedOperation): ${FAKE_MODIFY_FAIL}" >&2; exit 254; } ;;
+  *terminate-instances*) : > "$FAKE_DIR/terminated" ;;
+  *"describe-instances --instance-ids"*"Instances[0].SpotInstanceRequestId"*) echo "${FAKE_SPOT_REQ:-sir-1}" ;;
+  *"describe-instances --instance-ids"*"Instances[0].InstanceType'"*|*"describe-instances --instance-ids"*"Instances[0].InstanceType "*) echo "${FAKE_TYPE:-c8g.8xlarge}" ;;
   *"describe-instances --instance-ids"*PublicIpAddress*) echo "$FAKE_IP" ;;
   *"describe-instances --instance-ids"*) printf '%s\n' "$FAKE_ROW" ;;
   *"pending,running,stopping,stopped"*) printf '%s\n' "${FAKE_ACTIVE:-}" ;;
   *"Values=pending,running"*) printf '%s\n' "${FAKE_RUNNING:-}" ;;
   *"Values=running"*) printf '%s\n' "${FAKE_LANE_ROW:-}" ;;
-  *"Values=stopped,stopping"*) printf '%s\n' "${FAKE_STOPPED:-}" ;;
+  *"Values=stopped,stopping"*) [ -e "$FAKE_DIR/terminated" ] || printf '%s\n' "${FAKE_STOPPED:-}" ;;
   *describe-security-groups*) if [ -n "${FAKE_DOOR_GATE:-}" ]; then [ ! -e "$FAKE_DIR/door-open" ] || echo 198.51.100.7/32; else echo 198.51.100.7/32; fi ;;
   *authorize-security-group-ingress*) : > "$FAKE_DIR/door-open" ;;
   *start-instances*) [ -z "${FAKE_START_FAIL:-}" ] || { echo "InsufficientInstanceCapacity" >&2; exit 254; } ;;

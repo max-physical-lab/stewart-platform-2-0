@@ -20,9 +20,9 @@ main() {
   tool=cloud-up
   . "$(dirname "$0")/cloud-lib.sh"
   . "$here/cloud-guard.sh"
-  type= od=0 fb=0 max=240 idle=5 down=0 term=0 dry=0 force=0 fin= lease= release= check=0
+  type= od=0 fb=0 max=240 idle=5 down=0 term=0 dry=0 force=0 fin= lease= release= check=0 asked=
   while [ $# -gt 0 ]; do case $1 in
-    -t) type=${2:?}; shift 2 ;;
+    -t) type=${2:?} asked=1; shift 2 ;;
     --on-demand) od=1; shift ;;
     --fallback) fb=1; shift ;;
     --idle-min) idle=${2:?}; shift 2 ;;
@@ -79,6 +79,7 @@ main() {
     cloud_state_set "$lane_id" "$lane_ip" "$(iso_epoch "$lane_t")"; echo "$tool: lane already up: $lane_id $lane_ip"; exit 0; fi
   [ -f "$CLOUD_KEY_FILE" ] || { echo "$tool: no key $CLOUD_KEY_FILE" >&2; exit 1; }
   cloud_open_door
+  [ -z "$asked" ] || [ $od -eq 1 ] || cloud_fit_stopped "$type" || { echo "$tool: AWS did not answer while sizing the stopped box" >&2; exit 1; }  # -t: the box follows the queue
   if cloud_resume; then
     cloud_state_set "$iid" "${box#*@}"
     echo "$tool: lane up: $iid $box"

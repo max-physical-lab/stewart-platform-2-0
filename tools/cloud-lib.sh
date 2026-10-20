@@ -7,6 +7,7 @@
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$here/cloud.env"
 . "$here/cloud-state.sh"
+. "$here/cloud-fit.sh"  # cloud_type_of, cloud_fit_stopped (the box follows the queue)
 
 export AWS_PAGER="" AWS_DEFAULT_REGION=$CLOUD_REGION
 q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }  # one shell word, quotes and all
@@ -51,14 +52,14 @@ cloud_running() {
 # answer (3 tries): "no box" is then unknown, not true (callers: not "there is none, boot one").
 cloud_find_lane() {
   local out i=0
-  lane_id= lane_ip= lane_t=
+  lane_id= lane_ip= lane_t= lane_type=
   until out=$(aws ec2 describe-instances --filters Name=tag:sp2,Values=1 Name=tag:sp2-role,Values=lane \
-      Name=instance-state-name,Values=running --query 'Reservations[].Instances[].[InstanceId,PublicIpAddress,LaunchTime]' --output text); do
+      Name=instance-state-name,Values=running --query 'Reservations[].Instances[].[InstanceId,PublicIpAddress,LaunchTime,InstanceType]' --output text); do
     i=$((i + 1)); [ $i -lt 3 ] || return 1
     sleep 2
   done
-  read -r lane_id lane_ip lane_t <<< "$(printf '%s\n' "$out" | head -1)" || :
-  lane_id=${lane_id:-} lane_ip=${lane_ip:-} lane_t=${lane_t:-}
+  read -r lane_id lane_ip lane_t lane_type <<< "$(printf '%s\n' "$out" | head -1)" || :
+  lane_id=${lane_id:-} lane_ip=${lane_ip:-} lane_t=${lane_t:-} lane_type=${lane_type:-}
 }
 
 # cloud_find_stopped: sets $stopped_id to the warm box that is stopped (a stopping one is waited for), empty: none.
@@ -89,7 +90,7 @@ cloud_resume() {
   if [ $started = 0 ]; then
     echo "$tool: could not start $stopped_id ($(tail -1 "$tmp/launch.err")); launching a new box" >&2; return 1
   fi
-  ledger_open "$stopped_id"
+  ledger_open "$stopped_id" "" "$(cloud_type_of "$stopped_id")"
   aws ec2 wait instance-running --instance-ids "$stopped_id" || return 1
   ip=$(aws ec2 describe-instances --instance-ids "$stopped_id" --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
   box=ubuntu@$ip  # a new public IP every start; ssh keeps no host keys here
@@ -250,7 +251,7 @@ cloud_start() {
       iid=$(cloud_launch od "$_t" "$3" "$tmp/user-data" "$6") || { iid=; return 1; }
     else cat "$tmp/launch.err" >&2; iid=; return 1; fi
   fi
-  ledger_open "$iid"
+  ledger_open "$iid" "" "$_t"
   echo "$tool: $mode $_t $iid, hard cap $4 min, idle $5 min" >&2
   aws ec2 wait instance-running --instance-ids "$iid"
   ip=$(aws ec2 describe-instances --instance-ids "$iid" --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)

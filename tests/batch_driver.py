@@ -45,9 +45,20 @@ rc=$(cat "$STUB_STATE/finish.$name"); echo "E $n $cmd" >> "$STUB_EVENTS"; exit "
 STUB_UP = r"""#!/bin/bash
 echo "up${1:+ $*}" >> "$STUB_EVENTS"
 case "${1:-}" in
+  -t) case "$2" in  # the box of that size comes up: its shape lands where cloud-up leaves it
+        c8g.16xlarge) echo 64 > "$SP2_CLOUD_STATE/vcpu"; echo 128 > "$SP2_CLOUD_STATE/mem"; echo "$2" > "$SP2_CLOUD_STATE/type" ;;
+        c8g.4xlarge) echo 16 > "$SP2_CLOUD_STATE/vcpu"; echo 32 > "$SP2_CLOUD_STATE/mem"; echo "$2" > "$SP2_CLOUD_STATE/type" ;;
+      esac ;;
   --check) [ ! -e "$STUB_STATE/down" ] ;;
   "") [ ! -e "$STUB_STATE/stay" ] && rm -f "$STUB_STATE/down" ;;  # a plain `up` starts a stopped box (fails while it "stays" gone)
 esac
+"""
+
+
+# The size picker: prints $STUB_SIZE_TYPE (nothing and exit 1 when unset, as when AWS would not say the quota) and logs its arguments.
+STUB_SIZE = r"""#!/bin/bash
+echo "size $*" >> "$STUB_EVENTS"
+[ -n "${STUB_SIZE_TYPE:-}" ] && echo "$STUB_SIZE_TYPE"
 """
 
 
@@ -56,6 +67,7 @@ class Batch:
         self.tmp = tmp
         (tmp / "run.sh").write_text(STUB_RUN)
         (tmp / "up.sh").write_text(STUB_UP)
+        (tmp / "size.sh").write_text(STUB_SIZE)
         (tmp / "state").mkdir()
         (tmp / "state" / "vcpu").write_text("8\n")  # 8 vCPU -> 10 slots
         self.state = tmp / "box"
@@ -64,7 +76,7 @@ class Batch:
         self.queue = tmp / "q.tsv"  # (the old tools' file: the journal q.journal replaces it)
         self.journal = tmp / "q.journal"
         self.env = {
-            **os.environ, "SP2_BATCH_QUEUE": str(self.queue), "SP2_BATCH_RUN": str(tmp / "run.sh"), "SP2_BATCH_UP": str(tmp / "up.sh"),
+            **os.environ, "SP2_BATCH_QUEUE": str(self.queue), "SP2_BATCH_RUN": str(tmp / "run.sh"), "SP2_BATCH_UP": str(tmp / "up.sh"), "SP2_BATCH_SIZE": str(tmp / "size.sh"),
             "SP2_BATCH_SAR": 'echo "sar stub" > "$1"', "SP2_CLOUD_STATE": str(tmp / "state"), "STUB_EVENTS": str(self.events),
             "STUB_STATE": str(self.state), "SP2_BATCH_OUT": str(tmp / "out"), "SP2_BATCH_SNAPSHOT": "0",
         }
