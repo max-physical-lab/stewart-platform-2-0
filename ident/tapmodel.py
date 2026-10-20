@@ -36,14 +36,23 @@ def predict(kp: float, kv: float, j0: float) -> tuple[float, float]:
     return float(np.exp(phi @ c["f"])), float(np.exp(phi @ c["sigma"]))
 
 
-def tap_of(scales) -> tuple[float, float]:
+def tap_of(scales, save: Path | None = None) -> tuple[float, float]:
     from balance.servo import load
 
     from . import sim, tap
     p, fixed = load()
     kp, kv, j0 = scales
-    r = tap.ring(sim.tap(sim.World(servo={"kp": p["kp"] * kp, "kv": p["kv"] * kv}, j0=fixed["j0"] * j0, seed=1)))
+    run = sim.tap(sim.World(servo={"kp": p["kp"] * kp, "kv": p["kv"] * kv}, j0=fixed["j0"] * j0, seed=1))
+    if save is not None:
+        save.parent.mkdir(parents=True, exist_ok=True)
+        run.save(save)
+    r = tap.ring(run)
     return r["f_hz"], r["sigma"]
+
+
+def _grid_tap(a):
+    i, scales = a
+    return tap_of(scales, Path("design/out/tapgrid") / f"{i:02d}.npz")
 
 
 def build() -> None:
@@ -51,7 +60,7 @@ def build() -> None:
     rng = np.random.default_rng(7)
     held = [tuple(np.exp(rng.uniform(np.log(0.75), np.log(1.35), 3))) for _ in range(6)]
     with ProcessPoolExecutor(int(os.environ.get("SP2_WORKERS", 4)), mp_context=mp.get_context("spawn")) as ex:
-        out = list(ex.map(tap_of, pts + held))
+        out = list(ex.map(_grid_tap, enumerate(pts + held)))
     for p, o in zip(pts + held, out):
         print("kp %.2f kv %.2f j0 %.2f -> f %.2f Hz sigma %.1f" % (*p, *o))
     y = np.log(np.array(out))
