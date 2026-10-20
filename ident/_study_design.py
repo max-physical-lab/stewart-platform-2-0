@@ -7,7 +7,7 @@ ik = CrankIK(json.load(open("web/assets/rig.json")))
 h = Homing(ik)
 SD = np.radians(0.03)
 z0 = np.zeros(6)
-TESTS = list(C.TESTS) + [C.HOME + d for d in ([30, 30, 0, 0, 0, 0], [-30, -30, 20, 0, 0, 0], [0, 0, 50, 10, 10, 0], [0, 0, -20, -10, -10, 15], [20, -20, 10, 12, -8, -18])]
+TESTS = list(C.TESTS) + [C.HOME + d for d in ([30, 30, 0, 0, 0, 0], [-30, -30, 20, 0, 0, 0], [0, 0, 25, 8, 8, 0], [0, 0, -20, -10, -10, 15], [20, -20, 10, 12, -8, -18])]
 def jac_row(sp):
     f = lambda zz: h.normal(sp, zz)
     return np.stack([(f(z0 + H * e) - f(z0 - H * e)) / (2 * H) for e in np.eye(6)], 1) / SD
