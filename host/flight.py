@@ -191,7 +191,8 @@ class Flight(Observations):
 
     def at(self, t: float) -> dict:
         """The estimate predicted to t (no frame needed): pos, vel (world mm, mm/s),
-        σ of z and vz, landed, bounces (counting those predicted on the way), frames n."""
+        σ of z and vz (a covariance that has gone negative — a told state after many corrections — reads 0, not NaN),
+        landed, bounces (counting those predicted on the way), frames n."""
         if self.x is None:
             return {"ok": False}
         x, P, b, landed = self._propagate(self.x, self.P, self.t, max(t, self.t), self.bounces, self.landed)
