@@ -164,7 +164,8 @@ prep)
 submit)
   p=$1 cmd=$2; shift 2
   # jobs/<id>.started: the command may have run (a dropped ssh is not a failed job); jobs/<id>.exit: its own exit status
-  rm -f "jobs/$id.exit" "jobs/$id.status.json"; : > "jobs/$id.started"; : > "jobs/$id.log"
+  # (a stale .pid of an earlier run of this id would read as "lost", EXIT 137, until drun writes its own)
+  rm -f "jobs/$id.exit" "jobs/$id.status.json" "jobs/$id.pid"; : > "jobs/$id.started"; : > "jobs/$id.log"
   printf '%s' "$cmd" > "jobs/$id.cmd"
   : > "jobs/$id.paths"; for f in "$@"; do printf '%s\n' "$f" >> "jobs/$id.paths"; done
   printf 'SP2_BUCKET=%s\nAWS_DEFAULT_REGION=%s\nSP2_PUBLISH_AS=%s\nSP2_PUBLISH_SHA=%s\nSP2_JOB_GB=%s\nSP2_LANE_PRIO=%s\n' "${SP2_BUCKET:-}" "${AWS_DEFAULT_REGION:-ap-northeast-1}" "${SP2_PUBLISH_AS:-}" "${SP2_PUBLISH_SHA:-}" "${SP2_JOB_GB:-2}" "${SP2_LANE_PRIO:-1}" > "jobs/$id.env"
