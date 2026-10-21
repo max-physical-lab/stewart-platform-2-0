@@ -29,20 +29,17 @@ def _clip(v0, v1, cap):
 
 
 @numba.njit(cache=True)
-def step(K, r, pos, vel, bias, a, ie, w0, hold, dt, k, a_cap, w_cap, i_band, i_speed, i_dwell, i_unwind, guard, allow, lift, s_min, tilt_max,
+def step(K, r, pos, vel, bias, a, ie, w0, hold, dt, k, a_cap, w_cap, i_band, i_speed, i_dwell, guard, allow, lift, s_min, tilt_max,
          c, a_out, ie_out, w_out, hold_out, pose):
     """Balancer.__call__ with an estimate: the state (a, ie, w, hold) on by dt into the *_out, the pose into pose (6,)."""
     e0, e1 = pos[0] - r[0], pos[1] - r[1]
     i0, i1 = ie[0], ie[1]
     capped = math.hypot(a[0], a[1]) >= a_cap * 0.999
-    open_s, acc = 0.0, False
+    open_s = 0.0
     if math.hypot(e0, e1) < i_band and math.hypot(vel[0], vel[1]) < i_speed and not capped:
         open_s = hold + dt
-        acc = open_s >= i_dwell
-    if acc or (i_unwind > 0 and e0 * i0 < 0):
-        i0 = i0 + e0 * dt
-    if acc or (i_unwind > 0 and e1 * i1 < 0):
-        i1 = i1 + e1 * dt
+        if open_s >= i_dwell:
+            i0, i1 = i0 + e0 * dt, i1 + e1 * dt
     z0, z1 = a[0] + bias[0], a[1] + bias[1]
     k0, k1, k2, k3 = -K[0], -K[1], -K[2], -K[3]
     wx = fma(k3, z0, fma(k2, vel[0], fma(k1, e0, k0 * i0)))
