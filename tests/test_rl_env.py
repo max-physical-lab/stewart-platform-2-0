@@ -8,7 +8,7 @@ import pytest
 
 from rl.dr import DRSpec
 from rl.drivekern import RING
-from rl.env import PoseEnv
+from rl.env import DELTA_BOX, PoseEnv
 from rl.teacher import Fixed
 from rl.obs import ACTOR, CRITIC
 
@@ -90,7 +90,7 @@ def test_the_plate_follows_a_held_setpoint():
     np.testing.assert_allclose(o[:, ACTOR + 4:ACTOR + 10], np.tile(a, (2, 1))[:2], atol=0.02)  # within 2 % of the box
 
 
-def test_the_encoders_read_the_plate_on_their_slots():
+def test_the_encoders_read_the_plate_on_their_slots_and_delta_holds_it():
     from rl.encoder import LINK, READ_P, SERVE
 
     e = PoseEnv(num_envs=4, law=LAW, dr=DRSpec(on=False), seed=1, teacher=Fixed(0.0))
@@ -104,6 +104,14 @@ def test_the_encoders_read_the_plate_on_their_slots():
     ages = np.array(ages[5:])  # the reads that arrived: never newer than the link, never older than two slots
     assert ages.min() >= LINK - 1e-6 and ages.max() <= 2 * READ_P + SERVE + LINK + e.tick / e.sub + 1e-6
     np.testing.assert_allclose(o[:, ACTOR - 12:ACTOR - 6], a, atol=0.02)  # held: the reads' pose is the setpoint's
+    d = PoseEnv(num_envs=4, law=LAW, dr=DRSpec(on=False), seed=1, teacher=Fixed(0.0), action="delta")
+    d.reset(seed=1)
+    rng = np.random.default_rng(0)
+    for _ in range(20):  # the setpoint: the reads' pose (as the host has it at the decision) + a·DELTA_BOX boxes
+        a, read = rng.uniform(-1, 1, (4, 6)), d.enc.pose(np.arange(4), d.ep.level) / d.box
+        d.step(a)
+        sp = d.ring[np.arange(4), (d.tick0 - 1) % RING]
+        np.testing.assert_allclose(sp, d.base + np.clip(read + a * DELTA_BOX, -1, 1) * d.box, atol=1e-12)
     z = PoseEnv(num_envs=2, law=LAW, dr=DRSpec(on=False), seed=1, teacher=Fixed(0.0), enc=False)
     o, _ = z.reset(seed=1)
     assert (o[:, ACTOR - 12:ACTOR] == 0).all()

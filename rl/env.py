@@ -46,6 +46,7 @@ from .teacher import Fixed
 POLICY_HZ = 100
 EPISODE = 10.0  # s
 RATE_BOX = 4.0  # boxes per second at full rate action (the "rate" family)
+DELTA_BOX = 0.25  # boxes off the encoders' pose at full action (the "delta" family)
 
 
 class PoseEnv(gym.vector.VectorEnv):
@@ -55,7 +56,8 @@ class PoseEnv(gym.vector.VectorEnv):
                  episode_s: float = EPISODE, teacher=None, action: str = "pose", tilt: dict | None = None,
                  hold: str = "zoh", policy_hz: int = POLICY_HZ, reward: dict | None = None, enc: bool = True):
         """action "rate": a moves the held setpoint by a·RATE_BOX/POLICY_HZ boxes a step (clipped to the box; the
-        executed action = the setpoint / BOX); "tilt": the named ablation (rl/tilt.py: a 2-D tilt rate about the ball's pivot, integrated every
+        executed action = the setpoint / BOX); "delta": the setpoint is the encoders' pose (rl/encoder.py, as the
+        host has it) + a·DELTA_BOX boxes (clipped likewise); "tilt": the named ablation (rl/tilt.py: a 2-D tilt rate about the ball's pivot, integrated every
         tick with its wrappers; `tilt` overrides its slew (deg/s), lift (× g), s_min (mm), cap (deg)); its executed
         action in the observation is the tick's pose off the base / BOX."""
         self.law = lw = L.load() if law is None else law
@@ -195,8 +197,9 @@ class PoseEnv(gym.vector.VectorEnv):
                        self.base, self.tn, self.tw, self.expd, self.ring, self.fq, self.fn, self.hist, self.kf.args())
             a = unit(self.ring[np.arange(B), (self.tick0 + self.per - 1) % RING] - self.base)  # its cap is its own wrapper's
         else:
-            if self.action == "rate":
-                want = self.held + a * RATE_BOX / self.hz
+            if self.action in ("rate", "delta"):
+                want = (self.held + a * RATE_BOX / self.hz if self.action == "rate" else
+                        unit(self.enc.pose(np.arange(B), self.ep.level)) + a * DELTA_BOX)
                 self.held = np.clip(want, -1.0, 1.0)
                 clip += np.abs(want - self.held).sum(1)
                 a = self.held.copy()
