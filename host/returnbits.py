@@ -43,6 +43,10 @@ class ReturnSpec:
 SPEC = ReturnSpec()
 
 
+def _load(name: str) -> None:
+    importlib.import_module(name)
+
+
 class ReturnOff:
     """What catching/offtick.py needs to plan Return off the tick thread (`offtick(Return)`): the tick thread's own
     state, not sent (the filter, the learners, the way home: a lambda); a pending plan takes over paths and strike;
@@ -67,7 +71,7 @@ class ReturnOff:
         from catching.offwire import reply, worker  # noqa: PLC0415
 
         conn = worker("calls")
-        conn.send((importlib.import_module, ("host.retlearn",)))
+        conn.send((_load, ("host.retlearn",)))
         reply(conn)
 
     @staticmethod
