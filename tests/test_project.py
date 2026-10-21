@@ -121,9 +121,10 @@ def test_project_many_is_project_per_platform(raw):
     sp, _ = raw
     rng = np.random.default_rng(4)
     targets = home() + rng.normal(0, 1, (4, 6)) * [30, 30, 20, 10, 10, 15]
+    starts = [home(), home() + [5, -8, 3, 2, -1, 6], home(), [0.0] * 6]  # each env from its own pose
     many, one = [sp.platform() for _ in targets], [sp.platform() for _ in targets]
-    for P in many + one:
-        assert sp.check(P, home(), FAST)["stop"] is None
+    for P, s in zip(many + one, starts + starts):
+        assert sp.check(P, s, FAST)["stop"] is None
     got = project_many(sp, many, targets)
     for n, (P, to) in enumerate(zip(one, targets)):
         want = project(sp, P, to)
@@ -133,3 +134,11 @@ def test_project_many_is_project_per_platform(raw):
     assert not got["reached"].all(), "some targets are past the wall"
     with pytest.raises(ValueError):
         project_many(sp, many, targets[:2])
+    before = [P.last() for P in many]
+    with pytest.raises(ValueError):  # refused before any platform moves
+        project_many(sp, many, np.vstack([targets[:3], [np.nan] * 6]))
+    assert all(np.array_equal(P.last(), b) for P, b in zip(many, before))
+    with pytest.raises(ValueError):
+        project_many(sp, [many[0], many[0]], targets[:2])
+    empty = project_many(sp, [], [])
+    assert empty["pose"].shape == (0, 6) and empty["reached"].shape == (0,)

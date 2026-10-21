@@ -79,7 +79,10 @@ S.Space.check = check
 real_probe = S.Space._probe
 
 def probe(self, k, meshes=True):
+    global n
     v = real_probe(self, k, meshes)
+    if meshes is True:  # the mesh test's probes are its walk's checks (a FAST check is counted in check)
+        n += 1
     if h is not None:
         h.update(text(v))
     return v

@@ -146,11 +146,16 @@ def project(sp, P, to) -> dict:
 
 def project_many(sp, platforms, targets) -> dict:
     """project for N platforms at once (an RL batch's action clamp: each env walks its own platform, its IK
-    branch) -> {pose N×6, u N, reached N (no stop), stop [N: the stop, None where reached]}; each platform ends
-    at its pose. One verdict per platform, each project's (the batch only shares the call)."""
-    targets = np.asarray(targets, float)
+    branch; distinct objects) -> {pose N×6, u N, reached N (no stop), stop [N: the stop, None where reached]};
+    each platform ends at its pose. One verdict per platform, each project's (the batch only shares the call).
+    A malformed batch is refused before any platform moves."""
+    platforms, targets = list(platforms), np.asarray(targets, float)
+    if targets.size == 0:
+        targets = targets.reshape(0, 6)
     if targets.ndim != 2 or targets.shape[1] != 6 or len(targets) != len(platforms):
         raise ValueError(f"project_many: {len(platforms)} platforms, targets {targets.shape}: want N×6 for N")
+    if not np.isfinite(targets).all() or sp.err is None or len({id(P) for P in platforms}) != len(platforms):
+        raise ValueError("project_many: want finite targets, a Space with the error ball, distinct platforms")
     out = [project(sp, P, to) for P, to in zip(platforms, targets)]
     return {"pose": np.array([r["pose"] for r in out]).reshape(-1, 6), "u": np.array([r["u"] for r in out]),
             "reached": np.array([r["stop"] is None for r in out], bool), "stop": [r["stop"] for r in out]}
