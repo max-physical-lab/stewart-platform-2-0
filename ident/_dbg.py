@@ -43,10 +43,6 @@ def drv(seed):
 
 
 if __name__ == "__main__":
-    print("S1 kinematics (n draws, rms deg, max deg), tilt noise 0.03 deg/hold:")
-    for name, bases in (("5", C.PLAN[:5]), ("7", C.PLAN[:7]), ("14 distinct", C.PLAN)):
-        for bias in (0.0, 0.03):
-            print("  ", name, "bias sd", bias, kin(bases, bias), flush=True)
     from twin.space import Space
     sp = Space()
     def uncert(poses):
@@ -57,9 +53,6 @@ if __name__ == "__main__":
                 bad.append(i)
         return bad
     print("S4 PLAN not certified:", uncert(C.PLAN), "CAM_POSES:", uncert(C.CAM_POSES), flush=True)
-    for sc in (1.0, 0.85, 0.7, 0.55):
-        poses = [C.HOME + np.array([0, 0, 7.5, 0, 0, 0]) + row * C._LEVEL * sc for row in C._PB12]
-        print("   SPREAD scale", sc, "not certified:", uncert(poses), flush=True)
     print("S3 camera poses (6 draws, pp fitted, pose noise 0.1mm/0.01deg):")
     cam0 = Camera(rig)
     for name, P in (("8", [C.HOME, *C.PLAN[:7]]), ("12", [C.HOME, *C.PLAN[:7], *C.TESTS[1:]]), ("24", list(C.CAM_POSES))):
@@ -74,14 +67,3 @@ if __name__ == "__main__":
             e = X.moved(cam0, d)
             out.append([X.plate_error(truth, e, height=hh)["rms"] for hh in (0, 40, 80)])
         print("  ", name, "poses plate-plane rms mm h0/40/80 mean", np.mean(out, 0).round(3), "worst", np.max(out, 0).round(3), flush=True)
-    print("S2 driver end to end (12 hidden-zero worlds):", flush=True)
-    with ProcessPoolExecutor(int(os.environ.get("SP2_WORKERS", 4)), mp_context=mp.get_context("spawn")) as pool:
-        res = list(pool.map(drv, range(12)))
-    for name, n in (("5", 5), ("7", 7), ("14", 14)):
-        e = []
-        for z, eqs in res:
-            if any(q is None for q in eqs[:n]):
-                continue
-            e.append(np.degrees(z - C.solve(ik, eqs[:n]).zero))
-        e = np.array(e)
-        print("  ", name, "holds: worlds", len(e), "per-crank rms", np.sqrt((e ** 2).mean()).round(3), "max", np.abs(e).max().round(3), flush=True)
