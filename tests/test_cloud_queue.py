@@ -91,6 +91,19 @@ def test_retry_requeues_a_failed_job_as_it_was_specified_and_nothing_else(tmp_pa
     adds = b.events_of("add")
     assert adds[2][2] == "j3" and adds[2][3:] == adds[0][3:]
     assert _ids(b) == ["j3"] and b.sh("retry", "j3").returncode == 2 and _ids(b) == ["j3"]  # a pending job is not retried
+    r = b.sh("retry", "j1")
+    assert r.returncode == 2 and "already queued again as j3" in r.stderr and _ids(b) == ["j3"]  # nor twice
+
+
+def test_retry_keeps_the_priority_the_job_had_last(tmp_path):
+    b = Batch(tmp_path)
+    b.add("a", 2, 5, "fail")
+    assert b.sh("prio", "j1", "urgent").returncode == 0
+    run = Run(b)
+    run.step()
+    run.exited("fail")
+    run.drain()
+    assert b.sh("retry", "j1").returncode == 0 and b.events_of("add")[1][10] == "2"
 
 
 def test_the_spec_pins_the_commit_and_the_products_and_the_run_ships_exactly_that(tmp_path):

@@ -3,8 +3,8 @@
 # spot, c8g.8xlarge) and bootstraps it (tools/cloud-boot.sh), or finds the one
 # already up and says so. tools/cloud-run.sh sends its jobs there while it is up.
 # It STOPS itself (not terminates: the disk keeps ~/assets, the venvs, sp2.git and the caches) after
-# --idle-min minutes of no activity (default 5: tools/cloud-idle.sh) and, whatever happens, after
-# --max-min (default 240); the next cloud-up/lane starts the stopped box again (new IP) and only launches
+# --idle-min minutes of no activity (default 5: tools/cloud-idle.sh) and after --max-min (default 240) from
+# its start or the last batch lease renewal, whichever is later (cloud-job.sh lease re-arms it); the next cloud-up/lane starts the stopped box again (new IP) and only launches
 # a new one when there is none or it cannot start (tools/cloud-gc.sh terminates one stopped > 24 h).
 # `bash tools/cloud-up.sh --down` stops it now, `--terminate` terminates it: both REFUSE (exit 3) while a cloud-batch run or a
 # job is using the box (tools/cloud-guard.sh) unless --force; only a batch run's own end passes (--batch-finish <lease name>).

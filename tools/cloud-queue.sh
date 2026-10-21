@@ -184,21 +184,24 @@ cmd_edit() {  # cancel + add with a new id: the old row stays in the journal, th
   echo "edit $old -> $id"
 }
 
-cmd_retry() {  # retry <id>…: a job that ended failed or stalled runs again exactly as it was specified (same commit, same product set) under a new id.
-  # edit cannot (a done job is no longer a spec that can change); a job that ended 0 is never rerun by this
-  local old row end id bad=0
+cmd_retry() {  # retry <id>…: a job that ended failed or stalled runs again as it was specified (same commit, same product set, its last priority) under a new id.
+  # edit cannot (a done job is no longer a spec that can change); a job that ended 0 is never rerun, nor one whose spec is already pending (a second retry)
+  local old row end id dup bad=0
   [ $# -gt 0 ] || { echo "usage: cloud-batch.sh retry <id>…" >&2; exit 2; }
   q_import_legacy
   for old in "$@"; do
     q_lock
-    row=$(awk -F'\t' -v id="$old" '$2 == "add" && $3 == id' "$J" | tail -n 1)
+    row=$(awk -F'\t' -v id="$old" '$2 == "prio" && $3 == id { p = $4 } $2 == "add" && $3 == id { r = $0 }
+      END { if (r != "") { n = split(r, f, "\t"); if (p != "") f[11] = p; for (k = 4; k <= n; k++) printf "%s%s", f[k], (k < n ? "\t" : "\n") } }' "$J")
     end=$(awk -F'\t' -v id="$old" '$2 == "done" && $3 == id { s = $6 } END { print s }' "$J")
     case $(q_state "$old"):$end in
       done:failed|done:stalled) ;;
       *) q_unlock; echo "retry: $old is not a job that ended failed or stalled ($(q_state "$old")${end:+ $end}); nothing queued" >&2; bad=1; continue ;;
     esac
+    dup=$(IFS=$TAB; set -- $row; q_replay all | awk -F'\t' -v s="$2" -v c="$6" -v d="$7" '$4 == s && $8 == c && $9 == d { print $2; exit }')
+    if [ -n "$dup" ]; then q_unlock; echo "retry: $old is already queued again as $dup; nothing queued" >&2; bad=1; continue; fi
     id=$(q_next_id)
-    printf '%s\t%s\n' "$(bnow)${TAB}add${TAB}$id" "$(printf '%s\n' "$row" | cut -f4-)" >> "$J"
+    j_emit add "$id" "$row"
     q_unlock
     echo "retry $old -> $id"
   done

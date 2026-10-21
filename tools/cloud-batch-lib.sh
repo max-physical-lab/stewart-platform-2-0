@@ -54,7 +54,7 @@ refresh_jobs() {  # re-read the queue (under the lock): unseen ids are appended 
       fi
       i=$N; N=$((N + 1)); [ "$paths" != - ] || paths=; newjobs=1
       J_id[i]=$id J_owner[i]=$owner J_ref[i]=$ref J_n[i]=$n J_est[i]=$est J_paths[i]=$paths J_cmd[i]=$cmd
-      J_dir[i]=${dir:-$top}; J_st[i]=0; J_try[i]=0; J_blk[i]=0; J_prio[i]=$prio J_mem[i]=$mem J_ah[i]=$ah J_add[i]=$added
+      J_dir[i]=${dir:-$top}; J_st[i]=0; J_try[i]=0; J_free[i]=0; J_blk[i]=0; J_prio[i]=$prio J_mem[i]=$mem J_ah[i]=$ah J_add[i]=$added
       J_mb[i]=2000 J_mk[i]=default J_cf[i]=800 J_noopp[i]=0 J_save[i]=0
       ! awk -F'\t' -v id="$id" '$2 == "noopp" && $3 == id { f = 1 } END { exit !f }' "$J" 2>/dev/null || J_noopp[i]=1  # (a job the box took back once, in an earlier run too)
     fi
@@ -112,12 +112,14 @@ unstart_job() {  # unstart_job <index>: the run did not happen (the box's fault)
 requeue_job() {  # requeue_job <index> <exit> <wall>: back to the queue's not-started jobs (never recorded as a failure)
   local i=$1 id=${J_id[$1]}
   if [ "$infra_free" = 1 ]; then
-    echo "cloud-batch: $id exit $2 after ${3}s: the box restarted under it (up ${infra_up}s), not the job: requeued, no retry spent"
+    J_free[i]=$(( ${J_free[i]:-0} + 1 ))
+    mv -f "$bdir/$id.log" "$bdir/$id.box${J_free[i]}.log" 2>/dev/null || :
+    echo "cloud-batch: $id exit $2 after ${3}s: the box restarted under it (up ${infra_up}s), not the job: requeued, no retry spent (${J_free[i]}/${SP2_BATCH_FREE:-3})"
   else
     J_try[i]=$(( ${J_try[i]:-0} + 1 ))
+    mv -f "$bdir/$id.log" "$bdir/$id.try${J_try[i]}.log" 2>/dev/null || :
     echo "cloud-batch: $id exit $2 after ${3}s is the box, not the job: requeued (${J_try[i]}/${SP2_BATCH_RETRIES:-2}); scheduling pauses until the box answers"
   fi
-  mv -f "$bdir/$id.log" "$bdir/$id.try${J_try[i]}.log" 2>/dev/null || :
   unstart_job "$i"
   last_ok=0 retry_at=0
 }
