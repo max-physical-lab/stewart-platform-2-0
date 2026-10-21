@@ -245,18 +245,28 @@ def test_caps_at_zero_is_sb3_ppo_and_its_terms_are_logged():
     assert m.logger.name_to_value["train/caps_t"] > 0 and m.logger.name_to_value["train/caps_s"] > 0
 
 
-def test_an_actor_carries_its_env_and_only_the_pose_family_deploys(tmp_path):
+def test_an_actor_carries_its_env_and_the_delta_family_deploys_off_the_reads(tmp_path):
     import pytest
 
     from rl.policy import Actor, RLPose
+    from rl.region import BOX, DELTA_BOX, unit
 
     law = json.loads((Path(__file__).parent / "rl_law.json").read_text())
     a = Actor([(np.zeros((6, 70)), np.zeros(6))], law=law["inputs"], hz=200, hold="foh", enc=False, action="delta")
     a.save(tmp_path / "a.json")
     kw = Actor.load(tmp_path / "a.json").env_kw()
     assert kw == {"action": "delta", "tilt": None, "hold": "foh", "policy_hz": 200, "enc": False}
-    with pytest.raises(RuntimeError, match="pose family"):
-        RLPose(a, 800.0, law)
+    with pytest.raises(RuntimeError, match="pose and delta"):
+        RLPose(Actor([(np.zeros((6, 70)), np.zeros(6))], law=law["inputs"], action="rate"), 800.0, law)
+    out = np.array([0.6, -1.0, 0.2, 1.0, -0.4, 0.0])  # the actor's (clipped) action
+    pol = RLPose(Actor([(np.zeros((6, 70)), out)], law=law["inputs"], action="delta"), 800.0, law)
+    pose = np.array([3.0, -2.0, 1.0, 0.5, -1.5, 0.0])  # the reads' pose off the base (mm, deg)
+    pol.see((pose, np.full(6, 0.01)))
+    est = {"ok": False}
+    sp = pol(0.0, est)
+    want = np.clip(unit(pose) + out * DELTA_BOX, -1, 1)
+    np.testing.assert_allclose(sp, want * BOX, atol=1e-12)  # held (zoh) for the step, as rl/env.py
+    np.testing.assert_allclose(pol.acts[-1], want)  # the executed action: the setpoint in boxes
 
 
 def test_the_drive_fit_recovers_known_corrections_delay_included(monkeypatch):

@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from .obs import ACTOR, A, H, actor as actor_obs
-from .region import BOX, INTERIM, unit
+from .region import BOX, DELTA_BOX, INTERIM, unit
 
 
 class Actor:
@@ -83,8 +83,8 @@ class RLPose:
     def __init__(self, actor: Actor, rate: float, law: dict):
         """rate: the host's (Hz); law: the machine's (rl/law.py load): the actor is checked against it and the shield's
         region, always. It decides at its own hz and holds (or, "foh", ramps to) each setpoint as the env did."""
-        if actor.action != "pose":
-            raise RuntimeError(f"the host deploys the pose family; this actor's is {actor.action!r} (an ablation)")
+        if actor.action not in ("pose", "delta"):
+            raise RuntimeError(f"the host deploys the pose and delta families; this actor's is {actor.action!r} (an ablation)")
         self.actor, self.per = actor.check(law), int(round(rate / actor.hz))
         self.mode, self.reads = None, None
         self.reset()
@@ -118,6 +118,10 @@ class RLPose:
         j = self.count % self.per
         if j == 0:
             a = self.actor(self.obs(t, est).astype(np.float64))[0]
+            if self.actor.action == "delta":  # off the encoders' pose, as rl/env.py: the executed action is the setpoint
+                if self.reads is None:
+                    raise RuntimeError("a delta actor sets off the encoders' pose and the host gave it no reads")
+                a = np.clip(unit(self.reads[0]) + a * DELTA_BOX, -1.0, 1.0)
             self.acts[:-1], self.acts[-1] = self.acts[1:], a
             self.start, self.goal = self.target.copy(), a * BOX
         self.target = self.start + (self.goal - self.start) * ((j + 1) / self.per) if self.actor.hold == "foh" else self.goal

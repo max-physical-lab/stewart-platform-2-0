@@ -8,7 +8,8 @@ import pytest
 
 from rl.dr import DRSpec
 from rl.drivekern import RING
-from rl.env import DELTA_BOX, PoseEnv
+from rl.env import PoseEnv
+from rl.region import DELTA_BOX
 from rl.teacher import Fixed
 from rl.obs import ACTOR, CRITIC
 from rl.region import unit

@@ -39,6 +39,7 @@ CERTIFIED = Path(os.environ.get("SP2_BOX") or ROOT / "web" / "assets" / "box.jso
 REGION = os.environ.get("SP2_REGION", "certified")  # the shield's region: "interim" | "certified"
 EXCITE = np.array([12.0, 12.0, 8.0, 15.0, 15.0, 6.0])  # ± about home: the drive fit's excitation's cap (the union of
 # the 2026-10-22 candidate boxes); the excitation itself is excite() (rl/excite.py)
+DELTA_BOX = 0.25  # boxes off the encoders' pose at full action (rl/env.py's "delta" family; rl/policy.py deploys it)
 OVER = 2.0  # the excitation reaches this × the region (the drives' overshoot on full-box jumps: 1.5–3.2×)
 POSE = ("x", "y", "z", "roll", "pitch", "yaw")
 OUT = ROOT / "design" / "out" / "rl" / "region.json"

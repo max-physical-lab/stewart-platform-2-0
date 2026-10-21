@@ -39,14 +39,13 @@ from .forcing import apply
 from .kernels import FRAMES, expose, pose_ticks, truth
 from .kf import Batch
 from .model import POSE_OF_JOINT, SI, SUBSTEPS, ball_of, build, home_qpos, start_state
-from .region import BOX, CERT, unit
+from .region import BOX, CERT, DELTA_BOX, unit
 from .reward import TERMS, Reward
 from .teacher import Fixed
 
 POLICY_HZ = 100
 EPISODE = 10.0  # s
 RATE_BOX = 4.0  # boxes per second at full rate action (the "rate" family)
-DELTA_BOX = 0.25  # boxes off the encoders' pose at full action (the "delta" family)
 
 
 class PoseEnv(gym.vector.VectorEnv):

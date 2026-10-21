@@ -30,8 +30,7 @@ from .cascade import constants
 from .dr import DRSpec, episode
 from .drivekern import RING, drive, frame, no_reads
 from .model import POSE_OF_JOINT, SI, SUBSTEPS
-from .env import DELTA_BOX
-from .region import BOX, CERT, SHRINK, unit
+from .region import BOX, CERT, DELTA_BOX, SHRINK, unit
 
 POLICY_HZ = 100
 OUT = L.LAW.parent / "overshoot.json"
