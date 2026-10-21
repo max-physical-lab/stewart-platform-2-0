@@ -238,7 +238,8 @@ def metrics(log: Log, xy: np.ndarray, catch: Catch, p: Plant, t0: float, target)
            "holds": sum(ev["kind"] == "hold" for ev in events),
 
            "plans": catch.stats["plans"], "failed": catch.stats["failed"], "jumps": catch.stats["jumps"],
-           "steer_tilt_max": math.degrees(math.asin(min(catch.stats.get("steer_n_max", 0.0), 1.0))),  # deg (TILT_MAX: 4)
+           "steer_tilt_max": math.degrees(math.asin(min(catch.stats.get("steer_n_max", 0.0), 1.0))),  # deg planned (TILT_MAX 4)
+           "steer_clamps": catch.stats.get("steer_clamps", 0),  # ticks the planned tilt was past TILT_MAX (clamped)
            "plan_ms_max": 1e3 * max(catch.stats["plan_s"], default=0.0),
            "tick_us_p99": 1e6 * float(np.percentile(catch.stats["tick_s"], 99)),
            "tick_us_max": 1e6 * max(catch.stats["tick_s"]),
