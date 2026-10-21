@@ -31,6 +31,8 @@ from .kinkernel import DEG
 
 G_MM = 9810.0  # mm/s²
 HISTORY = 0.15  # s of ticks kept (> the camera latency)
+NOISE_GAP = 0.1  # s without a frame: the noise estimate starts again from the next ones
+NOISE_CLIP = 4.0  # × r: the most one frame's scatter counts (a Gaussian one is clipped past 2σ, 4.6 % of them; the mean it keeps is 0.92 of σ²)
 _TIME = itemgetter(0)
 
 
@@ -64,7 +66,8 @@ class BallKF:
         self.t = 0.0
         self.hist: deque = deque()  # (t, x, P, a over the step that starts at t)
         self.seen = -np.inf  # exposure time of the last frame with the ball
-        self.r = spec.meas_mm ** 2  # mm², the measurement noise the gain uses (spec.adapt: what the frames show)
+        self._r0 = spec.meas_mm ** 2 / spec.adapt_scale ** 2  # mm²: where r rests, so the gain starts at meas_mm's (adapt_scale² · r0)
+        self.r = self._r0  # mm², the noise the frames show (spec.adapt); the gain uses _noise_var
         self._z: deque = deque(maxlen=3)  # the last three frames (t, xy)
         self._F, self._g, self._Q = np.eye(3), np.zeros(3), np.zeros((3, 3))  # _fq's, filled in place: only dt changes
 
@@ -111,11 +114,21 @@ class BallKF:
         under a constant acceleration, a table shake's too, lies on one) with variance R·(1 + Σ wᵢ²), wᵢ the parabola's
         weights at t."""
         z = self._z
+        if z and t - z[-1][0] > NOISE_GAP:  # frames dropped (a parabola over the gap says nothing of noise)
+            z.clear()
         if len(z) == 3 and t > z[2][0] > z[1][0] > z[0][0]:
             w = [np.prod([(t - z[j][0]) / (z[i][0] - z[j][0]) for j in range(3) if j != i]) for i in range(3)]
             miss = xy - sum(wi * zi[1] for wi, zi in zip(w, z))
-            self.r += self.spec.adapt * (float(np.mean(miss ** 2)) / (1 + sum(wi * wi for wi in w)) - self.r)
+            sample = float(np.mean(miss ** 2)) / (1 + sum(wi * wi for wi in w))
+            # a misdetection must not read as noise: one sample moves r by at most (NOISE_CLIP − 1)·adapt of itself (and the three
+            # parabolas after it, which it is in) — a 100 mm outlier raises the gain's R by ~1.3×, not by ×1000
+            self.r += self.spec.adapt * (min(sample, NOISE_CLIP * max(self.r, self._r0)) - self.r)
         z.append((t, xy.copy()))
+
+    def _noise_var(self) -> float:
+        """mm², the measurement variance of the gain: meas_mm's, or (adapt_scale · what the frames show) where that is more."""
+        s = self.spec
+        return max(s.meas_mm ** 2, s.adapt_scale ** 2 * self.r) if s.adapt > 0 else s.meas_mm ** 2
 
     def correct(self, t_meas: float, xy: np.ndarray) -> None:
         """A frame exposed at t_meas (<= self.t) saw the ball at xy (mm)."""
@@ -137,7 +150,7 @@ class BallKF:
         else:
             t0, x, P, _ = hist[i]
             x, P = self._step(x, P, a, t_meas - t0) if t_meas > t0 else (x, P)
-            K = P[:, 0] / (P[0, 0] + (max(s.meas_mm ** 2, s.adapt_scale ** 2 * self.r) if s.adapt > 0 else s.meas_mm ** 2))
+            K = P[:, 0] / (P[0, 0] + self._noise_var())
             x = x + np.outer(xy - x[:, 0], K)
             P = P - np.outer(K, P[0, :])
         # keep the corrected state as its own entry, then replay to now (balance/kfkernel.py replay: `_step` after

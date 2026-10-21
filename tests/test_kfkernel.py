@@ -6,6 +6,7 @@ mirrors_accelerate), elsewhere within a few ulp of each entry's scale. Steps fro
 from typing import Any
 
 import numpy as np
+import pytest
 
 from balance.estimator import G_MM, BallKF, KFSpec, ball_accel
 from balance.kin import pose_rotation
@@ -63,6 +64,8 @@ class _Ref(BallKF):
         if i is None and self.x is not None:
             return
         self.seen = max(self.seen, t_meas)
+        if s.adapt > 0:
+            self._noise(t_meas, xy)
         a = hist[i][3] if i is not None else np.zeros(2)
         if self.x is None or hist[i][1] is None:
             x = np.column_stack([xy, np.zeros(2), np.zeros(2)])
@@ -70,7 +73,7 @@ class _Ref(BallKF):
         else:
             t0, x, P, _ = hist[i]
             x, P = self._step(x, P, a, t_meas - t0) if t_meas > t0 else (x, P)
-            K = P[:, 0] / (P[0, 0] + s.meas_mm ** 2)
+            K = P[:, 0] / (P[0, 0] + self._noise_var())
             x = x + np.outer(xy - x[:, 0], K)
             P = P - np.outer(K, P[0, :])
         later = hist[i + 1:] if i is not None else hist
@@ -86,15 +89,16 @@ class _Ref(BallKF):
 
 
 def _bytes(kf) -> tuple:
-    return (None if kf.x is None else (kf.x.tobytes(), kf.P.tobytes()), kf.t, kf.seen,
+    return (kf.r, None if kf.x is None else (kf.x.tobytes(), kf.P.tobytes()), kf.t, kf.seen,
             [(h[0], None if h[1] is None else (h[1].tobytes(), h[2].tobytes()), h[3].tobytes()) for h in kf.hist])
 
 
-def test_correct_replays_as_it_did():
+@pytest.mark.parametrize("spec", [KFSpec(adapt=0.0), KFSpec()], ids=["fixed meas_mm", "default (adapt on)"])
+def test_correct_replays_as_it_did(spec):
     """A host's run: a tick each 1.25 ms (inputs drawn), frames exposed every 8.3 ms reaching it 20 ms late
     (some a tick apart, one at a tick's instant: a zero-length step), the first before any state."""
     rng = np.random.default_rng(13)
-    new, ref = BallKF(0.4, KFSpec(adapt=0.0)), _Ref(0.4, KFSpec(adapt=0.0))  # (the reference has the fixed meas_mm gain)
+    new, ref = BallKF(0.4, spec), _Ref(0.4, spec)
     t, frames = 0.0, []
     for n in range(2400):
         t += 1.25e-3
