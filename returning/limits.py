@@ -136,12 +136,16 @@ class Rates:
             np.savez(tmp, **g)
             os.replace(tmp, f)  # the last one wins; every one is the same table
         self.phis, self.ths, self.ss, self.D = g["phis"], g["ths"], g["ss"], g["D"]
+        self.key = (z_b, sig)
         self.rate = crank_rate()
         grids = (self.phis, self.ths, self.ss)
         self.g0 = np.array([g[0] for g in grids])
         self.gd = np.array([g[1] - g[0] for g in grids])
         self.gn = np.array([len(g) for g in grids], np.int64)
         self.D = np.ascontiguousarray(self.D)
+
+    def __reduce__(self):  # pickled as its key (10 MB whole: catching/offtick.py sends a Planner every frame)
+        return _rates, self.key
 
     def use(self, a, b, s, da, db, ds) -> np.ndarray:
         """Largest crank rate / the cap of sheet motions (ȧ, ḃ deg/s, ṡ mm/s) at (a, b, s); NaN off the grid

@@ -15,6 +15,8 @@ from .plan import plan_path
 from .rate import RATE
 
 MODES = ("balance", "catch", "return")
+PLANNER = "model"  # the live modes' plans off the tick (catching/offtick.py MODES: tests set "proc", the same plans
+# without the wall clock: model applies a plan after its measured round trip, so a loaded machine changes the session)
 
 
 def build(live, mode: str, home: list):
@@ -23,14 +25,17 @@ def build(live, mode: str, home: list):
         p.visual.at(p.d)  # sighting it stalled the session 0.3–0.6 s (perfmodes profile: Catch, Return; a flick in Balance)
     there = plan_path(live.motion.planner, RATE, home, 0.5), live.runner.next
     if mode == "return":
-        return returner.of(live, there)
+        ret = returner.of(live, there, LiveReturn)
+        ret.offtick(PLANNER)  # pyright: ignore[reportAttributeAccessIssue] — as Catch's: its plans in the planner process
+        return ret
     bal = Balance(Balancer(p.ball.k, pivot(p), live.spec), p.ball.k, p.ball.radius * 1e3, live.sensor.cam, kf=live.kf, lag=live.lag,
                   log=False, base=p.home, approach=there if mode == "balance" else None)
     if mode != "catch":
         return bal
     catch = LiveCatch(BALLS[live.ball], live.sensor.cam, bal, approach=there)
-    catch.offtick("model")  # its plans in the planner process, applied after their round trip (catching/offtick.py)
+    catch.offtick(PLANNER)  # its plans in the planner process, applied after their round trip (catching/offtick.py)
     return catch
 
 
 LiveCatch = offtick(SteerCatch)  # the live host's Catch (module level: tests swap it)
+LiveReturn = offtick(returner.Return)  # the live host's Return

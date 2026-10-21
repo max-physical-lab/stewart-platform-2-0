@@ -33,12 +33,38 @@ class ReturnSpec:
     lag: float = LAG  # s: setpoint ahead of the plan (catching/stroke.py)
     rise: float = 0.5  # s from where it starts to the wait pose
     learn: bool = True  # κ from the contacts seen (returning/restitution.py)
-    level: bool = False  # the plate's level error from the contacts seen (host/level.py), the host's trim ramped while waiting
-    zone: float = 0.0  # mm: when the target does not plan, an aim within this of it (host/retzone.py; 0: the target only)
+    level: bool = True  # the plate's level error from the contacts seen (host/level.py), the host's trim ramped while waiting
+    zone: float = 300.0  # mm: when the target does not plan, an aim within this of it (host/retzone.py; 0: the target only)
     early: bool = True  # plan on a known launch (`expect`) when the camera would see it too late (returning/early.py)
 
 
 SPEC = ReturnSpec()
+
+
+class ReturnOff:
+    """What catching/offtick.py needs to plan Return off the tick thread (`offtick(Return)`): the tick thread's own
+    state, not sent (the filter, the learners, the way home: a lambda); a pending plan takes over paths and strike;
+    the planner's target is set by every replan (host/retzone.py `_aimed`), so the worker's is not taken back (its
+    law and σ are the learner's, which the tick thread updates meanwhile)."""
+
+    OFF_KEEP = frozenset({"flight", "stats", "past", "seen", "_off", "frames", "contacts", "level", "kappa", "approach",
+                          "glide", "held", "came", "early"})
+    OFF_TAKES = (("pending", ("paths", "strike")),)
+    OFF_LOCAL = ("planner",)
+
+    @staticmethod
+    def off_promoted(state: dict) -> dict:
+        """catching/offwire.py promoted: the pending plan in force now."""
+        if state.get("pending") is None:
+            return {}
+        _, paths, strike = state["pending"]
+        return {"paths": paths, "strike": strike, "pending": None}
+
+    @staticmethod
+    def off_warm() -> None:
+        from returning.plan import warm  # noqa: PLC0415
+
+        warm()
 
 
 def target_of(cam: Camera, z_b: float, distance: float, azimuth: float, height: float = 0.0) -> np.ndarray:

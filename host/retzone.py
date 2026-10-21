@@ -3,7 +3,7 @@
 Return succeeds when the ball lands within the zone (docs/return.md §0: 300 mm); where the target's own
 strike is out of the envelope a point inside the zone often is not (§6.4: the nominal plannable cells 0.44 →
 0.57). A plan costs ~5 ms failing, ~8 ms succeeding (§6.4 end), so the search is spread over the flight's
-frames: after the plan at the current aim fails, at most PER candidates a frame, at most MAX a flight, from a
+frames: at most BUDGET plans a replan (the target, the aim held, then the queue's), at most MAX a flight, from a
 queue built when the flight starts: rings of RING mm out to the zone (nearest first; the aim nearer the
 target is the likelier landing inside it), ANGLES each, ordered from the direction toward the flight's natural landing (`natural`:
 the bounce off the waiting plate; the aims of returning/zone.py's cells that plan point that way) by the angle
@@ -20,7 +20,8 @@ import numpy as np
 RINGS = (150.0, 200.0, 100.0, 250.0, 50.0, 300.0)  # mm off the target (for a 300 mm zone; scaled to others)
 ANGLES = 8
 FIRST = 3  # directions tried on every middle ring first
-PER = 2  # candidates tried a frame (a failing plan ~5 ms)
+BUDGET = 2  # plans a replan may try, the target and the aim held included (~5–8 ms each; plan_delay 15 ms: off the
+# tick, oscar, 3–4 a frame came back late 176 times in 90 throws, 2 without the zone)
 PER_TOLD = 8  # at a told launch (once a flight, off the frames: Return.expect)
 MAX = 48  # a flight's
 
@@ -66,22 +67,23 @@ class ZoneAim:
     def _at(self, aim) -> None:
         self.planner.T = self.target + aim
 
-    def _aimed(self, zone: float, plan, p, v, per: int = PER) -> tuple:
+    def _aimed(self, zone: float, plan, p, v, budget: int = BUDGET) -> tuple:
         """A replan: at the target itself whenever it plans (an aim off it costs landings: a better estimate often
         brings the target back, bench Z3 at 13f8454 lost 0.032 holding the aim), else at the aim held, else the
         zone's next aims."""
-        if self.aim.any():
+        if self.aim.any():  # (the planner's target set here each time: off the tick, the tick thread's is not the worker's)
             self._at(np.zeros(3))
             new, info = plan()
             if new is not None:
                 self.aim = np.zeros(3)
                 return new, info
-            self._at(self.aim)
+            budget -= 1
+        self._at(self.aim)
         new, info = plan()
-        return (new, info) if new is not None else self._zone(zone, plan, p, v, per)
+        return (new, info) if new is not None else self._zone(zone, plan, p, v, budget - 1)
 
-    def _zone(self, zone: float, plan, p, v, per: int = PER) -> tuple:
-        """After the plan at the current aim failed: up to PER aims of the zone's queue, `plan()` each ->
+    def _zone(self, zone: float, plan, p, v, per: int) -> tuple:
+        """After the plan at the current aim failed: up to `per` aims of the zone's queue, `plan()` each ->
         (strike, info) of the first that plans (the aim kept for the flight), else (None, the last info)."""
         if self.zone_q is None:  # toward the natural landing of the flight as estimated now
             top = self.cam.center[2] + self.z_b + self.cam.plate_top

@@ -29,6 +29,7 @@ import numpy as np
 from balance.ball import BALLS, Ball
 from balance.plant import Plant
 from balance.sensor import CameraSpec
+from catching.offtick import metrics as offtick_metrics, offtick, timed
 from catching.stroke import Log, sensed
 from host.flight import FlightSpec
 from host.pitch import release
@@ -43,9 +44,10 @@ MM = 1e-3
 
 def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
           spec: ReturnSpec = SPEC, flight: FlightSpec = FlightSpec(), seed: int = 0, level=(0.0, 0.0),
-          target=None, ext=None, j0: float | None = None, zero=None, servo: dict | None = None
-          ) -> tuple[Plant, Runner, Return]:
-    """j0: × the plant's rotor inertia, servo: {kp, kv, td} × the fitted gains and delay (balance/whatif.py; the
+          target=None, ext=None, j0: float | None = None, zero=None, servo: dict | None = None,
+          planner: str = "tick") -> tuple[Plant, Runner, Return]:
+    """planner: "tick" (plans in the frame's call) or catching/offtick.py's MODES ("model": the live host's timing).
+    j0: × the plant's rotor inertia, servo: {kp, kv, td} × the fitted gains and delay (balance/whatif.py; the
     sensitivity sweep's); zero: crank rad of homing residual (host/machine.py SimMachine.level `extra`)."""
     nominal = BALLS[ball]  # (camera None: CameraSpec(), built here: its default reads rig.json, not at import)
     p, sim, host, sensor, link = sensed(truth or nominal, camera or CameraSpec(), seed, level, ext, zero)
@@ -57,7 +59,10 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | No
         from balance.whatif import set_servo  # noqa: PLC0415
 
         set_servo(p, **servo)
-    ret = Return(nominal, sensor.cam, target, spec, flight)
+    ret = (Return if planner == "tick" else offtick(Return))(nominal, sensor.cam, target, spec, flight)
+    if planner != "tick":
+        ret.offtick(planner)  # pyright: ignore[reportAttributeAccessIssue]
+        timed(host, ret)
     if ext is not None:  # external cameras feed the flight filter (balance/exttrack.py ExtOpt; host/extfeed.py)
         ret.use_ext(ext.only)
     host.mode = ret  # pyright: ignore[reportAttributeAccessIssue] — Host.mode is typed as its first mode (Hold)
@@ -67,12 +72,12 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | No
 def run(case: dict, target, ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | None = None,
         spec: ReturnSpec = SPEC, seed: int = 0, level=(0.0, 0.0), duration: float = DURATION,
         poses: bool = False, throws: int = 1, launch: str | None = None, told: bool = False,
-        ext=None, j0: float | None = None, zero=None, servo: dict | None = None) -> tuple[dict, dict]:
+        ext=None, j0: float | None = None, zero=None, servo: dict | None = None, planner: str = "tick") -> tuple[dict, dict]:
     """`poses`: the plate's true pose every 1 ms in the log too ("poses", returning/audit.py walks them).
     `launch`: the ball leaves as drawn from that launch prior around the command (returning/early.py PRIORS;
     None or "exact": as commanded); `told`: the host is told the command's release (Return.expect)."""
     target = np.asarray(target, float)
-    p, runner, ret = setup(ball, truth, camera, spec, FlightSpec(), seed, level, target, ext, j0, zero, servo)
+    p, runner, ret = setup(ball, truth, camera, spec, FlightSpec(), seed, level, target, ext, j0, zero, servo, planner)
     runner.advance(p.t + spec.rise + WARMUP)
     before = []
     for _ in range(throws - 1):
@@ -129,7 +134,7 @@ def metrics(t, pos, log: Log, ret: Return, target, t0, st) -> dict:
            "tick_us_p99": 1e6 * float(np.percentile(ret.stats["tick_s"], 99)) if ret.stats["tick_s"] else None,
            "follow_err_deg": float(np.degrees(log.err)), "over23_ms": 1e3 * log.over, "tripped": log.tripped,
            "load_max": float(load.max()) if load.size else None, "landing": None, "err": None,
-           "aim_mm": ret.aim_used, "zone_tried": ret.zone_tried,
+           "aim_mm": ret.aim_used, "zone_tried": ret.zone_tried, **offtick_metrics(ret, t0),
            "kappa": {"mean": ret.kappa.mean, "sd": ret.kappa.sd, "n": ret.kappa.n, "last": ret.kappa.last},
            "level": None if ret.level is None else {"mean": ret.level.mean.tolist(), "sd": ret.level.sd.tolist(),
                                                      "n": ret.level.n, "rejected": dict(ret.level.rejected)}}
